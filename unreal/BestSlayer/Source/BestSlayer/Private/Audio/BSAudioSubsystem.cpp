@@ -14,11 +14,14 @@
 #include "Enemies/BSEnemyProjectile.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "GameFramework/GameModeBase.h"
 #include "EngineUtils.h"
 #include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
+#include "Match/BSMatchGameMode.h"
 #include "Misc/PackageName.h"
 #include "Sound/ReverbEffect.h"
+#include "UI/Menus/BSMenuHubActor.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundWave.h"
@@ -71,6 +74,7 @@ void UBSAudioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	TArray<FString> Errors;
 	FBSAudioDataLoader::Load(DataDir, Config, Errors);
 	FBSAudioDataLoader::LoadCues(FBSAudioDataLoader::DefaultCuesFile(), Cues, Errors);
+	FBSAudioDataLoader::LoadOverlay(FBSAudioDataLoader::DefaultCuesFile(), Config, Errors);   // sons propres à Unreal
 	FBSAudioDataLoader::LoadHeroSfx(DataDir, HeroId, HeroSfx, Errors);
 	ReadDodgeSound = FBSAudioDataLoader::LoadReadDodgeSound(DataDir);
 	for (const FString& E : Errors)
@@ -147,6 +151,8 @@ void UBSAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		}
 	}
 	bool bArenaFound = false;
+	// S27 : le hub recharge la carte de la Fonderie comme décor ; ni son ambiance d'arène ni sa réverbération au menu
+	bMenuWorld = InWorld.GetAuthGameMode() != nullptr && InWorld.GetAuthGameMode()->IsA<ABSMenuHubGameMode>();
 	for (TActorIterator<AActor> It(&InWorld); It; ++It)
 	{
 		BindActor(*It);
@@ -164,11 +170,10 @@ void UBSAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	EnsureTheme(Config.Music.EndVictory, false);
 	EnsureTheme(Config.Music.EndDefeat, false);
 	EnsureTheme(Config.Music.EndDraw, false);
-	PlayAmbience(FBSAudioDataLoader::LoadMapAmbience(UBSGameDataSubsystem::ResolveDataDirectory(), MapId));
-	if (bArenaFound)
-	{
-		ApplyArenaReverb();   // pas de réverbération de la Fonderie dans le monde du menu
-	}
+	// S33 : l'accueil et le choix du héros vivent dans le monde de la partie ; l'arène se tait tant que rien n'a commencé
+	bAwaitMatch = InWorld.GetAuthGameMode() != nullptr && InWorld.GetAuthGameMode()->IsA<ABSMatchGameMode>();
+	bHasArena = bArenaFound;
+	SoundArena();
 	ApplyMasterDynamics();
 	ReportMissingSounds();
 }
@@ -177,6 +182,20 @@ void UBSAudioSubsystem::Tick(float DeltaTime)
 {
 	Clock += DeltaTime;
 	PollBosses();
+	const UWorld* TickWorld = GetWorld();
+	if (TickWorld == nullptr || !TickWorld->IsPaused())
+	{
+		for (int32 I = PendingCues.Num() - 1; I >= 0; --I)
+		{
+			PendingCues[I].LeftS -= DeltaTime;
+			if (PendingCues[I].LeftS <= 0.f)
+			{
+				const FPendingCue Due = PendingCues[I];
+				PendingCues.RemoveAt(I);
+				PlayCueInternal(Due.Name, true, Due.At, Due.Who, Due.bBoss);
+			}
+		}
+	}
 	TickVoices(DeltaTime);
 	TickPresence(DeltaTime);
 	TickMusic(DeltaTime);
@@ -188,15 +207,12 @@ void UBSAudioSubsystem::HandleActorSpawned(AActor* Actor)
 {
 	BindActor(Actor);
 	FBSArenaStage Stage;
-	if (BSArenaStage::Describe(Actor, Stage))
+	if (!bMenuWorld && BSArenaStage::Describe(Actor, Stage))
 	{
 		// Arène construite par le mode de jeu après le chargement du niveau (même la Fonderie, carte par défaut : S20)
-		if (Stage.MapId != MapId)
-		{
-			MapId = Stage.MapId;
-			PlayAmbience(FBSAudioDataLoader::LoadMapAmbience(UBSGameDataSubsystem::ResolveDataDirectory(), MapId));
-		}
-		ApplyArenaReverb();   // une fois par carte (ReverbMapId)
+		MapId = Stage.MapId;
+		bHasArena = true;
+		SoundArena();
 	}
 	if (const ABSEnemyProjectile* Orb = Cast<ABSEnemyProjectile>(Actor))
 	{
@@ -236,7 +252,7 @@ void UBSAudioSubsystem::BindActor(AActor* Actor)
 		Combat->OnHitLandedBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleHitLanded);
 		Combat->OnHeroHurtBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleHeroHurt);
 		Combat->OnHeroDiedBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleHeroDied);
-		Combat->OnOrbsReflectedBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleOrbsReflected);
+		// Renvoi d'orbe : plus écouté ici, chaque orbe joue son son (S28, ABSEnemyProjectile::ReceiveHeroHit)
 	}
 	if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Actor))
 	{
@@ -400,14 +416,6 @@ void UBSAudioSubsystem::HandleHeroDied()
 	}
 }
 
-void UBSAudioSubsystem::HandleOrbsReflected(int32 Count, FName SoundEvent)
-{
-	if (Count > 0)
-	{
-		PlayCueInternal(SoundEvent.IsNone() ? FString(TEXT("hero.reflect")) : SoundEvent.ToString(), true, HeroLocation(), HeroId, false);
-	}
-}
-
 void UBSAudioSubsystem::HandleEnemyPhase(ABSEnemyBase* Enemy, EBSEnemyPhase NewPhase)
 {
 	if (IsValid(Enemy) && NewPhase == EBSEnemyPhase::Windup)
@@ -425,8 +433,23 @@ void UBSAudioSubsystem::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 	}
 }
 
+void UBSAudioSubsystem::SoundArena()
+{
+	if (!FBSAudioRules::ArenaSounds(bMenuWorld, bAwaitMatch, Feed.IsValid() && Feed->IsLive()))
+	{
+		return;
+	}
+	// Rien ne se relance si la carte n'a pas changé (AmbienceEvent, ReverbMapId)
+	PlayAmbience(FBSAudioDataLoader::LoadMapAmbience(UBSGameDataSubsystem::ResolveDataDirectory(), MapId));
+	if (bHasArena)
+	{
+		ApplyArenaReverb();
+	}
+}
+
 void UBSAudioSubsystem::HandleMatchPhase(EBSMatchPhase NewPhase, int32 WaveNumber)
 {
+	SoundArena();
 	if (NewPhase == EBSMatchPhase::Wave)
 	{
 		// `wave_manager.gd > _start_next_wave` : annonce de vague, et le gong d'ouverture à la première
@@ -505,6 +528,29 @@ void UBSAudioSubsystem::Cue(const UObject* WorldContext, const FString& CueName,
 	}
 }
 
+void UBSAudioSubsystem::CueAfter(const UObject* WorldContext, float DelayS, const FString& CueName, const FVector& At,
+	const FString& Who, bool bBoss)
+{
+	UWorld* World = GEngine != nullptr ? GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::ReturnNull) : nullptr;
+	UBSAudioSubsystem* Audio = World != nullptr ? World->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	if (Audio == nullptr)
+	{
+		return;
+	}
+	if (DelayS <= 0.f)
+	{
+		Audio->PlayCueInternal(CueName, true, At, Who, bBoss);
+		return;
+	}
+	FPendingCue P;
+	P.Name = CueName;
+	P.At = At;
+	P.Who = Who;
+	P.bBoss = bBoss;
+	P.LeftS = DelayS;
+	Audio->PendingCues.Add(P);
+}
+
 void UBSAudioSubsystem::BossAnimCue(const UObject* WorldContext, const FString& BossId, const FString& Clip,
 	const FString& SoundEvent, bool bVoice, const FVector& At)
 {
@@ -580,6 +626,12 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	}
 	const int64 Now = NowMs();
 	if (Voices.IsDuplicate(EventId, bHasPos, At, Now, Config.DedupMs, Config.DedupRadiusM * 100.f))
+	{
+		return;
+	}
+	// Délai minimal propre à l'événement (refus martelé : un « non » net, pas une rafale) ; horodaté une fois le son accepté
+	const int64* LastMs = Ev->MinIntervalS > 0.f ? LastPlayMs.Find(EventId) : nullptr;
+	if (LastMs != nullptr && Now - *LastMs < static_cast<int64>(Ev->MinIntervalS * 1000.f))
 	{
 		return;
 	}
@@ -688,6 +740,10 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 		Voices.Release(Request.Id);
 		return;
 	}
+	if (Ev->MinIntervalS > 0.f)
+	{
+		LastPlayMs.Add(EventId, Now);   // horodaté une fois le son réellement lancé
+	}
 	FActiveVoice& V = Active.AddDefaulted_GetRef();
 	V.Id = Request.Id;
 	V.Comp = Comp;
@@ -762,7 +818,7 @@ void UBSAudioSubsystem::StopVoice(int32 Index)
 	FActiveVoice& V = Active[Index];
 	if (UAudioComponent* Comp = V.Comp.Get())
 	{
-		Comp->Stop();
+		Comp->FadeOut(0.025f, 0.f);   // voix volée : fondu de 25 ms, jamais de coupure franche (clic)
 	}
 	Voices.Release(V.Id);
 	Active.RemoveAt(Index);

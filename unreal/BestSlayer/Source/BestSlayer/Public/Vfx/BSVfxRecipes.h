@@ -229,6 +229,8 @@ namespace BSVfxRecipes
 
 	/** Temps fort d'une arrivée, d'une mort ou d'une relève (slam, embers, rift, echo, rise, fall, dust) ; bFull faux : allié, version allégée. */
 	/** Traînée du balancier et du laser de l'Astrarique : dalles brisées de part et d'autre de la ligne, braises violettes entre elles, jamais un trait continu. */
+	/** Matière du laser de l'Astrarique pendant qu'il brûle, à relancer toutes les 0,07 s : la Faille se déchire autour du rayon. */
+	BESTSLAYER_API void AstralBeam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Dir, float LengthCm, float HalfWidthCm, int32 Serial);
 	BESTSLAYER_API void AstralLine(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Dir, float LengthCm, float Power);
 	BESTSLAYER_API void HeroStage(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Kind, const FVector& Feet, const FVector& Dir, const FLinearColor& Color, bool bFull);
 

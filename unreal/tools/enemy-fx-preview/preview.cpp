@@ -163,7 +163,22 @@ int main(int Argc, char** Argv)
 				if (T >= Tele && static_cast<int>(T / Lava.EmberEvery) != static_cast<int>((T - Dt) / Lava.EmberEvery)) { BSEnemyFx::FissureEmber(S, C, Zone, ZoneFloor, 3, static_cast<int>(T / Lava.EmberEvery), Lava); }
 			},
 			[&](FBSVfxMesh& G, FBSVfxMesh& D) {
-				for (int I = 0; I < 3; ++I) { BSEnemyFx::SlamCone(G, FBSFloorPatch(), Crowd[I], -Crowd[I].GetSafeNormal(), TankT.SlamReach(), TankT.SlamHalfAngle, std::min(TimeS / TankPrep, 1.f), TimeS, Red, Ref); }
+				// Trois coups décalés de 0,2 s : le premier à tomber doit se désigner sur une image fixe
+				TArray<BSEnemyFx::FConeOmen> Cones;
+				for (int I = 0; I < 3; ++I)
+				{
+					BSEnemyFx::FConeOmen Cone;
+					Cone.Feet = Crowd[I];
+					Cone.Fwd = -Crowd[I].GetSafeNormal();
+					Cone.ReachCm = TankT.SlamReach();
+					Cone.LeftS = std::max(TankPrep + .2f * static_cast<float>(I) - TimeS, 0.f);
+					Cones.Add(Cone);
+				}
+				for (int I = 0; I < 3; ++I)
+				{
+					BSEnemyFx::SlamCone(G, FBSFloorPatch(), Cones[I].Feet, Cones[I].Fwd, Cones[I].ReachCm, TankT.SlamHalfAngle, std::clamp(1.f - Cones[I].LeftS / TankPrep, 0.f, 1.f), TimeS, Red, Ref,
+						BSEnemyFx::ShareCones(Cones, I));
+				}
 				DrawZone(G, D);
 			},
 			[&] {

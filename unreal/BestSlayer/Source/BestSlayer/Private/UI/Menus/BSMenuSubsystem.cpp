@@ -512,6 +512,14 @@ void UBSMenuSubsystem::OpenPause()
 	Now.Time = RunTime;
 	Now.bHub = !Hub.IsValid();
 	Now.bTraining = Hub.IsValid();
+	if (const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get())
+	{
+		for (int32 Slot = 0; Slot < 2; ++Slot)
+		{
+			Now.AttackKey[Slot] = Mine->KeyLabel(TEXT("attack"), Slot == 1);
+			Now.JumpKey[Slot] = Mine->KeyLabel(TEXT("jump"), Slot == 1);
+		}
+	}
 	if (HeroCombat.IsValid())
 	{
 		Now.Health = HeroCombat->GetHealth();

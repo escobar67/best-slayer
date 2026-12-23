@@ -635,6 +635,7 @@ int main(int Argc, char** Argv)
 			const int32 Beat = static_cast<int32>(T / .2f);
 			if (Beat != static_cast<int32>((T - 1.f / 60.f) / .2f)) { BSRemains::Puff(S, C, ScrapCfg, TEXT("smoke.2"), FVector(900, 0, 200), T / 9.f); if (T > 1.5f) { BSRemains::Veil(S, C, ScrapCfg, FVector(900, 0, 0), Beat); } } }, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},
 		{"astral_ligne", {.05f, .12f, .4f, .8f}, [&](FBSVfxSim& S) { AstralLine(S, C, FVector(250, 200, 0), FVector(1, -.25, 0).GetSafeNormal(), 1400.f, 1.f); }, {}},
+		{"astral_rayon", {.1f, .25f, .4f, .6f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) { static int N = 0; if (T < .5f && std::fmod(T, .07f) < 1.f / 60.f) { AstralBeam(S, C, FVector(900, -600, 110), FVector(-.3, 1, 0).GetSafeNormal(), 1500.f, 110.f, ++N); } }},
 		{"astral_laser", {.05f, .12f, .4f, .8f}, [&](FBSVfxSim& S) { AstralLine(S, C, FVector(900, 0, 0), FVector(-.3, 1, 0).GetSafeNormal(), 900.f, 1.5f); }, {}},
 		{"arrivee_terre", {.3f, 1.3f, 1.62f, 2.1f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
 			const int32 Beat = static_cast<int32>(T / .3f);
