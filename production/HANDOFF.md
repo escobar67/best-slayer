@@ -123,6 +123,12 @@
   **Attend le PC** : compilation, éblouissement réel, lecture en mêlée et sur sol clair, vrai modèle, murs et pentes.
   Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 7** : arrivées de boss 6,5, morts de boss 5,5, tutoriel 5,5,
+  entraînement 6,5, annonces des ennemis 6,5, écran des touches 7. Caméra figée (C46) et chaîne du Contremaître (B25) corrigées puis relues.
+  Pour le retour du PC, suivre dans l'ordre `production/qa/a-juger-sur-pc.md`. Preuves : dossier `-tour7/`. Rien vu en jeu.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 6** : caméra branchée 7, Fantassin 7, interface 7,
+  sons 6 (interface sonore 7), sauvegarde 6,5, réglages 6. Ne pas appliquer `branchement.patch` (PR 516) avant la correction de C43
+  et U28. Les plus graves : touches non modifiables (C13), pas de reprise de partie (E33). Preuves : `-tour6/`. Rien vu en jeu.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tours 4 et 5** : Sévère, Demain-9, Brèche, matières et
   écran des cartes à 7 (maximum sans Unreal) ; Radôme 6,5, HUD 6,5, pause et fiche 6, caméra et commandes 6,5, ennemis 7 (annonces 6, sons 5). À savoir avant de brancher
   la caméra (PR 506) : le héros reste commandé par le contrôleur (Source = None, C26) ; étapes et risques dans `2-camera.md`. Rappel de lame du Fantassin
