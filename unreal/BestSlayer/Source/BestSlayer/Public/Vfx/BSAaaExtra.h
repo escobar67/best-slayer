@@ -1,0 +1,55 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Vfx/BSAaaFlip.h"
+#include "Vfx/BSVfxConfig.h"
+
+/**
+ * Recettes des effets restants, sans moteur : Mère-Crachat, chaîne du Contremaître, choc contre le décor, ennemi sonné,
+ * objets. Mêmes règles que BSVfxRecipes : ce qui frappe est montré à sa taille exacte, aucun anneau au sol.
+ */
+namespace BSAaaRecipes
+{
+	/** Dégradé d'acide tiré de la couleur du boss. */
+	BESTSLAYER_API FBSVfxRamp AcidRamp(const FBSVfxConfig& Cfg);
+
+	// --- Mère-Crachat ---
+	/** Crachat en vol : goutte étirée et traîne. */
+	BESTSLAYER_API void AcidFlight(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At);
+	/** Impact d'un crachat : corolle de liquide jusqu'au bord exact, gouttes et vapeur. bFirst : le premier de la salve éclaire. */
+	BESTSLAYER_API void AcidSplash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, bool bFirst);
+	/** Flaque : bulles et vapeur ; Age01 → 1, elle sèche. À appeler à chaque image. */
+	BESTSLAYER_API void AcidPuddle(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, float Age01, float Dt, float& Debt, int32& Serial);
+	/** Gorgée : filets d'air et de bile aspirés vers la gueule depuis RadiusCm (couche Glow). K : force 0 à 1. */
+	BESTSLAYER_API void GulpFlow(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBSAaaView& View, const FVector& Mouth, const FVector& Feet, float RadiusCm, float TimeS, float K);
+	/** Point faible : cœur de la gueule ouverte (couche Glow). */
+	BESTSLAYER_API void GulpMaw(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBSAaaView& View, const FVector& Mouth, float TimeS, float K);
+	BESTSLAYER_API void GulpSpit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Mouth, const FVector& Dir);
+	/** Retombée du bond : terre, poussière humide et bile ; ne blesse pas, donc pas de couleur de danger au bord. */
+	BESTSLAYER_API void HopLand(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float BodyCm);
+	BESTSLAYER_API void EggBreak(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet);
+
+	// --- Contremaître ---
+	/** Chaîne de From à To (couche Solid) : maillons alternés, ventre SagCm au milieu. */
+	BESTSLAYER_API void Chain(FBSVfxMesh& Solid, const FVector& From, const FVector& To, float SagCm, float LinkCm);
+	/** Crochet à trois dents au bout de la chaîne, tourné vers Dir. */
+	BESTSLAYER_API void Hook(FBSVfxMesh& Solid, const FVector& At, const FVector& Dir, float SizeCm);
+	/** Masse du moulinet au bout de la chaîne. */
+	BESTSLAYER_API void Weight(FBSVfxMesh& Solid, const FVector& At, float SizeCm, float SpinDeg);
+
+	// --- Ennemis ---
+	/** Choc d'un ennemi projeté contre le décor (feedback.json > wall_slam). Normal sort du mur ; SpeedMS = vitesse du recul. */
+	BESTSLAYER_API void WallSlam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Slam, const FVector& Point, const FVector& Normal, float FloorZ, float SpeedMS);
+	/** Étoiles d'un ennemi sonné, en couronne penchée au-dessus de lui (couche Glow). */
+	BESTSLAYER_API void StunStars(FBSVfxMesh& Glow, const FBSVfxSheet& Slam, const FBSAaaView& View, const FVector& Above, float TimeS, float EnergyRef, float Energy);
+	/** Coup paré par le bouclier du Tank : étincelles franches et éclat froid, sans la gerbe d'un coup qui porte. */
+	BESTSLAYER_API void ShieldBlock(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& ToHero);
+
+	// --- Objets ---
+	/** Objet ramassé : colonne à la couleur de la rareté, braises et lumière (loot_items.json > pickup_fx). */
+	BESTSLAYER_API void ItemPickup(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color, float PillarM, float Seconds, int32 Embers, float LightEnergy, float LightRangeCm, float WidthCm);
+	/** Transformation gagnée : gerbe qui monte. */
+	BESTSLAYER_API void TransformBirth(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
+	/** Braises tenues autour du héros, une couleur par transformation (couche Glow). */
+	BESTSLAYER_API void TransformAura(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& Feet, const TArray<FLinearColor>& Colors, float TimeS, float EnergyRef);
+}
