@@ -1,0 +1,99 @@
+#pragma once
+
+#include "Containers/Ticker.h"
+#include "Core/BSSaveDiskEngine.h"
+#include "Core/BSSettingsStore.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Templates/UniquePtr.h"
+#include "BSSettingsSubsystem.generated.h"
+
+class FViewport;
+class UWorld;
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnSettingsChanged, EBSSettingsPart /*Part*/);
+DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnSettingsFailed, const FString& /*Message*/);
+
+/** Une ligne de la page des commandes : ce que fait l'action et ses touches du moment. */
+struct FBSControlLine
+{
+	FString Id;
+	FString Label;
+	FString Group;
+	/** « — » sans touche. */
+	FString Keyboard;
+	FString Gamepad;
+};
+
+/**
+ * Réglages du joueur dans le moteur : lit settings.json au lancement, applique lui-même le son (dans chaque monde, hub
+ * compris) et l'image, et prévient les autres (OnChanged). Les règles sont dans FBSSettingsStore.
+ *
+ *   const FBSGameSettings& S = UBSSettingsSubsystem::Current();              // lecture, jamais nulle
+ *   Settings->GetStore().Set("video/fov", 90.0);                            // écrit, applique, prévient
+ *   Settings->OnChanged.AddUObject(this, &UMonObjet::HandleSettings);
+ */
+UCLASS()
+class BESTSLAYER_API UBSSettingsSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	/** Les réglages du jeu ouvert ; nul dans un commandlet ou avant le lancement. */
+	static UBSSettingsSubsystem* Get();
+	/** Valeurs du moment, ou celles de départ sans jeu ouvert. */
+	static const FBSGameSettings& Current();
+
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+	/** Lecture et changement des réglages et des touches ; BeginEdit et EndEdit pour un écran d'options. */
+	FBSSettingsStore& GetStore() { return *Store; }
+	/** Applique aussitôt, écrit une seule fois quand le joueur a fini de bouger son curseur. */
+	void ChangeSoon(const FBSGameSettings& New);
+
+	FBSOnSettingsChanged OnChanged;
+	/** Écriture impossible, en mots pour le joueur. */
+	FBSOnSettingsFailed OnSaveFailed;
+
+	// --- Commandes ------------------------------------------------------------------------------------------------------
+	/** Toutes les actions remappables avec leurs touches du moment, dans l'ordre de l'écran des options. */
+	TArray<FBSControlLine> GetControls() const;
+	/** Touche d'une action, prête à afficher (« Clic gauche », « RT ») ; « — » sans touche. */
+	FString KeyLabel(const FString& Action, bool bGamepad) const;
+	/** Disposition du clavier, relue à chaque appel : le joueur peut en changer en cours de partie. */
+	FBSKeyLayout GetLayout() const;
+
+	/** Volumes du joueur sur les sons de ce monde. */
+	void ApplyAudio(const UWorld& World) const;
+	/** Champ de vision horizontal à donner à la caméra, pour la forme de l'écran. */
+	float CameraFov() const;
+	/** « fr » ou « en ». */
+	FString GetLanguage() const;
+
+	/** Appelé par UBSCoreWorldLink quand un monde de jeu s'ouvre. */
+	void HandleWorldReady(const UWorld& World);
+
+private:
+	TUniquePtr<FBSEngineDisk> Disk;
+	TUniquePtr<FBSSettingsStore> Store;
+	/** Premier lancement : l'image attend que la fenêtre existe. */
+	bool bVideoPending = false;
+	bool bWindowBound = false;
+	bool bApplying = false;
+	double AppliedScale = 0.0;
+	FTSTicker::FDelegateHandle WriteTicker;
+	FDelegateHandle ResizeHandle;
+	FDelegateHandle FullscreenHandle;
+
+	bool HandleWrite(float DeltaTime);
+	void HandleChanged(EBSSettingsPart Part);
+	void HandleResized(FViewport* Viewport, uint32 Unused);
+	void HandleFullscreen(bool bFullscreen);
+	/** Le jeu tient sa fenêtre : ni éditeur, ni serveur, ni partie automatique. */
+	static bool OwnsWindow();
+	static FIntPoint WindowSize();
+	void ApplyVideo();
+	/** Réglages d'image qu'Unreal ne garde pas : lissage, lueur, ombres de contact. */
+	void ApplyRendering() const;
+};

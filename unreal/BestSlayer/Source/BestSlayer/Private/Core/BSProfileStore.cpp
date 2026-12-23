@@ -23,7 +23,7 @@ namespace BSProfileStoreDetail
 		}
 	}
 
-	void Count(FBSSaveValue& V, const char* Key, int64 Plus) { V.Set(Key, V[Key].AsInt() + Plus); }
+	void Raise(FBSSaveValue& V, const char* Key, int64 Plus) { V.Set(Key, V[Key].AsInt() + Plus); }
 
 	int32 Int(const FBSSaveValue& V) { return static_cast<int32>(std::clamp<int64>(V.AsInt(), -2147483647LL, 2147483647LL)); }
 
@@ -96,10 +96,10 @@ FBSSaveValue FBSMatchMeasures::ToRun() const
 
 // --- Fonctions pures ---------------------------------------------------------------------------------------------------
 
-std::string FBSProfileStore::MakeUuid(IBSSaveDisk& Disk)
+std::string FBSProfileStore::MakeUuid(IBSSaveDisk& From)
 {
 	uint8 B[16] = {};
-	Disk.RandomBytes(B, 16);
+	From.RandomBytes(B, 16);
 	B[6] = static_cast<uint8>((B[6] & 0x0F) | 0x40);
 	B[8] = static_cast<uint8>((B[8] & 0x3F) | 0x80);
 	std::string Out;
@@ -436,7 +436,7 @@ bool FBSProfileStore::Save(const std::string& Reason)
 		return false;
 	}
 	Profile.Set("saved_at", BSSaveFile::IsoTime(Disk.NowUnix()));
-	Count(Profile, "save_count", 1);
+	Raise(Profile, "save_count", 1);
 	const std::string Temp = std::string(ProfileFile) + ".tmp";
 	const std::string Bytes = BSSaveJson::Seal(Profile, true);
 	if (!Disk.Write(Temp, Bytes))
@@ -582,9 +582,9 @@ void FBSProfileStore::AddHeroStats(EBSMatchResult Result, const FBSMatchMeasures
 		return;
 	}
 	FBSSaveValue& H = Profile.Edit("hero_stats").Edit(M.Hero);
-	BSProfileStoreDetail::Count(H, "played", 1);
-	BSProfileStoreDetail::Count(H, "won", Result == EBSMatchResult::Won ? 1 : 0);
-	BSProfileStoreDetail::Count(H, "kills", M.Kills);
+	BSProfileStoreDetail::Raise(H, "played", 1);
+	BSProfileStoreDetail::Raise(H, "won", Result == EBSMatchResult::Won ? 1 : 0);
+	BSProfileStoreDetail::Raise(H, "kills", M.Kills);
 	H.Set("best_level", std::max<int64>(H["best_level"].AsInt(), M.Level));
 	H.Set("best_time", H["best_time"].AsDouble());
 	if (Result == EBSMatchResult::Won)
@@ -603,13 +603,13 @@ void FBSProfileStore::RecordMatch(EBSMatchResult Result, const FBSMatchMeasures&
 	bMatchCounted = true;
 	const int64 Damage = std::max<int64>(M.DamageDealt, 0);
 	FBSSaveValue& Stats = Profile.Edit("stats");
-	Count(Stats, "played", 1);
-	Count(Stats, "won", Result == EBSMatchResult::Won ? 1 : 0);
-	Count(Stats, "lost", Result == EBSMatchResult::Won ? 0 : 1);
-	Count(Stats, "abandoned", Result == EBSMatchResult::Abandoned ? 1 : 0);
-	Count(Stats, "kills", M.Kills);
-	Count(Stats, "damage_dealt", Damage);
-	Count(Stats, "gold_earned", std::max<int64>(M.GoldEarned, 0));
+	Raise(Stats, "played", 1);
+	Raise(Stats, "won", Result == EBSMatchResult::Won ? 1 : 0);
+	Raise(Stats, "lost", Result == EBSMatchResult::Won ? 0 : 1);
+	Raise(Stats, "abandoned", Result == EBSMatchResult::Abandoned ? 1 : 0);
+	Raise(Stats, "kills", M.Kills);
+	Raise(Stats, "damage_dealt", Damage);
+	Raise(Stats, "gold_earned", std::max<int64>(M.GoldEarned, 0));
 	Stats.Set("time_played", Stats["time_played"].AsDouble() + M.Duration);
 	Stats.Set("best_level", std::max<int64>(Stats["best_level"].AsInt(), M.Level));
 	if (Result == EBSMatchResult::Won)

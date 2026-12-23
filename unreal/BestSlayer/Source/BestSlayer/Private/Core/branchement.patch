@@ -1,0 +1,325 @@
+diff --git a/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchHeroRig.cpp b/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchHeroRig.cpp
+index 5ff84f6..d7e9bc9 100644
+--- a/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchHeroRig.cpp
++++ b/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchHeroRig.cpp
+@@ -5,6 +5,7 @@
+ #include "BestSlayer.h"
+ #include "Bosses/BSBossBase.h"
+ #include "Camera/CameraComponent.h"
++#include "Core/BSSettingsSubsystem.h"
+ #include "Combat/BSHeroCombatComponent.h"
+ #include "Components/CapsuleComponent.h"
+ #include "Components/PrimitiveComponent.h"
+@@ -377,7 +378,7 @@ void UBSMatchHeroRig::RumbleBy(float Trauma)
+ 	{
+ 		return;
+ 	}
+-	const FBSVfxHaptics::FPulse Pulse = Haptics.Request(GetWorld()->GetRealTimeSeconds(), Trauma, 1.f);
++	const FBSVfxHaptics::FPulse Pulse = Haptics.Request(GetWorld()->GetRealTimeSeconds(), Trauma, static_cast<float>(UBSSettingsSubsystem::Current().Vibration));
+ 	if (!Pulse.IsPlayed())
+ 	{
+ 		return;
+@@ -396,7 +397,9 @@ void UBSMatchHeroRig::SetReduceMotion(bool bOn)
+ {
+ 	// Un seul réglage par kit, lu aussi par UBSBossStage pour les secousses des boss
+ 	bCalm = bOn;
+-	WithKit([bOn](auto& K) { K.ScreenShakeSetting = bOn ? 0.2f : 1.f; });
++	const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
++	const float Shake = static_cast<float>(Mine.ScreenShake) * (bOn ? 0.2f : 1.f);
++	WithKit([Shake, &Mine](auto& K) { K.ScreenShakeSetting = Shake; K.bMeleeAimAssist = Mine.bAimAssist; });
+ }
+ 
+ void UBSMatchHeroRig::HandleBossShake(float Trauma)
+@@ -718,14 +721,13 @@ void UBSMatchHeroRig::TickCamera(float Dt)
+ 	{
+ 		return;
+ 	}
+-	const FBSPresentationData& P = FBSPresentationData::Get();
+ 	float CastFovDeg = 0.f;
+ 	float CastArmCm = 0.f;
+ 	if (const UBSDemain9KitComponent* D = Demain9.Get(); D && !D->GetUltimateCamera(CastFovDeg, CastArmCm))
+ 	{
+ 		CastFovDeg = CastArmCm = 0.f;
+ 	}
+-	const float VerticalDeg = P.VerticalFovDeg + DashFovKick() + CameraData.BossFightFovAddDeg * BossCamera.GetFightShare() + CastFovDeg;
++	const float VerticalDeg = static_cast<float>(UBSSettingsSubsystem::Current().Fov) + DashFovKick() + CameraData.BossFightFovAddDeg * BossCamera.GetFightShare() + CastFovDeg;
+ 	const FVector At = Body->GetActorLocation();
+ 	const float FeetZ = static_cast<float>(At.Z) - Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+ 	BossCamera.Update(GetWorld(), At, FeetZ, Cam, Body->GetControlRotation().GetNormalized().Pitch, VerticalDeg, CameraData, Dt);
+diff --git a/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchPlayerController.cpp b/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchPlayerController.cpp
+index 909606e..8e969aa 100644
+--- a/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchPlayerController.cpp
++++ b/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchPlayerController.cpp
+@@ -1,5 +1,6 @@
+ #include "Match/BSMatchPlayerController.h"
+ 
++#include "Core/BSInputBinder.h"
+ #include "Arena/BSArenaStage.h"
+ #include "Engine/LocalPlayer.h"
+ #include "Engine/World.h"
+@@ -82,7 +83,7 @@ void ABSMatchPlayerController::BuildInput()
+ 	StartAction = MatchAction(this, TEXT("IA_MatchStart"));
+ 	QuitAction = MatchAction(this, TEXT("IA_MatchQuit"));
+ 
+-	// Positions physiques des touches : W/A/S/D d'Unreal = Z/Q/S/D sur un clavier AZERTY
++	// Touches de départ d'un clavier QWERTY ; UBSInputBinder pose ensuite celles du joueur, dans sa disposition
+ 	MatchDirection(Mapping, MoveAction, EKeys::W, true, false);
+ 	MatchDirection(Mapping, MoveAction, EKeys::S, true, true);
+ 	MatchDirection(Mapping, MoveAction, EKeys::D, false, false);
+@@ -170,6 +171,11 @@ void ABSMatchPlayerController::BeginPlay()
+ 	{
+ 		Input->AddMappingContext(Mapping, 0);
+ 	}
++	// Touches du joueur, à la place de celles de départ posées par BuildInput ; suit ensuite ses changements
++	Binder = NewObject<UBSInputBinder>(this);
++	Binder->Setup(this, Mapping, {{TEXT("move"), MoveAction}, {TEXT("look"), LookStickAction}, {TEXT("jump"), JumpAction},
++		{TEXT("dash"), DashAction}, {TEXT("attack"), AttackAction}, {TEXT("skill"), SkillAction},
++		{TEXT("ultimate"), UltimateAction}, {TEXT("interact"), InteractAction}}, {PauseAction});
+ 	if (const ABSMatchGameMode* Mode = GetWorld()->GetAuthGameMode<ABSMatchGameMode>())
+ 	{
+ 		ChosenHero = Mode->GetHeroId();
+diff --git a/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuDataLoader.cpp b/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuDataLoader.cpp
+index acf82ed..acd3e65 100644
+--- a/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuDataLoader.cpp
++++ b/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuDataLoader.cpp
+@@ -1,88 +1,11 @@
+ #include "UI/Menus/BSMenuDataLoader.h"
+ 
++#include "Core/BSCoreMenuBridge.h"
+ #include "Data/BSGameDataSubsystem.h"
+ #include "Hero/Common/BSFlatJsonLoader.h"
+-#include "Misc/ConfigCacheIni.h"
+ #include "Misc/FileHelper.h"
+ #include "Misc/Paths.h"
+ 
+-namespace BSMenuDataDetail
+-{
+-	const TCHAR* SettingsSection = TEXT("BestSlayer.Menus");
+-	const TCHAR* ProfileSection = TEXT("BestSlayer.Profil");
+-
+-	/** Un seul parcours pour lire et écrire : une clé ne peut pas être sauvée sous un nom et relue sous un autre. */
+-	struct FStore
+-	{
+-		const TCHAR* Section;
+-		bool bSave;
+-
+-		void Key(const TCHAR* Name, float& V) const
+-		{
+-			bSave ? GConfig->SetFloat(Section, Name, V, GGameUserSettingsIni) : static_cast<void>(GConfig->GetFloat(Section, Name, V, GGameUserSettingsIni));
+-		}
+-		void Key(const TCHAR* Name, int32& V) const
+-		{
+-			bSave ? GConfig->SetInt(Section, Name, V, GGameUserSettingsIni) : static_cast<void>(GConfig->GetInt(Section, Name, V, GGameUserSettingsIni));
+-		}
+-		void Key(const TCHAR* Name, bool& V) const
+-		{
+-			bSave ? GConfig->SetBool(Section, Name, V, GGameUserSettingsIni) : static_cast<void>(GConfig->GetBool(Section, Name, V, GGameUserSettingsIni));
+-		}
+-		void Key(const TCHAR* Name, FString& V) const
+-		{
+-			bSave ? GConfig->SetString(Section, Name, *V, GGameUserSettingsIni) : static_cast<void>(GConfig->GetString(Section, Name, V, GGameUserSettingsIni));
+-		}
+-	};
+-
+-	void Walk(const FStore& Store, FBSMenuSettings& V)
+-	{
+-		Store.Key(TEXT("Master"), V.Master);
+-		Store.Key(TEXT("Music"), V.Music);
+-		Store.Key(TEXT("Effects"), V.Effects);
+-		Store.Key(TEXT("Ambience"), V.Ambience);
+-		Store.Key(TEXT("Voices"), V.Voices);
+-		Store.Key(TEXT("Interface"), V.Interface);
+-		Store.Key(TEXT("WindowMode"), V.WindowMode);
+-		Store.Key(TEXT("VSync"), V.bVSync);
+-		Store.Key(TEXT("FpsLimit"), V.FpsLimit);
+-		Store.Key(TEXT("RenderScale"), V.RenderScale);
+-		Store.Key(TEXT("Quality"), V.Quality);
+-		Store.Key(TEXT("HudScale"), V.HudScale);
+-		Store.Key(TEXT("HudOpacity"), V.HudOpacity);
+-		Store.Key(TEXT("Colorblind"), V.Colorblind);
+-		Store.Key(TEXT("CinematicCamera"), V.Cinematic);
+-		Store.Key(TEXT("ReduceMotion"), V.bReduceMotion);
+-		Store.Key(TEXT("Photosensitive"), V.bPhotosensitive);
+-		Store.Key(TEXT("MouseSensitivity"), V.MouseSensitivity);
+-		Store.Key(TEXT("PadSensitivity"), V.PadSensitivity);
+-		Store.Key(TEXT("InvertY"), V.bInvertY);
+-	}
+-
+-	void Walk(const FStore& Store, FBSMenuProfile& V)
+-	{
+-		Store.Key(TEXT("Games"), V.Games);
+-		Store.Key(TEXT("Victories"), V.Victories);
+-		Store.Key(TEXT("Defeats"), V.Defeats);
+-		Store.Key(TEXT("Abandons"), V.Abandons);
+-		Store.Key(TEXT("Kills"), V.Kills);
+-		Store.Key(TEXT("BestLevel"), V.BestLevel);
+-		Store.Key(TEXT("BestTime"), V.BestTime);
+-		Store.Key(TEXT("Pm"), V.Pm);
+-		Store.Key(TEXT("Hero"), V.Last.Hero);
+-		Store.Key(TEXT("Map"), V.Last.Map);
+-		Store.Key(TEXT("Mode"), V.Last.Mode);
+-		Store.Key(TEXT("Difficulty"), V.Last.Difficulty);
+-		FString Recent = FString::Join(V.Recent, TEXT("|"));
+-		Store.Key(TEXT("Recent"), Recent);
+-		if (!Store.bSave)
+-		{
+-			V.Recent.Reset();
+-			Recent.ParseIntoArray(V.Recent, TEXT("|"));
+-		}
+-	}
+-}
+-
+ bool BSMenuDataLoader::LoadFiles(FBSMenuFiles& Out, TArray<FString>& OutErrors)
+ {
+ 	const FString Assets = FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."));
+@@ -107,42 +30,10 @@ bool BSMenuDataLoader::LoadFiles(FBSMenuFiles& Out, TArray<FString>& OutErrors)
+ 	return bOk;
+ }
+ 
+-FBSMenuSettings BSMenuDataLoader::LoadSettings()
+-{
+-	FBSMenuSettings Settings;
+-	if (GConfig != nullptr)
+-	{
+-		BSMenuDataDetail::Walk(BSMenuDataDetail::FStore{BSMenuDataDetail::SettingsSection, false}, Settings);
+-	}
+-	return BSMenuOptions::Clamp(Settings);
+-}
++FBSMenuSettings BSMenuDataLoader::LoadSettings() { return BSCoreMenuBridge::LoadSettings(); }
+ 
+-void BSMenuDataLoader::SaveSettings(const FBSMenuSettings& Settings)
+-{
+-	if (GConfig != nullptr)
+-	{
+-		FBSMenuSettings Copy = Settings;
+-		BSMenuDataDetail::Walk(BSMenuDataDetail::FStore{BSMenuDataDetail::SettingsSection, true}, Copy);
+-		GConfig->Flush(false, GGameUserSettingsIni);
+-	}
+-}
++void BSMenuDataLoader::SaveSettings(const FBSMenuSettings& Settings) { BSCoreMenuBridge::SaveSettings(Settings); }
+ 
+-FBSMenuProfile BSMenuDataLoader::LoadProfile()
+-{
+-	FBSMenuProfile Profile;
+-	if (GConfig != nullptr)
+-	{
+-		BSMenuDataDetail::Walk(BSMenuDataDetail::FStore{BSMenuDataDetail::ProfileSection, false}, Profile);
+-	}
+-	return Profile;
+-}
++FBSMenuProfile BSMenuDataLoader::LoadProfile() { return BSCoreMenuBridge::LoadProfile(); }
+ 
+-void BSMenuDataLoader::SaveProfile(const FBSMenuProfile& Profile)
+-{
+-	if (GConfig != nullptr)
+-	{
+-		FBSMenuProfile Copy = Profile;
+-		BSMenuDataDetail::Walk(BSMenuDataDetail::FStore{BSMenuDataDetail::ProfileSection, true}, Copy);
+-		GConfig->Flush(false, GGameUserSettingsIni);
+-	}
+-}
++void BSMenuDataLoader::SaveProfile(const FBSMenuProfile& Profile) { BSCoreMenuBridge::SaveProfile(Profile); }
+diff --git a/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuSubsystem.cpp b/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuSubsystem.cpp
+index 37be3fd..bf3677f 100644
+--- a/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuSubsystem.cpp
++++ b/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuSubsystem.cpp
+@@ -11,7 +11,6 @@
+ #include "Engine/World.h"
+ #include "EngineUtils.h"
+ #include "Game/BSGameMode.h"
+-#include "GameFramework/GameUserSettings.h"
+ #include "GameFramework/PlayerController.h"
+ #include "HAL/IConsoleManager.h"
+ #include "Hero/BSHeroCharacter.h"
+@@ -247,7 +246,7 @@ void UBSMenuSubsystem::BindWorld()
+ 		{
+ 			// Premier instant où le HUD et le joueur existent : les réglages gardés s'appliquent
+ 			bHudReady = true;
+-			ApplySettings(false);
++			ApplySettings();
+ 		}
+ 	}
+ 	if (!HeroCombat.IsValid())
+@@ -660,7 +659,7 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
+ 				Entry.Screen->Env.bReduceMotion = Settings.bReduceMotion;
+ 				Entry.Screen->Env.bPhotosensitive = Settings.bPhotosensitive;
+ 			}
+-			ApplySettings(true);
++			ApplySettings();
+ 			BSMenuDataLoader::SaveSettings(Settings);
+ 		}
+ 	}
+@@ -806,16 +805,9 @@ void UBSMenuSubsystem::PlaySound(EBSMenuSound Sound)
+ 	UBSAudioSubsystem::Cue(this, FString(Name), FVector::ZeroVector, FString(), false, false);
+ }
+ 
+-void UBSMenuSubsystem::ApplySettings(bool bVideo)
++void UBSMenuSubsystem::ApplySettings()
+ {
+-	if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>())
+-	{
+-		Audio->SetBusVolume(TEXT("Musique"), BSMenuOptions::BusVolume(Settings, Settings.Music));
+-		Audio->SetBusVolume(TEXT("Effets"), BSMenuOptions::BusVolume(Settings, Settings.Effects));
+-		Audio->SetBusVolume(TEXT("Ambiance"), BSMenuOptions::BusVolume(Settings, Settings.Ambience));
+-		Audio->SetBusVolume(TEXT("Voix"), BSMenuOptions::BusVolume(Settings, Settings.Voices));
+-		Audio->SetBusVolume(TEXT("Interface"), BSMenuOptions::BusVolume(Settings, Settings.Interface));
+-	}
++	// Son et image : UBSSettingsSubsystem les applique dès que SaveSettings les lui donne
+ 	const APlayerController* PC = Player();
+ 	if (const ABSCombatHud* Hud = PC != nullptr ? Cast<ABSCombatHud>(PC->GetHUD()) : nullptr)
+ 	{
+@@ -831,21 +823,6 @@ void UBSMenuSubsystem::ApplySettings(bool bVideo)
+ 			Offers->bReduceMotion = Settings.bReduceMotion;
+ 		}
+ 	}
+-	// L'image (fenêtre, qualité) est déjà gardée par Unreal : elle ne se réapplique que lorsque le joueur la change
+-	UGameUserSettings* Video = bVideo ? UGameUserSettings::GetGameUserSettings() : nullptr;
+-	if (Video == nullptr)
+-	{
+-		return;
+-	}
+-	const EWindowMode::Type Mode = Settings.WindowMode == 0 ? EWindowMode::Fullscreen
+-		: (Settings.WindowMode == 1 ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
+-	Video->SetFullscreenMode(Mode);
+-	Video->SetVSyncEnabled(Settings.bVSync);
+-	Video->SetFrameRateLimit(static_cast<float>(Settings.FpsLimit));
+-	// La qualité d'ensemble règle aussi l'échelle de rendu : la nôtre passe après
+-	Video->SetOverallScalabilityLevel(Settings.Quality);
+-	Video->SetResolutionScaleValueEx(Settings.RenderScale * 100.f);
+-	Video->ApplySettings(false);
+ }
+ 
+ // --- Hub -----------------------------------------------------------------------------------------------------------
+diff --git a/unreal/BestSlayer/Source/BestSlayer/Public/Match/BSMatchPlayerController.h b/unreal/BestSlayer/Source/BestSlayer/Public/Match/BSMatchPlayerController.h
+index 23f101a..80ca245 100644
+--- a/unreal/BestSlayer/Source/BestSlayer/Public/Match/BSMatchPlayerController.h
++++ b/unreal/BestSlayer/Source/BestSlayer/Public/Match/BSMatchPlayerController.h
+@@ -6,6 +6,7 @@
+ #include "BSMatchPlayerController.generated.h"
+ 
+ class ABSMatchDirector;
++class UBSInputBinder;
+ class UBSMatchHeroRig;
+ class UInputAction;
+ class UInputMappingContext;
+@@ -96,6 +97,7 @@ private:
+ 	void OnRestart(const FInputActionValue& Value);
+ 
+ 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> Mapping;
++	UPROPERTY(Transient) TObjectPtr<UBSInputBinder> Binder;
+ 	UPROPERTY(Transient) TObjectPtr<UInputAction> MoveAction;
+ 	UPROPERTY(Transient) TObjectPtr<UInputAction> LookMouseAction;
+ 	UPROPERTY(Transient) TObjectPtr<UInputAction> LookStickAction;
+diff --git a/unreal/BestSlayer/Source/BestSlayer/Public/UI/Menus/BSMenuSubsystem.h b/unreal/BestSlayer/Source/BestSlayer/Public/UI/Menus/BSMenuSubsystem.h
+index 491d1e5..264404e 100644
+--- a/unreal/BestSlayer/Source/BestSlayer/Public/UI/Menus/BSMenuSubsystem.h
++++ b/unreal/BestSlayer/Source/BestSlayer/Public/UI/Menus/BSMenuSubsystem.h
+@@ -113,7 +113,7 @@ private:
+ 	void Dispatch();
+ 	void OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& Event);
+ 	void PlaySound(EBSMenuSound Sound);
+-	void ApplySettings(bool bVideo);
++	void ApplySettings();
+ 	void Record(bool bWon, bool bAbandon);
+ 	void Restart(bool bToHome);
+ 	void GoToHub();

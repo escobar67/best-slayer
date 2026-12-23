@@ -8,6 +8,8 @@ Private/Core/BSSettingsModel.cpp
 Private/Core/BSSettingsStore.cpp
 Private/Core/BSContentHash.cpp
 Private/Core/BSRunSave.cpp
+Private/Core/BSCoreMenuBridge.cpp
 Private/Core/Tests/BSCoreSaveTest.cpp
 Private/Core/Tests/BSCoreMetaTest.cpp
 Private/Core/Tests/BSCoreSettingsTest.cpp
+Private/Core/Tests/BSCoreMenuTest.cpp

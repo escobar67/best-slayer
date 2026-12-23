@@ -1,0 +1,321 @@
+#include "Core/BSSettingsSubsystem.h"
+
+#include "Audio/BSAudioSubsystem.h"
+#include "BestSlayer.h"
+#include "Core/BSCoreMenuBridge.h"
+#include "Core/BSKeyboardLayout.h"
+#include "CoreGlobals.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "GameFramework/GameUserSettings.h"
+#include "HAL/IConsoleManager.h"
+#include "HAL/PlatformMisc.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "UnrealClient.h"
+
+namespace BSSettingsSubsystemDetail
+{
+	/** Silence après lequel un changement part sur le disque (s). */
+	constexpr float WriteDelayS = 0.5f;
+
+	TWeakObjectPtr<UBSSettingsSubsystem> ActiveSettings;
+
+	void SetVariable(const TCHAR* Name, int32 Value)
+	{
+		if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(Name))
+		{
+			Variable->Set(Value);
+		}
+	}
+
+	EWindowMode::Type ToWindowMode(int32 Setting)
+	{
+		return Setting == 0 ? EWindowMode::Fullscreen : (Setting == 1 ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
+	}
+}
+
+UBSSettingsSubsystem* UBSSettingsSubsystem::Get() { return BSSettingsSubsystemDetail::ActiveSettings.Get(); }
+
+const FBSGameSettings& UBSSettingsSubsystem::Current()
+{
+	static const FBSGameSettings Start;
+	const UBSSettingsSubsystem* Active = Get();
+	return Active != nullptr && Active->Store.IsValid() ? Active->Store->Get() : Start;
+}
+
+bool UBSSettingsSubsystem::ShouldCreateSubsystem(UObject* Outer) const
+{
+	return !IsRunningCommandlet() && Super::ShouldCreateSubsystem(Outer);
+}
+
+void UBSSettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	Disk = MakeUnique<FBSEngineDisk>(FBSEngineDisk::PlayerFolder());
+	Store = MakeUnique<FBSSettingsStore>(*Disk);
+	Store->OnSaveFailed = [this](const FString& Message)
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("%s"), *Message);
+		OnSaveFailed.Broadcast(Message);
+	};
+	const bool bFound = Store->Load();
+	if (Store->WasDamaged())
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Réglages illisibles : fichier mis de côté, valeurs de départ reprises."));
+	}
+	if (!bFound)
+	{
+		// Premier lancement avec ce fichier : reprend ce que l'écran des options gardait dans GameUserSettings.ini
+		FBSGameSettings Imported = Store->Get();
+		if (BSCoreMenuBridge::ReadOldSettings(Imported))
+		{
+			Store->Change(Imported);
+		}
+		bVideoPending = true;
+	}
+	Store->OnChanged = [this](EBSSettingsPart Part) { HandleChanged(Part); };
+	BSSettingsSubsystemDetail::ActiveSettings = this;
+}
+
+void UBSSettingsSubsystem::Deinitialize()
+{
+	if (bWindowBound)
+	{
+		FViewport::ViewportResizedEvent.Remove(ResizeHandle);
+		if (GEngine != nullptr && GEngine->GameViewport != nullptr)
+		{
+			GEngine->GameViewport->OnToggleFullscreen().Remove(FullscreenHandle);
+		}
+		bWindowBound = false;
+	}
+	FTSTicker::GetCoreTicker().RemoveTicker(WriteTicker);
+	if (Store.IsValid())
+	{
+		// Un écran d'options encore ouvert à la fermeture du jeu : ses changements sont gardés
+		Store->EndEdit();
+	}
+	if (Get() == this)
+	{
+		BSSettingsSubsystemDetail::ActiveSettings.Reset();
+	}
+	Super::Deinitialize();
+}
+
+void UBSSettingsSubsystem::ChangeSoon(const FBSGameSettings& New)
+{
+	Store->BeginEdit();
+	Store->Change(New);
+	FTSTicker::GetCoreTicker().RemoveTicker(WriteTicker);
+	WriteTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UBSSettingsSubsystem::HandleWrite),
+		BSSettingsSubsystemDetail::WriteDelayS);
+}
+
+bool UBSSettingsSubsystem::HandleWrite(float /*DeltaTime*/)
+{
+	Store->EndEdit();
+	return false;
+}
+
+// --- Commandes ------------------------------------------------------------------------------------------------------
+
+FBSKeyLayout UBSSettingsSubsystem::GetLayout() const { return BSKeyboardLayout::Current(); }
+
+TArray<FBSControlLine> UBSSettingsSubsystem::GetControls() const
+{
+	const FBSKeyLayout Layout = GetLayout();
+	TArray<FBSControlLine> Out;
+	for (const FBSInputActionDef& Def : BSSettingsModel::Actions())
+	{
+		FBSControlLine Line;
+		Line.Id = BSSaveJson::FromUtf8(Def.Id);
+		Line.Label = Def.Label;
+		Line.Group = Def.Group;
+		Line.Keyboard = BSSettingsModel::LabelOf(Store->GetBindings().Get(Def.Id, EBSBindSlot::Keyboard), Layout);
+		Line.Gamepad = BSSettingsModel::LabelOf(Store->GetBindings().Get(Def.Id, EBSBindSlot::Gamepad), Layout);
+		Out.Add(MoveTemp(Line));
+	}
+	return Out;
+}
+
+FString UBSSettingsSubsystem::KeyLabel(const FString& Action, bool bGamepad) const
+{
+	const EBSBindSlot Slot = bGamepad ? EBSBindSlot::Gamepad : EBSBindSlot::Keyboard;
+	return BSSettingsModel::LabelOf(Store->GetBindings().Get(BSSaveJson::ToUtf8(Action), Slot), GetLayout());
+}
+
+// --- Application ----------------------------------------------------------------------------------------------------
+
+void UBSSettingsSubsystem::HandleChanged(EBSSettingsPart Part)
+{
+	if (BSHasPart(Part, EBSSettingsPart::Audio) && GetWorld() != nullptr)
+	{
+		ApplyAudio(*GetWorld());
+	}
+	if (BSHasPart(Part, EBSSettingsPart::Video) && !bApplying)
+	{
+		ApplyVideo();
+		ApplyRendering();
+	}
+	OnChanged.Broadcast(Part);
+}
+
+void UBSSettingsSubsystem::ApplyAudio(const UWorld& World) const
+{
+	UBSAudioSubsystem* Audio = World.GetSubsystem<UBSAudioSubsystem>();
+	if (Audio == nullptr)
+	{
+		return;
+	}
+	const FBSGameSettings& S = Store->Get();
+	const auto Bus = [Audio, &S](const TCHAR* Name, double Volume) { Audio->SetBusVolume(Name, static_cast<float>(S.Master * Volume)); };
+	Bus(TEXT("Musique"), S.Music);
+	Bus(TEXT("Effets"), S.Sfx);
+	Bus(TEXT("Ambiance"), S.Ambience);
+	Bus(TEXT("Voix"), S.Voices);
+	Bus(TEXT("Interface"), S.Interface);
+}
+
+void UBSSettingsSubsystem::HandleWorldReady(const UWorld& World)
+{
+	ApplyAudio(World);
+	if (!OwnsWindow())
+	{
+		return;
+	}
+	if (!bWindowBound && GEngine != nullptr && GEngine->GameViewport != nullptr)
+	{
+		bWindowBound = true;
+		ResizeHandle = FViewport::ViewportResizedEvent.AddUObject(this, &UBSSettingsSubsystem::HandleResized);
+		FullscreenHandle = GEngine->GameViewport->OnToggleFullscreen().AddUObject(this, &UBSSettingsSubsystem::HandleFullscreen);
+		// Fenêtre, synchronisation et qualité sont déjà gardées par Unreal : seul le reste se repose à chaque lancement
+		ApplyRendering();
+		if (bVideoPending)
+		{
+			bVideoPending = false;
+			ApplyVideo();
+		}
+		else
+		{
+			HandleResized(nullptr, 0);
+		}
+	}
+}
+
+bool UBSSettingsSubsystem::OwnsWindow()
+{
+	return !GIsEditor && FApp::CanEverRender() && !FParse::Param(FCommandLine::Get(), TEXT("BSAutoPlay"));
+}
+
+FIntPoint UBSSettingsSubsystem::WindowSize()
+{
+	const UGameViewportClient* Client = GEngine != nullptr ? GEngine->GameViewport.Get() : nullptr;
+	return Client != nullptr && Client->Viewport != nullptr ? Client->Viewport->GetSizeXY() : FIntPoint(0, 0);
+}
+
+float UBSSettingsSubsystem::CameraFov() const
+{
+	const FIntPoint Size = WindowSize();
+	const double Aspect = Size.X > 0 && Size.Y > 0 ? static_cast<double>(Size.X) / Size.Y : 16.0 / 9.0;
+	return static_cast<float>(BSSettingsModel::HorizontalFov(Store->Get().Fov, Aspect));
+}
+
+FString UBSSettingsSubsystem::GetLanguage() const
+{
+	return BSSaveJson::FromUtf8(BSSettingsModel::LanguageOf(Store->Get().Language, BSSaveJson::ToUtf8(FPlatformMisc::GetDefaultLocale())));
+}
+
+void UBSSettingsSubsystem::ApplyVideo()
+{
+	UGameUserSettings* Video = OwnsWindow() ? UGameUserSettings::GetGameUserSettings() : nullptr;
+	if (Video == nullptr)
+	{
+		return;
+	}
+	const TGuardValue<bool> Guard(bApplying, true);
+	const FBSGameSettings& S = Store->Get();
+	const EWindowMode::Type Mode = BSSettingsSubsystemDetail::ToWindowMode(S.WindowMode);
+	int32 Height = WindowSize().Y;
+	if (Video->GetFullscreenMode() != Mode || Height <= 0)
+	{
+		// Plein écran : taille du bureau. Fenêtre : les trois quarts, pour que ses bords restent attrapables.
+		const FIntPoint Desktop = Video->GetDesktopResolution();
+		if (Desktop.X > 0 && Desktop.Y > 0)
+		{
+			const FIntPoint Size = Mode == EWindowMode::Windowed ? FIntPoint(Desktop.X * 3 / 4, Desktop.Y * 3 / 4) : Desktop;
+			Video->SetScreenResolution(Size);
+			Height = Size.Y;
+		}
+		Video->SetFullscreenMode(Mode);
+	}
+	Video->SetVSyncEnabled(S.bVSync);
+	Video->SetFrameRateLimit(static_cast<float>(S.FpsCap));
+	// La qualité d'ensemble règle aussi les ombres, les effets et l'échelle de rendu : les choix du joueur passent après
+	Video->SetOverallScalabilityLevel(S.Quality);
+	constexpr int32 Levels[] = {0, 1, 3};
+	if (S.Shadows >= 0)
+	{
+		Video->SetShadowQuality(Levels[FMath::Min(S.Shadows, 2)]);
+	}
+	if (S.Effects >= 0)
+	{
+		Video->SetVisualEffectQuality(Levels[FMath::Min(S.Effects, 2)]);
+	}
+	AppliedScale = BSSettingsModel::EffectiveRenderScale(Height, S.RenderScale, S.bNativeResolution);
+	Video->SetResolutionScaleValueEx(static_cast<float>(AppliedScale * 100.0));
+	Video->ApplySettings(false);
+}
+
+void UBSSettingsSubsystem::ApplyRendering() const
+{
+	if (!OwnsWindow())
+	{
+		return;
+	}
+	using BSSettingsSubsystemDetail::SetVariable;
+	const FBSGameSettings& S = Store->Get();
+	// TSR ou FXAA ; lueur et ombres de contact au niveau de la qualité choisie
+	SetVariable(TEXT("r.AntiAliasingMethod"), S.bTemporalAA ? 4 : 1);
+	SetVariable(TEXT("r.BloomQuality"), S.bGlow ? (S.Quality >= 2 ? 5 : 4) : 0);
+	SetVariable(TEXT("r.AmbientOcclusionLevels"), S.bAmbientOcclusion ? FMath::Clamp(S.Quality, 1, 3) : 0);
+}
+
+void UBSSettingsSubsystem::HandleResized(FViewport* /*Viewport*/, uint32 /*Unused*/)
+{
+	// La 3D est plafonnée en hauteur : une fenêtre agrandie change donc l'échelle à appliquer
+	const int32 Height = WindowSize().Y;
+	UGameUserSettings* Video = OwnsWindow() ? UGameUserSettings::GetGameUserSettings() : nullptr;
+	if (bApplying || Video == nullptr || Height <= 0)
+	{
+		return;
+	}
+	const FBSGameSettings& S = Store->Get();
+	const double Scale = BSSettingsModel::EffectiveRenderScale(Height, S.RenderScale, S.bNativeResolution);
+	if (FMath::IsNearlyEqual(Scale, AppliedScale, 0.001))
+	{
+		return;
+	}
+	const TGuardValue<bool> Guard(bApplying, true);
+	AppliedScale = Scale;
+	Video->SetResolutionScaleValueEx(static_cast<float>(Scale * 100.0));
+	Video->ApplyNonResolutionSettings();
+}
+
+void UBSSettingsSubsystem::HandleFullscreen(bool bFullscreen)
+{
+	// Alt+Entrée ou F11 : Unreal a déjà changé la fenêtre, l'écran des options doit seulement le savoir
+	if (bApplying)
+	{
+		return;
+	}
+	const TGuardValue<bool> Guard(bApplying, true);
+	FBSGameSettings S = Store->Get();
+	if (bFullscreen == (S.WindowMode != 2))
+	{
+		return;
+	}
+	S.WindowMode = bFullscreen ? 1 : 2;
+	Store->Change(S);
+}

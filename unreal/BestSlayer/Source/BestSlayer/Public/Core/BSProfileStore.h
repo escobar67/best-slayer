@@ -180,7 +180,7 @@ public:
 	static FBSSaveValue CleanRun(const FBSSaveValue& Run);
 	/** Mesures négatives ou non entières écartées, trop grandes ramenées au maximum. */
 	static FBSSaveValue BoundRun(const FBSSaveValue& Run, const FBSSaveValue& Limits);
-	static std::string MakeUuid(IBSSaveDisk& Disk);
+	static std::string MakeUuid(IBSSaveDisk& From);
 
 private:
 	IBSSaveDisk& Disk;

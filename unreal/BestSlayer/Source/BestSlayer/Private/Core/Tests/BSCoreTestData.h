@@ -27,8 +27,10 @@ namespace BSCoreTestData
 		}
 #else
 		FString Raw;
-		FFileHelper::LoadFileToString(Raw, *FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), UTF8_TO_TCHAR(Name)));
-		Text = BSSaveJson::ToUtf8(Raw);
+		if (FFileHelper::LoadFileToString(Raw, *FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), UTF8_TO_TCHAR(Name))))
+		{
+			Text = BSSaveJson::ToUtf8(Raw);
+		}
 #endif
 		FBSSaveValue Out;
 		BSSaveJson::Parse(Text, Out);

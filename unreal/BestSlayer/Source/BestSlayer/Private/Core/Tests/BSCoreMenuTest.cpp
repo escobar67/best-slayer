@@ -1,0 +1,122 @@
+#include "../../Tests/BSTestMacros.h"
+#include "BSCoreTestData.h"
+#include "Core/BSCoreMenuBridge.h"
+#include "Core/BSSettingsStore.h"
+
+// Passage entre les écrans des menus et la sauvegarde.
+
+namespace BSCoreMenuTestHelp
+{
+	using namespace BSCoreTestData;
+
+	FString NameOfHero(const std::string& Id) { return Id == "fantassin" ? FString(TEXT("Fantassin")) : BSSaveJson::FromUtf8(Id); }
+}
+
+BS_TEST(FBSCoreMenuSettingsTest, "BestSlayer.Core.Menus.Reglages")
+{
+	FBSGameSettings Mine;
+	Mine.Fov = 95.0;
+	Mine.Vibration = 0.3;
+	Mine.Music = 0.7;
+	// Aller et retour sans rien toucher : aucun changement, donc aucune écriture
+	FBSMemoryDisk Disk;
+	FBSSettingsStore Store(Disk);
+	Store.Load();
+	Store.Change(Mine);
+	const int32 Before = Store.GetWriteCount();
+	Store.Change(BSCoreMenuBridge::FromMenu(BSCoreMenuBridge::ToMenu(Store.Get()), Store.Get()));
+	BS_EQ("rien ne change, rien ne s'écrit", Store.GetWriteCount(), Before);
+
+	FBSMenuSettings Screen = BSCoreMenuBridge::ToMenu(Store.Get());
+	Screen.Voices = 0.25f;
+	Screen.WindowMode = 2;
+	Screen.FpsLimit = 144;
+	Screen.Colorblind = 3;
+	Screen.Cinematic = 2;
+	Screen.bInvertY = true;
+	Store.Change(BSCoreMenuBridge::FromMenu(Screen, Store.Get()));
+	BS_NEAR("voix", Store.Get().Voices, 0.25, 1e-9);
+	BS_EQ("fenêtre", Store.Get().WindowMode, 2);
+	BS_EQ("images par seconde", Store.Get().FpsCap, 144);
+	BS_EQ("daltonisme", Store.Get().Colorblind, 3);
+	BS_EQ("plans", Store.Get().Cinematic, 2);
+	BS_TRUE("axe vertical", Store.Get().bInvertY);
+	BS_NEAR("champ de vision gardé", Store.Get().Fov, 95.0, 1e-9);
+	BS_NEAR("vibrations gardées", Store.Get().Vibration, 0.3, 1e-9);
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreMenuProfileTest, "BestSlayer.Core.Menus.Profil")
+{
+	using namespace BSCoreMenuTestHelp;
+	FBSMemoryDisk Disk;
+	FBSProfileStore Store(Disk, SaveConfig());
+	Store.Load();
+	BS_EQ("profil neuf : aucune ligne", BSCoreMenuBridge::ToMenu(Store, &NameOfHero).Recent.Num(), 0);
+	const EBSMatchResult Results[] = {EBSMatchResult::Lost, EBSMatchResult::Lost, EBSMatchResult::Won, EBSMatchResult::Lost, EBSMatchResult::Won, EBSMatchResult::Abandoned};
+	for (const EBSMatchResult Result : Results)
+	{
+		Disk.Now += 1000;
+		Store.BeginMatch(42, "arena_solo_complete", "fantassin");
+		Store.RecordMatch(Result, Measures("fantassin", 724.0));
+	}
+	const FBSMenuProfile Menu = BSCoreMenuBridge::ToMenu(Store, &NameOfHero);
+	BS_EQ("parties", Menu.Games, 6);
+	BS_EQ("victoires", Menu.Victories, 2);
+	BS_EQ("défaites sans les abandons", Menu.Defeats, 3);
+	BS_EQ("abandons", Menu.Abandons, 1);
+	BS_EQ("éliminations", Menu.Kills, 60);
+	BS_NEAR("record", Menu.BestTime, 724.f, 0.01f);
+	BS_TRUE("points de maîtrise", Menu.Pm > 0);
+	BS_EQ("cinq lignes au plus", Menu.Recent.Num(), 5);
+	BS_TRUE("la plus récente d'abord", Menu.Recent[0] == FString(TEXT("Abandon  ·  Fantassin  ·  12:04")));
+	BS_TRUE("puis la victoire", Menu.Recent[1] == FString(TEXT("Victoire  ·  Fantassin  ·  12:04")));
+	BS_TRUE("rien à reprendre", Menu.Suspended.IsEmpty());
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreMenuLaunchTest, "BestSlayer.Core.Menus.DernierePartie")
+{
+	using namespace BSCoreMenuTestHelp;
+	FBSMemoryDisk Disk;
+	FBSProfileStore Store(Disk, SaveConfig());
+	Store.Load();
+	FBSMenuLaunch Launch;
+	Launch.Hero = TEXT("severe");
+	Launch.Map = TEXT("radome");
+	Launch.Mode = TEXT("complete");
+	Launch.Difficulty = TEXT("difficile");
+	Launch.SeedText = TEXT("essai");
+	Launch.Seed = 12;
+	Store.RememberLaunch(BSCoreMenuBridge::LaunchToSave(Launch));
+	Store.Close();
+
+	FBSProfileStore Next(Disk, SaveConfig());
+	Next.Load();
+	const FBSMenuLaunch Back = BSCoreMenuBridge::ToMenu(Next, &NameOfHero).Last;
+	BS_TRUE("héros", Back.Hero == Launch.Hero);
+	BS_TRUE("carte", Back.Map == Launch.Map);
+	BS_TRUE("mode", Back.Mode == Launch.Mode);
+	BS_TRUE("difficulté", Back.Difficulty == Launch.Difficulty);
+	BS_TRUE("graine oubliée", Back.Seed == 0 && Back.SeedText.IsEmpty());
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreMenuSuspendTest, "BestSlayer.Core.Menus.Reprendre")
+{
+	using namespace BSCoreMenuTestHelp;
+	FBSMemoryDisk Disk;
+	FBSProfileStore Store(Disk, SaveConfig());
+	Store.Load();
+	Store.BeginMatch(42, "arena_solo_complete", "fantassin");
+	FBSSaveValue Data = FBSSaveValue::Object();
+	Data.Set("seed", 42);
+	Data.Set("mode", "arena_solo_complete");
+	Data.Set("hero", "fantassin");
+	Data.Set("wave", 7);
+	BS_TRUE("suspendue", Store.SaveSuspend(Data));
+	BS_TRUE("héros et vague", BSCoreMenuBridge::ToMenu(Store, &NameOfHero).Suspended == FString(TEXT("Fantassin  ·  vague 7")));
+	Disk.Files["suspend.json"] = "{ casse";
+	BS_TRUE("fichier abîmé", BSCoreMenuBridge::ToMenu(Store, &NameOfHero).Suspended == FString(TEXT("Partie illisible")));
+	BS_PASS;
+}
