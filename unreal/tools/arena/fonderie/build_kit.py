@@ -1143,7 +1143,15 @@ def tower(k, x, z, r, h, seg=8, spire=0.0, lit=()):
     for i, y in enumerate((h * 0.3, h * 0.6, h * 0.88)):
         for a in (-math.pi / 2 - math.pi / 4, -math.pi / 2, -math.pi / 2 + math.pi / 4):
             c = r * math.cos(math.pi / seg) * (1.02 if seg == 8 else 1.0)
-            k.box("Fenetre" if (i, round(math.degrees(a))) in lit else "Vide", (x + c * math.cos(a), y, z + c * math.sin(a)), (r * 0.16, r * 0.62, 0.1), 0.0, (0, 90 - math.degrees(a), 0))
+            on = (i, round(math.degrees(a))) in lit
+            turn = (0, 90 - math.degrees(a), 0)
+            k.box("Fenetre" if on else "Vide", (x + c * math.cos(a), y, z + c * math.sin(a)), (r * 0.13, r * 0.5, 0.1), 0.0, turn)
+            d = c + 0.07   # meneau, traverses, appui et linteau : la vitre n'est jamais un rectangle nu
+            k.box("TailleLointaine", (x + d * math.cos(a), y, z + d * math.sin(a)), (r * 0.026, r * 0.52, 0.12), 0.0, turn)
+            for q in (-0.3, -0.02, 0.26):
+                k.box("TailleLointaine", (x + d * math.cos(a), y + r * q, z + d * math.sin(a)), (r * (0.24 if q == -0.3 else 0.14), r * (0.07 if q == -0.3 else 0.022), 0.16), 0.0, turn)
+            k.hull("TailleLointaine", [V(x + (d - 0.1) * math.cos(a) - s0 * r * 0.13 * math.sin(a), y + r * 0.23, z + (d - 0.1) * math.sin(a) + s0 * r * 0.13 * math.cos(a)) for s0 in (-1, 1)] + [V(x + (d + 0.12) * math.cos(a) - s0 * r * 0.13 * math.sin(a), y + r * 0.23, z + (d + 0.12) * math.sin(a) + s0 * r * 0.13 * math.cos(a)) for s0 in (1, -1)],
+                   [V(x + (d - 0.1) * math.cos(a) - s0 * 0.03 * math.sin(a), y + r * 0.42, z + (d - 0.1) * math.sin(a) + s0 * 0.03 * math.cos(a)) for s0 in (-1, 1)] + [V(x + (d + 0.12) * math.cos(a) - s0 * 0.03 * math.sin(a), y + r * 0.42, z + (d + 0.12) * math.sin(a) + s0 * 0.03 * math.cos(a)) for s0 in (1, -1)], 0.0)
 
 
 @module("chateau_donjon", cut=2.0, ao_dist=5.0, rays=14)
@@ -1184,7 +1192,7 @@ def chateau_ruine(k):
             for j in range(n):
                 rows = int(k.rng.uniform(0, 3.2) + 3.2 * (1 - abs(2 * (j + 0.5) / n - 1.0)))
                 for q in range(rows):
-                    k.box("TailleLointaine", (a + (b - a) * (j + 0.5) / n + k.rng.uniform(-0.07, 0.07), tops[i] + 0.38 + q * 0.78, z), ((b - a) / n * 1.02, 0.79, 1.7), 0.09, (0, 0, k.rng.uniform(-2, 2)), jitter=0.14)
+                    k.box("TailleLointaine", (a + (b - a) * (j + 0.5) / n + k.rng.uniform(-0.07, 0.07), tops[i] + 0.38 + q * 0.78, z), ((b - a) / n * k.rng.uniform(0.86, 1.1), 0.79, 1.7), 0.16, (k.rng.uniform(-5, 5), k.rng.uniform(-7, 7), k.rng.uniform(-9, 9) * (q + 1) / max(rows, 1)), jitter=0.24)
         else:
             w = b - a
             wall(a, b, 0, 14.0)
@@ -1297,6 +1305,16 @@ def gear(k, c, r, teeth, w=0.34, spokes=6, turn=0.0):
         k.beam("Fonte", (x + math.cos(a) * 0.2, y + math.sin(a) * 0.2, z), (x + math.cos(a) * (r - 0.28), y + math.sin(a) * (r - 0.28), z), 0.16, w * 0.55, 0.03, (0, 0, 1))
     k.lathe("Rouille", (x, y, z - w * 0.8), (0, 0, 1), [(r * 0.17 + 0.1, 0), (r * 0.17 + 0.14, 0.05), (r * 0.17 + 0.14, w * 1.5), (r * 0.17 + 0.1, w * 1.6)], 24)
     k.bolt_ring("Acier", (x, y, z - w * 0.8), (0, 0, -1), r * 0.17 + 0.04, 8, 0.035)
+
+
+@module("seuil", ground=False)
+def seuil(k):
+    """Fente incandescente sous la porte du boss : la lueur du seuil a une source visible (x = 0 : axe de la porte ; z = 0 : ses battants)."""
+    k.box("Braise", (0, 0.03, 0), (2 * W - 0.5, 0.05, 0.10), 0.0)
+    for s in (-1, 1):
+        k.box("Fonte", (0, 0.035, s * 0.11), (2 * W - 0.4, 0.07, 0.10), 0.015)
+    for i in range(9):
+        k.box("Fonte", (-W + 0.5 + (2 * W - 1.0) * i / 8, 0.055, 0), (0.07, 0.05, 0.24), 0.01)
 
 
 @module("engrenages", moss=0.4, moss_top=0.7)

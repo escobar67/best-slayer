@@ -1057,9 +1057,7 @@ void FBSSevereKit::ReleaseCharge()
 void FBSSevereKit::ReleaseFan(const FVector& Forward, float Ratio)
 {
 	const int32 Count = FanShards();
-	const float Spread = Config.bChargeSpreadStep
-		? FBSKitBolts::FanSpread(Count, Config.ChargeSpreadStepDeg, FBSSevereConstants::FanMaxSpreadDeg)
-		: SevereScaled(Config.ChargeSpreadDeg, Ratio);
+	const float Spread = Config.FanSpreadDeg(Count, Ratio);
 	const FVector Origin = Feet + FVector(0, 0, FBSSevereConstants::FanOriginHeight) + Forward * FBSSevereConstants::FanOriginForward;
 	FBSKitBolt Proto;
 	Proto.Left = Config.ChargeRange;
@@ -1580,6 +1578,32 @@ FBSHeroHurtResult FBSSevereKit::ReceiveHit(const FBSHeroIncomingHit& Hit)
 	return R;
 }
 
+void FBSSevereKit::StandDown()
+{
+	MovesCancel();
+	ClearComboFlags();
+	CancelAttack();
+	StrikeTicksLeft = 0;
+	AirCastLeft = 0;
+	bHasAirTarget = false;
+	EchoIn = -1.f;
+	Body.DashBuffer.Consume();
+	Body.JumpBuffer.Consume();
+	// Éclats, bûchers, Couronne et Sceau déjà partis ne touchent plus personne ; les croissants reviennent en orbite
+	for (const FBSKitBolt& B : Bolts.Active())
+	{
+		Emit(EBSSevereEvent::Fizzle, FString(), B.Pos);
+	}
+	Crescents.Recall();
+	ClearFires();
+	Emit(EBSSevereEvent::StandDown);
+	if (UltWindupTicks >= 0)
+	{
+		UltWindupTicks = -1;
+		Emit(EBSSevereEvent::UltimateCancel);
+	}
+}
+
 void FBSSevereKit::Die()
 {
 	MovesCancel();
@@ -1597,6 +1621,11 @@ void FBSSevereKit::Die()
 void FBSSevereKit::ResetKit()
 {
 	Crescents.Reset();
+	ClearFires();
+}
+
+void FBSSevereKit::ClearFires()
+{
 	Bolts.Clear();
 	EchoIn = -1.f;
 	CrownScale = 1.f;

@@ -1,0 +1,421 @@
+#include "Vfx/BSAaaHeroLook.h"
+
+#include "BestSlayer.h"
+#include "Components/PointLightComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Enemies/BSEnemyBase.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "HAL/IConsoleManager.h"
+#include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Control/BSHeroEntranceComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Progression/BSProgressionSubsystem.h"
+#include "Vfx/BSVfxTypes.h"
+
+namespace BSAaaLookDetail
+{
+	const TCHAR* const LensPath = TEXT("/Game/BestSlayer/Materials/Vfx/M_AaaHeroOutline.M_AaaHeroOutline");
+	const TCHAR* const FadePath = TEXT("/Game/BestSlayer/Materials/Vfx/M_AaaFade.M_AaaFade");
+	const TCHAR* const AuraPath = TEXT("/Game/BestSlayer/Materials/Vfx/M_AaaAura.M_AaaAura");
+	constexpr float CandelaPerEnergy = 12.f;
+	/** En dessous, un ennemi est rendu à ses matériaux. */
+	constexpr float Opaque = 0.02f;
+	constexpr int32 MaxVeils = 8;
+
+	FLinearColor V3(const FVector& P)
+	{
+		return FLinearColor(static_cast<float>(P.X), static_cast<float>(P.Y), static_cast<float>(P.Z), 0.f);
+	}
+
+	UMaterialInterface* LookMaster(const TCHAR* Path)
+	{
+		UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, Path);
+		if (!Material)
+		{
+			UE_LOG(LogBestSlayer, Warning, TEXT("Lisibilité du héros : matériau %s absent (unreal/tools/setup_aaa_materials.py)"), Path);
+		}
+		return Material;
+	}
+}
+
+UBSAaaHeroLook::UBSAaaHeroLook()
+{
+	PrimaryComponentTick.bCanEverTick = false; // ABSAaaWorld donne le pas
+}
+
+void UBSAaaHeroLook::Load(const FBSFlatJson& Feedback, const FBSFlatJson& Aaa, TArray<FString>& OutErrors)
+{
+	Shared = Feedback;
+	Fx = Aaa;
+	Occlusion.Load(Feedback, OutErrors);
+	Stencil = Aaa.IntOr(TEXT("xray.stencil"), 201);
+	const bool bReadable = Feedback.BoolOr(TEXT("hero_readability.enabled"), true);
+	if (bReadable)
+	{
+		FadeMaster = BSAaaLookDetail::LookMaster(BSAaaLookDetail::FadePath);
+	}
+	AuraMaster = BSAaaLookDetail::LookMaster(BSAaaLookDetail::AuraPath);
+	UMaterialInterface* LensMaster = bReadable ? BSAaaLookDetail::LookMaster(BSAaaLookDetail::LensPath) : nullptr;
+	if (!LensMaster)
+	{
+		return;
+	}
+	// La profondeur propre doit porter l'étiquette (3 = activée avec étiquettes)
+	if (IConsoleVariable* Depth = IConsoleManager::Get().FindConsoleVariable(TEXT("r.CustomDepth")); Depth && Depth->GetInt() < 3)
+	{
+		Depth->Set(3, ECVF_SetByCode);
+	}
+	LensMaterial = UMaterialInstanceDynamic::Create(LensMaster, this);
+	LensMaterial->SetScalarParameterValue(TEXT("Stencil"), static_cast<float>(Stencil));
+	LensMaterial->SetScalarParameterValue(TEXT("OutlineAlpha"), Feedback.NumberOr(TEXT("hero_readability.outline_alpha"), 0.35f));
+	LensMaterial->SetScalarParameterValue(TEXT("FillAlpha"), Feedback.NumberOr(TEXT("hero_readability.xray.fill_alpha"), 0.04f));
+	LensMaterial->SetScalarParameterValue(TEXT("RimAlpha"), Feedback.NumberOr(TEXT("hero_readability.xray.rim_alpha"), 0.45f));
+	LensMaterial->SetScalarParameterValue(TEXT("RimPower"), Feedback.NumberOr(TEXT("hero_readability.xray.rim_power"), 3.f));
+	LensMaterial->SetScalarParameterValue(TEXT("Bias"), Aaa.NumberOr(TEXT("xray.bias_m"), 0.12f) * BSVfxMath::CmPerM);
+	LensMaterial->SetScalarParameterValue(TEXT("Energy"), Aaa.NumberOr(TEXT("xray.energy"), 1.f));
+	Lens = NewObject<UPostProcessComponent>(GetOwner());
+	Lens->SetupAttachment(GetOwner()->GetRootComponent());
+	Lens->bUnbound = true;
+	Lens->bEnabled = false;
+	Lens->Priority = 10.f;
+	Lens->Settings.AddBlendable(LensMaterial.Get(), 1.f);
+	Lens->RegisterComponent();
+}
+
+void UBSAaaHeroLook::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	Undress();
+	Super::EndPlay(EndPlayReason);
+}
+
+FLinearColor UBSAaaHeroLook::PlayerColor() const
+{
+	// arena_waves.json > revive.marker_colors : la même couleur que son repère de coop
+	static const TCHAR* const Colors[] = {TEXT("#eeeae0"), TEXT("#9fd8bf"), TEXT("#8a9fc2"), TEXT("#eda99c")};
+	const UBSProgressionSubsystem* Run = GetWorld()->GetSubsystem<UBSProgressionSubsystem>();
+	const int32 Slot = Run ? FMath::Max(Run->LocalSlot, 1) : 1;
+	return BSVfxMath::HexToLinear(Colors[(Slot - 1) % 4], FLinearColor(0.85f, 0.82f, 0.74f));
+}
+
+void UBSAaaHeroLook::Dress(APawn& Pawn, FName HeroId)
+{
+	Undress();
+	Shown = &Pawn;
+	ShownId = HeroId;
+	TArray<FString> Errors;
+	FBSFlatJson Hero;
+	BSFlatJsonLoader::LoadDataFile(FString(TEXT("heroes/")) + HeroId.ToString() + TEXT(".json"), Hero, Errors);
+	Lights.Load(Shared, Hero, Errors);
+	Aura = FBSAaaAura();
+	bAura = AuraMaster && Fx.HasObject(FString(TEXT("aura.")) + HeroId.ToString()) && Aura.Load(Fx, Shared, HeroId.ToString(), Errors);
+	for (const FString& Error : Errors)
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Lisibilité du héros : %s"), *Error);
+	}
+	if (LensMaterial)
+	{
+		LensMaterial->SetVectorParameterValue(TEXT("Color"), PlayerColor());
+	}
+	if (bAura)
+	{
+		AuraMaterial = UMaterialInstanceDynamic::Create(AuraMaster, this);
+		AuraMaterial->SetVectorParameterValue(TEXT("Color"), Aura.Color);
+		AuraMaterial->SetVectorParameterValue(TEXT("Core"), Aura.Core);
+		AuraMaterial->SetScalarParameterValue(TEXT("Width"), Aura.WidthCm);
+		AuraMaterial->SetScalarParameterValue(TEXT("Speed"), Aura.Speed);
+		AuraMaterial->SetScalarParameterValue(TEXT("Density"), Aura.Density);
+		AuraMaterial->SetScalarParameterValue(TEXT("Energy"), Aura.Energy);
+		AuraMaterial->SetScalarParameterValue(TEXT("Glint"), Aura.Glint);
+		AuraMaterial->SetScalarParameterValue(TEXT("GlintWidth"), Aura.GlintWidthCm);
+	}
+	const int32 LampCount = Lights.Glows.Num() + (Lights.bKey ? 1 : 0) + (Lights.bAccent ? 1 : 0);
+	for (int32 I = 0; I < LampCount; ++I)
+	{
+		UPointLightComponent* Lamp = NewObject<UPointLightComponent>(GetOwner());
+		Lamp->SetMobility(EComponentMobility::Movable);
+		Lamp->SetUsingAbsoluteLocation(true);
+		Lamp->SetupAttachment(GetOwner()->GetRootComponent());
+		Lamp->SetIntensityUnits(ELightUnits::Candelas);
+		Lamp->SetCastShadows(false);
+		Lamp->SetLightingChannels(true, true, false);
+		Lamp->RegisterComponent();
+		Lamps.Add(Lamp);
+	}
+	RescanIn = 0.f;
+}
+
+void UBSAaaHeroLook::Undress()
+{
+	for (FVeil& Veil : Veils)
+	{
+		Restore(Veil);
+	}
+	Veils.Reset();
+	for (const TWeakObjectPtr<UMeshComponent>& Mesh : Worn)
+	{
+		if (UMeshComponent* M = Mesh.Get())
+		{
+			M->SetRenderCustomDepth(false);
+			if (AuraMaterial && M->GetOverlayMaterial() == AuraMaterial)
+			{
+				M->SetOverlayMaterial(nullptr);
+			}
+		}
+	}
+	Worn.Reset();
+	WornMeshes = 0;
+	for (UPointLightComponent* Lamp : Lamps)
+	{
+		if (Lamp)
+		{
+			Lamp->DestroyComponent();
+		}
+	}
+	Lamps.Reset();
+	AuraMaterial = nullptr;
+	bAura = false;
+	if (Lens)
+	{
+		Lens->bEnabled = false;
+	}
+	Shown.Reset();
+	ShownId = NAME_None;
+}
+
+void UBSAaaHeroLook::Tag(APawn& Pawn)
+{
+	TArray<UMeshComponent*> Meshes;
+	Pawn.GetComponents<UMeshComponent>(Meshes);
+	if (Meshes.Num() == WornMeshes)
+	{
+		return;
+	}
+	WornMeshes = Meshes.Num();
+	const ACharacter* Character = Cast<ACharacter>(&Pawn);
+	const bool bBlade = ShownId == FName(TEXT("fantassin"));
+	for (UMeshComponent* Mesh : Meshes)
+	{
+		Worn.AddUnique(Mesh);
+		if (LensMaterial)
+		{
+			Mesh->SetRenderCustomDepth(true);
+			Mesh->SetCustomDepthStencilValue(Stencil);
+		}
+		// La lame du Fantassin est dans son corps ; les armes de Brèche et de Sévère sont des maillages à part
+		const bool bBody = Character && Mesh == Character->GetMesh();
+		if (AuraMaterial && bBody == bBlade && !Mesh->GetOverlayMaterial())
+		{
+			Mesh->SetOverlayMaterial(AuraMaterial);
+		}
+	}
+}
+
+void UBSAaaHeroLook::Swing(bool bFinisher)
+{
+	Aura.Pulse(bFinisher ? Aura.FinisherPeak : Aura.SwingPeak);
+}
+
+void UBSAaaHeroLook::Step(APawn* Pawn, FName HeroId, const FBSAaaView& View, float TanHalf, float Dt)
+{
+	if (!Pawn || HeroId.IsNone())
+	{
+		if (Shown.IsValid() || Worn.Num() > 0 || Lamps.Num() > 0)
+		{
+			Undress();
+		}
+		return;
+	}
+	if (Shown.Get() != Pawn || ShownId != HeroId)
+	{
+		Dress(*Pawn, HeroId);
+	}
+	RescanIn -= Dt;
+	if (RescanIn <= 0.f)
+	{
+		RescanIn = 0.5f;
+		Tag(*Pawn);
+	}
+	if (Lens)
+	{
+		// Un corps qui sort du sol ne se voit pas à travers lui (arrivée de Demain-9)
+		const UBSHeroEntranceComponent* Show = Pawn->FindComponentByClass<UBSHeroEntranceComponent>();
+		Lens->bEnabled = !Pawn->IsHidden() && !(Show && Show->ShouldHideXRay());
+	}
+	StepAura(*Pawn, Dt);
+	StepLamps(*Pawn, View);
+	StepVeils(*Pawn, View, TanHalf, Dt);
+}
+
+void UBSAaaHeroLook::StepAura(const APawn& Pawn, float Dt)
+{
+	if (!AuraMaterial)
+	{
+		return;
+	}
+	Aura.Step(Dt);
+	AuraMaterial->SetScalarParameterValue(TEXT("Intensity"), Aura.Now());
+	const ACharacter* Character = Cast<ACharacter>(&Pawn);
+	const USkeletalMeshComponent* Body = Character ? Character->GetMesh() : nullptr;
+	const FName Hand(*Fx.TextOr(TEXT("aura.blade.bone"), FString()));
+	if (ShownId != FName(TEXT("fantassin")) || !Body || Body->GetBoneIndex(Hand) == INDEX_NONE)
+	{
+		// Arme entière : pas de masque ; l'éclat remonte le maillage de bas en haut
+		AuraMaterial->SetScalarParameterValue(TEXT("BladeRadius"), 0.f);
+		return;
+	}
+	constexpr float M = BSVfxMath::CmPerM;
+	const auto Vec = [this](const TCHAR* Key)
+	{
+		const FString Base(Key);
+		return FVector(Fx.NumberOr(Base + TEXT(".0"), 0.f), Fx.NumberOr(Base + TEXT(".1"), 0.f), Fx.NumberOr(Base + TEXT(".2"), 1.f));
+	};
+	const FTransform Bone = Body->GetBoneTransform(Hand);
+	const FVector Guard = Bone.TransformPosition(Vec(TEXT("aura.blade.origin")) * M);
+	const FVector Along = Bone.TransformVectorNoScale(Vec(TEXT("aura.blade.axis"))).GetSafeNormal();
+	const float Reach = Fx.NumberOr(TEXT("aura.blade.length"), 1.2f) * M;
+	AuraMaterial->SetVectorParameterValue(TEXT("BladeFrom"), BSAaaLookDetail::V3(Guard));
+	AuraMaterial->SetVectorParameterValue(TEXT("BladeAxis"), BSAaaLookDetail::V3(Along));
+	AuraMaterial->SetScalarParameterValue(TEXT("BladeRadius"), Fx.NumberOr(TEXT("aura.blade.radius"), 0.16f) * M);
+	AuraMaterial->SetScalarParameterValue(TEXT("BladeLength"), Reach);
+	AuraMaterial->SetScalarParameterValue(TEXT("MaskFrom"), FMath::Max(Aura.MaskFromCm, 0.f));
+	AuraMaterial->SetScalarParameterValue(TEXT("MaskTo"), FMath::Max(Aura.MaskToCm, 1.f));
+	const float Sweep = FMath::Fmod(GetWorld()->GetTimeSeconds() * Aura.GlintSpeed, 1.f);
+	AuraMaterial->SetScalarParameterValue(TEXT("Sweep"), FMath::Lerp(Aura.GlintFromCm, Aura.GlintToCm, Sweep));
+}
+
+void UBSAaaHeroLook::StepLamps(const APawn& Pawn, const FBSAaaView& View)
+{
+	const FVector Feet = Pawn.GetActorLocation() - FVector(0, 0, Pawn.GetSimpleCollisionHalfHeight());
+	const auto Set = [this](int32 I, const FVector& At, const FLinearColor& Color, float Energy, float RangeCm, float Specular)
+	{
+		if (Lamps.IsValidIndex(I))
+		{
+			Lamps[I]->SetWorldLocation(At);
+			Lamps[I]->SetLightColor(Color);
+			Lamps[I]->SetAttenuationRadius(RangeCm);
+			Lamps[I]->SetSpecularScale(Specular);
+			Lamps[I]->SetIntensity(Energy * BSAaaLookDetail::CandelaPerEnergy);
+		}
+	};
+	const ACharacter* Character = Cast<ACharacter>(&Pawn);
+	const USkeletalMeshComponent* Body = Character ? Character->GetMesh() : nullptr;
+	int32 Next = 0;
+	for (const FBSAaaGlowLight& Glow : Lights.Glows)
+	{
+		// RempartL à la main gauche, le reste à la main droite
+		const FName Hand(Glow.Node.EndsWith(TEXT("L")) ? TEXT("mixamorig_LeftHand") : TEXT("mixamorig_RightHand"));
+		const FVector At = Body && Body->GetBoneIndex(Hand) != INDEX_NONE ? Body->GetBoneTransform(Hand).TransformPosition(Glow.OffsetCm) : Feet + FVector(0, 0, 105);
+		Set(Next++, At, Glow.Color, Glow.Energy, Glow.RangeCm, Glow.Specular);
+	}
+	if (Lights.bKey)
+	{
+		Set(Next++, Lights.KeyAt(Feet, View.Fwd), FLinearColor(1.f, 0.9f, 0.78f), Lights.KeyEnergy, Lights.KeyRangeCm, Lights.KeySpecular);
+	}
+	if (Lights.bAccent)
+	{
+		Set(Next++, Lights.AccentAt(Feet, View.Fwd), Lights.AccentColor, Lights.AccentEnergy, Lights.AccentRangeCm, Lights.AccentSpecular);
+	}
+}
+
+// --- Ennemis devant le héros ----------------------------------------------------------------------------------------
+
+void UBSAaaHeroLook::Wear(FVeil& Veil) const
+{
+	USkeletalMeshComponent* Body = Veil.Enemy.IsValid() ? Veil.Enemy->GetMesh() : nullptr;
+	if (!Body)
+	{
+		return;
+	}
+	for (int32 Slot = 0; Slot < Body->GetNumMaterials(); ++Slot)
+	{
+		UMaterialInterface* Original = Body->GetMaterial(Slot);
+		UMaterialInstanceDynamic* Skin = UMaterialInstanceDynamic::Create(FadeMaster, Body);
+		if (Original)
+		{
+			Skin->K2_CopyMaterialInstanceParameters(Original); // mêmes noms de réglages : seul le voile change
+		}
+		Body->SetMaterial(Slot, Skin);
+		Veil.Originals.Add(Original);
+		Veil.Skins.Add(Skin);
+	}
+}
+
+void UBSAaaHeroLook::Restore(FVeil& Veil)
+{
+	USkeletalMeshComponent* Body = Veil.Enemy.IsValid() ? Veil.Enemy->GetMesh() : nullptr;
+	for (int32 Slot = 0; Body && Slot < Veil.Skins.Num(); ++Slot)
+	{
+		// Un autre effet (dissolution) a pu poser le sien entre-temps : on ne le reprend pas
+		if (Veil.Skins[Slot].IsValid() && Body->GetMaterial(Slot) == Veil.Skins[Slot].Get())
+		{
+			Body->SetMaterial(Slot, Veil.Originals[Slot].Get());
+		}
+	}
+	Veil.Skins.Reset();
+	Veil.Originals.Reset();
+}
+
+void UBSAaaHeroLook::StepVeils(const APawn& Pawn, const FBSAaaView& View, float TanHalf, float Dt)
+{
+	if (!FadeMaster || !Occlusion.bEnabled || !Occlusion.bEnemies)
+	{
+		return;
+	}
+	const FVector Feet = Pawn.GetActorLocation() - FVector(0, 0, Pawn.GetSimpleCollisionHalfHeight());
+	const float HeroDepth = View.Depth(Pawn.GetActorLocation());
+	FBSAaaScreenBox Hero;
+	const bool bHero = FBSAaaScreenBox::Of(View, Feet, Occlusion.HeroHeightCm, Occlusion.HeroWidthCm, TanHalf, Hero);
+	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
+	{
+		ABSEnemyBase* Enemy = *It;
+		FVeil* Mine = Veils.FindByPredicate([Enemy](const FVeil& V) { return V.Enemy.Get() == Enemy; });
+		float Want = 0.f;
+		if (bHero && !Enemy->IsDead() && Enemy->GetPhase() != EBSEnemyPhase::Spawn)
+		{
+			const FVector At = Enemy->GetActorLocation();
+			const float Half = Enemy->GetSimpleCollisionHalfHeight();
+			FBSAaaScreenBox Box;
+			const bool bSeen = FBSAaaScreenBox::Of(View, At - FVector(0, 0, Half), Half * 2.f, Enemy->GetSimpleCollisionRadius() * 2.f, TanHalf, Box);
+			Want = bSeen ? Occlusion.EnemyTarget(View.Depth(At), HeroDepth, Hero.CoveredBy(Box), Enemy->IsWindingUp()) : 0.f;
+		}
+		if (!Mine)
+		{
+			if (Want <= BSAaaLookDetail::Opaque || Veils.Num() >= BSAaaLookDetail::MaxVeils)
+			{
+				continue;
+			}
+			Mine = &Veils.AddDefaulted_GetRef();
+			Mine->Enemy = Enemy;
+			Wear(*Mine);
+		}
+		if (Enemy->IsDead())
+		{
+			Mine->Now = 0.f; // sa dissolution doit repartir de ses vrais matériaux
+			continue;
+		}
+		Mine->Now = Occlusion.Approach(Mine->Now, Want, Dt);
+		for (const TWeakObjectPtr<UMaterialInstanceDynamic>& Skin : Mine->Skins)
+		{
+			if (Skin.IsValid())
+			{
+				Skin->SetScalarParameterValue(TEXT("Veil"), Mine->Now);
+			}
+		}
+		if (Want > 0.f)
+		{
+			Mine->Now = FMath::Max(Mine->Now, BSAaaLookDetail::Opaque);
+		}
+	}
+	for (int32 I = Veils.Num() - 1; I >= 0; --I)
+	{
+		if (!Veils[I].Enemy.IsValid() || Veils[I].Now < BSAaaLookDetail::Opaque)
+		{
+			Restore(Veils[I]);
+			Veils.RemoveAt(I);
+		}
+	}
+}

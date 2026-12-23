@@ -77,6 +77,7 @@ bool FBSArenaRenderCalibration::Load(const FString& Path, FBSArenaRenderCalibrat
 	Read(TEXT("court_fill_cd"), Out.CourtFillCd);
 	Read(TEXT("court_fill_range_m"), Out.CourtFillRangeM);
 	Read(TEXT("moon_specular_scale"), Out.MoonSpecularScale);
+	Read(TEXT("moon_yaw_deg"), Out.MoonYawDeg);
 	FString FillHex;
 	if (Root->TryGetStringField(TEXT("bay_fill_color"), FillHex))
 	{
@@ -224,6 +225,10 @@ void ABSArenaActor::BuildFrom(const FBSArenaLayout& InLayout, const FBSArenaRend
 	ClearBuilt();
 	BuildCollisions();
 	bKit = BuildKit();
+	if (bKit && FMath::Abs(Calib.MoonYawDeg) <= 360.f)
+	{
+		Layout.Lighting.MoonRotationDeg.Y = Calib.MoonYawDeg;   // même lune que le ciel peint (build_fonderie_kit.py > build_sky)
+	}
 	if (!bKit)
 	{
 		BuildDecor();

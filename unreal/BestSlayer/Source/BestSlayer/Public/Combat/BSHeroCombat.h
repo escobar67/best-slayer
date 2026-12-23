@@ -328,6 +328,10 @@ public:
 	bool IsSpinThrowOpen(int32 LateTicks) const;
 	/** La charge se perd sans coup (compétence, ultime). */
 	void CancelCharge();
+	/** Perd la charge au prochain tick sans rien lancer (le jeu relâche le clic à la place du joueur) ; il faut rappuyer pour recharger. */
+	void AbandonCharge() { bAbandonAsked = true; }
+	/** Fin de partie : au prochain tick, tout coup, plongée, charge ou préparation d'ultime s'arrête sans porter. */
+	void StandDown() { bStandDownAsked = true; }
 	/** Préparation de l'ultime : coup et charge coupés, petit bond HopSpeed (m/s), invulnérable jusqu'à EndUltimateWindup. */
 	void BeginUltimateWindup(float HopSpeed);
 	/** Fin de la préparation ; invulnérable encore InvulnerableTicks ticks. */
@@ -339,6 +343,20 @@ public:
 	/** Part de charge de l'Estoc (0 à 1), −1 hors charge ou sous le seuil. */
 	float ChargeRatio() const;
 	bool IsCharging() const { return bCharging; }
+
+	/**
+	 * Secteur où ce coup renvoie les orbes pendant ce tick (`hero_attack.gd > deal_hits`) : tout l'arc autour de l'axe
+	 * du coup, à chaque tick actif, Moulinet compris. L'arc que la lame balaie ne compte que pour les ennemis.
+	 * Portée de la lame et demi-angle de la fiche ; la marge du renvoi est ajoutée par BSHitGeometry::OrbWedgeHits.
+	 */
+	struct FOrbSector
+	{
+		FVector Dir = FVector(1, 0, 0);
+		float Reach = 0.f;
+		float HalfAngleDeg = 0.f;
+	};
+	/** Vrai si un coup d'épée est dans un tick actif depuis le dernier Tick ; remplit Out. */
+	bool OrbSector(FOrbSector& Out) const;
 
 	/** Portée de la lame (attack.range × sword_reach_mult). */
 	float SwordReach() const { return Config.Range * Config.SwordReachMult; }
@@ -452,6 +470,8 @@ private:
 	bool bComboHitLive = false;
 	bool bPauseReady = false;
 	bool bMoulinet = false;
+	/** Le coup d'épée est dans un tick actif (remis à faux à chaque tick). */
+	bool bSwingActive = false;
 	ESpecial Special = ESpecial::None;
 	int32 IdleTicks = 999;
 
@@ -470,6 +490,8 @@ private:
 	int32 LungeInvulnAbove = -1;
 
 	bool bCharging = false;
+	/** Le kit a tourné le héros pendant ce tick (lancer) : la course ne l'écrase pas. */
+	bool bFacingSet = false;
 	int32 ChargeTicks = 0;
 	int32 HoldTicks = 0;
 	bool bHoldEligible = false;
@@ -485,6 +507,8 @@ private:
 	bool bReturnCut = false;
 	int32 DashCatchTicks = 0;
 	bool bUltWindup = false;
+	bool bAbandonAsked = false;
+	bool bStandDownAsked = false;
 	bool bTickSkipped = false;
 
 	bool bPlunging = false;

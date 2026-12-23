@@ -11,6 +11,7 @@
 #include "UI/Menus/BSMenuHome.h"
 #include "UI/Menus/BSMenuHub.h"
 #include "UI/Menus/BSMenuHubLayout.h"
+#include "UI/Menus/BSMenuLoading.h"
 #include "UI/Menus/BSMenuOptions.h"
 #include "UI/Menus/BSMenuPause.h"
 #include "UI/Menus/BSMenuSeed.h"
@@ -40,7 +41,13 @@ namespace BSMenusTestUtil
 			float Px = 0.f;
 		};
 		mutable int32 Calls = 0;
+		struct FPicture
+		{
+			FString Path;
+			FBSMenuRect Rect;
+		};
 		TArray<FLine> Lines;
+		TArray<FPicture> Pictures;
 		TArray<FString> MissingImages;
 
 		virtual float Width() const override { return ScreenW; }
@@ -151,6 +158,7 @@ namespace BSMenusTestUtil
 		}
 		virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override
 		{
+			Pictures.Add(FPicture{Path, R});
 			if (ImageSize(Path).X <= 0.f)
 			{
 				MissingImages.Add(Path);
@@ -308,9 +316,8 @@ namespace BSMenusTestUtil
 		R.Time = 312.f;
 		R.Health = 84.f;
 		R.MaxHealth = 120.f;
-		R.DamageMult = 1.24f;
-		R.SpeedMult = 1.f;
-		R.CooldownMult = 0.88f;
+		R.Headline = {{TEXT("Dégâts"), TEXT("×1,12"), 1}, {TEXT("Vitesse de déplacement"), TEXT("7 m/s"), 0}, {TEXT("Recharge de compétence"), TEXT("2,87 s"), 1}};
+		R.Mutators = {{TEXT("Gravité lunaire"), TEXT("Sauts et dash plus longs, chutes lentes."), FBSMenuColor::Hex(0xBE8CFF)}};
 		R.Kills = 96;
 		R.Dealt = 18432;
 		R.Picked = Loot();
@@ -589,6 +596,32 @@ BS_TEST(FBSMenusHeroesTest, "BestSlayer.Menus.Roster")
 		BS_TRUE("fiche du héros entière", PaintFlaws(Home, Names[I]).IsEmpty());
 		Home.Input(EBSMenuInput::Down);
 	}
+	// 4:3, 16:10 : le portrait tient entre la liste et la fiche, sans passer sous un texte ni un bord de carte
+	for (const float W : {1440.f, 1600.f, 1728.f, 1920.f})
+	{
+		FBSMenuHome Narrow(Full(), Profile(), EBSMenuHomePhase::Hero);
+		Narrow.Resize(W);
+		for (int32 I = 0; I < Full().Heroes.Num(); ++I)
+		{
+			Wait(Narrow, 1.f);
+			FRecorder R(W);
+			Narrow.Paint(R);
+			if (W < 1500.f) { R.Save(I == 0 ? "roster_4_3_1" : (I == 1 ? "roster_4_3_2" : (I == 2 ? "roster_4_3_3" : "roster_4_3_4"))); }
+			if (W > 1700.f && W < 1800.f && I == 0) { R.Save("roster_16_10"); }
+			BS_TRUE("fiche entière en écran étroit", Flaws(R).IsEmpty());
+			float List = 0.f;
+			for (const FBSMenuItem& It : Narrow.GetPage().Items)
+			{
+				if (It.Id.StartsWith(TEXT("hero:"))) { List = FMath::Max(List, It.Rect.Right()); }
+			}
+			const FRecorder::FPicture& P = R.Pictures[0];
+			const float Feather = 0.09f * P.Rect.W;
+			BS_TRUE("portrait à droite de la liste", P.Rect.X + Feather >= List - 0.5f);
+			BS_TRUE("portrait à gauche des textes de la fiche", P.Rect.Right() - Feather <= Narrow.GetPage().Find(TEXT("choose"))->Rect.X + 0.5f);
+			BS_TRUE("portrait encore grand", P.Rect.H > 700.f);
+			Narrow.Input(EBSMenuInput::Down);
+		}
+	}
 	Home.Input(EBSMenuInput::Back);
 	BS_TRUE("ouvert depuis le hub : Retour ferme", Home.HasEvent(TEXT("close")));
 	// Un héros verrouillé se regarde mais ne se choisit pas
@@ -601,6 +634,108 @@ BS_TEST(FBSMenusHeroesTest, "BestSlayer.Menus.Roster")
 	Locked.Input(EBSMenuInput::Accept);
 	BS_TRUE("choix refusé", Locked.GetPhase() == EBSMenuHomePhase::Hero);
 	BS_TRUE("son de refus", Locked.Sounds.Contains(EBSMenuSound::Refuse));
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusPassageTest, "BestSlayer.Menus.Passage")
+{
+	using namespace BSMenusTestUtil;
+	FBSMenuLoadTuning Tuning;
+	Tuning.Load(LoadFiles().Hud);
+	BS_NEAR("durée lue dans hud.json", Tuning.FadeOutS, 0.45f, 0.001f);
+	const double Image = 1.0 / 60.0;
+	// Une image du jeu à la fois : jamais de saut du voile, hors blocage du chargement
+	const auto Play = [&](FBSMenuPassage& P, double& Now, double BlockS, float& OutJump, bool& bCard, double& OutTotal)
+	{
+		OutJump = 0.f;
+		bCard = false;
+		const double From = Now;
+		float Last = 0.f;
+		for (int32 I = 0; I < 3000 && P.IsActive(); ++I)
+		{
+			if (P.Tick(Now))
+			{
+				// Le jeu se bloque : un autre fil continue de dessiner avec les mêmes fonctions
+				const double End = Now + BlockS;
+				for (; Now < End; Now += Image) { OutJump = FMath::Max(OutJump, FMath::Abs(P.Veil(Now) - Last)); bCard |= P.CardAlpha(Now) > 0.5f; }
+				P.Arrive(Now);
+			}
+			OutJump = FMath::Max(OutJump, FMath::Abs(P.Veil(Now) - Last));
+			Last = P.Veil(Now);
+			bCard |= P.CardAlpha(Now) > 0.5f;
+			Now += Image;
+		}
+		OutTotal = Now - From;
+	};
+	double Now = 1000.0;
+	float Jump = 0.f;
+	bool bCard = false;
+	double Total = 0.0;
+	FBSMenuPassage Short;
+	Short.Tuning = Tuning;
+	Short.Start(FBSMenuLoadCard(), Now);
+	Play(Short, Now, 0.6, Jump, bCard, Total);
+	BS_TRUE("chargement court : un simple fondu", !Short.IsActive() && !bCard && Jump < 0.2f);
+	BS_TRUE("sans attente ajoutée", Total < 0.6 + 0.2 + 0.45 + 0.2);
+	FBSMenuPassage Long;
+	Long.Tuning = Tuning;
+	Long.Start(FBSMenuLoadCard(), Now);
+	Play(Long, Now, 1.4, Jump, bCard, Total);
+	BS_TRUE("plus d'une seconde : écran de chargement, lisible", !Long.IsActive() && bCard && Jump < 0.2f && Total >= 0.2 + 1.0 + 1.6);
+	// Une demande pendant le départ est ignorée ; une carte qui ne s'ouvre pas rend la main
+	FBSMenuPassage Lost;
+	Lost.Tuning = Tuning;
+	Lost.Start(FBSMenuLoadCard(), Now);
+	int32 Opened = 0;
+	for (int32 I = 0; I < 900; ++I)
+	{
+		if (I == 5) { Lost.Start(FBSMenuLoadCard(), Now); }
+		Opened += Lost.Tick(Now) ? 1 : 0;
+		Now += Image;
+	}
+	BS_EQ("ouverte une seule fois", Opened, 1);
+	BS_FALSE("jamais bloqué dans le noir", Lost.IsActive());
+
+	TArray<int32> Quick;
+	for (int32 Roll = 0; Roll < Tuning.TipCount; ++Roll)
+	{
+		const int32 No = BSMenuLoading::QuickTip(Full().Texts, Tuning.TipCount, Roll);
+#if defined(BS_CLOUD_TESTS)
+		std::printf("  astuce %d : %d signes\n", No, Full().Texts.Get(FString(TEXT("loading.tip.")) + FString::FromInt(No)).Len());
+#endif
+		if (!Quick.Contains(No)) { Quick.Add(No); }
+	}
+	BS_TRUE("plusieurs astuces courtes", Quick.Num() >= 2);
+
+	FBSMenuLaunch Launch;
+	Launch.Map = Full().DefaultMap;
+	Launch.Mode = Full().DefaultMode;
+	Launch.Difficulty = Full().DefaultDifficulty;
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		FBSMenuPassage P;
+		P.Tuning = Tuning;
+		FBSMenuLoadCard Card = BSMenuLoading::ForLaunch(Full(), Launch, TEXT("severe"));
+		Card.bShowNow = true;
+		for (int32 First = 1; First <= Tuning.TipCount; ++First)
+		{
+			P = FBSMenuPassage();
+			P.Tuning = Tuning;
+			Card.FirstTip = First;
+			P.Start(Card, 0.0);
+			P.Tick(1.0);
+			P.Tick(1.1);
+			FRecorder R(W);
+			P.Paint(R, Full().Texts, 1.2);
+			if (First == 3) { R.Save(W < 1500.f ? "chargement_4_3" : (W > 2000.f ? "chargement_21_9" : "chargement")); }
+			const FString Flaw = Flaws(R);
+#if defined(BS_CLOUD_TESTS)
+			if (!Flaw.IsEmpty()) { std::printf("  chargement %d : %s\n", First, *Flaw); }
+#endif
+			BS_TRUE("écran de chargement lisible", Flaw.IsEmpty() && R.HasText(Card.Title));
+			for (const FRecorder::FLine& L : R.Lines) { BS_TRUE("rien sous le bas de l'écran", L.Y < 1060.f); }
+		}
+	}
 	BS_PASS;
 }
 
@@ -621,7 +756,111 @@ BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 		Pause.Input(EBSMenuInput::Back);
 		BS_TRUE("puis reprend la partie", Pause.HasEvent(TEXT("resume")));
 	}
+	{
+		// Touches changées par le joueur : les combos les écrivent, plus celles d'origine
+		FBSMenuRun Mine = Run();
+		Mine.AttackKey[0] = TEXT("K");
+		FBSMenuPause Pause(Slice(), Mine);
+		Pause.Input(EBSMenuInput::Details);
+		Wait(Pause, 1.f);
+		FRecorder R;
+		Pause.Paint(R);
+		BS_TRUE("combos aux touches du joueur", R.HasText(TEXT("K")) && !R.HasText(TEXT("Clic G")));
+	}
+	// Longue partie : 20 objets, 8 augments, transformations et mutateurs ; chaque nom et chaque effet se lit
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		FBSMenuRun Long = Run();
+		Long.Picked.Reset();
+		const TCHAR* Tiers[] = {TEXT("commun"), TEXT("rare"), TEXT("super_rare"), TEXT("epique"), TEXT("legendaire"), TEXT("unique")};
+		const TArray<FBSMenuPicked> Some = Loot();
+		for (int32 I = 0; I < 28; ++I)
+		{
+			FBSMenuPicked Item = Some[I % 3];
+			Item.bAugment = I >= 20;
+			Item.Id = FString(TEXT("objet_")) + FString::FromInt(I);
+			Item.Name = FString(I % 4 == 0 ? TEXT("Cape du Dernier Souffle ") : TEXT("Lame de renfort ")) + FString::FromInt(I);
+			Item.Rarity = Tiers[(I * 5) % 6];
+			Item.Description = FString(TEXT("Effet ")) + FString::FromInt(I) + TEXT(" : ton dash foudroie et étourdit les ennemis que tu traverses, et rend 5 % de PV si l'un d'eux tombe avant la fin.");
+			Item.Count = I % 5 == 0 ? 3 : 1;
+			Long.Picked.Add(Item);
+		}
+		Long.Forms = {{TEXT("Horloger"), TEXT("Tes recharges tournent 15 % plus vite."), FBSMenuColor::Hex(0x9FD8D2)}, {TEXT("Lame de l'Aube"), TEXT("Le finisher projette une onde qui traverse les ennemis."), FBSMenuColor::Hex(0x6FA8FF)}};
+		FBSMenuPause Full(Slice(), Long);
+		Full.Resize(W);
+		BS_TRUE("liste dense", Full.IsDense());
+		Wait(Full, 1.f);
+		Full.Input(EBSMenuInput::Up);
+		BS_TRUE("haut et bas restent dans le menu", Full.GetPage().FocusId() == FString(TEXT("quit")));
+		Full.Input(EBSMenuInput::Right);
+		TArray<int32> Read;
+		// À la manette : chaque rangée de gauche à droite, jusqu'en bas
+		for (int32 Guard = 0; Guard < 200; ++Guard)
+		{
+			const int32 Here = Full.ChosenTile();
+			if (!Read.Contains(Here))
+			{
+				Read.Add(Here);
+				FRecorder C(W);
+				Full.Paint(C);
+				// L'effet est coupé en lignes : recollées, elles redonnent la phrase entière
+				FString Joined;
+				for (const FRecorder::FLine& Line : C.Lines)
+				{
+					if (Line.Y > 930.f && Line.Y < 1000.f && Line.X > 600.f) { Joined = Joined.IsEmpty() ? Line.Text : Joined + FString(TEXT(" ")) + Line.Text; }
+				}
+				BS_TRUE("nom lisible", C.HasText(Full.ChosenName()));
+				BS_TRUE("effet écrit en entier", Joined == Full.ChosenEffect());
+			}
+			Full.Input(EBSMenuInput::Right);
+			if (Full.ChosenTile() != Here) { continue; }
+			for (int32 K = 0; K < 3; ++K)
+			{
+				const int32 Was = Full.ChosenTile();
+				Full.Input(EBSMenuInput::Left);
+				if (Full.ChosenTile() == Was) { break; }
+			}
+			if (Full.GetPage().FocusId().StartsWith(TEXT("tile:")) == false) { Full.Input(EBSMenuInput::Right); }
+			const int32 Row = Full.ChosenTile();
+			Full.Input(EBSMenuInput::Down);
+			if (Full.ChosenTile() == Row) { break; }
+		}
+		BS_TRUE("toutes les cases se lisent à la manette", Read.Num() == 28 + 2 + 1);
+		Wait(Full, 0.5f);
+		BS_TRUE("bas de la longue liste propre", PaintFlaws(Full, W < 1500.f ? "pause_longue_4_3" : (W > 2000.f ? "pause_longue_21_9" : "pause_longue"), W).IsEmpty());
+		// À la souris : la molette remonte jusqu'à la première case, le survol la choisit
+		for (int32 I = 0; I < 40; ++I) { Full.Wheel(1.f); }
+		const FBSMenuItem* First = Full.GetPage().Find(TEXT("tile:0"));
+		BS_TRUE("la molette ramène en haut", First != nullptr);
+		if (First)
+		{
+			const FBSMenuPoint At{First->Rect.X + 20.f, First->Rect.Y + 10.f};
+			Full.PointerMove({5.f, 5.f});
+			Full.PointerMove(At);
+			BS_TRUE("le survol choisit", Full.ChosenTile() == 0);
+			Full.PointerDown(At);
+			BS_TRUE("un clic sur un objet ne quitte rien", Full.Events.Num() == 0);
+		}
+		BS_TRUE("haut de la longue liste propre", PaintFlaws(Full, W < 1500.f ? "pause_longue_haut_4_3" : "pause_longue_haut", W).IsEmpty());
+		// La molette descend jusqu'au bout, focus dans la liste compris
+		for (int32 I = 0; I < 40; ++I) { Full.Wheel(-1.f); }
+		BS_TRUE("la molette descend jusqu'en bas", Full.GetPage().Find(TEXT("tile:30")) != nullptr);
+		BS_TRUE("le détail suit la molette", Full.GetPage().FocusId() == FString(TEXT("tile:")) + FString::FromInt(Full.ChosenTile()));
+		// Changer de résolution garde la case choisie à l'écran et sous le focus
+		const int32 Kept = Full.ChosenTile();
+		for (const float Other : {1440.f, 1920.f, W})
+		{
+			Full.Resize(Other);
+			BS_TRUE("case gardée", Full.ChosenTile() == Kept && Full.GetPage().FocusId() == FString(TEXT("tile:")) + FString::FromInt(Kept));
+		}
+		Full.Input(EBSMenuInput::Details);
+		Full.Input(EBSMenuInput::Details);
+		BS_TRUE("les combos rendent la case choisie", Full.GetPage().FocusId() == FString(TEXT("tile:")) + FString::FromInt(Kept));
+		Full.Input(EBSMenuInput::Details);
+		BS_FALSE("combos ouverts : les cases s'effacent", Full.GetPage().Find(TEXT("tile:0")) != nullptr);
+	}
 	FBSMenuPause P(Slice(), Run());
+	BS_FALSE("quelques objets : tout en clair", P.IsDense());
 	P.Resize(1920.f);
 	while (P.GetPage().FocusId() != FString(TEXT("abandon")))
 	{
@@ -686,19 +925,157 @@ BS_TEST(FBSMenusOptionsTest, "BestSlayer.Menus.Options")
 	const FBSMenuSettings Fixed = BSMenuOptions::Clamp(Broken);
 	BS_NEAR("volume borné", Fixed.Master, 1.f, 1e-4);
 	BS_TRUE("HUD borné", Fixed.HudScale > 0.4f);
+	// Bornes de hud.json, les mêmes que le HUD de la partie : aucun cran ne reste sans effet
+	BSMenuOptions::SetHudBounds(LoadFiles().Hud);
+	BS_NEAR("taille au plus bas", Fixed.HudScale, 0.75f, 1e-4);
+	Broken.HudScale = 9.f;
+	Broken.HudOpacity = 0.f;
+	BS_NEAR("taille au plus haut", BSMenuOptions::Clamp(Broken).HudScale, 1.25f, 1e-4);
+	BS_NEAR("opacité au plus bas", BSMenuOptions::Clamp(Broken).HudOpacity, 0.5f, 1e-4);
+	BS_TRUE("chaque réglage s'explique", !BSMenuOptions::HelpOf(TEXT("reserve")).IsEmpty() && BSMenuOptions::HelpOf(TEXT("close")).IsEmpty());
 	BS_TRUE("daltonien borné", Fixed.Colorblind >= 0 && Fixed.Colorblind <= 3);
-	FBSMenuOptionsScreen S(Slice().Texts, FBSMenuSettings(), false, false);
+	FBSMenuOptionsScreen S(Slice().Texts, FBSMenuSettings(), true, false);
 	S.Resize(1920.f);
-	const char* Names[] = {"options_audio", "options_video", "options_jeu", "options_commandes"};
-	for (int32 I = 0; I < 4; ++I)
+	const char* Names[] = {"options_audio", "options_video", "options_jeu", "options_confort", "options_commandes"};
+	for (int32 I = 0; I < 5; ++I)
 	{
 		Wait(S, 0.5f);
 		BS_EQ("onglet", S.GetTab(), I);
+		if (I < 3)
+		{
+			S.Input(EBSMenuInput::Down);
+			Wait(S, 0.3f);
+		}
 		BS_TRUE("onglet lisible", PaintFlaws(S, Names[I]).IsEmpty());
 		S.Input(EBSMenuInput::NextTab);
 	}
 	S.Input(EBSMenuInput::Back);
 	BS_TRUE("fermer", S.HasEvent(TEXT("close")));
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusKeysTest, "BestSlayer.Menus.Touches")
+{
+	using namespace BSMenusTestUtil;
+	FBSMemoryDisk Disk;
+	FBSSettingsStore Store(Disk);
+	Store.Load();
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		Store.Reset(EBSSettingsPart::Bindings);
+		const bool bMain = W > 1900.f && W < 2000.f;
+		FBSMenuOptionsScreen S(Slice().Texts, FBSMenuSettings(), true, bMain);
+		S.Keys = std::make_unique<FBSMenuKeyEditor>(Store, []() { return FBSKeyLayout::Azerty(); });
+		S.Resize(W);
+		S.Input(EBSMenuInput::PrevTab);
+		BS_EQ("page des commandes", S.GetTab(), 4);
+		Wait(S, 0.6f);
+		const auto Label = [&S](const TCHAR* Id) { const FBSMenuItem* It = S.GetPage().Find(Id); return It != nullptr ? It->Label : FString(); };
+		BS_TRUE("clavier AZERTY", Label(TEXT("key:move_forward")) == FString(TEXT("Z")));
+		// Rien ne se chevauche, tout tient au-dessus de l'aide
+		for (const FBSMenuItem& A : S.GetPage().Items)
+		{
+			if (A.Kind == EBSMenuItemKind::Custom) { BS_TRUE("dans le cadre", A.Rect.Bottom() < 900.f && A.Rect.Y > 250.f && A.Rect.X > 0.f && A.Rect.Right() < W); }
+			for (const FBSMenuItem& B : S.GetPage().Items)
+			{
+				if (!(A.Id == B.Id)) { BS_FALSE("deux éléments séparés", A.Rect.X < B.Rect.Right() && B.Rect.X < A.Rect.Right() && A.Rect.Y < B.Rect.Bottom() && B.Rect.Y < A.Rect.Bottom()); }
+			}
+		}
+		// Toutes les cases s'atteignent à la manette
+		const int32 Total = S.GetPage().Items.Num();
+		TArray<FString> Seen;
+		Seen.Add(S.GetPage().FocusId());
+		const EBSMenuInput Ways[] = {EBSMenuInput::Up, EBSMenuInput::Down, EBSMenuInput::Left, EBSMenuInput::Right};
+		for (int32 At = 0; At < Seen.Num(); ++At)
+		{
+			for (const EBSMenuInput Way : Ways)
+			{
+				FBSMenuPage Try = S.GetPage();
+				Try.Focus = Try.IndexOf(Seen[At]);
+				if (Try.Move(Way) && !Seen.Contains(Try.FocusId())) { Seen.Add(Try.FocusId()); }
+			}
+		}
+		BS_EQ("tout s'atteint", Seen.Num(), Total);
+		const auto Click = [&S](const TCHAR* Id)
+		{
+			const FBSMenuRect R = S.GetPage().Find(Id)->Rect;
+			S.PointerDown({R.X + 10.f, R.Y + 10.f});
+			S.PointerUp();
+		};
+		Click(TEXT("key:jump"));
+		BS_TRUE("attend une touche", S.WantsKey());
+		Wait(S, 0.5f);
+		BS_TRUE("fenêtre de choix propre", PaintFlaws(S, W < 1500.f ? "options_touche_4_3" : (bMain ? "options_touche" : "options_touche_21_9"), W).IsEmpty());
+		S.Input(EBSMenuInput::Back);
+		BS_TRUE("les commandes du menu se taisent", S.WantsKey() && !S.HasEvent(TEXT("close")));
+		S.KeyPressed(TEXT("Escape"));
+		BS_TRUE("Échap annule", !S.WantsKey() && Label(TEXT("key:jump")) == FString(TEXT("Espace")));
+		Click(TEXT("key:jump"));
+		S.KeyPressed(TEXT("J"));
+		BS_TRUE("touche libre posée", !S.WantsKey() && Label(TEXT("key:jump")) == FString(TEXT("J")));
+		// Touche prise : rien ne change sans réponse, puis l'échange se voit des deux côtés
+		Click(TEXT("key:jump"));
+		S.KeyPressed(TEXT("E"));
+		BS_TRUE("question d'échange", S.GetConfirm().bOpen && !S.WantsKey());
+		Wait(S, 0.4f);
+		BS_TRUE("question propre", PaintFlaws(S, bMain ? "options_echange" : "options_echange_autre", W).IsEmpty());
+		S.Input(EBSMenuInput::Back);
+		Wait(S, 0.1f);
+		BS_TRUE("refus sans effet", Label(TEXT("key:jump")) == FString(TEXT("J")) && Label(TEXT("key:ultimate")) == FString(TEXT("E")));
+		Click(TEXT("key:jump"));
+		BS_TRUE("une nouvelle capture repart après un refus", S.WantsKey());
+		S.KeyPressed(TEXT("E"));
+		S.Input(EBSMenuInput::Left);
+		S.Input(EBSMenuInput::Accept);
+		BS_TRUE("échange", Label(TEXT("key:jump")) == FString(TEXT("E")) && Label(TEXT("key:ultimate")) == FString(TEXT("J")));
+		// Une action peut finir sans touche : la case le dit
+		Click(TEXT("key:look_left"));
+		S.KeyPressed(TEXT("F11"));
+		BS_TRUE("touche réservée refusée", S.WantsKey());
+		S.KeyPressed(TEXT("F"));
+		BS_TRUE("la perte se dit", S.GetConfirm().Page.Items[0].Label == FString(TEXT("Remplacer")));
+		Wait(S, 0.4f);
+		BS_TRUE("longue question propre", PaintFlaws(S, bMain ? "options_perte" : "options_perte_autre", W).IsEmpty());
+		S.Input(EBSMenuInput::Left);
+		S.Input(EBSMenuInput::Accept);
+		BS_TRUE("plus rien pour Interagir", Label(TEXT("key:interact")) == FString(TEXT("—")));
+		// Mauvais appareil : expliqué, et le temps repart
+		Click(TEXT("key:jump"));
+		Wait(S, 6.f);
+		S.KeyPressed(TEXT("Gamepad_FaceButton_Bottom"));
+		Wait(S, 3.f);
+		BS_TRUE("attend toujours le clavier", S.WantsKey() && S.Keys->Message().Contains(TEXT("clavier")));
+		S.KeyPressed(TEXT("Gamepad_FaceButton_Right"));
+		BS_TRUE("B annule une case du clavier", !S.WantsKey() && Label(TEXT("key:jump")) == FString(TEXT("E")));
+		// Double-clic sur la case : le second clic ne choisit rien
+		Click(TEXT("key:jump"));
+		S.KeyPressed(TEXT("LeftMouseButton"));
+		BS_TRUE("double-clic ignoré", S.WantsKey() && !S.GetConfirm().bOpen);
+		Wait(S, 0.4f);
+		S.KeyPressed(TEXT("LeftMouseButton"));
+		BS_TRUE("clic posé accepté", S.GetConfirm().bOpen);
+		S.Input(EBSMenuInput::Back);
+		Wait(S, 0.1f);
+		// Une case reprend sa touche d'origine, une autre qui l'a déjà refuse
+		Click(TEXT("key:jump"));
+		S.KeyPressed(TEXT("Escape"));
+		S.Input(EBSMenuInput::Details);
+		BS_TRUE("touche d'origine de la case", Label(TEXT("key:jump")) == FString(TEXT("Espace")));
+		S.Input(EBSMenuInput::Details);
+		BS_TRUE("déjà d'origine", Label(TEXT("key:jump")) == FString(TEXT("Espace")) && !S.WantsKey());
+		Click(TEXT("pad:jump"));
+		S.KeyPressed(TEXT("Gamepad_LeftThumbstick"));
+		BS_TRUE("bouton de manette posé", !S.WantsKey() && Label(TEXT("pad:jump")) == FString(TEXT("L3")));
+		Click(TEXT("pad:dash"));
+		Wait(S, 8.2f);
+		BS_FALSE("sans appui, la capture s'arrête", S.WantsKey());
+		Wait(S, 0.4f);
+		BS_TRUE("page des commandes propre", PaintFlaws(S, W < 1500.f ? "options_commandes_4_3" : (bMain ? "options_commandes_partie" : "options_commandes_21_9"), W).IsEmpty());
+		Click(TEXT("default_keys"));
+		S.Input(EBSMenuInput::Left);
+		S.Input(EBSMenuInput::Accept);
+		BS_TRUE("touches d'origine", Label(TEXT("key:interact")) == FString(TEXT("F")) && Label(TEXT("key:jump")) == FString(TEXT("Espace")));
+	}
 	BS_PASS;
 }
 

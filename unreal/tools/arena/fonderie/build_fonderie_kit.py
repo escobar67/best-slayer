@@ -375,7 +375,7 @@ if (tone > {crack_from})
     crack = (1.0 - smoothstep(0.35, 1.25, e.x / width)) * share;
     lip = float2(e.z, e.y) * (chip * 0.35 + crack * 0.25);   // l'arête plonge vers la fissure (repère des uv : u suit Y, v suit X)
 }}
-col = lerp(col, {wear} * grey, worn * smoothstep(0.35, 0.6, spot) * 0.5);
+col = lerp(col, {wear} * grey, worn * smoothstep(0.35, 0.6, spot) * {edge_wear});
 col = lerp(col, {wear} * grey, chip * {chip_gain});
 col *= 1.0 - crack * {crack_dark};
 col = lerp(col, {moss}, smoothstep(0.52, 0.7, spot * 0.5 + FN_N3(p * 0.45 + 1.9) * 0.6) * smoothstep(17.0, 23.5, edge) * 0.8);
@@ -398,7 +398,7 @@ rough *= 1.0 - {gloss} + 1.5 * {gloss} * own.z;
 rough = lerp(rough, {rough_wet}, wet);
 rough = saturate(lerp(rough, {puddle_rough}, pud) + (crack + chip) * 0.25 + worn * {wear_rough});
 """.format(tile=num(f["tile"]), mean=f3(mean), sat=num(f["sat"]), albedo=f3(f["albedo"]), tone=num(f["tone"]),
-           crack_from=num(1.0 - f["crack_share"]), crack_scale=num(f["crack_scale"]), crack_dark=num(1.0 - f["crack_dark"]), chip_gain=num(f["chip"]), gloss=num(f["slab_gloss"]),
+           crack_from=num(1.0 - f["crack_share"]), crack_scale=num(f["crack_scale"]), crack_dark=num(1.0 - f["crack_dark"]), chip_gain=num(f["chip"]), edge_wear=num(f["edge_wear"]), gloss=num(f["slab_gloss"]),
            wear=f3(f["wear"]), moss=f3(f["moss"]), soot=soot, soot_color=f3(f["soot"]), joint=f3(f["joint"]),
            wet_centre=num(f["wet_centre"]), wear_rough=num(f["wear_rough"]), wet_amount=num(f["wet_amount"]), puddle_from=num(f["puddle_from"]), puddle_to=num(f["puddle_to"]), wet_dark=num(f["wet_dark"]),
            r0=num(f["rough"][0]), r1=num(f["rough"][1]), rough_wet=num(f["rough_wet"]), puddle_rough=num(f["puddle_rough"]))
@@ -478,8 +478,8 @@ float x = (Uv0.x - 0.5) * 2.0;
 float t = Rnd * 40.0 + TimeS * 0.9;
 float w = FN_N3(float2(Uv0.x * 2.2 + Rnd * 40.0, up * 1.6 - t)) - 0.5;
 float n = FN_N1(float2(Uv0.x * 4.5 + w * 2.0 + Rnd * 40.0, up * 2.4 - t * 1.7));
-float body = 1.0 - abs(x + w * up * 1.6) / (0.95 - up * 0.75);
-float a = smoothstep(0.0, 0.55, body - up * 0.55 + (n - 0.5) * 1.5) * (1.0 - smoothstep(0.72, 1.0, up)) * smoothstep(0.0, 0.06, up);
+float body = 1.0 - abs(x + w * up * 2.3) / (1.0 - up * 0.62);
+float a = smoothstep(0.0, 0.55, body - up * 0.55 + (n - 0.5) * 2.1) * (1.0 - smoothstep(0.72, 1.0, up)) * smoothstep(0.0, 0.06, up);
 float core = smoothstep(0.45, 0.95, a * (1.15 - up));
 float3 col = lerp(lerp({deep}, {body}, smoothstep(0.05, 0.6, a)), {core}, core);
 return col * a * {nits} * (0.35 + 0.65 * core);
@@ -583,7 +583,7 @@ def build_sky(arena, render):
     """Ciel de nuit couvert, peint : fonderie_ciel.gdshader + relief des nuages. Le brouillard de l'horizon est calculé ici
     (le brouillard du moteur s'arrête avant le dôme : FBSArenaRenderCalibration::FogCutoffM)."""
     sk, S, light = arena["sky"], look.SKY, arena["lighting_peint"]
-    sun = sun_direction(light["moon_rotation_deg"])
+    sun = sun_direction((light["moon_rotation_deg"][0], render.get("moon_yaw_deg", light["moon_rotation_deg"][1])))
     flat = math.hypot(sun[0], sun[2])
     m = unlit("M_FonderieKit_Ciel", None, True)
     m.optional(m.m, "is_sky", True)
@@ -621,7 +621,7 @@ float toward = max(dot(d, Sun), 0.0);
 c *= 1.0 - {clear} * smoothstep(0.96593, 0.99863, toward + (n - 0.5) * 0.03);
 float relief = saturate((n - ciel.fbm(q + float2({sx}, {sz}))) * {relief} + 0.5);
 float lit = saturate(smoothstep(0.25, 0.8, relief * 0.65 + n2 * 0.45) * {lit} + pow(toward, 4.0) * 0.4);
-col = lerp(col, lerp({dark}, {bright}, lit), c * veil);
+col = lerp(col, lerp({dark}, {bright}, lit), c * veil) * {gain};
 col += {glow} * {strength} * (pow(toward, 24.0) * 0.8 + pow(toward, 5.0) * 0.25) * (1.0 - c * 0.5) * veil;
 // liseré : bords minces des nuages traversés par la lune ; disque voilé, mers sombres
 col += {bright} * {edge} * 4.0 * c * (1.0 - c) * (0.25 + toward * toward * toward) * veil;
@@ -638,7 +638,7 @@ float clear = exp2(-{dens} * exp2(-{fall} * 3.0) * h);
 return max(lerp({fog}, col, clear), 0.0);
 """.format(sun=f3(sun), horizon=f3(sk["horizon"]), zenith=f3(sk["zenith"]), ground=f3(sk["ground"]), flatten=num(S["flatten"]),
            scale=num(sk["cloud_scale"] * S["scale"]), offset=num(sk["cloud_offset"]), warp=num(S["warp"]), thr=num((1 - sk["cover"]) * 0.75),
-           soft=num(sk["cover_softness"]), sx=num(sun[0] / flat * 0.22), sz=num(sun[2] / flat * 0.22), relief=num(S["relief"]), lit=num(S["lit"]),
+           gain=num(S["gain"]), soft=num(sk["cover_softness"] * S["soft"]), sx=num(sun[0] / flat * 0.22), sz=num(sun[2] / flat * 0.22), relief=num(S["relief"]), lit=num(S["lit"]),
            dark=f3(sk["cloud_dark"]), bright=f3(sk["cloud_lit"]), glow=f3(sk["sun_glow"]), strength=num(sk["sun_strength"]), clear=num(S["moon_clear"]), edge=num(S["edge"]), moon_sin=num(math.sin(math.radians(S["moon_deg"]))),
            moon=f3(tuple(c * S["moon_nits"] for c in rgb(light["moon_color"]))),
            fall=num(render["fog_height_falloff"] * 0.1), far=num(render["fog_sky_distance_m"]),

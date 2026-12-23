@@ -49,7 +49,7 @@ const TArray<const TCHAR*>& FBSFonderieKit::Modules()
 		TEXT("eboulis"), TEXT("socle"), TEXT("ilot_lingots"), TEXT("ilot_creuset"), TEXT("ilot_caisses"), TEXT("ilot_poutrelles"),
 		TEXT("sol"), TEXT("cendres"), TEXT("escarbilles"), TEXT("chateau_donjon"), TEXT("chateau_ruine"), TEXT("chateau_tours"),
 		TEXT("cheminee"), TEXT("ciel"), TEXT("banniere"), TEXT("engrenages"),
-		TEXT("effondrement"), TEXT("herse"), TEXT("lampe_eteinte")};
+		TEXT("effondrement"), TEXT("herse"), TEXT("lampe_eteinte"), TEXT("seuil")};
 	return Names;
 }
 
@@ -58,8 +58,8 @@ const TCHAR* FBSFonderieKit::MachineOf(int32 Side, int32 Bay)
 	// travées 1 et 4 : un feu brûle devant (forges.x) → cuves ou presse, jamais une chaudière dont il masquerait les foyers
 	static const TCHAR* const Kinds[4][6] = {
 		{TEXT("chaudiere"), TEXT("cuves"), TEXT("machine_volant"), TEXT("effondrement"), TEXT("presse"), TEXT("machine_volant")},
-		{TEXT("chaudiere"), TEXT("presse"), TEXT("engrenages"), TEXT("machine_volant"), TEXT("cuves"), TEXT("machine_volant")},
-		{TEXT("presse"), TEXT("cuves"), TEXT("chaudiere"), TEXT("machine_volant"), TEXT("presse"), TEXT("chaudiere")},
+		{TEXT("machine_volant"), TEXT("presse"), TEXT("engrenages"), TEXT("machine_volant"), TEXT("cuves"), TEXT("machine_volant")},
+		{TEXT("presse"), TEXT("cuves"), TEXT("chaudiere"), TEXT("machine_volant"), TEXT("presse"), TEXT("machine_volant")},
 		{TEXT("effondrement"), TEXT("cuves"), TEXT("engrenages"), TEXT("chaudiere"), TEXT("cuves"), TEXT("machine_volant")}};
 	return Kinds[Side % 4][Bay % 6];
 }
@@ -158,6 +158,7 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 			if (bDoor)
 			{
 				Light(EBSFonderieLight::Door, W(X, Spring + 0.4 - Layout.AlcoveLightDrop, Layout.AlcoveLightZ));
+				Put(TEXT("seuil"), W(X, 0, Layout.BossDoorDepth - 0.35), Yaw, One);
 				Light(EBSFonderieLight::DoorSill, W(X, 0.35, Layout.BossDoorDepth - 0.7));
 				continue;
 			}
@@ -189,6 +190,10 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 				Light(EBSFonderieLight::Alcove, W(LampX, LampY - 0.5, LampZ - 0.25));
 			}
 			Light(EBSFonderieLight::BayFill, W(X, 2.6, 1.1));
+			if (bDead)
+			{
+				Light(EBSFonderieLight::BayFill, W(X - 1.2, 7.4, 1.6));   // clair de lune par la voûte : le fond d'une travée morte se lit encore
+			}
 			if ((i + Side) % 2 == 0)
 			{
 				Put(TEXT("vapeur"), W(X + (i % 4 < 2 ? 2.1 : -2.2), 0.35, 1.25), Yaw, FVector(1.25, 1, 0.95 + 0.12 * ((i + Side * 2) % 4)));

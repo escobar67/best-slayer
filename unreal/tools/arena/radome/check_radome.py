@@ -116,7 +116,8 @@ class Unreal(types.ModuleType):
         if key.startswith("MaterialExpression"):
             return key
         if key in ("CustomMaterialOutputType", "MaterialSamplerType", "MaterialProperty", "TextureCompressionSettings", "BlendMode",
-                   "MaterialShadingModel", "MaterialDomain", "BlendableLocation", "SceneTextureId", "LocalPositionOrigin"):
+                   "MaterialShadingModel", "MaterialDomain", "BlendableLocation", "SceneTextureId", "LocalPositionOrigin",
+                   "MaterialVectorCoordTransformSource", "MaterialVectorCoordTransform", "MaterialPositionTransformSource"):
             return Names()
         if key in ("Vector", "Rotator", "LinearColor", "Name", "CustomInput", "AssetImportTask", "MaterialFactoryNew",
                    "MaterialInstanceConstantFactoryNew"):
@@ -162,8 +163,14 @@ except ImportError:
     compiler = None
 out_dir = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
 os.makedirs(out_dir, exist_ok=True)
-PRE = "#define Texture2DSample(T, S, U) T.Sample(S, U)\n#define Texture2DSampleBias(T, S, U, B) T.SampleBias(S, U, B)\n#define Texture2DSampleLevel(T, S, U, L) T.SampleLevel(S, U, L)\n"
+PRE = "#define Texture2DSample(T, S, U) T.Sample(S, U)\n#define Texture2DSampleBias(T, S, U, B) T.SampleBias(S, U, B)\n#define Texture2DSampleLevel(T, S, U, L) T.SampleLevel(S, U, L)\n#define Texture2DSampleGrad(T, S, U, X, Y) T.SampleGrad(S, U, X, Y)\n"
 for e in customs:
+    # Slang compile ici un shader de pixel : ce qu'il ne peut pas voir est refusé à la main
+    body, desc = re.sub(r"#if RAYHITGROUPSHADER.*?#endif", "", e.props["code"], flags=re.S), e.props["description"]
+    if re.search(r"\b(ddx|ddy|fwidth)\s*\(|\.Sample\s*\(", body):
+        errors.append("{} : dérivée d'écran sans garde RAYHITGROUPSHADER (refusée en lancer de rayons)".format(desc))
+    if desc.endswith(("_centre", "_carre")) and re.search(r"\bdd[xy]\s*\(|Texture2DSample(Bias)?\s*\(", e.props["code"]):
+        errors.append("{} : lecture à dérivée dans un shader de sommet".format(desc))
     params, decl, args = [], [], []
     for pin in e.props["inputs"]:
         name = pin.props["input_name"]

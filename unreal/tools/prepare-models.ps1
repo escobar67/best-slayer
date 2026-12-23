@@ -4,7 +4,7 @@
 # - Les autres : textures WebP du jeu Godot → PNG/JPEG embarqués (glb_webp_to_png.py).
 # - Tous : pose de liaison ramenée à la pose de repos (glb_rest_pose.py).
 # - Tank, Pétard, Tireur (bloc « relief ») : normales et rugosité cuites ajoutées (glb_add_relief.py), détails chauds du
-#   Tank (relief\tank_warm.png) ; Tank et Tireur (bloc « smooth_normals ») : normales soudées (glb_smooth_normals.py).
+#   Tank (relief\tank_warm.png) ; Fissureur : détails chauds seuls (relief\fissureur_warm.png) ; Tank et Tireur (bloc « smooth_normals ») : normales soudées (glb_smooth_normals.py).
 # Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\prepare-models.ps1 [-KeepGodotExport]
 # -KeepGodotExport : garde un GLB « godot_export » déjà présent dans SourceArt (copié d'un autre poste) au lieu de le refaire.
 param([switch]$KeepGodotExport)
@@ -25,58 +25,81 @@ function Find-Godot {
     throw "Godot 4.7.2 introuvable : définir `$env:GODOT"
 }
 
+# Un modèle en échec n'arrête pas les autres ; la liste des échecs est donnée à la fin, avec un code de sortie 1
+# (contrôle AAA R26 : l'appelant ne doit pas continuer comme si tout était prêt).
+$Failed = @()
 foreach ($m in $Models) {
-    $dst = Join-Path $Root ("unreal\BestSlayer\SourceArt\" + $m.path + ".glb")
-    New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
-    if ($m.source -eq "godot_export" -and $KeepGodotExport -and (Test-Path $dst)) {
-        Write-Host ("{0} : export Godot gardé ({1})" -f $m.id, $dst)
-    } elseif ($m.source -eq "godot_export") {
-        $godot = Find-Godot
-        # Premier passage sur ce clone : Godot doit importer le projet avant de pouvoir charger les scènes.
-        if (-not (Test-Path (Join-Path $Root ".godot\imported"))) {
-            Write-Host "Import du projet Godot (première fois sur ce dossier)…"
-            & $godot --headless --path $Root --import | Out-Null
+    try {
+        $dst = Join-Path $Root ("unreal\BestSlayer\SourceArt\" + $m.path + ".glb")
+        New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
+        # Pièces d'un boss qui se brise : tirées de son GLB, sans texture ni os ; rien d'autre à préparer.
+        if ($m.shatter_of) {
+            & $Python (Join-Path $PSScriptRoot "glb_shatter_pieces.py") $m.id $dst
+            if ($LASTEXITCODE -ne 0) { throw "Découpe des pièces en échec : $dst" }
+            Write-Host ("{0} prêt : {1}" -f $m.id, $dst)
+            continue
         }
-        Remove-Item $dst -ErrorAction SilentlyContinue
-        # Fantassin : export_fantassin_glb.gd ; héros du roster : godot_script (export_roster_glb.gd) + godot_args (id).
-        $script = if ($m.godot_script) { $m.godot_script } else { "unreal/tools/export_fantassin_glb.gd" }
-        $scriptArgs = @()
-        if ($m.godot_args) { $scriptArgs += $m.godot_args }
-        & $godot --headless --path $Root -s $script "--" @scriptArgs $dst
-        if (-not (Test-Path $dst)) { throw "Export Godot en échec : $($m.id)" }
-    } else {
-        $src = Join-Path $Root ("assets\models\" + $m.path + ".glb")
-        & $Python (Join-Path $PSScriptRoot "glb_webp_to_png.py") $src $dst
-        if ($LASTEXITCODE -ne 0) { throw "Conversion en échec : $src" }
+        if ($m.source -eq "godot_export" -and $KeepGodotExport -and (Test-Path $dst)) {
+            Write-Host ("{0} : export Godot gardé ({1})" -f $m.id, $dst)
+        } elseif ($m.source -eq "godot_export") {
+            $godot = Find-Godot
+            # Premier passage sur ce clone : Godot doit importer le projet avant de pouvoir charger les scènes.
+            if (-not (Test-Path (Join-Path $Root ".godot\imported"))) {
+                Write-Host "Import du projet Godot (première fois sur ce dossier)…"
+                & $godot --headless --path $Root --import | Out-Null
+            }
+            Remove-Item $dst -ErrorAction SilentlyContinue
+            # Fantassin : export_fantassin_glb.gd ; héros du roster : godot_script (export_roster_glb.gd) + godot_args (id).
+            $script = if ($m.godot_script) { $m.godot_script } else { "unreal/tools/export_fantassin_glb.gd" }
+            $scriptArgs = @()
+            if ($m.godot_args) { $scriptArgs += $m.godot_args }
+            & $godot --headless --path $Root -s $script "--" @scriptArgs $dst
+            if (-not (Test-Path $dst)) { throw "Export Godot en échec : $($m.id)" }
+        } else {
+            $src = Join-Path $Root ("assets\models\" + $m.path + ".glb")
+            & $Python (Join-Path $PSScriptRoot "glb_webp_to_png.py") $src $dst
+            if ($LASTEXITCODE -ne 0) { throw "Conversion en échec : $src" }
+        }
+        # Pose de liaison = pose de repos : sinon Interchange pose le Fantassin enfoncé de 86 cm (sans effet sur les autres).
+        & $Python (Join-Path $PSScriptRoot "glb_rest_pose.py") $dst $dst
+        if ($LASTEXITCODE -ne 0) { throw "Correction de la pose en échec : $dst" }
+        # Accessoires des boss : squelette d'un seul os retiré, le jeu les pose en StaticMesh.
+        if ($m.kind -eq "static") {
+            & $Python (Join-Path $PSScriptRoot "glb_unskin.py") $dst
+            if ($LASTEXITCODE -ne 0) { throw "Squelette non retiré : $dst" }
+        }
+        # Sens : l'avant d'un personnage doit être en +Z glTF, comme le Fantassin (sinon il court à reculons dans Unreal).
+        if (-not $m.kind) {
+            & $Python (Join-Path $PSScriptRoot "check_models.py") "--sens" $dst
+            if ($LASTEXITCODE -ne 0) { throw "Modèle tourné à l'envers : $dst" }
+        }
+        # Corps découpé en pièces (Grand Recycleur) : son arrivée le montre morceau par morceau.
+        if ($m.split_parts) {
+            & $Python (Join-Path $PSScriptRoot "glb_split_parts.py") $m.id $dst
+            if ($LASTEXITCODE -ne 0) { throw "Découpe en pièces en échec : $dst" }
+        }
+        # Relief cuit (bake_relief.py, cartes commitées dans tools\relief\) pour les ennemis qui n'ont qu'une couleur.
+        if ($m.relief) {
+            & $Python (Join-Path $PSScriptRoot "glb_add_relief.py") $m.id $dst
+            if ($LASTEXITCODE -ne 0) { throw "Ajout du relief en échec : $dst" }
+        } elseif (Test-Path (Join-Path $PSScriptRoot ("relief\{0}_warm.png" -f $m.id))) {
+            # Modèle qui a ses propres cartes (Fissureur) : seulement les détails chauds cuits (bake_warm_glow.py).
+            & $Python (Join-Path $PSScriptRoot "glb_add_relief.py") $m.id $dst "--warm-only"
+            if ($LASTEXITCODE -ne 0) { throw "Ajout des détails chauds en échec : $dst" }
+        }
+        # Normales soudées aux coutures d'UV (models.json > smooth_normals) : plis des îlots Tripo, sinon facettes de près.
+        if ($m.smooth_normals) {
+            & $Python (Join-Path $PSScriptRoot "glb_smooth_normals.py") $dst $m.smooth_normals.angle_deg
+            if ($LASTEXITCODE -ne 0) { throw "Lissage des normales en échec : $dst" }
+        }
+        Write-Host ("{0} prêt : {1}" -f $m.id, $dst)
+    } catch {
+        Write-Host ("ÉCHEC {0} : {1}" -f $m.id, $_.Exception.Message) -ForegroundColor Red
+        $Failed += $m.id
     }
-    # Pose de liaison = pose de repos : sinon Interchange pose le Fantassin enfoncé de 86 cm (sans effet sur les autres).
-    & $Python (Join-Path $PSScriptRoot "glb_rest_pose.py") $dst $dst
-    if ($LASTEXITCODE -ne 0) { throw "Correction de la pose en échec : $dst" }
-    # Accessoires des boss : squelette d'un seul os retiré, le jeu les pose en StaticMesh.
-    if ($m.kind -eq "static") {
-        & $Python (Join-Path $PSScriptRoot "glb_unskin.py") $dst
-        if ($LASTEXITCODE -ne 0) { throw "Squelette non retiré : $dst" }
-    }
-    # Sens : l'avant d'un personnage doit être en +Z glTF, comme le Fantassin (sinon il court à reculons dans Unreal).
-    if (-not $m.kind) {
-        & $Python (Join-Path $PSScriptRoot "check_models.py") "--sens" $dst
-        if ($LASTEXITCODE -ne 0) { throw "Modèle tourné à l'envers : $dst" }
-    }
-    # Corps découpé en pièces (Grand Recycleur) : son arrivée le montre morceau par morceau.
-    if ($m.split_parts) {
-        & $Python (Join-Path $PSScriptRoot "glb_split_parts.py") $m.id $dst
-        if ($LASTEXITCODE -ne 0) { throw "Découpe en pièces en échec : $dst" }
-    }
-    # Relief cuit (bake_relief.py, cartes commitées dans tools\relief\) pour les ennemis qui n'ont qu'une couleur.
-    if ($m.relief) {
-        & $Python (Join-Path $PSScriptRoot "glb_add_relief.py") $m.id $dst
-        if ($LASTEXITCODE -ne 0) { throw "Ajout du relief en échec : $dst" }
-    }
-    # Normales soudées aux coutures d'UV (models.json > smooth_normals) : plis des îlots Tripo, sinon facettes de près.
-    if ($m.smooth_normals) {
-        & $Python (Join-Path $PSScriptRoot "glb_smooth_normals.py") $dst $m.smooth_normals.angle_deg
-        if ($LASTEXITCODE -ne 0) { throw "Lissage des normales en échec : $dst" }
-    }
-    Write-Host ("{0} prêt : {1}" -f $m.id, $dst)
+}
+if ($Failed.Count -gt 0) {
+    Write-Host ("Préparation en échec pour : {0}" -f ($Failed -join ", ")) -ForegroundColor Red
+    exit 1
 }
 Write-Host "Modèles prêts dans unreal\BestSlayer\SourceArt\"

@@ -2,17 +2,31 @@
 
 #include "BSMenuSlateCanvas.h"
 #include "BestSlayer.h"
+#include "CoreGlobals.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/Texture2D.h"
+#include "ImageCore.h"
 #include "ImageUtils.h"
 #include "InputCoreTypes.h"
 #include "Misc/Paths.h"
 #include "UI/Menus/BSMenuHub.h"
+#include "UI/Menus/BSMenuTransit.h"
 
 namespace BSMenuWidgetDetail
 {
 	constexpr float StickOn = 0.55f;
 	constexpr float StickOff = 0.35f;
+	/** Stick revenu au centre, et le temps qu'il doit y passer. */
+	constexpr float StickRest = 0.2f;
+	constexpr float StickRestS = 0.15f;
+	/** Temps pendant lequel un stick doit rester poussé pour être choisi. */
+	constexpr float StickHoldS = 0.12f;
+
+	bool IsStickKey(const FKey& Key)
+	{
+		return Key == EKeys::Gamepad_LeftStick_Up || Key == EKeys::Gamepad_LeftStick_Down || Key == EKeys::Gamepad_LeftStick_Left || Key == EKeys::Gamepad_LeftStick_Right
+			|| Key == EKeys::Gamepad_RightStick_Up || Key == EKeys::Gamepad_RightStick_Down || Key == EKeys::Gamepad_RightStick_Left || Key == EKeys::Gamepad_RightStick_Right;
+	}
 	constexpr float FirstRepeatS = 0.38f;
 	constexpr float NextRepeatS = 0.12f;
 
@@ -54,18 +68,20 @@ namespace BSMenuWidgetDetail
 	}
 }
 
-const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
+namespace BSMenuTexturesDetail
 {
-	if (const TSharedPtr<FSlateBrush>* Known = Brushes.Find(Path))
+	FString FileOf(const FString& Path)
 	{
-		return Known->Get();
+		return FPaths::ConvertRelativePathToFull(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), Path));
 	}
+}
+
+const FSlateBrush* UBSMenuTextures::Keep(const FString& Name, UTexture2D* Texture, const FString& File)
+{
 	TSharedPtr<FSlateBrush> Brush;
-	const FString Full = FPaths::ConvertRelativePathToFull(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), Path));
-	UTexture2D* Texture = !Path.IsEmpty() && FPaths::FileExists(Full) ? FImageUtils::ImportFileAsTexture2D(Full) : nullptr;
 	if (Texture != nullptr)
 	{
-		Loaded.Add(Path, Texture);
+		Loaded.Add(Name, Texture);
 		Brush = MakeShared<FSlateBrush>();
 		Brush->SetResourceObject(Texture);
 		Brush->ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
@@ -73,10 +89,48 @@ const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
 	}
 	else
 	{
-		UE_LOG(LogBestSlayer, Warning, TEXT("Menus : image absente : %s"), *Full);
+		UE_LOG(LogBestSlayer, Warning, TEXT("Menus : image absente : %s"), *File);
 	}
-	Brushes.Add(Path, Brush);
+	Brushes.Add(Name, Brush);
 	return Brush.Get();
+}
+
+const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
+{
+	if (const TSharedPtr<FSlateBrush>* Known = Brushes.Find(Path))
+	{
+		return Known->Get();
+	}
+	if (!IsInGameThread())
+	{
+		return nullptr; // écran de chargement : ses images ont été lues avant
+	}
+	const FString Full = BSMenuTexturesDetail::FileOf(Path);
+	return Keep(Path, !Path.IsEmpty() && FPaths::FileExists(Full) ? FImageUtils::ImportFileAsTexture2D(Full) : nullptr, Full);
+}
+
+const FSlateBrush* UBSMenuTextures::FindSmall(const FString& Path)
+{
+	const FString Name = Path + TEXT("@petit");
+	if (const TSharedPtr<FSlateBrush>* Known = Brushes.Find(Name))
+	{
+		return Known->Get();
+	}
+	if (!IsInGameThread())
+	{
+		return Find(Path); // écran de chargement : l'image entière est déjà là, la réduite peut-être pas
+	}
+	const FString Full = BSMenuTexturesDetail::FileOf(Path);
+	FImage Big;
+	if (!FImageUtils::LoadImage(*Full, Big) || Big.SizeX <= SmallPx || Big.SizeY <= 0)
+	{
+		const FSlateBrush* Same = Find(Path);
+		Brushes.Add(Name, Brushes.FindRef(Path)); // ne relit pas le fichier à chaque image
+		return Same;
+	}
+	FImage Small;
+	Big.ResizeTo(Small, SmallPx, FMath::Max(SmallPx * Big.SizeY / Big.SizeX, 1), ERawImageFormat::BGRA8, EGammaSpace::sRGB);
+	return Keep(Name, FImageUtils::CreateTexture2DFromImage(Small), Full);
 }
 
 void UBSMenuWidget::NativeOnInitialized()
@@ -115,6 +169,16 @@ void UBSMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		return;
 	}
 	Screen->Resize(BaseWidth);
+	if (UBSMenuTransit::IsHiding(GetWorld()))
+	{
+		return; // l'entrée de l'écran se joue une fois le voile levé
+	}
+	if (StickWish.IsValid())
+	{
+		StickWishS -= Dt;
+		if (!Screen->WantsKey()) { StickWish = FKey(); }
+		else if (StickWishS <= 0.f) { Take(StickWish); }
+	}
 	TickStick(Dt);
 	Screen->Tick(Dt);
 }
@@ -141,7 +205,23 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 	{
 		return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 	}
+	if (UBSMenuTransit::IsHiding(GetWorld()) || UBSMenuTransit::IsLeaving(GetWorld()))
+	{
+		return FReply::Handled(); // un écran que le voile cache ne répond pas à l'aveugle
+	}
 	const FKey Key = InKeyEvent.GetKey();
+	if (Key == Taken)
+	{
+		// Encore tenue depuis qu'elle a été choisie : sa répétition ne pilote pas le menu
+		if (InKeyEvent.IsRepeat()) { return FReply::Handled(); }
+		Taken = FKey();
+	}
+	if (Screen->WantsKey())
+	{
+		// La touche qui a ouvert la capture se répète tant qu'elle est tenue : seul un nouvel appui compte
+		if (!InKeyEvent.IsRepeat()) { Capture(Key); }
+		return FReply::Handled();
+	}
 	Screen->Env.bPad = Key.IsGamepadKey();
 	EBSMenuInput Command = EBSMenuInput::Accept;
 	if (BSMenuWidgetDetail::Translate(Key, Screen->IsTyping(), Command))
@@ -166,6 +246,13 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
+FReply UBSMenuWidget::NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (InKeyEvent.GetKey() == StickWish) { StickWish = FKey(); }
+	if (InKeyEvent.GetKey() == Taken) { Taken = FKey(); }
+	return Super::NativeOnKeyUp(InGeometry, InKeyEvent);
+}
+
 FReply UBSMenuWidget::NativeOnAnalogValueChanged(const FGeometry& InGeometry, const FAnalogInputEvent& InAnalogEvent)
 {
 	const FKey Key = InAnalogEvent.GetKey();
@@ -177,9 +264,42 @@ FReply UBSMenuWidget::NativeOnAnalogValueChanged(const FGeometry& InGeometry, co
 	return Super::NativeOnAnalogValueChanged(InGeometry, InAnalogEvent);
 }
 
+void UBSMenuWidget::Capture(const FKey& Key)
+{
+	if (BSMenuWidgetDetail::IsStickKey(Key))
+	{
+		StickWish = Key;
+		StickWishS = BSMenuWidgetDetail::StickHoldS;
+		return;
+	}
+	Take(Key);
+}
+
+void UBSMenuWidget::Take(const FKey& InKey)
+{
+	const FKey Key = InKey; // InKey peut être StickWish, vidé ici
+	StickWish = FKey();
+	Screen->Env.bPad = Key.IsGamepadKey();
+	Taken = Key;
+	if (Key == EKeys::Gamepad_LeftStick_Up || Key == EKeys::Gamepad_LeftStick_Down || Key == EKeys::Gamepad_LeftStick_Left || Key == EKeys::Gamepad_LeftStick_Right)
+	{
+		Stick.bLocked = true;
+		Stick.Wait = BSMenuWidgetDetail::StickRestS;
+	}
+	Screen->KeyPressed(Key.GetFName().ToString());
+}
+
 void UBSMenuWidget::TickStick(float Dt)
 {
 	using namespace BSMenuWidgetDetail;
+	if (Stick.bLocked)
+	{
+		// Unreal annonce le stick bien avant la butée : il doit rester au centre un moment avant de piloter de nouveau
+		Stick.Wait = FMath::Max(FMath::Abs(Stick.X), FMath::Abs(Stick.Y)) < StickRest ? Stick.Wait - Dt : StickRestS;
+		Stick.bLocked = Stick.Wait > 0.f;
+		Stick.Held = -1;
+		return;
+	}
 	const float Threshold = Stick.Held >= 0 ? StickOff : StickOn;
 	int32 Dir = -1;
 	if (FMath::Max(FMath::Abs(Stick.X), FMath::Abs(Stick.Y)) > Threshold)
@@ -193,6 +313,7 @@ void UBSMenuWidget::TickStick(float Dt)
 		Stick.Held = -1;
 		return;
 	}
+	if (Screen->WantsKey()) { return; }
 	Stick.Wait -= Dt;
 	if (Dir != Stick.Held || Stick.Wait <= 0.f)
 	{
@@ -230,7 +351,11 @@ FReply UBSMenuWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const
 	{
 		return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 	}
-	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+	if (Screen->WantsKey())
+	{
+		Capture(InMouseEvent.GetEffectingButton());
+	}
+	else if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
 	{
 		Screen->PointerDown(ToBase(InGeometry, InMouseEvent));
 	}
@@ -241,6 +366,12 @@ FReply UBSMenuWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const
 	// Un clic dans le vide ne fait pas perdre le clavier au menu
 	SetKeyboardFocus();
 	return FReply::Handled();
+}
+
+FReply UBSMenuWidget::NativeOnMouseButtonDoubleClick(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	// Deux clics rapides : le second compte comme un appui, il peut être la touche choisie
+	return NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 }
 
 FReply UBSMenuWidget::NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
@@ -258,6 +389,11 @@ FReply UBSMenuWidget::NativeOnMouseWheel(const FGeometry& InGeometry, const FPoi
 	if (!Screen.IsValid())
 	{
 		return Super::NativeOnMouseWheel(InGeometry, InMouseEvent);
+	}
+	if (Screen->WantsKey())
+	{
+		if (InMouseEvent.GetWheelDelta() != 0.f) { Capture(InMouseEvent.GetWheelDelta() > 0.f ? EKeys::MouseScrollUp : EKeys::MouseScrollDown); }
+		return FReply::Handled();
 	}
 	Screen->Wheel(InMouseEvent.GetWheelDelta());
 	return FReply::Handled();

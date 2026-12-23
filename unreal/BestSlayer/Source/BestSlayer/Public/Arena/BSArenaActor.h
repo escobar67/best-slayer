@@ -56,6 +56,8 @@ struct BESTSLAYER_API FBSArenaRenderCalibration
 	float CourtFillCd = 0.f;
 	float CourtFillRangeM = 14.f;
 	float MoonSpecularScale = 1.f;
+	/** Azimut de la lune avec le décor modélisé (degrés, repère de Godot) ; hors de [-360, 360] : celui de arena_<carte>.json. */
+	float MoonYawDeg = 1000.f;
 	/** Teinte des lampes d'arcade avec le décor modélisé (`alcove_color`) ; alpha 0 = celle de arena_<carte>.json. */
 	FLinearColor AlcoveColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
 	/** Silhouettes de la forteresse derrière les murs (tours, flèches, cheminées) : 0 = aucune. */

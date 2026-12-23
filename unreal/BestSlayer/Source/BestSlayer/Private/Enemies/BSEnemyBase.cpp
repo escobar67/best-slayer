@@ -1,11 +1,14 @@
 #include "Enemies/BSEnemyBase.h"
 
+#include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Combat/BSCombatMath.h"
 #include "Combat/BSEnemyHit.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Enemies/BSEnemyCues.h"
+#include "Enemies/Elites/BSEliteComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
@@ -13,6 +16,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Vfx/BSAaaWorld.h"
+#include "Vfx/BSVfxWorld.h"
 
 namespace
 {
@@ -21,6 +26,9 @@ namespace
 	constexpr float ChestLiftCm = 90.f;
 	/** Pas d'IA rattrapés au plus par image (évite la spirale après un gel de l'image). */
 	constexpr int32 EnemyBaseMaxStepsPerFrame = 8;
+
+	/** Contacts gardés entre deux pas d'IA : un angle en donne deux ou trois. */
+	constexpr int32 EnemyBaseMaxContacts = 4;
 
 	FVector EnemyBaseFlat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }
 }
@@ -63,9 +71,15 @@ void ABSEnemyBase::BeginPlay()
 		TelegraphColor = *Color;
 	}
 	Data.Damage *= DamageScale;
+	BSEnemyRules::ScaleAttackCooldown(Data, AttackCooldownScale);
 	MaxHealth = Health = Data.Health * HealthScale;
 	MoveSpeedCm = BSUnits::Meters(Data.Speed);
 	GetCharacterMovement()->GravityScale = AI.GravityMultiplier;
+	Skirt.MemoryTicks = AI.SkirtMemoryTicks;
+	if (!bArenaSet)
+	{
+		ArenaOrigin = FVector(0.0, 0.0, GetFeet().Z);
+	}
 	SetupFromData(Data);
 	if (GetMesh())
 	{
@@ -79,6 +93,88 @@ void ABSEnemyBase::BeginPlay()
 		OverlayInstance->SetScalarParameterValue(TEXT("Intensity"), 0.f);
 		GetMesh()->SetOverlayMaterial(OverlayInstance);
 	}
+}
+
+void ABSEnemyBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	HideOmen();
+	Super::EndPlay(EndPlayReason);
+}
+
+FName ABSEnemyBase::OmenKey() const
+{
+	return FName(*FString::Printf(TEXT("EnemyOmen_%u"), GetUniqueID()));
+}
+
+void ABSEnemyBase::ShowOmen()
+{
+	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
+	if (bOmenShown || !Vfx)
+	{
+		return;
+	}
+	bOmenShown = true;
+	const float EnergyRef = Vfx->GetEnergyRef();
+	Vfx->SetOverlay(OmenKey(), [WeakThis = TWeakObjectPtr<ABSEnemyBase>(this), EnergyRef](const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust)
+	{
+		if (const ABSEnemyBase* Enemy = WeakThis.Get())
+		{
+			Enemy->DrawOmen(Camera, EnergyRef, Glow, Dust);
+		}
+	});
+}
+
+FBSFloorPatch::FProbe ABSEnemyBase::FloorProbe() const
+{
+	return [WeakThis = TWeakObjectPtr<const ABSEnemyBase>(this)](const FVector& At, float& OutZ)
+	{
+		const ABSEnemyBase* Enemy = WeakThis.Get();
+		if (!Enemy || !Enemy->GetWorld())
+		{
+			return false;
+		}
+		FHitResult Hit;
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSEnemyFloor), false, Enemy);
+		// Parti de l'intérieur d'un mur ou d'une machine : aucun sol à dessiner là, la hauteur des pieds suffit
+		if (!Enemy->GetWorld()->LineTraceSingleByObjectType(Hit, At + FVector(0.0, 0.0, BSEnemyFx::FloorProbeUpCm),
+			At - FVector(0.0, 0.0, BSEnemyFx::FloorProbeDownCm), FCollisionObjectQueryParams(ECC_WorldStatic), Params) || Hit.bStartPenetrating)
+		{
+			return false;
+		}
+		OutZ = static_cast<float>(Hit.ImpactPoint.Z);
+		return true;
+	};
+}
+
+void ABSEnemyBase::HideOmen()
+{
+	if (!bOmenShown)
+	{
+		return;
+	}
+	bOmenShown = false;
+	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
+	{
+		Vfx->SetOverlay(OmenKey(), nullptr);
+	}
+}
+
+TArray<AActor*> ABSEnemyBase::HeroesNear(const FVector& Center, float RadiusCm) const
+{
+	TArray<AActor*> Out;
+	TArray<FOverlapResult> Overlaps;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSEnemyHeroesNear), false, this);
+	GetWorld()->OverlapMultiByObjectType(Overlaps, Center, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
+		FCollisionShape::MakeSphere(RadiusCm), Params);
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		AActor* Actor = Overlap.GetActor();
+		if (Actor && !Actor->ActorHasTag(TEXT("Enemy")))
+		{
+			Out.AddUnique(Actor);
+		}
+	}
+	return Out;
 }
 
 void ABSEnemyBase::Tick(float DeltaSeconds)
@@ -102,7 +198,7 @@ void ABSEnemyBase::Tick(float DeltaSeconds)
 	}
 	if (!IsDead())
 	{
-		GetCharacterMovement()->RequestDirectMove(DesiredVelocity + KnockbackVelocity, false);
+		GetCharacterMovement()->RequestDirectMove(DesiredVelocity + KnockbackVelocity + FVector(0.f, 0.f, VerticalSpeedCm()), false);
 	}
 }
 
@@ -114,6 +210,7 @@ void ABSEnemyBase::StepAI(float Dt)
 	{
 		AcquireTarget();
 	}
+	CheckWallSlam();
 	KnockbackVelocity = FMath::VInterpConstantTo(KnockbackVelocity, FVector::ZeroVector, Dt, BSUnits::Meters(KnockbackDecayMS2));
 
 	FVector Desired = FVector::ZeroVector;
@@ -135,15 +232,26 @@ void ABSEnemyBase::StepAI(float Dt)
 	case EBSEnemyPhase::Dead:
 		return;
 	default:
-		Desired = Think(Dt);
+		Desired = HasTarget() ? Think(Dt) : NoTarget(Dt);
 		break;
 	}
 	if (Phase == EBSEnemyPhase::Move)
 	{
-		Desired += Separation();
+		Desired = SkirtObstacles(Desired + Separation());
 	}
+	else
+	{
+		Skirt.Drop(); // un bond ou une charge suit l'axe annoncé
+	}
+	Contacts.Reset();
+	bTouchedDecor = false;
 	ApplyDesiredVelocity(Desired, Dt);
 	PrevLocation = GetActorLocation();
+	CheckOutOfArena(Dt);
+	if (!IsDead())
+	{
+		OnStep(Dt);
+	}
 }
 
 bool ABSEnemyBase::SetPhase(EBSEnemyPhase NewPhase)
@@ -179,6 +287,8 @@ FVector ABSEnemyBase::RunBrain(FBSEnemyBrain& Brain, float Dt)
 	Sense.bLineOfSight = Sense.bHasTarget ? SenseLineOfSight(Sense.bDecisionTick) : true;
 	Sense.MoveSpeed = MoveSpeedCm;
 	Sense.Recover = Data.Recover;
+	Sense.bTouched = bTouchedDecor;
+	FillSense(Sense);
 
 	FBSStreamDice Dice(Rng);
 	const FBSEnemyIntent Intent = Brain.Step(Sense, Dt, Dice);
@@ -192,6 +302,10 @@ FVector ABSEnemyBase::RunBrain(FBSEnemyBrain& Brain, float Dt)
 		SetTelegraph(Intent.Telegraph);
 	}
 	// Ordre du jeu Godot : première phase, action, phases suivantes (Tireur : Active → tir → Récupération).
+	if (Intent.Enters(EBSEnemyPhase::Windup))
+	{
+		WindupDuration = Intent.WindupDuration; // connue avant les annonces de OnPhaseEntered
+	}
 	bool bActed = Intent.Action == EBSEnemyAction::None;
 	for (int32 i = 0; i < Intent.NumPhases && !IsDead(); ++i)
 	{
@@ -208,7 +322,6 @@ FVector ABSEnemyBase::RunBrain(FBSEnemyBrain& Brain, float Dt)
 	}
 	if (Intent.Enters(EBSEnemyPhase::Windup))
 	{
-		WindupDuration = Intent.WindupDuration;
 		BP_OnWindupStart(WindupDuration, TelegraphColor);
 	}
 	OnIntent(Intent);
@@ -351,7 +464,7 @@ FVector ABSEnemyBase::Separation() const
 	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
 	{
 		const ABSEnemyBase* Other = *It;
-		if (Other == this || Other->IsDead())
+		if (Other == this || Other->IsDead() || Other->IsFlying() != IsFlying())
 		{
 			continue;
 		}
@@ -388,7 +501,7 @@ void ABSEnemyBase::SetTelegraph(float Amount)
 	BP_OnTelegraph(TelegraphAmount, TelegraphColor);
 }
 
-float ABSEnemyBase::HitHero(AActor* Hero, float Damage, float KnockbackMS, const FVector& From, bool bArea)
+float ABSEnemyBase::HitHero(AActor* Hero, float Damage, float KnockbackMS, const FVector& From, bool bArea, bool bSoft, FName Tag)
 {
 	if (!Hero)
 	{
@@ -402,6 +515,8 @@ float ABSEnemyBase::HitHero(AActor* Hero, float Damage, float KnockbackMS, const
 		Packet.From = From;
 		Packet.DamageType = Data.DamageType;
 		Packet.bArea = bArea;
+		Packet.bSoft = bSoft;
+		Packet.Tag = Tag;
 		Packet.Source = this;
 		return Damageable->ReceiveEnemyHit(Packet);
 	}
@@ -484,10 +599,12 @@ void ABSEnemyBase::Blast(const FVector& Center, float RadiusCm, float Damage, bo
 		Done.Add(Actor);
 		if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Actor))
 		{
-			if (bHurtEnemies && !Enemy->IsDead())
+			if (bHurtEnemies && !Enemy->IsDead() && !Enemy->IsInvulnerableNow())
 			{
-				// Godot passe par Combat.hit : l'armure de la victime compte (F1)
-				const float Resolved = static_cast<float>(BSCombatMath::ResolveDamage(Damage, 1.f, false, 2.f, 0.f, Enemy->Data.Armor, true));
+				// Godot passe par Combat.hit : la résistance de la victime compte, son armure seulement si le coup est physique (F1)
+				const bool bPhysical = Data.DamageType.IsNone() || Data.DamageType == TEXT("physique");
+				const float Resolved = static_cast<float>(BSCombatMath::ResolveDamage(Damage, 1.f, false, 2.f,
+					Enemy->Data.GetResistance(Data.DamageType), Enemy->Data.Armor, bPhysical));
 				Enemy->ApplyResolvedHit(Resolved, KnockbackMS, Center, true, Credit ? Credit : this);
 			}
 		}
@@ -504,8 +621,9 @@ int32 ABSEnemyBase::ReceiveHeroHit(const FBSHitPacket& Packet)
 	{
 		return 0;
 	}
-	// F1 (combat_math.gd) : armure de l'ennemi, critique tiré par le héros. From est en m dans le monde Unreal.
-	const int32 Final = BSCombatMath::ResolveDamage(Packet.BaseDamage, Packet.DamageStat, Packet.bCrit, Packet.CritDamage, 0.f, Data.Armor, Packet.bPhysical);
+	// F1 (combat_math.gd) : résistance au type de dégât, armure de l'ennemi, critique tiré par le héros. From est en m dans le monde Unreal.
+	const int32 Final = BSCombatMath::ResolveDamage(Packet.BaseDamage, Packet.DamageStat, Packet.bCrit, Packet.CritDamage,
+		Data.GetResistance(Packet.DamageType), Data.Armor, Packet.bPhysical);
 	const float Applied = ApplyResolvedHit(static_cast<float>(Final), Packet.Knockback, Packet.From * BSUnits::CmPerMeter, Packet.bArea,
 		Packet.Source.Get());
 	return FMath::RoundToInt(Applied);
@@ -513,16 +631,23 @@ int32 ABSEnemyBase::ReceiveHeroHit(const FBSHitPacket& Packet)
 
 float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVector& From, bool bArea, AActor* Source)
 {
-	if (IsDead() || Phase == EBSEnemyPhase::Spawn)
+	if (IsDead() || Phase == EBSEnemyPhase::Spawn || IsInvulnerableNow())
 	{
 		return 0.f;
 	}
-	const float Applied = FMath::Min(Damage * IncomingMultiplier(From, bArea), Health);
+	const float Incoming = IncomingMultiplier(From, bArea); // lu une fois : un coup paré ne sonne qu'une fois (E07)
+	const float Applied = FMath::Min(Damage * Incoming, Health);
 	Health -= Applied;
 
 	const float KR = Data.KnockbackResist;
 	const FVector Away = EnemyBaseFlat(GetActorLocation() - From).GetSafeNormal();
 	KnockbackVelocity = Away * BSUnits::Meters(KnockbackMS * (1.f - KR));
+
+	BSEnemyRules::FWallSlam Slam;
+	Slam.bEnabled = AI.bWallSlam;
+	Slam.MinKnockback = AI.WallSlamMinKnockback;
+	bSlamArmed = CanBeStunned() && !Away.IsNearlyZero()
+		&& BSEnemyRules::WallSlamArms(Slam, BSCombatMath::EffectiveKnockback(KnockbackMS, KR), IsHero(Source));
 
 	if (IsHero(Source) && KnockbackMS > 0.f)
 	{
@@ -530,7 +655,8 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 		LastPushAt = AIClock();
 	}
 	const bool bKilled = Health <= 0.f;
-	BP_OnDamaged(Applied, From, IncomingMultiplier(From, bArea) < 1.f, bKilled);
+	BP_OnDamaged(Applied, From, Incoming < 1.f, bKilled);
+	ABSAaaWorld::EnemyHit(this, From, Applied, Incoming < 1.f);
 	if (bKilled)
 	{
 		Killer = Source;
@@ -573,10 +699,196 @@ void ABSEnemyBase::Stun(float Seconds)
 	{
 		return;
 	}
+	const bool bAlready = Phase == EBSEnemyPhase::Stunned;
 	if (SetPhase(EBSEnemyPhase::Stunned))
 	{
-		StunLeft = Seconds;
+		StunLeft = BSEnemyRules::StunAfter(bAlready, StunLeft, Seconds);
 	}
+}
+
+bool ABSEnemyBase::IsElite() const
+{
+	const UBSEliteComponent* Elite = FindComponentByClass<UBSEliteComponent>();
+	return Elite && Elite->IsPromoted();
+}
+
+float ABSEnemyBase::ReceiveHeal(float Amount)
+{
+	const float Given = IsDead() ? 0.f : FMath::Clamp(Amount, 0.f, FMath::Max(MaxHealth - Health, 0.f));
+	Health += Given;
+	HealedTotal += Given;
+	return Given;
+}
+
+void ABSEnemyBase::SetArena(const FVector& Origin)
+{
+	ArenaOrigin = Origin;
+	bArenaSet = true;
+}
+
+FVector ABSEnemyBase::ArenaCentre() const
+{
+	return ArenaOrigin + BSUnits::GodotXZToUE(AI.ArenaCenter.X, AI.ArenaCenter.Y);
+}
+
+FVector ABSEnemyBase::GetFeet() const
+{
+	return GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+}
+
+void ABSEnemyBase::SendCue(FBSEnemyCue Cue)
+{
+	Cue.Enemy = this;
+	BSEnemyCues::OnCue().Broadcast(Cue);
+}
+
+FVector ABSEnemyBase::NoTarget(float Dt)
+{
+	switch (Phase)
+	{
+	case EBSEnemyPhase::Windup:
+		SetPhase(EBSEnemyPhase::Recover);
+		return FVector::ZeroVector;
+	case EBSEnemyPhase::Recover:
+		if (BSEnemyRules::Reached(PhaseTime, Data.Recover))
+		{
+			SetPhase(EBSEnemyPhase::Move);
+		}
+		return FVector::ZeroVector;
+	case EBSEnemyPhase::Move:
+	{
+		const FVector Home = EnemyBaseFlat(ArenaCentre() - GetActorLocation());
+		if (Home.Size() <= BSUnits::Meters(AI.HomeStopDistance))
+		{
+			return FVector::ZeroVector;
+		}
+		Face(Home, Dt);
+		return Home.GetSafeNormal() * MoveSpeedCm;
+	}
+	default:
+		return Think(Dt); // l'attaque lancée finit, sans viser personne
+	}
+}
+
+void ABSEnemyBase::MoveBlockedBy(const FHitResult& Impact)
+{
+	Super::MoveBlockedBy(Impact);
+	const UPrimitiveComponent* Wall = Impact.GetComponent();
+	if (IsDead() || !Wall || Wall->GetCollisionObjectType() != ECC_WorldStatic)
+	{
+		return;
+	}
+	bTouchedDecor = true;
+	if (Contacts.Num() < EnemyBaseMaxContacts)
+	{
+		FContact Contact;
+		Contact.At = Impact.ImpactPoint;
+		Contact.Normal = Impact.Normal;
+		Contact.Speed = BSEnemyRules::WallImpactSpeed(KnockbackVelocity / BSUnits::CmPerMeter, Impact.Normal, AI.WallSlamMaxNormalZ);
+		Contacts.Add(Contact);
+	}
+}
+
+float ABSEnemyBase::ObstacleTop(const FContact& Contact, float LimitCm) const
+{
+	// Rayon vertical 10 cm derrière la face ; parti de l'intérieur d'un mur, l'obstacle est plus haut que la limite
+	const FVector Feet = GetFeet();
+	const FVector Behind = Contact.At - EnemyBaseFlat(Contact.Normal).GetSafeNormal() * 10.f;
+	FHitResult Hit;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSEnemyObstacleTop), false, this);
+	if (!GetWorld()->LineTraceSingleByObjectType(Hit, FVector(Behind.X, Behind.Y, Feet.Z + LimitCm + 50.f), FVector(Behind.X, Behind.Y, Feet.Z - 20.f),
+		FCollisionObjectQueryParams(ECC_WorldStatic), Params) || Hit.bStartPenetrating)
+	{
+		return -1.f;
+	}
+	const float Top = static_cast<float>(Hit.ImpactPoint.Z - Feet.Z);
+	return Top < LimitCm ? Top : -1.f;
+}
+
+void ABSEnemyBase::CheckWallSlam()
+{
+	if (!bSlamArmed)
+	{
+		return;
+	}
+	if (!CanBeStunned())
+	{
+		bSlamArmed = false;
+		return;
+	}
+	BSEnemyRules::FWallSlam Slam;
+	Slam.bEnabled = AI.bWallSlam;
+	Slam.MinSpeed = AI.WallSlamMinSpeed;
+	Slam.Stun = AI.WallSlamStun;
+	Slam.EliteStun = AI.WallSlamEliteStun;
+	for (const FContact& Contact : Contacts)
+	{
+		const float Seconds = BSEnemyRules::WallSlamStun(Slam, Contact.Speed, IsElite());
+		if (Seconds <= 0.f)
+		{
+			continue;
+		}
+		bSlamArmed = false;
+		KnockbackVelocity = FVector::ZeroVector;
+		Stun(Seconds);
+		UBSAudioSubsystem::Cue(this, TEXT("enemy.wall_slam"), Contact.At, EnemyId.ToString());
+		BSEnemyCues::ShakeNear(this, TEXT("wall_slam"), Contact.At);
+		FBSEnemyCue Cue;
+		Cue.Kind = EBSEnemyCue::WallSlam;
+		Cue.Source = LastPusher;
+		Cue.At = Contact.At;
+		Cue.Dir = Contact.Normal;
+		Cue.Speed = Contact.Speed;
+		Cue.Seconds = Seconds;
+		Cue.TopCm = FMath::Max(ObstacleTop(Contact, 300.f), 0.f); // au-dessus de 3 m, c'est un mur (enemy_base.gd > _obstacle_top)
+		SendCue(Cue);
+		return;
+	}
+	if (KnockbackVelocity.Size2D() < BSUnits::Meters(AI.WallSlamMinSpeed))
+	{
+		bSlamArmed = false;
+	}
+}
+
+FVector ABSEnemyBase::SkirtObstacles(const FVector& Desired)
+{
+	const float LimitCm = BSUnits::Meters(AI.SkirtMaxHeight);
+	for (const FContact& Contact : Contacts)
+	{
+		const FVector Flat = EnemyBaseFlat(Contact.Normal);
+		if (Contact.Normal.Z > 0.5 || Flat.SizeSquared() < 0.01 || FVector::DotProduct(Desired, Flat) >= 0.0
+			|| ObstacleTop(Contact, LimitCm) <= 20.f)
+		{
+			continue;
+		}
+		Skirt.Touch(Desired, Contact.Normal, GetActorLocation());
+		break;
+	}
+	return Skirt.Step(Desired);
+}
+
+void ABSEnemyBase::CheckOutOfArena(float Dt)
+{
+	if (IsDead() || GetFeet().Z >= ArenaOrigin.Z + BSUnits::Meters(AI.OutOfArenaY))
+	{
+		BelowArenaTime = 0.f;
+		return;
+	}
+	BelowArenaTime += Dt;
+	if (BSEnemyRules::Reached(BelowArenaTime, AI.OutOfArenaDelay))
+	{
+		Die(false, false); // la vague le décompte, sans récompense
+	}
+}
+
+void ABSEnemyBase::FellOutOfWorld(const UDamageType& DmgType)
+{
+	if (IsDead())
+	{
+		Super::FellOutOfWorld(DmgType);
+		return;
+	}
+	Die(false, false);
 }
 
 void ABSEnemyBase::Die(bool bByDamage, bool bCreditHero)
@@ -586,6 +898,7 @@ void ABSEnemyBase::Die(bool bByDamage, bool bCreditHero)
 		return;
 	}
 	SetPhase(EBSEnemyPhase::Dead);
+	HideOmen();
 	DesiredVelocity = FVector::ZeroVector;
 	KnockbackVelocity = FVector::ZeroVector;
 	GetCharacterMovement()->StopMovementImmediately();

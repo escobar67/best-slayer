@@ -39,13 +39,14 @@ ARENA = load("assets", "data", "arena_fonderie.json")
 RENDER = load("unreal", "BestSlayer", "Data", "arena_render.json")
 GRADE = load("assets", "data", "arena_grade.json")["profiles"]["fonderie"]
 LIGHT = ARENA["lighting_peint"]
+LIGHT["moon_rotation_deg"][1] = RENDER.get("moon_yaw_deg", LIGHT["moon_rotation_deg"][1])
 
 # vue : position du héros (x, z de Godot), lacet du regard (degrés, 0 = nord, 90 = est), tangage, figurants
 VIEWS = {
     "centre_nord": ((0, 3), 0, -10, True), "centre_sud": ((0, -3), 180, -10, True), "centre_est": ((-3, 0), 90, -10, True),
     "centre_ouest": ((3, 0), 270, -10, True), "sud_nord": ((-3, 19), 10, -10, False), "machines_ouest": ((-15.5, 7), 285, -6, False),
     "machines_est": ((14, 6), 75, -6, False), "haut_fourneau": ((-4, -14), 0, -6, False), "porte": ((4, -13.5), 4, -6, False),
-    "forge": ((-9.5, -18), -35, -8, False), "presse": ((18.5, -4), 90, -2, False), "ciel": ((0, 14), 20, 4, False), "sol": ((-15, 12), 215, -28, False), "lune": ((-6, -8), 145, 19, False),
+    "forge": ((-9.5, -18), -35, -8, False), "presse": ((18.5, -4), 90, -2, False), "ciel": ((0, 14), 20, 4, False), "sol": ((-15, 12), 215, -28, False), "lune": ((-10, -4), 105, 19, False),
 }
 
 
@@ -233,7 +234,7 @@ def floor(joint):
     crack = (1.0 - step(0.35, 1.25, cell / width)) * share
     # usure des arêtes et passage
     spot = noise(flat, 3.1, 5.0, 0.65)
-    c = cmix(c, cscale(f["wear"], grey), (1.0 - sharp) * step(0.35, 0.6, spot) * 0.5)
+    c = cmix(c, cscale(f["wear"], grey), (1.0 - sharp) * step(0.35, 0.6, spot) * f["edge_wear"])
     c = cmix(c, cscale(f["wear"], grey), chip * f["chip"])
     c = cscale(c, 1.0 - crack * (1.0 - f["crack_dark"]))
     # mousse des bords, suie autour des îlots et des feux
@@ -326,8 +327,8 @@ def material(name):
         t = rnd * 40.0
         w = noise(vec(u * 2.2 + t, up * 1.6 - t), 1.0, 2.0) - 0.5
         n = noise(vec(u * 4.5 + w * 2.0 + t, up * 2.4 - t * 1.7), 1.0, 4.0, 0.6)
-        body = 1.0 - S.math("ABSOLUTE", x + w * up * 1.6) / (0.95 - up * 0.75)
-        a = step(0.0, 0.55, body - up * 0.55 + (n - 0.5) * 1.5) * (1.0 - step(0.72, 1.0, up)) * step(0.0, 0.06, up)
+        body = 1.0 - S.math("ABSOLUTE", x + w * up * 2.3) / (1.0 - up * 0.62)
+        a = step(0.0, 0.55, body - up * 0.55 + (n - 0.5) * 2.1) * (1.0 - step(0.72, 1.0, up)) * step(0.0, 0.06, up)
         core = step(0.45, 0.95, a * (1.15 - up))
         c = cmix(cmix(rgb(F["flame_deep"]), rgb(F["flame_colors"][0]), step(0.05, 0.6, a)), rgb(F["flame_colors"][1]), core)
         add_emit(c, a * look.EFFECTS["flame_nits"] * (0.35 + 0.65 * core))
@@ -386,14 +387,14 @@ def sky_image(w=4096, h=2048):
     cuv = cuv + warp * look.SKY["warp"]
     n, n2 = fbm(cuv), fbm(cuv * 2.3 + 11)
     thr = 1 - sk["cover"]
-    c = ss(thr * .75, thr * .75 + sk["cover_softness"], n * .8 + n2 * .3)
+    c = ss(thr * .75, thr * .75 + sk["cover_softness"] * look.SKY["soft"], n * .8 + n2 * .3)
     toward = np.maximum(d @ sun, 0)
     c = c * (1 - look.SKY["moon_clear"] * ss(math.cos(math.radians(15)), math.cos(math.radians(3)), toward + (n - .5) * .03))
     # relief : différence de densité vers le soleil (ventres sombres, crêtes claires)
     s2 = np.array([sun[0], sun[2]]) / math.hypot(sun[0], sun[2]) * .22
     relief = np.clip((n - fbm(cuv + s2)) * look.SKY["relief"] + .5, 0, 1)
     lit = ss(.25, .8, relief * .65 + n2 * .45) * look.SKY["lit"] + toward ** 4 * .4
-    col = mix(col, mix(C["cloud_dark"], C["cloud_lit"], np.clip(lit, 0, 1)), c * ss(-.01, .12, alt))
+    col = mix(col, mix(C["cloud_dark"], C["cloud_lit"], np.clip(lit, 0, 1)), c * ss(-.01, .12, alt)) * look.SKY["gain"]
     col = col + C["sun_glow"] * (sk["sun_strength"] * (toward ** 24 * .8 + toward ** 5 * .25) * (1 - c * .5) * ss(-.01, .12, alt))[..., None]
     # liseré : bords minces des nuages traversés par la lune ; disque voilé, mers sombres
     col = col + C["cloud_lit"] * (look.SKY["edge"] * 4 * c * (1 - c) * (.25 + toward ** 3) * ss(-.01, .12, alt))[..., None]

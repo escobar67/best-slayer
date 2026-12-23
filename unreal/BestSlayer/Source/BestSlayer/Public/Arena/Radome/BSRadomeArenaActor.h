@@ -100,6 +100,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Radôme")
 	TObjectPtr<UProceduralMeshComponent> SkyDome;
 
+	/** Poussière dans la lumière : une section par système, animée par sa matière. */
+	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Radôme")
+	TObjectPtr<UProceduralMeshComponent> Dust;
+
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Radôme")
 	TObjectPtr<UDirectionalLightComponent> Sun;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Radôme")
@@ -129,6 +133,7 @@ private:
 	bool BuildDecor(const FBSRadomeDecor& Source);
 	void BuildModules(const FBSRadomeDecor& Source);
 	void BuildLighting(const FBSRadomeDecor& Source, bool bPaintedSky);
+	void BuildDust();
 	void BuildMarkers();
 	/** Modules dont toutes les pièces sont importées ; les absents sont nommés dans BuildErrors. */
 	FBSRadomeModules FindModules();

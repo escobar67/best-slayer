@@ -1,5 +1,5 @@
 {
-	"_doc": "Présentation de la scène jouable de la partie courte (UBSModelPresenter, ABSPlayableHero). Modèles importés par unreal/tools/import_models.py sous /Game/BestSlayer/Models/<path>/ (SK_<tag>, Animations/<clip>). Les GLB regardent +Y d'Unreal : lacet du maillage = mesh_yaw_deg (capture_models.py > MESH_YAW_OFFSET). body = corps de collision du jeu Godot (scènes .tscn : player.tscn cylindre, enemy.tscn, enemy_ranged.tscn, tank.tscn boîte, petard.tscn sphère, contremaitre.tscn), en m, ramené à une capsule (rayon, hauteur totale). scale : échelle de jeu du modèle ; scale_from = où la lire dans les JSON du jeu (hero_stature : heroes/<id>.json > stature > scale ; boss_model : bosses.json > <boss> > model > scale). blend_s = fondu entre deux clips (hero_animator.gd > BLEND). Héros du roster (Sévère, Demain-9, Brèche) : scale = échelle de repli tant que heroes/<id>.json n'est pas chargé par la partie (FBSGameDataLoader::SliceHeroes = fantassin seul) ; scale_from reste la source. Corps : player.tscn (cylindre r 0,38, h 1,8), le même pour tous les héros (la stature ne change que le modèle). Boss Tripo : corps de leur .tscn (mere_crachat.tscn cylindre r 2,2 h 3,4 ; grand_recycleur.tscn boîte 5,2 × 5,6 × 5,4 ; astrarique.tscn boîte 4,6 × 6,0 × 4,4, centrée à 2,75 m), body.radius/height = capsule de déplacement (rayon ≤ demi-hauteur, sinon ApplyBody en fait une sphère plus haute que le corps du jeu) ; body.shape = corps exact du jeu (type, taille, centre en hauteur), PROPOSITION : forme bloquante à ajouter pour les coups et l'emprise au sol, la capsule seule laisse entrer les héros d'environ 0,5 m dans le boss. hero_clips d'un modèle (lu par UBSRosterPresenter) : clips par action du héros (roster_animator.gd > KIT_CLIPS et PROFILES), mêmes clés que hero_clips global, plus les gestes du kit ; hold_from = où lire les durées tenues ; run_speed_ref_ms = PROFILES > stride. props = { rôle : id de models.json } des accessoires importés à part (kind static ou prop), que le jeu place lui-même ; parts = pièces SM_<nom> d'un accessoire static, dans l'ordre (remparts : gauche, droit).",
+	"_doc": "Présentation de la scène jouable de la partie courte (UBSModelPresenter, ABSPlayableHero). Modèles importés par unreal/tools/import_models.py sous /Game/BestSlayer/Models/<path>/ (SK_<tag>, Animations/<clip>). Les GLB regardent +Y d'Unreal : lacet du maillage = mesh_yaw_deg (capture_models.py > MESH_YAW_OFFSET). body = corps de collision du jeu Godot (scènes .tscn : player.tscn cylindre, enemy.tscn, enemy_ranged.tscn, tank.tscn boîte, petard.tscn sphère, fissureur.tscn cylindre r 0,75 h 1,2 ramené à r 0,6 pour rester une capsule, soigneur.tscn, volant.tscn capsule couchée 0,45 × 1,7 ramenée à une boule de 0,45, contremaitre.tscn), en m, ramené à une capsule (rayon, hauteur totale). scale : échelle de jeu du modèle ; scale_from = où la lire dans les JSON du jeu (hero_stature : heroes/<id>.json > stature > scale ; boss_model : bosses.json > <boss> > model > scale). blend_s = fondu entre deux clips (hero_animator.gd > BLEND). Héros du roster (Sévère, Demain-9, Brèche) : scale = échelle de repli tant que heroes/<id>.json n'est pas chargé par la partie (FBSGameDataLoader::SliceHeroes = fantassin seul) ; scale_from reste la source. Corps : player.tscn (cylindre r 0,38, h 1,8), le même pour tous les héros (la stature ne change que le modèle). Boss Tripo : corps de leur .tscn (mere_crachat.tscn cylindre r 2,2 h 3,4 ; grand_recycleur.tscn boîte 5,2 × 5,6 × 5,4 ; astrarique.tscn boîte 4,6 × 6,0 × 4,4, centrée à 2,75 m), body.radius/height = capsule de déplacement (rayon ≤ demi-hauteur, sinon ApplyBody en fait une sphère plus haute que le corps du jeu) ; body.shape = corps exact du jeu (type, taille, centre en hauteur), PROPOSITION : forme bloquante à ajouter pour les coups et l'emprise au sol, la capsule seule laisse entrer les héros d'environ 0,5 m dans le boss. hero_clips d'un modèle (lu par UBSRosterPresenter) : clips par action du héros (roster_animator.gd > KIT_CLIPS et PROFILES), mêmes clés que hero_clips global, plus les gestes du kit ; hold_from = où lire les durées tenues ; run_speed_ref_ms = PROFILES > stride. props = { rôle : id de models.json } des accessoires importés à part (kind static ou prop), que le jeu place lui-même ; parts = pièces SM_<nom> d'un accessoire static, dans l'ordre (remparts : gauche, droit).",
 	"mesh_yaw_deg": -90.0,
 	"blend_s": 0.1,
 	"_doc_rythme": "Seuils des animateurs du jeu Godot : enemy_animator.gd > MOVE_THRESHOLD (0,35 m/s), boss_model.gd > MOVE_THRESHOLD (0,4) et HIT_COOLDOWN (0,6 s), hero_animator.gd > RUN_SPEED_REF (7 m/s : cycle de course à vitesse 1).",
@@ -15,7 +15,8 @@
 			"scale_from": "hero_stature",
 			"body": { "radius": 0.38, "height": 1.8 },
 			"clips_sidecar": "SourceArt/characters/chr_fantassin_tripo_jeu.clips.json",
-			"props": { "lames": "fantassin_lames" }
+			"props": { "lames": "fantassin_lames" },
+			"weapon": { "_doc": "Épée dans l'os de la main (chr_fantassin_tripo.tscn > Epee), garde et pointe en m, axes d'Unreal.", "bone": "RightHand", "guard_m": [0.058, 0.002, 0.184], "tip_m": [0.71, 0.153, 0.886] }
 		},
 		"faucheur": {
 			"path": "enemies/enm_faucheur_tripo_rig",
@@ -40,6 +41,24 @@
 			"tag": "Petard",
 			"scale": 1.0,
 			"body": { "radius": 0.42, "height": 0.84 }
+		},
+		"fissureur": {
+			"path": "enemies/enm_fissureur_tripo_rig",
+			"tag": "Fissureur",
+			"scale": 1.0,
+			"body": { "radius": 0.6, "height": 1.2, "shape": { "type": "cylinder", "radius": 0.75, "height": 1.2, "center_y": 0.6, "from": "src/gameplay/enemies/fissureur.tscn" } }
+		},
+		"soigneur": {
+			"path": "enemies/enm_soigneur_jeu",
+			"tag": "Soigneur",
+			"scale": 1.0,
+			"body": { "radius": 0.32, "height": 1.8 }
+		},
+		"volant": {
+			"path": "enemies/enm_volant_jeu",
+			"tag": "Volant",
+			"scale": 1.0,
+			"body": { "radius": 0.45, "height": 0.9 }
 		},
 		"contremaitre": {
 			"path": "bosses/bos_contremaitre_robot",
@@ -80,6 +99,13 @@
 				"run_start": "kit__run_start",
 				"run_stop": "kit__run_stop",
 				"charge": "banque__Incantation",
+				"charge_pose": {
+					"_doc": "Godot lève le bras droit et tend la main gauche ; Unreal échange les deux bras : la main qui porte le feu est du côté opposé au viseur (caméra à droite). hand : os où naît la charge. release_lead_s : le clip du relâché part de son début, la main levée s'abat vers la cible en 0,15 s, le temps du fondu release_blend_s (Godot entre à 0,05 s de l'impact, bras déjà en croix).",
+					"mirror_arms": true,
+					"hand": "mixamorig_LeftHandMiddle1",
+					"release_lead_s": 0.3,
+					"release_blend_s": 0.16
+				},
 				"charge_release": "kit__charge_release",
 				"skill": "kit__skill",
 				"jump_cancel": "kit__ember_rise",
@@ -359,7 +385,7 @@
 	},
 	"character_fill": {
 		"_doc": "Contre-lumière de nuit pour les personnages seulement (canal d'éclairage 1) : fixe, sans ombre, opposée à la lune ; elle ne suit ni la caméra ni le héros et n'éclaire pas le décor. Sans elle, héros et boss vus à contre-jour sont des silhouettes noires (captures du 2026-12-21). lux 0 = coupée.",
-		"lux": 3.0,
+		"lux": 4.0,
 		"pitch_deg": -20.0,
 		"color": "#A9BCD6"
 	},
@@ -377,9 +403,9 @@
 	},
 	"readability": {
 		"_doc": "Liseré des silhouettes (setup_materials.py > readable, à relancer après un changement) : captures du 2026-12-22, ennemis noirs sur arcades noires. rim = éclat ajouté sur les contours, power = finesse (4 : trait mince, 2 : large, visible de loin), couleur froide et neutre pour ne pas dire une famille d'attaque.",
-		"enemies": {"rim": 0.45, "power": 2.6, "color": "#B9CCE8"},
-		"bosses": {"rim": 0.3, "power": 3.0, "color": "#B9CCE8"},
-		"heroes": {"rim": 0.22, "power": 3.2, "color": "#C4D4EA"}
+		"enemies": {"rim": 0.08, "power": 4.0, "color": "#B9CCE8", "albedo": 1.0},
+		"bosses": {"rim": 0.06, "power": 4.0, "color": "#B9CCE8", "albedo": 1.0},
+		"heroes": {"rim": 0.1, "power": 4.0, "color": "#C4D4EA", "albedo": 1.0}
 	},
 	"dissolve": {
 		"_doc": "Dissolution des corps (BSDissolve) : durées, liseré et braises viennent de feedback.json > enemy_dissolve ; ici, couleur du corps par ennemi (enemy_base.gd > BODY_COLORS), matériau (setup_materials.py) et gain du liseré à l'écran dans Unreal.",

@@ -59,6 +59,12 @@ public:
 	void SetStagedClip(const FString& Name, float DurationS, const FString& Key, bool bLoop);
 	void ClearStagedClip();
 
+	/**
+	 * Vrai : UBSEnemyBody tient les clips de cet ennemi (Volant au sol) ; l'animateur garde sa pose et son suivi, mais ne
+	 * change plus de clip, sauf à la mort. Sans effet sur les autres personnages.
+	 */
+	void HoldClips(bool bHeld) { bClipsHeld = bHeld; }
+
 	/** Clip joué en ce moment (nom du jeu), vide sans modèle. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Présentation")
 	FString GetPlayingClip() const { return Playing; }
@@ -76,6 +82,8 @@ public:
 	void SetBodyLift(float LiftCm);
 	/** Vrai si les accessoires du kit (remparts, éclats, lames) sont montrés par leurs vrais modèles. */
 	bool ShowsKitProps() const;
+	/** Garde et pointe de l'arme tenue, dans le monde (presentation.json > weapon) ; faux et sorties intactes sans arme. */
+	bool WeaponLine(FVector& OutGuard, FVector& OutTip) const;
 
 	virtual void InitializeComponent() override;
 	virtual void BeginPlay() override;
@@ -100,6 +108,7 @@ private:
 	TObjectPtr<UBSBladePresenter> BladeProps;
 
 	bool bHasModel = false;
+	bool bClipsHeld = false;
 	/** Clé du clip de mise en scène en cours ; vide : aucun. */
 	FString StagedKey;
 	FString Playing;
@@ -109,6 +118,11 @@ private:
 	float HitCooldown = 0.f;
 	bool bWasFalling = false;
 	bool bDeathPlayed = false;
+	/** Animateurs éteints (bs.Anim.Animators 0) : l'animateur du boss ne sert qu'aux signaux de son (audit AAA S01). */
+	bool bBossSoundOnly = false;
+	/** Clip simulé de l'animateur pour le son : temps restant (s) et boucle. */
+	float SoundClipLeftS = 0.f;
+	bool bSoundClipLoop = true;
 	/** Temps depuis la mort (s) ; négatif : en vie. Fin : corps disparu, négatif : pas de dépouille. */
 	float CorpseAge = -1.f, CorpseStart = 0.f, CorpseEnd = -1.f;
 	int32 LastLivePhase = 0;

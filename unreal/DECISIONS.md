@@ -12,7 +12,7 @@ Juan David peut renverser n'importe quelle ligne : on barre l'ancienne et on ajo
 
 ## 1. À appliquer dans le code
 
-D-01, D-02, D-03, D-05 et D-07 sont codés (2026-12-22, PR 494), testés au cloud, **jamais compilés par MSVC ni vus en jeu**. Restent D-04 et D-06.
+D-01, D-02, D-03, D-05 et D-07 sont codés (2026-12-22, PR 494), testés au cloud, **jamais compilés par MSVC ni vus en jeu**. D-06 est codé par le fil de l'interface (2026-12-23). D-04 est codé (2026-12-23, fil des élites et vagues) : les sept ennemis sont dans le tirage.
 La colonne « Où » décrit le code d'avant correction.
 
 | N° | Correction | Où | Preuve attendue |
@@ -22,7 +22,7 @@ La colonne « Où » décrit le code d'avant correction.
 | D-03 | **Codé.** Les deux premiers croissants de Sévère touchent une cible droit devant : `CastControlLateral` 3,05 → 1,0 | `Public/Hero/Severe/BSSevereConfig.h:258` | Test : cible immobile dans l'axe, de 1 à 6,5 m, les deux croissants de base la touchent (2 sur 2) |
 | D-04 | Porter Fissureur, Soigneur et Volant, puis les remettre dans le tirage des vagues | `Enemies/`, puis `BSWaveWorld.cpp:122` (`SpawnableTypes`, `ClassFor`), versions Élite comprises | Tests du tirage comparés à Godot, puis chaque ennemi vu en jeu |
 | D-05 | **Codé.** Porter les contres adaptatifs du Contremaître, le seul boss qui en a | `BSBossBase.h:79` (noté « pas encore repris ») | Test : 12 esquives observées, une habitude au-dessus de 55 % change le poids de l'attaque-contre et le boss dit sa réplique |
-| D-06 | Allumer les « Niveaux en réserve » : touche `open_offer` (C, Souris 4, LB) et repère à l'écran | `BSProgressionSubsystem`, `BSMatchDirector.cpp:384, 389, 926, 930`, HUD, entrées | Un niveau gagné en plein combat n'ouvre rien sans la touche, y compris après la mort d'un premier boss |
+| D-06 | **Codé.** Allumer les « Niveaux en réserve » : touche `open_offer` (C, Souris 4, LB) et repère à l'écran | `BSProgressionSubsystem`, `BSMatchDirector.cpp:384, 389, 926, 930`, HUD, entrées | Un niveau gagné en plein combat n'ouvre rien sans la touche, y compris après la mort d'un premier boss |
 | D-07 | **Codé.** Demain-9 : gel et secousse sur le retour marqué, les appuis et les échos de l'ultime | `Hero/Demain9/` | Coups visibles et lisibles depuis la caméra de jeu, gel plafonné à 160 ms par seconde |
 
 D-04 : fil « Porter les élites et vagues ». D-06 : fil de l'interface.
@@ -116,6 +116,17 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-22. Caméra : elle ne se fige pas pendant l'arrêt sur image.** Choix du 04/12, plus récent que l'ADR-0005.
 - **D-28. Croissants de Sévère : 8 au plus (2 de base et 6 en bonus), comme Godot aujourd'hui. Exception provisoire à J-06.** Le choix du 12/11 disait « sans limite ». Le plafond date du 22/11, avec les freins de puissance du GDD Multijoueur PVE (Q1, option A), qui ne nomme pas les croissants. À confirmer par Juan David à son retour. Pour l'enlever : `stats.json:188`, `forge.json:106` et `BSHeroCommonTest.cpp:247` ; les deux JSON changent aussi Godot.
 
+### Interface de partie (fil « Porter le reste de l'interface vers Unreal », 2026-12-23)
+
+- **D-29. Réserve d'offres : tout s'ouvre d'affilée.** C, Souris 4 ou LB ouvre la première offre, les suivantes s'enchaînent. La mort du héros l'ouvre aussi. Le pilote automatique n'a pas de touche : ses cartes s'ouvrent seules.
+- **D-30. Relance : R au clavier, Y à la manette. Fiche du héros : Tab ou Vue, tenue.**
+- **D-31. Une carte montre le gain réel, une seule fois.** Quand chaque bonus chiffré du texte a sa ligne « avant → après », les phrases qui ne font que l'annoncer se taisent : « +30 % » à côté d'un gain réel de 27 % avait l'air faux. Un effet spécial garde toujours son texte.
+- **D-32. En combat, la rangée d'objets portés s'efface.** Elle revient 4 s à chaque gain et reste affichée au calme. La fiche montre tout, à tout moment. Godot l'affiche en permanence.
+- **D-33. Vie des héros et des coéquipiers : vert au-dessus de 60 %, ivoire au milieu, rouge sous 30 %** (seuils de `hud.json`), sur le HUD, la pause et la fiche.
+- **D-34. Pause d'une longue partie : une liste à parcourir.** Tant que tous les effets tiennent en clair, rien ne change ; sinon objets, augments, transformations et mutateurs deviennent des cases nommées, et l'effet entier de la case choisie s'écrit dessous (souris, molette, clavier, manette). Godot coupe la liste.
+- **D-35. La pause écrit les stats comme la fiche du héros** : mêmes libellés, mêmes valeurs, prises au même endroit. Les pourcentages de Godot (« +24 % ») disparaissent de la pause.
+- **D-36. Réaffectation des touches : une page de deux colonnes, sans défilement**, clavier et manette côte à côte. Avant un échange, l'écran dit ce que chaque action recevra (« Saut prendra E. Ultime prendra J. ») ; « Remplacer » au lieu d'« Échanger » quand une action y perd sa touche, et sa case passe au rouge. Tab ou Y rend sa touche d'origine à une seule case (absent de Godot).
+
 ### Partie, son et PvP
 
 - **D-23. Équilibrage : aucune valeur ne change sans vraie partie.** Le pilote automatique gagne en étant remis en vie 31 à 37 fois, donc ses victoires ne prouvent rien. Les PV ennemis ne baissent pas : Juan David trouve le jeu trop facile.
@@ -123,6 +134,32 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-25. Son : on suit le code Godot, pas le GDD** (volume ±1 dB ; à la limite globale, on coupe la voix la moins importante, puis la plus ancienne, jamais une priorité 1).
 - **D-26. Convoi : solo seulement**, avec les règles du 03/12. En coop, il n'apparaît pas.
 - **D-27. PvP : on ne porte que ce qui est dans `main`.** Les Manches de la Faille (PR 455) attendent : Juan David a refusé cette version et la refonte n'est pas validée. La Cape de fumée (PR 452) attend sa fusion.
+- **D-36. Jauge de déséquilibre des boss : l'étiquette du coup passe devant l'énumération du Fantassin.** Comme dans Godot, `bosses.json > stagger > tag_gains` compte pour Brèche, Sévère et Demain-9, et un orbe renvoyé vaut `gain_reflect`. Rien ne change pour les coups du Fantassin.
+
+### Sauvegarde, réglages et touches
+
+Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et la même somme de contrôle. Écarts voulus :
+
+- **S-01. Deux jeux ouverts : le second ne touche pas au profil tant que le premier est ouvert**, puis il le relit et y ajoute ses parties. (Les options n'ont pas de verrou : le dernier qui écrit gagne.) Dans Godot, il efface le repère de partie du premier et peut lui prendre sa partie suspendue. Bug évident.
+- **S-02. Coupure pendant une écriture : le fichier `.tmp` complet est repris.** Godot perdait la dernière sauvegarde.
+- **S-03. Une partie suspendue ne se rejoue pas deux fois.** Si son fichier ne peut pas être supprimé, la reprise est refusée. Une partie déjà comptée ne l'est pas une seconde fois après un plantage.
+- **S-04. Partie suspendue de Godot : jamais reprise dans Unreal.** Le hasard et le contenu diffèrent. Le profil Godot, lui, est repris une fois, au premier lancement, sans être modifié. Les réglages Godot ne le sont pas.
+- **S-05. Échange de touches : chaque action touchée reçoit l'ancienne touche si elle est libre.** Si une action y perd sa seule touche, l'écran le dit avant de confirmer. Godot pouvait laisser deux actions sur la même touche.
+- **S-06. Touches gardées par position.** Sur un clavier AZERTY, avancer reste sous le même doigt et s'affiche Z.
+- **S-07. Échap, F11 et Menu (manette) ne se remappent pas** ; les menus gardent des touches fixes. Le bouton B reste un second dash tant qu'aucune action ne le prend.
+- **S-08. Réglages Godot non repris** : style de rendu, MSAA, style d'interface. Ils n'ont pas de sens dans Unreal.
+- **S-09. Quitter une partie en cours compte un abandon ; fermer le jeu ou planter aussi.** Un boss final déjà vaincu compte une victoire, même si on quitte pendant sa chute.
+- **S-10. Seules les parties complètes comptent dans le profil.** Ni la partie courte, ni le hub, ni le pilote automatique.
+- **S-11. Une partie compte dès sa préparation**, comme dans Godot : la quitter avant la première vague est un abandon.
+- **S-12. Fichier tenu par un autre programme : jamais réécrit.** Le jeu réessaie 0,15 s, ouvre la copie de secours en lecture seule et le dit, puis reprend le vrai fichier dès qu'il est libre. Godot le prenait pour un fichier abîmé.
+- **S-13. Mise à jour qui ajoute une action : les touches choisies ne bougent pas.** La nouvelle action prend la touche libérée, sinon aucune.
+- **S-14. À la manette, l'attaque du hub passe de X à RT**, et les stations s'ouvrent avec le bouton « Interagir » (X). Un seul jeu de touches partout.
+- **S-15. Une victoire ne revient jamais en défaite.** Sauvegarde refusée (fichier tenu, disque plein) : le jeu réessaie chaque minute hors combat, avant la partie suivante et à la fermeture, puis reprend au lancement la copie en attente, ou le résultat noté dans le marqueur de partie. Godot comptait un abandon.
+- **S-16. Jeu resté figé (veille) pendant qu'un autre jouait : il n'écrase plus rien.** Ses propres parties et choix s'ajoutent au profil de l'autre, et l'autre ne compte pas sa partie figée comme un abandon. Godot écrasait la partie de l'autre.
+- **S-17. Options en cinq onglets** : « Confort » regroupe HUD, daltonisme, cinématiques, animations et flashs. Seuls les réglages qui agissent ont une ligne.
+- **S-18. Profil Godot illisible au premier lancement : repris plus tard**, tant qu'aucune partie n'a été jouée sous Unreal.
+- **S-19. Profil et secours tous abîmés : la copie d'attente, si elle est bonne, est reprise** avant de créer un profil neuf.
+- **S-20. Chiffres du haut sur un AZERTY : la touche marquée « 1 & » vaut 1** à l'étal et pour les cartes, sans Maj.
 
 ### Décor de la Fonderie (visuel, aucune règle de jeu changée)
 
@@ -143,3 +180,77 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 
 Écrire au fil « Trancher le game design de la version Unreal » : ce que fait Godot (fichier et fonction), ce que dit le GDD, ce qui bloque.
 En attendant la réponse, coder le comportement de Godot. Pas de carte de décision à Juan David pour une question de règle.
+
+## 5. Reste du héros (caméra, visée, commandes, mises en scène)
+
+Tranché le 2026-12-23 par le fil « Finir le héros vers Unreal ». Code dans `Hero/Control/`.
+
+- **H-01. Un ennemi collé se vise aussi.** Godot repasse sur l'axe de la caméra sous 2 m : la frappe part alors à côté d'un ennemi au contact. Unreal vise le milieu du corps touché jusqu'à 0,5 m ; la limite de 2 m ne vaut plus que pour le décor.
+- **H-02. Le rayon de visée part à la hauteur du héros**, pas de l'objectif : un ennemi entre la caméra et son dos ne retourne plus la visée. Un corps qui recouvre déjà ce départ (ennemi collé sur le côté) est ignoré, comme dans Godot : sinon la visée partirait de travers. Un allié, un mort ou une orbe ennemie ne la dévie pas ; les œufs et les cubes des boss se visent, comme dans Godot.
+- **H-03. Aimant de mêlée : celui des kits, réservé à la frappe.** Il n'est pas ajouté à la visée générale : une compétence lancée après un coup part vers le viseur.
+- **H-04. L'arrivée se passe avec l'attaque ou le dash**, comme Godot. Un appui trop tôt est oublié : le clic du menu ne passe pas l'arrivée.
+- **H-05. Après une mort, le joueur retrouve la hauteur de son regard**, en douceur, sans jamais lutter contre sa souris ; la direction, elle, reste celle choisie par la partie (vers le boss ou le centre). Le plan de mort du volant laissait la caméra plongeante.
+- **H-06. Poses calculées en direct**, pas de clip cuit : mêmes données, et le fondu part toujours de la pose affichée.
+- **H-07. Cape du Fantassin : simulation prête, endormie.** Le modèle en jeu n'a pas d'os de cape, dans Godot non plus. Seul le bras tenu sous la cape agit.
+- **H-08. Bots : le motif de Godot, sans rien de plus.** C'est un outil d'essai ; l'équilibrage ne s'y mesure pas.
+- **H-09. Coup de lentille de l'ultime (`screen_punch`)** : pas dans ce lot, il revient au fil des effets AAA avec les autres effets d'écran.
+- **H-10. Touche gardée enfoncée pendant un menu (H39)** : elle ne compte plus à la reprise, il faut la relâcher puis la presser. Vaut pour toutes les actions du héros.
+
+## 6. Tutoriel et Entraînement
+
+Décidé par le fil « Porter le tutoriel et l'entraînement » (2026-12-23), codé dans `Tutorial/`, jamais vu en jeu.
+
+- **T-01. Une action que le héros n'a pas est retirée de la liste**, au lieu de la bloquer. Depuis que le Fantassin a sa compétence et son ultime, les quatre héros ont la liste complète.
+- **T-02. Protection : des classes de héros protégées, pas un réglage de dégâts.** `damage_taken_mult` a un plancher de 0,25, donc un réglage à 0 laisse passer un quart des dégâts. Le coup est annulé à sa réception. Les récompenses d'une esquive parfaite ne se déclenchent donc pas sous protection.
+- **T-03. Ultime toujours plein** dans le tutoriel, et à l'Entraînement quand « Invincible » est allumé. C'est la jauge du kit qui est remplie, sans toucher aux données.
+- **T-04. Un repère montre où aller** (mannequin, autel, Faille), au bord de l'écran quand la cible est hors champ. Il n'existe pas dans Godot, où l'on cherche la station.
+- **T-05. Les dix crans de la liste prennent la couleur de ce que l'action apprend** : rouge pour la zone à esquiver, or pour la carte, violet pour la Faille, acier pour les gestes du héros.
+- **T-06. Le nom d'un mannequin n'apparaît que lorsqu'on le frappe**, avec le dernier coup et les dégâts par seconde.
+- **T-07. Changer de héros au vestiaire recommence la liste**, parce que les gestes changent.
+- **T-08. Manette : X pour interagir, Vue pour ouvrir le panneau d'Entraînement.** Godot n'a pas de touche de manette pour ce panneau.
+- **T-09. Le panneau d'Entraînement tient le héros, le monde continue** (`LocalInput.hold` dans Godot). F1 ou Vue le referme, et Ctrl 1 à 4 appellent un boss même panneau ouvert.
+- **T-10. Entraînement absent des versions publiées** (Shipping) : l'adresse y ramène à l'accueil. Il reste dans les paquets de développement, pour que les testeurs l'aient ; Godot le réserve à l'éditeur.
+- **T-11. Une enclume et un brasero marquent la station de forge.** Dans Godot, la station n'a qu'un nom.
+- **T-12. L'Entraînement a ses propres alertes de danger** (bords rouges du côté du coup, vie basse, flèches vers ce qui menace hors de l'image, carte du boss, bandes de cinéma) : `ABSMatchHud` ne dessine rien sans directeur de partie. Valeurs lues dans `feedback.json > boss_show`, teintes adaptées au mode daltonien.
+- **T-13. La barre de vie du boss attend que sa carte de nom s'efface**, sinon le nom s'affiche deux fois.
+- **T-14. Retirer ou remplacer un boss** le fait disparaître dans les éclats de la Faille, sans butin ni mise en scène de mort.
+- **T-15. Renforts de boss à l'Entraînement** : annoncés au sol 0,9 s, jamais à moins de 5 m du héros.
+- **T-16. L'ultime du tutoriel remonte en 1,6 s** au lieu d'être plein d'un coup : la jauge se voit se remplir et le signal « prêt » veut dire quelque chose. Précise T-03.
+- **T-17. L'Entraînement publie ses moments à la musique** (préparation, boss) mais jamais une fin de partie : rien n'est enregistré. `bs.Menu.Auto` est mis à 0 le temps de lancer cette carte, sinon l'accueil s'ouvre par-dessus.
+- **T-18. L'étape de la Faille se valide à la fermeture de son panneau.** Dans Godot, « Entraînement réussi ! » s'affiche derrière le texte et passe inaperçu.
+- **T-19. À terre, le héros revient dos au boss, à 9 m au moins.**
+- **T-20. Taille et opacité du HUD suivent les options**, mais l'opacité n'efface pas les alertes (coup reçu, reproche de la zone rouge, réussite).
+- **T-21. Quelques textes restent dans le code** (« À terre… », « Terrain vidé », sous-titre du vestiaire, « Mannequin », « Autre héros », « Rester ici ») : `assets/i18n/fr.po` est hors du périmètre de ce fil. À y ajouter quand Unreal chargera une autre langue.
+- **T-22. Ce qui est caché attend.** La réussite d'une carte ou d'une Faille se valide quand son panneau est fermé ; un niveau demandé à terre est donné à la relance ; le HUD s'efface pendant l'entrée du boss, sauf panneau ouvert.
+- **T-23. Le rouge de danger est celui des options de couleurs** partout (zone, cran, bandeau « TOUCHÉ », vie basse, barre du boss).
+- **T-24. Le tutoriel a un écran de fin** (absent de Godot) : portrait, actions apprises, « Retour à l'accueil », « Autre héros », « Rester ici ». Il vient après la bannière et n'écoute pas la première demi-seconde et vise « Rester ici » d'abord.
+- **T-25. Les consignes et l'interaction suivent les touches réglées par le joueur** (`BSTutorialKeys`, `UBSInputBinder`), dans sa disposition ; F1, Ctrl 1 à 4 et Échap restent fixes. Action laissée sans touche : « à régler » ; l'interaction garde F (X à la manette), sinon l'autel et la Faille seraient hors d'atteinte.
+- **T-26. Les cartes de niveau passent avant le panneau d'Entraînement**, qui se retire. Sans la matière des zones, la zone rouge du tutoriel est montrée par une lumière et le journal le dit.
+- **T-27. À l'Entraînement, la dépouille d'un boss suit sa mise en scène** (dissolution après 8 à 10 s) au lieu de s'enfoncer à 4,4 s. Un nouveau boss la retire aussitôt, sans choc ni secousse.
+- **T-28. Le troisième coup lancé vers un mannequin à moins de 8 m finit l'étape « combo »**, qu'il touche ou non, pour les quatre héros, une fois « Frapper un mannequin » validé. Dos tourné, il ne compte pas. Le finisher de Sévère s'écarte et rate la cible de près (portée gardée, D-03) : l'étape restait bloquée, et la zone rouge derrière elle.
+- **T-29. La leçon des cartes suit le réglage « niveaux en réserve »** : touche à presser (C, LB ou celle du joueur) s'il est allumé, pause s'il est éteint.
+- **T-30. Quelques textes propres à Unreal** (`BSTutorial::Phrase`) : « Tutoriel · héros », « Tutoriel terminé ! », récompense de la Faille, « dégâts/s · 5 s ». `fr.po`, commun avec Godot, ne change pas.
+
+## 7. Effets visuels (`Vfx/BSAaa*`)
+
+Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants ».
+
+- **FX-01. Images fantômes du dash : éteintes.** Juan David les a retirées de Godot le 14/12. Rien n'est porté, pas même en réserve.
+- **FX-02. Aucun anneau dessiné.** Les anneaux des planches Godot deviennent une déformation de l'air, sans trait ni aplat au sol.
+- **FX-03. Occultation : le héros se voit à travers l'obstacle, le décor ne se perce pas.** Godot faisait les deux ; percer le décor clignotait dans la foule.
+- **FX-04. Lumière clé et liseré du héros : portés mais éteints**, comme dans les données Godot. Seules les lames et les gemmes éclairent.
+- **FX-05. Zone de danger : la limite est exacte, tout ce qui déborde est de la lumière.** Bord rongé, jamais un trait parfait. Une zone annulée s'efface sans éclat : l'éclat veut dire « le coup est parti ».
+- **FX-06. Les objets quittent les couleurs de danger.** Turquoise pour l'onde du héros, acier pour la lame, fer mat pour la garde, ivoire pour le soin. Le second souffle n'est plus doré : l'or reste aux récompenses.
+- **FX-07. États vitaux du héros : toujours montrés** (garde brisée, garde prête, second souffle), même quand la foule d'effets allège le reste.
+- **FX-08. Coups et morts : chair, métal ou pierre, et quatre poids.** Remplace la même gerbe pour tous. Un coup élémentaire garde la couleur de son élément.
+- **FX-09. Coup paré : la parade seule**, sans effet de blessure.
+- **FX-10. Mode photosensible : aucun battement au-dessus de 1,5 par seconde**, et pas d'éclat plein écran.
+- **FX-11. Vagues de la presse et du Bélier : les gravats restent entre les secteurs**, parce que la bande y frappe encore.
+- **FX-12. Sons de boss : jamais doublés.** L'animateur joue déjà ceux des attaques ; ce lot n'ajoute que le crochet, la vapeur, la scie, la ferraille et la bouche du laser.
+- **FX-13. Brume de chaleur autour du laser : pas dessinée.** Elle troublait la limite de la zone qui touche.
+- **FX-14. Foule : deux effets d'objet complets à la fois, six visibles.** Au-delà, l'effet est réduit puis retiré. Les états vitaux passent toujours.
+- **FX-15. Tour complet de lame : un arc ouvert de 140°, jamais un anneau fermé.** Le mouvement se lit et le sol reste libre.
+- **FX-16. Dégâts qui durent : un éclat au plus toutes les 0,22 s par ennemi.** Sinon la gerbe devient continue.
+- **FX-17. L'éclat d'une zone tombe au début du coup.** Pour le laser, le couloir reste ensuite allumé tant qu'il touche.
+- **FX-18. Coulées du fourneau : une nappe de lave continue**, croûte sombre et veines vives, au lieu de rochers alignés.
+- **FX-19. Atterrissage de la Mère-Crachat : un seul choc, un seul son.** Le disque commun donne le choc, ce lot n'ajoute que la boue projetée. L'aura des transformations reste celle de `Match/BSMatchAura`.

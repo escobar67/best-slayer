@@ -1,17 +1,22 @@
 #include "Game/BSPlayerController.h"
 
 #include "Combat/BSHeroCombatComponent.h"
+#include "Core/BSInputBinder.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "Game/BSGameMode.h"
 #include "Game/BSPlayableHero.h"
+#include "Hero/Control/BSHeroInput.h"
+#include "Hero/Control/BSHeroKeyWatch.h"
 #include "InputAction.h"
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Presentation/BSPresentationData.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 #include "Waves/BSWaveDirector.h"
 
 ABSPlayerController::ABSPlayerController()
@@ -63,11 +68,13 @@ void ABSPlayerController::BuildInput()
 	UltimateAction = MakeAction(this, TEXT("IA_Ultimate"), EInputActionValueType::Boolean);
 	RestartAction = MakeAction(this, TEXT("IA_Restart"), EInputActionValueType::Boolean);
 
-	// Positions physiques des touches : W/A/S/D d'Unreal = Z/Q/S/D sur un clavier AZERTY
+	// Les EKeys suivent la disposition du clavier : W/A en QWERTY, Z/Q en AZERTY
 	MapDirection(Mapping, MoveAction, EKeys::W, true, false);
+	MapDirection(Mapping, MoveAction, EKeys::Z, true, false);
 	MapDirection(Mapping, MoveAction, EKeys::S, true, true);
 	MapDirection(Mapping, MoveAction, EKeys::D, false, false);
 	MapDirection(Mapping, MoveAction, EKeys::A, false, true);
+	MapDirection(Mapping, MoveAction, EKeys::Q, false, true);
 	Mapping->MapKey(MoveAction, EKeys::Gamepad_Left2D);
 
 	Mapping->MapKey(LookMouseAction, EKeys::Mouse2D);
@@ -114,11 +121,17 @@ void ABSPlayerController::SetupInputComponent()
 void ABSPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+	Keys = FBSHeroKeyWatch::Start();
 	BuildInput();
 	if (UEnhancedInputLocalPlayerSubsystem* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
 		Input->AddMappingContext(Mapping, 0);
 	}
+	// Touches du joueur, les mêmes que dans la partie complète ; Entrée cède sa place si le joueur la prend
+	Binder = NewObject<UBSInputBinder>(this);
+	Binder->Setup(this, Mapping, {{TEXT("move"), MoveAction}, {TEXT("look"), LookStickAction}, {TEXT("jump"), JumpAction},
+		{TEXT("dash"), DashAction}, {TEXT("attack"), AttackAction}, {TEXT("skill"), SkillAction},
+		{TEXT("ultimate"), UltimateAction}}, {RestartAction});
 	SetInputMode(FInputModeGameOnly());
 }
 
@@ -147,6 +160,22 @@ void ABSPlayerController::AddLook(float YawDeg, float PitchDeg)
 	SetControlRotation(R);
 }
 
+void ABSPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	FBSHeroKeyWatch::Stop(Keys);
+	Super::EndPlay(EndPlayReason);
+}
+
+void ABSPlayerController::ResumeKeys()
+{
+	if (Keys.IsValid()) { Keys->Gate.Resume(); }
+}
+
+bool ABSPlayerController::AllowsKey(uint32 Button) const
+{
+	return !Keys.IsValid() || Keys->Gate.Allows(Button);
+}
+
 void ABSPlayerController::OnMove(const FInputActionValue& Value) { MoveValue = Value.Get<FVector2D>(); }
 void ABSPlayerController::OnMoveStop(const FInputActionValue& Value) { MoveValue = FVector2D::ZeroVector; }
 
@@ -154,8 +183,9 @@ void ABSPlayerController::OnLookMouse(const FInputActionValue& Value)
 {
 	// Souris : rad par pixel (réglage du jeu Godot) ; vers le haut de l'écran = caméra qui monte
 	const FVector2D D = Value.Get<FVector2D>();
-	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx);
-	AddLook(D.X * DegPerPx, D.Y * DegPerPx);
+	const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
+	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx) * static_cast<float>(Mine.MouseSensitivity);
+	AddLook(D.X * DegPerPx, D.Y * DegPerPx * (Mine.bInvertY ? -1.f : 1.f));
 }
 
 void ABSPlayerController::OnLookStick(const FInputActionValue& Value) { StickLook = Value.Get<FVector2D>(); }
@@ -163,7 +193,7 @@ void ABSPlayerController::OnLookStickStop(const FInputActionValue& Value) { Stic
 
 void ABSPlayerController::OnAttack(const FInputActionValue& Value)
 {
-	if (ABSPlayableHero* H = Hero(); H && H->Combat)
+	if (ABSPlayableHero* H = Hero(); H && H->Combat && AllowsKey(BSHeroButton::Attack))
 	{
 		H->Combat->PressAttack();
 		H->Combat->SetAttackHeld(true);
@@ -180,7 +210,7 @@ void ABSPlayerController::OnAttackStop(const FInputActionValue& Value)
 
 void ABSPlayerController::OnSkill(const FInputActionValue& Value)
 {
-	if (ABSPlayableHero* H = Hero(); H && H->Combat)
+	if (ABSPlayableHero* H = Hero(); H && H->Combat && AllowsKey(BSHeroButton::Skill))
 	{
 		H->Combat->PressSkill();
 	}
@@ -188,7 +218,7 @@ void ABSPlayerController::OnSkill(const FInputActionValue& Value)
 
 void ABSPlayerController::OnUltimate(const FInputActionValue& Value)
 {
-	if (ABSPlayableHero* H = Hero(); H && H->Combat)
+	if (ABSPlayableHero* H = Hero(); H && H->Combat && AllowsKey(BSHeroButton::Ultimate))
 	{
 		H->Combat->PressUltimate();
 	}
@@ -196,7 +226,7 @@ void ABSPlayerController::OnUltimate(const FInputActionValue& Value)
 
 void ABSPlayerController::OnJump(const FInputActionValue& Value)
 {
-	if (ABSPlayableHero* H = Hero(); H && H->Combat)
+	if (ABSPlayableHero* H = Hero(); H && H->Combat && AllowsKey(BSHeroButton::Jump))
 	{
 		H->Combat->PressJump();
 	}
@@ -204,7 +234,7 @@ void ABSPlayerController::OnJump(const FInputActionValue& Value)
 
 void ABSPlayerController::OnDash(const FInputActionValue& Value)
 {
-	if (ABSPlayableHero* H = Hero(); H && H->Combat)
+	if (ABSPlayableHero* H = Hero(); H && H->Combat && AllowsKey(BSHeroButton::Dash))
 	{
 		H->Combat->PressDash();
 	}
@@ -216,6 +246,12 @@ void ABSPlayerController::OnRestart(const FInputActionValue& Value)
 	const ABSWaveDirector* Director = Mode ? Mode->GetDirector() : nullptr;
 	if (Director && (Director->GetMatchPhase() == EBSMatchPhase::Victory || Director->GetMatchPhase() == EBSMatchPhase::Defeat))
 	{
+		// Même départ que « Rejouer » dans les menus : derrière le voile de chargement
+		if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>())
+		{
+			Menus->Replay();
+			return;
+		}
 		BSRestart();
 	}
 }
@@ -233,8 +269,9 @@ void ABSPlayerController::PlayerTick(float DeltaTime)
 	Super::PlayerTick(DeltaTime);
 	if (!StickLook.IsNearlyZero())
 	{
-		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS);
-		AddLook(StickLook.X * DegS * DeltaTime, StickLook.Y * DegS * DeltaTime);
+		const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
+		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS) * static_cast<float>(Mine.PadSensitivity);
+		AddLook(StickLook.X * DegS * DeltaTime, StickLook.Y * DegS * DeltaTime * (Mine.bInvertY ? -1.f : 1.f));
 	}
 	ABSPlayableHero* H = Hero();
 	if (!H || !H->Combat || bAutoPiloted)

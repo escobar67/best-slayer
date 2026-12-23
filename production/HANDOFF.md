@@ -12,7 +12,7 @@
 
 ## Fait
 - 2026-12-23 (Claude, fil « Améliorer le décor de la Fonderie ») : **décor de la Fonderie refait sous Unreal**
-  (`design/art/art-bible.md`, `moodboard/arene-industrielle.png`, `unreal/DECISIONS.md` F-01 à F-12). Kit de 39 modules
+  (`design/art/art-bible.md`, `moodboard/arene-industrielle.png`, `unreal/DECISIONS.md` F-01 à F-12). Kit de 40 modules
   (`unreal/tools/arena/fonderie/build_kit.py` → `SourceAssets/Fonderie/kit_fonderie.glb.gz`) : cinq machines, herses, haut-fourneau,
   murs, tours, forges, îlots, château, ciel peint, sol en grandes dalles ; matières et import par
   `build_fonderie_kit.py`, pose par `BSFonderieKit`, sonde de navigation corrigée. Si le kit n'est pas importé, l'ancien
@@ -21,6 +21,139 @@
   `python3 unreal/tools/arena/fonderie/preview.py <dossier>`.
   **Attend le PC** : `powershell -ExecutionPolicy Bypass -File unreal\tools\arena\validate-fonderie.ps1` (compilation, import,
   carte, sonde, captures), puis luminance, grain MegaLights, images par seconde avec une vague.
+- 2026-12-23 (Claude, fil « Porter le tutoriel et l'entraînement vers Unreal ») : relecture du branchement. Consignes et
+  interaction suivent les touches réglées par le joueur (elles restaient sur F et ZQSD) ; la dépouille des boss
+  d'Entraînement garde sa dissolution au lieu de s'enfoncer avant. Contrôle AAA (T01 à T04, T06 à T10) :
+  l'étape « combo » passe avec Sévère, leçon des cartes juste, ambiance réglée une seule fois. Jamais vu en moteur. `DECISIONS.md` T-25, T-27 à T-30.
+- 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **écran de réaffectation des touches** dans l'onglet Commandes des options
+  (`UI/Menus/BSMenuKeys`, `BSMenuOptions`, `BSMenuWidget`), au-dessus de `FBSRebindSession`. Capture, échange annoncé, touche perdue en rouge, remise
+  d'une case ou de toutes (D-36). Test `BestSlayer.Menus.Touches` sur trois largeurs. Relecteurs neufs : 7,5/10 deux fois, remarques corrigées depuis, pas renoté.
+  **ATTEND LE PC** : compilation MSVC, puis à la manette : stick choisi comme touche, L3 sans prendre le stick, B et Menu pour annuler.
+  Reste : passer un seul sens de stick sur un bouton retire l'analogique aux trois autres (`Core/BSSettingsModel`, `BSInputBinder`) ; vider une case.
+- 2026-12-23 (Claude, fil « Porter les élites et vagues complètes vers Unreal ») : **ennemis Unreal, reprise du tour 5 du contrôle
+  AAA** (E05, E24, E25, E26, E28, E29). L'orbe renvoyé garde son type de dégât ; un Fissureur tué en plongeant remonte à la surface ;
+  sa fissure soulève les dalles du sol, sans rameau lumineux, et son couloir rougeoie sur toute sa largeur tant qu'il brûle ; le cône
+  du Tank et la fissure suivent rampes et estrades, coupés net au bord des marches ; le nom de l'Élite Volant passe au-dessus des ailes ;
+  aperçus tirés de `enemies.json`, avec une foule de 20 ennemis dont 3 Tanks.
+  Relecteur neuf : code 6,5/10, visuel 5,5/10 avant ses corrections (faites, pas renotées).
+  **Attend le PC** : compilation MSVC, sens des faces des dalles, matière du sol sur les dalles, coût avec 60 ennemis (E30).
+  Reste : trois cônes de Tank superposés se confondent un peu.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh ennemis`, `bash unreal/tools/enemy-fx-preview/preview.sh <dossier> relief`.
+  Images : `production/qa/evidence/unreal-ennemis-2026-12-23/`.
+- 2026-12-23 (Claude, fil « Finir les effets AAA restants ») : **effets AAA restants portés en C++ Unreal** (`Vfx/BSAaa*`,
+  acteur `ABSAaaWorld`) : planches animées, déformation de l'air, laser et bile de la Mère-Crachat, crochet et cœur ouvert du
+  Recycleur, zones de danger, coups et morts par matière, choc au mur, silhouette du héros derrière un obstacle, contour, auras,
+  coup de lentille d'ultime, arrivées des héros. Réglages : `unreal/BestSlayer/Data/vfx_aaa.json`. Matériaux :
+  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-19 : `unreal/DECISIONS.md`, section 7.
+  Relecteur neuf : 6/10 au premier tour, remarques corrigées ensuite ; second tour en cours.
+  **Jamais compilé avec MSVC ni vu en jeu.** **Attend le PC** : sens des décalques de zone, mode de réfraction, place du
+  coup de lentille dans la chaîne d'image, intensité des lueurs, coût avec 60 ennemis.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh aaa`, `bash unreal/tools/cloud-tests/check-engine.sh`,
+  `bash unreal/tools/aaa-preview/preview.sh <dossier> [filtre]` et `python3 unreal/tools/aaa-preview/check_materials.py`.
+- 2026-12-23 (Claude, fil « Réécrire Best Slayer sous Unreal », intégration) : **lots 498 à 516 réunis et branchés** sur
+  `claude/project-thread-4xk2a2-cloud` : caméra, visée, arrivées et plans des héros, clavier du joueur, interface de partie, sept ennemis,
+  Radôme, sons, sauvegarde et réglages, tutoriel et entraînement (ouverts depuis l'accueil, retour à l'accueil, porte réparée à chaque appel).
+  Boss : ceux que rien n'amène percent le sol (B18, B22), dalles au lieu de fissures en zigzag, vraies pièces projetées à la mort
+  (B19, B21 ; `Data/depouilles.json`, produit par `unreal/tools/glb_piece_boxes.py`). Reprises du contrôle AAA C35 à C42 : remparts de Brèche
+  collés au corps, retour du héros sans trait superposé, corps face au coup même à 30 images par seconde, « mouvements réduits » suivi par
+  les plans du héros, entrée de boss prioritaire, pilote, partie courte, effets du Fantassin moins blancs.
+  661/661 tests au cloud, 333 .cpp à 0 erreur. **Rien compilé avec MSVC depuis 657336bf, rien vu en jeu.**
+  **ATTEND LE PC**, dans l'ordre : (1) compilation, nouveaux modules `MoviePlayer` et `ImageCore` ; (2) `prepare-models.ps1`, import des modèles (dont
+  `fantassin_lames`), `setup_vfx_materials.py`, `setup_play_materials.py`, `setup_materials.py`, `build_radome.py`, `import_audio.py` ; (3) tests, dont
+  la pause (`BestSlayer.Menus.World`) ; (4) à regarder : pièces de boss sur les vrais squelettes (avertissement « boîte » du journal, chaîne au
+  sol, dissolution), boss qui percent le sol, plans et poses des quatre héros, Sévère au repos, lames du dos (attache `lames`), touches AZERTY, zone rouge
+  du tutoriel, cartes et pause pendant une charge ou un ultime ; plus les listes « Attend le PC » de chaque fil ci-dessous.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh` et `bash unreal/tools/cloud-tests/check-engine.sh`.
+- 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **reprise du contrôle AAA de l'interface** (U21, U22,
+  U24 à U27), après la PR 507. « Rappeler la lame » du Fantassin s'affiche au-dessus de la case ; la pause montre transformations et
+  mutateurs, écrit les stats comme la fiche, et devient une liste à parcourir en longue partie (D-34, D-35) ; la rangée d'objets
+  s'arrête avant les capacités à toute largeur et toute taille de HUD. **Reste** : U23, emblèmes partagés par plusieurs objets
+  (il faut des images peintes dans `assets/ui`, communes avec Godot). **Attend le PC** : compilation MSVC, écrans vus en jeu.
+- 2026-12-23 (Claude, fil « Porter le tutoriel et l'entraînement vers Unreal ») : **tutoriel et mode Entraînement portés en
+  C++ Unreal** (`src/levels/tutorial`, `src/ui/practice_panel.gd`), dans `Tutorial/` seulement : liste de dix actions, zone
+  rouge à esquiver, autel, Faille, forge, vestiaire ; quatre boss à la demande, relances, réglages, cartes de niveau,
+  alertes de danger, entrée et mort des boss. 592/592 au cloud (9 tests `BestSlayer.Tutorial` et `BestSlayer.Practice`),
+  `check-engine.sh` sans erreur. **Jamais compilé avec MSVC ni vu dans le moteur.** Choix : `unreal/DECISIONS.md` § 6.
+  Aperçus : `/mnt/project-files/unreal/tutoriel-apercus/`.
+  Branché le même jour par l'intégration ; restent les textes de T-21 à ajouter à `fr.po`.
+  **Attend le PC** : compilation, contraste de la zone rouge au sol, mort face à chaque boss, tutoriel avec les quatre héros.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh tutoriel` ; en jeu, `open
+  L_Fonderie?game=/Script/BestSlayer.BSTutorialGameMode?BSHero=severe` et
+  `open L_Fonderie?game=/Script/BestSlayer.BSPracticeGameMode?BSHero=severe?BSBoss=crapaud`.
+- 2026-12-23 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **`src/core` porté en C++ Unreal** dans `Core/` : profil,
+  secours, verrou, maîtrise, réglages, remappage, import du profil Godot, indicateur de sauvegarde. Branché le même jour
+  (options en cinq onglets, touches du joueur
+  au hub, en partie et dans le HUD). Décisions S-01 à S-20 dans `unreal/DECISIONS.md`. **Jamais compilé avec MSVC ni lancé.** Reste : écran de
+  remappage, partie suspendue côté `Match/`. **Attend le PC** : liste en bas de `Private/Core/README.md`.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh core` (66 tests) et `bash unreal/tools/cloud-tests/check-engine.sh`.
+- 2026-12-23 (Claude, fil « Finir le héros vers Unreal ») : **reste du héros porté en C++ Unreal** (`src/gameplay/player`,
+  `camera`), dans `Hero/Control/` : regard et épaule, recul dans la foule, visée corrigée de la parallaxe, aide au stick,
+  commandes en trames (joueur, bot, réseau), arrivées, morts, réapparitions et relèves des 4 héros avec leurs plans de
+  caméra, penché du corps, bras et cape. Corrige C03, C09, C11, C14, C15, C18, H07, H12 et H16 du contrôle AAA ; C17 en partie (le
+  modèle du Fantassin n'a pas d'os de cape). Décisions H-01 à H-10 : `unreal/DECISIONS.md`, section 5.
+  **Pas encore branché** : un appel `BSHeroControl::Seat(*Hero)` pose tout ; le reste du branchement est dans la PR.
+  **Attend le PC** : compilation MSVC, plans de caméra dans les vraies arènes, poses sur les vrais squelettes, manette.
+  Contrôle AAA : 6/10 à `bfc5dc1a` ; corrigés ensuite : garde des murs après la secousse des boss (C14), tampon muet s'il n'est
+  pas rempli (C26), touches oubliées à la perte de focus (C29). Suite du branchement : liste en 10 étapes de la PR 506.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh heros_controle` et `bash unreal/tools/cloud-tests/check-engine.sh`.
+- 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **HUD de partie, cartes et fiche du héros portés**
+  (`UI/Hud/`) : niveau, XP, ressources, objets, coéquipiers, barres d'ennemis, cartes avec relance (R / Y) et gain réel avant → après,
+  fiche tenue (Tab / Vue), offres en réserve (D-06 : C, Souris 4, LB). Écarts AAA codés : E01, E10, E12, U01 à U09, U14, U19, U20, H05,
+  H09, H14 ; U21 pour la fiche seulement. Relecteurs neufs successifs : 7, 7, 7,6, 7,5, 7,7, 7,6, 7,5 et 7,7/10 (sous le seuil de 8) hors illustrations d'objets.
+  544/544 tests au cloud, `check-engine.sh` 267 .cpp à 0 erreur. **Jamais compilé avec MSVC ni vu en jeu.**
+  **Attend le PC** : compilation (nouveau module `ImageCore` dans `BestSlayer.Build.cs`), place des barres d'ennemis à l'écran, clavier AZERTY.
+  Reste : réaffectation des touches et résolution, U12, illustrations d'objets schématiques ou en double.
+  Reproduire : `BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus interface hud`, puis `unreal/tools/menu_previews.py <dossier> <sortie>`.
+- 2026-12-23 (Claude, fil « Porter Demain-9 vers Unreal ») : **touche de la percée et de l'Élan de Demain-9, troisième tour AAA
+  (H41 à H45)** : étoile à hauteur du pied, là où la lance entre dans le corps, visible de dos comme de profil ; une seule étoile
+  et une seule lumière par touche (`ABSMatchFx::ShowHit` laisse la place pour `dash_attack` et `elan`, chiffres gardés) ;
+  éclats de l'écho sur la cible ; lance de l'Élan effilée au contact ; corps mesuré avant les dégâts (œuf ou cube détruit) ;
+  l'éclair d'une touche passe même au plafond de particules. 523/523 tests au cloud, `check-engine.sh` sans erreur. Relecteur
+  neuf : 7,5/10, ses remarques corrigées ensuite, pas renotées. **Jamais compilé avec MSVC ni vu en jeu.**
+  Preuve : `production/qa/evidence/unreal-demain9-aaa-2026-12-22/tour3-touche-boss-echo.png` (aperçu hors moteur).
+  Attend le PC : étoile sur les vrais maillages de boss, halo réel, critique assez distinct.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 17`.
+- 2026-12-23 (Claude, fil « Porter les élites et vagues complètes vers Unreal ») : **les sept types d'ennemis existent sous Unreal**
+  (écarts E03, E04, E05, E06, E13, E14, E20 du contrôle AAA). Fissureur, Soigneur et Volant, plus leurs Élites, règles comparées au
+  jeu Godot ; cône du Tank égal à la zone touchée ; choc au mur (1 s, Élite 0,5 s ; événement `BSEnemyCues::OnCue`, effet à dessiner) ;
+  résistances par type ; contournement des obstacles bas ; retrait en 2 s hors de l'arène.
+  Soigneur et Volant sculptés par script : `unreal/tools/export_enemy_shapes_glb.gd` (`prepare-models.ps1` les exporte).
+  Le Volant au sol et la dépouille qui tombe passent par `UBSEnemyBody`, après `UBSModelPresenter` (ajout : `HoldClips`).
+  Preuves en rendu logiciel : `production/qa/evidence/unreal-ennemis-2026-12-23/`. Jamais compilé avec MSVC ni vu en jeu.
+- 2026-12-23 (Claude, fil « Porter Demain-9 vers Unreal ») : **percée et Élan de Demain-9, second tour AAA (H28 à H32)** : la lance
+  part de côté et finit au bout du pied, dans l'axe du coup ; l'étoile éclate sur la cible au contact (`OnDemain9HitBP`), rien
+  si le coup rate ; deux lances de bord au rayon frappé, lu dans le kit ; l'écho de l'Élan rejoue la même lance, plus pâle ;
+  sablier de secours de l'ancre sans matériau lumineux. `DemainThrust` retiré. 523/523 tests au cloud, `check-engine.sh`
+  sans erreur. Relecteur neuf : 7,5/10, ses remarques corrigées ensuite, pas renotées. **Jamais compilé avec MSVC ni vu en jeu.**
+  Preuve : `production/qa/evidence/unreal-demain9-aaa-2026-12-22/tour2-percee-sur-ennemi.png` (aperçu hors moteur).
+  Attend le PC : accord de la pointe avec la jambe animée, halo réel, lecture en mêlée.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 16`.
+- 2026-12-23 (Claude, fil « Porter Demain-9 vers Unreal ») : **effets de Demain-9 refaits après le contrôle AAA (H08, H10, H11, H13)**,
+  dans `Vfx/BSDemainFx` : lances de temps et traîne argentée du dash ; lance qui part avec la percée et la suit, du côté opposé
+  à la caméra d'épaule ; charge entretenue, qui suit le corps ; ancre = cadran de sept éclats qui se vide (les deux cônes de
+  `BSMatchBody.cpp` ne restent qu'en secours). Réglages : `unreal/BestSlayer/Data/vfx.json > demain_9`. 504/504 tests au
+  cloud, `check-engine.sh` sans erreur. Relecteur neuf : 7,5/10, ses deux points majeurs corrigés ensuite, pas renotés.
+  **Jamais compilé avec MSVC ni vu en jeu.** Preuve : `production/qa/evidence/unreal-demain9-aaa-2026-12-22/`.
+  **Attend le PC** : compilation, éblouissement réel, lecture en mêlée et sur sol clair, vrai modèle, murs et pentes.
+  Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 8** : cônes des Tanks et Tempête tenus (7) ; sons de la PR 518 :
+  boss 6, ennemis 6, interface 7. Fusionner la 518 après S32 et S36. Rien écouté ni vu en jeu.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 7** : arrivées de boss 6,5, morts de boss 5,5, tutoriel 5,5,
+  entraînement 6,5, annonces des ennemis 6,5, écran des touches 7 ; effets de combat 5,
+  zones, effets des boss et des objets 6. Le plus grave : le Fantassin n'a pas ses nouveaux impacts en partie (V26). Caméra figée (C46) et chaîne du Contremaître (B25) corrigées puis relues.
+  Pour le retour du PC, suivre dans l'ordre `production/qa/a-juger-sur-pc.md`. Preuves : dossier `-tour7/`. Rien vu en jeu.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 6** : caméra branchée 7, Fantassin 7, interface 7,
+  sons 6 (interface sonore 7), sauvegarde 6,5, réglages 6. Ne pas appliquer `branchement.patch` (PR 516) avant la correction de C43
+  et U28. Les plus graves : touches non modifiables (C13), pas de reprise de partie (E33). Preuves : `-tour6/`. Rien vu en jeu.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tours 4 et 5** : Sévère, Demain-9, Brèche, matières et
+  écran des cartes à 7 (maximum sans Unreal) ; Radôme 6,5, HUD 6,5, pause et fiche 6, caméra et commandes 6,5, ennemis 7 (annonces 6, sons 5). À savoir avant de brancher
+  la caméra (PR 506) : le héros reste commandé par le contrôleur (Source = None, C26) ; étapes et risques dans `2-camera.md`. Rappel de lame du Fantassin
+  jamais affiché (U24). Liste : `production/qa/ecarts-aaa-unreal.md` ; preuves : dossiers `-tour4/` et `-tour5/`. Rien vu en jeu.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 3, six lots relus** : Sévère 7, combat du
+  Fantassin 7, Demain-9 6,5, Brèche 6,5, partie complète 6,5, matières 6,5. 33 nouveaux écarts ; les plus graves : coup chargé
+  lancé tout seul après les cartes (H23), Fissureur absent (E20), héros en maillage réduit (R28), trios cachés sur les cartes (U19).
+  Liste : `production/qa/ecarts-aaa-unreal.md` ; preuves : `production/qa/unreal-aaa-2026-12-23-tour3/`. Rien compilé ni vu en jeu.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 2, trois lots relus avant fusion** : Sévère 6/10
   (PR 495), matières 5/10 (PR 499), sons 5 à 6/10 (PR 496). 8 corrections tenues dans le code, 11 rouvertes, 15 nouveaux écarts.
   À savoir au retour du PC : `matin.ps1` allume les animateurs, le jeu normal les éteint (C16), donc il masque les sons de boss muets (S01).
@@ -4893,14 +5026,34 @@
 - Fait : `Arena/Radome/` = `ABSRadomeArenaActor` (mêmes points de jeu que `ABSArenaActor`), disposition et géométrie en logique pure lues dans `arena_radome.json`, `arena_maps.json`, `arena_grade.json` ; réglages de rendu `unreal/BestSlayer/Data/arena_render_radome.json` ; `unreal/tools/arena/radome/build_radome.py` (textures, matières portées des shaders Godot, modules GLB, carte `L_Radome`).
 - Vérifié au cloud : `bash unreal/tools/cloud-tests/run.sh radome` (15/15) ; `python3 unreal/tools/arena/radome/check_radome.py` (matières, modules et 37 nœuds HLSL compilés par Slang avec `pip install slangpy`) ; `check-engine.sh` de la branche du matin : 0 erreur une fois 7 déclarations ajoutées aux faux en-têtes (corps absents, API réelles).
 - ATTEND LE PC : compilation, `BestSlayer.Arena.Radome.*` (2 tests de moteur en plus), puis `UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/arena/radome/build_radome.py" -unattended -stdout` (rapport `Saved/radome-build.json`) et réglage de l'exposition sur captures. Rendu Unreal jamais vu.
-- PAS ENCORE JOUABLE : `BSGameMode` et `BSAudioSubsystem` ne cherchent que `ABSArenaActor` ; lancé sur `L_Radome`, le jeu poserait la Fonderie par-dessus. À brancher par le fil mini-version (interface commune ou second `Cast`).
-- Écarts avec Godot : le boss entre par la porte (11,4 ; −12,0) car les boss avancent tout droit et le passage plein nord (3,6 m) coince un corps de 5,1 m ; poussière en particules et découpe de la caméra non portées ; décor enrichi (fûts réels, muret, dôme). Au packaging : cuire `/Game/BestSlayer/Arena/Radome` (chargement par chemin).
+- Branché dans -cloud par `Arena/BSArenaStage` (`-BSMap=radome`).
+- Écarts avec Godot : le boss entre par la porte (11,4 ; −12,0) car les boss avancent tout droit et le passage plein nord (3,6 m) coince un corps de 5,1 m ; découpe de la caméra non portée ; décor enrichi (fûts réels, muret, dôme). Au packaging : cuire `/Game/BestSlayer/Arena/Radome` (chargement par chemin).
+- Contrôle AAA, tour 1 (écarts R14, R15, R16 ; PR brouillon vers -cloud) : piste plus claire et mate, fissures creusées, photo d'asphalte relue tournée par plaques (plus de répétition à 5 m), flaques du bord agrandies ; ciel avec bancs de nuages bas dorés et relief ; poussière dorée étirée par le vent, visible surtout face au soleil, lue dans `look_<heure> > atmosphere` (`BSRadomeDust`, matière `MI_Radome_Poussiere` animée par le GPU, aucun coût processeur). Tous les réglages : `arena_render_radome.json` > `track`, `sky`, `dust`, `dust_amount_scale`.
+  - Méthode : les nœuds HLSL livrés sont calculés hors moteur, éclairés aux valeurs du JSON, puis passés dans une approximation de la courbe filmique d'Unreal. Ce n'est PAS une capture d'Unreal : sans Lumen ni brouillard volumétrique.
+  - L'ancien aperçu Blender (celui du tour 1) utilisait un ciel simplifié et une autre courbe : c'est lui qui montrait une piste trop noire et un ciel vide.
+  - Relecteur neuf sur aperçu : 6/10. Poussière, nuages, fissures et clarté de piste acceptés ; reste le détachement du héros (liseré des matières de personnages, absent de l'aperçu), les flaques (reflet encore réduit après sa note) et le dôme très clair.
+  - R34 (contrôle AAA) : les flaques ne renvoient plus les lumières froides, seulement un reflet ambré du ciel (`track.puddle_sky`, nœud émissif `M_Radome_Piste_reflet`). Reste une lueur pâle près de la barrière de droite sur l'aperçu.
+  - ATTEND LE PC : relancer `build_radome.py`, puis juger R14 à R16 sur captures (dos au soleil et face au soleil).
 ## 2026-12-22 — Unreal : menus d'accueil, pause, victoire, défaite, options et hub (branche claude/project-thread-4wjeqg → PR brouillon vers claude/project-thread-4xk2a2)
 - **Fait** : `UI/Menus/` (fichiers neufs seulement). Écrans sans moteur dessinés sur `IBSMenuCanvas` (accueil, choix du héros, réglages, pause, fin, options, crédits, records, guide, étiquettes du hub), donc même code dans le jeu, les tests et les aperçus. Moteur : `UBSMenuSubsystem` (ouvre, ferme, met en pause, compte la partie), `UBSMenuWidget`, `ABSMenuHubActor` / `ABSMenuHubGameMode` (Parvis des Astres, mannequin, stations). Textes lus dans `assets/i18n/fr.po`, données dans `assets/data/`.
 - **Éteint par défaut** : `bs.Menu.Auto 1` = accueil au lancement, pause sur Échap / Start, écran de fin. Aperçu sans rien allumer : console `bs.Menu accueil | heros | pause | victoire | defaite | options | credits | records | guide | hub | fermer`.
 - **Vérifié au cloud** : `bash unreal/tools/cloud-tests/run.sh` 171/171 ; `check-engine.sh` 0 erreur sur l'arbre du lot du matin. Aperçus : `BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus` puis `python3 unreal/tools/menu_previews.py <dossier> <sortie>`.
 - **Attend le PC** : JAMAIS compilé avec MSVC ni vu en jeu. À regarder : `bs.Menu accueil`, `bs.Menu pause`, `bs.Menu victoire`, `bs.Menu hub` (éclairage et matières du parvis, caméra devant le héros à la victoire).
 - **À brancher (autres dossiers)** : `ABSGameMode::PickSeed` ne lit pas encore la graine et la difficulté choisies (`UBSMenuSubsystem::GetLaunch()`, `BSMenuSeed::ToRunSeed`) ; niveau et cartes de la partie par `UBSMenuSubsystem::SetBuild` (Progression) ; maîtrise (PM) ; sensibilité de caméra (lignes cachées tant qu'elle n'est pas réglable).
+## 2026-12-23 — Unreal : partie complète, tour 1 du contrôle AAA (claude/project-thread-g9h19g → claude/project-thread-4xk2a2-cloud)
+
+- E15 : les cinq mutateurs sont annoncés (`banner_seconds`) et appliqués en entier ; Double Boss et Nuit Néon compris (`Match/BSMatchDirectorBuild`, `BSMatchNight`). Forcer : `-BSMutators=double_boss,nuit_neon` ou `off`. Les deux boss lâchent chacun leur expérience.
+- E17, E18 : troisième objet d'une famille = une transformation, une seule fois (annonce, aura, stats) ; tirages, Uniques et stats finales identiques à Godot sur 16 parties × 30 offres (module `match_effets`, référence refaite par `match_effets.golden.gd`).
+- U10 : `UBSMenuTransit` (GameInstance) tient le voile de Lancer, Rejouer, Hub et Accueil ; écran de chargement au bout d'une seconde, tout de suite pour Lancer. Un double Slate est donné à MoviePlayer pour rester animé pendant `LoadMap`. Pour ouvrir une carte depuis le jeu, passer par `UBSMenuSubsystem::LeaveMatch`, pas par `OpenLevel`. Nouveau module dans `BestSlayer.Build.cs` : `MoviePlayer`.
+- U13 : sous 1600 de large (base 1080), les héros deviennent des vignettes et le portrait tient entre la liste et la fiche ; test géométrique à 1440, 1600, 1728 et 1920.
+- `ABSEnemyBase::AttackCooldownScale` (1 par défaut) : récupération et intervalle de tir ; accord du chef d'orchestre le 23/12, test `BestSlayer.Enemies.AttackCooldownScale`.
+- Contrôles : `bash unreal/tools/cloud-tests/run.sh` 511/511 (branche cloud fusionnée) ; `check-engine.sh` 258 fichiers, 0 erreur. JAMAIS compilé par MSVC ni vu en jeu.
+- Limite de `match_effets` : offres et stats du mode « debordement » seulement ; ni les mutateurs en jeu, ni les relances, ni le Marchand (lus, pas testés).
+- E21, E22 : chaque module cloud se lance seul (`match` compris) ; le son d'arrivée du héros part au lever du voile. E23 (partie courte : Entrée en fin de partie recharge sans voile, `Game/BSPlayerController`) laissé au fil d'intégration.
+- AZERTY : les `EKeys` de lettres et de chiffres suivent la disposition du clavier, pas la position. `BSMatchPlayerController` pose ZQSD et WASD ensemble, et `& é "` en plus de 1, 2, 3 au Marchand. À essayer sur PC, avec un vrai clavier AZERTY : avancer, aller à gauche, acheter. Même oubli dans `Game/BSPlayerController` (partie courte) et sur l'écran des cartes (`BSOfferScreenWidget`).
+- Reste, dans `Presentation/` (signalé au fil d'intégration) : avec deux boss, la gerbe de mort (`BSCombatFx`) et la caméra de combat (`BSBossCamera`) suivent un seul boss. `reveal_after_s` à ajouter à `hud.json > loading_screen` (1 s par défaut dans le code).
+- À voir sur PC : signatures de `MoviePlayer.h`, `Containers/Ticker.h`, `SLeafWidget` ; fluidité des quatre trajets en jeu lancé (dans l'éditeur, MoviePlayer est coupé) ; focus clavier et manette après un clic sur le voile ; lisibilité de Nuit Néon et coût de ses lampes.
+
 ## 2026-12-22 — Unreal : déroulé de partie (PR 481 → claude/project-thread-4xk2a2-cloud)
 
 - Fait, tout dans `Match/` : règles, vagues, événements, étal, victoire et défaite en logique pure ; partie jouable avec quatre héros (Fantassin, Sévère, Demain-9, Brèche), quatre boss (Contremaître, Mère-Crachat, Grand Recycleur, Astrarique) et deux arènes (Fonderie, Radôme). Les menus du jeu tiennent accueil, pause et fin par `UBSMatchFeed::bMenusInCharge` ; `ABSAutoPilot` joue aussi cette partie.
@@ -4965,3 +5118,59 @@
 - ATTEND LE PC : compilation MSVC ; place réelle de la main dans la pose d'incantation ; bloom, viseur et foule ; captures des trois critères.
 - Suite du 23/12 (H18 à H22) : croissants au repos sans feu quand le vrai éclat est affiché ; éventail loin du viseur ; au départ, les éclats filent de la main vers l'avant ; formes provisoires gardées si le matériau lumineux manque (`ABSVfxWorld::ShowsFire`) ; charge perdue sans salve quand la partie finit ou que les cartes s'ouvrent (`UBSMatchHeroRig::AbandonCharge`). Relecture neuve : 7,5/10, remarques sur Sévère corrigées ensuite sauf une : le feu d'un croissant s'éteint net à son retour en orbite.
 - Même défaut, PAS corrigé ici : clic tenu en fin de partie, Demain-9 et Brèche lancent encore leur coup chargé.
+
+## 2026-12-23 — Unreal : deux écarts du contrôle AAA de Brèche, H15 et H17 (branche claude/project-thread-r54s04 → claude/project-thread-4xk2a2-cloud, PR brouillon)
+
+- H15, H33 : le Bond du bélier laisse un appui au point de départ (`BSVfxRecipes::BrecheLeap`) : un front bas et mince ouvert dans le sens du saut, pierre et poussière derrière, sans écho, éclat ni lumière. Écart voulu avec Godot, qui joue l'onde des coups.
+- H17 : la charge du Mur d'acier bat tous les 12 ticks, comme Godot (`ChargePulse`, ratio 0 à 1). Les éclats grossissent, montent et s'écartent avec la charge. Aucune lumière par battement (quota photosensible).
+- H34 : ajout par rapport à Godot, le bord des remparts s'allume dès que la charge est prête, sursaute à « prête » et à « pleine », en améthyste puis blanc à pleine charge (`BrecheChargeEdge`, sursauts comptés dans le quota photosensible). Réglages : `unreal/BestSlayer/Data/vfx.json > breche_moves`.
+- H36, preuves (rendu approché, pas une capture Unreal ; caméra de jeu, héros en mouvement, ennemi à 2,5 m) : `production/qa/evidence/unreal-breche-aaa-2026-12-23/`. À refaire : `bash unreal/tools/vfx-preview/preview.sh <dossier> breche_leap 2` et `breche_charge 1`.
+- Aussi : charge perdue sans coup quand la partie finit ou que les cartes s'ouvrent (`AbandonCharge`, une ligne dans `BSMatchHeroRig`), comme Sévère. Reste Demain-9.
+- Tests : `bash unreal/tools/cloud-tests/run.sh breche vfx`. ATTEND LE PC : compilation MSVC et regard en jeu (Bond à 11 m/s à travers son onde, charge en mêlée).
+- Relecture par un agent neuf : 7/10 avant corrections, pas renotée.
+## 2026-12-23 — Unreal : plus aucun coup qui part tout seul, main de Sévère, contrôle AAA H23 à H27 (claude/project-thread-kamcbt → claude/project-thread-4xk2a2-cloud, PR brouillon)
+
+- H23, H24 (les quatre héros) : quand le jeu relâche le clic à la place du joueur (cartes, menu pause, fin de partie), la charge se perd sans coup : `UBSMatchHeroRig::AbandonCharge`, appelé par `ABSMatchPlayerController::ReleaseHero` et `UBSMenuSubsystem::TakeInput`. Il faut rappuyer pour recharger. Remplace la note « PAS corrigé ici » de l'entrée précédente.
+- H27 : en fin de partie, `StandDown` (chaque kit) arrête coup, plongée, charge et ultime en préparation, et oublie les appuis en attente.
+- Fantassin et Demain-9 traitent ces demandes au tick suivant (leurs événements d'avant le tick seraient effacés) ; Sévère et Brèche tout de suite.
+- H25 : dans le clip de charge de Sévère, les deux bras sont échangés (`presentation.json > charge_pose`, `UBSClipAnimInstance::SetMirrorArms`), et le feu naît sur le vrai os de la main gauche (`ABSVfxWorld::SevereHand`, repli : `vfx.json > severe_charge > hand_*`).
+- H26 : au départ, éclat dans la main, puis chaque éclat part de la main et rejoint sa vraie trajectoire en 1,5 m (`launch_join`). Seule l'image change, pas la zone qui touche.
+- Écarts avec Godot : une charge tenue ne continue pas à travers la pause ; bras échangés dans le clip de charge.
+- Tests : `*.Charge.AbandonThrowsNothing` et fin de partie pour les quatre héros. Cloud 531/531, check-engine 259 fichiers à 0 erreur (arbre fusionné avec -cloud 061ccdac).
+- Preuve : `production/qa/evidence/unreal-severe-charge-2026-12-22/` (aperçu logiciel et modèle rendu dans Godot, PAS une capture Unreal).
+- ATTEND LE PC : compilation MSVC ; pose de référence du squelette importé en T (le miroir en dépend) ; cartes, pause et fin de partie en pleine charge et en plein ultime, pour les quatre héros.
+- Ultime annulé : nouveaux événements `UltCancel` (Fantassin) et `UltimateCancel` (Sévère), pour relâcher la pose et éteindre la couronne ou les lames.
+- Relecture par un agent neuf : 7,5/10 (H23 9 ; H24 8,5 ; H25 8 ; H26 6,5 ; H27 6). Ses défauts de code sont corrigés ensuite, pas renotés. Restent : aucun geste où la main gauche s'abat vers l'avant (le clip de lancer part de la poitrine) ; menu pause et `BSMatchHeroRig` sans test automatique (acteurs Unreal).
+- Relectures par des agents neufs : 7/10 (H15, H17), 6,5/10 au contrôle AAA, puis 6,5/10 sur H33, H34 et H36 ; ses remarques sont corrigées ensuite, pas renotées. Le branchement dans `ABSVfxWorld` n'a pas de test hors moteur.
+
+## 2026-12-23 — Unreal : fin de partie, pause à l'entraînement, lancer de Sévère, contrôle AAA H37, H38, H40 (claude/project-thread-kamcbt → claude/project-thread-4xk2a2-cloud, PR brouillon)
+
+- H37 : `StandDown` arrête aussi ce qui est déjà parti. Fantassin : lames et Tempête. Sévère : éclats, Couronne, seconde vague, bûchers, Sceau ; les croissants reviennent en orbite sans toucher (`FBSSevereCrescents::Recall`). À l'image : braises à la place d'une lame ou d'un éclat (`BladeFizzle`, `Fizzle`), flammes annoncées éteintes (`StandDown`).
+- H38 : `UBSMatchHeroRig::ReleaseAttack` relâche aussi le clic d'un héros sans volant (salle d'entraînement).
+- H40 : le clip du relâché part de son début avec un fondu de 0,16 s, la main gauche levée s'abat vers la cible (`presentation.json > charge_pose > release_lead_s, release_blend_s`). Le front de feu naît dans la main, descend et s'ouvre comme les éclats (`vfx.json > severe_charge > launch_blade_*, launch_flame_*`). Écart voulu avec Godot, qui entre dans ce clip bras déjà en croix.
+- Commun : `FBSVfxTongue::Group`, groupe de flammes qu'on éteint ensemble sans leur donner la priorité des alertes ennemies ; la couronne de l'ultime l'utilise aussi.
+- Tests : fin de partie avec lames, Tempête, éclats, Sceau, Couronne, bûcher et écho en cours. Pause : `BSMenuPauseWorldTest.cpp` (`BestSlayer.Menus.World.*`), qui ne tourne QUE sur le PC et appelle la prise de commandes du menu, pas l'ouverture de l'écran.
+- Preuve : `production/qa/evidence/unreal-severe-charge-2026-12-22/` (`geste-lancer.png` : pose simulée dans Godot, dos et profil ; `charge-zoom.png` : aperçu logiciel). PAS une capture Unreal.
+- Relecture par un agent neuf : 7/10. Corrigés ensuite, pas renotés : effets qui restaient, disparitions sèches, geste trop bref de dos, front en retard, bûcher non testé.
+- H39 (touche de manette tenue pendant la pause ou les cartes) : hors de cette PR, la règle vient de la PR 506 (verrou de touche), posée au branchement par le fil d'intégration.
+- ATTEND LE PC : compilation MSVC, les deux tests de pause, victoire en pleine salve, lancer vu en jeu. De dos, les mains passent devant le corps entre 0,1 et 0,3 s : un vrai clip de lancer ferait mieux.
+
+## 2026-12-23 — Unreal : effets AAA, ennemis, reprises du contrôle qualité (claude/project-thread-4xk2a2-cloud, 32a9c4a0)
+- Fusionnées : PR 517 (ennemis) et 493 (effets AAA). `run.sh` 684/684, `check-engine.sh` 348 .cpp, 0 erreur. JAMAIS compilé avec MSVC, rien vu en jeu.
+- C08 : les orbes se renvoient sur tout l'arc du coup, à chaque tick actif (`FBSHeroCombat::OrbSector`). D-36 : la jauge de déséquilibre des boss lit l'étiquette du coup (`Bosses/BSBossHitTag.h`).
+- C46 : un boss qui entre pendant un plan du héros rend la vue au héros. B25 : chaîne du Contremaître accrochée à l'os de la main. B28 : plus de cônes sur la sortie de terre. V25 : la flaque s'étale.
+- B27 en partie : seules les cinq plus grosses pièces de l'Astrarique portent une ombre. Reste à préparer de vraies pièces statiques à l'import.
+- ATTEND LE PC : `Automation RunTests BestSlayer.HeroSequence.World` (nouveau, C46) ; chaîne dans la main pendant toute la mort ; temps d'image à l'éclatement de l'Astrarique. Si MSVC refuse `GetBoneTransform(FName)` (`BSRecyclerShow.cpp`), prendre `GetSocketTransform` ; si `DSP/…` manque, ajouter `SignalProcessing` à `Build.cs`.
+- Ce qui reste à réécrire, dossier par dossier : `unreal/RESTE-A-REECRIRE.md`.
+
+## 2026-12-23 — Unreal : cônes des Tanks et Tempête (E30, E36, E37, C42)
+- Cône du Tank : voile et remplissage en un seul maillage, rampes dessinées d'un tenant, coins jamais relus. Mesuré hors moteur : 0,02 ms à plat, 0,13 ms au bord d'un socle, 0,09 ms devant un bloc (avant : 0,6 à 1,5 ms).
+- Plusieurs Tanks : le prochain coup garde toute sa force, les autres s'effacent, les voiles ne s'additionnent plus (`BSEnemyFx::ShareCones`). Front rouge, moins vif.
+- Tempête et Moulinet du Fantassin : étincelles vers le dehors, plus de gerbe blanche sur la tête.
+- `enemy-fx-preview/preview.sh` se construit de nouveau. Images : `production/qa/evidence/unreal-integration-2026-12-23/`.
+- ATTEND LE PC : temps d'image avec 60 ennemis dont 8 Tanks près d'un îlot ; rouge des cônes sous l'éclairage de l'arène.
+
+## 2026-12-23 — Unreal : mort de l'Astrarique, vraies pièces (B27)
+- `unreal/tools/glb_shatter_pieces.py` découpe les 21 pièces de l'Astrarique dans son GLB (37 285 triangles en tout, au lieu de 21 copies du boss entier). `prepare-models.ps1` la lance (modèle `astrarique_pieces` de `models.json`), `import_models.py` les importe, `BSBossRemains` les charge une par image pendant l'agonie et leur donne le matériau du boss. Sans elles, l'ancienne copie sert de repli.
+- `check_models.py` vérifie que chaque pièce tombe dans sa boîte de `depouilles.json`.
+- ATTEND LE PC : `prepare-models.ps1` puis `import_models.py` (dans `matin.ps1 -Retour`) ; à la mort de l'Astrarique, pièces à leur place au premier instant, pas d'image au-delà de 16,6 ms.

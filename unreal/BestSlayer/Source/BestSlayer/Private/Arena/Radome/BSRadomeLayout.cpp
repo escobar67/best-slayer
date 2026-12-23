@@ -46,6 +46,15 @@ namespace BSRadomeLayoutImpl
 		return V.Num() >= 3 ? FVector(V[0], V[1], V[2]) : FVector(0, 0, 0);
 	}
 
+	/** Triplet facultatif : la valeur par défaut reste si la clé manque. */
+	void RadomeOptVec3(const FBSFlatReader& R, const FString& Key, FVector& Value)
+	{
+		if (R.Raw().ArrayNum(Key) > 0)
+		{
+			Value = RadomeReadVec3(R, Key);
+		}
+	}
+
 	TArray<FVector2D> RadomeReadPoints(const FBSFlatReader& R, const FString& Key, TArray<FString>& Errors, const FString& File)
 	{
 		TArray<FVector2D> Out;
@@ -153,6 +162,23 @@ namespace BSRadomeLayoutImpl
 		L.VolFogLength = R.Opt(K(TEXT("vol_fog_length")), L.VolFogLength);
 		L.SunFogEnergy = R.Opt(K(TEXT("sun_fog_energy")), L.SunFogEnergy);
 		RadomeReadColor(J, File, K(TEXT("vol_fog_albedo")), L.VolFogAlbedo, Errors);
+
+		const FString Atmosphere = K(TEXT("atmosphere"));
+		for (int32 i = 0; i < J.ArrayNum(Atmosphere); ++i)
+		{
+			const FString S = FBSFlatJson::Key(Atmosphere, i);
+			auto Field = [&S](const TCHAR* Name) { return FBSFlatJson::Key(S, FString(Name)); };
+			FBSRadomeMotes& M = L.Atmosphere.AddDefaulted_GetRef();
+			M.Name = J.TextOr(Field(TEXT("node")), TEXT("Particules"));
+			M.Amount = R.OptInt(Field(TEXT("amount")), M.Amount);
+			M.Lifetime = R.Opt(Field(TEXT("lifetime")), M.Lifetime);
+			// facultatifs, comme dans arena_atmosphere.gd : un décor incomplet ne doit pas vider l'arène
+			RadomeOptVec3(R, Field(TEXT("center")), M.Center);
+			RadomeOptVec3(R, Field(TEXT("extents")), M.Extents);
+			RadomeOptVec3(R, Field(TEXT("drift")), M.Drift);
+			M.SpreadDeg = R.Opt(Field(TEXT("spread")), M.SpreadDeg);
+			M.Turbulence = R.Opt(Field(TEXT("turbulence")), M.Turbulence);
+		}
 
 		// étalonnage : `grade_profile_<heure>`, sinon `grade_profile`
 		const FString DayProfile = J.TextOr(TEXT("grade_profile"), TEXT("day"));
@@ -488,6 +514,7 @@ FBSRadomeCalibration FBSRadomeCalibration::Parse(const FBSFlatJson& Json)
 	C.VolumetricExtinctionScale = Json.NumberOr(TEXT("volumetric_extinction_scale"), C.VolumetricExtinctionScale);
 	C.BloomScale = Json.NumberOr(TEXT("bloom_scale"), C.BloomScale);
 	C.VignetteIntensity = Json.NumberOr(TEXT("vignette_intensity"), C.VignetteIntensity);
+	C.DustAmountScale = Json.NumberOr(TEXT("dust_amount_scale"), C.DustAmountScale);
 	C.ModuleMeshYawDeg = Json.NumberOr(TEXT("module_mesh_yaw_deg"), C.ModuleMeshYawDeg);
 	return C;
 }

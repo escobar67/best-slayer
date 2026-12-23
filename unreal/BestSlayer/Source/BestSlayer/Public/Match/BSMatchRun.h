@@ -97,6 +97,10 @@ struct BESTSLAYER_API FBSMatchBossOrder
 	bool bFinal = false;
 	/** PV voulus (créneau de mi-parcours) ; 0 : PV propres du boss. */
 	float Health = 0.f;
+	/** Multiplie ses PV, ceux du créneau comme les siens (mutateur Double Boss). */
+	float HealthMult = 1.f;
+	/** Jumeau d'un combat à plusieurs boss : sans entrée par la porte ni carte-titre. */
+	bool bTwin = false;
 	float DamageMult = 1.f;
 	/** Point au sol (repère Godot, m), si le boss n'arrive pas par une porte. */
 	FVector2D At = FVector2D(0.0, 0.0);
@@ -119,6 +123,10 @@ public:
 	/** Lance une partie ; faux (erreurs nommées) si une donnée manque : la partie ne démarre pas à moitié réglée. */
 	bool Begin(const FBSMatchFiles& Files, const FBSMatchChoice& InChoice, IBSMatchHost& InHost, TArray<FString>& OutErrors);
 	bool IsStarted() const { return Host != nullptr; }
+	/** Mutateur Double Boss (`mutators.json > hooks`) : boss par combat, et part des PV de chacun. À poser après Begin. */
+	void SetBossRules(int32 Count, float HealthMult);
+	/** Boss encore debout dans le combat en cours. */
+	int32 GetBossesUp() const { return BossesUp; }
 
 	/** Avance d'un pas de 1/60 s. */
 	void Tick(const FBSMatchWorldInput& World);
@@ -128,9 +136,12 @@ public:
 	void NoteHeroHurt(int32 Slot, int32 Damage, bool bSoft) { State.NoteHeroHurt(Slot, Damage, bSoft); }
 	void NoteDamageDealt(int32 Slot, int32 Damage) { State.NoteDamageDealt(Slot, Damage); }
 	void NoteEnemyKilled(int32 Slot) { State.NoteKill(Slot); }
-	/** Le boss lancé est vaincu : victoire (final), ou butin, offre épique à chaque héros, puis pause. */
+	/**
+	 * Un boss est vaincu. Le dernier debout : victoire (final), ou butin, offre épique à chaque héros, puis pause. S'il en
+	 * reste (Double Boss), une simple élimination et le combat continue.
+	 */
 	void NoteBossKilled(int32 Slot);
-	/** Le boss demandé n'existe pas : défaite « boss_missing » (final) ; à mi-parcours, la partie continue. */
+	/** Le boss demandé n'existe pas : défaite « boss_missing » (final) ; à mi-parcours, la partie continue. Sans effet s'il en reste un autre. */
 	void NoteBossMissing();
 	void NoteBossPhase() { State.LockRevives(); }
 	/** Renfort demandé par le boss, placé et annoncé par les vagues. */
@@ -213,6 +224,9 @@ private:
 	TArray<FString> UsedMidBosses;
 	FString FinalBoss;
 	bool bFinalBossUp = false;
+	int32 BossCount = 1;
+	float BossHealthMult = 1.f;
+	int32 BossesUp = 0;
 	bool bFinished = false;
 
 	/** Dernier relevé : sert aux interactions entre deux pas. */

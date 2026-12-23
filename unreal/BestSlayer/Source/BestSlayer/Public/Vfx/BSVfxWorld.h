@@ -5,6 +5,7 @@
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
+#include "Vfx/BSDemainFx.h"
 #include "Vfx/BSVfxConfig.h"
 #include "Vfx/BSVfxFeedback.h"
 #include "BSVfxWorld.generated.h"
@@ -52,8 +53,12 @@ public:
 	const FBSVfxConfig& GetConfig() const { return Config; }
 
 	// --- Mise en scène (Presentation/) ---
-	/** Joue une recette à At : Emit reçoit la simulation et ses réglages. Priorité d'un effet de boss. */
-	void Play(const FVector& At, float DurationS, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit);
+	/** Compte un effet dessiné ailleurs (coups d'ABSCombatFx et ABSMatchFx) dans la charge de l'image ; rend sa densité (0 : à taire). */
+	static float Count(const UObject* Context, int32 Priority, float DurationS);
+	/** Joue une recette à At : Emit reçoit la simulation et ses réglages. Priority : 1 vital (défaut, jamais réduit) … 4 ambiance. */
+	void Play(const FVector& At, float DurationS, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit, int32 Priority = 1);
+	/** Nourrit un effet continu (laser, flaques, crachats en vol) ; à appeler à chaque image, avant le tick de cet acteur. */
+	void Sustain(float GroundZ, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Feed);
 	/** Décor de lumière redessiné à chaque image (Faille, fond de forge) dans les couches Glow et Dust. Draw vide : retiré. */
 	using FOverlay = TFunction<void(const FVector& /*Camera*/, FBSVfxMesh& /*Glow*/, FBSVfxMesh& /*Dust*/)>;
 	void SetOverlay(FName Key, FOverlay Draw);
@@ -61,6 +66,8 @@ public:
 
 	// --- Boss : à appeler à côté des événements BP_* du même nom (positions et longueurs en cm) ---
 	static void BossImpact(const ABSBossBase* Boss, FName Feel, const FVector& Center, float RadiusCm);
+	/** Ressenti d'un choc de boss sans disque (`boss_impact_fx.gd > _feel`) : son, secousse et recul du héros. */
+	static void BossFeel(const ABSBossBase* Boss, FName Feel, const FVector& At);
 	static void Shockwave(const ABSBossBase* Boss, int32 WaveId, const FVector& Center, float R0Cm, float R1Cm, float DurS, float WidthCm, float CrestCm);
 	static void ShockwaveEnd(const ABSBossBase* Boss, int32 WaveId);
 	static void Furnace(const ABSBossBase* Boss, const TArray<FVector>& LaneDirs, float StartCm, float LengthCm, float WidthCm, float FlowS);
@@ -88,6 +95,9 @@ public:
 	 */
 	FBSOnFeltShake OnFeltShake;
 
+	/** Ce corps est-il le héros dont les effets sont montrés ici ? */
+	bool Follows(const AActor* Body) const;
+
 	const FBSVfxSim& GetSim() const { return Sim; }
 	/** Vrai quand les flammes se dessinent ; faux si leur matériau manque : les formes provisoires doivent alors rester. */
 	bool ShowsFire() const { return bFireShown; }
@@ -100,6 +110,8 @@ private:
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> GlowMesh;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> DustMesh;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> SolidMesh;
+	/** Marques d'Emprise : lues à travers les corps, comme dans Godot (`no_depth_test`). */
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> MarkMesh;
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps;
 	UPROPERTY() TArray<TObjectPtr<UDecalComponent>> CraterDecals;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> CraterMaterials;
@@ -119,12 +131,12 @@ private:
 	FBSVfxSim Sim;
 	FBSVfxReadability Readability;
 	FBSVfxFlashGate FlashGate;
-	FBSVfxMesh GlowBuffer, DustBuffer, SolidBuffer;
+	FBSVfxMesh GlowBuffer, DustBuffer, SolidBuffer, MarkBuffer;
 	TArray<FOrb> Orbs;
 	TMap<FName, FOverlay> Overlays;
 	/** Id du cratère montré par chaque décalque (0 = libre). */
 	TArray<int32> CraterIds;
-	int32 GlowTier = 0, DustTier = 0, SolidTier = 0;
+	int32 GlowTier = 0, DustTier = 0, SolidTier = 0, MarkTier = 0;
 	int32 NextOrbKey = 100000;
 	int32 FurnaceLanes = 0;
 	/** Prochains instants (temps du jeu) des battements de charge, braises de lame et suintement d'Emprise. */
@@ -140,16 +152,31 @@ private:
 	float SevereBeatS = 0.f;
 	/** Temps depuis la pleine charge ; négatif avant. */
 	float SevereFullS = -1.f;
+	/** Dernier Éventail : main et point de départ de ses projectiles. */
+	FVector FanHand = FVector::ZeroVector;
+	FVector FanFrom = FVector::ZeroVector;
+	/** Os de la main qui porte la charge (presentation.json) ; lu une fois. */
+	mutable FName SevereHandBone;
+	/** Brèche : temps depuis que sa charge est prête, puis pleine (sursaut du bord des remparts). */
+	float BrecheEdgeS = 0.f;
+	/** Part du sursaut permise par le quota de flashs. */
+	float BrecheEdgeFlash = 1.f;
 
 	TWeakObjectPtr<APawn> HeroPawn;
 	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;
 	TWeakObjectPtr<UBSSevereKitComponent> Severe;
 	TWeakObjectPtr<UBSDemain9KitComponent> Demain;
+	FBSDemainFx DemainFx;
 	TWeakObjectPtr<UBSBrecheComponent> Breche;
 	FDelegateHandle SpawnHandle, FantassinHandle, FantassinKitHandle, BrecheHandle, EliteZoneHandle;
 
 	void BindHero();
 	void UnbindHero();
+	/** Écoute les arrivées, morts et relèves du héros. */
+	void BindStaging();
+	void OnHeroStage(const struct FBSHeroStageFx& Fx);
+	TWeakObjectPtr<class UBSHeroEntranceComponent> Staging;
+	FDelegateHandle StagingHandle;
 	void WatchSpawn(AActor* Spawned);
 	void OnFantassin(const FBSCombatEventData& Event);
 	/** Lame boomerang, Emprise et ultime du Fantassin. */
@@ -157,11 +184,18 @@ private:
 	void OnBreche(const FBSBrecheEventInfo& Event);
 	UFUNCTION() void OnSevere(const FBSSevereEventInfo& Event);
 	UFUNCTION() void OnDemain(const FBSDemain9EventInfo& Event);
+	UFUNCTION() void OnDemainHit(const FBSDemain9HitInfo& Hit);
 
 	/** Prépare la simulation pour un effet : sol, densité (budget de lisibilité, distance). Faux = ne rien montrer. */
 	bool Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS);
 	void Felt(const FVector& At, float Trauma, float KickM);
 	FVector FloorUnder(const FVector& At) const;
+	/** Garde et pointe de l'épée du Fantassin (cm, monde). */
+	void SwordLine(FVector& OutGuard, FVector& OutTip) const;
+	/** Place libre (cm) de From vers Along avant un mur. */
+	float ClearAhead(const FVector& From, const FVector& Along) const;
+	/** Rayon frappé par la percée ou l'Élan (cm), lu dans le kit. */
+	float DemainRadius(bool bCharge) const;
 	FVector HeroFeet() const;
 	FVector HeroFacing() const;
 	/** Main de Sévère qui charge l'Éventail, sur le corps en lévitation. */

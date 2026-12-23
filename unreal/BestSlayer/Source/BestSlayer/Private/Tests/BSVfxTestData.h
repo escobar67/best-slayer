@@ -32,6 +32,7 @@ namespace BSVfxTestData
 		return true;
 	}
 	inline bool LoadVfx(FBSFlatJson& Out) { return Load(TEXT("vfx.json"), Out); }
+	inline bool LoadRemains(FBSFlatJson& Out) { return Load(TEXT("depouilles.json"), Out); }
 #else
 	inline bool Load(const TCHAR* Relative, FBSFlatJson& Out)
 	{
@@ -42,6 +43,11 @@ namespace BSVfxTestData
 	{
 		TArray<FString> Errors;
 		return BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/vfx.json"), Out, Errors);
+	}
+	inline bool LoadRemains(FBSFlatJson& Out)
+	{
+		TArray<FString> Errors;
+		return BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/depouilles.json"), Out, Errors);
 	}
 #endif
 

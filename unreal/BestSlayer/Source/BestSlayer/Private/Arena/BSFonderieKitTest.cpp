@@ -206,7 +206,7 @@ BS_TEST(FBSFonderieKitMachinesTest, "BestSlayer.Arena.Fonderie.MachinesAndDoor")
 	for (const FBSFonderiePlacement& P : Kit.Placements)
 	{
 		const FString Module(P.Module);
-		const bool bFrame = Module.StartsWith(TEXT("travee")) || Module.StartsWith(TEXT("fond"));
+		const bool bFrame = Module == TEXT("seuil") || Module.StartsWith(TEXT("travee")) || Module.StartsWith(TEXT("fond"));
 		if (!bFrame && BSFonderieKitTest::Flat(P.Location, Sill) < 250.0)
 		{
 			BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("%s encombre la porte du boss"), *Module), false);
@@ -247,7 +247,7 @@ BS_TEST(FBSFonderieKitLightsTest, "BestSlayer.Arena.Fonderie.EveryLampHasALight"
 	BS_EQ("une lampe par machine", Lit + Dead, Machines);
 	BS_EQ("une lumière par lampe allumée, aucune pour un tube mort", Count[static_cast<int32>(EBSFonderieLight::Alcove)], Lit);
 	BS_TRUE("quelques travées mortes, la plupart éclairées", Dead >= 3 && Dead * 2 < Lit);
-	BS_EQ("un appoint par machine", Count[static_cast<int32>(EBSFonderieLight::BayFill)], Machines);
+	BS_EQ("un appoint par machine, deux dans une travée morte", Count[static_cast<int32>(EBSFonderieLight::BayFill)], Machines + Dead);
 	BS_EQ("une lueur de haut-fourneau", Count[static_cast<int32>(EBSFonderieLight::Focal)], 1);
 	BS_EQ("une lueur de porte", Count[static_cast<int32>(EBSFonderieLight::Door)], 1);
 	BS_TRUE("bande à l'ombre des murs éclairée", Count[static_cast<int32>(EBSFonderieLight::CourtFill)] >= 3);

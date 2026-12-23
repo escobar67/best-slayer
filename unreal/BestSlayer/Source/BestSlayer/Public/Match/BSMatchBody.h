@@ -2,6 +2,7 @@
 
 #include "Components/ActorComponent.h"
 #include "CoreMinimal.h"
+#include "Vfx/BSAaaZone.h"
 #include "BSMatchBody.generated.h"
 
 class USceneComponent;
@@ -27,6 +28,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Présentation") FName BodyId;
 	/** Boss de mi-parcours : PV voulus par la partie, lus par le boss à son apparition ; 0 = PV propres. */
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Partie") float WantedHealth = 0.f;
+	/** Part des PV (mutateur Double Boss), sur ceux de la partie comme sur les siens. */
+	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Partie") float HealthMult = 1.f;
 
 	/** Le corps vole en éclats : la silhouette disparaît d'un coup au lieu de tomber. */
 	void Vanish();
@@ -87,8 +90,9 @@ private:
 		float FlightFrom = -1.f;
 		bool bSeen = false;
 	};
-	FMark& MarkOf(int32 Key, float Shape);
-	void Place(FMark& Mark, const FVector& Center, float YawDeg, const FVector& Extent, const FLinearColor& Color, float Progress);
+	FMark& MarkOf(int32 Key);
+	/** Décalque de la zone et, si elle va frapper, son rideau de lumière. */
+	void Place(FMark& Mark, FBSAaaZoneMark Zone);
 
 	TArray<FMark> Marks;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ZoneMaterial;

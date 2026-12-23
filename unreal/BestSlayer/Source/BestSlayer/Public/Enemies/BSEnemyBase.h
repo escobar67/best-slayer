@@ -4,13 +4,17 @@
 #include "CoreMinimal.h"
 #include "Data/BSGameDataTypes.h"
 #include "Enemies/BSEnemyBrains.h"
+#include "Enemies/BSEnemyFx.h"
 #include "Enemies/BSEnemyRules.h"
 #include "GameFramework/Character.h"
 #include "BSEnemyBase.generated.h"
 
+class UDamageType;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
+struct FBSEnemyCue;
 struct FBSEnemyHitPacket;
+struct FBSVfxMesh;
 
 /** Hasard des cerveaux branché sur le flux d'IA d'un ennemi (graine posée par les vagues : parties rejouables). */
 class FBSStreamDice final : public IBSEnemyDice
@@ -42,7 +46,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSEnemyDied, ABSEnemyBase*, Enemy,
 /**
  * Base des ennemis de la partie courte (GDD IA ennemie ; repris de enemy_base.gd).
  * L'IA avance à pas fixes de 1/60 s (comme le jeu Godot) : mêmes durées en ticks, résultat indépendant des images/s.
- * Chaque type (Faucheur, Tireur, Tank, Pétard) décide dans un cerveau en logique pure (BSEnemyBrains.h, testé dans
+ * Chaque type décide dans un cerveau en logique pure (BSEnemyBrains.h, BSEnemySpecialBrains.h, testés dans
  * le cloud) ; l'acteur le fait tourner (RunBrain) et joue ses actions (PerformAction : bond, cône, explosion, tir).
  * Les valeurs viennent de enemies.json (UBSGameDataSubsystem) ; les unités du JSON (m, m/s) sont converties en cm.
  * Présentation (animations, VFX, sons) : événements OnPhaseChanged / BP_OnTelegraph, branchés dans les Blueprints.
@@ -57,7 +61,7 @@ public:
 
 	/** Coup du héros (combat du Fantassin) : F1 avec l'armure de enemies.json, puis ApplyResolvedHit. */
 	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
-	virtual bool CanReceiveHeroHit() const override { return !IsDead() && Phase != EBSEnemyPhase::Spawn; }
+	virtual bool CanReceiveHeroHit() const override { return !IsDead() && Phase != EBSEnemyPhase::Spawn && !IsInvulnerableNow(); }
 
 	/** Prépare une attaque (télégraphe en cours) : `enemy_base.gd > is_winding_up` (Contre-temps de Demain-9). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi")
@@ -66,7 +70,7 @@ public:
 	/**
 	 * Interrompt la préparation sans condition de recul (`enemy_base.gd > interrupt_windup`, Contre-temps de Demain-9) :
 	 * passe en récupération et joue On Interrupted. Faux si l'ennemi ne préparait rien, porte l'étiquette « Boss » ou
-	 * prépare une attaque non interruptible (mèche du Pétard). Pas d'Élite dans la partie courte. Source : le héros.
+	 * prépare une attaque non interruptible (mèche du Pétard, Élites). Source : le héros.
 	 */
 	bool InterruptWindup(AActor* Source);
 
@@ -110,6 +114,9 @@ public:
 	float HealthScale = 1.f;
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Ennemi")
 	float DamageScale = 1.f;
+	/** Mutateur « Cadence Folle » (mutator_set.gd > apply_to_enemy) : récupération et intervalle de tir × cette valeur. Posé avant BeginPlay. */
+	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Ennemi")
+	float AttackCooldownScale = 1.f;
 
 	UPROPERTY(BlueprintAssignable) FBSEnemyPhaseChanged OnPhaseChanged;
 	UPROPERTY(BlueprintAssignable) FBSEnemyDied OnDied;
@@ -121,6 +128,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetHealth() const { return Health; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetMaxHealth() const { return MaxHealth; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsDead() const { return Phase == EBSEnemyPhase::Dead; }
+
+	/** Corps affiché, lu à chaque image par UBSEnemyBody, même après la mort : hauteur ajoutée au maillage (cm). Sans effet sur les règles. */
+	virtual float StepBodyLift(float Dt) { return 0.f; }
+	/** Haut du modèle au-dessus des pieds, à l'échelle 1 (cm) ; 0 : le corps de collision suffit (étiquette de l'Élite). */
+	virtual float GetModelTopCm() const { return 0.f; }
+	/** Clip à lancer maintenant, vide si rien ne change ; bOutLoop : en boucle ; bOutHold : l'animateur commun ne choisit plus les clips. Vivant seulement. */
+	virtual FString StepBodyClip(bool bFinished, bool& bOutHold, bool& bOutLoop) { return FString(); }
 	/** Avancement du télégraphe en cours (0..1), pour l'animation et les VFX. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetTelegraphAmount() const { return TelegraphAmount; }
 	/** Durée tirée de la préparation en cours (s). */
@@ -139,6 +153,35 @@ public:
 	/** Faux quand un étourdissement ne doit pas couper l'ennemi (mèche allumée du Pétard : petard.gd > can_wall_stun). */
 	virtual bool CanBeStunned() const { return true; }
 
+	/** Hors d'atteinte à cet instant (Fissureur sous terre) : ni coup, ni explosion, ni soin. */
+	virtual bool IsInvulnerableNow() const { return false; }
+
+	/** Vole au-dessus de la mêlée (Volant) : il ne pousse que ses semblables et la horde passe dessous. */
+	virtual bool IsFlying() const { return false; }
+
+	/** Porte un UBSEliteComponent promu (étourdissement au mur plus court, soins réduits). */
+	bool IsElite() const;
+
+	/** Soin d'un allié (Soigneur), borné aux PV manquants ; renvoie les PV rendus. */
+	float ReceiveHeal(float Amount);
+	/** PV déjà rendus par des Soigneurs (plafond heal_cap_fraction). */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetHealedTotal() const { return HealedTotal; }
+
+	/**
+	 * Origine de l'arène (cm, au niveau du sol), posée avant BeginPlay par les vagues : hauteur sous laquelle l'ennemi est
+	 * perdu, et centre où il rentre sans héros. Sans elle : l'origine du monde, au sol où l'ennemi apparaît.
+	 */
+	void SetArena(const FVector& Origin);
+
+	/** Pieds de l'ennemi (cm). */
+	FVector GetFeet() const;
+
+	/** Tombé sous le monde : il meurt au lieu d'être effacé en silence, sinon la vague l'attendrait toujours. */
+	virtual void FellOutOfWorld(const UDamageType& DmgType) override;
+
+	/** Le déplacement bute sur quelque chose : contact gardé pour le pas d'IA suivant. */
+	virtual void MoveBlockedBy(const FHitResult& Impact) override;
+
 	/** Pas d'IA fixe (1/60 s) ; public pour les tests. */
 	void StepAI(float Dt);
 
@@ -146,6 +189,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	/**
 	 * Fait tourner le cerveau du type pour ce pas : perception → Step → orientation, télégraphe, phases, action.
@@ -167,6 +211,31 @@ protected:
 
 	/** Décision du type pour ce pas : renvoie la vitesse voulue (cm/s, au sol). */
 	virtual FVector Think(float Dt) { return FVector::ZeroVector; }
+
+	/** Sans héros à viser (enemy_base.gd > _no_target) : la préparation s'annule, l'attaque finit, puis il rentre au centre. */
+	virtual FVector NoTarget(float Dt);
+
+	/** Complète la perception du cerveau (positions, alliés, contacts) pour les types qui en ont besoin. */
+	virtual void FillSense(FBSEnemySense& Sense) {}
+
+	/** Vitesse verticale voulue (cm/s) ; 0 pour qui marche. */
+	virtual float VerticalSpeedCm() const { return 0.f; }
+
+	/** Fin de chaque pas d'IA d'un ennemi vivant : ce qui vit à côté du cerveau (fissures ouvertes du Fissureur). */
+	virtual void OnStep(float Dt) {}
+
+	/** Héros à portée de Center (corps qui touche la sphère de RadiusCm) ; ni ennemis, ni boss. */
+	TArray<AActor*> HeroesNear(const FVector& Center, float RadiusCm) const;
+
+	/**
+	 * Annonce dessinée dans le monde (cône, fissures, filaments, ligne de piqué) : DrawOmen est appelé à chaque image entre
+	 * ShowOmen et HideOmen, dans les couches d'ABSVfxWorld. Sans effet sur les règles ; rien sans ABSVfxWorld.
+	 */
+	void ShowOmen();
+	/** Hauteur du décor sous un point d'une annonce, autour de ses pieds (rampe, estrade, contrebas). */
+	FBSFloorPatch::FProbe FloorProbe() const;
+	void HideOmen();
+	virtual void DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const {}
 
 	/** Multiplicateur des dégâts reçus (bouclier du Tank). */
 	virtual float IncomingMultiplier(const FVector& From, bool bArea) const { return 1.f; }
@@ -236,7 +305,10 @@ protected:
 	void BP_OnInterrupted();
 
 	/** Coup ennemi → héros (applique au héros s'il implémente IBSHeroDamageable). */
-	float HitHero(AActor* Hero, float Damage, float KnockbackMS, const FVector& From, bool bArea);
+	float HitHero(AActor* Hero, float Damage, float KnockbackMS, const FVector& From, bool bArea, bool bSoft = false, FName Tag = NAME_None);
+
+	/** Annonce un moment de cet ennemi à la présentation (BSEnemyCues). */
+	void SendCue(FBSEnemyCue Cue);
 
 	FBSEnemyData Data;
 	FBSEnemyAIData AI;
@@ -261,8 +333,36 @@ protected:
 	/** Préparation en cours (s), posée par BP_OnWindupStart. */
 	float WindupDuration = 0.f;
 	FRandomStream Rng;
+	/** Origine de l'arène (SetArena), et centre où les ennemis rentrent sans héros (enemies.json > ai > arena_center). */
+	FVector ArenaOrigin = FVector::ZeroVector;
+	FVector ArenaCentre() const;
+	/** A touché le sol ou le décor depuis le pas précédent. */
+	bool bTouchedDecor = false;
 
 private:
+	/** Contact avec le décor pendant le déplacement. */
+	struct FContact
+	{
+		FVector At = FVector::ZeroVector;
+		FVector Normal = FVector::ZeroVector;
+		/** Vitesse du recul dans la surface à cet instant (m/s). */
+		float Speed = 0.f;
+	};
+	TArray<FContact> Contacts;
+	FBSSkirt Skirt;
+	bool bSlamArmed = false;
+	bool bArenaSet = false;
+	bool bOmenShown = false;
+	FName OmenKey() const;
+	float BelowArenaTime = 0.f;
+	float HealedTotal = 0.f;
+
+	void CheckWallSlam();
+	FVector SkirtObstacles(const FVector& Desired);
+	/** Sommet de l'obstacle derrière le contact, au-dessus des pieds (cm) ; négatif : rien, ou plus haut que LimitCm. */
+	float ObstacleTop(const FContact& Contact, float LimitCm) const;
+	void CheckOutOfArena(float Dt);
+
 	void AcquireTarget();
 	FVector Separation() const;
 	void ApplyDesiredVelocity(const FVector& Desired, float Dt);

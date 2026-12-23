@@ -11,7 +11,14 @@ struct BESTSLAYER_API FBSRosterClipTable
 	/** « combo » y devient attack_1 à attack_3 ; une pièce vide n'y est pas. */
 	TMap<FString, FString> Clips;
 	TMap<FString, float> Holds;
+	/** Relâché de la charge : temps du clip joué avant son impact (s) ; négatif = poses > kit > lead_s. */
+	float ReleaseLeadS = -1.f;
+	/** Fondu vers ce clip (s) ; négatif = celui des autres coups. */
+	float ReleaseBlendS = -1.f;
 	float RunSpeedRefMS = 6.5f;
+	/** Clip joué bras gauche et droit échangés (vide : aucun), et os de la main qui porte la charge. */
+	FString MirrorArmsClip;
+	FString ChargeHand;
 };
 
 /** Un modèle de la scène jouable (`Data/presentation.json > models > <id>`). */
@@ -33,6 +40,10 @@ struct BESTSLAYER_API FBSModelEntry
 	TMap<FString, FString> ClipAlias;
 	/** Héros du roster seulement (vide pour le Fantassin, qui a `hero_clips` à la racine). */
 	FBSRosterClipTable Roster;
+	/** Arme tenue : fin du nom de l'os de la main, garde et pointe dans son repère (m, axes d'Unreal). Vide : pas d'arme. */
+	FString WeaponBone;
+	FVector WeaponGuardM = FVector(0, 0, 0);
+	FVector WeaponTipM = FVector(0, 0, 0);
 	/** Accessoires du modèle : rôle → id dans models. */
 	TMap<FString, FName> Props;
 	/** Accessoire fixe : noms de ses pièces (un StaticMesh chacune). */

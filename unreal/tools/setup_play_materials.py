@@ -4,9 +4,11 @@
   UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/setup_play_materials.py"
 
 Crée sous /Game/BestSlayer/Materials/Play/ (chemins lus par Data/presentation.json et BSPlayActors.cpp) :
-  - M_DangerZone : décalque des zones de danger du boss (UBSDangerZoneDecals). Bord organique cassé par plaques,
-    jamais un cercle ou un anneau net (règle « sol sans cercles », 2026-12-10) ; remplissage du centre vers le bord
-    avec Progress ; liseré lumineux. Paramètres : Color, Progress, Seed, Shape (0 disque, 1 couloir, 2 couronne), Inner.
+  - M_DangerZone : décalque de toutes les zones de danger (posé par BSAaaZoneDecal::Apply). Bord organique cassé par
+    plaques, jamais un cercle ou un anneau net (règle « sol sans cercles », 2026-12-10) : il ondule de 30 cm au plus
+    vers l'extérieur de la zone qui frappe, jamais en deçà. Tailles en mètres : Size (demi-longueur, demi-largeur, rayon
+    intérieur), Pad ; Shape (0 disque, 1 couloir, 2 couronne), Pattern (0 braise, 1 acide, 2 énergie), Progress, Pulse
+    (battement final), Release (0 vivante, 1 consumée), Flash, Seed, Color, Glow.
   - M_TelegraphOverlay : surbrillance par-dessus le modèle pendant les préparations des ennemis et du boss
     (ABSEnemyBase / ABSBossBase > TelegraphOverlay ; paramètres Color, Intensity), plus forte sur les contours.
   - M_CombatFx : effets de coup (ABSCombatFx ; paramètre Gain, couleur et opacité par sommet).
@@ -90,63 +92,191 @@ def finish(mat):
 F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
 F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
 
-# Forme commune des zones (HLSL) : p dans [-1, 1]², bord cassé par plaques (bruit de valeur + secteurs angulaires
-# décalés), couronne optionnelle, remplissage depuis le centre. Renvoie (dedans, liseré, rempli).
+# Forme commune des zones (HLSL), en mètres : bord ondulé vers l'extérieur et cassé par plaques, remplissage par plaques
+# (disque, couronne) ou front qui court (couloir), matière selon Pattern, combustion finale selon Release.
 ZONE_SHAPE = r"""
-float2 p = UV * 2.0 - 1.0;
-float s = Seed * 97.0;
-float2 q = p * 3.2 + s;
-float2 i = floor(q);
-float2 f = frac(q);
-float2 u = f * f * (3.0 - 2.0 * f);
-float a = frac(sin(dot(i, float2(12.9898, 78.233))) * 43758.5453);
-float b = frac(sin(dot(i + float2(1, 0), float2(12.9898, 78.233))) * 43758.5453);
-float c = frac(sin(dot(i + float2(0, 1), float2(12.9898, 78.233))) * 43758.5453);
-float d = frac(sin(dot(i + float2(1, 1), float2(12.9898, 78.233))) * 43758.5453);
-float n = lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
-float dist = (Shape > 0.5 && Shape < 1.5) ? max(abs(p.x) * 0.92, abs(p.y)) : length(p);
-float edge = 1.0 - 0.10 * n;
-float outer = 1.0 - smoothstep(edge - 0.035, edge, dist);
-float inner = 1.0;
+struct FZoneNoise
+{
+    float Hash(float2 p) { return frac(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); }
+    float Value(float2 p)
+    {
+        float2 i = floor(p);
+        float2 f = p - i;
+        float2 u = f * f * (3.0 - 2.0 * f);
+        return lerp(lerp(Hash(i), Hash(i + float2(1, 0)), u.x), lerp(Hash(i + float2(0, 1)), Hash(i + float2(1, 1)), u.x), u.y);
+    }
+    float Fbm(float2 p) { return 0.62 * Value(p) + 0.38 * Value(p * 2.3 + float2(5.1, 1.7)); }
+    // Distance au centre de bulle le plus proche (cellules de Voronoi)
+    float Cell(float2 p)
+    {
+        float2 i = floor(p);
+        float best = 9.0;
+        for (int y = -1; y <= 1; ++y)
+        {
+            for (int x = -1; x <= 1; ++x)
+            {
+                float2 c = i + float2(x, y);
+                float2 d = c + float2(0.15 + 0.7 * Hash(c), 0.15 + 0.7 * Hash(c + float2(7.3, 2.1))) - p;
+                best = min(best, length(d));
+            }
+        }
+        return best;
+    }
+    // Écart entre les deux centres les plus proches : 0 sur une fissure, grand au milieu d'une plaque
+    float Crack(float2 p)
+    {
+        float2 i = floor(p);
+        float a = 9.0;
+        float b = 9.0;
+        for (int y = -1; y <= 1; ++y)
+        {
+            for (int x = -1; x <= 1; ++x)
+            {
+                float2 c = i + float2(x, y);
+                float d = length(c + float2(0.1 + 0.8 * Hash(c), 0.1 + 0.8 * Hash(c + float2(7.3, 2.1))) - p);
+                b = min(b, max(a, d));
+                a = min(a, d);
+            }
+        }
+        return b - a;
+    }
+};
+FZoneNoise N;
+// Mètres : x le long de la zone, y en travers. Size = demi-longueur, demi-largeur, rayon intérieur
+float2 p = float2((UV.x * 2.0 - 1.0) * (Size.x + Pad), (UV.y * 2.0 - 1.0) * (Size.y + Pad));
+float2 s = float2(Seed * 97.0, Seed * 41.0);
+float corridor = (Shape > 0.5 && Shape < 1.5) ? 1.0 : 0.0;
+float r = length(p);
+// Le bord ondule vers l'extérieur seulement : aucun trait de lumière en deçà de la limite qui frappe
+float wob = 0.05 + 0.10 * smoothstep(0.22, 0.78, N.Fbm(p * 1.15 + s + float2(T * 0.22, -T * 0.17)));
+float d = corridor > 0.5 ? max(abs(p.x) - Size.x, abs(p.y) - Size.y) : r - Size.x;
+float edge = wob - d;
 if (Shape > 1.5)
 {
-    float ie = Inner * (1.0 + 0.08 * n);
-    inner = smoothstep(ie - 0.035, ie, dist);
+    edge = min(edge, r - Size.z + wob);
 }
-float inside = outer * inner;
-float rim = inside * (1.0 - smoothstep(0.0, 0.07, edge - dist));
-float front = Progress * (1.0 + 0.08 * (n - 0.5));
-float reach = dist / max(edge, 0.01);
-float fill = inside * (1.0 - smoothstep(front - 0.05, front, reach));
-// Liseré qui avance avec le remplissage : il dit QUAND le coup tombe, sans noyer le sol sous un aplat
-float edgeFront = inside * step(0.01, Progress) * smoothstep(front - 0.07, front - 0.02, reach) * (1.0 - smoothstep(front - 0.02, front, reach));
+// Échancrures : sur un tiers du tour, la matière recule et le bord se fond ; ailleurs, la limite exacte est vive
+float notch = smoothstep(0.47, 0.60, N.Fbm(p * 0.75 + s * 2.9));
+float inside = smoothstep(0.0, lerp(0.05, 0.42, notch), edge);
+// Plaques qui allument et éteignent le bord : jamais un cercle tracé
+float crackle = smoothstep(0.53, 0.68, N.Fbm(p * 0.8 + s * 1.7 + float2(-T * 0.10, T * 0.13)));
+crackle *= 1.0 - 0.85 * notch;
+float torn = N.Fbm(p * 4.3 + s * 0.7 + float2(T * 0.3, 0.0));
+float rim = inside * (1.0 - smoothstep(0.02, 0.05 + 0.16 * torn, edge)) * crackle;
+float halo = inside * (1.0 - smoothstep(0.0, 0.7, edge)) * (0.06 + 0.94 * crackle) * (0.4 + 0.9 * torn) * (1.0 - 0.7 * notch);
+// Le bord de la matière est rongé : elle prend dès la limite ici, 60 cm plus loin là. Aucune découpe nette au compas
+float gnaw = smoothstep(0.0, 1.0, (edge - 0.75 * smoothstep(0.35, 0.65, torn) - 0.8 * notch * smoothstep(0.25, 0.6, torn)) / 0.22) * inside;
+float scorch = inside * (1.0 - smoothstep(0.05, 0.35 + 0.7 * torn, edge)) * smoothstep(0.30, 0.60, torn);
+float live = step(0.999, Progress);
+float grain = smoothstep(0.24, 0.76, N.Fbm(p * 0.9 + s * 2.3));
+float fill = 0.0;
+float front = 0.0;
+float chevron = 0.0;
+if (corridor > 0.5)
+{
+    // Couloir : un front cassé court vers le bout, des lambeaux filent dans le sens du coup
+    float u = p.x + Size.x + (N.Fbm(p * 1.6 + s) - 0.5) * 1.1;
+    float at = Progress * (Size.x * 2.0 + 0.6);
+    fill = gnaw * (1.0 - smoothstep(at - 0.35, at, u)) * (1.0 - 0.45 * saturate((at - u) / 3.0));
+    front = inside * smoothstep(at - 0.7, at - 0.1, u) * (1.0 - smoothstep(at - 0.1, at, u)) * step(0.01, Progress) * (1.0 - live) * (0.25 + 0.75 * smoothstep(0.35, 0.65, torn));
+    float run = N.Fbm(float2(p.x * 0.55 - T * 1.7, p.y * 3.4) + s);
+    chevron = inside * smoothstep(0.60, 0.80, run) * (1.0 - live);
+}
+else
+{
+    // Disque et couronne : la surface prend par plaques, elle est pleine au coup
+    float take = Progress * 1.18;
+    fill = gnaw * smoothstep(grain - 0.02, grain + 0.16, take);
+    front = 0.55 * inside * smoothstep(grain - 0.02, grain + 0.10, take) * (1.0 - smoothstep(grain + 0.10, grain + 0.34, take)) * step(0.01, Progress) * smoothstep(0.42, 0.66, torn);
+}
+fill = max(fill, gnaw * live);
+// Matière : 0 braises, 1 bulles d'acide, 2 nappes d'énergie
+float body = 0.0;
+if (Pattern < 0.5)
+{
+    // Dalles fendues par la chaleur : la lumière vit dans les fissures, d'épaisseur inégale, la pierre reste sombre
+    float2 bend = float2(N.Fbm(p * 1.3 + s), N.Fbm(p * 1.3 - s + 4.0)) - 0.5;
+    float heat = N.Fbm(p * 0.8 + s + float2(T * 0.25, -T * 0.2));
+    float wide = 0.03 + 0.16 * smoothstep(0.35, 0.75, heat);
+    float c = N.Crack(p * 0.85 + s + bend * 1.1);
+    float thin = N.Crack(p * 2.3 - s + bend * 1.6);
+    body = (1.0 - smoothstep(wide * 0.35, wide, c)) * (0.35 + 1.1 * smoothstep(0.3, 0.7, heat))
+        + 0.35 * (1.0 - smoothstep(0.02, 0.09, thin)) * smoothstep(0.45, 0.7, heat);
+    body *= 1.5;
+}
+else if (Pattern < 1.5)
+{
+    // Bile épaisse : nappes luisantes qui glissent, bulles inégales et déformées, jamais des ronds au compas
+    float2 bend = float2(N.Fbm(p * 1.7 + s + T * 0.12), N.Fbm(p * 1.7 - s * 1.3 - T * 0.10)) - 0.5;
+    float2 q = p * 2.4 + s + bend * 1.5;
+    float big = N.Value(q * 0.45 + float2(3.7, T * 0.18));
+    float b = N.Cell(q) + 0.10 * (torn - 0.5);
+    float dome = 1.0 - smoothstep(0.05, 0.10 + 0.30 * big, b);
+    float shine = 1.0 - smoothstep(0.0, 0.10, abs(N.Fbm(p * 1.3 + bend * 2.4 + s) - 0.52));
+    body = dome * smoothstep(0.42, 0.7, big) * 0.75 + 0.45 * shine * shine;
+}
+else
+{
+    float2 w = float2(N.Fbm(p * 0.8 + s + T * 0.35), N.Fbm(p * 0.8 - s - T * 0.28));
+    body = smoothstep(0.46, 0.72, N.Fbm(p * 0.7 + w * 3.2));
+}
+body *= gnaw * (0.12 + 0.88 * fill);
+// Fin : éclat, puis elle se consume par plaques, un liseré de braise sur le bord brûlé
+float keep = 1.0;
+float ember = 0.0;
+float flash = 0.0;
+if (Release > 0.0)
+{
+    float burn = smoothstep(0.2, 0.8, N.Fbm(p * 2.4 + s * 3.1));
+    float gone = Release * 1.25 - 0.12;
+    keep = smoothstep(gone, gone + 0.10, burn);
+    ember = inside * keep * (1.0 - smoothstep(gone + 0.10, gone + 0.36, burn)) * smoothstep(0.36, 0.66, torn);
+    flash = Flash * exp(-Release * 9.0) * gnaw * (0.12 + 0.88 * smoothstep(0.38, 0.72, N.Fbm(p * 1.4 + s * 0.6)));
+}
+#if RAYHITGROUPSHADER
+float3 facing = float3(0.0, 0.0, 1.0);
+#else
 float3 facing = cross(ddx(Where), ddy(Where));
+#endif
 float ground = smoothstep(0.5, 0.8, abs(facing.z) / max(length(facing), 0.000001));
+"""
+
+ZONE_LIGHT = ZONE_SHAPE + r"""
+float light = 0.006 * inside + 0.024 * fill * smoothstep(0.25, 0.75, N.Fbm(p * 0.7 + s * 1.9)) + 0.26 * body + 1.4 * rim + 0.20 * halo + 0.55 * front + 0.22 * chevron
+    + 0.01 * live * gnaw + Pulse * (0.035 * gnaw + 0.30 * body + 1.2 * rim + 0.25 * halo) + 0.8 * ember + 0.42 * flash;
+// Le cœur blanchit un peu : vif, sans aplat
+float white = 0.22 * saturate(rim * 0.6 + front * 0.4 + body * 0.2 + 0.5 * flash);
+return lerp(Color, float3(1.0, 1.0, 1.0) * max(Color.x, max(Color.y, Color.z)), white) * Glow * light * keep * ground;
+"""
+
+ZONE_COVER = ZONE_SHAPE + r"""
+float cover = 0.05 * inside + 0.12 * gnaw + 0.30 * fill + 0.40 * scorch + 0.20 * body + 0.55 * rim + 0.10 * halo + 0.25 * front + 0.12 * chevron
+    + 0.06 * live * gnaw + 0.05 * Pulse * gnaw + 0.35 * ember + 0.25 * flash;
+return ground * keep * min(cover, 0.85);
 """
 
 
 def danger_zone():
+    """Décalque des zones de danger (fx_telegraph_decal.gdshader). Tailles en mètres, posées par BSAaaZoneDecal ; les
+    formules sont relues telles quelles par l'aperçu cloud (unreal/tools/aaa-preview)."""
     mat = fresh_material("M_DangerZone")
     mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     uv = expr(mat, unreal.MaterialExpressionTextureCoordinate, -1200, 0)
     color = vector(mat, "Color", unreal.LinearColor(1.0, 0.12, 0.08, 1.0), -1200, 150)
-    progress = scalar(mat, "Progress", 0.0, -1200, 300)
-    seed = scalar(mat, "Seed", 0.0, -1200, 400)
-    shape = scalar(mat, "Shape", 0.0, -1200, 500)
-    inner = scalar(mat, "Inner", 0.0, -1200, 600)
-    glow = scalar(mat, "Glow", 6.0, -1200, 700)
+    size = vector(mat, "Size", unreal.LinearColor(2.0, 2.0, 0.0, 0.0), -1200, 250)
+    glow = scalar(mat, "Glow", 6.0, -1200, 1300)
+    time = expr(mat, unreal.MaterialExpressionTime, -1200, 1400)
     # Relief de la surface qui reçoit la zone : elle marque le sol et les dessus, jamais les flancs des murets et rambardes
-    where = expr(mat, unreal.MaterialExpressionWorldPosition, -1200, 800)
+    where = expr(mat, unreal.MaterialExpressionWorldPosition, -1200, 1500)
     optional(where, "world_position_shader_offset", lambda: unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
-    ins = [("Where", where, ""), ("UV", uv, ""), ("Progress", progress, ""), ("Seed", seed, ""), ("Shape", shape, ""), ("Inner", inner, "")]
-    em = custom(mat, "Zone : lumière", ZONE_SHAPE + r"""
-return Color.rgb * Glow * ground * (0.03 * inside + 0.10 * fill + 0.7 * edgeFront + 1.4 * rim);
-""", ins + [("Color", color, ""), ("Glow", glow, "")], F3, -700, 100)
-    op = custom(mat, "Zone : opacité", ZONE_SHAPE + r"""
-return ground * saturate(0.10 * inside + 0.12 * fill + 0.4 * edgeFront + 0.6 * rim);
-""", ins, F1, -700, 400)
-    base = custom(mat, "Zone : sol assombri", "return Color.rgb * 0.05;", [("Color", color, "")], F3, -700, -100)
+    ins = [("Where", where, ""), ("UV", uv, ""), ("Size", size, ""), ("T", time, "")]
+    for i, (name, value) in enumerate((("Progress", 0.0), ("Seed", 0.0), ("Shape", 0.0), ("Pad", 0.3), ("Pattern", 0.0),
+                                       ("Release", 0.0), ("Pulse", 0.0), ("Flash", 1.6))):
+        ins.append((name, scalar(mat, name, value, -1200, 350 + 100 * i), ""))
+    em = custom(mat, "Zone : lumière", ZONE_LIGHT, ins + [("Color", color, ""), ("Glow", glow, "")], F3, -700, 100)
+    op = custom(mat, "Zone : opacité", ZONE_COVER, ins, F1, -700, 400)
+    base = custom(mat, "Zone : sol assombri", "return Color * 0.05;", [("Color", color, "")], F3, -700, -100)
     mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     mel.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
     mel.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)

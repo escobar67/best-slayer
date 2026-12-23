@@ -10,9 +10,9 @@
 	"alcove_cd_per_energy": 9.5,
 	"_alcove_color": "Teinte des lampes d'arcade : ambre pâle (celle du JSON de Godot, #E8A25A, jaunissait toutes les voûtes ; l'orange franc reste au feu).",
 	"alcove_color": "#F0C391",
-	"door_cd_per_energy": 18.0,
+	"door_cd_per_energy": 9.0,
 	"_sky_light_per_energy": "Intensité de la SkyLight par unité de lighting_peint > physique > sky_energy. 6,0 (captures du 2026-12-21) : la SkyLight capte un ciel de nuit très sombre ; à 1,0 (et encore à 2,0) le côté est de la cour, le mur est et l'ombre du héros tombaient au noir pur (art bible : ombres jamais noires).",
-	"sky_light_per_energy": 4.5,
+	"sky_light_per_energy": 6.0,
 	"_fog": "Brouillard exponentiel : densité d'Unreal = fog_density de Godot × fog_density_scale ; fog_height_falloff = chute avec la hauteur ; extinction du brouillard volumétrique.",
 	"fog_density_scale": 16.0,
 	"fog_height_falloff": 0.2,
@@ -54,7 +54,9 @@
 	"court_fill_cd": 360.0,
 	"court_fill_range_m": 16.0,
 	"moon_specular_scale": 0.55,
+	"_moon_yaw": "Azimut de la lune avec le décor modélisé (Godot : 35). 75 = presque plein est : les ombres tombent de côté, visibles quand la caméra regarde le nord ou le sud (relecture du 2026-12-23).",
+	"moon_yaw_deg": 75.0,
 	"_backdrop": "Silhouettes de la forteresse derrière les murs (tours à flèche, cheminées d'usine) : nombre (0 = aucune).",
 	"backdrop_towers": 14,
-	"_kit_note": "Valeurs réglées le 2026-12-23 sur l'aperçu du décor modélisé (tools/arena/fonderie/preview.py), pas encore vues dans le moteur : fog_density_scale 16, sky_light 4,5 (le ciel peint éclaire plus que l'ancien ciel vide), brazier 2,8, focal 6,5, door 18, alcove 9,5, bay_fill 42, furnace_mouth 0,2. Les réglages floor_* et backdrop_towers ne servent plus qu'au décor de repli."
+	"_kit_note": "Valeurs réglées le 2026-12-23 sur l'aperçu du décor modélisé (tools/arena/fonderie/preview.py), pas encore vues dans le moteur : fog_density_scale 16, sky_light 6 (le ciel peint éclaire plus que l'ancien ciel vide), brazier 2,8, focal 6,5, door 9, alcove 9,5, bay_fill 42, furnace_mouth 0,2. Les réglages floor_* et backdrop_towers ne servent plus qu'au décor de repli."
 }

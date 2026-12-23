@@ -110,10 +110,12 @@ def glb_mesh_nodes(path):
 
 # Repères avant / arrière (os du squelette) : (arrière, avant). L'avant doit être en +Z glTF.
 # Humanoïdes : orteil devant la cheville ; Mère-Crachat, Tireur : pattes avant ; corps sans jambes utiles : Grand
-# Recycleur (aimant devant le buste), Astrarique (lune avant / lune arrière), Tank (pagne devant le torse). Le Pétard,
+# Recycleur (aimant devant le buste), Astrarique (lune avant / lune arrière), Tank (pagne devant le torse), Soigneur (pans de robe), Volant et Fissureur
+# (tête devant la queue). Le Pétard,
 # rond et symétrique, n'a pas de repère.
 FORWARD_MARKS = [(r"leftfoot$", r"lefttoe(base|_end)?$"), (r"^foot_b_l$", r"^foot_f_l$"), (r"^leg_bl$", r"^leg_fl$"),
-                 (r"^chest$", r"^magnet$"), (r"^moon_b$", r"^moon_f$"), (r"^torso$", r"^rag$")]
+                 (r"^chest$", r"^magnet$"), (r"^moon_b$", r"^moon_f$"), (r"^torso$", r"^rag$"),
+                 (r"^robe_back$", r"^robe_front$"), (r"^tail(_1)?$", r"^head$")]
 
 
 def _node_matrix(node):
@@ -205,10 +207,50 @@ def check_glb(mid, model, glb, errors):
                 mid, forward[1], forward[2], forward[0]))
 
 
+def check_pieces(mid, model, models, errors):
+    """Pièces d'un boss qui se brise : découpées comme prepare-models.ps1, elles doivent tomber dans les boîtes de
+    depouilles.json, que le jeu fait rouler (glb_shatter_pieces.py et glb_piece_boxes.py suivent la même règle)."""
+    import glb_shatter_pieces
+    boss = model["shatter_of"]
+    pieces = load(os.path.join(DATA, "bosses.json"))[boss]["model"]["shatter"]["pieces"]
+    if model["parts"] != pieces or model["path"] != "bosses/bos_{}_pieces".format(boss):
+        errors.append("{} : parts ou path ne suivent plus bosses.json > {} (BSBossRemains cherche bos_<boss>_pieces)".format(mid, boss))
+        return
+    glb, _ = glb_shatter_pieces.pieces_glb(os.path.join(REPO, "assets", "models", models[boss]["path"] + ".glb"), pieces)
+    boxes = load(os.path.join(TOOLS, "..", "BestSlayer", "Data", "depouilles.json"))[boss]
+    for node in glb.gltf["nodes"]:
+        bounds = glb.gltf["accessors"][glb.gltf["meshes"][node["mesh"]]["primitives"][0]["attributes"]["POSITION"]]
+        box = boxes[node["name"]]
+        for axis, source in enumerate((0, 2, 1)):  # Unreal x, y, z = glTF x, z, y
+            middle = (bounds["min"][source] + bounds["max"][source]) * 50.0
+            if abs(middle - (box["center"][axis] - box["joint"][axis])) > 8.0:
+                errors.append("{} : {} hors de sa boîte de depouilles.json (relancer glb_piece_boxes.py)".format(mid, node["name"]))
+                break
+
+
 def main():
     errors = []
     models = {m["id"]: m for m in load(os.path.join(TOOLS, "models.json"))["models"]}
     presentation = load(os.path.join(TOOLS, "..", "BestSlayer", "Data", "presentation.json"))["models"]
+
+    # Ennemis Tripo (6 000 triangles) et héros (toujours à l'écran, à 3,9 m) : maillage plein seul, la réduction
+    # automatique d'Unreal les dégradait de près (R23, R28).
+    for mid, model in models.items():
+        file = (model.get("look") or {}).get("file", "")
+        if not model.get("kind") and (file == "enemies.json" or file.startswith("heroes/")) and model.get("lods") != 1:
+            errors.append("{} : sans « lods »: 1 (LOD réduits de près)".format(mid))
+    # Clips demandés par les animateurs (Data/animation.json > heroes > <id> > clips) : tous importés (R33).
+    animation = load(os.path.join(TOOLS, "..", "BestSlayer", "Data", "animation.json"))
+    for hid, cfg in (animation.get("heroes") or {}).items():
+        if hid.startswith("_") or hid not in models or "required_clips" not in models[hid]:
+            continue
+        missing = sorted({c for c in (cfg.get("clips") or {}).values() if isinstance(c, str)} - set(models[hid]["required_clips"]))
+        if missing:
+            errors.append("{} : clips de animation.json absents de required_clips : {}".format(hid, ", ".join(missing)))
+    # presentation.json appartient au fil d'intégration : un modèle importé mais pas encore branché est signalé, pas bloqué.
+    for mid, model in models.items():
+        if mid not in presentation and not model.get("kind") and not model.get("source"):
+            print("info     {} : importé mais absent de presentation.json > models (pas encore affiché en jeu)".format(mid))
 
     for mid, entry in presentation.items():
         if mid.startswith("_"):
@@ -258,6 +300,9 @@ def main():
     godot = find_godot()
     exported = tempfile.mkdtemp(prefix="bs-check-models-") if godot else None
     for mid, model in models.items():
+        if model.get("shatter_of"):
+            check_pieces(mid, model, models, errors)
+            continue
         if model.get("source") == "godot_export":
             if not os.path.exists(res_path(model["godot_scene"])):
                 errors.append("{} : scène {} introuvable".format(mid, model["godot_scene"]))

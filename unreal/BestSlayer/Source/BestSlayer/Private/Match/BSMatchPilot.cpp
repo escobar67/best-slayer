@@ -255,8 +255,10 @@ void ABSMatchPilot::See(FBSPilotView& Out, const ABSMatchDirector& D, const UBSM
 		Foe.bWinding = It->IsWindingUp();
 		Out.Foes.Add(Foe);
 	}
-	if (const ABSBossBase* Boss = D.GetBoss(); Boss && !Boss->IsDead())
+	for (const TWeakObjectPtr<ABSBossBase>& Up : D.GetBosses())
 	{
+		const ABSBossBase* Boss = Up.Get();
+		if (!Boss || Boss->IsDead()) { continue; }
 		FBSPilotFoe Foe;
 		Foe.Id = static_cast<int32>(Boss->GetUniqueID());
 		Foe.At = MatchPilotFlat(Boss->GetActorLocation());
@@ -323,7 +325,8 @@ void ABSMatchPilot::Obey(const FBSPilotOrder& Order, float Dt, ABSMatchDirector&
 	}
 	R.SetMove(FVector(Order.Move.X, Order.Move.Y, 0.0));
 	if (Order.bAttack) { R.PressAttack(); }
-	if (Order.bHold != bHolding)
+	if (R.IsInputLocked()) { bHolding = false; } // commande perdue pendant l'arrivée : renvoyée dès qu'elle est rendue
+	else if (Order.bHold != bHolding)
 	{
 		bHolding = Order.bHold;
 		R.SetAttackHeld(bHolding);
