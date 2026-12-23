@@ -72,7 +72,10 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - GDD R4 : volume ±2 dB ; le code applique ±1 dB (`volume_variation_db / 2`). Hauteur : GDD ±5 %, données 0,04 + `pitch_var`.
 - GDD R1 : pas de bus Ambiance ; le code en a un (Ambiance → Effets).
 - Non portés : musique privée (`_local`), boucle de PV bas (aucun son de battement dans les données publiques).
-- Réverbération d'arène : Freeverb de Godot traduit en `UReverbEffect` par `FBSReverbParams::From` (correspondance
+- Couche du type de dégât (S04) : jouée aux coups du héros seulement ; Godot (`_on_damage_taken`) la joue aussi
+  pour les brûlures et dégâts sur la durée. À brancher sur l'événement de dégât générique quand il existera.
+- Ambiance : jouée en 2D, donc sans réverbération (Godot : bus Ambiance → Effets → réverbération).
+- Réverbération d'arène : envoi fixe de 0,5 sur les sons spatialisés (`PanOnly`, pas de courbe par distance) ; Freeverb de Godot traduit en `UReverbEffect` par `FBSReverbParams::From` (correspondance
   approchée, à écouter sur le PC).
 
 ## Contrôle AAA du 2026-12-22 (`production/qa/unreal-aaa-2026-12-22/7-sons.md`)

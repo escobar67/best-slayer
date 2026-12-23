@@ -358,7 +358,11 @@ bool FBSAudioRules::BossOwnsSounds(const FBSCueTable& Cues, const FString& BossI
 
 bool FBSAudioRules::BossAnimSoundHere(const FBSCueTable& Cues, const FString& BossId, const FString& Clip)
 {
-	return !BossOwnsSounds(Cues, BossId) && !Cues.BossClipsElsewhere.Contains(Clip);
+	if (Cues.BossClipsElsewhere.Contains(Clip))
+	{
+		return false;
+	}
+	return !BossOwnsSounds(Cues, BossId) || Cues.BossClipsAlwaysHere.Contains(Clip);
 }
 
 float FBSAudioRules::PresenceLoopDb(const FBSPresenceLoop& Loop, float MoveShare)

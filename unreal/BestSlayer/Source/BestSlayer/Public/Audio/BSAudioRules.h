@@ -58,6 +58,8 @@ struct BESTSLAYER_API FBSCueTable
 	TArray<FString> BossOwnSounds;
 	/** Clips d'animation de boss joués ailleurs (l'arrivée mise en scène joue l'intro) : `boss_clips_played_elsewhere`. */
 	TArray<FString> BossClipsElsewhere;
+	/** Clips sonorisés ici même pour un boss de `BossOwnSounds` (son code ne les joue pas) : `boss_clips_always_here`. */
+	TArray<FString> BossClipsAlwaysHere;
 	/** Boucles de présence déjà jouées par une mise en scène (scies du Recycleur) : `presence_loops_played_elsewhere`. */
 	TArray<FString> PresenceLoopsElsewhere;
 

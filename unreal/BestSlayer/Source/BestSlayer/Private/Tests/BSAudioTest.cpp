@@ -481,6 +481,7 @@ BS_TEST(FBSAudioBossAnimTest, "BestSlayer.Audio.Boss.SonsAnimationEtPresence")
 	BS_TRUE("Contremaître : attaque", FBSAudioRules::BossAnimSoundHere(Cues, TEXT("contremaitre"), TEXT("attack_slam")));
 	BS_FALSE("Astrarique : ses propres sons", FBSAudioRules::BossAnimSoundHere(Cues, TEXT("astrarique"), TEXT("attack")));
 	BS_TRUE("Astrarique possède ses sons", FBSAudioRules::BossOwnsSounds(Cues, TEXT("astrarique")));
+	BS_TRUE("Astrarique : réaction au coup sonorisée ici", FBSAudioRules::BossAnimSoundHere(Cues, TEXT("astrarique"), TEXT("hit")));
 	BS_FALSE("intro jouée ailleurs", FBSAudioRules::BossAnimSoundHere(Cues, TEXT("mere_crachat"), TEXT("intro")));
 	// S03 : présence lue depuis audio.json > boss_soundscape
 	const FBSBossPresence* Rec = Cfg.FindPresence(TEXT("grand_recycleur"));

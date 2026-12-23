@@ -46,6 +46,8 @@ namespace
 	/** Étiquette et priorité de la réverbération de la carte (ActivateReverbEffect). */
 	const FName ArenaReverbTag(TEXT("BSArenaReverb"));
 	constexpr float ArenaReverbFadeS = 1.f;
+	/** Envoi de réverbération des sons du jeu (0..1, réglage manuel de l'atténuation PanOnly). */
+	constexpr float PanOnlyReverbSend = 0.5f;
 
 	EBSMusicPhase MusicPhaseOf(EBSMatchPhase Phase)
 	{
@@ -82,6 +84,11 @@ void UBSAudioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	PanOnly = NewObject<USoundAttenuation>(this);
 	PanOnly->Attenuation.bAttenuate = false;
 	PanOnly->Attenuation.bSpatialize = true;
+	// Envoi de réverbération fixe (pas la courbe par distance du moteur, trop mouillée au loin) : avec Gain 0,32 de
+	// UReverbEffect et le volume de la carte, l'écho reste vers −20 dB comme le wet 0,08 à 0,16 de Godot.
+	PanOnly->Attenuation.bEnableReverbSend = true;
+	PanOnly->Attenuation.ReverbSendMethod = EReverbSendMethod::Manual;
+	PanOnly->Attenuation.ManualReverbSendLevel = PanOnlyReverbSend;
 }
 
 void UBSAudioSubsystem::Deinitialize()
@@ -911,11 +918,13 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 			// Chute du boss : la partie reste « Boss » le temps de sa chute, mais le combat musical est fini. Godot passe à
 			// la fin (`music_service.gd > _follow_match`) : son thème s'éteint en fondu, jamais le thème de vague.
 			const ABSBossBase* Fallen = nullptr;
-			if (Boss == nullptr && Phase == EBSMusicPhase::Boss)
+			// Seulement pour le boss final (dernière vague) : un boss intermédiaire mort rend la main au thème des vagues.
+			const bool bFinalBoss = F->GetFinalWave() > 0 && Wave >= F->GetFinalWave();
+			if (Boss == nullptr && Phase == EBSMusicPhase::Boss && bFinalBoss)
 			{
 				for (const TWeakObjectPtr<ABSBossBase>& B : Bosses)
 				{
-					Fallen = B.IsValid() ? B.Get() : Fallen;
+					Fallen = B.IsValid() && B->IsDead() ? B.Get() : Fallen;
 				}
 			}
 			const ABSBossBase* Heard = Boss != nullptr ? Boss : Fallen;
@@ -1138,6 +1147,8 @@ void UBSAudioSubsystem::ApplyMasterDynamics()
 	CompSettings.Ratio = D.CompRatio;
 	CompSettings.AttackTimeMsec = FMath::Max(D.CompAttackMs, 1.f);   // 20 µs chez Godot, 1 ms au plus court ici
 	CompSettings.ReleaseTimeMsec = D.CompReleaseMs;
+	CompSettings.KneeBandwidthDb = 0.f;   // genou franc et sans anticipation, comme le compresseur de Godot
+	CompSettings.LookAheadMsec = 0.f;
 	Comp->SetSettings(CompSettings);
 	USubmixEffectDynamicsProcessorPreset* Limit = NewObject<USubmixEffectDynamicsProcessorPreset>(this);
 	FSubmixEffectDynamicsProcessorSettings LimitSettings;
