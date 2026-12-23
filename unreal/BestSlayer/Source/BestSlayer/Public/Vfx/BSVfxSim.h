@@ -148,6 +148,8 @@ struct BESTSLAYER_API FBSVfxCrater
 	int32 Id = 0;
 	FVector At = FVector::ZeroVector;
 	float RadiusCm = 100.f;
+	/** Temps (s) pour s'étaler jusqu'à RadiusCm (0 = d'un coup, pour un impact). */
+	float GrowS = 0.f;
 	float YawDeg = 0.f;
 	float Life = 8.f;
 	float Alpha = 0.75f;
@@ -157,6 +159,8 @@ struct BESTSLAYER_API FBSVfxCrater
 	float Age = 0.f;
 	/** Tient 60 % de sa vie, puis s'efface. */
 	float Opacity() const;
+	/** Rayon à cet âge : vite d'abord, puis de plus en plus lentement. */
+	float Radius() const;
 };
 
 /** Matière d'une onde ou d'un impact de boss (feedback.json > boss_impacts > signatures). */

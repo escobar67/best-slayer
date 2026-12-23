@@ -1551,10 +1551,16 @@ void ABSVfxWorld::PushCraters()
 			UDecalComponent* Decal = CraterDecals[Slot];
 			Decal->DecalSize = FVector(60.f, C.RadiusCm, C.RadiusCm);
 			Decal->SetWorldLocationAndRotation(C.At, FRotator(-90.f, C.YawDeg, 0.f));
+			Decal->SetRelativeScale3D(FVector::OneVector);
 			Decal->MarkRenderStateDirty();
 			Decal->SetVisibility(true);
 			CraterMaterials[Slot]->SetVectorParameterValue(TEXT("Color"), C.Color);
 			CraterMaterials[Slot]->SetScalarParameterValue(TEXT("Seed"), static_cast<float>(C.Id % 17));
+		}
+		if (C.GrowS > 0.f)
+		{
+			const double Part = static_cast<double>(C.Radius() / FMath::Max(C.RadiusCm, 1.f));
+			CraterDecals[Slot]->SetRelativeScale3D(FVector(1.0, Part, Part));
 		}
 		CraterMaterials[Slot]->SetScalarParameterValue(TEXT("Opacity"), C.Opacity());
 		CraterMaterials[Slot]->SetScalarParameterValue(TEXT("Heat"), C.Heat * FMath::Exp(-C.Age * 1.6f));

@@ -43,6 +43,29 @@ private:
 	void StepOnce(float Dt, float GravityCm, double FloorZ, float Bounce, float Friction, bool& bHit);
 };
 
+/**
+ * Attache de la chaîne à la main : place du premier maillon dans le repère de l'os qui le porte. Le maillon lui-même ne
+ * peut pas servir de repère : la corde le repose à chaque image, elle se suivrait elle-même et resterait en l'air.
+ */
+struct BESTSLAYER_API FBSRopeGrip
+{
+	/** Axes (unitaires) et place de l'os porteur, en cm dans le monde. */
+	struct FHolder
+	{
+		FVector At = FVector::ZeroVector;
+		FVector X = FVector(1, 0, 0);
+		FVector Y = FVector(0, 1, 0);
+		FVector Z = FVector(0, 0, 1);
+	};
+	/** Retient la place de Link sous Holder, avant que la corde ne prenne la main. */
+	void Take(const FHolder& Holder, const FVector& Link);
+	/** Où est le premier maillon maintenant que l'os porteur a bougé. */
+	FVector Where(const FHolder& Holder) const;
+
+private:
+	FVector Local = FVector::ZeroVector;
+};
+
 /** Chaîne qui retombe et se couche au sol (chaine_au_sol.gd) : corde de Verlet, le premier point suit la main. */
 struct BESTSLAYER_API FBSRemainRope
 {

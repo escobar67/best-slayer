@@ -174,14 +174,17 @@ namespace
 		{
 			Now.Add(Space.GetComponentSpaceTransform(Bone));
 		}
+		// Le premier maillon reste dans la main animée : la corde, elle, a une image de retard
+		TArray<FVector> Points = Rope.Points;
+		Points[0] = Now[0].GetLocation();
 		TArray<FTransform> Laid;
 		for (int32 I = 0; I < Links.Num(); ++I)
 		{
 			const int32 From = FMath::Min(I, Links.Num() - 2);
 			const FVector Old = (Now[From + 1].GetLocation() - Now[From].GetLocation()).GetSafeNormal();
-			const FVector New = (Rope.Points[I + 1] - Rope.Points[I]).GetSafeNormal();
+			const FVector New = (Points[I + 1] - Points[I]).GetSafeNormal();
 			const FQuat Turn = Old.IsNearlyZero() || New.IsNearlyZero() ? FQuat::Identity : FQuat::FindBetweenNormals(Old, New);
-			Laid.Add(FTransform((Turn * Now[I].GetRotation()).GetNormalized(), Rope.Points[I], Now[I].GetScale3D()));
+			Laid.Add(FTransform((Turn * Now[I].GetRotation()).GetNormalized(), Points[I], Now[I].GetScale3D()));
 		}
 		for (int32 I = 0; I < Links.Num(); ++I)
 		{

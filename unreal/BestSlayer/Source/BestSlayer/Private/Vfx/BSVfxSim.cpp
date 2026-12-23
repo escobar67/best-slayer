@@ -164,6 +164,16 @@ float FBSVfxCrater::Opacity() const
 	return Alpha * FMath::Clamp((1.f - T) / 0.4f, 0.f, 1.f);
 }
 
+float FBSVfxCrater::Radius() const
+{
+	if (GrowS <= 0.f)
+	{
+		return RadiusCm;
+	}
+	const float Left = 1.f - FMath::Clamp(Age / GrowS, 0.f, 1.f);
+	return RadiusCm * FMath::Lerp(0.18f, 1.f, 1.f - Left * Left * Left);
+}
+
 float FBSVfxWave::Radius() const
 {
 	return FMath::Lerp(R0, R1, FMath::Clamp(Age / FMath::Max(Dur, 0.01f), 0.f, 1.f));
