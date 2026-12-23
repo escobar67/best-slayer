@@ -115,6 +115,50 @@ BS_TEST(FBSCombatCoup1Test, "BestSlayer.Combat.Combo.Coup1TimingDamageAndArc")
 	BS_PASS;
 }
 
+BS_TEST(FBSCombatOrbArcTest, "BestSlayer.Combat.Combo.OrbReflectedOnWholeArc")
+{
+	// hero_attack.gd > deal_hits : l'orbe est cherché sur tout l'arc du coup dès le premier tick actif, pas dans la
+	// tranche balayée. Ici, un orbe à 80° à droite alors que le coup 1 commence à gauche.
+	const FVector Orb(2.0 * FMath::Cos(FMath::DegreesToRadians(80.f)), 2.0 * FMath::Sin(FMath::DegreesToRadians(80.f)), 1.0);
+	const auto Reflects = [&Orb](const FBody& B, const FVector& Feet)
+	{
+		FBSHeroCombat::FOrbSector Arc;
+		return B.Combat.OrbSector(Arc) && BSHitGeometry::OrbWedgeHits(Feet, Arc.Dir, Arc.Reach, Arc.HalfAngleDeg,
+			FBSHeroCombat::SwingMinZ, FBSHeroCombat::SwingMaxZ, Feet + Orb, 0.1f, 0.3f);
+	};
+	FBody B;
+	B.Attack();
+	B.Run(2);
+	BS_FALSE("Rien pendant la préparation", Reflects(B, B.Pos));
+	B.Step(); // premier tick actif
+	const FBSCombatEventData Slice = B.Log[1];
+	BS_FALSE("La tranche du premier tick n'y est pas", BSHitGeometry::OrbWedgeHits(B.Pos, Slice.Dir, Slice.Reach, Slice.HalfAngleDeg,
+		FBSHeroCombat::SwingMinZ, FBSHeroCombat::SwingMaxZ, B.Pos + Orb, 0.1f, 0.3f));
+	BS_TRUE("Orbe renvoyé dès le premier tick actif", Reflects(B, B.Pos));
+	B.Run(2);
+	BS_TRUE("Et jusqu'au dernier", Reflects(B, B.Pos));
+	B.Step();
+	BS_FALSE("Plus rien en récupération", Reflects(B, B.Pos));
+
+	// Moulinet : le disque ne frappe qu'une fois, l'orbe se renvoie à chaque tick actif
+	FBody M;
+	M.Attack();
+	M.Run(14);
+	M.Attack();
+	M.Run(33);
+	M.Attack();
+	BS_TRUE("Moulinet", M.Combat.IsMoulinet());
+	M.Run(21);
+	int32 Ticks = 0;
+	for (int32 I = 0; I < 8; ++I)
+	{
+		M.Step();
+		Ticks += Reflects(M, M.Pos) ? 1 : 0;
+	}
+	BS_EQ("Quatre ticks actifs", Ticks, 4);
+	BS_PASS;
+}
+
 BS_TEST(FBSCombatCoup2Test, "BestSlayer.Combat.Combo.Coup2InWindowReversesArc")
 {
 	FBody B;
