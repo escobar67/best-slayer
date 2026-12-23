@@ -15,6 +15,7 @@
 #include "ProceduralMeshComponent.h"
 #include "PvP/BSDebordementLayout.h"
 #include "PvP/BSPvpEffects.h"
+#include "PvP/BSPvpHeroes.h"
 #include "PvP/BSPvpMatchState.h"
 
 namespace BSPvpFanalImpl
@@ -157,6 +158,12 @@ void ABSPvpFanal::AddColliders(const FBSDebordementLayout& Layout)
 			BSPvpFanalImpl::Solidify(*Box);
 		}
 	}
+}
+
+bool ABSPvpFanal::CanReceiveHitFrom(const AActor& Attacker) const
+{
+	const UBSPvpHeroTag* By = UBSPvpHeroTag::Of(&Attacker);
+	return By && By->Team != Team && CanReceiveHeroHit();
 }
 
 bool ABSPvpFanal::GetStrikePoint(const FVector& From, FVector& OutAt) const

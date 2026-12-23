@@ -58,7 +58,7 @@ private:
 	/** Objectif de cette image : position et axe, d'après le regard du moment. */
 	bool Lens(FVector& OutAt, FVector& OutAxis) const;
 	/** Ennemis et boss vivants ; bBosses faux : la foule seule. */
-	TArray<FVector> Foes(double RangeCm, double HeightCm, bool bBosses) const;
+	TArray<FVector> Foes(double RangeCm, double HeightCm, bool bBosses, bool bRivals = false) const;
 	void TickShoulder(float Dt, USpringArmComponent& Boom);
 	void TickCrowd(float Dt, USpringArmComponent& Boom, APlayerController& Player);
 	void TickRevival(float Dt, USpringArmComponent& Boom, APlayerController& Player);

@@ -64,6 +64,9 @@ public:
 	/** Faux si la cible ne peut pas être touchée maintenant (mort, apparition). */
 	virtual bool CanReceiveHeroHit() const { return true; }
 
+	/** Même question pour un héros donné : en PvP, ni son équipe ni son propre Fanal ne sont des cibles. */
+	virtual bool CanReceiveHitFrom(const AActor& Attacker) const { return CanReceiveHeroHit(); }
+
 	/**
 	 * Cible plus large qu'une capsule (Fanal du PvP) : point de sa surface face à From (cm), où poser l'impact.
 	 * Faux, sans toucher à OutAt : la présentation le déduit de la capsule.

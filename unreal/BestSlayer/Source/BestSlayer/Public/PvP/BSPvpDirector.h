@@ -145,6 +145,7 @@ private:
 
 	UFUNCTION() void HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero);
 	UFUNCTION() void HandleBossDied();
+	UFUNCTION() void HandleBossAdds(ABSBossBase* Caller, FName Type, const TArray<FVector>& Points);
 
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|PvP") TObjectPtr<USceneComponent> Center;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|PvP") TObjectPtr<USpotLightComponent> PitSpot;

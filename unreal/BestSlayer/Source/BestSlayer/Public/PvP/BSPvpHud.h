@@ -95,6 +95,8 @@ struct BESTSLAYER_API FBSPvpHudConfig
 	TArray<FBSPvpHintConfig> Hints;
 	FString SendInSound;
 	FString DangerSound;
+	/** Un adversaire mis à terre par le joueur : gong bref (hud.json n'a pas encore cette ligne). */
+	FString KoSound = TEXT("stage_start");
 	float DangerRepeatS = 6.f;
 	float DangerHpRatio = 0.25f;
 
@@ -284,6 +286,8 @@ public:
 
 	FString Tr(const FString& Key) const { return Texts->Get(Key); }
 	FString TrF(const FString& Key, const TArray<FBSPvpArg>& Args) const { return BSPvpText::Fill(Texts->Get(Key), Args); }
+	/** Nom du héros de cet emplacement, vide pour le joueur local. */
+	static FString NameOf(const FBSPvpHudFrame& Frame, int32 InSlot);
 	FString SendName(const FString& Kind) const { return Tr(FString(TEXT("pvp.send.")) + Kind); }
 
 	// État lu par la vue

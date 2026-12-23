@@ -81,6 +81,9 @@ BS_TEST(FBSPvpMatchBreachTest, "BestSlayer.PvP.PartieBreche")
 	BS_TRUE("bilan borné par les PV restants", W.Match.Stats().Player(1).HeroDamage <= 12);
 	W.Match.OnHeroKilled(2, 1);
 	BS_EQ("KO compté", W.Match.Stats().Player(1).Kos, 1);
+	W.Flush();
+	const FBSPvpEvent* Down = W.Last(EBSPvpEventType::HeroDown);
+	BS_TRUE("mise à terre annoncée", Down && Down->Slot == 2 && Down->Id == 1 && Down->Team == EBSPvpTeam::Bleu);
 	W.Run(44.f);
 	BS_FALSE("Brèches refermées", W.Match.Breach().bOpen);
 	BS_EQ("envahisseur pas encore renvoyé", W.Count(EBSPvpEventType::ReturnHero), 0);

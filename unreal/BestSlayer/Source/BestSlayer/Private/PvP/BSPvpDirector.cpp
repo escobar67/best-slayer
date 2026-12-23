@@ -54,6 +54,7 @@ namespace BSPvpDirectorImpl
 	constexpr float SeatPatienceS = 8.f;
 	/** Un K.O. revient au dernier adversaire qui a touché la victime à l'instant. */
 	constexpr float KoCreditS = 0.25f;
+	constexpr float KoShake = 0.35f;
 	/** Portée à laquelle un adversaire devient une cible pour l'aide à la visée (cm). */
 	constexpr float DuelNearCm = 1400.f;
 	/** Lumière de la fosse (centre_boss.gd > _light) : hauteur, portée (cm), montée et descente (s). */
@@ -724,6 +725,10 @@ void ABSPvpDirector::Play(const FBSPvpEvent& E)
 			SoundAt(TEXT("wall_slam"), Tower->GetActorLocation()); // la pierre sonne sous le coup
 		}
 		break;
+	case EBSPvpEventType::HeroDown:
+		// Le coup qui met à terre se sent, pour celui qui l'a porté seulement
+		if (UBSBossStage* Stage = E.Id == LocalSlot ? World.GetSubsystem<UBSBossStage>() : nullptr) { Stage->AddShake(BSPvpDirectorImpl::KoShake); }
+		break;
 	case EBSPvpEventType::FanalDestroyed:
 		if (ABSPvpFanal* Tower = Fanals[BSPvpTeams::Index(E.Team)].Get()) { Tower->Fall(); }
 		Sound(TEXT("pvp_fanal_destroyed"));
@@ -751,6 +756,7 @@ void ABSPvpDirector::Play(const FBSPvpEvent& E)
 	case EBSPvpEventType::BossWithdrawn:
 		if (ABSBossBase* B = Boss.Get())
 		{
+			B->DropDanger();
 			B->SetActorTickEnabled(false);
 			B->GetCharacterMovement()->DisableMovement();
 			B->SetActorEnableCollision(false);
@@ -957,6 +963,7 @@ void ABSPvpDirector::SpawnBoss(const FBSPvpEvent& E)
 	Spawned->bAllowPhaseTimer = false;
 	if (UBSMatchBody* Stand = Spawned->FindComponentByClass<UBSMatchBody>()) { Stand->WantedHealth = E.Amount; }
 	Spawned->OnBossDied.AddUniqueDynamic(this, &ABSPvpDirector::HandleBossDied);
+	Spawned->OnRequestAdds.AddUniqueDynamic(this, &ABSPvpDirector::HandleBossAdds);
 	const FBSPvpFighter* Me = Local();
 	if (UBSMatchHeroRig* MyRig = Me ? Me->Rig.Get() : nullptr) { Spawned->OnShake.AddUniqueDynamic(MyRig, &UBSMatchHeroRig::HandleBossShake); }
 	Boss = Spawned;
@@ -966,6 +973,14 @@ void ABSPvpDirector::SpawnBoss(const FBSPvpEvent& E)
 	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NotifyBoss(Spawned); }
 	SoundAt(TEXT("boss_spawn"), Feet);
 	bSpotOn = true;
+}
+
+void ABSPvpDirector::HandleBossAdds(ABSBossBase* Caller, FName Type, const TArray<FVector>& Points)
+{
+	if (!Match) { return; }
+	TArray<FVector2D> Asked;
+	for (const FVector& P : Points) { Asked.Add(BSWaveWorld::ToArena(P, GetActorLocation())); }
+	Match->AddBossAdds(Type.ToString(), Asked);
 }
 
 void ABSPvpDirector::HandleBossDied()

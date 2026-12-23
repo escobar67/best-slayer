@@ -74,6 +74,8 @@ struct BESTSLAYER_API FBSPvpEndConfig
 	float DelayS = 2.f, FadeS = 0.4f, TitleRisePx = 12.f, PanelsDelayS = 0.25f, VeilAlpha = 0.9f;
 	float TitlePx = 96.f, ReasonPx = 26.f, TeamPx = 26.f, FanalPx = 22.f, GaugeH = 8.f, RowPx = 20.f, LabelPx = 18.f;
 	float PanelW = 720.f, ColW = 84.f, ColGapPx = 10.f, TeamGapPx = 32.f, GapPx = 18.f, HintGapPx = 36.f, ButtonW = 300.f, ButtonH = 58.f;
+	/** Couleurs des équipes en partie (pvp.json). */
+	FBSMenuColor Ally = FBSMenuColor::Hex(0xBCD0E6), Enemy = FBSMenuColor::Hex(0xE8A25A);
 	float LockS = 0.8f, LockQuietS = 0.35f, LockMaxS = 2.5f;
 	FString SoundWon = TEXT("victory"), SoundLost = TEXT("pvp_defeat"), SoundDraw = TEXT("pvp_draw");
 	static FBSPvpEndConfig Load(const IBSPvpNumbers& Hud);

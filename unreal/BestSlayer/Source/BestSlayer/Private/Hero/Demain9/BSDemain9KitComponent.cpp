@@ -619,7 +619,7 @@ void UBSDemain9KitComponent::Gather(const FVector& CenterMeters, float RadiusMet
 		}
 		Seen.Add(A);
 		const IBSHittable* Hittable = Cast<IBSHittable>(A);
-		if (!Hittable || !Hittable->CanReceiveHeroHit() || A->ActorHasTag(EnemyProjectileTag) != bProjectiles)
+		if (!Hittable || !Hittable->CanReceiveHitFrom(*Owner) || A->ActorHasTag(EnemyProjectileTag) != bProjectiles)
 		{
 			continue;
 		}

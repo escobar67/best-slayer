@@ -178,6 +178,9 @@ FBSPvpHudConfig FBSPvpHudConfig::Load(const IBSPvpNumbers& Hud)
 		KR.I(TEXT("priority"), Kind.Priority);
 		KR.F(TEXT("seconds"), Kind.Seconds);
 	}
+	// Mise à terre : absente de Godot, donc de hud.json
+	C.Kinds.Add(FBSPvpKindConfig{TEXT("ko"), TEXT("feed"), 3, 3.f});
+	C.Kinds.Add(FBSPvpKindConfig{TEXT("ko_mine"), TEXT("breach"), 7, 2.f});
 	const FHudReader D = H.At(TEXT("guide"));
 	int32 Enabled = 1;
 	D.I(TEXT("enabled"), Enabled);
@@ -687,6 +690,27 @@ void FBSPvpHud::OnEvent(const FBSPvpEvent& E, const FBSPvpMatch& Match, const FB
 			Pulse = Cfg.Rancune.PulseS;
 		}
 		break;
+	case EBSPvpEventType::HeroDown:
+	{
+		const FString Who = NameOf(Frame, E.Slot);
+		const FString By = E.Id > 0 ? NameOf(Frame, E.Id) : FString();
+		if (E.Id == Slot && E.Slot != Slot)
+		{
+			Feed.Push(TEXT("ko_mine"), BSPvpText::Fill(TEXT("Vous mettez {who} à terre"), {{TEXT("who"), Who}}), FString(), EBSPvpTone::Ally);
+			if (!Cfg.KoSound.IsEmpty()) { Sounds.Add(Cfg.KoSound); }
+		}
+		else if (E.Slot == Slot)
+		{
+			// Tué par un monstre : son propre K.O. est déjà écrit au centre
+			if (!By.IsEmpty()) { Feed.Push(TEXT("ko"), BSPvpText::Fill(TEXT("{by} vous met à terre"), {{TEXT("by"), By}}), FString(), EBSPvpTone::Enemy); }
+		}
+		else
+		{
+			Feed.Push(TEXT("ko"), By.IsEmpty() ? BSPvpText::Fill(TEXT("{who} est à terre"), {{TEXT("who"), Who}})
+				: BSPvpText::Fill(TEXT("{by} met {who} à terre"), {{TEXT("by"), By}, {TEXT("who"), Who}}), FString(), bMine ? EBSPvpTone::Enemy : EBSPvpTone::Ally);
+		}
+		break;
+	}
 	case EBSPvpEventType::Decided:
 	{
 		Feed.Clear();
@@ -701,6 +725,15 @@ void FBSPvpHud::OnEvent(const FBSPvpEvent& E, const FBSPvpMatch& Match, const FB
 	default:
 		break;
 	}
+}
+
+FString FBSPvpHud::NameOf(const FBSPvpHudFrame& Frame, int32 InSlot)
+{
+	for (const FBSPvpHudFrame::FPlayer& P : Frame.Players)
+	{
+		if (P.Slot == InSlot) { return P.Name; }
+	}
+	return FString();
 }
 
 void FBSPvpHud::Update(float Dt, const FBSPvpMatch& Match, const TArray<FBSPvpEvent>& Events, const FBSPvpHudFrame& Frame)
@@ -888,12 +921,12 @@ namespace BSPvpHudViewImpl
 			Y += K.BreachOpenPx * 1.2f;
 			BSPvpDraw::Rule(C, Cx, Y, 96.f, RuleColor);
 			Y += 8.f;
-			C.Text(R.X, Y, ClockText, TitleFont, K.ClockSmallPx, ClockColor.WithA(0.9f), EBSMenuAlign::Center, R.W);
+			C.Text(R.X, Y, ClockText, Num, K.ClockSmallPx, ClockColor.WithA(0.9f), EBSMenuAlign::Center, R.W);
 			Y += K.ClockSmallPx * 1.3f;
 		}
 		else
 		{
-			C.Text(R.X, Y, ClockText, TitleFont, K.SizePx, ClockColor, EBSMenuAlign::Center, R.W);
+			C.Text(R.X, Y, ClockText, Num, K.SizePx, ClockColor, EBSMenuAlign::Center, R.W);
 			Y += K.SizePx * 1.3f;
 			BSPvpDraw::Rule(C, Cx, Y, 96.f, RuleColor);
 			Y += 8.f;
@@ -919,11 +952,11 @@ namespace BSPvpHudViewImpl
 		const FString ClockText = BSPvpHudModel::ClockText(H.Clock);
 		const float Icon = H.Cfg.Clock.IconPx - 4.f;
 		const float Bw = C.TextWidth(Breach, TitleFont, Px);
-		const float X = R.X + R.W * 0.5f - (Icon + 46.f + Bw + C.TextWidth(ClockText, TitleFont, Px)) * 0.5f;
+		const float X = R.X + R.W * 0.5f - (Icon + 46.f + Bw + C.TextWidth(ClockText, Num, Px)) * 0.5f;
 		BSPvpDraw::Glyph(C, H.bBreachOpen ? TEXT("herse_open") : TEXT("herse"), FBSMenuRect{X, R.Y + 5.f, Icon, Icon}, Pal.Ink.WithA(HerseAlpha(H)));
 		C.Disc(FBSMenuPoint{X + Icon + 28.f + Bw, R.Y + Px * 0.66f}, 2.5f, Pal.Ink.WithA(0.6f));
 		C.Text(X + Icon + 10.f, R.Y, Breach, TitleFont, Px, Pal.Ink);
-		C.Text(X + Icon + 46.f + Bw, R.Y, ClockText, TitleFont, Px, H.bSudden ? BSPvpDraw::Mix(Pal.Alert, Pal.Ink, 0.25f) : Pal.Ink.WithA(0.85f));
+		C.Text(X + Icon + 46.f + Bw, R.Y, ClockText, Num, Px, H.bSudden ? BSPvpDraw::Mix(Pal.Alert, Pal.Ink, 0.25f) : Pal.Ink.WithA(0.85f));
 	}
 
 	/** Crémaillère de pression : une dent par monstre, butée après la dernière permise ; pleine = danger. */
@@ -996,10 +1029,10 @@ namespace BSPvpHudViewImpl
 		if (S.Notches.Over > 0)
 		{
 			const FString Over = H.TrF(TEXT("pvp.hud.over"), {{TEXT("n"), FString::FromInt(S.Notches.Over)}});
-			const float X = bMine ? Shape.Right() + 10.f : Shape.X - 10.f - C.TextWidth(Over, TitleFont, D.Value);
-			C.Text(X, R.Y - 4.f, Over, TitleFont, D.Value, BSPvpDraw::Mix(Pal.Alert, Pal.Ink, 0.15f + 0.25f * Wave(H.TimeS, H.Cfg.Gauge.OverPulseHz)));
+			const float X = bMine ? Shape.Right() + 10.f : Shape.X - 10.f - C.TextWidth(Over, Num, D.Value);
+			C.Text(X, R.Y - 4.f, Over, Num, D.Value, BSPvpDraw::Mix(Pal.Alert, Pal.Ink, 0.15f + 0.25f * Wave(H.TimeS, H.Cfg.Gauge.OverPulseHz)));
 		}
-		C.Text(R.X, R.Y - 4.f, PercentText(H, BSPvpHudImpl::Percent(S.Ratio)), TitleFont, D.Value, Pal.Ink, bMine ? EBSMenuAlign::Right : EBSMenuAlign::Left, R.W);
+		C.Text(R.X, R.Y - 4.f, PercentText(H, BSPvpHudImpl::Percent(S.Ratio)), Num, D.Value, Pal.Ink, bMine ? EBSMenuAlign::Right : EBSMenuAlign::Left, R.W);
 	}
 
 	void DrawPlayers(IBSPvpCanvas& C, const FBSPvpHud& H, int32 Side)
@@ -1049,12 +1082,14 @@ namespace BSPvpHudViewImpl
 
 	void DrawBossShare(IBSPvpCanvas& C, const FBSPvpHud& H)
 	{
+		// Avant le premier coup, 50 / 50 n'apprend rien
+		if (!H.bBossTouched) { return; }
 		const FBSPvpHudConfig::FShare& B = H.Cfg.Share;
 		const FBSPvpPalette& Pal = H.Cfg.Pal;
 		const float Y = H.Cfg.Compact.ShareTopPx;
 		const FBSMenuRect R{C.Width() * 0.5f - B.WidthPx * 0.5f, Y, B.WidthPx, B.HeightPx};
 		const float Cut = R.W * H.BossShare;
-		const float A = H.bBossTouched ? 1.f : 0.35f;
+		const float A = 1.f;
 		C.Rect(R.Grow(2.f), FBSMenuColor{0.f, 0.f, 0.f, 0.8f});
 		C.Rect(R, Pal.IronDark.WithA(0.95f));
 		const FBSMenuColor Deep = Pal.IronDark;
@@ -1116,7 +1151,7 @@ namespace BSPvpHudViewImpl
 		BSPvpDraw::Keycap(C, R.X + (R.W - Kw) * 0.5f, R.Bottom() + 6.f, H.MenuKey, K.KeyPx, Pal, H.bAffordable ? 1.f : 0.55f, H.bAffordable ? &H.Ally : nullptr);
 		const float Ax = R.X - K.AmountWPx - 8.f;
 		const float Ay = R.Y + R.H * 0.5f - K.AmountPx * 0.66f;
-		C.Text(Ax, Ay, FString::FromInt(FMath::TruncToInt(H.Rancune)), TitleFont, K.AmountPx, Lit, EBSMenuAlign::Right, K.AmountWPx);
+		C.Text(Ax, Ay, FString::FromInt(FMath::TruncToInt(H.Rancune)), Num, K.AmountPx, Lit, EBSMenuAlign::Right, K.AmountWPx);
 		for (const FBSPvpHud::FGain& G : H.Gains)
 		{
 			const float T = FMath::Clamp(G.Age / FMath::Max(K.GainS, 0.01f), 0.f, 1.f);

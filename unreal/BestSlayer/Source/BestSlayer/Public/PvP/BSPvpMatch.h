@@ -103,6 +103,8 @@ enum class EBSPvpEventType : uint8
 	GrantGold,
 	/** Team, Amount. */
 	RancuneGained,
+	/** Un héros tombe : Team et Slot = victime, Id = héros adverse qui l'a mis à terre (0 : aucun). */
+	HeroDown,
 	/** Winner, Text = « fanal », « timeout » ou « abandoned ». */
 	Decided,
 };
@@ -268,6 +270,8 @@ public:
 	FBSPvpDuelOutcome HitHero(int32 VictimSlot, const FBSPvpDuelHit& Hit);
 	void OnBossDamaged(EBSPvpTeam Team, float Amount);
 	void OnBossKilled();
+	/** Renforts sifflés par le boss commun : monstres ordinaires, annoncés et comptés, partagés entre les deux moitiés. */
+	void AddBossAdds(const FString& TypeId, const TArray<FVector2D>& Points);
 	void SetBossHealth(float Health) { BossHp = Health; }
 	/** Nouvelle vie d'un héros : ses salves et sa Ténacité repartent de zéro. */
 	void OnHeroRespawned(int32 Slot);
@@ -427,4 +431,5 @@ private:
 	float BossDealt[2] = {0.f, 0.f};
 	EBSPvpWinner BossLast = EBSPvpWinner::Nul;
 	TArray<int32> BossSlots;
+	int32 AddsCalled = 0;
 };

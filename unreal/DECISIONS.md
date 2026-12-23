@@ -283,3 +283,8 @@ Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code d
 - **V-27. Les secousses du boss commun se sentent dans la fosse et s'éteignent autour.** Entières à l'intérieur, nulles à une fois et demie son rayon du bord : celui qui défend son Fanal garde une image stable. Le solo ne change pas.
 - **V-28. Barre du boss commun : ivoire, avec son nom au-dessus.** Le rouge du solo se confondait avec la vie du joueur et les dangers. Son annonce ne dit que son arrivée ; la règle est dans la consigne.
 - **V-29. En 4:3, le fil des événements passe sous la jauge adverse** au lieu de la couvrir.
+- **V-30. Une mise à terre se dit et s'entend.** « Vous mettez Sévère à terre » au centre, avec un gong bref et une légère secousse, pour celui qui porte le coup ; les autres lisent une ligne dans le fil. Absent de Godot, comme les phrases.
+- **V-31. Les renforts du boss commun se partagent un sur deux entre les deux moitiés**, annoncés et comptés comme les autres monstres. Ils restent quand le boss se retire. Aucune équipe n'en reçoit plus que l'autre.
+- **V-32. La visée et l'aide à la manette prennent l'adversaire, jamais l'allié ni son propre Fanal** (`IBSHittable::CanReceiveHitFrom`). Le viseur s'allume aussi sur le Fanal adverse quand ses Brèches sont ouvertes. Le solo ne change pas.
+- **V-33. Écran de fin : cadres et jauges aux couleurs des équipes.** L'or est gardé pour les meilleures valeurs et la victoire.
+- **V-34. Le partage du boss n'apparaît qu'au premier coup**, et le chrono comme les pourcentages ont des chiffres de hauteur égale.

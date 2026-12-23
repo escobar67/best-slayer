@@ -290,7 +290,6 @@ void UBSAudioSubsystem::FollowHero(AActor* Local)
 		Other->OnHitLandedBP.RemoveDynamic(this, &UBSAudioSubsystem::HandleHitLanded);
 		Other->OnHeroHurtBP.RemoveDynamic(this, &UBSAudioSubsystem::HandleHeroHurt);
 		Other->OnHeroDiedBP.RemoveDynamic(this, &UBSAudioSubsystem::HandleHeroDied);
-		Other->OnOrbsReflectedBP.RemoveDynamic(this, &UBSAudioSubsystem::HandleOrbsReflected);
 	}
 	bChosenHero = true;
 	Hero = Local;

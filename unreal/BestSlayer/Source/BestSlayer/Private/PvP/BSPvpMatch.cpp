@@ -2,6 +2,7 @@
 
 #include "PvP/BSPvpEconomy.h"
 #include "Waves/BSWaveSchedule.h"
+#include "Waves/BSWavePlacer.h"
 
 namespace BSPvpMatchImpl
 {
@@ -609,7 +610,12 @@ void FBSPvpMatch::OnHeroKilled(int32 VictimSlot, int32 KillerSlot)
 		return;
 	}
 	const FBSPvpHero* Killer = FindHero(KillerSlot);
-	Summary.AddKo(Killer && Killer->Team != Victim->Team ? KillerSlot : 0, VictimSlot);
+	const int32 By = Killer && Killer->Team != Victim->Team ? KillerSlot : 0;
+	Summary.AddKo(By, VictimSlot);
+	FBSPvpEvent& E = Emit(EBSPvpEventType::HeroDown);
+	E.Team = Victim->Team;
+	E.Slot = VictimSlot;
+	E.Id = By;
 }
 
 FBSPvpMatch::FVictim& FBSPvpMatch::VictimFor(int32 Slot)
@@ -1152,6 +1158,31 @@ void FBSPvpMatch::WithdrawBoss()
 			E.Team = BSPvpTeams::At(I);
 			E.Amount = Part;
 		}
+	}
+}
+
+void FBSPvpMatch::AddBossAdds(const FString& TypeId, const TArray<FVector2D>& Points)
+{
+	if (!bBoss || bFinished)
+	{
+		return;
+	}
+	TArray<FVector2D> Feet;
+	for (const FBSPvpHero& H : Party)
+	{
+		if (H.bAlive) { Feet.Add(H.At); }
+	}
+	for (int32 I = 0; I < Points.Num(); ++I)
+	{
+		FBSPvpMonster M;
+		M.Entry.TypeId = TypeId;
+		// Chacun son tour : aucune équipe ne reçoit plus de renforts que l'autre
+		M.Zone = BSPvpTeams::At(AddsCalled++ % 2);
+		M.At = BSDebordementRules::Fold(BSWavePlacer::KeepAway(Points[I], Feet, Setup.Waves.BossAddMinDistance, Setup.Waves), M.Zone, Setup.Debordement, Setup.Half);
+		M.Wave = FMath::Max(Pacer.Wave(M.Zone), 1);
+		M.MarkerS = static_cast<float>(Setup.Waves.MarkerTime);
+		Announce(M);
+		Emit(EBSPvpEventType::GroupSound).At = M.At;
 	}
 }
 

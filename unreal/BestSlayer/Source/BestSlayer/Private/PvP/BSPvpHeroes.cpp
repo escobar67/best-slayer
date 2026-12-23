@@ -30,6 +30,12 @@ UBSPvpHeroTag* UBSPvpHeroTag::Of(const AActor* Actor)
 	return Actor ? Actor->FindComponentByClass<UBSPvpHeroTag>() : nullptr;
 }
 
+bool UBSPvpHeroTag::CanBeHitBy(const AActor& Attacker) const
+{
+	const UBSPvpHeroTag* By = Of(&Attacker);
+	return By && By->Team != Team && CanBeHit();
+}
+
 bool UBSPvpHeroTag::CanBeHit() const
 {
 	const UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(GetOwner());

@@ -249,12 +249,42 @@ BS_TEST(FBSPvpHudBossTest, "BestSlayer.PvP.HudBoss")
 	FStage S(686.f);
 	S.Run(6.f);
 	BS_TRUE("boss commun présent", S.Hud.bBoss);
+	// Renforts du boss : un par moitié, annoncés puis comptés comme les autres
+	const auto Count = [&S](EBSPvpTeam Zone) { int32 N = 0; for (const FBSPvpMonster& M : S.World.Match.Monsters()) { N += M.Zone == Zone ? 1 : 0; } return N; };
+	S.World.Clear(EBSPvpTeam::Rouge, 1);
+	S.World.Clear(EBSPvpTeam::Bleu, 2);
+	const int32 Red = Count(EBSPvpTeam::Rouge);
+	const int32 Blue = Count(EBSPvpTeam::Bleu);
+	S.World.Match.AddBossAdds(TEXT("faucheur"), {FVector2D(0.0, 6.0), FVector2D(0.0, -6.0)});
+	int32 Told = 0;
+	for (const FBSPvpEvent& E : S.World.Match.TakeEvents()) { Told += E.Type == EBSPvpEventType::MonsterAnnounced ? 1 : 0; }
+	BS_EQ("deux renforts annoncés", Told, 2);
+	S.Run(1.f, false);
+	BS_TRUE("un dans chaque moitié", Count(EBSPvpTeam::Rouge) > Red && Count(EBSPvpTeam::Bleu) > Blue);
 	BS_TRUE("annonce courte, règle dans la consigne", BSPvpText::Head(TEXT("Il surgit : à vous")) == TEXT("Il surgit") && BSPvpText::Head(TEXT("Rien")) == TEXT("Rien"));
 	S.World.Match.OnBossDamaged(EBSPvpTeam::Rouge, 600.f);
 	S.World.Match.OnBossDamaged(EBSPvpTeam::Bleu, 200.f);
 	S.Run(0.5f);
 	BS_TRUE("notre part du boss", S.Hud.BossShare > 0.6f);
 	BS_TRUE("boss : tout tient", Check(S.Hud, "hud_boss"));
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpHudKoTest, "BestSlayer.PvP.HudMiseATerre")
+{
+	using namespace BSPvpHudUtil;
+	FStage S(150.f);
+	S.Run(1.f);
+	S.World.Match.OnHeroKilled(2, 1);
+	S.Run(0.3f);
+	BS_TRUE("le joueur le lit au centre", S.Says(TEXT("breach"), TEXT("Vous mettez")));
+	BS_TRUE("et l'entend", S.Sounds.Contains(S.Hud.Cfg.KoSound));
+	S.World.Match.OnHeroKilled(3, 4);
+	S.World.Match.OnHeroKilled(1, 2);
+	S.Run(0.3f);
+	BS_TRUE("l'allié tombé, dans le fil", S.Says(TEXT("feed"), TEXT("à terre")));
+	BS_TRUE("son propre vainqueur", S.Says(TEXT("feed"), TEXT("vous met à terre")));
+	BS_TRUE("mise à terre : tout tient", Check(S.Hud, "hud_ko"));
 	BS_PASS;
 }
 

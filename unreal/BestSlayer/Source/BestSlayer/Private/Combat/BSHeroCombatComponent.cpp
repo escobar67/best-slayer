@@ -463,7 +463,7 @@ TArray<UBSHeroCombatComponent::FCandidate> UBSHeroCombatComponent::GatherCandida
 		Seen.Add(A);
 		KnownTargets.Add(static_cast<uint64>(A->GetUniqueID()), A);
 		const IBSHittable* Hittable = Cast<IBSHittable>(A);
-		if (Hittable ? !Hittable->CanReceiveHeroHit() : !A->ActorHasTag(EnemyTag))
+		if (Hittable ? !Hittable->CanReceiveHitFrom(*Owner) : !A->ActorHasTag(EnemyTag))
 		{
 			continue;
 		}

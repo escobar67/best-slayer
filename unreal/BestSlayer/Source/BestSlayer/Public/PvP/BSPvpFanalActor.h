@@ -44,6 +44,7 @@ public:
 
 	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
 	virtual bool CanReceiveHeroHit() const override { return bOpen && !bFallen; }
+	virtual bool CanReceiveHitFrom(const AActor& Attacker) const override;
 	virtual bool GetStrikePoint(const FVector& From, FVector& OutAt) const override;
 	virtual bool IsStone() const override { return true; }
 	virtual void Tick(float DeltaSeconds) override;

@@ -10,6 +10,7 @@
 #include "Data/BSGameDataSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "Hero/Control/BSHeroLensComponent.h"
 #include "Hero/Control/BSHeroViewComponent.h"
@@ -20,6 +21,7 @@
 #include "Misc/Paths.h"
 #include "Progression/BSProgressionSubsystem.h"
 #include "PvP/BSPvpDirector.h"
+#include "PvP/BSPvpFanalActor.h"
 #include "PvP/BSPvpHeroes.h"
 #include "PvP/BSPvpMatchConfig.h"
 #include "UI/BSHudDataLoader.h"
@@ -100,6 +102,8 @@ TSharedRef<FBSPvpScreenData> FBSPvpScreenData::Read()
 	D->Vitals.SetFoeBars(BSPvpDraw::Hex(Match.BarFill, D->Vitals.BarFill), BSPvpDraw::Hex(Match.BarTrail, D->Vitals.BarTrail), BSPvpDraw::Hex(Match.BarEmpty, D->Vitals.BarEmpty));
 	D->Lobby = FBSPvpLobbyConfig::Load(HudJson);
 	D->End = FBSPvpEndConfig::Load(HudJson);
+	D->End.Ally = D->Ally;
+	D->End.Enemy = D->Enemy;
 	D->Band = FBSPvpBandConfig::Load(From(TEXT("progression.json")), D->Tuning);
 	for (const FString& Id : BSMenuCatalog::HeroIds())
 	{
@@ -462,7 +466,19 @@ bool UBSPvpHudWidget::IsFoeAimed(const UBSMatchHeroRig& Rig) const
 	FCollisionQueryParams Without;
 	Without.AddIgnoredActor(Hero);
 	FHitResult Hit;
-	if (!GetWorld()->LineTraceSingleByObjectType(Hit, From, From + Camera->GetCameraRotation().Vector() * Data->Vitals.Aim.TargetRangeM * 100.f, Solid, Without))
+	const FVector End = From + Camera->GetCameraRotation().Vector() * Data->Vitals.Aim.TargetRangeM * 100.f;
+	const bool bHit = GetWorld()->LineTraceSingleByObjectType(Hit, From, End, Solid, Without);
+	const float ReachCm = (Rig.GetReachM() + BSPvpScreensImpl::AimMarginM) * 100.f;
+	// Le Fanal adverse, Brèches ouvertes : ses murs ne sont ni du décor fixe ni un corps
+	for (TActorIterator<ABSPvpFanal> It(GetWorld()); It; ++It)
+	{
+		FHitResult Wall;
+		if (It->CanReceiveHitFrom(*Hero) && It->ActorLineTraceSingle(Wall, From, End, ECC_WorldDynamic, Without) && (!bHit || Wall.Distance < Hit.Distance))
+		{
+			return FVector::Dist(Hero->GetActorLocation(), Wall.ImpactPoint) <= ReachCm;
+		}
+	}
+	if (!bHit)
 	{
 		return false;
 	}
@@ -472,7 +488,7 @@ bool UBSPvpHudWidget::IsFoeAimed(const UBSMatchHeroRig& Rig) const
 	const UBSPvpHeroTag* Rival = UBSPvpHeroTag::Of(Struck);
 	const UBSPvpHeroTag* Mine = UBSPvpHeroTag::Of(Hero);
 	const bool bFoe = (Foe && !Foe->IsDead()) || (Big && !Big->IsDead()) || (Rival && Mine && Rival->Team != Mine->Team && Rival->CanBeHit());
-	return bFoe && FVector::Dist(Hero->GetActorLocation(), Hit.ImpactPoint) <= (Rig.GetReachM() + BSPvpScreensImpl::AimMarginM) * 100.f;
+	return bFoe && FVector::Dist(Hero->GetActorLocation(), Hit.ImpactPoint) <= ReachCm;
 }
 
 void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out)

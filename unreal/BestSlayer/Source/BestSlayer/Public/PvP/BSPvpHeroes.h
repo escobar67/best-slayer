@@ -42,6 +42,8 @@ public:
 	/** Coup d'un autre héros ; rend les dégâts à afficher (0 : même équipe, Brèches fermées, esquivé ou plafonné). */
 	int32 Take(const FBSHitPacket& Packet);
 	bool CanBeHit() const;
+	/** Vrai si Attacker est un héros de l'autre équipe et qu'un coup peut compter. */
+	bool CanBeHitBy(const AActor& Attacker) const;
 	/** Emplacement du dernier héros adverse qui l'a blessé il y a moins de WindowS ; 0 : personne. */
 	int32 LastFoe(float WindowS) const;
 	/** Nouvelle vie : le passé est oublié, il est protégé jusqu'à sa première attaque. */
@@ -69,6 +71,7 @@ public:
 	ABSPvpFantassin();
 	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return Badge->Take(Packet); }
 	virtual bool CanReceiveHeroHit() const override { return Badge->CanBeHit(); }
+	virtual bool CanReceiveHitFrom(const AActor& Attacker) const override { return Badge->CanBeHitBy(Attacker); }
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|PvP") TObjectPtr<UBSPvpHeroTag> Badge;
 };
 
@@ -80,6 +83,7 @@ public:
 	ABSPvpSevere();
 	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return Badge->Take(Packet); }
 	virtual bool CanReceiveHeroHit() const override { return Badge->CanBeHit(); }
+	virtual bool CanReceiveHitFrom(const AActor& Attacker) const override { return Badge->CanBeHitBy(Attacker); }
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|PvP") TObjectPtr<UBSPvpHeroTag> Badge;
 };
 
@@ -91,6 +95,7 @@ public:
 	ABSPvpDemain9();
 	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return Badge->Take(Packet); }
 	virtual bool CanReceiveHeroHit() const override { return Badge->CanBeHit(); }
+	virtual bool CanReceiveHitFrom(const AActor& Attacker) const override { return Badge->CanBeHitBy(Attacker); }
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|PvP") TObjectPtr<UBSPvpHeroTag> Badge;
 };
 
@@ -102,6 +107,7 @@ public:
 	ABSPvpBreche();
 	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return Badge->Take(Packet); }
 	virtual bool CanReceiveHeroHit() const override { return Badge->CanBeHit(); }
+	virtual bool CanReceiveHitFrom(const AActor& Attacker) const override { return Badge->CanBeHitBy(Attacker); }
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|PvP") TObjectPtr<UBSPvpHeroTag> Badge;
 };
 
