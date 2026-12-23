@@ -193,13 +193,18 @@ const TArray<FBSItemStat>* FBSWeaponForge::StatsOf(const FString& Action, const 
 bool FBSWeaponForge::ChangesSomething(const FString& Action, const FString& HeroId, const FBSHeroStats& Stats) const
 {
 	const TArray<FBSItemStat>* ItemStats = StatsOf(Action, HeroId);
-	if (ItemStats == nullptr || ItemStats->IsEmpty())
+	return ItemStats == nullptr || Moves(*ItemStats, Stats);
+}
+
+bool FBSWeaponForge::Moves(const TArray<FBSItemStat>& ItemStats, const FBSHeroStats& Stats) const
+{
+	if (ItemStats.IsEmpty())
 	{
 		return true;
 	}
 	FBSHeroStats Preview = Stats;
-	StatMap->Apply(Preview, *ItemStats, TEXT("item:forge_preview"));
-	for (const FBSItemStat& S : *ItemStats)
+	StatMap->Apply(Preview, ItemStats, TEXT("item:forge_preview"));
+	for (const FBSItemStat& S : ItemStats)
 	{
 		const FBSItemStatTarget* T = StatMap->Find(S.Key);
 		if (T == nullptr || !BSForgeRules::NearlySame(Stats.Get(T->Stat), Preview.Get(T->Stat)))
@@ -341,10 +346,22 @@ EBSForgeRefusal FBSWeaponForge::EnchantRefusal(const FString& ItemId, const FStr
 	return Wallet->CanAfford(Config->Enchants.Cost) ? EBSForgeRefusal::None : EBSForgeRefusal::Cost;
 }
 
+EBSForgeRefusal FBSWeaponForge::EnchantBuyRefusal(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access,
+	const FBSHeroInventory& Items, const FBSHeroStats& Stats) const
+{
+	const EBSForgeRefusal Reason = EnchantRefusal(ItemId, EnchantId, Access, Items);
+	if (Reason != EBSForgeRefusal::None)
+	{
+		return Reason;
+	}
+	const FBSItemDef* Item = Items.Owned(ItemId);
+	return Moves(Config->Enchants.StatsFor(EnchantId, Item ? Item->Rarity : FString(TEXT("commun"))), Stats) ? EBSForgeRefusal::None : EBSForgeRefusal::NoEffect;
+}
+
 EBSForgeRefusal FBSWeaponForge::BuyEnchant(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access,
 	const FBSHeroInventory& Items, FBSHeroStats& Stats)
 {
-	const EBSForgeRefusal Reason = EnchantRefusal(ItemId, EnchantId, Access, Items);
+	const EBSForgeRefusal Reason = EnchantBuyRefusal(ItemId, EnchantId, Access, Items, Stats);
 	if (Reason != EBSForgeRefusal::None)
 	{
 		return Reason;

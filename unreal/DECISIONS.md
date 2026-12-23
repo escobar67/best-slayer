@@ -142,6 +142,34 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-27. PvP : on ne porte que ce qui est dans `main`.** Les Manches de la Faille (PR 455) attendent : Juan David a refusé cette version et la refonte n'est pas validée. La Cape de fumée (PR 452) attend sa fusion.
 - **D-36. Jauge de déséquilibre des boss : l'étiquette du coup passe devant l'énumération du Fantassin.** Comme dans Godot, `bosses.json > stagger > tag_gains` compte pour Brèche, Sévère et Demain-9, et un orbe renvoyé vaut `gain_reflect`. Rien ne change pour les coups du Fantassin.
 
+### Hub et forge
+
+- **HF-1. La forge s'ouvre avec F, en préparation et entre deux vagues, jamais en combat.** Une carte, un pacte ou une porte à portée garde la touche. Pas de réouverture par la même pression.
+- **HF-2. L'enchantement suit Godot** (coûts, tirages, refus) ; l'écran suit la maquette « fer forgé » v3 validée par Juan David.
+- **HF-3. Au hub, on incarne le dernier héros joué.** Le vestiaire change le personnage sur place, sans recharger. Godot faisait de même au vestiaire.
+- **HF-4. Le mannequin est en paille** (bois dans Godot) : c'est la cible, elle doit se détacher des poteaux. L'onde d'entraînement ne sert que pour Brèche, part seulement atelier ouvert, montre sa portée (éclats rouges, corps à corps) et ne coûte aucun PV.
+- **HF-6. Au hub, l'ultime est toujours prêt** : jauge pleine dès l'arrivée, après un échange de héros et dès qu'il est parti, comme Godot.
+- **HF-7. Un pacte refusé garde la touche d'interaction** : devant l'autel, F dit pourquoi le pacte est refusé et n'ouvre pas la forge. La phrase de l'onglet Objets dit « même force pour toutes les raretés » : c'est la règle codée, le texte de Godot (`fr.po`) promettait le contraire.
+- **HF-8. Natte de paille sous le mannequin** au lieu du tapis rouge : le rouge reste au corps à corps, l'onde d'exercice s'y lit.
+- **HF-9. Des cartes gardées en réserve n'empêchent pas de forger** ; seul l'écran des cartes affiché bloque (comme Godot).
+- **HF-10. La touche Interagir du joueur ferme la forge avant tout raccourci de menu**, sauf flèches, Entrée, Échap et leurs pareils à la manette.
+- **HF-11. L'atelier se range seul 5 s après le dernier objectif** ; le guide propose aussi « Arrêter l'entraînement ». Ses consignes citent les touches réglées.
+- **HF-12. Allée de six vasques et filets de bronze** du départ à la Porte, qui s'ouvre sur une nuit étoilée : la cour vide manquait d'un axe.
+- **HF-13. Panneau « Maîtrise » détaillé non porté** : la méta-progression n'existe pas encore sous Unreal ; la stèle en garde le résumé.
+- **HF-14. Prix hors de portée écrits en rouille sur la ligne** (icône et montant manquant), pour ne plus ouvrir chaque fiche.
+- **HF-15. Feux du hub vivants** : langues et braises redessinées à chaque image, foyer de forge près de l'établi. Pas de crépitement : aucun son de feu dans le jeu.
+- **HF-16. Le hub joue l'ambiance de la Cour des Astres**, quelle que soit l'arène chargée dessous.
+- **HF-17. Le hub a sa propre nuit** (lune, ciel étoilé, brume, exposition), posée par `ABSHubNight` d'après `hub.gd` : celle de la carte chargée dessous est éteinte. Valeurs dans `BSHubNightLook.h`.
+- **HF-18. Rien ne se vend si rien ne change** : une ligne fermée (arme au rang maximal, mutation trop tôt) montre un cadenas et la raison, sans prix ; un renfort sans effet est refusé. Godot l'encaissait : écart voulu.
+- **HF-19. L'Établi reste la porte des réglages**, comme Godot, mais son étiquette le dit : « Image, son, touches, confort ». Le foyer à côté est un décor.
+- **HF-20. Interagir referme une station du hub**, sauf la Porte (la touche y confirmerait un départ). Le temps du hub s'arrête sous un panneau.
+- **HF-21. Au vestiaire, le nouveau héros fait son arrivée** (celle du début de partie) au lieu d'apparaître d'un coup.
+- **HF-22. Confort : avec « flashs réduits », la forge et le mannequin s'éclairent moins fort** et jamais plus de deux fois et demie par seconde.
+- **HF-23. L'état de la forge suit la partie suspendue** : rangs, mutations, renforts et propositions reviennent, rien n'est repayé ni retiré au sort.
+- **HF-24. Bannières et auvent du hub en drap bleu ardoise** au lieu du rouge : le rouge ne dit plus que le corps à corps, l'onde d'exercice comprise.
+- **HF-25. La forge se referme seule dès qu'elle n'est plus permise** (vague lancée, héros à terre, partie finie). Faire attendre la vague tant qu'un joueur forge, comme Godot, reste à brancher avec la coop.
+- **HF-5. Historique : 20 parties gardées, 5 affichées**, avec « Copier » et « Rejouer » la graine.
+
 ### Sauvegarde, réglages et touches
 
 Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et la même somme de contrôle. Écarts voulus :
