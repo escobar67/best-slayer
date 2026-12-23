@@ -4900,6 +4900,17 @@
 - **Vérifié au cloud** : `bash unreal/tools/cloud-tests/run.sh` 171/171 ; `check-engine.sh` 0 erreur sur l'arbre du lot du matin. Aperçus : `BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus` puis `python3 unreal/tools/menu_previews.py <dossier> <sortie>`.
 - **Attend le PC** : JAMAIS compilé avec MSVC ni vu en jeu. À regarder : `bs.Menu accueil`, `bs.Menu pause`, `bs.Menu victoire`, `bs.Menu hub` (éclairage et matières du parvis, caméra devant le héros à la victoire).
 - **À brancher (autres dossiers)** : `ABSGameMode::PickSeed` ne lit pas encore la graine et la difficulté choisies (`UBSMenuSubsystem::GetLaunch()`, `BSMenuSeed::ToRunSeed`) ; niveau et cartes de la partie par `UBSMenuSubsystem::SetBuild` (Progression) ; maîtrise (PM) ; sensibilité de caméra (lignes cachées tant qu'elle n'est pas réglable).
+## 2026-12-23 — Unreal : partie complète, tour 1 du contrôle AAA (claude/project-thread-g9h19g → claude/project-thread-4xk2a2-cloud)
+
+- E15 : les cinq mutateurs sont annoncés (`banner_seconds`) et appliqués en entier ; Double Boss et Nuit Néon compris (`Match/BSMatchDirectorBuild`, `BSMatchNight`). Forcer : `-BSMutators=double_boss,nuit_neon` ou `off`. Les deux boss lâchent chacun leur expérience.
+- E17, E18 : troisième objet d'une famille = une transformation, une seule fois (annonce, aura, stats) ; tirages, Uniques et stats finales identiques à Godot sur 16 parties × 30 offres (module `match_effets`, référence refaite par `match_effets.golden.gd`).
+- U10 : `UBSMenuTransit` (GameInstance) tient le voile de Lancer, Rejouer, Hub et Accueil ; écran de chargement au bout d'une seconde, tout de suite pour Lancer. Un double Slate est donné à MoviePlayer pour rester animé pendant `LoadMap`. Pour ouvrir une carte depuis le jeu, passer par `UBSMenuSubsystem::LeaveMatch`, pas par `OpenLevel`. Nouveau module dans `BestSlayer.Build.cs` : `MoviePlayer`.
+- U13 : sous 1600 de large (base 1080), les héros deviennent des vignettes et le portrait tient entre la liste et la fiche ; test géométrique à 1440, 1600, 1728 et 1920.
+- `ABSEnemyBase::AttackCooldownScale` (1 par défaut) : récupération et intervalle de tir ; accord du chef d'orchestre le 23/12, test `BestSlayer.Enemies.AttackCooldownScale`.
+- Contrôles : `bash unreal/tools/cloud-tests/run.sh` 511/511 (branche cloud fusionnée) ; `check-engine.sh` 258 fichiers, 0 erreur. JAMAIS compilé par MSVC ni vu en jeu.
+- Reste, dans `Presentation/` (signalé au fil d'intégration) : avec deux boss, la gerbe de mort (`BSCombatFx`) et la caméra de combat (`BSBossCamera`) suivent un seul boss. `reveal_after_s` à ajouter à `hud.json > loading_screen` (1 s par défaut dans le code).
+- À voir sur PC : signatures de `MoviePlayer.h`, `Containers/Ticker.h`, `SLeafWidget` ; fluidité des quatre trajets en jeu lancé (dans l'éditeur, MoviePlayer est coupé) ; focus clavier et manette après un clic sur le voile ; lisibilité de Nuit Néon et coût de ses lampes.
+
 ## 2026-12-22 — Unreal : déroulé de partie (PR 481 → claude/project-thread-4xk2a2-cloud)
 
 - Fait, tout dans `Match/` : règles, vagues, événements, étal, victoire et défaite en logique pure ; partie jouable avec quatre héros (Fantassin, Sévère, Demain-9, Brèche), quatre boss (Contremaître, Mère-Crachat, Grand Recycleur, Astrarique) et deux arènes (Fonderie, Radôme). Les menus du jeu tiennent accueil, pause et fin par `UBSMatchFeed::bMenusInCharge` ; `ABSAutoPilot` joue aussi cette partie.

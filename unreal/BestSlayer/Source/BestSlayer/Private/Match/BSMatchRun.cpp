@@ -66,6 +66,9 @@ bool FBSMatchRun::Begin(const FBSMatchFiles& Files, const FBSMatchChoice& InChoi
 		: BSMatchRules::FinalBossFor(MatchConfig.Mode, Files.Bosses.Texts(TEXT("final_boss_pool")), Choice.Seed);
 	UsedMidBosses.Reset();
 	bFinalBossUp = false;
+	BossCount = 1;
+	BossHealthMult = 1.f;
+	BossesUp = 0;
 	bFinished = false;
 	Input = FBSWaveInput();
 	Heroes.Reset();
@@ -200,6 +203,12 @@ void FBSMatchRun::FollowWaves(int32 From)
 	}
 }
 
+void FBSMatchRun::SetBossRules(int32 Count, float HealthMult)
+{
+	BossCount = FMath::Max(Count, 1);
+	BossHealthMult = BossCount > 1 && HealthMult > 0.f ? HealthMult : 1.f;
+}
+
 void FBSMatchRun::OrderBoss(bool bFinal, int32 MidIndex)
 {
 	FBSGameRng* BossRng = Rng.Stream(TEXT("boss"));
@@ -228,16 +237,34 @@ void FBSMatchRun::OrderBoss(bool bFinal, int32 MidIndex)
 	// Tiré même si le boss a sa porte : le flux de hasard reste le même
 	Order.At = Flow.PickBossPoint(bFinal, Input);
 	// Graine du boss dérivée de la partie : ne décale aucun flux
-	Order.AISeed = static_cast<int32>(FBSRngStreams::DeriveSeed(Choice.Seed, FString(TEXT("boss_ai")) + FString::FromInt(bFinal ? 99 : MidIndex)) & 0x7fffffffULL);
+	const FString SeedKey = FString(TEXT("boss_ai")) + FString::FromInt(bFinal ? 99 : MidIndex);
+	const auto SeedOf = [this](const FString& Key) { return static_cast<int32>(FBSRngStreams::DeriveSeed(Choice.Seed, Key) & 0x7fffffffULL); };
+	Order.AISeed = SeedOf(SeedKey);
+	Order.HealthMult = BossHealthMult;
 	bFinalBossUp = bFinal;
+	BossesUp = BossCount;
 	State.NoteBossSpawned();
 	BossOrders.Add(Order);
+	// Jumeaux (wave_manager.gd > _spawn_twin_bosses) : mêmes réglages, chacun sur l'anneau, jamais devant le héros
+	for (int32 i = 1; i < BossCount; ++i)
+	{
+		FBSMatchBossOrder Twin = Order;
+		Twin.bTwin = true;
+		Twin.At = Flow.PickBossPoint(false, Input);
+		Twin.AISeed = SeedOf(SeedKey + TEXT(":jumeau") + FString::FromInt(i));
+		BossOrders.Add(Twin);
+	}
 }
 
 void FBSMatchRun::NoteBossKilled(int32 Slot)
 {
 	if (!Host || State.IsOver() || Flow.GetStage() != EBSWaveStage::Boss)
 	{
+		return;
+	}
+	if (--BossesUp > 0)
+	{
+		State.NoteKill(Slot);
 		return;
 	}
 	State.NoteBossKilled(Slot, bFinalBossUp);
@@ -260,6 +287,10 @@ void FBSMatchRun::NoteBossKilled(int32 Slot)
 void FBSMatchRun::NoteBossMissing()
 {
 	if (!Host || State.IsOver() || Flow.GetStage() != EBSWaveStage::Boss)
+	{
+		return;
+	}
+	if (--BossesUp > 0)
 	{
 		return;
 	}
