@@ -312,6 +312,42 @@ BS_TEST(FBSAaaHitTest, "BestSlayer.Aaa.Coups.EclatEtEcrasement")
 	S.Age = 1.f;
 	BS_NEAR("Revenu", S.Now(), 0.f, 0.0001f);
 	BS_TRUE("Le Tireur est rigide", C.Rigid.Contains(FString(TEXT("tireur"))));
+	const FVector Dash(1.25, 1.25, 0.8);
+	BS_NEAR("Ruée : tassé dès la première image", FBSAaaSquash::HeroScale(Dash, 0.f).Z, 0.8, 0.0001);
+	BS_NEAR("Ruée : taille rendue", FBSAaaSquash::HeroScale(Dash, 1.f).Z, 1.0, 0.0001);
+	BS_PASS;
+}
+
+BS_TEST(FBSAaaHeroGestureTest, "BestSlayer.Aaa.Heros.CouleurEsquiveGel")
+{
+	FAll D;
+	const FLinearColor None(0.f, 0.f, 0.f);
+	TArray<FLinearColor> Seen;
+	for (const TCHAR* Id : {TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")})
+	{
+		const FLinearColor Own = BSAaaRecipes::HeroColor(D.Feedback, FString(Id), None);
+		BS_TRUE("Couleur propre trouvée", Own.R + Own.G + Own.B > 0.3f);
+		for (const FLinearColor& Other : Seen)
+		{
+			BS_TRUE("Couleur propre à un seul héros", FMath::Abs(Own.R - Other.R) + FMath::Abs(Own.G - Other.G) + FMath::Abs(Own.B - Other.B) > 0.1f);
+		}
+		Seen.Add(Own);
+	}
+	FBSVfxSim Sim;
+	const FVector Chest(0, 0, 110);
+	BSAaaRecipes::ReadDodge(Sim, D.Vfx, Chest, FVector(1, 0, 0));
+	BS_EQ("Esquive : deux traits", Sim.GetSpears().Num(), 2);
+	Sim.Step(0.04f);
+	const float Held = Sim.GetSpears()[0].Age;
+	Sim.SetFrozen(true);
+	BSAaaRecipes::ReadDodge(Sim, D.Vfx, Chest, FVector(1, 0, 0));
+	const float Fresh = Sim.GetSpears()[2].Age;
+	Sim.Step(0.05f);
+	BS_NEAR("Arrêt sur image : l'effet déjà né ne bouge plus", Sim.GetSpears()[0].Age, Held, 0.0001f);
+	BS_TRUE("L'éclat du coup joue quand même", Sim.GetSpears()[2].Age > Fresh + 0.04f);
+	Sim.SetFrozen(false);
+	Sim.Step(0.01f);
+	BS_TRUE("Reprise", Sim.GetSpears()[0].Age > Held);
 	BS_PASS;
 }
 

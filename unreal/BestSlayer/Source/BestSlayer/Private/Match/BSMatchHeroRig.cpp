@@ -31,6 +31,7 @@
 #include "Items/BSHeroItemsComponent.h"
 #include "Match/BSMatchLoot.h"
 #include "Match/BSMatchPlayerController.h"
+#include "Vfx/BSAaaWorld.h"
 #include "Presentation/BSPresentationData.h"
 #include "Progression/BSItemCatalog.h"
 #include "Waves/BSMatchFeed.h"
@@ -591,15 +592,17 @@ void UBSMatchHeroRig::HandleSevereEvent(const FBSSevereEventInfo& Info)
 	}
 	else if (Info.Kind == EBSSevereEventKind::ProjectileReflected)
 	{
-		// `projectile.gd:169` : à l'orbe renvoyée (deux orbes, deux sons, chacun à sa place), sinon aux pieds de la Sévère
-		PlaySound(TEXT("hero.reflect"), Info.TargetActor ? Info.TargetActor->GetActorLocation() : Info.Location);
+		// Son : joué par l'orbe elle-même, à sa place (ABSEnemyProjectile::ReceiveHeroHit, `projectile.gd:169`)
 	}
 }
 
 void UBSMatchHeroRig::HandleDemain9Event(const FBSDemain9EventInfo& Info)
 {
 	if (Info.Kind == EBSDemain9EventKind::DashStart) { NoteDodge(); }
-	PlaySound(Info.SoundEvent, GetOwner()->GetActorLocation());
+	if (Info.Kind != EBSDemain9EventKind::OrbReflected)   // renvoi : l'orbe joue son son à sa place (S28)
+	{
+		PlaySound(Info.SoundEvent, GetOwner()->GetActorLocation());
+	}
 	if (Info.Kind == EBSDemain9EventKind::SwingActive && Info.IsFirstActive() && !Info.bDisc)
 	{
 		NoteAttack();
@@ -624,6 +627,7 @@ void UBSMatchHeroRig::NoteHurt(bool bLanded, bool bReadDodge, const AActor* Sour
 	// Le Fantassin a déjà ses sons (UBSAudioSubsystem écoute son combat)
 	const bool bSounds = !Fantassin.IsValid();
 	if (bReadDodge && bSounds) { PlaySound(TEXT("hero.read_dodge"), GetOwner()->GetActorLocation()); }
+	if (bReadDodge) { ABSAaaWorld::ReadDodge(GetOwner()); }
 	if (!bLanded)
 	{
 		return;
@@ -781,6 +785,61 @@ void UBSMatchHeroRig::Heal(float Amount)
 	ACharacter* Hero = Body.Get();
 	UBSHeroItemsComponent* Items = Hero && Amount > 0.f && IsReady() && !IsDead() ? UBSHeroItemsComponent::Ensure(*Hero, HeroId) : nullptr;
 	if (Items) { Items->HealHero(Amount); }
+}
+
+FBSMatchVitals UBSMatchHeroRig::GetVitals() const
+{
+	FBSMatchVitals Out;
+	Out.Health = GetHealth();
+	const auto Read = [&Out](const auto& Kit)
+	{
+		Out.Ultimate = Kit.GetGauge().Charge;
+		Out.SkillCooldown = Kit.GetBody().SkillCooldownLeft();
+	};
+	if (const UBSSevereKitComponent* S = Severe.Get()) { Read(S->GetKit()); }
+	if (const UBSDemain9KitComponent* D = Demain9.Get()) { Read(D->GetKit()); }
+	if (const UBSBrecheComponent* B = Breche.Get())
+	{
+		Read(B->GetKit());
+		Out.GuardArmor = B->GetKit().GuardArmor();
+	}
+	if (const UBSHeroCombatComponent* F = Fantassin.Get())
+	{
+		Out.Ultimate = F->GetKit().GetGauge().Charge;
+		Out.SkillCooldown = F->GetKit().CooldownLeft();
+	}
+	const UBSHeroItemsComponent* Items = Body.IsValid() ? Body->FindComponentByClass<UBSHeroItemsComponent>() : nullptr;
+	if (Items && Items->GetEffects()) { Out.BreathKillsLeft = Items->GetEffects()->GetState().BreathKillsLeft; }
+	return Out;
+}
+
+void UBSMatchHeroRig::RestoreVitals(const FBSMatchVitals& Kept)
+{
+	ApplyFantassinStats(); // les PV max d'abord : ils bornent les PV rendus
+	const auto Give = [&Kept](auto& Kit)
+	{
+		Kit.GetBody().RestoreHealth(Kept.Health);
+		Kit.GetGauge().SetCharge(Kept.Ultimate);
+		if (Kept.SkillCooldown > 0.f) { Kit.GetBody().RestoreSkillCooldown(Kept.SkillCooldown, Kit.SkillCooldownTotal()); }
+	};
+	if (UBSSevereKitComponent* S = Severe.Get()) { Give(S->MutableKit()); }
+	if (UBSDemain9KitComponent* D = Demain9.Get()) { Give(D->MutableKit()); }
+	if (UBSBrecheComponent* B = Breche.Get())
+	{
+		B->MutableKit().RestoreGuardArmor(Kept.GuardArmor);
+		Give(B->MutableKit());
+	}
+	if (UBSHeroCombatComponent* F = Fantassin.Get())
+	{
+		F->MutableCombat().RestoreHealth(Kept.Health);
+		F->MutableKit().GetGauge().SetCharge(Kept.Ultimate);
+		F->MutableKit().RestoreCooldown(Kept.SkillCooldown);
+	}
+	if (UBSHeroItemsComponent* Items = Body.IsValid() ? Body->FindComponentByClass<UBSHeroItemsComponent>() : nullptr) { Items->RestoreBreath(Kept.BreathKillsLeft); }
+	DamageDealt = 0;
+	HealthLost = 0.f;
+	LastHealth = -1.f;
+	SeenUltimate = GetUltimate(); // une jauge rendue pleine ne sonne pas
 }
 
 void UBSMatchHeroRig::TakeSpecial(const FString& Special, const FString& SourceId, bool bKitKnows)

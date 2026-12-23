@@ -28,6 +28,9 @@ struct BESTSLAYER_API FBSKillLoot
 	FString Affix;
 };
 
+struct FBSRunOfferSave;
+struct FBSRunSave;
+
 /**
  * Progression dans le moteur : tient la partie (FBSRunProgression), le butin au sol et l'écran des cartes.
  * Inactif tant que personne n'appelle StartSlice ou BeginRun (ou que la console ne passe pas `bs.Progression 1`) :
@@ -114,6 +117,20 @@ public:
 	int32 ShownRerolls() const;
 	/** Héros d'un joueur ; nullptr s'il n'est pas inscrit ou a disparu. */
 	AActor* HeroOf(int32 Slot) const;
+	/**
+	 * Partie suspendue : crédite tout ce qui est au sol, sans son ni écran. Les offres gagnées attendent (bHeld) :
+	 * FillSave les garde, OpenPending les rouvre si la suspension échoue.
+	 */
+	void CollectAll();
+	/** Part de la progression : niveau, objets, bourse, tirages, offres pas encore prises. */
+	void FillSave(FBSRunSave& Out) const;
+	/** Reprise, juste après BeginRun et RegisterHero : rejoue les objets sans son. Les offres gardées : ReopenOffers. */
+	bool Resume(const FBSRunSave& Save);
+	void ReopenOffers(const TArray<FBSRunOfferSave>& Kept);
+	/** Objets rejoués par une reprise : rien à annoncer au joueur. */
+	bool IsReplaying() const { return bQuiet; }
+	/** Une offre est à l'écran : on ne suspend pas une partie au milieu d'un choix. */
+	bool HasShownOffer() const { return ShownOffer > 0; }
 	/** Écran à utiliser ; sinon celui du HUD de combat est trouvé tout seul. */
 	void BindOfferScreen(UBSOfferScreenWidget* InScreen);
 	/** Sans écran : la première carte est prise aussitôt (partie de contrôle, serveur sans affichage). */
@@ -208,4 +225,5 @@ private:
 	void ReleaseHeld();
 	/** Offre affichée ; −1 sans offre. */
 	int32 ShownOffer = -1;
+	bool bQuiet = false;
 };

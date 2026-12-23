@@ -160,6 +160,15 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **S-18. Profil Godot illisible au premier lancement : repris plus tard**, tant qu'aucune partie n'a été jouée sous Unreal.
 - **S-19. Profil et secours tous abîmés : la copie d'attente, si elle est bonne, est reprise** avant de créer un profil neuf.
 - **S-20. Chiffres du haut sur un AZERTY : la touche marquée « 1 & » vaut 1** à l'étal et pour les cartes, sans Maj.
+- **S-21. Suspendre : en solo, entre deux vagues, comme Godot.** « Suspendre et quitter » reste visible pendant un combat, avec « Disponible à la fin de la vague ». Une partie suspendue ne sert qu'une fois ; en lancer une neuve la compte comme un abandon, après confirmation. Le refus dit sa raison (vague, boss, K.O., carte à choisir). La partie quitte le disque au premier pas de la reprise : un échec, un plantage ou une sortie pendant le chargement ne la perd pas.
+- **S-22. Ce qu'une reprise ne rend pas**, comme Godot : série d'éliminations en cours, portail ou Faille acceptée mais pas finie, étal du marchand. Les cartes en attente se rouvrent 1,2 s après la reprise.
+- **S-23. Reprise ratée au chargement : la partie est rendue**, pas perdue. Godot la détruisait dès l'ouverture.
+- **S-24. Stick partiellement remappé : les sens restés sur le stick gardent leur progressivité** (marche lente, visée fine). Dans Godot aussi, chaque sens est lu à part.
+- **S-25. La molette ne sert pas aux actions qui se tiennent** (se déplacer, tourner la caméra, fiche, relance). Un échange qui l'y mettrait laisse la case vide et le dit.
+- **S-26. Viseur, arrêt sur image et taille des chiffres ont leur ligne et leur effet**, comme Godot. Le viseur existe dans la partie complète et à l'Entraînement, pas dans la partie courte, amenée à disparaître.
+- **S-27. Trois réglages de Godot abandonnés sous Unreal**, gardés dans le fichier mais sans ligne. *Échelle d'interface* : « Taille du HUD » suffit, les menus suivent la hauteur de l'écran. *Plafond de dégâts* : essai de comparaison, éteint par défaut. *Langue* : tous les textes d'Unreal sont en français ; la ligne reviendra avec la traduction.
+- **S-28. Les parties jouées sous Unreal avant la sauvegarde ne sont pas reprises.** L'ancien compteur ne gardait ni mode, ni héros, ni date : l'importer aurait faussé records et maîtrise. Le profil Godot, lui, est repris en entier.
+- **S-29. L'écran de fin montre la maîtrise gagnée** (points, objectifs, rang, déblocages) après une partie complète. La partie courte et l'Entraînement ne comptent pas.
 
 ### Décor de la Fonderie (visuel, aucune règle de jeu changée)
 
@@ -258,3 +267,13 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-17. L'éclat d'une zone tombe au début du coup.** Pour le laser, le couloir reste ensuite allumé tant qu'il touche.
 - **FX-18. Coulées du fourneau : une nappe de lave continue**, croûte sombre et veines vives, au lieu de rochers alignés.
 - **FX-19. Atterrissage de la Mère-Crachat : un seul choc, un seul son.** Le disque commun donne le choc, ce lot n'ajoute que la boue projetée. L'aura des transformations reste celle de `Match/BSMatchAura`.
+- **FX-20. Flaque d'Élite : sa limite reste au sol tant qu'elle blesse.** Godot l'effaçait dès le coup ; le joueur prenait des dégâts dans un vide apparent.
+- **FX-21. Arrêt sur image : les effets déjà nés se figent, l'éclat du coup joue.** Zones, ondes et alertes continuent, parce qu'elles disent ce qui touche.
+- **FX-22. Corps du héros : tassé 0,25 s à la ruée et à l'atterrissage**, comme Godot. Sévère, qui lévite, ne s'écrase pas en se posant. Affichage seul.
+- **FX-23. Vague de l'ultime de Sévère : basse au centre, haute sur les flancs**, pour voir ce qu'elle touche.
+- **FX-24. Coup final : plus fort à l'image qu'un critique.** Trois traits sortent de l'autre côté de la cible.
+- **FX-25. Objets : os et argent, jamais le turquoise du Fantassin.** On distingue l'effet d'un objet du coup du héros.
+- **FX-26. Zones de danger : la lumière est échancrée, la surface qui blesse ne l'est pas.** La limite exacte reste visible en pierre assombrie, sans anneau tracé.
+- **FX-27. Chaîne du Contremaître : acier à arête rouge chaude, crochet et poids agrandis.** Elle blesse au contact, donc rouge.
+- **FX-28. Un coup paré ne montre plus de blessure**, et les anciennes étincelles s'éteignent quand la nouvelle matière d'impact est là. Une seule réponse à l'image par coup.
+- **FX-29. Coups des héros : chacun sa couleur d'éclat, comme Godot. L'esquive lue garde l'or**, seule exception à « or = récompense », parce que Godot la traite comme une récompense.

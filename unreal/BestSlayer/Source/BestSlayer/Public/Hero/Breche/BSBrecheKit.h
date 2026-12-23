@@ -290,6 +290,8 @@ public:
 	// --- Lecture (HUD, animation, tests) ---
 	const FBSHeroBody& GetBody() const { return Body; }
 	FBSHeroBody& GetBody() { return Body; }
+	/** Recharge complète de la compétence, objets compris (s). */
+	float SkillCooldownTotal() const;
 	const FBSHeroStats& GetStats() const { return Stats; }
 	FBSHeroStats& GetStats() { return Stats; }
 	const FBSUltimateGauge& GetGauge() const { return Gauge; }
@@ -303,6 +305,8 @@ public:
 	float StoredImpact() const { return Stock; }
 	float StockCap() const;
 	float GuardArmor() const { return GuardArmorValue; }
+	/** Partie reprise : armure gagnée en garde. */
+	void RestoreGuardArmor(float Value) { SetGuardArmor(Value); }
 	bool IsCharging() const { return bCharging; }
 	/** Fin de partie, cartes ouvertes : la charge tombe sans Poussée des remparts. */
 	void AbandonCharge() { CancelCharge(); }

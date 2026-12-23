@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/BSRunSave.h"
 #include "GameFramework/Actor.h"
 #include "Match/BSMatchLoot.h"
 #include "Match/BSMatchRun.h"
@@ -16,6 +17,7 @@ class ABSMatchMarker;
 class ABSMatchNight;
 class UBSMatchHeroRig;
 class UBSProgressionSubsystem;
+class UStaticMesh;
 enum class EBSMatchMark : uint8;
 
 /** Message court de la partie, lu par le HUD (événement, Faille, vague spéciale, gain). */
@@ -76,6 +78,8 @@ public:
 
 	/** Menu de départ ouvert : la partie attend. */
 	bool bHold = false;
+	/** Reprend la partie suspendue que tient UBSProfileSubsystem : elle fixe mode, arène, difficulté, boss final et graine. */
+	bool bResume = false;
 
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -85,6 +89,19 @@ public:
 	void PressInteract();
 	/** Achat de l'article Index (0 à 2) de l'étal ouvert, au contact du Marchand. */
 	void PressBuy(int32 Index);
+
+	// --- Partie suspendue (BSMatchDirectorSuspend.cpp) ----------------------------------------------------------------
+	/** Une partie en solo que le profil peut garder : la pause montre « Suspendre ». */
+	bool IsSuspendable() const;
+	/** Maintenant : entre deux vagues, héros debout, aucune carte à l'écran. */
+	bool CanSuspend() const { return SuspendBar() == EBSSuspendBar::None; }
+	/** Ce qui empêche de suspendre à cet instant, pour le dire au joueur (BSMatchPlay::SuspendText). */
+	EBSSuspendBar SuspendBar() const;
+	/**
+	 * Écrit la partie et cesse de la compter ; il ne reste qu'à quitter la carte. Faux : rien n'est perdu, la partie
+	 * continue, et le profil a dit pourquoi au joueur.
+	 */
+	bool Suspend();
 
 	// --- Lecture (HUD) ----------------------------------------------------------------------------------------------
 	const FBSMatchRun& GetRun() const { return *Run; }
@@ -151,6 +168,17 @@ private:
 		TWeakObjectPtr<ABSMatchMarker> Mark;
 	};
 
+	/** Reprise, avant Begin : les choix de la partie suspendue remplacent ceux de la carte. Faux : rien à reprendre. */
+	bool ReadSuspended();
+	/** Reprise, progression inscrite et objets branchés : niveau, objets, bourse, offres. Faux : rien n'a pu être rendu. */
+	bool ResumeProgress();
+	/** Progression impossible à rendre : la partie n'est pas lancée, le profil la garde. */
+	void CancelResume();
+	/** Reprise ratée, voile levé : la partie reste sur le disque, le joueur revient à l'accueil, prévenu. */
+	void LeaveFailedResume();
+	/** Reprise, à la fin du lancement : vagues et compteurs, puis pactes et état du héros. */
+	void ResumeMatch();
+	void TickResume(float Dt);
 	/** Lance la partie dès que le héros est prêt ; faux tant qu'il faut attendre. */
 	bool TryStart();
 	void ReadHero(FBSMatchWorldInput& World);
@@ -188,8 +216,9 @@ private:
 	/** Ponctue le coup qui vide une vague (feedback.json > last_kill) : arrêt sur image, secousse, gerbe d'éclats. */
 	void PlayFinale();
 	void RefreshMarks();
-	/** Pose, garde ou retire un repère unique (Group 0). */
-	ABSMatchMarker* KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward);
+	/** Pose, garde ou retire un repère unique (Group 0). Model : maillage importé du repère (convoi), nul par défaut. */
+	ABSMatchMarker* KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward,
+		UStaticMesh* Model = nullptr);
 	void DropMarks(int32 Group, float FadeS);
 	FVector FloorAt(const FVector2D& Point) const;
 	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig, double LifeS = FBSMatchToast::BigLifeS);
@@ -209,6 +238,8 @@ private:
 	UFUNCTION() void HandleBossAdds(ABSBossBase* Caller, FName Type, const TArray<FVector>& Points);
 
 	TUniquePtr<FBSMatchRun> Run;
+	/** Modèles des événements (events.json > model), chargés au début de la partie et non à leur apparition. */
+	UPROPERTY(Transient) TMap<FString, TObjectPtr<UStaticMesh>> EventModels;
 	TUniquePtr<FBSWaveWorldGround> Ground;
 	FBSFlatJson BossJson;
 	/** Emblèmes des objets (assets/ui/cards/card_art.json), pour les menus. */
@@ -306,6 +337,19 @@ private:
 	bool bPortalUp = false;
 	bool bPortalTaken = false;
 	FVector PortalFeet = FVector::ZeroVector;
+
+	/** Partie reprise, le temps du lancement. */
+	TUniquePtr<FBSRunSave> Suspended;
+	/** Objets rejoués : leurs effets reviennent, sans annonce ni secousse. */
+	bool bReplaying = false;
+	/** Offres gardées par la suspension : rouvertes une fois l'arène visible. */
+	TArray<FBSRunOfferSave> KeptOffers;
+	float ReopenIn = -1.f;
+	/** La partie reprise a quitté le disque et se joue, ou la reprise est abandonnée. */
+	bool bResumeTaken = false;
+	bool bResumeLeft = false;
+	/** Suspension refusée par le disque : les cartes gagnées avec le butin ramassé attendent la fin de la pause. */
+	bool bReopenLoot = false;
 
 	double Accumulator = 0.0;
 	int32 Steps = 0;

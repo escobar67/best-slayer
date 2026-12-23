@@ -136,6 +136,9 @@ private:
 	float BeamAge = 0.f;
 	float BeamFade = 0.f;
 	bool bBeamWasOn = false;
+	/** Temps avant le prochain lambeau de Faille du laser, et leur numéro. */
+	float BeamTearIn = 0.f;
+	int32 BeamTears = 0;
 	TArray<float> PillarGrow;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Pillars;
 	/** Traits qui relient sa couronne aux colonnes : c'est elle qui aligne les astres. */

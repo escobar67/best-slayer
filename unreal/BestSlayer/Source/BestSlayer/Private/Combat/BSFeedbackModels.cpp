@@ -1,8 +1,10 @@
 #include "Combat/BSFeedbackModels.h"
 
+bool FBSHitstopModel::bAllowed = true;
+
 int32 FBSHitstopModel::Request(int64 NowMs, int32 DurationMs)
 {
-	if (DurationMs <= 0)
+	if (DurationMs <= 0 || !bAllowed)
 	{
 		return 0;
 	}

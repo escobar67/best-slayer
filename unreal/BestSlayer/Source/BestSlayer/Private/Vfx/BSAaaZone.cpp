@@ -24,13 +24,15 @@ namespace BSAaaZoneDetail
 		void Side(const FVector& A, const FVector& B, float S0, float S1) const
 		{
 			const float N0 = Drift(S0 / 85.f + TimeS * 0.9f, Mark.Seed + 7), N1 = Drift(S1 / 85.f + TimeS * 0.9f, Mark.Seed + 7);
-			const float K0 = BSVfxMath::SmoothStep(0.46f, 0.74f, N0), K1 = BSVfxMath::SmoothStep(0.46f, 0.74f, N1);
+			// Le rideau n'existe que par grands pans : entre eux, le bord s'ouvre sur deux à quatre mètres
+			const float K0 = BSVfxMath::SmoothStep(0.46f, 0.74f, N0) * BSVfxMath::SmoothStep(0.44f, 0.6f, Drift(S0 / 270.f, Mark.Seed + 41));
+			const float K1 = BSVfxMath::SmoothStep(0.46f, 0.74f, N1) * BSVfxMath::SmoothStep(0.44f, 0.6f, Drift(S1 / 270.f, Mark.Seed + 41));
 			if (K0 + K1 < 0.02f)
 			{
 				return;
 			}
-			const float H0 = HeightCm * FMath::Lerp(0.35f, 1.f, Drift(S0 / 34.f - TimeS * 2.1f, Mark.Seed + 19));
-			const float H1 = HeightCm * FMath::Lerp(0.35f, 1.f, Drift(S1 / 34.f - TimeS * 2.1f, Mark.Seed + 19));
+			const float H0 = HeightCm * FMath::Lerp(0.35f, 1.f, 0.62f * Drift(S0 / 34.f - TimeS * 2.1f, Mark.Seed + 19) + 0.38f * Drift(S0 / 11.f + TimeS * 3.4f, Mark.Seed + 29)) * (0.3f + 0.7f * K0);
+			const float H1 = HeightCm * FMath::Lerp(0.35f, 1.f, 0.62f * Drift(S1 / 34.f - TimeS * 2.1f, Mark.Seed + 19) + 0.38f * Drift(S1 / 11.f + TimeS * 3.4f, Mark.Seed + 29)) * (0.3f + 0.7f * K1);
 			const FVector2D Sharp(0.0, -1.0);
 			const FLinearColor Foot0 = BSVfxMath::WithAlpha(Mark.Color, Alpha * K0), Foot1 = BSVfxMath::WithAlpha(Mark.Color, Alpha * K1);
 			const FLinearColor Mid0 = BSVfxMath::WithAlpha(Mark.Color, Alpha * K0 * 0.3f), Mid1 = BSVfxMath::WithAlpha(Mark.Color, Alpha * K1 * 0.3f);
@@ -43,7 +45,7 @@ namespace BSAaaZoneDetail
 		/** Out : +1 bord extérieur, -1 bord intérieur d'une couronne. */
 		void Arc(float RadiusCm, float Out) const
 		{
-			const int32 Steps = FMath::Clamp(FMath::RoundToInt(RadiusCm * 0.21f), 16, 96);
+			const int32 Steps = FMath::Clamp(FMath::RoundToInt(RadiusCm * 0.5f), 32, 200);
 			for (int32 I = 0; I < Steps; ++I)
 			{
 				const float D0 = 360.f * static_cast<float>(I) / static_cast<float>(Steps), D1 = 360.f * static_cast<float>(I + 1) / static_cast<float>(Steps);

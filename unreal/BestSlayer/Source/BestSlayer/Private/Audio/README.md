@@ -94,10 +94,50 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - S09 : à la chute du boss final, le thème du boss s'éteint au lieu de relancer celui des vagues.
 - S10, S17 : sons manquants signalés une fois au journal (`ReportMissingSounds`), puis chaque nouveau manque.
 - S12 : compresseur (−12 dB, 3:1) et limiteur (−0,3 dB) sur la sortie, comme `default_bus_layout.tres`.
-- S15 : refus du menu → `hero_lock`.
+- S15 : refus du menu → `ui.refuse` (son propre depuis le contrôle n° 3, voir plus bas).
 - Non faits : S07 (kit du Fantassin pas encore en partie), S08 (musique en couches : il faut des pistes CC0),
   S11 (pas de directeur de failles dans Unreal), S14 (les cartes partagent `card_pick_1.wav` aussi dans Godot),
   S16 (aucun son de battement public).
+
+## Contrôle AAA n° 3 du 2026-12-23 (`/mnt/project-files/unreal/controle-aaa-tour2/17-sons.md`)
+
+- Sons propres à Unreal : `unreal/BestSlayer/Audio/sfx/ue_*.wav`, faits par `unreal/tools/derive_sounds.sh` (dérivés de
+  la banque Godot, jamais modifiée, ou synthétisés). Leurs événements : `audio_cues.json > audio_overlay` (même format
+  qu'`audio.json` ; un événement de même nom remplace l'original, les tables `enemy_*` s'ajoutent), lus par
+  `FBSAudioDataLoader::LoadOverlay`. `import_audio.py` les importe dans `/Game/BestSlayer/Audio/sfx/`.
+- S26 : refus = `ui_refuse` (bus Interface, 0,3 s, `min_interval_s` 0,25) partout : menus, refus en partie
+  (`ABSMatchDirector::Refuse`), cartes verrouillées et relance refusée (`BSOfferScreenWidget.cpp`), entraînement
+  (`BSTrainingController.cpp`). Si `BP_OnChoiceRefused` joue déjà un son dans le Blueprint, le retirer.
+- Fichiers de `derive_sounds.sh` : attaque des annonces < 30 ms, fins à zéro, crête réglée en deux passes.
+- E27 : Soigneur : annonce = gorge humide qui monte sur une inspiration (P2, sans atténuation : il n'attaque pas),
+  soin = expiration chantée qui retombe sur un battement de cœur (300 Hz-3 kHz, lisible) ; annonce sous toutes les annonces d'attaque ;
+  voix (créature douce), coups (plainte + gelée) et mort tirés de prises CC0 d'OpenGameArt jamais employées par la
+  banque Godot. Volant : cri d'oiseau-machine CC0 (« Angry Robot Bird ») sur un souffle d'air (P1, atténuation en combat
+  de boss), voix, coups et mort d'insecte CC0. Prises et crédits : `unreal/BestSlayer/Audio/sources/cc0/README.md`.
+  Piqué et impact du Volant aussi (`volant_pique`, `volant_impact` : plus le dash du héros ni `breche_plunge`), prêts
+  pour quand le Volant sera porté. 2 variantes par annonce, sonie réglée en 2 passes, fondu de 3 ms à chaque attaque.
+  À écouter sur le PC.
+- Voix volée par le plafond de voix : fondu de 25 ms (`StopVoice`), plus de coupure franche.
+- S23 : Mère-Crachat : départ et chutes des obus du mortier (décalées comme les impacts), verrouillage du laser,
+  crachat de la gorgée (`mere_crachat.*`). Obus suivants de la salve : `mortar_land_quiet` (−18 dB, sans compression). `UBSAudioSubsystem::CueAfter` joue un repère après un délai.
+- S24 : 2e charge du Contremaître → `boss.windup`. S19 : les scies du Recycleur se taisent à la fin de la partie.
+- S25 : les secousses des boss prennent le maximum de l'image (plus d'addition). S22 : la mort du boss en mode
+  « son seul » a son propre verrou (`bSoundDeathPlayed`).
+- S27 : au menu (`ABSMenuHubGameMode`), ni ambiance ni réverbération de la Fonderie.
+- S28 : le son de renvoi est joué par chaque orbe, à sa place (`ABSEnemyProjectile::ReceiveHeroHit`, `projectile.gd:169`) ;
+  plus de son groupé aux pieds du héros (Fantassin, Demain-9, Sévère).
+
+## Contrôle AAA n° 4 du 2026-12-23 (`/mnt/project-files/unreal/controle-aaa-tour2/24-sons.md`)
+
+- S32 : secousses des boss au plancher (`ABSVfxWorld::OnBossFeltShake`), celles des ennemis et objets s'additionnent
+  (`OnFeltShake`), comme `raise_shake` / `add_shake` de Godot.
+- S30 : verrou du laser = `mere_crachat_lock` (prise du jeu + déclic et tintement aigus, P1). S31 : obus suivants de la
+  salve = attaques courtes et claires (`ue_mc_mortar_quiet_*`). Les sons des chutes, du verrou et de la gorgée viennent
+  de `BSCrapaud` seul (ABSAaaWorld::Toad ne les joue plus ; il joue encore `imp_mere_crachat` à l'œuf brisé). Départ du
+  laser : seulement `bos_mere_crachat_attack_jet`, comme Godot.
+- Renvoi : `reflect` remplacé par 3 prises (`ue_reflect_*`) avec variation de hauteur, pour les rafales de renvois.
+- S34 : voix et mort du Soigneur remontées dans le médium. S35 : relance demandée pendant le verrou des cartes → refus.
+  S36 : plus aucun fichier écrêté. S37 : soin sous les annonces d'attaque.
 
 ## Reste à faire (hors de ce dossier)
 

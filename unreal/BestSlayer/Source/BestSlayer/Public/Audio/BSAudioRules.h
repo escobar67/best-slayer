@@ -125,6 +125,8 @@ struct BESTSLAYER_API FBSAudioRules
 	static float PitchVarOf(const FBSAudioConfig& Cfg, const FBSSoundEventDef& Ev);
 	/** Compensation du bus (`buses`, dB). */
 	static float BusTrimDb(const FBSAudioConfig& Cfg, const FString& Bus);
+	/** L'arène s'entend-elle (ambiance, réverbération) ? Jamais au menu ; dans la partie, une fois le premier moment publié. */
+	static bool ArenaSounds(bool bMenuWorld, bool bAwaitMatch, bool bMatchLive);
 	/** Le son déclenche-t-il le ducking ? */
 	static bool Ducks(EBSDuckRule Rule, bool bBossPresent);
 

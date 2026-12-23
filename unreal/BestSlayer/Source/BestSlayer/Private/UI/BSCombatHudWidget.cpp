@@ -4,6 +4,7 @@
 #include "Bosses/BSBossBase.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Core/BSSettingsSubsystem.h"
+#include "Hero/Control/BSHeroKeyWatch.h"
 #include "EngineUtils.h"
 #include "Engine/Texture2D.h"
 #include "Framework/Application/SlateApplication.h"
@@ -289,48 +290,6 @@ void UBSCombatHudWidget::HandleBossStaggered()
 	BossBar.SetStunned();
 }
 
-void UBSCombatHudWidget::DetectInputDevice()
-{
-	const APlayerController* PC = GetOwningPlayer();
-	if (PC == nullptr)
-	{
-		return;
-	}
-	static const FKey PadKeys[] = {EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_FaceButton_Right, EKeys::Gamepad_FaceButton_Left,
-		EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_LeftTrigger,
-		EKeys::Gamepad_RightTrigger};
-	for (const FKey& K : PadKeys)
-	{
-		if (PC->IsInputKeyDown(K))
-		{
-			bGamepadLast = true;
-			return;
-		}
-	}
-	if (FMath::Abs(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX)) + FMath::Abs(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftY)) > 0.4f)
-	{
-		bGamepadLast = true;
-		return;
-	}
-	static const FKey KbKeys[] = {EKeys::W, EKeys::A, EKeys::S, EKeys::D, EKeys::Z, EKeys::Q, EKeys::LeftShift, EKeys::SpaceBar,
-		EKeys::LeftMouseButton, EKeys::RightMouseButton};
-	for (const FKey& K : KbKeys)
-	{
-		if (PC->IsInputKeyDown(K))
-		{
-			bGamepadLast = false;
-			return;
-		}
-	}
-	float Mx = 0.f;
-	float My = 0.f;
-	PC->GetInputMouseDelta(Mx, My);
-	if (FMath::Abs(Mx) + FMath::Abs(My) > 2.f)
-	{
-		bGamepadLast = false;
-	}
-}
-
 void UBSCombatHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
@@ -340,7 +299,7 @@ void UBSCombatHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTi
 	SinceHurt += Dt;
 	SinceDashReady += Dt;
 	RefreshSafeZone(MyGeometry, Dt);
-	DetectInputDevice();
+	bGamepadLast = FBSHeroKeyWatch::IsOnPad();
 
 	const ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwningPlayerPawn());
 	bHasHero = Hero != nullptr && Hero->Combat != nullptr;

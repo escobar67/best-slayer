@@ -2,6 +2,8 @@
 
 #include "BSMenuSlateCanvas.h"
 #include "BestSlayer.h"
+#include "Core/BSKeyboardLayout.h"
+#include "Core/BSSaveJson.h"
 #include "CoreGlobals.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/Texture2D.h"
@@ -44,12 +46,17 @@ namespace BSMenuWidgetDetail
 			{EKeys::Up, EBSMenuInput::Up, false}, {EKeys::Down, EBSMenuInput::Down, false}, {EKeys::Left, EBSMenuInput::Left, false},
 			{EKeys::Right, EBSMenuInput::Right, false}, {EKeys::Enter, EBSMenuInput::Accept, false}, {EKeys::SpaceBar, EBSMenuInput::Accept, true},
 			{EKeys::Escape, EBSMenuInput::Back, false}, {EKeys::Tab, EBSMenuInput::Details, false}, {EKeys::BackSpace, EBSMenuInput::Erase, false},
-			{EKeys::Q, EBSMenuInput::PrevTab, true}, {EKeys::E, EBSMenuInput::NextTab, true},
 			{EKeys::Gamepad_DPad_Up, EBSMenuInput::Up, false}, {EKeys::Gamepad_DPad_Down, EBSMenuInput::Down, false},
 			{EKeys::Gamepad_DPad_Left, EBSMenuInput::Left, false}, {EKeys::Gamepad_DPad_Right, EBSMenuInput::Right, false},
 			{EKeys::Gamepad_FaceButton_Bottom, EBSMenuInput::Accept, false}, {EKeys::Gamepad_FaceButton_Right, EBSMenuInput::Back, false},
 			{EKeys::Gamepad_FaceButton_Top, EBSMenuInput::Details, false}, {EKeys::Gamepad_LeftShoulder, EBSMenuInput::PrevTab, false},
 			{EKeys::Gamepad_RightShoulder, EBSMenuInput::NextTab, false}, {EKeys::Gamepad_Special_Right, EBSMenuInput::Start, false}};
+		const std::string Place = Key.IsGamepadKey() || bTyping ? std::string() : BSKeyboardLayout::Current().ToPhysical(BSSaveJson::ToUtf8(Key.GetFName().ToString()));
+		if (Place == "Q" || Place == "E")
+		{
+			OutInput = Place == "Q" ? EBSMenuInput::PrevTab : EBSMenuInput::NextTab;
+			return true;
+		}
 		for (const FBinding& B : Bindings)
 		{
 			if (B.Key == Key && !(bTyping && B.bLetter))

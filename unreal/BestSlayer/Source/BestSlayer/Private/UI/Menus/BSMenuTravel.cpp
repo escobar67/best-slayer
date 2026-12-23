@@ -52,6 +52,13 @@ FString BSMenuTravel::Options(const FBSMenuLaunch& Launch)
 	return Out;
 }
 
+FString BSMenuTravel::ResumeOptions(const FBSMenuLaunch& Launch)
+{
+	FBSMenuLaunch Kept = Launch;
+	Kept.Seed = 0; // la graine de la partie est gardée telle quelle, elle ne repasse pas par la saisie
+	return Options(Kept) + FString(TEXT("?BSResume=1"));
+}
+
 FString BSMenuTravel::WaitingOptions()
 {
 	return FString(TEXT("game=")) + FullGameMode();

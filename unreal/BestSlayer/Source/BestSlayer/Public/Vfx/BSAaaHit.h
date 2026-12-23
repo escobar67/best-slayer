@@ -40,6 +40,10 @@ struct BESTSLAYER_API FBSAaaFlash
 /** Écrasement d'un corps touché (`hit_squash.gd`) : il se tasse, s'élargit, puis revient ; le volume ne change pas. */
 struct BESTSLAYER_API FBSAaaSquash
 {
+	/** Retour du modèle du héros après une ruée ou un atterrissage (`player.gd > _squash`) : léger dépassement puis repos. */
+	static constexpr float HeroBackS = 0.25f;
+	static FVector HeroScale(const FVector& Start, float AgeS);
+
 	static constexpr float Max = 0.3f;
 	float Top = 0.f;
 	float From = 0.f;

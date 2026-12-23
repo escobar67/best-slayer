@@ -541,8 +541,8 @@ int main(int Argc, char** Argv)
 			if (T <= Dt * 1.01f) { BSAaaRecipes::HopLand(S.Sim, C, Toad, 170.f); BSAaaRecipes::EggBreak(S.Sim, C, FVector(300, 170, 0)); S.Air.Play(TEXT("boss"), Toad, 374.f, C.Stone); } }},
 		{"chaine_crochet_masse", {.1f, .2f, .3f, .4f}, [&](FScene& S, float T) {
 			S.Actors = [&] { Body(Toad, BigShape, Steel); };
-			S.Extra = [T](FBSVfxMesh&, FBSVfxMesh& So) { const FVector Hand(900, -90, 220), Hook = Hand + FVector(-1, .1, -.08) * (T * 2600); BSAaaRecipes::Chain(So, Hand, Hook, (float)(Hook - Hand).Size() * .05f, 26); BSAaaRecipes::Hook(So, Hook, (Hook - Hand).GetSafeNormal(), 62);
-				const float An = 2.2f + T * 5; const FVector Fist(930, 110, 200), Mass = Fist + FVector(std::cos(An), std::sin(An), -.28) * 520; BSAaaRecipes::Chain(So, Fist, Mass, 10, 26); BSAaaRecipes::Weight(So, Mass, 58, T * 420); }; }},
+			S.Extra = [&, T](FBSVfxMesh& G, FBSVfxMesh& So) { const FVector Hand(900, -90, 220), Hook = Hand + FVector(-1, .1, -.08) * (T * 2600); BSAaaRecipes::Chain(So, Hand, Hook, (float)(Hook - Hand).Size() * .05f, 34); BSAaaRecipes::ChainHeat(G, View, Hand, Hook, (float)(Hook - Hand).Size() * .05f, T, 1.f, 4.f); BSAaaRecipes::Hook(So, Hook, (Hook - Hand).GetSafeNormal(), 84);
+				const float An = 2.2f + T * 5; const FVector Fist(930, 110, 200), Mass = Fist + FVector(std::cos(An), std::sin(An), -.28) * 520; BSAaaRecipes::Chain(So, Fist, Mass, 10, 34); BSAaaRecipes::ChainHeat(G, View, Fist, Mass, 10, T, 1.f, 4.f); BSAaaRecipes::Weight(So, Mass, 74, T * 420); }; }},
 		{"coup_leger_metal", {.02f, .06f, .13f, .3f}, Struck("hit_light", false, false, EnemyShape, Steel, BSAaaRecipes::EMatter::Metal, BSAaaRecipes::EWeight::Light), HitEye, HitAim},
 		{"coup_lourd_chair", {.02f, .06f, .13f, .3f}, Struck("hit_heavy", false, true, EnemyShape, Flesh, BSAaaRecipes::EMatter::Flesh, BSAaaRecipes::EWeight::Heavy), HitEye, HitAim},
 		{"coup_critique", {.02f, .06f, .13f, .3f}, Struck("hit_crit", true, true, EnemyShape, Steel, BSAaaRecipes::EMatter::Metal, BSAaaRecipes::EWeight::Crit), HitEye, HitAim},
@@ -559,6 +559,7 @@ int main(int Argc, char** Argv)
 			if (T <= Dt * 1.01f) { Flash = FBSAaaFlash(); Squash = FBSAaaSquash(); Dummy(S, FVector(300, 160, 0), EnemyShape, Flesh, HitCfg.EliteRim); const auto Elite = S.Actors;
 				S.Actors = [&, Elite] { Elite(); Body(FVector(300, -120, 0), {{0, 0}, {60, 2}, {70, 80}, {85, 150}, {60, 190}, {25, 195}, {28, 225}, {0, 235}}, Steel); };
 				BSAaaRecipes::ShieldBlock(S.Sim, C, FVector(205, -110, 120), FVector(-1, 0, 0)); } }},
+		{"esquive_lue", {.04f, .1f, .18f, .28f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::ReadDodge(S.Sim, C, Up * 110, Fw); } }},
 		{"objet_legendaire", {.08f, .25f, .5f, .8f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::ItemPickup(S.Sim, C, O, FLinearColor(1.f, .55f, .05f), 8.f, .9f, 14, 2.4f, 350.f, 34.f); } }},
 		{"onde_atterrissage", {.05f, .12f, .2f, .32f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { S.Air.Play(TEXT("fantassin_plunge"), O, 300.f, C.Stone); } }},
 		{"epee_combo", {.03f, .05f, .08f, .16f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::SwordArc(S.Sim, C, Up * 110, Fw, 300, 60, -1, 14, false, Teal); } }},
