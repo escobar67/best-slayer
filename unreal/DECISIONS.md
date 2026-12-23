@@ -126,12 +126,18 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-34. Pause d'une longue partie : une liste à parcourir.** Tant que tous les effets tiennent en clair, rien ne change ; sinon objets, augments, transformations et mutateurs deviennent des cases nommées, et l'effet entier de la case choisie s'écrit dessous (souris, molette, clavier, manette). Godot coupe la liste.
 - **D-35. La pause écrit les stats comme la fiche du héros** : mêmes libellés, mêmes valeurs, prises au même endroit. Les pourcentages de Godot (« +24 % ») disparaissent de la pause.
 - **D-36. Réaffectation des touches : une page de deux colonnes, sans défilement**, clavier et manette côte à côte. Avant un échange, l'écran dit ce que chaque action recevra (« Saut prendra E. Ultime prendra J. ») ; « Remplacer » au lieu d'« Échanger » quand une action y perd sa touche, et sa case passe au rouge. Tab ou Y rend sa touche d'origine à une seule case (absent de Godot).
-- **D-37. L'adresse publique de l'hôte reste masquée** jusqu'à ce qu'il la copie, puis se montre 2,5 s. Un hôte qui diffuse son écran ne la donne pas à tout le monde. Godot l'affiche en clair.
+- **D-37. L'adresse publique reste masquée** à la porte comme au salon, sauf si le joueur demande « Afficher ». La copier ou la coller ne la montre pas. Un joueur qui diffuse son écran ne la donne pas à tout le monde. Les adresses privées restent en clair. Godot affiche tout.
 - **D-38. Adresse à la manette : un pavé à l'écran** (chiffres, point, deux-points). Godot demandait un clavier.
 - **D-39. Quitter un salon à plusieurs, ou la partie pendant une coupure, demande confirmation.** Seul dans son salon, on part sans question.
 - **D-40. En ligne, seuls les modes joués à plusieurs sont proposés** : partie complète et tranche. Le même héros peut servir à plusieurs joueurs, comme dans Godot.
 - **D-41. Signal de coop : une cible près d'une autre ne cache jamais sa marque.** Les marques et leurs légendes s'empilent, puis se décalent. Un boss dont la tête sort de l'image garde sa marque au bord, sans pastille.
 - **D-42. Une case de touche peut rester vide** : Retour arrière au clavier, X à la manette. Elle passe au rouge si l'action en avait une au départ.
+- **D-43. Vider la touche d'attaque, de saut, de dash ou de déplacement demande confirmation**, sauf si une autre touche fait encore l'action. Les autres se vident d'un appui.
+- **D-44. En ligne, la pause ne suspend rien** et le dit. « Suspendre », « abandonner » et le hub disparaissent ; « Quitter la partie » et « Quitter le jeu » préviennent le réseau. L'hôte confirme, car son départ finit la partie de l'équipe.
+- **D-45. Fin de session en pleine partie** : la raison s'affiche 1,6 s, puis l'accueil s'ouvre sur la porte de la coop. Sur l'écran de fin, le bilan reste lisible et la raison attend à l'accueil.
+- **D-46. L'hôte peut retirer un joueur du salon**, après confirmation. L'adresse ne change pas : le joueur peut revenir. Pas de liste noire.
+- **D-47. Le nom en ligne est facultatif**, 24 caractères au plus. Sans nom : J1 à J4.
+- **D-48. Un ennemi montré par plusieurs joueurs garde une seule marque**, avec tous les noms, et un seul cadre dont les coins se partagent leurs couleurs. Rien ne se pose sur la barre de boss, une annonce ou le viseur ; les marques glissent de 15 px par image au plus.
 
 ### Partie, son et PvP
 
@@ -141,6 +147,34 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-26. Convoi : solo seulement**, avec les règles du 03/12. En coop, il n'apparaît pas.
 - **D-27. PvP : on ne porte que ce qui est dans `main`.** Les Manches de la Faille (PR 455) attendent : Juan David a refusé cette version et la refonte n'est pas validée. La Cape de fumée (PR 452) attend sa fusion.
 - **D-36. Jauge de déséquilibre des boss : l'étiquette du coup passe devant l'énumération du Fantassin.** Comme dans Godot, `bosses.json > stagger > tag_gains` compte pour Brèche, Sévère et Demain-9, et un orbe renvoyé vaut `gain_reflect`. Rien ne change pour les coups du Fantassin.
+
+### Hub et forge
+
+- **HF-1. La forge s'ouvre avec F, en préparation et entre deux vagues, jamais en combat.** Une carte, un pacte ou une porte à portée garde la touche. Pas de réouverture par la même pression.
+- **HF-2. L'enchantement suit Godot** (coûts, tirages, refus) ; l'écran suit la maquette « fer forgé » v3 validée par Juan David.
+- **HF-3. Au hub, on incarne le dernier héros joué.** Le vestiaire change le personnage sur place, sans recharger. Godot faisait de même au vestiaire.
+- **HF-4. Le mannequin est en paille** (bois dans Godot) : c'est la cible, elle doit se détacher des poteaux. L'onde d'entraînement ne sert que pour Brèche, part seulement atelier ouvert, montre sa portée (éclats rouges, corps à corps) et ne coûte aucun PV.
+- **HF-6. Au hub, l'ultime est toujours prêt** : jauge pleine dès l'arrivée, après un échange de héros et dès qu'il est parti, comme Godot.
+- **HF-7. Un pacte refusé garde la touche d'interaction** : devant l'autel, F dit pourquoi le pacte est refusé et n'ouvre pas la forge. La phrase de l'onglet Objets dit « même force pour toutes les raretés » : c'est la règle codée, le texte de Godot (`fr.po`) promettait le contraire.
+- **HF-8. Natte de paille sous le mannequin** au lieu du tapis rouge : le rouge reste au corps à corps, l'onde d'exercice s'y lit.
+- **HF-9. Des cartes gardées en réserve n'empêchent pas de forger** ; seul l'écran des cartes affiché bloque (comme Godot).
+- **HF-10. La touche Interagir du joueur ferme la forge avant tout raccourci de menu**, sauf flèches, Entrée, Échap et leurs pareils à la manette.
+- **HF-11. L'atelier se range seul 5 s après le dernier objectif** ; le guide propose aussi « Arrêter l'entraînement ». Ses consignes citent les touches réglées.
+- **HF-12. Allée de six vasques et filets de bronze** du départ à la Porte, qui s'ouvre sur une nuit étoilée : la cour vide manquait d'un axe.
+- **HF-13. Panneau « Maîtrise » détaillé non porté** : la méta-progression n'existe pas encore sous Unreal ; la stèle en garde le résumé.
+- **HF-14. Prix hors de portée écrits en rouille sur la ligne** (icône et montant manquant), pour ne plus ouvrir chaque fiche.
+- **HF-15. Feux du hub vivants** : langues et braises redessinées à chaque image, foyer de forge près de l'établi. Pas de crépitement : aucun son de feu dans le jeu.
+- **HF-16. Le hub joue l'ambiance de la Cour des Astres**, quelle que soit l'arène chargée dessous.
+- **HF-17. Le hub a sa propre nuit** (lune, ciel étoilé, brume, exposition), posée par `ABSHubNight` d'après `hub.gd` : celle de la carte chargée dessous est éteinte. Valeurs dans `BSHubNightLook.h`.
+- **HF-18. Rien ne se vend si rien ne change** : une ligne fermée (arme au rang maximal, mutation trop tôt) montre un cadenas et la raison, sans prix ; un renfort sans effet est refusé. Godot l'encaissait : écart voulu.
+- **HF-19. L'Établi reste la porte des réglages**, comme Godot, mais son étiquette le dit : « Image, son, touches, confort ». Le foyer à côté est un décor.
+- **HF-20. Interagir referme une station du hub**, sauf la Porte (la touche y confirmerait un départ). Le temps du hub s'arrête sous un panneau.
+- **HF-21. Au vestiaire, le nouveau héros fait son arrivée** (celle du début de partie) au lieu d'apparaître d'un coup.
+- **HF-22. Confort : avec « flashs réduits », la forge et le mannequin s'éclairent moins fort** et jamais plus de deux fois et demie par seconde.
+- **HF-23. L'état de la forge suit la partie suspendue** : rangs, mutations, renforts et propositions reviennent, rien n'est repayé ni retiré au sort.
+- **HF-24. Bannières et auvent du hub en drap bleu ardoise** au lieu du rouge : le rouge ne dit plus que le corps à corps, l'onde d'exercice comprise.
+- **HF-25. La forge se referme seule dès qu'elle n'est plus permise** (vague lancée, héros à terre, partie finie). Faire attendre la vague tant qu'un joueur forge, comme Godot, reste à brancher avec la coop.
+- **HF-5. Historique : 20 parties gardées, 5 affichées**, avec « Copier » et « Rejouer » la graine.
 
 ### Sauvegarde, réglages et touches
 
@@ -336,3 +370,5 @@ Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code d
 - **V-49. Les bots voient les gros coups** : estoc chargé, piqués, compétences et ultimes, au départ du geste et non à l'appui. Le viseur suit la même règle.
 - **V-50. Le nom de chaque envoi est écrit sur sa case**, plus seulement celui de la case choisie.
 - **V-51. Salon : cliquer un visage choisit ce héros**, le chevron de gauche recule. Godot avançait d'un cran quel que soit l'endroit cliqué. Lampes, halo et silhouettes du décor passent au bleu et au rouge des panneaux.
+- **V-52. Flèches de danger en encre, rouge pour le boss commun.** Quatre au plus, comme en solo : barre derrière la pointe pour un coup qui se prépare, boule pour un tir. L'orange se lirait comme l'équipe adverse. Un monstre de l'autre moitié ne se signale pas : il ne peut rien au héros.
+- **V-53. Citadelle inversée et Ressac ne tirent que les monstres** (H60) : ni Fanal, ni héros adverse, ni boss, comme `enemy_base.gd`. Le boss commun montre son déséquilibre et son étourdissement sous sa vie, en ivoire puis en blanc.

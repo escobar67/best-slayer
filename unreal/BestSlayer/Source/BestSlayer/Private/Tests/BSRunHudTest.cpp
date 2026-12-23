@@ -640,6 +640,8 @@ BS_TEST(FBSRunHudSignalsTest, "BestSlayer.Interface.TeamSignals")
 	BS_TRUE("le mien", BSRunHudSignals::Caption(M, T) == FString(TEXT("Toi · 14 m")));
 	M.bMine = false;
 
+	Eye.bBossBar = false;
+	Eye.bBanner = false;
 	// Devant, à droite de l'axe : même projection que les barres des ennemis
 	M.Anchor = FVector(1000.0, 500.0, 0.0);
 	M.Feet = FVector(1000.0, 500.0, -300.0);
@@ -676,6 +678,7 @@ BS_TEST(FBSRunHudSignalsTest, "BestSlayer.Interface.TeamSignals")
 		for (int32 I = 0; I < 4; ++I)
 		{
 			M.Slot = I + 1;
+			M.Kind = EBSRunHudSignal::Object;
 			M.Anchor = bAway ? FVector(-1500.0, 200.0, 0.0) : FVector(1000.0, 0.0, -100.0);
 			M.Feet = M.Anchor - FVector(0.0, 0.0, 300.0);
 			Four.Add(M);
@@ -690,11 +693,122 @@ BS_TEST(FBSRunHudSignalsTest, "BestSlayer.Interface.TeamSignals")
 		BS_TRUE("marques et pastilles jamais l'une sur l'autre", bClear);
 	}
 
+	M.Kind = EBSRunHudSignal::Enemy;
 	// Boss tout près : tête hors de l'image, corps visible
 	M.Anchor = FVector(400.0, 0.0, 400.0);
 	M.Feet = FVector(400.0, 0.0, -100.0);
 	S = BSRunHudSignals::Place({M}, T, Eye, 1920.f);
-	BS_TRUE("marque au bord, pas de pastille", !S[0].bOff && S[0].bFeet && S[0].At.Y > 0.f && S[0].At.Y < 80.f);
+	BS_TRUE("sans barre de boss : marque au bord, pas de pastille", !S[0].bOff && S[0].bFeet && S[0].At.Y > 0.f && S[0].At.Y < 80.f);
+	// Barre de boss, annonce et viseur : quatre signaux sur le boss, rien ne se recouvre
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		for (int32 Case = 0; Case < 6; ++Case)
+		{
+			FBSRunHudSignalEye Busy = Eye;
+			Busy.bBossBar = Case % 3 != 0;
+			Busy.bBanner = Case % 3 != 1;
+			TArray<FBSRunHudSignalMark> Four;
+			for (int32 I = 0; I < 4; ++I)
+			{
+				FBSRunHudSignalMark X = M;
+				X.Slot = I + 1;
+				X.Id = I + 1;
+				X.Kind = Case < 3 ? EBSRunHudSignal::Enemy : EBSRunHudSignal::Object; // un ennemi partage sa marque ; les objets s'empilent
+				X.DistM = 14.f;
+				X.Anchor = Case < 3 ? FVector(700.0, 0.0, 340.0) : FVector(1400.0, 0.0, 60.0); // tête sous la barre ; puis tout près du viseur
+				X.Feet = X.Anchor - FVector(0.0, 0.0, Case < 3 ? 600.0 : 260.0);
+				Four.Add(X);
+			}
+			const TArray<FBSRunHudSignalSpot> Spots = BSRunHudSignals::Place(Four, T, Busy, W);
+			if (Case < 3) { BS_TRUE("une marque pour quatre joueurs", Spots[0].Lead < 0 && Spots[0].Mates == 3 && Spots[3].Lead == 0); }
+			for (int32 I = 0; I < Spots.Num(); ++I)
+			{
+				if (Spots[I].Lead >= 0) { continue; }
+				const FBSMenuRect R = BSRunHudSignals::Footprint(Spots[I], Four[I], T, W);
+				bool bFree = R.X >= 0.f && R.Right() <= W && R.Y >= 0.f && R.Bottom() <= 1080.f;
+				const auto Meets = [&R](const FBSMenuRect& O) { return R.X < O.Right() && O.X < R.Right() && R.Y < O.Bottom() && O.Y < R.Bottom(); };
+				for (const FBSMenuRect& Zone : BSRunHudSignals::KeptClear(Busy, W)) { bFree = bFree && !Meets(Zone); }
+				for (int32 J = 0; J < I; ++J) { bFree = bFree && !Meets(BSRunHudSignals::Footprint(Spots[J], Four[J], T, W)); }
+				const FBSMenuRect Frame{Spots[I].Feet.X - 300.f, Spots[I].FrameTop, 600.f, 100.f};
+				for (int32 Z = 1; Z < BSRunHudSignals::KeptClear(Busy, W).Num(); ++Z) { bFree = bFree && Frame.Y >= BSRunHudSignals::KeptClear(Busy, W)[Z].Bottom(); }
+				BS_TRUE("ni sur la barre, ni sur l'annonce, ni sur le viseur, ni l'une sur l'autre", bFree);
+			}
+			if (Case != 2) { continue; }
+			// Aperçu : barre, annonce et viseur au gabarit du HUD de combat
+			FRecorder C(W);
+			const float Mid = W * 0.5f;
+			C.Text(Mid, 60.f, FString(TEXT("Le Contremaître")), BSMenuDraw::Title(30.f).Aligned(EBSMenuAlign::Center));
+			C.Text(Mid - 347.f, 88.f, FString(TEXT("PHASE II")), BSMenuDraw::Label(18.f, BSMenuTint::Soft));
+			C.Box({Mid - 360.f, 100.f, 720.f, 26.f}, FBSMenuColor{0.05f, 0.03f, 0.03f, 0.95f});
+			C.Box({Mid - 357.f, 103.f, 470.f, 20.f}, FBSMenuColor{0.55f, 0.1f, 0.08f, 1.f});
+			C.Box({Mid - 110.f, 146.f, 220.f, 8.f}, FBSMenuColor{0.85f, 0.8f, 0.68f, 0.8f});
+			C.Box({Mid - 380.f, 174.f, 760.f, 116.f}, BSMenuTint::InkGround.WithA(0.6f));
+			C.Text(Mid, 228.f, FString(TEXT("PHASE II")), BSMenuDraw::Title(44.f, BSMenuTint::Copper).Aligned(EBSMenuAlign::Center));
+			C.Text(Mid, 268.f, FString(TEXT("Le Contremaître")), BSMenuDraw::Body(20.f).Aligned(EBSMenuAlign::Center));
+			C.Box({Mid - 2.f, 538.f, 4.f, 4.f}, BSMenuTint::Ink);
+			BSRunHudSignals::PaintSpots(C, Spots, Four, T, World().Menu.PlayerColors, Busy, 1.f, false);
+			C.Save(W < 1500.f ? "hud_signaux_boss_4_3" : (W > 2000.f ? "hud_signaux_boss_21_9" : "hud_signaux_boss"));
+		}
+	}
+	// Deux cibles se croisent pendant qu'une annonce passe : les marques glissent, sans jamais sauter
+	{
+		FBSRunHudSignalGlide Glide;
+		TArray<FBSRunHudSignalSpot> Was;
+		float Worst = 0.f;
+		int32 Flips = 0;
+		int32 Moved = 0;
+		for (int32 Frame = 0; Frame < 240; ++Frame)
+		{
+			const double Across = -420.0 + 3.5 * static_cast<double>(Frame);
+			TArray<FBSRunHudSignalMark> Two;
+			for (int32 I = 0; I < 2; ++I)
+			{
+				FBSRunHudSignalMark X = M;
+				X.Slot = I + 1;
+				X.Id = 10 + I;
+				X.DistM = 14.f;
+				X.Anchor = FVector(1200.0, I == 0 ? Across : -Across, 330.0 + 10.0 * static_cast<double>(I));
+				X.Feet = X.Anchor - FVector(0.0, 0.0, 300.0);
+				Two.Add(X);
+			}
+			FBSRunHudSignalEye Busy = Eye;
+			Busy.bBossBar = true;
+			Busy.bBanner = Frame > 90 && Frame < 160;
+			Glide.Update(Two, T, Busy, 1920.f, 1.f / 60.f);
+			const TArray<FBSRunHudSignalSpot>& Now = Glide.GetSpots();
+			for (int32 I = 0; I < Now.Num() && I < Was.Num(); ++I)
+			{
+				const float Dx = (Now[I].At.X - Now[I].Free.X) - (Was[I].At.X - Was[I].Free.X);
+				const float Dy = (Now[I].At.Y - Now[I].Free.Y) - (Was[I].At.Y - Was[I].Free.Y);
+				const float Step = FMath::Sqrt(Dx * Dx + Dy * Dy);
+				Worst = FMath::Max(Worst, Step);
+				Moved += Step > 1.f ? 1 : 0;
+				Flips += Now[I].Side != Was[I].Side ? 1 : 0;
+			}
+			Was = Now;
+		}
+		BS_TRUE("jamais plus de 15 px par image", Worst <= 15.01f);
+		BS_TRUE("les marques s'écartent bien", Moved > 5);
+		BS_TRUE("le côté se garde", Flips <= 6);
+	}
+	// Une cible sort de l'image : sa marque rejoint la pastille en glissant
+	{
+		FBSRunHudSignalGlide Glide;
+		FBSRunHudSignalMark X = M;
+		X.Id = 5;
+		X.Anchor = FVector(1000.0, 950.0, 0.0);
+		X.Feet = X.Anchor - FVector(0.0, 0.0, 300.0);
+		Glide.Update({X}, T, Eye, 1920.f, 1.f / 60.f);
+		const float From = Glide.GetSpots()[0].At.X;
+		X.Anchor.Y = 1100.0;
+		X.Feet.Y = 1100.0;
+		Glide.Update({X}, T, Eye, 1920.f, 1.f / 60.f);
+		const float Next = Glide.GetSpots()[0].At.X;
+		for (int32 I = 0; I < 30; ++I) { Glide.Update({X}, T, Eye, 1920.f, 1.f / 60.f); }
+		const float Last = Glide.GetSpots()[0].At.X;
+		BS_TRUE("part de l'ancienne place", Glide.GetSpots()[0].bOff && FMath::Abs(Next - From) < FMath::Abs(Last - From) * 0.5f);
+		BS_NEAR("arrive à la nouvelle", Last, BSRunHudSignals::Place({X}, T, Eye, 1920.f)[0].At.X, 1.f);
+	}
 	M.Feet = FVector(1000.0, 500.0, -300.0);
 	// Tout en haut de l'image : la pile descend au lieu de sortir
 	{

@@ -1,0 +1,33 @@
+# Module hub_forge (BestSlayer.Forge.* et BestSlayer.Hub.*) : forge en jeu, enchantement, hub.
+# Fixture : hub_forge.fixture.sh (celles de menus et d'items, plus card_art.json).
+# Aperçus : BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh hub_forge, puis unreal/tools/menu_previews.py <dossier>.
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Hero/Common/BSHeroBody.cpp
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSDashModel.cpp
+Private/Combat/BSHitGeometry.cpp
+Private/Progression/BSGameRng.cpp
+Private/Progression/BSItemCatalog.cpp
+Private/Progression/BSStatTools.cpp
+Private/Progression/BSWallet.cpp
+Private/Items/BSItemStatMap.cpp
+Private/Items/BSItemBudget.cpp
+Private/Items/BSUniqueGenerator.cpp
+Private/Items/BSTransformations.cpp
+Private/Items/BSEnchantments.cpp
+Private/Items/BSHeroInventory.cpp
+Private/Items/BSWeaponForge.cpp
+Private/Items/BSItemEffects.cpp
+Private/Items/BSItemsData.cpp
+Private/UI/Menus/BSMenuCanvas.cpp
+Private/UI/Menus/BSMenuDraw.cpp
+Private/UI/Menus/BSMenuPage.cpp
+Private/UI/Menus/BSMenuTexts.cpp
+Private/Hub/BSForgeSheetModel.cpp
+Private/Hub/BSForgeSession.cpp
+Private/Hub/BSForgeScreen.cpp
+Private/Hub/BSForgeNotice.cpp
+Private/Hub/BSHubMoves.cpp
+Private/Hub/BSHubPractice.cpp
+Private/Hub/Tests/BSForgeTest.cpp

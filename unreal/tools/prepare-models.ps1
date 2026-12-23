@@ -56,7 +56,8 @@ foreach ($m in $Models) {
             & $godot --headless --path $Root -s $script "--" @scriptArgs $dst
             if (-not (Test-Path $dst)) { throw "Export Godot en échec : $($m.id)" }
         } else {
-            $src = Join-Path $Root ("assets\models\" + $m.path + ".glb")
+            # Accessoires propres à Unreal (event_props.py) : GLB commités dans unreal\tools\props\, pas dans assets\.
+            $src = if ($m.source -eq "unreal_props") { Join-Path $PSScriptRoot ("props\" + (Split-Path $m.path -Leaf) + ".glb") } else { Join-Path $Root ("assets\models\" + $m.path + ".glb") }
             & $Python (Join-Path $PSScriptRoot "glb_webp_to_png.py") $src $dst
             if ($LASTEXITCODE -ne 0) { throw "Conversion en échec : $src" }
         }

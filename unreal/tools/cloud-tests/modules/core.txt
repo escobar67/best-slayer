@@ -9,6 +9,7 @@ Private/Core/BSSettingsStore.cpp
 Private/Core/BSSaveNotice.cpp
 Private/Core/BSContentHash.cpp
 Private/Core/BSRunSave.cpp
+Private/UI/Menus/BSMenuSeed.cpp
 Private/Core/BSCoreMenuBridge.cpp
 Private/Core/Tests/BSCoreSaveTest.cpp
 Private/Core/Tests/BSCoreMetaTest.cpp

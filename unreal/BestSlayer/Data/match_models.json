@@ -1,0 +1,8 @@
+{
+	"_doc": "Modèles des repères de la partie propres à Unreal (BSMatchDirector, FBSMatchModels) : events.json (données Godot) ne modélise que le convoi. Chemins écrits comme ceux de Godot pour BSAssetPaths::PropMesh ; ils désignent les entrées de unreal/tools/models.json (source unreal_props : GLB de unreal/tools/props/, faits par unreal/tools/blender/event_props.py). Absent ou non importé : le repère garde ses formes simples.",
+	"events": {
+		"autel_pacte": "res://assets/models/props/prp_autel_pacte.glb",
+		"marchand_louche": "res://assets/models/props/prp_marchand_louche.glb"
+	},
+	"breach_chest": "res://assets/models/props/prp_coffre_faille.glb"
+}
