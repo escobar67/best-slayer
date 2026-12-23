@@ -54,7 +54,7 @@ Aucune compilation MSVC n'a encore confirmé ces noms. En cas d'erreur sur le PC
 - `GameFramework/PlayerController.h` : PlayDynamicForceFeedback (BSMatchHeroRig.cpp)
 - `HAL/IConsoleManager.h` : FindConsoleVariable (BSEnemyBody.cpp, BSMatchGameMode.cpp), IConsoleManager (BSEnemyBody.cpp, BSMatchGameMode.cpp), IConsoleVariable (BSEnemyBody.cpp, BSMatchGameMode.cpp)
 - `HAL/PlatformTime.h` : Cycles64 (BSMenuTransit.cpp)
-- `InputCoreTypes.h` : GetFName (BSMatchNight.cpp)
+- `InputCoreTypes.h` : Ampersand (BSMatchPlayerController.cpp), E_AccentAigu (BSMatchPlayerController.cpp), GetFName (BSMatchNight.cpp), Quote (BSMatchPlayerController.cpp)
 - `InputTriggers.h` : Canceled (BSPlayerController.cpp)
 - `Kismet/GameplayStatics.h` : ActivateReverbEffect (BSAudioSubsystem.cpp), DeactivateReverbEffect (BSAudioSubsystem.cpp), EAttachLocation (BSAudioSubsystem.cpp), GetGlobalTimeDilation (BSMatchHud.cpp), KeepRelativeOffset (BSAudioSubsystem.cpp), SetGlobalTimeDilation (BSMatchDirector.cpp), SpawnSound2D (BSRecyclerShow.cpp), SpawnSoundAttached (BSAudioSubsystem.cpp)
 - `Materials/MaterialInstanceDynamic.h` : K2_CopyMaterialInstanceParameters (BSDissolveSkin.cpp), K2_GetVectorParameterValue (BSMatchNight.cpp)
@@ -220,7 +220,7 @@ Aucune compilation MSVC n'a encore confirmé ces noms. En cas d'erreur sur le PC
 - `ImageUtils.h` : FImageUtils, FString, ImportFileAsTexture2D
 - `InputAction.h` : EInputActionValueType, FInputActionValue, GetValue, Modifiers, StaticClass, TArray, TObjectPtr, UClass, ValueType, bTriggerWhenPaused
 - `InputActionValue.h` : Axis2D, Boolean, EInputActionValueType, FInputActionValue, FVector, FVector2D, KINDA_SMALL_NUMBER
-- `InputCoreTypes.h` : BackSpace, Down, EKeys, Enter, Escape, FKey, FName, FString, FText, Gamepad_DPad_Down, Gamepad_DPad_Left, Gamepad_DPad_Right, Gamepad_DPad_Up, Gamepad_FaceButton_Bottom, Gamepad_FaceButton_Left, Gamepad_FaceButton_Right, Gamepad_FaceButton_Top, Gamepad_Left2D, Gamepad_LeftShoulder, Gamepad_LeftTrigger, Gamepad_LeftX, Gamepad_LeftY, Gamepad_Right2D, Gamepad_RightShoulder, Gamepad_RightTrigger, Gamepad_RightX, Gamepad_Special_Left, Gamepad_Special_Right, GetFName, GetTypeHash, Home, Insert, IsGamepadKey, IsValid, Left, LeftMouseButton, LeftShift, Mouse2D, NumPadOne, NumPadThree, NumPadTwo, Pause, Right, RightMouseButton, SpaceBar, Three, ToString, Type, Zero
+- `InputCoreTypes.h` : Ampersand, BackSpace, Down, EKeys, E_AccentAigu, Enter, Escape, FKey, FName, FString, FText, Gamepad_DPad_Down, Gamepad_DPad_Left, Gamepad_DPad_Right, Gamepad_DPad_Up, Gamepad_FaceButton_Bottom, Gamepad_FaceButton_Left, Gamepad_FaceButton_Right, Gamepad_FaceButton_Top, Gamepad_Left2D, Gamepad_LeftShoulder, Gamepad_LeftTrigger, Gamepad_LeftX, Gamepad_LeftY, Gamepad_Right2D, Gamepad_RightShoulder, Gamepad_RightTrigger, Gamepad_RightX, Gamepad_Special_Left, Gamepad_Special_Right, GetFName, GetTypeHash, Home, Insert, IsGamepadKey, IsValid, Left, LeftMouseButton, LeftShift, Mouse2D, NumPadOne, NumPadThree, NumPadTwo, Pause, Quote, Right, RightMouseButton, SpaceBar, Three, ToString, Type, Zero
 - `InputMappingContext.h` : FEnhancedActionKeyMapping, FKey, MapKey, StaticClass, TArray, UClass
 - `InputModifiers.h` : EDeadZoneType, EInputAxisSwizzle, FVector, LowerThreshold, Order, Radial, StaticClass, Type, UClass, UInputModifierDeadZone, UInputModifierNegate, UInputModifierSwizzleAxis, UObject, UpperThreshold
 - `InputTriggers.h` : Canceled, Completed, ETriggerEvent, None, Started, StaticClass, Triggered, UClass, UObject
