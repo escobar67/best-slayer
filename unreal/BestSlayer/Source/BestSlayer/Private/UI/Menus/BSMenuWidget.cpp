@@ -7,6 +7,7 @@
 #include "CoreGlobals.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/Texture2D.h"
+#include "HAL/PlatformApplicationMisc.h"
 #include "Hero/Control/BSHeroKeyWatch.h"
 #include "ImageCore.h"
 #include "ImageUtils.h"
@@ -50,7 +51,7 @@ namespace BSMenuWidgetDetail
 			{EKeys::Gamepad_DPad_Up, EBSMenuInput::Up, false}, {EKeys::Gamepad_DPad_Down, EBSMenuInput::Down, false},
 			{EKeys::Gamepad_DPad_Left, EBSMenuInput::Left, false}, {EKeys::Gamepad_DPad_Right, EBSMenuInput::Right, false},
 			{EKeys::Gamepad_FaceButton_Bottom, EBSMenuInput::Accept, false}, {EKeys::Gamepad_FaceButton_Right, EBSMenuInput::Back, false},
-			{EKeys::Gamepad_FaceButton_Top, EBSMenuInput::Details, false}, {EKeys::Gamepad_LeftShoulder, EBSMenuInput::PrevTab, false},
+			{EKeys::Gamepad_FaceButton_Top, EBSMenuInput::Details, false}, {EKeys::Gamepad_FaceButton_Left, EBSMenuInput::Erase, false}, {EKeys::Gamepad_LeftShoulder, EBSMenuInput::PrevTab, false},
 			{EKeys::Gamepad_RightShoulder, EBSMenuInput::NextTab, false}, {EKeys::Gamepad_Special_Right, EBSMenuInput::Start, false}};
 		const std::string Place = Key.IsGamepadKey() || bTyping ? std::string() : BSKeyboardLayout::Current().ToPhysical(BSSaveJson::ToUtf8(Key.GetFName().ToString()));
 		if (Place == "Q" || Place == "E")
@@ -231,27 +232,48 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 		return FReply::Handled();
 	}
 	Screen->Env.bPad = Key.IsGamepadKey();
+	bCharTaken = false;
+	if (Screen->WantsPaste() && InKeyEvent.IsControlDown())
+	{
+		// Coller : une adresse ou une graine reçue d'un ami ; les autres raccourcis n'écrivent rien
+		if (Key == EKeys::V && !InKeyEvent.IsRepeat())
+		{
+			FString Pasted;
+			FPlatformApplicationMisc::ClipboardPaste(Pasted);
+			Screen->Pasted(Pasted);
+		}
+		bCharTaken = true;
+		return FReply::Handled();
+	}
 	EBSMenuInput Command = EBSMenuInput::Accept;
 	if (BSMenuWidgetDetail::Translate(Key, Screen->IsTyping(), Command))
 	{
-		if (!InKeyEvent.IsRepeat() || BSMenuWidgetDetail::Repeats(Command))
+		// Au pavé de la manette, Y tenu efface toute l'adresse
+		if (!InKeyEvent.IsRepeat() || BSMenuWidgetDetail::Repeats(Command) || (Command == EBSMenuInput::Details && Screen->IsTyping()))
 		{
 			Screen->Input(Command);
 		}
+		bCharTaken = true;
 		return FReply::Handled();
 	}
-	if (Screen->IsTyping())
+	return Screen->IsTyping() ? FReply::Handled() : Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
+FReply UBSMenuWidget::NativeOnKeyChar(const FGeometry& InGeometry, const FCharacterEvent& InCharEvent)
+{
+	if (!Screen.IsValid() || !Screen->IsTyping())
 	{
-		const uint32 Code = InKeyEvent.GetCharacter();
-		if (Code >= 32 && Code < 0xFFFF)
-		{
-			FString Typed;
-			Typed.AppendChar(static_cast<TCHAR>(Code));
-			Screen->Typed(Typed);
-		}
-		return FReply::Handled();
+		return Super::NativeOnKeyChar(InGeometry, InCharEvent);
 	}
-	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+	// Le caractère vraiment tapé, Maj compris : sur un clavier AZERTY, les chiffres et le point en dépendent
+	const TCHAR Code = InCharEvent.GetCharacter();
+	if (!bCharTaken && Code >= 32 && Code != 127)
+	{
+		FString Typed;
+		Typed.AppendChar(Code);
+		Screen->Typed(Typed);
+	}
+	return FReply::Handled();
 }
 
 FReply UBSMenuWidget::NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)

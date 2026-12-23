@@ -16,7 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 UI = ROOT / "assets/ui"
 FONTS = ["Cormorant-SemiBold", "SourceSans3-Body", "SourceSans3-SemiBold", "SourceSans3-Bold"]
 SS = 2  # suréchantillonnage : bords et filets fins
-OVER_GAME = ("pause", "victoire", "defaite", "hub", "options")
+OVER_GAME = ("pause", "victoire", "defaite", "hub", "options", "reconnexion", "hud_signaux")
 
 
 def font_path(name):
@@ -117,6 +117,25 @@ class Painter:
 		dr = ImageDraw.Draw(layer)
 		write(0, 0, self.rgba(d["c"]))
 		self.over(layer, int(x) - pad, int(y) - 2 * h)
+
+	def shape(self, d, draw):
+		"""Forme libre dessinée quatre fois plus grand puis réduite : bords lissés comme dans le jeu."""
+		m = d.get("w", 0) + 2
+		xs, ys = [p[0] for p in d["p"]], [p[1] for p in d["p"]]
+		x0, y0 = int((min(xs) - m) * SS), int((min(ys) - m) * SS)
+		w, h = int((max(xs) + m) * SS) - x0 + 1, int((max(ys) + m) * SS) - y0 + 1
+		mask = Image.new("L", (w * 4, h * 4), 0)
+		draw(ImageDraw.Draw(mask), [((x * SS - x0) * 4, (y * SS - y0) * 4) for x, y in d["p"]])
+		c = self.rgba(d["c"])
+		layer = Image.new("RGBA", (w, h), c[:3] + (0,))
+		layer.putalpha(mask.resize((w, h), Image.LANCZOS).point(lambda v: v * c[3] // 255))
+		self.over(layer, x0, y0)
+
+	def poly(self, d):
+		self.shape(d, lambda dr, p: dr.polygon(p, fill=255))
+
+	def stroke(self, d):
+		self.shape(d, lambda dr, p: dr.line(p, fill=255, width=max(1, round(d["w"] * SS * 4)), joint="curve"))
 
 	def glow(self, d):
 		s = d["d"] * SS

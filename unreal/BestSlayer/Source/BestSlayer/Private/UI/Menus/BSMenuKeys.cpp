@@ -52,6 +52,11 @@ bool FBSMenuKeyEditor::Restore(const FString& Id, bool bPad)
 	return true;
 }
 
+bool FBSMenuKeyEditor::Clear(const FString& Id, bool bPad)
+{
+	return Store.Clear(BSSaveJson::ToUtf8(Id), bPad ? EBSBindSlot::Gamepad : EBSBindSlot::Keyboard);
+}
+
 void FBSMenuKeyEditor::Press(const FString& KeyName)
 {
 	const FBSKeyLayout Now = Layout();

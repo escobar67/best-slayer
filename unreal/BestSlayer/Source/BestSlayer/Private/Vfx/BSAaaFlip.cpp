@@ -280,7 +280,8 @@ bool FBSAaaFlipConfig::Load(const FBSFlatJson& Feedback, const FBSFlatJson& Aaa,
 
 const TCHAR* FBSAaaFlipConfig::HitEffect(bool bAreaHit, bool bCrit, bool bFinisher, bool bHeavy)
 {
-	return bAreaHit ? TEXT("hit_area") : bCrit ? TEXT("hit_crit") : bFinisher ? TEXT("hit_finisher") : bHeavy ? TEXT("hit_heavy") : TEXT("hit_light");
+	// Le final d'abord : critique ou de zone, il ne doit jamais paraître plus petit qu'un final ordinaire
+	return bFinisher ? (bAreaHit && !bCrit ? TEXT("hit_heavy") : TEXT("hit_finisher")) : bAreaHit ? TEXT("hit_area") : bCrit ? TEXT("hit_crit") : bHeavy ? TEXT("hit_heavy") : TEXT("hit_light");
 }
 
 float FBSAaaFlipConfig::ZoneScale(float RadiusCm) const
@@ -414,6 +415,7 @@ void FBSAaaFlip::FeedOrb(int32 Key, const FVector& At, float RadiusCm, const FLi
 	FOrbState& O = Orbs[Found];
 	const FVector From = O.At;
 	O.At = At;
+	if (!(At - From).IsNearlyZero()) { O.Way = (At - From).GetSafeNormal(); }
 	O.Color = Color;
 	O.RadiusCm = RadiusCm;
 	O.bFed = true;
@@ -509,8 +511,22 @@ void FBSAaaFlip::Emit(const FParticle& P, const FBSAaaView& View, const FVector*
 		return;
 	}
 	const float Rad = FMath::DegreesToRadians(P.RotDeg);
-	const FVector X = (View.Right * FMath::Cos(Rad) + View.Up * FMath::Sin(Rad)) * HalfCm;
-	const FVector Y = (View.Up * FMath::Cos(Rad) - View.Right * FMath::Sin(Rad)) * HalfCm;
+	FVector X = (View.Right * FMath::Cos(Rad) + View.Up * FMath::Sin(Rad)) * HalfCm;
+	FVector Y = (View.Up * FMath::Cos(Rad) - View.Right * FMath::Sin(Rad)) * HalfCm;
+	if (P.Stretch > 1.f)
+	{
+		// Vue de face, la vitesse n'a pas de sens à l'écran : l'orbe redevient ronde
+		const float Rx = static_cast<float>(FVector::DotProduct(P.Vel, View.Right)), Ry = static_cast<float>(FVector::DotProduct(P.Vel, View.Up));
+		const float Seen = FMath::Clamp(FMath::Sqrt(Rx * Rx + Ry * Ry), 0.f, 1.f);
+		if (Seen > 0.05f)
+		{
+			const FVector Go = (View.Right * Rx + View.Up * Ry) * (1.f / Seen);
+			const FVector Off = View.Right * (-Ry / Seen) + View.Up * (Rx / Seen);
+			const float Long = FMath::Lerp(1.f, P.Stretch, FMath::Clamp(Seen * 1.6f, 0.f, 1.f));
+			X = Go * (HalfCm * Long);
+			Y = Off * (HalfCm / FMath::Sqrt(Long));
+		}
+	}
 	FBSAaaQuads::FCorner Data;
 	Data.Color = BSVfxMath::WithAlpha(P.Color, FMath::Min(A, 1.f));
 	const float Frame = (T * Sheet.Loops - static_cast<float>(FMath::FloorToInt(T * Sheet.Loops))) * 63.f;
@@ -571,6 +587,22 @@ void FBSAaaFlip::Build(const FBSAaaView& View, const FVector* HeroFeet, TArray<F
 		Core.CoreWhite = L.CoreWhite;
 		Core.Color = O.Color;
 		Core.bNoRamp = true;
+		// Une goutte qui file, pas une cible : elle s'allonge vers où elle va
+		Core.Vel = O.Way;
+		Core.Stretch = 1.45f;
 		Emit(Core, View, nullptr, Out[L.Sheet]);
+		// Traîne de comète : trois échos plus petits et plus sombres disent d'où elle vient
+		for (int32 I = 1; I <= 3; ++I)
+		{
+			FParticle Echo = Core;
+			const float Back = static_cast<float>(I);
+			Echo.Pos = O.At - O.Way * static_cast<double>(O.RadiusCm * 1.15f * Back);
+			Echo.Size = Core.Size * (1.f - 0.24f * Back);
+			Echo.Energy = Core.Energy * (0.5f - 0.13f * Back);
+			Echo.CoreWhite = 0.f;
+			Echo.Stretch = 2.1f;
+			Echo.Age = FMath::Fmod(Core.Age + 0.23f * Back, 1.f);
+			Emit(Echo, View, nullptr, Out[L.Sheet]);
+		}
 	}
 }

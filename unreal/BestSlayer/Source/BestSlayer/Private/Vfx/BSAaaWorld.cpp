@@ -713,7 +713,8 @@ void ABSAaaWorld::DrawGlow(FBSVfxMesh& Glow)
 	Laser.Build(View, EnergyRef, Glow);
 	if (ChainK > 0.01f)
 	{
-		BSAaaRecipes::ChainHeat(Glow, View, ChainFrom, ChainTo, ChainSag, Clock, ChainK, EnergyRef);
+		BSAaaRecipes::ChainHeat(Glow, View, ChainFrom, ChainTo, ChainSag, Clock, ChainK, EnergyRef, Gate.bPhotosensitive);
+		BSAaaRecipes::HeadHeat(Glow, View, ChainTo, HeadDir, HeadCm, HeadSpin, FMath::Max(ChainK, 0.6f), EnergyRef);
 	}
 	if (const ABSCrapaud* Boss = ToadBoss.Get(); Boss && GulpK > 0.01f)
 	{

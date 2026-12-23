@@ -949,6 +949,17 @@ void FBSVfxSim::EmitZone(FBSVfxZone& Z, float Dt)
 				T.Ramp.Body = Z.Kind.Color;
 				T.Ramp.Deep = L.Edge;
 				Add(T);
+				if (Id % 2 == 0 && !bLane)
+				{
+					// Nappe basse sous les langues : un feu qui tient la surface, pas des gouttes posées
+					FBSVfxTongue Bed = T;
+					Bed.Base = At + (Z.At - At) * 0.22;
+					Bed.HeightCm = T.HeightCm * 0.45f;
+					Bed.RadiusCm = FMath::Clamp(Z.A * 0.24f, 35.f, 75.f);
+					Bed.Life = Life * 1.35f;
+					Bed.Energy = T.Energy * 0.55f;
+					Add(Bed);
+				}
 				continue;
 			}
 			if (L.Mode == TEXT("arc"))
@@ -1305,6 +1316,8 @@ void FBSVfxSim::BuildBlade(const FBSVfxBlade& B, bool bHeld, const FVector& Came
 	const FVector Center = B.Center + F * (bHeld ? 0.f : Go);
 	// Le front s'affine en grandissant ; une lame garde son corps
 	const float Slim = B.R1 > B.R0 * 1.5f ? FMath::Lerp(1.f, 0.6f, L) : 1.f;
+	// Danger annoncé tout près : passé le tranchant, la lame maigrit et pâlit pour laisser voir le sol
+	const float Yield = bHeld ? 0.f : BladeCalm * SmoothStep(0.12f, 0.4f, L);
 	constexpr int32 MaxN = 48;
 	const int32 N = FMath::Clamp(FMath::CeilToInt(B.HalfDeg / 3.5f), 16, MaxN); // un grand arc garde sa courbe
 	FVector P[MaxN + 1][4];
@@ -1316,7 +1329,7 @@ void FBSVfxSim::BuildBlade(const FBSVfxBlade& B, bool bHeld, const FVector& Came
 		const float A = FMath::DegreesToRadians(FMath::Lerp(-B.HalfDeg, B.HalfDeg, T)) * S;
 		const FVector D = F * FMath::Cos(A) + Lat * FMath::Sin(A);
 		const float Taper = FMath::Pow(FMath::Max(FMath::Sin(PI * T), 0.f), 0.6f);
-		const float W = FMath::Min(B.WidthCm * Slim * Taper, Radius * 0.85f);
+		const float W = FMath::Min(B.WidthCm * Slim * Taper * (1.f - 0.45f * Yield), Radius * 0.85f);
 		const float H = B.ThickCm * 0.5f * Slim * Taper;
 		P[I][0] = Center + D * Radius;
 		P[I][1] = Center + D * (Radius - W * 0.35f) + Nor * H;
@@ -1337,7 +1350,7 @@ void FBSVfxSim::BuildBlade(const FBSVfxBlade& B, bool bHeld, const FVector& Came
 				Show = Behind * Tear * (1.f - L * L) * (0.45f + 0.55f * SmoothStep(Head - 0.7f, Head, T));
 			}
 		}
-		Show *= FarFrom(P[I][1], Camera, B.NearCm);
+		Show *= FarFrom(P[I][1], Camera, B.NearCm) * (1.f - 0.5f * Yield);
 		C[I][0] = BSVfxMath::WithAlpha(B.Ramp.Core, Alpha(B.Energy * 1.6f, Show));
 		C[I][1] = BSVfxMath::WithAlpha(B.Ramp.Body, Alpha(B.Energy, Show));
 		C[I][2] = BSVfxMath::WithAlpha(B.Ramp.Deep, Alpha(B.Energy * 0.35f, Show));
@@ -1470,7 +1483,7 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Sol
 		{
 			continue;
 		}
-		const int32 N = FMath::Clamp(FMath::RoundToInt(2.f * PI * Ring / 62.f), 10, 96);
+		const int32 N = FMath::Clamp(FMath::RoundToInt(2.f * PI * Ring / 62.f), 10, 160);
 		const float Step = 360.f / static_cast<float>(N);
 		for (int32 I = 0; I < N; ++I)
 		{
@@ -1482,20 +1495,21 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Sol
 			const float Deg = Step * (static_cast<float>(I) + 0.6f * (Hash(Id, 83) - 0.5f));
 			const float Lane = W.Lane(Deg);
 			const bool bRubble = Lane < 0.22f;
-			if (Hash(Id, 81) < (bRubble ? 0.04f : Row == 0 ? 0.03f : 0.2f))
+			// Le rang de front est complet : tout l'anneau blesse, aucun trou où se glisser (V40). Seule la traîne est clairsemée
+			if (Row == 1 && Hash(Id, 81) < 0.3f)
 			{
 				continue;
 			}
 			const float Bump = FMath::Sin(PI * FMath::Clamp(Frac, 0.f, 1.f));
 			const float Noise = Hash(Id, 82);
-			const float Height = W.CrestCm * W.Look.HeightMult * Power * (bRubble ? 0.42f + 0.25f * Noise : Lane * (0.4f + 0.95f * Noise)) * (0.2f + 0.8f * Bump)
+			const float Height = W.CrestCm * W.Look.HeightMult * Power * (bRubble ? 0.42f + 0.25f * Noise : FMath::Max(Lane * (0.4f + 0.95f * Noise * Noise), 0.42f)) * (0.55f + 0.45f * Bump)
 				* FMath::Max(FBSVfxWave::Profile(Row == 0 ? 0.1f : -0.5f), 0.25f);
 			const FVector D = Yaw(FVector(1, 0, 0), Deg);
 			const FVector Side = Yaw(D, 90.f + 12.f * (Hash(Id, 84) - 0.5f));
 			const FVector Radial = Yaw(D, 12.f * (Hash(Id, 85) - 0.5f));
 			// Un gros bloc sur quatre, des plaques, des éclats : jamais deux dalles pareilles de suite
 			const float Pick = Hash(Id, 86);
-			const float HalfSide = PI * Ring / static_cast<float>(N) * (bRubble ? FMath::Lerp(0.35f, 0.7f, Pick) : Pick > 0.74f ? FMath::Lerp(1.2f, 1.5f, Hash(Id, 94)) : FMath::Lerp(0.38f, 0.95f, Pick));
+			const float HalfSide = PI * Ring / static_cast<float>(N) * (bRubble ? FMath::Lerp(0.45f, 0.95f, Pick) : Pick > 0.74f ? FMath::Lerp(1.2f, 1.5f, Hash(Id, 94)) : FMath::Lerp(0.38f, 0.95f, Pick));
 			// La dalle bascule vers l'avant : crête dans la bande, jamais au-delà du bord qui touche
 			const float Reach = FMath::Max(Deep * (bRubble ? FMath::Lerp(0.25f, 0.5f, Pick) : FMath::Lerp(0.55f, 1.f, Hash(Id, 95))) - HalfSide * 0.1f, 4.f);
 			const float Slack = Deep - Reach - HalfSide * 0.1f;
@@ -1506,9 +1520,9 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Sol
 			const FLinearColor Cap = Mix(W.Look.Stone, W.Look.Rim, 0.35f + 0.4f * Hash(Id, 88));
 			Block(Solid, Base, Side * HalfSide, Radial * Reach, Top, FMath::Lerp(0.3f, 0.7f, Hash(Id, 89)), Stone, Cap);
 			// Braise dans les joints : un segment court au pied de la dalle, côté front, une sur deux
-			if (W.Look.EmberEnergy > 0.f && Hash(Id, 90) < (bRubble ? 0.5f : W.Look.Molten > 0.f ? 0.95f : 0.62f))
+			if (W.Look.EmberEnergy > 0.f && Hash(Id, 90) < (bRubble ? 0.8f : W.Look.Molten > 0.f ? 0.95f : 0.62f))
 			{
-				const float Heat = (Row == 0 ? 1.f : 0.4f) * (bRubble ? 0.5f : 1.f);
+				const float Heat = (Row == 0 ? 1.f : 0.4f) * (bRubble ? 0.75f : 1.f);
 				const FVector Foot = W.Center + D * (At + Reach * 0.9f) + FVector(0, 0, 3);
 				const FVector Lip = Foot + FVector(0, 0, Height * FMath::Lerp(0.35f, 0.75f, Hash(Id, 91)) + 6.f) + Radial * (Reach * 0.1f);
 				const FVector S0 = Side * (HalfSide * FMath::Lerp(0.4f, 0.9f, Hash(Id, 92)));
@@ -1550,7 +1564,7 @@ void FBSVfxSim::BuildMelt(const FBSVfxZone& Z, FBSVfxMesh& Glow, FBSVfxMesh& Sol
 	{
 		const float Along = Z.A * Head * static_cast<float>(R) / static_cast<float>(Rows);
 		const float U = 2.f * static_cast<float>(C) / static_cast<float>(Cols) - 1.f;
-		const float Bank = 0.86f + 0.14f * Noise(Along / 55.f, U < 0.f ? 101 : 102);
+		const float Bank = 0.72f + 0.2f * Noise(Along / 55.f, U < 0.f ? 101 : 102) + 0.08f * Noise(Along / 19.f, U < 0.f ? 105 : 106);
 		const float End = FMath::Min(static_cast<float>(FMath::Min(R, Rows - R)) / 3.f, 1.f); // les deux bouts s'arrondissent
 		FPoint P;
 		const float Swell = Noise(Along / 40.f - Z.Age * 1.1f, 103 + C);

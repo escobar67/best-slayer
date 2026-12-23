@@ -71,6 +71,54 @@ void IBSMenuCanvas::Glow(const FBSMenuRect& R, float Spread, const FBSMenuColor&
 	}
 }
 
+TArray<FBSMenuPoint> IBSMenuCanvas::Shifted(const TArray<FBSMenuPoint>& Points) const
+{
+	TArray<FBSMenuPoint> Out;
+	for (const FBSMenuPoint& P : Points)
+	{
+		Out.Add(FBSMenuPoint{P.X + ShiftX, P.Y + ShiftY});
+	}
+	return Out;
+}
+
+void IBSMenuCanvas::Poly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C)
+{
+	const FBSMenuColor Faded = C.Fade(CurrentAlpha);
+	if (Points.Num() >= 3 && Faded.A > 0.002f)
+	{
+		DrawPoly(Shifted(Points), Faded);
+	}
+}
+
+void IBSMenuCanvas::Stroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C)
+{
+	const FBSMenuColor Faded = C.Fade(CurrentAlpha);
+	if (Points.Num() >= 2 && T > 0.f && Faded.A > 0.002f)
+	{
+		DrawStroke(Shifted(Points), T, Faded);
+	}
+}
+
+void IBSMenuCanvas::Circle(const FBSMenuPoint& Center, float Radius, float T, const FBSMenuColor& C)
+{
+	constexpr int32 Sides = 48;
+	const bool bRing = T > 0.f;
+	TArray<FBSMenuPoint> Points;
+	for (int32 I = 0; I < (bRing ? Sides + 1 : Sides); ++I)
+	{
+		const float A = 6.2831853f * static_cast<float>(I % Sides) / static_cast<float>(Sides);
+		Points.Add(FBSMenuPoint{Center.X + Radius * FMath::Cos(A), Center.Y + Radius * FMath::Sin(A)});
+	}
+	if (bRing)
+	{
+		Stroke(Points, T, C);
+	}
+	else
+	{
+		Poly(Points, C);
+	}
+}
+
 TArray<FString> IBSMenuCanvas::Wrap(const FString& InText, const FBSMenuTextStyle& Style, float MaxWidth) const
 {
 	TArray<FString> Lines;
