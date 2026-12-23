@@ -123,7 +123,6 @@ private:
 	UFUNCTION() void HandleHitLanded(const FBSHitLandedInfo& Hit);
 	UFUNCTION() void HandleHeroHurt(const FBSHeroHurtInfo& Hurt);
 	UFUNCTION() void HandleHeroDied();
-	UFUNCTION() void HandleOrbsReflected(int32 Count, FName SoundEvent);
 	UFUNCTION() void HandleEnemyPhase(ABSEnemyBase* Enemy, EBSEnemyPhase NewPhase);
 	UFUNCTION() void HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero);
 	void HandleMatchPhase(EBSMatchPhase NewPhase, int32 WaveNumber);

@@ -100,11 +100,11 @@
 			},
 			"soigneur_soin": {
 				"pitch_var": 0.05,
-				"volume_db": -9.0,
+				"volume_db": -16.0,
 				"bus": "Effets",
 				"priority": 2,
 				"files": ["ue_soigneur_soin_1.wav", "ue_soigneur_soin_2.wav"],
-				"_doc": "Soin : sous toutes les annonces d'attaque (-26 effectif ; Tireur -24) (S37)."
+				"_doc": "Soin : sous toutes les annonces d'attaque, Pétard (-32) et Fissureur compris (-33 effectif) (S37)."
 			},
 			"enemy_soigneur_voc": {
 				"pitch_var": 0.06,
@@ -172,7 +172,7 @@
 			},
 			"boss_impact_mere_crachat_quiet": {
 				"_doc": "Obus suivants de la salve du mortier (rang > 0) : attaques courtes et claires des prises d'impact, sans compression latérale : des impacts distincts, pas un seul coup (S31).",
-				"volume_db": -13.0,
+				"volume_db": -8.0,
 				"pitch_var": 0.1,
 				"bus": "Effets",
 				"priority": 2,
@@ -185,6 +185,14 @@
 				"priority": 1,
 				"duck": true,
 				"files": ["ue_mc_lock_1.wav"]
+			},
+			"reflect": {
+				"_doc": "Renvoi d'orbe joué par chaque orbe à sa place (S28) : 3 prises et une variation de hauteur, pour qu'une rafale de renvois (Gorgée) ne fasse pas un seul son en peigne.",
+				"pitch_var": 0.05,
+				"volume_db": -6.0,
+				"bus": "Effets",
+				"priority": 3,
+				"files": ["ue_reflect_1.wav", "ue_reflect_2.wav", "ue_reflect_3.wav"]
 			}
 		},
 		"enemy_vocals": {

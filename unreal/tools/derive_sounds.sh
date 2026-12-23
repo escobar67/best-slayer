@@ -22,7 +22,7 @@ peak() {
 # lufs <fichier> <LUFS> : sonie intégrée ramenée à <LUFS>, crêtes tenues à -1 dBFS (limiteur sans renormalisation)
 lufs() {
 	local l; l=$(ffmpeg -nostdin -i "$1" -af "apad=pad_dur=0.5,ebur128" -f null - 2>&1 | grep -E '^\s+I:' | tail -1 | awk '{print $2}')
-	ff -i "$1" -af "volume=$(python3 -c "print(round($2-($l),2))")dB,alimiter=limit=0.84:level=0:latency=1:attack=3:release=60,highpass=f=20" -c:a pcm_s16le "$1.tmp.wav" && mv "$1.tmp.wav" "$1"
+	ff -i "$1" -af "volume=$(python3 -c "print(round($2-($l),2))")dB,highpass=f=20,alimiter=limit=0.76:level=0:latency=1:attack=3:release=60" -c:a pcm_s16le "$1.tmp.wav" && mv "$1.tmp.wav" "$1"
 }
 # Fin à zéro garantie : court fondu final sur les 12 dernières ms
 tail0() {
@@ -66,9 +66,9 @@ for v in 1 2; do
 	lufs "$out/ue_soigneur_soin_$v.wav" -17
 done
 # Voix : Tireur transposé (0,84 ± 6 %, hors de la plage du Tireur 0,91-1,09), modulé, formant de gorge vers 1,1 kHz
-# (S34 : plus rien d'utile sous 250 Hz, lisible sur de petits haut-parleurs)
+# (S34 : passe-haut d'ordre 4 à 280 Hz, le corps de la voix est dans le médium, lisible sur de petits haut-parleurs)
 for i in 1 2 3; do
-	ff -i "$src/enemy_tireur_voc_$i.ogg" -af "$trim,$(pitch 0.84),vibrato=f=9:d=0.45,highpass=f=200,equalizer=f=1100:t=q:w=1:g=7,lowpass=f=3400,aecho=0.5:0.3:18:0.2" -ac 1 "$out/ue_soigneur_voc_$i.wav"
+	ff -i "$src/enemy_tireur_voc_$i.ogg" -af "$trim,$(pitch 0.84),vibrato=f=9:d=0.45,highpass=f=280,highpass=f=280,equalizer=f=1100:t=q:w=1:g=7,lowpass=f=3400,aecho=0.5:0.3:18:0.2" -ac 1 "$out/ue_soigneur_voc_$i.wav"
 	lufs "$out/ue_soigneur_voc_$i.wav" -16
 done
 # Touché : claque grave (Tank 0,8) + écrasement mouillé (bruit filtré 40 ms) ; masse : coup sourd du Tank adouci
@@ -96,11 +96,18 @@ ff -i "$src/bos_mere_crachat_lock_1.wav" -f lavfi -i "aevalsrc='min(t/0.002\,1)*
 	"[0:a]aresample=48000,highpass=f=120[a];[1:a]highpass=f=2000,volume=0.8[p];[2:a]bandpass=f=3800:w=1,afade=t=out:d=0.03[c];[a][p][c]amix=inputs=3:duration=longest:normalize=0" \
 	-ac 1 -c:a pcm_s16le "$out/ue_mc_lock_1.wav"
 lufs "$out/ue_mc_lock_1.wav" -14
-# Obus suivants de la salve : attaque courte et claire de chaque prise d'impact (0,3 s, sans le grave de queue),
+# Obus suivants de la salve : attaque seule de chaque prise d'impact (transitoire à 0 ms, 90 ms à décroissance exp.),
 # pour que la salve s'entende comme des impacts distincts et non comme un seul coup
 for i in 1 2 3; do
-	ff -i "$src/boss_impact_mere_crachat_$i.ogg" -af "aresample=48000,$trim,atrim=0:0.32,highpass=f=280,equalizer=f=2500:t=q:w=1:g=4,afade=t=out:st=0.18:d=0.14" -ac 1 -c:a pcm_s16le "$out/ue_mc_mortar_quiet_$i.wav"
+	ff -i "$src/boss_impact_mere_crachat_$i.ogg" -af "aresample=48000,silenceremove=start_periods=1:start_threshold=-30dB,atrim=0:0.09,highpass=f=280,equalizer=f=2500:t=q:w=1:g=4,afade=t=out:st=0.012:d=0.078:curve=exp" -ac 1 -c:a pcm_s16le "$out/ue_mc_mortar_quiet_$i.wav"
 	lufs "$out/ue_mc_mortar_quiet_$i.wav" -15
+done
+
+# --- Renvoi d'orbe (S28) : chaque orbe joue son son ; 3 prises légèrement différentes pour qu'une rafale de renvois
+# ne fasse pas un filtre en peigne
+i=0; for r in 0.94 1.0 1.07; do i=$((i+1))
+	ff -i "$src/reflect_1.wav" -af "aresample=48000,$(pitch $r),equalizer=f=$((2200+600*i)):t=q:w=1.2:g=3" -ac 1 -c:a pcm_s16le "$out/ue_reflect_$i.wav"
+	lufs "$out/ue_reflect_$i.wav" -16
 done
 
 # --- Volant : léger, aigu, rapide ; cri d'oiseau-machine ---------------------------------------------------------------

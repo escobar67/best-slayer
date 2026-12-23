@@ -261,6 +261,7 @@ void UBSOfferScreenWidget::TryReroll()
 		// Relance demandée pendant le verrou : même « non » que pour une carte (S35)
 		Queue.NotePress();
 		RerollDeniedAge = 0.f;
+		BP_OnChoiceRefused();
 		UBSAudioSubsystem::Cue(this, TEXT("ui.refuse"), FVector::ZeroVector, FString(), false, false);
 		return;
 	}

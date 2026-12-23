@@ -106,9 +106,7 @@ void ABSAaaWorld::StepToad(float Dt)
 		Pose.ReticleCm = Boss->GetReticleRadiusCm();
 		if (Pose.bFiring && !bLaserSeen)
 		{
-			// Départ entendu à la gueule, contact entendu au mur
-			Sound(TEXT("explosion"), Pose.Mouth + Pose.Dir * Pose.LengthCm);
-			Sound(TEXT("imp_mere_crachat"), Pose.Mouth);
+			// Son du départ : bos_mere_crachat_attack_jet (animateur du boss, audio_cues.json), comme Godot ; rien en plus ici
 			Air.Play(TEXT("severe_fan"), FVector(Pose.Mouth.X, Pose.Mouth.Y, Pose.FloorZ), 0.f, DustUnder());
 		}
 	}

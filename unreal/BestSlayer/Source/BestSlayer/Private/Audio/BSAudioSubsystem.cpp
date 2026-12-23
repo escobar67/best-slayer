@@ -258,7 +258,7 @@ void UBSAudioSubsystem::BindActor(AActor* Actor)
 		Combat->OnHitLandedBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleHitLanded);
 		Combat->OnHeroHurtBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleHeroHurt);
 		Combat->OnHeroDiedBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleHeroDied);
-		Combat->OnOrbsReflectedBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleOrbsReflected);
+		// Renvoi d'orbe : plus écouté ici, chaque orbe joue son son (S28, ABSEnemyProjectile::ReceiveHeroHit)
 	}
 	if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Actor))
 	{
@@ -420,12 +420,6 @@ void UBSAudioSubsystem::HandleHeroDied()
 		LastVoiceMs = Now;
 		PlayResolved(Line, true, HeroLocation());
 	}
-}
-
-void UBSAudioSubsystem::HandleOrbsReflected(int32 /*Count*/, FName /*SoundEvent*/)
-{
-	// S28 : chaque orbe renvoyée joue son son à sa place (ABSEnemyProjectile::ReceiveHeroHit, `projectile.gd:169`) ;
-	// ce compte groupé ne sonne plus (sinon doublon, et un seul son aux pieds du héros pour plusieurs orbes).
 }
 
 void UBSAudioSubsystem::HandleEnemyPhase(ABSEnemyBase* Enemy, EBSEnemyPhase NewPhase)
