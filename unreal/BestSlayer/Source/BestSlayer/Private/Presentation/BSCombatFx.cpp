@@ -217,7 +217,7 @@ void ABSCombatFx::WatchActor(AActor* Actor)
 	}
 	else if (ABSBossBase* NewBoss = Cast<ABSBossBase>(Actor))
 	{
-		Boss = NewBoss;
+		Bosses.Add(NewBoss);
 		NewBoss->OnBossDied.AddUniqueDynamic(this, &ABSCombatFx::HandleBossDied);
 	}
 }
@@ -327,9 +327,19 @@ void ABSCombatFx::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 
 void ABSCombatFx::HandleBossDied()
 {
-	if (const ABSBossBase* B = Boss.Get())
+	// L'événement ne dit pas lequel : on éclate ceux qui viennent de tomber (deux boss possibles)
+	for (int32 I = Bosses.Num() - 1; I >= 0; --I)
 	{
-		DeathBurst(B->GetActorLocation(), 2.2f);
+		const ABSBossBase* Fallen = Bosses[I].Get();
+		if (Fallen && !Fallen->IsDead())
+		{
+			continue;
+		}
+		if (Fallen)
+		{
+			DeathBurst(Fallen->GetActorLocation(), 2.2f);
+		}
+		Bosses.RemoveAt(I);
 	}
 }
 

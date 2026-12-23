@@ -279,6 +279,10 @@ void UBSModelPresenter::SetStagedClip(const FString& Name, float DurationS, cons
 
 void UBSModelPresenter::ClearStagedClip()
 {
+	if (!StagedKey.IsEmpty() && BossAnimator)
+	{
+		BossAnimator->OnStagingEnded();
+	}
 	StagedKey.Reset();
 }
 

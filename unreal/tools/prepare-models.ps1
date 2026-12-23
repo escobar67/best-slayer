@@ -4,7 +4,7 @@
 # - Les autres : textures WebP du jeu Godot → PNG/JPEG embarqués (glb_webp_to_png.py).
 # - Tous : pose de liaison ramenée à la pose de repos (glb_rest_pose.py).
 # - Tank, Pétard, Tireur (bloc « relief ») : normales et rugosité cuites ajoutées (glb_add_relief.py), détails chauds du
-#   Tank (relief\tank_warm.png) ; Tank et Tireur (bloc « smooth_normals ») : normales soudées (glb_smooth_normals.py).
+#   Tank (relief\tank_warm.png) ; Fissureur : détails chauds seuls (relief\fissureur_warm.png) ; Tank et Tireur (bloc « smooth_normals ») : normales soudées (glb_smooth_normals.py).
 # Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\prepare-models.ps1 [-KeepGodotExport]
 # -KeepGodotExport : garde un GLB « godot_export » déjà présent dans SourceArt (copié d'un autre poste) au lieu de le refaire.
 param([switch]$KeepGodotExport)
@@ -25,8 +25,9 @@ function Find-Godot {
     throw "Godot 4.7.2 introuvable : définir `$env:GODOT"
 }
 
-# Un modèle en échec n'arrête pas les autres ; son ancien GLB est retiré pour que l'import ne reprenne pas une vieille version.
-$Echecs = @()
+# Un modèle en échec n'arrête pas les autres ; la liste des échecs est donnée à la fin, avec un code de sortie 1
+# (contrôle AAA R26 : l'appelant ne doit pas continuer comme si tout était prêt).
+$Failed = @()
 foreach ($m in $Models) {
     try {
         $dst = Join-Path $Root ("unreal\BestSlayer\SourceArt\" + $m.path + ".glb")
@@ -74,6 +75,10 @@ foreach ($m in $Models) {
         if ($m.relief) {
             & $Python (Join-Path $PSScriptRoot "glb_add_relief.py") $m.id $dst
             if ($LASTEXITCODE -ne 0) { throw "Ajout du relief en échec : $dst" }
+        } elseif (Test-Path (Join-Path $PSScriptRoot ("relief\{0}_warm.png" -f $m.id))) {
+            # Modèle qui a ses propres cartes (Fissureur) : seulement les détails chauds cuits (bake_warm_glow.py).
+            & $Python (Join-Path $PSScriptRoot "glb_add_relief.py") $m.id $dst "--warm-only"
+            if ($LASTEXITCODE -ne 0) { throw "Ajout des détails chauds en échec : $dst" }
         }
         # Normales soudées aux coutures d'UV (models.json > smooth_normals) : plis des îlots Tripo, sinon facettes de près.
         if ($m.smooth_normals) {
@@ -82,13 +87,12 @@ foreach ($m in $Models) {
         }
         Write-Host ("{0} prêt : {1}" -f $m.id, $dst)
     } catch {
-        $Echecs += "$($m.id) : $($_.Exception.Message)"
-        Write-Host "ECHEC $($m.id) : $($_.Exception.Message)" -ForegroundColor Red
-        if (-not $KeepGodotExport) { Remove-Item (Join-Path $Root ("unreal\BestSlayer\SourceArt\" + $m.path + ".glb")) -ErrorAction SilentlyContinue }
+        Write-Host ("ÉCHEC {0} : {1}" -f $m.id, $_.Exception.Message) -ForegroundColor Red
+        $Failed += $m.id
     }
 }
-Write-Host "Modèles prêts dans unreal\BestSlayer\SourceArt\"
-if ($Echecs.Count) {
-    Write-Host ("MODELES EN ECHEC ({0}) : {1}" -f $Echecs.Count, ($Echecs -join " | ")) -ForegroundColor Red
+if ($Failed.Count -gt 0) {
+    Write-Host ("Préparation en échec pour : {0}" -f ($Failed -join ", ")) -ForegroundColor Red
     exit 1
 }
+Write-Host "Modèles prêts dans unreal\BestSlayer\SourceArt\"

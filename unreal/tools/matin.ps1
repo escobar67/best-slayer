@@ -165,7 +165,7 @@ if ($Retour) {
     $CodeModeles = $LASTEXITCODE
     $ok += "prepare-models.ps1 : code $CodeModeles"
     if ($CodeModeles -ne 0) {
-        $rates = Select-String -Path (Join-Path $Saved "prepare-models.log") -Pattern "^MODELES EN ECHEC" | Select-Object -Last 1 | ForEach-Object { $_.Line }
+        $rates = Select-String -Path (Join-Path $Saved "prepare-models.log") -Pattern "paration en .+ pour :" | Select-Object -Last 1 | ForEach-Object { $_.Line }
         $Resume["modeles"] = "ROUGE : $(if ($rates) { $rates } else { "arret avant la fin, voir prepare-models.log" })"
         Copy-Item (Join-Path $Saved "prepare-models.log") $Out -ErrorAction SilentlyContinue
         Write-Host $Resume["modeles"] -ForegroundColor Red

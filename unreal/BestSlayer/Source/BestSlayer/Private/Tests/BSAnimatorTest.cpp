@@ -283,6 +283,23 @@ BS_TEST(FBSAnimHeroHurtTest, "BestSlayer.Animation.HeroHurtLightHeavyAndSoft")
 	BS_PASS;
 }
 
+BS_TEST(FBSAnimHeroChargeHurtTest, "BestSlayer.Animation.HeroHurtSurvivesChargeCancel")
+{
+	FBSHeroAnimConfig C = AnimTestHeroConfig();
+	C.Edit(EBSHeroAnim::Charge) = AnimTestClip("kit__charge_hold", 1.f, 0.f, true);
+	FBSHeroAnimator A(C);
+	A.OnChargeStart();
+	A.OnChargeCancel();
+	BS_NEAR("Charge annulée : le héros est libéré", A.GetLock(), 0.f, 1e-6);
+	// Touché en chargeant : le coup arrive d'abord, l'annulation de la charge ensuite
+	A.OnChargeStart();
+	A.OnHurt(FVector(1, 0, 0), 0.f);
+	A.OnChargeCancel();
+	BS_TRUE("Le geste de douleur reste", A.GetCurrent() == FString("kit__hit_front"));
+	BS_TRUE("Et il est tenu", A.GetLock() > 0.1f);
+	BS_PASS;
+}
+
 BS_TEST(FBSAnimHeroTailTest, "BestSlayer.Animation.HeroClipTailFadesWhenMoving")
 {
 	FBSHeroAnimator Still(AnimTestHeroConfig());
@@ -645,6 +662,25 @@ BS_TEST(FBSAnimBossTimingTest, "BestSlayer.Animation.BossWindupAndIntroFitTheirD
 	BS_TRUE("Charge", A.Tick(Ram, Out) && Out.Clip == FString("attack_ram") && Out.bLoop);
 	FBSBossAnimInput Rec = AnimTestBossIn(BSClipRules::BossRecover, 1000.f, "ram");
 	BS_TRUE("La récupération coupe l'attaque en boucle", A.Tick(Rec, Out) && Out.Clip == FString("idle"));
+	BS_PASS;
+}
+
+BS_TEST(FBSAnimBossStagingTest, "BestSlayer.Animation.BossBreathesAfterStaging")
+{
+	FBSBossAnimator A(AnimTestBossConfig(), 1000.f);
+	A.OnSpawn();
+	FBSClipCommand Out;
+	FBSBossAnimInput In;
+	In.Dt = 1.f / 60.f;
+	In.State = BSClipRules::BossChoose;
+	In.Health = 1000.f;
+	A.Tick(In, Out);
+	A.ConsumeCommands();
+	BS_FALSE("Garde déjà en cours : rien à relancer", A.Tick(In, Out));
+	A.OnStagingEnded(); // la mise en scène a joué son cri sans passer par l'animateur
+	In.bClipFinished = true;
+	BS_TRUE("La garde repart", A.Tick(In, Out));
+	BS_TRUE("Garde", A.GetCurrent() == FString("idle"));
 	BS_PASS;
 }
 
