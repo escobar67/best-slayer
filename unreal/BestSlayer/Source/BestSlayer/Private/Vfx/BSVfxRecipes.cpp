@@ -1748,7 +1748,6 @@ namespace BSVfxRecipes
 		const FBSVfxSheet& Charge = Cfg.SevereCharge;
 		const FBSVfxRamp& R = Cfg.SevereRamp;
 		const FVector F = Flat(Dir);
-		const float Half = FMath::Clamp(SpreadDeg * 0.5f + Charge.N(TEXT("launch_blade_margin_deg")), 12.f, 80.f);
 		// Une gerbe née dans la main : une langue par éclat et une entre deux, dans le plan de leur trajectoire
 		const FVector End = Origin + F * (S.N(TEXT("aaa.fan.radius")) * CmPerM * FMath::Lerp(0.8f, 1.f, Ratio));
 		const FVector Path = End - Hand;

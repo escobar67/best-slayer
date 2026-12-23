@@ -6,6 +6,10 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
+#include "Vfx/BSAaaRift.h"
+#include "Vfx/BSVfxWorld.h"
 
 namespace
 {
@@ -26,6 +30,8 @@ namespace
 	constexpr float MatchGlowK = 0.42f;
 	/** Pièces de la cassure de la Faille Instable, posées avant son trait vers le ciel. */
 	constexpr int32 MatchBreachSlit = 3;
+	/** Corps simples de la Faille, posés en premier et remplacés par la déchirure dessinée. */
+	constexpr int32 MatchRiftBodies = 2;
 	const FLinearColor MatchRiftCore(0.92f, 0.84f, 1.f);
 	/** Les GLB importés regardent +Y d'Unreal (timon de l'épave vers +Z glTF) : même correction que presentation.json >
 	 *  mesh_yaw_deg, pour que l'avant du repère soit +X. Repère glTF, pas un réglage de jeu. */
@@ -125,7 +131,7 @@ void ABSMatchMarker::Build()
 	{
 	case EBSMatchMark::Rift:
 		Color = MatchRift;
-		// Fente dressée et penchée, encadrée d'éclats de pierre arrachés
+		// Fente dressée, encadrée d'éclats de pierre arrachés. Les deux corps simples ne restent que sans le dessin des effets
 		Put(Form(MatchForm::Sphere), FVector(0, 0, 190), FVector(26, 96, 330), FRotator(0, 0, 7), Color, 9.f);
 		Put(Form(MatchForm::Sphere), FVector(2, 0, 190), FVector(28, 40, 270), FRotator(0, 0, 7), MatchRiftCore, 18.f);
 		for (int32 i = 0; i < 6; ++i)
@@ -404,7 +410,8 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 	}
 	case EBSMatchMark::Rift:
 		if (Fade < 1.f) { Shine(Fade); }
-		SetActorScale3D(FVector(1.f, FMath::Max(Rise * Fade * (0.92f + 0.08f * Pulse), 0.01f), FMath::Max(Rise, 0.01f)));
+		TearOpen(DeltaSeconds, Fade);
+		SetActorScale3D(FVector(1.f, FMath::Max(Rise * Fade, 0.01f), FMath::Max(Rise, 0.01f)));
 		Candela = (24.f + 14.f * Pulse) * Fade;
 		break;
 	default:
@@ -425,4 +432,37 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 		break;
 	}
 	Light->SetIntensity(Candela);
+}
+
+void ABSMatchMarker::TearOpen(float DeltaSeconds, float Fade)
+{
+	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
+	if (!Vfx)
+	{
+		return;
+	}
+	const FBSVfxSheet& Look = Vfx->GetConfig().MatchRift;
+	const APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
+	if (Viewer && Viewer->PlayerCameraManager)
+	{
+		// Une déchirure vue par la tranche disparaît : elle se tourne lentement vers le joueur, avec ses pierres
+		const FVector ToEye = Viewer->PlayerCameraManager->GetCameraLocation() - GetActorLocation();
+		SetActorRotation(FRotator(0.f, BSAaaRift::Turn(Look, GetActorRotation().Yaw, ToEye.Rotation().Yaw, DeltaSeconds), 0.f));
+	}
+	for (int32 i = 0; i < FMath::Min(MatchRiftBodies, Glowing.Num()); ++i) { Glowing[i]->SetVisibility(false); }
+	BSAaaRift::FTear Tear;
+	Tear.Foot = GetActorLocation();
+	Tear.Toward = GetActorForwardVector();
+	Tear.AgeS = Age;
+	Tear.Fade = Fade;
+	Tear.SizeK = SizeK;
+	Tear.EnergyRef = Vfx->GetEnergyRef();
+	// La feuille est lue sur place : l'acteur des effets possède à la fois elle et ce dessin
+	Vfx->SetOverlay(GetFName(), [&Look, Tear](const FVector& Eye, FBSVfxMesh& Glow, FBSVfxMesh& Dust) { BSAaaRift::Draw(Glow, Dust, Look, Tear, Eye); });
+}
+
+void ABSMatchMarker::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (ABSVfxWorld* Vfx = Kind == EBSMatchMark::Rift ? ABSVfxWorld::Find(this) : nullptr) { Vfx->SetOverlay(GetFName(), nullptr); }
+	Super::EndPlay(Reason);
 }

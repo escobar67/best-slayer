@@ -234,7 +234,7 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-12. Sons de boss : jamais doublés.** L'animateur joue déjà ceux des attaques ; ce lot n'ajoute que le crochet, la vapeur, la scie, la ferraille et la bouche du laser.
 - **FX-13. Brume de chaleur autour du laser : pas dessinée.** Elle troublait la limite de la zone qui touche.
 - **FX-14. Foule : deux effets d'objet complets à la fois, six visibles.** Au-delà, l'effet est réduit puis retiré. Les états vitaux passent toujours.
-- **FX-15. Tour complet de lame : un arc ouvert de 140°, jamais un anneau fermé.** Le mouvement se lit et le sol reste libre.
+- **FX-15. Tour complet de lame : un arc de 190° en tout, presque la moitié du tour reste ouverte, jamais un anneau fermé.** Le mouvement se lit et le sol reste libre.
 - **FX-16. Dégâts qui durent : un éclat au plus toutes les 0,22 s par ennemi.** Sinon la gerbe devient continue.
 - **FX-17. L'éclat d'une zone tombe au début du coup.** Pour le laser, le couloir reste ensuite allumé tant qu'il touche.
 - **FX-18. Coulées du fourneau : une nappe de lave continue**, croûte sombre et veines vives, au lieu de rochers alignés.
@@ -249,3 +249,13 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-27. Chaîne du Contremaître : acier à arête rouge chaude, crochet et poids agrandis.** Elle blesse au contact, donc rouge.
 - **FX-28. Un coup paré ne montre plus de blessure**, et les anciennes étincelles s'éteignent quand la nouvelle matière d'impact est là. Une seule réponse à l'image par coup.
 - **FX-29. Coups des héros : chacun sa couleur d'éclat, comme Godot. L'esquive lue garde l'or**, seule exception à « or = récompense », parce que Godot la traite comme une récompense.
+- **FX-30. Coup paré : tous les bloqueurs de l'image sont retenus.** Deux Tanks qui bloquent le même balayage ne montrent ni l'un ni l'autre une blessure.
+- **FX-31. Flaque de la Mère-Crachat : la matière reste entière jusqu'au dernier dégât**, puis sèche en 0,7 s sans plus rien blesser.
+- **FX-32. Zones de danger : le bord est fait de plaques de pierre cassées qui débordent de 2 à 26 cm vers l'extérieur.** Jamais vers l'intérieur : tout ce qui paraît propre l'est.
+- **FX-33. Coups venus d'un objet : acier neutre**, sans l'entaille du héros. Les objets de foudre restent bleus.
+- **FX-34. Mort : la matière du corps donne la couleur** (12 % seulement du héros). La chair, le fer et la pierre ne meurent pas pareil.
+- **FX-35. Crochet et masse du Contremaître rouges de chaleur**, comme sa chaîne : ils blessent.
+- **FX-36. Près d'un danger ennemi, la lame du héros baisse d'éclat.** Le rouge et le vert gardent la priorité à l'œil.
+- **FX-37. Orbe du Tireur grossie avec la distance (jusqu'à 1,9 fois), à l'image seulement.** Le rayon qui touche ne change pas.
+- **FX-38. Écrasement du corps au saut, au piqué et à l'ultime ; les remparts de Brèche gardent la taille au repos.**
+- **FX-39. Faille de partie : la déchirure des boss à taille de héros (environ 4 m), tournée lentement vers le joueur.** Violette, sans rien à plat au sol. Les deux corps simples ne servent que si le dessin des effets est absent.

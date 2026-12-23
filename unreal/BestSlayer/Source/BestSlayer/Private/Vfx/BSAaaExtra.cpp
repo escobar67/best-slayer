@@ -348,6 +348,10 @@ void BSAaaRecipes::ChainHeat(FBSVfxMesh& Glow, const FBSAaaView& View, const FVe
 
 void BSAaaRecipes::HeadHeat(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& At, const FVector& Dir, float SizeCm, float SpinDeg, float Heat, float EnergyRef)
 {
+	if (Heat <= 0.f)
+	{
+		return;
+	}
 	using namespace BSAaaExtraDetail;
 	const FLinearColor Red(1.f, 0.10f, 0.03f), Tip(1.f, 0.42f, 0.16f);
 	const FVector2D Sharp(0.0, -1.0);
@@ -741,7 +745,7 @@ void BSAaaRecipes::Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter
 		W.Ramp = R;
 		Sim.Add(W);
 	}
-	Flash(Sim, At, Color, 1.4f, 300.f, 0.2f);
+	Flash(Sim, At, Tone, 1.4f, 300.f, 0.2f);
 }
 
 void BSAaaRecipes::WallSlam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Slam, const FVector& Point, const FVector& Normal, float FloorZ, float SpeedMS)

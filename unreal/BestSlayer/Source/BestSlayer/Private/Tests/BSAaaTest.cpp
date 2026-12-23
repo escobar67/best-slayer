@@ -8,6 +8,7 @@
 #include "Vfx/BSAaaHero.h"
 #include "Vfx/BSAaaHit.h"
 #include "Vfx/BSAaaLaser.h"
+#include "Vfx/BSAaaRift.h"
 #include "Vfx/BSAaaZone.h"
 
 namespace BSAaaTestKit
@@ -516,5 +517,68 @@ BS_TEST(FBSAaaRecipesTest, "BestSlayer.Aaa.Recettes")
 	BS_TRUE("Chaîne et crochet en volume", Solid.Vertices.Num() > Before + 1000);
 	BS_TRUE("Maillages sains", Sane(Glow) && Sane(Dust) && Sane(Solid));
 	BS_EQ("Aucune gerbe manquante", Slam.Missing.Num(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSAaaMatchRiftTest, "BestSlayer.Aaa.Faille.Partie")
+{
+	FAll D;
+	BS_TRUE("Données", D.bOk);
+	const FBSVfxSheet& Cfg = D.Vfx.MatchRift;
+	BS_TRUE("Fermée à la naissance", BSAaaRift::Opening(Cfg, 0.f, 1.f) < 0.001f);
+	BS_TRUE("Grande ouverte ensuite", BSAaaRift::Opening(Cfg, 2.f, 1.f) > 0.9f);
+	BS_TRUE("Elle se referme", BSAaaRift::Opening(Cfg, 2.f, 0.f) < 0.001f);
+	const float High = BSAaaRift::HeightCm(Cfg, 1.f);
+	BS_TRUE("Plus haute qu'un héros, plus basse que celle d'un boss", High > 300.f && High < 600.f);
+	BS_TRUE("Elle tourne par le plus court chemin", BSAaaRift::Turn(Cfg, 170.f, -170.f, 0.1f) > 170.f);
+	BSAaaRift::FTear Tear;
+	Tear.Foot = FVector(300, 200, 50);
+	Tear.AgeS = 2.f;
+	FBSVfxMesh Glow, Dust;
+	BSAaaRift::Draw(Glow, Dust, Cfg, Tear, FVector(1200, 200, 300));
+	BS_TRUE("Déchirure et gouffre dessinés", Glow.Vertices.Num() > 1000 && Dust.Vertices.Num() > 100);
+	BS_TRUE("Maillages sains", Sane(Glow) && Sane(Dust));
+	// Rien à plat : aucun triangle couché au ras du sol (ni cercle, ni anneau)
+	bool bFlat = false;
+	for (int32 I = 0; I + 2 < Glow.Vertices.Num(); I += 3)
+	{
+		const FVector& V = Glow.Vertices[I];
+		bFlat = bFlat || (V.Z < 52.0 && FMath::Abs(Glow.Vertices[I + 1].Z - V.Z) < 0.5 && FMath::Abs(Glow.Vertices[I + 2].Z - V.Z) < 0.5);
+	}
+	BS_TRUE("Aucun disque au sol", !bFlat);
+	const int32 Drawn = Glow.Vertices.Num();
+	Tear.Fade = 0.f;
+	BSAaaRift::Draw(Glow, Dust, Cfg, Tear, FVector(1200, 200, 300));
+	BS_EQ("Refermée : rien", Glow.Vertices.Num(), Drawn);
+	BS_EQ("Aucun réglage manquant", Cfg.Missing.Num(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSAaaHitRulesTest, "BestSlayer.Aaa.Coups.Regles")
+{
+	// Parade : plusieurs bloqueurs dans la même image, oubliés à la suivante
+	FBSAaaParry Parry;
+	const int32 A = 1, B = 2, Other = 3;
+	Parry.Note(&A, 4.f);
+	Parry.Note(&B, 4.f);
+	BS_TRUE("Deux Tanks bloquent ensemble", Parry.Has(&A, 4.f) && Parry.Has(&B, 4.f));
+	BS_TRUE("Un voisin n'a rien bloqué", !Parry.Has(&Other, 4.f) && !Parry.Has(nullptr, 4.f));
+	Parry.Note(&A, 4.016f);
+	BS_TRUE("L'image suivante repart de zéro", Parry.Has(&A, 4.016f) && !Parry.Has(&B, 4.016f));
+	// L'orbe reste lisible de loin sans grossir à bout portant
+	BS_TRUE("Orbe grossie de loin", FBSAaaFlip::OrbScale(1400.f) > FBSAaaFlip::OrbScale(300.f) * 1.5f);
+	BS_TRUE("Orbe plafonnée", FMath::Abs(FBSAaaFlip::OrbScale(9000.f) - FBSAaaFlip::OrbScale(1400.f)) < 0.2f);
+	// Un final critique garde la planche du final
+	BS_TRUE("Final critique", FBSAaaFlipConfig::HitEffect(false, true, true, false) == FBSAaaFlipConfig::HitEffect(false, false, true, false));
+	// La mort porte la matière du corps, pas la couleur du héros
+	const FLinearColor Teal(0.f, 0.8f, 0.7f);
+	const FLinearColor Metal = BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Metal, Teal), Flesh = BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Flesh, Teal);
+	BS_TRUE("Le métal meurt chaud", Metal.R > Metal.B);
+	BS_TRUE("La chair meurt autrement que le métal", FMath::Abs(Metal.R - Flesh.R) + FMath::Abs(Metal.G - Flesh.G) + FMath::Abs(Metal.B - Flesh.B) > 0.05f);
+	FBSVfxMesh Hot, Cold;
+	const FBSAaaView View{FVector(-600, 0, 300), FVector(1, 0, 0)};
+	BSAaaRecipes::HeadHeat(Hot, View, FVector(0, 0, 100), FVector(1, 0, 0), 60.f, 0.f, 1.f, 4.f);
+	BSAaaRecipes::HeadHeat(Cold, View, FVector(0, 0, 100), FVector(1, 0, 0), 60.f, 0.f, 0.f, 4.f);
+	BS_TRUE("Tête rouge seulement chauffée", Hot.Vertices.Num() > 0 && Sane(Hot) && Cold.Vertices.Num() < Hot.Vertices.Num());
 	BS_PASS;
 }

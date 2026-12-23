@@ -32,7 +32,7 @@
 	"severe_charge": {
 		"_doc": "Charge de l'Éventail de Sévère. Godot (hero_moves.gd > _charge_feedback) : toutes les beat_ticks images, embers + ratio × embers_gain braises dans la main ; à pleine charge, une flamme. Ajout Unreal : dès que la charge est prête, les éclats qui partiront (leur vrai nombre) naissent serrés au-dessus de la main, chacun au bout d'une flamme ; ils s'écartent avec la charge, puis grossissent et battent quand elle est pleine. Couples [prête, pleine]. Main : os de la main gauche levée (presentation.json > charge_pose) ; hand_* depuis les pieds, mesurés sur cette pose, servent sans modèle et à l'aperçu (négatif = à gauche, côté opposé au viseur). launch_join : distance où un éclat parti de la main rejoint sa vraie trajectoire. launch_blade_* : front de feu du départ, né dans la main et ouvert comme les éclats (marge en degrés, taille de départ en part de sa course) ; launch_flame_* : flammes jetées de la main, une par éclat. Tailles en m, temps en s.",
 		"beat_ticks": 10, "hand_up": 2.04, "hand_side": -0.09, "hand_ahead": 0.53,
-		"embers": 4, "embers_gain": 8, "ember_speed": 0.42, "ember_life": 0.5, "spark_speed": 0.6, "launch_join": 1.5, "launch_flare": 1.7, "launch_sparks": 14, "launch_speed": 1.4, "launch_blade_margin_deg": 9, "launch_blade_start": 0.12, "launch_blade_life_s": 0.2, "launch_flame_ahead": 0.15, "launch_flame_height": 0.6, "cancel_embers": 9, "cancel_speed": 0.6, "cancel_life": 0.7,
+		"embers": 4, "embers_gain": 8, "ember_speed": 0.42, "ember_life": 0.5, "spark_speed": 0.6, "launch_join": 1.5, "launch_flare": 1.7, "launch_sparks": 14, "launch_speed": 1.4, "launch_blade_start": 0.12, "launch_blade_life_s": 0.2, "launch_flame_ahead": 0.15, "launch_flame_height": 0.6, "cancel_embers": 9, "cancel_speed": 0.6, "cancel_life": 0.7,
 		"flame_height": [0.3, 0.62], "flame_width": [0.07, 0.11], "flame_energy": [1.4, 2.0],
 		"shard_reach": [0.42, 0.62], "shard_open_deg": [14, 48], "shard_size": [0.2, 0.3], "shard_half_deg": 46, "shard_width": 0.34, "shard_thickness": 0.24, "shard_energy": [1.6, 2.4],
 		"full_size": 1.35, "full_reach": 1.12, "full_energy": 3.4, "full_beat_hz": 3.0, "full_beat": 0.12,
@@ -44,6 +44,11 @@
 		"_doc": "Brèche, écarts voulus avec Godot. leap = appui du Bond du bélier (rayon : breche.json > vfx.aaa.leap_radius) : un seul front bas et mince, poussière et pierre chassées derrière lui ; il ne blesse personne, il doit peser moins qu'un coup. edge = fil de lumière sur le bord des remparts dès que la charge est prête, plus vif avec la charge ; pop = sursaut à « prête » et à « pleine ». Tailles en m, temps en s.",
 		"leap_height": 0.14, "leap_half_deg": 58, "leap_width": 0.2, "leap_thickness": 0.05, "leap_life_s": 0.17, "leap_energy": 0.6, "leap_stones": 6, "leap_dust": 6, "leap_dust_size": 0.6,
 		"edge_radius": 1.0, "edge_half_deg": 34, "edge_out": 0.32, "edge_back": 0.14, "edge_width": 0.1, "edge_thickness": 0.06, "edge_energy": [0.8, 2.0], "edge_pop": 1.6, "edge_full_width": 1.7, "edge_pop_width": 2.4, "edge_pop_s": 0.2, "ready_motes": 3
+	},
+	"match_rift": {
+		"_doc": "Faille de partie (événement de carte) : la déchirure des arrivées de boss, dessinée en grand puis ramenée à draw_scale. Tailles en m avant réduction ; hauteur en jeu = portal.length × draw_scale.",
+		"color": "#A45CFF", "draw_scale": 0.42, "open_s": 0.7, "breath": 0.06, "turn_speed": 2.2,
+		"portal": {"length": 9.6, "half_width": 2.2, "lift": 0.5, "glow": 2.1, "suction_count": 34, "suction_radius": 4.5, "embers_count": 18, "embers_rise": 2.0}
 	},
 	"ram_start": {"_doc": "Bélier : jets de vapeur et poussière arrachée au départ.", "smoke": 7, "rock": 8, "sparks": 14},
 	"wall_crash": {"_doc": "Choc contre un mur (fx_boss_impact.gd > wall).", "chunk_color": "#6B625A", "chunks": 12, "smoke": 4, "sparks": 24, "light_radius": 4.0},
