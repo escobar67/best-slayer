@@ -638,7 +638,7 @@ void ABSAaaWorld::OnBreche(const FBSBrecheEventInfo& Event)
 void ABSAaaWorld::OnItem(int32 Slot, const FBSItemDef& Item)
 {
 	const UBSProgressionSubsystem* Run = GetWorld()->GetSubsystem<UBSProgressionSubsystem>();
-	if (!Run || Slot != Run->LocalSlot || !Vfx.IsValid())
+	if (!Run || Run->IsReplaying() || Slot != Run->LocalSlot || !Vfx.IsValid())
 	{
 		return;
 	}

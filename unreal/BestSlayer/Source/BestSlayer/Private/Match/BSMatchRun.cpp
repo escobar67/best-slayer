@@ -80,18 +80,26 @@ bool FBSMatchRun::Begin(const FBSMatchFiles& Files, const FBSMatchChoice& InChoi
 	return true;
 }
 
-bool FBSMatchRun::CanSuspend() const
+EBSSuspendBar FBSMatchRun::SuspendBar() const
 {
 	const EBSMatchStage Stage = State.GetStage();
-	if (!Host || bFinished || !State.IsSolo() || BossesUp > 0 || (Stage != EBSMatchStage::Prep && Stage != EBSMatchStage::Break))
+	if (!Host || bFinished || !State.IsSolo() || Stage == EBSMatchStage::Over)
 	{
-		return false;
+		return EBSSuspendBar::Never;
+	}
+	if (Stage == EBSMatchStage::Boss || BossesUp > 0)
+	{
+		return bFinalBossUp ? EBSSuspendBar::FinalBoss : EBSSuspendBar::Boss;
+	}
+	if (Stage == EBSMatchStage::Wave)
+	{
+		return EBSSuspendBar::Wave;
 	}
 	for (const FBSEventHero& H : Heroes)
 	{
-		if (!H.bAlive || State.IsDown(H.Slot)) { return false; }
+		if (!H.bAlive || State.IsDown(H.Slot)) { return EBSSuspendBar::HeroDown; }
 	}
-	return true;
+	return EBSSuspendBar::None;
 }
 
 void FBSMatchRun::FillSave(FBSRunSave& Out) const

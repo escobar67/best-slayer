@@ -1212,7 +1212,7 @@ FBSSaveValue FBSProfileStore::TakeSuspend()
 	if (!bSame)
 	{
 		CountUnplayed(Raw);
-		Notify(TEXT("La partie suspendue ne peut pas être reprise (fichier modifié ou autre version du jeu) : elle compte comme une défaite."));
+		Notify(TEXT("La partie suspendue ne peut pas être reprise (fichier modifié ou autre version du jeu) : elle compte comme un abandon."));
 		return FBSSaveValue();
 	}
 	// De nouveau « en cours » : un plantage la comptera comme un abandon

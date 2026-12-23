@@ -290,6 +290,8 @@ public:
 	// --- Lecture (HUD, animation, tests) ---
 	const FBSHeroBody& GetBody() const { return Body; }
 	FBSHeroBody& GetBody() { return Body; }
+	/** Recharge complète de la compétence, objets compris (s). */
+	float SkillCooldownTotal() const;
 	const FBSHeroStats& GetStats() const { return Stats; }
 	FBSHeroStats& GetStats() { return Stats; }
 	const FBSUltimateGauge& GetGauge() const { return Gauge; }

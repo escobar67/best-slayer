@@ -168,8 +168,7 @@ void UBSInputBinder::Map(UInputAction* Action, const FKey& Key, EBSMapKind Kind)
 		if (bSide)
 		{
 			UBSStickSideModifier* Only = NewObject<UBSStickSideModifier>(Context);
-			Only->From = Side;
-			Only->To = Kind;
+			Only->Set(Side, Kind);
 			Line.Modifiers.Add(Only);
 		}
 		return;

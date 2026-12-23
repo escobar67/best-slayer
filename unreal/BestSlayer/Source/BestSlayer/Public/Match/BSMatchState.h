@@ -38,6 +38,20 @@ enum class EBSMatchStage : uint8
 	Over
 };
 
+/** Ce qui empêche de suspendre la partie, None si rien. */
+enum class EBSSuspendBar : uint8
+{
+	None,
+	Wave,
+	Boss,
+	FinalBoss,
+	HeroDown,
+	/** Un choix de cartes est à l'écran. */
+	Offer,
+	/** Partie finie, en réseau ou sans profil : jamais. */
+	Never
+};
+
 /** Un héros vu par la partie, relevé par le moteur au début du tick. */
 struct BESTSLAYER_API FBSMatchHero
 {

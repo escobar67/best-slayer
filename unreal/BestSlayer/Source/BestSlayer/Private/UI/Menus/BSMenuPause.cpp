@@ -412,7 +412,7 @@ void FBSMenuPause::Rebuild()
 	Entry(TEXT("options"), T(TEXT("pause.options")));
 	if (Run.bSuspendExists && !Run.bTraining)
 	{
-		Entry(TEXT("suspend"), T(TEXT("pause.suspend")), Run.bSuspendNow ? FString() : FString(TEXT("Disponible à la fin de la vague")), Run.bSuspendNow);
+		Entry(TEXT("suspend"), T(TEXT("pause.suspend")), Run.bSuspendNow ? FString() : Run.SuspendWhy, Run.bSuspendNow);
 	}
 	// Un écart sépare ce qui garde la partie de ce qui la quitte
 	Y += 22.f;

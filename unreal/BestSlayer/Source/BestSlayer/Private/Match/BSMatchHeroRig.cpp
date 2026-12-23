@@ -816,7 +816,7 @@ void UBSMatchHeroRig::RestoreVitals(const FBSMatchVitals& Kept)
 	{
 		Kit.GetBody().RestoreHealth(Kept.Health);
 		Kit.GetGauge().SetCharge(Kept.Ultimate);
-		if (Kept.SkillCooldown > 0.f) { Kit.GetBody().StartSkillCooldown(Kept.SkillCooldown); }
+		if (Kept.SkillCooldown > 0.f) { Kit.GetBody().RestoreSkillCooldown(Kept.SkillCooldown, Kit.SkillCooldownTotal()); }
 	};
 	if (UBSSevereKitComponent* S = Severe.Get()) { Give(S->MutableKit()); }
 	if (UBSDemain9KitComponent* D = Demain9.Get()) { Give(D->MutableKit()); }

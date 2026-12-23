@@ -66,6 +66,8 @@ public:
 	/** Complète la pause à son ouverture (stats, transformations, mutateurs) ; posé par le HUD de la partie. */
 	TFunction<void(FBSMenuRun&)> DescribeBuild;
 
+	/** Retour à l'accueil sans compter la partie : elle attend sur le disque. */
+	void LeaveUnplayed();
 	/** Quitte le tutoriel ou l'entraînement pour l'accueil. */
 	void ReturnHome();
 	/** La prochaine carte ouverte montre l'accueil. */

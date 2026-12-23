@@ -160,7 +160,7 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **S-18. Profil Godot illisible au premier lancement : repris plus tard**, tant qu'aucune partie n'a été jouée sous Unreal.
 - **S-19. Profil et secours tous abîmés : la copie d'attente, si elle est bonne, est reprise** avant de créer un profil neuf.
 - **S-20. Chiffres du haut sur un AZERTY : la touche marquée « 1 & » vaut 1** à l'étal et pour les cartes, sans Maj.
-- **S-21. Suspendre : en solo, entre deux vagues, comme Godot.** « Suspendre et quitter » reste visible pendant un combat, avec « Disponible à la fin de la vague ». Une partie suspendue ne sert qu'une fois ; en lancer une neuve la compte comme une défaite, après confirmation.
+- **S-21. Suspendre : en solo, entre deux vagues, comme Godot.** « Suspendre et quitter » reste visible pendant un combat, avec « Disponible à la fin de la vague ». Une partie suspendue ne sert qu'une fois ; en lancer une neuve la compte comme un abandon, après confirmation. Le refus dit sa raison (vague, boss, K.O., carte à choisir). Une reprise ratée ou quittée sous l'écran de chargement la remet sur le disque.
 - **S-22. Ce qu'une reprise ne rend pas**, comme Godot : série d'éliminations en cours, portail ou Faille acceptée mais pas finie, étal du marchand. Les cartes en attente se rouvrent 1,2 s après la reprise.
 - **S-23. Reprise ratée au chargement : la partie est rendue**, pas perdue. Godot la détruisait dès l'ouverture.
 - **S-24. Stick partiellement remappé : les sens restés sur le stick gardent leur progressivité** (marche lente, visée fine). Dans Godot aussi, chaque sens est lu à part.

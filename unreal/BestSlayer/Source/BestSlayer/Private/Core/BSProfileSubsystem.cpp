@@ -212,3 +212,28 @@ void UBSProfileSubsystem::GiveBackPrepared()
 		SuspendRun(*Kept);
 	}
 }
+
+void UBSProfileSubsystem::ReturnPrepared()
+{
+	const TUniquePtr<FBSRunSave> Kept = MoveTemp(Prepared);
+	if (!Kept)
+	{
+		Say(TEXT("La partie suspendue n'a pas pu être reprise."));
+	}
+	else if (SuspendRun(*Kept)) // sinon le profil a déjà dit pourquoi
+	{
+		Say(TEXT("La partie n'a pas pu reprendre. Elle est gardée : réessaie depuis l'accueil."));
+	}
+}
+
+void UBSProfileSubsystem::AbandonSuspend()
+{
+	if (const TUniquePtr<FBSRunSave> Kept = MoveTemp(Prepared))
+	{
+		FBSMatchMeasures Nothing;
+		Nothing.Hero = Kept->Hero;
+		Nothing.Seed = Kept->Seed;
+		RecordMatch(EBSMatchResult::Abandoned, Nothing);
+	}
+	Store->AbandonSuspend();
+}

@@ -55,6 +55,10 @@ public:
 	TUniquePtr<FBSRunSave> TakePrepared() { return MoveTemp(Prepared); }
 	/** La carte n'a pas pu la jouer : elle retourne sur le disque, rien n'est perdu. */
 	void GiveBackPrepared();
+	/** Même chose après une reprise ratée, en le disant au joueur. */
+	void ReturnPrepared();
+	/** Une nouvelle partie commence : celle qui attendait, sur le disque ou tenue prête, compte comme un abandon. */
+	void AbandonSuspend();
 
 	/** Icône de sauvegarde et messages au joueur, profil et options confondus ; affichés par UBSSaveNoticeWidget. */
 	FBSSaveNotice& GetNotice() { return Notice; }

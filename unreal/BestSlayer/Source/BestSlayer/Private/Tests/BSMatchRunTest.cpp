@@ -462,18 +462,25 @@ BS_TEST(FBSMatchRunResume, "BestSlayer.MatchRun.SuspendreEtReprendre")
 	A.Economy.Progress->Choose(1, Rerolled, 1);
 	// Un moment sans événement ni Faille (Godot ne les garde pas), juste au début de la pause, après un boss
 	int32 InWave = 0;
+	int32 WrongWhy = 0;
 	int32 Guard = 0;
 	do
 	{
 		const EBSMatchStage Before = A.Run.GetState().GetStage();
 		A.Step();
 		const EBSMatchStage Now = A.Run.GetState().GetStage();
-		if (Now == EBSMatchStage::Wave || Now == EBSMatchStage::Boss) { InWave += A.Run.CanSuspend() ? 1 : 0; }
+		if (Now == EBSMatchStage::Wave || Now == EBSMatchStage::Boss) 
+		{
+			InWave += A.Run.CanSuspend() ? 1 : 0;
+			const EBSSuspendBar Bar = A.Run.SuspendBar();
+			WrongWhy += Bar == (Now == EBSMatchStage::Boss ? EBSSuspendBar::Boss : EBSSuspendBar::Wave) || Bar == EBSSuspendBar::HeroDown ? 0 : 1;
+		}
 		if (Before != Now && Now == EBSMatchStage::Break && A.Run.GetFlow().GetWave() >= 8 && A.Bosses.Num() > 0 && A.Enemies.Num() == 0
 			&& !A.Run.GetEvents().IsActive() && !A.Run.GetRift().IsPortalOpen()) { break; }
 	} while (++Guard < 60 * 3600);
 	BS_TRUE("une pause trouvée", Guard < 60 * 3600);
 	BS_EQ("jamais pendant une vague ou un boss", InWave, 0);
+	BS_EQ("et la raison est la bonne", WrongWhy, 0);
 	BS_TRUE("possible entre deux vagues", A.Run.CanSuspend());
 
 	FBSRunSave Out;
@@ -521,6 +528,6 @@ BS_TEST(FBSMatchRunResume, "BestSlayer.MatchRun.SuspendreEtReprendre")
 	BS_TRUE("mêmes boss", A.Bosses.Num() == B.Bosses.Num() && A.Bosses.Num() > 0 && A.Bosses[0] == B.Bosses[0]);
 	BS_TRUE("mêmes ennemis, mêmes points, mêmes événements", A.Trace == B.Trace);
 	BS_EQ("mêmes objets", Pb->Picked.Num(), Pa->Picked.Num());
-	BS_FALSE("partie finie : plus de suspension", B.Run.CanSuspend());
+	BS_FALSE("partie finie : plus de suspension", B.Run.SuspendBar() != EBSSuspendBar::Never);
 	BS_PASS;
 }

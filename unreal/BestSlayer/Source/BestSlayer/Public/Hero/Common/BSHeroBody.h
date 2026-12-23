@@ -156,6 +156,8 @@ public:
 
 	// --- Compétence ---
 	void StartSkillCooldown(float Seconds);
+	/** Partie reprise : reste Left sur une recharge de Total, pour que le cadran reprenne où il en était. */
+	void RestoreSkillCooldown(float Left, float Total);
 	/** `HeroKit.cooldown_after_cut` : reste = max(reste − Cut, min(reste, Floor)) (secondes). */
 	void CutSkillCooldown(float CutSeconds, float FloorSeconds = 0.f);
 	bool SkillReady() const { return SkillTicksLeft <= 0; }

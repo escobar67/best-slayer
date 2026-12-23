@@ -553,10 +553,20 @@ BS_TEST(FBSCoreLastDevice, "BestSlayer.Core.Touches.DernierAppareil")
 	BS_FALSE("stick usé", Last.IsPad());
 	Last.NoteAxis("Gamepad_LeftX", -0.8f);
 	BS_TRUE("stick poussé", Last.IsPad());
-	Last.NoteMouse(2.0, 1.0);
+	Last.NoteMouse(2.0, 1.0, 10.0);
 	BS_TRUE("table bousculée", Last.IsPad());
-	Last.NoteMouse(-9.0, 4.0);
+	Last.NoteMouse(-9.0, 4.0, 11.0);
 	BS_FALSE("souris", Last.IsPad());
+	Last.NoteAxis("Gamepad_LeftX", 1.f);
+	for (int32 I = 0; I < 200; ++I) { Last.NoteMouse(I % 2 == 0 ? 2.0 : -2.0, 0.0, 12.0 + I * 0.001); }
+	BS_TRUE("vibration de la table : ses allers-retours s'annulent", Last.IsPad());
+	for (int32 I = 0; I < 100; ++I) { Last.NoteMouse(0.1, 0.0, 13.0 + I * 0.001); }
+	BS_FALSE("geste lent d'une souris à 1000 Hz", Last.IsPad());
+	Last.NoteKey("Gamepad_FaceButton_Bottom");
+	Last.NoteMouse(1.0, 0.0, 13.11);
+	BS_TRUE("la manette reprise ne repart pas du geste d'avant", Last.IsPad());
+	for (int32 I = 0; I < 20; ++I) { Last.NoteMouse(1.0, 0.0, 14.0 + I); }
+	BS_TRUE("dérive d'un pixel par seconde", Last.IsPad());
 	BS_PASS;
 }
 

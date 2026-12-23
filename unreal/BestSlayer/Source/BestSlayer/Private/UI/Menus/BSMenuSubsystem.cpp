@@ -26,6 +26,7 @@
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchGameMode.h"
 #include "Match/BSMatchHeroRig.h"
+#include "Match/BSMatchPlay.h"
 #include "Match/BSMatchPlayerController.h"
 #include "Misc/CommandLine.h"
 #include "Misc/PackageName.h"
@@ -450,6 +451,7 @@ void UBSMenuSubsystem::OpenPause()
 	{
 		Now.bSuspendExists = Match->IsSuspendable();
 		Now.bSuspendNow = Match->CanSuspend();
+		Now.SuspendWhy = BSMatchPlay::SuspendText(Match->SuspendBar());
 	}
 	if (DescribeBuild) { DescribeBuild(Now); }
 	Push(EBSMenuScreenKind::Pause, MakeShared<FBSMenuPause>(Catalog, Now));
@@ -711,7 +713,7 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 		Profile.Last = Session.Launch;
 		BSMenuDataLoader::SaveProfile(Profile);
 		// L'accueil a prévenu le joueur : une nouvelle partie met fin à celle qui attendait
-		if (UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get()) { Kept->GetStore().AbandonSuspend(); }
+		if (UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get()) { Kept->AbandonSuspend(); }
 		// Accueil ouvert au lancement, avant la première vague : la partie attend déjà derrière, il suffit de la libérer
 		// (la partie courte seulement : la partie complète se recharge avec le héros et la carte choisis)
 		const UBSMatchFeed* Feed = LiveFeed();
@@ -868,6 +870,11 @@ void UBSMenuSubsystem::SuspendMatch()
 		PlaySound(EBSMenuSound::Refuse); // la partie continue ; le profil affiche la raison
 		return;
 	}
+	LeaveUnplayed();
+}
+
+void UBSMenuSubsystem::LeaveUnplayed()
+{
 	bRecorded = true; // ni abandon ni défaite : elle se comptera une fois finie
 	Restart(true);
 }

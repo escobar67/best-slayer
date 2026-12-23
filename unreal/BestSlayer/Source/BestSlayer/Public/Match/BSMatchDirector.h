@@ -93,7 +93,9 @@ public:
 	/** Une partie en solo que le profil peut garder : la pause montre « Suspendre ». */
 	bool IsSuspendable() const;
 	/** Maintenant : entre deux vagues, héros debout, aucune carte à l'écran. */
-	bool CanSuspend() const;
+	bool CanSuspend() const { return SuspendBar() == EBSSuspendBar::None; }
+	/** Ce qui empêche de suspendre à cet instant, pour le dire au joueur (BSMatchPlay::SuspendText). */
+	EBSSuspendBar SuspendBar() const;
 	/**
 	 * Écrit la partie et cesse de la compter ; il ne reste qu'à quitter la carte. Faux : rien n'est perdu, la partie
 	 * continue, et le profil a dit pourquoi au joueur.
@@ -167,8 +169,12 @@ private:
 
 	/** Reprise, avant Begin : les choix de la partie suspendue remplacent ceux de la carte. Faux : rien à reprendre. */
 	bool ReadSuspended();
-	/** Reprise, progression inscrite et objets branchés : niveau, objets, bourse, offres. */
-	void ResumeProgress();
+	/** Reprise, progression inscrite et objets branchés : niveau, objets, bourse, offres. Faux : rien n'a pu être rendu. */
+	bool ResumeProgress();
+	/** Progression impossible à rendre : la partie n'est pas lancée, le profil la garde. */
+	void CancelResume();
+	/** Reprise ratée, voile levé : la partie retourne sur le disque, le joueur à l'accueil, prévenu. */
+	void LeaveFailedResume();
 	/** Reprise, à la fin du lancement : vagues et compteurs, puis pactes et état du héros. */
 	void ResumeMatch();
 	void TickResume(float Dt);
@@ -335,6 +341,11 @@ private:
 	/** Offres gardées par la suspension : rouvertes une fois l'arène visible. */
 	TArray<FBSRunOfferSave> KeptOffers;
 	float ReopenIn = -1.f;
+	/** Le profil ne tient plus la partie reprise : elle se joue, ou il l'a remise sur le disque. */
+	bool bResumeTaken = false;
+	bool bResumeLeft = false;
+	/** Suspension refusée par le disque : les cartes gagnées avec le butin ramassé attendent la fin de la pause. */
+	bool bReopenLoot = false;
 
 	double Accumulator = 0.0;
 	int32 Steps = 0;

@@ -15,8 +15,14 @@ class BESTSLAYER_API UBSStickSideModifier : public UInputModifier
 	GENERATED_BODY()
 
 public:
-	EBSMapKind From = EBSMapKind::Up;
-	EBSMapKind To = EBSMapKind::Up;
+	/** Enhanced Input copie ses modificateurs à chaque reconstruction des touches : seul ce qui est UPROPERTY suit la copie. */
+	void Set(EBSMapKind InFrom, EBSMapKind InTo);
+
+	/** Sens lu et sens rendu, en EBSMapKind (le modèle des touches ne dépend pas d'Unreal : pas de UENUM). */
+	UPROPERTY()
+	uint8 From = 0;
+	UPROPERTY()
+	uint8 To = 0;
 
 protected:
 	virtual FInputActionValue ModifyRaw_Implementation(const UEnhancedPlayerInput* PlayerInput, FInputActionValue CurrentValue, float DeltaTime) override;

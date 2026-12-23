@@ -82,7 +82,7 @@ bool FBSHeroKeyWatch::HandleMouseButtonUpEvent(FSlateApplication& SlateApp, cons
 bool FBSHeroKeyWatch::HandleMouseMoveEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent)
 {
 	const FVector2D Moved(MouseEvent.GetCursorDelta());
-	BSHeroKeyWatchDetail::Device().NoteMouse(Moved.X, Moved.Y);
+	BSHeroKeyWatchDetail::Device().NoteMouse(Moved.X, Moved.Y, FPlatformTime::Seconds());
 	return false;
 }
 

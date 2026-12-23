@@ -130,7 +130,9 @@ public:
 	 * Suspension possible (wave_manager.gd > can_suspend) : solo, entre deux vagues, aucun boss, héros debout. Un
 	 * événement ou une Faille en cours ne la bloque pas, mais n'est pas gardé.
 	 */
-	bool CanSuspend() const;
+	bool CanSuspend() const { return SuspendBar() == EBSSuspendBar::None; }
+	/** Ce qui l'empêche ; l'hôte y ajoute ce qu'il est seul à voir (héros à terre, cartes à l'écran). */
+	EBSSuspendBar SuspendBar() const;
 	/** Part de la partie : graine, réglages, flux, vagues, compteurs, pactes, Faille. */
 	void FillSave(FBSRunSave& Out) const;
 	/**

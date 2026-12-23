@@ -562,7 +562,7 @@ BS_TEST(FBSMenusHomeTest, "BestSlayer.Menus.Accueil")
 	}
 	// Une partie suspendue n'est jamais écrasée d'un appui distrait
 	FBSMenuProfile Kept = Profile();
-	Kept.Suspended = TEXT("Vague 2");
+	Kept.Suspended = TEXT("Le Fantassin Consumé · vague 2");
 	FBSMenuHome Back(Slice(), Kept);
 	Back.Resize(1920.f);
 	Wait(Back, 2.f);
@@ -772,6 +772,7 @@ BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 		FBSMenuRun Held = Run();
 		Held.bSuspendExists = true;
 		Held.bSuspendNow = bNow;
+		Held.SuspendWhy = bNow ? TEXT("") : TEXT("Disponible une fois le boss vaincu");
 		FBSMenuPause Pause(Slice(), Held);
 		Pause.Resize(1920.f);
 		Wait(Pause, 1.f);

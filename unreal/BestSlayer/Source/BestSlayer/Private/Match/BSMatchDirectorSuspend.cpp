@@ -10,6 +10,7 @@
 #include "Match/BSMatchHeroRig.h"
 #include "Progression/BSProgressionSubsystem.h"
 #include "UI/Menus/BSMenuSubsystem.h"
+#include "UI/Menus/BSMenuTransit.h"
 #include "Waves/BSMatchFeed.h"
 
 namespace
@@ -26,10 +27,23 @@ bool ABSMatchDirector::IsSuspendable() const
 	return IsRunning() && !bFinished && GetWorld()->GetNetMode() == NM_Standalone && Profile && !Profile->GetStore().IsReadOnly();
 }
 
-bool ABSMatchDirector::CanSuspend() const
+EBSSuspendBar ABSMatchDirector::SuspendBar() const
 {
 	const UBSProgressionSubsystem* P = Progress.Get();
-	return IsSuspendable() && !bHeroDown && Rig.IsValid() && !Rig->IsDead() && Run->CanSuspend() && P && P->IsRunning() && !P->HasShownOffer();
+	if (!IsSuspendable() || !P || !P->IsRunning() || !Rig.IsValid())
+	{
+		return EBSSuspendBar::Never;
+	}
+	const EBSSuspendBar Bar = Run->SuspendBar();
+	if (Bar != EBSSuspendBar::None)
+	{
+		return Bar;
+	}
+	if (bHeroDown || Rig->IsDead())
+	{
+		return EBSSuspendBar::HeroDown;
+	}
+	return P->HasShownOffer() ? EBSSuspendBar::Offer : EBSSuspendBar::None;
 }
 
 bool ABSMatchDirector::Suspend()
@@ -66,7 +80,7 @@ bool ABSMatchDirector::Suspend()
 	}
 	if (!Profile->SuspendRun(Save))
 	{
-		if (!P->bHoldLevelOffers) { P->OpenPending(); } // les niveaux gagnés avec ce butin
+		bReopenLoot = true; // les niveaux gagnés avec ce butin s'ouvriront une fois la pause fermée
 		return false;
 	}
 	if (UBSCoreWorldLink* Link = GetWorld()->GetSubsystem<UBSCoreWorldLink>()) { Link->LetGo(); }
@@ -95,19 +109,49 @@ bool ABSMatchDirector::ReadSuspended()
 	return true;
 }
 
-void ABSMatchDirector::ResumeProgress()
+bool ABSMatchDirector::ResumeProgress()
 {
 	UBSProgressionSubsystem* P = Progress.Get();
 	if (!Suspended.IsValid() || !P)
 	{
-		return;
+		return !bResume;
 	}
 	bReplaying = true;
 	const bool bOk = P->Resume(*Suspended);
 	bReplaying = false;
-	if (!bOk) { UE_LOG(LogBestSlayer, Error, TEXT("Partie reprise : progression non rendue")); }
+	if (!bOk)
+	{
+		return false;
+	}
 	KeptOffers = Suspended->Offers;
 	ReopenIn = MatchReopenAfterS;
+	return true;
+}
+
+void ABSMatchDirector::CancelResume()
+{
+	UE_LOG(LogBestSlayer, Error, TEXT("Partie reprise : progression non rendue, la partie retourne sur le disque"));
+	if (UBSProgressionSubsystem* P = Progress.Get())
+	{
+		P->OnItemTaken.Remove(ItemHandle);
+		P->EndRun();
+	}
+	Suspended.Reset();
+	Run.Reset();
+	bFailed = true;
+	Failure = TEXT("la partie suspendue n'a pas pu être rendue");
+}
+
+void ABSMatchDirector::LeaveFailedResume()
+{
+	if (bResumeLeft || UBSMenuTransit::IsHiding(GetWorld()))
+	{
+		return; // sous le voile, un second voyage effacerait le premier
+	}
+	bResumeLeft = true;
+	bResumeTaken = true;
+	if (UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get()) { Profile->ReturnPrepared(); }
+	if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>()) { Menus->LeaveUnplayed(); }
 }
 
 void ABSMatchDirector::ResumeMatch()
@@ -139,8 +183,6 @@ void ABSMatchDirector::ResumeMatch()
 		}
 	}
 	if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>()) { Menus->ResumeRun(Save->Kills, static_cast<float>(Run->GetState().Clock())); }
-	// Lancée : le profil n'a plus à la rendre. Une coupure la comptera comme un abandon, sans la rejouer sans fin
-	if (UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get()) { Profile->TakePrepared(); }
 	if (Save->Waves.Wave > 0)
 	{
 		Say(TEXT("Partie reprise"), FString(TEXT("Vague ")) + FString::FromInt(Save->Waves.Wave) + TEXT(" passée"), MatchResumeColor, true);
@@ -150,6 +192,12 @@ void ABSMatchDirector::ResumeMatch()
 
 void ABSMatchDirector::TickResume(float Dt)
 {
+	const UBSMenuSubsystem* Menus = bReopenLoot ? GetWorld()->GetSubsystem<UBSMenuSubsystem>() : nullptr;
+	if (bReopenLoot && !bFinished && (!Menus || !Menus->IsMenuOpen()))
+	{
+		bReopenLoot = false;
+		if (UBSProgressionSubsystem* P = Progress.Get(); P && !P->bHoldLevelOffers) { P->OpenPending(); }
+	}
 	if (ReopenIn < 0.f || bFinished)
 	{
 		return;
