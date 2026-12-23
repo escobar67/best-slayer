@@ -166,6 +166,8 @@ private:
 	void DropMarks(int32 Group, float FadeS);
 	FVector FloorAt(const FVector2D& Point) const;
 	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig);
+	/** Réplique d'un boss : grande annonce affichée tout de suite, celles qui attendent passent après. */
+	void SayNow(const FString& Title, const FString& Sub, const FLinearColor& Color);
 	/** Son d'interface de la partie, sans place dans l'arène. */
 	void Chime(const TCHAR* EventId) const;
 	void Refuse(const FString& Code);

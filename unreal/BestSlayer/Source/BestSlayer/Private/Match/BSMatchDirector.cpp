@@ -102,6 +102,18 @@ void ABSMatchDirector::Say(const FString& Title, const FString& Sub, const FLine
 	}
 }
 
+void ABSMatchDirector::SayNow(const FString& Title, const FString& Sub, const FLinearColor& Color)
+{
+	Say(Title, Sub, Color, true);
+	// Le HUD montre la dernière ajoutée : elle passe devant celle à l'écran
+	const double Now = GetWorld()->GetTimeSeconds();
+	for (FBSMatchToast& T : Toasts)
+	{
+		if (T.bBig && T.At > Now) { T.At += FBSMatchToast::BigLifeS; }
+	}
+	Toasts.Last().At = Now;
+}
+
 void ABSMatchDirector::Sound(const TCHAR* Name, const FVector& At, const FString& Who, bool bBoss) const
 {
 	UBSAudioSubsystem::Cue(this, Name, At, Who, bBoss, true);
@@ -254,7 +266,13 @@ void ABSMatchDirector::WatchHabits(UBSMatchHeroRig& Hero)
 	});
 	HabitHandle = Observer->OnHabitAnnounced.AddWeakLambda(this, [this](int32 Slot, const FString& BossName, const FString& Line)
 	{
-		if (Slot == MatchSlot && !bFinished) { Say(BossName, Line, MatchSayCopper, true); }
+		if (Slot != MatchSlot || bFinished)
+		{
+			return;
+		}
+		SayNow(BossName, Line, MatchSayCopper);
+		// « Il a compris » : la voix du boss accompagne sa réplique
+		if (const ABSBossBase* B = Boss.Get()) { Sound(TEXT("boss.vocal"), B->GetActorLocation(), B->BossId.ToString(), true); }
 	});
 }
 

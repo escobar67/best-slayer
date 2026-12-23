@@ -2078,6 +2078,7 @@ void FBSDemain9Kit::ReleaseZeroPoint(const FVector& At, IBSHeroWorld& World)
 			++Count;
 		}
 	}
+	if (Count > 0) { Feedback.Shake(Config.ShakeUltimate); } // sans gel : celui de l'ultime vient de passer
 	FBSDemain9EventData& E = Emit(EBSDemain9Event::ZeroPoint);
 	E.To = Center;
 	E.Radius = Config.ZeroPointRadius;

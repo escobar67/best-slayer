@@ -70,10 +70,12 @@ public:
 	static const TCHAR* HabitKey(EBSDodgeHabit Habit);
 	/** Direction tenue au moment du dash (X = droite, Y = arrière), None sous la zone morte. */
 	static EBSDodgeHabit Classify(const FVector2D& Move, double DeadZone);
+	/** Direction du monde vue depuis une caméra tournée de YawDeg : X = droite, Y = arrière (repère de Classify). */
+	static FVector2D CameraMove(const FVector& WorldMove, float YawDeg);
 	/** F2 : clamp((part − seuil) / (1 − seuil), 0, 1) × force max. */
 	static double ForceFor(double Share, double Threshold, double ForceMax);
 	/** F3 : multiplicateur du poids d'une attaque. Deux habitudes contrées par elle : la plus forte compte. */
-	static double WeightMult(const TArray<FBSBossHabit>& Profile, const FBSBossCounters& Counters, FName Attack);
+	static double WeightMult(const TArray<FBSBossHabit>& Known, const FBSBossCounters& Counters, FName Attack);
 
 	/** Compte une esquive ; renvoie l'habitude comptée. */
 	EBSDodgeHabit RecordDodge(int32 Slot, const FVector2D& Move);

@@ -73,15 +73,23 @@ EBSDodgeHabit FBSBossAdaptive::Classify(const FVector2D& Move, double DeadZone)
 	return Move.Y > 0.0 ? EBSDodgeHabit::Back : EBSDodgeHabit::Forward;
 }
 
+FVector2D FBSBossAdaptive::CameraMove(const FVector& WorldMove, float YawDeg)
+{
+	const double Yaw = FMath::DegreesToRadians(static_cast<double>(YawDeg));
+	const double C = FMath::Cos(Yaw);
+	const double S = FMath::Sin(Yaw);
+	return FVector2D(WorldMove.Y * C - WorldMove.X * S, -(WorldMove.X * C + WorldMove.Y * S));
+}
+
 double FBSBossAdaptive::ForceFor(double Share, double Threshold, double ForceMax)
 {
 	return Threshold >= 1.0 ? 0.0 : FMath::Clamp((Share - Threshold) / (1.0 - Threshold), 0.0, 1.0) * ForceMax;
 }
 
-double FBSBossAdaptive::WeightMult(const TArray<FBSBossHabit>& Profile, const FBSBossCounters& Counters, FName Attack)
+double FBSBossAdaptive::WeightMult(const TArray<FBSBossHabit>& Known, const FBSBossCounters& Counters, FName Attack)
 {
 	double Out = 1.0;
-	for (const FBSBossHabit& H : Profile)
+	for (const FBSBossHabit& H : Known)
 	{
 		if (!Attack.IsNone() && Counters.Of(H.Habit) == Attack) { Out = FMath::Max(Out, 1.0 + H.Force); }
 	}

@@ -85,6 +85,18 @@ BS_TEST(FBSBossAdaptiveClassifyTest, "BestSlayer.Bosses.Adaptive.Classify")
 	BS_TRUE("arrière", FBSBossAdaptive::Classify(ToBack, 0.3) == EBSDodgeHabit::Back);
 	BS_TRUE("avant", FBSBossAdaptive::Classify(ToFront, 0.3) == EBSDodgeHabit::Forward);
 	BS_TRUE("diagonale : l'axe dominant", FBSBossAdaptive::Classify(FVector2D(-0.8, 0.5), 0.3) == EBSDodgeHabit::Left);
+	// Caméra tournée : la même touche donne la même habitude. Unreal : X devant, Y à droite, lacet vers la droite
+	for (const double Yaw : {0.0, 37.0, 90.0, 180.0, -120.0})
+	{
+		const double R = FMath::DegreesToRadians(Yaw);
+		const FVector Ahead(FMath::Cos(R), FMath::Sin(R), 0.0);
+		const FVector Aside(-FMath::Sin(R), FMath::Cos(R), 0.0);
+		const float Look = static_cast<float>(Yaw);
+		BS_TRUE("touche avant", FBSBossAdaptive::Classify(FBSBossAdaptive::CameraMove(Ahead, Look), 0.3) == EBSDodgeHabit::Forward);
+		BS_TRUE("touche arrière", FBSBossAdaptive::Classify(FBSBossAdaptive::CameraMove(Ahead * -1.0, Look), 0.3) == EBSDodgeHabit::Back);
+		BS_TRUE("touche droite", FBSBossAdaptive::Classify(FBSBossAdaptive::CameraMove(Aside, Look), 0.3) == EBSDodgeHabit::Right);
+		BS_TRUE("touche gauche", FBSBossAdaptive::Classify(FBSBossAdaptive::CameraMove(Aside * -1.0, Look), 0.3) == EBSDodgeHabit::Left);
+	}
 	FBSBossAdaptive Model(FBSBossAdaptiveConfig::Load(Bosses()));
 	BS_TRUE("sans direction tenue", Model.RecordDodge(1, FVector2D(0.1, 0.0)) == EBSDodgeHabit::None);
 	BS_NEAR("rien compté", Model.Total(1), 0.0, 1e-9);

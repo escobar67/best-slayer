@@ -375,7 +375,10 @@ BS_TEST(FBSProgressionRewardFloorTest, "BestSlayer.Progression.RewardKeepsItsMin
 		BSP_TRUE(Holds(Rift, 1));
 		BSP_TRUE(Run.Reroll(1, Rift) == EBSOfferRefusal::None);
 		BSP_TRUE(Holds(Rift, 1));
-		BSP_TRUE(Holds(Run.OpenOffer(1, true), 2));
+		const int32 Epic = Run.OpenOffer(1, true);
+		BSP_TRUE(Holds(Epic, 3));
+		BSP_TRUE(Run.Reroll(1, Epic) == EBSOfferRefusal::None);
+		BSP_TRUE(Holds(Epic, 3));
 	}
 	BSP_TRUE(RareSeen > 60);   // la rareté du bas est bien proposée, pas seulement permise
 	BSP_EQ(Run.Player(1)->PityMisses, 0);   // une récompense ne touche pas la protection contre la malchance

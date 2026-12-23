@@ -77,7 +77,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FBSBossRequestAdds, ABSBossBase*,
  * → Étourdi, dégâts subis × damage_taken_mult. Pas fixe de 1/60 s comme les ennemis (parties rejouables).
  * Chaque boss remplit les crochets OnWindupStart, WindupTick, OnRelease, ActiveTick, BossTick, CleanupEffects.
  * Présentation (animations, VFX, sons, secousses) : événements BP_* et délégués, branchés dans les Blueprints et le HUD.
- * Boss final (bFinalBoss) : minuteur de phase et armure à paliers.
+ * Boss final (bFinalBoss) : armure à paliers ; minuteur de phase seulement si bAllowPhaseTimer (éteint, D-01).
  * Contres adaptatifs (bosses.json > adaptive) : habitudes d'esquive lues dans UBSBossObserver, figées à l'apparition et
  * à chaque phase ; elles ne changent que le poids des attaques au tirage.
  */
@@ -125,7 +125,7 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
 	float IntroTimeOverride = -1.f;
 
-	/** Boss final de la partie (partie_courte.json > boss_is_final), posé par les vagues : minuteur de phase et armure. */
+	/** Boss final de la partie (partie_courte.json > boss_is_final), posé par les vagues : armure à paliers. */
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
 	bool bFinalBoss = false;
 	/** Minuteur de phase du boss final autorisé par la partie (partie_courte.json > boss_phase_timer). */

@@ -3,6 +3,7 @@
 #include "Audio/BSAudioRules.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
+#include "Bosses/BSBossAdaptive.h"
 #include "Bosses/BSBossBase.h"
 #include "Camera/CameraComponent.h"
 #include "Combat/BSHeroCombatComponent.h"
@@ -481,8 +482,7 @@ void UBSMatchHeroRig::PlaySound(FName Event, const FVector& At) const
 
 void UBSMatchHeroRig::NoteDodge()
 {
-	const FRotationMatrix View(FRotator(0.f, LookYaw, 0.f));
-	OnDodge.Broadcast(FVector2D(FVector::DotProduct(HeldMove, View.GetScaledAxis(EAxis::Y)), -FVector::DotProduct(HeldMove, View.GetScaledAxis(EAxis::X))));
+	OnDodge.Broadcast(FBSBossAdaptive::CameraMove(HeldMove, LookYaw));
 }
 
 void UBSMatchHeroRig::HandleFantassinEvent(const FBSCombatEventData& Event)
