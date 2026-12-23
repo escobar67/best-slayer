@@ -353,7 +353,6 @@ void FBSMenuOnline::BuildHero(TArray<FBSMenuItem>& Out) const
 	BSMenuHeroStage::BuildTiles(Out, Catalog, CurrentHero().Id, Width);
 	const FBSMenuRect S = BSMenuHeroStage::SheetRect(Width);
 	FBSMenuItem Choose = Make(TEXT("choose"), FString(View.bHost ? TEXT("Choisir") : TEXT("Choisir et se dire prêt")), EBSMenuItemKind::Primary, {S.X + 32.f, 948.f, S.W - 64.f, 68.f});
-	if (IsWaiting(TEXT("leave"))) { Choose.Label = TEXT("Départ…"); }
 	if (IsWaiting(TEXT("ready"))) { Choose.Label = TEXT("L'hôte est prévenu…"); }
 	if (CurrentHero().bLocked)
 	{
@@ -361,7 +360,7 @@ void FBSMenuOnline::BuildHero(TArray<FBSMenuItem>& Out) const
 		Choose.bEnabled = false;
 	}
 	Out.Add(Choose);
-	Out.Add(Make(TEXT("leave"), T(TEXT("net.cancel")), EBSMenuItemKind::Button, {72.f, 992.f, 240.f, 52.f}));
+	Out.Add(Make(TEXT("leave"), IsWaiting(TEXT("leave")) ? FString(TEXT("Départ…")) : T(TEXT("net.cancel")), EBSMenuItemKind::Button, {72.f, 992.f, 240.f, 52.f}));
 }
 
 void FBSMenuOnline::BuildTeam(TArray<FBSMenuItem>& Out) const
@@ -438,6 +437,10 @@ TArray<int32> FBSMenuOnline::SharedAddresses() const
 
 void FBSMenuOnline::AskAndWait(const FString& Id, const FString& Arg, const TCHAR* Name)
 {
+	if (Pending == FString(TEXT("host")) || Pending == FString(TEXT("join")))
+	{
+		Ask(TEXT("leave")); // demande précédente restée muette : sa réponse tardive ne doit pas ouvrir un autre salon
+	}
 	bTyping = false;
 	Pending = Name != nullptr ? FString(Name) : Id;
 	WaitS = BSMenuOnlineDetail::AnswerS;
@@ -581,8 +584,9 @@ void FBSMenuOnline::Typed(const FString& Text)
 
 void FBSMenuOnline::Pasted(const FString& Text)
 {
-	if (bTyping && !Text.IsEmpty())
+	if (WantsPaste() && !Text.IsEmpty())
 	{
+		if (!bTyping) { Type(true); }
 		Address = FString();
 		Typed(Text);
 	}
@@ -826,7 +830,7 @@ void FBSMenuOnline::AskLeave()
 	if (InLobby() && !IsAlone())
 	{
 		FBSMenuScreen::Ask(FString(TEXT("Quitter le salon ?")),
-			FString(View.bHost ? TEXT("Tu es l'hôte : le salon se ferme et tes amis sont renvoyés à l'accueil.") : TEXT("Ta place redevient libre. Tu pourras revenir par la même adresse.")),
+			FString(View.bHost ? TEXT("Tu es l'hôte : le salon se ferme et tes amis sont renvoyés à l'accueil.") : View.Stage == EBSMenuOnlineStage::Loading ? TEXT("La partie se lance sans toi. Tu ne pourras pas la rejoindre en cours.") : TEXT("Ta place redevient libre. Tu pourras revenir par la même adresse.")),
 			T(TEXT("net.cancel")), T(TEXT("confirm.cancel")), {FString(BSMenuOnline::Prefix()) + FString(TEXT("leave")), FString()});
 		return;
 	}
@@ -871,7 +875,7 @@ void FBSMenuOnline::OnPaint(IBSMenuCanvas& C) const
 		if (bTeam) { PaintTeam(C); }
 		else { PaintHero(C); }
 		// Avis reçu au salon ; le retour de partie a déjà sa phrase en haut
-		if (!(View.Notice.Key == FString(TEXT("status.back_in_lobby")))) { PaintNotice(C, 72.f, bTeam ? 740.f : 870.f, BSMenuHeroStage::IsNarrow(Width) ? 340.f : 420.f); }
+		if (!(ShownNotice().Key == FString(TEXT("status.back_in_lobby")))) { PaintNotice(C, 72.f, bTeam ? 740.f : 870.f, BSMenuHeroStage::IsNarrow(Width) ? 340.f : 420.f); }
 	}
 	PaintHints(C);
 }
@@ -1158,6 +1162,10 @@ void FBSMenuOnline::PaintTeam(IBSMenuCanvas& C) const
 
 void FBSMenuOnline::PaintHints(IBSMenuCanvas& C) const
 {
+	if (Confirm.bOpen)
+	{
+		return; // les touches répondent à la question, pas à l'écran
+	}
 	const float Y = 1080.f - 26.f;
 	const bool bHeroStep = InLobby() && !bTeam;
 	float X = bHeroStep ? BSMenuHeroStage::SheetRect(Width).Right() - 32.f : C.Width() - 72.f;
@@ -1176,6 +1184,10 @@ void FBSMenuOnline::PaintHints(IBSMenuCanvas& C) const
 	else if (bTyping && bKeypad)
 	{
 		BSMenuDraw::KeyHintRight(C, X, Y, FString(TEXT("Y")), FString(TEXT("Effacer")));
+	}
+	else if (!Env.bPad && WantsPaste())
+	{
+		BSMenuDraw::KeyHintRight(C, X, Y, FString(TEXT("Ctrl V")), FString(TEXT("Coller")));
 	}
 }
 

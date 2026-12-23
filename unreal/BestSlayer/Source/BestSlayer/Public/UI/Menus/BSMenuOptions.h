@@ -50,6 +50,12 @@ struct FBSMenuSettings
 	bool bAimAssist = true;
 	/** Niveaux et récompenses en réserve : les cartes attendent la touche au lieu de couper le combat. */
 	bool bOfferReserve = true;
+	/** Viseur au centre de l'écran. */
+	bool bAimCursor = true;
+	/** Bref arrêt de l'image aux impacts. */
+	bool bHitstop = true;
+	/** Taille des chiffres de dégâts, 0,5 à 2. */
+	float NumberSize = 1.f;
 };
 
 /** Bornes du HUD (hud.json > hud_scale_*, hud_opacity_*). */
@@ -139,7 +145,6 @@ private:
 	float FreshAge = 100.f;
 	/** Mot affiché un moment à la place de l'aide (« Aucun appui… »). */
 	FString Notice;
-	bool bPadShown = false;
 	void LayKeys(TArray<FBSMenuItem>& Out);
 	/** bAnswered : la confirmation a déjà sonné. */
 	void AfterKey(bool bAnswered);

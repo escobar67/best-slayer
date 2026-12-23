@@ -44,6 +44,9 @@ struct FBSMenuEnv
 {
 	/** Dernière commande venue d'une manette : pastilles A / B / Y au lieu de Entrée / Échap / Tab. */
 	bool bPad = false;
+	/** Touches d'onglets au clavier : les places Q et E d'un QWERTY, donc A et E en AZERTY. */
+	FString PrevTabKey = TEXT("Q");
+	FString NextTabKey = TEXT("E");
 	/** Animations réduites : tout est posé d'emblée, aucun glissement. */
 	bool bReduceMotion = false;
 	/** Mode photosensible : pas d'éclair. */
@@ -157,6 +160,8 @@ public:
 	virtual void Typed(const FString&) {}
 	/** Texte collé : par défaut comme s'il était tapé. */
 	virtual void Pasted(const FString& Text) { Typed(Text); }
+	/** Vrai quand un collage a une destination. */
+	virtual bool WantsPaste() const { return IsTyping(); }
 	/** Vrai pendant une saisie : les lettres vont au champ, pas aux raccourcis. */
 	virtual bool IsTyping() const { return false; }
 	/** Vrai pendant le choix d'une touche : clavier, souris et manette vont à KeyPressed, plus à la navigation. */
@@ -170,6 +175,10 @@ public:
 	const FBSMenuPage& GetPage() const { return Page; }
 	const FBSMenuConfirm& GetConfirm() const { return Confirm; }
 	bool HasEvent(const FString& Id) const;
+
+private:
+	/** Appareil des pastilles affichées (A ou Entrée). */
+	bool bTagsForPad = false;
 
 protected:
 	/** Dernière position du pointeur : un menu qui s'ouvre sous une souris immobile ne vole pas le focus. */

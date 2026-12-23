@@ -120,6 +120,7 @@ public:
 	virtual void Typed(const FString& Text) override;
 	/** Un collage remplace l'adresse entière, déjà remplie par la dernière partie. */
 	virtual void Pasted(const FString& Text) override;
+	virtual bool WantsPaste() const override { return AcceptsInput() && !Confirm.bOpen && (bTyping || Page.FocusId() == FString(TEXT("address"))); }
 	virtual bool IsTyping() const override { return bTyping; }
 
 protected:

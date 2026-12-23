@@ -60,6 +60,20 @@ struct BESTSLAYER_API FBSBossAdaptiveConfig
 	static FBSBossAdaptiveConfig Load(const FBSFlatJson& Bosses);
 };
 
+/** Esquives retenues d'une partie suspendue. */
+struct BESTSLAYER_API FBSBossMemorySave
+{
+	struct FSeat
+	{
+		int32 Slot = 0;
+		/** Par habitude, dans l'ordre d'EBSDodgeHabit (la case None reste à zéro). */
+		TArray<double> Counts;
+		TArray<int32> Announced;
+	};
+	double Clock = 0.0;
+	TArray<FSeat> Seats;
+};
+
 class BESTSLAYER_API FBSBossAdaptive
 {
 public:
@@ -89,6 +103,10 @@ public:
 	TArray<int32> Slots() const;
 	/** Vrai la première fois seulement qu'une habitude de ce joueur est annoncée (R6). */
 	bool TakeAnnouncement(int32 Slot, EBSDodgeHabit Habit);
+
+	FBSBossMemorySave MakeSave() const;
+	/** Reprend les esquives d'une partie suspendue ; une valeur absurde est ignorée. */
+	void Restore(const FBSBossMemorySave& Save);
 
 	const FBSBossAdaptiveConfig& GetConfig() const { return Config; }
 

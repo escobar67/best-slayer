@@ -60,6 +60,8 @@ struct FBSMenuRun
 	/** Suspendre : absent, plus tard (fin de vague) ou possible. */
 	bool bSuspendExists = false;
 	bool bSuspendNow = false;
+	/** Pourquoi c'est refusé, sous la ligne. */
+	FString SuspendWhy;
 	bool bHub = true;
 	/** Tutoriel ou entraînement : ni abandon ni défaite comptée. */
 	bool bTraining = false;

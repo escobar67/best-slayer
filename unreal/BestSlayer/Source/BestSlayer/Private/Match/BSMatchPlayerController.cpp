@@ -109,30 +109,23 @@ void ABSMatchPlayerController::BuildInput()
 	Mapping->MapKey(UltimateAction, EKeys::Gamepad_FaceButton_Top);
 	Mapping->MapKey(InteractAction, EKeys::F);
 	Mapping->MapKey(InteractAction, EKeys::Gamepad_FaceButton_Left);
-	// Rangée des chiffres en AZERTY : sans Maj, ces touches écrivent & é " et portent ces noms-là
-	Mapping->MapKey(BuyFirstAction, EKeys::Ampersand);
-	Mapping->MapKey(BuySecondAction, EKeys::E_AccentAigu);
-	Mapping->MapKey(BuyThirdAction, EKeys::Quote);
-	Mapping->MapKey(BuyFirstAction, EKeys::NumPadOne);
-	Mapping->MapKey(BuySecondAction, EKeys::NumPadTwo);
-	Mapping->MapKey(BuyThirdAction, EKeys::NumPadThree);
-	Mapping->MapKey(BuyFirstAction, EKeys::One);
-	Mapping->MapKey(BuyFirstAction, EKeys::Gamepad_DPad_Left);
-	Mapping->MapKey(BuySecondAction, EKeys::Two);
-	Mapping->MapKey(BuySecondAction, EKeys::Gamepad_DPad_Up);
-	Mapping->MapKey(BuyThirdAction, EKeys::Three);
-	Mapping->MapKey(BuyThirdAction, EKeys::Gamepad_DPad_Right);
+	// Étal : chiffres (AZERTY compris), pavé et flèches ; le choix du héros et du boss les reprend, jamais ouverts en même temps
+	for (int32 i = 0; i < 3; ++i)
+	{
+		for (const std::string& Name : BSSettingsModel::ShopKeys(i))
+		{
+			Mapping->MapKey(BuyAction(i), FKey(FName(*BSSaveJson::FromUtf8(Name))));
+		}
+	}
 	Mapping->MapKey(RestartAction, EKeys::Enter);
-	// Le choix du héros et du boss reprend les touches de l'étal : jamais ouverts en même temps
-	Mapping->MapKey(BuyFirstAction, EKeys::Left);
-	Mapping->MapKey(BuySecondAction, EKeys::Up);
-	Mapping->MapKey(BuyThirdAction, EKeys::Right);
 	Mapping->MapKey(BossBackAction, EKeys::Down);
 	Mapping->MapKey(BossBackAction, EKeys::Gamepad_DPad_Down);
 	Mapping->MapKey(ArenaAction, EKeys::Tab);
 	Mapping->MapKey(ArenaAction, EKeys::Gamepad_LeftShoulder);
-	Mapping->MapKey(PauseAction, EKeys::Escape);
-	Mapping->MapKey(PauseAction, EKeys::P);
+	for (const std::string& Name : BSSettingsModel::PauseKeys())
+	{
+		if (BSSettingsModel::SlotOf(Name) == EBSBindSlot::Keyboard) { Mapping->MapKey(PauseAction, FKey(FName(*BSSaveJson::FromUtf8(Name)))); }
+	}
 	Mapping->MapKey(StartAction, EKeys::Gamepad_Special_Right);
 	Mapping->MapKey(QuitAction, EKeys::BackSpace);
 	Mapping->MapKey(QuitAction, EKeys::Gamepad_Special_Left);
@@ -225,11 +218,17 @@ void ABSMatchPlayerController::AskSkip() const
 
 UBSMatchHeroRig* ABSMatchPlayerController::Rig() const { return UBSMatchHeroRig::Of(GetPawn()); }
 
+UInputAction* ABSMatchPlayerController::BuyAction(int32 Index) const
+{
+	return Index == 0 ? BuyFirstAction : (Index == 1 ? BuySecondAction : BuyThirdAction);
+}
+
 FString ABSMatchPlayerController::KeyOfBuy(int32 Index) const
 {
-	const UInputAction* const Buys[] = {BuyFirstAction, BuySecondAction, BuyThirdAction};
-	return Binder != nullptr && Index >= 0 && Index < 3 ? Binder->LabelOf(Buys[Index], bGamepad) : FString();
+	return Binder != nullptr && Index >= 0 && Index < 3 ? Binder->LabelOf(BuyAction(Index), IsOnGamepad()) : FString();
 }
+
+bool ABSMatchPlayerController::IsOnGamepad() const { return FBSHeroKeyWatch::IsOnPad(); }
 
 ABSMatchDirector* ABSMatchPlayerController::FindDirector() const
 {
@@ -262,14 +261,12 @@ void ABSMatchPlayerController::OnLookMouse(const FInputActionValue& Value)
 	const FVector2D D = Value.Get<FVector2D>();
 	if (bStartMenu) { return; }
 	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx) * MouseScale;
-	if (D.SizeSquared() > 9.0) { bGamepad = false; } // un choc sur la souris ne compte pas
 	AddLook(D.X * DegPerPx, D.Y * DegPerPx * LookUpSign);
 }
 
 void ABSMatchPlayerController::OnLookStick(const FInputActionValue& Value)
 {
 	StickLook = Value.Get<FVector2D>();
-	bGamepad = true;
 }
 
 void ABSMatchPlayerController::OnLookStickStop(const FInputActionValue& Value) { StickLook = FVector2D::ZeroVector; }
@@ -431,28 +428,6 @@ void ABSMatchPlayerController::PlayTick()
 	}
 }
 
-void ABSMatchPlayerController::WatchDevice()
-{
-	static const FKey PadKeys[] = {EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_FaceButton_Left,
-		EKeys::Gamepad_FaceButton_Right, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_DPad_Up,
-		EKeys::Gamepad_DPad_Down, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_RightTrigger, EKeys::Gamepad_LeftTrigger};
-	static const FKey BoardKeys[] = {EKeys::W, EKeys::A, EKeys::S, EKeys::D, EKeys::Z, EKeys::Q, EKeys::SpaceBar, EKeys::Left,
-		EKeys::Right, EKeys::Up, EKeys::Down, EKeys::LeftMouseButton};
-	for (const FKey& Key : PadKeys)
-	{
-		if (IsInputKeyDown(Key)) { bGamepad = true; return; }
-	}
-	if (FMath::Abs(GetInputAnalogKeyState(EKeys::Gamepad_LeftX)) > 0.3f || FMath::Abs(GetInputAnalogKeyState(EKeys::Gamepad_LeftY)) > 0.3f)
-	{
-		bGamepad = true;
-		return;
-	}
-	for (const FKey& Key : BoardKeys)
-	{
-		if (IsInputKeyDown(Key)) { bGamepad = false; return; }
-	}
-}
-
 void ABSMatchPlayerController::SetHalted(bool bOn)
 {
 	bHalted = bOn;
@@ -514,7 +489,6 @@ void ABSMatchPlayerController::BSMatchRestart()
 void ABSMatchPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
-	WatchDevice();
 	if (WasInputKeyJustPressed(EKeys::Escape) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Right))
 	{
 		// Avant que les menus lisent la touche (ils passent après les acteurs) : la partie est déjà gagnée, pas de pause

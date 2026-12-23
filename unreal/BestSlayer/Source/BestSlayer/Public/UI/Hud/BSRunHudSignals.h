@@ -43,6 +43,8 @@ struct FBSRunHudSignalMark
 {
 	/** Joueur qui l'a posé (1 à 4). */
 	int32 Slot = 1;
+	/** Signal posé par le joueur de cet écran : « Toi » au lieu de « J2 ». */
+	bool bMine = false;
 	EBSRunHudSignal Kind = EBSRunHudSignal::Rally;
 	float AgeS = 0.f;
 	/** Distance affichée (m). */

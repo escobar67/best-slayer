@@ -26,3 +26,4 @@ Private/Vfx/BSVfxTypes.cpp
 Private/Match/BSMatchLoot.cpp
 Private/Match/BSMatchShow.cpp
 Private/Tests/BSMatchEffetsTest.cpp
+Private/Core/BSSaveJson.cpp

@@ -169,6 +169,22 @@ BS_TEST(FBSBossAdaptiveMemoryTest, "BestSlayer.Bosses.Adaptive.ForgetsAndSpeaksO
 	BS_PASS;
 }
 
+BS_TEST(FBSBossAdaptiveSuspendTest, "BestSlayer.Bosses.Adaptive.SurvivesSuspend")
+{
+	using namespace BSBossAdaptiveTest;
+	FBSBossAdaptive Before(FBSBossAdaptiveConfig::Load(Bosses()));
+	Dodge(Before, 1, ToLeft, 16);
+	Before.Advance(179.0);
+	Before.TakeAnnouncement(1, EBSDodgeHabit::Left);
+	FBSBossAdaptive After(FBSBossAdaptiveConfig::Load(Bosses()));
+	After.Restore(Before.MakeSave());
+	BS_NEAR("esquives gardées", After.Total(1), 16.0, 1e-9);
+	BS_FALSE("déjà annoncée", After.TakeAnnouncement(1, EBSDodgeHabit::Left));
+	After.Advance(1.0);
+	BS_NEAR("l'oubli reprend où il en était", After.Total(1), 8.0, 1e-9);
+	BS_PASS;
+}
+
 BS_TEST(FBSBossAdaptiveDrawTest, "BestSlayer.Bosses.Adaptive.CounterComesOutMoreOften")
 {
 	using namespace BSBossAdaptiveTest;

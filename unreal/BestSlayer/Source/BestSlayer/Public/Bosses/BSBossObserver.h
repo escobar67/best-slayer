@@ -31,6 +31,9 @@ public:
 	/** Esquive de ce joueur : direction tenue, vue depuis sa caméra (X = droite, Y = arrière). */
 	void RecordDodge(int32 Slot, const FVector2D& Move) { Model.RecordDodge(Slot, Move); }
 	void Advance(double Seconds) { Model.Advance(Seconds); }
+	/** Partie suspendue : ce que les boss ont retenu, et sa reprise (après Begin). */
+	FBSBossMemorySave MakeSave() const { return Model.MakeSave(); }
+	void Restore(const FBSBossMemorySave& Save) { Model.Restore(Save); }
 
 	/** Profils du moment, par emplacement : le boss les fige à son apparition et à chaque phase. */
 	TMap<int32, TArray<FBSBossHabit>> Profiles() const;

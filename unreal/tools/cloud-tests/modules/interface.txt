@@ -32,3 +32,4 @@ Private/UI/Hud/BSRunHudSignals.cpp
 Private/UI/Hud/BSRunHudStats.cpp
 Private/UI/Hud/BSRunOfferBoard.cpp
 Private/Tests/BSRunHudTest.cpp
+Private/Core/BSSaveJson.cpp

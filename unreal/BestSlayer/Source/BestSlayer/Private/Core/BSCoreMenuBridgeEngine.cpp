@@ -66,6 +66,8 @@ bool BSCoreMenuBridge::ReadOldSettings(FBSGameSettings& InOut)
 	ReadKey(TEXT("MouseSensitivity"), V.MouseSensitivity);
 	ReadKey(TEXT("PadSensitivity"), V.PadSensitivity);
 	ReadKey(TEXT("InvertY"), V.bInvertY);
+	ReadKey(TEXT("AimAssist"), V.bAimAssist);
+	ReadKey(TEXT("OfferReserve"), V.bOfferReserve);
 	InOut = FromMenu(BSMenuOptions::Clamp(V), InOut);
 	return true;
 }

@@ -216,6 +216,12 @@ void FBSHeroBody::StartSkillCooldown(float Seconds)
 	SkillTicksLeft = SkillTicksTotal;
 }
 
+void FBSHeroBody::RestoreSkillCooldown(float Left, float Total)
+{
+	SkillTicksLeft = SecondsToCooldownTicks(Left);
+	SkillTicksTotal = FMath::Max(SecondsToCooldownTicks(Total), SkillTicksLeft);
+}
+
 float FBSHeroBody::CooldownAfterCut(float Left, float Cut, float Floor)
 {
 	// HeroKit.cooldown_after_cut : une coupe nulle ou négative ne change rien, plancher jamais négatif.

@@ -488,6 +488,11 @@ BS_TEST(FBSHeroCommonBodySkillTest, "BestSlayer.HeroCommon.Body.SkillCooldownCut
 		B.BeginTick(FVector(0, 0, 0), true, bZ);
 	}
 	BS_TRUE("Prête après 156 ticks", B.SkillReady());
+	B.RestoreSkillCooldown(1.8f, 3.6f);
+	BS_NEAR("Partie reprise : reste", B.SkillCooldownLeft(), 1.8, 1e-4);
+	BS_NEAR("Partie reprise : cadran à moitié", B.SkillCooldownRatio(), 0.5, 1e-4);
+	B.RestoreSkillCooldown(0.f, 3.6f);
+	BS_TRUE("Partie reprise : prête", B.SkillReady());
 
 	// Mémoire d'entrée (0,12 s = 7 ticks) : l'appui reste valable 7 ticks après celui de l'appui
 	B.PressInputs(true, false, false, false);

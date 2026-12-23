@@ -158,7 +158,7 @@ float FBSRunHudSignalTuning::AlphaAt(float AgeS) const
 
 FString BSRunHudSignals::Caption(const FBSRunHudSignalMark& Mark, const FBSRunHudSignalTuning& Tuning)
 {
-	const FString Who = FString(TEXT("J")) + FString::FromInt(Mark.Slot);
+	const FString Who = Mark.bMine ? FString(TEXT("Toi")) : FString(TEXT("J")) + FString::FromInt(Mark.Slot);
 	return Mark.DistM >= Tuning.ShowDistanceFromM ? Who + FString(TEXT(" · ")) + FString::FromInt(FMath::RoundToInt(Mark.DistM)) + FString(TEXT(" m")) : Who;
 }
 

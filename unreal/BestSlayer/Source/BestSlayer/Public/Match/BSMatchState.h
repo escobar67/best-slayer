@@ -38,6 +38,22 @@ enum class EBSMatchStage : uint8
 	Over
 };
 
+/** Ce qui empêche de suspendre la partie, None si rien. */
+enum class EBSSuspendBar : uint8
+{
+	None,
+	Wave,
+	Boss,
+	FinalBoss,
+	HeroDown,
+	/** Un choix de cartes est à l'écran. */
+	Offer,
+	/** Profil tenu par un autre jeu ou un autre programme. */
+	Locked,
+	/** Partie finie, en réseau ou sans profil : jamais. */
+	Never
+};
+
 /** Un héros vu par la partie, relevé par le moteur au début du tick. */
 struct BESTSLAYER_API FBSMatchHero
 {
@@ -129,10 +145,26 @@ struct BESTSLAYER_API FBSMatchPlayerStats
 	int32 Taken = 0;
 };
 
+/** Compteurs d'une partie solo suspendue entre deux vagues. */
+struct BESTSLAYER_API FBSMatchStateSave
+{
+	int32 Tick = 0;
+	int32 Kills = 0;
+	int32 DamageDealt = 0;
+	int32 DamageTaken = 0;
+	int32 RespawnsUsed = 0;
+	int32 Wave = 0;
+	int32 MaxStreak = 0;
+	int32 BossesKilled = 0;
+	double BestBossTime = 0.0;
+};
+
 class BESTSLAYER_API FBSMatchState
 {
 public:
 	void Start(const FBSMatchConfig& InConfig, EBSTeamMode InTeam);
+	/** Reprise, juste après Start : compteurs et horloge rendus, préparation ou pause, série perdue. Slot reçoit les totaux. */
+	void Restore(const FBSMatchStateSave& Save, int32 Slot);
 	/** Avance d'un tick de 1/60 s. Sans effet une fois la partie finie. */
 	void Tick(const TArray<FBSMatchHero>& Heroes);
 

@@ -636,6 +636,10 @@ BS_TEST(FBSRunHudSignalsTest, "BestSlayer.Interface.TeamSignals")
 	M.DistM = 14.2f;
 	BS_TRUE("plus loin : la distance", BSRunHudSignals::Caption(M, T) == FString(TEXT("J2 · 14 m")));
 
+	M.bMine = true;
+	BS_TRUE("le mien", BSRunHudSignals::Caption(M, T) == FString(TEXT("Toi · 14 m")));
+	M.bMine = false;
+
 	// Devant, à droite de l'axe : même projection que les barres des ennemis
 	M.Anchor = FVector(1000.0, 500.0, 0.0);
 	M.Feet = FVector(1000.0, 500.0, -300.0);
