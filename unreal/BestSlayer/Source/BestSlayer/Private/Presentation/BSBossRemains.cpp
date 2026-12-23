@@ -190,7 +190,7 @@ bool FBSBossRemains::AddPart(ABSBossBase& Boss, int32 Index, const FVector& Hear
 	Part.Move.Spin = FMath::DegreesToRadians(static_cast<float>(FMath::Lerp(Spin.X, Spin.Y, static_cast<double>(BSVfxMath::Hash(Seed, 5)))));
 	Part.Move.Axis = FVector(static_cast<double>(BSVfxMath::Hash(Seed, 6) - 0.5f), static_cast<double>(BSVfxMath::Hash(Seed, 7) - 0.5f), static_cast<double>(BSVfxMath::Hash(Seed, 8) - 0.5f)).GetSafeNormal();
 	Copy->SetWorldTransform(FTransform(Turn, Joint.GetLocation(), Part.Scale));
-	Copy->RefreshBoneTransforms();
+	Copy->RefreshBoneTransforms(nullptr);
 	Parts.Add(Part);
 	return true;
 }
