@@ -98,6 +98,12 @@ public:
 	void Text(float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, float Scale = 1.f);
 	/** Lueur douce autour d'un rectangle, éteinte à Spread px. */
 	void Glow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C);
+	/** Polygone convexe plein, bord adouci (pictogrammes du HUD). */
+	void Poly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C);
+	/** Ligne brisée de T px ; fermée si le dernier point est aussi le premier. */
+	void Stroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C);
+	/** Cercle de rayon Radius : plein (T ≤ 0) ou trait de T px. */
+	void Circle(const FBSMenuPoint& Center, float Radius, float T, const FBSMenuColor& C);
 
 	/** Coupe un texte aux espaces pour tenir dans MaxWidth (« \n » respecté). */
 	TArray<FString> Wrap(const FString& Text, const FBSMenuTextStyle& Style, float MaxWidth) const;
@@ -114,12 +120,16 @@ protected:
 	virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) = 0;
 	virtual void DrawTextLine(float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, float Scale) = 0;
 	virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) = 0;
+	/** Formes libres : une surface qui ne sert qu'à des boîtes et du texte n'a pas à les réaliser. */
+	virtual void DrawPoly(const TArray<FBSMenuPoint>&, const FBSMenuColor&) {}
+	virtual void DrawStroke(const TArray<FBSMenuPoint>&, float, const FBSMenuColor&) {}
 
 private:
 	friend class FBSMenuLayer;
 	float CurrentAlpha = 1.f;
 	float ShiftX = 0.f;
 	float ShiftY = 0.f;
+	TArray<FBSMenuPoint> Shifted(const TArray<FBSMenuPoint>& Points) const;
 	FBSMenuRect Shifted(const FBSMenuRect& R) const { return FBSMenuRect{R.X + ShiftX, R.Y + ShiftY, R.W, R.H}; }
 };
 

@@ -5,6 +5,7 @@
 #include "CoreGlobals.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/Texture2D.h"
+#include "HAL/PlatformApplicationMisc.h"
 #include "ImageCore.h"
 #include "ImageUtils.h"
 #include "InputCoreTypes.h"
@@ -223,6 +224,19 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 		return FReply::Handled();
 	}
 	Screen->Env.bPad = Key.IsGamepadKey();
+	bCharTaken = false;
+	if (Screen->IsTyping() && InKeyEvent.IsControlDown())
+	{
+		// Coller : une adresse ou une graine reçue d'un ami ; les autres raccourcis n'écrivent rien
+		if (Key == EKeys::V && !InKeyEvent.IsRepeat())
+		{
+			FString Pasted;
+			FPlatformApplicationMisc::ClipboardPaste(Pasted);
+			Screen->Typed(Pasted);
+		}
+		bCharTaken = true;
+		return FReply::Handled();
+	}
 	EBSMenuInput Command = EBSMenuInput::Accept;
 	if (BSMenuWidgetDetail::Translate(Key, Screen->IsTyping(), Command))
 	{
@@ -230,20 +244,27 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 		{
 			Screen->Input(Command);
 		}
+		bCharTaken = true;
 		return FReply::Handled();
 	}
-	if (Screen->IsTyping())
+	return Screen->IsTyping() ? FReply::Handled() : Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
+FReply UBSMenuWidget::NativeOnKeyChar(const FGeometry& InGeometry, const FCharacterEvent& InCharEvent)
+{
+	if (!Screen.IsValid() || !Screen->IsTyping())
 	{
-		const uint32 Code = InKeyEvent.GetCharacter();
-		if (Code >= 32 && Code < 0xFFFF)
-		{
-			FString Typed;
-			Typed.AppendChar(static_cast<TCHAR>(Code));
-			Screen->Typed(Typed);
-		}
-		return FReply::Handled();
+		return Super::NativeOnKeyChar(InGeometry, InCharEvent);
 	}
-	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+	// Le caractère vraiment tapé, Maj compris : sur un clavier AZERTY, les chiffres et le point en dépendent
+	const TCHAR Code = InCharEvent.GetCharacter();
+	if (!bCharTaken && Code >= 32 && Code != 127)
+	{
+		FString Typed;
+		Typed.AppendChar(Code);
+		Screen->Typed(Typed);
+	}
+	return FReply::Handled();
 }
 
 FReply UBSMenuWidget::NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)

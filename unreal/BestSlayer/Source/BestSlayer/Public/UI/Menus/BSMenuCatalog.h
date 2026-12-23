@@ -169,6 +169,8 @@ struct BESTSLAYER_API FBSMenuCatalog
 	TArray<FBSMenuChoice> Maps;
 	TArray<FBSMenuChoice> Modes;
 	TArray<FBSMenuChoice> Difficulties;
+	/** Couleur de J1 à J4 en coop (arena_waves.json > revive.marker_colors). */
+	TArray<FBSMenuColor> PlayerColors;
 	FString DefaultMap;
 	FString DefaultMode;
 	FString DefaultDifficulty;

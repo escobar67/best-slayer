@@ -28,6 +28,7 @@ Private/UI/Hud/BSRunHudBoard.cpp
 Private/UI/Hud/BSRunHudFill.cpp
 Private/UI/Hud/BSRunHudGauges.cpp
 Private/UI/Hud/BSRunHudSheet.cpp
+Private/UI/Hud/BSRunHudSignals.cpp
 Private/UI/Hud/BSRunHudStats.cpp
 Private/UI/Hud/BSRunOfferBoard.cpp
 Private/Tests/BSRunHudTest.cpp
