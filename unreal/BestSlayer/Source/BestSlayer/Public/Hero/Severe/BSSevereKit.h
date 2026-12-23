@@ -129,6 +129,10 @@ enum class EBSSevereEvent : uint8
 	Died,
 	/** Fin de partie pendant la préparation de l'ultime : aucune vague. */
 	UltimateCancel,
+	/** Fin de partie : un éclat en vol s'éteint (At). */
+	Fizzle,
+	/** Fin de partie : tout ce qui était annoncé ou lancé s'arrête. */
+	StandDown,
 };
 
 struct BESTSLAYER_API FBSSevereEventData
@@ -330,6 +334,8 @@ private:
 	void Special(const FString& Name) { Emit(EBSSevereEvent::Special, Name, Feet); }
 	void Die();
 	void ResetKit();
+	/** Éclats, bûchers, braises et Sceau (pas les croissants). */
+	void ClearFires();
 
 	FBSSevereConfig Config;
 	FBSHeroStats Stats;

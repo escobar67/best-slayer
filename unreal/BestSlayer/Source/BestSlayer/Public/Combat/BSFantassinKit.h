@@ -164,6 +164,8 @@ enum class EBSFantassinEvent : uint8
 	UltCaught,
 	/** Fin de partie pendant la préparation : rien ne part. */
 	UltCancel,
+	/** Fin de partie : une lame en vol s'éteint (At). */
+	BladeFizzle,
 };
 
 struct BESTSLAYER_API FBSFantassinEventData
@@ -201,6 +203,7 @@ public:
 	static constexpr float UltHopSpeed = 5.f;
 	static constexpr float BurstKnockback = 4.f;
 	static constexpr float BurstTrauma = 0.3f;
+	static constexpr float CatchTrauma = 0.1f; // lame rappelée : la main accuse le poids
 	static constexpr float UltTrauma = 0.6f;
 	static constexpr float BladeHitTrauma = 0.15f;
 	static constexpr float StormHitTrauma = 0.05f;

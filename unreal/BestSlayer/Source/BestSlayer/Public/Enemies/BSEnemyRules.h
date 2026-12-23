@@ -85,4 +85,51 @@ namespace BSEnemyRules
 
 	/** Le Pétard explose à sa mort seulement s'il est tué pendant sa mèche. */
 	BESTSLAYER_API bool PetardExplodesOnDeath(bool bFuseLit, bool bKilledByDamage);
+
+	/** Projection contre le décor (enemies.json > ai > wall_slam). Reculs et vitesses en m/s, durées en s. */
+	struct FWallSlam
+	{
+		bool bEnabled = true;
+		float MinKnockback = 9.5f;
+		float MinSpeed = 3.f;
+		float MaxNormalZ = 0.5f;
+		float Stun = 1.f;
+		float EliteStun = 0.5f;
+	};
+
+	/** Un coup de héros au recul effectif d'au moins MinKnockback « arme » l'ennemi (enemy_rules.gd > wall_slam_arms). */
+	BESTSLAYER_API bool WallSlamArms(const FWallSlam& Cfg, float EffectiveKnockback, bool bFromHero);
+
+	/** Vitesse avec laquelle le recul entre dans la surface, à plat ; 0 contre un sol, une pente ou en s'éloignant. */
+	BESTSLAYER_API float WallImpactSpeed(const FVector& Knockback, const FVector& Normal, float MaxNormalZ);
+
+	/** Étourdissement (s) d'un choc à ImpactSpeed m/s ; 0 sous MinSpeed. */
+	BESTSLAYER_API float WallSlamStun(const FWallSlam& Cfg, float ImpactSpeed, bool bElite);
+
+	/** Étourdissement restant (s) quand un nouveau de NewSeconds arrive : jamais raccourci (enemy_base.gd > stun). */
+	BESTSLAYER_API float StunAfter(bool bAlreadyStunned, float Left, float NewSeconds);
 }
+
+/**
+ * Contournement d'un obstacle bas (enemy_base.gd > _skirt_obstacles) : après un contact, la marche devient une glissade le
+ * long de la face, à vitesse conservée, pendant MemoryTicks ticks. Le côté est choisi au premier contact (vers la cible,
+ * sinon d'après la position) et gardé tant que l'ennemi longe la même face. Un Step par pas d'IA de 1/60 s.
+ */
+struct BESTSLAYER_API FBSSkirt
+{
+	int32 MemoryTicks = 20;
+
+	/** Contact du pas précédent avec un obstacle bas. Ignoré si Desired ne rentre pas dans la face. Position en cm. */
+	void Touch(const FVector& Desired, const FVector& Normal, const FVector& Position);
+	/** Vitesse à suivre ce pas. */
+	FVector Step(const FVector& Desired);
+	/** Hors déplacement (bond, charge…) : l'axe annoncé est suivi tel quel. */
+	void Drop() { TicksLeft = 0; }
+	bool IsActive() const { return TicksLeft > 0; }
+
+private:
+	FVector Face = FVector::ZeroVector;
+	double Side = 1.0;
+	int32 TicksLeft = 0;
+	int32 Quiet = 1000;
+};

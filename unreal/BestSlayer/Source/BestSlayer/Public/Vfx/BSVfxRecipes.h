@@ -57,9 +57,11 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void FantassinPlungeDive(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir);
 	BESTSLAYER_API void FantassinPlungeLand(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Tip, float RadiusCm);
 	/** Battement de l'Estoc chargé, à la garde : Ratio = charge (0 à 1) ; bFull = elle vient de se remplir. */
-	BESTSLAYER_API void FantassinCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float Ratio, bool bFull);
+	BESTSLAYER_API void FantassinCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Guard, const FVector& Tip, float Ratio, bool bFull);
+	/** Charge tenue, à appeler à chaque image : l'énergie remonte la lame de la garde à la pointe. Ratio < 0 : pas encore prête. */
+	BESTSLAYER_API void FantassinChargeHeld(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Guard, const FVector& Tip, float Ratio, float TimeS);
 	/** L'Estoc chargé peut partir. */
-	BESTSLAYER_API void FantassinChargeReady(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir);
+	BESTSLAYER_API void FantassinChargeReady(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Guard, const FVector& Tip);
 	BESTSLAYER_API void FantassinRising(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm, bool bFinisher);
 	/** Lame boomerang : départ (At = main), demi-tour, rattrapage (bCut = Tranche de retour prête). */
 	BESTSLAYER_API void FantassinBladeThrow(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir);
@@ -100,7 +102,7 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void FantassinMarks(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& HeadTop, const FVector& Camera, int32 Marks, int32 MaxMarks, int32 BurstAt, float HalfScreenPerCm);
 	/** Tempête dévorante : lames qui se lèvent autour du héros (une image, K = part de la préparation), puis départ. */
 	BESTSLAYER_API void FantassinStormGather(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, int32 Count, float K);
-	BESTSLAYER_API void FantassinStormRelease(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, int32 Count);
+	BESTSLAYER_API void FantassinStormRelease(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Floor, int32 Count);
 
 	// --- Sévère (`severe_fx.gd`) ---
 
@@ -117,7 +119,7 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void SevereBoltHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet);
 	BESTSLAYER_API void SevereHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, bool bFinisher);
 	/** Éventail : lame et langues à la taille ; l'éclat du départ est dans la main (SevereChargeLaunch). */
-	BESTSLAYER_API void SevereFan(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Origin, const FVector& Dir, float Ratio, int32 Count);
+	BESTSLAYER_API void SevereFan(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, const FVector& Origin, const FVector& Dir, float SpreadDeg, float Ratio, int32 Count);
 	/** Main qui charge l'Éventail, depuis les pieds et le regard. */
 	BESTSLAYER_API FVector SevereChargeHand(const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Facing);
 	/** Battement de la charge (toutes les beat_ticks images) : de plus en plus de braises. Ratio : -1 avant le seuil, 0 à 1 ensuite. */
@@ -134,6 +136,9 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void SevereChargeCancel(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand);
 	/** Marque des flammes de la couronne : FBSVfxSim::EndOmen(SevereCrownMark) les éteint si l'ultime est annulé. */
 	inline constexpr int32 SevereCrownMark = 5001;
+	/** Même usage en fin de partie : zone annoncée (bûcher, sort aérien) et front de la Couronne. */
+	inline constexpr int32 SevereOmenMark = 5002;
+	inline constexpr int32 SevereWaveMark = 5003;
 	BESTSLAYER_API void SevereCrown(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Facing, float Seconds);
 	/** Sortie de l'ultime : croissants de feu, puis front de flammes qui avance jusqu'à ReachCm (WaveS secondes). */
 	BESTSLAYER_API void SevereWave(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Ground, const FVector& Dir, float ReachCm, float HalfAngleDeg, float WaveS, bool bEcho);
@@ -217,6 +222,9 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void ItemHeldCharges(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float PhaseS, int32 Count, const FLinearColor& Color);
 	/** Riposte du Second souffle : flammes d'or dans le dos. */
 	BESTSLAYER_API void ItemHeldRiposte(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float PhaseS, const FLinearColor& Color);
+
+	/** Temps fort d'une arrivée, d'une mort ou d'une relève (slam, embers, rift, echo, rise, fall, dust) ; bFull faux : allié, version allégée. */
+	BESTSLAYER_API void HeroStage(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Kind, const FVector& Feet, const FVector& Dir, const FLinearColor& Color, bool bFull);
 
 	/** Traîne qui suit le corps pendant un déplacement rapide (dash, bélier, comète). */
 	BESTSLAYER_API void BodyTrail(FBSVfxSim& Sim, const FBSVfxRamp& Ramp, int32 Key, const FVector& Chest, float RadiusM, float LifeS, float Energy);

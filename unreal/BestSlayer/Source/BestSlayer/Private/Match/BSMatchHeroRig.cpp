@@ -23,6 +23,8 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Control/BSHeroEntranceComponent.h"
+#include "Hero/Control/BSHeroLensComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Items/BSHeroItemsComponent.h"
@@ -220,9 +222,28 @@ void UBSMatchHeroRig::SetAim(float YawDeg, float PitchDeg)
 	}
 }
 
+void UBSMatchHeroRig::SetAimAssist(bool bOn)
+{
+	WithKit([bOn](auto& K) { K.bMeleeAimAssist = bOn; });
+}
+
 void UBSMatchHeroRig::AbandonCharge()
 {
 	WithKit([](auto& K) { K.AbandonCharge(); });
+}
+
+void UBSMatchHeroRig::ReleaseAttack(const AActor* Actor)
+{
+	if (UBSMatchHeroRig* Rig = Of(Actor))
+	{
+		Rig->AbandonCharge();
+		Rig->SetAttackHeld(false);
+	}
+	else if (UBSHeroCombatComponent* Combat = Actor ? Actor->FindComponentByClass<UBSHeroCombatComponent>() : nullptr)
+	{
+		Combat->AbandonCharge();
+		Combat->SetAttackHeld(false);
+	}
 }
 
 void UBSMatchHeroRig::SetInputLocked(bool bLocked)
@@ -297,6 +318,39 @@ float UBSMatchHeroRig::GetUltimate() const
 	if (const UBSBrecheComponent* B = Breche.Get()) { return B->GetUltimateRatio(); }
 	if (const UBSHeroCombatComponent* F = Fantassin.Get()) { return F->GetUltimateRatio(); }
 	return -1.f;
+}
+
+bool UBSMatchHeroRig::GetSkillAgain(FString& OutWord, float& OutSeconds, float& OutShare) const
+{
+	if (const UBSDemain9KitComponent* D = Demain9.Get(); D && D->HasSkillRecast())
+	{
+		OutWord = TEXT("Retour");
+		OutShare = FMath::Max(D->GetKit().AnchorRatio(), 0.f);
+		OutSeconds = D->GetKit().RecastSeconds();
+		return true;
+	}
+	if (const UBSBrecheComponent* B = Breche.Get(); B && B->IsGuarding())
+	{
+		OutWord = TEXT("Lancer les remparts");
+		OutSeconds = B->GetKit().GuardLeftSeconds();
+		OutShare = FMath::Clamp(OutSeconds / FMath::Max(B->GetKit().GetConfig().GuardTime, 0.01f), 0.f, 1.f);
+		return true;
+	}
+	return false;
+}
+
+bool UBSMatchHeroRig::GetCrescents(int32& OutTotal, int32& OutReady, int32& OutNext) const
+{
+	const UBSSevereKitComponent* S = Severe.Get();
+	if (!S)
+	{
+		return false;
+	}
+	const FBSSevereCrescents& Moons = S->GetKit().GetCrescents();
+	OutTotal = Moons.Count();
+	OutReady = Moons.ReadyCount();
+	OutNext = Moons.NextStep();
+	return true;
 }
 
 float UBSMatchHeroRig::GetReachM() const
@@ -596,6 +650,8 @@ void UBSMatchHeroRig::Respawn(const FVector& Location, float InvulnerabilityS, f
 		}
 	}
 	LastHealth = -1.f;
+	// Dans la même image : sinon le corps se montre debout un instant avant sa mise en scène
+	if (UBSHeroEntranceComponent* Show = Hero->FindComponentByClass<UBSHeroEntranceComponent>()) { Show->SyncLife(); }
 }
 
 void UBSMatchHeroRig::SeatFantassinStats()
@@ -826,7 +882,8 @@ void UBSMatchHeroRig::StartEndShot(AActor* Focus)
 void UBSMatchHeroRig::TickDownShot(float Dt)
 {
 	// Héros à terre : la caméra recule et plonge sur lui, le temps du compte à rebours
-	const bool bDown = IsDead() && !bEndShot && !bCalm;
+	const UBSHeroLensComponent* Lens = Body.IsValid() ? Body->FindComponentByClass<UBSHeroLensComponent>() : nullptr;
+	const bool bDown = IsDead() && !bEndShot && !bCalm && !(Lens && Lens->IsShotActive()); // un plan de mort tient déjà l'image
 	DownS = bDown ? DownS + Dt : 0.f;
 	AController* C = bDown && Body.IsValid() ? Body->GetController() : nullptr;
 	if (C && DownS < MatchDownShotS)

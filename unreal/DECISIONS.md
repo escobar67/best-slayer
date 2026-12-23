@@ -12,7 +12,7 @@ Juan David peut renverser n'importe quelle ligne : on barre l'ancienne et on ajo
 
 ## 1. À appliquer dans le code
 
-D-01, D-02, D-03, D-05 et D-07 sont codés (2026-12-22, PR 494), testés au cloud, **jamais compilés par MSVC ni vus en jeu**. Restent D-04 et D-06.
+D-01, D-02, D-03, D-05 et D-07 sont codés (2026-12-22, PR 494), testés au cloud, **jamais compilés par MSVC ni vus en jeu**. D-06 est codé par le fil de l'interface (2026-12-23). Reste D-04.
 La colonne « Où » décrit le code d'avant correction.
 
 | N° | Correction | Où | Preuve attendue |
@@ -22,7 +22,7 @@ La colonne « Où » décrit le code d'avant correction.
 | D-03 | **Codé.** Les deux premiers croissants de Sévère touchent une cible droit devant : `CastControlLateral` 3,05 → 1,0 | `Public/Hero/Severe/BSSevereConfig.h:258` | Test : cible immobile dans l'axe, de 1 à 6,5 m, les deux croissants de base la touchent (2 sur 2) |
 | D-04 | Porter Fissureur, Soigneur et Volant, puis les remettre dans le tirage des vagues | `Enemies/`, puis `BSWaveWorld.cpp:122` (`SpawnableTypes`, `ClassFor`), versions Élite comprises | Tests du tirage comparés à Godot, puis chaque ennemi vu en jeu |
 | D-05 | **Codé.** Porter les contres adaptatifs du Contremaître, le seul boss qui en a | `BSBossBase.h:79` (noté « pas encore repris ») | Test : 12 esquives observées, une habitude au-dessus de 55 % change le poids de l'attaque-contre et le boss dit sa réplique |
-| D-06 | Allumer les « Niveaux en réserve » : touche `open_offer` (C, Souris 4, LB) et repère à l'écran | `BSProgressionSubsystem`, `BSMatchDirector.cpp:384, 389, 926, 930`, HUD, entrées | Un niveau gagné en plein combat n'ouvre rien sans la touche, y compris après la mort d'un premier boss |
+| D-06 | **Codé.** Allumer les « Niveaux en réserve » : touche `open_offer` (C, Souris 4, LB) et repère à l'écran | `BSProgressionSubsystem`, `BSMatchDirector.cpp:384, 389, 926, 930`, HUD, entrées | Un niveau gagné en plein combat n'ouvre rien sans la touche, y compris après la mort d'un premier boss |
 | D-07 | **Codé.** Demain-9 : gel et secousse sur le retour marqué, les appuis et les échos de l'ultime | `Hero/Demain9/` | Coups visibles et lisibles depuis la caméra de jeu, gel plafonné à 160 ms par seconde |
 
 D-04 : fil « Porter les élites et vagues ». D-06 : fil de l'interface.
@@ -116,6 +116,14 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-22. Caméra : elle ne se fige pas pendant l'arrêt sur image.** Choix du 04/12, plus récent que l'ADR-0005.
 - **D-28. Croissants de Sévère : 8 au plus (2 de base et 6 en bonus), comme Godot aujourd'hui. Exception provisoire à J-06.** Le choix du 12/11 disait « sans limite ». Le plafond date du 22/11, avec les freins de puissance du GDD Multijoueur PVE (Q1, option A), qui ne nomme pas les croissants. À confirmer par Juan David à son retour. Pour l'enlever : `stats.json:188`, `forge.json:106` et `BSHeroCommonTest.cpp:247` ; les deux JSON changent aussi Godot.
 
+### Interface de partie (fil « Porter le reste de l'interface vers Unreal », 2026-12-23)
+
+- **D-29. Réserve d'offres : tout s'ouvre d'affilée.** C, Souris 4 ou LB ouvre la première offre, les suivantes s'enchaînent. La mort du héros l'ouvre aussi. Le pilote automatique n'a pas de touche : ses cartes s'ouvrent seules.
+- **D-30. Relance : R au clavier, Y à la manette. Fiche du héros : Tab ou Vue, tenue.**
+- **D-31. Une carte montre le gain réel, une seule fois.** Quand chaque bonus chiffré du texte a sa ligne « avant → après », les phrases qui ne font que l'annoncer se taisent : « +30 % » à côté d'un gain réel de 27 % avait l'air faux. Un effet spécial garde toujours son texte.
+- **D-32. En combat, la rangée d'objets portés s'efface.** Elle revient 4 s à chaque gain et reste affichée au calme. La fiche montre tout, à tout moment. Godot l'affiche en permanence.
+- **D-33. Vie des héros et des coéquipiers : vert au-dessus de 60 %, ivoire au milieu, rouge sous 30 %** (seuils de `hud.json`), sur le HUD, la pause et la fiche.
+
 ### Partie, son et PvP
 
 - **D-23. Équilibrage : aucune valeur ne change sans vraie partie.** Le pilote automatique gagne en étant remis en vie 31 à 37 fois, donc ses victoires ne prouvent rien. Les PV ennemis ne baissent pas : Juan David trouve le jeu trop facile.
@@ -153,3 +161,18 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 
 Écrire au fil « Trancher le game design de la version Unreal » : ce que fait Godot (fichier et fonction), ce que dit le GDD, ce qui bloque.
 En attendant la réponse, coder le comportement de Godot. Pas de carte de décision à Juan David pour une question de règle.
+
+## 5. Reste du héros (caméra, visée, commandes, mises en scène)
+
+Tranché le 2026-12-23 par le fil « Finir le héros vers Unreal ». Code dans `Hero/Control/`.
+
+- **H-01. Un ennemi collé se vise aussi.** Godot repasse sur l'axe de la caméra sous 2 m : la frappe part alors à côté d'un ennemi au contact. Unreal vise le milieu du corps touché jusqu'à 0,5 m ; la limite de 2 m ne vaut plus que pour le décor.
+- **H-02. Le rayon de visée part à la hauteur du héros**, pas de l'objectif : un ennemi entre la caméra et son dos ne retourne plus la visée. Un corps qui recouvre déjà ce départ (ennemi collé sur le côté) est ignoré, comme dans Godot : sinon la visée partirait de travers. Un allié, un mort ou une orbe ennemie ne la dévie pas ; les œufs et les cubes des boss se visent, comme dans Godot.
+- **H-03. Aimant de mêlée : celui des kits, réservé à la frappe.** Il n'est pas ajouté à la visée générale : une compétence lancée après un coup part vers le viseur.
+- **H-04. L'arrivée se passe avec l'attaque ou le dash**, comme Godot. Un appui trop tôt est oublié : le clic du menu ne passe pas l'arrivée.
+- **H-05. Après une mort, le joueur retrouve la hauteur de son regard**, en douceur, sans jamais lutter contre sa souris ; la direction, elle, reste celle choisie par la partie (vers le boss ou le centre). Le plan de mort du volant laissait la caméra plongeante.
+- **H-06. Poses calculées en direct**, pas de clip cuit : mêmes données, et le fondu part toujours de la pose affichée.
+- **H-07. Cape du Fantassin : simulation prête, endormie.** Le modèle en jeu n'a pas d'os de cape, dans Godot non plus. Seul le bras tenu sous la cape agit.
+- **H-08. Bots : le motif de Godot, sans rien de plus.** C'est un outil d'essai ; l'équilibrage ne s'y mesure pas.
+- **H-09. Coup de lentille de l'ultime (`screen_punch`)** : pas dans ce lot, il revient au fil des effets AAA avec les autres effets d'écran.
+- **H-10. Touche gardée enfoncée pendant un menu (H39)** : elle ne compte plus à la reprise, il faut la relâcher puis la presser. Vaut pour toutes les actions du héros.

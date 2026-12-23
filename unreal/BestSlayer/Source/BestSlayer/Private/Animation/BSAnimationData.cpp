@@ -296,6 +296,8 @@ bool BSAnimationData::LoadRoster(const FBSRosterClipTable& Table, const FString&
 		}
 	}
 	Out.RunSpeedRefMS = Table.RunSpeedRefMS;
+	Out.ReleaseLeadS = Table.ReleaseLeadS;
+	Out.ReleaseBlendS = Table.ReleaseBlendS;
 
 	const TSharedPtr<FJsonObject> Hero = FBSGameDataLoader::ReadJsonFile(DataDir / TEXT("heroes") / (HeroId.ToString() + TEXT(".json")), OutErrors);
 	const auto ReadHold = [&Out](const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, EBSRosterAnim Anim)

@@ -7,7 +7,8 @@
 class ABSEnemyProjectile;
 
 /**
- * Les quatre types ne font qu'appliquer leur cerveau (BSEnemyBrains.h, logique pure testée dans le cloud).
+ * Les quatre types de base (les trois autres : BSEnemySpecials.h) ne font qu'appliquer leur cerveau (BSEnemyBrains.h, logique pure testée dans le cloud).
+ * Fissureur, Soigneur et Volant : BSEnemySpecials.h.
  */
 
 /**
@@ -52,6 +53,8 @@ public:
 	/** Portée réelle du coup (cm) : celle du cône touché et du télégraphe affiché. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Tank") float SlamReachCm() const { return Brain.T.SlamReach(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Tank") float GetSlamHalfAngleDeg() const { return Brain.T.SlamHalfAngle; }
+	/** Avancement du coup annoncé : 0 à 1 pendant la préparation (le cône se remplit), 1 quand il tombe, 0 sinon. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Tank") float GetSlamProgress() const;
 	/** Bouclier baissé (récupération) : dos et face exposés. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Tank") bool IsShieldLowered() const { return Phase == EBSEnemyPhase::Recover; }
 
@@ -65,8 +68,12 @@ protected:
 	virtual FVector Think(float Dt) override { return RunBrain(Brain, Dt); }
 	virtual void PerformAction(const FBSEnemyIntent& Intent) override;
 	virtual float IncomingMultiplier(const FVector& From, bool bArea) const override;
+	virtual void OnIntent(const FBSEnemyIntent& Intent) override;
+	virtual void OnPhaseEntered(EBSEnemyPhase NewPhase) override;
+	virtual void DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const override;
 
 	FBSTankBrain Brain;
+	bool bConeShown = false;
 };
 
 /**

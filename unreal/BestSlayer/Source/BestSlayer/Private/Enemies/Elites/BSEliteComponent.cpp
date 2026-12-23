@@ -133,6 +133,14 @@ void UBSEliteComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	}
 }
 
+void UBSEliteComponent::SetLabelShown(bool bShown)
+{
+	if (LabelComponent)
+	{
+		LabelComponent->SetVisibility(bShown);
+	}
+}
+
 FLinearColor UBSEliteComponent::GetAffixColor() const
 {
 	// enemy_base.gd > _affix_color (sRGB) : la couleur du premier affixe
