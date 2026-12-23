@@ -12,6 +12,7 @@ class IBSTrainingOverlay;
 class UBSMenuTextures;
 class UBSMenuWidget;
 class UBSTrainingWidget;
+class UInputMappingContext;
 
 /** Ce que le jeu devient sous un écran ouvert. */
 enum class EBSTrainingHold : uint8
@@ -48,6 +49,8 @@ public:
 	bool IsScreenOpen() const { return Screen.IsValid(); }
 	/** Le héros n'est pas aux commandes : écran, pause, cartes de niveau ou options. */
 	bool IsBusy() const;
+	/** Quitte le mode vers l'accueil. */
+	void GoHome();
 	/** Son d'interface (audio_cues.json). */
 	void PlaySound(EBSMenuSound Sound) const;
 
@@ -61,6 +64,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Textures;
 	UPROPERTY(Transient) TObjectPtr<UBSTrainingWidget> ViewWidget;
 	UPROPERTY(Transient) TObjectPtr<UBSMenuWidget> ScreenWidget;
+	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> FrenchKeys;
 	TWeakObjectPtr<ABSTrainingStage> Stage;
 	TSharedPtr<FBSMenuScreen> Screen;
 	EBSTrainingHold Hold = EBSTrainingHold::Hero;
@@ -68,11 +72,17 @@ private:
 	bool bPauseScreen = false;
 	/** Les options du jeu sont ouvertes par-dessus la pause. */
 	bool bOptions = false;
+	/** Un panneau s'est effacé devant les cartes de niveau : souris et clavier à rendre au jeu ensuite. */
+	bool bYielded = false;
 	/** La dernière touche d'ouverture venait de la manette. */
 	bool bOpenedByPad = false;
 	/** Périphérique pour lequel l'écran est construit. */
 	bool bScreenPad = false;
 
+	/** Z et Q en plus de W et A : marche aussi quand Unreal suit la lettre (AZERTY), et lit la disposition affichée. */
+	void MapFrenchKeys();
+	/** Les cartes de niveau s'ouvrent sous un panneau : il se retire sans leur reprendre la souris. */
+	void WatchOffers();
 	void OpenPause();
 	void OnPauseEvent(const FString& Id);
 	/** Donne la souris et le clavier à l'écran ouvert. */

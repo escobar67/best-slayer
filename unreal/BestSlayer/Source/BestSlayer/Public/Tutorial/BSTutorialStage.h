@@ -13,6 +13,7 @@ class ABSMatchMarker;
 class ABSMenuHubActor;
 class ABSMenuHubDummy;
 class UDecalComponent;
+class USpotLightComponent;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class USceneComponent;
@@ -64,6 +65,8 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Tutoriel") TObjectPtr<USceneComponent> Base;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Tutoriel") TObjectPtr<UDecalComponent> Zone;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ZoneInk;
+	/** Sans la matière des zones : une nappe de lumière rouge à la taille de la zone. */
+	UPROPERTY(Transient) TObjectPtr<USpotLightComponent> ZoneLight;
 	TWeakObjectPtr<ABSMenuHubActor> Hub;
 
 	FBSTutorialConfig Config;
@@ -87,6 +90,8 @@ private:
 	/** Panneau de la Faille ouvert : l'étape se valide à sa fermeture, pour que la réussite se voie. */
 	bool bRiftPanel = false;
 	bool bCardTaken = false;
+	/** L'écran de fin a été montré. */
+	bool bEndShown = false;
 	/** Rouge de la zone, tel que ce joueur le voit. */
 	FBSMenuColor ZoneTint = FBSMenuColor::Hex(0xE0331F);
 

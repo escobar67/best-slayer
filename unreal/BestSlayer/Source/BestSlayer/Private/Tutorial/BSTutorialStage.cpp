@@ -8,6 +8,7 @@
 #include "Components/DecalComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/World.h"
@@ -159,6 +160,22 @@ bool ABSTutorialStage::Begin(ABSTrainingController& InPlayer)
 		Zone->SetDecalMaterial(ZoneInk);
 	}
 	const float RadiusCm = Config.ZoneRadius * 100.f;
+	if (ZoneInk == nullptr)
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Tutoriel : matériau des zones %s absent (unreal/tools/setup_play_materials.py), zone montrée par une lumière"), *InkPath);
+		constexpr float HighCm = 400.f;
+		ZoneLight = NewObject<USpotLightComponent>(this);
+		ZoneLight->SetupAttachment(Base);
+		ZoneLight->SetMobility(EComponentMobility::Movable);
+		ZoneLight->SetIntensityUnits(ELightUnits::Candelas);
+		ZoneLight->SetAttenuationRadius(HighCm * 1.6f);
+		const float Edge = FMath::RadiansToDegrees(FMath::Atan2(RadiusCm, HighCm));
+		ZoneLight->SetInnerConeAngle(Edge * 0.94f);
+		ZoneLight->SetOuterConeAngle(Edge);
+		ZoneLight->SetCastShadows(false);
+		ZoneLight->SetVisibility(false);
+		ZoneLight->RegisterComponent();
+	}
 	Zone->DecalSize = FVector(FBSPresentationData::Get().DecalDepthM * 50.f, RadiusCm, RadiusCm);
 	Zone->MarkRenderStateDirty();
 
@@ -458,6 +475,13 @@ void ABSTutorialStage::StepDrill(float Dt)
 	default: break;
 	}
 	Zone->SetVisibility(Drill.IsWinding());
+	if (ZoneLight != nullptr)
+	{
+		ZoneLight->SetVisibility(Drill.IsWinding());
+		ZoneLight->SetWorldLocationAndRotation(DrillFeet + FVector(0.0, 0.0, 400.0), FRotator(-90.f, 0.f, 0.f));
+		ZoneLight->SetLightColor(BSTutorialStageDetail::Srgb(ZoneTint), false);
+		ZoneLight->SetIntensity(BSTutorialStageDetail::CdPerEnergy * (4.f + 10.f * Drill.Ratio()));
+	}
 	if (ZoneInk != nullptr && Drill.IsWinding())
 	{
 		ZoneInk->SetScalarParameterValue(TEXT("Progress"), Drill.Ratio());
@@ -667,6 +691,14 @@ void ABSTutorialStage::OnScreenEvent(const FBSMenuEvent& Event)
 		}
 		bCardTaken = true; // l'envol se voit tout de suite, l'étape se valide panneau fermé
 	}
+	else if (Event.Id == TEXT("home"))
+	{
+		PC->GoHome();
+	}
+	else if (Event.Id == TEXT("wardrobe"))
+	{
+		PC->ShowScreen(MakeShared<FBSTutorialWardrobe>(PC->GetCatalog(), Overlay->Hero.Id), EBSTrainingHold::Hero);
+	}
 	else if (Event.Id == TEXT("hero"))
 	{
 		UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)), true, ABSTutorialGameMode::Address(Event.Arg));
@@ -726,6 +758,12 @@ void ABSTutorialStage::Tick(float DeltaSeconds)
 	StepDrill(Dt);
 	TickDecor(Dt);
 	ReadScreen();
+	ABSTrainingController* PC = Player.Get();
+	if (!bEndShown && PC != nullptr && !PC->IsBusy() && Overlay->IsBannerOver())
+	{
+		bEndShown = true;
+		PC->ShowScreen(MakeShared<FBSTutorialEnd>(PC->GetCatalog(), Model, Overlay->Hero.Id, ZoneTint), EBSTrainingHold::Hero);
+	}
 }
 
 // --- Mode de jeu ---------------------------------------------------------------------------------------------------

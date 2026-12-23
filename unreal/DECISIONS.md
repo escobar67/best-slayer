@@ -153,6 +153,9 @@ Décidé par le fil « Porter le tutoriel et l'entraînement » (2026-12-23), co
 - **T-18. L'étape de la Faille se valide à la fermeture de son panneau.** Dans Godot, « Entraînement réussi ! » s'affiche derrière le texte et passe inaperçu.
 - **T-19. À terre, le héros revient dos au boss, à 9 m au moins.**
 - **T-20. Taille et opacité du HUD suivent les options**, mais l'opacité n'efface pas les alertes (coup reçu, reproche de la zone rouge, réussite).
-- **T-21. Quelques textes restent dans le code** (« À terre… », « Terrain vidé », sous-titre du vestiaire, « Mannequin ») : `assets/i18n/fr.po` est hors du périmètre de ce fil. À y ajouter quand Unreal chargera une autre langue.
+- **T-21. Quelques textes restent dans le code** (« À terre… », « Terrain vidé », sous-titre du vestiaire, « Mannequin », « Autre héros », « Rester ici ») : `assets/i18n/fr.po` est hors du périmètre de ce fil. À y ajouter quand Unreal chargera une autre langue.
 - **T-22. Ce qui est caché attend.** La réussite d'une carte ou d'une Faille se valide quand son panneau est fermé ; un niveau demandé à terre est donné à la relance ; le HUD s'efface pendant l'entrée du boss, sauf panneau ouvert.
 - **T-23. Le rouge de danger est celui des options de couleurs** partout (zone, cran, bandeau « TOUCHÉ », vie basse, barre du boss).
+- **T-24. Le tutoriel a un écran de fin** (absent de Godot) : portrait, actions apprises, « Retour à l'accueil », « Autre héros », « Rester ici ». Il vient après la bannière et n'écoute pas la première demi-seconde.
+- **T-25. Z et Q marchent en plus de W et A** dans ces deux modes, et les consignes montrent les lettres du clavier réel : Unreal suit la lettre, pas la place de la touche. La partie normale (`ABSMatchPlayerController`) reste à corriger.
+- **T-26. Les cartes de niveau passent avant le panneau d'Entraînement**, qui se retire. Sans la matière des zones, la zone rouge du tutoriel est montrée par une lumière et le journal le dit.

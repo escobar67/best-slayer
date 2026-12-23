@@ -12,6 +12,8 @@ namespace BSTutorialModelDetail
 		const TCHAR* Board;
 		const TCHAR* Pad;
 	};
+	static bool bAzerty = true;
+
 	/** Mêmes touches qu'ABSMatchPlayerController::BuildInput (clavier AZERTY). */
 	static const FKeyRow Keys[] = {
 		{TEXT("move_forward"), TEXT("Z"), TEXT("Stick G")},
@@ -205,13 +207,21 @@ bool BSTutorial::Dodged(const FVector2D& Center, const FVector2D& Hero, float Ra
 	return Dx * Dx + Dy * Dy > static_cast<double>(RadiusM) * static_cast<double>(RadiusM);
 }
 
+void BSTutorial::SetAzerty(bool bOn) { BSTutorialModelDetail::bAzerty = bOn; }
+
 FString BSTutorial::KeyName(const FString& Action, bool bPad)
 {
 	for (const BSTutorialModelDetail::FKeyRow& Row : BSTutorialModelDetail::Keys)
 	{
 		if (Action == FString(Row.Action))
 		{
-			return FString(bPad ? Row.Pad : Row.Board);
+			const FString Board(Row.Board);
+			if (!bPad && !BSTutorialModelDetail::bAzerty)
+			{
+				if (Board == FString(TEXT("Z"))) { return FString(TEXT("W")); }
+				if (Board == FString(TEXT("Q"))) { return FString(TEXT("A")); }
+			}
+			return bPad ? FString(Row.Pad) : Board;
 		}
 	}
 	return FString();

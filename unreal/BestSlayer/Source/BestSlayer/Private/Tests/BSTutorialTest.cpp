@@ -232,6 +232,10 @@ BS_TEST(FBSTutorialKeysTest, "BestSlayer.Tutorial.Touches")
 	const TArray<FString> Board = BSTutorial::KeyNames(Walk, false);
 	BS_EQ("quatre touches au clavier", Board.Num(), 4);
 	BS_TRUE("ZQSD", Board[0] == FString(TEXT("Z")) && Board[1] == FString(TEXT("Q")));
+	BSTutorial::SetAzerty(false);
+	const TArray<FString> Qwerty = BSTutorial::KeyNames(Walk, false);
+	BSTutorial::SetAzerty(true);
+	BS_TRUE("WASD sur un clavier américain", Qwerty.Num() == 4 && Qwerty[0] == FString(TEXT("W")) && Qwerty[1] == FString(TEXT("A")));
 	BS_EQ("un seul stick à la manette", BSTutorial::KeyNames(Walk, true).Num(), 1);
 	BS_TRUE("action inconnue : rien", BSTutorial::KeyName(TEXT("voler"), false).IsEmpty());
 	BS_EQ("un coup simple", BSTutorial::EventsOfHit(TEXT("attack_1")).Num(), 1);
@@ -314,12 +318,30 @@ BS_TEST(FBSTutorialOverlayTest, "BestSlayer.Tutorial.Affichage")
 			O.Paint(R);
 			BS_TRUE("bannière de fin", R.HasText(Catalog().T(TEXT("tuto.done"))));
 			BS_TRUE("fin lisible", OverlayFlaws(O, FString(TEXT("hub_tuto_fin")) + Tail, Size.W).IsEmpty());
+			BS_FALSE("la bannière d'abord", O.IsBannerOver());
+			O.Tick(FBSTutorialOverlay::BannerS);
+			BS_TRUE("puis l'écran de fin", O.IsBannerOver());
+			FBSTutorialEnd End(Catalog(), M, TEXT("severe"), BSMenuTint::Red);
+			End.Env.bPad = bPad;
+			End.Resize(Size.W);
+			Wait(End, 0.2f);
+			End.Input(EBSMenuInput::Accept);
+			BS_EQ("un clic de combat ne choisit rien", End.Events.Num(), 0);
+			Wait(End, 1.5f);
+			BS_TRUE("écran de fin lisible", PaintFlaws(End, FString(TEXT("hub_tuto_termine")) + Tail, Size.W).IsEmpty());
+			End.Input(EBSMenuInput::Accept);
+			BS_TRUE("retour à l'accueil d'abord", End.HasEvent(TEXT("home")));
+			End.Input(EBSMenuInput::Right);
+			End.Input(EBSMenuInput::Accept);
+			BS_TRUE("puis un autre héros", End.HasEvent(TEXT("wardrobe")));
+			End.Input(EBSMenuInput::Back);
+			BS_TRUE("ou rester", End.HasEvent(TEXT("close")));
 			O.Scale = 1.3f;
 			O.Opacity = 0.4f;
 			BS_TRUE("HUD agrandi et pâle lisible", OverlayFlaws(O, FString(TEXT("hub_tuto_grand")) + Tail, Size.W).IsEmpty());
 		}
 	}
-	// Le Fantassin n'a ni compétence ni ultime : ni touches ni cases
+	// Un héros sans compétence ni ultime : ni touches ni cases
 	FBSTutorialModel M;
 	FBSTutorialOverlay O(Catalog(), Shipped(), M);
 	O.Hero = Fighter(TEXT("fantassin"));

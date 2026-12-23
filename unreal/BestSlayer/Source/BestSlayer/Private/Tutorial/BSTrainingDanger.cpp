@@ -117,14 +117,16 @@ void FBSTrainingDanger::PaintOver(IBSMenuCanvas& C, const FBSMenuEnv& Env, float
 		const bool bWindup = T.Kind == FBSTrainingThreat::EKind::Windup;
 		const float Near = FMath::Clamp(1.f - T.DistM / FarM, 0.25f, 1.f);
 		const float A = bNow ? FMath::Max(Near, 0.75f) : FMath::Max(0.85f * Near, 0.7f);
-		const float Reach = FMath::Min(Room * 0.36f / FMath::Max(FMath::Abs(T.Way.X), 0.001f), H * 0.25f / FMath::Max(FMath::Abs(T.Way.Y), 0.001f));
+		const float Reach = FMath::Min(Room * 0.36f / FMath::Max(FMath::Abs(T.Way.X), 0.001f), H * 0.33f / FMath::Max(FMath::Abs(T.Way.Y), 0.001f));
 		const FBSMenuPoint At{Mid.X + T.Way.X * Reach, Mid.Y + T.Way.Y * Reach};
 		const float Beat = bWindup && !Env.bReduceMotion ? 1.f + 0.18f * FMath::Abs(FMath::Sin(Clock * 9.f)) : 1.f;
 		const float Px = (T.Kind == FBSTrainingThreat::EKind::Boss ? 58.f : (bNow ? 46.f : 40.f)) * Beat * Zoom;
 		const FBSMenuColor Tint = T.bRanged || T.Kind == FBSTrainingThreat::EKind::Shot ? Shot : Melee;
+		// Éclaircie : lisible même sur la zone rouge ou le métal en fusion
+		const FBSMenuColor Bright{0.72f * Tint.R + 0.28f, 0.72f * Tint.G + 0.28f, 0.72f * Tint.B + 0.28f, A};
 		const FBSMenuRect Seat{At.X - Px * 0.36f, At.Y - Px * 0.36f, Px * 0.72f, Px * 0.72f};
 		C.Glow(Seat, Px * 0.5f, InkGround.WithA(0.75f * A));
-		C.Text(At.X, At.Y + Px * 0.34f, FString(Arrow(T.Way)), BSMenuDraw::Strong(Px, Tint.WithA(A)).Aligned(EBSMenuAlign::Center));
+		C.Text(At.X, At.Y + Px * 0.34f, FString(Arrow(T.Way)), BSMenuDraw::Strong(Px, Bright).Aligned(EBSMenuAlign::Center));
 		if (bWindup)
 		{
 			// Coup imminent : barre blanche sous la flèche, lisible sans la couleur

@@ -445,6 +445,80 @@ void FBSTutorialInfo::OnPaint(IBSMenuCanvas& C) const
 	DrawItems(C);
 }
 
+// ------------------------------------------------------------------------------------------- Fin de la leçon
+
+FBSMenuRect FBSTutorialEnd::Frame() const
+{
+	const float W = FMath::Min(1120.f, Width - 96.f);
+	return FBSMenuRect{(Width - W) * 0.5f, 270.f, W, 540.f};
+}
+
+void FBSTutorialEnd::Rebuild()
+{
+	const FBSMenuRect R = Frame();
+	const auto Button = [this](const TCHAR* Id, const FString& Label, float X, float W, float Y)
+	{
+		FBSMenuItem It;
+		It.Id = Id;
+		It.Label = Label;
+		It.Kind = EBSMenuItemKind::Button;
+		It.Rect = {X, Y, W, 60.f};
+		return It;
+	};
+	const float Gap = 20.f;
+	const float W = (R.W - 112.f - 2.f * Gap) / 3.f;
+	const float X = R.X + 56.f;
+	const float Y = R.Bottom() - 108.f;
+	Page.Set({Button(TEXT("home"), Texts.Get(TEXT("pause.back_home")), X, W, Y), Button(TEXT("wardrobe"), FString(TEXT("Autre héros")), X + W + Gap, W, Y),
+		Button(TEXT("close"), FString(TEXT("Rester ici")), X + 2.f * (W + Gap), W, Y)}, TEXT("home"));
+}
+
+void FBSTutorialEnd::OnAccept(const FBSMenuItem& Item)
+{
+	if (Item.Id == TEXT("close"))
+	{
+		OnBack();
+		return;
+	}
+	Sound(EBSMenuSound::Accept);
+	Emit(Item.Id);
+}
+
+void FBSTutorialEnd::OnPaint(IBSMenuCanvas& C) const
+{
+	using namespace BSTutorialScreensDetail;
+	const float K = Enter(Env, Time);
+	const FBSMenuLayer Layer(C, K, 0.f, 14.f * (1.f - K));
+	const FBSMenuRect R = Frame();
+	BSTrainingDraw::Shell(C, R, K, Texts.Get(TEXT("tuto.done")), Gold);
+	const FBSMenuRect Face{R.X + 56.f, R.Y + 140.f, 250.f, 250.f};
+	float X = Face.X;
+	if (const FBSMenuHero* H = Catalog.Hero(Hero))
+	{
+		C.Box(Face, H->Ground);
+		C.Image(H->Art, Face, H->FaceUv, FBSMenuColor{});
+		C.Frame(Face, 1.f, Steel.WithA(0.35f));
+		C.Box({Face.X, Face.Bottom() - 4.f, Face.W, 4.f}, H->Color);
+		X = Face.Right() + 40.f;
+	}
+	// Les actions apprises, chacune avec le cran de sa leçon : ils s'allument l'un après l'autre
+	const TArray<FBSTutorialGoal>& Goals = Model.GetGoals();
+	const int32 Rows = FMath::Max((Goals.Num() + 1) / 2, 1);
+	const float ColW = (R.Right() - 56.f - X) * 0.5f;
+	for (int32 I = 0; I < Goals.Num(); ++I)
+	{
+		const EBSTutorialLesson Lesson = BSTutorial::LessonOf(Goals[I].Id);
+		const FBSMenuColor Tint = Lesson == EBSTutorialLesson::Danger ? DangerTint : BSTutorial::LessonColor(Lesson);
+		const float In = Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(Time, 0.15f + 0.06f * static_cast<float>(I), 0.25f);
+		const float Cx = X + ColW * static_cast<float>(I / Rows);
+		const float Y = Face.Y + 250.f / static_cast<float>(Rows) * static_cast<float>(I % Rows);
+		C.Box({Cx, Y + 10.f, 6.f, 30.f}, Tint.WithA(0.2f + 0.75f * In));
+		if (In > 0.f && In < 1.f) { C.Glow({Cx, Y + 10.f, 6.f, 30.f}, 14.f, Tint.WithA(0.7f * (1.f - In))); }
+		C.TextFit(Cx + 20.f, Y + 33.f, ColW - 36.f, Texts.Get(Goals[I].Label), BSMenuDraw::Body(22.f, Ink.WithA(0.35f + 0.65f * In)), 18.f);
+	}
+	DrawItems(C);
+}
+
 // ------------------------------------------------------------------------------------------- Autel des cartes
 
 void FBSTutorialCards::Rebuild()

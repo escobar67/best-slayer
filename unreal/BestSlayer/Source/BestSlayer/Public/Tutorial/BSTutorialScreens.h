@@ -42,6 +42,8 @@ public:
 	FBSTrainingDanger Danger;
 	/** Une technique du héros vient de se jouer (charge prête, percée touchée…) : elle est nommée un instant. */
 	void NoteCombo(const FString& Text) { Combo = Text; ComboAge = 0.f; }
+	/** Leçon finie et bannière effacée : l'écran de fin peut venir. */
+	bool IsBannerOver() const { return Model.IsComplete() && BannerAge >= BannerS; }
 	bool IsFlashing() const { return FlashAge < FBSTutorialModel::DoneFlashS && !FlashId.IsEmpty(); }
 	virtual void Paint(IBSMenuCanvas& C) const override;
 
@@ -85,6 +87,30 @@ private:
 	FString Hero;
 	FBSMenuRect Frame() const;
 	void PaintSign(IBSMenuCanvas& C, const FString& Line, const FBSMenuRect& R) const;
+};
+
+/** Fin de la leçon : rappel de ce qui est appris, puis où aller. Événements : « home », « wardrobe », « close » (rester). */
+class BESTSLAYER_API FBSTutorialEnd : public FBSMenuScreen
+{
+public:
+	/** Le joueur frappait peut-être encore : l'écran n'écoute qu'après ce délai (s). */
+	static constexpr float DeafS = 0.5f;
+	FBSTutorialEnd(const FBSMenuCatalog& InCatalog, const FBSTutorialModel& InModel, const FString& InHero, const FBSMenuColor& InDanger)
+		: FBSMenuScreen(InCatalog.Texts), Catalog(InCatalog), Model(InModel), Hero(InHero), DangerTint(InDanger) {}
+
+protected:
+	virtual void Rebuild() override;
+	virtual bool AcceptsInput() const override { return Time >= DeafS; }
+	virtual void OnAccept(const FBSMenuItem& Item) override;
+	virtual void OnBack() override { Sound(EBSMenuSound::Back); Emit(TEXT("close")); }
+	virtual void OnPaint(IBSMenuCanvas& C) const override;
+
+private:
+	const FBSMenuCatalog& Catalog;
+	const FBSTutorialModel& Model;
+	FString Hero;
+	FBSMenuColor DangerTint;
+	FBSMenuRect Frame() const;
 };
 
 /** Autel : trois vraies cartes, une seule à prendre, sans rien donner. Événements : « card » (Arg : objet), puis « close ». */

@@ -113,6 +113,8 @@ namespace BSTutorial
 	BESTSLAYER_API bool Dodged(const FVector2D& Center, const FVector2D& Hero, float RadiusM);
 	/** Touches d'une action (« move_left » → « Q », manette « LB ») ; vide si inconnue. */
 	BESTSLAYER_API FString KeyName(const FString& Action, bool bPad);
+	/** Clavier affiché : ZQSD (défaut) ou WASD. */
+	BESTSLAYER_API void SetAzerty(bool bOn);
 	/** Touches d'une liste d'actions, sans doublon : ZQSD tient en une pastille, le stick aussi. */
 	BESTSLAYER_API TArray<FString> KeyNames(const TArray<FString>& Actions, bool bPad);
 	BESTSLAYER_API EBSTutorialLesson LessonOf(const FString& GoalId);

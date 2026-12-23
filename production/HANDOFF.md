@@ -21,7 +21,7 @@
   `UBSMenuSubsystem::OnMenuEvent`, ouvrir `ABSTutorialGameMode::Address` et l'adresse de `ABSPracticeGameMode`, et demander
   l'accueil au retour (`bSkipHome`) ; (3) `UBSBossStage::RepairDoor()` public, appelé par `ABSPracticeStage::Summon`, sinon
   la porte reste défoncée au deuxième Contremaître ; (4) texte « Quitter » de la pause quand `bTraining` ; (5) vérifier
-  ZQSD et 1-2-3 sur un clavier AZERTY (`ABSMatchPlayerController`) ; (6) textes de T-21 dans `fr.po`.
+  ZQSD et 1-2-3 sur un clavier AZERTY dans la partie normale (`ABSMatchPlayerController` ; T-25, réglé ici pour ces deux modes) ; (6) textes de T-21 dans `fr.po`.
   **Attend le PC** : compilation, contraste de la zone rouge au sol, mort face à chaque boss, tutoriel avec les quatre héros.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh tutoriel` ; en jeu, `open
   L_Fonderie?game=/Script/BestSlayer.BSTutorialGameMode?BSHero=severe` et
