@@ -1,9 +1,15 @@
 #include "Match/BSMatchMarker.h"
+#include "Match/BSMatchBlocks.h"
 
 #include "BSMatchShapes.h"
+#include "Combat/BSEnemyHit.h"
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
+#include "GameFramework/Character.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Camera/PlayerCameraManager.h"
@@ -22,8 +28,8 @@ namespace
 		float Glow;
 	};
 
-	/** Fissures du coffre (cm, repère du marqueur) : trois segments en zigzag qui partent du joint du couvercle (z 57)
-	 *  et s'éteignent en descendant, deux en façade entre les arcades et les cornières, une sur chaque flanc. */
+	/** Fissures du coffre (cm, repère du marqueur) : segments en zigzag qui partent du joint du couvercle (z 57), larges
+	 *  au départ puis effilés et éteints en descendant ; chaque fissure a son propre tracé (pas de miroir). */
 	TArray<FBSRiftCrack> RiftCracks()
 	{
 		TArray<FBSRiftCrack> Cracks;
@@ -35,15 +41,21 @@ namespace
 			Crack.Rotation = Rotation;
 			Crack.Glow = Glow;
 		};
-		for (const float Side : {-1.f, 1.f})
-		{
-			Add(FVector(31.6f, 40.f * Side, 52), FVector(1, 1.2f, 10), FRotator(0, 0, 20 * Side), 10.f);
-			Add(FVector(31.6f, 39.5f * Side, 43.5f), FVector(1, 1, 9), FRotator(0, 0, -25 * Side), 6.f);
-			Add(FVector(31.6f, 41.f * Side, 36), FVector(1, 0.8f, 7), FRotator(0, 0, 15 * Side), 3.f);
-			Add(FVector(18.f, 48.8f * Side, 52), FVector(1.2f, 1, 10), FRotator(20, 0, 0), 10.f);
-			Add(FVector(17.5f, 48.8f * Side, 43.5f), FVector(1, 1, 9), FRotator(-25, 0, 0), 6.f);
-			Add(FVector(18.5f, 48.8f * Side, 36), FVector(0.8f, 1, 7), FRotator(15, 0, 0), 3.f);
-		}
+		// façade (x 31,6) : deux fissures différentes, larges au joint puis effilées, une avec une branche
+		Add(FVector(31.6f, 40.f, 52), FVector(1, 2.4f, 10), FRotator(0, 0, 20), 10.f);
+		Add(FVector(31.6f, 38.f, 43.5f), FVector(1, 1.4f, 9), FRotator(0, 0, -30), 6.f);
+		Add(FVector(31.6f, 40.5f, 36), FVector(1, 0.8f, 7), FRotator(0, 0, 10), 3.f);
+		Add(FVector(31.6f, 35.f, 46), FVector(1, 0.8f, 6), FRotator(0, 0, -60), 4.f);
+		Add(FVector(31.6f, -41.f, 53), FVector(1, 2.2f, 8), FRotator(0, 0, -15), 10.f);
+		Add(FVector(31.6f, -43.f, 46), FVector(1, 1.4f, 8), FRotator(0, 0, 25), 7.f);
+		Add(FVector(31.6f, -41.5f, 39), FVector(1, 1.f, 8), FRotator(0, 0, -20), 4.f);
+		Add(FVector(31.6f, -42.5f, 32.5f), FVector(1, 0.6f, 5), FRotator(0, 0, 30), 2.f);
+		// flancs (y ±48,8) : une fissure courte et une longue
+		Add(FVector(18.f, 48.8f, 52), FVector(2.4f, 1, 10), FRotator(20, 0, 0), 10.f);
+		Add(FVector(16.f, 48.8f, 44), FVector(1.2f, 1, 8), FRotator(-35, 0, 0), 5.f);
+		Add(FVector(-12.f, -48.8f, 53), FVector(2.2f, 1, 8), FRotator(-18, 0, 0), 9.f);
+		Add(FVector(-10.5f, -48.8f, 46), FVector(1.4f, 1, 8), FRotator(22, 0, 0), 6.f);
+		Add(FVector(-12.f, -48.8f, 39), FVector(0.8f, 1, 7), FRotator(-12, 0, 0), 3.f);
 		return Cracks;
 	}
 
@@ -131,7 +143,54 @@ bool ABSMatchMarker::PutModel()
 	Mesh->SetupAttachment(Base);
 	Mesh->SetRelativeRotation(FRotator(0.f, MatchModelYawDeg, 0.f));
 	Mesh->RegisterComponent();
+	const BSMatchBlocks::EModel Which = Kind == EBSMatchMark::Altar ? BSMatchBlocks::EModel::Altar
+		: Kind == EBSMatchMark::Merchant ? BSMatchBlocks::EModel::Merchant
+		: Kind == EBSMatchMark::Chest ? BSMatchBlocks::EModel::Chest : BSMatchBlocks::EModel::None;
+	for (const FBSMarkerBlock& Block : BSMatchBlocks::Of(Which))
+	{
+		// Héros seuls : pions bloqués, tout le reste ignoré (caméra, coups, projectiles) ; hors navigation
+		UBoxComponent* Box = NewObject<UBoxComponent>(this);
+		Box->SetMobility(EComponentMobility::Movable);
+		Box->SetCollisionObjectType(ECC_WorldDynamic);
+		Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Box->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Box->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+		Box->SetCanEverAffectNavigation(false);
+		Box->SetBoxExtent(Block.Extent);
+		Box->SetupAttachment(Base);
+		Box->SetRelativeLocation(Block.Center);
+		Box->RegisterComponent();
+		Blocks.Add(Box);
+	}
 	return true;
+}
+
+void ABSMatchMarker::LetEnemiesThrough(float DeltaSeconds)
+{
+	BlockScanLeft -= DeltaSeconds;
+	UWorld* World = GetWorld();
+	if (Blocks.Num() == 0 || BlockScanLeft > 0.f || !World)
+	{
+		return;
+	}
+	BlockScanLeft = 0.1f;
+	TArray<FOverlapResult> Overlaps;
+	FCollisionObjectQueryParams Types;
+	Types.AddObjectTypesToQuery(ECC_Pawn);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSMatchMarkerBlocks), false, this);
+	World->OverlapMultiByObjectType(Overlaps, GetActorLocation(), FQuat::Identity, Types, FCollisionShape::MakeSphere(450.f), Params);
+	for (const FOverlapResult& Hit : Overlaps)
+	{
+		ACharacter* Body = Cast<ACharacter>(Hit.GetActor());
+		if (!Body || Cast<IBSHeroDamageable>(Body))
+		{
+			continue;
+		}
+		for (UBoxComponent* Box : Blocks)
+		{
+			Body->GetCapsuleComponent()->IgnoreComponentWhenMoving(Box, true);
+		}
+	}
 }
 
 void ABSMatchMarker::PutBeam(float FromZ)
@@ -284,10 +343,11 @@ void ABSMatchMarker::Build()
 			}
 			for (const float Side : {-1.f, 1.f})
 			{
-				Put(Form(MatchForm::Sphere), FVector(-13, 4.5f * Side, 178), FVector(1.5f, 2.5f, 1.2f), FRotator::ZeroRotator, Color, 6.f);
+				// yeux du colporteur penché sur sa malle (tête avancée au-dessus du comptoir)
+				Put(Form(MatchForm::Sphere), FVector(7.4f, 5.f + 4.5f * Side, 178), FVector(1.5f, 2.5f, 1.2f), FRotator::ZeroRotator, Color, 6.f);
 			}
 			PutBeam();
-			Light->SetRelativeLocation(FVector(110, 0, 190));
+			Light->SetRelativeLocation(FVector(80, 5, 200));
 			break;
 		}
 		Put(Form(MatchForm::Cube), FVector(20, 0, 44), FVector(66, 220, 88), FRotator::ZeroRotator, MatchWood, 0.f);
@@ -435,6 +495,7 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Age += DeltaSeconds;
+	LetEnemiesThrough(DeltaSeconds);
 	float Fade = 1.f;
 	if (FadeLeft >= 0.f)
 	{

@@ -97,6 +97,12 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Model;
 	/** Pose le maillage importé, avant vers +X ; faux s'il n'y en a pas. */
 	bool PutModel();
+	/** Boîtes posées par PutModel (ModelBlocks). */
+	UPROPERTY(Transient) TArray<TObjectPtr<class UBoxComponent>> Blocks;
+	/** Temps avant de chercher les ennemis proches à faire passer à travers les boîtes. */
+	float BlockScanLeft = 0.f;
+	/** Les ennemis et boss proches traversent les boîtes : seuls les héros s'y arrêtent. */
+	void LetEnemiesThrough(float DeltaSeconds);
 
 	EBSMatchMark Kind = EBSMatchMark::Altar;
 	FLinearColor Color = FLinearColor::White;
