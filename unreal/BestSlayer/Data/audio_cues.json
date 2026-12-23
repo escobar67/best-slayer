@@ -57,7 +57,12 @@
 		"match.group_spawn": "spawn_group",
 		"match.gate_announce": "gate_announce",
 		"ui.offer_open": "offer_open",
-		"ui.refuse": "shield_block",
+		"ui.refuse": "ui_refuse",
+		"mere_crachat.mortar_lob": "explosion",
+		"mere_crachat.mortar_land": "boss_impact_mere_crachat",
+		"mere_crachat.mortar_land_quiet": "boss_impact_mere_crachat_quiet",
+		"mere_crachat.jet_lock": "mere_crachat_lock",
+		"mere_crachat.gulp_spit": "explosion",
 		"ui.card_hover": "card_hover",
 		"ui.card_pick": "card_pick",
 		"ui.rarity_flash": "rarity_flash",
@@ -73,5 +78,134 @@
 	"_doc_shockwave_feels_with_sound": "Ressentis d'onde de choc qui jouent le fracas du boss au départ de chaque onde (boss_base.gd : seules les ondes de Fonte du Recycleur ont un ressenti ; les anneaux du Contremaître sont muets, leur choc a déjà sonné).",
 	"shockwave_feels_with_sound": ["meltdown_wave"],
 	"_doc_presence_loops_played_elsewhere": "Boucles de présence (audio.json > boss_soundscape) déjà jouées par une mise en scène : les scies du Recycleur (BSRecyclerShow, bosses.json > grand_recycleur > arrival > spin.sound).",
-	"presence_loops_played_elsewhere": ["rec_scies_loop"]
+	"presence_loops_played_elsewhere": ["rec_scies_loop"],
+	"audio_overlay": {
+		"_doc": "Sons propres à la version Unreal (fichiers unreal/BestSlayer/Audio/sfx/ue_*.wav, faits par unreal/tools/derive_sounds.sh). Même format qu'audio.json ; un événement de même nom remplace celui d'audio.json, les tables s'ajoutent (clé par clé). Contrôle AAA 2026-12-23 : S26 refus, E27 Soigneur et Volant.",
+		"events": {
+			"ui_refuse": {
+				"min_interval_s": 0.25,
+				"volume_db": -10.0,
+				"bus": "Interface",
+				"priority": 2,
+				"ui": true,
+				"files": ["ue_ui_refuse_1.wav"]
+			},
+			"telegraph_soigneur": {
+				"pitch_var": 0.04,
+				"volume_db": -8.0,
+				"bus": "Effets",
+				"priority": 2,
+				"files": ["ue_soigneur_telegraph_1.wav", "ue_soigneur_telegraph_2.wav"],
+				"_doc": "Le Soigneur n'attaque pas : annonce de soin en P2, sans atténuation du mix, sous toutes les annonces d'attaque (-25 effectif ; Tireur -24, Faucheur et Tank -17/-18). Pas de délai minimal : il vaudrait pour tous les Soigneurs à la fois."
+			},
+			"soigneur_soin": {
+				"pitch_var": 0.05,
+				"volume_db": -16.0,
+				"bus": "Effets",
+				"priority": 2,
+				"files": ["ue_soigneur_soin_1.wav", "ue_soigneur_soin_2.wav"],
+				"_doc": "Soin : sous toutes les annonces d'attaque, Pétard (-32) et Fissureur compris (-33 effectif) (S37)."
+			},
+			"enemy_soigneur_voc": {
+				"pitch_var": 0.06,
+				"volume_db": -12.0,
+				"bus": "Effets",
+				"priority": 3,
+				"files": ["ue_soigneur_voc_1.wav", "ue_soigneur_voc_2.wav", "ue_soigneur_voc_3.wav"]
+			},
+			"enemy_soigneur_death": {
+				"pitch_var": 0.05,
+				"volume_db": -9.0,
+				"bus": "Effets",
+				"priority": 3,
+				"files": ["ue_soigneur_death_1.wav", "ue_soigneur_death_2.wav"]
+			},
+			"imp_soigneur_claque": {
+				"pitch_var": 0.09,
+				"volume_db": -12.0,
+				"bus": "Effets",
+				"priority": 4,
+				"files": ["ue_soigneur_hit_1.wav", "ue_soigneur_hit_2.wav", "ue_soigneur_hit_3.wav"]
+			},
+			"imp_soigneur_masse": {
+				"pitch_var": 0.09,
+				"volume_db": -15.0,
+				"bus": "Effets",
+				"priority": 4,
+				"files": ["ue_soigneur_body_1.wav", "ue_soigneur_body_2.wav", "ue_soigneur_body_3.wav"]
+			},
+			"telegraph_volant": {
+				"pitch_var": 0.05,
+				"volume_db": -1.0,
+				"bus": "Effets",
+				"priority": 1,
+				"files": ["ue_volant_telegraph_1.wav", "ue_volant_telegraph_2.wav"],
+				"duck": "boss"
+			},
+			"enemy_volant_voc": {
+				"pitch_var": 0.07,
+				"volume_db": -10.0,
+				"bus": "Effets",
+				"priority": 3,
+				"files": ["ue_volant_voc_1.wav", "ue_volant_voc_2.wav", "ue_volant_voc_3.wav"]
+			},
+			"enemy_volant_death": {
+				"pitch_var": 0.05,
+				"volume_db": -9.0,
+				"bus": "Effets",
+				"priority": 3,
+				"files": ["ue_volant_death_1.wav", "ue_volant_death_2.wav"]
+			},
+			"imp_volant_claque": {
+				"pitch_var": 0.09,
+				"volume_db": -12.0,
+				"bus": "Effets",
+				"priority": 4,
+				"files": ["ue_volant_hit_1.wav", "ue_volant_hit_2.wav", "ue_volant_hit_3.wav"]
+			},
+			"imp_volant_masse": {
+				"pitch_var": 0.09,
+				"volume_db": -16.0,
+				"bus": "Effets",
+				"priority": 4,
+				"files": ["ue_volant_body_1.wav", "ue_volant_body_2.wav", "ue_volant_body_3.wav"]
+			},
+			"boss_impact_mere_crachat_quiet": {
+				"_doc": "Obus suivants de la salve du mortier (rang > 0) : attaques courtes et claires des prises d'impact, sans compression latérale : des impacts distincts, pas un seul coup (S31).",
+				"volume_db": -8.0,
+				"pitch_var": 0.1,
+				"bus": "Effets",
+				"priority": 2,
+				"files": ["ue_mc_mortar_quiet_1.wav", "ue_mc_mortar_quiet_2.wav", "ue_mc_mortar_quiet_3.wav"]
+			},
+			"mere_crachat_lock": {
+				"_doc": "S30 : verrou du laser audible pendant la charge (prise du jeu + déclic et tintement aigus au-dessus de la charge).",
+				"volume_db": -2.0,
+				"bus": "Effets",
+				"priority": 1,
+				"duck": true,
+				"files": ["ue_mc_lock_1.wav"]
+			},
+			"reflect": {
+				"_doc": "Renvoi d'orbe joué par chaque orbe à sa place (S28) : 3 prises et une variation de hauteur, pour qu'une rafale de renvois (Gorgée) ne fasse pas un seul son en peigne.",
+				"pitch_var": 0.05,
+				"volume_db": -6.0,
+				"bus": "Effets",
+				"priority": 3,
+				"files": ["ue_reflect_1.wav", "ue_reflect_2.wav", "ue_reflect_3.wav"]
+			}
+		},
+		"enemy_vocals": {
+			"soigneur": "enemy_soigneur_voc",
+			"volant": "enemy_volant_voc"
+		},
+		"enemy_deaths": {
+			"soigneur": "enemy_soigneur_death",
+			"volant": "enemy_volant_death"
+		},
+		"enemy_impacts": {
+			"soigneur": ["imp_soigneur_claque", "imp_soigneur_masse"],
+			"volant": ["imp_volant_claque", "imp_volant_masse"]
+		}
+	}
 }

@@ -56,6 +56,7 @@ namespace BSAudioTestData
 		{
 			TArray<FString> Errors;
 			FBSAudioDataLoader::Load(UBSGameDataSubsystem::ResolveDataDirectory(), C, Errors);
+			FBSAudioDataLoader::LoadOverlay(FBSAudioDataLoader::DefaultCuesFile(), C, Errors);   // comme le jeu
 			bDone = true;
 		}
 		return C;
