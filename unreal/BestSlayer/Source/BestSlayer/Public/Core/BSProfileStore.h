@@ -211,6 +211,15 @@ private:
 		FBSMatchMeasures Measures;
 	};
 	std::vector<FUnkept> Unkept;
+	/** Choix que le disque n'a pas encore, à refaire sur le profil relu. */
+	using FChange = std::function<void(FBSSaveValue&)>;
+	std::vector<FChange> Choices;
+	/** Parties de cette session, le temps d'une reprise : leur marqueur n'est pas un abandon. */
+	std::vector<std::string> OwnIds;
+	/** Partie en cours, telle qu'écrite dans le marqueur ; nul sans partie. */
+	FBSSaveValue OpenMarker;
+	/** Le verrou repris est celui d'un jeu figé, pas planté. */
+	bool bFrozenNeighbour = false;
 
 	FBSSaveValue Blank() const;
 	void Complete();
@@ -237,6 +246,15 @@ private:
 	void ReadLock(int32& OutPid, int64& OutStamp) const;
 	bool ReadSealed(const std::string& Name, FBSSaveValue& Out) const;
 	void CheckAbandon();
+	/** Statistiques, historique et maîtrise, en mémoire ; faux si cette partie est déjà la dernière comptée. */
+	bool Count(const FUnkept& Match);
+	/** Écrit le profil ; en cas d'échec, note dans le marqueur les parties qui attendent. */
+	bool KeepMatches(const std::string& Reason);
+	void WriteMarker();
+	bool Choose(const std::string& Reason, const FChange& Change);
+	bool HasSound() const;
+	void SetCorruptAside();
+	static FUnkept Unplayed(const FBSSaveValue& Info);
 	void CountUnplayed(const FBSSaveValue& Info);
 	void ClearFile(const std::string& Name);
 	void AddHeroStats(EBSMatchResult Result, const FBSMatchMeasures& M);

@@ -219,7 +219,7 @@ index 99efac1..4f7b8ed 100644
  }
  
 diff --git a/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchPlayerController.cpp b/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchPlayerController.cpp
-index 0725447..b1c7f42 100644
+index 0725447..981cf05 100644
 --- a/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchPlayerController.cpp
 +++ b/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchPlayerController.cpp
 @@ -1,5 +1,6 @@
@@ -238,7 +238,21 @@ index 0725447..b1c7f42 100644
  	MatchDirection(Mapping, MoveAction, EKeys::W, true, false);
  	MatchDirection(Mapping, MoveAction, EKeys::S, true, true);
  	MatchDirection(Mapping, MoveAction, EKeys::D, false, false);
-@@ -170,6 +171,12 @@ void ABSMatchPlayerController::BeginPlay()
+@@ -104,10 +105,13 @@ void ABSMatchPlayerController::BuildInput()
+ 	Mapping->MapKey(InteractAction, EKeys::F);
+ 	Mapping->MapKey(InteractAction, EKeys::Gamepad_FaceButton_Left);
+ 	Mapping->MapKey(BuyFirstAction, EKeys::One);
++	Mapping->MapKey(BuyFirstAction, UBSInputBinder::AzertyDigit(1));
+ 	Mapping->MapKey(BuyFirstAction, EKeys::Gamepad_DPad_Left);
+ 	Mapping->MapKey(BuySecondAction, EKeys::Two);
++	Mapping->MapKey(BuySecondAction, UBSInputBinder::AzertyDigit(2));
+ 	Mapping->MapKey(BuySecondAction, EKeys::Gamepad_DPad_Up);
+ 	Mapping->MapKey(BuyThirdAction, EKeys::Three);
++	Mapping->MapKey(BuyThirdAction, UBSInputBinder::AzertyDigit(3));
+ 	Mapping->MapKey(BuyThirdAction, EKeys::Gamepad_DPad_Right);
+ 	Mapping->MapKey(RestartAction, EKeys::Enter);
+ 	// Le choix du héros et du boss reprend les touches de l'étal : jamais ouverts en même temps
+@@ -170,6 +174,12 @@ void ABSMatchPlayerController::BeginPlay()
  	{
  		Input->AddMappingContext(Mapping, 0);
  	}
@@ -251,7 +265,7 @@ index 0725447..b1c7f42 100644
  	if (const ABSMatchGameMode* Mode = GetWorld()->GetAuthGameMode<ABSMatchGameMode>())
  	{
  		ChosenHero = Mode->GetHeroId();
-@@ -182,6 +189,12 @@ void ABSMatchPlayerController::BeginPlay()
+@@ -182,6 +192,12 @@ void ABSMatchPlayerController::BeginPlay()
  
  UBSMatchHeroRig* ABSMatchPlayerController::Rig() const { return UBSMatchHeroRig::Of(GetPawn()); }
  
@@ -313,6 +327,29 @@ index 2804e61..dcd8a25 100644
  int32 UBSCombatHudWidget::PaintWaveLine(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A) const
  {
  	const FBSWaveLine& L = Wave.Line();
+diff --git a/unreal/BestSlayer/Source/BestSlayer/Private/UI/BSOfferScreenWidget.cpp b/unreal/BestSlayer/Source/BestSlayer/Private/UI/BSOfferScreenWidget.cpp
+index 7a5fde2..33b1a59 100644
+--- a/unreal/BestSlayer/Source/BestSlayer/Private/UI/BSOfferScreenWidget.cpp
++++ b/unreal/BestSlayer/Source/BestSlayer/Private/UI/BSOfferScreenWidget.cpp
+@@ -1,4 +1,5 @@
+ #include "UI/BSOfferScreenWidget.h"
++#include "Core/BSInputBinder.h"
+ #include "Audio/BSAudioSubsystem.h"
+ 
+ #include "BSHudPaint.h"
+@@ -390,9 +391,9 @@ FReply UBSOfferScreenWidget::NativeOnKeyDown(const FGeometry& InGeometry, const
+ 	}
+ 	const FKey K = InKeyEvent.GetKey();
+ 	bGamepadLast = K.IsGamepadKey();
+-	if (K == EKeys::One || K == EKeys::NumPadOne) { TryChoose(0); return FReply::Handled(); }
+-	if (K == EKeys::Two || K == EKeys::NumPadTwo) { TryChoose(1); return FReply::Handled(); }
+-	if (K == EKeys::Three || K == EKeys::NumPadThree) { TryChoose(2); return FReply::Handled(); }
++	if (UBSInputBinder::DigitOf(K) == 1 || K == EKeys::NumPadOne) { TryChoose(0); return FReply::Handled(); }
++	if (UBSInputBinder::DigitOf(K) == 2 || K == EKeys::NumPadTwo) { TryChoose(1); return FReply::Handled(); }
++	if (UBSInputBinder::DigitOf(K) == 3 || K == EKeys::NumPadThree) { TryChoose(2); return FReply::Handled(); }
+ 	if (K == EKeys::Left || K == EKeys::A || K == EKeys::Q || K == EKeys::Gamepad_DPad_Left) { Move(-1); return FReply::Handled(); }
+ 	if (K == EKeys::Right || K == EKeys::D || K == EKeys::Gamepad_DPad_Right) { Move(+1); return FReply::Handled(); }
+ 	if (K == EKeys::Enter || K == EKeys::SpaceBar || K == EKeys::Gamepad_FaceButton_Bottom)
 diff --git a/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuDataLoader.cpp b/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuDataLoader.cpp
 index acf82ed..6e8ce1f 100644
 --- a/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuDataLoader.cpp
@@ -468,7 +505,7 @@ index 233468c..b9129dd 100644
  	for (const FBSMenuHubLabel& L : Labels)
  	{
 diff --git a/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuOptions.cpp b/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuOptions.cpp
-index aba08bf..08736a5 100644
+index aba08bf..02c55b2 100644
 --- a/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuOptions.cpp
 +++ b/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuOptions.cpp
 @@ -6,7 +6,8 @@ namespace BSMenuOptionsDetail
@@ -637,6 +674,15 @@ index aba08bf..08736a5 100644
  	Page.Set(Out, FString(TEXT("tab:")) + FString::FromInt(Tab));
  }
  
+@@ -246,7 +275,7 @@ void FBSMenuOptionsScreen::OnAccept(const FBSMenuItem& Item)
+ 	}
+ 	else if (Item.Id == FString(TEXT("defaults")))
+ 	{
+-		Ask(FString(TEXT("Rétablir les réglages ?")), FString(TEXT("Son, vidéo et jeu reviennent à leurs valeurs par défaut.")), T(TEXT("confirm.ok")), T(TEXT("confirm.cancel")), {TEXT("defaults"), FString()});
++		Ask(FString(TEXT("Rétablir les réglages ?")), FString(TEXT("Son, vidéo, jeu et confort reviennent à leurs valeurs par défaut.")), T(TEXT("confirm.ok")), T(TEXT("confirm.cancel")), {TEXT("defaults"), FString()});
+ 	}
+ 	else if (Item.Kind == EBSMenuItemKind::Option)
+ 	{
 @@ -292,6 +321,13 @@ void FBSMenuOptionsScreen::OnAdjust(const FBSMenuItem& Item, int32 Step)
  	else if (Is(TEXT("motion"))) { Settings.bReduceMotion = !Settings.bReduceMotion; }
  	else if (Is(TEXT("flash"))) { Settings.bPhotosensitive = !Settings.bPhotosensitive; }

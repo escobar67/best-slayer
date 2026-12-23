@@ -309,6 +309,10 @@ bool FBSProfileStore::AcquireLock()
 	{
 		return false;
 	}
+	int32 Pid = 0;
+	int64 Stamp = 0;
+	ReadLock(Pid, Stamp);
+	bFrozenNeighbour = Pid > 0 && Pid != Disk.ProcessId() && Disk.IsProcessAlive(Pid);
 	bOwnsLock = true;
 	WriteLock();
 	return true;
@@ -341,7 +345,10 @@ void FBSProfileStore::TouchLock()
 	if (bOwnsLock && StillOwner())
 	{
 		WriteLock();
-		RetrySave();
+		if (!IsMatchOpen() && MultiId.empty())
+		{
+			RetrySave();   // jamais en plein combat : le marqueur garde déjà ce qui attend
+		}
 	}
 	else if (!IsMatchOpen())
 	{
@@ -384,27 +391,34 @@ void FBSProfileStore::Retake()
 	{
 		return;
 	}
-	// Le profil du disque fait foi ; les parties finies entre-temps ici s'y ajoutent
+	// Le profil du disque fait foi ; les parties finies et les choix faits entre-temps ici s'y ajoutent
 	const std::vector<FUnkept> Mine = Unkept;
-	const std::string KeptId = MatchId;
-	const std::string KeptMode = MatchMode;
-	const bool bKeptCounted = bMatchCounted;
+	const std::vector<FChange> MyChoices = Choices;
 	const FBSMetaReport KeptReport = LastReport;
+	OwnIds.assign(1, MatchId);
+	for (const FUnkept& Match : Mine)
+	{
+		OwnIds.push_back(Match.Id);
+	}
 	bQuiet = true;   // essai de fond, chaque minute : seule la réussite se dit
 	Load();
-	for (const FUnkept& Match : bReadOnly ? std::vector<FUnkept>() : Mine)
+	OwnIds.clear();
+	for (const FUnkept& Match : Mine)
 	{
-		MatchId = Match.Id;
-		MatchMode = Match.Mode;
-		RecordMatch(Match.Result, Match.Measures);
+		if (Count(Match))
+		{
+			Unkept.push_back(Match);
+		}
 	}
-	if (bReadOnly)
+	for (const FChange& Choice : MyChoices)
 	{
-		Unkept = Mine;
+		Choice(Profile);
 	}
-	MatchId = KeptId;
-	MatchMode = KeptMode;
-	bMatchCounted = bKeptCounted;
+	Choices = MyChoices;
+	if (!Mine.empty() || !MyChoices.empty())
+	{
+		KeepMatches("reprise");
+	}
 	LastReport = KeptReport;
 	bQuiet = false;
 	if (!bReadOnly)
@@ -504,6 +518,7 @@ void FBSProfileStore::Load(const std::string* Foreign)
 	using namespace BSProfileStoreDetail;
 	bUnsaved = false;
 	Unkept.clear();
+	Choices.clear();
 	DiskCount = 0;
 	bReadOnly = !AcquireLock();
 	bMayRetake = bReadOnly;
@@ -516,6 +531,8 @@ void FBSProfileStore::Load(const std::string* Foreign)
 		KeepBestTemp();
 		BSSaveFile::RecoverTemp(Disk, ProfileFile, true);
 		BSSaveFile::RecoverTemp(Disk, SuspendFile, true);
+		BSSaveFile::RecoverTemp(Disk, MultiFile, false);
+		BSSaveFile::RecoverTemp(Disk, MarkerFile, false);
 		if (!Disk.Exists(ProfileFile) && Disk.Exists(PreviousFile))
 		{
 			Disk.Rename(PreviousFile, ProfileFile);   // coupure au milieu du remplacement, sans copie neuve valable
@@ -538,6 +555,20 @@ void FBSProfileStore::Load(const std::string* Foreign)
 		bMayRetake = false;
 		Notify(TEXT("Il manque des fichiers au jeu : rien ne sera enregistré, pour protéger ta progression. Vérifie l'installation."));
 	}
+	FBSSaveValue Waiting;
+	if (!bReadOnly && !HasSound() && ReadSealed(TempFile, Waiting))
+	{
+		// Profil et secours tous perdus : la copie d'attente est la seule bonne
+		if (Disk.Exists(ProfileFile))
+		{
+			SetCorruptAside();
+			ClearFile(ProfileFile);
+		}
+		if (Disk.Rename(TempFile, ProfileFile))
+		{
+			Notify(TEXT("Ta sauvegarde était abîmée : la copie la plus récente a été restaurée."));
+		}
+	}
 	bool bAnyFile = false;
 	bool bFound = false;
 	for (int32 K = 0; K <= Config.BackupCount && !bFound; ++K)
@@ -552,6 +583,10 @@ void FBSProfileStore::Load(const std::string* Foreign)
 		bFound = true;
 		DiskCount = Data["save_count"].AsInt();
 		const bool bLeft = !bReadOnly && TakeLeftover(Data);
+		if (!bReadOnly && !bLeft)
+		{
+			ClearFile(TempFile);   // plus ancien, ou d'un autre profil : il ne doit pas passer pour la prochaine sauvegarde
+		}
 		const bool bImport = !bLeft && !bReadOnly && Foreign != nullptr && TakeForeign(*Foreign, Data);
 		const int64 Before = Data["schema_version"].AsInt(1);
 		if (Before > SchemaVersion)
@@ -594,7 +629,7 @@ void FBSProfileStore::Load(const std::string* Foreign)
 		{
 			if (Disk.Exists(ProfileFile) && !bReadOnly)
 			{
-				Disk.Copy(ProfileFile, "profile.corrupt-" + std::to_string(Disk.NowUnix()) + ".json");
+				SetCorruptAside();
 				Notify(TEXT("Ta sauvegarde était illisible : un nouveau profil a été créé (l'ancien fichier est conservé)."));
 			}
 			Profile = Blank();
@@ -607,6 +642,24 @@ void FBSProfileStore::Load(const std::string* Foreign)
 	{
 		CheckAbandon();
 	}
+}
+
+bool FBSProfileStore::HasSound() const
+{
+	FBSSaveValue Sound;
+	for (int32 K = 0; K <= Config.BackupCount; ++K)
+	{
+		if (ReadSealed(K == 0 ? std::string(BSProfileStoreDetail::ProfileFile) : BSProfileStoreDetail::Backup(K), Sound))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void FBSProfileStore::SetCorruptAside()
+{
+	Disk.Copy(BSProfileStoreDetail::ProfileFile, "profile.corrupt-" + std::to_string(Disk.NowUnix()) + ".json");
 }
 
 bool FBSProfileStore::TakeLeftover(FBSSaveValue& InOut) const
@@ -723,13 +776,11 @@ bool FBSProfileStore::Save(const std::string& Reason)
 		return false;
 	}
 	bUnsaved = false;
+	Choices.clear();
 	if (!Unkept.empty())
 	{
 		Unkept.clear();
-		if (!IsMatchOpen())
-		{
-			ClearFile(BSProfileStoreDetail::MarkerFile);   // sinon il est déjà celui de la partie suivante
-		}
+		WriteMarker();
 	}
 	DiskCount = Profile["save_count"].AsInt();
 	if (OnSaved)
@@ -767,12 +818,28 @@ FBSProfileSummary FBSProfileStore::Summary() const
 
 // --- Choix du joueur -------------------------------------------------------------------------------------------------------
 
+bool FBSProfileStore::Choose(const std::string& Reason, const FChange& Change)
+{
+	Change(Profile);
+	if (Save(Reason))
+	{
+		return true;
+	}
+	Choices.push_back(Change);   // à refaire si le profil du disque reprend la main
+	return false;
+}
+
 void FBSProfileStore::Unlock(const std::string& Id)
 {
 	if (!Id.empty() && !IsUnlocked(Id))
 	{
-		Profile.EditArray("unlocks").Add(FBSSaveValue(Id));
-		Save("unlock");
+		Choose("unlock", [Id](FBSSaveValue& P)
+		{
+			if (!P["unlocks"].ContainsText(Id))
+			{
+				P.EditArray("unlocks").Add(FBSSaveValue(Id));
+			}
+		});
 	}
 }
 
@@ -786,8 +853,7 @@ void FBSProfileStore::SelectHero(const std::string& Id)
 {
 	if (Profile["selected_hero"].AsText() != Id)
 	{
-		Profile.Set("selected_hero", Id);
-		Save("select_hero");
+		Choose("select_hero", [Id](FBSSaveValue& P) { P.Set("selected_hero", Id); });
 	}
 }
 
@@ -795,8 +861,13 @@ void FBSProfileStore::EquipTitle(const std::string& Id)
 {
 	if ((Id.empty() || Profile["titles"].ContainsText(Id)) && Profile["meta"]["title"].AsText() != Id)
 	{
-		Profile.Edit("meta").Set("title", Id);
-		Save("title");
+		Choose("title", [Id](FBSSaveValue& P)
+		{
+			if (Id.empty() || P["titles"].ContainsText(Id))
+			{
+				P.Edit("meta").Set("title", Id);
+			}
+		});
 	}
 }
 
@@ -804,8 +875,13 @@ void FBSProfileStore::MarkGuideSeen(const std::string& Flag)
 {
 	if (!Flag.empty() && !IsGuideSeen(Flag))
 	{
-		Profile.EditArray("guides_seen").Add(FBSSaveValue(Flag));
-		Save("guide");
+		Choose("guide", [Flag](FBSSaveValue& P)
+		{
+			if (!P["guides_seen"].ContainsText(Flag))
+			{
+				P.EditArray("guides_seen").Add(FBSSaveValue(Flag));
+			}
+		});
 	}
 }
 
@@ -813,8 +889,7 @@ void FBSProfileStore::RememberLaunch(const FBSSaveValue& Launch)
 {
 	if (Profile["last_launch"] != Launch)
 	{
-		Profile.Set("last_launch", Launch);
-		Save("last_launch");
+		Choose("last_launch", [Launch](FBSSaveValue& P) { P.Set("last_launch", Launch); });
 	}
 }
 
@@ -822,8 +897,10 @@ void FBSProfileStore::RememberLaunch(const FBSSaveValue& Launch)
 
 void FBSProfileStore::BeginMatch(int64 Seed, const std::string& Mode, const std::string& Hero)
 {
+	RetrySave();   // une victoire encore en attente s'écrit avant que la suivante commence
 	MatchMode = Mode;
 	MatchId.clear();
+	OpenMarker = FBSSaveValue();
 	bMatchCounted = false;
 	LastReport = FBSMetaReport();
 	if (!IsSoloMode(Mode))
@@ -836,13 +913,46 @@ void FBSProfileStore::BeginMatch(int64 Seed, const std::string& Mode, const std:
 	{
 		return;   // le marqueur présent appartient à l'instance qui tient le verrou
 	}
-	FBSSaveValue Marker = FBSSaveValue::Object();
-	Marker.Set("seed", Seed);
-	Marker.Set("mode", Mode);
-	Marker.Set("hero", Hero);
-	Marker.Set("started", Started);
-	Marker.Set("match_id", MatchId);
-	Disk.WriteNote(BSProfileStoreDetail::MarkerFile, BSSaveJson::Write(BSSaveJson::EncodeBigInts(Marker)));
+	OpenMarker = FBSSaveValue::Object();
+	OpenMarker.Set("seed", Seed);
+	OpenMarker.Set("mode", Mode);
+	OpenMarker.Set("hero", Hero);
+	OpenMarker.Set("started", Started);
+	OpenMarker.Set("match_id", MatchId);
+	WriteMarker();
+}
+
+void FBSProfileStore::WriteMarker()
+{
+	using namespace BSProfileStoreDetail;
+	const std::string MarkerTemp = std::string(MarkerFile) + ".tmp";
+	ClearFile(MarkerTemp);   // périmé, il ferait recompter des parties
+	if (Unkept.empty() && !OpenMarker.IsObject())
+	{
+		ClearFile(MarkerFile);
+		return;
+	}
+	// Partie en cours, plus les parties finies que le profil n'a pas encore, avec leur vrai résultat
+	FBSSaveValue Marker = OpenMarker.IsObject() ? OpenMarker : FBSSaveValue::Object();
+	if (!Unkept.empty())
+	{
+		FBSSaveValue& List = Marker.EditArray("unkept");
+		for (const FUnkept& Match : Unkept)
+		{
+			FBSSaveValue Line = FBSSaveValue::Object();
+			Line.Set("match_id", Match.Id);
+			Line.Set("mode", Match.Mode);
+			Line.Set("result", BSMetaModel::ResultId(Match.Result));
+			Line.Set("measures", Pack(Match.Measures));
+			List.Add(Line);
+		}
+	}
+	const std::string Text = BSSaveJson::Write(BSSaveJson::EncodeBigInts(Marker));
+	const bool bWritten = Unkept.empty() ? Disk.WriteNote(MarkerFile, Text) : BSSaveFile::WriteAtomic(Disk, MarkerFile, Text);
+	if (!bWritten && !OpenMarker.IsObject())
+	{
+		ClearFile(MarkerFile);   // l'ancien ferait passer une partie finie pour un abandon
+	}
 }
 
 void FBSProfileStore::AddHeroStats(EBSMatchResult Result, const FBSMatchMeasures& M)
@@ -863,15 +973,15 @@ void FBSProfileStore::AddHeroStats(EBSMatchResult Result, const FBSMatchMeasures
 	}
 }
 
-void FBSProfileStore::RecordMatch(EBSMatchResult Result, const FBSMatchMeasures& M)
+bool FBSProfileStore::Count(const FUnkept& Match)
 {
 	using namespace BSProfileStoreDetail;
-	if (!IsSoloMode(MatchMode) || !Profile.IsObject() || (!MatchId.empty() && Profile["last_match_id"].AsText() == MatchId))
+	if (!Match.Id.empty() && Profile["last_match_id"].AsText() == Match.Id)
 	{
-		return;
+		return false;
 	}
-	bMatchCounted = true;
-	Retake();   // l'autre jeu vient peut-être de se fermer : la partie se compte alors sur le bon profil
+	const EBSMatchResult Result = Match.Result;
+	const FBSMatchMeasures& M = Match.Measures;
 	const int64 Damage = std::max<int64>(M.DamageDealt, 0);
 	FBSSaveValue& Stats = Profile.Edit("stats");
 	Raise(Stats, "played", 1);
@@ -888,9 +998,9 @@ void FBSProfileStore::RecordMatch(EBSMatchResult Result, const FBSMatchMeasures&
 		Best(Stats, M.Duration);
 	}
 	AddHeroStats(Result, M);
-	if (!MatchId.empty())
+	if (!Match.Id.empty())
 	{
-		Profile.Set("last_match_id", MatchId);
+		Profile.Set("last_match_id", Match.Id);
 	}
 	FBSSaveValue Run = M.ToRun();
 	Run.Set("result", BSMetaModel::ResultId(Result));
@@ -903,7 +1013,7 @@ void FBSProfileStore::RecordMatch(EBSMatchResult Result, const FBSMatchMeasures&
 	Entry.Set("duration", Tenth(M.Duration));
 	Entry.Set("kills", M.Kills);
 	Entry.Set("level", M.Level);
-	Entry.Set("mode", MatchMode);
+	Entry.Set("mode", Match.Mode);
 	Entry.Set("damage_dealt", Damage);
 	Entry.Set("data_version", Config.DataVersion);
 	FBSSaveValue& Mutators = Entry.EditArray("mutators");
@@ -919,83 +1029,122 @@ void FBSProfileStore::RecordMatch(EBSMatchResult Result, const FBSMatchMeasures&
 	{
 		History.RemoveAt(History.Num() - 1);
 	}
-	if (Save("match_" + BSMetaModel::ResultId(Result)))
+	return true;
+}
+
+bool FBSProfileStore::KeepMatches(const std::string& Reason)
+{
+	if (Save(Reason))
 	{
-		ClearFile(MarkerFile);
+		return true;
+	}
+	if (!bReadOnly)
+	{
+		WriteMarker();   // en lecture seule, le marqueur présent appartient à l'instance qui tient le verrou
+	}
+	return false;
+}
+
+void FBSProfileStore::RecordMatch(EBSMatchResult Result, const FBSMatchMeasures& M)
+{
+	if (!IsSoloMode(MatchMode) || !Profile.IsObject() || (!MatchId.empty() && Profile["last_match_id"].AsText() == MatchId))
+	{
 		return;
 	}
-	FUnkept Match;
-	Match.Id = MatchId;
-	Match.Mode = MatchMode;
-	Match.Result = Result;
-	Match.Measures = M;
-	Unkept.push_back(Match);
-	if (bReadOnly)
+	bMatchCounted = true;
+	OpenMarker = FBSSaveValue();
+	Retake();   // l'autre jeu vient peut-être de se fermer : la partie se compte alors sur le bon profil
+	const FUnkept Match{MatchId, MatchMode, Result, M};
+	if (!Count(Match))
 	{
-		if (bMayRetake)
-		{
-			Notify(TEXT("Partie pas encore enregistrée : elle le sera quand ta sauvegarde sera libre. Ne ferme pas le jeu avant."));
-		}
-		return;   // le marqueur présent appartient à l'instance qui tient le verrou
+		return;
 	}
-	// Le marqueur dit maintenant comment la partie a fini : même après un plantage, elle ne revient pas en abandon
-	FBSSaveValue Marker = FBSSaveValue::Object();
-	Marker.Set("match_id", MatchId);
-	Marker.Set("mode", MatchMode);
-	Marker.Set("result", BSMetaModel::ResultId(Result));
-	Marker.Set("measures", Pack(M));
-	if (!Disk.WriteNote(MarkerFile, BSSaveJson::Write(BSSaveJson::EncodeBigInts(Marker))))
+	Unkept.push_back(Match);
+	if (!KeepMatches("match_" + BSMetaModel::ResultId(Result)) && bReadOnly && bMayRetake)
 	{
-		ClearFile(MarkerFile);
+		Notify(TEXT("Partie pas encore enregistrée : elle le sera quand ta sauvegarde sera libre. Ne ferme pas le jeu avant."));
 	}
 }
 
 /** Partie jamais finie (jeu coupé, suspension refusée) : défaite avec la graine et le héros connus. */
-void FBSProfileStore::CountUnplayed(const FBSSaveValue& Info)
+FBSProfileStore::FUnkept FBSProfileStore::Unplayed(const FBSSaveValue& Info)
 {
 	const std::string Mode = Info["mode"].AsText(BSProfileStoreDetail::SoloMode);
-	MatchMode = IsSoloMode(Mode) ? Mode : std::string(BSProfileStoreDetail::SoloMode);
-	MatchId = Info["match_id"].AsText();
 	FBSMatchMeasures M;
 	M.Hero = Info["hero"].AsText();
 	M.Seed = Info["seed"].AsInt();
-	RecordMatch(EBSMatchResult::Abandoned, M);
-	MatchId.clear();
+	return FUnkept{Info["match_id"].AsText(), IsSoloMode(Mode) ? Mode : std::string(BSProfileStoreDetail::SoloMode), EBSMatchResult::Abandoned, M};
+}
+
+void FBSProfileStore::CountUnplayed(const FBSSaveValue& Info)
+{
+	const FUnkept Match = Unplayed(Info);
+	if (Count(Match))
+	{
+		Unkept.push_back(Match);
+		KeepMatches("match_" + BSMetaModel::ResultId(Match.Result));
+	}
 }
 
 void FBSProfileStore::CheckAbandon()
 {
 	using namespace BSProfileStoreDetail;
 	std::string Bytes;
-	if (!Disk.Read(MarkerFile, Bytes))
+	// Un jeu figé mais vivant finira peut-être sa partie : lui seul dira comment
+	if (bFrozenNeighbour || !Disk.Read(MarkerFile, Bytes))
 	{
 		return;
 	}
 	FBSSaveValue Info;
-	// Arrêt entre l'écriture de la suspension et l'effacement du marqueur : la partie est suspendue, pas abandonnée
-	if (ReadSealed(SuspendFile, Info))
-	{
-		ClearFile(MarkerFile);
-		return;
-	}
 	BSSaveJson::Parse(Bytes, Info);
 	Info = BSSaveJson::DecodeBigInts(Info);
-	if (Info["match_id"].AsText() == Profile["last_match_id"].AsText() && !Info["match_id"].AsText().empty())
+	if (Info["match_id"].AsText().empty() && Info["unkept"].Num() == 0)
 	{
-		ClearFile(MarkerFile);   // déjà comptée : seul l'effacement avait manqué
-		return;
+		// Marqueur coupé au milieu : le même nom à chaque lecture, pour ne le compter qu'une fois
+		Info = Info.IsObject() ? Info : FBSSaveValue::Object();
+		Info.Set("match_id", "illisible@" + BSSaveJson::Checksum(FBSSaveValue(Bytes)));
 	}
-	EBSMatchResult Result = EBSMatchResult::Abandoned;
-	if (ReadResult(Info["result"].AsText(), Result) && IsSoloMode(Info["mode"].AsText()))
+	const std::string Id = Info["match_id"].AsText();
+	const std::string Last = Profile["last_match_id"].AsText();
+	const auto IsOwn = [this](const std::string& Which)
 	{
-		// Finie, mais jamais écrite dans le profil : comptée avec son vrai résultat
-		MatchId = Info["match_id"].AsText();
-		MatchMode = Info["mode"].AsText();
-		RecordMatch(Result, Unpack(Info["measures"]));
-		MatchId.clear();
-		return;
+		return !Which.empty() && std::find(OwnIds.begin(), OwnIds.end(), Which) != OwnIds.end();
+	};
+	// Finies mais jamais écrites dans le profil : comptées avec leur vrai résultat. Tout ce qui précède la dernière comptée l'est déjà.
+	const FBSSaveValue& List = Info["unkept"];
+	int32 First = 0;
+	for (int32 I = 0; I < List.Num(); ++I)
+	{
+		First = !Last.empty() && List.At(I)["match_id"].AsText() == Last ? I + 1 : First;
 	}
-	CountUnplayed(Info);
+	for (int32 I = First; I < List.Num(); ++I)
+	{
+		const FBSSaveValue& Line = List.At(I);
+		FUnkept Match{Line["match_id"].AsText(), Line["mode"].AsText(), EBSMatchResult::Abandoned, Unpack(Line["measures"])};
+		if (ReadResult(Line["result"].AsText(), Match.Result) && IsSoloMode(Match.Mode) && !IsOwn(Match.Id) && Count(Match))
+		{
+			Unkept.push_back(Match);
+		}
+	}
+	// Partie coupée : un abandon, sauf si elle est suspendue (arrêt avant l'effacement du marqueur), déjà comptée ou de ce jeu
+	FBSSaveValue Suspended;
+	const bool bCut = (List.Num() == 0 || !Id.empty()) && (Id.empty() || Id != Last) && !IsOwn(Id) && !ReadSealed(SuspendFile, Suspended);
+	if (bCut)
+	{
+		const FUnkept Match = Unplayed(Info);
+		if (Count(Match))
+		{
+			Unkept.push_back(Match);
+		}
+	}
+	if (!Unkept.empty())
+	{
+		KeepMatches("match_" + BSMetaModel::ResultId(Unkept.back().Result));
+	}
+	else if (!IsOwn(Id))
+	{
+		WriteMarker();
+	}
 }
 
 // --- Partie suspendue ----------------------------------------------------------------------------------------------------------
@@ -1031,8 +1180,9 @@ bool FBSProfileStore::SaveSuspend(const FBSSaveValue& Data)
 		Fail(TEXT("Impossible d'enregistrer la partie suspendue"));
 		return false;
 	}
-	ClearFile(BSProfileStoreDetail::MarkerFile);
 	MatchId.clear();
+	OpenMarker = FBSSaveValue();
+	WriteMarker();
 	return true;
 }
 
@@ -1083,7 +1233,7 @@ void FBSProfileStore::AbandonSuspend()
 void FBSProfileStore::SettleMulti()
 {
 	std::string Bytes;
-	if (!MultiId.empty() || bReadOnly || !Disk.Read(BSProfileStoreDetail::MultiFile, Bytes))
+	if (!MultiId.empty() || bReadOnly || bFrozenNeighbour || !Disk.Read(BSProfileStoreDetail::MultiFile, Bytes))
 	{
 		return;
 	}
@@ -1097,7 +1247,9 @@ void FBSProfileStore::SettleMulti()
 		return;
 	}
 	const FBSSaveValue Run = Info["run"];
-	RecordMulti(EBSMatchResult::Lost, Run);
+	EBSMatchResult Result = EBSMatchResult::Lost;
+	BSProfileStoreDetail::ReadResult(Info["result"].AsText(), Result);
+	RecordMulti(Result, Run);
 }
 
 void FBSProfileStore::BeginMulti(const std::string& Id)
@@ -1146,7 +1298,7 @@ FBSMetaReport FBSProfileStore::RecordMulti(EBSMatchResult Result, const FBSSaveV
 	MultiId.clear();
 	if (!Profile.IsObject() || Profile["last_multi_match_id"].AsText() == Id)
 	{
-		if (!bReadOnly)
+		if (!bReadOnly && !bUnsaved)
 		{
 			ClearFile(BSProfileStoreDetail::MultiFile);
 		}
@@ -1154,11 +1306,26 @@ FBSMetaReport FBSProfileStore::RecordMulti(EBSMatchResult Result, const FBSSaveV
 	}
 	FBSSaveValue Bounded = BoundRun(CleanRun(Run), Config.RunLimits);
 	Bounded.Set("result", BSMetaModel::ResultId(Result));
-	LastReport = BSMetaModel::ApplyMatch(Profile, Bounded, Config.Meta);
-	Profile.Set("last_multi_match_id", Id);
-	if (Save("multi_" + BSMetaModel::ResultId(Result)))
+	const bool bKept = Choose("multi_" + BSMetaModel::ResultId(Result), [this, Id, Bounded](FBSSaveValue& P)
+	{
+		if (P["last_multi_match_id"].AsText() != Id)
+		{
+			LastReport = BSMetaModel::ApplyMatch(P, Bounded, Config.Meta);
+			P.Set("last_multi_match_id", Id);
+		}
+	});
+	if (bKept)
 	{
 		ClearFile(BSProfileStoreDetail::MultiFile);
+	}
+	else if (!bReadOnly)
+	{
+		// Même après un plantage, la partie garde son vrai résultat
+		FBSSaveValue Note = FBSSaveValue::Object();
+		Note.Set("match_id", Id);
+		Note.Set("run", Bounded);
+		Note.Set("result", BSMetaModel::ResultId(Result));
+		BSSaveFile::WriteAtomic(Disk, BSProfileStoreDetail::MultiFile, BSSaveJson::Write(Note));
 	}
 	return LastReport;
 }

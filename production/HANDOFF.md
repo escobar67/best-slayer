@@ -14,9 +14,9 @@
 - 2026-12-23 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **`src/core` porté en C++ Unreal** dans `Core/` : profil,
   secours, verrou, maîtrise, réglages, remappage, import du profil Godot, indicateur de sauvegarde. Branchement livré à part, à appliquer par le fil
   d'intégration : `git apply --3way unreal/BestSlayer/Source/BestSlayer/Private/Core/branchement.patch` (options en cinq onglets, touches du joueur
-  au hub, en partie et dans le HUD). Décisions S-01 à S-18 dans `unreal/DECISIONS.md`. **Jamais compilé avec MSVC ni lancé.** Reste : écran de
+  au hub, en partie et dans le HUD). Décisions S-01 à S-20 dans `unreal/DECISIONS.md`. **Jamais compilé avec MSVC ni lancé.** Reste : écran de
   remappage, partie suspendue côté `Match/`. **Attend le PC** : liste en bas de `Private/Core/README.md`.
-  Reproduire : `bash unreal/tools/cloud-tests/run.sh core` (59 tests) et `bash unreal/tools/cloud-tests/check-engine.sh`.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh core` (63 tests) et `bash unreal/tools/cloud-tests/check-engine.sh`.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 2, trois lots relus avant fusion** : Sévère 6/10
   (PR 495), matières 5/10 (PR 499), sons 5 à 6/10 (PR 496). 8 corrections tenues dans le code, 11 rouvertes, 15 nouveaux écarts.
   À savoir au retour du PC : `matin.ps1` allume les animateurs, le jeu normal les éteint (C16), donc il masque les sons de boss muets (S01).

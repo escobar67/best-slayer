@@ -66,6 +66,8 @@ public:
 	/** Écriture tronquée à tant d'octets, qui se dit réussie (disque plein, coupure) ; −1 : aucune. */
 	int32 TruncateAt = -1;
 	int32 Writes = 0;
+	/** Le jeu plante après tant d'opérations, la dernière écriture coupée au milieu ; 0 : planté, −1 : jamais. */
+	int32 CrashIn = -1;
 
 	virtual bool Exists(const std::string& Name) const override { return Files.count(Name) > 0; }
 	virtual bool Read(const std::string& Name, std::string& Out) const override;
@@ -79,5 +81,6 @@ public:
 	virtual void RandomBytes(uint8* Out, int32 Count) override;
 
 private:
+	bool Crashed();
 	uint32 Seed = 1;
 };

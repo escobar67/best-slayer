@@ -82,9 +82,28 @@ bool FBSMemoryDisk::Read(const std::string& Name, std::string& Out) const
 	return true;
 }
 
+bool FBSMemoryDisk::Crashed()
+{
+	if (CrashIn > 0)
+	{
+		--CrashIn;
+		return false;
+	}
+	return CrashIn == 0;
+}
+
 bool FBSMemoryDisk::Write(const std::string& Name, const std::string& Bytes)
 {
 	++Writes;
+	if (Crashed())
+	{
+		return false;
+	}
+	if (CrashIn == 0)
+	{
+		Files[Name] = Bytes.substr(0, Bytes.size() / 2);
+		return false;
+	}
 	if (BSSaveDiskDetail::Listed(FailWrite, Name))
 	{
 		return false;
@@ -95,13 +114,13 @@ bool FBSMemoryDisk::Write(const std::string& Name, const std::string& Bytes)
 
 bool FBSMemoryDisk::Remove(const std::string& Name)
 {
-	return !BSSaveDiskDetail::Listed(FailRemove, Name) && Files.erase(Name) > 0;
+	return !Crashed() && !BSSaveDiskDetail::Listed(FailRemove, Name) && Files.erase(Name) > 0;
 }
 
 bool FBSMemoryDisk::Rename(const std::string& From, const std::string& To)
 {
 	const auto It = Files.find(From);
-	if (It == Files.end() || Exists(To) || BSSaveDiskDetail::Listed(FailRename, To) || BSSaveDiskDetail::Listed(FailRemove, From))
+	if (Crashed() || It == Files.end() || Exists(To) || BSSaveDiskDetail::Listed(FailRename, To) || BSSaveDiskDetail::Listed(FailRemove, From))
 	{
 		return false;
 	}
@@ -114,7 +133,7 @@ bool FBSMemoryDisk::Rename(const std::string& From, const std::string& To)
 bool FBSMemoryDisk::Copy(const std::string& From, const std::string& To)
 {
 	std::string Bytes;
-	if (!Read(From, Bytes))
+	if (Crashed() || !Read(From, Bytes))
 	{
 		return false;
 	}

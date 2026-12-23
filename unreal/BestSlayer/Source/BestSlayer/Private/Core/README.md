@@ -91,11 +91,11 @@ relever et reposer cet état (`ABSMatchDirector`) : tant qu'il manque, aucune pa
 ## Vérifier
 
 ```bash
-bash unreal/tools/cloud-tests/run.sh core          # 59 tests
+bash unreal/tools/cloud-tests/run.sh core          # 63 tests
 bash unreal/tools/cloud-tests/check-engine.sh
 ```
 
 Références Godot : `modules/core.golden.gd`, à relancer si `meta.json` ou `progression.json` change.
 
-**Attend le PC** : compilation MSVC ; effet de « Occlusion ambiante » avec Lumen ; Alt+Entrée gardé au lancement suivant ; touches sur un clavier AZERTY (`bs.Core.KeyLayout` 0 QWERTY, 1 Windows, 2 AZERTY) ; coupure du jeu
+**Attend le PC** : compilation MSVC ; effet de « Occlusion ambiante » avec Lumen ; Alt+Entrée gardé au lancement suivant ; touches sur un clavier AZERTY, chiffres 1 à 3 de l'étal et des cartes compris (`bs.Core.KeyLayout` 0 QWERTY, 1 Windows, 2 AZERTY) ; coupure du jeu
 en pleine partie puis relance (une défaite de plus) ; deux jeux ouverts à la fois ; premier lancement en 4K ; Alt+Entrée puis options ; place et lisibilité de l'indicateur de sauvegarde ; Maj+Alt (changement de clavier) en jeu.

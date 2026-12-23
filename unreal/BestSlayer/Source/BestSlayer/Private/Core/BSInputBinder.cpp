@@ -16,6 +16,30 @@ namespace BSInputBinderDetail
 
 std::string UBSInputBinder::NameOf(const FKey& Key) { return BSSaveJson::ToUtf8(Key.GetFName().ToString()); }
 
+namespace BSInputBinderDetail
+{
+	const TCHAR* const TopRow[9][2] = {{TEXT("One"), TEXT("Ampersand")}, {TEXT("Two"), TEXT("E_AccentAigu")}, {TEXT("Three"), TEXT("Quote")},
+		{TEXT("Four"), TEXT("Apostrophe")}, {TEXT("Five"), TEXT("LeftParantheses")}, {TEXT("Six"), TEXT("Hyphen")},
+		{TEXT("Seven"), TEXT("E_AccentGrave")}, {TEXT("Eight"), TEXT("Underscore")}, {TEXT("Nine"), TEXT("C_Cedille")}};
+}
+
+int32 UBSInputBinder::DigitOf(const FKey& Key)
+{
+	for (int32 i = 0; i < 9; ++i)
+	{
+		if (Key == FKey(BSInputBinderDetail::TopRow[i][0]) || Key == FKey(BSInputBinderDetail::TopRow[i][1]))
+		{
+			return i + 1;
+		}
+	}
+	return 0;
+}
+
+FKey UBSInputBinder::AzertyDigit(int32 Digit)
+{
+	return FKey(BSInputBinderDetail::TopRow[FMath::Clamp(Digit, 1, 9) - 1][1]);
+}
+
 bool UBSInputBinder::WasJustPressed(const APlayerController& From, const TCHAR* Id, bool bKeyboardOnly)
 {
 	const UBSSettingsSubsystem* Settings = UBSSettingsSubsystem::Get();
