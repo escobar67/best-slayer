@@ -460,6 +460,12 @@ void UBSMenuSubsystem::OpenPause()
 	{
 		Now.bSuspendExists = Match->IsSuspendable();
 		Now.bSuspendNow = Match->CanSuspend();
+		if (Now.bSuspendNow)
+		{
+			const FBSMatchRun& Live = Match->GetRun();
+			Now.SuspendLoss = BSMatchPlay::SuspendLoss(Live.GetEvents().IsActive() ? Live.GetEvents().Active().Label : FString(),
+				Live.GetRift().IsPortalOpen() || Live.GetRift().IsAccepted());
+		}
 		Now.SuspendWhy = BSMatchPlay::SuspendText(Match->SuspendBar());
 	}
 	if (DescribeBuild) { DescribeBuild(Now); }

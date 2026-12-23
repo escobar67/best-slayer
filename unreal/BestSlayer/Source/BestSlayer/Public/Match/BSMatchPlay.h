@@ -105,6 +105,8 @@ namespace BSMatchPlay
 	BESTSLAYER_API FString RefusalText(const FString& Code);
 	/** Sous « Suspendre et quitter », quand c'est refusé ; vide si c'est possible. */
 	BESTSLAYER_API FString SuspendText(EBSSuspendBar Bar);
+	/** Ce qu'une suspension fait disparaître (S-22) ; vide si rien. EventLabel : événement en cours. */
+	BESTSLAYER_API FString SuspendLoss(const FString& EventLabel, bool bRift);
 
 	/** Tous les modificateurs posés, stat par stat. */
 	BESTSLAYER_API TArray<FBSMatchStatMod> ModsOf(const FBSHeroStats& Stats);

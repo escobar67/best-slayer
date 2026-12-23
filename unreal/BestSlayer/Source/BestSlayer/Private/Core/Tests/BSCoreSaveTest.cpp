@@ -1106,8 +1106,10 @@ BS_TEST(FBSCoreSuspendRefused, "BestSlayer.Core.Suspension.Refusee")
 		Other.ContentHash = "autres données";
 		FBSProfileStore Store(Disk, Other);
 		Store.Load();
-		BS_TRUE("autres données", Store.ReadSuspend().IsNull());
-		BS_EQ("défaite aussi", Store.Get()["stats"]["abandoned"].AsInt(), static_cast<int64>(1));
+		BS_TRUE("mise à jour du jeu", Store.IsSuspendOutdated() && Store.ReadSuspend().IsNull() && Store.HasSuspend());
+		Store.AbandonSuspend();
+		BS_FALSE("effacée par la partie suivante", Store.HasSuspend());
+		BS_EQ("jamais un abandon", Store.Get()["stats"]["abandoned"].AsInt(), static_cast<int64>(0));
 	}
 	{
 		FBSMemoryDisk Disk;

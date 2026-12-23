@@ -33,6 +33,12 @@ struct FBSMenuProfile
 	TArray<FString> Recent;
 	/** Partie suspendue à reprendre (vide : aucune). */
 	FString Suspended;
+	/** Son arène et sa difficulté, en identifiants. */
+	FString SuspendedMap;
+	FString SuspendedDifficulty;
+	/** Partie d'une autre version du jeu : montrée, expliquée, plus jouable. */
+	bool bSuspendedStale = false;
+	bool CanResume() const { return !Suspended.IsEmpty() && !bSuspendedStale; }
 	FBSMenuLaunch Last;
 	/** « Alpha 0.1 · build 12 ». */
 	FString Version;

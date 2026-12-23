@@ -364,6 +364,17 @@ FString BSMatchPlay::SuspendText(EBSSuspendBar Bar)
 	return TEXT("Indisponible");
 }
 
+FString BSMatchPlay::SuspendLoss(const FString& EventLabel, bool bRift)
+{
+	if (EventLabel.IsEmpty() && !bRift)
+	{
+		return FString();
+	}
+	const FString Rift = bRift ? FString(TEXT("Portail de la Faille")) : FString();
+	return FString(TEXT("Tu ne le retrouveras pas à la reprise : ")) + EventLabel + (!EventLabel.IsEmpty() && bRift ? TEXT(", ") : TEXT("")) + Rift
+		+ TEXT(". Tout le reste est gardé.");
+}
+
 FString BSMatchPlay::RefusalText(const FString& Code)
 {
 	if (Code == TEXT("already_open")) { return TEXT("Déjà ouverte"); }

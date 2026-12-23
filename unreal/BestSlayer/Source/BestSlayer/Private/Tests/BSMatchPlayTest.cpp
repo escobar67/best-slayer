@@ -23,6 +23,8 @@ BS_TEST(FBSMatchPlayNamesTest, "BestSlayer.Match.PlayNames")
 	BS_TRUE("identifiant du jeu", BSMatchPlay::HeroIdOf(TEXT("demain_9")) == FString(TEXT("demain_9")));
 	BS_TRUE("Brèche", BSMatchPlay::HeroIdOf(TEXT("breche")) == FString(TEXT("breche")));
 	BS_TRUE("héros inconnu", BSMatchPlay::HeroIdOf(TEXT("autre")).IsEmpty());
+	BS_TRUE("rien à perdre", BSMatchPlay::SuspendLoss(FString(), false).IsEmpty());
+	BS_TRUE("étal et Faille annoncés", BSMatchPlay::SuspendLoss(TEXT("Marchand Louche"), true).Contains(TEXT("Marchand Louche, Portail")));
 	BS_TRUE("Crapaud", BSMatchPlay::BossIdOf(TEXT("Crapaud")) == FString(TEXT("mere_crachat")));
 	BS_TRUE("Recycleur", BSMatchPlay::BossIdOf(TEXT("grand_recycleur")) == FString(TEXT("grand_recycleur")));
 	BS_TRUE("boss inconnu", BSMatchPlay::BossIdOf(TEXT("")).IsEmpty());

@@ -215,9 +215,13 @@ FBSMenuProfile BSCoreMenuBridge::ToMenu(const FBSProfileStore& Store, const std:
 	{
 		const FBSSaveValue Info = Store.SuspendInfo();
 		Out.Suspended = Info.IsObject()
-			? HeroName(Info["hero"].AsText()) + FString(Dot) + (Info["wave"].AsInt() > 0
+			? HeroName(Info["hero"].AsText()) + FString(Dot) + (Info["player"]["level"].AsInt() > 0
+				? FString(TEXT("niveau ")) + FString::FromInt(static_cast<int32>(Info["player"]["level"].AsInt())) + FString(Dot) : FString()) + (Info["wave"].AsInt() > 0
 				? FString(TEXT("vague ")) + FString::FromInt(static_cast<int32>(Info["wave"].AsInt())) : FString(TEXT("avant la première vague")))
 			: FString(TEXT("Partie illisible"));
+		Out.SuspendedMap = BSSaveJson::FromUtf8(Info["map"].AsText());
+		Out.SuspendedDifficulty = BSSaveJson::FromUtf8(Info["difficulty"].AsText());
+		Out.bSuspendedStale = Store.IsSuspendOutdated();
 	}
 	Out.Last = LaunchFromSave(Store.Get()["last_launch"]);
 	return Out;

@@ -412,10 +412,11 @@ void FBSMenuPause::Rebuild()
 	Entry(TEXT("options"), T(TEXT("pause.options")));
 	if (Run.bSuspendExists && !Run.bTraining)
 	{
-		Entry(TEXT("suspend"), T(TEXT("pause.suspend")), Run.bSuspendNow ? FString() : Run.SuspendWhy, Run.bSuspendNow);
+		Entry(TEXT("suspend"), T(TEXT("pause.suspend")), Run.bSuspendNow ? FString(TEXT("Partie gardée, à reprendre depuis l'accueil")) : Run.SuspendWhy, Run.bSuspendNow);
 	}
-	// Un écart sépare ce qui garde la partie de ce qui la quitte
-	Y += 22.f;
+	// Un écart sépare ce qui garde la partie de ce qui la quitte, nommé quand les deux se côtoient
+	LossY = Run.bSuspendExists && !Run.bTraining ? Y + 26.f : 0.f;
+	Y += LossY > 0.f ? 38.f : 22.f;
 	if (!Run.bTraining)
 	{
 		Entry(TEXT("abandon"), T(TEXT("pause.abandon")));
@@ -451,6 +452,10 @@ void FBSMenuPause::OnAccept(const FBSMenuItem& Item)
 	else if (TileOf(Item.Id) >= 0)
 	{
 		Chosen = TileOf(Item.Id); // l'effet se lit déjà dessous : rien à valider
+	}
+	else if (Is(TEXT("suspend")) && !Run.SuspendLoss.IsEmpty())
+	{
+		Ask(FString(TEXT("Suspendre la partie ?")), Run.SuspendLoss, FString(TEXT("Suspendre")), FString(TEXT("Rester")), {TEXT("suspend"), FString()});
 	}
 	else if (Is(TEXT("abandon")))
 	{
@@ -535,6 +540,7 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 			C.Box({Combos->Rect.X + 24.f, Combos->Rect.Bottom() - 6.f, C.TextWidth(Combos->Label, BSMenuDraw::Title(34.f)), 1.f}, SteelLight);
 		}
 		DrawItems(C);
+		if (LossY > 0.f) { C.Text(Left, LossY, FString(TEXT("Quitter sans garder la partie")), BSMenuDraw::Body(18.f, Dim)); }
 		PaintRun(C);
 	}
 	if (H != nullptr)

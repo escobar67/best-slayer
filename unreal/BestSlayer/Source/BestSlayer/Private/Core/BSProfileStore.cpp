@@ -1165,6 +1165,19 @@ FBSSaveValue FBSProfileStore::SuspendInfo() const
 	return BSSaveJson::DecodeBigInts(V);
 }
 
+bool FBSProfileStore::IsSameGame(const FBSSaveValue& Data) const
+{
+	return Data["engine"].AsText() == "unreal" && Data["format"].AsInt() == SuspendFormat
+		&& Data["data_version"].AsInt(-1) == Config.DataVersion && Data["content_hash"].AsText() == Config.ContentHash;
+}
+
+bool FBSProfileStore::IsSuspendOutdated() const
+{
+	std::string Bytes;
+	FBSSaveValue Data;
+	return Disk.Read(BSProfileStoreDetail::SuspendFile, Bytes) && BSSaveJson::Unseal(Bytes, Data) && !IsSameGame(Data);
+}
+
 bool FBSProfileStore::SaveSuspend(const FBSSaveValue& Data)
 {
 	if (bReadOnly || !Data.IsObject())
@@ -1179,7 +1192,7 @@ bool FBSProfileStore::SaveSuspend(const FBSSaveValue& Data)
 	Full.Set("content_hash", Config.ContentHash);
 	Full.Set("saved_at", BSSaveFile::IsoTime(Disk.NowUnix()));
 	// Une autre attendait, restée cachée quand un autre jeu tenait le profil : remplacée, elle compte
-	const FBSSaveValue Older = SuspendInfo();
+	const FBSSaveValue Older = IsSuspendOutdated() ? FBSSaveValue() : SuspendInfo();
 	if (!BSSaveFile::WriteAtomic(Disk, BSProfileStoreDetail::SuspendFile, BSSaveJson::Seal(Full, false)))
 	{
 		// La partie continue : un « .tmp » complet ne doit pas revenir au prochain lancement
@@ -1215,9 +1228,12 @@ FBSSaveValue FBSProfileStore::ReadSuspend()
 	}
 	const bool bSound = BSSaveJson::Unseal(Bytes, Data);
 	const FBSSaveValue Raw = SuspendInfo();
-	const bool bSame = bSound && Data["engine"].AsText() == "unreal" && Data["format"].AsInt() == SuspendFormat
-		&& Data["data_version"].AsInt(-1) == Config.DataVersion && Data["content_hash"].AsText() == Config.ContentHash;
-	if (!bSame)
+	if (bSound && !IsSameGame(Data))
+	{
+		Notify(TEXT("Le jeu a été mis à jour : cette partie ne peut plus être reprise. Elle ne compte pas comme un abandon."));
+		return FBSSaveValue();
+	}
+	if (!bSound)
 	{
 		if (!Disk.Remove(BSProfileStoreDetail::SuspendFile))
 		{
@@ -1225,7 +1241,7 @@ FBSSaveValue FBSProfileStore::ReadSuspend()
 			return FBSSaveValue();
 		}
 		CountUnplayed(Raw);
-		Notify(TEXT("La partie suspendue ne peut pas être reprise (fichier modifié ou autre version du jeu) : elle compte comme un abandon."));
+		Notify(TEXT("La partie suspendue ne peut pas être reprise (fichier modifié ou abîmé) : elle compte comme un abandon."));
 		return FBSSaveValue();
 	}
 	return Data;
@@ -1251,7 +1267,8 @@ void FBSProfileStore::AbandonSuspend()
 		return;
 	}
 	const FBSSaveValue Raw = SuspendInfo();
-	if (Disk.Remove(BSProfileStoreDetail::SuspendFile))
+	const bool bCounts = !IsSuspendOutdated();
+	if (Disk.Remove(BSProfileStoreDetail::SuspendFile) && bCounts)
 	{
 		CountUnplayed(Raw);
 	}

@@ -89,7 +89,7 @@ void FBSMenuHome::Rebuild()
 	if (Phase == EBSMenuHomePhase::Main)
 	{
 		BuildMain(Items);
-		Default = Profile.Suspended.IsEmpty() ? (Profile.Games > 0 || Catalog.HiddenEntries.Contains(TEXT("tutorial")) ? TEXT("play") : TEXT("tutorial")) : TEXT("resume");
+		Default = !Profile.CanResume() ? (Profile.Games > 0 || Catalog.HiddenEntries.Contains(TEXT("tutorial")) ? TEXT("play") : TEXT("tutorial")) : TEXT("resume");
 	}
 	else if (Phase == EBSMenuHomePhase::Hero)
 	{
@@ -121,7 +121,24 @@ void FBSMenuHome::BuildMain(TArray<FBSMenuItem>& Out) const
 	};
 	if (!Profile.Suspended.IsEmpty())
 	{
-		Entry(TEXT("resume"), TEXT("Reprendre la partie"), Profile.Suspended);
+		const auto NameIn = [](const TArray<FBSMenuChoice>& Choices, const FString& Wanted)
+		{
+			for (const FBSMenuChoice& C : Choices)
+			{
+				if (C.Id == Wanted) { return C.Label; }
+			}
+			return FString();
+		};
+		const FString Place = NameIn(Catalog.Maps, Profile.SuspendedMap);
+		const FString Level = NameIn(Catalog.Difficulties, Profile.SuspendedDifficulty);
+		FBSMenuItem It = Make(TEXT("resume"), TEXT("Reprendre la partie"), EBSMenuItemKind::Entry, {Margin - 24.f, Y, MenuW, 78.f});
+		It.Note = Profile.Suspended;
+		It.More = Profile.bSuspendedStale ? FString(TEXT("Le jeu a été mis à jour : elle ne peut plus être reprise"))
+			: Place + (Place.IsEmpty() || Level.IsEmpty() ? FString() : FString(TEXT("  ·  "))) + Level;
+		It.bEnabled = !Profile.bSuspendedStale;
+		It.Rect.H += It.More.IsEmpty() ? 0.f : 24.f;
+		Out.Add(It);
+		Y += It.Rect.H + 4.f;
 	}
 	Entry(TEXT("play"), T(TEXT("menu.new_game")));
 	Entry(TEXT("tutorial"), T(TEXT("menu.tutorial")));
@@ -402,7 +419,7 @@ void FBSMenuHome::OnAccept(const FBSMenuItem& Item)
 			return;
 		}
 		Launch.Seed = Seed.Master;
-		if (!Profile.Suspended.IsEmpty())
+		if (Profile.CanResume())
 		{
 			Ask(FString(TEXT("Lancer une nouvelle partie ?")), T(TEXT("hub.la_partie_suspendue_sera")), T(TEXT("hub.lancer_quand_meme")), T(TEXT("confirm.cancel")), {TEXT("launch.force"), FString()});
 			return;

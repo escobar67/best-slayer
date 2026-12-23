@@ -7,6 +7,7 @@
 #include "CoreGlobals.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/Texture2D.h"
+#include "Hero/Control/BSHeroKeyWatch.h"
 #include "ImageCore.h"
 #include "ImageUtils.h"
 #include "InputCoreTypes.h"
@@ -343,6 +344,10 @@ FReply UBSMenuWidget::NativeOnMouseMove(const FGeometry& InGeometry, const FPoin
 	if (!Screen.IsValid())
 	{
 		return Super::NativeOnMouseMove(InGeometry, InMouseEvent);
+	}
+	if (Screen->Env.bPad && FBSHeroKeyWatch::IsOnPad())
+	{
+		return FReply::Handled(); // table bousculée : même seuil qu'en jeu, ni les icônes ni le curseur ne bougent
 	}
 	if (!InMouseEvent.GetCursorDelta().IsNearlyZero())
 	{
