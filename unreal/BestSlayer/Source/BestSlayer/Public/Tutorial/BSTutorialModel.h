@@ -123,6 +123,19 @@ namespace BSTutorial
 	BESTSLAYER_API FBSMenuColor LessonColor(EBSTutorialLesson Lesson);
 	/** Événements qu'un coup porté par le joueur sur un mannequin valide. */
 	BESTSLAYER_API TArray<FString> EventsOfHit(const FString& Tag);
+	/** Distance (m) à laquelle un combo lancé compte pour un mannequin : les croissants de Sévère portent jusque-là. */
+	inline constexpr float ComboNearM = 8.f;
+	/**
+	 * Le coup lancé finit un combo près d'un mannequin. Le finisher de Sévère s'écarte et rate la cible de près (choix D-03) :
+	 * attendre qu'il touche bloquait la leçon.
+	 */
+	BESTSLAYER_API bool ClosesCombo(int32 Step, bool bFinisher, double NearestM);
+	/**
+	 * Texte de la leçon. Quelques clés ont ici une phrase propre à Unreal, sans toucher à fr.po, commun avec le jeu Godot.
+	 */
+	BESTSLAYER_API FString Phrase(const FBSMenuTexts& Texts, const FString& Key);
+	/** Ligne de l'autel : niveaux gardés en réserve (touche à presser) ou partie mise en pause, selon le réglage. */
+	BESTSLAYER_API FString CardPhrase(const FBSMenuTexts& Texts, const FString& Key, bool bReserve, bool bPad);
 
 	/** Nom d'une technique réussie (`combo_cue` du héros : « charge_ready », « dash_followup »…) ; vide si Godot n'en dit rien. */
 	BESTSLAYER_API FString ComboText(const FBSMenuTexts& Texts, const FString& Kind, bool bPad);

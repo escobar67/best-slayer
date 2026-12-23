@@ -281,8 +281,9 @@ void ABSPracticeStage::Dismiss()
 	{
 		const FVector Feet = Body->GetActorLocation() - FVector(0.0, 0.0, Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 		if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, Feet, static_cast<float>(Body->GetActorRotation().Yaw) + 35.f, 0.f, false, BSPracticeStageDetail::BossMarkScale)) { Mark->Leave(0.7f); }
-		PlayAt(TEXT("wall_slam"), Feet);
-		if (UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>()) { Shaker->AddShake(0.35f); }
+		// Une dépouille déjà en train de se dissoudre part sans choc : seul un boss debout ébranle le sol
+		if (Boss.IsValid()) { PlayAt(TEXT("wall_slam"), Feet); }
+		if (UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>(); Shaker != nullptr && Boss.IsValid()) { Shaker->AddShake(0.35f); }
 	}
 	ClearFoes();
 }

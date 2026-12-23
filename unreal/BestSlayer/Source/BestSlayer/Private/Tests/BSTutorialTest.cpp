@@ -10,6 +10,7 @@
 
 #include "BSTutorialRecorder.h"
 #include "Tutorial/BSPracticeScreens.h"
+#include "Tutorial/BSTutorialKeys.h"
 #include "Tutorial/BSTutorialScreens.h"
 
 namespace BSTutorialTestUtil
@@ -239,7 +240,6 @@ BS_TEST(FBSTutorialKeysTest, "BestSlayer.Tutorial.Touches")
 	BS_TRUE("la touche du joueur", BSTutorial::KeyName(TEXT("interact"), false) == FString(TEXT("Retour arrière")) && BSTutorial::KeyName(TEXT("dash"), true) == FString(TEXT("LB")));
 	BS_TRUE("souris en court", BSTutorial::KeyName(TEXT("attack"), false) == FString(TEXT("Clic G")));
 	BS_TRUE("sans réponse : touche de départ", BSTutorial::KeyName(TEXT("jump"), false) == FString(TEXT("Espace")));
-	BS_TRUE("la marche reste un stick", BSTutorial::KeyName(TEXT("move_left"), true) == FString(TEXT("Stick G")));
 	for (const float W : {1920.f, 1440.f})
 	{
 		// Longs noms de touches : rien ne déborde
@@ -251,14 +251,37 @@ BS_TEST(FBSTutorialKeysTest, "BestSlayer.Tutorial.Touches")
 		O.Labels = World();
 		O.Tick(1.f);
 		BS_TRUE("HUD lisible", OverlayFlaws(O, W < 1500.f ? TEXT("hub_tuto_touches_4_3") : TEXT("hub_tuto_touches"), W).IsEmpty());
+		FBSPracticeOverlay Fight(Catalog());
+		Fight.Aim = Aim();
+		Fight.Hero = Fighter(TEXT("severe"));
+		Fight.Tick(0.1f);
+		BS_TRUE("combat lisible", OverlayFlaws(Fight, W < 1500.f ? TEXT("hub_entrainement_touches_4_3") : TEXT("hub_entrainement_touches"), W).IsEmpty());
 		FBSTutorialInfo Forge(Catalog(), FBSTutorialInfo::ETopic::Forge, Shipped().ForgeLines, TEXT("severe"));
 		Forge.Resize(W);
 		Wait(Forge, 1.f);
 		BS_TRUE("forge lisible", PaintFlaws(Forge, W < 1500.f ? TEXT("hub_tuto_forge_touches_4_3") : TEXT("hub_tuto_forge_touches"), W).IsEmpty());
 	}
 	BSTutorial::SetKeySource(nullptr);
+	FBSBindings B = BSSettingsModel::DefaultBindings();
+	const FBSKeyLayout Layout;
+	const auto Label = [&B, &Layout](const TCHAR* Action, bool bPad) { return BSTutorialKeys::Label(B, Layout, FString(Action), bPad); };
+	BS_TRUE("marche au stick gauche", Label(TEXT("move_left"), true) == FString(TEXT("Stick G")));
+	BSSettingsModel::Assign(B, "look_left", "F");
+	BS_TRUE("F donnée à la caméra : l'interaction n'a plus de touche", BSTutorialKeys::Keyless(B, TEXT("interact"), false));
+	BS_TRUE("mais garde F pour le tutoriel", Label(TEXT("interact"), false) == FString(TEXT("F")));
+	BSSettingsModel::Assign(B, "look_right", "LeftShift");
+	BS_TRUE("dash sans touche : à régler", Label(TEXT("dash"), false) == FString(TEXT("à régler")));
+	B.Keys["dash"].Of(EBSBindSlot::Gamepad).clear();
+	BS_TRUE("RB cédé : B marche encore, et s'écrit", Label(TEXT("dash"), true) == FString(TEXT("B")) && !BSTutorialKeys::Keyless(B, TEXT("dash"), true));
+	BSSettingsModel::Assign(B, "move_left", "Gamepad_DPad_Left");
+	BS_TRUE("marche à la croix", Label(TEXT("move_left"), true) == FString(TEXT("Croix ←")));
+	BSSettingsModel::Assign(B, "move_forward", "Gamepad_RightStick_Up");
+	BS_TRUE("marche au stick droit", Label(TEXT("move_forward"), true) == FString(TEXT("Stick D")));
 	BS_EQ("un seul stick à la manette", BSTutorial::KeyNames(Walk, true).Num(), 1);
 	BS_TRUE("action inconnue : rien", BSTutorial::KeyName(TEXT("voler"), false).IsEmpty());
+	BS_TRUE("3e coup au contact : combo validé, même s'il s'écarte", BSTutorial::ClosesCombo(2, false, 1.0) && BSTutorial::ClosesCombo(0, true, 2.5));
+	BS_FALSE("2e coup : pas encore", BSTutorial::ClosesCombo(1, false, 1.0));
+	BS_FALSE("3e coup loin de tout mannequin", BSTutorial::ClosesCombo(2, true, 9.0));
 	BS_EQ("un coup simple", BSTutorial::EventsOfHit(TEXT("attack_1")).Num(), 1);
 	BS_EQ("un finisher vaut aussi le combo", BSTutorial::EventsOfHit(TEXT("finisher")).Num(), 2);
 	BS_EQ("le Moulinet aussi", BSTutorial::EventsOfHit(TEXT("moulinet")).Num(), 2);
@@ -291,6 +314,19 @@ BS_TEST(FBSTutorialCardsTest, "BestSlayer.Tutorial.Cartes")
 		int32 Taken = 0;
 		for (const FBSMenuEvent& E : S.Events) { Taken += E.Id == FString(TEXT("card")) ? 1 : 0; }
 		BS_EQ("une seule carte", Taken, 1);
+	}
+	const TArray<FBSMenuPicked> Three = BSTutorial::SampleCards(Loot, Art, TEXT("severe"), Shipped().CardRarities);
+	const FBSMenuTexts& Texts = Catalog().Texts;
+	const FString What = TEXT("tuto.cards.what");
+	BS_TRUE("réserve allumée : la touche, au clavier et à la manette", BSTutorial::CardPhrase(Texts, What, true, false).Contains(TEXT("[C]")) && BSTutorial::CardPhrase(Texts, What, true, true).Contains(TEXT("[LB]")));
+	BS_TRUE("réserve éteinte : la pause", BSTutorial::CardPhrase(Texts, What, false, false).Contains(TEXT("pause")));
+	for (const bool bReserve : {true, false})
+	{
+		FBSTutorialCards S(Catalog(), Shipped().CardLines, Three, bReserve);
+		S.Env.bPad = bReserve;
+		S.Resize(1440.f);
+		Wait(S, 1.f);
+		BS_TRUE("leçon lisible en 4:3", PaintFlaws(S, bReserve ? TEXT("hub_tuto_cartes_reserve_4_3") : TEXT("hub_tuto_cartes_pause_4_3"), 1440.f).IsEmpty());
 	}
 	BS_TRUE("absente : sautée", BSTutorial::SampleCards(Loot, Art, TEXT("severe"), {TEXT("inexistante"), TEXT("rare")}).Num() == 1);
 	BS_PASS;
@@ -337,7 +373,7 @@ BS_TEST(FBSTutorialOverlayTest, "BestSlayer.Tutorial.Affichage")
 			BS_TRUE("tout est fait", M.IsComplete());
 			FRecorder R(Size.W);
 			O.Paint(R);
-			BS_TRUE("bannière de fin", R.HasText(Catalog().T(TEXT("tuto.done"))));
+			BS_TRUE("bannière de fin", R.HasText(TEXT("Tutoriel terminé !")));
 			BS_TRUE("fin lisible", OverlayFlaws(O, FString(TEXT("hub_tuto_fin")) + Tail, Size.W).IsEmpty());
 			BS_FALSE("la bannière d'abord", O.IsBannerOver());
 			O.Tick(FBSTutorialOverlay::BannerS);

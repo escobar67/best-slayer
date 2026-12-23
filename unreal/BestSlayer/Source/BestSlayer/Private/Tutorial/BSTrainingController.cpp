@@ -16,6 +16,7 @@
 #include "Tutorial/BSTrainingDraw.h"
 #include "Tutorial/BSTrainingStage.h"
 #include "Tutorial/BSTrainingWidget.h"
+#include "Tutorial/BSTutorialKeys.h"
 #include "Tutorial/BSTutorialModel.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuPause.h"
@@ -88,7 +89,7 @@ bool ABSTrainingController::Attach(ABSTrainingStage* InStage)
 	BSTutorial::SetKeySource([](const FString& Action, bool bPad)
 	{
 		const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get();
-		return Mine != nullptr ? Mine->KeyLabel(Action, bPad) : FString();
+		return Mine != nullptr ? BSTutorialKeys::Label(Mine->GetStore().GetBindings(), Mine->GetKnownLayout(), Action, bPad) : FString();
 	});
 	ApplySettings();
 	return true;
@@ -191,6 +192,7 @@ void ABSTrainingController::CloseScreen()
 	bOptions = false;
 	bShowMouseCursor = false;
 	SetInputMode(FInputModeGameOnly());
+	ResumeKeys(); // un bouton encore tenu depuis le panneau ne lance ni saut ni dash
 }
 
 void ABSTrainingController::WatchOffers()
@@ -218,6 +220,7 @@ void ABSTrainingController::WatchOffers()
 		{
 			bShowMouseCursor = false;
 			SetInputMode(FInputModeGameOnly());
+			ResumeKeys();
 		}
 	}
 }
@@ -342,12 +345,20 @@ void ABSTrainingController::ReadKeys()
 	{
 		return;
 	}
-	const bool bInteract = UBSInputBinder::WasJustPressed(*this, TEXT("interact"));
-	bOpenedByPad = WasInputKeyJustPressed(EKeys::Gamepad_Special_Left) || (bInteract && !UBSInputBinder::WasJustPressed(*this, TEXT("interact"), true)) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Right);
+	// Interaction laissée sans touche : F et X la gardent, sinon l'autel et la Faille seraient hors d'atteinte
+	const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get();
+	const auto Rescue = [this, Mine](bool bPad, const FKey& Key)
+	{
+		return Mine != nullptr && WasInputKeyJustPressed(Key) && BSTutorialKeys::Keyless(Mine->GetStore().GetBindings(), TEXT("interact"), bPad);
+	};
+	const bool bBoard = UBSInputBinder::WasJustPressed(*this, TEXT("interact"), true) || Rescue(false, EKeys::F);
+	const bool bInteract = bBoard || UBSInputBinder::WasJustPressed(*this, TEXT("interact")) || Rescue(true, EKeys::Gamepad_FaceButton_Left);
+	bOpenedByPad = WasInputKeyJustPressed(EKeys::Gamepad_Special_Left) || (bInteract && !bBoard) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Right);
 	if (WasInputKeyJustPressed(EKeys::F1) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Left))
 	{
 		S->OnPanelKey();
-		return;
+		// Au tutoriel, cette touche n'ouvre rien : si le joueur y a mis l'interaction, elle passe
+		if (!bInteract || Screen.IsValid()) { return; }
 	}
 	if (IsInputKeyDown(EKeys::LeftControl) || IsInputKeyDown(EKeys::RightControl))
 	{
@@ -407,7 +418,7 @@ void ABSTrainingController::PlaySound(EBSMenuSound Sound) const
 	case EBSMenuSound::Focus: break;
 	case EBSMenuSound::Accept: Name = TEXT("ui.card_pick"); break;
 	case EBSMenuSound::Back: Name = TEXT("skill_hover"); break;
-	case EBSMenuSound::Refuse: Name = TEXT("hero_lock"); break;
+	case EBSMenuSound::Refuse: Name = TEXT("ui.refuse"); break;
 	case EBSMenuSound::Open: Name = TEXT("ui.offer_open"); break;
 	case EBSMenuSound::HeroFocus: Name = TEXT("hero_hover"); break;
 	case EBSMenuSound::HeroLock: Name = TEXT("hero_lock"); break;
@@ -426,14 +437,6 @@ void ABSTrainingController::ApplySettings()
 		R->SetReduceMotion(Settings.bReduceMotion);
 	}
 	ABSVfxWorld::SetPhotosensitive(this, Settings.bPhotosensitive);
-	if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>())
-	{
-		// Les menus du jeu ne règlent le son qu'avec le HUD de combat, absent du tutoriel
-		Audio->SetBusVolume(TEXT("Musique"), BSMenuOptions::BusVolume(Settings, Settings.Music));
-		Audio->SetBusVolume(TEXT("Effets"), BSMenuOptions::BusVolume(Settings, Settings.Effects));
-		Audio->SetBusVolume(TEXT("Ambiance"), BSMenuOptions::BusVolume(Settings, Settings.Ambience));
-		Audio->SetBusVolume(TEXT("Voix"), BSMenuOptions::BusVolume(Settings, Settings.Voices));
-		Audio->SetBusVolume(TEXT("Interface"), BSMenuOptions::BusVolume(Settings, Settings.Interface));
-	}
+	// Le son suit déjà UBSSettingsSubsystem : le régler ici aussi baissait deux fois l'ambiance
 	if (ABSTrainingStage* S = Stage.Get()) { S->OnSettings(); }
 }

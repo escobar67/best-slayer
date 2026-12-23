@@ -177,7 +177,12 @@ void BSTrainingDraw::Vitals(IBSMenuCanvas& C, const FBSTrainingHero& Hero, bool 
 		Shown += P.Ready >= 0.f ? 1 : 0;
 	}
 	const float Side = 66.f;
-	const float Gap = 14.f;
+	float Gap = 14.f;
+	for (const FPiece& P : All)
+	{
+		// Un long nom de touche (« Retour arrière ») écarte les cases : les pastilles ne se touchent jamais
+		if (P.Ready >= 0.f) { Gap = FMath::Max(Gap, BSMenuDraw::KeyWidth(C, BSTutorial::KeyName(FString(P.Action), bPad)) + 12.f - Side); }
+	}
 	const float BarW = FMath::Clamp(Room - 480.f, 300.f, 420.f);
 	const float Total = BarW + 28.f + static_cast<float>(Shown) * (Side + Gap) - Gap;
 	const float X = (Room - Total) * 0.5f;

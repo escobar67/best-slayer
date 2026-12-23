@@ -352,6 +352,19 @@ void ABSTutorialStage::HandleStruck(int32 Damage, const FString& Tag, int32 Inde
 	}
 }
 
+void ABSTutorialStage::NoteSwing(int32 Step, bool bFinisher)
+{
+	const ABSMenuHubActor* Place = Hub.Get();
+	if (Place == nullptr || !Overlay.IsValid())
+	{
+		return;
+	}
+	const FVector2D At = Place->WorldToPlan(HeroFeet());
+	double Nearest = TNumericLimits<double>::Max();
+	for (const FTarget& Target : Targets) { Nearest = FMath::Min(Nearest, FVector2D::Distance(At, Target.At)); }
+	if (BSTutorial::ClosesCombo(Step, bFinisher, Nearest)) { Record(TEXT("combo_finisher")); }
+}
+
 void ABSTutorialStage::OnSettings()
 {
 	ZoneTint = Adapted(FBSMenuColor::Hex(0xE0331F)); // rouge du corps à corps, comme les annonces du Faucheur
@@ -372,6 +385,7 @@ void ABSTutorialStage::BindCombos()
 		{
 			switch (Event.Type)
 			{
+			case EBSCombatEvent::SwingStart: NoteSwing(Event.Step, Event.bFinisher || Event.bMoulinet); break;
 			case EBSCombatEvent::LungeStart: Opening = Event.bCharge ? TEXT("charge_followup") : TEXT("dash_followup"); break;
 			case EBSCombatEvent::PlungeDive: Opening = TEXT("plunge_followup"); break;
 			case EBSCombatEvent::FollowUpOpened: ShowCombo(Opening); break;
@@ -395,18 +409,21 @@ void ABSTutorialStage::BindCombos()
 	{
 		BrecheMoves = Breche->OnBrecheEvent.AddWeakLambda(this, [this](const FBSBrecheEventInfo& Event)
 		{
-			if (Event.Kind == EBSBrecheEventKind::ComboCue) { ShowCombo(Event.Name.ToString()); }
+			if (Event.Kind == EBSBrecheEventKind::SwingStart) { NoteSwing(Event.Step, false); }
+			else if (Event.Kind == EBSBrecheEventKind::ComboCue) { ShowCombo(Event.Name.ToString()); }
 		});
 	}
 }
 
 void ABSTutorialStage::HandleSevereMove(const FBSSevereEventInfo& Event)
 {
-	if (Event.Kind == EBSSevereEventKind::ComboCue) { ShowCombo(Event.Name.ToString()); }
+	if (Event.Kind == EBSSevereEventKind::Attacked) { NoteSwing(Event.Step, false); }
+	else if (Event.Kind == EBSSevereEventKind::ComboCue) { ShowCombo(Event.Name.ToString()); }
 }
 
 void ABSTutorialStage::HandleDemain9Move(const FBSDemain9EventInfo& Event)
 {
+	if (Event.Kind == EBSDemain9EventKind::SwingStart) { NoteSwing(Event.Step, Event.bFinisher); }
 	if (Event.Kind != EBSDemain9EventKind::Cue) { return; }
 	if (Event.Cue == EBSDemain9CueKind::DashFollowUp) { ShowCombo(TEXT("dash_followup")); }
 	else if (Event.Cue == EBSDemain9CueKind::ChargeFollowUp) { ShowCombo(TEXT("charge_followup")); }
@@ -649,7 +666,7 @@ void ABSTutorialStage::OnInteract()
 	}
 	else if (Id == TEXT("cards"))
 	{
-		PC->ShowScreen(MakeShared<FBSTutorialCards>(Catalog, Config.CardLines, Samples), EBSTrainingHold::Hero);
+		PC->ShowScreen(MakeShared<FBSTutorialCards>(Catalog, Config.CardLines, Samples, PC->GetSettings().bOfferReserve), EBSTrainingHold::Hero);
 	}
 	else if (Id == TEXT("rift"))
 	{

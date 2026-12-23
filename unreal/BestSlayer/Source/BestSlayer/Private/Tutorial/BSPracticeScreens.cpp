@@ -62,7 +62,7 @@ void FBSPracticeOverlay::Paint(IBSMenuCanvas& C) const
 		BSMenuDraw::Key(Low, 48.f, 1032.f, KeyName);
 		Low.Text(48.f + KeyW + 12.f, 1032.f, FString(TEXT("Boss et réglages")), BSMenuDraw::Body(20.f));
 		Low.Text(48.f, 988.f, BSMenuFormat::GroupDigits(Dps), BSMenuDraw::Number(34.f, Dps > 0 ? Ink : Dim));
-		Low.Text(48.f + Low.TextWidth(BSMenuFormat::GroupDigits(Dps), BSMenuDraw::Number(34.f)) + 10.f, 988.f, Catalog.T(TEXT("practice.sheet.dps")), BSMenuDraw::Body(19.f, Dim));
+		Low.Text(48.f + Low.TextWidth(BSMenuFormat::GroupDigits(Dps), BSMenuDraw::Number(34.f)) + 10.f, 988.f, BSTutorial::Phrase(Catalog.Texts, TEXT("practice.sheet.dps")), BSMenuDraw::Body(19.f, Dim));
 	}
 	if (bDown)
 	{
@@ -189,7 +189,7 @@ void FBSPracticePanel::OnPaint(IBSMenuCanvas& C) const
 	const FString Big = BSMenuFormat::GroupDigits(Dps);
 	const FBSMenuTextStyle Number = BSMenuDraw::Number(72.f, Dps > 0 ? Ink : Dim);
 	C.TextFit(X, R.Y + 136.f, W - 100.f, Big, Number, 40.f);
-	C.Text(X + FMath::Min(C.TextWidth(Big, Number), W - 100.f) + 14.f, R.Y + 136.f, Catalog.T(TEXT("practice.sheet.dps")), BSMenuDraw::Body(20.f, Dim));
+	C.Text(X + FMath::Min(C.TextWidth(Big, Number), W - 100.f) + 14.f, R.Y + 136.f, BSTutorial::Phrase(Catalog.Texts, TEXT("practice.sheet.dps")), BSMenuDraw::Body(20.f, Dim));
 	BSMenuDraw::Rule(C, X, R.Y + 156.f, W, SteelLight.WithA(0.5f));
 	if (!Notice.IsEmpty())
 	{

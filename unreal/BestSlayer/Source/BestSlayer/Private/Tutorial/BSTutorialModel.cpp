@@ -26,6 +26,7 @@ namespace BSTutorialModelDetail
 		{TEXT("skill"), TEXT("Clic D"), TEXT("LT")},
 		{TEXT("ultimate"), TEXT("E"), TEXT("Y")},
 		{TEXT("interact"), TEXT("F"), TEXT("X")},
+		{TEXT("open_offer"), TEXT("C"), TEXT("LB")},
 	};
 
 	static FVector2D Point(const FBSFlatJson& Json, const FString& Key, const FVector2D& Fallback)
@@ -217,10 +218,8 @@ FString BSTutorial::KeyName(const FString& Action, bool bPad)
 		{
 			continue;
 		}
-		// Marche à la manette : un seul stick, pas ses quatre directions
-		const bool bStick = bPad && Action.StartsWith(TEXT("move_"));
 		const FKeySource Source = BSTutorialModelDetail::KeySource;
-		const FString Mine = Source != nullptr && !bStick ? Source(Action, bPad) : FString();
+		const FString Mine = Source != nullptr ? Source(Action, bPad) : FString();
 		if (Mine == FString(TEXT("Clic gauche"))) { return FString(TEXT("Clic G")); }
 		if (Mine == FString(TEXT("Clic droit"))) { return FString(TEXT("Clic D")); }
 		return !Mine.IsEmpty() ? Mine : FString(bPad ? Row.Pad : Row.Board);
@@ -280,6 +279,37 @@ TArray<FString> BSTutorial::EventsOfHit(const FString& Tag)
 		Out.Add(FString(TEXT("combo_finisher")));
 	}
 	return Out;
+}
+
+bool BSTutorial::ClosesCombo(int32 Step, bool bFinisher, double NearestM) { return (bFinisher || Step == 2) && NearestM <= static_cast<double>(ComboNearM); }
+
+FString BSTutorial::Phrase(const FBSMenuTexts& Texts, const FString& Key)
+{
+	struct FRow
+	{
+		const TCHAR* Key;
+		const TCHAR* Text;
+	};
+	static const FRow Rows[] = {
+		{TEXT("tuto.checklist_title"), TEXT("Tutoriel · %s   %d / %d")},
+		{TEXT("tuto.done"), TEXT("Tutoriel terminé !")},
+		{TEXT("tuto.rift.reward"), TEXT("Si tu survis, tu gagnes de l'or, de la poussière de Faille et une carte rare ou mieux.")},
+		{TEXT("practice.sheet.dps"), TEXT("dégâts/s · 5 s")}};
+	for (const FRow& Row : Rows)
+	{
+		if (Key == FString(Row.Key)) { return FString(Row.Text); }
+	}
+	return Texts.Get(Key);
+}
+
+FString BSTutorial::CardPhrase(const FBSMenuTexts& Texts, const FString& Key, bool bReserve, bool bPad)
+{
+	if (bReserve && Key == FString(TEXT("tuto.cards.what")))
+	{
+		return FBSMenuTexts::Fill(TEXT("Chaque niveau gagné met 3 cartes en réserve. Appuie sur [%s] quand tu veux : tu en gardes une. Le cadre et les losanges donnent la rareté."),
+			{KeyName(TEXT("open_offer"), bPad)});
+	}
+	return Phrase(Texts, Key);
 }
 
 FString BSTutorial::Emblem(const FBSFlatJson& Art, const FString& Id, const FString& Family, const FString& Hero, const FString& Kit)

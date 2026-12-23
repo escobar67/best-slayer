@@ -119,7 +119,7 @@ void FBSTutorialOverlay::Paint(IBSMenuCanvas& C) const
 	if (BannerAge < BannerS)
 	{
 		const FBSMenuLayer Layer(C, Banner, 0.f, -16.f * (1.f - BannerIn));
-		BSTrainingDraw::Ribbon(C, 350.f, Catalog.T(TEXT("tuto.done")), BSMenuDraw::Title(76.f, GoldLight), Gold);
+		BSTrainingDraw::Ribbon(C, 350.f, BSTutorial::Phrase(Catalog.Texts, TEXT("tuto.done")), BSMenuDraw::Title(76.f, GoldLight), Gold);
 	}
 }
 
@@ -141,7 +141,7 @@ void FBSTutorialOverlay::PaintPlate(IBSMenuCanvas& C) const
 
 	// La consigne donne la largeur du bandeau, bornée : il ne mange jamais le champ de vision
 	const FBSMenuTextStyle Line = BSMenuDraw::Strong(28.f, bFlash || bAll ? Tint : Ink);
-	FString Text = bAll && !bFlash ? Catalog.T(TEXT("tuto.done")) : (Goal != nullptr ? Catalog.T(Goal->Label) : FString());
+	FString Text = bAll && !bFlash ? BSTutorial::Phrase(Catalog.Texts, TEXT("tuto.done")) : (Goal != nullptr ? Catalog.T(Goal->Label) : FString());
 	const TArray<FString> Keys = !bFlash && Goal != nullptr ? BSTutorial::KeyNames(Goal->Actions, Env.bPad) : TArray<FString>();
 	if (bFlash || bAll)
 	{
@@ -167,7 +167,7 @@ void FBSTutorialOverlay::PaintPlate(IBSMenuCanvas& C) const
 		C.Gradient({R.X + 3.f, R.Y, R.W - 3.f, R.H}, true, {{0.f, Tint.WithA(0.34f * Glow)}, {1.f, Tint.WithA(0.f)}});
 	}
 	C.TextFit(R.X + Pad, R.Y + 34.f, W - 2.f * Pad,
-		BSMenuFormat::Upper(Catalog.Texts.Format(TEXT("tuto.checklist_title"), {Hero.Name, FString::FromInt(Model.NumDone()), FString::FromInt(Model.Num())})),
+		BSMenuFormat::Upper(FBSMenuTexts::Fill(BSTutorial::Phrase(Catalog.Texts, TEXT("tuto.checklist_title")), {Hero.Name, FString::FromInt(Model.NumDone()), FString::FromInt(Model.Num())})),
 		BSMenuDraw::Label(18.f, Dim));
 
 	// Un cran par action : allumé, il prend la couleur de ce que l'action enseigne
@@ -439,7 +439,7 @@ void FBSTutorialInfo::OnPaint(IBSMenuCanvas& C) const
 			C.Box({R.X + 56.f, Y, R.W - 112.f, 1.f}, Steel.WithA(0.14f));
 		}
 		PaintSign(C, Lines[I], {R.X + 56.f, Y + 4.f, SignW, 110.f});
-		const FString Text = Texts.Format(Lines[I], {Key});
+		const FString Text = FBSMenuTexts::Fill(BSTutorial::Phrase(Texts, Lines[I]), {Key});
 		const float Room = R.Right() - 56.f - X;
 		const int32 Rows = C.Wrap(Text, Style, Room).Num();
 		C.Paragraph(X, Y + 67.f - 16.f * static_cast<float>(Rows - 1), Room, Text, Style, 32.f, 3);
@@ -492,7 +492,7 @@ void FBSTutorialEnd::OnPaint(IBSMenuCanvas& C) const
 	const float K = Enter(Env, Time);
 	const FBSMenuLayer Layer(C, K, 0.f, 14.f * (1.f - K));
 	const FBSMenuRect R = Frame();
-	BSTrainingDraw::Shell(C, R, K, Texts.Get(TEXT("tuto.done")), Gold);
+	BSTrainingDraw::Shell(C, R, K, BSTutorial::Phrase(Texts, TEXT("tuto.done")), Gold);
 	const FBSMenuRect Face{R.X + 56.f, R.Y + 140.f, 250.f, 250.f};
 	float X = Face.X;
 	if (const FBSMenuHero* H = Catalog.Hero(Hero))
@@ -630,7 +630,7 @@ void FBSTutorialCards::OnPaint(IBSMenuCanvas& C) const
 		float Y = 222.f;
 		for (const FString& Line : Lines)
 		{
-			Y = C.Paragraph(Width * 0.5f, Y, FMath::Min(1040.f, Width - 160.f), T(Line), Style, 33.f, 2) + 6.f;
+			Y = C.Paragraph(Width * 0.5f, Y, FMath::Min(1040.f, Width - 160.f), BSTutorial::CardPhrase(Texts, Line, bReserve, Env.bPad), Style, 33.f, 2) + 6.f;
 		}
 	}
 	for (int32 I = 0; I < Cards.Num() && I < Page.Items.Num(); ++I)
