@@ -1,9 +1,12 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Enemies/BSEnemyFx.h"
+#include "Enemies/BSEnemySpecialBrains.h"
 #include "Enemies/Elites/BSEliteEnemies.h"
 #include "Match/BSMatchBosses.h"
 #include "Bosses/BSRecycleurProps.h"
+#include "Net/BSNetBossFx.h"
 #include "BSNetReplicaActors.generated.h"
 
 class UBSNetDangerView;
@@ -27,8 +30,10 @@ public:
 	virtual void FollowHealth(float Ratio) = 0;
 	/** Mort décidée par l'hôte. bFuse : sa propre explosion ; bByHero : un héros l'a tué. */
 	virtual void ShowDeath(bool bFuse, bool bByHero) = 0;
+	/** Fissure annoncée par l'hôte ; seul le Fissureur en ouvre. */
+	virtual void ShowFissure(const FBSNetFissure& Crack) {}
 
-	/** Acteur de ce type (faucheur, tireur, tank, petard) ; nullptr s'il n'est pas porté. */
+	/** Acteur de ce type (les sept ennemis du jeu) ; nullptr s'il est inconnu. */
 	static UClass* ClassFor(const FString& EnemyId);
 	static FBSNetFoe* Of(AActor* Actor);
 
@@ -39,6 +44,8 @@ protected:
 	/** Prochain tic de mèche (s) et nombre de tics joués. */
 	float BeepLeft = 0.f;
 	int32 Beeps = 0;
+	/** Temps vécu ici (s) : les annonces animées le lisent par AIClock. */
+	float AliveS = 0.f;
 };
 
 /** Boss répliqué. */
@@ -118,6 +125,8 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return 0; }
 	virtual ABSEnemyBase& Body() override { return *this; }
+	/** Ce que son acteur joue en changeant de phase : cône au sol, puis coup de bouclier. */
+	void EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After);
 	virtual void Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) override;
 	virtual void FollowPhase(EBSEnemyPhase Wanted) override;
 	virtual void FollowHealth(float Ratio) override;
@@ -150,6 +159,110 @@ protected:
 	virtual void SetupFromData(const FBSEnemyData& InData) override;
 	virtual void OnPhaseEntered(EBSEnemyPhase NewPhase) override {}
 	virtual void OnDeath(bool bByDamage) override;
+};
+
+/** Fissureur : il plonge et ressort comme chez l'hôte, qui dit où s'ouvre chaque fissure. */
+UCLASS(NotBlueprintable)
+class BESTSLAYER_API ABSNetFissureur : public ABSEliteFissureur, public FBSNetFoe
+{
+	GENERATED_BODY()
+	friend struct FBSNetFoeRun;
+public:
+	virtual void Tick(float DeltaSeconds) override;
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return 0; }
+	virtual ABSEnemyBase& Body() override { return *this; }
+	void EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After);
+	void StepShow(float Dt);
+	virtual void Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) override;
+	virtual void FollowPhase(EBSEnemyPhase Wanted) override;
+	virtual void FollowHealth(float Ratio) override;
+	virtual void ShowDeath(bool bFuse, bool bByHero) override;
+	virtual void ShowFissure(const FBSNetFissure& Crack) override;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void SetupFromData(const FBSEnemyData& InData) override;
+	virtual void OnEmerged() override {} // la flaque d'une Élite vient de l'hôte
+	virtual void OnDeath(bool bByDamage) override;
+	virtual void DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const override;
+
+private:
+	struct FCrack
+	{
+		FBSFissure Zone;
+		int32 Seed = 0;
+		float CrustLeft = 0.f;
+	};
+	static constexpr int32 MaxCracks = 16;
+	TArray<FCrack> Cracks;
+	BSEnemyFx::FFissureLook CrackLook;
+};
+
+/** Soigneur : les filaments vont aux plus blessés, choisis par la règle du jeu sur les PV reçus. */
+UCLASS(NotBlueprintable)
+class BESTSLAYER_API ABSNetSoigneur : public ABSEliteSoigneur, public FBSNetFoe
+{
+	GENERATED_BODY()
+	friend struct FBSNetFoeRun;
+public:
+	virtual void Tick(float DeltaSeconds) override;
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return 0; }
+	virtual ABSEnemyBase& Body() override { return *this; }
+	void EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After);
+	void StepShow(float Dt);
+	virtual void Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) override;
+	virtual void FollowPhase(EBSEnemyPhase Wanted) override;
+	virtual void FollowHealth(float Ratio) override;
+	virtual void ShowDeath(bool bFuse, bool bByHero) override;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void SetupFromData(const FBSEnemyData& InData) override;
+	virtual void OnPulse() override {}
+	virtual void OnDeath(bool bByDamage) override;
+	virtual void DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const override;
+
+private:
+	TArray<TWeakObjectPtr<ABSEnemyBase>> Tended;
+	FLinearColor TendColor = FLinearColor(0.8f, 1.f, 0.92f);
+	float TendK = 0.f;
+};
+
+/** Volant : la ligne vise le héros vers lequel il est tourné, le piqué suit la trajectoire reçue. */
+UCLASS(NotBlueprintable)
+class BESTSLAYER_API ABSNetVolant : public ABSEliteVolant, public FBSNetFoe
+{
+	GENERATED_BODY()
+	friend struct FBSNetFoeRun;
+public:
+	virtual void Tick(float DeltaSeconds) override;
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return 0; }
+	virtual ABSEnemyBase& Body() override { return *this; }
+	void EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After);
+	void StepShow(float Dt);
+	virtual void Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) override;
+	virtual void FollowPhase(EBSEnemyPhase Wanted) override;
+	virtual void FollowHealth(float Ratio) override;
+	virtual void ShowDeath(bool bFuse, bool bByHero) override;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void SetupFromData(const FBSEnemyData& InData) override;
+	virtual void OnPhaseEntered(EBSEnemyPhase NewPhase) override {}
+	virtual void OnDiveLanded() override {}
+	virtual void OnDeath(bool bByDamage) override;
+	virtual void DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const override;
+
+private:
+	FVector Middle() const;
+	/** Pieds du héros visé : dans l'axe du regard, à portée de piqué. */
+	FVector PickAim() const;
+	BSEnemyFx::FDiveLook DiveLook;
+	FVector AimFeet = FVector::ZeroVector;
+	FVector DiveStartAt = FVector::ZeroVector;
+	float LineHeightCm = 100.f;
+	float FadeS = 0.35f;
+	float Trail = 0.f;
 };
 
 UCLASS(NotBlueprintable)

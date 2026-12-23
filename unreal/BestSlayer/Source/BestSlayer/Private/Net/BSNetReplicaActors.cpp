@@ -8,11 +8,14 @@
 #include "Components/TextRenderComponent.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Enemies/BSEnemyBrains.h"
+#include "Enemies/BSEnemyCues.h"
 #include "Enemies/Elites/BSEliteComponent.h"
 #include "Engine/GameInstance.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/BSNetBossDangers.h"
+#include "Net/BSNetSpace.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace BSNetReplicaImpl
@@ -20,6 +23,17 @@ namespace BSNetReplicaImpl
 	constexpr float TicksPerSecond = 60.f;
 	/** La surbrillance d'un boss est pleine au quart de sa préparation (boss_base.gd). */
 	constexpr float BossGlowRamp = 4.f;
+
+	/** Cadence de la terre soulevée, extinction du soin (BSEnemySpecials.cpp) et cosinus du cône où un Volant vise. */
+	constexpr float CrustEvery = 0.15f;
+	constexpr float HealFadeS = 0.35f;
+	constexpr double AimCone = 0.7;
+
+	FLinearColor ColorOf(const FBSEnemyData& D, const TCHAR* Key, const FLinearColor& Default)
+	{
+		const FLinearColor* Found = D.Colors.Find(FName(Key));
+		return Found ? *Found : Default;
+	}
 
 	/** Le corps ne marche plus seul : sa place vient de l'hôte. Le composant garde sa vitesse, que l'animation lit. */
 	void HoldStill(ACharacter& Body)
@@ -34,6 +48,10 @@ namespace BSNetReplicaImpl
 	float WindupOf(const FBSTankBrain& Brain) { return Brain.T.Windup; }
 	float WindupOf(const FBSPetardBrain& Brain) { return Brain.T.Fuse; }
 
+	float WindupOf(const FBSFissureurBrain& Brain) { return Brain.T.Burrow; }
+	float WindupOf(const FBSSoigneurBrain& Brain) { return Brain.T.Windup; }
+	float WindupOf(const FBSVolantBrain& Brain) { return Brain.T.Windup; }
+
 	template <typename TFoe>
 	bool HasFuse(const TFoe&) { return false; }
 	bool HasFuse(const ABSNetPetard&) { return true; }
@@ -41,15 +59,17 @@ namespace BSNetReplicaImpl
 	/** Le corps d'un ennemi passe d'une phase à l'autre : ce que son acteur joue sur ce passage. */
 	template <typename TFoe>
 	void OnStep(TFoe&, EBSEnemyPhase, EBSEnemyPhase) {}
-	void OnStep(ABSNetTank& Tank, EBSEnemyPhase Before, EBSEnemyPhase After)
-	{
-		// Le coup de bouclier tombe à la fin de la préparation ; un instantané perdu peut sauter la phase active
-		if (Before == EBSEnemyPhase::Windup && (After == EBSEnemyPhase::Active || After == EBSEnemyPhase::Recover))
-		{
-			ABSVfxWorld::TankSlam(&Tank, Tank.SlamReachCm(), Tank.GetSlamHalfAngleDeg());
-			UBSAudioSubsystem::Cue(&Tank, TEXT("tank.slam"), Tank.GetActorLocation(), Tank.EnemyId.ToString());
-		}
-	}
+	void OnStep(ABSNetTank& Foe, EBSEnemyPhase Before, EBSEnemyPhase After) { Foe.EnterPhase(Before, After); }
+	void OnStep(ABSNetFissureur& Foe, EBSEnemyPhase Before, EBSEnemyPhase After) { Foe.EnterPhase(Before, After); }
+	void OnStep(ABSNetSoigneur& Foe, EBSEnemyPhase Before, EBSEnemyPhase After) { Foe.EnterPhase(Before, After); }
+	void OnStep(ABSNetVolant& Foe, EBSEnemyPhase Before, EBSEnemyPhase After) { Foe.EnterPhase(Before, After); }
+
+	/** Ce qu'un ennemi montre à chaque image. */
+	template <typename TFoe>
+	void OnFrame(TFoe&, float) {}
+	void OnFrame(ABSNetFissureur& Foe, float Dt) { Foe.StepShow(Dt); }
+	void OnFrame(ABSNetSoigneur& Foe, float Dt) { Foe.StepShow(Dt); }
+	void OnFrame(ABSNetVolant& Foe, float Dt) { Foe.StepShow(Dt); }
 
 	template <typename TFoe>
 	void OnEnd(TFoe&, bool) {}
@@ -63,7 +83,7 @@ namespace BSNetReplicaImpl
 	}
 }
 
-/** Corps commun des quatre ennemis : amie de chacun, elle lit leurs membres protégés sans les écrire quatre fois. */
+/** Corps commun des sept ennemis : amie de chacun, elle lit leurs membres protégés sans les écrire sept fois. */
 struct FBSNetFoeRun
 {
 	template <typename TActor>
@@ -96,7 +116,11 @@ struct FBSNetFoeRun
 	static void Tick(TActor& Foe, float DeltaSeconds)
 	{
 		Foe.ACharacter::Tick(DeltaSeconds);
+		if (Foe.IsDead()) { return; }
 		Foe.PhaseTime += DeltaSeconds;
+		Foe.AliveS += DeltaSeconds;
+		Foe.TicksAlive = FMath::FloorToInt(Foe.AliveS * BSNetReplicaImpl::TicksPerSecond);
+		BSNetReplicaImpl::OnFrame(Foe, DeltaSeconds);
 		if (Foe.Phase != EBSEnemyPhase::Windup) { return; }
 		const float Share = FMath::Clamp(Foe.PhaseTime / FMath::Max(Foe.WindupDuration, 0.01f), 0.f, 1.f);
 		if (Foe.WindupSwell > 0.f) { Foe.GetMesh()->SetRelativeScale3D(Foe.RestScale * (1.f + Foe.WindupSwell * Share)); }
@@ -192,12 +216,306 @@ void ABSNetPetard::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this,
 void ABSNetPetard::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
 void ABSNetPetard::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
 
+void ABSNetFissureur::Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) { FBSNetFoeRun::Prepare(*this, bInElite, Affix, Affix2, InMaxHealth, InScale); }
+void ABSNetFissureur::SetupFromData(const FBSEnemyData& InData)
+{
+	FBSNetFoeRun::SetupFromData<ABSNetFissureur, ABSEliteFissureur, ABSPlayFissureur>(*this, InData);
+	CrackLook.Omen = TelegraphColor;
+	CrackLook.Molten = BSNetReplicaImpl::ColorOf(Data, TEXT("molten_color"), CrackLook.Molten);
+	CrackLook.Hot = BSNetReplicaImpl::ColorOf(Data, TEXT("lava_hot_color"), CrackLook.Hot);
+}
+void ABSNetFissureur::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetFissureur, ABSEliteFissureur>(*this); }
+void ABSNetFissureur::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
+void ABSNetFissureur::FollowPhase(EBSEnemyPhase Wanted) { FBSNetFoeRun::FollowPhase(*this, Wanted); }
+void ABSNetFissureur::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
+void ABSNetFissureur::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
+void ABSNetFissureur::OnDeath(bool bByDamage) { Cracks.Reset(); FBSNetFoeRun::OnDeath(*this, bByDamage); }
+
+void ABSNetSoigneur::Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) { FBSNetFoeRun::Prepare(*this, bInElite, Affix, Affix2, InMaxHealth, InScale); }
+void ABSNetSoigneur::SetupFromData(const FBSEnemyData& InData)
+{
+	FBSNetFoeRun::SetupFromData<ABSNetSoigneur, ABSEliteSoigneur, ABSPlaySoigneur>(*this, InData);
+	TendColor = BSNetReplicaImpl::ColorOf(Data, TEXT("heal_color"), TendColor);
+}
+void ABSNetSoigneur::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetSoigneur, ABSEliteSoigneur>(*this); }
+void ABSNetSoigneur::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
+void ABSNetSoigneur::FollowPhase(EBSEnemyPhase Wanted) { FBSNetFoeRun::FollowPhase(*this, Wanted); }
+void ABSNetSoigneur::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
+void ABSNetSoigneur::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
+void ABSNetSoigneur::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
+
+void ABSNetVolant::Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) { FBSNetFoeRun::Prepare(*this, bInElite, Affix, Affix2, InMaxHealth, InScale); }
+void ABSNetVolant::SetupFromData(const FBSEnemyData& InData)
+{
+	FBSNetFoeRun::SetupFromData<ABSNetVolant, ABSEliteVolant, ABSPlayVolant>(*this, InData);
+	DiveLook.LineAlpha = Data.GetNumber(TEXT("look.line_alpha"), 0.6f);
+	DiveLook.LineRadius = BSUnits::Meters(Data.GetNumber(TEXT("look.line_radius"), 0.11f));
+	DiveLook.TipRadius = BSUnits::Meters(Data.GetNumber(TEXT("look.line_tip_radius"), 0.03f));
+	DiveLook.StreakRadius = BSUnits::Meters(Data.GetNumber(TEXT("look.streak_radius"), 0.28f));
+	LineHeightCm = BSUnits::Meters(Data.GetNumber(TEXT("look.line_target_height"), 1.f));
+	FadeS = FMath::Max(Data.GetNumber(TEXT("look.streak_fade"), 0.35f), 0.01f);
+}
+void ABSNetVolant::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetVolant, ABSEliteVolant>(*this); }
+void ABSNetVolant::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
+void ABSNetVolant::FollowPhase(EBSEnemyPhase Wanted) { FBSNetFoeRun::FollowPhase(*this, Wanted); }
+void ABSNetVolant::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
+void ABSNetVolant::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
+void ABSNetVolant::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
+
+// --- Gestes propres à chaque ennemi -----------------------------------------------------------------------------------
+
+void ABSNetTank::EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After)
+{
+	if (After == EBSEnemyPhase::Windup)
+	{
+		// Le cône du jeu naît avec l'intention de frapper, pas avec la phase
+		FBSEnemyIntent Raise;
+		Raise.Go(EBSEnemyPhase::Windup);
+		ABSEliteTank::OnIntent(Raise);
+		return;
+	}
+	ABSEliteTank::OnPhaseEntered(After);
+	// Le coup tombe à la fin de la préparation ; un instantané perdu peut sauter la phase active
+	if (Before == EBSEnemyPhase::Windup && (After == EBSEnemyPhase::Active || After == EBSEnemyPhase::Recover))
+	{
+		ABSVfxWorld::TankSlam(this, SlamReachCm(), GetSlamHalfAngleDeg());
+		UBSAudioSubsystem::Cue(this, TEXT("tank.slam"), GetActorLocation(), EnemyId.ToString());
+	}
+}
+
+void ABSNetFissureur::EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After)
+{
+	OnPhaseEntered(After);
+}
+
+void ABSNetFissureur::ShowFissure(const FBSNetFissure& Crack)
+{
+	if (IsDead() || Cracks.Num() >= MaxCracks)
+	{
+		return;
+	}
+	FCrack Open;
+	Open.Seed = FMath::Abs(Crack.Seed);
+	Open.Zone.Origin = BSNetSpace::ToCm(Crack.Origin);
+	Open.Zone.Dir = BSNetSpace::DirToUnreal(Crack.Dir).GetSafeNormal();
+	Open.Zone.LengthCm = static_cast<float>(Crack.Length * BSNetSpace::CmPerM);
+	Open.Zone.HalfWidthCm = static_cast<float>(Crack.Width * BSNetSpace::CmPerM * 0.5);
+	Open.Zone.Telegraph = Crack.WarnS;
+	Open.Zone.Rush = Brain.T.FissureRush;
+	Open.Zone.BurnTime = Brain.T.BurnTime;
+	Open.Zone.BurnTick = Brain.T.BurnTick;
+	Cracks.Add(Open);
+	ShowOmen();
+	UBSAudioSubsystem::Cue(this, TEXT("fissureur.warn"), Open.Zone.Origin + Open.Zone.Dir * (Open.Zone.LengthCm * 0.5f), EnemyId.ToString());
+}
+
+void ABSNetFissureur::StepShow(float Dt)
+{
+	OnStep(Dt); // corps qui s'enfonce, bosse de terre, sortie
+	if (Cracks.Num() == 0)
+	{
+		return;
+	}
+	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
+	for (int32 I = Cracks.Num() - 1; I >= 0; --I)
+	{
+		FCrack& Open = Cracks[I];
+		const FBSFissure::FEvents Events = Open.Zone.Step(Dt);
+		const FBSFissure& Zone = Open.Zone;
+		const FVector Centre = Zone.Origin + Zone.Dir * (Zone.LengthCm * 0.5f);
+		if (Zone.Age < Zone.Telegraph)
+		{
+			Open.CrustLeft -= Dt;
+			if (Open.CrustLeft <= 0.f && Vfx)
+			{
+				Open.CrustLeft = BSNetReplicaImpl::CrustEvery;
+				const float Along = FMath::Frac(Zone.Age * 3.1f) * Zone.Age / FMath::Max(Zone.Telegraph, 0.01f);
+				Vfx->Play(Centre, 0.6f, [&Zone, Along](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::FissureCrust(Sim, Cfg, Zone, Along); });
+			}
+			continue;
+		}
+		if (Events.bOpened)
+		{
+			UBSAudioSubsystem::Cue(this, TEXT("fissureur.erupt"), Centre, EnemyId.ToString());
+			BSEnemyCues::ShakeNear(this, TEXT("fissureur_eruption"), Centre);
+			if (Vfx)
+			{
+				Vfx->Play(Centre, 1.6f, [&Zone, this](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::FissureErupt(Sim, Cfg, Zone, CrackLook); });
+			}
+		}
+		if (Events.bDone)
+		{
+			Cracks.RemoveAt(I);
+		}
+	}
+	if (Cracks.Num() == 0)
+	{
+		HideOmen();
+	}
+}
+
+void ABSNetFissureur::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
+{
+	const BSEnemyFx::FView View{Camera, AIClock(), EnergyRef};
+	for (const FCrack& Open : Cracks)
+	{
+		BSEnemyFx::Fissure(Glow, Dust, Open.Zone, Open.Seed, View, CrackLook);
+	}
+}
+
+void ABSNetSoigneur::EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After)
+{
+	OnPhaseEntered(After);
+	if (After == EBSEnemyPhase::Windup)
+	{
+		TArray<FBSPatient> Patients;
+		TArray<ABSEnemyBase*> Actors;
+		for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
+		{
+			ABSEnemyBase* Ally = *It;
+			FBSPatient P;
+			P.Pos = Ally->GetFeet();
+			P.Health = Ally->GetHealth();
+			P.MaxHealth = Ally->GetMaxHealth();
+			P.bElite = Ally->IsElite();
+			P.bExcluded = Ally == this || Ally->IsDead() || Ally->IsInvulnerableNow();
+			P.Index = Actors.Num();
+			Patients.Add(P);
+			Actors.Add(Ally);
+		}
+		Tended.Reset();
+		for (const FBSPatient& P : BSHealRules::Select(GetFeet(), Patients, Brain.T)) { Tended.Add(Actors[P.Index]); }
+		return;
+	}
+	if (After != EBSEnemyPhase::Active)
+	{
+		return;
+	}
+	FBSEnemyIntent Pulse;
+	Pulse.Action = EBSEnemyAction::Heal;
+	PerformAction(Pulse); // éclat de la lanterne et son : la liste de soins du jeu est vide ici, personne n'est soigné
+	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
+	{
+		for (const TWeakObjectPtr<ABSEnemyBase>& Care : Tended)
+		{
+			if (!Care.IsValid() || Care->IsDead()) { continue; }
+			const FVector At = Care->GetActorLocation();
+			Vfx->Play(At, 1.f, [this, &At](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::HealBurst(Sim, Cfg, At, false, TendColor); });
+		}
+	}
+}
+
+void ABSNetSoigneur::StepShow(float Dt)
+{
+	if (Phase == EBSEnemyPhase::Windup) { TendK = FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.02f, 1.f); }
+	else if (Phase == EBSEnemyPhase::Active) { TendK = 1.f; }
+	else { TendK = FMath::Max(TendK - Dt / BSNetReplicaImpl::HealFadeS, 0.f); }
+	OnStep(Dt); // lanterne et colonne
+}
+
+void ABSNetSoigneur::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
+{
+	ABSEliteSoigneur::DrawOmen(Camera, EnergyRef, Glow, Dust);
+	const BSEnemyFx::FView View{Camera, AIClock(), EnergyRef};
+	const FVector Lantern = GetLantern();
+	for (const TWeakObjectPtr<ABSEnemyBase>& Care : Tended)
+	{
+		if (Care.IsValid() && !Care->IsDead()) { BSEnemyFx::HealFilament(Glow, Lantern, Care->GetActorLocation(), TendK, View, TendColor); }
+	}
+}
+
+FVector ABSNetVolant::Middle() const
+{
+	return GetFeet() + FVector(0.0, 0.0, Brain.T.CenterOffset * GetActorScale3D().Z);
+}
+
+FVector ABSNetVolant::PickAim() const
+{
+	const FVector Feet = GetFeet();
+	const FVector Facing = Forward();
+	FVector Best = Feet + Facing * Brain.T.DiveMaxDistance;
+	double Straight = BSNetReplicaImpl::AimCone;
+	for (const AActor* Hero : HeroesNear(Feet, Brain.T.DiveTriggerRange * 1.5f))
+	{
+		const FVector At = Hero->GetActorLocation() - FVector(0.0, 0.0, Hero->GetSimpleCollisionHalfHeight());
+		const double Dot = FVector::DotProduct((At - Feet).GetSafeNormal2D(), Facing);
+		if (Dot > Straight)
+		{
+			Straight = Dot;
+			Best = At;
+		}
+	}
+	return Best;
+}
+
+void ABSNetVolant::EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After)
+{
+	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
+	const FVector Dir = (AimFeet - GetFeet()).GetSafeNormal();
+	if (After == EBSEnemyPhase::Windup)
+	{
+		AimFeet = PickAim();
+		ShowOmen();
+	}
+	else if (After == EBSEnemyPhase::Active)
+	{
+		Trail = 1.f;
+		DiveStartAt = Middle();
+		ShowOmen();
+		const FVector From = DiveStartAt;
+		if (Vfx) { Vfx->Play(From, 0.7f, [&From, &Dir](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::DiveStart(Sim, Cfg, From, Dir); }); }
+		UBSAudioSubsystem::Cue(this, TEXT("volant.dive"), From, EnemyId.ToString());
+	}
+	else if (After == EBSEnemyPhase::Recover && Before == EBSEnemyPhase::Active)
+	{
+		const FVector Feet = GetFeet();
+		const FVector Along = Forward();
+		if (Vfx) { Vfx->Play(Feet, 4.f, [this, &Feet, &Along](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::DiveLand(Sim, Cfg, Feet, Along, TelegraphColor); }); }
+		UBSAudioSubsystem::Cue(this, TEXT("volant.land"), Feet, EnemyId.ToString());
+	}
+}
+
+void ABSNetVolant::StepShow(float Dt)
+{
+	if (Phase == EBSEnemyPhase::Windup && PhaseTime < WindupDuration - Brain.T.AimLock)
+	{
+		AimFeet = PickAim(); // la visée se fige juste avant le piqué
+	}
+	const bool bAttacking = Phase == EBSEnemyPhase::Windup || Phase == EBSEnemyPhase::Active;
+	if (!bAttacking)
+	{
+		Trail = FMath::Max(Trail - Dt / FadeS, 0.f);
+	}
+	if (bAttacking || Trail <= 0.f)
+	{
+		OnStep(Dt); // hauteur du sol ; hors attaque, il retire aussi l'annonce
+	}
+}
+
+void ABSNetVolant::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
+{
+	const BSEnemyFx::FView View{Camera, AIClock(), EnergyRef};
+	if (Phase == EBSEnemyPhase::Windup)
+	{
+		const FVector End = BSVolantRules::DiveEnd(GetFeet(), AimFeet, Brain.T.DiveMaxDistance);
+		BSEnemyFx::DiveLine(Glow, Middle() + Forward() * 50.f, End + FVector(0.0, 0.0, LineHeightCm),
+			FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f), View, TelegraphColor, DiveLook);
+	}
+	if (Trail > 0.f)
+	{
+		BSEnemyFx::DiveStreak(Glow, DiveStartAt, Middle(), Trail, View, TelegraphColor, DiveLook);
+	}
+}
+
 UClass* FBSNetFoe::ClassFor(const FString& EnemyId)
 {
 	if (EnemyId == TEXT("faucheur")) { return ABSNetFaucheur::StaticClass(); }
 	if (EnemyId == TEXT("tireur")) { return ABSNetTireur::StaticClass(); }
 	if (EnemyId == TEXT("tank")) { return ABSNetTank::StaticClass(); }
 	if (EnemyId == TEXT("petard")) { return ABSNetPetard::StaticClass(); }
+	if (EnemyId == TEXT("fissureur")) { return ABSNetFissureur::StaticClass(); }
+	if (EnemyId == TEXT("soigneur")) { return ABSNetSoigneur::StaticClass(); }
+	if (EnemyId == TEXT("volant")) { return ABSNetVolant::StaticClass(); }
 	return nullptr;
 }
 
@@ -207,6 +525,9 @@ FBSNetFoe* FBSNetFoe::Of(AActor* Actor)
 	if (ABSNetTireur* B = Cast<ABSNetTireur>(Actor)) { return B; }
 	if (ABSNetTank* C = Cast<ABSNetTank>(Actor)) { return C; }
 	if (ABSNetPetard* D = Cast<ABSNetPetard>(Actor)) { return D; }
+	if (ABSNetFissureur* E = Cast<ABSNetFissureur>(Actor)) { return E; }
+	if (ABSNetSoigneur* F = Cast<ABSNetSoigneur>(Actor)) { return F; }
+	if (ABSNetVolant* G = Cast<ABSNetVolant>(Actor)) { return G; }
 	return nullptr;
 }
 

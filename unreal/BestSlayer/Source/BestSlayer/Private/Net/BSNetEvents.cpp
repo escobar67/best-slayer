@@ -30,7 +30,7 @@ namespace BSNetEvents
 
 	const TArray<FString>& FxKinds()
 	{
-		static const TArray<FString> Kinds = { TEXT("ring"), TEXT("disc"), TEXT("sector"), TEXT("rect"), TEXT("wall"), TEXT("shock") };
+		static const TArray<FString> Kinds = { TEXT("ring"), TEXT("disc"), TEXT("sector"), TEXT("rect"), TEXT("wall"), TEXT("shock"), TEXT("fissure") };
 		return Kinds;
 	}
 

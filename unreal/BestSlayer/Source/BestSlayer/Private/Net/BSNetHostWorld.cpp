@@ -9,6 +9,7 @@
 #include "Combat/BSHeroCombatComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Enemies/BSEnemyBase.h"
+#include "Enemies/BSEnemyCues.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Enemies/Elites/BSEliteComponent.h"
 #include "Enemies/Elites/BSEliteZone.h"
@@ -162,6 +163,7 @@ bool FBSNetHostWorld::Attach(UWorld& InWorld, const FBSNetSetup& InSetup)
 		Arrivals.Add(*It);
 	}
 	SpawnHandle = InWorld.AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateLambda([this](AActor* Actor) { HandleSpawned(Actor); }));
+	CueHandle = BSEnemyCues::OnCue().AddLambda([this](const FBSEnemyCue& Cue) { HandleCue(Cue); });
 	return true;
 }
 
@@ -259,6 +261,7 @@ void FBSNetHostWorld::Detach()
 		return;
 	}
 	bAttached = false;
+	BSEnemyCues::OnCue().Remove(CueHandle);
 	UWorld* W = World.Get();
 	if (W)
 	{
@@ -284,6 +287,7 @@ void FBSNetHostWorld::Detach()
 	Things.Reset();
 	Tombs.Reset();
 	Arrivals.Reset();
+	Cracks.Reset();
 	Zones.Reset();
 	ShownWaves.Reset();
 	SeenBossOffer = 0;
@@ -295,6 +299,23 @@ void FBSNetHostWorld::Detach()
 void FBSNetHostWorld::HandleSpawned(AActor* Actor)
 {
 	Arrivals.Add(Actor);
+}
+
+void FBSNetHostWorld::HandleCue(const FBSEnemyCue& Cue)
+{
+	// Le délégué est commun à tous les mondes
+	if (Cue.Kind != EBSEnemyCue::FissureWarn || !Cue.Enemy.IsValid() || Cue.Enemy->GetWorld() != World.Get())
+	{
+		return;
+	}
+	FBSNetFissure Crack;
+	Crack.Seed = Cue.Zone;
+	Crack.Origin = BSNetSpace::ToNet(Cue.At);
+	Crack.Dir = BSNetSpace::DirToNet(Cue.Dir);
+	Crack.Length = static_cast<float>(Cue.LengthCm / BSNetSpace::CmPerM);
+	Crack.Width = static_cast<float>(Cue.WidthCm / BSNetSpace::CmPerM);
+	Crack.WarnS = Cue.Seconds;
+	Cracks.Emplace(Cue.Enemy, Crack);
 }
 
 // --- Relevé du monde --------------------------------------------------------------------------------------------------
@@ -451,6 +472,15 @@ void FBSNetHostWorld::NoteHit(int32 Slot, AActor* Struck, int32 Amount, bool bCr
 void FBSNetHostWorld::ScanFoes()
 {
 	FBSNetReplicator& R = *Session->World();
+	for (TPair<TWeakObjectPtr<ABSEnemyBase>, FBSNetFissure>& Crack : Cracks)
+	{
+		for (const FFoe& F : Foes)
+		{
+			if (F.Enemy == Crack.Key && !F.bDead) { Crack.Value.Foe = F.Id; }
+		}
+		if (Crack.Value.Foe > 0) { R.Push(Crack.Value.ToEvent()); }
+	}
+	Cracks.Reset();
 	for (int32 I = Foes.Num() - 1; I >= 0; --I)
 	{
 		FFoe& F = Foes[I];

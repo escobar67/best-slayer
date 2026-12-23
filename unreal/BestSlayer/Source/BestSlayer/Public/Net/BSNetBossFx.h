@@ -54,6 +54,25 @@ struct BESTSLAYER_API FBSNetShock
 };
 
 /**
+ * Fissure ouverte par un Fissureur : l'invité la dessine au même endroit, avec la même annonce. Course du front et brûlure
+ * viennent des données de l'ennemi, que les deux postes ont. Mètres et repère du protocole.
+ */
+struct BESTSLAYER_API FBSNetFissure
+{
+	/** Identifiant réseau du Fissureur, et forme de la crevasse. */
+	int32 Foe = 0;
+	int32 Seed = 0;
+	FVector Origin = FVector::ZeroVector;
+	FVector Dir = FVector(0.0, 0.0, -1.0);
+	float Length = 0.f;
+	float Width = 0.f;
+	float WarnS = 0.f;
+
+	FBSNetEvent ToEvent() const;
+	static bool FromEvent(const FBSNetEvent& Event, FBSNetFissure& Out);
+};
+
+/**
  * Hôte : compare les zones présentes à ce que les invités savent déjà et n'envoie que ce qui change. Une zone part à son
  * apparition, une fois quand sa vitesse de remplissage est connue, puis seulement si elle bouge ou s'écarte de la prévision.
  */

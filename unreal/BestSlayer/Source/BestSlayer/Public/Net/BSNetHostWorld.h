@@ -15,6 +15,7 @@ class APlayerController;
 class UBSMatchHeroRig;
 class UBSProgressionSubsystem;
 class UWorld;
+struct FBSEnemyCue;
 struct FBSItemDef;
 struct FBSMatchHit;
 
@@ -164,6 +165,7 @@ private:
 	void Subscribe(FSeat& Seat);
 	void Unsubscribe(FSeat& Seat);
 	void HandleSpawned(AActor* Actor);
+	void HandleCue(const FBSEnemyCue& Cue);
 	void NoteHit(int32 Slot, AActor* Struck, int32 Amount, bool bCrit, bool bArea, const FString& DamageType);
 	void HandleItem(int32 Slot, const FBSItemDef& Item);
 
@@ -199,6 +201,9 @@ private:
 	TArray<TWeakObjectPtr<AActor>> Arrivals;
 	FDelegateHandle SpawnHandle;
 	FDelegateHandle ItemHandle;
+	/** Fissures annoncées depuis le dernier relevé (BSEnemyCues) : axe et taille que leur acteur garde pour lui. */
+	TArray<TPair<TWeakObjectPtr<ABSEnemyBase>, FBSNetFissure>> Cracks;
+	FDelegateHandle CueHandle;
 	FBSNetZoneFeed Zones;
 	TArray<int32> ShownWaves;
 	/** Règles coop des chutes ; ne décide jamais de la phase de la partie, qui reste au directeur. */

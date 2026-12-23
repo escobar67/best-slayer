@@ -4,6 +4,7 @@ namespace BSNetBossFxImpl
 {
 	constexpr int32 ZoneFields = 12;
 	constexpr int32 ShockFields = 10;
+	constexpr int32 FissureFields = 8;
 	/** Nombre d'un effet lisible : fini, positif et à l'échelle d'une arène. */
 	bool Sane(float V, float Top) { return V >= 0.f && V <= Top; }
 
@@ -88,6 +89,28 @@ bool FBSNetShock::FromEvent(const FBSNetEvent& Event, FBSNetShock& Out)
 	return BSNetBossFxImpl::Sane(Out.R0, BSNetEvents::SizeMax) && BSNetBossFxImpl::Sane(Out.R1, BSNetEvents::SizeMax)
 		&& BSNetBossFxImpl::Sane(Out.Width, BSNetEvents::SizeMax) && BSNetBossFxImpl::Sane(Out.Crest, BSNetEvents::SizeMax)
 		&& BSNetBossFxImpl::Sane(Out.DurationS, 60.f) && BSNetBossFxImpl::Sane(Out.AgeS, 60.f);
+}
+
+FBSNetEvent FBSNetFissure::ToEvent() const
+{
+	return FBSNetEvent(EBSNetEvent::Fx).Text(TEXT("fissure")).Int(Foe).Int(Seed).Vec(Origin).Vec(Dir).Num(Length).Num(Width).Num(WarnS);
+}
+
+bool FBSNetFissure::FromEvent(const FBSNetEvent& Event, FBSNetFissure& Out)
+{
+	if (!BSNetBossFxImpl::Kinds(Event, TEXT("tiivvfff"), BSNetBossFxImpl::FissureFields) || Event.TextAt(0) != FString(TEXT("fissure")))
+	{
+		return false;
+	}
+	Out.Foe = Event.IntAt(1);
+	Out.Seed = Event.IntAt(2);
+	Out.Origin = Event.VecAt(3);
+	Out.Dir = Event.VecAt(4);
+	Out.Length = Event.NumAt(5);
+	Out.Width = Event.NumAt(6);
+	Out.WarnS = Event.NumAt(7);
+	return Out.Foe > 0 && BSNetBossFxImpl::Sane(Out.Length, 60.f) && BSNetBossFxImpl::Sane(Out.Width, 20.f) && BSNetBossFxImpl::Sane(Out.WarnS, 20.f)
+		&& FMath::Abs(Out.Dir.Size() - 1.0) < 0.05;
 }
 
 void FBSNetZoneFeed::Scan(int64 Tick, const TArray<FBSNetZone>& Present, TArray<FBSNetEvent>& Out)

@@ -141,6 +141,38 @@ BS_TEST(FBSNetBossFxGuardTest, "BestSlayer.Net.BossFxGuards")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetFissureTest, "BestSlayer.Net.Fissure")
+{
+	using namespace BSNetBossFxTests;
+	FBSNetFissure Crack;
+	Crack.Foe = 12;
+	Crack.Seed = 61;
+	Crack.Origin = FVector(4.0, 0.0, -9.0);
+	Crack.Dir = FVector(0.6, 0.0, 0.8);
+	Crack.Length = 4.f;
+	Crack.Width = 1.6f;
+	Crack.WarnS = 0.75f;
+	TArray<FBSNetEvent> Events;
+	Events.Add(Crack.ToEvent());
+	TArray<FBSNetEvent> Got;
+	BS_TRUE("fissure lisible", Travel(Events, Got));
+	FBSNetFissure Back;
+	BS_EQ("une fissure", Got.Num(), 1);
+	BS_TRUE("fissure reconnue", FBSNetFissure::FromEvent(Got[0], Back));
+	BS_EQ("bon Fissureur", Back.Foe, 12);
+	BS_EQ("même forme", Back.Seed, 61);
+	BS_NEAR("même départ", (Back.Origin - Crack.Origin).Size(), 0.0, 1.e-4);
+	BS_NEAR("même axe", (Back.Dir - Crack.Dir).Size(), 0.0, 1.e-4);
+	BS_NEAR("même longueur", Back.Length, 4.f, 1.e-4f);
+	BS_NEAR("même annonce", Back.WarnS, 0.75f, 1.e-4f);
+	Crack.Length = 500.f;
+	BS_FALSE("longueur folle", FBSNetFissure::FromEvent(Crack.ToEvent(), Back));
+	Crack.Length = 4.f;
+	Crack.Dir = FVector(0.0, 0.0, 0.0);
+	BS_FALSE("sans axe", FBSNetFissure::FromEvent(Crack.ToEvent(), Back));
+	BS_PASS;
+}
+
 /** Une lune en orbite ne part qu'une fois : l'invité la fait tourner seul et reste d'accord avec l'hôte. */
 BS_TEST(FBSNetSpinTest, "BestSlayer.Net.BossSpin")
 {
