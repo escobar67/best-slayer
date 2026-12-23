@@ -353,6 +353,45 @@ bool FBSNetHostWorld::Scan(int64 Tick)
 	return true;
 }
 
+AActor* FBSNetHostWorld::ActorOf(int32 Id) const
+{
+	for (const FFoe& F : Foes) { if (F.Id == Id) { return F.bDead ? nullptr : F.Enemy.Get(); } }
+	for (const FBoss& B : Bosses) { if (B.Id == Id) { return B.bDead ? nullptr : B.Actor.Get(); } }
+	for (const FThing& T : Things) { if (T.Id == Id) { return T.Actor.Get(); } }
+	for (const FTomb& T : Tombs) { if (T.Id == Id) { return T.Stone.Get(); } }
+	return nullptr;
+}
+
+int32 FBSNetHostWorld::IdOf(const AActor* Actor) const
+{
+	if (Actor == nullptr) { return 0; }
+	for (const FFoe& F : Foes) { if (F.Enemy.Get() == Actor) { return F.Id; } }
+	for (const FBoss& B : Bosses) { if (B.Actor.Get() == Actor) { return B.Id; } }
+	for (const FThing& T : Things) { if (T.Actor.Get() == Actor) { return T.Id; } }
+	for (const FTomb& T : Tombs) { if (T.Stone.Get() == Actor) { return T.Id; } }
+	return 0;
+}
+
+TArray<AActor*> FBSNetHostWorld::SignalObjects() const
+{
+	TArray<AActor*> Out;
+	for (const FThing& T : Things)
+	{
+		if (T.Type == EBSNetEvent::Loot && T.Actor.IsValid()) { Out.Add(T.Actor.Get()); }
+	}
+	for (const FTomb& T : Tombs)
+	{
+		if (T.Stone.IsValid()) { Out.Add(T.Stone.Get()); }
+	}
+	return Out;
+}
+
+ACharacter* FBSNetHostWorld::GetHeroOf(int32 Slot) const
+{
+	const FSeat* S = FindSeat(Slot);
+	return S ? S->Body.Get() : nullptr;
+}
+
 void FBSNetHostWorld::EndMatch(bool bWon, const FString& Reason)
 {
 	FBSNetEnded Result;

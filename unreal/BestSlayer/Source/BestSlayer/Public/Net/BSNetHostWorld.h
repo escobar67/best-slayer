@@ -58,6 +58,13 @@ public:
 	void Detach();
 	bool IsAttached() const { return bAttached; }
 	UWorld* GetWorld() const { return World.Get(); }
+	/** Entité du réseau et son acteur, dans les deux sens (signaux d'équipe) : nul et 0 si elle n'existe pas ou plus. */
+	AActor* ActorOf(int32 Id) const;
+	int32 IdOf(const AActor* Actor) const;
+	/** Objets que l'équipe peut se montrer : butin, repères, stèles. */
+	TArray<AActor*> SignalObjects() const;
+	/** Héros d'un joueur (l'hôte compris), pour l'affichage. */
+	ACharacter* GetHeroOf(int32 Slot) const;
 
 	/** Relève le monde avant EndTick. Faux si la partie est finie : la session l'a annoncé et le monde est quitté. */
 	bool Scan(int64 Tick);

@@ -28,6 +28,7 @@
 #include "Net/BSNetSpace.h"
 #include "Net/BSNetTomb.h"
 #include "Progression/BSGroundPickup.h"
+#include "Progression/BSStatTools.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Waves/BSMatchFeed.h"
 
@@ -173,6 +174,7 @@ bool FBSNetGuestWorld::Attach(UWorld& InWorld, ACharacter& Body, const FBSNetSet
 			UE_LOG(LogBestSlayer, Error, TEXT("Réseau : héros « %s » du joueur %d non créé"), *Player.HeroId, Player.Slot);
 		}
 	}
+	ResetMine();
 	Zones.Reset();
 	AskedOffer = 0;
 	Local.Input = FBSNetInputFrame();
@@ -293,6 +295,35 @@ ACharacter* FBSNetGuestWorld::GetHeroOf(int32 Slot) const
 	return Mate ? Mate->Body.Get() : nullptr;
 }
 
+AActor* FBSNetGuestWorld::ActorOf(int32 Id) const
+{
+	for (const FCopy& Copy : Copies)
+	{
+		if (Copy.Id == Id) { return Copy.Actor.Get(); }
+	}
+	return nullptr;
+}
+
+int32 FBSNetGuestWorld::IdOf(const AActor* Actor) const
+{
+	for (const FCopy& Copy : Copies)
+	{
+		if (Actor != nullptr && Copy.Actor.Get() == Actor) { return Copy.Id; }
+	}
+	return 0;
+}
+
+TArray<AActor*> FBSNetGuestWorld::SignalObjects() const
+{
+	TArray<AActor*> Out;
+	for (const FCopy& Copy : Copies)
+	{
+		const bool bShows = Copy.Type == EBSNetEvent::Loot || Copy.Type == EBSNetEvent::Marker || Copy.Type == EBSNetEvent::Poi;
+		if (bShows && Copy.Actor.IsValid()) { Out.Add(Copy.Actor.Get()); }
+	}
+	return Out;
+}
+
 ABSBossBase* FBSNetGuestWorld::GetBoss() const
 {
 	ABSBossBase* Fallen = nullptr;
@@ -313,13 +344,14 @@ const FBSProgressionData* FBSNetGuestWorld::GetProgression()
 	{
 		bProgressionTried = true;
 		TArray<FString> Errors;
-		FBSFlatJson Items, Rules, Currencies, Mutators, Stats;
+		FBSFlatJson Items, Rules, Currencies, Twists, Stats;
 		bool bOk = BSFlatJsonLoader::LoadDataFile(TEXT("loot_items.json"), Items, Errors);
 		bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("progression.json"), Rules, Errors);
 		bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("currencies.json"), Currencies, Errors);
-		bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("mutators.json"), Mutators, Errors);
+		bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("mutators.json"), Twists, Errors);
 		bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("stats.json"), Stats, Errors);
-		bProgressionOk = bOk && Progression.Load(Items, Rules, Currencies, Mutators, Stats, Errors);
+		bProgressionOk = bOk && Progression.Load(Items, Rules, Currencies, Twists, Stats, Errors);
+		Forms.Load(Items, Errors);
 		for (const FString& Error : Errors)
 		{
 			UE_LOG(LogBestSlayer, Error, TEXT("Réseau, cartes de l'invité : %s"), *Error);
@@ -419,6 +451,7 @@ void FBSNetGuestWorld::Present(double Alpha, float DeltaSeconds, int64 NowMs)
 		if (Board.Toasts[I].AgeS >= Board.Toasts[I].LifeS) { Board.Toasts.RemoveAt(I); }
 	}
 	Board.HurtAgeS = FMath::Min(Board.HurtAgeS + DeltaSeconds, BSNetGuestWorldImpl::ForgetHurtS);
+	Board.RefusalAgeS += DeltaSeconds;
 	if (Board.bEnded) { Board.EndAgeS += DeltaSeconds; }
 	else if (Board.bRunning) { Board.PlayedS += DeltaSeconds; }
 	for (FBSNetMate& M : Board.Mates)
@@ -447,9 +480,9 @@ void FBSNetGuestWorld::TellFeed()
 	if (const ABSBossBase* Big = GetBoss()) { Run.BossName = Big->GetBossData().Name; }
 	if (Session)
 	{
-		const FBSNetSlotState& Mine = Session->GetSlotState();
-		Run.Level = Mine.HeroLevel;
-		for (const FBSNetAmount& Coins : Mine.Purse)
+		const FBSNetSlotState& State = Session->GetSlotState();
+		Run.Level = State.HeroLevel;
+		for (const FBSNetAmount& Coins : State.Purse)
 		{
 			if (Coins.Id == TEXT("gold")) { Run.Gold = Coins.Count; }
 		}
@@ -492,6 +525,11 @@ void FBSNetGuestWorld::BeginMatch(const FBSNetGo& Go)
 		}
 	}
 	Board.bRunning = true;
+	if (const FBSProgressionData* Data = GetProgression())
+	{
+		Mutators = FBSMutatorSet(Data->Mutators, Go.Mutators);
+		Mutators.ApplyTo(ShownStats, EBSMutatorSide::Players);
+	}
 	if (Go.bResume)
 	{
 		// Retour à froid : le kit retrouve ses cartes, puis sa vie et ses jauges
@@ -516,6 +554,79 @@ void FBSNetGuestWorld::RestartPrediction()
 void FBSNetGuestWorld::OnSlotState(const FBSNetSlotState& State, int32 Groups)
 {
 	if ((Groups & FBSNetSlotState::Motion) != 0) { Local.SetMotion(State.MotionValues); }
+	SyncMine();
+}
+
+void FBSNetGuestWorld::ResetMine()
+{
+	const FBSProgressionData* Data = GetProgression();
+	Mine = FBSPlayerProgress();
+	Mine.Slot = Setup.MySlot;
+	Mine.HeroId = HeroId;
+	ShownStats = FBSHeroStats();
+	Mutators = FBSMutatorSet();
+	FormsGained.Reset();
+	if (Data)
+	{
+		Mine.Wallet = FBSWallet(Data->Wallet);
+		ShownStats.LoadCatalog(Data->Stats);
+	}
+	Mine.Stats = &ShownStats;
+	SyncMine();
+}
+
+void FBSNetGuestWorld::SyncMine()
+{
+	if (!Session) { return; }
+	const FBSNetSlotState& State = Session->GetSlotState();
+	Mine.Level = FMath::Max(State.HeroLevel, 1);
+	Mine.Xp = State.Xp;
+	for (const FBSResourceDef& Def : Mine.Wallet.GetConfig().Resources)
+	{
+		const FBSNetAmount* Held = State.Purse.FindByPredicate([&Def](const FBSNetAmount& A) { return A.Id == Def.Id; });
+		Mine.Wallet.SetAmount(Def.Id, Held ? Held->Count : 0);
+	}
+}
+
+void FBSNetGuestWorld::NoteItem(const FBSItemDef& Item)
+{
+	Mine.Picked.Add(Item);
+	Mine.Inventory.Add(Item.Id);
+	if (!Item.Special.IsEmpty()) { Mine.Specials.Add(Item.Special); }
+	const FBSProgressionData* Data = GetProgression();
+	if (!Data) { return; }
+	BSStatTools::ApplyItem(ShownStats, Data->Stats, Item, FString(TEXT("item:")) + Item.Id);
+	for (const FBSTransformationDef& Form : Forms.NewlyReached(Mine.Picked, HeroId, FormsGained))
+	{
+		FormsGained.Add(Form.Id);
+		FBSItemDef Gift;
+		Gift.Id = Form.Id;
+		Gift.Stats = Form.Stats;
+		BSStatTools::ApplyItem(ShownStats, Data->Stats, Gift, Form.Source());
+	}
+}
+
+FBSItemDef FBSNetGuestWorld::ItemOf(const FBSNetCard& Card)
+{
+	const FBSProgressionData* Data = GetProgression();
+	if (const FBSItemDef* Known = Data ? Data->Items.Find(Card.Id) : nullptr) { return *Known; }
+	// Unique : tiré par l'hôte, décrit en entier par la carte
+	FBSItemDef Drawn;
+	Drawn.Id = Card.Id;
+	Drawn.Name = Card.Name;
+	Drawn.Rarity = TEXT("unique");
+	Drawn.Family = Card.Family;
+	Drawn.Special = Card.Special;
+	Drawn.Budget = Card.Budget;
+	for (const FBSNetCard::FStat& Line : Card.Stats)
+	{
+		FBSItemStat Stat;
+		Stat.Key = Line.Key;
+		Stat.Value = Line.Value;
+		Drawn.Stats.Add(Stat);
+	}
+	if (Data) { Drawn.Description = Data->Items.Describe(Drawn.Stats, Drawn.Special); }
+	return Drawn;
 }
 
 void FBSNetGuestWorld::OnOffer(const FBSNetOffer& Offer)
@@ -581,6 +692,7 @@ void FBSNetGuestWorld::OnAnswer(const FBSNetAnswer& Answer)
 	if (!Answer.IsOk())
 	{
 		Board.Refusal = Answer.Reason;
+		Board.RefusalAgeS = 0.f;
 	}
 	if (Answer.Kind != FBSNetRequest::EKind::OfferChoice)
 	{
@@ -600,33 +712,10 @@ void FBSNetGuestWorld::OnAnswer(const FBSNetAnswer& Answer)
 void FBSNetGuestWorld::TakeCard(const FBSNetCard& Card)
 {
 	UBSMatchHeroRig* Rig = Local.GetRig();
-	const FBSProgressionData* Data = GetProgression();
-	if (!Rig || !Data)
-	{
-		return;
-	}
-	const FBSItemDef* Known = Data->Items.Find(Card.Id);
-	if (Known)
-	{
-		Rig->TakeItem(*Known);
-		return;
-	}
-	// Unique : tiré par l'hôte, décrit en entier par la carte
-	FBSItemDef Drawn;
-	Drawn.Id = Card.Id;
-	Drawn.Name = Card.Name;
-	Drawn.Rarity = TEXT("unique");
-	Drawn.Family = Card.Family;
-	Drawn.Special = Card.Special;
-	Drawn.Budget = Card.Budget;
-	for (const FBSNetCard::FStat& Line : Card.Stats)
-	{
-		FBSItemStat Stat;
-		Stat.Key = Line.Key;
-		Stat.Value = Line.Value;
-		Drawn.Stats.Add(Stat);
-	}
-	Rig->TakeItem(Drawn);
+	if (!Rig) { return; }
+	const FBSItemDef Item = ItemOf(Card);
+	Rig->TakeItem(Item);
+	NoteItem(Item);
 }
 
 void FBSNetGuestWorld::OnSignal(const FBSNetSignal& Signal)
@@ -700,8 +789,8 @@ AActor* FBSNetGuestWorld::MakeFoe(UWorld& InWorld, int32 Id, const FBSNetEvent& 
 	}
 	const FVector Feet = BSNetSpace::ToCm(E.VecAt(2));
 	// Il fait face au joueur en arrivant ; l'instantané suivant donne sa vraie direction
-	const ACharacter* Mine = Local.GetHero();
-	const float YawDeg = Mine ? static_cast<float>((Mine->GetActorLocation() - Feet).Rotation().Yaw) : 0.f;
+	const ACharacter* Own = Local.GetHero();
+	const float YawDeg = Own ? static_cast<float>((Own->GetActorLocation() - Feet).Rotation().Yaw) : 0.f;
 	if (BSNetEvents::IsBossKind(Kind))
 	{
 		UClass* Class = FBSNetReplicaBoss::ClassFor(Names[Kind]);

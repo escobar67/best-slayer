@@ -1,0 +1,81 @@
+#pragma once
+
+#include "Blueprint/UserWidget.h"
+#include "CoreMinimal.h"
+#include "Hero/Common/BSFlatJson.h"
+#include "Items/BSTransformations.h"
+#include "UI/Hud/BSRunHudBoard.h"
+#include "UI/Hud/BSRunHudSheet.h"
+#include "UI/Hud/BSRunHudStats.h"
+#include "UI/Hud/BSRunOfferBoard.h"
+#include "UI/Menus/BSMenuCatalog.h"
+#include "BSNetGuestRunWidget.generated.h"
+
+class ABSNetGuestController;
+class FBSNetGuestWorld;
+class UBSMenuTextures;
+class UBSNetGuestHudWidget;
+class UBSOfferScreenWidget;
+struct FBSItemDef;
+struct FBSMenuRun;
+
+/**
+ * Progression d'un invité : niveau, bourse, objets, coéquipiers, barres des ennemis et fiche du héros, plus les cartes à
+ * choisir. Le tirage, les relances et le choix sont à l'hôte : une carte prise n'est posée qu'à sa réponse.
+ */
+UCLASS()
+class BESTSLAYER_API UBSNetGuestRunWidget : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	void Setup(UBSNetGuestHudWidget* InMain, UBSOfferScreenWidget* InOffer, UBSMenuTextures* InTextures);
+
+protected:
+	virtual void NativeOnInitialized() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+
+private:
+	FBSNetGuestWorld* Guest() const;
+	void LoadData();
+	const FBSRunHudStatBook& BookOf(FBSNetGuestWorld& World);
+	/** Ouvre, nourrit et referme l'écran des cartes d'après les offres de l'hôte. */
+	void WatchOffers(FBSNetGuestWorld& World, const ABSNetGuestController& PC, float Dt);
+	void ShowCards(FBSNetGuestWorld& World);
+	void DescribeCards(TArray<FBSRunOfferExtra>& Out, int32& OutRerolls);
+	void DescribeBuild(FBSMenuRun& Out);
+	void FillView(FBSNetGuestWorld& World, const ABSNetGuestController& PC);
+	void FillFoes(const FBSNetGuestWorld& World, const ABSNetGuestController& PC);
+	void FillSheet(FBSNetGuestWorld& World, const ABSNetGuestController& PC);
+	void HandleCardsNeeded(EBSOfferKind Kind, int32 Level);
+	UFUNCTION() void HandleChosen(const FString& CardId, int32 Index);
+	UFUNCTION() void HandleOpen(bool bOpen);
+
+	FBSMenuFiles Files;
+	FBSMenuCatalog Catalog;
+	FBSFlatJson CardArt;
+	FBSTransformations Forms;
+	FBSRunHudStatBook Book;
+	FBSRunHudBoard Board;
+	FBSRunHudView View;
+	FBSRunHudSheetView Sheet;
+	/** Cartes montrées, dans l'ordre de l'écran. */
+	TArray<FBSItemDef> Shown;
+	int32 ShownOffer = 0;
+	int32 SeenStamp = -1;
+	/** Offres données à l'écran et pas encore choisies. */
+	int32 Queued = 0;
+	bool bCardsWanted = false;
+	bool bOpenOwed = false;
+	float DownFor = 0.f;
+	int32 SeenPicked = -1;
+	float SheetShown = 0.f;
+	float SheetWait = 0.f;
+	float BaseWidth = 1920.f;
+	bool bLive = false;
+	TWeakObjectPtr<UBSNetGuestHudWidget> Main;
+	TWeakObjectPtr<UBSOfferScreenWidget> Offer;
+	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Textures;
+};

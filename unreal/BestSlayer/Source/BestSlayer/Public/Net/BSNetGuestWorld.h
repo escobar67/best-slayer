@@ -1,9 +1,12 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Hero/Common/BSHeroStats.h"
+#include "Items/BSTransformations.h"
 #include "Net/BSNetBossFx.h"
 #include "Net/BSNetGuestSession.h"
 #include "Net/BSNetHeroDriver.h"
+#include "Progression/BSMutators.h"
 #include "Progression/BSRunProgression.h"
 #include "Waves/BSWaveDirector.h"
 
@@ -79,6 +82,7 @@ struct BESTSLAYER_API FBSNetGuestBoard
 	int32 OffersStamp = 0;
 	/** Dernier refus de l'hôte, à dire au joueur (code de FBSNetAnswer) ; vide sans refus. */
 	FString Refusal;
+	float RefusalAgeS = 1000.f;
 	/** Dernier coup reçu : d'où il venait (cm) et depuis quand (s). */
 	FVector HurtFrom = FVector::ZeroVector;
 	float HurtAgeS = 1000.f;
@@ -131,8 +135,23 @@ public:
 	UBSMatchHeroRig* GetRig() const { return Local.GetRig(); }
 	/** Héros d'un joueur (le sien compris), pour l'affichage. */
 	ACharacter* GetHeroOf(int32 Slot) const;
+	/** Entité du réseau et son acteur, dans les deux sens (signaux d'équipe) : nul et 0 si elle n'existe pas ou plus. */
+	AActor* ActorOf(int32 Id) const;
+	int32 IdOf(const AActor* Actor) const;
+	/** Objets que l'équipe peut se montrer : butin, repères, stèles. */
+	TArray<AActor*> SignalObjects() const;
 	/** Données de cartes et de butin, lues une fois ; nulles si un fichier manque. */
 	const FBSProgressionData* GetProgression();
+	/** Ce que l'invité sait de son héros : niveau, bourse, objets pris, et ses stats recomposées pour l'affichage. */
+	const FBSPlayerProgress& GetMine() const { return Mine; }
+	const FBSMutatorSet& GetMutators() const { return Mutators; }
+	/** Dernier état privé reçu de l'hôte (XP du palier, relances) ; nul hors session. */
+	const FBSNetSlotState* GetSlotState() const { return Session ? &Session->GetSlotState() : nullptr; }
+	const FBSNetSetup& GetSetup() const { return Setup; }
+	/** Objet décrit par une carte : du catalogue, ou Unique tiré par l'hôte. */
+	FBSItemDef ItemOf(const FBSNetCard& Card);
+	/** Un choix est parti et l'hôte n'a pas encore répondu. */
+	bool IsAsking() const { return AskedOffer != 0; }
 
 	/** Prend une carte de la première offre, ou la relance. */
 	void ChooseCard(int32 Index);
@@ -210,6 +229,10 @@ private:
 	void ApplyDowns(const FBSNetEvent& E);
 	void PlayOwnHit(AActor& Target, const FBSNetHit& Hit);
 	void TakeCard(const FBSNetCard& Card);
+	/** Pose l'objet, puis les transformations qu'il achève, sur les stats affichées. */
+	void NoteItem(const FBSItemDef& Item);
+	void SyncMine();
+	void ResetMine();
 	void FollowReturn(ACharacter& Body);
 	void TellFeed();
 	void ShowEnd(bool bWon, const FString& Cause);
@@ -236,6 +259,12 @@ private:
 	bool bProgressionTried = false;
 	bool bProgressionOk = false;
 	FBSProgressionData Progression;
+	FBSPlayerProgress Mine;
+	/** Copie des stats du héros, pour les cartes et la fiche ; les dégâts restent à l'hôte. */
+	FBSHeroStats ShownStats;
+	FBSMutatorSet Mutators;
+	FBSTransformations Forms;
+	TArray<FString> FormsGained;
 	int32 LoudHits = 0;
 	uint64 LoudFrame = 0;
 	TArray<FString> HitSounds;

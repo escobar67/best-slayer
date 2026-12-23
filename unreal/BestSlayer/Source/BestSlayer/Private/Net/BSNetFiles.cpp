@@ -2,6 +2,7 @@
 
 #include "BestSlayer.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Containers/StringConv.h"
 #include "Dom/JsonObject.h"
 #include "HAL/FileManager.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
