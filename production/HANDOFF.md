@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Porter Demain-9 vers Unreal ») : **effets de Demain-9 refaits après le contrôle AAA (H08, H10, H11, H13)**,
+  dans `Vfx/BSDemainFx` : lances de temps et traîne argentée du dash ; lance qui part avec la percée et la suit, du côté opposé
+  à la caméra d'épaule ; charge entretenue, qui suit le corps ; ancre = cadran de sept éclats qui se vide (les deux cônes de
+  `BSMatchBody.cpp` ne restent qu'en secours). Réglages : `unreal/BestSlayer/Data/vfx.json > demain_9`. 504/504 tests au
+  cloud, `check-engine.sh` sans erreur. Relecteur neuf : 7,5/10, ses deux points majeurs corrigés ensuite, pas renotés.
+  **Jamais compilé avec MSVC ni vu en jeu.** Preuve : `production/qa/evidence/unreal-demain9-aaa-2026-12-22/`.
+  **Attend le PC** : compilation, éblouissement réel, lecture en mêlée et sur sol clair, vrai modèle, murs et pentes.
+  Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 3, six lots relus** : Sévère 7, combat du
+  Fantassin 7, Demain-9 6,5, Brèche 6,5, partie complète 6,5, matières 6,5. 33 nouveaux écarts ; les plus graves : coup chargé
+  lancé tout seul après les cartes (H23), Fissureur absent (E20), héros en maillage réduit (R28), trios cachés sur les cartes (U19).
+  Liste : `production/qa/ecarts-aaa-unreal.md` ; preuves : `production/qa/unreal-aaa-2026-12-23-tour3/`. Rien compilé ni vu en jeu.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 2, trois lots relus avant fusion** : Sévère 6/10
   (PR 495), matières 5/10 (PR 499), sons 5 à 6/10 (PR 496). 8 corrections tenues dans le code, 11 rouvertes, 15 nouveaux écarts.
   À savoir au retour du PC : `matin.ps1` allume les animateurs, le jeu normal les éteint (C16), donc il masque les sons de boss muets (S01).
@@ -4891,6 +4904,17 @@
 - **Vérifié au cloud** : `bash unreal/tools/cloud-tests/run.sh` 171/171 ; `check-engine.sh` 0 erreur sur l'arbre du lot du matin. Aperçus : `BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus` puis `python3 unreal/tools/menu_previews.py <dossier> <sortie>`.
 - **Attend le PC** : JAMAIS compilé avec MSVC ni vu en jeu. À regarder : `bs.Menu accueil`, `bs.Menu pause`, `bs.Menu victoire`, `bs.Menu hub` (éclairage et matières du parvis, caméra devant le héros à la victoire).
 - **À brancher (autres dossiers)** : `ABSGameMode::PickSeed` ne lit pas encore la graine et la difficulté choisies (`UBSMenuSubsystem::GetLaunch()`, `BSMenuSeed::ToRunSeed`) ; niveau et cartes de la partie par `UBSMenuSubsystem::SetBuild` (Progression) ; maîtrise (PM) ; sensibilité de caméra (lignes cachées tant qu'elle n'est pas réglable).
+## 2026-12-23 — Unreal : partie complète, tour 1 du contrôle AAA (claude/project-thread-g9h19g → claude/project-thread-4xk2a2-cloud)
+
+- E15 : les cinq mutateurs sont annoncés (`banner_seconds`) et appliqués en entier ; Double Boss et Nuit Néon compris (`Match/BSMatchDirectorBuild`, `BSMatchNight`). Forcer : `-BSMutators=double_boss,nuit_neon` ou `off`. Les deux boss lâchent chacun leur expérience.
+- E17, E18 : troisième objet d'une famille = une transformation, une seule fois (annonce, aura, stats) ; tirages, Uniques et stats finales identiques à Godot sur 16 parties × 30 offres (module `match_effets`, référence refaite par `match_effets.golden.gd`).
+- U10 : `UBSMenuTransit` (GameInstance) tient le voile de Lancer, Rejouer, Hub et Accueil ; écran de chargement au bout d'une seconde, tout de suite pour Lancer. Un double Slate est donné à MoviePlayer pour rester animé pendant `LoadMap`. Pour ouvrir une carte depuis le jeu, passer par `UBSMenuSubsystem::LeaveMatch`, pas par `OpenLevel`. Nouveau module dans `BestSlayer.Build.cs` : `MoviePlayer`.
+- U13 : sous 1600 de large (base 1080), les héros deviennent des vignettes et le portrait tient entre la liste et la fiche ; test géométrique à 1440, 1600, 1728 et 1920.
+- `ABSEnemyBase::AttackCooldownScale` (1 par défaut) : récupération et intervalle de tir ; accord du chef d'orchestre le 23/12, test `BestSlayer.Enemies.AttackCooldownScale`.
+- Contrôles : `bash unreal/tools/cloud-tests/run.sh` 511/511 (branche cloud fusionnée) ; `check-engine.sh` 258 fichiers, 0 erreur. JAMAIS compilé par MSVC ni vu en jeu.
+- Reste, dans `Presentation/` (signalé au fil d'intégration) : avec deux boss, la gerbe de mort (`BSCombatFx`) et la caméra de combat (`BSBossCamera`) suivent un seul boss. `reveal_after_s` à ajouter à `hud.json > loading_screen` (1 s par défaut dans le code).
+- À voir sur PC : signatures de `MoviePlayer.h`, `Containers/Ticker.h`, `SLeafWidget` ; fluidité des quatre trajets en jeu lancé (dans l'éditeur, MoviePlayer est coupé) ; focus clavier et manette après un clic sur le voile ; lisibilité de Nuit Néon et coût de ses lampes.
+
 ## 2026-12-22 — Unreal : déroulé de partie (PR 481 → claude/project-thread-4xk2a2-cloud)
 
 - Fait, tout dans `Match/` : règles, vagues, événements, étal, victoire et défaite en logique pure ; partie jouable avec quatre héros (Fantassin, Sévère, Demain-9, Brèche), quatre boss (Contremaître, Mère-Crachat, Grand Recycleur, Astrarique) et deux arènes (Fonderie, Radôme). Les menus du jeu tiennent accueil, pause et fin par `UBSMatchFeed::bMenusInCharge` ; `ABSAutoPilot` joue aussi cette partie.
@@ -4955,3 +4979,12 @@
 - ATTEND LE PC : compilation MSVC ; place réelle de la main dans la pose d'incantation ; bloom, viseur et foule ; captures des trois critères.
 - Suite du 23/12 (H18 à H22) : croissants au repos sans feu quand le vrai éclat est affiché ; éventail loin du viseur ; au départ, les éclats filent de la main vers l'avant ; formes provisoires gardées si le matériau lumineux manque (`ABSVfxWorld::ShowsFire`) ; charge perdue sans salve quand la partie finit ou que les cartes s'ouvrent (`UBSMatchHeroRig::AbandonCharge`). Relecture neuve : 7,5/10, remarques sur Sévère corrigées ensuite sauf une : le feu d'un croissant s'éteint net à son retour en orbite.
 - Même défaut, PAS corrigé ici : clic tenu en fin de partie, Demain-9 et Brèche lancent encore leur coup chargé.
+
+## 2026-12-23 — Unreal : deux écarts du contrôle AAA de Brèche, H15 et H17 (branche claude/project-thread-r54s04 → claude/project-thread-4xk2a2-cloud, PR brouillon)
+
+- H15 : le Bond du bélier joue une onde courte au point de départ (`BSVfxRecipes::BrecheLeap`, rayon `leap_radius`), ouverte dans le sens du saut (Godot : à l'opposé de la caméra).
+- H17 : la charge du Mur d'acier bat tous les 12 ticks, comme Godot (nouvel événement `ChargePulse`, ratio 0 à 1). Plus que Godot : les éclats grossissent, montent et s'écartent avec la charge. Aucune lumière par battement (quota photosensible).
+- Preuves (rendu approché, pas une capture Unreal) : `production/qa/evidence/unreal-breche-aaa-2026-12-23/`. À refaire : `bash unreal/tools/vfx-preview/preview.sh <dossier> breche_ 3`.
+- Aussi : charge perdue sans coup quand la partie finit ou que les cartes s'ouvrent (`AbandonCharge`, une ligne dans `BSMatchHeroRig`), comme Sévère. Reste Demain-9.
+- Tests : `bash unreal/tools/cloud-tests/run.sh breche vfx`. ATTEND LE PC : compilation MSVC et regard en jeu (Bond à 11 m/s à travers son onde, charge en mêlée).
+- Relecture par un agent neuf : 7/10 avant corrections, pas renotée.

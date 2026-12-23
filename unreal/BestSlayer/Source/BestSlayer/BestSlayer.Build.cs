@@ -17,6 +17,9 @@ public class BestSlayer : ModuleRules
 		// Réseau (Net/) : prise UDP et adresses
 		PublicDependencyModuleNames.AddRange(new string[] { "Sockets", "Networking" });
 
+		// Écran de chargement animé pendant l'ouverture d'une carte (UI/Menus/BSMenuTransit)
+		PrivateDependencyModuleNames.Add("MoviePlayer");
+
 		// Arène (La Fonderie) : maillages procéduraux, navigation, IA de la scène de validation
 		PublicDependencyModuleNames.AddRange(new string[] { "ProceduralMeshComponent", "NavigationSystem", "AIModule" });
 

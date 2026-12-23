@@ -9,6 +9,8 @@
 		"hero.plunge_land": "@sfx:plunge|finisher",
 		"hero.impact": "@sfx:impact|hit",
 		"hero.blade_throw": "@sfx:blade_throw|blade_throw",
+		"hero.blade_recall": "@sfx:swing",
+		"hero.return_cut": "@sfx:thrust",
 		"hero.blade_catch": "@sfx:blade_catch|blade_catch",
 		"hero.emprise_rip": "@sfx:emprise_rip",
 		"hero.emprise_burst": "@sfx:emprise_burst",
