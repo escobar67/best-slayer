@@ -6,6 +6,7 @@
 #include "Match/BSMatchHeroes.h"
 #include "PvP/BSDebordementRules.h"
 #include "PvP/BSPvpDuel.h"
+#include "PvP/BSPvpDuelGuard.h"
 #include "BSPvpHeroes.generated.h"
 
 DECLARE_DELEGATE_RetVal_TwoParams(FBSPvpDuelOutcome, FBSOnPvpDuel, int32 /*Victime*/, const FBSPvpDuelHit&);
@@ -13,7 +14,7 @@ DECLARE_DELEGATE_RetVal_TwoParams(FBSPvpDuelOutcome, FBSOnPvpDuel, int32 /*Victi
 /**
  * Ce qu'un héros du Débordement porte en plus de son kit : son emplacement, son équipe, et le chemin d'un coup de héros
  * adverse (portage de `pvp_hero_combat.gd`). Le directeur juge le coup (OnDuel) ; le kit de la victime le subit ensuite
- * comme un coup d'ennemi : esquive, garde et armure restent les siennes.
+ * tel quel. Ses protections face aux héros (FBSPvpDuelGuard) ne sont pas celles de son kit, réservées aux monstres.
  */
 UCLASS()
 class BESTSLAYER_API UBSPvpHeroTag : public UActorComponent
@@ -30,26 +31,34 @@ public:
 	/** Brèches ouvertes et adversaire proche : le directeur le tient à jour. */
 	bool bDuelNear = false;
 	FBSOnPvpDuel OnDuel;
-	/** Dégâts d'un coup de l'emplacement donné aux règles du duel (bonus rabotés, critique plafonné) ; vide : ceux du paquet. */
-	TFunction<float(const FBSHitPacket& Packet, int32 AttackerSlot, bool bUltimate)> Weigh;
+	/** Dégâts d'un coup de l'emplacement donné aux règles du duel (bonus rabotés, critique plafonné, coup renforcé par une esquive lue) ; vide : ceux du paquet. */
+	TFunction<float(const FBSHitPacket& Packet, int32 AttackerSlot, bool bUltimate, bool bEmpowered)> Weigh;
+
+	/** Règles du duel, posées par le directeur. */
+	FBSPvpCombatConfig Rules;
+	/** Un pas de partie : protections, jauge, recharge du dash et soins de ce mode. */
+	void Watch(int32 InTick);
 
 	/** Coup d'un autre héros ; rend les dégâts à afficher (0 : même équipe, Brèches fermées, esquivé ou plafonné). */
 	int32 Take(const FBSHitPacket& Packet);
 	bool CanBeHit() const;
 	/** Emplacement du dernier héros adverse qui l'a blessé il y a moins de WindowS ; 0 : personne. */
 	int32 LastFoe(float WindowS) const;
-	/** Nouvelle vie : le passé est oublié. */
+	/** Nouvelle vie : le passé est oublié, il est protégé jusqu'à sa première attaque. */
 	void Forget();
+	/** Il tombe : une part de sa jauge d'ultime est perdue. */
+	void Fall();
 
 private:
 	/** Fraction de PV pas encore retirée : les kits comptent en entiers. */
 	float Residue = 0.f;
+	/** Dégâts bruts qui l'accompagnent : la garde de Brèche en remplit son rempart. */
+	float ResidueBase = 0.f;
+	FBSPvpDuelGuard Guard;
+	int32 Tick = 0;
 	int32 FoeSlot = 0;
 	double FoeAt = -1000.0;
 	double CappedAt = -1000.0;
-
-	/** Vrai si le kit ignorerait tout coup à cet instant (dash, protection). */
-	bool IsUntouchable() const;
 };
 
 UCLASS()

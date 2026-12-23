@@ -15,10 +15,10 @@ class UBSPvpEndWidget;
 class UBSPvpHudWidget;
 class UBSPvpLobbyWidget;
 struct FBSPvpScreenData;
-struct FBSRunOfferExtra;
+struct FBSPvpBandOffer;
 
 /**
- * Écrans du Débordement : salon, HUD de la partie, écran des cartes (le même qu'en solo, sans pause) et bilan. Remplace le
+ * Écrans du Débordement : salon, HUD de la partie avec sa bande de cartes, et bilan. Remplace le
  * HUD de la partie solo. ABSPvpGameMode ouvre le salon ou la partie et lit la réponse du bilan.
  */
 UCLASS()
@@ -41,6 +41,9 @@ public:
 	bool AllowsMotion();
 	/** Touche pendant la partie, avant le héros ; vrai si un menu du PvP la prend. */
 	bool TakeKey(const FKey& Key, bool bRepeat);
+	void ReleaseKey(const FKey& Key);
+	/** Souris pendant la question d'abandon ; vrai si elle est prise. */
+	bool TakeMouse(const FVector2D& ScreenAt, bool bClick);
 
 	virtual void SetCombatHudVisible(bool bShow) override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -51,7 +54,8 @@ protected:
 private:
 	TSharedRef<FBSPvpScreenData> EnsureData();
 	void LoadCardTexts();
-	void DescribeCards(TArray<FBSRunOfferExtra>& Out, int32& OutRerolls);
+	/** Offre du joueur prête pour la bande de cartes. */
+	bool ReadOffer(int32 OfferId, FBSPvpBandOffer& Out);
 	void OpenEnd();
 	/** Souris et clavier à l'écran donné. */
 	void GiveInputTo(class UUserWidget& Page);

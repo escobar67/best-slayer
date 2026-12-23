@@ -70,6 +70,7 @@ struct BESTSLAYER_API FBSPvpVitalsFrame
 	/** Menu d'abandon ouvert, « Oui » choisi. */
 	bool bQuitAsk = false;
 	bool bQuitYes = false;
+	bool bPad = false;
 };
 
 /** Réglages (`hud.json`). */
@@ -128,6 +129,8 @@ public:
 	FBSMenuRect AbilityRect(float W, int32 Index) const;
 	/** Place des trois capacités : le menu et la Rancune s'y calent. */
 	FBSMenuRect SkillsRect(float W) const;
+	/** Réponse à la question d'abandon, pour la souris : 0 « Non », 1 « Oui ». */
+	static FBSMenuRect QuitButton(float W, int32 Index);
 	/** Une vie se montre une fois le monstre touché, toujours pour une Élite, jamais à zéro (`combat_hud_model.gd`). */
 	static bool IsBarShown(float Ratio, bool bTouched, bool bElite) { return Ratio > 0.f && (bElite || bTouched); }
 

@@ -133,7 +133,7 @@ private:
 	void Finish(const FBSPvpEvent& E);
 	void Publish();
 	void SyncDuels();
-	float WeighDuel(const FBSHitPacket& Packet, int32 AttackerSlot, bool bUltimate);
+	float WeighDuel(const FBSHitPacket& Packet, int32 AttackerSlot, bool bUltimate, bool bEmpowered);
 	void NoteHit(int32 Slot, const FBSMatchHit& Hit);
 	FBSPvpFighter* Fighter(int32 Slot);
 	FVector FloorAt(const FVector2D& Point) const;

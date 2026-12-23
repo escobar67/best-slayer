@@ -239,7 +239,7 @@ float FBSHeroBody::Heal(float Amount)
 		return 0.f;
 	}
 	const float Before = Health;
-	Health = FMath::Min(Health + Amount, Config.MaxHealth);
+	Health = FMath::Min(Health + Amount * HealMult, Config.MaxHealth);
 	return Health - Before;
 }
 
@@ -282,18 +282,29 @@ bool FBSHeroBody::ApplyHookedDamage(const FBSHeroIncomingHit& Hit, int32 AfterAr
 	return Outcome == EBSHeroHurtOutcome::Landed;
 }
 
+void FBSHeroBody::DescribeDuel(FBSHeroDuelState& Out) const
+{
+	Out.bDead = bDead;
+	Out.DashAgeTicks = Dash.IsDashing() ? Dash.DurationTicks - Dash.TicksLeft : -1;
+	Out.bActing |= SkillTicksLeft > 0;
+	Out.bSoloInvulnerable |= IsInvulnerable();
+	Out.bEmpowered = IsEmpowered();
+	Out.Armor = Config.Armor;
+	Out.HurtStaggerTicks = Config.HurtStaggerTicks;
+}
+
 FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const FBSHeroHitContext& Ctx)
 {
 	FBSHeroHurtResult R;
 	R.SourceId = Hit.SourceId;
 	R.bFromProjectile = Hit.bFromProjectile;
-	const float Base = Hit.Damage * FMath::Max(Ctx.IncomingMult, 0.f);
+	const float Base = Hit.Damage * (Hit.bDuel ? 1.f : FMath::Max(Ctx.IncomingMult, 0.f)); // entre héros : déjà compté
 	R.BaseBeforeArmor = Base;
 	if (bDead || Base <= 0.f)
 	{
 		return R;
 	}
-	if (IsInvulnerable() || Ctx.bKitInvulnerable)
+	if (!Hit.bDuel && (IsInvulnerable() || Ctx.bKitInvulnerable))
 	{
 		R.bEvaded = true;
 		// Esquive lue (`hero_hurt.gd > on_hit_evaded`) : pendant le dash ou ce que le kit compte comme esquive
@@ -310,7 +321,7 @@ FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const F
 		}
 		return R;
 	}
-	const int32 Final = BSCombatMath::ResolveDamage(Base, 1.f, false, 1.f, 0.f, Config.Armor, Hit.bPhysical);
+	const int32 Final = BSCombatMath::ResolveDamage(Base, 1.f, false, 1.f, 0.f, Hit.bDuel ? 0.f : Config.Armor, Hit.bPhysical);
 	if (Final <= 0)
 	{
 		return R;
@@ -340,7 +351,11 @@ FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const F
 		R.bAbsorbed = true;
 		R.bKeptAttack = Ctx.bAttacking;
 	}
-	else if (Ctx.bAttacking && !Hit.bInterrupts)
+	else if (Hit.bDuel && Hit.DuelStaggerTicks <= 0)
+	{
+		R.bKeptAttack = Ctx.bAttacking; // coup léger entre héros : les PV et le son, sans réaction
+	}
+	else if (!Hit.bDuel && Ctx.bAttacking && !Hit.bInterrupts)
 	{
 		GrantIframes(Config.HurtIframesTicks);
 		R.bKeptAttack = true;
@@ -354,8 +369,8 @@ FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const F
 		const FVector Dir = bKnockHasDir ? Flat.GetSafeNormal() : FVector(0, 0, 0);
 		KnockVelocity = FVector(Dir.X * Speed, Dir.Y * Speed, FBSHeroCombat::HurtHopSpeed);
 		bKnockPending = true;
-		GrantIframes(Config.HurtIframesTicks);
-		StaggerTicks = FMath::Max(StaggerTicks, Config.HurtStaggerTicks);
+		if (!Hit.bDuel) { GrantIframes(Config.HurtIframesTicks); }
+		StaggerTicks = FMath::Max(StaggerTicks, Hit.bDuel ? Hit.DuelStaggerTicks : Config.HurtStaggerTicks);
 		R.bCancelledAttack = Ctx.bAttacking;
 		R.bStaggered = true;
 		R.Trauma = Config.ShakeHurt;

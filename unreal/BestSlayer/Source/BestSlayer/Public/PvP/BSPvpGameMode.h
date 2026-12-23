@@ -60,6 +60,8 @@ private:
 	bool bDirect = false;
 	bool bSeated = false;
 	bool bLeaving = false;
+	/** Lancement impossible : retour à l'accueil au prochain pas. */
+	bool bBroken = false;
 	bool bAuto = false;
 	/** Valeur de bs.Menu.Auto à rendre ; −1 : pas touchée. */
 	int32 MenusBefore = -1;

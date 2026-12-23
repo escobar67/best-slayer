@@ -784,13 +784,16 @@ float UBSHeroCombatComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	Hit.bPhysical = Packet.DamageType.IsNone() || Packet.DamageType == FName(TEXT("physique"));
 	Hit.bInterrupts = FBSHeroCombat::Interrupts(Config, EnemyId, Source && Source->ActorHasTag(TEXT("Boss")));
 	Hit.bSoft = Packet.bSoft;
+	Hit.bDuel = Packet.bDuel;
+	Hit.DuelBase = Packet.DuelBase;
+	Hit.DuelStaggerTicks = Packet.DuelStaggerTicks;
 	FBSHookedHit Hook;
 	const FBSHurtResult R = Combat.ReceiveHitFrom(Hit, Source ? static_cast<uint64>(Source->GetUniqueID()) : 0,
 		Packet.Tag == FName(TEXT("projectile")), &Hook);
 
 	if (Hook.bLanded)
 	{
-		if (bKitReady && !R.bDied)
+		if (bKitReady && !R.bDied && !Packet.bDuel)
 		{
 			Kit.NoteDamageTaken(static_cast<float>(R.Taken));
 		}

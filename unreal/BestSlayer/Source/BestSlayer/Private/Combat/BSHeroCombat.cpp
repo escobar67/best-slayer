@@ -1169,8 +1169,21 @@ float FBSHeroCombat::Heal(float Amount)
 		return 0.f;
 	}
 	const float Before = Health;
-	Health = FMath::Min(Health + Amount, FMath::Max(Config.MaxHealth, Health));
+	Health = FMath::Min(Health + Amount * HealMult, FMath::Max(Config.MaxHealth, Health));
 	return Health - Before;
+}
+
+void FBSHeroCombat::DescribeDuel(FBSHeroDuelState& Out) const
+{
+	Out.bDead = bDead;
+	Out.DashAgeTicks = Dash.IsDashing() ? Dash.DurationTicks - Dash.TicksLeft : -1;
+	Out.bDashStrike = StrikeTicksLeft > 0 && Special == ESpecial::Dash;
+	Out.bLungeGuard = StrikeTicksLeft > 0 && LungeInvulnAbove >= 0 && StrikeTicksLeft > LungeInvulnAbove;
+	Out.bActing |= bAttacking || StrikeTicksLeft > 0 || bPlunging;
+	Out.bSoloInvulnerable = IsInvulnerable();
+	Out.bEmpowered = IsEmpowered();
+	Out.Armor = Config.Armor;
+	Out.HurtStaggerTicks = Config.HurtStaggerTicks;
 }
 
 void FBSHeroCombat::SurviveLethalHit(float HealthLeft, float InvulnerabilitySeconds)
@@ -1193,7 +1206,7 @@ FBSHurtResult FBSHeroCombat::ReceiveHitFrom(const FBSIncomingHit& Hit, uint64 So
 	{
 		return R;
 	}
-	if (IsInvulnerable())
+	if (!Hit.bDuel && IsInvulnerable())
 	{
 		R.bEvaded = true;
 		// Esquive lue (`hero_hurt.gd > on_hit_evaded`) : seulement pendant le dash ou la percée qui le prolonge,
@@ -1212,7 +1225,7 @@ FBSHurtResult FBSHeroCombat::ReceiveHitFrom(const FBSIncomingHit& Hit, uint64 So
 		}
 		return R;
 	}
-	const int32 Final = BSCombatMath::ResolveDamage(Hit.Damage, 1.f, false, 1.f, 0.f, Config.Armor, Hit.bPhysical);
+	const int32 Final = BSCombatMath::ResolveDamage(Hit.Damage, 1.f, false, 1.f, 0.f, Hit.bDuel ? 0.f : Config.Armor, Hit.bPhysical);
 	if (Final <= 0)
 	{
 		return R;
@@ -1249,7 +1262,11 @@ FBSHurtResult FBSHeroCombat::ReceiveHitFrom(const FBSIncomingHit& Hit, uint64 So
 	{
 		// Coup doux (brûlure continue) : les PV seulement, aucune réaction ni invulnérabilité (`hero_hurt.gd > on_damage`)
 	}
-	else if (bAttacking && !Hit.bInterrupts)
+	else if (Hit.bDuel && Hit.DuelStaggerTicks <= 0)
+	{
+		R.bKeptAttack = bAttacking; // coup léger entre héros : les PV et le son, sans réaction
+	}
+	else if (!Hit.bDuel && bAttacking && !Hit.bInterrupts)
 	{
 		// Super-armure du combo : le coup blesse sans couper l'enchaînement
 		HurtTicks = FMath::Max(HurtTicks, Config.HurtIframesTicks);
@@ -1265,8 +1282,8 @@ FBSHurtResult FBSHeroCombat::ReceiveHitFrom(const FBSIncomingHit& Hit, uint64 So
 		const FVector Dir = bKnockHasDir ? Flat.GetSafeNormal() : FVector(0, 0, 0);
 		KnockVelocity = FVector(Dir.X * Speed, Dir.Y * Speed, HurtHopSpeed);
 		bKnockPending = true;
-		HurtTicks = FMath::Max(HurtTicks, Config.HurtIframesTicks);
-		StaggerTicks = FMath::Max(StaggerTicks, Config.HurtStaggerTicks);
+		if (!Hit.bDuel) { HurtTicks = FMath::Max(HurtTicks, Config.HurtIframesTicks); }
+		StaggerTicks = FMath::Max(StaggerTicks, Hit.bDuel ? Hit.DuelStaggerTicks : Config.HurtStaggerTicks);
 		R.bCancelledAttack = bAttacking || bCharging;
 		StrikeTicksLeft = 0;
 		bCharging = false;

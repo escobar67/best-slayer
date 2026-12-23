@@ -339,6 +339,8 @@ public:
 	bool IsUltimateTravelling() const { return bUltReturn; }
 	/** Ultime en cours (préparation ou voyage) : ni compétence, ni dash, ni déplacement (`_demain_casting`). */
 	bool IsCasting() const { return UltWindupTicks >= 0 || bUltReturn; }
+	/** Ce que les règles d'un duel (PvP) ont besoin de savoir ; From et HeroPosition en mètres. */
+	void DescribeDuel(const FVector& From, const FVector& HeroPosition, FBSHeroDuelState& Out) const;
 	/**
 	 * Invulnérable (`player.gd > is_invulnerable`) : dash, percée (la ruée de l'Élan reste vulnérable), juste après un
 	 * coup reçu, préparation de l'ultime, mort.

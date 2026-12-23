@@ -1554,6 +1554,18 @@ void FBSSevereKit::KitArea(const FVector& Center, float Radius, float Damage, co
 
 // --- Coups reçus, mort --------------------------------------------------------------------------------------------
 
+void FBSSevereKit::DescribeDuel(const FVector& /*From*/, const FVector& /*HeroPosition*/, FBSHeroDuelState& Out) const
+{
+	Out.bActing = bAttacking || StrikeTicksLeft > 0 || UltWindupTicks >= 0 || AirCastLeft > 0;
+	Out.bSoloInvulnerable = IsInvulnerable();
+	Body.DescribeDuel(Out);
+	Out.bDashStrike = StrikeTicksLeft > 0;
+	Out.UltWindupS = Config.UltWindup;
+	Out.UltInvulnS = Config.UltInvulnerability;
+	Out.UltElapsedTicks = UltWindupTicks >= 0 ? FMath::Max(FMath::RoundToInt(Config.UltWindup * 60.f) - UltWindupTicks, 0) : -1;
+	Out.IncomingMult = Stats.GetOr(TEXT("damage_taken_mult"), 1.f);
+}
+
 FBSHeroHurtResult FBSSevereKit::ReceiveHit(const FBSHeroIncomingHit& Hit)
 {
 	FBSHeroHitContext Ctx;
@@ -1562,7 +1574,7 @@ FBSHeroHurtResult FBSSevereKit::ReceiveHit(const FBSHeroIncomingHit& Hit)
 	Ctx.bKitDodging = StrikeTicksLeft > 0;
 	Ctx.IncomingMult = Stats.GetOr(TEXT("damage_taken_mult"), 1.f);
 	const FBSHeroHurtResult R = Body.ReceiveHit(Hit, Ctx);
-	if (R.Damage > 0.f)
+	if (R.Damage > 0.f && !Hit.bDuel)
 	{
 		Gauge.TakeDamage(R.Damage);
 	}

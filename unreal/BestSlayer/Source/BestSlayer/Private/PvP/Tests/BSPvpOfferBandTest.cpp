@@ -1,0 +1,162 @@
+// Bande de cartes du Débordement (GDD multijoueur-pve, Améliorations, règles 4 à 15) : verrou, choix, relance, dessin.
+// Aperçus : BS_PVP_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh pvp
+
+#include "../../Tests/BSTestMacros.h"
+
+#if defined(BS_CLOUD_TESTS)
+
+#include "BSPvpRecorder.h"
+#include "BSPvpTestData.h"
+#include "PvP/BSPvpHud.h"
+#include "PvP/BSPvpOfferBand.h"
+#include "PvP/BSPvpVitals.h"
+
+namespace BSPvpOfferBandUtil
+{
+	constexpr float Dt = 1.f / 60.f;
+
+	inline FBSOfferCard Card(const char* Id, const char* Name, EBSRarity Rarity, int32 Owned, const TArray<FString>& Lines)
+	{
+		FBSOfferCard C;
+		C.Id = FString(Id);
+		C.Name = FString(Name);
+		C.Rarity = Rarity;
+		C.Owned = Owned;
+		C.EffectLines = Lines;
+		return C;
+	}
+	inline FBSRunOfferExtra Extra(const char* Art, const char* Label, const char* Before, const char* After)
+	{
+		FBSRunOfferExtra E;
+		E.Emblem = FBSPvpVitalsConfig::IconOf(BSPvpTestData::Hud(), TEXT("fantassin"), Art);
+		FBSRunHudPreview P;
+		P.Label = FString(Label);
+		P.Before = FString(Before);
+		P.After = FString(After);
+		E.Previews.Add(P);
+		return E;
+	}
+	inline FBSPvpBandOffer Offer(int32 Id, int32 Rerolls)
+	{
+		FBSPvpBandOffer O;
+		O.Id = Id;
+		O.Level = 7;
+		O.Rerolls = Rerolls;
+		O.Cards.Add(Card("a", "Lame affûtée", EBSRarity::Rare, 2, {TEXT("+12 % de dégâts d'attaque")}));
+		O.Cards.Add(Card("b", "Second souffle du veilleur", EBSRarity::Epique, 0,
+			{TEXT("Un coup mortel laisse 1 PV et une courte protection, une fois par vie"), TEXT("+8 % de vitesse d'attaque")}));
+		O.Cards.Add(Card("c", "Cœur de braise", EBSRarity::Legendaire, 0, {TEXT("+30 PV maximum")}));
+		O.Extras.Add(Extra("skill", "Dégâts d'attaque", "128", "143"));
+		FBSRunOfferExtra Form = Extra("ult", "Vitesse d'attaque", "1,10", "1,19");
+		Form.Progress = TEXT("Puissance 2/3 → Bourreau");
+		Form.ProgressColor = FBSMenuColor::Hex(0x9EC6CE);
+		O.Extras.Add(Form);
+		O.Extras.Add(Extra("dash", "PV maximum", "120", "150"));
+		return O;
+	}
+	inline FBSPvpBandConfig Config() { return FBSPvpBandConfig::Load(BSPvpTestData::Progression(), FBSHudTuning()); }
+	inline void Wait(FBSPvpOfferBand& B, float Seconds)
+	{
+		for (int32 I = 0; I < FMath::RoundToInt(Seconds / Dt); ++I) { B.Tick(Dt, 0.f, false); }
+	}
+	inline FString Fault(const BSPvpRec::FCanvas& C)
+	{
+		return C.bBadNumber ? FString("sommet") : (!C.Outside().IsEmpty() ? C.Outside() : (!C.RawKey().IsEmpty() ? C.RawKey() : (C.Missing.Num() > 0 ? C.Missing[0] : C.Overlap())));
+	}
+}
+
+BS_TEST(FBSPvpOfferBandChoiceTest, "BestSlayer.PvP.CartesEnBande")
+{
+	using namespace BSPvpOfferBandUtil;
+	// Arrange
+	FBSPvpOfferBand B(Config());
+	B.Open(Offer(41, 1), false);
+	// Act / Assert : l'appui qui ouvre ne prend rien
+	B.Press(EBSPvpBandKey::Take);
+	BS_TRUE("verrou anti-clic", B.TakeAsk().Take == -1 && !B.IsUnlocked());
+	Wait(B, 1.5f);
+	BS_TRUE("déverrouillée", B.IsUnlocked());
+	const int32 First = B.Selected();
+	B.Press(EBSPvpBandKey::Next);
+	BS_TRUE("la sélection bouge", B.Selected() != First);
+	B.Press(EBSPvpBandKey::Take);
+	BS_EQ("prend la carte choisie", B.TakeAsk().Take, B.Selected());
+	BS_EQ("une seule demande", B.TakeAsk().Take, -1);
+	B.Press(EBSPvpBandKey::TakeThird);
+	BS_EQ("chiffre : prend directement", B.TakeAsk().Take, 2);
+	// L'offre suivante s'enchaîne sous verrou, sans rejouer l'ouverture
+	B.TakeSounds();
+	B.Open(Offer(42, 1), true);
+	BS_EQ("enchaînée sans son d'ouverture", B.TakeSounds().Num(), 0);
+	BS_FALSE("verrou refermé", B.IsUnlocked());
+	B.Close();
+	B.Press(EBSPvpBandKey::Take);
+	BS_TRUE("fermée : plus aucune commande", !B.IsOpen() && B.TakeAsk().Take == -1);
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpOfferBandRerollTest, "BestSlayer.PvP.CartesRelance")
+{
+	using namespace BSPvpOfferBandUtil;
+	// Arrange
+	const FBSPvpBandConfig Cfg = Config();
+	FBSPvpOfferBand B(Cfg);
+	B.Open(Offer(7, 1), false);
+	Wait(B, 1.5f);
+	// Act / Assert : un appui bref ne relance pas, le maintien si, une seule fois
+	B.Press(EBSPvpBandKey::RerollDown);
+	Wait(B, Cfg.RerollHoldS * 0.5f);
+	B.Press(EBSPvpBandKey::RerollUp);
+	Wait(B, Cfg.RerollHoldS);
+	BS_FALSE("relâchée trop tôt", B.TakeAsk().bReroll);
+	B.Press(EBSPvpBandKey::RerollDown);
+	Wait(B, Cfg.RerollHoldS + 0.1f);
+	BS_TRUE("tenue : relance", B.TakeAsk().bReroll);
+	Wait(B, Cfg.RerollHoldS * 2.f);
+	BS_FALSE("une seule fois", B.TakeAsk().bReroll);
+	// Une question devant annule le maintien
+	B.Press(EBSPvpBandKey::RerollDown);
+	B.Tick(Dt, 0.f, true);
+	Wait(B, Cfg.RerollHoldS * 2.f);
+	BS_FALSE("question devant : rien", B.TakeAsk().bReroll);
+	B.Replace(Offer(7, 0));
+	Wait(B, 1.5f);
+	B.Press(EBSPvpBandKey::RerollDown);
+	Wait(B, Cfg.RerollHoldS * 2.f);
+	BS_FALSE("plus de relance", B.TakeAsk().bReroll);
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpOfferBandDrawTest, "BestSlayer.PvP.CartesAffichage")
+{
+	using namespace BSPvpOfferBandUtil;
+	// Arrange
+	const FBSPvpPalette Pal = FBSPvpHudConfig::Load(BSPvpTestData::Hud()).Pal;
+	FBSPvpOfferBand B(Config());
+	B.Open(Offer(3, 2), false);
+	B.SetWaiting(2);
+	Wait(B, 1.5f);
+	B.Press(EBSPvpBandKey::Next);
+	Wait(B, 0.3f);
+	for (const float W : {1920.f, 1440.f, 2520.f})
+	{
+		for (const bool bPad : {false, true})
+		{
+			// Act
+			BSPvpRec::FCanvas C(W);
+			B.Draw(C, Pal, bPad);
+			if (!bPad) { C.Save(W == 1920.f ? "cartes" : (W < 1920.f ? "cartes_4x3" : "cartes_21x9")); }
+			// Assert
+			const FString Bad = Fault(C);
+			if (!Bad.IsEmpty()) { std::printf("        bande @%d : %s\n", static_cast<int>(W), *Bad); }
+			BS_TRUE("rien hors cadre ni superposé", Bad.IsEmpty());
+			BS_TRUE("effet et avant/après lisibles", C.HasText(TEXT("1,19")) && C.HasText(TEXT("Bourreau")));
+			BS_TRUE("réserve annoncée", C.HasText(TEXT("Encore 2")));
+		}
+		// Le centre de l'écran reste au combat
+		BS_TRUE("bande sous le combat", FBSPvpOfferBand::Bounds(W).Y > 640.f && FBSPvpOfferBand::Bounds(W).X >= 0.f);
+	}
+	BS_PASS;
+}
+
+#endif

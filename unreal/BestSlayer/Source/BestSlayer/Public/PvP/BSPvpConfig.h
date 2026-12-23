@@ -204,6 +204,24 @@ struct BESTSLAYER_API FBSPvpCombatConfig
 	float ExecutionBonusMax = 1.25f;
 	float UltDamageMult = 1.25f;
 	float CritChanceMax = 0.5f;
+	/** Invulnérabilité entre héros après un coup reçu (`i_frames_global`). */
+	int32 HitInvulnTicks = 0;
+	bool bDashStrikeInvulnerable = false;
+	float DashCooldownFloorMult = 0.6f;
+	/** Jauge d'ultime : part de PV max qui vaut un point, part des gains pris aux monstres, part gardée à la mort. */
+	float UltShareDealt = 0.04f;
+	float UltShareTaken = 0.04f;
+	float UltMonsterMult = 0.35f;
+	float UltKeepOnDeath = 0.75f;
+	/** Blessure : soins réduits après un coup de héros. */
+	float HealWoundMult = 0.5f;
+	float HealWoundTimeS = 4.f;
+	float LastBreathInvulnS = 0.75f;
+	float SpawnInvulnS = 2.f;
+	bool bSpawnInvulnBreaks = true;
+	/** Garde de Brèche face à un héros ; son stock part des dégâts d'avant l'échelle PvP. */
+	float GuardDamageMult = 0.4f;
+	bool bGuardStockUnscaled = true;
 };
 
 namespace BSPvpConfig

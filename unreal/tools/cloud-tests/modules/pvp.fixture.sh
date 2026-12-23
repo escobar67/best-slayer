@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Fixture du module pvp : BSPvpJsonFixture.h, pvp.json, arena_debordement.json, arena_waves.json, enemies.json et hud.json aplatis comme les lit
+# Fixture du module pvp : BSPvpJsonFixture.h, pvp.json, arena_debordement.json, arena_waves.json, enemies.json, hud.json et progression.json aplatis comme les lit
 # FBSPvpJsonNumbers côté moteur : clés à points (objets et listes indexées depuis 0), booléens 1/0, textes gardés,
 # clés « _ » ignorées, ordre du fichier gardé (Children). Variables fournies par run.sh : BS_HERE, BS_SRC, BS_OUT, BS_REPO.
 set -euo pipefail
 python3 - "$BS_REPO/assets/data" "$BS_OUT/BSPvpJsonFixture.h" <<'PY'
 import json, os, sys
 root, dst = sys.argv[1], sys.argv[2]
-files = ["pvp.json", "arena_debordement.json", "arena_waves.json", "enemies.json", "hud.json"]
+files = ["pvp.json", "arena_debordement.json", "arena_waves.json", "enemies.json", "hud.json", "progression.json"]
 def flat(prefix, v, out):
     if isinstance(v, dict):
         for k, x in v.items():

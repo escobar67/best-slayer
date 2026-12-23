@@ -59,6 +59,9 @@ namespace BSPvpScreensImpl
 		}
 		return -1;
 	}
+	/** Ouvre la réserve, puis prend la carte choisie (action `open_offer`). */
+	bool IsOffer(const FKey& Key) { return Key == EKeys::C || Key == EKeys::ThumbMouseButton || Key == EKeys::Gamepad_LeftShoulder; }
+	bool IsReroll(const FKey& Key) { return Key == EKeys::R || Key == EKeys::Gamepad_DPad_Up; }
 	bool IsAccept(const FKey& Key) { return Key == EKeys::Enter || Key == EKeys::Gamepad_FaceButton_Bottom; }
 	bool IsBack(const FKey& Key) { return Key == EKeys::Escape || Key == EKeys::Gamepad_FaceButton_Right; }
 	bool IsLeft(const FKey& Key) { return Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left; }
@@ -90,6 +93,7 @@ TSharedRef<FBSPvpScreenData> FBSPvpScreenData::Read()
 	D->Vitals.BarEmpty = BSPvpDraw::Hex(Match.BarEmpty, D->Vitals.BarEmpty);
 	D->Lobby = FBSPvpLobbyConfig::Load(HudJson);
 	D->End = FBSPvpEndConfig::Load(HudJson);
+	D->Band = FBSPvpBandConfig::Load(From(TEXT("progression.json")), D->Tuning);
 	for (const FString& Id : BSMenuCatalog::HeroIds())
 	{
 		for (const TCHAR* Ability : AbilityIds) { D->Icons.Add(FBSPvpVitalsConfig::IconOf(HudJson, Id, Ability)); }
@@ -131,6 +135,8 @@ void UBSPvpHudWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuT
 	Hud = MakeUnique<FBSPvpHud>(Data->Hud, Data->Catalog.Texts, Data->Ally, Data->Enemy, Seen);
 	Vitals = MakeUnique<FBSPvpVitals>(Data->Vitals, Data->Catalog.Texts, Data->Ally, Data->Enemy);
 	Vitals->SetComfort(Data->Options.bReduceMotion);
+	Band = MakeUnique<FBSPvpOfferBand>(Data->Band);
+	Band->SetComfort(Data->Options.bReduceMotion);
 }
 
 void UBSPvpHudWidget::NativeDestruct()
@@ -183,13 +189,12 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 	if (bQuitAsk)
 	{
 		if (IsLeft(Key) || IsRight(Key)) { bQuitYes = !bQuitYes; return true; }
-		if (IsBack(Key) || Key == EKeys::Gamepad_Special_Right || (IsAccept(Key) && !bQuitYes)) { bQuitAsk = bRepeat && bQuitAsk; return true; }
-		if (IsAccept(Key) && !bRepeat)
+		if (IsBack(Key) || Key == EKeys::Gamepad_Special_Right || (IsAccept(Key) && !bQuitYes))
 		{
-			bQuitAsk = false;
-			D->Abandon();
+			if (!bRepeat) { AskQuit(false); }
 			return true;
 		}
+		if (IsAccept(Key) && !bRepeat) { Leave(); }
 		return IsAccept(Key);
 	}
 	if (IsAccept(Key) && Hud->IsAskedByAlly(*Match))
@@ -200,13 +205,21 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 	}
 	if (Key == EKeys::B || Key == EKeys::Gamepad_RightThumbstick)
 	{
-		if (!bRepeat) { Hud->OpenMenu(!Hud->IsMenuOpen()); }
+		if (!bRepeat)
+		{
+			// Le menu et la bande occupent la même place : l'un chasse l'autre
+			CloseBand();
+			Hud->OpenMenu(!Hud->IsMenuOpen());
+		}
 		return true;
 	}
-	if (Key == EKeys::C || Key == EKeys::ThumbMouseButton || Key == EKeys::Gamepad_LeftShoulder)
+	if (Band->IsOpen() && TakeBandKey(Key, bRepeat))
 	{
-		UBSProgressionSubsystem* Progress = GetWorld()->GetSubsystem<UBSProgressionSubsystem>();
-		if (Progress && !bRepeat && Progress->OpenReserve()) { Hud->OpenMenu(false); }
+		return true;
+	}
+	if (IsOffer(Key))
+	{
+		if (!bRepeat) { OpenBand(false); }
 		return true;
 	}
 	if (Hud->IsMenuOpen())
@@ -224,13 +237,175 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 	{
 		if (!bRepeat)
 		{
-			bQuitAsk = true;
-			bQuitYes = false;
+			AskQuit(true);
 			Hud->OpenMenu(false);
 		}
 		return true;
 	}
 	return false;
+}
+
+// --- Bande de cartes ------------------------------------------------------------------------------------------------
+
+FBSRunProgression* UBSPvpHudWidget::Offers(int32& OutSlot) const
+{
+	UBSProgressionSubsystem* Progress = GetWorld() ? GetWorld()->GetSubsystem<UBSProgressionSubsystem>() : nullptr;
+	if (!Progress || !Progress->IsRunning())
+	{
+		return nullptr;
+	}
+	OutSlot = Progress->LocalSlot;
+	return Progress->GetRun();
+}
+
+void UBSPvpHudWidget::OpenBand(bool bContinuing)
+{
+	int32 Mine = 0;
+	FBSRunProgression* Run = Offers(Mine);
+	const TArray<int32> Reserve = Run ? Run->Offers().Queue(Mine) : TArray<int32>();
+	FBSPvpBandOffer Next;
+	if (Reserve.Num() == 0 || !ReadOffer)
+	{
+		CloseBand();
+		return;
+	}
+	Run->RefreshOffer(Mine, Reserve[0]); // un objet arrivé au maximum entre-temps laisse sa place
+	if (!ReadOffer(Reserve[0], Next) || Next.Cards.Num() == 0)
+	{
+		CloseBand();
+		return;
+	}
+	Hud->OpenMenu(false);
+	Band->Open(Next, bContinuing);
+	Band->SetWaiting(Reserve.Num() - 1);
+	if (ABSMatchPlayerController* Hand = Cast<ABSMatchPlayerController>(GetOwningPlayer())) { Hand->bStickLookOff = true; }
+}
+
+void UBSPvpHudWidget::CloseBand()
+{
+	Band->Close();
+	if (ABSMatchPlayerController* Hand = Cast<ABSMatchPlayerController>(GetOwningPlayer())) { Hand->bStickLookOff = false; }
+}
+
+bool UBSPvpHudWidget::TakeBandKey(const FKey& Key, bool bRepeat)
+{
+	using namespace BSPvpScreensImpl;
+	const auto Give = [this, bRepeat](EBSPvpBandKey What)
+	{
+		if (!bRepeat) { Band->Press(What); }
+		return true;
+	};
+	if (IsBack(Key))
+	{
+		if (!bRepeat) { CloseBand(); } // plus tard : l'offre garde ses cartes
+		return true;
+	}
+	if (IsOffer(Key) || Key == EKeys::MiddleMouseButton) { return Give(EBSPvpBandKey::Take); }
+	if (IsLeft(Key) || Key == EKeys::MouseScrollUp) { return Give(EBSPvpBandKey::Prev); }
+	if (IsRight(Key) || Key == EKeys::MouseScrollDown) { return Give(EBSPvpBandKey::Next); }
+	if (IsReroll(Key)) { return Give(EBSPvpBandKey::RerollDown); }
+	const int32 Digit = DigitOf(Key);
+	if (Digit >= 0 && Digit < 3) { return Give(static_cast<EBSPvpBandKey>(static_cast<int32>(EBSPvpBandKey::TakeFirst) + Digit)); }
+	return false;
+}
+
+void UBSPvpHudWidget::ReleaseKey(const FKey& Key)
+{
+	if (Band && BSPvpScreensImpl::IsReroll(Key)) { Band->Press(EBSPvpBandKey::RerollUp); }
+}
+
+void UBSPvpHudWidget::TickBand(const FBSPvpFighter& Me, float Dt)
+{
+	int32 Mine = 0;
+	FBSRunProgression* Run = Offers(Mine);
+	const int32 Count = Run ? Run->Offers().OpenCount(Mine) : 0;
+	DownFor = Me.bDown ? DownFor + Dt : 0.f;
+	bDownOpened = bDownOpened && Me.bDown;
+	if (Me.bDown && !bDownOpened && DownFor >= Data->Band.DownOpenS && !bQuitAsk)
+	{
+		// À terre, choisir ne coûte rien : la réserve s'ouvre seule, une fois par chute (règle 4)
+		bDownOpened = true;
+		if (Count > 0 && !Band->IsOpen()) { OpenBand(false); }
+	}
+	if (Band->IsOpen())
+	{
+		const APlayerController* PC = GetOwningPlayer();
+		Band->SetWaiting(FMath::Max(Count - 1, 0));
+		Band->Tick(Dt, PC ? PC->GetInputAnalogKeyState(EKeys::Gamepad_RightX) : 0.f, bQuitAsk);
+		const FBSPvpOfferBand::FAsk Asked = Band->TakeAsk();
+		const int32 Id = Band->GetOffer().Id;
+		if (Asked.Take >= 0 && Run)
+		{
+			const FBSOfferAnswer Answer = Run->Choose(Mine, Id, Asked.Take);
+			if (!Answer.IsOk()) { UE_LOG(LogBestSlayer, Warning, TEXT("PvP : carte %d de l'offre %d refusée (%d)"), Asked.Take, Id, static_cast<int32>(Answer.Refusal)); }
+			OpenBand(true);
+		}
+		else if (Asked.bReroll && Run)
+		{
+			FBSPvpBandOffer Fresh;
+			if (Run->Reroll(Mine, Id) == EBSOfferRefusal::None && ReadOffer && ReadOffer(Id, Fresh)) { Band->Replace(Fresh); }
+			else { Band->DenyReroll(); }
+		}
+	}
+	for (const FString& Id : Band->TakeSounds()) { UBSAudioSubsystem::Cue(this, Id, FVector::ZeroVector, FString(), false, false); }
+}
+
+// --- Question d'abandon ---------------------------------------------------------------------------------------------
+
+void UBSPvpHudWidget::AskQuit(bool bAsk)
+{
+	if (bQuitAsk == bAsk)
+	{
+		return;
+	}
+	bQuitAsk = bAsk;
+	bQuitYes = false;
+	APlayerController* PC = GetOwningPlayer();
+	if (!PC)
+	{
+		return;
+	}
+	PC->bShowMouseCursor = bAsk;
+	if (bAsk)
+	{
+		FInputModeGameAndUI Mode;
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
+		Mode.SetHideCursorDuringCapture(false);
+		PC->SetInputMode(Mode);
+		return;
+	}
+	PC->SetInputMode(FInputModeGameOnly());
+}
+
+void UBSPvpHudWidget::Leave()
+{
+	AskQuit(false);
+	if (ABSPvpDirector* D = Director.Get()) { D->Abandon(); }
+}
+
+bool UBSPvpHudWidget::TakeMouse(const FVector2D& ScreenAt, bool bClick)
+{
+	if (!bQuitAsk)
+	{
+		return false;
+	}
+	const FGeometry& Geo = GetCachedGeometry();
+	const FVector2f Size(Geo.GetLocalSize());
+	const FVector2f At(Geo.AbsoluteToLocal(ScreenAt));
+	const float K = IBSPvpCanvas::Height / FMath::Max(Size.Y, 1.f);
+	for (int32 I = 0; I < 2; ++I)
+	{
+		const FBSMenuRect R = FBSPvpVitals::QuitButton(BaseWidth, I);
+		const float X = At.X * K;
+		const float Y = At.Y * K;
+		if (X < R.X || X > R.Right() || Y < R.Y || Y > R.Bottom()) { continue; }
+		bQuitYes = I == 1;
+		if (!bClick) { break; }
+		if (I == 1) { Leave(); }
+		else { AskQuit(false); }
+		break;
+	}
+	return true; // ni regard ni frappe tant que la question est posée
 }
 
 bool UBSPvpHudWidget::Project(const FVector& World, FBSMenuPoint& Out, float& OutFarM) const
@@ -321,7 +496,7 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 			Out.Level = P->Level;
 			Out.XpShare = FMath::Clamp(static_cast<float>(P->Xp) / static_cast<float>(FMath::Max(Run->XpNeeded(Me.Slot), 1)), 0.f, 1.f);
 		}
-		Out.Offers = Progress->PendingCount();
+		Out.Offers = Run && !Band->IsOpen() ? Run->Offers().OpenCount(Me.Slot) : 0;
 	}
 	Out.OfferKey = bPad ? TEXT("LB") : TEXT("C");
 	if (const ABSBossBase* Boss = SeenBoss.Get(); Boss && !Boss->IsDead())
@@ -340,6 +515,7 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 	}
 	Out.bQuitAsk = bQuitAsk;
 	Out.bQuitYes = bQuitYes;
+	Out.bPad = bPad;
 	Out.bAim = !Match.IsFinished();
 }
 
@@ -491,9 +667,11 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	if (bOptionsDue) { ApplyOptions(); }
 	if (!bPlaying)
 	{
-		bQuitAsk = false;
+		AskQuit(false);
+		CloseBand();
 		Hud->OpenMenu(false);
 	}
+	else { TickBand(*Me, Dt); }
 	FBSPvpVitalsFrame Life;
 	ReadVitals(*Me, Life);
 	ReadMonsters(Life);
@@ -507,6 +685,7 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	if (const ABSBossBase* Boss = SeenBoss.Get()) { Frame.BossName = Boss->GetBossData().Name; }
 	Frame.SkillsRect = Vitals->SkillsRect(BaseWidth);
 	Frame.VitalsRect = Vitals->VitalsRect();
+	Hud->BandTop = Band->IsOpen() ? FBSPvpOfferBand::Bounds(BaseWidth).Y : 0.f;
 	Hud->Update(Dt, *Match, D->TakeHudEvents(), Frame);
 	PlaySounds();
 	KeepGuides();
@@ -523,6 +702,7 @@ int32 UBSPvpHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Allo
 	FBSPvpSlateCanvas C(OutDrawElements, Base, AllottedGeometry, Textures);
 	Vitals->DrawWorld(C);
 	BSPvpHudView::Draw(C, *Hud);
+	Band->Draw(C, Data->Hud.Pal, ArePadKeys());
 	Vitals->DrawScreen(C);
 	C.Flush();
 	return C.LastLayer();
@@ -677,7 +857,8 @@ FReply UBSPvpPageWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, co
 	}
 	// Un clic dans le vide ne fait pas perdre le clavier à l'écran
 	SetKeyboardFocus();
-	return FReply::Handled();
+	// Relâcher hors de la fenêtre compte aussi
+	return FReply::Handled().CaptureMouse(TakeWidget());
 }
 
 FReply UBSPvpPageWidget::NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
@@ -687,7 +868,19 @@ FReply UBSPvpPageWidget::NativeOnMouseButtonUp(const FGeometry& InGeometry, cons
 		return Super::NativeOnMouseButtonUp(InGeometry, InMouseEvent);
 	}
 	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton) { PageClick(FBSPvpMeasureCanvas(InGeometry), ToBase(InGeometry, InMouseEvent), false); }
-	return FReply::Handled();
+	return FReply::Handled().ReleaseMouseCapture();
+}
+
+void UBSPvpPageWidget::NativeOnFocusLost(const FFocusEvent& InFocusEvent)
+{
+	Super::NativeOnFocusLost(InFocusEvent);
+	if (HasPage()) { PageAccept(false, false); }
+}
+
+void UBSPvpPageWidget::NativeOnMouseCaptureLost(const FCaptureLostEvent& CaptureLostEvent)
+{
+	Super::NativeOnMouseCaptureLost(CaptureLostEvent);
+	if (HasPage()) { PageAccept(false, false); }
 }
 
 // --- Salon ----------------------------------------------------------------------------------------------------------

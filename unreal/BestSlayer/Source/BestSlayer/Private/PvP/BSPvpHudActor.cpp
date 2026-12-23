@@ -8,14 +8,12 @@
 #include "PvP/BSPvpDirector.h"
 #include "PvP/BSPvpScreens.h"
 #include "UI/BSCombatHudWidget.h"
-#include "UI/BSOfferScreenWidget.h"
 #include "UI/Hud/BSRunHudFill.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuWidget.h"
 
 namespace BSPvpHudActorImpl
 {
-	/** Sous l'écran des cartes (20). */
 	constexpr int32 HudLayer = 10;
 	constexpr int32 PageLayer = 15;
 }
@@ -37,27 +35,8 @@ void ABSPvpHud::BeginPlay()
 	// Le HUD de la partie solo n'est pas créé : celui du PvP le remplace
 	ABSCombatHud::BeginPlay();
 	if (UBSCombatHudWidget* Old = GetCombatHud()) { Old->RemoveFromParent(); }
-	bPauseDuringOffer = false; // aucune pause en duel (GDD D5)
 	Images = NewObject<UBSMenuTextures>(this);
-	const TSharedRef<FBSPvpScreenData> D = EnsureData();
 	LoadCardTexts();
-	if (UBSOfferScreenWidget* Cards = GetOfferScreen())
-	{
-		Cards->ShareTextures(Images);
-		Cards->bReduceMotion = D->Options.bReduceMotion;
-		Cards->bPhotosensitive = D->Options.bPhotosensitive;
-		const TWeakObjectPtr<ABSPvpHud> Self(this);
-		Cards->DescribeCards = [Self](TArray<FBSRunOfferExtra>& Out, int32& OutRerolls)
-		{
-			if (ABSPvpHud* Me = Self.Get()) { Me->DescribeCards(Out, OutRerolls); }
-		};
-		Cards->AskReroll = [Self]()
-		{
-			const ABSPvpHud* Me = Self.Get();
-			UBSProgressionSubsystem* P = Me ? Me->GetWorld()->GetSubsystem<UBSProgressionSubsystem>() : nullptr;
-			return P && P->RerollShownOffer();
-		};
-	}
 }
 
 void ABSPvpHud::LoadCardTexts()
@@ -72,24 +51,31 @@ void ABSPvpHud::LoadCardTexts()
 	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Cartes du PvP : %s"), *Error); }
 }
 
-void ABSPvpHud::DescribeCards(TArray<FBSRunOfferExtra>& Out, int32& OutRerolls)
+bool ABSPvpHud::ReadOffer(int32 OfferId, FBSPvpBandOffer& Out)
 {
 	const UBSProgressionSubsystem* P = GetWorld()->GetSubsystem<UBSProgressionSubsystem>();
-	const FBSPlayerProgress* Me = P && P->GetRun() ? P->GetRun()->Player(P->LocalSlot) : nullptr;
-	if (!Me)
+	const FBSRunProgression* Run = P ? P->GetRun() : nullptr;
+	const FBSPlayerProgress* Me = Run ? Run->Player(P->LocalSlot) : nullptr;
+	const FBSLootOffer* Offer = Me ? Run->Offers().Find(OfferId) : nullptr;
+	if (!Offer || Offer->bResolved)
 	{
-		return;
+		return false;
 	}
 	const int32 At = BSMenuCatalog::HeroIds().Find(Me->HeroId);
 	if (Book.HeroId() != Me->HeroId && HeroSheets.IsValidIndex(At))
 	{
 		Book.Load(Me->HeroId, HeroSheets[At], P->GetData().Stats, P->GetData().Xp.PickupRadiusM, EnsureData()->Catalog.Texts);
 	}
-	OutRerolls = P->ShownRerolls();
-	for (int32 I = 0; const FBSItemDef* Def = P->ShownCard(I); ++I)
+	Out.Id = OfferId;
+	Out.bBoss = Offer->bBoss;
+	Out.Level = Offer->Level;
+	Out.Rerolls = Run->RerollsLeft(P->LocalSlot, !Offer->bBoss);
+	Out.Cards = Run->Cards(OfferId);
+	for (const FBSItemDef& Def : Offer->Cards)
 	{
-		Out.Add(BSRunHudFill::Extra(*Me, *Def, CardArt, Book, P->GetData().Stats, Forms, P->StatsOf(P->LocalSlot)));
+		Out.Extras.Add(BSRunHudFill::Extra(*Me, Def, CardArt, Book, P->GetData().Stats, Forms, P->StatsOf(P->LocalSlot)));
 	}
+	return true;
 }
 
 void ABSPvpHud::GiveInputTo(UUserWidget& Page)
@@ -141,6 +127,12 @@ void ABSPvpHud::OpenMatch(ABSPvpDirector& InDirector)
 	if (Vitals)
 	{
 		Vitals->Setup(EnsureData(), Images, &InDirector);
+		const TWeakObjectPtr<ABSPvpHud> Self(this);
+		Vitals->ReadOffer = [Self](int32 OfferId, FBSPvpBandOffer& Out)
+		{
+			ABSPvpHud* Me = Self.Get();
+			return Me && Me->ReadOffer(OfferId, Out);
+		};
 		Vitals->AddToViewport(BSPvpHudActorImpl::HudLayer);
 	}
 }
@@ -150,9 +142,18 @@ EBSPvpEndAnswer ABSPvpHud::GetEndAnswer() const { return EndPage ? EndPage->GetA
 
 bool ABSPvpHud::TakeKey(const FKey& Key, bool bRepeat)
 {
-	const UBSOfferScreenWidget* Cards = GetOfferScreen();
-	// Un écran plein ou les cartes ouvertes reçoivent leurs touches eux-mêmes
-	return Vitals && !LobbyPage && !EndPage && !(Cards && Cards->IsOfferOpen()) && Vitals->TakeKey(Key, bRepeat);
+	// Un écran plein reçoit ses touches lui-même
+	return Vitals && !LobbyPage && !EndPage && Vitals->TakeKey(Key, bRepeat);
+}
+
+void ABSPvpHud::ReleaseKey(const FKey& Key)
+{
+	if (Vitals) { Vitals->ReleaseKey(Key); }
+}
+
+bool ABSPvpHud::TakeMouse(const FVector2D& ScreenAt, bool bClick)
+{
+	return Vitals && !LobbyPage && !EndPage && Vitals->TakeMouse(ScreenAt, bClick);
 }
 
 void ABSPvpHud::SetCombatHudVisible(bool bShow)
@@ -164,7 +165,6 @@ void ABSPvpHud::OpenEnd()
 {
 	const ABSPvpDirector* D = Director.Get();
 	APlayerController* PC = GetOwningPlayerController();
-	if (UBSOfferScreenWidget* Cards = GetOfferScreen(); Cards && Cards->IsOfferOpen()) { Cards->ClearOffers(); }
 	EndPage = D && PC ? CreateWidget<UBSPvpEndWidget>(PC, UBSPvpEndWidget::StaticClass()) : nullptr;
 	if (EndPage)
 	{

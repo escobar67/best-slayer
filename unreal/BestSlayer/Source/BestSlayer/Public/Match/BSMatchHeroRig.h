@@ -16,11 +16,13 @@ class UBSBrecheComponent;
 class UBSDemain9KitComponent;
 class UBSHeroCombatComponent;
 class UBSSevereKitComponent;
+class FBSUltimateGauge;
 class UCameraComponent;
 class USpringArmComponent;
 struct FBSBrecheHitInfo;
 struct FBSCombatEventData;
 struct FBSDemain9HitInfo;
+struct FBSHeroDuelState;
 struct FBSHitPacket;
 struct FBSItemDef;
 struct FBSItemHitInfo;
@@ -164,6 +166,16 @@ public:
 	void TakeSpecial(const FString& Special, const FString& SourceId, bool bKitKnows = false);
 	/** Soin de la partie (Sang Chaud) : jamais au-delà des PV max, jamais sur un mort. */
 	void Heal(float Amount);
+
+	// --- Duel entre héros (PvP) --------------------------------------------------------------------------------------
+	/** Ce que fait le héros, pour les règles d'un duel ; FromCm : d'où vient le coup. Faux tant qu'aucun kit n'est prêt. */
+	bool DescribeDuel(const FVector& FromCm, FBSHeroDuelState& Out) const;
+	/** Règles du mode, à reposer à chaque pas : part de la jauge prise aux monstres, plancher de recharge du dash, part des soins. */
+	void SetDuelRules(float MonsterGaugeMult, float DashCooldownFloor, float HealShare);
+	/** Protection en cours retirée (réapparition rompue par une attaque). */
+	void DropProtection();
+	/** Jauge d'ultime du kit, modifiable ; nullptr tant qu'il n'est pas prêt. */
+	FBSUltimateGauge* MutableGauge();
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;

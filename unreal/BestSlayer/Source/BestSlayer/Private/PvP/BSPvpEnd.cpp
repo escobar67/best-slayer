@@ -266,8 +266,8 @@ void FBSPvpEndScreen::DrawTeam(IBSPvpCanvas& C, const FBSMenuRect& R, int32 Side
 	Y += Cfg.TeamPx * Line + Gap;
 	C.Text(X, Y, Texts->Format(TEXT("pvp.end.fanal"), {T.FanalText}), EBSMenuFont::Label, Cfg.FanalPx, Ink);
 	Y += Cfg.FanalPx * Line + Gap;
-	// Vide : la jauge entière passe au rouille, dit aussi par « 0 % »
-	Frame(C, FBSMenuRect{X, Y, W, Cfg.GaugeH}, T.Fanal <= 0.f ? Rust.WithA(0.55f) : IronDark, Gold.WithA(0.3f), 1.f);
+	// Vide : une jauge vide cerclée de rouille, dit aussi par « 0 % »
+	Frame(C, FBSMenuRect{X, Y, W, Cfg.GaugeH}, IronDark, T.Fanal <= 0.f ? Rust : Gold.WithA(0.3f), T.Fanal <= 0.f ? 2.f : 1.f);
 	if (T.Fanal > 0.f) { C.RectV(FBSMenuRect{X, Y, W * T.Fanal, Cfg.GaugeH}, GoldLight, Gold); }
 	Y += Cfg.GaugeH + Gap;
 	C.Text(X, Y, Texts->Format(TEXT("pvp.end.team_line"), {FString::FromInt(T.Spent), FString::FromInt(T.Sends), FString::FromInt(T.Bosses)}), EBSMenuFont::Body, Cfg.LabelPx, InkDim);
@@ -292,7 +292,10 @@ void FBSPvpEndScreen::DrawTeam(IBSPvpCanvas& C, const FBSMenuRect& R, int32 Side
 		const float H = RowH(P);
 		if (P.bLocal) { C.RectH(FBSMenuRect{X - 8.f, Y - 3.f, W + 16.f, H + 6.f}, Ink.WithA(0.09f), Ink.WithA(0.02f)); }
 		const FBSMenuColor Color = P.bLocal ? Ink : Ink.WithA(0.82f);
-		C.Text(X, Y, BSPvpDraw::Fit(C, EBSMenuFont::Label, P.Name, Cfg.RowPx, ColX(0) - X), EBSMenuFont::Label, Cfg.RowPx, Color);
+		// Trop long (écran 4:3) : ses premiers mots, « Le Fantassin », plutôt que des points de suspension
+		const float NameRoom = ColX(0) - X;
+		const TArray<FString> Name = BSPvpDraw::Wrap(C, EBSMenuFont::Label, P.Name, Cfg.RowPx, NameRoom);
+		C.Text(X, Y, BSPvpDraw::Fit(C, EBSMenuFont::Label, Name.Num() > 0 ? Name[0] : P.Name, Cfg.RowPx, NameRoom), EBSMenuFont::Label, Cfg.RowPx, Color);
 		C.Text(X, Y + Cfg.RowPx * Line, Who(P), EBSMenuFont::Body, Cfg.LabelPx, InkDim);
 		for (int32 Col = 0; Col < FBSPvpEndPlayer::Columns; ++Col)
 		{

@@ -211,6 +211,8 @@ public:
 	bool IsLunging() const { return StrikeTicksLeft > 0; }
 	bool IsAirCasting() const { return AirCastLeft > 0; }
 	bool IsUltimateWindup() const { return UltWindupTicks >= 0; }
+	/** Ce que les règles d'un duel (PvP) ont besoin de savoir ; From et HeroPosition en mètres. */
+	void DescribeDuel(const FVector& From, const FVector& HeroPosition, FBSHeroDuelState& Out) const;
 	/** Invulnérable : corps (dash, après un coup, mort), Comète, préparation de l'ultime (`player.gd > is_invulnerable`). */
 	bool IsInvulnerable() const;
 	/** Préparation de l'ultime ou Frappe céleste en cours (`_severe_casting`) : pas de course, pas de compétence. */

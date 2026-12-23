@@ -24,6 +24,26 @@ Private/PvP/BSPvpLobbyShow.cpp
 Private/PvP/BSPvpModel.cpp
 Private/PvP/BSPvpFanalModel.cpp
 Private/PvP/BSPvpFx.cpp
+Private/PvP/BSPvpDuelGuard.cpp
+Private/PvP/BSPvpOfferBand.cpp
+# Bande de cartes : règles et aperçus de l'écran solo
+Private/UI/BSOfferModels.cpp
+Private/UI/Hud/BSRunHudStats.cpp
+Private/UI/Hud/BSRunOfferBoard.cpp
+Private/UI/Menus/BSMenuCatalog.cpp
+Private/UI/Menus/BSMenuDraw.cpp
+Private/UI/Menus/BSMenuPage.cpp
+Private/UI/Menus/BSMenuPause.cpp
+Private/UI/Menus/BSMenuSeed.cpp
+# Coups entre héros sur un corps du roster
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSAttackRunner.cpp
+Private/Combat/BSDashModel.cpp
+Private/Combat/BSFeedbackModels.cpp
+Private/Combat/BSHitGeometry.cpp
+Private/Combat/BSHeroCombat.cpp
+Private/Hero/Common/BSHeroBody.cpp
+Private/Hero/Common/BSUltimateGauge.cpp
 Private/Vfx/BSVfxTypes.cpp
 Private/UI/BSHudModels.cpp
 Private/UI/Menus/BSMenuCanvas.cpp
@@ -32,6 +52,7 @@ Private/UI/Menus/BSMenuTexts.cpp
 Private/Hero/Common/BSFlatJson.cpp
 Private/Hero/Common/BSHeroStats.cpp
 Private/Progression/BSGameRng.cpp
+Private/Progression/BSStatTools.cpp
 Private/Waves/BSWaveTables.cpp
 Private/Waves/BSWaveCompose.cpp
 Private/Waves/BSWaveSchedule.cpp
@@ -45,3 +66,5 @@ Private/PvP/Tests/BSPvpHudTest.cpp
 Private/PvP/Tests/BSPvpScreensTest.cpp
 Private/PvP/Tests/BSPvpFxTest.cpp
 Private/PvP/Tests/BSPvpVitalsTest.cpp
+Private/PvP/Tests/BSPvpDuelGuardTest.cpp
+Private/PvP/Tests/BSPvpOfferBandTest.cpp

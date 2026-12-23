@@ -672,6 +672,60 @@ void UBSMatchHeroRig::Respawn(const FVector& Location, float InvulnerabilityS, f
 	if (UBSHeroEntranceComponent* Show = Hero->FindComponentByClass<UBSHeroEntranceComponent>()) { Show->SyncLife(); }
 }
 
+// --- Duel entre héros -----------------------------------------------------------------------------------------------
+
+bool UBSMatchHeroRig::DescribeDuel(const FVector& FromCm, FBSHeroDuelState& Out) const
+{
+	if (!IsReady())
+	{
+		return false;
+	}
+	const FVector From = FromCm / 100.0;
+	const FVector At = GetOwner()->GetActorLocation() / 100.0;
+	if (const UBSSevereKitComponent* S = Severe.Get()) { S->GetKit().DescribeDuel(From, At, Out); }
+	else if (const UBSDemain9KitComponent* D = Demain9.Get()) { D->GetKit().DescribeDuel(From, At, Out); }
+	else if (const UBSBrecheComponent* B = Breche.Get()) { B->GetKit().DescribeDuel(From, At, Out); }
+	else if (const UBSHeroCombatComponent* F = Fantassin.Get())
+	{
+		F->GetCombat().DescribeDuel(Out);
+		F->GetKit().DescribeDuel(Out);
+		Out.IncomingMult = GetFantassinTakenMult();
+	}
+	return true;
+}
+
+void UBSMatchHeroRig::SetDuelRules(float MonsterGaugeMult, float DashCooldownFloor, float HealShare)
+{
+	if (FBSUltimateGauge* Gauge = MutableGauge()) { Gauge->MonsterMult = MonsterGaugeMult; }
+	const auto Tune = [DashCooldownFloor, HealShare](auto& Part)
+	{
+		Part.SetHealMult(HealShare);
+		Part.GetDash().CooldownMultFloor = FMath::Max(Part.GetConfig().DashCooldownMultFloor, DashCooldownFloor);
+	};
+	if (UBSSevereKitComponent* S = Severe.Get()) { Tune(S->MutableKit().GetBody()); }
+	else if (UBSDemain9KitComponent* D = Demain9.Get()) { Tune(D->MutableKit().GetBody()); }
+	else if (UBSBrecheComponent* B = Breche.Get()) { Tune(B->MutableKit().GetBody()); }
+	else if (UBSHeroCombatComponent* F = Fantassin.Get()) { Tune(F->MutableCombat()); }
+}
+
+void UBSMatchHeroRig::DropProtection()
+{
+	if (UBSSevereKitComponent* S = Severe.Get()) { S->MutableKit().GetBody().ClearIframes(); }
+	else if (UBSDemain9KitComponent* D = Demain9.Get()) { D->MutableKit().GetBody().ClearIframes(); }
+	else if (UBSBrecheComponent* B = Breche.Get()) { B->MutableKit().GetBody().ClearIframes(); }
+	else if (UBSHeroCombatComponent* F = Fantassin.Get()) { F->MutableCombat().ClearIframes(); }
+}
+
+FBSUltimateGauge* UBSMatchHeroRig::MutableGauge()
+{
+	if (!IsReady()) { return nullptr; }
+	if (UBSSevereKitComponent* S = Severe.Get()) { return &S->MutableKit().GetGauge(); }
+	if (UBSDemain9KitComponent* D = Demain9.Get()) { return &D->MutableKit().GetGauge(); }
+	if (UBSBrecheComponent* B = Breche.Get()) { return &B->MutableKit().GetGauge(); }
+	UBSHeroCombatComponent* F = Fantassin.Get();
+	return F ? &F->MutableKit().GetGauge() : nullptr;
+}
+
 void UBSMatchHeroRig::SeatFantassinStats()
 {
 	const UBSHeroCombatComponent* F = Fantassin.Get();

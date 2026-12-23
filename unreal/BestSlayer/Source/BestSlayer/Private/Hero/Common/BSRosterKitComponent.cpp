@@ -823,6 +823,9 @@ float UBSRosterKitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	Incoming.bInterrupts = !Presentation.bSuperArmor
 		|| (bBoss ? Presentation.bBossesInterrupt : EnemyId.IsEmpty() || Presentation.Interrupters.Contains(EnemyId));
 	Incoming.bSoft = Packet.bSoft;
+	Incoming.bDuel = Packet.bDuel;
+	Incoming.DuelBase = Packet.DuelBase;
+	Incoming.DuelStaggerTicks = Packet.DuelStaggerTicks;
 	Incoming.SourceId = Source ? static_cast<uint64>(Source->GetUniqueID()) : 0;
 	Incoming.bFromProjectile = Packet.Tag == FName(TEXT("projectile"));
 	if (Source)

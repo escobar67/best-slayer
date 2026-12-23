@@ -919,6 +919,9 @@ float UBSBrecheComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	Hit.bInterrupts = !Config.bSuperArmor || EnemyId.IsEmpty() || (bBoss && Config.bBossesInterrupt)
 		|| Config.SuperArmorInterrupters.Contains(EnemyId);
 	Hit.bSoft = Packet.bSoft;
+	Hit.bDuel = Packet.bDuel;
+	Hit.DuelBase = Packet.DuelBase;
+	Hit.DuelStaggerTicks = Packet.DuelStaggerTicks;
 	// Orbe du Tireur (`BSEnemyProjectile.cpp`) : étiquette « projectile », Source = le tireur ; le kit en décide
 	Hit.bFromProjectile = Packet.Tag == FName(TEXT("projectile")) || Cast<ABSEnemyProjectile>(Source) != nullptr;
 	if (Source)

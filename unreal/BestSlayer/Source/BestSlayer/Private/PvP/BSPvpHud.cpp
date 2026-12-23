@@ -1418,7 +1418,8 @@ FBSMenuRect BSPvpHudView::ZoneRect(const IBSPvpCanvas& C, const FBSPvpHud& Hud, 
 	}
 	if (Zone == TEXT("refusal"))
 	{
-		const float Y = Hud.IsMenuOpen() ? MenuBounds(W, Hud).Y - Z.LinePx - 6.f : IBSPvpCanvas::Height - Z.BottomPx - Z.LinePx;
+		const float Under = Hud.IsMenuOpen() ? MenuBounds(W, Hud).Y : Hud.BandTop;
+		const float Y = Under > 0.f ? Under - Z.LinePx - 6.f : IBSPvpCanvas::Height - Z.BottomPx - Z.LinePx;
 		return FBSMenuRect{W * 0.5f - Z.WidthPx * 0.5f, Y, Z.WidthPx, Z.LinePx};
 	}
 	if (Zone == TEXT("guide"))

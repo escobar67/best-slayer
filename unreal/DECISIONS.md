@@ -215,10 +215,10 @@ Décidé par le fil « Porter le tutoriel et l'entraînement » (2026-12-23), co
 Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code dans `PvP/`. Les règles et les chiffres sont ceux de Godot ; seuls les points ci-dessous s'en écartent ou restent provisoires.
 
 - **V-01. Le duel tourne contre des bots, salon et partie dans la même carte.** Adresse : `L_Fonderie?game=/Script/BestSlayer.BSPvpGameMode`. Le jeu en ligne revient au fil réseau.
-- **V-02. Cartes en réserve, jamais de pause.** C ou LB les ouvre, la mort aussi. Les cartes propres au PvP de Godot ne sont pas reprises : ce sont celles du solo.
+- **V-02. Cartes en bande, jamais de pause.** Portage de la bande du multijoueur Godot : en bas de l'écran, sans voile ni souris, le héros continue de courir et de frapper. C, Souris 4 ou LB ouvre puis prend ; molette, flèches ou stick droit changent ; 1, 2, 3 prennent ; R ou croix haut tenue relance ; Échap remet en réserve avec les mêmes cartes. Elle s'ouvre seule 0,8 s après une chute. Les cartes propres au PvP de Godot ne sont pas reprises : ce sont celles du solo.
 - **V-03. Mini-boss envoyé : un Tank Élite plus grand.** Il attend le vrai Fissureur dans cette vague.
 - **V-04. Un monstre ne voit que les héros de sa moitié**, le boss commun les voit tous. Une Brèche ouverte ne laisse passer que les héros.
-- **V-05. Coup de héros sur héros : dégâts jugés par le directeur**, puis subis par le kit de la victime (esquive, garde et armure restent les siennes). Le bonus « coup après une esquive » ne compte pas en duel : le paquet de dégâts ne le dit pas.
+- **V-05. Coup de héros sur héros : dégâts jugés par le directeur** (échelle, armure, plafonds, ténacité, garde), puis subis tels quels par le corps de la victime. Un kit décrit son état (`FBSHeroDuelState`), il ne décide rien.
 - **V-06. Fin de partie publiée « Pause », jamais « Victoire » ni « Défaite ».** Sinon la musique et l'écran de fin du solo s'ouvriraient. Accueil, pause et fin automatiques du solo sont éteints pendant le PvP, puis rendus.
 - **V-07. Échap ouvre « Quitter la partie ? » sans arrêter le jeu.** Quitter donne la victoire à l'équipe adverse.
 - **V-08. Une touche prise par un menu du PvP n'arrive pas au héros** : A ne fait pas sauter en confirmant un envoi.
@@ -227,3 +227,8 @@ Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code d
 - **V-11. Bot encore tiré au sort : silhouette** faite avec la matière du héros, noircie, liseré à la couleur de son équipe. Révélé au lancement.
 - **V-12. Fanal : la flèche du modèle `prp_fanal.glb` est posée au sol** dans le fichier (visible aussi dans Godot). Unreal la remet en haut de la tour ; le fichier est à corriger.
 - **V-13. XP partagée à 15 m sans regarder l'équipe**, comme la progression du solo. Le mur sépare les moitiés : l'effet est limité à la Brèche ouverte.
+- **V-14. Les protections du solo ne valent rien face à un héros** (`hero_hurt.gd`) : 6 ticks de dash, aucune pendant la percée, ultime borné à 0,4 s, 2 s au retour au jeu, rompues par la première attaque. Aucune invulnérabilité après un coup reçu. Un coup léger ne coupe pas l'attaque.
+- **V-15. Pas repris de Godot en duel :** recharge du Second souffle par vie, et ralentissements d'objets réduits entre héros.
+- **V-16. Lancement impossible (arène, héros ou écran manquant) : retour à l'accueil**, la cause est au journal.
+- **V-17. À reprendre dans `fr.po`, hors du périmètre de ce fil :** « Votre équipe » et « Ton équipe » se côtoient, « Meute envoyé » n'est pas accordé. Les noms des touches affichés sont fixes, comme dans le reste du HUD.
+- **V-18. Couleurs d'équipe : bleu et rouge au salon** (choix de Juan David du 19/12), **acier et ambre en partie**, où le rouge reste au danger.

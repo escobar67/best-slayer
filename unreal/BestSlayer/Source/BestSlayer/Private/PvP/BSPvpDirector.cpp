@@ -303,7 +303,7 @@ bool ABSPvpDirector::TryStart()
 	if (UBSProgressionSubsystem* P = Progress.Get())
 	{
 		P->LocalSlot = LocalSlot;
-		P->SetOfferReserve(!bAutoLocal); // aucune pause en duel : le joueur ouvre ses cartes quand il veut, ou à sa mort
+		P->SetOfferReserve(!bAutoLocal); // aucune pause en duel : le HUD du PvP montre la réserve dans sa bande de cartes
 		P->bAutoPick = bAutoLocal;
 		if (!P->BeginRun(Seed, TEXT("debordement")))
 		{
@@ -346,6 +346,7 @@ void ABSPvpDirector::WireFighter(FBSPvpFighter& F)
 	const int32 Slot = F.Slot;
 	if (UBSPvpHeroTag* Tag = F.Badge.Get())
 	{
+		Tag->Rules = Setup.Combat;
 		Tag->OnDuel.BindWeakLambda(this, [this](int32 Victim, const FBSPvpDuelHit& Hit)
 		{
 			if (!Match || bEnded) { return FBSPvpDuelOutcome(); }
@@ -354,9 +355,9 @@ void ABSPvpDirector::WireFighter(FBSPvpFighter& F)
 			if (Hurt) { Hurt->Pilot.NoteHit(FBSPvpMatch::HeroIdBase + Hit.AttackerSlot); }
 			return Out;
 		});
-		Tag->Weigh = [Weak = TWeakObjectPtr<ABSPvpDirector>(this)](const FBSHitPacket& Packet, int32 AttackerSlot, bool bUltimate)
+		Tag->Weigh = [Weak = TWeakObjectPtr<ABSPvpDirector>(this)](const FBSHitPacket& Packet, int32 AttackerSlot, bool bUltimate, bool bEmpowered)
 		{
-			return Weak.IsValid() ? Weak->WeighDuel(Packet, AttackerSlot, bUltimate) : 0.f;
+			return Weak.IsValid() ? Weak->WeighDuel(Packet, AttackerSlot, bUltimate, bEmpowered) : 0.f;
 		};
 	}
 	UBSMatchHeroRig* Rig = F.Rig.Get();
@@ -563,10 +564,10 @@ void ABSPvpDirector::WatchDeaths()
 			continue;
 		}
 		F.bDown = true;
+		if (F.Badge.IsValid()) { F.Badge->Fall(); }
 		F.BackAt = Match->Clock() + Match->RespawnSeconds(F.Slot);
 		Match->OnHeroKilled(F.Slot, F.Badge.IsValid() ? F.Badge->LastFoe(BSPvpDirectorImpl::KoCreditS) : 0);
 		if (Run) { Run->SetAlive(F.Slot, false); }
-		if (F.Slot == LocalSlot && Progress.IsValid() && !bAutoLocal) { Progress->OpenReserve(); }
 	}
 }
 
@@ -601,14 +602,15 @@ void ABSPvpDirector::SyncDuels()
 				&& FVector::Dist2D(O.Body->GetActorLocation(), F.Body->GetActorLocation()) < BSPvpDirectorImpl::DuelNearCm;
 		}
 		Tag->bDuelNear = bNear && !F.bDown;
+		Tag->Watch(Match->GetTick());
 	}
 }
 
-float ABSPvpDirector::WeighDuel(const FBSHitPacket& Packet, int32 AttackerSlot, bool bUltimate)
+float ABSPvpDirector::WeighDuel(const FBSHitPacket& Packet, int32 AttackerSlot, bool bUltimate, bool bEmpowered)
 {
 	const FBSHeroStats* Stats = Progress.IsValid() ? Progress->StatsOf(AttackerSlot) : nullptr;
 	const FString Tag = Packet.TagName.IsNone() ? FString(BSHeroTags::Name(Packet.Tag)) : Packet.TagName.ToString();
-	const float Power = Stats ? BSPvpDuel::DamageStat(*Stats, Tag, bUltimate, Setup.Combat) : Packet.DamageStat;
+	const float Power = Stats ? BSPvpDuel::DamageStat(*Stats, Tag, bUltimate, Setup.Combat, bEmpowered) : Packet.DamageStat;
 	const bool bCrit = Packet.bCrit && (!Stats || CritRolls.FRand() < BSPvpCombatRules::CritKeepChance(Stats->GetOr(TEXT("crit_chance"), 0.f), Setup.Combat));
 	return BSCombatMath::ResolveDamageExact(Packet.BaseDamage, Power, bCrit, BSPvpDuel::CritDamage(Packet.CritDamage, Setup.Match), 0.f, 0.f, Packet.bPhysical);
 }

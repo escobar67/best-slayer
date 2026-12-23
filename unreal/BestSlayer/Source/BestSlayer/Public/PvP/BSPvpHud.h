@@ -325,6 +325,8 @@ public:
 	FBSMenuRect SkillsRect;
 	FBSMenuRect VitalsRect;
 	float AnnounceBottom = 0.f;
+	/** Haut de la bande de cartes ouverte (FBSPvpOfferBand) ; 0 : fermée. Les messages du bas passent au-dessus. */
+	float BandTop = 0.f;
 
 private:
 	void OnEvent(const FBSPvpEvent& E, const FBSPvpMatch& Match, const FBSPvpHudFrame& Frame);

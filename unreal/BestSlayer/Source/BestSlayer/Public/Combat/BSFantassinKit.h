@@ -257,6 +257,8 @@ public:
 	FBSUltimateGauge& GetGauge() { return Gauge; }
 	const FBSUltimateGauge& GetGauge() const { return Gauge; }
 	bool IsUltimateWindingUp() const { return UltWindupTicks >= 0; }
+	/** Complète FBSHeroCombat::DescribeDuel : ultime et compétence. */
+	void DescribeDuel(FBSHeroDuelState& Out) const;
 
 	/** Écart angulaire entre deux lames de l'éventail (degrés), et décalage de la lame Index (0 = centre). */
 	static float FanStepDeg(int32 Total, float StepDeg, float MaxSideDeg);

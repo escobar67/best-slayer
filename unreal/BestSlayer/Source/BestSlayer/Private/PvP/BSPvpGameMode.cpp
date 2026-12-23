@@ -127,6 +127,7 @@ void ABSPvpGameMode::StartPlay()
 	UWorld* World = GetWorld();
 	if (!World || !PlaceArena())
 	{
+		bBroken = true;
 		return;
 	}
 	const IConsoleVariable* Vfx = IConsoleManager::Get().FindConsoleVariable(TEXT("bs.Vfx.World"));
@@ -143,6 +144,7 @@ void ABSPvpGameMode::OpenLobby()
 	if (!Hud)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("PvP : pas d'écran pour ouvrir le salon"));
+		bBroken = true;
 		return;
 	}
 	LobbyStage = GetWorld()->SpawnActor<ABSPvpLobbyStage>(ABSPvpLobbyStage::StaticClass(), FTransform(Stage.Center));
@@ -158,6 +160,7 @@ void ABSPvpGameMode::BeginMatch(const TArray<FBSPvpSeat>& Seats)
 	if (!Player)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("PvP : aucun joueur pour la partie"));
+		bBroken = true;
 		return;
 	}
 	Playing.Reset();
@@ -181,6 +184,7 @@ void ABSPvpGameMode::BeginMatch(const TArray<FBSPvpSeat>& Seats)
 	if (!Hero)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("PvP : héros « %s » impossible à poser"), *LocalHero);
+		bBroken = true;
 		return;
 	}
 	Player->SetPiloted(bAuto);
@@ -190,6 +194,7 @@ void ABSPvpGameMode::BeginMatch(const TArray<FBSPvpSeat>& Seats)
 	if (!Lead)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("PvP : directeur de partie non créé"));
+		bBroken = true;
 		return;
 	}
 	Lead->Seats = Seats;
@@ -281,19 +286,24 @@ void ABSPvpGameMode::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	if (!Director)
+	if (bBroken && !bAuto)
+	{
+		GoHome(); // la cause est au journal : jamais d'écran sans issue
+		return;
+	}
+	if (!Director && !bBroken)
 	{
 		WatchLobby();
 		return;
 	}
-	const FBSPvpMatch* Match = Director->GetMatch();
+	const FBSPvpMatch* Match = Director ? Director->GetMatch() : nullptr;
 	if (!bAuto)
 	{
 		if (!Director->GetFailure().IsEmpty()) { GoHome(); } // écrit au journal par le directeur : ne pas laisser le joueur bloqué
 		else { WatchEnd(); }
 		return;
 	}
-	if (QuitWait < 0.f && ((Match && Match->IsFinished()) || !Director->GetFailure().IsEmpty())) { QuitWait = BSPvpGameModeImpl::AutoQuitS; }
+	if (QuitWait < 0.f && ((Match && Match->IsFinished()) || bBroken || !Director->GetFailure().IsEmpty())) { QuitWait = BSPvpGameModeImpl::AutoQuitS; }
 	if (QuitWait >= 0.f)
 	{
 		QuitWait -= DeltaSeconds;

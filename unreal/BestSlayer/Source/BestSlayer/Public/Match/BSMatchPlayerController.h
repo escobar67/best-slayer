@@ -39,6 +39,8 @@ public:
 	/** Menu de départ : la partie n'a pas commencé. */
 	bool IsAtStart() const { return bStartMenu; }
 	bool IsHalted() const { return bHalted; }
+	/** Le stick droit choisit une carte (bande du PvP) : il ne tourne plus la caméra ; la souris, si. */
+	bool bStickLookOff = false;
 	/** Ordre à confirmer d'un second appui, 3 s au plus. */
 	enum class EConfirm : uint8 { None, Quit, NewGame };
 	EConfirm GetPendingConfirm() const;

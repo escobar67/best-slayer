@@ -8,6 +8,7 @@
 #include "PvP/BSPvpHud.h"
 #include "PvP/BSPvpJsonNumbers.h"
 #include "PvP/BSPvpLobby.h"
+#include "PvP/BSPvpOfferBand.h"
 #include "PvP/BSPvpVitals.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuOptions.h"
@@ -31,6 +32,7 @@ struct FBSPvpScreenData
 	FBSPvpVitalsConfig Vitals;
 	FBSPvpLobbyConfig Lobby;
 	FBSPvpEndConfig End;
+	FBSPvpBandConfig Band;
 	/** Icônes des capacités par héros (dash, compétence, ultime), dans l'ordre de BSMenuCatalog::HeroIds. */
 	TArray<FString> Icons;
 	/** « id d'affixe → nom affiché » (enemies.json > elite.affixes). */
@@ -53,6 +55,12 @@ public:
 	void Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuTextures* InTextures, ABSPvpDirector* InDirector);
 	/** Touche du menu des envois, des cartes ou de l'abandon ; vrai si elle est prise (le héros ne la reçoit pas). */
 	bool TakeKey(const FKey& Key, bool bRepeat);
+	/** Touche relâchée : fin du maintien de la relance. */
+	void ReleaseKey(const FKey& Key);
+	/** Souris pendant la question d'abandon ; vrai si elle est prise. ScreenAt : position absolue du curseur. */
+	bool TakeMouse(const FVector2D& ScreenAt, bool bClick);
+	/** Cartes d'une offre de la réserve, prêtes à montrer (ABSPvpHud) ; faux si elle n'existe plus. */
+	TFunction<bool(int32 OfferId, FBSPvpBandOffer& Out)> ReadOffer;
 	/** Relit les options du joueur : regard, mouvements réduits, plans, aide à la visée. */
 	void ApplyOptions();
 	/** Efface ou rend le HUD, en fondu. */
@@ -71,6 +79,17 @@ private:
 	bool IsClearTo(const FVector& World, const AActor* Skip) const;
 	bool IsFoeAimed(const UBSMatchHeroRig& Rig) const;
 	bool ArePadKeys() const;
+	/** Règles d'offres de la partie et poste du joueur ; nullptr hors partie. */
+	class FBSRunProgression* Offers(int32& OutSlot) const;
+	/** Première offre de la réserve dans la bande ; vide : la bande se ferme. */
+	void OpenBand(bool bContinuing);
+	void CloseBand();
+	/** Touche de la bande ouverte ; faux : elle va au héros. */
+	bool TakeBandKey(const FKey& Key, bool bRepeat);
+	void TickBand(const FBSPvpFighter& Me, float Dt);
+	/** Question d'abandon : curseur montré, souris retirée au héros. */
+	void AskQuit(bool bAsk);
+	void Leave();
 	void ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out);
 	void ReadMonsters(FBSPvpVitalsFrame& Out) const;
 	void ReadPlayers(FBSPvpHudFrame& Out, float Dt);
@@ -85,6 +104,7 @@ private:
 	TSharedPtr<FBSPvpScreenData> Data;
 	TUniquePtr<FBSPvpHud> Hud;
 	TUniquePtr<FBSPvpVitals> Vitals;
+	TUniquePtr<FBSPvpOfferBand> Band;
 	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Textures;
 	TWeakObjectPtr<ABSPvpDirector> Director;
 	TWeakObjectPtr<ABSBossBase> SeenBoss;
@@ -98,6 +118,9 @@ private:
 	float ShownK = 0.f;
 	bool bShown = true;
 	bool bOptionsDue = true;
+	/** Temps à terre ; la réserve s'ouvre une fois par chute. */
+	float DownFor = 0.f;
+	bool bDownOpened = false;
 	bool bQuitAsk = false;
 	bool bQuitYes = false;
 };
@@ -121,6 +144,9 @@ protected:
 	virtual FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual FReply NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	/** Fenêtre quittée ou souris reprise : un maintien ne reste pas enfoncé. */
+	virtual void NativeOnFocusLost(const FFocusEvent& InFocusEvent) override;
+	virtual void NativeOnMouseCaptureLost(const FCaptureLostEvent& CaptureLostEvent) override;
 
 	virtual bool HasPage() const { return false; }
 	virtual void PageTick(float Dt) {}

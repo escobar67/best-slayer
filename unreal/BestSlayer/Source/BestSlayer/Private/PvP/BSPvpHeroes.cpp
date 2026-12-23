@@ -2,12 +2,11 @@
 
 #include "Combat/BSCombatMath.h"
 #include "Combat/BSEnemyHit.h"
-#include "Combat/BSHeroCombatComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
-#include "Hero/Demain9/BSDemain9KitComponent.h"
-#include "Hero/Severe/BSSevereKitComponent.h"
+#include "Hero/Common/BSUltimateGauge.h"
 #include "Match/BSMatchHeroRig.h"
+#include "PvP/BSPvpCombatRules.h"
 #include "PvP/BSPvpEffects.h"
 
 namespace BSPvpHeroesImpl
@@ -20,9 +19,9 @@ namespace BSPvpHeroesImpl
 		return Hero.CreateDefaultSubobject<UBSPvpHeroTag>(TEXT("Insigne"));
 	}
 
-	bool IsUltimate(const FBSHitPacket& Packet, const FString& Action)
+	bool IsUltimate(const FBSHitPacket& Packet, const FString& Action, const FBSUltimateGauge* Gauge)
 	{
-		return Packet.Tag == EBSHitTag::BladeUlt || Action.Contains(TEXT("ult"));
+		return Packet.Tag == EBSHitTag::BladeUlt || (Gauge && Gauge->UltimateTags.Contains(Action));
 	}
 }
 
@@ -37,13 +36,17 @@ bool UBSPvpHeroTag::CanBeHit() const
 	return bDuelNear && Rig && Rig->IsReady() && !Rig->IsDead();
 }
 
-bool UBSPvpHeroTag::IsUntouchable() const
+void UBSPvpHeroTag::Watch(int32 InTick)
 {
-	const AActor* Hero = GetOwner();
-	if (const UBSHeroCombatComponent* Combat = Hero->FindComponentByClass<UBSHeroCombatComponent>()) { return Combat->IsInvulnerable(); }
-	if (const UBSSevereKitComponent* Severe = Hero->FindComponentByClass<UBSSevereKitComponent>()) { return Severe->IsInvulnerable(); }
-	if (const UBSDemain9KitComponent* Demain = Hero->FindComponentByClass<UBSDemain9KitComponent>()) { return Demain->IsInvulnerable(); }
-	return false;
+	Tick = InTick;
+	UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(GetOwner());
+	FBSHeroDuelState State;
+	if (!Rig || !Rig->DescribeDuel(GetOwner()->GetActorLocation(), State))
+	{
+		return;
+	}
+	if (Guard.Watch(State, Tick, Rules)) { Rig->DropProtection(); }
+	Rig->SetDuelRules(Rules.UltMonsterMult, Rules.DashCooldownFloorMult, Guard.HealShare(Tick, Rules));
 }
 
 int32 UBSPvpHeroTag::LastFoe(float WindowS) const
@@ -54,7 +57,15 @@ int32 UBSPvpHeroTag::LastFoe(float WindowS) const
 void UBSPvpHeroTag::Forget()
 {
 	Residue = 0.f;
+	ResidueBase = 0.f;
 	FoeSlot = 0;
+	Guard.Respawn(Tick, Rules);
+}
+
+void UBSPvpHeroTag::Fall()
+{
+	UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(GetOwner());
+	if (FBSUltimateGauge* Gauge = Rig ? Rig->MutableGauge() : nullptr) { Gauge->SetCharge(Gauge->Charge * Rules.UltKeepOnDeath); }
 }
 
 int32 UBSPvpHeroTag::Take(const FBSHitPacket& Packet)
@@ -63,33 +74,43 @@ int32 UBSPvpHeroTag::Take(const FBSHitPacket& Packet)
 	AActor* Attacker = Packet.Source.Get();
 	const UBSPvpHeroTag* Foe = Of(Attacker);
 	IBSHeroDamageable* Body = Cast<IBSHeroDamageable>(Hero);
-	if (!Foe || !Body || Foe->Team == Team || !CanBeHit() || !OnDuel.IsBound())
+	UBSMatchHeroRig* Mine = UBSMatchHeroRig::Of(Hero);
+	UBSMatchHeroRig* Theirs = UBSMatchHeroRig::Of(Attacker);
+	if (!Foe || !Body || !Mine || !Theirs || Foe->Team == Team || !CanBeHit() || !OnDuel.IsBound())
 	{
 		return 0;
 	}
-	const UBSMatchHeroRig* Mine = UBSMatchHeroRig::Of(Hero);
-	const UBSMatchHeroRig* Theirs = UBSMatchHeroRig::Of(Attacker);
-	FBSPvpDuelHit Hit;
-	Hit.AttackerSlot = Foe->Slot;
-	Hit.AttackerHero = Theirs ? Theirs->HeroId.ToString() : FString();
-	Hit.VictimHero = Mine ? Mine->HeroId.ToString() : FString();
-	Hit.Tag = Packet.TagName.IsNone() ? FString(BSHeroTags::Name(Packet.Tag)) : Packet.TagName.ToString();
-	Hit.bUltimate = BSPvpHeroesImpl::IsUltimate(Packet, Hit.Tag);
-	Hit.PveDamage = Weigh ? Weigh(Packet, Foe->Slot, Hit.bUltimate) : BSCombatMath::ResolveDamageExact(Packet.BaseDamage, Packet.DamageStat, Packet.bCrit, Packet.CritDamage, 0.f, 0.f, Packet.bPhysical);
-	Hit.KnockbackMS = Packet.Knockback;
-	Hit.BaseStaggerTicks = 1; // le kit de la victime connaît la durée de sa réaction ; la partie dit s'il réagit
-
 	FBSEnemyHitPacket Blow;
 	Blow.From = Packet.From * 100.0;
 	Blow.DamageType = Packet.bPhysical ? FName(TEXT("physique")) : Packet.DamageType;
 	Blow.bArea = Packet.bArea;
-	Blow.Tag = FName(*Hit.Tag);
 	Blow.Source = Attacker;
-	if (IsUntouchable())
+	FBSHeroDuelState State;
+	FBSHeroDuelState Striker;
+	Mine->DescribeDuel(Blow.From, State);
+	Theirs->DescribeDuel(Blow.From, Striker);
+
+	FBSUltimateGauge* TheirGauge = Theirs->MutableGauge();
+	FBSPvpDuelHit Hit;
+	Hit.AttackerSlot = Foe->Slot;
+	Hit.AttackerHero = Theirs->HeroId.ToString();
+	Hit.VictimHero = Mine->HeroId.ToString();
+	Hit.Tag = Packet.TagName.IsNone() ? FString(BSHeroTags::Name(Packet.Tag)) : Packet.TagName.ToString();
+	Hit.bUltimate = BSPvpHeroesImpl::IsUltimate(Packet, Hit.Tag, TheirGauge);
+	const float Raw = Weigh ? Weigh(Packet, Foe->Slot, Hit.bUltimate, Striker.bEmpowered)
+		: BSCombatMath::ResolveDamageExact(Packet.BaseDamage, Packet.DamageStat, Packet.bCrit, Packet.CritDamage, 0.f, 0.f, Packet.bPhysical);
+	// Garde, mutateurs et armure de la victime comptent avant l'échelle PvP, comme dans Combat.apply
+	const float Taken = State.IncomingMult * (State.bGuarding ? Rules.GuardDamageMult : 1.f);
+	Hit.PveDamage = BSCombatMath::ResolveDamageExact(Raw * Taken, 1.f, false, 1.f, 0.f, State.Armor, Packet.bPhysical);
+	Hit.KnockbackMS = Packet.Knockback;
+	Hit.BaseStaggerTicks = State.HurtStaggerTicks;
+	Blow.Tag = FName(*Hit.Tag);
+	if (Guard.Blocks(State, Tick, Rules))
 	{
-		// Le coup passe au kit pour son esquive lue, sans entamer ni salve ni plafond
+		// Son kit voit passer le coup pour l'esquive lue, seulement s'il l'ignore lui aussi
 		Blow.Damage = Hit.PveDamage;
-		return static_cast<int32>(Body->ReceiveEnemyHit(Blow));
+		if (State.bSoloInvulnerable) { Body->ReceiveEnemyHit(Blow); }
+		return 0;
 	}
 	const FBSPvpDuelOutcome Outcome = OnDuel.Execute(Slot, Hit);
 	const double Now = GetWorld()->GetTimeSeconds();
@@ -107,15 +128,31 @@ int32 UBSPvpHeroTag::Take(const FBSHitPacket& Packet)
 	}
 	FoeSlot = Foe->Slot;
 	FoeAt = Now;
+	Guard.Struck(Tick, Rules);
+	// Jauges d'ultime : un point par part de PV max, des deux côtés ; son kit ne compte pas la touche une seconde fois
+	const float MaxHealth = Mine->GetMaxHealth();
+	if (TheirGauge)
+	{
+		if (!Hit.bUltimate) { TheirGauge->Add(BSPvpCombatRules::UltPoints(Outcome.Damage, MaxHealth, Rules.UltShareDealt)); }
+		TheirGauge->SkipNextHit();
+	}
+	if (FBSUltimateGauge* Gauge = Mine->MutableGauge()) { Gauge->Add(BSPvpCombatRules::UltPoints(Outcome.Damage, MaxHealth, Rules.UltShareTaken)); }
+
 	Residue += Outcome.Damage;
+	ResidueBase += Rules.bGuardStockUnscaled ? Raw : Outcome.Damage;
 	const float Whole = static_cast<float>(FMath::FloorToInt(Residue + 0.0001f));
 	if (Whole >= 1.f)
 	{
 		Residue -= Whole;
+		Blow.bDuel = true;
 		Blow.Damage = Whole;
-		Blow.bSoft = !Outcome.bInterrupt;
+		Blow.DuelBase = ResidueBase;
+		Blow.DuelStaggerTicks = Outcome.StaggerTicks;
 		Blow.Knockback = Outcome.bInterrupt ? Outcome.KnockbackMS * 100.f : 0.f;
+		ResidueBase = 0.f;
+		const float Before = Mine->GetHealth();
 		Body->ReceiveEnemyHit(Blow);
+		if (Whole >= Before && Mine->GetHealth() > 0.f && Mine->GetHealth() < Before) { Guard.Spared(Tick, Rules); }
 	}
 	if (!Outcome.bInterrupt && Outcome.KnockbackMS > 0.f)
 	{
