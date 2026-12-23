@@ -99,6 +99,8 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Sons des boss, `886bfaeb` (PR 518) | **6** | S19, S22 à S25 tenus ; S30, S31 à reprendre |
 | Sons des ennemis, `886bfaeb` | **6** | E27 partiel ; S34 à reprendre |
 | Interface sonore, `886bfaeb` | **7** | S26, S27, S29 tenus ; maximum sans Unreal |
+| Tutoriel, `0b2bb173` (PR 521) | **6,5** | T01 à T04, T07, T09, T10 tenus ; restent T05 (images) et la fin de T06 |
+| Entraînement, `0b2bb173` | **7** | T03, T04, T08, B26 tenus ; maximum sans Unreal |
 
 Tour 1 :
 
@@ -167,8 +169,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R05](unreal-aaa-2026-12-22/1-rendu.md) | Matériau par défaut à la première attaque du boss | Fonderie | certain |  | ouvert |
 | [R18](unreal-aaa-2026-12-22/1-rendu.md) | Lueurs de rôle absentes | Modèles | certain |  | modèle prêt, attend E20 (d8d5c918) |
 | [S08](unreal-aaa-2026-12-22/7-sons.md) | La musique ne monte jamais en intensité | Son | certain |  | ouvert, relu (886bfaeb) |
-| [T01](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Sévère : l'étape du combo ne se valide pas de près | Tutoriel | certain |  | ouvert |
-| [T02](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | La leçon des cartes annonce une pause qui n'existe pas | Tutoriel | certain |  | ouvert |
 | [V19](unreal-aaa-2026-12-22/6-effets.md) | Objets indiscernables | Effets | certain |  | partiel : cœurs blancs saturés (32a9c4a0) |
 | [V26](unreal-aaa-2026-12-23-tour7/5-effets.md) | Le Fantassin n'a pas les nouveaux impacts en partie | Effets | certain |  | ouvert |
 | [B09](unreal-aaa-2026-12-22/4-boss.md) (= V18) | Boss recouvert d'un aplat orange pendant ses préparations | Intégration | certain |  | à revoir en jeu |
@@ -221,6 +221,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R28](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Les héros restent en maillage réduit, toujours à l'écran | Modèles | probable |  | revérifié dans le code, à voir en jeu (0e09c2ef) |
 | [S09](unreal-aaa-2026-12-22/7-sons.md) | Le thème de vague repart quand le boss final tombe | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
 | [S12](unreal-aaa-2026-12-22/7-sons.md) | Aucun compresseur ni limiteur du projet sur la sortie | Son | certain | oui | revérifié dans le code, à voir en jeu (c41ffce8) |
+| [T01](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Sévère : l'étape du combo ne se valide pas de près | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
+| [T02](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | La leçon des cartes annonce une pause qui n'existe pas | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
 | [U04](unreal-aaa-2026-12-22/8-interface.md) | Losanges à la place des illustrations | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [U05](unreal-aaa-2026-12-22/8-interface.md) | Pas de « avant → après » | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [U09](unreal-aaa-2026-12-22/8-interface.md) | Tous les objets ont la même icône en pause et en fin de partie | Interface | certain | oui | revérifié dans le code, à voir en jeu (27d5b90f) |
@@ -235,8 +237,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 
 | N° | Défaut | Fil propriétaire | Certitude | Vérifié | État |
 |---|---|---|---|---|---|
-| [B21](unreal-aaa-2026-12-22/4-boss.md) | Dépouilles sans fin propre | Intégration | certain |  | partiel : enfoncement à l'entraînement (B26) (32a9c4a0) |
-| [B26](unreal-aaa-2026-12-23-tour7/1-boss-integration.md) | Deux boss s'enfoncent encore dans le sol à l'entraînement | Intégration | certain |  | ouvert |
 | [B27](unreal-aaa-2026-12-23-tour7/1-boss-integration.md) | Mort de l'Astrarique très lourde | Intégration | probable |  | partiel : ombres allégées, copies entières gardées (32a9c4a0) |
 | [C05](unreal-aaa-2026-12-22/2-combat.md) | Esquive au dernier moment sans image | Effets | certain |  | ouvert, relu (32a9c4a0) |
 | [C06](unreal-aaa-2026-12-22/2-combat.md) | Les effets continuent pendant le gel d'image | Effets | certain |  | partiel : seules les planches se figent (V27) (32a9c4a0) |
@@ -256,10 +256,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [S30](unreal-aaa-2026-12-23-tour8/1-sons.md) | Verrou du laser de la Mère-Crachat couvert par la charge | Son | probable |  | ouvert |
 | [S31](unreal-aaa-2026-12-23-tour8/1-sons.md) | Salve du mortier : un seul coup s'entend | Son | probable |  | ouvert |
 | [S34](unreal-aaa-2026-12-23-tour8/1-sons.md) | Voix et mort du Soigneur trop graves pour de petits haut-parleurs | Son | probable |  | ouvert |
-| [T03](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Touches changées ignorées au tutoriel et à l'entraînement | Tutoriel | certain |  | ouvert |
-| [T04](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Bouton tenu à la fermeture d'un panneau : le héros agit | Tutoriel | probable |  | ouvert |
 | [T05](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Images de cartes inégales | Interface | certain |  | ouvert |
-| [T08](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | L'ambiance baisse deux fois avec le volume général | Tutoriel | certain |  | ouvert |
 | [U11](unreal-aaa-2026-12-22/8-interface.md) | Curseur « Voix » sans effet | Sauvegarde et réglages | certain |  | ouvert |
 | [U12](unreal-aaa-2026-12-22/8-interface.md) | Aides clavier quand on ouvre un menu à la manette | Sauvegarde et réglages | certain |  | partiel : ouverture par Start (0daced1b) |
 | [U17](unreal-aaa-2026-12-22/8-interface.md) | Le héros choisi n'apparaît pas | Hub et forge | certain |  | ouvert |
@@ -286,9 +283,11 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [B17](unreal-aaa-2026-12-22/4-boss.md) | Fonte, aimant et ouverture sans effet propre | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [B18](unreal-aaa-2026-12-22/4-boss.md) | Fissure lumineuse en zigzag au sol | Intégration | probable |  | revérifié dans le code, à voir en jeu (240329bd) |
 | [B19](unreal-aaa-2026-12-22/4-boss.md) | Mort simplifiée | Intégration | certain |  | revérifié dans le code, à voir en jeu (240329bd) |
+| [B21](unreal-aaa-2026-12-22/4-boss.md) | Dépouilles sans fin propre | Intégration | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
 | [B22](unreal-aaa-2026-12-22/4-boss.md) | Arrivée du Contremaître sans mise en scène hors de l'usine | Intégration | probable |  | revérifié dans le code, à voir en jeu (240329bd) |
 | [B23](unreal-aaa-2026-12-23-tour3/5-partie.md) | Double Boss : l'éclat de mort peut sortir du boss vivant | Intégration | certain |  | revérifié dans le code, à voir en jeu (0ea4a6a3) |
 | [B24](unreal-aaa-2026-12-23-tour3/5-partie.md) | Double Boss : la caméra ne suit qu'un seul boss | Intégration | certain |  | revérifié dans le code, à voir en jeu (0ea4a6a3) |
+| [B26](unreal-aaa-2026-12-23-tour7/1-boss-integration.md) | Deux boss s'enfoncent encore dans le sol à l'entraînement | Intégration | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
 | [B28](unreal-aaa-2026-12-23-tour7/1-boss-integration.md) | Cônes de repère sur la sortie de terre | Intégration | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [C04](unreal-aaa-2026-12-22/2-combat.md) | Lame montante absente | Intégration | certain |  | revérifié dans le code, à voir en jeu (f1ef76a1) |
 | [C11](unreal-aaa-2026-12-22/2-combat.md) | Pas de recul quand le héros est encerclé | Héros (caméra, entrées) | certain |  | revérifié dans le code, à voir en jeu (0ea4a6a3) |
@@ -362,6 +361,9 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [S23](unreal-aaa-2026-12-23-tour6/2-sons.md) | Mère-Crachat : mortier, verrou du laser et crachat muets | Son | certain |  | revérifié dans le code, à voir en jeu (886bfaeb) |
 | [S24](unreal-aaa-2026-12-23-tour6/2-sons.md) | Seconde charge du Contremaître sans annonce sonore | Son | certain |  | revérifié dans le code, à voir en jeu (886bfaeb) |
 | [S25](unreal-aaa-2026-12-23-tour6/2-sons.md) | Les secousses de boss s'additionnent | Son | certain |  | revérifié dans le code, à voir en jeu (886bfaeb) |
+| [T03](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Touches changées ignorées au tutoriel et à l'entraînement | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
+| [T04](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Bouton tenu à la fermeture d'un panneau : le héros agit | Tutoriel | probable |  | revérifié dans le code, à voir en jeu (0b2bb173) |
+| [T08](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | L'ambiance baisse deux fois avec le volume général | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
 | [U02](unreal-aaa-2026-12-22/8-interface.md) | Bannières d'événement trop petites | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [U06](unreal-aaa-2026-12-22/8-interface.md) | Détail redondant et écran déséquilibré | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [U13](unreal-aaa-2026-12-22/8-interface.md) | Choix du héros serré en 4:3 | Déroulé de partie | certain |  | revérifié dans le code, à voir en jeu (ca919721) |
@@ -394,10 +396,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [S35](unreal-aaa-2026-12-23-tour8/1-sons.md) | Relance demandée trop tôt : aucun son | Son | certain |  | ouvert |
 | [S36](unreal-aaa-2026-12-23-tour8/1-sons.md) | Mort du Soigneur, prise 2 écrêtée | Son | certain |  | ouvert |
 | [S37](unreal-aaa-2026-12-23-tour8/1-sons.md) | Le soin passe devant des annonces d'attaque | Son | probable |  | ouvert |
-| [T06](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Deux modes portent le même nom | Tutoriel | certain |  | ouvert |
-| [T07](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Phrase maladroite sur la Faille | Tutoriel | certain |  | ouvert |
-| [T09](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Refuser sonne comme choisir un héros | Tutoriel | certain |  | ouvert |
-| [T10](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | « DPS » non expliqué | Tutoriel | certain |  | ouvert |
+| [T06](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Deux modes portent le même nom | Tutoriel | certain |  | partiel : reste une phrase dans la pause du tutoriel (0b2bb173) |
 | [U29](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Boutons « View » et « Menu » en anglais | Sauvegarde et réglages | certain |  | ouvert |
 | [U31](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Page Commandes incomplète | Sauvegarde et réglages | certain |  | ouvert |
 | [V29](unreal-aaa-2026-12-23-tour7/5-effets.md) | Anciens et nouveaux effets en double sur un coup et une mort | Effets | probable |  | ouvert |
@@ -444,6 +443,9 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [S26](unreal-aaa-2026-12-23-tour6/2-sons.md) | Refus en partie : même son que la validation, mauvais bus | Son | certain |  | revérifié dans le code, à voir en jeu (886bfaeb) |
 | [S27](unreal-aaa-2026-12-23-tour6/2-sons.md) | Le hub garde l'ambiance et l'écho de la Fonderie | Son | probable |  | revérifié dans le code, à voir en jeu (886bfaeb) |
 | [S29](unreal-aaa-2026-12-23-tour6/2-sons.md) | La notice du son contredit le code | Son | certain |  | revérifié dans le code, à voir en jeu (886bfaeb) |
+| [T07](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Phrase maladroite sur la Faille | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
+| [T09](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Refuser sonne comme choisir un héros | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
+| [T10](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | « DPS » non expliqué | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
 | [U03](unreal-aaa-2026-12-22/8-interface.md) | Derniers crans de réglage du HUD sans effet | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [U07](unreal-aaa-2026-12-22/8-interface.md) | Aide clavier au premier affichage à la manette | Interface | probable |  | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [U14](unreal-aaa-2026-12-22/8-interface.md) | Options peu engageantes | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
