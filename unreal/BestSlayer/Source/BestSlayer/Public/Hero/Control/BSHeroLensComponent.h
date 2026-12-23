@@ -34,6 +34,8 @@ public:
 
 	/** Vrai quand un plan tient l'image : le volant n'a pas à jouer son propre plan de mort. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Plans") bool IsShotActive() const { return Sequence.IsActive(); }
+	/** Après une secousse ajoutée par un autre (mise en scène d'un boss) : elle non plus ne pousse pas l'objectif dans un mur. */
+	void GuardLens() { if (Arm.IsValid()) { KeepLensClear(0.f); } }
 	/** Rend l'image tout de suite (fin de partie, retour à l'accueil). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Plans") void CancelShot();
 

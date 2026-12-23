@@ -8,6 +8,7 @@
 #include "Engine/HitResult.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Control/BSHeroLensComponent.h"
+#include "Hero/Control/BSHeroViewComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/Paths.h"
 #include "Vfx/BSVfxWorld.h"
@@ -249,7 +250,12 @@ void UBSMatchHudWidget::ReadOptions()
 	if (ABSMatchPlayerController* PC = Cast<ABSMatchPlayerController>(GetOwningPlayer()))
 	{
 		PC->SetLookOptions(Options.MouseSensitivity, Options.PadSensitivity, Options.bInvertY);
-		if (UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(PC->GetPawn())) { Rig->SetReduceMotion(bReduceMotion); }
+		if (UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(PC->GetPawn()))
+		{
+			Rig->SetReduceMotion(bReduceMotion);
+			Rig->SetAimAssist(Options.bAimAssist);
+		}
+		if (UBSHeroViewComponent* Look = PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<UBSHeroViewComponent>() : nullptr) { Look->bAimAssist = Options.bAimAssist; }
 		if (UBSHeroLensComponent* Lens = PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<UBSHeroLensComponent>() : nullptr)
 		{
 			Lens->Shots = static_cast<EBSHeroShotChoice>(FMath::Clamp(Options.Cinematic, 0, 2));

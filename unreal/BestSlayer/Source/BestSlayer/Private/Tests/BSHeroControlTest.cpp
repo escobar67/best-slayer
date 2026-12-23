@@ -127,6 +127,14 @@ BS_TEST(FBSHeroControlKeyGateTest, "BestSlayer.HeroControl.ToucheGardeeDansUnMen
 	Gate.Up(Mouse); // jamais pressée : sans effet
 	Gate.Up(Bottom);
 	BS_TRUE("saut rendu au relâchement", Gate.Allows(BSHeroButton::Jump));
+	Gate.Down(Mouse, BSHeroButton::Attack, false);
+	Gate.Resume(); // clic dont le relâchement s'est perdu hors du jeu
+	Gate.Up(Trigger);
+	Gate.Down(Trigger, BSHeroButton::Attack, false);
+	BS_TRUE("l'autre touche du même bouton frappe au premier appui", Gate.Allows(BSHeroButton::Attack));
+	Gate.Resume();
+	Gate.Clear();
+	BS_TRUE("fenêtre quittée : rien ne reste retenu", Gate.Allows(BSHeroButton::Attack));
 	BS_PASS;
 }
 

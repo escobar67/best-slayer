@@ -498,6 +498,9 @@ void UBSRosterPresenter::TickProps()
 	while (Props.Num() < Views.Num() && AddProp(PropPaths[Props.Num() % 2]))
 	{
 	}
+	// Pendant une mise en scène, le corps quitte sa capsule : les croissants restent autour de son buste
+	const UBSHeroEntranceComponent* Staged = Body->FindComponentByClass<UBSHeroEntranceComponent>();
+	const FVector Carried = Staged ? Staged->GetBodyOffsetM() * 100.0 : FVector::ZeroVector;
 	for (int32 I = 0; I < Props.Num(); ++I)
 	{
 		if (!Views.IsValidIndex(I))
@@ -506,6 +509,6 @@ void UBSRosterPresenter::TickProps()
 			continue;
 		}
 		const FBSSevereCrescentView& View = Views[I];
-		PlaceProp(I, View.Location, View.Heading.IsNearlyZero() ? Body->GetActorRotation() : View.Heading.Rotation(), View.Size);
+		PlaceProp(I, View.Location + Carried, View.Heading.IsNearlyZero() ? Body->GetActorRotation() : View.Heading.Rotation(), View.Size);
 	}
 }

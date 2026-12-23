@@ -33,6 +33,8 @@ struct FBSMenuSettings
 	float MouseSensitivity = 1.f;
 	float PadSensitivity = 1.f;
 	bool bInvertY = false;
+	/** Collage du stick droit et aimant des frappes de mêlée. */
+	bool bAimAssist = true;
 	/** Niveaux et récompenses en réserve : les cartes attendent la touche au lieu de couper le combat. */
 	bool bOfferReserve = true;
 };

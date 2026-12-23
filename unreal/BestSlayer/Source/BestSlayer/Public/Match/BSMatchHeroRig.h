@@ -84,6 +84,10 @@ public:
 	void SetMove(const FVector& WorldDir);
 	/** Regard de la caméra (degrés). */
 	void SetAim(float YawDeg, float PitchDeg);
+	/** Option « Aide à la visée » : aimant des frappes de mêlée. */
+	void SetAimAssist(bool bOn);
+	/** Lacet de la caméra, sans la correction d'épaule de la visée : le boss y lit le sens des esquives. À appeler après SetAim. */
+	void SetCameraYaw(float YawDeg) { if (!bInputLocked) { LookYaw = YawDeg; } }
 	/** Perd la charge en cours sans rien lancer, pour les quatre héros : le jeu relâche le clic à la place du joueur. */
 	void AbandonCharge();
 	/** Fin de partie : plus aucune entrée n'arrive au kit, et rien de ce qui se préparait ne part. */

@@ -27,6 +27,11 @@ uint32 FBSHeroKeyWatch::ButtonOf(const FKey& Key)
 	return 0;
 }
 
+void FBSHeroKeyWatch::Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor)
+{
+	if (!SlateApp.IsActive()) { Gate.Clear(); }
+}
+
 bool FBSHeroKeyWatch::HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent)
 {
 	const uint32 Button = ButtonOf(InKeyEvent.GetKey());

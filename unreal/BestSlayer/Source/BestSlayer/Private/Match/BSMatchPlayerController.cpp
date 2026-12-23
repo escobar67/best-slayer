@@ -545,4 +545,5 @@ void ABSMatchPlayerController::PlayerTick(float DeltaTime)
 	float AimPitch = static_cast<float>(View.Pitch);
 	if (Look) { Look->SolveAim(AimYaw, AimPitch); }
 	R->SetAim(AimYaw, AimPitch);
+	R->SetCameraYaw(static_cast<float>(View.Yaw));
 }

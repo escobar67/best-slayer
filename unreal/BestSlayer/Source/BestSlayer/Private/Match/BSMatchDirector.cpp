@@ -756,6 +756,11 @@ void ABSMatchDirector::PlayMatchEvents()
 			break;
 		}
 		case EBSMatchEventKind::HeroRevived:
+			if (const UBSMatchHeroRig* R = Rig.Get())
+			{
+				// Relève par un allié, pas une réapparition : pose et plan différents
+				if (UBSHeroEntranceComponent* Show = R->GetOwner()->FindComponentByClass<UBSHeroEntranceComponent>()) { Show->MarkRevived(); }
+			}
 			ReturnHero(E.Pos, E.HealthRatio, Run->GetState().GetConfig().Revive.Invuln);
 			break;
 		case EBSMatchEventKind::StreakChanged:

@@ -125,6 +125,7 @@ FString BSMenuOptions::HelpOf(const FString& Id)
 		{TEXT("mouse"), TEXT("Vitesse de la caméra à la souris.")},
 		{TEXT("pad"), TEXT("Vitesse de la caméra au stick droit.")},
 		{TEXT("invert"), TEXT("Pousser vers le haut fait regarder vers le bas.")},
+		{TEXT("assist"), TEXT("Le stick ralentit près d'un ennemi et les coups se tournent vers lui.")},
 		{TEXT("hud_scale"), TEXT("Taille de la vie, des capacités, de l'or et des objets pendant la partie.")},
 		{TEXT("hud_opacity"), TEXT("Rend l'affichage de la partie plus discret.")},
 		{TEXT("colorblind"), TEXT("Change les couleurs de danger pour qu'elles restent faciles à distinguer.")},
@@ -237,6 +238,7 @@ void FBSMenuOptionsScreen::Rebuild()
 			Slide(TEXT("mouse"), T(TEXT("options.sensibilite_souris")));
 			Slide(TEXT("pad"), T(TEXT("options.sensibilite_manette")));
 			Switch(TEXT("invert"), T(TEXT("options.inverser_l_axe_vertical")), Settings.bInvertY);
+			Switch(TEXT("assist"), T(TEXT("options.aim_assist")), Settings.bAimAssist);
 		}
 		Slide(TEXT("hud_scale"), T(TEXT("options.hud_scale")));
 		Slide(TEXT("hud_opacity"), T(TEXT("options.hud_opacity")));
@@ -359,6 +361,7 @@ void FBSMenuOptionsScreen::OnAdjust(const FBSMenuItem& Item, int32 Step)
 	else if (Is(TEXT("flash"))) { Settings.bPhotosensitive = !Settings.bPhotosensitive; }
 	else if (Is(TEXT("reserve"))) { Settings.bOfferReserve = !Settings.bOfferReserve; }
 	else if (Is(TEXT("invert"))) { Settings.bInvertY = !Settings.bInvertY; }
+	else if (Is(TEXT("assist"))) { Settings.bAimAssist = !Settings.bAimAssist; }
 	else { return; }
 	Changed(true);
 }

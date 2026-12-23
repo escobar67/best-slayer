@@ -16,6 +16,8 @@ public:
 	void Up(const FString& Key);
 	/** Le jeu reprend (pause, cartes, choix) : tout ce qui est encore enfoncé est retenu. */
 	void Resume();
+	/** Fenêtre quittée : les relâchements ne nous parviennent plus, tout est oublié. */
+	void Clear() { Pressed.Reset(); }
 	/** Un appui sur Button vaut-il pour le héros ? */
 	bool Allows(uint32 Button) const;
 

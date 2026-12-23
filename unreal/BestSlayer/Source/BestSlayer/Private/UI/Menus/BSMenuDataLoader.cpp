@@ -57,6 +57,7 @@ namespace BSMenuDataDetail
 		Store.Key(TEXT("MouseSensitivity"), V.MouseSensitivity);
 		Store.Key(TEXT("PadSensitivity"), V.PadSensitivity);
 		Store.Key(TEXT("InvertY"), V.bInvertY);
+		Store.Key(TEXT("AimAssist"), V.bAimAssist);
 		Store.Key(TEXT("OfferReserve"), V.bOfferReserve);
 	}
 

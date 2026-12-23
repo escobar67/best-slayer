@@ -222,6 +222,11 @@ void UBSMatchHeroRig::SetAim(float YawDeg, float PitchDeg)
 	}
 }
 
+void UBSMatchHeroRig::SetAimAssist(bool bOn)
+{
+	WithKit([bOn](auto& K) { K.bMeleeAimAssist = bOn; });
+}
+
 void UBSMatchHeroRig::AbandonCharge()
 {
 	WithKit([](auto& K) { K.AbandonCharge(); });
