@@ -29,6 +29,8 @@ class BESTSLAYER_API ABSNetGuestHud : public ABSCombatHud
 public:
 	ABSNetGuestHud();
 	virtual void SetCombatHudVisible(bool bShow) override;
+	/** Haut de l'écran, pour les marques d'équipe : une annonce s'y lit, et taille du HUD. */
+	void ReadTop(bool& bOutBanner, float& OutScale) const;
 
 protected:
 	virtual void BeginPlay() override;
@@ -52,6 +54,7 @@ public:
 	/** Opacité à suivre par le HUD de progression ; 0 derrière un menu et en fin de partie. */
 	float RunAlpha() const;
 	float GetHudScale() const { return HudScale; }
+	bool IsAnnouncing() const { return Wave.Banner().Kind != EBSBannerKind::None; }
 	FBSRunHudGaugeLayout GaugeLayout() const;
 	bool WantsOfferReserve() const { return bOfferReserve; }
 	void SetCovered(float Share) { Covered = Share; }

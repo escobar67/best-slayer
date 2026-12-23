@@ -104,6 +104,12 @@ void ABSMatchHud::BeginPlay()
 	}
 }
 
+void ABSMatchHud::ReadTop(bool& bOutBanner, float& OutScale) const
+{
+	bOutBanner = MatchHud && MatchHud->IsAnnouncing();
+	OutScale = MatchHud ? MatchHud->GetHudScale() : 1.f;
+}
+
 void ABSMatchHud::SetCombatHudVisible(bool bShow)
 {
 	if (MatchHud) { MatchHud->SetShown(bShow); }

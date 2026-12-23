@@ -14,6 +14,7 @@
 #include "UI/Menus/BSMenuTexts.h"
 #include "BSNetSubsystem.generated.h"
 
+class UBSMenuSubsystem;
 class UBSNetOverlayWidget;
 struct FBSMenuLaunch;
 
@@ -23,6 +24,8 @@ struct FBSNetShownSignal
 	FBSNetSignal Signal;
 	/** Heure de pose (FPlatformTime::Seconds). */
 	double AtS = 0.0;
+	/** Unique et gardé toute sa vie : sa marque glisse à l'écran au lieu de sauter. */
+	int32 Id = 0;
 };
 
 /**
@@ -135,6 +138,7 @@ private:
 	/** Réseau d'une image : arrivées, renvois, délais, avis. */
 	void Pump();
 	void TakeNotices();
+	static TArray<FBSMenuOnlineArg> ArgsOf(const FBSNetNotice& Notice);
 	FString Phrase(const FBSNetNotice& Notice);
 	/** Nom du joueur, même juste après son départ ; « J2 » s'il n'en a pas. */
 	FString NameOf(int32 Slot) const;
@@ -149,6 +153,7 @@ private:
 	void HandleOnlineRequest(const FString& Id, const FString& Arg);
 	/** Donne l'état de la session à l'écran du salon et à celui de la reconnexion. */
 	void PublishView();
+	void PublishSession(UBSMenuSubsystem& Menus);
 	/** Message pour l'écran du salon ; TextKey : clé de fr.po. */
 	void Tell(const FString& TextKey, const TArray<FBSMenuOnlineArg>& Args = TArray<FBSMenuOnlineArg>());
 	/** Tell, et la phrase pour le journal. */
@@ -196,6 +201,8 @@ private:
 	/** Session finie : prise à couper à cette heure (les adieux partent d'abord) ; 0 : rien à couper. */
 	int64 DropAtMs = 0;
 	bool bHomeDue = false;
+	/** Accueil de secours après une partie perdue (FPlatformTime::Seconds) ; 0 : rien d'attendu. */
+	double HomeAtS = 0.0;
 	bool bHomeAgain = false;
 	/** L'hôte a demandé la partie ; DueSeed : graine tapée à l'accueil, 0 au hasard. */
 	bool bStartDue = false;
@@ -229,6 +236,7 @@ private:
 	double SharesS = -100.0;
 	EBSNetState ToldState = EBSNetState::Offline;
 	TArray<FBSNetShownSignal> Signals;
+	int32 SignalSerial = 0;
 	double SignalSentS = -100.0;
 	TWeakObjectPtr<UBSNetOverlayWidget> Overlay;
 

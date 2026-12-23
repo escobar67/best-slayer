@@ -139,7 +139,8 @@ FString BSNetName::Clean(const FString& Typed)
 {
 	const auto IsHidden = [](int32 Code)
 	{
-		return Code < 0x20 || Code == 0x7F || (sizeof(TCHAR) > 1
+		// Les accolades sont les marques des phrases de fr.po : un nom ne doit pas en remplir une
+		return Code < 0x20 || Code == 0x7F || Code == 0x7B || Code == 0x7D || (sizeof(TCHAR) > 1
 			&& ((Code >= 0x80 && Code < 0xA0) || (Code >= 0x200B && Code <= 0x200F) || (Code >= 0x2028 && Code <= 0x202E)
 				|| (Code >= 0x2060 && Code <= 0x206F) || Code == 0xFEFF));
 	};

@@ -24,4 +24,8 @@ namespace BSNetFiles
 	BESTSLAYER_API bool ReadTicket(FBSNetTicket& Out);
 	/** Écrit le billet d'un bloc (fichier voisin puis renommage) ; nul : l'efface. */
 	BESTSLAYER_API void WriteTicket(const FBSNetTicket* Ticket);
+
+	/** Nom choisi par le joueur, gardé d'un lancement à l'autre ; vide s'il n'en a pas. */
+	BESTSLAYER_API FString ReadName();
+	BESTSLAYER_API void WriteName(const FString& Name);
 }

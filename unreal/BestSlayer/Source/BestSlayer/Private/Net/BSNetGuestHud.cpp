@@ -125,6 +125,12 @@ void ABSNetGuestHud::BeginPlay()
 	}
 }
 
+void ABSNetGuestHud::ReadTop(bool& bOutBanner, float& OutScale) const
+{
+	bOutBanner = Fight && Fight->IsAnnouncing();
+	OutScale = Fight ? Fight->GetHudScale() : 1.f;
+}
+
 void ABSNetGuestHud::SetCombatHudVisible(bool bShow)
 {
 	if (Fight) { Fight->SetShown(bShow); }

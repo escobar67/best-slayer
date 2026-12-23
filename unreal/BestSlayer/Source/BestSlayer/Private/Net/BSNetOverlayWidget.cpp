@@ -17,7 +17,9 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformTime.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Match/BSMatchHud.h"
 #include "Match/BSMatchPlay.h"
+#include "Net/BSNetGuestHud.h"
 #include "Net/BSNetSpace.h"
 #include "Net/BSNetSubsystem.h"
 #include "UI/Menus/BSMenuDataLoader.h"
@@ -114,10 +116,14 @@ void UBSNetOverlayWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaT
 	Lines.RemoveAll([](const FLine& Line) { return Line.AgeS >= BSNetOverlayImpl::LineLifeS; });
 	const UBSNetSubsystem* N = Net.Get();
 	Marks.Reset();
-	if (!N || !IsPlaying()) { return; }
-	const APlayerController* PC = GetOwningPlayer();
-	if (PC && UBSInputBinder::WasJustPressed(*PC, TEXT("team_signal"))) { SendSignal(MyGeometry); }
-	PlaceMarks();
+	if (N && IsPlaying())
+	{
+		const APlayerController* PC = GetOwningPlayer();
+		if (PC && UBSInputBinder::WasJustPressed(*PC, TEXT("team_signal"))) { SendSignal(MyGeometry); }
+		PlaceMarks();
+	}
+	const FVector2f Screen(MyGeometry.GetLocalSize());
+	Glide.Update(Marks, Drawing, Eye, Screen.X / FMath::Max(Screen.Y, 1.f) * IBSMenuCanvas::Height, InDeltaTime);
 }
 
 // --- Signaux d'équipe ----------------------------------------------------------------------------------------------------
@@ -206,6 +212,10 @@ void UBSNetOverlayWidget::PlaceMarks()
 	const FRotator Look = PC->PlayerCameraManager->GetCameraRotation();
 	Eye.TanHalf = BSNetOverlayImpl::TanHalf(*PC->PlayerCameraManager);
 	Eye.PitchDeg = static_cast<float>(FRotator::NormalizeAxis(Look.Pitch));
+	Eye.bBossBar = false;
+	for (TActorIterator<ABSBossBase> It(GetWorld()); It && !Eye.bBossBar; ++It) { Eye.bBossBar = !It->IsDead(); }
+	if (const ABSMatchHud* Host = Cast<ABSMatchHud>(PC->GetHUD())) { Host->ReadTop(Eye.bBanner, Eye.HudScale); }
+	else if (const ABSNetGuestHud* Guest = Cast<ABSNetGuestHud>(PC->GetHUD())) { Guest->ReadTop(Eye.bBanner, Eye.HudScale); }
 	const FBSNetSignalTuning& T = N->GetSignalTuning();
 	const double Now = FPlatformTime::Seconds();
 	for (const FBSNetShownSignal& Shown : N->GetSignals())
@@ -213,6 +223,7 @@ void UBSNetOverlayWidget::PlaceMarks()
 		FBSRunHudSignalMark M;
 		M.Kind = Shown.Signal.Kind == EBSNetSignal::Enemy ? EBSRunHudSignal::Enemy : Shown.Signal.Kind == EBSNetSignal::Object ? EBSRunHudSignal::Object : EBSRunHudSignal::Rally;
 		M.Slot = Shown.Signal.Slot;
+		M.Id = Shown.Id;
 		M.bMine = M.Slot == N->GetMySlot();
 		M.AgeS = static_cast<float>(Now - Shown.AtS);
 		if (M.AgeS >= T.LifetimeS) { continue; }
@@ -293,7 +304,7 @@ int32 UBSNetOverlayWidget::NativePaint(const FPaintArgs& Args, const FGeometry& 
 	if (Marks.Num() > 0)
 	{
 		FBSMenuSlateCanvas Canvas(OutDrawElements, Layer, AllottedGeometry, Pictures);
-		BSRunHudSignals::Paint(Canvas, Marks, Drawing, BSNetOverlayImpl::Tones().Menu, Eye, 1.f, bReduceMotion);
+		Glide.Paint(Canvas, Marks, Drawing, BSNetOverlayImpl::Tones().Menu, Eye, 1.f, bReduceMotion);
 		Layer = Canvas.LastLayer() + 1;
 	}
 	PaintPing(AllottedGeometry, OutDrawElements, Layer, S);

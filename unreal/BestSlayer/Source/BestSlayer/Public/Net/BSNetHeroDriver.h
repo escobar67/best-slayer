@@ -83,6 +83,8 @@ public:
 	void Present(double Alpha, const FVector& Offset);
 
 	/** Remet le héros en jeu, pieds en FeetAt (cm), protégé ProtectionS secondes, avec cette part de PV. */
+	/** Le rend intouchable au moins Seconds, sans rien changer d'autre (retour d'une coupure). */
+	void Shelter(float Seconds);
 	void Respawn(const FVector& FeetAt, float ProtectionS, float HealthRatio);
 
 	// --- Hôte ---

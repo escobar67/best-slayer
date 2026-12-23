@@ -129,6 +129,9 @@ BS_TEST(FBSNetMenuViewTest, "BestSlayer.Net.MenuView")
 	FBSNetMenuFacts Facts;
 	Facts.Catalog = &BSNetTestKit::Catalog();
 	Facts.Address = FString(TEXT("192.168.1.20"));
+	Facts.Name = FString(TEXT("Léa"));
+	Table.Players[1].Name = FString(TEXT("Max {guest}"));
+	BS_TRUE("mon nom reproposé", BSNetMenuView::Build(Facts).Name == Facts.Name);
 	BS_TRUE("hors ligne", BSNetMenuView::Build(Facts).Stage == EBSMenuOnlineStage::Offline);
 	BS_TRUE("dernière adresse proposée", BSNetMenuView::Build(Facts).Address == Facts.Address);
 	BS_TRUE("Débordement pas proposé", !BSNetMenuView::Build(Facts).Modes.Contains(FBSNetCatalog::Pvp()) && BSNetMenuView::Build(Facts).Modes.Num() >= 2);
@@ -144,6 +147,7 @@ BS_TEST(FBSNetMenuViewTest, "BestSlayer.Net.MenuView")
 	const FBSMenuOnlineView Host = BSNetMenuView::Build(Facts);
 	BS_TRUE("salon de l'hôte", Host.Stage == EBSMenuOnlineStage::Lobby && Host.bHost && Host.Players.Num() == 2);
 	BS_TRUE("l'hôte est toujours prêt", Host.Players[0].bReady && !Host.Players[1].bReady);
+	BS_TRUE("nom sans marque de phrase", Host.Players[1].Name == FString(TEXT("Max guest")) && Host.Players[0].Name.IsEmpty());
 	BS_TRUE("un invité pas prêt : pas de départ", !Host.bCanStart);
 	BS_TRUE("box derrière une box", Host.Nat == FString(TEXT("double_nat")));
 	BS_TRUE("adresse locale", Host.Addresses[0].Reach == EBSMenuOnlineReach::Local);

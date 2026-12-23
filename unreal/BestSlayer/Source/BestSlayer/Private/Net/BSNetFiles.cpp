@@ -20,6 +20,11 @@ namespace BSNetFilesImpl
 		return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Net"), TEXT("retour.txt"));
 	}
 
+	FString NamePath()
+	{
+		return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Net"), TEXT("nom.txt"));
+	}
+
 	void HashText(FSHA1& Hash, const FString& Text)
 	{
 		const FTCHARToUTF8 Utf8(*Text);
@@ -124,5 +129,22 @@ void BSNetFiles::WriteTicket(const FBSNetTicket* Ticket)
 		|| !Files.Move(*Path, *Next, true))
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Réseau : billet de retour non écrit (%s)"), *Path);
+	}
+}
+
+FString BSNetFiles::ReadName()
+{
+	FString Text;
+	const FString Path = BSNetFilesImpl::NamePath();
+	return IFileManager::Get().FileExists(*Path) && FFileHelper::LoadFileToString(Text, *Path) ? BSNetName::Clean(Text) : FString();
+}
+
+void BSNetFiles::WriteName(const FString& Name)
+{
+	const FString Path = BSNetFilesImpl::NamePath();
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
+	if (!FFileHelper::SaveStringToFile(Name, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Réseau : nom du joueur non écrit (%s)"), *Path);
 	}
 }

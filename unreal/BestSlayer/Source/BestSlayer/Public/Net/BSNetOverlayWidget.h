@@ -55,6 +55,7 @@ private:
 	TArray<FLine> Lines;
 	TArray<FBSRunHudSignalMark> Marks;
 	FBSRunHudSignalEye Eye;
+	FBSRunHudSignalGlide Glide;
 	FBSRunHudSignalTuning Drawing;
 	UPROPERTY() TObjectPtr<UBSMenuTextures> Pictures;
 	bool bReduceMotion = false;

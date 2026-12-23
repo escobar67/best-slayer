@@ -31,6 +31,8 @@ public:
 	void Begin(const FString& Id, bool bPad);
 	/** Propose la touche d'origine d'une case ; faux si elle l'a déjà ou n'en avait pas. */
 	bool Restore(const FString& Id, bool bPad);
+	/** Ce que vider cette case ferait perdre, à confirmer (attaque, saut, dash, déplacements) ; vide : rien d'essentiel. */
+	FString ClearLoss(const FString& Id, bool bPad) const;
 	/** Laisse une case sans touche ; faux si elle l'est déjà. */
 	bool Clear(const FString& Id, bool bPad);
 	/** Touche enfoncée, en nom de FKey. */

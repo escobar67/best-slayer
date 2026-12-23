@@ -1443,6 +1443,12 @@ void FBSNetHostWorld::SetAbsent(int32 Slot, bool bAbsent)
 		Holder->Possess(Body);
 	}
 	Body->SetActorEnableCollision(!bAbsent);
+	const ABSMatchDirector* D = Director.Get();
+	if (!bAbsent && D && !S->Driver.IsDead())
+	{
+		// Il revoit son héros avant que quoi que ce soit ne puisse le toucher : même abri qu'après une relève
+		S->Driver.Shelter(D->GetRun().GetState().GetConfig().RespawnInvulnerability);
+	}
 }
 
 void FBSNetHostWorld::LeaveMatch(int32 Slot)

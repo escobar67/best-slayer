@@ -23,6 +23,8 @@ struct FBSNetMenuFacts
 	double PingMs = 0.0;
 	/** Invité : adresse visée, ou la dernière. */
 	FString Address;
+	/** Nom choisi sur ce poste ; vide : « J2 ». */
+	FString Name;
 	FBSMenuOnlineNotice Notice;
 };
 

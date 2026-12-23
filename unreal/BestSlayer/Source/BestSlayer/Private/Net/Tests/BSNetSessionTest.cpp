@@ -90,7 +90,7 @@ BS_TEST(FBSNetNamesTest, "BestSlayer.Net.NamesAndRemoval")
 	T.Run(1.0);
 	BS_TRUE("tous prêts", T.Host.Session.GetLobby().AllReady());
 	BS_TRUE("B est hors ligne", T.B.Session.GetState() == EBSNetState::Offline);
-	BS_TRUE("B sait pourquoi", BSNetTestKit::HasNotice(T.B.Session.TakeNotices(), FBSNetNotice::EKind::Closed, TEXT("refused")));
+	BS_TRUE("B sait pourquoi", BSNetTestKit::HasNotice(T.B.Session.TakeNotices(), FBSNetNotice::EKind::Closed, TEXT("kicked")));
 	BS_EQ("départ vu par C", T.C.Session.GetLobby().Players.Num(), 3);
 	BS_TRUE("la partie part", T.Host.Session.Start(7));
 	BS_FALSE("en partie, personne n'est retiré ainsi", T.Host.Session.RemoveGuest(2));

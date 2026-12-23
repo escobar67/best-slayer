@@ -29,6 +29,8 @@
 
 namespace BSNetSubsystemImpl
 {
+	/** Secours (s) : temps laissé au menu pour dire pourquoi la partie s'arrête et ramener à l'accueil. */
+	constexpr double ReasonReadS = 6.0;
 	/** Mauvais réseau simulé : bornes des options de lancement. */
 	constexpr int32 LagMaxMs = 1000;
 	constexpr float LossMax = 0.5f;
@@ -45,11 +47,6 @@ namespace BSNetSubsystemImpl
 	FAutoConsoleCommandWithWorldAndArgs GNetCommand(TEXT("bs.Net"),
 		TEXT("Jeu en ligne : host [port] | join <adresse[:port]> | hero <id> | ready | unready | start | leave | status."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&NetCommand));
-
-	void Fill(FString& Text, const TCHAR* Name, const FString& Value)
-	{
-		Text.ReplaceInline(Name, *Value);
-	}
 }
 
 // --- Vie du sous-système -------------------------------------------------------------------------------------------------
@@ -69,15 +66,12 @@ void UBSNetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Réseau : -BSNetCut illisible, attendu T:D en secondes"));
 	}
+	MyName = BSNetFiles::ReadName();
 	StepHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UBSNetSubsystem::Step), 0.f);
 	PreHandle = FWorldDelegates::OnWorldPreActorTick.AddUObject(this, &UBSNetSubsystem::HandlePreTick);
 	PostHandle = FWorldDelegates::OnWorldPostActorTick.AddUObject(this, &UBSNetSubsystem::HandlePostTick);
 	CleanupHandle = FWorldDelegates::OnWorldCleanup.AddUObject(this, &UBSNetSubsystem::HandleWorldCleanup);
-	// Entrée « Coop en ligne » cachée tant que l'écran n'a pas ses corrections (DECISIONS N-31) : sans abonné, elle disparaît
-	if (FParse::Param(Line, TEXT("BSCoop")) || !bLaunchDone)
-	{
-		RequestHandle = UBSMenuSubsystem::OnOnlineRequest().AddUObject(this, &UBSNetSubsystem::HandleOnlineRequest);
-	}
+	RequestHandle = UBSMenuSubsystem::OnOnlineRequest().AddUObject(this, &UBSNetSubsystem::HandleOnlineRequest); // ouvre l'entrée « Coop en ligne »
 }
 
 void UBSNetSubsystem::Deinitialize()
@@ -375,6 +369,11 @@ bool UBSNetSubsystem::Step(float DeltaTime)
 	OpenDueArena();
 	LeaveOrphanArena();
 	if (bAfterMatch) { LeaveAtHub(); }
+	if (HomeAtS > 0.0 && FPlatformTime::Seconds() >= HomeAtS)
+	{
+		HomeAtS = 0.0;
+		bHomeDue = IsMatchWorld(PlayWorld());
+	}
 	if (bHomeDue) { GoHome(); }
 	if (bHomeAgain) { ShowHomeAgain(); }
 	KeepWorldRunning();
@@ -436,19 +435,23 @@ void UBSNetSubsystem::TakeNotices()
 		const bool bRefused = Notice.Kind == FBSNetNotice::EKind::Refused;
 		if (GuestSession.IsValid() && !Notice.Code.IsEmpty() && (bRefused || Notice.Kind == FBSNetNotice::EKind::Closed))
 		{
-			FBSMenuOnlineArg Mine;
-			Mine.Name = TEXT("guest");
-			Mine.Value = BSNetName::Clean(Notice.Guest);
-			FBSMenuOnlineArg Theirs;
-			Theirs.Name = TEXT("host");
-			Theirs.Value = BSNetName::Clean(Notice.Host);
-			const FString Key = BSNetPlay::TextKey(Notice.Code, bRefused);
-			Tell(GetTexts().Has(Key) ? Key : FString(TEXT("net.notice.refused")), {Mine, Theirs});
+			Tell(BSNetPlay::TextKey(Notice.Code, bRefused), ArgsOf(Notice)); // l'écran a une phrase pour un motif inconnu
 		}
 		if (Notice.Kind == FBSNetNotice::EKind::LaunchDropped) { Tell(TEXT("net.notice.launch_dropped")); } // lu dans le salon rouvert
 		UE_LOG(LogBestSlayer, Log, TEXT("Réseau : avis %d, joueur %d, « %s »"), static_cast<int32>(Notice.Kind), Notice.Slot, *Notice.Code);
 		if (UBSNetOverlayWidget* Shown = Overlay.Get()) { Shown->Say(Said, Notice.Slot); }
 	}
+}
+
+TArray<FBSMenuOnlineArg> UBSNetSubsystem::ArgsOf(const FBSNetNotice& Notice)
+{
+	FBSMenuOnlineArg Mine;
+	Mine.Name = TEXT("guest");
+	Mine.Value = BSNetName::Clean(Notice.Guest);
+	FBSMenuOnlineArg Theirs;
+	Theirs.Name = TEXT("host");
+	Theirs.Value = BSNetName::Clean(Notice.Host);
+	return {Mine, Theirs};
 }
 
 FString UBSNetSubsystem::NameOf(int32 Slot) const
@@ -479,11 +482,10 @@ FString UBSNetSubsystem::Phrase(const FBSNetNotice& Notice)
 	{
 		// L'hôte n'a pas à lire pourquoi un inconnu est refusé, ni l'adieu de son propre salon
 		if (!GuestSession.IsValid() || Notice.Code.IsEmpty()) { return FString(); }
-		const FString Key = BSNetPlay::TextKey(Notice.Code, Notice.Kind == EKind::Refused);
-		FString Text = GetTexts().Get(GetTexts().Has(Key) ? Key : FString(TEXT("net.notice.refused")));
-		BSNetSubsystemImpl::Fill(Text, TEXT("{guest}"), BSNetName::Clean(Notice.Guest));
-		BSNetSubsystemImpl::Fill(Text, TEXT("{host}"), BSNetName::Clean(Notice.Host));
-		return Text;
+		FBSMenuOnlineNotice Shown; // même phrase que dans les menus
+		Shown.Key = BSNetMenuView::NoticeKey(BSNetPlay::TextKey(Notice.Code, Notice.Kind == EKind::Refused));
+		Shown.Args = ArgsOf(Notice);
+		return BSMenuOnline::NoticeText(GetTexts(), Shown);
 	}
 	default: return FString();
 	}
@@ -693,6 +695,7 @@ void UBSNetSubsystem::HandleWorldCleanup(UWorld* World, bool bSessionEnded, bool
 	if (World && World == PlayWorld())
 	{
 		bPausedAlone = false;
+		HomeAtS = 0.0;
 		const bool bOurs = bTravels;
 		bTravels = false;
 		if (bMine) { bAfterMatch = !IsOnlineMatch(); }
@@ -824,6 +827,12 @@ void UBSNetSubsystem::GuestSessionOver(bool bPlayed)
 	bArenaDue = false;
 	// Partie finie à l'écran : son écran de fin mène à l'accueil. Sinon l'arène n'a plus de raison d'être
 	bHomeDue = !bPlayed && IsMatchWorld(PlayWorld());
+	if (bHomeDue && bViewSent && SentView.Stage == EBSMenuOnlineStage::Playing)
+	{
+		// En pleine partie, le menu dit pourquoi puis demande l'accueil ; s'il ne le fait pas, l'accueil s'ouvre quand même
+		bHomeDue = false;
+		HomeAtS = FPlatformTime::Seconds() + BSNetSubsystemImpl::ReasonReadS;
+	}
 }
 
 void UBSNetSubsystem::KeepTicket(const FBSNetTicket* Ticket)
@@ -921,7 +930,9 @@ void UBSNetSubsystem::HandleOnlineRequest(const FString& Id, const FString& Arg)
 	else if (Is(TEXT("start"))) { if (!(Arg == TEXT("0"))) { StartMatch(); } }
 	else if (Is(TEXT("name"))) // avant host ou join ; l'hôte peut aussi le changer dans son salon
 	{
-		MyName = BSNetName::Clean(Arg);
+		const FString Next = BSNetName::Clean(Arg);
+		if (!(Next == MyName)) { BSNetFiles::WriteName(Next); }
+		MyName = Next;
 		if (HostSession.IsValid()) { HostSession->SetName(MyName); }
 	}
 	else if (Is(TEXT("kick")) && HostSession.IsValid()) { HostSession->RemoveGuest(FCString::Atoi(*Arg)); }
@@ -938,10 +949,16 @@ void UBSNetSubsystem::PublishView()
 	UWorld* World = PlayWorld();
 	UBSMenuSubsystem* Menus = World ? World->GetSubsystem<UBSMenuSubsystem>() : nullptr;
 	if (!Menus) { return; }
+	// La vue d'abord : un retour de la liaison et une partie perdue ne se disent pas pareil
+	PublishSession(*Menus);
 	const double Left = GetReconnectSeconds();
 	const bool bLost = Left >= 0.0 && IsMatchWorld(World);
 	if (bLost || bReconnectShown) { Menus->SetReconnect(bLost, static_cast<float>(FMath::Max(Left, 0.0))); }
 	bReconnectShown = bLost;
+}
+
+void UBSNetSubsystem::PublishSession(UBSMenuSubsystem& Menus)
+{
 	if (bViewSent && GetState() == EBSNetState::Running && SentView.Stage == EBSMenuOnlineStage::Playing) { return; }
 	FBSNetMenuFacts Facts;
 	Facts.State = GetState();
@@ -961,12 +978,13 @@ void UBSNetSubsystem::PublishView()
 	}
 	else if (GuestSession.IsValid()) { Facts.PingMs = GetPingMs(); }
 	Facts.Address = JoinAddress;
+	Facts.Name = MyName;
 	Facts.Notice = Told;
 	const FBSMenuOnlineView View = BSNetMenuView::Build(Facts);
 	if (bViewSent && BSNetMenuView::Same(View, SentView)) { return; }
 	bViewSent = true;
 	SentView = View;
-	Menus->SetOnlineView(View);
+	Menus.SetOnlineView(View);
 }
 
 void UBSNetSubsystem::ShowHomeAgain()
@@ -1022,6 +1040,7 @@ void UBSNetSubsystem::ShowTeamSignal(const FBSNetSignal& Signal)
 	FBSNetShownSignal Fresh;
 	Fresh.Signal = Signal;
 	Fresh.AtS = FPlatformTime::Seconds();
+	Fresh.Id = ++SignalSerial;
 	Signals.Add(Fresh);
 }
 

@@ -126,12 +126,18 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-34. Pause d'une longue partie : une liste à parcourir.** Tant que tous les effets tiennent en clair, rien ne change ; sinon objets, augments, transformations et mutateurs deviennent des cases nommées, et l'effet entier de la case choisie s'écrit dessous (souris, molette, clavier, manette). Godot coupe la liste.
 - **D-35. La pause écrit les stats comme la fiche du héros** : mêmes libellés, mêmes valeurs, prises au même endroit. Les pourcentages de Godot (« +24 % ») disparaissent de la pause.
 - **D-36. Réaffectation des touches : une page de deux colonnes, sans défilement**, clavier et manette côte à côte. Avant un échange, l'écran dit ce que chaque action recevra (« Saut prendra E. Ultime prendra J. ») ; « Remplacer » au lieu d'« Échanger » quand une action y perd sa touche, et sa case passe au rouge. Tab ou Y rend sa touche d'origine à une seule case (absent de Godot).
-- **D-37. L'adresse publique de l'hôte reste masquée** jusqu'à ce qu'il la copie, puis se montre 2,5 s. Un hôte qui diffuse son écran ne la donne pas à tout le monde. Godot l'affiche en clair.
+- **D-37. L'adresse publique reste masquée** à la porte comme au salon, sauf si le joueur demande « Afficher ». La copier ou la coller ne la montre pas. Un joueur qui diffuse son écran ne la donne pas à tout le monde. Les adresses privées restent en clair. Godot affiche tout.
 - **D-38. Adresse à la manette : un pavé à l'écran** (chiffres, point, deux-points). Godot demandait un clavier.
 - **D-39. Quitter un salon à plusieurs, ou la partie pendant une coupure, demande confirmation.** Seul dans son salon, on part sans question.
 - **D-40. En ligne, seuls les modes joués à plusieurs sont proposés** : partie complète et tranche. Le même héros peut servir à plusieurs joueurs, comme dans Godot.
 - **D-41. Signal de coop : une cible près d'une autre ne cache jamais sa marque.** Les marques et leurs légendes s'empilent, puis se décalent. Un boss dont la tête sort de l'image garde sa marque au bord, sans pastille.
 - **D-42. Une case de touche peut rester vide** : Retour arrière au clavier, X à la manette. Elle passe au rouge si l'action en avait une au départ.
+- **D-43. Vider la touche d'attaque, de saut, de dash ou de déplacement demande confirmation**, sauf si une autre touche fait encore l'action. Les autres se vident d'un appui.
+- **D-44. En ligne, la pause ne suspend rien** et le dit. « Suspendre », « abandonner » et le hub disparaissent ; « Quitter la partie » et « Quitter le jeu » préviennent le réseau. L'hôte confirme, car son départ finit la partie de l'équipe.
+- **D-45. Fin de session en pleine partie** : la raison s'affiche 1,6 s, puis l'accueil s'ouvre sur la porte de la coop. Sur l'écran de fin, le bilan reste lisible et la raison attend à l'accueil.
+- **D-46. L'hôte peut retirer un joueur du salon**, après confirmation. L'adresse ne change pas : le joueur peut revenir. Pas de liste noire.
+- **D-47. Le nom en ligne est facultatif**, 24 caractères au plus. Sans nom : J1 à J4.
+- **D-48. Un ennemi montré par plusieurs joueurs garde une seule marque**, avec tous les noms, et un seul cadre dont les coins se partagent leurs couleurs. Rien ne se pose sur la barre de boss, une annonce ou le viseur ; les marques glissent de 15 px par image au plus.
 
 ### Partie, son et PvP
 
@@ -315,10 +321,12 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-28. Après la fin, « Hub » quitte la session**, comme dans Godot. Quitter l'accueil pour un tutoriel ou une partie reprise retire le « prêt ».
 - **N-29. Un boss qui tire ou pousse un héros agit aussi sur les invités**, contre le même décor que l'hôte.
 - **N-30. Les invités partis, un menu resté ouvert chez l'hôte refige sa partie.**
-- **N-31. L'entrée « Coop en ligne » reste cachée** jusqu'aux corrections de ses écrans (U34, U35, E42, E43). Le lien est prêt : `-BSCoop` au lancement l'affiche.
+- **N-31. L'entrée « Coop en ligne » est ouverte** depuis que ses écrans sont corrigés (U34, U35, E42, E43, PR 532). « Rejouer ensemble » ramène l'équipe au salon.
 - **N-32. Un joueur peut avoir un nom** (24 caractères au plus, « J2 » à défaut). Chaque poste le nettoie : ni retour à la ligne, ni caractère invisible ou qui retourne le texte.
 - **N-33. L'hôte peut retirer un invité du salon**, prêt ou non ; il lit « Refusé par l'hôte. ». Pas en pleine partie. Il peut revenir avec l'adresse : pas de liste noire.
 - **N-34. Un invité sent son coup au contact, pas après l'aller-retour.** Éclat, son, vibration et percée partent tout de suite ; le chiffre et le critique viennent de l'hôte, seul à compter les dégâts. Objets, échos et ultimes attendent l'hôte. La jauge d'ultime aussi : jamais de faux « prêt ».
 - **N-35. Les coups d'un boss sont redits, plus devinés.** L'hôte envoie chaque impact, coulée, charge et presse qu'il montre ; l'invité rejoue le même effet. La jauge de déséquilibre suit, dix fois par seconde au plus.
 - **N-36. L'hôte ne part jamais seul par accident.** Si tous les invités quittent pendant le chargement, le leur ou le sien, le salon rouvre et le dit. Pendant l'attente, le salon dit combien sont prêts ; tout geste au salon annule le départ demandé. S'il part jouer autre chose, il quitte la partie en ligne.
 - **N-37. À la fin de la partie, les alliés restent debout** dans le décor de l'écran de fin, chez l'hôte aussi.
+- **N-38. De retour après une coupure, un héros est intouchable un instant** : la même durée qu'après une relève (`arena_waves.json > respawn_invulnerability`).
+- **N-39. Le nom choisi est gardé d'un lancement à l'autre** (`Saved/Net/nom.txt`), sur ce PC seulement.

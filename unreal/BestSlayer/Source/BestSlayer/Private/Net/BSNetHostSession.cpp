@@ -201,7 +201,7 @@ bool FBSNetHostSession::RemoveGuest(int32 Slot)
 	{
 		return false;
 	}
-	Kick(Slot, TEXT("refused"));   // « Refusé par l'hôte. » : phrase déjà traduite
+	Kick(Slot, TEXT("kicked"));
 	BroadcastLobby();
 	return true;
 }

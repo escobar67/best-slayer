@@ -337,6 +337,12 @@ void FBSNetHeroDriver::Respawn(const FVector& FeetAt, float ProtectionS, float H
 	bStaggerPending = false;
 }
 
+void FBSNetHeroDriver::Shelter(float Seconds)
+{
+	if (FBSHeroBody* B = RosterBody()) { B->GrantIframes(FMath::CeilToInt(Seconds / BSNetDriverImpl::TickS)); }
+	else if (FBSHeroCombat* C = Combat()) { C->SurviveLethalHit(C->GetHealth(), Seconds); }
+}
+
 FBSNetInputFrame FBSNetHeroDriver::ReadInput(uint32 Tick)
 {
 	FBSNetInputFrame Frame = Input;
