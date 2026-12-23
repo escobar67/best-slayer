@@ -73,6 +73,9 @@ public:
 private:
 	FBSHeroInputFrame BotFrame();
 	void StepLocal();
+	/** Lit les commandes de cette image, pas de la précédente : passe après le contrôleur du moment. */
+	void FollowController();
+	TWeakObjectPtr<class AController> Followed;
 
 	/** Trames gardées en attente : 100 ms, au-delà le retard se rattrape. */
 	static constexpr int32 MaxQueued = 6;

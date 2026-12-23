@@ -100,8 +100,6 @@ BS_TEST(FBSHeroControlAssistTest, "BestSlayer.HeroControl.AideALaVisee")
 	BS_NEAR("collage borné", Pull.YawDeg, 14.0 / 60.0, 0.0001);
 	BS_NEAR("jamais au-delà de la cible", FBSHeroAimRules::Pull({0.05f, 0.f}, 1.f, 14.f, 1.f / 60.f).YawDeg, 0.05, 0.0001);
 	BS_NEAR("stick lâché : rien", FBSHeroAimRules::Pull({4.f, 0.f}, 0.f, 14.f, 1.f / 60.f).YawDeg, 0.0, 0.0001);
-	BS_NEAR("mêlée aimantée", FBSHeroAimRules::MeleeSnapYaw(Cam, 0.f, {ControlDir(7.f) * 3.0}, 10.f, 4.5f), 7.0, 0.01);
-	BS_NEAR("mêlée hors cône", FBSHeroAimRules::MeleeSnapYaw(Cam, 0.f, {ControlDir(15.f) * 3.0}, 10.f, 4.5f), 0.0, 0.01);
 	BS_PASS;
 }
 
@@ -124,10 +122,16 @@ BS_TEST(FBSHeroControlShoulderTest, "BestSlayer.HeroControl.EpauleDevantUnMur")
 	BS_NEAR("rentre d'un coup", FBSHeroCameraRules::ShoulderStep(1.1f, 0.2f, 6.f, 0.016f), 0.2, 0.0001);
 	const float Out = FBSHeroCameraRules::ShoulderStep(0.2f, 1.1f, 6.f, 0.016f);
 	BS_TRUE("ressort en douceur", Out > 0.2f && Out < 0.4f);
-	const FVector Kept = FBSHeroCameraRules::GuardLens(FVector::ZeroVector, FVector(-400.0, 0.0, 0.0), 100.f, 25.f);
-	BS_NEAR("objectif devant le mur", Kept.X, -75.0, 0.001);
-	BS_NEAR("secousse bornée au mur", FBSHeroCameraRules::LimitOffset(FVector2D(10.0, 0.0), 12.f, 8.f).X, 4.0, 0.001);
-	BS_NEAR("secousse libre loin du mur", FBSHeroCameraRules::LimitOffset(FVector2D(10.0, 0.0), 40.f, 8.f).X, 10.0, 0.001);
+	// Regard au plafond en mêlée : rien ne s'accumule, le premier geste vers le bas se voit
+	const float Stuck = FBSHeroCameraRules::UserPitch(40.f, -14.f, -60.f, 40.f);
+	BS_NEAR("tangage borné au plafond", Stuck, 40.0, 0.0001);
+	BS_NEAR("ailleurs, retiré exactement", FBSHeroCameraRules::UserPitch(-24.f, -14.f, -60.f, 40.f), -10.0, 0.0001);
+	// Retour après une mort : la somme rendue est exacte et ne dépend pas de ce que fait la souris
+	float Left = 30.f;
+	float Given = 0.f;
+	for (int32 I = 0; I < 120; ++I) { Given += FBSHeroCameraRules::TakeShare(Left, 7.f, 1.f / 60.f); }
+	BS_NEAR("tangage rendu en entier", Given, 30.0, 0.001);
+	BS_NEAR("plus rien à rendre après 2 s", Left, 0.0, 1e-9);
 	BS_PASS;
 }
 
@@ -172,6 +176,8 @@ BS_TEST(FBSHeroControlCastTest, "BestSlayer.HeroControl.PlanDUltime")
 	BS_NEAR("éjectée plus large", Cast.Tick(0.08f).X, 10.0, 0.05);
 	Cast.Tick(0.41f);
 	BS_FALSE("revenue", Cast.IsActive());
+	Cast.Release();
+	BS_FALSE("vague sans préparation : pas de recul", Cast.IsActive());
 	Cast.Begin(0.5f, Config);
 	for (int32 I = 0; I < 120; ++I) { Cast.Tick(1.f / 60.f); }
 	BS_FALSE("frappe jamais venue : libérée seule", Cast.IsActive());
@@ -257,6 +263,24 @@ BS_TEST(FBSHeroControlLeanTest, "BestSlayer.HeroControl.PencheDansLeMouvement")
 	const double Before = FMath::Abs(static_cast<float>(Lean.GetLeanDeg().X));
 	Lean.Tick(Pos + FVector(30.0, 0.0, 0.0), 90.f, false, false, 1.f / 60.f);
 	BS_TRUE("réapparition : aucune bascule", FMath::Abs(static_cast<float>(Lean.GetLeanDeg().X)) <= Before + 0.01);
+	// 144 i/s avec une cadence irrégulière : en pleine course, le corps reste posé (moins de 0,1° entre deux images)
+	FBSHeroLean Fast;
+	Fast.Load(Feedback);
+	Pos = FVector::ZeroVector;
+	float LastDeg = 0.f;
+	float Worst = 0.f;
+	float Moved = 1.f / 144.f;
+	for (int32 I = 0; I < 288; ++I)
+	{
+		const float Dt = I % 3 == 0 ? 1.f / 120.f : 1.f / 155.f;
+		Pos.X += 7.0 * static_cast<double>(Moved); // la position suit l'image d'avant
+		Moved = Dt;
+		Fast.Tick(Pos, 0.f, false, false, Dt);
+		const float Now = static_cast<float>(Fast.GetLeanDeg().X);
+		if (I > 144) { Worst = FMath::Max(Worst, FMath::Abs(Now - LastDeg)); }
+		LastDeg = Now;
+	}
+	BS_NEAR("pas de tremblement à haute cadence", Worst, 0.0, 0.1);
 	BS_PASS;
 }
 

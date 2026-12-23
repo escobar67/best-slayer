@@ -402,7 +402,8 @@ BS_TEST(FBSHeroSequenceCameraTest, "BestSlayer.HeroSequence.RemiseSansSaut")
 		FBSHeroEntrancePlayer P;
 		P.Setup(E, Feedback);
 		FBSHeroSequenceCamera Cam;
-		Cam.Setup(SeqShots(Hero));
+		// Même chargement que le composant : aucun héros sans plan
+		BS_EQ("quatre séquences filmées", Cam.Load(Json, Feedback), 4);
 		FBSHeroShotInput In = SeqInput();
 		P.Play(EBSHeroPhase::Arrival, false);
 		In.LockS = P.LockRemainingS();
@@ -459,6 +460,11 @@ BS_TEST(FBSHeroDeathCameraTest, "BestSlayer.HeroSequence.MortPuisRelance")
 	for (int32 I = 0; I < 120; ++I) { Cam.Tick(SeqDt, In, Wall); }
 	BS_TRUE("jamais dans le mur", (Cam.GetView().PosM - FVector(0.0, 0.0, 0.4)).Size() < 2.6);
 	BS_TRUE("jamais sous le sol", Cam.GetView().PosM.Z >= 0.29);
+	FBSHeroShotView Near = Cam.GetView();
+	Near.PosM.X += 0.7; // dash de 20 m/s à 30 i/s
+	BS_FALSE("un dash n'est pas une coupe", FBSHeroShotRules::IsCut(Cam.GetView(), Near));
+	Near.PosM.X += 3.0;
+	BS_TRUE("coupe franche signalée", FBSHeroShotRules::IsCut(Cam.GetView(), Near));
 	BS_PASS;
 }
 

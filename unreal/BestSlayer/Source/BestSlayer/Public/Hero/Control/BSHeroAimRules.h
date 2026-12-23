@@ -29,8 +29,6 @@ struct BESTSLAYER_API FBSHeroAimConfig
 	float TargetHeightM = 1.f;
 	float SlowFactor = 0.55f;
 	float PullDegS = 14.f;
-	float MeleeSnapDeg = 10.f;
-	float MeleeSnapRangeM = 4.5f;
 
 	/** Lit `hero_controller.json` aplati ; une clé absente est nommée dans OutErrors. */
 	void Load(const FBSFlatJson& Json, TArray<FString>& OutErrors);
@@ -69,6 +67,4 @@ struct BESTSLAYER_API FBSHeroAimRules
 	static FBSAimAngles ErrorTo(const FVector& CamPos, const FVector& CamDir, const FVector& Point);
 	/** Collage de cette image (degrés) : ramène Error vers 0 à PullDegS au plus × Stick, sans jamais la dépasser. */
 	static FBSAimAngles Pull(const FBSAimAngles& Error, float Stick, float PullDegS, float Dt);
-	/** Lacet de mêlée aimanté vers l'ennemi le plus proche de l'axe (cône et portée bornés) ; ne touche jamais la caméra. */
-	static float MeleeSnapYaw(const FVector& Origin, float AimYawDeg, const TArray<FVector>& Points, float ConeDeg, float MaxDist);
 };

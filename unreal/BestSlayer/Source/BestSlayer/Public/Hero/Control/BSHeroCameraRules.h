@@ -50,10 +50,10 @@ struct BESTSLAYER_API FBSHeroCameraRules
 	static bool NeedsScan(int32 Frame, int32 Every, const FVector& LastPos, const FVector& Pos, float MoveDist);
 	/** Tangage ajouté réellement possible sans que UserPitch + Add sorte de [MinDeg, MaxDeg]. */
 	static float PitchAssist(float UserPitchDeg, float AddDeg, float MinDeg, float MaxDeg);
-	/** Position de l'objectif gardée à Radius devant un obstacle touché à HitDist du pivot, sur l'axe Pivot → Lens. */
-	static FVector GuardLens(const FVector& Pivot, const FVector& Lens, float HitDist, float Radius);
-	/** Décalage d'écran raccourci pour garder Clearance devant un obstacle à Free dans sa direction. */
-	static FVector2D LimitOffset(const FVector2D& Offset, float Free, float Clearance);
+	/** Tangage voulu par le joueur, sans l'aide déjà ajoutée ; borné, sinon il s'accumule hors de l'écran au plafond. */
+	static float UserPitch(float ViewPitchDeg, float AddedDeg, float MinDeg, float MaxDeg);
+	/** Part de Remaining à rendre cette image (retour exponentiel K) ; la retire de Remaining, jusqu'à zéro exact. */
+	static float TakeShare(float& Remaining, float K, float Dt);
 };
 
 /** Recul de caméra en mêlée avec palier : recule vite, attend CrowdHoldS, revient lentement (pas de pompage). */

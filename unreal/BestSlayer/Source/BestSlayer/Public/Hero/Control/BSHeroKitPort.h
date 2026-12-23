@@ -31,10 +31,6 @@ public:
 	bool IsDashing() const;
 	/** Force des mouvements d'écran voulue par le joueur (0 à 1). */
 	float MotionScale() const;
-	/** Vrai si l'attaque de base est lancée de loin (Sévère) : pas d'aimant de mêlée. */
-	bool IsRanged() const { return Severe.IsValid(); }
-	/** Durée depuis la dernière attaque demandée (s), très grande sans volant. */
-	float SinceAttackS() const;
 	UBSSevereKitComponent* GetSevere() const { return Severe.Get(); }
 	UBSMatchHeroRig* GetRig() const { return Rig.Get(); }
 

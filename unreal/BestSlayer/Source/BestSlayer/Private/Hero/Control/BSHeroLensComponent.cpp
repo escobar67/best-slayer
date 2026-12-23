@@ -3,6 +3,7 @@
 #include "BestSlayer.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
 #include "Components/CapsuleComponent.h"
@@ -91,6 +92,11 @@ void UBSHeroLensComponent::BeginPlay()
 		GameValues.Dist = Game.DistanceM;
 		GameValues.AimUp = Game.PivotHeightM;
 		GameValues.AimSide = Game.ShoulderOffsetM;
+
+		const FName Id = Entrance.IsValid() ? Entrance->ResolveHeroId() : FName();
+		const bool bHero = !Id.IsNone() && BSFlatJsonLoader::LoadDataFile(FString::Printf(TEXT("heroes/%s.json"), *Id.ToString()), HeroJson, Errors);
+		const int32 Plans = bHero ? Sequence.Load(HeroJson, Feedback) : 0;
+		if (Plans < 4) { UE_LOG(LogBestSlayer, Error, TEXT("Plans du héros « %s » : %d séquences filmées sur 4"), *Id.ToString(), Plans); }
 	}
 	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Error, TEXT("Plans du héros : %s"), *Error); }
 }
@@ -156,6 +162,17 @@ int32 UBSHeroLensComponent::FindAlly(FVector& OutAtM, bool& bOutFound) const
 	return Count;
 }
 
+FBSHeroShotView UBSHeroLensComponent::GameView(const APlayerController& Player) const
+{
+	const UCameraComponent* Cam = Eye.Get();
+	const FQuat Turn = Cam->GetComponentQuat();
+	FBSHeroShotView Out;
+	Out.PosM = Cam->GetComponentLocation() * (1.0 / HeroLensCm);
+	Out.Rot = FBSPoseQuat(Turn.X, Turn.Y, Turn.Z, Turn.W);
+	Out.FovDeg = VerticalFov(Cam->FieldOfView, ScreenAspect(&Player));
+	return Out;
+}
+
 FBSHeroShotInput UBSHeroLensComponent::Read(const APlayerController& Player) const
 {
 	FBSHeroShotInput In;
@@ -171,10 +188,7 @@ FBSHeroShotInput UBSHeroLensComponent::Read(const APlayerController& Player) con
 	In.bActing = Show->IsActing();
 	In.ShakeScale = Show->GetKit().MotionScale();
 	FindAlly(In.AllyPosM, In.bHasAlly);
-	const FQuat Turn = Cam->GetComponentQuat();
-	In.GameView.PosM = Cam->GetComponentLocation() * (1.0 / HeroLensCm);
-	In.GameView.Rot = FBSPoseQuat(Turn.X, Turn.Y, Turn.Z, Turn.W);
-	In.GameView.FovDeg = VerticalFov(Cam->FieldOfView, ScreenAspect(&Player));
+	In.GameView = GameView(Player);
 	In.GameValues = GameValues;
 	In.GameValues.Fov = In.GameView.FovDeg;
 	return In;
@@ -251,13 +265,27 @@ void UBSHeroLensComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	APlayerController* Player = LocalPlayer();
-	const UBSHeroEntranceComponent* Show = Entrance.Get();
 	if (!bLoaded || !Player || !Eye.IsValid() || !Cast<ACharacter>(GetOwner()))
 	{
 		Asked = EBSHeroPhase::None; // héros d'un allié : ses séquences ne prennent pas cette image
 		return;
 	}
 	if (Arm.IsValid()) { KeepLensClear(DeltaTime); }
+	TickShot(DeltaTime, *Player);
+	if (MayTakeView(*Player))
+	{
+		// Coupe franche ou héros replacé ailleurs : sans ce signal, le flou de mouvement traîne une image entière
+		const FBSHeroShotView Now = Sequence.IsActive() ? Sequence.GetView() : GameView(*Player);
+		if (bShownBefore && FBSHeroShotRules::IsCut(LastShown, Now) && Player->PlayerCameraManager) { Player->PlayerCameraManager->SetGameCameraCutThisFrame(); }
+		LastShown = Now;
+	}
+	bShownBefore = MayTakeView(*Player);
+}
+
+void UBSHeroLensComponent::TickShot(float DeltaTime, APlayerController& Viewer)
+{
+	APlayerController* Player = &Viewer;
+	const UBSHeroEntranceComponent* Show = Entrance.Get();
 	if (!Show || (Asked == EBSHeroPhase::None && !Sequence.IsActive() && Sequence.GetGrade() <= 0.f))
 	{
 		return;

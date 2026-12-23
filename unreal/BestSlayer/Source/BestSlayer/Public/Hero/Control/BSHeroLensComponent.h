@@ -51,6 +51,9 @@ private:
 	APlayerController* LocalPlayer() const;
 	void HandlePhase(EBSHeroPhase Phase);
 	FBSHeroShotInput Read(const APlayerController& Player) const;
+	/** Image de la caméra de jeu, secousse comprise. */
+	FBSHeroShotView GameView(const APlayerController& Player) const;
+	void TickShot(float DeltaTime, APlayerController& Viewer);
 	/** Distance (m) au premier décor entre deux points (m) ; négative : rien. */
 	float TraceDecor(const FVector& FromM, const FVector& ToM) const;
 	/** La vue est la nôtre ou celle du héros : ni entrée de boss, ni écran de fin. */
@@ -62,6 +65,9 @@ private:
 	int32 FindAlly(FVector& OutAtM, bool& bOutFound) const;
 
 	FBSHeroSequenceCamera Sequence;
+	/** Dernière image montrée, pour reconnaître une coupe franche. */
+	FBSHeroShotView LastShown;
+	bool bShownBefore = false;
 	/** Termes de la caméra de jeu, repris par les plans qui ne disent pas tout. */
 	FBSHeroShotValues GameValues;
 	float ProbeRadiusM = 0.25f;

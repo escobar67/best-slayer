@@ -38,18 +38,25 @@ void FBSHeroLean::Tick(const FVector& PosM, float YawDeg, bool bDead, bool bAtta
 		bPrimed = true;
 		LastPos = Pos;
 		Velocity = Accel = FVector::ZeroVector;
+		WindowS = 0.f;
 	}
-	const FVector Now = (Pos - LastPos) / static_cast<double>(Dt);
-	const FVector Raw = (Now - Velocity) / static_cast<double>(Dt);
-	LastPos = Pos;
-	Velocity = Now;
-	Accel += (Raw - Accel) * static_cast<double>(1.f - FMath::Exp(-AccelSmooth * Dt));
+	WindowS += Dt;
+	if (WindowS >= MeasureS)
+	{
+		// Mesuré sur un pas de simulation au moins : à 144 i/s, un écart de cadence d'une image à l'autre ferait trembler le corps
+		const FVector Now = (Pos - LastPos) / static_cast<double>(WindowS);
+		const FVector Raw = (Now - Velocity) / static_cast<double>(WindowS);
+		LastPos = Pos;
+		Velocity = Now;
+		Accel += (Raw - Accel) * static_cast<double>(1.f - FMath::Exp(-AccelSmooth * WindowS));
+		WindowS = 0.f;
+	}
 
 	const double C = static_cast<double>(FMath::Cos(FMath::DegreesToRadians(YawDeg)));
 	const double S = static_cast<double>(FMath::Sin(FMath::DegreesToRadians(YawDeg)));
 	const FVector2D Local(Accel.X * C + Accel.Y * S, Accel.Y * C - Accel.X * S);
 	const float Share = bDead ? 0.f : (bAttacking ? AttackMult : 1.f);
-	const FVector2D Want = TargetDeg(Local, static_cast<float>(Now.Size())) * static_cast<double>(Share);
+	const FVector2D Want = TargetDeg(Local, static_cast<float>(Velocity.Size())) * static_cast<double>(Share);
 	const float W = 1.f - FMath::Exp(-Spring * Dt);
 	PitchDeg = FMath::Lerp(PitchDeg, static_cast<float>(Want.X), W);
 	RollDeg = FMath::Lerp(RollDeg, static_cast<float>(Want.Y), W);

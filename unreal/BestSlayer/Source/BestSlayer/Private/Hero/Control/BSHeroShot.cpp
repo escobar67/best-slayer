@@ -187,6 +187,12 @@ FBSHeroShotView FBSHeroShotRules::Blend(const FBSHeroShotView& A, const FBSHeroS
 	return Out;
 }
 
+bool FBSHeroShotRules::IsCut(const FBSHeroShotView& Before, const FBSHeroShotView& Now)
+{
+	constexpr double JumpM = 2.0;
+	return (Now.PosM - Before.PosM).SizeSquared() > JumpM * JumpM;
+}
+
 float FBSHeroShotRules::AllyClearYaw(const FVector& CamDir, const FVector& AllyDir, float ClearDeg, float Prefer)
 {
 	const FVector Cam(CamDir.X, CamDir.Y, 0.0);
@@ -246,6 +252,14 @@ FVector2D FBSHeroShotRules::ShakeOffset(const TArray<FBSHeroShotShake>& Events, 
 		Y += (FMath::Sin(Dt * 59.f + 1.3f) * 0.7f + FMath::Sin(Dt * 37.f) * 0.3f) * A;
 	}
 	return FVector2D(X, Y);
+}
+
+int32 FBSHeroSequenceCamera::Load(const FBSFlatJson& Hero, const FBSFlatJson& Feedback)
+{
+	Config.Load(Hero, Feedback);
+	int32 Ready = 0;
+	for (const FBSHeroShotPlan& One : Config.Solo) { Ready += One.IsValid() ? 1 : 0; }
+	return Ready;
 }
 
 bool FBSHeroSequenceCamera::Begin(EBSHeroPhase InPhase, EBSHeroShotMode Mode, bool bCoop, const FBSHeroShotInput& In, FBSHeroShotTrace Trace)

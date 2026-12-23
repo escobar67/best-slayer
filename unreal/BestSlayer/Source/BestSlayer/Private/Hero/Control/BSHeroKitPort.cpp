@@ -77,12 +77,6 @@ float FBSHeroKitPort::MotionScale() const
 	return FMath::Clamp(Out, 0.f, 1.f);
 }
 
-float FBSHeroKitPort::SinceAttackS() const
-{
-	const UBSMatchHeroRig* R = Rig.Get();
-	return R ? R->SinceAttack() : 1000.f;
-}
-
 void FBSHeroKitPort::Apply(const FBSHeroInputFrame& Frame) const
 {
 	const FVector Wish = Frame.WorldMove();

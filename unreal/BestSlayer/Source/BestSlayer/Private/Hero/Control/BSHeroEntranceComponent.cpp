@@ -1,7 +1,6 @@
 #include "Hero/Control/BSHeroEntranceComponent.h"
 
 #include "Animation/AnimSequence.h"
-#include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -58,9 +57,7 @@ void UBSHeroEntranceComponent::BeginPlay()
 	Super::BeginPlay();
 	AActor* Hero = GetOwner();
 	Kit.Bind(Hero);
-	if (HeroId.IsNone() && Kit.GetRig()) { HeroId = Kit.GetRig()->HeroId; }
-	const UBSModelPresenter* Model = Hero ? Hero->FindComponentByClass<UBSModelPresenter>() : nullptr;
-	if (HeroId.IsNone() && Model) { HeroId = Model->ModelId; }
+	ResolveHeroId();
 
 	FBSFlatJson HeroJson;
 	FBSFlatJson Feedback;
@@ -76,6 +73,23 @@ void UBSHeroEntranceComponent::BeginPlay()
 	Lean.Load(Feedback);
 	if (Config.Load(HeroJson)) { Show.Setup(Config, Feedback); }
 	SeatAnimation(HeroJson);
+}
+
+FName UBSHeroEntranceComponent::ResolveHeroId()
+{
+	const AActor* Hero = GetOwner();
+	const UBSMatchHeroRig* Rig = Hero ? Hero->FindComponentByClass<UBSMatchHeroRig>() : nullptr;
+	if (HeroId.IsNone() && Rig) { HeroId = Rig->HeroId; }
+	const UBSModelPresenter* Model = Hero ? Hero->FindComponentByClass<UBSModelPresenter>() : nullptr;
+	if (HeroId.IsNone() && Model) { HeroId = Model->ModelId; }
+	return HeroId;
+}
+
+void UBSHeroEntranceComponent::SyncLife()
+{
+	if (!Kit.IsBound() || !Kit.IsReady()) { return; }
+	WatchLife();
+	PushPose(0.f);
 }
 
 void UBSHeroEntranceComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -164,7 +178,7 @@ bool UBSHeroEntranceComponent::BeginEntrance()
 	bSkipAsked = false;
 	LockClock = 0.f;
 	SetLocked(Show.IsLocked());
-	UBSAudioSubsystem::Cue(this, TEXT("hero.arrival"), GetOwner()->GetActorLocation(), HeroId.ToString());
+	// Le son `hero.arrival` est joué par la partie (BSMatchDirector) : un seul émetteur
 	return true;
 }
 

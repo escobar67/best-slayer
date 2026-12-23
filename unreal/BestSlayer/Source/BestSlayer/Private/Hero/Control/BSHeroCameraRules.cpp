@@ -74,19 +74,16 @@ float FBSHeroCameraRules::PitchAssist(float UserPitchDeg, float AddDeg, float Mi
 	return FMath::Clamp(UserPitchDeg + AddDeg, MinDeg, MaxDeg) - UserPitchDeg;
 }
 
-FVector FBSHeroCameraRules::GuardLens(const FVector& Pivot, const FVector& Lens, float HitDist, float Radius)
+float FBSHeroCameraRules::UserPitch(float ViewPitchDeg, float AddedDeg, float MinDeg, float MaxDeg)
 {
-	return Pivot + (Lens - Pivot).GetSafeNormal() * static_cast<double>(FMath::Max(HitDist - Radius, 0.f));
+	return FMath::Clamp(ViewPitchDeg - AddedDeg, MinDeg, MaxDeg);
 }
 
-FVector2D FBSHeroCameraRules::LimitOffset(const FVector2D& Offset, float Free, float Clearance)
+float FBSHeroCameraRules::TakeShare(float& Remaining, float K, float Dt)
 {
-	const float Length = static_cast<float>(Offset.Size());
-	if (Length <= 0.0001f || Free >= Length + Clearance)
-	{
-		return Offset;
-	}
-	return Offset * static_cast<double>(FMath::Max(Free - Clearance, 0.f) / Length);
+	const float Share = FMath::Abs(Remaining) < 0.01f ? Remaining : Remaining * (1.f - FMath::Exp(-K * Dt));
+	Remaining -= Share;
+	return Share;
 }
 
 void FBSHeroCrowdPull::Step(float Target, const FBSHeroCameraConfig& Config, float Dt)
@@ -133,6 +130,7 @@ void FBSHeroCastCamera::Begin(float InWindupS, const FBSHeroCastConfig& InConfig
 
 void FBSHeroCastCamera::Release()
 {
+	if (Phase != EPhase::In) { return; } // vague sans préparation, ou deuxième vague : pas de nouveau recul
 	From = Current();
 	Time = 0.f;
 	Phase = EPhase::Out;

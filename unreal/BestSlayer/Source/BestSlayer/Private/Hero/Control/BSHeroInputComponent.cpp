@@ -20,6 +20,7 @@ void UBSHeroInputComponent::BeginPlay()
 {
 	Super::BeginPlay();
 	Kit.Bind(GetOwner());
+	FollowController();
 	// Commandes posées avant que le kit joue son image
 	TArray<UActorComponent*> Others;
 	GetOwner()->GetComponents(Others);
@@ -27,6 +28,19 @@ void UBSHeroInputComponent::BeginPlay()
 	{
 		if (Other != this && Kit.IsKit(Other)) { Other->AddTickPrerequisiteComponent(this); }
 	}
+}
+
+void UBSHeroInputComponent::FollowController()
+{
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	AController* Current = Pawn ? Pawn->GetController() : nullptr;
+	if (Current == Followed.Get())
+	{
+		return;
+	}
+	if (AController* Old = Followed.Get()) { RemoveTickPrerequisiteActor(Old); }
+	if (Current) { AddTickPrerequisiteActor(Current); }
+	Followed = Current;
 }
 
 void UBSHeroInputComponent::UseBot(int32 Slot)
@@ -94,6 +108,7 @@ void UBSHeroInputComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	{
 		return;
 	}
+	FollowController();
 	Clock += DeltaTime;
 	int32 Steps = FMath::FloorToInt(Clock / HeroInputStepS);
 	Clock -= static_cast<float>(Steps) * HeroInputStepS;

@@ -78,6 +78,11 @@ public:
 	FBSOnHeroStageFx OnFx;
 	FBSOnHeroLock OnLock;
 
+	/** Fiche du héros (`heroes/<id>.json`), cherchée sur le volant puis sur le modèle ; sert aussi avant BeginPlay. */
+	FName ResolveHeroId();
+	/** À appeler juste après avoir relevé ou replacé le héros : sa mise en scène part dans la même image. */
+	void SyncLife();
+
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;

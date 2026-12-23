@@ -34,8 +34,6 @@ void FBSHeroAimConfig::Load(const FBSFlatJson& Json, TArray<FString>& OutErrors)
 	TargetHeightM = R.Num(TEXT("aim.assist.target_height"));
 	SlowFactor = R.Num(TEXT("aim.assist.slow_factor"));
 	PullDegS = R.Num(TEXT("aim.assist.pull_deg_s"));
-	MeleeSnapDeg = R.Num(TEXT("aim.assist.melee_snap_deg"));
-	MeleeSnapRangeM = R.Num(TEXT("aim.assist.melee_snap_range_m"));
 }
 
 FBSAimAngles FBSHeroAimRules::AimFrom(const FVector& Origin, const FVector& Point, const FVector& Fallback, float MinDist)
@@ -150,27 +148,4 @@ FBSAimAngles FBSHeroAimRules::Pull(const FBSAimAngles& Error, float Stick, float
 	Out.YawDeg = Error.YawDeg * Share;
 	Out.PitchDeg = Error.PitchDeg * Share;
 	return Out;
-}
-
-float FBSHeroAimRules::MeleeSnapYaw(const FVector& Origin, float AimYawDeg, const TArray<FVector>& Points, float ConeDeg, float MaxDist)
-{
-	float Best = AimYawDeg;
-	float BestOff = ConeDeg;
-	for (const FVector& P : Points)
-	{
-		const FVector To = P - Origin;
-		const float Dist = AimFlatSize(To);
-		if (Dist < 0.001f || Dist > MaxDist)
-		{
-			continue;
-		}
-		const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(To.Y), static_cast<float>(To.X)));
-		const float Off = FMath::UnwindDegrees(Yaw - AimYawDeg);
-		if (FMath::Abs(Off) <= BestOff)
-		{
-			BestOff = FMath::Abs(Off);
-			Best = AimYawDeg + Off;
-		}
-	}
-	return Best;
 }

@@ -22,8 +22,6 @@
 namespace
 {
 	constexpr double HeroViewCm = 100.0;
-	/** Après une demande d'attaque, l'aimant de mêlée reste prêt le temps que le coup parte (tampon d'entrée compris). */
-	constexpr float HeroStrikeWindowS = 0.25f;
 	/** Un ennemi se vise jusqu'à cette distance à plat (cm) ; un mur, seulement au-delà de min_point_m. */
 	constexpr float HeroFoeNearestCm = 50.f;
 	/** Retour du regard et du bras après une mort. */
@@ -130,7 +128,7 @@ bool UBSHeroViewComponent::Lens(FVector& OutAt, FVector& OutAxis) const
 	return true;
 }
 
-bool UBSHeroViewComponent::SolveScreenAim(float& OutYawDeg, float& OutPitchDeg) const
+bool UBSHeroViewComponent::SolveAim(float& OutYawDeg, float& OutPitchDeg) const
 {
 	FVector At;
 	FVector Axis;
@@ -172,22 +170,6 @@ bool UBSHeroViewComponent::SolveScreenAim(float& OutYawDeg, float& OutPitchDeg) 
 	const FBSAimAngles Aim = FBSHeroAimRules::AimFrom(Chest, Point, Axis, NearestCm);
 	OutYawDeg = Aim.YawDeg;
 	OutPitchDeg = Aim.PitchDeg;
-	return true;
-}
-
-bool UBSHeroViewComponent::SolveAim(float& OutYawDeg, float& OutPitchDeg) const
-{
-	if (!SolveScreenAim(OutYawDeg, OutPitchDeg))
-	{
-		return false;
-	}
-	const bool bStriking = Kit.IsAttacking() || Kit.SinceAttackS() < HeroStrikeWindowS;
-	if (bAimAssist && AimConfig.bAssist && AimConfig.MeleeSnapDeg > 0.f && bStriking && !Kit.IsRanged())
-	{
-		const double Range = static_cast<double>(AimConfig.MeleeSnapRangeM) * HeroViewCm;
-		OutYawDeg = FBSHeroAimRules::MeleeSnapYaw(GetOwner()->GetActorLocation(), OutYawDeg, Foes(Range * 2.0, 0.0, true),
-			AimConfig.MeleeSnapDeg, static_cast<float>(Range));
-	}
 	return true;
 }
 
@@ -292,7 +274,7 @@ void UBSHeroViewComponent::TickCrowd(float Dt, USpringArmComponent& Boom, APlaye
 	// La plongée s'ajoute au regard du joueur et s'en retire exactement : il garde son tangage
 	const FBSPresentationData& P = FBSPresentationData::Get();
 	FRotator Look = Player.GetControlRotation();
-	const float User = static_cast<float>(FRotator::NormalizeAxis(Look.Pitch)) - PitchAddDeg;
+	const float User = FBSHeroCameraRules::UserPitch(static_cast<float>(FRotator::NormalizeAxis(Look.Pitch)), PitchAddDeg, P.PitchMinDeg, P.PitchMaxDeg);
 	PitchAddDeg = FBSHeroCameraRules::PitchAssist(User, -CameraConfig.CrowdExtraPitchDeg * Crowd.Weight, P.PitchMinDeg, P.PitchMaxDeg);
 	const float Total = User + PitchAddDeg;
 	if (!FMath::IsNearlyEqual(Total, static_cast<float>(FRotator::NormalizeAxis(Look.Pitch)), 0.0005f))
@@ -314,6 +296,7 @@ void UBSHeroViewComponent::TickRevival(float Dt, USpringArmComponent& Boom, APla
 	{
 		// Le volant raccourcit son bras d'un coup : l'écart est gardé puis rendu en douceur
 		ReturnS = HeroReturnS;
+		PitchLeftDeg = KeptPitchDeg - (Pitch - PitchAddDeg);
 	}
 	bWasDead = bDead;
 	const float Drop = LastArmCm - Boom.TargetArmLength;
@@ -323,8 +306,13 @@ void UBSHeroViewComponent::TickRevival(float Dt, USpringArmComponent& Boom, APla
 		ReturnS -= Dt;
 		// Vu au saut lui-même : le volant ne raccourcit parfois qu'une image après la réapparition
 		if (Drop > HeroArmJumpCm) { ArmCarryCm += Drop; }
+	}
+	if (bDead) { PitchLeftDeg = 0.f; }
+	if (PitchLeftDeg != 0.f)
+	{
+		// Un reste à rendre, pas une cible : la souris du joueur s'y ajoute sans être combattue
 		FRotator Look = Player.GetControlRotation();
-		Look.Pitch = FMath::FInterpTo(Pitch, KeptPitchDeg + PitchAddDeg, Dt, HeroReturnK);
+		Look.Pitch += static_cast<double>(FBSHeroCameraRules::TakeShare(PitchLeftDeg, HeroReturnK, Dt));
 		Player.SetControlRotation(Look);
 	}
 	ArmCarryCm = FMath::FInterpTo(ArmCarryCm, 0.f, Dt, HeroReturnK);

@@ -28,18 +28,16 @@ class BESTSLAYER_API UBSHeroViewComponent : public UActorComponent
 public:
 	UBSHeroViewComponent();
 
-	/** Option « Aide à la visée » : collage du stick et aimant de mêlée. */
+	/** Option « Aide à la visée » : collage du stick (l'aimant de mêlée est `bMeleeAimAssist` dans chaque kit). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Regard") bool bAimAssist = true;
 	/** Recul de caméra au milieu des ennemis (option de lisibilité). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Regard") bool bCrowdPull = true;
 
 	/**
 	 * Visée (degrés) depuis la poitrine du héros vers ce que désigne le centre de l'écran : corrige la parallaxe de la
-	 * caméra à l'épaule. En mêlée, la frappe s'aimante de quelques degrés vers un ennemi tout proche. Faux sans caméra.
+	 * caméra à l'épaule. L'aimant de mêlée reste celui des kits (`bMeleeAimAssist`), réservé à la frappe. Faux sans caméra.
 	 */
 	bool SolveAim(float& OutYawDeg, float& OutPitchDeg) const;
-	/** Visée sans l'aimant de mêlée (compétence, viseur). */
-	bool SolveScreenAim(float& OutYawDeg, float& OutPitchDeg) const;
 	/** Rotation demandée au stick (degrés de cette image) : freinée sur une cible et collée à elle. Stick : 0 à 1. */
 	void AssistStick(float& YawDeg, float& PitchDeg, float Stick, float Dt) const;
 
@@ -85,6 +83,8 @@ private:
 	/** Réapparition : le regard d'avant la mort et la longueur du bras reviennent sans saut. */
 	bool bWasDead = false;
 	float KeptPitchDeg = 0.f;
+	/** Tangage encore à rendre au joueur. */
+	float PitchLeftDeg = 0.f;
 	float ReturnS = 0.f;
 	float LastArmCm = 0.f;
 	float ArmCarryCm = 0.f;

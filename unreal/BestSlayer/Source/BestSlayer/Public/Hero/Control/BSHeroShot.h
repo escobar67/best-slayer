@@ -99,6 +99,8 @@ struct BESTSLAYER_API FBSHeroShotRules
 	static FVector AimPoint(const FVector& Anchor, float RefYawDeg, const FBSHeroShotValues& Values, const FVector& Follow);
 	static FVector Orbit(const FVector& Aim, float RefYawDeg, float YawDeg, float ElevDeg, float Dist);
 	static FBSPoseQuat Look(const FVector& From, const FVector& To, float RollDeg);
+	/** Saut d'image entre deux vues qui se suivent : plus que ce qu'un dash ou un coup de souris peut faire. */
+	static bool IsCut(const FBSHeroShotView& Before, const FBSHeroShotView& Now);
 	static FBSHeroShotView Blend(const FBSHeroShotView& A, const FBSHeroShotView& B, float W);
 	/** Lacet (degrés, sens des plans) qui écarte la caméra d'un allié placé entre elle et le corps ; 0 si l'angle suffit. */
 	static float AllyClearYaw(const FVector& CamDir, const FVector& AllyDir, float ClearDeg, float Prefer);
@@ -141,6 +143,8 @@ class BESTSLAYER_API FBSHeroSequenceCamera
 {
 public:
 	void Setup(const FBSHeroShotConfig& InConfig) { Config = InConfig; }
+	/** Lit les plans du héros et s'en sert ; rend le nombre de séquences qui ont un plan (4 attendues). */
+	int32 Load(const FBSFlatJson& Hero, const FBSFlatJson& Feedback);
 	/** Séquence commencée. Faux : pas de plan (la caméra de jeu garde ou reprend l'image). */
 	bool Begin(EBSHeroPhase InPhase, EBSHeroShotMode Mode, bool bCoop, const FBSHeroShotInput& In, FBSHeroShotTrace Trace);
 	/** Héros relevé ou réapparu sans séquence : simple retour. */

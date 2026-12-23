@@ -31,6 +31,9 @@ private:
 	float MaxPitchDeg = 12.f, MaxRollDeg = 10.f, RollMult = 1.f, Spring = 10.f, AttackMult = 0.4f;
 
 	bool bPrimed = false;
+	/** Durée (s) sur laquelle vitesse et accélération se mesurent : un pas de simulation. */
+	static constexpr float MeasureS = 0.016f;
+	float WindowS = 0.f;
 	FVector LastPos = FVector::ZeroVector;
 	FVector Velocity = FVector::ZeroVector;
 	FVector Accel = FVector::ZeroVector;
