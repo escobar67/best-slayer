@@ -97,6 +97,11 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Reprise d'une partie, `7b118dec` (PR 525) | **6,5** | E33 tenu, ni doublon ni triche trouvés ; E40, U32 à reprendre |
 | Sauvegarde, `7b118dec` | **7** | E32, E34, E35 tenus ; maximum sans Unreal |
 | Réglages et commandes, `7b118dec` | **6,5** | C43 à C45, U12, U28 à U31 tenus ; C47 à reprendre |
+| Effets de combat et des héros, `7e50dad6` (PR 526) | **6** | V29, V37, V38 tenus ; V04, C07 partiels |
+| Zones de danger, `7e50dad6` | **6** | V36 tenu ; V30 partiel |
+| Effets des boss, `7e50dad6` | **5** | V33, V39 tenus ; V40 bloque la fusion |
+| Effets d'objets, `7e50dad6` | **5,5** | V35 tenu ; V19, V22 partiels |
+| Faille de partie, `7e50dad6` | **6,5** | vraie déchirure violette ; V41 à reprendre |
 
 **Tour 8, 2026-12-23** (`unreal-aaa-2026-12-23-tour8/`) :
 
@@ -165,7 +170,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 
 | N° | Défaut | Fil propriétaire | Certitude | Vérifié | État |
 |---|---|---|---|---|---|
-| [B03](unreal-aaa-2026-12-22/4-boss.md) (= V09) | Les zones au sol restent des cercles plats | Effets | certain | oui | partiel : disque et anneau encore lisibles (V30) (5a08bca6) |
+| [B03](unreal-aaa-2026-12-22/4-boss.md) (= V09) | Les zones au sol restent des cercles plats | Effets | certain | oui | partiel : disque plein et anneau encore lisibles (V30) (7e50dad6) |
 | [U15](unreal-aaa-2026-12-22/8-interface.md) | La manette change de sens entre le hub et la partie | Hub et forge | certain | oui | ouvert |
 | [R01](unreal-aaa-2026-12-22/1-rendu.md) | Ciel bleu saturé et vide | Fonderie | certain |  | ouvert |
 | [R02](unreal-aaa-2026-12-22/1-rendu.md) | Air immobile | Fonderie | certain |  | ouvert |
@@ -180,7 +185,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R05](unreal-aaa-2026-12-22/1-rendu.md) | Matériau par défaut à la première attaque du boss | Fonderie | certain |  | ouvert |
 | [R18](unreal-aaa-2026-12-22/1-rendu.md) | Lueurs de rôle absentes | Modèles | certain |  | modèle prêt, attend E20 (d8d5c918) |
 | [S08](unreal-aaa-2026-12-22/7-sons.md) | La musique ne monte jamais en intensité | Son | certain |  | ouvert, relu (886bfaeb) |
-| [V19](unreal-aaa-2026-12-22/6-effets.md) | Objets indiscernables | Effets | certain |  | partiel : cœurs encore blancs (5a08bca6) |
+| [V19](unreal-aaa-2026-12-22/6-effets.md) | Objets indiscernables | Effets | certain |  | partiel : quatre effets d'objets presque blancs (7e50dad6) |
+| [V40](unreal-aaa-2026-12-23-tour9/2-effets.md) | Onde de choc des boss trouée : le joueur voit des passages qui n'existent pas | Effets | certain |  | ouvert |
 | [B09](unreal-aaa-2026-12-22/4-boss.md) (= V18) | Boss recouvert d'un aplat orange pendant ses préparations | Intégration | certain |  | à revoir en jeu |
 | [B20](unreal-aaa-2026-12-22/4-boss.md) | Fin de victoire mal cadrée | Intégration | certain |  | à revoir en jeu |
 | [C10](unreal-aaa-2026-12-22/2-combat.md) (= B08) | Tête du boss hors cadre ou cachée par sa barre de vie au corps à corps | Intégration | certain |  | à revoir en jeu |
@@ -251,8 +257,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 
 | N° | Défaut | Fil propriétaire | Certitude | Vérifié | État |
 |---|---|---|---|---|---|
-| [C07](unreal-aaa-2026-12-22/2-combat.md) | Corps rigide à la ruée, au saut et à l'atterrissage | Effets | certain |  | partiel : manquent le saut, le piqué et l'ultime (5a08bca6) |
-| [E19](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Autel, Marchand, convoi, Faille Instable et coffres faits de cubes, cônes et sphères | Effets | certain |  | partiel : épave du convoi modélisée ; coffre, autel, Marchand et Faille à créer (d3d761cc) |
+| [C07](unreal-aaa-2026-12-22/2-combat.md) | Corps rigide à la ruée, au saut et à l'atterrissage | Effets | certain |  | partiel : Sévère n'a que l'élan, écrasement de l'ultime de Demain-9 non vu (7e50dad6) |
+| [E19](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Autel, Marchand, convoi, Faille Instable et coffres faits de cubes, cônes et sphères | Effets | certain |  | partiel : épave et Faille faites ; coffre, autel et Marchand à modéliser (7e50dad6) |
 | [E31](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Statistiques déjà acquises sous Unreal perdues | Sauvegarde et réglages | certain |  | clos par décision S-28 : anciennes statistiques de test non importées (7b118dec) |
 | [E39](unreal-aaa-2026-12-23-tour9/1-reprise.md) | Plantage après une reprise : la partie est perdue | Sauvegarde et réglages | certain |  | accepté : même règle que Godot, une copie de vague permettrait de rejouer un échec en tuant le jeu (7b118dec) |
 | [E40](unreal-aaa-2026-12-23-tour9/1-reprise.md) | Suspendre fait perdre l'étal et la Faille sans prévenir | Sauvegarde et réglages | certain |  | ouvert |
@@ -269,15 +275,13 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U18](unreal-aaa-2026-12-22/8-interface.md) | Matières unies | Hub et forge | certain |  | ouvert |
 | [U23](unreal-aaa-2026-12-23-tour5/3-interface.md) | Des objets différents partagent le même emblème, dont tous les Uniques | Interface | certain |  | ouvert, attend des images peintes (be1c2425) |
 | [U32](unreal-aaa-2026-12-23-tour9/1-reprise.md) | « Suspendre et quitter » ne dit pas que la partie est gardée | Sauvegarde et réglages | certain |  | ouvert |
-| [V04](unreal-aaa-2026-12-22/6-effets.md) | Brèche : grands croissants blancs lisses en anneaux concentriques | Effets | certain |  | partiel : croissants encore blancs (5a08bca6) |
-| [V15](unreal-aaa-2026-12-22/6-effets.md) (= E08) | Orbe : boule verte unie et lumière qui inonde le sol | Effets | certain |  | partiel : orbe petite de loin (5a08bca6) |
-| [V22](unreal-aaa-2026-12-22/6-effets.md) | Mort de groupe : écran orange | Effets | certain |  | partiel : blancs encore trop vifs (5a08bca6) |
+| [V04](unreal-aaa-2026-12-22/6-effets.md) | Brèche : grands croissants blancs lisses en anneaux concentriques | Effets | certain |  | partiel : garde et ligne bonnes ; quatre coups de Brèche encore en feuilles crème lisses (7e50dad6) |
+| [V15](unreal-aaa-2026-12-22/6-effets.md) (= E08) | Orbe : boule verte unie et lumière qui inonde le sol | Effets | certain |  | partiel : orbe lisible de loin, taille figée entre 13 et 7 m (V42) (7e50dad6) |
+| [V22](unreal-aaa-2026-12-22/6-effets.md) | Mort de groupe : écran orange | Effets | certain |  | partiel : objet_foule ressemble à des têtards (7e50dad6) |
 | [V28](unreal-aaa-2026-12-23-tour7/5-effets.md) | Un coup paré montre aussi une blessure | Effets | certain |  | partiel : deux fuites (V37) (5a08bca6) |
-| [V30](unreal-aaa-2026-12-23-tour7/5-effets.md) | Zones de danger aux contours encore circulaires | Effets | certain |  | partiel : disque et anneau encore lisibles (5a08bca6) |
-| [V33](unreal-aaa-2026-12-23-tour7/5-effets.md) | Chaîne, crochet et aimant trop maigres | Effets | probable |  | partiel : crochet et masse encore gris (5a08bca6) |
-| [V35](unreal-aaa-2026-12-23-tour7/5-effets.md) | Objets et Fantassin du même turquoise | Effets | certain |  | partiel : entaille turquoise sur l'ennemi touché par un objet (5a08bca6) |
-| [V36](unreal-aaa-2026-12-23-tour8/2-effets.md) | Flaque de la Mère-Crachat qui blesse là où le sol paraît propre | Effets | certain |  | ouvert |
-| [V37](unreal-aaa-2026-12-23-tour8/2-effets.md) | Coup paré : flamme de Sévère, et un seul Tank retenu par image | Effets | certain |  | ouvert |
+| [V30](unreal-aaa-2026-12-23-tour7/5-effets.md) | Zones de danger aux contours encore circulaires | Effets | certain |  | partiel : disque plein et anneau encore lisibles depuis la caméra (7e50dad6) |
+| [V41](unreal-aaa-2026-12-23-tour9/2-effets.md) | Faille du tutoriel : la déchirure rapetisse, pas ses pierres ni son rayon | Effets | certain |  | ouvert |
+| [V42](unreal-aaa-2026-12-23-tour9/2-effets.md) | Orbe ennemie qui garde la même taille à l'écran de 13 à 7 m | Effets | certain |  | ouvert |
 | [E09](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Corps en aplat uni et ennemis noyés dans l'ombre | Effets | certain |  | à revoir en jeu |
 | [B04](unreal-aaa-2026-12-22/4-boss.md) | La zone dessinée est plus petite que la zone qui frappe | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [B05](unreal-aaa-2026-12-22/4-boss.md) (= S03) | Pas de présence sonore continue | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
@@ -397,6 +401,10 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [V21](unreal-aaa-2026-12-22/6-effets.md) | Plafond incomplet | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [V23](unreal-aaa-2026-12-22/6-effets.md) | Second souffle démesuré et doré | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [V27](unreal-aaa-2026-12-23-tour7/5-effets.md) | Étincelles et arcs avancent pendant le gel | Effets | certain |  | revérifié dans le code, à voir en jeu (5a08bca6) |
+| [V33](unreal-aaa-2026-12-23-tour7/5-effets.md) | Chaîne, crochet et aimant trop maigres | Effets | probable |  | revérifié dans le code, à voir en jeu (7e50dad6) |
+| [V35](unreal-aaa-2026-12-23-tour7/5-effets.md) | Objets et Fantassin du même turquoise | Effets | certain |  | revérifié dans le code, à voir en jeu (7e50dad6) |
+| [V36](unreal-aaa-2026-12-23-tour8/2-effets.md) | Flaque de la Mère-Crachat qui blesse là où le sol paraît propre | Effets | certain |  | revérifié dans le code, à voir en jeu (7e50dad6) |
+| [V37](unreal-aaa-2026-12-23-tour8/2-effets.md) | Coup paré : flamme de Sévère, et un seul Tank retenu par image | Effets | certain |  | revérifié dans le code, à voir en jeu (7e50dad6) |
 
 ### P3 : détail
 
@@ -408,9 +416,10 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
 | [S11](unreal-aaa-2026-12-22/7-sons.md) | Portail de Faille sans bourdonnement | Son | certain |  | ouvert |
 | [U33](unreal-aaa-2026-12-23-tour9/1-reprise.md) | L'accueil en dit peu sur la partie à reprendre | Sauvegarde et réglages | certain |  | ouvert |
-| [V29](unreal-aaa-2026-12-23-tour7/5-effets.md) | Anciens et nouveaux effets en double sur un coup et une mort | Effets | probable |  | partiel : doublons retirés, planche combinée à faire (5a08bca6) |
-| [V38](unreal-aaa-2026-12-23-tour8/2-effets.md) | Remparts de Brèche qui gonflent à la ruée et à l'atterrissage | Effets | certain |  | ouvert |
-| [V39](unreal-aaa-2026-12-23-tour8/2-effets.md) | Filets de l'aimant du Recycleur blancs | Effets | certain |  | ouvert |
+| [V43](unreal-aaa-2026-12-23-tour9/2-effets.md) | Lumière d'un coup d'objet à la couleur du héros | Effets | certain |  | ouvert |
+| [V44](unreal-aaa-2026-12-23-tour9/2-effets.md) | L'arme pâlit trop près des longs couloirs, jamais près du cône du Tank | Effets | probable |  | ouvert |
+| [V45](unreal-aaa-2026-12-23-tour9/2-effets.md) | Chocs physiques des boss en orange, couleur du feu | Effets | probable |  | ouvert |
+| [V46](unreal-aaa-2026-12-23-tour9/2-effets.md) | Planche de la Faille sans les pierres, le rayon ni la lumière | Effets | certain |  | ouvert |
 | [C08](unreal-aaa-2026-12-22/2-combat.md) | Renvoi d'orbe plus exigeant | Intégration | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [C14](unreal-aaa-2026-12-22/2-combat.md) | L'image peut entrer dans un mur pendant une secousse | Héros (caméra, entrées) | probable |  | revérifié dans le code, à voir en jeu (0ea4a6a3) |
 | [C15](unreal-aaa-2026-12-22/2-combat.md) | Saut de caméra à la relève | Héros (caméra, entrées) | probable |  | revérifié dans le code, à voir en jeu (0ea4a6a3) |
@@ -475,9 +484,12 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [V08](unreal-aaa-2026-12-22/6-effets.md) | Critique non adouci | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [V24](unreal-aaa-2026-12-22/6-effets.md) | États tenus qui battent | Effets | probable |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [V25](unreal-aaa-2026-12-23-tour7/1-boss-integration.md) | Flaque de la Mère-Crachat posée d'un coup | Intégration | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
+| [V29](unreal-aaa-2026-12-23-tour7/5-effets.md) | Anciens et nouveaux effets en double sur un coup et une mort | Effets | probable |  | revérifié dans le code, à voir en jeu (7e50dad6) |
 | [V31](unreal-aaa-2026-12-23-tour7/5-effets.md) | Dégâts continus : clignotement plus rapide que prévu | Effets | certain |  | revérifié dans le code, à voir en jeu (5a08bca6) |
 | [V32](unreal-aaa-2026-12-23-tour7/5-effets.md) | Matériau de zone absent : rechargement à chaque image | Effets | certain |  | revérifié dans le code, à voir en jeu (5a08bca6) |
 | [V34](unreal-aaa-2026-12-23-tour7/5-effets.md) | L'Astrarique sans effets neufs | Effets | probable |  | revérifié dans le code, à voir en jeu (5a08bca6) |
+| [V38](unreal-aaa-2026-12-23-tour8/2-effets.md) | Remparts de Brèche qui gonflent à la ruée et à l'atterrissage | Effets | certain |  | revérifié dans le code, à voir en jeu (7e50dad6) |
+| [V39](unreal-aaa-2026-12-23-tour8/2-effets.md) | Filets de l'aimant du Recycleur blancs | Effets | certain |  | revérifié dans le code, à voir en jeu (7e50dad6) |
 
 ## Notes de vérification
 
