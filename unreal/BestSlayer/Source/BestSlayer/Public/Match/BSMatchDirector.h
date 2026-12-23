@@ -238,8 +238,10 @@ private:
 	UFUNCTION() void HandleBossAdds(ABSBossBase* Caller, FName Type, const TArray<FVector>& Points);
 
 	TUniquePtr<FBSMatchRun> Run;
-	/** Modèles des événements (events.json > model), chargés au début de la partie et non à leur apparition. */
+	/** Modèles des événements (events.json > model, sinon Data/match_models.json), chargés au début de la partie et non à leur apparition. */
 	UPROPERTY(Transient) TMap<FString, TObjectPtr<UStaticMesh>> EventModels;
+	/** Coffre de la Faille modélisé (Data/match_models.json > breach_chest) ; nul : formes simples. */
+	UPROPERTY(Transient) TObjectPtr<UStaticMesh> ChestModel;
 	TUniquePtr<FBSWaveWorldGround> Ground;
 	FBSFlatJson BossJson;
 	/** Emblèmes des objets (assets/ui/cards/card_art.json), pour les menus. */

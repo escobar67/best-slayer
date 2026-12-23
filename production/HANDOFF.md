@@ -17,6 +17,14 @@
   `BestSlayer.Interface.TeamSignals`. **Reste au fil réseau** : se lier à `UBSMenuSubsystem::OnOnlineRequest()`, appeler `SetOnlineView` et
   `SetReconnect`, peindre `BSRunHudSignals::Paint` dans son widget. **ATTEND LE PC** : compilation MSVC (module ApplicationCore), saisie et
   collage de l'adresse sur AZERTY, pavé à la manette, deux vraies machines.
+- 2026-12-23 (Claude, fil « Porter les modèles 3D vers Unreal ») : **Autel du Pacte, Marchand Louche et Coffre de la Faille modélisés**
+  (demande du contrôle AAA). `unreal/tools/blender/event_props.py` les construit en géométrie procédurale avec les matières CC0
+  de la Fonderie (`unreal/tools/props/prp_*.glb`) ; `render_prop.py` fait les images de relecture
+  (`production/qa/evidence/unreal-props-2026-12-23/`). `unreal/BestSlayer/Data/match_models.json` relie les repères
+  aux modèles (`FBSMatchModels`, chargés dans `TryStart` avant `ResumeMatch`), formes simples en repli. Les lueurs restent
+  des formes du repère (`BSMatchMarker`) : sceau froid de l'autel, lanternes et yeux du Marchand, joint et fissures violets du coffre.
+  `models.json` : source `unreal_props`. Test `BestSlayer.Match.Events.UnrealModels`. La Faille reste au fil des effets.
+  **Attend le PC** : compilation MSVC ; `prepare-models.ps1`, import, puis vérifier en jeu l'échelle, le sol et les lueurs.
 - 2026-12-23 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **retouches de la reprise** (U32, U33, E40, E41, C47), après la PR 525.
   La pause dit que la partie est gardée et sépare les sorties qui la perdent ; événement, portail ou Faille en cours annoncés avant de suspendre ;
   partie d'une ancienne version ou fichier abîmé expliqués dès l'accueil ; souris bousculée sans effet dans les menus ; niveau, arène et difficulté

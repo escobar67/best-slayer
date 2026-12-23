@@ -168,6 +168,24 @@ struct BESTSLAYER_API FBSEventsConfig
 	static TArray<FString> IdsIn(const FBSFlatJson& Json, const FString& Prefix);
 };
 
+/**
+ * Modèles des repères propres à Unreal (Data/match_models.json), pour ce que events.json ne modélise pas : autel,
+ * marchand (par identifiant d'événement) et coffre de la Faille Instable. Chemins écrits comme ceux de Godot
+ * (res://assets/models/props/…glb) pour BSAssetPaths::PropMesh ; vide : le repère garde ses formes simples.
+ */
+struct BESTSLAYER_API FBSMatchModels
+{
+	/** Modèle d'un événement par son identifiant. */
+	struct FEventModel { FString Id; FString Path; };
+	TArray<FEventModel> Events;
+	FString BreachChest;
+
+	/** Lit `events.<id>` et `breach_chest` ; les clés inconnues ou numériques sont ignorées. */
+	static FBSMatchModels Read(const FBSFlatJson& Json);
+	/** Modèle d'un événement : celui de events.json d'abord (convoi), sinon celui de match_models.json. */
+	FString ForEvent(const FBSEventDef& Def) const;
+};
+
 /** Article de l'étal du Marchand Louche. */
 struct BESTSLAYER_API FBSMerchantEntry
 {
