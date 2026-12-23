@@ -727,6 +727,14 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 		{
 			return;
 		}
+		// Salon ouvert : ces choix sont ceux du groupe. La partie solo suspendue reste où elle est
+		const FBSMenuLaunch Chosen = static_cast<const FBSMenuHome&>(*Stack.Last().Screen).GetLaunch();
+		if (UBSNetSubsystem* Net = UBSNetSubsystem::Of(this); Net && Net->HandleMenuLaunch(Chosen))
+		{
+			Profile.Last = Chosen;
+			BSMenuDataLoader::SaveProfile(Profile);
+			return;
+		}
 		if (UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get(); Kept != nullptr && Profile.Suspended.IsEmpty())
 		{
 			// Un autre jeu tenait le profil à l'ouverture de l'accueil : sa partie suspendue n'a pas été annoncée
@@ -739,7 +747,7 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 			}
 		}
 		BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
-		Session.Launch = static_cast<const FBSMenuHome&>(*Stack.Last().Screen).GetLaunch();
+		Session.Launch = Chosen;
 		Profile.Last = Session.Launch;
 		BSMenuDataLoader::SaveProfile(Profile);
 		// L'accueil a prévenu le joueur : une nouvelle partie met fin à celle qui attendait
