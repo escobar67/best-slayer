@@ -244,6 +244,18 @@ float3 d = Texture2DSample(Albedo, AlbedoSampler, uv).rgb / Moyenne.rgb;
 float grey = dot(d, float3(0.2126, 0.7152, 0.0722));
 d = lerp(grey.xxx, d, Reglages.y);
 float3 col = d * Teinte.rgb * (0.45 + 1.1 * macro) * (0.80 + 0.40 * tone);
+// assises : rangs de hauteur fixe, blocs décalés, ton et joint propres à chaque bloc
+if (Matiere.w > 0.0)
+{
+    float ry = (1.0 - Uv0.y) / Matiere.w;
+    float row = floor(ry);
+    float rx = Uv0.x / (Matiere.w * 1.9) + frac(sin(row * 12.9898) * 43758.5453);
+    float column = floor(rx);
+    float2 f = float2(rx - column, ry - row);
+    float gap = min(min(f.x, 1.0 - f.x) * Matiere.w * 1.9, min(f.y, 1.0 - f.y) * Matiere.w) / sqrt(Matiere.w / 0.62);
+    float seam = (1.0 - smoothstep(0.012, 0.045, gap)) * (1.0 - abs(VN.z));
+    col *= (0.72 + 0.56 * frac(sin(row * 78.233 + column * 37.719) * 43758.5453)) * (1.0 - seam * 0.72);
+}
 // coulures : bruit très étiré en hauteur
 float run = lerp(FN_N3(float2(P.x * 1.6, P.z * 0.10)), FN_N3(float2(P.y * 1.6, P.z * 0.10) + 3.1), side);
 col *= 1.0 - smoothstep(0.50, 0.72, run) * (1.0 - abs(VN.z)) * Reglages.z * 0.55;
@@ -278,7 +290,7 @@ def surface_instance(slot, spec, parent):
     return instance(slot, parent, {
         "Moyenne": mean + (0.0,), "Teinte": spec["albedo"] + (0.0,), "Usure": tuple(spec["wear"][0]) + (spec["wear"][1],),
         "Salete": tuple(spec["dirt"][0]) + (spec["dirt"][1],), "Reglages": (spec["tile"], spec["sat"], spec["streak"], spec["normal"]),
-        "Matiere": spec["rough"] + (spec["metal"], 0.0)},
+        "Matiere": spec["rough"] + (spec["metal"], spec["course"])},
         {"Albedo": t["albedo"], "Normale": t["normal"], "Rugosite": t["rough"]})
 
 
@@ -350,7 +362,7 @@ if (tone > {crack_from})
     float warp = FN_N1(p * 1.3 + 2.7) - 0.5;
     crack = (1.0 - smoothstep(0.004, 0.016, fissure.edge((p + warp * float2(0.9, 0.7)) * {crack_scale}))) * smoothstep({crack_from}, {crack_from} + 0.05, tone);
 }}
-col = lerp(col, {wear} * grey, worn * smoothstep(0.35, 0.6, spot) * 0.75);
+col = lerp(col, {wear} * grey, worn * smoothstep(0.35, 0.6, spot) * 0.5);
 col *= 1.0 - crack * {crack_dark};
 col = lerp(col, {moss}, smoothstep(0.52, 0.7, spot * 0.5 + FN_N3(p * 0.45 + 1.9) * 0.6) * smoothstep(17.0, 23.5, edge) * 0.8);
 // suie au pied des îlots
@@ -361,17 +373,17 @@ if (Joint > 0.5)
 {{
     col = lerp({joint}, {moss} * 0.8, smoothstep(0.45, 0.7, FN_N3(p * 0.6 + 6.1)) * smoothstep(8.0, 23.0, edge));
 }}
-float wet = smoothstep(0.44, 0.62, FN_N1(p * 0.21 + 4.3)) * {wet_amount};
 float ring = smoothstep({puddle_from}, {puddle_to}, edge);
+float wet = smoothstep(0.44, 0.62, FN_N1(p * 0.21 + 4.3)) * {wet_amount} * lerp({wet_centre}, 1.0, ring);
 float pud = smoothstep(0.60, 0.635, FN_N3((p + float2(17.0, 5.0)) * 0.30) * (0.75 + 0.25 * ring)) * ring;
 col *= (1.0 - wet * (1.0 - {wet_dark})) * (1.0 - pud * 0.45) * (0.35 + 0.65 * ao);
 float rough = lerp({r0}, {r1}, Texture2DSample(Rugosite, RugositeSampler, uv).r);
 rough = lerp(rough, {rough_wet}, wet);
-rough = saturate(lerp(rough, {puddle_rough}, pud) + crack * 0.3);
+rough = saturate(lerp(rough, {puddle_rough}, pud) + crack * 0.3 + worn * {wear_rough});
 """.format(tile=num(f["tile"]), mean=f3(mean), sat=num(f["sat"]), albedo=f3(f["albedo"]), tone=num(f["tone"]),
            crack_from=num(1.0 - f["crack_share"]), crack_scale=num(f["crack_scale"]), crack_dark=num(1.0 - f["crack_dark"]),
            wear=f3(f["wear"]), moss=f3(f["moss"]), soot=soot, soot_color=f3(f["soot"]), joint=f3(f["joint"]),
-           wet_amount=num(f["wet_amount"]), puddle_from=num(f["puddle_from"]), puddle_to=num(f["puddle_to"]), wet_dark=num(f["wet_dark"]),
+           wet_centre=num(f["wet_centre"]), wear_rough=num(f["wear_rough"]), wet_amount=num(f["wet_amount"]), puddle_from=num(f["puddle_from"]), puddle_to=num(f["puddle_to"]), wet_dark=num(f["wet_dark"]),
            r0=num(f["rough"][0]), r1=num(f["rough"][1]), rough_wet=num(f["rough_wet"]), puddle_rough=num(f["puddle_rough"]))
 
 

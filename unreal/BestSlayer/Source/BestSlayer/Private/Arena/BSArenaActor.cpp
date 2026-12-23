@@ -79,6 +79,11 @@ bool FBSArenaRenderCalibration::Load(const FString& Path, FBSArenaRenderCalibrat
 	{
 		Out.BayFillColor = FLinearColor::FromSRGBColor(FColor::FromHex(FillHex));
 	}
+	FString LampHex;
+	if (Root->TryGetStringField(TEXT("alcove_color"), LampHex))
+	{
+		Out.AlcoveColor = FLinearColor::FromSRGBColor(FColor::FromHex(LampHex));
+	}
 	double Towers = 0.0;
 	if (Root->TryGetNumberField(TEXT("backdrop_towers"), Towers))
 	{
@@ -967,6 +972,10 @@ void ABSArenaActor::BuildLighting()
 		}
 		if (Spec.Energy * Cd > 0.f)
 		{
+			if (Lamp.Kind == EBSFonderieLight::Alcove && UsesKit() && Calib.AlcoveColor.A > 0.f)
+			{
+				Spec.Color = Calib.AlcoveColor;
+			}
 			AddPointLight(LampName, Lamp.Location, Spec, Cd, bFire && Li.bLocalShadows && Spec.Energy >= Li.LocalShadowMinEnergy);
 		}
 	}

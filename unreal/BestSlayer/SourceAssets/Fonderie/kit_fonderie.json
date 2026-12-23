@@ -140,10 +140,11 @@
   "tour_angle": {
    "materials": [
     "PierreTaille",
-    "Pierre",
+    "PierreAppareil",
+    "Rouille",
+    "Cuivre",
     "Vide",
-    "PierreSombre",
-    "Rouille"
+    "PierreSombre"
    ],
    "box": [
     [
@@ -153,7 +154,7 @@
     ],
     [
      5.2,
-     16.065,
+     16.066,
      5.2
     ]
    ]
@@ -265,6 +266,7 @@
     "Acier",
     "Rouille",
     "Braise",
+    "Fonte",
     "Vide",
     "Cuivre",
     "Cadran",
@@ -274,7 +276,7 @@
     [
      -2.463,
      -0.005,
-     -1.69
+     -2.064
     ],
     [
      2.465,
@@ -576,8 +578,8 @@
   },
   "chateau_donjon": {
    "materials": [
-    "Pierre",
-    "PierreTaille",
+    "PierreLointaine",
+    "TailleLointaine",
     "Vide",
     "Fenetre",
     "Ardoise",
@@ -585,40 +587,40 @@
    ],
    "box": [
     [
-     -11.812,
+     -12.041,
      0.0,
-     -8.936
+     -9.188
     ],
     [
-     12.027,
+     12.288,
      50.85,
-     8.182
+     8.322
     ]
    ]
   },
   "chateau_ruine": {
    "materials": [
-    "Pierre",
-    "PierreTaille",
+    "PierreLointaine",
+    "TailleLointaine",
     "Vide"
    ],
    "box": [
     [
-     -18.294,
+     -18.446,
      0.0,
      -3.591
     ],
     [
      13.4,
      31.93,
-     3.288
+     3.446
     ]
    ]
   },
   "chateau_tours": {
    "materials": [
-    "Pierre",
-    "PierreTaille",
+    "PierreLointaine",
+    "TailleLointaine",
     "Ardoise",
     "Fonte",
     "Vide",
@@ -626,21 +628,21 @@
    ],
    "box": [
     [
-     -13.055,
+     -13.312,
      0.0,
-     -4.474
+     -4.807
     ],
     [
-     13.475,
+     13.807,
      52.85,
-     4.788
+     4.946
     ]
    ]
   },
   "cheminee": {
    "materials": [
-    "Pierre",
-    "PierreTaille",
+    "PierreLointaine",
+    "TailleLointaine",
     "Brique",
     "Rouille"
    ],
@@ -654,6 +656,25 @@
      3.6,
      40.6,
      3.6
+    ]
+   ]
+  },
+  "banniere": {
+   "materials": [
+    "Rouille",
+    "Toile",
+    "Acier"
+   ],
+   "box": [
+    [
+     -1.02,
+     4.62,
+     0.155
+    ],
+    [
+     1.02,
+     9.222,
+     0.725
     ]
    ]
   },

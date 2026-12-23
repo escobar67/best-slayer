@@ -48,14 +48,19 @@ const TArray<const TCHAR*>& FBSFonderieKit::Modules()
 		TEXT("haut_fourneau"), TEXT("gueule"), TEXT("coulee"), TEXT("forge"), TEXT("flamme"), TEXT("vapeur"), TEXT("conduite"),
 		TEXT("eboulis"), TEXT("socle"), TEXT("ilot_lingots"), TEXT("ilot_creuset"), TEXT("ilot_caisses"), TEXT("ilot_poutrelles"),
 		TEXT("sol"), TEXT("cendres"), TEXT("escarbilles"), TEXT("chateau_donjon"), TEXT("chateau_ruine"), TEXT("chateau_tours"),
-		TEXT("cheminee"), TEXT("ciel")};
+		TEXT("cheminee"), TEXT("ciel"), TEXT("banniere")};
 	return Names;
 }
 
 const TCHAR* FBSFonderieKit::MachineOf(int32 Side, int32 Bay)
 {
-	static const TCHAR* const Kinds[4] = {TEXT("presse"), TEXT("cuves"), TEXT("machine_volant"), TEXT("chaudiere")};
-	return Kinds[(Bay + Side * 2 + (Bay / 4)) % 4];
+	// travées 1 et 4 : un feu brûle devant (forges.x) → cuves ou presse, jamais une chaudière dont il masquerait les foyers
+	static const TCHAR* const Kinds[4][6] = {
+		{TEXT("chaudiere"), TEXT("cuves"), TEXT("machine_volant"), TEXT("chaudiere"), TEXT("presse"), TEXT("machine_volant")},
+		{TEXT("chaudiere"), TEXT("presse"), TEXT("machine_volant"), TEXT("presse"), TEXT("cuves"), TEXT("machine_volant")},
+		{TEXT("presse"), TEXT("cuves"), TEXT("chaudiere"), TEXT("machine_volant"), TEXT("presse"), TEXT("chaudiere")},
+		{TEXT("presse"), TEXT("cuves"), TEXT("machine_volant"), TEXT("chaudiere"), TEXT("cuves"), TEXT("machine_volant")}};
+	return Kinds[Side % 4][Bay % 6];
 }
 
 bool FBSFonderieKit::IsEffect(const FString& Module)
@@ -130,6 +135,11 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 				if ((i + Side) % 3 == 0 && !bNearDoor && !bNearFurnace)
 				{
 					Put(TEXT("conduite"), W(X, 0, 0), Yaw, One);
+				}
+				else if (bNearDoor || (i + Side) % 3 == 1)
+				{
+					// bannières : les deux piliers de la porte du boss, puis une travée sur trois
+					Put(TEXT("banniere"), W(X, 0, 0), Yaw, One);
 				}
 			}
 		}

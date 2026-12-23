@@ -281,9 +281,34 @@ def tour_angle(k):
     def octo(r0, y0, r1, y1, mat="Pierre", b=0.04):
         k.lathe(mat, (0, y0, 0), (0, 1, 0), [(r0, 0), (r1, y1 - y0)], 8, b, start=math.pi / 8)
     octo(2.75, 0, 2.35, 1.4, "PierreTaille")
-    octo(2.2, 1.4, 2.1, TOP + 2.2)
-    for y in (SPRING, TOP - 0.3):
-        octo(2.32, y, 2.32, y + 0.3, "PierreTaille")
+    octo(2.2, 1.4, 2.1, TOP + 2.2, "PierreAppareil")
+    for y, r, h in ((1.4, 2.42, 0.2), (SPRING - 0.2, 2.28, 0.18), (SPRING, 2.36, 0.24), (8.2, 2.24, 0.16), (TOP - 0.3, 2.32, 0.3)):
+        octo(r, y, r, y + h, "PierreTaille")
+    # chaînes d'angle : blocs alternés sur les arêtes, cerclages de fer rivetés
+    for i in range(8):
+        a = math.pi / 8 + 2 * math.pi * i / 8
+        y, row = 1.66, 0
+        while y < TOP - 0.5:
+            if not (SPRING - 0.3 < y + 0.2 < SPRING + 0.4 or 8.0 < y + 0.2 < 8.5):
+                k.box("PierreTaille", (2.1 * math.cos(a), y + 0.22, 2.1 * math.sin(a)), ((0.66, 0.42)[row % 2], 0.42, 0.2), 0.03, (0, -math.degrees(a) + 90, 0), jitter=0.008)
+            y += 0.44
+            row += 1
+    for y in (2.9, 6.9, 10.3):
+        octo(2.27, y, 2.27, y + 0.16, "Rouille", 0.01)
+        for i in range(8):
+            a = 2 * math.pi * i / 8
+            for s in (-0.45, 0.0, 0.45):
+                k.bolt("Rouille", (2.1 * math.cos(a) - s * math.sin(a), y + 0.08, 2.1 * math.sin(a) + s * math.cos(a)), (math.cos(a), 0, math.sin(a)), 0.035)
+    # face tournée vers la cour (−x, −z) : écu de fer à la clé, deux conduites qui descendent du chemin de ronde
+    d = (-math.sqrt(0.5), -math.sqrt(0.5))
+    t = (-d[1], d[0])
+    def face(u, y, out):
+        return (d[0] * out + t[0] * u, y, d[1] * out + t[1] * u)
+    for u, r, m, low in ((0.62, 0.11, "Cuivre", 1.9), (0.36, 0.07, "Rouille", 3.4)):
+        k.pipe(m, [face(u, TOP + 1.4, 2.24), face(u, low, 2.24), face(u, low - 0.3, 1.9)], r, 14)
+        for y in (2.4, 5.6, 8.9, 11.2):
+            if y > low:
+                k.box("Rouille", face(u, y, 2.2), (r * 3.0, 0.09, 0.3), 0.01, (0, 45, 0))
     for i in range(16):
         a = 2 * math.pi * i / 16
         k.box("PierreTaille", (2.18 * math.cos(a), TOP + 1.85, 2.18 * math.sin(a)), (0.3, 0.62, 0.42), 0.04, (0, -math.degrees(a) + 90, 0))
@@ -548,6 +573,13 @@ def chaudiere(k):
         k.lathe("Acier", (x, yy, -1.3), (0, 0, -1), [(0.6, 0), (0.6, 0.12), (0.5, 0.17)], 28)
         k.bolt_ring("Acier", (x, yy, -1.42), (0, 0, -1), 0.545, 12, 0.03)
         k.box("Braise", (x, yy, -1.465), (0.6, 0.66, 0.02), 0.0)
+        if s < 0:   # foyer de gauche ouvert : porte rabattue, grille devant la braise
+            k.box("Acier", (x - 0.52, yy, -1.78), (0.08, 0.7, 0.58), 0.03, (0, 14, 0))
+            k.box("Acier", (x, y + 0.18, -1.5), (0.8, 0.3, 0.35), 0.03)
+            k.box("Braise", (x, y + 0.2, -1.68), (0.56, 0.09, 0.02), 0.0)
+            for i in range(5):
+                k.box("Fonte", (x - 0.24 + 0.12 * i, yy, -1.485), (0.035, 0.62, 0.03), 0.0)
+            continue
         k.box("Acier", (x + s * 0.06, yy, -1.52), (0.62, 0.7, 0.08), 0.03, (0, 0, 0))
         for i in range(3):
             k.box("Vide", (x + s * 0.06, yy - 0.16 + 0.16 * i, -1.563), (0.36, 0.035, 0.02), 0.0)
@@ -561,7 +593,9 @@ def chaudiere(k):
     k.lathe("Rouille", (0, cy + 0.78, -1.3), (0, 0, -1), [(0.4, 0), (0.4, 0.1), (0.3, 0.14), (0.3, 0.17), (0.01, 0.2)], 26)
     k.bolt_ring("Acier", (0, cy + 0.78, -1.4), (0, 0, -1), 0.35, 10, 0.032)
     gauge(k, (-0.62, cy + 0.95, -1.36), 0.17)
-    gauge(k, (0.62, cy + 0.95, -1.36), 0.13)
+    # plaque de timbre et sifflet à droite : la façade ne doit pas faire visage
+    k.box("Cuivre", (0.78, cy + 0.72, -1.38), (0.42, 0.26, 0.03), 0.01, (0, 0, -4))
+    k.pipe("Cuivre", [(0.3, cy + 1.35, -1.3), (0.3, cy + 1.35, -1.55), (0.98, cy + 1.05, -1.55), (0.98, cy + 1.05, -1.2)], 0.045, 10)
     for s in (-1, 1):   # niveaux d'eau
         k.cyl("Cuivre", (s * 1.12, cy + 0.2, -1.42), (s * 1.12, cy + 0.85, -1.42), 0.04, 10, 0.0)
         for yy in (cy + 0.2, cy + 0.85):
@@ -1029,30 +1063,39 @@ def lancet(k, x, y, w, h, z, lit=False, deep=0.35):
     k.hull("Fenetre" if lit else "Vide", [V(x + a, y + b, z - 0.03) for a, b in pts], [V(x + a, y + b, z + 0.1) for a, b in pts])
     fr = [(a * 1.0, b) for a, b in pts] + [pts[0]]
     for (xa, ya), (xb, yb) in zip(fr, fr[1:]):
-        k.beam("PierreTaille", (x + xa * 1.12, y + ya, z - 0.08), (x + xb * 1.12, y + yb, z - 0.08), 0.24, w * 0.16, 0.0, (0, 0, 1))
+        k.beam("TailleLointaine", (x + xa * 1.12, y + ya, z - 0.08), (x + xb * 1.12, y + yb, z - 0.08), 0.24, w * 0.16, 0.0, (0, 0, 1))
 
 
 def crenels(k, x0, x1, y, z, d, w=1.1, h=1.2):
     n = max(int((x1 - x0) / (w * 1.9)), 1)
     for i in range(n + 1):
         x = x0 + (x1 - x0) * i / n
-        k.box("PierreTaille", (x, y + h / 2, z), (w, h, d), 0.06, jitter=0.03)
+        k.box("TailleLointaine", (x, y + h / 2, z), (w, h, d), 0.06, jitter=0.03)
 
 
 def tower(k, x, z, r, h, seg=8, spire=0.0, lit=()):
-    k.lathe("Pierre", (x, 0, z), (0, 1, 0), [(r * 1.12, 0), (r, 4), (r * 0.97, h)], seg, start=math.pi / seg)
+    k.lathe("PierreLointaine", (x, 0, z), (0, 1, 0), [(r * 1.12, 0), (r, 4), (r * 0.97, h)], seg, start=math.pi / seg)
     for f in (0.45, 0.78):
-        k.lathe("PierreTaille", (x, h * f, z), (0, 1, 0), [(r * 1.05, 0), (r * 1.05, 0.5)], seg, 0.05, start=math.pi / seg)
+        k.lathe("TailleLointaine", (x, h * f, z), (0, 1, 0), [(r * 1.05, 0), (r * 1.05, 0.5)], seg, 0.05, start=math.pi / seg)
     for i in range(seg * 2):
         a = 2 * math.pi * i / (seg * 2)
-        k.box("PierreTaille", (x + r * 1.06 * math.cos(a), h - 0.5, z + r * 1.06 * math.sin(a)), (0.5, 1.2, 0.7), 0.06, (0, 90 - math.degrees(a), 0))
-    k.lathe("PierreTaille", (x, h, z), (0, 1, 0), [(r * 1.22, 0), (r * 1.22, 0.7)], seg, 0.08, start=math.pi / seg)
+        k.box("TailleLointaine", (x + r * 1.06 * math.cos(a), h - 0.5, z + r * 1.06 * math.sin(a)), (0.5, 1.2, 0.7), 0.06, (0, 90 - math.degrees(a), 0))
+    k.lathe("TailleLointaine", (x, h, z), (0, 1, 0), [(r * 1.22, 0), (r * 1.22, 0.7)], seg, 0.08, start=math.pi / seg)
     for i in range(seg):
         a = 2 * math.pi * (i + 0.5) / seg
-        k.box("PierreTaille", (x + r * 1.1 * math.cos(a), h + 1.25, z + r * 1.1 * math.sin(a)), (r * 0.46, 1.3, 0.5), 0.06, (0, 90 - math.degrees(a), 0), jitter=0.04)
+        k.box("TailleLointaine", (x + r * 1.1 * math.cos(a), h + 1.25, z + r * 1.1 * math.sin(a)), (r * 0.46, 1.3, 0.5), 0.06, (0, 90 - math.degrees(a), 0), jitter=0.04)
     if spire > 0:
         k.lathe("Ardoise", (x, h + 0.9, z), (0, 1, 0), [(r * 0.98, 0), (r * 0.86, 0.5), (r * 0.5, spire * 0.45), (0.05, spire)], seg, start=math.pi / seg)
         k.lathe("Fonte", (x, h + 0.85 + spire, z), (0, 1, 0), [(0.05, 0), (0.22, 0.3), (0.05, 0.6), (0.04, 2.0)], 8)
+    # mâchicoulis : corbeaux inclinés sous la couronne ; contreforts d'angle ; éclats dans l'arête
+    for i in range(seg):
+        a = 2 * math.pi * i / seg + math.pi / seg
+        ca, sa = math.cos(a), math.sin(a)
+        k.hull("TailleLointaine", [V(x + ca * r * 0.9 + s0 * -sa * 0.3, 0, z + sa * r * 0.9 + s0 * ca * 0.3) for s0 in (-1, 1)] + [V(x + ca * r * 1.34 + s0 * -sa * 0.3, 0, z + sa * r * 1.34 + s0 * ca * 0.3) for s0 in (1, -1)],
+               [V(x + ca * r * 0.9 + s0 * -sa * 0.24, h * 0.62, z + sa * r * 0.9 + s0 * ca * 0.24) for s0 in (-1, 1)] + [V(x + ca * r * 1.07 + s0 * -sa * 0.24, h * 0.62, z + sa * r * 1.07 + s0 * ca * 0.24) for s0 in (1, -1)], 0.04)
+        for q in range(3):
+            yy = h * k.rng.uniform(0.64, 0.93)
+            k.box("Vide", (x + ca * r * 0.985, yy, z + sa * r * 0.985), (k.rng.uniform(0.2, 0.42), k.rng.uniform(0.25, 0.9), 0.24), 0.0, (0, 90 - math.degrees(a), k.rng.uniform(-25, 25)))
     for i, y in enumerate((h * 0.3, h * 0.6, h * 0.88)):
         for a in (-math.pi / 2 - math.pi / 4, -math.pi / 2, -math.pi / 2 + math.pi / 4):
             c = r * math.cos(math.pi / seg) * (1.02 if seg == 8 else 1.0)
@@ -1062,13 +1105,19 @@ def tower(k, x, z, r, h, seg=8, spire=0.0, lit=()):
 @module("chateau_donjon", cut=2.0, ao_dist=5.0, rays=14)
 def chateau_donjon(k):
     """Donjon : corps massif à contreforts, grandes lancettes, quatre tourelles dont une coiffée."""
-    k.box("Pierre", (0, 13, 0), (17, 26, 13), 0.1, fixed=2)
-    k.box("PierreTaille", (0, 25.6, 0), (18, 0.9, 14), 0.1)
+    k.box("PierreLointaine", (0, 13, 0), (17, 26, 13), 0.1, fixed=2)
+    k.box("TailleLointaine", (0, 25.6, 0), (18, 0.9, 14), 0.1)
     crenels(k, -8.6, 8.6, 26, -6.6, 0.8)
     for x in (-5.6, 0, 5.6):
-        k.hull("PierreTaille", [V(x - 2.9, 0, -8.0), V(x - 1.7, 0, -8.0), V(x - 1.7, 0, -6.3), V(x - 2.9, 0, -6.3)], [V(x - 2.7, 22, -6.9), V(x - 1.9, 22, -6.9), V(x - 1.9, 22, -6.3), V(x - 2.7, 22, -6.3)], 0.08)
+        k.hull("TailleLointaine", [V(x - 2.9, 0, -8.0), V(x - 1.7, 0, -8.0), V(x - 1.7, 0, -6.3), V(x - 2.9, 0, -6.3)], [V(x - 2.7, 22, -6.9), V(x - 1.9, 22, -6.9), V(x - 1.9, 22, -6.3), V(x - 2.7, 22, -6.3)], 0.08)
         lancet(k, x, 14.5, 1.7, 6.2, -6.5, x == 0)
         lancet(k, x, 9.2, 0.8, 3.0, -6.5)
+    for y in (7.8, 13.3, 21.6):
+        k.box("TailleLointaine", (0, y, 0), (17.5, 0.42, 13.5), 0.08)
+    for i in range(7):
+        k.box("Vide", (-7.2 + 2.4 * i, 23.6, -6.52), (0.5, 1.5, 0.1), 0.0)
+        k.hull("TailleLointaine", [V(-7.6 + 2.4 * i, 24.6, -6.5), V(-6.8 + 2.4 * i, 24.6, -6.5), V(-6.8 + 2.4 * i, 24.6, -6.2), V(-7.6 + 2.4 * i, 24.6, -6.2)],
+               [V(-7.6 + 2.4 * i, 25.2, -7.0), V(-6.8 + 2.4 * i, 25.2, -7.0), V(-6.8 + 2.4 * i, 25.2, -6.2), V(-7.6 + 2.4 * i, 25.2, -6.2)], 0.04)
     tower(k, -8.6, -5.5, 2.7, 32, 8, 0.0, {(2, -90)})
     tower(k, 8.6, -5.5, 2.9, 35, 8, 13.0, {(1, -90)})
     tower(k, -7.5, 5.5, 2.2, 37, 8, 10.0)
@@ -1080,7 +1129,7 @@ def chateau_ruine(k):
     """Nef en ruine : mur percé de trois baies gothiques ouvertes sur le ciel, arasement brisé (référence, à droite)."""
     z = 0.0
     def wall(x0, x1, y0, y1):
-        k.box("Pierre", ((x0 + x1) / 2, (y0 + y1) / 2, z), (x1 - x0, y1 - y0, 1.8), 0.05, fixed=2)
+        k.box("PierreLointaine", ((x0 + x1) / 2, (y0 + y1) / 2, z), (x1 - x0, y1 - y0, 1.8), 0.05, fixed=2)
     xs = [-14, -10.4, -7.2, -3.2, 0.0 + 1.2, 5.2, 8.4, 13]
     tops = [25.5, 0, 28.5, 0, 26.0, 0, 21.0]
     for i, (a, b) in enumerate(zip(xs, xs[1:])):
@@ -1090,7 +1139,7 @@ def chateau_ruine(k):
             n = 4
             for j in range(n):
                 q = k.rng.uniform(0.4, 2.2)
-                k.box("PierreTaille", (a + (b - a) * (j + 0.5) / n, tops[i] + q / 2 - 0.1, z), ((b - a) / n, q, 1.7), 0.08, (0, 0, k.rng.uniform(-3, 3)), jitter=0.12)
+                k.box("TailleLointaine", (a + (b - a) * (j + 0.5) / n, tops[i] + q / 2 - 0.1, z), ((b - a) / n, q, 1.7), 0.08, (0, 0, k.rng.uniform(-3, 3)), jitter=0.12)
         else:
             w = b - a
             wall(a, b, 0, 14.0)
@@ -1106,38 +1155,38 @@ def chateau_ruine(k):
                 side = [(p[2], p[3]) for p in pts if p[0] == s]
                 for (xa, ya), (xb, yb) in zip(side, side[1:]):
                     sx = 1 if s < 0 else -1
-                    k.beam("PierreTaille", ((a + b) / 2 + sx * xa, ya, z), ((a + b) / 2 + sx * xb, yb, z), 1.5, 0.8, 0.05, (0, 0, 1))
+                    k.beam("TailleLointaine", ((a + b) / 2 + sx * xa, ya, z), ((a + b) / 2 + sx * xb, yb, z), 1.5, 0.8, 0.05, (0, 0, 1))
             # remplage : meneau, deux petites lancettes
             if i != 5:
-                k.box("PierreTaille", ((a + b) / 2, 17.0, z), (0.34, 6.2, 0.5), 0.05)
+                k.box("TailleLointaine", ((a + b) / 2, 17.0, z), (0.34, 6.2, 0.5), 0.05)
                 for s in (-1, 1):
                     c = (a + b) / 2 + s * w / 4
                     for j in range(6):
                         a0, a1 = math.pi * j / 6, math.pi * (j + 1) / 6
-                        k.beam("PierreTaille", (c + w * 0.22 * math.cos(a0), 19.2 + 1.3 * math.sin(a0), z), (c + w * 0.22 * math.cos(a1), 19.2 + 1.3 * math.sin(a1), z), 0.45, 0.3, 0.03, (0, 0, 1))
-    k.box("PierreTaille", (-0.5, 14.1, -0.1), (27, 0.5, 2.4), 0.08)
+                        k.beam("TailleLointaine", (c + w * 0.22 * math.cos(a0), 19.2 + 1.3 * math.sin(a0), z), (c + w * 0.22 * math.cos(a1), 19.2 + 1.3 * math.sin(a1), z), 0.45, 0.3, 0.03, (0, 0, 1))
+    k.box("TailleLointaine", (-0.5, 14.1, -0.1), (27, 0.5, 2.4), 0.08)
     for x in (-13.6, -9.0, -1.0, 6.8, 12.6):
-        k.hull("PierreTaille", [V(x - 0.8, 0, -3.6), V(x + 0.8, 0, -3.6), V(x + 0.8, 0, -0.8), V(x - 0.8, 0, -0.8)], [V(x - 0.7, 19, -1.5), V(x + 0.7, 19, -1.5), V(x + 0.7, 19, -0.8), V(x - 0.7, 19, -0.8)], 0.08)
+        k.hull("TailleLointaine", [V(x - 0.8, 0, -3.6), V(x + 0.8, 0, -3.6), V(x + 0.8, 0, -0.8), V(x - 0.8, 0, -0.8)], [V(x - 0.7, 19, -1.5), V(x + 0.7, 19, -1.5), V(x + 0.7, 19, -0.8), V(x - 0.7, 19, -0.8)], 0.08)
     tower(k, -15.5, 0.5, 2.3, 30, 8, 0.0)
 
 
 @module("chateau_tours", cut=2.0, ao_dist=5.0, rays=14)
 def chateau_tours(k):
     """Trois tours reliées par une courtine et un pont."""
-    k.box("Pierre", (0, 10.5, 1), (24, 21, 3), 0.1, fixed=2)
-    k.box("PierreTaille", (0, 20.8, 1), (24, 0.7, 3.8), 0.08)
+    k.box("PierreLointaine", (0, 10.5, 1), (24, 21, 3), 0.1, fixed=2)
+    k.box("TailleLointaine", (0, 20.8, 1), (24, 0.7, 3.8), 0.08)
     crenels(k, -11, 11, 21.1, -0.4, 0.7)
     tower(k, -9.5, 0, 3.0, 29, 8, 12.0, {(1, -90)})
     tower(k, -1.0, 2.0, 2.3, 36, 8, 14.0)
     tower(k, 9.5, -0.5, 3.4, 26, 8, 0.0, {(2, -90), (1, -45)})
-    k.box("PierreTaille", (-5.5, 25.0, 1), (6, 0.9, 1.6), 0.08)
+    k.box("TailleLointaine", (-5.5, 25.0, 1), (6, 0.9, 1.6), 0.08)
 
 
 @module("cheminee", cut=2.0, ao_dist=4.0, rays=14)
 def cheminee(k):
     """Cheminée d'usine : souche, fût cerclé de fer, couronne ; échelle."""
-    k.box("Pierre", (0, 5, 0), (6.4, 10, 6.4), 0.1, fixed=2)
-    k.box("PierreTaille", (0, 10.2, 0), (7.2, 0.6, 7.2), 0.08)
+    k.box("PierreLointaine", (0, 5, 0), (6.4, 10, 6.4), 0.1, fixed=2)
+    k.box("TailleLointaine", (0, 10.2, 0), (7.2, 0.6, 7.2), 0.08)
     k.lathe("Brique", (0, 10.4, 0), (0, 1, 0), [(2.6, 0), (2.4, 2), (1.75, 27), (2.1, 28.2), (2.2, 30.0), (1.9, 30.2), (1.5, 30.2), (1.5, 28)], 20, caps=False)
     for y in (15, 20, 25, 30, 35):
         r = 2.4 - 0.65 * (y - 12.4) / 25 + 0.04
@@ -1147,6 +1196,40 @@ def cheminee(k):
     for i in range(38):
         t = i / 38
         k.box("Rouille", (0, 10.8 + 27 * t, -2.74 + 0.8 * t), (0.6, 0.07, 0.07), 0.0)
+
+
+@module("banniere", ground=False)
+def banniere(k):
+    """Longue toile déchirée pendue à une hampe de fer contre un pilier : enclume et flamme de la Fonderie, délavées. x = 0 : axe du pilier."""
+    top, z0 = 9.1, FACE - 0.42
+    k.cyl("Rouille", (-0.82, top, z0), (0.82, top, z0), 0.045, 12)
+    for s in (-1, 1):
+        k.lathe("Rouille", (s * 0.82, top, z0), (s, 0, 0), [(0.045, 0), (0.09, 0.03), (0.09, 0.08), (0.01, 0.2)], 10)
+        k.beam("Rouille", (s * 0.6, top, z0), (s * 0.6, top + 0.1, FACE + 0.02), 0.05, 0.05)
+        k.beam("Rouille", (s * 0.6, top - 0.35, FACE + 0.02), (s * 0.6, top - 0.02, z0 + 0.04), 0.035, 0.035)
+    nx, ny, w, long = 12, 26, 1.24, 4.5
+    tear = [k.rng.uniform(0.0, 0.34) + (0.55 if i in (3, 4) else 0.0) + 0.3 * abs(i / nx - 0.5) for i in range(nx + 1)]
+    def cloth(i, j, back):
+        t = j / ny
+        x = (i / nx - 0.5) * w * (1.0 - 0.05 * t)
+        fold = 0.055 * math.sin(i / nx * 2 * math.pi * 2.5 + 0.6 * t) * (0.35 + 0.9 * t) + 0.05 * math.sin(t * 5.0) * t
+        return x, top - 0.02 - t * (long - tear[i]), z0 - fold + (0.012 if back else 0.0)
+    for back in (0, 1):
+        for i in range(nx):
+            for j in range(ny):
+                q = [cloth(i, j, back), cloth(i + 1, j, back), cloth(i + 1, j + 1, back), cloth(i, j + 1, back)]
+                if back:
+                    q = q[::-1]
+                uv = [(p[0], p[1]) for p in q]
+                k.quad("Toile", q, uv, True)
+    # emblème cousu : enclume sous une flamme, toile plus claire (gris acier, aucune couleur réservée)
+    def patch(pts):
+        front = [(x, top - 1.75 + y, z0 - 0.125) for x, y in pts]
+        k.hull("Acier", [V(*p) for p in front], [V(p[0], p[1], p[2] + 0.02) for p in front], 0.0)
+    patch([(-0.34, -0.1), (0.3, -0.1), (0.42, 0.02), (0.3, 0.06), (-0.34, 0.06)])
+    patch([(-0.12, -0.34), (0.12, -0.34), (0.09, -0.1), (-0.09, -0.1)])
+    patch([(-0.24, -0.46), (0.24, -0.46), (0.2, -0.34), (-0.2, -0.34)])
+    patch([(-0.13, 0.16), (0.13, 0.16), (0.17, 0.36), (0.04, 0.72), (-0.02, 0.5), (-0.17, 0.4)])
 
 
 @module("eboulis", moss=0.6, moss_top=0.4)
@@ -1231,7 +1314,7 @@ def build(names=None):
             opts = {"raw": True}
         cut = opts.pop("cut", None)
         if cut:
-            k.grid_cut(cut, ("Pierre", "PierreTaille", "PierreSombre"))
+            k.grid_cut(cut, ("Pierre", "PierreTaille", "PierreSombre", "PierreAppareil", "PierreLointaine", "TailleLointaine"))
         if opts.pop("plain", False):
             opts["rays"] = 1
         ob = k.finish(**opts)

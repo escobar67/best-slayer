@@ -175,6 +175,20 @@ def surface(m):
     d = cmix(vec(grey, grey, grey), d, m["sat"])
     macro = noise(pos, 0.35, 4.0)
     c = cscale(cmul(d, m["albedo"]), (0.45 + 1.1 * macro) * (0.80 + 0.40 * tone))
+    joint = 0.0
+    if m["course"]:
+        # assises : rangs de hauteur fixe, blocs décalés d'un rang à l'autre, ton et joint propres à chaque bloc (même calcul que SURFACE)
+        cu, cv, _ = split(uvs(0))
+        ry = cv / m["course"]
+        row = S.math("FLOOR", ry)
+        rx = cu / (m["course"] * 1.9) + S.math("FRACT", S.math("SINE", row * 12.9898) * 43758.5453)
+        col = S.math("FLOOR", rx)
+        fx, fy = rx - col, ry - row
+        dx = S.math("MINIMUM", fx, 1.0 - fx) * m["course"] * 1.9
+        dy = S.math("MINIMUM", fy, 1.0 - fy) * m["course"]
+        joint = (1.0 - step(0.012, 0.045, S.math("MINIMUM", dx, dy) / math.sqrt(m["course"] / 0.62))) * (1.0 - S.math("ABSOLUTE", nz))
+        block = S.math("FRACT", S.math("SINE", row * 78.233 + col * 37.719) * 43758.5453)
+        c = cscale(c, (0.72 + 0.56 * block) * (1.0 - joint * 0.72))
     if m["streak"]:
         s = step(0.50, 0.72, noise(vec(px * 1.6, py * 1.6, pz * 0.10), 1.0, 3.0)) * (1.0 - S.math("ABSOLUTE", nz))
         c = cscale(c, 1.0 - s * m["streak"] * 0.55)
@@ -209,7 +223,7 @@ def floor(joint):
     crack = (1.0 - step(0.004, 0.016, cell)) * step(1.0 - f["crack_share"], 1.0 - f["crack_share"] + 0.05, tone)
     # usure des arêtes et passage
     spot = noise(flat, 3.1, 5.0, 0.65)
-    c = cmix(c, cscale(f["wear"], grey), (1.0 - sharp) * step(0.35, 0.6, spot) * 0.75)
+    c = cmix(c, cscale(f["wear"], grey), (1.0 - sharp) * step(0.35, 0.6, spot) * 0.5)
     c = cscale(c, 1.0 - crack * (1.0 - f["crack_dark"]))
     # mousse des bords, suie autour des îlots et des feux
     edge = S.math("MAXIMUM", S.math("ABSOLUTE", px), S.math("ABSOLUTE", py))
@@ -223,14 +237,14 @@ def floor(joint):
     if joint:
         c = cmix(f["joint"], cscale(f["moss"], 0.8), step(0.45, 0.7, noise(flat, 0.6, 3.0)) * step(8.0, 23.0, edge))
     # humidité : film satiné par plaques ; flaques rares, seulement vers les bords
-    wet = step(0.44, 0.62, noise(flat, 0.21, 4.0, 0.6)) * f["wet_amount"]
     ring = step(f["puddle_from"], f["puddle_to"], edge)
+    wet = step(0.44, 0.62, noise(flat, 0.21, 4.0, 0.6)) * f["wet_amount"] * (f["wet_centre"] + (1.0 - f["wet_centre"]) * ring)
     pud = step(0.60, 0.635, noise(vec(px + 17.0, py + 5.0), 0.30, 3.0) * (0.75 + 0.25 * ring)) * ring
     c = cscale(c, (1.0 - wet * (1.0 - f["wet_dark"])) * (1.0 - pud * 0.45) * (0.35 + 0.65 * ao))
     r = tex(f["tex"], "rough", uv, False)
     rough = f["rough"][0] + (f["rough"][1] - f["rough"][0]) * r
     rough = rough + (f["rough_wet"] - rough) * wet
-    rough = (rough + (f["puddle_rough"] - rough) * pud + crack * 0.3).sat()
+    rough = (rough + (f["puddle_rough"] - rough) * pud + crack * 0.3 + (1.0 - sharp) * f["wear_rough"]).sat()
     bump = S.node("ShaderNodeBump", {"Strength": 0.6, "Distance": 0.012, "Height": 1.0 - crack})
     nm = S.node("ShaderNodeNormalMap", {"Strength": f["normal"] * (1.0 - pud), "Color": tex(f["tex"], "normal", uv, False)}, uv_map="UVMap")
     S.put(bump.inputs["Normal"], S(nm.outputs[0]))
@@ -451,7 +465,7 @@ def lights(sc, plan):
     spec = {
         "Brazier": (LIGHT["brazier_color"], LIGHT["brazier_energy"] * R["brazier_cd_per_energy"], fire, True, LIGHT["brazier_range"]),
         "Focal": (LIGHT["focal_color"], LIGHT["focal_energy"] * R["focal_cd_per_energy"], fire, True, LIGHT["focal_range"]),
-        "Alcove": (al["light_color"], al["light_energy"] * R["alcove_cd_per_energy"], 0.1, False, R.get("alcove_range_m", al["light_range"])),
+        "Alcove": (R["alcove_color"], al["light_energy"] * R["alcove_cd_per_energy"], 0.1, False, R.get("alcove_range_m", al["light_range"])),
         "Door": (ARENA["boss_door"]["light_color"], ARENA["boss_door"]["light_energy"] * R["door_cd_per_energy"], 0.1, False, al["light_range"]),
         "DoorSill": (ARENA["boss_door"]["light_color"], R["door_sill_energy"] * R["door_cd_per_energy"], 0.1, False, 5.0),
         "BayFill": (R["bay_fill_color"], R["bay_fill_cd"], 0.3, False, R["bay_fill_range_m"]),

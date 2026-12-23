@@ -91,13 +91,13 @@ def main():
     maps = {"Bruit": NOISE, "Albedo": pbr(f, "albedo"), "Rugosite": pbr(f, "rough")}
     save("hlsl_sol", run("M_FonderieKit_Dalle_couleur", fa, maps, 960, 960), 6.0)
     save("hlsl_sol_rugosite", np.repeat(run("M_FonderieKit_Dalle_rugosite", fa, maps, 960, 960)[..., :1], 3, -1) ** 2.2)
-    for slot in ("Pierre", "Rouille", "Acier", "Cuivre"):
+    for slot in ("Pierre", "PierreAppareil", "PierreLointaine", "Rouille", "Acier", "Cuivre"):
         s = look.SURFACES[slot]
         v = lambda t, a: "float4({}, {}, {}, {})".format(*t, a)
         args = {"Uv0": "uv * 8.0", "Uv1": "float2(1.0, uv.x > 0.9 ? 0.3 : 1.0)", "Uv2": "float2(saturate(1.3 - uv.y), 0.5)", "VN": "float3(1.0, 0.0, 0.0)",
                 "Pos": "float3(2400.0, uv.x * 800.0, (1.0 - uv.y) * 800.0)", "Moyenne": v(look.TEXTURES[s["tex"]][0], 0), "Teinte": v(s["albedo"], 0),
                 "Usure": v(*s["wear"]), "Salete": v(*s["dirt"]), "Reglages": "float4({}, {}, {}, {})".format(s["tile"], s["sat"], s["streak"], s["normal"]),
-                "Matiere": "float4({}, {}, {}, 0.0)".format(*s["rough"], s["metal"])}
+                "Matiere": "float4({}, {}, {}, {})".format(*s["rough"], s["metal"], s["course"])}
         save("hlsl_" + slot.lower(), run("M_FonderieKit_couleur", args, {"Bruit": NOISE, "Albedo": pbr(s["tex"], "albedo"), "Rugosite": pbr(s["tex"], "rough")}, 640, 640), 2.0)
     fx = {"Uv0": "uv", "TimeS": "3.0", "Rnd": "0.37"}
     save("hlsl_flamme", run("M_FonderieKit_Flamme_lumiere", fx, {"Bruit": NOISE}, 384, 512), 0.4)

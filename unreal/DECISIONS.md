@@ -129,7 +129,8 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **F-01. Sol : grandes dalles irrégulières sombres, fissurées, satinées, flaques rares vers les bords (J-12).** Le centre reste sombre, mais n'est plus mat. Les reflets restent sous les télégraphes.
 - **F-02. Machines sans collision propre, toutes derrière le muret.** Les tours d'angle, socles et îlots gardent les collisions de Godot. Un test vérifie que rien ne dépasse à hauteur d'homme.
 - **F-03. Deux machines voisines ne sont jamais du même modèle** ; quatre familles (presse, chaudière, cuves, machine à volant), plus le haut-fourneau et la porte du boss.
-- **F-04. Lampes des arcades ambrées, jamais de barre blanche** ; chaque lumière a une source visible.
+- **F-04. Lampes des arcades ambre pâle, jamais de barre blanche** : l'ambre franc de Godot jaunissait toutes les voûtes et l'orange doit rester au feu. Chaque lumière a une source visible.
+- **F-08. Un feu ne brûle jamais devant une chaudière** (cuves ou presse à la place) et des bannières gris-bleu marquent la porte du boss : aucune couleur réservée sur les toiles.
 - **F-05. Ciel peint (nuages, lueur basse, château) sur un dôme**, sans atmosphère ni nuages volumétriques du moteur : rendu fixe, moins cher et réglable.
 - **F-06. Les noirs se débouchent par le ciel et un appoint froid**, pas par une exposition plus forte : l'orange reste réservé au feu.
 - **F-07. Sonde de navigation : héros, effets et décor sans collision ne percent plus la navigation**, le héros est garé hors de la cour pendant le contrôle des trajets. Cause probable des 13 trajets refusés, à confirmer sur le PC.
