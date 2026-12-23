@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Finir le héros vers Unreal ») : **reste du héros porté en C++ Unreal** (`src/gameplay/player`,
+  `camera`), dans `Hero/Control/` : regard et épaule, recul dans la foule, visée corrigée de la parallaxe, aide au stick,
+  commandes en trames (joueur, bot, réseau), arrivées, morts, réapparitions et relèves des 4 héros avec leurs plans de
+  caméra, penché du corps, bras et cape. Corrige C03, C09, C11, C14, C15, C18, H07, H12 et H16 du contrôle AAA ; C17 en partie (le
+  modèle du Fantassin n'a pas d'os de cape). Décisions H-01 à H-10 : `unreal/DECISIONS.md`, section 5.
+  **Pas encore branché** : un appel `BSHeroControl::Seat(*Hero)` pose tout ; le reste du branchement est dans la PR.
+  **Attend le PC** : compilation MSVC, plans de caméra dans les vraies arènes, poses sur les vrais squelettes, manette.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh heros_controle` et `bash unreal/tools/cloud-tests/check-engine.sh`.
 - 2026-12-23 (Claude, fil « Porter Demain-9 vers Unreal ») : **percée et Élan de Demain-9, second tour AAA (H28 à H32)** : la lance
   part de côté et finit au bout du pied, dans l'axe du coup ; l'étoile éclate sur la cible au contact (`OnDemain9HitBP`), rien
   si le coup rate ; deux lances de bord au rayon frappé, lu dans le kit ; l'écho de l'Élan rejoue la même lance, plus pâle ;

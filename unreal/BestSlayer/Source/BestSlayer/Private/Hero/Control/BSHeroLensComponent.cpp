@@ -1,0 +1,362 @@
+#include "Hero/Control/BSHeroLensComponent.h"
+
+#include "BestSlayer.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "CollisionQueryParams.h"
+#include "CollisionShape.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/HitResult.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Control/BSHeroCameraRules.h"
+#include "Hero/Control/BSHeroEntranceComponent.h"
+#include "Hero/Control/BSHeroViewComponent.h"
+#include "Presentation/BSPresentationData.h"
+
+namespace
+{
+	constexpr double HeroLensCm = 100.0;
+	/** Part de la sonde du bras gardée devant l'objectif quand la secousse le déplace. */
+	constexpr float HeroLensClearPart = 0.6f;
+	/** Réouverture de la secousse après un mur (1/s) ; elle se referme d'un coup. */
+	constexpr float HeroLensOpenK = 10.f;
+
+	FVector HeroLensFeetM(const ACharacter& Hero)
+	{
+		const double Half = static_cast<double>(Hero.GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		return (Hero.GetActorLocation() - FVector(0.0, 0.0, Half)) * (1.0 / HeroLensCm);
+	}
+}
+
+UBSHeroLensComponent::UBSHeroLensComponent()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.TickGroup = TG_PostPhysics;
+}
+
+float UBSHeroLensComponent::ScreenAspect(const APlayerController* Player)
+{
+	const ULocalPlayer* Local = Player ? Player->GetLocalPlayer() : nullptr;
+	FVector2D Size = FVector2D::ZeroVector;
+	if (Local && Local->ViewportClient) { Local->ViewportClient->GetViewportSize(Size); }
+	return Size.Y > 1.0 ? static_cast<float>(Size.X / Size.Y) : 16.f / 9.f;
+}
+
+float UBSHeroLensComponent::VerticalFov(float HorizontalDeg, float Aspect)
+{
+	return FMath::RadiansToDegrees(2.f * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(HorizontalDeg) * 0.5f) / FMath::Max(Aspect, 0.1f)));
+}
+
+float UBSHeroLensComponent::HorizontalFov(float VerticalDeg, float Aspect)
+{
+	return FMath::RadiansToDegrees(2.f * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(VerticalDeg) * 0.5f) * Aspect));
+}
+
+void UBSHeroLensComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	AActor* Hero = GetOwner();
+	Arm = Hero->FindComponentByClass<USpringArmComponent>();
+	Eye = Hero->FindComponentByClass<UCameraComponent>();
+	Entrance = Hero->FindComponentByClass<UBSHeroEntranceComponent>();
+	if (USpringArmComponent* Boom = Arm.Get()) { AddTickPrerequisiteComponent(Boom); }
+	if (UBSHeroViewComponent* View = Hero->FindComponentByClass<UBSHeroViewComponent>()) { AddTickPrerequisiteComponent(View); }
+	if (UBSHeroEntranceComponent* Show = Entrance.Get())
+	{
+		PhaseHandle = Show->OnPhase.AddUObject(this, &UBSHeroLensComponent::HandlePhase);
+		// Déjà commencée si l'arrivée a été lancée avant ce BeginPlay
+		Asked = Show->GetShow().GetPhase();
+	}
+
+	FBSFlatJson Controller;
+	FBSFlatJson Feedback;
+	FBSFlatJson HeroJson;
+	TArray<FString> Errors;
+	bLoaded = BSFlatJsonLoader::LoadDataFile(TEXT("hero_controller.json"), Controller, Errors)
+		&& BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feedback, Errors);
+	if (bLoaded)
+	{
+		FBSHeroCameraConfig Game;
+		Game.Load(Controller, Feedback, Errors);
+		ProbeRadiusM = Game.ProbeRadiusM;
+		GameValues.Elev = -Game.PitchDeg;
+		GameValues.Dist = Game.DistanceM;
+		GameValues.AimUp = Game.PivotHeightM;
+		GameValues.AimSide = Game.ShoulderOffsetM;
+
+		const FName Id = Entrance.IsValid() ? Entrance->ResolveHeroId() : FName();
+		const bool bHero = !Id.IsNone() && BSFlatJsonLoader::LoadDataFile(FString::Printf(TEXT("heroes/%s.json"), *Id.ToString()), HeroJson, Errors);
+		const int32 Plans = bHero ? Sequence.Load(HeroJson, Feedback) : 0;
+		if (Plans < 4) { UE_LOG(LogBestSlayer, Error, TEXT("Plans du héros « %s » : %d séquences filmées sur 4"), *Id.ToString(), Plans); }
+	}
+	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Error, TEXT("Plans du héros : %s"), *Error); }
+}
+
+void UBSHeroLensComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UBSHeroEntranceComponent* Show = Entrance.Get()) { Show->OnPhase.Remove(PhaseHandle); }
+	GiveBack();
+	if (ACameraActor* Shot = ShotCamera.Get()) { Shot->Destroy(); }
+	Super::EndPlay(EndPlayReason);
+}
+
+APlayerController* UBSHeroLensComponent::LocalPlayer() const
+{
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	APlayerController* Player = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
+	return Player && Player->IsLocalController() ? Player : nullptr;
+}
+
+void UBSHeroLensComponent::HandlePhase(EBSHeroPhase Phase)
+{
+	Asked = Phase;
+}
+
+float UBSHeroLensComponent::TraceDecor(const FVector& FromM, const FVector& ToM) const
+{
+	FHitResult Hit;
+	const FCollisionQueryParams Query(FName(TEXT("BSHeroShot")), false, GetOwner());
+	const bool bHit = GetWorld()->LineTraceSingleByObjectType(Hit, FromM * HeroLensCm, ToM * HeroLensCm,
+		FCollisionObjectQueryParams(ECC_WorldStatic), Query);
+	return bHit && !Hit.bStartPenetrating ? Hit.Distance / 100.f : -1.f;
+}
+
+bool UBSHeroLensComponent::MayTakeView(const APlayerController& Player) const
+{
+	const AActor* Now = Player.GetViewTarget();
+	return !Now || Now == GetOwner() || Now == ShotCamera.Get();
+}
+
+int32 UBSHeroLensComponent::FindAlly(FVector& OutAtM, bool& bOutFound) const
+{
+	const ACharacter* Hero = Cast<ACharacter>(GetOwner());
+	int32 Count = 0;
+	double Best = static_cast<double>(Sequence.GetConfig().AllyMaxDistM);
+	bOutFound = false;
+	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
+	{
+		const UBSHeroEntranceComponent* Other = *It != Hero ? It->FindComponentByClass<UBSHeroEntranceComponent>() : nullptr;
+		if (!Other)
+		{
+			continue;
+		}
+		++Count;
+		const FVector At = HeroLensFeetM(**It);
+		const double Far = (At - HeroLensFeetM(*Hero)).Size();
+		if (!Other->GetKit().IsDead() && Far < Best)
+		{
+			Best = Far;
+			OutAtM = At;
+			bOutFound = true;
+		}
+	}
+	return Count;
+}
+
+FBSHeroShotView UBSHeroLensComponent::GameView(const APlayerController& Player) const
+{
+	const UCameraComponent* Cam = Eye.Get();
+	const FQuat Turn = Cam->GetComponentQuat();
+	FBSHeroShotView Out;
+	Out.PosM = Cam->GetComponentLocation() * (1.0 / HeroLensCm);
+	Out.Rot = FBSPoseQuat(Turn.X, Turn.Y, Turn.Z, Turn.W);
+	Out.FovDeg = VerticalFov(Cam->FieldOfView, ScreenAspect(&Player));
+	return Out;
+}
+
+FBSHeroShotInput UBSHeroLensComponent::Read(const APlayerController& Player) const
+{
+	FBSHeroShotInput In;
+	const ACharacter* Hero = Cast<ACharacter>(GetOwner());
+	const UCameraComponent* Cam = Eye.Get();
+	const UBSHeroEntranceComponent* Show = Entrance.Get();
+	In.HeroPosM = HeroLensFeetM(*Hero);
+	In.BodyOffsetM = Show->GetBodyOffsetM();
+	In.HeroYawDeg = static_cast<float>(Hero->GetActorRotation().Yaw);
+	In.CameraYawDeg = static_cast<float>(Cam->GetComponentRotation().Yaw);
+	In.SequenceTimeS = Show->GetShow().IsPlaying() ? Show->GetShow().GetTimeS() : -1.f;
+	In.LockS = Show->GetShow().LockRemainingS();
+	In.bActing = Show->IsActing();
+	In.ShakeScale = Show->GetKit().MotionScale();
+	FindAlly(In.AllyPosM, In.bHasAlly);
+	In.GameView = GameView(Player);
+	In.GameValues = GameValues;
+	In.GameValues.Fov = In.GameView.FovDeg;
+	return In;
+}
+
+void UBSHeroLensComponent::GiveBack()
+{
+	if (!bOwnsView)
+	{
+		return;
+	}
+	bOwnsView = false;
+	APlayerController* Player = Watcher.Get(); // celui à qui la vue a été prise, même s'il a quitté ce héros depuis
+	if (Player && Player->GetViewTarget() == ShotCamera.Get()) { Player->SetViewTarget(GetOwner()); }
+}
+
+void UBSHeroLensComponent::CancelShot()
+{
+	Asked = EBSHeroPhase::None;
+	Sequence.Cancel();
+	Sequence.ClearGrade();
+	bGradeMuted = true;
+	GiveBack();
+	ShowGrade();
+}
+
+void UBSHeroLensComponent::ShowGrade()
+{
+	const float Amount = Sequence.GetGrade();
+	if (Amount > 0.f && !DeathGrade)
+	{
+		const FBSHeroDeathGradeConfig& Look = Sequence.GetConfig().Grade;
+		UPostProcessComponent* Made = NewObject<UPostProcessComponent>(GetOwner());
+		Made->SetupAttachment(GetOwner()->GetRootComponent());
+		Made->bUnbound = true;
+		Made->Priority = 20.f;
+		Made->Settings.bOverride_ColorSaturation = true;
+		Made->Settings.ColorSaturation = FVector4(1.0, 1.0, 1.0, static_cast<double>(Look.Saturation));
+		Made->Settings.bOverride_VignetteIntensity = true;
+		Made->Settings.VignetteIntensity = Look.Vignette * 2.f;
+		// Teinte des ombres seules : le corps éclairé reste lisible (fx_death_grade.gdshader)
+		const FLinearColor Cold = FLinearColor(FColor::FromHex(Look.Tint)) * Look.TintMix;
+		Made->Settings.bOverride_ColorGainShadows = true;
+		Made->Settings.ColorGainShadows = FVector4(1.0, 1.0, 1.0, static_cast<double>(1.f - Look.TintMix));
+		Made->Settings.bOverride_ColorOffsetShadows = true;
+		Made->Settings.ColorOffsetShadows = FVector4(static_cast<double>(Cold.R), static_cast<double>(Cold.G), static_cast<double>(Cold.B), 0.0);
+		Made->RegisterComponent();
+		DeathGrade = Made;
+	}
+	if (UPostProcessComponent* Shade = DeathGrade.Get())
+	{
+		Shade->bEnabled = Amount > 0.001f;
+		Shade->BlendWeight = Amount;
+	}
+}
+
+void UBSHeroLensComponent::KeepLensClear(float Dt)
+{
+	UCameraComponent* Cam = Eye.Get();
+	const FVector Shake = Cam ? Cam->GetRelativeLocation() : FVector::ZeroVector;
+	const double Length = Shake.Size();
+	if (Length < 0.01)
+	{
+		LensPart = 1.f;
+		return;
+	}
+	const FVector Rest = Arm->GetSocketLocation(USpringArmComponent::SocketName);
+	const FVector Way = Arm->GetSocketRotation(USpringArmComponent::SocketName).RotateVector(Shake);
+	FHitResult Hit;
+	const FCollisionQueryParams Query(FName(TEXT("BSHeroLens")), false, GetOwner());
+	const bool bHit = GetWorld()->SweepSingleByObjectType(Hit, Rest, Rest + Way, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
+		FCollisionShape::MakeSphere(ProbeRadiusM * 100.f * HeroLensClearPart), Query);
+	const float Allowed = !bHit ? 1.f : (Hit.bStartPenetrating ? 0.f : Hit.Time);
+	LensPart = Allowed < LensPart ? Allowed : FMath::FInterpTo(LensPart, Allowed, Dt, HeroLensOpenK);
+	// Le volant repose la secousse entière à chaque image : seule la part permise reste
+	Cam->SetRelativeLocation(Shake * static_cast<double>(LensPart));
+}
+
+void UBSHeroLensComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	APlayerController* Player = LocalPlayer();
+	if (!bLoaded || !Player || !Eye.IsValid() || !Cast<ACharacter>(GetOwner()))
+	{
+		Asked = EBSHeroPhase::None; // héros d'un allié : ses séquences ne prennent pas cette image
+		if (bOwnsView || Sequence.IsGrading()) { CancelShot(); } // contrôleur parti en plein plan : rien ne reste affiché
+		return;
+	}
+	if (Arm.IsValid()) { KeepLensClear(DeltaTime); }
+	TickShot(DeltaTime, *Player);
+	if (MayTakeView(*Player))
+	{
+		// Coupe franche ou héros replacé ailleurs : sans ce signal, le flou de mouvement traîne une image entière
+		const FBSHeroShotView Now = Sequence.IsActive() ? Sequence.GetView() : GameView(*Player);
+		if (bShownBefore && FBSHeroShotRules::IsCut(LastShown, Now, DeltaTime) && Player->PlayerCameraManager) { Player->PlayerCameraManager->SetGameCameraCutThisFrame(); }
+		LastShown = Now;
+	}
+	bShownBefore = MayTakeView(*Player);
+}
+
+void UBSHeroLensComponent::TickShot(float DeltaTime, APlayerController& Viewer)
+{
+	APlayerController* Player = &Viewer;
+	const UBSHeroEntranceComponent* Show = Entrance.Get();
+	if (!Show)
+	{
+		return;
+	}
+	const bool bDead = Show->GetKit().IsDead();
+	if (!bDead) { bGradeMuted = false; }
+	const bool bGrade = bDead && !bGradeMuted;
+	Sequence.HoldGrade(bGrade);
+	if (Asked == EBSHeroPhase::None && !Sequence.IsActive() && !Sequence.IsGrading())
+	{
+		return;
+	}
+	if (bOwnsView && !MayTakeView(*Player))
+	{
+		// Une entrée de boss ou l'écran de fin a pris l'image : le plan s'efface sans la reprendre
+		bOwnsView = false;
+		Sequence.Cancel();
+	}
+	const FBSHeroShotInput In = Read(*Player);
+	const auto Trace = [this](const FVector& FromM, const FVector& ToM) { return TraceDecor(FromM, ToM); };
+	const EBSHeroPhase Next = Asked;
+	Asked = EBSHeroPhase::None;
+	if (Next != EBSHeroPhase::None && MayTakeView(*Player))
+	{
+		FVector AllyAtM;
+		bool bNear = false;
+		Sequence.Begin(Next, static_cast<EBSHeroShotMode>(Shots), FindAlly(AllyAtM, bNear) > 0, In, Trace);
+	}
+	else
+	{
+		if (Sequence.GetPhase() == EBSHeroPhase::Death && !bDead) { Sequence.OnRespawned(); }
+		Sequence.Tick(DeltaTime, In, Trace);
+	}
+	Sequence.HoldGrade(bGrade); // suit la vie du héros : ni l'option des plans ni une entrée de boss ne le laisse affiché
+	ShowGrade();
+	if (!Sequence.IsActive())
+	{
+		GiveBack();
+		return;
+	}
+
+	if (!ShotCamera)
+	{
+		FActorSpawnParameters Params;
+		Params.Owner = GetOwner();
+		Params.ObjectFlags |= RF_Transient;
+		ShotCamera = GetWorld()->SpawnActor<ACameraActor>(Params);
+	}
+	ACameraActor* Shot = ShotCamera.Get();
+	if (!Shot)
+	{
+		return;
+	}
+	const FBSHeroShotView& View = Sequence.GetView();
+	UCameraComponent* Film = Shot->GetCameraComponent();
+	Film->bConstrainAspectRatio = false;
+	Film->SetFieldOfView(HorizontalFov(View.FovDeg, ScreenAspect(Player)));
+	Film->PostProcessSettings = Eye->PostProcessSettings;
+	Film->PostProcessBlendWeight = Eye->PostProcessBlendWeight;
+	Shot->SetActorLocationAndRotation(View.PosM * HeroLensCm, FQuat(View.Rot.X, View.Rot.Y, View.Rot.Z, View.Rot.W));
+	if (!bOwnsView)
+	{
+		bOwnsView = true;
+		Watcher = Player;
+		Player->SetViewTarget(Shot);
+	}
+}

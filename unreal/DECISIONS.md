@@ -128,3 +128,18 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 
 Écrire au fil « Trancher le game design de la version Unreal » : ce que fait Godot (fichier et fonction), ce que dit le GDD, ce qui bloque.
 En attendant la réponse, coder le comportement de Godot. Pas de carte de décision à Juan David pour une question de règle.
+
+## 5. Reste du héros (caméra, visée, commandes, mises en scène)
+
+Tranché le 2026-12-23 par le fil « Finir le héros vers Unreal ». Code dans `Hero/Control/`.
+
+- **H-01. Un ennemi collé se vise aussi.** Godot repasse sur l'axe de la caméra sous 2 m : la frappe part alors à côté d'un ennemi au contact. Unreal vise le milieu du corps touché jusqu'à 0,5 m ; la limite de 2 m ne vaut plus que pour le décor.
+- **H-02. Le rayon de visée part à la hauteur du héros**, pas de l'objectif : un ennemi entre la caméra et son dos ne retourne plus la visée. Un corps qui recouvre déjà ce départ (ennemi collé sur le côté) est ignoré, comme dans Godot : sinon la visée partirait de travers. Un allié, un mort ou une orbe ennemie ne la dévie pas ; les œufs et les cubes des boss se visent, comme dans Godot.
+- **H-03. Aimant de mêlée : celui des kits, réservé à la frappe.** Il n'est pas ajouté à la visée générale : une compétence lancée après un coup part vers le viseur.
+- **H-04. L'arrivée se passe avec l'attaque ou le dash**, comme Godot. Un appui trop tôt est oublié : le clic du menu ne passe pas l'arrivée.
+- **H-05. Après une mort, le joueur retrouve la hauteur de son regard**, en douceur, sans jamais lutter contre sa souris ; la direction, elle, reste celle choisie par la partie (vers le boss ou le centre). Le plan de mort du volant laissait la caméra plongeante.
+- **H-06. Poses calculées en direct**, pas de clip cuit : mêmes données, et le fondu part toujours de la pose affichée.
+- **H-07. Cape du Fantassin : simulation prête, endormie.** Le modèle en jeu n'a pas d'os de cape, dans Godot non plus. Seul le bras tenu sous la cape agit.
+- **H-08. Bots : le motif de Godot, sans rien de plus.** C'est un outil d'essai ; l'équilibrage ne s'y mesure pas.
+- **H-09. Coup de lentille de l'ultime (`screen_punch`)** : pas dans ce lot, il revient au fil des effets AAA avec les autres effets d'écran.
+- **H-10. Touche gardée enfoncée pendant un menu (H39)** : elle ne compte plus à la reprise, il faut la relâcher puis la presser. Vaut pour toutes les actions du héros.
