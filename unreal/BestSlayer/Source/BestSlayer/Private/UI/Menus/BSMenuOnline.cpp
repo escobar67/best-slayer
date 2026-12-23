@@ -399,7 +399,7 @@ void FBSMenuOnline::BuildDoor(TArray<FBSMenuItem>& Out) const
 	Who.bOn = bTyping && bNaming;
 	Out.Add(Who);
 	FBSMenuItem Host = Make(TEXT("host"), FString(TEXT("Ouvrir un salon")), EBSMenuItemKind::Entry, {DoorX - 24.f, HostY, DoorW + 24.f, 84.f});
-	Host.Note = IsWaiting(TEXT("host")) ? TEXT("Ouverture du salon…") : TEXT("Tu choisis le mode, la difficulté et la carte. Tes amis te rejoignent.");
+	Host.Note = IsWaiting(TEXT("host")) ? TEXT("Ouverture du salon…") : TEXT("Tu choisis la partie, tes amis te rejoignent.");
 	Out.Add(Host);
 	const bool bTypingHere = bTyping && !bNaming;
 	const bool bSecret = !bTypingHere && BSMenuAddress::IsPublic(Address);

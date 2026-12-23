@@ -22,7 +22,9 @@ namespace BSMenuDrawDetail
 		C.TextFit(X, Base, R.W - 48.f, It.Label, Style, 22.f);
 		if (!It.Note.IsEmpty())
 		{
-			C.TextFit(X, Base + 26.f, R.W - 48.f, It.Note, BSMenuDraw::Body(18.f, Dim), 18.f);
+			// Entrée haute (porte de la coop) : la note se lit de loin, comme le reste de l'écran
+			const bool bTall = R.H >= 84.f && It.More.IsEmpty();
+			C.TextFit(X, Base + (bTall ? 29.f : 26.f), R.W - 48.f, It.Note, BSMenuDraw::Body(bTall ? 22.f : 18.f, Dim), bTall ? 22.f : 18.f);
 			if (!It.More.IsEmpty()) { C.TextFit(X, Base + 50.f, R.W - 48.f, It.More, BSMenuDraw::Body(18.f, Dim), 18.f); }
 		}
 		if (!It.Tag.IsEmpty())
