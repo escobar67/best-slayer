@@ -332,6 +332,10 @@ public:
 	bool IsCharging() const { return bCharging; }
 	bool IsDiving() const { return bDiving; }
 	bool IsUltimateWindup() const { return UltWindupTicks >= 0; }
+	/** Perd la charge de l'Élan au prochain tick, sans ruée ; il faut rappuyer pour recharger. */
+	void AbandonCharge() { bAbandonAsked = true; }
+	/** Fin de partie : au prochain tick, tout coup, charge, écho ou ultime s'arrête sans porter. */
+	void StandDown() { bStandDownAsked = true; }
 	bool IsUltimateTravelling() const { return bUltReturn; }
 	/** Ultime en cours (préparation ou voyage) : ni compétence, ni dash, ni déplacement (`_demain_casting`). */
 	bool IsCasting() const { return UltWindupTicks >= 0 || bUltReturn; }
@@ -572,6 +576,8 @@ private:
 
 	// Ultime
 	int32 UltWindupTicks = -1;
+	bool bAbandonAsked = false;
+	bool bStandDownAsked = false;
 	/** Invulnérabilité après le départ de l'ultime (`hurt_ticks` = invulnerability − windup), tenue par le kit. */
 	int32 PostUltIframes = 0;
 	bool bUltReturn = false;

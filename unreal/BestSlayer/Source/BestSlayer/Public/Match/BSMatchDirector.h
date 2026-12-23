@@ -217,6 +217,8 @@ private:
 	FBSFlatJson CardArt;
 	FString Failure;
 	bool bFailed = false;
+	/** Le son d'arrivée du héros attend que l'image soit visible. */
+	bool bArrivalDue = false;
 	/** Attente du héros au lancement ; au-delà de 8 s, l'écran d'échec s'affiche. */
 	float WaitS = 0.f;
 	bool bFinished = false;

@@ -74,10 +74,10 @@ def surface_scalars(look, glb_mat, relief=None, game_scalars=None):
     pbr = material_settings(block, glb_mat.get("name", "")) if block else {}
     has_map = "MetallicRoughness" in glb_mat.get("textures", {})
     if has_map and not relief:
-        # Écart voulu avec Godot : un bloc qui vise CE matériau (clés communes ou surface du même nom) garde sa rugosité
-        # (facteur de la carte) et son reflet. Godot les ignore sur une carte cuite, mais le Grand Recycleur « fer mat et
-        # sali » (retour de Juan David, 2026-12-10) est réglé par ce bloc.
-        return {"RoughnessFactor": _clamp01(pbr.get("roughness", 1.0)), "RoughnessScale": _clamp01(look.get("roughness_scale", 1.0)),
+        # Carte cuite : rugosité de la carte telle quelle (facteur 1), comme Godot qui ignore le bloc ici. Un facteur
+        # < 1 ne pouvait que lisser « fer mat » et « roche mate » (contrôle AAA R30) : le mat voulu passe par
+        # models.json > look > roughness_min (remappage). Écart gardé : le reflet du bloc (Grand Recycleur, 2026-12-10).
+        return {"RoughnessFactor": 1.0, "RoughnessScale": _clamp01(look.get("roughness_scale", 1.0)),
                 "RoughnessMin": _clamp01(look.get("roughness_min", 0.0)), "MetallicFactor": 1.0,
                 "MetallicScale": _clamp01(look.get("metallic_scale", 1.0)), "MetallicMin": 0.0,
                 "Specular": unreal_specular(pbr.get("specular", look.get("specular", PBR_SPECULAR))), "baked": True, **wear_scalars({})}

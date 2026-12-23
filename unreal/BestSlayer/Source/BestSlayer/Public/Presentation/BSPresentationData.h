@@ -12,6 +12,9 @@ struct BESTSLAYER_API FBSRosterClipTable
 	TMap<FString, FString> Clips;
 	TMap<FString, float> Holds;
 	float RunSpeedRefMS = 6.5f;
+	/** Clip joué bras gauche et droit échangés (vide : aucun), et os de la main qui porte la charge. */
+	FString MirrorArmsClip;
+	FString ChargeHand;
 };
 
 /** Un modèle de la scène jouable (`Data/presentation.json > models > <id>`). */

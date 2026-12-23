@@ -19,6 +19,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchGameMode.h"
+#include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchPlayerController.h"
 #include "Misc/CommandLine.h"
 #include "Misc/PackageName.h"
@@ -587,6 +588,12 @@ void UBSMenuSubsystem::TakeInput()
 		PC->bShowMouseCursor = true;
 		// Une direction tenue à l'ouverture ne doit pas rester enfoncée pour le héros
 		PC->FlushPressedKeys();
+		// Ni une charge partir toute seule à la reprise
+		if (UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(PC->GetPawn()))
+		{
+			Rig->AbandonCharge();
+			Rig->SetAttackHeld(false);
+		}
 	}
 	ShowHud(false);
 }

@@ -1,5 +1,11 @@
 # Module match (BestSlayer.Match.*) : état de partie, réanimation, choix des boss, événements, Faille.
 # Fixture : match.fixture.sh (JSON aplatis). Dépendances : Hero/Common (JSON aplati), Progression (hasard, objets, or).
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSAttackRunner.cpp
+Private/Combat/BSDashModel.cpp
+Private/Combat/BSFeedbackModels.cpp
+Private/Combat/BSHitGeometry.cpp
+Private/Combat/BSHeroCombat.cpp
 Private/Hero/Common/BSFlatJson.cpp
 Private/Progression/BSGameRng.cpp
 Private/Progression/BSItemCatalog.cpp

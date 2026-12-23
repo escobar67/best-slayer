@@ -6,11 +6,12 @@
 
 Aucune compilation MSVC n'a encore confirmé ces noms. En cas d'erreur sur le PC, commencer ici.
 
-- `Animation/AnimInstanceProxy.h` : GetDeltaSeconds (BSRecyclerShow.cpp)
-- `Animation/Skeleton.h` : FReferenceSkeleton (BSDissolveSkin.cpp)
+- `Animation/AnimInstance.h` : GetSkelMeshComponent (BSClipAnimInstance.cpp)
+- `Animation/AnimInstanceProxy.h` : GetDeltaSeconds (BSRecyclerShow.cpp), GetSkelMeshComponent (BSClipAnimInstance.cpp)
+- `Animation/Skeleton.h` : FReferenceSkeleton (BSClipAnimInstance.cpp, BSDissolveSkin.cpp)
 - `AudioMixerBlueprintLibrary.h` : AddMasterSubmixEffect (BSAudioSubsystem.cpp), RemoveMasterSubmixEffect (BSAudioSubsystem.cpp), UAudioMixerBlueprintLibrary (BSAudioSubsystem.cpp)
-- `BoneContainer.h` : FReferenceSkeleton (BSDissolveSkin.cpp)
-- `BonePose.h` : GetNumBones (BSModelPresenter.cpp)
+- `BoneContainer.h` : FReferenceSkeleton (BSClipAnimInstance.cpp, BSDissolveSkin.cpp)
+- `BonePose.h` : GetNumBones (BSModelPresenter.cpp), SetBoneContainer (BSClipAnimInstance.cpp)
 - `Camera/CameraComponent.h` : FieldOfView (BSBossStage.cpp), PostProcessSettings (BSEndStage.cpp), SetPostProcessBlendWeight (BSEndStage.cpp)
 - `Camera/CameraTypes.h` : PostProcessSettings (BSEndStage.cpp), Scene (BSDissolveSkin.cpp, BSEndStage.cpp, BSEndStage.h)
 - `Camera/PlayerCameraManager.h` : GetFOVAngle (BSEndStage.cpp, BSMatchHud.cpp, BSVfxWorld.cpp), GetViewTarget (BSEndStage.cpp, BSRecyclerShow.cpp)
@@ -28,8 +29,8 @@ Aucune compilation MSVC n'a encore confirmé ces noms. En cas d'erreur sur le PC
 - `Components/PrimitiveComponent.h` : CreateDynamicMaterialInstance (BSRecyclerShow.cpp), GetNumMaterials (BSDissolveSkin.cpp, BSMatchNight.cpp)
 - `Components/RectLightComponent.h` : ULocalLightComponent (BSBossStage.cpp)
 - `Components/SceneComponent.h` : FAttachmentTransformRules (BSMatchDirector.cpp), FBoxSphereBounds (BSBossCamera.cpp), GetComponentScale (BSModelPresenter.cpp), GetForwardVector (BSBossStage.cpp), GetRelativeTransform (BSBossStage.cpp)
-- `Components/SkeletalMeshComponent.h` : GetSkeletalMeshAsset (BSDissolveSkin.cpp, BSRecyclerShow.cpp), SetMorphTarget (BSBossStage.cpp)
-- `Components/SkinnedMeshComponent.h` : AlwaysTickPoseAndRefreshBones (BSRecyclerShow.cpp), GetBoneIndex (BSRecyclerShow.cpp), GetBoneLocation (BSDissolveSkin.cpp, BSRecyclerShow.cpp), GetBoneName (BSDissolveSkin.cpp, BSModelPresenter.cpp), GetBoneTransform (BSModelPresenter.cpp, BSRecyclerShow.cpp), GetNumBones (BSModelPresenter.cpp), GetNumLODs (BSBladePresenter.cpp, BSRecyclerShow.cpp), ShowMaterialSection (BSBladePresenter.cpp, BSRecyclerShow.cpp)
+- `Components/SkeletalMeshComponent.h` : GetSkeletalMeshAsset (BSClipAnimInstance.cpp, BSDissolveSkin.cpp, BSRecyclerShow.cpp), SetMorphTarget (BSBossStage.cpp)
+- `Components/SkinnedMeshComponent.h` : AlwaysTickPoseAndRefreshBones (BSRecyclerShow.cpp), GetBoneIndex (BSRecyclerShow.cpp, BSVfxWorld.cpp), GetBoneLocation (BSDissolveSkin.cpp, BSRecyclerShow.cpp, BSVfxWorld.cpp), GetBoneName (BSClipAnimInstance.cpp, BSDissolveSkin.cpp, BSModelPresenter.cpp), GetBoneTransform (BSModelPresenter.cpp, BSRecyclerShow.cpp), GetNumBones (BSModelPresenter.cpp), GetNumLODs (BSBladePresenter.cpp, BSRecyclerShow.cpp), ShowMaterialSection (BSBladePresenter.cpp, BSRecyclerShow.cpp)
 - `Components/SpotLightComponent.h` : SetInnerConeAngle (BSBossStage.cpp), SetOuterConeAngle (BSBossStage.cpp)
 - `Components/StaticMeshComponent.h` : GetStaticMesh (BSBladePresenter.cpp, BSRosterPresenter.cpp)
 - `Components/Widget.h` : GetCachedGeometry (BSMatchHud.cpp, BSMatchPilot.cpp), GetVisibility (BSMatchHud.cpp)
@@ -41,8 +42,8 @@ Aucune compilation MSVC n'a encore confirmé ces noms. En cas d'erreur sur le PC
 - `Engine/GameViewportClient.h` : AddViewportWidgetContent (BSMenuTransit.cpp), RemoveViewportWidgetContent (BSMenuTransit.cpp), Viewport (BSMenuTransit.cpp, BSMenuTransit.h)
 - `Engine/PostProcessVolume.h` : Scene (BSDissolveSkin.cpp, BSEndStage.cpp, BSEndStage.h), Volume (BSAudioRules.cpp, BSAudioRules.h, BSAudioSubsystem.cpp)
 - `Engine/Scene.h` : ColorGainShadows (BSEndStage.cpp), ColorOffsetShadows (BSEndStage.cpp), DepthOfFieldFocalDistance (BSEndStage.cpp), DepthOfFieldFstop (BSEndStage.cpp)
-- `Engine/SkeletalMesh.h` : FBoxSphereBounds (BSBossCamera.cpp), FReferenceSkeleton (BSDissolveSkin.cpp), GetRefSkeleton (BSDissolveSkin.cpp)
-- `Engine/SkinnedAsset.h` : FReferenceSkeleton (BSDissolveSkin.cpp), GetBoneName (BSDissolveSkin.cpp, BSModelPresenter.cpp), GetNum (BSDissolveSkin.cpp), GetParentIndex (BSDissolveSkin.cpp), GetRefBonePose (BSDissolveSkin.cpp)
+- `Engine/SkeletalMesh.h` : FBoxSphereBounds (BSBossCamera.cpp), FReferenceSkeleton (BSClipAnimInstance.cpp, BSDissolveSkin.cpp), GetRefSkeleton (BSClipAnimInstance.cpp, BSDissolveSkin.cpp)
+- `Engine/SkinnedAsset.h` : FReferenceSkeleton (BSClipAnimInstance.cpp, BSDissolveSkin.cpp), GetBoneName (BSClipAnimInstance.cpp, BSDissolveSkin.cpp, BSModelPresenter.cpp), GetNum (BSClipAnimInstance.cpp, BSDissolveSkin.cpp), GetParentIndex (BSDissolveSkin.cpp), GetRefBonePose (BSDissolveSkin.cpp)
 - `Engine/StaticMesh.h` : FBoxSphereBounds (BSBossCamera.cpp)
 - `Engine/World.h` : DECLARE_MULTICAST_DELEGATE (BSMatchFeed.h), GetDeltaSeconds (BSRecyclerShow.cpp), HasBegunPlay (BSBossStage.cpp, BSEndStage.cpp), SweepSingleByObjectType (BSEndStage.cpp)
 - `GameFramework/Actor.h` : AddTickPrerequisiteComponent (BSHeroItemsComponent.cpp), AttachToActor (BSMatchDirector.cpp), DisableInput (BSMenuSubsystem.cpp), EnableInput (BSMenuSubsystem.cpp), FAttachmentTransformRules (BSMatchDirector.cpp), IsHidden (BSEndStage.cpp, BSRecyclerShow.cpp), SetActorHiddenInGame (BSBossStage.cpp, BSEndStage.cpp)
@@ -60,7 +61,7 @@ Aucune compilation MSVC n'a encore confirmé ces noms. En cas d'erreur sur le PC
 - `Rendering/DrawElements.h` : TOptional (BSRecyclerShow.h)
 - `ShimCore/Containers.h` : FindLastByPredicate (BSMatchDirector.cpp), FromEnd (BSRecyclerShow.cpp), IsSet (BSRecyclerShow.cpp), TInlineAllocator (BSRecyclerShow.cpp), TOptional (BSRecyclerShow.h)
 - `ShimCore/Delegates.h` : DECLARE_MULTICAST_DELEGATE (BSMatchFeed.h), IsBoundToObject (BSMatchHeroRig.cpp), Unbind (BSHeroItemsComponent.cpp, BSHeroItemsComponent.h)
-- `ShimCore/Math.h` : Blue (BSPvpRulesTest.cpp), BoxExtent (BSBladePresenter.cpp, BSBossCamera.cpp, BSDissolveSkin.cpp), FBoxSphereBounds (BSBossCamera.cpp), GetAbsMax (BSRecyclerShow.cpp), GetForwardVector (BSBossStage.cpp), GetRelativeTransform (BSBossStage.cpp), GetScale3D (BSRecyclerScraps.cpp, BSRecyclerShow.cpp), InterpEaseInOut (BSMatchHeroRig.cpp, BSMatchMarker.cpp), Silver (BSDemainFx.cpp), Slerp (BSRecyclerScraps.cpp), TruncToInt (BSDebordementRules.cpp), UnrotateVector (BSMatchHud.cpp)
+- `ShimCore/Math.h` : Blue (BSDemainFx.cpp, BSPvpRulesTest.cpp), BoxExtent (BSBladePresenter.cpp, BSBossCamera.cpp, BSDissolveSkin.cpp), FBoxSphereBounds (BSBossCamera.cpp), GetAbsMax (BSRecyclerShow.cpp), GetForwardVector (BSBossStage.cpp), GetRelativeTransform (BSBossStage.cpp), GetScale3D (BSRecyclerScraps.cpp, BSRecyclerShow.cpp), InterpEaseInOut (BSMatchHeroRig.cpp, BSMatchMarker.cpp), Silver (BSDemainFx.cpp), Slerp (BSRecyclerScraps.cpp), TruncToInt (BSDebordementRules.cpp), UnrotateVector (BSMatchHud.cpp)
 - `ShimCore/Object.h` : GetFName (BSMatchNight.cpp), GetPathName (BSMenuSubsystem.cpp)
 - `ShimCore/Text.h` : ESearchDir (BSRecyclerShow.cpp), FindLastChar (BSAssetPaths.cpp), FromEnd (BSRecyclerShow.cpp), FromName (BSHeroCombat.cpp, BSHeroCombat.h, BSHeroCombatWorld.cpp), IsDigit (BSRecyclerShow.cpp), IsNumeric (BSPvpJsonNumbers.cpp), UTF8_TO_TCHAR (BSBossGoldenTest.cpp, BSPvpGoldenTest.cpp)
 - `SlateCore.h` : ComputeDesiredSize (BSMenuTransit.cpp), EVisibility (BSMenuTransit.cpp), FModifierKeysState (BSMatchPilot.cpp), ForceVolatile (BSMenuTransit.cpp), GetCachedGeometry (BSMatchHud.cpp, BSMatchPilot.cpp), OnKeyDown (BSMatchPilot.cpp), OnMouseButtonDoubleClick (BSMenuTransit.cpp), OnMouseButtonDown (BSMenuTransit.cpp)
@@ -78,8 +79,8 @@ Aucune compilation MSVC n'a encore confirmé ces noms. En cas d'erreur sur le PC
 - `AIController.h` : AAIController, Controller, EPathFollowingRequestResult, FVector, GetPathFollowingComponent, MoveToLocation, SetFocus, StaticClass, TObjectPtr, TSubclassOf, Type, UClass, UPathFollowingComponent
 - `AITypes.h` : FString, FVector, ToString
 - `Animation/AnimCurveTypes.h` : Empty, FBoneContainer
-- `Animation/AnimInstance.h` : CreateAnimInstanceProxy, DeltaSeconds, DestroyAnimInstanceProxy, FAnimInstanceProxy, InProxy, NativeUpdateAnimation, StaticClass, UAnimInstance, UClass, UObject
-- `Animation/AnimInstanceProxy.h` : DeltaSeconds, Evaluate, FAnimInstanceProxy, FBoneContainer, FPoseContext, GetDeltaSeconds, InAnimInstance, Initialize, Output, PreUpdate, UAnimInstance, UObject, Update
+- `Animation/AnimInstance.h` : CreateAnimInstanceProxy, DeltaSeconds, DestroyAnimInstanceProxy, FAnimInstanceProxy, GetSkelMeshComponent, InProxy, NativeUpdateAnimation, StaticClass, UAnimInstance, UClass, UObject
+- `Animation/AnimInstanceProxy.h` : DeltaSeconds, Evaluate, FAnimInstanceProxy, FBoneContainer, FPoseContext, GetDeltaSeconds, GetSkelMeshComponent, InAnimInstance, Initialize, Output, PreUpdate, UAnimInstance, UObject, Update
 - `Animation/AnimMontage.h` : StaticClass, UClass
 - `Animation/AnimNodeBase.h` : Anim, Curve, FAnimInstanceProxy, FCompactPose, FPoseContext, Pose, ResetToRefPose
 - `Animation/AnimSequence.h` : CurrentTime, FAnimExtractContext, FAnimationPoseData, GetAnimationPose, StaticClass, UClass, bExtractRootMotion, bLooping
@@ -96,7 +97,7 @@ Aucune compilation MSVC n'a encore confirmé ces noms. En cas d'erreur sur le PC
 - `Blueprint/WidgetTree.h` : FName, NAME_None, StaticClass, TObjectPtr, TSubclassOf, UClass, UObject, Widget
 - `BoneContainer.h` : FBoneContainer, FCompactPoseBoneIndex, FMeshPoseBoneIndex, FName, FReferenceSkeleton, FTransform, GetParentBoneIndex, GetPoseBoneIndexForBoneName, IsValid, MakeCompactPoseIndex
 - `BoneIndices.h` : FCompactPoseBoneIndex, FMeshPoseBoneIndex, GetInt, GetTypeHash, Index, IsRootBone, IsValid
-- `BonePose.h` : FBoneContainer, FCSPose, FCompactPose, FCompactPoseBoneIndex, FTransform, ForEachBoneIndex, GetBoneContainer, GetComponentSpaceTransform, GetNumBones, GetParentBoneIndex, GetPose, InitPose, IsValid, IsValidIndex, ResetToRefPose, begin
+- `BonePose.h` : FBoneContainer, FCSPose, FCompactPose, FCompactPoseBoneIndex, FTransform, ForEachBoneIndex, GetBoneContainer, GetComponentSpaceTransform, GetNumBones, GetParentBoneIndex, GetPose, InitPose, IsValid, IsValidIndex, ResetToRefPose, SetBoneContainer, begin
 - `Camera/CameraActor.h` : Actor, GetCameraComponent, StaticClass, UClass
 - `Camera/CameraComponent.h` : Camera, FPostProcessSettings, FieldOfView, PostProcessSettings, SetConstraintAspectRatio, SetFieldOfView, SetPostProcessBlendWeight, StaticClass, UClass, bConstrainAspectRatio, bUsePawnControlRotation
 - `Camera/CameraShakeBase.h` : StaticClass, UClass, UObject

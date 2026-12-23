@@ -73,8 +73,16 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void FantassinSwordLit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Guard, const FVector& Tip, float Left, float TimeS);
 	/** Lumière portée par la lame en vol. À appeler à chaque image. */
 	BESTSLAYER_API void FantassinBladeLight(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At);
-	BESTSLAYER_API void FantassinBladeTurn(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir);
-	BESTSLAYER_API void FantassinBladeCatch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, bool bCut);
+	BESTSLAYER_API void FantassinBladeTurn(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, bool bLight = false);
+	BESTSLAYER_API void FantassinBladeCatch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, bool bCut);
+	/** Tranche de retour dépensée dans le Moulinet : deux grands tranchants décalés, jamais un anneau. */
+	BESTSLAYER_API void FantassinReturnSpin(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Dir, float ReachCm);
+	/** Dernière lame de la Tempête absorbée : les autres convergent sur la main, une seule fois. */
+	BESTSLAYER_API void FantassinStormCaught(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand);
+	/** Marque d'Emprise posée : la fissure s'ouvre d'un coup sur le corps. */
+	BESTSLAYER_API void FantassinMarkSet(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& TargetFeet, const FVector& From, int32 Marks);
+	/** Fissures d'énergie tenues sur le corps marqué, une de plus par marque, du côté de l'œil. */
+	BESTSLAYER_API void FantassinCracks(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Middle, float BodyRadiusCm, float BodyHeightCm, const FVector& Camera, int32 Marks, int32 BurstAt, int32 Seed);
 	/** Tour de la lame en vol (rad), partagé avec son modèle 3D. */
 	BESTSLAYER_API float FantassinBladeSpin(int32 Key, float TimeS);
 	/** Axe de rotation de la lame : la verticale, penchée de bank_deg autour de la course. */
@@ -108,7 +116,7 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void SevereLift(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Ground, bool bLanding);
 	BESTSLAYER_API void SevereBoltHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet);
 	BESTSLAYER_API void SevereHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, bool bFinisher);
-	/** Éventail : Origin à hauteur de main. */
+	/** Éventail : lame et langues à la taille ; l'éclat du départ est dans la main (SevereChargeLaunch). */
 	BESTSLAYER_API void SevereFan(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Origin, const FVector& Dir, float Ratio, int32 Count);
 	/** Main qui charge l'Éventail, depuis les pieds et le regard. */
 	BESTSLAYER_API FVector SevereChargeHand(const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Facing);
@@ -118,10 +126,14 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void SevereChargeHold(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, const FVector& Facing, float Ratio, int32 Shards, float TimeS, float FullAgeS);
 	/** Instant où la charge devient prête (bFull faux) ou pleine. */
 	BESTSLAYER_API void SevereChargeMark(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, bool bFull);
-	/** Départ de l'Éventail : les éclats quittent la main (To = devant elle, d'où partent les projectiles). */
-	BESTSLAYER_API void SevereChargeLaunch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, const FVector& Facing, float Ratio, int32 Shards, const FVector& To);
+	/** Départ de l'Éventail : la main se vide d'un coup vers l'avant. */
+	BESTSLAYER_API void SevereChargeLaunch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, const FVector& Dir);
+	/** Place montrée d'un éclat de l'Éventail : il sort de la main et rejoint sa vraie trajectoire (At, partie de From) en launch_join mètres. */
+	BESTSLAYER_API FVector SevereFanPath(const FBSVfxConfig& Cfg, const FVector& At, const FVector& From, const FVector& Hand);
 	/** Charge abandonnée : les éclats retombent en braises. */
 	BESTSLAYER_API void SevereChargeCancel(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand);
+	/** Marque des flammes de la couronne : FBSVfxSim::EndOmen(SevereCrownMark) les éteint si l'ultime est annulé. */
+	inline constexpr int32 SevereCrownMark = 5001;
 	BESTSLAYER_API void SevereCrown(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Facing, float Seconds);
 	/** Sortie de l'ultime : croissants de feu, puis front de flammes qui avance jusqu'à ReachCm (WaveS secondes). */
 	BESTSLAYER_API void SevereWave(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Ground, const FVector& Dir, float ReachCm, float HalfAngleDeg, float WaveS, bool bEcho);
@@ -145,6 +157,13 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void BrecheRam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir);
 	/** Bond du bélier : courte onde d'appui là où il quitte le sol (`leap`). */
 	BESTSLAYER_API void BrecheLeap(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Ground, const FVector& Dir);
+	/**
+	 * Charge prête : fil de lumière tenu sur le bord extérieur d'un rempart (Side −1 gauche, 1 droit). SpinDeg : ouverture du rempart. PopK = sursaut
+	 * restant (0..1), déjà passé par le quota de flashs.
+	 */
+	BESTSLAYER_API void BrecheChargeEdge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Wall, const FVector& Facing, int32 Side, float SpinDeg, float Ratio, float PopK);
+	/** La charge vient d'être prête : quelques éclats d'améthyste au bord d'un rempart. */
+	BESTSLAYER_API void BrecheChargeReady(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Wall);
 	BESTSLAYER_API void BrecheCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float Ratio, bool bFull);
 	BESTSLAYER_API void BrechePush(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm, float HalfAngleDeg);
 	BESTSLAYER_API void BrecheLine(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Start, const FVector& Dir, float LengthCm, float WidthCm);
@@ -157,7 +176,6 @@ namespace BSVfxRecipes
 
 	/** Lame de temps et ses échos, de plus en plus pâles. */
 	BESTSLAYER_API void DemainKick(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step, bool bFinisher);
-	BESTSLAYER_API void DemainThrust(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float LengthCm);
 	BESTSLAYER_API void DemainStep(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To);
 	BESTSLAYER_API void DemainEcho(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, float RadiusCm);
 	BESTSLAYER_API void DemainDive(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float RadiusCm, bool bOnGround);

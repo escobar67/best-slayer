@@ -255,7 +255,7 @@ bool ABSMatchDirector::TryStart()
 	SyncStats();
 	Found->TakeDamageDealt();
 	Found->TakeHealthLost();
-	Sound(TEXT("hero.arrival"), Pawn->GetActorLocation(), Found->HeroId.ToString());
+	bArrivalDue = true;
 	UE_LOG(LogBestSlayer, Log, TEXT("Partie lancée : héros %s, mode %s, boss final %s, graine %d"), *Found->HeroId.ToString(),
 		*Run->GetChoice().Mode, *Run->GetFinalBoss(), Seed);
 	return true;
@@ -469,6 +469,12 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	if (UBSMenuTransit::IsHiding(GetWorld()))
 	{
 		return; // écran de chargement : la première vague et l'annonce des mutateurs attendent d'être vues
+	}
+	if (bArrivalDue)
+	{
+		// Au lever du voile : dessous, tous les volumes sont à zéro
+		bArrivalDue = false;
+		if (const UBSMatchHeroRig* R = Rig.Get()) { Sound(TEXT("hero.arrival"), R->GetOwner()->GetActorLocation(), R->HeroId.ToString()); }
 	}
 	const bool bWasFalling = IsBossFalling();
 	TickBossDeath(DeltaSeconds);
