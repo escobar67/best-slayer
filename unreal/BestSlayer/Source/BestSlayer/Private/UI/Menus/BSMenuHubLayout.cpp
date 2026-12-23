@@ -739,10 +739,10 @@ void BSMenuHubLayout::BuildDummy(TArray<FBSMenuHubFace>& Body, TArray<FBSMenuHub
 	const float Q = Pi * 0.5f;
 	B.Cone(W, {0, 0, 0}, 0.53f, 0.5f, 0.16f, 12, EMat::Iron);
 	B.Cone(W, {0, 0.1f, 0}, 0.11f, 0.11f, 1.35f, 10, EMat::Wood);
-	B.Cone(W, {0, 1.57f, 0}, 0.16f, 0.2f, 0.3f, 10, EMat::Wood);
-	B.Cone(W, {0, 1.87f, 0}, 0.2f, 0.12f, 0.08f, 10, EMat::Wood);
+	B.Cone(W, {0, 1.57f, 0}, 0.16f, 0.2f, 0.3f, 10, EMat::Straw);
+	B.Cone(W, {0, 1.87f, 0}, 0.2f, 0.12f, 0.08f, 10, EMat::Straw);
 	B.Box(W, {1.35f, 0.11f, 0.11f}, {0, 1.42f, 0}, EMat::Wood);
-	B.Disc(W, {0, 1.12f, 0}, 0.49f, 0.2f, 20, EMat::Wood, Q);
+	B.Disc(W, {0, 1.12f, 0}, 0.49f, 0.2f, 20, EMat::Straw, Q);
 	B.Disc(W, {0, 1.12f, 0.12f}, 0.38f, 0.05f, 20, EMat::Iron, Q);
 	T.Disc(W, {0, 1.12f, 0.15f}, 0.29f, 0.04f, 20, EMat::Straw, Q);
 	B.Disc(W, {0, 1.12f, 0.18f}, 0.13f, 0.04f, 16, EMat::Iron, Q);

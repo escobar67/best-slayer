@@ -26,7 +26,9 @@ enum class EBSMenuInput : uint8
 	/** Start de la manette. */
 	Start,
 	/** Effacement dans un champ de saisie. */
-	Erase
+	Erase,
+	/** F, X : la touche Interagir du jeu ; seul un écran ouvert par elle la lit (la forge se referme ainsi). */
+	Interact
 };
 
 /** Sons d'interface, traduits en Cue par le moteur (audio_cues.json). */

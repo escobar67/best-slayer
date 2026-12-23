@@ -17,7 +17,7 @@
 
 namespace BSForgeTestUtil
 {
-	inline const FBSForgeData& Data()
+	inline const FBSForgeData& ForgeData()
 	{
 		static FBSForgeData D;
 		static bool bDone = false;
@@ -38,9 +38,10 @@ namespace BSForgeTestUtil
 			const FString Assets = FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."));
 			FString Po;
 			TArray<FString> Errors;
-			FFileHelper::LoadFileToString(Po, *FPaths::Combine(Assets, TEXT("i18n"), TEXT("fr.po")));
+			const bool bPo = FFileHelper::LoadFileToString(Po, *FPaths::Combine(Assets, TEXT("i18n"), TEXT("fr.po")));
 			D.Texts.ParsePo(Po);
-			BSFlatJsonLoader::LoadFile(FPaths::Combine(Assets, TEXT("ui"), TEXT("cards"), TEXT("card_art.json")), D.CardArt, Errors);
+			const bool bArt = BSFlatJsonLoader::LoadFile(FPaths::Combine(Assets, TEXT("ui"), TEXT("cards"), TEXT("card_art.json")), D.CardArt, Errors);
+			ensure(bPo && bArt);
 #endif
 		}
 		return D;
@@ -67,7 +68,7 @@ namespace BSForgeTestUtil
 	}
 
 	/** Un joueur entre deux vagues. */
-	struct FRun
+	struct FForgeRun
 	{
 		BSItemsTestData::FShipped Shipped;
 		FBSHeroStats Stats;
@@ -76,8 +77,8 @@ namespace BSForgeTestUtil
 		FBSForgeAccess Access;
 		FBSForgeSession Session;
 
-		explicit FRun(const TCHAR* HeroId)
-			: Stats(Shipped.FreshStats()), Purse(Data().Wallet), Craft(4242), Session(Data(), HeroId, HeroJson(HeroId), 2.5f)
+		explicit FForgeRun(const TCHAR* HeroId)
+			: Stats(Shipped.FreshStats()), Purse(ForgeData().Wallet), Craft(4242), Session(ForgeData(), HeroId, HeroJson(HeroId), 2.5f)
 		{
 		}
 		void Give(int32 Gold, int32 Ferrite, int32 Bones, int32 Sap)
@@ -91,7 +92,7 @@ namespace BSForgeTestUtil
 		int32 Take(const TCHAR* Id)
 		{
 			const FBSItemDef Item = Shipped.Item(Id);
-			Data().Items.StatMap.Apply(Stats, Item.Stats, FString(TEXT("item:")) + Id);
+			ForgeData().Items.StatMap.Apply(Stats, Item.Stats, FString(TEXT("item:")) + Id);
 			return Session.TakeItem(Item, Stats).Num();
 		}
 		FBSForgeSheet Build() { return Session.Build(Access, Stats, Purse, &Craft); }

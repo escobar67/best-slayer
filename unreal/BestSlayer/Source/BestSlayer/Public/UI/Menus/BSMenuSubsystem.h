@@ -4,6 +4,7 @@
 // Types complets exigés par le code généré (paramètres d'UFUNCTION)
 #include "Combat/BSHeroCombatComponent.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "Hub/BSHubPractice.h"
 #include "UI/Menus/BSMenuEnd.h"
 #include "UI/Menus/BSMenuHome.h"
 #include "UI/Menus/BSMenuHub.h"
@@ -20,7 +21,9 @@ class UBSMenuTextures;
 class UBSMenuWidget;
 
 /** Écran ouvert, du plus ancien au plus récent : les options et les crédits se posent par-dessus et rendent la main. */
-enum class EBSMenuScreenKind : uint8 { Home, Pause, End, Options, Credits, Records, Guide };
+enum class EBSMenuScreenKind : uint8 { Home, Pause, End, Options, Credits, Records, Guide,
+	/** Écran d'un autre système (la forge) : ses demandes lui reviennent. */
+	Guest };
 
 /**
  * Menus de la partie : accueil, pause, victoire, défaite, options, hub. Ouvre et ferme les écrans, met la partie en pause,
@@ -51,6 +54,10 @@ public:
 	void Open(EBSMenuScreenKind Kind);
 	void CloseAll();
 	bool IsMenuOpen() const { return Stack.Num() > 0; }
+	/** Écran d'un autre système : même pause, même souris, mêmes sons. Handler reçoit ses demandes, sauf « close ». */
+	bool OpenGuest(const TSharedPtr<FBSMenuScreen>& Screen, TFunction<void(const FBSMenuEvent&)> Handler);
+	/** Cet écran est encore ouvert (au-dessus ou sous un autre). */
+	bool HasScreen(const FBSMenuScreen* Screen) const;
 	void RunCommand(const FString& Name);
 
 	/** Partie choisie à l'accueil (héros, carte, mode, difficulté, graine) ; survit au rechargement de la carte. */
@@ -66,6 +73,7 @@ private:
 	{
 		EBSMenuScreenKind Kind = EBSMenuScreenKind::Home;
 		TSharedPtr<FBSMenuScreen> Screen;
+		TFunction<void(const FBSMenuEvent&)> Handler;
 	};
 
 	UPROPERTY(Transient) TObjectPtr<UBSMenuWidget> Widget;
@@ -85,6 +93,8 @@ private:
 	bool bFeedBound = false;
 	/** Les réglages gardés ont été rendus au HUD du joueur. */
 	bool bHudReady = false;
+	/** Volumes gardés posés sur le mixage de ce monde. */
+	bool bAudioReady = false;
 	TWeakObjectPtr<UBSHeroCombatComponent> HeroCombat;
 	FDelegateHandle SpawnHandle;
 	FBSMenuRun Run;
@@ -114,6 +124,7 @@ private:
 	void OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& Event);
 	void PlaySound(EBSMenuSound Sound);
 	void ApplySettings(bool bVideo);
+	void ApplyAudio();
 	void Record(bool bWon, bool bAbandon);
 	void Restart(bool bToHome);
 	void GoToHub();
@@ -134,4 +145,9 @@ private:
 	UFUNCTION() void HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero);
 	UFUNCTION() void HandleHit(const FBSHitLandedInfo& Hit);
 	void HandleDummyHit(int32 Damage, const FString& Tag);
+	void HandlePractice(FBSHubPractice::EBeat Beat);
+	/** Partie passée (rang dans l'historique) : réglages repris, graine déjà saisie. */
+	void ReplayRun(int32 Row);
+	/** Vestiaire : habille le joueur au hub et garde ce choix pour la prochaine partie. */
+	void WearHero(const FString& Id);
 };

@@ -80,6 +80,34 @@ namespace BSMenuDataDetail
 			V.Recent.Reset();
 			Recent.ParseIntoArray(V.Recent, TEXT("|"));
 		}
+		// Une partie passée : « graine;héros;arène;mode;difficulté », dans l'ordre de Recent
+		FString Runs;
+		for (const FBSMenuLaunch& Past : V.RecentRuns)
+		{
+			Runs += FString::Printf(TEXT("%s;%s;%s;%s;%s|"), *Past.SeedText, *Past.Hero, *Past.Map, *Past.Mode, *Past.Difficulty);
+		}
+		Store.Key(TEXT("RecentRuns"), Runs);
+		if (!Store.bSave)
+		{
+			V.RecentRuns.Reset();
+			TArray<FString> Rows;
+			Runs.ParseIntoArray(Rows, TEXT("|"));
+			for (const FString& Row : Rows)
+			{
+				TArray<FString> Parts;
+				Row.ParseIntoArray(Parts, TEXT(";"), false);
+				Parts.SetNum(5);
+				FBSMenuLaunch Past;
+				Past.SeedText = Parts[0];
+				Past.Hero = Parts[1];
+				Past.Map = Parts[2];
+				Past.Mode = Parts[3];
+				Past.Difficulty = Parts[4];
+				V.RecentRuns.Add(Past);
+			}
+			// Profil d'avant l'historique rejouable : ses lignes n'ont pas de graine
+			V.RecentRuns.SetNum(V.Recent.Num());
+		}
 	}
 }
 

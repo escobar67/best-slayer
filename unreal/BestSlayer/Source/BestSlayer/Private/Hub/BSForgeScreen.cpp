@@ -370,6 +370,9 @@ bool FBSForgeScreen::OnInput(EBSMenuInput In)
 	// Au clavier et à la manette, valider paie toujours la fiche affichée, même si la souris traîne ailleurs
 	case EBSMenuInput::Accept: Pay(); return true;
 	case EBSMenuInput::Start: OnBack(); return true;
+	case EBSMenuInput::Interact:
+		if (Time > BSForgeScreenDetail::GuardS) { OnBack(); }
+		return true;
 	default: return false;
 	}
 }

@@ -10,6 +10,8 @@ public class BestSlayer : ModuleRules
 		{
 			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput",
 			"Json", "JsonUtilities",
+			// Presse-papiers : copier la graine d'une partie
+			"ApplicationCore",
 			// HUD de combat et écran des cartes (UI/, dessinés en C++ dans NativePaint)
 			"UMG", "Slate", "SlateCore"
 		});

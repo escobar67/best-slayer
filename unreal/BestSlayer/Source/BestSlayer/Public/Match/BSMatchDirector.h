@@ -74,7 +74,7 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	// --- Joueur -----------------------------------------------------------------------------------------------------
-	/** [Interagir] : point d'intérêt ou portail au contact. */
+	/** [Interagir] : point d'intérêt ou portail au contact ; sinon le Forgeron, entre les vagues. */
 	void PressInteract();
 	/** Achat de l'article Index (0 à 2) de l'étal ouvert, au contact du Marchand. */
 	void PressBuy(int32 Index);
@@ -89,6 +89,8 @@ public:
 	/** Motif d'un lancement impossible (données absentes), vide sinon. */
 	const FString& GetFailure() const { return Failure; }
 	const TArray<FBSMatchToast>& GetToasts() const { return Toasts; }
+	/** Annonce d'un système voisin (transformation gagnée, forge fermée). */
+	void Announce(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig = true) { Say(Title, Sub, Color, bBig); }
 	/** Invite [Interagir], et étal du Marchand s'il est ouvert et au contact ; vides hors de portée. */
 	FString GetPrompt() const;
 	/** L'invite attend une touche ; faux si elle ne fait qu'informer. */

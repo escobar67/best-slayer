@@ -1,0 +1,508 @@
+#include "Hub/BSForgeSubsystem.h"
+
+#include "../UI/Menus/BSMenuSlateCanvas.h"
+#include "Audio/BSAudioSubsystem.h"
+#include "BestSlayer.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/BackgroundBlur.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Data/BSGameDataSubsystem.h"
+#include "Engine/World.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Hero/Common/BSFlatJsonLoader.h"
+#include "InputCoreTypes.h"
+#include "Match/BSMatchDirector.h"
+#include "Match/BSMatchGameMode.h"
+#include "Match/BSMatchHeroRig.h"
+#include "Match/BSMatchPlayerController.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Progression/BSProgressionSubsystem.h"
+#include "Stats/Stats.h"
+#include "UI/Menus/BSMenuDataLoader.h"
+#include "UI/Menus/BSMenuSubsystem.h"
+
+namespace BSForgeSubsystemDetail
+{
+	/** Sous les menus (50), au-dessus du HUD (10) ; l'avis passe sous l'écran des cartes (20). */
+	constexpr int32 BackdropZ = 49;
+	constexpr int32 NoticeZ = 15;
+	constexpr float BlurStrength = 9.f;
+	constexpr float AffordEveryS = 0.25f;
+
+	void Cue(const UObject* Context, const TCHAR* Name)
+	{
+		UBSAudioSubsystem::Cue(Context, FString(Name), FVector::ZeroVector, FString(), false, false);
+	}
+
+	void ForgeCommand(const TArray<FString>& Args, UWorld* World)
+	{
+		UBSForgeSubsystem* Forge = World != nullptr ? World->GetSubsystem<UBSForgeSubsystem>() : nullptr;
+		if (Forge == nullptr)
+		{
+			return;
+		}
+		if (Args.Num() > 0 && Args[0] == TEXT("riche"))
+		{
+			Forge->FillPurse();
+		}
+		if (!Forge->TryOpen())
+		{
+			UE_LOG(LogBestSlayer, Display, TEXT("bs.Forge : aucune partie complète en cours, ou héros à terre."));
+		}
+	}
+	FAutoConsoleCommandWithWorldAndArgs GForgeCommand(TEXT("bs.Forge"),
+		TEXT("Ouvre le Forgeron de la partie. « bs.Forge riche » remplit d'abord la bourse."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&ForgeCommand));
+}
+
+// --- Widgets -----------------------------------------------------------------------------------------------------------
+
+int32 UBSForgeNoticeWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	const int32 Base = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
+	if (Notice == nullptr || Texts == nullptr || !Notice->IsShown())
+	{
+		return Base;
+	}
+	FBSMenuSlateCanvas Canvas(OutDrawElements, Base, AllottedGeometry, nullptr);
+	Notice->Paint(Canvas, *Texts);
+	return Canvas.LastLayer();
+}
+
+void UBSForgeBackdrop::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	if (WidgetTree != nullptr && WidgetTree->RootWidget == nullptr)
+	{
+		UBackgroundBlur* Blur = WidgetTree->ConstructWidget<UBackgroundBlur>();
+		Blur->SetBlurStrength(BSForgeSubsystemDetail::BlurStrength);
+		WidgetTree->RootWidget = Blur;
+	}
+	SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
+// --- Vie du sous-système -----------------------------------------------------------------------------------------------
+
+bool UBSForgeSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
+{
+	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+TStatId UBSForgeSubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UBSForgeSubsystem, STATGROUP_Tickables);
+}
+
+void UBSForgeSubsystem::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	if (UBSProgressionSubsystem* Progress = InWorld.GetSubsystem<UBSProgressionSubsystem>())
+	{
+		ItemHandle = Progress->OnItemTaken.AddUObject(this, &UBSForgeSubsystem::HandleItem);
+	}
+}
+
+void UBSForgeSubsystem::Deinitialize()
+{
+	if (UBSProgressionSubsystem* Progress = GetWorld() != nullptr ? GetWorld()->GetSubsystem<UBSProgressionSubsystem>() : nullptr)
+	{
+		Progress->OnItemTaken.Remove(ItemHandle);
+	}
+	if (NoticeWidget != nullptr)
+	{
+		NoticeWidget->Notice = nullptr;
+		NoticeWidget->Texts = nullptr;
+		NoticeWidget->RemoveFromParent();
+		NoticeWidget = nullptr;
+	}
+	if (Backdrop != nullptr)
+	{
+		Backdrop->RemoveFromParent();
+		Backdrop = nullptr;
+	}
+	Screen.Reset();
+	Forged.Reset();
+	Super::Deinitialize();
+}
+
+bool UBSForgeSubsystem::LoadForgeData()
+{
+	if (bDataTried)
+	{
+		return bDataOk;
+	}
+	bDataTried = true;
+	TArray<FString> Errors;
+	FBSFlatJson Loot;
+	FBSFlatJson ForgeJson;
+	FBSFlatJson StatsJson;
+	FBSFlatJson Currencies;
+	const FString Assets = FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."));
+	bool bOk = BSFlatJsonLoader::LoadDataFile(TEXT("loot_items.json"), Loot, Errors);
+	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("forge.json"), ForgeJson, Errors);
+	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("stats.json"), StatsJson, Errors);
+	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("currencies.json"), Currencies, Errors);
+	bOk &= BSFlatJsonLoader::LoadFile(FPaths::Combine(Assets, TEXT("ui"), TEXT("cards"), TEXT("card_art.json")), Data.CardArt, Errors);
+	FString Po;
+	const FString PoPath = FPaths::Combine(Assets, TEXT("i18n"), TEXT("fr.po"));
+	if (FFileHelper::LoadFileToString(Po, *PoPath))
+	{
+		Data.Texts.ParsePo(Po);
+	}
+	else
+	{
+		Errors.Add(PoPath + TEXT(" illisible"));
+		bOk = false;
+	}
+	FBSItemCatalog::NotePortGaps(Loot);
+	bOk = bOk && Data.Items.Load(Loot, ForgeJson, StatsJson, Errors);
+	bOk = bOk && Data.Wallet.Load(Currencies, Errors);
+	bDataOk = bOk && Errors.IsEmpty();
+	for (const FString& Error : Errors)
+	{
+		UE_LOG(LogBestSlayer, Error, TEXT("Forge : %s"), *Error);
+	}
+	return bDataOk;
+}
+
+// --- Partie ------------------------------------------------------------------------------------------------------------
+
+ABSMatchDirector* UBSForgeSubsystem::Director() const
+{
+	const ABSMatchGameMode* Mode = GetWorld() != nullptr ? GetWorld()->GetAuthGameMode<ABSMatchGameMode>() : nullptr;
+	return Mode != nullptr ? Mode->GetDirector() : nullptr;
+}
+
+FBSRunProgression* UBSForgeSubsystem::Run() const
+{
+	const UBSProgressionSubsystem* Progress = GetWorld() != nullptr ? GetWorld()->GetSubsystem<UBSProgressionSubsystem>() : nullptr;
+	return Progress != nullptr && Progress->IsRunning() ? Progress->GetRun() : nullptr;
+}
+
+int32 UBSForgeSubsystem::Slot() const
+{
+	const UBSProgressionSubsystem* Progress = GetWorld() != nullptr ? GetWorld()->GetSubsystem<UBSProgressionSubsystem>() : nullptr;
+	return Progress != nullptr ? Progress->LocalSlot : 1;
+}
+
+const FBSPlayerProgress* UBSForgeSubsystem::LocalPlayer() const
+{
+	const FBSRunProgression* R = Run();
+	return R != nullptr ? R->Player(Slot()) : nullptr;
+}
+
+FBSForgeSession* UBSForgeSubsystem::Session()
+{
+	const FBSRunProgression* R = Run();
+	const FBSPlayerProgress* Player = LocalPlayer();
+	if (Player == nullptr || Player->Stats == nullptr || Director() == nullptr || !LoadForgeData())
+	{
+		return nullptr;
+	}
+	if (!Forged.IsValid() || SeenRun != R || Forged->GetHeroId() != Player->HeroId)
+	{
+		TArray<FString> Errors;
+		FBSFlatJson HeroJson;
+		FBSFlatJson Progression;
+		BSFlatJsonLoader::LoadDataFile(FString::Printf(TEXT("heroes/%s.json"), *Player->HeroId), HeroJson, Errors);
+		BSFlatJsonLoader::LoadDataFile(TEXT("progression.json"), Progression, Errors);
+		for (const FString& Error : Errors)
+		{
+			UE_LOG(LogBestSlayer, Error, TEXT("Forge : %s"), *Error);
+		}
+		Forged = MakeUnique<FBSForgeSession>(Data, Player->HeroId, HeroJson, Progression.NumberOr(TEXT("pickup_radius"), 3.f));
+		SeenRun = R;
+		SeenStats = Player->Stats;
+	}
+	else if (SeenStats != Player->Stats)
+	{
+		// Héros recréé : ses stats sont neuves, ce qu'il avait forgé lui est rendu sans rien repayer
+		SeenStats = Player->Stats;
+		Forged->Reattach(*Player->Stats);
+		SyncHero();
+	}
+	return Forged.Get();
+}
+
+FBSForgeAccess UBSForgeSubsystem::Access() const
+{
+	FBSForgeAccess A;
+	const ABSMatchDirector* D = Director();
+	const FBSRunProgression* R = Run();
+	A.bForgeInMatch = D != nullptr && D->IsRunning() && R != nullptr;
+	if (!A.bForgeInMatch)
+	{
+		return A;
+	}
+	const EBSMatchStage Stage = D->GetRun().GetState().GetStage();
+	A.bMatchOver = D->IsOver();
+	A.bBetweenWaves = Stage == EBSMatchStage::Prep || Stage == EBSMatchStage::Break;
+	A.bHeroAlive = !D->IsHeroDown();
+	A.bOfferOpen = R->Offers().OpenCount(Slot()) > 0;
+	return A;
+}
+
+void UBSForgeSubsystem::SyncHero() const
+{
+	const ABSMatchDirector* D = Director();
+	const FBSPlayerProgress* Player = LocalPlayer();
+	if (D != nullptr && D->GetRig() != nullptr && Player != nullptr && Player->Stats != nullptr)
+	{
+		D->GetRig()->SyncStats(*Player->Stats);
+	}
+}
+
+void UBSForgeSubsystem::HandleItem(int32 TakenSlot, const FBSItemDef& Item)
+{
+	FBSForgeSession* Forge = TakenSlot == Slot() ? Session() : nullptr;
+	const FBSPlayerProgress* Player = LocalPlayer();
+	if (Forge == nullptr || Player == nullptr)
+	{
+		return;
+	}
+	const TArray<FBSTransformationDef> Gained = Forge->TakeItem(Item, *Player->Stats);
+	if (Gained.Num() == 0)
+	{
+		return;
+	}
+	SyncHero();
+	for (const FBSTransformationDef& T : Gained)
+	{
+		Announce(T);
+	}
+}
+
+void UBSForgeSubsystem::Announce(const FBSTransformationDef& Gained)
+{
+	ABSMatchDirector* D = Director();
+	UBSMatchHeroRig* Rig = D != nullptr ? D->GetRig() : nullptr;
+	if (Rig == nullptr)
+	{
+		return;
+	}
+	if (!Gained.Special.IsEmpty())
+	{
+		// Même chemin que l'effet d'un objet : le volant sait où chaque kit l'attend
+		FBSItemDef Effect;
+		Effect.Id = Gained.Source();
+		Effect.Name = Gained.Name;
+		Effect.Special = Gained.Special;
+		Rig->TakeItem(Effect);
+	}
+	const ACharacter* Hero = Cast<ACharacter>(Rig->GetOwner());
+	if (Hero != nullptr && !FMath::IsNearlyEqual(Gained.Scale, 1.f))
+	{
+		// Le modèle grandit depuis ses pieds ; la capsule, donc les règles, ne changent pas
+		TArray<USkeletalMeshComponent*> Bodies;
+		Hero->GetComponents(Bodies);
+		for (USkeletalMeshComponent* Body : Bodies)
+		{
+			if (Body->GetAttachParent() == Hero->GetRootComponent())
+			{
+				Body->SetRelativeScale3D(Body->GetRelativeScale3D() * Gained.Scale);
+			}
+		}
+	}
+	D->Announce(Gained.Name, Gained.Sub, FLinearColor(FColor::FromHex(Gained.Color)));
+	UBSAudioSubsystem::Cue(this, FString(TEXT("transformation")), Rig->GetOwner()->GetActorLocation());
+}
+
+void UBSForgeSubsystem::FillPurse()
+{
+	FBSRunProgression* R = Run();
+	const FBSPlayerProgress* Player = LocalPlayer();
+	if (R == nullptr || Player == nullptr)
+	{
+		return;
+	}
+	TArray<FBSResourceAmount> Gains;
+	for (const TCHAR* Id : {TEXT("gold"), TEXT("ferrite"), TEXT("bones"), TEXT("sap")})
+	{
+		FBSResourceAmount Amount;
+		Amount.Id = Id;
+		Amount.Amount = FString(Id) == TEXT("gold") ? 2000 : 99;
+		Gains.Add(Amount);
+	}
+	R->Grant(Slot(), Gains);
+}
+
+// --- Écran -------------------------------------------------------------------------------------------------------------
+
+bool UBSForgeSubsystem::TryOpen()
+{
+	ABSMatchDirector* D = Director();
+	FBSForgeSession* Forge = Session();
+	UBSMenuSubsystem* Menus = GetWorld() != nullptr ? GetWorld()->GetSubsystem<UBSMenuSubsystem>() : nullptr;
+	const FBSForgeAccess Now = Access();
+	if (D == nullptr || Forge == nullptr || Menus == nullptr || Menus->IsMenuOpen() || bWaitRelease || !Now.bForgeInMatch || Now.bMatchOver
+		|| !Now.bHeroAlive || Now.bOfferOpen)
+	{
+		return false;
+	}
+	const double Clock = GetWorld()->GetRealTimeSeconds();
+	if (!Now.IsOpen())
+	{
+		// Une vague court : le dire une fois, sans noyer le combat sous le même message
+		if (Clock - RefusedAt > 3.0)
+		{
+			RefusedAt = Clock;
+			D->Announce(Data.Texts.Get(TEXT("forge.unavailable")), FString(), FLinearColor(FColor(236, 230, 218)), false);
+		}
+		return true;
+	}
+	const FBSPlayerProgress* Player = LocalPlayer();
+	FBSRunProgression* R = Run();
+	const TSharedPtr<FBSForgeScreen> Made = MakeShared<FBSForgeScreen>(Data.Texts,
+		Forge->Build(Now, *Player->Stats, Player->Wallet, R->Rng.Stream(TEXT("craft"), Slot())));
+	const TWeakObjectPtr<UBSForgeSubsystem> Weak(this);
+	if (!Menus->OpenGuest(Made, [Weak](const FBSMenuEvent& Event)
+		{
+			if (UBSForgeSubsystem* Self = Weak.Get()) { Self->HandleEvent(Event); }
+		}))
+	{
+		return false;
+	}
+	Screen = Made;
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC != nullptr && Backdrop == nullptr)
+	{
+		Backdrop = CreateWidget<UBSForgeBackdrop>(PC, UBSForgeBackdrop::StaticClass());
+	}
+	if (Backdrop != nullptr && !Backdrop->IsInViewport())
+	{
+		Backdrop->AddToViewport(BSForgeSubsystemDetail::BackdropZ);
+	}
+	return true;
+}
+
+void UBSForgeSubsystem::HandleEvent(const FBSMenuEvent& Event)
+{
+	FBSForgeSession* Forge = Session();
+	const FBSPlayerProgress* Player = LocalPlayer();
+	FBSRunProgression* R = Run();
+	if (Forge == nullptr || Player == nullptr || R == nullptr || !Screen.IsValid())
+	{
+		return;
+	}
+	FBSForgeAnswer Answer;
+	const bool bEnchant = Event.Id == TEXT("forge_enchant");
+	if (bEnchant)
+	{
+		FString Item;
+		FString Bonus;
+		if (!Event.Arg.Split(TEXT("|"), &Item, &Bonus))
+		{
+			return;
+		}
+		Answer = Forge->Enchant(Item, Bonus, Access(), *Player->Stats, Player->Wallet);
+	}
+	else if (Event.Id == TEXT("forge_buy"))
+	{
+		Answer = Forge->Buy(Event.Arg, Access(), *Player->Stats, Player->Wallet);
+	}
+	else
+	{
+		return;
+	}
+	if (Answer.bOk)
+	{
+		FString Reason;
+		if (!R->Spend(Slot(), Answer.Paid, &Reason))
+		{
+			UE_LOG(LogBestSlayer, Error, TEXT("Forge : achat accordé mais non payé (%s)"), *Reason);
+		}
+		SyncHero();
+		// Le marteau, puis la voix de la matière : métal forgé, ou sève qui prend
+		BSForgeSubsystemDetail::Cue(this, TEXT("shield_block"));
+		BSForgeSubsystemDetail::Cue(this, bEnchant ? TEXT("item_gain_high") : TEXT("item_gain"));
+		AffordWait = 0.f;
+	}
+	PushSheet(*Forge);
+	Screen->Answer(Answer.Text, Answer.bOk);
+}
+
+void UBSForgeSubsystem::PushSheet(FBSForgeSession& Forge)
+{
+	const FBSPlayerProgress* Player = LocalPlayer();
+	Screen->Refresh(Forge.Build(Access(), *Player->Stats, Player->Wallet, Run()->Rng.Stream(TEXT("craft"), Slot())));
+}
+
+void UBSForgeSubsystem::Close()
+{
+	Screen.Reset();
+	if (Backdrop != nullptr)
+	{
+		Backdrop->RemoveFromParent();
+	}
+	bWaitRelease = true;
+	ClosedAt = GetWorld()->GetRealTimeSeconds();
+}
+
+void UBSForgeSubsystem::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	UWorld* World = GetWorld();
+	APlayerController* PC = World != nullptr ? World->GetFirstPlayerController() : nullptr;
+	if (PC == nullptr)
+	{
+		return;
+	}
+	const UBSMenuSubsystem* Menus = World->GetSubsystem<UBSMenuSubsystem>();
+	if (Screen.IsValid() && (Menus == nullptr || !Menus->HasScreen(Screen.Get())))
+	{
+		Close();
+	}
+	// Plus long que le délai avant répétition d'une touche tenue
+	const bool bLate = World->GetRealTimeSeconds() - ClosedAt > 0.8 && !PC->IsInputKeyDown(EKeys::F) && !PC->IsInputKeyDown(EKeys::Gamepad_FaceButton_Left);
+	if (bLate || PC->WasInputKeyJustReleased(EKeys::F) || PC->WasInputKeyJustReleased(EKeys::Gamepad_FaceButton_Left))
+	{
+		bWaitRelease = false;
+	}
+	TickNotice(DeltaTime);
+}
+
+void UBSForgeSubsystem::TickNotice(float DeltaTime)
+{
+	const ABSMatchDirector* D = Director();
+	const UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>();
+	const bool bMenu = Menus != nullptr && Menus->IsMenuOpen();
+	const FBSForgeAccess Now = Access();
+	const bool bOpen = D != nullptr && !bMenu && Now.IsOpen() && D->GetStall() == nullptr;
+	AffordWait -= DeltaTime;
+	if (bOpen && AffordWait <= 0.f)
+	{
+		AffordWait = BSForgeSubsystemDetail::AffordEveryS;
+		FBSForgeSession* Forge = Session();
+		const FBSPlayerProgress* Player = LocalPlayer();
+		Notice.bCanPay = Forge != nullptr && Player != nullptr && Forge->CanAffordSomething(Now, *Player->Stats, Player->Wallet);
+	}
+	Notice.bWanted = bOpen && bDataOk;
+	if (!Notice.bWanted && !Notice.IsShown())
+	{
+		return;
+	}
+	Notice.bKeyTaken = D != nullptr && D->DoesPromptAct();
+	const ABSMatchPlayerController* PC = Cast<ABSMatchPlayerController>(GetWorld()->GetFirstPlayerController());
+	Notice.bPad = PC != nullptr && PC->IsOnGamepad();
+	Notice.Tick(DeltaTime);
+	if (NoticeWidget == nullptr && PC != nullptr)
+	{
+		Notice.bReduceMotion = BSMenuDataLoader::LoadSettings().bReduceMotion;
+		NoticeWidget = CreateWidget<UBSForgeNoticeWidget>(GetWorld()->GetFirstPlayerController(), UBSForgeNoticeWidget::StaticClass());
+		if (NoticeWidget != nullptr)
+		{
+			NoticeWidget->Notice = &Notice;
+			NoticeWidget->Texts = &Data.Texts;
+			NoticeWidget->SetVisibility(ESlateVisibility::HitTestInvisible);
+			NoticeWidget->AddToViewport(BSForgeSubsystemDetail::NoticeZ);
+		}
+	}
+	if (NoticeWidget != nullptr)
+	{
+		// Les écrans couvrent tout : l'avis s'efface d'un coup avec le HUD
+		NoticeWidget->SetVisibility(bMenu ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+	}
+}

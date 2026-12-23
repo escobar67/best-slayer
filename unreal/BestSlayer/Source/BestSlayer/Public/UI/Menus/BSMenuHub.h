@@ -119,28 +119,43 @@ public:
 	FBSMenuWorkshop Workshop;
 	FBSMenuEnv Env;
 	float Time = 0.f;
+	/** Consigne brève au centre bas (« ONDE D'ENTRAÎNEMENT · [clic droit]… »). */
+	void ShowCue(const FString& Text, const FBSMenuColor& Tint, float Seconds);
 	void Paint(IBSMenuCanvas& C) const;
 
 private:
 	const FBSMenuCatalog& Catalog;
+	FString CueText;
+	FBSMenuColor CueTint;
+	float CueAt = -10.f;
+	float CueS = 0.f;
 	void PaintWorkshop(IBSMenuCanvas& C) const;
 };
 
-/** Tableau des records : maîtrise, totaux, objectifs, dernières parties. Événement : « close ». */
+/**
+ * Tableau des records : maîtrise, totaux, objectifs, dernières parties. Événements : « replay_run » et « copy_seed »
+ * (Arg : rang de la ligne), « close ».
+ */
 class BESTSLAYER_API FBSMenuRecords : public FBSMenuScreen
 {
 public:
+	/** Lignes de l'historique affichées. */
+	static constexpr int32 MaxRuns = 5;
 	FBSMenuRecords(const FBSMenuCatalog& InCatalog, const FBSMenuProfile& InProfile) : FBSMenuScreen(InCatalog.Texts), Catalog(InCatalog), Profile(InProfile) {}
 
 protected:
 	virtual void Rebuild() override;
-	virtual void OnAccept(const FBSMenuItem&) override { OnBack(); }
+	virtual void OnAccept(const FBSMenuItem& Item) override;
 	virtual void OnBack() override { Sound(EBSMenuSound::Back); Emit(TEXT("close")); }
 	virtual void OnPaint(IBSMenuCanvas& C) const override;
 
 private:
 	const FBSMenuCatalog& Catalog;
 	FBSMenuProfile Profile;
+	/** Ligne dont la graine vient d'être copiée. */
+	int32 Copied = -1;
+	/** Graine de la ligne ; vide si elle est inconnue. */
+	FString SeedOf(int32 Row) const { return Profile.RecentRuns.IsValidIndex(Row) ? Profile.RecentRuns[Row].SeedText : FString(); }
 };
 
 /** Guide de combat du héros. Événements : « workshop » (atelier sur le mannequin), « close ». */

@@ -29,8 +29,10 @@ struct FBSMenuProfile
 	/** Secondes ; 0 : aucun record. */
 	float BestTime = 0.f;
 	int32 Pm = 0;
-	/** Cinq derniers résultats, le plus récent d'abord (« Victoire  ·  Fantassin  ·  12:04 »). */
+	/** Derniers résultats, le plus récent d'abord (« Victoire  ·  Fantassin  ·  12:04 »). */
 	TArray<FString> Recent;
+	/** Partie de chaque ligne de Recent, pour la rejouer à l'identique ; SeedText vide : graine inconnue (ancienne ligne). */
+	TArray<FBSMenuLaunch> RecentRuns;
 	/** Partie suspendue à reprendre (vide : aucune). */
 	FString Suspended;
 	FBSMenuLaunch Last;
@@ -43,12 +45,17 @@ enum class EBSMenuHomePhase : uint8 { Main, Hero, Setup };
 /**
  * Accueil (main_menu.gd) : entrées principales, puis choix du héros en pied, puis réglages de la partie.
  * Événements : « launch » (lire GetLaunch), « resume », « tutorial », « hub », « court », « credits », « practice »,
- * « options », « quit ».
+ * « options », « quit » ; au vestiaire du hub, « wear_hero » (Arg : le héros à porter).
  */
 class BESTSLAYER_API FBSMenuHome : public FBSMenuScreen
 {
 public:
 	FBSMenuHome(const FBSMenuCatalog& InCatalog, const FBSMenuProfile& InProfile, EBSMenuHomePhase Start = EBSMenuHomePhase::Main);
+
+	/** Vestiaire du hub : « Choisir » habille le joueur sur place au lieu de préparer une partie. */
+	bool bWardrobe = false;
+	/** « Rejouer » d'une partie passée : héros, arène et mode viennent du profil, la graine d'ici. */
+	void PresetSeed(const FString& Code) { Launch.SeedText = Code; }
 
 	EBSMenuHomePhase GetPhase() const { return Phase; }
 	const FBSMenuLaunch& GetLaunch() const { return Launch; }

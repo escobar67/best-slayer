@@ -3,13 +3,15 @@
 // Cloud : bash unreal/tools/cloud-tests/run.sh hub_forge
 // Aperçus : BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh hub_forge ; python3 unreal/tools/menu_previews.py <dossier> <sortie>
 
-#include "BSTestMacros.h"
+#include "../../Tests/BSTestMacros.h"
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
 #include "BSForgeTestCanvas.h"
 #include "BSForgeTestData.h"
+#include "Hub/BSForgeNotice.h"
 #include "Hub/BSForgeScreen.h"
+#include "Hub/BSHubPractice.h"
 
 /** BS_EQ compare des nombres ; ceci compare des textes. */
 #define BS_SAME(What, A, B) BS_TRUE(What, (A) == (B))
@@ -57,7 +59,7 @@ BS_TEST(FBSForgeSheetNumbersTest, "BestSlayer.Forge.Nombres")
 
 BS_TEST(FBSForgeTrackTest, "BestSlayer.Forge.AchatVoie")
 {
-	FRun R(TEXT("fantassin"));
+	FForgeRun R(TEXT("fantassin"));
 	R.Give(100, 3, 0, 0);
 	const FBSForgeSheet Before = R.Build();
 	const FBSForgeSheetRow* Row = FindRow(Before, TEXT("track:rallonge"));
@@ -80,7 +82,7 @@ BS_TEST(FBSForgeTrackTest, "BestSlayer.Forge.AchatVoie")
 
 BS_TEST(FBSForgeRefusalTest, "BestSlayer.Forge.Refus")
 {
-	FRun R(TEXT("fantassin"));
+	FForgeRun R(TEXT("fantassin"));
 	R.Give(10, 0, 0, 0);
 	const FBSForgeAnswer Poor = R.Buy(TEXT("track:rallonge"));
 	BS_FALSE("sans argent", Poor.bOk);
@@ -101,7 +103,7 @@ BS_TEST(FBSForgeRefusalTest, "BestSlayer.Forge.Refus")
 
 BS_TEST(FBSForgeMutationTest, "BestSlayer.Forge.Mutations")
 {
-	FRun R(TEXT("severe"));
+	FForgeRun R(TEXT("severe"));
 	R.Give(900, 20, 9, 0);
 	FBSForgeSheet S = R.Build();
 	BS_TRUE("verrouillées au début", S.Rows.Last().Kind == EBSForgeRowKind::Locked);
@@ -122,7 +124,7 @@ BS_TEST(FBSForgeMutationTest, "BestSlayer.Forge.Mutations")
 
 BS_TEST(FBSForgeEnchantTest, "BestSlayer.Forge.Renforts")
 {
-	FRun R(TEXT("fantassin"));
+	FForgeRun R(TEXT("fantassin"));
 	R.Give(0, 0, 0, 3);
 	R.Take(TEXT("lame_aiguisee"));
 	R.Take(TEXT("vitalite_rare"));
@@ -149,7 +151,7 @@ BS_TEST(FBSForgeEnchantTest, "BestSlayer.Forge.Renforts")
 
 BS_TEST(FBSForgeReattachTest, "BestSlayer.Forge.Reapparition")
 {
-	FRun R(TEXT("severe"));
+	FForgeRun R(TEXT("severe"));
 	R.Give(900, 20, 9, 9);
 	const FString First = R.Build().Rows[0].Action;
 	BS_TRUE("rang 1", R.Buy(*First).bOk);
@@ -171,7 +173,7 @@ BS_TEST(FBSForgeReattachTest, "BestSlayer.Forge.Reapparition")
 
 BS_TEST(FBSForgeNoticeTest, "BestSlayer.Forge.Abordable")
 {
-	FRun R(TEXT("breche"));
+	FForgeRun R(TEXT("breche"));
 	R.Give(0, 0, 0, 0);
 	BS_FALSE("bourse vide", R.Session.CanAffordSomething(R.Access, R.Stats, R.Purse));
 	R.Give(40, 1, 0, 0);
@@ -183,11 +185,11 @@ BS_TEST(FBSForgeNoticeTest, "BestSlayer.Forge.Abordable")
 
 BS_TEST(FBSForgeScreenInputTest, "BestSlayer.Forge.Ecran.Commandes")
 {
-	FRun R(TEXT("fantassin"));
+	FForgeRun R(TEXT("fantassin"));
 	R.Give(500, 9, 2, 4);
 	R.Take(TEXT("lame_aiguisee"));
 	R.Take(TEXT("vitalite_rare"));
-	FBSForgeScreen S(Data().Texts, R.Build());
+	FBSForgeScreen S(ForgeData().Texts, R.Build());
 	S.Resize(1920.f);
 	FString Arg;
 	S.Input(EBSMenuInput::Accept);
@@ -221,9 +223,9 @@ BS_TEST(FBSForgeScreenInputTest, "BestSlayer.Forge.Ecran.Commandes")
 
 BS_TEST(FBSForgeScreenMouseTest, "BestSlayer.Forge.Ecran.Souris")
 {
-	FRun R(TEXT("severe"));
+	FForgeRun R(TEXT("severe"));
 	R.Give(500, 9, 2, 4);
-	FBSForgeScreen S(Data().Texts, R.Build());
+	FBSForgeScreen S(ForgeData().Texts, R.Build());
 	S.Resize(1920.f);
 	Settle(S, 0.4f);
 	S.PointerMove({300.f, 290.f});
@@ -249,13 +251,13 @@ BS_TEST(FBSForgeScreenLayoutTest, "BestSlayer.Forge.Ecran.MiseEnPage")
 	{
 		for (const TCHAR* Hero : {TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")})
 		{
-			FRun R(Hero);
+			FForgeRun R(Hero);
 			R.Give(99999, 9999, 999, 999);
 			for (const TCHAR* Id : {TEXT("coeur_reacteur_maudit"), TEXT("cape_dernier_souffle"), TEXT("lame_aiguisee")}) { R.Take(Id); }
 			const FString First = R.Build().Rows[0].Action;
 			R.Buy(*First);
 			R.Buy(*First);
-			FBSForgeScreen S(Data().Texts, R.Build());
+			FBSForgeScreen S(ForgeData().Texts, R.Build());
 			S.Resize(W);
 			for (int32 Tab = 0; Tab < 2; ++Tab)
 			{
@@ -289,11 +291,11 @@ BS_TEST(FBSForgeScreenPreviewTest, "BestSlayer.Forge.Ecran.Apercus")
 		return C.Calls;
 	};
 	{
-		FRun R(TEXT("fantassin"));
+		FForgeRun R(TEXT("fantassin"));
 		R.Give(248, 5, 1, 2);
 		for (const TCHAR* Id : {TEXT("lame_aiguisee"), TEXT("reflexes_vifs"), TEXT("cape_dernier_souffle")}) { R.Take(Id); }
 		R.Buy(TEXT("track:rallonge"));
-		FBSForgeScreen S(Data().Texts, R.Build());
+		FBSForgeScreen S(ForgeData().Texts, R.Build());
 		S.Resize(1920.f);
 		Settle(S, 1.f);
 		BS_TRUE("dessine", Shot(S, 1920.f, "forge-arme") > 100);
@@ -311,7 +313,7 @@ BS_TEST(FBSForgeScreenPreviewTest, "BestSlayer.Forge.Ecran.Apercus")
 		S.Input(EBSMenuInput::NextTab);
 		Settle(S, 0.6f);
 		Shot(S, 1920.f, "forge-objets");
-		FBSForgeScreen Pad(Data().Texts, R.Build());
+		FBSForgeScreen Pad(ForgeData().Texts, R.Build());
 		Pad.Env.bPad = true;
 		Pad.Resize(1440.f);
 		Settle(Pad, 1.f);
@@ -319,13 +321,13 @@ BS_TEST(FBSForgeScreenPreviewTest, "BestSlayer.Forge.Ecran.Apercus")
 	}
 	for (const TCHAR* Hero : {TEXT("severe"), TEXT("demain_9"), TEXT("breche")})
 	{
-		FRun R(Hero);
+		FForgeRun R(Hero);
 		R.Give(640, 12, 3, 0);
 		const FString First = R.Build().Rows[0].Action;
 		R.Buy(*First);
 		R.Buy(*First);
 		R.Buy(TEXT("tranchant"));
-		FBSForgeScreen S(Data().Texts, R.Build());
+		FBSForgeScreen S(ForgeData().Texts, R.Build());
 		S.Resize(1920.f);
 		Settle(S, 2.3f);
 #ifdef BS_CLOUD_TESTS
@@ -335,8 +337,81 @@ BS_TEST(FBSForgeScreenPreviewTest, "BestSlayer.Forge.Ecran.Apercus")
 		Settle(S, 0.5f);
 		FForgeRecorder C(1920.f);
 		S.Paint(C);
-		BS_TRUE("onglet vide expliqué", C.HasText(Data().Texts.Get(R.Build().ItemsHint()).Mid(0, 12)));
+		BS_TRUE("onglet vide expliqué", C.HasText(ForgeData().Texts.Get(R.Build().ItemsHint()).Mid(0, 12)));
 	}
+	BS_PASS;
+}
+
+// --- Avis entre les vagues, onde d'entraînement ------------------------------------------------------------------------
+
+BS_TEST(FBSForgePlateTest, "BestSlayer.Forge.Avis")
+{
+	using namespace BSForgeTestUtil;
+	FBSForgeNotice N;
+	N.Tick(1.f);
+	BS_FALSE("rien pendant une vague", N.IsShown());
+	N.bWanted = true;
+	N.bCanPay = true;
+	for (int32 I = 0; I < 20; ++I) { N.Tick(0.05f); }
+	BS_TRUE("visible entre les vagues", N.IsShown());
+	const auto Shot = [&N](float W, const char* Name)
+	{
+		FForgeRecorder C(W);
+		N.Paint(C, ForgeData().Texts);
+		C.Save(Name);
+		const FBSMenuRect R = N.Rect(C, ForgeData().Texts);
+		return R.X >= 0.f && R.Right() <= W && R.Y > 130.f && C.HasText(ForgeData().Texts.Get(TEXT("forge.available")));
+	};
+	BS_TRUE("clavier, dans l'écran, sous la série", Shot(1920.f, "avis-forge"));
+	N.bPad = true;
+	N.bCanPay = false;
+	BS_TRUE("manette en 4:3", Shot(1440.f, "avis-forge-manette"));
+	N.bWanted = false;
+	N.Tick(1.f);
+	BS_FALSE("effacé quand la vague part", N.IsShown());
+	BS_PASS;
+}
+
+BS_TEST(FBSForgeInteractTest, "BestSlayer.Forge.Ecran.TouchePourFermer")
+{
+	using namespace BSForgeTestUtil;
+	FForgeRun R(TEXT("fantassin"));
+	FBSForgeScreen S(ForgeData().Texts, R.Build());
+	S.Resize(1920.f);
+	S.Input(EBSMenuInput::Interact);
+	BS_FALSE("l'appui qui ouvre ne referme pas", S.HasEvent(TEXT("close")));
+	S.Tick(0.4f);
+	S.Input(EBSMenuInput::Interact);
+	BS_TRUE("la même touche referme", S.HasEvent(TEXT("close")));
+	BS_PASS;
+}
+
+BS_TEST(FBSHubPracticeTest, "BestSlayer.Hub.OndeEntrainement")
+{
+	using EBeat = FBSHubPractice::EBeat;
+	FBSHubPractice P;
+	const float Dt = 0.01f;
+	float At = 0.f;
+	float FirstWindup = -1.f;
+	float FirstHit = -1.f;
+	float SecondHit = -1.f;
+	bool bGuard = true;
+	int32 Missed = 0;
+	for (int32 I = 0; I < 1000; ++I)
+	{
+		At = static_cast<float>(I + 1) * Dt;
+		const EBeat Beat = P.Tick(Dt, true, bGuard);
+		if (Beat == EBeat::Windup && FirstWindup < 0.f) { FirstWindup = At; }
+		if (Beat == EBeat::Blocked) { (FirstHit < 0.f ? FirstHit : SecondHit) = At; }
+		if (SecondHit > 0.f) { bGuard = false; }
+		if (Beat == EBeat::Missed) { ++Missed; }
+	}
+	BS_NEAR("première onde", FirstWindup, FBSHubPractice::FirstS, 0.03f);
+	BS_NEAR("élan", FirstHit - FirstWindup, FBSHubPractice::WindupS, 0.03f);
+	BS_NEAR("rythme", SecondHit - FirstHit, FBSHubPractice::PeriodS, 0.05f);
+	BS_TRUE("sans garde, l'onde passe sans blesser", Missed >= 1);
+	P.Tick(Dt, false, false);
+	BS_NEAR("loin : l'élan retombe", P.Windup(), 0.f, 1e-6f);
 	BS_PASS;
 }
 

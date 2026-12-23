@@ -163,7 +163,7 @@ if ($Retour) {
     # Tout ce que le cloud a changé sans le PC : modèles d'abord, matériaux ensuite (un réimport les remet à zéro)
     & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "prepare-models.ps1") 2>&1 | Tee-Object -FilePath (Join-Path $Saved "prepare-models.log")
     $ok += "prepare-models.ps1 : code $LASTEXITCODE"
-    $Scripts = @("import_models.py") + $Scripts + @("import_audio.py", "arena\build_fonderie.py", "arena\radome\build_radome.py")
+    $Scripts = @("import_models.py") + $Scripts + @("import_audio.py", "arena\build_fonderie.py", "arena\hub\build_hub.py", "arena\radome\build_radome.py")
     $ScriptLimit = 3600
 }
 foreach ($script in $Scripts) {
@@ -179,7 +179,7 @@ if (Test-Path $matReport) {
     $gris = @((Get-Content $matReport -Raw -Encoding UTF8 | ConvertFrom-Json).errors)
     if ($gris.Count) { $Resume["materiaux"] += " ; SANS TEXTURE : " + ($gris -join " | ") }
 }
-Get-ChildItem $Saved -Include "materiaux-modeles.json", "play_materials.json", "vfx_materials.json", "import-modeles.json", "import-audio.json", "arena-build.json", "radome-build.json" -Recurse -Depth 0 -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
+Get-ChildItem $Saved -Include "materiaux-modeles.json", "play_materials.json", "vfx_materials.json", "import-modeles.json", "import-audio.json", "arena-build.json", "hub-build.json", "radome-build.json" -Recurse -Depth 0 -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
 
 # --- 4. Partie de contrôle : captures, mesures, animateurs actifs -------------------------------------------------------
 if ((Left) -gt 60) {

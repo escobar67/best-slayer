@@ -31,6 +31,7 @@ namespace BSMenuWidgetDetail
 			{EKeys::Right, EBSMenuInput::Right, false}, {EKeys::Enter, EBSMenuInput::Accept, false}, {EKeys::SpaceBar, EBSMenuInput::Accept, true},
 			{EKeys::Escape, EBSMenuInput::Back, false}, {EKeys::Tab, EBSMenuInput::Details, false}, {EKeys::BackSpace, EBSMenuInput::Erase, false},
 			{EKeys::Q, EBSMenuInput::PrevTab, true}, {EKeys::E, EBSMenuInput::NextTab, true},
+			{EKeys::F, EBSMenuInput::Interact, true}, {EKeys::Gamepad_FaceButton_Left, EBSMenuInput::Interact, false},
 			{EKeys::Gamepad_DPad_Up, EBSMenuInput::Up, false}, {EKeys::Gamepad_DPad_Down, EBSMenuInput::Down, false},
 			{EKeys::Gamepad_DPad_Left, EBSMenuInput::Left, false}, {EKeys::Gamepad_DPad_Right, EBSMenuInput::Right, false},
 			{EKeys::Gamepad_FaceButton_Bottom, EBSMenuInput::Accept, false}, {EKeys::Gamepad_FaceButton_Right, EBSMenuInput::Back, false},

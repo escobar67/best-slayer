@@ -9,6 +9,7 @@
 
 #include "UI/Menus/BSMenuEnd.h"
 #include "UI/Menus/BSMenuHome.h"
+#include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSMenuHub.h"
 #include "UI/Menus/BSMenuHubLayout.h"
 #include "UI/Menus/BSMenuOptions.h"
@@ -272,6 +273,11 @@ namespace BSMenusTestUtil
 		P.BestTime = 724.f;
 		P.Pm = 610;
 		P.Recent = {TEXT("Victoire  ·  Le Fantassin  ·  12:04"), TEXT("Défaite  ·  Le Fantassin  ·  08:41"), TEXT("Victoire  ·  Le Fantassin  ·  13:20")};
+		P.RecentRuns.Add(FBSMenuLaunch());
+		P.RecentRuns.Add(FBSMenuLaunch());
+		P.RecentRuns[0].SeedText = BSMenuSeed::Encode(481516);
+		P.RecentRuns[0].Hero = TEXT("fantassin");
+		P.RecentRuns[1].SeedText = BSMenuSeed::Encode(2342);
 		P.Last.Hero = TEXT("fantassin");
 		P.Last.Map = TEXT("fonderie");
 		P.Version = TEXT("Alpha 0.3");
@@ -759,6 +765,29 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 	Records.Resize(1920.f);
 	Wait(Records, 1.5f);
 	BS_TRUE("records lisibles", PaintFlaws(Records, "hub_records").IsEmpty());
+	// Historique : la graine se copie ou se rejoue ; une ancienne ligne sans graine n'a pas de bouton
+	BS_TRUE("ligne sans graine", Records.GetPage().Find(TEXT("replay:2")) == nullptr);
+	const FBSMenuRect Copy = Records.GetPage().Find(TEXT("copy:1"))->Rect;
+	Records.PointerDown({Copy.X + 5.f, Copy.Y + 5.f});
+	BS_TRUE("graine copiée", Records.HasEvent(TEXT("copy_seed")) && Records.Events.Last().Arg == FString(TEXT("1")));
+	Records.Input(EBSMenuInput::Right);
+	Records.Input(EBSMenuInput::Accept);
+	BS_TRUE("partie rejouée", Records.HasEvent(TEXT("replay_run")) && Records.Events.Last().Arg == FString(TEXT("1")));
+	Wait(Records, 0.3f);
+	BS_TRUE("copie confirmée lisible", PaintFlaws(Records, "hub_records_copie").IsEmpty());
+	FBSMenuHome Again(Slice(), Profile(), EBSMenuHomePhase::Setup);
+	Again.PresetSeed(BSMenuSeed::Encode(2342));
+	Again.Resize(1920.f);
+	Again.Input(EBSMenuInput::Accept);
+	Wait(Again, 1.f);
+	BS_TRUE("même graine relancée", Again.HasEvent(TEXT("launch")) && Again.GetLaunch().Seed == 2342);
+	// Vestiaire : choisir habille le joueur, sans passer par les réglages de partie
+	FBSMenuHome Wardrobe(Slice(), Profile(), EBSMenuHomePhase::Hero);
+	Wardrobe.bWardrobe = true;
+	Wardrobe.Resize(1920.f);
+	Wait(Wardrobe, 0.5f);
+	Wardrobe.Input(EBSMenuInput::Accept);
+	BS_TRUE("héros porté", Wardrobe.HasEvent(TEXT("wear_hero")) && Wardrobe.GetPhase() == EBSMenuHomePhase::Hero);
 	for (const FString& Id : BSMenuCatalog::HeroIds())
 	{
 		FBSMenuGuide Guide(Slice(), Id);
@@ -788,6 +817,8 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 	O.Workshop.Start(TEXT("fantassin"));
 	O.Workshop.Hit(TEXT("finisher"), 1.f);
 	O.Workshop.Hit(TEXT("dash"), 2.9f);
+	O.ShowCue(FString(TEXT("ONDE D’ENTRAÎNEMENT  ·  [Clic droit] pour lever la garde")), BSMenuTint::SteelLight, 0.85f);
+	O.Time += 0.3f;
 	FRecorder R2;
 	O.Paint(R2);
 	R2.Save("hub_atelier");
@@ -795,9 +826,49 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 	BS_PASS;
 }
 
+#ifdef BS_CLOUD_TESTS
+/** Géométrie du hub pour unreal/tools/hub_preview.py : « f matière 12 nombres », « l » pour une lumière (m, repère de Godot). */
+static void SaveHubScene(const FBSMenuHubDecor& D)
+{
+	const char* Dir = std::getenv("BS_MENU_DUMP");
+	FILE* F = Dir != nullptr ? std::fopen((std::string(Dir) + "/hub_scene.txt").c_str(), "w") : nullptr;
+	if (F == nullptr)
+	{
+		return;
+	}
+	TArray<FBSMenuHubFace> Dummy;
+	TArray<FBSMenuHubFace> Target;
+	BSMenuHubLayout::BuildDummy(Dummy, Target);
+	auto Put = [F](const TArray<FBSMenuHubFace>& Faces, const FVector& At)
+	{
+		for (const FBSMenuHubFace& Face : Faces)
+		{
+			std::fprintf(F, "f %d", static_cast<int>(Face.Mat));
+			for (const FVector& P : {Face.A, Face.B, Face.C, Face.D})
+			{
+				std::fprintf(F, " %.4f %.4f %.4f", P.X + At.X, P.Y + At.Y, P.Z + At.Z);
+			}
+			std::fprintf(F, "\n");
+		}
+	};
+	Put(D.Faces, FVector(0, 0, 0));
+	Put(Dummy, FVector(BSMenuHub::DummyX, 0, BSMenuHub::DummyZ));
+	Put(Target, FVector(BSMenuHub::DummyX, 0, BSMenuHub::DummyZ));
+	for (const FBSMenuHubLight& L : D.Lights)
+	{
+		std::fprintf(F, "l %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f\n", L.At.X, L.At.Y, L.At.Z, static_cast<double>(L.R), static_cast<double>(L.G),
+			static_cast<double>(L.B), static_cast<double>(L.Energy), static_cast<double>(L.Range));
+	}
+	std::fclose(F);
+}
+#endif
+
 BS_TEST(FBSMenusHubLayoutTest, "BestSlayer.Menus.Parvis")
 {
 	const FBSMenuHubDecor D = BSMenuHubLayout::Build();
+#ifdef BS_CLOUD_TESTS
+	SaveHubScene(D);
+#endif
 	BS_TRUE("décor construit", D.Faces.Num() > 5000);
 	BS_TRUE("lumières comptées", D.Lights.Num() >= 8 && D.Lights.Num() <= 16);
 	// Aucune face dégénérée (rouge à la construction du maillage) et rien d'invisible
