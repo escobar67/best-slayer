@@ -503,10 +503,12 @@ BS_TEST(FBSAaaRecipesTest, "BestSlayer.Aaa.Recettes")
 	BSAaaRecipes::GulpFlow(Glow, D.Vfx, View, Up * 150.0, O, 1600.f, 2.f, 1.f);
 	BSAaaRecipes::GulpMaw(Glow, D.Vfx, View, Up * 150.0, 2.f, 1.f);
 	BSAaaRecipes::StunStars(Glow, Slam, View, Up * 220.0, 0.4f, 4.f, 1.3f);
+	const int32 Chips = Solid.Vertices.Num();
+	BSAaaRecipes::MagnetLines(Glow, Solid, View, Up * 200.0, FVector(1200, 300, 80), 0.7f, 4.f);
 	const int32 GlowBefore = Glow.Vertices.Num();
-	BSAaaRecipes::MagnetLines(Glow, View, Up * 200.0, FVector(1200, 300, 80), 0.7f, 4.f);
 	BSAaaRecipes::OpenCore(Glow, D.Vfx, View, Up * 200.0, 0.7f, 1.f);
-	BS_TRUE("Aimant et cœur ouvert dessinés", Glow.Vertices.Num() > GlowBefore + 200);
+	BS_TRUE("Limaille en acier opaque", Solid.Vertices.Num() > Chips + 100);
+	BS_TRUE("Cœur ouvert dessiné", Glow.Vertices.Num() > GlowBefore);
 	const int32 GlowOpen = Glow.Vertices.Num();
 	BSAaaRecipes::OpenCore(Glow, D.Vfx, View, Up * 200.0, 0.7f, 0.f);
 	BS_EQ("Cœur refermé : rien", Glow.Vertices.Num(), GlowOpen);

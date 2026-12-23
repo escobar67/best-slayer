@@ -74,6 +74,8 @@ bool FBSAaaLaserConfig::Load(const FBSFlatJson& Bosses, TArray<FString>& OutErro
 		L.Energy = Bosses.NumberOr(Base + TEXT("energy"), 1.f) * Energy;
 		// Les gaines larges laissent voir l'arène derrière elles ; leur rayon, celui qui touche, ne change pas
 		if (L.Radius > 0.5f) { L.Energy *= 0.36f; }
+		// Cœur étroit et déjà teinté : c'est l'acide qui brûle, pas un néon blanc
+		else if (Tint == TEXT("core")) { L.Radius *= 0.62f; L.Tint = BSVfxMath::Mix(Core, Color, 0.45f); L.Energy *= 0.85f; }
 		L.EdgePower = Bosses.NumberOr(Base + TEXT("edge_power"), 1.f);
 		L.Streaks = Bosses.NumberOr(Base + TEXT("streaks"), 0.f);
 		L.Rings = Bosses.NumberOr(Base + TEXT("rings"), 0.f);
@@ -348,8 +350,8 @@ void FBSAaaLaser::Build(const FBSAaaView& View, float EnergyRef, FBSVfxMesh& Glo
 			const auto Spot = [&](float T)
 			{
 				const float Far = T * Pose.LengthCm;
-				const float A = 2.f * PI * (static_cast<float>(S) / Strands + Far / (1150.f + 310.f * static_cast<float>(S)) + 0.35f * FMath::Sin(Far / 173.f - Time * 5.f + 1.7f * static_cast<float>(S))) - Time * (7.f + 2.f * static_cast<float>(S));
-				const float Bulge = Config.HalfWidthCm() * Pose.Fire * (0.2f + 0.09f * FMath::Sin(Far / 140.f - Time * 9.f + 2.1f * static_cast<float>(S))) * FMath::Min(T * 6.f, 1.f);
+				const float A = 2.f * PI * (static_cast<float>(S) / Strands + Far / (1150.f + 310.f * static_cast<float>(S)) + 0.12f * FMath::Sin(Far / 410.f - Time * 5.f + 1.7f * static_cast<float>(S))) - Time * (7.f + 2.f * static_cast<float>(S));
+				const float Bulge = Config.HalfWidthCm() * Pose.Fire * (0.2f + 0.06f * FMath::Sin(Far / 320.f - Time * 9.f + 2.1f * static_cast<float>(S))) * FMath::Min(T * 6.f, 1.f);
 				return Pose.Mouth + Pose.Dir * Far + (Wide * FMath::Cos(A) + Tall * FMath::Sin(A)) * Bulge;
 			};
 			for (int32 I = 0; I < Steps; ++I)
@@ -357,7 +359,7 @@ void FBSAaaLaser::Build(const FBSAaaView& View, float EnergyRef, FBSVfxMesh& Glo
 				const float T0 = static_cast<float>(I) / Steps, T1 = static_cast<float>(I + 1) / Steps;
 				const FVector P0 = Spot(T0), P1 = Spot(T1);
 				const FVector N = FVector::CrossProduct((P1 - P0).GetSafeNormal(), (P0 - View.At).GetSafeNormal()).GetSafeNormal() * ((S == 0 ? 7.0 : 4.5) * FMath::Clamp((P0 - View.At).Size() / 900.0, 0.3, 1.0)); // fin près de l'œil : le héros reste lisible
-				const float K = FMath::Min(1.f, 8.f * (1.f - T1) + 0.15f) * Power(1.5f * Pose.Fire) * BSVfxMath::SmoothStep(150.f, 700.f, static_cast<float>((P0 - View.At).Size()));
+				const float K = FMath::Min(1.f, 8.f * (1.f - T1) + 0.15f) * Power(1.5f * Pose.Fire) * BSVfxMath::SmoothStep(420.f, 1100.f, static_cast<float>((P0 - View.At).Size()));
 				const FLinearColor C = WithAlpha(Config.Color, K);
 				const double Cell = 10.0 * (1 + S);
 				const double V0 = BSVfxMath::Wrap(T0 * 8.f, 1.f), V1 = FMath::Min(V0 + 8.0 / Steps, 0.99);

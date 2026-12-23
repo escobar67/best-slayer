@@ -598,7 +598,7 @@ int main(int Argc, char** Argv)
 		{"recycleur_aimant_ferraille", {.3f, .6f, .75f, 1.1f}, [&](FScene& S, float T) {
 			const FVector Core(960, 0, 200); const float K = std::min(T / .65f, 1.f);
 			S.Actors = [&, K, T] { Body(Toad, BigShape, Steel); for (int I = 0; I < 2; ++I) { if (I == 0 && T > .65f) { continue; } const FVector Q = FVector(250 + 90 * K, I ? 380 : -240, 0); Box(Q, 75, 75, 0, 130, FLinearColor(.08f, .05f, .035f)); } };
-			S.Extra = [&, K, T, Core](FBSVfxMesh& G, FBSVfxMesh&) { for (int I = 0; I < 2; ++I) { if (I == 0 && T > .65f) { continue; } BSAaaRecipes::MagnetLines(G, View, Core, FVector(250 + 90 * K, I ? 380 : -240, 65), T, 4.f); } };
+			S.Extra = [&, K, T, Core](FBSVfxMesh& G, FBSVfxMesh& So) { for (int I = 0; I < 2; ++I) { if (I == 0 && T > .65f) { continue; } BSAaaRecipes::MagnetLines(G, So, View, Core, FVector(250 + 90 * K, I ? 380 : -240, 65), T, 4.f); } };
 			if (std::fabs(T - .66f) < Dt * .5f) { BSAaaRecipes::ScrapBreak(S.Sim, C, FVector(340, -240, 65), 170); } }},
 		{"recycleur_fonte_puis_vapeur", {.5f, .95f, 1.4f, 1.9f}, [&](FScene& S, float T) {
 			const FVector Core(560, 0, 210); S.Actors = [&] { Body(FVector(700, 0, 0), BigShape, Steel); };

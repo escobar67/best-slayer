@@ -296,3 +296,10 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-62. Brèche sans croissant flottant** : proue du Bélier, départ du rempart et appui du Bond sont en pierre, l'améthyste vit sur la tranche.
 - **FX-63. Moulinets ouverts côté œil** : le second tour du Fantassin passe de 356 à 224 degrés, la Danse des lames de trois lames à deux.
 - **FX-64. Éventail de Sévère : des langues séparées**, plus ouvertes que les éclats qui frappent, et un départ de tir orienté vers la cible.
+- **FX-65. Onde de boss : rang de front épaule contre épaule, braise continue au pied.** Les dalles se recouvrent, la hauteur à sauter ne change pas.
+- **FX-66. Quatre silhouettes de pierre** (fût, dalle de champ, fourche, aiguille), toutes enfoncées dans le sol.
+- **FX-67. Tempête du Fantassin : vide autour du héros.** Lances et souffle partent à 1,5 m du corps, éclair et étincelles réduits ; les lames s'effacent à moins de 7,6 m de l'œil.
+- **FX-68. Laser : cœur étroit déjà teinté d'acide**, filaments à longue ondulation, lissés près du héros. La largeur qui frappe ne change pas.
+- **FX-69. Plus de croissant d'améthyste sur les remparts de Brèche ni au-dessus de Sévère.** L'améthyste est portée par les dalles, la Vague part en langues de feu.
+- **FX-70. Limaille de l'aimant en acier opaque** (`MagnetLines`, maillage plein) ; seule la tranche rougit en arrivant.
+- **FX-71. Atterrissage piqué : la dalle éclate depuis la lame**, pierres plus hautes vers le bord ; les éclats clairs restent sur le rayon qui touche.

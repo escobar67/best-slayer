@@ -1454,8 +1454,28 @@ void FBSVfxSim::BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& S
 		// Fût cassé : un pied large, une épaule brisée de travers, une pointe décalée
 		const float Snap = FMath::Lerp(0.42f, 0.66f, Hash(S.Seed, 71));
 		const FVector Slip = X * (0.5 * (Hash(S.Seed, 72) - 0.5f)) + Y * (0.7 * (Hash(S.Seed, 73) - 0.5f));
-		const FVector Foot = S.Base - D * 6.0, Shoulder = Tip * static_cast<double>(Snap) + Slip;
+		const FVector Foot = S.Base - D * static_cast<double>(FMath::Clamp(S.HeightCm * 0.16f, 6.f, 22.f)), Shoulder = Tip * static_cast<double>(Snap) + Slip;
 		const FLinearColor Raw(S.Color.R * 0.5f, S.Color.G * 0.5f, S.Color.B * 0.5f, 1.f), Fresh = Mix(S.Color, FLinearColor(1.f, 1.f, 1.f), 0.12f);
+		const int32 Cut = FMath::FloorToInt(Hash(S.Seed, 75) * 4.f);
+		if (Cut == 1)
+		{
+			// Dalle couchée de champ : large, mince, cassée en biseau
+			Block(Solid, Foot, X * 1.25, Y * 0.62, Tip * 0.92 + X * 0.35, 0.62f, S.Color, Fresh, S.Seed * 2);
+			return;
+		}
+		if (Cut == 2)
+		{
+			// Fourche : deux éclats inégaux sortis de la même souche
+			Block(Solid, Foot + X * 0.36, X * 0.62, Y * 0.85, Tip + X * 0.3, 0.2f, S.Color, Fresh, S.Seed * 2);
+			Block(Solid, Foot - X * 0.5, X * 0.5, Y * 0.72, Tip * 0.58 - X * 0.42, 0.34f, S.Color, Raw, S.Seed * 2 + 1);
+			return;
+		}
+		if (Cut == 3)
+		{
+			// Aiguille d'un seul jet
+			Block(Solid, Foot, X * 0.8, Y, Tip + Slip, 0.14f, S.Color, Fresh, S.Seed * 2);
+			return;
+		}
 		Block(Solid, Foot, X, Y, Shoulder, 0.74f, S.Color, Raw, S.Seed * 2);
 		Block(Solid, Foot + Shoulder, X * 0.56 + Y * 0.12, Y * 0.6 - X * 0.1, Tip - Shoulder + Slip, FMath::Lerp(0.12f, 0.34f, Hash(S.Seed, 74)), Fresh, Raw, S.Seed * 2 + 1);
 		return;
@@ -1492,7 +1512,7 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Sol
 		{
 			continue;
 		}
-		const int32 N = FMath::Clamp(FMath::RoundToInt(2.f * PI * Ring / 62.f), 10, 160);
+		const int32 N = FMath::Clamp(FMath::RoundToInt(2.f * PI * Ring / (Row == 0 ? 58.f : 74.f)), 10, 200); // front épaule contre épaule
 		const float Step = 360.f / static_cast<float>(N);
 		for (int32 I = 0; I < N; ++I)
 		{
@@ -1518,7 +1538,7 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Sol
 			const FVector Radial = Yaw(D, 12.f * (Hash(Id, 85) - 0.5f));
 			// Un gros bloc sur quatre, des plaques, des éclats : jamais deux dalles pareilles de suite
 			const float Pick = Hash(Id, 86);
-			const float HalfSide = PI * Ring / static_cast<float>(N) * (bRubble ? FMath::Lerp(0.45f, 0.95f, Pick) : Pick > 0.74f ? FMath::Lerp(1.2f, 1.5f, Hash(Id, 94)) : FMath::Lerp(0.38f, 0.95f, Pick));
+			const float HalfSide = PI * Ring / static_cast<float>(N) * (Row == 0 ? FMath::Lerp(0.95f, 1.35f, Pick) : bRubble ? FMath::Lerp(0.45f, 0.95f, Pick) : Pick > 0.74f ? FMath::Lerp(1.2f, 1.5f, Hash(Id, 94)) : FMath::Lerp(0.38f, 0.95f, Pick));
 			// La dalle bascule vers l'avant : crête dans la bande, jamais au-delà du bord qui touche
 			const float Reach = FMath::Max(Deep * (bRubble ? FMath::Lerp(0.25f, 0.5f, Pick) : FMath::Lerp(0.55f, 1.f, Hash(Id, 95))) - HalfSide * 0.1f, 4.f);
 			const float Slack = Deep - Reach - HalfSide * 0.1f;
@@ -1529,12 +1549,12 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Sol
 			const FLinearColor Cap = Mix(W.Look.Stone, W.Look.Rim, 0.35f + 0.4f * Hash(Id, 88));
 			Block(Solid, Base, Side * HalfSide, Radial * Reach, Top, FMath::Lerp(0.3f, 0.7f, Hash(Id, 89)), Stone, Cap, Id);
 			// Braise dans les joints : un segment court au pied de la dalle, côté front, une sur deux
-			if (W.Look.EmberEnergy > 0.f && Hash(Id, 90) < (bRubble ? 0.8f : W.Look.Molten > 0.f ? 0.95f : 0.62f))
+			if (W.Look.EmberEnergy > 0.f && Hash(Id, 90) < (Row == 0 ? 2.f : 1.f) * (bRubble ? 0.8f : W.Look.Molten > 0.f ? 0.95f : 0.62f))
 			{
 				const float Heat = (Row == 0 ? 1.f : 0.4f) * (bRubble ? 0.75f : 1.f);
 				const FVector Foot = W.Center + D * (At + Reach * 0.9f) + FVector(0, 0, 3);
 				const FVector Lip = Foot + FVector(0, 0, Height * FMath::Lerp(0.35f, 0.75f, Hash(Id, 91)) + 6.f) + Radial * (Reach * 0.1f);
-				const FVector S0 = Side * (HalfSide * FMath::Lerp(0.4f, 0.9f, Hash(Id, 92)));
+				const FVector S0 = Side * (HalfSide * (Row == 0 ? 1.05f : FMath::Lerp(0.4f, 0.9f, Hash(Id, 92))));
 				const FLinearColor Hot = BSVfxMath::WithAlpha(Mix(W.Look.Ember, W.Look.Flash, 0.35f), Alpha(W.Look.EmberEnergy * Heat, Power));
 				const FLinearColor Cool = BSVfxMath::WithAlpha(W.Look.Ember, 0.f);
 				Glow.Quad(Foot - S0, Foot + S0, Lip + S0 * 0.5, Lip - S0 * 0.5, Hot, Hot, Cool, Cool,

@@ -46,8 +46,8 @@ namespace BSAaaRecipes
 	// --- Grand Recycleur ---
 	/** Ferraille détruite : tôles, boulons, étincelles et poussière à la place du modèle, qui disparaît au même instant. */
 	BESTSLAYER_API void ScrapBreak(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float SizeCm);
-	/** Aimant : lignes de force courbes, de chaque cube vers le noyau (couche Glow). */
-	BESTSLAYER_API void MagnetLines(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& Core, const FVector& Cube, float TimeS, float EnergyRef);
+	/** Aimant : lignes de force courbes, de chaque cube vers le noyau : copeaux d'acier opaques (Solid), dont la tranche rougeoie en arrivant (Glow). */
+	BESTSLAYER_API void MagnetLines(FBSVfxMesh& Glow, FBSVfxMesh& Solid, const FBSAaaView& View, const FVector& Core, const FVector& Cube, float TimeS, float EnergyRef);
 	/** Fonte : le noyau crache des braises et de la fumée. À appeler toutes les EveryS. */
 	BESTSLAYER_API void MeltHeat(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Core, const FVector& Facing, float BodyCm);
 	/** Évacuation après la Fonte : jets de vapeur sur les côtés, braises au cœur ouvert (fenêtre de punition). */
