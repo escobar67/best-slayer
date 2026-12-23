@@ -146,6 +146,7 @@ void UBSAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			}
 		}
 	}
+	bool bArenaFound = false;
 	for (TActorIterator<AActor> It(&InWorld); It; ++It)
 	{
 		BindActor(*It);
@@ -153,6 +154,7 @@ void UBSAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		if (BSArenaStage::Describe(*It, Stage))
 		{
 			MapId = Stage.MapId;
+			bArenaFound = true;
 		}
 	}
 	SpawnHandle = InWorld.AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &UBSAudioSubsystem::HandleActorSpawned));
@@ -163,7 +165,10 @@ void UBSAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	EnsureTheme(Config.Music.EndDefeat, false);
 	EnsureTheme(Config.Music.EndDraw, false);
 	PlayAmbience(FBSAudioDataLoader::LoadMapAmbience(UBSGameDataSubsystem::ResolveDataDirectory(), MapId));
-	ApplyArenaReverb();
+	if (bArenaFound)
+	{
+		ApplyArenaReverb();   // pas de réverbération de la Fonderie dans le monde du menu
+	}
 	ApplyMasterDynamics();
 	ReportMissingSounds();
 }
@@ -618,6 +623,13 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	{
 		Comp = UGameplayStatics::SpawnSoundAtLocation(this, Sound, At, FRotator::ZeroRotator, Linear, Pitch, 0.f, PanOnly,
 			nullptr, true);
+		if (Comp != nullptr && Ev->Priority == FBSVoiceModel::P1)
+		{
+			// Télégraphe (P1) : le moteur classe ses voix par priorité × volume ; un P1 lointain, ramené à son plancher,
+			// ne doit jamais céder sa place à un P4 proche. Relancé dans la même image avec bAlwaysPlay (inaudible).
+			Comp->bAlwaysPlay = true;
+			Comp->Play(0.f);
+		}
 	}
 	if (Comp == nullptr)
 	{
@@ -917,21 +929,28 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 			}
 			// Chute du boss : la partie reste « Boss » le temps de sa chute, mais le combat musical est fini. Godot passe à
 			// la fin (`music_service.gd > _follow_match`) : son thème s'éteint en fondu, jamais le thème de vague.
-			const ABSBossBase* Fallen = nullptr;
 			// Seulement pour le boss final (dernière vague) : un boss intermédiaire mort rend la main au thème des vagues.
+			// Mémorisé : le corps peut disparaître (PollBosses) avant l'écran de fin.
 			const bool bFinalBoss = F->GetFinalWave() > 0 && Wave >= F->GetFinalWave();
-			if (Boss == nullptr && Phase == EBSMusicPhase::Boss && bFinalBoss)
+			if (Boss != nullptr || Phase != EBSMusicPhase::Boss || !bFinalBoss)
+			{
+				FallenFinalBossId.Reset();
+			}
+			else
 			{
 				for (const TWeakObjectPtr<ABSBossBase>& B : Bosses)
 				{
-					Fallen = B.IsValid() && B->IsDead() ? B.Get() : Fallen;
+					if (B.IsValid() && B->IsDead())
+					{
+						FallenFinalBossId = B->BossId.ToString();
+					}
 				}
 			}
-			const ABSBossBase* Heard = Boss != nullptr ? Boss : Fallen;
-			const FString BossId = Heard != nullptr ? Heard->BossId.ToString() : FString();
+			const bool bFallen = Boss == nullptr && !FallenFinalBossId.IsEmpty();
+			const FString BossId = Boss != nullptr ? Boss->BossId.ToString() : FallenFinalBossId;
 			const FBSMusicTarget T = FBSMusicModel::Targets(M, Phase, Intensity, BossId, bHeroDead, MapId, Wave);
 			Theme = T.Theme;
-			const float Keep = Fallen != nullptr ? 0.f : 1.f;
+			const float Keep = bFallen ? 0.f : 1.f;
 			Layers[0] = T.Layers[0] * Keep;
 			Layers[1] = T.Layers[1] * Keep;
 			Layers[2] = T.Layers[2] * Keep;
@@ -1155,6 +1174,9 @@ void UBSAudioSubsystem::ApplyMasterDynamics()
 	LimitSettings.DynamicsProcessorType = ESubmixEffectDynamicsProcessorType::Limiter;
 	LimitSettings.ThresholdDb = D.LimiterCeilingDb;
 	LimitSettings.AttackTimeMsec = 1.f;
+	LimitSettings.PeakMode = ESubmixEffectDynamicsPeakMode::Peak;   // crêtes, pas la moyenne : rien au-dessus du plafond
+	LimitSettings.bAnalogMode = false;
+	LimitSettings.LookAheadMsec = 3.f;
 	LimitSettings.ReleaseTimeMsec = D.LimiterReleaseMs;
 	Limit->SetSettings(LimitSettings);
 	MasterCompressor = Comp;

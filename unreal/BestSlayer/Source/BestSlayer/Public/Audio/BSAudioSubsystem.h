@@ -231,5 +231,7 @@ private:
 	/** Réverbération de la carte (`arena_maps.json > reverb`) ; carte jouée. */
 	UPROPERTY() TObjectPtr<UReverbEffect> ArenaReverb;
 	FString ReverbMapId;
+	/** Boss final tombé (son thème s'éteint en fondu jusqu'à l'écran de fin, `music_service.gd > _follow_match`). */
+	FString FallenFinalBossId;
 	bool bMissingReported = false;
 };

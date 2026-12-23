@@ -74,6 +74,8 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - Non portés : musique privée (`_local`), boucle de PV bas (aucun son de battement dans les données publiques).
 - Couche du type de dégât (S04) : jouée aux coups du héros seulement ; Godot (`_on_damage_taken`) la joue aussi
   pour les brûlures et dégâts sur la durée. À brancher sur l'événement de dégât générique quand il existera.
+- Fracas des chocs au sol : joué par `ABSVfxWorld::BossImpact` (il connaît le son de chaque attaque) ; sans monde
+  d'effets (`bs.Vfx.World 0`), pas de fracas.
 - Ambiance : jouée en 2D, donc sans réverbération (Godot : bus Ambiance → Effets → réverbération).
 - Réverbération d'arène : envoi fixe de 0,5 sur les sons spatialisés (`PanOnly`, pas de courbe par distance) ; Freeverb de Godot traduit en `UReverbEffect` par `FBSReverbParams::From` (correspondance
   approchée, à écouter sur le PC).

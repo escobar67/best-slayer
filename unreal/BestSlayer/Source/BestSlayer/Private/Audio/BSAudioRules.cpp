@@ -404,7 +404,7 @@ FBSReverbParams FBSReverbParams::From(const FBSArenaReverb& R)
 	P.DecayHFRatio = FMath::Clamp(1.f - 0.8f * FMath::Clamp(R.Damping, 0.f, 1.f), 0.1f, 2.f);
 	P.Diffusion = FMath::Clamp(R.Spread, 0.f, 1.f);
 	P.Density = FMath::Clamp(0.5f + 0.5f * Room, 0.f, 1.f);
-	P.GainHF = FMath::Clamp(1.f - FMath::Clamp(R.Hipass, 0.f, 1.f), 0.f, 1.f);
+	// hipass (passe-haut de Godot) n'a pas d'équivalent dans UReverbEffect : GainHF garde sa valeur par défaut.
 	P.ReflectionsDelay = FMath::Clamp(R.PredelayMs / 1000.f, 0.f, 0.3f);
 	P.LateDelay = FMath::Clamp(R.PredelayMs / 1000.f * (1.f + FMath::Clamp(R.PredelayFeedback, 0.f, 1.f)), 0.f, 0.1f);
 	P.Volume = FMath::Clamp(R.Wet / 0.2f, 0.f, 1.f);

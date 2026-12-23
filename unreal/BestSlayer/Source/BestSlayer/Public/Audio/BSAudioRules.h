@@ -175,7 +175,7 @@ struct BESTSLAYER_API FBSReverbParams
 
 	/**
 	 * Correspondance approchée (Freeverb de Godot → réverbération du moteur) : room_size règle la durée (0,3 à 3 s),
-	 * damping l'amortissement des aigus, spread la diffusion, hipass coupe un peu d'aigus, predelay la première
+	 * damping l'amortissement des aigus, spread la diffusion (hipass ignoré : pas de passe-haut), predelay la première
 	 * réflexion, wet le volume (wet 0,2 = plein ; le doc d'arena_maps.json plafonne wet à 0,2).
 	 */
 	static FBSReverbParams From(const FBSArenaReverb& R);
