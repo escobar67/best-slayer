@@ -574,7 +574,8 @@ void UBSMatchHeroRig::HandleSevereEvent(const FBSSevereEventInfo& Info)
 	}
 	else if (Info.Kind == EBSSevereEventKind::ProjectileReflected)
 	{
-		PlaySound(TEXT("hero.reflect"), Info.Location);   // `projectile.gd:169`
+		// `projectile.gd:169` : à l'orbe renvoyée (deux orbes, deux sons, chacun à sa place), sinon aux pieds de la Sévère
+		PlaySound(TEXT("hero.reflect"), Info.TargetActor ? Info.TargetActor->GetActorLocation() : Info.Location);
 	}
 }
 

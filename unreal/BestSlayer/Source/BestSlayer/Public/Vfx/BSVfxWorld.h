@@ -62,6 +62,8 @@ public:
 
 	// --- Boss : à appeler à côté des événements BP_* du même nom (positions et longueurs en cm) ---
 	static void BossImpact(const ABSBossBase* Boss, FName Feel, const FVector& Center, float RadiusCm);
+	/** Fracas seul d'un ressenti de boss (`boss_impact_fx.gd > _feel`) : son de l'attaque, sinon de la signature. */
+	static void BossFeelSound(const ABSBossBase* Boss, FName Feel, const FVector& At);
 	static void Shockwave(const ABSBossBase* Boss, int32 WaveId, const FVector& Center, float R0Cm, float R1Cm, float DurS, float WidthCm, float CrestCm);
 	static void ShockwaveEnd(const ABSBossBase* Boss, int32 WaveId);
 	static void Furnace(const ABSBossBase* Boss, const TArray<FVector>& LaneDirs, float StartCm, float LengthCm, float WidthCm, float FlowS);

@@ -310,13 +310,18 @@ void UBSModelPresenter::BeginPlay()
 		BladeProps = NewObject<UBSBladePresenter>(this);
 		BladeProps->Start(*this);
 	}
-	if ((bUseAnimators || CVarBSAnimators.GetValueOnGameThread() > 0) && CreateAnimators() && HeroAnimator)
+	const bool bAnimators = bUseAnimators || CVarBSAnimators.GetValueOnGameThread() > 0;
+	if (bAnimators && CreateAnimators() && HeroAnimator)
 	{
 		if (ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner()); Hero && Hero->Combat)
 		{
 			Hero->Combat->OnHeroHurtBP.AddDynamic(this, &UBSModelPresenter::HandleHeroHurt);
 			Hero->Combat->OnHitLandedBP.AddDynamic(this, &UBSModelPresenter::HandleHitLanded);
 		}
+	}
+	else if (!bAnimators && Cast<ABSBossBase>(GetOwner()) && CreateAnimators())
+	{
+		bBossSoundOnly = true;   // animateurs éteints : l'animateur du boss tourne quand même pour ses sons (attaques, pas, mort)
 	}
 }
 
@@ -408,7 +413,7 @@ void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		{
 			TickBossAnimator(Boss, DeltaTime);
 		}
-		else
+		if (!BossAnimator || bBossSoundOnly)
 		{
 			TickBoss(Boss, DeltaTime);
 		}
@@ -1211,18 +1216,37 @@ void UBSModelPresenter::TickBossAnimator(ABSBossBase* Boss, float Dt)
 	const float MinTelegraphS = Data ? Data->GetData().BossCommon.MinTelegraph : 0.f;
 	In.WindupS = Attack ? BSBossRules::TelegraphTicks(Attack->Windup, MinTelegraphS) / static_cast<float>(BSBossRules::TicksPerSecond) : 0.5f;
 	In.bClipFinished = Instance && Instance->IsCurrentFinished();
+	// Animateur pour le son seulement : le modèle garde ses règles simples, la fin d'un clip est comptée à la montre
+	SoundClipLeftS -= Dt;
+	if (bBossSoundOnly)
+	{
+		In.bClipFinished = !bSoundClipLoop && SoundClipLeftS <= 0.f;
+	}
+	const auto Apply = [this](const FBSClipCommand& Cmd)
+	{
+		if (!bBossSoundOnly)
+		{
+			ApplyClipCommand(Cmd);
+		}
+		else if (Cmd.bRestart)
+		{
+			const float Length = ResolveClip(Cmd.Clip).Length;
+			bSoundClipLoop = Cmd.bLoop;
+			SoundClipLeftS = FMath::Max(Length - Cmd.Start, 0.f) / FMath::Max(Cmd.Rate, 0.01f);
+		}
+	};
 	for (const FBSClipCommand& Command : BossAnimator->ConsumeCommands())
 	{
-		ApplyClipCommand(Command);
+		Apply(Command);
 	}
 	FBSClipCommand Command;
 	if (BossAnimator->Tick(In, Command))
 	{
-		ApplyClipCommand(Command);
+		Apply(Command);
 	}
 	for (const FBSClipCommand& Queued : BossAnimator->ConsumeCommands())
 	{
-		ApplyClipCommand(Queued);
+		Apply(Queued);
 	}
 	// Signaux pour le son (bos_<id>_<clip>, pas ; `boss_model.gd > _play`, `_steps`), joués à la position du boss
 	for (const FBSBossAnimCue& Cue : BossAnimator->ConsumeCues())

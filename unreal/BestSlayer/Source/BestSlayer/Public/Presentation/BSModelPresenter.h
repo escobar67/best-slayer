@@ -118,6 +118,11 @@ private:
 	float HitCooldown = 0.f;
 	bool bWasFalling = false;
 	bool bDeathPlayed = false;
+	/** Animateurs éteints (bs.Anim.Animators 0) : l'animateur du boss ne sert qu'aux signaux de son (audit AAA S01). */
+	bool bBossSoundOnly = false;
+	/** Clip simulé de l'animateur pour le son : temps restant (s) et boucle. */
+	float SoundClipLeftS = 0.f;
+	bool bSoundClipLoop = true;
 	/** Temps depuis la mort (s) ; négatif : en vie. Fin : corps disparu, négatif : pas de dépouille. */
 	float CorpseAge = -1.f, CorpseStart = 0.f, CorpseEnd = -1.f;
 	int32 LastLivePhase = 0;
