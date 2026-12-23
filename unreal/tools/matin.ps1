@@ -162,7 +162,14 @@ $ScriptLimit = 150
 if ($Retour) {
     # Tout ce que le cloud a changé sans le PC : modèles d'abord, matériaux ensuite (un réimport les remet à zéro)
     & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "prepare-models.ps1") 2>&1 | Tee-Object -FilePath (Join-Path $Saved "prepare-models.log")
-    $ok += "prepare-models.ps1 : code $LASTEXITCODE"
+    $CodeModeles = $LASTEXITCODE
+    $ok += "prepare-models.ps1 : code $CodeModeles"
+    if ($CodeModeles -ne 0) {
+        $rates = Select-String -Path (Join-Path $Saved "prepare-models.log") -Pattern "^MODELES EN ECHEC" | Select-Object -Last 1 | ForEach-Object { $_.Line }
+        $Resume["modeles"] = "ROUGE : $(if ($rates) { $rates } else { "arret avant la fin, voir prepare-models.log" })"
+        Copy-Item (Join-Path $Saved "prepare-models.log") $Out -ErrorAction SilentlyContinue
+        Write-Host $Resume["modeles"] -ForegroundColor Red
+    } else { $Resume["modeles"] = "tous prepares" }
     $Scripts = @("import_models.py") + $Scripts + @("import_audio.py", "arena\build_fonderie.py", "arena\radome\build_radome.py")
     $ScriptLimit = 3600
 }
@@ -205,15 +212,16 @@ if ((Left) -gt 60) {
 
 # --- 4 bis. Retour : partie complète, chaque héros puis chaque boss ------------------------------------------------------
 if ($Retour) {
-    $Matchs = @(@("severe", "contremaitre"), @("demain_9", "crapaud"), @("breche", "grand_recycleur"), @("fantassin", "crapaud"))
+    # Réglages du joueur (aucun dpcvars) : ce passage doit montrer le jeu tel qu'il s'ouvre. Deux parties au Radôme.
+    $Matchs = @(@("severe", "contremaitre", "fonderie"), @("demain_9", "crapaud", "fonderie"), @("breche", "grand_recycleur", "radome"), @("fantassin", "contremaitre", "radome"), @("fantassin", "crapaud", "fonderie"))
     $bilan = @()
     foreach ($m in $Matchs) {
         if ((Left) -lt 120) { break }
-        $nom = "match-$($m[0])-$($m[1])"
+        $nom = "match-$($m[0])-$($m[1])-$($m[2])"
         $PlayDir = Join-Path $Saved "PlayReport"
         Remove-Item -Recurse -Force $PlayDir -ErrorAction SilentlyContinue
         $PlayLog = Join-Path $Saved "$nom.log"
-        $done = Run-Limited $Editor "`"$Project`" `"/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSMatchGameMode`" -game -windowed -ResX=1920 -ResY=1080 -NoLiveCoding -BSHero=$($m[0]) -BSBoss=$($m[1]) -BSMode=tranche -BSSeed=12 -BSAutoPlay -BSAutoPlayKeepAlive -BSAutoPlayTimeout=300 `"-dpcvars=bs.Anim.Animators=1`" `"-abslog=$PlayLog`"" 360
+        $done = Run-Limited $Editor "`"$Project`" `"/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSMatchGameMode`" -game -windowed -ResX=1920 -ResY=1080 -NoLiveCoding -BSHero=$($m[0]) -BSBoss=$($m[1]) -BSMap=$($m[2]) -BSMode=tranche -BSSeed=12 -BSAutoPlay -BSAutoPlayKeepAlive -BSAutoPlayTimeout=300 `"-abslog=$PlayLog`"" 360
         $To = Join-Path $Out $nom
         New-Item -ItemType Directory -Force -Path $To | Out-Null
         Get-ChildItem $PlayDir -Recurse -Include *.png, *.json -ErrorAction SilentlyContinue | Copy-Item -Destination $To
