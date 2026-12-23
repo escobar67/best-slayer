@@ -450,7 +450,7 @@ BS_TEST(FBSMatchModelBlocksTest, "BestSlayer.Match.Events.ModelBlocks")
 	const float Chest = static_cast<float>(FBSMatchRun::ChestRadius) * 100.f;
 	// Act + Assert : chaque modèle a des boîtes, posées au sol, et l'interaction reste à portée par l'avant
 	BS_EQ("aucune boîte sans modèle", BSMatchBlocks::Of(EModel::None).Num(), 0);
-	for (const EModel M : {EModel::Altar, EModel::Merchant, EModel::Chest})
+	for (const EModel M : {EModel::Altar, EModel::Merchant, EModel::Chest, EModel::Convoy})
 	{
 		const TArray<FBSMarkerBlock> Blocks = BSMatchBlocks::Of(M);
 		BS_TRUE("le modèle arrête le héros", Blocks.Num() > 0);

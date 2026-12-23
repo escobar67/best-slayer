@@ -145,7 +145,8 @@ bool ABSMatchMarker::PutModel()
 	Mesh->RegisterComponent();
 	const BSMatchBlocks::EModel Which = Kind == EBSMatchMark::Altar ? BSMatchBlocks::EModel::Altar
 		: Kind == EBSMatchMark::Merchant ? BSMatchBlocks::EModel::Merchant
-		: Kind == EBSMatchMark::Chest ? BSMatchBlocks::EModel::Chest : BSMatchBlocks::EModel::None;
+		: Kind == EBSMatchMark::Chest ? BSMatchBlocks::EModel::Chest
+		: Kind == EBSMatchMark::Convoy ? BSMatchBlocks::EModel::Convoy : BSMatchBlocks::EModel::None;
 	for (const FBSMarkerBlock& Block : BSMatchBlocks::Of(Which))
 	{
 		// Héros seuls : pions bloqués, tout le reste ignoré (caméra, coups, projectiles) ; hors navigation
