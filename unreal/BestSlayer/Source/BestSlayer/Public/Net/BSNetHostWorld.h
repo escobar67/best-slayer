@@ -19,6 +19,7 @@ class UWorld;
 struct FBSEnemyCue;
 struct FBSItemDef;
 struct FBSMatchHit;
+struct FBSMatchWorldInput;
 
 /** Ce que le monde de l'hôte demande au jeu autour de lui (cartes, menus). Rempli par UBSNetSubsystem. */
 class IBSNetHostHooks
@@ -185,8 +186,11 @@ private:
 	void ScanThings(int64 Tick);
 	void ScanHeroes(int64 Tick);
 	void ScanHostGestures(FSeat& Seat);
-	/** À terre, relevés, revenus : mêmes règles coop que le jeu (FBSMatchState), pour les invités. */
+	/** Invités, pour la partie de l'hôte : vagues, boss, événements et chutes les comptent. */
+	void ListGuests(FBSMatchWorldInput& Out) const;
+	/** Invités tombés, stèles et comptes à rebours ; les règles sont celles de la partie (FBSMatchState, coop). */
 	void StepRescue();
+	void HandleAlly(const FBSMatchEvent& Event);
 	void ReturnGuest(FSeat& Seat, const FVector& FeetCm, float ProtectionS, float HealthRatio);
 	void ScanOffers();
 	void PublishMatch(int64 Tick);
@@ -216,8 +220,8 @@ private:
 	FDelegateHandle CueHandle;
 	FBSNetZoneFeed Zones;
 	TArray<int32> ShownWaves;
-	/** Règles coop des chutes ; ne décide jamais de la phase de la partie, qui reste au directeur. */
-	FBSMatchState Rescue;
+	/** Alliés relevés ou revenus, décidés par la partie. */
+	FDelegateHandle AllyHandle;
 	/** Dernière offre de boss du joueur 1 déjà donnée aux invités. */
 	int32 SeenBossOffer = 0;
 	double SeenToastAt = -1.0;

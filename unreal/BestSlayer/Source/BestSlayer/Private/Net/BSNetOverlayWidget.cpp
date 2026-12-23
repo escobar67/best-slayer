@@ -401,6 +401,7 @@ void UBSNetOverlayWidget::PaintLobby(const FGeometry& Geo, FSlateWindowElementLi
 		FString Share = Texts.Get(All.IsEmpty() ? TEXT("net.lobby.share_none") : TEXT("net.lobby.share"));
 		Share.ReplaceInline(TEXT("{addresses}"), *All);
 		Foot.Append(WrapLines(Share, LineF, W - 48.f * S));
+		if (N->GetNat() != EBSNetNat::None) { Foot.Append(WrapLines(Texts.Get(BSNetUpnp::TextKey(N->GetNat())), LineF, W - 48.f * S)); }
 	}
 	const float High = 74.f * S + Row * static_cast<float>(Lobby->Players.Num()) + 30.f * S * static_cast<float>(Foot.Num()) + 24.f * S;
 	Glow(Out, Layer, Geo, FVector2f(X, Y), FVector2f(W, High), 26.f * S, WithAlpha(FLinearColor::Black, 0.5f));

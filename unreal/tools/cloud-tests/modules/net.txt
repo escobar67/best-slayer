@@ -26,3 +26,5 @@ Private/Net/BSNetBossFx.cpp
 Private/Net/Tests/BSNetBossFxTest.cpp
 Private/Net/BSNetPlay.cpp
 Private/Net/Tests/BSNetPlayTest.cpp
+Private/Net/BSNetUpnp.cpp
+Private/Net/Tests/BSNetUpnpTest.cpp

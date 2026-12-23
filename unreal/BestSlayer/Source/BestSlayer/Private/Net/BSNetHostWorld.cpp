@@ -156,8 +156,8 @@ bool FBSNetHostWorld::Attach(UWorld& InWorld, const FBSNetSetup& InSetup)
 			UE_LOG(LogBestSlayer, Error, TEXT("Réseau : héros « %s » du joueur %d non créé"), *Player.HeroId, Player.Slot);
 		}
 	}
-	Rescue.Start(Found->GetRun().GetState().GetConfig(), EBSTeamMode::Coop);
-	Rescue.TakeEvents();
+	Found->ReadAllies = [this](FBSMatchWorldInput& Out) { ListGuests(Out); };
+	AllyHandle = Found->OnAllyEvent.AddLambda([this](const FBSMatchEvent& Event) { HandleAlly(Event); });
 
 	for (TActorIterator<AActor> It(&InWorld); It; ++It)
 	{
@@ -263,6 +263,11 @@ void FBSNetHostWorld::Detach()
 	}
 	bAttached = false;
 	BSEnemyCues::OnCue().Remove(CueHandle);
+	if (ABSMatchDirector* D = Director.Get())
+	{
+		D->ReadAllies = nullptr;
+		D->OnAllyEvent.Remove(AllyHandle);
+	}
 	UWorld* W = World.Get();
 	if (W)
 	{
@@ -343,11 +348,6 @@ bool FBSNetHostWorld::Scan(int64 Tick)
 	if (D->IsOver() && !D->IsBossFalling())
 	{
 		EndMatch(D->IsVictory(), D->GetRun().GetState().GetReason());
-		return false;
-	}
-	if (Rescue.IsOver() && Rescue.GetReason() == TEXT("team_wiped"))
-	{
-		EndMatch(false, Rescue.GetReason());
 		return false;
 	}
 	return true;
@@ -792,11 +792,14 @@ void FBSNetHostWorld::ScanHeroes(int64 Tick)
 			Hit.Flags = FBSNetHit::TargetHero;
 			Hit.Origin = BSNetSpace::ToNet(S->HurtFrom);
 			R.AddHit(Hit);
-			Rescue.NoteHeroHurt(S->Slot, Lost, false);
+			Director->NoteAllyHurt(S->Slot, Lost);
 		}
 		S->SeenHealth = Health;
 		if (S->Slot == LocalSlot)
 		{
+			// Le directeur le relève lui-même : ses retours se comptent à la fin de sa chute
+			if (S->bDown && !Rig->IsDead()) { ++S->Returns; }
+			S->bDown = Rig->IsDead();
 			ScanHostGestures(*S);
 		}
 		else if (UBSMatchHeroRig* Mine = S->Driver.GetRig())
@@ -879,43 +882,53 @@ void FBSNetHostWorld::ReturnGuest(FSeat& Seat, const FVector& FeetCm, float Prot
 	}
 }
 
-void FBSNetHostWorld::StepRescue()
+void FBSNetHostWorld::ListGuests(FBSMatchWorldInput& Out) const
 {
-	FBSNetReplicator& R = *Session->World();
-	const FVector Origin = Director->GetActorLocation();
-	TArray<FBSMatchHero> Heroes;
+	const ABSMatchDirector* D = Director.Get();
+	if (!D) { return; }
 	for (const TUniquePtr<FSeat>& S : Seats)
 	{
+		const ACharacter* Body = S->Body.Get();
+		if (S->Slot == LocalSlot || !Body) { continue; }
 		const UBSMatchHeroRig* Rig = S->Driver.GetRig();
 		FBSMatchHero H;
 		H.Slot = S->Slot;
 		H.bConnected = !S->bAbsent;
 		H.bAlive = Rig && !Rig->IsDead();
-		H.Pos = BSWaveWorld::ToArena(BSNetSpace::ToCm(S->Driver.Position()), Origin);
-		Heroes.Add(H);
-		if (S->Slot != LocalSlot && Rig && Rig->IsReady() && !H.bAlive && !S->bDown)
+		H.Pos = BSWaveWorld::ToArena(Body->GetActorLocation(), D->GetActorLocation());
+		Out.Heroes.Add(H);
+		Out.Facings.Add(BSWaveWorld::ToArena(Body->GetActorForwardVector(), FVector::ZeroVector));
+	}
+}
+
+void FBSNetHostWorld::HandleAlly(const FBSMatchEvent& Event)
+{
+	FSeat* Seat = FindSeat(Event.Slot);
+	if (!Seat || Event.Slot == LocalSlot || !World.IsValid()) { return; }
+	if (Event.Kind == EBSMatchEventKind::HeroRevived)
+	{
+		ReturnGuest(*Seat, BSNetSpace::ToCm(Seat->Driver.Position()), Event.Seconds, Event.HealthRatio);
+	}
+	else if (Event.Kind == EBSMatchEventKind::HeroRespawn)
+	{
+		ReturnGuest(*Seat, SafeFeet(Event.Slot), Event.Seconds, 1.f);
+	}
+}
+
+void FBSNetHostWorld::StepRescue()
+{
+	FBSNetReplicator& R = *Session->World();
+	ABSMatchDirector& D = *Director;
+	const FBSMatchState& Rescue = D.GetRun().GetState();
+	for (const TUniquePtr<FSeat>& S : Seats)
+	{
+		const UBSMatchHeroRig* Rig = S->Driver.GetRig();
+		if (S->Slot != LocalSlot && Rig && Rig->IsReady() && Rig->IsDead() && !S->bDown)
 		{
 			S->bDown = true;
 			const UBSProgressionSubsystem* P = Progress();
 			if (FBSRunProgression* Run = P ? P->GetRun() : nullptr) { Run->SetAlive(S->Slot, false); }
-			Rescue.NoteHeroDied(S->Slot, H.Pos);
-		}
-	}
-	Rescue.Tick(Heroes);
-	for (const FBSMatchEvent& E : Rescue.TakeEvents())
-	{
-		FSeat* Seat = FindSeat(E.Slot);
-		if (!Seat || E.Slot == LocalSlot)
-		{
-			continue;
-		}
-		if (E.Kind == EBSMatchEventKind::HeroRevived)
-		{
-			ReturnGuest(*Seat, BSNetSpace::ToCm(Seat->Driver.Position()), E.Seconds, E.HealthRatio);
-		}
-		else if (E.Kind == EBSMatchEventKind::HeroRespawn)
-		{
-			ReturnGuest(*Seat, SafeFeet(E.Slot), E.Seconds, 1.f);
+			D.NoteAllyDown(S->Slot, BSWaveWorld::ToArena(BSNetSpace::ToCm(S->Driver.Position()), D.GetActorLocation()));
 		}
 	}
 
@@ -1303,7 +1316,7 @@ FBSNetRun FBSNetHostWorld::ReadRun(int32 Slot)
 	Out.Wave = D->GetRun().GetFlow().GetWave();
 	Out.Kills = S->Kills;
 	Out.Damage = Slot == LocalSlot ? D->GetRun().GetState().GetDamageDealt() : S->Damage;
-	Out.RespawnsUsed = Slot == LocalSlot ? D->GetRun().GetState().GetRespawnsUsed() : S->Returns;
+	Out.RespawnsUsed = S->Returns;
 	Out.DurationS = static_cast<float>(D->GetRun().GetState().Clock());
 	const UBSProgressionSubsystem* P = Progress();
 	const FBSRunProgression* Run = P ? P->GetRun() : nullptr;

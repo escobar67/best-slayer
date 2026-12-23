@@ -87,6 +87,7 @@ void UBSNetSubsystem::Deinitialize()
 	if (GuestSession.IsValid()) { GuestSession->Leave(); }
 	Drop();
 	DropWorlds();
+	if (bDataOk) { FBSNetPortOpener::Finish(Config.UpnpStopWaitMs); }
 	Super::Deinitialize();
 }
 
@@ -175,6 +176,9 @@ FString UBSNetSubsystem::Host(int32 Port, const FString& HeroId)
 	Link->Events = HostSession.Get();
 	Link->Listen();
 	HostSession->Open(HeroId, NowMs());
+	// Salon ouvert par une option de lancement : c'est un essai, il ne touche pas à la box
+	FString Trial;
+	if (Config.bUpnp && !FParse::Value(FCommandLine::Get(), TEXT("BSNet="), Trial)) { PortOpener.Start(OpenPort, Config); }
 	Status.Reset();
 	UE_LOG(LogBestSlayer, Log, TEXT("Réseau : salon ouvert sur le port %d"), OpenPort);
 	return FString();
@@ -226,6 +230,7 @@ void UBSNetSubsystem::Leave()
 
 void UBSNetSubsystem::Drop()
 {
+	PortOpener.Stop();
 	if (Link.IsValid())
 	{
 		Link->Close();
@@ -309,7 +314,9 @@ int32 UBSNetSubsystem::GetMySlot() const
 TArray<FString> UBSNetSubsystem::GetShareAddresses() const
 {
 	TArray<FString> Out;
-	for (const FString& Address : FBSNetUdpSocket::LocalAddresses())
+	TArray<FString> All = FBSNetUdpSocket::LocalAddresses();
+	if (!PortOpener.GetPublicAddress().IsEmpty()) { All.AddUnique(PortOpener.GetPublicAddress()); }
+	for (const FString& Address : All)
 	{
 		Out.Add(OpenPort == Config.Port ? Address : Address + TEXT(":") + FString::FromInt(OpenPort));
 	}
@@ -338,6 +345,11 @@ bool UBSNetSubsystem::Step(float DeltaTime)
 {
 	RunLaunchOptions();
 	Pump();
+	if (PortOpener.Poll(FPlatformTime::Seconds()))
+	{
+		UE_LOG(LogBestSlayer, Log, TEXT("Réseau : ouverture du port sur la box, %s"), *BSNetUpnp::TextKey(PortOpener.GetNat()));
+		OnLobby.Broadcast();
+	}
 	if (DropAtMs > 0 && NowMs() >= DropAtMs) { Drop(); }
 	OpenDueArena();
 	LeaveOrphanArena();
@@ -547,7 +559,8 @@ void UBSNetSubsystem::OpenDueArena()
 	Next.Difficulty = DueSetup.Options.Difficulty;
 	Next.Seed = DueSetup.Seed;
 	FString Options = BSMatchPlay::LaunchOptions(Next);
-	if (!IsHost()) { Options.ReplaceInline(TEXT("BSMatchGameMode"), TEXT("BSNetGuestGameMode")); }
+	if (IsHost()) { Options += TEXT("?BSTeam=coop"); }
+	else { Options.ReplaceInline(TEXT("BSMatchGameMode"), TEXT("BSNetGuestGameMode")); }
 	Options += FString::Printf(TEXT("?BSNetMatch=%d"), ++MatchSerial);
 	Signals.Reset();
 	Clock.Reset();

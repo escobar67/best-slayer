@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 
+#include <string>
+
 class FBSFlatJson;
 
 /** Réglages du réseau, lus dans assets/data/net.json (seule source, partagée avec le jeu Godot). Unités : celles du JSON. */
@@ -19,6 +21,13 @@ struct BESTSLAYER_API FBSNetConfig
 	float ReadyTimeoutS = 0.f;
 	int32 LoadingTimeoutMs = 0;
 	int32 TimeoutMaxMs = 0;
+	// Ouverture automatique du port de l'hôte (UPnP)
+	bool bUpnp = false;
+	int32 UpnpDiscoverMs = 0;
+	int32 UpnpLeaseS = 0;
+	/** Attente au plus, à la fermeture du jeu, de la suppression de la redirection. */
+	int32 UpnpStopWaitMs = 0;
+	std::string UpnpDescription;
 	// Reprise
 	float ReconnectGraceS = 0.f;
 	float RejoinTicketPeriodS = 0.f;

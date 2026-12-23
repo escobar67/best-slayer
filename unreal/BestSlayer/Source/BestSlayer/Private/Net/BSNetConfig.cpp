@@ -20,6 +20,12 @@ bool FBSNetConfig::Load(const FBSFlatJson& Json, TArray<FString>& Errors)
 	ReadyTimeoutS = R.Num(TEXT("ready_timeout_s"));
 	LoadingTimeoutMs = R.Int(TEXT("loading_timeout_ms"));
 	TimeoutMaxMs = R.Int(TEXT("timeout_max_ms"));
+	bUpnp = Json.BoolOr(TEXT("upnp_enabled"), true);
+	UpnpDiscoverMs = R.Int(TEXT("upnp_discover_ms"));
+	UpnpLeaseS = R.Int(TEXT("upnp_lease_s"));
+	UpnpStopWaitMs = R.Int(TEXT("upnp_stop_wait_ms"));
+	const FString Label = Json.TextOr(TEXT("upnp_description"), FString(TEXT("Best Slayer")));
+	for (int32 I = 0; I < Label.Len(); ++I) { UpnpDescription += static_cast<char>((*Label)[I]); }
 	ReconnectGraceS = R.Num(TEXT("reconnect_grace_s"));
 	RejoinTicketPeriodS = R.Num(TEXT("rejoin_ticket_period_s"));
 	ReconnectRetryS = R.Num(TEXT("reconnect_retry_s"));

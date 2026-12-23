@@ -7,6 +7,7 @@
 #include "Net/BSNetGuestWorld.h"
 #include "Net/BSNetHostWorld.h"
 #include "Net/BSNetPlay.h"
+#include "Net/BSNetPortOpener.h"
 #include "Net/BSNetSocket.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "UI/Menus/BSMenuTexts.h"
@@ -80,6 +81,8 @@ public:
 	int32 GetMySlot() const;
 	/** Adresses à donner aux amis, port compris s'il n'est pas celui par défaut. */
 	TArray<FString> GetShareAddresses() const;
+	/** Hôte : ouverture automatique du port sur la box ; None hors de ce cas. */
+	EBSNetNat GetNat() const { return PortOpener.GetNat(); }
 	/** Aller-retour (ms) avec l'hôte, ou le pire des invités ; 0 : inconnu. */
 	double GetPingMs() const;
 	/** Invité en reprise : secondes avant l'abandon ; −1 sinon. */
@@ -168,6 +171,7 @@ private:
 	TUniquePtr<FBSNetHostSession> HostSession;
 	TUniquePtr<FBSNetGuestSession> GuestSession;
 	int32 OpenPort = 0;
+	FBSNetPortOpener PortOpener;
 	FString JoinAddress;
 	/** Session finie : prise à couper à cette heure (les adieux partent d'abord) ; 0 : rien à couper. */
 	int64 DropAtMs = 0;
