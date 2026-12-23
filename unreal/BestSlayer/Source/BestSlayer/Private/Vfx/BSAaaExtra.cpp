@@ -389,7 +389,7 @@ void BSAaaRecipes::OpenCore(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBS
 	}
 }
 
-void BSAaaRecipes::SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, const FLinearColor& Color)
+void BSAaaRecipes::SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, const FLinearColor& Color, float Weight)
 {
 	using namespace BSAaaExtraDetail;
 	const FLinearColor White(1.f, 1.f, 1.f), Black(0.f, 0.f, 0.f);
@@ -409,9 +409,9 @@ void BSAaaRecipes::SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVect
 	{
 		const float K = static_cast<float>(I) / static_cast<float>(Strands - 1);
 		B.R0 = B.R1 = ReachCm * (1.f - 0.27f * K);
-		B.WidthCm = FMath::Lerp(bFinisher ? 44.f : 30.f, 7.f, FMath::Sqrt(K));
+		B.WidthCm = FMath::Lerp(bFinisher ? 44.f : 30.f, 7.f, FMath::Sqrt(K)) * Weight;
 		B.ThickCm = FMath::Lerp(9.f, 3.f, K);
-		B.Life = (bFinisher ? 0.34f : 0.25f) + 0.05f * K;
+		B.Life = ((bFinisher ? 0.34f : 0.25f) + 0.05f * K) * Weight;
 		B.DelayS = 0.016f * static_cast<float>(I);
 		B.Energy = FMath::Lerp(bFinisher ? 3.2f : 2.6f, 0.9f, K);
 		B.HalfDeg = HalfDeg * (1.f - 0.18f * K);

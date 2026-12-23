@@ -50,8 +50,8 @@ namespace BSAaaRecipes
 	BESTSLAYER_API void OpenCore(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBSAaaView& View, const FVector& Core, float TimeS, float K);
 
 	// --- Lame du héros ---
-	/** Coup d'épée : lame de lumière à tête nette et queue déchirée, au rayon exact qui touche. Side +1 / -1 : sens du coup. */
-	BESTSLAYER_API void SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, const FLinearColor& Color);
+	/** Coup d'épée : lame de lumière à tête nette et queue déchirée, au rayon exact qui touche. Side +1 / -1 : sens du coup ; Weight : ampleur (largeur et durée). */
+	BESTSLAYER_API void SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, const FLinearColor& Color, float Weight = 1.f);
 
 	// --- Ennemis ---
 	/** Choc d'un ennemi projeté contre le décor (feedback.json > wall_slam). Normal sort du mur ; SpeedMS = vitesse du recul. */

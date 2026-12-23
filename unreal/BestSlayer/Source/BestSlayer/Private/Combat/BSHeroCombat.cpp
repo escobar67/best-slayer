@@ -1066,6 +1066,7 @@ void FBSHeroCombat::FaceTowards(const FVector& Dir)
 	if (Flat.SizeSquared() > 1e-6f)
 	{
 		FacingDir = Flat.GetSafeNormal();
+		bFacingSet = true;
 	}
 }
 
@@ -1111,10 +1112,11 @@ void FBSHeroCombat::ProcessMovement(const FBSCombatTickInput& In, bool bJumpPres
 	{
 		FacingDir = BSHitGeometry::DirFromYaw(In.AimYawDeg); // il arme face au viseur
 	}
-	else if (!bAttacking && !bPlunging && !bDead && In.MoveDir.Size() > 0.1f)
+	else if (!bFacingSet && !bAttacking && !bPlunging && !bDead && In.MoveDir.Size() > 0.1f)
 	{
 		FacingDir = FVector(In.MoveDir.X, In.MoveDir.Y, 0.f).GetSafeNormal();
 	}
+	bFacingSet = false;
 }
 
 // --- Coups reçus ---------------------------------------------------------------------------------------------------

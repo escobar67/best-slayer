@@ -20,6 +20,8 @@ public:
 	virtual FBSMenuPoint ImageSize(const FString& Path) const override;
 	int32 LastLayer() const { return Layer + 1; }
 
+	/** Lit les polices sur le fil du jeu, avant qu'un écran de chargement ne dessine depuis un autre. */
+	static void WarmFonts();
 	/** Police d'un style à l'échelle Px (pixels d'écran). */
 	static FSlateFontInfo FontFor(const FBSMenuTextStyle& Style, float Px);
 

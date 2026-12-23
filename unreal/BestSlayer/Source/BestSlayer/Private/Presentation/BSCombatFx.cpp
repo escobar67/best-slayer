@@ -220,7 +220,7 @@ void ABSCombatFx::WatchActor(AActor* Actor)
 	}
 	else if (ABSBossBase* NewBoss = Cast<ABSBossBase>(Actor))
 	{
-		Boss = NewBoss;
+		Bosses.Add(NewBoss);
 		NewBoss->OnBossDied.AddUniqueDynamic(this, &ABSCombatFx::HandleBossDied);
 	}
 }
@@ -235,11 +235,11 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 	const FVector Chest = H->GetActorLocation() + FVector(0, 0, 25);
 	// Lame de lumière des effets AAA ; l'arc plein ne sert plus que de repli, sans le monde des effets
 	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
-	const auto Sword = [&](const FVector& Dir, float ReachCm, float HalfDeg, float Side, float Tilt, bool bFinisher, const FBSSlashLook& Look)
+	const auto Sword = [&](const FVector& Dir, float ReachCm, float HalfDeg, float Side, float Tilt, bool bFinisher, const FBSSlashLook& Look, float Weight = 1.f)
 	{
 		if (Vfx)
 		{
-			Vfx->Play(Chest, Look.LifeS, [&](FBSVfxSim& Air, const FBSVfxConfig& Cfg) { BSAaaRecipes::SwordArc(Air, Cfg, Chest, Dir, ReachCm, HalfDeg, Side, Tilt, bFinisher, Config.HeroColor); });
+			Vfx->Play(Chest, Look.LifeS, [&](FBSVfxSim& Air, const FBSVfxConfig& Cfg) { BSAaaRecipes::SwordArc(Air, Cfg, Chest, Dir, ReachCm, HalfDeg, Side, Tilt, bFinisher, Config.HeroColor, Weight); });
 			return;
 		}
 		Sim.AddArc(Chest, Dir, ReachCm, HalfDeg, Side, Tilt, Look.WidthM * 100.f, Look.LifeS, Config.HeroColor);
@@ -260,7 +260,12 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 			const float Side = Event.bFinisher || bEven ? 1.f : -1.f;
 			const FBSSlashLook& Look = Event.bFinisher ? Config.SlashFinisher : Config.SlashCombo;
 			const float Tilt = Event.bFinisher ? Config.TiltDeg[2] : Config.TiltDeg[bEven ? 0 : 1] * Side;
-			Sword(Axis, Reach, FMath::Max(HalfDeg, Event.bFinisher ? 80.f : 45.f), Side, Tilt, Event.bFinisher, Look);
+			// Tranche de retour : entaille plus large et plus longue (`hero_hit_present.gd` : 1,14 contre 0,9 et 0,32 s contre 0,27)
+			const bool bReturnCut = H->Combat && H->Combat->GetCombat().IsReturnCutActive();
+			FBSSlashLook Cut = Look;
+			Cut.WidthM *= bReturnCut ? 1.27f : 1.f;
+			Cut.LifeS *= bReturnCut ? 1.19f : 1.f;
+			Sword(Axis, Reach, FMath::Max(HalfDeg, Event.bFinisher ? 80.f : 45.f), Side, Tilt, Event.bFinisher, Cut, bReturnCut ? 1.23f : 1.f);
 		}
 	}
 	else if (Event.Type == EBSCombatEvent::LungeStart)
@@ -340,9 +345,19 @@ void ABSCombatFx::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 
 void ABSCombatFx::HandleBossDied()
 {
-	if (const ABSBossBase* B = Boss.Get())
+	// L'événement ne dit pas lequel : on éclate ceux qui viennent de tomber (deux boss possibles)
+	for (int32 I = Bosses.Num() - 1; I >= 0; --I)
 	{
-		DeathBurst(B->GetActorLocation(), 2.2f);
+		const ABSBossBase* Fallen = Bosses[I].Get();
+		if (Fallen && !Fallen->IsDead())
+		{
+			continue;
+		}
+		if (Fallen)
+		{
+			DeathBurst(Fallen->GetActorLocation(), 2.2f);
+		}
+		Bosses.RemoveAt(I);
 	}
 }
 

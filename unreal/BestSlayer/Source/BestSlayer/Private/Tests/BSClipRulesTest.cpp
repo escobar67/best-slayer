@@ -76,4 +76,48 @@ BS_TEST(FBSClipRulesBlendTest, "BestSlayer.Presentation.RunRateAndBlend")
 	BS_PASS;
 }
 
+BS_TEST(FBSClipRulesFadeStackTest, "BestSlayer.Presentation.InterruptedBlendKeepsPose")
+{
+	using namespace BSClipRules;
+	TArray<FFadeLayer> Layers;
+	// Pose d'essai : chaque clip vaut un nombre, dans l'ordre où il a été lancé
+	TArray<float> Poses;
+	const auto Pose = [&Layers, &Poses]()
+	{
+		float Out = Poses[0];
+		for (int32 I = 1; I < Layers.Num(); ++I) { Out = FMath::Lerp(Out, Poses[I], Layers[I].Alpha); }
+		return Out;
+	};
+	const auto Drop = [&Poses](int32 Count) { for (int32 I = 0; I < Count; ++I) { Poses.RemoveAt(0); } };
+	const auto Play = [&Layers, &Poses, &Drop](float Value, float BlendS) { Poses.Add(Value); Drop(PushFade(Layers, BlendS)); };
+
+	Play(0.f, 0.1f);
+	BS_NEAR("Premier clip : entier tout de suite", Layers[0].Alpha, 1.f, 1e-6);
+	Play(10.f, 0.1f);
+	Drop(AdvanceFades(Layers, 0.05f));
+	const float Before = Pose();
+	BS_NEAR("Fondu à moitié", Before, 5.f, 1e-4);
+	Play(20.f, 0.1f);
+	BS_NEAR("Fondu interrompu : la pose affichée ne saute pas", Pose(), Before, 1e-4);
+	BS_EQ("Les trois clips comptent", Layers.Num(), 3);
+	float Last = Pose();
+	bool bSmooth = true;
+	for (int32 I = 0; I < 12; ++I)
+	{
+		Drop(AdvanceFades(Layers, 0.01f));
+		bSmooth = bSmooth && FMath::Abs(Pose() - Last) < 4.f;
+		Last = Pose();
+	}
+	BS_TRUE("Aucun saut jusqu'au bout", bSmooth);
+	BS_EQ("Clips recouverts lâchés", Layers.Num(), 1);
+	BS_NEAR("Pose finale", Pose(), 20.f, 1e-4);
+	for (int32 I = 0; I < 20; ++I) { Play(static_cast<float>(I), 0.2f); }
+	BS_EQ("Pile bornée", Layers.Num(), MaxFadeLayers);
+	BS_EQ("Clips au même rang", Poses.Num(), Layers.Num());
+	Play(7.f, 0.f);
+	BS_EQ("Sans fondu : un seul clip", Layers.Num(), 1);
+	BS_NEAR("Sans fondu : pose immédiate", Pose(), 7.f, 1e-6);
+	BS_PASS;
+}
+
 #endif

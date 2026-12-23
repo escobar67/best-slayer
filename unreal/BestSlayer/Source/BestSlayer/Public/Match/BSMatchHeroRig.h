@@ -143,6 +143,10 @@ public:
 	 * vont directement (Sévère, Demain-9), ou l'objet entier (Brèche, qui lit loot_items.json).
 	 */
 	void TakeItem(const FBSItemDef& Item);
+	/** Un exemplaire d'un effet spécial, d'où qu'il vienne (objet, Unique, transformation). bKitKnows : le kit l'a déjà compté. */
+	void TakeSpecial(const FString& Special, const FString& SourceId, bool bKitKnows = false);
+	/** Soin de la partie (Sang Chaud) : jamais au-delà des PV max, jamais sur un mort. */
+	void Heal(float Amount);
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;

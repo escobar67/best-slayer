@@ -6,6 +6,8 @@
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
+#include "BSEnemyTestData.h"
+#include "Data/BSGameDataTypes.h"
 #include "Enemies/BSEnemyRules.h"
 
 BS_TEST(FBSEnemyPhasesTest, "BestSlayer.Enemies.PhaseTransitions")
@@ -90,6 +92,48 @@ BS_TEST(FBSPetardDeathTest, "BestSlayer.Enemies.PetardExplodesOnDeath")
 {
 	BS_TRUE("Tué pendant la mèche : explose", BSEnemyRules::PetardExplodesOnDeath(true, true));
 	BS_FALSE("Tué avant la mèche : non", BSEnemyRules::PetardExplodesOnDeath(false, true));
+	BS_PASS;
+}
+
+BS_TEST(FBSEnemyAttackCooldownTest, "BestSlayer.Enemies.AttackCooldownScale")
+{
+	const TCHAR* Kinds[] = {TEXT("faucheur"), TEXT("tireur"), TEXT("tank"), TEXT("petard")};
+	const TCHAR* Keys[] = {TEXT("health"), TEXT("speed"), TEXT("damage"), TEXT("armor"), TEXT("windup"), TEXT("recover"), TEXT("fire_interval"),
+		TEXT("fire_jitter"), TEXT("first_shot_delay"), TEXT("attack_trigger_range"), TEXT("fuse"), TEXT("xp")};
+	for (const TCHAR* Kind : Kinds)
+	{
+		FBSEnemyData Base;
+		Base.Health = BSEnemyTestData::Number(Kind, TEXT("health"), 0.f);
+		Base.Speed = BSEnemyTestData::Number(Kind, TEXT("speed"), 0.f);
+		Base.Damage = BSEnemyTestData::Number(Kind, TEXT("damage"), 0.f);
+		Base.Armor = BSEnemyTestData::Number(Kind, TEXT("armor"), 0.f);
+		Base.KnockbackResist = BSEnemyTestData::Number(Kind, TEXT("knockback_resist"), 0.f);
+		Base.Windup = BSEnemyTestData::Number(Kind, TEXT("windup"), 0.f);
+		Base.Recover = BSEnemyTestData::Number(Kind, TEXT("recover"), 0.f);
+		for (const TCHAR* Key : Keys)
+		{
+			const float Value = BSEnemyTestData::Number(Kind, Key, -1.f);
+			if (Value >= 0.f) { Base.Numbers.Add(FName(Key), Value); }
+		}
+		for (const float Scale : {1.f, 0.6f})
+		{
+			FBSEnemyData Data = Base;
+			BSEnemyRules::ScaleAttackCooldown(Data, Scale);
+			// Comparaisons exactes : à 1, pas un bit ne bouge
+			BS_TRUE("récupération", Data.Recover == Base.Recover * Scale);
+			BS_TRUE("vie, vitesse, dégâts, armure, recul inchangés", Data.Health == Base.Health && Data.Speed == Base.Speed && Data.Damage == Base.Damage
+				&& Data.Armor == Base.Armor && Data.KnockbackResist == Base.KnockbackResist);
+			BS_TRUE("préparation inchangée : le télégraphe reste lisible", Data.Windup == Base.Windup);
+			BS_EQ("aucune valeur ajoutée", Data.Numbers.Num(), Base.Numbers.Num());
+			for (const TCHAR* Key : Keys)
+			{
+				const FName Name(Key);
+				const bool bFire = FString(Key) == TEXT("fire_interval");
+				BS_TRUE("seul l'intervalle de tir suit", Data.GetNumber(Name, -1.f) == (bFire && Base.Numbers.Contains(Name) ? Base.GetNumber(Name) * Scale : Base.GetNumber(Name, -1.f)));
+			}
+		}
+	}
+	BS_TRUE("le Tireur a bien un intervalle de tir", BSEnemyTestData::Number(TEXT("tireur"), TEXT("fire_interval"), 0.f) > 0.f);
 	BS_PASS;
 }
 

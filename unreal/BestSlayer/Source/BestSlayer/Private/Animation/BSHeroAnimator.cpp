@@ -266,6 +266,10 @@ void FBSHeroAnimator::OnChargeStart()
 
 void FBSHeroAnimator::OnChargeCancel()
 {
+	if (Current != Config.Get(EBSHeroAnim::Charge).Clip)
+	{
+		return; // un coup reçu a déjà pris la place de la charge : son geste reste (écart voulu avec Godot)
+	}
 	Lock = 0.f;
 	Tail = 0.f;
 }

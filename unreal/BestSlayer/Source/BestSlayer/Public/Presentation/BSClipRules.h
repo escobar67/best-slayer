@@ -39,4 +39,20 @@ namespace BSClipRules
 
 	/** Poids du clip entrant pendant un fondu de BlendS secondes, Elapsed après son départ (0 → 1). */
 	BESTSLAYER_API float BlendAlpha(float Elapsed, float BlendS);
+
+	/** Clips gardés sous le clip en cours ; au-delà, le plus ancien (presque recouvert) est lâché. */
+	inline constexpr int32 MaxFadeLayers = 6;
+
+	/** Un clip de la pile : son fondu vers les clips qui sont dessous. */
+	struct FFadeLayer
+	{
+		float Elapsed = 0.f;
+		float BlendS = 0.f;
+		float Alpha = 1.f;
+	};
+
+	/** Pose un clip sur la pile, avec un fondu de BlendS s. Rend le nombre de clips du dessous à lâcher (0 ou 1). */
+	BESTSLAYER_API int32 PushFade(TArray<FFadeLayer>& Layers, float BlendS);
+	/** Avance tous les fondus, même interrompus. Rend le nombre de clips du dessous à lâcher : recouverts, ils ne se voient plus. */
+	BESTSLAYER_API int32 AdvanceFades(TArray<FFadeLayer>& Layers, float Dt);
 }

@@ -162,10 +162,20 @@ $ScriptLimit = 150
 if ($Retour) {
     # Tout ce que le cloud a changé sans le PC : modèles d'abord, matériaux ensuite (un réimport les remet à zéro)
     & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "prepare-models.ps1") 2>&1 | Tee-Object -FilePath (Join-Path $Saved "prepare-models.log")
-    $ok += "prepare-models.ps1 : code $LASTEXITCODE"
+    $CodeModeles = $LASTEXITCODE
+    $ok += "prepare-models.ps1 : code $CodeModeles"
+    if ($CodeModeles -ne 0) {
+        $rates = Select-String -Path (Join-Path $Saved "prepare-models.log") -Pattern "paration en .+ pour :" | Select-Object -Last 1 | ForEach-Object { $_.Line }
+        $Resume["modeles"] = "ROUGE : $(if ($rates) { $rates } else { "arret avant la fin, voir prepare-models.log" })"
+        Write-Host $Resume["modeles"] -ForegroundColor Red
+    } else { $Resume["modeles"] = "tous prepares" }
+    Copy-Item (Join-Path $Saved "prepare-models.log") $Out -ErrorAction SilentlyContinue
     $Scripts = @("import_models.py") + $Scripts + @("import_audio.py", "arena\build_fonderie.py", "arena\radome\build_radome.py")
     $ScriptLimit = 3600
 }
+# Rapports d'un passage précédent : effacés, sinon un script planté montrerait l'ancien comme neuf (R29)
+$Rapports = @("materiaux-modeles.json", "play_materials.json", "vfx_materials.json", "import-modeles.json", "import-audio.json", "arena-build.json", "radome-build.json")
+foreach ($rapport in $Rapports) { Remove-Item -Force (Join-Path $Saved $rapport) -ErrorAction SilentlyContinue }
 foreach ($script in $Scripts) {
     if ((Left) -lt 90) { break }
     $py = Join-Path $PSScriptRoot $script
@@ -178,8 +188,8 @@ $matReport = Join-Path $Saved "materiaux-modeles.json"
 if (Test-Path $matReport) {
     $gris = @((Get-Content $matReport -Raw -Encoding UTF8 | ConvertFrom-Json).errors)
     if ($gris.Count) { $Resume["materiaux"] += " ; SANS TEXTURE : " + ($gris -join " | ") }
-}
-Get-ChildItem $Saved -Include "materiaux-modeles.json", "play_materials.json", "vfx_materials.json", "import-modeles.json", "import-audio.json", "arena-build.json", "radome-build.json" -Recurse -Depth 0 -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
+} else { $Resume["materiaux"] += " ; ROUGE : pas de rapport des materiaux, setup_materials.py n'est pas alle au bout" }
+Get-ChildItem $Saved -Include $Rapports -Recurse -Depth 0 -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
 
 # --- 4. Partie de contrôle : captures, mesures, animateurs actifs -------------------------------------------------------
 if ((Left) -gt 60) {
@@ -205,15 +215,16 @@ if ((Left) -gt 60) {
 
 # --- 4 bis. Retour : partie complète, chaque héros puis chaque boss ------------------------------------------------------
 if ($Retour) {
-    $Matchs = @(@("severe", "contremaitre"), @("demain_9", "crapaud"), @("breche", "grand_recycleur"), @("fantassin", "crapaud"))
+    # Réglages du joueur (aucun dpcvars) : ce passage doit montrer le jeu tel qu'il s'ouvre. Deux parties au Radôme.
+    $Matchs = @(@("severe", "contremaitre", "fonderie"), @("demain_9", "crapaud", "fonderie"), @("breche", "grand_recycleur", "radome"), @("fantassin", "contremaitre", "radome"), @("fantassin", "crapaud", "fonderie"))
     $bilan = @()
     foreach ($m in $Matchs) {
         if ((Left) -lt 120) { break }
-        $nom = "match-$($m[0])-$($m[1])"
+        $nom = "match-$($m[0])-$($m[1])-$($m[2])"
         $PlayDir = Join-Path $Saved "PlayReport"
         Remove-Item -Recurse -Force $PlayDir -ErrorAction SilentlyContinue
         $PlayLog = Join-Path $Saved "$nom.log"
-        $done = Run-Limited $Editor "`"$Project`" `"/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSMatchGameMode`" -game -windowed -ResX=1920 -ResY=1080 -NoLiveCoding -BSHero=$($m[0]) -BSBoss=$($m[1]) -BSMode=tranche -BSSeed=12 -BSAutoPlay -BSAutoPlayKeepAlive -BSAutoPlayTimeout=300 `"-dpcvars=bs.Anim.Animators=1`" `"-abslog=$PlayLog`"" 360
+        $done = Run-Limited $Editor "`"$Project`" `"/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSMatchGameMode`" -game -windowed -ResX=1920 -ResY=1080 -NoLiveCoding -BSHero=$($m[0]) -BSBoss=$($m[1]) -BSMap=$($m[2]) -BSMode=tranche -BSSeed=12 -BSAutoPlay -BSAutoPlayKeepAlive -BSAutoPlayTimeout=300 `"-abslog=$PlayLog`"" 360
         $To = Join-Path $Out $nom
         New-Item -ItemType Directory -Force -Path $To | Out-Null
         Get-ChildItem $PlayDir -Recurse -Include *.png, *.json -ErrorAction SilentlyContinue | Copy-Item -Destination $To
