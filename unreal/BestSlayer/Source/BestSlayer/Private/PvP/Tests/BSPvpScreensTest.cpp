@@ -1,0 +1,210 @@
+// Écran de fin et salon du Débordement (vrais réglages, vrais textes).
+// Aperçus : BS_PVP_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh pvp ; python3 unreal/tools/pvp_previews.py <dossier> <sortie>
+
+#include "../../Tests/BSTestMacros.h"
+
+#if defined(BS_CLOUD_TESTS)
+
+#include "BSPvpMatchUtil.h"
+#include "BSPvpRecorder.h"
+#include "PvP/BSPvpEnd.h"
+#include "PvP/BSPvpLobby.h"
+
+namespace BSPvpScreensUtil
+{
+	inline TArray<FBSPvpEndPlayer> Players()
+	{
+		TArray<FBSPvpEndPlayer> P;
+		const TCHAR* Names[4] = {TEXT("Le Fantassin Consumé"), TEXT("Sévère"), TEXT("Demain-9"), TEXT("Brèche")};
+		const int32 Values[4][5] = {{12840, 6, 2, 418, 143}, {9120, 3, 4, 160, 98}, {4310, 1, 1, 0, 121}, {7755, 2, 3, 95, 134}};
+		for (int32 I = 0; I < 4; ++I)
+		{
+			FBSPvpEndPlayer& R = P.AddDefaulted_GetRef();
+			R.Slot = I + 1;
+			R.Name = Names[I];
+			R.bLocal = I == 0;
+			R.bBot = I != 0;
+			for (int32 C = 0; C < 5; ++C) { R.Values[C] = Values[I][C]; }
+		}
+		return P;
+	}
+
+	inline FBSPvpEndData Data(EBSPvpEndResult Result, const FString& Reason)
+	{
+		TArray<FBSPvpEndPlayer> All = Players();
+		BSPvpEndModel::MarkBest(All);
+		FBSPvpEndData D;
+		D.Result = Result;
+		D.ReasonId = Reason;
+		D.bSudden = true;
+		D.TimeS = 994.f;
+		for (int32 I = 0; I < 4; ++I) { D.Teams[I % 2].Players.Add(All[I]); }
+		D.Teams[0].bWon = Result == EBSPvpEndResult::Won;
+		D.Teams[1].bWon = Result == EBSPvpEndResult::Lost;
+		D.Teams[0].Fanal = Result == EBSPvpEndResult::Lost ? 0.f : 0.62f;
+		D.Teams[1].Fanal = Result == EBSPvpEndResult::Lost ? 0.31f : 0.f;
+		D.Teams[0].Spent = 140; D.Teams[0].Sends = 9; D.Teams[0].Bosses = 1;
+		D.Teams[1].Spent = 96; D.Teams[1].Sends = 6;
+		BSPvpEndModel::FanalTexts(D.Teams[0].Fanal, D.Teams[1].Fanal, D.Teams[0].FanalText, D.Teams[1].FanalText);
+		return D;
+	}
+
+	inline TArray<FBSPvpHeroCard> Heroes()
+	{
+		TArray<FBSPvpHeroCard> H;
+		const auto Uv = [](float X, float Y, float S, float W, float Hh) { return FBSMenuRect{X / W, Y / Hh, S / W, S / Hh}; };
+		H.Add({TEXT("fantassin"), TEXT("Le Fantassin Consumé"), TEXT("Combattant"), TEXT("roster/fantassin_splash.png"), Uv(415.f, 5.f, 250.f, 1024.f, 1536.f), true});
+		H.Add({TEXT("breche"), TEXT("Brèche"), TEXT("Rempart"), TEXT("roster/roster_eres_faille.png"), Uv(212.f, 150.f, 140.f, 1536.f, 1024.f), true});
+		H.Add({TEXT("severe"), TEXT("Sévère"), TEXT("Arcaniste"), TEXT("roster/roster_eres_faille.png"), Uv(660.f, 50.f, 140.f, 1536.f, 1024.f), true});
+		H.Add({TEXT("demain_9"), TEXT("Demain-9"), TEXT("Assassine"), TEXT("roster/roster_eres_faille.png"), Uv(1270.f, 115.f, 140.f, 1536.f, 1024.f), false});
+		return H;
+	}
+
+	/** Dessine un écran à trois largeurs ; vrai si tout tient, sinon écrit le défaut. */
+	template <typename TScreen>
+	bool Check(const TScreen& Screen, const char* Name)
+	{
+		for (const float W : {1920.f, 1440.f, 2520.f})
+		{
+			BSPvpRec::FCanvas C(W);
+			Screen.Draw(C);
+			if (W == 1920.f) { C.Save(Name); }
+			if (W == 1440.f) { C.Save((std::string(Name) + "_4_3").c_str()); }
+			const FString Bad = C.bBadNumber ? FString("sommet hors limites") : (!C.Outside().IsEmpty() ? FString("hors cadre ") + C.Outside() : (!C.RawKey().IsEmpty() ? FString("clé ") + C.RawKey()
+				: (C.Missing.Num() > 0 ? FString("police ") + C.Missing[0] : C.Overlap())));
+			if (!Bad.IsEmpty())
+			{
+				std::printf("        %s @%d : %s\n", Name, static_cast<int>(W), *Bad);
+				return false;
+			}
+		}
+		return true;
+	}
+}
+
+BS_TEST(FBSPvpEndModelTest, "BestSlayer.PvP.FinBilan")
+{
+	using namespace BSPvpEndModel;
+	BS_TRUE("égalité", ResultFor(EBSPvpWinner::Nul, EBSPvpTeam::Rouge) == EBSPvpEndResult::Draw);
+	BS_TRUE("perdu côté bleu", ResultFor(EBSPvpWinner::Rouge, EBSPvpTeam::Bleu) == EBSPvpEndResult::Lost);
+	FString A;
+	FString B;
+	FanalTexts(0.62f, 0.62f, A, B);
+	BS_TRUE("vraie égalité : entiers", A == TEXT("62") && B == TEXT("62"));
+	FanalTexts(0.621f, 0.618f, A, B);
+	BS_TRUE("départagés à la décimale", A == TEXT("62,1") && B == TEXT("61,8"));
+	FanalTexts(0.001f, 0.f, A, B);
+	BS_TRUE("jamais zéro s'il reste des PV", A == TEXT("1") && B == TEXT("0"));
+	TArray<FBSPvpEndPlayer> P = BSPvpScreensUtil::Players();
+	MarkBest(P);
+	BS_TRUE("dégâts : le plus haut", P[0].bBest[0] && !P[1].bBest[0]);
+	BS_TRUE("K.O. subis : le plus bas", P[2].bBest[2] && !P[0].bBest[2]);
+	BSPvpMatchUtil::FWorld W(BSPvpMatchUtil::Setup(30.f));
+	W.Run(1.f);
+	W.Match.Abandon(EBSPvpTeam::Bleu);
+	const FBSPvpEndData D = Gather(W.Match, BSPvpScreensUtil::Players(), 1);
+	BS_TRUE("abandon adverse : gagné, sans rejouer", D.Result == EBSPvpEndResult::Won && D.Teams[0].bWon && !D.CanReplay());
+	BS_EQ("deux joueurs par équipe", D.Teams[1].Players.Num(), 2);
+	BS_EQ("monstres tués gardés", D.Teams[0].Players[0].Values[4], 143);
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpEndScreenTest, "BestSlayer.PvP.FinEcran")
+{
+	using namespace BSPvpScreensUtil;
+	const FBSPvpEndConfig Cfg = FBSPvpEndConfig::Load(BSPvpTestData::Hud());
+	FBSPvpEndScreen S(Cfg, BSPvpRec::Texts(), Data(EBSPvpEndResult::Won, TEXT("fanal")));
+	S.Update(1.f);
+	BSPvpRec::FCanvas Early;
+	S.Draw(Early);
+	BS_EQ("la chute du Fanal se voit d'abord", Early.Calls, 0);
+	BS_TRUE("pas de son avant", S.TakeSound().IsEmpty());
+	S.Update(Cfg.DelayS - 1.f + 0.7f);
+	BS_TRUE("son du résultat, une fois", S.TakeSound() == TEXT("victory") && S.TakeSound().IsEmpty());
+	S.Confirm();
+	BS_TRUE("verrouillé : rien ne part", S.GetAnswer() == EBSPvpEndAnswer::None);
+	S.AnyPress();
+	S.Update(0.2f);
+	BS_FALSE("un appui prolonge le verrou", S.IsUnlocked());
+	S.Update(0.3f);
+	BS_TRUE("puis se lève", S.IsUnlocked());
+	BS_TRUE("victoire : tout tient", Check(S, "fin_victoire"));
+	S.Move(1);
+	S.Confirm();
+	S.Cancel();
+	BS_TRUE("une seule réponse", S.GetAnswer() == EBSPvpEndAnswer::Lobby);
+	FBSPvpEndScreen L(Cfg, BSPvpRec::Texts(), Data(EBSPvpEndResult::Lost, TEXT("fanal")));
+	L.Update(6.f);
+	BS_TRUE("défaite : tout tient", Check(L, "fin_defaite"));
+	FBSPvpEndScreen Q(Cfg, BSPvpRec::Texts(), Data(EBSPvpEndResult::Won, TEXT("abandoned")));
+	Q.Update(6.f);
+	BSPvpRec::FCanvas C;
+	Q.Draw(C);
+	BS_FALSE("abandon : « Rejouer » absent", C.HasText(TEXT("Rejouer")));
+	const FBSMenuRect R = Q.ButtonRect(C, 1);
+	BS_EQ("souris sur « accueil »", Q.ButtonAt(C, FBSMenuPoint{R.X + 5.f, R.Y + 5.f}), 1);
+	Q.Choose(1);
+	BS_TRUE("accueil", Q.GetAnswer() == EBSPvpEndAnswer::Menu);
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpLobbyModelTest, "BestSlayer.PvP.SalonRegles")
+{
+	using namespace BSPvpLobbyModel;
+	// Valeurs relevées sur pvp_lobby_model.gd > _pick (Godot 4.7.2)
+	const int64 Seeds[6] = {0, 1, 77, 1234, 1765000000, 2147483647};
+	const int32 Want[6][3] = {{2, 0, 2}, {1, 2, 2}, {1, 2, 0}, {2, 2, 3}, {1, 0, 1}, {0, 0, 1}};
+	for (int32 I = 0; I < 6; ++I)
+	{
+		BS_TRUE("même tirage que Godot", Pick(Seeds[I], 2, 3) == Want[I][0] && Pick(Seeds[I], 3, 3) == Want[I][1] && Pick(Seeds[I], 4, 4) == Want[I][2]);
+	}
+	const TArray<FString> Ids{TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")};
+	const TArray<FBSPvpSeat> Seats = Resolve({TEXT("fantassin"), Random(), Random(), Random()}, 1234, Ids);
+	BS_TRUE("mêmes héros que Godot", Seats[1].HeroId == TEXT("breche") && Seats[2].HeroId == TEXT("demain_9") && Seats[3].HeroId == TEXT("severe"));
+	BS_TRUE("le joueur est en 1", Seats[0].bLocal && !Seats[0].bBot && Seats[1].bBot);
+	BS_TRUE("un bot commence par aléatoire", Options(2, Ids, {TEXT("fantassin")})[0] == Random());
+	BS_EQ("le joueur : ses héros débloqués", Options(1, Ids, {TEXT("fantassin")}).Num(), 1);
+	BS_TRUE("boucle en arrière", Cycle(Random(), 2, -1, Ids, Ids) == TEXT("breche"));
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpLobbyScreenTest, "BestSlayer.PvP.SalonEcran")
+{
+	using namespace BSPvpScreensUtil;
+	const FBSPvpLobbyConfig Cfg = FBSPvpLobbyConfig::Load(BSPvpTestData::Hud());
+	FBSPvpLobby L(Cfg, BSPvpRec::Texts(), Heroes(), TEXT("fantassin"), 1234);
+	BS_EQ("ouvert sur « Lancer »", L.GetFocus(), static_cast<int32>(FBSPvpLobby::FocusLaunch));
+	BS_TRUE("bot caché", L.IsHidden(2) && !L.IsHidden(1));
+	BS_TRUE("ouverture : tout tient", Check(L, "salon"));
+	L.MoveFocus(-1);
+	L.Side(1);
+	BS_TRUE("héros du bot 4 choisi", L.GetChoices()[3] == TEXT("fantassin"));
+	BS_TRUE("bande des héros : tout tient", Check(L, "salon_choix"));
+	L.MoveFocus(-3);
+	L.Side(-1);
+	BS_TRUE("le joueur ne prend pas un héros verrouillé", L.GetChoices()[0] == TEXT("severe"));
+	L.Side(1);
+	BS_TRUE("mon choix : tout tient", Check(L, "salon_moi"));
+	L.Accept(true);
+	L.Accept(false);
+	BS_EQ("valider descend sur « Lancer »", L.GetFocus(), static_cast<int32>(FBSPvpLobby::FocusLaunch));
+	L.Accept(true);
+	L.Update(0.4f);
+	L.Accept(false);
+	L.Update(1.f);
+	BS_NEAR("relâcher annule", L.GetHold(), 0.0, 0.001);
+	L.Accept(true);
+	L.Update(0.55f);
+	BS_TRUE("mèche : tout tient", Check(L, "salon_meche"));
+	L.Update(0.3f);
+	BS_TRUE("allumée", L.IsIgniting() && !L.IsLaunched());
+	L.Cancel();
+	BS_FALSE("plus de retour", L.IsClosed());
+	L.Update(1.f);
+	BS_TRUE("la partie s'ouvre", L.IsLaunched());
+	const TArray<FString> Sounds = L.TakeSounds();
+	BS_TRUE("mèche puis cor", Sounds.Contains(TEXT("pvp_lobby_fuse")) && Sounds.Last() == TEXT("pvp_lobby_horn"));
+	BS_PASS;
+}
+
+#endif

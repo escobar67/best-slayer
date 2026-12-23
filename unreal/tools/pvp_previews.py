@@ -85,6 +85,13 @@ class Painter:
 		if key not in self.fonts:
 			self.fonts[key] = ImageFont.truetype(str(ROOT / f"unreal/BestSlayer/Fonts/{FONTS[d['f']]}.ttf"), d["px"] * SS)
 		f = self.fonts[key]
+		gap = d.get("g", 0)
+		if gap and len(d["t"]) > 1:
+			x = d["x"]
+			for ch in d["t"]:
+				self.text({**d, "t": ch, "x": x, "g": 0})
+				x += f.getlength(ch) / SS + gap
+			return
 		l, t, r, b = f.getbbox(d["t"], anchor="ls")
 		if r <= l or b <= t:
 			return

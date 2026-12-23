@@ -138,7 +138,7 @@ namespace BSPvpRec
 			for (int32 K = 0; K < Mesh.Indices.Num(); ++K) { I += (K ? "," : "") + std::to_string(Mesh.Indices[K]); }
 			Dump += "{\"k\":\"mesh\",\"p\":[" + P + "],\"c\":[" + C + "],\"i\":[" + I + "]}\n";
 		}
-		virtual void EmitText(float X, float BaselineY, const FString& Text, EBSMenuFont Font, float Px, const FBSMenuColor& C) override
+		virtual void EmitText(float X, float BaselineY, const FString& Text, EBSMenuFont Font, float Px, const FBSMenuColor& C, float Gap) override
 		{
 			++Calls;
 			// Ombre comprise deux fois : seul le texte clair compte pour les places
@@ -146,10 +146,10 @@ namespace BSPvpRec
 			{
 				FTextBox& B = Boxes.AddDefaulted_GetRef();
 				B.Text = Text;
-				B.R = FBSMenuRect{X, BaselineY - Px * 0.72f, TextWidth(Text, Font, Px), Px * 0.72f};
+				B.R = FBSMenuRect{X, BaselineY - Px * 0.72f, DrawnWidth(Text, Font, Px), Px * 0.72f};
 				B.Alpha = C.A;
 			}
-			Dump += "{\"k\":\"text\",\"x\":" + N(X) + ",\"y\":" + N(BaselineY) + ",\"t\":" + Q(Text) + ",\"f\":" + std::to_string(static_cast<int>(Font)) + ",\"px\":" + N(Px) + ",\"c\":" + C4(C) + "}\n";
+			Dump += "{\"k\":\"text\",\"x\":" + N(X) + ",\"y\":" + N(BaselineY) + ",\"t\":" + Q(Text) + ",\"f\":" + std::to_string(static_cast<int>(Font)) + ",\"px\":" + N(Px) + ",\"g\":" + N(Gap) + ",\"c\":" + C4(C) + "}\n";
 		}
 		virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha) override
 		{

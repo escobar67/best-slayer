@@ -56,7 +56,9 @@ public:
 	void Text(float X, float Top, const FString& Text, EBSMenuFont Font, float Px, const FBSMenuColor& C,
 		EBSMenuAlign Align = EBSMenuAlign::Left, float AreaW = 0.f);
 	/** Image d'assets/ui étirée dans R. */
-	void Image(const FString& Path, const FBSMenuRect& R, float Alpha = 1.f);
+	void Image(const FString& Path, const FBSMenuRect& R, float Alpha = 1.f) { ImageUv(Path, R, FBSMenuRect{0.f, 0.f, 1.f, 1.f}, Alpha); }
+	/** Partie Uv (fractions) d'une image. */
+	void ImageUv(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha = 1.f);
 	/** Image à neuf parts : marges fixes MarginX, MarginY (px) aux coins, milieu étiré. Source : taille SrcW × SrcH. */
 	void NineSlice(const FString& Path, const FBSMenuRect& R, float MarginX, float MarginY, float SrcW, float SrcH, float Alpha = 1.f);
 
@@ -65,13 +67,17 @@ public:
 
 	/** Décalage vertical et opacité appliqués aux dessins suivants (entrées animées). */
 	void SetLayer(float InAlpha, float InShiftY) { Alpha01 = InAlpha; ShiftY = InShiftY; }
+	/** Espace ajouté entre les lettres des textes suivants, en px (titres gravés des menus) ; 0 : aucun. */
+	void SetLetterGap(float Px) { LetterGap = Px; }
+	/** Largeur dessinée, espace entre les lettres compris. */
+	float DrawnWidth(const FString& Text, EBSMenuFont Font, float Px) const;
 	/** Émet les formes en attente ; à appeler en fin de dessin. */
 	void Flush();
 
 protected:
 	virtual void EmitMesh(const FBSPvpMesh& Mesh) = 0;
-	/** Texte aligné à gauche, ligne de base à BaselineY. */
-	virtual void EmitText(float X, float BaselineY, const FString& Text, EBSMenuFont Font, float Px, const FBSMenuColor& C) = 0;
+	/** Texte aligné à gauche, ligne de base à BaselineY ; Gap : px entre deux lettres. */
+	virtual void EmitText(float X, float BaselineY, const FString& Text, EBSMenuFont Font, float Px, const FBSMenuColor& C, float Gap) = 0;
 	virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha) = 0;
 
 private:
@@ -81,6 +87,7 @@ private:
 	FBSPvpMesh Batch;
 	float Alpha01 = 1.f;
 	float ShiftY = 0.f;
+	float LetterGap = 0.f;
 };
 
 /** Textes à trous nommés de `fr.po` (« {send} ×{n} »). */
@@ -92,6 +99,8 @@ struct BESTSLAYER_API FBSPvpArg
 
 namespace BSPvpText
 {
+	/** Nombre de lettres (texte UTF-8 au cloud, UTF-16 dans Unreal). */
+	BESTSLAYER_API int32 Letters(const FString& Text);
 	/** Remplace chaque {clé} ; une clé inconnue reste telle quelle. */
 	BESTSLAYER_API FString Fill(const FString& Template, const TArray<FBSPvpArg>& Args);
 	/** Mots séparés par des espaces (espaces insécables gardées). */

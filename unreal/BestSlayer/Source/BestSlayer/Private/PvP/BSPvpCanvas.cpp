@@ -276,15 +276,21 @@ void IBSPvpCanvas::Text(float X, float Top, const FString& Text, EBSMenuFont Fon
 	float Left = X;
 	if (AreaW > 0.f && Align != EBSMenuAlign::Left)
 	{
-		Left += (AreaW - TextWidth(Text, Font, Px)) * (Align == EBSMenuAlign::Center ? 0.5f : 1.f);
+		Left += (AreaW - DrawnWidth(Text, Font, Px)) * (Align == EBSMenuAlign::Center ? 0.5f : 1.f);
 	}
-	EmitText(Left, Top + ShiftY + Ascent(Font) * Px, Text, Font, Px, C.Fade(Alpha01));
+	EmitText(Left, Top + ShiftY + Ascent(Font) * Px, Text, Font, Px, C.Fade(Alpha01), LetterGap);
 }
 
-void IBSPvpCanvas::Image(const FString& Path, const FBSMenuRect& R, float InAlpha)
+float IBSPvpCanvas::DrawnWidth(const FString& Text, EBSMenuFont Font, float Px) const
+{
+	const float W = TextWidth(Text, Font, Px);
+	return LetterGap == 0.f ? W : W + LetterGap * static_cast<float>(FMath::Max(BSPvpText::Letters(Text) - 1, 0));
+}
+
+void IBSPvpCanvas::ImageUv(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float InAlpha)
 {
 	Flush();
-	EmitImage(Path, FBSMenuRect{R.X, R.Y + ShiftY, R.W, R.H}, FBSMenuRect{0.f, 0.f, 1.f, 1.f}, InAlpha * Alpha01);
+	EmitImage(Path, FBSMenuRect{R.X, R.Y + ShiftY, R.W, R.H}, Uv, InAlpha * Alpha01);
 }
 
 void IBSPvpCanvas::NineSlice(const FString& Path, const FBSMenuRect& R, float MarginX, float MarginY, float SrcW, float SrcH, float InAlpha)
@@ -311,6 +317,17 @@ void IBSPvpCanvas::Flush()
 	if (Batch.IsEmpty()) { return; }
 	EmitMesh(Batch);
 	Batch.Reset();
+}
+
+int32 BSPvpText::Letters(const FString& Text)
+{
+	int32 N = 0;
+	for (const TCHAR* P = *Text; *P != 0; ++P)
+	{
+		// UTF-8 : les octets de suite ne sont pas des lettres
+		if (sizeof(TCHAR) > 1 || (static_cast<uint32>(*P) & 0xC0u) != 0x80u) { ++N; }
+	}
+	return N;
 }
 
 FString BSPvpText::Fill(const FString& Template, const TArray<FBSPvpArg>& Args)
