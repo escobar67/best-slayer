@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Porter Demain-9 vers Unreal ») : **percée et Élan de Demain-9, second tour AAA (H28 à H32)** : la lance
+  part de côté et finit au bout du pied, dans l'axe du coup ; l'étoile éclate sur la cible au contact (`OnDemain9HitBP`), rien
+  si le coup rate ; deux lances de bord au rayon frappé, lu dans le kit ; l'écho de l'Élan rejoue la même lance, plus pâle ;
+  sablier de secours de l'ancre sans matériau lumineux. `DemainThrust` retiré. 523/523 tests au cloud, `check-engine.sh`
+  sans erreur. Relecteur neuf : 7,5/10, ses remarques corrigées ensuite, pas renotées. **Jamais compilé avec MSVC ni vu en jeu.**
+  Preuve : `production/qa/evidence/unreal-demain9-aaa-2026-12-22/tour2-percee-sur-ennemi.png` (aperçu hors moteur).
+  Attend le PC : accord de la pointe avec la jambe animée, halo réel, lecture en mêlée.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 16`.
 - 2026-12-23 (Claude, fil « Porter Demain-9 vers Unreal ») : **effets de Demain-9 refaits après le contrôle AAA (H08, H10, H11, H13)**,
   dans `Vfx/BSDemainFx` : lances de temps et traîne argentée du dash ; lance qui part avec la percée et la suit, du côté opposé
   à la caméra d'épaule ; charge entretenue, qui suit le corps ; ancre = cadran de sept éclats qui se vide (les deux cônes de
@@ -4912,6 +4920,8 @@
 - U13 : sous 1600 de large (base 1080), les héros deviennent des vignettes et le portrait tient entre la liste et la fiche ; test géométrique à 1440, 1600, 1728 et 1920.
 - `ABSEnemyBase::AttackCooldownScale` (1 par défaut) : récupération et intervalle de tir ; accord du chef d'orchestre le 23/12, test `BestSlayer.Enemies.AttackCooldownScale`.
 - Contrôles : `bash unreal/tools/cloud-tests/run.sh` 511/511 (branche cloud fusionnée) ; `check-engine.sh` 258 fichiers, 0 erreur. JAMAIS compilé par MSVC ni vu en jeu.
+- Limite de `match_effets` : offres et stats du mode « debordement » seulement ; ni les mutateurs en jeu, ni les relances, ni le Marchand (lus, pas testés).
+- E21, E22 : chaque module cloud se lance seul (`match` compris) ; le son d'arrivée du héros part au lever du voile. E23 (partie courte : Entrée en fin de partie recharge sans voile, `Game/BSPlayerController`) laissé au fil d'intégration.
 - Reste, dans `Presentation/` (signalé au fil d'intégration) : avec deux boss, la gerbe de mort (`BSCombatFx`) et la caméra de combat (`BSBossCamera`) suivent un seul boss. `reveal_after_s` à ajouter à `hud.json > loading_screen` (1 s par défaut dans le code).
 - À voir sur PC : signatures de `MoviePlayer.h`, `Containers/Ticker.h`, `SLeafWidget` ; fluidité des quatre trajets en jeu lancé (dans l'éditeur, MoviePlayer est coupé) ; focus clavier et manette après un clic sur le voile ; lisibilité de Nuit Néon et coût de ses lampes.
 
@@ -4982,9 +4992,24 @@
 
 ## 2026-12-23 — Unreal : deux écarts du contrôle AAA de Brèche, H15 et H17 (branche claude/project-thread-r54s04 → claude/project-thread-4xk2a2-cloud, PR brouillon)
 
-- H15 : le Bond du bélier joue une onde courte au point de départ (`BSVfxRecipes::BrecheLeap`, rayon `leap_radius`), ouverte dans le sens du saut (Godot : à l'opposé de la caméra).
-- H17 : la charge du Mur d'acier bat tous les 12 ticks, comme Godot (nouvel événement `ChargePulse`, ratio 0 à 1). Plus que Godot : les éclats grossissent, montent et s'écartent avec la charge. Aucune lumière par battement (quota photosensible).
-- Preuves (rendu approché, pas une capture Unreal) : `production/qa/evidence/unreal-breche-aaa-2026-12-23/`. À refaire : `bash unreal/tools/vfx-preview/preview.sh <dossier> breche_ 3`.
+- H15, H33 : le Bond du bélier laisse un appui au point de départ (`BSVfxRecipes::BrecheLeap`) : un front bas et mince ouvert dans le sens du saut, pierre et poussière derrière, sans écho, éclat ni lumière. Écart voulu avec Godot, qui joue l'onde des coups.
+- H17 : la charge du Mur d'acier bat tous les 12 ticks, comme Godot (`ChargePulse`, ratio 0 à 1). Les éclats grossissent, montent et s'écartent avec la charge. Aucune lumière par battement (quota photosensible).
+- H34 : ajout par rapport à Godot, le bord des remparts s'allume dès que la charge est prête, sursaute à « prête » et à « pleine », en améthyste puis blanc à pleine charge (`BrecheChargeEdge`, sursauts comptés dans le quota photosensible). Réglages : `unreal/BestSlayer/Data/vfx.json > breche_moves`.
+- H36, preuves (rendu approché, pas une capture Unreal ; caméra de jeu, héros en mouvement, ennemi à 2,5 m) : `production/qa/evidence/unreal-breche-aaa-2026-12-23/`. À refaire : `bash unreal/tools/vfx-preview/preview.sh <dossier> breche_leap 2` et `breche_charge 1`.
 - Aussi : charge perdue sans coup quand la partie finit ou que les cartes s'ouvrent (`AbandonCharge`, une ligne dans `BSMatchHeroRig`), comme Sévère. Reste Demain-9.
 - Tests : `bash unreal/tools/cloud-tests/run.sh breche vfx`. ATTEND LE PC : compilation MSVC et regard en jeu (Bond à 11 m/s à travers son onde, charge en mêlée).
 - Relecture par un agent neuf : 7/10 avant corrections, pas renotée.
+## 2026-12-23 — Unreal : plus aucun coup qui part tout seul, main de Sévère, contrôle AAA H23 à H27 (claude/project-thread-kamcbt → claude/project-thread-4xk2a2-cloud, PR brouillon)
+
+- H23, H24 (les quatre héros) : quand le jeu relâche le clic à la place du joueur (cartes, menu pause, fin de partie), la charge se perd sans coup : `UBSMatchHeroRig::AbandonCharge`, appelé par `ABSMatchPlayerController::ReleaseHero` et `UBSMenuSubsystem::TakeInput`. Il faut rappuyer pour recharger. Remplace la note « PAS corrigé ici » de l'entrée précédente.
+- H27 : en fin de partie, `StandDown` (chaque kit) arrête coup, plongée, charge et ultime en préparation, et oublie les appuis en attente.
+- Fantassin et Demain-9 traitent ces demandes au tick suivant (leurs événements d'avant le tick seraient effacés) ; Sévère et Brèche tout de suite.
+- H25 : dans le clip de charge de Sévère, les deux bras sont échangés (`presentation.json > charge_pose`, `UBSClipAnimInstance::SetMirrorArms`), et le feu naît sur le vrai os de la main gauche (`ABSVfxWorld::SevereHand`, repli : `vfx.json > severe_charge > hand_*`).
+- H26 : au départ, éclat dans la main, puis chaque éclat part de la main et rejoint sa vraie trajectoire en 1,5 m (`launch_join`). Seule l'image change, pas la zone qui touche.
+- Écarts avec Godot : une charge tenue ne continue pas à travers la pause ; bras échangés dans le clip de charge.
+- Tests : `*.Charge.AbandonThrowsNothing` et fin de partie pour les quatre héros. Cloud 531/531, check-engine 259 fichiers à 0 erreur (arbre fusionné avec -cloud 061ccdac).
+- Preuve : `production/qa/evidence/unreal-severe-charge-2026-12-22/` (aperçu logiciel et modèle rendu dans Godot, PAS une capture Unreal).
+- ATTEND LE PC : compilation MSVC ; pose de référence du squelette importé en T (le miroir en dépend) ; cartes, pause et fin de partie en pleine charge et en plein ultime, pour les quatre héros.
+- Ultime annulé : nouveaux événements `UltCancel` (Fantassin) et `UltimateCancel` (Sévère), pour relâcher la pose et éteindre la couronne ou les lames.
+- Relecture par un agent neuf : 7,5/10 (H23 9 ; H24 8,5 ; H25 8 ; H26 6,5 ; H27 6). Ses défauts de code sont corrigés ensuite, pas renotés. Restent : aucun geste où la main gauche s'abat vers l'avant (le clip de lancer part de la poitrine) ; menu pause et `BSMatchHeroRig` sans test automatique (acteurs Unreal).
+- Relectures par des agents neufs : 7/10 (H15, H17), 6,5/10 au contrôle AAA, puis 6,5/10 sur H33, H34 et H36 ; ses remarques sont corrigées ensuite, pas renotées. Le branchement dans `ABSVfxWorld` n'a pas de test hors moteur.

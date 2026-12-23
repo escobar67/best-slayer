@@ -146,6 +146,15 @@ private:
 	float SevereBeatS = 0.f;
 	/** Temps depuis la pleine charge ; négatif avant. */
 	float SevereFullS = -1.f;
+	/** Dernier Éventail : main et point de départ de ses projectiles. */
+	FVector FanHand = FVector::ZeroVector;
+	FVector FanFrom = FVector::ZeroVector;
+	/** Os de la main qui porte la charge (presentation.json) ; lu une fois. */
+	mutable FName SevereHandBone;
+	/** Brèche : temps depuis que sa charge est prête, puis pleine (sursaut du bord des remparts). */
+	float BrecheEdgeS = 0.f;
+	/** Part du sursaut permise par le quota de flashs. */
+	float BrecheEdgeFlash = 1.f;
 
 	TWeakObjectPtr<APawn> HeroPawn;
 	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;
@@ -164,6 +173,7 @@ private:
 	void OnBreche(const FBSBrecheEventInfo& Event);
 	UFUNCTION() void OnSevere(const FBSSevereEventInfo& Event);
 	UFUNCTION() void OnDemain(const FBSDemain9EventInfo& Event);
+	UFUNCTION() void OnDemainHit(const FBSDemain9HitInfo& Hit);
 
 	/** Prépare la simulation pour un effet : sol, densité (budget de lisibilité, distance). Faux = ne rien montrer. */
 	bool Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS);
@@ -171,6 +181,8 @@ private:
 	FVector FloorUnder(const FVector& At) const;
 	/** Place libre (cm) de From vers Along avant un mur. */
 	float ClearAhead(const FVector& From, const FVector& Along) const;
+	/** Rayon frappé par la percée ou l'Élan (cm), lu dans le kit. */
+	float DemainRadius(bool bCharge) const;
 	FVector HeroFeet() const;
 	FVector HeroFacing() const;
 	/** Main de Sévère qui charge l'Éventail, sur le corps en lévitation. */

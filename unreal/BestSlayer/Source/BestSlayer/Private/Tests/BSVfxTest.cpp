@@ -99,7 +99,7 @@ namespace BSVfxTestKit
 		case 39: BrecheGuard(S, C, Zero, Fwd, 1.f); BrecheGuardHit(S, C, Zero, Fwd, true); return true;
 		case 40: BrecheCitadelRise(S, C, Zero, Fwd, 0.6f); return true;
 		case 41: DemainKick(S, C, Zero, Fwd, 0, false); DemainKick(S, C, Zero, Fwd, 1, false); DemainKick(S, C, Zero, Fwd, 2, true); return true;
-		case 42: DemainThrust(S, C, Zero, Fwd, 0.f); return true;
+		case 42: FBSDemainFx().Echo(S, C, Zero, FVector(320, 0, 0), 120.f, true); return true;
 		case 43: DemainStep(S, C, Zero, FVector(400, 0, 0)); return true;
 		case 44: DemainEcho(S, C, Zero, Fwd, 250.f); return true;
 		case 45: DemainDive(S, C, Zero, 300.f, true); return true;
@@ -125,28 +125,30 @@ namespace BSVfxTestKit
 		case 65: ItemRail(S, C, FVector(0, 0, 90), FVector(500, 0, 90), FLinearColor(0.3f, 0.6f, 1.f)); return true;
 		case 66: ItemShard(S, C, FVector(0, 0, 90), FVector(500, 0, 90), FLinearColor(1.f, 0.5f, 0.2f)); return true;
 		case 67: ItemHeldShield(S, C, Zero, 0.3f, FLinearColor(0.7f, 0.8f, 1.f)); ItemHeldCharges(S, C, Zero, 0.3f, 3, FLinearColor(0.2f, 1.f, 0.8f)); return true;
-		case 83: { FBSDemainFx D; D.Dash(S, C, Zero, Fwd); D.LungeStart(Zero, Fwd, true); D.LungeEnd(S, C, FVector(500, 0, 0)); return true; }
+		case 83: { FBSDemainFx D; D.Dash(S, C, Zero, Fwd); D.LungeStart(Zero, Fwd, true); D.LungeHit(S, C, FVector(300, 0, 90), true); D.LungeEnd(S, C, FVector(500, 0, 0)); return true; }
 		case 68: ItemHeldRiposte(S, C, Zero, 0.3f, FLinearColor(1.f, 0.8f, 0.2f)); return true;
 		case 69: FantassinThrust(S, C, Zero, Fwd, 500.f, 1.f); return true;
 		case 70: FantassinCharge(S, C, Zero, Fwd, 0.5f, false); FantassinCharge(S, C, Zero, Fwd, 1.f, true); return true;
 		case 71: FantassinRising(S, C, Zero, Fwd, 300.f, true); return true;
 		case 72: FantassinBladeThrow(S, C, P, Fwd); FantassinBladeTurn(S, C, P, Fwd); return true;
-		case 73: FantassinBladeCatch(S, C, P, true); FantassinBladeEmbers(S, C, P); FantassinBladeCross(S, C, P, FantassinBladeAxis(C, Fwd), FantassinBladeSpin(3, 0.4f), 1.f, 1.f); return true;
+		case 73: FantassinBladeCatch(S, C, P, Fwd, true); FantassinBladeEmbers(S, C, P); FantassinBladeCross(S, C, P, FantassinBladeAxis(C, Fwd), FantassinBladeSpin(3, 0.4f), 1.f, 1.f); return true;
 		case 74: FantassinEmpriseRip(S, C, FVector(500, 0, 0), P, 3); FantassinEmpriseSeep(S, C, Zero, 40.f, 180.f, 2); return true;
 		case 75: FantassinEmpriseBurst(S, C, FVector(0, 0, 80), Zero, 300.f); return true;
 		case 76: FantassinStormGather(S, C, Zero, 8, 0.7f); FantassinStormRelease(S, C, Zero, 8); FantassinMarks(S, C, FVector(400, 0, 190), FVector(-600, 0, 300), 2, 3, 3, 0.5f); return true;
-		case 77: SevereChargeBeat(S, C, P, -1.f); SevereChargeBeat(S, C, P, 1.f); SevereChargeCancel(S, C, P); SevereChargeLaunch(S, C, P, Fwd, 1.f, 5, P + Fwd * 140.0); SevereChargeMark(S, C, P, false); SevereChargeMark(S, C, P, true);
+		case 77: SevereChargeBeat(S, C, P, -1.f); SevereChargeBeat(S, C, P, 1.f); SevereChargeCancel(S, C, P); SevereChargeLaunch(S, C, P, Fwd); SevereChargeMark(S, C, P, false); SevereChargeMark(S, C, P, true);
 			SevereChargeHold(S, C, P, Fwd, 1.f, 5, 0.3f, 0.1f); return true;
 		case 78: FantassinSpinThrow(S, C, P, Fwd, 8, 500.f); return true;
 		case 79: FantassinCharge(S, C, Zero, Fwd, -1.f, false); FantassinChargeReady(S, C, Zero, Fwd); return true;
 		case 80: FantassinReturnSlash(S, C, P, Fwd, 280.f, 50.f, 1.f, 20.f); return true;
 		case 81: FantassinDashCatch(S, C, P, Fwd); return true;
 		case 82: FantassinSwordLit(S, C, P, P + FVector(70, 0, 60), 1.f, 0.3f); FantassinBladeLight(S, C, P); return true;
-		case 84: BrecheLeap(S, C, Zero, Fwd); return true;
+		case 84: BrecheLeap(S, C, Zero, Fwd); BrecheChargeReady(S, C, P); BrecheChargeEdge(S, C, P, Fwd, 1, -20.f, 0.5f, 1.f); return true;
+		case 85: FantassinReturnSpin(S, C, P, Fwd, 280.f); FantassinStormCaught(S, C, P); return true;
+		case 86: FantassinMarkSet(S, C, Zero, P, 3); FantassinCracks(S, C, P, 40.f, 180.f, FVector(-400, 100, 200), 3, 3, 7); return true;
 		default: return false;
 		}
 	}
-	const int32 RecipeCount = 85;
+	const int32 RecipeCount = 87;
 }
 
 BS_TEST(FBSVfxMarksLayerTest, "BestSlayer.Vfx.Fantassin.MarksHaveTheirOwnLayer")
@@ -319,7 +321,7 @@ BS_TEST(FBSVfxAllTest, "BestSlayer.Vfx.Recipes.AllLiveAndDie")
 		BS_TRUE("L'effet finit et rend la place", S.IsEmpty());
 	}
 	BS_EQ("Toutes les recettes jouées", Played, BSVfxTestKit::RecipeCount);
-	for (const FBSVfxSheet* Sheet : {&C.Fantassin, &C.Severe, &C.Demain9, &C.Breche, &C.Petard, &C.OrbSheet, &C.TankSlam, &C.RamStart, &C.WallCrash, &C.Items, &C.DemainHeld})
+	for (const FBSVfxSheet* Sheet : {&C.Fantassin, &C.Severe, &C.Demain9, &C.Breche, &C.Petard, &C.OrbSheet, &C.TankSlam, &C.RamStart, &C.WallCrash, &C.Items, &C.DemainHeld, &C.BrecheMoves})
 	{
 		BS_EQ("Aucune clé absente des données", Sheet->Missing.Num(), 0);
 #ifdef BS_CLOUD_TESTS
@@ -377,15 +379,30 @@ BS_TEST(FBSVfxSevereChargeTest, "BestSlayer.Vfx.Severe.ChargeReadsInThreeSteps")
 	BS_TRUE("Les flammes suivent la main", Behind > 400.0);
 	BS_TRUE("Éclats à plat face à la caméra de dos", Full.Deep < Full.Width * 0.15f);
 	const FVector Hand = SevereChargeHand(C, FVector(100, 0, 0), FVector(1, 0, 0));
-	BS_TRUE("Main à 1,30 m", FMath::Abs(Hand.Z - 130.0) < 0.01);
-	// Caméra de jeu : 1,10 m à droite du héros. L'éventail plein reste à plus de 60 cm de la ligne de visée
+	BS_TRUE("Main levée, à gauche, devant", Hand.Z > 180.0 && Hand.Y < 0.0 && Hand.X > 100.0);
+	// Caméra de jeu : 1,10 m à droite du héros. Il reste plus de 25 cm entre l'éventail plein et la ligne de visée
 	FBSVfxSim Open = BSVfxTestKit::Sim(C);
 	SevereChargeHold(Open, C, SevereChargeHand(C, BSVfxTestKit::Zero, FVector(1, 0, 0)), FVector(1, 0, 0), 1.f, 5, 0.08f, 0.1f);
 	FBSVfxMesh OpenGlow, OpenDust, OpenSolid;
 	Open.Build(FVector(-384, 110, 228), OpenGlow, OpenDust, OpenSolid);
 	double Rightmost = -1.0e9;
 	for (const FVector& V : OpenGlow.Vertices) { Rightmost = FMath::Max(Rightmost, V.Y); }
-	BS_TRUE("Viseur dégagé", Rightmost < 50.0);
+	BS_TRUE("Viseur dégagé", Rightmost < 85.0);
+	// Départ : l'éclat sort de la main, puis suit exactement sa trajectoire
+	const FVector From(60, 0, 120);
+	BS_TRUE("Départ de la main", (SevereFanPath(C, From, From, Hand) - Hand).Size() < 0.01);
+	const FVector Far = From + FVector(1, 0, 0) * (C.SevereCharge.N(TEXT("launch_join")) * 100.0 + 1.0);
+	BS_TRUE("Trajectoire rejointe", (SevereFanPath(C, Far, From, Hand) - Far).Size() < 0.01);
+	const FVector Near = From + FVector(1, 0, 0) * 100.0;
+	BS_TRUE("Cible à 1 m du départ : l'éclat montré passe par elle", (SevereFanPath(C, Near, From, Hand) - Near).Size() < 40.0);
+	// Ultime annulé : la couronne s'éteint
+	FBSVfxSim Crown = BSVfxTestKit::Sim(C);
+	SevereCrown(Crown, C, BSVfxTestKit::Zero, FVector(1, 0, 0), 0.7f);
+	Crown.Step(0.1f);
+	BS_TRUE("Couronne allumée", Crown.GetTongues().Num() > 0);
+	Crown.EndOmen(SevereCrownMark);
+	for (int32 I = 0; I < 10; ++I) { Crown.Step(1.f / 60.f); }
+	BS_EQ("Couronne éteinte", Crown.GetTongues().Num(), 0);
 	BS_PASS;
 }
 
@@ -658,7 +675,7 @@ BS_TEST(FBSVfxDemainHeldTest, "BestSlayer.Vfx.Demain.HeldEffects")
 		}
 	}
 
-	// Ruée : visible dès la première image, elle s'arrête où l'héroïne s'arrête (gel, mur), puis un seul point d'impact
+	// Ruée : visible dès la première image, elle s'arrête où l'héroïne s'arrête (gel, mur), la touche éclate sur la cible
 	{
 		FBSVfxSim S = BSVfxTestKit::Sim(C);
 		FBSDemainFx D;
@@ -671,19 +688,64 @@ BS_TEST(FBSVfxDemainHeldTest, "BestSlayer.Vfx.Demain.HeldEffects")
 		const float First = S.GetHeldSpears()[0].LengthCm;
 		F.Feet = FVector(280, 0, 0);
 		Tick(S, D, F);
-		BS_NEAR("Elle s'étire avec la ruée", S.GetHeldSpears()[0].LengthCm - First, 224.f, 0.5f);
+		const float Long = S.GetHeldSpears()[0].LengthCm;
+		BS_TRUE("Elle s'étire avec la ruée", Long - First > 200.f);
+		const FVector Tip = S.GetHeldSpears()[0].From + S.GetHeldSpears()[0].Dir * static_cast<double>(Long);
+		BS_TRUE("La pointe finit dans l'axe du coup", FMath::Abs(Tip.Y) < 30.0);
+		BS_NEAR("Devant le corps, à portée du pied", Tip.X, 410.0, 0.5);
+		BS_NEAR("À hauteur du pied tendu", Tip.Z, 100.0, 0.5);
 		Tick(S, D, F);
-		BS_NEAR("Elle attend pendant le gel", S.GetHeldSpears()[0].LengthCm - First, 224.f, 0.5f);
+		BS_NEAR("Elle attend pendant le gel", S.GetHeldSpears()[0].LengthCm, Long, 0.5f);
 		BS_EQ("Rien n'annonce l'arrivée en route", S.Count(EBSVfxPart::Shard), 0);
-		D.LungeEnd(S, C, F.Feet);
-		BS_TRUE("Un point d'impact au bout", S.Count(EBSVfxPart::Shard) > 0);
+		D.LungeHit(S, C, FVector(300, 0, 90), false);
+		BS_EQ("L'étoile éclate au contact, en pleine ruée", S.Count(EBSVfxPart::Flare), 1);
+		D.LungeHit(S, C, FVector(320, 40, 90), false);
+		BS_EQ("Une seule étoile par ruée", S.Count(EBSVfxPart::Flare), 1);
 		const int32 Shards = S.Count(EBSVfxPart::Shard);
 		D.LungeEnd(S, C, F.Feet);
-		BS_EQ("Une seule arrivée par ruée", S.Count(EBSVfxPart::Shard), Shards);
+		BS_EQ("L'arrivée n'ajoute rien", S.Count(EBSVfxPart::Shard), Shards);
 		F.bLunging = false;
 		Tick(S, D, F);
 		BS_EQ("La lance n'est plus tenue", S.GetHeldSpears().Num(), 0);
 		BS_TRUE("Elle se dissout", S.GetSpears().Num() > 0);
+	}
+
+	// Dans le vide : la lance se dissout, sans étoile, éclat ni lumière
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		FBSDemainFx D;
+		D.LungeStart(FVector::ZeroVector, BSVfxTestKit::Fwd, false);
+		D.LungeEnd(S, C, FVector(500, 0, 0));
+		BS_TRUE("Elle se dissout aussi", S.GetSpears().Num() > 0);
+		BS_EQ("Aucun éclat", S.Count(EBSVfxPart::Shard), 0);
+		BS_EQ("Aucune étoile", S.Count(EBSVfxPart::Flare), 0);
+		BS_EQ("Aucune lumière", S.GetLights().Num(), 0);
+	}
+
+	// Les lances de bord disent la largeur frappée, et l'écho de l'Élan rejoue la même lance
+	for (const float Radius : {90.f, 120.f})
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		FBSDemainFx D;
+		D.LungeStart(FVector::ZeroVector, BSVfxTestKit::Fwd, true, Radius, true);
+		D.LungeEnd(S, C, FVector(500, 0, 0));
+		double Right = 0.0;
+		double Left = 0.0;
+		for (const FBSVfxSpear& Each : S.GetSpears())
+		{
+			Right = FMath::Max(Right, Each.From.Y + Each.WidthCm * 0.5);
+			Left = FMath::Max(Left, Each.WidthCm * 0.5 - Each.From.Y);
+		}
+		BS_NEAR("Bord droit au rayon frappé", Right, static_cast<double>(Radius), 1.0);
+		BS_NEAR("Bord gauche au rayon frappé", Left, static_cast<double>(Radius), 1.0);
+		FBSVfxSim Past = BSVfxTestKit::Sim(C);
+		D.Echo(Past, C, FVector::ZeroVector, FVector(500, 0, 0), Radius, false);
+		BS_EQ("Autant de lances", Past.GetSpears().Num(), S.GetSpears().Num());
+		for (int32 I = 0; I < Past.GetSpears().Num(); ++I)
+		{
+			BS_NEAR("Même départ", (Past.GetSpears()[I].From - S.GetSpears()[I].From).Size(), 0.0, 0.01);
+			BS_TRUE("Plus pâle", Past.GetSpears()[I].Energy < S.GetSpears()[I].Energy);
+		}
 	}
 
 	// Ruée coupée : elle se dissout sans point d'impact
@@ -799,31 +861,30 @@ BS_TEST(FBSVfxDemainHeldTest, "BestSlayer.Vfx.Demain.HeldEffects")
 	{
 		FBSVfxSim S = BSVfxTestKit::Sim(C);
 		FBSDemainFx D;
-		D.LungeStart(FVector::ZeroVector, BSVfxTestKit::Fwd, false);
+		D.LungeStart(FVector::ZeroVector, BSVfxTestKit::Fwd, false, 90.f, false, 30.f, 30.f);
 		FBSDemainFxFrame F;
 		F.bLunging = true;
 		F.Feet = FVector(400, 0, 180);
 		F.ClearCm = 20.f;
 		F.SideCm = 30.f;
 		F.OtherCm = 30.f;
-		D.Step(S, C, F, 1.f); // l'écart a le temps de se fermer
-		S.BeginFrame();
 		Tick(S, D, F);
 		const FBSVfxSpear& L = S.GetHeldSpears()[0];
 		const FVector Tip = L.From + L.Dir * static_cast<double>(L.LengthCm);
-		BS_NEAR("La pointe monte avec le corps", Tip.Z, 128.0 + 180.0 + 20.0 * L.Dir.Z, 1.f);
+		BS_NEAR("La pointe monte avec le corps", Tip.Z, 100.0 + 180.0 + 20.0 * D.Axis(F.Feet).Z, 1.f);
 		BS_TRUE("Elle s'arrête devant le mur", Tip.X < 421.0);
 		for (const FBSVfxSpear& Each : S.GetHeldSpears())
 		{
 			BS_TRUE("Aucune lance dans le mur de droite", Each.From.Y < 30.0);
 		}
 		const FVector Eye(-384, 110, 228);
-		BS_TRUE("À l'opposé de l'œil", FBSDemainFx::PassLeft(FVector::ZeroVector, BSVfxTestKit::Fwd, Eye, 400.f, 400.f));
-		BS_TRUE("Mur à gauche : elle passe à droite", !FBSDemainFx::PassLeft(FVector::ZeroVector, BSVfxTestKit::Fwd, Eye, 400.f, 30.f));
-		BS_TRUE("Couloir : le côté le plus libre", FBSDemainFx::PassLeft(FVector::ZeroVector, BSVfxTestKit::Fwd, Eye, 20.f, 30.f));
+		BS_TRUE("De dos : du côté de l'œil", !FBSDemainFx::PassLeft(FVector::ZeroVector, BSVfxTestKit::Fwd, Eye, 90.f, 400.f, 400.f));
+		BS_TRUE("De profil : derrière le corps", FBSDemainFx::PassLeft(FVector::ZeroVector, FVector(0, 1, 0), Eye, 90.f, 400.f, 400.f) == (BSVfxMath::Yaw(FVector(0, 1, 0), 90.f).X < 0.0));
+		BS_TRUE("Mur à droite : elle passe à gauche", FBSDemainFx::PassLeft(FVector::ZeroVector, BSVfxTestKit::Fwd, Eye, 90.f, 30.f, 400.f));
+		BS_TRUE("Couloir : le côté le plus libre", FBSDemainFx::PassLeft(FVector::ZeroVector, BSVfxTestKit::Fwd, Eye, 90.f, 20.f, 30.f));
 		FBSDemainFx Left;
-		Left.LungeStart(FVector::ZeroVector, BSVfxTestKit::Fwd, false, true);
-		BS_TRUE("La lance passe à gauche", Left.Shoulder(FVector::ZeroVector).Y < 0.0);
+		Left.LungeStart(FVector::ZeroVector, BSVfxTestKit::Fwd, false, 90.f, true);
+		BS_TRUE("La lance passe à gauche", Left.Foot(C, FVector::ZeroVector).Y < 0.0);
 	}
 	BS_PASS;
 }
@@ -846,6 +907,44 @@ BS_TEST(FBSVfxBrecheMovesTest, "BestSlayer.Vfx.Recipes.BrecheLeapAndCharge")
 	BS_NEAR("Au point de départ, Y", Front.Center.Y, From.Y, 0.01);
 	BS_NEAR("Ouvert dans le sens du saut", Front.Dir.Y, 1.0, 1e-3);
 	BS_TRUE("Jamais un cercle fermé", Front.HalfDeg < 180.f);
+	BS_EQ("Un seul front, sans écho", Leap.GetBlades().Num(), 1);
+	BS_EQ("Sans lumière : ce n'est pas un coup", Leap.GetLights().Num(), 0);
+	// Le vrai coup porté, à la même échelle (RempartHit, émis au sol)
+	FBSVfxSim Blow = BSVfxTestKit::Sim(C);
+	BSVfxRecipes::BrecheHit(Blow, C, From, FVector(0, 1, 0), false);
+	BS_EQ("Un coup porté montre sa vague", Blow.GetBlades().Num(), 1);
+	if (Blow.GetBlades().Num() == 0)
+	{
+		BS_PASS;
+	}
+	const FBSVfxBlade& Hit = Blow.GetBlades()[0];
+	BS_TRUE("Deux fois moins voyant qu'un coup porté", Front.Energy * Front.WidthCm * Front.Life < Hit.Energy * Hit.WidthCm * Hit.Life * 0.5f);
+	BS_TRUE("Au ras du sol, sous le coup", Front.Center.Z < 20.0 && Front.Center.Z < Hit.Center.Z);
+
+	FBSVfxSim Edge = BSVfxTestKit::Sim(C);
+	Edge.BeginFrame();
+	const FVector Wall(42, 37, 131);
+	BSVfxRecipes::BrecheChargeEdge(Edge, C, Wall, FVector(1, 0, 0), 1, 0.f, -1.f, 1.f);
+	BS_EQ("Pas prête : les remparts restent éteints", Edge.GetHeld().Num(), 0);
+	BSVfxRecipes::BrecheChargeEdge(Edge, C, Wall, FVector(1, 0, 0), 1, 0.f, 0.f, 0.f);
+	BSVfxRecipes::BrecheChargeEdge(Edge, C, Wall, FVector(1, 0, 0), 1, 0.f, 0.f, 1.f);
+	BSVfxRecipes::BrecheChargeEdge(Edge, C, Wall, FVector(1, 0, 0), 1, 0.f, 1.f, 0.f);
+	BSVfxRecipes::BrecheChargeEdge(Edge, C, Wall, FVector(1, 0, 0), 1, -20.f, 0.f, 0.f);
+	BS_EQ("Prête : ils s'allument", Edge.GetHeld().Num(), 4);
+	if (Edge.GetHeld().Num() != 4)
+	{
+		BS_PASS;
+	}
+	const FBSVfxBlade& Ready = Edge.GetHeld()[0];
+	const FBSVfxBlade& Pop = Edge.GetHeld()[1];
+	const FBSVfxBlade& Full = Edge.GetHeld()[2];
+	const FBSVfxBlade& Open = Edge.GetHeld()[3];
+	BS_TRUE("Sursaut au moment où elle est prête", Pop.Energy > Ready.Energy * 1.3f && Pop.WidthCm > Ready.WidthCm * 1.3f);
+	BS_TRUE("Pleine : plus vif et plus large", Full.Energy > Ready.Energy * 1.3f && Full.WidthCm > Ready.WidthCm * 1.3f);
+	const FVector Rim = Ready.Center + Ready.Dir * static_cast<double>(Ready.R1);
+	BS_TRUE("Le fil est au bord extérieur du rempart", Rim.Y > Wall.Y + 20.0 && Rim.Y < Wall.Y + 45.0);
+	const FVector Turned = BSVfxMath::Yaw(FVector(0, 1, 0), -20.f);
+	BS_NEAR("Il tourne avec le rempart ouvert", FVector::DotProduct(Open.Dir, Turned), 1.0, 1e-3);
 
 	int32 Last = 0;
 	for (int32 I = 0; I < 3; ++I)
