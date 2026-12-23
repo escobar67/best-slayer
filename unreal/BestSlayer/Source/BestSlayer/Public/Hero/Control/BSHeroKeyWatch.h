@@ -11,8 +11,9 @@
  *
  * Exemple (contrôleur) :
  *   Keys = FBSHeroKeyWatch::Start();              // BeginPlay
- *   Keys->Gate.Resume();                          // à côté de chaque FlushPressedKeys qui rend le jeu
- *   if (!Keys->Gate.Allows(BSHeroButton::Attack)) { return; }   // OnAttack, OnAttackHold ; de même Jump
+ *   Keys->Gate.Resume();                          // au moment où le jeu est RENDU : fermeture des cartes (HandleOfferOpen(false))
+ *                                                 // et du menu (UBSMenuSubsystem::GiveInputBack), pas à leur ouverture
+ *   if (!Keys->Gate.Allows(BSHeroButton::Attack)) { return; }   // OnAttack, OnAttackHold, OnJump, OnDash, OnSkill, OnUltimate
  *   FBSHeroKeyWatch::Stop(Keys);                  // EndPlay
  */
 class BESTSLAYER_API FBSHeroKeyWatch : public IInputProcessor
@@ -24,7 +25,7 @@ public:
 	static TSharedPtr<FBSHeroKeyWatch> Start();
 	static void Stop(TSharedPtr<FBSHeroKeyWatch>& Watch);
 
-	virtual void Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor) override {}
+	virtual void Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor) override;
 	virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent) override;
 	virtual bool HandleKeyUpEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent) override;
 	virtual bool HandleMouseButtonDownEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent) override;

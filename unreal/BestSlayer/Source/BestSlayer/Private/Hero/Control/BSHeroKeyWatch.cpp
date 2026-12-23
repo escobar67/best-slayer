@@ -17,6 +17,11 @@ void FBSHeroKeyWatch::Stop(TSharedPtr<FBSHeroKeyWatch>& Watch)
 	Watch.Reset();
 }
 
+void FBSHeroKeyWatch::Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor)
+{
+	if (!SlateApp.IsActive()) { Gate.Clear(); }
+}
+
 uint32 FBSHeroKeyWatch::ButtonOf(const FKey& Key)
 {
 	if (Key == EKeys::LeftMouseButton || Key == EKeys::Gamepad_RightTrigger) { return BSHeroButton::Attack; }

@@ -56,7 +56,9 @@ public:
 	/** Appui sur Button ; ignoré pendant qu'un menu retient les commandes. */
 	void Press(uint32 Button);
 	void SetAttackHeld(bool bDown);
-	void SetMove(const FVector2D& InMove) { Move = InMove; }
+	void SetMove(const FVector2D& InMove) { Move = InMove; bFed = true; }
+	/** Quelqu'un remplit-il ce tampon ? Sinon il ne doit pas parler au kit : il écraserait les ordres du contrôleur (C26). */
+	bool IsFed() const { return bFed; }
 
 	/** Un menu s'ouvre / se ferme ; les menus s'empilent. */
 	void Hold() { ++Blocked; }
@@ -75,6 +77,7 @@ private:
 	int32 Blocked = 0;
 	bool bAttackDown = false;
 	bool bLookSuspended = false;
+	bool bFed = false;
 };
 
 /**

@@ -36,9 +36,12 @@ void FBSHeroKeyGate::Resume()
 
 bool FBSHeroKeyGate::Allows(uint32 Button) const
 {
+	bool bHeldBack = false;
 	for (const FHeroKeyState& State : Pressed)
 	{
-		if (State.bLocked && (State.Button & Button) != 0) { return false; }
+		if ((State.Button & Button) == 0) { continue; }
+		if (!State.bLocked) { return true; }
+		bHeldBack = true;
 	}
-	return true;
+	return !bHeldBack;
 }

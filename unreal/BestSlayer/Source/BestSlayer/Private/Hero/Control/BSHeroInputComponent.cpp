@@ -100,6 +100,10 @@ FBSHeroInputFrame UBSHeroInputComponent::BotFrame()
 
 void UBSHeroInputComponent::StepLocal(int32 Steps)
 {
+	if (!Buffer.IsFed())
+	{
+		return; // personne ne remplit le tampon : le contrôleur parle encore lui-même au volant
+	}
 	const APawn* Pawn = Cast<APawn>(GetOwner());
 	const float ViewYaw = Pawn ? static_cast<float>(Pawn->GetControlRotation().Yaw) : 0.f;
 	FBSHeroInputFrame Frame = Buffer.Build(TickIndex, ViewYaw);
