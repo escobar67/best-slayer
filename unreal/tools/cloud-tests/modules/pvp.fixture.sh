@@ -38,3 +38,5 @@ with open(dst, "w", encoding="utf-8") as f:
 PY
 # Vagues, ennemis et cartes : fixture partagée avec le module vagues_elites (BSWaveTestData.h)
 bash "$BS_HERE/modules/vagues_elites.fixture.sh"
+# Textes français, tailles des images et largeurs des polices : fixture partagée avec le module menus
+bash "$BS_HERE/modules/menus.fixture.sh"
