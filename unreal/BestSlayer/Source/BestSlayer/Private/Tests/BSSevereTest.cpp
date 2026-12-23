@@ -360,6 +360,23 @@ BS_TEST(FBSSevereSealAugmentsTest, "BestSlayer.Severe.Augments.EmbersContainedAn
 
 // --- Éventail d'éclats --------------------------------------------------------------------------------------------
 
+BS_TEST(FBSSevereAbandonTest, "BestSlayer.Severe.Charge.AbandonThrowsNothing")
+{
+	FRig R;
+	R.Next.bAttackHeld = true;
+	R.Next.bAttackPressed = true;
+	R.Step();
+	for (int32 I = 0; I < 200 && R.Kit.ChargeRatio() < 1.f; ++I) { R.Step(); }
+	BS_TRUE("Charge pleine", R.Kit.IsCharging());
+	R.Kit.AbandonCharge();
+	R.Next.bAttackHeld = false;
+	R.Step();
+	BS_FALSE("Charge perdue", R.Kit.IsCharging());
+	BS_EQ("Aucun éclat", R.Kit.GetBolts().Num(), 0);
+	BS_EQ("Annulation annoncée", R.Count(EBSSevereEvent::Special, TEXT("charge_cancel")), 1);
+	BS_PASS;
+}
+
 BS_TEST(FBSSevereFanTest, "BestSlayer.Severe.Charge.FullFanPiercesAndBlastsOnce")
 {
 	FRig R;

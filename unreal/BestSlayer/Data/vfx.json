@@ -30,9 +30,9 @@
 		"trail_radius": 0.16, "trail_life": 0.22, "drip_every_m": 0.9, "pop_drops": 12, "pop_flare": 0.9, "pop_light": 1.2, "hit_mult": 1.5, "reflect_flare": 1.2, "reflect_sparks": 10
 	},
 	"severe_charge": {
-		"_doc": "Charge de l'Éventail de Sévère. Godot (hero_moves.gd > _charge_feedback) : toutes les beat_ticks images, embers + ratio × embers_gain braises dans la main ; à pleine charge, une flamme. Ajout Unreal : dès que la charge est prête, les éclats qui partiront (leur vrai nombre) naissent serrés au-dessus de la main, chacun au bout d'une flamme ; ils s'écartent avec la charge, puis grossissent et battent quand elle est pleine. Couples [prête, pleine]. Main : hand_* depuis les pieds. Tailles en m, temps en s.",
-		"beat_ticks": 10, "hand_up": 1.3, "hand_side": 0.62, "hand_ahead": 0.2,
-		"embers": 4, "embers_gain": 8, "ember_speed": 0.42, "ember_life": 0.5, "spark_speed": 0.6, "cancel_embers": 9, "cancel_speed": 0.6, "cancel_life": 0.7,
+		"_doc": "Charge de l'Éventail de Sévère. Godot (hero_moves.gd > _charge_feedback) : toutes les beat_ticks images, embers + ratio × embers_gain braises dans la main ; à pleine charge, une flamme. Ajout Unreal : dès que la charge est prête, les éclats qui partiront (leur vrai nombre) naissent serrés au-dessus de la main, chacun au bout d'une flamme ; ils s'écartent avec la charge, puis grossissent et battent quand elle est pleine. Couples [prête, pleine]. Main : hand_* depuis les pieds ; hand_side négatif = à gauche, côté opposé au viseur (caméra décalée à droite). Tailles en m, temps en s.",
+		"beat_ticks": 10, "hand_up": 1.3, "hand_side": -0.72, "hand_ahead": 0.2,
+		"embers": 4, "embers_gain": 8, "ember_speed": 0.42, "ember_life": 0.5, "spark_speed": 0.6, "launch_ahead": 1.4, "launch_width": 0.16, "launch_life_s": 0.2, "launch_energy": 2.6, "cancel_embers": 9, "cancel_speed": 0.6, "cancel_life": 0.7,
 		"flame_height": [0.3, 0.62], "flame_width": [0.07, 0.11], "flame_energy": [1.4, 2.0],
 		"shard_reach": [0.42, 0.62], "shard_open_deg": [14, 48], "shard_size": [0.2, 0.3], "shard_half_deg": 46, "shard_width": 0.34, "shard_thickness": 0.24, "shard_energy": [1.6, 2.4],
 		"full_size": 1.35, "full_reach": 1.12, "full_energy": 3.4, "full_beat_hz": 3.0, "full_beat": 0.12,

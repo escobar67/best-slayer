@@ -133,7 +133,7 @@ namespace BSVfxTestKit
 		case 74: FantassinEmpriseRip(S, C, FVector(500, 0, 0), P, 3); FantassinEmpriseSeep(S, C, Zero, 40.f, 180.f, 2); return true;
 		case 75: FantassinEmpriseBurst(S, C, Zero, 300.f); return true;
 		case 76: FantassinStormGather(S, C, Zero, 8, 0.7f); FantassinStormRelease(S, C, Zero, 8); FantassinMarks(S, C, FVector(400, 0, 190), FVector(-600, 0, 300), 2, 3, 3, 0.5f); return true;
-		case 77: SevereChargeBeat(S, C, P, -1.f); SevereChargeBeat(S, C, P, 1.f); SevereChargeCancel(S, C, P); SevereChargeMark(S, C, P, false); SevereChargeMark(S, C, P, true);
+		case 77: SevereChargeBeat(S, C, P, -1.f); SevereChargeBeat(S, C, P, 1.f); SevereChargeCancel(S, C, P); SevereChargeLaunch(S, C, P, Fwd, 1.f, 5, P + Fwd * 140.0); SevereChargeMark(S, C, P, false); SevereChargeMark(S, C, P, true);
 			SevereChargeHold(S, C, P, Fwd, 1.f, 5, 0.3f, 0.1f); return true;
 		default: return false;
 		}
@@ -301,7 +301,15 @@ BS_TEST(FBSVfxSevereChargeTest, "BestSlayer.Vfx.Severe.ChargeReadsInThreeSteps")
 	BS_TRUE("Les flammes suivent la main", Behind > 400.0);
 	BS_TRUE("Éclats à plat face à la caméra de dos", Full.Deep < Full.Width * 0.15f);
 	const FVector Hand = SevereChargeHand(C, FVector(100, 0, 0), FVector(1, 0, 0));
-	BS_TRUE("Main droite, à 1,30 m", Hand.Y > 0.0 && FMath::Abs(Hand.Z - 130.0) < 0.01);
+	BS_TRUE("Main à 1,30 m", FMath::Abs(Hand.Z - 130.0) < 0.01);
+	// Caméra de jeu : 1,10 m à droite du héros. L'éventail plein reste à plus de 60 cm de la ligne de visée
+	FBSVfxSim Open = BSVfxTestKit::Sim(C);
+	SevereChargeHold(Open, C, SevereChargeHand(C, BSVfxTestKit::Zero, FVector(1, 0, 0)), FVector(1, 0, 0), 1.f, 5, 0.08f, 0.1f);
+	FBSVfxMesh OpenGlow, OpenDust, OpenSolid;
+	Open.Build(FVector(-384, 110, 228), OpenGlow, OpenDust, OpenSolid);
+	double Rightmost = -1.0e9;
+	for (const FVector& V : OpenGlow.Vertices) { Rightmost = FMath::Max(Rightmost, V.Y); }
+	BS_TRUE("Viseur dégagé", Rightmost < 50.0);
 	BS_PASS;
 }
 

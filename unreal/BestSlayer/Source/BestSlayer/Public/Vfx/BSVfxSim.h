@@ -386,9 +386,9 @@ public:
 	void FeedTrail(int32 Key, const FVector& At, float RadiusCm, float LifeS, float Energy, const FBSVfxRamp& Ramp);
 	/** Lame tenue une seule image (croissants de Sévère, bouclier de Brèche) : dessinée telle quelle, sans vie propre. */
 	void Hold(const FBSVfxBlade& B);
-	void Hold(const FBSVfxPips& P);
 	/** Flamme tenue une seule image, à l'âge donné : elle suit la main qui la porte au lieu de rester sur place. */
 	void Hold(const FBSVfxTongue& T);
+	void Hold(const FBSVfxPips& P);
 
 	/** Vide les pièces tenues : à appeler avant de nourrir l'image. */
 	void BeginFrame()

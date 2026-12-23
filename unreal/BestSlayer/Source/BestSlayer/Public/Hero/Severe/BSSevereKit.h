@@ -196,6 +196,8 @@ public:
 	bool IsAttacking() const { return bAttacking; }
 	int32 ComboStep() const { return CurrentStep; }
 	bool IsCharging() const { return bCharging; }
+	/** Perd la charge sans rien lancer ; il faut relâcher puis rappuyer pour recharger. */
+	void AbandonCharge() { CancelCharge(); }
 	/** Part de charge (0..1), −1 sous le seuil (`current_ratio`). */
 	float ChargeRatio() const;
 	bool IsLunging() const { return StrikeTicksLeft > 0; }

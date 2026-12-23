@@ -89,6 +89,8 @@ public:
 	FBSOnFeltShake OnFeltShake;
 
 	const FBSVfxSim& GetSim() const { return Sim; }
+	/** Vrai quand les flammes se dessinent ; faux si leur matériau manque : les formes provisoires doivent alors rester. */
+	bool ShowsFire() const { return bFireShown; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -133,10 +135,11 @@ private:
 	/** L'Estoc chargé vient de se remplir : à montrer au prochain battement. */
 	bool bChargeFull = false;
 	bool bReady = false;
+	bool bFireShown = false;
 	/** Temps restant avant le prochain battement de la charge de Sévère. */
-	float ChargeBeatS = 0.f;
+	float SevereBeatS = 0.f;
 	/** Temps depuis la pleine charge ; négatif avant. */
-	float ChargeFullS = -1.f;
+	float SevereFullS = -1.f;
 
 	TWeakObjectPtr<APawn> HeroPawn;
 	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;

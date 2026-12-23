@@ -210,7 +210,8 @@ void UBSMatchBody::DrawKit()
 	if (const UBSSevereKitComponent* Severe = Body->FindComponentByClass<UBSSevereKitComponent>())
 	{
 		// Le monde d'effets montre déjà les flammes du Sceau, des éclats et des croissants : ces formes ne servent qu'en son absence
-		const bool bRealFire = ABSVfxWorld::Find(this) != nullptr;
+		const ABSVfxWorld* Effects = ABSVfxWorld::Find(this);
+		const bool bRealFire = Effects && Effects->ShowsFire();
 		TArray<FBSSevereCrescentView> Crescents;
 		Severe->GetCrescents(Crescents);
 		for (const FBSSevereCrescentView& C : Crescents)

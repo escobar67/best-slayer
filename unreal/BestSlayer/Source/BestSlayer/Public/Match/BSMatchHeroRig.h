@@ -84,6 +84,8 @@ public:
 	void SetMove(const FVector& WorldDir);
 	/** Regard de la caméra (degrés). */
 	void SetAim(float YawDeg, float PitchDeg);
+	/** Perd la charge en cours sans rien lancer (Sévère) : le jeu relâche le clic à la place du joueur. */
+	void AbandonCharge();
 	/** Fin de partie : plus aucune entrée n'arrive au kit. */
 	void SetInputLocked(bool bLocked);
 
