@@ -210,10 +210,12 @@ def main():
     models = {m["id"]: m for m in load(os.path.join(TOOLS, "models.json"))["models"]}
     presentation = load(os.path.join(TOOLS, "..", "BestSlayer", "Data", "presentation.json"))["models"]
 
-    # Ennemis Tripo (6 000 triangles) : maillage plein seul, la réduction automatique d'Unreal les dégradait de près (R23).
+    # Ennemis Tripo (6 000 triangles) et héros (toujours à l'écran, à 3,9 m) : maillage plein seul, la réduction
+    # automatique d'Unreal les dégradait de près (R23, R28).
     for mid, model in models.items():
-        if (model.get("look") or {}).get("file") == "enemies.json" and model.get("lods") != 1:
-            errors.append("{} : ennemi sans « lods »: 1 (LOD réduits dès 3 à 5 m)".format(mid))
+        file = (model.get("look") or {}).get("file", "")
+        if not model.get("kind") and (file == "enemies.json" or file.startswith("heroes/")) and model.get("lods") != 1:
+            errors.append("{} : sans « lods »: 1 (LOD réduits de près)".format(mid))
     # presentation.json appartient au fil d'intégration : un modèle importé mais pas encore branché est signalé, pas bloqué.
     for mid, model in models.items():
         if mid not in presentation and not model.get("kind") and not model.get("source"):

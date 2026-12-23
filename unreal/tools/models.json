@@ -3,6 +3,7 @@
 	"models": [
 		{
 			"id": "fantassin",
+			"lods": 1,
 			"path": "characters/chr_fantassin_tripo_jeu",
 			"source": "godot_export",
 			"godot_scene": "res://assets/models/characters/chr_fantassin_tripo.tscn",
@@ -15,6 +16,7 @@
 			"game_height_m": 1.86,
 			"required_clips": [
 				"ual__Sword_Idle",
+				"run",
 				"ual__Jog_Fwd_Loop",
 				"ual__Sprint_Loop",
 				"ual__Jump_Loop",
@@ -235,6 +237,8 @@
 				"death"
 			],
 			"look": {
+				"roughness_min": 0.46,
+				"_roughness_min": "Propre à Unreal (contrôle AAA R30) : « roche mate » ; carte Tripo lisse (87 % sous 0,35), remappée lerp(0,46 ; 1 ; r) : médiane 0,27 → 0,61.",
 				"file": "enemies.json",
 				"key": "look > default + types > fissureur ; materials > fissureur (veines de lave : warm_glow)"
 			}
@@ -278,6 +282,7 @@
 		},
 		{
 			"id": "severe",
+			"lods": 1,
 			"path": "characters/chr_severe_tripo_jeu",
 			"source": "godot_export",
 			"godot_scene": "res://assets/models/characters/chr_severe_tripo.tscn",
@@ -335,6 +340,7 @@
 		},
 		{
 			"id": "demain_9",
+			"lods": 1,
 			"path": "characters/chr_demain_9_tripo_jeu",
 			"source": "godot_export",
 			"godot_scene": "res://assets/models/characters/chr_demain_9_tripo.tscn",
@@ -391,6 +397,7 @@
 		},
 		{
 			"id": "breche",
+			"lods": 1,
 			"path": "characters/chr_breche_tripo_jeu",
 			"source": "godot_export",
 			"godot_scene": "res://assets/models/characters/chr_breche_tripo.tscn",
@@ -581,6 +588,8 @@
 				"attack_meltdown"
 			],
 			"look": {
+				"roughness_min": 0.3,
+				"_roughness_min": "Propre à Unreal (contrôle AAA R30) : « fer mat et sali » par remappage lerp(0,3 ; 1 ; r) de la carte (médiane 0,57 → 0,70) au lieu d'un facteur qui lissait.",
 				"file": "bosses.json",
 				"key": "grand_recycleur.model (tint, saturation, glow, glow_tint, brightness, materials)"
 			},
