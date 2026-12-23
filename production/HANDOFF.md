@@ -12,7 +12,7 @@
 
 ## Fait
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tours 4 et 5** : Sévère, Demain-9, Brèche, matières et
-  écran des cartes à 7 (maximum sans Unreal) ; Radôme 6,5, HUD 6,5, pause et fiche 6, caméra et commandes 6. À savoir avant de brancher
+  écran des cartes à 7 (maximum sans Unreal) ; Radôme 6,5, HUD 6,5, pause et fiche 6, caméra et commandes 6,5, ennemis 7 (annonces 6, sons 5). À savoir avant de brancher
   la caméra (PR 506) : le héros reste commandé par le contrôleur (Source = None, C26) ; étapes et risques dans `2-camera.md`. Rappel de lame du Fantassin
   jamais affiché (U24). Liste : `production/qa/ecarts-aaa-unreal.md` ; preuves : dossiers `-tour4/` et `-tour5/`. Rien vu en jeu.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 3, six lots relus** : Sévère 7, combat du

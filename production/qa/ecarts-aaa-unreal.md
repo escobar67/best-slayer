@@ -55,6 +55,10 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | HUD de combat et de partie, `27d5b90f` (PR 507) | **6,5** | E01, E10, E12, H05, H09, H14 tenus |
 | Écran des cartes, `27d5b90f` | **7** | U05, U06, U07, U19 tenus ; maximum sans Unreal |
 | Pause et fiche, `27d5b90f` | **6** | U09, U20 tenus ; U21 rouvert |
+| Ennemis, règles et vagues, `c14a2fef` (PR 509) | **7** | E03, E04, E06, E13, E14, E20 tenus ; E05 partiel ; maximum sans Unreal |
+| Ennemis, annonces et effets, `c14a2fef` | **6** | E24, E25, E26 nouveaux |
+| Ennemis, modèles, `c14a2fef` | **7** | Soigneur et Volant ; maximum sans Unreal |
+| Ennemis, sons, `c14a2fef` | **5** | sons empruntés, E27 |
 
 Tour 1 :
 
@@ -100,7 +104,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 
 | N° | Défaut | Fil propriétaire | Certitude | Vérifié | État |
 |---|---|---|---|---|---|
-| [E13](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Un ennemi passé sous le sol peut bloquer la dernière vague | Élites et vagues | probable | oui | ouvert |
+| [E13](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Un ennemi passé sous le sol peut bloquer la dernière vague | Élites et vagues | probable | oui | revérifié dans le code, à voir en jeu (c14a2fef) |
 
 ### P1 : nettement sous AAA
 
@@ -109,11 +113,9 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [B10](unreal-aaa-2026-12-22/4-boss.md) | Couloir du laser trois fois trop étroit | Effets | certain | oui | ouvert |
 | [B15](unreal-aaa-2026-12-22/4-boss.md) | Broyeurs du bord invisibles | Effets | certain | oui | ouvert |
 | [C03](unreal-aaa-2026-12-22/2-combat.md) | Le héros vise à gauche du viseur | Héros (caméra, entrées) | certain | oui | prêt dans le code, attend le branchement (bfc5dc1a) |
-| [E14](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Trois types d'ennemis sur sept n'apparaissent jamais | Élites et vagues | certain | oui | ouvert |
 | [B03](unreal-aaa-2026-12-22/4-boss.md) (= V09) | Les zones au sol restent des cercles plats | Effets | certain | oui | ouvert |
 | [V11](unreal-aaa-2026-12-22/6-effets.md) | L'annonce ne dit ni « maintenant » ni « c'est fini » | Effets | certain | oui | ouvert |
 | [E02](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Aucun éclat ni écrasement sur l'ennemi touché | Effets | certain |  | ouvert |
-| [E03](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Le Tank frappe sans zone au sol | Élites et vagues | certain | oui | ouvert |
 | [U15](unreal-aaa-2026-12-22/8-interface.md) | La manette change de sens entre le hub et la partie | Hub et forge | certain | oui | ouvert |
 | [B01](unreal-aaa-2026-12-22/4-boss.md) (= S01) | Les sons propres à chaque attaque ne sont jamais joués (Contremaître, Crapaud, Recycleur) | Son | certain | oui | **rouvert** (c41ffce8) |
 | [B02](unreal-aaa-2026-12-22/4-boss.md) (= S02) | Les coups au sol sont muets (Contremaître, Crapaud, Recycleur) | Son | certain | oui | **rouvert** (c41ffce8) |
@@ -131,10 +133,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [C09](unreal-aaa-2026-12-22/2-combat.md) | Aucune aide à la visée à la manette | Héros (caméra, entrées) | certain |  | prêt dans le code, attend le branchement (bfc5dc1a) |
 | [C17](unreal-aaa-2026-12-22/2-combat.md) | Cape rigide | Héros (caméra, entrées) | certain |  | partiel, cape rigide (bfc5dc1a) |
 | [C26](unreal-aaa-2026-12-23-tour5/2-camera.md) | Héros immobile si la liste de branchement est suivie à la lettre | Héros (caméra, entrées) | certain |  | prêt dans le code, attend le branchement (a3a6774f) |
-| [E04](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Projection contre le décor absente | Vagues (règle), Effets (rendu) | certain |  | ouvert |
 | [E11](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Pas de liseré d'Élite | Effets | certain |  | ouvert |
 | [E16](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Pas de forge d'arme en partie | Hub et forge | certain | oui | ouvert |
-| [E20](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Le Fissureur n'apparaît jamais en partie | Élites et vagues | certain | oui | en cours (lot non livré) |
 | [R04](unreal-aaa-2026-12-22/1-rendu.md) | Pas de lumière rebondie par le décor | Fonderie | probable |  | ouvert |
 | [R05](unreal-aaa-2026-12-22/1-rendu.md) | Matériau par défaut à la première attaque du boss | Fonderie | certain |  | ouvert |
 | [R13](unreal-aaa-2026-12-22/1-rendu.md) | Aucune capture prévue | Intégration | certain |  | ouvert |
@@ -154,11 +154,15 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [C16](unreal-aaa-2026-12-22/2-combat.md) | Animateurs portés coupés dans le jeu normal | Intégration | certain | oui | revérifié dans le code, à voir en jeu (f1ef76a1) |
 | [E15](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Mutateurs tirés mais jamais annoncés, et appliqués à moitié | Déroulé de partie | certain | oui | revérifié dans le code, à voir en jeu (ca919721) |
 | [E17](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Transformations et Éveils jamais déclenchés | Déroulé de partie | certain | oui | revérifié dans le code, à voir en jeu (ca919721) |
+| [E14](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Trois types d'ennemis sur sept n'apparaissent jamais | Élites et vagues | certain | oui | revérifié dans le code, à voir en jeu (c14a2fef) |
 | [E01](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Aucune barre de vie au-dessus des ennemis | Interface | certain | oui | revérifié dans le code, à voir en jeu (27d5b90f) |
+| [E03](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Le Tank frappe sans zone au sol | Élites et vagues | certain | oui | revérifié dans le code, à voir en jeu (c14a2fef) |
 | [U01](unreal-aaa-2026-12-22/8-interface.md) | Chiffre de vie ivoire sur barre ivoire | Interface | certain | oui | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [U08](unreal-aaa-2026-12-22/8-interface.md) | Page Commandes fausse en partie complète | Sauvegarde et réglages | certain | oui | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [R17](unreal-aaa-2026-12-22/1-rendu.md) | Ennemis gris plâtre | Modèles | certain |  | revérifié dans le code, à voir en jeu (061ccdac + 0e09c2ef) |
+| [E04](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Projection contre le décor absente | Vagues (règle), Effets (rendu) | certain |  | revérifié dans le code, à voir en jeu (c14a2fef) |
 | [E10](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Une Élite n'a pas de barre de vie | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
+| [E20](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Le Fissureur n'apparaît jamais en partie | Élites et vagues | certain | oui | revérifié dans le code, à voir en jeu (c14a2fef) |
 | [H02](unreal-aaa-2026-12-22/3-heros.md) | Le Sceau est entouré de 9 cônes orange qui tournent | Sévère | certain |  | revérifié dans le code, à voir en jeu (656150b4) |
 | [H03](unreal-aaa-2026-12-22/3-heros.md) | Charge de l'Éventail sans signal visuel | Sévère | certain |  | revérifié dans le code, à voir en jeu (f13e75e4) |
 | [H08](unreal-aaa-2026-12-22/3-heros.md) | Dash sans aucun effet propre | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (2315a0c2) |
@@ -212,10 +216,13 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [C30](unreal-aaa-2026-12-23-tour5/2-camera.md) | Aucun réglage d'aide à la visée | Sauvegarde et réglages | certain |  | ouvert |
 | [C31](unreal-aaa-2026-12-23-tour5/2-camera.md) | Arrivées des héros sans effets | Effets | certain |  | ouvert |
 | [C32](unreal-aaa-2026-12-23-tour5/2-camera.md) | Croissants de Sévère détachés du corps pendant sa descente | Intégration | probable |  | ouvert |
-| [E05](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Résistances et faiblesses par type ignorées | Élites et vagues | certain |  | ouvert |
-| [E06](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Ennemis arrêtés par les obstacles bas | Élites et vagues | probable |  | ouvert |
+| [E05](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Résistances et faiblesses par type ignorées | Élites et vagues | certain |  | partiel : l'orbe renvoyé perd son type (c14a2fef) |
 | [E07](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Parade du Tank doublée | Effets | certain |  | ouvert |
 | [E19](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Autel, Marchand, convoi, Faille Instable et coffres faits de cubes, cônes et sphères | Effets | certain |  | ouvert |
+| [E24](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Fissureur tué en s'enfonçant : il meurt sous le sol | Élites et vagues | certain |  | ouvert |
+| [E25](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Fissure à rameaux lumineux, proche du motif « en racine » interdit | Élites et vagues | certain |  | ouvert |
+| [E26](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Cône du Tank et fissure en partie cachés sur sol inégal | Élites et vagues | probable |  | ouvert |
+| [E27](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Le soin du Soigneur sonne comme une récompense | Son | certain |  | ouvert |
 | [H06](unreal-aaa-2026-12-22/3-heros.md) | Impact de croissant générique | Effets | certain |  | ouvert |
 | [H07](unreal-aaa-2026-12-22/3-heros.md) | Arrivée, mort et relève non mises en scène | Héros (caméra, entrées) | certain |  | prêt dans le code, attend le branchement (bfc5dc1a) |
 | [H12](unreal-aaa-2026-12-22/3-heros.md) | Arrivée, mort et relève non mises en scène | Héros (caméra, entrées) | certain |  | prêt dans le code, attend le branchement (bfc5dc1a) |
@@ -257,6 +264,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [B05](unreal-aaa-2026-12-22/4-boss.md) (= S03) | Pas de présence sonore continue | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
 | [C04](unreal-aaa-2026-12-22/2-combat.md) | Lame montante absente | Intégration | certain |  | revérifié dans le code, à voir en jeu (f1ef76a1) |
 | [C20](unreal-aaa-2026-12-22/2-combat.md) | Vitesse d'attaque non suivie dans la version simple | Intégration | certain |  | revérifié dans le code, à voir en jeu (f1ef76a1) |
+| [E06](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Ennemis arrêtés par les obstacles bas | Élites et vagues | probable |  | revérifié dans le code, à voir en jeu (c14a2fef) |
 | [E12](unreal-aaa-2026-12-22/5-ennemis-partie.md) | L'étiquette d'affixe passe derrière le décor et les autres ennemis | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [E18](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Aucun objet Unique dans les offres | Déroulé de partie | certain |  | revérifié dans le code, à voir en jeu (ca919721) |
 | [E21](unreal-aaa-2026-12-23-tour3/5-partie.md) | `run.sh match` seul ne se lie pas | Déroulé de partie | certain |  | revérifié, 31 tests verts (67419382) |
@@ -305,6 +313,9 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [C33](unreal-aaa-2026-12-23-tour5/2-camera.md) | Victoire pendant une relève : poses superposées | Intégration | certain |  | ouvert |
 | [C34](unreal-aaa-2026-12-23-tour5/2-camera.md) | Le boss lit mal le sens des esquives | Intégration | certain |  | ouvert |
 | [E23](unreal-aaa-2026-12-23-tour3/5-partie.md) | Partie courte : Rejouer sans voile | Intégration | certain |  | ouvert |
+| [E28](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Nom de l'Élite Volant caché par ses ailes | Élites et vagues | probable |  | ouvert |
+| [E29](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Les aperçus des annonces n'ont pas les valeurs du jeu | Élites et vagues | certain |  | ouvert |
+| [E30](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Coût des annonces en foule non mesuré | Élites et vagues | probable |  | ouvert |
 | [R12](unreal-aaa-2026-12-22/1-rendu.md) | Lointain et piliers simplifiés | Fonderie | certain |  | ouvert |
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
 | [R34](unreal-aaa-2026-12-23-tour5/1-radome.md) | Traînée blanc-violet de la flaque du Radôme | Radôme | probable |  | ouvert |
