@@ -95,6 +95,7 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Lot | Note | Résultat |
 |---|---|---|
 | Fonderie, `c352c588` (PR 529) | inchangée | R36, R37 tenus, fusion conseillée |
+| PvP, héros ; HUD, `9dc90acc` (PR 497) | **6,5 ; 7** | H60, U60, U61 tenus, fusion conseillée |
 | Coffre, Marchand, `bff4818e` (PR 530) | **6,5 / 6** | E45, E47 tenus ; E46 partiel ; E61 |
 
 **Tour 11, 2026-12-23** (`unreal-aaa-2026-12-23-tour11/`) :
@@ -214,12 +215,10 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [V03](unreal-aaa-2026-12-22/6-effets.md) | La lumière turquoise du coup noie le sol et les corps | Effets | certain |  | partiel : portée réduite, force inchangée (32a9c4a0) |
 | [C17](unreal-aaa-2026-12-22/2-combat.md) | Cape rigide | Héros (caméra, entrées) | certain |  | partiel, cape rigide (bfc5dc1a) |
 | [E42](unreal-aaa-2026-12-23-tour10/1-coop.md) | Pause et fin de partie ignorent la partie en ligne (dès que la PR 520 l'ouvre) | Interface | certain |  | partiel : bouton prêt, relance côté réseau (PR 520) (f06c3b22) |
-| [H60](unreal-aaa-2026-12-23-tour11/4-pvp.md) | Citadelle inversée et Ressac font glisser le Fanal et les héros adverses | PvP | certain |  | ouvert |
 | [R04](unreal-aaa-2026-12-22/1-rendu.md) | Pas de lumière rebondie par le décor | Fonderie | probable |  | partiel : réglé, à juger sur PC (aa729757) |
 | [R05](unreal-aaa-2026-12-22/1-rendu.md) | Matériau par défaut à la première attaque du boss | Fonderie | certain |  | ouvert |
 | [R18](unreal-aaa-2026-12-22/1-rendu.md) | Lueurs de rôle absentes | Modèles | certain |  | modèle prêt, attend E20 (d8d5c918) |
 | [S08](unreal-aaa-2026-12-22/7-sons.md) | La musique ne monte jamais en intensité | Son | certain |  | ouvert, relu (886bfaeb) |
-| [U60](unreal-aaa-2026-12-23-tour11/4-pvp.md) | Aucune flèche de danger hors écran en PvP | PvP | certain |  | ouvert |
 | [V19](unreal-aaa-2026-12-22/6-effets.md) | Objets indiscernables | Effets | certain |  | partiel : quatre effets d'objets presque blancs (7e50dad6) |
 | [B09](unreal-aaa-2026-12-22/4-boss.md) (= V18) | Boss recouvert d'un aplat orange pendant ses préparations | Intégration | certain |  | à revoir en jeu |
 | [B20](unreal-aaa-2026-12-22/4-boss.md) | Fin de victoire mal cadrée | Intégration | certain |  | à revoir en jeu |
@@ -272,6 +271,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [H14](unreal-aaa-2026-12-22/3-heros.md) | « Lancer les remparts » non signalé | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [H18](unreal-aaa-2026-12-23/1-severe.md) | Les croissants en feu au repos noient le signal « prête » de la charge de Sévère | Sévère | certain | oui | revérifié dans le code, à voir en jeu (f13e75e4) |
 | [H23](unreal-aaa-2026-12-23-tour3/1-severe.md) | Coup chargé lancé tout seul après les cartes et en fin de partie (Fantassin, Demain-9, Brèche) | Sévère | certain | oui | revérifié dans le code, à voir en jeu (02487bd7) |
+| [H60](unreal-aaa-2026-12-23-tour11/4-pvp.md) | Citadelle inversée et Ressac font glisser le Fanal et les héros adverses | PvP | certain |  | revérifié dans le code, à voir en jeu (9dc90acc) |
 | [R13](unreal-aaa-2026-12-22/1-rendu.md) | Aucune capture prévue | Intégration | certain |  | revérifié dans le code, à voir en jeu (a88403a0) |
 | [R14](unreal-aaa-2026-12-22/1-rendu.md) | Piste trop sombre | Radôme | probable |  | revérifié dans le code, à voir en jeu (8829cbf3) |
 | [R22](unreal-aaa-2026-12-23/2-matieres.md) | Le liseré repeint Tireur, Tank et Pétard en bleu-gris | Modèles | certain | oui | revérifié dans le code, à voir en jeu (061ccdac + 0e09c2ef) |
@@ -292,6 +292,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U24](unreal-aaa-2026-12-23-tour5/3-interface.md) | « Rappeler la lame » du Fantassin jamais affiché : la case paraît en recharge | Interface | certain |  | revérifié dans le code, à voir en jeu (be1c2425) |
 | [U34](unreal-aaa-2026-12-23-tour10/1-coop.md) | Adresse publique de l'hôte montrée pendant la connexion, après un échec et à la copie | Interface | certain |  | revérifié dans le code, à voir en jeu (f06c3b22) |
 | [U35](unreal-aaa-2026-12-23-tour10/1-coop.md) | Signal posé sur un boss proche : la marque couvre sa barre de vie et les annonces | Interface | certain |  | revérifié dans le code, à voir en jeu (f06c3b22) |
+| [U60](unreal-aaa-2026-12-23-tour11/4-pvp.md) | Aucune flèche de danger hors écran en PvP | PvP | certain |  | revérifié dans le code, à voir en jeu (9dc90acc) |
 | [V02](unreal-aaa-2026-12-22/6-effets.md) | Traînée d'épée illisible | Effets | probable |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [V20](unreal-aaa-2026-12-22/6-effets.md) | Couleurs de danger portées par le joueur | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [V26](unreal-aaa-2026-12-23-tour7/5-effets.md) | Le Fantassin n'a pas les nouveaux impacts en partie | Effets | certain |  | revérifié dans le code, à voir en jeu (5a08bca6) |
@@ -330,7 +331,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U47](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | 23 lampes sans ombre dans le hub, lumière plate | Hub et forge | probable |  | ouvert |
 | [U48](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Armes de la forge affichées en grand avec leurs polygones | Hub et forge | certain |  | ouvert |
 | [U53](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Étiquettes du hub entassées devant le mannequin | Hub et forge | probable |  | ouvert |
-| [U61](unreal-aaa-2026-12-23-tour11/4-pvp.md) | Jauge de déséquilibre du boss absente en PvP | PvP | certain |  | ouvert |
 | [U62](unreal-aaa-2026-12-23-tour11/4-pvp.md) | Pas de contour d'équipe sur les héros | PvP | certain |  | ouvert |
 | [U64](unreal-aaa-2026-12-23-tour11/4-pvp.md) | Écran de fin PvP générique | PvP | certain |  | ouvert |
 | [V04](unreal-aaa-2026-12-22/6-effets.md) | Brèche : grands croissants blancs lisses en anneaux concentriques | Effets | certain |  | partiel : garde et ligne bonnes ; quatre coups de Brèche encore en feuilles crème lisses (7e50dad6) |
@@ -463,6 +463,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U38](unreal-aaa-2026-12-23-tour10/1-coop.md) | Carte ou difficulté changée sans prévenir les joueurs prêts | Interface | certain |  | revérifié dans le code, à voir en jeu (f06c3b22) |
 | [U39](unreal-aaa-2026-12-23-tour10/1-coop.md) | Aucun nom de joueur, seulement J1 à J4 | Interface | certain |  | revérifié dans le code, à voir en jeu (f06c3b22) |
 | [U43](unreal-aaa-2026-12-23-tour10/1-coop.md) | Les marques sautent quand deux cibles se croisent | Interface | certain |  | revérifié dans le code, à voir en jeu (f06c3b22) |
+| [U61](unreal-aaa-2026-12-23-tour11/4-pvp.md) | Jauge de déséquilibre du boss absente en PvP | PvP | certain |  | revérifié dans le code, à voir en jeu (9dc90acc) |
 | [V05](unreal-aaa-2026-12-22/6-effets.md) | Le mode « atténuer les flashs » ne calme pas les coups | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [V06](unreal-aaa-2026-12-22/6-effets.md) | Budget de surcharge aveugle aux héros, au boss et aux objets | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [V07](unreal-aaa-2026-12-22/6-effets.md) | Les autres héros n'ont pas leur couleur à l'impact | Effets | certain |  | revérifié dans le code, à voir en jeu (5a08bca6) |
