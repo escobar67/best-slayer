@@ -1,0 +1,28 @@
+# Module match_effets (BestSlayer.MatchEffets.*) : mutateurs joués en entier, vrais Uniques dans les offres (références du
+# vrai Godot : match_effets.golden.gd), transformations gagnées une seule fois, Nuit Néon et aura.
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Combat/BSCombatMath.cpp
+Private/Progression/BSGameRng.cpp
+Private/Progression/BSItemCatalog.cpp
+Private/Progression/BSWallet.cpp
+Private/Progression/BSStatTools.cpp
+Private/Progression/BSLootOffer.cpp
+Private/Progression/BSOfferLedger.cpp
+Private/Progression/BSXpCurve.cpp
+Private/Progression/BSDropTables.cpp
+Private/Progression/BSMutators.cpp
+Private/Progression/BSRunProgression.cpp
+Private/Items/BSItemStatMap.cpp
+Private/Items/BSItemBudget.cpp
+Private/Items/BSUniqueGenerator.cpp
+Private/Items/BSTransformations.cpp
+Private/Items/BSEnchantments.cpp
+Private/Items/BSHeroInventory.cpp
+Private/Items/BSWeaponForge.cpp
+Private/Items/BSItemEffects.cpp
+Private/Items/BSItemsData.cpp
+Private/Vfx/BSVfxTypes.cpp
+Private/Match/BSMatchLoot.cpp
+Private/Match/BSMatchShow.cpp
+Private/Tests/BSMatchEffetsTest.cpp

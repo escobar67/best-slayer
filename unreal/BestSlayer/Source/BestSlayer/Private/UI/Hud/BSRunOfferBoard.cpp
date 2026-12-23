@@ -102,6 +102,13 @@ namespace BSRunOfferBoardDetail
 				D = FMath::Fmod(D + Run, Around);
 			}
 		};
+		// Le tour entier porte la couleur, même sur une image fixe ; les comètes le parcourent
+		constexpr int32 Around4 = 64;
+		for (int32 I = 0; I < Around4; ++I)
+		{
+			const float T = static_cast<float>(I) / static_cast<float>(Around4);
+			Segment(T, T + 1.f / static_cast<float>(Around4), 3.f, Hue(T + Clock * 0.05f).WithA(0.8f * Alpha));
+		}
 		// Deux comètes opposées, traîne douce puis trait vif
 		for (int32 Arm = 0; Arm < 2; ++Arm)
 		{
@@ -283,6 +290,8 @@ namespace BSRunOfferBoardDetail
 			Y += 12.f;
 		}
 		else { Y -= 16.f; }
+		// Le tableau commence à la même hauteur sur les trois cartes, avec ou sans étiquettes
+		Y = FMath::Max(Y, R.Y + ArtH + 110.f);
 		C.Gradient({R.X + 40.f, Y, R.W - 80.f, 1.f}, true, {{0.f, Metal.WithA(0.f)}, {0.5f, Metal.WithA(0.7f)}, {1.f, Metal.WithA(0.f)}});
 
 		// Bas de la carte, du plus fixe au plus haut : exemplaires, transformation, avant et après
@@ -309,7 +318,9 @@ namespace BSRunOfferBoardDetail
 		// Un effet au moins reste lisible : les valeurs laissent la place d'un texte de trois lignes
 		bool bDropped = false;
 		const TArray<FString> Told = WithoutTwins(Item.EffectLines, More.Previews.Num(), bDropped);
-		const float Words = Told.Num() == 0 ? 0.f : 3.f * Leading;
+		int32 Lines3 = 0;
+		for (const FString& T : Told) { Lines3 += C.Wrap(T, Effect, W).Num(); }
+		const float Words = Leading * static_cast<float>(FMath::Min(Lines3, 3));
 		// Libellé puis valeur dessous, partout ; serré seulement si la carte déborde
 		float AllAiry = 0.f;
 		for (const FBSRunHudPreview& P : More.Previews) { AllAiry += PreviewLine(C, X, 0.f, W, P, true, false); }
@@ -332,29 +343,7 @@ namespace BSRunOfferBoardDetail
 		constexpr float NoteH = 25.f;
 		bReduced = bReduced && bAnnounced && Floor - Tall - NoteH - 14.f >= Y + 3.f * Leading + 12.f;
 		if (bReduced) { Tall += NoteH; }
-		if (Kept > 0 && Effects.Num() == 0 && Tall + 16.f * static_cast<float>(Kept) + 24.f <= Floor - Y)
-		{
-			// Carte sans autre effet que ses valeurs : elles prennent la place du texte, en grand et au centre
-			constexpr float Row = 84.f;
-			const float High = Row * static_cast<float>(Kept);
-			float Py = Y + FMath::Max((Floor - 24.f - Y - High) * 0.5f, 8.f);
-			for (int32 I = 0; I < Kept; ++I)
-			{
-				const FBSRunHudPreview& P = More.Previews[I];
-				const FBSMenuTextStyle New = BSMenuDraw::Number(34.f, P.bSame ? BSMenuTint::Dim : (P.bBetter ? Better : Worse));
-				const FBSMenuTextStyle Old = BSMenuDraw::Body(20.f, BSMenuTint::Dim);
-				const FString After = P.bSame ? P.After + FString(TEXT("  (plafond)")) : P.After;
-				const FString Before = P.bSame ? FString() : P.Before + FString(TEXT("  →  "));
-				const float Wb = C.TextWidth(Before, Old);
-				const float From = Cx - (Wb + C.TextWidth(After, New)) * 0.5f;
-				C.Text(Cx, Py + 22.f, P.Label, BSMenuDraw::Body(20.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Center));
-				C.Text(From, Py + 60.f, Before, Old);
-				C.Text(From + Wb, Py + 60.f, After, New);
-				Py += Row;
-			}
-			Y = Floor;
-		}
-		else if (Kept > 0)
+		if (Kept > 0)
 		{
 			// Le gain réel d'abord, en grand ; le texte de l'objet le suit
 			float Py = Y + 16.f;
@@ -392,9 +381,12 @@ namespace BSRunOfferBoardDetail
 		}
 		// Cadre : métal de la famille, qui s'éclaire sur la carte visée ; Unique : la lumière en fait le tour
 		C.Frame(Shell, 2.f, Mix(Metal, OfferWhite, 0.35f * Aim).WithA(0.72f + 0.28f * Aim));
-		C.Box({Shell.X, Shell.Y, Shell.W, 4.f}, Rarity.WithA(0.9f));
-		if (Aim > 0.01f) { C.Box({Shell.X, Shell.Bottom() - 4.f, Shell.W, 4.f}, Rarity.WithA(Aim)); }
-		if (bUnique) { RunningLight(C, Shell, V.bReduceMotion ? 0.12f : V.Clock, 1.f); }
+		if (!bUnique) { C.Box({Shell.X, Shell.Y, Shell.W, 4.f}, Rarity.WithA(0.9f)); }
+		if (Aim > 0.01f && !bUnique) { C.Box({Shell.X, Shell.Bottom() - 4.f, Shell.W, 4.f}, Rarity.WithA(Aim)); }
+		if (bUnique) { RunningLight(C, Shell.Grow(-1.5f), V.bReduceMotion ? 0.12f : V.Clock, 1.f); }
+		// Carte visée : le même filet ivoire pour toutes les raretés, et les autres cartes en retrait
+		if (Aim > 0.01f) { C.Frame(Shell.Grow(6.f), 2.f, BSMenuTint::Ink.WithA(Aim)); }
+		else if (!bOut && V.bUnlocked) { C.Box(Shell, FBSMenuColor{0.f, 0.f, 0.f, 0.22f}); }
 		if (!bOut && !V.bUnlocked) { C.Box(Shell, FBSMenuColor{0.f, 0.f, 0.f, 0.42f}); }
 		if (bChosen) { C.Box(Shell, OfferWhite.WithA((V.bPhotosensitive ? 0.12f : 0.5f) * FMath::Max(1.f - V.Exit * 2.f, 0.f))); }
 		return bCut;

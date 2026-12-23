@@ -94,15 +94,15 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 		if (bAgain && !L.bPhotosensitive) { C.Glow(R, 20.f, BSMenuTint::SteelLight.WithA(0.45f)); }
 		if (C.ImageSize(TEXT("v3/slot.png")).X > 0.f) { C.Image(TEXT("v3/slot.png"), R, {0.f, 0.f, 1.f, 1.f}, GaugeWhite); }
 		else { C.Box(R, Ink.WithA(0.82f)); }
-		// Un chiffre par-dessus : l'icône s'efface, on ne lit jamais les deux à la fois
-		const float Shade01 = bReady ? 1.f : 0.5f;
+		// En recharge, l'icône baisse mais se reconnaît ; le chiffre se pose dans le bas de la case
+		const float Shade01 = bReady ? 1.f : 0.62f;
 		const bool bIcon = C.ImageSize(S.Icon).X > 0.f;
 		if (bIcon) { C.Image(S.Icon, R.Grow(-Px * 0.16f), {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{Shade01, Shade01, Shade01, 1.f}); }
 		if (!bReady)
 		{
 			const float Veil = Px * (1.f - FMath::Clamp(S.Ready, 0.f, 1.f));
 			// La case se remplit par le bas : la part prête est éclairée, le reste dans l'ombre
-			C.Box({X, Y, Px, Veil}, FBSMenuColor{0.f, 0.f, 0.f, 0.5f});
+			C.Box({X, Y, Px, Veil}, FBSMenuColor{0.f, 0.f, 0.f, 0.36f});
 			C.Box({X, Y + Veil, Px, Px - Veil}, Tone.WithA(0.2f));
 			// Le niveau se lit sur les bords : le chiffre reste net au milieu
 			const float Level = Y + FMath::Max(Veil - 2.f, 0.f);
@@ -111,8 +111,7 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 		}
 		if (C.ImageSize(TEXT("v3/bezel.png")).X > 0.f) { C.Image(TEXT("v3/bezel.png"), R.Grow(Px * 0.06f), {0.f, 0.f, 1.f, 1.f}, bReady ? GaugeWhite : FBSMenuColor{0.62f, 0.66f, 0.74f, 1.f}); }
 		else { C.Frame(R, 1.5f, (bReady ? Tone : BSMenuTint::Dim).WithA(0.8f)); }
-		if (bReady && !bAgain) { C.Box({X, Y - 3.f, Px, 3.f}, Tone); }
-		// L'ultime prêt est un événement : tout son bord s'allume, sa touche aussi
+		// Prêt : l'icône en pleine couleur et la touche sur ivoire, partout ; l'ultime, événement, allume aussi son bord
 		const bool bUltimate = bReady && S.bGauge;
 		if (bUltimate)
 		{
@@ -132,7 +131,8 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 		{
 			FBSMenuTextStyle Num = BSMenuDraw::Number(S.bGauge ? 22.f : 26.f, GaugeWhite).Aligned(EBSMenuAlign::Center);
 			Num.Shadow = 3.f;
-			C.Text(Mid, Y + Px * 0.5f + Num.Px * 0.34f, Inside, Num);
+			C.Gradient({X + Px * 0.1f, Y + Px * 0.56f, Px * 0.8f, Px * 0.34f}, false, {{0.f, Ink.WithA(0.f)}, {0.45f, Ink.WithA(0.78f)}, {1.f, Ink.WithA(0.86f)}});
+			C.Text(Mid, Y + Px * 0.84f, Inside, Num);
 		}
 		else if (!bIcon) { C.TextFit(X + 4.f, Y + Px * 0.5f + 6.f, Px - 8.f, S.Name, BSMenuDraw::Body(18.f, bReady ? BSMenuTint::Ink : BSMenuTint::Dim)); }
 		if (bAgain)
@@ -150,10 +150,10 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 		}
 		FBSMenuTextStyle Key = BSMenuDraw::Number(20.f, bReady ? BSMenuTint::Ink : BSMenuTint::Soft).Aligned(EBSMenuAlign::Center);
 		Key.Shadow = 2.f;
-		if (bUltimate)
+		const float Kw = FMath::Max(C.TextWidth(S.Key, Key) + 18.f, 34.f);
+		C.Box({Mid - Kw * 0.5f, Y + Px + 7.f, Kw, 24.f}, bReady ? BSMenuTint::Ink : Ink.WithA(0.72f));
+		if (bReady)
 		{
-			const float Kw = FMath::Max(C.TextWidth(S.Key, Key) + 18.f, 34.f);
-			C.Box({Mid - Kw * 0.5f, Y + Px + 7.f, Kw, 24.f}, BSMenuTint::Ink);
 			Key.Color = Ink;
 			Key.Shadow = 0.f;
 		}

@@ -35,10 +35,10 @@ namespace
 		return Out;
 	}
 
-	/** PV du créneau de mi-parcours ; Own si la partie n'en impose pas. */
+	/** PV du créneau de mi-parcours, sinon Own ; à la part voulue par la partie (Double Boss). */
 	float MatchSlotHealth(const UBSMatchBody* Stand, float Own)
 	{
-		return Stand && Stand->WantedHealth > 0.f ? Stand->WantedHealth : Own;
+		return Stand ? FMath::Max((Stand->WantedHealth > 0.f ? Stand->WantedHealth : Own) * Stand->HealthMult, 1.f) : Own;
 	}
 }
 

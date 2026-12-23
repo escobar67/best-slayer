@@ -16,16 +16,24 @@ void FBSBossCamera::Update(const UWorld* World, const FVector& HeroLocation, flo
 	float WantTilt = 0.f;
 	if (Data.bBossFight && World && Camera)
 	{
+		// Le plus proche encore debout : avec deux boss, la caméra ne cadre jamais un corps
+		const ABSBossBase* Framed = nullptr;
+		double Nearest = static_cast<double>(Data.BossFightRangeM) * 100.0;
 		for (TActorIterator<ABSBossBase> It(World); It; ++It)
 		{
-			const FVector BossLocation = It->GetActorLocation();
-			if (FVector::Dist(BossLocation, HeroLocation) > Data.BossFightRangeM * 100.f)
+			const double Away = FVector::Dist(It->GetActorLocation(), HeroLocation);
+			if (!It->IsDead() && Away <= Nearest)
 			{
-				continue;
+				Framed = *It;
+				Nearest = Away;
 			}
+		}
+		if (Framed)
+		{
+			const FVector BossLocation = Framed->GetActorLocation();
 			WantFight = 1.f;
 			WantClose = P.BossCloseShare(FVector::Dist2D(BossLocation, HeroLocation) / 100.f);
-			if (const USkeletalMeshComponent* Mesh = It->GetMesh())
+			if (const USkeletalMeshComponent* Mesh = Framed->GetMesh())
 			{
 				const FVector Eye = Camera->GetComponentLocation();
 				const FBoxSphereBounds Box = Mesh->Bounds;
@@ -38,7 +46,6 @@ void FBSBossCamera::Update(const UWorld* World, const FVector& HeroLocation, flo
 				View.HeroDistanceM = static_cast<float>(FVector::Dist2D(Eye, HeroLocation)) / 100.f;
 				WantTilt = P.BossFraming.TiltDeg(View);
 			}
-			break;
 		}
 	}
 	const float K = 1.f - FMath::Exp(-Data.BossFightK * DeltaSeconds);

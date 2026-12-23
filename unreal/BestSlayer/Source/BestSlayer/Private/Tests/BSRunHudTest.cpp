@@ -714,7 +714,6 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 			const FBSMutatorDef& M = World().Data.Mutators.Mutators[I];
 			S.Mutators.Add(FBSRunHudMutator{M.Label, M.Description});
 		}
-		if (bMain)
 		{
 			// Une transformation posée sur le héros apparaît sur la fiche ; aucune avant cela
 			BS_EQ("aucune transformation", BSRunHudFill::Gained(P.Stats, World().Data.Stats, World().Forms).Num(), 0);

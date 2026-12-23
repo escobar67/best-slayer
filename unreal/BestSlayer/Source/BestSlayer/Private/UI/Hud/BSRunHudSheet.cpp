@@ -59,11 +59,19 @@ namespace BSRunHudSheetDetail
 		Y += 76.f;
 		BSMenuDraw::Section(C, X, Y, W, TEXT("Ressources"));
 		Y += 36.f;
+		bool bPurse = false;
 		for (const FBSRunHudResource& R : V.Resources)
 		{
+			if (R.Count <= 0) { continue; } // une ressource vide prend la place d'un mutateur
+			bPurse = true;
 			Fit(C, R.Icon, {X, Y - 20.f, 26.f, 26.f});
-			C.TextFit(X + 40.f, Y, W - 84.f, R.Label, BSMenuDraw::Body(19.f, R.Count > 0 ? BSMenuTint::Soft : BSMenuTint::Dim.WithA(0.7f)));
-			C.Text(X + W, Y, BSMenuFormat::GroupDigits(R.Count), BSMenuDraw::Number(20.f, R.Count > 0 ? BSMenuTint::Ink : BSMenuTint::Dim.WithA(0.7f)).Aligned(EBSMenuAlign::Right));
+			C.TextFit(X + 40.f, Y, W - 84.f, R.Label, BSMenuDraw::Body(19.f));
+			C.Text(X + W, Y, BSMenuFormat::GroupDigits(R.Count), BSMenuDraw::Number(20.f).Aligned(EBSMenuAlign::Right));
+			Y += 32.f;
+		}
+		if (!bPurse)
+		{
+			C.Text(X, Y, FString(TEXT("Aucune")), BSMenuDraw::Body(19.f, BSMenuTint::Dim));
 			Y += 32.f;
 		}
 		// Transformations gagnées d'abord : ce que le joueur a construit ; la section n'existe pas avant la première
@@ -202,8 +210,8 @@ namespace BSRunHudSheetDetail
 		{
 			const FBSRunHudStatPart& P = R.Parts[I];
 			const FBSMenuTextStyle S = BSMenuDraw::Body(18.f, P.bGood ? PartColor(P) : Worse);
-			// Colonne étroite : la même abréviation sur toutes les lignes
-			const FString Name = W < 320.f && P.Name == FString(TEXT("Rendements")) ? FString(TEXT("Rend.")) : P.Name;
+			// « Rendements décroissants » ne tient nulle part en entier : le même mot court sur toutes les lignes
+			const FString Name = P.Name.StartsWith(TEXT("Rendements")) ? FString(TEXT("Cumul")) : P.Name;
 			const FString Word = Name + FString(TEXT(" ")) + P.Text;
 			const FString Rest = FString(TEXT("+")) + FString::FromInt(R.Parts.Num() - I) + FString(R.Parts.Num() - I > 1 ? TEXT(" autres") : TEXT(" autre"));
 			const float Reserve = I + 1 < R.Parts.Num() ? C.TextWidth(Rest, S) + 16.f : 0.f;

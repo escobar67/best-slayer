@@ -212,7 +212,7 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 	const float K = Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(Time, 0.f, 0.18f);
 	// Le jeu reste visible : voile plus dense sous les textes, plus léger entre les deux colonnes
 	C.Gradient({0.f, 0.f, W, IBSMenuCanvas::Height}, true,
-		{{0.f, InkGround.WithA(0.93f * K)}, {0.26f, InkGround.WithA(0.84f * K)}, {0.34f, InkGround.WithA(0.66f * K)}, {0.42f, InkGround.WithA(0.86f * K)}, {1.f, InkGround.WithA(0.86f * K)}});
+		{{0.f, InkGround.WithA(0.93f * K)}, {0.26f, InkGround.WithA(0.84f * K)}, {0.34f, InkGround.WithA(0.78f * K)}, {0.42f, InkGround.WithA(0.86f * K)}, {1.f, InkGround.WithA(0.86f * K)}});
 	const FBSMenuHero* H = Catalog.Hero(Run.Hero);
 	{
 		const FBSMenuLayer Layer(C, K, -18.f * (1.f - K));

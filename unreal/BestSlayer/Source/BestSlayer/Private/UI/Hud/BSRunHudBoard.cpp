@@ -262,9 +262,11 @@ void FBSRunHudBoard::PaintProgress(IBSMenuCanvas& C) const
 	{
 		// À côté de ce qu'il change : l'XP et les ressources, jamais dans la pile des objets
 		const FBSMenuLayer L(C, InOut(OverflowAge, 0.15f, Tuning.OverflowS, 0.4f));
-		FBSMenuTextStyle Say = BSMenuDraw::Strong(19.f, BSMenuTint::Steel);
+		FBSMenuTextStyle Say = BSMenuDraw::Strong(19.f, BSMenuTint::Ink);
 		Say.Shadow = 2.f;
-		C.Text(At + 10.f, Base, FString(TEXT("Ressource au maximum : +")) + FString::FromInt(OverflowXp) + FString(TEXT(" XP")), Say);
+		const FString Line = FString(TEXT("Ressource au maximum : +")) + FString::FromInt(OverflowXp) + FString(TEXT(" XP"));
+		C.Box({At, Base - 23.f, C.TextWidth(Line, Say) + 20.f, 33.f}, Ink.WithA(0.82f)); // lisible aussi sur un sol clair
+		C.Text(At + 10.f, Base, Line, Say);
 	}
 }
 
@@ -440,10 +442,11 @@ void FBSRunHudBoard::PaintFoes(IBSMenuCanvas& C, float Alpha) const
 				if (T.Key == F.Key) { Mine = &T; }
 			}
 			const float K = FMath::Clamp(F.Near, 0.45f, 1.f);
-			const float W = (F.bElite ? 132.f : 76.f) * (F.bElite ? FMath::Max(K, 0.7f) : FMath::Max(K, 0.79f));
+			const float W = F.bElite ? 132.f * FMath::Max(K, 0.7f) : FMath::Max(96.f * K, 80.f);
 			const float H = F.bElite ? 9.f : FMath::Max(8.f * K, 7.f);
 			const FBSMenuRect R{F.X - W * 0.5f, F.Y - H, W, H};
-			C.Box(R.Grow(2.f), Ink.WithA(0.88f));
+			C.Box(R.Grow(4.f), Ink.WithA(0.55f)); // détachée d'un décor orangé ou d'un sol clair
+			C.Box(R.Grow(2.f), Ink.WithA(0.92f));
 			if (!F.bElite) { C.Frame(R.Grow(2.f), 1.f, BoardWhite.WithA(0.24f)); } // la part perdue se voit aussi dans le noir
 			if (Mine && Mine->Shown > F.Health + 0.002f) { C.Box({R.X, R.Y, R.W * FMath::Clamp(Mine->Shown, 0.f, 1.f), R.H}, BoardWhite); }
 			const FBSMenuColor Fill = F.bElite ? F.Tint : BSMenuTint::Red;

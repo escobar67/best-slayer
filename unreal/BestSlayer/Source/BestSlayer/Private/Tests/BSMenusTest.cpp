@@ -11,6 +11,7 @@
 #include "UI/Menus/BSMenuHome.h"
 #include "UI/Menus/BSMenuHub.h"
 #include "UI/Menus/BSMenuHubLayout.h"
+#include "UI/Menus/BSMenuLoading.h"
 #include "UI/Menus/BSMenuOptions.h"
 #include "UI/Menus/BSMenuPause.h"
 #include "UI/Menus/BSMenuSeed.h"
@@ -40,7 +41,13 @@ namespace BSMenusTestUtil
 			float Px = 0.f;
 		};
 		mutable int32 Calls = 0;
+		struct FPicture
+		{
+			FString Path;
+			FBSMenuRect Rect;
+		};
 		TArray<FLine> Lines;
+		TArray<FPicture> Pictures;
 		TArray<FString> MissingImages;
 
 		virtual float Width() const override { return ScreenW; }
@@ -151,6 +158,7 @@ namespace BSMenusTestUtil
 		}
 		virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override
 		{
+			Pictures.Add(FPicture{Path, R});
 			if (ImageSize(Path).X <= 0.f)
 			{
 				MissingImages.Add(Path);
@@ -589,6 +597,32 @@ BS_TEST(FBSMenusHeroesTest, "BestSlayer.Menus.Roster")
 		BS_TRUE("fiche du héros entière", PaintFlaws(Home, Names[I]).IsEmpty());
 		Home.Input(EBSMenuInput::Down);
 	}
+	// 4:3, 16:10 : le portrait tient entre la liste et la fiche, sans passer sous un texte ni un bord de carte
+	for (const float W : {1440.f, 1600.f, 1728.f, 1920.f})
+	{
+		FBSMenuHome Narrow(Full(), Profile(), EBSMenuHomePhase::Hero);
+		Narrow.Resize(W);
+		for (int32 I = 0; I < Full().Heroes.Num(); ++I)
+		{
+			Wait(Narrow, 1.f);
+			FRecorder R(W);
+			Narrow.Paint(R);
+			if (W < 1500.f) { R.Save(I == 0 ? "roster_4_3_1" : (I == 1 ? "roster_4_3_2" : (I == 2 ? "roster_4_3_3" : "roster_4_3_4"))); }
+			if (W > 1700.f && W < 1800.f && I == 0) { R.Save("roster_16_10"); }
+			BS_TRUE("fiche entière en écran étroit", Flaws(R).IsEmpty());
+			float List = 0.f;
+			for (const FBSMenuItem& It : Narrow.GetPage().Items)
+			{
+				if (It.Id.StartsWith(TEXT("hero:"))) { List = FMath::Max(List, It.Rect.Right()); }
+			}
+			const FRecorder::FPicture& P = R.Pictures[0];
+			const float Feather = 0.09f * P.Rect.W;
+			BS_TRUE("portrait à droite de la liste", P.Rect.X + Feather >= List - 0.5f);
+			BS_TRUE("portrait à gauche des textes de la fiche", P.Rect.Right() - Feather <= Narrow.GetPage().Find(TEXT("choose"))->Rect.X + 0.5f);
+			BS_TRUE("portrait encore grand", P.Rect.H > 700.f);
+			Narrow.Input(EBSMenuInput::Down);
+		}
+	}
 	Home.Input(EBSMenuInput::Back);
 	BS_TRUE("ouvert depuis le hub : Retour ferme", Home.HasEvent(TEXT("close")));
 	// Un héros verrouillé se regarde mais ne se choisit pas
@@ -601,6 +635,108 @@ BS_TEST(FBSMenusHeroesTest, "BestSlayer.Menus.Roster")
 	Locked.Input(EBSMenuInput::Accept);
 	BS_TRUE("choix refusé", Locked.GetPhase() == EBSMenuHomePhase::Hero);
 	BS_TRUE("son de refus", Locked.Sounds.Contains(EBSMenuSound::Refuse));
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusPassageTest, "BestSlayer.Menus.Passage")
+{
+	using namespace BSMenusTestUtil;
+	FBSMenuLoadTuning Tuning;
+	Tuning.Load(LoadFiles().Hud);
+	BS_NEAR("durée lue dans hud.json", Tuning.FadeOutS, 0.45f, 0.001f);
+	const double Image = 1.0 / 60.0;
+	// Une image du jeu à la fois : jamais de saut du voile, hors blocage du chargement
+	const auto Play = [&](FBSMenuPassage& P, double& Now, double BlockS, float& OutJump, bool& bCard, double& OutTotal)
+	{
+		OutJump = 0.f;
+		bCard = false;
+		const double From = Now;
+		float Last = 0.f;
+		for (int32 I = 0; I < 3000 && P.IsActive(); ++I)
+		{
+			if (P.Tick(Now))
+			{
+				// Le jeu se bloque : un autre fil continue de dessiner avec les mêmes fonctions
+				const double End = Now + BlockS;
+				for (; Now < End; Now += Image) { OutJump = FMath::Max(OutJump, FMath::Abs(P.Veil(Now) - Last)); bCard |= P.CardAlpha(Now) > 0.5f; }
+				P.Arrive(Now);
+			}
+			OutJump = FMath::Max(OutJump, FMath::Abs(P.Veil(Now) - Last));
+			Last = P.Veil(Now);
+			bCard |= P.CardAlpha(Now) > 0.5f;
+			Now += Image;
+		}
+		OutTotal = Now - From;
+	};
+	double Now = 1000.0;
+	float Jump = 0.f;
+	bool bCard = false;
+	double Total = 0.0;
+	FBSMenuPassage Short;
+	Short.Tuning = Tuning;
+	Short.Start(FBSMenuLoadCard(), Now);
+	Play(Short, Now, 0.6, Jump, bCard, Total);
+	BS_TRUE("chargement court : un simple fondu", !Short.IsActive() && !bCard && Jump < 0.2f);
+	BS_TRUE("sans attente ajoutée", Total < 0.6 + 0.2 + 0.45 + 0.2);
+	FBSMenuPassage Long;
+	Long.Tuning = Tuning;
+	Long.Start(FBSMenuLoadCard(), Now);
+	Play(Long, Now, 1.4, Jump, bCard, Total);
+	BS_TRUE("plus d'une seconde : écran de chargement, lisible", !Long.IsActive() && bCard && Jump < 0.2f && Total >= 0.2 + 1.0 + 1.6);
+	// Une demande pendant le départ est ignorée ; une carte qui ne s'ouvre pas rend la main
+	FBSMenuPassage Lost;
+	Lost.Tuning = Tuning;
+	Lost.Start(FBSMenuLoadCard(), Now);
+	int32 Opened = 0;
+	for (int32 I = 0; I < 900; ++I)
+	{
+		if (I == 5) { Lost.Start(FBSMenuLoadCard(), Now); }
+		Opened += Lost.Tick(Now) ? 1 : 0;
+		Now += Image;
+	}
+	BS_EQ("ouverte une seule fois", Opened, 1);
+	BS_FALSE("jamais bloqué dans le noir", Lost.IsActive());
+
+	TArray<int32> Quick;
+	for (int32 Roll = 0; Roll < Tuning.TipCount; ++Roll)
+	{
+		const int32 No = BSMenuLoading::QuickTip(Full().Texts, Tuning.TipCount, Roll);
+#if defined(BS_CLOUD_TESTS)
+		std::printf("  astuce %d : %d signes\n", No, Full().Texts.Get(FString(TEXT("loading.tip.")) + FString::FromInt(No)).Len());
+#endif
+		if (!Quick.Contains(No)) { Quick.Add(No); }
+	}
+	BS_TRUE("plusieurs astuces courtes", Quick.Num() >= 2);
+
+	FBSMenuLaunch Launch;
+	Launch.Map = Full().DefaultMap;
+	Launch.Mode = Full().DefaultMode;
+	Launch.Difficulty = Full().DefaultDifficulty;
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		FBSMenuPassage P;
+		P.Tuning = Tuning;
+		FBSMenuLoadCard Card = BSMenuLoading::ForLaunch(Full(), Launch, TEXT("severe"));
+		Card.bShowNow = true;
+		for (int32 First = 1; First <= Tuning.TipCount; ++First)
+		{
+			P = FBSMenuPassage();
+			P.Tuning = Tuning;
+			Card.FirstTip = First;
+			P.Start(Card, 0.0);
+			P.Tick(1.0);
+			P.Tick(1.1);
+			FRecorder R(W);
+			P.Paint(R, Full().Texts, 1.2);
+			if (First == 3) { R.Save(W < 1500.f ? "chargement_4_3" : (W > 2000.f ? "chargement_21_9" : "chargement")); }
+			const FString Flaw = Flaws(R);
+#if defined(BS_CLOUD_TESTS)
+			if (!Flaw.IsEmpty()) { std::printf("  chargement %d : %s\n", First, *Flaw); }
+#endif
+			BS_TRUE("écran de chargement lisible", Flaw.IsEmpty() && R.HasText(Card.Title));
+			for (const FRecorder::FLine& L : R.Lines) { BS_TRUE("rien sous le bas de l'écran", L.Y < 1060.f); }
+		}
+	}
 	BS_PASS;
 }
 

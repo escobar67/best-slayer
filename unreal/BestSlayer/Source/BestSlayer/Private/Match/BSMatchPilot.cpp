@@ -255,8 +255,10 @@ void ABSMatchPilot::See(FBSPilotView& Out, const ABSMatchDirector& D, const UBSM
 		Foe.bWinding = It->IsWindingUp();
 		Out.Foes.Add(Foe);
 	}
-	if (const ABSBossBase* Boss = D.GetBoss(); Boss && !Boss->IsDead())
+	for (const TWeakObjectPtr<ABSBossBase>& Up : D.GetBosses())
 	{
+		const ABSBossBase* Boss = Up.Get();
+		if (!Boss || Boss->IsDead()) { continue; }
 		FBSPilotFoe Foe;
 		Foe.Id = static_cast<int32>(Boss->GetUniqueID());
 		Foe.At = MatchPilotFlat(Boss->GetActorLocation());

@@ -2,6 +2,7 @@
 
 #include "BSMenuSlateCanvas.h"
 #include "BestSlayer.h"
+#include "CoreGlobals.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/Texture2D.h"
 #include "ImageCore.h"
@@ -9,6 +10,7 @@
 #include "InputCoreTypes.h"
 #include "Misc/Paths.h"
 #include "UI/Menus/BSMenuHub.h"
+#include "UI/Menus/BSMenuTransit.h"
 
 namespace BSMenuWidgetDetail
 {
@@ -88,6 +90,10 @@ const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
 	{
 		return Known->Get();
 	}
+	if (!IsInGameThread())
+	{
+		return nullptr; // écran de chargement : ses images ont été lues avant
+	}
 	const FString Full = BSMenuTexturesDetail::FileOf(Path);
 	return Keep(Path, !Path.IsEmpty() && FPaths::FileExists(Full) ? FImageUtils::ImportFileAsTexture2D(Full) : nullptr, Full);
 }
@@ -98,6 +104,10 @@ const FSlateBrush* UBSMenuTextures::FindSmall(const FString& Path)
 	if (const TSharedPtr<FSlateBrush>* Known = Brushes.Find(Name))
 	{
 		return Known->Get();
+	}
+	if (!IsInGameThread())
+	{
+		return Find(Path); // écran de chargement : l'image entière est déjà là, la réduite peut-être pas
 	}
 	const FString Full = BSMenuTexturesDetail::FileOf(Path);
 	FImage Big;
@@ -148,6 +158,10 @@ void UBSMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		return;
 	}
 	Screen->Resize(BaseWidth);
+	if (UBSMenuTransit::IsHiding(GetWorld()))
+	{
+		return; // l'entrée de l'écran se joue une fois le voile levé
+	}
 	TickStick(Dt);
 	Screen->Tick(Dt);
 }
@@ -173,6 +187,10 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 	if (!Screen.IsValid())
 	{
 		return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+	}
+	if (UBSMenuTransit::IsHiding(GetWorld()) || UBSMenuTransit::IsLeaving(GetWorld()))
+	{
+		return FReply::Handled(); // un écran que le voile cache ne répond pas à l'aveugle
 	}
 	const FKey Key = InKeyEvent.GetKey();
 	Screen->Env.bPad = Key.IsGamepadKey();

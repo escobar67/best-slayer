@@ -23,6 +23,22 @@ namespace BSMenuSlateDetail
 	{
 		return Geo.ToPaintGeometry(Size, FSlateLayoutTransform(1.f, P));
 	}
+
+	/** Les quatre polices des menus, lues une fois : ensuite, seulement copiées (l'écran de chargement a son propre fil). */
+	const FSlateFontInfo& Face(EBSMenuFont Font)
+	{
+		static const FSlateFontInfo Body = BSHudPaint::GameFont(TEXT("SourceSans3-Body.ttf"), 24.f);
+		static const FSlateFontInfo Title = BSHudPaint::GameFont(TEXT("Cormorant-SemiBold.ttf"), 24.f);
+		static const FSlateFontInfo Label = BSHudPaint::GameFont(TEXT("SourceSans3-SemiBold.ttf"), 24.f);
+		static const FSlateFontInfo Number = BSHudPaint::GameFont(TEXT("SourceSans3-Bold.ttf"), 24.f);
+		switch (Font)
+		{
+		case EBSMenuFont::Title: return Title;
+		case EBSMenuFont::Label: return Label;
+		case EBSMenuFont::Number: return Number;
+		default: return Body;
+		}
+	}
 }
 
 FBSMenuSlateCanvas::FBSMenuSlateCanvas(FSlateWindowElementList& InOut, int32 InLayer, const FGeometry& InGeo, UBSMenuTextures* InTextures)
@@ -42,17 +58,14 @@ void FBSMenuSlateCanvas::Enter(const FString& Kind)
 	}
 }
 
+void FBSMenuSlateCanvas::WarmFonts()
+{
+	BSMenuSlateDetail::Face(EBSMenuFont::Body);
+}
+
 FSlateFontInfo FBSMenuSlateCanvas::FontFor(const FBSMenuTextStyle& Style, float Px)
 {
-	const TCHAR* File = TEXT("SourceSans3-Body.ttf");
-	switch (Style.Font)
-	{
-	case EBSMenuFont::Title: File = TEXT("Cormorant-SemiBold.ttf"); break;
-	case EBSMenuFont::Label: File = TEXT("SourceSans3-SemiBold.ttf"); break;
-	case EBSMenuFont::Number: File = TEXT("SourceSans3-Bold.ttf"); break;
-	default: break;
-	}
-	FSlateFontInfo Font = BSHudPaint::Sized(BSHudPaint::GameFont(File, Px), Px);
+	FSlateFontInfo Font = BSHudPaint::Sized(BSMenuSlateDetail::Face(Style.Font), Px);
 	Font.LetterSpacing = FMath::RoundToInt(Style.Tracking);
 	return Font;
 }
