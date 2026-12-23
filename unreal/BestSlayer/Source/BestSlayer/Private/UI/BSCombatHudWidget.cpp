@@ -3,6 +3,7 @@
 #include "BSHudPaint.h"
 #include "Bosses/BSBossBase.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "EngineUtils.h"
 #include "Engine/Texture2D.h"
 #include "Framework/Application/SlateApplication.h"
@@ -675,9 +676,15 @@ int32 UBSCombatHudWidget::PaintDash(const FGeometry& Geo, FSlateWindowElementLis
 		TextCentered(Out, Layer + 5, Geo, Pos.X + Px * 0.5f, Pos.Y + (Px - Tall) * 0.5f,
 			FText::AsNumber(FMath::CeilToInt(DashSecondsLeft)), SecFont, WithAlpha(Palette::Ivory, A), 2.f);
 	}
-	TextCentered(Out, Layer + 5, Geo, Pos.X + Px * 0.5f, Pos.Y + Px + 4.f * S, bGamepadLast ? DashPadLabel : DashKeyLabel,
+	TextCentered(Out, Layer + 5, Geo, Pos.X + Px * 0.5f, Pos.Y + Px + 4.f * S, DashLabel(),
 		Readable(BodyFont, 18.f, S, Base), WithAlpha(Palette::Ivory, 0.9f * A), 1.f);
 	return Layer + 7;
+}
+
+FText UBSCombatHudWidget::DashLabel() const
+{
+	const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get();
+	return Mine != nullptr ? FText::FromString(Mine->KeyLabel(TEXT("dash"), bGamepadLast)) : (bGamepadLast ? DashPadLabel : DashKeyLabel);
 }
 
 int32 UBSCombatHudWidget::PaintWaveLine(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A) const

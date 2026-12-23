@@ -138,6 +138,8 @@ struct FBSRunHudTuning
 	float Left = 58.f;
 	float BarW = 415.f;
 	float BarTop = 960.f;
+	/** Bas droite : place des capacités depuis le bord ; la rangée d'objets s'arrête avant. */
+	float SlotsW = 392.f;
 	/** Objets portés : secondes à l'écran après un gain ou le dernier ennemi, puis en combat ils s'effacent. */
 	float ItemsHoldS = 4.f;
 	float ItemsFadeS = 0.35f;

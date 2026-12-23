@@ -362,6 +362,7 @@ void UBSHeroCombatComponent::BroadcastCombatEvent(const FBSCombatEventData& Even
 		|| Event.Type == EBSCombatEvent::RisingSlash)
 	{
 		bSnapFacing = true; // le corps se tourne d'un coup vers le coup qui part
+		SnapDir = Combat.Facing();
 	}
 }
 
@@ -401,6 +402,7 @@ void UBSHeroCombatComponent::FlushKit()
 		if (Event.Type == EBSFantassinEvent::BladeThrow || Event.Type == EBSFantassinEvent::SpinThrow)
 		{
 			bSnapFacing = true;
+			SnapDir = Combat.Facing();
 		}
 		OnFantassinEvent.Broadcast(Event);
 	}
@@ -922,7 +924,7 @@ void UBSHeroCombatComponent::UpdateFacing(float DeltaTime)
 	{
 		return;
 	}
-	const float TargetYaw = BSHitGeometry::YawFromDir(Combat.Facing());
+	const float TargetYaw = BSHitGeometry::YawFromDir(bSnapFacing ? SnapDir : Combat.Facing());
 	FRotator Rot = Owner->GetActorRotation();
 	if (bSnapFacing)
 	{

@@ -162,6 +162,71 @@ namespace BSArrivalFx
 			Arrival.N(TEXT("flash_range_m"), 14.f) * 100.f, Arrival.N(TEXT("flash_fade_s"), 0.6f));
 	}
 
+	// --- Sortie de terre --------------------------------------------------------------------------------------------
+
+	/** Dalle qui se soulève, tient, puis retombe. */
+	void HeavedSlab(FBSVfxSim& Sim, const FVector& At, const FVector& Out, float SizeCm, float HoldS, const FLinearColor& Stone)
+	{
+		FBSVfxSpike P;
+		P.Base = At;
+		P.Dir = (Out * 0.85 + UpAxis).GetSafeNormal();
+		P.HeightCm = SizeCm;
+		P.WidthCm = SizeCm * 0.95f;
+		P.Rise = 0.07f;
+		P.Hold = HoldS;
+		P.Fall = 0.5f;
+		P.bSolid = true;
+		P.Color = Stone;
+		Sim.Add(P);
+	}
+
+	void GroundPulse(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& Ground, int32 Index, float K)
+	{
+		const FLinearColor Dust = Arrival.Color(TEXT("dust_color"));
+		const FLinearColor Stone = Arrival.Color(TEXT("debris_color"));
+		const FBSVfxSignature& Look = Cfg.SignatureOf(TEXT("contremaitre"));
+		const float Reach = Arrival.N(TEXT("ring_m"), 2.8f) * 100.f * (0.6f + 0.4f * K);
+		Sim.FloorZ = static_cast<float>(Ground.Z);
+		for (int32 J = 0; J < 4; ++J)
+		{
+			const float A = static_cast<float>(Index * 4 + J) * Golden;
+			const FVector D(FMath::Cos(A), FMath::Sin(A), 0.0);
+			const FVector At = Ground + D * static_cast<double>(Reach * (0.55f + 0.45f * BSVfxMath::Hash(Index * 4 + J, 21)));
+			HeavedSlab(Sim, At, D, FMath::Lerp(22.f, 80.f, K) * (0.7f + 0.6f * BSVfxMath::Hash(Index * 4 + J, 22)), 0.35f, Stone);
+			Sim.Burst(Cfg.Bursts.Smoke, Make(Arrival.N(TEXT("pulse_dust"), 3.f) * (0.4f + 0.6f * K), 0.8f, 1.f + 0.6f * K, 1.2f, 60.f), At + UpAxis * 12.0, UpAxis + D * 0.4, Dust);
+			Sim.Burst(Cfg.Bursts.Debris, Make(Arrival.N(TEXT("pulse_debris"), 6.f) * 0.5f * (0.4f + 0.6f * K), 0.7f + 0.5f * K, 1.2f, 1.f, 40.f), At + UpAxis * 12.0, UpAxis, Stone);
+		}
+		Sim.Burst(Cfg.Bursts.Embers, Make(Arrival.N(TEXT("pulse_embers"), 8.f) * K, 1.2f, 1.f, 1.2f, 180.f), Ground + UpAxis * 20.0, UpAxis, Look.Ember);
+		Flash(Sim, Ground + UpAxis * 60.0, Look.Light, Arrival.N(TEXT("light_energy"), 2.5f) * K, Arrival.N(TEXT("light_range_m"), 9.f) * 100.f, 0.35f);
+	}
+
+	void GroundBreak(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& Ground)
+	{
+		const FLinearColor Dust = Arrival.Color(TEXT("dust_color"));
+		const FLinearColor Stone = Arrival.Color(TEXT("debris_color"));
+		const FBSVfxSignature& Look = Cfg.SignatureOf(TEXT("contremaitre"));
+		BSVfxRecipes::BossDisc(Sim, Cfg, Look, Ground, 480.f, true);
+		const float Reach = Arrival.N(TEXT("shock_radius_m"), 11.f);
+		for (int32 J = 0; J < 9; ++J)
+		{
+			const float A = (static_cast<float>(J) + 0.7f * BSVfxMath::Hash(J, 23)) * TwoPi / 9.f;
+			const FVector D(FMath::Cos(A), FMath::Sin(A), 0.0);
+			HeavedSlab(Sim, Ground + D * (230.0 + 130.0 * static_cast<double>(BSVfxMath::Hash(J, 24))), D, FMath::Lerp(70.f, 150.f, BSVfxMath::Hash(J, 25)), 1.1f, Stone);
+			Sim.Burst(Cfg.Bursts.Debris, Make(Arrival.N(TEXT("reveal_debris"), 14.f) * 0.5f, 1.9f, 2.f, 1.4f, 90.f), Ground + D * 200.0 + UpAxis * 25.0, UpAxis + D * 0.6, Stone);
+			// L'air chassé court au ras du sol, par bouffées de plus en plus loin : jamais un anneau
+			for (int32 Step = 1; Step <= 2; ++Step)
+			{
+				const float Share = (static_cast<float>(Step) + 0.5f * BSVfxMath::Hash(J * 3 + Step, 26)) / 2.6f;
+				FBSVfxEmit Far = Make(2.f, 1.8f, 1.6f, 1.1f, 110.f, 0.7f * (1.25f - Share));
+				Far.DelayS = Arrival.N(TEXT("shock_life_s"), 0.75f) * Share * 0.6f;
+				Sim.Burst(Cfg.Bursts.Smoke, Far, Ground + D * static_cast<double>(Reach * Share * 100.f) + UpAxis * 15.0, D + UpAxis * 0.1, Dust);
+			}
+		}
+		Sim.Burst(Spread(Cfg.Bursts.Smoke, 30.f), Make(Arrival.N(TEXT("reveal_dust"), 8.f), 3.6f, 2.2f, 1.7f, 220.f, 0.6f), Ground + UpAxis * 40.0, UpAxis, Dust);
+		Sim.Burst(Spread(Cfg.Bursts.Embers, 60.f), Make(Arrival.N(TEXT("reveal_embers"), 20.f), 2.4f, 1.3f, 1.6f, 200.f), Ground + UpAxis * 60.0, UpAxis, Look.Ember);
+		Flash(Sim, Ground + UpAxis * 200.0, Look.Light, Arrival.N(TEXT("light_flash"), 9.f), Arrival.N(TEXT("light_range_m"), 9.f) * 150.f, Arrival.N(TEXT("light_fade_s"), 0.8f));
+	}
+
 	// --- Très grande Faille -----------------------------------------------------------------------------------------
 
 	void RiftTremor(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& Foot, const FVector& Side, float K)

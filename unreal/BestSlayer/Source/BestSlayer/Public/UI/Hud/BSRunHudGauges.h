@@ -42,7 +42,7 @@ struct FBSRunHudSlot
 	float Seconds = -1.f;
 	/** Éclat quand la capacité redevient prête (1 → 0). */
 	float Flash = 0.f;
-	/** Second appui possible : ce qu'il fait, temps qui reste et sa part. Vide : aucun. */
+	/** Second appui possible : ce qu'il fait, temps qui reste et sa part (négative : sans limite de temps). Vide : aucun. */
 	FString Again;
 	float AgainS = 0.f;
 	float AgainShare = 0.f;

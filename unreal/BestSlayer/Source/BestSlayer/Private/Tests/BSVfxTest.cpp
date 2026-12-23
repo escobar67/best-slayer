@@ -146,10 +146,11 @@ namespace BSVfxTestKit
 		case 85: FantassinReturnSpin(S, C, P, Fwd, 280.f); FantassinStormCaught(S, C, P); return true;
 		case 86: FantassinMarkSet(S, C, Zero, P, 3); FantassinCracks(S, C, P, 40.f, 180.f, FVector(-400, 100, 200), 3, 3, 7); return true;
 		case 87: { const FLinearColor Teal(0.2f, 1.f, 0.8f); for (const TCHAR* Kind : {TEXT("slam"), TEXT("rift"), TEXT("echo"), TEXT("rise"), TEXT("embers"), TEXT("fall"), TEXT("dust")}) { HeroStage(S, C, Kind, Zero, Fwd, Teal, true); } return true; }
+		case 88: AstralLine(S, C, Zero, Fwd, 1400.f, 1.5f); return true;
 		default: return false;
 		}
 	}
-	const int32 RecipeCount = 88;
+	const int32 RecipeCount = 89;
 }
 
 BS_TEST(FBSVfxMarksLayerTest, "BestSlayer.Vfx.Fantassin.MarksHaveTheirOwnLayer")
