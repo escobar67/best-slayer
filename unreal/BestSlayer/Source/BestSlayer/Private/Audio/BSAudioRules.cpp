@@ -1,5 +1,7 @@
 #include "Audio/BSAudioRules.h"
 
+#include <cmath>
+
 // --- Tables ---------------------------------------------------------------------------------------------------------
 
 void FBSStringTable::Set(const FString& Key, const FString& Value)
@@ -88,6 +90,18 @@ float FBSFloatTable::Get(const FString& Key, float Fallback) const
 bool FBSFloatTable::Has(const FString& Key) const
 {
 	return Keys.Contains(Key);
+}
+
+const FBSBossPresence* FBSAudioConfig::FindPresence(const FString& BossId) const
+{
+	for (const FBSBossPresence& P : Presence)
+	{
+		if (P.BossId == BossId)
+		{
+			return &P;
+		}
+	}
+	return nullptr;
 }
 
 const FBSSoundEventDef* FBSAudioConfig::FindEvent(const FString& Id) const
@@ -333,4 +347,66 @@ void FBSAudioRules::ResolveCue(const FBSAudioConfig& Cfg, const FBSCueTable& Cue
 	{
 		ResolveTerm(Cfg, Term, Ctx, Out);
 	}
+}
+
+// --- Boss -----------------------------------------------------------------------------------------------------------
+
+bool FBSAudioRules::BossOwnsSounds(const FBSCueTable& Cues, const FString& BossId)
+{
+	return Cues.BossOwnSounds.Contains(BossId);
+}
+
+bool FBSAudioRules::BossAnimSoundHere(const FBSCueTable& Cues, const FString& BossId, const FString& Clip)
+{
+	if (Cues.BossClipsElsewhere.Contains(Clip))
+	{
+		return false;
+	}
+	return !BossOwnsSounds(Cues, BossId) || Cues.BossClipsAlwaysHere.Contains(Clip);
+}
+
+float FBSAudioRules::PresenceLoopDb(const FBSPresenceLoop& Loop, float MoveShare)
+{
+	return Loop.Db + Loop.MovingDb * FMath::Clamp(MoveShare, 0.f, 1.f);
+}
+
+float FBSAudioRules::PresenceLoopPitch(const FBSPresenceLoop& Loop, float Rpm)
+{
+	if (!Loop.bPitchFromRpm)
+	{
+		return 1.f;
+	}
+	const float Ref = FMath::Max(Loop.RpmRef, 1.f);
+	return FMath::Clamp(FMath::Abs(Rpm) / Ref, Loop.PitchMin, Loop.PitchMax);
+}
+
+float FBSAudioRules::PresenceVocalDelay(int32 N, float MinS, float MaxS)
+{
+	const double X = std::sin(static_cast<double>(N) * 91.345 + 7.13) * 43758.5453;
+	const float Frac = static_cast<float>(X - std::floor(X));
+	return MinS + (MaxS - MinS) * Frac;
+}
+
+float FBSAudioRules::EnginePriority(int32 Priority)
+{
+	return static_cast<float>(FMath::Clamp(5 - Priority, 1, 4));
+}
+
+FBSReverbParams FBSReverbParams::From(const FBSArenaReverb& R)
+{
+	FBSReverbParams P;
+	if (!R.bOn)
+	{
+		return P;
+	}
+	const float Room = FMath::Clamp(R.RoomSize, 0.f, 1.f);
+	P.DecayTime = 0.3f + 2.7f * Room;
+	P.DecayHFRatio = FMath::Clamp(1.f - 0.8f * FMath::Clamp(R.Damping, 0.f, 1.f), 0.1f, 2.f);
+	P.Diffusion = FMath::Clamp(R.Spread, 0.f, 1.f);
+	P.Density = FMath::Clamp(0.5f + 0.5f * Room, 0.f, 1.f);
+	// hipass (passe-haut de Godot) n'a pas d'équivalent dans UReverbEffect : GainHF garde sa valeur par défaut.
+	P.ReflectionsDelay = FMath::Clamp(R.PredelayMs / 1000.f, 0.f, 0.3f);
+	P.LateDelay = FMath::Clamp(R.PredelayMs / 1000.f * (1.f + FMath::Clamp(R.PredelayFeedback, 0.f, 1.f)), 0.f, 0.1f);
+	P.Volume = FMath::Clamp(R.Wet / 0.2f, 0.f, 1.f);
+	return P;
 }

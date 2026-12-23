@@ -56,6 +56,31 @@ namespace
 			bOk = false;
 		}
 
+		/** Objet facultatif (coup avancé qu'un héros n'a pas) : pas d'erreur s'il manque. */
+		bool Has(const TCHAR* Key) const
+		{
+			const TSharedPtr<FJsonObject>* Found = nullptr;
+			return Obj.IsValid() && Obj->TryGetObjectField(Key, Found) && Found != nullptr && Found->IsValid();
+		}
+
+		/** Valeur [minimum, maximum] ou nombre seul (`hero_moves.gd > scaled`). */
+		void MinMax(const TCHAR* Key, float& OutMin, float& OutMax)
+		{
+			double V = 0.0;
+			if (Obj.IsValid() && Obj->TryGetNumberField(Key, V))
+			{
+				OutMin = OutMax = static_cast<float>(V);
+				return;
+			}
+			TArray<float> Pair;
+			Array(Key, Pair);
+			if (Pair.Num() >= 2)
+			{
+				OutMin = Pair[0];
+				OutMax = Pair[1];
+			}
+		}
+
 		void Bool(const TCHAR* Key, bool& Out)
 		{
 			bool V = false;
@@ -121,6 +146,15 @@ namespace
 	};
 }
 
+namespace
+{
+	/** La charge du Fantassin est une ruée (strike_ticks), avec le saut et l'estoc armé qui vont avec. */
+	bool HeroHasFantassinCharge(FCombatJsonReader& Combos)
+	{
+		return Combos.Has(TEXT("charge")) && Combos.Has(TEXT("jump_cancel")) && Combos.Has(TEXT("armed_thrust"));
+	}
+}
+
 bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TSharedPtr<FJsonObject>& Controller,
 	const TSharedPtr<FJsonObject>& Feedback, const TSharedPtr<FJsonObject>& Stats,
 	FBSCombatConfig& Out, TArray<FString>& OutErrors)
@@ -166,13 +200,44 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		P.Num(TEXT("stab_damage"), Out.PlungeStabDamage);
 		bOk &= P.bOk;
 
-		FCombatJsonReader Pause = H.Child(TEXT("combos")).Child(TEXT("pause_finisher"));
+		FCombatJsonReader Combos = H.Child(TEXT("combos"));
+		FCombatJsonReader Pause = Combos.Child(TEXT("pause_finisher"));
 		Pause.Int(TEXT("pause_min"), Out.PauseMinTicks);
 		Pause.Int(TEXT("pause_max"), Out.PauseMaxTicks);
 		Pause.Num(TEXT("damage_mult"), Out.PauseDamageMult);
 		Pause.Num(TEXT("knockback"), Out.PauseKnockback);
 		Pause.Num(TEXT("radius_mult"), Out.PauseRadiusMult);
 		bOk &= Pause.bOk;
+
+		// Coups avancés : seul le Fantassin passe par ce simulateur, un autre héros peut ne pas les avoir
+		if (HeroHasFantassinCharge(Combos))
+		{
+			FCombatJsonReader Ch = Combos.Child(TEXT("charge"));
+			Ch.Int(TEXT("hold_ticks"), Out.ChargeHoldTicks);
+			Ch.Int(TEXT("min_ticks"), Out.ChargeMinTicks);
+			Ch.Int(TEXT("full_ticks"), Out.ChargeFullTicks);
+			Ch.Num(TEXT("move_factor"), Out.ChargeMoveFactor);
+			Ch.MinMax(TEXT("damage"), Out.ChargeDamageMin, Out.ChargeDamageMax);
+			Ch.MinMax(TEXT("knockback"), Out.ChargeKnockbackMin, Out.ChargeKnockbackMax);
+			Ch.MinMax(TEXT("strike_ticks"), Out.ChargeStrikeTicksMin, Out.ChargeStrikeTicksMax);
+			Ch.Num(TEXT("strike_speed"), Out.ChargeStrikeSpeed);
+			Ch.Num(TEXT("hit_radius"), Out.ChargeHitRadius);
+			Ch.Int(TEXT("recover_ticks"), Out.ChargeRecoverTicks);
+			bOk &= Ch.bOk;
+			FCombatJsonReader Jc = Combos.Child(TEXT("jump_cancel"));
+			Jc.Num(TEXT("damage"), Out.RisingDamage);
+			Jc.Num(TEXT("knockback"), Out.RisingKnockback);
+			Jc.Num(TEXT("half_angle_deg"), Out.RisingHalfAngleDeg);
+			Jc.Num(TEXT("jump_mult"), Out.RisingJumpMult);
+			Jc.Num(TEXT("finisher_mult"), Out.RisingFinisherMult);
+			Jc.Bool(TEXT("window_only"), Out.bRisingWindowOnly);
+			bOk &= Jc.bOk;
+			FCombatJsonReader Th = Combos.Child(TEXT("armed_thrust"));
+			Th.Num(TEXT("bonus_mult"), Out.ArmedThrustBonusMult);
+			Th.Int(TEXT("invulnerable_ticks"), Out.ArmedThrustInvulnerableTicks);
+			bOk &= Th.bOk;
+		}
+		bOk &= Combos.bOk;
 
 		FCombatJsonReader S = H.Child(TEXT("stats"));
 		S.Num(TEXT("move_speed"), Out.MoveSpeed);

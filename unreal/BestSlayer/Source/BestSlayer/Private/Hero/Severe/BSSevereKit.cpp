@@ -1056,7 +1056,7 @@ void FBSSevereKit::ReleaseCharge()
 
 void FBSSevereKit::ReleaseFan(const FVector& Forward, float Ratio)
 {
-	const int32 Count = FanCount(Config, Stats.GetInt(TEXT("crescent_count_add")));
+	const int32 Count = FanShards();
 	const float Spread = Config.bChargeSpreadStep
 		? FBSKitBolts::FanSpread(Count, Config.ChargeSpreadStepDeg, FBSSevereConstants::FanMaxSpreadDeg)
 		: SevereScaled(Config.ChargeSpreadDeg, Ratio);

@@ -99,6 +99,16 @@ def gltf_pipelines(model=None):
             "bake_meshes", not (model and model.get("kind") == "static"))
     except Exception as error:  # noqa: BLE001 — propriété renommée : le contrôle « pieces » le verra
         unreal.log_warning("Best Slayer : combine_static_meshes / bake_meshes non réglés ({})".format(error))
+    # Normales du GLB gardées (celles que le jeu Godot affiche) : les maillages Tripo portent les normales lissées du
+    # modèle d'origine, bien plus fines que la géométrie réduite ; recalculées, Tireur et Tank paraissent taillés à
+    # facettes (contrôle AAA R21). Tangentes recalculées (MikkTSpace) : les GLB n'en portent pas.
+    try:
+        common = assets.get_editor_property("common_meshes_properties")
+        common.set_editor_property("recompute_normals", False)
+        common.set_editor_property("recompute_tangents", True)
+        common.set_editor_property("use_mikk_t_space", True)
+    except Exception as error:  # noqa: BLE001 — propriété renommée : le journal le dit, l'import continue
+        unreal.log_warning("Best Slayer : réglage des normales non posé ({})".format(error))
     pipelines = []
     for path in ("/Interchange/Pipelines/DefaultGLTFAssetsPipeline.DefaultGLTFAssetsPipeline",
                  "/Interchange/Pipelines/DefaultGLTFPipeline.DefaultGLTFPipeline"):

@@ -195,6 +195,8 @@ namespace
 
 	/** Boîtes ajoutées par la planche en cours (morceaux, corps d'un boss). */
 	std::function<void()> Props;
+	/** Lévitation du mannequin (cm). */
+	float BodyLift = 0.f;
 
 	void Render(const FBSVfxSim& S, const char* Path, const std::function<void(FBSVfxMesh&, FBSVfxMesh&)>& Draw)
 	{
@@ -230,9 +232,9 @@ namespace
 		}
 		// Mannequin de 1,80 m à l'origine : l'échelle du héros
 		const FLinearColor Body(0.12f, 0.14f, 0.17f);
-		Box(FVector(0, 0, 0), 14, 22, 0, 90, Body);
-		Box(FVector(0, 0, 0), 16, 28, 90, 150, Body);
-		Box(FVector(0, 0, 0), 12, 12, 152, 180, Body);
+		Box(FVector(0, 0, 0), 14, 22, BodyLift, BodyLift + 90, Body);
+		Box(FVector(0, 0, 0), 16, 28, BodyLift + 90, BodyLift + 150, Body);
+		Box(FVector(0, 0, 0), 12, 12, BodyLift + 152, BodyLift + 180, Body);
 		if (Props) { Props(); }
 		FBSVfxMesh G, D, So;
 		S.Build(Cam, G, D, So);
@@ -336,6 +338,33 @@ int main(int Argc, char** Argv)
 	for (const auto& P : PartAt) { PartMid.Add(BuildAt + FVector(P[0], P[1], P[2])); }
 	FBSBossArrival Assembly;
 	Assembly.Setup(BuildCfg, 10.8f, BuildPlace, false);
+	// Sévère en lévitation (22 cm), croissants d'obsidienne au repos, ennemi visé à 6 m, caméra de hero_controller.json (3,9 m, épaule 1,1 m, -10°, 70°)
+	const auto ChargeBegin = [](int Crescents)
+	{
+		BodyLift = 22.f;
+		Props = [Crescents] {
+			for (int I = 0; I < Crescents; ++I)
+			{
+				const float A = TimeS * 2.6f + I * 0.62f;
+				Box(FVector(std::cos(A) * 85, std::sin(A) * 95, 167 + 22 * std::sin(A)), 4.f, 4.f, -28.f, 28.f, FLinearColor(.045f, .035f, .055f));
+			}
+			Box(FVector(600, 110, 0), 20.f, 28.f, 0.f, 150.f, FLinearColor(.16f, .05f, .05f));
+			Box(FVector(600, 110, 0), 12.f, 12.f, 152.f, 180.f, FLinearColor(.16f, .05f, .05f));
+		};
+	};
+	const auto ChargeStep = [&](FBSVfxSim& S, float T, int Shards)
+	{
+		const FVector Aim(.9848, 0, -.1736);
+		Cam = FVector(0, 110, 160) - Aim * 390.0;
+		Look(Cam + Aim * 100.0);
+		Focal = (H * 0.5f) / std::tan(70.f * 0.5f * 3.14159f / 180.f);
+		const int Tick = static_cast<int>(T * 60.f + .5f);
+		const float Ratio = Tick < 18 ? -1.f : std::min((Tick - 18) / 42.f, 1.f);
+		const FVector Hand = SevereChargeHand(C, FVector(0, 0, BodyLift), F);
+		if (Tick % 10 == 1) { SevereChargeBeat(S, C, Hand, Ratio); }
+		if (Tick == 18 || Tick == 60) { SevereChargeMark(S, C, Hand, Tick == 60); }
+		SevereChargeHold(S, C, Hand, F, Ratio, Shards, T, Tick / 60.f - 1.f);
+	};
 	const std::vector<Shot> Shots = {
 		{"boss_disc", {.03f, .12f, .3f, .7f}, [&](FBSVfxSim& S) { BossDisc(S, C, L, Boss, 350.f, true); }, {}},
 		{"boss_sector", {.03f, .12f, .3f, .6f}, [&](FBSVfxSim& S) { BossSector(S, C, L, Boss, FVector(-1, 0, 0), 450.f, 100.f); }, {}},
@@ -379,6 +408,28 @@ int main(int Argc, char** Argv)
 		{"fantassin_dash", {.05f, .12f, .25f, .45f}, [&](FBSVfxSim& S) { FantassinDash(S, C, Z0, FVector(.4, 1, 0), 400.f); }, {}},
 		{"fantassin_thrust", {.04f, .1f, .2f, .3f}, [&](FBSVfxSim& S) { FantassinThrust(S, C, Z0, F, 400.f); }, {}},
 		{"fantassin_finisher", {.03f, .1f, .25f, .5f}, [&](FBSVfxSim& S) { FantassinFinisher(S, C, Z0, F, 320.f); }, {}},
+		{"fantassin_charge", {.1f, .5f, .85f, .95f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
+			if (std::fmod(T, .13f) < 1 / 60.f) { FantassinCharge(S, C, Z0, F, std::min(T / .8f, 1.f), T > .8f && T < .92f); } }},
+		{"fantassin_estoc_charge", {.04f, .1f, .2f, .3f}, [&](FBSVfxSim& S) { FantassinThrust(S, C, Z0, F, 550.f, 1.f); }, {}},
+		{"fantassin_montante", {.04f, .1f, .18f, .3f}, [&](FBSVfxSim& S) { FantassinRising(S, C, Z0, F, 280.f, false); }, {}},
+		{"fantassin_lame", {.05f, .25f, .5f, .7f}, [&](FBSVfxSim& S) { FantassinBladeThrow(S, C, FVector(0, 0, 110), F, false); }, [&](FBSVfxSim& S, float T) {
+			const FVector At(T < .45f ? 80 + T * 1500 : 755 - (T - .45f) * 2600, 0, 115);
+			if (T >= .45f && T < .467f) { FantassinBladeTurn(S, C, At, F); }
+			if (T < .68f) { FantassinBladeCross(S, C, At, FantassinBladeAxis(C, F), FantassinBladeSpin(1, T), 1.f, 1.f); if (std::fmod(T, .075f) < 1 / 60.f) { FantassinBladeEmbers(S, C, At); } }
+			else if (T < .697f) { FantassinBladeCatch(S, C, FVector(0, 0, 110), true); } }},
+		{"fantassin_emprise", {.1f, .3f, .45f, .6f}, [&](FBSVfxSim& S) { S.FloorZ = 0; }, [&](FBSVfxSim& S, float T) {
+			const FVector Chest(0, T * 200, 110);
+			S.AimWisps(Chest);
+			const float Half = std::tan(40.f * PI / 180.f) * 9.f / 16.f;
+			FantassinMarks(S, C, FVector(450, 250, 175), Cam, 2, 3, 3, Half);
+			if (T < .2f) { FantassinMarks(S, C, FVector(450, -150, 175), Cam, 3, 3, 3, Half); }
+			if (std::fmod(T, .2f) < 1 / 60.f) { FantassinEmpriseSeep(S, C, FVector(450, 250, 0), 45.f, 170.f, 2); }
+			if (T >= .2f && T < .217f) { FantassinEmpriseRip(S, C, FVector(450, -150, 0), Chest, 3); } }},
+		{"fantassin_emprise_eclat", {.03f, .1f, .2f, .4f}, [&](FBSVfxSim& S) { FantassinEmpriseBurst(S, C, FVector(400, 0, 0), 300.f); }, {}},
+		{"fantassin_tempete", {.2f, .48f, .56f, .8f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
+			if (T < .5f) { FantassinStormGather(S, C, Z0, 8, T / .5f); }
+			else if (T < .517f) { FantassinStormRelease(S, C, Z0, 8); }
+			if (T >= .5f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + (T - .5f) * 2200), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .8f); } } }},
 		{"fantassin_plunge", {.05f, .12f, .25f, .5f}, [&](FBSVfxSim& S) { FantassinPlungeLand(S, C, Z0, FVector(60, 0, 0), 300.f); }, {}},
 		{"severe_eruption", {.06f, .15f, .3f, .55f}, [&](FBSVfxSim& S) { SevereEruption(S, C, FVector(400, 0, 0), 250.f, 1.f); }, {}},
 		{"severe_seal", {.3f, .8f, .9f, 1.4f}, [&](FBSVfxSim& S) { S.StartZone(SevereSeal(C, 5, FVector(350, 0, 0), 300.f)); }, [&](FBSVfxSim& S, float T) {
@@ -387,6 +438,14 @@ int main(int Argc, char** Argv)
 		{"severe_crown", {.15f, .4f, .6f, .75f}, [&](FBSVfxSim& S) { SevereCrown(S, C, Z0, F, .6f); }, {}},
 		{"severe_wave", {.08f, .2f, .4f, .6f}, [&](FBSVfxSim& S) { SevereWave(S, C, Z0, F, 1000.f, 40.f, .4f, false); }, {}},
 		{"severe_fan", {.04f, .1f, .18f, .28f}, [&](FBSVfxSim& S) { SevereFan(S, C, FVector(40, 0, 120), F, 1.f, 6); }, {}},
+		// Clic maintenu, vu de la caméra de jeu : braises, prête à 0,3 s, pleine à 1 s (18 et 60 images, severe.json > combos > charge)
+		{"severe_charge", {.25f, .4f, 1.1f, 1.9f}, [&](FBSVfxSim&) { ChargeBegin(3); }, [&](FBSVfxSim& S, float T) { ChargeStep(S, T, 2); }, {}, true},
+		{"severe_charge_depart", {.9f, 1.13f, 1.18f, 1.28f}, [&](FBSVfxSim&) { ChargeBegin(6); }, [&](FBSVfxSim& S, float T) {
+			const int Tick = static_cast<int>(T * 60.f + .5f);
+			if (Tick < 66) { ChargeStep(S, T, 5); }
+			if (Tick == 66) { SevereChargeLaunch(S, C, SevereChargeHand(C, FVector(0, 0, BodyLift), F), F, 1.f, 5, FVector(140, 0, 105)); SevereFan(S, C, FVector(0, 0, 105), F, 1.f, 5); }
+			if (Tick >= 66 && Tick < 88) { for (int I = -2; I <= 2; ++I) { const FVector D(std::cos(I * .14f), std::sin(I * .14f), 0); SevereBolt(S, C, 40 + I, FVector(0, 0, 105) + D * (60. + (Tick - 66) * 40.), D); } } }, {}, true},
+		{"severe_charge_5", {.25f, .4f, 1.1f, 1.9f}, [&](FBSVfxSim&) { ChargeBegin(6); }, [&](FBSVfxSim& S, float T) { ChargeStep(S, T, 5); }, {}, true},
 		{"severe_crescents", {.1f, .3f, .5f, .7f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
 			SevereCrescent(S, C, 21, FVector(80 + T * 900, 120, 110), F, 1.f, true, false, T);
 			SevereCrescent(S, C, 22, FVector(80 + T * 900, -140, 110), F, 1.f, true, true, T);
@@ -465,6 +524,7 @@ int main(int Argc, char** Argv)
 		Cam = Sh.bFar ? Sh.From : FVector(-560, 60, 330);
 		Look(Sh.bFar ? Sh.To : FVector(250, 0, 90));
 		Props = nullptr;
+		BodyLift = 0.f;
 		Sh.Go(S);
 		size_t Next = 0;
 		for (int I = 1; Next < Sh.Times.size(); ++I)

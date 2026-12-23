@@ -109,6 +109,11 @@ public:
 	 * _can_use : l'Aimant du Recycleur exige des cubes). Filtre toujours vrai = Choose ci-dessus, tirage identique.
 	 */
 	FName Choose(FRandomStream& Rng, int32 Phase, float DistM, TFunctionRef<bool(FName)> CanUse);
+	/**
+	 * Même tirage, poids multipliés par WeightMult (boss_base.gd > adaptive_mults : contre d'une habitude du joueur).
+	 * Multiplicateur toujours 1 = Choose ci-dessus, tirage identique.
+	 */
+	FName Choose(FRandomStream& Rng, int32 Phase, float DistM, TFunctionRef<bool(FName)> CanUse, TFunctionRef<float(FName)> WeightMult);
 	/** Enregistre une attaque lancée hors tirage (enchaînement scripté). */
 	void Record(FName Id);
 

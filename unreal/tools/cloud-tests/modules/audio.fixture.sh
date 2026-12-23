@@ -27,6 +27,8 @@ for cue, val in cues["cues"].items():
         else:
             CU.append(f"\t\t{{ FBSCueTerm& T = L.AddDefaulted_GetRef(); T.Arg = {json.dumps(part)}; }}")
     CU.append("\t}")
+for key, name in [("boss_own_sounds","BossOwnSounds"),("boss_clips_played_elsewhere","BossClipsElsewhere"),("boss_clips_always_here","BossClipsAlwaysHere"),("presence_loops_played_elsewhere","PresenceLoopsElsewhere")]:
+    for x in cues.get(key, []): CU.append(f"\tC.{name}.Add({json.dumps(x, ensure_ascii=False)});")
 L = []
 def s(v): return json.dumps(str(v), ensure_ascii=False)
 def f(v): return repr(float(v)) + "f"
@@ -96,6 +98,16 @@ pv = m.get("pvp", {})
 for k, name, d in [("pressure","PvpPressure",0.6),("enemy_share","PvpEnemyShare",0.6),("breach","PvpBreach",0.25),("hurt","PvpHurt",0.15),("sudden","PvpSudden",0.75),("calm_volume","PvpCalmVolume",0.55)]:
     L.append(f"\tM.{name} = {f(num(pv,k,d))};")
 three(pv, "boss_layers", "M.PvpBossLayers")
+for bid, bc in (a.get("boss_soundscape") or {}).items():
+    if bid.startswith("_") or not isinstance(bc, dict): continue
+    L.append(f"\t{{ FBSBossPresence& P = C.Presence.AddDefaulted_GetRef(); P.BossId = {s(bid)};")
+    for lp in bc.get("loops", []):
+        if not isinstance(lp, dict) or not lp.get("event"): continue
+        L.append(f"\t\t{{ FBSPresenceLoop& Lp = P.Loops.AddDefaulted_GetRef(); Lp.Event = {s(lp['event'])}; Lp.Db = {f(num(lp,'db',-10))}; Lp.MovingDb = {f(num(lp,'moving_db',0))};"
+                 f" Lp.bPitchFromRpm = {str(lp.get('pitch_from','') == 'rpm').lower()}; Lp.RpmRef = {f(num(lp,'rpm_ref',600))}; Lp.PitchMin = {f(num(lp,'pitch_min',0.8))}; Lp.PitchMax = {f(num(lp,'pitch_max',1.6))}; }}")
+    iv = bc.get("idle_vocal_s")
+    if isinstance(iv, list) and len(iv) >= 2: L.append(f"\t\tP.bIdleVocal = true; P.IdleVocalMinS = {f(iv[0])}; P.IdleVocalMaxS = {f(iv[1])};")
+    L.append("\t}")
 H = []
 for k, v in (hero.get("sfx") or {}).items():
     if not k.startswith("_") and isinstance(v, str): H.append(f"\tT.Set({s(k)}, {s(v)});")

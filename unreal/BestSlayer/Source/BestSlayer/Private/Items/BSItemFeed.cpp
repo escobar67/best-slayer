@@ -12,7 +12,7 @@ FBSItemFeedRules FBSItemFeedRules::ForHero(const FString& HeroId)
 	if (HeroId == TEXT("fantassin"))
 	{
 		R.Grouped = {TEXT("combo"), TEXT("finisher"), TEXT("moulinet")};
-		R.Rush = {TEXT("dash_attack")};
+		R.Rush = {TEXT("dash_attack"), TEXT("estoc_charge")};
 	}
 	else if (HeroId == TEXT("demain_9"))
 	{
