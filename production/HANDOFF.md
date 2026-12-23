@@ -5145,3 +5145,10 @@
 - B27 en partie : seules les cinq plus grosses pièces de l'Astrarique portent une ombre. Reste à préparer de vraies pièces statiques à l'import.
 - ATTEND LE PC : `Automation RunTests BestSlayer.HeroSequence.World` (nouveau, C46) ; chaîne dans la main pendant toute la mort ; temps d'image à l'éclatement de l'Astrarique. Si MSVC refuse `GetBoneTransform(FName)` (`BSRecyclerShow.cpp`), prendre `GetSocketTransform` ; si `DSP/…` manque, ajouter `SignalProcessing` à `Build.cs`.
 - Ce qui reste à réécrire, dossier par dossier : `unreal/RESTE-A-REECRIRE.md`.
+
+## 2026-12-23 — Unreal : cônes des Tanks et Tempête (E30, E36, E37, C42)
+- Cône du Tank : voile et remplissage en un seul maillage, rampes dessinées d'un tenant, coins jamais relus. Mesuré hors moteur : 0,02 ms à plat, 0,13 ms au bord d'un socle, 0,09 ms devant un bloc (avant : 0,6 à 1,5 ms).
+- Plusieurs Tanks : le prochain coup garde toute sa force, les autres s'effacent, les voiles ne s'additionnent plus (`BSEnemyFx::ShareCones`). Front rouge, moins vif.
+- Tempête et Moulinet du Fantassin : étincelles vers le dehors, plus de gerbe blanche sur la tête.
+- `enemy-fx-preview/preview.sh` se construit de nouveau. Images : `production/qa/evidence/unreal-integration-2026-12-23/`.
+- ATTEND LE PC : temps d'image avec 60 ennemis dont 8 Tanks près d'un îlot ; rouge des cônes sous l'éclairage de l'arène.

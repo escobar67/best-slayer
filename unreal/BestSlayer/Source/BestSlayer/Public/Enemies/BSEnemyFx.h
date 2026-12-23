@@ -70,12 +70,34 @@ namespace BSEnemyFx
 		float Ref = 4.f;
 	};
 
+	/** Un cône annoncé, pour départager ceux qui se recouvrent ; LeftS : temps avant le coup. */
+	struct FConeOmen
+	{
+		FVector Feet = FVector::ZeroVector;
+		FVector Fwd = FVector(1, 0, 0);
+		float ReachCm = 0.f;
+		float LeftS = 0.f;
+	};
+
+	/** Force d'un cône (0 à 1) : son voile et son front. */
+	struct FConeShare
+	{
+		float Veil = 1.f;
+		float Front = 1.f;
+	};
+
+	/**
+	 * Part du cône Self parmi Cones : le prochain à tomber passe devant, les autres s'effacent, et les voiles superposés
+	 * ne dépassent jamais la force d'un seul. Seul, ou sans voisin qui le touche : tout à 1.
+	 */
+	BESTSLAYER_API FConeShare ShareCones(const TArray<FConeOmen>& Cones, int32 Self);
+
 	/**
 	 * Zone du coup du Tank : secteur EXACT de rayon ReachCm et de demi-angle HalfDeg, visible en entier dès le début,
 	 * rempli depuis le Tank jusqu'au bord quand Progress va de 0 à 1.
 	 */
 	BESTSLAYER_API void SlamCone(FBSVfxMesh& Glow, const FBSFloorPatch& Floor, const FVector& Feet, const FVector& Fwd, float ReachCm, float HalfDeg, float Progress,
-		float TimeS, const FLinearColor& Color, float Ref);
+		float TimeS, const FLinearColor& Color, float Ref, const FConeShare& Share = FConeShare());
 
 	/** Couleurs et dalles d'une fissure (enemies.json > types > fissureur, « fissure_look » compris ; cm, degrés). */
 	struct FFissureLook
