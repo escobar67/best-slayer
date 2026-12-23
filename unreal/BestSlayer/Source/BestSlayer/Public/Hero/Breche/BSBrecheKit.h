@@ -316,6 +316,8 @@ public:
 	bool IsRamArmed() const { return bRamArmed; }
 	bool IsPlunging() const { return bPlunging; }
 	int32 RecoverLeft() const { return PlungeRecover; }
+	/** Ce que les règles d'un duel (PvP) ont besoin de savoir ; From et HeroPosition en mètres. */
+	void DescribeDuel(const FVector& From, const FVector& HeroPosition, FBSHeroDuelState& Out) const;
 	bool IsCastingUltimate() const { return UltWindupLeft >= 0; }
 	/** Fin de partie : coup, garde, bélier, charge et ultime s'arrêtent sans porter. */
 	void StandDown();

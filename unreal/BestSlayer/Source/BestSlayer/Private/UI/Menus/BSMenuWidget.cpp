@@ -17,6 +17,7 @@
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
 #include "UI/Menus/BSMenuHub.h"
+#include "UI/Menus/BSMenuOnline.h"
 #include "UI/Menus/BSMenuTransit.h"
 
 namespace BSMenuWidgetDetail
@@ -213,6 +214,10 @@ void UBSMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	}
 	// Une image longue (chargement) ne fait pas sauter une animation d'entrée
 	const float Dt = FMath::Min(InDeltaTime, 0.05f);
+	if (BackT >= 0.f)
+	{
+		BackT = BackT + Dt < BSMenuOnline::BackS ? BackT + Dt : -1.f;
+	}
 	if (!Screen.IsValid())
 	{
 		// Un écran ouvert fige le hub : consigne, fenêtre d'enchaînement et mesure reprennent où elles en étaient
@@ -247,6 +252,7 @@ int32 UBSMenuWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Allott
 	{
 		Screen->Paint(Canvas);
 	}
+	BSMenuOnline::PaintBack(Canvas, BackT, bBackStill);
 	return Canvas.LastLayer();
 }
 
@@ -283,7 +289,7 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 	}
 	Screen->Env.bPad = Key.IsGamepadKey();
 	bCharTaken = false;
-	if (Screen->WantsPaste() && InKeyEvent.IsControlDown())
+	if (Screen->WantsPaste() && InKeyEvent.IsControlDown() && !InKeyEvent.IsAltDown()) // AltGr = Ctrl + Alt : il écrit [ ou @
 	{
 		// Coller : une adresse ou une graine reçue d'un ami ; les autres raccourcis n'écrivent rien
 		if (Key == EKeys::V && !InKeyEvent.IsRepeat())

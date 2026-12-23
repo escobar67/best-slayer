@@ -3,6 +3,7 @@
 // Lancer : UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -ExecCmds="Automation RunTests BestSlayer.Arena; Quit" -unattended -nullrhi -stdout
 
 #include "Arena/BSArenaActor.h"
+#include "Arena/BSArenaStage.h"
 #include "Arena/BSArenaLayout.h"
 #include "Data/BSGameDataLoader.h"
 #include "Data/BSGameDataSubsystem.h"
@@ -181,6 +182,24 @@ bool FBSArenaRulesTest::RunTest(const FString& Parameters)
 	const bool bBoss = Nav.IsReachable(Door, L.HeroStart, BSArenaTest::BossRadius, &BossLen);
 	AddInfo(FString::Printf(TEXT("Contremaître : porte → centre %s (%.1f m) ; part de la cour inaccessible à sa taille : %.0f %%"),
 		bBoss ? TEXT("accessible") : TEXT("bloqué"), BossLen, Nav.UnreachableShare(BSArenaTest::BossRadius) * 100.f));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSArenaCharacterFillTest, "BestSlayer.Arena.CharacterFillPerArena", BSArenaTest::Flags)
+bool FBSArenaCharacterFillTest::RunTest(const FString& Parameters)
+{
+	constexpr float CommonLux = 2.f;
+	FBSArenaStage Stage;
+	TestEqual(TEXT("arène sans réglage : valeur commune"), Stage.ResolveCharacterFillLux(CommonLux), CommonLux);
+
+	TArray<FString> Errors;
+	FBSArenaRenderCalibration Calib;
+	TestTrue(TEXT("arena_render.json se lit"), FBSArenaRenderCalibration::Load(FBSArenaRenderCalibration::DefaultPath(), Calib, Errors));
+	TestTrue(TEXT("La Fonderie donne sa contre-lumière"), Calib.CharacterFillLux > 0.f);
+	Stage.CharacterFillLux = Calib.CharacterFillLux;
+	TestEqual(TEXT("la valeur de l'arène l'emporte"), Stage.ResolveCharacterFillLux(CommonLux), Calib.CharacterFillLux);
+	Stage.CharacterFillLux = 0.f;
+	TestEqual(TEXT("0 lux coupe la contre-lumière de l'arène"), Stage.ResolveCharacterFillLux(CommonLux), 0.f);
 	return true;
 }
 

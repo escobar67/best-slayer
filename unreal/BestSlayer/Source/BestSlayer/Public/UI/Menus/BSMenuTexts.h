@@ -12,6 +12,8 @@ class BESTSLAYER_API FBSMenuTexts
 public:
 	/** Remplace les textes par ceux du fichier .po ; renvoie leur nombre. */
 	int32 ParsePo(const FString& PoText);
+	/** Ajoute ou remplace un texte (complément d'un mode de jeu). */
+	void Put(const FString& Key, const FString& Text);
 	bool Has(const FString& Key) const { return Find(Key) >= 0; }
 	/** Texte de la clé, ou la clé elle-même si elle manque (visible à l'écran, donc corrigé). */
 	FString Get(const FString& Key) const;

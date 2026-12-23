@@ -52,8 +52,28 @@ struct BESTSLAYER_API FBSArenaRenderCalibration
 	float BayFillCd = 0.f;
 	float BayFillRangeM = 9.f;
 	FLinearColor BayFillColor = FLinearColor(0.55f, 0.64f, 0.8f);
+	/** Appoint froid de la bande de cour à l'ombre des murs : candelas, portée (m). Part des reflets de la lune (1 = physique). */
+	float CourtFillCd = 0.f;
+	float CourtFillRangeM = 14.f;
+	float MoonSpecularScale = 1.f;
+	/** Azimut de la lune avec le décor modélisé (degrés, repère de Godot) ; hors de [-360, 360] : celui de arena_<carte>.json. */
+	float MoonYawDeg = 1000.f;
+	/** Contre-lumière des personnages dans cette arène (lux) ; négatif : valeur commune de presentation.json > character_fill. */
+	float CharacterFillLux = -1.f;
+	/** Teinte des lampes d'arcade avec le décor modélisé (`alcove_color`) ; alpha 0 = celle de arena_<carte>.json. */
+	FLinearColor AlcoveColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
 	/** Silhouettes de la forteresse derrière les murs (tours, flèches, cheminées) : 0 = aucune. */
 	int32 BackdropTowers = 0;
+	/** Couleur du brouillard (linéaire) quand le ciel est peint : explicite, plus de teinte bleue de l'atmosphère du moteur. */
+	FLinearColor FogColor = FLinearColor(0.045f, 0.05f, 0.058f);
+	/** Distance (m) où le brouillard du moteur s'arrête : le ciel peint, plus loin, porte déjà le sien. */
+	float FogSkyDistanceM = 850.f;
+	/** Brouillard volumétrique (halos des feux) : éteint tant qu'il n'a pas été vu sur PC (valeurs réglées sans lui). */
+	bool bVolumetricFog = false;
+	/** Post-traitement : dose du halo, saturation et contraste (autour du gris moyen). */
+	float BloomScale = 1.f;
+	float GradeSaturation = 1.f;
+	float GradeContrast = 1.f;
 
 	/** Lit le fichier ; garde les valeurs par défaut pour une clé absente. Faux si le fichier ne se lit pas. */
 	static bool Load(const FString& Path, FBSArenaRenderCalibration& Out, TArray<FString>& OutErrors);
@@ -67,8 +87,9 @@ struct BESTSLAYER_API FBSArenaRenderCalibration
  * - Collisions (identiques à Godot) : sol, muret invisible tout autour (face intérieure à `half`), 2 socles
  *   sautables, 4 îlots bas. Seules ces formes comptent pour la navigation (le décor n'a pas de collision).
  * - Points d'apparition : `gate_points` (vagues), départ du héros (centre), porte du boss.
- * - Décor de base : sol dallé, arcades gothiques à ogives sur les 4 côtés, alcôves, haut-fourneau, 8 feux de forge.
- * - Éclairage de base : lune couverte, ciel, brouillard bas et volumétrique, feux et haut-fourneau qui portent ombre,
+ * - Décor : modules Blender (arcades, machines, haut-fourneau, sol, forteresse, ciel) posés par FBSFonderieKit ; tant
+ *   qu'ils ne sont pas importés, décor procédural de repli et erreur de construction.
+ * - Éclairage : lune couverte, ciel, brouillard bas et volumétrique, feux et haut-fourneau qui portent ombre,
  *   lampes d'alcôve, exposition fixe, vignette.
  *
  * Repère : nord = +X, est = +Y (voir BSArenaSpace). L'acteur se pose à l'origine du niveau.
@@ -108,6 +129,8 @@ public:
 	/** Forme lue dans les JSON (repère de Godot). */
 	const FBSArenaLayout& GetLayout() const { return Layout; }
 	bool IsBuilt() const { return bBuilt; }
+	/** Contre-lumière des personnages propre à cette arène (lux) ; négatif : valeur commune. */
+	float GetCharacterFillLux() const { return Calib.CharacterFillLux; }
 
 	/** Erreurs de la dernière construction (JSON manquant…). */
 	const TArray<FString>& GetBuildErrors() const { return BuildErrors; }
@@ -123,6 +146,10 @@ public:
 
 	/** Chemins des matériaux de l'arène (créés par `unreal/tools/arena/build_fonderie.py`). */
 	static FString MaterialPath(const TCHAR* Name);
+	/** Chemin d'un élément du kit (`SM_Fonderie_<module>`, `MI_FonderieKit_<matière>`), même script. */
+	static FString KitPath(const FString& Name);
+	/** Vrai si le décor vient des modules importés (faux : décor procédural de repli). */
+	bool UsesKit() const { return bKit; }
 
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Arène")
@@ -159,12 +186,18 @@ private:
 	FBSArenaRenderCalibration Calib;
 	TArray<FString> BuildErrors;
 	bool bBuilt = false;
+	bool bKit = false;
 
 	void ClearBuilt();
+	/** Rattache un composant construit : jamais enregistré dans la carte, détruit à la reconstruction. */
+	void Keep(USceneComponent* Component);
 	UBoxComponent* AddCollisionBox(const FName& Name, const FVector& Center, const FVector& HalfExtent, float YawDeg);
 	UPointLightComponent* AddPointLight(const FName& Name, const FVector& Location, const FBSArenaLightSpec& Spec,
 		float CdPerEnergy, bool bShadows);
 	void BuildCollisions();
+	/** Pose les modules importés. Faux (rien posé, erreur notée) s'il en manque un. */
+	bool BuildKit();
+	/** Décor procédural de repli. */
 	void BuildDecor();
 	void BuildLighting();
 	/**

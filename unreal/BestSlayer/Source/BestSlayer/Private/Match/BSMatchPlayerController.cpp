@@ -266,7 +266,7 @@ void ABSMatchPlayerController::OnLookMouse(const FInputActionValue& Value)
 
 void ABSMatchPlayerController::OnLookStick(const FInputActionValue& Value)
 {
-	StickLook = Value.Get<FVector2D>();
+	StickLook = bStickLookOff ? FVector2D::ZeroVector : Value.Get<FVector2D>();
 }
 
 void ABSMatchPlayerController::OnLookStickStop(const FInputActionValue& Value) { StickLook = FVector2D::ZeroVector; }

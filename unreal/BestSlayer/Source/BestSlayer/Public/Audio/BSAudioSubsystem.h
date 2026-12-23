@@ -111,6 +111,17 @@ public:
 
 	const FBSAudioConfig& GetConfig() const { return Config; }
 
+	/**
+	 * Partie à plusieurs héros : seul Local a les sons, la vie et la mort du joueur. Les autres se font entendre depuis
+	 * leur place, par leur propre composant (CombatCue, FantassinCue, PlayHit).
+	 */
+	void FollowHero(AActor* Local);
+	/** Déclencheur d'un moment du combat du Fantassin ; vide : aucun son. */
+	static FString CombatCue(const FBSCombatEventInfo& Info);
+	static FString FantassinCue(const FBSFantassinEventData& Event);
+	/** Coup porté du Fantassin : sa lame à From, la matière de la cible sur elle. */
+	void PlayHit(const FBSHitLandedInfo& Hit, const FVector& From);
+
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
@@ -220,6 +231,8 @@ private:
 	bool bMusicPaused = false;
 
 	TWeakObjectPtr<AActor> Hero;
+	/** Le héros a été choisi (FollowHero) : un autre qui apparaît ne prend pas sa place. */
+	bool bChosenHero = false;
 	/** État de la partie, publié par le directeur, quel qu'il soit. */
 	TWeakObjectPtr<UBSMatchFeed> Feed;
 	TArray<TWeakObjectPtr<ABSBossBase>> Bosses;

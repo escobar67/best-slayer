@@ -35,6 +35,14 @@ class BESTSLAYER_API UBSBossStage : public UTickableWorldSubsystem
 	GENERATED_BODY()
 
 public:
+	/** Faux : le boss entre à sa place de combat, même si la carte a une porte (arène PvP, posé au centre). */
+	bool bUseDoor = true;
+	/**
+	 * La caméra ne se tourne vers son entrée que pour un héros à cette distance (cm), et ses secousses faiblissent
+	 * au-delà ; 0 : toujours, partout pareil.
+	 */
+	float FocusWithinCm = 0.f;
+
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 	virtual void Deinitialize() override;
@@ -53,6 +61,10 @@ public:
 	void AddShake(float Trauma);
 	/** Coup de caméra de AmountM mètres depuis From. */
 	void AddKick(float AmountM, const FVector& From);
+	/** Part de Trauma ressentie par le héros local pour un choc du boss en At ; entière si FocusWithinCm est nul. */
+	float Felt(float Trauma, const FVector& At) const;
+	/** Même part, pour le boss suivi le plus proche du héros local. */
+	float FeltFromBoss(float Trauma) const;
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;

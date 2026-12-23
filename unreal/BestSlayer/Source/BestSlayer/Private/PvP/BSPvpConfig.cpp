@@ -281,5 +281,19 @@ FBSPvpCombatConfig BSPvpConfig::LoadCombat(const IBSPvpNumbers& Pvp)
 	C.ExecutionBonusMax = R.Get(TEXT("execution_bonus_max"), C.ExecutionBonusMax);
 	C.UltDamageMult = R.Get(TEXT("ult_damage_mult"), C.UltDamageMult);
 	C.CritChanceMax = R.Get(TEXT("crit_chance_max"), C.CritChanceMax);
+	C.HitInvulnTicks = R.GetInt(TEXT("i_frames_global"), C.HitInvulnTicks);
+	C.bDashStrikeInvulnerable = R.Get(TEXT("dash_strike_invulnerable"), 0.f) != 0.f;
+	C.DashCooldownFloorMult = R.Get(TEXT("dash_cooldown_floor_mult"), C.DashCooldownFloorMult);
+	C.UltShareDealt = R.Get(TEXT("ult_gain_per_hp_share_dealt"), C.UltShareDealt);
+	C.UltShareTaken = R.Get(TEXT("ult_gain_per_hp_share_taken"), C.UltShareTaken);
+	C.UltMonsterMult = R.Get(TEXT("ult_monster_gain_mult"), C.UltMonsterMult);
+	C.UltKeepOnDeath = R.Get(TEXT("ult_keep_on_death"), C.UltKeepOnDeath);
+	C.HealWoundMult = R.Get(TEXT("heal_wound_mult"), C.HealWoundMult);
+	C.HealWoundTimeS = R.Get(TEXT("heal_wound_time_s"), C.HealWoundTimeS);
+	C.LastBreathInvulnS = R.Get(TEXT("last_breath_invuln_s"), C.LastBreathInvulnS);
+	C.SpawnInvulnS = R.Get(TEXT("spawn_invuln_s"), C.SpawnInvulnS);
+	C.bSpawnInvulnBreaks = R.Get(TEXT("spawn_invuln_breaks_on_attack"), 1.f) != 0.f;
+	C.GuardDamageMult = R.Get(TEXT("guard_damage_mult"), C.GuardDamageMult);
+	C.bGuardStockUnscaled = R.Get(TEXT("guard_stock_uses_unscaled"), 1.f) != 0.f;
 	return C;
 }
