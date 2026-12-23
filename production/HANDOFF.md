@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **coop en ligne, côté écran** : porte (ouvrir, rejoindre), salon
+  (héros, puis équipe, réglages et adresses), reconnexion (`UI/Menus/BSMenuOnline`), dessin des signaux (`UI/Hud/BSRunHudSignals`), entrée
+  « Coop en ligne » à l'accueil (cachée tant que le réseau n'est pas lié). Décisions D-37 à D-41. Tests `BestSlayer.Menus.Salon*`,
+  `BestSlayer.Interface.TeamSignals`. **Reste au fil réseau** : se lier à `UBSMenuSubsystem::OnOnlineRequest()`, appeler `SetOnlineView` et
+  `SetReconnect`, peindre `BSRunHudSignals::Paint` dans son widget. **ATTEND LE PC** : compilation MSVC (module ApplicationCore), saisie et
+  collage de l'adresse sur AZERTY, pavé à la manette, deux vraies machines.
 - 2026-12-23 (Claude, fil « Porter les modèles 3D vers Unreal ») : **matières, tour 2 et reprise du contrôle AAA** (R18 à R33)
   et **épave du convoi** (E19). Liseré teinté par la matière (RimAlbedo), reflet Godot converti (2 × s²), luminosité
   avant le passage en linéaire, rugosité des cartes cuites remappée (Contremaître, Recycleur, Fissureur), ennemis et héros

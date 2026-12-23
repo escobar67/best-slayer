@@ -53,6 +53,24 @@ namespace BSRunHudSignalsDetail
 		Spot.bOff = true;
 	}
 
+	/** Place prise par une marque et sa légende ; largeur du texte estimée, sans canevas. */
+	FBSMenuRect Room(const FBSRunHudSignalSpot& S, const FBSRunHudSignalMark& M, const FBSRunHudSignalTuning& T, float Width)
+	{
+		const float Words = static_cast<float>(BSRunHudSignals::Caption(M, T).Len()) * T.DistanceFontPx * U * 0.55f;
+		if (S.bOff)
+		{
+			const float Ring = T.EdgeRadiusPx * U;
+			const float Half = FMath::Max(Ring + 16.f * U, Words * 0.5f);
+			return {S.At.X - Half, S.At.Y - Ring - 27.f * U, 2.f * Half, 2.f * Ring + 52.f * U};
+		}
+		const float R = T.GlyphPx * U;
+		const float Side = (M.Kind == EBSRunHudSignal::Rally ? 2.3f : 1.8f) * R + Words;
+		const bool bLeft = S.At.X + Side > Width - 12.f;
+		return {S.At.X - (bLeft ? Side : 1.6f * R), S.At.Y - 1.45f * R, Side + 1.6f * R, 2.9f * R};
+	}
+
+	bool Inside(const FBSMenuPoint& P, float Width) { return P.X >= 0.f && P.X <= Width && P.Y >= 0.f && P.Y <= IBSMenuCanvas::Height; }
+
 	FBSMenuPoint Off(const FBSMenuPoint& P, float X, float Y) { return FBSMenuPoint{P.X + X, P.Y + Y}; }
 
 	/** Forme pleine sur son contour sombre. */
@@ -149,7 +167,6 @@ TArray<FBSRunHudSignalSpot> BSRunHudSignals::Place(const TArray<FBSRunHudSignalM
 	using namespace BSRunHudSignalsDetail;
 	TArray<FBSRunHudSignalSpot> Out;
 	const float R = Tuning.GlyphPx * U;
-	const float Ring = Tuning.EdgeRadiusPx * U;
 	for (int32 I = 0; I < Marks.Num(); ++I)
 	{
 		const FBSRunHudSignalMark& M = Marks[I];
@@ -159,33 +176,59 @@ TArray<FBSRunHudSignalSpot> BSRunHudSignals::Place(const TArray<FBSRunHudSignalM
 		}
 		FBSRunHudSignalSpot S;
 		S.Mark = I;
-		if (!OnScreen(M.Anchor, Eye.TanHalf, Width, S.At) || S.At.X < 0.f || S.At.X > Width || S.At.Y < 0.f || S.At.Y > IBSMenuCanvas::Height)
+		FBSMenuPoint Foot;
+		const bool bBody = OnScreen(M.Feet, Eye.TanHalf, Width, Foot) && Inside(Foot, Width);
+		const bool bTop = OnScreen(M.Anchor, Eye.TanHalf, Width, S.At);
+		if (!(bTop && Inside(S.At, Width)) && !bBody)
 		{
 			Edge(M.Anchor, Eye, Tuning.EdgeInsetPx * U, Width, S);
 		}
 		else
 		{
+			if (!bTop) { S.At = FBSMenuPoint{Foot.X, 0.f}; }
+			// Boss tout près : sa tête sort de l'image, la marque reste au bord, au-dessus de son corps
+			S.At.X = FMath::Clamp(S.At.X, 1.7f * R, Width - 1.7f * R);
+			S.At.Y = FMath::Clamp(S.At.Y, 1.7f * R, IBSMenuCanvas::Height - 1.7f * R);
 			S.bFeet = OnScreen(M.Feet, Eye.TanHalf, Width, S.Feet) && FMath::Abs(S.Feet.Y) < FarOut && FMath::Abs(S.Feet.X) < FarOut;
 		}
-		// Deux joueurs montrent la même cible, ou deux cibles du même côté : les marques s'empilent, chacune lisible
-		const float Gap = S.bOff ? 2.f * Ring + 34.f * U : 2.9f * R;
-		const float First = S.At.Y;
-		bool bDown = S.bOff && S.At.Y < IBSMenuCanvas::Height * 0.45f;
-		for (int32 Try = 0; Try < 2 * Out.Num(); ++Try)
+		// Marques et légendes ne se recouvrent jamais : la nouvelle s'empile, puis passe à la colonne voisine si l'image manque de place
+		const FBSMenuPoint Start = S.At;
+		const FBSMenuRect First = Room(S, M, Tuning, Width);
+		const float Skirt = (Tuning.EdgeRadiusPx + 27.f) * U;
+		const float Top = FMath::Min(First.Y, S.bOff ? TopBand - Skirt : 0.f);
+		const float Bottom = FMath::Max(First.Bottom(), S.bOff ? IBSMenuCanvas::Height - BottomBand + Skirt : IBSMenuCanvas::Height);
+		const float Aside = (Start.X < Width * 0.5f ? 1.f : -1.f) * (First.W + 2.f);
+		const bool bDownFirst = S.bOff && Start.Y < IBSMenuCanvas::Height * 0.45f;
+		const auto Stack = [&](bool bDown)
 		{
-			if (!bDown && S.At.Y < First && S.At.Y < 1.6f * R)
+			for (int32 Try = 0; Try <= Out.Num(); ++Try)
 			{
-				bDown = true; // plus de place au-dessus : la pile descend
-				S.At.Y = First;
-			}
-			for (const FBSRunHudSignalSpot& Was : Out)
-			{
-				if (Was.bOff == S.bOff && FMath::Abs(Was.At.X - S.At.X) < Gap * 1.6f && FMath::Abs(Was.At.Y - S.At.Y) < Gap - 0.5f)
+				const FBSMenuRect Mine = Room(S, M, Tuning, Width);
+				float Shift = 0.f;
+				for (const FBSRunHudSignalSpot& Was : Out)
 				{
-					S.At.Y = bDown ? Was.At.Y + Gap : Was.At.Y - Gap;
+					const FBSMenuRect His = Room(Was, Marks[Was.Mark], Tuning, Width);
+					if (Mine.X < His.Right() && His.X < Mine.Right() && Mine.Y < His.Bottom() && His.Y < Mine.Bottom())
+					{
+						Shift = bDown ? His.Bottom() - Mine.Y + 2.f : His.Y - Mine.Bottom() - 2.f;
+						break;
+					}
 				}
+				if (Shift == 0.f)
+				{
+					return Mine.Y >= Top && Mine.Bottom() <= Bottom;
+				}
+				S.At.Y += Shift;
 			}
+			return false;
+		};
+		bool bPlaced = false;
+		for (int32 Turn = 0; Turn < 8 && !bPlaced; ++Turn)
+		{
+			S.At = FBSMenuPoint{Start.X + Aside * static_cast<float>(Turn / 2), Start.Y};
+			bPlaced = Stack((Turn % 2 == 1) != bDownFirst);
 		}
+		if (!bPlaced) { S.At = Start; }
 		Out.Add(S);
 	}
 	return Out;
@@ -229,7 +272,7 @@ void BSRunHudSignals::Paint(IBSMenuCanvas& C, const TArray<FBSRunHudSignalMark>&
 			// Le cadre part du haut de la cible, même quand la marque a été repoussée plus haut
 			FBSMenuPoint Head;
 			OnScreen(M.Anchor, Eye.TanHalf, C.Width(), Head);
-			const float H = FMath::Max(S.Feet.Y - Head.Y - R * 1.6f, 12.f * U);
+			const float H = FMath::Max(S.Feet.Y - FMath::Max(Head.Y, 1.7f * R) - R * 1.6f, 12.f * U);
 			const float W = H * Tuning.BracketAspect;
 			// Même cible montrée par plusieurs joueurs : un cadre par couleur, l'un autour de l'autre
 			float Out = 0.f;

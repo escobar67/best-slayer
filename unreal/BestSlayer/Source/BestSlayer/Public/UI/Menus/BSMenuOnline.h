@@ -42,6 +42,8 @@ struct FBSMenuOnlineNotice
 {
 	FString Key;
 	TArray<FBSMenuOnlineArg> Args;
+	/** À augmenter à chaque message : le même échec deux fois de suite est bien une nouvelle réponse. */
+	int32 Serial = 0;
 };
 
 struct FBSMenuOnlinePlayer
@@ -108,6 +110,8 @@ public:
 	/** État envoyé par le réseau ; le focus, la saisie et les animations continuent. */
 	void SetView(const FBSMenuOnlineView& NewView);
 	const FBSMenuOnlineView& GetView() const { return View; }
+	/** Le message affiché a déjà été lu (écran rouvert) : il ne revient pas. */
+	void MarkRead() { bRead = true; }
 	/** Seconde étape : le héros est choisi, l'équipe et les réglages sont à l'écran. */
 	bool IsOnTeam() const { return InLobby() && bTeam; }
 	const FBSMenuHero& CurrentHero() const { return Catalog.Heroes[HeroIndex]; }
@@ -121,6 +125,7 @@ protected:
 	virtual void OnTick(float Dt) override;
 	virtual void OnAccept(const FBSMenuItem& Item) override;
 	virtual void OnAdjust(const FBSMenuItem& Item, int32 Step) override;
+	virtual void OnConfirmed(const FBSMenuEvent& E) override;
 	virtual void OnBack() override;
 	virtual void OnFocus(const FBSMenuItem& Item) override;
 	virtual bool OnInput(EBSMenuInput In) override;
@@ -137,6 +142,8 @@ private:
 	bool bKeypad = false;
 	/** Message propre à l'écran (champ vide), avant celui du réseau. */
 	FBSMenuOnlineNotice Local;
+	/** Le dernier message du réseau a été lu : une nouvelle saisie ou demande le retire. */
+	bool bRead = false;
 	bool bTeam = false;
 	bool bCombos = false;
 	int32 HeroIndex = 0;
@@ -144,10 +151,12 @@ private:
 	float HeroT = 1.f;
 	/** ≥ 0 : héros regardé, annoncé à l'équipe quand le défilement s'arrête. */
 	float TellHeroT = -1.f;
-	/** Dernier héros demandé, pas encore confirmé : les réponses en retard ne ramènent pas la liste en arrière. */
-	FString AskedHero;
+	/** Héros demandés, pas encore confirmés, dans l'ordre : les réponses en retard ne ramènent pas la liste en arrière. */
+	TArray<FString> AskedHeroes;
 	float AskedHeroS = 0.f;
 	float WaitS = 0.f;
+	/** Demande sans réponse (« host », « join », « ready », « start », « leave ») ; gardée après l'attente : partir l'annule d'abord. */
+	FString Pending;
 	float StepT = 0.f;
 	float Slide = 0.f;
 	/** Secondes depuis le dernier changement de chaque place (entrée, héros, prêt). */
@@ -162,12 +171,19 @@ private:
 	void GoTeam(bool bNext);
 	void ShowHero(int32 Index, bool bTell);
 	void TellHero();
+	void AskAndWait(const FString& Id, const FString& Arg = FString());
+	bool IsWaiting(const TCHAR* Id) const { return WaitS > 0.f && Pending == FString(Id); }
+	/** Adresses montrées (3 au plus) : une par portée d'abord. */
+	TArray<int32> SharedAddresses() const;
+	void PaintSweep(IBSMenuCanvas& C, float X, float Y, float W) const;
 	/** Direct par Internet impossible (box derrière une autre, ou adresse partagée par l'opérateur). */
 	bool IsPublicDead() const { return View.Nat == FString(TEXT("cgnat")) || View.Nat == FString(TEXT("double_nat")); }
 	void Type(bool bOn);
 	void Join();
 	void AskLeave();
-	const FBSMenuOnlineNotice& ShownNotice() const { return Local.Key.IsEmpty() ? View.Notice : Local; }
+	const FBSMenuOnlineNotice& ShownNotice() const { return Local.Key.IsEmpty() && !bRead ? View.Notice : Local; }
+	/** « Partie complète · Normal · Cour des Astres ». */
+	FString Setup() const;
 	TArray<const FBSMenuChoice*> Offered(const FString& Row) const;
 	const FBSMenuChoice* Chosen(const FString& Row) const;
 	FBSMenuColor SlotColor(int32 Slot) const;
@@ -200,6 +216,7 @@ protected:
 	virtual void Rebuild() override;
 	virtual void OnTick(float Dt) override;
 	virtual void OnAccept(const FBSMenuItem&) override { OnBack(); }
+	virtual void OnConfirmed(const FBSMenuEvent& E) override;
 	virtual void OnBack() override;
 	virtual void OnPaint(IBSMenuCanvas& C) const override;
 
@@ -208,5 +225,7 @@ private:
 	/** Délai de départ : la barre se vide de ce temps-là. */
 	float Total = 0.f;
 	bool bPadShown = false;
+	/** > 0 : départ demandé, l'écran attend que le jeu quitte la partie. */
+	float LeavingS = 0.f;
 	FString Stakes() const;
 };

@@ -650,15 +650,18 @@ BS_TEST(FBSRunHudSignalsTest, "BestSlayer.Interface.TeamSignals")
 	M.AgeS = 1.f;
 	// À gauche, hors de l'image : pastille à gauche, chevron vers la gauche
 	M.Anchor = FVector(100.0, -2000.0, 0.0);
+	M.Feet = M.Anchor - FVector(0.0, 0.0, 300.0);
 	S = BSRunHudSignals::Place({M}, T, Eye, 1920.f);
 	BS_TRUE("pastille à gauche", S[0].bOff && S[0].At.X < 400.f && S[0].Way.X < -0.9f);
 	// Derrière : coin bas, au-dessus des compétences ; pile derrière, à droite
 	M.Anchor = FVector(-1500.0, 0.0, 0.0);
+	M.Feet = M.Anchor - FVector(0.0, 0.0, 300.0);
 	S = BSRunHudSignals::Place({M}, T, Eye, 1920.f);
 	BS_TRUE("derrière : coin bas droit", S[0].bOff && S[0].At.X > 1500.f && S[0].At.Y > 600.f && S[0].At.Y < 800.f && S[0].Way.Y > 0.9f);
 	// Le tangage ne compte pas : caméra penchée vers le bas, cible au sol loin devant et trop haute pour l'image
 	Eye.PitchDeg = -60.f;
 	M.Anchor = FVector(500.0, 0.0, 1500.0);
+	M.Feet = M.Anchor - FVector(0.0, 0.0, 300.0);
 	S = BSRunHudSignals::Place({M}, T, Eye, 1920.f);
 	BS_TRUE("devant reste en haut", S[0].bOff && S[0].Way.Y < -0.9f && S[0].At.Y < 400.f);
 	Eye.PitchDeg = 0.f;
@@ -670,6 +673,7 @@ BS_TEST(FBSRunHudSignalsTest, "BestSlayer.Interface.TeamSignals")
 		{
 			M.Slot = I + 1;
 			M.Anchor = bAway ? FVector(-1500.0, 200.0, 0.0) : FVector(1000.0, 0.0, -100.0);
+			M.Feet = M.Anchor - FVector(0.0, 0.0, 300.0);
 			Four.Add(M);
 		}
 		S = BSRunHudSignals::Place(Four, T, Eye, 1920.f);
@@ -682,6 +686,12 @@ BS_TEST(FBSRunHudSignalsTest, "BestSlayer.Interface.TeamSignals")
 		BS_TRUE("marques et pastilles jamais l'une sur l'autre", bClear);
 	}
 
+	// Boss tout près : tête hors de l'image, corps visible
+	M.Anchor = FVector(400.0, 0.0, 400.0);
+	M.Feet = FVector(400.0, 0.0, -100.0);
+	S = BSRunHudSignals::Place({M}, T, Eye, 1920.f);
+	BS_TRUE("marque au bord, pas de pastille", !S[0].bOff && S[0].bFeet && S[0].At.Y > 0.f && S[0].At.Y < 80.f);
+	M.Feet = FVector(1000.0, 500.0, -300.0);
 	// Tout en haut de l'image : la pile descend au lieu de sortir
 	{
 		TArray<FBSRunHudSignalMark> Top;
@@ -690,6 +700,22 @@ BS_TEST(FBSRunHudSignalsTest, "BestSlayer.Interface.TeamSignals")
 		bool bInside = true;
 		for (const FBSRunHudSignalSpot& X : BSRunHudSignals::Place(Top, T, Eye, 1920.f)) { bInside = bInside && X.At.Y > 0.f; }
 		BS_TRUE("pile dans l'image", bInside);
+	}
+
+	// Huit signaux derrière le héros : tous dans l'image, au-dessus des compétences, sans recouvrement
+	{
+		TArray<FBSRunHudSignalMark> Crowd;
+		M.Anchor = FVector(-1500.0, 200.0, 0.0);
+		M.Feet = M.Anchor - FVector(0.0, 0.0, 300.0);
+		for (int32 I = 0; I < 8; ++I) { Crowd.Add(M); }
+		const TArray<FBSRunHudSignalSpot> Spots = BSRunHudSignals::Place(Crowd, T, Eye, 1440.f);
+		bool bFine = Spots.Num() == 8;
+		for (int32 I = 0; I < Spots.Num(); ++I)
+		{
+			bFine = bFine && Spots[I].At.Y > 100.f && Spots[I].At.Y < 800.f && Spots[I].At.X > 60.f && Spots[I].At.X < 1380.f;
+			for (int32 J = 0; J < I; ++J) { bFine = bFine && (FMath::Abs(Spots[I].At.X - Spots[J].At.X) > 70.f || FMath::Abs(Spots[I].At.Y - Spots[J].At.Y) > 70.f); }
+		}
+		BS_TRUE("foule de signaux rangée", bFine);
 	}
 
 	// Image : les trois genres, deux joueurs sur la même cible, deux pastilles

@@ -65,6 +65,8 @@ namespace BSMenuSubsystemDetail
 		bool bFullGame = false;
 		/** Session en ligne : elle continue pendant les changements de carte. */
 		FBSMenuOnlineView Online;
+		/** Dernier message du réseau lu avant de fermer l'écran. */
+		FBSMenuOnlineNotice OnlineRead;
 	};
 	FSession& Session()
 	{
@@ -446,7 +448,11 @@ void UBSMenuSubsystem::OpenOnline()
 	{
 		return;
 	}
-	Push(EBSMenuScreenKind::Online, MakeShared<FBSMenuOnline>(Catalog, BSMenuSubsystemDetail::Session().Online));
+	const FBSMenuOnlineView& View = BSMenuSubsystemDetail::Session().Online;
+	const FBSMenuOnlineNotice& Read = BSMenuSubsystemDetail::Session().OnlineRead;
+	const TSharedRef<FBSMenuOnline> Screen = MakeShared<FBSMenuOnline>(Catalog, View);
+	if (View.Notice.Serial == Read.Serial && View.Notice.Key == Read.Key) { Screen->MarkRead(); }
+	Push(EBSMenuScreenKind::Online, Screen);
 }
 
 void UBSMenuSubsystem::SetReconnect(bool bLost, float Seconds)
@@ -816,6 +822,7 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 	}
 	else if (Id == TEXT("resume") || Id == TEXT("close"))
 	{
+		if (Shown(EBSMenuScreenKind::Online) != nullptr) { BSMenuSubsystemDetail::Session().OnlineRead = BSMenuSubsystemDetail::Session().Online.Notice; }
 		Pop();
 	}
 	else if (Id == TEXT("options"))

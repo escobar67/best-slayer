@@ -126,6 +126,11 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-34. Pause d'une longue partie : une liste à parcourir.** Tant que tous les effets tiennent en clair, rien ne change ; sinon objets, augments, transformations et mutateurs deviennent des cases nommées, et l'effet entier de la case choisie s'écrit dessous (souris, molette, clavier, manette). Godot coupe la liste.
 - **D-35. La pause écrit les stats comme la fiche du héros** : mêmes libellés, mêmes valeurs, prises au même endroit. Les pourcentages de Godot (« +24 % ») disparaissent de la pause.
 - **D-36. Réaffectation des touches : une page de deux colonnes, sans défilement**, clavier et manette côte à côte. Avant un échange, l'écran dit ce que chaque action recevra (« Saut prendra E. Ultime prendra J. ») ; « Remplacer » au lieu d'« Échanger » quand une action y perd sa touche, et sa case passe au rouge. Tab ou Y rend sa touche d'origine à une seule case (absent de Godot).
+- **D-37. L'adresse publique de l'hôte reste masquée** jusqu'à ce qu'il la copie, puis se montre 2,5 s. Un hôte qui diffuse son écran ne la donne pas à tout le monde. Godot l'affiche en clair.
+- **D-38. Adresse à la manette : un pavé à l'écran** (chiffres, point, deux-points). Godot demandait un clavier.
+- **D-39. Quitter un salon à plusieurs, ou la partie pendant une coupure, demande confirmation.** Seul dans son salon, on part sans question.
+- **D-40. En ligne, seuls les modes joués à plusieurs sont proposés** : partie complète et tranche. Le même héros peut servir à plusieurs joueurs, comme dans Godot.
+- **D-41. Signal de coop : une cible près d'une autre ne cache jamais sa marque.** Les marques et leurs légendes s'empilent, puis se décalent. Un boss dont la tête sort de l'image garde sa marque au bord, sans pastille.
 
 ### Partie, son et PvP
 

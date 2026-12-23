@@ -386,7 +386,7 @@ namespace BSMenusTestUtil
 			}
 #if defined(BS_CLOUD_TESTS)
 			// Attentes écrites avec « … » dans fr.po : pas une coupure
-			const bool bWaiting = L.Text == Full().T(TEXT("lobby.state.choosing")) || L.Text == Full().T(TEXT("net.status.loading")) || L.Text.StartsWith(TEXT("Connexion à"));
+			const bool bWaiting = L.Text == Full().T(TEXT("lobby.state.choosing")) || L.Text == Full().T(TEXT("net.status.loading")) || L.Text == FString(TEXT("Lancement…")) || L.Text.StartsWith(TEXT("Connexion à"));
 			if (L.Text.EndsWith(TEXT("…")) && !bWaiting)
 			{
 				return FString(TEXT("coupé : ")) + L.Text;
@@ -754,6 +754,20 @@ BS_TEST(FBSMenusPassageTest, "BestSlayer.Menus.Passage")
 	BS_PASS;
 }
 
+namespace BSMenusTestUtil
+{
+	inline bool ShowsText(const FBSMenuScreen& S, const TCHAR* Text)
+	{
+		FRecorder R;
+		S.Paint(R);
+		for (const FRecorder::FLine& L : R.Lines)
+		{
+			if (L.Text.Contains(Text)) { return true; }
+		}
+		return false;
+	}
+}
+
 BS_TEST(FBSMenusOnlineTest, "BestSlayer.Menus.CoopEnLigne")
 {
 	using namespace BSMenusTestUtil;
@@ -797,7 +811,23 @@ BS_TEST(FBSMenusOnlineTest, "BestSlayer.Menus.CoopEnLigne")
 	const int32 Sent = Door.Events.Num();
 	Door.Input(EBSMenuInput::Accept);
 	BS_TRUE("second appui sans effet", Door.Events.Num() == Sent);
+	Door.Input(EBSMenuInput::Back);
+	BS_TRUE("Échap annule l'ouverture sans fermer", Door.HasEvent(TEXT("online.leave")) && !Door.HasEvent(TEXT("close")));
+	Door.Input(EBSMenuInput::Accept);
+	FBSMenuOnlineView Busy;
+	Busy.Notice.Key = TEXT("status.host_failed");
+	Busy.Notice.Serial = 1;
+	Door.SetView(Busy);
+	Door.Input(EBSMenuInput::Accept);
+	Busy.Notice.Serial = 2;
+	Door.SetView(Busy);
+	const int32 Before = Door.Events.Num();
+	Door.Input(EBSMenuInput::Accept);
+	BS_TRUE("même échec deux fois : la main revient aussitôt", Door.Events.Num() == Before + 1);
 	Wait(Door, 2.1f);
+	BS_TRUE("silence du réseau : dit à l'écran", PaintFlaws(Door, "coop_silence").IsEmpty() && ShowsText(Door, TEXT("Pas de réponse")));
+	Door.SetView(FBSMenuOnlineView());
+	Door.Events.Reset();
 	Door.Input(EBSMenuInput::Down);
 	BS_TRUE("champ sous l'entrée", Door.GetPage().FocusId() == FString(TEXT("address")));
 	Door.Input(EBSMenuInput::Down);
@@ -831,6 +861,12 @@ BS_TEST(FBSMenusOnlineTest, "BestSlayer.Menus.CoopEnLigne")
 		BS_TRUE("échec lisible", PaintFlaws(Door, W < 1500.f ? "coop_echec_4_3" : (W > 2000.f ? "coop_echec_21_9" : "coop_echec"), W).IsEmpty());
 	}
 	Door.Resize(1920.f);
+	BS_TRUE("échec affiché", ShowsText(Door, TEXT("L'hôte ne répond pas")));
+	Door.Input(EBSMenuInput::Accept);
+	BS_TRUE("nouvel essai : l'ancien échec s'efface", !ShowsText(Door, TEXT("L'hôte ne répond pas")) && ShowsText(Door, TEXT("Connexion…")));
+	Failed.Notice.Serial = 1;
+	Door.SetView(Failed);
+	BS_TRUE("nouvel échec affiché", ShowsText(Door, TEXT("L'hôte ne répond pas")));
 	Door.Input(EBSMenuInput::Back);
 	BS_TRUE("retour ferme la porte", Door.HasEvent(TEXT("close")));
 
@@ -898,6 +934,41 @@ namespace BSMenusTestUtil
 		}
 		return Out;
 	}
+}
+
+BS_TEST(FBSMenusLobbyOrderTest, "BestSlayer.Menus.SalonDesordre")
+{
+	using namespace BSMenusTestUtil;
+	FBSMenuOnlineView V = Lobby(true, 2);
+	FBSMenuOnline S(Full(), V);
+	S.Resize(1920.f);
+	Wait(S, 1.f);
+	const FString First = S.CurrentHero().Id;
+	S.Input(EBSMenuInput::Down);
+	Wait(S, 0.3f);
+	const FString Second = LastArg(S, TEXT("online.hero"));
+	S.Input(EBSMenuInput::Up);
+	Wait(S, 0.3f);
+	BS_TRUE("aller et retour demandés", !(Second == First) && LastArg(S, TEXT("online.hero")) == First);
+	V.PingMs = 50;
+	S.SetView(V); // vue sans rapport, encore au premier héros
+	V.Players[0].Hero = Second;
+	S.SetView(V); // réponse à la première demande
+	BS_TRUE("la réponse dépassée ne change pas le héros montré", S.CurrentHero().Id == First);
+	V.Players[0].Hero = First;
+	S.SetView(V);
+	V.Players[0].Hero = Second;
+	S.SetView(V);
+	BS_TRUE("demandes réglées : un choix venu de l'hôte s'affiche", S.CurrentHero().Id == Second);
+	// Départ : une seule demande, et l'écran le dit
+	V.Players.RemoveAt(1);
+	S.SetView(V);
+	S.Input(EBSMenuInput::Back);
+	S.Input(EBSMenuInput::Back);
+	int32 Leaves = 0;
+	for (const FBSMenuEvent& E : S.Events) { Leaves += E.Id == FString(TEXT("online.leave")) ? 1 : 0; }
+	BS_TRUE("départ demandé une fois", Leaves == 1 && ShowsText(S, TEXT("Départ…")));
+	BS_PASS;
 }
 
 BS_TEST(FBSMenusLobbyTest, "BestSlayer.Menus.Salon")
@@ -1001,6 +1072,14 @@ BS_TEST(FBSMenusLobbyTest, "BestSlayer.Menus.Salon")
 	const FBSMenuRect Go = Host.GetPage().Find(TEXT("start"))->Rect;
 	Host.PointerDown({Go.X + 5.f, Go.Y + 5.f});
 	BS_TRUE("départ demandé", Host.HasEvent(TEXT("online.start")));
+	const int32 Starts = Host.Events.Num();
+	Host.PointerDown({Go.X + 5.f, Go.Y + 5.f});
+	BS_TRUE("double clic : un seul départ", Host.Events.Num() == Starts);
+	Wait(Host, 2.1f);
+	// Beaucoup de cartes réseau : chaque portée garde sa place
+	V.Addresses = {{TEXT("10.0.0.2:24680"), EBSMenuOnlineReach::Local}, {TEXT("10.0.0.3:24680"), EBSMenuOnlineReach::Local}, {TEXT("10.0.0.4:24680"), EBSMenuOnlineReach::Local}, {TEXT("100.94.12.7:24680"), EBSMenuOnlineReach::Tunnel}, {TEXT("82.64.10.7:24680"), EBSMenuOnlineReach::Public}};
+	Host.SetView(V);
+	BS_TRUE("une adresse par portée", Host.GetPage().Find(TEXT("address:3")) != nullptr && Host.GetPage().Find(TEXT("address:4")) != nullptr);
 	// Retour : héros, puis question avant de renvoyer tout le monde
 	Host.Input(EBSMenuInput::Back);
 	BS_TRUE("retour au héros", !Host.IsOnTeam() && !Host.HasEvent(TEXT("online.leave")));
@@ -1057,6 +1136,9 @@ BS_TEST(FBSMenusLobbyTest, "BestSlayer.Menus.Salon")
 	Guest.SetView(V);
 	Wait(Guest, 0.8f);
 	BS_TRUE("chargement propre", PaintFlaws(Guest, "coop_chargement").IsEmpty());
+	V.Stage = EBSMenuOnlineStage::Lobby;
+	Guest.SetView(V);
+	BS_TRUE("lancement annulé : l'invité pas prêt retrouve son choix", !Guest.IsOnTeam());
 	// Retour d'une partie : tout le monde revalide
 	V = Lobby(false, 3);
 	V.Notice.Key = TEXT("status.back_in_lobby");
@@ -1102,6 +1184,10 @@ BS_TEST(FBSMenusReconnectTest, "BestSlayer.Menus.Reconnexion")
 	if (S.GetConfirm().Page.FocusId() == FString(TEXT("no"))) { S.Input(EBSMenuInput::Right); }
 	S.Input(EBSMenuInput::Accept);
 	BS_TRUE("abandon confirmé", S.HasEvent(TEXT("online.give_up")));
+	S.Events.Reset();
+	S.Input(EBSMenuInput::Back);
+	S.Input(EBSMenuInput::Accept);
+	BS_TRUE("départ demandé une fois", S.Events.Num() == 0 && !S.GetConfirm().bOpen);
 	Wait(S, 25.f);
 	BS_EQ("jamais négatif", S.ShownSeconds(), 0);
 	BS_PASS;

@@ -10,7 +10,7 @@ fichiers et recherche de noms, pas par relecture ligne à ligne : l'écart fin e
 | `src/gameplay/pvp` | Règles, envois, économie | Partie, Fanal, bots, cadeaux, arène (PR 497) | — |
 | `src/net` | — | Poignée de main, instantanés, prédiction, réplique, reprise (PR 520) ; ouverture de port et compte de l'équipe en cours dans la même PR | — |
 | `src/levels` | La Fonderie, Radôme, porte de forge, tas du Recycleur, tutoriel, entraînement | Hub (492), arène PvP (497), nouveau décor de la Fonderie (`eupq3n`) | Astres morts et portails de vague : fil lancé, rien de poussé |
-| `src/ui` hors PvP | HUD, cartes, fiche, pause, fin de partie, options, crédits, chargement, accueil, sauvegarde | Forge (492) | Salon en ligne, écran de reconnexion, affichage du signal de coop : confiés au fil de l'interface |
+| `src/ui` hors PvP | HUD, cartes, fiche, pause, fin de partie, options, crédits, chargement, accueil, sauvegarde | Forge (492) ; salon en ligne, reconnexion et dessin du signal de coop (écrans prêts, à relier par la PR 520) | — |
 | `src/ui/pvp` | — | HUD, salon, fin (497) | — |
 | `src/core` | Sauvegarde, réglages, touches, sons, musique, retours de coup | — | — |
 | `src/vfx` | Effets des héros, des ennemis, des boss et effets AAA (PR 493, 523) | Suite de 523 : V36 à V39 et points partiels | — (`src/vfx` revu fichier par fichier : le reste est porté sous d'autres noms, ou vient avec 497 et les portails de vague) |
@@ -18,7 +18,7 @@ fichiers et recherche de noms, pas par relecture ligne à ligne : l'écart fin e
 ## La réécriture est complète quand
 
 1. 492, 497, le réseau, le décor de la Fonderie et Astres morts sont intégrés.
-2. Le signal de coop, le salon en ligne et la reconnexion sont écrits.
+2. Le réseau est relié au salon en ligne, à la reconnexion et au signal de coop.
 3. Tout compile sur le PC et une partie complète se joue avec chaque héros, sur chaque arène.
 
 Restent hors du compte : Manches de la Faille (PR 455, pas dans `main`) et l'éditeur de tests Godot.
