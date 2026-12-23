@@ -6,6 +6,7 @@
 
 #include "Enemies/BSEnemyFx.h"
 #include "Enemies/BSEnemySpecialBrains.h"
+#include "BSEnemyTestData.h"
 
 namespace
 {
@@ -20,6 +21,36 @@ namespace
 			std::fclose(F);
 		}
 		return Out;
+	}
+
+	/** Sol en relief au lieu du sol plat (filtre « relief »). */
+	bool bRelief = false;
+	float Relief(const FVector& P)
+	{
+		if (!bRelief) { return 0.f; }
+		const float X = static_cast<float>(P.X), Y = static_cast<float>(P.Y);
+		return Y > 60.f ? 45.f : X > 120.f ? std::min((X - 120.f) * .36f, 90.f) : 0.f;
+	}
+	void DrawRelief()
+	{
+		for (int I = 0; bRelief && I < 40; ++I)
+		{
+			for (int J = 0; J < 40; ++J)
+			{
+				const double X = -100 + I * 20, Y = -400 + J * 20;
+				const auto At = [](double A, double B, double Hx, double Hy) { return V{FVector(A, B, Relief(FVector(Hx, Hy, 0))), FLinearColor(.06f, .058f, .056f)}; };
+				const double In = Y + 10;
+				const V A = At(X, Y, X, In), B = At(X + 20, Y, X + 20, In), D = At(X + 20, Y + 20, X + 20, In), E = At(X, Y + 20, X, In);
+				Tri(A, B, D, Solid);
+				Tri(A, D, E, Solid);
+				if (Y == 60)
+				{
+					const V F = At(X, Y, X, 50), G = At(X + 20, Y, X + 20, 50);
+					Tri(A, B, G, Solid);
+					Tri(A, G, F, Solid);
+				}
+			}
+		}
 	}
 
 	void DrawBody(const std::vector<float>& B, const FVector& At)
@@ -52,11 +83,29 @@ int main(int Argc, char** Argv)
 	const float Ref = C.Budget.EnergyRef;
 	const FLinearColor Red(1.f, .06f, .02f), Nacre(.8f, 1.f, .92f), Dive(.745f, .033f, .014f);
 	const FVector Hero(0, 0, 0), To(-1, 0, 0);
-	const BSEnemyFx::FFissureLook Lava;
+	const auto View0 = [&] { return BSEnemyFx::FView{Cam, TimeS, Ref}; };
+	// Valeurs du jeu (enemies.json), jamais recopiées ici
+	const auto Of = [](const char* Type) { return [Type](const TCHAR* Key, float Default) { return BSEnemyTestData::Number(Type, Key, Default); }; };
+	const FBSTankTuning TankT = FBSTankTuning::FromData(Of("tank"));
+	const FBSFissureurTuning BeastT = FBSFissureurTuning::FromData(Of("fissureur"));
+	const float TankPrep = BSEnemyTestData::Number("tank", "windup", 0.f);
+	BSEnemyFx::FFissureLook Lava;
+	Lava.Read(Of("fissureur"));
+	Lava.Omen = FLinearColor(.687f, .051f, .003f);
+	Lava.Molten = Lava.Omen;
+	Lava.Hot = FLinearColor(1.f, .254f, .023f);
 	const BSEnemyFx::FDiveLook DiveLook;
 	const auto Body = [&](const char* Name) { return ReadBody(Bodies + "/" + Name + ".tri"); };
 	const auto Tank = Body("tank"), Beast = Body("fissureur"), Healer = Body("soigneur_prep"), HealerHit = Body("soigneur_impulsion"), Reaper = Body("faucheur"),
 		Rear = Body("volant_cabre"), Diving = Body("volant_pique"), Down = Body("volant_sol");
+
+	// Vingt ennemis autour du héros, trois Tanks en pleine préparation
+	std::vector<FVector> Crowd = {FVector(210, -130, 0), FVector(250, 170, 0), FVector(-60, 230, 0), FVector(420, 10, 0), FVector(620, -260, 0)};
+	for (int I = 0; I < 15; ++I)
+	{
+		const float A = (-75.f + 10.5f * static_cast<float>(I)) * PI / 180.f, R = 420.f + 95.f * static_cast<float>(I * 7 % 4);
+		Crowd.push_back(FVector(R * std::cos(A), R * std::sin(A), 0));
+	}
 
 	struct Shot
 	{
@@ -66,34 +115,61 @@ int main(int Argc, char** Argv)
 		std::function<void(FBSVfxMesh&, FBSVfxMesh&)> Draw;
 		std::function<void()> Scene;
 	};
-	const auto View = [&] { return BSEnemyFx::FView{Cam, TimeS, Ref}; };
+	const auto& View = View0;
 	const auto Once = [](float T, float Dt, float When) { return T >= When && T - Dt < When; };
-	// Tank à 3 m : cône de 3,5 m, préparation de 1 s (enemies.json > tank)
-	const FVector TankAt(300, 0, 0);
-	// Fissure : 8 m vers le héros, annonce 0,9 s, front 0,45 s, brûlure 2 s
-	FBSFissure Zone;
-	Zone.Origin = FVector(560, 0, 0);
-	Zone.Dir = To;
-	Zone.LengthCm = 800.f;
-	Zone.HalfWidthCm = 75.f;
-	Zone.Telegraph = .9f;
-	Zone.Rush = .45f;
-	Zone.BurnTime = 2.f;
-	const FVector BeastAt(620, 0, 0), HealAt(520, -60, 0), Lamp = HealAt + FVector(-22, -58, 285);
+	const FVector TankAt(240, 0, 0);
+	// Relief d'essai : une rampe de 20° qui monte vers la droite de l'image, puis une estrade de 45 cm
+	bRelief = Only.find("relief") != std::string::npos;
+	const FBSFloorPatch::FProbe Probe = [](const FVector& P, float& OutZ) { OutZ = Relief(P); return true; };
+	const auto Patch = [&](const FVector& Middle, float ReachCm) { FBSFloorPatch F; F.Open(Middle, ReachCm, Probe); return F; };
+	const FVector TankFeet(TankAt.X, TankAt.Y, Relief(TankAt));
+	FBSFloorPatch TankFloor = Patch(TankFeet, TankT.SlamReach());
+	// Fissure ouverte devant le Fissureur, face au héros
+	const FVector BeastAt(400, 190, 0), ZoneDir = FVector(-1, -.3, 0).GetSafeNormal();
+	const FBSFissure Fresh = FBSFissure::Make(BeastT, BeastAt, ZoneDir);
+	FBSFissure Zone = Fresh;
+	const FBSFloorPatch ZoneFloor = Patch(Zone.Origin + Zone.Dir * (Zone.LengthCm * .5f), Zone.LengthCm * .5f + Zone.HalfWidthCm);
+	const float Tele = Zone.Telegraph, End = Tele + Zone.Rush;
+	const auto DrawZone = [&](FBSVfxMesh& G, FBSVfxMesh& D) {
+		BSEnemyFx::Fissure(G, D, Zone, ZoneFloor, 3, View0(), Lava);
+		BSEnemyFx::FissureSlabs(nullptr, &G, Zone, ZoneFloor, 3, Ref, Lava);
+	};
+	const auto DrawRock = [&](const FBSFissure& Z, const FBSFloorPatch& F, int32 Seed) {
+		FBSVfxMesh Rock;
+		BSEnemyFx::FissureSlabs(&Rock, nullptr, Z, F, Seed, 1.f, Lava);
+		for (FLinearColor& Tint : Rock.Colors) { Tint = FLinearColor(Tint.R * .42f, Tint.G * .42f, Tint.B * .42f); } // le sol de l'aperçu est sombre
+		DrawMesh(Rock, Solid);
+	};
+	const FVector HealAt(520, -60, 0), Lamp = HealAt + FVector(-22, -58, 285);
 	const FVector Hurt[2] = {FVector(260, 210, 0), FVector(330, -250, 0)};
 	const FVector FlyFrom(600, 60, 190), FlyBody = FlyFrom + FVector(0, 0, 45), Feet(40, 0, 0);
 	std::vector<Shot> Shots = {
-		{"tank_cone", {.12f, .45f, .8f, .98f}, {},
-			[&](FBSVfxMesh& G, FBSVfxMesh&) { BSEnemyFx::SlamCone(G, TankAt, To, 350.f, 55.f, std::min(TimeS, 1.f), TimeS, Red, Ref); },
-			[&] { DrawBody(Tank, TankAt); }},
-		{"fissure", {.35f, .85f, 1.15f, 2.2f},
+		{"tank_cone_relief", {.15f * TankPrep, .5f * TankPrep, .8f * TankPrep, .98f * TankPrep}, {},
+			[&](FBSVfxMesh& G, FBSVfxMesh&) { BSEnemyFx::SlamCone(G, TankFloor, TankFeet, To, TankT.SlamReach(), TankT.SlamHalfAngle, std::min(TimeS / TankPrep, 1.f), TimeS, Red, Ref); },
+			[&] { DrawBody(Tank, TankFeet); }},
+		{"fissure_relief", {.45f * Tele, .95f * Tele, Tele + .7f * Zone.Rush, End + .35f * Zone.BurnTime},
 			[&](FBSVfxSim& S, float T, float Dt) {
 				Zone.Age = T;
-				if (T < .9f && static_cast<int>(T * 60.f) % 9 == 0) { BSEnemyFx::FissureCrust(S, C, Zone, T / .9f); }
-				if (Once(T, Dt, .9f)) { BSEnemyFx::FissureErupt(S, C, Zone, Lava); }
+				if (T < Tele && static_cast<int>(T * 60.f) % 9 == 0) { BSEnemyFx::FissureCrust(S, C, Zone, ZoneFloor, std::fmod(T * 3.1f, 1.f) * T / Tele); }
+				if (Once(T, Dt, Tele)) { BSEnemyFx::FissureErupt(S, C, Zone, ZoneFloor, Lava); }
+				if (T >= Tele && static_cast<int>(T / Lava.EmberEvery) != static_cast<int>((T - Dt) / Lava.EmberEvery)) { BSEnemyFx::FissureEmber(S, C, Zone, ZoneFloor, 3, static_cast<int>(T / Lava.EmberEvery), Lava); }
 			},
-			[&](FBSVfxMesh& G, FBSVfxMesh& D) { BSEnemyFx::Fissure(G, D, Zone, 3, View(), Lava); },
-			[&] { DrawBody(Beast, BeastAt); }},
+			DrawZone,
+			[&] { DrawBody(Beast, BeastAt + FVector(0, 0, Relief(BeastAt))); DrawRock(Zone, ZoneFloor, 3); }},
+		{"foule", {.25f, .5f, .7f, .88f},
+			[&](FBSVfxSim& S, float T, float Dt) {
+				Zone.Age = T;
+				if (Once(T, Dt, Tele)) { BSEnemyFx::FissureErupt(S, C, Zone, ZoneFloor, Lava); }
+				if (T >= Tele && static_cast<int>(T / Lava.EmberEvery) != static_cast<int>((T - Dt) / Lava.EmberEvery)) { BSEnemyFx::FissureEmber(S, C, Zone, ZoneFloor, 3, static_cast<int>(T / Lava.EmberEvery), Lava); }
+			},
+			[&](FBSVfxMesh& G, FBSVfxMesh& D) {
+				for (int I = 0; I < 3; ++I) { BSEnemyFx::SlamCone(G, FBSFloorPatch(), Crowd[I], -Crowd[I].GetSafeNormal(), TankT.SlamReach(), TankT.SlamHalfAngle, std::min(TimeS / TankPrep, 1.f), TimeS, Red, Ref); }
+				DrawZone(G, D);
+			},
+			[&] {
+				for (size_t I = 0; I < Crowd.size(); ++I) { DrawBody(I < 3 ? Tank : I < 5 ? Beast : Reaper, Crowd[I]); }
+				DrawRock(Zone, ZoneFloor, 3);
+			}},
 		{"fissureur_terre", {.12f, .5f, .95f, 1.25f},
 			[&](FBSVfxSim& S, float T, float Dt) {
 				const FVector At(420.f - 260.f * std::min(T, 1.f), 40, 0);
@@ -140,7 +216,8 @@ int main(int Argc, char** Argv)
 		// Caméra de jeu : derrière l'épaule du héros
 		Cam = FVector(-430, 130, 290);
 		Look(FVector(260, 0, 90));
-		Props = Sh.Scene;
+		Props = [&Sh] { DrawRelief(); if (Sh.Scene) { Sh.Scene(); } };
+		Zone = Fresh;
 		size_t Next = 0;
 		for (int F = 1; Next < Sh.Times.size(); ++F)
 		{

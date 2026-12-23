@@ -74,6 +74,8 @@ protected:
 
 	FBSTankBrain Brain;
 	bool bConeShown = false;
+	/** Relief sous le cône ; relu s'il est poussé. */
+	mutable FBSFloorPatch ConeFloor;
 };
 
 /**
