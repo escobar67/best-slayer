@@ -1,5 +1,8 @@
 #include "UI/Menus/BSMenuSubsystem.h"
 
+#include "Core/BSCoreMenuBridge.h"
+#include "Core/BSInputBinder.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "Arena/BSArenaStage.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
@@ -11,7 +14,6 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/BSGameMode.h"
-#include "GameFramework/GameUserSettings.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Hero/BSHeroCharacter.h"
@@ -249,7 +251,7 @@ void UBSMenuSubsystem::BindWorld()
 		{
 			// Premier instant où le HUD et le joueur existent : les réglages gardés s'appliquent
 			bHudReady = true;
-			ApplySettings(false);
+			ApplySettings();
 		}
 	}
 	if (!HeroCombat.IsValid())
@@ -510,8 +512,17 @@ void UBSMenuSubsystem::Open(EBSMenuScreenKind Kind)
 	case EBSMenuScreenKind::Pause: OpenPause(); break;
 	case EBSMenuScreenKind::End: OpenEnd(bEndWon); break;
 	case EBSMenuScreenKind::Options:
-		Push(Kind, MakeShared<FBSMenuOptionsScreen>(Catalog.Texts, Settings, Cast<ABSMatchPlayerController>(Player()) != nullptr, Stack.Num() == 0 || Stack[0].Kind != EBSMenuScreenKind::Home));
+	{
+		// Relus à chaque ouverture : Alt+Entrée a pu changer la fenêtre depuis
+		Settings = BSCoreMenuBridge::LoadSettings();
+		const TSharedRef<FBSMenuOptionsScreen> Screen = MakeShared<FBSMenuOptionsScreen>(Catalog.Texts, Settings, true, Stack.Num() == 0 || Stack[0].Kind != EBSMenuScreenKind::Home);
+		for (const BSCoreMenuBridge::FCommandLine& Line : BSCoreMenuBridge::LoadCommands())
+		{
+			Screen->Commands.Add(FBSMenuCommand{Line.Action, Line.Keys, Line.Pad});
+		}
+		Push(Kind, Screen);
 		break;
+	}
 	case EBSMenuScreenKind::Credits: Push(Kind, MakeShared<FBSMenuCredits>(Catalog)); break;
 	case EBSMenuScreenKind::Records: Push(Kind, MakeShared<FBSMenuRecords>(Catalog, Profile)); break;
 	case EBSMenuScreenKind::Guide: Push(Kind, MakeShared<FBSMenuGuide>(Catalog, HeroId())); break;
@@ -661,14 +672,15 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 	{
 		if (Stack.Num() > 0 && Stack.Last().Kind == EBSMenuScreenKind::Options)
 		{
+			const FBSMenuSettings Before = Settings;
 			Settings = static_cast<const FBSMenuOptionsScreen&>(*Stack.Last().Screen).GetSettings();
 			for (FEntry& Entry : Stack)
 			{
 				Entry.Screen->Env.bReduceMotion = Settings.bReduceMotion;
 				Entry.Screen->Env.bPhotosensitive = Settings.bPhotosensitive;
 			}
-			ApplySettings(true);
-			BSMenuDataLoader::SaveSettings(Settings);
+			ApplySettings();
+			BSCoreMenuBridge::SaveSettings(Settings, Before);
 		}
 	}
 	else if (Id == TEXT("launch"))
@@ -850,21 +862,16 @@ void UBSMenuSubsystem::PlaySound(EBSMenuSound Sound)
 
 void UBSMenuSubsystem::ApplyVolumes(float Share)
 {
-	UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>();
-	if (Audio == nullptr)
-	{
-		return;
-	}
 	VolumeShare = Share;
-	Audio->SetBusVolume(TEXT("Musique"), Share * BSMenuOptions::BusVolume(Settings, Settings.Music));
-	Audio->SetBusVolume(TEXT("Effets"), Share * BSMenuOptions::BusVolume(Settings, Settings.Effects));
-	Audio->SetBusVolume(TEXT("Ambiance"), Share * BSMenuOptions::BusVolume(Settings, Settings.Ambience));
-	Audio->SetBusVolume(TEXT("Voix"), Share * BSMenuOptions::BusVolume(Settings, Settings.Voices));
-	Audio->SetBusVolume(TEXT("Interface"), Share * BSMenuOptions::BusVolume(Settings, Settings.Interface));
+	if (UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get())
+	{
+		Mine->SetSoundShare(*GetWorld(), Share);
+	}
 }
 
-void UBSMenuSubsystem::ApplySettings(bool bVideo)
+void UBSMenuSubsystem::ApplySettings()
 {
+	// Son et image : UBSSettingsSubsystem les applique dès que SaveSettings les lui donne ; ici, la seule part du voile
 	ApplyVolumes(1.f - UBSMenuTransit::Cover(GetWorld()));
 	const APlayerController* PC = Player();
 	if (const ABSCombatHud* Hud = PC != nullptr ? Cast<ABSCombatHud>(PC->GetHUD()) : nullptr)
@@ -881,21 +888,6 @@ void UBSMenuSubsystem::ApplySettings(bool bVideo)
 			Offers->bReduceMotion = Settings.bReduceMotion;
 		}
 	}
-	// L'image (fenêtre, qualité) est déjà gardée par Unreal : elle ne se réapplique que lorsque le joueur la change
-	UGameUserSettings* Video = bVideo ? UGameUserSettings::GetGameUserSettings() : nullptr;
-	if (Video == nullptr)
-	{
-		return;
-	}
-	const EWindowMode::Type Mode = Settings.WindowMode == 0 ? EWindowMode::Fullscreen
-		: (Settings.WindowMode == 1 ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
-	Video->SetFullscreenMode(Mode);
-	Video->SetVSyncEnabled(Settings.bVSync);
-	Video->SetFrameRateLimit(static_cast<float>(Settings.FpsLimit));
-	// La qualité d'ensemble règle aussi l'échelle de rendu : la nôtre passe après
-	Video->SetOverallScalabilityLevel(Settings.Quality);
-	Video->SetResolutionScaleValueEx(Settings.RenderScale * 100.f);
-	Video->ApplySettings(false);
 }
 
 // --- Hub -----------------------------------------------------------------------------------------------------------
@@ -924,13 +916,19 @@ void UBSMenuSubsystem::TickHub()
 	Meter.Tick(Overlay->Time);
 	Overlay->Env.bReduceMotion = Settings.bReduceMotion;
 	if (PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Left)
-		|| PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Top) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Right))
+		|| PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Top) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Right)
+		|| FMath::Abs(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX)) > 0.4f || FMath::Abs(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftY)) > 0.4f)
 	{
 		Overlay->Env.bPad = true;
 	}
-	else if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) || PC->WasInputKeyJustPressed(EKeys::F))
+	else if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) || UBSInputBinder::WasJustPressed(*PC, TEXT("interact"), true)
+		|| UBSInputBinder::WasJustPressed(*PC, TEXT("move"), true))
 	{
 		Overlay->Env.bPad = false;
+	}
+	if (const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get())
+	{
+		Overlay->InteractKey = Mine->KeyLabel(TEXT("interact"), Overlay->Env.bPad);
 	}
 
 	const TArray<FBSMenuStation> Stations = BSMenuHub::Stations(Catalog, HeroId());
@@ -963,7 +961,7 @@ void UBSMenuSubsystem::TickHub()
 	Project(Target, BSMenuHub::DummyX, BSMenuHub::DummyLabelHeight, BSMenuHub::DummyZ);
 	Overlay->Labels.Add(Target);
 
-	if (Near < 0 || bVeiled || !BSMenuSubsystemDetail::JustPressed(PC, EKeys::F, EKeys::Gamepad_FaceButton_Top))
+	if (Near < 0 || bVeiled || !UBSInputBinder::WasJustPressed(*PC, TEXT("interact")))
 	{
 		return;
 	}

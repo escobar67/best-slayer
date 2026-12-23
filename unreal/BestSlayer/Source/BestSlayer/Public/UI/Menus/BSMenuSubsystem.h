@@ -130,7 +130,7 @@ private:
 	void Dispatch();
 	void OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& Event);
 	void PlaySound(EBSMenuSound Sound);
-	void ApplySettings(bool bVideo);
+	void ApplySettings();
 	void ApplyVolumes(float Share);
 	void GoBehind(const FBSMenuLoadCard& Card, TFunction<void()> OpenMap);
 	/** Ouvre une carte derrière le fondu commun. */

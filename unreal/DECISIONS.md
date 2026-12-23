@@ -134,6 +134,31 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-26. Convoi : solo seulement**, avec les règles du 03/12. En coop, il n'apparaît pas.
 - **D-27. PvP : on ne porte que ce qui est dans `main`.** Les Manches de la Faille (PR 455) attendent : Juan David a refusé cette version et la refonte n'est pas validée. La Cape de fumée (PR 452) attend sa fusion.
 
+### Sauvegarde, réglages et touches
+
+Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et la même somme de contrôle. Écarts voulus :
+
+- **S-01. Deux jeux ouverts : le second ne touche pas au profil tant que le premier est ouvert**, puis il le relit et y ajoute ses parties. (Les options n'ont pas de verrou : le dernier qui écrit gagne.) Dans Godot, il efface le repère de partie du premier et peut lui prendre sa partie suspendue. Bug évident.
+- **S-02. Coupure pendant une écriture : le fichier `.tmp` complet est repris.** Godot perdait la dernière sauvegarde.
+- **S-03. Une partie suspendue ne se rejoue pas deux fois.** Si son fichier ne peut pas être supprimé, la reprise est refusée. Une partie déjà comptée ne l'est pas une seconde fois après un plantage.
+- **S-04. Partie suspendue de Godot : jamais reprise dans Unreal.** Le hasard et le contenu diffèrent. Le profil Godot, lui, est repris une fois, au premier lancement, sans être modifié. Les réglages Godot ne le sont pas.
+- **S-05. Échange de touches : chaque action touchée reçoit l'ancienne touche si elle est libre.** Si une action y perd sa seule touche, l'écran le dit avant de confirmer. Godot pouvait laisser deux actions sur la même touche.
+- **S-06. Touches gardées par position.** Sur un clavier AZERTY, avancer reste sous le même doigt et s'affiche Z.
+- **S-07. Échap, F11 et Menu (manette) ne se remappent pas** ; les menus gardent des touches fixes. Le bouton B reste un second dash tant qu'aucune action ne le prend.
+- **S-08. Réglages Godot non repris** : style de rendu, MSAA, style d'interface. Ils n'ont pas de sens dans Unreal.
+- **S-09. Quitter une partie en cours compte un abandon ; fermer le jeu ou planter aussi.** Un boss final déjà vaincu compte une victoire, même si on quitte pendant sa chute.
+- **S-10. Seules les parties complètes comptent dans le profil.** Ni la partie courte, ni le hub, ni le pilote automatique.
+- **S-11. Une partie compte dès sa préparation**, comme dans Godot : la quitter avant la première vague est un abandon.
+- **S-12. Fichier tenu par un autre programme : jamais réécrit.** Le jeu réessaie 0,15 s, ouvre la copie de secours en lecture seule et le dit, puis reprend le vrai fichier dès qu'il est libre. Godot le prenait pour un fichier abîmé.
+- **S-13. Mise à jour qui ajoute une action : les touches choisies ne bougent pas.** La nouvelle action prend la touche libérée, sinon aucune.
+- **S-14. À la manette, l'attaque du hub passe de X à RT**, et les stations s'ouvrent avec le bouton « Interagir » (X). Un seul jeu de touches partout.
+- **S-15. Une victoire ne revient jamais en défaite.** Sauvegarde refusée (fichier tenu, disque plein) : le jeu réessaie chaque minute hors combat, avant la partie suivante et à la fermeture, puis reprend au lancement la copie en attente, ou le résultat noté dans le marqueur de partie. Godot comptait un abandon.
+- **S-16. Jeu resté figé (veille) pendant qu'un autre jouait : il n'écrase plus rien.** Ses propres parties et choix s'ajoutent au profil de l'autre, et l'autre ne compte pas sa partie figée comme un abandon. Godot écrasait la partie de l'autre.
+- **S-17. Options en cinq onglets** : « Confort » regroupe HUD, daltonisme, cinématiques, animations et flashs. Seuls les réglages qui agissent ont une ligne.
+- **S-18. Profil Godot illisible au premier lancement : repris plus tard**, tant qu'aucune partie n'a été jouée sous Unreal.
+- **S-19. Profil et secours tous abîmés : la copie d'attente, si elle est bonne, est reprise** avant de créer un profil neuf.
+- **S-20. Chiffres du haut sur un AZERTY : la touche marquée « 1 & » vaut 1** à l'étal et pour les cartes, sans Maj.
+
 ## 4. Poser une question
 
 Écrire au fil « Trancher le game design de la version Unreal » : ce que fait Godot (fichier et fonction), ce que dit le GDD, ce qui bloque.

@@ -6,6 +6,7 @@
 #include "BSPlayerController.generated.h"
 
 class ABSPlayableHero;
+class UBSInputBinder;
 class UInputAction;
 class UInputMappingContext;
 
@@ -40,6 +41,7 @@ protected:
 
 private:
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> Mapping;
+	UPROPERTY(Transient) TObjectPtr<UBSInputBinder> Binder;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> MoveAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LookMouseAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LookStickAction;

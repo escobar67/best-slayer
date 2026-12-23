@@ -6,6 +6,7 @@
 #include "Bosses/BSBossAdaptive.h"
 #include "Bosses/BSBossBase.h"
 #include "Camera/CameraComponent.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "Combat/BSHeroCombatComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PrimitiveComponent.h"
@@ -469,7 +470,7 @@ void UBSMatchHeroRig::RumbleBy(float Trauma)
 	{
 		return;
 	}
-	const FBSVfxHaptics::FPulse Pulse = Haptics.Request(GetWorld()->GetRealTimeSeconds(), Trauma, 1.f);
+	const FBSVfxHaptics::FPulse Pulse = Haptics.Request(GetWorld()->GetRealTimeSeconds(), Trauma, static_cast<float>(UBSSettingsSubsystem::Current().Vibration));
 	if (!Pulse.IsPlayed())
 	{
 		return;
@@ -488,7 +489,9 @@ void UBSMatchHeroRig::SetReduceMotion(bool bOn)
 {
 	// Un seul réglage par kit, lu aussi par UBSBossStage pour les secousses des boss
 	bCalm = bOn;
-	WithKit([bOn](auto& K) { K.ScreenShakeSetting = bOn ? 0.2f : 1.f; });
+	const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
+	const float Shake = static_cast<float>(Mine.ScreenShake) * (bOn ? 0.2f : 1.f);
+	WithKit([Shake, &Mine](auto& K) { K.ScreenShakeSetting = Shake; K.bMeleeAimAssist = Mine.bAimAssist; });
 }
 
 void UBSMatchHeroRig::HandleBossShake(float Trauma)
@@ -852,14 +855,13 @@ void UBSMatchHeroRig::TickCamera(float Dt)
 	{
 		return;
 	}
-	const FBSPresentationData& P = FBSPresentationData::Get();
 	float CastFovDeg = 0.f;
 	float CastArmCm = 0.f;
 	if (const UBSDemain9KitComponent* D = Demain9.Get(); D && !D->GetUltimateCamera(CastFovDeg, CastArmCm))
 	{
 		CastFovDeg = CastArmCm = 0.f;
 	}
-	const float VerticalDeg = P.VerticalFovDeg + DashFovKick() + CameraData.BossFightFovAddDeg * BossCamera.GetFightShare() + CastFovDeg;
+	const float VerticalDeg = static_cast<float>(UBSSettingsSubsystem::Current().Fov) + DashFovKick() + CameraData.BossFightFovAddDeg * BossCamera.GetFightShare() + CastFovDeg;
 	const FVector At = Body->GetActorLocation();
 	const float FeetZ = static_cast<float>(At.Z) - Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	BossCamera.Update(GetWorld(), At, FeetZ, Cam, Body->GetControlRotation().GetNormalized().Pitch, VerticalDeg, CameraData, Dt);

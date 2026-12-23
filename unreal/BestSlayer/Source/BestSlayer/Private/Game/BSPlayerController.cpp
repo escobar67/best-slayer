@@ -1,6 +1,8 @@
 #include "Game/BSPlayerController.h"
 
 #include "Combat/BSHeroCombatComponent.h"
+#include "Core/BSInputBinder.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
@@ -122,6 +124,11 @@ void ABSPlayerController::BeginPlay()
 	{
 		Input->AddMappingContext(Mapping, 0);
 	}
+	// Touches du joueur, les mêmes que dans la partie complète ; Entrée cède sa place si le joueur la prend
+	Binder = NewObject<UBSInputBinder>(this);
+	Binder->Setup(this, Mapping, {{TEXT("move"), MoveAction}, {TEXT("look"), LookStickAction}, {TEXT("jump"), JumpAction},
+		{TEXT("dash"), DashAction}, {TEXT("attack"), AttackAction}, {TEXT("skill"), SkillAction},
+		{TEXT("ultimate"), UltimateAction}}, {RestartAction});
 	SetInputMode(FInputModeGameOnly());
 }
 
@@ -157,8 +164,9 @@ void ABSPlayerController::OnLookMouse(const FInputActionValue& Value)
 {
 	// Souris : rad par pixel (réglage du jeu Godot) ; vers le haut de l'écran = caméra qui monte
 	const FVector2D D = Value.Get<FVector2D>();
-	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx);
-	AddLook(D.X * DegPerPx, D.Y * DegPerPx);
+	const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
+	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx) * static_cast<float>(Mine.MouseSensitivity);
+	AddLook(D.X * DegPerPx, D.Y * DegPerPx * (Mine.bInvertY ? -1.f : 1.f));
 }
 
 void ABSPlayerController::OnLookStick(const FInputActionValue& Value) { StickLook = Value.Get<FVector2D>(); }
@@ -242,8 +250,9 @@ void ABSPlayerController::PlayerTick(float DeltaTime)
 	Super::PlayerTick(DeltaTime);
 	if (!StickLook.IsNearlyZero())
 	{
-		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS);
-		AddLook(StickLook.X * DegS * DeltaTime, StickLook.Y * DegS * DeltaTime);
+		const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
+		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS) * static_cast<float>(Mine.PadSensitivity);
+		AddLook(StickLook.X * DegS * DeltaTime, StickLook.Y * DegS * DeltaTime * (Mine.bInvertY ? -1.f : 1.f));
 	}
 	ABSPlayableHero* H = Hero();
 	if (!H || !H->Combat || bAutoPiloted)

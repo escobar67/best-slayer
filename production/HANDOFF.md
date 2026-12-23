@@ -30,6 +30,12 @@
   Reproduire : `bash unreal/tools/cloud-tests/run.sh tutoriel` ; en jeu, `open
   L_Fonderie?game=/Script/BestSlayer.BSTutorialGameMode?BSHero=severe` et
   `open L_Fonderie?game=/Script/BestSlayer.BSPracticeGameMode?BSHero=severe?BSBoss=crapaud`.
+- 2026-12-23 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **`src/core` porté en C++ Unreal** dans `Core/` : profil,
+  secours, verrou, maîtrise, réglages, remappage, import du profil Godot, indicateur de sauvegarde. Branchement livré à part, à appliquer par le fil
+  d'intégration : `git apply --3way unreal/BestSlayer/Source/BestSlayer/Private/Core/branchement.patch` (options en cinq onglets, touches du joueur
+  au hub, en partie et dans le HUD). Décisions S-01 à S-20 dans `unreal/DECISIONS.md`. **Jamais compilé avec MSVC ni lancé.** Reste : écran de
+  remappage, partie suspendue côté `Match/`. **Attend le PC** : liste en bas de `Private/Core/README.md`.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh core` (66 tests) et `bash unreal/tools/cloud-tests/check-engine.sh`.
 - 2026-12-23 (Claude, fil « Finir le héros vers Unreal ») : **reste du héros porté en C++ Unreal** (`src/gameplay/player`,
   `camera`), dans `Hero/Control/` : regard et épaule, recul dans la foule, visée corrigée de la parallaxe, aide au stick,
   commandes en trames (joueur, bot, réseau), arrivées, morts, réapparitions et relèves des 4 héros avec leurs plans de

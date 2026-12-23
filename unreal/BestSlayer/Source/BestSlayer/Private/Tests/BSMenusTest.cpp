@@ -925,8 +925,8 @@ BS_TEST(FBSMenusOptionsTest, "BestSlayer.Menus.Options")
 	BS_TRUE("daltonien borné", Fixed.Colorblind >= 0 && Fixed.Colorblind <= 3);
 	FBSMenuOptionsScreen S(Slice().Texts, FBSMenuSettings(), true, false);
 	S.Resize(1920.f);
-	const char* Names[] = {"options_audio", "options_video", "options_jeu", "options_commandes"};
-	for (int32 I = 0; I < 4; ++I)
+	const char* Names[] = {"options_audio", "options_video", "options_jeu", "options_confort", "options_commandes"};
+	for (int32 I = 0; I < 5; ++I)
 	{
 		Wait(S, 0.5f);
 		BS_EQ("onglet", S.GetTab(), I);

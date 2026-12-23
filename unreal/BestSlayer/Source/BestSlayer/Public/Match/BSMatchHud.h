@@ -136,7 +136,7 @@ private:
 	/** Dt : temps de jeu, nul en pause et ralenti avec le monde ; LiveDt : temps réel hors pause, pour les éclats et la carte. */
 	void WatchBoss(float Dt, float LiveDt);
 	static EBSHudPhase PhaseOf(const ABSMatchDirector& D);
-	void FeedSlot(int32 Index, const TCHAR* Name, const TCHAR* Key, const TCHAR* Pad, float ReadyShare, bool bGauge, float Dt);
+	void FeedSlot(int32 Index, const TCHAR* Name, const TCHAR* ActionId, float ReadyShare, bool bGauge, float Dt);
 
 	int32 PaintVitals(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer) const;
 	int32 PaintSlots(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer) const;
@@ -158,6 +158,8 @@ private:
 	/** Bandeau centré, qui s'efface sur les côtés : titre et sous-titre. */
 	void Band(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top, const FString& Title,
 		const FString& Sub, const FLinearColor& Color, float Alpha, float Scale) const;
+	/** Touche choisie par le joueur pour cette action, sur l'appareil qu'il tient. */
+	FString KeyLabel(const TCHAR* ActionId) const;
 	bool OnPad() const;
 
 	static constexpr int32 SlotCount = 3;

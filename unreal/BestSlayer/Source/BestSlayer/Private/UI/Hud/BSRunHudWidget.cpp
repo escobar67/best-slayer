@@ -1,5 +1,7 @@
 #include "UI/Hud/BSRunHudWidget.h"
 
+#include "Core/BSInputBinder.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "../Menus/BSMenuSlateCanvas.h"
 #include "BestSlayer.h"
 #include "Camera/PlayerCameraManager.h"
@@ -190,7 +192,7 @@ void UBSRunHudWidget::WatchReserve(const ABSMatchDirector& D, const ABSMatchPlay
 	{
 		return;
 	}
-	const bool bAsked = PC.WasInputKeyJustPressed(EKeys::C) || PC.WasInputKeyJustPressed(EKeys::ThumbMouseButton) || PC.WasInputKeyJustPressed(EKeys::Gamepad_LeftShoulder);
+	const bool bAsked = UBSInputBinder::WasJustPressed(PC, TEXT("open_offer"));
 	// À terre, rien d'autre à faire : c'est le bon moment pour choisir. Tombé avec un boss, l'ouverture attend la fin de sa chute
 	const bool bAfterFall = bOpenOwed && (DownFor > BSRunHudWidgetDetail::DownBeforeOffersS || !D.IsHeroDown());
 	if ((bAsked || bAfterFall) && Progress.OpenReserve()) { bOpenOwed = false; }
@@ -312,7 +314,7 @@ void UBSRunHudWidget::FillView(const ABSMatchDirector& D, const ABSMatchPlayerCo
 	D.GetProgress(View.Level, Gold, View.XpShare);
 	View.Resources = BSRunHudFill::Resources(Player->Wallet, Progress.GetData().Wallet, {TEXT("gold")}, false);
 	View.Offers = Progress.PendingCount();
-	View.OfferKey = PC.IsOnGamepad() ? TEXT("LB") : TEXT("C");
+	View.OfferKey = UBSSettingsSubsystem::Get() != nullptr ? UBSSettingsSubsystem::Get()->KeyLabel(TEXT("open_offer"), PC.IsOnGamepad()) : FString();
 	View.bQuiet = D.GetStall() != nullptr;
 	if (const UBSMatchHudWidget* M = Main.Get())
 	{
@@ -383,7 +385,7 @@ void UBSRunHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	FillView(*D, *PC, *Progress);
 	Board.Update(View, bPaused ? 0.f : InDeltaTime);
 
-	const bool bHeld = PC->IsInputKeyDown(EKeys::Tab) || PC->IsInputKeyDown(EKeys::Gamepad_Special_Left);
+	const bool bHeld = UBSInputBinder::IsDown(*PC, TEXT("sheet"));
 	const bool bSheet = bHeld && !bPaused && !D->IsOver() && !(Offer.IsValid() && Offer->IsOfferOpen());
 	const float Was = SheetShown;
 	SheetShown = FMath::FInterpConstantTo(SheetShown, bSheet ? 1.f : 0.f, InDeltaTime, 1.f / BSRunHudWidgetDetail::SheetFadeS);
@@ -392,7 +394,7 @@ void UBSRunHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		SheetWait = BSRunHudWidgetDetail::SheetRefreshS;
 		FillSheet(*D, *Progress);
-		Sheet.Key = PC->IsOnGamepad() ? TEXT("Vue") : TEXT("Tab");
+		Sheet.Key = UBSSettingsSubsystem::Get() != nullptr ? UBSSettingsSubsystem::Get()->KeyLabel(TEXT("sheet"), PC->IsOnGamepad()) : FString();
 	}
 	M->SetCovered(SheetShown);
 }
