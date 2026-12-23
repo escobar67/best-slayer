@@ -4912,6 +4912,8 @@
 - U13 : sous 1600 de large (base 1080), les héros deviennent des vignettes et le portrait tient entre la liste et la fiche ; test géométrique à 1440, 1600, 1728 et 1920.
 - `ABSEnemyBase::AttackCooldownScale` (1 par défaut) : récupération et intervalle de tir ; accord du chef d'orchestre le 23/12, test `BestSlayer.Enemies.AttackCooldownScale`.
 - Contrôles : `bash unreal/tools/cloud-tests/run.sh` 511/511 (branche cloud fusionnée) ; `check-engine.sh` 258 fichiers, 0 erreur. JAMAIS compilé par MSVC ni vu en jeu.
+- Limite de `match_effets` : offres et stats du mode « debordement » seulement ; ni les mutateurs en jeu, ni les relances, ni le Marchand (lus, pas testés).
+- E21, E22 : chaque module cloud se lance seul (`match` compris) ; le son d'arrivée du héros part au lever du voile. E23 (partie courte : Entrée en fin de partie recharge sans voile, `Game/BSPlayerController`) laissé au fil d'intégration.
 - Reste, dans `Presentation/` (signalé au fil d'intégration) : avec deux boss, la gerbe de mort (`BSCombatFx`) et la caméra de combat (`BSBossCamera`) suivent un seul boss. `reveal_after_s` à ajouter à `hud.json > loading_screen` (1 s par défaut dans le code).
 - À voir sur PC : signatures de `MoviePlayer.h`, `Containers/Ticker.h`, `SLeafWidget` ; fluidité des quatre trajets en jeu lancé (dans l'éditeur, MoviePlayer est coupé) ; focus clavier et manette après un clic sur le voile ; lisibilité de Nuit Néon et coût de ses lampes.
 
