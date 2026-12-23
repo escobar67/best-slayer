@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **coop en ligne corrigée avant son ouverture** (U34 à U44, E42 à E44,
+  C48, C49 du contrôle AAA). Adresse publique masquée, adresse tirée d'un texte collé (`UI/Menus/BSMenuAddress`), noms, retrait d'un joueur,
+  pause et fin en ligne, hôte parti en pleine partie, « Reconnecté », signaux hors de la barre de boss et du viseur. Décisions D-37 (révisée),
+  D-43 à D-48. **Reste au fil réseau (PR 520)** : remplir `Name` (joueurs et vue), traiter `online.name` et `online.kick`, donner un `Id` stable à
+  chaque signal, garder un `FBSRunHudSignalGlide` dans le HUD (`Update` puis `Paint`) avec `bBossBar`, `bBanner` et `HudScale` ; « Rejouer
+  ensemble » émet `replay`, que sa branche doit mener au salon ; courte protection du héros au retour de liaison. **ATTEND LE PC** : compilation
+  MSVC, AltGr sur AZERTY, pavé à la manette, deux vraies machines.
 - 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **coop en ligne, côté écran** : porte (ouvrir, rejoindre), salon
   (héros, puis équipe, réglages et adresses), reconnexion (`UI/Menus/BSMenuOnline`), dessin des signaux (`UI/Hud/BSRunHudSignals`), entrée
   « Coop en ligne » à l'accueil (cachée tant que le réseau n'est pas lié). Décisions D-37 à D-41. Tests `BestSlayer.Menus.Salon*`,

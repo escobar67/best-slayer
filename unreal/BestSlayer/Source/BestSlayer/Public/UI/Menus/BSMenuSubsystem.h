@@ -69,7 +69,7 @@ public:
 
 	// --- Coop en ligne (UI/Menus/BSMenuOnline) : l'écran ne connaît pas le réseau, le réseau ne dessine rien ---
 	/**
-	 * Demande d'un joueur : host, join (adresse), leave, hero (id), ready (0 ou 1), mode, difficulty, map (id), start,
+	 * Demande d'un joueur : host, join (adresse), name (24 caractères au plus, avant host ou join), kick (emplacement), leave, hero (id), ready (0 ou 1), mode, difficulty, map (id), start,
 	 * give_up. Commun à tous les mondes : à lier une fois. Sans abonné, l'accueil ne propose pas la coop en ligne.
 	 */
 	DECLARE_MULTICAST_DELEGATE_TwoParams(FOnOnlineRequest, const FString& /*Id*/, const FString& /*Arg*/);
@@ -149,6 +149,8 @@ private:
 	void Push(EBSMenuScreenKind Kind, const TSharedPtr<FBSMenuScreen>& Screen);
 	void Pop();
 	/** Écran ouvert de ce genre ; nul sinon. */
+	/** Plus de retour possible : l'écran de reconnexion dit pourquoi, puis ramène à l'accueil. */
+	void EndReconnect(const FString& Why);
 	FBSMenuScreen* Shown(EBSMenuScreenKind Kind) const;
 	/** Ferme un écran où qu'il soit dans la pile. */
 	void Remove(EBSMenuScreenKind Kind);

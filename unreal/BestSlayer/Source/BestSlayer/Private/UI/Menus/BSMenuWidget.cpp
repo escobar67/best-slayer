@@ -14,6 +14,7 @@
 #include "InputCoreTypes.h"
 #include "Misc/Paths.h"
 #include "UI/Menus/BSMenuHub.h"
+#include "UI/Menus/BSMenuOnline.h"
 #include "UI/Menus/BSMenuTransit.h"
 
 namespace BSMenuWidgetDetail
@@ -173,6 +174,10 @@ void UBSMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		Overlay->Time += Dt;
 	}
+	if (BackT >= 0.f)
+	{
+		BackT = BackT + Dt < BSMenuOnline::BackS ? BackT + Dt : -1.f;
+	}
 	if (!Screen.IsValid())
 	{
 		return;
@@ -205,6 +210,7 @@ int32 UBSMenuWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Allott
 	{
 		Screen->Paint(Canvas);
 	}
+	BSMenuOnline::PaintBack(Canvas, BackT, bBackStill);
 	return Canvas.LastLayer();
 }
 
@@ -233,7 +239,7 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 	}
 	Screen->Env.bPad = Key.IsGamepadKey();
 	bCharTaken = false;
-	if (Screen->WantsPaste() && InKeyEvent.IsControlDown())
+	if (Screen->WantsPaste() && InKeyEvent.IsControlDown() && !InKeyEvent.IsAltDown()) // AltGr = Ctrl + Alt : il écrit [ ou @
 	{
 		// Coller : une adresse ou une graine reçue d'un ami ; les autres raccourcis n'écrivent rien
 		if (Key == EKeys::V && !InKeyEvent.IsRepeat())
