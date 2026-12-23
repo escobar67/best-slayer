@@ -4,6 +4,7 @@
   UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/setup_vfx_materials.py"
 
 Crée sous /Game/BestSlayer/Materials/Vfx/ (chemins lus par Private/Vfx/BSVfxWorld.cpp) :
+  - M_VfxMark : marques d'Emprise, vues à travers les corps (pas de test de profondeur).
   - M_VfxGlow : énergie additive non éclairée, déchirée par un bruit qui défile (flammes, lames, traînes). Paramètre Gain.
   - M_VfxDust : bouffées de poussière et de fumée, éclairées par la scène, bords fondus contre le décor.
   - M_VfxSolid : dalles, débris et améthystes, éclairés, facettes nettes.
@@ -163,6 +164,20 @@ def glow():
     finish(mat)
 
 
+def mark():
+    """Marques d'Emprise : même lumière que M_VfxGlow, sans test de profondeur (Godot : no_depth_test), donc lisibles derrière un corps."""
+    mat = fresh_material("M_VfxMark")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("disable_depth_test", True)
+    vc = expr(mat, unreal.MaterialExpressionVertexColor, -900, 0)
+    gain = scalar(mat, "Gain", 8.0, -900, 250)
+    em = custom(mat, "M_VfxMark : lumière", "return Tint * Alpha * Gain;", [("Tint", vc, ""), ("Alpha", vc, "A"), ("Gain", gain, "")], F3, -500, 100)
+    link(em, "", MP.MP_EMISSIVE_COLOR, "M_VfxMark")
+    finish(mat)
+
+
 def dust():
     mat = fresh_material("M_VfxDust")
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
@@ -238,7 +253,7 @@ return float3(1.0, 0.27, 0.05) * ember * Heat * 6.0;
 def main():
     if not eal.does_directory_exist(ROOT):
         eal.make_directory(ROOT)
-    for step in (glow, dust, solid, crater):
+    for step in (glow, mark, dust, solid, crater):
         try:
             step()
         except Exception as exc:  # le rapport garde l'erreur, les autres matériaux se font quand même

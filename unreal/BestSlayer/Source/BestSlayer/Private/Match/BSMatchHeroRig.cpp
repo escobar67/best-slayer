@@ -223,6 +223,7 @@ void UBSMatchHeroRig::SetAim(float YawDeg, float PitchDeg)
 void UBSMatchHeroRig::AbandonCharge()
 {
 	if (UBSSevereKitComponent* S = Severe.Get()) { S->AbandonCharge(); }
+	if (UBSBrecheComponent* B = Breche.Get()) { B->AbandonCharge(); }
 }
 
 void UBSMatchHeroRig::SetInputLocked(bool bLocked)

@@ -275,6 +275,9 @@ void UBSAudioSubsystem::HandleCombatEvent(const FBSCombatEventInfo& Info)
 	case EBSCombatEventKind::ChargeFull:
 		PlayCueInternal(TEXT("hero.charge_full"), true, At, HeroId, false);
 		break;
+	case EBSCombatEventKind::ReturnCutSpent:
+		PlayCueInternal(TEXT("hero.return_cut"), true, At, HeroId, false);
+		break;
 	case EBSCombatEventKind::RisingSlash:
 		PlayCueInternal(TEXT("hero.swing"), true, At, HeroId, false);
 		break;
@@ -296,6 +299,7 @@ void UBSAudioSubsystem::HandleFantassinEvent(const FBSFantassinEventData& Event)
 	{
 	case EBSFantassinEvent::BladeThrow:
 	case EBSFantassinEvent::SpinThrow: Cue = TEXT("hero.blade_throw"); break;
+	case EBSFantassinEvent::BladeRecall: Cue = TEXT("hero.blade_recall"); break;
 	case EBSFantassinEvent::BladeCatch: Cue = TEXT("hero.blade_catch"); break;
 	case EBSFantassinEvent::EmpriseRip: Cue = TEXT("hero.emprise_rip"); break;
 	case EBSFantassinEvent::EmpriseBurst: Cue = TEXT("hero.emprise_burst"); break;
