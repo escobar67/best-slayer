@@ -95,6 +95,8 @@ public:
 	/** Part de recharge restante (1 = vient de partir, 0 = prêt) ; −1 : ce héros n'a pas la capacité. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetDashCooldown() const;
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetSkillCooldown() const;
+	/** Fantassin : la compétence rappellerait la lame en vol. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") bool CanRecallBlade() const;
 	/** Jauge d'ultime (0 à 1) ; −1 : pas d'ultime. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetUltimate() const;
 	/** Portée du coup de base (m) : le viseur dit quand un ennemi est assez près. */

@@ -273,6 +273,12 @@ float UBSMatchHeroRig::GetSkillCooldown() const
 	return -1.f;
 }
 
+bool UBSMatchHeroRig::CanRecallBlade() const
+{
+	const UBSHeroCombatComponent* F = Fantassin.Get();
+	return F && F->CanRecallBlade();
+}
+
 float UBSMatchHeroRig::GetUltimate() const
 {
 	if (const UBSSevereKitComponent* S = Severe.Get()) { return S->GetUltimateRatio(); }
@@ -493,10 +499,12 @@ void UBSMatchHeroRig::HandleSevereEvent(const FBSSevereEventInfo& Info)
 void UBSMatchHeroRig::HandleDemain9Event(const FBSDemain9EventInfo& Info)
 {
 	PlaySound(Info.SoundEvent, GetOwner()->GetActorLocation());
-	if (Info.Kind == EBSDemain9EventKind::SwingActive && Info.ActiveIndex == 0 && !Info.bDisc)
+	if (Info.Kind == EBSDemain9EventKind::SwingActive && Info.IsFirstActive() && !Info.bDisc)
 	{
 		NoteAttack();
-		OnSwing.Broadcast(Info.Direction, Info.ReachCm, Info.HalfAngleDeg, Info.Step);
+		// L'axe du coup, pas celui de la première tranche balayée
+		const FVector Axis = Demain9.IsValid() ? Demain9->GetKit().AttackDir() : Info.Direction;
+		OnSwing.Broadcast(Axis, Info.ReachCm, Info.HalfAngleDeg * static_cast<float>(FMath::Max(Info.ActiveCount, 1)), Info.Step);
 	}
 }
 

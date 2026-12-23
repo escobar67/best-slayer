@@ -100,9 +100,11 @@ BS_TEST(FBSCombatCoup1Test, "BestSlayer.Combat.Combo.Coup1TimingDamageAndArc")
 	// Premier tick actif : secteur de gauche + cible collée (disque de close_range)
 	BS_EQ("Tick actif 1 : secteur + disque collé", B.Count(EBSCombatEvent::SwingActive), 2);
 	const FBSCombatEventData First = B.Log[1];
+	BS_TRUE("Le premier tick actif s'annonce (son, traînée)", First.IsFirstActive());
 	BS_NEAR("Portée du coup (m)", First.Reach, 2.8, 1e-5);
 	BS_TRUE("Le premier tiers balaie à gauche (lacet négatif)", BSHitGeometry::YawFromDir(First.Dir) < -40.f);
 	B.Run(2);
+	BS_FALSE("Les suivants ne le sont plus", B.Last(EBSCombatEvent::SwingActive).IsFirstActive());
 	BS_EQ("3 ticks actifs en tout (+ disque)", B.Count(EBSCombatEvent::SwingActive), 4);
 	BS_TRUE("Le dernier tiers balaie à droite", BSHitGeometry::YawFromDir(B.Last(EBSCombatEvent::SwingActive).Dir) > 40.f);
 	B.Run(7);
@@ -205,6 +207,7 @@ BS_TEST(FBSCombatMoulinetTest, "BestSlayer.Combat.Combo.PauseFinisherIsMoulinet"
 	B.Run(22);
 	const FBSCombatEventData Spin = B.Last(EBSCombatEvent::SwingActive);
 	BS_TRUE("Tour complet (disque)", Spin.bDisc);
+	BS_TRUE("Le Moulinet s'annonce aussi une fois", Spin.IsFirstActive());
 	BS_NEAR("Portée × 1,3", Spin.Reach, 2.8 * 1.3, 1e-4);
 	B.Run(3);
 	BS_EQ("Un seul disque pour le Moulinet (coups 1 et 2 : 3 secteurs + 1 disque collé chacun)", B.Count(EBSCombatEvent::SwingActive), 4 + 4 + 1);

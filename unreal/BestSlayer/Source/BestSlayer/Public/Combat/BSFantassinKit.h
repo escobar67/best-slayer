@@ -119,6 +119,8 @@ struct BESTSLAYER_API FBSBlade
 	FVector Position = FVector(0, 0, 0);
 	/** Sens du lancer (peut monter vers le viseur). */
 	FVector Direction = FVector(1, 0, 0);
+	/** Déplacement réel du dernier tick (m/s), pour l'affichage entre deux ticks. */
+	FVector Velocity = FVector(0, 0, 0);
 	float Damage = 0.f;
 	float ReturnMult = 1.f;
 	float MaxDistance = 0.f;

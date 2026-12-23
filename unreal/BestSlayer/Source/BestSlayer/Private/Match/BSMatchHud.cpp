@@ -513,7 +513,7 @@ void UBSMatchHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 		Health.Update(Rig->GetHealth(), Rig->GetMaxHealth(), LiveDt);
 		const auto Ready = [](float Cooldown) { return Cooldown < 0.f ? -1.f : 1.f - Cooldown; };
 		FeedSlot(0, TEXT("Dash"), TEXT("MAJ"), TEXT("RB"), Ready(Rig->GetDashCooldown()), false, GameDt);
-		FeedSlot(1, TEXT("Compétence"), TEXT("CLIC D"), TEXT("LT"), Ready(Rig->GetSkillCooldown()), false, GameDt);
+		FeedSlot(1, Rig->CanRecallBlade() ? TEXT("Rappeler la lame") : TEXT("Compétence"), TEXT("CLIC D"), TEXT("LT"), Ready(Rig->GetSkillCooldown()), false, GameDt);
 		FeedSlot(2, TEXT("Ultime"), TEXT("E"), TEXT("Y"), Rig->GetUltimate(), true, GameDt);
 	}
 }

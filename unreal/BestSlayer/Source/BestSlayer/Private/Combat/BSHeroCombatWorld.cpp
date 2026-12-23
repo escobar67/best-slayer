@@ -290,6 +290,20 @@ void UBSHeroCombatComponent::GetMarkedTargets(TArray<AActor*>& OutTargets, TArra
 	}
 }
 
+void UBSHeroCombatComponent::GetBladeViews(TArray<FBSBladeView>& Out) const
+{
+	Out.Reset();
+	for (const FBSBlade& Blade : Kit.GetBlades())
+	{
+		FBSBladeView& View = Out.AddDefaulted_GetRef();
+		View.Id = Blade.Id;
+		View.Location = (Blade.Position + Blade.Velocity * Accumulator) * BSHeroCombatWorldDetail::WorldCm;
+		View.Heading = Blade.Velocity.GetSafeNormal(UE_SMALL_NUMBER, Blade.Direction);
+		View.Course = Blade.Direction.GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+		View.bEnergy = Blade.bFromUlt;
+	}
+}
+
 void UBSHeroCombatComponent::Stun(uint64 Id, float Seconds)
 {
 	if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(KnownActor(Id)))

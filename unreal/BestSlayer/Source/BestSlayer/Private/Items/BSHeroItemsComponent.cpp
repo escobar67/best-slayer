@@ -340,7 +340,7 @@ void UBSHeroItemsComponent::HandleDemain9Event(const FBSDemain9EventInfo& Info)
 	{
 		return;
 	}
-	if (Info.Kind == EBSDemain9EventKind::SwingActive && Info.bFinisher && Info.ActiveIndex == 0) { NoteFinisherAhead(true); }
+	if (Info.Kind == EBSDemain9EventKind::SwingActive && Info.bFinisher && Info.IsFirstActive() && !Info.bDisc) { NoteFinisherAhead(true); }
 	else if (Info.Kind == EBSDemain9EventKind::Return) { Feed->NoteSkillRecast(); }
 }
 
@@ -373,7 +373,7 @@ void UBSHeroItemsComponent::HandleFantassinHit(AActor* Struck, const FBSHitPacke
 
 void UBSHeroItemsComponent::HandleFantassinEvent(const FBSCombatEventData& Event)
 {
-	if (Event.Type == EBSCombatEvent::SwingActive && Event.bFinisher && Event.ActiveIndex == 1 && (Event.bMoulinet || !Event.bDisc)) { NoteFinisherAhead(true); }
+	if (Event.Type == EBSCombatEvent::SwingActive && Event.bFinisher && Event.IsFirstActive() && (Event.bMoulinet || !Event.bDisc)) { NoteFinisherAhead(true); }
 }
 
 // --- Le héros (IBSItemEffectHost) ----------------------------------------------------------------------------------------

@@ -465,6 +465,7 @@ void FBSFantassinKit::TickBlades(const FVector& Feet, FBSHeroCombat& Combat, IBS
 			Blades.RemoveAt(I);
 			continue;
 		}
+		B.Velocity = (B.Position - Prev) / TickS;
 		HitWithBlade(B, Prev, Feet, Combat, World);
 		++I;
 	}

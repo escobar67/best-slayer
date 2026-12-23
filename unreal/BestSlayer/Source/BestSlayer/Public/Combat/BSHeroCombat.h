@@ -128,6 +128,9 @@ struct BESTSLAYER_API FBSCombatEventData
 	bool bCharge = false;
 	/** Part de charge (0 à 1) de l'Estoc chargé. */
 	float Ratio = 0.f;
+
+	/** Premier tick actif du coup : ActiveIndex compte à partir de 1. À tester pour ce qui part une fois par coup (traînée, son). */
+	bool IsFirstActive() const { return ActiveIndex == 1; }
 };
 
 /** Nature d'un coup, pour le paquet de dégâts et le rendu. */

@@ -65,6 +65,9 @@ struct BESTSLAYER_API FBSCombatEventInfo
 	/** Ruée de l'Estoc chargé, et sa part de charge (0 à 1). */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bCharge = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float Ratio = 0.f;
+
+	/** Premier tick actif du coup : ActiveIndex compte à partir de 1. À tester pour ce qui part une fois par coup (traînée, son). */
+	bool IsFirstActive() const { return ActiveIndex == 1; }
 };
 
 /** Coup du héros qui a porté. */
@@ -117,6 +120,19 @@ struct BESTSLAYER_API FBSHeroHurtInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float Knockback = 0.f;
 	/** Le coup a porté, même si un bouclier a tout absorbé (Taken = 0) : éclair et son « hurt » jouent quand même. */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bLanded = false;
+};
+
+/** Lame en vol, pour l'affichage (cm, monde). */
+struct BESTSLAYER_API FBSBladeView
+{
+	int32 Id = 0;
+	FVector Location = FVector::ZeroVector;
+	/** Sens du mouvement, unitaire. */
+	FVector Heading = FVector::ForwardVector;
+	/** Sens du lancer, à plat : le plan de la lame se penche autour de lui et ne bascule pas au retour. */
+	FVector Course = FVector::ForwardVector;
+	/** Lame de l'ultime : pure énergie, sans modèle 3D. */
+	bool bEnergy = false;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnCombatEventBP, const FBSCombatEventInfo&, Event);
@@ -334,6 +350,9 @@ public:
 	void CreditItemHit(const FString& Tag, bool bKilled);
 	/** Pieds (m) des cibles marquées par l'Emprise, avec leur nombre de marques (effets, HUD). */
 	void GetMarkedTargets(TArray<AActor*>& OutTargets, TArray<int32>& OutMarks) const;
+
+	/** Lames en vol, à leur place de cette image (entre deux ticks de simulation). */
+	void GetBladeViews(TArray<FBSBladeView>& Out) const;
 
 	/** Remplace les réglages lus au lancement (tests, réglage en direct). */
 	void ApplyConfig(const FBSCombatConfig& InConfig);
