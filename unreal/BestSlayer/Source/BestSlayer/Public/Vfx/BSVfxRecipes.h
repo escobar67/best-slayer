@@ -169,7 +169,6 @@ namespace BSVfxRecipes
 
 	/** Lame de temps et ses échos, de plus en plus pâles. */
 	BESTSLAYER_API void DemainKick(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step, bool bFinisher);
-	BESTSLAYER_API void DemainThrust(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float LengthCm);
 	BESTSLAYER_API void DemainStep(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To);
 	BESTSLAYER_API void DemainEcho(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, float RadiusCm);
 	BESTSLAYER_API void DemainDive(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float RadiusCm, bool bOnGround);

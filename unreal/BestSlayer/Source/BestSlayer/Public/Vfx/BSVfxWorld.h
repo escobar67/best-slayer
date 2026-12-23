@@ -169,6 +169,7 @@ private:
 	void OnBreche(const FBSBrecheEventInfo& Event);
 	UFUNCTION() void OnSevere(const FBSSevereEventInfo& Event);
 	UFUNCTION() void OnDemain(const FBSDemain9EventInfo& Event);
+	UFUNCTION() void OnDemainHit(const FBSDemain9HitInfo& Hit);
 
 	/** Prépare la simulation pour un effet : sol, densité (budget de lisibilité, distance). Faux = ne rien montrer. */
 	bool Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS);
@@ -176,6 +177,8 @@ private:
 	FVector FloorUnder(const FVector& At) const;
 	/** Place libre (cm) de From vers Along avant un mur. */
 	float ClearAhead(const FVector& From, const FVector& Along) const;
+	/** Rayon frappé par la percée ou l'Élan (cm), lu dans le kit. */
+	float DemainRadius(bool bCharge) const;
 	FVector HeroFeet() const;
 	FVector HeroFacing() const;
 	/** Main de Sévère qui charge l'Éventail, sur le corps en lévitation. */

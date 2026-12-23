@@ -2134,26 +2134,6 @@ namespace BSVfxRecipes
 		Light(Sim, Tip, R.Body, S.N(TEXT("aaa.kick.light_energy")) * K, 350.f, 0.12f);
 	}
 
-	void DemainThrust(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float LengthCm)
-	{
-		const FBSVfxSheet& S = Cfg.Demain9;
-		const FVector F = Flat(Dir);
-		const FVector From = Feet + UpZ * 128.0 + Yaw(F, 90.f) * 42.0; // de côté : le corps ne cache pas la lance
-		const float Length = LengthCm > 0.f ? LengthCm : S.N(TEXT("aaa.thrust.length")) * CmPerM;
-		const int32 N = S.I(TEXT("aaa.thrust.echoes")) + 1;
-		for (int32 I = 0; I < N; ++I)
-		{
-			const float K = static_cast<float>(I);
-			DemainLance(Sim, Cfg, From - F * (30.f * K), F, Length, S.N(TEXT("aaa.thrust.width")), S.N(TEXT("aaa.thrust.life_s")), 1.4f * FMath::Pow(S.N(TEXT("aaa.echo_fade")), K), S.N(TEXT("aaa.thrust.echo_gap_s")) * K);
-		}
-		for (int32 J = -1; J <= 1; J += 2)
-		{
-			DemainLance(Sim, Cfg, Feet + UpZ * (J > 0 ? 90.0 : 70.0) + Yaw(F, 90.f * static_cast<float>(J)) * 48.0, Yaw(F, 9.f * static_cast<float>(J)), Length * 0.75f, S.N(TEXT("aaa.thrust.width")) * 0.45f, S.N(TEXT("aaa.thrust.life_s")), 0.7f, 0.02f);
-		}
-		Sim.TimeShards(From + F * Length, 6, 4.5f, 0.2f, Cfg.DemainRamp.Body);
-		Light(Sim, From + F * 150.0, Cfg.DemainRamp.Body, 1.6f, 400.f, 0.14f);
-	}
-
 	void DemainStep(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To)
 	{
 		const FBSVfxSheet& S = Cfg.Demain9;

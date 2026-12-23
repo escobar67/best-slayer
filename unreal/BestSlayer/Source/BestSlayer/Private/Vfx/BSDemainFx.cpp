@@ -5,11 +5,8 @@ namespace BSDemainFxDetail
 	using namespace BSVfxMath;
 
 	const FVector DemainUp(0.0, 0.0, 1.0);
-	/** Lance maîtresse : à hauteur d'épaule, d'un côté du corps (cm). */
+	/** Départ de la lance maîtresse : à hauteur d'épaule (cm). */
 	constexpr double LanceHeight = 128.0;
-	constexpr double LanceSide = 84.0;
-	/** Lance fine, presque sous la caméra d'épaule : vue de dos, elle ne coupe pas le corps (cm). */
-	constexpr double ThinSide = 82.0;
 
 	FBSVfxSpear Lance(const FBSVfxConfig& Cfg, float NearCm, const FVector& Start, const FVector& Axis, float LengthCm, float WidthM, float LifeS, float Energy)
 	{
@@ -127,19 +124,20 @@ void FBSDemainFx::FeedTrails(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVec
 	Sim.FeedTrail(TrailKey + 2, Chest - Side * Wide - DemainUp * 30.0, Radius * Thin, Life * 1.15f, Energy * 1.7f, Silver, Worn * Life, NearEye);
 }
 
-void FBSDemainFx::LungeStart(const FVector& InFrom, const FVector& InDir, bool bHeavy, bool bLeft)
+void FBSDemainFx::LungeStart(const FVector& InFrom, const FVector& InDir, bool bHeavy, float RadiusCm, bool bLeft, float RightCm, float LeftCm)
 {
 	From = InFrom;
 	Last = InFrom;
 	Clear = 100000.f;
-	SideClear = SideOpen;
-	OtherClear = SideOpen;
+	SideClear = FMath::Min(bLeft ? LeftCm : RightCm, SideOpen);
+	OtherClear = FMath::Min(bLeft ? RightCm : LeftCm, SideOpen);
 	Hand = bLeft ? -1.f : 1.f;
 	TrailS = 0.f;
 	Dir = BSVfxMath::Flat(InDir);
 	Way = Dir;
 	bLunge = true;
 	bHeavyLunge = bHeavy;
+	HitRadius = RadiusCm;
 }
 
 FVector FBSDemainFx::Axis(const FVector& Feet) const
@@ -149,13 +147,17 @@ FVector FBSDemainFx::Axis(const FVector& Feet) const
 	return Run.Size() > 60.0 ? Run.GetSafeNormal() : Dir;
 }
 
-bool FBSDemainFx::PassLeft(const FVector& Feet, const FVector& Along, const FVector& Eye, float RightCm, float LeftCm)
+bool FBSDemainFx::PassLeft(const FVector& Feet, const FVector& Along, const FVector& Eye, float RadiusCm, float RightCm, float LeftCm)
 {
-	const FVector Right = BSVfxMath::Yaw(BSVfxMath::Flat(Along), 90.f);
-	const bool bEyeRight = FVector::DotProduct(Eye - Feet, Right) >= 0.0;
-	const float Wanted = bEyeRight ? LeftCm : RightCm;
-	const float Other = bEyeRight ? RightCm : LeftCm;
-	return Wanted < 100.f && Other > Wanted ? !bEyeRight : bEyeRight;
+	const FVector F = BSVfxMath::Flat(Along);
+	const FVector Seen = Feet - Eye;
+	const bool bEyeRight = FVector::DotProduct(Seen, BSVfxMath::Yaw(F, 90.f)) <= 0.0;
+	// Vue de dos, la lance qui rejoint l'axe longe le corps du côté de la caméra d'épaule ; de profil, elle passe derrière lui
+	const bool bBehind = FMath::Abs(static_cast<float>(FVector::DotProduct(F, BSVfxMath::Flat(Seen)))) > 0.7f;
+	const bool bLeft = bBehind ? !bEyeRight : bEyeRight;
+	const float Wanted = bLeft ? LeftCm : RightCm;
+	const float Other = bLeft ? RightCm : LeftCm;
+	return Wanted < RadiusCm + 10.f && Other > Wanted ? !bLeft : bLeft;
 }
 
 FVector FBSDemainFx::Beside(const FVector& Feet) const
@@ -163,33 +165,43 @@ FVector FBSDemainFx::Beside(const FVector& Feet) const
 	return BSVfxMath::Yaw(BSVfxMath::Flat(Axis(Feet)), 90.f * Hand);
 }
 
-float FBSDemainFx::Room(float SideCm)
+float FBSDemainFx::Edge(float FreeCm, float WidthCm) const
 {
-	return FMath::Clamp((SideCm - 8.f) / 92.f, 0.f, 1.f);
+	return FMath::Max(FMath::Clamp(FreeCm - 8.f, 0.f, HitRadius) - WidthCm * 0.5f, 0.f);
 }
 
-FVector FBSDemainFx::Shoulder(const FVector& Feet) const
+FVector FBSDemainFx::Foot(const FBSVfxConfig& Cfg, const FVector& Feet) const
 {
-	using namespace BSDemainFxDetail;
-	return Feet + DemainUp * LanceHeight + Beside(Feet) * (LanceSide * static_cast<double>(Room(SideClear)));
+	const FBSVfxSheet& U = Cfg.DemainHeld;
+	return Feet + FVector(0, 0, U.N(TEXT("lunge.foot_height")) * BSVfxMath::CmPerM)
+		+ Beside(Feet) * static_cast<double>(FMath::Min(U.N(TEXT("lunge.foot_side")) * BSVfxMath::CmPerM, Edge(SideClear, 0.f)));
 }
 
-void FBSDemainFx::Lances(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, bool bHold) const
+void FBSDemainFx::Lances(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, bool bHold, float Fade) const
 {
 	using namespace BSDemainFxDetail;
 	const FBSVfxSheet& S = Cfg.Demain9;
 	const FBSVfxSheet& U = Cfg.DemainHeld;
 	const FVector Along = Axis(Feet);
-	const FVector Side = Beside(Feet) * static_cast<double>(Room(SideClear));
-	const float Lead = FMath::Min(U.N(TEXT("lunge.lead")) * CmPerM, Clear);
-	const float Run = static_cast<float>((Feet - From).Size()) + Lead;
+	const FVector Side = Beside(Feet);
+	const float Gone = static_cast<float>((Feet - From).Size());
+	const float Lead = FMath::Min(HitRadius + U.N(TEXT("lunge.lead")) * CmPerM, Clear);
 	const float Width = S.N(TEXT("aaa.thrust.width")) * (bHeavyLunge ? U.N(TEXT("lunge.heavy_width")) : 1.f);
 	const float Life = S.N(TEXT("aaa.thrust.life_s"));
-	const auto Put = [&](FBSVfxSpear L)
+	const float Lag = U.N(TEXT("lunge.echo_lag")) * CmPerM;
+	const float Pale = U.N(TEXT("lunge.echo_fade"));
+	const auto Put = [&](const FVector& Start, const FVector& End, float WidthM, float Energy, float Blue)
 	{
-		if (L.LengthCm < L.WidthCm * 3.f)
+		const FVector Way3 = End - Start;
+		const float Length = static_cast<float>(Way3.Size());
+		if (Length < WidthM * CmPerM * 3.f || FVector::DotProduct(Way3, Along) <= 0.0)
 		{
 			return; // trop courte pour se lire comme une lance : une tache
+		}
+		FBSVfxSpear L = Lance(Cfg, NearEye, Start, Way3 / static_cast<double>(Length), Length, WidthM, Life, Energy * Fade);
+		if (Blue > 0.f)
+		{
+			L.Ramp = Bluish(Cfg.DemainRamp, Blue);
 		}
 		L.Sweep = 0.001f; // déjà déployée : c'est la ruée qui l'étire
 		if (bHold)
@@ -201,44 +213,71 @@ void FBSDemainFx::Lances(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector&
 			Sim.Add(L);
 		}
 	};
-	// Lance maîtresse, de côté pour que le corps ne la cache pas, puis ses échos en retard, plus bas et plus bleus : le passé suit
-	const int32 Echoes = S.I(TEXT("aaa.thrust.echoes"));
-	for (int32 I = 0; I <= Echoes; ++I)
+	const float ThinWidth = Width * 0.4f;
+	const float Near = Edge(SideClear, ThinWidth * CmPerM);
+	const float Far = Edge(OtherClear, ThinWidth * CmPerM);
+	// Lance maîtresse : elle part de côté, à l'épaule, et finit au bout du pied tendu, dans l'axe du coup
+	const FVector Tip = Foot(Cfg, Feet) + Along * static_cast<double>(Lead);
+	const FVector Start = From + DemainUp * LanceHeight + Side * static_cast<double>(Edge(SideClear, Width * CmPerM) * FMath::Min(Gone / 300.f, 1.f));
+	Put(Start, Tip, Width, 1.f, 0.f);
+	// Son écho, en retard et plus bleu : le passé suit
+	const FVector Back = (Tip - Start).GetSafeNormal() * static_cast<double>(Lag * 1.6f);
+	Put(Start - DemainUp * 34.0, Tip - Back - DemainUp * 34.0, Width * 0.6f, Pale, 0.8f);
+	// Deux lances fines aux bords de la zone frappée : plus écartées pour l'Élan que pour la percée
+	Put(From + DemainUp * 92.0 + Side * static_cast<double>(Near), Feet + DemainUp * 92.0 + Side * static_cast<double>(Near), ThinWidth, 0.42f, 0.5f);
+	Put(From + DemainUp * 84.0 - Side * static_cast<double>(Far), Feet + DemainUp * 84.0 - Side * static_cast<double>(Far), ThinWidth, 0.42f, 0.5f);
+}
+
+void FBSDemainFx::Echo(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& InFrom, const FVector& To, float RadiusCm, bool bHit, float ClearCm, float RightCm, float LeftCm) const
+{
+	if (!((To - InFrom).Size() > 1.0))
 	{
-		const float K = static_cast<float>(I);
-		const FVector Base = From + DemainUp * (LanceHeight - 30.0 * K) + Side * (LanceSide - 16.0 * K);
-		FBSVfxSpear L = Lance(Cfg, NearEye, Base, Along, Run - K * U.N(TEXT("lunge.echo_lag")) * CmPerM, Width * (1.f - 0.22f * K), Life, FMath::Pow(U.N(TEXT("lunge.echo_fade")), K));
-		if (I > 0)
-		{
-			L.Ramp = Bluish(Cfg.DemainRamp, 0.5f * K);
-		}
-		Put(L);
+		return;
 	}
-	// Une seule fine lance de l'autre côté : elle encadre le corps sans le couvrir
-	FBSVfxSpear Thin = Lance(Cfg, NearEye, From + DemainUp * 84.0 - Beside(Feet) * (ThinSide * static_cast<double>(Room(OtherClear))), Along, Run * 0.8f, Width * 0.4f, Life, 0.5f);
-	Thin.Ramp = Bluish(Cfg.DemainRamp, 0.5f);
-	Put(Thin);
+	// La même lance, du même côté, plus pâle : le passé rejoue le coup
+	FBSDemainFx Ghost;
+	Ghost.LungeStart(InFrom, To - InFrom, true, RadiusCm, HeavyHand < 0.f, RightCm, LeftCm);
+	Ghost.NearEye = NearEye;
+	Ghost.Clear = ClearCm;
+	Ghost.Lances(Sim, Cfg, To, false, Cfg.DemainHeld.N(TEXT("lunge.ghost")));
+	if (bHit)
+	{
+		Sim.TimeShards(Ghost.Foot(Cfg, To), 4, 3.f, 0.2f, Cfg.DemainRamp.Body);
+	}
+}
+
+void FBSDemainFx::LungeHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, bool bHeavy)
+{
+	using namespace BSDemainFxDetail;
+	const FBSVfxSheet& U = Cfg.DemainHeld;
+	const float Power = bHeavy ? 1.25f : 1.f;
+	const int32 Shards = FMath::RoundToInt(U.N(TEXT("lunge.shards")) * Power);
+	if (bStruck)
+	{
+		Sim.TimeShards(At, Shards / 2, 3.5f, 0.2f, Cfg.DemainRamp.Body); // les suivants : des éclats, sans second éclair
+		return;
+	}
+	bStruck = true;
+	Star(Sim, Cfg, At, U.N(TEXT("lunge.star")) * Power);
+	Sim.TimeShards(At, Shards, 4.5f, 0.2f, Cfg.DemainRamp.Body);
+	Glint(Sim, Cfg, At, U.N(TEXT("lunge.light")) * Power, 400.f, 0.14f);
 }
 
 void FBSDemainFx::LungeEnd(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& To, float ClearCm)
 {
-	using namespace BSDemainFxDetail;
 	if (!bLunge)
 	{
 		return;
 	}
-	const FBSVfxSheet& U = Cfg.DemainHeld;
 	Clear = ClearCm;
 	Lances(Sim, Cfg, To, false);
 	bLunge = false;
+	bStruck = false;
 	TrailS = 0.f;
-	// Un point, au bout de la lance maîtresse, devant le mur s'il y en a un
-	const float Power = bHeavyLunge ? 1.25f : 1.f;
-	const FVector Along = Axis(To);
-	const FVector At = Shoulder(To) + Along * static_cast<double>(FMath::Min(U.N(TEXT("lunge.lead")) * CmPerM, Clear));
-	Star(Sim, Cfg, At, U.N(TEXT("lunge.star")) * Power);
-	Sim.TimeShards(At, FMath::RoundToInt(U.N(TEXT("lunge.shards")) * Power), 4.5f, 0.2f, Cfg.DemainRamp.Body);
-	Glint(Sim, Cfg, At, U.N(TEXT("lunge.light")) * Power, 400.f, 0.14f);
+	if (bHeavyLunge)
+	{
+		HeavyHand = Hand;
+	}
 }
 
 void FBSDemainFx::DrawPulse(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FPulse& Pulse) const
@@ -328,6 +367,7 @@ void FBSDemainFx::Step(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSDemainF
 			// Ruée coupée (dash, coup reçu, mort) : elle se dissout où elle en était, sans point d'impact
 			Lances(Sim, Cfg, Last, false);
 			bLunge = false;
+			bStruck = false;
 		}
 	}
 

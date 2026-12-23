@@ -293,6 +293,7 @@ void ABSVfxWorld::BindHero()
 		Demain = DemainKit;
 		DemainFx.Reset();
 		DemainKit->OnDemain9EventBP.AddUniqueDynamic(this, &ABSVfxWorld::OnDemain);
+		DemainKit->OnDemain9HitBP.AddUniqueDynamic(this, &ABSVfxWorld::OnDemainHit);
 	}
 	if (UBSBrecheComponent* BrecheKit = Pawn->FindComponentByClass<UBSBrecheComponent>())
 	{
@@ -315,6 +316,7 @@ void ABSVfxWorld::UnbindHero()
 	if (UBSDemain9KitComponent* DemainKit = Demain.Get())
 	{
 		DemainKit->OnDemain9EventBP.RemoveDynamic(this, &ABSVfxWorld::OnDemain);
+		DemainKit->OnDemain9HitBP.RemoveDynamic(this, &ABSVfxWorld::OnDemainHit);
 	}
 	if (UBSBrecheComponent* BrecheKit = Breche.Get())
 	{
@@ -372,6 +374,17 @@ FVector ABSVfxWorld::FloorUnder(const FVector& At) const
 bool ABSVfxWorld::Follows(const AActor* Body) const
 {
 	return Body && HeroPawn.Get() == Body;
+}
+
+float ABSVfxWorld::DemainRadius(bool bCharge) const
+{
+	const UBSDemain9KitComponent* Kit = Demain.Get();
+	if (!Kit)
+	{
+		return 90.f;
+	}
+	const FBSDemain9Config& D9 = Kit->GetKit().GetConfig();
+	return (bCharge ? D9.ChargeHitRadius : D9.DashAttackHitRadius) * BSVfxMath::CmPerM; // le kit compte en mètres
 }
 
 float ABSVfxWorld::ClearAhead(const FVector& From, const FVector& Along) const
@@ -969,6 +982,18 @@ void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
 	}
 }
 
+void ABSVfxWorld::OnDemainHit(const FBSDemain9HitInfo& Hit)
+{
+	const bool bHeavy = Hit.Tag == TEXT("elan");
+	if (!Hit.Target || !(bHeavy || Hit.Tag == TEXT("dash_attack")))
+	{
+		return;
+	}
+	const FVector Feet = HeroFeet();
+	Begin(Feet, static_cast<float>(FloorUnder(Feet).Z), 1, 0.4f);
+	DemainFx.LungeHit(Sim, Config, Hit.ImpactPoint, bHeavy);
+}
+
 void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 {
 	const FVector Feet = Event.From;
@@ -994,17 +1019,19 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 	}
 	case EBSDemain9EventKind::LungeStart: // la lance part avec le coup et suit la ruée (FeedHero)
 	{
-		// À l'opposé de la caméra d'épaule, pour ne pas barrer le corps ; un mur de ce côté la renvoie en face
 		const FVector Right = BSVfxMath::Yaw(BSVfxMath::Flat(Event.Direction), 90.f);
 		const FVector Shoulder = Event.From + FVector(0, 0, 128);
 		FVector View;
 		Eye(View);
-		DemainFx.LungeStart(Event.From, Event.Direction, Event.bCharge,
-			FBSDemainFx::PassLeft(Event.From, Event.Direction, View, ClearAhead(Shoulder, Right), ClearAhead(Shoulder, Right * -1.0)));
+		const float Radius = DemainRadius(Event.bCharge);
+		const float RightCm = ClearAhead(Shoulder, Right);
+		const float LeftCm = ClearAhead(Shoulder, Right * -1.0);
+		DemainFx.LungeStart(Event.From, Event.Direction, Event.bCharge, Radius,
+			FBSDemainFx::PassLeft(Event.From, Event.Direction, View, Radius, RightCm, LeftCm), RightCm, LeftCm);
 		break;
 	}
 	case EBSDemain9EventKind::LungeEnd:
-		DemainFx.LungeEnd(Sim, Config, Event.To, ClearAhead(DemainFx.Shoulder(Event.To), DemainFx.Axis(Event.To)));
+		DemainFx.LungeEnd(Sim, Config, Event.To, ClearAhead(DemainFx.Foot(Config, Event.To), DemainFx.Axis(Event.To)));
 		break;
 	case EBSDemain9EventKind::ChargeReady:
 		BSVfxRecipes::DemainCharge(Sim, Config, Feet, false);
@@ -1021,7 +1048,13 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 	case EBSDemain9EventKind::EchoFired:
 		if (Event.bCharge)
 		{
-			BSVfxRecipes::DemainThrust(Sim, Config, Event.From, Event.To - Event.From, static_cast<float>(FVector::Dist2D(Event.From, Event.To)));
+			// La place est remesurée sur son trajet : l'écho d'un Élan inversé part de l'ancre
+			const FVector Along = BSVfxMath::Flat(Event.To - Event.From);
+			const FVector Right = BSVfxMath::Yaw(Along, 90.f);
+			const FVector Start = Event.From + FVector(0, 0, 100);
+			const FVector End = Event.To + FVector(0, 0, 100);
+			DemainFx.Echo(Sim, Config, Event.From, Event.To, DemainRadius(true), Event.Count > 0, ClearAhead(End, Along),
+				FMath::Min(ClearAhead(Start, Right), ClearAhead(End, Right)), FMath::Min(ClearAhead(Start, Right * -1.0), ClearAhead(End, Right * -1.0)));
 		}
 		else
 		{
@@ -1244,7 +1277,7 @@ void ABSVfxWorld::FeedHero(float Dt)
 		{
 			Frame.SideCm = ClearAhead(Frame.Feet + FVector(0, 0, 128), DemainFx.Beside(Frame.Feet));
 			Frame.OtherCm = ClearAhead(Frame.Feet + FVector(0, 0, 84), DemainFx.Beside(Frame.Feet) * -1.0);
-			Frame.ClearCm = ClearAhead(DemainFx.Shoulder(Frame.Feet), DemainFx.Axis(Frame.Feet));
+			Frame.ClearCm = ClearAhead(DemainFx.Foot(Config, Frame.Feet), DemainFx.Axis(Frame.Feet));
 		}
 		Frame.bCharging = Kit->IsCharging();
 		Frame.ChargeRatio = Kit->GetChargeRatio();
