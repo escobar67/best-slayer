@@ -435,6 +435,7 @@ void ABSAaaWorld::Tick(float DeltaSeconds)
 	StepRecycler(DeltaSeconds);
 	StepRecyclerHeart(DeltaSeconds);
 	StepBodies(DeltaSeconds);
+	StepHeroBody(DeltaSeconds);
 	StepOrbs(DeltaSeconds);
 	StepZones(DeltaSeconds);
 	for (int32 I = ZoneDecalsUsed; I < ZoneDecals.Num(); ++I)
@@ -443,7 +444,7 @@ void ABSAaaWorld::Tick(float DeltaSeconds)
 	}
 	Flip.SetFrozen(IsFrozen());
 	Flip.Step(DeltaSeconds);
-	Air.Step(DeltaSeconds);
+	Air.Step(IsFrozen() ? 0.f : DeltaSeconds);
 	PushFlips();
 	PushAir();
 	PushSolid();
@@ -667,12 +668,18 @@ void ABSAaaWorld::ShowDecal(const FBSAaaZoneMark& Mark)
 	const FBSPresentationData& P = FBSPresentationData::Get();
 	if (ZoneDecalsUsed >= ZoneDecals.Num())
 	{
-		UMaterialInterface* Master = ZoneDecals.Num() < MaxDecals && !P.ZoneMaterial.IsEmpty() ? LoadObject<UMaterialInterface>(nullptr, *P.ZoneMaterial) : nullptr;
-		if (!Master)
+		if (!bZoneAsked)
+		{
+			// Un seul essai : une matière absente se dit une fois au journal, pas à chaque image
+			bZoneAsked = true;
+			ZoneMaster = P.ZoneMaterial.IsEmpty() ? nullptr : LoadObject<UMaterialInterface>(nullptr, *P.ZoneMaterial);
+			if (!ZoneMaster) { UE_LOG(LogBestSlayer, Warning, TEXT("Effets : matière de zone absente (%s), zones sans sol."), *P.ZoneMaterial); }
+		}
+		if (!ZoneMaster || ZoneDecals.Num() >= MaxDecals)
 		{
 			return;
 		}
-		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Master, this);
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(ZoneMaster, this);
 		UDecalComponent* Decal = NewObject<UDecalComponent>(this);
 		Decal->SetUsingAbsoluteLocation(true);
 		Decal->SetUsingAbsoluteRotation(true);
@@ -704,6 +711,10 @@ void ABSAaaWorld::DrawGlow(FBSVfxMesh& Glow)
 	}
 	const float EnergyRef = Vfx.IsValid() ? Vfx->GetEnergyRef() : 4.f;
 	Laser.Build(View, EnergyRef, Glow);
+	if (ChainK > 0.01f)
+	{
+		BSAaaRecipes::ChainHeat(Glow, View, ChainFrom, ChainTo, ChainSag, Clock, ChainK, EnergyRef);
+	}
 	if (const ABSCrapaud* Boss = ToadBoss.Get(); Boss && GulpK > 0.01f)
 	{
 		const FVector Mouth = ToadMouth(*Boss);

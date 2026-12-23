@@ -485,11 +485,11 @@ bool ABSVfxWorld::Begin(const FVector& At, float GroundZ, int32 Priority, float 
 	return true;
 }
 
-void ABSVfxWorld::Felt(const FVector& At, float Trauma, float KickM)
+void ABSVfxWorld::Felt(const FVector& At, float Trauma, float KickM, bool bBossFloor)
 {
 	if (Trauma > 0.f && HeroPawn.IsValid())
 	{
-		OnFeltShake.Broadcast(Trauma, BSVfxMath::Flat(HeroPawn->GetActorLocation() - At), KickM);
+		(bBossFloor ? OnBossFeltShake : OnFeltShake).Broadcast(Trauma, BSVfxMath::Flat(HeroPawn->GetActorLocation() - At), KickM);
 	}
 }
 
@@ -511,7 +511,7 @@ void ABSVfxWorld::BossFeel(const ABSBossBase* Boss, FName Feel, const FVector& A
 	{
 		const float DistM = static_cast<float>(FVector::Dist2D(W->HeroPawn->GetActorLocation(), At) / BSVfxActor::CmPerMeter);
 		W->Felt(At, FBSVfxConfig::FeltTrauma(Attack->Trauma, Attack->RadiusM, DistM, W->Config.Boss.MinShare),
-			FBSVfxConfig::FeltKick(Attack->KickM, Attack->RadiusM, DistM));
+			FBSVfxConfig::FeltKick(Attack->KickM, Attack->RadiusM, DistM), true);
 	}
 }
 
@@ -1444,6 +1444,7 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	Sim.OpenFlash(GetWorld()->GetTimeSeconds());
 	FeedOrbs(DeltaSeconds);
 	FeedHero(DeltaSeconds);
+	Sim.SetFrozen(ABSAaaWorld::IsHitstop(this));
 	Sim.Step(DeltaSeconds);
 
 	FVector Camera;

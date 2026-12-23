@@ -54,16 +54,17 @@ void ABSAaaWorld::Toad(const ABSCrapaud* Boss, EBSAaaToad Moment, const FVector&
 	{
 	case EBSAaaToad::Splash:
 		Fx->Play(At, 0.8f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::AcidSplash(Sim, Cfg, At, RadiusCm, bFirst); });
-		W->LateSounds.Add(FLateSound{TEXT("boss_impact_mere_crachat"), At, SoundDelayS});
+		// Son : BSCrapaud > UBSAudioSubsystem::CueAfter (mere_crachat.mortar_land / _quiet, audio_cues.json), décalé de SoundDelayS
+		static_cast<void>(SoundDelayS);
 		break;
 	case EBSAaaToad::Lock:
-		W->Sound(TEXT("bos_mere_crachat_lock"), At); // la gerbe du verrou est jouée par FBSAaaLaser
+		// son : BSCrapaud > Cue mere_crachat.jet_lock ; la gerbe du verrou est jouée par FBSAaaLaser
 		break;
 	case EBSAaaToad::GulpSpit:
 	{
 		const FVector Mouth = ToadMouth(*Boss);
 		Fx->Play(At, 0.8f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::GulpSpit(Sim, Cfg, Mouth, Boss->GetActorForwardVector()); });
-		W->Sound(TEXT("bos_mere_crachat_attack_mortar"), Mouth);
+		// son : BSCrapaud > Cue mere_crachat.gulp_spit (audio_cues.json)
 		break;
 	}
 	case EBSAaaToad::HopLand:
@@ -105,9 +106,7 @@ void ABSAaaWorld::StepToad(float Dt)
 		Pose.ReticleCm = Boss->GetReticleRadiusCm();
 		if (Pose.bFiring && !bLaserSeen)
 		{
-			// Départ entendu à la gueule, contact entendu au mur
-			Sound(TEXT("explosion"), Pose.Mouth + Pose.Dir * Pose.LengthCm);
-			Sound(TEXT("imp_mere_crachat"), Pose.Mouth);
+			// Son du départ : bos_mere_crachat_attack_jet (animateur du boss, audio_cues.json), comme Godot ; rien en plus ici
 			Air.Play(TEXT("severe_fan"), FVector(Pose.Mouth.X, Pose.Mouth.Y, Pose.FloorZ), 0.f, DustUnder());
 		}
 	}
@@ -170,6 +169,7 @@ void ABSAaaWorld::StepToad(float Dt)
 void ABSAaaWorld::StepForeman(float Dt)
 {
 	SolidBuffer.Reset();
+	ChainK = 0.f;
 	const ABSContremaitre* Boss = Foreman.Get();
 	if (!Boss || Boss->IsDead())
 	{
@@ -196,8 +196,12 @@ void ABSAaaWorld::StepForeman(float Dt)
 		const FVector Line = Hook - Hand;
 		// Tendue quand elle tire, molle quand elle vole ou pend
 		const float Slack = Step == EBSHookStep::Pull ? 0.01f : Step == EBSHookStep::Fly ? 0.05f : 0.09f;
-		BSAaaRecipes::Chain(SolidBuffer, Hand, Hook, static_cast<float>(Line.Size()) * Slack, 26.f);
-		BSAaaRecipes::Hook(SolidBuffer, Hook, Line.IsNearlyZero() ? Boss->GetActorForwardVector() : Line.GetSafeNormal(), 62.f);
+		ChainFrom = Hand;
+		ChainTo = Hook;
+		ChainSag = static_cast<float>(Line.Size()) * Slack;
+		ChainK = Step == EBSHookStep::Fly || Step == EBSHookStep::Pull ? 1.f : 0.45f;
+		BSAaaRecipes::Chain(SolidBuffer, Hand, Hook, ChainSag, 34.f);
+		BSAaaRecipes::Hook(SolidBuffer, Hook, Line.IsNearlyZero() ? Boss->GetActorForwardVector() : Line.GetSafeNormal(), 84.f);
 		if (static_cast<int32>(Step) != HookStepSeen)
 		{
 			const bool bHard = Step == EBSHookStep::Anchored || Step == EBSHookStep::Pull;
@@ -224,8 +228,12 @@ void ABSAaaWorld::StepForeman(float Dt)
 	{
 		const FVector Mass = Boss->GetWhirlPoint();
 		const FVector Out = Mass - Hand;
-		BSAaaRecipes::Chain(SolidBuffer, Hand, Mass, static_cast<float>(Out.Size()) * 0.02f, 26.f);
-		BSAaaRecipes::Weight(SolidBuffer, Mass, 58.f, FMath::Fmod(Clock * 420.f, 360.f));
+		ChainFrom = Hand;
+		ChainTo = Mass;
+		ChainSag = static_cast<float>(Out.Size()) * 0.02f;
+		ChainK = 1.f;
+		BSAaaRecipes::Chain(SolidBuffer, Hand, Mass, ChainSag, 34.f);
+		BSAaaRecipes::Weight(SolidBuffer, Mass, 74.f, FMath::Fmod(Clock * 420.f, 360.f));
 		HeatDebt += Dt * 40.f;
 		const int32 Count = FMath::FloorToInt(HeatDebt);
 		if (Count > 0)
@@ -243,6 +251,22 @@ void ABSAaaWorld::StepForeman(float Dt)
 				Sim.Burst(Cfg.Bursts.Sparks, E, Mass, (FVector(0, 0, 0.5) - Tangent).GetSafeNormal(), Cfg.Fire.Color);
 			});
 		}
+	}
+	ChainDustIn -= Dt;
+	if (ChainK > 0.9f && ChainDustIn <= 0.f)
+	{
+		// L'air et la poussière suivent la tête : son passage se voit même derrière la mêlée
+		ChainDustIn = 0.06f;
+		const float FloorZ = static_cast<float>(Boss->GetActorLocation().Z) - Boss->GetSimpleCollisionHalfHeight();
+		Vfx->Sustain(FloorZ, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
+		{
+			FBSVfxEmit E;
+			E.Count = 1;
+			E.Speed = 0.5f;
+			E.Size = 0.8f;
+			E.Alpha = 0.7f;
+			Sim.Burst(Cfg.Bursts.Smoke, E, FVector(ChainTo.X, ChainTo.Y, FloorZ + 15.0), FVector(0, 0, 1), Cfg.Stone);
+		});
 	}
 	HookStepSeen = static_cast<int32>(Step);
 	bWhirlSeen = bWhirl;

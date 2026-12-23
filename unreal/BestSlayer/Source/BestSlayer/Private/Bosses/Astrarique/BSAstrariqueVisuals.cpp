@@ -722,6 +722,16 @@ void UBSAstrariqueVisuals::TickAlignment(float Dt)
 	AstraLit(BeamSheathMaterial, 2.2f * BeamFade);
 	PlaceRod(BeamCore, Start, Start + Dir * LengthCm, Width * 0.42f * Shiver * Kick);
 	PlaceRod(BeamSheath, Start, Start + Dir * LengthCm, Width);
+	BeamTearIn -= Dt;
+	if (bBeam && BeamTearIn <= 0.f)
+	{
+		BeamTearIn = 0.07f;
+		++BeamTears;
+		if (ABSVfxWorld* Fx = ABSVfxWorld::Find(this))
+		{
+			Fx->Sustain(Boss->GetGroundZ(), [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSVfxRecipes::AstralBeam(Sim, Cfg, Start, Dir, LengthCm, HalfWidthCm, BeamTears); });
+		}
+	}
 	// Un astre à chaque bout : le rayon va de l'un à l'autre, jamais de section nette dans le vide.
 	for (int32 i = 0; i < BeamEnds.Num(); ++i)
 	{

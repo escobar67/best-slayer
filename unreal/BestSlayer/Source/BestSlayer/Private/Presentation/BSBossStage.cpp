@@ -31,6 +31,7 @@
 #include "Presentation/BSModelPresenter.h"
 #include "Presentation/BSRecyclerScraps.h"
 #include "Vfx/BSVfxWorld.h"
+#include "Waves/BSMatchFeed.h"
 
 namespace BSBossStageDetail
 {
@@ -75,6 +76,7 @@ void UBSBossStage::Deinitialize()
 	if (ABSVfxWorld* Vfx = BoundVfx.Get())
 	{
 		Vfx->OnFeltShake.Remove(FeltHandle);
+		Vfx->OnBossFeltShake.Remove(BossFeltHandle);
 	}
 	Shows.Reset();
 	Super::Deinitialize();
@@ -202,6 +204,7 @@ void UBSBossStage::Tick(float DeltaTime)
 	{
 		BoundVfx = Vfx;
 		FeltHandle = Vfx->OnFeltShake.AddUObject(this, &UBSBossStage::HandleFelt);
+		BossFeltHandle = Vfx->OnBossFeltShake.AddUObject(this, &UBSBossStage::HandleBossFelt);
 	}
 	TickDoor(DeltaTime);
 	TickRift(Rift);
@@ -360,7 +363,16 @@ void UBSBossStage::TickShow(FShow& Show, ABSBossBase& Actor, float Dt)
 	if (Recycleur)
 	{
 		Show.LastAt = FeetOf(Actor);
-		Show.Recycler->TickSaws(*Recycleur, Dt);
+		// Écran de fin : le boss figé se tait aussi côté scies (sifflement, crépitements ; audit AAA S19)
+		const UBSMatchFeed* Feed = GetWorld() ? GetWorld()->GetSubsystem<UBSMatchFeed>() : nullptr;
+		if (Feed && Feed->IsOver())
+		{
+			Show.Recycler->Silence(this);
+		}
+		else
+		{
+			Show.Recycler->TickSaws(*Recycleur, Dt);
+		}
 		if (Recycleur->IsDead())
 		{
 			Show.Recycler->TickDeath(Show.LastAt, Dt);
@@ -729,7 +741,19 @@ void UBSBossStage::HandleBossShake(float Amount)
 
 void UBSBossStage::HandleFelt(float Trauma, const FVector& Direction, float KickM)
 {
+	// Ennemis, objets (`add_shake`) : s'additionne comme dans Godot (S32)
 	AddShake(Trauma);
+	const APlayerController* PC = LocalPlayer();
+	if (PC && PC->GetPawn())
+	{
+		AddKick(KickM, PC->GetPawn()->GetActorLocation() - Direction * 100.0);
+	}
+}
+
+void UBSBossStage::HandleBossFelt(float Trauma, const FVector& Direction, float KickM)
+{
+	// Choc de boss (`boss_impact_fx.gd > _feel` → `raise_shake`) : un plancher, jamais une somme (S25)
+	FrameFelt = FMath::Max(FrameFelt, Trauma);
 	const APlayerController* PC = LocalPlayer();
 	if (PC && PC->GetPawn())
 	{
@@ -802,6 +826,11 @@ void UBSBossStage::TickCamera(float Dt)
 	const double RealNow = GetWorld()->GetRealTimeSeconds();
 	Shake.Step(FMath::Clamp(static_cast<float>(RealNow - LastRealS), 0.f, 0.1f));
 	LastRealS = RealNow;
+	if (FrameFelt > 0.f)
+	{
+		Shake.Trauma = FMath::Max(Shake.Trauma, FMath::Clamp(FrameFelt, 0.f, 1.f));
+		FrameFelt = 0.f;
+	}
 	if (FrameTrauma > 0.f)
 	{
 		Shake.Add(FrameTrauma);

@@ -134,7 +134,7 @@ void ABSMatchDirector::Chime(const TCHAR* EventId) const
 void ABSMatchDirector::Refuse(const FString& Code)
 {
 	Say(BSMatchPlay::RefusalText(Code), FString(), MatchSayIvory, false);
-	Chime(TEXT("hero_lock"));
+	UBSAudioSubsystem::Cue(this, TEXT("ui.refuse"), FVector::ZeroVector, FString(), false, false);   // « non » d'interface (audio_cues.json)
 }
 
 void ABSMatchDirector::SoundEventStart(EBSMatchEventType Type) const

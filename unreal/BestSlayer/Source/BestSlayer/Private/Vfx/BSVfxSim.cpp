@@ -39,16 +39,23 @@ namespace BSVfxSimDetail
 		for (int32 I = 0; I < 4; ++I)
 		{
 			const int32 J = (I + 1) % 4;
-			Out.Quad(P[I], P[J], Q[J], Q[I], Dark, Dark, Side, Side, Sharp, Sharp, Sharp, Sharp);
+			// Une face sur deux dans l'ombre, cassures franches : de la pierre taillée, jamais un cône lisse
+			const float Face = I == 0 ? 1.f : I == 1 ? 0.5f : I == 2 ? 0.78f : 0.62f;
+			const FLinearColor Low(Dark.R * Face, Dark.G * Face, Dark.B * Face, 1.f), High(Side.R * Face, Side.G * Face, Side.B * Face, 1.f);
+			Out.Quad(P[I], P[J], Q[J], Q[I], Low, Low, High, High, Sharp, Sharp, Sharp, Sharp);
 		}
 		Out.Quad(Q[0], Q[1], Q[2], Q[3], Cap, Cap, Cap, Cap, Sharp, Sharp, Sharp, Sharp);
 	}
 
 	template <typename T>
-	void AgeAll(TArray<T>& Items, float Dt)
+	void AgeAll(TArray<T>& Items, float Dt, bool bFrozen)
 	{
 		for (int32 I = Items.Num() - 1; I >= 0; --I)
 		{
+			if (bFrozen && Items[I].bStill)
+			{
+				continue;
+			}
 			Items[I].Age += Dt;
 			if (Items[I].Age >= Items[I].Life)
 			{
@@ -620,12 +627,37 @@ void FBSVfxSim::Hold(const FBSVfxTongue& T)
 
 // --- Avancée --------------------------------------------------------------------------------------------------------
 
+void FBSVfxSim::SetFrozen(bool bOn)
+{
+	if (bOn && !bFrozen)
+	{
+		const auto Still = [](auto& Items)
+		{
+			for (auto& Item : Items) { Item.bStill = Item.Age > 1.f / 60.f + 0.001f; }
+		};
+		Still(Particles);
+		Still(Tongues);
+		Still(Blades);
+		Still(Spears);
+		Still(Lights);
+		Still(Craters);
+		Still(Clocks);
+		Still(Wisps);
+		for (FBSVfxSpike& S : Spikes) { S.bStill = S.Omen == 0 && S.Age > 1.f / 60.f + 0.001f; }
+	}
+	bFrozen = bOn;
+}
+
 void FBSVfxSim::Step(float Dt)
 {
 	using namespace BSVfxMath;
 	for (int32 I = Particles.Num() - 1; I >= 0; --I)
 	{
 		FParticle& P = Particles[I];
+		if (bFrozen && P.bStill)
+		{
+			continue;
+		}
 		P.Age += Dt;
 		if (P.Age < 0.f)
 		{
@@ -655,15 +687,19 @@ void FBSVfxSim::Step(float Dt)
 			P.SpinRate *= 0.4f;
 		}
 	}
-	BSVfxSimDetail::AgeAll(Tongues, Dt);
-	BSVfxSimDetail::AgeAll(Blades, Dt);
-	BSVfxSimDetail::AgeAll(Spears, Dt);
-	BSVfxSimDetail::AgeAll(Lights, Dt);
-	BSVfxSimDetail::AgeAll(Craters, Dt);
-	BSVfxSimDetail::AgeAll(Clocks, Dt);
+	BSVfxSimDetail::AgeAll(Tongues, Dt, bFrozen);
+	BSVfxSimDetail::AgeAll(Blades, Dt, bFrozen);
+	BSVfxSimDetail::AgeAll(Spears, Dt, bFrozen);
+	BSVfxSimDetail::AgeAll(Lights, Dt, bFrozen);
+	BSVfxSimDetail::AgeAll(Craters, Dt, bFrozen);
+	BSVfxSimDetail::AgeAll(Clocks, Dt, bFrozen);
 	for (int32 I = Wisps.Num() - 1; I >= 0; --I)
 	{
 		FBSVfxWisp& W = Wisps[I];
+		if (bFrozen && W.bStill)
+		{
+			continue;
+		}
 		W.Age += Dt;
 		if (W.Age < W.Life)
 		{
@@ -685,6 +721,10 @@ void FBSVfxSim::Step(float Dt)
 	}
 	for (int32 I = Spikes.Num() - 1; I >= 0; --I)
 	{
+		if (bFrozen && Spikes[I].bStill)
+		{
+			continue;
+		}
 		Spikes[I].Age += Dt;
 		if (Spikes[I].Age >= Spikes[I].Rise + Spikes[I].Hold + Spikes[I].Fall)
 		{
@@ -1389,7 +1429,13 @@ void FBSVfxSim::BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& S
 	const FVector Tip = D * (S.HeightCm * K);
 	if (S.bSolid)
 	{
-		Block(Solid, S.Base - D * 6.0, X, Y, Tip, 0.18f, S.Color, S.Color);
+		// Fût cassé : un pied large, une épaule brisée de travers, une pointe décalée
+		const float Snap = FMath::Lerp(0.42f, 0.66f, Hash(S.Seed, 71));
+		const FVector Slip = X * (0.5 * (Hash(S.Seed, 72) - 0.5f)) + Y * (0.7 * (Hash(S.Seed, 73) - 0.5f));
+		const FVector Foot = S.Base - D * 6.0, Shoulder = Tip * static_cast<double>(Snap) + Slip;
+		const FLinearColor Raw(S.Color.R * 0.5f, S.Color.G * 0.5f, S.Color.B * 0.5f, 1.f), Fresh = Mix(S.Color, FLinearColor(1.f, 1.f, 1.f), 0.12f);
+		Block(Solid, Foot, X, Y, Shoulder, 0.74f, S.Color, Raw);
+		Block(Solid, Foot + Shoulder, X * 0.56 + Y * 0.12, Y * 0.6 - X * 0.1, Tip - Shoulder + Slip, FMath::Lerp(0.12f, 0.34f, Hash(S.Seed, 74)), Fresh, Raw);
 		return;
 	}
 	const FVector P[4] = {S.Base - X, S.Base - Y, S.Base + X, S.Base + Y};
@@ -1436,20 +1482,20 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Sol
 			const float Deg = Step * (static_cast<float>(I) + 0.6f * (Hash(Id, 83) - 0.5f));
 			const float Lane = W.Lane(Deg);
 			const bool bRubble = Lane < 0.22f;
-			if (Hash(Id, 81) < (bRubble ? 0.15f : Row == 0 ? 0.08f : 0.35f))
+			if (Hash(Id, 81) < (bRubble ? 0.04f : Row == 0 ? 0.03f : 0.2f))
 			{
 				continue;
 			}
 			const float Bump = FMath::Sin(PI * FMath::Clamp(Frac, 0.f, 1.f));
 			const float Noise = Hash(Id, 82);
-			const float Height = W.CrestCm * W.Look.HeightMult * Power * (bRubble ? 0.3f + 0.2f * Noise : Lane * (0.4f + 0.95f * Noise)) * (0.2f + 0.8f * Bump)
+			const float Height = W.CrestCm * W.Look.HeightMult * Power * (bRubble ? 0.42f + 0.25f * Noise : Lane * (0.4f + 0.95f * Noise)) * (0.2f + 0.8f * Bump)
 				* FMath::Max(FBSVfxWave::Profile(Row == 0 ? 0.1f : -0.5f), 0.25f);
 			const FVector D = Yaw(FVector(1, 0, 0), Deg);
 			const FVector Side = Yaw(D, 90.f + 12.f * (Hash(Id, 84) - 0.5f));
 			const FVector Radial = Yaw(D, 12.f * (Hash(Id, 85) - 0.5f));
 			// Un gros bloc sur quatre, des plaques, des éclats : jamais deux dalles pareilles de suite
 			const float Pick = Hash(Id, 86);
-			const float HalfSide = PI * Ring / static_cast<float>(N) * (bRubble ? FMath::Lerp(0.2f, 0.45f, Pick) : Pick > 0.74f ? FMath::Lerp(1.2f, 1.5f, Hash(Id, 94)) : FMath::Lerp(0.38f, 0.95f, Pick));
+			const float HalfSide = PI * Ring / static_cast<float>(N) * (bRubble ? FMath::Lerp(0.35f, 0.7f, Pick) : Pick > 0.74f ? FMath::Lerp(1.2f, 1.5f, Hash(Id, 94)) : FMath::Lerp(0.38f, 0.95f, Pick));
 			// La dalle bascule vers l'avant : crête dans la bande, jamais au-delà du bord qui touche
 			const float Reach = FMath::Max(Deep * (bRubble ? FMath::Lerp(0.25f, 0.5f, Pick) : FMath::Lerp(0.55f, 1.f, Hash(Id, 95))) - HalfSide * 0.1f, 4.f);
 			const float Slack = Deep - Reach - HalfSide * 0.1f;
