@@ -919,6 +919,9 @@ float UBSBrecheComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	Hit.bInterrupts = !Config.bSuperArmor || EnemyId.IsEmpty() || (bBoss && Config.bBossesInterrupt)
 		|| Config.SuperArmorInterrupters.Contains(EnemyId);
 	Hit.bSoft = Packet.bSoft;
+	Hit.bDuel = Packet.bDuel;
+	Hit.DuelBase = Packet.DuelBase;
+	Hit.DuelStaggerTicks = Packet.DuelStaggerTicks;
 	// Orbe du Tireur (`BSEnemyProjectile.cpp`) : étiquette « projectile », Source = le tireur ; le kit en décide
 	Hit.bFromProjectile = Packet.Tag == FName(TEXT("projectile")) || Cast<ABSEnemyProjectile>(Source) != nullptr;
 	if (Source)
@@ -1073,7 +1076,7 @@ void UBSBrecheComponent::Gather(const FVector& CenterMeters, float RadiusMeters,
 		}
 		Seen.Add(A);
 		const IBSHittable* Hittable = Cast<IBSHittable>(A);
-		if (Hittable ? !Hittable->CanReceiveHeroHit() : !A->ActorHasTag(EnemyTag))
+		if (Hittable ? !Hittable->CanReceiveHitFrom(*Owner) : !A->ActorHasTag(EnemyTag))
 		{
 			continue;
 		}
@@ -1250,6 +1253,7 @@ FBSKitHitResult UBSBrecheComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit)
 	if (IBSHittable* Hittable = Cast<IBSHittable>(A))
 	{
 		R.Final = Hittable->ReceiveHeroHit(Packet);
+		R.bCrit = Packet.bCrit;
 	}
 	else
 	{
@@ -1304,10 +1308,11 @@ void UBSBrecheComponent::Stun(uint64 Id, float Seconds)
 
 void UBSBrecheComponent::PullToward(uint64 Id, const FVector& Center, float Strength)
 {
-	// `enemy_base.gd > pull_toward` : jamais un boss ; vitesse vers le centre × (1 − résistance au recul)
-	AActor* A = ActorOf(Id);
+	// `enemy_base.gd > pull_toward` : seuls les monstres sont tirés, jamais un boss, un héros adverse ni un Fanal ;
+	// vitesse vers le centre × (1 − résistance au recul)
+	ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(ActorOf(Id));
 	FVector Feet;
-	if (!A || A->ActorHasTag(TEXT("Boss")) || !TargetFeet(Id, Feet))
+	if (!Enemy || Enemy->ActorHasTag(TEXT("Boss")) || !TargetFeet(Id, Feet))
 	{
 		return;
 	}
@@ -1316,17 +1321,13 @@ void UBSBrecheComponent::PullToward(uint64 Id, const FVector& Center, float Stre
 	{
 		return;
 	}
-	float Resist = 0.f;
-	if (const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(A))
-	{
-		const UGameInstance* Game = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
-		const UBSGameDataSubsystem* GameData = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
-		const FBSEnemyData* EnemyData = GameData ? GameData->FindEnemy(Enemy->EnemyId) : nullptr;
-		Resist = EnemyData ? EnemyData->KnockbackResist : 0.f;
-	}
+	const UGameInstance* Game = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+	const UBSGameDataSubsystem* GameData = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
+	const FBSEnemyData* EnemyData = GameData ? GameData->FindEnemy(Enemy->EnemyId) : nullptr;
+	const float Resist = EnemyData ? EnemyData->KnockbackResist : 0.f;
 	Pulls.RemoveAll([Id](const FPull& Existing) { return Existing.Id == Id; });
 	FPull Pull;
-	Pull.Actor = A;
+	Pull.Actor = Enemy;
 	Pull.Id = Id;
 	Pull.Direction = Flat.GetSafeNormal();
 	Pull.Speed = Strength * (1.f - FMath::Clamp(Resist, 0.f, 1.f));

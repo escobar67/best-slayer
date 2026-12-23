@@ -135,6 +135,8 @@ public:
 	void BindOfferScreen(UBSOfferScreenWidget* InScreen);
 	/** Sans écran : la première carte est prise aussitôt (partie de contrôle, serveur sans affichage). */
 	bool bAutoPick = false;
+	/** Seules les gemmes d'XP tombent, ni or ni matériaux : mode où rien ne se forge. À poser avant BeginRun. */
+	bool bXpOnly = false;
 
 	FBSOnHeroLeveledUp OnLeveledUp;
 	/** XP ou niveau changés. */

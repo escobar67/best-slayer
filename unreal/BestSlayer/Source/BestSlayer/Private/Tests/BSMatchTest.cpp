@@ -3,7 +3,9 @@
 #include "BSMatchTestData.h"
 #include "BSTestMacros.h"
 
+#include "Match/BSMatchBlocks.h"
 #include "Match/BSMatchEvents.h"
+#include "Match/BSMatchRun.h"
 #include "Match/BSMatchRules.h"
 #include "Match/BSMatchState.h"
 #include "Progression/BSGameRng.h"
@@ -412,6 +414,54 @@ BS_TEST(FBSMatchEventsConvoyModelTest, "BestSlayer.Match.Events.ConvoyModel")
 	if (!Convoy || !Altar) { BS_PASS; }
 	BS_TRUE("épave du convoi", Convoy->Model == TEXT("res://assets/models/props/prp_convoi_epave.glb"));
 	BS_TRUE("autel sans modèle", Altar->Model.IsEmpty());
+	BS_PASS;
+}
+
+namespace
+{
+	/** Distance (cm) du centre du repère au premier point libre pour un héros, en approchant par l'avant (+X). */
+	float MatchFirstFreeFront(const TArray<FBSMarkerBlock>& Blocks, float HeroRadiusCm)
+	{
+		for (float D = 0.f; D <= 400.f; D += 2.f)
+		{
+			bool bFree = true;
+			for (const FBSMarkerBlock& B : Blocks)
+			{
+				// cercle du héros contre le rectangle de la boîte, vus d'en haut
+				const float Dx = FMath::Max(FMath::Abs(D - B.Center.X) - B.Extent.X, 0.f);
+				const float Dy = FMath::Max(FMath::Abs(0.f - B.Center.Y) - B.Extent.Y, 0.f);
+				bFree &= Dx * Dx + Dy * Dy >= HeroRadiusCm * HeroRadiusCm;
+			}
+			if (bFree)
+			{
+				return D;
+			}
+		}
+		return 1.e6f;
+	}
+}
+
+BS_TEST(FBSMatchModelBlocksTest, "BestSlayer.Match.Events.ModelBlocks")
+{
+	// Arrange : capsule de héros un peu large (42 cm) ; portées d'interaction du jeu
+	using BSMatchBlocks::EModel;
+	const float Hero = 42.f;
+	const float Poi = static_cast<float>(FBSMatchRun::PoiRadius) * 100.f;
+	const float Chest = static_cast<float>(FBSMatchRun::ChestRadius) * 100.f;
+	// Act + Assert : chaque modèle a des boîtes, posées au sol, et l'interaction reste à portée par l'avant
+	BS_EQ("aucune boîte sans modèle", BSMatchBlocks::Of(EModel::None).Num(), 0);
+	for (const EModel M : {EModel::Altar, EModel::Merchant, EModel::Chest})
+	{
+		const TArray<FBSMarkerBlock> Blocks = BSMatchBlocks::Of(M);
+		BS_TRUE("le modèle arrête le héros", Blocks.Num() > 0);
+		for (const FBSMarkerBlock& B : Blocks)
+		{
+			BS_TRUE("boîte posée au sol", FMath::Abs(B.Center.Z - B.Extent.Z) < 1.f);
+			BS_TRUE("boîte non vide", B.Extent.X > 0.f && B.Extent.Y > 0.f && B.Extent.Z > 0.f);
+		}
+		const float Reach = M == EModel::Chest ? Chest : Poi;
+		BS_TRUE("interaction à portée par l'avant", MatchFirstFreeFront(Blocks, Hero) < Reach - 10.f);
+	}
 	BS_PASS;
 }
 

@@ -248,7 +248,7 @@ FBSKitHitResult UBSHeroCombatComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit
 	{
 		return Result;
 	}
-	Result.bCrit = bRolledCrit;
+	Result.bCrit = Packet.bCrit;
 	Result.bKilled = !IsAlive(Id);
 	Result.bInterrupted = bWasWindingUp && !Result.bKilled && !IsWindingUp(Id);
 	if (bEmpowered)
@@ -314,10 +314,11 @@ void UBSHeroCombatComponent::Stun(uint64 Id, float Seconds)
 
 void UBSHeroCombatComponent::PullToward(uint64 Id, const FVector& Center, float Strength)
 {
-	// `enemy_base.gd > pull_toward` : jamais un boss ; élan vers le centre × (1 − résistance au recul)
-	AActor* A = KnownActor(Id);
+	// `enemy_base.gd > pull_toward` : seuls les monstres sont tirés, jamais un boss, un héros adverse ni un Fanal ;
+	// élan vers le centre × (1 − résistance au recul)
+	ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(KnownActor(Id));
 	FVector Feet;
-	if (!A || A->ActorHasTag(TEXT("Boss")) || !TargetFeet(Id, Feet))
+	if (!Enemy || Enemy->ActorHasTag(TEXT("Boss")) || !TargetFeet(Id, Feet))
 	{
 		return;
 	}
@@ -326,14 +327,10 @@ void UBSHeroCombatComponent::PullToward(uint64 Id, const FVector& Center, float 
 	{
 		return;
 	}
-	float Resist = 0.f;
-	if (const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(A))
-	{
-		const UGameInstance* Game = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
-		const UBSGameDataSubsystem* GameData = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
-		const FBSEnemyData* EnemyData = GameData ? GameData->FindEnemy(Enemy->EnemyId) : nullptr;
-		Resist = EnemyData ? EnemyData->KnockbackResist : 0.f;
-	}
+	const UGameInstance* Game = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+	const UBSGameDataSubsystem* GameData = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
+	const FBSEnemyData* EnemyData = GameData ? GameData->FindEnemy(Enemy->EnemyId) : nullptr;
+	const float Resist = EnemyData ? EnemyData->KnockbackResist : 0.f;
 	KitPulls.RemoveAll([Id](const FKitPull& Existing) { return Existing.Id == Id; });
 	FKitPull& Pull = KitPulls.AddDefaulted_GetRef();
 	Pull.Id = Id;

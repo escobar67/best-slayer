@@ -33,7 +33,7 @@ ABSMatchFantassin::ABSMatchFantassin()
 float ABSMatchFantassin::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 {
 	FBSEnemyHitPacket Scaled = Packet;
-	Scaled.Damage *= Rig ? Rig->GetFantassinTakenMult() : 1.f;
+	Scaled.Damage *= Rig && !Packet.bDuel ? Rig->GetFantassinTakenMult() : 1.f;
 	return Super::ReceiveEnemyHit(Scaled);
 }
 

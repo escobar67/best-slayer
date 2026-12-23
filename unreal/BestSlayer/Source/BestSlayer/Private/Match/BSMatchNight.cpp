@@ -1,5 +1,6 @@
 #include "Match/BSMatchNight.h"
 
+#include "Arena/BSFonderieKit.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
 #include "Components/DirectionalLightComponent.h"
@@ -8,6 +9,7 @@
 #include "Components/PostProcessComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Engine/GameInstance.h"
@@ -17,6 +19,7 @@
 #include "Hero/Common/BSFlatJson.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchHeroRig.h"
+#include "MaterialTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 #include "Vfx/BSVfxWorld.h"
@@ -31,6 +34,8 @@ namespace
 	constexpr float MatchNightFoeZ = 120.f;
 	/** Couleurs du ciel peint (M_RadomeCiel) qui s'éteignent avec la nuit. */
 	const TCHAR* const MatchNightSkyColors[] = {TEXT("Zenith"), TEXT("Horizon"), TEXT("Ground"), TEXT("CloudLit"), TEXT("CloudShade"), TEXT("LightTint")};
+	/** Part de jour des matières lumineuses de La Fonderie (build_fonderie_kit.py : « Nuit », 1 = jour). */
+	const FName MatchNightDay(TEXT("Nuit"));
 }
 
 ABSMatchNight::ABSMatchNight()
@@ -105,6 +110,23 @@ void ABSMatchNight::Gather()
 			{
 				if (Volume->Settings.bOverride_AutoExposureBias) { Eyes.Add({Volume, Volume->Settings.AutoExposureBias}); }
 			}
+			else if (UStaticMeshComponent* Glow = Cast<UStaticMeshComponent>(C); Glow && Glow->ComponentHasTag(FName(FBSFonderieKit::NightTag())))
+			{
+				// Ciel peint et brume du château de La Fonderie : une seule part de jour par matière
+				for (int32 i = 0; i < Glow->GetNumMaterials(); ++i)
+				{
+					UMaterialInterface* Base = Glow->GetMaterial(i);
+					float Day = 1.f;
+					if (!Base || !Base->GetScalarParameterValue(FHashedMaterialParameterInfo(MatchNightDay), Day)) { continue; }
+					UMaterialInstanceDynamic* Mid = Cast<UMaterialInstanceDynamic>(Base);
+					if (!Mid) { Mid = Glow->CreateAndSetMaterialInstanceDynamic(i); }
+					if (Mid)
+					{
+						Glows.Add(Mid);
+						bPainted = true;
+					}
+				}
+			}
 			else if (UProceduralMeshComponent* Dome = Cast<UProceduralMeshComponent>(C); Dome && Dome->GetFName() == FName(TEXT("CielPeint")))
 			{
 				for (int32 i = 0; i < Dome->GetNumMaterials(); ++i)
@@ -152,6 +174,10 @@ void ABSMatchNight::Dim(float K)
 	for (const FEye& E : Eyes)
 	{
 		if (UPostProcessComponent* Volume = E.Volume.Get()) { Volume->Settings.AutoExposureBias = E.Day + Tuning.ExposureShift(K); }
+	}
+	for (UMaterialInstanceDynamic* Mid : Glows)
+	{
+		if (Mid) { Mid->SetScalarParameterValue(MatchNightDay, FBSMatchNightTuning::At(Tuning.SkyMult, K)); }
 	}
 	for (int32 i = 0; i < SkyPaints.Num() && i < SkyColors.Num(); ++i)
 	{

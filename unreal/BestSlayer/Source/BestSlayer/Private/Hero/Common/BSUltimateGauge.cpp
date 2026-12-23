@@ -27,7 +27,8 @@ float FBSUltimateGauge::EventValue(EEvent Event) const
 
 float FBSUltimateGauge::Gain(EEvent Event, int32 Count)
 {
-	return Add(EventValue(Event) * static_cast<float>(FMath::Max(Count, 0)));
+	const float Mult = Event == EEvent::Hit || Event == EEvent::Kill ? MonsterMult : 1.f;
+	return Add(EventValue(Event) * Mult * static_cast<float>(FMath::Max(Count, 0)));
 }
 
 float FBSUltimateGauge::GainScaled(EEvent Event, float Mult)
@@ -37,7 +38,9 @@ float FBSUltimateGauge::GainScaled(EEvent Event, float Mult)
 
 float FBSUltimateGauge::GainHit(const FString& Tag)
 {
-	if (UltimateTags.Contains(Tag))
+	const bool bSkip = bSkipHit;
+	bSkipHit = false;
+	if (bSkip || UltimateTags.Contains(Tag))
 	{
 		return 0.f;
 	}
@@ -50,7 +53,7 @@ float FBSUltimateGauge::TakeDamage(float Amount)
 	{
 		return 0.f;
 	}
-	DamageAcc += Amount;
+	DamageAcc += Amount * MonsterMult;
 	const int32 Slices = static_cast<int32>(DamageAcc / DamageSlice);
 	DamageAcc -= static_cast<float>(Slices) * DamageSlice;
 	return Add(DamageGain * static_cast<float>(Slices));
@@ -90,6 +93,7 @@ void FBSUltimateGauge::Reset()
 {
 	DamageAcc = 0.f;
 	bFilledSignal = false;
+	bSkipHit = false;
 	SetCharge(0.f);
 }
 

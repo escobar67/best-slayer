@@ -97,6 +97,7 @@ ABSVfxWorld* ABSVfxWorld::Find(const UObject* Context)
 	}
 	for (TActorIterator<ABSVfxWorld> It(World); It; ++It)
 	{
+		if (It->bCompanion) { continue; }
 		return It->bReady ? *It : nullptr;
 	}
 	return nullptr;
@@ -110,10 +111,28 @@ ABSVfxWorld* ABSVfxWorld::Ensure(UWorld& InWorld)
 	}
 	for (TActorIterator<ABSVfxWorld> It(&InWorld); It; ++It)
 	{
+		if (It->bCompanion) { continue; }
 		return It->bReady ? *It : nullptr; // il existe : jamais deux
 	}
 	InWorld.SpawnActor<ABSVfxWorld>();
 	return Find(&InWorld);
+}
+
+void ABSVfxWorld::Accompany(UWorld& InWorld, APawn& Body)
+{
+	ABSVfxWorld* Main = Find(&InWorld);
+	if (!Main || Main->Follows(&Body))
+	{
+		return;
+	}
+	ABSVfxWorld* Extra = InWorld.SpawnActorDeferred<ABSVfxWorld>(ABSVfxWorld::StaticClass(), FTransform::Identity);
+	if (Extra)
+	{
+		Extra->bCompanion = true;
+		Extra->CompanionOf = &Body;
+		Extra->Leader = Main;
+		Extra->FinishSpawning(FTransform::Identity);
+	}
 }
 
 void ABSVfxWorld::Play(const FVector& At, float DurationS, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit, int32 Priority)
@@ -189,8 +208,14 @@ void ABSVfxWorld::BeginPlay()
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Effets : %s"), *Error);
 	}
+	if (bCompanion)
+	{
+		Config.Budget.Lights = FMath::Min(Config.Budget.Lights, CompanionLights);
+		Config.Budget.Craters = 0;
+	}
 	Sim.Budget = Config.Budget;
-	Sim.FlashGate = &FlashGate;
+	// Une seule limite de flashs pour l'écran, quel que soit le nombre de héros
+	Sim.FlashGate = Leader.IsValid() ? &Leader->FlashGate : &FlashGate;
 
 	bFireShown = Dress(GlowMesh, BSVfxActor::GlowPath, BSVfxActor::GlowFallback) != nullptr;
 	Dress(DustMesh, BSVfxActor::DustPath, nullptr);
@@ -230,6 +255,12 @@ void ABSVfxWorld::BeginPlay()
 		}
 	}
 
+	if (bCompanion)
+	{
+		bReady = true;
+		BindHero();
+		return;
+	}
 	SpawnHandle = GetWorld()->AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &ABSVfxWorld::WatchSpawn));
 	for (TActorIterator<ABSEnemyProjectile> It(GetWorld()); It; ++It)
 	{
@@ -266,6 +297,10 @@ void ABSVfxWorld::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	bReady = false;
 	UnbindHero();
+	for (TActorIterator<ABSVfxWorld> It(GetWorld()); It; ++It)
+	{
+		if (It->Leader.Get() == this) { It->Sim.FlashGate = &It->FlashGate; } // la mienne disparaît avec moi
+	}
 	ABSEliteZone::OnAnyZone().Remove(EliteZoneHandle);
 	if (GetWorld())
 	{
@@ -281,8 +316,8 @@ void ABSVfxWorld::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void ABSVfxWorld::BindHero()
 {
-	APlayerController* PC = GetWorld()->GetFirstPlayerController();
-	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	APlayerController* PC = bCompanion ? nullptr : GetWorld()->GetFirstPlayerController();
+	APawn* Pawn = bCompanion ? CompanionOf.Get() : PC ? PC->GetPawn() : nullptr;
 	if (!Pawn || HeroPawn.Get() == Pawn)
 	{
 		BindStaging();
@@ -405,7 +440,15 @@ FVector ABSVfxWorld::FloorUnder(const FVector& At) const
 
 bool ABSVfxWorld::Follows(const AActor* Body) const
 {
-	return Body && HeroPawn.Get() == Body;
+	if (!Body || HeroPawn.Get() == Body)
+	{
+		return Body != nullptr;
+	}
+	for (TActorIterator<ABSVfxWorld> It(GetWorld()); It; ++It)
+	{
+		if (It->bCompanion && It->bReady && It->CompanionOf.Get() == Body) { return true; }
+	}
+	return false;
 }
 
 float ABSVfxWorld::DemainRadius(bool bCharge) const
@@ -472,7 +515,8 @@ float ABSVfxWorld::Count(const UObject* Context, int32 Priority, float DurationS
 
 bool ABSVfxWorld::Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS)
 {
-	const float Scale = Readability.Register(Priority, GetWorld()->GetTimeSeconds(), DurationS);
+	FBSVfxReadability& Shared = Leader.IsValid() ? Leader->Readability : Readability;
+	const float Scale = Shared.Register(bCompanion ? FMath::Max(Priority, CompanionPriority) : Priority, GetWorld()->GetTimeSeconds(), DurationS);
 	if (Scale <= 0.f)
 	{
 		return false;
@@ -488,7 +532,7 @@ bool ABSVfxWorld::Begin(const FVector& At, float GroundZ, int32 Priority, float 
 
 void ABSVfxWorld::Felt(const FVector& At, float Trauma, float KickM, bool bBossFloor)
 {
-	if (Trauma > 0.f && HeroPawn.IsValid())
+	if (Trauma > 0.f && HeroPawn.IsValid() && !bCompanion)
 	{
 		(bBossFloor ? OnBossFeltShake : OnFeltShake).Broadcast(Trauma, BSVfxMath::Flat(HeroPawn->GetActorLocation() - At), KickM);
 	}

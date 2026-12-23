@@ -16,11 +16,13 @@ class UBSBrecheComponent;
 class UBSDemain9KitComponent;
 class UBSHeroCombatComponent;
 class UBSSevereKitComponent;
+class FBSUltimateGauge;
 class UCameraComponent;
 class USpringArmComponent;
 struct FBSBrecheHitInfo;
 struct FBSCombatEventData;
 struct FBSDemain9HitInfo;
+struct FBSHeroDuelState;
 struct FBSHitPacket;
 struct FBSItemDef;
 struct FBSItemHitInfo;
@@ -187,6 +189,16 @@ public:
 	/** Partie reprise, une fois stats, objets et pactes reposés : ni soin ni perte de PV n'est compté. */
 	void RestoreVitals(const FBSMatchVitals& Kept);
 
+	// --- Duel entre héros (PvP) --------------------------------------------------------------------------------------
+	/** Ce que fait le héros, pour les règles d'un duel ; FromCm : d'où vient le coup. Faux tant qu'aucun kit n'est prêt. */
+	bool DescribeDuel(const FVector& FromCm, FBSHeroDuelState& Out) const;
+	/** Règles du mode, à reposer à chaque pas : part de la jauge prise aux monstres, plancher de recharge du dash, part des soins. */
+	void SetDuelRules(float MonsterGaugeMult, float DashCooldownFloor, float HealShare);
+	/** Protection en cours retirée (réapparition rompue par une attaque). */
+	void DropProtection();
+	/** Jauge d'ultime du kit, modifiable ; nullptr tant qu'il n'est pas prêt. */
+	FBSUltimateGauge* MutableGauge();
+
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
@@ -222,6 +234,7 @@ private:
 	/** Coup d'un effet d'objet : compté et montré comme ceux du kit. */
 	void HandleItemHit(const FBSItemHitInfo& Hit);
 	void HandleFantassinEvent(const FBSCombatEventData& Event);
+	void HandleFantassinKit(const FBSFantassinEventData& Event);
 	void NoteDodge();
 	void HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage);
 	UFUNCTION() void HandleRosterHit(const FBSRosterHitInfo& Hit);

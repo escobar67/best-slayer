@@ -230,7 +230,8 @@ void UBSAudioSubsystem::BindActor(AActor* Actor)
 	{
 		return;
 	}
-	if (UBSHeroCombatComponent* Combat = Actor->FindComponentByClass<UBSHeroCombatComponent>())
+	UBSHeroCombatComponent* Combat = Actor->FindComponentByClass<UBSHeroCombatComponent>();
+	if (Combat && (!bChosenHero || Hero.Get() == Actor))
 	{
 		Hero = Actor;
 		const FString NewHeroId = Combat->HeroId.ToString();
@@ -275,9 +276,30 @@ void UBSAudioSubsystem::BindActor(AActor* Actor)
 	}
 }
 
-void UBSAudioSubsystem::HandleCombatEvent(const FBSCombatEventInfo& Info)
+void UBSAudioSubsystem::FollowHero(AActor* Local)
 {
-	const FVector At = HeroLocation();
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		UBSHeroCombatComponent* Other = *It != Local ? It->FindComponentByClass<UBSHeroCombatComponent>() : nullptr;
+		if (!Other)
+		{
+			continue;
+		}
+		Other->OnCombatEventBP.RemoveDynamic(this, &UBSAudioSubsystem::HandleCombatEvent);
+		Other->OnFantassinEvent.RemoveAll(this);
+		Other->OnHitLandedBP.RemoveDynamic(this, &UBSAudioSubsystem::HandleHitLanded);
+		Other->OnHeroHurtBP.RemoveDynamic(this, &UBSAudioSubsystem::HandleHeroHurt);
+		Other->OnHeroDiedBP.RemoveDynamic(this, &UBSAudioSubsystem::HandleHeroDied);
+	}
+	bChosenHero = true;
+	Hero = Local;
+	HeroHpRatio = 1.f;
+	bHeroDead = false;
+	BindActor(Local);
+}
+
+FString UBSAudioSubsystem::CombatCue(const FBSCombatEventInfo& Info)
+{
 	switch (Info.Kind)
 	{
 	case EBSCombatEventKind::SwingActive:
@@ -285,67 +307,70 @@ void UBSAudioSubsystem::HandleCombatEvent(const FBSCombatEventInfo& Info)
 		if (Info.IsFirstActive() && (Info.bMoulinet || !Info.bDisc))
 		{
 			const EBSHeroSwingKind Kind = FBSAudioRules::SwingKind(false, Info.bMoulinet, Info.bFinisher, false);
-			PlayCueInternal(FString(TEXT("hero.")) + FBSAudioRules::SwingKey(Kind), true, At, HeroId, false);
+			return FString(TEXT("hero.")) + FBSAudioRules::SwingKey(Kind);
 		}
-		break;
+		return FString();
 	case EBSCombatEventKind::LungeStart:
-		PlayCueInternal(TEXT("hero.thrust"), true, At, HeroId, false);
-		break;
+		return TEXT("hero.thrust");
 	case EBSCombatEventKind::ChargeReady:
-		PlayCueInternal(TEXT("hero.charge_ready"), true, At, HeroId, false);
-		break;
+		return TEXT("hero.charge_ready");
 	case EBSCombatEventKind::DashCatch:
-		PlayCueInternal(TEXT("hero.dash_catch"), true, At, HeroId, false);
-		break;
+		return TEXT("hero.dash_catch");
 	case EBSCombatEventKind::ChargeFull:
-		PlayCueInternal(TEXT("hero.charge_full"), true, At, HeroId, false);
-		break;
+		return TEXT("hero.charge_full");
 	case EBSCombatEventKind::ReturnCutSpent:
-		PlayCueInternal(TEXT("hero.return_cut"), true, At, HeroId, false);
-		break;
+		return TEXT("hero.return_cut");
 	case EBSCombatEventKind::RisingSlash:
-		PlayCueInternal(TEXT("hero.swing"), true, At, HeroId, false);
-		break;
+		return TEXT("hero.swing");
 	case EBSCombatEventKind::DashStart:
-		PlayCueInternal(TEXT("hero.dash"), true, At, HeroId, false);
-		break;
+		return TEXT("hero.dash");
 	case EBSCombatEventKind::PlungeLand:
-		PlayCueInternal(TEXT("hero.plunge_land"), true, At, HeroId, false);
-		break;
+		return TEXT("hero.plunge_land");
 	default:
-		break;
+		return FString();
+	}
+}
+
+void UBSAudioSubsystem::HandleCombatEvent(const FBSCombatEventInfo& Info)
+{
+	const FString Cue = CombatCue(Info);
+	if (!Cue.IsEmpty()) { PlayCueInternal(Cue, true, HeroLocation(), HeroId, false); }
+}
+
+FString UBSAudioSubsystem::FantassinCue(const FBSFantassinEventData& Event)
+{
+	switch (Event.Type)
+	{
+	case EBSFantassinEvent::BladeThrow:
+	case EBSFantassinEvent::SpinThrow: return TEXT("hero.blade_throw");
+	case EBSFantassinEvent::BladeRecall: return TEXT("hero.blade_recall");
+	case EBSFantassinEvent::BladeCatch: return Event.bEmpowered ? TEXT("hero.return_ready") : TEXT("hero.blade_catch");
+	case EBSFantassinEvent::BladeTurn: return Event.bSecondary ? FString() : FString(TEXT("hero.blade_turn"));
+	case EBSFantassinEvent::EmpriseMark: return Event.bEmpowered ? FString(TEXT("hero.emprise_full")) : FString();
+	case EBSFantassinEvent::EmpriseRip: return TEXT("hero.emprise_rip");
+	case EBSFantassinEvent::EmpriseBurst: return TEXT("hero.emprise_burst");
+	case EBSFantassinEvent::UltWindup: return TEXT("hero.ult_windup");
+	case EBSFantassinEvent::UltRelease: return TEXT("hero.ult_release");
+	case EBSFantassinEvent::UltCaught: return TEXT("hero.ult_caught");
+	default: return FString();
 	}
 }
 
 void UBSAudioSubsystem::HandleFantassinEvent(const FBSFantassinEventData& Event)
 {
-	const TCHAR* Cue = nullptr;
-	switch (Event.Type)
-	{
-	case EBSFantassinEvent::BladeThrow:
-	case EBSFantassinEvent::SpinThrow: Cue = TEXT("hero.blade_throw"); break;
-	case EBSFantassinEvent::BladeRecall: Cue = TEXT("hero.blade_recall"); break;
-	case EBSFantassinEvent::BladeCatch: Cue = Event.bEmpowered ? TEXT("hero.return_ready") : TEXT("hero.blade_catch"); break;
-	case EBSFantassinEvent::BladeTurn: Cue = Event.bSecondary ? nullptr : TEXT("hero.blade_turn"); break;
-	case EBSFantassinEvent::EmpriseMark: Cue = Event.bEmpowered ? TEXT("hero.emprise_full") : nullptr; break;
-	case EBSFantassinEvent::EmpriseRip: Cue = TEXT("hero.emprise_rip"); break;
-	case EBSFantassinEvent::EmpriseBurst: Cue = TEXT("hero.emprise_burst"); break;
-	case EBSFantassinEvent::UltWindup: Cue = TEXT("hero.ult_windup"); break;
-	case EBSFantassinEvent::UltRelease: Cue = TEXT("hero.ult_release"); break;
-	case EBSFantassinEvent::UltCaught: Cue = TEXT("hero.ult_caught"); break;
-	default: return;
-	}
-	if (!Cue)
-	{
-		return;
-	}
-	PlayCueInternal(Cue, true, Event.At * 100.0, HeroId, false); // positions du kit en mètres
+	const FString Cue = FantassinCue(Event);
+	if (!Cue.IsEmpty()) { PlayCueInternal(Cue, true, Event.At * 100.0, HeroId, false); } // positions du kit en mètres
 }
 
 void UBSAudioSubsystem::HandleHitLanded(const FBSHitLandedInfo& Hit)
 {
 	// Impact du héros une fois par tick (à sa position : les touches du même tick sont des doublons, `dedup_ms`)
-	PlayCueInternal(TEXT("hero.impact"), true, HeroLocation(), HeroId, false);
+	PlayHit(Hit, HeroLocation());
+}
+
+void UBSAudioSubsystem::PlayHit(const FBSHitLandedInfo& Hit, const FVector& From)
+{
+	PlayCueInternal(TEXT("hero.impact"), true, From, HeroId, false);
 	AActor* Target = Hit.Target;
 	if (!IsValid(Target))
 	{
@@ -1001,11 +1026,50 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 	float Layers[3] = {0.f, 0.f, 0.f};
 	if (F == nullptr || !F->IsLive())
 	{
-		const FBSMusicTarget T = FBSMusicModel::Targets(M, EBSMusicPhase::Menu, 0.f, FString(), false, MapId, 0);
-		Theme = T.Theme;
-		Layers[0] = T.Layers[0];
-		Layers[1] = T.Layers[1];
-		Layers[2] = T.Layers[2];
+		const FString Wanted = F != nullptr ? F->MenuTheme : FString();
+		EnsureTheme(Wanted);
+		if (!Wanted.IsEmpty() && Mixer.ModeOf(Wanted) != EBSMusicMode::None)
+		{
+			// Salon PvP (`music_service.gd`) : son thème propre, sinon celui de l'accueil
+			Theme = Wanted;
+			Layers[0] = 1.f;
+		}
+		else
+		{
+			const FBSMusicTarget T = FBSMusicModel::Targets(M, EBSMusicPhase::Menu, 0.f, FString(), false, MapId, 0);
+			Theme = T.Theme;
+			Layers[0] = T.Layers[0];
+			Layers[1] = T.Layers[1];
+			Layers[2] = T.Layers[2];
+		}
+	}
+	else if (F->HasDuel() && F->GetDuel().bOver)
+	{
+		// Fin du Débordement : la piste de victoire ou de défaite, une fois ; silence à égalité
+		const FBSMatchFeedDuel& Duel = F->GetDuel();
+		const FString End = FBSMusicModel::EndThemeFor(M, Duel.bWon ? 1 : 2, Duel.bDraw);
+		EnsureTheme(End, false);
+		if (Mixer.ModeOf(End) != EBSMusicMode::None)
+		{
+			Theme = End;
+			Layers[0] = 1.f;
+		}
+	}
+	else if (F->HasDuel())
+	{
+		// `music_service.gd > _follow_pvp` : thème du boss commun tant qu'il vit, sinon celui des vagues ; les couches suivent la tension
+		const FBSMatchFeedDuel& Duel = F->GetDuel();
+		HeroHpRatio = F->GetHeroLife();
+		Intensity = FBSMusicModel::Smooth(M, Intensity,
+			FBSMusicModel::PvpIntensity(M, Duel.Mine, Duel.Theirs, Duel.bBreachOpen, HeroHpRatio, Duel.bSudden), Dt);
+		const ABSBossBase* Boss = nullptr;
+		for (const TWeakObjectPtr<ABSBossBase>& B : Bosses)
+		{
+			if (B.IsValid() && !B->IsDead()) { Boss = B.Get(); }
+		}
+		Theme = FBSMusicModel::Targets(M, Boss ? EBSMusicPhase::Boss : EBSMusicPhase::Wave, Intensity, Boss ? Boss->BossId.ToString() : FString(), bHeroDead,
+			MapId, F->GetWave()).Theme;
+		FBSMusicModel::PvpLayers(M, Intensity, Boss != nullptr, bHeroDead, Layers);
 	}
 	else
 	{
@@ -1196,7 +1260,7 @@ void UBSAudioSubsystem::TickPresence(float Dt)
 		FPresence& P = Presences[I];
 		ABSBossBase* Boss = P.Boss.Get();
 		// Écran de fin (S19) : le boss figé ne gronde plus, ses boucles s'éteignent comme à sa mort
-		const bool bMatchOver = Feed.IsValid() && Feed->IsOver();
+		const bool bMatchOver = Feed.IsValid() && (Feed->IsOver() || (Feed->HasDuel() && Feed->GetDuel().bOver));
 		const bool bAlive = IsValid(Boss) && !Boss->IsDead() && !bMatchOver;
 		if (!bAlive && !P.bFading)
 		{

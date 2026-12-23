@@ -1733,6 +1733,19 @@ void FBSBrecheKit::TickBastion()
 // ---------------------------------------------------------------------------------------------------------------------
 // Coups reçus
 
+void FBSBrecheKit::DescribeDuel(const FVector& From, const FVector& HeroPosition, FBSHeroDuelState& Out) const
+{
+	Out.bActing = bAttacking || UltWindupLeft >= 0 || bPlunging;
+	Out.bSoloInvulnerable = UltWindupLeft >= 0 || KitInvulnTicks > 0;
+	Body.DescribeDuel(Out);
+	Out.UltWindupS = Config.UltWindup;
+	Out.UltInvulnS = Config.UltInvulnerability;
+	Out.UltElapsedTicks = UltWindupLeft >= 0 ? FMath::Max(FMath::RoundToInt(Config.UltWindup * 60.f) - UltWindupLeft, 0) : -1;
+	Out.bGuarding = GuardLeft > 0.f;
+	Out.IncomingMult = StatOr(TEXT("damage_taken_mult"), 1.f)
+		* (bCharging ? FrontBlockMultiplier(HeroPosition, FacingDir, From, Config.ChargeFrontHalfAngleDeg, Config.ChargeFrontBlock) : 1.f);
+}
+
 FBSHeroHurtResult FBSBrecheKit::ReceiveHit(const FBSHeroIncomingHit& Incoming)
 {
 	FBSHeroIncomingHit Hit = Incoming;
@@ -1761,7 +1774,7 @@ FBSHeroHurtResult FBSBrecheKit::ReceiveHit(const FBSHeroIncomingHit& Incoming)
 		return R;
 	}
 	// Seuls les dégâts passés chargent la jauge : un bouclier (Égide, carte) la prive de ce qu'il prend. Un coup mortel annulé compte (Godot)
-	Gauge.TakeDamage(R.Damage);
+	if (!Hit.bDuel) { Gauge.TakeDamage(R.Damage); }
 	if (R.bDeathPrevented || (Body.IsDead() && !R.bDied))
 	{
 		return R; // le coup s'arrête là (`second_wind`), ou un coup imbriqué a déjà tué
@@ -1770,7 +1783,7 @@ FBSHeroHurtResult FBSBrecheKit::ReceiveHit(const FBSHeroIncomingHit& Incoming)
 	{
 		// `store_impact(max(base, dégâts))` : le stock part du coup brut, avant la garde, l'armure et les boucliers : un coup
 		// entièrement absorbé remplit quand même le rempart
-		StoreImpact(FMath::Max(Hit.Damage, R.Damage), Hit.bSoft, Hit.SourceId);
+		StoreImpact(FMath::Max(Hit.bDuel ? Hit.DuelBase : Hit.Damage, R.Damage), Hit.bSoft, Hit.SourceId);
 	}
 	else if (Front < 1.f && R.bAbsorbed)
 	{

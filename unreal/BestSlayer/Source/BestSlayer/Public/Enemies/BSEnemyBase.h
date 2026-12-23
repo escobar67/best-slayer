@@ -123,13 +123,13 @@ public:
 
 	/** Vrai si l'acteur est un héros (pour le crédit des morts : XP, récompenses). */
 	static bool IsHero(const AActor* Actor);
+	/** Qui a porté le coup mortel ; nullptr s'il vit, ou s'il est mort sans héros (PvP : à qui revient l'élimination). */
+	AActor* GetKiller() const { return Killer.Get(); }
 
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") EBSEnemyPhase GetPhase() const { return Phase; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetHealth() const { return Health; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetMaxHealth() const { return MaxHealth; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsDead() const { return Phase == EBSEnemyPhase::Dead; }
-	/** Auteur du coup de grâce, connu dès OnDied ; nul s'il vit, ou s'il est mort sans personne. */
-	AActor* GetKiller() const { return Killer.Get(); }
 
 	/** Corps affiché, lu à chaque image par UBSEnemyBody, même après la mort : hauteur ajoutée au maillage (cm). Sans effet sur les règles. */
 	virtual float StepBodyLift(float Dt) { return 0.f; }

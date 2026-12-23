@@ -26,11 +26,33 @@
   **ATTEND LE PC** : compilation MSVC, puis une partie à deux machines : `-BSNet=host -BSNetExpect=1` et `-BSNet=join:<adresse>`.
   Reste : Débordement en ligne (le miroir de `ABSPvpDirector`), dans une PR à part.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh net match match_deroule boss` et `bash unreal/tools/cloud-tests/check-engine.sh`.
+- 2026-12-23 (Claude, fil « Porter la fin du PvP vers Unreal ») : **PvP Débordement complet dans Unreal** (PR 497), à la suite des règles de la PR 483.
+  Salon, partie à deux moitiés, Fanaux, Brèches, envois et malédictions, boss commun, duel entre héros, bots, cartes en bande, HUD, bilan, musique
+  et sons, dans `PvP/`. Points d'accroche ajoutés hors du dossier : `IBSHittable` (qui peut frapper, où, pierre), `FBSMatchFeedDuel`,
+  `ABSVfxWorld::Accompany`, `UBSProgressionSubsystem::bXpOnly`, `ABSBossBase::DropDanger`. Décisions V-01 à V-53 (`unreal/DECISIONS.md`, section 8).
+  Relecteur neuf : 8/10 au dixième tour, sur le code et les aperçus. **Jamais compilé avec MSVC ni vu en jeu.**
+  **Attend le PC** : compilation, puis `L_Fonderie?game=/Script/BestSlayer.BSPvpGameMode`, clavier puis manette ; regarder un duel contre chaque
+  héros, la caméra du boss dans la fosse, les cartes au stick droit en plein combat, le mixage à quatre héros, l'ambre adverse à côté de l'or.
+  Reproduire sans PC : `bash unreal/tools/cloud-tests/run.sh pvp` ; écrans : `BS_PVP_DUMP=<dossier>` puis `unreal/tools/pvp_previews.py` ;
+  formes : `unreal/tools/pvp-preview/preview.sh <dossier>`.
+  Reste : entrée PvP dans l'accueil, réseau, forge dans les moitiés, sons provisoires, flèche mal placée dans `prp_fanal.glb`.
+- 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **fin de U40** : note de la porte de la coop à 22 px ; en 21:9, le héros
+  se tient au milieu de la place libre au salon et à la préparation de partie (`UI/Menus/BSMenuHeroStage`). **ATTEND LE PC** : compilation MSVC.
 - 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **coop en ligne corrigée avant son ouverture** (U34 à U44, E42 à E44,
   C48, C49 du contrôle AAA). Adresse publique masquée, adresse tirée d'un texte collé (`UI/Menus/BSMenuAddress`), noms, retrait d'un joueur,
   pause et fin en ligne, hôte parti en pleine partie, « Reconnecté », signaux hors de la barre de boss et du viseur. Décisions D-37 (révisée),
   D-43 à D-48. Relié au réseau dans la PR 520. **ATTEND LE PC** : compilation
   MSVC, AltGr sur AZERTY, pavé à la manette, deux vraies machines.
+- 2026-12-23 (Claude, fil « Améliorer le décor de la Fonderie ») : **décor de la Fonderie refait sous Unreal**
+  (`design/art/art-bible.md`, `moodboard/arene-industrielle.png`, `unreal/DECISIONS.md` F-01 à F-17). Kit de 40 modules
+  (`unreal/tools/arena/fonderie/build_kit.py` → `SourceAssets/Fonderie/kit_fonderie.glb.gz`) : cinq machines, herses, haut-fourneau,
+  murs, tours, forges, îlots, château, ciel peint, sol en grandes dalles ; matières et import par
+  `build_fonderie_kit.py`, pose par `BSFonderieKit`, sonde de navigation corrigée. Si le kit n'est pas importé, l'ancien
+  décor revient. **Jamais compilé avec MSVC ni vu dans le moteur** : les images viennent de `preview.py` (Blender).
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh fonderie`, `python3 unreal/tools/arena/fonderie/check_fonderie.py`,
+  `python3 unreal/tools/arena/fonderie/preview.py <dossier>`.
+  **Attend le PC** : `powershell -ExecutionPolicy Bypass -File unreal\tools\arena\validate-fonderie.ps1` (compilation, import,
+  carte, sonde, captures), puis luminance, grain MegaLights, images par seconde avec une vague.
 - 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **coop en ligne, côté écran** : porte (ouvrir, rejoindre), salon
   (héros, puis équipe, réglages et adresses), reconnexion (`UI/Menus/BSMenuOnline`), dessin des signaux (`UI/Hud/BSRunHudSignals`), entrée
   « Coop en ligne » à l'accueil (cachée tant que le réseau n'est pas lié). Décisions D-37 à D-41. Tests `BestSlayer.Menus.Salon*`,

@@ -185,6 +185,9 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	/** Il quitte l'arène sans mourir (PvP) : ses zones et ses effets d'attaque en cours s'effacent. */
+	void DropDanger() { CleanupEffects(); ClearZones(); }
+
 protected:
 	virtual void BeginPlay() override;
 

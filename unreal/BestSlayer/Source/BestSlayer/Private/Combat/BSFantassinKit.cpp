@@ -113,6 +113,14 @@ void FBSFantassinKit::Configure(const FBSFantassinConfig& InConfig)
 	Reset(false);
 }
 
+void FBSFantassinKit::DescribeDuel(FBSHeroDuelState& Out) const
+{
+	Out.UltWindupS = Config.UltWindup;
+	Out.UltInvulnS = Config.UltInvulnerability;
+	Out.UltElapsedTicks = UltWindupTicks >= 0 ? FMath::Max(FMath::RoundToInt(Config.UltWindup * 60.f) - UltWindupTicks, 0) : -1;
+	Out.bActing |= UltWindupTicks >= 0 || CooldownTicks > 0;
+}
+
 void FBSFantassinKit::Reset(bool bKeepGauge)
 {
 	Blades.Reset();

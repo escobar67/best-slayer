@@ -463,7 +463,7 @@ TArray<UBSHeroCombatComponent::FCandidate> UBSHeroCombatComponent::GatherCandida
 		Seen.Add(A);
 		KnownTargets.Add(static_cast<uint64>(A->GetUniqueID()), A);
 		const IBSHittable* Hittable = Cast<IBSHittable>(A);
-		if (Hittable ? !Hittable->CanReceiveHeroHit() : !A->ActorHasTag(EnemyTag))
+		if (Hittable ? !Hittable->CanReceiveHitFrom(*Owner) : !A->ActorHasTag(EnemyTag))
 		{
 			continue;
 		}
@@ -705,7 +705,7 @@ FBSKitHitResult UBSHeroCombatComponent::ApplyMelee(const FCandidate& Target, con
 	if (Final > 0)
 	{
 		Result.Final = Final;
-		Result.bCrit = bRolledCrit;
+		Result.bCrit = Packet.bCrit;
 		Result.bKilled = !IsAlive(Id);
 		Result.bInterrupted = bWasWindingUp && !Result.bKilled && !IsWindingUp(Id);
 		AnnounceHit(A, Packet, Final, bFirstEmpowered);
@@ -817,13 +817,16 @@ float UBSHeroCombatComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	Hit.bPhysical = Packet.DamageType.IsNone() || Packet.DamageType == FName(TEXT("physique"));
 	Hit.bInterrupts = FBSHeroCombat::Interrupts(Config, EnemyId, Source && Source->ActorHasTag(TEXT("Boss")));
 	Hit.bSoft = Packet.bSoft;
+	Hit.bDuel = Packet.bDuel;
+	Hit.DuelBase = Packet.DuelBase;
+	Hit.DuelStaggerTicks = Packet.DuelStaggerTicks;
 	FBSHookedHit Hook;
 	const FBSHurtResult R = Combat.ReceiveHitFrom(Hit, Source ? static_cast<uint64>(Source->GetUniqueID()) : 0,
 		Packet.Tag == FName(TEXT("projectile")), &Hook);
 
 	if (Hook.bLanded)
 	{
-		if (bKitReady && !R.bDied)
+		if (bKitReady && !R.bDied && !Packet.bDuel)
 		{
 			Kit.NoteDamageTaken(static_cast<float>(R.Taken));
 		}

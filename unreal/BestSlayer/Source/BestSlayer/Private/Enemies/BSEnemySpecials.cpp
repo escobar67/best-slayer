@@ -4,6 +4,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -49,6 +50,9 @@ namespace
 	constexpr float SpecialsCorpseMinFall = 20.f;
 	/** Matières du sol des deux arènes : motif lu dans la position, une dalle soulevée garde le dessin du sol d'où elle sort. */
 	const TCHAR* const SpecialsFloorSkins[] = {TEXT("MI_Fonderie_Sol"), TEXT("MI_Radome_Piste")};
+	/** Sol modélisé de La Fonderie : ses UV sont propres à chaque dalle, les éclats portent sa pierre projetée. */
+	const TCHAR* const SpecialsKitFloor = TEXT("MI_FonderieKit_Dalle");
+	const TCHAR* const SpecialsKitSlab = TEXT("/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_DalleLevee.MI_FonderieKit_DalleLevee");
 	/** Pierre unie des effets, si l'arène n'a pas de matière connue. */
 	const TCHAR* const SpecialsSlabFallback = TEXT("/Game/BestSlayer/Materials/Vfx/M_VfxSolid.M_VfxSolid");
 	/** Pieds à moins de ça du sol : le Volant y est (cm). */
@@ -271,6 +275,20 @@ void ABSFissureur::DressSlabs()
 						Skin = Found;
 						Frame = Surface->GetComponentTransform();
 					}
+				}
+			}
+		}
+		TArray<UStaticMeshComponent*> Pieces;
+		if (!Skin) { Hit.GetActor()->GetComponents<UStaticMeshComponent>(Pieces); }
+		for (const UStaticMeshComponent* Piece : Pieces)
+		{
+			for (int32 i = 0; !Skin && i < Piece->GetNumMaterials(); ++i)
+			{
+				const UMaterialInterface* Found = Piece->GetMaterial(i);
+				if (Found && Found->GetName() == SpecialsKitFloor)
+				{
+					Skin = LoadObject<UMaterialInterface>(nullptr, SpecialsKitSlab, nullptr, LOAD_NoWarn | LOAD_Quiet);
+					Frame = Piece->GetComponentTransform();
 				}
 			}
 		}
