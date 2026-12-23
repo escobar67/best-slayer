@@ -5,8 +5,10 @@
 #include "Camera/CameraComponent.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
+#include "Combat/BSHittable.h"
 #include "Components/CapsuleComponent.h"
 #include "Enemies/BSEnemyBase.h"
+#include "Enemies/BSEnemyProjectile.h"
 #include "Engine/HitResult.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -29,6 +31,18 @@ namespace
 	constexpr float HeroReturnK = 7.f;
 	/** Raccourcissement du bras en une image (cm) qui n'est pas un mouvement de caméra. */
 	constexpr float HeroArmJumpCm = 20.f;
+
+	enum class EHeroAimHit : uint8 { Ignored, Decor, Target };
+
+	/** Ce que la visée fait d'un acteur sous le viseur : un allié, un mort ou une orbe ennemie ne la dévie pas. */
+	EHeroAimHit HeroAimHitOf(const AActor* Struck, const UPrimitiveComponent* Part)
+	{
+		if (const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Struck)) { return Foe->IsDead() ? EHeroAimHit::Ignored : EHeroAimHit::Target; }
+		if (const ABSBossBase* Boss = Cast<ABSBossBase>(Struck)) { return Boss->IsDead() ? EHeroAimHit::Ignored : EHeroAimHit::Target; }
+		if (Cast<APawn>(Struck) || Cast<ABSEnemyProjectile>(Struck)) { return EHeroAimHit::Ignored; }
+		if (const IBSHittable* Prop = Cast<IBSHittable>(Struck)) { return Prop->CanReceiveHeroHit() ? EHeroAimHit::Target : EHeroAimHit::Ignored; }
+		return Part && Part->GetCollisionObjectType() == ECC_WorldStatic ? EHeroAimHit::Decor : EHeroAimHit::Ignored;
+	}
 
 	FVector HeroFeet(const AActor& Hero)
 	{
@@ -73,6 +87,8 @@ void UBSHeroViewComponent::BeginPlay()
 		Severe->OnSevereEventBP.AddUniqueDynamic(this, &UBSHeroViewComponent::HandleSevereCast);
 	}
 	if (UBSMatchHeroRig* Rig = Kit.GetRig()) { AddTickPrerequisiteComponent(Rig); }
+	// Fantassin : c'est l'acteur lui-même qui repose bras, décalage et champ à chaque image
+	AddTickPrerequisiteActor(Hero);
 	if (USpringArmComponent* Boom = Arm.Get())
 	{
 		Boom->AddTickPrerequisiteComponent(this);
@@ -143,25 +159,23 @@ bool UBSHeroViewComponent::SolveAim(float& OutYawDeg, float& OutPitchDeg) const
 	float NearestCm = AimConfig.MinPointM * 100.f;
 	FCollisionObjectQueryParams Types(ECC_WorldStatic);
 	Types.AddObjectTypesToQuery(ECC_Pawn);
+	Types.AddObjectTypesToQuery(ECC_WorldDynamic); // œufs de la Mère-Crachat, cubes du Grand Recycleur
 	FCollisionQueryParams Query(FName(TEXT("BSHeroAim")), false, GetOwner());
 	TArray<FHitResult> Hits;
 	GetWorld()->LineTraceMultiByObjectType(Hits, From, Point, Types, Query);
 	for (const FHitResult& Hit : Hits)
 	{
-		// Un allié ou un mort ne dévie pas la visée
 		const AActor* Struck = Hit.GetActor();
-		const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Struck);
-		const ABSBossBase* Boss = Cast<ABSBossBase>(Struck);
-		const bool bBody = Cast<APawn>(Struck) != nullptr;
-		if (Hit.bStartPenetrating || (bBody && !(Foe && !Foe->IsDead()) && !(Boss && !Boss->IsDead())))
+		const EHeroAimHit Kind = Hit.bStartPenetrating ? EHeroAimHit::Ignored : HeroAimHitOf(Struck, Hit.GetComponent());
+		if (Kind == EHeroAimHit::Ignored)
 		{
 			continue;
 		}
 		Point = Hit.ImpactPoint;
-		if (const ACharacter* Body = Cast<ACharacter>(Struck))
+		if (Kind == EHeroAimHit::Target)
 		{
-			// Un ennemi collé se vise aussi (l'axe de la caméra passerait à 1 m de lui), en son milieu et pas sur sa peau
-			const float Depth = FBSHeroAimRules::BodyDepth(From, Axis, Body->GetActorLocation(), Body->GetCapsuleComponent()->GetScaledCapsuleRadius(), Hit.Distance);
+			// Une cible collée se vise aussi (l'axe de la caméra passerait à 1 m d'elle), en son milieu et pas sur sa peau
+			const float Depth = FBSHeroAimRules::BodyDepth(From, Axis, Struck->GetActorLocation(), Struck->GetSimpleCollisionRadius(), Hit.Distance);
 			Point = From + Axis * static_cast<double>(Depth);
 			NearestCm = HeroFoeNearestCm;
 		}

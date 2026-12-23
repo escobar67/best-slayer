@@ -89,7 +89,7 @@ FBSHeroInputFrame UBSHeroInputComponent::BotFrame()
 	return Frame;
 }
 
-void UBSHeroInputComponent::StepLocal()
+void UBSHeroInputComponent::StepLocal(int32 Steps)
 {
 	const APawn* Pawn = Cast<APawn>(GetOwner());
 	const float ViewYaw = Pawn ? static_cast<float>(Pawn->GetControlRotation().Yaw) : 0.f;
@@ -98,7 +98,9 @@ void UBSHeroInputComponent::StepLocal()
 	float AimPitch = 0.f;
 	if (SolveAim && SolveAim(AimYaw, AimPitch)) { Frame.SetAim(AimYaw, AimPitch); }
 	else if (Pawn) { Frame.SetAim(ViewYaw, static_cast<float>(Pawn->GetControlRotation().GetNormalized().Pitch)); }
-	ApplyFrame(Frame);
+	Kit.Apply(Frame);
+	for (const FBSHeroInputFrame& One : FrameClock.Emit(Frame, Steps)) { OnFrame.Broadcast(One); }
+	TickIndex = FrameClock.GetTick();
 }
 
 void UBSHeroInputComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -116,8 +118,7 @@ void UBSHeroInputComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	if (Source == EBSHeroInputSource::Local)
 	{
 		// Chaque image, sans attendre le pas : un appui ne prend aucun retard de plus que celui du kit
-		TickIndex += Steps;
-		StepLocal();
+		StepLocal(Steps);
 		return;
 	}
 	for (int32 I = 0; I < Steps; ++I)

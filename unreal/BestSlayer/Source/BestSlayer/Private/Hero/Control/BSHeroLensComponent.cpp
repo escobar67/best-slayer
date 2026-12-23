@@ -209,8 +209,8 @@ void UBSHeroLensComponent::CancelShot()
 {
 	Asked = EBSHeroPhase::None;
 	Sequence.Cancel();
+	bGradeMuted = true;
 	GiveBack();
-	ShowGrade();
 }
 
 void UBSHeroLensComponent::ShowGrade()
@@ -286,7 +286,15 @@ void UBSHeroLensComponent::TickShot(float DeltaTime, APlayerController& Viewer)
 {
 	APlayerController* Player = &Viewer;
 	const UBSHeroEntranceComponent* Show = Entrance.Get();
-	if (!Show || (Asked == EBSHeroPhase::None && !Sequence.IsActive() && Sequence.GetGrade() <= 0.f))
+	if (!Show)
+	{
+		return;
+	}
+	const bool bDead = Show->GetKit().IsDead();
+	if (!bDead) { bGradeMuted = false; }
+	const bool bGrade = bDead && !bGradeMuted;
+	Sequence.HoldGrade(bGrade);
+	if (Asked == EBSHeroPhase::None && !Sequence.IsActive() && !Sequence.IsGrading())
 	{
 		return;
 	}
@@ -308,9 +316,10 @@ void UBSHeroLensComponent::TickShot(float DeltaTime, APlayerController& Viewer)
 	}
 	else
 	{
-		if (Sequence.GetPhase() == EBSHeroPhase::Death && !Show->GetKit().IsDead()) { Sequence.OnRespawned(); }
+		if (Sequence.GetPhase() == EBSHeroPhase::Death && !bDead) { Sequence.OnRespawned(); }
 		Sequence.Tick(DeltaTime, In, Trace);
 	}
+	Sequence.HoldGrade(bGrade); // suit la vie du héros : ni l'option des plans ni une entrée de boss ne le laisse affiché
 	ShowGrade();
 	if (!Sequence.IsActive())
 	{

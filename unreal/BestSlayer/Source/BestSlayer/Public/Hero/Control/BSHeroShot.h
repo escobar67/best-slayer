@@ -151,8 +151,11 @@ public:
 	void OnRespawned();
 	/** Image suivante ; vrai tant que la caméra de séquence a la main (la dernière image est la caméra de jeu). */
 	bool Tick(float Dt, const FBSHeroShotInput& In, FBSHeroShotTrace Trace);
-	/** Rend l'image tout de suite. */
-	void Cancel();
+	/** Rend l'image tout de suite ; l'étalonnage de mort suit sa propre pente (HoldGrade). */
+	void Cancel() { Phase = EBSHeroPhase::None; }
+	/** Étalonnage de mort voulu à cette image, quel que soit le plan ou la caméra qui tient l'image. */
+	void HoldGrade(bool bDead) { GradeTarget = bDead && Config.Grade.bValid ? 1.f : 0.f; }
+	bool IsGrading() const { return Grade > 0.f || GradeTarget > 0.f; }
 
 	bool IsActive() const { return Phase != EBSHeroPhase::None; }
 	EBSHeroPhase GetPhase() const { return Phase; }

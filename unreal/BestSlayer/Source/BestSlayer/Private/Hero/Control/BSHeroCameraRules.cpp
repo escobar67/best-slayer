@@ -13,7 +13,7 @@ void FBSHeroCameraConfig::Load(const FBSFlatJson& Controller, const FBSFlatJson&
 
 	const FString Root = Feedback.HasObject(TEXT("hero_readability.camera_crowd")) ? TEXT("hero_readability") : TEXT("");
 	const FString Crowd = FBSFlatJson::Key(Root, FString(TEXT("camera_crowd")));
-	bCrowd = Feedback.HasObject(Crowd);
+	bCrowd = Feedback.HasObject(Crowd) && Feedback.BoolOr(FBSFlatJson::Key(Root, FString(TEXT("enabled"))), true);
 	if (!bCrowd)
 	{
 		return;

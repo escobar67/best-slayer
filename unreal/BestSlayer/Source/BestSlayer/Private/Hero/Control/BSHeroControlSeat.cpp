@@ -24,10 +24,22 @@ namespace
 void BSHeroControl::Seat(ACharacter& Hero)
 {
 	// Dans cet ordre : chacun cherche les précédents à son lancement
-	SeatHeroPart<UBSHeroEntranceComponent>(Hero);
+	UBSHeroEntranceComponent* Entrance = SeatHeroPart<UBSHeroEntranceComponent>(Hero);
 	UBSHeroViewComponent* View = SeatHeroPart<UBSHeroViewComponent>(Hero);
 	SeatHeroPart<UBSHeroLensComponent>(Hero);
+	const bool bNewInput = !Hero.FindComponentByClass<UBSHeroInputComponent>();
 	UBSHeroInputComponent* Input = SeatHeroPart<UBSHeroInputComponent>(Hero);
+	if (bNewInput)
+	{
+		// Attaque ou dash du joueur pendant l'arrivée : elle se passe (H-04) ; un bot, lui, va au bout (hero_life.gd)
+		const TWeakObjectPtr<UBSHeroEntranceComponent> Show = Entrance;
+		const TWeakObjectPtr<UBSHeroInputComponent> Hands = Input;
+		Input->OnFrame.AddLambda([Show, Hands](const FBSHeroInputFrame& Frame)
+		{
+			const bool bPlayer = Hands.IsValid() && Hands->Source == EBSHeroInputSource::Local;
+			if (bPlayer && Show.IsValid() && Show->IsLocked() && (Frame.Has(BSHeroButton::Attack) || Frame.Has(BSHeroButton::Dash))) { Show->RequestSkip(); }
+		});
+	}
 	if (!Input->SolveAim)
 	{
 		const TWeakObjectPtr<UBSHeroViewComponent> Look = View;

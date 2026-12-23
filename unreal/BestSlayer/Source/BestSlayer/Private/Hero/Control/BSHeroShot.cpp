@@ -264,7 +264,7 @@ int32 FBSHeroSequenceCamera::Load(const FBSFlatJson& Hero, const FBSFlatJson& Fe
 
 bool FBSHeroSequenceCamera::Begin(EBSHeroPhase InPhase, EBSHeroShotMode Mode, bool bCoop, const FBSHeroShotInput& In, FBSHeroShotTrace Trace)
 {
-	GradeTarget = InPhase == EBSHeroPhase::Death && Config.Grade.bValid ? 1.f : 0.f;
+	HoldGrade(InPhase == EBSHeroPhase::Death);
 	FBSHeroShotPlan Next;
 	if (!Config.Resolve(InPhase, Mode, bCoop, Next))
 	{
@@ -304,18 +304,11 @@ void FBSHeroSequenceCamera::ReturnIn(float Seconds)
 
 void FBSHeroSequenceCamera::OnRespawned()
 {
-	GradeTarget = 0.f;
+	HoldGrade(false);
 	if (Phase == EBSHeroPhase::Death)
 	{
 		ReturnIn(Config.InputReturnS * 2.f);
 	}
-}
-
-void FBSHeroSequenceCamera::Cancel()
-{
-	Phase = EBSHeroPhase::None;
-	Grade = 0.f;
-	GradeTarget = 0.f;
 }
 
 float FBSHeroSequenceCamera::Remaining(const FBSHeroShotInput& In) const

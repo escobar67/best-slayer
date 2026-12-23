@@ -68,6 +68,8 @@ private:
 	/** Dernière image montrée, pour reconnaître une coupe franche. */
 	FBSHeroShotView LastShown;
 	bool bShownBefore = false;
+	/** Image rendue de force (fin de partie) : l'étalonnage de mort s'efface aussi, jusqu'au prochain retour en vie. */
+	bool bGradeMuted = false;
 	/** Termes de la caméra de jeu, repris par les plans qui ne disent pas tout. */
 	FBSHeroShotValues GameValues;
 	float ProbeRadiusM = 0.25f;

@@ -122,12 +122,12 @@ void FBSHeroPoseProxy::MixSequence(FPoseContext& Output, TArray<FBSPoseBone>& Lo
 	{
 		for (int32 I = 0; I < Pose.Num(); ++I) { Pose[I] = FBSPoseBone::Mix(Before[I], Pose[I], In); }
 	}
-	Shown = Pose;
 	const double Weight = static_cast<double>(FMath::Clamp(HeroStage.Weight, 0.f, 1.f));
 	for (int32 I = 0; I < Pose.Num(); ++I)
 	{
 		Locals[I] = Weight >= 1.0 ? Pose[I] : FBSPoseBone::Mix(Locals[I], Pose[I], Weight);
 	}
+	Shown = Locals; // ce qui est vraiment à l'écran, fondu de sortie compris
 }
 
 void FBSHeroPoseProxy::MoveBody(TArray<FBSPoseBone>& Locals) const

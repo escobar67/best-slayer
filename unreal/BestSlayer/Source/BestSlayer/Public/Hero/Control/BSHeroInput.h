@@ -75,6 +75,22 @@ private:
 	bool bLookSuspended = false;
 };
 
+/**
+ * Le jeu local applique ses commandes à chaque image, mais le réseau et les rejeux comptent en pas de 60 Hz : cette
+ * horloge rend exactement une trame numérotée par pas, sans perdre un appui (144 i/s) ni sauter un numéro (30 i/s).
+ */
+class BESTSLAYER_API FBSHeroFrameClock
+{
+public:
+	/** Steps pas écoulés depuis l'image d'avant (0 possible) : trames à émettre. Les appuis partent avec la première. */
+	TArray<FBSHeroInputFrame> Emit(const FBSHeroInputFrame& Image, int32 Steps);
+	int32 GetTick() const { return Tick; }
+
+private:
+	int32 Tick = 0;
+	uint32 Kept = 0;
+};
+
 /** Héros à terre qu'un bot peut aller relever. */
 struct BESTSLAYER_API FBSDownedAlly
 {

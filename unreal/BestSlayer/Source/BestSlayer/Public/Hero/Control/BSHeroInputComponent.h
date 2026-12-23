@@ -64,7 +64,7 @@ public:
 	/** Visée du joueur local (degrés) ; sans elle, il vise dans l'axe de la caméra. */
 	TFunction<bool(float& /*YawDeg*/, float& /*PitchDeg*/)> SolveAim;
 
-	/** Chaque trame appliquée : envoi au serveur, enregistrement d'un rejeu. */
+	/** Une trame par pas de 60 Hz, numéros sans trou ni doublon : envoi au serveur, enregistrement d'un rejeu. */
 	FBSOnHeroFrame OnFrame;
 
 	virtual void BeginPlay() override;
@@ -72,7 +72,7 @@ public:
 
 private:
 	FBSHeroInputFrame BotFrame();
-	void StepLocal();
+	void StepLocal(int32 Steps);
 	/** Lit les commandes de cette image, pas de la précédente : passe après le contrôleur du moment. */
 	void FollowController();
 	TWeakObjectPtr<class AController> Followed;
@@ -82,6 +82,7 @@ private:
 
 	FBSHeroKitPort Kit;
 	FBSHeroInputBuffer Buffer;
+	FBSHeroFrameClock FrameClock;
 	FBSHeroBotScript Bot;
 	TArray<FBSHeroInputFrame> Queue;
 	int32 BotSlot = 1;

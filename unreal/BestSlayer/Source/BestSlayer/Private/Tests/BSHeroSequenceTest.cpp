@@ -453,6 +453,12 @@ BS_TEST(FBSHeroDeathCameraTest, "BestSlayer.HeroSequence.MortPuisRelance")
 	BS_TRUE("bouger rend la caméra en 0,3 s", Ticks <= 20);
 	for (int32 I = 0; I < 40; ++I) { Cam.Tick(SeqDt, In, SeqNoWall); }
 	BS_NEAR("couleurs revenues", Cam.GetGrade(), 0.0, 1e-6);
+	// Plans coupés par le joueur : la mort désature quand même, et le retour en vie rend toujours les couleurs
+	BS_FALSE("option éteinte : pas de plan", Cam.Begin(EBSHeroPhase::Death, EBSHeroShotMode::Off, false, In, SeqNoWall));
+	for (int32 I = 0; I < 120; ++I) { Cam.HoldGrade(true); Cam.Tick(SeqDt, In, SeqNoWall); }
+	BS_NEAR("désaturée sans plan", Cam.GetGrade(), 1.0, 1e-6);
+	for (int32 I = 0; I < 120; ++I) { Cam.HoldGrade(false); Cam.Tick(SeqDt, In, SeqNoWall); }
+	BS_FALSE("jamais coincée après le retour en vie", Cam.IsGrading());
 	// Mur derrière le héros : la caméra reste devant lui, au-dessus du sol
 	In = SeqInput();
 	Cam.Begin(EBSHeroPhase::Death, EBSHeroShotMode::Full, false, In, SeqNoWall);

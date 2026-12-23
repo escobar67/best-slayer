@@ -70,6 +70,21 @@ FBSHeroInputFrame FBSHeroInputBuffer::Build(int32 Tick, float YawDeg)
 	return FBSHeroInputFrame::Make(Tick, Move, YawDeg, Buttons, bAttackDown ? BSHeroButton::Attack : 0u);
 }
 
+TArray<FBSHeroInputFrame> FBSHeroFrameClock::Emit(const FBSHeroInputFrame& Image, int32 Steps)
+{
+	Kept |= Image.Buttons;
+	TArray<FBSHeroInputFrame> Out;
+	for (int32 I = 0; I < Steps; ++I)
+	{
+		FBSHeroInputFrame One = Image;
+		One.Tick = Tick++;
+		One.Buttons = Kept;
+		Kept = 0;
+		Out.Add(One);
+	}
+	return Out;
+}
+
 void FBSHeroBotScript::Configure(int32 Slot)
 {
 	constexpr int32 Slots = 4;

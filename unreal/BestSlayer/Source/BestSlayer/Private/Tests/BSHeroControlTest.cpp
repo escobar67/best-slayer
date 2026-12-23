@@ -209,6 +209,29 @@ BS_TEST(FBSHeroControlInputTest, "BestSlayer.HeroControl.AppuisJamaisPerdus")
 	BS_NEAR("menu ouvert : héros immobile", Buffer.Build(9, 0.f).Move.Size(), 0.0, 0.0001);
 	Buffer.ReleaseHold();
 	BS_EQ("rien ne part à la fermeture", static_cast<int32>(Buffer.Build(10, 0.f).Buttons), 0);
+	// 144 i/s : 24 images pour 10 pas ; 30 i/s : 2 pas par image. Numéros sans trou ni doublon, un appui parti une seule fois
+	for (const bool bFast : {true, false})
+	{
+		FBSHeroFrameClock Clock;
+		int32 NextTick = 0;
+		int32 Presses = 0;
+		float Time = 0.f;
+		for (int32 I = 0; I < 48; ++I)
+		{
+			Time += bFast ? 60.f / 144.f : 2.f;
+			const int32 Steps = FMath::FloorToInt(Time);
+			Time -= static_cast<float>(Steps);
+			const uint32 Pressed = I == 7 ? BSHeroButton::Dash : 0u;
+			for (const FBSHeroInputFrame& One : Clock.Emit(FBSHeroInputFrame::Make(0, FVector2D(0.0, 1.0), 0.f, Pressed), Steps))
+			{
+				BS_EQ("numéro suivant", One.Tick, NextTick);
+				++NextTick;
+				Presses += One.Has(BSHeroButton::Dash) ? 1 : 0;
+			}
+		}
+		BS_TRUE("une trame par pas", bFast ? (NextTick >= 19 && NextTick <= 20) : NextTick == 96);
+		BS_EQ("un seul dash", Presses, 1);
+	}
 	FBSHeroInputFrame Aimed = Second;
 	BS_NEAR("sans visée : dans l'axe", Aimed.FacingYawDeg(), 90.0, 0.0001);
 	Aimed.SetAim(30.f, -10.f);

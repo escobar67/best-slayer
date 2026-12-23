@@ -174,7 +174,7 @@ public:
 	void Stop();
 	/** Une image ; bActing : le joueur bouge, frappe ou dashe. */
 	void Tick(float Dt, bool bHidden, bool bActing);
-	/** Un pas de 60 Hz du verrou d'arrivée ; bSkip : appui d'attaque, de saut ou de dash à ce pas. */
+	/** Un pas de 60 Hz du verrou d'arrivée ; bSkip : appui d'attaque ou de dash à ce pas. */
 	void TickLock(bool bSkip);
 
 	EBSHeroPhase GetPhase() const { return Phase; }
