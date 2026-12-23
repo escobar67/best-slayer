@@ -9,8 +9,10 @@ Source unique : assets/audio/ du dépôt Godot (rien n'est copié dans le dépô
 C'est le chemin que lit UBSAudioSubsystem (BSAssetPaths : res://assets/audio/<dossier>/<nom>.<ext>).
 assets/audio/music/_local/ (musiques privées, non versionnées) est ignoré.
 
+Priorité moteur : celle de l'événement (P1 → 4 … P4 → 1 ; musique 5), pour que le moteur coupe d'abord les P4.
 Boucles : la musique boucle sauf les pistes de fin (audio.json > music.end_themes) ; un son boucle si son événement d'audio.json
-est une ambiance (amb_* ou citée par arena_maps.json > maps.*.ambience) ou porte « loop » (events.<id>.loop, vrai par défaut pour une ambiance, comme
+est une ambiance (amb_* ou citée par arena_maps.json > maps.*.ambience), une boucle de présence d'un boss
+(audio.json > boss_soundscape > loops) ou porte « loop » (events.<id>.loop, vrai par défaut pour une ambiance, comme
 audio_service.gd > play_ambience). Le jeu ne modifie jamais un asset : tout se règle ici.
 Musique : jouée même muette (virtualization_mode = PLAY_WHEN_SILENT), sinon une couche à 0 serait virtualisée
 puis relancée du début et les 3 couches d'un thème se décaleraient.
@@ -63,18 +65,24 @@ def referenced_files():
     with open(ARENA_MAPS_JSON, encoding="utf-8") as handle:
         maps = json.load(handle).get("maps", {})
     ambiences = {m.get("ambience") for m in maps.values() if isinstance(m, dict) and m.get("ambience")}
-    names, looping = set(), set()
+    # Boucles de présence des boss (boss_soundscape.gd les force en boucle quel que soit l'événement)
+    presence = {lp.get("event") for b in data.get("boss_soundscape", {}).values() if isinstance(b, dict)
+                for lp in b.get("loops", []) if isinstance(lp, dict)}
+    names, looping, priority = set(), set(), {}
     for event_id, event in data.get("events", {}).items():
         if event_id.startswith("_") or not isinstance(event, dict):
             continue
         files = event.get("files", [event["file"]] if "file" in event else [])
-        loops = bool(event.get("loop", event_id.startswith("amb_") or event_id in ambiences))
+        loops = event_id in presence or bool(event.get("loop", event_id.startswith("amb_") or event_id in ambiences))
+        # Priorité moteur (plus haut = gardé quand le moteur manque de voix) : P1 → 4 … P4 → 1, comme EnginePriority
+        engine_priority = float(min(max(5 - int(event.get("priority", 3)), 1), 4))
         for file_name in files:
             names.add(os.path.splitext(file_name)[0])
+            priority[os.path.splitext(file_name)[0]] = max(priority.get(os.path.splitext(file_name)[0], 0.0), engine_priority)
             if loops:
                 looping.add(os.path.splitext(file_name)[0])
     end_themes = {v for v in data.get("music", {}).get("end_themes", {}).values() if v}
-    return names, looping, end_themes
+    return names, looping, end_themes, priority
 
 
 def import_all():
@@ -90,7 +98,7 @@ def import_all():
         tasks.append((folder, name, path, task))
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t for _, _, _, t in tasks])
 
-    referenced, looping, end_themes = referenced_files()
+    referenced, looping, end_themes, priority = referenced_files()
     report = {"imported": [], "failed": [], "missing_for_audio_json": []}
     present = set()
     for folder, name, path, task in tasks:
@@ -103,8 +111,10 @@ def import_all():
         if folder == "music":
             asset.set_editor_property("looping", name not in end_themes)
             asset.set_editor_property("virtualization_mode", unreal.VirtualizationMode.PLAY_WHEN_SILENT)
+            asset.set_editor_property("priority", 5.0)   # au-dessus de tous les sons : jamais coupée
         else:
             asset.set_editor_property("looping", name in looping)
+            asset.set_editor_property("priority", priority.get(name, 1.0))
         unreal.EditorAssetLibrary.save_loaded_asset(asset)
         report["imported"].append({"asset": object_path, "duration_s": round(asset.get_editor_property("duration"), 3)})
 

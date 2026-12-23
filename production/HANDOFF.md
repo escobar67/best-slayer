@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-22 (Claude, fil « Porter le son vers Unreal », contrôle AAA n° 1) : **sons corrigés après le contrôle AAA**
+  (`design/gdd/sons-et-musique.md`, `production/qa/unreal-aaa-2026-12-22/7-sons.md`) : S01 sons d'animation des boss,
+  S02 chocs des boss, S03 boucles de présence, S04, S05, S06, S09, S10, S12 compresseur et limiteur de sortie, S13,
+  S15, S17, réverbération d'arène. Lignes minimales hors `Audio/` : `BSModelPresenter.cpp`, `BSVfxWorld.cpp`,
+  `BSMatchHeroRig.cpp`, `BSMenuSubsystem.cpp`, `Build.cs` (AudioMixer), `DefaultEngine.ini`. 467/467 au cloud,
+  `check-engine.sh` sans erreur (faux en-têtes audio ajoutés). **Jamais compilé avec MSVC ni écouté.** Reste : S07, S08,
+  S11, S14, S16 (voir `Private/Audio/README.md`). Reproduire : `bash unreal/tools/cloud-tests/run.sh audio`.
 - 2026-12-22 (Claude, fil « Porter les effets visuels et paramètres vers Unreal ») : **effets visuels portés en C++ Unreal**
   (`src/vfx`, `src/core/feedback` de Godot), dans `Vfx/` seulement : ondes, impacts, crochets et fournaise des boss,
   Pétard, Tank, orbe du Tireur, zones de sol des Élites, Fantassin, Sévère, Demain-9, Brèche ; réglages lus dans

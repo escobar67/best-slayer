@@ -796,7 +796,7 @@ void UBSMenuSubsystem::PlaySound(EBSMenuSound Sound)
 	case EBSMenuSound::Focus: break;
 	case EBSMenuSound::Accept: Name = TEXT("ui.card_pick"); break;
 	case EBSMenuSound::Back: Name = TEXT("skill_hover"); break;
-	case EBSMenuSound::Refuse: Name = TEXT("skill_hover"); break;
+	case EBSMenuSound::Refuse: Name = TEXT("hero_lock"); break;   // un « non » audible, comme un refus en partie
 	case EBSMenuSound::Open: Name = TEXT("ui.offer_open"); break;
 	case EBSMenuSound::HeroFocus: Name = TEXT("hero_hover"); break;
 	case EBSMenuSound::HeroLock: Name = TEXT("hero_lock"); break;

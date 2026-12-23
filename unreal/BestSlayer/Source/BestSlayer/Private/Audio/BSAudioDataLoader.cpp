@@ -200,7 +200,59 @@ bool FBSAudioDataLoader::Parse(const TSharedPtr<FJsonObject>& Audio, FBSAudioCon
 	Out.DuckDb = NumOr(Audio, TEXT("duck_db"), -4.f);
 	Out.DuckHoldS = NumOr(Audio, TEXT("duck_hold_s"), 1.f);
 	ParseMusic(ObjOf(Audio, TEXT("music")), Out.Music);
+	ParsePresence(ObjOf(Audio, TEXT("boss_soundscape")), Out.Presence);
 	return true;
+}
+
+void FBSAudioDataLoader::ParsePresence(const TSharedPtr<FJsonObject>& Soundscape, TArray<FBSBossPresence>& Out)
+{
+	Out.Reset();
+	if (!Soundscape.IsValid())
+	{
+		return;
+	}
+	for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Soundscape->Values)
+	{
+		const TSharedPtr<FJsonObject>* Boss = nullptr;
+		if (Pair.Key.StartsWith(TEXT("_")) || !Pair.Value.IsValid() || !Pair.Value->TryGetObject(Boss) || Boss == nullptr)
+		{
+			continue;
+		}
+		FBSBossPresence P;
+		P.BossId = Pair.Key;
+		const TArray<TSharedPtr<FJsonValue>>* Loops = nullptr;
+		if ((*Boss)->TryGetArrayField(TEXT("loops"), Loops) && Loops != nullptr)
+		{
+			for (const TSharedPtr<FJsonValue>& Value : *Loops)
+			{
+				const TSharedPtr<FJsonObject>* L = nullptr;
+				if (!Value.IsValid() || !Value->TryGetObject(L) || L == nullptr)
+				{
+					continue;
+				}
+				FBSPresenceLoop Loop;
+				Loop.Event = StrOr(*L, TEXT("event"), FString());
+				Loop.Db = NumOr(*L, TEXT("db"), -10.f);
+				Loop.MovingDb = NumOr(*L, TEXT("moving_db"), 0.f);
+				Loop.bPitchFromRpm = StrOr(*L, TEXT("pitch_from"), FString()) == TEXT("rpm");
+				Loop.RpmRef = NumOr(*L, TEXT("rpm_ref"), 600.f);
+				Loop.PitchMin = NumOr(*L, TEXT("pitch_min"), 0.8f);
+				Loop.PitchMax = NumOr(*L, TEXT("pitch_max"), 1.6f);
+				if (!Loop.Event.IsEmpty())
+				{
+					P.Loops.Add(Loop);
+				}
+			}
+		}
+		const TArray<TSharedPtr<FJsonValue>>* Vocal = nullptr;
+		if ((*Boss)->TryGetArrayField(TEXT("idle_vocal_s"), Vocal) && Vocal != nullptr && Vocal->Num() >= 2)
+		{
+			P.bIdleVocal = true;
+			P.IdleVocalMinS = static_cast<float>((*Vocal)[0]->AsNumber());
+			P.IdleVocalMaxS = static_cast<float>((*Vocal)[1]->AsNumber());
+		}
+		Out.Add(P);
+	}
 }
 
 void FBSAudioDataLoader::ParseMusic(const TSharedPtr<FJsonObject>& Music, FBSMusicConfig& Out)
@@ -293,6 +345,28 @@ FString FBSAudioDataLoader::LoadMapAmbience(const FString& DataDir, const FStrin
 	return StrOr(ObjOf(ObjOf(Json, TEXT("maps")), *MapId), TEXT("ambience"), FString());
 }
 
+FBSArenaReverb FBSAudioDataLoader::LoadMapReverb(const FString& DataDir, const FString& MapId)
+{
+	TArray<FString> Ignored;
+	const TSharedPtr<FJsonObject> Json = FBSGameDataLoader::ReadJsonFile(DataDir / TEXT("arena_maps.json"), Ignored);
+	const TSharedPtr<FJsonObject> R = ObjOf(ObjOf(ObjOf(Json, TEXT("maps")), *MapId), TEXT("reverb"));
+	FBSArenaReverb Out;
+	if (!R.IsValid())
+	{
+		return Out;   // carte sans « reverb » : sèche
+	}
+	// Défauts = ceux d'AudioEffectReverb (Godot), comme `Audio.set_arena_reverb` qui ne recopie que les champs présents
+	Out.bOn = true;
+	Out.RoomSize = NumOr(R, TEXT("room_size"), Out.RoomSize);
+	Out.Damping = NumOr(R, TEXT("damping"), Out.Damping);
+	Out.Spread = NumOr(R, TEXT("spread"), Out.Spread);
+	Out.Hipass = NumOr(R, TEXT("hipass"), Out.Hipass);
+	Out.Wet = NumOr(R, TEXT("wet"), Out.Wet);
+	Out.PredelayMs = NumOr(R, TEXT("predelay_msec"), Out.PredelayMs);
+	Out.PredelayFeedback = NumOr(R, TEXT("predelay_feedback"), Out.PredelayFeedback);
+	return Out;
+}
+
 FString FBSAudioDataLoader::DefaultCuesFile()
 {
 	return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Data") / TEXT("audio_cues.json"));
@@ -360,5 +434,8 @@ bool FBSAudioDataLoader::ParseCues(const TSharedPtr<FJsonObject>& Json, FBSCueTa
 		Out.Cues.Add(Pair.Key);
 		Out.Terms.Add(Terms);
 	}
+	Strings(Json->TryGetField(TEXT("boss_own_sounds")), Out.BossOwnSounds);
+	Strings(Json->TryGetField(TEXT("boss_clips_played_elsewhere")), Out.BossClipsElsewhere);
+	Strings(Json->TryGetField(TEXT("presence_loops_played_elsewhere")), Out.PresenceLoopsElsewhere);
 	return bOk;
 }

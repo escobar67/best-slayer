@@ -71,8 +71,28 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - GDD R3 : coupe la voix « la plus ancienne ou la plus lointaine » ; le code Godot (et ce portage) coupe la plus ancienne.
 - GDD R4 : volume ±2 dB ; le code applique ±1 dB (`volume_variation_db / 2`). Hauteur : GDD ±5 %, données 0,04 + `pitch_var`.
 - GDD R1 : pas de bus Ambiance ; le code en a un (Ambiance → Effets).
-- Non portés : réverbération d'arène, compresseur/limiteur, boucles de présence des boss (`boss_soundscape`),
-  musique privée (`_local`), boucle de PV bas.
+- Non portés : musique privée (`_local`), boucle de PV bas (aucun son de battement dans les données publiques).
+- Réverbération d'arène : Freeverb de Godot traduit en `UReverbEffect` par `FBSReverbParams::From` (correspondance
+  approchée, à écouter sur le PC).
+
+## Contrôle AAA du 2026-12-22 (`production/qa/unreal-aaa-2026-12-22/7-sons.md`)
+
+- S01 : signaux de l'animateur de boss → `UBSAudioSubsystem::BossAnimCue` (`BSModelPresenter.cpp`). Sauf les boss de
+  `boss_own_sounds` (Astrarique) et les clips de `boss_clips_played_elsewhere` (intro, jouée par l'arrivée).
+- S02 : chocs des boss → `UBSAudioSubsystem::BossSound` (`BSVfxWorld.cpp > BossImpact`), son de l'attaque sinon signature.
+- S03 : boucles de présence (`audio.json > boss_soundscape`) collées au boss : niveau selon la vitesse, hauteur selon les
+  rouages, voix au repos (Choisir, Se replacer) ; fondu de 1,5 s à la mort. Sauf `presence_loops_played_elsewhere`
+  (scies du Recycleur, déjà jouées par `BSRecyclerShow`).
+- S04 : son du type de dégât (`damage_type_events`) au coup (`BSMatchHeroRig.cpp`). S05 : renvoi de projectile (`hero.reflect`).
+- S06 : `import_audio.py` importe les boucles de présence en boucle. S13 : priorité moteur par son (P1 → 4 … P4 → 1,
+  musique 5) et `AudioMaxChannels=64` (Windows).
+- S09 : à la chute du boss final, le thème du boss s'éteint au lieu de relancer celui des vagues.
+- S10, S17 : sons manquants signalés une fois au journal (`ReportMissingSounds`), puis chaque nouveau manque.
+- S12 : compresseur (−12 dB, 3:1) et limiteur (−0,3 dB) sur la sortie, comme `default_bus_layout.tres`.
+- S15 : refus du menu → `hero_lock`.
+- Non faits : S07 (kit du Fantassin pas encore en partie), S08 (musique en couches : il faut des pistes CC0),
+  S11 (pas de directeur de failles dans Unreal), S14 (les cartes partagent `card_pick_1.wav` aussi dans Godot),
+  S16 (aucun son de battement public).
 
 ## Reste à faire (hors de ce dossier)
 
@@ -82,4 +102,6 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - Calage des couches : horloge du mixeur (comme Godot). Si une dérive s'entend sur le PC, passer les départs sur Quartz.
 - Les variantes importées d'un son sont mémorisées au premier jeu : après un réimport pendant une session de
   l'éditeur (PIE), relancer la session.
-- À vérifier à la compilation PC : `USoundWave::Duration` (durée réelle d'une piste en boucle) toujours public en 5.9.
+- À vérifier à la compilation PC : `UAudioMixerBlueprintLibrary::AddMasterSubmixEffect`,
+  `FSubmixEffectDynamicsProcessorSettings`, `UReverbEffect`, `ActivateReverbEffect`, `SpawnSoundAttached` (ajoutés aux
+  faux en-têtes du cloud, jamais compilés). `USoundWave::Duration` (durée réelle d'une piste en boucle) toujours public en 5.9.

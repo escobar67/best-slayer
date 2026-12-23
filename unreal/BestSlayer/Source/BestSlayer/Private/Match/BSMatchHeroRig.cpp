@@ -350,6 +350,8 @@ void UBSMatchHeroRig::PlayImpact(const FBSMatchHit& Hit)
 	}
 	const FVector At = Target->GetActorLocation();
 	if (Hit.bCrit) { PlaySound(TEXT("hero.crit"), At); }
+	// Couche élémentaire (`audio_service.gd > _on_damage_taken`) : feu, faille… ; rien pour le physique
+	Audio->PlayEvent(FBSAudioRules::DamageTypeEvent(Audio->GetConfig(), Hit.DamageType.ToString()), At);
 	if (const ABSBossBase* Struck = Cast<ABSBossBase>(Target))
 	{
 		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Boss, Struck->BossId.ToString(), false, true, Hit.Damage, ImpactLayers);
@@ -482,6 +484,10 @@ void UBSMatchHeroRig::HandleSevereEvent(const FBSSevereEventInfo& Info)
 	{
 		if (Info.Name.ToString().Contains(TEXT("swing"))) { NoteAttack(); }
 		PlaySound(Info.Name, Info.Location);
+	}
+	else if (Info.Kind == EBSSevereEventKind::ProjectileReflected)
+	{
+		PlaySound(TEXT("hero.reflect"), Info.Location);   // `projectile.gd:169`
 	}
 }
 

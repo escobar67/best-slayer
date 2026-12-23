@@ -2,6 +2,7 @@
 
 #include "Animation/AnimSequence.h"
 #include "Animation/BSAnimationData.h"
+#include "Audio/BSAudioSubsystem.h"
 #include "HAL/IConsoleManager.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
@@ -1108,6 +1109,9 @@ void UBSModelPresenter::TickBossAnimator(ABSBossBase* Boss, float Dt)
 	{
 		ApplyClipCommand(Queued);
 	}
-	// Signaux pour le son (bos_<id>_<clip>, pas) : pas encore de système sonore branché ici, on les vide
-	BossAnimator->ConsumeCues();
+	// Signaux pour le son (bos_<id>_<clip>, pas ; `boss_model.gd > _play`, `_steps`), joués à la position du boss
+	for (const FBSBossAnimCue& Cue : BossAnimator->ConsumeCues())
+	{
+		UBSAudioSubsystem::BossAnimCue(this, Boss->BossId.ToString(), Cue.Clip, Cue.SoundEvent, Cue.bVoice, Boss->GetActorLocation());
+	}
 }
