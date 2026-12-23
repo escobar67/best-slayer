@@ -126,6 +126,8 @@ public:
 	/** Boss final de la partie (partie_courte.json > boss_is_final), posé par les vagues : armure à paliers. */
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
 	bool bFinalBoss = false;
+	/** Joueurs de la partie, à poser avant FinishSpawning : PV et seuil de déséquilibre montent avec eux (bosses.json > coop). */
+	int32 TeamSize = 1;
 	/** Minuteur de phase du boss final autorisé par la partie (partie_courte.json > boss_phase_timer). */
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
 	bool bAllowPhaseTimer = false;

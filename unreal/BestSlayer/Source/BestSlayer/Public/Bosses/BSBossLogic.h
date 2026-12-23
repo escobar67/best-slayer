@@ -19,6 +19,8 @@ namespace BSBossRules
 	BESTSLAYER_API int32 RecoverTicks(float RecoverS, int32 Phase, float PhaseRecoverMult);
 	/** Dégâts d'une attaque : base × boss × créneau × rage. */
 	BESTSLAYER_API float ScaledDamage(float Base, float BossMult, float SlotMult, float Rage);
+	/** F4 (coop) : PV × (1 + part × héros en plus). */
+	BESTSLAYER_API float CoopHealthMult(int32 Heroes, float PerExtraHero);
 	/** Onde de choc à sauter : touche un héros au sol dans la bande [rayon ± demi-largeur]. */
 	BESTSLAYER_API bool RingHits(float FlatDist, float Radius, float HalfWidth, float HeroHeight, float JumpHeight);
 }
