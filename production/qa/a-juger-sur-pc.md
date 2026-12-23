@@ -13,7 +13,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | N° | À vérifier | Réussi si |
 |---|---|---|
 | P01 | Compilation MSVC | aucune erreur ; aucun dossier mis de côté par le script |
-| P02 | Import des modèles, sons et matériaux | aucun rapport rouge ; aucun « absent » ou « introuvable » dans le journal |
+| P02 | Import des modèles, sons et matériaux | aucun rapport rouge ; aucun « absent » ou « introuvable » dans le journal ; les 41 nœuds de shader des effets compilent (jamais compilés au cloud) |
 | P03 | Tests dans Unreal, dont ceux qui ne tournent que là | tout vert, dont `BestSlayer.Menus.World`, `BestSlayer.HeroSequence.World`, `BestSlayer.Enemies.World` |
 | P04 | Accueil, puis une partie de chaque héros jusqu'au boss | pas de plantage ; héros et boss texturés, ni gris ni en formes simples |
 | P05 | Fermer le jeu puis le relancer | profil, réglages et touches gardés, sur le vrai disque Windows |
@@ -36,7 +36,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 
 | N° | À vérifier | Réussi si | Écarts |
 |---|---|---|---|
-| P15 | Effets en mêlée : lueurs, réfraction, coup de lentille d'ultime | pas de blanc qui mange l'écran, héros toujours visible | V01 à V24, C42 |
+| P15 | Effets en mêlée : lueurs, réfraction, coup de lentille d'ultime | pas de blanc qui mange l'écran, héros toujours visible | V01 à V35, C42 |
 | P16 | Silhouette du héros derrière un obstacle | visible sans gêner ; aucun damier ni matériau manquant | FX |
 | P17 | Arrivée des quatre boss | porte, saut, Faille et sortie de terre lisibles, sans repère en double | B18, B22, B28 |
 | P18 | Mort des quatre boss | chaîne du Contremaître dans la main puis couchée au sol ; pièces, dissolution, flaque qui s'étale | B19, B21, B25, V25 |
