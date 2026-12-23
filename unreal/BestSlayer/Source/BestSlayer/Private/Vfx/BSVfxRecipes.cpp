@@ -527,7 +527,7 @@ namespace BSVfxRecipes
 			for (int32 I = 0; I < 3; ++I)
 			{
 				const float From = 0.04f + 0.29f * static_cast<float>(I);
-				Spear(Sim, Seam, Center + D * static_cast<double>(RadiusCm * From) + In * -4.0 + UpZ * static_cast<double>(RimH * (0.7f + 0.45f * static_cast<float>(I))), D, RadiusCm * 0.38f, 0.3f + 0.08f * static_cast<float>(I), 0.55f + 0.08f * static_cast<float>(I), 2.8f, 0.16f, 0.02f * static_cast<float>(I));
+				Spear(Sim, Seam, Center + D * static_cast<double>(RadiusCm * From) + In * -8.0 + UpZ * static_cast<double>(9.f + RimH * 0.28f * static_cast<float>(I)), D, RadiusCm * 0.38f, 0.3f + 0.08f * static_cast<float>(I), 0.55f + 0.08f * static_cast<float>(I), 2.8f, 0.16f, 0.02f * static_cast<float>(I));
 			}
 		}
 		const int32 Front = FMath::Clamp(FMath::CeilToInt(R * FMath::DegreesToRadians(WidthDeg) / 0.8f), 4, 12);
@@ -2083,7 +2083,7 @@ namespace BSVfxRecipes
 				Light(Sim, Ground + F * At + UpZ * 90.0, R.Body, S.N(TEXT("aaa.release.light_energy")) * Force, 700.f, 0.3f, 0.04f, Delay);
 			}
 		}
-		Flare(Sim, Cfg, Ground + UpZ * 160.0, R.Core, S.N(TEXT("aaa.release.flare_size")) * Force);
+		Flare(Sim, Cfg, Ground + UpZ * 110.0, R.Body, 0.5f * S.N(TEXT("aaa.release.flare_size")) * Force);
 	}
 
 	void SevereCrescent(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At, const FVector& Heading, float Size, bool bFlying, bool bBurning, float TimeS)
