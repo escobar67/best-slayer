@@ -225,7 +225,8 @@ void UBSRunHudWidget::FillFoes(const ABSMatchDirector& D, const ABSMatchPlayerCo
 	for (const TWeakObjectPtr<ABSEnemyBase>& Weak : D.GetEnemies())
 	{
 		const ABSEnemyBase* Foe = Weak.Get();
-		if (!Foe || Foe->IsDead() || Foe->GetMaxHealth() <= 0.f)
+		// Hors d'atteinte (Fissureur sous terre, apparition) : une barre trahirait sa place
+		if (!Foe || Foe->IsDead() || Foe->GetMaxHealth() <= 0.f || !Foe->CanReceiveHeroHit())
 		{
 			continue;
 		}
