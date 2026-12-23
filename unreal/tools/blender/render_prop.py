@@ -17,14 +17,28 @@ from mathutils import Vector
 
 # Parties lumineuses et lumière posées par BSMatchMarker quand le modèle est là (mêmes valeurs que le C++) :
 # couleur acier froid de l'autel, or des récompenses. Servent quand la ligne de commande n'en donne pas.
-COLD, GOLD, RIFT = (0.62, 0.78, 0.81), (1.0, 0.79, 0.24), (0.64, 0.36, 1.0)
+COLD, GOLD, RIFT = (0.34, 0.56, 0.62), (1.0, 0.79, 0.24), (0.37, 0.105, 1.0)   # sRGB du jeu en linéaire
+# entrée : (x, y, z, sx, sy, sz, r, g, b[, forme, roulis°, force, tangage°]) comme BSMatchMarker::Put
+# forme : 0 cube, 1 disque face à l'avant, 2 disque à plat
 PRESETS = {
-    "prp_autel_pacte": ((60, 0, 200), [(43, 0, 110, 2, 134, 3.5) + COLD, (-3, 104, 95, 2, 4, 100) + COLD,
-                                       (-3, -104, 95, 2, 4, 100) + COLD, (0, 0, 205, 26, 26, 26) + COLD]),
-    "prp_marchand_louche": ((110, 0, 190), [(74, 92, 205, 12, 12, 18) + GOLD, (74, -92, 205, 12, 12, 18) + GOLD,
-                                            (-13, 4.5, 178, 3, 4, 2) + GOLD, (-13, -4.5, 178, 3, 4, 2) + GOLD]),
-    "prp_coffre_faille": ((40, 0, 90), [(0, 0, 58.2, 64, 98, 2) + GOLD, (35, 0, 32, 2, 2, 6) + GOLD,
-                                        (32.5, 27, 30, 1, 3, 14) + RIFT, (32.5, -27, 30, 1, 3, 14) + RIFT]),
+    "prp_autel_pacte": ((60, 0, 200), [(43, 0, 110, 2, 134, 3.5) + COLD, (0, 0, 224, 42, 42, 6) + COLD + (2, 0, 0.7)]),
+    "prp_marchand_louche": ((110, 0, 190), [(74, 92, 205, 12, 12, 18) + GOLD + (0, 0, 0.7),
+                                            (74, -92, 205, 12, 12, 18) + GOLD + (0, 0, 0.7),
+                                            (-13, 4.5, 178, 1.5, 2.5, 1.2) + GOLD + (0, 0, 0.5),
+                                            (-13, -4.5, 178, 1.5, 2.5, 1.2) + GOLD + (0, 0, 0.5)]),
+    "prp_coffre_faille": ((40, 0, 90), [(0, 0, 58.2, 64, 98, 2.4) + RIFT + (0, 0, 1.3), (35, 0, 32, 2, 2, 6) + GOLD,
+        (31.6, -40, 52, 1, 1.2, 10) + RIFT + (0, -20, 1, 0),
+        (31.6, -39.5, 43.5, 1, 1, 9) + RIFT + (0, 25, 0.6, 0),
+        (31.6, -41, 36, 1, 0.8, 7) + RIFT + (0, -15, 0.3, 0),
+        (18, -48.8, 52, 1.2, 1, 10) + RIFT + (0, 0, 1, 20),
+        (17.5, -48.8, 43.5, 1, 1, 9) + RIFT + (0, 0, 0.6, -25),
+        (18.5, -48.8, 36, 0.8, 1, 7) + RIFT + (0, 0, 0.3, 15),
+        (31.6, 40, 52, 1, 1.2, 10) + RIFT + (0, 20, 1, 0),
+        (31.6, 39.5, 43.5, 1, 1, 9) + RIFT + (0, -25, 0.6, 0),
+        (31.6, 41, 36, 1, 0.8, 7) + RIFT + (0, 15, 0.3, 0),
+        (18, 48.8, 52, 1.2, 1, 10) + RIFT + (0, 0, 1, 20),
+        (17.5, 48.8, 43.5, 1, 1, 9) + RIFT + (0, 0, 0.6, -25),
+        (18.5, 48.8, 36, 0.8, 1, 7) + RIFT + (0, 0, 0.3, 15)]),
 }
 
 
@@ -78,11 +92,23 @@ def main():
     bpy.ops.mesh.primitive_cylinder_add(radius=0.28, depth=1.8, location=(hi.x + 1.0, lo.y - 1.0, 0.9))
     bpy.context.object.data.materials.append(material("heros", (0.09, 0.09, 0.10), 0.6))
     for g in glows:
-        x, y, z, sx, sy, sz, r, gg, b = g
-        bpy.ops.mesh.primitive_cube_add(location=ue_to_blender(x, y, z))
-        ob = bpy.context.object
-        ob.scale = (sy / 200.0, sx / 200.0, sz / 200.0)
-        ob.data.materials.append(material("lueur", (r, gg, b), 0.5, 8.0))
+        x, y, z, sx, sy, sz, r, gg, b = g[:9]
+        roll = g[10] if len(g) > 10 else 0.0
+        force = g[11] if len(g) > 11 else 1.0
+        pitch = g[12] if len(g) > 12 else 0.0
+        if len(g) > 9 and g[9] == 2:   # disque à plat (Cylinder sans rotation)
+            bpy.ops.mesh.primitive_cylinder_add(radius=sx / 200.0, depth=sz / 100.0, location=ue_to_blender(x, y, z),
+                                                vertices=24)
+        elif len(g) > 9 and g[9] == 1:   # disque face à l'avant (Cylinder tourné de 90° en tangage, comme le jeu)
+            bpy.ops.mesh.primitive_cylinder_add(radius=sy / 200.0, depth=sx / 100.0, location=ue_to_blender(x, y, z),
+                                                rotation=(math.radians(90), 0, 0), vertices=24)
+        else:
+            bpy.ops.mesh.primitive_cube_add(location=ue_to_blender(x, y, z))
+            bpy.context.object.scale = (sy / 200.0, sx / 200.0, sz / 200.0)
+            # roulis Unreal : autour de l'avant (-Y Blender) ; tangage : autour du côté (X Blender)
+            bpy.context.object.rotation_euler = (math.radians(pitch), math.radians(-roll), 0)
+        # émission modérée : la teinte de la lueur reste lisible au lieu de saturer en blanc
+        bpy.context.object.data.materials.append(material("lueur", (r, gg, b), 0.5, 1.1 * force))
     world = bpy.data.worlds.new("w")
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs[0].default_value = (0.012, 0.013, 0.018, 1)

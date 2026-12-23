@@ -9,6 +9,40 @@
 
 namespace
 {
+	/** Un segment lumineux des fissures de la Faille sur le coffre modélisé. */
+	struct FBSRiftCrack
+	{
+		FVector Location;
+		FVector Size;
+		FRotator Rotation;
+		float Glow;
+	};
+
+	/** Fissures du coffre (cm, repère du marqueur) : trois segments en zigzag qui partent du joint du couvercle (z 57)
+	 *  et s'éteignent en descendant, deux en façade entre les arcades et les cornières, une sur chaque flanc. */
+	TArray<FBSRiftCrack> RiftCracks()
+	{
+		TArray<FBSRiftCrack> Cracks;
+		const auto Add = [&Cracks](const FVector& Location, const FVector& Size, const FRotator& Rotation, float Glow)
+		{
+			FBSRiftCrack& Crack = Cracks.AddDefaulted_GetRef();
+			Crack.Location = Location;
+			Crack.Size = Size;
+			Crack.Rotation = Rotation;
+			Crack.Glow = Glow;
+		};
+		for (const float Side : {-1.f, 1.f})
+		{
+			Add(FVector(31.6f, 40.f * Side, 52), FVector(1, 1.2f, 10), FRotator(0, 0, 20 * Side), 10.f);
+			Add(FVector(31.6f, 39.5f * Side, 43.5f), FVector(1, 1, 9), FRotator(0, 0, -25 * Side), 6.f);
+			Add(FVector(31.6f, 41.f * Side, 36), FVector(1, 0.8f, 7), FRotator(0, 0, 15 * Side), 3.f);
+			Add(FVector(18.f, 48.8f * Side, 52), FVector(1.2f, 1, 10), FRotator(20, 0, 0), 10.f);
+			Add(FVector(17.5f, 48.8f * Side, 43.5f), FVector(1, 1, 9), FRotator(-25, 0, 0), 6.f);
+			Add(FVector(18.5f, 48.8f * Side, 36), FVector(0.8f, 1, 7), FRotator(15, 0, 0), 3.f);
+		}
+		return Cracks;
+	}
+
 	using MatchForm = BSMatchShapes::EForm;
 	const FLinearColor MatchRift = FLinearColor(FColor(164, 92, 255));  // #a45cff, la Faille
 	const FLinearColor MatchGold = FLinearColor(FColor(255, 201, 60));  // #ffc93c, les récompenses
@@ -142,12 +176,13 @@ void ABSMatchMarker::Build()
 		// Châsse modélisée (Data/match_models.json) : la lumière d'or fuit par la fente sous le toit et par la serrure
 		if (PutModel())
 		{
-			Put(Form(MatchForm::Cube), FVector(0, 0, 58.2f), FVector(64, 98, 2), FRotator::ZeroRotator, Color, 16.f);
+			// joint du couvercle : la Faille fuit en violet ; l'or reste au métal et à la serrure
+			Put(Form(MatchForm::Cube), FVector(0, 0, 58.2f), FVector(64, 98, 2.4f), FRotator::ZeroRotator, MatchRift, 20.f);
 			Put(Form(MatchForm::Cube), FVector(35, 0, 32), FVector(2, 2, 6), FRotator::ZeroRotator, Color, 10.f);
-			// fenêtres des arcades latérales : filets violets, la Faille dont vient le coffre
-			for (const float Side : {-1.f, 1.f})
+			// fissures de la Faille : partent du joint du couvercle et descendent en zigzag en s'éteignant
+			for (const FBSRiftCrack& Crack : RiftCracks())
 			{
-				Put(Form(MatchForm::Cube), FVector(32.5f, 27 * Side, 30), FVector(1, 3, 14), FRotator::ZeroRotator, MatchRift, 6.f);
+				Put(Form(MatchForm::Cube), Crack.Location, Crack.Size, Crack.Rotation, MatchRift, Crack.Glow);
 			}
 			Light->SetRelativeLocation(FVector(40, 0, 90));
 			break;
@@ -198,12 +233,10 @@ void ABSMatchMarker::Build()
 		if (PutModel())
 		{
 			Put(Form(MatchForm::Cube), FVector(43, 0, 110), FVector(2, 134, 3.5f), FRotator::ZeroRotator, Color, 12.f);
-			for (const float Side : {-1.f, 1.f})
-			{
-				Put(Form(MatchForm::Cube), FVector(-3, 104 * Side, 95), FVector(2, 4, 100), FRotator::ZeroRotator, Color, 9.f);
-			}
-			FloatZ = 205.f;
-			Floating = Put(Form(MatchForm::Cube), FVector(0, 0, FloatZ), FVector(26, 26, 26), FRotator(45, 0, 35), Color, 18.f);
+			// sceau du pacte : disque froid à plat, centré sous le plateau de la presse (bas du plateau à 235 cm)
+			FloatZ = 224.f;
+			Floating = Put(Form(MatchForm::Cylinder), FVector(0, 0, FloatZ), FVector(42, 42, 6), FRotator::ZeroRotator, Color, 8.f);
+			FloatingSeal = true;
 			PutBeam();
 			Light->SetRelativeLocation(FVector(60, 0, 200));
 			break;
@@ -221,6 +254,7 @@ void ABSMatchMarker::Build()
 			Put(Form(MatchForm::Cube), FVector(-5, 104 * Side, 110), FVector(4, 6, 150), FRotator(0, 0, 6 * Side), Color, 9.f);
 		}
 		FloatZ = 176.f;
+		FloatingSeal = false;
 		Floating = Put(Form(MatchForm::Cube), FVector(0, 0, FloatZ), FVector(26, 26, 26), FRotator(45, 0, 35), Color, 18.f);
 		PutBeam();
 		Light->SetRelativeLocation(FVector(50, 0, 180));
@@ -233,11 +267,11 @@ void ABSMatchMarker::Build()
 		{
 			for (const float Side : {-1.f, 1.f})
 			{
-				Put(Form(MatchForm::Cube), FVector(74, 92 * Side, 205), FVector(12, 12, 18), FRotator::ZeroRotator, Color, 16.f);
+				Put(Form(MatchForm::Cube), FVector(74, 92 * Side, 205), FVector(12, 12, 18), FRotator::ZeroRotator, Color, 10.f);
 			}
 			for (const float Side : {-1.f, 1.f})
 			{
-				Put(Form(MatchForm::Sphere), FVector(-13, 4.5f * Side, 178), FVector(3, 4, 2), FRotator::ZeroRotator, Color, 14.f);
+				Put(Form(MatchForm::Sphere), FVector(-13, 4.5f * Side, 178), FVector(1.5f, 2.5f, 1.2f), FRotator::ZeroRotator, Color, 6.f);
 			}
 			PutBeam();
 			Light->SetRelativeLocation(FVector(110, 0, 190));
@@ -460,7 +494,9 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 		if (Fade < 1.f) { Shine(Fade); }
 		if (Floating)
 		{
-			Floating->SetRelativeLocationAndRotation(FVector(0.f, 0.f, FloatZ + 7.f * FMath::Sin(Age * 1.7f)), FRotator(45.f, Age * 40.f, 35.f));
+			const float Bob = FloatingSeal ? 2.f : 7.f;   // le sceau reste sous le plateau de la presse
+			const FRotator Spin = FloatingSeal ? FRotator(0.f, Age * 40.f, 0.f) : FRotator(45.f, Age * 40.f, 35.f);
+			Floating->SetRelativeLocationAndRotation(FVector(0.f, 0.f, FloatZ + Bob * FMath::Sin(Age * 1.7f)), Spin);
 		}
 		SetActorScale3D(FVector(FMath::Max(Rise * Fade, 0.01f)));
 		Candela = (8.f + 6.f * Pulse + 26.f * Opening) * Fade;

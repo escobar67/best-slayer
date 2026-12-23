@@ -55,16 +55,17 @@ be.KINDS.update({
     "wood": ((0.30, 0.25, 0.20), 0.0, 0.5),
     "wood_dark": ((0.19, 0.155, 0.13), 0.0, 0.5),
     "canvas": ((0.18, 0.165, 0.14), 0.0, 0.1),
-    "coat": ((0.17, 0.16, 0.155), 0.0, 0.15),
-    "scarf": ((0.34, 0.30, 0.23), 0.0, 0.1),
-    "porcelaine": ((0.80, 0.78, 0.72), 0.0, 0.15),
+    "coat": ((0.07, 0.065, 0.065), 0.0, 0.15),   # presque noir : le personnage se détache de l'étal
+    "scarf": ((0.30, 0.29, 0.27), 0.0, 0.1),
+    "hat": ((0.12, 0.11, 0.10), 0.0, 0.3),
+    "porcelaine": ((0.56, 0.52, 0.43), 0.0, 0.15),
     "skin": ((0.36, 0.31, 0.27), 0.0, 0.1),
     "glass_dark": ((0.22, 0.17, 0.12), 0.0, 0.2),
-    "gold": ((0.80, 0.60, 0.24), 0.0, 1.0),
+    "gold": ((0.85, 0.70, 0.30), 0.0, 1.0),
 })
 pbr_bake.SURF.update({
-    "coat": (0.90, 0.0, "cloth"), "scarf": (0.92, 0.0, "cloth"), "porcelaine": (0.55, 0.0, "smooth"), "skin": (0.75, 0.0, "leather"),
-    "glass_dark": (0.18, 0.0, "smooth"), "gold": (0.38, 1.0, "metal"),
+    "coat": (0.90, 0.0, "cloth"), "scarf": (0.92, 0.0, "cloth"), "hat": (0.80, 0.0, "leather"), "porcelaine": (0.55, 0.0, "smooth"), "skin": (0.75, 0.0, "leather"),
+    "glass_dark": (0.18, 0.0, "smooth"), "gold": (0.50, 1.0, "metal"),
 })
 for _k, _s in SCANS.items():
     pbr_bake.SURF[_k] = ((_s[5] + _s[6]) / 2, _s[7], "scan")
@@ -324,25 +325,39 @@ def build_autel():
         for bz in (-1, 1):
             bolt(B, (sx * 0.50, 0.085, 2.78 + bz * 0.07), 0.024, "f_fer", "root", axis="y")
         # chaîne du mors à l'angle de la dalle (le pacte retenu)
-        chain(B, [(sx * 0.52, 0.09, 2.66), (sx * 0.62, -0.20, 1.95), (sx * 0.70, -0.40, 1.20)], "f_fer", "root",
+        chain(B, [(sx * 0.52, 0.09, 2.66), (sx * 0.62, -0.20, 1.95), (sx * 0.68, -0.36, 1.24)], "f_fer", "root",
               link=0.075, wire=0.014)
+        # piton d'ancrage scellé dans la dalle au bout de la chaîne
+        box(B, (0.12, 0.12, 0.025), (sx * 0.68, -0.36, 1.172), "f_rouille", "root", bevel=0.004)
+        torus(B, 0.04, 0.012, (sx * 0.68, -0.36, 1.215), "f_fer", "root", rot=(0, 90, 0), U=12, V=5)
     # Machine de la presse : volant denté haut derrière les mors, vis qui descend entre eux jusqu'au plateau
     gy, gz = 0.72, 1.60
-    gear(B, 0.68, 24, 0.09, (0, gy, gz), "f_rouille", "root", rot=(90, 0, 0), depth=0.11)
+    gear(B, 0.68, 24, 0.09, (0, gy, gz), "f_fer", "root", rot=(90, 0, 0), depth=0.11)
     cyl(B, 0.53, 0.10, (0, gy, gz), "f_fer", "root", rot=(90, 0, 0), sides=24)
     for k in range(6):   # rayons du volant
         a = math.radians(k * 60 + 15)
         between(B, (0, gy - 0.06, gz), (math.cos(a) * 0.48, gy - 0.06, gz + math.sin(a) * 0.48), 0.04, "f_rouille",
                 "root", sides=6)
     cyl(B, 0.12, 0.30, (0, gy - 0.02, gz), "f_fer", "root", rot=(90, 0, 0), sides=12)
+    # stèle de pierre derrière le volant et axe de fonte qui la traverse : le volant est porté
+    box(B, (0.56, 0.18, 2.10), (0, gy + 0.22, 0.35 + 1.05), "f_pierre", "root", bevel=0.025, taper=(0.7, 1.0))
+    spike(B, (0, gy + 0.22, 2.45), (0, gy + 0.22, 2.68), 0.15, "f_pierre", "root", sides=4, power=8)
+    cyl(B, 0.10, 0.16, (0, gy - 0.18, gz), "f_fer", "root", rot=(90, 0, 0), sides=12)          # moyeu saillant
+    band(B, (0, gy - 0.12, gz), 0.115, 0.115, 0.04, "f_rouille", "root", axis="y", sides=14)
+    box(B, (0.64, 0.24, 0.10), (0, gy + 0.22, 0.40), "f_rouille", "root", bevel=0.01)
+    cyl(B, 0.075, 0.40, (0, gy + 0.11, gz), "f_fer", "root", rot=(90, 0, 0), sides=12)
+    box(B, (0.30, 0.04, 0.30), (0, gy + 0.115, gz), "f_rouille", "root", bevel=0.01)   # palier boulonné
+    for bx_ in (-1, 1):
+        for bz_ in (-1, 1):
+            bolt(B, (bx_ * 0.11, gy + 0.09, gz + bz_ * 0.11), 0.02, "f_fer", "root", axis="y")
     # bâti : traverse de fonte sur les montants, vis, plateau de presse au-dessus de l'offrande
     box(B, (1.60, 0.30, 0.16), (0, 0.30, 3.02), "f_fer", "root", bevel=0.02)
     for sx in (-1, 1):
         between(B, (sx * 0.72, 0.30, 2.94), (sx * 0.72, 0.30, 2.82), 0.06, "f_fer", "root", sides=8)
         spike(B, (sx * 0.80, 0.30, 3.10), (sx * 0.80, 0.30, 3.34), 0.06, "f_fer", "root", sides=4, power=6)
     cyl(B, 0.055, 0.62, (0, 0.26, 2.75), "f_fer", "root", sides=10)   # vis de pression
-    for z in [2.50 + 0.065 * i for i in range(8)]:
-        cyl(B, 0.072, 0.024, (0, 0.26, z), "f_rouille", "root", sides=10, bevel=0.0)
+    for z in [2.48 + 0.036 * i for i in range(14)]:   # filet serré : une vis, pas un ressort
+        cyl(B, 0.068, 0.016, (0, 0.26, z), "f_rouille", "root", sides=10, bevel=0.0)
     box(B, (0.60, 0.40, 0.10), (0, 0.20, 2.43), "f_fer", "root", bevel=0.015)
     box(B, (0.50, 0.30, 0.03), (0, 0.20, 2.365), "f_rouille", "root", bevel=0.004)
     # croisillon de manœuvre au sommet de la vis, chaîne de transmission vers le volant
@@ -436,7 +451,7 @@ def build_marchand():
          [(0.30, 0.24), (0.24, 0.19), (0.20, 0.16), (0.24, 0.16), (0.27, 0.15), (0.10, 0.09)], "coat", "root",
          sides=16, power=2.6, res=2)
     # cape : grande étoffe accrochée aux épaules, qui tombe derrière lui jusqu'au sol, bas déchiré
-    rag(B, 0.78, 1.52, (mx, my + 0.10, 1.56), "coat", "root", rot=(-6, 0, 180), teeth=4, curl=0.16, thick=0.02, seed=2,
+    rag(B, 0.78, 1.52, (mx, my + 0.10, 1.56), "coat", "root", rot=(-6, 0, 180), teeth=4, curl=0.22, thick=0.05, seed=2,
         rows=5)
     # épaules carrées : épaulettes rembourrées et col haut
     for sx in (-1, 1):
@@ -459,26 +474,43 @@ def build_marchand():
             rot=(0, sx * 8, 0), bevel=0.0)
     box(B, (0.005, 0.01, 0.10), (mx + 0.025, hy - 0.137, hz - 0.06), "f_pierre_sombre", "root", rot=(0, 14, 0),
         bevel=0.0)
+    # arête de nez en bec court : le masque prend un profil
+    spike(B, (mx, hy - 0.125, hz - 0.005), (mx, hy - 0.30, hz - 0.13), 0.04, "porcelaine", "root", sides=6,
+          power=1.6, bend=(0, -0.01, 0.03))
+    for sx in (-1, 1):   # orbites creuses autour des fentes
+        sphere(B, 0.03, (mx + sx * 0.045, hy - 0.125, hz + 0.02), "f_pierre_sombre", "root", scale=(1.3, 0.4, 0.9))
     # chapeau : large bord relevé devant, calotte haute et tordue, ruban de cuir
-    cyl(B, 0.46, 0.03, (mx, hy + 0.01, hz + 0.15), "leather", "root", rot=(-12, 4, 0), sides=28, scale=(1.0, 0.92, 1.0))
+    cyl(B, 0.46, 0.03, (mx, hy + 0.01, hz + 0.15), "hat", "root", rot=(-12, 4, 0), sides=28, scale=(1.0, 0.92, 1.0))
     loft(B, [(mx, hy + 0.01, hz + 0.15), (mx, hy + 0.02, hz + 0.27), (mx + 0.03, hy + 0.04, hz + 0.40),
-             (mx + 0.10, hy + 0.08, hz + 0.48)], [0.16, 0.15, 0.12, 0.05], "coat", "root", sides=14, res=2)
+             (mx + 0.10, hy + 0.08, hz + 0.48)], [0.16, 0.15, 0.12, 0.05], "hat", "root", sides=14, res=2)
     band(B, (mx, hy + 0.01, hz + 0.19), 0.162, 0.162, 0.045, "leather", "root", sides=14)
     # bras de chair (gauche du modèle, +X) : manche, main gantée posée sur la malle
     between(B, (mx + 0.30, my - 0.06, 1.46), (mx + 0.40, my - 0.30, 1.12), 0.075, "coat", "root", sides=10, r2=0.065)
     between(B, (mx + 0.40, my - 0.30, 1.12), (mx + 0.36, my - 0.60, h + 0.12), 0.065, "coat", "root", sides=10, r2=0.055)
     sphere(B, 0.055, (mx + 0.35, my - 0.64, h + 0.10), "leather", "root", scale=(1.1, 1.3, 0.6))
     # bras mécanique (droite, -X) : épaule de fer, pistons, coude à engrenage, pince fermée sur le fléau de la balance
-    sh, el = Vector((mx - 0.30, my - 0.06, 1.48)), Vector((mx - 0.38, my - 0.40, 1.30))
+    # le bras sort d'un bâti de fer sur le dos, au-dessus de l'épaule : il dépasse de la silhouette du manteau
+    # en grue : coude levé haut au-dessus du chapeau, avant-bras qui redescend vers la balance (rien de braqué)
+    sh, el = Vector((mx - 0.30, my + 0.16, 1.86)), Vector((mx - 0.42, my - 0.04, 2.40))
+    # caisson dorsal à piston : on voit d'où part le bras
+    box(B, (0.34, 0.24, 0.46), (mx - 0.14, my + 0.24, 1.62), "f_rouille", "root", bevel=0.015)
+    cyl(B, 0.05, 0.30, (mx - 0.24, my + 0.24, 1.92), "f_fer", "root", sides=10)
     wr = Vector((bx, by + 0.02, zb + 0.10))
-    sphere(B, 0.11, tuple(sh), "f_fer", "root")
-    box(B, (0.20, 0.22, 0.06), (sh.x, sh.y, sh.z + 0.09), "f_rouille", "root", rot=(0, 18, 0), bevel=0.01)
-    between(B, sh, el, 0.05, "f_fer", "root", sides=8)
-    between(B, sh + Vector((0.0, 0.07, -0.02)), el + Vector((0.0, 0.06, 0.03)), 0.024, "f_rouille", "root", sides=6)
-    gear(B, 0.08, 10, 0.035, tuple(el), "f_rouille", "root", rot=(0, 90, 0), depth=0.2)
-    between(B, el, wr, 0.04, "f_fer", "root", sides=8)
-    between(B, el + Vector((0, 0.05, -0.04)), wr + Vector((0.0, 0.05, -0.02)), 0.018, "f_rouille", "root", sides=6)
-    cyl(B, 0.045, 0.06, tuple(wr), "f_fer", "root", sides=8)
+    between(B, (mx - 0.20, my + 0.22, 1.80), sh, 0.06, "f_fer", "root", sides=8)          # potence dorsale
+    sphere(B, 0.13, tuple(sh), "f_fer", "root")
+    band(B, tuple(sh), 0.135, 0.135, 0.05, "f_rouille", "root", sides=14, rot=(0, 90, 0))
+    box(B, (0.22, 0.24, 0.06), (sh.x, sh.y, sh.z + 0.12), "f_rouille", "root", rot=(0, 18, 0), bevel=0.01)
+    between(B, sh, el, 0.065, "f_fer", "root", sides=8)
+    for off in (-0.07, 0.07):   # deux vérins le long du bras
+        between(B, sh + Vector((0.0, off, -0.04)), el + Vector((0.0, off, 0.04)), 0.032, "f_rouille", "root", sides=8)
+        between(B, sh + Vector((0.0, off, -0.04)), sh.lerp(el, 0.55) + Vector((0.0, off, 0.0)), 0.045, "f_fer", "root",
+                sides=8)
+    gear(B, 0.12, 12, 0.04, tuple(el), "f_rouille", "root", rot=(0, 90, 0), depth=0.24)
+    cyl(B, 0.06, 0.28, tuple(el), "f_fer", "root", rot=(0, 90, 0), sides=10)
+    between(B, el, wr, 0.05, "f_fer", "root", sides=8)
+    for off in (-0.06, 0.06):
+        between(B, el + Vector((0, off, -0.05)), wr + Vector((0.0, off, 0.0)), 0.026, "f_rouille", "root", sides=6)
+    cyl(B, 0.06, 0.08, tuple(wr), "f_fer", "root", sides=8)
     for s_ in (-1, 1):   # deux doigts de la pince qui enserrent l'anneau du fléau
         between(B, (wr.x + s_ * 0.03, wr.y, wr.z - 0.02), (wr.x + s_ * 0.025, wr.y, zb + 0.045), 0.012, "f_fer",
                 "root", sides=4)
@@ -487,11 +519,11 @@ def build_marchand():
     pole_front = [(-0.92, -0.74), (0.92, -0.74)]
     for (x, y) in pole_back:
         between(B, (x, y, 0.0), (x, y, 2.80), 0.045, "f_fer", "root", sides=8)
-        spike(B, (x, y, 2.80), (x, y, 3.02), 0.05, "f_fer", "root", sides=4, power=6)
+        sphere(B, 0.06, (x, y, 2.83), "f_fer", "root", u=8, v=6)   # pommeau rond : pas de pointe de plus
         box(B, (0.14, 0.14, 0.06), (x, y, 0.03), "f_rouille", "root", bevel=0.01)
     for (x, y) in pole_front:
         between(B, (x, y, 0.0), (x, y, 2.34), 0.04, "f_fer", "root", sides=8)
-        spike(B, (x, y, 2.34), (x, y, 2.50), 0.045, "f_fer", "root", sides=4, power=6)
+        sphere(B, 0.055, (x, y, 2.37), "f_fer", "root", u=8, v=6)
         box(B, (0.12, 0.12, 0.05), (x, y, 0.025), "f_rouille", "root", bevel=0.01)
         # potence de la lanterne
         between(B, (x, y, 2.28), (x * 1.0, y - 0.0, 2.28), 0.02, "f_fer", "root", sides=6)
@@ -503,20 +535,25 @@ def build_marchand():
     slope = math.degrees(math.atan2(2.74 - 2.30, 1.34))
     for i in range(5):
         x = -0.78 + 0.39 * i
-        box(B, (0.41, 1.42, 0.02), (x, -0.07, 2.53), "canvas", "root", rot=(slope, 0, 0), bevel=0.0)
+        box(B, (0.41, 1.42, 0.05), (x, -0.07, 2.53), "canvas", "root", rot=(slope, 0, 0), bevel=0.0)
         rag(B, 0.40, 0.10 + 0.03 * (i % 2), (x, -0.76, 2.31), "canvas", "root", rot=(0, 0, 0), teeth=3, curl=0.02,
             seed=i, rows=2)
+    for sx in (-1, 1):   # joues de planche le long des longerons : l'auvent se ferme de profil
+        box(B, (0.04, 1.44, 0.14), (sx * 0.965, -0.07, 2.47), "wood_dark", "root", rot=(slope, 0, 0), bevel=0.008)
+    # bordure de planche en tête d'auvent : le toit a une épaisseur de profil
+    box(B, (1.96, 0.05, 0.10), (0, -0.755, 2.30), "wood_dark", "root", bevel=0.01)
+    box(B, (1.96, 0.05, 0.08), (0, 0.615, 2.74), "wood_dark", "root", bevel=0.01)
     for i in range(4):   # coutures : lattes de fer entre les lés
         between(B, (-0.585 + 0.39 * i, 0.60, 2.765), (-0.585 + 0.39 * i, -0.74, 2.325), 0.014, "f_fer", "root", sides=4)
     # lanternes aux potences (le jeu y pose ses flammes : x ±0.92, y -0.74, z ≈ 2.08)
     for (x, y) in pole_front:
         lantern(B, (x, y - 0.0, 2.26))
     # enseigne pendue sous l'auvent : plaque de fer découpée (une main ouverte), à deux chaînes
-    chain(B, [(0.40, -0.62, 2.34), (0.40, -0.62, 2.24)], "f_fer", "root", link=0.05, wire=0.01)
-    chain(B, [(0.76, -0.62, 2.34), (0.76, -0.62, 2.24)], "f_fer", "root", link=0.05, wire=0.01)
+    chain(B, [(-0.73, -0.62, 2.34), (-0.73, -0.62, 2.26)], "f_fer", "root", link=0.05, wire=0.01)
+    chain(B, [(-0.37, -0.62, 2.34), (-0.37, -0.62, 2.26)], "f_fer", "root", link=0.05, wire=0.01)
     hand = [(-0.22, 0.0), (0.22, 0.0), (0.22, 0.16), (0.16, 0.30), (0.10, 0.16), (0.06, 0.34), (0.0, 0.18), (-0.06, 0.36),
             (-0.10, 0.17), (-0.17, 0.31), (-0.22, 0.14)]
-    prism(B, hand, 0.02, "f_rouille", "root", be.mtx((0.58, -0.62, 1.88), (90, 0, 0)), bevel=0.004)
+    prism(B, hand, 0.02, "f_rouille", "root", be.mtx((-0.55, -0.62, 1.90), (90, 0, 0)), bevel=0.004)
     # caisses de marchandise empilées sur le côté (x +1.6) et sac
     for k, (size, loc, rz) in enumerate((((0.56, 0.56, 0.54), (1.62, 0.15, 0.27), 14),
                                          ((0.42, 0.42, 0.38), (1.58, 0.12, 0.73), -18))):
@@ -547,8 +584,10 @@ def build_coffre():
     box(B, (W + 0.03, D + 0.03, 0.03), (0, 0, z0 + 0.05), "f_rouille", "root", bevel=0.008)
     # caisse : âme de fonte, panneaux à arcades aveugles
     box(B, (W, D, z1 - z0 - 0.06), (0, 0, (z0 + z1) / 2 + 0.03), "f_fer", "root", bevel=0.012)
-    for i in (-1, 0, 1):
+    for i in (-1, 1):
         blind_arch(B, i * 0.27, -D / 2 - 0.002, z0 + 0.10, 0.15, 0.30, "f_rouille", "f_pierre_sombre", depth=0.025)
+    # panneau plat au centre : appui de la serrure et du moraillon
+    box(B, (0.20, 0.02, 0.36), (0, -D / 2 - 0.006, z0 + 0.25), "f_rouille", "root", bevel=0.006)
     for sx in (-1, 1):
         keep = B.xf
         B.xf = be.mtx((0, 0, 0), (0, 0, 90 * sx))
@@ -561,25 +600,24 @@ def build_coffre():
                 "gold", "root", bevel=0.008)
     box(B, (W + 0.02, D + 0.02, 0.03), (0, 0, z1 - 0.015), "f_rouille", "root", bevel=0.006)
     # serrure d'or en façade, sous la fente (le jeu y pose un éclat d'or : x 35 cm Unreal)
-    loft(B, [(0, -D / 2 - 0.005, z1 - 0.24), (0, -D / 2 - 0.03, z1 - 0.24)], [(0.07, 0.10), (0.065, 0.095)], "gold",
+    loft(B, [(0, -D / 2 - 0.018, z1 - 0.24), (0, -D / 2 - 0.045, z1 - 0.24)], [(0.105, 0.15), (0.098, 0.142)], "gold",
          "root", sides=12, power=3, up=(0, 0, 1))
-    box(B, (0.02, 0.02, 0.06), (0, -D / 2 - 0.035, z1 - 0.25), "f_pierre_sombre", "root", bevel=0.0)
+    box(B, (0.025, 0.02, 0.07), (0, -D / 2 - 0.05, z1 - 0.25), "f_pierre_sombre", "root", bevel=0.0)
+    # moraillon : patte de fonte qui descend du couvercle sur la serrure (on lit un couvercle qui s'ouvre)
+    box(B, (0.07, 0.025, 0.18), (0, -D / 2 - 0.055, z1 - 0.04), "f_fer", "root", bevel=0.006)
+    # charnières : deux grosses pentures à l'arrière, de la caisse au couvercle
+    for sx in (-1, 1):
+        box(B, (0.10, 0.03, 0.16), (sx * 0.28, D / 2 + 0.012, z1 - 0.04), "f_fer", "root", bevel=0.006)
+        cyl(B, 0.025, 0.14, (sx * 0.28, D / 2 + 0.03, z1 + 0.012), "f_rouille", "root", rot=(0, 90, 0), sides=10)
     # toit en bâtière de fonte rugueuse, posé 2,5 cm au-dessus de la caisse (fente lumineuse), écailles en relief
     zr = z1 + 0.025
-    ridge = 0.25
+    ridge = 0.06   # couvercle bas (~16°) : on lit un couvercle de coffre, pas un toit de chapelle
+    # lèvre du couvercle : cadre de fonte qui déborde de la caisse, sous les rampants
+    box(B, (W + 0.08, D + 0.08, 0.05), (0, 0, zr + 0.025), "f_fer", "root", bevel=0.008)
     a = math.degrees(math.atan2(ridge, D / 2 + 0.04))
     for sy in (-1, 1):
         box(B, (W + 0.06, math.hypot(D / 2 + 0.04, ridge) + 0.02, 0.035),
             (0, sy * (D / 4 + 0.02), zr + ridge / 2 + 0.01), "f_rouille", "root", rot=(-a * sy, 0, 0), bevel=0.01)
-        for r in range(4):   # rangs d'écailles : petites plaques décalées
-            t = (r + 0.4) / 4
-            y = sy * (D / 2 + 0.04) * (1 - t)
-            z = zr + 0.035 + ridge * t
-            for k in range(7):
-                x = -W / 2 + 0.07 + k * (W - 0.14) / 6 + (0.07 if r % 2 else 0.0)
-                if abs(x) > W / 2 - 0.03:
-                    continue
-                box(B, (0.13, 0.075, 0.014), (x, y, z), "f_fer", "root", rot=(-a * sy, 0, 0), bevel=0.004)
         # pentures de fonte du faîtage à l'avant-toit
         for sx in (-1, 1):
             box(B, (0.05, math.hypot(D / 2 + 0.04, ridge), 0.012), (sx * 0.30, sy * (D / 4 + 0.02), zr + ridge / 2 + 0.035),
@@ -595,14 +633,7 @@ def build_coffre():
                   bend=(0, sy * 0.01, 0.03))
         sphere(B, 0.03, (x, 0, top + 0.13), "gold", "root", u=8, v=6)
         spike(B, (x, 0, top + 0.15), (x, 0, top + 0.22), 0.018, "gold", "root", sides=4)
-    # crête d'or ajourée : quadrilobes (anneaux) entre de petits fleurons
-    box(B, (W + 0.04, 0.035, 0.03), (0, 0, zr + ridge + 0.03), "gold", "root", bevel=0.006)
-    for i in range(6):
-        x = -W / 2 + 0.12 + i * (W - 0.24) / 5
-        torus(B, 0.04, 0.009, (x, 0, zr + ridge + 0.09), "gold", "root", rot=(90, 0, 0), U=12, V=4)
-    for i in range(5):
-        x = -W / 2 + 0.12 + (i + 0.5) * (W - 0.24) / 5
-        spike(B, (x, 0, zr + ridge + 0.04), (x, 0, zr + ridge + 0.11), 0.014, "gold", "root", sides=4)
+    # pas de crête : le couvercle reste bas, seuls les deux fleurons d'or marquent les angles
     return B
 
 

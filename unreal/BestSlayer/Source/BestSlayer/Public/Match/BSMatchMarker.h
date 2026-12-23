@@ -84,6 +84,8 @@ private:
 	/** Pièce qui flotte et tourne (offrande de l'autel). */
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Floating;
 	float FloatZ = 0.f;
+	/** Le flottant est le sceau du pacte (disque dressé) : il oscille moins et tourne debout. */
+	bool FloatingSeal = false;
 	/** Lames de lumière de la porte : jointes, une fente ; écartées, un passage ouvert. */
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Curtain;
 	/** Gabarit demandé. */
