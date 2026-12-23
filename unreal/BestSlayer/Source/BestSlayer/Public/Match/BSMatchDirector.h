@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Match/BSMatchLoot.h"
+#include "Match/BSMatchPlay.h"
 #include "Match/BSMatchRun.h"
 #include "Progression/BSMutators.h"
 #include "Templates/UniquePtr.h"
@@ -33,6 +34,8 @@ struct BESTSLAYER_API FBSMatchToast
 	double LifeS = BigLifeS;
 	/** Horloge du monde à l'affichage (s). */
 	double At = 0.0;
+	/** Ne regarde que le joueur de ce poste (sa transformation, ses esquives) : jamais envoyée aux alliés. */
+	bool bPersonal = false;
 };
 
 /** Lieu à retrouver quand il sort de l'image : événement, coffre le plus proche, portail de la Faille. */
@@ -90,6 +93,20 @@ public:
 	/** HeroRespawn ou HeroRevived d'un allié : à qui le tient de le remettre debout. */
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnAllyEvent, const FBSMatchEvent&);
 	FOnAllyEvent OnAllyEvent;
+	/** Volant d'un allié : bonus, soins et pactes lui arrivent comme au joueur de ce poste. Nul en solo. */
+	TFunction<UBSMatchHeroRig*(int32)> RigOfAlly;
+	/** Emplacement de l'allié que cet acteur incarne ; 0 si ce n'en est pas un. Nul en solo : tout revient au joueur. */
+	TFunction<int32(const AActor*)> SlotOfAlly;
+	/** Un allié s'assoit : ses PV max de départ servent au plancher des pactes. */
+	void NoteAllySeated(int32 Slot, float MaxHealth);
+	/** Petit message pour un allié (achat, coffre, pacte), ou pour tous (Slot 0) ; Cue : son, vide sans. À qui les tient de le montrer. */
+	DECLARE_MULTICAST_DELEGATE_FiveParams(FOnAllySay, int32 /*Slot*/, const FString& /*Title*/, const FString& /*Sub*/, const FLinearColor&, const FString& /*Cue*/);
+	FOnAllySay OnAllySay;
+	/** Ce qu'un joueur a au contact, et ses demandes ; mêmes règles pour tous. Refus : code ou phrase, vide si c'est fait. */
+	FString PromptOf(int32 Slot, bool& bOutActs) const;
+	const FBSMerchantStall* StallOf(int32 Slot) const;
+	FString InteractAs(int32 Slot);
+	FString BuyAs(int32 Slot, int32 Index);
 
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -186,8 +203,16 @@ private:
 	void TickMutators(float Dt);
 	/** Cadence Folle : posée sur chaque ennemi avant son BeginPlay, d'où qu'il vienne. */
 	void HandleActorSpawned(AActor* Spawned);
-	/** Sang Chaud : une élimination du héros le soigne. */
-	void HealOnKill();
+	/** Sang Chaud : une élimination soigne son auteur. */
+	void HealOnKill(int32 Slot);
+	/** Volant du joueur de cet emplacement ; nul s'il n'y en a pas. */
+	UBSMatchHeroRig* RigOf(int32 Slot) const;
+	/** Emplacements de l'équipe, joueur de ce poste en tête. */
+	TArray<int32> TeamSlots() const;
+	/** Joueur à créditer d'un coup de grâce. */
+	int32 CreditOf(const AActor* Killer) const;
+	/** Peut encore agir : partie en cours, héros debout. */
+	bool CanAct(int32 Slot) const;
 	/** Jumeau du Double Boss : attend que le premier ait fini son entrée, s'annonce, puis surgit. */
 	void TickTwins(float Dt);
 	/** Le boss que le HUD montre suit les coups du joueur. */
@@ -269,9 +294,9 @@ private:
 	float CorpseShake = 0.9f, ChimeDelayS = 0.45f, OfferDelayS = 3.6f;
 	/** Boss adaptatifs : ouvre la mémoire des esquives, y inscrit le héros et relaie la réplique du boss au HUD. */
 	void WatchHabits(UBSMatchHeroRig& Hero);
-	/** Offres retenues le temps de voir tomber le boss : rareté minimale de chacune, dans l'ordre. */
+	/** Offres retenues le temps de voir tomber le boss, dans l'ordre. */
 	bool bHoldOffers = false;
-	TArray<FString> HeldOffers;
+	TArray<FBSMatchHeldOffer> HeldOffers;
 	double LastKillAt = -1.0;
 	FVector LastKillFeet = FVector::ZeroVector;
 	bool bEnraged = false;
@@ -285,6 +310,8 @@ private:
 	FDelegateHandle DodgeHandle;
 	/** Au moins une image du héros écoulée : ses PV de départ sont connus. */
 	float BaseMaxHealth = 0.f;
+	/** Les mêmes, pour chaque allié assis. */
+	TMap<int32, float> AllyBaseHealth;
 	/** Dernier relevé envoyé aux menus : niveau et or restent lisibles une fois la progression fermée. */
 	FBSMatchFeedRun Facts;
 	int32 ShownLevel = 0;

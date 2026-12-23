@@ -293,6 +293,7 @@ void ABSMatchDirector::WatchHabits(UBSMatchHeroRig& Hero)
 			return;
 		}
 		SayNow(BossName, Line, MatchSayCopper);
+		if (Toasts.Num() > 0) { Toasts.Last().bPersonal = true; }
 		// « Il a compris » : la voix du boss accompagne sa réplique
 		if (const ABSBossBase* B = Boss.Get()) { Sound(TEXT("boss.vocal"), B->GetActorLocation(), B->BossId.ToString(), true); }
 	});
@@ -356,6 +357,32 @@ void ABSMatchDirector::NoteAllyDown(int32 Slot, const FVector2D& Pos)
 void ABSMatchDirector::NoteAllyHurt(int32 Slot, int32 Damage)
 {
 	if (IsRunning() && Slot != MatchSlot) { Run->NoteHeroHurt(Slot, Damage, false); }
+}
+
+void ABSMatchDirector::NoteAllySeated(int32 Slot, float MaxHealth)
+{
+	if (Slot != MatchSlot && MaxHealth > 0.f) { AllyBaseHealth.Add(Slot, MaxHealth); }
+}
+
+UBSMatchHeroRig* ABSMatchDirector::RigOf(int32 Slot) const
+{
+	if (Slot == MatchSlot) { return Rig.Get(); }
+	return RigOfAlly ? RigOfAlly(Slot) : nullptr;
+}
+
+TArray<int32> ABSMatchDirector::TeamSlots() const
+{
+	TArray<int32> Out;
+	Out.Add(MatchSlot);
+	FBSMatchWorldInput Allies;
+	if (ReadAllies) { ReadAllies(Allies); }
+	for (const FBSMatchHero& Ally : Allies.Heroes) { Out.Add(Ally.Slot); }
+	return Out;
+}
+
+int32 ABSMatchDirector::CreditOf(const AActor* Killer) const
+{
+	return BSMatchPlay::CreditSlot(SlotOfAlly && Killer ? SlotOfAlly(Killer) : 0, MatchSlot);
 }
 
 int32 ABSMatchDirector::TeamSize() const
@@ -467,11 +494,11 @@ void ABSMatchDirector::TickBossDeath(float Dt)
 	{
 		UBSProgressionSubsystem* P = Progress.Get();
 		if (P) { P->bHoldLevelOffers = false; }
-		const TArray<FString> Due = MoveTemp(HeldOffers);
+		const TArray<FBSMatchHeldOffer> Due = MoveTemp(HeldOffers);
 		HeldOffers.Reset();
-		for (const FString& MinRarity : Due)
+		for (const FBSMatchHeldOffer& Held : Due)
 		{
-			if (P && !bFinished) { P->OpenReward(MatchSlot, MinRarity); }
+			if (P && !bFinished) { P->OpenReward(Held.Slot, Held.MinRarity); }
 		}
 		if (P && !bFinished) { P->OpenPending(); } // niveaux gagnés avec le butin du boss
 	}
@@ -784,10 +811,14 @@ void ABSMatchDirector::PlayMatchEvents()
 			ReturnHero(E.Pos, E.HealthRatio, Run->GetState().GetConfig().Revive.Invuln);
 			break;
 		case EBSMatchEventKind::StreakChanged:
-			if (UBSMatchHeroRig* R = Rig.Get())
+			// La série est celle de l'équipe : son bonus aussi
+			for (const int32 Slot : TeamSlots())
 			{
-				R->RemoveModifiers(TEXT("streak"));
-				if (E.Value > 0.f) { R->AddModifier(TEXT("damage_mult"), EBSStatLayer::Add, E.Value, TEXT("streak")); }
+				if (UBSMatchHeroRig* R = RigOf(Slot))
+				{
+					R->RemoveModifiers(TEXT("streak"));
+					if (E.Value > 0.f) { R->AddModifier(TEXT("damage_mult"), EBSStatLayer::Add, E.Value, TEXT("streak")); }
+				}
 			}
 			break;
 		case EBSMatchEventKind::Ended:
@@ -909,6 +940,20 @@ void ABSMatchDirector::PlayNotices()
 	{
 		if (N.What == TEXT("started")) { LastEvent = Run->GetEvents().Active().Type; }
 		const FString Gold = N.Gold > 0 ? FString::Printf(TEXT("+%d or"), N.Gold) : FString();
+		// Achat, coffre, pacte, convoi : seul le joueur concerné le voit et l'entend
+		const bool bOther = N.Slot > 0 && N.Slot != MatchSlot && BSMatchPlay::IsPersonalNotice(N.What);
+		const auto Tell = [this, &N, bOther](const FString& Title, const FString& Sub, const FLinearColor& Color, const TCHAR* Cue)
+		{
+			if (bOther) { OnAllySay.Broadcast(N.Slot, Title, Sub, Color, FString(Cue)); return; }
+			Say(Title, Sub, Color, false);
+			Chime(Cue);
+		};
+		// Petite nouvelle de la partie : toute l'équipe la lit
+		const auto Share = [this](const FString& Title, const FString& Sub, const FLinearColor& Color, const TCHAR* Cue)
+		{
+			Say(Title, Sub, Color, false);
+			OnAllySay.Broadcast(0, Title, Sub, Color, FString(Cue));
+		};
 		if (N.What == TEXT("started"))
 		{
 			Say(N.Label, N.Sub, MatchSaySteel, true);
@@ -927,30 +972,30 @@ void ABSMatchDirector::PlayNotices()
 		else if (N.What == TEXT("rift_accepted"))
 		{
 			bPortalTaken = true;
-			Say(TEXT("Faille acceptée"), TEXT("La vague suivante sera plus dure"), MatchSayRift, false);
+			Share(TEXT("Faille acceptée"), TEXT("La vague suivante sera plus dure"), MatchSayRift, TEXT("rift_enter"));
 			Sound(TEXT("rift_enter"), FloorAt(Run->GetRift().PortalPos()));
 		}
 		else if (N.What == TEXT("rift_reward"))
 		{
-			Say(TEXT("Faille refermée"), Gold.IsEmpty() ? FString(TEXT("Récompense gagnée")) : Gold, MatchSayGold, false);
+			Share(TEXT("Faille refermée"), Gold.IsEmpty() ? FString(TEXT("Récompense gagnée")) : Gold, MatchSayGold, TEXT("rift_close"));
 			Chime(TEXT("rift_close"));
 		}
 		else if (N.What == TEXT("ended"))
 		{
 			const FString Words = BSMatchPlay::EventEndText(LastEvent, N.Why);
-			if (!Words.IsEmpty()) { Say(N.Label, Words, MatchSayIvory, false); }
+			if (!Words.IsEmpty()) { Share(N.Label, Words, MatchSayIvory, N.Why == TEXT("closed") ? TEXT("rift_close") : TEXT("")); }
 			if (N.Why == TEXT("closed")) { Chime(TEXT("rift_close")); }
 		}
-		else if (N.What == TEXT("pact")) { Say(TEXT("Pacte conclu"), FString(), MatchSaySteel, false); Chime(TEXT("transformation")); }
+		else if (N.What == TEXT("pact")) { Tell(TEXT("Pacte conclu"), FString(), MatchSaySteel, TEXT("transformation")); }
 		else if (N.What == TEXT("opened"))
 		{
-			Say(TEXT("Les coffres sont ouverts"), TEXT("Prends-les avant la fin du temps"), MatchSayGold, false);
+			Share(TEXT("Les coffres sont ouverts"), TEXT("Prends-les avant la fin du temps"), MatchSayGold, TEXT("rift_open"));
 			Sound(TEXT("rift_open"), FloorAt(Run->GetEvents().PoiPos()));
 		}
-		else if (N.What == TEXT("bought")) { Say(N.Sub, FString::Printf(TEXT("−%d or"), N.Gold), MatchSayGold, false); Chime(TEXT("item_gain")); }
-		else if (N.What == TEXT("looted")) { Say(TEXT("Convoi pillé"), Gold, MatchSayGold, false); Chime(TEXT("item_gain")); }
-		else if (N.What == TEXT("escorted")) { Say(TEXT("Convoi arrivé"), Gold, MatchSayGold, false); Chime(TEXT("item_gain_high")); }
-		else if (N.What == TEXT("chest")) { Say(TEXT("Coffre"), Gold, MatchSayGold, false); Chime(TEXT("item_gain")); }
+		else if (N.What == TEXT("bought")) { Tell(N.Sub, FString::Printf(TEXT("−%d or"), N.Gold), MatchSayGold, TEXT("item_gain")); }
+		else if (N.What == TEXT("looted")) { Tell(TEXT("Convoi pillé"), Gold, MatchSayGold, TEXT("item_gain")); }
+		else if (N.What == TEXT("escorted")) { Tell(TEXT("Convoi arrivé"), Gold, MatchSayGold, TEXT("item_gain_high")); }
+		else if (N.What == TEXT("chest")) { Tell(TEXT("Coffre"), Gold, MatchSayGold, TEXT("item_gain")); }
 	}
 }
 
@@ -1060,10 +1105,11 @@ void ABSMatchDirector::HandleBossDied()
 		Freeze(DeathBeat.StopMs);
 		if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(DeathBeat.Shake); }
 		if (UBSMatchHeroRig* R = Rig.Get()) { R->RumbleBy(DeathBeat.Shake); }
-		HealOnKill();
+		const int32 Winner = CreditOf(Boss->GetVanquisher());
+		HealOnKill(Winner);
 		if (bQuietDeath)
 		{
-			Run->NoteBossKilled(MatchSlot);
+			Run->NoteBossKilled(Winner);
 			if (UBSProgressionSubsystem* Purse = Progress.Get()) { Purse->DropXp(CorpseAt, BossJson.IntOr(BossId + TEXT(".xp"), 0)); }
 			if (Corpse.IsValid()) { Corpse->Destroy(); }
 			Corpse = Boss;
@@ -1074,7 +1120,7 @@ void ABSMatchDirector::HandleBossDied()
 		UBSProgressionSubsystem* P = Progress.Get();
 		if (P) { P->bHoldLevelOffers = true; } // aucune carte ne coupe la chute du boss
 		bHoldOffers = true;
-		Run->NoteBossKilled(MatchSlot);
+		Run->NoteBossKilled(Winner);
 		bHoldOffers = false;
 		if (P && HeldOffers.Num() == 0) { P->bHoldLevelOffers = false; }
 		// La dépouille d'un boss de mi-parcours se défait (BSBossRemains) ; celle du boss final reste
@@ -1114,10 +1160,11 @@ void ABSMatchDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 	const FVector Feet = Enemy->GetActorLocation() - FVector(0.f, 0.f, Enemy->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 	if (bKilledByHero)
 	{
-		Run->NoteEnemyKilled(MatchSlot);
+		const int32 Winner = CreditOf(Enemy->GetKiller());
+		Run->NoteEnemyKilled(Winner);
 		LastKillAt = GetWorld()->GetTimeSeconds();
 		LastKillFeet = Feet;
-		HealOnKill();
+		HealOnKill(Winner);
 	}
 	const UBSWaveSpawnInfo* Info = UBSWaveSpawnInfo::Of(Enemy);
 	UBSProgressionSubsystem* P = Progress.Get();
@@ -1331,20 +1378,52 @@ bool ABSMatchDirector::GetEscort(float& OutShare, bool& bOutNear) const
 	return OutShare >= 0.f;
 }
 
-FString ABSMatchDirector::GetPrompt() const
+bool ABSMatchDirector::CanAct(int32 Slot) const
 {
-	return IsRunning() && !bFinished && !bHeroDown ? Run->Prompt(MatchSlot) : FString();
+	if (!IsRunning() || bFinished) { return false; }
+	if (Slot == MatchSlot) { return !bHeroDown; }
+	const UBSMatchHeroRig* R = RigOf(Slot);
+	return R && !R->IsDead();
 }
 
-const FBSMerchantStall* ABSMatchDirector::GetStall() const
+FString ABSMatchDirector::PromptOf(int32 Slot, bool& bOutActs) const
 {
-	if (!IsRunning() || bFinished || bHeroDown || !Rig.IsValid())
+	const FString Words = CanAct(Slot) ? Run->Prompt(Slot) : FString();
+	bOutActs = !Words.IsEmpty() && Run->PromptActs(Slot);
+	return Words;
+}
+
+const FBSMerchantStall* ABSMatchDirector::StallOf(int32 Slot) const
+{
+	const UBSMatchHeroRig* R = RigOf(Slot);
+	if (!R || !CanAct(Slot))
 	{
 		return nullptr;
 	}
 	const FBSEventDirector& Events = Run->GetEvents();
-	const FVector2D Hero = BSWaveWorld::ToArena(Rig->GetOwner()->GetActorLocation(), GetActorLocation());
-	return Events.HasPoi() && (Hero - Events.PoiPos()).Size() <= FBSMatchRun::PoiRadius ? Events.StallOf(MatchSlot) : nullptr;
+	const FVector2D Hero = BSWaveWorld::ToArena(R->GetOwner()->GetActorLocation(), GetActorLocation());
+	return Events.HasPoi() && (Hero - Events.PoiPos()).Size() <= FBSMatchRun::PoiRadius ? Events.StallOf(Slot) : nullptr;
+}
+
+FString ABSMatchDirector::InteractAs(int32 Slot)
+{
+	return CanAct(Slot) ? Run->Interact(Slot) : FString(TEXT("not_in_match"));
+}
+
+FString ABSMatchDirector::BuyAs(int32 Slot, int32 Index)
+{
+	return StallOf(Slot) ? Run->BuyFromMerchant(Slot, Index) : FString(TEXT("out_of_reach"));
+}
+
+FString ABSMatchDirector::GetPrompt() const
+{
+	bool bActs = false;
+	return PromptOf(MatchSlot, bActs);
+}
+
+const FBSMerchantStall* ABSMatchDirector::GetStall() const
+{
+	return StallOf(MatchSlot);
 }
 
 void ABSMatchDirector::PressInteract()
@@ -1353,7 +1432,7 @@ void ABSMatchDirector::PressInteract()
 	{
 		return;
 	}
-	const FString Refusal = Run->Interact(MatchSlot);
+	const FString Refusal = InteractAs(MatchSlot);
 	if (!Refusal.IsEmpty()) { Refuse(Refusal); }
 }
 
@@ -1363,7 +1442,7 @@ void ABSMatchDirector::PressBuy(int32 Index)
 	{
 		return;
 	}
-	const FString Refusal = Run->BuyFromMerchant(MatchSlot, Index);
+	const FString Refusal = BuyAs(MatchSlot, Index);
 	if (!Refusal.IsEmpty()) { Refuse(Refusal); }
 }
 
@@ -1389,25 +1468,26 @@ bool ABSMatchDirector::Spend(int32 Slot, const TArray<FBSResourceAmount>& Costs)
 
 bool ABSMatchDirector::MaxHealthOf(int32 Slot, float& OutCurrent, float& OutBase) const
 {
-	const UBSMatchHeroRig* R = Rig.Get();
-	if (!R || !R->IsReady() || BaseMaxHealth <= 0.f)
+	const UBSMatchHeroRig* R = RigOf(Slot);
+	const float Base = Slot == MatchSlot ? BaseMaxHealth : AllyBaseHealth.FindRef(Slot);
+	if (!R || !R->IsReady() || Base <= 0.f)
 	{
 		return false;
 	}
 	OutCurrent = R->GetMaxHealth();
-	OutBase = BaseMaxHealth;
+	OutBase = Base;
 	return true;
 }
 
 bool ABSMatchDirector::AddModifier(int32 Slot, const FString& Stat, const FString& Layer, float Value, const FString& Source)
 {
-	UBSMatchHeroRig* R = Rig.Get();
+	UBSMatchHeroRig* R = RigOf(Slot);
 	return R && R->AddModifier(Stat, MatchLayer(Layer), Value, Source);
 }
 
 void ABSMatchDirector::RemoveModifiers(int32 Slot, const FString& Source)
 {
-	if (UBSMatchHeroRig* R = Rig.Get()) { R->RemoveModifiers(Source); }
+	if (UBSMatchHeroRig* R = RigOf(Slot)) { R->RemoveModifiers(Source); }
 }
 
 void ABSMatchDirector::OpenRewardOffer(int32 Slot, const FString& MinRarity)
@@ -1416,7 +1496,7 @@ void ABSMatchDirector::OpenRewardOffer(int32 Slot, const FString& MinRarity)
 	// min_rarity (wave_manager.gd > _grant_reward_offer) et ouvre toujours de l'épique
 	if (bHoldOffers)
 	{
-		HeldOffers.Add(MinRarity);
+		HeldOffers.Add({Slot, MinRarity});
 		return;
 	}
 	if (UBSProgressionSubsystem* P = Progress.Get()) { P->OpenReward(Slot, MinRarity); }

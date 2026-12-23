@@ -526,6 +526,7 @@ void ABSBossBase::EmitStagger()
 
 void ABSBossBase::Die(AActor* Killer)
 {
+	Vanquisher = Killer;
 	CleanupEffects();
 	ClearZones();
 	for (const FShockwave& W : Waves)

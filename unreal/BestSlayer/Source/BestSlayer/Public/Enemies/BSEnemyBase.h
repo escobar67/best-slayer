@@ -128,6 +128,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetHealth() const { return Health; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetMaxHealth() const { return MaxHealth; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsDead() const { return Phase == EBSEnemyPhase::Dead; }
+	/** Auteur du coup de grâce, connu dès OnDied ; nul s'il vit, ou s'il est mort sans personne. */
+	AActor* GetKiller() const { return Killer.Get(); }
 
 	/** Corps affiché, lu à chaque image par UBSEnemyBody, même après la mort : hauteur ajoutée au maillage (cm). Sans effet sur les règles. */
 	virtual float StepBodyLift(float Dt) { return 0.f; }

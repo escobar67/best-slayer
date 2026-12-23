@@ -46,6 +46,13 @@ struct BESTSLAYER_API FBSMatchLaunch
 	bool bMenu = false;
 };
 
+/** Récompense retenue le temps de voir tomber un boss : chacune garde son joueur. */
+struct BESTSLAYER_API FBSMatchHeldOffer
+{
+	int32 Slot = 0;
+	FString MinRarity;
+};
+
 /** Danger hors de l'image : boss, ennemi qui prépare son coup, tir qui arrive, ennemi proche. */
 struct BESTSLAYER_API FBSMatchThreat
 {
@@ -72,6 +79,13 @@ private:
 
 namespace BSMatchPlay
 {
+	/**
+	 * Joueur crédité d'un coup de grâce. AllySlot : emplacement reconnu par le jeu en équipe ; 0 (solo, source inconnue ou
+	 * disparue) : le joueur de ce poste.
+	 */
+	inline int32 CreditSlot(int32 AllySlot, int32 LocalSlot) { return AllySlot > 0 ? AllySlot : LocalSlot; }
+	/** Ce message n'intéresse que celui qui a agi (achat, coffre, pacte, convoi) : les autres ne le voient pas. */
+	BESTSLAYER_API bool IsPersonalNotice(const FString& What);
 	/** Portée des flèches de danger (m) : pleines en deçà de Near, éteintes au-delà de Far (hud_danger.gd). */
 	constexpr float ThreatNearM = 6.f;
 	constexpr float ThreatFarM = 26.f;

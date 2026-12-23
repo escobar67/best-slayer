@@ -348,6 +348,11 @@ FString BSMatchPlay::EventEndText(EBSMatchEventType Type, const FString& Why)
 	}
 }
 
+bool BSMatchPlay::IsPersonalNotice(const FString& What)
+{
+	return What == TEXT("bought") || What == TEXT("chest") || What == TEXT("pact") || What == TEXT("looted") || What == TEXT("escorted");
+}
+
 FString BSMatchPlay::RefusalText(const FString& Code)
 {
 	if (Code == TEXT("already_open")) { return TEXT("Déjà ouverte"); }

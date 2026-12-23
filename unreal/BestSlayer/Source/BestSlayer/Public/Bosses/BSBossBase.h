@@ -148,6 +148,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetHealth() const { return Health; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetMaxHealth() const { return MaxHealth; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") bool IsDead() const { return State == EBSBossState::Dead; }
+	/** Auteur du coup de grâce, connu dès OnBossDied ; nul s'il vit. */
+	AActor* GetVanquisher() const { return Vanquisher.Get(); }
 	/** Attaque en cours (clip d'animation attack_<id> / windup_<id>), None hors attaque. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") FName GetCurrentAttack() const { return CurrentAttack; }
 	/** Avancement de la préparation (0..1). */
@@ -325,6 +327,7 @@ private:
 	void Die(AActor* Killer);
 
 	TWeakObjectPtr<AActor> Target;
+	TWeakObjectPtr<AActor> Vanquisher;
 	TArray<FShockwave> Waves;
 	int32 WindupTicks = 30;
 	int32 RecoverOverrideTicks = -1;

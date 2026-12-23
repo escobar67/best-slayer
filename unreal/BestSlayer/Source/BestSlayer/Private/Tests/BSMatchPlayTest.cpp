@@ -84,6 +84,16 @@ BS_TEST(FBSMatchPlayStatsTest, "BestSlayer.Match.PlayStatPlan")
 	BS_PASS;
 }
 
+BS_TEST(FBSMatchPlayTeamTest, "BestSlayer.Match.PlayTeam")
+{
+	BS_EQ("solo : tout revient au joueur", BSMatchPlay::CreditSlot(0, 1), 1);
+	BS_EQ("équipe : à l'allié reconnu", BSMatchPlay::CreditSlot(3, 1), 3);
+	BS_TRUE("un achat ne regarde que l'acheteur", BSMatchPlay::IsPersonalNotice(TEXT("bought")));
+	BS_FALSE("un événement regarde toute l'équipe", BSMatchPlay::IsPersonalNotice(TEXT("started")));
+	BS_FALSE("la Faille aussi", BSMatchPlay::IsPersonalNotice(TEXT("rift_accepted")));
+	BS_PASS;
+}
+
 BS_TEST(FBSMatchPlayTextsTest, "BestSlayer.Match.PlayTexts")
 {
 	BS_EQ("XP d'une Élite tardive", BSMatchPlay::KillXp(2.0, 8, 1.5), 24);
