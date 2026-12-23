@@ -90,6 +90,13 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Effets des boss, `32a9c4a0` | **6** | B07, B10 à B17 tenus ; V33 à reprendre |
 | Effets d'ambiance et d'objets, `32a9c4a0` | **6** | V20, V21, V23, V24 tenus ; E19 ouvert ; V35 à reprendre |
 
+**Tour 8, 2026-12-23** :
+
+| Lot | Note | Résultat |
+|---|---|---|
+| Ennemis, annonces et effets, `1d25f7cd` | **7** | E29, E30, E36, E37 tenus, relus par ce fil ; maximum sans Unreal |
+| Fantassin, Tempête, `1d25f7cd` | **7** | C42 tenu ; maximum sans Unreal |
+
 Tour 1 :
 
 | Bloc | Note | Base |
@@ -233,10 +240,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [C07](unreal-aaa-2026-12-22/2-combat.md) | Corps rigide à la ruée, au saut et à l'atterrissage | Effets | certain |  | ouvert, relu (32a9c4a0) |
 | [E19](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Autel, Marchand, convoi, Faille Instable et coffres faits de cubes, cônes et sphères | Effets | certain |  | ouvert, relu (32a9c4a0) |
 | [E27](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Le soin du Soigneur sonne comme une récompense | Son | certain |  | ouvert |
-| [E30](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Coût des annonces de Tank près des marches | Élites et vagues | certain |  | ouvert, mesuré : trop cher près d'une marche (402fba7a) |
 | [E31](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Statistiques déjà acquises sous Unreal perdues | Sauvegarde et réglages | certain |  | ouvert |
 | [E32](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Maîtrise gagnée jamais montrée | Sauvegarde et réglages | certain |  | ouvert |
-| [E37](unreal-aaa-2026-12-23-tour7/3-ennemis.md) | Cônes de plusieurs Tanks confondus | Élites et vagues | probable |  | ouvert |
 | [H06](unreal-aaa-2026-12-22/3-heros.md) | Impact de croissant générique | Effets | certain |  | partiel : gerbe non orientée (32a9c4a0) |
 | [R06](unreal-aaa-2026-12-22/1-rendu.md) | Grain en blocs | Fonderie | certain |  | ouvert |
 | [R09](unreal-aaa-2026-12-22/1-rendu.md) | Cylindres creux et à facettes | Fonderie | certain |  | ouvert |
@@ -312,6 +317,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E24](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Fissureur tué en s'enfonçant : il meurt sous le sol | Élites et vagues | certain |  | revérifié dans le code, à voir en jeu (402fba7a) |
 | [E25](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Fissure à rameaux lumineux, proche du motif « en racine » interdit | Élites et vagues | certain |  | revérifié dans le code, à voir en jeu (402fba7a) |
 | [E26](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Cône du Tank et fissure en partie cachés sur sol inégal | Élites et vagues | probable |  | revérifié dans le code, à voir en jeu (402fba7a) |
+| [E30](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Coût des annonces de Tank près des marches | Élites et vagues | certain |  | revérifié hors moteur, cadence à mesurer sur PC (1d25f7cd) |
+| [E37](unreal-aaa-2026-12-23-tour7/3-ennemis.md) | Cônes de plusieurs Tanks confondus | Élites et vagues | probable |  | revérifié dans le code, à voir en jeu (1d25f7cd) |
 | [H04](unreal-aaa-2026-12-22/3-heros.md) | Projectiles doublés par une sphère étirée | Sévère | certain |  | revérifié dans le code, à voir en jeu (656150b4) |
 | [H05](unreal-aaa-2026-12-22/3-heros.md) | État des croissants absent du HUD | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [H07](unreal-aaa-2026-12-22/3-heros.md) | Arrivée, mort et relève non mises en scène | Héros (caméra, entrées) | certain |  | revérifié dans le code, à voir en jeu (0ea4a6a3) |
@@ -368,13 +375,10 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 
 | N° | Défaut | Fil propriétaire | Certitude | Vérifié | État |
 |---|---|---|---|---|---|
-| [C42](unreal-aaa-2026-12-23-tour6/1-integration.md) | Effets du Fantassin trop blancs, ruban à facettes | Intégration | probable |  | partiel : gerbe blanche de la Tempête (240329bd) |
 | [C44](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Certaines touches ne changent pas l'affichage clavier ou manette | Sauvegarde et réglages | certain |  | ouvert |
 | [C45](unreal-aaa-2026-12-23-tour7/4-touches.md) | Un sens de stick sur un bouton retire l'analogique aux autres | Sauvegarde et réglages | certain |  | ouvert |
-| [E29](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Les aperçus des annonces n'ont pas les valeurs du jeu | Élites et vagues | certain |  | partiel : outil à réparer (E36) (402fba7a) |
 | [E34](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Profil en lecture seule : l'alerte n'est dite qu'une fois | Sauvegarde et réglages | certain |  | ouvert |
 | [E35](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Réglages perdus après deux pannes de suite | Sauvegarde et réglages | certain |  | ouvert |
-| [E36](unreal-aaa-2026-12-23-tour7/3-ennemis.md) | L'outil d'aperçu des ennemis ne se construit plus | Élites et vagues | certain |  | ouvert |
 | [R12](unreal-aaa-2026-12-22/1-rendu.md) | Lointain et piliers simplifiés | Fonderie | certain |  | ouvert |
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
 | [S11](unreal-aaa-2026-12-22/7-sons.md) | Portail de Faille sans bourdonnement | Son | certain |  | ouvert |
@@ -403,9 +407,12 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [C38](unreal-aaa-2026-12-23-tour6/1-integration.md) | Entrée de boss couverte par le plan du héros | Intégration | probable |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [C40](unreal-aaa-2026-12-23-tour6/1-integration.md) | Pilote de contrôle : maintien perdu au départ | Intégration | certain |  | revérifié dans le code, à voir en jeu (240329bd) |
 | [C41](unreal-aaa-2026-12-23-tour6/1-integration.md) | Partie courte sans verrou de touche ni réglage d'aide | Intégration | certain |  | revérifié dans le code, à voir en jeu (240329bd) |
+| [C42](unreal-aaa-2026-12-23-tour6/1-integration.md) | Effets du Fantassin trop blancs, ruban à facettes | Intégration | probable |  | revérifié dans le code, à voir en jeu (1d25f7cd) |
 | [E22](unreal-aaa-2026-12-23-tour3/5-partie.md) | Son d'arrivée du héros perdu sous le voile | Déroulé de partie | probable |  | revérifié dans le code, à voir en jeu (67419382) |
 | [E23](unreal-aaa-2026-12-23-tour3/5-partie.md) | Partie courte : Rejouer sans voile | Intégration | certain |  | revérifié dans le code, à voir en jeu (0ea4a6a3) |
 | [E28](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Nom de l'Élite Volant caché par ses ailes | Élites et vagues | probable |  | revérifié dans le code, à voir en jeu (402fba7a) |
+| [E29](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Les aperçus des annonces n'ont pas les valeurs du jeu | Élites et vagues | certain |  | revérifié dans le code, à voir en jeu (1d25f7cd) |
+| [E36](unreal-aaa-2026-12-23-tour7/3-ennemis.md) | L'outil d'aperçu des ennemis ne se construit plus | Élites et vagues | certain |  | revérifié dans le code, à voir en jeu (1d25f7cd) |
 | [H13](unreal-aaa-2026-12-22/3-heros.md) | Charge peu entretenue | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (2315a0c2) |
 | [H17](unreal-aaa-2026-12-22/3-heros.md) | Charge du Mur d'acier sans pulsation régulière | Brèche | certain |  | revérifié dans le code, à voir en jeu (86bcd8ee) |
 | [H21](unreal-aaa-2026-12-23/1-severe.md) | Partie finie clic tenu : l'Éventail part tout seul | Sévère | certain |  | revérifié dans le code, à voir en jeu (f13e75e4) |
