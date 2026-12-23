@@ -659,6 +659,23 @@ BS_TEST(FBSVfxZoneTest, "BestSlayer.Vfx.Zone.EnvelopeAndLanes")
 		BS_TRUE("Le feu naît dans le couloir", T.Base.X >= 150.0 && T.Base.X <= 1050.0 && FMath::Abs(T.Base.Y) <= 100.0);
 	}
 	BSVfxTestKit::Run(S, 2.f);
+	// La nappe couvre toute la largeur qui brûle : personne ne prend feu sur un sol qui paraît propre (V47)
+	FBSVfxMesh MeltGlow, MeltDust, MeltSolid;
+	S.Build(FVector(500, -600, 300), MeltGlow, MeltDust, MeltSolid);
+	for (int32 I = 1; I < 8; ++I)
+	{
+		const double X = 200.0 + 100.0 * I;
+		double Left = 0.0, Right = 0.0;
+		for (const FVector& V : MeltGlow.Vertices)
+		{
+			if (FMath::Abs(V.X - X) < 40.0 && V.Z < 20.0)
+			{
+				Left = FMath::Min(Left, V.Y);
+				Right = FMath::Max(Right, V.Y);
+			}
+		}
+		BS_TRUE("La coulée se voit jusqu'au bord", Left <= -98.0 && Right >= 98.0);
+	}
 	BS_EQ("La coulée tient jusqu'à l'ordre d'arrêt", S.GetZones().Num(), 1);
 	TArray<FBSVfxLight> Lights;
 	S.ZoneLights(Lights);
@@ -1055,6 +1072,23 @@ BS_TEST(FBSVfxDemainHeldTest, "BestSlayer.Vfx.Demain.HeldEffects")
 		Left.LungeStart(FVector::ZeroVector, BSVfxTestKit::Fwd, false, 90.f, true);
 		BS_TRUE("La lance passe à gauche", Left.Foot(C, FVector::ZeroVector).Y < 0.0);
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxStruckColorTest, "BestSlayer.Vfx.Boss.PhysicalBlowsAreRed")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	const auto Lamp = [&C](const TCHAR* Boss)
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		BSVfxRecipes::BossDisc(S, C, C.SignatureOf(Boss), BSVfxTestKit::Zero, 350.f, false);
+		return S.GetLights().Num() > 0 ? S.GetLights()[0].Color : FLinearColor(0.f, 0.f, 0.f);
+	};
+	const FLinearColor Forge = Lamp(TEXT("contremaitre")), Rift = Lamp(TEXT("astrarique")), Bile = Lamp(TEXT("mere_crachat"));
+	BS_TRUE("Masse du Contremaître : rouge, pas orange", Forge.R > 0.9f && Forge.G < 0.2f);
+	BS_TRUE("La Faille reste violette", Rift.B > Rift.G && Rift.B > 0.5f);
+	BS_TRUE("La bile reste verte", Bile.G > Bile.R && Bile.G > Bile.B);
 	BS_PASS;
 }
 

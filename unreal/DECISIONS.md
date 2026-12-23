@@ -274,3 +274,11 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-40. Onde de choc des boss : le rang de pierres du front est complet, aucun trou de plus de 80 cm.** Tout l'anneau blesse, l'image ne promet pas de passage. Test `BestSlayer.Vfx.Wave.NoFalseGap`.
 - **FX-41. Un balayage dans une foule : un éclat plein, les suivants réduits de moitié.** On garde les ennemis et le sol lisibles.
 - **FX-42. Limite des zones de danger : une braise cassée qui ne s'éteint jamais**, et les creux se referment à l'approche du coup.
+- **FX-43. La lame du héros ne s'efface qu'à moins de 2,2 m du danger, mesuré à sa vraie forme** (disque, couloir, couronne, cône du Tank). À 3 m d'un couloir elle reste pleine. Test `BestSlayer.Aaa.Coups.Regles`.
+- **FX-44. Les coups physiques des boss sont rouges** (masse, pince, bélier, onde, mur). L'orange reste au feu : coulée du four, fonte. La Faille reste violette, la bile verte. Écart avec Godot, où la forge et la ferraille étincellent en orange. Test `BestSlayer.Vfx.Boss.PhysicalBlowsAreRed`.
+- **FX-45. Brèche frappe avec de la pierre.** Balayage, bélier, lancer et Citadelle : des dalles se dressent dans l'ordre du geste, l'améthyste n'est que l'arête. Plus de nappe crème lisse.
+- **FX-46. Objets : plus d'ivoire presque blanc.** Soin et second souffle en jade, compétence prête en bronze, garde brisée en bleu acier. Une mort en foule lance des éclats de fer, plus de gouttes. Un objet frappe en acier, éclat et lumière compris.
+- **FX-47. Disques et couronnes de danger : le sol éclate en éventail**, par quartiers de force inégale qui se remplissent à l'approche du coup. La limite qui blesse ne change pas.
+- **FX-48. Coulée du four : la nappe dessinée couvre toute la largeur qui brûle** et ne déborde que vers l'extérieur.
+- **FX-49. Le corps accompagne les ultimes de Sévère et de Demain-9** (il se tend à la préparation, s'écrase au lâcher).
+- **FX-50. Impacts élémentaires : feu, foudre et Faille à la même taille** (`vfx_aaa.json > flip.effects`).

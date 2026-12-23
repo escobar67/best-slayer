@@ -570,6 +570,19 @@ BS_TEST(FBSAaaHitRulesTest, "BestSlayer.Aaa.Coups.Regles")
 	// À l'écran, taille = échelle / distance : elle grandit d'au moins 30 % entre 13 et 7 m (V42)
 	BS_TRUE("L'orbe approche à l'œil", FBSAaaFlip::OrbScale(700.f) / 700.f > 1.3f * FBSAaaFlip::OrbScale(1300.f) / 1300.f);
 	BS_TRUE("Orbe plafonnée", FMath::Abs(FBSAaaFlip::OrbScale(9000.f) - FBSAaaFlip::OrbScale(1800.f)) < 0.01f);
+	// L'arme ne s'efface que devant un danger mesuré à sa vraie forme (V44)
+	FBSAaaZoneMark Lane;
+	Lane.Shape = 1; Lane.HalfAlong = 900.f; Lane.HalfAcross = 80.f;
+	BS_NEAR("Couloir : 3 m sur le côté", Lane.Gap(FVector(0, 380, 0)), 300.f, 0.1f);
+	BS_TRUE("À 3 m du couloir la lame reste pleine", BSAaaZone::Presence(Lane.Gap(FVector(0, 380, 0))) <= 0.f);
+	BS_TRUE("Dans le couloir elle s'efface", BSAaaZone::Presence(Lane.Gap(FVector(850, 20, 0))) >= 1.f);
+	FBSAaaZoneMark Crown;
+	Crown.Shape = 2; Crown.HalfAlong = 600.f; Crown.InnerCm = 400.f;
+	BS_NEAR("Couronne : le centre est à l'abri", Crown.Gap(FVector(0, 0, 0)), 400.f, 0.1f);
+	const FVector Forward(1, 0, 0), Feet(0, 0, 0);
+	BS_NEAR("Cône : dedans", BSAaaZone::ConeGap(Feet, Forward, 300.f, 45.f, FVector(200, 50, 0)), 0.f, 0.1f);
+	BS_NEAR("Cône : devant", BSAaaZone::ConeGap(Feet, Forward, 300.f, 45.f, FVector(500, 0, 0)), 200.f, 0.1f);
+	BS_NEAR("Cône : derrière le Tank", BSAaaZone::ConeGap(Feet, Forward, 300.f, 45.f, FVector(-250, 0, 0)), 250.f, 0.1f);
 	// Un final critique garde la planche du final
 	BS_TRUE("Final critique", FBSAaaFlipConfig::HitEffect(false, true, true, false) == FBSAaaFlipConfig::HitEffect(false, false, true, false));
 	// La mort porte la matière du corps, pas la couleur du héros

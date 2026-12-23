@@ -11,8 +11,10 @@
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyCues.h"
 #include "Enemies/BSEnemyProjectile.h"
+#include "Enemies/BSEnemyTypes.h"
 #include "Enemies/Elites/BSEliteComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "BestSlayer.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -390,8 +392,14 @@ float ABSAaaWorld::DangerNear(const UObject* Context)
 	float Near = 0.f;
 	for (const FZone& Zone : W->Zones)
 	{
-		const float Gap = static_cast<float>(FVector::Dist2D(Zone.Mark.Center, Hero)) - FMath::Max(Zone.Mark.HalfAcross, Zone.Mark.HalfAlong);
-		Near = FMath::Max(Near, FMath::Clamp((650.f - Gap) / 150.f, 0.f, 1.f)); // pleine à 5 m, nulle à 6,5 m
+		Near = FMath::Max(Near, BSAaaZone::Presence(Zone.Mark.Gap(Hero)));
+	}
+	for (TActorIterator<ABSTank> It(W->GetWorld()); It; ++It)
+	{
+		if (It->IsConeShown())
+		{
+			Near = FMath::Max(Near, BSAaaZone::Presence(BSAaaZone::ConeGap(It->GetActorLocation(), It->GetActorForwardVector(), It->SlamReachCm(), It->GetSlamHalfAngleDeg(), Hero)));
+		}
 	}
 	return Near;
 }
@@ -722,10 +730,15 @@ void ABSAaaWorld::OnSevere(const FBSSevereEventInfo& Event)
 		PlayFlip(TEXT("dash"), Feet, Event.Direction, HeroColor);
 		break;
 	case EBSSevereEventKind::UltimateWindup:
+		SquashHero(0.86f, 1.22f); // elle se tend vers le haut, puis tout le corps pousse la vague
 		Punch.Charge(Event.Seconds);
 		break;
 	case EBSSevereEventKind::UltimateWave:
-		if (Event.Name != TEXT("echo")) { Punch.Release(); }
+		if (Event.Name != TEXT("echo"))
+		{
+			SquashHero(1.24f, 0.8f);
+			Punch.Release();
+		}
 		break;
 	case EBSSevereEventKind::Died:
 		Punch.Cancel();
@@ -754,6 +767,15 @@ void ABSAaaWorld::OnDemain(const FBSDemain9EventInfo& Event)
 		break;
 	case EBSDemain9EventKind::LungeStart:
 		SquashHero(1.3f, 0.8f);
+		break;
+	case EBSDemain9EventKind::UltimateWindup:
+		SquashHero(1.15f, 0.82f);
+		break;
+	case EBSDemain9EventKind::UltimateRelease:
+		SquashHero(0.8f, 1.28f);
+		break;
+	case EBSDemain9EventKind::UltimateLand:
+		SquashHero(1.25f, 0.78f);
 		break;
 	case EBSDemain9EventKind::DiveLand:
 		Air.Play(TEXT("demain_dive"), Event.From, FMath::Max(Event.RadiusCm, 160.f), DustUnder());

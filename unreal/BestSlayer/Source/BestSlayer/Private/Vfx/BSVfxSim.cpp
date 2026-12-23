@@ -1564,13 +1564,14 @@ void FBSVfxSim::BuildMelt(const FBSVfxZone& Z, FBSVfxMesh& Glow, FBSVfxMesh& Sol
 	{
 		const float Along = Z.A * Head * static_cast<float>(R) / static_cast<float>(Rows);
 		const float U = 2.f * static_cast<float>(C) / static_cast<float>(Cols) - 1.f;
-		const float Bank = 0.72f + 0.2f * Noise(Along / 55.f, U < 0.f ? 101 : 102) + 0.08f * Noise(Along / 19.f, U < 0.f ? 105 : 106);
+		// La rive ne creuse jamais en deçà de la largeur qui brûle : elle ne déborde que vers l'extérieur
+		const float Bank = 1.f + 0.14f * Noise(Along / 55.f, U < 0.f ? 101 : 102) + 0.06f * Noise(Along / 19.f, U < 0.f ? 105 : 106);
 		const float End = FMath::Min(static_cast<float>(FMath::Min(R, Rows - R)) / 3.f, 1.f); // les deux bouts s'arrondissent
 		FPoint P;
 		const float Swell = Noise(Along / 40.f - Z.Age * 1.1f, 103 + C);
-		P.At = Z.At + F * static_cast<double>(Along) + Side * static_cast<double>(U * Z.B * 0.5f * Bank * FMath::Lerp(0.55f, 1.f, End)) + FVector(0, 0, static_cast<double>(4.f + (6.f + 7.f * Swell) * (1.f - U * U)));
+		P.At = Z.At + F * static_cast<double>(Along) + Side * static_cast<double>(U * Z.B * 0.5f * Bank * FMath::Lerp(0.88f, 1.f, End)) + FVector(0, 0, static_cast<double>(4.f + (6.f + 7.f * Swell) * (1.f - U * U)));
 		const float Crust = SmoothStep(0.36f, 0.62f, 0.7f * Noise(Along / 62.f - Z.Age * 0.45f, 111 + C) + 0.3f * Noise(Along / 23.f - Z.Age * 0.6f, 131 + C));
-		const float Heat = (1.f - U * U * U * U) * FMath::Lerp(1.f, 0.05f, Crust) * Left * End;
+		const float Heat = (1.f - 0.72f * U * U * U * U) * FMath::Lerp(1.f, 0.05f, Crust) * Left * FMath::Lerp(0.35f, 1.f, End);
 		P.Hot = BSVfxMath::WithAlpha(Mix(Z.Kind.Color, Z.Kind.Hot, 0.55f * Heat), Alpha(1.35f * Heat, 1.f));
 		return P;
 	};

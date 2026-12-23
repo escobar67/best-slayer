@@ -70,6 +70,42 @@ bool FBSAaaZoneMark::Covers(const FVector& Point) const
 	return R <= HalfAlong && (Shape != 2 || R >= InnerCm);
 }
 
+float FBSAaaZoneMark::Gap(const FVector& Point) const
+{
+	const FVector Rel(Point.X - Center.X, Point.Y - Center.Y, 0.0);
+	if (Shape == 1)
+	{
+		const FVector D = BSVfxMath::Flat(Dir);
+		const double Along = FMath::Max(FMath::Abs(FVector::DotProduct(Rel, D)) - HalfAlong, 0.0);
+		const double Across = FMath::Max(FMath::Abs(Rel.X * D.Y - Rel.Y * D.X) - HalfAcross, 0.0);
+		return static_cast<float>(FMath::Sqrt(Along * Along + Across * Across));
+	}
+	const float R = static_cast<float>(Rel.Size());
+	return FMath::Max(FMath::Max(R - HalfAlong, Shape == 2 ? InnerCm - R : 0.f), 0.f);
+}
+
+float BSAaaZone::ConeGap(const FVector& Feet, const FVector& Fwd, float ReachCm, float HalfDeg, const FVector& Point)
+{
+	const FVector Rel(Point.X - Feet.X, Point.Y - Feet.Y, 0.0);
+	const FVector D = BSVfxMath::Flat(Fwd);
+	const float X = static_cast<float>(FVector::DotProduct(Rel, D));
+	const float Y = static_cast<float>(FMath::Abs(Rel.X * D.Y - Rel.Y * D.X));
+	const float Half = FMath::DegreesToRadians(HalfDeg);
+	if (X >= static_cast<float>(Rel.Size()) * FMath::Cos(Half))
+	{
+		return FMath::Max(static_cast<float>(Rel.Size()) - ReachCm, 0.f);
+	}
+	// Hors de l'ouverture : le plus près est sur le bord droit du cône
+	const float Along = FMath::Clamp(X * FMath::Cos(Half) + Y * FMath::Sin(Half), 0.f, ReachCm);
+	const float Dx = X - Along * FMath::Cos(Half), Dy = Y - Along * FMath::Sin(Half);
+	return FMath::Sqrt(Dx * Dx + Dy * Dy);
+}
+
+float BSAaaZone::Presence(float GapCm)
+{
+	return FMath::Clamp((220.f - GapCm) / 120.f, 0.f, 1.f);
+}
+
 int32 BSAaaZone::PatternOf(const FLinearColor& Color)
 {
 	const float Max = FMath::Max(Color.R, FMath::Max(Color.G, Color.B));
