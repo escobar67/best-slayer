@@ -110,10 +110,10 @@ ABSVfxWorld* ABSVfxWorld::Ensure(UWorld& InWorld)
 	return Find(&InWorld);
 }
 
-void ABSVfxWorld::Play(const FVector& At, float DurationS, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit)
+void ABSVfxWorld::Play(const FVector& At, float DurationS, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit, int32 Priority)
 {
 	const FVector Ground = FloorUnder(At);
-	if (Begin(At, static_cast<float>(Ground.Z), 1, DurationS))
+	if (Begin(At, static_cast<float>(Ground.Z), Priority, DurationS))
 	{
 		Emit(Sim, Config);
 	}
@@ -389,6 +389,12 @@ FVector ABSVfxWorld::SevereHand() const
 {
 	const UBSSevereKitComponent* Kit = Severe.Get();
 	return BSVfxRecipes::SevereChargeHand(Config, HeroFeet() + FVector(0, 0, Kit ? Kit->GetHoverHeightCm() : 0.f), HeroFacing());
+}
+
+float ABSVfxWorld::Count(const UObject* Context, int32 Priority, float DurationS)
+{
+	ABSVfxWorld* W = Find(Context);
+	return W ? W->Readability.Register(Priority, W->GetWorld()->GetTimeSeconds(), DurationS) : 1.f;
 }
 
 bool ABSVfxWorld::Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS)

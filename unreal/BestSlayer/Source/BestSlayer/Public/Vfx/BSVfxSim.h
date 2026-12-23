@@ -439,6 +439,8 @@ private:
 		float Dash = 0.f;
 		int32 Seed = 0;
 		FLinearColor Color;
+		/** Ambiance d'une zone qui dure : première à céder sa place quand le plafond est atteint. */
+		bool bAmbient = false;
 	};
 
 	void EmitWave(FBSVfxWave& W, float Dt);

@@ -202,16 +202,16 @@ float ground = smoothstep(0.5, 0.8, abs(facing.z) / max(length(facing), 0.000001
 """
 
 ZONE_LIGHT = ZONE_SHAPE + r"""
-float light = 0.10 * inside + 0.16 * fill + 0.34 * body + 1.5 * rim + 0.22 * halo + 0.75 * front + 0.38 * chevron
-    + 0.10 * live * inside + Pulse * (0.30 * inside + 1.0 * rim) + 0.9 * ember + 0.8 * flash;
+float light = 0.03 * inside + 0.02 * fill + 0.30 * body + 1.5 * rim + 0.22 * halo + 0.75 * front + 0.38 * chevron
+    + 0.02 * live * inside + Pulse * (0.03 * inside + 0.25 * body + 1.2 * rim) + 0.9 * ember + 0.8 * flash;
 // Le cœur blanchit un peu : vif, sans aplat
 float white = 0.35 * saturate(rim * 0.6 + front * 0.5 + body * 0.3 + flash);
 return lerp(Color, float3(1.0, 1.0, 1.0) * max(Color.x, max(Color.y, Color.z)), white) * Glow * light * keep * ground;
 """
 
 ZONE_COVER = ZONE_SHAPE + r"""
-float cover = 0.16 * inside + 0.16 * fill + 0.20 * body + 0.55 * rim + 0.10 * halo + 0.30 * front + 0.16 * chevron
-    + 0.06 * live * inside + 0.14 * Pulse * inside + 0.35 * ember + 0.25 * flash;
+float cover = 0.18 * inside + 0.22 * fill + 0.20 * body + 0.55 * rim + 0.10 * halo + 0.30 * front + 0.16 * chevron
+    + 0.06 * live * inside + 0.05 * Pulse * inside + 0.35 * ember + 0.25 * flash;
 return ground * keep * min(cover, 0.85);
 """
 

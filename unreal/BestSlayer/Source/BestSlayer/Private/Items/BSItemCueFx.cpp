@@ -40,14 +40,10 @@ FBSItemCueGate::FAnswer FBSItemCueGate::Ask(const FBSItemCue& Cue, double NowS)
 		++Bursts;
 		if (!(Seen.Effect == Cue.Effect)) { continue; }
 		if (Seen.bHeard && NowS - Seen.AtS < SameSoundS) { Out.bSound = false; }
-		if (NowS - Seen.AtS < SameBurstS && (Seen.At - Cue.From).SizeSquared() < SameBurstM * SameBurstM) { Out.Density = 0.f; }
+		if (Cue.Shape == EBSItemCue::Burst && NowS - Seen.AtS < SameBurstS && (Seen.At - Cue.From).SizeSquared() < SameBurstM * SameBurstM) { Out.Density = 0.f; }
 	}
-	if (Cue.Shape != EBSItemCue::Burst)
-	{
-		// Un trait relie deux corps précis, un éclat dit un état : toujours montrés
-		Out.Density = 1.f;
-	}
-	else if (Bursts >= MaxBursts)
+	// Traits et éclats comptent dans la foule comme les explosions : au-delà du plafond, plus rien ne se lit
+	if (Bursts >= MaxBursts)
 	{
 		Out.Density = 0.f;
 	}
@@ -55,7 +51,7 @@ FBSItemCueGate::FAnswer FBSItemCueGate::Ask(const FBSItemCue& Cue, double NowS)
 	{
 		Out.Density = 0.4f;
 	}
-	if (Cue.Shape == EBSItemCue::Burst && Out.Density > 0.f)
+	if (Out.Density > 0.f)
 	{
 		FSeen Mark;
 		Mark.Effect = Cue.Effect;
@@ -95,9 +91,10 @@ void BSItemCueFx::Play(FBSVfxSim& Sim, const FBSVfxConfig& Config, const FBSItem
 		else if (Style == TEXT("cross")) { BSVfxRecipes::ItemCross(Sim, Config, From, RadiusCm, Color); }
 		else if (Style == TEXT("rise"))
 		{
-			// Retour d'entre les morts : l'éclat d'abord, puis le souffle qui s'ouvre
-			BSVfxRecipes::ItemStar(Sim, Config, From, RadiusCm, Color, 1.4f);
-			BSVfxRecipes::ItemBloom(Sim, Config, From, RadiusCm, Color);
+			// Retour d'entre les morts : une montée serrée sur le héros, le danger autour reste visible au réveil
+			BSVfxRecipes::ItemPulse(Sim, Config, From, Color);
+			BSVfxRecipes::ItemPulse(Sim, Config, From + FVector(0, 0, 55), Color);
+			BSVfxRecipes::ItemBloom(Sim, Config, From, FMath::Min(RadiusCm, 130.f), Color);
 		}
 		else if (Style == TEXT("bloom")) { BSVfxRecipes::ItemBloom(Sim, Config, From, RadiusCm, Color); }
 		else { BSVfxRecipes::ItemBurst(Sim, Config, From, RadiusCm, Color, Density); }

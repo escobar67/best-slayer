@@ -81,7 +81,7 @@ namespace
 				const float Dz = 1 / (K * (W0 / Z[0] + W1 / Z[1] + W2 / Z[2]));
 				const int At = Yy * W + Xx;
 				const float P0 = K * W0 / Z[0] * Dz, P1 = K * W1 / Z[1] * Dz, P2 = K * W2 / Z[2] * Dz;
-				if (Mask && Cover > 0.5f) { (*Mask)[At] = std::min((*Mask)[At], Dz); }
+				if (Mask && Cover >= 0.25f) { (*Mask)[At] = std::min((*Mask)[At], Dz); }
 				if (Dz > Depth[At]) { continue; }
 				float Attr[12];
 				for (int I = 0; I < 12; ++I) { Attr[I] = P0 * In[0]->A[I] + P1 * In[1]->A[I] + P2 * In[2]->A[I]; }
@@ -551,7 +551,7 @@ int main(int Argc, char** Argv)
 		{"coup_finisher_pierre", {.02f, .06f, .13f, .3f}, Struck("hit_finisher", false, true, EnemyShape, FLinearColor(.12f, .12f, .11f), C.Bursts.Rock, C.Stone)},
 		{"mort_ennemi", {.04f, .12f, .25f, .45f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { S.Flip.Play(TEXT("death"), Foe + FVector(100, 0, 95), Up, Teal, 1.f, 1.05f); } }},
 		{"explosion_petard", {.04f, .12f, .25f, .5f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { const FVector At(420, 0, 60); BSVfxRecipes::PetardExplosion(S.Sim, C, At, 0.f, 250.f); S.Flip.Play(TEXT("explosion"), At, Up, FlipCfg.ExplosionColor, 1.f, 250.f / FlipCfg.ExplosionRef); S.Air.Play(TEXT("petard"), At, 250.f, C.Stone); } }},
-		{"elements_feu_foudre_faille", {.03f, .08f, .16f, .3f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { S.Flip.Play(TEXT("elem_feu"), FVector(250, -230, 110), Fw, Teal); S.Flip.Play(TEXT("elem_foudre"), FVector(250, 0, 110), Fw, Teal); S.Flip.Play(TEXT("elem_faille"), FVector(250, 230, 110), Fw, Teal); } }},
+		{"elements_feu_foudre_faille", {.03f, .08f, .16f, .3f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { S.Flip.Play(TEXT("elem_feu"), FVector(250, -230, 110), Fw, BSVfxMath::HexToLinear(Feedback.TextOr(TEXT("sparks.colors.feu"), FString()), Teal)); S.Flip.Play(TEXT("elem_foudre"), FVector(250, 0, 110), Fw, BSVfxMath::HexToLinear(Feedback.TextOr(TEXT("sparks.colors.foudre"), FString()), Teal)); S.Flip.Play(TEXT("elem_faille"), FVector(250, 230, 110), Fw, BSVfxMath::HexToLinear(Feedback.TextOr(TEXT("sparks.colors.faille"), FString()), Teal)); } }},
 		{"orbe_en_vol", {.2f, .4f, .6f, .8f}, [&](FScene& S, float T) { S.Flip.FeedOrb(4, FVector(900 - T * 900, 130 - T * 160, 115), 28.f, Green, Dt); }},
 		{"choc_mur_et_sonne", {.03f, .1f, .25f, .6f}, [&](FScene& S, float T) {
 			if (T <= Dt * 1.01f) { BSAaaRecipes::WallSlam(S.Sim, C, Slam, FVector(440, 0, 110), FVector(-1, 0, 0), 0.f, 9.5f); }
@@ -563,6 +563,18 @@ int main(int Argc, char** Argv)
 				BSAaaRecipes::ShieldBlock(S.Sim, C, FVector(205, -110, 120), FVector(-1, 0, 0)); } }},
 		{"objet_legendaire", {.08f, .25f, .5f, .8f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::ItemPickup(S.Sim, C, O, FLinearColor(1.f, .55f, .05f), 8.f, .9f, 14, 2.4f, 350.f, 34.f); } }},
 		{"onde_atterrissage", {.05f, .12f, .2f, .32f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { S.Air.Play(TEXT("fantassin_plunge"), O, 300.f, C.Stone); } }},
+		{"epee_combo", {.03f, .05f, .08f, .16f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::SwordArc(S.Sim, C, Up * 110, Fw, 300, 60, -1, 14, false, Teal); } }},
+		{"epee_finisher", {.03f, .06f, .1f, .2f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::SwordArc(S.Sim, C, Up * 110, Fw, 340, 80, 1, -20, true, Teal); } }},
+		{"epee_moulinet", {.03f, .06f, .1f, .2f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::SwordArc(S.Sim, C, Up * 110, Fw, 300, 180, 1, 8, false, Teal); } }},
+		{"recycleur_aimant_ferraille", {.3f, .6f, .75f, 1.1f}, [&](FScene& S, float T) {
+			const FVector Core(960, 0, 200); const float K = std::min(T / .65f, 1.f);
+			S.Actors = [&, K, T] { Body(Toad, BigShape, Steel); for (int I = 0; I < 2; ++I) { if (I == 0 && T > .65f) { continue; } const FVector Q = FVector(250 + 90 * K, I ? 380 : -240, 0); Box(Q, 75, 75, 0, 130, FLinearColor(.08f, .05f, .035f)); } };
+			S.Extra = [&, K, T, Core](FBSVfxMesh& G, FBSVfxMesh&) { for (int I = 0; I < 2; ++I) { if (I == 0 && T > .65f) { continue; } BSAaaRecipes::MagnetLines(G, View, Core, FVector(250 + 90 * K, I ? 380 : -240, 65), T, 4.f); } };
+			if (std::fabs(T - .66f) < Dt * .5f) { BSAaaRecipes::ScrapBreak(S.Sim, C, FVector(340, -240, 65), 170); } }},
+		{"recycleur_fonte_puis_vapeur", {.5f, .95f, 1.4f, 1.9f}, [&](FScene& S, float T) {
+			const FVector Core(560, 0, 210); S.Actors = [&] { Body(FVector(700, 0, 0), BigShape, Steel); };
+			if (std::fmod(T, .07f) < Dt) { if (T < 1.f) { BSAaaRecipes::MeltHeat(S.Sim, C, Core, Fw * -1, 150); } else { BSAaaRecipes::VentSteam(S.Sim, C, Core, Fw * -1, 150); } }
+			S.Extra = [&, T, Core](FBSVfxMesh& G, FBSVfxMesh&) { BSAaaRecipes::OpenCore(G, C, View, Core, T, std::clamp((T - 1.f) * 4, 0.f, 1.f)); }; }},
 		{"heros_contour_rayons_x_aura", {.3f, .6f, .9f, 1.2f}, [&](FScene& S, float T) {
 			S.bLens = true; S.HeroColor = Teal;
 			if (T <= Dt * 1.01f) { Aura.Load(Aaa, Feedback, TEXT("fantassin"), E); }

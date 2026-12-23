@@ -217,6 +217,28 @@ void FBSVfxSim::AddParticle(const FParticle& P)
 	if (Particles.Num() < Budget.Particles)
 	{
 		Particles.Add(P);
+		return;
+	}
+	if (P.bAmbient)
+	{
+		return;
+	}
+	// Plafond atteint : un coup prend la place de l'ambiance, sinon de la particule la plus proche de sa fin
+	int32 Worst = -1;
+	float WorstAge = 0.5f;
+	for (int32 I = 0; I < Particles.Num(); ++I)
+	{
+		const float Share = Particles[I].bAmbient ? 2.f : Particles[I].Age / FMath::Max(Particles[I].Life, 0.01f);
+		if (Share > WorstAge)
+		{
+			WorstAge = Share;
+			Worst = I;
+			if (Particles[I].bAmbient) { break; }
+		}
+	}
+	if (Worst >= 0)
+	{
+		Particles[Worst] = P;
 	}
 }
 
@@ -828,6 +850,7 @@ void FBSVfxSim::EmitZone(FBSVfxZone& Z, float Dt)
 			P.SpinRate = Hash(Id, 30) - 0.5f;
 			P.Seed = Id;
 			P.Color = bSmoke ? L.Edge : L.Hot;
+			P.bAmbient = true;
 			AddParticle(P);
 		}
 	}
@@ -1115,9 +1138,11 @@ void FBSVfxSim::BuildBlade(const FBSVfxBlade& B, bool bHeld, FBSVfxMesh& Glow) c
 	const FVector Center = B.Center + F * (bHeld ? 0.f : Go);
 	// Le front s'affine en grandissant ; une lame garde son corps
 	const float Slim = B.R1 > B.R0 * 1.5f ? FMath::Lerp(1.f, 0.6f, L) : 1.f;
-	constexpr int32 N = 16;
-	FVector P[N + 1][4];
-	FLinearColor C[N + 1][4];
+	// Un tour complet demande plus de facettes qu'un coup de face
+	constexpr int32 MaxN = 44;
+	const int32 N = B.HalfDeg > 90.f ? MaxN : 18;
+	FVector P[MaxN + 1][4];
+	FLinearColor C[MaxN + 1][4];
 	for (int32 I = 0; I <= N; ++I)
 	{
 		const float T = static_cast<float>(I) / N;

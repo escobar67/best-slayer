@@ -421,6 +421,13 @@ BS_TEST(FBSAaaRecipesTest, "BestSlayer.Aaa.Recettes")
 	BSAaaRecipes::ShieldBlock(Sim, D.Vfx, Up * 100.0, X);
 	BSAaaRecipes::ItemPickup(Sim, D.Vfx, O, FLinearColor(1.f, 0.6f, 0.05f), 8.f, 0.9f, 14, 2.4f, 350.f, 34.f);
 	BSAaaRecipes::TransformBirth(Sim, D.Vfx, O, FLinearColor(0.1f, 0.4f, 1.f));
+	BSAaaRecipes::ScrapBreak(Sim, D.Vfx, Up * 80.0, 170.f);
+	BSAaaRecipes::MeltHeat(Sim, D.Vfx, Up * 200.0, X, 160.f);
+	BSAaaRecipes::VentSteam(Sim, D.Vfx, Up * 200.0, X, 160.f);
+	const int32 BladesBefore = Sim.GetBlades().Num();
+	BSAaaRecipes::SwordArc(Sim, D.Vfx, Up * 100.0, X, 320.f, 60.f, 1.f, 12.f, true, FLinearColor(0.f, 0.8f, 0.7f));
+	BS_TRUE("La lame du coup sort", Sim.GetBlades().Num() > BladesBefore);
+	for (const FBSVfxBlade& B : Sim.GetBlades()) { BS_TRUE("La lame ne dépasse pas la portée", B.R1 <= 320.01f); }
 	float Debt = 0.f;
 	int32 Serial = 0;
 	for (int32 I = 0; I < 30; ++I)
@@ -438,6 +445,13 @@ BS_TEST(FBSAaaRecipesTest, "BestSlayer.Aaa.Recettes")
 	BSAaaRecipes::GulpFlow(Glow, D.Vfx, View, Up * 150.0, O, 1600.f, 2.f, 1.f);
 	BSAaaRecipes::GulpMaw(Glow, D.Vfx, View, Up * 150.0, 2.f, 1.f);
 	BSAaaRecipes::StunStars(Glow, Slam, View, Up * 220.0, 0.4f, 4.f, 1.3f);
+	const int32 GlowBefore = Glow.Vertices.Num();
+	BSAaaRecipes::MagnetLines(Glow, View, Up * 200.0, FVector(1200, 300, 80), 0.7f, 4.f);
+	BSAaaRecipes::OpenCore(Glow, D.Vfx, View, Up * 200.0, 0.7f, 1.f);
+	BS_TRUE("Aimant et cœur ouvert dessinés", Glow.Vertices.Num() > GlowBefore + 200);
+	const int32 GlowOpen = Glow.Vertices.Num();
+	BSAaaRecipes::OpenCore(Glow, D.Vfx, View, Up * 200.0, 0.7f, 0.f);
+	BS_EQ("Cœur refermé : rien", Glow.Vertices.Num(), GlowOpen);
 	TArray<FLinearColor> Gained;
 	Gained.Add(FLinearColor(1.f, 0.3f, 0.1f));
 	BSAaaRecipes::TransformAura(Glow, View, O, Gained, 1.f, 4.f);

@@ -20,7 +20,9 @@
 #include "Materials/MaterialInterface.h"
 #include "Presentation/BSPresentationData.h"
 #include "ProceduralMeshComponent.h"
+#include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSAaaWorld.h"
+#include "Vfx/BSVfxWorld.h"
 
 namespace BSCombatFxActor
 {
@@ -231,6 +233,17 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 		return;
 	}
 	const FVector Chest = H->GetActorLocation() + FVector(0, 0, 25);
+	// Lame de lumière des effets AAA ; l'arc plein ne sert plus que de repli, sans le monde des effets
+	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
+	const auto Sword = [&](const FVector& Dir, float ReachCm, float HalfDeg, float Side, float Tilt, bool bFinisher, const FBSSlashLook& Look)
+	{
+		if (Vfx)
+		{
+			Vfx->Play(Chest, Look.LifeS, [&](FBSVfxSim& Air, const FBSVfxConfig& Cfg) { BSAaaRecipes::SwordArc(Air, Cfg, Chest, Dir, ReachCm, HalfDeg, Side, Tilt, bFinisher, Config.HeroColor); });
+			return;
+		}
+		Sim.AddArc(Chest, Dir, ReachCm, HalfDeg, Side, Tilt, Look.WidthM * 100.f, Look.LifeS, Config.HeroColor);
+	};
 	if (Event.Type == EBSCombatEvent::SwingActive && Event.IsFirstActive())
 	{
 		// L'axe et l'ouverture du coup entier : l'événement ne porte que la première tranche balayée
@@ -239,7 +252,7 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 		const float Reach = Event.Reach * 100.f;
 		if (Event.bMoulinet)
 		{
-			Sim.AddArc(Chest, Event.Dir, Reach, 180.f, 1.f, 8.f, Config.SlashSpin.WidthM * 100.f, Config.SlashSpin.LifeS, Config.HeroColor);
+			Sword(Event.Dir, Reach, 180.f, 1.f, 8.f, false, Config.SlashSpin);
 		}
 		else if (!Event.bDisc) // le disque collé au corps double le secteur du même coup
 		{
@@ -247,13 +260,12 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 			const float Side = Event.bFinisher || bEven ? 1.f : -1.f;
 			const FBSSlashLook& Look = Event.bFinisher ? Config.SlashFinisher : Config.SlashCombo;
 			const float Tilt = Event.bFinisher ? Config.TiltDeg[2] : Config.TiltDeg[bEven ? 0 : 1] * Side;
-			Sim.AddArc(Chest, Axis, Reach, FMath::Max(HalfDeg, Event.bFinisher ? 80.f : 45.f), Side, Tilt,
-				Look.WidthM * 100.f, Look.LifeS, Config.HeroColor);
+			Sword(Axis, Reach, FMath::Max(HalfDeg, Event.bFinisher ? 80.f : 45.f), Side, Tilt, Event.bFinisher, Look);
 		}
 	}
 	else if (Event.Type == EBSCombatEvent::LungeStart)
 	{
-		Sim.AddArc(Chest, Event.Dir, 240.f, 60.f, 1.f, -8.f, Config.SlashDash.WidthM * 100.f, Config.SlashDash.LifeS, Config.HeroColor);
+		Sword(Event.Dir, 240.f, 60.f, 1.f, -8.f, false, Config.SlashDash);
 	}
 	else if (Event.Type == EBSCombatEvent::PlungeLand)
 	{
@@ -288,7 +300,8 @@ void ABSCombatFx::HandleHitLanded(AActor* Target, const FBSHitPacket& Packet, in
 		: (Packet.bCrit ? Config.Crit : (bFinisher ? Config.Finisher : (bHeavy ? Config.Heavy : Config.Light)));
 	Sim.bFlares = !ABSAaaWorld::ReplacesFlares(this);
 	Sim.AddImpact(Config, Tier, bHeavy && !Packet.bArea, At, Packet.Direction, Config.HeroColor);
-	Flash(At + ToHero * 15.f, Tier.LightEnergy, Config.HeroColor);
+	// Écran chargé : la lumière d'un petit coup baisse la première, jamais celle d'un gros coup
+	Flash(At + ToHero * 15.f, Tier.LightEnergy * ABSVfxWorld::Count(this, bHeavy ? 2 : 4, 0.2f), Config.HeroColor);
 
 	// Au-dessus de la tête des petits, à hauteur de regard sur un boss
 	FVector Label = At;
@@ -336,7 +349,7 @@ void ABSCombatFx::HandleBossDied()
 void ABSCombatFx::Flash(const FVector& At, float Energy, const FLinearColor& Color)
 {
 	const float Candela = Energy * FBSPresentationData::Get().FxLightCandela;
-	if (Candela <= 0.f || Lights.Num() == 0)
+	if (Candela <= 0.f || Lights.Num() == 0 || ABSAaaWorld::IsPhotosensitive(this))
 	{
 		return;
 	}

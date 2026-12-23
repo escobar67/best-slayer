@@ -430,6 +430,7 @@ void ABSAaaWorld::Tick(float DeltaSeconds)
 	StepToad(DeltaSeconds);
 	StepForeman(DeltaSeconds);
 	StepRecycler(DeltaSeconds);
+	StepRecyclerHeart(DeltaSeconds);
 	StepBodies(DeltaSeconds);
 	StepOrbs(DeltaSeconds);
 	StepZones(DeltaSeconds);
@@ -686,6 +687,15 @@ void ABSAaaWorld::DrawGlow(FBSVfxMesh& Glow)
 		const FVector Feet = Boss->GetActorLocation() - FVector(0, 0, Boss->GetSimpleCollisionHalfHeight());
 		BSAaaRecipes::GulpFlow(Glow, Vfx->GetConfig(), View, Mouth, Feet, Boss->GetGulpRadiusCm(), Clock, GulpK);
 		BSAaaRecipes::GulpMaw(Glow, Vfx->GetConfig(), View, Mouth, Clock, GulpK);
+	}
+	if (Recycler.IsValid() && Vfx.IsValid())
+	{
+		const FVector Core = RecyclerCore();
+		for (const TWeakObjectPtr<AActor>& Scrap : PulledScrap)
+		{
+			if (const AActor* Cube = Scrap.Get()) { BSAaaRecipes::MagnetLines(Glow, View, Core, Cube->GetActorLocation(), Clock, EnergyRef); }
+		}
+		BSAaaRecipes::OpenCore(Glow, Vfx->GetConfig(), View, Core, Clock, OpenK);
 	}
 	const float Above = Aaa.NumberOr(TEXT("heat_stars.above_m"), 0.25f) * BSVfxMath::CmPerM;
 	const float StarEnergy = Aaa.NumberOr(TEXT("heat_stars.energy"), 1.3f);

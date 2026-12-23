@@ -417,7 +417,8 @@ void ABSAaaWorld::HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinis
 	if (!Element.IsEmpty() && Clock - LastElementS > ElementEveryS)
 	{
 		LastElementS = Clock;
-		PlayFlip(*Element, At, Along, HeroColor);
+		// Couleur de l'élément, jamais celle du héros : feu orange, foudre bleue, Faille violette
+		PlayFlip(*Element, At, Along, BSVfxMath::HexToLinear(Feedback.TextOr(FString(TEXT("sparks.colors.")) + DamageType.ToString(), FString()), HeroColor));
 	}
 	if (!Vfx.IsValid())
 	{

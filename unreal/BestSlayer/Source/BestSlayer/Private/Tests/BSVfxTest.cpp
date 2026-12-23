@@ -192,7 +192,7 @@ BS_TEST(FBSVfxItemLookTest, "BestSlayer.Vfx.Items.LookAndCrowd")
 	BS_EQ("neuf dessinées au plus", Shown, 8);
 	BS_NEAR("tout redevient entier ensuite", Gate.Ask(Death, 2.0).Density, 1.0, 1e-6);
 	Death.Shape = EBSItemCue::Line;
-	BS_NEAR("un trait est toujours montré", Gate.Ask(Death, 2.0).Density, 1.0, 1e-6);
+	BS_NEAR("un trait juste après une explosion est montré", Gate.Ask(Death, 2.0).Density, 1.0, 1e-6);
 	BS_PASS;
 }
 
@@ -559,6 +559,21 @@ BS_TEST(FBSVfxReadabilityTest, "BestSlayer.Vfx.Feedback.Readability")
 	BS_NEAR("Secondaire à moitié", R.ScaleFor(3), 0.5f, 1e-6);
 	BS_NEAR("Vital jamais réduit", R.ScaleFor(2), 1.f, 1e-6);
 	BS_EQ("Retour au calme", R.Update(1.5), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxPriorityTest, "BestSlayer.Vfx.Feedback.VitalCompte")
+{
+	FBSFlatJson J;
+	TArray<FString> E;
+	FBSVfxReadability R;
+	BS_TRUE("Réglages", BSVfxTestData::Load(TEXT("feedback.json"), J) && R.Load(J, E));
+	for (int32 I = 0; I < 60; ++I)
+	{
+		BS_NEAR("Un effet vital sort toujours plein", R.Register(1, 0.0, 1.f), 1.f, 1e-6);
+	}
+	BS_EQ("Il compte pourtant dans la charge", R.Update(0.0), 2);
+	BS_NEAR("L'ambiance se tait la première", R.ScaleFor(4), 0.f, 1e-6);
 	BS_PASS;
 }
 

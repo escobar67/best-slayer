@@ -76,6 +76,8 @@ public:
 	static void Toad(const ABSCrapaud* Boss, EBSAaaToad Moment, const FVector& At, float RadiusCm = 0.f, bool bFirst = false, float SoundDelayS = 0.f);
 	/** Onde d'air nommée de vfx_aaa.json > shock ; HitRadiusCm : rayon du coup. */
 	static void Shock(const UObject* Context, const TCHAR* Name, const FVector& At, float HitRadiusCm = 0.f, float DelayS = 0.f);
+	/** Ferraille du Grand Recycleur détruite : le modèle disparaît, ses morceaux partent, avec le bruit du métal. */
+	static void ScrapBreak(const AActor* Scrap, UMeshComponent* Shown, float SizeCm);
 	/** Explosion de rayon exact RadiusCm : planche de feu et onde d'air. */
 	static void Explosion(const UObject* Context, const FVector& At, float RadiusCm);
 
@@ -160,6 +162,8 @@ private:
 	TArray<FPool> Pools;
 	TArray<FSpit> Spits;
 	TArray<FLateSound> LateSounds;
+	TArray<TWeakObjectPtr<AActor>> PulledScrap;
+	float MeltIn = 0.f, OpenK = 0.f;
 	float GulpK = 0.f, SawSoundIn = 0.f, HeatDebt = 0.f, DrumDeg = 0.f;
 	int32 DrumSerial = 0;
 	int32 HookStepSeen = 0;
@@ -168,6 +172,9 @@ private:
 	void StepToad(float Dt);
 	void StepForeman(float Dt);
 	void StepRecycler(float Dt);
+	/** Aimant, Fonte et évacuation du Grand Recycleur. */
+	void StepRecyclerHeart(float Dt);
+	FVector RecyclerCore() const;
 	void ShowBeams();
 	void ShowDrums(const TArray<FBSAaaZoneMark>& Bands);
 	void Sound(const TCHAR* Event, const FVector& At) const;

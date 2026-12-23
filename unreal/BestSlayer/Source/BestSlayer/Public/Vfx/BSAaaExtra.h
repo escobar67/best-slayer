@@ -37,6 +37,22 @@ namespace BSAaaRecipes
 	/** Masse du moulinet au bout de la chaîne. */
 	BESTSLAYER_API void Weight(FBSVfxMesh& Solid, const FVector& At, float SizeCm, float SpinDeg);
 
+	// --- Grand Recycleur ---
+	/** Ferraille détruite : tôles, boulons, étincelles et poussière à la place du modèle, qui disparaît au même instant. */
+	BESTSLAYER_API void ScrapBreak(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float SizeCm);
+	/** Aimant : lignes de force courbes, de chaque cube vers le noyau (couche Glow). */
+	BESTSLAYER_API void MagnetLines(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& Core, const FVector& Cube, float TimeS, float EnergyRef);
+	/** Fonte : le noyau crache des braises et de la fumée. À appeler toutes les EveryS. */
+	BESTSLAYER_API void MeltHeat(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Core, const FVector& Facing, float BodyCm);
+	/** Évacuation après la Fonte : jets de vapeur sur les côtés, braises au cœur ouvert (fenêtre de punition). */
+	BESTSLAYER_API void VentSteam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Core, const FVector& Facing, float BodyCm);
+	/** Cœur à nu : lueur qui bat, dressée face à la caméra (couche Glow). K : force 0 à 1. */
+	BESTSLAYER_API void OpenCore(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBSAaaView& View, const FVector& Core, float TimeS, float K);
+
+	// --- Lame du héros ---
+	/** Coup d'épée : lame de lumière à tête nette et queue déchirée, au rayon exact qui touche. Side +1 / -1 : sens du coup. */
+	BESTSLAYER_API void SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, const FLinearColor& Color);
+
 	// --- Ennemis ---
 	/** Choc d'un ennemi projeté contre le décor (feedback.json > wall_slam). Normal sort du mur ; SpeedMS = vitesse du recul. */
 	BESTSLAYER_API void WallSlam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Slam, const FVector& Point, const FVector& Normal, float FloorZ, float SpeedMS);

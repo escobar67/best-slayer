@@ -7,8 +7,10 @@
 #include "Bosses/BSContremaitre.h"
 #include "Bosses/BSCrapaud.h"
 #include "Bosses/BSRecycleur.h"
+#include "Bosses/BSRecycleurProps.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "ProceduralMeshComponent.h"
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSVfxWorld.h"
@@ -243,6 +245,60 @@ void ABSAaaWorld::StepForeman(float Dt)
 }
 
 // --- Grand Recycleur ------------------------------------------------------------------------------------------------
+
+void ABSAaaWorld::ScrapBreak(const AActor* Scrap, UMeshComponent* Shown, float SizeCm)
+{
+	ABSAaaWorld* W = Find(Scrap);
+	if (!W || !W->Vfx.IsValid())
+	{
+		return;
+	}
+	const FVector At = Shown ? Shown->Bounds.Origin : Scrap->GetActorLocation();
+	W->Vfx->Play(At, 0.9f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::ScrapBreak(Sim, Cfg, At, SizeCm); });
+	W->Sound(TEXT("rec_etincelles"), At);
+	if (Shown)
+	{
+		Shown->SetVisibility(false, true);
+	}
+}
+
+FVector ABSAaaWorld::RecyclerCore() const
+{
+	const ABSGrandRecycleur* Boss = Recycler.Get();
+	return Boss ? Boss->GetActorLocation() + Boss->GetActorForwardVector() * (Boss->GetSimpleCollisionRadius() * 0.9) + FVector(0, 0, Boss->GetSimpleCollisionHalfHeight() * 0.2) : FVector::ZeroVector;
+}
+
+void ABSAaaWorld::StepRecyclerHeart(float Dt)
+{
+	PulledScrap.Reset();
+	const ABSGrandRecycleur* Boss = Recycler.Get();
+	const bool bAlive = Boss && !Boss->IsDead();
+	const bool bOpen = bAlive && Boss->IsExposed();
+	OpenK = FMath::FInterpConstantTo(OpenK, bOpen ? 1.f : 0.f, Dt, 4.f);
+	if (!bAlive)
+	{
+		return;
+	}
+	for (TActorIterator<ABSRecycleurCube> It(GetWorld()); It; ++It)
+	{
+		if (It->IsPulled()) { PulledScrap.Add(*It); }
+	}
+	const bool bMelt = Boss->GetCurrentAttack() == TEXT("meltdown") && (Boss->GetBossState() == EBSBossState::Windup || Boss->GetBossState() == EBSBossState::Active);
+	MeltIn -= Dt;
+	if ((!bMelt && !bOpen) || MeltIn > 0.f)
+	{
+		return;
+	}
+	MeltIn = 0.07f;
+	const FVector Core = RecyclerCore();
+	const FVector Facing = Boss->GetActorForwardVector();
+	const float Wide = Boss->GetSimpleCollisionRadius();
+	Vfx->Sustain(static_cast<float>(Boss->GetActorLocation().Z) - Boss->GetSimpleCollisionHalfHeight(), [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
+	{
+		if (bMelt) { BSAaaRecipes::MeltHeat(Sim, Cfg, Core, Facing, Wide); }
+		else { BSAaaRecipes::VentSteam(Sim, Cfg, Core, Facing, Wide); }
+	});
+}
 
 void ABSAaaWorld::StepRecycler(float Dt)
 {

@@ -219,7 +219,7 @@ void BSAaaRecipes::HopLand(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVecto
 	for (int32 I = 0; I < 10; ++I)
 	{
 		const FVector D = BSVfxMath::Yaw(FVector(1, 0, 0), 36.f * static_cast<float>(I) + 25.f * BSVfxMath::Hash(I, 5));
-		Sim.Burst(Cfg.Bursts.Smoke, Some(2, 1.6f, 2.f, 1.3f), Feet + D * BodyCm + Up * 15.0, (D + Up * 0.25).GetSafeNormal(), Cfg.Soot);
+		Sim.Burst(Cfg.Bursts.Smoke, Some(2, 1.6f, 2.f, 1.3f), Feet + D * BodyCm + Up * 15.0, (D + Up * 0.25).GetSafeNormal(), BSVfxMath::Mix(Cfg.Stone, FLinearColor(0.2f, 0.2f, 0.2f), 0.5f));
 		if (I % 2 == 0)
 		{
 			Sim.Burst(Cfg.Bursts.Rock, Some(3, 1.f, 1.3f), Feet + D * BodyCm + Up * 8.0, (D * 0.6 + Up).GetSafeNormal(), Cfg.Stone);
@@ -296,6 +296,132 @@ void BSAaaRecipes::Weight(FBSVfxMesh& Solid, const FVector& At, float SizeCm, fl
 		const FVector D = I < 4 ? BSVfxMath::Yaw(X, 45.f + 90.f * static_cast<float>(I)) : Up * (I == 4 ? 1.0 : -1.0);
 		Bar(Solid, At + D * (SizeCm * 0.4f), At + D * (SizeCm * 0.98f), SizeCm * 0.16f, 0.08f, Steel, Hot);
 	}
+}
+
+void BSAaaRecipes::ScrapBreak(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float SizeCm)
+{
+	using namespace BSAaaExtraDetail;
+	const float K = FMath::Clamp(SizeCm / 150.f, 0.6f, 1.6f);
+	Sim.Burst(Cfg.Bursts.Scrap, Some(FMath::RoundToInt(16.f * K), 1.1f, 2.f * K, 1.3f, SizeCm * 0.35f), At, Up, Cfg.Metal);
+	Sim.Burst(Cfg.Bursts.Debris, Some(FMath::RoundToInt(18.f * K), 1.2f, 1.1f, 1.f, SizeCm * 0.4f), At, Up, FLinearColor(0.11f, 0.055f, 0.03f));
+	Sim.Burst(Cfg.Bursts.Sparks, Some(FMath::RoundToInt(20.f * K), 1.f, 1.f, 0.8f), At, Up, FLinearColor(1.f, 0.66f, 0.32f));
+	Sim.Burst(Cfg.Bursts.Smoke, Some(5, 1.2f, 1.1f * K, 1.f, SizeCm * 0.3f), At, Up, Cfg.Stone);
+}
+
+void BSAaaRecipes::MagnetLines(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& Core, const FVector& Cube, float TimeS, float EnergyRef)
+{
+	// Fer froid, pas bleu foudre : des filets fins qui filent vers le noyau en suivant le champ
+	const FLinearColor Cold(0.62f, 0.70f, 0.78f);
+	const FVector2D Sharp(0.0, -1.0);
+	const FVector Way = Core - Cube;
+	const FVector D = Way.GetSafeNormal();
+	FVector U, V;
+	BSVfxMath::Basis(D, U, V);
+	const float Len = static_cast<float>(Way.Size());
+	constexpr int32 Lines = 5, Steps = 14;
+	for (int32 L = 0; L < Lines; ++L)
+	{
+		const float A = 2.f * PI * (static_cast<float>(L) + 0.4f * BSVfxMath::Hash(L, 3)) / Lines;
+		const FVector Out = U * FMath::Cos(A) + V * FMath::Sin(A);
+		const float Belly = FMath::Min(Len * 0.08f, 60.f) * FMath::Lerp(0.2f, 1.f, BSVfxMath::Hash(L, 4));
+		const auto At = [&](float T) { return Cube + Way * T + Out * (Belly * 4.f * T * (1.f - T)); };
+		const float Run = BSVfxMath::Wrap(TimeS * 1.7f + BSVfxMath::Hash(L, 5), 1.f);
+		for (int32 I = 0; I < Steps; ++I)
+		{
+			const float T0 = static_cast<float>(I) / Steps, T1 = static_cast<float>(I + 1) / Steps;
+			const auto Lit = [&](float T)
+			{
+				const float Back = BSVfxMath::Wrap(Run - T, 1.f);
+				return BSVfxMath::WithAlpha(Cold, FMath::Clamp((0.05f + 1.5f * FMath::Exp(-Back * 9.f)) / EnergyRef, 0.f, 1.f));
+			};
+			const FVector P0 = At(T0), P1 = At(T1);
+			const FVector Side = FVector::CrossProduct((P1 - P0).GetSafeNormal(), View.Fwd).GetSafeNormal() * 2.2;
+			Glow.Quad(P0 - Side, P0 + Side, P1 + Side, P1 - Side, Lit(T0), Lit(T0), Lit(T1), Lit(T1), Sharp, Sharp, Sharp, Sharp);
+		}
+	}
+}
+
+void BSAaaRecipes::MeltHeat(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Core, const FVector& Facing, float BodyCm)
+{
+	using namespace BSAaaExtraDetail;
+	Sim.Burst(Cfg.Bursts.Embers, Some(5, 1.4f, 1.2f, 1.1f, BodyCm * 0.4f), Core, (Up + Facing * 0.4).GetSafeNormal(), Cfg.Fire.Color);
+	Sim.Burst(Cfg.Bursts.Smoke, Some(1, 1.2f, 1.6f, 1.2f, BodyCm * 0.3f), Core + Up * 60.0, Up, FLinearColor(0.045f, 0.04f, 0.038f));
+}
+
+void BSAaaRecipes::VentSteam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Core, const FVector& Facing, float BodyCm)
+{
+	using namespace BSAaaExtraDetail;
+	const FVector Side(-Facing.Y, Facing.X, 0.0);
+	for (int32 S = -1; S <= 1; S += 2)
+	{
+		// Vapeur sous pression : étroite et vive au sortir de la grille, elle s'ouvre en montant
+		const FVector D = (Side * static_cast<float>(S) + Up * 0.55).GetSafeNormal();
+		Sim.Burst(Cfg.Bursts.Smoke, Some(2, 2.6f, 0.75f, 0.9f), Core + D * (BodyCm * 0.55f), D, FLinearColor(0.42f, 0.43f, 0.44f));
+	}
+	Sim.Burst(Cfg.Bursts.Embers, Some(2, 0.7f, 0.9f), Core + Facing * (BodyCm * 0.6f), (Facing + Up).GetSafeNormal(), Cfg.Fire.Color);
+}
+
+void BSAaaRecipes::OpenCore(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBSAaaView& View, const FVector& Core, float TimeS, float K)
+{
+	if (K <= 0.01f)
+	{
+		return;
+	}
+	const FVector2D Sharp(0.0, -1.0);
+	const float Beat = (0.7f + 0.3f * FMath::Sin(TimeS * 8.f)) * K;
+	const FVector C = Core - View.Fwd * 30.0;
+	// Volets ouverts sur le four : des fentes de fonte superposées, inégales, qui vacillent chacune à son rythme
+	constexpr int32 Slots = 6;
+	for (int32 I = 0; I < Slots; ++I)
+	{
+		const float T = (static_cast<float>(I) + 0.5f) / Slots * 2.f - 1.f;
+		const float Half = 62.f * FMath::Sqrt(FMath::Max(1.f - T * T, 0.1f)) * FMath::Lerp(0.75f, 1.05f, BSVfxMath::Hash(I, 61));
+		const float Heat = Beat * (0.7f + 0.3f * FMath::Sin(TimeS * (9.f + 5.f * BSVfxMath::Hash(I, 63)) + 6.f * BSVfxMath::Hash(I, 64)));
+		const FVector Mid = C + View.Up * (T * 58.0);
+		const FVector Tip = View.Right * Half, High = View.Up * 5.5;
+		const FLinearColor Hot = BSVfxMath::WithAlpha(BSVfxMath::Mix(Cfg.Fire.Color, Cfg.Fire.Hot, 0.6f), 0.75f * Heat), Rim = BSVfxMath::WithAlpha(Cfg.Fire.Color, 0.25f * Heat);
+		for (int32 S = -1; S <= 1; S += 2)
+		{
+			const FVector End = Mid + Tip * static_cast<double>(S);
+			Glow.Tri(Mid + High, End, Mid, Rim, Rim, Hot, Sharp, Sharp, Sharp);
+			Glow.Tri(Mid - High, Mid, End, Rim, Hot, Rim, Sharp, Sharp, Sharp);
+		}
+	}
+}
+
+void BSAaaRecipes::SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, const FLinearColor& Color)
+{
+	using namespace BSAaaExtraDetail;
+	const FLinearColor White(1.f, 1.f, 1.f), Black(0.f, 0.f, 0.f);
+	FBSVfxBlade B;
+	B.Center = Chest;
+	B.Dir = Dir;
+	B.HalfDeg = HalfDeg;
+	B.TiltDeg = TiltDeg;
+	B.Side = Side;
+	B.Ramp.Core = BSVfxMath::Mix(Color, White, 0.75f);
+	B.Ramp.Body = Color;
+	B.Ramp.Deep = BSVfxMath::Mix(Color, Black, 0.6f);
+	B.Sweep = 0.38f;
+	// Le tranchant d'abord ; puis des filets de plus en plus maigres et tardifs : la queue se déchire au lieu de pâlir d'un bloc
+	constexpr int32 Strands = 4;
+	for (int32 I = 0; I < Strands; ++I)
+	{
+		const float K = static_cast<float>(I) / static_cast<float>(Strands - 1);
+		B.R0 = B.R1 = ReachCm * (1.f - 0.27f * K);
+		B.WidthCm = FMath::Lerp(bFinisher ? 44.f : 30.f, 7.f, FMath::Sqrt(K));
+		B.ThickCm = FMath::Lerp(9.f, 3.f, K);
+		B.Life = (bFinisher ? 0.34f : 0.25f) + 0.05f * K;
+		B.DelayS = 0.016f * static_cast<float>(I);
+		B.Energy = FMath::Lerp(bFinisher ? 3.2f : 2.6f, 0.9f, K);
+		B.HalfDeg = HalfDeg * (1.f - 0.18f * K);
+		B.Seed = I + 1;
+		Sim.Add(B);
+	}
+	const FVector Exit = BSVfxMath::Yaw(Dir, HalfDeg * 0.8f * Side);
+	FBSVfxEmit Bits = Some(bFinisher ? 9 : 4, 0.6f, 0.7f, 0.7f);
+	Bits.DelayS = (bFinisher ? 0.34f : 0.25f) * B.Sweep * 0.9f; // à l'arrivée du tranchant, pas avant
+	Sim.Burst(Cfg.Bursts.Sparks, Bits, Chest + Exit * (ReachCm * 0.92f), BSVfxMath::Yaw(Exit, 80.f * Side), BSVfxMath::Mix(Color, White, 0.3f));
 }
 
 void BSAaaRecipes::WallSlam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Slam, const FVector& Point, const FVector& Normal, float FloorZ, float SpeedMS)

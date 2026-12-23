@@ -148,7 +148,8 @@ void ABSMatchFx::ShowHit(const FBSMatchHit& Hit)
 	const FLinearColor Color = bPhysical ? ABSAaaWorld::HeroTint(this, MatchDamageColor(Hit.DamageType)) : MatchDamageColor(Hit.DamageType);
 	Sim.bFlares = !ABSAaaWorld::ReplacesFlares(this);
 	Sim.AddImpact(Config, Tier, bHeavy && !Hit.bArea, At, Hit.Direction, Color);
-	Flash(At + ToHero * 15.f, Tier.LightEnergy, Color);
+	// Écran chargé : la lumière d'un petit coup baisse la première, jamais celle d'un gros coup
+	Flash(At + ToHero * 15.f, Tier.LightEnergy * ABSVfxWorld::Count(this, bHeavy ? 2 : 4, 0.2f), Color);
 	FVector Label = At;
 	Label.Z = FMath::Min(Center.Z + Half + 15.0, At.Z + 110.0);
 	Numbers.Add(static_cast<int32>(Target->GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()),
