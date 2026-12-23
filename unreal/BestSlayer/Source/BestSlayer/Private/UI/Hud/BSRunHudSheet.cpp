@@ -155,7 +155,7 @@ namespace BSRunHudSheetDetail
 	float RowHeight(const FBSRunHudStatRow& R, int32 Detail)
 	{
 		if (!R.bChanged || R.Parts.Num() == 0) { return R.Note.IsEmpty() ? 31.f : 52.f; }
-		return 31.f + (R.Note.IsEmpty() ? 0.f : 21.f) + (Detail >= 1 ? 11.f : 0.f) + (Detail >= 2 ? 26.f : 0.f);
+		return 31.f + (R.Note.IsEmpty() ? 0.f : 21.f) + (Detail >= 1 && R.Parts.Num() > 1 ? 11.f : 0.f) + (Detail >= 2 ? 26.f : 0.f);
 	}
 
 	void StatRow(IBSMenuCanvas& C, const FBSRunHudStatRow& R, float X, float Y, float W, int32 Detail)
@@ -177,8 +177,12 @@ namespace BSRunHudSheetDetail
 		// Chaque segment vaut sa part du bonus ; un malus est creux
 		float Px = X;
 		const float Room = W - 3.f * static_cast<float>(R.Parts.Num() - 1);
+		// Une seule source : son nom suffit, une barre pleine n'apprendrait rien
+		const bool bBar = R.Parts.Num() > 1;
+		if (!bBar) { At -= 11.f; }
 		for (const FBSRunHudStatPart& P : R.Parts)
 		{
+			if (!bBar) { break; }
 			const float Pw = FMath::Max(Room * P.Weight / FMath::Max(Sum, 0.0001f), 3.f);
 			const FBSMenuRect Seg{Px, At, FMath::Min(Pw, X + W - Px), 5.f};
 			if (P.bGood) { C.Box(Seg, PartColor(P)); }
@@ -204,7 +208,7 @@ namespace BSRunHudSheetDetail
 					const TArray<FString> Words = C.Wrap(P.Name, S, 1.f);
 					const FString Brief = (Words.Num() > 0 ? Words[0] : P.Name) + FString(TEXT(" ")) + P.Text;
 					// Plus la place du nom : la valeur, elle, reste
-					C.Text(Tx, At + 24.f, Tx + C.TextWidth(Brief, S) <= X + W ? Brief : P.Text, S);
+					C.Text(Tx, At + 24.f, Tx + C.TextWidth(Brief, S) <= X + W ? Brief : P.Name.Mid(0, 4) + FString(TEXT(". ")) + P.Text, S);
 				}
 				else { C.Text(Tx, At + 24.f, Rest, BSMenuDraw::Body(18.f, BSMenuTint::Dim)); }
 				break;

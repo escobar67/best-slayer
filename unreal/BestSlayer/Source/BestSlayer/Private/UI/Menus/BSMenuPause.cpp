@@ -180,7 +180,7 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 	const float K = Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(Time, 0.f, 0.18f);
 	// Le jeu reste visible : voile plus dense sous les textes, plus léger entre les deux colonnes
 	C.Gradient({0.f, 0.f, W, IBSMenuCanvas::Height}, true,
-		{{0.f, InkGround.WithA(0.93f * K)}, {0.26f, InkGround.WithA(0.84f * K)}, {0.37f, InkGround.WithA(0.62f * K)}, {1.f, InkGround.WithA(0.7f * K)}});
+		{{0.f, InkGround.WithA(0.93f * K)}, {0.26f, InkGround.WithA(0.84f * K)}, {0.34f, InkGround.WithA(0.66f * K)}, {0.42f, InkGround.WithA(0.86f * K)}, {1.f, InkGround.WithA(0.86f * K)}});
 	const FBSMenuHero* H = Catalog.Hero(Run.Hero);
 	{
 		const FBSMenuLayer Layer(C, K, -18.f * (1.f - K));
@@ -196,8 +196,8 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 		BSMenuDraw::Rule(C, Left, 208.f, MenuW, Steel.WithA(0.45f));
 		if (const FBSMenuItem* Combos = bCombos ? Page.Find(TEXT("combos")) : nullptr)
 		{
-			// Fiche des combos ouverte : un voile clair marque son entrée, la barre d'accent reste au focus
-			C.Box(Combos->Rect, SteelLight.WithA(0.08f));
+			// Fiche des combos ouverte : un filet sous son entrée, le surlignage reste au focus
+			C.Box({Combos->Rect.X + 24.f, Combos->Rect.Bottom() - 6.f, C.TextWidth(Combos->Label, BSMenuDraw::Title(34.f)), 1.f}, SteelLight);
 		}
 		DrawItems(C);
 		PaintRun(C);
@@ -305,7 +305,7 @@ void FBSMenuPause::PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, f
 	{
 		(P.bAugment ? Augments : Objects).Add(&P);
 	}
-	BSMenuDraw::Section(C, X, 394.f, W, T(TEXT("pause.sheet.items")));
+	BSMenuDraw::Section(C, X, 394.f, W, Objects.Num() > 0 ? T(TEXT("pause.sheet.items")) + FString(TEXT(" · ")) + FString::FromInt(Objects.Num()) : T(TEXT("pause.sheet.items")));
 	if (Objects.Num() == 0)
 	{
 		C.Text(X, 440.f, T(TEXT("pause.sheet.no_items")), BSMenuDraw::Body(20.f, Dim));
@@ -333,7 +333,7 @@ void FBSMenuPause::PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, f
 		C.Box({Icon.X, Icon.Bottom() - 3.f, Icon.W, 3.f}, Tint);
 		const float TX = Icon.Right() + 14.f;
 		const FString Title = P.Count > 1 ? P.Name + FString(TEXT(" ×")) + FString::FromInt(P.Count) : P.Name;
-		C.TextFit(TX, R.Y + 23.f, R.Right() - 10.f - TX, Title, BSMenuDraw::Strong(21.f), 18.f);
+		C.TextFit(TX, R.Y + 23.f, R.Right() - 10.f - TX, Title, BSMenuDraw::Strong(21.f, Tint), 18.f);
 		C.Paragraph(TX, R.Y + 48.f, R.Right() - 10.f - TX, P.Description, BSMenuDraw::Body(18.f, Soft), 23.f, bNarrow ? 2 : 1);
 	}
 	if (Objects.Num() > ObjRows * 2)

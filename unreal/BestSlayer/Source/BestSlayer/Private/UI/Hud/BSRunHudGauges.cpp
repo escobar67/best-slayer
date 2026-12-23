@@ -94,8 +94,10 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 		if (bAgain && !L.bPhotosensitive) { C.Glow(R, 20.f, BSMenuTint::SteelLight.WithA(0.45f)); }
 		if (C.ImageSize(TEXT("v3/slot.png")).X > 0.f) { C.Image(TEXT("v3/slot.png"), R, {0.f, 0.f, 1.f, 1.f}, GaugeWhite); }
 		else { C.Box(R, Ink.WithA(0.82f)); }
+		// Un chiffre par-dessus : l'icône s'efface, on ne lit jamais les deux à la fois
+		const float Shade01 = bReady && !bAgain ? 1.f : 0.36f;
 		const bool bIcon = C.ImageSize(S.Icon).X > 0.f;
-		if (bIcon) { C.Image(S.Icon, R.Grow(-Px * 0.16f), {0.f, 0.f, 1.f, 1.f}, bReady ? GaugeWhite : FBSMenuColor{0.7f, 0.72f, 0.76f, 1.f}); }
+		if (bIcon) { C.Image(S.Icon, R.Grow(-Px * 0.16f), {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{Shade01, Shade01, Shade01, 1.f}); }
 		if (!bReady)
 		{
 			const float Veil = Px * (1.f - FMath::Clamp(S.Ready, 0.f, 1.f));
@@ -115,12 +117,12 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 		}
 		// Au centre : secondes, charge de l'ultime ou temps du second appui
 		FString Inside;
-		if (bAgain) { Inside = BSRunHudFormat::Decimal(static_cast<double>(FMath::Max(S.AgainS, 0.f)), 1); }
+		if (bAgain) { Inside = BSRunHudFormat::Decimal(static_cast<double>(FMath::Max(S.AgainS, 0.f)), 1) + FString(TEXT(" s")); }
 		else if (!bReady && S.bGauge) { Inside = FString::FromInt(FMath::FloorToInt(S.Ready * 100.f)) + FString(TEXT(" %")); }
-		else if (!bReady && S.Seconds > 0.f) { Inside = FString::FromInt(FMath::CeilToInt(S.Seconds)); }
+		else if (!bReady && S.Seconds > 0.f) { Inside = FString::FromInt(FMath::CeilToInt(S.Seconds)) + FString(TEXT(" s")); }
 		if (!Inside.IsEmpty())
 		{
-			FBSMenuTextStyle Num = BSMenuDraw::Number(S.bGauge ? 22.f : 28.f, GaugeWhite).Aligned(EBSMenuAlign::Center);
+			FBSMenuTextStyle Num = BSMenuDraw::Number(S.bGauge || bAgain ? 22.f : 26.f, GaugeWhite).Aligned(EBSMenuAlign::Center);
 			Num.Shadow = 3.f;
 			C.Text(Mid, Y + Px * 0.5f + Num.Px * 0.34f, Inside, Num);
 		}

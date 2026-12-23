@@ -38,6 +38,26 @@ namespace BSRunHudBoardDetail
 		C.Box({R.X, R.Bottom() - 3.f, R.W, 3.f}, Tint);
 	}
 
+	/** Un effet entier qui tient sur une ligne : la phrase, sinon son premier gain chiffré ; vide si rien ne tient. */
+	FString Brief(const IBSMenuCanvas& C, const FString& Text, const FBSMenuTextStyle& Style, float W)
+	{
+		if (C.TextWidth(Text, Style) <= W) { return Text; }
+		const TCHAR* P = *Text;
+		int32 From = 0;
+		for (int32 I = 0; I <= Text.Len(); ++I)
+		{
+			const bool bEnd = I == Text.Len();
+			const bool bStop = !bEnd && P[I] == '.' && (I + 1 == Text.Len() || P[I + 1] == ' ');
+			const bool bComma = !bEnd && P[I] == ',' && P[I + 1] == ' ' && P[From] == '+';
+			if (!bEnd && !bStop && !bComma) { continue; }
+			const FString Part = Text.Mid(From, I - From);
+			if (!Part.IsEmpty() && C.TextWidth(Part, Style) <= W) { return Part; }
+			From = I + 2;
+			if (From >= Text.Len()) { break; }
+		}
+		return FString();
+	}
+
 	/** 1 au début, 0 après S secondes, en douceur. */
 	float Fall(float Age, float S)
 	{
@@ -310,13 +330,13 @@ void FBSRunHudBoard::PaintFeed(IBSMenuCanvas& C) const
 		C.Text(Tuning.Left, Bottom - 4.f, Line, BSMenuDraw::Strong(20.f, BSMenuTint::Steel));
 		Bottom -= 44.f;
 	}
-	// Jamais jusqu'au héros : un quart de l'écran, l'effet sur deux lignes au besoin
+	// Jamais jusqu'au héros : un quart de l'écran, un seul effet court ; la fiche dit tout
 	const float TextW = FMath::Clamp(C.Width() * 0.25f - 68.f, 260.f, 430.f);
 	for (int32 I = 0; I < Feed.Num(); ++I)
 	{
 		const FFeed& F = Feed[I];
-		const TArray<FString> Effect = C.Wrap(F.Item.Description, BSMenuDraw::Body(18.f), TextW);
-		const float RowH = Effect.Num() > 1 ? FeedRow + 22.f : FeedRow;
+		const FString Effect = Brief(C, F.Item.Description, BSMenuDraw::Body(18.f), TextW);
+		const float RowH = FeedRow;
 		const float In = BSMenuDraw::Ease(F.Age, 0.f, 0.22f);
 		const FBSMenuLayer L(C, InOut(F.Age, 0.12f, Tuning.FeedLifeS, Tuning.FeedFadeS), View.bReduceMotion ? 0.f : -36.f * (1.f - In));
 		const float Y = Bottom - RowH;
@@ -328,8 +348,8 @@ void FBSRunHudBoard::PaintFeed(IBSMenuCanvas& C) const
 		const float X = Tuning.Left + 68.f;
 		FString Name = F.Item.Name;
 		if (F.Item.Count > 1) { Name = Name + FString(TEXT("  ×")) + FString::FromInt(F.Item.Count); }
-		C.TextFit(X, Y + 23.f, TextW, Name, BSMenuDraw::Strong(20.f, Tint));
-		(void)C.Paragraph(X, Y + 47.f, TextW, F.Item.Description, BSMenuDraw::Body(18.f, BSMenuTint::Ink.WithA(0.9f)), 22.f, 2);
+		C.TextFit(X, Y + (Effect.IsEmpty() ? 35.f : 23.f), TextW, Name, BSMenuDraw::Strong(20.f, Tint));
+		if (!Effect.IsEmpty()) { C.Text(X, Y + 47.f, Effect, BSMenuDraw::Body(18.f, BSMenuTint::Ink.WithA(0.9f))); }
 	}
 }
 
@@ -359,6 +379,7 @@ void FBSRunHudBoard::PaintAllies(IBSMenuCanvas& C) const
 		if (bUp)
 		{
 			C.Box(Bar.Grow(1.5f), Ink.WithA(0.85f));
+			C.Frame(Bar.Grow(2.f), 1.f, BoardWhite.WithA(0.22f));
 			// Vie basse d'un ami : la barre passe au rouge, sans autre signal qui détournerait du combat
 			C.Box({Bar.X, Bar.Y, Bar.W * FMath::Clamp(A.Health, 0.f, 1.f), Bar.H}, A.Health < 0.3f ? BSMenuTint::Red : BSMenuTint::Ink);
 			if (A.Offers > 0)

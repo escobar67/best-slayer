@@ -259,7 +259,7 @@ void FBSMenuOptionsScreen::Rebuild()
 	Reset.Label = TEXT("Valeurs par défaut");
 	Reset.Tag = FString();
 	Reset.Rect = {X, F.Bottom() - 88.f, 300.f, 56.f};
-	Out.Add(Reset);
+	if (Tab != 3) { Out.Add(Reset); } // la page des commandes ne règle rien
 	Page.Set(Out, FString(TEXT("tab:")) + FString::FromInt(Tab));
 }
 

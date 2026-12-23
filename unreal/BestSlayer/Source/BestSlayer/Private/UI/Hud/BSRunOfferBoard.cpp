@@ -125,7 +125,7 @@ namespace BSRunOfferBoardDetail
 		const FBSMenuColor Tone = P.bSame ? BSMenuTint::Dim : (P.bBetter ? Better : Worse);
 		const FBSMenuTextStyle Name = BSMenuDraw::Body(18.f, BSMenuTint::Soft);
 		const FBSMenuTextStyle Old = BSMenuDraw::Body(18.f, BSMenuTint::Dim);
-		const FBSMenuTextStyle New = BSMenuDraw::Number(20.f, Tone);
+		const FBSMenuTextStyle New = BSMenuDraw::Number(27.f, Tone);
 		const FString After = P.bSame ? P.After + FString(TEXT("  (plafond)")) : P.After;
 		const FString Before = P.bSame ? FString() : P.Before + FString(TEXT("  →  "));
 		const float Wa = C.TextWidth(After, New);
@@ -133,12 +133,12 @@ namespace BSRunOfferBoardDetail
 		const bool bTwo = C.TextWidth(P.Label, Name) + 14.f + Wa + Wb > W;
 		if (bDraw)
 		{
-			const float Base = Top + (bTwo ? 41.f : 19.f);
-			C.TextFit(X, Top + 19.f, bTwo ? W : W - Wa - Wb - 8.f, P.Label, Name);
+			const float Base = Top + (bTwo ? 49.f : 23.f);
+			C.TextFit(X, Top + (bTwo ? 19.f : 22.f), bTwo ? W : W - Wa - Wb - 8.f, P.Label, Name);
 			C.Text(X + W, Base, After, New.Aligned(EBSMenuAlign::Right));
 			if (Wb > 0.f) { C.Text(X + W - Wa, Base, Before, Old.Aligned(EBSMenuAlign::Right)); }
 		}
-		return bTwo ? 50.f : 27.f;
+		return bTwo ? 58.f : 33.f;
 	}
 
 	/** Dessine une carte ; renvoie vrai si tout n'a pas tenu dessus. */
@@ -179,9 +179,7 @@ namespace BSRunOfferBoardDetail
 		const FBSMenuColor Rarity = BSMenuRarity::Color(BSRunOfferBoard::RarityId(Item.Rarity));
 		const FBSMenuColor Metal = FrameOf(Item.Rarity);
 		const bool bUnique = Item.Rarity == EBSRarity::Unique;
-		const float Breath = V.bReduceMotion ? 1.f : 0.85f + 0.15f * FMath::Sin(V.Clock * 3.f);
 		C.Glow(Shell, 30.f, FBSMenuColor{0.f, 0.f, 0.f, 0.55f});
-		if (Aim > 0.01f) { C.Glow(Shell, 26.f, Rarity.WithA(0.2f * Aim * Breath)); }
 		if (bChosen && !V.bPhotosensitive) { C.Glow(Shell, 46.f, Rarity.WithA(0.7f * (1.f - V.Exit))); }
 		C.Box(Shell, Ink.WithA(0.96f));
 		Art(C, {Shell.X + 2.f, Shell.Y + 2.f, Shell.W - 4.f, ArtH + Grow}, More.Emblem, Rarity, 0.4f + 0.6f * Aim);
@@ -227,11 +225,11 @@ namespace BSRunOfferBoardDetail
 		// Bas de la carte, du plus fixe au plus haut : exemplaires, transformation, avant et après
 		const float X = R.X + 20.f;
 		const float W = R.W - 40.f;
-		float Floor = R.Bottom() - 17.f;
+		float Floor = R.Bottom() - 26.f;
+		// Exemplaires déjà pris : dans le coin de l'image, hors du texte à lire
 		const FString Owned = Item.Owned <= 0 ? FString(TEXT("Nouveau"))
 			: FString(TEXT("×")) + FString::FromInt(Item.Owned) + FString(TEXT("  →  ×")) + FString::FromInt(Item.Owned + 1);
-		C.Text(Cx, Floor, Owned, BSMenuDraw::Strong(18.f, Item.Owned <= 0 ? BSMenuTint::Steel : BSMenuTint::Ink).Aligned(EBSMenuAlign::Center));
-		Floor -= 34.f;
+		C.Text(R.Right() - 16.f, R.Y + 36.f, Owned, BSMenuDraw::Strong(18.f, Item.Owned <= 0 ? BSMenuTint::Steel : BSMenuTint::Ink).Aligned(EBSMenuAlign::Right));
 		if (!More.Progress.IsEmpty())
 		{
 			const FBSMenuRect Line{R.X + 12.f, Floor - 23.f, R.W - 24.f, 32.f};
@@ -242,7 +240,7 @@ namespace BSRunOfferBoardDetail
 			C.TextFit(Cx - Pw * 0.5f, Floor - 1.f, Line.W - 20.f, More.Progress, S);
 			Floor -= 36.f;
 		}
-		const FBSMenuTextStyle Effect = BSMenuDraw::Body(20.f, BSMenuTint::Ink).Aligned(EBSMenuAlign::Center);
+		const FBSMenuTextStyle Effect = BSMenuDraw::Body(20.f, More.Previews.Num() > 0 ? BSMenuTint::Soft : BSMenuTint::Ink).Aligned(EBSMenuAlign::Center);
 		constexpr float Leading = 26.f;
 		// Un effet au moins reste lisible : les valeurs laissent la place d'un texte de trois lignes
 		int32 Kept = 0;
@@ -263,11 +261,12 @@ namespace BSRunOfferBoardDetail
 		if (bReduced) { Tall += NoteH; }
 		if (Kept > 0)
 		{
-			float Py = Floor - Tall;
+			// Le gain réel d'abord, en grand ; le texte de l'objet le suit
+			float Py = Y + 16.f;
 			C.Gradient({R.X + 2.f, Py - 8.f, R.W - 4.f, Tall + 14.f}, false, {{0.f, OfferWhite.WithA(0.045f)}, {1.f, OfferWhite.WithA(0.015f)}});
 			for (int32 I = 0; I < Kept; ++I) { Py += PreviewLine(C, X, Py, W, More.Previews[I], true); }
 			if (bReduced) { C.Text(X + W, Py + 18.f, FString(TEXT("Rendements décroissants")), BSMenuDraw::Body(18.f, BSMenuTint::Dim).Aligned(EBSMenuAlign::Right)); }
-			Floor -= Tall + 14.f;
+			Y += Tall + 20.f;
 		}
 		bool bCut = false;
 		float Used = Y + 28.f;
@@ -315,9 +314,9 @@ namespace BSRunOfferBoardDetail
 		const float Shake = bDenied && !V.bReduceMotion ? FMath::Sin(V.RerollDeniedAge * 60.f) * 5.f * FMath::Max(1.f - V.RerollDeniedAge / 0.3f, 0.f) : 0.f;
 		const FBSMenuLayer L(C, V.Rerolls > 0 || bDenied ? 1.f : 0.55f, Shake);
 		const FBSMenuColor Tone = (V.bRerollHover && bCan ? BSMenuTint::SteelLight : BSMenuTint::Steel);
-		C.Box(R, Ink.WithA(0.86f));
+		if (V.Rerolls > 0) { C.Box(R, Ink.WithA(0.86f)); }
 		if (V.bRerollHover && bCan) { C.Box(R, BSMenuTint::Steel.WithA(0.14f)); }
-		C.Frame(R, 1.f, Tone.WithA(bCan || bDenied ? 0.75f : 0.35f));
+		if (V.Rerolls > 0) { C.Frame(R, 1.f, Tone.WithA(bCan ? 0.75f : 0.35f)); }
 		// Plus de relance : plus de touche non plus
 		const FString Key = V.Rerolls <= 0 ? FString() : (V.bPad ? FString(TEXT("Y")) : FString(TEXT("R")));
 		const FString Words = V.Rerolls <= 0 ? FString(TEXT("Plus de relance")) : FString(TEXT("Changer les cartes"));
@@ -407,17 +406,31 @@ void BSRunOfferBoard::Paint(IBSMenuCanvas& C, const FBSRunOfferView& V)
 	if (!V.bUnlocked)
 	{
 		constexpr float GaugeW = 220.f;
-		C.Box({Mid - GaugeW * 0.5f, CardTop + CardH + 18.f, GaugeW, 3.f}, BSMenuTint::Dim.WithA(0.3f));
-		C.Box({Mid - GaugeW * 0.5f, CardTop + CardH + 18.f, GaugeW * FMath::Clamp(V.LockShare, 0.f, 1.f), 3.f}, BSMenuTint::Steel);
+		C.Box({Mid - GaugeW * 0.5f, CardTop + CardH + 22.f, GaugeW, 3.f}, BSMenuTint::Dim.WithA(0.3f));
+		C.Box({Mid - GaugeW * 0.5f, CardTop + CardH + 22.f, GaugeW * FMath::Clamp(V.LockShare, 0.f, 1.f), 3.f}, BSMenuTint::Steel);
 	}
 	Reroll(C, V);
 	const bool bWarn = !V.bUnlocked && V.bPressedLocked;
 	FString Hint = V.Cards.Num() >= 3 ? FString(TEXT("Clic ou touches 1 / 2 / 3 pour choisir")) : (V.Cards.Num() == 2 ? FString(TEXT("Clic ou touches 1 / 2 pour choisir")) : FString(TEXT("Clic ou touche 1 pour choisir")));
 	if (bWarn) { Hint = TEXT("Arrête de cliquer pour choisir…"); }
-	else if (V.bPad) { Hint = TEXT("Gauche / droite puis A pour choisir"); }
 	float Y = RerollRect(Wide).Bottom() + 34.f;
 	// Pendant le verrou, la jauge parle seule : une consigne qu'on ne peut pas suivre tromperait
-	if (V.bUnlocked || bWarn) { C.Text(Mid, Y, Hint, BSMenuDraw::Strong(19.f, bWarn ? BSMenuTint::Ink : BSMenuTint::Soft).Aligned(EBSMenuAlign::Center)); }
+	if (V.bPad && !bWarn)
+	{
+		if (V.bUnlocked)
+		{
+			const FBSMenuTextStyle S = BSMenuDraw::Strong(19.f, BSMenuTint::Soft);
+			const FString Move = TEXT("Gauche / droite, puis");
+			const FString Take = TEXT("pour choisir");
+			const float KeyW = BSMenuDraw::KeyWidth(C, TEXT("A"));
+			float X = Mid - (C.TextWidth(Move, S) + KeyW + C.TextWidth(Take, S) + 20.f) * 0.5f;
+			C.Text(X, Y, Move, S);
+			X += C.TextWidth(Move, S) + 10.f;
+			BSMenuDraw::Key(C, X, Y, TEXT("A"));
+			C.Text(X + KeyW + 10.f, Y, Take, S);
+		}
+	}
+	else if (V.bUnlocked || bWarn) { C.Text(Mid, Y, Hint, BSMenuDraw::Strong(19.f, bWarn ? BSMenuTint::Ink : BSMenuTint::Soft).Aligned(EBSMenuAlign::Center)); }
 	if (V.Waiting > 0)
 	{
 		Y += 28.f;
