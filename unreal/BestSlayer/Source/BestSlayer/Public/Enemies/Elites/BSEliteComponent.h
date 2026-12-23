@@ -81,6 +81,9 @@ public:
 	/** Instable : éclat à At (cm) à la mort, quelle qu'en soit la cause. L'étiquette disparaît. */
 	void NotifyDeath(const FVector& At, float WaveDamageScale);
 
+	/** Montre ou cache l'étiquette (Fissureur sous terre). */
+	void SetLabelShown(bool bShown);
+
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:

@@ -1,0 +1,182 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Enemies/BSEnemyBase.h"
+#include "Enemies/BSEnemyBody.h"
+#include "Enemies/BSEnemyCues.h"
+#include "Enemies/BSEnemyFx.h"
+#include "Enemies/BSEnemySpecialBrains.h"
+#include "BSEnemySpecials.generated.h"
+
+class UPointLightComponent;
+
+/*
+ * Fissureur, Soigneur et Volant : les trois ennemis des étapes 2 à 4 (GDD IA ennemie, § Les types). Les décisions sont dans
+ * BSEnemySpecialBrains.h (logique pure, testée dans le cloud), les images dans BSEnemyFx.h ; ici, ce qui touche le monde.
+ */
+
+/**
+ * Fissureur (fissureur.gd) : s'enfonce sous terre (hors d'atteinte), file vers le héros en ouvrant des fissures devant lui,
+ * puis ressort vulnérable. Contre : l'interrompre quand il s'enfonce, sortir du couloir annoncé, le punir à la sortie.
+ */
+UCLASS(Blueprintable)
+class BESTSLAYER_API ABSFissureur : public ABSEnemyBase
+{
+	GENERATED_BODY()
+
+public:
+	ABSFissureur();
+
+	/** Sous terre : ni touchable, ni visible, ni ciblable. */
+	virtual bool IsInvulnerableNow() const override { return Phase == EBSEnemyPhase::Active; }
+	virtual float StepBodyLift(float Dt) override { return -Brain.T.DigDepth * Depth; }
+	/** Enfoncement du corps : 0 à la surface, 1 sous terre. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Fissureur") float GetDepth() const { return Depth; }
+	/** Fissures ouvertes ou annoncées. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Fissureur") int32 GetFissureCount() const { return Fissures.Num(); }
+
+protected:
+	virtual void SetupFromData(const FBSEnemyData& InData) override;
+	virtual FVector Think(float Dt) override { return RunBrain(Brain, Dt); }
+	virtual void PerformAction(const FBSEnemyIntent& Intent) override;
+	virtual void OnPhaseEntered(EBSEnemyPhase NewPhase) override;
+	virtual void OnStep(float Dt) override;
+	virtual void DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const override;
+
+	/** Il ressort après une plongée (flaque de l'Élite incendiaire). */
+	virtual void OnEmerged() {}
+	/** Il disparaît sous terre ou reparaît (étiquette de l'Élite). */
+	virtual void OnBuried(bool bBuried) {}
+
+	FBSFissureurBrain Brain;
+
+private:
+	struct FOpenFissure
+	{
+		FBSFissure Zone;
+		int32 Seed = 0;
+		float CrustLeft = 0.f;
+		/** Déjà frappés par le front : une fois par héros et par fissure. */
+		TArray<TWeakObjectPtr<AActor>> Struck;
+	};
+	TArray<FOpenFissure> Fissures;
+	BSEnemyFx::FFissureLook Look;
+	int32 FissuresMade = 0;
+	float Depth = 0.f;
+	/** Profondeur au moment où il commence à remonter. */
+	float RiseFrom = 0.f;
+	float TrailLeft = 0.f;
+	bool bBuriedNow = false;
+	/** Ressorti dans quelqu'un : il le traverse encore, le temps qu'ils se séparent. */
+	bool bSlippingOut = false;
+
+	void SetBuried(bool bBuried);
+	void SlipOut();
+	void StepFissures(float Dt);
+	void Dig(EBSEnemyCue Kind, float Strength);
+};
+
+/**
+ * Soigneur (soigneur.gd) : reste derrière la horde, fuit le héros, et rend des PV aux alliés les plus blessés. Contre : le
+ * repérer à sa lanterne et à sa colonne nacrée, l'interrompre ou l'abattre en premier.
+ */
+UCLASS(Blueprintable)
+class BESTSLAYER_API ABSSoigneur : public ABSEnemyBase
+{
+	GENERATED_BODY()
+
+public:
+	ABSSoigneur();
+
+	/** Hauteur de la lanterne au-dessus des pieds (cm) quand le modèle n'a pas d'os « Lantern » (soigneur.gd : 2,4 m). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Soigneur")
+	float LanternHeightCm = 240.f;
+
+	/** Bout de la perche : départ de la colonne et des filaments. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Soigneur") FVector GetLantern() const;
+
+protected:
+	virtual void SetupFromData(const FBSEnemyData& InData) override;
+	virtual FVector Think(float Dt) override { return RunBrain(Brain, Dt); }
+	virtual void FillSense(FBSEnemySense& Sense) override;
+	virtual void PerformAction(const FBSEnemyIntent& Intent) override;
+	virtual void OnPhaseEntered(EBSEnemyPhase NewPhase) override;
+	virtual void OnStep(float Dt) override;
+	virtual void DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const override;
+
+	/** L'impulsion est partie (flaque de l'Élite incendiaire). */
+	virtual void OnPulse() {}
+
+	FBSSoigneurBrain Brain;
+
+private:
+	/** Lumière de la lanterne : faible en marche, elle monte avec le soin. */
+	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Soigneur")
+	TObjectPtr<UPointLightComponent> Lamp;
+	/** Cibles du soin en cours, choisies au début de la préparation. */
+	TArray<TWeakObjectPtr<ABSEnemyBase>> Cares;
+	FLinearColor HealColor = FLinearColor(0.8f, 1.f, 0.92f);
+	/** Intensité affichée : monte avec la préparation, s'éteint en un tiers de seconde. */
+	float GlowK = 0.f;
+
+	/** Tous les ennemis du monde, décrits pour BSHealRules ; OutActors suit les mêmes rangs. */
+	void Survey(TArray<FBSPatient>& OutPatients, TArray<ABSEnemyBase*>& OutActors) const;
+	FBSPatient Describe(const ABSEnemyBase& Enemy) const;
+};
+
+/**
+ * Volant (volant.gd) : tourne en l'air autour du héros, se cabre, puis pique en ligne droite sur le point annoncé et reste au
+ * sol un instant. Contre : l'interrompre en l'air, quitter la ligne, le frapper au sol (dégâts augmentés).
+ */
+UCLASS(Blueprintable)
+class BESTSLAYER_API ABSVolant : public ABSEnemyBase
+{
+	GENERATED_BODY()
+
+public:
+	ABSVolant();
+
+	virtual bool IsFlying() const override { return true; }
+	/** Abattu en l'air, son corps tombe. */
+	virtual float StepBodyLift(float Dt) override;
+	virtual FString WantedBodyClip(const FString& Playing, bool bFinished, bool& bOutLoop) const override;
+	/** Orbite, préparation, piqué, au sol ou remontée. */
+	EBSVolantStage GetStage() const { return Brain.Stage(Phase, PhaseTime); }
+	/** Cloué au sol : la fenêtre de punition. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Volant") bool IsGrounded() const { return GetStage() == EBSVolantStage::Ground; }
+
+protected:
+	virtual void SetupFromData(const FBSEnemyData& InData) override;
+	virtual FVector Think(float Dt) override { return RunBrain(Brain, Dt); }
+	virtual FVector NoTarget(float Dt) override;
+	virtual void FillSense(FBSEnemySense& Sense) override;
+	virtual void PerformAction(const FBSEnemyIntent& Intent) override;
+	virtual void OnPhaseEntered(EBSEnemyPhase NewPhase) override;
+	virtual void OnStep(float Dt) override;
+	virtual float VerticalSpeedCm() const override;
+	virtual float IncomingMultiplier(const FVector& From, bool bArea) const override;
+	virtual void DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const override;
+
+	/** Il touche le sol au bout d'un piqué (flaque de l'Élite incendiaire). */
+	virtual void OnDiveLanded() {}
+
+	FBSVolantBrain Brain;
+
+private:
+	BSEnemyFx::FDiveLook Look;
+	float LineTargetCm = 100.f;
+	float StreakFadeS = 0.35f;
+	float StreakFade = 0.f;
+	float GroundZ = 0.f;
+	bool bDiving = false;
+	/** Chute de la dépouille : descente faite (cm, négative) et vitesse (cm/s). */
+	float FallLift = 0.f;
+	float FallSpeed = 0.f;
+	bool bCorpseLanded = false;
+	/** Héros déjà touchés par ce piqué. */
+	TArray<TWeakObjectPtr<AActor>> Struck;
+
+	void ProbeGround();
+	/** Centre du corps au-dessus des pieds, dans les coordonnées du monde. */
+	FVector BodyCentre(const FVector& Feet) const;
+};
