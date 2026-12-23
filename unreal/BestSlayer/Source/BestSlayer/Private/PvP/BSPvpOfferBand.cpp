@@ -283,8 +283,8 @@ void FBSPvpOfferBand::DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, bool b
 	struct FHelp { FString Key; FString Words; };
 	const TArray<FHelp> Helps = {
 		{bPad ? TEXT("STICK D") : TEXT("MOLETTE"), TEXT("changer")},
-		{bPad ? TEXT("LB") : TEXT("C"), TEXT("prendre")},
-		{bPad ? TEXT("CROIX HAUT") : TEXT("R"), Offer.Rerolls > 0 ? FString(TEXT("tenir : relancer (")) + FString::FromInt(Offer.Rerolls) + TEXT(")") : FString(TEXT("plus de relance"))},
+		{TakeKey.IsEmpty() ? FString(bPad ? TEXT("LB") : TEXT("C")) : TakeKey, TEXT("prendre")},
+		{RerollKey.IsEmpty() ? FString(bPad ? TEXT("CROIX HAUT") : TEXT("R")) : RerollKey, Offer.Rerolls > 0 ? FString(TEXT("tenir : relancer (")) + FString::FromInt(Offer.Rerolls) + TEXT(")") : FString(TEXT("plus de relance"))},
 		{bPad ? TEXT("B") : TEXT("ÉCHAP"), TEXT("plus tard")}};
 	const float RowH = BSPvpDraw::KeycapHeight(SmallPx) + 5.f;
 	const float WaitH = Waiting > 0 ? 26.f : 0.f;

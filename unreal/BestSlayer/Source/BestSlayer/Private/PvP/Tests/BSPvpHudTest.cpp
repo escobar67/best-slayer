@@ -67,6 +67,7 @@ namespace BSPvpHudUtil
 		{
 			BSPvpRec::FCanvas C(W);
 			BSPvpHudView::Draw(C, Hud);
+			BSPvpHudView::DrawVerdict(C, Hud);
 			if (W == 1920.f) { C.Save(Name); }
 			if (W == 1440.f) { C.Save((std::string(Name) + "_4_3").c_str()); }
 			if (C.bBadNumber) { return TEXT("sommet hors limites"); }
@@ -114,6 +115,27 @@ BS_TEST(FBSPvpHudFeedTest, "BestSlayer.PvP.HudMessages")
 	BS_NEAR("entrée en fondu", F.AlphaOf(F.Lines(TEXT("refusal"))[0]), 0.0, 0.001);
 	F.Tick(0.5f);
 	BS_NEAR("plein", F.AlphaOf(F.Lines(TEXT("refusal"))[0]), 1.0, 0.001);
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpHudVerdictTest, "BestSlayer.PvP.HudVerdict")
+{
+	BSPvpHudUtil::FStage S;
+	S.Run(1.f);
+	S.Hud.Feed.Push(TEXT("decided"), TEXT("Issue"), TEXT("Raison"), EBSPvpTone::Ally);
+	S.Hud.Feed.Tick(0.5f);
+	BSPvpRec::FCanvas All;
+	BSPvpHudView::Draw(All, S.Hud);
+	BS_FALSE("le HUD laisse le message de fin à part", All.HasText(TEXT("Issue")));
+	BS_TRUE("et montre le reste", All.Boxes.Num() > 0);
+	BSPvpRec::FCanvas Alone;
+	BSPvpHudView::DrawVerdict(Alone, S.Hud);
+	BS_TRUE("le message de fin tient seul, avec sa raison", Alone.HasText(TEXT("Issue")) && Alone.HasText(TEXT("Raison")));
+	BSPvpRec::FCanvas Faded;
+	Faded.SetMaster(0.25f);
+	BSPvpHudView::Draw(Faded, S.Hud);
+	BS_EQ("un HUD qui s'efface dessine les mêmes textes", Faded.Boxes.Num(), All.Boxes.Num());
+	for (int32 I = 0; I < Faded.Boxes.Num(); ++I) { BS_NEAR("chacun au quart de son opacité", Faded.Boxes[I].Alpha, All.Boxes[I].Alpha * 0.25f, 0.01); }
 	BS_PASS;
 }
 

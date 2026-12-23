@@ -79,6 +79,9 @@ public:
 	static FBSMenuRect Bounds(float W);
 	static FBSMenuRect CardRect(float W, int32 Index, int32 Count);
 
+	/** Touches affichées (réglages du joueur) ; vides : celles de départ. */
+	FString TakeKey, RerollKey;
+
 	const FBSPvpBandConfig Cfg;
 
 private:

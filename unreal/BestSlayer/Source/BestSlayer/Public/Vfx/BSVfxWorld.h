@@ -48,6 +48,12 @@ public:
 	static ABSVfxWorld* Find(const UObject* Context);
 	/** Comme Find, mais le crée s'il manque (Match/, scènes d'essai) ; nul sur un serveur sans affichage. */
 	static ABSVfxWorld* Ensure(UWorld& InWorld);
+	/**
+	 * Partie à plusieurs héros : montre aussi les effets d'un héros qui n'est pas celui du joueur (lames, dash, ultime,
+	 * remparts, ancre), par un acteur à lui qui ne porte ni orbe, ni zone, ni boss, ni secousse. Ses effets s'effacent de
+	 * moitié quand l'image est chargée. Sans effet sans affichage, ou si ce héros est déjà suivi.
+	 */
+	static void Accompany(UWorld& InWorld, APawn& Body);
 
 	/** Réglages des effets, lisibles une fois l'acteur prêt (Find). */
 	const FBSVfxConfig& GetConfig() const { return Config; }
@@ -95,7 +101,7 @@ public:
 	 */
 	FBSOnFeltShake OnFeltShake;
 
-	/** Ce corps est-il le héros dont les effets sont montrés ici ? */
+	/** Les effets de ce héros sont-ils montrés, ici ou par un compagnon (Accompany) ? */
 	bool Follows(const AActor* Body) const;
 
 	const FBSVfxSim& GetSim() const { return Sim; }
@@ -161,6 +167,15 @@ private:
 	float BrecheEdgeS = 0.f;
 	/** Part du sursaut permise par le quota de flashs. */
 	float BrecheEdgeFlash = 1.f;
+
+	/** Compagnon : le héros qu'il suit, et l'acteur principal, dont il partage la charge et la limite de flashs. */
+	bool bCompanion = false;
+	TWeakObjectPtr<APawn> CompanionOf;
+	TWeakObjectPtr<ABSVfxWorld> Leader;
+	/** Lumières d'un compagnon : la sienne et celle de son ultime. */
+	static constexpr int32 CompanionLights = 2;
+	/** Priorité au mieux d'un effet de compagnon : réduit dans une image chargée, jamais avant ceux du joueur. */
+	static constexpr int32 CompanionPriority = 3;
 
 	TWeakObjectPtr<APawn> HeroPawn;
 	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;

@@ -66,7 +66,9 @@ public:
 	static float Ascent(EBSMenuFont Font) { return Font == EBSMenuFont::Title ? 0.924f : 1.024f; }
 
 	/** Décalage vertical et opacité appliqués aux dessins suivants (entrées animées). */
-	void SetLayer(float InAlpha, float InShiftY) { Alpha01 = InAlpha; ShiftY = InShiftY; }
+	void SetLayer(float InAlpha, float InShiftY) { Alpha01 = InAlpha * Master; ShiftY = InShiftY; }
+	/** Opacité d'un écran entier, par-dessus celle de ses couches ; vaut à partir du prochain SetLayer. */
+	void SetMaster(float InMaster) { Master = InMaster; SetLayer(1.f, 0.f); }
 	/** Espace ajouté entre les lettres des textes suivants, en px (titres gravés des menus) ; 0 : aucun. */
 	void SetLetterGap(float Px) { LetterGap = Px; }
 	/** Largeur dessinée, espace entre les lettres compris. */
@@ -86,6 +88,7 @@ private:
 	void Quad(uint32 A, uint32 B, uint32 C, uint32 D);
 	FBSPvpMesh Batch;
 	float Alpha01 = 1.f;
+	float Master = 1.f;
 	float ShiftY = 0.f;
 	float LetterGap = 0.f;
 };

@@ -35,6 +35,11 @@ class BESTSLAYER_API UBSBossStage : public UTickableWorldSubsystem
 	GENERATED_BODY()
 
 public:
+	/** Faux : le boss entre à sa place de combat, même si la carte a une porte (arène PvP, posé au centre). */
+	bool bUseDoor = true;
+	/** La caméra ne se tourne vers son entrée que pour un héros à cette distance (cm) ; 0 : toujours. */
+	float FocusWithinCm = 0.f;
+
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 	virtual void Deinitialize() override;

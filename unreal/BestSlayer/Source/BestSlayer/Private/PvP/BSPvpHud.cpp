@@ -1139,6 +1139,9 @@ namespace BSPvpHudViewImpl
 		}
 	}
 
+	/** Genre du message de fin (hud.json > pvp_hud), dans la zone « alert ». */
+	const TCHAR* const VerdictKind = TEXT("decided");
+
 	void DrawMessage(IBSPvpCanvas& C, const FBSPvpHud& H, const FBSPvpZoneConfig& Z, int32 Row, const FBSPvpFeed::FEntry& E)
 	{
 		const FBSPvpPalette& Pal = H.Cfg.Pal;
@@ -1473,8 +1476,23 @@ void BSPvpHudView::Draw(IBSPvpCanvas& C, const FBSPvpHud& Hud)
 	{
 		const TArray<FBSPvpFeed::FEntry>& Lines = Hud.Feed.Lines(Zone);
 		const FBSPvpZoneConfig& Z = Hud.Cfg.Zone(Zone);
-		for (int32 I = 0; I < Lines.Num(); ++I) { DrawMessage(C, Hud, Z, I, Lines[I]); }
+		for (int32 I = 0; I < Lines.Num(); ++I)
+		{
+			if (Lines[I].Kind != VerdictKind) { DrawMessage(C, Hud, Z, I, Lines[I]); }
+		}
 	}
 	DrawConfirm(C, Hud);
+	C.Flush();
+}
+
+void BSPvpHudView::DrawVerdict(IBSPvpCanvas& C, const FBSPvpHud& Hud)
+{
+	using namespace BSPvpHudViewImpl;
+	C.SetLayer(1.f, 0.f);
+	const TArray<FBSPvpFeed::FEntry>& Lines = Hud.Feed.Lines(TEXT("alert"));
+	for (int32 I = 0; I < Lines.Num(); ++I)
+	{
+		if (Lines[I].Kind == VerdictKind) { DrawMessage(C, Hud, Hud.Cfg.Zone(TEXT("alert")), I, Lines[I]); }
+	}
 	C.Flush();
 }

@@ -171,6 +171,7 @@ void ABSPvpHud::OpenEnd()
 		EndPage->Setup(EnsureData(), Images, *D);
 		EndPage->AddToViewport(BSPvpHudActorImpl::PageLayer);
 		GiveInputTo(*EndPage);
+		if (Vitals) { Vitals->SetShown(false); } // le message de fin s'efface sous le bilan
 	}
 }
 

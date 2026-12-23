@@ -315,7 +315,7 @@ std::string BSSettingsModel::LanguageOf(int32 Setting, const std::string& System
 const std::vector<FBSInputActionDef>& BSSettingsModel::Actions()
 {
 	using namespace BSSettingsModelDetail;
-	// Dernier champ à false : écran ou mode pas encore porté (choix d'une carte sans quitter le combat, signal, PvP)
+	// Dernier champ à false : écran ou mode pas encore porté (choix d'une carte sans quitter le combat, signal)
 	static const std::vector<FBSInputActionDef> All = {
 		{"move_forward", TEXT("Avancer"), Moving, "W", "Gamepad_LeftStick_Up", {}, false},
 		{"move_back", TEXT("Reculer"), Moving, "S", "Gamepad_LeftStick_Down", {}, false},
@@ -338,7 +338,7 @@ const std::vector<FBSInputActionDef>& BSSettingsModel::Actions()
 		{"offer_next", TEXT("Carte suivante"), Offers, "MouseScrollDown", "Gamepad_RightStick_Right", {"Right", "Gamepad_DPad_Right"}, true, false},
 		{"offer_reroll", TEXT("Relancer (maintenir)"), Offers, "R", "Gamepad_DPad_Up", {}, true, false},
 		{"team_signal", TEXT("Signal (ennemi, objet ou ralliement)"), Screen, "MiddleMouseButton", "Gamepad_DPad_Down", {"G"}, false, false},
-		{"pvp_sends", TEXT("Envois de monstres (PvP)"), Screen, "B", "Gamepad_RightThumbstick", {}, false, false},
+		{"pvp_sends", TEXT("Envois de monstres (PvP)"), Screen, "B", "Gamepad_RightThumbstick", {}, false},
 	};
 	return All;
 }

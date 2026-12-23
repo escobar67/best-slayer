@@ -451,6 +451,10 @@ void UBSMatchHeroRig::PlayImpact(const FBSMatchHit& Hit)
 	{
 		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Enemy, Foe->EnemyId.ToString(), false, true, Hit.Damage, ImpactLayers);
 	}
+	else if (UBSMatchHeroRig::Of(Target))
+	{
+		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Hero, FString(), false, true, Hit.Damage, ImpactLayers);
+	}
 	else
 	{
 		return;
@@ -503,7 +507,7 @@ void UBSMatchHeroRig::WatchUltimate()
 {
 	// Jauge pleine puis vidée : l'ultime vient de partir, quel que soit le kit
 	const float Now = GetUltimate();
-	if (SeenUltimate >= 0.f && SeenUltimate < 1.f && Now >= 1.f)
+	if (SeenUltimate >= 0.f && SeenUltimate < 1.f && Now >= 1.f && Body.IsValid() && Body->IsPlayerControlled())
 	{
 		// Pleine : la manette et l'oreille le disent, l'œil reste au combat
 		Rumble(TEXT("crit"));
@@ -543,9 +547,17 @@ void UBSMatchHeroRig::HandleBrecheHit(const FBSBrecheHitInfo& Hit)
 void UBSMatchHeroRig::HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage)
 {
 	// Ses sons d'impact viennent déjà de UBSAudioSubsystem
-	const FString Tag = BSMatchPlay::HitTag(Packet.Tag);
-	NoteDealt(Tag, FinalDamage);
-	if (FinalDamage > 0) { RumbleHit(FName(*Tag), Packet.bCrit); }
+	FBSMatchHit Landed;
+	Landed.Target = Struck;
+	Landed.Damage = FinalDamage;
+	Landed.bCrit = Packet.bCrit;
+	Landed.bArea = Packet.bArea;
+	Landed.Tag = FName(*BSMatchPlay::HitTag(Packet.Tag));
+	Landed.DamageType = Packet.DamageType;
+	Landed.Direction = Packet.Direction;
+	NoteDealt(Landed.Tag.ToString(), FinalDamage);
+	if (FinalDamage > 0) { RumbleHit(Landed.Tag, Packet.bCrit); }
+	OnHit.Broadcast(Landed);
 }
 
 void UBSMatchHeroRig::HandleItemHit(const FBSItemHitInfo& Hit)

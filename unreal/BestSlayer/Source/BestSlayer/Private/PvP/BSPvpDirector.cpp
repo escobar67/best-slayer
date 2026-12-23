@@ -37,6 +37,7 @@
 #include "PvP/BSPvpArenaActor.h"
 #include "PvP/BSPvpEffects.h"
 #include "PvP/BSPvpFanalActor.h"
+#include "PvP/BSPvpFighterEcho.h"
 #include "PvP/BSPvpGiftActor.h"
 #include "PvP/BSPvpHeroes.h"
 #include "PvP/BSPvpJsonNumbers.h"
@@ -321,6 +322,16 @@ bool ABSPvpDirector::TryStart()
 		});
 	}
 	for (FBSPvpFighter& F : Fighters) { WireFighter(F); }
+	// Un seul héros est celui du joueur : ses sons, sa vie dans la musique. Les autres s'entendent depuis leur place
+	const FBSPvpFighter* Mine = Local();
+	UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>();
+	if (Audio && Mine && Mine->Body.IsValid()) { Audio->FollowHero(Mine->Body.Get()); }
+	if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>())
+	{
+		// Le boss commun se lève dans la fosse, pas à la porte de la forge ; seuls ceux qui y sont ont la caméra prise
+		Stage->bUseDoor = false;
+		Stage->FocusWithinCm = Setup.Debordement.PitRadius * 100.f;
+	}
 	TWeakObjectPtr<ABSPvpDirector> Weak(this);
 	BSHeroRoster::Set(*GetWorld(), [Weak](const AActor& Seeker, TArray<APawn*>& Out)
 	{
@@ -369,6 +380,11 @@ void ABSPvpDirector::WireFighter(FBSPvpFighter& F)
 	}
 	if (UBSHeroEntranceComponent* Show = F.Body->FindComponentByClass<UBSHeroEntranceComponent>()) { Show->BeginEntrance(); }
 	if (Slot == LocalSlot) { UBSAudioSubsystem::Cue(this, TEXT("hero.arrival"), F.Body->GetActorLocation(), F.HeroId); }
+	else
+	{
+		ABSVfxWorld::Accompany(*GetWorld(), *F.Body);
+		UBSPvpFighterEcho::Attach(*F.Body, *Rig);
+	}
 }
 
 void ABSPvpDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -702,7 +718,11 @@ void ABSPvpDirector::Play(const FBSPvpEvent& E)
 		if (FBSPvpFighter* F = Fighter(E.Slot)) { ReturnHome(*F, E.At); }
 		break;
 	case EBSPvpEventType::FanalHit:
-		if (ABSPvpFanal* Tower = Fanals[BSPvpTeams::Index(E.Team)].Get()) { Tower->Flinch(); }
+		if (ABSPvpFanal* Tower = Fanals[BSPvpTeams::Index(E.Team)].Get())
+		{
+			Tower->Flinch();
+			SoundAt(TEXT("wall_slam"), Tower->GetActorLocation()); // la pierre sonne sous le coup
+		}
 		break;
 	case EBSPvpEventType::FanalDestroyed:
 		if (ABSPvpFanal* Tower = Fanals[BSPvpTeams::Index(E.Team)].Get()) { Tower->Fall(); }
@@ -1085,4 +1105,10 @@ void ABSPvpDirector::Publish()
 	if (bEnded || bBossLull) { Moment = EBSMatchPhase::Break; }
 	else if (bBossUp) { Moment = EBSMatchPhase::Boss; }
 	Feed->SetPhase(Moment, Wave);
+	FBSMatchFeedDuel Duel;
+	Duel.Mine = Match->Pressure(LocalTeam());
+	Duel.Theirs = Match->Pressure(BSDebordementRules::Other(LocalTeam()));
+	Duel.bBreachOpen = Match->Breach().bOpen;
+	Duel.bSudden = Match->IsSudden();
+	Feed->SetDuel(Duel);
 }

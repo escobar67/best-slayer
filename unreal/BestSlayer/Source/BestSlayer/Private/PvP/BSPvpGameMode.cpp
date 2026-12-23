@@ -26,6 +26,7 @@
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 #include "Vfx/BSVfxWorld.h"
+#include "Waves/BSMatchFeed.h"
 
 namespace BSPvpGameModeImpl
 {
@@ -149,6 +150,7 @@ void ABSPvpGameMode::OpenLobby()
 	}
 	LobbyStage = GetWorld()->SpawnActor<ABSPvpLobbyStage>(ABSPvpLobbyStage::StaticClass(), FTransform(Stage.Center));
 	if (LobbyStage) { LobbyStage->Build(Cast<ABSPvpArena>(Stage.Actor.Get()), Hud->AllowsMotion()); }
+	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->MenuTheme = TEXT("pvp_lobby"); }
 	Hud->OpenLobby(LocalHero, MatchSeed, Choices);
 	if (LobbyStage && Hud->GetLobby()) { LobbyStage->Follow(*Hud->GetLobby()); }
 }

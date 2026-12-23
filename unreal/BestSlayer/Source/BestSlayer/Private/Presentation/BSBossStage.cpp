@@ -234,7 +234,9 @@ void UBSBossStage::Watch(ABSBossBase& Actor)
 	}
 	if (Actor.GetBossState() == EBSBossState::Intro)
 	{
-		Show.bFocus = Tuning.bEnabled;
+		const APlayerController* Watcher = LocalPlayer();
+		const APawn* Near = Watcher ? Watcher->GetPawn() : nullptr;
+		Show.bFocus = Tuning.bEnabled && (FocusWithinCm <= 0.f || (Near && FVector::Dist2D(Near->GetActorLocation(), Actor.GetActorLocation()) <= static_cast<double>(FocusWithinCm)));
 		if (IsStagingOn())
 		{
 			BeginStage(Show, Actor);
@@ -280,7 +282,7 @@ void UBSBossStage::BeginStage(FShow& Show, ABSBossBase& Actor)
 	FBSVfxSheet Sheet;
 	Sheet.Take(BossJson, Id + TEXT(".arrival"), Id + TEXT(".arrival"));
 	const bool bWantsDoor = Sheet.Json.TextOr(TEXT("style"), FString()) == TEXT("door");
-	const bool bDoor = bWantsDoor && FindDoor();
+	const bool bDoor = bWantsDoor && bUseDoor && FindDoor();
 	const EBSArrivalStyle Style = BSBossArrival::StyleOf(Sheet, bDoor);
 	// Le Recycleur sans ses morceaux dans l'arène, le Contremaître sans porte : ils sortent de terre
 	const ABSRecyclerScraps* Scraps = Style == EBSArrivalStyle::Assemble ? ABSRecyclerScraps::Find(*GetWorld()) : nullptr;

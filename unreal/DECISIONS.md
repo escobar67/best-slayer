@@ -255,5 +255,12 @@ Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code d
 - **V-14. Les protections du solo ne valent rien face à un héros** (`hero_hurt.gd`) : 6 ticks de dash, aucune pendant la percée, ultime borné à 0,4 s, 2 s au retour au jeu, rompues par la première attaque. Aucune invulnérabilité après un coup reçu. Un coup léger ne coupe pas l'attaque.
 - **V-15. Pas repris de Godot en duel :** recharge du Second souffle par vie, et ralentissements d'objets réduits entre héros.
 - **V-16. Lancement impossible (arène, héros ou écran manquant) : retour à l'accueil**, la cause est au journal.
-- **V-17. À reprendre dans `fr.po`, hors du périmètre de ce fil :** « Votre équipe » et « Ton équipe » se côtoient, « Meute envoyé » n'est pas accordé. Les noms des touches affichés sont fixes, comme dans le reste du HUD.
+- **V-17. À reprendre dans `fr.po`, hors du périmètre de ce fil :** « Votre équipe » et « Ton équipe » se côtoient, « Meute envoyé » n'est pas accordé.
 - **V-18. Couleurs d'équipe : bleu et rouge au salon** (choix de Juan David du 19/12), **acier et ambre en partie**, où le rouge reste au danger.
+- **V-19. Le boss commun se lève dans la fosse**, jamais à la porte de la forge. Sa mise en scène ne prend la caméra que des héros qui sont dans la fosse : les autres se battent encore.
+- **V-20. Les effets des trois autres héros se voient et s'entendent**, en retrait : réduits de moitié quand l'écran est chargé, sans secousse ni vibration ni chiffre de dégâts. Les sons « du joueur » (vie basse, mort, ultime prêt) ne viennent que de son héros.
+- **V-21. Musique :** thème propre au salon, puis thème de l'arène dont les couches suivent la pression des deux moitiés, les Brèches, la vie du joueur et la mort subite (règles de `music_service.gd`). Thème du boss commun tant qu'il vit.
+- **V-22. Les touches affichées et lues sont celles des réglages du joueur** (envois, cartes, relance, capacités).
+- **V-23. « Victoire » ou « Défaite » reste seul à l'écran** pendant que le HUD s'efface, jusqu'au bilan.
+- **V-24. Barre de vie des Élites :** visible jusqu'à 48 m, 32 m pour les autres, et jamais à travers le décor.
+- **V-25. Un coup sur un Fanal sonne la pierre** (`wall_slam`) : il n'a pas de son à lui dans Godot.

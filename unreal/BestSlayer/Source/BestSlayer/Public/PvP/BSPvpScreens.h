@@ -91,7 +91,7 @@ private:
 	void AskQuit(bool bAsk);
 	void Leave();
 	void ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out);
-	void ReadMonsters(FBSPvpVitalsFrame& Out) const;
+	void ReadMonsters(FBSPvpVitalsFrame& Out, float Dt);
 	void ReadPlayers(FBSPvpHudFrame& Out, float Dt);
 	void WatchBoss();
 	void WatchRig(UBSMatchHeroRig* Rig);
@@ -112,10 +112,15 @@ private:
 	/** Étiquettes des autres joueurs : relevées toutes les 0,1 s pour le décor, chaque image pour la place. */
 	TArray<int32> HiddenSlots;
 	float LookWait = 0.f;
+	/** Vies de monstres cachées par le décor, relevées au même rythme. */
+	TArray<int32> HiddenBars;
+	float BarWait = 0.f;
 	FVector HurtFrom = FVector::ZeroVector;
 	float HurtAge = 100.f;
 	float BaseWidth = 1920.f;
 	float ShownK = 0.f;
+	/** Message de fin : il reste quand le HUD s'efface, jusqu'au bilan. */
+	float VerdictK = 0.f;
 	bool bShown = true;
 	bool bOptionsDue = true;
 	/** Temps à terre ; la réserve s'ouvre une fois par chute. */

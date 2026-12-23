@@ -354,6 +354,8 @@ private:
 namespace BSPvpHudView
 {
 	BESTSLAYER_API void Draw(IBSPvpCanvas& C, const FBSPvpHud& Hud);
+	/** « Victoire », « Défaite » ou « Égalité » : à part, car il reste seul quand le reste du HUD s'efface. */
+	BESTSLAYER_API void DrawVerdict(IBSPvpCanvas& C, const FBSPvpHud& Hud);
 	// Places, lues par les tests de chevauchement. Side : 0 nous, 1 eux
 	BESTSLAYER_API FBSMenuRect GaugeRect(float W, const FBSPvpHud& Hud, int32 Side);
 	BESTSLAYER_API FBSMenuRect PlayersRect(float W, const FBSPvpHud& Hud, int32 Side);
