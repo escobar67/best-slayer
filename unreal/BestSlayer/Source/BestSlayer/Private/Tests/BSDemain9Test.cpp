@@ -450,6 +450,10 @@ BS_TEST(FBSDemain9MarkedReturnTest, "BestSlayer.Demain9.Skill.MarkedReturnRefund
 	R.Step();
 	const FD9FakeHit* Ret = R.World.LastTag(TEXT("retour_marque"));
 	BS_TRUE("Retour marqué", Ret != nullptr);
+	const FBSDemain9Feedback& Fb = R.Kit.GetFeedback();
+	BS_EQ("Le retour marqué gèle comme un coup lourd", Fb.HitstopMs, R.Kit.GetConfig().HitstopHeavyMs);
+	BS_NEAR("Et secoue", Fb.Trauma, R.Kit.GetConfig().ShakeFinisher, 1e-4);
+	BS_TRUE("La cible marquée est figée avec le héros", Fb.FrozenTargets.Contains(Enemy) && Fb.KickM > 0.f);
 	if (Ret != nullptr)
 	{
 		BS_NEAR("38 + 34 de bonus", Ret->Hit.Damage, 72.0, 1e-3);
@@ -908,6 +912,86 @@ BS_TEST(FBSDemain9ImpactTest, "BestSlayer.Demain9.Feedback.OneImpactPerSwingAndT
 	BS_EQ("Les impacts comptent chaque cible une fois", Grouped, 2);
 	BS_TRUE("Au plus un son par tick actif", R.CountEvents(EBSDemain9Event::Impact) <= 2);
 	BS_TRUE("Gel de coup léger", Trauma > 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSDemain9PlainReturnTest, "BestSlayer.Demain9.Feedback.PlainReturnStaysLight")
+{
+	FD9Rig R;
+	R.World.AddEnemy(FVector(1.6, 0, 0));
+	R.Skill();
+	R.In.MoveDir = FVector(1, 0, 0);
+	R.In.bDashPressed = true;
+	R.Step(12);
+	R.In.MoveDir = FVector(0, 0, 0);
+	R.Skill();
+	BS_EQ("Retour sans marque", R.World.CountTag(TEXT("retour")), 1);
+	BS_EQ("Pas de gel", R.Kit.GetFeedback().HitstopMs, 0);
+	BS_NEAR("Pas de secousse", R.Kit.GetFeedback().Trauma, 0.0, 1e-6);
+	BS_PASS;
+}
+
+namespace BSDemain9TestUtil
+{
+	/** Ressenti relevé tick par tick pendant tout l'ultime. */
+	struct FD9UltFeel
+	{
+		int32 Freezes = 0, FrozenMs = 0, FinalOnStrike = 0, FinalOnEcho = 0, Light = 0, LightHits = 0;
+	};
+	/** Joue l'ultime ; KillAfter : tue la cible Victim après ce nombre d'appuis (0 = personne). */
+	inline FD9UltFeel D9PlayUltimate(FD9Rig& R, int32 KillAfter, uint64 Victim)
+	{
+		FD9UltFeel Out;
+		R.Kit.GetGauge().SetCharge(R.Kit.GetGauge().MaxCharge);
+		R.In.bUltimatePressed = true;
+		for (int32 I = 0; I < 400; ++I)
+		{
+			R.Step();
+			bool bStrike = false, bEcho = false;
+			for (const FBSDemain9EventData& E : R.Kit.GetEvents())
+			{
+				bStrike = bStrike || E.Type == EBSDemain9Event::UltimateStrike;
+				bEcho = bEcho || (E.Type == EBSDemain9Event::UltimateEcho && E.Count > 0);
+			}
+			const FBSDemain9Feedback& Fb = R.Kit.GetFeedback();
+			if (Fb.HitstopMs > 0)
+			{
+				++Out.Freezes;
+				Out.FrozenMs = Fb.HitstopMs;
+				Out.FinalOnStrike += bStrike ? 1 : 0;
+				Out.FinalOnEcho += bEcho ? 1 : 0;
+			}
+			else if (bStrike || bEcho)
+			{
+				++Out.LightHits;
+				Out.Light += FMath::Abs(Fb.Trauma - R.Kit.GetConfig().ShakeProjectile) < 1e-4f ? 1 : 0;
+			}
+			if (KillAfter > 0 && R.CountEvents(EBSDemain9Event::UltimateStrike) == KillAfter) { R.World.Find(Victim)->bAlive = false; }
+			if (I > 60 && !R.Kit.IsUltimateTravelling() && R.Kit.PendingUltEchoes() == 0) { break; }
+		}
+		return Out;
+	}
+}
+
+BS_TEST(FBSDemain9UltimateFeelTest, "BestSlayer.Demain9.Feedback.UltimateFreezesOnceOnItsLastBlow")
+{
+	FD9Rig R;
+	R.World.AddEnemy(FVector(3.0, 0, 0));
+	R.World.AddEnemy(FVector(0, 4.0, 0));
+	const FD9UltFeel Full = D9PlayUltimate(R, 0, 0);
+	BS_EQ("Un seul gel", Full.Freezes, 1);
+	BS_EQ("Palier de l'ultime", Full.FrozenMs, R.Kit.GetConfig().HitstopUltimateMs);
+	BS_EQ("Sur le dernier appui", Full.FinalOnStrike, 1);
+	BS_TRUE("Tous les autres coups secouent un peu, sans gel", Full.LightHits > 3 && Full.Light == Full.LightHits);
+
+	// La cible du dernier appui prévu tombe avant lui : le coup final passe au dernier écho
+	FD9Rig Skipped;
+	Skipped.World.AddEnemy(FVector(3.0, 0, 0));
+	const uint64 Far = Skipped.World.AddEnemy(FVector(0, 4.0, 0));
+	const FD9UltFeel Late = D9PlayUltimate(Skipped, 3, Far);
+	BS_EQ("Un seul gel aussi", Late.Freezes, 1);
+	BS_EQ("Sur un écho", Late.FinalOnEcho, 1);
+	BS_EQ("Pas sur un appui", Late.FinalOnStrike, 0);
 	BS_PASS;
 }
 

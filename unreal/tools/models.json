@@ -90,6 +90,7 @@
 				"file": "enemies.json",
 				"key": "look > default + types > tank ; materials > tank"
 			},
+			"smooth_normals": {"_doc": "glb_smooth_normals.py : normales soudées aux coutures d'UV (plis d'îlots Tripo, contrôle AAA R21) ; angle_deg = arête vive gardée au-delà.", "angle_deg": 60},
 			"relief": {
 				"size": 1024,
 				"soft_px": 256,
@@ -184,6 +185,7 @@
 				"file": "enemies.json",
 				"key": "look > default + types > tireur"
 			},
+			"smooth_normals": {"_doc": "glb_smooth_normals.py : normales soudées aux coutures d'UV (plis d'îlots Tripo, contrôle AAA R21) ; angle_deg = arête vive gardée au-delà.", "angle_deg": 60},
 			"relief": {
 				"size": 1024,
 				"soft_px": 256,

@@ -721,7 +721,7 @@ bool FBSEventDirector::AdvanceConvoy(float Dt, const TArray<FBSEventHero>& Heroe
 		if (H.bAlive && Ports)
 		{
 			Ports->Grant(H.Slot, EventGoldOf(Gold));
-			Ports->OpenRewardOffer(H.Slot, FString());
+			Ports->OpenRewardOffer(H.Slot, TEXT("epique")); // unreal/DECISIONS.md, D-02
 			FBSEventNotice& N = Notify(TEXT("escorted"));
 			N.Slot = H.Slot;
 			N.Gold = Gold;
