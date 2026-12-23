@@ -6,5 +6,21 @@ Private/PvP/BSDebordementRules.cpp
 Private/PvP/BSDebordementSends.cpp
 Private/PvP/BSPvpEconomy.cpp
 Private/PvP/BSPvpCombatRules.cpp
+Private/PvP/BSPvpMatchConfig.cpp
+Private/PvP/BSPvpMatchState.cpp
+Private/PvP/BSPvpDuel.cpp
+Private/PvP/BSPvpWavePacer.cpp
+Private/PvP/BSPvpBotBrain.cpp
+Private/PvP/BSPvpBotPilot.cpp
+Private/PvP/BSFanalRules.cpp
+Private/PvP/BSPvpMatch.cpp
+Private/PvP/BSDebordementLayout.cpp
+# Vagues et hasard partagés avec le module vagues_elites
+Private/Hero/Common/BSFlatJson.cpp
+Private/Progression/BSGameRng.cpp
+Private/Waves/BSWaveTables.cpp
+Private/Waves/BSWaveCompose.cpp
+Private/Waves/BSWaveSchedule.cpp
+Private/Waves/BSWavePlacer.cpp
 Private/PvP/Tests/BSPvpGoldenTest.cpp
 Private/PvP/Tests/BSPvpRulesTest.cpp

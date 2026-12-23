@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "PvP/BSPvpConfig.h"
+#include "PvP/BSPvpMatchConfig.h"
 
 #ifdef BS_CLOUD_TESTS
 
@@ -57,6 +58,8 @@ namespace BSPvpTestData
 	inline const IBSPvpNumbers& Pvp() { static const FFixtureNumbers N("pvp.json"); return N; }
 	inline const IBSPvpNumbers& Arena() { static const FFixtureNumbers N("arena_debordement.json"); return N; }
 	inline const IBSPvpNumbers& Waves() { static const FFixtureNumbers N("arena_waves.json"); return N; }
+	inline const IBSPvpNumbers& Enemies() { static const FFixtureNumbers N("enemies.json"); return N; }
+	inline const IBSPvpNumbers& Hud() { static const FFixtureNumbers N("hud.json"); return N; }
 }
 
 #else
@@ -80,6 +83,8 @@ namespace BSPvpTestData
 	inline const IBSPvpNumbers& Pvp() { return File(TEXT("pvp.json")); }
 	inline const IBSPvpNumbers& Arena() { return File(TEXT("arena_debordement.json")); }
 	inline const IBSPvpNumbers& Waves() { return File(TEXT("arena_waves.json")); }
+	inline const IBSPvpNumbers& Enemies() { return File(TEXT("enemies.json")); }
+	inline const IBSPvpNumbers& Hud() { return File(TEXT("hud.json")); }
 }
 
 #endif
@@ -89,6 +94,7 @@ namespace BSPvpTestData
 	inline FBSDebordementConfig Debordement() { return BSPvpConfig::LoadDebordement(Pvp(), Arena()); }
 	inline FBSPvpEconomyConfig Economy() { return BSPvpConfig::LoadEconomy(Pvp(), Waves()); }
 	inline FBSPvpCombatConfig Combat() { return BSPvpConfig::LoadCombat(Pvp()); }
+	inline FBSPvpMatchConfig Match() { return BSPvpMatchConfig::Load(Pvp(), Waves(), Enemies()); }
 	inline float Half()
 	{
 		double H = 40.0;
