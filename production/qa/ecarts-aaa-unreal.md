@@ -96,9 +96,9 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 |---|---|---|
 | Ennemis, annonces et effets, `1d25f7cd` | **7** | E29, E30, E36, E37 tenus, relus par ce fil ; maximum sans Unreal |
 | Fantassin, Tempête, `1d25f7cd` | **7** | C42 tenu ; maximum sans Unreal |
-| Sons des boss, `886bfaeb` (PR 518) | **6** | S19, S22 à S25 tenus ; S30, S31 à reprendre |
-| Sons des ennemis, `886bfaeb` | **6** | E27 partiel ; S34 à reprendre |
-| Interface sonore, `886bfaeb` | **7** | S26, S27, S29 tenus ; maximum sans Unreal |
+| Sons des boss, `2678c834` (PR 518) | **7** | S19, S22 à S25, S30 à S32 tenus ; maximum sans écoute |
+| Sons des ennemis, `2678c834` | **6,5** | S28, S34, S36, S37 tenus ; E27 partiel (prises transposées) |
+| Interface sonore, `2678c834` | **7** | S26, S27, S29, S35 tenus ; maximum sans écoute |
 | Tutoriel, `0b2bb173` (PR 521) | **6,5** | T01 à T04, T07, T09, T10 tenus ; T06 tenu depuis en `32cdb996` ; reste T05 (images) |
 | Entraînement, `0b2bb173` | **7** | T03, T04, T08, B26 tenus ; maximum sans Unreal |
 | Morts et dépouilles de boss, `d97cfdcc` | **7** | B21, B26, B27 tenus ; maximum sans Unreal |
@@ -192,7 +192,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U01](unreal-aaa-2026-12-22/8-interface.md) | Chiffre de vie ivoire sur barre ivoire | Interface | certain | oui | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [U08](unreal-aaa-2026-12-22/8-interface.md) | Page Commandes fausse en partie complète | Sauvegarde et réglages | certain | oui | revérifié dans le code, à voir en jeu (240329bd) |
 | [B01](unreal-aaa-2026-12-22/4-boss.md) (= S01) | Les sons propres à chaque attaque ne sont jamais joués (Contremaître, Crapaud, Recycleur) | Son | certain | oui | revérifié dans le code, à voir en jeu (33417912) |
-| [B02](unreal-aaa-2026-12-22/4-boss.md) (= S02) | Les coups au sol sont muets (Contremaître, Crapaud, Recycleur) | Son | certain | oui | revérifié dans le code, voir S30 et S31 (886bfaeb) |
+| [B02](unreal-aaa-2026-12-22/4-boss.md) (= S02) | Les coups au sol sont muets (Contremaître, Crapaud, Recycleur) | Son | certain | oui | revérifié dans le code, à voir en jeu (2678c834) |
 | [R17](unreal-aaa-2026-12-22/1-rendu.md) | Ennemis gris plâtre | Modèles | certain |  | revérifié dans le code, à voir en jeu (061ccdac + 0e09c2ef) |
 | [B11](unreal-aaa-2026-12-22/4-boss.md) (= V10) | Aucun effet propre à ses attaques | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [B13](unreal-aaa-2026-12-22/4-boss.md) | L'aspiration (16 m) est invisible | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
@@ -253,9 +253,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R20](unreal-aaa-2026-12-22/1-rendu.md) | Jambes du héros perdues dans le sol | Fonderie | probable |  | ouvert |
 | [S14](unreal-aaa-2026-12-22/7-sons.md) | Survoler, choisir et ouvrir les cartes utilisent le même fichier | Son | certain |  | ouvert |
 | [S16](unreal-aaa-2026-12-22/7-sons.md) | Aucune alerte sonore de vie basse | Son | certain |  | ouvert |
-| [S30](unreal-aaa-2026-12-23-tour8/1-sons.md) | Verrou du laser de la Mère-Crachat couvert par la charge | Son | probable |  | ouvert |
-| [S31](unreal-aaa-2026-12-23-tour8/1-sons.md) | Salve du mortier : un seul coup s'entend | Son | probable |  | ouvert |
-| [S34](unreal-aaa-2026-12-23-tour8/1-sons.md) | Voix et mort du Soigneur trop graves pour de petits haut-parleurs | Son | probable |  | ouvert |
 | [T05](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Images de cartes inégales | Interface | certain |  | ouvert |
 | [U11](unreal-aaa-2026-12-22/8-interface.md) | Curseur « Voix » sans effet | Sauvegarde et réglages | certain |  | ouvert |
 | [U12](unreal-aaa-2026-12-22/8-interface.md) | Aides clavier quand on ouvre un menu à la manette | Sauvegarde et réglages | certain |  | partiel : ouverture par Start (0daced1b) |
@@ -362,6 +359,9 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [S23](unreal-aaa-2026-12-23-tour6/2-sons.md) | Mère-Crachat : mortier, verrou du laser et crachat muets | Son | certain |  | revérifié dans le code, à voir en jeu (886bfaeb) |
 | [S24](unreal-aaa-2026-12-23-tour6/2-sons.md) | Seconde charge du Contremaître sans annonce sonore | Son | certain |  | revérifié dans le code, à voir en jeu (886bfaeb) |
 | [S25](unreal-aaa-2026-12-23-tour6/2-sons.md) | Les secousses de boss s'additionnent | Son | certain |  | revérifié dans le code, à voir en jeu (886bfaeb) |
+| [S30](unreal-aaa-2026-12-23-tour8/1-sons.md) | Verrou du laser de la Mère-Crachat couvert par la charge | Son | probable |  | revérifié dans le code, à voir en jeu (2678c834) |
+| [S31](unreal-aaa-2026-12-23-tour8/1-sons.md) | Salve du mortier : un seul coup s'entend | Son | probable |  | revérifié dans le code, à voir en jeu (2678c834) |
+| [S34](unreal-aaa-2026-12-23-tour8/1-sons.md) | Voix et mort du Soigneur trop graves pour de petits haut-parleurs | Son | probable |  | revérifié dans le code, à voir en jeu (2678c834) |
 | [T03](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Touches changées ignorées au tutoriel et à l'entraînement | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
 | [T04](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Bouton tenu à la fermeture d'un panneau : le héros agit | Tutoriel | probable |  | revérifié dans le code, à voir en jeu (0b2bb173) |
 | [T08](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | L'ambiance baisse deux fois avec le volume général | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
@@ -391,12 +391,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R12](unreal-aaa-2026-12-22/1-rendu.md) | Lointain et piliers simplifiés | Fonderie | certain |  | ouvert |
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
 | [S11](unreal-aaa-2026-12-22/7-sons.md) | Portail de Faille sans bourdonnement | Son | certain |  | ouvert |
-| [S28](unreal-aaa-2026-12-23-tour6/2-sons.md) | Orbes renvoyées par Fantassin ou Demain-9 : un seul son, aux pieds du héros | Son | certain |  | ouvert, relu (886bfaeb) |
-| [S32](unreal-aaa-2026-12-23-tour8/1-sons.md) | Secousses des ennemis et des objets qui ne s'additionnent plus | Son | certain |  | ouvert |
 | [S33](unreal-aaa-2026-12-23-tour8/1-sons.md) | Ambiance de la forge à l'accueil | Intégration | certain |  | ouvert |
-| [S35](unreal-aaa-2026-12-23-tour8/1-sons.md) | Relance demandée trop tôt : aucun son | Son | certain |  | ouvert |
-| [S36](unreal-aaa-2026-12-23-tour8/1-sons.md) | Mort du Soigneur, prise 2 écrêtée | Son | certain |  | ouvert |
-| [S37](unreal-aaa-2026-12-23-tour8/1-sons.md) | Le soin passe devant des annonces d'attaque | Son | probable |  | ouvert |
 | [U29](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Boutons « View » et « Menu » en anglais | Sauvegarde et réglages | certain |  | ouvert |
 | [U31](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Page Commandes incomplète | Sauvegarde et réglages | certain |  | ouvert |
 | [V29](unreal-aaa-2026-12-23-tour7/5-effets.md) | Anciens et nouveaux effets en double sur un coup et une mort | Effets | probable |  | ouvert |
@@ -442,7 +437,12 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [S21](unreal-aaa-2026-12-23/3-sons.md) | Genou du limiteur de sortie laissé à sa valeur par défaut | Son | probable |  | revérifié dans le code, à voir en jeu (33417912) |
 | [S26](unreal-aaa-2026-12-23-tour6/2-sons.md) | Refus en partie : même son que la validation, mauvais bus | Son | certain |  | revérifié dans le code, à voir en jeu (886bfaeb) |
 | [S27](unreal-aaa-2026-12-23-tour6/2-sons.md) | Le hub garde l'ambiance et l'écho de la Fonderie | Son | probable |  | revérifié dans le code, à voir en jeu (886bfaeb) |
+| [S28](unreal-aaa-2026-12-23-tour6/2-sons.md) | Orbes renvoyées par Fantassin ou Demain-9 : un seul son, aux pieds du héros | Son | certain |  | revérifié dans le code, à voir en jeu (2678c834) |
 | [S29](unreal-aaa-2026-12-23-tour6/2-sons.md) | La notice du son contredit le code | Son | certain |  | revérifié dans le code, à voir en jeu (886bfaeb) |
+| [S32](unreal-aaa-2026-12-23-tour8/1-sons.md) | Secousses des ennemis et des objets qui ne s'additionnent plus | Son | certain |  | revérifié dans le code, à voir en jeu (2678c834) |
+| [S35](unreal-aaa-2026-12-23-tour8/1-sons.md) | Relance demandée trop tôt : aucun son | Son | certain |  | revérifié dans le code, à voir en jeu (2678c834) |
+| [S36](unreal-aaa-2026-12-23-tour8/1-sons.md) | Mort du Soigneur, prise 2 écrêtée | Son | certain |  | revérifié dans le code, à voir en jeu (2678c834) |
+| [S37](unreal-aaa-2026-12-23-tour8/1-sons.md) | Le soin passe devant des annonces d'attaque | Son | probable |  | revérifié dans le code, à voir en jeu (2678c834) |
 | [T06](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Deux modes portent le même nom | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (32cdb996) |
 | [T07](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Phrase maladroite sur la Faille | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
 | [T09](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Refuser sonne comme choisir un héros | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
