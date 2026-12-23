@@ -4913,3 +4913,7 @@
 - À savoir : une riposte différée est jugée avec l'état de fin de tick (bélier déjà fini = plus d'esquive), comme chez Sévère. Aucun ennemi C++ ne riposte dans le tick aujourd'hui.
 - Relecture par un agent neuf : 7,5/10 avant corrections. Tous les défauts signalés sont corrigés sauf la ligne précédente ; pas renotée.
 - Ajout pour le déroulé de partie : `AddStatModifier` et `RemoveStatSource` sur `UBSBrecheComponent` (cartes, niveaux, série, pactes ; pas les objets, déjà posés par `ApplyLootItem`). Test PC : `BestSlayer.Breche.World.StatModifiersReachTheBody`.
+
+## 2026-12-23 (nuit) — Unreal : boss comparés au jeu Godot (claude/nuit-1223-boss-golden → claude/project-thread-4xk2a2-cloud) [En cours, Claude]
+
+Tests de référence des boss : le jeu Godot calcule les règles communes (phases, déséquilibre, tirage des attaques, armure, préparation et récupération) et les fonctions pures des 4 boss sur les vrais bosses.json, le C++ doit retrouver les mêmes nombres. Fichiers neufs seulement (Private/Tests/Golden/, module cloud boss_golden) ; aucun fichier de boss modifié.
