@@ -133,9 +133,9 @@ void FBSMenuHome::BuildMain(TArray<FBSMenuItem>& Out) const
 		const FString Level = NameIn(Catalog.Difficulties, Profile.SuspendedDifficulty);
 		FBSMenuItem It = Make(TEXT("resume"), TEXT("Reprendre la partie"), EBSMenuItemKind::Entry, {Margin - 24.f, Y, MenuW, 78.f});
 		It.Note = Profile.Suspended;
-		It.More = Profile.bSuspendedStale ? FString(TEXT("Le jeu a été mis à jour : elle ne peut plus être reprise"))
+		It.More = !Profile.CanResume() ? Profile.SuspendedWhy
 			: Place + (Place.IsEmpty() || Level.IsEmpty() ? FString() : FString(TEXT("  ·  "))) + Level;
-		It.bEnabled = !Profile.bSuspendedStale;
+		It.bEnabled = Profile.CanResume();
 		It.Rect.H += It.More.IsEmpty() ? 0.f : 24.f;
 		Out.Add(It);
 		Y += It.Rect.H + 4.f;

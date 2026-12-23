@@ -363,6 +363,7 @@ FReply UBSMenuWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const
 	{
 		return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 	}
+	Screen->Env.bPad = false; // un clic, lui, est toujours voulu
 	if (Screen->WantsKey())
 	{
 		Capture(InMouseEvent.GetEffectingButton());

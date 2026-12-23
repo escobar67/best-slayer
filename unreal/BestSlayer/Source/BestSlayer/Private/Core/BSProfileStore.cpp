@@ -1178,6 +1178,13 @@ bool FBSProfileStore::IsSuspendOutdated() const
 	return Disk.Read(BSProfileStoreDetail::SuspendFile, Bytes) && BSSaveJson::Unseal(Bytes, Data) && !IsSameGame(Data);
 }
 
+bool FBSProfileStore::IsSuspendDamaged() const
+{
+	std::string Bytes;
+	FBSSaveValue Data;
+	return HasSuspend() && !(Disk.Read(BSProfileStoreDetail::SuspendFile, Bytes) && BSSaveJson::Unseal(Bytes, Data));
+}
+
 bool FBSProfileStore::SaveSuspend(const FBSSaveValue& Data)
 {
 	if (bReadOnly || !Data.IsObject())

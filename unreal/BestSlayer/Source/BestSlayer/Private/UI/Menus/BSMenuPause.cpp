@@ -415,8 +415,8 @@ void FBSMenuPause::Rebuild()
 		Entry(TEXT("suspend"), T(TEXT("pause.suspend")), Run.bSuspendNow ? FString(TEXT("Partie gardée, à reprendre depuis l'accueil")) : Run.SuspendWhy, Run.bSuspendNow);
 	}
 	// Un écart sépare ce qui garde la partie de ce qui la quitte, nommé quand les deux se côtoient
-	LossY = Run.bSuspendExists && !Run.bTraining ? Y + 26.f : 0.f;
-	Y += LossY > 0.f ? 38.f : 22.f;
+	LossY = Run.bSuspendExists && !Run.bTraining ? Y + 32.f : 0.f;
+	Y += LossY > 0.f ? 46.f : 22.f;
 	if (!Run.bTraining)
 	{
 		Entry(TEXT("abandon"), T(TEXT("pause.abandon")));
@@ -540,7 +540,7 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 			C.Box({Combos->Rect.X + 24.f, Combos->Rect.Bottom() - 6.f, C.TextWidth(Combos->Label, BSMenuDraw::Title(34.f)), 1.f}, SteelLight);
 		}
 		DrawItems(C);
-		if (LossY > 0.f) { C.Text(Left, LossY, FString(TEXT("Quitter sans garder la partie")), BSMenuDraw::Body(18.f, Dim)); }
+		if (LossY > 0.f) { BSMenuDraw::Section(C, Left, LossY, MenuW, FString(TEXT("Quitter sans garder la partie"))); }
 		PaintRun(C);
 	}
 	if (H != nullptr)
@@ -584,7 +584,8 @@ void FBSMenuPause::PaintRun(IBSMenuCanvas& C) const
 	{
 		return;
 	}
-	BSMenuDraw::Section(C, Left, 770.f, MenuW, T(TEXT("pause.sheet.run")));
+	const float Low = LossY > 0.f ? 18.f : 0.f; // une ligne de plus au-dessus
+	BSMenuDraw::Section(C, Left, 770.f + Low, MenuW, T(TEXT("pause.sheet.run")));
 	int32 I = 0;
 	for (const FFigure& Tile : Figures)
 	{
@@ -593,7 +594,7 @@ void FBSMenuPause::PaintRun(IBSMenuCanvas& C) const
 			continue;
 		}
 		const float X = Left + 250.f * static_cast<float>(I % 2);
-		const float Y = 832.f + 98.f * static_cast<float>(I / 2);
+		const float Y = 832.f + Low + 98.f * static_cast<float>(I / 2);
 		C.TextFit(X, Y, 236.f, BSMenuFormat::GroupDigits(Tile.Value), BSMenuDraw::Number(42.f), 26.f);
 		C.Text(X, Y + 28.f, T(Tile.Key), BSMenuDraw::Body(19.f, Dim));
 		++I;

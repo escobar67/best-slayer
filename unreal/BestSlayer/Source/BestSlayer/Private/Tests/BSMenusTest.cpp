@@ -576,12 +576,17 @@ BS_TEST(FBSMenusHomeTest, "BestSlayer.Menus.Accueil")
 	{
 		// Partie d'une ancienne version : expliquée sans clic, ni proposée ni confirmée
 		FBSMenuProfile Old = Kept;
-		Old.bSuspendedStale = true;
+		Old.SuspendedWhy = TEXT("Jeu mis à jour : perdue, sans abandon compté");
 		FBSMenuHome Stale(Slice(), Old);
 		Stale.Resize(1920.f);
 		Wait(Stale, 2.f);
 		BS_TRUE("jouer passe devant", Stale.GetPage().FocusId() == FString(TEXT("play")) && !Stale.GetPage().Find(TEXT("resume"))->bEnabled);
 		BS_TRUE("accueil périmé lisible", PaintFlaws(Stale, "accueil_reprise_perimee").IsEmpty());
+		Old.SuspendedWhy = TEXT("Fichier abîmé : perdue, comptée en abandon");
+		FBSMenuHome Broken(Slice(), Old);
+		Broken.Resize(1920.f);
+		Wait(Broken, 2.f);
+		BS_TRUE("fichier abîmé lisible", PaintFlaws(Broken, "accueil_reprise_abimee").IsEmpty());
 	}
 	FBSMenuHome Warn(Slice(), Kept, EBSMenuHomePhase::Hero);
 	Warn.Resize(1920.f);
@@ -792,7 +797,7 @@ BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 		BS_TRUE("ligne présente", Item != nullptr && Item->bEnabled == bNow);
 		BS_TRUE("pause avec suspension lisible", PaintFlaws(Pause, bNow ? "pause_suspendre" : "pause_suspendre_plus_tard").IsEmpty());
 		if (!bNow) { continue; }
-		Held.SuspendLoss = TEXT("Tu ne le retrouveras pas à la reprise : Marchand Louche, Portail de la Faille. Tout le reste est gardé.");
+		Held.SuspendLoss = TEXT("La reprise ne rendra pas « Marchand Louche » ni « Portail de la Faille ». Ta partie, elle, est gardée.");
 		FBSMenuPause Risk(Slice(), Held);
 		Risk.Resize(1920.f);
 		for (int32 I = 0; I < 3; ++I) { Risk.Input(EBSMenuInput::Down); }

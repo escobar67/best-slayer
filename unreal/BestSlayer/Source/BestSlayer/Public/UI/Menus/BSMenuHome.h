@@ -36,9 +36,9 @@ struct FBSMenuProfile
 	/** Son arène et sa difficulté, en identifiants. */
 	FString SuspendedMap;
 	FString SuspendedDifficulty;
-	/** Partie d'une autre version du jeu : montrée, expliquée, plus jouable. */
-	bool bSuspendedStale = false;
-	bool CanResume() const { return !Suspended.IsEmpty() && !bSuspendedStale; }
+	/** Pourquoi elle n'est plus jouable (jeu mis à jour, fichier abîmé) ; vide : jouable. */
+	FString SuspendedWhy;
+	bool CanResume() const { return !Suspended.IsEmpty() && SuspendedWhy.IsEmpty(); }
 	FBSMenuLaunch Last;
 	/** « Alpha 0.1 · build 12 ». */
 	FString Version;

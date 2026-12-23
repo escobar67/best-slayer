@@ -193,7 +193,11 @@ BS_TEST(FBSCoreMenuSuspendTest, "BestSlayer.Core.Menus.Reprendre")
 	FBSProfileStore Updated(Disk, Later);
 	Updated.Load();
 	BS_FALSE("jeu mis à jour", BSCoreMenuBridge::ToMenu(Updated, &NameOfHero).CanResume());
-	Disk.Files["suspend.json"] = "{ casse";
+	std::string& Kept = Disk.Files["suspend.json"];
+	Kept.replace(Kept.find("radome"), 6, "radame"); // se lit encore, mais la somme de contrôle est fausse
+	BS_FALSE("fichier modifié", BSCoreMenuBridge::ToMenu(Store, &NameOfHero).CanResume());
+	Kept = "{ casse";
+	BS_FALSE("ni proposé", BSCoreMenuBridge::ToMenu(Store, &NameOfHero).CanResume());
 	BS_TRUE("fichier abîmé", BSCoreMenuBridge::ToMenu(Store, &NameOfHero).Suspended == FString(TEXT("Partie illisible")));
 	BS_PASS;
 }

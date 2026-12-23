@@ -221,7 +221,8 @@ FBSMenuProfile BSCoreMenuBridge::ToMenu(const FBSProfileStore& Store, const std:
 			: FString(TEXT("Partie illisible"));
 		Out.SuspendedMap = BSSaveJson::FromUtf8(Info["map"].AsText());
 		Out.SuspendedDifficulty = BSSaveJson::FromUtf8(Info["difficulty"].AsText());
-		Out.bSuspendedStale = Store.IsSuspendOutdated();
+		if (Store.IsSuspendOutdated()) { Out.SuspendedWhy = TEXT("Jeu mis à jour : perdue, sans abandon compté"); }
+		else if (Store.IsSuspendDamaged()) { Out.SuspendedWhy = TEXT("Fichier abîmé : perdue, comptée en abandon"); }
 	}
 	Out.Last = LaunchFromSave(Store.Get()["last_launch"]);
 	return Out;

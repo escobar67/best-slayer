@@ -150,6 +150,8 @@ public:
 	FBSSaveValue SuspendInfo() const;
 	/** Partie saine mais d'une autre version du jeu : plus jouable, et jamais comptée comme un abandon. */
 	bool IsSuspendOutdated() const;
+	/** Fichier là, mais modifié, abîmé ou illisible : perdu, et compté comme un abandon. */
+	bool IsSuspendDamaged() const;
 	/**
 	 * Garde la partie en cours. Data porte au moins seed, mode, hero ; versions et date sont ajoutées ici. Vrai : la partie
 	 * n'est plus « en cours », il faut la quitter.

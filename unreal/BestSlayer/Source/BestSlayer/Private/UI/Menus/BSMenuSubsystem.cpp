@@ -464,7 +464,7 @@ void UBSMenuSubsystem::OpenPause()
 		{
 			const FBSMatchRun& Live = Match->GetRun();
 			Now.SuspendLoss = BSMatchPlay::SuspendLoss(Live.GetEvents().IsActive() ? Live.GetEvents().Active().Label : FString(),
-				Live.GetRift().IsPortalOpen() || Live.GetRift().IsAccepted());
+				Live.GetRift().IsAccepted() ? FString(TEXT("Faille acceptée")) : Live.GetRift().IsPortalOpen() ? FString(TEXT("Portail de la Faille")) : FString());
 		}
 		Now.SuspendWhy = BSMatchPlay::SuspendText(Match->SuspendBar());
 	}
@@ -730,7 +730,7 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 		{
 			// Un autre jeu tenait le profil à l'ouverture de l'accueil : sa partie suspendue n'a pas été annoncée
 			Kept->GetStore().TouchLock();
-			if (Kept->GetStore().HasSuspend() && !Kept->GetStore().IsReadOnly())
+			if (Kept->GetStore().HasSuspend() && !Kept->GetStore().IsReadOnly() && !Kept->GetStore().IsSuspendOutdated() && !Kept->GetStore().IsSuspendDamaged())
 			{
 				Kept->GetNotice().Say(TEXT("Une partie suspendue t'attend : reprends-la, ou lance-en une nouvelle."));
 				RefreshHome();
