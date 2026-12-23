@@ -5,8 +5,8 @@
 	"_moon_lux_per_energy": "Lux par unité d'énergie de la lune : Godot éclaire en albédo × énergie, Unreal en albédo × lux / π, d'où π.",
 	"moon_lux_per_energy": 2.75,
 	"_cd_per_energy": "Candelas par unité d'énergie : égalise l'éclairement de Godot (énergie / d^attenuation) et d'Unreal (cd / d²) à la distance typique de la lumière (feux 4 m, att. 0,9 ; haut-fourneau 6 m, att. 0,8 ; alcôves 3 m, att. 1,7), facteur π compris.",
-	"brazier_cd_per_energy": 3.8,
-	"focal_cd_per_energy": 8.5,
+	"brazier_cd_per_energy": 2.8,
+	"focal_cd_per_energy": 6.5,
 	"alcove_cd_per_energy": 9.5,
 	"_alcove_color": "Teinte des lampes d'arcade : ambre pâle (celle du JSON de Godot, #E8A25A, jaunissait toutes les voûtes ; l'orange franc reste au feu).",
 	"alcove_color": "#F0C391",
@@ -50,11 +50,11 @@
 	"bay_fill_cd": 42.0,
 	"bay_fill_range_m": 6.0,
 	"bay_fill_color": "#8CA0C4",
-	"_court_fill": "Appoint froid sans ombre au-dessus de la bande de cour que le mur prive de lune (côtés d'où vient la lune) : court_fill_cd candelas, portée. moon_specular_scale : part des reflets de la lune (1 = physique), baissée pour que le sol satiné ne blanchisse pas à contre-jour.",
-	"court_fill_cd": 95.0,
-	"court_fill_range_m": 14.0,
-	"moon_specular_scale": 0.3,
+	"_court_fill": "Appoint froid, avec ombre portée, au-dessus de la bande de cour que le mur prive de lune (côtés d'où vient la lune) : court_fill_cd candelas, portée. moon_specular_scale : part des reflets de la lune (1 = physique), baissée pour que le sol satiné ne blanchisse pas à contre-jour.",
+	"court_fill_cd": 360.0,
+	"court_fill_range_m": 16.0,
+	"moon_specular_scale": 0.55,
 	"_backdrop": "Silhouettes de la forteresse derrière les murs (tours à flèche, cheminées d'usine) : nombre (0 = aucune).",
 	"backdrop_towers": 14,
-	"_kit_note": "Valeurs réglées le 2026-12-23 sur l'aperçu du décor modélisé (tools/arena/fonderie/preview.py), pas encore vues dans le moteur : fog_density_scale 16, sky_light 4,5 (le ciel peint éclaire plus que l'ancien ciel vide), brazier 3,8, focal 8,5, door 18, alcove 9,5, bay_fill 42, furnace_mouth 0,2. Les réglages floor_* et backdrop_towers ne servent plus qu'au décor de repli."
+	"_kit_note": "Valeurs réglées le 2026-12-23 sur l'aperçu du décor modélisé (tools/arena/fonderie/preview.py), pas encore vues dans le moteur : fog_density_scale 16, sky_light 4,5 (le ciel peint éclaire plus que l'ancien ciel vide), brazier 2,8, focal 6,5, door 18, alcove 9,5, bay_fill 42, furnace_mouth 0,2. Les réglages floor_* et backdrop_towers ne servent plus qu'au décor de repli."
 }

@@ -131,8 +131,11 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **F-03. Deux machines voisines ne sont jamais du même modèle** ; quatre familles (presse, chaudière, cuves, machine à volant), et des pièces uniques pour casser le rythme : engrenages géants, voûte effondrée, herses, haut-fourneau, porte du boss.
 - **F-04. Lampes des arcades ambre pâle, jamais de barre blanche** : l'ambre franc de Godot jaunissait toutes les voûtes et l'orange doit rester au feu. Chaque lumière a une source visible.
 - **F-08. Un feu ne brûle jamais devant une chaudière** (cuves ou presse à la place) et des bannières gris-bleu marquent la porte du boss : aucune couleur réservée sur les toiles.
-- **F-09. Reflets de la lune réduits à 30 %** (`moon_specular_scale`) : physiques, ils blanchissaient le sol satiné à contre-jour et noyaient ennemis et télégraphes.
-- **F-05. Ciel peint (nuages, lueur basse, château) sur un dôme**, sans atmosphère ni nuages volumétriques du moteur : rendu fixe, moins cher et réglable.
+- **F-09. Reflets de la lune réduits à 55 %** (`moon_specular_scale`), et chaque dalle a son dévers et son poli, donc les reflets se cassent d'une dalle à l'autre : pleins et uniformes, ils blanchissaient le sol satiné à contre-jour et noyaient ennemis et télégraphes.
+- **F-10. Une lampe sur quatre environ est morte** (voûtes effondrées et une machine par côté) et les feux n'ont pas la même taille : le rythme des arcades se casse. L'appoint froid évite le noir.
+- **F-11. L'appoint froid de la cour porte ombre**, contre les murs sud et est qui cachent la lune : sans lui, ni ombre ni jambes lisibles au pied du mur. La contre-lumière des personnages passe de 2 à 3 lux (`presentation.json`).
+- **F-12. Brume de profondeur peinte dans les matières du château** (au-delà de 31 m) : remparts, château et ciel font trois plans, sans épaissir le brouillard de la cour.
+- **F-05. Ciel peint (lune voilée, nuages, lueur basse, château) sur un dôme**, sans atmosphère ni nuages volumétriques du moteur : rendu fixe, moins cher et réglable.
 - **F-06. Les noirs se débouchent par le ciel et un appoint froid**, pas par une exposition plus forte : l'orange reste réservé au feu.
 - **F-07. Sonde de navigation : héros, effets et décor sans collision ne percent plus la navigation**, le héros est garé hors de la cour pendant le contrôle des trajets. Cause probable des 13 trajets refusés, à confirmer sur le PC.
 

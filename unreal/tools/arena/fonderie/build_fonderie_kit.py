@@ -264,10 +264,13 @@ col = lerp(col, Salete.rgb * (0.4 + 0.9 * grey), grime * Salete.a);
 col = lerp(col, Usure.rgb * grey, worn * smoothstep(0.30, 0.62, spot) * Usure.a);
 col *= 0.35 + 0.65 * ao;
 float rough = saturate(lerp(Matiere.x, Matiere.y, Texture2DSample(Rugosite, RugositeSampler, uv).r) + 0.12 * (1.0 - ao));
-"""
+// brume de profondeur : le château se détache des remparts, et du ciel
+float haze = smoothstep({near}, {far}, max(abs(P.x), abs(P.y))) * lerp(1.0, {top}, smoothstep({low}, {high}, P.z));
+""".replace("{near}", num(look.HAZE["near"])).replace("{far}", num(look.HAZE["far"])).replace("{top}", num(look.HAZE["top"])).replace(
+    "{low}", num(look.HAZE["low_m"])).replace("{high}", num(look.HAZE["high_m"]))
 
 
-def surface_master(noise):
+def surface_master(noise, render):
     first = photo("pierre_grain")
     m = Mat("M_FonderieKit")
     m.uv("Uv0").uv("Uv1", 1).uv("Uv2", 2).arena_position().add("VN", m.node(unreal.MaterialExpressionVertexNormalWS))
@@ -275,10 +278,11 @@ def surface_master(noise):
     m.tex("Albedo", first["albedo"], COLOR).tex("Normale", first["normal"], NORMAL).tex("Rugosite", first["rough"], GREY)
     m.vector("Moyenne", (0.16, 0.12, 0.08, 0)).vector("Teinte", (0.15, 0.15, 0.15, 0)).vector("Usure", (0.3, 0.3, 0.3, 0.5))
     m.vector("Salete", (0.05, 0.06, 0.03, 0.8)).vector("Reglages", (0.5, 0.25, 0.5, 1.0)).vector("Matiere", (0.7, 0.98, 0.0, 0.0))
-    m.out(m.custom("couleur", SURFACE + "return max(col, 0.0);", F3), MP.MP_BASE_COLOR)
+    m.out(m.custom("couleur", SURFACE + "return max(col * (1.0 - haze), 0.0);", F3), MP.MP_BASE_COLOR)
+    m.out(m.custom("brume", SURFACE + "return {} * haze * {};".format(f3(render["fog_color"]), num(look.HAZE["gain"])), F3), MP.MP_EMISSIVE_COLOR)
     m.out(m.custom("normale", "float2 n = (Texture2DSample(Normale, NormaleSampler, Uv0 * Reglages.x).xy * 2.0 - 1.0) * Reglages.w;\n"
                    "return normalize(float3(n, 1.0));", F3), MP.MP_NORMAL)
-    misc = m.custom("matiere", SURFACE + "return float3(rough, Matiere.z, 0.5);", F3)
+    misc = m.custom("matiere", SURFACE + "return float3(rough, Matiere.z * (1.0 - haze), 0.5);", F3)
     m.out(m.pick(misc, "r"), MP.MP_ROUGHNESS)
     m.out(m.pick(misc, "g"), MP.MP_METALLIC)
     return m.done()
@@ -302,8 +306,8 @@ struct FFonderieFissure
         p = float2(dot(p, float2(127.1, 311.7)), dot(p, float2(269.5, 183.3)));
         return frac(sin(p) * 43758.5453);
     }
-    // distance (en cellules) à la plus proche frontière de Voronoï
-    float edge(float2 x)
+    // x : distance (en cellules) à la plus proche frontière de Voronoï ; yz : direction vers elle
+    float3 edge(float2 x)
     {
         float2 n = floor(x);
         float2 f = frac(x);
@@ -321,6 +325,7 @@ struct FFonderieFissure
             }
         }
         md = 8.0;
+        float2 way = 0.0;
         for (int l = -2; l <= 2; l++)
         {
             for (int k = -2; k <= 2; k++)
@@ -328,10 +333,10 @@ struct FFonderieFissure
                 float2 g = mg + float2(k, l);
                 float2 r = g + hash(n + g) - f;
                 float2 q = r - mr;
-                if (dot(q, q) > 1e-5) { md = min(md, dot(0.5 * (mr + r), normalize(q))); }
+                if (dot(q, q) > 1e-5) { float e = dot(0.5 * (mr + r), normalize(q)); if (e < md) { md = e; way = normalize(q); } }
             }
         }
-        return md;
+        return float3(md, way);
     }
 };
 FFonderieFissure fissure;
@@ -357,12 +362,21 @@ float spot = FN_N2(p * 3.1);
 float3 col = d * {albedo} * (1.0 - {tone} + 2.0 * {tone} * tone) * (0.55 + 0.9 * macro);
 // fissures : sur une partie des dalles seulement
 float crack = 0.0;
+float chip = 0.0;
+float2 lip = 0.0;
 if (tone > {crack_from})
 {{
     float warp = FN_N1(p * 1.3 + 2.7) - 0.5;
-    crack = (1.0 - smoothstep(0.003, 0.010, fissure.edge((p + warp * float2(0.9, 0.7)) * {crack_scale}))) * smoothstep({crack_from}, {crack_from} + 0.05, tone);
+    float3 e = fissure.edge((p + warp * float2(0.9, 0.7)) * {crack_scale});
+    // largeur irrégulière, tracé interrompu, arêtes ébréchées plus claires
+    float share = smoothstep({crack_from}, {crack_from} + 0.05, tone) * smoothstep(0.36, 0.50, FN_N1(p * 0.8 + 3.3));
+    float width = 0.0012 + 0.0075 * smoothstep(0.35, 0.68, FN_N3(p * 1.1 + 8.3));
+    chip = (1.0 - smoothstep(0.0, 1.0, (e.x - width) / (0.004 + 0.020 * smoothstep(0.42, 0.62, FN_N1(p * 4.3 + 5.0))))) * share;
+    crack = (1.0 - smoothstep(0.35, 1.25, e.x / width)) * share;
+    lip = float2(e.z, e.y) * (chip * 0.35 + crack * 0.25);   // l'arête plonge vers la fissure (repère des uv : u suit Y, v suit X)
 }}
 col = lerp(col, {wear} * grey, worn * smoothstep(0.35, 0.6, spot) * 0.5);
+col = lerp(col, {wear} * grey, chip * {chip_gain});
 col *= 1.0 - crack * {crack_dark};
 col = lerp(col, {moss}, smoothstep(0.52, 0.7, spot * 0.5 + FN_N3(p * 0.45 + 1.9) * 0.6) * smoothstep(17.0, 23.5, edge) * 0.8);
 // suie au pied des îlots
@@ -375,13 +389,16 @@ if (Joint > 0.5)
 }}
 float ring = smoothstep({puddle_from}, {puddle_to}, edge);
 float wet = smoothstep(0.44, 0.62, FN_N1(p * 0.21 + 4.3)) * {wet_amount} * lerp({wet_centre}, 1.0, ring);
-float pud = smoothstep(0.60, 0.635, FN_N3((p + float2(17.0, 5.0)) * 0.30) * (0.75 + 0.25 * ring)) * ring;
-col *= (1.0 - wet * (1.0 - {wet_dark})) * (1.0 - pud * 0.45) * (0.35 + 0.65 * ao);
+float pud = smoothstep(0.600, 0.612, FN_N3((p + float2(17.0, 5.0)) * 0.30) * (0.75 + 0.25 * ring) + (spot - 0.5) * 0.03) * smoothstep(0.35, 0.45, ring);
+col *= (1.0 - wet * (1.0 - pud) * (1.0 - {wet_dark})) * (0.35 + 0.65 * ao);
 float rough = lerp({r0}, {r1}, Texture2DSample(Rugosite, RugositeSampler, uv).r);
+// dévers et poli propres à la dalle : les reflets se cassent d'une dalle à l'autre
+float3 own = frac(tone * float3(37.31, 71.93, 113.17));
+rough *= 1.0 - {gloss} + 1.5 * {gloss} * own.z;
 rough = lerp(rough, {rough_wet}, wet);
-rough = saturate(lerp(rough, {puddle_rough}, pud) + crack * 0.3 + worn * {wear_rough});
+rough = saturate(lerp(rough, {puddle_rough}, pud) + (crack + chip) * 0.25 + worn * {wear_rough});
 """.format(tile=num(f["tile"]), mean=f3(mean), sat=num(f["sat"]), albedo=f3(f["albedo"]), tone=num(f["tone"]),
-           crack_from=num(1.0 - f["crack_share"]), crack_scale=num(f["crack_scale"]), crack_dark=num(1.0 - f["crack_dark"]),
+           crack_from=num(1.0 - f["crack_share"]), crack_scale=num(f["crack_scale"]), crack_dark=num(1.0 - f["crack_dark"]), chip_gain=num(f["chip"]), gloss=num(f["slab_gloss"]),
            wear=f3(f["wear"]), moss=f3(f["moss"]), soot=soot, soot_color=f3(f["soot"]), joint=f3(f["joint"]),
            wet_centre=num(f["wet_centre"]), wear_rough=num(f["wear_rough"]), wet_amount=num(f["wet_amount"]), puddle_from=num(f["puddle_from"]), puddle_to=num(f["puddle_to"]), wet_dark=num(f["wet_dark"]),
            r0=num(f["rough"][0]), r1=num(f["rough"][1]), rough_wet=num(f["rough_wet"]), puddle_rough=num(f["puddle_rough"]))
@@ -396,7 +413,8 @@ def build_floor(arena, noise):
         m.tex("Albedo", t["albedo"], COLOR).tex("Normale", t["normal"], NORMAL).tex("Rugosite", t["rough"], GREY).scalar("Joint", joint)
         m.out(m.custom("couleur", code + "return max(col, 0.0);", F3), MP.MP_BASE_COLOR)
         m.out(m.custom("normale", code + "float2 n = (Texture2DSample(Normale, NormaleSampler, uv).xy * 2.0 - 1.0) * {} * (1.0 - pud);\n"
-                       "return normalize(float3(n, 1.0));".format(num(look.FLOOR["normal"])), F3), MP.MP_NORMAL)
+                       "n += (lip + (own.xy - 0.5) * 2.0 * {}) * (1.0 - pud);\n"
+                       "return normalize(float3(n, 1.0));".format(num(look.FLOOR["normal"]), num(look.FLOOR["slab_tilt"])), F3), MP.MP_NORMAL)
         m.out(m.custom("rugosite", code + "return rough;", F1), MP.MP_ROUGHNESS)
         instance(slot, m.done())
 
@@ -484,7 +502,7 @@ float t = TimeS * 0.35;
 float w = FN_N3(float2(u * 1.5 + seed, v * 1.2 - seed - t)) - 0.5;
 float n = FN_N1(float2(u * 2.6 + w * 1.4 + seed, v * 2.4 - seed - t * 1.6));
 float x = (u - 0.5) * 2.0 - 0.35 * v;
-float a = (1.0 - smoothstep(0.2, 1.0, abs(x + w * 0.9) / (0.22 + 0.55 * v))) * smoothstep(0.32, 0.62, n) * smoothstep(0.0, 0.10, v) * (1.0 - smoothstep(0.35, 1.0, v));
+float a = (1.0 - smoothstep(0.0, 1.0, abs(x + w * 0.9) / (0.22 + 0.55 * v))) * smoothstep(0.28, 0.80, n) * smoothstep(0.0, 0.10, v) * (1.0 - smoothstep(0.35, 1.0, v));
 return a * {};
 """.format(num(fx["steam_alpha"])), F1)
     fade = m.node(unreal.MaterialExpressionDepthFade, fade_distance_default=45.0)
@@ -600,10 +618,19 @@ float n = ciel.fbm(q);
 float n2 = ciel.fbm(q * 2.3 + 11.0);
 float c = smoothstep({thr}, {thr} + {soft}, n * 0.8 + n2 * 0.3);
 float toward = max(dot(d, Sun), 0.0);
+c *= 1.0 - {clear} * smoothstep(0.96593, 0.99863, toward + (n - 0.5) * 0.03);
 float relief = saturate((n - ciel.fbm(q + float2({sx}, {sz}))) * {relief} + 0.5);
 float lit = saturate(smoothstep(0.25, 0.8, relief * 0.65 + n2 * 0.45) * {lit} + pow(toward, 4.0) * 0.4);
 col = lerp(col, lerp({dark}, {bright}, lit), c * veil);
 col += {glow} * {strength} * (pow(toward, 24.0) * 0.8 + pow(toward, 5.0) * 0.25) * (1.0 - c * 0.5) * veil;
+// liseré : bords minces des nuages traversés par la lune ; disque voilé, mers sombres
+col += {bright} * {edge} * 4.0 * c * (1.0 - c) * (0.25 + toward * toward * toward) * veil;
+float mr = length(cross(d, Sun)) / {moon_sin};
+if (toward > 0.9 && mr < 1.0)
+{{
+    float seas = smoothstep(0.42, 0.62, ciel.nz(d.xy * 75.0) * 0.65 + ciel.nz(d.xy * 170.0) * 0.35);
+    col += {moon} * (1.0 - smoothstep(0.93, 1.0, mr)) * (1.0 - 0.55 * seas) * (1.0 - 0.35 * mr * mr * mr * mr) * (1.0 - 0.85 * c);
+}}
 // brouillard de hauteur jusqu'au dôme
 float k = {fall} * alt * {far};
 float h = abs(k) < 0.001 ? 0.6931 : (1.0 - exp2(-clamp(k, -30.0, 60.0))) / k;
@@ -612,7 +639,8 @@ return max(lerp({fog}, col, clear), 0.0);
 """.format(sun=f3(sun), horizon=f3(sk["horizon"]), zenith=f3(sk["zenith"]), ground=f3(sk["ground"]), flatten=num(S["flatten"]),
            scale=num(sk["cloud_scale"] * S["scale"]), offset=num(sk["cloud_offset"]), warp=num(S["warp"]), thr=num((1 - sk["cover"]) * 0.75),
            soft=num(sk["cover_softness"]), sx=num(sun[0] / flat * 0.22), sz=num(sun[2] / flat * 0.22), relief=num(S["relief"]), lit=num(S["lit"]),
-           dark=f3(sk["cloud_dark"]), bright=f3(sk["cloud_lit"]), glow=f3(sk["sun_glow"]), strength=num(sk["sun_strength"]),
+           dark=f3(sk["cloud_dark"]), bright=f3(sk["cloud_lit"]), glow=f3(sk["sun_glow"]), strength=num(sk["sun_strength"]), clear=num(S["moon_clear"]), edge=num(S["edge"]), moon_sin=num(math.sin(math.radians(S["moon_deg"]))),
+           moon=f3(tuple(c * S["moon_nits"] for c in rgb(light["moon_color"]))),
            fall=num(render["fog_height_falloff"] * 0.1), far=num(render["fog_sky_distance_m"]),
            dens=num(light["fog_density"] * render["fog_density_scale"] * 0.1 * render["fog_sky_distance_m"]), fog=f3(render["fog_color"])), F3),
         MP.MP_EMISSIVE_COLOR)
@@ -723,7 +751,7 @@ def build(arena, render, profile):
     noise = texture(os.path.join(SOURCES, "bruit_fonderie.png"), ROOT, "T_FonderieKit_Bruit", False, tc.TC_VECTOR_DISPLACEMENTMAP)
 
     def surfaces():
-        master = surface_master(noise)
+        master = surface_master(noise, render)
         for slot, spec in look.SURFACES.items():
             surface_instance(slot, spec, master)
 

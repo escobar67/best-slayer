@@ -206,36 +206,60 @@
   "lampe_droite": {
    "materials": [
     "Acier",
-    "Tube"
+    "Tube",
+    "Rouille",
+    "Fonte"
    ],
    "box": [
     [
      -1.05,
      -0.06,
-     -0.1
+     -0.2
     ],
     [
      1.05,
-     2.2,
-     0.1
+     1.65,
+     3.39
+    ]
+   ]
+  },
+  "lampe_eteinte": {
+   "materials": [
+    "Acier",
+    "Vide",
+    "Rouille",
+    "Fonte"
+   ],
+   "box": [
+    [
+     -1.05,
+     -0.06,
+     -0.2
+    ],
+    [
+     1.05,
+     1.65,
+     3.39
     ]
    ]
   },
   "lampe_pendante": {
    "materials": [
     "Acier",
-    "Tube"
+    "Tube",
+    "Rouille",
+    "Fonte"
    ],
    "box": [
     [
      -0.39,
-     -0.967,
-     -0.1
+     -0.876,
+     -0.2
     ],
     [
-     0.669,
-     2.4,
-     0.1
+     0.691,
+     1.65,
+     3.39
     ]
    ]
   },
@@ -459,7 +483,7 @@
   },
   "socle": {
    "materials": [
-    "PierreTaille",
+    "PierreSale",
     "Dalle",
     "Rouille",
     "Vide"
@@ -706,9 +730,8 @@
   },
   "effondrement": {
    "materials": [
-    "Pierre",
+    "PierreSale",
     "PierreSombre",
-    "PierreTaille",
     "Rouille",
     "Cuivre"
    ],
@@ -746,7 +769,7 @@
   },
   "eboulis": {
    "materials": [
-    "PierreTaille",
+    "PierreSale",
     "Rouille"
    ],
    "box": [

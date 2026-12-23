@@ -32,6 +32,8 @@ SURFACES = {
     "PierreAppareil": _m("pierre_grain", 0.55, (0.150, 0.156, 0.160), 0.25, (0.72, 0.98), normal=1.2, wear=((0.27, 0.275, 0.27), 0.55), dirt=(MOSS, 0.9), streak=0.85, course=0.62),
     "PierreLointaine": _m("pierre_grain", 0.22, (0.066, 0.072, 0.081), 0.2, (0.80, 0.98), normal=1.3, wear=((0.105, 0.112, 0.12), 0.5), dirt=((0.022, 0.027, 0.020), 0.9), streak=1.15, course=1.15),
     "TailleLointaine": _m("pierre_grain", 0.30, (0.088, 0.094, 0.102), 0.2, (0.80, 0.98), normal=1.2, wear=((0.14, 0.147, 0.155), 0.6), dirt=((0.022, 0.027, 0.020), 0.9), streak=0.8),
+    # socles et gravats de la cour : même pierre, salie par les pas et la suie (la pierre claire du mur attirait l'œil au sol)
+    "PierreSale":   _m("pierre_grain", 0.80, (0.088, 0.092, 0.096), 0.25, (0.62, 0.95), normal=1.2, wear=((0.20, 0.205, 0.205), 0.6), dirt=((0.022, 0.024, 0.017), 0.95), streak=0.5),
     "Toile":        _m("pierre_grain", 1.60, (0.062, 0.074, 0.094), 0.1, (0.86, 0.98), normal=0.35, wear=((0.12, 0.135, 0.155), 0.7), dirt=((0.022, 0.019, 0.016), 0.8), streak=0.9),
     "Rouille":      _m("metal_plaques_rouille", 0.70, (0.098, 0.056, 0.040), 0.5, (0.55, 0.95), 0.25, 1.0, ((0.24, 0.19, 0.165), 0.55), ((0.030, 0.018, 0.013), 0.7), 0.55),
     "Acier":        _m("porte_fer_forge", 0.60, (0.105, 0.112, 0.122), 0.5, (0.38, 0.72), 0.75, 1.0, (STEEL, 0.75), ((0.055, 0.030, 0.020), 0.7), 0.35),
@@ -50,9 +52,10 @@ SURFACES = {
 # satiné ; flaques rares, vers les bords. Les reflets restent plus faibles que les télégraphes : rugosité ≥ rough_wet au centre.
 FLOOR = {
     "tex": "pierre_grain", "tile": 0.33, "albedo": (0.0235, 0.0252, 0.0282), "sat": 0.15, "tone": 0.30, "normal": 0.72,
-    "rough": (0.46, 0.80), "rough_wet": 0.26, "wet_dark": 0.70, "wet_amount": 0.85, "wet_centre": 0.8, "wear_rough": 0.25,
-    "puddle_rough": 0.07, "puddle_from": 14.0, "puddle_to": 20.0,
-    "crack_scale": 0.42, "crack_share": 0.52, "crack_dark": 0.12,
+    "rough": (0.36, 0.70), "rough_wet": 0.20, "wet_dark": 0.72, "wet_amount": 0.85, "wet_centre": 0.8, "wear_rough": 0.25,
+    "puddle_rough": 0.09, "puddle_from": 14.0, "puddle_to": 20.0,
+    "crack_scale": 0.42, "crack_share": 0.52, "crack_dark": 0.30, "chip": 0.55,   # chip : arêtes ébréchées le long des fissures
+    "slab_tilt": 0.030, "slab_gloss": 0.34,   # chaque dalle a son dévers et son poli : les reflets se cassent d'une dalle à l'autre
     "wear": (0.040, 0.043, 0.047), "joint": (0.012, 0.013, 0.014), "moss": (0.020, 0.029, 0.011), "soot": (0.007, 0.007, 0.008),
 }
 
@@ -60,5 +63,8 @@ FLOOR = {
 EMISSIVES = {"Tube": ("#F0C391", 8.0), "Fenetre": ("#D98A45", 1.1)}
 
 # Effets animés (nits et opacités) et ciel couvert (compléments à arena_fonderie.json > sky)
-EFFECTS = {"flame_nits": 11.0, "spark_nits": 26.0, "steam_albedo": (0.55, 0.57, 0.60), "steam_alpha": 0.55}
-SKY = {"flatten": 0.10, "scale": 1.0, "warp": 0.55, "relief": 5.0, "lit": 0.85}
+EFFECTS = {"flame_nits": 8.0, "spark_nits": 26.0, "steam_albedo": (0.55, 0.57, 0.60), "steam_alpha": 0.30}
+# lune : rayon (degrés), nits du disque, éclaircie dans les nuages autour d'elle ; edge = liseré clair au bord des nuages
+SKY = {"flatten": 0.38, "scale": 2.1, "warp": 0.7, "relief": 5.5, "lit": 0.85, "edge": 0.30, "moon_deg": 2.4, "moon_nits": 1.5, "moon_clear": 0.75}
+# Brume de profondeur (surfaces seulement) : de `near` à `far` mètres du centre de la cour, plus légère en hauteur ; sépare remparts, château et ciel
+HAZE = {"near": 31.0, "far": 78.0, "top": 0.45, "low_m": 12.0, "high_m": 42.0, "gain": 1.5}

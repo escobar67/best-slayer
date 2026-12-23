@@ -46,6 +46,7 @@ R = SPAN * 0.85
 KEY = math.sqrt(R * R - (R - W) ** 2)
 FACE = PIER_Z - PIER_DEPTH / 2
 BACK = PIER_Z + PIER_DEPTH / 2
+LAMP_Z = 2.75   # BSFonderieKitImpl::LampZ
 H = BAY / 2
 
 MODULES = {}
@@ -429,32 +430,65 @@ def alcove(k, kind):
         k.beam("Rouille", (3.0, 1.5, z - 0.4), (3.12, 1.24, z - 0.62), 0.035, 0.05)
 
 
-def tube_lamp(k, a, b):
+def tube_lamp(k, a, b, glass="Tube"):
     """Réglette industrielle : carter de tôle, tube, colliers."""
     a, b = [list(map(float, p)) for p in (a, b)]
     k.beam("Acier", (a[0], a[1] + 0.09, a[2]), (b[0], b[1] + 0.09, b[2]), 0.2, 0.07, 0.015)
-    k.cyl("Tube", a, b, 0.045, 10, 0.0)
+    k.cyl(glass, a, b, 0.045, 10, 0.0)
     d = [(b[i] - a[i]) for i in range(3)]
     for t in (0.02, 0.98):
         p = [a[i] + d[i] * t for i in range(3)]
         k.box("Acier", (p[0], p[1] + 0.02, p[2]), (0.08, 0.16, 0.14), 0.015)
 
 
+def lamp_gantry(k, x):
+    """Potence rivetée du mur du fond à l'aplomb du tube, boîtier électrique et gaine : la lampe tient à quelque chose de visible."""
+    far = ALCOVE - 0.45 - LAMP_Z
+    k.beam("Rouille", (x, 1.35, -0.2), (x, 1.35, far), 0.12, 0.16, 0.015)
+    k.beam("Rouille", (x, 0.55, far), (x, 1.3, far - 1.0), 0.09, 0.09, 0.01)
+    k.box("Rouille", (x, 1.0, far + 0.05), (0.4, 1.3, 0.08), 0.015)
+    k.box("Acier", (x, 1.36, 0.0), (0.34, 0.26, 0.28), 0.025)
+    k.pipe("Fonte", [(x + 0.1, 1.5, 0.05), (x + 0.1, 1.52, far * 0.5), (x + 0.1, 1.5, far)], 0.03, 8)
+
+
+def hanger(k, a, b):
+    """Suspente : tige, ridoir et manchons."""
+    k.cyl("Fonte", a, b, 0.02, 8, 0.0)
+    m = [(a[i] + b[i]) / 2 for i in range(3)]
+    k.box("Acier", m, (0.06, 0.2, 0.06), 0.01)
+
+
+def straight_lamp(k, glass):
+    tube_lamp(k, (-1.05, 0, 0), (1.05, 0, 0), glass)
+    lamp_gantry(k, 0.0)
+    k.beam("Rouille", (-0.95, 1.2, 0), (0.95, 1.2, 0), 0.08, 0.1, 0.01)
+    for x in (-0.75, 0.75):
+        hanger(k, (x, 0.12, 0), (x, 1.2, 0))
+    k.pipe("Fonte", [(0.95, 0.12, 0.02), (1.0, 0.7, 0.04), (0.5, 0.95, 0.05), (0.17, 1.3, 0.03)], 0.016, 6)
+
+
 @module("lampe_droite", ground=False)
 def lampe_droite(k):
     """Origine : milieu du tube."""
-    tube_lamp(k, (-1.05, 0, 0), (1.05, 0, 0))
-    for x in (-0.75, 0.75):
-        k.cyl("Acier", (x, 0.12, 0), (x, 2.2, 0), 0.012, 6, 0.0)
+    straight_lamp(k, "Tube")
+
+
+@module("lampe_eteinte", ground=False)
+def lampe_eteinte(k):
+    """Même réglette, tube mort."""
+    straight_lamp(k, "Vide")
 
 
 @module("lampe_pendante", ground=False)
 def lampe_pendante(k):
-    """Un câble a lâché : le tube pend de travers (référence)."""
+    """Une suspente a lâché : le tube pend de travers à l'autre et à son câble (référence)."""
     tube_lamp(k, (-0.35, 0.85, 0), (0.35, -0.85, 0))
-    k.cyl("Acier", (-0.3, 0.85, 0), (-0.3, 2.4, 0), 0.012, 6, 0.0)
-    for i in range(6):
-        k.cyl("Acier", (0.36 + 0.05 * i, -0.8 - 0.07 * i * (6 - i) / 4, 0), (0.41 + 0.05 * i, -0.8 - 0.07 * (i + 1) * (5 - i) / 4, 0), 0.011, 5, 0.0)
+    lamp_gantry(k, -0.1)
+    hanger(k, (-0.3, 0.9, 0), (-0.24, 1.3, 0))
+    pts = [(0.36, -0.75, 0.02), (0.62, -0.5, 0.05), (0.66, 0.2, 0.08), (0.4, 0.9, 0.06), (0.05, 1.28, 0.03)]   # câble d'alimentation resté accroché au bas du tube
+    k.pipe("Fonte", pts, 0.02, 7)
+    k.cyl("Fonte", (0.55, 1.3, 0), (0.6, 0.72, 0.03), 0.02, 7, 0.0)   # suspente rompue
+    k.beam("Rouille", (-0.2, 1.32, 0), (0.62, 1.32, 0), 0.08, 0.1, 0.01)
 
 
 # =====================================================================================================================
@@ -899,7 +933,7 @@ def socle(k):
     r, h = p["radius"], p["height"]
     c8 = math.cos(math.pi / 8)
 
-    def course(ro, ri, y0, y1, per, mat="PierreTaille", b=0.028, batter=0.0):
+    def course(ro, ri, y0, y1, per, mat="PierreSale", b=0.028, batter=0.0):
         for f in range(8):
             a0 = math.pi / 8 + f * math.pi / 4
             P0, P1 = (math.cos(a0), math.sin(a0)), (math.cos(a0 + math.pi / 4), math.sin(a0 + math.pi / 4))
@@ -1091,7 +1125,9 @@ def tower(k, x, z, r, h, seg=8, spire=0.0, lit=()):
     k.lathe("TailleLointaine", (x, h, z), (0, 1, 0), [(r * 1.22, 0), (r * 1.22, 0.7)], seg, 0.08, start=math.pi / seg)
     for i in range(seg):
         a = 2 * math.pi * (i + 0.5) / seg
-        k.box("TailleLointaine", (x + r * 1.1 * math.cos(a), h + 1.25, z + r * 1.1 * math.sin(a)), (r * 0.46, 1.3, 0.5), 0.06, (0, 90 - math.degrees(a), 0), jitter=0.04)
+        up = 1.3 if spire > 0 else 1.3 * k.rng.choice((0.0, 0.35, 0.8, 1.0, 1.0, 1.0))   # merlons tombés sur les tours sans toit
+        if up > 0:
+            k.box("TailleLointaine", (x + r * 1.1 * math.cos(a), h + 0.6 + up / 2, z + r * 1.1 * math.sin(a)), (r * 0.46, up, 0.5), 0.06, (0, 90 - math.degrees(a), 0), jitter=0.06)
     if spire > 0:
         k.lathe("Ardoise", (x, h + 0.9, z), (0, 1, 0), [(r * 0.98, 0), (r * 0.86, 0.5), (r * 0.5, spire * 0.45), (0.05, spire)], seg, start=math.pi / seg)
         k.lathe("Fonte", (x, h + 0.85 + spire, z), (0, 1, 0), [(0.05, 0), (0.22, 0.3), (0.05, 0.6), (0.04, 2.0)], 8)
@@ -1305,12 +1341,12 @@ def effondrement(k):
         h = heap(x, z)
         s = rng.uniform(0.3, 0.85) if i < 46 else rng.uniform(0.14, 0.32)
         yy = h * rng.uniform(0.55, 1.0) if i < 46 else h
-        k.box("Pierre" if i % 3 == 0 else "PierreSombre", (x, max(yy, s * 0.3), z), (s * 1.35, s * 0.72, s * 0.8), 0.05, (rng.uniform(-32, 32), rng.uniform(0, 180), rng.uniform(-28, 28)), jitter=0.05)
+        k.box("PierreSale" if i % 3 == 0 else "PierreSombre", (x, max(yy, s * 0.3), z), (s * 1.35, s * 0.72, s * 0.8), 0.05, (rng.uniform(-32, 32), rng.uniform(0, 180), rng.uniform(-28, 28)), jitter=0.05)
     k.hull("PierreSombre", [V(x, 0, z) for x, z in ((-2.7, -1.2), (2.7, -1.2), (2.7, 1.6), (-2.7, 1.6))], [V(x, 1.5, z) for x, z in ((-0.9, 0.2), (1.9, 0.2), (1.9, 1.4), (-0.9, 1.4))], 0.1)
     # claveaux encore soudés en arc couché, fers tordus
     for i in range(5):
         a = 0.25 + i * 0.24
-        k.box("PierreTaille", (-2.3 + 2.2 * math.sin(a), 0.5 + 2.1 * (1 - math.cos(a)) + 0.3, -0.75), (0.62, 0.56, 0.7), 0.04, (0, 0, math.degrees(a)), jitter=0.015)
+        k.box("PierreSale", (-2.3 + 2.2 * math.sin(a), 0.5 + 2.1 * (1 - math.cos(a)) + 0.3, -0.75), (0.62, 0.56, 0.7), 0.04, (0, 0, math.degrees(a)), jitter=0.015)
     k.ibeam("Rouille", (-2.4, 0.4, 0.2), (1.2, 5.6, 1.0), 0.32, 0.26)
     k.ibeam("Rouille", (2.5, 0.6, -0.7), (0.3, 4.3, 1.1), 0.26, 0.2)
     k.beam("Rouille", (-1.4, 2.0, -0.9), (2.4, 3.2, -0.2), 0.12, 0.16)
@@ -1355,9 +1391,9 @@ def eboulis(k):
         z = -abs(k.rng.gauss(0, 0.26)) - 0.03
         r = k.rng.uniform(0.05, 0.17) * (1.0 if z > -0.35 else 0.55)
         if i < 7:
-            k.box("PierreTaille", (x, r * 0.45, z - 0.06), (r * 2.2, r * 1.0, r * 1.5), 0.03, (k.rng.uniform(-14, 14), k.rng.uniform(0, 180), k.rng.uniform(-14, 14)), jitter=0.02)
+            k.box("PierreSale", (x, r * 0.45, z - 0.06), (r * 2.2, r * 1.0, r * 1.5), 0.03, (k.rng.uniform(-14, 14), k.rng.uniform(0, 180), k.rng.uniform(-14, 14)), jitter=0.02)
         else:
-            k.blob("PierreTaille", (x, r * 0.3, z), r, 0.65, 0.3)
+            k.blob("PierreSale", (x, r * 0.3, z), r, 0.65, 0.3)
     k.beam("Rouille", (-0.9, 0.06, -0.12), (0.7, 0.13, -0.3), 0.09, 0.05, 0.008)
 
 
@@ -1429,7 +1465,7 @@ def build(names=None):
             opts = {"raw": True}
         cut = opts.pop("cut", None)
         if cut:
-            k.grid_cut(cut, ("Pierre", "PierreTaille", "PierreSombre", "PierreAppareil", "PierreLointaine", "TailleLointaine"))
+            k.grid_cut(cut, ("Pierre", "PierreTaille", "PierreSale", "PierreSombre", "PierreAppareil", "PierreLointaine", "TailleLointaine"))
         if opts.pop("plain", False):
             opts["rays"] = 1
         ob = k.finish(**opts)

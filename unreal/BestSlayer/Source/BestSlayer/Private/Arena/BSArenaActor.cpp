@@ -983,7 +983,9 @@ void ABSArenaActor::BuildLighting()
 			{
 				Spec.Color = Calib.AlcoveColor;
 			}
-			AddPointLight(LampName, Lamp.Location, Spec, Cd, bFire && Li.bLocalShadows && Spec.Energy >= Li.LocalShadowMinEnergy);
+			// l'appoint de cour porte ombre : sans lui, personne n'a d'ombre au sol dans la bande privée de lune
+			const bool bShadow = Li.bLocalShadows && (Lamp.Kind == EBSFonderieLight::CourtFill || (bFire && Spec.Energy >= Li.LocalShadowMinEnergy));
+			AddPointLight(LampName, Lamp.Location, Spec, Cd, bShadow);
 		}
 	}
 

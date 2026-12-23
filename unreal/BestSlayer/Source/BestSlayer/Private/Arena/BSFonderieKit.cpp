@@ -49,7 +49,7 @@ const TArray<const TCHAR*>& FBSFonderieKit::Modules()
 		TEXT("eboulis"), TEXT("socle"), TEXT("ilot_lingots"), TEXT("ilot_creuset"), TEXT("ilot_caisses"), TEXT("ilot_poutrelles"),
 		TEXT("sol"), TEXT("cendres"), TEXT("escarbilles"), TEXT("chateau_donjon"), TEXT("chateau_ruine"), TEXT("chateau_tours"),
 		TEXT("cheminee"), TEXT("ciel"), TEXT("banniere"), TEXT("engrenages"),
-		TEXT("effondrement"), TEXT("herse")};
+		TEXT("effondrement"), TEXT("herse"), TEXT("lampe_eteinte")};
 	return Names;
 }
 
@@ -180,9 +180,14 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 			Put(MachineOf(Side, i), W(X + 0.08 * Wobble, 0, MachineZ), Yaw + 1.5f * Wobble, One);
 			// une lampe visible par alcôve éclairée ; une sur trois a lâché d'un côté
 			const bool bHanging = (i + Side * 2) % 3 == 2;
-			const float LampX = X + (bHanging ? 1.7f : -0.3f);
-			Put(bHanging ? TEXT("lampe_pendante") : TEXT("lampe_droite"), W(LampX, LampY, LampZ), Yaw, One);
-			Light(EBSFonderieLight::Alcove, W(LampX, LampY - 0.5, LampZ - 0.25));
+			// travées mortes : tube éteint sur les voûtes effondrées et une machine par côté ; le rythme des arcades se casse
+			const bool bDead = FString(MachineOf(Side, i)) == TEXT("effondrement") || (i + Side * 3) % 7 == 4;
+			const float LampX = X + (bHanging && !bDead ? 1.7f : -0.3f);
+			Put(bDead ? TEXT("lampe_eteinte") : (bHanging ? TEXT("lampe_pendante") : TEXT("lampe_droite")), W(LampX, LampY, LampZ), Yaw, One);
+			if (!bDead)
+			{
+				Light(EBSFonderieLight::Alcove, W(LampX, LampY - 0.5, LampZ - 0.25));
+			}
 			Light(EBSFonderieLight::BayFill, W(X, 2.6, 1.1));
 			if ((i + Side) % 2 == 0)
 			{
@@ -196,14 +201,16 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 		{
 			for (int32 k = -1; k <= 1; ++k)
 			{
-				Light(EBSFonderieLight::CourtFill, W(k * Half * 0.62f, 5.5, -5.5));
+				Light(EBSFonderieLight::CourtFill, W(k * Half * 0.62f + 2.5, 6.0, -1.5));
 			}
 		}
 		for (const float Fx : Layout.ForgeX)
 		{
 			const float Bh = Layout.ForgeBaseHeight;
 			Put(TEXT("forge"), W(Fx, 0, Layout.ForgeZ), Yaw, One);
-			Put(TEXT("flamme"), W(Fx, Bh + 0.5, Layout.ForgeZ), Yaw, One);
+			// feux inégaux : hauteur et largeur propres à chacun
+			const double Tall = 0.72 + 0.17 * ((Side * 2 + (Fx > 0.f ? 1 : 0) * 3) % 4);
+			Put(TEXT("flamme"), W(Fx, Bh + 0.5, Layout.ForgeZ), Yaw + 25.f * Side, FVector(0.8 + 0.2 * Tall, 0.8 + 0.2 * Tall, Tall));
 			Put(TEXT("escarbilles"), W(Fx, Bh + 0.6, Layout.ForgeZ), Yaw, One);
 			Light(EBSFonderieLight::Brazier, W(Fx, Layout.ForgeLightHeight, Layout.ForgeZ - Layout.ForgeLightForward));
 		}

@@ -237,7 +237,16 @@ BS_TEST(FBSFonderieKitLightsTest, "BestSlayer.Arena.Fonderie.EveryLampHasALight"
 	}
 	const int32 Machines = 4 * L.BayCount() - 2;   // sans la porte du boss ni le haut-fourneau
 	BS_EQ("un feu par forge", Count[static_cast<int32>(EBSFonderieLight::Brazier)], 4 * L.ForgeX.Num());
-	BS_EQ("une lampe par machine", Count[static_cast<int32>(EBSFonderieLight::Alcove)], Machines);
+	int32 Lit = 0, Dead = 0;
+	for (const FBSFonderiePlacement& P : Kit.Placements)
+	{
+		const FString Module(P.Module);
+		if (Module == TEXT("lampe_eteinte")) { ++Dead; }
+		else if (Module.StartsWith(TEXT("lampe"))) { ++Lit; }
+	}
+	BS_EQ("une lampe par machine", Lit + Dead, Machines);
+	BS_EQ("une lumière par lampe allumée, aucune pour un tube mort", Count[static_cast<int32>(EBSFonderieLight::Alcove)], Lit);
+	BS_TRUE("quelques travées mortes, la plupart éclairées", Dead >= 3 && Dead * 2 < Lit);
 	BS_EQ("un appoint par machine", Count[static_cast<int32>(EBSFonderieLight::BayFill)], Machines);
 	BS_EQ("une lueur de haut-fourneau", Count[static_cast<int32>(EBSFonderieLight::Focal)], 1);
 	BS_EQ("une lueur de porte", Count[static_cast<int32>(EBSFonderieLight::Door)], 1);

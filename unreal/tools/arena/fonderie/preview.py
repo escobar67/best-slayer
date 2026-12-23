@@ -45,7 +45,7 @@ VIEWS = {
     "centre_nord": ((0, 3), 0, -10, True), "centre_sud": ((0, -3), 180, -10, True), "centre_est": ((-3, 0), 90, -10, True),
     "centre_ouest": ((3, 0), 270, -10, True), "sud_nord": ((-3, 19), 10, -10, False), "machines_ouest": ((-15.5, 7), 285, -6, False),
     "machines_est": ((14, 6), 75, -6, False), "haut_fourneau": ((-4, -14), 0, -6, False), "porte": ((4, -13.5), 4, -6, False),
-    "forge": ((-9.5, -18), -35, -8, False), "presse": ((18.5, -4), 90, -2, False), "ciel": ((0, 14), 20, 4, False), "sol": ((-15, 12), 215, -28, False),
+    "forge": ((-9.5, -18), -35, -8, False), "presse": ((18.5, -4), 90, -2, False), "ciel": ((0, 14), 20, 4, False), "sol": ((-15, 12), 215, -28, False), "lune": ((-6, -8), 145, 19, False),
 }
 
 
@@ -150,10 +150,13 @@ def uvs(i):
     return S(S.node("ShaderNodeUVMap", uv_map=("UVMap", "UVMap.001", "UVMap.002")[i]).outputs[0])
 
 
-def principled(color, rough, metal, normal=None):
+def principled(color, rough, metal, normal=None, glow=None):
     n = S.node("ShaderNodeBsdfPrincipled", {"Base Color": color, "Roughness": rough, "Metallic": metal})
     if normal is not None:
         S.put(n.inputs["Normal"], normal)
+    if glow is not None:
+        S.put(n.inputs["Emission Color"], glow[0])
+        S.put(n.inputs["Emission Strength"], glow[1])
     S.tree.links.new(n.outputs[0], S.tree.nodes.new("ShaderNodeOutputMaterial").inputs[0])
 
 
@@ -200,8 +203,11 @@ def surface(m):
     c = cscale(c, 0.35 + 0.65 * ao)
     r = tex(m["tex"], "rough", uv, False)
     rough = (m["rough"][0] + (m["rough"][1] - m["rough"][0]) * r + (0.12 * (1.0 - ao))).sat()
+    H = look.HAZE
+    haze = step(H["near"], H["far"], S.math("MAXIMUM", S.math("ABSOLUTE", px), S.math("ABSOLUTE", py))) * (1.0 - (1.0 - H["top"]) * step(H["low_m"], H["high_m"], pz))
+    c = cscale(c, 1.0 - haze)
     nm = S.node("ShaderNodeNormalMap", {"Strength": m["normal"], "Color": tex(m["tex"], "normal", uv, False)}, uv_map="UVMap")
-    principled(c, rough, m["metal"], S(nm.outputs[0]))
+    principled(c, rough, m["metal"] * (1.0 - haze), S(nm.outputs[0]), (rgb(RENDER["fog_color"]), haze * H["gain"]))
 
 
 def floor(joint):
@@ -220,10 +226,15 @@ def floor(joint):
     # fissures : cellules déformées, sur une partie des dalles seulement
     warp = noise(flat, 1.3, 4.0) - 0.5
     cell = S(S.node("ShaderNodeTexVoronoi", {"Vector": vec(px + warp * 0.9, py + warp * 0.7), "Scale": f["crack_scale"]}, feature="DISTANCE_TO_EDGE").outputs[0])
-    crack = (1.0 - step(0.003, 0.010, cell)) * step(1.0 - f["crack_share"], 1.0 - f["crack_share"] + 0.05, tone)
+    # largeur irrégulière, tracé interrompu, arêtes ébréchées plus claires
+    share = step(1.0 - f["crack_share"], 1.0 - f["crack_share"] + 0.05, tone) * step(0.36, 0.50, noise(vec(px + 3.0, py + 8.0), 0.8, 3.0))
+    width = 0.0012 + 0.0075 * step(0.35, 0.68, noise(vec(px + 8.3, py + 1.1), 1.1, 3.0))
+    chip = (1.0 - step(0.0, 1.0, (cell - width) / (0.004 + 0.020 * step(0.42, 0.62, noise(vec(px + 5.0, py), 4.3, 3.0))))) * share
+    crack = (1.0 - step(0.35, 1.25, cell / width)) * share
     # usure des arêtes et passage
     spot = noise(flat, 3.1, 5.0, 0.65)
     c = cmix(c, cscale(f["wear"], grey), (1.0 - sharp) * step(0.35, 0.6, spot) * 0.5)
+    c = cmix(c, cscale(f["wear"], grey), chip * f["chip"])
     c = cscale(c, 1.0 - crack * (1.0 - f["crack_dark"]))
     # mousse des bords, suie autour des îlots et des feux
     edge = S.math("MAXIMUM", S.math("ABSOLUTE", px), S.math("ABSOLUTE", py))
@@ -239,16 +250,20 @@ def floor(joint):
     # humidité : film satiné par plaques ; flaques rares, seulement vers les bords
     ring = step(f["puddle_from"], f["puddle_to"], edge)
     wet = step(0.44, 0.62, noise(flat, 0.21, 4.0, 0.6)) * f["wet_amount"] * (f["wet_centre"] + (1.0 - f["wet_centre"]) * ring)
-    pud = step(0.60, 0.635, noise(vec(px + 17.0, py + 5.0), 0.30, 3.0) * (0.75 + 0.25 * ring)) * ring
-    c = cscale(c, (1.0 - wet * (1.0 - f["wet_dark"])) * (1.0 - pud * 0.45) * (0.35 + 0.65 * ao))
+    pud = step(0.600, 0.612, noise(vec(px + 17.0, py + 5.0), 0.30, 3.0) * (0.75 + 0.25 * ring) + (spot - 0.5) * 0.03) * step(0.35, 0.45, ring)
+    c = cscale(c, (1.0 - wet * (1.0 - pud) * (1.0 - f["wet_dark"])) * (0.35 + 0.65 * ao))
     r = tex(f["tex"], "rough", uv, False)
     rough = f["rough"][0] + (f["rough"][1] - f["rough"][0]) * r
+    ra, rb, rc = (S.math("FRACT", tone * k) for k in (37.31, 71.93, 113.17))   # hasards propres à la dalle
+    rough = rough * (1.0 - f["slab_gloss"] + 1.5 * f["slab_gloss"] * rc)
     rough = rough + (f["rough_wet"] - rough) * wet
-    rough = (rough + (f["puddle_rough"] - rough) * pud + crack * 0.3 + (1.0 - sharp) * f["wear_rough"]).sat()
-    bump = S.node("ShaderNodeBump", {"Strength": 0.6, "Distance": 0.012, "Height": 1.0 - crack})
+    rough = (rough + (f["puddle_rough"] - rough) * pud + (crack + chip) * 0.25 + (1.0 - sharp) * f["wear_rough"]).sat()
+    bump = S.node("ShaderNodeBump", {"Strength": 0.7, "Distance": 0.014, "Height": 1.0 - crack * 0.6 - chip * 0.4})
     nm = S.node("ShaderNodeNormalMap", {"Strength": f["normal"] * (1.0 - pud), "Color": tex(f["tex"], "normal", uv, False)}, uv_map="UVMap")
     S.put(bump.inputs["Normal"], S(nm.outputs[0]))
-    principled(c, rough, 0.0, S(bump.outputs[0]))
+    lean = cscale(vec(ra - 0.5, rb - 0.5), 2.0 * f["slab_tilt"] * (1.0 - pud))
+    n = S.node("ShaderNodeVectorMath", {0: S(bump.outputs[0]), 1: lean}, operation="ADD")
+    principled(c, rough, 0.0, S(S.node("ShaderNodeVectorMath", {0: S(n.outputs[0])}, operation="NORMALIZE").outputs[0]))
 
 
 def emit(color, strength, alpha=None):
@@ -324,7 +339,7 @@ def material(name):
         n = noise(vec(u * 2.6 + w * 1.4 + t, v * 2.4 - t), 1.0, 5.0, 0.6)
         x = (u - 0.5) * 2.0 - 0.35 * v
         wide = 0.22 + 0.55 * v
-        a = (1.0 - step(0.2, 1.0, S.math("ABSOLUTE", x + w * 0.9) / wide)) * step(0.32, 0.62, n) * step(0.0, 0.10, v) * (1.0 - step(0.35, 1.0, v))
+        a = (1.0 - step(0.0, 1.0, S.math("ABSOLUTE", x + w * 0.9) / wide)) * step(0.28, 0.80, n) * step(0.0, 0.10, v) * (1.0 - step(0.35, 1.0, v))
         d = S(S.node("ShaderNodeBsdfDiffuse", {0: look.EFFECTS["steam_albedo"]}).outputs[0])
         tr = S(S.node("ShaderNodeBsdfTranslucent", {0: look.EFFECTS["steam_albedo"]}).outputs[0])
         b = S(S.node("ShaderNodeMixShader", {0: 0.5, 1: d, 2: tr}).outputs[0])
@@ -338,7 +353,7 @@ def material(name):
 # =====================================================================================================================
 # Ciel (même fonction que CIEL_CODE), scène, lumières
 # =====================================================================================================================
-def sky_image(w=2048, h=1024):
+def sky_image(w=4096, h=2048):
     sk = ARENA["sky"]
     ang = math.radians(LIGHT["moon_rotation_deg"][0]), math.radians(LIGHT["moon_rotation_deg"][1])
     sun = np.array([math.cos(ang[0]) * math.sin(ang[1]), -math.sin(ang[0]), math.cos(ang[0]) * math.cos(ang[1])])
@@ -373,12 +388,18 @@ def sky_image(w=2048, h=1024):
     thr = 1 - sk["cover"]
     c = ss(thr * .75, thr * .75 + sk["cover_softness"], n * .8 + n2 * .3)
     toward = np.maximum(d @ sun, 0)
+    c = c * (1 - look.SKY["moon_clear"] * ss(math.cos(math.radians(15)), math.cos(math.radians(3)), toward + (n - .5) * .03))
     # relief : différence de densité vers le soleil (ventres sombres, crêtes claires)
     s2 = np.array([sun[0], sun[2]]) / math.hypot(sun[0], sun[2]) * .22
     relief = np.clip((n - fbm(cuv + s2)) * look.SKY["relief"] + .5, 0, 1)
     lit = ss(.25, .8, relief * .65 + n2 * .45) * look.SKY["lit"] + toward ** 4 * .4
     col = mix(col, mix(C["cloud_dark"], C["cloud_lit"], np.clip(lit, 0, 1)), c * ss(-.01, .12, alt))
     col = col + C["sun_glow"] * (sk["sun_strength"] * (toward ** 24 * .8 + toward ** 5 * .25) * (1 - c * .5) * ss(-.01, .12, alt))[..., None]
+    # liseré : bords minces des nuages traversés par la lune ; disque voilé, mers sombres
+    col = col + C["cloud_lit"] * (look.SKY["edge"] * 4 * c * (1 - c) * (.25 + toward ** 3) * ss(-.01, .12, alt))[..., None]
+    r = np.degrees(np.arccos(np.clip(d @ sun, -1, 1))) / look.SKY["moon_deg"]
+    disc = (1 - ss(.93, 1.0, r)) * (1 - .55 * ss(.42, .62, nz(d[..., [0, 1]] * 75.0) * .65 + nz(d[..., [0, 1]] * 170.0) * .35)) * (1 - .35 * np.clip(r, 0, 1) ** 4)
+    col = col + np.array(rgb(LIGHT["moon_color"])) * (look.SKY["moon_nits"] * disc * (1 - .85 * c))[..., None]
     return np.concatenate((col, np.ones((h, w, 1))), -1).astype(np.float32)
 
 
@@ -468,7 +489,7 @@ def lights(sc, plan):
         "Alcove": (R["alcove_color"], al["light_energy"] * R["alcove_cd_per_energy"], 0.1, False, R.get("alcove_range_m", al["light_range"])),
         "Door": (ARENA["boss_door"]["light_color"], ARENA["boss_door"]["light_energy"] * R["door_cd_per_energy"], 0.1, False, al["light_range"]),
         "DoorSill": (ARENA["boss_door"]["light_color"], R["door_sill_energy"] * R["door_cd_per_energy"], 0.1, False, 5.0),
-        "CourtFill": (R["bay_fill_color"], R["court_fill_cd"], 0.3, False, R["court_fill_range_m"]),
+        "CourtFill": (R["bay_fill_color"], R["court_fill_cd"], 0.3, True, R["court_fill_range_m"]),
         "BayFill": (R["bay_fill_color"], R["bay_fill_cd"], 0.3, False, R["bay_fill_range_m"]),
     }
     for kind, x, y, z in plan:
@@ -509,7 +530,7 @@ def lights(sc, plan):
 
 
 def world(sc):
-    img = bpy.data.images.new("ciel", 2048, 1024, float_buffer=True, is_data=True)
+    img = bpy.data.images.new("ciel", 4096, 2048, float_buffer=True, is_data=True)
     img.pixels.foreach_set(sky_image().ravel())
     img.pack()
     w = sc.world = bpy.data.worlds.new("w")
