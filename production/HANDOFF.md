@@ -4975,3 +4975,12 @@
 - ATTEND LE PC : compilation MSVC ; place réelle de la main dans la pose d'incantation ; bloom, viseur et foule ; captures des trois critères.
 - Suite du 23/12 (H18 à H22) : croissants au repos sans feu quand le vrai éclat est affiché ; éventail loin du viseur ; au départ, les éclats filent de la main vers l'avant ; formes provisoires gardées si le matériau lumineux manque (`ABSVfxWorld::ShowsFire`) ; charge perdue sans salve quand la partie finit ou que les cartes s'ouvrent (`UBSMatchHeroRig::AbandonCharge`). Relecture neuve : 7,5/10, remarques sur Sévère corrigées ensuite sauf une : le feu d'un croissant s'éteint net à son retour en orbite.
 - Même défaut, PAS corrigé ici : clic tenu en fin de partie, Demain-9 et Brèche lancent encore leur coup chargé.
+
+## 2026-12-23 — Unreal : deux écarts du contrôle AAA de Brèche, H15 et H17 (branche claude/project-thread-r54s04 → claude/project-thread-4xk2a2-cloud, PR brouillon)
+
+- H15 : le Bond du bélier joue une onde courte au point de départ (`BSVfxRecipes::BrecheLeap`, rayon `leap_radius`), ouverte dans le sens du saut (Godot : à l'opposé de la caméra).
+- H17 : la charge du Mur d'acier bat tous les 12 ticks, comme Godot (nouvel événement `ChargePulse`, ratio 0 à 1). Plus que Godot : les éclats grossissent, montent et s'écartent avec la charge. Aucune lumière par battement (quota photosensible).
+- Preuves (rendu approché, pas une capture Unreal) : `production/qa/evidence/unreal-breche-aaa-2026-12-23/`. À refaire : `bash unreal/tools/vfx-preview/preview.sh <dossier> breche_ 3`.
+- Aussi : charge perdue sans coup quand la partie finit ou que les cartes s'ouvrent (`AbandonCharge`, une ligne dans `BSMatchHeroRig`), comme Sévère. Reste Demain-9.
+- Tests : `bash unreal/tools/cloud-tests/run.sh breche vfx`. ATTEND LE PC : compilation MSVC et regard en jeu (Bond à 11 m/s à travers son onde, charge en mêlée).
+- Relecture par un agent neuf : 7/10 avant corrections, pas renotée.

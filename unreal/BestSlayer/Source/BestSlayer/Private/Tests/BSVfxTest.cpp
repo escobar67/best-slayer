@@ -142,10 +142,11 @@ namespace BSVfxTestKit
 		case 80: FantassinReturnSlash(S, C, P, Fwd, 280.f, 50.f, 1.f, 20.f); return true;
 		case 81: FantassinDashCatch(S, C, P, Fwd); return true;
 		case 82: FantassinSwordLit(S, C, P, P + FVector(70, 0, 60), 1.f, 0.3f); FantassinBladeLight(S, C, P); return true;
+		case 84: BrecheLeap(S, C, Zero, Fwd); return true;
 		default: return false;
 		}
 	}
-	const int32 RecipeCount = 84;
+	const int32 RecipeCount = 85;
 }
 
 BS_TEST(FBSVfxMarksLayerTest, "BestSlayer.Vfx.Fantassin.MarksHaveTheirOwnLayer")
@@ -823,6 +824,41 @@ BS_TEST(FBSVfxDemainHeldTest, "BestSlayer.Vfx.Demain.HeldEffects")
 		FBSDemainFx Left;
 		Left.LungeStart(FVector::ZeroVector, BSVfxTestKit::Fwd, false, true);
 		BS_TRUE("La lance passe à gauche", Left.Shoulder(FVector::ZeroVector).Y < 0.0);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxBrecheMovesTest, "BestSlayer.Vfx.Recipes.BrecheLeapAndCharge")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	FBSVfxSim Leap = BSVfxTestKit::Sim(C);
+	const FVector From(300, 200, 0);
+	BSVfxRecipes::BrecheLeap(Leap, C, From, FVector(0, 1, 0));
+	BS_TRUE("Bond : un front", Leap.GetBlades().Num() > 0);
+	if (Leap.GetBlades().Num() == 0)
+	{
+		BS_PASS;
+	}
+	const FBSVfxBlade& Front = Leap.GetBlades()[0];
+	BS_NEAR("Rayon de la fiche", Front.R1, C.Breche.N(TEXT("aaa.leap_radius")) * 100.f, 0.01f);
+	BS_NEAR("Au point de départ, X", Front.Center.X, From.X, 0.01);
+	BS_NEAR("Au point de départ, Y", Front.Center.Y, From.Y, 0.01);
+	BS_NEAR("Ouvert dans le sens du saut", Front.Dir.Y, 1.0, 1e-3);
+	BS_TRUE("Jamais un cercle fermé", Front.HalfDeg < 180.f);
+
+	int32 Last = 0;
+	for (int32 I = 0; I < 3; ++I)
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		BSVfxRecipes::BrecheCharge(S, C, FVector::ZeroVector, 0.5f * I, false);
+		S.Step(1.f / 60.f);
+		FBSVfxMesh Glow, Dust, Solid;
+		S.Build(FVector(-600, 0, 300), Glow, Dust, Solid);
+		const int32 Seen = Glow.Vertices.Num() + Dust.Vertices.Num() + Solid.Vertices.Num();
+		BS_TRUE("Chaque battement montre plus que le précédent", Seen > Last);
+		BS_EQ("Un battement n'est pas un flash", S.GetLights().Num(), 0);
+		Last = Seen;
 	}
 	BS_PASS;
 }

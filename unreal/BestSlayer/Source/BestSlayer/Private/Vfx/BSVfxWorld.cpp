@@ -1068,14 +1068,19 @@ void ABSVfxWorld::OnBreche(const FBSBrecheEventInfo& Event)
 	case EBSBrecheEventKind::RamStart:
 		BSVfxRecipes::BrecheRam(Sim, Config, Feet, Dir);
 		break;
-	case EBSBrecheEventKind::ChargeReady:
-		BSVfxRecipes::BrecheCharge(Sim, Config, HeroFeet(), 0.5f, false);
+	case EBSBrecheEventKind::ChargePulse:
+		// Rien sur ChargeReady, comme Godot : un éclat hors cadence casserait la montée
+		BSVfxRecipes::BrecheCharge(Sim, Config, HeroFeet(), Event.Ratio, false);
 		break;
 	case EBSBrecheEventKind::ChargeFull:
 		BSVfxRecipes::BrecheCharge(Sim, Config, HeroFeet(), 1.f, true);
 		break;
 	case EBSBrecheEventKind::Push:
 		BSVfxRecipes::BrechePush(Sim, Config, Feet, Dir, Event.RadiusCm, Event.HalfAngleDeg);
+		break;
+	case EBSBrecheEventKind::Leap:
+		// Ouverte dans le sens du saut (Godot : à l'opposé de la caméra) : elle montre où part Brèche
+		BSVfxRecipes::BrecheLeap(Sim, Config, Ground, Dir);
 		break;
 	case EBSBrecheEventKind::PlungeLand:
 		BSVfxRecipes::BrecheDisc(Sim, Config, Ground, HeroFacing(), Event.RadiusCm, 0.28f, 0.8f);
