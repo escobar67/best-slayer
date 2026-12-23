@@ -12,6 +12,8 @@
 namespace BSProfileSubsystemDetail
 {
 	TWeakObjectPtr<UBSProfileSubsystem> ActiveProfile;
+	/** Le profil range les parties complètes en solo sous « arena_solo_<mode> » ; la partie ne connaît que son mode. */
+	const char* const SoloPrefix = "arena_solo_";
 
 	bool ReadGameData(const std::string& Name, std::string& Out)
 	{
@@ -162,4 +164,59 @@ void UBSProfileSubsystem::RecordMatch(EBSMatchResult Result, const FBSMatchMeasu
 	}
 	Store->RecordMatch(Result, Measures);
 	OnMatchRecorded.Broadcast(Store->GetLastReport());
+}
+
+// --- Partie suspendue -----------------------------------------------------------------------------------------------------
+
+bool UBSProfileSubsystem::SuspendRun(const FBSRunSave& Save)
+{
+	FBSRunSave Kept = Save;
+	Kept.Mode = BSProfileSubsystemDetail::SoloPrefix + Kept.Mode;
+	return Store->SaveSuspend(BSRunSave::Encode(Kept));
+}
+
+bool UBSProfileSubsystem::PrepareResume()
+{
+	if (Prepared.IsValid())
+	{
+		return true;
+	}
+	const FBSSaveValue Data = Store->ReadSuspend();
+	if (!Data.IsObject())
+	{
+		return false; // le profil l'a dit au joueur
+	}
+	TUniquePtr<FBSRunSave> Read = MakeUnique<FBSRunSave>();
+	if (!BSRunSave::Decode(Data, *Read))
+	{
+		Say(TEXT("La partie suspendue est illisible : elle compte comme un abandon."));
+		Store->AbandonSuspend();
+		return false;
+	}
+	if (Read->Mode.rfind(BSProfileSubsystemDetail::SoloPrefix, 0) == 0)
+	{
+		Read->Mode.erase(0, std::string(BSProfileSubsystemDetail::SoloPrefix).size());
+	}
+	Prepared = MoveTemp(Read);
+	return true;
+}
+
+bool UBSProfileSubsystem::StartPrepared()
+{
+	Prepared.Reset();
+	return Store->StartSuspend();
+}
+
+void UBSProfileSubsystem::ReturnPrepared()
+{
+	const bool bKept = Prepared.IsValid() || Store->HasSuspend();
+	Prepared.Reset();
+	Say(bKept ? TEXT("La partie n'a pas pu reprendre. Elle est gardée : réessaie depuis l'accueil.")
+		: TEXT("La partie suspendue n'a pas pu être reprise."));
+}
+
+void UBSProfileSubsystem::AbandonSuspend()
+{
+	Prepared.Reset();
+	Store->AbandonSuspend();
 }

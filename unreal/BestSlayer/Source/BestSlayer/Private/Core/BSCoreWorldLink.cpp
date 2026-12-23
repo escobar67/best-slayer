@@ -142,6 +142,15 @@ void UBSCoreWorldLink::Sample()
 	bWon = Match->IsVictory();
 }
 
+void UBSCoreWorldLink::LetGo()
+{
+	bLive = false;
+	if (GetWorld() != nullptr)
+	{
+		GetWorld()->GetTimerManager().ClearTimer(SampleTimer);
+	}
+}
+
 void UBSCoreWorldLink::Leave()
 {
 	Sample();

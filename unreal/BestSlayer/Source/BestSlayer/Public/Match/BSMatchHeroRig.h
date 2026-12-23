@@ -33,6 +33,19 @@ struct FBSDemain9EventInfo;
 struct FBSHeroHurtInfo;
 struct FBSSevereEventInfo;
 
+/** Ce qu'une partie suspendue garde du héros, en plus de ses stats. */
+struct BESTSLAYER_API FBSMatchVitals
+{
+	float Health = 0.f;
+	/** Charge de l'ultime (points). */
+	float Ultimate = 0.f;
+	/** Recharge restante de la compétence (s). */
+	float SkillCooldown = 0.f;
+	int32 BreathKillsLeft = 0;
+	/** Brèche : armure gagnée en garde. */
+	float GuardArmor = 0.f;
+};
+
 /** Coup porté par le héros de la partie, quel que soit son kit. */
 struct BESTSLAYER_API FBSMatchHit
 {
@@ -44,6 +57,8 @@ struct BESTSLAYER_API FBSMatchHit
 	FName Tag;
 	FName DamageType;
 	FVector Direction = FVector::ForwardVector;
+	/** Coup d'un objet, pas d'un geste du héros : ses effets ne portent pas la couleur du héros. */
+	bool bItem = false;
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnMatchHit, const FBSMatchHit&);
@@ -166,6 +181,9 @@ public:
 	void TakeSpecial(const FString& Special, const FString& SourceId, bool bKitKnows = false);
 	/** Soin de la partie (Sang Chaud) : jamais au-delà des PV max, jamais sur un mort. */
 	void Heal(float Amount);
+	FBSMatchVitals GetVitals() const;
+	/** Partie reprise, une fois stats, objets et pactes reposés : ni soin ni perte de PV n'est compté. */
+	void RestoreVitals(const FBSMatchVitals& Kept);
 
 	// --- Duel entre héros (PvP) --------------------------------------------------------------------------------------
 	/** Ce que fait le héros, pour les règles d'un duel ; FromCm : d'où vient le coup. Faux tant qu'aucun kit n'est prêt. */

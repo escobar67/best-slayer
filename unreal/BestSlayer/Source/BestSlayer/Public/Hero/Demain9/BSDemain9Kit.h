@@ -324,6 +324,8 @@ public:
 	/** Coup en cours : ses phases (ticks) calent l'animation. */
 	const FBSAttackRunner& GetRunner() const { return Runner; }
 	FBSHeroBody& GetBody() { return Body; }
+	/** Recharge complète de la compétence, objets compris (s). */
+	float SkillCooldownTotal() const;
 	const FBSUltimateGauge& GetGauge() const { return Gauge; }
 	FBSUltimateGauge& GetGauge() { return Gauge; }
 	bool IsAttacking() const { return bAttacking; }
@@ -485,7 +487,6 @@ private:
 	void OnMeleeHit(uint64 Id, bool bFinisher, IBSHeroWorld& World);
 	void OnDashHit(uint64 Id, IBSHeroWorld& World);
 	void RunnerHeal(const FBSKitHit& Hit, const FBSKitHitResult& Result, uint64 Target, IBSHeroWorld& World);
-	float SkillCooldownTotal() const;
 	void RefundSkillCooldown(float Fraction);
 
 	// --- Ultime (hero_ultimate.gd, roster_kit.gd > ultimate) ---

@@ -232,6 +232,17 @@ void UBSHeroItemsComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+void UBSHeroItemsComponent::RestoreBreath(int32 KillsLeft)
+{
+	if (!Effects.IsValid())
+	{
+		return;
+	}
+	FBSItemEffectsState Kept = Effects->SaveState();
+	Kept.BreathKillsLeft = FMath::Max(KillsLeft, 0);
+	Effects->LoadState(Kept);
+}
+
 void UBSHeroItemsComponent::AddSpecial(const FString& Special)
 {
 	if (!Special.IsEmpty()) { Specials.Add(Special); }

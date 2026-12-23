@@ -229,6 +229,12 @@ namespace BSSettingsModel
 	BESTSLAYER_API std::string Canonical(const std::string& Key);
 	/** Touche connue et libre : ni réservée (Échap, F11, Start), ni mouvement de souris. */
 	BESTSLAYER_API bool IsBindable(const std::string& Key);
+	/** Faux : la molette, qui ne se tient pas, pour une action qui se tient (se déplacer, tourner la caméra, fiche, relance). */
+	BESTSLAYER_API bool CanServe(const std::string& Action, const std::string& Key);
+	/** « Gamepad_LeftStick_Up » → stick « Gamepad_Left2D » et sens Up. Faux si la touche n'est pas un sens de stick. */
+	BESTSLAYER_API bool StickSideOf(const std::string& Key, std::string& Stick, EBSMapKind& Side);
+	/** Part (0 à 1) d'un stick poussé dans un sens, portée dans le sens de l'axe voulu ; le sens opposé ne donne rien. X et Y : stick, puis résultat. */
+	BESTSLAYER_API void StickSide(EBSMapKind From, EBSMapKind To, float& X, float& Y);
 	/** Nom affiché, dans la disposition du joueur (« Espace », « Clic gauche », « RT ») ; « — » sans touche. */
 	BESTSLAYER_API FString LabelOf(const std::string& Key, const FBSKeyLayout& Layout = FBSKeyLayout());
 
@@ -256,4 +262,15 @@ namespace BSSettingsModel
 
 	/** Toutes les lignes du contexte d'entrées : touches choisies, touches fixes, sticks entiers quand c'est possible. */
 	BESTSLAYER_API std::vector<FBSMappedKey> Resolve(const FBSBindings& B, const FBSKeyLayout& Layout);
+
+	// --- Touches fixes : étal et pause, une seule liste pour la partie, la page des commandes et les invites ---------------
+	/** Touches qui achètent l'article Slot (0 à 2), telles qu'Unreal les annonce : chiffres, rangée AZERTY, pavé, flèches, croix. */
+	BESTSLAYER_API std::vector<std::string> ShopKeys(int32 Slot);
+	BESTSLAYER_API std::vector<std::string> PauseKeys();
+	/** L'autre nom de la même touche, avec ou sans Maj en AZERTY (« One » et « Ampersand ») ; vide pour les autres. */
+	BESTSLAYER_API std::string TwinOf(const std::string& Key);
+	/** Celles que le joueur n'a pas prises pour une action de combat (Mapped : Resolve) ; les deux noms d'une touche cèdent ensemble. */
+	BESTSLAYER_API std::vector<std::string> FreeKeys(const std::vector<std::string>& Fixed, const std::vector<FBSMappedKey>& Mapped);
+	/** Celle à montrer parmi plusieurs qui font la même chose : le chiffre d'abord (« 1 », jamais « & »), sinon la première. */
+	BESTSLAYER_API std::string BestKey(const std::vector<std::string>& Shown, EBSBindSlot Slot);
 }

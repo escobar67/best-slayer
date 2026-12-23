@@ -53,7 +53,7 @@ namespace BSSettingsModelDetail
 		{"Gamepad_FaceButton_Bottom", TEXT("A")}, {"Gamepad_FaceButton_Right", TEXT("B")}, {"Gamepad_FaceButton_Left", TEXT("X")},
 		{"Gamepad_FaceButton_Top", TEXT("Y")}, {"Gamepad_LeftShoulder", TEXT("LB")}, {"Gamepad_RightShoulder", TEXT("RB")},
 		{"Gamepad_LeftTrigger", TEXT("LT")}, {"Gamepad_RightTrigger", TEXT("RT")}, {"Gamepad_LeftThumbstick", TEXT("L3")},
-		{"Gamepad_RightThumbstick", TEXT("R3")}, {"Gamepad_Special_Left", TEXT("View")}, {"Gamepad_Special_Right", TEXT("Menu")},
+		{"Gamepad_RightThumbstick", TEXT("R3")}, {"Gamepad_Special_Left", TEXT("Vue")}, {"Gamepad_Special_Right", TEXT("Start")},
 		{"Gamepad_DPad_Up", TEXT("Croix ↑")}, {"Gamepad_DPad_Down", TEXT("Croix ↓")}, {"Gamepad_DPad_Left", TEXT("Croix ←")},
 		{"Gamepad_DPad_Right", TEXT("Croix →")},
 		{"Gamepad_LeftStick_Up", TEXT("Stick G ↑")}, {"Gamepad_LeftStick_Down", TEXT("Stick G ↓")},
@@ -381,6 +381,43 @@ bool BSSettingsModel::IsBindable(const std::string& Key)
 	return !Holds(Reserved, Key) && (IsLetter(Key) || IsFunction(Key) || NameOf(Key) != nullptr);
 }
 
+bool BSSettingsModel::CanServe(const std::string& Action, const std::string& Key)
+{
+	if (Key != "MouseScrollUp" && Key != "MouseScrollDown")
+	{
+		return true;
+	}
+	std::string Axis;
+	EBSMapKind Kind = EBSMapKind::Button;
+	return Action != "sheet" && Action != "offer_reroll" && !BSSettingsModelDetail::AxisOf(Action, Axis, Kind);
+}
+
+bool BSSettingsModel::StickSideOf(const std::string& Key, std::string& Stick, EBSMapKind& Side)
+{
+	static const std::pair<const char*, EBSMapKind> Ways[] = {
+		{"Up", EBSMapKind::Up}, {"Down", EBSMapKind::Down}, {"Left", EBSMapKind::Left}, {"Right", EBSMapKind::Right}};
+	for (const char* Hand : {"Left", "Right"})
+	{
+		for (const std::pair<const char*, EBSMapKind>& Way : Ways)
+		{
+			if (Key == std::string("Gamepad_") + Hand + "Stick_" + Way.first)
+			{
+				Stick = std::string("Gamepad_") + Hand + "2D";
+				Side = Way.second;
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+void BSSettingsModel::StickSide(EBSMapKind From, EBSMapKind To, float& X, float& Y)
+{
+	const float Pushed = std::max(0.f, From == EBSMapKind::Right ? X : From == EBSMapKind::Left ? -X : From == EBSMapKind::Up ? Y : -Y);
+	X = To == EBSMapKind::Right ? Pushed : To == EBSMapKind::Left ? -Pushed : 0.f;
+	Y = To == EBSMapKind::Up ? Pushed : To == EBSMapKind::Down ? -Pushed : 0.f;
+}
+
 FString BSSettingsModel::LabelOf(const std::string& Key, const FBSKeyLayout& Layout)
 {
 	if (Key.empty())
@@ -419,7 +456,7 @@ std::vector<std::string> BSSettingsModel::Assign(FBSBindings& B, const std::stri
 {
 	std::vector<std::string> Swapped;
 	const std::string Wanted = Canonical(Key);
-	if (FindAction(Action) == nullptr || !IsBindable(Wanted))
+	if (FindAction(Action) == nullptr || !IsBindable(Wanted) || !CanServe(Action, Wanted))
 	{
 		return Swapped;
 	}
@@ -434,7 +471,7 @@ std::vector<std::string> BSSettingsModel::Assign(FBSBindings& B, const std::stri
 	for (std::string Other = FindConflict(B, Action, Wanted); !Other.empty(); Other = FindConflict(B, Action, Wanted))
 	{
 		B.Keys[Other].Of(Slot).clear();
-		if (FindConflict(B, Other, Previous).empty())
+		if (CanServe(Other, Previous) && FindConflict(B, Other, Previous).empty())
 		{
 			B.Keys[Other].Of(Slot) = Previous;
 		}
@@ -502,7 +539,7 @@ FBSBindings BSSettingsModel::ReadBindings(const FBSSaveValue& Saved)
 			const FBSSaveValue& V = Saved[A.Id][Name];
 			const std::string Key = Canonical(V.AsText());
 			// Un texte vide est un choix (touche cédée à une autre action) ; une touche absente reprend son défaut
-			if (V.IsText() && (Key.empty() || (IsBindable(Key) && SlotOf(Key) == Slot)))
+			if (V.IsText() && (Key.empty() || (IsBindable(Key) && CanServe(A.Id, Key) && SlotOf(Key) == Slot)))
 			{
 				Out.Keys[A.Id].Of(Slot) = Key;
 				Chosen.push_back(A.Id);
@@ -591,4 +628,71 @@ std::vector<FBSMappedKey> BSSettingsModel::Resolve(const FBSBindings& B, const F
 		}
 	}
 	return Out;
+}
+
+std::vector<std::string> BSSettingsModel::ShopKeys(int32 Slot)
+{
+	// Rangée des chiffres en AZERTY : sans Maj, ses touches sont & é "
+	static const std::vector<std::string> All[3] = {
+		{"One", "Ampersand", "NumPadOne", "Left", "Gamepad_DPad_Left"},
+		{"Two", "E_AccentAigu", "NumPadTwo", "Up", "Gamepad_DPad_Up"},
+		{"Three", "Quote", "NumPadThree", "Right", "Gamepad_DPad_Right"}};
+	return Slot >= 0 && Slot < 3 ? All[Slot] : std::vector<std::string>();
+}
+
+std::vector<std::string> BSSettingsModel::PauseKeys() { return {"Escape", "P", "Gamepad_Special_Right"}; }
+
+std::string BSSettingsModel::TwinOf(const std::string& Key)
+{
+	static const char* const Pairs[3][2] = {{"One", "Ampersand"}, {"Two", "E_AccentAigu"}, {"Three", "Quote"}};
+	for (const char* const (&Pair)[2] : Pairs)
+	{
+		if (Key == Pair[0]) { return Pair[1]; }
+		if (Key == Pair[1]) { return Pair[0]; }
+	}
+	return std::string();
+}
+
+std::vector<std::string> BSSettingsModel::FreeKeys(const std::vector<std::string>& Fixed, const std::vector<FBSMappedKey>& Mapped)
+{
+	std::vector<std::string> Out;
+	for (const std::string& Key : Fixed)
+	{
+		const std::string Twin = TwinOf(Key);
+		const bool bTaken = std::any_of(Mapped.begin(), Mapped.end(), [&Key, &Twin](const FBSMappedKey& Line)
+		{
+			const FBSInputActionDef* const Def = FindAction(Line.Action);
+			// Les touches d'une offre ne servent qu'écran des cartes ouvert : l'étal est alors fermé
+			return (Line.Key == Key || Line.Key == Twin) && (Def == nullptr || (Def->bWired && !Def->bOffer));
+		});
+		if (!bTaken)
+		{
+			Out.push_back(Key);
+		}
+	}
+	return Out;
+}
+
+std::string BSSettingsModel::BestKey(const std::vector<std::string>& Shown, EBSBindSlot Slot)
+{
+	std::string First;
+	for (const std::string& Key : Shown)
+	{
+		if (SlotOf(Key) != Slot)
+		{
+			continue;
+		}
+		for (const char* Digit : {"One", "Two", "Three"})
+		{
+			if (Key == Digit || TwinOf(Key) == Digit)
+			{
+				return Digit;
+			}
+		}
+		if (First.empty())
+		{
+			First = Key;
+		}
+	}
+	return First;
 }

@@ -10,6 +10,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Engine/World.h"
@@ -59,9 +60,11 @@ int32 UBSDamageNumbersWidget::NativePaint(const FPaintArgs& Args, const FGeometr
 	}
 	const float NowS = static_cast<float>(GetWorld()->GetTimeSeconds());
 	const float S = BSHudPaint::Scale1080(AllottedGeometry);
+	const float Asked = static_cast<float>(UBSSettingsSubsystem::Current().NumberSize);
 	for (const FBSDamageNumber& N : Numbers->GetItems())
 	{
-		const FBSDamageNumberLook L = Numbers->Look(N, NowS);
+		FBSDamageNumberLook L = Numbers->Look(N, NowS);
+		L.SizePx *= Asked;
 		FVector2D Pos;
 		if (L.Alpha <= 0.01f || !UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, N.At + FVector(0, 0, L.RiseCm), Pos, false))
 		{

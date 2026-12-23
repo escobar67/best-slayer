@@ -1099,7 +1099,12 @@ void FBSSevereKit::UseSkill()
 	Emit(EBSSevereEvent::SealPlaced, FString(), Zone, SealRadius());
 	Sound(TEXT("severe_braise"), Feet);
 	Sound(TEXT("severe_fireball"), Zone);
-	Body.StartSkillCooldown(FMath::Max(Config.SkillCooldown * Stats.GetOr(TEXT("skill_cooldown_mult"), 1.f), 0.f));
+	Body.StartSkillCooldown(SkillCooldownTotal());
+}
+
+float FBSSevereKit::SkillCooldownTotal() const
+{
+	return FMath::Max(Config.SkillCooldown * Stats.GetOr(TEXT("skill_cooldown_mult"), 1.f), 0.f);
 }
 
 void FBSSevereKit::CutSkillCooldown(float Seconds)

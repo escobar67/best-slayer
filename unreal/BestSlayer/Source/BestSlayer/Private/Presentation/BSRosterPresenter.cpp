@@ -13,6 +13,7 @@
 #include "Presentation/BSClipAnimInstance.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Presentation/BSPresentationData.h"
+#include "Vfx/BSAaaWorld.h"
 
 namespace
 {
@@ -460,7 +461,7 @@ void UBSRosterPresenter::TickProps()
 	}
 	if (const UBSBrecheComponent* B = Breche.Get())
 	{
-		const float Stature = Body->GetMesh() ? static_cast<float>(Body->GetMesh()->GetRelativeScale3D().X) : 1.f;
+		const float Stature = ABSAaaWorld::HeroStature(Body); // la pierre des remparts ne s'écrase pas avec le corps
 		float Spread = 1.f;
 		float Drop = 0.f;
 		FVector Carry = FVector::ZeroVector; // le corps quitte sa capsule pendant une séquence : les boucliers tenus le suivent

@@ -134,7 +134,6 @@ private:
 	ABSBossBase* FindBoss();
 	void BindHero(UBSHeroCombatComponent* Combat);
 	void RefreshSafeZone(const FGeometry& Geo, float Dt);
-	void DetectInputDevice();
 	UFUNCTION() void HandleHeroHurt(const FBSHeroHurtInfo& Hurt);
 	UFUNCTION() void HandleBossStagger(float Value, float Maximum);
 	UFUNCTION() void HandleBossStaggered();

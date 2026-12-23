@@ -132,7 +132,7 @@ void UBSRunHudWidget::Listen(UBSProgressionSubsystem& Progress)
 
 void UBSRunHudWidget::HandleItemTaken(int32 PlayerSlot, const FBSItemDef& Item)
 {
-	if (const UBSProgressionSubsystem* P = Heard.Get(); P && PlayerSlot == P->LocalSlot) { Board.PushItem(BSRunHudFill::Item(Item, 1, CardArt)); }
+	if (const UBSProgressionSubsystem* P = Heard.Get(); P && PlayerSlot == P->LocalSlot && !P->IsReplaying()) { Board.PushItem(BSRunHudFill::Item(Item, 1, CardArt)); }
 }
 
 void UBSRunHudWidget::HandleResourceGained(int32 PlayerSlot, const TArray<FBSResourceAmount>& Gains, int32 OverflowXp)

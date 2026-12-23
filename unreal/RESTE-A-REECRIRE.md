@@ -12,8 +12,8 @@ fichiers et recherche de noms, pas par relecture ligne à ligne : l'écart fin e
 | `src/levels` | La Fonderie, Radôme, porte de forge, tas du Recycleur, tutoriel, entraînement | Hub (492), arène PvP (497), nouveau décor de la Fonderie (`eupq3n`) | Astres morts et portails de vague : fil lancé, rien de poussé |
 | `src/ui` hors PvP | HUD, cartes, fiche, pause, fin de partie, options, crédits, chargement, accueil, sauvegarde | Forge (492) | Salon en ligne, écran de reconnexion, affichage du signal de coop : confiés au fil de l'interface |
 | `src/ui/pvp` | — | HUD, salon, fin (497) | — |
-| `src/core` | Sauvegarde, réglages, touches, sons, musique, retours de coup | — | — |
-| `src/vfx` | Effets des héros, des ennemis, des boss et effets AAA (PR 493, 523) | Suite de 523 : V36 à V39 et points partiels | — (`src/vfx` revu fichier par fichier : le reste est porté sous d'autres noms, ou vient avec 497 et les portails de vague) |
+| `src/core` | Sauvegarde, suspension et reprise de partie, réglages, touches, sons, musique, retours de coup | — | — |
+| `src/vfx` | Effets des héros, des ennemis, des boss et effets AAA (PR 493, 523, 526) | — | — (`src/vfx` revu fichier par fichier : le reste est porté sous d'autres noms, ou vient avec 497 et les portails de vague) |
 
 ## La réécriture est complète quand
 
