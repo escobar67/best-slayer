@@ -5,6 +5,7 @@
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
+#include "Vfx/BSDemainFx.h"
 #include "Vfx/BSVfxConfig.h"
 #include "Vfx/BSVfxFeedback.h"
 #include "BSVfxWorld.generated.h"
@@ -88,6 +89,9 @@ public:
 	 */
 	FBSOnFeltShake OnFeltShake;
 
+	/** Ce corps est-il le héros dont les effets sont montrés ici ? */
+	bool Follows(const AActor* Body) const;
+
 	const FBSVfxSim& GetSim() const { return Sim; }
 	/** Vrai quand les flammes se dessinent ; faux si leur matériau manque : les formes provisoires doivent alors rester. */
 	bool ShowsFire() const { return bFireShown; }
@@ -147,6 +151,7 @@ private:
 	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;
 	TWeakObjectPtr<UBSSevereKitComponent> Severe;
 	TWeakObjectPtr<UBSDemain9KitComponent> Demain;
+	FBSDemainFx DemainFx;
 	TWeakObjectPtr<UBSBrecheComponent> Breche;
 	FDelegateHandle SpawnHandle, FantassinHandle, FantassinKitHandle, BrecheHandle, EliteZoneHandle;
 
@@ -164,6 +169,8 @@ private:
 	bool Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS);
 	void Felt(const FVector& At, float Trauma, float KickM);
 	FVector FloorUnder(const FVector& At) const;
+	/** Place libre (cm) de From vers Along avant un mur. */
+	float ClearAhead(const FVector& From, const FVector& Along) const;
 	FVector HeroFeet() const;
 	FVector HeroFacing() const;
 	/** Main de Sévère qui charge l'Éventail, sur le corps en lévitation. */
