@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Porter le tutoriel et l'entraînement vers Unreal ») : relecture du branchement. Consignes et
+  interaction suivent les touches réglées par le joueur (elles restaient sur F et ZQSD) ; la dépouille des boss
+  d'Entraînement garde sa dissolution au lieu de s'enfoncer avant. 661/661 au cloud, jamais vu en moteur. `DECISIONS.md` T-25, T-27.
 - 2026-12-23 (Claude, fil « Réécrire Best Slayer sous Unreal », intégration) : **lots 498 à 516 réunis et branchés** sur
   `claude/project-thread-4xk2a2-cloud` : caméra, visée, arrivées et plans des héros, clavier du joueur, interface de partie, sept ennemis,
   Radôme, sons, sauvegarde et réglages, tutoriel et entraînement (ouverts depuis l'accueil, retour à l'accueil, porte réparée à chaque appel).

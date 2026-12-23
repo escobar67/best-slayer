@@ -207,5 +207,6 @@ Décidé par le fil « Porter le tutoriel et l'entraînement » (2026-12-23), co
 - **T-22. Ce qui est caché attend.** La réussite d'une carte ou d'une Faille se valide quand son panneau est fermé ; un niveau demandé à terre est donné à la relance ; le HUD s'efface pendant l'entrée du boss, sauf panneau ouvert.
 - **T-23. Le rouge de danger est celui des options de couleurs** partout (zone, cran, bandeau « TOUCHÉ », vie basse, barre du boss).
 - **T-24. Le tutoriel a un écran de fin** (absent de Godot) : portrait, actions apprises, « Retour à l'accueil », « Autre héros », « Rester ici ». Il vient après la bannière et n'écoute pas la première demi-seconde et vise « Rester ici » d'abord.
-- **T-25. Les consignes montrent les lettres du clavier réel** (ZQSD ou WASD, disposition lue sous Windows) ; les deux jeux de touches sont liés par `ABSMatchPlayerController`.
+- **T-25. Les consignes et l'interaction suivent les touches réglées par le joueur** (`UBSSettingsSubsystem::KeyLabel`, `UBSInputBinder`), dans sa disposition ; F1, Ctrl 1 à 4 et Échap restent fixes.
 - **T-26. Les cartes de niveau passent avant le panneau d'Entraînement**, qui se retire. Sans la matière des zones, la zone rouge du tutoriel est montrée par une lumière et le journal le dit.
+- **T-27. À l'Entraînement, la dépouille d'un boss suit sa mise en scène** (dissolution après 8 à 10 s) au lieu de s'enfoncer à 4,4 s. Un nouveau boss la retire aussitôt.

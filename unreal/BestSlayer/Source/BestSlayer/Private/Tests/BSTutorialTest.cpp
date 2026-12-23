@@ -232,10 +232,31 @@ BS_TEST(FBSTutorialKeysTest, "BestSlayer.Tutorial.Touches")
 	const TArray<FString> Board = BSTutorial::KeyNames(Walk, false);
 	BS_EQ("quatre touches au clavier", Board.Num(), 4);
 	BS_TRUE("ZQSD", Board[0] == FString(TEXT("Z")) && Board[1] == FString(TEXT("Q")));
-	BSTutorial::SetAzerty(false);
-	const TArray<FString> Qwerty = BSTutorial::KeyNames(Walk, false);
-	BSTutorial::SetAzerty(true);
-	BS_TRUE("WASD sur un clavier américain", Qwerty.Num() == 4 && Qwerty[0] == FString(TEXT("W")) && Qwerty[1] == FString(TEXT("A")));
+	BSTutorial::SetKeySource([](const FString& Action, bool bPad)
+	{
+		return bPad ? FString(TEXT("LB")) : (Action == FString(TEXT("attack")) ? FString(TEXT("Clic gauche")) : (Action == FString(TEXT("jump")) ? FString() : FString(TEXT("Retour arrière"))));
+	});
+	BS_TRUE("la touche du joueur", BSTutorial::KeyName(TEXT("interact"), false) == FString(TEXT("Retour arrière")) && BSTutorial::KeyName(TEXT("dash"), true) == FString(TEXT("LB")));
+	BS_TRUE("souris en court", BSTutorial::KeyName(TEXT("attack"), false) == FString(TEXT("Clic G")));
+	BS_TRUE("sans réponse : touche de départ", BSTutorial::KeyName(TEXT("jump"), false) == FString(TEXT("Espace")));
+	BS_TRUE("la marche reste un stick", BSTutorial::KeyName(TEXT("move_left"), true) == FString(TEXT("Stick G")));
+	for (const float W : {1920.f, 1440.f})
+	{
+		// Longs noms de touches : rien ne déborde
+		FBSTutorialModel M;
+		M.Reset(Shipped());
+		FBSTutorialOverlay O(Catalog(), Shipped(), M);
+		O.Aim = Aim();
+		O.Hero = Fighter(TEXT("severe"));
+		O.Labels = World();
+		O.Tick(1.f);
+		BS_TRUE("HUD lisible", OverlayFlaws(O, W < 1500.f ? TEXT("hub_tuto_touches_4_3") : TEXT("hub_tuto_touches"), W).IsEmpty());
+		FBSTutorialInfo Forge(Catalog(), FBSTutorialInfo::ETopic::Forge, Shipped().ForgeLines, TEXT("severe"));
+		Forge.Resize(W);
+		Wait(Forge, 1.f);
+		BS_TRUE("forge lisible", PaintFlaws(Forge, W < 1500.f ? TEXT("hub_tuto_forge_touches_4_3") : TEXT("hub_tuto_forge_touches"), W).IsEmpty());
+	}
+	BSTutorial::SetKeySource(nullptr);
 	BS_EQ("un seul stick à la manette", BSTutorial::KeyNames(Walk, true).Num(), 1);
 	BS_TRUE("action inconnue : rien", BSTutorial::KeyName(TEXT("voler"), false).IsEmpty());
 	BS_EQ("un coup simple", BSTutorial::EventsOfHit(TEXT("attack_1")).Num(), 1);

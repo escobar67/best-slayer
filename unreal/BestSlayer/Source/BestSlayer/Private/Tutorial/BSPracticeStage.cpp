@@ -537,7 +537,8 @@ void ABSPracticeStage::SinkCorpse(float Dt)
 	{
 		return;
 	}
-	if (UBSBossStage::HoldsBody(Body)) { return; } // ses morceaux projetés s'effacent d'eux-mêmes
+	// Les dépouilles mises en scène (UBSBossStage) se dissolvent puis partent d'elles-mêmes : les enfoncer avant cacherait tout
+	if (BossJson.Has(Body->BossId.ToString() + TEXT(".model.shatter.vanish.after_s"))) { return; }
 	CorpseAge += Dt;
 	if (CorpseAge < SinkFromS)
 	{

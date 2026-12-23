@@ -74,7 +74,7 @@ void BSTrainingDraw::Crosshair(IBSMenuCanvas& C, const FBSTrainingAim& Aim, floa
 void BSTrainingDraw::Labels(IBSMenuCanvas& C, const TArray<FBSMenuHubLabel>& List, bool bPad, float MarginPx, float Zoom)
 {
 	using namespace BSMenuTint;
-	const FString KeyName(bPad ? TEXT("X") : TEXT("F"));
+	const FString KeyName = BSTutorial::KeyName(TEXT("interact"), bPad);
 	TArray<FBSMenuRect> Placed;
 	for (const FBSMenuHubLabel& L : List)
 	{

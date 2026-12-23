@@ -378,11 +378,13 @@ void FBSTutorialInfo::PaintSign(IBSMenuCanvas& C, const FString& Line, const FBS
 	{
 		const FString Key = BSTutorial::KeyName(TEXT("interact"), Env.bPad);
 		const float Side = 56.f;
-		const FBSMenuRect Cap{Mid - Side * 0.5f, Cy - Side * 0.5f, Side, Side};
+		const FBSMenuTextStyle Big = BSMenuDraw::Strong(Key.Len() > 8 ? 18.f : (Key.Len() > 3 ? 22.f : 32.f)).Aligned(EBSMenuAlign::Center);
+		const float Wide = FMath::Clamp(C.TextWidth(Key, Big) + 24.f, Side, R.W);
+		const FBSMenuRect Cap{Mid - Wide * 0.5f, Cy - Side * 0.5f, Wide, Side};
 		C.Box(Cap, FBSMenuColor{0.08f, 0.09f, 0.105f, 0.95f});
 		C.Frame(Cap, 1.f, Soft.WithA(0.6f));
 		C.Box({Cap.X, Cap.Bottom() - 4.f, Cap.W, 4.f}, Soft.WithA(0.45f));
-		C.Text(Mid, Cy + 11.f, Key, BSMenuDraw::Strong(32.f).Aligned(EBSMenuAlign::Center));
+		C.Text(Mid, Cy + 11.f, Key, Big);
 	}
 	else if (Is(TEXT("tuto.forge.cost")))
 	{

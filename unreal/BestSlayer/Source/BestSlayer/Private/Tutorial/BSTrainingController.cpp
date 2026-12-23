@@ -3,6 +3,8 @@
 #include "Arena/BSArenaStage.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
+#include "Core/BSInputBinder.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "Blueprint/UserWidget.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -21,10 +23,6 @@
 #include "UI/Menus/BSMenuTravel.h"
 #include "UI/Menus/BSMenuWidget.h"
 #include "Vfx/BSVfxWorld.h"
-
-#if PLATFORM_WINDOWS
-#include "Windows/WindowsHWrapper.h"
-#endif
 
 namespace BSTrainingControllerDetail
 {
@@ -86,17 +84,14 @@ bool ABSTrainingController::Attach(ABSTrainingStage* InStage)
 		// Le moteur lie F1 à la vue en fil de fer hors version publiée : ici, F1 ouvre le panneau
 		PlayerInput->DebugExecBindings.RemoveAll([](const FKeyBind& Bind) { return Bind.Key == EKeys::F1; });
 	}
-	ReadKeyboard();
+	// Consignes : les touches réglées par le joueur, dans sa disposition ; elles suivent un changement en cours de route
+	BSTutorial::SetKeySource([](const FString& Action, bool bPad)
+	{
+		const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get();
+		return Mine != nullptr ? Mine->KeyLabel(Action, bPad) : FString();
+	});
 	ApplySettings();
 	return true;
-}
-
-void ABSTrainingController::ReadKeyboard()
-{
-#if PLATFORM_WINDOWS
-	// Lettre gravée à la place du W américain (code matériel 0x11) : Z sur un clavier français
-	BSTutorial::SetAzerty(::MapVirtualKeyW(0x11, 1 /* MAPVK_VSC_TO_VK */) == 'Z');
-#endif
 }
 
 void ABSTrainingController::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -347,7 +342,8 @@ void ABSTrainingController::ReadKeys()
 	{
 		return;
 	}
-	bOpenedByPad = WasInputKeyJustPressed(EKeys::Gamepad_Special_Left) || WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Left) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Right);
+	const bool bInteract = UBSInputBinder::WasJustPressed(*this, TEXT("interact"));
+	bOpenedByPad = WasInputKeyJustPressed(EKeys::Gamepad_Special_Left) || (bInteract && !UBSInputBinder::WasJustPressed(*this, TEXT("interact"), true)) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Right);
 	if (WasInputKeyJustPressed(EKeys::F1) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Left))
 	{
 		S->OnPanelKey();
@@ -368,7 +364,7 @@ void ABSTrainingController::ReadKeys()
 	{
 		return;
 	}
-	if (WasInputKeyJustPressed(EKeys::F) || WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Left))
+	if (bInteract)
 	{
 		S->OnInteract();
 	}
