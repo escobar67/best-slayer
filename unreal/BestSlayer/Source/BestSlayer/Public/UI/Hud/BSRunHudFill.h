@@ -4,6 +4,7 @@
 #include "Items/BSTransformations.h"
 #include "Progression/BSRunProgression.h"
 #include "UI/Hud/BSRunHudBoard.h"
+#include "UI/Hud/BSRunHudSheet.h"
 #include "UI/Hud/BSRunHudStats.h"
 #include "UI/Hud/BSRunOfferBoard.h"
 
@@ -18,6 +19,8 @@ namespace BSRunHudFill
 	/** Always : ressources montrées même à zéro ; bAll : toutes (fiche). */
 	BESTSLAYER_API TArray<FBSRunHudResource> Resources(const FBSWallet& Wallet, const FBSWalletConfig& Config, const TArray<FString>& Always, bool bAll);
 	/** Noms des sources de bonus d'un joueur. */
+	/** Transformations réellement posées sur le héros (source « transfo:<id> » dans ses stats). */
+	BESTSLAYER_API TArray<FBSRunHudMutator> Gained(const FBSHeroStats& Stats, const FBSFlatJson& StatsJson, const FBSTransformations& Forms);
 	BESTSLAYER_API TArray<FBSRunHudSource> Sources(const TArray<FBSItemDef>& Picked, const FBSMutatorSet& Mutators, const FBSTransformations& Forms);
 	/** Ce que la partie ajoute à une carte. Stats nul : pas de valeurs avant et après. */
 	BESTSLAYER_API FBSRunOfferExtra Extra(const FBSPlayerProgress& Player, const FBSItemDef& Def, const FBSFlatJson& CardArt, const FBSRunHudStatBook& Book,

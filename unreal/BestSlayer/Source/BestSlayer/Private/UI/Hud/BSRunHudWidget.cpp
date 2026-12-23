@@ -207,6 +207,12 @@ void UBSRunHudWidget::FillFoes(const ABSMatchDirector& D, const ABSMatchPlayerCo
 {
 	using namespace BSRunHudWidgetDetail;
 	View.Foes.Reset();
+	View.bFight = false;
+	for (const TWeakObjectPtr<ABSEnemyBase>& Weak : D.GetEnemies())
+	{
+		const ABSEnemyBase* Foe = Weak.Get();
+		View.bFight = View.bFight || (Foe && !Foe->IsDead());
+	}
 	const APlayerCameraManager* Camera = PC.PlayerCameraManager;
 	if (!Camera || D.IsOver())
 	{
@@ -325,7 +331,8 @@ void UBSRunHudWidget::FillSheet(const ABSMatchDirector& D, const UBSProgressionS
 	Sheet.Items = View.Items;
 	if (const FBSHeroStats* Stats = Progress.StatsOf(Progress.LocalSlot))
 	{
-		Sheet.Stats = BookOf(Player->HeroId, Progress).Rows(*Stats, BSRunHudFill::Sources(Player->Picked, Run->Mutators(), Forms));
+		Sheet.Forms = BSRunHudFill::Gained(*Stats, Progress.GetData().Stats, Forms);
+		Sheet.Stats = BookOf(Player->HeroId, Progress).Rows(*Stats, BSRunHudFill::Sources(Player->Picked, Run->Mutators(), Forms), Player->Specials.Count(TEXT("twin_boomerang")));
 	}
 }
 

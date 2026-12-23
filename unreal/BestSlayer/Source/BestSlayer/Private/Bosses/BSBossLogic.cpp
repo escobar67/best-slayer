@@ -117,6 +117,11 @@ FName FBSBossAttackSelector::Choose(FRandomStream& Rng, int32 Phase, float DistM
 
 FName FBSBossAttackSelector::Choose(FRandomStream& Rng, int32 Phase, float DistM, TFunctionRef<bool(FName)> CanUse)
 {
+	return Choose(Rng, Phase, DistM, CanUse, [](FName) { return 1.f; });
+}
+
+FName FBSBossAttackSelector::Choose(FRandomStream& Rng, int32 Phase, float DistM, TFunctionRef<bool(FName)> CanUse, TFunctionRef<float(FName)> WeightMult)
+{
 	TArray<FName> Options = ReadyAttacks(Phase, DistM);
 	Options.RemoveAll([&CanUse](const FName& Id) { return !CanUse(Id); });
 	if (Options.Num() == 0)
@@ -126,13 +131,13 @@ FName FBSBossAttackSelector::Choose(FRandomStream& Rng, int32 Phase, float DistM
 	float Total = 0.f;
 	for (const FName& Id : Options)
 	{
-		Total += WeightOf(Id);
+		Total += WeightOf(Id) * WeightMult(Id);
 	}
 	float Roll = Rng.FRand() * Total;
 	FName Picked = Options.Last();
 	for (const FName& Id : Options)
 	{
-		Roll -= WeightOf(Id);
+		Roll -= WeightOf(Id) * WeightMult(Id);
 		if (Roll < 0.f)
 		{
 			Picked = Id;

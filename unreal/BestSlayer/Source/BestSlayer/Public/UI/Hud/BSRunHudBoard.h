@@ -119,6 +119,8 @@ struct FBSRunHudView
 	TArray<FBSRunHudFoe> Foes;
 	/** Rien ne se superpose au bas gauche : étal du marchand ouvert, héros à terre… */
 	bool bQuiet = false;
+	/** Des ennemis sont en vie : la rangée d'objets s'efface, elle revient au calme ou à chaque gain. */
+	bool bFight = false;
 	bool bReduceMotion = false;
 	bool bPhotosensitive = false;
 };
@@ -136,6 +138,9 @@ struct FBSRunHudTuning
 	float Left = 58.f;
 	float BarW = 415.f;
 	float BarTop = 960.f;
+	/** Objets portés : secondes à l'écran après un gain ou le dernier ennemi, puis en combat ils s'effacent. */
+	float ItemsHoldS = 4.f;
+	float ItemsFadeS = 0.35f;
 };
 
 /** État animé du HUD de progression. */
@@ -159,6 +164,8 @@ public:
 	int32 ShownLevel() const { return FMath::FloorToInt(Shown + 1.0e-4f); }
 	float ShownXp() const { return FMath::Clamp(Shown - static_cast<float>(ShownLevel()), 0.f, 1.f); }
 	int32 FeedCount() const { return Feed.Num(); }
+	/** Opacité de la rangée d'objets portés. */
+	float ItemsShown() const { return ItemsAlpha; }
 
 private:
 	struct FFeed { FBSRunHudItem Item; float Age = 0.f; };
@@ -182,6 +189,8 @@ private:
 	float Clock = 0.f;
 	float SinceOffers = 100.f;
 	float OverflowAge = 100.f;
+	float ItemsHold = 0.f;
+	float ItemsAlpha = 1.f;
 	int32 OverflowXp = 0;
 	TArray<FFeed> Feed;
 	TArray<FCounter> Counters;

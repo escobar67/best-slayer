@@ -1,5 +1,6 @@
 #include "UI/Hud/BSRunHudFill.h"
 
+#include "Progression/BSStatTools.h"
 #include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSMenuPause.h"
 
@@ -106,12 +107,32 @@ TArray<FBSRunHudSource> BSRunHudFill::Sources(const TArray<FBSItemDef>& Picked, 
 	return Out;
 }
 
+TArray<FBSRunHudMutator> BSRunHudFill::Gained(const FBSHeroStats& Stats, const FBSFlatJson& StatsJson, const FBSTransformations& Forms)
+{
+	TArray<FBSRunHudMutator> Out;
+	for (const TArray<FBSTransformationDef>* Defs : {&Forms.Awakenings, &Forms.Families})
+	{
+		for (const FBSTransformationDef& T : *Defs)
+		{
+			bool bOn = false;
+			for (const FBSItemStat& S : T.Stats)
+			{
+				const FBSStatValue* V = Stats.Find(BSStatTools::TargetStat(StatsJson, S.Key));
+				if (!V) { continue; }
+				for (const FBSStatValue::FMod& M : V->Mods) { bOn = bOn || M.Source == T.Source(); }
+			}
+			if (bOn) { Out.Add(FBSRunHudMutator{T.Name, T.Sub, Hex(T.Color)}); }
+		}
+	}
+	return Out;
+}
+
 FBSRunOfferExtra BSRunHudFill::Extra(const FBSPlayerProgress& Player, const FBSItemDef& Def, const FBSFlatJson& CardArt, const FBSRunHudStatBook& Book,
 	const FBSFlatJson& StatsJson, const FBSTransformations& Forms, const FBSHeroStats* Stats)
 {
 	FBSRunOfferExtra Out;
 	Out.Emblem = BSRunHudArt::Emblem(CardArt, Def);
-	if (Stats) { Out.Previews = Book.Preview(*Stats, StatsJson, Def); }
+	if (Stats) { Out.Previews = Book.Preview(*Stats, StatsJson, Def, Player.Specials.Count(TEXT("twin_boomerang"))); }
 	const FBSTransformationProgress P = Forms.CardProgress(Player.Picked, Player.HeroId, Def);
 	Out.Progress = P.Text;
 	if (P.bCompletes)

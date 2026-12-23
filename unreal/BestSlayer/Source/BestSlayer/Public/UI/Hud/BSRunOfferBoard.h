@@ -63,7 +63,7 @@ namespace BSRunOfferBoard
 {
 	inline constexpr float CardW = 340.f;
 	inline constexpr float CardH = 616.f;
-	inline constexpr float CardTop = 192.f;
+	inline constexpr float CardTop = 214.f;
 	/** Entrée des cartes : chacune 0,07 s après la précédente, en 0,28 s ; sortie en 0,32 s. */
 	inline constexpr float StaggerS = 0.07f;
 	inline constexpr float AppearS = 0.28f;

@@ -14,6 +14,8 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Common/BSHeroStats.h"
 
 namespace
 {
@@ -40,6 +42,8 @@ namespace
 		I.HalfAngleDeg = E.HalfAngleDeg;
 		I.PitchDeg = E.PitchDeg;
 		I.bDisc = E.bDisc;
+		I.bCharge = E.bCharge;
+		I.Ratio = E.Ratio;
 		return I;
 	}
 }
@@ -97,6 +101,42 @@ void UBSHeroCombatComponent::BeginPlay()
 			UE_LOG(LogBestSlayer, Error, TEXT("Combat de %s : %s"), *HeroId.ToString(), *Error);
 		}
 	}
+	LoadKit();
+}
+
+void UBSHeroCombatComponent::LoadKit()
+{
+	if (HeroId != TEXT("fantassin"))
+	{
+		return;
+	}
+	FBSFlatJson HeroJson, FeedbackJson, LootJson, StatsJson, EnemiesJson;
+	TArray<FString> Errors;
+	bool bOk = BSFlatJsonLoader::LoadDataFile(TEXT("heroes/fantassin.json"), HeroJson, Errors);
+	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), FeedbackJson, Errors);
+	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("loot_items.json"), LootJson, Errors);
+	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("stats.json"), StatsJson, Errors);
+	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("enemies.json"), EnemiesJson, Errors);
+	FBSFantassinConfig KitConfig;
+	if (bOk && FBSFantassinConfig::Load(HeroJson, FeedbackJson, LootJson, KitConfig, Errors))
+	{
+		const FBSFlatReader S(StatsJson, TEXT("stats.json"), Errors);
+		ChainFree = S.Num(TEXT("damage_chain.free_until"));
+		ChainSoftCap = S.Num(TEXT("damage_chain.soft_cap"));
+		const FBSFlatReader E(EnemiesJson, TEXT("enemies.json"), Errors);
+		Cover.bEnabled = E.OptBool(TEXT("ai.area_cover.enabled"), true);
+		Cover.OriginLift = E.Opt(TEXT("ai.area_cover.origin_lift_m"), 0.6f);
+		Cover.TargetLift = E.Opt(TEXT("ai.area_cover.target_lift_m"), 0.9f);
+		Cover.BossTargetLift = E.Opt(TEXT("ai.area_cover.boss_target_lift_m"), 2.f);
+		Cover.MinDistance = E.Opt(TEXT("ai.area_cover.min_distance_m"), 0.5f);
+		Cover.ExemptTags = EnemiesJson.Texts(TEXT("ai.area_cover.exempt_tags"));
+		Kit.Configure(KitConfig);
+		bKitReady = Errors.IsEmpty();
+	}
+	for (const FString& Error : Errors)
+	{
+		UE_LOG(LogBestSlayer, Error, TEXT("Kit du Fantassin : %s"), *Error);
+	}
 }
 
 void UBSHeroCombatComponent::ApplyConfig(const FBSCombatConfig& InConfig)
@@ -124,7 +164,7 @@ void UBSHeroCombatComponent::ApplyConfig(const FBSCombatConfig& InConfig)
 			Cmc->GroundFriction = 0.f;
 			Cmc->FallingLateralFriction = 0.f;
 			Cmc->AirControl = 0.f;
-			Cmc->MaxWalkSpeed = FMath::Max(Config.DashSpeed, Config.DashAttackStrikeSpeed) * Cm * 1.5f;
+			Cmc->MaxWalkSpeed = FMath::Max3(Config.DashSpeed, Config.DashAttackStrikeSpeed, Config.ChargeStrikeSpeed) * Cm * 1.5f;
 			Cmc->bOrientRotationToMovement = false;
 		}
 		Character->bUseControllerRotationYaw = false;
@@ -202,7 +242,10 @@ void UBSHeroCombatComponent::StepSimulation()
 	In.bAttackPressed = bPendingAttack;
 	In.bDashPressed = bPendingDash;
 	In.bJumpPressed = bPendingJump;
-	bPendingAttack = bPendingDash = bPendingJump = false;
+	In.bAttackHeld = bAttackHeld;
+	const bool bSkill = bPendingSkill;
+	const bool bUltimate = bPendingUltimate;
+	bPendingAttack = bPendingDash = bPendingJump = bPendingSkill = bPendingUltimate = false;
 	In.MoveDir = FVector(MoveInput.X, MoveInput.Y, 0.f).GetClampedToMaxSize(1.f);
 	In.AimYawDeg = AimYaw;
 	// L'aimant (requête physique) ne sert qu'aux ticks où un coup du combo peut partir : clic ou coup en cours
@@ -216,7 +259,28 @@ void UBSHeroCombatComponent::StepSimulation()
 	In.bGrounded = Cmc ? Cmc->IsMovingOnGround() : true;
 	In.Velocity = Cmc ? Cmc->Velocity / Cm : FVector::ZeroVector;
 
-	Combat.Tick(In);
+	// L'ordre d'un tick de Godot : minuteurs, entrées et clic, compétence et ultime, puis coup, ruée, dash et déplacement
+	if (bKitReady)
+	{
+		StepKitPulls();
+		if (KnownTargets.Num() > 128)
+		{
+			for (auto It = KnownTargets.CreateIterator(); It; ++It)
+			{
+				if (!It.Value().IsValid())
+				{
+					It.RemoveCurrent();
+				}
+			}
+		}
+		Kit.PreTick(TickFeet, Combat, *this);
+	}
+	Combat.BeginTick(In);
+	if (bKitReady)
+	{
+		Kit.Act(In, bSkill, bUltimate, Combat, *this);
+	}
+	Combat.EndTick(In);
 
 	if (Cmc)
 	{
@@ -238,15 +302,12 @@ void UBSHeroCombatComponent::StepSimulation()
 
 	// Les touches d'un tick sont rendues en une fois (`hero_attack.gd > deal_hits`) : un seul gel, une secousse, un kick
 	Pending = FPendingHits();
-	for (const FBSCombatEventData& Event : Combat.GetEvents())
+	// Copie : rendre les touches et faire voler les lames ajoutent des événements (enchaînement ouvert, lame rattrapée)
+	const TArray<FBSCombatEventData> TickEvents = Combat.GetEvents();
+	for (const FBSCombatEventData& Event : TickEvents)
 	{
 		HandleCombatEvent(Event);
-		OnCombatEvent.Broadcast(Event);
-		OnCombatEventBP.Broadcast(ToInfo(Event));
-		if (Event.Type == EBSCombatEvent::SwingStart || Event.Type == EBSCombatEvent::LungeStart || Event.Type == EBSCombatEvent::PlungeStart)
-		{
-			bSnapFacing = true; // le corps se tourne d'un coup vers le coup qui part
-		}
+		BroadcastCombatEvent(Event);
 	}
 	if (Pending.Swing.Count > 0)
 	{
@@ -256,13 +317,17 @@ void UBSHeroCombatComponent::StepSimulation()
 	{
 		Feedback(EBSHitSource::Lunge, Pending.Lunge.Count, Pending.Lunge.bAnyCrit, Pending.Lunge.Actors);
 	}
+	if (Pending.Rising.Count > 0)
+	{
+		Feedback(EBSHitSource::Rising, Pending.Rising.Count, false, Pending.Rising.Actors);
+	}
 	if (Pending.bPlungeLanded)
 	{
 		// La réception ne fige que le héros (`hero_plunge.gd > land`)
 		Feedback(EBSHitSource::Plunge, Pending.Plunge.Count, false, TArray<AActor*>());
 	}
 	// Orbes renvoyées (`hero_attack.gd > deal_hits`) : son « reflect » ; gel et secousse seulement si rien d'autre n'a porté
-	const int32 Reflected = Pending.Swing.Reflected + Pending.Lunge.Reflected + Pending.Plunge.Reflected;
+	const int32 Reflected = Pending.Swing.Reflected + Pending.Lunge.Reflected + Pending.Plunge.Reflected + Pending.Rising.Reflected;
 	if (Reflected > 0)
 	{
 		if (Pending.Swing.Count == 0 && Pending.Lunge.Count == 0 && !Pending.bPlungeLanded)
@@ -271,10 +336,78 @@ void UBSHeroCombatComponent::StepSimulation()
 		}
 		OnOrbsReflectedBP.Broadcast(Reflected, FName(TEXT("reflect")));
 	}
+	if (bKitReady)
+	{
+		// Les lames bougent après le héros, comme les nœuds de Godot
+		Kit.TickBlades(FeetMeters() + SubTickOffset, Combat, *this);
+	}
+	const TArray<FBSCombatEventData> LateEvents = Combat.GetEvents();
+	for (int32 I = TickEvents.Num(); I < LateEvents.Num(); ++I)
+	{
+		BroadcastCombatEvent(LateEvents[I]);
+	}
+	FlushKit();
 	if (Combat.IsDead() && !bDeathAnnounced)
 	{
 		bDeathAnnounced = true;
 		OnHeroDiedBP.Broadcast();
+	}
+}
+
+void UBSHeroCombatComponent::BroadcastCombatEvent(const FBSCombatEventData& Event)
+{
+	OnCombatEvent.Broadcast(Event);
+	OnCombatEventBP.Broadcast(ToInfo(Event));
+	if (Event.Type == EBSCombatEvent::SwingStart || Event.Type == EBSCombatEvent::LungeStart || Event.Type == EBSCombatEvent::PlungeStart
+		|| Event.Type == EBSCombatEvent::RisingSlash)
+	{
+		bSnapFacing = true; // le corps se tourne d'un coup vers le coup qui part
+	}
+}
+
+void UBSHeroCombatComponent::FlushKit()
+{
+	const TArray<FKitLanded> Landed = MoveTemp(KitLanded);
+	KitLanded.Reset();
+	for (const FKitLanded& Hit : Landed)
+	{
+		if (AActor* Target = Hit.Target.Get())
+		{
+			AnnounceHit(Target, Hit.Packet, Hit.Final, Hit.bFirstEmpowered);
+		}
+	}
+	if (!bKitReady || Kit.GetEvents().IsEmpty())
+	{
+		return;
+	}
+	const TArray<FBSFantassinEventData> KitEvents = Kit.GetEvents();
+	Kit.ClearEvents();
+	// Plusieurs touches dans le tick : un seul gel et une seule secousse, les plus forts
+	FBSHitFeedback Fb;
+	TArray<AActor*> Struck;
+	int32 Orbs = 0;
+	for (const FBSFantassinEventData& Event : KitEvents)
+	{
+		Fb.HitstopMs = FMath::Max(Fb.HitstopMs, Event.HitstopMs);
+		Fb.Trauma = FMath::Max(Fb.Trauma, Event.Trauma);
+		if (Event.Type == EBSFantassinEvent::BladeHit)
+		{
+			if (AActor* Target = KnownActor(Event.TargetId))
+			{
+				Struck.AddUnique(Target);
+			}
+		}
+		Orbs += Event.Type == EBSFantassinEvent::OrbReflected ? 1 : 0;
+		if (Event.Type == EBSFantassinEvent::BladeThrow || Event.Type == EBSFantassinEvent::SpinThrow)
+		{
+			bSnapFacing = true;
+		}
+		OnFantassinEvent.Broadcast(Event);
+	}
+	ApplyFeedback(Fb, Struck);
+	if (Orbs > 0)
+	{
+		OnOrbsReflectedBP.Broadcast(Orbs, FName(TEXT("reflect")));
 	}
 }
 
@@ -325,6 +458,7 @@ TArray<UBSHeroCombatComponent::FCandidate> UBSHeroCombatComponent::GatherCandida
 			continue;
 		}
 		Seen.Add(A);
+		KnownTargets.Add(static_cast<uint64>(A->GetUniqueID()), A);
 		const IBSHittable* Hittable = Cast<IBSHittable>(A);
 		if (Hittable ? !Hittable->CanReceiveHeroHit() : !A->ActorHasTag(EnemyTag))
 		{
@@ -357,7 +491,8 @@ void UBSHeroCombatComponent::HandleCombatEvent(const FBSCombatEventData& Event)
 {
 	const FVector Feet = TickFeet;
 	FPendingHits::FGroup* Group = Event.Type == EBSCombatEvent::SwingActive ? &Pending.Swing
-		: Event.Type == EBSCombatEvent::LungeSweep ? &Pending.Lunge : &Pending.Plunge;
+		: Event.Type == EBSCombatEvent::LungeSweep ? &Pending.Lunge
+		: Event.Type == EBSCombatEvent::RisingSlash ? &Pending.Rising : &Pending.Plunge;
 
 	auto TryHit = [&](const FCandidate& C, const FBSHitSpec& Spec, const FVector& From)
 	{
@@ -366,12 +501,17 @@ void UBSHeroCombatComponent::HandleCombatEvent(const FBSCombatEventData& Event)
 		{
 			return;
 		}
-		bool bCrit = false;
-		if (ApplyHit(C, Spec, From, bCrit) > 0)
+		const FBSKitHitResult Result = ApplyMelee(C, Spec, From);
+		if (Result.Final > 0)
 		{
 			++Group->Count;
-			Group->bAnyCrit |= bCrit;
+			Group->bAnyCrit |= Result.bCrit;
 			Group->Actors.Add(A);
+			if (bKitReady)
+			{
+				Kit.NoteHit(BSHeroTags::Name(Spec.Tag), Result);
+				Kit.OnMeleeLanded(static_cast<uint64>(A->GetUniqueID()), Spec.Tag, Combat, *this);
+			}
 		}
 		else if (A->ActorHasTag(EnemyProjectileTag))
 		{
@@ -427,7 +567,16 @@ void UBSHeroCombatComponent::HandleCombatEvent(const FBSCombatEventData& Event)
 		{
 			if (BSHitGeometry::DiscHits(Event.To, Config.PlungeStabRadius, FBSHeroCombat::DiscHeight, C.Feet, C.Radius, C.Height))
 			{
-				TryHit(C, Stab, Event.From);
+				// Cible pleine d'Emprise : l'estoc la dévore (dégâts en plus, soin, éclat)
+				FBSHitSpec Spec = Stab;
+				const AActor* A = C.Actor.Get();
+				const float Bonus = bKitReady && A ? Kit.Devour(static_cast<uint64>(A->GetUniqueID()), Combat, *this) : 0.f;
+				if (Bonus > 0.f)
+				{
+					Spec.Damage += Bonus;
+					Spec.Tag = EBSHitTag::Devour;
+				}
+				TryHit(C, Spec, Event.From);
 			}
 		}
 		for (const FCandidate& C : Near)
@@ -440,6 +589,20 @@ void UBSHeroCombatComponent::HandleCombatEvent(const FBSCombatEventData& Event)
 		Pending.bPlungeLanded = true;
 		break;
 	}
+	case EBSCombatEvent::RisingSlash:
+	{
+		KickWorldDir = Event.Dir;
+		const FBSHitSpec Spec = Combat.RisingHit();
+		for (const FCandidate& C : GatherCandidates(Feet, Event.Reach))
+		{
+			if (BSHitGeometry::WedgeHits(Feet, Event.Dir, Event.Reach, Event.HalfAngleDeg, FBSHeroCombat::SwingMinZ, FBSHeroCombat::SwingMaxZ,
+				C.Feet, C.Radius, C.Height))
+			{
+				TryHit(C, Spec, Feet);
+			}
+		}
+		break;
+	}
 	case EBSCombatEvent::SwingStart:
 	case EBSCombatEvent::LungeStart:
 	case EBSCombatEvent::DashStart:
@@ -450,14 +613,15 @@ void UBSHeroCombatComponent::HandleCombatEvent(const FBSCombatEventData& Event)
 	}
 }
 
-int32 UBSHeroCombatComponent::ApplyHit(const FCandidate& Target, const FBSHitSpec& Spec, const FVector& FromMeters, bool& bOutCrit)
+FBSKitHitResult UBSHeroCombatComponent::ApplyMelee(const FCandidate& Target, const FBSHitSpec& Spec, const FVector& FromMeters)
 {
+	FBSKitHitResult Result;
 	AActor* A = Target.Actor.Get();
 	if (!A)
 	{
-		return 0;
+		return Result;
 	}
-	bOutCrit = Spec.bCanCrit && Config.CritChance > 0.f && CritStream.FRand() < Config.CritChance;
+	const bool bRolledCrit = Spec.bCanCrit && Config.CritChance > 0.f && CritStream.FRand() < Config.CritChance;
 	const bool bEmpowered = Combat.IsEmpowered();
 	const bool bFirstEmpowered = Combat.IsEmpoweredUnspent();
 
@@ -468,12 +632,17 @@ int32 UBSHeroCombatComponent::ApplyHit(const FCandidate& Target, const FBSHitSpe
 	const FVector Away(Target.Feet.X - FromMeters.X, Target.Feet.Y - FromMeters.Y, 0.f);
 	Packet.Direction = Away.SizeSquared() > 1e-6f ? Away.GetSafeNormal() : Combat.AttackDir();
 	Packet.Tag = Spec.Tag;
-	Packet.bCrit = bOutCrit;
+	Packet.TagName = BSHeroTags::Name(Spec.Tag);
+	Packet.bCrit = bRolledCrit;
 	Packet.CritDamage = Config.CritDamage;
 	// Coup renforcé par une esquive lue : bonus de dégâts (`player.gd > _hero_opts`)
 	Packet.DamageStat = Config.DamageMult * Combat.EmpoweredDamageFactor();
+	// Chaîne des multiplicateurs compressée au-dessus du seuil de `stats.json > damage_chain` (`combat.gd > hit`)
+	Packet.BaseDamage *= FBSStatValue::ChainFactor(Packet.DamageStat * (bRolledCrit ? Packet.CritDamage : 1.f), ChainFree, ChainSoftCap);
 	Packet.bArea = Spec.bArea;
 	Packet.Source = GetOwner();
+	const uint64 Id = static_cast<uint64>(A->GetUniqueID());
+	const bool bWasWindingUp = IsWindingUp(Id);
 
 	int32 Final = 0;
 	if (IBSHittable* Hittable = Cast<IBSHittable>(A))
@@ -500,22 +669,31 @@ int32 UBSHeroCombatComponent::ApplyHit(const FCandidate& Target, const FBSHitSpe
 	}
 	if (Final > 0)
 	{
-		OnHitLanded.Broadcast(A, Packet, Final);
-		FBSHitLandedInfo Info;
-		Info.Target = A;
-		Info.FinalDamage = Final;
-		Info.bCrit = Packet.bCrit;
-		Info.Kind = static_cast<EBSHitKind>(static_cast<uint8>(Packet.Tag));
-		Info.Direction = Packet.Direction;
-		Info.bArea = Packet.bArea;
-		Info.bEmpowered = bFirstEmpowered; // étincelles or sur la première cible du coup renforcé
-		OnHitLandedBP.Broadcast(Info);
+		Result.Final = Final;
+		Result.bCrit = bRolledCrit;
+		Result.bKilled = !IsAlive(Id);
+		Result.bInterrupted = bWasWindingUp && !Result.bKilled && !IsWindingUp(Id);
+		AnnounceHit(A, Packet, Final, bFirstEmpowered);
 		if (bEmpowered)
 		{
 			Combat.SpendEmpowered(); // étincelles or sur la première cible, puis le bonus tombe
 		}
 	}
-	return Final;
+	return Result;
+}
+
+void UBSHeroCombatComponent::AnnounceHit(AActor* Target, const FBSHitPacket& Packet, int32 Final, bool bFirstEmpowered)
+{
+	OnHitLanded.Broadcast(Target, Packet, Final);
+	FBSHitLandedInfo Info;
+	Info.Target = Target;
+	Info.FinalDamage = Final;
+	Info.bCrit = Packet.bCrit;
+	Info.Kind = static_cast<EBSHitKind>(static_cast<uint8>(Packet.Tag));
+	Info.Direction = Packet.Direction;
+	Info.bArea = Packet.bArea;
+	Info.bEmpowered = bFirstEmpowered; // étincelles or sur la première cible du coup renforcé
+	OnHitLandedBP.Broadcast(Info);
 }
 
 void UBSHeroCombatComponent::Feedback(EBSHitSource Source, int32 Count, bool bAnyCrit, const TArray<AActor*>& HitActors)
@@ -610,6 +788,10 @@ float UBSHeroCombatComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 
 	if (Hook.bLanded)
 	{
+		if (bKitReady && !R.bDied)
+		{
+			Kit.NoteDamageTaken(static_cast<float>(R.Taken));
+		}
 		StartHitstop(R.HitstopMs, TArray<AActor*>());
 		if (R.Trauma > 0.f)
 		{
@@ -798,7 +980,10 @@ void UBSHeroCombatComponent::ResetCombat(float HealthRatio, float Invulnerabilit
 	Frozen.Reset();
 	Accumulator = 0.0;
 	SubTickOffset = FVector::ZeroVector;
-	bPendingAttack = bPendingDash = bPendingJump = false;
+	bPendingAttack = bPendingDash = bPendingJump = bPendingSkill = bPendingUltimate = false;
+	KitLanded.Reset();
+	KitPulls.Reset();
+	Kit.Reset(true); // la jauge d'ultime est gardée à la mort
 	bDeathAnnounced = false;
 	DashFov = 0.f;
 	Shake = FBSShakeModel();

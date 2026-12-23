@@ -14,6 +14,7 @@ struct FBSRunHudMutator
 {
 	FString Name;
 	FString Effect;
+	FBSMenuColor Color = FBSMenuColor::Hex(0xBE8CFF);
 };
 
 struct FBSRunHudSheetView
@@ -31,6 +32,8 @@ struct FBSRunHudSheetView
 	float MaxHealth = 0.f;
 	TArray<FBSRunHudResource> Resources;
 	TArray<FBSRunHudMutator> Mutators;
+	/** Transformations gagnées (« Bourreau ») et leur effet. */
+	TArray<FBSRunHudMutator> Forms;
 	/** Graine de la partie, à partager ; vide : cachée. */
 	FString Seed;
 	/** Augments et objets, triés du plus rare au plus courant. */

@@ -102,10 +102,10 @@ public:
 	 */
 	FBSHeroStats Seated(const FBSHeroStats& Stats) const;
 
-	/** Toutes les lignes connues du héros, dans l'ordre de la fiche. */
-	TArray<FBSRunHudStatRow> Rows(const FBSHeroStats& Stats, const TArray<FBSRunHudSource>& Names) const;
+	/** Toutes les lignes connues du héros, dans l'ordre de la fiche. Twins : Boomerang Jumeau portés, une lame de plus chacun sans passer par une stat. */
+	TArray<FBSRunHudStatRow> Rows(const FBSHeroStats& Stats, const TArray<FBSRunHudSource>& Names, int32 Twins = 0) const;
 	/** Ce que prendre Item change, sans toucher au héros. */
-	TArray<FBSRunHudPreview> Preview(const FBSHeroStats& Stats, const FBSFlatJson& StatsJson, const FBSItemDef& Item) const;
+	TArray<FBSRunHudPreview> Preview(const FBSHeroStats& Stats, const FBSFlatJson& StatsJson, const FBSItemDef& Item, int32 Twins = 0) const;
 
 private:
 	struct FMeasure

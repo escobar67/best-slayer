@@ -119,26 +119,89 @@ namespace BSRunOfferBoardDetail
 		}
 	}
 
-	/** Une ligne « Dégâts   ×1,20 → ×1,40 », ou deux si elle ne tient pas ; renvoie sa hauteur. */
-	float PreviewLine(IBSMenuCanvas& C, float X, float Top, float W, const FBSRunHudPreview& P, bool bDraw)
+	/** « Dégâts » puis « ×1,20 → ×1,40 » dessous (bAiry), ou serré sur une ligne quand elle tient ; renvoie sa hauteur. */
+	float PreviewLine(IBSMenuCanvas& C, float X, float Top, float W, const FBSRunHudPreview& P, bool bAiry, bool bDraw)
 	{
 		const FBSMenuColor Tone = P.bSame ? BSMenuTint::Dim : (P.bBetter ? Better : Worse);
 		const FBSMenuTextStyle Name = BSMenuDraw::Body(18.f, BSMenuTint::Soft);
-		const FBSMenuTextStyle Old = BSMenuDraw::Body(18.f, BSMenuTint::Dim);
-		const FBSMenuTextStyle New = BSMenuDraw::Number(27.f, Tone);
+		const FBSMenuTextStyle Old = BSMenuDraw::Body(bAiry ? 20.f : 18.f, BSMenuTint::Dim);
+		const FBSMenuTextStyle New = BSMenuDraw::Number(bAiry ? 34.f : 27.f, Tone);
 		const FString After = P.bSame ? P.After + FString(TEXT("  (plafond)")) : P.After;
 		const FString Before = P.bSame ? FString() : P.Before + FString(TEXT("  →  "));
 		const float Wa = C.TextWidth(After, New);
 		const float Wb = Before.IsEmpty() ? 0.f : C.TextWidth(Before, Old);
-		const bool bTwo = C.TextWidth(P.Label, Name) + 14.f + Wa + Wb > W;
+		const bool bTwo = bAiry || C.TextWidth(P.Label, Name) + 14.f + Wa + Wb > W;
 		if (bDraw)
 		{
-			const float Base = Top + (bTwo ? 49.f : 23.f);
+			const float Base = Top + (bAiry ? 54.f : (bTwo ? 49.f : 23.f));
+			if (bAiry)
+			{
+				// Tout l'axe de la carte est centré : le gain aussi
+				const float From = X + (W - Wa - Wb) * 0.5f;
+				C.Text(X + W * 0.5f, Top + 19.f, P.Label, Name.Aligned(EBSMenuAlign::Center));
+				if (Wb > 0.f) { C.Text(From, Base, Before, Old); }
+				C.Text(From + Wb, Base, After, New);
+				return 68.f;
+			}
 			C.TextFit(X, Top + (bTwo ? 19.f : 22.f), bTwo ? W : W - Wa - Wb - 8.f, P.Label, Name);
 			C.Text(X + W, Base, After, New.Aligned(EBSMenuAlign::Right));
 			if (Wb > 0.f) { C.Text(X + W - Wa, Base, Before, Old.Aligned(EBSMenuAlign::Right)); }
 		}
-		return bTwo ? 58.f : 33.f;
+		return bAiry ? 68.f : (bTwo ? 58.f : 33.f);
+	}
+
+	/** Phrases d'un effet ; la fin de phrase est un point suivi d'un blanc ou de la fin. */
+	TArray<FString> Sentences(const FString& Text)
+	{
+		TArray<FString> Out;
+		int32 From = 0;
+		for (int32 I = 0; I < Text.Len(); ++I)
+		{
+			const bool bLast = I + 1 == Text.Len();
+			if (!bLast && !(Text.Mid(I, 1) == FString(TEXT(".")) && Text.Mid(I + 1, 1) == FString(TEXT(" ")))) { continue; }
+			Out.Add(Text.Mid(From, I + 1 - From));
+			From = I + 2;
+		}
+		return Out;
+	}
+
+	/** Bonus chiffrés d'un texte (« +20 % », « −45 % ») ; un « + » sans chiffre ne compte pas. */
+	int32 Bonuses(const FString& Text)
+	{
+		const FString Minus = TEXT("−");
+		int32 N = 0;
+		for (int32 I = 0; I < Text.Len(); ++I)
+		{
+			const int32 Sign = Text.Mid(I, 1) == FString(TEXT("+")) ? 1 : (Text.Mid(I, Minus.Len()) == Minus ? Minus.Len() : 0);
+			const FString Next = Sign > 0 ? Text.Mid(I + Sign, 1) : FString();
+			for (int32 D = 0; D < 10 && !Next.IsEmpty(); ++D) { N += Next == FString::FromInt(D) ? 1 : 0; }
+		}
+		return N;
+	}
+
+	/**
+	 * Un seul chiffre par gain : quand le tableau montre déjà la vraie valeur de CHAQUE bonus du texte, les phrases qui ne
+	 * font que l'annoncer se taisent (« +30 % » à côté d'un gain réel de 27 % avait l'air faux). Au moindre doute, tout reste.
+	 */
+	TArray<FString> WithoutTwins(const TArray<FString>& Effects, int32 ShownValues, bool& bOutDropped)
+	{
+		int32 Told = 0;
+		TArray<FString> Out;
+		for (const FString& E : Effects)
+		{
+			FString Kept;
+			for (const FString& S : Sentences(BSRunHudFormat::Clean(E)))
+			{
+				const int32 N = Bonuses(S);
+				Told += N;
+				const FString Minus = TEXT("−");
+				const bool bOnlyNumbers = N > 0 && (S.Mid(0, 1) == FString(TEXT("+")) || S.Mid(0, Minus.Len()) == Minus);
+				if (!bOnlyNumbers) { Kept = Kept.IsEmpty() ? S : Kept + FString(TEXT(" ")) + S; }
+			}
+			if (!Kept.IsEmpty()) { Out.Add(Kept); }
+		}
+		bOutDropped = Told > 0 && Told == ShownValues;
+		return bOutDropped ? Out : Effects;
 	}
 
 	/** Dessine une carte ; renvoie vrai si tout n'a pas tenu dessus. */
@@ -229,6 +292,7 @@ namespace BSRunOfferBoardDetail
 		// Exemplaires déjà pris : dans le coin de l'image, hors du texte à lire
 		const FString Owned = Item.Owned <= 0 ? FString(TEXT("Nouveau"))
 			: FString(TEXT("×")) + FString::FromInt(Item.Owned) + FString(TEXT("  →  ×")) + FString::FromInt(Item.Owned + 1);
+		C.Gradient({R.Right() - 130.f, R.Y + 14.f, 128.f, 32.f}, true, {{0.f, Ink.WithA(0.f)}, {0.3f, Ink.WithA(0.72f)}, {1.f, Ink.WithA(0.82f)}});
 		C.Text(R.Right() - 16.f, R.Y + 36.f, Owned, BSMenuDraw::Strong(18.f, Item.Owned <= 0 ? BSMenuTint::Steel : BSMenuTint::Ink).Aligned(EBSMenuAlign::Right));
 		if (!More.Progress.IsEmpty())
 		{
@@ -243,42 +307,73 @@ namespace BSRunOfferBoardDetail
 		const FBSMenuTextStyle Effect = BSMenuDraw::Body(20.f, More.Previews.Num() > 0 ? BSMenuTint::Soft : BSMenuTint::Ink).Aligned(EBSMenuAlign::Center);
 		constexpr float Leading = 26.f;
 		// Un effet au moins reste lisible : les valeurs laissent la place d'un texte de trois lignes
+		bool bDropped = false;
+		const TArray<FString> Told = WithoutTwins(Item.EffectLines, More.Previews.Num(), bDropped);
+		const float Words = Told.Num() == 0 ? 0.f : 3.f * Leading;
+		// Libellé puis valeur dessous, partout ; serré seulement si la carte déborde
+		float AllAiry = 0.f;
+		for (const FBSRunHudPreview& P : More.Previews) { AllAiry += PreviewLine(C, X, 0.f, W, P, true, false); }
+		const bool bAiry = Floor - AllAiry - 14.f >= Y + Words + 12.f;
 		int32 Kept = 0;
 		float Tall = 0.f;
 		for (const FBSRunHudPreview& P : More.Previews)
 		{
-			const float Step = PreviewLine(C, X, 0.f, W, P, false);
+			const float Step = PreviewLine(C, X, 0.f, W, P, bAiry, false);
 			// Une valeur de trop se tait : le texte de la carte la dit déjà
-			if (Kept >= MaxPreviews || Floor - Tall - Step - 14.f < Y + 3.f * Leading + 12.f) { break; }
+			if (Kept >= MaxPreviews || Floor - Tall - Step - 14.f < Y + Words + 12.f) { break; }
 			Tall += Step;
 			++Kept;
 		}
-		// Le texte annonce +30 %, la valeur monte de 27 % : dire pourquoi, sinon la carte a l'air de mentir
+		const TArray<FString>& Effects = bDropped && Kept == More.Previews.Num() ? Told : Item.EffectLines;
+		// Le texte annonce encore +30 % et la valeur monte de 27 % : dire pourquoi, sinon la carte a l'air de mentir
 		bool bReduced = false;
+		const bool bAnnounced = !(bDropped && Kept == More.Previews.Num()) || Bonuses(Told.Num() > 0 ? Told[0] : FString()) > 0;
 		for (int32 I = 0; I < Kept; ++I) { bReduced = bReduced || More.Previews[I].bReduced; }
 		constexpr float NoteH = 25.f;
-		bReduced = bReduced && Floor - Tall - NoteH - 14.f >= Y + 3.f * Leading + 12.f;
+		bReduced = bReduced && bAnnounced && Floor - Tall - NoteH - 14.f >= Y + 3.f * Leading + 12.f;
 		if (bReduced) { Tall += NoteH; }
-		if (Kept > 0)
+		if (Kept > 0 && Effects.Num() == 0 && Tall + 16.f * static_cast<float>(Kept) + 24.f <= Floor - Y)
+		{
+			// Carte sans autre effet que ses valeurs : elles prennent la place du texte, en grand et au centre
+			constexpr float Row = 84.f;
+			const float High = Row * static_cast<float>(Kept);
+			float Py = Y + FMath::Max((Floor - 24.f - Y - High) * 0.5f, 8.f);
+			for (int32 I = 0; I < Kept; ++I)
+			{
+				const FBSRunHudPreview& P = More.Previews[I];
+				const FBSMenuTextStyle New = BSMenuDraw::Number(34.f, P.bSame ? BSMenuTint::Dim : (P.bBetter ? Better : Worse));
+				const FBSMenuTextStyle Old = BSMenuDraw::Body(20.f, BSMenuTint::Dim);
+				const FString After = P.bSame ? P.After + FString(TEXT("  (plafond)")) : P.After;
+				const FString Before = P.bSame ? FString() : P.Before + FString(TEXT("  →  "));
+				const float Wb = C.TextWidth(Before, Old);
+				const float From = Cx - (Wb + C.TextWidth(After, New)) * 0.5f;
+				C.Text(Cx, Py + 22.f, P.Label, BSMenuDraw::Body(20.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Center));
+				C.Text(From, Py + 60.f, Before, Old);
+				C.Text(From + Wb, Py + 60.f, After, New);
+				Py += Row;
+			}
+			Y = Floor;
+		}
+		else if (Kept > 0)
 		{
 			// Le gain réel d'abord, en grand ; le texte de l'objet le suit
 			float Py = Y + 16.f;
 			C.Gradient({R.X + 2.f, Py - 8.f, R.W - 4.f, Tall + 14.f}, false, {{0.f, OfferWhite.WithA(0.045f)}, {1.f, OfferWhite.WithA(0.015f)}});
-			for (int32 I = 0; I < Kept; ++I) { Py += PreviewLine(C, X, Py, W, More.Previews[I], true); }
-			if (bReduced) { C.Text(X + W, Py + 18.f, FString(TEXT("Rendements décroissants")), BSMenuDraw::Body(18.f, BSMenuTint::Dim).Aligned(EBSMenuAlign::Right)); }
+			for (int32 I = 0; I < Kept; ++I) { Py += PreviewLine(C, X, Py, W, More.Previews[I], bAiry, true); }
+			if (bReduced) { C.Text(Cx, Py + 18.f, FString(TEXT("Rendements décroissants")), BSMenuDraw::Body(18.f, BSMenuTint::Dim).Aligned(EBSMenuAlign::Center)); }
 			Y += Tall + 20.f;
 		}
 		bool bCut = false;
 		float Used = Y + 28.f;
-		for (int32 E = 0; E < Item.EffectLines.Num(); ++E)
+		for (int32 E = 0; E < Effects.Num(); ++E)
 		{
-			const TArray<FString> Lines = C.Wrap(BSRunHudFormat::Clean(Item.EffectLines[E]), Effect, W);
-			const bool bLast = E + 1 >= Item.EffectLines.Num();
+			const TArray<FString> Lines = C.Wrap(BSRunHudFormat::Clean(Effects[E]), Effect, W);
+			const bool bLast = E + 1 >= Effects.Num();
 			const float Need = Leading * static_cast<float>(Lines.Num() - 1 + (bLast ? 0 : 1));
 			if (Used + Need > Floor - 4.f)
 			{
 				bCut = true;
-				C.Text(Cx, Used, FString(TEXT("+ ")) + FString::FromInt(Item.EffectLines.Num() - E) + FString(Item.EffectLines.Num() - E > 1 ? TEXT(" effets, voir dessous") : TEXT(" effet, voir dessous")), BSMenuDraw::Body(18.f, BSMenuTint::Steel).Aligned(EBSMenuAlign::Center));
+				C.Text(Cx, Used, FString(TEXT("+ ")) + FString::FromInt(Effects.Num() - E) + FString(Effects.Num() - E > 1 ? TEXT(" effets, voir dessous") : TEXT(" effet, voir dessous")), BSMenuDraw::Body(18.f, BSMenuTint::Steel).Aligned(EBSMenuAlign::Center));
 				break;
 			}
 			for (const FString& Line : Lines)
@@ -386,10 +481,10 @@ void BSRunOfferBoard::Paint(IBSMenuCanvas& C, const FBSRunOfferView& V)
 		const FBSMenuLayer L(C, (bOut ? 1.f - V.Exit : TitleIn) * V.Scrim, 0.f, V.bReduceMotion ? 0.f : (1.f - TitleIn) * 12.f);
 		const FBSMenuColor Tone = V.bBoss ? BSMenuTint::GoldLight : BSMenuTint::Ink;
 		const FBSMenuTextStyle S = BSMenuDraw::Title(66.f, Tone).Aligned(EBSMenuAlign::Center);
-		C.Text(Mid, CardTop - 64.f, Title, S);
+		C.Text(Mid, CardTop - 78.f, Title, S);
 		const float Rule = C.TextWidth(Title, S) + 240.f;
 		const FBSMenuColor Line = V.bBoss ? BSMenuTint::Gold : BSMenuTint::Steel;
-		C.Gradient({Mid - Rule * 0.5f, CardTop - 42.f, Rule, 1.f}, true, {{0.f, Line.WithA(0.f)}, {0.5f, Line.WithA(0.75f)}, {1.f, Line.WithA(0.f)}});
+		C.Gradient({Mid - Rule * 0.5f, CardTop - 54.f, Rule, 1.f}, true, {{0.f, Line.WithA(0.f)}, {0.5f, Line.WithA(0.75f)}, {1.f, Line.WithA(0.f)}});
 	}
 	if (V.Cards.Num() == 0) { return; }
 

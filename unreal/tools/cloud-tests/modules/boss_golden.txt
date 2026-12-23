@@ -1,0 +1,8 @@
+# Module boss_golden (BestSlayer.BossGolden.*) : règles des boss comparées au VRAI jeu Godot.
+# Références : Private/Tests/Golden/BSBossGolden.h, régénéré par
+#   godot --headless --path . unreal/tools/cloud-tests/modules/boss_golden.tscn
+# Données : la même fixture que le module boss (bosses.json).
+Private/Bosses/BSBossLogic.cpp
+Private/Bosses/BSCrapaudLogic.cpp
+Private/Bosses/BSRecycleurLogic.cpp
+Private/Tests/Golden/BSBossGoldenTest.cpp

@@ -319,7 +319,7 @@ namespace BSRunHudTestUtil
 		}
 		TArray<FBSRunHudStatRow> Rows() const
 		{
-			return World().Book(Hero).Rows(Stats, BSRunHudFill::Sources(Run.Player(1)->Picked, Run.Mutators(), World().Forms));
+			return World().Book(Hero).Rows(Stats, BSRunHudFill::Sources(Run.Player(1)->Picked, Run.Mutators(), World().Forms), Run.Player(1)->Specials.Count(TEXT("twin_boomerang")));
 		}
 	};
 
@@ -442,6 +442,13 @@ BS_TEST(FBSRunHudStatsTest, "BestSlayer.Interface.StatsSaySources")
 	for (const FBSRunHudStatPart& Part : Dmg->Parts) { BS_FALSE("source nommée", Part.Name.Contains(TEXT("item:"))); }
 	const FBSRunHudStatRow* Cd = Row(Rows, TEXT("skill_cooldown_mult"));
 	BS_TRUE("recharge plus courte = mieux", Cd != nullptr && Cd->bChanged && Cd->bBetter);
+	// Une lame de base, une Lame de renfort (stat) et un Boomerang Jumeau (effet spécial) : trois lames, deux sources
+	const FBSRunHudStatRow* Blades = Row(Rows, TEXT("blade_count_add"));
+	BS_TRUE("lames lancées", Blades != nullptr && Blades->Value == FString(TEXT("3")));
+	BS_EQ("les deux augments cités", Blades->Parts.Num(), 2);
+	const FBSRunOfferView Twin = Offer(P, {TEXT("boomerang_jumeau")});
+	BS_EQ("le Jumeau dit son gain", Twin.Extras[0].Previews.Num(), 1);
+	BS_TRUE("de trois à quatre", Twin.Extras[0].Previews[0].Before == FString(TEXT("3")) && Twin.Extras[0].Previews[0].After == FString(TEXT("4")));
 	BS_PASS;
 }
 
@@ -477,6 +484,17 @@ BS_TEST(FBSRunHudPreviewTest, "BestSlayer.Interface.CardBeforeAfter")
 	// L'aperçu ne touche pas au héros
 	const FBSRunOfferView Again = Offer(P, {TEXT("puissance_rare")});
 	BS_TRUE("stable", Again.Extras[0].Previews[0].Before == V.Extras[0].Previews[0].Before);
+	// La carte ne donne qu'un chiffre par gain : le vrai ; un effet sans ligne au tableau garde tout son texte
+	const auto Says = [&P](const TCHAR* Id, const TCHAR* Words)
+	{
+		FRecorder C;
+		BSRunOfferBoard::Paint(C, Offer(P, {Id}));
+		for (const FRecorder::FLine& L : C.Lines) { if (L.Text.Contains(Words)) { return true; } }
+		return false;
+	};
+	BS_FALSE("bonus annoncé en double", Says(TEXT("canalisation_commun"), TEXT("+30")));
+	BS_TRUE("effet spécial gardé", Says(TEXT("recharge_legendaire"), TEXT("foudroie")));
+	BS_TRUE("effet sans valeur gardé", Says(TEXT("vitalite_legendaire"), TEXT("onde")));
 	BS_PASS;
 }
 
@@ -500,6 +518,14 @@ BS_TEST(FBSRunHudBoardTest, "BestSlayer.Interface.HudAnimates")
 	BS_TRUE("trois objets au plus", B.FeedCount() <= 3);
 	for (int32 I = 0; I < 300; ++I) { B.Update(V, 0.016f); }
 	BS_EQ("fil vidé", B.FeedCount(), 0);
+	// La rangée d'objets : là au calme, effacée en combat, de retour à chaque gain
+	BS_NEAR("au calme", B.ItemsShown(), 1.f, 0.001f);
+	V.bFight = true;
+	for (int32 I = 0; I < 300; ++I) { B.Update(V, 0.016f); }
+	BS_NEAR("en combat", B.ItemsShown(), 0.f, 0.001f);
+	V.Items[0].Count += 1;
+	for (int32 I = 0; I < 30; ++I) { B.Update(V, 0.016f); }
+	BS_NEAR("après un gain", B.ItemsShown(), 1.f, 0.001f);
 	BS_PASS;
 }
 
@@ -636,7 +662,9 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 			F.Tint = FBSMenuColor::Hex(0x6FB8FFu);
 			V.Foes.Add(F);
 		}
+		V.bFight = bMain; // image principale : en plein combat, sans la rangée d'objets
 		B.Update(V, 0.016f);
+		for (int32 I = 0; I < 300; ++I) { B.Update(V, 0.016f); }
 		for (FBSRunHudFoe& X : V.Foes) { X.Health -= 0.12f; }
 		for (int32 I = 0; I < 8; ++I) { B.Update(V, 0.016f); }
 		B.PushItem(V.Items[0]);
@@ -685,6 +713,19 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 		{
 			const FBSMutatorDef& M = World().Data.Mutators.Mutators[I];
 			S.Mutators.Add(FBSRunHudMutator{M.Label, M.Description});
+		}
+		if (bMain)
+		{
+			// Une transformation posée sur le héros apparaît sur la fiche ; aucune avant cela
+			BS_EQ("aucune transformation", BSRunHudFill::Gained(P.Stats, World().Data.Stats, World().Forms).Num(), 0);
+			const FBSTransformationDef& Form = World().Forms.Families[0];
+			FBSItemDef Worn;
+			Worn.Id = Form.Id;
+			Worn.Stats = Form.Stats;
+			FBSHeroStats Changed = P.Stats;
+			BSStatTools::ApplyItem(Changed, World().Data.Stats, Worn, Form.Source());
+			S.Forms = BSRunHudFill::Gained(Changed, World().Data.Stats, World().Forms);
+			BS_EQ("transformation gagnée", S.Forms.Num(), 1);
 		}
 		FRecorder C3(W);
 		BSRunHudSheet::Paint(C3, S, 1.f, false);

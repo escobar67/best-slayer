@@ -152,7 +152,9 @@ FString BSRunHudFormat::Stat(const FString& Format, double Value)
 	if (Format == FString(TEXT("pct"))) { return Decimal(Value * 100.0, 1, true) + FString(TEXT(" %")); }
 	if (Format == FString(TEXT("int")) || Format == FString(TEXT("armor"))) { return Decimal(Value, 0); }
 	if (Format == FString(TEXT("num"))) { return Decimal(Value, 1); }
-	return Decimal(Value, 2, true) + FString(TEXT(" ")) + Format;
+	// Des points entiers (« 8 PV ») ; des secondes toujours au centième, pour comparer « 2,87 s » et « 2,10 s » sans relire
+	if (Format == FString(TEXT("PV")) || Format == FString(TEXT("pts"))) { return Decimal(Value, 0) + FString(TEXT(" ")) + Format; }
+	return Decimal(Value, 2, Format != FString(TEXT("s"))) + FString(TEXT(" ")) + Format;
 }
 
 FString BSRunHudFormat::Modifier(EBSStatLayer Layer, double Value, const FString& Format)
@@ -329,7 +331,7 @@ float FBSRunHudStatBook::ArmorPower(const FBSHeroStats& Stats) const
 	return FMath::Clamp((Stats.Get(TEXT("armor")) - PowerBaseArmor) * PowerPerPoint * Scale, 0.f, PowerCap * Scale);
 }
 
-TArray<FBSRunHudStatRow> FBSRunHudStatBook::Rows(const FBSHeroStats& Given, const TArray<FBSRunHudSource>& Names) const
+TArray<FBSRunHudStatRow> FBSRunHudStatBook::Rows(const FBSHeroStats& Given, const TArray<FBSRunHudSource>& Names, int32 Twins) const
 {
 	using namespace BSRunHudStatsDetail;
 	const FBSHeroStats Stats = Seated(Given);
@@ -341,11 +343,12 @@ TArray<FBSRunHudStatRow> FBSRunHudStatBook::Rows(const FBSHeroStats& Given, cons
 		if (!Stat || !Labels.IsValidIndex(I)) { continue; }
 		const FBSStatBreakdown B = BSStatTools::Breakdown(*Stat);
 		const FString Format = D.Format;
+		const bool bBlades = FString(D.Key) == FString(TEXT("blade_count_add"));
 		FBSRunHudStatRow Row;
 		Row.Key = D.Key;
 		Row.Label = Labels[I];
 		Row.Group = D.Group;
-		Row.Value = Text(Row.Key, Format, static_cast<double>(B.Value));
+		Row.Value = Text(Row.Key, Format, static_cast<double>(B.Value) + (bBlades ? static_cast<double>(Twins) : 0.0));
 		const bool bLow = LowIsGood(Row.Key);
 		if (Format == FString(TEXT("armor")) && B.Value > 0.f)
 		{
@@ -383,6 +386,15 @@ TArray<FBSRunHudStatRow> FBSRunHudStatBook::Rows(const FBSHeroStats& Given, cons
 			if (AbsD(Push) < 1.0e-5) { continue; }
 			P.Weight = static_cast<float>(AbsD(Push));
 			P.bGood = (Push > 0.0) != bLow;
+			Row.Parts.Add(P);
+		}
+		if (bBlades && Twins > 0)
+		{
+			// hero_skill.gd : le Boomerang Jumeau ajoute sa lame au lancer, à côté de la stat
+			FBSRunHudStatPart P;
+			P.Name = NameOf(TEXT("item:boomerang_jumeau"), Names, P.Rarity);
+			P.Text = BSRunHudFormat::Modifier(EBSStatLayer::Flat, static_cast<double>(Twins), Format);
+			P.Weight = static_cast<float>(Twins);
 			Row.Parts.Add(P);
 		}
 		// Tri par insertion : stable, donc le même ordre à chaque image
@@ -426,7 +438,7 @@ TArray<FBSRunHudStatRow> FBSRunHudStatBook::Rows(const FBSHeroStats& Given, cons
 	return Out;
 }
 
-TArray<FBSRunHudPreview> FBSRunHudStatBook::Preview(const FBSHeroStats& Given, const FBSFlatJson& StatsJson, const FBSItemDef& Item) const
+TArray<FBSRunHudPreview> FBSRunHudStatBook::Preview(const FBSHeroStats& Given, const FBSFlatJson& StatsJson, const FBSItemDef& Item, int32 Twins) const
 {
 	using namespace BSRunHudStatsDetail;
 	const FBSHeroStats Before = Seated(Given);
@@ -440,8 +452,10 @@ TArray<FBSRunHudPreview> FBSRunHudStatBook::Preview(const FBSHeroStats& Given, c
 		if ((D.Hero != nullptr && Hero != D.Hero) || !Before.Has(D.Key) || !Labels.IsValidIndex(I)) { continue; }
 		bool bAsked = false;
 		for (const FBSItemStat& S : Item.Stats) { bAsked = bAsked || BSStatTools::TargetStat(StatsJson, S.Key) == FString(D.Key); }
-		const float V0 = Before.Get(D.Key);
-		const float V1 = After.Get(D.Key);
+		const bool bBlades = FString(D.Key) == FString(TEXT("blade_count_add"));
+		const bool bTwin = bBlades && Item.Special == FString(TEXT("twin_boomerang"));
+		const float V0 = Before.Get(D.Key) + (bBlades ? static_cast<float>(Twins) : 0.f);
+		const float V1 = After.Get(D.Key) + (bBlades ? static_cast<float>(Twins + (bTwin ? 1 : 0)) : 0.f);
 		const bool bSame = FMath::Abs(V1 - V0) < 1.0e-5f;
 		if (bSame && !bAsked) { continue; }
 		bArmor = bArmor || FString(D.Key) == FString(TEXT("armor")) || FString(D.Key) == FString(TEXT("armor_power_mult"));
@@ -454,7 +468,7 @@ TArray<FBSRunHudPreview> FBSRunHudStatBook::Preview(const FBSHeroStats& Given, c
 		if (const FBSStatValue* Now = Before.Find(D.Key))
 		{
 			const FBSStatValue* Then = After.Find(D.Key);
-			P.bReduced = !P.bSame && Then && AbsD(static_cast<double>(V1 - V0)) < 0.97 * AbsD(Announced(*Then) - Announced(*Now));
+			P.bReduced = !P.bSame && !bTwin && Then && AbsD(static_cast<double>(V1 - V0)) < 0.97 * AbsD(Announced(*Then) - Announced(*Now));
 		}
 		Out.Add(P);
 	}

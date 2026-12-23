@@ -45,6 +45,37 @@ namespace BSMenuPauseDetail
 		return Rows[N - 1];
 	}
 
+	/** Commande d'un combo en mots simples (« Saut + clic ») dessinée en touches ; faux si c'est une phrase, à écrire telle quelle. */
+	bool Keycaps(IBSMenuCanvas& C, const FString& Input, float X, float BaselineY, bool bPad)
+	{
+		struct FStep { FString Text; bool bKey; };
+		TArray<FStep> Steps;
+		int32 From = 0;
+		for (int32 I = 0; I <= Input.Len(); ++I)
+		{
+			const FString Ch = I < Input.Len() ? Input.Mid(I, 1) : FString(TEXT(" "));
+			if (Ch != FString(TEXT(" ")) && Ch != FString(TEXT(","))) { continue; }
+			const FString Word = Input.Mid(From, I - From);
+			From = I + 1;
+			if (Word.IsEmpty()) { continue; }
+			if (Word == FString(TEXT("Clic")) || Word == FString(TEXT("clic"))) { Steps.Add(FStep{FString(bPad ? TEXT("RT") : TEXT("Clic G")), true}); }
+			else if (Word == FString(TEXT("Saut")) || Word == FString(TEXT("saut"))) { Steps.Add(FStep{FString(bPad ? TEXT("A") : TEXT("Espace")), true}); }
+			else if (Word == FString(TEXT("maintenu")) || Word == FString(TEXT("puis")) || Word == FString(TEXT("+")) || Word == FString(TEXT("pause")) || Word == FString(TEXT("relâcher")))
+			{
+				Steps.Add(FStep{Word, false});
+			}
+			else { return false; }
+		}
+		const FBSMenuTextStyle Say = BSMenuDraw::Strong(19.f, SteelLight);
+		for (const FStep& S : Steps)
+		{
+			if (S.bKey) { BSMenuDraw::Key(C, X, BaselineY, S.Text); }
+			else { C.Text(X, BaselineY, S.Text, Say); }
+			X += (S.bKey ? BSMenuDraw::KeyWidth(C, S.Text) : C.TextWidth(S.Text, Say)) + 9.f;
+		}
+		return Steps.Num() > 0;
+	}
+
 	FString EmblemOf(const FBSMenuPicked& P)
 	{
 		return P.Emblem.IsEmpty() ? FString(TEXT("cards/emblem_defaut.png")) : P.Emblem;
@@ -167,6 +198,7 @@ bool FBSMenuPause::OnInput(EBSMenuInput In)
 	if (In == EBSMenuInput::Details)
 	{
 		bCombos = !bCombos;
+		if (bCombos) { Page.SetFocus(TEXT("combos")); } // le curseur suit la fiche ouverte
 		Sound(EBSMenuSound::Mode);
 		return true;
 	}
@@ -194,7 +226,7 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 		}
 		C.Text(Left, 184.f, Sub + BSMenuFormat::Clock(Run.Time), BSMenuDraw::Body(22.f));
 		BSMenuDraw::Rule(C, Left, 208.f, MenuW, Steel.WithA(0.45f));
-		if (const FBSMenuItem* Combos = bCombos ? Page.Find(TEXT("combos")) : nullptr)
+		if (const FBSMenuItem* Combos = bCombos && Page.FocusId() != FString(TEXT("combos")) ? Page.Find(TEXT("combos")) : nullptr)
 		{
 			// Fiche des combos ouverte : un filet sous son entrée, le surlignage reste au focus
 			C.Box({Combos->Rect.X + 24.f, Combos->Rect.Bottom() - 6.f, C.TextWidth(Combos->Label, BSMenuDraw::Title(34.f)), 1.f}, SteelLight);
@@ -276,7 +308,7 @@ void FBSMenuPause::PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, f
 	const FString Hp = FString::FromInt(FMath::CeilToInt(Run.Health));
 	C.Text(X + 26.f, Band.Y + 70.f, Hp, Big);
 	C.Text(X + 26.f + C.TextWidth(Hp, Big) + 8.f, Band.Y + 70.f, FString(TEXT("/ ")) + FString::FromInt(FMath::RoundToInt(Run.MaxHealth)), BSMenuDraw::Body(22.f, Dim));
-	BSMenuDraw::Bar(C, {X + 26.f, Band.Y + 82.f, First - 52.f, 7.f}, HpRatio, HpRatio < 0.25f ? Red : (HpRatio < 0.6f ? Ink : FBSMenuColor{0.62f, 0.86f, 0.58f, 1.f}));
+	BSMenuDraw::Bar(C, {X + 26.f, Band.Y + 82.f, First - 52.f, 7.f}, HpRatio, HpRatio < 0.3f ? Red : (HpRatio < 0.6f ? Ink : FBSMenuColor{0.62f, 0.86f, 0.58f, 1.f}));
 	struct FCell
 	{
 		const TCHAR* Key;
@@ -357,7 +389,7 @@ void FBSMenuPause::PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, f
 		C.Image(EmblemOf(P), Icon, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
 		const float TX = Icon.Right() + 18.f;
 		const FString Title = P.Count > 1 ? P.Name + FString(TEXT(" ×")) + FString::FromInt(P.Count) : P.Name;
-		C.TextFit(TX, R.Y + (bTight ? 31.f : 37.f), R.Right() - 18.f - TX, Title, BSMenuDraw::Title(27.f), 22.f);
+		C.TextFit(TX, R.Y + (bTight ? 31.f : 37.f), R.Right() - 18.f - TX, Title, BSMenuDraw::Strong(22.f, Tint), 18.f);
 		C.Paragraph(TX, R.Y + (bTight ? 56.f : 65.f), R.Right() - 18.f - TX, P.Description, BSMenuDraw::Body(18.f, Soft), bTight ? 22.f : 24.f, 2);
 	}
 	if (Augments.Num() > MaxRows)
@@ -375,18 +407,24 @@ void FBSMenuPause::PaintCombos(IBSMenuCanvas& C, const FBSMenuHero& H, float X, 
 	{
 		C.Text(X, 220.f, T(TEXT("pause.combos_none")), BSMenuDraw::Body(20.f, Dim));
 	}
+	const float Mid = X + FMath::Min(W * 0.605f, FMath::Max(W * 0.42f, 420.f));
+	const float EffectW = X + W - 16.f - Mid;
 	const float RowH = FMath::Min(790.f / static_cast<float>(FMath::Max(H.Combos.Num(), 1)), 128.f);
+	// Une phrase longue serre toute la liste : jamais deux tailles de texte dans la même colonne
+	bool bTight = false;
+	for (const FBSMenuCombo& Combo : H.Combos) { bTight = bTight || C.Wrap(Combo.Effect, BSMenuDraw::Body(19.f), EffectW).Num() > FMath::FloorToInt((RowH - 32.f) / 25.f); }
 	for (int32 I = 0; I < H.Combos.Num(); ++I)
 	{
 		const FBSMenuCombo& Combo = H.Combos[I];
 		const float Y = 200.f + RowH * static_cast<float>(I);
 		BSMenuDraw::Panel(C, {X, Y, W, RowH - 10.f}, H.Color.WithA(0.85f), 0.55f);
-		const float Mid = X + FMath::Min(W * 0.605f, FMath::Max(W * 0.42f, 420.f));
-		C.TextFit(X + 26.f, Y + 38.f, Mid - X - 46.f, Combo.Name, BSMenuDraw::Title(29.f), 22.f);
-		C.TextFit(X + 26.f, Y + 68.f, Mid - X - 34.f, Combo.Input, BSMenuDraw::Strong(19.f, SteelLight));
-		// Écran étroit : trois lignes serrées plutôt qu'une phrase coupée
-		const float EffectW = X + W - 16.f - Mid;
-		const bool bTight = C.Wrap(Combo.Effect, BSMenuDraw::Body(19.f), EffectW).Num() > FMath::FloorToInt((RowH - 32.f) / 25.f);
+		const FBSMenuTextStyle Keys = BSMenuDraw::Strong(19.f, SteelLight);
+		const bool bLong = C.TextWidth(Combo.Input, Keys) > Mid - X - 56.f; // une commande longue passe sur deux lignes, loin de la phrase
+		C.TextFit(X + 26.f, Y + (bLong ? 29.f : 38.f), Mid - X - 46.f, Combo.Name, BSMenuDraw::Title(29.f), 22.f);
+		if (!Keycaps(C, Combo.Input, X + 26.f, Y + 69.f, Env.bPad))
+		{
+			C.Paragraph(X + 26.f, Y + (bLong ? 54.f : 68.f), Mid - X - 56.f, Combo.Input, BSMenuDraw::Strong(bLong ? 18.f : 19.f, SteelLight), 21.f, 2);
+		}
 		C.Paragraph(Mid, Y + (bTight ? 27.f : 36.f), EffectW, Combo.Effect, BSMenuDraw::Body(bTight ? 18.f : 19.f), bTight ? 22.f : 25.f, 3);
 	}
 }

@@ -54,7 +54,7 @@ namespace BSRunHudSheetDetail
 		C.Text(X, Y, FString(TEXT("Points de vie")), BSMenuDraw::Body(19.f));
 		C.Text(X + W, Y, FString::FromInt(FMath::CeilToInt(V.Health)) + FString(TEXT(" / ")) + FString::FromInt(FMath::RoundToInt(V.MaxHealth)), BSMenuDraw::Number(24.f).Aligned(EBSMenuAlign::Right));
 		const float Share = V.MaxHealth > 0.f ? V.Health / V.MaxHealth : 0.f;
-		BSMenuDraw::Bar(C, {X, Y + 14.f, W, 10.f}, Share, Share < 0.25f ? BSMenuTint::Red : (Share < 0.6f ? BSMenuTint::Ink : Better));
+		BSMenuDraw::Bar(C, {X, Y + 14.f, W, 10.f}, Share, Share < 0.3f ? BSMenuTint::Red : (Share < 0.6f ? BSMenuTint::Ink : Better));
 
 		Y += 76.f;
 		BSMenuDraw::Section(C, X, Y, W, TEXT("Ressources"));
@@ -66,15 +66,21 @@ namespace BSRunHudSheetDetail
 			C.Text(X + W, Y, BSMenuFormat::GroupDigits(R.Count), BSMenuDraw::Number(20.f, R.Count > 0 ? BSMenuTint::Ink : BSMenuTint::Dim.WithA(0.7f)).Aligned(EBSMenuAlign::Right));
 			Y += 32.f;
 		}
-		Y += 26.f;
-		BSMenuDraw::Section(C, X, Y, W, TEXT("Mutateurs"));
-		Y += 36.f;
-		if (V.Mutators.Num() == 0) { C.Text(X, Y, FString(TEXT("Aucun")), BSMenuDraw::Body(19.f, BSMenuTint::Dim)); }
-		for (const FBSRunHudMutator& M : V.Mutators)
+		// Transformations gagnées d'abord : ce que le joueur a construit ; la section n'existe pas avant la première
+		for (int32 Pass = V.Forms.Num() > 0 ? 0 : 1; Pass < 2; ++Pass)
 		{
-			if (Y > Bottom - 60.f) { break; }
-			C.TextFit(X, Y, W, M.Name, BSMenuDraw::Strong(20.f, FBSMenuColor::Hex(0xBE8CFF)));
-			Y = C.Paragraph(X, Y + 25.f, W, M.Effect, BSMenuDraw::Body(18.f), 23.f, 2) + 13.f;
+			const TArray<FBSRunHudMutator>& Lines = Pass == 0 ? V.Forms : V.Mutators;
+			Y += 26.f;
+			if (Y > Bottom - 100.f) { break; }
+			BSMenuDraw::Section(C, X, Y, W, Pass == 0 ? TEXT("Transformations") : TEXT("Mutateurs"));
+			Y += 36.f;
+			if (Lines.Num() == 0) { C.Text(X, Y, FString(TEXT("Aucun")), BSMenuDraw::Body(19.f, BSMenuTint::Dim)); }
+			for (const FBSRunHudMutator& M : Lines)
+			{
+				if (Y > Bottom - 60.f) { break; }
+				C.TextFit(X, Y, W, M.Name, BSMenuDraw::Strong(20.f, M.Color));
+				Y = C.Paragraph(X, Y + 25.f, W, M.Effect, BSMenuDraw::Body(18.f), 23.f, 2) + 13.f;
+			}
 		}
 		if (!V.Seed.IsEmpty())
 		{
@@ -106,7 +112,7 @@ namespace BSRunHudSheetDetail
 		// Large quand tout tient (effet en clair), puis une ligne par objet, puis une grille d'emblèmes nommés
 		const float Space = Room - Y;
 		const FBSMenuTextStyle Says = BSMenuDraw::Body(18.f);
-		const auto Tall = [&](const FBSRunHudItem& I) { return 74.f + 21.f * static_cast<float>(FMath::Clamp(C.Wrap(I.Description, Says, W - 74.f).Num() - 2, 0, 1)); };
+		const auto Tall = [&](const FBSRunHudItem& I) { return 76.f + 21.f * static_cast<float>(FMath::Clamp(C.Wrap(I.Description, Says, W - 74.f).Num() - 2, 0, 1)); };
 		float Sum = 0.f;
 		for (const FBSRunHudItem& I : Items) { Sum += I.bAugment == bAugments ? Tall(I) : 0.f; }
 		const bool bBig = Sum <= Space;
@@ -168,7 +174,8 @@ namespace BSRunHudSheetDetail
 		float At = Y + 28.f;
 		if (!R.Note.IsEmpty())
 		{
-			C.Text(X + W, At + 13.f, R.Note, BSMenuDraw::Body(18.f, BSMenuTint::Dim).Aligned(EBSMenuAlign::Right));
+			// Ce que vaut la valeur, sous le libellé ; la source vient après
+			C.Text(X, At + 13.f, R.Note, BSMenuDraw::Body(18.f, BSMenuTint::Soft));
 			At += 21.f;
 		}
 		if (!R.bChanged || R.Parts.Num() == 0 || Detail < 1) { return; }
@@ -195,7 +202,9 @@ namespace BSRunHudSheetDetail
 		{
 			const FBSRunHudStatPart& P = R.Parts[I];
 			const FBSMenuTextStyle S = BSMenuDraw::Body(18.f, P.bGood ? PartColor(P) : Worse);
-			const FString Word = P.Name + FString(TEXT(" ")) + P.Text;
+			// Colonne étroite : la même abréviation sur toutes les lignes
+			const FString Name = W < 320.f && P.Name == FString(TEXT("Rendements")) ? FString(TEXT("Rend.")) : P.Name;
+			const FString Word = Name + FString(TEXT(" ")) + P.Text;
 			const FString Rest = FString(TEXT("+")) + FString::FromInt(R.Parts.Num() - I) + FString(R.Parts.Num() - I > 1 ? TEXT(" autres") : TEXT(" autre"));
 			const float Reserve = I + 1 < R.Parts.Num() ? C.TextWidth(Rest, S) + 16.f : 0.f;
 			const float Ww = C.TextWidth(Word, S);
@@ -218,6 +227,13 @@ namespace BSRunHudSheetDetail
 		}
 	}
 
+	/** Bonus nul et sans intérêt à lire ligne par ligne : « 0 % », « ×1,00 », « +0 % ». */
+	bool IsNeutral(const FBSRunHudStatRow& R)
+	{
+		return !R.bChanged && (R.Value == BSRunHudFormat::Stat(TEXT("pct"), 0.0) || R.Value == FString(TEXT("+")) + BSRunHudFormat::Stat(TEXT("pct"), 0.0)
+			|| R.Value == BSRunHudFormat::Stat(TEXT("mult"), 1.0) || R.Value == BSRunHudFormat::Stat(TEXT("int"), 0.0));
+	}
+
 	void StatColumn(IBSMenuCanvas& C, const FBSRunHudSheetView& V, EBSRunHudStatGroup A, EBSRunHudStatGroup B, const FString& TitleA, const FString& TitleB, float X, float W)
 	{
 		// Le détail se retire par degrés plutôt que de couper des lignes
@@ -225,10 +241,10 @@ namespace BSRunHudSheetDetail
 		bool bIdle = true;
 		for (; ; --Detail)
 		{
-			float Need = 2.f * 42.f + 20.f;
+			float Need = 2.f * 42.f + 20.f + 110.f; // les stats sans bonus, repliées en bas
 			for (const FBSRunHudStatRow& R : V.Stats)
 			{
-				if (R.Group == A || R.Group == B) { Need += RowHeight(R, Detail); }
+				if ((R.Group == A || R.Group == B) && !IsNeutral(R)) { Need += RowHeight(R, Detail); }
 			}
 			if (Need <= Bottom - Top + 16.f) { break; }
 			if (Detail == 0)
@@ -244,7 +260,7 @@ namespace BSRunHudSheetDetail
 			bool bAny = false;
 			for (const FBSRunHudStatRow& R : V.Stats)
 			{
-				if (R.Group != G || (!bIdle && !R.bChanged)) { continue; }
+				if (R.Group != G || IsNeutral(R) || (!bIdle && !R.bChanged)) { continue; }
 				if (!bAny)
 				{
 					BSMenuDraw::Section(C, X, Y, W, Pass == 0 ? TitleA : TitleB);
@@ -256,6 +272,15 @@ namespace BSRunHudSheetDetail
 			}
 			if (bAny) { Y += 44.f; }
 		}
+		// Tout ce qui vaut zéro tient en une phrase : les vrais bonus ressortent
+		FString Idle;
+		for (const FBSRunHudStatRow& R : V.Stats)
+		{
+			if ((R.Group == A || R.Group == B) && IsNeutral(R)) { Idle = Idle.IsEmpty() ? R.Label : Idle + FString(TEXT(" · ")) + R.Label; }
+		}
+		if (Idle.IsEmpty() || Y > Bottom - 50.f) { return; }
+		BSMenuDraw::Section(C, X, Y, W, TEXT("Sans bonus"));
+		(void)C.Paragraph(X, Y + 38.f, W, Idle, BSMenuDraw::Body(18.f, BSMenuTint::Dim), 24.f, FMath::Max(FMath::FloorToInt((Bottom - Y - 30.f) / 24.f), 1));
 	}
 }
 

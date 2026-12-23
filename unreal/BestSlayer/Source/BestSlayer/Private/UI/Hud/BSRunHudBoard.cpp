@@ -12,6 +12,8 @@ namespace BSRunHudBoardDetail
 	constexpr float ItemSide = 44.f;
 	constexpr int32 MaxItems = 7;
 	constexpr float FeedRow = 66.f;
+	/** Vie au-dessus de 60 % : le vert de la fiche et de la pause. */
+	constexpr FBSMenuColor Fit60{0.62f, 0.86f, 0.58f, 1.f};
 
 	/** Texte clair sur le décor : une plaque d'encre qui s'efface sur les bords, sans cadre. */
 	void Plate(IBSMenuCanvas& C, const FBSMenuRect& R, float A)
@@ -81,6 +83,8 @@ void FBSRunHudBoard::Restart()
 {
 	bStarted = false;
 	SinceLevel = SinceOffers = OverflowAge = 100.f;
+	ItemsHold = 0.f;
+	ItemsAlpha = 1.f;
 	Clock = 0.f;
 	Feed.Reset();
 	Counters.Reset();
@@ -127,6 +131,12 @@ void FBSRunHudBoard::Update(const FBSRunHudView& InView, float Dt)
 	};
 	for (const FBSRunHudResource& R : InView.Resources) { Track(Counters, R.Id, R.Count, true); }
 	for (const FBSRunHudItem& I : InView.Items) { Track(ItemCounts, I.Id, I.Count, true); }
+	// En combat, la rangée d'objets laisse la place ; un gain ou le calme la ramène
+	bool bGained = false;
+	for (const FCounter& K : ItemCounts) { bGained = bGained || K.Since <= 0.f; }
+	ItemsHold = bGained || !InView.bFight ? Tuning.ItemsHoldS : ItemsHold - Dt;
+	const float Fade = Dt / FMath::Max(Tuning.ItemsFadeS, 0.01f);
+	ItemsAlpha = FMath::Clamp(ItemsAlpha + (ItemsHold > 0.f ? Fade : -Fade), 0.f, 1.f);
 
 	for (int32 I = Feed.Num() - 1; I >= 0; --I)
 	{
@@ -248,6 +258,14 @@ void FBSRunHudBoard::PaintProgress(IBSMenuCanvas& C) const
 		C.Text(At, Base, Text, Count);
 		At += C.TextWidth(Text, Count) + 20.f;
 	}
+	if (OverflowAge < Tuning.OverflowS)
+	{
+		// À côté de ce qu'il change : l'XP et les ressources, jamais dans la pile des objets
+		const FBSMenuLayer L(C, InOut(OverflowAge, 0.15f, Tuning.OverflowS, 0.4f));
+		FBSMenuTextStyle Say = BSMenuDraw::Strong(19.f, BSMenuTint::Steel);
+		Say.Shadow = 2.f;
+		C.Text(At + 10.f, Base, FString(TEXT("Ressource au maximum : +")) + FString::FromInt(OverflowXp) + FString(TEXT(" XP")), Say);
+	}
 }
 
 void FBSRunHudBoard::PaintItems(IBSMenuCanvas& C) const
@@ -256,6 +274,10 @@ void FBSRunHudBoard::PaintItems(IBSMenuCanvas& C) const
 	const float X0 = Tuning.Left + Tuning.BarW + 24.f;
 	const float Y = Tuning.BarTop + 13.f - ItemSide * 0.5f;
 	float X = X0;
+	// Le repère des offres reste à sa place, avec ou sans la rangée : l'œil sait où le trouver
+	PaintOffer(C, X0, Y - 24.f);
+	if (ItemsAlpha <= 0.005f) { return; }
+	const FBSMenuLayer Row(C, ItemsAlpha);
 	const int32 Shown7 = View.Items.Num() > MaxItems ? MaxItems - 1 : View.Items.Num();
 	// Les plus rares d'abord (l'appelant trie) : ce sont eux qui décident de la façon de jouer
 	for (int32 I = 0; I < Shown7; ++I)
@@ -286,7 +308,6 @@ void FBSRunHudBoard::PaintItems(IBSMenuCanvas& C) const
 		C.Frame(R, 1.f, BSMenuTint::Steel.WithA(0.35f));
 		C.Text(X + ItemSide * 0.5f, Y + 29.f, FString(TEXT("+")) + FString::FromInt(View.Items.Num() - Shown7), BSMenuDraw::Number(20.f).Aligned(EBSMenuAlign::Center));
 	}
-	PaintOffer(C, X0, Y - 24.f);
 }
 
 void FBSRunHudBoard::PaintOffer(IBSMenuCanvas& C, float X, float Base) const
@@ -322,17 +343,10 @@ void FBSRunHudBoard::PaintFeed(IBSMenuCanvas& C) const
 	using namespace BSRunHudBoardDetail;
 	// Au-dessus des messages de la partie : le plus récent en bas, les anciens montent
 	float Bottom = Tuning.BarTop - 178.f;
-	if (OverflowAge < Tuning.OverflowS)
-	{
-		const FBSMenuLayer L(C, InOut(OverflowAge, 0.15f, Tuning.OverflowS, 0.4f));
-		const FString Line = FString(TEXT("Plafond atteint : +")) + FString::FromInt(OverflowXp) + FString(TEXT(" XP"));
-		Plate(C, {Tuning.Left - 14.f, Bottom - 28.f, 360.f, 36.f}, 1.f);
-		C.Text(Tuning.Left, Bottom - 4.f, Line, BSMenuDraw::Strong(20.f, BSMenuTint::Steel));
-		Bottom -= 44.f;
-	}
 	// Jamais jusqu'au héros : un quart de l'écran, un seul effet court ; la fiche dit tout
 	const float TextW = FMath::Clamp(C.Width() * 0.25f - 68.f, 260.f, 430.f);
-	for (int32 I = 0; I < Feed.Num(); ++I)
+	// En plein combat, le dernier gain seul
+	for (int32 I = 0; I < Feed.Num() && (I < 1 || !View.bFight); ++I)
 	{
 		const FFeed& F = Feed[I];
 		const FString Effect = Brief(C, F.Item.Description, BSMenuDraw::Body(18.f), TextW);
@@ -380,12 +394,14 @@ void FBSRunHudBoard::PaintAllies(IBSMenuCanvas& C) const
 		{
 			C.Box(Bar.Grow(1.5f), Ink.WithA(0.85f));
 			C.Frame(Bar.Grow(2.f), 1.f, BoardWhite.WithA(0.22f));
-			// Vie basse d'un ami : la barre passe au rouge, sans autre signal qui détournerait du combat
-			C.Box({Bar.X, Bar.Y, Bar.W * FMath::Clamp(A.Health, 0.f, 1.f), Bar.H}, A.Health < 0.3f ? BSMenuTint::Red : BSMenuTint::Ink);
+			// Vie basse d'un ami : la barre passe au rouge (même règle que le héros), sans autre signal qui détournerait du combat
+			C.Box({Bar.X, Bar.Y, Bar.W * FMath::Clamp(A.Health, 0.f, 1.f), Bar.H}, A.Health < 0.3f ? BSMenuTint::Red : (A.Health <= 0.6f ? BSMenuTint::Ink : Fit60));
 			if (A.Offers > 0)
 			{
-				C.Box({Tx, Y + 43.f, 8.f, 11.f}, BSMenuTint::GoldLight);
-				C.Text(Tx + 14.f, Y + 54.f, FString(TEXT("×")) + FString::FromInt(A.Offers), BSMenuDraw::Number(18.f, BSMenuTint::GoldLight));
+				// Les deux cartes du repère « Offres »
+				C.Frame({Tx, Y + 41.f, 8.f, 12.f}, 1.f, BSMenuTint::Gold);
+				C.Box({Tx + 4.f, Y + 43.f, 8.f, 12.f}, BSMenuTint::GoldLight);
+				C.Text(Tx + 18.f, Y + 54.f, FString(TEXT("×")) + FString::FromInt(A.Offers), BSMenuDraw::Number(18.f, BSMenuTint::GoldLight));
 			}
 		}
 		else if (A.State == EBSRunHudAlly::Reviving)
@@ -424,8 +440,8 @@ void FBSRunHudBoard::PaintFoes(IBSMenuCanvas& C, float Alpha) const
 				if (T.Key == F.Key) { Mine = &T; }
 			}
 			const float K = FMath::Clamp(F.Near, 0.45f, 1.f);
-			const float W = (F.bElite ? 132.f : 76.f) * (F.bElite ? FMath::Max(K, 0.7f) : K);
-			const float H = F.bElite ? 9.f : FMath::Max(7.f * K, 6.f);
+			const float W = (F.bElite ? 132.f : 76.f) * (F.bElite ? FMath::Max(K, 0.7f) : FMath::Max(K, 0.79f));
+			const float H = F.bElite ? 9.f : FMath::Max(8.f * K, 7.f);
 			const FBSMenuRect R{F.X - W * 0.5f, F.Y - H, W, H};
 			C.Box(R.Grow(2.f), Ink.WithA(0.88f));
 			if (!F.bElite) { C.Frame(R.Grow(2.f), 1.f, BoardWhite.WithA(0.24f)); } // la part perdue se voit aussi dans le noir
