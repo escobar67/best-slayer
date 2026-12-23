@@ -240,7 +240,8 @@ void ABSMatchMarker::Build()
 		if (PutModel())
 		{
 			PutBeam();
-			Light->SetRelativeLocation(FVector(-100, 60, 240));
+			// Au-dessus du plateau de l'épave (1,4 m de haut), pour éclairer le butin plutôt que le sol
+			Light->SetRelativeLocation(FVector(0, 0, 220));
 			break;
 		}
 		// Repli sans modèle importé. Avant vers +X ; une roue avant cassée fait piquer le plateau
