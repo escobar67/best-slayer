@@ -120,6 +120,8 @@ struct BESTSLAYER_API FBSForgeSheetRow
 	TArray<FBSForgeCost> Cost;
 	/** Phrase du refus ; vide si l'achat est possible. */
 	FString Refusal;
+	/** Fermée par une règle (arme au rang maximal, rang d'arme demandé) : gagner des matériaux n'y changerait rien. */
+	bool bBarred = false;
 	bool CanBuy() const { return !Action.IsEmpty() && !bDone && Refusal.IsEmpty(); }
 };
 

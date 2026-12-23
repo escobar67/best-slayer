@@ -162,7 +162,9 @@ public:
 	/** Vrai pendant le choix d'une touche : clavier, souris et manette vont à KeyPressed, plus à la navigation. */
 	virtual bool WantsKey() const { return false; }
 	/** Vrai si la touche Interagir du joueur referme l'écran : elle passe alors devant les raccourcis de menu. */
-	virtual bool ClosesOnInteract() const { return false; }
+	virtual bool ClosesOnInteract() const { return bInteractCloses; }
+	/** Ouvert depuis une station du hub : la touche Interagir et Start le referment. */
+	bool bInteractCloses = false;
 	/** Touche enfoncée, en nom de FKey (« SpaceBar », « Gamepad_RightTrigger »). */
 	virtual void KeyPressed(const FString&) {}
 	void Paint(IBSMenuCanvas& Canvas) const;

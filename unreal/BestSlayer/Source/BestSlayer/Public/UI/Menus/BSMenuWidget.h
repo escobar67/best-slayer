@@ -54,6 +54,8 @@ class BESTSLAYER_API UBSMenuWidget : public UUserWidget
 public:
 	/** Flèches, Entrée, Échap et leurs pareils à la manette : sans eux un écran ne se pilote plus. */
 	static bool IsCoreKey(const FKey& Key);
+	/** Dernière touche enfoncée dans un écran et pas encore relâchée. */
+	const FKey& GetHeldKey() const { return HeldKey; }
 	void Setup(UBSMenuTextures* InTextures) { Textures = InTextures; }
 	void SetScreen(const TSharedPtr<FBSMenuScreen>& InScreen);
 	/** Étiquettes du hub, sous l'écran ouvert ; sans écran, le widget laisse passer la souris. */
@@ -82,6 +84,7 @@ private:
 	FBSMenuStickRepeat Stick;
 	/** Dernière touche choisie dans la page des commandes, peut-être encore tenue. */
 	FKey Taken;
+	FKey HeldKey;
 	/** Stick poussé pendant la capture : choisi seulement s'il le reste un instant, sans bouton (L3 l'incline souvent). */
 	FKey StickWish;
 	float StickWishS = 0.f;

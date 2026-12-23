@@ -48,6 +48,10 @@ public:
 	static constexpr int32 SheetRows = 4;
 	/** Durée de la frappe : étincelles, métal qui refroidit, bourse qui se vide. */
 	static constexpr float StrikeS = 0.95f;
+	/** Durée de la fête quand un rang ouvre les mutations. */
+	static constexpr float UnlockS = 1.8f;
+	/** Vrai si le dernier état reçu vient d'ouvrir les mutations (son de l'annonce). */
+	bool JustUnlocked() const { return Time - UnlockAt < 0.05f; }
 
 protected:
 	virtual void Rebuild() override;
@@ -70,8 +74,8 @@ private:
 
 	/** Touches d'onglet encore libres. */
 	TArray<FString> TabKeys() const;
-	/** Prix hors de portée, en rouille, alignés à droite : la ligne dit d'elle-même ce qui manque. Renvoie la largeur prise. */
-	float PaintMissing(IBSMenuCanvas& C, float Right, float Y, const FBSForgeSheetRow& Row) const;
+	/** Prix alignés à droite, ce qui manque en rouille : la ligne dit d'elle-même ce qu'elle coûte. Renvoie la largeur prise. */
+	float PaintPrice(IBSMenuCanvas& C, float Right, float Y, const FBSForgeSheetRow& Row) const;
 	/** Phrase de l'onglet Objets. */
 	FString ItemsHint() const;
 
@@ -90,6 +94,7 @@ private:
 	FString StruckAction;
 	int32 StruckRank = 0;
 	TArray<int32> PurseBefore;
+	float UnlockAt = -10.f;
 	/** Changement de ligne, d'objet ou d'onglet : la fiche se repose. */
 	float ChangeAt = -10.f;
 

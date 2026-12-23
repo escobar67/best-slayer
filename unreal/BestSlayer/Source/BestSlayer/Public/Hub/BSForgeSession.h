@@ -45,6 +45,8 @@ public:
 	void NoteItem(const FBSItemDef& Item);
 	/** Stats recréées (réapparition) : repose transformations et forge sans rien racheter. */
 	void Reattach(FBSHeroStats& Stats);
+	/** Partie reprise : rangs, mutations, renforts et tirages retrouvés, puis posés une seule fois sur le héros. Rien n'est racheté. */
+	void Restore(const FBSForgeSnapshot& Saved, FBSHeroStats& Stats);
 
 	/** Illustrations de tous les bonus, pour les lire avant l'ouverture. */
 	static TArray<FString> EnchantArtFiles();
@@ -72,5 +74,5 @@ private:
 
 	TArray<FBSForgeCost> CostRows(const TArray<FBSResourceAmount>& Cost) const;
 	FString RefusalOf(EBSForgeRefusal Reason, const TArray<FBSResourceAmount>& Cost) const;
-	FString EnchantRefusalOf(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access) const;
+	FString EnchantRefusalOf(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access, const FBSHeroStats& Stats) const;
 };

@@ -48,6 +48,8 @@ private:
 	/** Éclat clair du coup reçu, posé par-dessus les matières. */
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> FlashGlow;
 	float FlashAge = 10.f;
+	float FlashedAt = -10.f;
+	bool bCalmFlash = false;
 	bool bFlashOn = false;
 	FBSHubPractice Practice;
 	bool bPracticeOn = false;
@@ -99,8 +101,8 @@ private:
 };
 
 /**
- * Mode de jeu du hub : le héros jouable, sans vagues ni HUD de combat. La carte courante sert de ciel, le parvis est posé
- * loin de l'arène. Ouvert par UBSMenuSubsystem (`?game=/Script/BestSlayer.BSMenuHubGameMode`).
+ * Mode de jeu du hub : le héros jouable, sans vagues ni HUD de combat. Le parvis est posé loin de l'arène de la
+ * carte courante, avec sa propre nuit (ABSHubNight). Ouvert par UBSMenuSubsystem (`?game=/Script/BestSlayer.BSMenuHubGameMode`).
  */
 UCLASS()
 class BESTSLAYER_API ABSMenuHubGameMode : public AGameModeBase

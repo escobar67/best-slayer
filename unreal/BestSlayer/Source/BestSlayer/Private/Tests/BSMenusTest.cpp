@@ -11,6 +11,7 @@
 #include "UI/Menus/BSMenuHome.h"
 #include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSMenuHub.h"
+#include "Hub/BSHubNightLook.h"
 #include "UI/Menus/BSMenuHubLayout.h"
 #include "UI/Menus/BSMenuLoading.h"
 #include "UI/Menus/BSMenuOptions.h"
@@ -1203,6 +1204,44 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 	BS_PASS;
 }
 
+BS_TEST(FBSMenusHubInteractTest, "BestSlayer.Menus.Hub.ToucheQuiReferme")
+{
+	const FBSMenuCatalog Catalog = BSMenusTestUtil::Slice();
+	const auto Closes = [&Catalog](bool bFromHub, float Wait, EBSMenuInput In)
+	{
+		FBSMenuGuide Guide(Catalog, TEXT("fantassin"));
+		Guide.bInteractCloses = bFromHub;
+		Guide.Resize(1920.f);
+		for (float T = 0.f; T < Wait; T += 0.05f) { Guide.Tick(0.05f); }
+		Guide.Input(In);
+		return Guide.HasEvent(TEXT("close"));
+	};
+	BS_TRUE("Interagir referme la station", Closes(true, 0.5f, EBSMenuInput::Interact));
+	BS_TRUE("Start aussi", Closes(true, 0.5f, EBSMenuInput::Start));
+	BS_FALSE("l'appui d'ouverture ne compte pas", Closes(true, 0.05f, EBSMenuInput::Interact));
+	BS_FALSE("ailleurs, Interagir ne ferme rien", Closes(false, 0.5f, EBSMenuInput::Interact));
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusHubNightTest, "BestSlayer.Menus.Hub.Nuit")
+{
+	const FBSHubNightLook N;
+	BS_TRUE("la lune éclaire d'en haut", N.MoonRotationDeg.X < -20.0 && N.MoonRotationDeg.X > -85.0);
+	BS_TRUE("l'astre est au-dessus de la Porte", N.MoonInSky.Y > 0.2 && N.MoonInSky.Z < 0.0);
+	BS_TRUE("l'horizon détache les tours du zénith", N.Horizon.B > N.Zenith.B * 2.f);
+	BS_TRUE("jamais de noir pur dans les ombres", N.SkyLight * N.LowerSky.B > 0.05f);
+	BS_TRUE("la brume laisse voir les îles", N.FogMaxOpacity < 0.95f && N.FogDensity > 0.f);
+	// Tout le décor tient dans la coque peinte
+	const FBSMenuHubDecor Hub = BSMenuHubLayout::Build();
+	double Far = 0.0;
+	for (const FBSMenuHubFace& Face : Hub.Faces)
+	{
+		for (const FVector& P : {Face.A, Face.B, Face.C, Face.D}) { Far = FMath::Max(Far, P.Size()); }
+	}
+	BS_TRUE("le ciel est derrière les îles", Far < N.DomeM * 0.9);
+	BS_PASS;
+}
+
 BS_TEST(FBSMenusHubFiresTest, "BestSlayer.Menus.Hub.FeuxVivants")
 {
 	const FBSMenuHubDecor D = BSMenuHubLayout::Build();
@@ -1302,6 +1341,17 @@ static void SaveHubScene(const FBSMenuHubDecor& D)
 		std::fprintf(F, "l %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f\n", L.At.X, L.At.Y, L.At.Z, static_cast<double>(L.R), static_cast<double>(L.G),
 			static_cast<double>(L.B), static_cast<double>(L.Energy), static_cast<double>(L.Range));
 	}
+	const FBSHubNightLook N;
+	std::fprintf(F, "night %.3f %.3f %.3f", N.MoonRotationDeg.X, N.MoonRotationDeg.Y, N.MoonRotationDeg.Z);
+	for (const FLinearColor& Tint : {N.MoonColor, N.Zenith, N.Horizon, N.Ground, N.CloudLit, N.CloudShade, N.MoonGlow, N.LowerSky, N.FogColor})
+	{
+		std::fprintf(F, " %.4f %.4f %.4f", static_cast<double>(Tint.R), static_cast<double>(Tint.G), static_cast<double>(Tint.B));
+	}
+	for (const float V : {static_cast<float>(N.MoonInSky.X), static_cast<float>(N.MoonInSky.Y), static_cast<float>(N.MoonInSky.Z), N.MoonEnergy * N.LuxPerEnergy, N.Stars, N.SkyLight, N.FogDensity, N.FogMaxOpacity, N.ExposureEV})
+	{
+		std::fprintf(F, " %.4f", static_cast<double>(V));
+	}
+	std::fprintf(F, "\n");
 	std::fclose(F);
 }
 #endif

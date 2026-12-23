@@ -195,7 +195,8 @@ FBSForgeScreen::FLayout FBSForgeScreen::Layout() const
 
 float FBSForgeScreen::Heat() const
 {
-	return FMath::Clamp(1.f - (Time - StrikeAt) / StrikeS, 0.f, 1.f);
+	// Photosensible : le métal rougeoie sans jamais passer au blanc
+	return FMath::Clamp(1.f - (Time - StrikeAt) / StrikeS, 0.f, 1.f) * (Env.bPhotosensitive ? 0.45f : 1.f);
 }
 
 FString FBSForgeScreen::Verb() const
@@ -214,6 +215,14 @@ void FBSForgeScreen::Refresh(const FBSForgeSheet& NewSheet)
 	const FString Action = Row != nullptr ? Row->Action : FString();
 	PurseBefore.Reset();
 	for (const FBSForgeCost& C : Sheet.Purse) { PurseBefore.Add(C.Held); }
+	const auto Open = [](const FBSForgeSheet& Of)
+	{
+		int32 Num = 0;
+		for (const FBSForgeSheetRow& R : Of.Rows) { Num += R.Kind == EBSForgeRowKind::Mutation && !R.bDone && !R.bBarred ? 1 : 0; }
+		return Num;
+	};
+	// Le rang qui vient d'être forgé ouvre les mutations : l'écran le fête (une seule fois, pas à chaque achat)
+	if (Open(Sheet) == 0 && Open(NewSheet) > 0) { UnlockAt = Time; }
 	Sheet = NewSheet;
 	ItemIndex = Sheet.PickItem(ItemId);
 	Selected = FBSForgeSheet::Pick(Rows(), Action);
@@ -231,6 +240,7 @@ void FBSForgeScreen::Answer(const FString& Text, bool bOk)
 		return;
 	}
 	StrikeAt = Time;
+	if (JustUnlocked()) { Status = T(TEXT("forge.mutations_open")); }
 	const FBSForgeSheetRow* Row = SelectedRow();
 	StruckAction = Row != nullptr ? Row->Action : FString();
 	StruckRank = Row != nullptr ? Row->Rank : 0;
@@ -502,10 +512,21 @@ void FBSForgeScreen::PaintRows(IBSMenuCanvas& C, const FLayout& L) const
 		{
 			C.Gradient(R, true, {{0.f, Ember.WithA(0.38f * Hot)}, {0.6f, Ember.WithA(0.1f * Hot)}, {1.f, Ember.WithA(0.22f * Hot)}});
 		}
+		if (Row.Kind == EBSForgeRowKind::Mutation && !Row.bDone && !Row.bBarred && Time - UnlockAt < UnlockS)
+		{
+			// Mutation qui s'ouvre : l'or parcourt la ligne, puis son liseré s'éteint
+			const float Age = (Time - UnlockAt) / UnlockS;
+			const float Gone = 1.f - Age;
+			const float At = Env.bReduceMotion ? 0.5f : FMath::Min(Age * 2.2f, 1.f);
+			C.Frame(R, 2.f, GoldLight.WithA(0.9f * Gone));
+			C.Glow(R, 22.f, Gold.WithA(0.4f * Gone * (Env.bPhotosensitive ? 0.4f : 1.f)));
+			C.Gradient(R, true, {{0.f, Gold.WithA(0.f)}, {FMath::Clamp(At, 0.02f, 0.98f), GoldLight.WithA(0.34f * Gone)}, {1.f, Gold.WithA(0.f)}});
+		}
 		const FBSMenuRect Medal{R.X + 22.f, R.Y + 17.f, 72.f, 72.f};
 		DrawMedallion(C, Medal);
 		if (bLocked) { DrawPadlock(C, Medal.X + 36.f, Medal.Y + 36.f); }
-		else { DrawFitted(C, Row.Art, Medal.Grow(4.f), FBSMenuColor{1.f, 1.f, 1.f, Row.CanBuy() || Row.bDone ? 1.f : 0.72f}); }
+		else { DrawFitted(C, Row.Art, Medal.Grow(4.f), FBSMenuColor{1.f, 1.f, 1.f, Row.CanBuy() || Row.bDone ? 1.f : (Row.bBarred ? 0.4f : 0.72f)}); }
+		if (Row.bBarred && !bLocked) { DrawPadlock(C, Medal.X + 36.f, Medal.Y + 36.f); }
 
 		const float X = R.X + 118.f;
 		// Une voie longue (six crans pour Sévère) serre ses crans : le nom garde sa place
@@ -516,6 +537,8 @@ void FBSForgeScreen::PaintRows(IBSMenuCanvas& C, const FLayout& L) const
 			bLocked ? T(TEXT("forge.mutations_header")) : Row.Label, Title(32.f, bOn ? GoldLight : Ink), 24.f);
 		FString Effect = Row.Desc;
 		if (bLocked) { Effect = Texts.Format(TEXT("forge.sheet.needs_rank"), {FString::FromInt(Row.Required)}); }
+		// Une ligne fermée par une règle dit la règle : son avant → après la ferait croire à vendre
+		else if (Row.bBarred) { Effect = Row.Refusal; }
 		else if (Row.Line.bValid) { Effect = Row.bDone ? Row.Line.Before : Row.Line.Before + TEXT("  →  ") + Row.Line.After; }
 		else if (!Row.Refusal.IsEmpty()) { Effect = Row.Refusal; }
 		C.TextFit(X, R.Y + 80.f, Row.Kind == EBSForgeRowKind::Track ? Room : R.W - 150.f, Effect, Body(22.f, InkDim));
@@ -526,9 +549,9 @@ void FBSForgeScreen::PaintRows(IBSMenuCanvas& C, const FLayout& L) const
 			DrawNotches(C, R.Right() - 32.f - NW, R.Y + 34.f, {NotchW, 8.f}, Row.Rank, Row.Max, Hot > 0.f ? StruckRank - 1 : -1, Hot);
 			C.Text(R.Right() - 28.f, R.Y + 73.f, Row.bDone ? BSMenuFormat::Upper(T(TEXT("forge.mastered"))) : FString::FromInt(Row.Rank) + TEXT(" / ") + FString::FromInt(Row.Max),
 				Tag.Tint(Row.bDone ? GoldLight : InkDim));
-			if (!Row.bDone) { PaintMissing(C, R.Right() - 28.f - C.TextWidth(TEXT("0 / 0"), Tag) - 16.f, R.Y + 73.f, Row); }
+			if (!Row.bDone && !Row.bBarred) { PaintPrice(C, R.Right() - 28.f - C.TextWidth(TEXT("0 / 0"), Tag) - 16.f, R.Y + 73.f, Row); }
 		}
-		else if (!Row.bDone && !bLocked) { PaintMissing(C, R.Right() - 32.f, R.Y + 60.f, Row); }
+		else if (!Row.bDone && !bLocked && !Row.bBarred) { PaintPrice(C, R.Right() - 32.f, R.Y + 60.f, Row); }
 		else if (Row.bDone)
 		{
 			C.Text(R.Right() - 28.f, R.Y + 60.f, BSMenuFormat::Upper(T(Row.Kind == EBSForgeRowKind::Mutation ? TEXT("forge.mutation_on") : TEXT("forge.sheet.enchanted"))), Tag);
@@ -551,21 +574,20 @@ TArray<FString> FBSForgeScreen::TabKeys() const
 	return Out;
 }
 
-float FBSForgeScreen::PaintMissing(IBSMenuCanvas& C, float Right, float Y, const FBSForgeSheetRow& Row) const
+float FBSForgeScreen::PaintPrice(IBSMenuCanvas& C, float Right, float Y, const FBSForgeSheetRow& Row) const
 {
 	using namespace BSForgeScreenDetail;
 	using namespace BSMenuDraw;
-	const FBSMenuTextStyle Style = Number(22.f, Rust);
 	float X = Right;
 	for (int32 I = Row.Cost.Num() - 1; I >= 0; --I)
 	{
 		const FBSForgeCost& Cost = Row.Cost[I];
-		if (!Cost.IsMissing()) { continue; }
+		const FBSMenuTextStyle Style = Number(22.f, Cost.IsMissing() ? Rust : InkDim);
 		const FString Need = FString::FromInt(Cost.Need);
 		X -= C.TextWidth(Need, Style);
 		C.Text(X, Y, Need, Style);
 		X -= 28.f;
-		DrawFitted(C, Cost.Icon, {X, Y - 20.f, 22.f, 24.f}, FBSMenuColor{});
+		DrawFitted(C, Cost.Icon, {X, Y - 20.f, 22.f, 24.f}, FBSMenuColor{1.f, 1.f, 1.f, Cost.IsMissing() ? 1.f : 0.75f});
 		X -= 14.f;
 	}
 	return Right - X;
@@ -626,10 +648,14 @@ void FBSForgeScreen::PaintWeapon(IBSMenuCanvas& C, const FLayout& L) const
 	C.Glow({MidX - 96.f, Floor - 5.f, 192.f, 14.f}, 24.f, Ember.WithA(0.6f * Pulse + 0.4f * Hot));
 	C.Glow({MidX - 60.f, Floor - 1.f, 120.f, 5.f}, 9.f, Mix(Ember, HotWhite, 0.45f + 0.5f * Hot).WithA(0.75f * Pulse + 0.25f * Hot));
 	const float Float = Env.bReduceMotion ? 0.f : 5.f * FMath::Sin(Time * 0.9f);
+	// Le coup de marteau : l'arme s'enfonce, rebondit et rougit, puis refroidit
+	const float Struck = Time - StrikeAt;
+	const float Jolt = Env.bReduceMotion || Struck < 0.f || Struck > StrikeS ? 0.f : 20.f * FMath::Exp(-7.f * Struck) * FMath::Cos(Struck * 26.f);
+	const FBSMenuColor Metal = Mix(FBSMenuColor{}, FBSMenuColor{1.f, 0.58f, 0.3f, 1.f}, Hot);
 	if (Sheet.HeroId == TEXT("demain_9"))
 	{
 		// Demain-9 frappe avec ses chaussures : illustration peinte du jeu
-		DrawFitted(C, WeaponImage(Sheet.HeroId), {L.Show.X, L.Show.Y + 90.f + Float, L.Show.W, L.Show.W}, FBSMenuColor{});
+		DrawFitted(C, WeaponImage(Sheet.HeroId), {L.Show.X, L.Show.Y + 90.f + Float + Jolt, L.Show.W, L.Show.W}, Metal);
 	}
 	else
 	{
@@ -641,7 +667,7 @@ void FBSForgeScreen::PaintWeapon(IBSMenuCanvas& C, const FLayout& L) const
 		const float Part = At - static_cast<float>(First);
 		const float H = 520.f;
 		const float W = H * 340.f / 480.f;
-		const FBSMenuRect R{MidX - W * 0.5f, L.Show.Y + 6.f + Float, W, H};
+		const FBSMenuRect R{MidX - W * 0.5f, L.Show.Y + 6.f + Float + Jolt, W, H};
 		const float Uw = 1.f / static_cast<float>(SheetCols);
 		const float Uh = 1.f / static_cast<float>(SheetRows);
 		// Deux images voisines fondues : la rotation reste douce avec 24 poses
@@ -650,7 +676,7 @@ void FBSForgeScreen::PaintWeapon(IBSMenuCanvas& C, const FLayout& L) const
 			const int32 I = First + K;
 			if (I < Frames && (K == 0 || Part > 0.02f))
 			{
-				C.Image(Path, R, {static_cast<float>(I % SheetCols) * Uw, static_cast<float>(I / SheetCols) * Uh, Uw, Uh}, FBSMenuColor{1.f, 1.f, 1.f, K == 0 ? 1.f : Part});
+				C.Image(Path, R, {static_cast<float>(I % SheetCols) * Uw, static_cast<float>(I / SheetCols) * Uh, Uw, Uh}, Metal.WithA(K == 0 ? 1.f : Part));
 			}
 		}
 	}
@@ -800,8 +826,8 @@ void FBSForgeScreen::PaintDetail(IBSMenuCanvas& C, const FLayout& L) const
 			Label(24.f, GoldLight).Aligned(EBSMenuAlign::Center));
 		return;
 	}
-	// Prix : ce qu'il faut, et ce que le joueur a
-	C.Text(X, P.Y + 475.f, BSMenuFormat::Upper(T(TEXT("forge.sheet.cost"))), Label(20.f, InkDim));
+	// Prix : ce qu'il faut, et ce que le joueur a. Sans prochain rang, pas de prix
+	if (Row->Cost.Num() > 0) { C.Text(X, P.Y + 475.f, BSMenuFormat::Upper(T(TEXT("forge.sheet.cost"))), Label(20.f, InkDim)); }
 	float At = X + 96.f;
 	for (const FBSForgeCost& Cost : Row->Cost)
 	{
@@ -829,7 +855,7 @@ void FBSForgeScreen::PaintDetail(IBSMenuCanvas& C, const FLayout& L) const
 	const float Lit = bCan ? FMath::Max(Page.FocusId() == TEXT("pay") ? Button->Glow : 0.f, Heat()) : 0.f;
 	C.Box(B, bCan ? Iron.WithA(0.95f) : IronDark.WithA(0.9f));
 	if (Lit > 0.f) { C.Gradient(B, false, {{0.f, GoldLight.WithA(Lit)}, {1.f, Gold.WithA(Lit)}}); }
-	if (Button->Press > 0.f && bCan) { C.Box(B, HotWhite.WithA(0.35f * Button->Press)); }
+	if (Button->Press > 0.f && bCan) { C.Box(B, HotWhite.WithA((Env.bPhotosensitive ? 0.1f : 0.35f) * Button->Press)); }
 	C.Frame(B, bCan ? 2.f : 1.f, bCan ? Mix(Gold, GoldLight, Lit) : Ink.WithA(0.18f));
 	const FString KeyName = Env.bPad ? TEXT("A") : TEXT("Entrée");
 	Key(C, B.X + 18.f, B.Y + 42.f, KeyName);

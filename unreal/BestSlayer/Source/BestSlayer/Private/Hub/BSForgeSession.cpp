@@ -62,6 +62,12 @@ void FBSForgeSession::Reattach(FBSHeroStats& Stats)
 	Forge.Apply(Stats, HeroId);
 }
 
+void FBSForgeSession::Restore(const FBSForgeSnapshot& Saved, FBSHeroStats& Stats)
+{
+	Forge.Restore(Saved);
+	Reattach(Stats);
+}
+
 TArray<FBSForgeCost> FBSForgeSession::CostRows(const TArray<FBSResourceAmount>& Cost) const
 {
 	TArray<FBSForgeCost> Out;
@@ -91,10 +97,10 @@ FString FBSForgeSession::RefusalOf(EBSForgeRefusal Reason, const TArray<FBSResou
 	return Forge.RefusalText(Reason, Cost);
 }
 
-FString FBSForgeSession::EnchantRefusalOf(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access) const
+FString FBSForgeSession::EnchantRefusalOf(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access, const FBSHeroStats& Stats) const
 {
 	const FBSEnchantments& Rules = Forge.GetConfig().Enchants;
-	return RefusalOf(Forge.EnchantRefusal(ItemId, EnchantId, Access, Items), Rules.Cost);
+	return RefusalOf(Forge.EnchantBuyRefusal(ItemId, EnchantId, Access, Items, Stats), Rules.Cost);
 }
 
 FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHeroStats& Stats, const FBSWallet& Purse, FBSGameRng* Craft)
@@ -120,6 +126,15 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 		}
 	}
 
+	const auto PriceRow = [&](FBSForgeSheetRow& Row)
+	{
+		const TArray<FBSResourceAmount> Price = Forge.CostOf(Row.Action);
+		const EBSForgeRefusal Why = Row.bDone ? EBSForgeRefusal::None : Forge.BuyRefusal(Row.Action, Access, HeroId, Stats);
+		Row.bBarred = Why == EBSForgeRefusal::MaxRank || Why == EBSForgeRefusal::RankRequired;
+		// Arme au rang maximal : il n'y a plus de prochain rang, donc plus de prix à réclamer
+		if (Why != EBSForgeRefusal::MaxRank) { Row.Cost = CostRows(Price); }
+		Row.Refusal = Row.bDone ? FString() : RefusalOf(Why, Price);
+	};
 	// --- Arme : une ligne par voie ---
 	if (const FBSForgeHero* Hero = Config.FindHero(HeroId))
 	{
@@ -137,9 +152,7 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 			Row.Max = Track.MaxRank;
 			Row.bDone = Row.Rank >= Row.Max;
 			Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, Track.Stats, Scales, Data.Texts);
-			const TArray<FBSResourceAmount> Price = Forge.CostOf(Row.Action);
-			Row.Cost = CostRows(Price);
-			Row.Refusal = Row.bDone ? FString() : RefusalOf(Forge.BuyRefusal(Row.Action, Access, HeroId, Stats), Price);
+			PriceRow(Row);
 			Out.Rows.Add(Row);
 		}
 	}
@@ -168,9 +181,7 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 			Row.Required = Required;
 			Row.bDone = Forge.Mutations().Contains(Mutation.Id);
 			Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, Mutation.Stats, Scales, Data.Texts);
-			const TArray<FBSResourceAmount> Price = Forge.CostOf(Row.Action);
-			Row.Cost = CostRows(Price);
-			Row.Refusal = Row.bDone ? FString() : RefusalOf(Forge.BuyRefusal(Row.Action, Access, HeroId, Stats), Price);
+			PriceRow(Row);
 			Out.Rows.Add(Row);
 		}
 	}
@@ -210,7 +221,7 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 			const TArray<FBSItemStat> Gain = Config.Enchants.StatsFor(Id, Owned.Rarity);
 			Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, Gain, Scales, Data.Texts);
 			Row.Cost = CostRows(Config.Enchants.Cost);
-			Row.Refusal = Row.bDone ? FString() : EnchantRefusalOf(Owned.Id, Id, Access);
+			Row.Refusal = Row.bDone ? FString() : EnchantRefusalOf(Owned.Id, Id, Access, Stats);
 			Item.Rows.Add(Row);
 		}
 		Out.Items.Add(Item);

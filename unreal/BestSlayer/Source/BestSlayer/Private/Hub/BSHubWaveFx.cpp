@@ -30,17 +30,21 @@ void BSHubWaveFx::Omen(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& C
 	using namespace BSHubWaveFxDetail;
 	Sim.FloorZ = static_cast<float>(Center.Z);
 	const FLinearColor Tint = Red(Cfg);
-	constexpr int32 Num = 22;
+	constexpr int32 Rifts = 7;
+	constexpr int32 Steps = 4;
+	constexpr int32 Num = Rifts * Steps;
 	for (int32 I = 0; I < Num; ++I)
 	{
-		// Écarts et hauteurs irréguliers : une limite plantée dans le sol, jamais un cercle tracé
+		// Sept fissures séparées par des vides, chacune part du mannequin et finit à la limite : jamais un cercle tracé
+		const int32 Rift = I % Rifts;
+		const float Along = static_cast<float>(I / Rifts + 1) / static_cast<float>(Steps);
 		const float K = BSVfxMath::Hash(I, 71);
-		const float Delay = Seconds * 0.4f * K;
-		const FVector Out = Around((static_cast<float>(I) + 0.65f * BSVfxMath::Hash(I, 72)) / static_cast<float>(Num));
+		const float Delay = Seconds * (0.5f * Along + 0.08f * K); // la menace court du centre vers le bord
+		const FVector Out = Around((static_cast<float>(Rift) + 0.5f * BSVfxMath::Hash(Rift, 72) + 0.16f * BSVfxMath::Hash(I, 76)) / static_cast<float>(Rifts));
 		FBSVfxSpike S;
-		S.Base = Center + Out * (RadiusCm * FMath::Lerp(0.96f, 1.f, BSVfxMath::Hash(I, 73)));
+		S.Base = Center + Out * (RadiusCm * FMath::Lerp(0.28f, 1.f, Along * Along) * FMath::Lerp(0.95f, 1.f, BSVfxMath::Hash(I, 73)));
 		S.Dir = (WaveUp + Out * FMath::Lerp(0.25f, 0.6f, BSVfxMath::Hash(I, 74))).GetSafeNormal();
-		S.HeightCm = FMath::Lerp(40.f, 72.f, BSVfxMath::Hash(I, 75));
+		S.HeightCm = FMath::Lerp(26.f, 48.f, BSVfxMath::Hash(I, 75)) * (0.7f + 0.9f * Along);
 		S.WidthCm = 12.f;
 		S.Rise = 0.06f;
 		S.Hold = FMath::Max(Seconds - Delay - 0.06f, 0.05f);

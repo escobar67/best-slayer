@@ -430,6 +430,7 @@ void UBSForgeSubsystem::HandleEvent(const FBSMenuEvent& Event)
 	}
 	PushSheet(*Forge);
 	Screen->Answer(Answer.Text, Answer.bOk);
+	if (Answer.bOk && Screen->JustUnlocked()) { BSForgeSubsystemDetail::Cue(this, TEXT("transformation")); }
 }
 
 void UBSForgeSubsystem::PushSheet(FBSForgeSession& Forge)

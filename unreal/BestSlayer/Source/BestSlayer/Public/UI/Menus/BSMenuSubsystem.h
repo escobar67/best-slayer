@@ -142,6 +142,15 @@ private:
 	void HandleComboCue(const FString& Kind);
 	/** Au hub, l'ultime se recharge dès qu'il part ; SetCharge borne la valeur au plafond du héros. */
 	static constexpr float UltFull = 1000000.f;
+	/** L'ultime se joue jusqu'au bout avant que sa jauge ne se remplisse (s). */
+	static constexpr float UltRefillS = 4.f;
+	/** Instant (horloge du hub) où la jauge s'est vidée ; négatif : pleine ou jamais remplie. */
+	float UltSpentAt = -1.f;
+	bool bUltSeenFull = false;
+	/** Touche qui vient de fermer le dernier écran, encore tenue : sa répétition ne rouvre rien. */
+	FKey ClosingKey;
+	double ClosingAt = 0.0;
+	void TickClosingKey(const APlayerController& PC);
 	class FBSUltimateGauge* Ultimate() const;
 
 	bool EnsureReady();

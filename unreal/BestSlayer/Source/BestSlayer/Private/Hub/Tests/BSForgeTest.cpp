@@ -118,7 +118,35 @@ BS_TEST(FBSForgeMutationTest, "BestSlayer.Forge.Mutations")
 	BS_TRUE("cadence plus haute", R.Stats.Get(TEXT("attack_speed_mult")) > Speed);
 	S = R.Build();
 	BS_TRUE("active", FindRow(S, TEXT("tranchant"))->bDone);
-	BS_FALSE("la seconde attend le rang 4", FindRow(S, TEXT("resonance"))->CanBuy());
+	const FBSForgeSheetRow* Second = FindRow(S, TEXT("resonance"));
+	BS_TRUE("la seconde attend le rang 4, et la ligne le sait", !Second->CanBuy() && Second->bBarred && !Second->Refusal.IsEmpty());
+	{
+		FBSForgeScreen Screen(ForgeData().Texts, S);
+		Screen.Resize(1920.f);
+		Settle(Screen, 1.f);
+		FForgeRecorder C(1920.f);
+		Screen.Paint(C);
+		BS_TRUE("la liste affiche la règle, pas un avant → après", C.HasText(Second->Refusal) && !C.HasText(Second->Line.Before + TEXT("  →  ") + Second->Line.After));
+	}
+	// Arme au rang maximal : plus de prochain rang, donc plus de prix réclamé
+	R.Give(90000, 900, 900, 0);
+	for (int32 Pass = 0; Pass < 40; ++Pass)
+	{
+		for (const FBSForgeSheetRow& Row : R.Build().Rows)
+		{
+			if (Row.Kind == EBSForgeRowKind::Track && Row.CanBuy()) { R.Buy(*Row.Action); }
+		}
+	}
+	S = R.Build();
+	BS_EQ("arme au bout", S.WeaponRank, S.WeaponMax);
+	int32 Closed = 0;
+	for (const FBSForgeSheetRow& Row : S.Rows)
+	{
+		if (Row.Kind != EBSForgeRowKind::Track || Row.bDone) { continue; }
+		++Closed;
+		BS_TRUE("voie fermée sans prix", Row.bBarred && Row.Cost.Num() == 0 && !Row.Refusal.IsEmpty());
+	}
+	BS_TRUE("il reste des voies incomplètes", Closed > 0);
 	BS_PASS;
 }
 
@@ -193,6 +221,65 @@ BS_TEST(FBSForgeReattachTest, "BestSlayer.Forge.Reapparition")
 	BS_NEAR("jamais deux fois", Fresh.Get(TEXT("attack_speed_mult")), Speed, 0.0001f);
 	BS_EQ("rien n'est racheté", R.Purse.Amount(TEXT("gold")), Money.Amounts[0].Amount);
 	BS_EQ("transformations suivies", R.Session.GetItems().Transformations().Num(), Gained);
+	BS_PASS;
+}
+
+BS_TEST(FBSForgeResumeTest, "BestSlayer.Forge.PartieReprise")
+{
+	// Forger, suspendre, reprendre : mêmes rangs, mutation, renfort, propositions et stats, sans rien repayer
+	const TCHAR* Bag[] = {TEXT("lame_aiguisee"), TEXT("vitalite_rare"), TEXT("puissance_rare"), TEXT("puissance_super_rare"), TEXT("puissance_epique")};
+	FForgeRun Before(TEXT("fantassin"));
+	Before.Give(900, 20, 9, 9);
+	for (const TCHAR* Id : Bag) { Before.Take(Id); }
+	const FString Track = Before.Build().Rows[0].Action;
+	BS_TRUE("rang 1", Before.Buy(*Track).bOk);
+	BS_TRUE("rang 2", Before.Buy(*Track).bOk);
+	FString Mutation;
+	for (const FBSForgeSheetRow& Row : Before.Build().Rows)
+	{
+		if (Mutation.IsEmpty() && Row.Kind != EBSForgeRowKind::Track && Row.CanBuy()) { Mutation = Row.Action; }
+	}
+	BS_TRUE("une mutation s'achète", !Mutation.IsEmpty() && Before.Buy(*Mutation).bOk);
+	const FBSForgeSheet Offers = Before.Build();
+	FString Bonus;
+	for (const FBSForgeSheetRow& Row : Offers.Items[0].Rows)
+	{
+		if (Bonus.IsEmpty() && Row.CanBuy()) { Bonus = Row.Action; }
+	}
+	BS_TRUE("un renfort est posé", !Bonus.IsEmpty() && Before.Enchant(Offers.Items[0].Id, Bonus).bOk);
+	const FBSForgeSnapshot Saved = Before.Session.GetForge().Snapshot();
+
+	FForgeRun After(TEXT("fantassin"));
+	for (const TCHAR* Id : Bag) { After.Take(Id); }
+	After.Purse.Restore(Before.Purse.Snapshot());
+	After.Session.Restore(Saved, After.Stats);
+	for (int32 Pass = 0; Pass < 2; ++Pass)
+	{
+		for (const FBSStatValue& Stat : Before.Stats.All())
+		{
+			BS_NEAR("chaque stat retrouvée, une seule fois", After.Stats.Get(Stat.Def.Name), Stat.Get(), 0.0001f);
+		}
+		After.Session.Reattach(After.Stats);
+	}
+	BS_EQ("même or", After.Purse.Amount(TEXT("gold")), Before.Purse.Amount(TEXT("gold")));
+	const FBSForgeSheet A = Before.Build();
+	const FBSForgeSheet B = After.Build();
+	BS_EQ("même rang d'arme", B.WeaponRank, A.WeaponRank);
+	BS_EQ("mêmes lignes", B.Rows.Num(), A.Rows.Num());
+	for (int32 I = 0; I < A.Rows.Num(); ++I)
+	{
+		BS_TRUE("même état de ligne", B.Rows[I].Action == A.Rows[I].Action && B.Rows[I].bDone == A.Rows[I].bDone && B.Rows[I].CanBuy() == A.Rows[I].CanBuy());
+	}
+	BS_EQ("mêmes objets", B.Items.Num(), A.Items.Num());
+	for (int32 I = 0; I < A.Items.Num(); ++I)
+	{
+		BS_TRUE("même renfort", B.Items[I].Id == A.Items[I].Id && B.Items[I].bEnchanted == A.Items[I].bEnchanted && B.Items[I].Rows.Num() == A.Items[I].Rows.Num());
+		for (int32 J = 0; J < A.Items[I].Rows.Num(); ++J)
+		{
+			BS_SAME("la reprise ne relance pas les propositions", B.Items[I].Rows[J].Action, A.Items[I].Rows[J].Action);
+		}
+	}
+	BS_FALSE("la mutation ne se rachète pas", After.Buy(*Mutation).bOk);
 	BS_PASS;
 }
 
@@ -394,6 +481,30 @@ BS_TEST(FBSForgeScreenPreviewTest, "BestSlayer.Forge.Ecran.Apercus")
 		S.Paint(C);
 		BS_TRUE("onglet vide expliqué", C.HasText(ForgeData().Texts.Get(R.Build().ItemsHint()).Mid(0, 12)));
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSForgeUnlockTest, "BestSlayer.Forge.Ecran.MutationsOuvertes")
+{
+	FForgeRun R(TEXT("severe"));
+	R.Give(900, 20, 9, 0);
+	const FString First = R.Build().Rows[0].Action;
+	FBSForgeScreen S(ForgeData().Texts, R.Build());
+	S.Resize(1920.f);
+	Settle(S, 1.f);
+	const auto Forge = [&](const FString& What)
+	{
+		const FBSForgeAnswer A = R.Buy(*What);
+		S.Refresh(R.Build());
+		S.Answer(A.Text, A.bOk);
+		return S.JustUnlocked();
+	};
+	BS_FALSE("rang 1 : rien ne s'ouvre", Forge(First));
+	Settle(S, 1.f);
+	BS_TRUE("rang 2 : les mutations s'ouvrent", Forge(First));
+	Settle(S, 1.f);
+	BS_FALSE("l'annonce ne se répète pas", S.JustUnlocked());
+	BS_FALSE("ni au rang suivant", Forge(R.Build().Rows[1].Action));
 	BS_PASS;
 }
 

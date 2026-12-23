@@ -20,6 +20,7 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "Hero/BSHeroCharacter.h"
+#include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Match/BSMatchDirector.h"
@@ -459,6 +460,8 @@ void UBSMenuSubsystem::WearHero(const FString& Id)
 	}
 	// Un autre héros a d'autres enchaînements et d'autres dégâts : l'atelier et la mesure repartent
 	bHudReady = false;
+	bUltSeenFull = false;
+	UltSpentAt = -1.f;
 	Meter = FBSMenuDummyMeter();
 	if (Overlay.IsValid())
 	{
@@ -466,7 +469,16 @@ void UBSMenuSubsystem::WearHero(const FString& Id)
 	}
 	if (const APlayerController* PC = Player(); PC != nullptr && PC->GetPawn() != nullptr)
 	{
-		UBSAudioSubsystem::Cue(this, FString(TEXT("transformation")), PC->GetPawn()->GetActorLocation());
+		// Le nouveau héros fait son entrée, comme au début d'une partie : un appui d'attaque l'écourte
+		UBSHeroEntranceComponent* Entrance = PC->GetPawn()->FindComponentByClass<UBSHeroEntranceComponent>();
+		if (Entrance == nullptr || !Entrance->BeginEntrance())
+		{
+			UBSAudioSubsystem::Cue(this, FString(TEXT("transformation")), PC->GetPawn()->GetActorLocation());
+		}
+		else
+		{
+			UBSAudioSubsystem::Cue(this, FString(TEXT("hero.arrival")), PC->GetPawn()->GetActorLocation(), Id);
+		}
 	}
 }
 
@@ -693,6 +705,8 @@ void UBSMenuSubsystem::CloseAll()
 	Stack.Reset();
 	if (Widget != nullptr)
 	{
+		ClosingKey = Widget->GetHeldKey();
+		ClosingAt = GetWorld() != nullptr ? GetWorld()->GetRealTimeSeconds() : 0.0;
 		Widget->SetScreen(nullptr);
 	}
 	GiveInputBack();
@@ -735,6 +749,13 @@ void UBSMenuSubsystem::GiveInputBack()
 		bPausedByMenu = false;
 	}
 	ShowHud(true);
+}
+
+void UBSMenuSubsystem::TickClosingKey(const APlayerController& PC)
+{
+	// Plus long que le délai avant répétition : sans nouvelle d'elle, la touche a été relâchée dans l'écran
+	const bool bLate = GetWorld()->GetRealTimeSeconds() - ClosingAt > 0.8 && !PC.IsInputKeyDown(ClosingKey);
+	if (ClosingKey.IsValid() && (bLate || PC.WasInputKeyJustReleased(ClosingKey))) { ClosingKey = FKey(); }
 }
 
 void UBSMenuSubsystem::ShowHud(bool bShow)
@@ -1177,7 +1198,9 @@ void UBSMenuSubsystem::TickHub()
 	// Dès l'arrivée, après un échange de héros et après chaque ultime : au hub on s'entraîne (hero_ultimate.gd > hub_mode)
 	if (FBSUltimateGauge* Gauge = Ultimate())
 	{
-		if (!Gauge->IsFull()) { Gauge->SetCharge(UltFull); }
+		if (Gauge->IsFull()) { bUltSeenFull = true; UltSpentAt = -1.f; }
+		else if (bUltSeenFull && UltSpentAt < 0.f) { UltSpentAt = Overlay->Time; }
+		else if (!bUltSeenFull || Overlay->Time - UltSpentAt > UltRefillS) { Gauge->SetCharge(UltFull); }
 	}
 	Overlay->Env.bReduceMotion = Settings.bReduceMotion;
 	if (const ABSMatchPlayerController* MatchPC = Cast<ABSMatchPlayerController>(PC))
@@ -1212,6 +1235,8 @@ void UBSMenuSubsystem::TickHub()
 		Label.Text = Stations[I].Title;
 		Label.Tint = Stations[I].Color;
 		Label.bInside = I == Near;
+		// Le décor de l'établi parle de forge : de près, le nom dit ce qu'on y règle vraiment
+		if (Label.bInside && Stations[I].Id == TEXT("options")) { Label.Sub = TEXT("Image, son, touches, confort"); }
 		Project(Label, Stations[I].X, BSMenuHub::LabelHeight, Stations[I].Z);
 		Overlay->Labels.Add(Label);
 	}
@@ -1221,7 +1246,7 @@ void UBSMenuSubsystem::TickHub()
 	Project(Target, BSMenuHub::DummyX, BSMenuHub::DummyLabelHeight, BSMenuHub::DummyZ);
 	Overlay->Labels.Add(Target);
 
-	if (Near < 0 || bVeiled || !UBSInputBinder::WasJustPressed(*PC, TEXT("interact")))
+	if (Near < 0 || bVeiled || !UBSInputBinder::WasJustPressed(*PC, TEXT("interact")) || UBSInputBinder::IsKeyOf(ClosingKey, TEXT("interact")))
 	{
 		return;
 	}
@@ -1246,6 +1271,8 @@ void UBSMenuSubsystem::TickHub()
 	{
 		Open(EBSMenuScreenKind::Guide);
 	}
+	// La touche qui ouvre une station la referme ; la Porte garde sa saisie de graine et son retour par étapes
+	if (Stack.Num() == 1 && Id != TEXT("arena_door")) { Stack[0].Screen->bInteractCloses = true; }
 }
 
 // --- Boucle et console ---------------------------------------------------------------------------------------------
@@ -1312,6 +1339,7 @@ void UBSMenuSubsystem::Tick(float DeltaTime)
 			OpenEnd(bEndWon);
 		}
 	}
+	TickClosingKey(*PC);
 	TickHub();
 	const bool bAuto = BSMenuSubsystemDetail::AutoMenus();
 	// La partie complète attend le choix du joueur : rien n'y est encore publié
@@ -1322,6 +1350,7 @@ void UBSMenuSubsystem::Tick(float DeltaTime)
 		return;
 	}
 	if ((bAuto || Hub.IsValid()) && Stack.Num() == 0 && !bPaused && !bOver && !bHidden
+		&& ClosingKey != EKeys::Escape && ClosingKey != EKeys::Gamepad_Special_Right
 		&& BSMenuSubsystemDetail::JustPressed(PC, EKeys::Escape, EKeys::Gamepad_Special_Right))
 	{
 		OpenPause();

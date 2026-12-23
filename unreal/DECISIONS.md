@@ -153,6 +153,13 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **HF-14. Prix hors de portée écrits en rouille sur la ligne** (icône et montant manquant), pour ne plus ouvrir chaque fiche.
 - **HF-15. Feux du hub vivants** : langues et braises redessinées à chaque image, foyer de forge près de l'établi. Pas de crépitement : aucun son de feu dans le jeu.
 - **HF-16. Le hub joue l'ambiance de la Cour des Astres**, quelle que soit l'arène chargée dessous.
+- **HF-17. Le hub a sa propre nuit** (lune, ciel étoilé, brume, exposition), posée par `ABSHubNight` d'après `hub.gd` : celle de la carte chargée dessous est éteinte. Valeurs dans `BSHubNightLook.h`.
+- **HF-18. Rien ne se vend si rien ne change** : une ligne fermée (arme au rang maximal, mutation trop tôt) montre un cadenas et la raison, sans prix ; un renfort sans effet est refusé. Godot l'encaissait : écart voulu.
+- **HF-19. L'Établi reste la porte des réglages**, comme Godot, mais son étiquette le dit : « Image, son, touches, confort ». Le foyer à côté est un décor.
+- **HF-20. Interagir referme une station du hub**, sauf la Porte (la touche y confirmerait un départ). Le temps du hub s'arrête sous un panneau.
+- **HF-21. Au vestiaire, le nouveau héros fait son arrivée** (celle du début de partie) au lieu d'apparaître d'un coup.
+- **HF-22. Confort : avec « flashs réduits », la forge et le mannequin s'éclairent moins fort** et jamais plus de deux fois et demie par seconde.
+- **HF-23. L'état de la forge suit la partie suspendue** : rangs, mutations, renforts et propositions reviennent, rien n'est repayé ni retiré au sort.
 - **HF-5. Historique : 20 parties gardées, 5 affichées**, avec « Copier » et « Rejouer » la graine.
 
 ### Sauvegarde, réglages et touches

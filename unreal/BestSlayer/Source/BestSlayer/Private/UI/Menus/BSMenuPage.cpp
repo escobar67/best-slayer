@@ -321,6 +321,11 @@ void FBSMenuScreen::Input(EBSMenuInput In)
 			OnFocus(Item);
 		}
 		break;
+	case EBSMenuInput::Interact:
+	case EBSMenuInput::Start:
+		// La touche qui a ouvert la station la referme ; l'appui d'ouverture lui-même ne compte pas
+		if (bInteractCloses && Time > 0.2f) { OnBack(); }
+		break;
 	default:
 		break;
 	}

@@ -27,11 +27,13 @@
 #include "UI/Menus/BSMenuHub.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 #include "Vfx/BSVfxWorld.h"
+#include "Hub/BSHubNight.h"
 #include "Hub/BSHubWaveFx.h"
+#include "Vfx/BSAaaWorld.h"
 
 namespace BSMenuHubActorDetail
 {
-	/** Loin de l'arène de la carte courante (cm) : ni ses murs ni ses lumières ne s'y voient. */
+	/** Loin de l'arène de la carte courante (cm) : ses murs ne s'y voient pas ; ABSHubNight éteint son ciel. */
 	const FVector HubOrigin(0.0, 200000.0, 0.0);
 	/** Candelas par unité d'énergie de Godot (ordre de grandeur des lampes de la Fonderie). */
 	constexpr float CdPerEnergy = 14.f;
@@ -59,10 +61,11 @@ namespace BSMenuHubActorDetail
 			{TEXT("Hub/MI_Hub_Bois"), FColor(74, 54, 40), 0.f},                   // Wood
 			{TEXT("Hub/MI_Hub_Paille"), FColor(168, 140, 92), 0.f},               // Straw
 			{TEXT("Hub/MI_Hub_Ardoise"), FColor(38, 46, 60), 0.f},                // Slate
-			{nullptr, FColor(255, 118, 36), 1.2f},                                // Flame
+			{nullptr, FColor(255, 136, 22), 0.5f},                                 // Flame
 			{nullptr, FColor(126, 206, 220), 1.4f},                               // Cold
 			{nullptr, FColor(44, 54, 70), 0.f},                                   // Far
-			{nullptr, FColor(255, 200, 112), 1.8f}};                              // Core
+			{nullptr, FColor(255, 196, 84), 0.9f},                                // Core
+			{nullptr, FColor(3, 4, 8), 0.f}};                                     // Void
 		static_assert(UE_ARRAY_COUNT(Looks) == static_cast<int32>(EBSMenuHubMat::Count), "Une apparence par matière du hub");
 		return Looks[static_cast<int32>(Mat)];
 	}
@@ -142,7 +145,14 @@ int32 ABSMenuHubDummy::ReceiveHeroHit(const FBSHitPacket& Packet)
 	{
 		Label = BSHeroTags::Name(Packet.Tag);
 	}
-	FlashAge = 0.f;
+	// Photosensible : trois éclats par seconde au plus, et bien plus doux
+	bCalmFlash = ABSAaaWorld::IsPhotosensitive(this);
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (!bCalmFlash || Now - FlashedAt > 0.4f)
+	{
+		FlashAge = 0.f;
+		FlashedAt = Now;
+	}
 	if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>())
 	{
 		// Paille et bois : la claque d'un petit ennemi, avec la masse que donnent les dégâts
@@ -164,7 +174,7 @@ void ABSMenuHubDummy::TickFlash(float DeltaSeconds)
 	const bool bOn = FlashAge < FlashS && FlashGlow != nullptr;
 	if (bOn)
 	{
-		FlashGlow->SetScalarParameterValue(TEXT("Intensity"), 0.9f * (1.f - FlashAge / FlashS));
+		FlashGlow->SetScalarParameterValue(TEXT("Intensity"), (bCalmFlash ? 0.25f : 0.9f) * (1.f - FlashAge / FlashS));
 	}
 	if (bOn != bFlashOn)
 	{
@@ -556,13 +566,22 @@ bool ABSMenuHubGameMode::WearHero(const FString& Id)
 	}
 	HeroId = Id;
 	const FRotator View = PC->GetControlRotation();
+	const double Feet = Old->GetActorLocation().Z - Old->GetSimpleCollisionHalfHeight();
 	const FTransform Place(FRotator(0.f, Old->GetActorRotation().Yaw, 0.f), Old->GetActorLocation());
 	// L'ancien corps part d'abord : le nouveau naît exactement à sa place
 	PC->UnPossess();
 	Old->Destroy();
 	RestartPlayerAtTransform(PC, Place);
 	PC->SetControlRotation(View);
-	return PC->GetPawn() != nullptr;
+	if (APawn* New = PC->GetPawn())
+	{
+		// Un héros plus grand ou plus petit garde les pieds au sol
+		FVector At = New->GetActorLocation();
+		At.Z = Feet + New->GetSimpleCollisionHalfHeight() + 1.0;
+		New->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+		return true;
+	}
+	return false;
 }
 
 void ABSMenuHubGameMode::StartPlay()
@@ -574,6 +593,8 @@ void ABSMenuHubGameMode::StartPlay()
 	{
 		return;
 	}
+	// Après Super : l'arène de la carte a posé sa lumière, celle du hub la remplace
+	ABSHubNight::Raise(*World, BSMenuHubActorDetail::HubOrigin);
 	// Impacts, chiffres de dégâts et effets des kits : les mêmes que dans une partie
 	World->SpawnActor<ABSCombatFx>(ABSCombatFx::StaticClass(), FTransform::Identity);
 	World->SpawnActor<ABSMatchFx>(ABSMatchFx::StaticClass(), FTransform::Identity);

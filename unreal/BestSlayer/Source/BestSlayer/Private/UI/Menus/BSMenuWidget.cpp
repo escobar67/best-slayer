@@ -202,12 +202,10 @@ void UBSMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	}
 	// Une image longue (chargement) ne fait pas sauter une animation d'entrée
 	const float Dt = FMath::Min(InDeltaTime, 0.05f);
-	if (Overlay.IsValid())
-	{
-		Overlay->Time += Dt;
-	}
 	if (!Screen.IsValid())
 	{
+		// Un écran ouvert fige le hub : consigne, fenêtre d'enchaînement et mesure reprennent où elles en étaient
+		if (Overlay.IsValid()) { Overlay->Time += Dt; }
 		return;
 	}
 	Screen->Resize(BaseWidth);
@@ -259,6 +257,7 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 		return FReply::Handled(); // un écran que le voile cache ne répond pas à l'aveugle
 	}
 	const FKey Key = InKeyEvent.GetKey();
+	HeldKey = Key;
 	if (Key == Taken)
 	{
 		// Encore tenue depuis qu'elle a été choisie : sa répétition ne pilote pas le menu
@@ -298,6 +297,7 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 FReply UBSMenuWidget::NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
 	if (InKeyEvent.GetKey() == StickWish) { StickWish = FKey(); }
+	if (InKeyEvent.GetKey() == HeldKey) { HeldKey = FKey(); }
 	if (InKeyEvent.GetKey() == Taken) { Taken = FKey(); }
 	return Super::NativeOnKeyUp(InGeometry, InKeyEvent);
 }
