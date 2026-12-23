@@ -32,6 +32,20 @@ namespace BSCoreMenuBridgeDetail
 		Link(M.MouseSensitivity, G.MouseSensitivity);
 		Link(M.PadSensitivity, G.PadSensitivity);
 		Link(M.bInvertY, G.bInvertY);
+		// Lignes que branchement.patch ajoute à l'écran des options ; sans lui, elles n'existent pas encore
+		if constexpr (requires { M.Fov; })
+		{
+			Link(M.Fov, G.Fov);
+			Link(M.bNativeResolution, G.bNativeResolution);
+			Link(M.bTemporalAA, G.bTemporalAA);
+			Link(M.bGlow, G.bGlow);
+			Link(M.bAmbientOcclusion, G.bAmbientOcclusion);
+			Link(M.Shadows, G.Shadows);
+			Link(M.EffectsQuality, G.Effects);
+			Link(M.ScreenShake, G.ScreenShake);
+			Link(M.Vibration, G.Vibration);
+			Link(M.bAimAssist, G.bAimAssist);
+		}
 	}
 
 	struct FToMenu

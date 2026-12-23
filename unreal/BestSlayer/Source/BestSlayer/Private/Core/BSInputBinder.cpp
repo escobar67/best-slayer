@@ -19,9 +19,9 @@ std::string UBSInputBinder::NameOf(const FKey& Key) { return BSSaveJson::ToUtf8(
 bool UBSInputBinder::WasJustPressed(const APlayerController& From, const TCHAR* Id)
 {
 	const UBSSettingsSubsystem* Settings = UBSSettingsSubsystem::Get();
-	const FBSBindings Keys = Settings != nullptr ? Settings->GetStore().GetBindings() : BSSettingsModel::DefaultBindings();
+	static const std::vector<FBSMappedKey> Start = BSSettingsModel::Resolve(BSSettingsModel::DefaultBindings(), FBSKeyLayout());
 	const std::string Wanted = BSSaveJson::ToUtf8(Id);
-	for (const FBSMappedKey& Line : BSSettingsModel::Resolve(Keys, Settings != nullptr ? Settings->GetLayout() : FBSKeyLayout()))
+	for (const FBSMappedKey& Line : Settings != nullptr ? Settings->GetMappedKeys() : Start)
 	{
 		if (Line.Action == Wanted && From.WasInputKeyJustPressed(FKey(FName(*BSSaveJson::FromUtf8(Line.Key)))))
 		{
@@ -34,7 +34,7 @@ bool UBSInputBinder::WasJustPressed(const APlayerController& From, const TCHAR* 
 FString UBSInputBinder::LabelOf(const UInputAction* Action, bool bGamepad) const
 {
 	const UBSSettingsSubsystem* Settings = UBSSettingsSubsystem::Get();
-	const FBSKeyLayout Layout = Settings != nullptr ? Settings->GetLayout() : FBSKeyLayout();
+	const FBSKeyLayout Layout = Settings != nullptr ? Settings->GetKnownLayout() : FBSKeyLayout();
 	if (Context != nullptr)
 	{
 		for (const FEnhancedActionKeyMapping& Line : Context->GetMappings())
@@ -85,9 +85,9 @@ void UBSInputBinder::Rebuild()
 	{
 		return;
 	}
-	UBSSettingsSubsystem* Settings = UBSSettingsSubsystem::Get();
-	const FBSBindings Keys = Settings != nullptr ? Settings->GetStore().GetBindings() : BSSettingsModel::DefaultBindings();
-	const std::vector<FBSMappedKey> Lines = BSSettingsModel::Resolve(Keys, Settings != nullptr ? Settings->GetLayout() : FBSKeyLayout());
+	const UBSSettingsSubsystem* Settings = UBSSettingsSubsystem::Get();
+	const std::vector<FBSMappedKey> Lines = Settings != nullptr ? Settings->GetMappedKeys()
+		: BSSettingsModel::Resolve(BSSettingsModel::DefaultBindings(), FBSKeyLayout());
 	for (const FBSBoundAction& Entry : Bound)
 	{
 		Context->UnmapAllKeysFromAction(Entry.Action);

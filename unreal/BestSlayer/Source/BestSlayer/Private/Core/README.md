@@ -30,11 +30,14 @@ git apply unreal/BestSlayer/Source/BestSlayer/Private/Core/branchement.patch
 |---|---|
 | `UI/Menus/BSMenuDataLoader.cpp` | les quatre lectures et écritures passent par `BSCoreMenuBridge` ; l'ancien `GameUserSettings.ini` est repris une fois |
 | `UI/Menus/BSMenuSubsystem` | n'applique plus le son ni l'image ; relit les options à chaque ouverture ; stations du hub sur la touche « Interagir » du joueur |
-| `UI/Menus/BSMenuOptions`, `BSMenuHub` | page des commandes et invites du hub : vraies touches du joueur |
+| `UI/Menus/BSMenuOptions`, `Tests/BSMenusTest.cpp` | cinq onglets ; dix lignes de plus : champ de vision, résolution native, lissage, occlusion, halo, ombres, effets, secousses, vibrations, aide à la visée ; vraies touches du joueur dans « Commandes » ; mêmes valeurs de départ que le jeu |
+| `UI/Menus/BSMenuHub` | invites du hub : touche du joueur |
 | `Game/BSPlayerController`, `BSPlayableHero.cpp` | hub et partie courte : touches, sensibilité, axe inversé et champ de vision du joueur. À la manette, l'attaque passe de X à RT, comme dans la partie complète |
 | `Match/BSMatchPlayerController` | touches du joueur (`UBSInputBinder`) ; P et les touches 1, 2, 3 de l'étal cèdent la leur si le joueur la prend (les flèches restent) |
 | `Match/BSMatchHud`, `UI/BSCombatHudWidget` | touches affichées sous les compétences, dans les invites et à l'étal |
 | `Match/BSMatchHeroRig.cpp` | champ de vision, force des secousses et des vibrations, aide à la visée |
+
+Le patch chevauche la PR 500 (`BSMatchHud.cpp`, `BSMatchHeroRig.cpp`, `BSMenuSubsystem.cpp`) : `git apply --3way` si elle passe avant.
 
 Tant qu'il n'est pas appliqué, l'écran des options écrit encore dans l'ancien fichier et les volumes du hub suivent `settings.json`.
 
@@ -60,15 +63,16 @@ Une action pas encore portée (tableau de bord, offres en réserve, signal, envo
 
 Les menus eux-mêmes gardent des touches fixes : un joueur ne peut pas s'enfermer dehors. Échap, F11 et Start ne se remappent pas.
 
-## Réglages gardés, à lire par leur propriétaire
+## Réglages gardés, sans effet pour l'instant (et donc sans ligne à l'écran)
 
-`UBSSettingsSubsystem::Current()` et `OnChanged(Part)`. Pas encore lus : `bHitstop` (aucun kit n'a d'interrupteur),
+`UBSSettingsSubsystem::Current()` et `OnChanged(Part)`. À lire par leur propriétaire : `bHitstop` (aucun kit n'a d'interrupteur),
 `NumberSize`, `UiScale`, `bAimCursor`, `bOfferReserve` (décision D-06), `bDamageCap`, `Language`.
 
 ## Écritures et à-coups
 
 Le profil et les réglages sont poussés sur le disque (quelques ms) : début ou fin de partie, écrans de menu, jamais en plein combat.
-Le verrou (toutes les 60 s) et le repère de partie en cours sont écrits sans attendre le disque. Ne pas appeler
+Le verrou (toutes les 60 s) et le repère de partie en cours sont écrits sans attendre le disque. Une sauvegarde
+échouée est réessayée chaque minute, sans attente, puis à la fermeture. Ne pas appeler
 `Unlock`, `MarkGuideSeen` ou `Save` pendant une vague.
 
 Dans l'éditeur, deux joueurs PIE partagent `Get()` (le dernier ouvert) et le même dossier : lancer deux jeux avec `-BSProfil=a` et
@@ -82,7 +86,7 @@ relever et reposer cet état (`ABSMatchDirector`) : tant qu'il manque, aucune pa
 ## Vérifier
 
 ```bash
-bash unreal/tools/cloud-tests/run.sh core          # 50 tests
+bash unreal/tools/cloud-tests/run.sh core          # 54 tests
 bash unreal/tools/cloud-tests/check-engine.sh
 ```
 

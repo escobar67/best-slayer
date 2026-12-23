@@ -142,6 +142,9 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **S-12. Fichier tenu par un autre programme : jamais réécrit.** Le jeu réessaie 0,2 s, puis ouvre la copie de secours en lecture seule et le dit. Godot le prenait pour un fichier abîmé.
 - **S-13. Mise à jour qui ajoute une action : les touches choisies ne bougent pas.** La nouvelle action prend la touche libérée, sinon aucune.
 - **S-14. À la manette, l'attaque du hub passe de X à RT**, et les stations s'ouvrent avec le bouton « Interagir » (X). Un seul jeu de touches partout.
+- **S-15. Une victoire ne revient jamais en défaite.** Sauvegarde refusée (fichier tenu, disque plein) : le jeu réessaie chaque minute et à la fermeture, puis reprend au lancement la copie écrite mais pas mise en place. Godot comptait un abandon.
+- **S-16. Jeu resté figé (veille) pendant qu'un autre jouait : il ne réécrit plus rien.** Godot écrasait la partie de l'autre.
+- **S-17. Options en cinq onglets** : « Confort » regroupe HUD, daltonisme, cinématiques, animations et flashs. Seuls les réglages qui agissent ont une ligne.
 
 ## 4. Poser une question
 

@@ -62,6 +62,10 @@ public:
 	TArray<FBSControlLine> GetControls() const;
 	/** Touche d'une action, prête à afficher (« Clic gauche », « RT ») ; « — » sans touche. */
 	FString KeyLabel(const FString& Action, bool bGamepad) const;
+	/** Toutes les touches du moment, dans la disposition du joueur ; gardées d'une image à l'autre. */
+	const std::vector<FBSMappedKey>& GetMappedKeys() const { return MappedKeys; }
+	/** Disposition relevée il y a moins d'une seconde : sans coût, pour ce qui s'affiche à chaque image. */
+	const FBSKeyLayout& GetKnownLayout() const { return KnownLayout; }
 	/** Disposition du clavier, relue à chaque appel : le joueur peut en changer en cours de partie. */
 	FBSKeyLayout GetLayout() const;
 
@@ -84,6 +88,11 @@ private:
 	FTSTicker::FDelegateHandle WriteTicker;
 	FTSTicker::FDelegateHandle LayoutTicker;
 	FBSKeyLayout KnownLayout;
+	std::vector<FBSMappedKey> MappedKeys;
+	mutable TMap<FString, FString> KeyboardLabels;
+	mutable TMap<FString, FString> GamepadLabels;
+	/** Derniers réglages d'image appliqués : seul ce qui a changé est refait. */
+	FBSGameSettings Shown;
 	FDelegateHandle ResizeHandle;
 	FDelegateHandle FullscreenHandle;
 
@@ -96,6 +105,8 @@ private:
 	/** Le jeu tient sa fenêtre : ni éditeur, ni serveur, ni partie automatique. */
 	static bool OwnsWindow();
 	static FIntPoint WindowSize();
+	/** Touches ou clavier changés : ce qui en est gardé est refait. */
+	void RefreshKeys();
 	void ApplyVideo();
 	/** Réglages d'image qu'Unreal ne garde pas : lissage, lueur, ombres de contact. */
 	void ApplyRendering() const;

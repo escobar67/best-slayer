@@ -18,12 +18,14 @@ namespace BSCoreSaveTestHelp
 		FBSMemoryDisk& Disk;
 		FBSProfileStore Store;
 		std::vector<std::string> Reasons;
+		std::vector<FString> Said;
 		int32 Failures = 0;
 
 		explicit FGame(FBSMemoryDisk& InDisk, bool bLoad = true) : Disk(InDisk), Store(InDisk, SaveConfig())
 		{
 			Store.OnSaved = [this](const std::string& R) { Reasons.push_back(R); };
 			Store.OnSaveFailed = [this](const FString&) { ++Failures; };
+			Store.OnNotice = [this](const FString& Text) { Said.push_back(Text); };
 			if (bLoad)
 			{
 				Store.Load();
@@ -165,7 +167,7 @@ BS_TEST(FBSCoreGodotFile, "BestSlayer.Core.Profil.FichierGodotRelu")
 	First.Store.Load(&Text);
 	BS_EQ("repris", First.Stat("played"), static_cast<int64>(7));
 	BS_TRUE("même joueur", First.Store.Get()["profile_id"].AsText() == BSCoreGodotGolden::ProfileId);
-	BS_EQ("annoncé", First.Store.TakeNotices().Num(), 1);
+	BS_EQ("annoncé", static_cast<int32>(First.Said.size()), 1);
 	First.Store.BeginMatch(1, "arena_solo", "severe");
 	First.Store.RecordMatch(EBSMatchResult::Lost, Measures("severe"));
 	First.Store.Close();
@@ -211,7 +213,7 @@ BS_TEST(FBSCoreNewProfile, "BestSlayer.Core.Profil.NeufEtIdentifiant")
 	BS_EQ("aucune partie", Game.Stat("played"), static_cast<int64>(0));
 	BS_EQ("trois objectifs", Game.Store.Get()["meta"]["active"].Num(), 3);
 	BS_TRUE("écrit", OnDisk(Disk)["profile_id"].AsText() == Id);
-	BS_EQ("aucun message", Game.Store.TakeNotices().Num(), 0);
+	BS_EQ("aucun message", static_cast<int32>(Game.Said.size()), 0);
 	BS_PASS;
 }
 
@@ -244,7 +246,7 @@ BS_TEST(FBSCoreRestore, "BestSlayer.Core.Profil.FichierAbimeRestaure")
 	{
 		FGame Game(Disk);
 		BS_TRUE("secours", Game.Store.IsUnlocked("severe"));
-		BS_EQ("annoncé", Game.Store.TakeNotices().Num(), 1);
+		BS_EQ("annoncé", static_cast<int32>(Game.Said.size()), 1);
 		Game.Store.Close();
 	}
 	// Un seul chiffre changé à la main : la somme de contrôle ne correspond plus
@@ -277,7 +279,7 @@ BS_TEST(FBSCorePowerCut, "BestSlayer.Core.Profil.CoupureDeCourant")
 	{
 		FGame Game(Disk);
 		BS_TRUE("rien de perdu", Game.Store.IsUnlocked("severe"));
-		BS_EQ("rien à dire", Game.Store.TakeNotices().Num(), 0);
+		BS_EQ("rien à dire", static_cast<int32>(Game.Said.size()), 0);
 		Game.Store.Close();
 	}
 	// Coupure pendant l'écriture : « .tmp » tronqué, le vrai fichier fait foi
@@ -308,7 +310,7 @@ BS_TEST(FBSCoreHeldFile, "BestSlayer.Core.Profil.FichierTenuJamaisEcrase")
 	{
 		FGame Game(Disk);
 		BS_TRUE("ouvert sur le secours, en lecture seule", Game.Store.IsReadOnly() && Game.Store.IsUnlocked("severe"));
-		BS_EQ("un seul message", Game.Store.TakeNotices().Num(), 1);
+		BS_EQ("un seul message", static_cast<int32>(Game.Said.size()), 1);
 		Game.Store.Unlock("demain9");
 		Game.Store.Close();
 	}
@@ -390,7 +392,7 @@ BS_TEST(FBSCoreLock, "BestSlayer.Core.Profil.VerrouEtLectureSeule")
 	{
 		FGame Second(Disk);
 		BS_TRUE("déjà ouvert", Second.Store.IsReadOnly());
-		BS_EQ("annoncé", Second.Store.TakeNotices().Num(), 1);
+		BS_EQ("annoncé", static_cast<int32>(Second.Said.size()), 1);
 		Second.Store.BeginMatch(7, "arena_solo", "breche");
 		Second.Store.RecordMatch(EBSMatchResult::Won, Measures());
 		BS_FALSE("ne suspend pas", Second.Store.SaveSuspend(Suspended()));
@@ -522,7 +524,7 @@ BS_TEST(FBSCoreWriteFailures, "BestSlayer.Core.Profil.PannesDEcriture")
 	Game.Store.RecordMatch(EBSMatchResult::Won, Measures("severe"));
 	BS_EQ("signalé", Game.Failures, 1);
 	BS_TRUE("ancien fichier intact", Disk.Files["profile.json"] == Before);
-	BS_TRUE("partie encore marquée", Disk.Exists("match_in_progress.json"));
+	BS_FALSE("partie finie : plus jamais un abandon", Disk.Exists("match_in_progress.json"));
 	Disk.FailWrite.clear();
 
 	Disk.TruncateAt = 40;
@@ -539,6 +541,113 @@ BS_TEST(FBSCoreWriteFailures, "BestSlayer.Core.Profil.PannesDEcriture")
 	Disk.FailRename.clear();
 	BS_TRUE("reprise", Game.Store.Save("test"));
 	BS_EQ("la victoire n'est pas perdue", OnDisk(Disk)["stats"]["won"].AsInt(), static_cast<int64>(1));
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreWinSurvives, "BestSlayer.Core.Profil.VictoireGardeeMalgreLaPanne")
+{
+	// La victoire tombe pendant que profile.json est tenu, puis le joueur quitte et relance
+	for (const bool bHeldAtClose : {false, true})
+	{
+		FBSMemoryDisk Disk;
+		std::string Backup;
+		{
+			FGame Game(Disk);
+			Game.Store.SelectHero("severe");
+			Backup = Disk.Files["profile.json.bak1"];
+			Game.Store.BeginMatch(1, "arena_solo", "severe");
+			Disk.FailRemove = {"profile.json"};
+			Game.Store.RecordMatch(EBSMatchResult::Won, Measures("severe"));
+			Game.Store.TouchLock();
+			Game.Store.TouchLock();
+			BS_EQ("une seule plainte", Game.Failures, 1);
+			BS_TRUE("les reprises n'usent pas les secours", Disk.Files["profile.json.bak1"] == Backup);
+			if (!bHeldAtClose)
+			{
+				Disk.FailRemove.clear();
+			}
+			Game.Store.Close();
+			BS_EQ("annoncé quand c'est réparé", static_cast<int32>(Game.Said.size()), bHeldAtClose ? 0 : 1);
+		}
+		Disk.FailRemove.clear();
+		FGame Game(Disk);
+		BS_EQ("gagnée", Game.Stat("won"), static_cast<int64>(1));
+		BS_EQ("aucun abandon", Game.Stat("abandoned"), static_cast<int64>(0));
+		BS_EQ("rien à dire", static_cast<int32>(Game.Said.size()), 0);
+		BS_EQ("sur le disque", OnDisk(Disk)["stats"]["won"].AsInt(), static_cast<int64>(1));
+		BS_FALSE("rien ne traîne", Disk.Exists("profile.json.tmp") || Disk.Exists("profile.json.prev"));
+	}
+	// Disque plein jusqu'au bout : la partie est perdue, mais pas comptée comme une défaite
+	FBSMemoryDisk Disk;
+	{
+		FGame Game(Disk);
+		Game.Store.BeginMatch(1, "arena_solo", "severe");
+		Disk.FailWrite = {"profile.json.tmp"};
+		Game.Store.RecordMatch(EBSMatchResult::Won, Measures("severe"));
+		Game.Store.Close();
+	}
+	Disk.FailWrite.clear();
+	FGame Game(Disk);
+	BS_EQ("aucune défaite inventée", Game.Stat("lost"), static_cast<int64>(0));
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreReplaceCut, "BestSlayer.Core.Profil.CoupureAuMilieuDuRemplacement")
+{
+	FBSMemoryDisk Disk;
+	{
+		FGame Game(Disk);
+		Game.Store.SelectHero("severe");
+		Game.Store.Close();
+	}
+	const std::string Good = Disk.Files["profile.json"];
+	Disk.Files.erase("profile.json");
+	Disk.Files["profile.json.prev"] = Good;
+	Break(Disk, "profile.json.tmp");
+	{
+		FGame Game(Disk);
+		BS_TRUE("ancien profil remis", Game.Store.SelectedHero() == "severe" && Game.Said.empty());
+		Game.Store.Close();
+	}
+	// Un « .tmp » d'un autre profil, ou plus ancien, ne remplace rien
+	Disk.Files["profile.json.tmp"] = Disk.Files["profile.json.bak1"];
+	FGame Game(Disk);
+	BS_TRUE("plus ancien ignoré", Game.Store.SelectedHero() == "severe" && Game.Reasons.empty());
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreFrozenGame, "BestSlayer.Core.Profil.JeuFigeNEcrasePasLAutre")
+{
+	for (const bool bHeartbeatFirst : {false, true})
+	{
+		FBSMemoryDisk Disk;
+		FGame Frozen(Disk);
+		Disk.Now += FBSProfileStore::LockStaleS + 1;
+		Disk.AlivePids = {100};
+		Disk.Pid = 200;
+		{
+			FGame Other(Disk);
+			Other.Store.BeginMatch(2, "arena_solo", "severe");
+			Other.Store.RecordMatch(EBSMatchResult::Won, Measures("severe"));
+			Other.Store.Close();
+		}
+		Disk.Pid = 100;
+		if (bHeartbeatFirst)
+		{
+			Frozen.Store.TouchLock();
+		}
+		Frozen.Store.SelectHero("fantassin");
+		Frozen.Store.MarkGuideSeen("essai");
+		BS_TRUE("lecture seule, et dit une fois", Frozen.Store.IsReadOnly() && Frozen.Said.size() == 1);
+		BS_EQ("la victoire de l'autre reste", OnDisk(Disk)["stats"]["won"].AsInt(), static_cast<int64>(1));
+	}
+	// Verrou effacé à la main, personne d'autre n'a écrit : le jeu continue
+	FBSMemoryDisk Disk;
+	FGame Game(Disk);
+	Disk.Files.erase("profile.lock");
+	Game.Store.SelectHero("severe");
+	Game.Store.TouchLock();
+	BS_TRUE("toujours le sien", !Game.Store.IsReadOnly() && Disk.Exists("profile.lock"));
 	BS_PASS;
 }
 
@@ -616,7 +725,7 @@ BS_TEST(FBSCoreSuspendRefused, "BestSlayer.Core.Suspension.Refusee")
 		BS_TRUE("modifiée", Game.Store.TakeSuspend().IsNull());
 		BS_EQ("défaite", Game.Stat("abandoned"), static_cast<int64>(1));
 		BS_EQ("graine du fichier", Game.Store.Get()["history"].At(0)["seed"].AsInt(), BigSeed);
-		BS_EQ("expliquée", Game.Store.TakeNotices().Num(), 1);
+		BS_EQ("expliquée", static_cast<int32>(Game.Said.size()), 1);
 	}
 	{
 		FBSMemoryDisk Disk;

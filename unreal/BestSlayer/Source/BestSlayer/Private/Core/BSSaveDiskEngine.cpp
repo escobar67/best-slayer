@@ -14,10 +14,25 @@ namespace BSSaveDiskEngineDetail
 {
 	/** Un fichier du joueur pèse quelques Ko : au-delà, ce n'en est pas un. */
 	constexpr int64 MaxFileBytes = 32 * 1024 * 1024;
-	constexpr int32 ReadTries = 4;
-	constexpr float ReadWaitS = 0.05f;
+	constexpr int32 Tries = 4;
+	constexpr float WaitS = 0.05f;
 
 	IPlatformFile& PlatformDisk() { return FPlatformFileManager::Get().GetPlatformFile(); }
+
+	/** Un antivirus ou une synchronisation tient parfois un fichier une fraction de seconde : réessayer avant d'y renoncer. */
+	template <typename TStep>
+	bool Insist(bool bPatient, TStep&& Step)
+	{
+		for (int32 Try = 1; !Step(); ++Try)
+		{
+			if (!bPatient || Try >= Tries)
+			{
+				return false;
+			}
+			FPlatformProcess::Sleep(WaitS);
+		}
+		return true;
+	}
 }
 
 FString FBSEngineDisk::PlayerFolder()
@@ -74,35 +89,30 @@ bool FBSEngineDisk::Exists(const std::string& Name) const { return BSSaveDiskEng
 
 bool FBSEngineDisk::Read(const std::string& Name, std::string& Out) const
 {
-	// Un antivirus ou une synchronisation tient parfois le fichier une fraction de seconde : réessayer avant d'y renoncer
-	for (int32 Try = 0; Try < BSSaveDiskEngineDetail::ReadTries; ++Try)
-	{
-		if (ReadWhole(PathOf(Name), Out))
-		{
-			return true;
-		}
-		if (!Exists(Name))
-		{
-			return false;
-		}
-		FPlatformProcess::Sleep(BSSaveDiskEngineDetail::ReadWaitS);
-	}
-	return false;
+	return Exists(Name) && BSSaveDiskEngineDetail::Insist(bPatient, [&]() { return ReadWhole(PathOf(Name), Out); });
 }
 
 bool FBSEngineDisk::Put(const std::string& Name, const std::string& Bytes, bool bPush)
 {
-	const TUniquePtr<IFileHandle> File(BSSaveDiskEngineDetail::PlatformDisk().OpenWrite(*PathOf(Name)));
+	TUniquePtr<IFileHandle> File;
+	BSSaveDiskEngineDetail::Insist(bPatient, [&]()
+	{
+		File.Reset(BSSaveDiskEngineDetail::PlatformDisk().OpenWrite(*PathOf(Name)));
+		return File.IsValid();
+	});
 	return File.IsValid() && File->Write(reinterpret_cast<const uint8*>(Bytes.data()), static_cast<int64>(Bytes.size()))
 		&& (!bPush || File->Flush(true));
 }
 
-bool FBSEngineDisk::Remove(const std::string& Name) { return BSSaveDiskEngineDetail::PlatformDisk().DeleteFile(*PathOf(Name)); }
+bool FBSEngineDisk::Remove(const std::string& Name)
+{
+	return BSSaveDiskEngineDetail::Insist(bPatient, [&]() { return BSSaveDiskEngineDetail::PlatformDisk().DeleteFile(*PathOf(Name)); });
+}
 
 // IPlatformFile : la destination d'abord
 bool FBSEngineDisk::Rename(const std::string& From, const std::string& To)
 {
-	return BSSaveDiskEngineDetail::PlatformDisk().MoveFile(*PathOf(To), *PathOf(From));
+	return BSSaveDiskEngineDetail::Insist(bPatient, [&]() { return BSSaveDiskEngineDetail::PlatformDisk().MoveFile(*PathOf(To), *PathOf(From)); });
 }
 
 bool FBSEngineDisk::Copy(const std::string& From, const std::string& To)

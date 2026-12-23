@@ -78,7 +78,9 @@ void UBSSettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	}
 	// Premier lancement ou fichier perdu : la fenêtre et la qualité gardées par Unreal ne sont plus celles des options
 	bVideoPending = !bFound || Store->WasDamaged();
+	Shown = Store->Get();
 	KnownLayout = GetLayout();
+	RefreshKeys();
 	LayoutTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UBSSettingsSubsystem::HandleLayout),
 		BSSettingsSubsystemDetail::LayoutCheckS);
 	Store->OnChanged = [this](EBSSettingsPart Part) { HandleChanged(Part); };
@@ -130,6 +132,7 @@ bool UBSSettingsSubsystem::HandleLayout(float /*DeltaTime*/)
 	if (const FBSKeyLayout Now = GetLayout(); !(Now == KnownLayout))
 	{
 		KnownLayout = Now;
+		RefreshKeys();
 		OnChanged.Broadcast(EBSSettingsPart::Bindings);
 	}
 	return true;
@@ -162,8 +165,22 @@ TArray<FBSControlLine> UBSSettingsSubsystem::GetControls() const
 
 FString UBSSettingsSubsystem::KeyLabel(const FString& Action, bool bGamepad) const
 {
+	TMap<FString, FString>& Labels = bGamepad ? GamepadLabels : KeyboardLabels;
+	if (const FString* Known = Labels.Find(Action))
+	{
+		return *Known;
+	}
 	const EBSBindSlot Slot = bGamepad ? EBSBindSlot::Gamepad : EBSBindSlot::Keyboard;
-	return BSSettingsModel::LabelOf(Store->GetBindings().Get(BSSaveJson::ToUtf8(Action), Slot), KnownLayout);
+	const FString Label = BSSettingsModel::LabelOf(Store->GetBindings().Get(BSSaveJson::ToUtf8(Action), Slot), KnownLayout);
+	Labels.Add(Action, Label);
+	return Label;
+}
+
+void UBSSettingsSubsystem::RefreshKeys()
+{
+	MappedKeys = BSSettingsModel::Resolve(Store->GetBindings(), KnownLayout);
+	KeyboardLabels.Reset();
+	GamepadLabels.Reset();
 }
 
 // --- Application ----------------------------------------------------------------------------------------------------
@@ -174,10 +191,27 @@ void UBSSettingsSubsystem::HandleChanged(EBSSettingsPart Part)
 	{
 		ApplyAudio(*GetWorld());
 	}
+	if (BSHasPart(Part, EBSSettingsPart::Bindings))
+	{
+		RefreshKeys();
+	}
+	const FBSGameSettings Before = Shown;
+	const FBSGameSettings& Now = Store->Get();
+	Shown = Now;
 	if (BSHasPart(Part, EBSSettingsPart::Video) && !bApplying)
 	{
-		ApplyVideo();
-		ApplyRendering();
+		if (Before.WindowMode != Now.WindowMode || Before.bVSync != Now.bVSync || Before.FpsCap != Now.FpsCap || Before.Quality != Now.Quality
+			|| Before.Shadows != Now.Shadows || Before.Effects != Now.Effects)
+		{
+			ApplyVideo();
+			ApplyRendering();
+		}
+		else if (Before.bTemporalAA != Now.bTemporalAA || Before.bGlow != Now.bGlow || Before.bAmbientOcclusion != Now.bAmbientOcclusion)
+		{
+			ApplyRendering();
+		}
+		// Le curseur d'échelle passe par ici à chaque cran : lui seul bouge, sans refaire la qualité ni écrire de fichier
+		HandleResized(nullptr, 0);
 	}
 	OnChanged.Broadcast(Part);
 }
@@ -314,7 +348,7 @@ void UBSSettingsSubsystem::HandleResized(FViewport* /*Viewport*/, uint32 /*Unuse
 	const TGuardValue<bool> Guard(bApplying, true);
 	AppliedScale = Scale;
 	Video->SetResolutionScaleValueEx(static_cast<float>(Scale * 100.0));
-	Video->ApplyNonResolutionSettings();
+	Video->ApplyNonResolutionSettings();   // sans écrire GameUserSettings.ini : l'échelle est reposée à chaque lancement
 }
 
 void UBSSettingsSubsystem::HandleFullscreen(bool bFullscreen)

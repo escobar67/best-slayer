@@ -60,6 +60,7 @@ public:
 	std::vector<std::string> FailWrite;
 	/** Fichiers présents mais tenus par un autre programme. */
 	std::vector<std::string> FailRead;
+	/** Un fichier tenu ne se supprime pas et ne se déplace pas. */
 	std::vector<std::string> FailRemove;
 	std::vector<std::string> FailRename;
 	/** Écriture tronquée à tant d'octets, qui se dit réussie (disque plein, coupure) ; −1 : aucune. */

@@ -80,7 +80,7 @@ void UBSProfileSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Store->OnSaveFailed = [this](const FString& Message)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("%s"), *Message);
-		Say(TEXT("La sauvegarde n'a pas pu être écrite. Ta progression précédente est intacte ; le jeu réessaiera à la prochaine étape."));
+		Say(TEXT("La sauvegarde n'a pas pu être écrite. Le jeu réessaie chaque minute et à la fermeture."));
 	};
 	Store->OnNotice = [this](const FString& Message)
 	{
@@ -124,7 +124,10 @@ void UBSProfileSubsystem::Deinitialize()
 
 bool UBSProfileSubsystem::HandleHeartbeat(float /*DeltaTime*/)
 {
+	// Peut tomber en plein combat : un fichier tenu attendra la minute suivante plutôt que de figer l'image
+	Disk->bPatient = false;
 	Store->TouchLock();
+	Disk->bPatient = true;
 	return true;
 }
 

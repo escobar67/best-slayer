@@ -151,3 +151,40 @@ BS_TEST(FBSCoreMenuSuspendTest, "BestSlayer.Core.Menus.Reprendre")
 	BS_TRUE("fichier abîmé", BSCoreMenuBridge::ToMenu(Store, &NameOfHero).Suspended == FString(TEXT("Partie illisible")));
 	BS_PASS;
 }
+
+namespace BSCoreMenuTestHelp
+{
+	/** Lignes ajoutées à l'écran par branchement.patch ; sans lui, rien à vérifier. */
+	template <typename TMenu>
+	bool NewRowsReachTheSave(TMenu Menu)
+	{
+		if constexpr (requires { Menu.Fov; })
+		{
+			const FBSGameSettings Start;
+			const FBSGameSettings Back = BSCoreMenuBridge::FromMenu(Menu, Start);
+			// « Valeurs par défaut » de l'écran rend exactement celles du jeu
+			FBSSaveValue A = FBSSaveValue::Object();
+			FBSSaveValue C = FBSSaveValue::Object();
+			BSSettingsModel::Write(Start, A);
+			BSSettingsModel::Write(Back, C);
+			Menu.Fov = 95.f;
+			Menu.Shadows = 1;
+			Menu.EffectsQuality = 0;
+			Menu.ScreenShake = 0.5f;
+			Menu.Vibration = 0.f;
+			Menu.bAimAssist = false;
+			Menu.bNativeResolution = true;
+			Menu.bGlow = false;
+			const FBSGameSettings Kept = BSCoreMenuBridge::FromMenu(Menu, Start);
+			return A == C && FMath::Abs(Kept.Fov - 95.0) < 1e-6 && Kept.Shadows == 1 && Kept.Effects == 0 && FMath::Abs(Kept.ScreenShake - 0.5) < 1e-6
+				&& Kept.Vibration < 1e-6 && !Kept.bAimAssist && Kept.bNativeResolution && !Kept.bGlow && Kept.bTemporalAA;
+		}
+		return true;
+	}
+}
+
+BS_TEST(FBSCoreMenuNewRows, "BestSlayer.Core.Menus.LignesAjouteesParLePatch")
+{
+	BS_TRUE("valeurs de départ et aller", BSCoreMenuTestHelp::NewRowsReachTheSave(FBSMenuSettings()));
+	BS_PASS;
+}

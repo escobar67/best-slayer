@@ -95,9 +95,9 @@ public:
 
 	/** Écriture réussie : icône de sauvegarde. */
 	std::function<void(const std::string& /*Raison*/)> OnSaved;
-	/** Échec d'écriture, en mots pour le joueur. */
+	/** Échec d'écriture ; une fois par panne. TouchLock et Close réessaient d'eux-mêmes. */
 	std::function<void(const FString&)> OnSaveFailed;
-	/** Message pour le joueur ; ceux du chargement attendent aussi dans TakeNotices. */
+	/** Message pour le joueur. */
 	std::function<void(const FString&)> OnNotice;
 
 	/**
@@ -105,9 +105,9 @@ public:
 	 * Foreign : texte d'un profile.json du jeu Godot, repris si ce dossier n'a encore aucun profil.
 	 */
 	void Load(const std::string* Foreign = nullptr);
-	/** Fermeture normale : rend le verrou. Une partie en cours reste marquée. */
+	/** Fermeture normale : réessaie une sauvegarde échouée, rend le verrou. Une partie en cours reste marquée. */
 	void Close();
-	/** À appeler toutes les LockHeartbeatS secondes. */
+	/** À appeler toutes les LockHeartbeatS secondes : tient le verrou et réessaie une sauvegarde échouée. */
 	void TouchLock();
 	bool Save(const std::string& Reason);
 
@@ -115,7 +115,6 @@ public:
 	const FBSSaveValue& Get() const { return Profile; }
 	const FBSProfileConfig& GetConfig() const { return Config; }
 	FBSProfileSummary Summary() const;
-	TArray<FString> TakeNotices();
 
 	// --- Choix du joueur ------------------------------------------------------------------------------------------------
 	bool IsUnlocked(const std::string& Id) const { return Profile["unlocks"].ContainsText(Id); }
@@ -187,18 +186,27 @@ private:
 	FBSProfileConfig Config;
 	FBSSaveValue Profile;
 	FBSMetaReport LastReport;
-	TArray<FString> Notices;
 	std::string MatchId;
 	std::string MatchMode = "arena_solo";
 	bool bMatchCounted = false;
 	std::string MultiId;
 	bool bReadOnly = false;
 	bool bOwnsLock = false;
+	/** La mémoire est en avance sur le disque : dernière sauvegarde échouée. */
+	bool bUnsaved = false;
+	/** save_count du dernier profile.json lu ou écrit par ce jeu ; plus grand sur le disque : un autre jeu a écrit. */
+	int64 DiskCount = 0;
 
 	FBSSaveValue Blank() const;
 	void Complete();
 	bool AcquireLock();
 	void WriteLock();
+	/** Faux, et lecture seule, si un autre jeu a pris le profil pendant que celui-ci était figé. */
+	bool StillOwner();
+	void RetrySave();
+	/** Met à la place de InOut la sauvegarde plus récente restée dans « .tmp ». */
+	bool TakeLeftover(FBSSaveValue& InOut) const;
+	bool Replace(const std::string& Temp);
 	/** Numéro et heure du verrou présent ; 0 sans verrou. */
 	void ReadLock(int32& OutPid, int64& OutStamp) const;
 	bool ReadSealed(const std::string& Name, FBSSaveValue& Out) const;
@@ -206,6 +214,6 @@ private:
 	void CountUnplayed(const FBSSaveValue& Info);
 	void ClearFile(const std::string& Name);
 	void AddHeroStats(EBSMatchResult Result, const FBSMatchMeasures& M);
-	void Notify(const FString& Text);
+	void Notify(const FString& Text) const;
 	void Fail(const FString& Text) const;
 };

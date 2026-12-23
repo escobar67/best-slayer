@@ -7,6 +7,8 @@
 namespace BSProfileStoreDetail
 {
 	const char* const ProfileFile = "profile.json";
+	/** Ancien profil, le temps du remplacement ; devient le premier secours. */
+	const char* const PreviousFile = "profile.json.prev";
 	const char* const SuspendFile = "suspend.json";
 	const char* const MarkerFile = "match_in_progress.json";
 	const char* const MultiFile = "multi_run.json";
@@ -199,9 +201,8 @@ bool FBSProfileStore::IsRejoinPending(int64 TicketAliveUnix, int64 NowUnix, doub
 
 // --- Messages ----------------------------------------------------------------------------------------------------------
 
-void FBSProfileStore::Notify(const FString& Text)
+void FBSProfileStore::Notify(const FString& Text) const
 {
-	Notices.Add(Text);
 	if (OnNotice)
 	{
 		OnNotice(Text);
@@ -214,13 +215,6 @@ void FBSProfileStore::Fail(const FString& Text) const
 	{
 		OnSaveFailed(Text);
 	}
-}
-
-TArray<FString> FBSProfileStore::TakeNotices()
-{
-	const TArray<FString> Out = Notices;
-	Notices.Reset();
-	return Out;
 }
 
 // --- Verrou --------------------------------------------------------------------------------------------------------------
@@ -258,30 +252,49 @@ bool FBSProfileStore::AcquireLock()
 	return true;
 }
 
-void FBSProfileStore::TouchLock()
+bool FBSProfileStore::StillOwner()
 {
-	if (!bOwnsLock)
-	{
-		return;
-	}
 	int32 Pid = 0;
 	int64 Stamp = 0;
 	ReadLock(Pid, Stamp);
-	if (Pid > 0 && Pid != Disk.ProcessId())
+	if (Pid == Disk.ProcessId())
 	{
-		// Ce jeu est resté figé (veille) et un autre a pris le profil : on le lui laisse plutôt que d'écrire à deux
-		bOwnsLock = false;
-		bReadOnly = true;
-		Notify(TEXT("Le jeu a été ouvert ailleurs : ce profil passe en lecture seule."));
-		return;
+		return true;
 	}
-	WriteLock();
+	// Ce jeu est resté figé (veille) : un autre tient le profil, ou l'a tenu, écrit puis rendu. On garde le sien.
+	FBSSaveValue Now;
+	if (Pid <= 0 && (!ReadSealed(BSProfileStoreDetail::ProfileFile, Now) || Now["save_count"].AsInt() <= DiskCount))
+	{
+		return true;
+	}
+	bOwnsLock = false;
+	bReadOnly = true;
+	Notify(TEXT("Le jeu a été ouvert ailleurs pendant une pause : cette session ne sera plus enregistrée. Relance le jeu."));
+	return false;
+}
+
+void FBSProfileStore::TouchLock()
+{
+	if (bOwnsLock && StillOwner())
+	{
+		WriteLock();
+		RetrySave();
+	}
+}
+
+void FBSProfileStore::RetrySave()
+{
+	if (bUnsaved)
+	{
+		Save("reprise");
+	}
 }
 
 void FBSProfileStore::Close()
 {
 	if (bOwnsLock)
 	{
+		RetrySave();
 		int32 Pid = 0;
 		int64 Stamp = 0;
 		ReadLock(Pid, Stamp);
@@ -364,6 +377,10 @@ void FBSProfileStore::Load(const std::string* Foreign)
 	{
 		BSSaveFile::RecoverTemp(Disk, ProfileFile, true);
 		BSSaveFile::RecoverTemp(Disk, SuspendFile, true);
+		if (!Disk.Exists(ProfileFile) && Disk.Exists(PreviousFile))
+		{
+			Disk.Rename(PreviousFile, ProfileFile);   // coupure au milieu du remplacement, sans copie neuve valable
+		}
 	}
 	std::string Probe;
 	const bool bHeld = Disk.Exists(ProfileFile) && !Disk.Read(ProfileFile, Probe);
@@ -385,6 +402,8 @@ void FBSProfileStore::Load(const std::string* Foreign)
 			continue;
 		}
 		bFound = true;
+		DiskCount = Data["save_count"].AsInt();
+		const bool bLeft = !bReadOnly && TakeLeftover(Data);
 		const int64 Before = Data["schema_version"].AsInt(1);
 		if (Before > SchemaVersion)
 		{
@@ -397,12 +416,12 @@ void FBSProfileStore::Load(const std::string* Foreign)
 		{
 			Profile = Migrate(Data, Config.Meta);
 			Complete();
-			if (Before < SchemaVersion)
+			if (Before < SchemaVersion || bLeft)
 			{
-				Save("migration");
+				Save(bLeft ? "reprise" : "migration");
 			}
 		}
-		if (K > 0 && !bHeld)
+		if (K > 0 && !bHeld && !bLeft)
 		{
 			Notify(TEXT("Ta sauvegarde était abîmée : la copie de secours la plus récente a été restaurée."));
 		}
@@ -436,47 +455,97 @@ void FBSProfileStore::Load(const std::string* Foreign)
 	}
 }
 
-bool FBSProfileStore::Save(const std::string& Reason)
+bool FBSProfileStore::TakeLeftover(FBSSaveValue& InOut) const
+{
+	// Dernière sauvegarde écrite mais jamais mise en place (fichier tenu jusqu'à la fermeture du jeu) : c'est la bonne
+	FBSSaveValue Left;
+	if (!ReadSealed(std::string(BSProfileStoreDetail::ProfileFile) + ".tmp", Left) || Left["profile_id"].AsText().empty()
+		|| Left["profile_id"].AsText() != InOut["profile_id"].AsText() || Left["save_count"].AsInt() <= InOut["save_count"].AsInt())
+	{
+		return false;
+	}
+	InOut = Left;
+	return true;
+}
+
+bool FBSProfileStore::Replace(const std::string& Temp)
 {
 	using namespace BSProfileStoreDetail;
-	if (bReadOnly || !Profile.IsObject())
+	// L'ancien s'écarte d'abord : s'il est tenu par un autre programme, rien n'a bougé et les secours restent entiers
+	const bool bOld = Disk.Exists(ProfileFile);
+	if (bOld)
 	{
+		ClearFile(PreviousFile);
+		if (!Disk.Rename(ProfileFile, PreviousFile))
+		{
+			return false;
+		}
+	}
+	if (!Disk.Rename(Temp, ProfileFile))
+	{
+		if (bOld)
+		{
+			Disk.Rename(PreviousFile, ProfileFile);
+		}
 		return false;
 	}
-	Profile.Set("saved_at", BSSaveFile::IsoTime(Disk.NowUnix()));
-	Raise(Profile, "save_count", 1);
-	const std::string Temp = std::string(ProfileFile) + ".tmp";
-	const std::string Bytes = BSSaveJson::Seal(Profile, true);
-	if (!Disk.Write(Temp, Bytes))
+	// Un secours qui ne tourne pas n'empêche pas la sauvegarde. Sans ancien fichier, rien ne tourne : un secours serait perdu.
+	for (int32 K = bOld ? Config.BackupCount : 0; K >= 1; --K)
 	{
-		Fail(TEXT("Impossible d'écrire la sauvegarde"));
-		return false;
-	}
-	FBSSaveValue Back;
-	if (!ReadSealed(Temp, Back))
-	{
-		Disk.Remove(Temp);
-		Fail(TEXT("Sauvegarde illisible après écriture"));
-		return false;
-	}
-	// Un secours qui ne tourne pas n'empêche pas la sauvegarde. Sans fichier principal, rien ne tourne : un secours serait perdu.
-	for (int32 K = Disk.Exists(ProfileFile) ? Config.BackupCount : 0; K >= 1; --K)
-	{
-		const std::string From = K == 1 ? std::string(ProfileFile) : Backup(K - 1);
+		const std::string From = K == 1 ? std::string(PreviousFile) : Backup(K - 1);
 		if (Disk.Exists(From))
 		{
 			ClearFile(Backup(K));
 			Disk.Rename(From, Backup(K));
 		}
 	}
-	if ((Disk.Exists(ProfileFile) && !Disk.Remove(ProfileFile)) || !Disk.Rename(Temp, ProfileFile))
+	return true;
+}
+
+bool FBSProfileStore::Save(const std::string& Reason)
+{
+	if (bReadOnly || !Profile.IsObject() || (bOwnsLock && !StillOwner()))
 	{
-		Fail(TEXT("Impossible de remplacer la sauvegarde"));
 		return false;
 	}
+	// Une seule plainte par panne : les reprises suivantes sont silencieuses jusqu'à la réussite
+	const bool bAgain = bUnsaved;
+	bUnsaved = true;
+	Profile.Set("saved_at", BSSaveFile::IsoTime(Disk.NowUnix()));
+	BSProfileStoreDetail::Raise(Profile, "save_count", 1);
+	const std::string Temp = std::string(BSProfileStoreDetail::ProfileFile) + ".tmp";
+	const TCHAR* Problem = nullptr;
+	FBSSaveValue Back;
+	if (!Disk.Write(Temp, BSSaveJson::Seal(Profile, true)))
+	{
+		Problem = TEXT("Impossible d'écrire la sauvegarde");
+	}
+	else if (!ReadSealed(Temp, Back))
+	{
+		Disk.Remove(Temp);
+		Problem = TEXT("Sauvegarde illisible après écriture");
+	}
+	else if (!Replace(Temp))
+	{
+		Problem = TEXT("Impossible de remplacer la sauvegarde");
+	}
+	if (Problem != nullptr)
+	{
+		if (!bAgain)
+		{
+			Fail(Problem);
+		}
+		return false;
+	}
+	bUnsaved = false;
+	DiskCount = Profile["save_count"].AsInt();
 	if (OnSaved)
 	{
 		OnSaved(Reason);
+	}
+	if (bAgain)
+	{
+		Notify(TEXT("Ta progression est de nouveau enregistrée."));
 	}
 	return true;
 }
@@ -656,8 +725,9 @@ void FBSProfileStore::RecordMatch(EBSMatchResult Result, const FBSMatchMeasures&
 	{
 		History.RemoveAt(History.Num() - 1);
 	}
-	// Marqueur effacé seulement quand la partie est comptée sur le disque
-	if (Save("match_" + BSMetaModel::ResultId(Result)))
+	// Même si l'écriture échoue, une partie finie ne doit pas revenir en abandon au prochain lancement
+	Save("match_" + BSMetaModel::ResultId(Result));
+	if (!bReadOnly)
 	{
 		ClearFile(MarkerFile);
 	}

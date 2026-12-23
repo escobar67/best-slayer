@@ -101,7 +101,7 @@ bool FBSMemoryDisk::Remove(const std::string& Name)
 bool FBSMemoryDisk::Rename(const std::string& From, const std::string& To)
 {
 	const auto It = Files.find(From);
-	if (It == Files.end() || Exists(To) || BSSaveDiskDetail::Listed(FailRename, To))
+	if (It == Files.end() || Exists(To) || BSSaveDiskDetail::Listed(FailRename, To) || BSSaveDiskDetail::Listed(FailRemove, From))
 	{
 		return false;
 	}

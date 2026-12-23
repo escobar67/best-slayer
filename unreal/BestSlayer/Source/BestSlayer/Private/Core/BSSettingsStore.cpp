@@ -215,7 +215,7 @@ bool FBSRebindSession::Press(const std::string& ShownKey, const FBSKeyLayout& La
 	}
 	if (!BSSettingsModel::IsBindable(Key))
 	{
-		Message = TEXT("Cette touche est réservée au jeu. Choisis-en une autre.");
+		Message = TEXT("Cette touche ne peut pas être choisie. Essaie-en une autre.");
 		return true;
 	}
 	Pending = Key;

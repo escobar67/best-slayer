@@ -17,6 +17,8 @@ public:
 	static bool ReadWhole(const FString& Path, std::string& Out);
 
 	const FString& GetFolder() const { return Folder; }
+	/** Réessaie 0,15 s un fichier tenu par un autre programme ; faux quand une attente se verrait (en plein combat). */
+	bool bPatient = true;
 
 	virtual bool Exists(const std::string& Name) const override;
 	virtual bool Read(const std::string& Name, std::string& Out) const override;
