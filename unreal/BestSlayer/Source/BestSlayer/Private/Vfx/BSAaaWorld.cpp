@@ -269,6 +269,7 @@ void ABSAaaWorld::BeginPlay()
 		{
 			Mid->SetTextureParameterValue(TEXT("Sheet"), Texture);
 			Mid->SetScalarParameterValue(TEXT("Gain"), Sheet.bAdd ? Flip.Config.Gain : Flip.Config.MixGlow);
+			Mid->SetVectorParameterValue(TEXT("UnderColor"), Flip.Config.Underglow);
 		}
 		FlipMaterials.Add(Mid);
 		FlipTiers.Add(0);

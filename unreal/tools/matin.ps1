@@ -157,7 +157,7 @@ Push-Proofs "tests $($Resume['tests'])"
 
 # --- 3. Matériaux (personnages, zones, orbe, effets de coup) ------------------------------------------------------------
 $ok = @()
-$Scripts = @("setup_play_materials.py", "setup_materials.py", "setup_vfx_materials.py")
+$Scripts = @("setup_play_materials.py", "setup_materials.py", "setup_vfx_materials.py", "setup_aaa_materials.py")
 $ScriptLimit = 150
 if ($Retour) {
     # Tout ce que le cloud a changé sans le PC : modèles d'abord, matériaux ensuite (un réimport les remet à zéro)

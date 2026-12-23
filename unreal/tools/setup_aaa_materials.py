@@ -1,0 +1,589 @@
+# -*- coding: utf-8 -*-
+"""Matériaux des effets AAA (ABSAaaWorld, UBSAaaHeroLook), lancé dans l'éditeur Unreal, sans fenêtre, après setup_materials.py :
+
+  UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/setup_aaa_materials.py" -AllowCommandletRendering
+
+1. Importe les 19 planches animées 8 × 8 du jeu Godot (assets/vfx/flipbooks/*.png : R chaleur, G ordre d'érosion,
+   A densité) sous /Game/BestSlayer/Vfx/Flipbooks/T_Flip_<nom>, en linéaire.
+2. Crée sous /Game/BestSlayer/Materials/Vfx/ (chemins lus par Private/Vfx/BSAaa*.cpp) :
+   - M_AaaFlipAdd, M_AaaFlipMix : planches additives et éclairées (fx_flipbook.gdshader).
+   - M_AaaBeam : une gaine du laser de la Mère-Crachat (gaine érodée, stries, anneaux qui filent, fumerolles).
+   - M_AaaAir : onde d'air, elle déforme l'image derrière elle ; un voile de poussière, aucun trait.
+   - M_AaaPunch : coup de poing à l'écran de l'ultime de Sévère (post-traitement).
+   - M_AaaHitRim : liseré d'un coup, d'un bouclier ou d'une élite (surcouche).
+   - M_AaaAura : aura de l'arme (surcouche).
+   - M_AaaHeroOutline : contour du héros et silhouette à travers ce qui le cache (post-traitement).
+   - M_AaaFade : copie de M_BS_Personnage qui s'efface en trame, pour l'ennemi passé devant le héros.
+Les formules (constantes HLSL en majuscules) sont compilées telles quelles par l'aperçu cloud (unreal/tools/aaa-preview) :
+jamais de sélection à plusieurs lettres (.xy, .rgb), seulement .x .y .z .w et les constructeurs.
+Rapport : unreal/BestSlayer/Saved/aaa_materials.json.
+"""
+import json
+import os
+
+import unreal
+
+ROOT = "/Game/BestSlayer/Materials/Vfx"
+SHEETS = "/Game/BestSlayer/Vfx/Flipbooks"
+CHARACTER = "/Game/BestSlayer/Materials/M_BS_Personnage"
+PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+SOURCES = os.path.normpath(os.path.join(PROJECT, "..", "..", "assets", "vfx", "flipbooks"))
+REPORT = os.path.join(PROJECT, "Saved", "aaa_materials.json")
+
+mel = unreal.MaterialEditingLibrary
+eal = unreal.EditorAssetLibrary
+tools = unreal.AssetToolsHelpers.get_asset_tools()
+report = {"materials": [], "textures": [], "errors": []}
+
+F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
+F2 = unreal.CustomMaterialOutputType.CMOT_FLOAT2
+F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+F4 = unreal.CustomMaterialOutputType.CMOT_FLOAT4
+MP = unreal.MaterialProperty
+
+# --- Formules -------------------------------------------------------------------------------------------------------
+
+# Un nœud Custom ne peut pas déclarer de fonction, seulement une struct
+NOISE = r"""
+struct FAaaNoise
+{
+    float Hash(float2 p) { return frac(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); }
+    float Value(float2 p)
+    {
+        float2 i = floor(p);
+        float2 f = p - i;
+        float2 u = f * f * (3.0 - 2.0 * f);
+        return lerp(lerp(Hash(i), Hash(i + float2(1, 0)), u.x), lerp(Hash(i + float2(0, 1)), Hash(i + float2(1, 1)), u.x), u.y);
+    }
+    float Hash3(float3 p)
+    {
+        p = frac(p * 0.3183099 + 0.1);
+        p = p * 17.0;
+        return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
+    }
+    float Value3(float3 p)
+    {
+        float3 i = floor(p);
+        float3 f = p - i;
+        float3 u = f * f * (3.0 - 2.0 * f);
+        float low = lerp(lerp(Hash3(i), Hash3(i + float3(1, 0, 0)), u.x), lerp(Hash3(i + float3(0, 1, 0)), Hash3(i + float3(1, 1, 0)), u.x), u.y);
+        float high = lerp(lerp(Hash3(i + float3(0, 0, 1)), Hash3(i + float3(1, 0, 1)), u.x), lerp(Hash3(i + float3(0, 1, 1)), Hash3(i + float3(1, 1, 1)), u.x), u.y);
+        return lerp(low, high, u.z);
+    }
+};
+FAaaNoise N;
+"""
+
+# Place d'une image de la planche 8 × 8 ; le bord garde un demi-texel pour ne pas lire la voisine
+FLIP_CELL = r"""
+float f = clamp(floor(Frame + Next), 0.0, 63.0);
+float2 inner = clamp(UV, float2(0.008, 0.008), float2(0.992, 0.992));
+return float2((f - 8.0 * floor(f / 8.0) + inner.x) / 8.0, (floor(f / 8.0) + inner.y) / 8.0);
+"""
+
+# RGB = énergie, A = opacité (fx_flipbook.gdshader)
+FLIP_LOOK = r"""
+float k = frac(Frame);
+float heat = lerp(S0.x, S1.x, k);
+float order = lerp(S0.y, S1.y, k);
+float mass = lerp(A0, A1, k);
+float dens = mass * smoothstep(Fade.x, Fade.x + 0.18, order * 0.6 + mass * 0.4 + 0.001);
+float3 col = lerp(Tint * Look.x, Tint, smoothstep(0.0, 0.6, heat));
+col = lerp(col, float3(1.0, 1.0, 1.0), smoothstep(0.65, 1.0, heat) * Look.y);
+"""
+FLIP_ADD = FLIP_LOOK + r"""
+return col * (Fade.y * Gain * dens * Alpha * Soft);
+"""
+FLIP_MIX_COLOR = FLIP_LOOK + r"""
+return col;
+"""
+FLIP_MIX_GLOW = FLIP_LOOK + r"""
+// Fumée : un fond propre, et la lueur du feu par-dessous (UnderColor)
+return col * (Gain * Fade.y) + UnderColor * (Glow * lerp(0.35, 1.0, smoothstep(0.2, 1.0, UV.y)) * heat);
+"""
+FLIP_MIX_ALPHA = FLIP_LOOK + r"""
+return saturate(dens * Alpha * Soft);
+"""
+
+# Laser : U autour du tube, V = part de la longueur ; Length en mètres
+BEAM_SWELL = NOISE + r"""
+float along = UV.y * Length;
+float a = UV.x * 6.2831853;
+float pinch = lerp(0.35, 1.0, smoothstep(0.0, 1.6, along));
+float n = N.Value(float2(along * 0.45 - 6.0 * T + cos(a) * 1.3, sin(a) * 1.3)) - 0.5;
+return Out * (Radius * (pinch * (1.0 + Wobble * n * 2.0) - 1.0));
+"""
+BEAM_LOOK = NOISE + r"""
+float along = UV.y * Length;
+float u = abs(UV.x * 2.0 - 1.0); // replié : aucune couture le long du tube
+float body = pow(max(Facing, 0.0001), EdgePower);
+// Stries fines qui filent le long du faisceau
+float s = 0.6 * N.Value(float2(u * 5.0, along * 0.35 - 10.5 * T)) + 0.4 * N.Value(float2(u * 12.0, along * 0.945 - 16.8 * T));
+float k = lerp(1.0, 0.25 + 1.6 * smoothstep(0.35, 0.85, s), Streaks);
+// Renflements d'énergie, un tous les six mètres, qui courent vers l'impact
+float ring = 1.0 + Rings * 2.0 * pow(0.5 + 0.5 * cos((along - 40.0 * T) / 6.0 * 6.2831853), 24.0);
+float wisp = 1.0;
+if (Erosion > 0.0)
+{
+    float wq = (along - T * Speed) / max(Stretch, 0.1);
+    float wn = 0.65 * N.Value(float2(u * 4.0 + N.Value(float2(wq * 0.5, u * 2.0)) * 1.5, wq)) + 0.35 * N.Value(float2(u * 9.0, wq * 2.3 + 5.0));
+    wisp = smoothstep(Erosion, Erosion + 0.18, wn) * 1.8;
+}
+float caps = smoothstep(0.0, 0.25, along) * smoothstep(0.0, 1.0, Length - along);
+// Tiré droit vers la caméra, il s'efface au lieu de blanchir l'écran
+return Tint * (Intensity * Gain * body * k * ring * wisp * caps * smoothstep(2.5, 9.0, Near * 0.01));
+"""
+
+PUNCH_UV = r"""
+float2 d = Screen - 0.5;
+float2 even = float2(d.x * Aspect, d.y);
+float r = length(even);
+float2 dir = r > 0.0001 ? d / r : float2(0.0, 0.0);
+float w = (r - WaveRadius) / 0.12;
+float2 off = d * (Barrel * r) + dir * (exp(-w * w) * WaveStrength);
+float ab = Aberration * (0.4 + r) * Channel;
+return clamp(Screen + off + dir * ab, float2(0.001, 0.001), float2(0.999, 0.999));
+"""
+PUNCH_MIX = r"""
+float2 d = Screen - 0.5;
+float r = length(float2(d.x * Aspect, d.y));
+return float3(Red, Green, Blue) * (1.0 - Vignette * smoothstep(0.35, 1.0, r));
+"""
+
+RIM_LOOK = r"""
+return Color * (pow(saturate(1.0 - Facing), max(Sharpness, 0.1)) * Strength + Core);
+"""
+
+# Aura : P et BladeFrom en cm relatifs à la caméra ; BladeRadius 0 = toute l'arme
+AURA_LOOK = NOISE + r"""
+float3 rel = P - From;
+float3 axis = Axis / max(length(Axis), 0.0001);
+float along = dot(rel, axis);
+float3 side = rel - axis * along;
+float mask = 1.0;
+if (BladeRadius > 0.5)
+{
+    // Le héros est un seul maillage : l'aura ne prend que le cylindre de la lame
+    mask = (1.0 - smoothstep(BladeRadius * 0.6, BladeRadius, length(side))) * smoothstep(MaskFrom, MaskTo, along)
+        * (1.0 - smoothstep(BladeLength, BladeLength + 12.0, along));
+}
+float3 p = rel * (Density * 0.01) - axis * (T * Speed);
+float n = N.Value3(p) * 0.65 + N.Value3(p * 2.3 + 7.0) * 0.35;
+float wisps = smoothstep(0.38, 0.82, n);
+float rim = pow(saturate(1.0 - Facing), 2.0);
+float g = (along - Sweep) / max(GlintWidth, 0.5);
+float band = BladeRadius > 0.5 ? Glint * exp(-g * g) * mask : 0.0;
+float a = (0.04 + 0.96 * rim) * (0.1 + wisps) * Intensity * mask + band * (0.35 + 0.65 * rim);
+return lerp(Color, Core, saturate(wisps * rim * 1.4 + band)) * (Energy * a);
+"""
+
+# Contour et rayons X : étiquettes et profondeurs des voisins, à 1,5 px et 4 px
+LENS_LOOK = r"""
+float at = step(abs(C0 - Stencil), 0.5);
+float ring = max(max(step(abs(A0 - Stencil), 0.5), step(abs(A1 - Stencil), 0.5)), max(step(abs(A2 - Stencil), 0.5), step(abs(A3 - Stencil), 0.5)));
+float gap = 4.0 - step(abs(B0 - Stencil), 0.5) - step(abs(B1 - Stencil), 0.5) - step(abs(B2 - Stencil), 0.5) - step(abs(B3 - Stencil), 0.5);
+float hidden = at * step(Scene + Bias, Own);
+float outline = (1.0 - at) * ring * OutlineAlpha;
+// Corps caché : un voile très léger, et un bord qui monte vers la silhouette
+float veil = hidden * (FillAlpha + RimAlpha * pow(saturate(gap * 0.25), 1.0 / max(RimPower * 0.5, 0.5)));
+float a = saturate(max(outline, veil));
+return lerp(Image, Color * Energy, a);
+"""
+
+# Trame ordonnée 4 × 4, tournée à chaque image : l'anticrénelage temporel la fond en transparence
+FADE_MASK = r"""
+#if SHADOW_DEPTH_SHADER
+return 1.0;
+#else
+float2 q = floor(Parameters.SvPosition.xy) + float2(View.StateFrameIndexMod8 * 5, View.StateFrameIndexMod8 * 3);
+q = fmod(q, 4.0);
+float2 lo = fmod(q, 2.0);
+float2 hi = floor(q * 0.5);
+float b = 4.0 * (2.0 * abs(lo.x - lo.y) + lo.y) + (2.0 * abs(hi.x - hi.y) + hi.y);
+return saturate(1.0 - Veil) > (b + 0.5) / 16.0 ? 1.0 : 0.0;
+#endif
+"""
+
+
+# --- Outils ---------------------------------------------------------------------------------------------------------
+
+def fresh_material(name):
+    path = "{}/{}".format(ROOT, name)
+    if eal.does_asset_exist(path):
+        eal.delete_asset(path)
+    return tools.create_asset(name, ROOT, unreal.Material, unreal.MaterialFactoryNew())
+
+
+def expr(mat, cls, x, y):
+    return mel.create_material_expression(mat, cls, x, y)
+
+
+def scalar(mat, name, value, x, y):
+    e = expr(mat, unreal.MaterialExpressionScalarParameter, x, y)
+    e.set_editor_property("parameter_name", name)
+    e.set_editor_property("default_value", value)
+    return e
+
+
+def vector(mat, name, color, x, y):
+    e = expr(mat, unreal.MaterialExpressionVectorParameter, x, y)
+    e.set_editor_property("parameter_name", name)
+    e.set_editor_property("default_value", unreal.LinearColor(*color))
+    return e
+
+
+def scalars(mat, values, x=-1200, y=600):
+    """Paramètres sous forme d'entrées de nœud, du même nom."""
+    return [(name, scalar(mat, name, value, x, y + 90 * i), "") for i, (name, value) in enumerate(values)]
+
+
+def coords(mat, index, x, y):
+    e = expr(mat, unreal.MaterialExpressionTextureCoordinate, x, y)
+    e.set_editor_property("coordinate_index", index)
+    return e
+
+
+def part(mat, source, channel, x, y):
+    """Une composante (« r » ou « g ») d'un vecteur."""
+    e = expr(mat, unreal.MaterialExpressionComponentMask, x, y)
+    for c in "rgba":
+        e.set_editor_property(c, c == channel)
+    join(source, "", e, "")
+    return e
+
+
+def join(source, output, target, pin):
+    if not mel.connect_material_expressions(source, output, target, pin):
+        report["errors"].append("{} > {} : liaison refusée".format(target.get_name(), pin or "entrée"))
+
+
+def custom(mat, desc, code, inputs, output_type, x, y):
+    """Nœud HLSL : inputs = [(nom, expression, sortie)]."""
+    e = expr(mat, unreal.MaterialExpressionCustom, x, y)
+    e.set_editor_property("description", desc)
+    e.set_editor_property("code", code)
+    e.set_editor_property("output_type", output_type)
+    pins = []
+    for name, _, _ in inputs:
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", name)
+        pins.append(ci)
+    e.set_editor_property("inputs", pins)
+    for name, src, out in inputs:
+        if not mel.connect_material_expressions(src, out, e, name):
+            report["errors"].append("{} : entrée {} non branchée".format(desc, name))
+    return e
+
+
+def link(expression, output, prop, what):
+    if not mel.connect_material_property(expression, output, prop):
+        report["errors"].append("{} : sortie non branchée".format(what))
+
+
+def optional(target, prop, value):
+    """Réglage de confort : son absence dans une version du moteur ne doit pas coûter le matériau."""
+    try:
+        target.set_editor_property(prop, value())
+    except Exception as exc:  # noqa: BLE001
+        report["errors"].append("{} > {} (facultatif) : {}".format(target.get_name(), prop, exc))
+
+
+def soft_edge(mat, distance, x, y):
+    e = expr(mat, unreal.MaterialExpressionDepthFade, x, y)
+    e.set_editor_property("fade_distance_default", distance)
+    return e
+
+
+def facing(mat, x, y):
+    """|normale · regard|, 1 de face."""
+    n = expr(mat, unreal.MaterialExpressionVertexNormalWS, x, y)
+    v = expr(mat, unreal.MaterialExpressionCameraVectorWS, x, y + 120)
+    return custom(mat, "Face à la caméra", "return abs(dot(normalize(Nrm), Cam));", [("Nrm", n, ""), ("Cam", v, "")], F1, x + 250, y)
+
+
+def camera_relative(mat, name, x, y):
+    """Point du monde (paramètre, cm) ramené près de la caméra : un nœud Custom ne reçoit pas les grandes coordonnées."""
+    e = expr(mat, unreal.MaterialExpressionTransformPosition, x + 200, y)
+    e.set_editor_property("transform_source_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+    e.set_editor_property("transform_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_TRANSLATED_WORLD)
+    join(vector(mat, name, (0, 0, 0, 0), x, y), "", e, "")
+    return e
+
+
+def pixel_position(mat, x, y):
+    e = expr(mat, unreal.MaterialExpressionWorldPosition, x, y)
+    e.set_editor_property("world_position_shader_offset", unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
+    return e
+
+
+def on_characters(mat):
+    """Usage enregistré avec l'asset : en jeu, le moteur ne l'ajoute pas et montrerait le matériau par défaut."""
+    mel.set_material_usage(mat, unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH)
+
+
+def finish(mat):
+    mel.recompile_material(mat)
+    eal.save_loaded_asset(mat, only_if_is_dirty=False)
+    report["materials"].append(mat.get_path_name())
+
+
+# --- Planches -------------------------------------------------------------------------------------------------------
+
+def import_sheets():
+    for source in sorted(os.listdir(SOURCES)):
+        if not source.endswith(".png"):
+            continue
+        name = "T_Flip_" + os.path.splitext(source)[0]
+        task = unreal.AssetImportTask()
+        for prop, value in (("filename", os.path.join(SOURCES, source)), ("destination_path", SHEETS), ("destination_name", name),
+                            ("automated", True), ("replace_existing", True), ("save", True)):
+            task.set_editor_property(prop, value)
+        tools.import_asset_tasks([task])
+        texture = unreal.load_asset("{}/{}".format(SHEETS, name))
+        if not isinstance(texture, unreal.Texture2D):
+            report["errors"].append("planche {} non importée".format(name))
+            continue
+        # Des données, pas une couleur ; sans mipmaps, une image ne lit jamais sa voisine
+        texture.set_editor_property("srgb", False)
+        texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_BC7)
+        texture.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+        texture.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_EFFECTS)
+        eal.save_loaded_asset(texture, only_if_is_dirty=False)
+        report["textures"].append(texture.get_path_name())
+
+
+def sheet_inputs(mat, extra):
+    """Deux lectures de la planche (image courante et suivante) et les données des sommets."""
+    uv = coords(mat, 0, -1900, -300)
+    data = coords(mat, 1, -1900, -150)
+    frame = part(mat, data, "r", -1700, -150)
+    default = unreal.load_asset(SHEETS + "/T_Flip_fire_burst")
+    reads = []
+    for i in (0, 1):
+        step = expr(mat, unreal.MaterialExpressionConstant, -1700, 0 + 80 * i)
+        step.set_editor_property("r", float(i))
+        cell = custom(mat, "Planche : image {}".format(i), FLIP_CELL, [("UV", uv, ""), ("Frame", frame, ""), ("Next", step, "")], F2, -1450, -300 + 200 * i)
+        tex = expr(mat, unreal.MaterialExpressionTextureSampleParameter2D, -1150, -300 + 250 * i)
+        tex.set_editor_property("parameter_name", "Sheet")
+        if default:
+            tex.set_editor_property("texture", default)
+        tex.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+        join(cell, "", tex, "UVs")
+        reads += [("S{}".format(i), tex, "RGB"), ("A{}".format(i), tex, "A")]
+    vc = expr(mat, unreal.MaterialExpressionVertexColor, -1150, 250)
+    inputs = reads + [("UV", uv, ""), ("Frame", frame, ""), ("Look", coords(mat, 2, -1150, 400), ""), ("Fade", coords(mat, 3, -1150, 500), ""),
+                      ("Tint", vc, ""), ("Alpha", vc, "A")]
+    return inputs + extra, part(mat, data, "g", -1700, 250)
+
+
+def flip_add():
+    mat = fresh_material("M_AaaFlipAdd")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    ins, _ = sheet_inputs(mat, scalars(mat, [("Gain", 1.5)]) + [("Soft", soft_edge(mat, 25.0, -1150, 800), "")])
+    em = custom(mat, "Planche additive : lumière", FLIP_ADD, ins, F3, -600, 0)
+    link(em, "", MP.MP_EMISSIVE_COLOR, "M_AaaFlipAdd")
+    finish(mat)
+
+
+def flip_mix():
+    mat = fresh_material("M_AaaFlipMix")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("two_sided", True)
+    # Éclairage en volume : une fumée n'a pas de normale, elle prend la lumière de la scène
+    optional(mat, "translucency_lighting_mode", lambda: unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
+    under = vector(mat, "UnderColor", (1.0, 0.27, 0.05, 1.0), -1150, 900)
+    ins, glow = sheet_inputs(mat, scalars(mat, [("Gain", 0.12)]) + [("Soft", soft_edge(mat, 60.0, -1150, 800), "")])
+    color = custom(mat, "Planche éclairée : couleur", FLIP_MIX_COLOR, ins, F3, -600, -200)
+    em = custom(mat, "Planche éclairée : lueur", FLIP_MIX_GLOW, ins + [("Glow", glow, ""), ("UnderColor", under, "")], F3, -600, 0)
+    op = custom(mat, "Planche éclairée : opacité", FLIP_MIX_ALPHA, ins, F1, -600, 200)
+    rough = expr(mat, unreal.MaterialExpressionConstant, -600, 400)
+    rough.set_editor_property("r", 1.0)
+    link(color, "", MP.MP_BASE_COLOR, "M_AaaFlipMix > couleur")
+    link(em, "", MP.MP_EMISSIVE_COLOR, "M_AaaFlipMix > lueur")
+    link(op, "", MP.MP_OPACITY, "M_AaaFlipMix > opacité")
+    link(rough, "", MP.MP_ROUGHNESS, "M_AaaFlipMix > rugosité")
+    finish(mat)
+
+
+# --- Laser, air, écran ----------------------------------------------------------------------------------------------
+
+def beam():
+    mat = fresh_material("M_AaaBeam")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    uv = coords(mat, 0, -1200, -300)
+    time = expr(mat, unreal.MaterialExpressionTime, -1200, -200)
+    length = scalar(mat, "Length", 10.0, -1200, -100)
+    out = expr(mat, unreal.MaterialExpressionVertexNormalWS, -1200, 0)
+    swell = custom(mat, "Laser : gonflement", BEAM_SWELL, [("UV", uv, ""), ("T", time, ""), ("Length", length, ""), ("Out", out, "")]
+                   + scalars(mat, [("Radius", 40.0), ("Wobble", 0.1)], -1200, 100), F3, -600, 300)
+    tint = vector(mat, "Tint", (0.35, 1.0, 0.1, 1.0), -1200, 350)
+    near = expr(mat, unreal.MaterialExpressionPixelDepth, -1200, 500)
+    look = custom(mat, "Laser : lumière", BEAM_LOOK, [("UV", uv, ""), ("T", time, ""), ("Length", length, ""), ("Tint", tint, ""),
+                                                      ("Facing", facing(mat, -1200, 1600), ""), ("Near", near, "")]
+                  + scalars(mat, [("EdgePower", 2.0), ("Streaks", 0.5), ("Rings", 0.5), ("Erosion", 0.0), ("Stretch", 3.0), ("Speed", 20.0),
+                                  ("Intensity", 1.0), ("Gain", 1.0)]), F3, -600, 0)
+    link(look, "", MP.MP_EMISSIVE_COLOR, "M_AaaBeam > lumière")
+    link(swell, "", MP.MP_WORLD_POSITION_OFFSET, "M_AaaBeam > gonflement")
+    finish(mat)
+
+
+def air():
+    mat = fresh_material("M_AaaAir")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    optional(mat, "refraction_method", lambda: unreal.RefractionMode.RM_2D_OFFSET)
+    vc = expr(mat, unreal.MaterialExpressionVertexColor, -900, 0)
+    soft = soft_edge(mat, 30.0, -900, 200)
+    op = custom(mat, "Onde d'air : voile", "return saturate(Alpha * Soft);", [("Alpha", vc, "A"), ("Soft", soft, "")], F1, -500, 100)
+    em = custom(mat, "Onde d'air : poussière", "return Tint * 0.6;", [("Tint", vc, "")], F3, -500, 0)
+    push = custom(mat, "Onde d'air : décalage", "return Push * Soft;", [("Push", coords(mat, 1, -900, 350), ""), ("Soft", soft, "")], F2, -500, 300)
+    link(em, "", MP.MP_EMISSIVE_COLOR, "M_AaaAir > poussière")
+    link(op, "", MP.MP_OPACITY, "M_AaaAir > voile")
+    link(push, "", MP.MP_REFRACTION, "M_AaaAir > décalage")
+    finish(mat)
+
+
+def screen_material(name):
+    """Post-traitement avant l'anticrénelage temporel : contours et profondeurs tremblent alors avec l'image."""
+    mat = fresh_material(name)
+    mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_POST_PROCESS)
+    optional(mat, "blendable_location", lambda: unreal.BlendableLocation.BL_SCENE_COLOR_AFTER_DOF)
+    screen = expr(mat, unreal.MaterialExpressionScreenPosition, -2000, 0)
+    return mat, screen
+
+
+def scene_texture(mat, kind, uv, x, y):
+    e = expr(mat, unreal.MaterialExpressionSceneTexture, x, y)
+    e.set_editor_property("scene_texture_id", kind)
+    if uv:
+        join(uv, "", e, "")
+    return e
+
+
+def aspect_of(mat, image, x, y):
+    return custom(mat, "Format de l'écran", "return Size.x / max(Size.y, 1.0);", [("Size", image, "Size")], F1, x, y)
+
+
+def punch():
+    mat, screen = screen_material("M_AaaPunch")
+    source = unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0
+    aspect = aspect_of(mat, scene_texture(mat, source, None, -2000, 300), -1700, 300)
+    dials = scalars(mat, [("Barrel", 0.0), ("WaveRadius", 0.0), ("WaveStrength", 0.0), ("Aberration", 0.0)], -2000, 600)
+    planes = []
+    for i, (plane, channel, side) in enumerate((("Red", "r", 1.0), ("Green", "g", 0.0), ("Blue", "b", -1.0))):
+        shift = expr(mat, unreal.MaterialExpressionConstant, -1700, 500 + 80 * i)
+        shift.set_editor_property("r", side)
+        uv = custom(mat, "Écran : déformation " + plane, PUNCH_UV, [("Screen", screen, ""), ("Aspect", aspect, ""), ("Channel", shift, "")] + dials,
+                    F2, -1400, 200 * i)
+        planes.append((plane, part(mat, scene_texture(mat, source, uv, -1100, 200 * i), channel, -800, 200 * i), ""))
+    em = custom(mat, "Écran : image", PUNCH_MIX, [("Screen", screen, ""), ("Aspect", aspect, "")] + planes
+                + scalars(mat, [("Vignette", 0.0)], -1100, 800), F3, -500, 0)
+    link(em, "", MP.MP_EMISSIVE_COLOR, "M_AaaPunch")
+    finish(mat)
+
+
+def hero_outline():
+    mat, screen = screen_material("M_AaaHeroOutline")
+    ids = unreal.SceneTextureId
+    image = scene_texture(mat, ids.PPI_POST_PROCESS_INPUT0, None, -1600, -300)
+    inputs = [("Image", part3(mat, image, -1300, -300), ""),
+              ("Scene", part(mat, scene_texture(mat, ids.PPI_SCENE_DEPTH, None, -1600, -100), "r", -1300, -100), ""),
+              ("Own", part(mat, scene_texture(mat, ids.PPI_CUSTOM_DEPTH, None, -1600, 100), "r", -1300, 100), ""),
+              ("C0", part(mat, scene_texture(mat, ids.PPI_CUSTOM_STENCIL, None, -1600, 300), "r", -1300, 300), "")]
+    for ring, pixels in (("A", 1.5), ("B", 4.0)):
+        for i, (dx, dy) in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
+            y = 500 + 200 * (i + (4 if ring == "B" else 0))
+            # Taille en pixels d'une image de 1080 lignes : même épaisseur à toute définition
+            uv = custom(mat, "Contour : voisin", "return Screen + float2({}, {}) * (Size.y / 1080.0) / max(Size.x, 1.0) * float2(1.0, Size.x / max(Size.y, 1.0));"
+                        .format(dx * pixels, dy * pixels), [("Screen", screen, ""), ("Size", image, "Size")], F2, -1900, y)
+            inputs.append((ring + str(i), part(mat, scene_texture(mat, ids.PPI_CUSTOM_STENCIL, uv, -1600, y), "r", -1300, y), ""))
+    em = custom(mat, "Contour et silhouette cachée", LENS_LOOK, inputs + [("Color", vector(mat, "Color", (0.05, 0.9, 0.7, 1.0), -1000, 900), "")]
+                + scalars(mat, [("Stencil", 201.0), ("OutlineAlpha", 0.35), ("FillAlpha", 0.04), ("RimAlpha", 0.45), ("RimPower", 3.0), ("Bias", 12.0),
+                                ("Energy", 1.0)], -1000, 1050), F3, -500, 0)
+    link(em, "", MP.MP_EMISSIVE_COLOR, "M_AaaHeroOutline")
+    finish(mat)
+
+
+def part3(mat, source, x, y):
+    e = expr(mat, unreal.MaterialExpressionComponentMask, x, y)
+    for c in "rgba":
+        e.set_editor_property(c, c != "a")
+    join(source, "", e, "")
+    return e
+
+
+# --- Surcouches des corps -------------------------------------------------------------------------------------------
+
+def overlay(name):
+    mat = fresh_material(name)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    on_characters(mat)
+    return mat
+
+
+def grow(mat, code, inputs, what):
+    out = expr(mat, unreal.MaterialExpressionVertexNormalWS, -900, 1500)
+    link(custom(mat, what, code, [("Out", out, "")] + inputs, F3, -500, 1500), "", MP.MP_WORLD_POSITION_OFFSET, what)
+
+
+def hit_rim():
+    mat = overlay("M_AaaHitRim")
+    em = custom(mat, "Liseré : lumière", RIM_LOOK, [("Color", vector(mat, "Color", (1, 1, 1, 1), -1200, 0), ""), ("Facing", facing(mat, -1200, 200), "")]
+                + scalars(mat, [("Strength", 0.0), ("Core", 0.0), ("Sharpness", 2.0)]), F3, -500, 0)
+    link(em, "", MP.MP_EMISSIVE_COLOR, "M_AaaHitRim")
+    grow(mat, "return Out * 0.4;", [], "Liseré : décollement")
+    finish(mat)
+
+
+def aura():
+    mat = overlay("M_AaaAura")
+    time = expr(mat, unreal.MaterialExpressionTime, -1200, -100)
+    width = scalar(mat, "Width", 1.0, -1200, 1700)
+    em = custom(mat, "Aura : lumière", AURA_LOOK, [
+        ("P", pixel_position(mat, -1200, -250), ""), ("From", camera_relative(mat, "BladeFrom", -1400, 0), ""),
+        ("Axis", vector(mat, "BladeAxis", (0, 0, 1, 0), -1200, 150), ""), ("Color", vector(mat, "Color", (0.05, 0.9, 0.7, 1), -1200, 300), ""),
+        ("Core", vector(mat, "Core", (0.8, 1, 0.95, 1), -1200, 450), ""), ("T", time, ""), ("Facing", facing(mat, -1700, 600), "")]
+        + scalars(mat, [("Speed", 0.6), ("Density", 6.0), ("Energy", 1.0), ("Glint", 0.0), ("GlintWidth", 8.0), ("Intensity", 0.0), ("BladeRadius", 0.0),
+                        ("BladeLength", 100.0), ("MaskFrom", 0.0), ("MaskTo", 1.0), ("Sweep", 0.0)], -1200, 650), F3, -500, 0)
+    link(em, "", MP.MP_EMISSIVE_COLOR, "M_AaaAura")
+    grow(mat, "return Out * Width;", [("Width", width, "")], "Aura : décollement")
+    finish(mat)
+
+
+def fade():
+    """Copie du maître des personnages : mêmes paramètres, plus Veil (0 opaque, 1 invisible)."""
+    path = ROOT + "/M_AaaFade"
+    if not eal.does_asset_exist(CHARACTER):
+        raise RuntimeError("M_BS_Personnage absent : lancer setup_materials.py d'abord")
+    if eal.does_asset_exist(path):
+        eal.delete_asset(path)
+    mat = eal.duplicate_asset(CHARACTER, path)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    mat.set_editor_property("opacity_mask_clip_value", 0.5)
+    mask = custom(mat, "Voile en trame", FADE_MASK, scalars(mat, [("Veil", 0.0)], 0, 2000), F1, 300, 2000)
+    link(mask, "", MP.MP_OPACITY_MASK, "M_AaaFade")
+    on_characters(mat)
+    finish(mat)
+
+
+def main():
+    for folder in (ROOT, SHEETS):
+        if not eal.does_directory_exist(folder):
+            eal.make_directory(folder)
+    for step in (import_sheets, flip_add, flip_mix, beam, air, punch, hit_rim, aura, hero_outline, fade):
+        try:
+            step()
+        except Exception as exc:  # noqa: BLE001 — le rapport garde l'erreur, les autres se font quand même
+            report["errors"].append("{} : {!r}".format(step.__name__, exc))
+    os.makedirs(os.path.dirname(REPORT), exist_ok=True)
+    with open(REPORT, "w", encoding="utf-8") as f:
+        json.dump(report, f, ensure_ascii=False, indent=2)
+    unreal.log("Best Slayer : matériaux des effets AAA -> " + REPORT)
+
+
+main()
