@@ -36,6 +36,10 @@ TArray<FBSMarkerBlock> BSMatchBlocks::Of(EModel Model)
 	case EModel::Chest:
 		Add(FVector(0, 0, 45), FVector(40, 56, 45));
 		break;
+	case EModel::Convoy:
+		// plateau et roues de l'épave (prp_convoi_epave.glb, sommets au-dessus de 0,6 m) ; débris bas et timon restent libres
+		Add(FVector(4, 0, 65), FVector(150, 100, 65));
+		break;
 	default:
 		break;
 	}
