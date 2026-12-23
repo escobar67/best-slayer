@@ -307,9 +307,10 @@ bool FBSVfxConfig::Load(const FBSVfxSources& Src, TArray<FString>& OutErrors, co
 	TankSlam.Take(Src.Vfx, TEXT("tank_slam"), TEXT("vfx.json > tank_slam"));
 	RamStart.Take(Src.Vfx, TEXT("ram_start"), TEXT("vfx.json > ram_start"));
 	WallCrash.Take(Src.Vfx, TEXT("wall_crash"), TEXT("vfx.json > wall_crash"));
+	SevereCharge.Take(Src.Vfx, TEXT("severe_charge"), TEXT("vfx.json > severe_charge"));
 	Items.Take(Src.Vfx, TEXT("items"), TEXT("vfx.json > items"));
 	DemainHeld.Take(Src.Vfx, TEXT("demain_9"), TEXT("vfx.json > demain_9"));
-	for (const FBSVfxSheet* S : {&Fantassin, &Severe, &Demain9, &Breche, &Petard, &OrbSheet, &TankSlam, &RamStart, &WallCrash, &Items, &DemainHeld})
+	for (const FBSVfxSheet* S : {&Fantassin, &Severe, &Demain9, &Breche, &Petard, &OrbSheet, &TankSlam, &RamStart, &WallCrash, &Items, &DemainHeld, &SevereCharge})
 	{
 		if (S->Json.Entries.Num() == 0)
 		{

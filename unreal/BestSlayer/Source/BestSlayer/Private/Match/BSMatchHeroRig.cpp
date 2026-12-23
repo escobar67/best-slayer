@@ -3,6 +3,7 @@
 #include "Audio/BSAudioRules.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
+#include "Bosses/BSBossAdaptive.h"
 #include "Bosses/BSBossBase.h"
 #include "Camera/CameraComponent.h"
 #include "Combat/BSHeroCombatComponent.h"
@@ -105,6 +106,7 @@ void UBSMatchHeroRig::BeginPlay()
 	if (UBSHeroCombatComponent* K = Fantassin.Get()) 
 	{
 		K->OnHitLanded.AddUObject(this, &UBSMatchHeroRig::HandleFantassinHit);
+		K->OnCombatEvent.AddUObject(this, &UBSMatchHeroRig::HandleFantassinEvent);
 		K->OnHeroHurtBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleHurt);
 	}
 
@@ -140,7 +142,7 @@ void UBSMatchHeroRig::BeginPlay()
 void UBSMatchHeroRig::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (UBSBrecheComponent* K = Breche.Get()) { K->OnHitLanded.RemoveAll(this); K->OnBrecheEvent.RemoveAll(this); }
-	if (UBSHeroCombatComponent* K = Fantassin.Get()) { K->OnHitLanded.RemoveAll(this); }
+	if (UBSHeroCombatComponent* K = Fantassin.Get()) { K->OnHitLanded.RemoveAll(this); K->OnCombatEvent.RemoveAll(this); }
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -204,6 +206,7 @@ void UBSMatchHeroRig::PressUltimate()
 void UBSMatchHeroRig::SetMove(const FVector& WorldDir)
 {
 	const FVector Dir = bInputLocked ? FVector::ZeroVector : WorldDir;
+	HeldMove = Dir;
 	WithKit([&Dir](auto& K) { K.SetMoveInput(Dir); });
 }
 
@@ -211,8 +214,14 @@ void UBSMatchHeroRig::SetAim(float YawDeg, float PitchDeg)
 {
 	if (!bInputLocked)
 	{
+		LookYaw = YawDeg;
 		WithKit([YawDeg, PitchDeg](auto& K) { K.SetAimYaw(YawDeg); K.SetAimPitch(PitchDeg); });
 	}
+}
+
+void UBSMatchHeroRig::AbandonCharge()
+{
+	if (UBSSevereKitComponent* S = Severe.Get()) { S->AbandonCharge(); }
 }
 
 void UBSMatchHeroRig::SetInputLocked(bool bLocked)
@@ -221,6 +230,7 @@ void UBSMatchHeroRig::SetInputLocked(bool bLocked)
 	if (bLocked)
 	{
 		SetMove(FVector::ZeroVector);
+		AbandonCharge();
 		SetAttackHeld(false);
 	}
 }
@@ -361,6 +371,8 @@ void UBSMatchHeroRig::PlayImpact(const FBSMatchHit& Hit)
 	}
 	const FVector At = Target->GetActorLocation();
 	if (Hit.bCrit) { PlaySound(TEXT("hero.crit"), At); }
+	// Couche élémentaire (`audio_service.gd > _on_damage_taken`) : feu, faille… ; rien pour le physique
+	Audio->PlayEvent(FBSAudioRules::DamageTypeEvent(Audio->GetConfig(), Hit.DamageType.ToString()), At);
 	if (const ABSBossBase* Struck = Cast<ABSBossBase>(Target))
 	{
 		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Boss, Struck->BossId.ToString(), false, true, Hit.Damage, ImpactLayers);
@@ -487,17 +499,33 @@ void UBSMatchHeroRig::PlaySound(FName Event, const FVector& At) const
 	}
 }
 
+void UBSMatchHeroRig::NoteDodge()
+{
+	OnDodge.Broadcast(FBSBossAdaptive::CameraMove(HeldMove, LookYaw));
+}
+
+void UBSMatchHeroRig::HandleFantassinEvent(const FBSCombatEventData& Event)
+{
+	if (Event.Type == EBSCombatEvent::DashStart) { NoteDodge(); }
+}
+
 void UBSMatchHeroRig::HandleSevereEvent(const FBSSevereEventInfo& Info)
 {
+	if (Info.Kind == EBSSevereEventKind::DashStart) { NoteDodge(); }
 	if (Info.Kind == EBSSevereEventKind::Sound)
 	{
 		if (Info.Name.ToString().Contains(TEXT("swing"))) { NoteAttack(); }
 		PlaySound(Info.Name, Info.Location);
 	}
+	else if (Info.Kind == EBSSevereEventKind::ProjectileReflected)
+	{
+		PlaySound(TEXT("hero.reflect"), Info.Location);   // `projectile.gd:169`
+	}
 }
 
 void UBSMatchHeroRig::HandleDemain9Event(const FBSDemain9EventInfo& Info)
 {
+	if (Info.Kind == EBSDemain9EventKind::DashStart) { NoteDodge(); }
 	PlaySound(Info.SoundEvent, GetOwner()->GetActorLocation());
 	if (Info.Kind == EBSDemain9EventKind::SwingActive && Info.IsFirstActive() && !Info.bDisc)
 	{
@@ -510,6 +538,7 @@ void UBSMatchHeroRig::HandleDemain9Event(const FBSDemain9EventInfo& Info)
 
 void UBSMatchHeroRig::HandleBrecheEvent(const FBSBrecheEventInfo& Info)
 {
+	if (Info.Kind == EBSBrecheEventKind::RamStart) { NoteDodge(); } // le Bélier est le dash de Brèche
 	if (Info.Kind == EBSBrecheEventKind::Sound)
 	{
 		if (Info.Name.ToString().Contains(TEXT("swing"))) { NoteAttack(); }

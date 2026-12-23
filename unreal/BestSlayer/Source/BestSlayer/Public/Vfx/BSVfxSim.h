@@ -395,6 +395,8 @@ public:
 	void FeedTrail(int32 Key, const FVector& At, float RadiusCm, float LifeS, float Energy, const FBSVfxRamp& Ramp, float BornS = 0.f, float NearCm = 0.f);
 	/** Lame tenue une seule image (croissants de Sévère, bouclier de Brèche) : dessinée telle quelle, sans vie propre. */
 	void Hold(const FBSVfxBlade& B);
+	/** Flamme tenue une seule image, à l'âge donné : elle suit la main qui la porte au lieu de rester sur place. */
+	void Hold(const FBSVfxTongue& T);
 	void Hold(const FBSVfxPips& P);
 	/** Lance tenue une seule image (ruée de Demain-9) : Age et Seed donnés sont gardés. */
 	void Hold(const FBSVfxSpear& S);
@@ -407,6 +409,7 @@ public:
 		Held.Reset();
 		HeldSpears.Reset();
 		HeldLights.Reset();
+		HeldTongues.Reset();
 		Pips.Reset();
 	}
 	void Step(float Dt);
@@ -425,6 +428,7 @@ public:
 	const TArray<FBSVfxWave>& GetWaves() const { return Waves; }
 	const TArray<FBSVfxZone>& GetZones() const { return Zones; }
 	const TArray<FBSVfxTongue>& GetTongues() const { return Tongues; }
+	const TArray<FBSVfxTongue>& GetHeldTongues() const { return HeldTongues; }
 	const TArray<FBSVfxBlade>& GetBlades() const { return Blades; }
 	const TArray<FBSVfxSpear>& GetSpears() const { return Spears; }
 	const TArray<FBSVfxSpear>& GetHeldSpears() const { return HeldSpears; }
@@ -472,6 +476,7 @@ private:
 	TArray<FBSVfxTongue> Tongues;
 	TArray<FBSVfxBlade> Blades;
 	TArray<FBSVfxBlade> Held;
+	TArray<FBSVfxTongue> HeldTongues;
 	TArray<FBSVfxSpear> Spears;
 	TArray<FBSVfxSpear> HeldSpears;
 	TArray<FBSVfxLight> HeldLights;

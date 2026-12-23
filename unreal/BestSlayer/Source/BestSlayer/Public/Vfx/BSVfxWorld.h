@@ -93,6 +93,8 @@ public:
 	bool Follows(const AActor* Body) const;
 
 	const FBSVfxSim& GetSim() const { return Sim; }
+	/** Vrai quand les flammes se dessinent ; faux si leur matériau manque : les formes provisoires doivent alors rester. */
+	bool ShowsFire() const { return bFireShown; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -137,6 +139,11 @@ private:
 	/** L'Estoc chargé vient de se remplir : à montrer au prochain battement. */
 	bool bChargeFull = false;
 	bool bReady = false;
+	bool bFireShown = false;
+	/** Temps restant avant le prochain battement de la charge de Sévère. */
+	float SevereBeatS = 0.f;
+	/** Temps depuis la pleine charge ; négatif avant. */
+	float SevereFullS = -1.f;
 
 	TWeakObjectPtr<APawn> HeroPawn;
 	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;
@@ -164,6 +171,8 @@ private:
 	float ClearAhead(const FVector& From, const FVector& Along) const;
 	FVector HeroFeet() const;
 	FVector HeroFacing() const;
+	/** Main de Sévère qui charge l'Éventail, sur le corps en lévitation. */
+	FVector SevereHand() const;
 	void Eye(FVector& OutAt) const;
 
 	void FeedOrbs(float Dt);
