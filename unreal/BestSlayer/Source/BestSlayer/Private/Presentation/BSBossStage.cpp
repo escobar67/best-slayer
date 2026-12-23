@@ -274,7 +274,8 @@ void UBSBossStage::BeginStage(FShow& Show, ABSBossBase& Actor)
 		Place.Sill = DoorAt.Sill;
 		Place.Out = DoorAt.Out;
 		// Les vagues le posent sur le seuil : sa place de combat est devant la porte
-		Place.Spot = DoorAt.Sill + DoorAt.Out * (static_cast<double>(Sheet.N(TEXT("exit_m"), 7.5f)) * BSBossStageDetail::StageCm);
+		const double ExitM = DoorAt.ExitM > 0.0 ? DoorAt.ExitM : static_cast<double>(Sheet.N(TEXT("exit_m"), 7.5f));
+		Place.Spot = DoorAt.Sill + DoorAt.Out * (ExitM * BSBossStageDetail::StageCm);
 		FHitResult Floor;
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(BSBossStageFloor), false, &Actor);
 		if (GetWorld()->LineTraceSingleByObjectType(Floor, Place.Spot + FVector(0, 0, 200), Place.Spot - FVector(0, 0, 400),
@@ -522,6 +523,7 @@ bool UBSBossStage::FindDoor()
 		DoorOwner = *It;
 		DoorAt.Sill = Frame;
 		DoorAt.Out = BSVfxMath::Flat(Stage.BossDoor.GetRotation().GetForwardVector());
+		DoorAt.ExitM = Stage.BossExitM;
 		DoorLook.Take(BossJson, TEXT("contremaitre.arrival.door"), TEXT("contremaitre.arrival.door"));
 		Door.Setup(DoorLook);
 		bDoorFound = true;

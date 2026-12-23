@@ -8,6 +8,8 @@ struct BESTSLAYER_API FBSDoorFrame
 {
 	FVector Sill = FVector::ZeroVector;
 	FVector Out = FVector(0, 1, 0);
+	/** Du seuil à la place de combat (m), donné par l'arène ; 0 : `exit_m` de la fiche. */
+	double ExitM = 0.0;
 
 	/** Travers de la porte (axe X du modèle). */
 	FVector Across() const { return FVector(Out.Y, -Out.X, 0.0); }
