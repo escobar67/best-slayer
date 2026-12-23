@@ -93,6 +93,7 @@ void UBSBossStage::LoadTuning()
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Arrivée des boss : %s"), *Error);
 	}
+	Risen.Take(Feedback, TEXT("boss_arrival"), TEXT("boss_arrival"));
 	Tuning.bEnabled = Feedback.BoolOr(TEXT("boss_focus.enabled"), true);
 	Tuning.TurnK = Feedback.NumberOr(TEXT("boss_focus.turn_k"), Tuning.TurnK);
 	Tuning.AimUpM = Feedback.NumberOr(TEXT("boss_focus.aim_up_m"), Tuning.AimUpM);
@@ -252,7 +253,11 @@ void UBSBossStage::BeginStage(FShow& Show, ABSBossBase& Actor)
 	const bool bWantsDoor = Sheet.Json.TextOr(TEXT("style"), FString()) == TEXT("door");
 	const bool bDoor = bWantsDoor && FindDoor();
 	const EBSArrivalStyle Style = BSBossArrival::StyleOf(Sheet, bDoor);
-	if (Style == EBSArrivalStyle::None)
+	// Le Recycleur sans ses morceaux dans l'arène, le Contremaître sans porte : ils sortent de terre
+	const ABSRecyclerScraps* Scraps = Style == EBSArrivalStyle::Assemble ? ABSRecyclerScraps::Find(*GetWorld()) : nullptr;
+	const bool bNoScraps = Style == EBSArrivalStyle::Assemble && (!Scraps || !Show.Recycler.IsValid() || Scraps->GetHomes().Num() == 0);
+	const bool bGround = ((bWantsDoor && !bDoor) || bNoScraps) && Risen.Json.BoolOr(TEXT("enabled"), true);
+	if ((Style == EBSArrivalStyle::None || bNoScraps) && !bGround)
 	{
 		return;
 	}
@@ -267,6 +272,14 @@ void UBSBossStage::BeginStage(FShow& Show, ABSBossBase& Actor)
 	{
 		Place.Hero = PC->GetPawn()->GetActorLocation();
 		Place.bHero = true;
+	}
+	if (bGround)
+	{
+		// Rien ne l'amène dans cette arène : il crève le sol à sa place de combat
+		Sheet = Risen;
+		Place.bGround = true;
+		Place.DepthCm = Risen.N(TEXT("depth_per_scale"), 3.4f) * BossJson.NumberOr(Id + TEXT(".model.scale"), 2.f) * static_cast<float>(BSBossStageDetail::StageCm);
+		Place.RoarSound = FString(TEXT("bos_")) + Id + TEXT("_intro");
 	}
 	if (bDoor)
 	{
@@ -286,13 +299,8 @@ void UBSBossStage::BeginStage(FShow& Show, ABSBossBase& Actor)
 		Actor.SetActorLocation(Place.Spot + FVector(0, 0, Actor.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0), false, nullptr,
 			ETeleportType::TeleportPhysics);
 	}
-	if (Style == EBSArrivalStyle::Assemble)
+	if (Style == EBSArrivalStyle::Assemble && !bGround)
 	{
-		const ABSRecyclerScraps* Scraps = ABSRecyclerScraps::Find(*GetWorld());
-		if (!Scraps || !Show.Recycler.IsValid())
-		{
-			return;
-		}
 		Place.Scraps = Scraps->GetHomes();
 		Place.Facing = Actor.GetActorForwardVector();
 	}
@@ -303,7 +311,7 @@ void UBSBossStage::BeginStage(FShow& Show, ABSBossBase& Actor)
 	{
 		return; // rien à mettre en scène (aucun morceau)
 	}
-	if (ABSGrandRecycleur* Recycleur = Cast<ABSGrandRecycleur>(&Actor))
+	if (ABSGrandRecycleur* Recycleur = Cast<ABSGrandRecycleur>(&Actor); Recycleur && Show.Arrival.GetStyle() == EBSArrivalStyle::Assemble)
 	{
 		// Le boss tient les mêmes instants que l'arrivée : montée en régime des scies, pièces
 		Recycleur->AssemblePieces = Show.Arrival.GetBuild().PieceNum();
@@ -356,7 +364,7 @@ void UBSBossStage::TickShow(FShow& Show, ABSBossBase& Actor, float Dt)
 		return;
 	}
 	ApplyPose(Show, Actor);
-	if (Recycleur)
+	if (Recycleur && Show.Arrival.GetStyle() == EBSArrivalStyle::Assemble)
 	{
 		APlayerController* PC = LocalPlayer();
 		Show.Recycler->TickBuild(*Recycleur, Show.Arrival, PC, Dt, PC ? ShakeNow(PC->GetPawn()) : FVector::ZeroVector);
@@ -464,6 +472,8 @@ void UBSBossStage::PlayEvent(const FShow& Show, const FBSArrivalEvent& Event)
 		case EBSArrivalBeat::Impact: BSArrivalFx::LeapImpact(Sim, Fx, Cfg, Event.At); break;
 		case EBSArrivalBeat::Tremor: BSArrivalFx::RiftTremor(Sim, Fx, Cfg, Event.At, FVector(-Toward.Y, Toward.X, 0.0), Event.Amount); break;
 		case EBSArrivalBeat::Emerge: BSArrivalFx::RiftEmerge(Sim, Fx, Cfg, Event.At, Toward); break;
+		case EBSArrivalBeat::GroundPulse: BSArrivalFx::GroundPulse(Sim, Fx, Cfg, Event.At, Event.Index, Event.Amount); break;
+		case EBSArrivalBeat::GroundBreak: BSArrivalFx::GroundBreak(Sim, Fx, Cfg, Event.At); break;
 		case EBSArrivalBeat::ScrapWait: BSArrivalFx::ScrapWait(Sim, Fx, Cfg, Event.At); break;
 		case EBSArrivalBeat::ScrapLift: BSArrivalFx::ScrapLift(Sim, Fx, Cfg, Event.At, Show.Arrival.GetBuild().HomeOf(Event.Index).bBig); break;
 		case EBSArrivalBeat::ScrapSnap:

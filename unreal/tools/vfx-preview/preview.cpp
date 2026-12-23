@@ -285,7 +285,10 @@ int main(int Argc, char** Argv)
 	};
 	FBSFlatJson Bosses;
 	BSVfxTestData::Load(TEXT("bosses.json"), Bosses);
-	FBSVfxSheet RiftCfg, LeapCfg, DoorCfg;
+	FBSVfxSheet RiftCfg, LeapCfg, DoorCfg, RisenCfg;
+	FBSFlatJson Feel;
+	BSVfxTestData::Load(TEXT("feedback.json"), Feel);
+	RisenCfg.Take(Feel, TEXT("boss_arrival"), TEXT("sortie"));
 	RiftCfg.Take(Bosses, TEXT("astrarique.arrival"), TEXT("faille"));
 	LeapCfg.Take(Bosses, TEXT("mere_crachat.arrival"), TEXT("saut"));
 	DoorCfg.Take(Bosses, TEXT("contremaitre.arrival.door"), TEXT("porte"));
@@ -617,6 +620,12 @@ int main(int Argc, char** Argv)
 				BSArrivalFx::DrawRift(G, D, RiftCfg, R, Cam); }, true, FVector(-620, 90, 260), FVector(1500, 0, 620)},
 		{"arrivee_saut", {.24f, .4f, .8f, 1.4f}, [&](FBSVfxSim& S) { BSArrivalFx::LeapGust(S, C, LeapCfg, FVector(1000, 0, 0)); }, [&](FBSVfxSim& S, float T) {
 			if (T >= .18f && T < .196f) { BSArrivalFx::LeapImpact(S, C, LeapCfg, FVector(1000, 0, 0)); } }, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},
+		{"astral_ligne", {.05f, .12f, .4f, .8f}, [&](FBSVfxSim& S) { AstralLine(S, C, FVector(250, 200, 0), FVector(1, -.25, 0).GetSafeNormal(), 1400.f, 1.f); }, {}},
+		{"astral_laser", {.05f, .12f, .4f, .8f}, [&](FBSVfxSim& S) { AstralLine(S, C, FVector(900, 0, 0), FVector(-.3, 1, 0).GetSafeNormal(), 900.f, 1.5f); }, {}},
+		{"arrivee_terre", {.3f, 1.3f, 1.62f, 2.1f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
+			const int32 Beat = static_cast<int32>(T / .3f);
+			if (T < 1.5f && Beat != static_cast<int32>((T - 1.f / 60.f) / .3f)) { BSArrivalFx::GroundPulse(S, C, RisenCfg, FVector(1100, 0, 0), Beat, T / 1.5f); }
+			if (T >= 1.5f && T < 1.517f) { BSArrivalFx::GroundBreak(S, C, RisenCfg, FVector(1100, 0, 0)); } }, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},
 		{"arrivee_porte", {.05f, 1.05f, 1.3f, 1.95f}, [&](FBSVfxSim& S) { DoorModel.Strike(.35f, 0, .8f, 4.f); BSArrivalFx::DoorStrike(S, C, DoorCfg, DoorAt, 0); }, [&](FBSVfxSim& S, float T) {
 			DoorModel.Step(1.f / 60.f);
 			if (T >= 1.f && T < 1.017f) { DoorModel.Burst(.7f); BSArrivalFx::DoorBurst(S, C, DoorCfg, DoorAt); }

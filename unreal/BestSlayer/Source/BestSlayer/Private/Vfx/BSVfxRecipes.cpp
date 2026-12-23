@@ -194,6 +194,46 @@ namespace BSVfxRecipes
 
 	// --- Boss -------------------------------------------------------------------------------------------------------
 
+	void AstralLine(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Dir, float LengthCm, float Power)
+	{
+		const FBSVfxSignature& Look = Cfg.SignatureOf(TEXT("astrarique"));
+		Sim.FloorZ = static_cast<float>(From.Z);
+		const FVector Side = FVector::CrossProduct(UpZ, Dir);
+		const int32 Steps = FMath::Max(FMath::CeilToInt(LengthCm / 65.f), 3);
+		const int32 Seed = FMath::RoundToInt(static_cast<float>(From.X + Dir.X * 997.0) * 0.37f + static_cast<float>(From.Y + Dir.Y * 991.0) * 0.71f);
+		for (int32 I = 0; I < Steps; ++I)
+		{
+			const float K = (static_cast<float>(I) + 0.2f + 0.6f * Hash(Seed + I, 61)) / static_cast<float>(Steps);
+			const float Bank = I % 2 == 0 ? 1.f : -1.f;
+			const FVector Out = Side * static_cast<double>(Bank);
+			const FVector At = From + Dir * static_cast<double>(LengthCm * K) + Out * static_cast<double>(FMath::Lerp(16.f, 58.f, Hash(Seed + I, 62)) * Power);
+			Slab(Sim, Look, At, Out + Dir * static_cast<double>(Hash(Seed + I, 63) - 0.5f), FMath::Lerp(34.f, 68.f, Hash(Seed + I, 64)) * Power, Seed + I);
+			Sim.Burst(Bits(Cfg, Look), Emit(2.f * Power, 0.8f, 1.3f), At + UpZ * 10.0, UpZ + Out * 0.6, Look.DebrisColor);
+			if (I % 3 == 0)
+			{
+				Sim.Burst(Cfg.Bursts.Smoke, Emit(2.f, 0.8f, 0.7f, 1.1f, 0.6f), At + UpZ * 15.0, UpZ + Out * 0.5, Look.Dust);
+			}
+			if (I % 2 == 0)
+			{
+				Sim.Burst(Cfg.Bursts.Embers, Emit(2.f * Power, 1.2f, 0.9f, 1.1f, 0.8f, 40.f), At + UpZ * 15.0, UpZ, Look.Ember);
+				continue;
+			}
+			// La lueur monte des trous entre les dalles : une aiguille brève, penchée, jamais posée au sol
+			FBSVfxSpike P;
+			P.Base = From + Dir * static_cast<double>(LengthCm * K) - Out * 12.0;
+			P.Dir = (UpZ + Out * static_cast<double>(0.5f * Hash(Seed + I, 65)) + Dir * 0.35).GetSafeNormal();
+			P.HeightCm = FMath::Lerp(70.f, 150.f, Hash(Seed + I, 66)) * Power;
+			P.WidthCm = 11.f;
+			P.Rise = 0.04f;
+			P.Hold = 0.06f;
+			P.Fall = 0.2f;
+			P.DelayS = 0.05f * K;
+			P.Energy = 3.f;
+			P.Color = Look.Flash;
+			Sim.Add(P);
+		}
+	}
+
 	void BossDisc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Center, float RadiusCm, bool bCrater)
 	{
 		const float R = RadiusCm / CmPerM;

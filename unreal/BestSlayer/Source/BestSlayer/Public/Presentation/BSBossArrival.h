@@ -10,7 +10,7 @@
  * l'apparition, invulnérable ; seul son modèle se déplace. Réglages : `bosses.json > <boss> > arrival` (m, s, degrés).
  * Positions en cm, Z vers le haut.
  */
-enum class EBSArrivalStyle : uint8 { None, Door, Leap, Rift, Assemble };
+enum class EBSArrivalStyle : uint8 { None, Door, Leap, Rift, Assemble, Ground };
 
 /** Ce qui se produit à un instant de l'arrivée ; l'acteur de scène le joue (son, secousse, porte, gerbes). */
 enum class EBSArrivalBeat : uint8
@@ -31,6 +31,9 @@ enum class EBSArrivalBeat : uint8
 	/** Le sol tremble au pied de la Faille (Amount 0..1), puis le boss la franchit. */
 	Tremor,
 	Emerge,
+	/** Sortie de terre : le sol se soulève à Amount (0 à 1), puis le boss le crève. */
+	GroundPulse,
+	GroundBreak,
 	/** Assemblage : étincelles sous un morceau qui attend, envol du morceau Index, sa pose, pose de la pièce Index du corps. */
 	ScrapWait,
 	ScrapLift,
@@ -72,6 +75,10 @@ struct BESTSLAYER_API FBSArrivalPlace
 	/** Morceaux du boss dans l'arène, et sens de son regard (assemblage). */
 	TArray<FBSScrapHome> Scraps;
 	FVector Facing = FVector(1, 0, 0);
+	/** Arène sans porte : il sort de terre (Arrival est alors `feedback.json > boss_arrival`), enfoui de DepthCm, et crie RoarSound. */
+	bool bGround = false;
+	float DepthCm = 700.f;
+	FString RoarSound;
 };
 
 /** Place du modèle à cet instant. */
@@ -100,6 +107,8 @@ namespace BSBossArrival
 	BESTSLAYER_API EBSArrivalStyle StyleOf(const FBSVfxSheet& Arrival, bool bHasDoor);
 	/** Part 0 à 1 de la sortie à la marche : démarrage lourd, vitesse tenue, arrêt planté. */
 	BESTSLAYER_API float WalkEase(float U);
+	/** Part sortie de terre à T : immobile jusqu'à From, puis de plus en plus vite jusqu'à To (boss_arrival.gd > rise). */
+	BESTSLAYER_API float GroundRise(float T, float From, float To);
 	/** Élan du dernier coup : immobile jusqu'à BurstT, puis vers la brèche, atteinte à WalkT. */
 	BESTSLAYER_API float LungeEase(float T, float BurstT, float WalkT);
 	/** Point du saut à la part U : avance régulière, hauteur en parabole qui culmine à ApexCm au-dessus de la droite. */
@@ -150,6 +159,9 @@ public:
 	FBSAssembleModel& GetBuild() { return Build; }
 
 private:
+	float GroundFrom() const { return Intro * Cfg.N(TEXT("rise_start"), 0.18f); }
+	float GroundTo() const { return Intro * Cfg.N(TEXT("reveal_share"), 0.55f); }
+	void StepGround(float Dt, TArray<FBSArrivalEvent>& Out);
 	FBSVfxSheet Cfg;
 	EBSArrivalStyle Style = EBSArrivalStyle::None;
 	FBSArrivalPlace Place;

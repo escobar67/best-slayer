@@ -90,6 +90,8 @@ private:
 
 	/** bosses.json et réglages du verrou. */
 	FBSFlatJson BossJson;
+	/** `feedback.json > boss_arrival` : sortie de terre. */
+	FBSVfxSheet Risen;
 	bool bLoaded = false;
 	bool bScrapsPlaced = false;
 	struct FFocusTuning { float TurnK = 6.f, AimUpM = 1.6f, PitchBiasDeg = -6.f, MaxExtraS = 0.5f, FrameShare = 0.42f, MinFovDeg = 34.f, ZoomK = 2.5f; bool bEnabled = true; };
