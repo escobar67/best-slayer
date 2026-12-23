@@ -77,8 +77,6 @@ private:
 	/** Périphérique pour lequel l'écran est construit. */
 	bool bScreenPad = false;
 
-	/** Consignes : ZQSD ou WASD, d'après le clavier (les deux sont liées par la partie). */
-	void ReadKeyboard();
 	/** Les cartes de niveau s'ouvrent sous un panneau : il se retire sans leur reprendre la souris. */
 	void WatchOffers();
 	void OpenPause();
