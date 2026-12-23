@@ -1924,7 +1924,63 @@ namespace BSVfxRecipes
 
 	void BrecheLeap(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Ground, const FVector& Dir)
 	{
-		BrecheWave(Sim, Cfg, Ground, Dir, Cfg.Breche.N(TEXT("aaa.leap_radius")) * CmPerM, 0.12f, 0.1f);
+		// Pas BrecheWave : c'est la recette des ondes qui frappent, et le Bond ne blesse personne
+		const FBSVfxSheet& S = Cfg.BrecheMoves;
+		const FBSVfxRamp& R = Cfg.BrecheRamp;
+		const FVector F = Flat(Dir);
+		Sim.FloorZ = static_cast<float>(Ground.Z);
+		FBSVfxBlade B;
+		B.Ramp = R;
+		B.Ramp.Core = Mix(R.Body, R.Dust, 0.35f);
+		B.Ramp.Body = R.Dust;
+		B.Ramp.Deep = Mix(R.Deep, Cfg.Gem, 0.5f);
+		B.Center = Ground + UpZ * (S.N(TEXT("leap_height")) * CmPerM);
+		B.Dir = F;
+		B.R1 = Cfg.Breche.N(TEXT("aaa.leap_radius")) * CmPerM;
+		B.R0 = B.R1 * 0.3f;
+		B.HalfDeg = S.N(TEXT("leap_half_deg"));
+		B.WidthCm = S.N(TEXT("leap_width")) * CmPerM;
+		B.ThickCm = S.N(TEXT("leap_thickness")) * CmPerM;
+		B.Side = 0.f;
+		B.Life = S.N(TEXT("leap_life_s"));
+		B.Energy = S.N(TEXT("leap_energy"));
+		Sim.Add(B);
+		Sim.Burst(Cfg.Bursts.Debris, Emit(S.N(TEXT("leap_stones")), 0.45f), Ground + UpZ * 12.0, UpZ - F * 0.35, R.Dust);
+		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("leap_dust")), 0.6f, S.N(TEXT("leap_dust_size")), 0.6f, 0.7f, 45.f), Ground + UpZ * 12.0, UpZ * 0.6 - F * 0.2, R.Dust);
+	}
+
+	void BrecheChargeEdge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Wall, const FVector& Facing, int32 Side, float SpinDeg, float Ratio, float PopK)
+	{
+		if (Ratio < 0.f)
+		{
+			return; // pas prête : relâcher ne ferait rien, rien ne s'allume
+		}
+		const FBSVfxSheet& S = Cfg.BrecheMoves;
+		const FVector F = Yaw(Flat(Facing), SpinDeg);
+		const FVector Out = FVector(-F.Y, F.X, 0.0) * static_cast<float>(Side < 0 ? -1 : 1);
+		const float Pop = FMath::Clamp(PopK, 0.f, 1.f);
+		const bool bFull = Ratio >= 1.f;
+		FBSVfxBlade B;
+		B.Ramp = Cfg.BrecheRamp;
+		B.Ramp.Core = Mix(Cfg.BrecheRamp.Core, Cfg.Gem, bFull ? 0.25f : 0.6f); // améthyste, puis blanc à pleine charge
+		B.Ramp.Body = Mix(Cfg.BrecheRamp.Body, Cfg.Gem, 0.8f);
+		B.Ramp.Deep = Cfg.Gem;
+		B.R0 = B.R1 = S.N(TEXT("edge_radius")) * CmPerM;
+		// Le fil court le long du bord extérieur, du côté de la caméra : le rempart ne le cache pas
+		B.Center = Wall + Out * (S.N(TEXT("edge_out")) * CmPerM - B.R1) - F * (S.N(TEXT("edge_back")) * CmPerM);
+		B.Dir = Out;
+		B.TiltDeg = 90.f; // dressé face à la caméra : le bord du rempart, pas un arc au sol
+		B.HalfDeg = S.N(TEXT("edge_half_deg"));
+		B.WidthCm = S.N(TEXT("edge_width")) * CmPerM * FMath::Lerp(bFull ? S.N(TEXT("edge_full_width")) : 1.f, S.N(TEXT("edge_pop_width")), Pop);
+		B.ThickCm = S.N(TEXT("edge_thickness")) * CmPerM;
+		B.Energy = FMath::Lerp(S.N(TEXT("edge_energy.0")), S.N(TEXT("edge_energy.1")), FMath::Clamp(Ratio, 0.f, 1.f)) + S.N(TEXT("edge_pop")) * Pop;
+		B.Seed = 20 + Side;
+		Sim.Hold(B);
+	}
+
+	void BrecheChargeReady(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Wall)
+	{
+		Sim.Burst(Cfg.Bursts.Embers, Emit(Cfg.BrecheMoves.N(TEXT("ready_motes")), 0.9f), Wall, UpZ, Cfg.Gem);
 	}
 
 	void BrecheCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float Ratio, bool bFull)

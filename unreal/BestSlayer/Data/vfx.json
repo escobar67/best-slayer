@@ -40,6 +40,11 @@
 		"full_flame_height": 1.4, "full_flame_width": 0.22, "full_flame_life_s": 0.4, "full_flame_energy": 2.4, "full_flame_drop": 0.1,
 		"full_flare": 1.7, "full_sparks": 18, "full_light": 2.2, "light_range": 4.0, "light_life_s": 0.2
 	},
+	"breche_moves": {
+		"_doc": "Brèche, écarts voulus avec Godot. leap = appui du Bond du bélier (rayon : breche.json > vfx.aaa.leap_radius) : un seul front bas et mince, poussière et pierre chassées derrière lui ; il ne blesse personne, il doit peser moins qu'un coup. edge = fil de lumière sur le bord des remparts dès que la charge est prête, plus vif avec la charge ; pop = sursaut à « prête » et à « pleine ». Tailles en m, temps en s.",
+		"leap_height": 0.14, "leap_half_deg": 58, "leap_width": 0.2, "leap_thickness": 0.05, "leap_life_s": 0.17, "leap_energy": 0.6, "leap_stones": 6, "leap_dust": 6, "leap_dust_size": 0.6,
+		"edge_radius": 1.0, "edge_half_deg": 34, "edge_out": 0.32, "edge_back": 0.14, "edge_width": 0.1, "edge_thickness": 0.06, "edge_energy": [0.8, 2.0], "edge_pop": 1.6, "edge_full_width": 1.7, "edge_pop_width": 2.4, "edge_pop_s": 0.2, "ready_motes": 3
+	},
 	"ram_start": {"_doc": "Bélier : jets de vapeur et poussière arrachée au départ.", "smoke": 7, "rock": 8, "sparks": 14},
 	"wall_crash": {"_doc": "Choc contre un mur (fx_boss_impact.gd > wall).", "chunk_color": "#6B625A", "chunks": 12, "smoke": 4, "sparks": 24, "light_radius": 4.0},
 	"items": {

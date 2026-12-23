@@ -8,6 +8,7 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include "Hero/Breche/BSBrecheKit.h"
 #include "BSVfxTestData.h"
 #include "Items/BSItemCueFx.h"
 #include "Presentation/BSArrivalFx.h"
@@ -428,6 +429,28 @@ int main(int Argc, char** Argv)
 		if (Tick == 18 || Tick == 60) { SevereChargeMark(S, C, Hand, Tick == 60); }
 		SevereChargeHold(S, C, Hand, F, Ratio, Shards, T, Tick / 60.f - 1.f);
 	};
+	// Brèche : ses deux remparts au repos (BSBrecheConst), un ennemi à 2,5 m, la même caméra de jeu
+	// Au repos, ou en garde : la charge impose la pose de garde (FBSBrecheKit::HoldsGuardPose)
+	bool bBrecheGuard = false;
+	const auto BrecheWall = [&bBrecheGuard](int Side) { using namespace BSBrecheConst; return bBrecheGuard ? FVector(WallGuardFront * 100., Side * WallGuardSide * 100., WallHeight * 100.) : FVector(-WallRestBack * 100., Side * WallRestSide * 100., WallHeight * 100.); };
+	const auto BrecheBegin = [&]
+	{
+		HeroAt = FVector(0, 0, 0);
+		bBrecheGuard = false;
+		Props = [BrecheWall] {
+			for (int Side = -1; Side <= 1; Side += 2) { Box(HeroAt + BrecheWall(Side), 5.f, 24.f, -62.f, 62.f, FLinearColor(.3f, .28f, .25f)); }
+			Box(FVector(250, 60, 0), 20.f, 28.f, 0.f, 150.f, FLinearColor(.16f, .05f, .05f));
+			Box(FVector(250, 60, 0), 12.f, 12.f, 152.f, 180.f, FLinearColor(.16f, .05f, .05f));
+		};
+	};
+	const auto BrecheCam = [&](const FVector& Hero)
+	{
+		HeroAt = Hero;
+		const FVector Aim(.9848, 0, -.1736);
+		Cam = Hero + FVector(0, 110, 160) - Aim * 390.0;
+		Look(Cam + Aim * 100.0);
+		Focal = (H * 0.5f) / std::tan(70.f * 0.5f * 3.14159f / 180.f);
+	};
 	const std::vector<Shot> Shots = {
 		{"boss_disc", {.03f, .12f, .3f, .7f}, [&](FBSVfxSim& S) { BossDisc(S, C, L, Boss, 350.f, true); }, {}},
 		{"boss_sector", {.03f, .12f, .3f, .6f}, [&](FBSVfxSim& S) { BossSector(S, C, L, Boss, FVector(-1, 0, 0), 450.f, 100.f); }, {}},
@@ -529,10 +552,22 @@ int main(int Argc, char** Argv)
 		{"severe_comet", {.05f, .12f, .25f, .4f}, [&](FBSVfxSim& S) { SevereComet(S, C, Z0, FVector(.5, 1, 0), 450.f); }, {}},
 		{"breche_swing", {.03f, .08f, .15f, .25f}, [&](FBSVfxSim& S) { BrecheSwing(S, C, Z0, F, 2); }, {}},
 		{"breche_disc", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { BrecheDisc(S, C, Z0, F, 400.f, .3f, 1.f); }, {}},
-		{"breche_leap", {.03f, .09f, .18f, .32f}, [&](FBSVfxSim& S) { BrecheLeap(S, C, Z0, F); }, {}},
-		{"breche_charge", {.47f, .67f, .87f, 1.07f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
-			const int Tick = int(std::lround(T * 60.f)); // cadence du kit : 12 ticks, pleine à 60
-			if (Tick > 0 && Tick % 12 == 0) { BrecheCharge(S, C, Z0, std::max(0.f, float(Tick - 18) / 42.f), Tick == 60); } }},
+		// Vus de la caméra de jeu : le Bond emporte Brèche à 11 m/s, son onde reste au départ ; un coup, à la même échelle, pour comparer
+		{"breche_leap", {.03f, .09f, .15f, .3f}, [&](FBSVfxSim& S) { BrecheBegin(); BrecheLeap(S, C, Z0, F); }, [&](FBSVfxSim&, float T) { BrecheCam(FVector(T * 1100., 0, std::max(0., 620. * T - 1100. * T * T))); }, {}, true},
+		{"breche_leap_coup", {.03f, .09f, .15f, .3f}, [&](FBSVfxSim& S) { BrecheBegin(); BrecheSwing(S, C, Z0, F, 0); BrecheHit(S, C, FVector(250, 60, 0), F, false); }, [&](FBSVfxSim&, float) { BrecheCam(Z0); }, {}, true},
+		{"breche_charge", {.22f, .35f, .7f, 1.07f}, [&](FBSVfxSim&) { BrecheBegin(); bBrecheGuard = true; }, [&](FBSVfxSim& S, float T) {
+			const FVector At(T * 150., 0, 0); // il avance en chargeant
+			BrecheCam(At);
+			const int Tick = int(std::lround(T * 60.f)); // cadence du kit : 12 ticks, prête à 18, pleine à 60
+			const float Ratio = Tick < 18 ? -1.f : std::min((Tick - 18) / 42.f, 1.f);
+			if (Tick > 0 && Tick % 12 == 0) { BrecheCharge(S, C, At, std::max(0.f, Ratio), Tick == 60); }
+			for (int Side = -1; Side <= 1; Side += 2)
+			{
+				const FVector Wall = At + BrecheWall(Side);
+				if (Tick == 18) { BrecheChargeReady(S, C, Wall); }
+				const float Left = 1.f - std::min((Tick - (Tick >= 60 ? 60 : 18)) / 60.f / C.BrecheMoves.N(TEXT("edge_pop_s")), 1.f);
+				BrecheChargeEdge(S, C, Wall, F, Side, -Side * BSBrecheConst::WallGuardOpenRad * 57.29578f, Ratio, Left * Left);
+			} }, {}, true},
 		{"breche_pull", {.1f, .25f, .4f, .55f}, [&](FBSVfxSim& S) { BrechePull(S, C, Z0, 600.f, .5f); }, {}},
 		{"breche_wave", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { BrecheWave(S, C, Z0, F, 500.f, .35f, 1.f); }, {}},
 		{"breche_line", {.08f, .2f, .35f, .6f}, [&](FBSVfxSim& S) { BrecheLine(S, C, Z0, F, 900.f, 200.f); }, {}},
