@@ -1,0 +1,773 @@
+"""Aperçu de la Fonderie d'Unreal sans Unreal : mêmes modules, mêmes poses (placements.cpp), mêmes matières (fonderie_look.py),
+mêmes lumières en unités physiques, même exposition, même brouillard et même étalonnage (arena_render.json), rendus par Cycles
+depuis la caméra de jeu.
+
+  pip install bpy numpy pillow scipy OpenEXR
+  python3 preview.py <dossier> [vue ...] [--taille 960x540] [--ech 48]
+
+Ce que l'aperçu ne prouve pas : Lumen (rebonds approchés), MegaLights, VSM, le bruit temporel et les performances. À voir sur le PC.
+"""
+import argparse
+import gzip
+import json
+import math
+import os
+import random
+import subprocess
+import sys
+import tempfile
+
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import fonderie_look as look   # noqa: E402
+
+REPO = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
+PBR = os.path.join(REPO, "assets", "textures", "pbr")
+KIT = os.path.join(REPO, "unreal", "BestSlayer", "SourceAssets", "Fonderie", "kit_fonderie.glb.gz")
+
+
+def load(*p):
+    with open(os.path.join(REPO, *p), encoding="utf-8") as f:
+        return json.load(f)
+
+
+ARENA = load("assets", "data", "arena_fonderie.json")
+RENDER = load("unreal", "BestSlayer", "Data", "arena_render.json")
+GRADE = load("assets", "data", "arena_grade.json")["profiles"]["fonderie"]
+LIGHT = ARENA["lighting_peint"]
+LIGHT["moon_rotation_deg"][1] = RENDER.get("moon_yaw_deg", LIGHT["moon_rotation_deg"][1])
+
+# vue : position du héros (x, z de Godot), lacet du regard (degrés, 0 = nord, 90 = est), tangage, figurants
+VIEWS = {
+    "centre_nord": ((0, 3), 0, -10, True), "centre_sud": ((0, -3), 180, -10, True), "centre_est": ((-3, 0), 90, -10, True),
+    "centre_ouest": ((3, 0), 270, -10, True), "sud_nord": ((-3, 19), 10, -10, False), "machines_ouest": ((-15.5, 7), 285, -6, False),
+    "machines_est": ((14, 6), 75, -6, False), "haut_fourneau": ((-4, -14), 0, -6, False), "porte": ((4, -13.5), 4, -6, False),
+    "forge": ((-9.5, -18), -35, -8, False), "presse": ((18.5, -4), 90, -2, False), "ciel": ((0, 14), 20, 4, False), "sol": ((-15, 12), 215, -28, False), "lune": ((-10, -4), 105, 19, False),
+}
+
+
+def lin(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def rgb(h):
+    h = h.lstrip("#")
+    return tuple(lin(int(h[i:i + 2], 16) / 255.0) for i in (0, 2, 4))
+
+
+# =====================================================================================================================
+# Petit langage de nœuds : S = prise de Blender avec opérateurs
+# =====================================================================================================================
+class S:
+    tree = None
+
+    def __init__(self, socket):
+        self.s = socket
+
+    @staticmethod
+    def node(kind, inputs=(), **props):
+        n = S.tree.nodes.new(kind)
+        for k, v in props.items():
+            setattr(n, k, v)
+        for k, v in dict(inputs).items():
+            S.put(n.inputs[k], v)
+        return n
+
+    @staticmethod
+    def put(socket, v):
+        if isinstance(v, S):
+            S.tree.links.new(v.s, socket)
+        elif isinstance(v, (tuple, list)):
+            socket.default_value = tuple(v) + ((1.0,) if len(v) == 3 and len(socket.default_value) == 4 else ())
+        else:
+            socket.default_value = v
+
+    @staticmethod
+    def math(op, *a, clamp=False):
+        return S(S.node("ShaderNodeMath", dict(enumerate(a)), operation=op, use_clamp=clamp).outputs[0])
+
+    def __add__(self, o): return S.math("ADD", self, o)
+    def __radd__(self, o): return S.math("ADD", o, self)
+    def __sub__(self, o): return S.math("SUBTRACT", self, o)
+    def __rsub__(self, o): return S.math("SUBTRACT", o, self)
+    def __mul__(self, o): return S.math("MULTIPLY", self, o)
+    __rmul__ = __mul__
+    def __truediv__(self, o): return S.math("DIVIDE", self, o)
+    def sat(self): return S.math("ADD", self, 0.0, clamp=True)
+
+
+def step(a, b, x):
+    return S(S.node("ShaderNodeMapRange", {0: x, 1: a, 2: b, 3: 0.0, 4: 1.0}, interpolation_type="SMOOTHSTEP").outputs[0])
+
+
+def cmul(a, b):
+    n = S.node("ShaderNodeVectorMath", {0: a, 1: b}, operation="MULTIPLY")
+    return S(n.outputs[0])
+
+
+def cscale(a, k):
+    n = S.node("ShaderNodeVectorMath", {0: a}, operation="SCALE")
+    S.put(n.inputs["Scale"], k)
+    return S(n.outputs[0])
+
+
+def cmix(a, b, t):
+    n = S.node("ShaderNodeMix", data_type="RGBA", clamp_factor=True)
+    S.put(n.inputs[0], t)
+    S.put(n.inputs[6], a)
+    S.put(n.inputs[7], b)
+    return S(n.outputs[2])
+
+
+def lum(c):
+    return S(S.node("ShaderNodeRGBToBW", {0: c}).outputs[0])
+
+
+def vec(x, y, z=0.0):
+    return S(S.node("ShaderNodeCombineXYZ", {0: x, 1: y, 2: z}).outputs[0])
+
+
+def split(v):
+    n = S.node("ShaderNodeSeparateXYZ", {0: v})
+    return [S(o) for o in n.outputs]
+
+
+def noise(v, scale, detail=3.0, rough=0.55, warp=0.0):
+    return S(S.node("ShaderNodeTexNoise", {"Vector": v, "Scale": scale, "Detail": detail, "Roughness": rough, "Distortion": warp}).outputs[0])
+
+
+def tex(name, kind, uv, color):
+    path = os.path.join(PBR, name, kind + ".jpg")
+    img = bpy.data.images.load(path, check_existing=True)
+    img.colorspace_settings.name = "sRGB" if color else "Non-Color"
+    return S(S.node("ShaderNodeTexImage", {0: uv}, image=img).outputs[0])
+
+
+def uvs(i):
+    return S(S.node("ShaderNodeUVMap", uv_map=("UVMap", "UVMap.001", "UVMap.002")[i]).outputs[0])
+
+
+def principled(color, rough, metal, normal=None, glow=None):
+    n = S.node("ShaderNodeBsdfPrincipled", {"Base Color": color, "Roughness": rough, "Metallic": metal})
+    if normal is not None:
+        S.put(n.inputs["Normal"], normal)
+    if glow is not None:
+        S.put(n.inputs["Emission Color"], glow[0])
+        S.put(n.inputs["Emission Strength"], glow[1])
+    S.tree.links.new(n.outputs[0], S.tree.nodes.new("ShaderNodeOutputMaterial").inputs[0])
+
+
+def masks():
+    """uv1 = (occlusion, usure), uv2 = (mousse, ton). Le glTF retourne v : 1 - v dans Blender."""
+    a, b, c, d = *split(uvs(1))[:2], *split(uvs(2))[:2]
+    return a, 1.0 - b, c, 1.0 - d
+
+
+def surface(m):
+    mean, _ = look.TEXTURES[m["tex"]]
+    ao, sharp, clean, tone = masks()
+    uv = cscale(uvs(0), m["tile"])
+    pos = S(S.node("ShaderNodeNewGeometry").outputs["Position"])
+    nz = split(S(S.node("ShaderNodeNewGeometry").outputs["Normal"]))[2]
+    px, py, pz = split(pos)
+    d = cmul(tex(m["tex"], "albedo", uv, True), tuple(1 / c for c in mean))
+    grey = lum(d)
+    d = cmix(vec(grey, grey, grey), d, m["sat"])
+    macro = noise(pos, 0.35, 4.0)
+    c = cscale(cmul(d, m["albedo"]), (0.45 + 1.1 * macro) * (0.80 + 0.40 * tone))
+    joint = 0.0
+    if m["course"]:
+        # assises : rangs de hauteur fixe, blocs décalés d'un rang à l'autre, ton et joint propres à chaque bloc (même calcul que SURFACE)
+        cu, cv, _ = split(uvs(0))
+        ry = cv / m["course"]
+        row = S.math("FLOOR", ry)
+        rx = cu / (m["course"] * 1.9) + S.math("FRACT", S.math("SINE", row * 12.9898) * 43758.5453)
+        col = S.math("FLOOR", rx)
+        fx, fy = rx - col, ry - row
+        dx = S.math("MINIMUM", fx, 1.0 - fx) * m["course"] * 1.9
+        dy = S.math("MINIMUM", fy, 1.0 - fy) * m["course"]
+        joint = (1.0 - step(0.012, 0.045, S.math("MINIMUM", dx, dy) / math.sqrt(m["course"] / 0.62))) * (1.0 - S.math("ABSOLUTE", nz))
+        block = S.math("FRACT", S.math("SINE", row * 78.233 + col * 37.719) * 43758.5453)
+        c = cscale(c, (0.72 + 0.56 * block) * (1.0 - joint * 0.72))
+    if m["streak"]:
+        s = step(0.50, 0.72, noise(vec(px * 1.6, py * 1.6, pz * 0.10), 1.0, 3.0)) * (1.0 - S.math("ABSOLUTE", nz))
+        c = cscale(c, 1.0 - s * m["streak"] * 0.55)
+    dirt, k = m["dirt"]
+    spot = noise(pos, 2.2, 5.0, 0.65)
+    c = cmix(c, cscale(dirt, 0.4 + 0.9 * grey), step(0.25, 0.75, (1.0 - clean) * 1.1 + (spot - 0.5) * 0.9 * step(0.0, 0.2, 1.0 - clean)) * k)
+    wear, k = m["wear"]
+    c = cmix(c, cscale(wear, grey), (1.0 - sharp) * step(0.30, 0.62, spot) * k)
+    c = cscale(c, 0.35 + 0.65 * ao)
+    r = tex(m["tex"], "rough", uv, False)
+    rough = (m["rough"][0] + (m["rough"][1] - m["rough"][0]) * r + (0.12 * (1.0 - ao))).sat()
+    H = look.HAZE
+    haze = step(H["near"], H["far"], S.math("MAXIMUM", S.math("ABSOLUTE", px), S.math("ABSOLUTE", py))) * (1.0 - (1.0 - H["top"]) * step(H["low_m"], H["high_m"], pz))
+    c = cscale(c, 1.0 - haze)
+    nm = S.node("ShaderNodeNormalMap", {"Strength": m["normal"], "Color": tex(m["tex"], "normal", uv, False)}, uv_map="UVMap")
+    principled(c, rough, m["metal"] * (1.0 - haze), S(nm.outputs[0]), (rgb(RENDER["fog_color"]), haze * H["gain"]))
+
+
+def floor(joint):
+    f = look.FLOOR
+    mean, _ = look.TEXTURES[f["tex"]]
+    ao, sharp, clean, tone = masks()
+    pos = S(S.node("ShaderNodeNewGeometry").outputs["Position"])
+    px, py, _ = split(pos)
+    flat = vec(px, py)
+    uv = cscale(uvs(0), f["tile"])
+    d = cmul(tex(f["tex"], "albedo", uv, True), tuple(1 / c for c in mean))
+    grey = lum(d)
+    d = cmix(vec(grey, grey, grey), d, f["sat"])
+    macro = noise(flat, 0.16, 4.0)
+    c = cscale(cmul(d, f["albedo"]), (1.0 - f["tone"] + 2 * f["tone"] * tone) * (0.55 + 0.9 * macro))
+    # fissures : cellules déformées, sur une partie des dalles seulement
+    warp = noise(flat, 1.3, 4.0) - 0.5
+    cell = S(S.node("ShaderNodeTexVoronoi", {"Vector": vec(px + warp * 0.9, py + warp * 0.7), "Scale": f["crack_scale"]}, feature="DISTANCE_TO_EDGE").outputs[0])
+    # largeur irrégulière, tracé interrompu, arêtes ébréchées plus claires
+    share = step(1.0 - f["crack_share"], 1.0 - f["crack_share"] + 0.05, tone) * step(0.36, 0.50, noise(vec(px + 3.0, py + 8.0), 0.8, 3.0))
+    width = 0.0012 + 0.0075 * step(0.35, 0.68, noise(vec(px + 8.3, py + 1.1), 1.1, 3.0))
+    chip = (1.0 - step(0.0, 1.0, (cell - width) / (0.004 + 0.020 * step(0.42, 0.62, noise(vec(px + 5.0, py), 4.3, 3.0))))) * share
+    crack = (1.0 - step(0.35, 1.25, cell / width)) * share
+    # usure des arêtes et passage
+    spot = noise(flat, 3.1, 5.0, 0.65)
+    c = cmix(c, cscale(f["wear"], grey), (1.0 - sharp) * step(0.35, 0.6, spot) * f["edge_wear"])
+    c = cmix(c, cscale(f["wear"], grey), chip * f["chip"])
+    c = cscale(c, 1.0 - crack * (1.0 - f["crack_dark"]))
+    # mousse des bords, suie autour des îlots et des feux
+    edge = S.math("MAXIMUM", S.math("ABSOLUTE", px), S.math("ABSOLUTE", py))
+    c = cmix(c, f["moss"], step(0.52, 0.7, spot * 0.5 + noise(flat, 0.45, 3.0) * 0.6) * step(17.0, 23.5, edge) * 0.8)
+    soot = 0.0
+    spots = [(i["pos"], max(i["size"][0], i["size"][2]) * 0.5) for i in ARENA["islands"]["items"]]
+    for (gx, gz), r in spots:
+        dist = S.math("SQRT", S.math("POWER", px + gz, 2.0) + S.math("POWER", py + gx, 2.0))
+        soot = S.math("MAXIMUM", soot, 1.0 - step(r * 0.7, r + 2.0, dist + (macro - 0.5) * 2.0))
+    c = cmix(c, f["soot"], soot * 0.62 * (0.5 + 0.5 * spot))
+    if joint:
+        c = cmix(f["joint"], cscale(f["moss"], 0.8), step(0.45, 0.7, noise(flat, 0.6, 3.0)) * step(8.0, 23.0, edge))
+    # humidité : film satiné par plaques ; flaques rares, seulement vers les bords
+    ring = step(f["puddle_from"], f["puddle_to"], edge)
+    wet = step(0.38, 0.60, noise(flat, 0.21, 4.0, 0.6)) * f["wet_amount"] * (f["wet_centre"] + (1.0 - f["wet_centre"]) * ring)
+    pud = step(0.600, 0.612, noise(vec(px + 17.0, py + 5.0), 0.30, 3.0) * (0.75 + 0.25 * ring) + (spot - 0.5) * 0.03) * step(0.35, 0.45, ring)
+    c = cscale(c, (1.0 - wet * (1.0 - pud) * (1.0 - f["wet_dark"])) * (0.35 + 0.65 * ao))
+    r = tex(f["tex"], "rough", uv, False)
+    rough = f["rough"][0] + (f["rough"][1] - f["rough"][0]) * r
+    ra, rb, rc = (S.math("FRACT", tone * k) for k in (37.31, 71.93, 113.17))   # hasards propres à la dalle
+    rough = rough * (1.0 - f["slab_gloss"] + 1.5 * f["slab_gloss"] * rc)
+    rough = rough + (f["rough_wet"] - rough) * wet
+    rough = (rough + (f["puddle_rough"] - rough) * pud + (crack + chip) * 0.25 + (1.0 - sharp) * f["wear_rough"]).sat()
+    bump = S.node("ShaderNodeBump", {"Strength": 0.7, "Distance": 0.014, "Height": 1.0 - crack * 0.6 - chip * 0.4})
+    nm = S.node("ShaderNodeNormalMap", {"Strength": f["normal"] * (1.0 - pud), "Color": tex(f["tex"], "normal", uv, False)}, uv_map="UVMap")
+    S.put(bump.inputs["Normal"], S(nm.outputs[0]))
+    lean = cscale(vec(ra - 0.5, rb - 0.5), 2.0 * f["slab_tilt"] * (1.0 - pud))
+    n = S.node("ShaderNodeVectorMath", {0: S(bump.outputs[0]), 1: lean}, operation="ADD")
+    principled(c, rough, 0.0, S(S.node("ShaderNodeVectorMath", {0: S(n.outputs[0])}, operation="NORMALIZE").outputs[0]))
+
+
+def emit(color, strength, alpha=None):
+    e = S(S.node("ShaderNodeEmission", {0: color, 1: strength}).outputs[0])
+    out = S.tree.nodes.new("ShaderNodeOutputMaterial")
+    if alpha is None:
+        S.put(out.inputs[0], e)
+        return
+    t = S(S.node("ShaderNodeBsdfTransparent").outputs[0])
+    S.put(out.inputs[0], S(S.node("ShaderNodeMixShader", {0: alpha, 1: t, 2: e}).outputs[0]))
+
+
+def add_emit(color, strength):
+    """Émission additive (flammes)."""
+    e = S(S.node("ShaderNodeEmission", {0: color, 1: strength}).outputs[0])
+    t = S(S.node("ShaderNodeBsdfTransparent").outputs[0])
+    S.put(S.tree.nodes.new("ShaderNodeOutputMaterial").inputs[0], S(S.node("ShaderNodeAddShader", {0: e, 1: t}).outputs[0]))
+
+
+def material(name):
+    mat = bpy.data.materials.get("F_" + name)
+    if mat:
+        return mat
+    mat = bpy.data.materials.new("F_" + name)
+    mat.use_nodes = True
+    S.tree = mat.node_tree
+    S.tree.nodes.clear()
+    F = ARENA["forges"]
+    u, v, _ = split(uvs(0)) if name not in look.SURFACES else (0, 0, 0)
+    if name in look.SURFACES:
+        surface(look.SURFACES[name])
+    elif name in ("Dalle", "Joint"):
+        floor(name == "Joint")
+    elif name in look.EMISSIVES:
+        h, nits = look.EMISSIVES[name]
+        emit(rgb(h), nits)
+    elif name == "Gueule":
+        fu = F["furnace"]
+        n = noise(vec(u * 3.0, v * 1.1), 1.0, 4.0, 0.6, 0.6)
+        hot = ((1.0 - step(0.0, 0.55, v)) * 0.5 + step(0.35, 0.7, n + 0.25 - v * 0.45) * 0.55).sat()
+        side = step(0.0, 0.16, u) * step(0.0, 0.16, 1.0 - u) * step(0.0, 0.30, 1.0 - v)
+        hot = hot * (0.15 + 0.85 * side)
+        c = cmix(cmix(rgb(fu["molten_deep"]), rgb(fu["mouth_color"]), step(0.0, 0.6, hot)), rgb(fu["molten_core"]), step(0.6, 1.0, hot))
+        emit(c, (0.1 + 1.1 * hot * hot) * fu["mouth_energy"] * RENDER["molten_nits_per_energy"] * RENDER["furnace_mouth_scale"])
+    elif name in ("Braise", "Coulee"):
+        pos = S(S.node("ShaderNodeNewGeometry").outputs["Position"])
+        n = noise(pos, 5.0 if name == "Braise" else 2.6, 5.0, 0.65, 1.2)
+        hot, deep = (rgb(F["ember_color"]), rgb("#3A1405")) if name == "Braise" else (rgb(F["furnace"]["mouth_color"]), rgb(F["furnace"]["molten_deep"]))
+        k = step(0.38, 0.72, n)
+        c = cmix(deep, hot, k)
+        c = cmix(c, rgb(F["furnace"]["molten_core"]), step(0.62, 0.86, n))
+        nits = {"Braise": RENDER["ember_emissive"], "Gueule": F["furnace"]["mouth_energy"] * RENDER["molten_nits_per_energy"] * RENDER["furnace_mouth_scale"],
+                "Coulee": F["furnace"]["run_energy"] * RENDER["molten_nits_per_energy"]}[name]
+        emit(c, (0.05 + 0.95 * k) * nits * 0.35)
+    elif name == "Flamme":
+        # même recette que FLAMME_CODE (build_fonderie_kit.py), à un instant fixe ; v : 0 au pied dans Blender
+        up = v
+        x = (u - 0.5) * 2.0
+        rnd = S(S.node("ShaderNodeObjectInfo").outputs["Random"])
+        t = rnd * 40.0
+        w = noise(vec(u * 2.2 + t, up * 1.6 - t), 1.0, 2.0) - 0.5
+        n = noise(vec(u * 4.5 + w * 2.0 + t, up * 2.4 - t * 1.7), 1.0, 4.0, 0.6)
+        body = 1.0 - S.math("ABSOLUTE", x + w * up * 2.3) / (1.0 - up * 0.62)
+        a = step(0.0, 0.55, body - up * 0.55 + (n - 0.5) * 2.1) * (1.0 - step(0.72, 1.0, up)) * step(0.0, 0.06, up)
+        core = step(0.45, 0.95, a * (1.15 - up))
+        c = cmix(cmix(rgb(F["flame_deep"]), rgb(F["flame_colors"][0]), step(0.05, 0.6, a)), rgb(F["flame_colors"][1]), core)
+        add_emit(c, a * look.EFFECTS["flame_nits"] * (0.35 + 0.65 * core))
+    elif name == "Vapeur":
+        layer = S.math("FLOOR", u * 0.9999)
+        u = u - layer
+        t = S(S.node("ShaderNodeObjectInfo").outputs["Random"]) * 50.0 + layer * 7.3
+        w = noise(vec(u * 1.5 + t, v * 1.2 - t), 1.0, 2.0) - 0.5
+        n = noise(vec(u * 2.6 + w * 1.4 + t, v * 2.4 - t), 1.0, 5.0, 0.6)
+        x = (u - 0.5) * 2.0 - 0.35 * v
+        wide = 0.22 + 0.55 * v
+        a = (1.0 - step(0.0, 1.0, S.math("ABSOLUTE", x + w * 0.9) / wide)) * step(0.28, 0.80, n) * step(0.0, 0.10, v) * (1.0 - step(0.35, 1.0, v))
+        d = S(S.node("ShaderNodeBsdfDiffuse", {0: look.EFFECTS["steam_albedo"]}).outputs[0])
+        tr = S(S.node("ShaderNodeBsdfTranslucent", {0: look.EFFECTS["steam_albedo"]}).outputs[0])
+        b = S(S.node("ShaderNodeMixShader", {0: 0.5, 1: d, 2: tr}).outputs[0])
+        t0 = S(S.node("ShaderNodeBsdfTransparent").outputs[0])
+        S.put(S.tree.nodes.new("ShaderNodeOutputMaterial").inputs[0], S(S.node("ShaderNodeMixShader", {0: a * look.EFFECTS["steam_alpha"], 1: t0, 2: b}).outputs[0]))
+    else:
+        emit((1, 0, 1), 1.0)
+    return mat
+
+
+# =====================================================================================================================
+# Ciel (même fonction que CIEL_CODE), scène, lumières
+# =====================================================================================================================
+def sky_image(w=4096, h=2048):
+    sk = ARENA["sky"]
+    ang = math.radians(LIGHT["moon_rotation_deg"][0]), math.radians(LIGHT["moon_rotation_deg"][1])
+    sun = np.array([math.cos(ang[0]) * math.sin(ang[1]), -math.sin(ang[0]), math.cos(ang[0]) * math.cos(ang[1])])
+    # équirectangulaire de Blender : le centre regarde +X de Blender = -z de Godot (nord), u croissant vers -Y
+    jj, ii = np.mgrid[0:h, 0:w]
+    lon = -((ii + 0.5) / w - 0.5) * 2 * math.pi
+    lat = ((jj + 0.5) / h - 0.5) * math.pi
+    bx, by, bz = np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)
+    d = np.stack((-by, bz, -bx), -1)   # Blender (x, y, z) = (-gz, -gx, gy)
+    fr = lambda x: x - np.floor(x)
+
+    def nz(p):
+        i, f = np.floor(p), fr(p)
+        f = f * f * (3 - 2 * f)
+        hh = lambda a, b: fr(np.sin((i[..., 0] + a) * 41.37 + (i[..., 1] + b) * 289.13) * 16743.17)
+        return (hh(0, 0) * (1 - f[..., 0]) + hh(1, 0) * f[..., 0]) * (1 - f[..., 1]) + (hh(0, 1) * (1 - f[..., 0]) + hh(1, 1) * f[..., 0]) * f[..., 1]
+
+    fbm = lambda p: nz(p) * .46 + nz(p * 2.03 + 1.7) * .25 + nz(p * 4.07 + 3.1) * .14 + nz(p * 8.11 + 5.3) * .09 + nz(p * 16.3 + 7.9) * .06
+
+    def ss(a, b, x):
+        t = np.clip((x - a) / (b - a), 0, 1)
+        return t * t * (3 - 2 * t)
+    mix = lambda a, b, t: a + (b - a) * t[..., None]
+    C = {k: np.array(rgb(sk[k])) for k in ("zenith", "horizon", "cloud_lit", "cloud_dark", "ground", "sun_glow")}
+    alt = d[..., 1]
+    col = mix(C["horizon"], C["zenith"], ss(-.02, .55, alt))
+    col = mix(col, C["ground"], 1 - ss(-.15, 0, alt))
+    cuv = np.stack((d[..., 0], d[..., 2]), -1) / np.maximum(alt + look.SKY["flatten"], .04)[..., None] * sk["cloud_scale"] * look.SKY["scale"] + np.array([sk["cloud_offset"], sk["cloud_offset"] * .37])
+    warp = np.stack((nz(cuv * .9 + 4.0), nz(cuv * .9 + 9.0)), -1) - .5
+    cuv = cuv + warp * look.SKY["warp"]
+    n, n2 = fbm(cuv), fbm(cuv * 2.3 + 11)
+    thr = 1 - sk["cover"]
+    c = ss(thr * .75, thr * .75 + sk["cover_softness"] * look.SKY["soft"], n * .8 + n2 * .3)
+    toward = np.maximum(d @ sun, 0)
+    c = c * (1 - look.SKY["moon_clear"] * ss(math.cos(math.radians(15)), math.cos(math.radians(3)), toward + (n - .5) * .03))
+    # relief : différence de densité vers le soleil (ventres sombres, crêtes claires)
+    s2 = np.array([sun[0], sun[2]]) / math.hypot(sun[0], sun[2]) * .22
+    relief = np.clip((n - fbm(cuv + s2)) * look.SKY["relief"] + .5, 0, 1)
+    lit = ss(.25, .8, relief * .65 + n2 * .45) * look.SKY["lit"] + toward ** 4 * .4
+    col = mix(col, mix(C["cloud_dark"], C["cloud_lit"], np.clip(lit, 0, 1)), c * ss(-.01, .12, alt)) * look.SKY["gain"]
+    col = col + C["sun_glow"] * (sk["sun_strength"] * (toward ** 420 * 1.1 + toward ** 24 * .8 + toward ** 5 * .25) * (1 - c * .5) * ss(-.01, .12, alt))[..., None]
+    # liseré : bords minces des nuages traversés par la lune ; disque voilé, mers sombres
+    col = col + C["cloud_lit"] * (look.SKY["edge"] * 4 * c * (1 - c) * (.25 + toward ** 3) * ss(-.01, .12, alt))[..., None]
+    r = np.degrees(np.arccos(np.clip(d @ sun, -1, 1))) / look.SKY["moon_deg"]
+    disc = (1 - ss(.93, 1.0, r)) * (1 - .72 * ss(.42, .62, nz(d[..., [0, 1]] * 75.0) * .65 + nz(d[..., [0, 1]] * 170.0) * .35)) * (1 - .35 * np.clip(r, 0, 1) ** 4)
+    col = col + np.array(rgb(LIGHT["moon_color"])) * (look.SKY["moon_nits"] * disc * (1 - .85 * c))[..., None]
+    return np.concatenate((col, np.ones((h, w, 1))), -1).astype(np.float32)
+
+
+def import_glb(path):
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    return [o for o in bpy.data.objects if o not in before]
+
+
+def build_scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    tmp = tempfile.mkdtemp()
+    glb, js = os.path.join(tmp, "kit.glb"), os.path.join(tmp, "p.json")
+    with open(glb, "wb") as f:
+        f.write(gzip.open(KIT).read())
+    subprocess.run(["bash", os.path.join(HERE, "placements.sh"), js], check=True)
+    with open(js) as f:
+        plan = json.load(f)
+    kit = {o.name.split(".")[0]: o for o in import_glb(glb) if o.type == "MESH"}
+    for o in kit.values():
+        for i, m in enumerate(o.data.materials):
+            if m.name.split(".")[0] not in ("Ciel", "Cendres", "Escarbilles"):
+                o.data.materials[i] = material(m.name.split(".")[0])
+        o.hide_render = True
+    rng = random.Random(7)
+    grains = []
+    for name, x, y, z, yaw, sx, sy, sz in plan["placements"]:
+        M = Matrix.Translation((x / 100, -y / 100, z / 100)) @ Matrix.Rotation(-math.radians(yaw), 4, "Z") @ Matrix.Diagonal((sx, sy, sz, 1))
+        if name == "ciel":
+            continue
+        if name in ("cendres", "escarbilles"):
+            grains.append((name, M))
+            continue
+        o = bpy.data.objects.new("P_" + name, kit[name].data)
+        o.matrix_world = M
+        sc.collection.objects.link(o)
+        if name.startswith(("chateau", "cheminee")) or name in ("flamme", "vapeur"):
+            o.visible_shadow = False
+    # porte du boss : modèle du jeu, Y du maillage vers la cour
+    d = ARENA["boss_door"]
+    x = -ARENA["half"] + 8 * (d["bay"] + 0.5)
+    door = import_glb(os.path.join(REPO, "assets", "models", "environment", "env_porte_forge.glb"))
+    P = Matrix.Translation((ARENA["half"] + d["z"], x, 0))   # côté nord : x du mur = -x de Godot
+    P = P @ Matrix.Rotation(math.radians(90), 4, "Z")
+    for o in door:
+        if o.parent is None:
+            o.matrix_world = P @ o.matrix_world
+        if o.type == "MESH":
+            for i, m in enumerate(o.data.materials):
+                o.data.materials[i] = material("Rouille" if "ouill" in (m.name if m else "") else "Acier")
+            if len(o.data.uv_layers) < 3:
+                for _ in range(3 - len(o.data.uv_layers)):
+                    o.data.uv_layers.new()
+                for a, val in ((1, (0.9, 0.0)), (2, (1.0, 0.5))):
+                    o.data.uv_layers[a].data.foreach_set("uv", val * len(o.data.loops))
+                for a, n in enumerate(("UVMap", "UVMap.001", "UVMap.002")):
+                    o.data.uv_layers[a].name = n
+    lights(sc, plan["lights"])
+    world(sc)
+    return sc, grains, rng
+
+
+def lights(sc, plan):
+    def point(loc, color, cd, radius, shadow, reach):
+        L = bpy.data.lights.new("L", "POINT")
+        L.energy, L.color, L.shadow_soft_size = 4 * math.pi * cd, color, radius
+        L.use_shadow = shadow
+        # portée d'Unreal : fenêtre (1 - (d/R)^4)^2 sur la chute en 1/d²
+        L.use_nodes = True
+        S.tree = L.node_tree
+        S.tree.nodes.clear()
+        ray = S(S.node("ShaderNodeLightPath").outputs["Ray Length"])
+        q = S.math("POWER", ray / reach, 4.0)
+        win = S.math("POWER", (1.0 - q).sat(), 2.0)
+        out = S.tree.nodes.new("ShaderNodeOutputLight")
+        S.put(out.inputs[0], S(S.node("ShaderNodeEmission", {0: (1, 1, 1), 1: win}).outputs[0]))
+        o = bpy.data.objects.new("L", L)
+        o.location = loc
+        o.visible_camera = o.visible_glossy = False
+        sc.collection.objects.link(o)
+    al, R = ARENA["alcoves"], RENDER
+    fire = R["fire_source_radius_cm"] / 100
+    spec = {
+        "Brazier": (LIGHT["brazier_color"], LIGHT["brazier_energy"] * R["brazier_cd_per_energy"], fire, True, LIGHT["brazier_range"]),
+        "Focal": (LIGHT["focal_color"], LIGHT["focal_energy"] * R["focal_cd_per_energy"], fire, True, LIGHT["focal_range"]),
+        "Alcove": (R["alcove_color"], al["light_energy"] * R["alcove_cd_per_energy"], 0.1, False, R.get("alcove_range_m", al["light_range"])),
+        "Door": (ARENA["boss_door"]["light_color"], ARENA["boss_door"]["light_energy"] * R["door_cd_per_energy"], 0.1, False, al["light_range"]),
+        "DoorSill": (ARENA["boss_door"]["light_color"], R["door_sill_energy"] * R["door_cd_per_energy"], 0.1, False, 5.0),
+        "CourtFill": (R["bay_fill_color"], R["court_fill_cd"], 0.3, True, R["court_fill_range_m"]),
+        "BayFill": (R["bay_fill_color"], R["bay_fill_cd"], 0.3, False, R["bay_fill_range_m"]),
+    }
+    for kind, x, y, z in plan:
+        c, cd, rad, sh, reach = spec[kind]
+        if cd > 0:
+            point((x / 100, -y / 100, z / 100), rgb(c), cd, rad, sh, reach)
+    sun = bpy.data.lights.new("Lune", "SUN")
+    sun.energy = LIGHT["moon_energy"] * R["moon_lux_per_energy"]
+    sun.color = rgb(LIGHT["moon_color"])
+    sun.angle = math.radians(2 * 1.75)
+    rx, ry = (math.radians(a) for a in LIGHT["moon_rotation_deg"][:2])
+    g = Vector((-math.cos(rx) * math.sin(ry), math.sin(rx), -math.cos(rx) * math.cos(ry)))   # sens de la lumière, Godot
+    o = bpy.data.objects.new("Lune", sun)
+    o.rotation_mode = "QUATERNION"
+    o.rotation_quaternion = Vector((-g.z, -g.x, g.y)).to_track_quat("-Z", "Y")
+    sc.collection.objects.link(o)
+    # part spéculaire de la lune (Moon->SpecularScale) : une lampe pour le diffus, une pour les reflets
+    o.visible_glossy = False
+    shine = sun.copy()
+    shine.energy = sun.energy * R["moon_specular_scale"]
+    p = bpy.data.objects.new("LuneReflets", shine)
+    p.rotation_mode = "QUATERNION"
+    p.rotation_quaternion = o.rotation_quaternion
+    p.visible_diffuse = False
+    sc.collection.objects.link(p)
+    # contre-lumière des personnages seulement (presentation.json > character_fill, BSArenaStage::SpawnCharacterFill)
+    cf = json.load(open(os.path.join(REPO, "unreal", "BestSlayer", "Data", "presentation.json"), encoding="utf-8"))["character_fill"]
+    fill = bpy.data.lights.new("Personnages", "SUN")
+    own = RENDER.get("character_fill_lux", -1.0)   # réglage de l'arène, sinon valeur commune (FBSArenaStage::ResolveCharacterFillLux)
+    fill.energy, fill.color, fill.angle, fill.use_shadow = own if own >= 0 else cf["lux"], rgb(cf["color"]), 0.01, False
+    q = bpy.data.objects.new("Personnages", fill)
+    pitch = math.radians(cf["pitch_deg"])
+    flat = Vector((g.z, g.x, 0)).normalized()   # opposée à la lune
+    q.rotation_mode = "QUATERNION"
+    q.rotation_quaternion = (flat * math.cos(pitch) + Vector((0, 0, math.sin(pitch)))).to_track_quat("-Z", "Y")
+    CAST = bpy.data.collections.new("Figurants")
+    q.light_linking.receiver_collection = CAST
+    sc.collection.objects.link(q)
+
+
+def world(sc):
+    img = bpy.data.images.new("ciel", 4096, 2048, float_buffer=True, is_data=True)
+    img.pixels.foreach_set(sky_image().ravel())
+    img.pack()
+    w = sc.world = bpy.data.worlds.new("w")
+    w.use_nodes = True
+    S.tree = w.node_tree
+    S.tree.nodes.clear()
+    env = S(S.node("ShaderNodeTexEnvironment", image=img).outputs[0])
+    cam = S(S.node("ShaderNodeLightPath").outputs["Is Camera Ray"])
+    k = LIGHT["physique"]["sky_energy"] * RENDER["sky_light_per_energy"]
+    bg = S(S.node("ShaderNodeBackground", {0: env, 1: k + (1.0 - k) * cam}).outputs[0])
+    S.put(S.tree.nodes.new("ShaderNodeOutputWorld").inputs[0], bg)
+
+
+def camera(hero, yaw, pitch):
+    """Caméra de jeu : champ 102° en largeur, pivot 1,6 m, recul 3,9 m, épaule 1,1 m."""
+    a = math.radians(yaw)
+    fwd = Vector((math.cos(a), -math.sin(a), 0))
+    right = Vector((-math.sin(a), -math.cos(a), 0))
+    p = math.radians(pitch)
+    look_dir = fwd * math.cos(p) + Vector((0, 0, math.sin(p)))
+    pivot = Vector((-hero[1], -hero[0], 1.6)) + right * 1.1
+    return pivot - look_dir * 3.9, look_dir, right
+
+
+def place_grains(sc, grains, eye, view, right):
+    """Cendres et escarbilles à un instant : même mouvement que GRAINS_CODE, dépliés face à la caméra."""
+    up = right.cross(view)
+    for o in [o for o in bpy.data.objects if o.name.startswith("G_")]:
+        bpy.data.objects.remove(o)
+    specs = {a["node"]: a for a in LIGHT["atmosphere"]}
+    rng = random.Random(3)
+    for kind, mat, spec in (("cendres", "G_Cendre", specs["Cendres"]), ("escarbilles", "G_Etincelle", specs["Escarbilles"])):
+        V, F = [], []
+        for name, M in grains:
+            if name != kind:
+                continue
+            for _ in range(320 if kind == "cendres" else 20):
+                r = [rng.random() for _ in range(4)]
+                if kind == "cendres":
+                    p = Vector((rng.uniform(-26, 26), rng.uniform(-26, 26), rng.uniform(0, 12)))
+                    s = spec["size"] * (0.5 + 0.7 * r[2])
+                else:
+                    age = r[0]
+                    rise = spec["drift"][1] * spec["lifetime"] * age * (0.6 + 0.8 * r[1])
+                    p = M.translation + Vector((math.sin(age * 9 + r[2] * 6) * 0.5 * age + (r[2] - .5) * 1.6 * age, math.cos(age * 8 + r[3] * 6) * 0.5 * age + (r[3] - .5) * 1.6 * age, rise))
+                    s = spec["size"] * (1 - age) * (0.5 + 0.6 * r[3])
+                b = len(V)
+                h = s * 0.5
+                V += [p + right * (h * x) + up * (h * y) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+                F.append((b, b + 1, b + 2, b + 3))
+        me = bpy.data.meshes.new("G_" + kind)
+        me.from_pydata(V, [], F)
+        me.uv_layers.new(name="UVMap").data.foreach_set("uv", [0, 0, 1, 0, 1, 1, 0, 1] * len(F))
+        m = bpy.data.materials.get(mat)
+        if not m:
+            m = bpy.data.materials.new(mat)
+            m.use_nodes = True
+            S.tree = m.node_tree
+            S.tree.nodes.clear()
+            q = split(uvs(0))
+            disc = 1.0 - step(0.35, 1.0, S.math("SQRT", S.math("POWER", q[0] * 2.0 - 1.0, 2.0) + S.math("POWER", q[1] * 2.0 - 1.0, 2.0)))
+            if kind == "cendres":
+                d = S(S.node("ShaderNodeBsdfDiffuse", {0: rgb(spec["color"])}).outputs[0])
+                t0 = S(S.node("ShaderNodeBsdfTransparent").outputs[0])
+                S.put(S.tree.nodes.new("ShaderNodeOutputMaterial").inputs[0], S(S.node("ShaderNodeMixShader", {0: disc * spec["alpha"], 1: t0, 2: d}).outputs[0]))
+            else:
+                emit(rgb(spec["color"]), look.EFFECTS["spark_nits"], disc)
+        me.materials.append(m)
+        o = bpy.data.objects.new("G_" + kind, me)
+        o.visible_shadow = False
+        sc.collection.objects.link(o)
+
+
+def actors(sc, hero, yaw, foes):
+    """Héros et ennemis du jeu, à l'échelle : lisibilité des silhouettes et des pieds sur le sol."""
+    for o in [o for o in bpy.data.objects if o.get("figurant")]:
+        o.hide_render = True
+
+    def put(path, height, at, face, key):
+        got = [o for o in bpy.data.objects if o.get("figurant") == key]
+        if not got:
+            got = import_glb(path)
+            for o in got:
+                o["figurant"] = key
+                if o.type == "MESH":
+                    bpy.data.collections["Figurants"].objects.link(o)
+        for o in got:
+            o.hide_render = o.type != "MESH" or o.name.startswith("Icosphere")
+        dg = bpy.context.evaluated_depsgraph_get()
+        roots = [o for o in got if o.parent is None]
+        for o in roots:
+            if "base" not in o:
+                o["base"] = [c for row in o.matrix_world for c in row]
+            b = o["base"]
+            o.matrix_world = Matrix((b[0:4], b[4:8], b[8:12], b[12:16]))
+        dg.update()
+        zs = [(o.evaluated_get(dg).matrix_world @ Vector(c)).z for o in got if not o.hide_render for c in o.evaluated_get(dg).bound_box]
+        k = height / (max(zs) - min(zs))
+        T = Matrix.Translation((-at[1], -at[0], -min(zs) * k)) @ Matrix.Rotation(math.radians(90 - face), 4, "Z") @ Matrix.Scale(k, 4)
+        for o in roots:
+            o.matrix_world = T @ o.matrix_world
+    mod = os.path.join(REPO, "assets", "models")
+    put(os.path.join(mod, "characters", "chr_fantassin_anim.glb"), 1.75, hero, yaw, "hero")
+    if foes:
+        a = math.radians(yaw)
+        f, r = (math.sin(a), -math.cos(a)), (math.cos(a), math.sin(a))
+        at = lambda d, s: (hero[0] + f[0] * d + r[0] * s, hero[1] + f[1] * d + r[1] * s)
+        for name, h, d, s in (("faucheur", 2.0, 7, 3.6), ("tireur", 1.7, 13, -4.5), ("tank", 2.6, 11, 1.0), ("petard", 1.1, 6, -3.2)):
+            put(os.path.join(mod, "enemies", "enm_{}_tripo_rig.glb".format(name)), h, at(d, s), yaw + 180, name)
+
+
+# =====================================================================================================================
+# Image : brouillard, exposition, courbe du film d'Unreal, étalonnage
+# =====================================================================================================================
+def film(x):
+    """Courbe du film d'Unreal (FilmSlope .88, FilmToe .55, FilmShoulder .26, FilmBlackClip 0, FilmWhiteClip .04), en AP1."""
+    A = np.array([[0.61312, 0.33952, 0.04737], [0.07019, 0.91636, 0.01345], [0.02062, 0.10957, 0.86961]])
+    L = np.array([0.27223, 0.67408, 0.05369])
+    c = np.maximum(x @ A.T, 0)
+    y = c @ L
+    c = np.maximum(y[..., None] + (c - y[..., None]) * 0.96, 1e-6)
+    slope, toe, sh, white = .88, .55, .26, .04
+    ts, ss = 1 - toe, 1 + white - sh
+    bt = .18 / ts - 1
+    tm = math.log10(.18) - .5 * math.log((1 + bt) / (1 - bt)) * (ts / slope)
+    sm = (1 - toe) / slope - tm
+    shm = sh / slope - sm
+    lc = np.log10(c)
+    st = slope * (lc + sm)
+    toe_c = np.where(lc < tm, 2 * ts / (1 + np.exp(-2 * slope / ts * (lc - tm))), st)
+    sh_c = np.where(lc > shm, 1 + white - 2 * ss / (1 + np.exp(2 * slope / ss * (lc - shm))), st)
+    t = np.clip((lc - tm) / (shm - tm), 0, 1)
+    t = (3 - 2 * (1 - t if shm < tm else t)) * (1 - t if shm < tm else t) ** 2
+    o = np.maximum(toe_c + (sh_c - toe_c) * t, 0)
+    y = o @ L
+    o = y[..., None] + (o - y[..., None]) * 0.93
+    return np.clip(o @ np.linalg.inv(A).T, 0, 1)
+
+
+def develop(exr, png, eye, fwd, right):
+    import OpenEXR
+    from PIL import Image
+    from scipy.ndimage import gaussian_filter
+    ch = {}
+    for p in OpenEXR.File(exr).parts:
+        for k, v in p.channels.items():
+            ch[k] = v.pixels
+    img = ch["ViewLayer.Combined"][..., :3].astype(np.float64)
+    z = ch["ViewLayer.Depth.Z"].astype(np.float64)
+    h, w = z.shape
+    # brouillard de hauteur exponentiel d'Unreal, couleur explicite
+    up = np.array(right.cross(fwd))
+    t = math.tan(math.radians(51))
+    xs, ys = np.meshgrid((np.arange(w) + .5) / w * 2 - 1, (1 - (np.arange(h) + .5) / h * 2) * h / w)
+    ray = np.array(fwd)[None, None] + np.array(right)[None, None] * (xs * t)[..., None] + up[None, None] * (ys * t)[..., None]
+    n = np.linalg.norm(ray, axis=-1)
+    sky = z > 1e5
+    dist = np.where(sky, RENDER.get("fog_sky_distance_m", 900.0), z * (1.0 if z[~sky].min() < 0 else n * 1.0))
+    dens = LIGHT["fog_density"] * RENDER["fog_density_scale"]
+    fall = RENDER["fog_height_falloff"] * 0.1   # par mètre
+    dz = ray[..., 2] / n * dist
+    k = fall * dz
+    height = np.where(np.abs(k) < 1e-3, math.log(2) * 1.0, (1 - np.exp2(-np.clip(k, -30, 60))) / np.where(np.abs(k) < 1e-3, 1, k))
+    height = np.where(np.abs(k) < 1e-3, math.log(2), height)
+    f = np.exp2(-dens * 0.1 * dist * np.exp2(-fall * eye.z) * height)
+    f = np.maximum(f, 1 - RENDER.get("fog_max_opacity", 1.0))[..., None]
+    fog = np.array(rgb(RENDER.get("fog_color", GRADE.get("fog_color", "#3B3E44")))) * RENDER.get("fog_luminance", 1.0)
+    img = img * f + fog * (1 - f)
+    img *= 2 ** RENDER["exposure_ev100"]
+    # halo : somme de flous, dosée comme BloomIntensity
+    b = np.minimum(img, 60)
+    glow = sum(np.stack([gaussian_filter(b[..., c], w * s) for c in range(3)], -1) * k for s, k in ((.003, .35), (.012, .14), (.04, .05)))
+    img = img + glow * LIGHT["glow_intensity"] * RENDER.get("bloom_scale", 1.0) * 0.35
+    img = img * (1 - LIGHT["vignette_alpha"] * 1.25 * 0.35 * ((xs ** 2 + ys ** 2)[..., None]))
+    # contraste et saturation du post-traitement (autour de 0,18), puis courbe du film et sRGB
+    y = (img @ np.array([.2722, .6741, .0537]))[..., None]
+    img = np.maximum(y + (img - y) * RENDER.get("grade_saturation", 1.0), 0)
+    img = (img / .18) ** RENDER.get("grade_contrast", 1.0) * .18
+    o = film(img)
+    o = np.where(o <= .0031308, o * 12.92, 1.055 * np.maximum(o, 1e-9) ** (1 / 2.4) - .055)
+    stops = GRADE.get("s_stops")
+    if stops and RENDER.get("grade_curve", 0.0) > 0:
+        g = np.empty_like(o)
+        for c in range(3):
+            g[..., c] = np.interp(o[..., c], [s[0] for s in stops], [int(s[1][1 + 2 * c:3 + 2 * c], 16) / 255 for s in stops])
+        o = o + (g - o) * RENDER["grade_curve"]
+    Image.fromarray((np.clip(o, 0, 1) * 255 + .5).astype(np.uint8)).save(png)
+    Y = o @ np.array([.2126, .7152, .0722])
+    q = Y[int(h * .62):, int(w * .30):int(w * .95)]
+    s = lambda a: (a.max(-1) - a.min(-1)) / np.maximum(a.max(-1), 1e-6)
+    return "luminance {:.3f}, noirs (< 0,03) {:.1%}, sol proche {:.3f}, saturation du ciel {}".format(
+        Y.mean(), (Y < .03).mean(), q.mean(), "{:.2f}".format(float(s(o[sky]).mean())) if sky.mean() > .002 else "hors champ")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("dossier")
+    ap.add_argument("vues", nargs="*")
+    ap.add_argument("--taille", default="960x540")
+    ap.add_argument("--ech", type=int, default=48)
+    ap.add_argument("--blend")
+    a = ap.parse_args()
+    sc, grains, _ = build_scene()
+    w, h = (int(v) for v in a.taille.split("x"))
+    sc.render.engine = "CYCLES"
+    c = sc.cycles
+    c.samples, c.use_denoising, c.denoiser = a.ech, True, "OPENIMAGEDENOISE"
+    c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transparent_max_bounces = 4, 3, 2, 12
+    c.caustics_reflective = c.caustics_refractive = False
+    c.sample_clamp_indirect = 3.0
+    c.use_light_tree = True
+    sc.render.resolution_x, sc.render.resolution_y = w, h
+    sc.render.use_persistent_data = True
+    sc.render.image_settings.media_type = "MULTI_LAYER_IMAGE"
+    sc.render.image_settings.file_format = "OPEN_EXR_MULTILAYER"
+    sc.view_layers[0].use_pass_z = True
+    cam = bpy.data.cameras.new("cam")
+    cam.sensor_width, cam.angle, cam.clip_end = 36, math.radians(102), 3000
+    co = bpy.data.objects.new("cam", cam)
+    sc.collection.objects.link(co)
+    sc.camera = co
+    os.makedirs(a.dossier, exist_ok=True)
+    for name in a.vues or VIEWS:
+        hero, yaw, pitch, foes = VIEWS[name]
+        eye, fwd, right = camera(hero, yaw, pitch)
+        co.location = eye
+        co.rotation_mode = "QUATERNION"
+        co.rotation_quaternion = fwd.to_track_quat("-Z", "Y")
+        actors(sc, hero, yaw, foes)
+        place_grains(sc, grains, eye, fwd, right)
+        exr = os.path.join(tempfile.mkdtemp(), "v.exr")
+        sc.render.filepath = exr
+        bpy.ops.render.render(write_still=True)
+        print(name, ":", develop(exr, os.path.join(a.dossier, name + ".png"), eye, fwd, right), flush=True)
+
+
+if __name__ == "__main__":
+    main()

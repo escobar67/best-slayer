@@ -48,6 +48,8 @@ private:
 	TArray<FFog> Fogs;
 	TArray<FEye> Eyes;
 	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> SkyPaints;
+	/** Matières à part de jour (« Nuit ») : ciel et brume de La Fonderie. */
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> Glows;
 	/** Couleurs de jour de chaque matériau du ciel peint, dans l'ordre de SkyPaints. */
 	TArray<TArray<FPaint>> SkyColors;
 	/** Part que la capture du ciel perd d'elle-même. */

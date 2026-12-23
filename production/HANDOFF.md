@@ -18,6 +18,16 @@
   chaque signal, garder un `FBSRunHudSignalGlide` dans le HUD (`Update` puis `Paint`) avec `bBossBar`, `bBanner` et `HudScale` ; « Rejouer
   ensemble » émet `replay`, que sa branche doit mener au salon ; courte protection du héros au retour de liaison. **ATTEND LE PC** : compilation
   MSVC, AltGr sur AZERTY, pavé à la manette, deux vraies machines.
+- 2026-12-23 (Claude, fil « Améliorer le décor de la Fonderie ») : **décor de la Fonderie refait sous Unreal**
+  (`design/art/art-bible.md`, `moodboard/arene-industrielle.png`, `unreal/DECISIONS.md` F-01 à F-17). Kit de 40 modules
+  (`unreal/tools/arena/fonderie/build_kit.py` → `SourceAssets/Fonderie/kit_fonderie.glb.gz`) : cinq machines, herses, haut-fourneau,
+  murs, tours, forges, îlots, château, ciel peint, sol en grandes dalles ; matières et import par
+  `build_fonderie_kit.py`, pose par `BSFonderieKit`, sonde de navigation corrigée. Si le kit n'est pas importé, l'ancien
+  décor revient. **Jamais compilé avec MSVC ni vu dans le moteur** : les images viennent de `preview.py` (Blender).
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh fonderie`, `python3 unreal/tools/arena/fonderie/check_fonderie.py`,
+  `python3 unreal/tools/arena/fonderie/preview.py <dossier>`.
+  **Attend le PC** : `powershell -ExecutionPolicy Bypass -File unreal\tools\arena\validate-fonderie.ps1` (compilation, import,
+  carte, sonde, captures), puis luminance, grain MegaLights, images par seconde avec une vague.
 - 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **coop en ligne, côté écran** : porte (ouvrir, rejoindre), salon
   (héros, puis équipe, réglages et adresses), reconnexion (`UI/Menus/BSMenuOnline`), dessin des signaux (`UI/Hud/BSRunHudSignals`), entrée
   « Coop en ligne » à l'accueil (cachée tant que le réseau n'est pas lié). Décisions D-37 à D-41. Tests `BestSlayer.Menus.Salon*`,
