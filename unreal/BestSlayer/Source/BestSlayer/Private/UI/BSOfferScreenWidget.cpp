@@ -72,6 +72,17 @@ void UBSOfferScreenWidget::SetCards(const TArray<FBSOfferCard>& Cards)
 	Queue.SetCards(Cards);
 }
 
+void UBSOfferScreenWidget::SkipOffer()
+{
+	if (!Queue.IsOpen() || Queue.HasCards())
+	{
+		return;
+	}
+	Queue.Skip();
+	if (Queue.PendingCount() > 0) { OpenIfIdle(); }
+	else { ClearOffers(); }
+}
+
 void UBSOfferScreenWidget::ClearOffers()
 {
 	Queue.Clear();
@@ -265,6 +276,14 @@ FReply UBSOfferScreenWidget::NativeOnKeyDown(const FGeometry& InGeometry, const 
 	}
 	const FKey K = InKeyEvent.GetKey();
 	bGamepadLast = K.IsGamepadKey();
+	// Une touche tenue (saut, attaque) ne choisit jamais : elle prolonge le verrou, comme dans levelup_ui.gd
+	const bool bPicks = K == EKeys::One || K == EKeys::NumPadOne || K == EKeys::Two || K == EKeys::NumPadTwo || K == EKeys::Three || K == EKeys::NumPadThree
+		|| K == EKeys::Enter || K == EKeys::SpaceBar || K == EKeys::Gamepad_FaceButton_Bottom;
+	if (bPicks && InKeyEvent.IsRepeat())
+	{
+		Queue.NotePress();
+		return FReply::Handled();
+	}
 	if (K == EKeys::One || K == EKeys::NumPadOne) { TryChoose(0); return FReply::Handled(); }
 	if (K == EKeys::Two || K == EKeys::NumPadTwo) { TryChoose(1); return FReply::Handled(); }
 	if (K == EKeys::Three || K == EKeys::NumPadThree) { TryChoose(2); return FReply::Handled(); }

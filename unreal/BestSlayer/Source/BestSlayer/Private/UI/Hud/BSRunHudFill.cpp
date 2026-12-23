@@ -43,7 +43,7 @@ FBSRunHudItem BSRunHudFill::Item(const FBSItemDef& Def, int32 Count, const FBSFl
 	Out.Id = Def.Id;
 	Out.Name = Def.Name;
 	Out.Rarity = Def.Rarity;
-	Out.Description = Def.Description;
+	Out.Description = BSRunHudFormat::Clean(Def.Description);
 	Out.Emblem = BSRunHudArt::Emblem(CardArt, Def);
 	Out.Count = Count;
 	Out.bAugment = Def.IsKitItem();

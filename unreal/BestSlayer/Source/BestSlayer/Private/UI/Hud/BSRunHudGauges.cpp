@@ -95,14 +95,17 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 		if (C.ImageSize(TEXT("v3/slot.png")).X > 0.f) { C.Image(TEXT("v3/slot.png"), R, {0.f, 0.f, 1.f, 1.f}, GaugeWhite); }
 		else { C.Box(R, Ink.WithA(0.82f)); }
 		const bool bIcon = C.ImageSize(S.Icon).X > 0.f;
-		if (bIcon) { C.Image(S.Icon, R.Grow(-Px * 0.16f), {0.f, 0.f, 1.f, 1.f}, bReady ? GaugeWhite : FBSMenuColor{0.55f, 0.57f, 0.6f, 1.f}); }
+		if (bIcon) { C.Image(S.Icon, R.Grow(-Px * 0.16f), {0.f, 0.f, 1.f, 1.f}, bReady ? GaugeWhite : FBSMenuColor{0.7f, 0.72f, 0.76f, 1.f}); }
 		if (!bReady)
 		{
 			const float Veil = Px * (1.f - FMath::Clamp(S.Ready, 0.f, 1.f));
-			C.Box({X, Y, Px, Veil}, FBSMenuColor{0.f, 0.f, 0.f, 0.55f});
-			C.Box({X, Y + FMath::Max(Veil - 2.f, 0.f), Px, 2.f}, Tone.WithA(0.85f));
+			C.Box({X, Y, Px, Veil}, FBSMenuColor{0.f, 0.f, 0.f, 0.42f});
+			// Le niveau se lit sur les bords : le chiffre reste net au milieu
+			const float Level = Y + FMath::Max(Veil - 2.f, 0.f);
+			C.Box({X, Level, Px * 0.2f, 2.f}, Tone.WithA(0.9f));
+			C.Box({X + Px * 0.8f, Level, Px * 0.2f, 2.f}, Tone.WithA(0.9f));
 		}
-		if (C.ImageSize(TEXT("v3/bezel.png")).X > 0.f) { C.Image(TEXT("v3/bezel.png"), R.Grow(Px * 0.06f), {0.f, 0.f, 1.f, 1.f}, GaugeWhite); }
+		if (C.ImageSize(TEXT("v3/bezel.png")).X > 0.f) { C.Image(TEXT("v3/bezel.png"), R.Grow(Px * 0.06f), {0.f, 0.f, 1.f, 1.f}, bReady ? GaugeWhite : FBSMenuColor{0.62f, 0.66f, 0.74f, 1.f}); }
 		else { C.Frame(R, 1.5f, (bReady ? Tone : BSMenuTint::Dim).WithA(0.8f)); }
 		if (bReady && !bAgain) { C.Box({X, Y - 3.f, Px, 3.f}, Tone); }
 		if (S.Flash > 0.f)

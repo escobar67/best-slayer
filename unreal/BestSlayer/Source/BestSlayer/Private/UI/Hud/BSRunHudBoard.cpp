@@ -310,25 +310,26 @@ void FBSRunHudBoard::PaintFeed(IBSMenuCanvas& C) const
 		C.Text(Tuning.Left, Bottom - 4.f, Line, BSMenuDraw::Strong(20.f, BSMenuTint::Steel));
 		Bottom -= 44.f;
 	}
+	// Jamais jusqu'au héros : un quart de l'écran, l'effet sur deux lignes au besoin
+	const float TextW = FMath::Clamp(C.Width() * 0.25f - 68.f, 260.f, 430.f);
 	for (int32 I = 0; I < Feed.Num(); ++I)
 	{
 		const FFeed& F = Feed[I];
+		const TArray<FString> Effect = C.Wrap(F.Item.Description, BSMenuDraw::Body(18.f), TextW);
+		const float RowH = Effect.Num() > 1 ? FeedRow + 22.f : FeedRow;
 		const float In = BSMenuDraw::Ease(F.Age, 0.f, 0.22f);
 		const FBSMenuLayer L(C, InOut(F.Age, 0.12f, Tuning.FeedLifeS, Tuning.FeedFadeS), View.bReduceMotion ? 0.f : -36.f * (1.f - In));
-		const float Y = Bottom - FeedRow * static_cast<float>(I + 1);
+		const float Y = Bottom - RowH;
+		Bottom = Y;
 		const FBSMenuColor Tint = BSMenuRarity::Color(F.Item.Rarity);
-		Plate(C, {Tuning.Left - 4.f, Y, 520.f, FeedRow - 8.f}, 1.15f);
-		C.Box({Tuning.Left - 4.f, Y, 3.f, FeedRow - 8.f}, Tint);
+		Plate(C, {Tuning.Left - 4.f, Y, TextW + 90.f, RowH - 8.f}, 1.15f);
+		C.Box({Tuning.Left - 4.f, Y, 3.f, RowH - 8.f}, Tint);
 		Emblem(C, F.Item, {Tuning.Left + 5.f, Y + 5.f, 48.f, 48.f});
 		const float X = Tuning.Left + 68.f;
 		FString Name = F.Item.Name;
 		if (F.Item.Count > 1) { Name = Name + FString(TEXT("  ×")) + FString::FromInt(F.Item.Count); }
-		C.TextFit(X, Y + 23.f, 430.f, Name, BSMenuDraw::Strong(20.f, Tint));
-		const TArray<FString> Effect = C.Wrap(F.Item.Description, BSMenuDraw::Body(18.f), 400.f);
-		if (Effect.Num() > 0)
-		{
-			C.Text(X, Y + 47.f, Effect.Num() > 1 ? Effect[0] + FString(TEXT(" …")) : Effect[0], BSMenuDraw::Body(18.f, BSMenuTint::Ink.WithA(0.9f)));
-		}
+		C.TextFit(X, Y + 23.f, TextW, Name, BSMenuDraw::Strong(20.f, Tint));
+		(void)C.Paragraph(X, Y + 47.f, TextW, F.Item.Description, BSMenuDraw::Body(18.f, BSMenuTint::Ink.WithA(0.9f)), 22.f, 2);
 	}
 }
 
@@ -403,9 +404,10 @@ void FBSRunHudBoard::PaintFoes(IBSMenuCanvas& C, float Alpha) const
 			}
 			const float K = FMath::Clamp(F.Near, 0.45f, 1.f);
 			const float W = (F.bElite ? 132.f : 76.f) * (F.bElite ? FMath::Max(K, 0.7f) : K);
-			const float H = F.bElite ? 9.f : FMath::Max(7.f * K, 5.f);
+			const float H = F.bElite ? 9.f : FMath::Max(7.f * K, 6.f);
 			const FBSMenuRect R{F.X - W * 0.5f, F.Y - H, W, H};
 			C.Box(R.Grow(2.f), Ink.WithA(0.88f));
+			if (!F.bElite) { C.Frame(R.Grow(2.f), 1.f, BoardWhite.WithA(0.24f)); } // la part perdue se voit aussi dans le noir
 			if (Mine && Mine->Shown > F.Health + 0.002f) { C.Box({R.X, R.Y, R.W * FMath::Clamp(Mine->Shown, 0.f, 1.f), R.H}, BoardWhite); }
 			const FBSMenuColor Fill = F.bElite ? F.Tint : BSMenuTint::Red;
 			C.Box({R.X, R.Y, R.W * FMath::Clamp(F.Health, 0.f, 1.f), R.H}, Fill);

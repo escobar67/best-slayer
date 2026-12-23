@@ -33,6 +33,8 @@ public:
 	void SetCards(const TArray<FBSOfferCard>& Cards);
 	/** Fin de partie pendant une offre : tout est abandonné, l'écran se ferme sans choix. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Cartes") void ClearOffers();
+	/** Aucune carte possible pour l'offre ouverte : passe à la suivante, ou rend la main au jeu. */
+	void SkipOffer();
 
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Cartes") bool IsOfferOpen() const { return Queue.IsOpen() || ExitAge >= 0.f; }
 	/**

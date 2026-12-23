@@ -181,7 +181,7 @@ namespace BSRunOfferBoardDetail
 		const bool bUnique = Item.Rarity == EBSRarity::Unique;
 		const float Breath = V.bReduceMotion ? 1.f : 0.85f + 0.15f * FMath::Sin(V.Clock * 3.f);
 		C.Glow(Shell, 30.f, FBSMenuColor{0.f, 0.f, 0.f, 0.55f});
-		if (Aim > 0.01f) { C.Glow(Shell, 26.f, Rarity.WithA(0.34f * Aim * Breath)); }
+		if (Aim > 0.01f) { C.Glow(Shell, 26.f, Rarity.WithA(0.2f * Aim * Breath)); }
 		if (bChosen && !V.bPhotosensitive) { C.Glow(Shell, 46.f, Rarity.WithA(0.7f * (1.f - V.Exit))); }
 		C.Box(Shell, Ink.WithA(0.96f));
 		Art(C, {Shell.X + 2.f, Shell.Y + 2.f, Shell.W - 4.f, ArtH + Grow}, More.Emblem, Rarity, 0.4f + 0.6f * Aim);
@@ -255,18 +255,25 @@ namespace BSRunOfferBoardDetail
 			Tall += Step;
 			++Kept;
 		}
+		// Le texte annonce +30 %, la valeur monte de 27 % : dire pourquoi, sinon la carte a l'air de mentir
+		bool bReduced = false;
+		for (int32 I = 0; I < Kept; ++I) { bReduced = bReduced || More.Previews[I].bReduced; }
+		constexpr float NoteH = 25.f;
+		bReduced = bReduced && Floor - Tall - NoteH - 14.f >= Y + 3.f * Leading + 12.f;
+		if (bReduced) { Tall += NoteH; }
 		if (Kept > 0)
 		{
 			float Py = Floor - Tall;
 			C.Gradient({R.X + 2.f, Py - 8.f, R.W - 4.f, Tall + 14.f}, false, {{0.f, OfferWhite.WithA(0.045f)}, {1.f, OfferWhite.WithA(0.015f)}});
 			for (int32 I = 0; I < Kept; ++I) { Py += PreviewLine(C, X, Py, W, More.Previews[I], true); }
+			if (bReduced) { C.Text(X + W, Py + 18.f, FString(TEXT("Rendements décroissants")), BSMenuDraw::Body(18.f, BSMenuTint::Dim).Aligned(EBSMenuAlign::Right)); }
 			Floor -= Tall + 14.f;
 		}
 		bool bCut = false;
 		float Used = Y + 28.f;
 		for (int32 E = 0; E < Item.EffectLines.Num(); ++E)
 		{
-			const TArray<FString> Lines = C.Wrap(Item.EffectLines[E], Effect, W);
+			const TArray<FString> Lines = C.Wrap(BSRunHudFormat::Clean(Item.EffectLines[E]), Effect, W);
 			const bool bLast = E + 1 >= Item.EffectLines.Num();
 			const float Need = Leading * static_cast<float>(Lines.Num() - 1 + (bLast ? 0 : 1));
 			if (Used + Need > Floor - 4.f)
@@ -283,6 +290,12 @@ namespace BSRunOfferBoardDetail
 			Used += 5.f;
 		}
 
+		if (!V.bPad)
+		{
+			// La touche de la carte, sur la carte
+			const FString Digit = FString::FromInt(Index + 1);
+			BSMenuDraw::Key(C, R.X + 16.f, R.Y + 38.f, Digit);
+		}
 		// Cadre : métal de la famille, qui s'éclaire sur la carte visée ; Unique : la lumière en fait le tour
 		C.Frame(Shell, 2.f, Mix(Metal, OfferWhite, 0.35f * Aim).WithA(0.72f + 0.28f * Aim));
 		C.Box({Shell.X, Shell.Y, Shell.W, 4.f}, Rarity.WithA(0.9f));
@@ -301,20 +314,21 @@ namespace BSRunOfferBoardDetail
 		const bool bCan = V.Rerolls > 0 && V.bUnlocked;
 		const float Shake = bDenied && !V.bReduceMotion ? FMath::Sin(V.RerollDeniedAge * 60.f) * 5.f * FMath::Max(1.f - V.RerollDeniedAge / 0.3f, 0.f) : 0.f;
 		const FBSMenuLayer L(C, V.Rerolls > 0 || bDenied ? 1.f : 0.55f, Shake);
-		const FBSMenuColor Tone = bDenied ? BSMenuTint::Red : (V.bRerollHover && bCan ? BSMenuTint::SteelLight : BSMenuTint::Steel);
+		const FBSMenuColor Tone = (V.bRerollHover && bCan ? BSMenuTint::SteelLight : BSMenuTint::Steel);
 		C.Box(R, Ink.WithA(0.86f));
 		if (V.bRerollHover && bCan) { C.Box(R, BSMenuTint::Steel.WithA(0.14f)); }
 		C.Frame(R, 1.f, Tone.WithA(bCan || bDenied ? 0.75f : 0.35f));
-		const FString Key = V.bPad ? FString(TEXT("Y")) : FString(TEXT("R"));
+		// Plus de relance : plus de touche non plus
+		const FString Key = V.Rerolls <= 0 ? FString() : (V.bPad ? FString(TEXT("Y")) : FString(TEXT("R")));
 		const FString Words = V.Rerolls <= 0 ? FString(TEXT("Plus de relance")) : FString(TEXT("Changer les cartes"));
-		const FBSMenuTextStyle S = BSMenuDraw::Strong(20.f, bDenied ? OfferWhite : (bCan ? BSMenuTint::Ink : BSMenuTint::Soft));
-		const float Kw = BSMenuDraw::KeyWidth(C, Key);
+		const FBSMenuTextStyle S = BSMenuDraw::Strong(20.f, (bCan ? BSMenuTint::Ink : BSMenuTint::Soft));
+		const float Kw = Key.IsEmpty() ? -12.f : BSMenuDraw::KeyWidth(C, Key);
 		constexpr float Pip = 16.f;
 		const float Pips = V.Rerolls > 0 ? 10.f + Pip * static_cast<float>(V.Rerolls) : 0.f;
 		const float W = Kw + 12.f + C.TextWidth(Words, S) + Pips;
 		const float X = R.X + (R.W - W) * 0.5f;
 		const float Base = R.Y + R.H * 0.5f + 6.5f;
-		BSMenuDraw::Key(C, X, Base, Key);
+		if (!Key.IsEmpty()) { BSMenuDraw::Key(C, X, Base, Key); }
 		C.Text(X + Kw + 12.f, Base, Words, S);
 		// Une petite carte par relance restante : le compte se lit sans chiffre
 		for (int32 I = 0; I < V.Rerolls; ++I)
@@ -402,7 +416,8 @@ void BSRunOfferBoard::Paint(IBSMenuCanvas& C, const FBSRunOfferView& V)
 	if (bWarn) { Hint = TEXT("Arrête de cliquer pour choisir…"); }
 	else if (V.bPad) { Hint = TEXT("Gauche / droite puis A pour choisir"); }
 	float Y = RerollRect(Wide).Bottom() + 34.f;
-	C.Text(Mid, Y, Hint, BSMenuDraw::Strong(19.f, bWarn ? BSMenuTint::Ink : BSMenuTint::Soft).Aligned(EBSMenuAlign::Center));
+	// Pendant le verrou, la jauge parle seule : une consigne qu'on ne peut pas suivre tromperait
+	if (V.bUnlocked || bWarn) { C.Text(Mid, Y, Hint, BSMenuDraw::Strong(19.f, bWarn ? BSMenuTint::Ink : BSMenuTint::Soft).Aligned(EBSMenuAlign::Center)); }
 	if (V.Waiting > 0)
 	{
 		Y += 28.f;

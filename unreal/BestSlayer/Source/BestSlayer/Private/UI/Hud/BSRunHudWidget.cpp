@@ -160,13 +160,16 @@ void UBSRunHudWidget::WatchReserve(const ABSMatchDirector& D, const ABSMatchPlay
 	// Le pilote de contrôle n'a pas de touche : ses cartes s'ouvrent d'elles-mêmes
 	Progress.SetOfferReserve(M && M->WantsOfferReserve() && !PC.IsPiloted());
 	DownFor = D.IsHeroDown() ? DownFor + Dt : 0.f;
+	if (Progress.PendingCount() <= 0) { bOpenOwed = false; }
+	else if (D.IsHeroDown()) { bOpenOwed = true; }
 	if (D.IsOver() || GetWorld()->IsPaused())
 	{
 		return;
 	}
 	const bool bAsked = PC.WasInputKeyJustPressed(EKeys::C) || PC.WasInputKeyJustPressed(EKeys::ThumbMouseButton) || PC.WasInputKeyJustPressed(EKeys::Gamepad_LeftShoulder);
-	// À terre, rien d'autre à faire : c'est le bon moment pour choisir
-	if (bAsked || DownFor > BSRunHudWidgetDetail::DownBeforeOffersS) { Progress.OpenReserve(); }
+	// À terre, rien d'autre à faire : c'est le bon moment pour choisir. Tombé avec un boss, l'ouverture attend la fin de sa chute
+	const bool bAfterFall = bOpenOwed && (DownFor > BSRunHudWidgetDetail::DownBeforeOffersS || !D.IsHeroDown());
+	if ((bAsked || bAfterFall) && Progress.OpenReserve()) { bOpenOwed = false; }
 }
 
 void UBSRunHudWidget::FillAllies(const UBSProgressionSubsystem& Progress)

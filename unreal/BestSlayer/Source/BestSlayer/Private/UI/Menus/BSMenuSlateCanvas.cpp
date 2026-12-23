@@ -104,7 +104,15 @@ void FBSMenuSlateCanvas::DrawImage(const FString& Path, const FBSMenuRect& R, co
 	{
 		return;
 	}
-	Enter(Path);
+	// Image entière dessinée bien plus petite que sa source : on prend sa version réduite, au grain propre
+	const float OnScreen = FMath::Max(R.W, R.H) * S * Geo.GetAccumulatedLayoutTransform().GetScale();
+	const bool bSmall = Uv.W >= 1.f && OnScreen <= static_cast<float>(UBSMenuTextures::SmallPx) && static_cast<float>(Brush->ImageSize.X) > OnScreen * 2.5f;
+	if (bSmall)
+	{
+		Brush = Textures->FindSmall(Path);
+		if (Brush == nullptr) { return; }
+	}
+	Enter(bSmall ? Path + TEXT("@petit") : Path);
 	const FSlateResourceHandle Handle = FSlateApplication::Get().GetRenderer()->GetResourceHandle(*Brush);
 	FVector2f Start(0.f, 0.f);
 	FVector2f Span(1.f, 1.f);

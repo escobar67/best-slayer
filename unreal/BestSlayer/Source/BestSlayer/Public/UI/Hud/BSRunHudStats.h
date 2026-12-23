@@ -63,6 +63,8 @@ struct FBSRunHudPreview
 	bool bBetter = true;
 	/** Déjà au plafond : la carte n'apporte rien sur cette stat. */
 	bool bSame = false;
+	/** Bonus déjà nombreux sur cette stat : la carte donne moins que ce qu'elle annonce. */
+	bool bReduced = false;
 };
 
 /** Nombres à la française (hud_model.gd > format_value). */
@@ -74,6 +76,8 @@ namespace BSRunHudFormat
 	BESTSLAYER_API FString Stat(const FString& Format, double Value);
 	/** Un bonus : « +10 % », « ×1,50 », « +20 », « +2 m ». */
 	BESTSLAYER_API FString Modifier(EBSStatLayer Layer, double Value, const FString& Format);
+	/** Texte d'objet prêt à composer : « % » jamais seul en début de ligne, vrai signe moins devant un nombre. */
+	BESTSLAYER_API FString Clean(const FString& Text);
 	/** Remplace « {nom} » par sa valeur ; Pairs : nom, valeur, nom, valeur… (clés hud.ally.* de fr.po). */
 	BESTSLAYER_API FString Named(const FString& Template, const TArray<FString>& Pairs);
 }

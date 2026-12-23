@@ -815,7 +815,13 @@ void UBSProgressionSubsystem::HandleCardsNeeded(EBSOfferKind Kind, int32 Level)
 	{
 		ShownOffer = Run->OpenOffer(LocalSlot, Kind == EBSOfferKind::Boss, Level);
 	}
-	if (UBSOfferScreenWidget* S = Screen.Get(); S && ShownOffer > 0) { S->SetCards(Run->Cards(ShownOffer)); }
+	UBSOfferScreenWidget* S = Screen.Get();
+	if (!S)
+	{
+		return;
+	}
+	if (ShownOffer > 0) { S->SetCards(Run->Cards(ShownOffer)); }
+	else { S->SkipOffer(); } // plus aucun objet possible : les offres suivantes ne doivent pas se perdre
 }
 
 void UBSProgressionSubsystem::HandleCardChosen(const FString& CardId, int32 Index)

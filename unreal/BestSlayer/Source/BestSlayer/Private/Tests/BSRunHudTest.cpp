@@ -543,6 +543,19 @@ BS_TEST(FBSRunHudCrescentTest, "BestSlayer.Interface.CrescentLine")
 	BS_PASS;
 }
 
+BS_TEST(FBSRunHudCleanTest, "BestSlayer.Interface.CleanItemText")
+{
+	BS_TRUE("moins typographique, % insécable", BSRunHudFormat::Clean(FString(TEXT("-22 % de recharge, porte-à-faux"))) == FString(TEXT("−22\u00A0% de recharge, porte-à-faux")));
+	FBSOfferQueue Queue;
+	Queue.Enqueue(EBSOfferKind::Level, 2);
+	Queue.Enqueue(EBSOfferKind::Level, 3);
+	Queue.OpenNext();
+	Queue.Skip();
+	BS_FALSE("offre sans carte abandonnée", Queue.IsOpen());
+	BS_EQ("la suivante attend toujours", Queue.PendingCount(), 1);
+	BS_PASS;
+}
+
 BS_TEST(FBSRunOfferReserveTest, "BestSlayer.Interface.OffersWaitForTheKey")
 {
 	// Suite d'une partie (décision D-06) : combat, chute d'un premier boss, puis de nouveau combat

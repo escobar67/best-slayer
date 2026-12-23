@@ -35,8 +35,8 @@ private:
 	FBSMenuTextStyle Scaled(const FBSMenuTextStyle& Style) const
 	{
 		FBSMenuTextStyle Out = Style;
-		// HUD réduit : les textes ne passent pas sous 16 px, sauf ceux déjà plus petits
-		Out.Px = FMath::Max(Style.Px * K, FMath::Min(Style.Px, 16.f));
+		// HUD réduit : les textes ne passent pas sous 18 px, sauf ceux déjà plus petits
+		Out.Px = FMath::Max(Style.Px * K, FMath::Min(Style.Px, 18.f));
 		Out.Shadow *= K;
 		return Out;
 	}

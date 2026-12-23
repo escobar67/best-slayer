@@ -44,6 +44,8 @@ namespace BSRunHudSheet
 {
 	/** Largeur de dessin : en dessous, toute la fiche rapetisse au lieu de se chevaucher. */
 	inline constexpr float DesignWidth = 1840.f;
+	/** Sur un écran étroit (4:3), les colonnes se resserrent jusque-là avant que tout ne rapetisse. */
+	inline constexpr float NarrowWidth = 1440.f;
 	/** Shown : ouverture 0 à 1. */
 	BESTSLAYER_API void Paint(IBSMenuCanvas& C, const FBSRunHudSheetView& V, float Shown, bool bReduceMotion);
 }

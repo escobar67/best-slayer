@@ -68,6 +68,8 @@ private:
 	/** Objets déjà rangés dans la vue, pour ne la refaire que quand ils changent. */
 	int32 SeenPicked = -1;
 	float DownFor = 0.f;
+	/** Le héros est tombé avec des offres en réserve : elles s'ouvriront dès que possible. */
+	bool bOpenOwed = false;
 	float BaseWidth = 1920.f;
 	bool bLive = false;
 	TWeakObjectPtr<UBSMatchHudWidget> Main;

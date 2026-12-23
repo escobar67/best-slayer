@@ -104,6 +104,20 @@ namespace BSRunHudStatsDetail
 	}
 
 	double AbsD(double V) { return V < 0.0 ? -V : V; }
+
+	/** Ce que donneraient les bonus additionnés tels qu'annoncés, sans rendements décroissants. */
+	double Announced(const FBSStatValue& Stat)
+	{
+		const FBSStatBreakdown B = BSStatTools::Breakdown(Stat);
+		double Sum = 0.0;
+		double Mult = 1.0;
+		for (const FBSStatValue::FMod& M : B.Mods)
+		{
+			if (M.Layer == EBSStatLayer::Add) { Sum += static_cast<double>(M.Value); }
+			else if (M.Layer == EBSStatLayer::Mult) { Mult *= static_cast<double>(M.Value); }
+		}
+		return static_cast<double>(B.Base) * (1.0 + Sum) * Mult;
+	}
 }
 
 // --- Nombres --------------------------------------------------------------------------------------------------------
@@ -149,6 +163,22 @@ FString BSRunHudFormat::Modifier(EBSStatLayer Layer, double Value, const FString
 	if (Layer == EBSStatLayer::Add || Format == FString(TEXT("pct")) || Format == FString(TEXT("mult"))) { return Sign + Decimal(V * 100.0, 1, true) + FString(TEXT(" %")); }
 	if (Format == FString(TEXT("int")) || Format == FString(TEXT("armor"))) { return Sign + Decimal(V, 0); }
 	return Sign + Stat(Format, V);
+}
+
+FString BSRunHudFormat::Clean(const FString& Text)
+{
+	FString Out;
+	const TCHAR* P = *Text;
+	int32 From = 0;
+	for (int32 I = 0; I < Text.Len(); ++I)
+	{
+		const bool bUnit = P[I] == ' ' && P[I + 1] == '%';
+		const bool bMinus = P[I] == '-' && (I == 0 || P[I - 1] == ' ') && P[I + 1] >= '0' && P[I + 1] <= '9';
+		if (!bUnit && !bMinus) { continue; }
+		Out = Out + Text.Mid(From, I - From) + FString(bUnit ? TEXT("\u00A0") : TEXT("−"));
+		From = I + 1;
+	}
+	return Out + Text.Mid(From, Text.Len() - From);
 }
 
 FString BSRunHudFormat::Named(const FString& Template, const TArray<FString>& Pairs)
@@ -421,6 +451,11 @@ TArray<FBSRunHudPreview> FBSRunHudStatBook::Preview(const FBSHeroStats& Given, c
 		P.After = Text(D.Key, D.Format, static_cast<double>(V1));
 		P.bSame = bSame || P.Before == P.After;
 		P.bBetter = LowIsGood(D.Key) ? V1 < V0 : V1 > V0;
+		if (const FBSStatValue* Now = Before.Find(D.Key))
+		{
+			const FBSStatValue* Then = After.Find(D.Key);
+			P.bReduced = !P.bSame && Then && AbsD(static_cast<double>(V1 - V0)) < 0.97 * AbsD(Announced(*Then) - Announced(*Now));
+		}
 		Out.Add(P);
 	}
 	if (bArmor && PowerPerPoint > 0.f)

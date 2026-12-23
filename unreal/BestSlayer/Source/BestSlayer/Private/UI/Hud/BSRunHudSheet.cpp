@@ -29,7 +29,8 @@ namespace BSRunHudSheetDetail
 
 	void HeroColumn(IBSMenuCanvas& C, const FBSRunHudSheetView& V, float X, float W)
 	{
-		const FBSMenuRect Face{X, Top, 150.f, 150.f};
+		const float Side = FMath::Min(150.f, W * 0.42f);
+		const FBSMenuRect Face{X, Top, Side, Side};
 		C.Box(Face, V.Ground);
 		C.Image(V.Art, Face, V.FaceUv, SheetWhite);
 		C.Frame(Face, 1.f, V.Color.WithA(0.7f));
@@ -47,7 +48,7 @@ namespace BSRunHudSheetDetail
 		C.TextFit(Tx, Ny + 1.f, X + W - Tx, V.Role, BSMenuDraw::Body(19.f, BSMenuTint::Dim));
 		C.Text(Tx, Top + 112.f, FString(TEXT("Niveau ")) + FString::FromInt(V.Level), BSMenuDraw::Strong(24.f));
 		C.TextFit(Tx, Top + 141.f, X + W - Tx, FString(TEXT("XP  ")) + FString::FromInt(V.Xp) + FString(TEXT(" / ")) + FString::FromInt(V.XpNeeded), BSMenuDraw::Body(18.f));
-		float Y = Face.Bottom() + 22.f;
+		float Y = Top + 172.f;
 		BSMenuDraw::Bar(C, {X, Y, W, 6.f}, V.XpNeeded > 0 ? static_cast<float>(V.Xp) / static_cast<float>(V.XpNeeded) : 0.f, BSMenuTint::Steel);
 		Y += 46.f;
 		C.Text(X, Y, FString(TEXT("Points de vie")), BSMenuDraw::Body(19.f));
@@ -61,7 +62,7 @@ namespace BSRunHudSheetDetail
 		for (const FBSRunHudResource& R : V.Resources)
 		{
 			Fit(C, R.Icon, {X, Y - 20.f, 26.f, 26.f});
-			C.TextFit(X + 40.f, Y, W - 130.f, R.Label, BSMenuDraw::Body(19.f, R.Count > 0 ? BSMenuTint::Soft : BSMenuTint::Dim.WithA(0.7f)));
+			C.TextFit(X + 40.f, Y, W - 84.f, R.Label, BSMenuDraw::Body(19.f, R.Count > 0 ? BSMenuTint::Soft : BSMenuTint::Dim.WithA(0.7f)));
 			C.Text(X + W, Y, BSMenuFormat::GroupDigits(R.Count), BSMenuDraw::Number(20.f, R.Count > 0 ? BSMenuTint::Ink : BSMenuTint::Dim.WithA(0.7f)).Aligned(EBSMenuAlign::Right));
 			Y += 32.f;
 		}
@@ -104,20 +105,26 @@ namespace BSRunHudSheetDetail
 		}
 		// Large quand tout tient (effet en clair), puis une ligne par objet, puis une grille d'emblèmes nommés
 		const float Space = Room - Y;
-		const float Step = static_cast<float>(Kinds) * 74.f <= Space ? 74.f : 50.f;
-		const int32 Columns = static_cast<float>(Kinds) * Step <= Space ? 1 : 2;
+		const FBSMenuTextStyle Says = BSMenuDraw::Body(18.f);
+		const auto Tall = [&](const FBSRunHudItem& I) { return 74.f + 21.f * static_cast<float>(FMath::Clamp(C.Wrap(I.Description, Says, W - 74.f).Num() - 2, 0, 1)); };
+		float Sum = 0.f;
+		for (const FBSRunHudItem& I : Items) { Sum += I.bAugment == bAugments ? Tall(I) : 0.f; }
+		const bool bBig = Sum <= Space;
+		const float Step = 50.f;
+		const int32 Columns = bBig || static_cast<float>(Kinds) * Step <= Space ? 1 : 2;
 		const float Cell = (W - 16.f * static_cast<float>(Columns - 1)) / static_cast<float>(Columns);
 		const int32 Rows = FMath::Max(FMath::FloorToInt(Space / Step), 1);
 		const int32 Fits = Rows * Columns;
-		const int32 Shown = Kinds > Fits ? Fits - 1 : Kinds;
+		const int32 Shown = !bBig && Kinds > Fits ? Fits - 1 : Kinds;
 		int32 At = 0;
+		float Down = Y;
 		for (const FBSRunHudItem& I : Items)
 		{
 			if (I.bAugment != bAugments) { continue; }
 			if (At >= Shown) { break; }
 			const float Px = X + (Cell + 16.f) * static_cast<float>(At % Columns);
-			const float Py = Y + Step * static_cast<float>(At / Columns);
-			const bool bBig = Step > 60.f;
+			const float Py = bBig ? Down : Y + Step * static_cast<float>(At / Columns);
+			Down += bBig ? Tall(I) : 0.f;
 			const FBSMenuColor Tint = BSMenuRarity::Color(I.Rarity);
 			const float Side = bBig ? 60.f : 40.f;
 			const FBSMenuRect E{Px, Py, Side, Side};
@@ -131,7 +138,7 @@ namespace BSRunHudSheetDetail
 			const float Mw = Many.IsEmpty() ? 0.f : C.TextWidth(Many, Ms) + 12.f;
 			C.TextFit(Tx, Py + (bBig ? 18.f : 26.f), Px + Cell - Tx - Mw, I.Name, BSMenuDraw::Strong(20.f, Tint));
 			if (Mw > 0.f) { C.Text(Px + Cell, Py + (bBig ? 18.f : 26.f), Many, Ms.Aligned(EBSMenuAlign::Right)); }
-			if (bBig) { C.Paragraph(Tx, Py + 41.f, Px + Cell - Tx, I.Description, BSMenuDraw::Body(18.f), 21.f, 2); }
+			if (bBig) { C.Paragraph(Tx, Py + 41.f, Px + Cell - Tx, I.Description, Says, 21.f, 3); }
 			++At;
 		}
 		if (Kinds > Shown)
@@ -140,6 +147,7 @@ namespace BSRunHudSheetDetail
 			C.Text(Px, Y + Step * static_cast<float>(At / Columns) + 26.f, FString(TEXT("+")) + FString::FromInt(Kinds - Shown) + FString(TEXT(" autres")), BSMenuDraw::Body(19.f, BSMenuTint::Dim));
 			++At;
 		}
+		if (bBig) { return Down + 30.f; }
 		return Y + Step * static_cast<float>((At + Columns - 1) / Columns) + 30.f;
 	}
 
@@ -195,7 +203,8 @@ namespace BSRunHudSheetDetail
 					// Dernière source trop longue : son premier mot et sa valeur suffisent
 					const TArray<FString> Words = C.Wrap(P.Name, S, 1.f);
 					const FString Brief = (Words.Num() > 0 ? Words[0] : P.Name) + FString(TEXT(" ")) + P.Text;
-					C.TextFit(Tx, At + 24.f, X + W - Tx, Brief, S);
+					// Plus la place du nom : la valeur, elle, reste
+					C.Text(Tx, At + 24.f, Tx + C.TextWidth(Brief, S) <= X + W ? Brief : P.Text, S);
 				}
 				else { C.Text(Tx, At + 24.f, Rest, BSMenuDraw::Body(18.f, BSMenuTint::Dim)); }
 				break;
@@ -253,22 +262,26 @@ void BSRunHudSheet::Paint(IBSMenuCanvas& Screen, const FBSRunHudSheetView& V, fl
 	const FBSMenuLayer Fade(Screen, Shown, 0.f, bReduceMotion ? 0.f : (1.f - Shown) * 18.f);
 	// Le combat continue derrière : on le devine encore, au centre surtout
 	Screen.Box({0.f, -20.f, Screen.Width(), IBSMenuCanvas::Height + 40.f}, Ink.WithA(0.74f));
-	const float K = FMath::Min(Screen.Width() / DesignWidth, 1.f);
-	FBSRunHudZoom C(Screen, K, (Screen.Width() - DesignWidth * K) * 0.5f, IBSMenuCanvas::Height * (1.f - K) * 0.5f);
+	const float Design = FMath::Clamp(Screen.Width(), NarrowWidth, DesignWidth);
+	const float Ease = (Design - NarrowWidth) / (DesignWidth - NarrowWidth);
+	const float K = FMath::Min(Screen.Width() / Design, 1.f);
+	FBSRunHudZoom C(Screen, K, (Screen.Width() - Design * K) * 0.5f, IBSMenuCanvas::Height * (1.f - K) * 0.5f);
 	constexpr float Left = 40.f;
-	constexpr float HeroW = 360.f;
-	constexpr float LootX = 470.f;
-	constexpr float LootW = 510.f;
-	constexpr float StatX = 1050.f;
-	constexpr float StatW = 355.f;
-	BSMenuDraw::Panel(C, {Left - 26.f, Top - 34.f, HeroW + 52.f, Bottom - Top + 62.f}, V.Color, 0.55f);
-	BSMenuDraw::Panel(C, {LootX - 26.f, Top - 34.f, LootW + 52.f, Bottom - Top + 62.f}, FBSMenuColor{0.f, 0.f, 0.f, 0.f}, 0.55f);
-	BSMenuDraw::Panel(C, {StatX - 26.f, Top - 34.f, 2.f * StatW + 40.f + 52.f, Bottom - Top + 62.f}, FBSMenuColor{0.f, 0.f, 0.f, 0.f}, 0.55f);
+	const float HeroW = 276.f + 84.f * Ease;
+	const float Pad = 18.f + 8.f * Ease;
+	const float LootX = Left + HeroW + 56.f + 14.f * Ease;
+	const float LootW = 372.f + 138.f * Ease;
+	const float StatX = LootX + LootW + 56.f + 14.f * Ease;
+	const float StatGap = 26.f + 14.f * Ease;
+	const float StatW = (Design - Left - StatX - StatGap) * 0.5f;
+	BSMenuDraw::Panel(C, {Left - Pad, Top - 34.f, HeroW + 2.f * Pad, Bottom - Top + 62.f}, V.Color, 0.55f);
+	BSMenuDraw::Panel(C, {LootX - Pad, Top - 34.f, LootW + 2.f * Pad, Bottom - Top + 62.f}, FBSMenuColor{0.f, 0.f, 0.f, 0.f}, 0.55f);
+	BSMenuDraw::Panel(C, {StatX - Pad, Top - 34.f, 2.f * StatW + StatGap + 2.f * Pad, Bottom - Top + 62.f}, FBSMenuColor{0.f, 0.f, 0.f, 0.f}, 0.55f);
 	HeroColumn(C, V, Left, HeroW);
 	// Les augments d'abord (ils changent la façon de jouer), en laissant toujours leur place aux objets
 	const float Middle = Loot(C, V.Items, true, LootX, Top + 16.f, LootW, Top + (Bottom - Top) * 0.55f);
 	(void)Loot(C, V.Items, false, LootX, Middle + 14.f, LootW, Bottom + 8.f);
 	StatColumn(C, V, EBSRunHudStatGroup::Attack, EBSRunHudStatGroup::Kit, TEXT("Attaque"), TEXT("Kit du héros"), StatX, StatW);
-	StatColumn(C, V, EBSRunHudStatGroup::Defense, EBSRunHudStatGroup::Utility, TEXT("Défense"), TEXT("Mobilité et butin"), StatX + StatW + 40.f, StatW);
-	if (!V.Key.IsEmpty()) { BSMenuDraw::KeyHintRight(C, StatX + 2.f * StatW + 40.f, Bottom + 58.f, V.Key, TEXT("Relâcher pour fermer")); }
+	StatColumn(C, V, EBSRunHudStatGroup::Defense, EBSRunHudStatGroup::Utility, TEXT("Défense"), TEXT("Mobilité et butin"), StatX + StatW + StatGap, StatW);
+	if (!V.Key.IsEmpty()) { BSMenuDraw::KeyHintRight(C, StatX + 2.f * StatW + StatGap, Bottom + 58.f, V.Key, TEXT("Relâcher pour fermer")); }
 }

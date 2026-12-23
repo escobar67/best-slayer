@@ -196,8 +196,8 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 		BSMenuDraw::Rule(C, Left, 208.f, MenuW, Steel.WithA(0.45f));
 		if (const FBSMenuItem* Combos = bCombos ? Page.Find(TEXT("combos")) : nullptr)
 		{
-			// Fiche des combos ouverte : la barre seule marque son entrée, le fond clair reste au focus
-			C.Box({Combos->Rect.X, Combos->Rect.Y, 3.f, Combos->Rect.H}, SteelLight);
+			// Fiche des combos ouverte : un voile clair marque son entrée, la barre d'accent reste au focus
+			C.Box(Combos->Rect, SteelLight.WithA(0.08f));
 		}
 		DrawItems(C);
 		PaintRun(C);
@@ -216,7 +216,7 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 			PaintSheet(C, *H, X, SheetW);
 		}
 	}
-	float HX = W - 96.f;
+	float HX = SheetX() + FMath::Min(W - 96.f - SheetX(), 1080.f); // sous la fiche, aussi en 21:9
 	HX = BSMenuDraw::KeyHintRight(C, HX, 1048.f, FString(Env.bPad ? TEXT("A") : TEXT("Entrée")), T(TEXT("pause.sheet.validate"))) - 28.f;
 	HX = BSMenuDraw::KeyHintRight(C, HX, 1048.f, FString(Env.bPad ? TEXT("B") : TEXT("Échap")), bCombos ? T(TEXT("menu.back")) : T(TEXT("pause.sheet.back"))) - 28.f;
 	BSMenuDraw::KeyHintRight(C, HX, 1048.f, FString(Env.bPad ? TEXT("Y") : TEXT("Tab")), bCombos ? FString(TEXT("Fiche du héros")) : T(TEXT("pause.combos")));
@@ -276,7 +276,7 @@ void FBSMenuPause::PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, f
 	const FString Hp = FString::FromInt(FMath::CeilToInt(Run.Health));
 	C.Text(X + 26.f, Band.Y + 70.f, Hp, Big);
 	C.Text(X + 26.f + C.TextWidth(Hp, Big) + 8.f, Band.Y + 70.f, FString(TEXT("/ ")) + FString::FromInt(FMath::RoundToInt(Run.MaxHealth)), BSMenuDraw::Body(22.f, Dim));
-	BSMenuDraw::Bar(C, {X + 26.f, Band.Y + 82.f, First - 52.f, 7.f}, HpRatio, HpRatio < 0.3f ? Red : FBSMenuColor{0.5f, 0.78f, 0.46f, 1.f});
+	BSMenuDraw::Bar(C, {X + 26.f, Band.Y + 82.f, First - 52.f, 7.f}, HpRatio, HpRatio < 0.25f ? Red : (HpRatio < 0.6f ? Ink : FBSMenuColor{0.62f, 0.86f, 0.58f, 1.f}));
 	struct FCell
 	{
 		const TCHAR* Key;
@@ -325,7 +325,7 @@ void FBSMenuPause::PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, f
 		const FBSMenuRect R{X + (ColW + 20.f) * static_cast<float>(I % 2), 410.f + ObjH * static_cast<float>(I / 2), ColW, ObjH - 8.f};
 		const FBSMenuColor Tint = BSMenuRarity::Color(P.Rarity);
 		const FBSMenuRect Icon{R.X, R.Y, 58.f, 58.f};
-		C.Box(R, InkGround.WithA(0.5f));
+		C.Box(R, InkGround.WithA(0.78f));
 		C.Box(Icon, InkGround.WithA(0.8f));
 		C.Gradient(Icon, false, {{0.f, Tint.WithA(0.04f)}, {1.f, Tint.WithA(0.26f)}});
 		C.Image(EmblemOf(P), Icon.Grow(-4.f), {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
