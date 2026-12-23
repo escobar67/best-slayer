@@ -340,6 +340,8 @@ void UBSDemain9KitComponent::StepSimulation()
 	// Copies : un abonné Blueprint peut provoquer un coup reçu ou une réapparition, qui réécrivent les listes du kit
 	const TArray<FBSDemain9EventData> TickEvents = Kit.GetEvents();
 	const TArray<FBSDemain9HitRecord> TickHits = Kit.GetHits();
+	const TMap<uint64, FCandidate> Struck = StruckShapes;
+	StruckShapes.Reset();
 	const FBSDemain9Feedback TickFeedback = Kit.GetFeedback();
 	const FBSDemain9Move TickMove = Kit.GetMove();
 	for (int32 i = 0; i < KnockInterrupts; ++i)
@@ -399,10 +401,20 @@ void UBSDemain9KitComponent::StepSimulation()
 		if (Info.Target)
 		{
 			FCandidate Shape;
-			ShapeOf(*Info.Target, Shape);
+			if (const FCandidate* Before = Struck.Find(Record.Target))
+			{
+				Shape = *Before; // un œuf ou un cube détruit par ce coup n'a déjà plus de collision à mesurer
+			}
+			else
+			{
+				ShapeOf(*Info.Target, Shape);
+			}
 			const FVector Away(Shape.Feet.X - Record.From.X, Shape.Feet.Y - Record.From.Y, 0.0);
 			Info.Direction = Away.IsNearlyZero() ? Kit.AttackDir() : Away.GetSafeNormal();
 			Info.ImpactPoint = (Shape.Feet + FVector(0.0, 0.0, Shape.Height * 0.5) - Info.Direction * Shape.Radius) * D9Cm;
+			Info.TargetFeet = Shape.Feet * D9Cm;
+			Info.TargetRadius = Shape.Radius * static_cast<float>(D9Cm);
+			Info.TargetHeight = Shape.Height * static_cast<float>(D9Cm);
 		}
 		OnDemain9HitBP.Broadcast(Info);
 		if (ResetCount != ResetBefore)
@@ -800,6 +812,9 @@ FBSKitHitResult UBSDemain9KitComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit
 
 	const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(A);
 	const bool bWasWindingUp = Enemy && Enemy->IsWindingUp();
+	FCandidate Shape;
+	ShapeOf(*A, Shape);
+	StruckShapes.Add(Id, Shape);
 	Result.Final = Hittable->ReceiveHeroHit(Packet);
 	Result.bCrit = bCrit && Result.Final > 0;
 	Result.bKilled = Result.Final > 0 && !IsAlive(Id);

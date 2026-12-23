@@ -354,10 +354,14 @@ int main(int Argc, char** Argv)
 	// Un ennemi de 1,80 m (1,20 m de large aux épaules) en face : la planche montre ce que le coup vise
 	bool bD9Hit = false;
 	FVector D9FoeAt(0, 0, 0);
+	float D9FoeR = 32.f;
+	float D9FoeH = 180.f;
 	const auto D9Foe = [&](const FVector& At, bool bHit)
 	{
 		bD9Hit = bHit;
 		D9FoeAt = At;
+		D9FoeR = 32.f;
+		D9FoeH = 180.f;
 		Props = [At] {
 			Box(At, 20.f, 30.f, 0.f, 150.f, FLinearColor(.2f, .06f, .05f));
 			Box(At, 13.f, 13.f, 152.f, 180.f, FLinearColor(.2f, .06f, .05f));
@@ -374,7 +378,7 @@ int main(int Argc, char** Argv)
 		Fr.bDashing = bDash && bGo;
 		Fr.bLunging = !bDash && bGo;
 		const bool bHeavy = SpeedCm < 3000.f;
-		if (bD9Hit && Fr.bLunging && (D9FoeAt - HeroAt).Size() < (bHeavy ? 150. : 120.)) { bD9Hit = false; D9.LungeHit(S, C, D9FoeAt + FVector(0, 0, 90) - Way * 32., bHeavy); }
+		if (bD9Hit && Fr.bLunging && (D9FoeAt - HeroAt).Size() < (bHeavy ? 120. : 90.) + D9FoeR) { bD9Hit = false; FBSDemainTarget Foe; Foe.Feet = D9FoeAt; Foe.RadiusCm = D9FoeR; Foe.HeightCm = D9FoeH; D9.LungeHit(S, C, HeroAt, Way, Foe, Cam, bHeavy ? 120.f : 90.f, bHeavy); }
 		if (!bDash && !bGo && D9.IsLunging()) { D9.LungeEnd(S, C, HeroAt); }
 		D9.Step(S, C, Fr, 1.f / 60.f);
 	};
@@ -533,7 +537,7 @@ int main(int Argc, char** Argv)
 		{"breche_ram", {.05f, .12f, .2f, .35f}, [&](FBSVfxSim& S) { BrecheRam(S, C, Z0, F); BrecheLaunch(S, C, FVector(0, 200, 0), F, true); }, {}},
 		{"breche_citadel", {.15f, .35f, .55f, .8f}, [&](FBSVfxSim& S) { BrecheCitadelRise(S, C, Z0, F, .7f); }, {}},
 		{"demain_kick", {.03f, .08f, .14f, .22f}, [&](FBSVfxSim& S) { DemainKick(S, C, Z0, F, 2, true); }, {}},
-		{"demain_elan_echo", {.034f, .1f, .167f, .22f}, [&](FBSVfxSim& S) { D9Foe(FVector(560, 0, 0), true); D9.Reset(); HeroAt = FVector(467, 0, 0); D9Eye(); D9.Echo(S, C, Z0, HeroAt, 120.f, true); }, {}},
+		{"demain_elan_echo", {.034f, .1f, .167f, .22f}, [&](FBSVfxSim& S) { D9Foe(FVector(560, 0, 0), true); D9.Reset(); HeroAt = FVector(467, 0, 0); D9Eye(); D9.Echo(S, C, Z0, HeroAt, 120.f); FBSDemainTarget Foe; Foe.Feet = D9FoeAt; Foe.RadiusCm = 32.f; FBSDemainFx::EchoHit(S, C, F, Foe, Cam); }, {}},
 		{"demain_echo", {.04f, .1f, .2f, .35f}, [&](FBSVfxSim& S) { DemainEcho(S, C, FVector(350, 0, 0), F, 250.f); DemainMark(S, C, FVector(350, 0, 210)); }, {}},
 		{"demain_dive", {.05f, .12f, .25f, .35f}, [&](FBSVfxSim& S) { DemainDive(S, C, FVector(250, 0, 0), 300.f, true); }, {}},
 		{"demain_ult", {.05f, .12f, .25f, .4f}, [&](FBSVfxSim& S) { DemainUltimate(S, C, FVector(300, 0, 0), 500.f); }, {}},
@@ -545,6 +549,9 @@ int main(int Argc, char** Argv)
 		{"demain_percee_ratee", {.034f, .1f, .15f, .2f}, [&](FBSVfxSim& S) { D9Chain(S, Z0, F); D9Foe(FVector(710, 260, 0), false); }, [&](FBSVfxSim& S, float T) { D9Run(S, T, F, 3400.f, false); }},
 		{"demain_percee_cote", {.034f, .1f, .15f, .2f}, [&](FBSVfxSim& S) { const FVector Way = FVector(.3, 1, 0).GetSafeNormal(); D9Chain(S, FVector(100, -250, 0), Way); D9Foe(FVector(100, -250, 0) + Way * 620., true); }, [&](FBSVfxSim& S, float T) { D9Run(S, T, FVector(.3, 1, 0).GetSafeNormal(), 3400.f, false); }},
 		{"demain_elan", {.034f, .1f, .15f, .2f}, [&](FBSVfxSim&) { D9.Reset(); D9Base = Z0; D9.LungeStart(Z0, F, true, 120.f, false); D9Foe(FVector(560, 0, 0), true); }, [&](FBSVfxSim& S, float T) { D9Run(S, T, F, 2800.f, false); }},
+		// Le Contremaître (7,8 m, rayon 1,9 m) : l'étoile reste au bout du pied
+		{"demain_percee_boss", {.034f, .1f, .15f, .2f}, [&](FBSVfxSim& S) { D9Chain(S, Z0, F); D9Foe(FVector(780, 0, 0), true); D9FoeR = 190.f; D9FoeH = 780.f;
+			Props = [] { Box(FVector(780, 0, 0), 150.f, 190.f, 0.f, 620.f, FLinearColor(.2f, .06f, .05f)); Box(FVector(780, 0, 0), 70.f, 70.f, 620.f, 780.f, FLinearColor(.2f, .06f, .05f)); }; }, [&](FBSVfxSim& S, float T) { D9Run(S, T, F, 3400.f, false); }},
 		{"demain_pas", {.034f, .1f, .16f, .25f}, [&](FBSVfxSim& S) { D9.Reset(); HeroAt = FVector(100, 230, 0); DemainStep(S, C, FVector(100, -250, 0), HeroAt); D9.Leap(S, C, FVector(100, -250, 0), HeroAt); }, [&](FBSVfxSim& S, float) {
 			D9Eye(); FBSDemainFxFrame Fr; Fr.Feet = HeroAt; Fr.Camera = Cam; D9.Step(S, C, Fr, 1.f / 60.f); }},
 		{"demain_charge", {.25f, .45f, .65f, .85f}, [&](FBSVfxSim&) { D9.Reset(); }, [&](FBSVfxSim& S, float T) {

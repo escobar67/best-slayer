@@ -99,7 +99,7 @@ namespace BSVfxTestKit
 		case 39: BrecheGuard(S, C, Zero, Fwd, 1.f); BrecheGuardHit(S, C, Zero, Fwd, true); return true;
 		case 40: BrecheCitadelRise(S, C, Zero, Fwd, 0.6f); return true;
 		case 41: DemainKick(S, C, Zero, Fwd, 0, false); DemainKick(S, C, Zero, Fwd, 1, false); DemainKick(S, C, Zero, Fwd, 2, true); return true;
-		case 42: FBSDemainFx().Echo(S, C, Zero, FVector(320, 0, 0), 120.f, true); return true;
+		case 42: FBSDemainFx().Echo(S, C, Zero, FVector(320, 0, 0), 120.f); FBSDemainFx::EchoHit(S, C, Fwd, FBSDemainTarget(), Zero); return true;
 		case 43: DemainStep(S, C, Zero, FVector(400, 0, 0)); return true;
 		case 44: DemainEcho(S, C, Zero, Fwd, 250.f); return true;
 		case 45: DemainDive(S, C, Zero, 300.f, true); return true;
@@ -125,7 +125,7 @@ namespace BSVfxTestKit
 		case 65: ItemRail(S, C, FVector(0, 0, 90), FVector(500, 0, 90), FLinearColor(0.3f, 0.6f, 1.f)); return true;
 		case 66: ItemShard(S, C, FVector(0, 0, 90), FVector(500, 0, 90), FLinearColor(1.f, 0.5f, 0.2f)); return true;
 		case 67: ItemHeldShield(S, C, Zero, 0.3f, FLinearColor(0.7f, 0.8f, 1.f)); ItemHeldCharges(S, C, Zero, 0.3f, 3, FLinearColor(0.2f, 1.f, 0.8f)); return true;
-		case 83: { FBSDemainFx D; D.Dash(S, C, Zero, Fwd); D.LungeStart(Zero, Fwd, true); D.LungeHit(S, C, FVector(300, 0, 90), true); D.LungeEnd(S, C, FVector(500, 0, 0)); return true; }
+		case 83: { FBSDemainFx D; D.Dash(S, C, Zero, Fwd); D.LungeStart(Zero, Fwd, true); D.LungeHit(S, C, Zero, Fwd, FBSDemainTarget(), Zero, 120.f, true); D.LungeEnd(S, C, FVector(500, 0, 0)); return true; }
 		case 68: ItemHeldRiposte(S, C, Zero, 0.3f, FLinearColor(1.f, 0.8f, 0.2f)); return true;
 		case 69: FantassinThrust(S, C, Zero, Fwd, 500.f, 1.f); return true;
 		case 70: FantassinCharge(S, C, Zero, Fwd, 0.5f, false); FantassinCharge(S, C, Zero, Fwd, 1.f, true); return true;
@@ -407,6 +407,17 @@ BS_TEST(FBSVfxBudgetTest, "BestSlayer.Vfx.Sim.BudgetHolds")
 		Parts += S.Count(K);
 	}
 	BS_TRUE("Plafond de particules", Parts <= C.Budget.Particles);
+	{
+		FBSVfxSim Full = BSVfxTestKit::Sim(C);
+		FBSVfxEmit Many;
+		Many.Count = C.Budget.Particles;
+		Full.Burst(C.Bursts.Debris, Many, FVector::ZeroVector, FVector(0, 0, 1), FLinearColor(1.f, 1.f, 1.f));
+		FBSVfxEmit One;
+		One.Count = 1;
+		Full.Burst(C.Bursts.Flare, One, FVector::ZeroVector, FVector(0, 0, 1), FLinearColor(1.f, 1.f, 1.f));
+		BS_EQ("Même plein, une touche montre son éclair", Full.Count(EBSVfxPart::Flare), 1);
+		BS_EQ("Sans dépasser le plafond", Full.Count(EBSVfxPart::Chunk) + 1, C.Budget.Particles);
+	}
 	BS_TRUE("Plafond de langues", S.GetTongues().Num() <= C.Budget.Tongues);
 	BS_TRUE("Plafond de lames", S.GetBlades().Num() <= C.Budget.Blades);
 	BS_TRUE("Plafond de cratères", S.GetCraters().Num() <= C.Budget.Craters);
@@ -680,10 +691,16 @@ BS_TEST(FBSVfxDemainHeldTest, "BestSlayer.Vfx.Demain.HeldEffects")
 		Tick(S, D, F);
 		BS_NEAR("Elle attend pendant le gel", S.GetHeldSpears()[0].LengthCm, Long, 0.5f);
 		BS_EQ("Rien n'annonce l'arrivée en route", S.Count(EBSVfxPart::Shard), 0);
-		D.LungeHit(S, C, FVector(300, 0, 90), false);
+		FBSDemainTarget Foe;
+		Foe.Feet = FVector(380, 0, 0);
+		const FVector Behind(-110, 110, 228);
+		D.LungeHit(S, C, F.Feet, BSVfxTestKit::Fwd, Foe, Behind, 90.f, false);
 		BS_EQ("L'étoile éclate au contact, en pleine ruée", S.Count(EBSVfxPart::Flare), 1);
-		D.LungeHit(S, C, FVector(320, 40, 90), false);
-		BS_EQ("Une seule étoile par ruée", S.Count(EBSVfxPart::Flare), 1);
+		BS_EQ("Une seule lumière", S.GetLights().Num(), 1);
+		Foe.Feet = FVector(380, 80, 0);
+		D.LungeHit(S, C, F.Feet, BSVfxTestKit::Fwd, Foe, Behind, 90.f, false);
+		BS_EQ("La suivante a sa touche", S.Count(EBSVfxPart::Flare), 2);
+		BS_EQ("Sans seconde lumière", S.GetLights().Num(), 1);
 		const int32 Shards = S.Count(EBSVfxPart::Shard);
 		D.LungeEnd(S, C, F.Feet);
 		BS_EQ("L'arrivée n'ajoute rien", S.Count(EBSVfxPart::Shard), Shards);
@@ -691,6 +708,65 @@ BS_TEST(FBSVfxDemainHeldTest, "BestSlayer.Vfx.Demain.HeldEffects")
 		Tick(S, D, F);
 		BS_EQ("La lance n'est plus tenue", S.GetHeldSpears().Num(), 0);
 		BS_TRUE("Elle se dissout", S.GetSpears().Num() > 0);
+	}
+
+	// La touche reste près de la pointe, sur le corps, quelle que soit sa taille, et l'héroïne ne la cache pas de dos
+	for (const FVector& Size : {FVector(32, 180, 0), FVector(45, 120, 0), FVector(90, 340, 0), FVector(190, 780, 0)})
+	{
+		for (const double Off : {-60.0, 0.0, 60.0})
+		{
+			FBSVfxSim S = BSVfxTestKit::Sim(C);
+			FBSDemainFx D;
+			D.LungeStart(FVector::ZeroVector, BSVfxTestKit::Fwd, false);
+			FBSDemainFxFrame F;
+			F.bLunging = true;
+			F.Feet = FVector(300, 0, 0);
+			F.Camera = FVector(-84, 110, 228);
+			Tick(S, D, F);
+			FBSDemainTarget Foe;
+			Foe.RadiusCm = static_cast<float>(Size.X);
+			Foe.HeightCm = static_cast<float>(Size.Y);
+			const double Reach = 85.0 + Size.X; // distance du premier contact, un peu de biais
+			Foe.Feet = FVector(300.0 + FMath::Sqrt(Reach * Reach - Off * Off), Off, 0);
+			const FVector At = D.Contact(C, F.Feet, Foe, F.Camera);
+			BS_NEAR("À hauteur du pied", At.Z, 100.0, 9.0);
+			BS_TRUE("Sur la peau du corps", FMath::Abs(FVector(At.X - Foe.Feet.X, At.Y - Foe.Feet.Y, 0.0).Size() - Size.X) < 26.0);
+			// La pointe se plante dans le corps : ce qu'on en voit est l'endroit où la lance maîtresse y entre
+			const FBSVfxSpear& Master = S.GetHeldSpears()[0];
+			const FVector Gap = At - Master.From;
+			if (Off == 0.0)
+			{
+				BS_TRUE("Sur la lance, à moins de 40 cm", (Gap - Master.Dir * FVector::DotProduct(Gap, Master.Dir)).Size() < 40.0);
+				BS_TRUE("Près de la pointe", Master.LengthCm - FVector::DotProduct(Gap, Master.Dir) < 80.0);
+			}
+			if (Off >= 0.0)
+			{
+				// Où la ligne de vue passe à hauteur de l'héroïne : à côté de son buste
+				const double K = (F.Feet.X - F.Camera.X) / (At.X - F.Camera.X);
+				BS_TRUE("Visible à côté d'elle", F.Camera.Y + (At.Y - F.Camera.Y) * K > 32.0);
+			}
+		}
+	}
+
+	// De profil, la lance passe derrière le corps : l'étoile reste du côté de l'œil, sur la face touchée
+	{
+		FBSDemainFx D;
+		const FVector Side(0, -400, 170);
+		D.LungeStart(FVector::ZeroVector, BSVfxTestKit::Fwd, false, 90.f, FBSDemainFx::PassLeft(FVector::ZeroVector, BSVfxTestKit::Fwd, Side, 90.f, 400.f, 400.f));
+		FBSDemainTarget Foe;
+		Foe.Feet = FVector(110, 0, 0);
+		const FVector At = D.Contact(C, FVector::ZeroVector, Foe, Side);
+		BS_TRUE("Du côté de l'œil", At.Y < 0.0);
+		BS_TRUE("Sur la face touchée", At.X < Foe.Feet.X - 15.0);
+	}
+
+	// L'écho pose ses éclats sur la cible, même au milieu du trajet
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		FBSDemainFx().Echo(S, C, FVector::ZeroVector, FVector(500, 0, 0), 120.f);
+		BS_EQ("Rien au bout du trajet", S.Count(EBSVfxPart::Shard), 0);
+		FBSDemainFx::EchoHit(S, C, BSVfxTestKit::Fwd, FBSDemainTarget(), FVector(-400, 110, 228));
+		BS_EQ("Des éclats sur elle", S.Count(EBSVfxPart::Shard), 9);
 	}
 
 	// Dans le vide : la lance se dissout, sans étoile, éclat ni lumière
@@ -722,7 +798,7 @@ BS_TEST(FBSVfxDemainHeldTest, "BestSlayer.Vfx.Demain.HeldEffects")
 		BS_NEAR("Bord droit au rayon frappé", Right, static_cast<double>(Radius), 1.0);
 		BS_NEAR("Bord gauche au rayon frappé", Left, static_cast<double>(Radius), 1.0);
 		FBSVfxSim Past = BSVfxTestKit::Sim(C);
-		D.Echo(Past, C, FVector::ZeroVector, FVector(500, 0, 0), Radius, false);
+		D.Echo(Past, C, FVector::ZeroVector, FVector(500, 0, 0), Radius);
 		BS_EQ("Autant de lances", Past.GetSpears().Num(), S.GetSpears().Num());
 		for (int32 I = 0; I < Past.GetSpears().Num(); ++I)
 		{
