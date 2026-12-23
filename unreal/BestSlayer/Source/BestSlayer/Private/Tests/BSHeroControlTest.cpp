@@ -1,0 +1,256 @@
+#include "BSTestMacros.h"
+
+#if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
+
+#include "BSHeroTestData.h"
+#include "Hero/Control/BSHeroAimRules.h"
+#include "Hero/Control/BSHeroCameraRules.h"
+#include "Hero/Control/BSHeroInput.h"
+#include "Hero/Control/BSHeroLean.h"
+
+// Visée, aide à la manette, caméra, entrées, bots et penché (GDD controleur-heros, feedback-et-juice). Valeurs attendues
+// reprises des tests GdUnit : aim_rules_test, aim_assist_rules_test, cast_camera_test, camera_shoulder_test.
+
+namespace
+{
+	FBSHeroCameraConfig ControlCamera()
+	{
+		FBSFlatJson Controller, Feedback;
+		TArray<FString> Errors;
+		FBSHeroCameraConfig Out;
+		BSHeroTestData::Load(TEXT("hero_controller.json"), Controller);
+		BSHeroTestData::Load(TEXT("feedback.json"), Feedback);
+		Out.Load(Controller, Feedback, Errors);
+		return Out;
+	}
+
+	/** Direction décalée de Deg vers la droite de +X. */
+	FVector ControlDir(float Deg)
+	{
+		return FBSHeroAimRules::Direction({Deg, 0.f});
+	}
+}
+
+BS_TEST(FBSHeroControlDataTest, "BestSlayer.HeroControl.DonneesCompletes")
+{
+	FBSFlatJson Controller, Feedback;
+	TArray<FString> Errors;
+	BS_TRUE("hero_controller.json lu", BSHeroTestData::Load(TEXT("hero_controller.json"), Controller));
+	BS_TRUE("feedback.json lu", BSHeroTestData::Load(TEXT("feedback.json"), Feedback));
+	FBSHeroAimConfig Aim;
+	Aim.Load(Controller, Errors);
+	FBSHeroCameraConfig Cam;
+	Cam.Load(Controller, Feedback, Errors);
+	BS_EQ("aucune clé manquante", Errors.Num(), 0);
+	BS_TRUE("aide à la visée présente", Aim.bAssist);
+	BS_TRUE("recul en mêlée présent", Cam.bCrowd);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroControlAimTest, "BestSlayer.HeroControl.ViseeCorrigeLaParallaxe")
+{
+	const FVector Origin(0.0, 0.0, 120.0);
+	const FBSAimAngles Up = FBSHeroAimRules::AimFrom(Origin, FVector(1000.0, 1000.0, 1120.0), FVector(1.0, 0.0, 0.0), 200.f);
+	BS_NEAR("lacet à droite", Up.YawDeg, 45.0, 0.01);
+	BS_NEAR("tangage vers le haut", Up.PitchDeg, 35.264, 0.01);
+	const FBSAimAngles Near = FBSHeroAimRules::AimFrom(Origin, FVector(50.0, 50.0, 0.0), FVector(0.0, 1.0, 0.0), 200.f);
+	BS_NEAR("point trop proche : axe de la caméra", Near.YawDeg, 90.0, 0.01);
+	const FVector D = FBSHeroAimRules::Direction(Up);
+	BS_NEAR("aller-retour", (D - FVector(1.0, 1.0, 1.0).GetSafeNormal()).Size(), 0.0, 0.0001);
+	BS_PASS;
+}
+
+// Défaut C03 du contrôle AAA : viser l'axe de la caméra depuis la poitrine rate la cible. La caméra est derrière et à
+// droite ; à 2, 3 et 4,5 m, le coup doit partir à moins de 2° de la cible visée.
+BS_TEST(FBSHeroControlParallaxTest, "BestSlayer.HeroControl.ErreurSousDeuxDegres")
+{
+	const FVector Chest(0.0, 0.0, 120.0);
+	const FVector Lens(-390.0, 110.0, 230.0);
+	for (const double Dist : {200.0, 300.0, 450.0})
+	{
+		const FVector Target(Dist, 0.0, 110.0);
+		const FVector Axis = (Target - Lens).GetSafeNormal();
+		const FBSAimAngles Aim = FBSHeroAimRules::AimFrom(Chest, Target, Axis, 200.f);
+		BS_TRUE("visée du point sous 2°", FBSHeroAimRules::AngleDeg(FBSHeroAimRules::Direction(Aim), Target - Chest) < 2.f);
+		BS_TRUE("l'axe brut de la caméra se trompait", FBSHeroAimRules::AngleDeg(Axis, Target - Chest) > 8.f);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroControlAssistTest, "BestSlayer.HeroControl.AideALaVisee")
+{
+	const FVector Cam = FVector::ZeroVector;
+	const FVector Dir(1.0, 0.0, 0.0);
+	const TArray<FVector> Points = {ControlDir(4.f) * 10.0, ControlDir(-2.f) * 10.0, ControlDir(20.f) * 5.0};
+	BS_EQ("la plus proche du centre", FBSHeroAimRules::Pick(Cam, Dir, Points, 6.f, 30.f), 1);
+	BS_EQ("hors de portée", FBSHeroAimRules::Pick(Cam, Dir, Points, 6.f, 8.f), -1);
+	BS_NEAR("plein ralenti au centre", FBSHeroAimRules::Slowdown(0.f, 6.f, 0.55f), 0.55, 0.0001);
+	BS_NEAR("moitié à mi-cône", FBSHeroAimRules::Slowdown(3.f, 6.f, 0.55f), 0.775, 0.0001);
+	BS_NEAR("rien au bord", FBSHeroAimRules::Slowdown(6.f, 6.f, 0.55f), 1.0, 0.0001);
+	const FBSAimAngles Err = FBSHeroAimRules::ErrorTo(Cam, Dir, Points[0]);
+	BS_NEAR("écart à droite positif", Err.YawDeg, 4.0, 0.001);
+	const FBSAimAngles Pull = FBSHeroAimRules::Pull({4.f, 0.f}, 1.f, 14.f, 1.f / 60.f);
+	BS_NEAR("collage borné", Pull.YawDeg, 14.0 / 60.0, 0.0001);
+	BS_NEAR("jamais au-delà de la cible", FBSHeroAimRules::Pull({0.05f, 0.f}, 1.f, 14.f, 1.f / 60.f).YawDeg, 0.05, 0.0001);
+	BS_NEAR("stick lâché : rien", FBSHeroAimRules::Pull({4.f, 0.f}, 0.f, 14.f, 1.f / 60.f).YawDeg, 0.0, 0.0001);
+	BS_NEAR("mêlée aimantée", FBSHeroAimRules::MeleeSnapYaw(Cam, 0.f, {ControlDir(7.f) * 3.0}, 10.f, 4.5f), 7.0, 0.01);
+	BS_NEAR("mêlée hors cône", FBSHeroAimRules::MeleeSnapYaw(Cam, 0.f, {ControlDir(15.f) * 3.0}, 10.f, 4.5f), 0.0, 0.01);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroControlGroundTest, "BestSlayer.HeroControl.ViseeAuSol")
+{
+	BS_NEAR("à 45°", FBSHeroAimRules::GroundDistance(-45.f, 3.f, 1.5f, 20.f), 3.0, 0.001);
+	BS_NEAR("jamais sous le minimum", FBSHeroAimRules::GroundDistance(-89.f, 3.f, 1.5f, 20.f), 1.5, 0.001);
+	BS_NEAR("vers le haut : au plus loin", FBSHeroAimRules::GroundDistance(10.f, 3.f, 1.5f, 20.f), 20.0, 0.001);
+	const FVector End = FBSHeroAimRules::ClampAboveFloor(FVector(0.0, 0.0, 1.2), FBSHeroAimRules::Direction({0.f, -45.f}), 10.f, 0.f, 0.5f);
+	BS_NEAR("arrêté au ras du sol", End.Z, 0.5, 0.001);
+	BS_NEAR("à la bonne distance", End.X, 0.7, 0.001);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroControlShoulderTest, "BestSlayer.HeroControl.EpauleDevantUnMur")
+{
+	BS_NEAR("place libre", FBSHeroCameraRules::ShoulderTarget(1.1f, 1.f, 9.f, 0.3f), 1.1, 0.0001);
+	BS_NEAR("mur à 0,8 m", FBSHeroCameraRules::ShoulderTarget(1.1f, 1.f, 0.8f, 0.3f), 0.5, 0.0001);
+	BS_NEAR("contre le mur", FBSHeroCameraRules::ShoulderTarget(1.1f, 1.f, 0.1f, 0.3f), 0.0, 0.0001);
+	BS_NEAR("rentre d'un coup", FBSHeroCameraRules::ShoulderStep(1.1f, 0.2f, 6.f, 0.016f), 0.2, 0.0001);
+	const float Out = FBSHeroCameraRules::ShoulderStep(0.2f, 1.1f, 6.f, 0.016f);
+	BS_TRUE("ressort en douceur", Out > 0.2f && Out < 0.4f);
+	const FVector Kept = FBSHeroCameraRules::GuardLens(FVector::ZeroVector, FVector(-400.0, 0.0, 0.0), 100.f, 25.f);
+	BS_NEAR("objectif devant le mur", Kept.X, -75.0, 0.001);
+	BS_NEAR("secousse bornée au mur", FBSHeroCameraRules::LimitOffset(FVector2D(10.0, 0.0), 12.f, 8.f).X, 4.0, 0.001);
+	BS_NEAR("secousse libre loin du mur", FBSHeroCameraRules::LimitOffset(FVector2D(10.0, 0.0), 40.f, 8.f).X, 10.0, 0.001);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroControlCrowdTest, "BestSlayer.HeroControl.ReculEnMelee")
+{
+	const FBSHeroCameraConfig C = ControlCamera();
+	const TArray<FVector> One = {FVector(1.0, 0.0, 0.0)};
+	TArray<FVector> Five;
+	for (int32 I = 0; I < 5; ++I)
+	{
+		Five.Add(ControlDir(72.f * static_cast<float>(I)) * 1.2);
+	}
+	const float Alone = FBSHeroCameraRules::CrowdWeight(FVector::ZeroVector, One, C.CrowdRadiusM, C.CrowdStart, C.CrowdFull);
+	const float Packed = FBSHeroCameraRules::CrowdWeight(FVector::ZeroVector, Five, C.CrowdRadiusM, C.CrowdStart, C.CrowdFull);
+	BS_NEAR("un seul ennemi : aucun recul", Alone, 0.0, 0.0001);
+	BS_TRUE("cinq au contact : la caméra recule", Packed > 0.5f);
+	FBSHeroCrowdPull Pull;
+	for (int32 I = 0; I < 60; ++I) { Pull.Step(Packed, C, 1.f / 60.f); }
+	const float Up = Pull.Weight;
+	BS_TRUE("recul fait en une seconde", Up > Packed * 0.95f);
+	for (int32 I = 0; I < 10; ++I) { Pull.Step(0.f, C, 1.f / 60.f); }
+	BS_NEAR("palier : pas de pompage", Pull.Weight, Up, 0.0001);
+	for (int32 I = 0; I < 600; ++I) { Pull.Step(0.f, C, 1.f / 60.f); }
+	BS_TRUE("retour complet", Pull.Weight < 0.01f);
+	BS_NEAR("plongée bornée", FBSHeroCameraRules::PitchAssist(-55.f, -14.f, -60.f, 40.f), -5.0, 0.0001);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroControlCastTest, "BestSlayer.HeroControl.PlanDUltime")
+{
+	FBSHeroCastConfig Config;
+	Config.bValid = true;
+	Config.ZoomFovDeg = -12.f; Config.ZoomDistanceM = -1.5f; Config.SnapFovDeg = 10.f; Config.SnapDistanceM = 1.2f;
+	Config.SnapS = 0.08f; Config.SettleS = 0.4f; Config.MaxHoldS = 0.5f;
+	FBSHeroCastCamera Cast;
+	Cast.Begin(1.f, Config);
+	BS_TRUE("se resserre", Cast.Tick(0.5f).X < 0.0);
+	const FVector2D Full = Cast.Tick(0.5f);
+	BS_NEAR("resserré à fond", Full.X, -12.0, 0.01);
+	BS_NEAR("bras raccourci", Full.Y, -1.5, 0.01);
+	Cast.Release();
+	BS_NEAR("éjectée plus large", Cast.Tick(0.08f).X, 10.0, 0.05);
+	Cast.Tick(0.41f);
+	BS_FALSE("revenue", Cast.IsActive());
+	Cast.Begin(0.5f, Config);
+	for (int32 I = 0; I < 120; ++I) { Cast.Tick(1.f / 60.f); }
+	BS_FALSE("frappe jamais venue : libérée seule", Cast.IsActive());
+	FBSFlatJson Severe;
+	BSHeroTestData::Load(TEXT("heroes/severe.json"), Severe);
+	Config.Load(Severe);
+	BS_TRUE("Sévère a son plan", Config.bValid);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroControlInputTest, "BestSlayer.HeroControl.AppuisJamaisPerdus")
+{
+	FBSHeroInputBuffer Buffer;
+	Buffer.SetMove(FVector2D(3.0, 4.0));
+	Buffer.Press(BSHeroButton::Dash);
+	Buffer.Press(BSHeroButton::Attack);
+	const FBSHeroInputFrame First = Buffer.Build(7, 90.f);
+	BS_EQ("numéro du pas", First.Tick, 7);
+	BS_TRUE("dash et attaque dans la trame", First.Has(BSHeroButton::Dash) && First.Has(BSHeroButton::Attack));
+	BS_TRUE("attaque tenue", First.IsHeld(BSHeroButton::Attack));
+	BS_NEAR("déplacement borné à 1", First.Move.Size(), 1.0, 0.0001);
+	const FVector World = First.WorldMove();
+	BS_NEAR("lacet 90 : l'avant est +Y", World.Y, 0.8, 0.0001);
+	BS_NEAR("et la droite −X", World.X, -0.6, 0.0001);
+	const FBSHeroInputFrame Second = Buffer.Build(8, 90.f);
+	BS_EQ("un appui ne sert qu'une fois", static_cast<int32>(Second.Buttons), 0);
+	Buffer.Hold();
+	Buffer.Press(BSHeroButton::Skill);
+	BS_NEAR("menu ouvert : héros immobile", Buffer.Build(9, 0.f).Move.Size(), 0.0, 0.0001);
+	Buffer.ReleaseHold();
+	BS_EQ("rien ne part à la fermeture", static_cast<int32>(Buffer.Build(10, 0.f).Buttons), 0);
+	FBSHeroInputFrame Aimed = Second;
+	BS_NEAR("sans visée : dans l'axe", Aimed.FacingYawDeg(), 90.0, 0.0001);
+	Aimed.SetAim(30.f, -10.f);
+	BS_NEAR("avec visée", Aimed.FacingYawDeg(), 30.0, 0.0001);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroControlBotTest, "BestSlayer.HeroControl.BotDeterministe")
+{
+	FBSHeroBotScript A, B;
+	A.Configure(2);
+	B.Configure(2);
+	int32 Attacks = 0, Dashes = 0, Skills = 0, Ultimates = 0, Still = 0;
+	for (int32 I = 0; I < 1200; ++I)
+	{
+		const FBSHeroInputFrame F = A.Next();
+		const FBSHeroInputFrame G = B.Next();
+		if (F.Buttons != G.Buttons || F.YawDeg != G.YawDeg) { BS_TRUE("mêmes trames", false); }
+		Attacks += F.Has(BSHeroButton::Attack) ? 1 : 0;
+		Dashes += F.Has(BSHeroButton::Dash) ? 1 : 0;
+		Skills += F.Has(BSHeroButton::Skill) ? 1 : 0;
+		Ultimates += F.Has(BSHeroButton::Ultimate) ? 1 : 0;
+		Still += F.Move.Size() < 0.01 ? 1 : 0;
+	}
+	BS_EQ("dashs", Dashes, 8);
+	BS_EQ("compétences", Skills, 4);
+	BS_EQ("ultimes", Ultimates, 2);
+	BS_TRUE("frappe sans cesse", Attacks > 60);
+	BS_EQ("pauses sur place", Still, 300);
+	FBSHeroInputFrame Go;
+	const TArray<FBSDownedAlly> Downs = {{1, FVector(0.0, 0.0, 0.0)}, {3, FVector(0.0, 600.0, 0.0)}};
+	BS_TRUE("va relever", FBSHeroBotScript::ReviveFrame(FVector::ZeroVector, Downs, 1, Go));
+	BS_NEAR("vers l'allié", Go.WorldMove().Y, 1.0, 0.0001);
+	BS_FALSE("trop loin : non", FBSHeroBotScript::ReviveFrame(FVector(0.0, -9000.0, 0.0), Downs, 1, Go));
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroControlLeanTest, "BestSlayer.HeroControl.PencheDansLeMouvement")
+{
+	FBSFlatJson Feedback;
+	BSHeroTestData::Load(TEXT("feedback.json"), Feedback);
+	FBSHeroLean Lean;
+	Lean.Load(Feedback);
+	BS_TRUE("actif dans les données", Lean.IsEnabled());
+	FVector Pos = FVector::ZeroVector;
+	Lean.Tick(Pos, 90.f, false, false, 1.f / 60.f);
+	for (int32 I = 0; I < 12; ++I) { Pos.Y += 7.0 / 60.0; Lean.Tick(Pos, 90.f, false, false, 1.f / 60.f); }
+	BS_TRUE("élan : buste vers l'avant", Lean.GetLeanDeg().X > 1.0);
+	BS_NEAR("pas de roulis en ligne droite", Lean.GetLeanDeg().Y, 0.0, 0.01);
+	for (int32 I = 0; I < 6; ++I) { Pos.X -= 7.0 / 60.0; Lean.Tick(Pos, 90.f, false, false, 1.f / 60.f); }
+	BS_TRUE("virage à droite : penche à droite", Lean.GetLeanDeg().Y > 0.5);
+	const double Before = FMath::Abs(static_cast<float>(Lean.GetLeanDeg().X));
+	Lean.Tick(Pos + FVector(30.0, 0.0, 0.0), 90.f, false, false, 1.f / 60.f);
+	BS_TRUE("réapparition : aucune bascule", FMath::Abs(static_cast<float>(Lean.GetLeanDeg().X)) <= Before + 0.01);
+	BS_PASS;
+}
+
+#endif
