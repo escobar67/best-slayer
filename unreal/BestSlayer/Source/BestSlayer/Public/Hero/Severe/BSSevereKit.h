@@ -222,6 +222,8 @@ public:
 	static float ChargeRatioOf(int32 Ticks, int32 MinTicks, int32 FullTicks);
 	/** `hero_moves.gd > fan_count`. */
 	static int32 FanCount(const FBSSevereConfig& C, int32 Bonus);
+	/** Éclats que lancerait l'Éventail maintenant. */
+	int32 FanShards() const { return FanCount(Config, Stats.GetInt(TEXT("crescent_count_add"))); }
 	/** `AimRules.ground_distance` (tangage en degrés, positif = vers le haut). */
 	static float GroundDistance(float PitchDeg, float Height, float MinM, float MaxM);
 

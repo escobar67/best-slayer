@@ -89,7 +89,7 @@ struct BESTSLAYER_API FBSVfxConfig
 	float FarM = 45.f;
 
 	/** heroes/<id>.json > vfx, et vfx.json > petard, orb, tank_slam, ram_start, wall_crash, items. */
-	FBSVfxSheet Fantassin, Severe, Demain9, Breche, Petard, OrbSheet, TankSlam, RamStart, WallCrash, Items;
+	FBSVfxSheet Fantassin, Severe, Demain9, Breche, Petard, OrbSheet, TankSlam, RamStart, WallCrash, Items, SevereCharge;
 
 	/**
 	 * Lit tout. Palette et Mode : couleurs de danger adaptées au daltonisme (orbe, Pétard, zones), comme

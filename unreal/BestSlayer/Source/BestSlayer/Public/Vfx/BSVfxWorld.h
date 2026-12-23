@@ -133,6 +133,10 @@ private:
 	/** L'Estoc chargé vient de se remplir : à montrer au prochain battement. */
 	bool bChargeFull = false;
 	bool bReady = false;
+	/** Temps restant avant le prochain battement de la charge de Sévère. */
+	float ChargeBeatS = 0.f;
+	/** Temps depuis la pleine charge ; négatif avant. */
+	float ChargeFullS = -1.f;
 
 	TWeakObjectPtr<APawn> HeroPawn;
 	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;
@@ -157,10 +161,12 @@ private:
 	FVector FloorUnder(const FVector& At) const;
 	FVector HeroFeet() const;
 	FVector HeroFacing() const;
+	/** Main de Sévère qui charge l'Éventail, sur le corps en lévitation. */
+	FVector SevereHand() const;
 	void Eye(FVector& OutAt) const;
 
 	void FeedOrbs(float Dt);
-	void FeedHero();
+	void FeedHero(float Dt);
 	/** Lames en vol, charge, marques d'Emprise et lames de l'ultime du Fantassin. */
 	void FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS);
 	void PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, int32& Tier) const;

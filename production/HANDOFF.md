@@ -4937,3 +4937,12 @@
 - Vérifié : `run.sh boss_golden` 5/5, tous les modules 470/470, check-engine 243 .cpp à 0 erreur ; le test a été vu échouer sur 3 valeurs faussées exprès (puis remises).
 - Écarts relevés en lisant le code (non corrigés, hors de ce dossier) : (1) en coop, le boss Unreal garde les PV et le seuil de déséquilibre d'un seul héros (BSBossBase : FBSBossStagger(Common, 1, 0), pas de coop_health_mult ; Godot : × (1 + 1,0 × (N − 1)) pour les deux, bosses.json > coop) → pour le fil réseau et coop ; (2) le tirage des attaques passe par FRandomStream et non par le flux « boss » du GameRng porté : même loi de tirage, mais pas la même suite qu'en Godot pour une graine donnée.
 - ATTEND LE PC : compiler, puis `Automation RunTests BestSlayer.BossGolden` (le PC lit bosses.json par le vrai lecteur Unreal, ce qui contrôle aussi le lecteur).
+## 2026-12-23 — Unreal : Sévère, contrôle AAA tour 1, H02, H03, H04 (claude/project-thread-kamcbt → claude/project-thread-4xk2a2-cloud, PR brouillon)
+
+- H02, H04 : `UBSMatchBody::DrawKit` (partie Sévère seulement) ne dessine plus les cônes du Sceau, les sphères des éclats ni celles des croissants quand le monde d'effets est là. Sans lui, ces formes reviennent.
+- H03 : charge de l'Éventail visible. Début : braises dans la main (cadence et nombre de Godot). Prête : autant d'éclats de feu que l'Éventail en lancera (`FanShards`), serrés au-dessus de la main. Pleine : éventail ouvert qui bat, grande flamme, éclat. Annulée : retombée de braises. Réglages : `Data/vfx.json > severe_charge`.
+- Écart avec Godot : l'éventail d'éclats est un ajout (Godot n'a que braises et flamme) ; la grande flamme part de la main, pas de 60 cm plus bas ; la main est à droite du corps, sinon il la cache.
+- Commun : `FBSVfxSim::Hold(FBSVfxTongue)`, flamme tenue une image, qui suit un point mobile.
+- Preuve : `production/qa/evidence/unreal-severe-charge-2026-12-22/` (aperçu logiciel, PAS une capture Unreal ; colonnes : début, prête, vient d'être pleine, pleine tenue ; lignes : 2 et 5 éclats). Refaire : `bash unreal/tools/vfx-preview/preview.sh <dossier> severe_charge 2`.
+- Relecture par un agent neuf : 8/10 (H02 9,5 ; H03 7,5 ; H04 8,5). Ses défauts moyens sont corrigés ensuite, pas renotés.
+- ATTEND LE PC : compilation MSVC ; place réelle de la main dans la pose d'incantation ; bloom, viseur et foule ; captures des trois critères.

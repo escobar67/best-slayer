@@ -98,6 +98,16 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void SevereHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, bool bFinisher);
 	/** Éventail : Origin à hauteur de main. */
 	BESTSLAYER_API void SevereFan(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Origin, const FVector& Dir, float Ratio, int32 Count);
+	/** Main qui charge l'Éventail, depuis les pieds et le regard. */
+	BESTSLAYER_API FVector SevereChargeHand(const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Facing);
+	/** Battement de la charge (toutes les beat_ticks images) : de plus en plus de braises. Ratio : -1 avant le seuil, 0 à 1 ensuite. */
+	BESTSLAYER_API void SevereChargeBeat(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, float Ratio);
+	/** Éclats prêts à partir, tenus une image en éventail dressé au-dessus de la main : aucun avant le seuil, puis ils s'écartent ; à pleine charge ils battent. Leurs flammes suivent la main. FullAgeS : temps depuis la pleine charge, négatif avant. */
+	BESTSLAYER_API void SevereChargeHold(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, const FVector& Facing, float Ratio, int32 Shards, float TimeS, float FullAgeS);
+	/** Instant où la charge devient prête (bFull faux) ou pleine. */
+	BESTSLAYER_API void SevereChargeMark(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, bool bFull);
+	/** Charge abandonnée : les éclats retombent en braises. */
+	BESTSLAYER_API void SevereChargeCancel(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand);
 	BESTSLAYER_API void SevereCrown(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Facing, float Seconds);
 	/** Sortie de l'ultime : croissants de feu, puis front de flammes qui avance jusqu'à ReachCm (WaveS secondes). */
 	BESTSLAYER_API void SevereWave(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Ground, const FVector& Dir, float ReachCm, float HalfAngleDeg, float WaveS, bool bEcho);

@@ -133,10 +133,12 @@ namespace BSVfxTestKit
 		case 74: FantassinEmpriseRip(S, C, FVector(500, 0, 0), P, 3); FantassinEmpriseSeep(S, C, Zero, 40.f, 180.f, 2); return true;
 		case 75: FantassinEmpriseBurst(S, C, Zero, 300.f); return true;
 		case 76: FantassinStormGather(S, C, Zero, 8, 0.7f); FantassinStormRelease(S, C, Zero, 8); FantassinMarks(S, C, FVector(400, 0, 190), FVector(-600, 0, 300), 2, 3, 3, 0.5f); return true;
+		case 77: SevereChargeBeat(S, C, P, -1.f); SevereChargeBeat(S, C, P, 1.f); SevereChargeCancel(S, C, P); SevereChargeMark(S, C, P, false); SevereChargeMark(S, C, P, true);
+			SevereChargeHold(S, C, P, Fwd, 1.f, 5, 0.3f, 0.1f); return true;
 		default: return false;
 		}
 	}
-	const int32 RecipeCount = 77;
+	const int32 RecipeCount = 78;
 }
 
 BS_TEST(FBSVfxConfigTest, "BestSlayer.Vfx.Config.RealData")
@@ -248,6 +250,58 @@ BS_TEST(FBSVfxAllTest, "BestSlayer.Vfx.Recipes.AllLiveAndDie")
 		for (const FString& K : Sheet->Missing) { std::printf("    clé absente : %s\n", std::string(*K).c_str()); }
 #endif
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxSevereChargeTest, "BestSlayer.Vfx.Severe.ChargeReadsInThreeSteps")
+{
+	using namespace BSVfxRecipes;
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	struct FLook { int32 Embers = 0; int32 Flames = 0; float FlameCm = 0.f; float ArcCm = 0.f; float Width = 0.f; float Deep = 0.f; };
+	auto Look = [&C](float Ratio)
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		FLook L;
+		SevereChargeBeat(S, C, BSVfxTestKit::Zero, Ratio);
+		L.Embers = S.Count(EBSVfxPart::Ember);
+		// Les éclats seuls : hauteur, largeur vues de dos, et épaisseur dans l'axe du regard
+		FBSVfxSim Arc = BSVfxTestKit::Sim(C);
+		SevereChargeHold(Arc, C, BSVfxTestKit::Zero, FVector(0.6, 0.8, 0), Ratio, 3, 0.f, -1.f);
+		L.Flames = Arc.GetHeldTongues().Num();
+		L.FlameCm = L.Flames > 0 ? Arc.GetHeldTongues()[0].HeightCm * static_cast<float>((FVector(0, 0, 1) + Arc.GetHeldTongues()[0].Lean).Size()) : 0.f;
+		FBSVfxMesh Glow, Dust, Solid;
+		Arc.Build(FVector(-600, 0, 300), Glow, Dust, Solid);
+		for (const FVector& V : Glow.Vertices)
+		{
+			L.ArcCm = FMath::Max(L.ArcCm, static_cast<float>(V.Z));
+			L.Width = FMath::Max(L.Width, static_cast<float>(FMath::Abs(V.X * -0.8 + V.Y * 0.6)));
+			L.Deep = FMath::Max(L.Deep, static_cast<float>(FMath::Abs(V.X * 0.6 + V.Y * 0.8)));
+		}
+		return L;
+	};
+	const FLook Start = Look(-1.f), Ready = Look(0.f), Half = Look(0.5f), Full = Look(1.f);
+	BS_EQ("Début : quatre braises, comme Godot", Start.Embers, 4);
+	BS_EQ("À mi-charge : huit", Half.Embers, 8);
+	BS_EQ("Pleine : douze", Full.Embers, 12);
+	BS_TRUE("Début : ni flamme ni éclat", Start.Flames == 0 && Start.ArcCm == 0.f);
+	BS_TRUE("Prête : une flamme et un éclat par projectile", Ready.Flames == 3 && Ready.ArcCm > 0.f);
+	BS_TRUE("La flamme grandit", Ready.FlameCm < Half.FlameCm && Half.FlameCm < Full.FlameCm);
+	BS_TRUE("L'éventail s'ouvre en travers du regard", Ready.Width * 1.5f < Half.Width && Half.Width < Full.Width);
+	BS_TRUE("Pleine : les éclats montent plus haut", Full.ArcCm > Half.ArcCm * 1.2f);
+	// En marche, tout ce qui est tenu suit la main : l'image d'après, rien ne reste derrière
+	FBSVfxSim Walk = BSVfxTestKit::Sim(C);
+	SevereChargeHold(Walk, C, BSVfxTestKit::Zero, FVector(1, 0, 0), 1.f, 3, 0.f, 0.1f);
+	Walk.BeginFrame();
+	SevereChargeHold(Walk, C, FVector(500, 0, 0), FVector(1, 0, 0), 1.f, 3, 0.1f, 0.2f);
+	FBSVfxMesh WalkGlow, WalkDust, WalkSolid;
+	Walk.Build(FVector(-600, 0, 300), WalkGlow, WalkDust, WalkSolid);
+	double Behind = 1.0e9;
+	for (const FVector& V : WalkGlow.Vertices) { Behind = FMath::Min(Behind, V.X); }
+	BS_TRUE("Les flammes suivent la main", Behind > 400.0);
+	BS_TRUE("Éclats à plat face à la caméra de dos", Full.Deep < Full.Width * 0.15f);
+	const FVector Hand = SevereChargeHand(C, FVector(100, 0, 0), FVector(1, 0, 0));
+	BS_TRUE("Main droite, à 1,30 m", Hand.Y > 0.0 && FMath::Abs(Hand.Z - 130.0) < 0.01);
 	BS_PASS;
 }
 
