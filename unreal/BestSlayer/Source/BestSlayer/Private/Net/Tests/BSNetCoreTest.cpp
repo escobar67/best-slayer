@@ -6,6 +6,7 @@
 #include "Net/BSNetBreach.h"
 #include "Net/BSNetHeroPredictor.h"
 #include "Net/BSNetPvp.h"
+#include "Net/BSNetSpace.h"
 #include "Net/BSNetWire.h"
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
@@ -779,6 +780,34 @@ BS_TEST(FBSNetWorldTest, "BestSlayer.Net.Resync")
 	BS_EQ("une seule image", T.Host.Session.Counters.ImagesSent, 1);
 	BS_EQ("monde réparé", T.A.World.Count(), 5);
 	BS_EQ("sans rejouer les apparitions", T.A.Game.LiveSpawns, 5);
+	BS_PASS;
+}
+
+BS_TEST(FBSNetSpaceTest, "BestSlayer.Net.Space")
+{
+	const FVector P(1.5, 2.25, -4.0);   // 1,5 m à droite, 2,25 m de haut, 4 m devant
+	const FVector Placed = BSNetSpace::ToCm(P);
+	BS_NEAR("devant", Placed.X, 400.0, 1e-9);
+	BS_NEAR("à droite", Placed.Y, 150.0, 1e-9);
+	BS_NEAR("en haut", Placed.Z, 225.0, 1e-9);
+	const FVector Back = BSNetSpace::ToNet(Placed);
+	BS_NEAR("aller-retour x", Back.X, P.X, 1e-9);
+	BS_NEAR("aller-retour y", Back.Y, P.Y, 1e-9);
+	BS_NEAR("aller-retour z", Back.Z, P.Z, 1e-9);
+	const FVector Dir = BSNetSpace::DirToNet(BSNetSpace::DirToUnreal(P));
+	BS_NEAR("direction aller-retour", (Dir - P).Size(), 0.0, 1e-9);
+	for (int32 Step = -6; Step <= 6; ++Step)
+	{
+		// Le joueur avance (haut du stick) puis va à droite : même sens que Basis(UP, yaw) * (x, 0, y) dans Godot
+		const double Yaw = Step * 0.5;
+		BS_NEAR("lacet aller-retour", BSNetSpace::YawToRad(BSNetSpace::YawToDeg(Yaw)), Yaw, 1e-9);
+		const FVector GodotFwd(-FMath::Sin(Yaw), 0.0, -FMath::Cos(Yaw));
+		const FVector GodotRight(FMath::Cos(Yaw), 0.0, -FMath::Sin(Yaw));
+		const FVector Fwd = BSNetSpace::MoveToUnreal(FVector2D(0.0, -1.0), Yaw);
+		const FVector Right = BSNetSpace::MoveToUnreal(FVector2D(1.0, 0.0), Yaw);
+		BS_NEAR("avancer", (Fwd - BSNetSpace::DirToUnreal(GodotFwd)).Size(), 0.0, 1e-9);
+		BS_NEAR("aller à droite", (Right - BSNetSpace::DirToUnreal(GodotRight)).Size(), 0.0, 1e-9);
+	}
 	BS_PASS;
 }
 

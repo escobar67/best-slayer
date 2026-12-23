@@ -72,10 +72,10 @@ public:
 	explicit FBSNetPvpRewind(const FBSNetConfig& InConfig);
 
 	/** Retard d'affichage du Débordement : jamais moins de deux périodes d'instantané. */
-	static double InterpMs(const FBSNetConfig& Config, int32 Hz);
-	static double RewindMs(double RttMs, const FBSNetConfig& Config, int32 Hz);
+	static double InterpMs(const FBSNetConfig& Cfg, int32 Hz);
+	static double RewindMs(double RttMs, const FBSNetConfig& Cfg, int32 Hz);
 	/** Ticks de rembobinage, arrondis vers le bas. */
-	static int32 TicksFor(double RttMs, const FBSNetConfig& Config, int32 Hz);
+	static int32 TicksFor(double RttMs, const FBSNetConfig& Cfg, int32 Hz);
 
 	/** Aller-retour mesuré d'un invité. */
 	void SetRtt(int32 Slot, double RttMs, int32 Hz);

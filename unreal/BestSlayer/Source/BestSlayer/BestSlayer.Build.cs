@@ -14,6 +14,9 @@ public class BestSlayer : ModuleRules
 			"UMG", "Slate", "SlateCore"
 		});
 
+		// Réseau (Net/) : prise UDP et adresses
+		PublicDependencyModuleNames.AddRange(new string[] { "Sockets", "Networking" });
+
 		// Arène (La Fonderie) : maillages procéduraux, navigation, IA de la scène de validation
 		PublicDependencyModuleNames.AddRange(new string[] { "ProceduralMeshComponent", "NavigationSystem", "AIModule" });
 	}

@@ -181,20 +181,20 @@ FBSNetPvpRewind::FBSNetPvpRewind(const FBSNetConfig& InConfig)
 {
 }
 
-double FBSNetPvpRewind::InterpMs(const FBSNetConfig& Config, int32 Hz)
+double FBSNetPvpRewind::InterpMs(const FBSNetConfig& Cfg, int32 Hz)
 {
-	return FMath::Max(static_cast<double>(Config.PvpInterpDelayMs), 2000.0 / static_cast<double>(FMath::Max(Hz > 0 ? Hz : Config.SnapshotHz, 1)));
+	return FMath::Max(static_cast<double>(Cfg.PvpInterpDelayMs), 2000.0 / static_cast<double>(FMath::Max(Hz > 0 ? Hz : Cfg.SnapshotHz, 1)));
 }
 
-double FBSNetPvpRewind::RewindMs(double RttMs, const FBSNetConfig& Config, int32 Hz)
+double FBSNetPvpRewind::RewindMs(double RttMs, const FBSNetConfig& Cfg, int32 Hz)
 {
-	const double Wanted = FMath::Max(RttMs, 0.0) + InterpMs(Config, Hz) + static_cast<double>(Config.BufferTarget) * FBSNetClock::TickMs;
-	return FMath::Clamp(Wanted, 0.0, static_cast<double>(Config.PvpRewindMaxMs));
+	const double Wanted = FMath::Max(RttMs, 0.0) + InterpMs(Cfg, Hz) + static_cast<double>(Cfg.BufferTarget) * FBSNetClock::TickMs;
+	return FMath::Clamp(Wanted, 0.0, static_cast<double>(Cfg.PvpRewindMaxMs));
 }
 
-int32 FBSNetPvpRewind::TicksFor(double RttMs, const FBSNetConfig& Config, int32 Hz)
+int32 FBSNetPvpRewind::TicksFor(double RttMs, const FBSNetConfig& Cfg, int32 Hz)
 {
-	return static_cast<int32>(std::floor(RewindMs(RttMs, Config, Hz) / FBSNetClock::TickMs + 0.001));
+	return static_cast<int32>(std::floor(RewindMs(RttMs, Cfg, Hz) / FBSNetClock::TickMs + 0.001));
 }
 
 void FBSNetPvpRewind::SetRtt(int32 Slot, double RttMs, int32 Hz)

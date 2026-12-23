@@ -116,6 +116,7 @@ public:
 #define NSLOCTEXT(NS, K, T) LOCTEXT_SHIM(NS, K, T)
 #define INVTEXT(T) FText::FromString(L##T)
 struct FShimToTchar { FShimToTchar(const ANSICHAR*); const TCHAR* Get() const; int32 Length() const; operator const TCHAR*() const; }; struct FShimToAnsi { FShimToAnsi(const TCHAR*); const ANSICHAR* Get() const; int32 Length() const; operator const ANSICHAR*() const; };
+class FTCHARToUTF8 { public: explicit FTCHARToUTF8(const TCHAR* Source); const ANSICHAR* Get() const; int32 Length() const; };
 #define ANSI_TO_TCHAR(S) ((const TCHAR*)FShimToTchar((const ANSICHAR*)(S)).Get())
 #define UTF8_TO_TCHAR(S) ((const TCHAR*)FShimToTchar((const ANSICHAR*)(S)).Get())
 #define TCHAR_TO_ANSI(S) ((const ANSICHAR*)FShimToAnsi((const TCHAR*)(S)).Get())
