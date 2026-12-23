@@ -112,6 +112,8 @@ struct BESTSLAYER_API FBSEventDef
 	TArray<FBSEventCurse> Curses;
 	TArray<FString> Pitches;
 	// Convoi
+	/** Épave modélisée (chemin Godot res://…glb, events.json > model) ; vide : formes simples. */
+	FString Model;
 	float Seconds = 0.f;
 	int32 LootGoldBase = 0;
 	int32 LootGoldPerWave = 0;
@@ -272,6 +274,8 @@ public:
 
 	bool IsActive() const { return Def.Type != EBSMatchEventType::None; }
 	const FBSEventDef& Active() const { return Def; }
+	/** Événements de la partie (events.json), pour charger leurs modèles avant qu'ils apparaissent. */
+	const FBSEventsConfig& GetConfig() const { return Config; }
 	bool HasPoi() const { return IsActive() && Def.Type != EBSMatchEventType::Anomaly; }
 	FVector2D PoiPos() const { return Poi; }
 	/** Destination du convoi. */

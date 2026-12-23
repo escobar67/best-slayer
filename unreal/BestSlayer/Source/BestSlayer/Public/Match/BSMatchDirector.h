@@ -16,6 +16,7 @@ class ABSMatchMarker;
 class ABSMatchNight;
 class UBSMatchHeroRig;
 class UBSProgressionSubsystem;
+class UStaticMesh;
 enum class EBSMatchMark : uint8;
 
 /** Message court de la partie, lu par le HUD (événement, Faille, vague spéciale, gain). */
@@ -192,8 +193,9 @@ private:
 	/** Ponctue le coup qui vide une vague (feedback.json > last_kill) : arrêt sur image, secousse, gerbe d'éclats. */
 	void PlayFinale();
 	void RefreshMarks();
-	/** Pose, garde ou retire un repère unique (Group 0). */
-	ABSMatchMarker* KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward);
+	/** Pose, garde ou retire un repère unique (Group 0). Model : maillage importé du repère (convoi), nul par défaut. */
+	ABSMatchMarker* KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward,
+		UStaticMesh* Model = nullptr);
 	void DropMarks(int32 Group, float FadeS);
 	FVector FloorAt(const FVector2D& Point) const;
 	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig, double LifeS = FBSMatchToast::BigLifeS);
@@ -213,6 +215,8 @@ private:
 	UFUNCTION() void HandleBossAdds(ABSBossBase* Caller, FName Type, const TArray<FVector>& Points);
 
 	TUniquePtr<FBSMatchRun> Run;
+	/** Modèles des événements (events.json > model), chargés au début de la partie et non à leur apparition. */
+	UPROPERTY(Transient) TMap<FString, TObjectPtr<UStaticMesh>> EventModels;
 	TUniquePtr<FBSWaveWorldGround> Ground;
 	FBSFlatJson BossJson;
 	/** Emblèmes des objets (assets/ui/cards/card_art.json), pour les menus. */

@@ -6,10 +6,12 @@
 #include "Bosses/BSBossObserver.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
+#include "Data/BSAssetPaths.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Engine/GameInstance.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
@@ -198,6 +200,15 @@ bool ABSMatchDirector::TryStart()
 		return false;
 	}
 	BossJson = Files.Bosses;
+	// Modèles des événements chargés ici, pas dans l'image où ils apparaissent ; absent : le repère garde ses formes
+	EventModels.Reset();
+	for (const FBSEventDef& Def : Run->GetEvents().GetConfig().Events)
+	{
+		const FString Path = BSAssetPaths::PropMesh(Def.Model);
+		UStaticMesh* Mesh = Path.IsEmpty() ? nullptr : LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (Mesh) { EventModels.Add(Def.Id, Mesh); }
+		else if (!Path.IsEmpty()) { UE_LOG(LogBestSlayer, Warning, TEXT("Partie : modèle %s absent (formes simples)"), *Path); }
+	}
 	TArray<FString> ArtErrors;
 	BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), CardArt, ArtErrors); // sans lui : emblème par défaut
 	WatchHabits(*Found);
@@ -1148,7 +1159,8 @@ void ABSMatchDirector::DropMarks(int32 Group, float FadeS)
 	}
 }
 
-ABSMatchMarker* ABSMatchDirector::KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward)
+ABSMatchMarker* ABSMatchDirector::KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward,
+	UStaticMesh* Model)
 {
 	const int32 At = Marks.IndexOfByPredicate([Id](const FMarkEntry& M) { return M.Group == MatchEventGroup && M.Id == Id; });
 	if (!bWanted)
@@ -1166,7 +1178,8 @@ ABSMatchMarker* ABSMatchDirector::KeepMark(int32 Id, EBSMatchMark Kind, bool bWa
 		FMarkEntry Entry;
 		Entry.Group = MatchEventGroup;
 		Entry.Id = Id;
-		Entry.Mark = ABSMatchMarker::Drop(*GetWorld(), Kind, Feet, (BSWaveWorld::ToWorld(Toward, GetActorLocation()) - Feet).Rotation().Yaw);
+		Entry.Mark = ABSMatchMarker::Drop(*GetWorld(), Kind, Feet, (BSWaveWorld::ToWorld(Toward, GetActorLocation()) - Feet).Rotation().Yaw,
+			0.f, false, 1.f, Model);
 		Marks.Add(Entry);
 		return Entry.Mark.Get();
 	}
@@ -1193,7 +1206,7 @@ void ABSMatchDirector::RefreshMarks()
 	}
 	const FVector2D Middle = FVector2D::ZeroVector;
 	ABSMatchMarker* Place = KeepMark(MatchPoiMark, Shape, Events.HasPoi(), Events.PoiPos(),
-		Shape == EBSMatchMark::Convoy ? Events.ConvoyTarget() : Middle);
+		Shape == EBSMatchMark::Convoy ? Events.ConvoyTarget() : Middle, EventModels.FindRef(Events.Active().Id));
 	if (Place && Events.IsBreachOpen()) { Place->SetOpen(true, true); }
 	KeepMark(MatchRiftMark, EBSMatchMark::Rift, Rift.IsPortalOpen(), Rift.PortalPos(), Middle);
 	if (Rift.IsPortalOpen())

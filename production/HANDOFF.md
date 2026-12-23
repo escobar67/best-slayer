@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Porter les modèles 3D vers Unreal ») : **matières, tour 2 et reprise du contrôle AAA** (R18 à R33)
+  et **épave du convoi** (E19). Liseré teinté par la matière (RimAlbedo), reflet Godot converti (2 × s²), luminosité
+  avant le passage en linéaire, rugosité des cartes cuites remappée (Contremaître, Recycleur, Fissureur), ennemis et héros
+  en maillage plein (lods 1), Fissureur et épave `prp_convoi_epave` dans `models.json`. Le Convoi Écrasé pose l'épave
+  (`events.json > convoi_ecrase > model`, chargée en début de partie, formes simples en repli). Contrôles :
+  `check_materials.py`, `check_models.py`, test `BestSlayer.Match.Events.ConvoyModel`.
+  **Attend le PC** : compilation MSVC ; `prepare-models.ps1`, `import_models.py`, `setup_materials.py` ; `r.ForceLOD 0`
+  sans différence sur héros et ennemis ; épave du convoi à l'échelle, posée au sol, timon vers sa destination ; coût de
+  60 ennemis en maillage plein. Valeurs de liseré à poser dans `presentation.json > readability` (fil d'intégration).
 - 2026-12-23 (Claude, fil « Porter le tutoriel et l'entraînement vers Unreal ») : relecture du branchement. Consignes et
   interaction suivent les touches réglées par le joueur (elles restaient sur F et ZQSD) ; la dépouille des boss
   d'Entraînement garde sa dissolution au lieu de s'enfoncer avant. Contrôle AAA (T01 à T04, T06 à T10) :
@@ -128,7 +137,8 @@
   Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 8** : cônes des Tanks et Tempête tenus (7) ; sons de la PR 518 :
-  boss 6, ennemis 6, interface 7. Fusionner la 518 après S32 et S36. Rien écouté ni vu en jeu.
+  boss 7, ennemis 6,5, interface 7 ; tutoriel 6,5, entraînement 7, morts de boss 7 ; effets repris (PR 523) de 6 à 6,5, le Fantassin a ses
+  nouveaux impacts en partie. Rien écouté ni vu en jeu.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 7** : arrivées de boss 6,5, morts de boss 5,5, tutoriel 5,5,
   entraînement 6,5, annonces des ennemis 6,5, écran des touches 7 ; effets de combat 5,
   zones, effets des boss et des objets 6. Le plus grave : le Fantassin n'a pas ses nouveaux impacts en partie (V26). Caméra figée (C46) et chaîne du Contremaître (B25) corrigées puis relues.

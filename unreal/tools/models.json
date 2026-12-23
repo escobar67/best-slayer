@@ -936,6 +936,26 @@
 				"key": "matériaux du GLB tels quels (BossZones.prop)"
 			},
 			"tag": "PropHook"
+		},
+		{
+			"id": "convoi_epave",
+			"path": "props/prp_convoi_epave",
+			"kind": "static",
+			"parts": [
+				"prp_convoi_epave"
+			],
+			"owner": "match",
+			"game_scale": {
+				"file": "events.json",
+				"key": "events > convoi_ecrase > model (event_director.gd > convoy_visual : échelle 1, timon vers +Z glTF)",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "PaintedLook.stylize sans réglage = carte cuite telle quelle et reflet 0,5 : matériaux du GLB tels quels"
+			},
+			"tag": "ConvoiEpave"
 		}
 	]
 }
