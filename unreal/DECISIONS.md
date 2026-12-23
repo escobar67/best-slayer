@@ -195,6 +195,9 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **S-27. Trois réglages de Godot abandonnés sous Unreal**, gardés dans le fichier mais sans ligne. *Échelle d'interface* : « Taille du HUD » suffit, les menus suivent la hauteur de l'écran. *Plafond de dégâts* : essai de comparaison, éteint par défaut. *Langue* : tous les textes d'Unreal sont en français ; la ligne reviendra avec la traduction.
 - **S-28. Les parties jouées sous Unreal avant la sauvegarde ne sont pas reprises.** L'ancien compteur ne gardait ni mode, ni héros, ni date : l'importer aurait faussé records et maîtrise. Le profil Godot, lui, est repris en entier.
 - **S-29. L'écran de fin montre la maîtrise gagnée** (points, objectifs, rang, déblocages) après une partie complète. La partie courte et l'Entraînement ne comptent pas.
+- **S-30. Une partie suspendue d'une ancienne version ne compte pas comme un abandon.** L'accueil la montre grisée et dit pourquoi ; la partie suivante l'efface sans confirmation. Godot la comptait comme une défaite. Un fichier abîmé reste un abandon, annoncé lui aussi avant tout appui.
+- **S-31. Suspendre avec un événement ou un portail ouvert demande confirmation** et nomme ce qui aura disparu (S-22). Godot ne disait rien.
+- **S-32. La forge entre dans la partie suspendue par `UBSProfileSubsystem::OnRunSuspending` et `OnRunResuming`** : le directeur ne dépend pas du dossier Hub/. À brancher par la PR 492.
 
 ## 4. Poser une question
 

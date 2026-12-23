@@ -195,7 +195,23 @@ BS_TEST(FBSCoreMenuSuspendTest, "BestSlayer.Core.Menus.Reprendre")
 	Data.Set("wave", 7);
 	BS_TRUE("suspendue", Store.SaveSuspend(Data));
 	BS_TRUE("héros et vague", BSCoreMenuBridge::ToMenu(Store, &NameOfHero).Suspended == FString(TEXT("Fantassin  ·  vague 7")));
-	Disk.Files["suspend.json"] = "{ casse";
+	FBSSaveValue Hero = FBSSaveValue::Object();
+	Hero.Set("level", 12);
+	Data.Set("player", Hero);
+	Data.Set("map", "radome");
+	Store.SaveSuspend(Data);
+	const FBSMenuProfile Full = BSCoreMenuBridge::ToMenu(Store, &NameOfHero);
+	BS_TRUE("niveau et arène", Full.Suspended == FString(TEXT("Fantassin  ·  niveau 12  ·  vague 7")) && Full.SuspendedMap == FString(TEXT("radome")) && Full.CanResume());
+	FBSProfileConfig Later = SaveConfig();
+	Later.DataVersion += 1;
+	FBSProfileStore Updated(Disk, Later);
+	Updated.Load();
+	BS_FALSE("jeu mis à jour", BSCoreMenuBridge::ToMenu(Updated, &NameOfHero).CanResume());
+	std::string& Kept = Disk.Files["suspend.json"];
+	Kept.replace(Kept.find("radome"), 6, "radame"); // se lit encore, mais la somme de contrôle est fausse
+	BS_FALSE("fichier modifié", BSCoreMenuBridge::ToMenu(Store, &NameOfHero).CanResume());
+	Kept = "{ casse";
+	BS_FALSE("ni proposé", BSCoreMenuBridge::ToMenu(Store, &NameOfHero).CanResume());
 	BS_TRUE("fichier abîmé", BSCoreMenuBridge::ToMenu(Store, &NameOfHero).Suspended == FString(TEXT("Partie illisible")));
 	BS_PASS;
 }

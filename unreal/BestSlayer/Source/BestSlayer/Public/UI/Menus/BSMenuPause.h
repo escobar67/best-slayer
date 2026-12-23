@@ -62,6 +62,8 @@ struct FBSMenuRun
 	bool bSuspendNow = false;
 	/** Pourquoi c'est refusé, sous la ligne. */
 	FString SuspendWhy;
+	/** Ce que la reprise ne rendra pas (marchand, Faille) : confirmé avant de suspendre. */
+	FString SuspendLoss;
 	bool bHub = true;
 	/** Tutoriel ou entraînement : ni abandon ni défaite comptée. */
 	bool bTraining = false;
@@ -103,6 +105,8 @@ protected:
 private:
 	const FBSMenuCatalog& Catalog;
 	FBSMenuRun Run;
+	/** Ligne au-dessus des sorties qui perdent la partie ; 0 : absente. */
+	float LossY = 0.f;
 	bool bCombos = false;
 
 	/** Une case de la liste dense. */

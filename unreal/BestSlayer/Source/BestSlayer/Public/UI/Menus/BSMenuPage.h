@@ -85,6 +85,8 @@ struct FBSMenuItem
 	/** Valeur affichée (Option, Slider, Field) ou précision sous le libellé. */
 	FString Value;
 	FString Note;
+	/** Seconde ligne sous Note (Entry seulement). */
+	FString More;
 	FString Tag;
 	bool bEnabled = true;
 	/** Choix retenu (Segment, Custom). */
