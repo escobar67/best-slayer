@@ -14,6 +14,7 @@
 #include "Presentation/BSBossArrival.h"
 #include "Presentation/BSEndShot.h"
 #include "Presentation/BSForgeDoorModel.h"
+#include "Vfx/BSDemainFx.h"
 #include "Vfx/BSVfxRecipes.h"
 
 using namespace BSVfxRecipes;
@@ -36,6 +37,7 @@ namespace
 	std::vector<float> Depth;
 	FVector Cam(-560, 60, 330), Fwd, Right, Up;
 	float Focal = 0.f;
+	float Fov = 80.f;
 	float TimeS = 0.f;
 	float GainK = 8.f;
 	std::vector<FBSVfxLight> Lights;
@@ -60,7 +62,7 @@ namespace
 		Fwd = (At - Cam).GetSafeNormal();
 		Right = FVector::CrossProduct(FVector(0, 0, 1), Fwd).GetSafeNormal();
 		Up = FVector::CrossProduct(Fwd, Right);
-		Focal = (W * 0.5f) / std::tan(80.f * 0.5f * 3.14159f / 180.f);
+		Focal = (W * 0.5f) / std::tan(Fov * 0.5f * 3.14159f / 180.f);
 	}
 
 	struct V { FVector P; FLinearColor C; float U = 0, T = 0; };
@@ -195,6 +197,8 @@ namespace
 
 	/** Boîtes ajoutées par la planche en cours (morceaux, corps d'un boss). */
 	std::function<void()> Props;
+	/** Pieds du héros témoin : une ruée le déplace. */
+	FVector HeroAt(0, 0, 0);
 	/** Lévitation du mannequin (cm). */
 	float BodyLift = 0.f;
 
@@ -232,9 +236,9 @@ namespace
 		}
 		// Mannequin de 1,80 m à l'origine : l'échelle du héros
 		const FLinearColor Body(0.12f, 0.14f, 0.17f);
-		Box(FVector(0, 0, 0), 14, 22, BodyLift, BodyLift + 90, Body);
-		Box(FVector(0, 0, 0), 16, 28, BodyLift + 90, BodyLift + 150, Body);
-		Box(FVector(0, 0, 0), 12, 12, BodyLift + 152, BodyLift + 180, Body);
+		Box(HeroAt, 14, 22, BodyLift, BodyLift + 90, Body);
+		Box(HeroAt, 16, 28, BodyLift + 90, BodyLift + 150, Body);
+		Box(HeroAt, 12, 12, BodyLift + 152, BodyLift + 180, Body);
 		if (Props) { Props(); }
 		FBSVfxMesh G, D, So;
 		S.Build(Cam, G, D, So);
@@ -338,6 +342,50 @@ int main(int Argc, char** Argv)
 	for (const auto& P : PartAt) { PartMid.Add(BuildAt + FVector(P[0], P[1], P[2])); }
 	FBSBossArrival Assembly;
 	Assembly.Setup(BuildCfg, 10.8f, BuildPlace, false);
+	FBSDemainFx D9;
+	FVector D9Base(0, 0, 0);
+	// La vraie caméra du jeu (hero_controller.json > camera) : elle suit l'héroïne sans retard, 70° vertical
+	const auto D9Eye = [&]
+	{
+		Fov = 102.f;
+		Cam = HeroAt + FVector(-384., 110., 228.);
+		Look(Cam + FVector(384., 0., -68.));
+	};
+	const auto D9Run = [&](FBSVfxSim& S, float T, const FVector& Way, float SpeedCm, bool bDash)
+	{
+		const bool bGo = T < 10.5f / 60.f;
+		HeroAt = D9Base + Way * (SpeedCm * std::min(T, 10.f / 60.f));
+		D9Eye();
+		FBSDemainFxFrame Fr;
+		Fr.Feet = HeroAt;
+		Fr.Camera = Cam;
+		Fr.bDashing = bDash && bGo;
+		Fr.bLunging = !bDash && bGo;
+		if (!bDash && !bGo && D9.IsLunging()) { D9.LungeEnd(S, C, HeroAt); }
+		D9.Step(S, C, Fr, 1.f / 60.f);
+	};
+	// Une percée part toujours d'un dash : on en joue la fin avant elle
+	const auto D9Chain = [&](FBSVfxSim& S, const FVector& At, const FVector& Way)
+	{
+		D9.Reset();
+		D9.Dash(S, C, At - Way * 300., Way);
+		for (int I = 1; I <= 6; ++I)
+		{
+			FBSDemainFxFrame Fr;
+			Fr.Feet = At - Way * (300. - 50. * I);
+			HeroAt = Fr.Feet;
+			D9Eye();
+			Fr.Camera = Cam;
+			Fr.bDashing = true;
+			S.BeginFrame();
+			D9.Step(S, C, Fr, 1.f / 60.f);
+			S.Step(1.f / 60.f);
+		}
+		D9Base = At;
+		HeroAt = At;
+		D9Eye();
+		D9.LungeStart(At, Way, false, FBSDemainFx::PassLeft(At, Way, Cam, 400.f, 400.f));
+	};
 	// Sévère en lévitation (22 cm), croissants d'obsidienne au repos, ennemi visé à 6 m, caméra de hero_controller.json (3,9 m, épaule 1,1 m, -10°, 70°)
 	const auto ChargeBegin = [](int Crescents)
 	{
@@ -413,7 +461,7 @@ int main(int Argc, char** Argv)
 			if (std::fmod(T, .13f) < 1 / 60.f) { FantassinCharge(S, C, Z0, F, std::min(T / .8f, 1.f), T > .8f && T < .92f); } }},
 		{"fantassin_estoc_charge", {.04f, .1f, .2f, .3f}, [&](FBSVfxSim& S) { FantassinThrust(S, C, Z0, F, 550.f, 1.f); }, {}},
 		{"fantassin_montante", {.04f, .1f, .18f, .3f}, [&](FBSVfxSim& S) { FantassinRising(S, C, Z0, F, 280.f, false); }, {}},
-		{"fantassin_lame", {.05f, .25f, .5f, .7f}, [&](FBSVfxSim& S) { FantassinBladeThrow(S, C, FVector(0, 0, 110), F, false); }, [&](FBSVfxSim& S, float T) {
+		{"fantassin_lame", {.05f, .25f, .5f, .7f}, [&](FBSVfxSim& S) { FantassinBladeThrow(S, C, FVector(0, 0, 110), F); }, [&](FBSVfxSim& S, float T) {
 			const FVector At(T < .45f ? 80 + T * 1500 : 755 - (T - .45f) * 2600, 0, 115);
 			if (T >= .45f && T < .467f) { FantassinBladeTurn(S, C, At, F); }
 			if (T < .68f) { FantassinBladeCross(S, C, At, FantassinBladeAxis(C, F), FantassinBladeSpin(1, T), 1.f, 1.f); if (std::fmod(T, .075f) < 1 / 60.f) { FantassinBladeEmbers(S, C, At); } }
@@ -426,11 +474,15 @@ int main(int Argc, char** Argv)
 			if (T < .2f) { FantassinMarks(S, C, FVector(450, -150, 175), Cam, 3, 3, 3, Half); }
 			if (std::fmod(T, .2f) < 1 / 60.f) { FantassinEmpriseSeep(S, C, FVector(450, 250, 0), 45.f, 170.f, 2); }
 			if (T >= .2f && T < .217f) { FantassinEmpriseRip(S, C, FVector(450, -150, 0), Chest, 3); } }},
-		{"fantassin_emprise_eclat", {.03f, .1f, .2f, .4f}, [&](FBSVfxSim& S) { FantassinEmpriseBurst(S, C, FVector(400, 0, 0), 300.f); }, {}},
+		{"fantassin_emprise_eclat", {.03f, .1f, .2f, .4f}, [&](FBSVfxSim& S) { FantassinEmpriseBurst(S, C, FVector(400, 0, 0), FVector(400, 0, 0), 300.f); }, {}},
 		{"fantassin_tempete", {.2f, .48f, .56f, .8f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
 			if (T < .5f) { FantassinStormGather(S, C, Z0, 8, T / .5f); }
 			else if (T < .517f) { FantassinStormRelease(S, C, Z0, 8); }
 			if (T >= .5f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + (T - .5f) * 2200), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .8f); } } }},
+		{"fantassin_moulinet_lame", {.04f, .1f, .16f, .24f}, [&](FBSVfxSim& S) { FantassinSpinThrow(S, C, FVector(0, 0, 90), F, 8, 500.f); }, {}},
+		{"fantassin_tranche_prete", {.05f, .15f, .25f, .3f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) { FantassinSwordLit(S, C, FVector(20, 45, 95), FVector(60, 60, 190), 1.f - T, T); }},
+		{"fantassin_tranche_coup", {.05f, .1f, .18f, .28f}, [&](FBSVfxSim& S) { FantassinReturnSlash(S, C, FVector(0, 0, 115), F, 280.f, 50.f, 1.f, 20.f); }, {}},
+		{"fantassin_rattrapage_ruee", {.04f, .1f, .18f, .28f}, [&](FBSVfxSim& S) { FantassinDashCatch(S, C, FVector(0, 0, 110), F); }, {}},
 		{"fantassin_plunge", {.05f, .12f, .25f, .5f}, [&](FBSVfxSim& S) { FantassinPlungeLand(S, C, Z0, FVector(60, 0, 0), 300.f); }, {}},
 		{"severe_eruption", {.06f, .15f, .3f, .55f}, [&](FBSVfxSim& S) { SevereEruption(S, C, FVector(400, 0, 0), 250.f, 1.f); }, {}},
 		{"severe_seal", {.3f, .8f, .9f, 1.4f}, [&](FBSVfxSim& S) { S.StartZone(SevereSeal(C, 5, FVector(350, 0, 0), 300.f)); }, [&](FBSVfxSim& S, float T) {
@@ -456,6 +508,10 @@ int main(int Argc, char** Argv)
 		{"severe_comet", {.05f, .12f, .25f, .4f}, [&](FBSVfxSim& S) { SevereComet(S, C, Z0, FVector(.5, 1, 0), 450.f); }, {}},
 		{"breche_swing", {.03f, .08f, .15f, .25f}, [&](FBSVfxSim& S) { BrecheSwing(S, C, Z0, F, 2); }, {}},
 		{"breche_disc", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { BrecheDisc(S, C, Z0, F, 400.f, .3f, 1.f); }, {}},
+		{"breche_leap", {.03f, .09f, .18f, .32f}, [&](FBSVfxSim& S) { BrecheLeap(S, C, Z0, F); }, {}},
+		{"breche_charge", {.47f, .67f, .87f, 1.07f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
+			const int Tick = int(std::lround(T * 60.f)); // cadence du kit : 12 ticks, pleine à 60
+			if (Tick > 0 && Tick % 12 == 0) { BrecheCharge(S, C, Z0, std::max(0.f, float(Tick - 18) / 42.f), Tick == 60); } }},
 		{"breche_pull", {.1f, .25f, .4f, .55f}, [&](FBSVfxSim& S) { BrechePull(S, C, Z0, 600.f, .5f); }, {}},
 		{"breche_wave", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { BrecheWave(S, C, Z0, F, 500.f, .35f, 1.f); }, {}},
 		{"breche_line", {.08f, .2f, .35f, .6f}, [&](FBSVfxSim& S) { BrecheLine(S, C, Z0, F, 900.f, 200.f); }, {}},
@@ -470,6 +526,18 @@ int main(int Argc, char** Argv)
 		{"demain_dive", {.05f, .12f, .25f, .35f}, [&](FBSVfxSim& S) { DemainDive(S, C, FVector(250, 0, 0), 300.f, true); }, {}},
 		{"demain_ult", {.05f, .12f, .25f, .4f}, [&](FBSVfxSim& S) { DemainUltimate(S, C, FVector(300, 0, 0), 500.f); }, {}},
 		{"demain_step", {.04f, .1f, .16f, .3f}, [&](FBSVfxSim& S) { DemainStep(S, C, FVector(0, -250, 0), FVector(100, 200, 0)); }, {}},
+		// Demain-9, effets tenus : la vraie vitesse du dash (30 m/s, 10 images), de la percée (34 m/s) et la charge entière
+		{"demain_dash_avant", {.05f, .1f, .167f, .3f}, [&](FBSVfxSim& S) { D9.Reset(); D9.Dash(S, C, Z0, F); }, [&](FBSVfxSim& S, float T) { D9Run(S, T, F, 3000.f, true); }},
+		{"demain_dash_cote", {.05f, .1f, .167f, .3f}, [&](FBSVfxSim& S) { D9.Reset(); D9.Dash(S, C, FVector(100, -250, 0), FVector(0, 1, 0)); D9Base = FVector(100, -250, 0); }, [&](FBSVfxSim& S, float T) { D9Run(S, T, FVector(0, 1, 0), 3000.f, true); }},
+		{"demain_percee", {.034f, .1f, .167f, .25f}, [&](FBSVfxSim& S) { D9Chain(S, Z0, F); }, [&](FBSVfxSim& S, float T) { D9Run(S, T, F, 3400.f, false); }},
+		{"demain_percee_cote", {.034f, .1f, .167f, .25f}, [&](FBSVfxSim& S) { D9Chain(S, FVector(100, -250, 0), FVector(.3, 1, 0).GetSafeNormal()); }, [&](FBSVfxSim& S, float T) { D9Run(S, T, FVector(.3, 1, 0).GetSafeNormal(), 3400.f, false); }},
+		{"demain_elan", {.034f, .1f, .167f, .25f}, [&](FBSVfxSim&) { D9.Reset(); D9Base = Z0; D9.LungeStart(Z0, F, true, true); }, [&](FBSVfxSim& S, float T) { D9Run(S, T, F, 2800.f, false); }},
+		{"demain_pas", {.034f, .1f, .16f, .25f}, [&](FBSVfxSim& S) { D9.Reset(); HeroAt = FVector(100, 230, 0); DemainStep(S, C, FVector(100, -250, 0), HeroAt); D9.Leap(S, C, FVector(100, -250, 0), HeroAt); }, [&](FBSVfxSim& S, float) {
+			D9Eye(); FBSDemainFxFrame Fr; Fr.Feet = HeroAt; Fr.Camera = Cam; D9.Step(S, C, Fr, 1.f / 60.f); }},
+		{"demain_charge", {.25f, .45f, .65f, .85f}, [&](FBSVfxSim&) { D9.Reset(); }, [&](FBSVfxSim& S, float T) {
+			D9Eye(); FBSDemainFxFrame Fr; Fr.bCharging = true; Fr.ChargeRatio = T < .25f ? -1.f : FMath::Min((T - .25f) / .55f, 1.f); D9.Step(S, C, Fr, 1.f / 60.f); }},
+		{"demain_ancre", {.1f, .5f, .9f, 1.2f}, [&](FBSVfxSim& S) { D9.Reset(); S.SetAnchor(FBSDemainFx::AnchorKey, FVector(150, 160, 0), C.DemainRamp.Body); }, [&](FBSVfxSim& S, float T) {
+			D9Eye(); FBSDemainFxFrame Fr; Fr.bAnchor = true; Fr.AnchorLeft = 1.f - T / 1.35f; D9.Step(S, C, Fr, 1.f / 60.f); }},
 		{"arrivee_faille", {.4f, 1.1f, 2.3f, 3.f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
 			const int32 Beat = static_cast<int32>(T / .32f);
 			if (T > .6f && T < 2.2f && Beat != static_cast<int32>((T - 1.f / 60.f) / .32f)) { BSArrivalFx::RiftTremor(S, C, RiftCfg, RiftAt, FVector(0, 1, 0), (T - .6f) / 1.6f); }
@@ -523,9 +591,11 @@ int main(int Argc, char** Argv)
 		const std::string File = Out + "/" + (Index < 10 ? "0" : "") + std::to_string(Index) + "_" + Sh.Name + "_";
 		FBSVfxSim S;
 		S.Budget = C.Budget;
+		Fov = 80.f;
 		Cam = Sh.bFar ? Sh.From : FVector(-560, 60, 330);
 		Look(Sh.bFar ? Sh.To : FVector(250, 0, 90));
 		Props = nullptr;
+		HeroAt = FVector(0, 0, 0);
 		BodyLift = 0.f;
 		Sh.Go(S);
 		size_t Next = 0;

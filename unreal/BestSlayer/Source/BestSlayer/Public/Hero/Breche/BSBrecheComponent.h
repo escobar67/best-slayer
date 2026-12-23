@@ -20,7 +20,7 @@ UENUM(BlueprintType)
 enum class EBSBrecheEventKind : uint8
 {
 	SwingStart, RempartLaunch, RempartHit, Wave, GuardOpen, GuardClose, GuardHit, GuardArmor, SkillThrow, GuardBurst,
-	RamStart, RamHit, RamEnd, ChargeStart, ChargeReady, ChargeFull, ChargeCancel, Push, Leap, Jump,
+	RamStart, RamHit, RamEnd, ChargeStart, ChargeReady, ChargeFull, ChargePulse, ChargeCancel, Push, Leap, Jump,
 	PlungeStart, PlungeLand, PlungeLine, PlungeCancel, UltWindup, UltRelease, CitadelPull, UltCancel, BastionRaise, BastionFall,
 	AttackCancelled, FrontBlock, ComboCue, Sound
 };
@@ -185,8 +185,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void PressAttack() { bPendingAttack = true; }
 	/** Clic tenu (Mur d'acier) : vrai tant que le bouton d'attaque est enfoncé. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void SetAttackHeld(bool bHeld) { bAttackHeldInput = bHeld; }
-	/** Perd le Mur d'acier en charge sans rien lancer. */
-	void AbandonCharge() { Kit.AbandonCharge(); }
 	/** Fin de partie : plus rien ne part, ni appui en attente, ni coup, ni ultime. */
 	void StandDown()
 	{
@@ -232,6 +230,8 @@ public:
 	 */
 	bool AddStatModifier(const FString& Stat, EBSStatLayer Layer, float Value, const FString& SourceName);
 	void RemoveStatSource(const FString& SourceName);
+	/** Fin de partie, cartes ouvertes : la charge du Mur d'acier tombe sans coup. */
+	void AbandonCharge() { Kit.AbandonCharge(); }
 
 	// --- Lecture (HUD, animation) ---
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Brèche") bool IsConfigured() const { return bConfigured; }

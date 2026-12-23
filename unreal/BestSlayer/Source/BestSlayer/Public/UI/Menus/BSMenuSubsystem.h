@@ -18,6 +18,7 @@ class APlayerController;
 class UBSHeroCombatComponent;
 class UBSMenuTextures;
 class UBSMenuWidget;
+struct FBSMenuLoadCard;
 
 /** Écran ouvert, du plus ancien au plus récent : les options et les crédits se posent par-dessus et rendent la main. */
 enum class EBSMenuScreenKind : uint8 { Home, Pause, End, Options, Credits, Records, Guide };
@@ -58,6 +59,9 @@ public:
 	/** Cartes et niveau de la partie, donnés par la progression ; sans appel, la pause et la fin n'en montrent aucun. */
 	void SetBuild(int32 Level, const TArray<FBSMenuPicked>& Picked, float DamageMult = 1.f, float SpeedMult = 1.f, float CooldownMult = 1.f);
 
+	/** Quitte la partie complète pour une autre (ou pour l'accueil) derrière le fondu commun. */
+	void LeaveMatch(const FBSMenuLaunch& Launch, bool bToHome, const FString& Level, const FString& Options);
+
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
@@ -97,6 +101,12 @@ private:
 	bool bEndWon = false;
 	bool bRecorded = false;
 	bool bHomeWanted = false;
+	/** « Lancer » montre l'écran de chargement tout de suite ; les autres trajets, seulement s'ils durent. */
+	bool bShowLoading = false;
+	/** Le voile cache la carte : commandes du héros et des menus coupées. */
+	bool bVeiled = false;
+	/** Part du volume laissée par le voile d'un changement de carte. */
+	float VolumeShare = 1.f;
 
 	// Hub
 	TWeakObjectPtr<ABSMenuHubActor> Hub;
@@ -114,6 +124,10 @@ private:
 	void OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& Event);
 	void PlaySound(EBSMenuSound Sound);
 	void ApplySettings(bool bVideo);
+	void ApplyVolumes(float Share);
+	void GoBehind(const FBSMenuLoadCard& Card, TFunction<void()> OpenMap);
+	/** Ouvre une carte derrière le fondu commun. */
+	void Leave(const FBSMenuLoadCard& Card, const FString& Level, const FString& Options);
 	void Record(bool bWon, bool bAbandon);
 	void Restart(bool bToHome);
 	void GoToHub();

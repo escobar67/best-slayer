@@ -109,6 +109,15 @@ namespace
 		}
 	}
 
+	void Point(const TSharedPtr<FJsonObject>& Json, const TCHAR* Key, FVector& Out)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+		if (Json.IsValid() && Json->TryGetArrayField(Key, Values) && Values && Values->Num() == 3)
+		{
+			Out = FVector((*Values)[0]->AsNumber(), (*Values)[1]->AsNumber(), (*Values)[2]->AsNumber());
+		}
+	}
+
 	TSharedPtr<FJsonObject> ReadJson(const FString& Path)
 	{
 		FString Text;
@@ -160,6 +169,12 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 				Num(Body, TEXT("height"), E.HeightM);
 			}
 			Strings(*Obj, TEXT("parts"), E.Parts);
+			if (const TSharedPtr<FJsonObject> Weapon = Child(*Obj, TEXT("weapon")))
+			{
+				Str(Weapon, TEXT("bone"), E.WeaponBone);
+				Point(Weapon, TEXT("guard_m"), E.WeaponGuardM);
+				Point(Weapon, TEXT("tip_m"), E.WeaponTipM);
+			}
 			if (const TSharedPtr<FJsonObject> Roster = Child(*Obj, TEXT("hero_clips")))
 			{
 				ReadRosterClips(Roster, E.Roster);

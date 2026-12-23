@@ -474,6 +474,8 @@ private:
 	int32 LungeInvulnAbove = -1;
 
 	bool bCharging = false;
+	/** Le kit a tourné le héros pendant ce tick (lancer) : la course ne l'écrase pas. */
+	bool bFacingSet = false;
 	int32 ChargeTicks = 0;
 	int32 HoldTicks = 0;
 	bool bHoldEligible = false;

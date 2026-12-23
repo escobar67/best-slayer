@@ -155,6 +155,8 @@ enum class EBSBrecheEvent : uint8
 	ChargeStart,
 	ChargeReady,
 	ChargeFull,
+	/** Battement de la charge, tous les 12 ticks (Ratio 0..1) ; à pleine charge, ChargeFull le remplace sur son tick. */
+	ChargePulse,
 	ChargeCancel,
 	/** Poussée des remparts (Dir, Radius = portée, HalfAngleDeg, Ratio = charge). */
 	Push,
@@ -302,6 +304,8 @@ public:
 	float StockCap() const;
 	float GuardArmor() const { return GuardArmorValue; }
 	bool IsCharging() const { return bCharging; }
+	/** Fin de partie, cartes ouvertes : la charge tombe sans Poussée des remparts. */
+	void AbandonCharge() { CancelCharge(); }
 	/** Ratio de charge du Mur d'acier (−1 sous le minimum). */
 	float CurrentChargeRatio() const { return bCharging ? ChargeRatio(ChargeTicks, Config.ChargeMinTicks, Config.ChargeFullTicks) : -1.f; }
 	bool IsRamming() const { return Body.IsDashing(); }
@@ -309,8 +313,6 @@ public:
 	bool IsPlunging() const { return bPlunging; }
 	int32 RecoverLeft() const { return PlungeRecover; }
 	bool IsCastingUltimate() const { return UltWindupLeft >= 0; }
-	/** Perd la charge du Mur d'acier sans Poussée ; il faut rappuyer pour recharger. */
-	void AbandonCharge() { CancelCharge(); }
 	/** Fin de partie : coup, garde, bélier, charge et ultime s'arrêtent sans porter. */
 	void StandDown();
 	int32 BastionWalls() const { return Bastion.Num(); }

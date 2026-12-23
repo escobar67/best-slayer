@@ -78,6 +78,8 @@ public:
 	void SetEnemyLoot(ABSEnemyBase* Enemy, const FBSKillLoot& Loot);
 	/** Lâche gemme et butin individuel au sol. Feet : pieds de la victime (cm). */
 	void DropForKill(const FVector& Feet, const FBSKillLoot& Loot, int32 Wave);
+	/** Lâche seulement l'expérience : le premier de deux boss à tomber (son butin attend la fin du combat). */
+	void DropXp(const FVector& Feet, int32 Xp);
 	/** Récompense d'un boss : part aussitôt vers les joueurs. */
 	void DropForBoss(const FVector& Feet, int32 Xp, int32 Wave);
 	/** Fin de vague : prime éventuelle (bPayPrime), et tout ce qui est au sol vient aux joueurs. */

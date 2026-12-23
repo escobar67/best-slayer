@@ -36,6 +36,10 @@ struct BESTSLAYER_API FBSModelEntry
 	TMap<FString, FString> ClipAlias;
 	/** Héros du roster seulement (vide pour le Fantassin, qui a `hero_clips` à la racine). */
 	FBSRosterClipTable Roster;
+	/** Arme tenue : fin du nom de l'os de la main, garde et pointe dans son repère (m, axes d'Unreal). Vide : pas d'arme. */
+	FString WeaponBone;
+	FVector WeaponGuardM = FVector(0, 0, 0);
+	FVector WeaponTipM = FVector(0, 0, 0);
 	/** Accessoires du modèle : rôle → id dans models. */
 	TMap<FString, FName> Props;
 	/** Accessoire fixe : noms de ses pièces (un StaticMesh chacune). */

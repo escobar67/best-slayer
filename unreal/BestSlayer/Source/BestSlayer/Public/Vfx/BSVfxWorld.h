@@ -5,6 +5,7 @@
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
+#include "Vfx/BSDemainFx.h"
 #include "Vfx/BSVfxConfig.h"
 #include "Vfx/BSVfxFeedback.h"
 #include "BSVfxWorld.generated.h"
@@ -88,6 +89,9 @@ public:
 	 */
 	FBSOnFeltShake OnFeltShake;
 
+	/** Ce corps est-il le héros dont les effets sont montrés ici ? */
+	bool Follows(const AActor* Body) const;
+
 	const FBSVfxSim& GetSim() const { return Sim; }
 	/** Vrai quand les flammes se dessinent ; faux si leur matériau manque : les formes provisoires doivent alors rester. */
 	bool ShowsFire() const { return bFireShown; }
@@ -100,6 +104,8 @@ private:
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> GlowMesh;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> DustMesh;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> SolidMesh;
+	/** Marques d'Emprise : lues à travers les corps, comme dans Godot (`no_depth_test`). */
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> MarkMesh;
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps;
 	UPROPERTY() TArray<TObjectPtr<UDecalComponent>> CraterDecals;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> CraterMaterials;
@@ -119,12 +125,12 @@ private:
 	FBSVfxSim Sim;
 	FBSVfxReadability Readability;
 	FBSVfxFlashGate FlashGate;
-	FBSVfxMesh GlowBuffer, DustBuffer, SolidBuffer;
+	FBSVfxMesh GlowBuffer, DustBuffer, SolidBuffer, MarkBuffer;
 	TArray<FOrb> Orbs;
 	TMap<FName, FOverlay> Overlays;
 	/** Id du cratère montré par chaque décalque (0 = libre). */
 	TArray<int32> CraterIds;
-	int32 GlowTier = 0, DustTier = 0, SolidTier = 0;
+	int32 GlowTier = 0, DustTier = 0, SolidTier = 0, MarkTier = 0;
 	int32 NextOrbKey = 100000;
 	int32 FurnaceLanes = 0;
 	/** Prochains instants (temps du jeu) des battements de charge, braises de lame et suintement d'Emprise. */
@@ -150,6 +156,7 @@ private:
 	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;
 	TWeakObjectPtr<UBSSevereKitComponent> Severe;
 	TWeakObjectPtr<UBSDemain9KitComponent> Demain;
+	FBSDemainFx DemainFx;
 	TWeakObjectPtr<UBSBrecheComponent> Breche;
 	FDelegateHandle SpawnHandle, FantassinHandle, FantassinKitHandle, BrecheHandle, EliteZoneHandle;
 
@@ -167,6 +174,8 @@ private:
 	bool Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS);
 	void Felt(const FVector& At, float Trauma, float KickM);
 	FVector FloorUnder(const FVector& At) const;
+	/** Place libre (cm) de From vers Along avant un mur. */
+	float ClearAhead(const FVector& From, const FVector& Along) const;
 	FVector HeroFeet() const;
 	FVector HeroFacing() const;
 	/** Main de Sévère qui charge l'Éventail, sur le corps en lévitation. */

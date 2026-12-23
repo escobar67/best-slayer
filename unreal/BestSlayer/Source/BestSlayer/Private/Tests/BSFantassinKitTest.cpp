@@ -131,6 +131,19 @@ BS_TEST(FBSFantassinKitThrowTest, "BestSlayer.Fantassin.LameAllerRetour")
 	BS_PASS;
 }
 
+BS_TEST(FBSFantassinKitThrowFacingTest, "BestSlayer.Fantassin.LancerEnCourantFaceAuViseur")
+{
+	FFantassinRig R;
+	R.Next.MoveDir = FVector(0, 1, 0); // course latérale, viseur vers +X
+	R.Step();
+	BS_NEAR("Il court de côté", R.Combat.Facing().Y, 1.0, 1e-3);
+	R.Skill();
+	BS_NEAR("Au lancer, le corps fait face au viseur", R.Combat.Facing().X, 1.0, 1e-3);
+	R.Step();
+	BS_NEAR("Puis la course reprend", R.Combat.Facing().Y, 1.0, 1e-3);
+	BS_PASS;
+}
+
 BS_TEST(FBSFantassinKitRecallTest, "BestSlayer.Fantassin.RappelEtTranche")
 {
 	FFantassinRig R;

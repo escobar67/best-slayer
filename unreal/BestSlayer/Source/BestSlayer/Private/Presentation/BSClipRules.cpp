@@ -117,3 +117,48 @@ FString BSClipRules::OtherArmBone(const FString& Bone)
 	}
 	return FString();
 }
+
+namespace
+{
+	/** Lâche les Count clips du dessous ; celui qui reste en bas est entier, il n'a plus rien à recouvrir. */
+	void DropFades(TArray<BSClipRules::FFadeLayer>& Layers, int32 Count)
+	{
+		for (int32 I = 0; I < Count; ++I)
+		{
+			Layers.RemoveAt(0);
+		}
+		if (Count > 0 && Layers.Num() > 0)
+		{
+			Layers[0].Alpha = 1.f;
+		}
+	}
+}
+
+int32 BSClipRules::PushFade(TArray<FFadeLayer>& Layers, float BlendS)
+{
+	FFadeLayer Top;
+	Top.BlendS = Layers.Num() > 0 ? FMath::Max(BlendS, 0.f) : 0.f;
+	Top.Alpha = BlendAlpha(0.f, Top.BlendS);
+	Layers.Add(Top);
+	// Sans fondu, le nouveau clip recouvre tout d'un coup
+	const int32 Drop = Top.Alpha >= 1.f ? Layers.Num() - 1 : FMath::Max(Layers.Num() - MaxFadeLayers, 0);
+	DropFades(Layers, Drop);
+	return Drop;
+}
+
+int32 BSClipRules::AdvanceFades(TArray<FFadeLayer>& Layers, float Dt)
+{
+	int32 Drop = 0;
+	for (int32 I = 1; I < Layers.Num(); ++I)
+	{
+		FFadeLayer& Layer = Layers[I];
+		Layer.Elapsed += Dt;
+		Layer.Alpha = BlendAlpha(Layer.Elapsed, Layer.BlendS);
+		if (Layer.Alpha >= 1.f)
+		{
+			Drop = I;
+		}
+	}
+	DropFades(Layers, Drop);
+	return Drop;
+}

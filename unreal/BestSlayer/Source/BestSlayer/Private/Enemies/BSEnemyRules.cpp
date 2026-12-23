@@ -1,5 +1,7 @@
 #include "Enemies/BSEnemyRules.h"
 
+#include "Data/BSGameDataTypes.h"
+
 #include "Combat/BSCombatMath.h"
 
 bool BSEnemyRules::CanTransition(EBSEnemyPhase From, EBSEnemyPhase To)
@@ -92,6 +94,16 @@ BSEnemyRules::EBlastCredit BSEnemyRules::BlastCredit(bool bKillerValid, bool bKi
 		return EBlastCredit::Pusher;
 	}
 	return EBlastCredit::None;
+}
+
+void BSEnemyRules::ScaleAttackCooldown(FBSEnemyData& Data, float Scale)
+{
+	if (Scale == 1.f)
+	{
+		return;
+	}
+	Data.Recover *= Scale;
+	if (float* FireInterval = Data.Numbers.Find(FName(TEXT("fire_interval")))) { *FireInterval *= Scale; }
 }
 
 bool BSEnemyRules::PetardExplodesOnDeath(bool bFuseLit, bool bKilledByDamage)
