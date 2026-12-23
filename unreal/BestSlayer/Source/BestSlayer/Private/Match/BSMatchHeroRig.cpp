@@ -591,15 +591,17 @@ void UBSMatchHeroRig::HandleSevereEvent(const FBSSevereEventInfo& Info)
 	}
 	else if (Info.Kind == EBSSevereEventKind::ProjectileReflected)
 	{
-		// `projectile.gd:169` : à l'orbe renvoyée (deux orbes, deux sons, chacun à sa place), sinon aux pieds de la Sévère
-		PlaySound(TEXT("hero.reflect"), Info.TargetActor ? Info.TargetActor->GetActorLocation() : Info.Location);
+		// Son : joué par l'orbe elle-même, à sa place (ABSEnemyProjectile::ReceiveHeroHit, `projectile.gd:169`)
 	}
 }
 
 void UBSMatchHeroRig::HandleDemain9Event(const FBSDemain9EventInfo& Info)
 {
 	if (Info.Kind == EBSDemain9EventKind::DashStart) { NoteDodge(); }
-	PlaySound(Info.SoundEvent, GetOwner()->GetActorLocation());
+	if (Info.Kind != EBSDemain9EventKind::OrbReflected)   // renvoi : l'orbe joue son son à sa place (S28)
+	{
+		PlaySound(Info.SoundEvent, GetOwner()->GetActorLocation());
+	}
 	if (Info.Kind == EBSDemain9EventKind::SwingActive && Info.IsFirstActive() && !Info.bDisc)
 	{
 		NoteAttack();

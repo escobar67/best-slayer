@@ -5173,3 +5173,8 @@
 - `unreal/tools/glb_shatter_pieces.py` découpe les 21 pièces de l'Astrarique dans son GLB (37 285 triangles en tout, au lieu de 21 copies du boss entier). `prepare-models.ps1` la lance (modèle `astrarique_pieces` de `models.json`), `import_models.py` les importe, `BSBossRemains` les charge une par image pendant l'agonie et leur donne le matériau du boss. Sans elles, l'ancienne copie sert de repli.
 - `check_models.py` vérifie que chaque pièce tombe dans sa boîte de `depouilles.json`.
 - ATTEND LE PC : `prepare-models.ps1` puis `import_models.py` (dans `matin.ps1 -Retour`) ; à la mort de l'Astrarique, pièces à leur place au premier instant, pas d'image au-delà de 16,6 ms.
+
+## 2026-12-23 — Unreal : sons n° 3 (PR 518) et accueil sans la forge (S33)
+- PR 518 fusionnée : sons propres de la Mère-Crachat, du Soigneur et du Volant ; le renvoi d'une orbe est joué par l'orbe elle-même (`ABSEnemyProjectile::ReceiveHeroHit`), plus par les héros.
+- S33 : l'accueil partage le monde de la partie ; l'ambiance et la réverbération de l'arène attendent que la partie commence (`FBSAudioRules::ArenaSounds`, `UBSAudioSubsystem::SoundArena`).
+- ATTEND LE PC : relancer `import_audio.py` ; à l'accueil, seule la musique du menu ; au départ de la partie, la Fonderie monte en fondu.
