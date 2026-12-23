@@ -82,11 +82,13 @@ void ABSMatchPlayerController::BuildInput()
 	StartAction = MatchAction(this, TEXT("IA_MatchStart"));
 	QuitAction = MatchAction(this, TEXT("IA_MatchQuit"));
 
-	// Positions physiques des touches : W/A/S/D d'Unreal = Z/Q/S/D sur un clavier AZERTY
+	// Les lettres d'Unreal suivent la disposition du clavier, pas la position : ZQSD (AZERTY) et WASD (QWERTY) sont posées ensemble
 	MatchDirection(Mapping, MoveAction, EKeys::W, true, false);
 	MatchDirection(Mapping, MoveAction, EKeys::S, true, true);
 	MatchDirection(Mapping, MoveAction, EKeys::D, false, false);
 	MatchDirection(Mapping, MoveAction, EKeys::A, false, true);
+	MatchDirection(Mapping, MoveAction, EKeys::Z, true, false);
+	MatchDirection(Mapping, MoveAction, EKeys::Q, false, true);
 	MatchStick(Mapping, MoveAction, EKeys::Gamepad_Left2D);
 	Mapping->MapKey(LookMouseAction, EKeys::Mouse2D);
 	MatchStick(Mapping, LookStickAction, EKeys::Gamepad_Right2D);
@@ -103,6 +105,13 @@ void ABSMatchPlayerController::BuildInput()
 	Mapping->MapKey(UltimateAction, EKeys::Gamepad_FaceButton_Top);
 	Mapping->MapKey(InteractAction, EKeys::F);
 	Mapping->MapKey(InteractAction, EKeys::Gamepad_FaceButton_Left);
+	// Rangée des chiffres en AZERTY : sans Maj, ces touches écrivent & é " et portent ces noms-là
+	Mapping->MapKey(BuyFirstAction, EKeys::Ampersand);
+	Mapping->MapKey(BuySecondAction, EKeys::E_AccentAigu);
+	Mapping->MapKey(BuyThirdAction, EKeys::Quote);
+	Mapping->MapKey(BuyFirstAction, EKeys::NumPadOne);
+	Mapping->MapKey(BuySecondAction, EKeys::NumPadTwo);
+	Mapping->MapKey(BuyThirdAction, EKeys::NumPadThree);
 	Mapping->MapKey(BuyFirstAction, EKeys::One);
 	Mapping->MapKey(BuyFirstAction, EKeys::Gamepad_DPad_Left);
 	Mapping->MapKey(BuySecondAction, EKeys::Two);
