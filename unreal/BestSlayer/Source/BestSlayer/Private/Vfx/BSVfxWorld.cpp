@@ -479,10 +479,11 @@ void ABSVfxWorld::Felt(const FVector& At, float Trauma, float KickM)
 
 // --- Boss et ennemis -----------------------------------------------------------------------------------------------
 
-void ABSVfxWorld::BossFeelSound(const ABSBossBase* Boss, FName Feel, const FVector& At)
+void ABSVfxWorld::BossFeel(const ABSBossBase* Boss, FName Feel, const FVector& At)
 {
-	// Fracas du choc (`boss_impact_fx.gd > _feel`) : son de l'attaque, sinon celui de la signature ; "" = silence voulu
-	const ABSVfxWorld* W = Boss ? Find(Boss) : nullptr;
+	// Ressenti du choc (`boss_impact_fx.gd > _feel`) : son de l'attaque, sinon celui de la signature ("" = silence voulu),
+	// puis secousse et recul du héros selon la distance
+	ABSVfxWorld* W = Boss ? Find(Boss) : nullptr;
 	if (!W)
 	{
 		return;
@@ -490,6 +491,12 @@ void ABSVfxWorld::BossFeelSound(const ABSBossBase* Boss, FName Feel, const FVect
 	const FString Id = Boss->BossId.ToString();
 	const FBSVfxBossAttack* Attack = W->Config.AttackOf(Id, Feel.ToString());
 	UBSAudioSubsystem::BossSound(Boss, Id, Attack && Attack->bOwnSound ? Attack->Sound : W->Config.SignatureOf(Id).Sound, At);
+	if (Attack && W->HeroPawn.IsValid())
+	{
+		const float DistM = static_cast<float>(FVector::Dist2D(W->HeroPawn->GetActorLocation(), At) / BSVfxActor::CmPerMeter);
+		W->Felt(At, FBSVfxConfig::FeltTrauma(Attack->Trauma, Attack->RadiusM, DistM, W->Config.Boss.MinShare),
+			FBSVfxConfig::FeltKick(Attack->KickM, Attack->RadiusM, DistM));
+	}
 }
 
 void ABSVfxWorld::BossImpact(const ABSBossBase* Boss, FName Feel, const FVector& Center, float RadiusCm)
@@ -502,17 +509,11 @@ void ABSVfxWorld::BossImpact(const ABSBossBase* Boss, FName Feel, const FVector&
 	const FString Id = Boss->BossId.ToString();
 	const FBSVfxBossAttack* Attack = W->Config.AttackOf(Id, Feel.ToString());
 	const FVector Ground = W->FloorUnder(Center);
-	BossFeelSound(Boss, Feel, Ground);
 	if (W->Begin(Ground, static_cast<float>(Ground.Z), 1, 1.f))
 	{
 		BSVfxRecipes::BossDisc(W->Sim, W->Config, W->Config.SignatureOf(Id), Ground, RadiusCm, Attack && Attack->bCrater);
 	}
-	if (Attack && W->HeroPawn.IsValid())
-	{
-		const float DistM = static_cast<float>(FVector::Dist2D(W->HeroPawn->GetActorLocation(), Center) / BSVfxActor::CmPerMeter);
-		W->Felt(Center, FBSVfxConfig::FeltTrauma(Attack->Trauma, Attack->RadiusM, DistM, W->Config.Boss.MinShare),
-			FBSVfxConfig::FeltKick(Attack->KickM, Attack->RadiusM, DistM));
-	}
+	BossFeel(Boss, Feel, Ground);
 }
 
 void ABSVfxWorld::Shockwave(const ABSBossBase* Boss, int32 WaveId, const FVector& Center, float R0Cm, float R1Cm, float DurS, float WidthCm, float CrestCm)
@@ -580,7 +581,7 @@ void ABSVfxWorld::RamCrash(const ABSBossBase* Boss, const FVector& WallPoint, co
 		const FVector Ground = W->FloorUnder(Boss->GetActorLocation());
 		W->Begin(WallPoint, static_cast<float>(Ground.Z), 1, 1.f);
 		BSVfxRecipes::WallCrash(W->Sim, W->Config, W->Config.SignatureOf(Boss->BossId.ToString()), WallPoint, Normal, static_cast<float>(Ground.Z));
-		BossFeelSound(Boss, TEXT("ram_crash"), WallPoint);   // `contremaitre.gd > _ram_crash` : fracas du choc au mur
+		BossFeel(Boss, TEXT("ram_crash"), WallPoint);   // `contremaitre.gd > _ram_crash` : fracas du choc au mur
 	}
 }
 
@@ -591,7 +592,7 @@ void ABSVfxWorld::PressSlam(const ABSBossBase* Boss, const FVector& From, const 
 		const FVector Ground = W->FloorUnder(From);
 		W->Begin(Ground, static_cast<float>(Ground.Z), 1, 1.f);
 		BSVfxRecipes::BossRect(W->Sim, W->Config, W->Config.SignatureOf(Boss->BossId.ToString()), Ground, Direction, LengthCm, WidthCm);
-		BossFeelSound(Boss, TEXT("press"), Ground + Direction.GetSafeNormal2D() * LengthCm * 0.5f);   // `boss_impact_fx.gd > rect`
+		BossFeel(Boss, TEXT("press"), Ground + Direction.GetSafeNormal2D() * LengthCm * 0.5f);   // `boss_impact_fx.gd > rect`
 	}
 }
 

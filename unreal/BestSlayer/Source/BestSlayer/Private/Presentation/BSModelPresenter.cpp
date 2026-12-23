@@ -319,9 +319,12 @@ void UBSModelPresenter::BeginPlay()
 			Hero->Combat->OnHitLandedBP.AddDynamic(this, &UBSModelPresenter::HandleHitLanded);
 		}
 	}
-	else if (!bAnimators && Cast<ABSBossBase>(GetOwner()) && CreateAnimators())
+	else if (!bAnimators && Cast<ABSBossBase>(GetOwner()))
 	{
-		bBossSoundOnly = true;   // animateurs éteints : l'animateur du boss tourne quand même pour ses sons (attaques, pas, mort)
+		// Animateurs éteints : l'animateur du boss tourne quand même pour ses sons (attaques, pas, mort). Il lit la durée
+		// des clips importés : sans eux, pas de sons d'animation (signalé en Verbose, le modèle garde ses règles simples).
+		bBossSoundOnly = true;
+		bBossSoundOnly = CreateAnimators();
 	}
 }
 
@@ -835,9 +838,20 @@ bool UBSModelPresenter::CreateAnimators()
 	}
 	for (const FString& Error : Errors)
 	{
-		UE_LOG(LogBestSlayer, Warning, TEXT("%s : animateur : %s"), *GetNameSafe(GetOwner()), *Error);
+		if (bBossSoundOnly)
+		{
+			UE_LOG(LogBestSlayer, Verbose, TEXT("%s : animateur (sons) : %s"), *GetNameSafe(GetOwner()), *Error);
+		}
+		else
+		{
+			UE_LOG(LogBestSlayer, Warning, TEXT("%s : animateur : %s"), *GetNameSafe(GetOwner()), *Error);
+		}
 	}
-	if (!bOk)
+	if (!bOk && bBossSoundOnly)
+	{
+		UE_LOG(LogBestSlayer, Verbose, TEXT("%s : animateur indisponible, pas de sons d'animation du boss"), *GetNameSafe(GetOwner()));
+	}
+	else if (!bOk)
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("%s : animateur indisponible, règles simples de la scène"), *GetNameSafe(GetOwner()));
 	}

@@ -757,7 +757,7 @@ void ABSBossBase::UpdateShockwaves(float Dt)
 				BSUnits::Meters(W.Jump * 0.9f));
 			if (UBSAudioSubsystem::ShockwaveSounds(this, W.Feel))
 			{
-				ABSVfxWorld::BossFeelSound(this, W.Feel, W.Center);   // `boss_base.gd` : ressenti de l'onde à son départ
+				ABSVfxWorld::BossFeel(this, W.Feel, W.Center);   // `boss_base.gd` : ressenti de l'onde à son départ
 			}
 		}
 		const float K = FMath::Clamp(W.T / W.Dur, 0.f, 1.f);
