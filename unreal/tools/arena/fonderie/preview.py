@@ -220,7 +220,7 @@ def floor(joint):
     # fissures : cellules déformées, sur une partie des dalles seulement
     warp = noise(flat, 1.3, 4.0) - 0.5
     cell = S(S.node("ShaderNodeTexVoronoi", {"Vector": vec(px + warp * 0.9, py + warp * 0.7), "Scale": f["crack_scale"]}, feature="DISTANCE_TO_EDGE").outputs[0])
-    crack = (1.0 - step(0.004, 0.016, cell)) * step(1.0 - f["crack_share"], 1.0 - f["crack_share"] + 0.05, tone)
+    crack = (1.0 - step(0.003, 0.010, cell)) * step(1.0 - f["crack_share"], 1.0 - f["crack_share"] + 0.05, tone)
     # usure des arêtes et passage
     spot = noise(flat, 3.1, 5.0, 0.65)
     c = cmix(c, cscale(f["wear"], grey), (1.0 - sharp) * step(0.35, 0.6, spot) * 0.5)
@@ -468,6 +468,7 @@ def lights(sc, plan):
         "Alcove": (R["alcove_color"], al["light_energy"] * R["alcove_cd_per_energy"], 0.1, False, R.get("alcove_range_m", al["light_range"])),
         "Door": (ARENA["boss_door"]["light_color"], ARENA["boss_door"]["light_energy"] * R["door_cd_per_energy"], 0.1, False, al["light_range"]),
         "DoorSill": (ARENA["boss_door"]["light_color"], R["door_sill_energy"] * R["door_cd_per_energy"], 0.1, False, 5.0),
+        "CourtFill": (R["bay_fill_color"], R["court_fill_cd"], 0.3, False, R["court_fill_range_m"]),
         "BayFill": (R["bay_fill_color"], R["bay_fill_cd"], 0.3, False, R["bay_fill_range_m"]),
     }
     for kind, x, y, z in plan:
@@ -484,6 +485,27 @@ def lights(sc, plan):
     o.rotation_mode = "QUATERNION"
     o.rotation_quaternion = Vector((-g.z, -g.x, g.y)).to_track_quat("-Z", "Y")
     sc.collection.objects.link(o)
+    # part spéculaire de la lune (Moon->SpecularScale) : une lampe pour le diffus, une pour les reflets
+    o.visible_glossy = False
+    shine = sun.copy()
+    shine.energy = sun.energy * R["moon_specular_scale"]
+    p = bpy.data.objects.new("LuneReflets", shine)
+    p.rotation_mode = "QUATERNION"
+    p.rotation_quaternion = o.rotation_quaternion
+    p.visible_diffuse = False
+    sc.collection.objects.link(p)
+    # contre-lumière des personnages seulement (presentation.json > character_fill, BSArenaStage::SpawnCharacterFill)
+    cf = json.load(open(os.path.join(REPO, "unreal", "BestSlayer", "Data", "presentation.json"), encoding="utf-8"))["character_fill"]
+    fill = bpy.data.lights.new("Personnages", "SUN")
+    fill.energy, fill.color, fill.angle, fill.use_shadow = cf["lux"], rgb(cf["color"]), 0.01, False
+    q = bpy.data.objects.new("Personnages", fill)
+    pitch = math.radians(cf["pitch_deg"])
+    flat = Vector((g.z, g.x, 0)).normalized()   # opposée à la lune
+    q.rotation_mode = "QUATERNION"
+    q.rotation_quaternion = (flat * math.cos(pitch) + Vector((0, 0, math.sin(pitch)))).to_track_quat("-Z", "Y")
+    CAST = bpy.data.collections.new("Figurants")
+    q.light_linking.receiver_collection = CAST
+    sc.collection.objects.link(q)
 
 
 def world(sc):
@@ -572,6 +594,8 @@ def actors(sc, hero, yaw, foes):
             got = import_glb(path)
             for o in got:
                 o["figurant"] = key
+                if o.type == "MESH":
+                    bpy.data.collections["Figurants"].objects.link(o)
         for o in got:
             o.hide_render = o.type != "MESH" or o.name.startswith("Icosphere")
         dg = bpy.context.evaluated_depsgraph_get()

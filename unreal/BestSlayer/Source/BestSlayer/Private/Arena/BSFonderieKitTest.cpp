@@ -221,7 +221,7 @@ BS_TEST(FBSFonderieKitLightsTest, "BestSlayer.Arena.Fonderie.EveryLampHasALight"
 	FBSFonderieKit Kit, Again;
 	FBSFonderieKit::Build(L, true, Kit);
 	FBSFonderieKit::Build(L, true, Again);
-	int32 Count[6] = {0, 0, 0, 0, 0, 0};
+	int32 Count[7] = {0, 0, 0, 0, 0, 0, 0};
 	for (const FBSFonderieLight& Light : Kit.Lights)
 	{
 		++Count[static_cast<int32>(Light.Kind)];
@@ -241,6 +241,7 @@ BS_TEST(FBSFonderieKitLightsTest, "BestSlayer.Arena.Fonderie.EveryLampHasALight"
 	BS_EQ("un appoint par machine", Count[static_cast<int32>(EBSFonderieLight::BayFill)], Machines);
 	BS_EQ("une lueur de haut-fourneau", Count[static_cast<int32>(EBSFonderieLight::Focal)], 1);
 	BS_EQ("une lueur de porte", Count[static_cast<int32>(EBSFonderieLight::Door)], 1);
+	BS_TRUE("bande à l'ombre des murs éclairée", Count[static_cast<int32>(EBSFonderieLight::CourtFill)] >= 3);
 	BS_EQ("un seuil de porte", Count[static_cast<int32>(EBSFonderieLight::DoorSill)], 1);
 
 	bool bSame = Kit.Placements.Num() == Again.Placements.Num();

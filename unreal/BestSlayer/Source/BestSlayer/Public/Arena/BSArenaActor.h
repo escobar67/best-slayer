@@ -52,6 +52,10 @@ struct BESTSLAYER_API FBSArenaRenderCalibration
 	float BayFillCd = 0.f;
 	float BayFillRangeM = 9.f;
 	FLinearColor BayFillColor = FLinearColor(0.55f, 0.64f, 0.8f);
+	/** Appoint froid de la bande de cour à l'ombre des murs : candelas, portée (m). Part des reflets de la lune (1 = physique). */
+	float CourtFillCd = 0.f;
+	float CourtFillRangeM = 14.f;
+	float MoonSpecularScale = 1.f;
 	/** Teinte des lampes d'arcade avec le décor modélisé (`alcove_color`) ; alpha 0 = celle de arena_<carte>.json. */
 	FLinearColor AlcoveColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
 	/** Silhouettes de la forteresse derrière les murs (tours, flèches, cheminées) : 0 = aucune. */

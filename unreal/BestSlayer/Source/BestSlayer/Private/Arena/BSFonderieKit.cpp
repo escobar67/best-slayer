@@ -48,7 +48,8 @@ const TArray<const TCHAR*>& FBSFonderieKit::Modules()
 		TEXT("haut_fourneau"), TEXT("gueule"), TEXT("coulee"), TEXT("forge"), TEXT("flamme"), TEXT("vapeur"), TEXT("conduite"),
 		TEXT("eboulis"), TEXT("socle"), TEXT("ilot_lingots"), TEXT("ilot_creuset"), TEXT("ilot_caisses"), TEXT("ilot_poutrelles"),
 		TEXT("sol"), TEXT("cendres"), TEXT("escarbilles"), TEXT("chateau_donjon"), TEXT("chateau_ruine"), TEXT("chateau_tours"),
-		TEXT("cheminee"), TEXT("ciel"), TEXT("banniere")};
+		TEXT("cheminee"), TEXT("ciel"), TEXT("banniere"), TEXT("engrenages"),
+		TEXT("effondrement"), TEXT("herse")};
 	return Names;
 }
 
@@ -56,10 +57,10 @@ const TCHAR* FBSFonderieKit::MachineOf(int32 Side, int32 Bay)
 {
 	// travées 1 et 4 : un feu brûle devant (forges.x) → cuves ou presse, jamais une chaudière dont il masquerait les foyers
 	static const TCHAR* const Kinds[4][6] = {
-		{TEXT("chaudiere"), TEXT("cuves"), TEXT("machine_volant"), TEXT("chaudiere"), TEXT("presse"), TEXT("machine_volant")},
-		{TEXT("chaudiere"), TEXT("presse"), TEXT("machine_volant"), TEXT("presse"), TEXT("cuves"), TEXT("machine_volant")},
+		{TEXT("chaudiere"), TEXT("cuves"), TEXT("machine_volant"), TEXT("effondrement"), TEXT("presse"), TEXT("machine_volant")},
+		{TEXT("chaudiere"), TEXT("presse"), TEXT("engrenages"), TEXT("machine_volant"), TEXT("cuves"), TEXT("machine_volant")},
 		{TEXT("presse"), TEXT("cuves"), TEXT("chaudiere"), TEXT("machine_volant"), TEXT("presse"), TEXT("chaudiere")},
-		{TEXT("presse"), TEXT("cuves"), TEXT("machine_volant"), TEXT("chaudiere"), TEXT("cuves"), TEXT("machine_volant")}};
+		{TEXT("effondrement"), TEXT("cuves"), TEXT("engrenages"), TEXT("chaudiere"), TEXT("cuves"), TEXT("machine_volant")}};
 	return Kinds[Side % 4][Bay % 6];
 }
 
@@ -170,6 +171,10 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 				Light(EBSFonderieLight::Focal, W(X, Layout.FurnaceLightHeight, Layout.FurnaceLightZ));
 				continue;
 			}
+			if (i == (Side == 2 ? Bays - 1 : (Side == 1 ? 0 : (Side == 0 ? 2 : -1))))
+			{
+				Put(TEXT("herse"), W(X, 0, 0), Yaw, Fit);   // une herse à demi levée par côté, sauf à l'ouest (voûte effondrée)
+			}
 			// machines décalées et tournées de quelques degrés : pas de vitrine alignée
 			const float Wobble = static_cast<float>((i * 7 + Side * 5) % 5 - 2);
 			Put(MachineOf(Side, i), W(X + 0.08 * Wobble, 0, MachineZ), Yaw + 1.5f * Wobble, One);
@@ -182,6 +187,16 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 			if ((i + Side) % 2 == 0)
 			{
 				Put(TEXT("vapeur"), W(X + (i % 4 < 2 ? 2.1 : -2.2), 0.35, 1.25), Yaw, FVector(1.25, 1, 0.95 + 0.12 * ((i + Side * 2) % 4)));
+			}
+		}
+		// bande de cour à l'ombre du mur (côté d'où vient la lune) : appoint froid, sinon les jambes du héros s'y perdent
+		const FVector MoonWay = BSArenaSpace::GodotLightDirectionToUnreal(Layout.Lighting.MoonRotationDeg);
+		const FVector Outward = W(0, 0, 1) - W(0, 0, 0);
+		if (MoonWay.X * Outward.X + MoonWay.Y * Outward.Y < -20.0)
+		{
+			for (int32 k = -1; k <= 1; ++k)
+			{
+				Light(EBSFonderieLight::CourtFill, W(k * Half * 0.62f, 5.5, -5.5));
 			}
 		}
 		for (const float Fx : Layout.ForgeX)

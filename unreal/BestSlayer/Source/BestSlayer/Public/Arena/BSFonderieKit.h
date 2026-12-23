@@ -22,7 +22,7 @@ struct FBSFonderiePlacement
 };
 
 /** Rôle d'une lumière locale : l'acteur lui donne sa couleur et son énergie d'après les JSON. */
-enum class EBSFonderieLight : uint8 { Brazier, Alcove, Door, DoorSill, BayFill, Focal };
+enum class EBSFonderieLight : uint8 { Brazier, Alcove, Door, DoorSill, BayFill, Focal, CourtFill };
 
 struct FBSFonderieLight
 {

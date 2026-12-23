@@ -600,6 +600,7 @@ def chaudiere(k):
         k.cyl("Cuivre", (s * 1.12, cy + 0.2, -1.42), (s * 1.12, cy + 0.85, -1.42), 0.04, 10, 0.0)
         for yy in (cy + 0.2, cy + 0.85):
             k.lathe("Cuivre", (s * 1.12, yy, -1.24), (0, 0, -1), [(0.05, 0), (0.05, 0.2), (0.075, 0.2), (0.075, 0.26)], 10)
+    k.pipe("Cuivre", [(-1.95, 4.6, -1.0), (-1.95, 3.5, -1.62), (-0.42, 2.75, -1.66), (-0.05, 2.35, -1.66), (-0.05, 0.75, -1.62)], 0.1, 14, collar=0.15)
     # berceaux
     for z in (-0.6, 1.0):
         k.box("Acier", (0, y + 0.22, z), (3.0, 0.44, 0.3), 0.03)
@@ -959,6 +960,13 @@ def game_prop(kind):
             k.join(o, lambda n, part=part: rename(part if any(x in part for x in ("rouille", "acier", "metal", "pierre", "scorie")) else n))
         for o in new:
             bpy.data.objects.remove(o)
+        # gravats et rouille tombée au pied : l'îlot appartient au sol (bas : ≤ 9 cm, sans effet sur la collision)
+        lx, _, lz = next(i["size"] for i in ARENA["islands"]["items"] if i["kind"] == kind)
+        for i in range(34):
+            a = k.rng.uniform(0, 2 * math.pi)
+            c, s = math.cos(a), math.sin(a)
+            q = 1.0 / max(abs(c) / (lx / 2), abs(s) / (lz / 2)) + min(abs(k.rng.gauss(0, 0.07)), 0.09)
+            k.blob("PierreSombre" if i % 3 else "Rouille", (c * q, 0.015, s * q), k.rng.uniform(0.025, 0.075), 0.6, 0.3)
     return build
 
 
@@ -982,7 +990,7 @@ def sol(k):
         for a, b, c, d in rects:
             if x0 < c - 1e-4 and x1 > a + 1e-4 and z0 < d - 1e-4 and z1 > b + 1e-4:
                 for part in ((x0, z0, min(x1, a), z1), (max(x0, c), z0, x1, z1), (max(x0, a), z0, min(x1, c), min(z1, b)), (max(x0, a), max(z0, d), min(x1, c), z1)):
-                    if part[2] - part[0] > 0.12 and part[3] - part[1] > 0.12:
+                    if part[2] - part[0] > 0.03 and part[3] - part[1] > 0.03:
                         slab(*part)
                 return
         g = 0.009
@@ -991,7 +999,7 @@ def sol(k):
         pts = [(x0 + g, z0 + g), (x1 - g, z0 + g), (x1 - g, z1 - g), (x0 + g, z1 - g)]
         ts = list(tilt)
         # un coin cassé de temps en temps
-        if k.rng.random() < 0.05 and min(x1 - x0, z1 - z0) > 0.7:
+        if k.rng.random() < 0.0 and min(x1 - x0, z1 - z0) > 0.7:
             i = k.rng.randrange(4)
             c, d = 0.1 + 0.16 * k.rng.random(), 0.1 + 0.16 * k.rng.random()
             sx, sz = (1, -1, -1, 1)[i], (1, 1, -1, -1)[i]
@@ -1005,10 +1013,10 @@ def sol(k):
         plate = far > 13.5 and min(x1 - x0, z1 - z0) > 0.9 and k.rng.random() < 0.07
         if plate:   # tôle rivetée qui remplace une dalle, en bordure seulement (centre de pierre, mat)
             cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
-            k.box("Fonte", (cx, -0.03, cz), (x1 - x0 - 0.02, 0.05, z1 - z0 - 0.02), 0.008)
+            k.box("Tole", (cx, -0.03, cz), (x1 - x0 - 0.02, 0.05, z1 - z0 - 0.02), 0.008)
             for sx in (-1, 1):
                 for sz in (-1, 0, 1):
-                    k.bolt("Fonte", (cx + sx * ((x1 - x0) / 2 - 0.09), -0.008, cz + sz * ((z1 - z0) / 2 - 0.09)), (0, 1, 0), 0.022, False)
+                    k.bolt("Tole", (cx + sx * ((x1 - x0) / 2 - 0.09), -0.008, cz + sz * ((z1 - z0) / 2 - 0.09)), (0, 1, 0), 0.022, False)
             return
         k.hull("Dalle", [V(x, -0.09, z) for x, z in pts], [V(x, sink + t, z) for (x, z), t in zip(pts, ts)], 0.013)
 
@@ -1136,10 +1144,11 @@ def chateau_ruine(k):
         if i % 2 == 0:
             wall(a, b, 0, tops[i])
             # arases dentelées
-            n = 4
+            n = 6
             for j in range(n):
-                q = k.rng.uniform(0.4, 2.2)
-                k.box("TailleLointaine", (a + (b - a) * (j + 0.5) / n, tops[i] + q / 2 - 0.1, z), ((b - a) / n, q, 1.7), 0.08, (0, 0, k.rng.uniform(-3, 3)), jitter=0.12)
+                rows = int(k.rng.uniform(0, 3.2) + 3.2 * (1 - abs(2 * (j + 0.5) / n - 1.0)))
+                for q in range(rows):
+                    k.box("TailleLointaine", (a + (b - a) * (j + 0.5) / n + k.rng.uniform(-0.07, 0.07), tops[i] + 0.38 + q * 0.78, z), ((b - a) / n * 1.02, 0.79, 1.7), 0.09, (0, 0, k.rng.uniform(-2, 2)), jitter=0.14)
         else:
             w = b - a
             wall(a, b, 0, 14.0)
@@ -1156,6 +1165,14 @@ def chateau_ruine(k):
                 for (xa, ya), (xb, yb) in zip(side, side[1:]):
                     sx = 1 if s < 0 else -1
                     k.beam("TailleLointaine", ((a + b) / 2 + sx * xa, ya, z), ((a + b) / 2 + sx * xb, yb, z), 1.5, 0.8, 0.05, (0, 0, 1))
+            # assise de couronnement brisée au-dessus de l'ogive : l'arc porte encore un pan de mur
+            crown_y = 19.6 + math.sqrt(max(rr * rr - (rr - w / 2) ** 2, 0.0))
+            for j in range(7):
+                x = a + w * (j + 0.5) / 7
+                off = abs(x - (a + b) / 2)
+                under = 19.6 + math.sqrt(max(rr * rr - (rr - w / 2 + off) ** 2, 0.0)) + 0.25
+                over = crown_y + 0.9 + k.rng.uniform(-0.2, 1.3) + 1.2 * off / w
+                k.box("PierreLointaine", (x, (under + over) / 2, z), (w / 7 * 1.03, over - under, 1.6), 0.08, jitter=0.1)
             # remplage : meneau, deux petites lancettes
             if i != 5:
                 k.box("TailleLointaine", ((a + b) / 2, 17.0, z), (0.34, 6.2, 0.5), 0.05)
@@ -1230,6 +1247,104 @@ def banniere(k):
     patch([(-0.12, -0.34), (0.12, -0.34), (0.09, -0.1), (-0.09, -0.1)])
     patch([(-0.24, -0.46), (0.24, -0.46), (0.2, -0.34), (-0.2, -0.34)])
     patch([(-0.13, 0.16), (0.13, 0.16), (0.17, 0.36), (0.04, 0.72), (-0.02, 0.5), (-0.17, 0.4)])
+
+
+def gear(k, c, r, teeth, w=0.34, spokes=6, turn=0.0):
+    """Roue dentée face à la cour : couronne, dents, rayons ajourés, moyeu boulonné."""
+    x, y, z = c
+    k.lathe("Fonte", (x, y, z - w / 2), (0, 0, 1), [(r - 0.34, 0), (r - 0.06, 0), (r - 0.06, w), (r - 0.34, w), (r - 0.34, 0)], teeth * 2, 0.012, caps=False)
+    for i in range(teeth):
+        a = turn + 2 * math.pi * i / teeth
+        k.box("Fonte", (x + math.cos(a) * (r + 0.05), y + math.sin(a) * (r + 0.05), z), (0.26, 2 * math.pi * r / teeth * 0.46, w), 0.025, (0, 0, math.degrees(a)))
+    for i in range(spokes):
+        a = turn + 2 * math.pi * (i + 0.5) / spokes
+        k.beam("Fonte", (x + math.cos(a) * 0.2, y + math.sin(a) * 0.2, z), (x + math.cos(a) * (r - 0.28), y + math.sin(a) * (r - 0.28), z), 0.16, w * 0.55, 0.03, (0, 0, 1))
+    k.lathe("Rouille", (x, y, z - w * 0.8), (0, 0, 1), [(r * 0.17 + 0.1, 0), (r * 0.17 + 0.14, 0.05), (r * 0.17 + 0.14, w * 1.5), (r * 0.17 + 0.1, w * 1.6)], 24)
+    k.bolt_ring("Acier", (x, y, z - w * 0.8), (0, 0, -1), r * 0.17 + 0.04, 8, 0.035)
+
+
+@module("engrenages", moss=0.4, moss_top=0.7)
+def engrenages(k):
+    """Pièce unique : train de roues dentées de cinq mètres qui entraîne la soufflerie (origine au centre, dos à +z)."""
+    y = bed(k, 5.4, 2.8, 0.36)
+    for s in (-1, 1):
+        k.ibeam("Rouille", (s * 2.5, y, 0.9), (s * 2.5, 8.4, 0.9), 0.36, 0.34)
+        k.beam("Rouille", (s * 2.5, y + 0.1, -0.9), (s * 2.5, 4.6, 0.8), 0.16, 0.2)
+        for yy in (2.2, 4.4, 6.6):
+            k.box("Acier", (s * 2.5, yy, 0.86), (0.6, 0.4, 0.44), 0.03)
+    for yy in (3.3, 6.35, 8.3):
+        k.ibeam("Rouille", (-2.7, yy, 0.95), (2.7, yy, 0.95), 0.32, 0.26)
+    gear(k, (-0.55, 3.3, -0.1), 2.25, 34, 0.42, 6)
+    gear(k, (1.62, 5.55, -0.1), 0.98, 15, 0.38, 5, 0.1)
+    gear(k, (-0.35, 6.75, 0.25), 1.12, 17, 0.3, 5, 0.05)
+    gear(k, (1.9, 1.75, -0.35), 0.62, 10, 0.3, 4, 0.2)
+    for x, yy in ((-0.55, 3.3), (1.62, 5.55), (-0.35, 6.75), (1.9, 1.75)):
+        k.cyl("Acier", (x, yy, -0.75), (x, yy, 1.15), 0.13, 18)
+        k.box("Rouille", (x, yy, 0.75), (0.62, 0.62, 0.3), 0.05)
+        k.lathe("Cuivre", (x, yy, -0.75), (0, 0, -1), [(0.15, 0), (0.15, 0.05), (0.06, 0.12)], 16)
+    # bielle, volant de manœuvre, graisseurs et garde-chaîne
+    k.beam("Acier", (-1.55, 4.5, -0.55), (1.9, 1.75, -0.6), 0.1, 0.22, 0.02)
+    k.lathe("Acier", (-1.55, 4.5, -0.68), (0, 0, 1), [(0.24, 0), (0.24, 0.26)], 20)
+    k.lathe("Acier", (1.9, 1.75, -0.73), (0, 0, 1), [(0.24, 0), (0.24, 0.26)], 20)
+    wheel_valve(k, (-2.5, 1.9, -0.98), (0, 0, -1), 0.34)
+    k.pipe("Cuivre", [(2.2, 8.0, 0.6), (2.2, 6.9, 0.6), (1.62, 6.9, 0.2), (1.62, 6.6, 0.1)], 0.05, 10)
+    k.pipe("Cuivre", [(-2.1, 8.0, 0.6), (-2.1, 5.9, 0.6), (-0.55, 5.9, 0.4), (-0.55, 5.75, 0.0)], 0.05, 10)
+    for i in range(7):
+        k.box("Rouille", (-2.0 + 0.62 * i, y + 0.42, -1.3), (0.05, 0.84, 0.05), 0.0)
+    k.cyl("Rouille", (-2.05, y + 0.84, -1.3), (1.8, y + 0.84, -1.3), 0.03, 8)
+
+
+@module("effondrement", moss=1.0, moss_top=2.2)
+def effondrement(k):
+    """Pièce unique : voûte effondrée sur une machine, blocs, fers tordus, chaînes et conduite rompue (reste derrière le muret)."""
+    rng = k.rng
+    def heap(x, z):
+        return max(0.0, 3.1 * (1 - (abs(x - 0.5) / 3.1) ** 1.6)) * (0.45 + 0.55 * min(max((z + 1.5) / 2.2, 0), 1))
+    for i in range(120):
+        x, z = rng.uniform(-2.6, 2.6), rng.uniform(-1.35, 1.5)
+        h = heap(x, z)
+        s = rng.uniform(0.3, 0.85) if i < 46 else rng.uniform(0.14, 0.32)
+        yy = h * rng.uniform(0.55, 1.0) if i < 46 else h
+        k.box("Pierre" if i % 3 == 0 else "PierreSombre", (x, max(yy, s * 0.3), z), (s * 1.35, s * 0.72, s * 0.8), 0.05, (rng.uniform(-32, 32), rng.uniform(0, 180), rng.uniform(-28, 28)), jitter=0.05)
+    k.hull("PierreSombre", [V(x, 0, z) for x, z in ((-2.7, -1.2), (2.7, -1.2), (2.7, 1.6), (-2.7, 1.6))], [V(x, 1.5, z) for x, z in ((-0.9, 0.2), (1.9, 0.2), (1.9, 1.4), (-0.9, 1.4))], 0.1)
+    # claveaux encore soudés en arc couché, fers tordus
+    for i in range(5):
+        a = 0.25 + i * 0.24
+        k.box("PierreTaille", (-2.3 + 2.2 * math.sin(a), 0.5 + 2.1 * (1 - math.cos(a)) + 0.3, -0.75), (0.62, 0.56, 0.7), 0.04, (0, 0, math.degrees(a)), jitter=0.015)
+    k.ibeam("Rouille", (-2.4, 0.4, 0.2), (1.2, 5.6, 1.0), 0.32, 0.26)
+    k.ibeam("Rouille", (2.5, 0.6, -0.7), (0.3, 4.3, 1.1), 0.26, 0.2)
+    k.beam("Rouille", (-1.4, 2.0, -0.9), (2.4, 3.2, -0.2), 0.12, 0.16)
+    k.pipe("Rouille", [(1.9, 9.6, 1.0), (1.9, 6.4, 1.0), (1.45, 5.5, 0.6)], 0.26, 18, collar=0.36)
+    k.pipe("Cuivre", [(-2.2, 9.6, 0.9), (-2.2, 5.2, 0.9), (-1.7, 4.5, 0.4), (-1.5, 3.6, 0.2)], 0.1, 12)
+    for x, z, low in ((-0.7, 0.3, 4.6), (0.5, -0.2, 5.6)):
+        n = int((9.6 - low) / 0.17)
+        for i in range(n):
+            k.box("Rouille", (x, 9.6 - 0.17 * i, z), (0.085, 0.2, 0.035) if i % 2 else (0.035, 0.2, 0.085), 0.01)
+        k.lathe("Rouille", (x, low - 0.16, z), (0, 1, 0), [(0.02, 0), (0.13, 0.07), (0.13, 0.15), (0.03, 0.2)], 12)
+
+
+@module("herse", ground=False)
+def herse(k):
+    """Pièce unique : herse de fer à demi levée dans l'arcade, plaques rivetées et pointes (x = 0 : axe de la travée)."""
+    z, low = PIER_Z + 0.1, 3.7
+    n = 13
+    for i in range(n):
+        x = -W + 0.24 + (2 * W - 0.48) * i / (n - 1)
+        t = 1 - abs(x) / W
+        top = min(arch(-(1 - q / 60))[1] for q in range(60) if arch(-(1 - q / 60))[0] >= -abs(x) - 0.02) if abs(x) > 0.05 else SPRING + KEY
+        k.box("Fonte", (x, (low + top) / 2, z), (0.12, top - low, 0.09), 0.012)
+        k.hull("Acier", [V(x - 0.085, low, z - 0.07), V(x + 0.085, low, z - 0.07), V(x + 0.085, low, z + 0.07), V(x - 0.085, low, z + 0.07)],
+               [V(x - 0.01, low - 0.42, z - 0.01), V(x + 0.01, low - 0.42, z - 0.01), V(x + 0.01, low - 0.42, z + 0.01), V(x - 0.01, low - 0.42, z + 0.01)], 0.0)
+        for yy in (low + 0.25, low + 1.15, low + 2.05):
+            if yy < top - 0.1:
+                k.bolt("Rouille", (x, yy, z - 0.12), (0, 0, -1), 0.045)
+    for yy in (low + 0.25, low + 1.15, low + 2.05, low + 2.95, low + 3.85):
+        half = max([-arch(-(1 - q / 60))[0] for q in range(60) if arch(-(1 - q / 60))[1] >= yy] or [0]) if yy > SPRING else W - 0.1
+        if half > 0.4:
+            k.box("Rouille", (0, yy, z - 0.07), (2 * half - 0.1, 0.17, 0.05), 0.01)
+    k.box("Acier", (0, low + 0.7, z - 0.09), (1.5, 1.0, 0.05), 0.02)
+    k.rivets("Rouille", (-0.66, low + 0.28, z - 0.12), (0.66, low + 0.28, z - 0.12), (0, 0, -1), 0.16, 0.022)
+    k.rivets("Rouille", (-0.66, low + 1.1, z - 0.12), (0.66, low + 1.1, z - 0.12), (0, 0, -1), 0.16, 0.022)
 
 
 @module("eboulis", moss=0.6, moss_top=0.4)

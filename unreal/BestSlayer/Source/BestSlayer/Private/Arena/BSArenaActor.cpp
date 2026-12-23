@@ -74,6 +74,9 @@ bool FBSArenaRenderCalibration::Load(const FString& Path, FBSArenaRenderCalibrat
 	Read(TEXT("door_sill_energy"), Out.DoorSillEnergy);
 	Read(TEXT("bay_fill_cd"), Out.BayFillCd);
 	Read(TEXT("bay_fill_range_m"), Out.BayFillRangeM);
+	Read(TEXT("court_fill_cd"), Out.CourtFillCd);
+	Read(TEXT("court_fill_range_m"), Out.CourtFillRangeM);
+	Read(TEXT("moon_specular_scale"), Out.MoonSpecularScale);
 	FString FillHex;
 	if (Root->TryGetStringField(TEXT("bay_fill_color"), FillHex))
 	{
@@ -888,6 +891,7 @@ void ABSArenaActor::BuildLighting()
 	Moon->LightSourceAngle = BSArenaSpace::MoonShadowAngleForCover(Li.SkyCover);
 	Moon->SetAtmosphereSunLight(!bKit);   // ciel peint : l'atmosphère du moteur (bleue, vide) est éteinte
 	Moon->SetCastShadows(true);
+	Moon->SpecularScale = bKit ? Calib.MoonSpecularScale : 1.f;
 	Moon->MarkRenderStateDirty();
 
 	// Ciel : lumière capturée en temps réel (Lumen la fait rebondir), sol bas de ciel de Godot
@@ -963,6 +967,9 @@ void ABSArenaActor::BuildLighting()
 			break;
 		case EBSFonderieLight::DoorSill:   // la forge passe sous les battants et lèche le seuil (`forge_door.gd > _sill`, au repos)
 			Spec = Li.Door; Spec.Energy = Calib.DoorSillEnergy; Spec.RangeM = 5.f; Cd = Calib.DoorCdPerEnergy; LampName = TEXT("PorteSeuil");
+			break;
+		case EBSFonderieLight::CourtFill:   // bande de cour à l'ombre du mur
+			Spec.Color = Calib.BayFillColor; Spec.Energy = 1.f; Spec.RangeM = Calib.CourtFillRangeM; Cd = Calib.CourtFillCd; LampName = TEXT("AppointCour");
 			break;
 		case EBSFonderieLight::BayFill:   // appoint froid devant la machine : du modelé au lieu d'un noir pur
 			Spec.Color = Calib.BayFillColor; Spec.Energy = 1.f; Spec.RangeM = Calib.BayFillRangeM; Cd = Calib.BayFillCd; LampName = TEXT("AppointArcade");

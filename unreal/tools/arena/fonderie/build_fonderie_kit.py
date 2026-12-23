@@ -360,7 +360,7 @@ float crack = 0.0;
 if (tone > {crack_from})
 {{
     float warp = FN_N1(p * 1.3 + 2.7) - 0.5;
-    crack = (1.0 - smoothstep(0.004, 0.016, fissure.edge((p + warp * float2(0.9, 0.7)) * {crack_scale}))) * smoothstep({crack_from}, {crack_from} + 0.05, tone);
+    crack = (1.0 - smoothstep(0.003, 0.010, fissure.edge((p + warp * float2(0.9, 0.7)) * {crack_scale}))) * smoothstep({crack_from}, {crack_from} + 0.05, tone);
 }}
 col = lerp(col, {wear} * grey, worn * smoothstep(0.35, 0.6, spot) * 0.5);
 col *= 1.0 - crack * {crack_dark};

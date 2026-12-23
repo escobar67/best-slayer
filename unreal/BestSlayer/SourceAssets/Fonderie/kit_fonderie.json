@@ -481,18 +481,19 @@
    "materials": [
     "Acier",
     "Fonte",
-    "Rouille"
+    "Rouille",
+    "PierreSombre"
    ],
    "box": [
     [
-     -1.5,
-     0.0,
-     -0.985
+     -1.614,
+     -0.035,
+     -1.102
     ],
     [
-     1.5,
+     1.635,
      0.795,
-     0.985
+     1.153
     ]
    ]
   },
@@ -501,18 +502,19 @@
     "Acier",
     "Fonte",
     "Rouille",
-    "Charbon"
+    "Charbon",
+    "PierreSombre"
    ],
    "box": [
     [
-     -1.4,
-     -0.012,
-     -0.965
+     -1.444,
+     -0.036,
+     -1.229
     ],
     [
-     1.315,
+     1.434,
      1.02,
-     0.973
+     1.219
     ]
    ]
   },
@@ -520,18 +522,19 @@
    "materials": [
     "Acier",
     "Fonte",
-    "Rouille"
+    "Rouille",
+    "PierreSombre"
    ],
    "box": [
     [
-     -1.182,
-     0.0,
-     -1.191
+     -1.336,
+     -0.038,
+     -1.337
     ],
     [
-     1.219,
+     1.338,
      1.12,
-     1.243
+     1.328
     ]
    ]
   },
@@ -540,18 +543,19 @@
     "Acier",
     "Fonte",
     "Rouille",
-    "Charbon"
+    "Charbon",
+    "PierreSombre"
    ],
    "box": [
     [
-     -1.94,
-     0.0,
-     -0.52
+     -2.163,
+     -0.035,
+     -0.924
     ],
     [
-     1.94,
+     2.074,
      0.573,
-     0.841
+     0.944
     ]
    ]
   },
@@ -559,9 +563,10 @@
    "materials": [
     "Joint",
     "Dalle",
-    "Fonte",
+    "Tole",
     "Vide",
-    "Rouille"
+    "Rouille",
+    "Fonte"
    ],
    "box": [
     [
@@ -612,7 +617,7 @@
     ],
     [
      13.4,
-     31.93,
+     32.464,
      3.446
     ]
    ]
@@ -675,6 +680,67 @@
      1.02,
      9.222,
      0.725
+    ]
+   ]
+  },
+  "engrenages": {
+   "materials": [
+    "PierreTaille",
+    "Acier",
+    "Rouille",
+    "Fonte",
+    "Cuivre"
+   ],
+   "box": [
+    [
+     -2.98,
+     -0.005,
+     -1.405
+    ],
+    [
+     2.8,
+     8.555,
+     1.405
+    ]
+   ]
+  },
+  "effondrement": {
+   "materials": [
+    "Pierre",
+    "PierreSombre",
+    "PierreTaille",
+    "Rouille",
+    "Cuivre"
+   ],
+   "box": [
+    [
+     -2.965,
+     -0.177,
+     -1.904
+    ],
+    [
+     3.181,
+     9.7,
+     1.8
+    ]
+   ]
+  },
+  "herse": {
+   "materials": [
+    "Fonte",
+    "Acier",
+    "Rouille"
+   ],
+   "box": [
+    [
+     -3.151,
+     3.28,
+     1.535
+    ],
+    [
+     3.151,
+     11.035,
+     1.77
     ]
    ]
   },

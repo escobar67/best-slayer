@@ -18,7 +18,7 @@ int main()
 			P.YawDeg, P.Scale.X, P.Scale.Y, P.Scale.Z);
 	}
 	std::printf("],\n\"lights\":[");
-	static const char* const Kinds[] = {"Brazier", "Alcove", "Door", "DoorSill", "BayFill", "Focal"};
+	static const char* const Kinds[] = {"Brazier", "Alcove", "Door", "DoorSill", "BayFill", "Focal", "CourtFill"};
 	for (int32 i = 0; i < Kit.Lights.Num(); ++i)
 	{
 		const FBSFonderieLight& L = Kit.Lights[i];

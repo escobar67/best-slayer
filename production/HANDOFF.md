@@ -12,8 +12,8 @@
 
 ## Fait
 - 2026-12-23 (Claude, fil « Améliorer le décor de la Fonderie ») : **décor de la Fonderie refait sous Unreal**
-  (`design/art/art-bible.md`, `moodboard/arene-industrielle.png`, `unreal/DECISIONS.md` F-01 à F-07). Kit de 35 modules
-  (`unreal/tools/arena/fonderie/build_kit.py` → `SourceAssets/Fonderie/kit_fonderie.glb.gz`) : quatre machines, haut-fourneau,
+  (`design/art/art-bible.md`, `moodboard/arene-industrielle.png`, `unreal/DECISIONS.md` F-01 à F-07). Kit de 38 modules
+  (`unreal/tools/arena/fonderie/build_kit.py` → `SourceAssets/Fonderie/kit_fonderie.glb.gz`) : cinq machines, herses, haut-fourneau,
   murs, tours, forges, îlots, château, ciel peint, sol en grandes dalles ; matières et import par
   `build_fonderie_kit.py`, pose par `BSFonderieKit`, sonde de navigation corrigée. Si le kit n'est pas importé, l'ancien
   décor revient. **Jamais compilé avec MSVC ni vu dans le moteur** : les images viennent de `preview.py` (Blender).
