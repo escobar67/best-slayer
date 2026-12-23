@@ -92,20 +92,18 @@
 			},
 			"telegraph_soigneur": {
 				"pitch_var": 0.04,
-				"volume_db": -6.0,
+				"volume_db": -8.0,
 				"bus": "Effets",
 				"priority": 2,
 				"files": ["ue_soigneur_telegraph_1.wav", "ue_soigneur_telegraph_2.wav"],
-				"min_interval_s": 1.0,
-				"_doc": "Le Soigneur n'attaque pas : annonce de soin en P2, sans atténuation du mix, sous les annonces d'attaque (-23 effectif contre -17/-18)."
+				"_doc": "Le Soigneur n'attaque pas : annonce de soin en P2, sans atténuation du mix, sous toutes les annonces d'attaque (-25 effectif ; Tireur -24, Faucheur et Tank -17/-18). Pas de délai minimal : il vaudrait pour tous les Soigneurs à la fois."
 			},
 			"soigneur_soin": {
 				"pitch_var": 0.05,
 				"volume_db": -5.0,
 				"bus": "Effets",
 				"priority": 2,
-				"files": ["ue_soigneur_soin_1.wav", "ue_soigneur_soin_2.wav"],
-				"min_interval_s": 0.8
+				"files": ["ue_soigneur_soin_1.wav", "ue_soigneur_soin_2.wav"]
 			},
 			"enemy_soigneur_voc": {
 				"pitch_var": 0.06,

@@ -110,11 +110,12 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
   (`BSTrainingController.cpp`). Si `BP_OnChoiceRefused` joue déjà un son dans le Blueprint, le retirer.
 - Fichiers de `derive_sounds.sh` : attaque des annonces < 30 ms, fins à zéro, crête réglée en deux passes.
 - E27 : Soigneur : annonce = gorge humide qui monte sur une inspiration (P2, sans atténuation : il n'attaque pas),
-  soin = expiration chantée qui retombe sur un battement de cœur (300 Hz-3 kHz, lisible), délai minimal sur les deux ;
+  soin = expiration chantée qui retombe sur un battement de cœur (300 Hz-3 kHz, lisible) ; annonce sous toutes les annonces d'attaque ;
   voix, coups et mort tirés de prises d'ennemis très transformées. Volant : cri de rapace synthétique saturé sur un
   souffle d'air (P1, atténuation en combat de boss), voix, coups et mort du Faucheur transposés. 2 variantes par
   annonce, variantes ramenées à la même sonie. Limite : hors annonces et soin, ce sont des dérivés ; des prises
-  propres (banque de Juan David ou CC0) restent à faire pour le niveau AAA.
+  propres (banque de Juan David ou CC0) restent à faire pour le niveau AAA, ainsi qu'un cri du Volant moins synthétique.
+- `min_interval_s` vaut pour l'événement entier (toutes sources) : le réserver aux sons d'interface.
 - Voix volée par le plafond de voix : fondu de 25 ms (`StopVoice`), plus de coupure franche.
 - S23 : Mère-Crachat : départ et chutes des obus du mortier (décalées comme les impacts), verrouillage du laser,
   crachat de la gorgée (`mere_crachat.*`). Obus suivants de la salve : `mortar_land_quiet` (−18 dB, sans compression). `UBSAudioSubsystem::CueAfter` joue un repère après un délai.
