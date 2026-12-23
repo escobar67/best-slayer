@@ -1,0 +1,5 @@
+# Boss adaptatifs : habitudes d'esquive, force des contres, oubli, tirage pondéré (vraies données de bosses.json).
+Private/Hero/Common/BSFlatJson.cpp
+Private/Bosses/BSBossAdaptive.cpp
+Private/Bosses/BSBossLogic.cpp
+Private/Tests/BSBossAdaptiveTest.cpp

@@ -253,9 +253,13 @@ namespace FBSSevereConstants
 	constexpr float CastSpreadBase = 0.55f;
 	constexpr float CastSpreadPerRank = 0.45f;
 	constexpr float CastReachLossPerRank = 0.25f;
-	/** `severe_crescents.gd > cast` : point de contrôle de la courbe (avance 2 m, écart 3,05 m + 0,3 m par rang). */
+	/**
+	 * `severe_crescents.gd > cast` : point de contrôle de la courbe (avance 2 m, écart de base + 0,3 m par rang).
+	 * Écart voulu avec Godot (3,05 m) : là-bas les croissants contournent une cible immobile droit devant entre 2,5 et
+	 * 4,5 m. À 1 m, la courbe reste visible et passe dans la cible (unreal/DECISIONS.md, D-03).
+	 */
 	constexpr float CastControlForward = 2.f;
-	constexpr float CastControlLateral = 3.05f;
+	constexpr float CastControlLateral = 1.0f;
 	constexpr float CastControlLateralPerRank = 0.3f;
 	/** `severe_crescents.gd > reserve` : marge ajoutée au temps de pose des croissants posés. */
 	constexpr float ReserveMargin = 0.10f;

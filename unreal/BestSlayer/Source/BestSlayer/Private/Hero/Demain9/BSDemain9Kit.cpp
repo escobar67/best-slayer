@@ -1550,6 +1550,7 @@ void FBSDemain9Kit::KitTick(IBSHeroWorld& World)
 			E.Radius = Config.UltRadius;
 			E.Count = Touched.Num();
 			E.Tag = TEXT("echo");
+			UltimateFeel(UltEchoes.IsEmpty() && !bUltFinalFelt, Touched);
 			if (ZeroPointEchoes > 0)
 			{
 				ZeroPointPool += Damage * static_cast<float>(Touched.Num());
@@ -1762,6 +1763,7 @@ void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 	TArray<uint64> Targets;
 	World.QuerySweep(Start + Up, Finish + Up, ReturnSweepRadius, Targets);
 	bool bMarkedHit = false;
+	bool bMarkedCrit = false;
 	int32 Count = 0;
 	for (const uint64 Id : Targets)
 	{
@@ -1788,6 +1790,8 @@ void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 				if (Marks[I].Id == Id) { ClearMark(I, true); }
 			}
 			bMarkedHit = true;
+			bMarkedCrit = bMarkedCrit || R.bCrit;
+			Feedback.FrozenTargets.Add(Id);
 		}
 	}
 	// `Ret` peut avoir bougé (tableau agrandi) : on retrouve l'événement par son type
@@ -1806,6 +1810,10 @@ void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 	}
 	if (bMarkedHit)
 	{
+		// Le retour qui récolte une marque pèse comme un coup lourd (unreal/DECISIONS.md, D-07) ; Godot n'y met rien
+		Feedback.Stop(bMarkedCrit ? Config.HitstopCritMs : Config.HitstopHeavyMs);
+		Feedback.Shake(Config.ShakeFinisher);
+		Feedback.Kick(Config.KickFinisherM, FacingDir);
 		RefundDashCooldown(Stat(TEXT("runner_dash_refund"), 0.f));
 		// Augment « Boucle temporelle »
 		const float Loop = Stat(TEXT("return_skill_refund"), 0.f);
@@ -1838,6 +1846,24 @@ FBSKitHitResult FBSDemain9Kit::KitHit(IBSHeroWorld& World, uint64 Id, float Dama
 	Hit.bSkill = true;
 	Hit.bCanCrit = true;
 	return Land(World, Id, Hit);
+}
+
+void FBSDemain9Kit::UltimateFeel(bool bFinal, const TArray<uint64>& Touched)
+{
+	// Présentation seule (unreal/DECISIONS.md, D-07). Un seul gel, sur le coup final : le budget est de 160 ms par seconde
+	if (Touched.IsEmpty())
+	{
+		return;
+	}
+	if (!bFinal)
+	{
+		Feedback.Shake(Config.ShakeProjectile);
+		return;
+	}
+	Feedback.Stop(Config.HitstopUltimateMs);
+	Feedback.Shake(Config.ShakeUltimate);
+	Feedback.Kick(Config.KickFinisherM, FacingDir);
+	for (const uint64 Id : Touched) { Feedback.FrozenTargets.Add(Id); }
 }
 
 TArray<uint64> FBSDemain9Kit::KitArea(IBSHeroWorld& World, const FVector& Center, float Radius, float Damage, const FString& Tag)
@@ -1917,6 +1943,7 @@ void FBSDemain9Kit::ReleaseUltimate(const FBSDemain9Input& In, IBSHeroWorld& Wor
 	}
 	bUltReturn = !UltTargets.IsEmpty();
 	UltEchoes.Reset();
+	bUltFinalFelt = false;
 	ZeroPointEchoes = 0;
 	ZeroPointPool = 0.f;
 	UltEchoDamage = Config.UltDamage;
@@ -2002,7 +2029,15 @@ void FBSDemain9Kit::TickUltimateTravel(IBSHeroWorld& World)
 			E.TargetId = Id;
 			E.To = At;
 			E.Dir = FacingDir;
-			KitHit(World, Id, UltEchoDamage, Pos, TEXT("appui"));
+			const bool bLanded = KitHit(World, Id, UltEchoDamage, Pos, TEXT("appui")).Final > 0;
+			// Dernier appui : plus aucune cible prévue n'est debout (les mortes sont sautées)
+			bool bMore = false;
+			for (const uint64 Next : UltTargets) { bMore = bMore || World.IsAlive(Next); }
+			if (bLanded)
+			{
+				UltimateFeel(!bMore, {Id});
+				bUltFinalFelt = !bMore;
+			}
 			UltEchoes.Add(At);
 			if (SpecialCount(TEXT("zero_point")) > 0)
 			{
@@ -2043,6 +2078,7 @@ void FBSDemain9Kit::ReleaseZeroPoint(const FVector& At, IBSHeroWorld& World)
 			++Count;
 		}
 	}
+	if (Count > 0) { Feedback.Shake(Config.ShakeUltimate); } // sans gel : celui de l'ultime vient de passer
 	FBSDemain9EventData& E = Emit(EBSDemain9Event::ZeroPoint);
 	E.To = Center;
 	E.Radius = Config.ZeroPointRadius;

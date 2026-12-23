@@ -22,6 +22,8 @@ public:
 	static bool Load(const FString& DataDir, FBSAudioConfig& Out, TArray<FString>& OutErrors);
 	static bool Parse(const TSharedPtr<FJsonObject>& Audio, FBSAudioConfig& Out, TArray<FString>& OutErrors);
 	static void ParseMusic(const TSharedPtr<FJsonObject>& Music, FBSMusicConfig& Out);
+	/** `boss_soundscape` : boucles de présence et voix au repos de chaque boss (`boss_soundscape.gd`). */
+	static void ParsePresence(const TSharedPtr<FJsonObject>& Soundscape, TArray<FBSBossPresence>& Out);
 
 	/** Déclencheurs du jeu Unreal : `unreal/BestSlayer/Data/audio_cues.json` (propre au projet Unreal). */
 	static FString DefaultCuesFile();
@@ -35,4 +37,6 @@ public:
 	static FString LoadReadDodgeSound(const FString& DataDir);
 	/** Boucle d'ambiance d'une carte (`arena_maps.json > maps.<id>.ambience`) ; "" sans. */
 	static FString LoadMapAmbience(const FString& DataDir, const FString& MapId);
+	/** Réverbération d'une carte (`arena_maps.json > maps.<id>.reverb`) ; bOn faux sans (carte sèche). */
+	static FBSArenaReverb LoadMapReverb(const FString& DataDir, const FString& MapId);
 };

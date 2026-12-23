@@ -102,13 +102,7 @@ void FBSHeroKitPort::Apply(const FBSHeroInputFrame& Frame) const
 	if (UBSSevereKitComponent* S = Severe.Get()) { Drive(*S); }
 	else if (UBSDemain9KitComponent* D = Demain9.Get()) { Drive(*D); }
 	else if (UBSBrecheComponent* B = Breche.Get()) { Drive(*B); }
-	else if (UBSHeroCombatComponent* F = Fantassin.Get())
-	{
-		// Ni compétence ni ultime dans son combat : l'Emprise arrive par le volant
-		if (Frame.Has(BSHeroButton::Jump)) { F->PressJump(); }
-		if (Frame.Has(BSHeroButton::Dash)) { F->PressDash(); }
-		if (Frame.Has(BSHeroButton::Attack)) { F->PressAttack(); }
-	}
+	else if (UBSHeroCombatComponent* F = Fantassin.Get()) { Drive(*F); }
 }
 
 void FBSHeroKitPort::Release() const
@@ -123,6 +117,7 @@ void FBSHeroKitPort::Release() const
 	if (UBSSevereKitComponent* S = Severe.Get()) { S->SetAttackHeld(false); }
 	if (UBSDemain9KitComponent* D = Demain9.Get()) { D->SetAttackHeld(false); }
 	if (UBSBrecheComponent* B = Breche.Get()) { B->SetAttackHeld(false); }
+	if (UBSHeroCombatComponent* F = Fantassin.Get()) { F->SetAttackHeld(false); }
 }
 
 void FBSHeroKitPort::SetLocked(bool bLocked) const
