@@ -128,17 +128,17 @@ namespace BSVfxTestKit
 		case 83: { FBSDemainFx D; D.Dash(S, C, Zero, Fwd); D.LungeStart(Zero, Fwd, true); D.LungeHit(S, C, FVector(300, 0, 90), true); D.LungeEnd(S, C, FVector(500, 0, 0)); return true; }
 		case 68: ItemHeldRiposte(S, C, Zero, 0.3f, FLinearColor(1.f, 0.8f, 0.2f)); return true;
 		case 69: FantassinThrust(S, C, Zero, Fwd, 500.f, 1.f); return true;
-		case 70: FantassinCharge(S, C, Zero, Fwd, 0.5f, false); FantassinCharge(S, C, Zero, Fwd, 1.f, true); return true;
+		case 70: FantassinChargeHeld(S, C, P, P + FVector(70, 0, 60), 0.5f, 0.f); FantassinCharge(S, C, P, P + FVector(70, 0, 60), 1.f, true); return true;
 		case 71: FantassinRising(S, C, Zero, Fwd, 300.f, true); return true;
 		case 72: FantassinBladeThrow(S, C, P, Fwd); FantassinBladeTurn(S, C, P, Fwd); return true;
 		case 73: FantassinBladeCatch(S, C, P, Fwd, true); FantassinBladeEmbers(S, C, P); FantassinBladeCross(S, C, P, FantassinBladeAxis(C, Fwd), FantassinBladeSpin(3, 0.4f), 1.f, 1.f); return true;
 		case 74: FantassinEmpriseRip(S, C, FVector(500, 0, 0), P, 3); FantassinEmpriseSeep(S, C, Zero, 40.f, 180.f, 2); return true;
 		case 75: FantassinEmpriseBurst(S, C, FVector(0, 0, 80), Zero, 300.f); return true;
-		case 76: FantassinStormGather(S, C, Zero, 8, 0.7f); FantassinStormRelease(S, C, Zero, 8); FantassinMarks(S, C, FVector(400, 0, 190), FVector(-600, 0, 300), 2, 3, 3, 0.5f); return true;
+		case 76: FantassinStormGather(S, C, Zero, 8, 0.7f); FantassinStormRelease(S, C, Zero, Zero, 8); FantassinMarks(S, C, FVector(400, 0, 190), FVector(-600, 0, 300), 2, 3, 3, 0.5f); return true;
 		case 77: SevereChargeBeat(S, C, P, -1.f); SevereChargeBeat(S, C, P, 1.f); SevereChargeCancel(S, C, P); SevereChargeLaunch(S, C, P, Fwd); SevereChargeMark(S, C, P, false); SevereChargeMark(S, C, P, true);
 			SevereChargeHold(S, C, P, Fwd, 1.f, 5, 0.3f, 0.1f); return true;
 		case 78: FantassinSpinThrow(S, C, P, Fwd, 8, 500.f); return true;
-		case 79: FantassinCharge(S, C, Zero, Fwd, -1.f, false); FantassinChargeReady(S, C, Zero, Fwd); return true;
+		case 79: FantassinCharge(S, C, P, P + FVector(70, 0, 60), -1.f, false); FantassinChargeReady(S, C, P, P + FVector(70, 0, 60)); return true;
 		case 80: FantassinReturnSlash(S, C, P, Fwd, 280.f, 50.f, 1.f, 20.f); return true;
 		case 81: FantassinDashCatch(S, C, P, Fwd); return true;
 		case 82: FantassinSwordLit(S, C, P, P + FVector(70, 0, 60), 1.f, 0.3f); FantassinBladeLight(S, C, P); return true;

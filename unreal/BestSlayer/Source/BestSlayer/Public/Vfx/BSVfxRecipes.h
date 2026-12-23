@@ -57,9 +57,11 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void FantassinPlungeDive(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir);
 	BESTSLAYER_API void FantassinPlungeLand(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Tip, float RadiusCm);
 	/** Battement de l'Estoc chargé, à la garde : Ratio = charge (0 à 1) ; bFull = elle vient de se remplir. */
-	BESTSLAYER_API void FantassinCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float Ratio, bool bFull);
+	BESTSLAYER_API void FantassinCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Guard, const FVector& Tip, float Ratio, bool bFull);
+	/** Charge tenue, à appeler à chaque image : l'énergie remonte la lame de la garde à la pointe. Ratio < 0 : pas encore prête. */
+	BESTSLAYER_API void FantassinChargeHeld(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Guard, const FVector& Tip, float Ratio, float TimeS);
 	/** L'Estoc chargé peut partir. */
-	BESTSLAYER_API void FantassinChargeReady(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir);
+	BESTSLAYER_API void FantassinChargeReady(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Guard, const FVector& Tip);
 	BESTSLAYER_API void FantassinRising(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm, bool bFinisher);
 	/** Lame boomerang : départ (At = main), demi-tour, rattrapage (bCut = Tranche de retour prête). */
 	BESTSLAYER_API void FantassinBladeThrow(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir);
@@ -100,7 +102,7 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void FantassinMarks(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& HeadTop, const FVector& Camera, int32 Marks, int32 MaxMarks, int32 BurstAt, float HalfScreenPerCm);
 	/** Tempête dévorante : lames qui se lèvent autour du héros (une image, K = part de la préparation), puis départ. */
 	BESTSLAYER_API void FantassinStormGather(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, int32 Count, float K);
-	BESTSLAYER_API void FantassinStormRelease(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, int32 Count);
+	BESTSLAYER_API void FantassinStormRelease(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Floor, int32 Count);
 
 	// --- Sévère (`severe_fx.gd`) ---
 

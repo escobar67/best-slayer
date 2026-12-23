@@ -698,8 +698,13 @@ void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
 		ChargePulseAt = 0.f;
 		break;
 	case EBSCombatEvent::ChargeReady:
-		BSVfxRecipes::FantassinChargeReady(Sim, Config, Feet, HeroFacing());
+	{
+		FVector Guard;
+		FVector Tip;
+		SwordLine(Guard, Tip);
+		BSVfxRecipes::FantassinChargeReady(Sim, Config, Guard, Tip);
 		break;
+	}
 	case EBSCombatEvent::RisingSlash:
 		BSVfxRecipes::FantassinRising(Sim, Config, Feet, Event.Dir, Event.Reach * MeterCm, Event.bFinisher);
 		break;
@@ -766,10 +771,22 @@ void ABSVfxWorld::OnFantassinKit(const FBSFantassinEventData& Event)
 		break;
 	case EBSFantassinEvent::UltRelease:
 		StormBlades = 0;
-		BSVfxRecipes::FantassinStormRelease(Sim, Config, HeroFeet(), Event.Count);
+		BSVfxRecipes::FantassinStormRelease(Sim, Config, HeroFeet(), FloorUnder(HeroFeet()), Event.Count);
 		break;
 	default:
 		break;
+	}
+}
+
+void ABSVfxWorld::SwordLine(FVector& OutGuard, FVector& OutTip) const
+{
+	// Repli sans modèle : la garde armée, côté droit
+	OutGuard = HeroFeet() + FVector(0, 0, 100) + BSVfxMath::Yaw(HeroFacing(), 90.f) * 45.0;
+	OutTip = OutGuard + HeroFacing() * 80.0 + FVector(0, 0, 45);
+	const APawn* Body = HeroPawn.Get();
+	if (const UBSModelPresenter* Presenter = Body ? Body->FindComponentByClass<UBSModelPresenter>() : nullptr)
+	{
+		Presenter->WeaponLine(OutGuard, OutTip);
 	}
 }
 
@@ -783,11 +800,18 @@ void ABSVfxWorld::FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS
 
 	const FBSHeroCombat& Logic = Combat.GetCombat();
 	const float Charge = Logic.IsCharging() ? Logic.ChargeRatio() : -1.f;
-	if (Logic.IsCharging() && NowS >= ChargePulseAt)
+	if (Logic.IsCharging())
 	{
-		ChargePulseAt = NowS + PulseEveryS;
-		BSVfxRecipes::FantassinCharge(Sim, Config, Feet, HeroFacing(), Charge, bChargeFull);
-		bChargeFull = false;
+		FVector Guard;
+		FVector Tip;
+		SwordLine(Guard, Tip);
+		BSVfxRecipes::FantassinChargeHeld(Sim, Config, Guard, Tip, Charge, NowS);
+		if (NowS >= ChargePulseAt)
+		{
+			ChargePulseAt = NowS + PulseEveryS;
+			BSVfxRecipes::FantassinCharge(Sim, Config, Guard, Tip, Charge, bChargeFull);
+			bChargeFull = false;
+		}
 	}
 	if (StormBlades > 0)
 	{
@@ -809,16 +833,16 @@ void ABSVfxWorld::FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS
 	const bool bRealBlade = Presenter && Presenter->ShowsKitProps();
 	const bool bEmbers = NowS >= BladeEmberAt;
 	const int32 CutTicks = Combat.GetKit().GetConfig().ReturnCutTicks;
-	if (Logic.ReturnCutLeft() > 0 && CutTicks > 0)
+	if (Logic.ReturnCutLeft() > 0 && CutTicks > 0 && !Logic.IsCharging())
 	{
 		// Tranche de retour prête : l'épée porte l'énergie de la lame jusqu'au prochain coup
-		FVector Guard = Feet + FVector(0, 0, 100) + BSVfxMath::Yaw(HeroFacing(), 90.f) * 45.0;
-		FVector Tip = Guard + HeroFacing() * 80.0 + FVector(0, 0, 45);
-		if (Presenter)
-		{
-			Presenter->WeaponLine(Guard, Tip);
-		}
-		BSVfxRecipes::FantassinSwordLit(Sim, Config, Guard, Tip, 0.5f + 0.5f * static_cast<float>(Logic.ReturnCutLeft()) / static_cast<float>(CutTicks), NowS);
+		constexpr float FadeTicks = 4.f;
+		const float Left = static_cast<float>(Logic.ReturnCutLeft());
+		FVector Guard;
+		FVector Tip;
+		SwordLine(Guard, Tip);
+		const float Power = (0.5f + 0.5f * Left / static_cast<float>(CutTicks)) * FMath::Min(Left / FadeTicks, 1.f);
+		BSVfxRecipes::FantassinSwordLit(Sim, Config, Guard, Tip, Power, NowS);
 	}
 	int32 Lit = 0;
 	for (const FBSBladeView& View : Views)
@@ -877,7 +901,7 @@ void ABSVfxWorld::FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS
 		{
 			++Cracked;
 			BSVfxRecipes::FantassinCracks(Sim, Config, Middle, BSVfxActor::BodyRadius(Marked[I]), static_cast<float>(2.0 * Extent.Z), Camera, Marks[I],
-				Combat.GetKit().MarkLimit(), static_cast<int32>(Marked[I]->GetUniqueID() % 997));
+				Combat.GetKit().GetConfig().MaxMarks, static_cast<int32>(Marked[I]->GetUniqueID() % 997));
 		}
 		BSVfxRecipes::FantassinMarks(Sim, Config, Middle + FVector(0, 0, Extent.Z), Camera, Marks[I], Combat.GetKit().MarkLimit(),
 			Combat.GetKit().GetConfig().MaxMarks, HalfScreen);
