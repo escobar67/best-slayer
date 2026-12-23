@@ -8,6 +8,7 @@ import json, os, sys
 root, vfx, dst = sys.argv[1], sys.argv[2], sys.argv[3]
 files = {n: os.path.join(root, n) for n in ["feedback.json", "bosses.json"] + ["heroes/%s.json" % h for h in ("fantassin", "severe", "demain_9", "breche")]}
 files["vfx.json"] = vfx
+files["depouilles.json"] = os.path.join(os.path.dirname(vfx), "depouilles.json")
 def flat(prefix, v, out):
     if isinstance(v, dict):
         for k, x in v.items():

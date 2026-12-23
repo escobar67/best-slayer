@@ -19,6 +19,7 @@ void FBSClipAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSecon
 		FlinchAxis = Player->GetFlinchAxis();
 		FlinchAngle = Player->GetFlinchAngle();
 		Spins = Player->GetSpins();
+		Rope = Player->GetRope();
 		if (ArmPairs.Num() != Player->GetArmPairs().Num())
 		{
 			ArmPairs = Player->GetArmPairs();
@@ -145,6 +146,52 @@ namespace
 	}
 }
 
+namespace
+{
+	/** Tourne chaque maillon vers le suivant ; les maillons gardent leur longueur, donnée par la corde. */
+	void LayRope(FCompactPose& Pose, const FBSBoneRope& Rope)
+	{
+		const FBoneContainer& Bones = Pose.GetBoneContainer();
+		FCSPose<FCompactPose> Space;
+		Space.InitPose(Pose);
+		TArray<FCompactPoseBoneIndex> Links;
+		for (const FName& Name : Rope.Bones)
+		{
+			const int32 PoseIndex = Bones.GetPoseBoneIndexForBoneName(Name);
+			const FCompactPoseBoneIndex Bone = PoseIndex == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(PoseIndex));
+			if (!Bone.IsValid() || Bone.IsRootBone())
+			{
+				return;
+			}
+			Links.Add(Bone);
+		}
+		if (Links.Num() < 2 || Rope.Points.Num() != Links.Num() + 1)
+		{
+			return;
+		}
+		TArray<FTransform> Now;
+		for (const FCompactPoseBoneIndex& Bone : Links)
+		{
+			Now.Add(Space.GetComponentSpaceTransform(Bone));
+		}
+		TArray<FTransform> Laid;
+		for (int32 I = 0; I < Links.Num(); ++I)
+		{
+			const int32 From = FMath::Min(I, Links.Num() - 2);
+			const FVector Old = (Now[From + 1].GetLocation() - Now[From].GetLocation()).GetSafeNormal();
+			const FVector New = (Rope.Points[I + 1] - Rope.Points[I]).GetSafeNormal();
+			const FQuat Turn = Old.IsNearlyZero() || New.IsNearlyZero() ? FQuat::Identity : FQuat::FindBetweenNormals(Old, New);
+			Laid.Add(FTransform((Turn * Now[I].GetRotation()).GetNormalized(), Rope.Points[I], Now[I].GetScale3D()));
+		}
+		for (int32 I = 0; I < Links.Num(); ++I)
+		{
+			const FCompactPoseBoneIndex Parent = Bones.GetParentBoneIndex(Links[I]);
+			const FTransform Holder = I > 0 && Parent == Links[I - 1] ? Laid[I - 1] : Space.GetComponentSpaceTransform(Parent);
+			Pose[Links[I]] = Laid[I].GetRelativeTransform(Holder);
+		}
+	}
+}
+
 bool FBSClipAnimProxy::Evaluate(FPoseContext& Output)
 {
 	if (Clips.Num() == 0 || !ExtractPose(Clips[0], Output))
@@ -180,6 +227,10 @@ bool FBSClipAnimProxy::Evaluate(FPoseContext& Output)
 	if (Spins.Num() > 0)
 	{
 		SpinBones(Output.Pose, Spins);
+	}
+	if (Rope.Bones.Num() > 0)
+	{
+		LayRope(Output.Pose, Rope);
 	}
 	return true;
 }

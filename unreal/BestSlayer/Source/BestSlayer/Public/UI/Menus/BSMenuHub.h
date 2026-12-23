@@ -118,6 +118,8 @@ public:
 	TArray<FBSMenuHubLabel> Labels;
 	FBSMenuWorkshop Workshop;
 	FBSMenuEnv Env;
+	/** Touche du joueur pour entrer dans une station. */
+	FString InteractKey = TEXT("F");
 	float Time = 0.f;
 	void Paint(IBSMenuCanvas& C) const;
 

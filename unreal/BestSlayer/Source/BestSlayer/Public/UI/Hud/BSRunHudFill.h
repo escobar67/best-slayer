@@ -7,6 +7,7 @@
 #include "UI/Hud/BSRunHudSheet.h"
 #include "UI/Hud/BSRunHudStats.h"
 #include "UI/Hud/BSRunOfferBoard.h"
+#include "UI/Menus/BSMenuPause.h"
 
 /** Passage de la progression d'une partie (FBSRunProgression) aux vues du HUD, des cartes et de la fiche. Sans moteur. */
 namespace BSRunHudFill
@@ -18,9 +19,12 @@ namespace BSRunHudFill
 	BESTSLAYER_API TArray<FBSRunHudItem> Items(const TArray<FBSItemDef>& Picked, const FBSFlatJson& CardArt);
 	/** Always : ressources montrées même à zéro ; bAll : toutes (fiche). */
 	BESTSLAYER_API TArray<FBSRunHudResource> Resources(const FBSWallet& Wallet, const FBSWalletConfig& Config, const TArray<FString>& Always, bool bAll);
-	/** Noms des sources de bonus d'un joueur. */
 	/** Transformations réellement posées sur le héros (source « transfo:<id> » dans ses stats). */
 	BESTSLAYER_API TArray<FBSRunHudMutator> Gained(const FBSHeroStats& Stats, const FBSFlatJson& StatsJson, const FBSTransformations& Forms);
+	BESTSLAYER_API TArray<FBSRunHudMutator> Active(const FBSMutatorSet& Mutators);
+	/** Pause : les trois stats mises en avant, écrites comme dans la fiche, puis transformations et mutateurs. */
+	BESTSLAYER_API void Pause(FBSMenuRun& Out, const TArray<FBSRunHudStatRow>& Rows, const TArray<FBSRunHudMutator>& Forms, const TArray<FBSRunHudMutator>& Mutators);
+	/** Noms des sources de bonus d'un joueur. */
 	BESTSLAYER_API TArray<FBSRunHudSource> Sources(const TArray<FBSItemDef>& Picked, const FBSMutatorSet& Mutators, const FBSTransformations& Forms);
 	/** Ce que la partie ajoute à une carte. Stats nul : pas de valeurs avant et après. */
 	BESTSLAYER_API FBSRunOfferExtra Extra(const FBSPlayerProgress& Player, const FBSItemDef& Def, const FBSFlatJson& CardArt, const FBSRunHudStatBook& Book,

@@ -2,6 +2,7 @@
 
 #include "Bosses/BSBossBase.h"
 
+#include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossObserver.h"
 #include "Combat/BSCombatMath.h"
@@ -754,6 +755,10 @@ void ABSBossBase::UpdateShockwaves(float Dt)
 				BSUnits::Meters(W.Jump * 0.9f));
 			ABSVfxWorld::Shockwave(this, W.Id, W.Center, BSUnits::Meters(W.R0), BSUnits::Meters(W.R1), W.Dur, BSUnits::Meters(W.Width),
 				BSUnits::Meters(W.Jump * 0.9f));
+			if (UBSAudioSubsystem::ShockwaveSounds(this, W.Feel))
+			{
+				ABSVfxWorld::BossFeel(this, W.Feel, W.Center);   // `boss_base.gd` : ressenti de l'onde à son départ
+			}
 		}
 		const float K = FMath::Clamp(W.T / W.Dur, 0.f, 1.f);
 		const float Radius = FMath::Lerp(W.R0, W.R1, K);

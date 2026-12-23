@@ -71,6 +71,9 @@ public:
 	/** Son d'un boss (fracas d'un choc au sol…) à At, sauf pour un boss qui joue ses propres sons (`boss_own_sounds`). */
 	static void BossSound(const UObject* WorldContext, const FString& BossId, const FString& EventId, const FVector& At);
 
+	/** L'onde de choc de ce ressenti fait-elle son fracas à son départ (`shockwave_feels_with_sound`, ondes de Fonte) ? */
+	static bool ShockwaveSounds(const UObject* WorldContext, FName Feel);
+
 	/** Joue l'événement d'audio.json EventId (Blueprint : « Play Sound Event »). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son", meta = (DisplayName = "Play Sound Event"))
 	void PlayEvent(const FString& EventId, FVector Location, bool bSpatial = true);
@@ -126,7 +129,8 @@ private:
 	// Lecture
 	void PlayResolved(const FString& EventId, bool bHasPos, const FVector& At);
 	void PlayCueInternal(const FString& CueName, bool bHasPos, const FVector& At, const FString& Who, bool bBoss);
-	USoundBase* SoundFor(const FString& File, const FString& Folder);
+	/** bOptional : fichier facultatif (couches `<thème>_<i>` d'une musique) ; son absence n'est ni signalée ni comptée. */
+	USoundBase* SoundFor(const FString& File, const FString& Folder, bool bOptional = false);
 	FVector HeroLocation() const;
 	FVector ListenerLocation(bool& bOutValid) const;
 	float BusLinear(const FString& Bus) const;
@@ -162,6 +166,8 @@ private:
 	/** Fichier → son chargé (nullptr mémorisé : absent, signalé une fois). */
 	UPROPERTY() TMap<FString, TObjectPtr<USoundBase>> Sounds;
 	TSet<FString> MissingLogged;
+	/** Fichiers facultatifs cherchés (hors du bilan des sons absents). */
+	TSet<FString> OptionalKeys;
 	TMap<FString, int32> LastVariant;
 	/** Événement → index des fichiers réellement importés ({INDEX_NONE} : aucun). */
 	TMap<FString, TArray<int32>> LoadedVariants;
@@ -220,6 +226,8 @@ private:
 		TArray<float> CurrentDb;
 		FVector LastPos = FVector::ZeroVector;
 		float MoveRefMS = 4.f;
+		/** Vitesse lue dans les données du boss (sinon repli de 4 m/s, relu à chaque image : le boss est créé avant BeginPlay). */
+		bool bMoveRefKnown = false;
 		float VocalLeftS = 0.f;
 		int32 VocalN = 0;
 		float Fade = 1.f;

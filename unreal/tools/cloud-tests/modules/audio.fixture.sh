@@ -27,7 +27,7 @@ for cue, val in cues["cues"].items():
         else:
             CU.append(f"\t\t{{ FBSCueTerm& T = L.AddDefaulted_GetRef(); T.Arg = {json.dumps(part)}; }}")
     CU.append("\t}")
-for key, name in [("boss_own_sounds","BossOwnSounds"),("boss_clips_played_elsewhere","BossClipsElsewhere"),("boss_clips_always_here","BossClipsAlwaysHere"),("presence_loops_played_elsewhere","PresenceLoopsElsewhere")]:
+for key, name in [("boss_own_sounds","BossOwnSounds"),("boss_clips_played_elsewhere","BossClipsElsewhere"),("boss_clips_always_here","BossClipsAlwaysHere"),("shockwave_feels_with_sound","ShockwaveFeelsWithSound"),("presence_loops_played_elsewhere","PresenceLoopsElsewhere")]:
     for x in cues.get(key, []): CU.append(f"\tC.{name}.Add({json.dumps(x, ensure_ascii=False)});")
 L = []
 def s(v): return json.dumps(str(v), ensure_ascii=False)

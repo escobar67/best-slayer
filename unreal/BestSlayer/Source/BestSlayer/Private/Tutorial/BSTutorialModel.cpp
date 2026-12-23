@@ -1,0 +1,370 @@
+#include "Tutorial/BSTutorialModel.h"
+#include "UI/Menus/BSMenuDraw.h"
+
+namespace BSTutorialModelDetail
+{
+	static const TCHAR* const Events[] = {TEXT("move"), TEXT("jumped"), TEXT("dashed"), TEXT("dummy_hit"), TEXT("combo_finisher"), TEXT("skill_used"),
+		TEXT("ultimate_used"), TEXT("telegraph_dodged"), TEXT("card_picked"), TEXT("rift_opened")};
+
+	struct FKeyRow
+	{
+		const TCHAR* Action;
+		const TCHAR* Board;
+		const TCHAR* Pad;
+	};
+	static bool bAzerty = true;
+
+	/** Mêmes touches qu'ABSMatchPlayerController::BuildInput (clavier AZERTY). */
+	static const FKeyRow Keys[] = {
+		{TEXT("move_forward"), TEXT("Z"), TEXT("Stick G")},
+		{TEXT("move_left"), TEXT("Q"), TEXT("Stick G")},
+		{TEXT("move_back"), TEXT("S"), TEXT("Stick G")},
+		{TEXT("move_right"), TEXT("D"), TEXT("Stick G")},
+		{TEXT("jump"), TEXT("Espace"), TEXT("A")},
+		{TEXT("dash"), TEXT("Maj"), TEXT("RB")},
+		{TEXT("attack"), TEXT("Clic G"), TEXT("RT")},
+		{TEXT("skill"), TEXT("Clic D"), TEXT("LT")},
+		{TEXT("ultimate"), TEXT("E"), TEXT("Y")},
+		{TEXT("interact"), TEXT("F"), TEXT("X")},
+	};
+
+	static FVector2D Point(const FBSFlatJson& Json, const FString& Key, const FVector2D& Fallback)
+	{
+		const TArray<float> N = Json.Numbers(Key);
+		return N.Num() >= 2 ? FVector2D(static_cast<double>(N[0]), static_cast<double>(N[1])) : Fallback;
+	}
+}
+
+void FBSTutorialModel::Reset(const FBSTutorialConfig& Config, const FBSTutorialKit& Kit)
+{
+	Goals.Reset();
+	LastDone = FString();
+	for (const FBSTutorialGoal& G : Config.Goals)
+	{
+		const bool bMissing = (!Kit.bSkill && G.Event == FString(TEXT("skill_used"))) || (!Kit.bUltimate && G.Event == FString(TEXT("ultimate_used")));
+		if (!bMissing)
+		{
+			FBSTutorialGoal Fresh = G;
+			Fresh.Progress = 0.f;
+			Fresh.bDone = false;
+			Goals.Add(Fresh);
+		}
+	}
+}
+
+bool FBSTutorialModel::Record(const FString& Event, float Amount)
+{
+	bool bNew = false;
+	for (FBSTutorialGoal& G : Goals)
+	{
+		if (G.bDone || G.Event != Event)
+		{
+			continue;
+		}
+		G.Progress += Amount;
+		if (G.Progress >= G.Amount)
+		{
+			G.bDone = true;
+			LastDone = G.Id;
+			bNew = true;
+		}
+	}
+	return bNew;
+}
+
+int32 FBSTutorialModel::NumDone() const
+{
+	int32 N = 0;
+	for (const FBSTutorialGoal& G : Goals)
+	{
+		N += G.bDone ? 1 : 0;
+	}
+	return N;
+}
+
+const FBSTutorialGoal* FBSTutorialModel::Goal(const FString& Id) const
+{
+	for (const FBSTutorialGoal& G : Goals)
+	{
+		if (G.Id == Id)
+		{
+			return &G;
+		}
+	}
+	return nullptr;
+}
+
+const FBSTutorialGoal* FBSTutorialModel::Current() const
+{
+	for (const FBSTutorialGoal& G : Goals)
+	{
+		if (!G.bDone)
+		{
+			return &G;
+		}
+	}
+	return nullptr;
+}
+
+FBSTutorialDrill::EStep FBSTutorialDrill::Step(float Dt, bool bActive)
+{
+	if (!bActive)
+	{
+		bWinding = false;
+		Clock = 0.f;
+		return EStep::None;
+	}
+	Clock += Dt;
+	if (!bWinding && Clock >= Interval)
+	{
+		bWinding = true;
+		Clock = 0.f;
+		return EStep::Announce;
+	}
+	if (bWinding && Clock >= Windup)
+	{
+		bWinding = false;
+		Clock = 0.f;
+		return EStep::Strike;
+	}
+	return EStep::None;
+}
+
+bool BSTutorial::KnownEvent(const FString& Event)
+{
+	for (const TCHAR* const E : BSTutorialModelDetail::Events)
+	{
+		if (Event == FString(E))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool BSTutorial::Parse(const FBSFlatJson& Json, FBSTutorialConfig& Out, TArray<FString>& Errors)
+{
+	using BSTutorialModelDetail::Point;
+	Out = FBSTutorialConfig();
+	const int32 NumGoals = Json.ArrayNum(TEXT("checklist"));
+	for (int32 I = 0; I < NumGoals; ++I)
+	{
+		const FString Row = FBSFlatJson::Key(TEXT("checklist"), I);
+		FBSTutorialGoal G;
+		G.Id = Json.TextOr(FBSFlatJson::Key(Row, FString(TEXT("id"))), FString());
+		G.Label = Json.TextOr(FBSFlatJson::Key(Row, FString(TEXT("label"))), FString());
+		G.Event = Json.TextOr(FBSFlatJson::Key(Row, FString(TEXT("event"))), FString());
+		G.Amount = Json.NumberOr(FBSFlatJson::Key(Row, FString(TEXT("amount"))), 1.f);
+		G.Actions = Json.Texts(FBSFlatJson::Key(Row, FString(TEXT("actions"))));
+		if (KnownEvent(G.Event))
+		{
+			Out.Goals.Add(G);
+		}
+		else
+		{
+			Errors.Add(FString(TEXT("tutorial.json > checklist > ")) + G.Id + FString(TEXT(" : événement inconnu")));
+		}
+	}
+	if (Out.Goals.Num() == 0)
+	{
+		Errors.Add(FString(TEXT("tutorial.json > checklist : vide")));
+	}
+	const int32 NumKeys = Json.ArrayNum(TEXT("keys"));
+	for (int32 I = 0; I < NumKeys; ++I)
+	{
+		const FString Row = FBSFlatJson::Key(TEXT("keys"), I);
+		FBSTutorialKeyRow K;
+		K.Label = Json.TextOr(FBSFlatJson::Key(Row, FString(TEXT("label"))), FString());
+		K.Actions = Json.Texts(FBSFlatJson::Key(Row, FString(TEXT("actions"))));
+		Out.Keys.Add(K);
+	}
+	const int32 NumDummies = Json.ArrayNum(TEXT("dummies"));
+	for (int32 I = 0; I < NumDummies; ++I)
+	{
+		Out.Dummies.Add(Point(Json, FBSFlatJson::Key(TEXT("dummies"), I), FVector2D(0.0, -6.0)));
+	}
+	if (Out.Dummies.Num() == 0)
+	{
+		Errors.Add(FString(TEXT("tutorial.json > dummies : vide")));
+	}
+	Out.ForgeLines = Json.Texts(TEXT("forge"));
+	Out.CardLines = Json.Texts(TEXT("cards.lines"));
+	Out.CardRarities = Json.Texts(TEXT("cards.rarities"));
+	Out.RiftLines = Json.Texts(TEXT("rift.lines"));
+	Out.Cards = Point(Json, TEXT("cards.position"), Out.Cards);
+	Out.Rift = Point(Json, TEXT("rift.position"), Out.Rift);
+	const FBSFlatReader Reader(Json, TEXT("tutorial.json"), Errors);
+	Out.ZoneRadius = Reader.Num(TEXT("telegraph.radius"));
+	Out.ZoneWindup = Reader.Num(TEXT("telegraph.windup"));
+	Out.ZoneInterval = Reader.Num(TEXT("telegraph.interval"));
+	return Out.Goals.Num() > 0;
+}
+
+bool BSTutorial::Dodged(const FVector2D& Center, const FVector2D& Hero, float RadiusM)
+{
+	const double Dx = Hero.X - Center.X;
+	const double Dy = Hero.Y - Center.Y;
+	return Dx * Dx + Dy * Dy > static_cast<double>(RadiusM) * static_cast<double>(RadiusM);
+}
+
+void BSTutorial::SetAzerty(bool bOn) { BSTutorialModelDetail::bAzerty = bOn; }
+
+FString BSTutorial::KeyName(const FString& Action, bool bPad)
+{
+	for (const BSTutorialModelDetail::FKeyRow& Row : BSTutorialModelDetail::Keys)
+	{
+		if (Action == FString(Row.Action))
+		{
+			const FString Board(Row.Board);
+			if (!bPad && !BSTutorialModelDetail::bAzerty)
+			{
+				if (Board == FString(TEXT("Z"))) { return FString(TEXT("W")); }
+				if (Board == FString(TEXT("Q"))) { return FString(TEXT("A")); }
+			}
+			return bPad ? FString(Row.Pad) : Board;
+		}
+	}
+	return FString();
+}
+
+TArray<FString> BSTutorial::KeyNames(const TArray<FString>& Actions, bool bPad)
+{
+	TArray<FString> Out;
+	for (const FString& Action : Actions)
+	{
+		const FString Name = KeyName(Action, bPad);
+		if (!Name.IsEmpty() && !Out.Contains(Name))
+		{
+			Out.Add(Name);
+		}
+	}
+	return Out;
+}
+
+EBSTutorialLesson BSTutorial::LessonOf(const FString& GoalId)
+{
+	if (GoalId == FString(TEXT("telegraph")))
+	{
+		return EBSTutorialLesson::Danger;
+	}
+	if (GoalId == FString(TEXT("card")))
+	{
+		return EBSTutorialLesson::Reward;
+	}
+	return GoalId == FString(TEXT("rift")) ? EBSTutorialLesson::Rift : EBSTutorialLesson::Kit;
+}
+
+FBSMenuColor BSTutorial::LessonColor(EBSTutorialLesson Lesson)
+{
+	switch (Lesson)
+	{
+	case EBSTutorialLesson::Danger:
+		return BSMenuTint::Red;
+	case EBSTutorialLesson::Reward:
+		return BSMenuTint::GoldLight;
+	case EBSTutorialLesson::Rift:
+		return FBSMenuColor::Hex(0xA45CFF);
+	case EBSTutorialLesson::Kit:
+		break;
+	}
+	return BSMenuTint::SteelLight;
+}
+
+TArray<FString> BSTutorial::EventsOfHit(const FString& Tag)
+{
+	TArray<FString> Out;
+	Out.Add(FString(TEXT("dummy_hit")));
+	if (Tag == FString(TEXT("finisher")) || Tag == FString(TEXT("moulinet")))
+	{
+		Out.Add(FString(TEXT("combo_finisher")));
+	}
+	return Out;
+}
+
+FString BSTutorial::Emblem(const FBSFlatJson& Art, const FString& Id, const FString& Family, const FString& Hero, const FString& Kit)
+{
+	FString Key = Art.TextOr(FString(TEXT("items.")) + Id, FString());
+	if (Key.IsEmpty() && !Hero.IsEmpty())
+	{
+		Key = Kit.IsEmpty() ? Hero : Hero + FString(TEXT("_")) + Kit;
+	}
+	if (Key.IsEmpty() && !Family.IsEmpty())
+	{
+		Key = Art.TextOr(FString(TEXT("families.")) + Family, Family);
+	}
+	if (Key.IsEmpty())
+	{
+		Key = Art.TextOr(TEXT("fallback"), TEXT("defaut"));
+	}
+	return FString(TEXT("cards/emblem_")) + Key + FString(TEXT(".png"));
+}
+
+TArray<FBSMenuPicked> BSTutorial::SampleCards(const FBSFlatJson& Loot, const FBSFlatJson& Art, const FString& HeroId, const TArray<FString>& Rarities)
+{
+	TArray<FBSMenuPicked> Out;
+	const int32 NumItems = Loot.ArrayNum(TEXT("items"));
+	for (const FString& Rarity : Rarities)
+	{
+		for (int32 I = 0; I < NumItems; ++I)
+		{
+			const FString Row = FBSFlatJson::Key(TEXT("items"), I);
+			auto Get = [&Loot, &Row](const TCHAR* Field) { return Loot.TextOr(FBSFlatJson::Key(Row, FString(Field)), FString()); };
+			if (Get(TEXT("rarity")) != Rarity)
+			{
+				continue;
+			}
+			const FString Hero = Get(TEXT("hero"));
+			const FString Special = Get(TEXT("special"));
+			const bool bOtherHero = !Hero.IsEmpty() && Hero != HeroId;
+			if (bOtherHero || (!Special.IsEmpty() && Loot.TextOr(FString(TEXT("special_heroes.")) + Special, HeroId) != HeroId))
+			{
+				continue;
+			}
+			FBSMenuPicked P;
+			P.Id = Get(TEXT("id"));
+			P.Name = Get(TEXT("name"));
+			P.Rarity = Rarity;
+			P.Description = Get(TEXT("description"));
+			P.Special = Special;
+			P.Kit = Get(TEXT("kit"));
+			P.Emblem = Emblem(Art, P.Id, Get(TEXT("family")), Hero, P.Kit);
+			P.bAugment = !P.Kit.IsEmpty();
+			Out.Add(P);
+			break;
+		}
+	}
+	return Out;
+}
+
+FString BSTutorial::ComboText(const FBSMenuTexts& Texts, const FString& Kind, bool bPad)
+{
+	struct FRow
+	{
+		const TCHAR* Kind;
+		const TCHAR* Text;
+		/** Action dont la touche remplit le texte ; vide : aucune. */
+		const TCHAR* Action;
+	};
+	// hub.gd > _show_combo_cue : les autres repères se lisent déjà dans l'effet
+	static const FRow Rows[] = {
+		{TEXT("dash_followup"), TEXT("hub.percee_touchee_pour_enchainer"), TEXT("attack")},
+		{TEXT("plunge_followup"), TEXT("hub.plongee_touchee_apres_la"), TEXT("attack")},
+		{TEXT("return_cut_ready"), TEXT("hub.lame_receptionnee_maintenant"), TEXT("attack")},
+		{TEXT("return_cut_spent"), TEXT("hub.charge_de_rappel_utilisee"), TEXT("")},
+		{TEXT("charge_ready"), TEXT("cue.charge_ready"), TEXT("attack")},
+		{TEXT("charge_full"), TEXT("cue.charge_full"), TEXT("")},
+		{TEXT("charge_followup"), TEXT("cue.charge_followup"), TEXT("attack")},
+		{TEXT("perfect_guard"), TEXT("cue.perfect_guard"), TEXT("")},
+		{TEXT("esquive_lue"), TEXT("cue.read_dodge"), TEXT("")},
+		{TEXT("second_wind"), TEXT("cue.second_wind"), TEXT("")},
+		{TEXT("second_wind_ready"), TEXT("cue.second_wind_ready"), TEXT("")}};
+	for (const FRow& Row : Rows)
+	{
+		if (Kind == FString(Row.Kind))
+		{
+			const FString Action(Row.Action);
+			return Action.IsEmpty() ? Texts.Get(Row.Text) : Texts.Format(Row.Text, {KeyName(Action, bPad)});
+		}
+	}
+	return FString();
+}

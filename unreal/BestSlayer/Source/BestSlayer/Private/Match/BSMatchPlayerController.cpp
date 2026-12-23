@@ -1,5 +1,6 @@
 #include "Match/BSMatchPlayerController.h"
 
+#include "Core/BSInputBinder.h"
 #include "Arena/BSArenaStage.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
@@ -85,7 +86,7 @@ void ABSMatchPlayerController::BuildInput()
 	StartAction = MatchAction(this, TEXT("IA_MatchStart"));
 	QuitAction = MatchAction(this, TEXT("IA_MatchQuit"));
 
-	// Les lettres d'Unreal suivent la disposition du clavier, pas la position : ZQSD (AZERTY) et WASD (QWERTY) sont posées ensemble
+	// Touches de départ d'un clavier QWERTY ; UBSInputBinder pose ensuite celles du joueur, dans sa disposition
 	MatchDirection(Mapping, MoveAction, EKeys::W, true, false);
 	MatchDirection(Mapping, MoveAction, EKeys::S, true, true);
 	MatchDirection(Mapping, MoveAction, EKeys::D, false, false);
@@ -182,6 +183,12 @@ void ABSMatchPlayerController::BeginPlay()
 	{
 		Input->AddMappingContext(Mapping, 0);
 	}
+	// Touches du joueur, à la place de celles de départ posées par BuildInput ; suit ensuite ses changements
+	Binder = NewObject<UBSInputBinder>(this);
+	Binder->Setup(this, Mapping, {{TEXT("move"), MoveAction}, {TEXT("look"), LookStickAction}, {TEXT("jump"), JumpAction},
+		{TEXT("dash"), DashAction}, {TEXT("attack"), AttackAction}, {TEXT("skill"), SkillAction},
+		{TEXT("ultimate"), UltimateAction}, {TEXT("interact"), InteractAction}},
+		{PauseAction, BuyFirstAction, BuySecondAction, BuyThirdAction});
 	if (const ABSMatchGameMode* Mode = GetWorld()->GetAuthGameMode<ABSMatchGameMode>())
 	{
 		ChosenHero = Mode->GetHeroId();
@@ -217,6 +224,12 @@ void ABSMatchPlayerController::AskSkip() const
 }
 
 UBSMatchHeroRig* ABSMatchPlayerController::Rig() const { return UBSMatchHeroRig::Of(GetPawn()); }
+
+FString ABSMatchPlayerController::KeyOfBuy(int32 Index) const
+{
+	const UInputAction* const Buys[] = {BuyFirstAction, BuySecondAction, BuyThirdAction};
+	return Binder != nullptr && Index >= 0 && Index < 3 ? Binder->LabelOf(Buys[Index], bGamepad) : FString();
+}
 
 ABSMatchDirector* ABSMatchPlayerController::FindDirector() const
 {

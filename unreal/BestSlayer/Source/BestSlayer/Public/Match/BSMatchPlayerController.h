@@ -7,6 +7,7 @@
 #include "BSMatchPlayerController.generated.h"
 
 class ABSMatchDirector;
+class UBSInputBinder;
 class UBSMatchHeroRig;
 class UInputAction;
 class UInputMappingContext;
@@ -29,6 +30,8 @@ public:
 	virtual void PlayerTick(float DeltaTime) override;
 	/** Dernière entrée venue d'une manette : le HUD montre ses boutons. */
 	bool IsOnGamepad() const { return bGamepad; }
+	/** Touche du moment pour acheter l'article Index de l'étal. */
+	FString KeyOfBuy(int32 Index) const;
 	ABSMatchDirector* FindDirector() const;
 
 	/** Choix du héros et du boss affiché : au départ, en fin de partie, ou si la partie n'a pas pu démarrer. */
@@ -105,6 +108,7 @@ private:
 	void OnRestart(const FInputActionValue& Value);
 
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> Mapping;
+	UPROPERTY(Transient) TObjectPtr<UBSInputBinder> Binder;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> MoveAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LookMouseAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LookStickAction;
