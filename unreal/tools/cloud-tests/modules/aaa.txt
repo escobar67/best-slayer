@@ -15,4 +15,6 @@ Private/Vfx/BSAaaHit.cpp
 Private/Vfx/BSAaaExtra.cpp
 Private/Vfx/BSAaaHero.cpp
 Private/Vfx/BSAaaZone.cpp
+Private/Vfx/BSAaaRift.cpp
+Private/Presentation/BSArrivalFx.cpp
 Private/Tests/BSAaaTest.cpp

@@ -21,6 +21,11 @@
   `python3 unreal/tools/arena/fonderie/preview.py <dossier>`.
   **Attend le PC** : `powershell -ExecutionPolicy Bypass -File unreal\tools\arena\validate-fonderie.ps1` (compilation, import,
   carte, sonde, captures), puis luminance, grain MegaLights, images par seconde avec une vague.
+- 2026-12-23 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **retouches de la reprise** (U32, U33, E40, E41, C47), après la PR 525.
+  La pause dit que la partie est gardée et sépare les sorties qui la perdent ; événement, portail ou Faille en cours annoncés avant de suspendre ;
+  partie d'une ancienne version ou fichier abîmé expliqués dès l'accueil ; souris bousculée sans effet dans les menus ; niveau, arène et difficulté
+  à l'accueil. Décisions S-30 à S-32. **Attend le PC** : compilation MSVC ; souris bousculée puis clic, manette en main.
+  Reste : la PR 492 branche la forge sur `OnRunSuspending` et `OnRunResuming` (`Core/BSProfileSubsystem.h`).
 - 2026-12-23 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **reprise du contrôle AAA de la sauvegarde et des réglages**
   (C43, C44, C45, U12, U28 à U31, E31 à E35), après la PR 516. Suspendre une partie entre deux vagues et la reprendre depuis l'accueil
   (`Match/BSMatchDirectorSuspend.cpp`) ; maîtrise gagnée sur l'écran de fin ; viseur, arrêt sur image et taille des chiffres réglables ; stick
@@ -60,8 +65,9 @@
   acteur `ABSAaaWorld`) : planches animées, déformation de l'air, laser et bile de la Mère-Crachat, crochet et cœur ouvert du
   Recycleur, zones de danger, coups et morts par matière, choc au mur, silhouette du héros derrière un obstacle, contour, auras,
   coup de lentille d'ultime, arrivées des héros. Réglages : `unreal/BestSlayer/Data/vfx_aaa.json`. Matériaux :
-  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-29 : `unreal/DECISIONS.md`, section 7.
-  Relecteurs neufs : 6, 6,5 puis 6,7/10, remarques corrigées après chaque tour ; retours du contrôle qualité (V26 à V35) repris.
+  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-42 : `unreal/DECISIONS.md`, section 7.
+  Relecteurs neufs : 6, 6,5, 6,7, 6 puis 7/10, remarques corrigées après chaque tour ; retours du contrôle qualité (V04 à V39) repris.
+  Faille de partie (E19) : vraie déchirure violette (`Vfx/BSAaaRift`) à la place des deux sphères.
   **Jamais compilé avec MSVC ni vu en jeu.** **Attend le PC** : sens des décalques de zone, mode de réfraction, place du
   coup de lentille dans la chaîne d'image, intensité des lueurs, coût avec 60 ennemis.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh aaa`, `bash unreal/tools/cloud-tests/check-engine.sh`,

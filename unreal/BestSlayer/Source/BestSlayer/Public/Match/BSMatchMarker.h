@@ -59,11 +59,14 @@ public:
 	EBSMatchMark GetKind() const { return Kind; }
 
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
 	void Build();
 	/** Trait vers le ciel d'un événement, au-dessus de FromZ (cm) : colonne douce et cœur fin, visibles par-dessus la mêlée. */
 	void PutBeam(float FromZ = 400.f);
+	/** Faille : déchirure violette dessinée par les effets, tournée vers le joueur (Vfx/BSAaaRift.h). */
+	void TearOpen(float DeltaSeconds, float Fade);
 	/** Porte : écarte les lames de lumière du rideau selon Opening. */
 	void SpreadCurtain();
 	UStaticMeshComponent* Put(int32 Form, const FVector& At, const FVector& Size, const FRotator& Turn, const FLinearColor& Color, float Glow);
@@ -102,4 +105,6 @@ private:
 	bool bBeam = true;
 	float FadeLeft = -1.f;
 	float FadeTime = 0.25f;
+	/** Faille : cap de la déchirure (degrés). */
+	float TearYaw = 0.f;
 };

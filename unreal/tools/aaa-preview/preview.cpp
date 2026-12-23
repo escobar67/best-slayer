@@ -511,9 +511,9 @@ int main(int Argc, char** Argv)
 		{"zone_disque_10m", {.3f, .72f, .88f, 1.f}, [&](FScene& S, float T) { Life(S, T, 0, FVector(1000, 0, 0), 300, 300, 0, FLinearColor(1.f, .35f, .04f), 911); }},
 		{"zone_couloir_vert", {.25f, .6f, .88f, 1.f}, [&](FScene& S, float T) { Life(S, T, 1, FVector(500, 0, 0), 700, BeamCfg.HalfWidthCm(), 0, Green, 500); }},
 		{"zone_couronne_violet", {.3f, .72f, .88f, 1.f}, [&](FScene& S, float T) { Life(S, T, 2, FVector(600, 0, 0), 600, 600, 300, Violet, 222); }, HighEye, HighAim},
-		{"zone_flaque_acide", {.2f, .8f, 1.5f, 2.2f}, [&](FScene& S, float T) {
-			S.Zones.clear(); FBSAaaZoneMark Z = Zone(0, FVector(330, 60, 0), 170, 170, 0, FLinearColor(.11f, .34f, .03f), .95f, .6f * std::clamp((T / 2.5f - .72f) / .28f, 0.f, 1.f), 74); Z.Flash = 0; Z.bPersistent = true; S.Zones.push_back(Z);
-			BSAaaRecipes::AcidPuddle(S.Sim, C, FVector(330, 60, 0), 170.f, T / 2.5f, Dt, Debt, Serial); }},
+		{"zone_flaque_acide", {.2f, .9f, 1.68f, 2.0f}, [&](FScene& S, float T) {
+			S.Zones.clear(); FBSAaaZoneMark Z = Zone(0, FVector(330, 60, 0), 170, 170, 0, FLinearColor(.11f, .34f, .03f), .95f, std::clamp((T - 1.7f) / .7f, 0.f, 1.f), 74); Z.Flash = 0; Z.bPersistent = true; S.Zones.push_back(Z);
+			if (T < 1.7f) { BSAaaRecipes::AcidPuddle(S.Sim, C, FVector(330, 60, 0), 170.f, T / 1.7f, Dt, Debt, Serial); } }},
 		{"broyeurs", {.2f, .5f, .8f, 1.1f}, [&](FScene& S, float T) {
 			TArray<FBSAaaZoneMark> B; BSAaaZone::GrinderBands(FVector(300, 0, 0), 900.f, 300.f, Red, B); S.Zones.clear(); for (const FBSAaaZoneMark& Z : B) { S.Zones.push_back(Z); }
 			for (int I = 0; I < 1; ++I) { ++Serial; const FBSAaaZoneMark& Z = B[Serial % 4]; FBSVfxEmit Em; Em.Count = 3;
@@ -541,16 +541,35 @@ int main(int Argc, char** Argv)
 			if (T <= Dt * 1.01f) { BSAaaRecipes::HopLand(S.Sim, C, Toad, 170.f); BSAaaRecipes::EggBreak(S.Sim, C, FVector(300, 170, 0)); S.Air.Play(TEXT("boss"), Toad, 374.f, C.Stone); } }},
 		{"chaine_crochet_masse", {.1f, .2f, .3f, .4f}, [&](FScene& S, float T) {
 			S.Actors = [&] { Body(Toad, BigShape, Steel); };
-			S.Extra = [&, T](FBSVfxMesh& G, FBSVfxMesh& So) { const FVector Hand(900, -90, 220), Hook = Hand + FVector(-1, .1, -.08) * (T * 2600); BSAaaRecipes::Chain(So, Hand, Hook, (float)(Hook - Hand).Size() * .05f, 34); BSAaaRecipes::ChainHeat(G, View, Hand, Hook, (float)(Hook - Hand).Size() * .05f, T, 1.f, 4.f); BSAaaRecipes::Hook(So, Hook, (Hook - Hand).GetSafeNormal(), 84);
-				const float An = 2.2f + T * 5; const FVector Fist(930, 110, 200), Mass = Fist + FVector(std::cos(An), std::sin(An), -.28) * 520; BSAaaRecipes::Chain(So, Fist, Mass, 10, 34); BSAaaRecipes::ChainHeat(G, View, Fist, Mass, 10, T, 1.f, 4.f); BSAaaRecipes::Weight(So, Mass, 74, T * 420); }; }},
+			S.Extra = [&, T](FBSVfxMesh& G, FBSVfxMesh& So) { const FVector Hand(900, -90, 220), Hook = Hand + FVector(-1, .1, -.08) * (T * 2600); BSAaaRecipes::Chain(So, Hand, Hook, (float)(Hook - Hand).Size() * .05f, 34); BSAaaRecipes::ChainHeat(G, View, Hand, Hook, (float)(Hook - Hand).Size() * .05f, T, 1.f, 4.f); BSAaaRecipes::Hook(So, Hook, (Hook - Hand).GetSafeNormal(), 84); BSAaaRecipes::HeadHeat(G, View, Hook, (Hook - Hand).GetSafeNormal(), 84, 0, 1.f, 4.f);
+				const float An = 2.2f + T * 5; const FVector Fist(930, 110, 200), Mass = Fist + FVector(std::cos(An), std::sin(An), -.28) * 520; BSAaaRecipes::Chain(So, Fist, Mass, 10, 34); BSAaaRecipes::ChainHeat(G, View, Fist, Mass, 10, T, 1.f, 4.f); BSAaaRecipes::Weight(So, Mass, 74, T * 420); BSAaaRecipes::HeadHeat(G, View, Mass, O, 74, T * 420, 1.f, 4.f); }; }},
 		{"coup_leger_metal", {.02f, .06f, .13f, .3f}, Struck("hit_light", false, false, EnemyShape, Steel, BSAaaRecipes::EMatter::Metal, BSAaaRecipes::EWeight::Light), HitEye, HitAim},
 		{"coup_lourd_chair", {.02f, .06f, .13f, .3f}, Struck("hit_heavy", false, true, EnemyShape, Flesh, BSAaaRecipes::EMatter::Flesh, BSAaaRecipes::EWeight::Heavy), HitEye, HitAim},
 		{"coup_critique", {.02f, .06f, .13f, .3f}, Struck("hit_crit", true, true, EnemyShape, Steel, BSAaaRecipes::EMatter::Metal, BSAaaRecipes::EWeight::Crit), HitEye, HitAim},
 		{"coup_finisher_pierre", {.02f, .06f, .13f, .3f}, Struck("hit_finisher", false, true, EnemyShape, FLinearColor(.12f, .12f, .11f), BSAaaRecipes::EMatter::Stone, BSAaaRecipes::EWeight::Finisher), HitEye, HitAim},
-		{"mort_ennemi", {.04f, .12f, .25f, .45f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Flesh, Foe + FVector(0, 0, 95), 1.9f, Teal, 3); S.Flip.Play(TEXT("death"), Foe + FVector(0, 0, 95), Up, Teal, 1.f, 1.05f); } }, HitEye, HitAim},
+		{"melee_dix_ennemis", {.06f, .32f, .62f, .9f}, [&](FScene& S, float T) {
+			S.Sim.SetBladeCalm(1.f); // un danger est annoncé sous la mêlée
+			// Planche combinée (V29) : dix ennemis, combo en trois coups, un critique, une mort, une annonce de Tank
+			static const FVector Spots[10] = {{190, 40, 0}, {210, -130, 0}, {240, 190, 0}, {390, -40, 0}, {420, 160, 0}, {430, -230, 0}, {620, 30, 0}, {650, -180, 0}, {680, 250, 0}, {860, 60, 0}};
+			S.Actors = [&, T] { for (int I = 0; I < 10; ++I) { if (I == 0 && T > .64f) { continue; } Body(Spots[I], EnemyShape, I % 3 == 0 ? Steel : I % 3 == 1 ? Flesh : FLinearColor(.12f, .12f, .11f)); } };
+			for (int K = 0; K < 3; ++K)
+			{
+				if (std::fabs(T - (.03f + .28f * K)) > Dt * .5f) { continue; }
+				BSAaaRecipes::SwordArc(S.Sim, C, Up * 110, Fw, K == 2 ? 340 : 300, K == 2 ? 80 : 60, K % 2 ? 1 : -1, K == 2 ? -20 : 14, K == 2, Teal);
+				for (int I = 0; I < 3; ++I)
+				{
+					const FVector At = Spots[I] + FVector(-35, 0, 110);
+					const bool bLast = K == 2;
+					S.Flip.Play(FBSAaaFlipConfig::HitEffect(false, I == 1 && K == 1, bLast, false), At, Fw, Teal, 1.f, I > 0 ? .55f : 1.f);
+					BSAaaRecipes::Struck(S.Sim, C, I == 0 ? BSAaaRecipes::EMatter::Metal : I == 1 ? BSAaaRecipes::EMatter::Flesh : BSAaaRecipes::EMatter::Stone, bLast ? BSAaaRecipes::EWeight::Finisher : I == 1 && K == 1 ? BSAaaRecipes::EWeight::Crit : BSAaaRecipes::EWeight::Light, At, Fw, Teal, K * 3 + I);
+				}
+			}
+			if (std::fabs(T - .64f) <= Dt * .5f) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Metal, Spots[0] + FVector(0, 0, 95), 1.9f, Teal, 3); S.Flip.Play(TEXT("death"), Spots[0] + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Metal, Teal), 1.f, 1.05f); }
+			S.Zones.clear(); S.Zones.push_back(Zone(0, FVector(420, 60, 0), 260, 260, 0, Red, std::min(T / .95f, 1.f), 0, 37)); }},
+		{"mort_ennemi", {.04f, .12f, .25f, .45f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Flesh, Foe + FVector(0, 0, 95), 1.9f, Teal, 3); S.Flip.Play(TEXT("death"), Foe + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Flesh, Teal), 1.f, 1.05f); } }, HitEye, HitAim},
 		{"explosion_petard", {.04f, .12f, .25f, .5f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { const FVector At(420, 0, 60); BSVfxRecipes::PetardExplosion(S.Sim, C, At, 0.f, 250.f); S.Flip.Play(TEXT("explosion"), At, Up, FlipCfg.ExplosionColor, 1.f, 250.f / FlipCfg.ExplosionRef); S.Air.Play(TEXT("petard"), At, 250.f, C.Stone); } }},
 		{"elements_feu_foudre_faille", {.03f, .08f, .16f, .3f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { S.Flip.Play(TEXT("elem_feu"), FVector(250, -230, 110), Fw, BSVfxMath::HexToLinear(Feedback.TextOr(TEXT("sparks.colors.feu"), FString()), Teal)); S.Flip.Play(TEXT("elem_foudre"), FVector(250, 0, 110), Fw, BSVfxMath::HexToLinear(Feedback.TextOr(TEXT("sparks.colors.foudre"), FString()), Teal)); S.Flip.Play(TEXT("elem_faille"), FVector(250, 230, 110), Fw, BSVfxMath::HexToLinear(Feedback.TextOr(TEXT("sparks.colors.faille"), FString()), Teal)); } }},
-		{"orbe_en_vol", {.2f, .4f, .6f, .8f}, [&](FScene& S, float T) { S.Flip.FeedOrb(4, FVector(900 - T * 900, 130 - T * 160, 115), 28.f, Green, Dt); }},
+		{"orbe_en_vol", {.2f, .4f, .6f, .8f}, [&](FScene& S, float T) { const FVector Q(1050 - T * 900, 130 - T * 160, 115); S.Flip.FeedOrb(4, Q, 28.f * FBSAaaFlip::OrbScale((float)(Q - View.At).Size()), Green, Dt); }},
 		{"choc_mur_et_sonne", {.03f, .1f, .25f, .6f}, [&](FScene& S, float T) {
 			if (T <= Dt * 1.01f) { BSAaaRecipes::WallSlam(S.Sim, C, Slam, FVector(440, 0, 110), FVector(-1, 0, 0), 0.f, 9.5f); }
 			S.Actors = [&] { Box(FVector(500, 0, 0), 55, 260, 0, 260, FLinearColor(.07f, .068f, .065f)); Body(FVector(400, 0, 0), EnemyShape, Flesh); };
@@ -561,7 +580,7 @@ int main(int Argc, char** Argv)
 				BSAaaRecipes::ShieldBlock(S.Sim, C, FVector(205, -110, 120), FVector(-1, 0, 0)); } }},
 		{"esquive_lue", {.04f, .1f, .18f, .28f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::ReadDodge(S.Sim, C, Up * 110, Fw); } }},
 		{"objet_legendaire", {.08f, .25f, .5f, .8f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::ItemPickup(S.Sim, C, O, FLinearColor(1.f, .55f, .05f), 8.f, .9f, 14, 2.4f, 350.f, 34.f); } }},
-		{"onde_atterrissage", {.05f, .12f, .2f, .32f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { S.Air.Play(TEXT("fantassin_plunge"), O, 300.f, C.Stone); } }},
+		{"onde_atterrissage", {.05f, .12f, .2f, .32f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { S.Air.Play(TEXT("fantassin_plunge"), O, 300.f, C.Stone); BSVfxRecipes::FantassinPlungeLand(S.Sim, C, O, FVector(60, 0, 0), 300.f); } }},
 		{"epee_combo", {.03f, .05f, .08f, .16f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::SwordArc(S.Sim, C, Up * 110, Fw, 300, 60, -1, 14, false, Teal); } }},
 		{"epee_finisher", {.03f, .06f, .1f, .2f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::SwordArc(S.Sim, C, Up * 110, Fw, 340, 80, 1, -20, true, Teal); } }},
 		{"epee_moulinet", {.03f, .06f, .1f, .2f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::SwordArc(S.Sim, C, Up * 110, Fw, 300, 180, 1, 8, false, Teal); } }},

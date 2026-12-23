@@ -12,6 +12,8 @@
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnProfileMessage, const FString& /*Message*/);
 DECLARE_MULTICAST_DELEGATE(FBSOnProfileSaved);
 DECLARE_MULTICAST_DELEGATE(FBSOnProfileClosing);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FBSOnRunSuspending, UWorld* /*Monde*/, FBSRunSave& /*À compléter*/);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FBSOnRunResuming, UWorld* /*Monde*/, const FBSRunSave& /*Partie rendue*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnMatchRecorded, const FBSMetaReport& /*Bilan*/);
 
 /**
@@ -71,6 +73,10 @@ public:
 	FBSOnMatchRecorded OnMatchRecorded;
 	/** Juste avant la fermeture : une partie encore ouverte se compte ici. */
 	FBSOnProfileClosing OnClosing;
+	/** Partie sur le point d'être écrite : un système que le directeur ne connaît pas (forge) y ajoute sa part. */
+	FBSOnRunSuspending OnRunSuspending;
+	/** Objets et cartes rendus, vie pas encore : le même système reprend sa part et pose ses stats. */
+	FBSOnRunResuming OnRunResuming;
 
 private:
 	TUniquePtr<FBSEngineDisk> Disk;

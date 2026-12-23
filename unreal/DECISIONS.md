@@ -169,6 +169,9 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **S-27. Trois réglages de Godot abandonnés sous Unreal**, gardés dans le fichier mais sans ligne. *Échelle d'interface* : « Taille du HUD » suffit, les menus suivent la hauteur de l'écran. *Plafond de dégâts* : essai de comparaison, éteint par défaut. *Langue* : tous les textes d'Unreal sont en français ; la ligne reviendra avec la traduction.
 - **S-28. Les parties jouées sous Unreal avant la sauvegarde ne sont pas reprises.** L'ancien compteur ne gardait ni mode, ni héros, ni date : l'importer aurait faussé records et maîtrise. Le profil Godot, lui, est repris en entier.
 - **S-29. L'écran de fin montre la maîtrise gagnée** (points, objectifs, rang, déblocages) après une partie complète. La partie courte et l'Entraînement ne comptent pas.
+- **S-30. Une partie suspendue d'une ancienne version ne compte pas comme un abandon.** L'accueil la montre grisée et dit pourquoi ; la partie suivante l'efface sans confirmation. Godot la comptait comme une défaite. Un fichier abîmé reste un abandon, annoncé lui aussi avant tout appui.
+- **S-31. Suspendre avec un événement ou un portail ouvert demande confirmation** et nomme ce qui aura disparu (S-22). Godot ne disait rien.
+- **S-32. La forge entre dans la partie suspendue par `UBSProfileSubsystem::OnRunSuspending` et `OnRunResuming`** : le directeur ne dépend pas du dossier Hub/. À brancher par la PR 492.
 
 ### Décor de la Fonderie (visuel, aucune règle de jeu changée)
 
@@ -184,7 +187,7 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **F-14. Pierre des murs assombrie d'un quart et patinée** (coulures, mousse) : sous la lune, les arcs clairs attiraient l'œil avant les ennemis.
 - **F-15. Trois feux de forge sur huit couvent sous leurs braises** (sud, est, ouest) : les vasques du jeu restent à leur place, sans flamme ni lumière. Un brasero devant chaque machine faisait vitrine. Haut-fourneau et porte gardent les leurs.
 - **F-16. Gueule du haut-fourneau agrandie d'un tiers et évents de braise sur la cuve** : pièce maîtresse visible depuis le centre. Collisions et données du jeu inchangées.
-- **F-17. Un repère par côté, collé au mur** : cheminée du four au nord, deux cheminées à l'est, grosse tour au sud, nef effondrée à l'ouest. Les quatre côtés se ressemblaient.
+- **F-17. Un repère par côté, collé au mur** : cheminée du four au nord, deux cheminées à l'est, tours aux fenêtres éclairées au sud, nef effondrée à l'ouest. Les quatre côtés se ressemblaient.
 - **F-12. Brume de profondeur peinte dans les matières du château** (au-delà de 31 m) : remparts, château et ciel font trois plans, sans épaissir le brouillard de la cour.
 - **F-05. Ciel peint (lune voilée, nuages, lueur basse, château) sur un dôme**, sans atmosphère ni nuages volumétriques du moteur : rendu fixe, moins cher et réglable.
 - **F-06. Les noirs se débouchent par le ciel et un appoint froid**, pas par une exposition plus forte : l'orange reste réservé au feu.
@@ -263,7 +266,7 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-12. Sons de boss : jamais doublés.** L'animateur joue déjà ceux des attaques ; ce lot n'ajoute que le crochet, la vapeur, la scie, la ferraille et la bouche du laser.
 - **FX-13. Brume de chaleur autour du laser : pas dessinée.** Elle troublait la limite de la zone qui touche.
 - **FX-14. Foule : deux effets d'objet complets à la fois, six visibles.** Au-delà, l'effet est réduit puis retiré. Les états vitaux passent toujours.
-- **FX-15. Tour complet de lame : un arc ouvert de 140°, jamais un anneau fermé.** Le mouvement se lit et le sol reste libre.
+- **FX-15. Tour complet de lame : un arc de 190° en tout, presque la moitié du tour reste ouverte, jamais un anneau fermé.** Le mouvement se lit et le sol reste libre.
 - **FX-16. Dégâts qui durent : un éclat au plus toutes les 0,22 s par ennemi.** Sinon la gerbe devient continue.
 - **FX-17. L'éclat d'une zone tombe au début du coup.** Pour le laser, le couloir reste ensuite allumé tant qu'il touche.
 - **FX-18. Coulées du fourneau : une nappe de lave continue**, croûte sombre et veines vives, au lieu de rochers alignés.
@@ -278,3 +281,16 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-27. Chaîne du Contremaître : acier à arête rouge chaude, crochet et poids agrandis.** Elle blesse au contact, donc rouge.
 - **FX-28. Un coup paré ne montre plus de blessure**, et les anciennes étincelles s'éteignent quand la nouvelle matière d'impact est là. Une seule réponse à l'image par coup.
 - **FX-29. Coups des héros : chacun sa couleur d'éclat, comme Godot. L'esquive lue garde l'or**, seule exception à « or = récompense », parce que Godot la traite comme une récompense.
+- **FX-30. Coup paré : tous les bloqueurs de l'image sont retenus.** Deux Tanks qui bloquent le même balayage ne montrent ni l'un ni l'autre une blessure.
+- **FX-31. Flaque de la Mère-Crachat : la matière reste entière jusqu'au dernier dégât**, puis sèche en 0,7 s sans plus rien blesser.
+- **FX-32. Zones de danger : le bord est fait de plaques de pierre cassées qui débordent de 2 à 26 cm vers l'extérieur.** Jamais vers l'intérieur : tout ce qui paraît propre l'est.
+- **FX-33. Coups venus d'un objet : acier neutre**, sans l'entaille du héros. Les objets de foudre restent bleus.
+- **FX-34. Mort : la matière du corps donne la couleur** (12 % seulement du héros). La chair, le fer et la pierre ne meurent pas pareil.
+- **FX-35. Crochet et masse du Contremaître rouges de chaleur**, comme sa chaîne : ils blessent.
+- **FX-36. Près d'un danger ennemi, la lame du héros baisse d'éclat.** Le rouge et le vert gardent la priorité à l'œil.
+- **FX-37. Orbe du Tireur grossie de loin (jusqu'à 1,5 fois), à l'image seulement, et toujours plus grande à l'écran en approchant.** Le rayon qui touche ne change pas.
+- **FX-38. Écrasement du corps au saut, au piqué et à l'ultime ; les remparts de Brèche gardent la taille au repos.**
+- **FX-39. Faille de partie : la déchirure des boss à taille de héros (environ 4 m), tournée lentement vers le joueur.** Violette, sans rien à plat au sol. Les deux corps simples ne servent que si le dessin des effets est absent.
+- **FX-40. Onde de choc des boss : le rang de pierres du front est complet, aucun trou de plus de 80 cm.** Tout l'anneau blesse, l'image ne promet pas de passage. Test `BestSlayer.Vfx.Wave.NoFalseGap`.
+- **FX-41. Un balayage dans une foule : un éclat plein, les suivants réduits de moitié.** On garde les ennemis et le sol lisibles.
+- **FX-42. Limite des zones de danger : une braise cassée qui ne s'éteint jamais**, et les creux se referment à l'approche du coup.
