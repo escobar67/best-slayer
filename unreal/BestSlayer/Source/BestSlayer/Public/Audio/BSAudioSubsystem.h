@@ -18,6 +18,8 @@ class ABSEnemyBase;
 class UAudioComponent;
 class USoundAttenuation;
 class USoundBase;
+class USoundEffectSubmixPreset;
+class UReverbEffect;
 
 /**
  * Sons et musique de Best Slayer sous Unreal (GDD Sons & musique, ADR-0013) : portage de l'autoload « Audio »
@@ -56,6 +58,18 @@ public:
 	 */
 	static void Cue(const UObject* WorldContext, const FString& CueName, const FVector& At, const FString& Who = FString(),
 		bool bBoss = false, bool bHasPosition = true);
+
+	/**
+	 * Signal sonore de l'animateur d'un boss (`boss_model.gd > _play`, `_steps`) : SoundEvent (bos_<id>_<clip> ou
+	 * bos_<id>_step) à At, et la réplique boss_<clip> si bVoice. Rien pour un boss qui joue ses propres sons ou un clip
+	 * joué ailleurs (audio_cues.json). Exemple : `UBSAudioSubsystem::BossAnimCue(this, TEXT("contremaitre"), Cue.Clip,
+	 * Cue.SoundEvent, Cue.bVoice, Boss->GetActorLocation())`.
+	 */
+	static void BossAnimCue(const UObject* WorldContext, const FString& BossId, const FString& Clip, const FString& SoundEvent,
+		bool bVoice, const FVector& At);
+
+	/** Son d'un boss (fracas d'un choc au sol…) à At, sauf pour un boss qui joue ses propres sons (`boss_own_sounds`). */
+	static void BossSound(const UObject* WorldContext, const FString& BossId, const FString& EventId, const FVector& At);
 
 	/** Joue l'événement d'audio.json EventId (Blueprint : « Play Sound Event »). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son", meta = (DisplayName = "Play Sound Event"))
@@ -127,6 +141,13 @@ private:
 	void ApplyMusicCommands();
 	void PollBosses();
 
+	// Présence continue des boss (`boss_soundscape.gd`), sortie du mixage, réverbération de la carte
+	void StartPresence(ABSBossBase* Boss);
+	void TickPresence(float Dt);
+	void ApplyMasterDynamics();
+	void ApplyArenaReverb();
+	void ReportMissingSounds();
+
 	FBSAudioConfig Config;
 	FBSCueTable Cues;
 	FBSStringTable HeroSfx;
@@ -189,4 +210,30 @@ private:
 	FString MapId = TEXT("fonderie");
 	FDelegateHandle SpawnHandle;
 	double Clock = 0.0;
+
+	struct FPresence
+	{
+		TWeakObjectPtr<ABSBossBase> Boss;
+		int32 ConfigIndex = INDEX_NONE;
+		TArray<TWeakObjectPtr<UAudioComponent>> Comps;
+		TArray<int32> LoopIndex;
+		TArray<float> CurrentDb;
+		FVector LastPos = FVector::ZeroVector;
+		float MoveRefMS = 4.f;
+		float VocalLeftS = 0.f;
+		int32 VocalN = 0;
+		float Fade = 1.f;
+		bool bFading = false;
+	};
+	TArray<FPresence> Presences;
+
+	/** Compresseur puis limiteur sur la sortie (`default_bus_layout.tres`, bus Master). */
+	UPROPERTY() TObjectPtr<USoundEffectSubmixPreset> MasterCompressor;
+	UPROPERTY() TObjectPtr<USoundEffectSubmixPreset> MasterLimiter;
+	/** Réverbération de la carte (`arena_maps.json > reverb`) ; carte jouée. */
+	UPROPERTY() TObjectPtr<UReverbEffect> ArenaReverb;
+	FString ReverbMapId;
+	/** Boss final tombé (son thème s'éteint en fondu jusqu'à l'écran de fin, `music_service.gd > _follow_match`). */
+	FString FallenFinalBossId;
+	bool bMissingReported = false;
 };
