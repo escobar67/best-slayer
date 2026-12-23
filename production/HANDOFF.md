@@ -11,8 +11,8 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
-- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 9** : PR 525 tenue (reprise de partie 6,5, sauvegarde 7,
-  réglages 6,5 ; suite E38, E40, E41, U32, U33, C47) ; PR 526 : Faille de partie 6,5, bloquée par V40 (onde de choc des boss trouée).
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 9** : PR 525 tenue avec sa suite 527 (reprise de partie,
+  sauvegarde, réglages 7 ; reste E38, forge) ; PR 526 à 366f2ed3 : Faille de partie 7, boss 6,5, V40 tenu, fusion conseillée.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 8** : cônes des Tanks et Tempête tenus (7) ; sons de la PR 518 :
   boss 7, ennemis 6,5, interface 7 ; tutoriel 6,5, entraînement 7, morts de boss 7 ; effets repris (PR 523) de 6 à 6,5, le Fantassin a ses
   nouveaux impacts en partie. Rien écouté ni vu en jeu.
