@@ -125,10 +125,18 @@ namespace BSVfxTestKit
 		case 66: ItemShard(S, C, FVector(0, 0, 90), FVector(500, 0, 90), FLinearColor(1.f, 0.5f, 0.2f)); return true;
 		case 67: ItemHeldShield(S, C, Zero, 0.3f, FLinearColor(0.7f, 0.8f, 1.f)); ItemHeldCharges(S, C, Zero, 0.3f, 3, FLinearColor(0.2f, 1.f, 0.8f)); return true;
 		case 68: ItemHeldRiposte(S, C, Zero, 0.3f, FLinearColor(1.f, 0.8f, 0.2f)); return true;
+		case 69: FantassinThrust(S, C, Zero, Fwd, 500.f, 1.f); return true;
+		case 70: FantassinCharge(S, C, Zero, Fwd, 0.5f, false); FantassinCharge(S, C, Zero, Fwd, 1.f, true); return true;
+		case 71: FantassinRising(S, C, Zero, Fwd, 300.f, true); return true;
+		case 72: FantassinBladeThrow(S, C, P, Fwd, false); FantassinBladeThrow(S, C, P, Fwd, true); FantassinBladeTurn(S, C, P, Fwd); return true;
+		case 73: FantassinBladeCatch(S, C, P, true); FantassinBladeEmbers(S, C, P); FantassinBladeCross(S, C, P, FantassinBladeAxis(C, Fwd), FantassinBladeSpin(3, 0.4f), 1.f, 1.f); return true;
+		case 74: FantassinEmpriseRip(S, C, FVector(500, 0, 0), P, 3); FantassinEmpriseSeep(S, C, Zero, 40.f, 180.f, 2); return true;
+		case 75: FantassinEmpriseBurst(S, C, Zero, 300.f); return true;
+		case 76: FantassinStormGather(S, C, Zero, 8, 0.7f); FantassinStormRelease(S, C, Zero, 8); FantassinMarks(S, C, FVector(400, 0, 190), FVector(-600, 0, 300), 2, 3, 3, 0.5f); return true;
 		default: return false;
 		}
 	}
-	const int32 RecipeCount = 69;
+	const int32 RecipeCount = 77;
 }
 
 BS_TEST(FBSVfxConfigTest, "BestSlayer.Vfx.Config.RealData")

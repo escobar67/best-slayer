@@ -375,6 +375,13 @@ FName ABSBossBase::StaggerTagOf(EBSHitTag Tag)
 	case EBSHitTag::DashAttack: return TEXT("estoc_charge"); // hero_moves.gd
 	case EBSHitTag::PlungeStab: return TEXT("plunge");
 	case EBSHitTag::PlungeWave: return TEXT("plunge"); // hero_plunge.gd : même étiquette
+	// Compétence, Emprise et ultime du Fantassin : étiquettes Godot telles quelles (damage_packet.gd > tag)
+	case EBSHitTag::ChargeThrust:
+	case EBSHitTag::RisingSlash:
+	case EBSHitTag::Devour:
+	case EBSHitTag::Blade:
+	case EBSHitTag::BladeUlt:
+	case EBSHitTag::RustBurst: return BSHeroTags::Name(Tag);
 	default: return TEXT("combo");
 	}
 }

@@ -187,6 +187,8 @@ void UBSAudioSubsystem::BindActor(AActor* Actor)
 			}
 		}
 		Combat->OnCombatEventBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleCombatEvent);
+		Combat->OnFantassinEvent.RemoveAll(this);
+		Combat->OnFantassinEvent.AddUObject(this, &UBSAudioSubsystem::HandleFantassinEvent);
 		Combat->OnHitLandedBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleHitLanded);
 		Combat->OnHeroHurtBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleHeroHurt);
 		Combat->OnHeroDiedBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleHeroDied);
@@ -219,7 +221,7 @@ void UBSAudioSubsystem::HandleCombatEvent(const FBSCombatEventInfo& Info)
 	{
 	case EBSCombatEventKind::SwingActive:
 		// Souffle de la lame au premier tick actif, quand l'entaille se trace (`hero_hit_present.gd > show_sword_arc`)
-		if (Info.ActiveIndex == 0)
+		if (Info.IsFirstActive() && (Info.bMoulinet || !Info.bDisc))
 		{
 			const EBSHeroSwingKind Kind = FBSAudioRules::SwingKind(false, Info.bMoulinet, Info.bFinisher, false);
 			PlayCueInternal(FString(TEXT("hero.")) + FBSAudioRules::SwingKey(Kind), true, At, HeroId, false);
@@ -227,6 +229,12 @@ void UBSAudioSubsystem::HandleCombatEvent(const FBSCombatEventInfo& Info)
 		break;
 	case EBSCombatEventKind::LungeStart:
 		PlayCueInternal(TEXT("hero.thrust"), true, At, HeroId, false);
+		break;
+	case EBSCombatEventKind::ChargeFull:
+		PlayCueInternal(TEXT("hero.charge_full"), true, At, HeroId, false);
+		break;
+	case EBSCombatEventKind::RisingSlash:
+		PlayCueInternal(TEXT("hero.swing"), true, At, HeroId, false);
 		break;
 	case EBSCombatEventKind::DashStart:
 		PlayCueInternal(TEXT("hero.dash"), true, At, HeroId, false);
@@ -237,6 +245,23 @@ void UBSAudioSubsystem::HandleCombatEvent(const FBSCombatEventInfo& Info)
 	default:
 		break;
 	}
+}
+
+void UBSAudioSubsystem::HandleFantassinEvent(const FBSFantassinEventData& Event)
+{
+	const TCHAR* Cue = nullptr;
+	switch (Event.Type)
+	{
+	case EBSFantassinEvent::BladeThrow:
+	case EBSFantassinEvent::SpinThrow: Cue = TEXT("hero.blade_throw"); break;
+	case EBSFantassinEvent::BladeCatch: Cue = TEXT("hero.blade_catch"); break;
+	case EBSFantassinEvent::EmpriseRip: Cue = TEXT("hero.emprise_rip"); break;
+	case EBSFantassinEvent::EmpriseBurst: Cue = TEXT("hero.emprise_burst"); break;
+	case EBSFantassinEvent::UltWindup: Cue = TEXT("hero.ult_windup"); break;
+	case EBSFantassinEvent::UltRelease: Cue = TEXT("hero.ult_release"); break;
+	default: return;
+	}
+	PlayCueInternal(Cue, true, Event.At * 100.0, HeroId, false); // positions du kit en mètres
 }
 
 void UBSAudioSubsystem::HandleHitLanded(const FBSHitLandedInfo& Hit)

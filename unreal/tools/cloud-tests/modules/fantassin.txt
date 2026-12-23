@@ -1,0 +1,12 @@
+# Module fantassin (BestSlayer.Fantassin.*) : lame boomerang, Emprise et Tempête dévorante en logique pure
+# (Combat/BSFantassinKit), sur les vraies données (heroes/fantassin.json, feedback.json, loot_items.json).
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSAttackRunner.cpp
+Private/Combat/BSDashModel.cpp
+Private/Combat/BSFeedbackModels.cpp
+Private/Combat/BSHitGeometry.cpp
+Private/Combat/BSHeroCombat.cpp
+Private/Combat/BSFantassinKit.cpp
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSUltimateGauge.cpp
+Private/Tests/BSFantassinKitTest.cpp

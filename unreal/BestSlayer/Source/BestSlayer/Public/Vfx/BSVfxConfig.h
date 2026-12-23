@@ -79,6 +79,8 @@ struct BESTSLAYER_API FBSVfxConfig
 	FBSVfxNearShake PetardShake, TankShake;
 	FBSVfxOrbLook Orb;
 	FBSVfxZoneKind Fire, Lightning, Acid;
+	/** feedback.json > hero_readability > marks_max_height_px : hauteur des losanges d'Emprise pour 1080 px (0 = sans plafond). */
+	float MarksMaxPx = 0.f;
 	FBSVfxRamp FantassinRamp, SevereRamp, BrecheRamp, DemainRamp;
 	FLinearColor Soot, Gem, Stone, Metal;
 	FBSVfxBudget Budget;

@@ -194,6 +194,9 @@ struct BESTSLAYER_API FBSDemain9EventData
 	/** Numéro de l'écho : relie EchoScheduled à son EchoFired (0 = sans objet). */
 	int32 EchoId = 0;
 	FString Tag;
+
+	/** Premier tick actif du coup : ActiveIndex compte à partir de 1. À tester pour ce qui part une fois par coup (traînée, son). */
+	bool IsFirstActive() const { return ActiveIndex == 1; }
 };
 
 /** Un coup qui a porté (chiffres de dégâts, étincelles, son d'impact). */
