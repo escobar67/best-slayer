@@ -23,7 +23,6 @@
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Common/BSRosterKitComponent.h"
-#include "Hero/Control/BSHeroLensComponent.h"
 #include "Hero/Control/BSHeroViewComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Match/BSMatchDirector.h"
@@ -841,11 +840,6 @@ void UBSBossStage::TickCamera(float Dt)
 	{
 		Cam->SetRelativeLocationAndRotation(LensLeft, LensLeftRot);
 		Cam->SetFieldOfView(LensLeftFov);
-		if (UBSHeroLensComponent* Guard = bShaking ? Pawn->FindComponentByClass<UBSHeroLensComponent>() : nullptr)
-		{
-			Guard->GuardLens();
-			LensLeft = Cam->GetRelativeLocation(); // sinon l'image suivante prendrait la part gardée pour un geste du héros
-		}
 	}
 	bLensTouched = bShaking || ZoomDeg > 0.01f;
 }

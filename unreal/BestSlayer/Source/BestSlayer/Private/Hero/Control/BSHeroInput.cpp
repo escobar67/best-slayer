@@ -49,6 +49,7 @@ FBSHeroInputFrame FBSHeroInputFrame::Repeat(const FBSHeroInputFrame& Last)
 
 void FBSHeroInputBuffer::Press(uint32 Button)
 {
+	bFed = true;
 	if (Blocked > 0)
 	{
 		return;
@@ -62,6 +63,7 @@ void FBSHeroInputBuffer::Press(uint32 Button)
 
 void FBSHeroInputBuffer::SetAttackHeld(bool bDown)
 {
+	bFed = true;
 	bAttackDown = bDown && Blocked == 0;
 }
 

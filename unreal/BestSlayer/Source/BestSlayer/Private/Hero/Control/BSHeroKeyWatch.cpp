@@ -17,6 +17,11 @@ void FBSHeroKeyWatch::Stop(TSharedPtr<FBSHeroKeyWatch>& Watch)
 	Watch.Reset();
 }
 
+void FBSHeroKeyWatch::Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor)
+{
+	if (!SlateApp.IsActive()) { Gate.Clear(); }
+}
+
 uint32 FBSHeroKeyWatch::ButtonOf(const FKey& Key)
 {
 	if (Key == EKeys::LeftMouseButton || Key == EKeys::Gamepad_RightTrigger) { return BSHeroButton::Attack; }
@@ -25,11 +30,6 @@ uint32 FBSHeroKeyWatch::ButtonOf(const FKey& Key)
 	if (Key == EKeys::RightMouseButton || Key == EKeys::Gamepad_LeftTrigger) { return BSHeroButton::Skill; }
 	if (Key == EKeys::E || Key == EKeys::Gamepad_FaceButton_Top) { return BSHeroButton::Ultimate; }
 	return 0;
-}
-
-void FBSHeroKeyWatch::Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor)
-{
-	if (!SlateApp.IsActive()) { Gate.Clear(); }
 }
 
 bool FBSHeroKeyWatch::HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent)

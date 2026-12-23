@@ -11,11 +11,6 @@ int32 FBSHeroKeyGate::Find(const FString& Key) const
 
 void FBSHeroKeyGate::Down(const FString& Key, uint32 Button, bool bRepeat)
 {
-	if (!bRepeat)
-	{
-		// Un vrai appui vaut pour le bouton entier, même si une autre de ses touches est restée retenue
-		for (FHeroKeyState& State : Pressed) { if ((State.Button & Button) != 0) { State.bLocked = false; } }
-	}
 	const int32 At = Find(Key);
 	if (At >= 0)
 	{
@@ -41,9 +36,12 @@ void FBSHeroKeyGate::Resume()
 
 bool FBSHeroKeyGate::Allows(uint32 Button) const
 {
+	bool bHeldBack = false;
 	for (const FHeroKeyState& State : Pressed)
 	{
-		if (State.bLocked && (State.Button & Button) != 0) { return false; }
+		if ((State.Button & Button) == 0) { continue; }
+		if (!State.bLocked) { return true; }
+		bHeldBack = true;
 	}
-	return true;
+	return !bHeldBack;
 }

@@ -19,6 +19,7 @@
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Control/BSHeroCameraRules.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
+#include "Hero/Control/BSHeroLensGuard.h"
 #include "Hero/Control/BSHeroViewComponent.h"
 #include "Presentation/BSPresentationData.h"
 
@@ -104,6 +105,7 @@ void UBSHeroLensComponent::BeginPlay()
 void UBSHeroLensComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (UBSHeroEntranceComponent* Show = Entrance.Get()) { Show->OnPhase.Remove(PhaseHandle); }
+	RemoveGuard();
 	GiveBack();
 	if (ACameraActor* Shot = ShotCamera.Get()) { Shot->Destroy(); }
 	Super::EndPlay(EndPlayReason);
@@ -167,7 +169,15 @@ FBSHeroShotView UBSHeroLensComponent::GameView(const APlayerController& Player) 
 	const UCameraComponent* Cam = Eye.Get();
 	const FQuat Turn = Cam->GetComponentQuat();
 	FBSHeroShotView Out;
-	Out.PosM = Cam->GetComponentLocation() * (1.0 / HeroLensCm);
+	FVector At = Cam->GetComponentLocation();
+	if (Arm.IsValid())
+	{
+		// Même garde que l'image de jeu, sans toucher à son état : le plan se raccorde à ce qui sera montré
+		const FVector Rest = Arm->GetSocketLocation(USpringArmComponent::SocketName);
+		const FVector Way = At - Rest;
+		if (Way.Size() >= 0.01) { At = Rest + Way * static_cast<double>(FMath::Min(ClearPart(Rest, Way), LensPart)); }
+	}
+	Out.PosM = At * (1.0 / HeroLensCm);
 	Out.Rot = FBSPoseQuat(Turn.X, Turn.Y, Turn.Z, Turn.W);
 	Out.FovDeg = VerticalFov(Cam->FieldOfView, ScreenAspect(&Player));
 	return Out;
@@ -245,26 +255,46 @@ void UBSHeroLensComponent::ShowGrade()
 	}
 }
 
-void UBSHeroLensComponent::KeepLensClear(float Dt)
+float UBSHeroLensComponent::ClearPart(const FVector& Rest, const FVector& Way) const
 {
-	UCameraComponent* Cam = Eye.Get();
-	const FVector Shake = Cam ? Cam->GetRelativeLocation() : FVector::ZeroVector;
-	const double Length = Shake.Size();
-	if (Length < 0.01)
-	{
-		LensPart = 1.f;
-		return;
-	}
-	const FVector Rest = Arm->GetSocketLocation(USpringArmComponent::SocketName);
-	const FVector Way = Arm->GetSocketRotation(USpringArmComponent::SocketName).RotateVector(Shake);
 	FHitResult Hit;
 	const FCollisionQueryParams Query(FName(TEXT("BSHeroLens")), false, GetOwner());
 	const bool bHit = GetWorld()->SweepSingleByObjectType(Hit, Rest, Rest + Way, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
 		FCollisionShape::MakeSphere(ProbeRadiusM * 100.f * HeroLensClearPart), Query);
-	const float Allowed = !bHit ? 1.f : (Hit.bStartPenetrating ? 0.f : Hit.Time);
+	return !bHit ? 1.f : (Hit.bStartPenetrating ? 0.f : Hit.Time);
+}
+
+FVector UBSHeroLensComponent::KeepClear(const FVector& Wanted, float Dt)
+{
+	if (!Arm.IsValid())
+	{
+		return Wanted;
+	}
+	const FVector Rest = Arm->GetSocketLocation(USpringArmComponent::SocketName);
+	const FVector Way = Wanted - Rest;
+	const float Allowed = Way.Size() < 0.01 ? 1.f : ClearPart(Rest, Way);
 	LensPart = Allowed < LensPart ? Allowed : FMath::FInterpTo(LensPart, Allowed, Dt, HeroLensOpenK);
-	// Le volant repose la secousse entière à chaque image : seule la part permise reste
-	Cam->SetRelativeLocation(Shake * static_cast<double>(LensPart));
+	return Rest + Way * static_cast<double>(LensPart);
+}
+
+void UBSHeroLensComponent::SeatGuard(APlayerController& Player)
+{
+	APlayerCameraManager* Manager = Player.PlayerCameraManager;
+	if (!Manager || (Guard && Guarded.Get() == Manager))
+	{
+		return;
+	}
+	RemoveGuard();
+	Guard = Cast<UBSHeroLensGuard>(Manager->AddNewCameraModifier(UBSHeroLensGuard::StaticClass()));
+	Guarded = Manager;
+	if (Guard) { Guard->Lens = this; }
+}
+
+void UBSHeroLensComponent::RemoveGuard()
+{
+	if (APlayerCameraManager* Manager = Guarded.Get(); Manager && Guard) { Manager->RemoveCameraModifier(Guard); }
+	Guard = nullptr;
+	Guarded = nullptr;
 }
 
 void UBSHeroLensComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -273,11 +303,12 @@ void UBSHeroLensComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 	APlayerController* Player = LocalPlayer();
 	if (!bLoaded || !Player || !Eye.IsValid() || !Cast<ACharacter>(GetOwner()))
 	{
+		RemoveGuard();
 		Asked = EBSHeroPhase::None; // héros d'un allié : ses séquences ne prennent pas cette image
 		if (bOwnsView || Sequence.IsGrading()) { CancelShot(); } // contrôleur parti en plein plan : rien ne reste affiché
 		return;
 	}
-	if (Arm.IsValid()) { KeepLensClear(DeltaTime); }
+	SeatGuard(*Player);
 	TickShot(DeltaTime, *Player);
 	if (MayTakeView(*Player))
 	{

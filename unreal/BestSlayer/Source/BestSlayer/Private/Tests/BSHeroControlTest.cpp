@@ -124,6 +124,19 @@ BS_TEST(FBSHeroControlKeyGateTest, "BestSlayer.HeroControl.ToucheGardeeDansUnMen
 	Gate.Resume();
 	Gate.Down(Trigger, BSHeroButton::Attack, false);
 	BS_TRUE("relâchement perdu : le nouvel appui compte quand même", Gate.Allows(BSHeroButton::Attack));
+	FBSHeroKeyGate Lost; // clic tenu, relâché hors du jeu, puis reprise à la manette (C29)
+	Lost.Down(Mouse, BSHeroButton::Attack, false);
+	Lost.Resume();
+	BS_FALSE("clic perdu : retenu", Lost.Allows(BSHeroButton::Attack));
+	Lost.Down(Trigger, BSHeroButton::Attack, false);
+	BS_TRUE("la gâchette frappe au premier appui", Lost.Allows(BSHeroButton::Attack));
+	Lost.Up(Trigger);
+	Lost.Clear();
+	BS_TRUE("fenêtre quittée : plus rien n'est retenu", Lost.Allows(BSHeroButton::Attack));
+	FBSHeroInputBuffer Silent;
+	BS_FALSE("tampon que personne ne remplit : muet", Silent.IsFed());
+	Silent.SetMove(FVector2D::ZeroVector);
+	BS_TRUE("tampon rempli, même au repos : il parle", Silent.IsFed());
 	Gate.Up(Mouse); // jamais pressée : sans effet
 	Gate.Up(Bottom);
 	BS_TRUE("saut rendu au relâchement", Gate.Allows(BSHeroButton::Jump));

@@ -18,6 +18,8 @@
   modèle du Fantassin n'a pas d'os de cape). Décisions H-01 à H-10 : `unreal/DECISIONS.md`, section 5.
   **Pas encore branché** : un appel `BSHeroControl::Seat(*Hero)` pose tout ; le reste du branchement est dans la PR.
   **Attend le PC** : compilation MSVC, plans de caméra dans les vraies arènes, poses sur les vrais squelettes, manette.
+  Contrôle AAA : 6/10 à `bfc5dc1a` ; corrigés ensuite : garde des murs après la secousse des boss (C14), tampon muet s'il n'est
+  pas rempli (C26), touches oubliées à la perte de focus (C29). Suite du branchement : liste en 10 étapes de la PR 506.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh heros_controle` et `bash unreal/tools/cloud-tests/check-engine.sh`.
 - 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **HUD de partie, cartes et fiche du héros portés**
   (`UI/Hud/`) : niveau, XP, ressources, objets, coéquipiers, barres d'ennemis, cartes avec relance (R / Y) et gain réel avant → après,

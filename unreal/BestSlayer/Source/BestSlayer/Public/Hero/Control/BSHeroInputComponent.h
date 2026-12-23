@@ -13,7 +13,7 @@ enum class EBSHeroInputSource : uint8
 {
 	/** Le contrôleur parle lui-même au volant : ce composant ne touche à rien. */
 	None,
-	/** Joueur de cette machine, par le tampon (GetBuffer). */
+	/** Joueur de cette machine : TOUTES ses commandes passent par GetBuffer(), le contrôleur ne parle plus au volant. */
 	Local,
 	/** Motif déterministe (coop locale, essais), ou PilotFrame s'il est posé. */
 	Bot,

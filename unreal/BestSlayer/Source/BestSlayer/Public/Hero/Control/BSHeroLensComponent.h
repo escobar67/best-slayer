@@ -6,8 +6,10 @@
 #include "BSHeroLensComponent.generated.h"
 
 class ACameraActor;
+class APlayerCameraManager;
 class APlayerController;
 class UBSHeroEntranceComponent;
+class UBSHeroLensGuard;
 class UCameraComponent;
 class UPostProcessComponent;
 class USpringArmComponent;
@@ -34,10 +36,11 @@ public:
 
 	/** Vrai quand un plan tient l'image : le volant n'a pas à jouer son propre plan de mort. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Plans") bool IsShotActive() const { return Sequence.IsActive(); }
-	/** Après une secousse ajoutée par un autre (mise en scène d'un boss) : elle non plus ne pousse pas l'objectif dans un mur. */
-	void GuardLens() { if (Arm.IsValid()) { KeepLensClear(0.f); } }
 	/** Rend l'image tout de suite (fin de partie, retour à l'accueil). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Plans") void CancelShot();
+
+	/** Position demandée (cm, secousses comprises) ramenée hors du décor ; appelée par UBSHeroLensGuard, une fois par image. */
+	FVector KeepClear(const FVector& Wanted, float Dt);
 
 	/** Largeur sur hauteur de l'écran du joueur ; 16/9 sans écran. */
 	static float ScreenAspect(const APlayerController* Player);
@@ -61,7 +64,10 @@ private:
 	/** La vue est la nôtre ou celle du héros : ni entrée de boss, ni écran de fin. */
 	bool MayTakeView(const APlayerController& Player) const;
 	void GiveBack();
-	void KeepLensClear(float Dt);
+	/** Part de Way (cm) que l'objectif peut parcourir depuis Rest sans entrer dans le décor. */
+	float ClearPart(const FVector& Rest, const FVector& Way) const;
+	void SeatGuard(APlayerController& Player);
+	void RemoveGuard();
 	void ShowGrade();
 	/** Nombre d'alliés dans la partie, et le plus proche encore debout. */
 	int32 FindAlly(FVector& OutAtM, bool& bOutFound) const;
@@ -88,6 +94,9 @@ private:
 	bool bOwnsView = false;
 	TWeakObjectPtr<APlayerController> Watcher;
 
+	TWeakObjectPtr<APlayerCameraManager> Guarded;
+
+	UPROPERTY(Transient) TObjectPtr<UBSHeroLensGuard> Guard;
 	UPROPERTY(Transient) TObjectPtr<ACameraActor> ShotCamera;
 	UPROPERTY(Transient) TObjectPtr<UPostProcessComponent> DeathGrade;
 };
