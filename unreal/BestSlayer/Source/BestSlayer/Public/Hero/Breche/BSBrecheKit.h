@@ -304,6 +304,8 @@ public:
 	float StockCap() const;
 	float GuardArmor() const { return GuardArmorValue; }
 	bool IsCharging() const { return bCharging; }
+	/** Fin de partie, cartes ouvertes : la charge tombe sans Poussée des remparts. */
+	void AbandonCharge() { CancelCharge(); }
 	/** Ratio de charge du Mur d'acier (−1 sous le minimum). */
 	float CurrentChargeRatio() const { return bCharging ? ChargeRatio(ChargeTicks, Config.ChargeMinTicks, Config.ChargeFullTicks) : -1.f; }
 	bool IsRamming() const { return Body.IsDashing(); }

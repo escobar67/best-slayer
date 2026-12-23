@@ -224,6 +224,8 @@ public:
 	 */
 	bool AddStatModifier(const FString& Stat, EBSStatLayer Layer, float Value, const FString& SourceName);
 	void RemoveStatSource(const FString& SourceName);
+	/** Fin de partie, cartes ouvertes : la charge du Mur d'acier tombe sans coup. */
+	void AbandonCharge() { Kit.AbandonCharge(); }
 
 	// --- Lecture (HUD, animation) ---
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Brèche") bool IsConfigured() const { return bConfigured; }

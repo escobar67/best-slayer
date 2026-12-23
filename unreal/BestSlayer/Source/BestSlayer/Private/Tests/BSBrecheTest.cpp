@@ -779,6 +779,23 @@ BS_TEST(FBSBrechePulseTest, "BestSlayer.Breche.Charge.PulsesEveryTwelveTicks")
 	BS_PASS;
 }
 
+BS_TEST(FBSBrecheAbandonTest, "BestSlayer.Breche.Charge.AbandonDropsItWithoutAPush")
+{
+	FSim S;
+	S.In.bAttackHeld = true;
+	S.Click();
+	S.Run(S.Config.ChargeHoldTicks + S.Config.ChargeFullTicks);
+	BS_TRUE("En charge", S.Kit.IsCharging());
+	S.Kit.AbandonCharge();
+	S.Run(30); // clic encore tenu : elle ne repart pas
+	S.In.bAttackHeld = false;
+	S.Run(30);
+	BS_FALSE("Charge perdue", S.Kit.IsCharging());
+	BS_EQ("Annulation annoncée", S.Count(EBSBrecheEvent::ChargeCancel), 1);
+	BS_EQ("Aucune poussée", S.Count(EBSBrecheEvent::Push), 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSBrecheFrontBlockTest, "BestSlayer.Breche.Charge.FrontBlockIsAnnounced")
 {
 	FSim S;

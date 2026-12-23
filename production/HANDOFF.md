@@ -4961,5 +4961,6 @@
 - H15 : le Bond du bélier joue une onde courte au point de départ (`BSVfxRecipes::BrecheLeap`, rayon `leap_radius`), ouverte dans le sens du saut (Godot : à l'opposé de la caméra).
 - H17 : la charge du Mur d'acier bat tous les 12 ticks, comme Godot (nouvel événement `ChargePulse`, ratio 0 à 1). Plus que Godot : les éclats grossissent, montent et s'écartent avec la charge. Aucune lumière par battement (quota photosensible).
 - Preuves (rendu approché, pas une capture Unreal) : `production/qa/evidence/unreal-breche-aaa-2026-12-23/`. À refaire : `bash unreal/tools/vfx-preview/preview.sh <dossier> breche_ 3`.
+- Aussi : charge perdue sans coup quand la partie finit ou que les cartes s'ouvrent (`AbandonCharge`, une ligne dans `BSMatchHeroRig`), comme Sévère. Reste Demain-9.
 - Tests : `bash unreal/tools/cloud-tests/run.sh breche vfx`. ATTEND LE PC : compilation MSVC et regard en jeu (Bond à 11 m/s à travers son onde, charge en mêlée).
 - Relecture par un agent neuf : 7/10 avant corrections, pas renotée.
