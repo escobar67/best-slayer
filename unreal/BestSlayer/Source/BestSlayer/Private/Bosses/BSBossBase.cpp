@@ -14,6 +14,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "PvP/BSHeroRoster.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace
@@ -593,20 +594,7 @@ TArray<AActor*> ABSBossBase::LivingHeroes() const
 	TArray<AActor*>& Out = StepHeroes;
 	Out.Reset();
 	bStepHeroesValid = State != EBSBossState::Dead;
-	const int32 Players = UGameplayStatics::GetNumPlayerControllers(this);
-	for (int32 i = 0; i < Players; ++i)
-	{
-		APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, i);
-		if (!Pawn)
-		{
-			continue;
-		}
-		if (const IBSHeroDamageable* Hero = Cast<IBSHeroDamageable>(Pawn); Hero && !Hero->IsTargetable())
-		{
-			continue;
-		}
-		Out.Add(Pawn);
-	}
+	BSHeroRoster::ForEach(*this, [&Out](APawn& Pawn) { Out.Add(&Pawn); });
 	return Out;
 }
 
