@@ -237,6 +237,25 @@ private:
 /** Étape visible du Volant, déduite de sa phase. */
 enum class EBSVolantStage : uint8 { Orbit, Prep, Dive, Ground, Climb };
 
+/**
+ * Corps du Volant au sol et à la remontée, que l'animateur commun ne connaît pas : écrasé au contact, étalé tant que dure la
+ * fenêtre de punition, même frappé, puis battant des ailes. Le reste du temps, l'animateur choisit (bHold faux).
+ */
+struct BESTSLAYER_API FBSVolantBody
+{
+	/** Les clips sont tenus ici et non par l'animateur. */
+	bool bHold = false;
+	/**
+	 * Clip à lancer maintenant, vide si rien ne change. bLow : les pieds touchent le sol ; bStruck : un coup vient de porter ;
+	 * bFinished : le dernier clip lancé est fini.
+	 */
+	FString Step(EBSVolantStage Stage, bool bLow, bool bStruck, bool bFinished);
+
+private:
+	FString Clip;
+	FString Play(const TCHAR* Name);
+};
+
 /** enemies.json > types > volant (m → cm). */
 struct BESTSLAYER_API FBSVolantTuning
 {
@@ -307,11 +326,6 @@ struct BESTSLAYER_API FBSVolantTuning
 namespace BSVolantRules
 {
 	BESTSLAYER_API EBSVolantStage StageOf(EBSEnemyPhase Phase, float PhaseTime, float GroundTime);
-	/**
-	 * Clip à poser à la place de celui de l'animateur commun, qui ne connaît que le vol ; vide : le laisser. Écrasé, étalé
-	 * tant que dure la fenêtre de punition (même frappé ou interrompu), battant des ailes à la remontée.
-	 */
-	BESTSLAYER_API FString BodyClip(EBSVolantStage Stage, const FString& Playing, bool bFinished);
 	/** Hauteur voulue au-dessus du sol (cm). Le piqué suit sa propre ligne. */
 	BESTSLAYER_API float TargetAltitude(EBSVolantStage Stage, const FBSVolantTuning& T);
 	BESTSLAYER_API float VerticalSpeed(float Z, float TargetZ, const FBSVolantTuning& T);

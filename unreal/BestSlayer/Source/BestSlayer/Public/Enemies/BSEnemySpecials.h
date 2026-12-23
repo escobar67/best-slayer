@@ -139,7 +139,7 @@ public:
 	virtual bool IsFlying() const override { return true; }
 	/** Abattu en l'air, son corps tombe. */
 	virtual float StepBodyLift(float Dt) override;
-	virtual FString WantedBodyClip(const FString& Playing, bool bFinished, bool& bOutLoop) const override;
+	virtual FString StepBodyClip(bool bFinished, bool& bOutHold, bool& bOutLoop) override;
 	/** Orbite, préparation, piqué, au sol ou remontée. */
 	EBSVolantStage GetStage() const { return Brain.Stage(Phase, PhaseTime); }
 	/** Cloué au sol : la fenêtre de punition. */
@@ -173,6 +173,8 @@ private:
 	float FallLift = 0.f;
 	float FallSpeed = 0.f;
 	bool bCorpseLanded = false;
+	FBSVolantBody GroundBody;
+	float BodyHealth = 0.f;
 	/** Héros déjà touchés par ce piqué. */
 	TArray<TWeakObjectPtr<AActor>> Struck;
 

@@ -32,7 +32,6 @@ void UBSEnemyBody::BeginPlay()
 	if (UBSModelPresenter* Presenter = Enemy->FindComponentByClass<UBSModelPresenter>())
 	{
 		AddTickPrerequisiteComponent(Presenter);
-		// Les règles simples (sans animateurs) rejouent leur clip à chaque image : on ne leur dispute pas
 		const IConsoleVariable* Animators = IConsoleManager::Get().FindConsoleVariable(TEXT("bs.Anim.Animators"));
 		bAnimators = Presenter->bUseAnimators || (Animators && Animators->GetInt() > 0);
 	}
@@ -48,7 +47,7 @@ void UBSEnemyBody::TickComponent(float DeltaTime, ELevelTick TickType, FActorCom
 		return;
 	}
 	// Réécrite à chaque image : un arrêt sur image rend au maillage la hauteur du moment du coup, il ne doit pas y rester
-	const double Lift = Enemy->StepBodyLift(DeltaTime);
+	const double Lift = Enemy->StepBodyLift(Mesh->bPauseAnims ? 0.f : DeltaTime);
 	FVector At = Mesh->GetRelativeLocation();
 	const double Pose = bAnimators && FMath::Abs(At.Z - BaseZ) <= EnemyBodyMaxPose ? At.Z - BaseZ : 0.0;
 	if (At.Z != BaseZ + Pose + Lift)
@@ -57,14 +56,16 @@ void UBSEnemyBody::TickComponent(float DeltaTime, ELevelTick TickType, FActorCom
 		Mesh->SetRelativeLocation(At);
 	}
 
-	UBSModelPresenter* Presenter = bAnimators && !Enemy->IsDead() ? Enemy->FindComponentByClass<UBSModelPresenter>() : nullptr;
+	UBSModelPresenter* Presenter = Enemy->IsDead() ? nullptr : Enemy->FindComponentByClass<UBSModelPresenter>();
 	const UBSClipAnimInstance* Clips = Presenter ? Presenter->Anim() : nullptr;
 	if (!Clips)
 	{
 		return;
 	}
+	bool bHold = false;
 	FBSClipCommand Command;
-	Command.Clip = Enemy->WantedBodyClip(Presenter->GetPlayingClip(), Clips->IsCurrentFinished(), Command.bLoop);
+	Command.Clip = Enemy->StepBodyClip(Clips->IsCurrentFinished(), bHold, Command.bLoop);
+	Presenter->HoldClips(bHold);
 	if (!Command.Clip.IsEmpty())
 	{
 		Command.Blend = EnemyBodyBlend;

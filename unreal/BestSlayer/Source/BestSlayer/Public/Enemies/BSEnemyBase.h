@@ -130,8 +130,8 @@ public:
 
 	/** Corps affiché, lu à chaque image par UBSEnemyBody, même après la mort : hauteur ajoutée au maillage (cm). Sans effet sur les règles. */
 	virtual float StepBodyLift(float Dt) { return 0.f; }
-	/** Clip à poser à la place de Playing (bOutLoop : en boucle) ; vide : laisser celui de l'animateur. */
-	virtual FString WantedBodyClip(const FString& Playing, bool bFinished, bool& bOutLoop) const { return FString(); }
+	/** Clip à lancer maintenant, vide si rien ne change ; bOutLoop : en boucle ; bOutHold : l'animateur commun ne choisit plus les clips. Vivant seulement. */
+	virtual FString StepBodyClip(bool bFinished, bool& bOutHold, bool& bOutLoop) { return FString(); }
 	/** Avancement du télégraphe en cours (0..1), pour l'animation et les VFX. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetTelegraphAmount() const { return TelegraphAmount; }
 	/** Durée tirée de la préparation en cours (s). */

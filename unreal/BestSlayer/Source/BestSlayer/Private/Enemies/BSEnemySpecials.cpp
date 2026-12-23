@@ -45,6 +45,8 @@ namespace
 	constexpr float SpecialsCorpseGravity = 1200.f;
 	/** En dessous, il meurt déjà au sol : pas de choc. */
 	constexpr float SpecialsCorpseMinFall = 20.f;
+	/** Pieds à moins de ça du sol : le Volant y est (cm). */
+	constexpr float SpecialsTouchdown = 25.f;
 }
 
 // ---------------------------------------------------------------- Fissureur
@@ -661,11 +663,14 @@ void ABSVolant::OnPhaseEntered(EBSEnemyPhase NewPhase)
 	}
 }
 
-FString ABSVolant::WantedBodyClip(const FString& Playing, bool bFinished, bool& bOutLoop) const
+FString ABSVolant::StepBodyClip(bool bFinished, bool& bOutHold, bool& bOutLoop)
 {
-	const FString Wanted = BSVolantRules::BodyClip(GetStage(), Playing, bFinished);
-	bOutLoop = Wanted == TEXT("grounded") || Wanted == TEXT("climb") || Wanted == TEXT("idle");
-	return Wanted;
+	const bool bStruck = GetHealth() < BodyHealth;
+	BodyHealth = GetHealth();
+	const FString Clip = GroundBody.Step(GetStage(), GetFeet().Z - GroundZ < SpecialsTouchdown, bStruck, bFinished);
+	bOutHold = GroundBody.bHold;
+	bOutLoop = Clip == TEXT("grounded") || Clip == TEXT("climb") || Clip == TEXT("idle");
+	return Clip;
 }
 
 float ABSVolant::StepBodyLift(float Dt)
@@ -676,15 +681,17 @@ float ABSVolant::StepBodyLift(float Dt)
 	}
 	const FVector Feet = GetFeet();
 	const float Floor = FMath::Min(GroundZ - static_cast<float>(Feet.Z), 0.f);
+	// Hauteurs du monde ; le maillage, lui, est à l'échelle de l'acteur (Élite)
+	const float PerWorldCm = 1.f / FMath::Max(static_cast<float>(GetActorScale3D().Z), 0.01f);
 	if (bCorpseLanded)
 	{
-		return Floor;
+		return Floor * PerWorldCm;
 	}
 	FallSpeed += SpecialsCorpseGravity * Dt;
 	FallLift -= FallSpeed * Dt;
 	if (FallLift > Floor)
 	{
-		return FallLift;
+		return FallLift * PerWorldCm;
 	}
 	bCorpseLanded = true;
 	if (Floor < -SpecialsCorpseMinFall)
@@ -697,7 +704,7 @@ float ABSVolant::StepBodyLift(float Dt)
 		}
 		UBSAudioSubsystem::Cue(this, TEXT("volant.land"), At, EnemyId.ToString());
 	}
-	return Floor;
+	return Floor * PerWorldCm;
 }
 
 void ABSVolant::OnStep(float Dt)

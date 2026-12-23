@@ -341,28 +341,43 @@ EBSVolantStage BSVolantRules::StageOf(EBSEnemyPhase Phase, float PhaseTime, floa
 	}
 }
 
-FString BSVolantRules::BodyClip(EBSVolantStage Stage, const FString& Playing, bool bFinished)
+FString FBSVolantBody::Play(const TCHAR* Name)
 {
-	const FString Land(TEXT("land")), Grounded(TEXT("grounded")), GroundedHit(TEXT("grounded_hit")), Climb(TEXT("climb")), Hit(TEXT("hit"));
-	switch (Stage)
+	Clip = Name;
+	return Clip;
+}
+
+FString FBSVolantBody::Step(EBSVolantStage Stage, bool bLow, bool bStruck, bool bFinished)
+{
+	if (Stage != EBSVolantStage::Ground && Stage != EBSVolantStage::Climb)
 	{
-	case EBSVolantStage::Ground:
-		if (Playing == Hit)
+		if (!bHold)
 		{
-			return GroundedHit;
+			return FString();
 		}
-		if (Playing == Land || Playing == GroundedHit)
-		{
-			return bFinished ? Grounded : FString();
-		}
-		return Playing == Grounded ? FString() : Land;
-	case EBSVolantStage::Climb:
-		return Playing == Climb || (Playing == Hit && !bFinished) ? FString() : Climb;
-	case EBSVolantStage::Orbit:
-		return Playing == Land || Playing == Grounded || Playing == GroundedHit || Playing == Climb ? FString(TEXT("idle")) : FString();
-	default:
-		return FString(); // préparation et piqué : l'animateur a les bons clips
+		bHold = false;
+		Clip = FString();
+		return FString(TEXT("idle")); // l'animateur reprend son vol
 	}
+	if (Stage == EBSVolantStage::Climb)
+	{
+		return bHold && Clip != TEXT("climb") ? Play(TEXT("climb")) : FString();
+	}
+	if (!bHold)
+	{
+		// Interrompu en l'air, il retombe d'abord : rien ne s'écrase avant le sol
+		if (!bLow)
+		{
+			return FString();
+		}
+		bHold = true;
+		return Play(TEXT("land"));
+	}
+	if (bStruck)
+	{
+		return Play(TEXT("grounded_hit"));
+	}
+	return bFinished && Clip != TEXT("grounded") ? Play(TEXT("grounded")) : FString();
 }
 
 float BSVolantRules::TargetAltitude(EBSVolantStage Stage, const FBSVolantTuning& T)

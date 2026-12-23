@@ -397,19 +397,21 @@ BS_TEST(FBSEnemySkirtTest, "BestSlayer.Enemies.Rules.TenReapersSkirtObstacles")
 BS_TEST(FBSFlyerBodyClipTest, "BestSlayer.Enemies.Specials.FlyerLiesOnTheGround")
 {
 	using S = EBSVolantStage;
-	auto Is = [](S Stage, const TCHAR* Playing, bool bDone, const TCHAR* Want) { return BSVolantRules::BodyClip(Stage, FString(Playing), bDone) == FString(Want); };
-	BS_TRUE("le piqué finit en écrasement", Is(S::Ground, TEXT("attack"), true, TEXT("land")));
-	BS_TRUE("l'écrasement va au bout", Is(S::Ground, TEXT("land"), false, TEXT("")));
-	BS_TRUE("puis il reste étalé", Is(S::Ground, TEXT("land"), true, TEXT("grounded")));
-	BS_TRUE("sans relancer la boucle", Is(S::Ground, TEXT("grounded"), false, TEXT("")));
-	BS_TRUE("frappé au sol, il y reste", Is(S::Ground, TEXT("hit"), false, TEXT("grounded_hit")));
-	BS_TRUE("et se rétale", Is(S::Ground, TEXT("grounded_hit"), true, TEXT("grounded")));
-	BS_TRUE("le vol d'attente ne revient pas au sol", Is(S::Ground, TEXT("idle"), false, TEXT("land")));
-	BS_TRUE("il remonte", Is(S::Climb, TEXT("grounded"), false, TEXT("climb")));
-	BS_TRUE("puis reprend son vol", Is(S::Orbit, TEXT("climb"), false, TEXT("idle")));
-	BS_TRUE("en orbite, l'animateur choisit", Is(S::Orbit, TEXT("move"), false, TEXT("")));
-	BS_TRUE("la préparation est à l'animateur", Is(S::Prep, TEXT("grounded"), false, TEXT("")));
-	BS_TRUE("le piqué aussi", Is(S::Dive, TEXT("attack"), false, TEXT("")));
+	FBSVolantBody Body;
+	auto Is = [&Body](S Stage, bool bLow, bool bStruck, bool bDone, const TCHAR* Want) { return Body.Step(Stage, bLow, bStruck, bDone) == FString(Want); };
+	BS_TRUE("en vol, l'animateur choisit", Is(S::Orbit, false, true, true, TEXT("")) && !Body.bHold);
+	BS_TRUE("la préparation et le piqué aussi", Is(S::Prep, false, false, true, TEXT("")) && Is(S::Dive, true, false, true, TEXT("")) && !Body.bHold);
+	BS_TRUE("interrompu en l'air, il retombe d'abord", Is(S::Ground, false, true, true, TEXT("")) && !Body.bHold);
+	BS_TRUE("il s'écrase au contact", Is(S::Ground, true, false, false, TEXT("land")) && Body.bHold);
+	BS_TRUE("l'écrasement va au bout", Is(S::Ground, true, false, false, TEXT("")));
+	BS_TRUE("puis il reste étalé", Is(S::Ground, true, false, true, TEXT("grounded")));
+	BS_TRUE("sans relancer la boucle", Is(S::Ground, true, false, true, TEXT("")));
+	BS_TRUE("frappé au sol, il y reste", Is(S::Ground, true, true, false, TEXT("grounded_hit")));
+	BS_TRUE("un second coup se voit", Is(S::Ground, true, true, false, TEXT("grounded_hit")));
+	BS_TRUE("il se rétale sans s'écraser de nouveau", Is(S::Ground, true, false, true, TEXT("grounded")));
+	BS_TRUE("il remonte", Is(S::Climb, true, false, false, TEXT("climb")) && Is(S::Climb, false, true, false, TEXT("")) && Body.bHold);
+	BS_TRUE("puis rend la main en vol", Is(S::Orbit, false, false, false, TEXT("idle")) && !Body.bHold);
+	BS_TRUE("une seule fois", Is(S::Orbit, false, false, false, TEXT("")));
 	BS_PASS;
 }
 
