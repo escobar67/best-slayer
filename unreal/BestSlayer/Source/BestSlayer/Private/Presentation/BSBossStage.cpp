@@ -23,6 +23,7 @@
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Common/BSRosterKitComponent.h"
+#include "Hero/Control/BSHeroViewComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Match/BSMatchDirector.h"
 #include "Presentation/BSModelPresenter.h"
@@ -811,6 +812,7 @@ void UBSBossStage::TickCamera(float Dt)
 			HeldPitch = BSBossArrival::ApproachDeg(HeldPitch, FMath::Clamp(Pitch + Tuning.PitchBiasDeg - Tilt, -60.f, 60.f), Tuning.TurnK, Dt);
 		}
 		PC->SetControlRotation(FRotator(HeldPitch, HeldYaw, 0.f));
+		if (UBSHeroViewComponent* Look = Pawn->FindComponentByClass<UBSHeroViewComponent>()) { Look->NotePlacedLook(); }
 	}
 	else
 	{

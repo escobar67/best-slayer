@@ -1,0 +1,33 @@
+# Module interface (BestSlayer.Interface.*) : HUD de progression, cartes et fiche du héros (UI/Hud/).
+# Fixture : interface.fixture.sh (celles des menus et de la progression, plus card_art.json).
+# Aperçus : BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh interface, puis unreal/tools/menu_previews.py <dossier>.
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Items/BSTransformations.cpp
+Private/Progression/BSGameRng.cpp
+Private/Progression/BSItemCatalog.cpp
+Private/Progression/BSWallet.cpp
+Private/Progression/BSStatTools.cpp
+Private/Progression/BSLootOffer.cpp
+Private/Progression/BSOfferLedger.cpp
+Private/Progression/BSXpCurve.cpp
+Private/Progression/BSDropTables.cpp
+Private/Progression/BSMutators.cpp
+Private/Progression/BSPickupMath.cpp
+Private/Progression/BSRunProgression.cpp
+Private/UI/BSHudModels.cpp
+Private/UI/BSOfferModels.cpp
+Private/UI/Menus/BSMenuCanvas.cpp
+Private/UI/Menus/BSMenuCatalog.cpp
+Private/UI/Menus/BSMenuDraw.cpp
+Private/UI/Menus/BSMenuPage.cpp
+Private/UI/Menus/BSMenuPause.cpp
+Private/UI/Menus/BSMenuSeed.cpp
+Private/UI/Menus/BSMenuTexts.cpp
+Private/UI/Hud/BSRunHudBoard.cpp
+Private/UI/Hud/BSRunHudFill.cpp
+Private/UI/Hud/BSRunHudGauges.cpp
+Private/UI/Hud/BSRunHudSheet.cpp
+Private/UI/Hud/BSRunHudStats.cpp
+Private/UI/Hud/BSRunOfferBoard.cpp
+Private/Tests/BSRunHudTest.cpp

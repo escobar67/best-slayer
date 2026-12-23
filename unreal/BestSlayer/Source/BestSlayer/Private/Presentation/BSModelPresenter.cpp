@@ -615,6 +615,12 @@ void UBSModelPresenter::TickEnemy(ABSEnemyBase* Enemy, float Dt)
 		return;
 	}
 	const float Health = Enemy->GetHealth();
+	if (bClipsHeld)
+	{
+		LastHealth = Health;
+		Lock = 0.f;
+		return;
+	}
 	if (LastHealth >= 0.f && Health < LastHealth && Health > 0.f && BSClipRules::EnemyHitAllowed(Phase) && Play(TEXT("hit"), false, 1.f, 0.f, true, 0.05f))
 	{
 		Lock = ClipLength(TEXT("hit"));
@@ -1145,18 +1151,26 @@ void UBSModelPresenter::TickEnemyAnimator(ABSEnemyBase* Enemy, float Dt)
 		-FVector::DotProduct(StruckPushWorld, Enemy->GetActorForwardVector()));
 	In.bLastHitHeavy = bStruckHeavy;
 	In.bClipFinished = Instance && Instance->IsCurrentFinished();
+	const bool bSilent = bClipsHeld && Phase != BSClipRules::EnemyDead;
+	auto Apply = [this, bSilent](const FBSClipCommand& Command)
+	{
+		if (!bSilent)
+		{
+			ApplyClipCommand(Command);
+		}
+	};
 	for (const FBSClipCommand& Command : EnemyAnimator->ConsumeCommands())
 	{
-		ApplyClipCommand(Command);
+		Apply(Command);
 	}
 	FBSClipCommand Command;
 	if (EnemyAnimator->Tick(In, Command))
 	{
-		ApplyClipCommand(Command);
+		Apply(Command);
 	}
 	for (const FBSClipCommand& Queued : EnemyAnimator->ConsumeCommands())
 	{
-		ApplyClipCommand(Queued);
+		Apply(Queued);
 	}
 
 	// Pose ajoutée au modèle (repère Godot du modèle, rad et m) → repère du maillage d'Unreal (degrés, cm), pivot aux pieds

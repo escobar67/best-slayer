@@ -172,6 +172,13 @@ bool FBSOfferQueue::OpenNext()
 	return true;
 }
 
+void FBSOfferQueue::Skip()
+{
+	bOpen = false;
+	Cards.Reset();
+	++BatchDone;
+}
+
 void FBSOfferQueue::SetCards(const TArray<FBSOfferCard>& InCards)
 {
 	if (!bOpen)

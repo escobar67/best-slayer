@@ -4,16 +4,10 @@
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Blueprint/UserWidget.h"
-#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
-#include "EnhancedInputComponent.h"
-#include "EnhancedInputSubsystems.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerInput.h"
-#include "InputAction.h"
 #include "InputCoreTypes.h"
-#include "InputMappingContext.h"
-#include "InputModifiers.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Match/BSMatchHeroRig.h"
@@ -92,48 +86,17 @@ bool ABSTrainingController::Attach(ABSTrainingStage* InStage)
 		// Le moteur lie F1 à la vue en fil de fer hors version publiée : ici, F1 ouvre le panneau
 		PlayerInput->DebugExecBindings.RemoveAll([](const FKeyBind& Bind) { return Bind.Key == EKeys::F1; });
 	}
-	MapFrenchKeys();
+	ReadKeyboard();
 	ApplySettings();
 	return true;
 }
 
-void ABSTrainingController::MapFrenchKeys()
+void ABSTrainingController::ReadKeyboard()
 {
 #if PLATFORM_WINDOWS
 	// Lettre gravée à la place du W américain (code matériel 0x11) : Z sur un clavier français
-	const bool bAzerty = ::MapVirtualKeyW(0x11, 1 /* MAPVK_VSC_TO_VK */) == 'Z';
-	BSTutorial::SetAzerty(bAzerty);
-	if (!bAzerty)
-	{
-		return; // ailleurs, Q est voisine de l'ultime : elle ne doit pas faire marcher
-	}
+	BSTutorial::SetAzerty(::MapVirtualKeyW(0x11, 1 /* MAPVK_VSC_TO_VK */) == 'Z');
 #endif
-	const UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(InputComponent);
-	UEnhancedInputLocalPlayerSubsystem* Inputs = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer());
-	if (Input == nullptr || Inputs == nullptr || FrenchKeys != nullptr)
-	{
-		return;
-	}
-	const UInputAction* Move = nullptr;
-	for (const TUniquePtr<FEnhancedInputActionEventBinding>& Bind : Input->GetActionEventBindings())
-	{
-		if (Bind.IsValid() && Bind->GetAction() != nullptr && Bind->GetAction()->GetFName() == FName(TEXT("IA_MatchMove")))
-		{
-			Move = Bind->GetAction();
-			break;
-		}
-	}
-	if (Move == nullptr)
-	{
-		UE_LOG(LogBestSlayer, Warning, TEXT("Entraînement : action de marche introuvable, Z et Q non ajoutées"));
-		return;
-	}
-	FrenchKeys = NewObject<UInputMappingContext>(this, TEXT("IMC_BSTrainingFrench"));
-	UInputModifierSwizzleAxis* Forward = NewObject<UInputModifierSwizzleAxis>(FrenchKeys);
-	Forward->Order = EInputAxisSwizzle::YXZ;
-	FrenchKeys->MapKey(Move, EKeys::Z).Modifiers.Add(Forward);
-	FrenchKeys->MapKey(Move, EKeys::Q).Modifiers.Add(NewObject<UInputModifierNegate>(FrenchKeys));
-	Inputs->AddMappingContext(FrenchKeys, 0);
 }
 
 void ABSTrainingController::EndPlay(const EEndPlayReason::Type EndPlayReason)

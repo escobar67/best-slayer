@@ -1,8 +1,11 @@
 # Module ennemis (BestSlayer.Enemies.*). Fixture : ennemis.fixture.sh.
+# Références du vrai jeu Godot : Private/Tests/BSEnemySpecialsGolden.h, régénéré par modules/ennemis.golden.gd.
 # Dépendance : calculs de combat (dédoublonné si le module combat est aussi compilé).
 Private/Combat/BSCombatMath.cpp
 Private/Enemies/BSEnemyRules.cpp
 Private/Enemies/BSEnemyBrains.cpp
+Private/Enemies/BSEnemySpecialBrains.cpp
 Private/Tests/BSEnemyRulesTest.cpp
 Private/Tests/BSEnemyBrainsTest.cpp
 Private/Tests/BSEnemyWindupTest.cpp
+Private/Tests/BSEnemySpecialsTest.cpp

@@ -12,7 +12,6 @@ class IBSTrainingOverlay;
 class UBSMenuTextures;
 class UBSMenuWidget;
 class UBSTrainingWidget;
-class UInputMappingContext;
 
 /** Ce que le jeu devient sous un écran ouvert. */
 enum class EBSTrainingHold : uint8
@@ -64,7 +63,6 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Textures;
 	UPROPERTY(Transient) TObjectPtr<UBSTrainingWidget> ViewWidget;
 	UPROPERTY(Transient) TObjectPtr<UBSMenuWidget> ScreenWidget;
-	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> FrenchKeys;
 	TWeakObjectPtr<ABSTrainingStage> Stage;
 	TSharedPtr<FBSMenuScreen> Screen;
 	EBSTrainingHold Hold = EBSTrainingHold::Hero;
@@ -79,8 +77,8 @@ private:
 	/** Périphérique pour lequel l'écran est construit. */
 	bool bScreenPad = false;
 
-	/** Z et Q en plus de W et A : marche aussi quand Unreal suit la lettre (AZERTY), et lit la disposition affichée. */
-	void MapFrenchKeys();
+	/** Consignes : ZQSD ou WASD, d'après le clavier (les deux sont liées par la partie). */
+	void ReadKeyboard();
 	/** Les cartes de niveau s'ouvrent sous un panneau : il se retire sans leur reprendre la souris. */
 	void WatchOffers();
 	void OpenPause();
