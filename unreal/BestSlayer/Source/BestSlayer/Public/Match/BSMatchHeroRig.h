@@ -19,6 +19,7 @@ class UBSSevereKitComponent;
 class UCameraComponent;
 class USpringArmComponent;
 struct FBSBrecheHitInfo;
+struct FBSCombatEventData;
 struct FBSDemain9HitInfo;
 struct FBSHitPacket;
 struct FBSItemDef;
@@ -46,6 +47,7 @@ struct BESTSLAYER_API FBSMatchHit
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnMatchHit, const FBSMatchHit&);
 DECLARE_MULTICAST_DELEGATE_FourParams(FBSOnMatchSwing, const FVector& /*Dir*/, float /*ReachCm*/, float /*HalfAngleDeg*/, int32 /*Step*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnMatchHurt, const FVector& /*From*/);
+DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnMatchDodge, const FVector2D& /*Move*/);
 
 /**
  * Un même volant pour les quatre héros : entrées, jauges, réapparition, stats de Progression et caméra à l'épaule. Le
@@ -118,6 +120,8 @@ public:
 	FBSOnMatchHit OnHit;
 	FBSOnMatchSwing OnSwing;
 	FBSOnMatchHurt OnHurt;
+	/** Dash qui part : direction tenue, vue depuis la caméra (X = droite, Y = arrière), nulle si rien n'est tenu. */
+	FBSOnMatchDodge OnDodge;
 
 	/** Dégâts infligés, et PV perdus, depuis le dernier appel. */
 	int32 TakeDamageDealt();
@@ -174,6 +178,8 @@ private:
 	void HandleBrecheHit(const FBSBrecheHitInfo& Hit);
 	/** Coup d'un effet d'objet : compté et montré comme ceux du kit. */
 	void HandleItemHit(const FBSItemHitInfo& Hit);
+	void HandleFantassinEvent(const FBSCombatEventData& Event);
+	void NoteDodge();
 	void HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage);
 	UFUNCTION() void HandleRosterHit(const FBSRosterHitInfo& Hit);
 	UFUNCTION() void HandleDemain9Hit(const FBSDemain9HitInfo& Hit);
@@ -192,6 +198,9 @@ private:
 	FBSBossCamera BossCamera;
 	bool bHidden = false;
 	bool bInputLocked = false;
+	/** Direction voulue dans le monde et regard de la caméra, tels que reçus. */
+	FVector HeldMove = FVector::ZeroVector;
+	float LookYaw = 0.f;
 
 	bool bEndShot = false;
 	float EndShotS = 0.f;

@@ -4921,3 +4921,12 @@
 - À savoir : une riposte différée est jugée avec l'état de fin de tick (bélier déjà fini = plus d'esquive), comme chez Sévère. Aucun ennemi C++ ne riposte dans le tick aujourd'hui.
 - Relecture par un agent neuf : 7,5/10 avant corrections. Tous les défauts signalés sont corrigés sauf la ligne précédente ; pas renotée.
 - Ajout pour le déroulé de partie : `AddStatModifier` et `RemoveStatSource` sur `UBSBrecheComponent` (cartes, niveaux, série, pactes ; pas les objets, déjà posés par `ApplyLootItem`). Test PC : `BestSlayer.Breche.World.StatModifiersReachTheBody`.
+
+## 2026-12-22 — Unreal : journal des décisions de game design (branche claude/project-thread-v0j5bp → claude/project-thread-4xk2a2-cloud)
+
+- `unreal/DECISIONS.md` fait foi quand Godot et le GDD divergent. Section 1 = corrections à coder (D-01 à D-07), dont le minuteur du Contremaître, rallumé par erreur en partie complète.
+- CODÉ (D-01, D-02, D-03, D-05, D-07) : minuteur du Contremaître, rareté des offres de la Faille et du Convoi, croissants de Sévère, gel et secousse de Demain-9, contres adaptatifs du Contremaître (`Bosses/BSBossAdaptive`, `BSBossObserver`, module cloud `boss_adaptatif`). Restent D-04 (ennemis) et D-06 (niveaux en réserve).
+- Hors dossiers neufs : `BSBossBase` (poids du tirage, commit isolé), `BSMatchHeroRig` (OnDodge), `BSMatchDirector` (SayNow, offres retenues), `BSProgressionSubsystem`.
+- Cloud : 474/474, 245 fichiers moteur à 0 erreur. ATTEND LE PC : compilation MSVC et vérification en jeu (liste en section 1 du journal). Aucun test ne crée `ABSMatchDirector`.
+- Relecture par un agent neuf : 7,5/10 avant corrections, pas renotée. Reste : Faille, Autel et Convoi s'ouvrent sous « RÉCOMPENSE DU BOSS ! », comme dans Godot.
+- Mesure des croissants de Sévère : sonde temporaire sur le kit C++ au cloud, non conservée. Rien vu en jeu.
