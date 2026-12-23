@@ -2,7 +2,9 @@
 
 #include "CoreMinimal.h"
 #include "Hero/Common/BSFlatJson.h"
+#include "UI/Menus/BSMenuKeys.h"
 #include "UI/Menus/BSMenuPage.h"
+#include <memory>
 
 /** Réglages du joueur (options_menu.gd). Les bornes viennent de BSMenuOptions::Clamp. */
 struct FBSMenuSettings
@@ -92,8 +94,10 @@ public:
 	const FBSMenuSettings& GetSettings() const { return Settings; }
 	/** 0 audio, 1 vidéo, 2 jeu, 3 confort, 4 commandes. */
 	int32 GetTab() const { return Tab; }
-	/** Touches du joueur, posées à l'ouverture ; vide : celles de départ. */
-	TArray<FBSMenuCommand> Commands;
+	/** Touches du joueur, à poser avant le premier dessin ; nul : la page montre celles de départ, sans les changer. */
+	std::unique_ptr<FBSMenuKeyEditor> Keys;
+	virtual bool WantsKey() const override { return Keys && Keys->IsWaiting(); }
+	virtual void KeyPressed(const FString& KeyName) override;
 
 protected:
 	virtual void Rebuild() override;
@@ -104,6 +108,8 @@ protected:
 	virtual void OnConfirmed(const FBSMenuEvent& E) override;
 	virtual void OnSlide(const FBSMenuItem& Item, float Ratio) override;
 	virtual void OnPaint(IBSMenuCanvas& C) const override;
+	virtual void OnTick(float Dt) override;
+	virtual bool AcceptsInput() const override { return !WantsKey(); }
 
 private:
 	FBSMenuSettings Settings;
@@ -111,6 +117,36 @@ private:
 	/** Ouvert depuis la pause : le jeu reste visible derrière. */
 	bool bOverGame;
 	int32 Tab = 0;
+
+	/** Page des commandes : lignes et titres de groupe, sur deux colonnes. */
+	struct FKeyLine
+	{
+		FBSMenuKeyRow Row;
+		FBSMenuRect Rect;
+	};
+	struct FKeyGroup
+	{
+		FString Title;
+		float X = 0.f;
+		float Y = 0.f;
+	};
+	TArray<FKeyLine> KeyLines;
+	TArray<FKeyGroup> KeyGroups;
+	/** Depuis quand la fenêtre de choix est ouverte (s). */
+	float CaptureTime = 0.f;
+	/** Touches qui viennent de changer, et depuis quand (s). */
+	TArray<FString> Fresh;
+	float FreshAge = 100.f;
+	/** Mot affiché un moment à la place de l'aide (« Aucun appui… »). */
+	FString Notice;
+	bool bPadShown = false;
+	void LayKeys(TArray<FBSMenuItem>& Out);
+	/** bAnswered : la confirmation a déjà sonné. */
+	void AfterKey(bool bAnswered);
+	/** Fenêtre d'échange, fin ou refus, selon l'état de la capture. */
+	void FollowKey();
+	void PaintKeys(IBSMenuCanvas& C) const;
+	void PaintCapture(IBSMenuCanvas& C) const;
 
 	FBSMenuRect Frame() const { return FBSMenuRect{Width * 0.5f - 620.f, 50.f, 1240.f, 980.f}; }
 	void SetTab(int32 Next);

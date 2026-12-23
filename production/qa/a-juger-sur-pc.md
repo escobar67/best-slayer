@@ -1,0 +1,70 @@
+# À juger sur le PC, dans l'ordre
+
+Liste tenue par le fil « Contrôler la qualité AAA de la version Unreal ». Elle ne contient que ce qui ne se juge pas au cloud :
+compilation MSVC, images, sons, cadence. Les défauts eux-mêmes sont dans `ecarts-aaa-unreal.md`.
+
+**Règle.** Un rang ne commence que si le précédent est vert, sauf mention. Pour chaque ligne : garder une capture (ou un extrait du journal)
+dans `production/qa/evidence/unreal-retour/`, nommée par son numéro, et noter **oui**, **non** ou **pas vu**. Rien n'est « fini » sans preuve.
+
+Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -Retour`.
+
+## Rang 1 : est-ce que ça tourne ?
+
+| N° | À vérifier | Réussi si |
+|---|---|---|
+| P01 | Compilation MSVC | aucune erreur ; aucun dossier mis de côté par le script |
+| P02 | Import des modèles, sons et matériaux | aucun rapport rouge ; aucun « absent » ou « introuvable » dans le journal ; les 41 nœuds de shader des effets compilent (jamais compilés au cloud) |
+| P03 | Tests dans Unreal, dont ceux qui ne tournent que là | tout vert, dont `BestSlayer.Menus.World`, `BestSlayer.HeroSequence.World`, `BestSlayer.Enemies.World` |
+| P04 | Accueil, puis une partie de chaque héros jusqu'au boss | pas de plantage ; héros et boss texturés, ni gris ni en formes simples |
+| P05 | Fermer le jeu puis le relancer | profil, réglages et touches gardés, sur le vrai disque Windows |
+
+## Rang 2 : est-ce qu'on y joue bien ?
+
+| N° | À vérifier | Réussi si | Écarts |
+|---|---|---|---|
+| P06 | Personnages en vue de jeu, Fonderie puis Radôme | héros et ennemis se détachent du décor sans liseré épais | R22, R31, R01 à R08 |
+| P07 | Caméra : épaule, murs, foule, secousses | ne traverse rien, ne tremble pas, ne reste jamais figée | C03, C11, C14, C46 |
+| P08 | Boss qui arrive pendant la mort ou le retour du héros | vue rendue au héros, boss cadré | C38, C46 |
+| P09 | Attaquer, viser et lancer la compétence en courant, clavier et manette | le corps suit le viseur, aucune touche perdue ou collée | C09, C21, C29, C37 |
+| P10 | Cartes, pause et perte de fenêtre pendant une charge ou un ultime | aucun coup ne part seul au retour | H23, H24, H39, T04 |
+| P11 | Annonces des boss et des ennemis au sol | la zone se lit avant le coup, sans cercle plat, et correspond à ce qui blesse | E03, E26, E37 |
+| P12 | Sens et couleur des décalques de zone, zone rouge du tutoriel | décalque à l'endroit, rouge lisible sur sol clair et sombre | FX, tutoriel |
+| P13 | 60 ennemis, dont 8 Tanks près d'un socle | image à 16,6 ms ou moins | E30 |
+| P14 | Mort de l'Astrarique | aucune image au-delà de 16,6 ms à l'éclatement | B27 |
+
+## Rang 3 : est-ce que c'est beau et clair ?
+
+| N° | À vérifier | Réussi si | Écarts |
+|---|---|---|---|
+| P15 | Effets en mêlée : lueurs, réfraction, coup de lentille d'ultime | pas de blanc qui mange l'écran, héros toujours visible | V01 à V35, C42 |
+| P16 | Silhouette du héros derrière un obstacle | visible sans gêner ; aucun damier ni matériau manquant | FX |
+| P17 | Arrivée des quatre boss | porte, saut, Faille et sortie de terre lisibles, sans repère en double | B18, B22, B28 |
+| P18 | Mort des quatre boss | chaîne du Contremaître dans la main puis couchée au sol ; pièces, dissolution, flaque qui s'étale | B19, B21, B25, V25 |
+| P19 | Arrivées, morts, retours et victoire des quatre héros | poses justes sur les vrais squelettes, remparts de Brèche posés | C35, C36, H16, H07 |
+| P20 | Charge de Sévère, lance de Demain-9, onde de Brèche, lames du Fantassin | l'effet part du membre qui frappe et touche la cible | H02 à H45 |
+| P21 | Dalles du Fissureur, nom de l'Élite Volant | faces et matière justes, nom jamais caché par les ailes | E25, E28 |
+| P22 | Radôme : piste, poussière, ciel, flaques | clair comme la capture Godot, aucune traînée violette | R14 à R16, R34 |
+| P23 | HUD, cartes, pause, options en 16:9, 21:9 et 4:3 | rien de coupé ni de superposé, barres d'ennemis bien placées | U01 à U27 |
+| P24 | Touches : changer l'esquive en AZERTY et à la manette, relancer | la nouvelle touche agit et s'affiche partout | C13, C43, U12, T03 |
+
+## Rang 4 : à écouter, casque sur les oreilles
+
+| N° | À vérifier | Réussi si | Écarts |
+|---|---|---|---|
+| P25 | Vague pleine avec boss | aucun coup ni alerte coupé ; 64 voix réelles dans `au.debug.sounds` | S13 |
+| P26 | Impacts, parades, orbes renvoyés des quatre héros | matière et poids distincts, pas de bouillie | S01, S05, S07 |
+| P27 | Les quatre boss, de l'arrivée à la mort | chaque attaque dangereuse s'entend venir | S22 à S25 |
+| P28 | Défaite contre le Grand Recycleur | la scie se tait | S19 |
+| P29 | Musique : accueil, vague, boss, victoire, défaite | passages sans trou ni saut, tempo suivi | S06, S09, S20 |
+| P30 | Volumes à 50 %, en partie et au tutoriel | mêmes niveaux partout | U16, T08 |
+
+## Rang 5 : tutoriel et entraînement
+
+| N° | À vérifier | Réussi si | Écarts |
+|---|---|---|---|
+| P31 | Tutoriel complet avec les quatre héros, clavier et manette | chaque étape se valide à l'endroit indiqué | T01 à T04 |
+| P32 | Entraînement : dix relances de boss, changement de boss en pleine attaque | aucun reste d'effet, aucun corps qui s'enfonce, mémoire stable | B26 |
+
+## Ensuite
+
+Nouveaux relecteurs sans contexte sur ces captures, puis les mêmes cadrages dans Godot, côte à côte. La note peut alors dépasser 7/10.
