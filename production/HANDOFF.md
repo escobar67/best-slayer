@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Porter Demain-9 vers Unreal ») : **percée et Élan de Demain-9, second tour AAA (H28 à H32)** : la lance
+  part de côté et finit au bout du pied, dans l'axe du coup ; l'étoile éclate sur la cible au contact (`OnDemain9HitBP`), rien
+  si le coup rate ; deux lances de bord au rayon frappé, lu dans le kit ; l'écho de l'Élan rejoue la même lance, plus pâle ;
+  sablier de secours de l'ancre sans matériau lumineux. `DemainThrust` retiré. 504/504 tests au cloud, `check-engine.sh`
+  sans erreur. Relecteur neuf : 7,5/10, ses remarques corrigées ensuite, pas renotées. **Jamais compilé avec MSVC ni vu en jeu.**
+  Preuve : `production/qa/evidence/unreal-demain9-aaa-2026-12-22/tour2-percee-sur-ennemi.png` (aperçu hors moteur).
+  Attend le PC : accord de la pointe avec la jambe animée, halo réel, lecture en mêlée.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 16`.
 - 2026-12-23 (Claude, fil « Porter Demain-9 vers Unreal ») : **effets de Demain-9 refaits après le contrôle AAA (H08, H10, H11, H13)**,
   dans `Vfx/BSDemainFx` : lances de temps et traîne argentée du dash ; lance qui part avec la percée et la suit, du côté opposé
   à la caméra d'épaule ; charge entretenue, qui suit le corps ; ancre = cadran de sept éclats qui se vide (les deux cônes de

@@ -40,10 +40,15 @@ public:
 	void Dash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ClearCm = 100000.f, float RightCm = 100000.f, float LeftCm = 100000.f);
 	/** Pas instantané (aller, retour, ultime) : la traîne se pose sur tout le trajet. */
 	void Leap(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Start, const FVector& Finish);
-	/** Départ d'une ruée : dès cette image, la lance s'étire entre ce point et l'héroïne. bHeavy : Élan ; bLeft : la lance maîtresse passe à gauche (voir PassLeft). */
-	void LungeStart(const FVector& From, const FVector& Dir, bool bHeavy, bool bLeft = false);
-	/** Arrivée : la lance se dissout, et un point d'impact seul marque le bout (la touche, elle, se voit sur l'ennemi). */
+	/** Départ d'une ruée : dès cette image, la lance s'étire entre ce point et l'héroïne. bHeavy : Élan ; RadiusCm : rayon frappé ; bLeft : la lance maîtresse passe à gauche (voir PassLeft). */
+	void LungeStart(const FVector& From, const FVector& Dir, bool bHeavy, float RadiusCm = 90.f, bool bLeft = false, float RightCm = 100000.f, float LeftCm = 100000.f);
+	/** Une cible touchée par la ruée : l'étoile éclate sur elle, au contact ; une seule par ruée, des éclats pour les suivantes. */
+	void LungeHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, bool bHeavy);
+	/** Arrivée : la lance se dissout ; rien ne marque le bout, seule une touche se voit (LungeHit). */
 	void LungeEnd(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& To, float ClearCm = 100000.f);
+	/** Écho de l'Élan : la même lance rejouée, plus pâle. */
+	void Echo(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, float RadiusCm, bool bHit, float ClearCm = 100000.f,
+		float RightCm = 100000.f, float LeftCm = 100000.f) const;
 	/** Chaque image, entre Sim.BeginFrame et Sim.Step. */
 	void Step(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSDemainFxFrame& Frame, float Dt);
 	/** Changement de héros ou de partie. */
@@ -52,12 +57,12 @@ public:
 	bool IsLunging() const { return bLunge; }
 	/** Axe réel de la ruée, pente comprise. */
 	FVector Axis(const FVector& Feet) const;
-	/** De quel côté passe la lance : à l'opposé de l'œil, sauf si un mur y prend la place (cm libres à droite et à gauche). */
-	static bool PassLeft(const FVector& Feet, const FVector& Along, const FVector& Eye, float RightCm, float LeftCm);
+	/** De quel côté part la lance : celui où elle ne barre pas le corps, sauf si un mur y prend la place (cm libres à droite et à gauche). */
+	static bool PassLeft(const FVector& Feet, const FVector& Along, const FVector& Eye, float RadiusCm, float RightCm, float LeftCm);
 	/** Côté où passe la lance maîtresse, à plat. */
 	FVector Beside(const FVector& Feet) const;
-	/** D'où sort la pointe de la lance maîtresse, le corps étant en Feet. */
-	FVector Shoulder(const FVector& Feet) const;
+	/** Pied tendu, d'où sort la pointe de la lance maîtresse, le corps étant en Feet. */
+	FVector Foot(const FBSVfxConfig& Cfg, const FVector& Feet) const;
 
 	/** Clé de l'ancre et première clé des traînes dans FBSVfxSim. */
 	static constexpr int32 AnchorKey = 5200;
@@ -70,12 +75,12 @@ private:
 	/** Une impulsion de la charge : aiguilles de temps aspirées vers le buste, qu'elles suivent s'il marche. */
 	struct FPulse { float Age = 0.f; float Ratio = 0.f; int32 Turn = 0; };
 	void DrawPulse(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FPulse& Pulse) const;
-	/** Part de l'écart latéral que le décor permet, 0 à 1. */
-	static float Room(float SideCm);
+	/** Écart d'une lance de bord : son flanc est à la limite du rayon frappé, ou devant le mur (cm). */
+	float Edge(float FreeCm, float WidthCm) const;
 	/** Aiguilles tenues autour d'elle pendant la charge. */
 	void ChargeHands(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float Ratio) const;
-	/** Toutes les lances de la ruée, le corps étant en Feet ; bHold : tenues cette image, sinon laissées à se dissoudre. */
-	void Lances(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, bool bHold) const;
+	/** Toutes les lances de la ruée, le corps étant en Feet ; bHold : tenues cette image, sinon laissées à se dissoudre ; Fade : force de l'ensemble. */
+	void Lances(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, bool bHold, float Fade = 1.f) const;
 
 	FVector From = FVector::ZeroVector;
 	FVector Last = FVector::ZeroVector;
@@ -90,9 +95,15 @@ private:
 	/** 1 : lance à droite ; −1 : à gauche. */
 	float Hand = 1.f;
 	/** Au-delà, les lances ont toute leur place (cm). */
-	static constexpr float SideOpen = 120.f;
+	static constexpr float SideOpen = 160.f;
 	float SideClear = SideOpen;
 	float OtherClear = SideOpen;
+	/** Rayon frappé par la ruée en cours (cm). */
+	float HitRadius = 90.f;
+	/** Dernier Élan : ses échos repassent du même côté. */
+	float HeavyHand = 1.f;
+	/** La ruée en cours a déjà montré sa touche. */
+	bool bStruck = false;
 	FVector Camera = FVector::ZeroVector;
 	/** Plus près de l'œil que ceci, lances et filets s'effacent (cm). */
 	float NearEye = 370.f;
