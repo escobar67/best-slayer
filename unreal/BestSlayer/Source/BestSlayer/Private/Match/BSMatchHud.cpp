@@ -316,6 +316,11 @@ void UBSMatchHudWidget::WatchBoss(float Dt, float LiveDt)
 	ABSBossBase* Now = D ? D->GetBoss() : nullptr;
 	if (Now != Boss.Get())
 	{
+		if (ABSBossBase* Before = Boss.Get())
+		{
+			Before->OnStaggerChanged.RemoveDynamic(this, &UBSMatchHudWidget::HandleStagger);
+			Before->OnStaggered.RemoveDynamic(this, &UBSMatchHudWidget::HandleStaggered);
+		}
 		Boss = Now;
 		BossBar.Stop();
 		SeenPhase = 1;
@@ -334,7 +339,16 @@ void UBSMatchHudWidget::WatchBoss(float Dt, float LiveDt)
 			Show.Age = 0.f;
 			Show.bRevealed = false;
 			Show.Accent = FLinearColor(FColor::FromHex(BossJson.TextOr(Now->BossId.ToString() + TEXT(".model.telegraph"), TEXT("#E0331F"))));
-			BossBar.Start(Data.PhaseThresholds, Intro, Show.RevealS);
+			// Double Boss : la barre passe à celui que le joueur frappe, déjà entré en scène ; ni carte-titre ni éclair
+			const bool bMet = Now->GetBossState() != EBSBossState::Intro;
+			if (bMet)
+			{
+				Show.bRevealed = true;
+				Show.CardAge = 1000.f;
+				Show.FlashAge = 1000.f;
+				SeenPhase = Now->GetBossPhase();
+			}
+			BossBar.Start(Data.PhaseThresholds, bMet ? 0.f : Intro, bMet ? 0.f : Show.RevealS);
 		}
 	}
 	TickBossShow(Now, Dt, LiveDt);
@@ -431,7 +445,10 @@ void UBSMatchHudWidget::WatchThreats(const ABSMatchDirector& D)
 		T.DistM = static_cast<float>(FVector::Dist(Here, At)) / 100.f;
 		if (T.DistM <= BSMatchPlay::ThreatFarM && AimAt(At, Aspect, 0.95f, T.Way)) { Threats.Add(T); }
 	};
-	if (const ABSBossBase* Big = D.GetBoss(); Big && !Big->IsDead()) { Look(Big->GetActorLocation(), FBSMatchThreat::EKind::Boss); }
+	for (const TWeakObjectPtr<ABSBossBase>& Up : D.GetBosses())
+	{
+		if (const ABSBossBase* Big = Up.Get(); Big && !Big->IsDead()) { Look(Big->GetActorLocation(), FBSMatchThreat::EKind::Boss); }
+	}
 	for (const TWeakObjectPtr<ABSEnemyBase>& Weak : D.GetEnemies())
 	{
 		if (const ABSEnemyBase* Foe = Weak.Get(); Foe && !Foe->IsDead())
