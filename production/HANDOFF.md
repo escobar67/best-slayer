@@ -5126,3 +5126,11 @@
 - Relecture par un agent neuf : 7/10. Corrigés ensuite, pas renotés : effets qui restaient, disparitions sèches, geste trop bref de dos, front en retard, bûcher non testé.
 - H39 (touche de manette tenue pendant la pause ou les cartes) : hors de cette PR, la règle vient de la PR 506 (verrou de touche), posée au branchement par le fil d'intégration.
 - ATTEND LE PC : compilation MSVC, les deux tests de pause, victoire en pleine salve, lancer vu en jeu. De dos, les mains passent devant le corps entre 0,1 et 0,3 s : un vrai clip de lancer ferait mieux.
+
+## 2026-12-23 — Unreal : effets AAA, ennemis, reprises du contrôle qualité (claude/project-thread-4xk2a2-cloud, 32a9c4a0)
+- Fusionnées : PR 517 (ennemis) et 493 (effets AAA). `run.sh` 684/684, `check-engine.sh` 348 .cpp, 0 erreur. JAMAIS compilé avec MSVC, rien vu en jeu.
+- C08 : les orbes se renvoient sur tout l'arc du coup, à chaque tick actif (`FBSHeroCombat::OrbSector`). D-36 : la jauge de déséquilibre des boss lit l'étiquette du coup (`Bosses/BSBossHitTag.h`).
+- C46 : un boss qui entre pendant un plan du héros rend la vue au héros. B25 : chaîne du Contremaître accrochée à l'os de la main. B28 : plus de cônes sur la sortie de terre. V25 : la flaque s'étale.
+- B27 en partie : seules les cinq plus grosses pièces de l'Astrarique portent une ombre. Reste à préparer de vraies pièces statiques à l'import.
+- ATTEND LE PC : `Automation RunTests BestSlayer.HeroSequence.World` (nouveau, C46) ; chaîne dans la main pendant toute la mort ; temps d'image à l'éclatement de l'Astrarique. Si MSVC refuse `GetBoneTransform(FName)` (`BSRecyclerShow.cpp`), prendre `GetSocketTransform` ; si `DSP/…` manque, ajouter `SignalProcessing` à `Build.cs`.
+- Ce qui reste à réécrire, dossier par dossier : `unreal/RESTE-A-REECRIRE.md`.

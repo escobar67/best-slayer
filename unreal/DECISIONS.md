@@ -12,7 +12,7 @@ Juan David peut renverser n'importe quelle ligne : on barre l'ancienne et on ajo
 
 ## 1. À appliquer dans le code
 
-D-01, D-02, D-03, D-05 et D-07 sont codés (2026-12-22, PR 494), testés au cloud, **jamais compilés par MSVC ni vus en jeu**. D-06 est codé par le fil de l'interface (2026-12-23). Reste D-04.
+D-01, D-02, D-03, D-05 et D-07 sont codés (2026-12-22, PR 494), testés au cloud, **jamais compilés par MSVC ni vus en jeu**. D-06 est codé par le fil de l'interface (2026-12-23). D-04 est codé (2026-12-23, fil des élites et vagues) : les sept ennemis sont dans le tirage.
 La colonne « Où » décrit le code d'avant correction.
 
 | N° | Correction | Où | Preuve attendue |
