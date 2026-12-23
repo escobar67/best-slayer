@@ -84,9 +84,18 @@ public:
 	void SetMove(const FVector& WorldDir);
 	/** Regard de la caméra (degrés). */
 	void SetAim(float YawDeg, float PitchDeg);
-	/** Perd la charge en cours sans rien lancer (Sévère) : le jeu relâche le clic à la place du joueur. */
+	/** Option « Aide à la visée » : aimant des frappes de mêlée. */
+	void SetAimAssist(bool bOn);
+	/** Lacet de la caméra, sans la correction d'épaule de la visée : le boss y lit le sens des esquives. À appeler après SetAim. */
+	void SetCameraYaw(float YawDeg) { if (!bInputLocked) { LookYaw = YawDeg; } }
+	/** Perd la charge en cours sans rien lancer, pour les quatre héros : le jeu relâche le clic à la place du joueur. */
 	void AbandonCharge();
-	/** Fin de partie : plus aucune entrée n'arrive au kit. */
+	/**
+	 * Relâche le clic d'un pion à la place du joueur (menus) : la charge se perd, rien ne part à la reprise. Vaut aussi
+	 * pour un héros sans volant (salle d'entraînement).
+	 */
+	static void ReleaseAttack(const AActor* Actor);
+	/** Fin de partie : plus aucune entrée n'arrive au kit, et rien de ce qui se préparait ne part. */
 	void SetInputLocked(bool bLocked);
 
 	// --- Lecture (HUD, partie) --------------------------------------------------------------------------------------
@@ -103,6 +112,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") bool CanRecallBlade() const;
 	/** Jauge d'ultime (0 à 1) ; −1 : pas d'ultime. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetUltimate() const;
+	/**
+	 * Second appui possible sur la compétence (rappel de Demain-9, remparts de Brèche) : ce qu'il fait, secondes qui
+	 * restent et leur part. Faux : aucun.
+	 */
+	bool GetSkillAgain(FString& OutWord, float& OutSeconds, float& OutShare) const;
+	/** Croissants de Sévère : total, prêts, et prochain clic (0 ou 1 lance, 2 finisher, −1 retour). Faux : autre héros. */
+	bool GetCrescents(int32& OutTotal, int32& OutReady, int32& OutNext) const;
 	/** Portée du coup de base (m) : le viseur dit quand un ennemi est assez près. */
 	float GetReachM() const;
 	/** Temps écoulé depuis la dernière attaque (s) : le viseur s'écarte. */

@@ -9,6 +9,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Enemies/BSEnemyBase.h"
+#include "Enemies/BSEnemyCues.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -325,6 +326,7 @@ void ABSAaaWorld::BeginPlay()
 	}
 
 	bReady = true;
+	CueHandle = BSEnemyCues::OnCue().AddUObject(this, &ABSAaaWorld::OnEnemyCue);
 	SpawnHandle = GetWorld()->AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &ABSAaaWorld::WatchSpawn));
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
@@ -343,6 +345,7 @@ void ABSAaaWorld::BeginPlay()
 void ABSAaaWorld::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	bReady = false;
+	BSEnemyCues::OnCue().Remove(CueHandle);
 	UnbindHero();
 	for (FBody& Body : Bodies)
 	{

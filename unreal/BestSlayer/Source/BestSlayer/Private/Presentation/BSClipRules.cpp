@@ -102,6 +102,22 @@ float BSClipRules::BlendAlpha(float Elapsed, float BlendS)
 	return T * T * (3.f - 2.f * T);
 }
 
+FVector BSClipRules::MirrorAxis(const FVector& Axis, const FVector& Side)
+{
+	// Un axe de rotation est un vecteur axial : le miroir garde sa part en travers du corps et retourne le reste
+	return Side * (2.0 * FVector::DotProduct(Axis, Side)) - Axis;
+}
+
+FString BSClipRules::OtherArmBone(const FString& Bone)
+{
+	for (const TCHAR* Part : {TEXT("Shoulder"), TEXT("Arm"), TEXT("ForeArm"), TEXT("Hand")})
+	{
+		if (Bone.Contains(FString(TEXT("Left")) + Part)) { return Bone.Replace(TEXT("Left"), TEXT("Right")); }
+		if (Bone.Contains(FString(TEXT("Right")) + Part)) { return Bone.Replace(TEXT("Right"), TEXT("Left")); }
+	}
+	return FString();
+}
+
 namespace
 {
 	/** Lâche les Count clips du dessous ; celui qui reste en bas est entier, il n'a plus rien à recouvrir. */

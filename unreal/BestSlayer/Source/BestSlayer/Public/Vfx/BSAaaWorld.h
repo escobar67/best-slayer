@@ -30,7 +30,10 @@ class UMeshComponent;
 class UPointLightComponent;
 class UPostProcessComponent;
 class UProceduralMeshComponent;
+class UBSHeroEntranceComponent;
 struct FBSCombatEventData;
+struct FBSEnemyCue;
+struct FBSHeroStageFx;
 struct FBSHitPacket;
 struct FBSItemDef;
 struct FBSMatchHit;
@@ -72,7 +75,7 @@ public:
 	/** Coup paré par le bouclier d'un Tank. */
 	static void ShieldBlock(const AActor* Tank, const FVector& From);
 	/** Ennemi projeté contre le décor : Point de contact, Normal sort du mur, SpeedMS = vitesse du recul. */
-	static void WallSlam(const AActor* Enemy, const FVector& Point, const FVector& Normal, float SpeedMS);
+	static void WallSlam(const AActor* Enemy, const FVector& Point, const FVector& Normal, float SpeedMS, float TopCm = 0.f);
 	static void Toad(const ABSCrapaud* Boss, EBSAaaToad Moment, const FVector& At, float RadiusCm = 0.f, bool bFirst = false, float SoundDelayS = 0.f);
 	/** Onde d'air nommée de vfx_aaa.json > shock ; HitRadiusCm : rayon du coup. */
 	static void Shock(const UObject* Context, const TCHAR* Name, const FVector& At, float HitRadiusCm = 0.f, float DelayS = 0.f);
@@ -142,7 +145,9 @@ private:
 	float Clock = 0.f;
 	float LastDeathS = -10.f, LastElementS = -10.f;
 	FVector LastDeathAt = FVector::ZeroVector;
-	int32 DeathWave = 0, DeathsMerged = 0;
+	/** Morts fondues dans la dernière planche ; la troisième la relance, plus large, au milieu de la grappe. */
+	int32 DeathsMerged = 0;
+	int32 HitSerial = 0;
 	/** Dernier coup paré : le même coup ne joue pas en plus l'impact d'un coup qui porte. */
 	TWeakObjectPtr<const AActor> BlockedBy;
 	float BlockedAt = -1.f;
@@ -173,7 +178,7 @@ private:
 	float GulpK = 0.f, SawSoundIn = 0.f, HeatDebt = 0.f, DrumDeg = 0.f;
 	int32 DrumSerial = 0;
 	int32 HookStepSeen = 0;
-	bool bWhirlSeen = false, bLaserSeen = false;
+	bool bWhirlSeen = false, bLaserSeen = false, bVentSeen = false;
 	FVector HookSeen = FVector::ZeroVector;
 	void StepToad(float Dt);
 	void StepForeman(float Dt);
@@ -207,7 +212,14 @@ private:
 	void Strike(AActor* Target, const FLinearColor& Color, bool bCrit, bool bHeavy);
 	UFUNCTION() void HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero);
 
+	/** Annonces des ennemis (BSEnemyCues) : choc au mur. */
+	FDelegateHandle CueHandle;
+	void OnEnemyCue(const FBSEnemyCue& Cue);
+
 	// --- Héros ---
+	TWeakObjectPtr<UBSHeroEntranceComponent> Staging;
+	FDelegateHandle StagingHandle;
+	void OnHeroStage(const FBSHeroStageFx& Fx);
 	TWeakObjectPtr<APawn> HeroPawn;
 	TWeakObjectPtr<UBSMatchHeroRig> Rig;
 	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;

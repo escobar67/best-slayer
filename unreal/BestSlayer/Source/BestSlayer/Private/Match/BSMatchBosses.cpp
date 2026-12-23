@@ -34,6 +34,9 @@ namespace
 		Out.Add(TEXT("tireur"), ABSPlayTireur::StaticClass());
 		Out.Add(TEXT("tank"), ABSPlayTank::StaticClass());
 		Out.Add(TEXT("petard"), ABSPlayPetard::StaticClass());
+		Out.Add(TEXT("fissureur"), ABSPlayFissureur::StaticClass());
+		Out.Add(TEXT("soigneur"), ABSPlaySoigneur::StaticClass());
+		Out.Add(TEXT("volant"), ABSPlayVolant::StaticClass());
 		return Out;
 	}
 

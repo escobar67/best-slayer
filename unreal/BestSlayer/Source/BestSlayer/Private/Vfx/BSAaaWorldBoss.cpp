@@ -109,6 +109,7 @@ void ABSAaaWorld::StepToad(float Dt)
 		{
 			// Départ entendu à la gueule, contact entendu au mur
 			Sound(TEXT("explosion"), Pose.Mouth + Pose.Dir * Pose.LengthCm);
+			Sound(TEXT("imp_mere_crachat"), Pose.Mouth);
 			Air.Play(TEXT("severe_fan"), FVector(Pose.Mouth.X, Pose.Mouth.Y, Pose.FloorZ), 0.f, DustUnder());
 		}
 	}
@@ -212,7 +213,8 @@ void ABSAaaWorld::StepForeman(float Dt)
 					Sim.Burst(Cfg.Bursts.Smoke, Chips, Hook, FVector(0, 0, 1), Cfg.Soot);
 				}
 			});
-			Sound(bHard ? TEXT("rec_etincelles") : TEXT("shield_block"), Hook);
+			// Lancer et ancrage ont déjà leur son (clip du boss, contremaitre.hook_planted) : seule la traction en manque
+			if (Step == EBSHookStep::Pull) { Sound(TEXT("imp_contremaitre"), Hook); }
 		}
 		HookSeen = Hook;
 	}
@@ -255,7 +257,7 @@ void ABSAaaWorld::ScrapBreak(const AActor* Scrap, UMeshComponent* Shown, float S
 	}
 	const FVector At = Shown ? Shown->Bounds.Origin : Scrap->GetActorLocation();
 	W->Vfx->Play(At, 0.9f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::ScrapBreak(Sim, Cfg, At, SizeCm); });
-	W->Sound(TEXT("rec_etincelles"), At);
+	W->Sound(TEXT("imp_grand_recycleur"), At);
 	if (Shown)
 	{
 		Shown->SetVisibility(false, true);
@@ -274,6 +276,8 @@ void ABSAaaWorld::StepRecyclerHeart(float Dt)
 	const ABSGrandRecycleur* Boss = Recycler.Get();
 	const bool bAlive = Boss && !Boss->IsDead();
 	const bool bOpen = bAlive && Boss->IsExposed();
+	if (bOpen && !bVentSeen) { Sound(TEXT("recycleur_vapeur"), RecyclerCore()); }
+	bVentSeen = bOpen;
 	OpenK = FMath::FInterpConstantTo(OpenK, bOpen ? 1.f : 0.f, Dt, 4.f);
 	if (!bAlive)
 	{
@@ -336,8 +340,9 @@ void ABSAaaWorld::StepRecycler(float Dt)
 		SawSoundIn -= Dt;
 		if (SawSoundIn <= 0.f)
 		{
-			SawSoundIn = 0.7f;
+			// Raclements espacés sans rythme : la boucle des scies fait le fond
 			++DrumSerial;
+			SawSoundIn = FMath::Lerp(1.3f, 2.6f, BSVfxMath::Hash(DrumSerial, 6));
 			Sound(TEXT("rec_etincelles"), Bands[DrumSerial % Bands.Num()].Center);
 		}
 	}

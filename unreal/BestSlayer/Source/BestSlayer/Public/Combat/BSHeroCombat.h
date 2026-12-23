@@ -328,6 +328,10 @@ public:
 	bool IsSpinThrowOpen(int32 LateTicks) const;
 	/** La charge se perd sans coup (compétence, ultime). */
 	void CancelCharge();
+	/** Perd la charge au prochain tick sans rien lancer (le jeu relâche le clic à la place du joueur) ; il faut rappuyer pour recharger. */
+	void AbandonCharge() { bAbandonAsked = true; }
+	/** Fin de partie : au prochain tick, tout coup, plongée, charge ou préparation d'ultime s'arrête sans porter. */
+	void StandDown() { bStandDownAsked = true; }
 	/** Préparation de l'ultime : coup et charge coupés, petit bond HopSpeed (m/s), invulnérable jusqu'à EndUltimateWindup. */
 	void BeginUltimateWindup(float HopSpeed);
 	/** Fin de la préparation ; invulnérable encore InvulnerableTicks ticks. */
@@ -487,6 +491,8 @@ private:
 	bool bReturnCut = false;
 	int32 DashCatchTicks = 0;
 	bool bUltWindup = false;
+	bool bAbandonAsked = false;
+	bool bStandDownAsked = false;
 	bool bTickSkipped = false;
 
 	bool bPlunging = false;

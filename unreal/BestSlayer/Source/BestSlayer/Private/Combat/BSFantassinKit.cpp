@@ -154,6 +154,22 @@ FBSFantassinEventData& FBSFantassinKit::Emit(EBSFantassinEvent Type, const FVect
 	return E;
 }
 
+void FBSFantassinKit::StandDown()
+{
+	// Les lames déjà parties ne touchent plus personne (Godot refuse tout coup dès la fin)
+	for (const FBSBlade& Blade : Blades)
+	{
+		Emit(EBSFantassinEvent::BladeFizzle, Blade.Position);
+	}
+	Blades.Reset();
+	bManualRecall = false;
+	if (UltWindupTicks >= 0)
+	{
+		UltWindupTicks = -1;
+		Emit(EBSFantassinEvent::UltCancel, FVector(0, 0, 0));
+	}
+}
+
 float FBSFantassinKit::CooldownRatio() const
 {
 	if (HasBladeOut())
@@ -367,6 +383,7 @@ void FBSFantassinKit::StartReturn(FBSBlade& Blade)
 		FBSFantassinEventData& E = Emit(EBSFantassinEvent::BladeTurn, Blade.Position);
 		E.Dir = Blade.Direction;
 		E.BladeId = Blade.Id;
+		E.bSecondary = !Blade.bPrimary;
 	}
 }
 
@@ -375,7 +392,9 @@ void FBSFantassinKit::Caught(const FVector& Feet, FBSHeroCombat& Combat)
 	CooldownTicks = BSFantassinKitDetail::TicksUp(CooldownLeft() * (1.f - Config.CatchRefund));
 	const bool bCut = bManualRecall && !Combat.IsDead();
 	bManualRecall = false;
-	Emit(EBSFantassinEvent::BladeCatch, Feet + FVector(0.0, 0.0, HandHeight)).bEmpowered = bCut;
+	FBSFantassinEventData& E = Emit(EBSFantassinEvent::BladeCatch, Feet + FVector(0.0, 0.0, HandHeight));
+	E.bEmpowered = bCut;
+	E.Trauma = bCut ? CatchTrauma : 0.f; // la lame rappelée pèse dans la main ; jamais de gel, le coup suivant doit partir
 	if (bCut)
 	{
 		Combat.OpenReturnCut(Config.ReturnCutTicks, Config.ReturnCutBonus * Stats.RecallCutMult);
@@ -415,6 +434,8 @@ void FBSFantassinKit::TickBlades(const FVector& Feet, FBSHeroCombat& Combat, IBS
 	}
 	const FVector Hand = Feet + FVector(0.0, 0.0, HandHeight);
 	bool bCaught = false;
+	bool bUltCaught = false;
+	int32 UltLeft = 0;
 	for (int32 I = 0; I < Blades.Num();)
 	{
 		FBSBlade& B = Blades[I];
@@ -445,6 +466,7 @@ void FBSFantassinKit::TickBlades(const FVector& Feet, FBSHeroCombat& Combat, IBS
 			if (Left < BladeCatchDistance)
 			{
 				bCaught |= B.bPrimary;
+				bUltCaught |= B.bFromUlt;
 				bGone = true;
 			}
 			else
@@ -466,8 +488,13 @@ void FBSFantassinKit::TickBlades(const FVector& Feet, FBSHeroCombat& Combat, IBS
 			continue;
 		}
 		B.Velocity = (B.Position - Prev) / TickS;
+		UltLeft += B.bFromUlt ? 1 : 0;
 		HitWithBlade(B, Prev, Feet, Combat, World);
 		++I;
+	}
+	if (bUltCaught && UltLeft == 0)
+	{
+		Emit(EBSFantassinEvent::UltCaught, Hand).bFromUlt = true;
 	}
 	if (bCaught)
 	{
@@ -564,6 +591,7 @@ void FBSFantassinKit::AddMarks(uint64 TargetId, int32 Count, IBSHeroWorld& World
 		M = &Marks.AddDefaulted_GetRef();
 		M->TargetId = TargetId;
 	}
+	const int32 Before = M->Count;
 	M->Count = FMath::Min(M->Count + Count, MarkLimit());
 	M->Left = Config.MarkDuration;
 	FVector Feet = FVector(0, 0, 0);
@@ -571,6 +599,7 @@ void FBSFantassinKit::AddMarks(uint64 TargetId, int32 Count, IBSHeroWorld& World
 	FBSFantassinEventData& E = Emit(EBSFantassinEvent::EmpriseMark, Feet);
 	E.TargetId = TargetId;
 	E.Count = M->Count;
+	E.bEmpowered = Before < Config.MaxMarks && M->Count >= Config.MaxMarks; // mûre : l'éclat est prêt
 }
 
 float FBSFantassinKit::Rip(uint64 TargetId, bool bReduceCooldown, FBSHeroCombat& Combat, IBSHeroWorld& World)

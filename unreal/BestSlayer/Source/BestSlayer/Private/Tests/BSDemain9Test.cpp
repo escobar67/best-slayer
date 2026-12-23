@@ -1078,4 +1078,79 @@ BS_TEST(FBSDemain9SignalsTest, "BestSlayer.Demain9.Events.EchoIdsAndUltimateRead
 	BS_PASS;
 }
 
+// --- Le jeu relâche le clic à la place du joueur : cartes, pause, fin de partie --------------------------------------
+
+namespace
+{
+	/** Garde le clic jusqu'à la charge pleine de l'Élan ; vrai si elle y arrive. */
+	bool D9ChargeFully(FD9Rig& R)
+	{
+		R.In.bAttackPressed = true;
+		R.In.bAttackHeld = true;
+		for (int32 I = 0; I < 300 && !(R.Kit.IsCharging() && R.Kit.ChargeRatio() >= 1.f); ++I) { R.Step(); }
+		return R.Kit.IsCharging() && R.Kit.ChargeRatio() >= 1.f;
+	}
+}
+
+BS_TEST(FBSDemain9AbandonTest, "BestSlayer.Demain9.Charge.AbandonThrowsNothing")
+{
+	for (const bool bStillHeld : {false, true})
+	{
+		FD9Rig R;
+		R.World.AddEnemy(FVector(3.0, 0, 0));
+		BS_TRUE("Charge pleine", D9ChargeFully(R));
+		R.Kit.AbandonCharge();
+		R.In.bAttackHeld = bStillHeld; // clic lâché par le jeu, ou encore tenu au retour du menu
+		R.Step(90);
+		BS_FALSE("Charge perdue, et le clic tenu ne la relance pas", R.Kit.IsCharging());
+		BS_EQ("Annulation annoncée", R.CountEvents(EBSDemain9Event::ChargeCancel), 1);
+		R.In.bAttackHeld = false;
+		R.Step(60);
+		BS_EQ("Aucun Élan", R.World.CountTag(TEXT("elan")), 0);
+		BS_TRUE("La charge suivante se remplit", D9ChargeFully(R));
+		R.In.bAttackHeld = false;
+		R.Step();
+		BS_TRUE("Et part", R.Kit.IsLunging());
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSDemain9StandDownTest, "BestSlayer.Demain9.MatchEnd.NothingFires")
+{
+	FD9Rig R;
+	R.World.AddEnemy(FVector(3.0, 0, 0));
+	R.Kit.GetGauge().SetCharge(R.Kit.GetGauge().MaxCharge);
+	R.In.bUltimatePressed = true;
+	R.Step(5);
+	BS_TRUE("Ultime en préparation", R.Kit.IsUltimateWindup());
+	R.Kit.StandDown();
+	R.Step(240);
+	BS_FALSE("Plus d'ultime", R.Kit.IsCasting());
+	BS_EQ("Aucun appui", R.World.CountTag(TEXT("appui")), 0);
+	BS_EQ("Aucun écho", R.World.CountTag(TEXT("echo")), 0);
+	R.Kit.GetGauge().SetCharge(R.Kit.GetGauge().MaxCharge);
+	R.In.bUltimatePressed = true;
+	R.Step(120);
+	BS_TRUE("Partie suivante : l'ultime marche", R.World.CountTag(TEXT("appui")) > 0);
+	FD9Rig L;
+	L.World.AddEnemy(FVector(3.0, 0, 0));
+	BS_TRUE("Charge pleine", D9ChargeFully(L));
+	L.In.bAttackHeld = false;
+	L.Kit.StandDown();
+	L.Step(90);
+	BS_EQ("L'Élan ne part pas", L.World.CountTag(TEXT("elan")), 0);
+	// Piqué coupé au tick même où il touche le sol
+	FD9Rig P;
+	P.World.HeroPos = FVector(0, 0, 3.0);
+	P.Step(3);
+	P.Click();
+	for (int32 I = 0; I < 120 && !(P.Kit.IsDiving() && P.Grounded()); ++I) { P.Step(); }
+	BS_TRUE("Piqué au ras du sol", P.Kit.IsDiving());
+	P.Kit.StandDown();
+	P.Step(30);
+	BS_EQ("Aucune réception", P.CountEvents(EBSDemain9Event::DiveLand), 0);
+	BS_FALSE("Plus de Piqué", P.Kit.IsDiving());
+	BS_PASS;
+}
+
 #endif

@@ -36,6 +36,10 @@ struct BESTSLAYER_API FBSRosterAnimConfig
 	float Blend = 0.09f;
 	/** Avance (s) laissée à un effet immédiat avant l'impact du clip (poses > kit > lead_s). */
 	float LeadS = 0.05f;
+	/** Même avance pour le relâché de la charge ; négatif = LeadS. Longue, le bras levé s'abat avant de s'ouvrir. */
+	float ReleaseLeadS = -1.f;
+	/** Fondu de la pose de charge vers le relâché (s) ; négatif = Blend. */
+	float ReleaseBlendS = -1.f;
 	/** Sort aérien de Sévère : délai (s) entre le signal et l'impact du jeu ; négatif = plongeon joué du début. */
 	float PlungeLeadS = -1.f;
 	float MoveThresholdMS = 0.6f;

@@ -233,16 +233,25 @@ bool FBSAaaFlipConfig::Load(const FBSFlatJson& Feedback, const FBSFlatJson& Aaa,
 	const TArray<FString> Skip = Aaa.Texts(TEXT("flip.skip"));
 	const TArray<FString> ZoneSkip = Aaa.Texts(TEXT("flip.zone_skip"));
 	const TArray<FString> Covered = Feedback.Texts(TEXT("flipbooks.hero_effects"));
+	// Nos propres planches (vfx_aaa.json > flip.effects) s'ajoutent à celles du jeu Godot, ou les remplacent au même nom
+	const TArray<FString> Mine = Children(Aaa, TEXT("flip.effects."));
+	TArray<FString> Names = Mine;
 	for (const FString& Name : Children(Feedback, TEXT("flipbooks.effects.")))
 	{
+		if (!Names.Contains(Name)) { Names.Add(Name); }
+	}
+	for (const FString& Name : Names)
+	{
+		const bool bMine = Mine.Contains(Name);
+		const FBSFlatJson& From = bMine ? Aaa : Feedback;
 		FEffect E;
 		E.Name = Name;
 		E.bHeroCover = Covered.Contains(Name);
-		const FString Base = FString(TEXT("flipbooks.effects.")) + Name;
-		const int32 Rows = Feedback.ArrayNum(Base);
+		const FString Base = FString(bMine ? TEXT("flip.effects.") : TEXT("flipbooks.effects.")) + Name;
+		const int32 Rows = From.ArrayNum(Base);
 		for (int32 I = 0; I < Rows; ++I)
 		{
-			const FBlock B{Feedback, FBSFlatJson::Key(Base, I) + TEXT("."), OutErrors};
+			const FBlock B{From, FBSFlatJson::Key(Base, I) + TEXT("."), OutErrors};
 			const FString SheetName = B.Str(TEXT("sheet"), TEXT(""));
 			const FBSAaaLayer L = ReadLayer(B, *this, SheetName);
 			if (Skip.Contains(SheetName))

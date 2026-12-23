@@ -10,6 +10,17 @@ namespace BSItemCueFxDetail
 	constexpr double SameBurstM = 1.4;
 	constexpr int32 FullBursts = 3;
 	constexpr int32 MaxBursts = 9;
+	/** Surface (m²) couverte d'effets entiers, puis d'effets tout court, pendant la fenêtre. */
+	constexpr float FullAreaM2 = 85.f;
+	constexpr float MaxAreaM2 = 260.f;
+	constexpr double SameVitalS = 0.2;
+
+	/** États du héros (soin, bouclier, second souffle, coup prêt) : ils se jouent sur lui et ne cèdent jamais à la foule. */
+	bool IsVital(const FBSItemCue& Cue)
+	{
+		return Cue.Shape == EBSItemCue::Pulse || Cue.Shape == EBSItemCue::Ready || Cue.Shape == EBSItemCue::Broken || Cue.Effect == TEXT("last_breath");
+	}
+	float AreaOf(const FBSItemCue& Cue) { return Cue.Shape == EBSItemCue::Burst ? PI * Cue.Radius * Cue.Radius : 0.f; }
 
 	FString LookKey(const FString& Effect, const TCHAR* Field) { return FString(TEXT("look.")) + Effect + TEXT(".") + Field; }
 
@@ -34,20 +45,31 @@ FBSItemCueGate::FAnswer FBSItemCueGate::Ask(const FBSItemCue& Cue, double NowS)
 		if (NowS - Recent[I].AtS > GateWindowS) { Recent.RemoveAt(I); }
 	}
 	FAnswer Out;
+	const bool bVital = IsVital(Cue);
 	int32 Bursts = 0;
+	float Area = AreaOf(Cue);
 	for (const FSeen& Seen : Recent)
 	{
-		++Bursts;
+		if (!Seen.bVital)
+		{
+			++Bursts;
+			Area += Seen.AreaM2;
+		}
 		if (!(Seen.Effect == Cue.Effect)) { continue; }
+		if (bVital && Seen.Shape == Cue.Shape && NowS - Seen.AtS < SameVitalS) { Out.Density = 0.f; } // un seul soin montré par rafale
 		if (Seen.bHeard && NowS - Seen.AtS < SameSoundS) { Out.bSound = false; }
 		if (Cue.Shape == EBSItemCue::Burst && NowS - Seen.AtS < SameBurstS && (Seen.At - Cue.From).SizeSquared() < SameBurstM * SameBurstM) { Out.Density = 0.f; }
 	}
 	// Traits et éclats comptent dans la foule comme les explosions : au-delà du plafond, plus rien ne se lit
-	if (Bursts >= MaxBursts)
+	if (bVital)
+	{
+		// Rien à alléger
+	}
+	else if (Bursts >= MaxBursts || (Bursts > 0 && Area > MaxAreaM2))
 	{
 		Out.Density = 0.f;
 	}
-	else if (Out.Density > 0.f && Bursts >= FullBursts)
+	else if (Out.Density > 0.f && (Bursts >= FullBursts || (Bursts > 0 && Area > FullAreaM2)))
 	{
 		Out.Density = 0.4f;
 	}
@@ -58,6 +80,9 @@ FBSItemCueGate::FAnswer FBSItemCueGate::Ask(const FBSItemCue& Cue, double NowS)
 		Mark.At = Cue.From;
 		Mark.AtS = NowS;
 		Mark.bHeard = Out.bSound;
+		Mark.bVital = bVital;
+		Mark.Shape = Cue.Shape;
+		Mark.AreaM2 = AreaOf(Cue);
 		Recent.Add(Mark);
 	}
 	return Out;
@@ -93,8 +118,7 @@ void BSItemCueFx::Play(FBSVfxSim& Sim, const FBSVfxConfig& Config, const FBSItem
 		{
 			// Retour d'entre les morts : une montée serrée sur le héros, le danger autour reste visible au réveil
 			BSVfxRecipes::ItemPulse(Sim, Config, From, Color);
-			BSVfxRecipes::ItemPulse(Sim, Config, From + FVector(0, 0, 55), Color);
-			BSVfxRecipes::ItemBloom(Sim, Config, From, FMath::Min(RadiusCm, 130.f), Color);
+			BSVfxRecipes::ItemWings(Sim, Config, From, Color);
 		}
 		else if (Style == TEXT("bloom")) { BSVfxRecipes::ItemBloom(Sim, Config, From, RadiusCm, Color); }
 		else { BSVfxRecipes::ItemBurst(Sim, Config, From, RadiusCm, Color, Density); }

@@ -5,6 +5,8 @@
 #include "Animation/AnimNodeBase.h"
 #include "BoneContainer.h"
 #include "BonePose.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Presentation/BSClipRules.h"
 
 void FBSClipAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
@@ -17,6 +19,10 @@ void FBSClipAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSecon
 		FlinchAxis = Player->GetFlinchAxis();
 		FlinchAngle = Player->GetFlinchAngle();
 		Spins = Player->GetSpins();
+		if (ArmPairs.Num() != Player->GetArmPairs().Num())
+		{
+			ArmPairs = Player->GetArmPairs();
+		}
 		if (FlinchBones.Num() != Player->GetFlinchBones().Num())
 		{
 			FlinchBones = Player->GetFlinchBones();
@@ -92,12 +98,63 @@ namespace
 	}
 }
 
+namespace
+{
+	/**
+	 * Échange les poses des deux bras, vues dans un miroir en travers du corps. On reflète l'écart de chaque os à la pose
+	 * de repos (bras en T, symétrique), dans le repère du maillage : l'orientation propre des os ne compte pas.
+	 */
+	void MirrorArms(FCompactPose& Pose, const TArray<TPair<FName, FName>>& Pairs)
+	{
+		const FBoneContainer& Bones = Pose.GetBoneContainer();
+		FCompactPose Rest;
+		Rest.SetBoneContainer(&Bones);
+		Rest.ResetToRefPose();
+		FCSPose<FCompactPose> RestSpace;
+		RestSpace.InitPose(Rest);
+		FCSPose<FCompactPose> PoseSpace;
+		PoseSpace.InitPose(Pose);
+		const auto Find = [&Bones](const FName& Name)
+		{
+			const int32 PoseIndex = Bones.GetPoseBoneIndexForBoneName(Name);
+			return PoseIndex == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(PoseIndex));
+		};
+		FVector Side = FVector::ZeroVector;
+		TMap<int32, FQuat> Turned;
+		for (const TPair<FName, FName>& Pair : Pairs)
+		{
+			const FCompactPoseBoneIndex Bone = Find(Pair.Key);
+			const FCompactPoseBoneIndex Other = Find(Pair.Value);
+			if (!Bone.IsValid() || !Other.IsValid() || Bone.IsRootBone())
+			{
+				continue;
+			}
+			if (Side.IsNearlyZero())
+			{
+				Side = (RestSpace.GetComponentSpaceTransform(Bone).GetLocation() - RestSpace.GetComponentSpaceTransform(Other).GetLocation()).GetSafeNormal();
+			}
+			const FQuat Turn = PoseSpace.GetComponentSpaceTransform(Other).GetRotation() * RestSpace.GetComponentSpaceTransform(Other).GetRotation().Inverse();
+			const FVector Axis = BSClipRules::MirrorAxis(FVector(Turn.X, Turn.Y, Turn.Z), Side);
+			const FQuat Wanted = (FQuat(Axis.X, Axis.Y, Axis.Z, Turn.W) * RestSpace.GetComponentSpaceTransform(Bone).GetRotation()).GetNormalized();
+			const FCompactPoseBoneIndex Parent = Bones.GetParentBoneIndex(Bone);
+			const FQuat* ParentTurned = Turned.Find(Parent.GetInt());
+			const FQuat ParentTurn = ParentTurned ? *ParentTurned : PoseSpace.GetComponentSpaceTransform(Parent).GetRotation();
+			Pose[Bone].SetRotation((ParentTurn.Inverse() * Wanted).GetNormalized());
+			Turned.Add(Bone.GetInt(), Wanted);
+		}
+	}
+}
+
 bool FBSClipAnimProxy::Evaluate(FPoseContext& Output)
 {
 	if (Clips.Num() == 0 || !ExtractPose(Clips[0], Output))
 	{
 		Output.ResetToRefPose();
 		return true;
+	}
+	if (Clips[0].bMirrorArms)
+	{
+		MirrorArms(Output.Pose, ArmPairs);
 	}
 	for (int32 I = 1; I < Clips.Num() && I < Fades.Num(); ++I)
 	{
@@ -106,6 +163,10 @@ bool FBSClipAnimProxy::Evaluate(FPoseContext& Output)
 		if (!ExtractPose(Clips[I], Next))
 		{
 			continue;
+		}
+		if (Clips[I].bMirrorArms)
+		{
+			MirrorArms(Next.Pose, ArmPairs);
 		}
 		for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
 		{
@@ -159,6 +220,30 @@ void UBSClipAnimInstance::DropOldest(int32 Count)
 	{
 		Clips.RemoveAt(0);
 		ClipRefs.RemoveAt(0);
+	}
+}
+
+void UBSClipAnimInstance::SetMirrorArms(bool bOn)
+{
+	if (Clips.Num() == 0)
+	{
+		return;
+	}
+	Clips.Last().bMirrorArms = bOn;
+	const USkeletalMeshComponent* Body = GetSkelMeshComponent();
+	const USkeletalMesh* Asset = Body ? Body->GetSkeletalMeshAsset() : nullptr;
+	if (!bOn || ArmPairs.Num() > 0 || !Asset)
+	{
+		return;
+	}
+	const FReferenceSkeleton& Skeleton = Asset->GetRefSkeleton(); // parents avant enfants
+	for (int32 I = 0; I < Skeleton.GetNum(); ++I)
+	{
+		const FString Other = BSClipRules::OtherArmBone(Skeleton.GetBoneName(I).ToString());
+		if (!Other.IsEmpty())
+		{
+			ArmPairs.Emplace(Skeleton.GetBoneName(I), FName(*Other));
+		}
 	}
 }
 

@@ -185,6 +185,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void PressAttack() { bPendingAttack = true; }
 	/** Clic tenu (Mur d'acier) : vrai tant que le bouton d'attaque est enfoncé. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void SetAttackHeld(bool bHeld) { bAttackHeldInput = bHeld; }
+	/** Fin de partie : plus rien ne part, ni appui en attente, ni coup, ni ultime. */
+	void StandDown()
+	{
+		bPendingAttack = bPendingDash = bPendingJump = bPendingSkill = bPendingUltimate = false;
+		Kit.StandDown();
+	}
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void PressDash() { bPendingDash = true; }
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void PressJump() { bPendingJump = true; }
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void PressSkill() { bPendingSkill = true; }

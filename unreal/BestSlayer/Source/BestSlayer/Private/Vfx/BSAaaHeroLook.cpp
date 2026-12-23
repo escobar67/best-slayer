@@ -10,6 +10,7 @@
 #include "GameFramework/Character.h"
 #include "HAL/IConsoleManager.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Progression/BSProgressionSubsystem.h"
@@ -240,7 +241,9 @@ void UBSAaaHeroLook::Step(APawn* Pawn, FName HeroId, const FBSAaaView& View, flo
 	}
 	if (Lens)
 	{
-		Lens->bEnabled = !Pawn->IsHidden();
+		// Un corps qui sort du sol ne se voit pas à travers lui (arrivée de Demain-9)
+		const UBSHeroEntranceComponent* Show = Pawn->FindComponentByClass<UBSHeroEntranceComponent>();
+		Lens->bEnabled = !Pawn->IsHidden() && !(Show && Show->ShouldHideXRay());
 	}
 	StepAura(*Pawn, Dt);
 	StepLamps(*Pawn, View);

@@ -54,7 +54,7 @@ BS_TEST(FBSAaaFlipDataTest, "BestSlayer.Aaa.Planches.Donnees")
 	BS_TRUE("Réglages complets", C.Load(D.Feedback, D.Aaa, E));
 	BS_EQ("Aucun réglage manquant", E.Num(), 0);
 	BS_EQ("Dix-neuf planches", C.Sheets.Num(), 19);
-	BS_EQ("Quatorze effets", C.Effects.Num(), 14);
+	BS_EQ("Quatorze effets de Godot et trois des héros", C.Effects.Num(), 17);
 	for (const TCHAR* Name : {TEXT("hit_light"), TEXT("hit_heavy"), TEXT("hit_area"), TEXT("hit_crit"), TEXT("hit_finisher"), TEXT("death"), TEXT("dash"), TEXT("explosion"),
 		TEXT("elem_foudre"), TEXT("elem_feu"), TEXT("elem_faille"), TEXT("zone_foudre"), TEXT("zone_feu"), TEXT("boss_shatter")})
 	{
@@ -244,6 +244,11 @@ BS_TEST(FBSAaaZoneTest, "BestSlayer.Aaa.Zones.RideauEtBattement")
 		Early = FMath::Max(Early, BSAaaZone::Pulse(0.76f, static_cast<float>(I) / 60.f));
 	}
 	BS_TRUE("Le battement monte vers le coup", Late > 0.8f && Early < 0.3f);
+	float Jump = 0.f;
+	for (int32 I = 1; I < 60; ++I) { Jump = FMath::Max(Jump, FMath::Abs(BSAaaZone::Pulse(0.95f, static_cast<float>(I) / 60.f, true) - BSAaaZone::Pulse(0.95f, static_cast<float>(I - 1) / 60.f, true))); }
+	BS_TRUE("Photosensible : aucun clignotement", Jump < 0.1f);
+	BS_TRUE("Coup porté : elle éclate", BSAaaZone::Struck(0.995f, 0.02f));
+	BS_TRUE("Coup annulé en route : elle s'efface sans éclat", !BSAaaZone::Struck(0.5f, 0.02f));
 	BS_EQ("Rouge : braise", BSAaaZone::PatternOf(FLinearColor(0.8f, 0.05f, 0.02f)), 0);
 	BS_EQ("Orange : braise", BSAaaZone::PatternOf(FLinearColor(1.f, 0.25f, 0.02f)), 0);
 	BS_EQ("Vert : acide", BSAaaZone::PatternOf(FLinearColor(0.1f, 0.9f, 0.03f)), 1);
@@ -428,6 +433,23 @@ BS_TEST(FBSAaaRecipesTest, "BestSlayer.Aaa.Recettes")
 	BSAaaRecipes::SwordArc(Sim, D.Vfx, Up * 100.0, X, 320.f, 60.f, 1.f, 12.f, true, FLinearColor(0.f, 0.8f, 0.7f));
 	BS_TRUE("La lame du coup sort", Sim.GetBlades().Num() > BladesBefore);
 	for (const FBSVfxBlade& B : Sim.GetBlades()) { BS_TRUE("La lame ne dépasse pas la portée", B.R1 <= 320.01f); }
+	// Chaque matière et chaque poids répondent autrement
+	const auto Hit = [&](BSAaaRecipes::EMatter Matter, BSAaaRecipes::EWeight Weight)
+	{
+		FBSVfxSim One;
+		One.Budget = D.Vfx.Budget;
+		BSAaaRecipes::Struck(One, D.Vfx, Matter, Weight, Up * 100.0, X, FLinearColor(0.f, 0.8f, 0.7f), 4);
+		return One;
+	};
+	using BSAaaRecipes::EMatter;
+	using BSAaaRecipes::EWeight;
+	const FBSVfxSim Light = Hit(EMatter::Metal, EWeight::Light), Crit = Hit(EMatter::Metal, EWeight::Crit), Final = Hit(EMatter::Stone, EWeight::Finisher);
+	BS_EQ("Petit coup : une entaille", Light.GetSpears().Num(), 1);
+	BS_EQ("Critique : deux traits croisés", Crit.GetSpears().Num(), 2);
+	BS_TRUE("Un final se voit trois fois plus grand", Final.GetSpears()[0].LengthCm > Light.GetSpears()[0].LengthCm * 3.f);
+	BSAaaRecipes::Death(Sim, D.Vfx, EMatter::Flesh, Up * 95.0, 1.9f, FLinearColor(0.f, 0.8f, 0.7f), 1);
+	BSAaaRecipes::Death(Sim, D.Vfx, EMatter::Metal, Up * 95.0, 1.9f, FLinearColor(0.f, 0.8f, 0.7f), 2);
+	BSAaaRecipes::Death(Sim, D.Vfx, EMatter::Stone, Up * 95.0, 1.9f, FLinearColor(0.f, 0.8f, 0.7f), 3);
 	float Debt = 0.f;
 	int32 Serial = 0;
 	for (int32 I = 0; I < 30; ++I)

@@ -122,7 +122,7 @@ void FBSVfxSim::EndOmen(int32 Id)
 	}
 	for (FBSVfxTongue& T : Tongues)
 	{
-		if (T.Omen == Id)
+		if (T.Omen == Id || T.Group == Id)
 		{
 			T.Life = T.Age < 0.f ? 0.f : FMath::Min(T.Life, T.Age + 0.1f);
 			T.Age = FMath::Max(T.Age, 0.f);
@@ -245,6 +245,18 @@ void FBSVfxSim::AddParticle(const FParticle& P)
 	if (Worst >= 0)
 	{
 		Particles[Worst] = P;
+	}
+	else if (P.Kind == EBSVfxPart::Flare)
+	{
+		// L'éclair d'une touche passe avant une poussière : il prend la place de la plus ancienne
+		for (FParticle& Old : Particles)
+		{
+			if (Old.Kind != EBSVfxPart::Flare)
+			{
+				Old = P;
+				return;
+			}
+		}
 	}
 }
 
@@ -1008,8 +1020,8 @@ void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust,
 	}
 	BuildParticles(Camera, Glow, Dust, Solid);
 	for (const FBSVfxTongue& T : Tongues) { BuildTongue(T, Camera, Glow); }
-	for (const FBSVfxBlade& B : Blades) { BuildBlade(B, false, Glow); }
-	for (const FBSVfxBlade& B : Held) { BuildBlade(B, true, Glow); }
+	for (const FBSVfxBlade& B : Blades) { BuildBlade(B, false, Camera, Glow); }
+	for (const FBSVfxBlade& B : Held) { BuildBlade(B, true, Camera, Glow); }
 	for (const FBSVfxTongue& T : HeldTongues) { BuildTongue(T, Camera, Glow); }
 	for (const FBSVfxSpear& S : Spears) { BuildSpear(S, Camera, Glow); }
 	for (const FBSVfxSpear& S : HeldSpears) { BuildSpear(S, Camera, Glow); }
@@ -1218,7 +1230,7 @@ void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfx
 	}
 }
 
-void FBSVfxSim::BuildBlade(const FBSVfxBlade& B, bool bHeld, FBSVfxMesh& Glow) const
+void FBSVfxSim::BuildBlade(const FBSVfxBlade& B, bool bHeld, const FVector& Camera, FBSVfxMesh& Glow) const
 {
 	using namespace BSVfxSimDetail;
 	const float L = bHeld ? 0.f : Phase(B.Age, B.Life);
@@ -1272,6 +1284,7 @@ void FBSVfxSim::BuildBlade(const FBSVfxBlade& B, bool bHeld, FBSVfxMesh& Glow) c
 				Show = Behind * Tear * (1.f - L * L) * (0.45f + 0.55f * SmoothStep(Head - 0.7f, Head, T));
 			}
 		}
+		Show *= FarFrom(P[I][1], Camera, B.NearCm);
 		C[I][0] = BSVfxMath::WithAlpha(B.Ramp.Core, Alpha(B.Energy * 1.6f, Show));
 		C[I][1] = BSVfxMath::WithAlpha(B.Ramp.Body, Alpha(B.Energy, Show));
 		C[I][2] = BSVfxMath::WithAlpha(B.Ramp.Deep, Alpha(B.Energy * 0.35f, Show));
@@ -1323,7 +1336,8 @@ void FBSVfxSim::BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMe
 			const float T = static_cast<float>(I) / N;
 			Mid[I] = S.From + D * (S.LengthCm * Head * T);
 			const float W = T < 0.75f ? FMath::Lerp(0.25f, 1.f, T / 0.75f) : FMath::Lerp(1.f, 0.f, (T - 0.75f) / 0.25f);
-			const float Far = FarFrom(Mid[I], Camera, S.NearCm);
+			const float Slim = S.TipCm > 0.f ? FMath::Lerp(S.TipThin, 1.f, SmoothStep(S.TipCm, S.TipCm * 1.6f, S.LengthCm * Head * (1.f - T))) : 1.f;
+			const float Far = FarFrom(Mid[I], Camera, S.NearCm) * Slim;
 			Half[I] = Wide * (W * Far);
 			const float Tear = SmoothStep(L * 1.3f - 0.4f, L * 1.3f - 0.05f, T);
 			Core[I] = BSVfxMath::WithAlpha(Mix(S.Ramp.Body, S.Ramp.Core, T), Alpha(S.Energy * 1.5f, Tear * (1.f - L * L) * FMath::Lerp(0.5f, 1.f, T) * Far));

@@ -40,6 +40,8 @@ class BESTSLAYER_API UBSMenuSubsystem : public UTickableWorldSubsystem
 	GENERATED_BODY()
 
 public:
+	/** Rejoue la même partie derrière le voile de chargement (touche Entrée en fin de partie courte). */
+	void Replay() { Restart(false); }
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	virtual void Deinitialize() override;
 	virtual void Tick(float DeltaTime) override;
@@ -66,6 +68,9 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+	/** Le test du menu pause (BSMenuPauseWorldTest) passe par la vraie prise de commandes. */
+	friend struct FBSMenuPauseProbe;
+
 	struct FEntry
 	{
 		EBSMenuScreenKind Kind = EBSMenuScreenKind::Home;

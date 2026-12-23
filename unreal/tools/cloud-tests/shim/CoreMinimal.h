@@ -43,6 +43,7 @@ public:
 	int32_t Len() const { return static_cast<int32_t>(Str.size()); }
 	bool EndsWith(const FString& P) const { return Str.size() >= P.Str.size() && Str.compare(Str.size() - P.Str.size(), P.Str.size(), P.Str) == 0; }
 	bool Contains(const FString& P) const { return Str.find(P.Str) != std::string::npos; }
+	FString Replace(const char* From, const char* To) const { FString R = *this; const std::string F(From), W(To); for (size_t I = 0; !F.empty() && (I = R.Str.find(F, I)) != std::string::npos; I += W.size()) { R.Str.replace(I, F.size(), W); } return R; }
 	FString Mid(int32_t Start, int32_t Count) const { FString R; if (Start < static_cast<int32_t>(Str.size()) && Count > 0) { R.Str = Str.substr(Start, Count); } return R; }
 private:
 	std::string Str;

@@ -19,6 +19,13 @@
 	"vignette_intensity": 0.35,
 	"_lamp_nits": "Luminance des optiques des projecteurs et des lampes (lue par build_radome.py).",
 	"lamp_nits": 12.0,
+	"_track": "Piste d'Unreal, réglée sur l'aperçu hors moteur contre la capture Godot du 2026-12-14 (luminance de la piste) : albedo_gain éclaircit l'asphalte, matte (0 à 1) éteint le lustre rasant, cracks noircit les fissures, specular = reflet de l'asphalte sec, puddle_level_offset < 0 agrandit les flaques du bord, puddle_rough_offset adoucit leur reflet, puddle_center_scale = 0 garde le centre sec. Lus par build_radome.py.",
+	"track": { "albedo_gain": 1.6, "matte": 0.85, "specular": 0.08, "cracks": 0.8, "puddle_level_offset": -0.03, "puddle_rough_offset": 0.2, "puddle_center_scale": 0.0 },
+	"_sky": "Ajouts au ciel de Godot : banks = bancs de nuages bas dorés dans la vue de jeu, volume = relief des nuages (0 = ciel d'origine). Lus par build_radome.py.",
+	"sky": { "banks": 0.85, "volume": 1.0 },
+	"_dust": "Poussière dorée (arena_radome.json > look_dusk > atmosphere) : dust_amount_scale = grains par grain de Godot ; gain et size_scale = éclat et taille par rapport à Godot ; ambient = part visible dos au soleil (le reste s'allume à contre-jour) ; min_pixel = taille minimale par mètre de distance ; softness = fondu du bord ; stretch = étirement dans le vent.",
+	"dust_amount_scale": 14.0,
+	"dust": { "gain": 7.0, "size_scale": 1.0, "stretch": 2.6, "ambient": 0.05, "min_pixel": 0.0026, "softness": 1.0 },
 	"_module_mesh_yaw_deg": "Correction de lacet des modules GLB si l'import les a tournés (0 = X travers, Y façade, Z haut).",
 	"module_mesh_yaw_deg": 0.0
 }

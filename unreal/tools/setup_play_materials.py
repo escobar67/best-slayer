@@ -230,7 +230,11 @@ if (Release > 0.0)
     ember = inside * keep * (1.0 - smoothstep(gone + 0.10, gone + 0.36, burn)) * smoothstep(0.36, 0.66, torn);
     flash = Flash * exp(-Release * 9.0) * gnaw * (0.12 + 0.88 * smoothstep(0.38, 0.72, N.Fbm(p * 1.4 + s * 0.6)));
 }
+#if RAYHITGROUPSHADER
+float3 facing = float3(0.0, 0.0, 1.0);
+#else
 float3 facing = cross(ddx(Where), ddy(Where));
+#endif
 float ground = smoothstep(0.5, 0.8, abs(facing.z) / max(length(facing), 0.000001));
 """
 

@@ -184,6 +184,12 @@ foreach ($script in $Scripts) {
     $ok += "$script : $(if ($done) { "code $LastCode" } else { 'coupe' })"
 }
 $Resume["materiaux"] = $ok -join " ; "
+$impReport = Join-Path $Saved "import-modeles.json"
+if ($Retour -and (Test-Path $impReport)) {
+    # Un modèle en échec n'arrête pas l'import : il est nommé ici, les autres sont neufs
+    $manques = @((Get-Content $impReport -Raw -Encoding UTF8 | ConvertFrom-Json).errors | Where-Object { $_ })
+    if ($manques.Count) { $Resume["modeles"] += " ; ROUGE, import en echec : " + ($manques -join " | ") }
+} elseif ($Retour) { $Resume["modeles"] += " ; ROUGE : pas de rapport d'import" }
 $matReport = Join-Path $Saved "materiaux-modeles.json"
 if (Test-Path $matReport) {
     $gris = @((Get-Content $matReport -Raw -Encoding UTF8 | ConvertFrom-Json).errors)

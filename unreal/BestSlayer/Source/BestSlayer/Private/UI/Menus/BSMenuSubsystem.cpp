@@ -19,6 +19,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchGameMode.h"
+#include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchPlayerController.h"
 #include "Misc/CommandLine.h"
 #include "Misc/PackageName.h"
@@ -587,6 +588,8 @@ void UBSMenuSubsystem::TakeInput()
 		PC->bShowMouseCursor = true;
 		// Une direction tenue à l'ouverture ne doit pas rester enfoncée pour le héros
 		PC->FlushPressedKeys();
+		// Ni une charge partir toute seule à la reprise
+		UBSMatchHeroRig::ReleaseAttack(PC->GetPawn());
 	}
 	ShowHud(false);
 }
@@ -605,6 +608,7 @@ void UBSMenuSubsystem::GiveInputBack()
 		{
 			PC->SetInputMode(FInputModeGameOnly());
 		}
+		if (ABSMatchPlayerController* MatchPC = Cast<ABSMatchPlayerController>(PC)) { MatchPC->ResumeKeys(); }
 	}
 	if (bPausedByMenu)
 	{
@@ -1022,6 +1026,7 @@ void UBSMenuSubsystem::Tick(float DeltaTime)
 		else
 		{
 			PC->EnableInput(PC);
+			if (ABSMatchPlayerController* MatchPC = Cast<ABSMatchPlayerController>(PC)) { MatchPC->ResumeKeys(); }
 			// Un clic sur le voile a pu prendre le clavier et la manette au menu
 			if (Stack.Num() > 0 && Widget != nullptr) { Widget->SetKeyboardFocus(); }
 		}

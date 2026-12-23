@@ -5,6 +5,7 @@
 #include "CoreGlobals.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/Texture2D.h"
+#include "ImageCore.h"
 #include "ImageUtils.h"
 #include "InputCoreTypes.h"
 #include "Misc/Paths.h"
@@ -56,6 +57,33 @@ namespace BSMenuWidgetDetail
 	}
 }
 
+namespace BSMenuTexturesDetail
+{
+	FString FileOf(const FString& Path)
+	{
+		return FPaths::ConvertRelativePathToFull(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), Path));
+	}
+}
+
+const FSlateBrush* UBSMenuTextures::Keep(const FString& Name, UTexture2D* Texture, const FString& File)
+{
+	TSharedPtr<FSlateBrush> Brush;
+	if (Texture != nullptr)
+	{
+		Loaded.Add(Name, Texture);
+		Brush = MakeShared<FSlateBrush>();
+		Brush->SetResourceObject(Texture);
+		Brush->ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
+		Brush->DrawAs = ESlateBrushDrawType::Image;
+	}
+	else
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Menus : image absente : %s"), *File);
+	}
+	Brushes.Add(Name, Brush);
+	return Brush.Get();
+}
+
 const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
 {
 	if (const TSharedPtr<FSlateBrush>* Known = Brushes.Find(Path))
@@ -66,23 +94,32 @@ const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
 	{
 		return nullptr; // écran de chargement : ses images ont été lues avant
 	}
-	TSharedPtr<FSlateBrush> Brush;
-	const FString Full = FPaths::ConvertRelativePathToFull(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), Path));
-	UTexture2D* Texture = !Path.IsEmpty() && FPaths::FileExists(Full) ? FImageUtils::ImportFileAsTexture2D(Full) : nullptr;
-	if (Texture != nullptr)
+	const FString Full = BSMenuTexturesDetail::FileOf(Path);
+	return Keep(Path, !Path.IsEmpty() && FPaths::FileExists(Full) ? FImageUtils::ImportFileAsTexture2D(Full) : nullptr, Full);
+}
+
+const FSlateBrush* UBSMenuTextures::FindSmall(const FString& Path)
+{
+	const FString Name = Path + TEXT("@petit");
+	if (const TSharedPtr<FSlateBrush>* Known = Brushes.Find(Name))
 	{
-		Loaded.Add(Path, Texture);
-		Brush = MakeShared<FSlateBrush>();
-		Brush->SetResourceObject(Texture);
-		Brush->ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
-		Brush->DrawAs = ESlateBrushDrawType::Image;
+		return Known->Get();
 	}
-	else
+	if (!IsInGameThread())
 	{
-		UE_LOG(LogBestSlayer, Warning, TEXT("Menus : image absente : %s"), *Full);
+		return Find(Path); // écran de chargement : l'image entière est déjà là, la réduite peut-être pas
 	}
-	Brushes.Add(Path, Brush);
-	return Brush.Get();
+	const FString Full = BSMenuTexturesDetail::FileOf(Path);
+	FImage Big;
+	if (!FImageUtils::LoadImage(*Full, Big) || Big.SizeX <= SmallPx || Big.SizeY <= 0)
+	{
+		const FSlateBrush* Same = Find(Path);
+		Brushes.Add(Name, Brushes.FindRef(Path)); // ne relit pas le fichier à chaque image
+		return Same;
+	}
+	FImage Small;
+	Big.ResizeTo(Small, SmallPx, FMath::Max(SmallPx * Big.SizeY / Big.SizeX, 1), ERawImageFormat::BGRA8, EGammaSpace::sRGB);
+	return Keep(Name, FImageUtils::CreateTexture2DFromImage(Small), Full);
 }
 
 void UBSMenuWidget::NativeOnInitialized()

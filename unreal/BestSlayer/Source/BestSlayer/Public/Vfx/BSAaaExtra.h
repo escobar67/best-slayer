@@ -54,6 +54,14 @@ namespace BSAaaRecipes
 	BESTSLAYER_API void SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, const FLinearColor& Color, float Weight = 1.f);
 
 	// --- Ennemis ---
+	/** Ce dont un corps est fait : sa réponse au coup change de forme, pas seulement de couleur. */
+	enum class EMatter : uint8 { Flesh, Metal, Stone };
+	/** Poids du coup : longueur de l'entaille, quantité de matière. */
+	enum class EWeight : uint8 { Light, Heavy, Crit, Finisher };
+	/** Coup porté : entaille à la taille du coup, puis gerbe de limaille (métal), giclée sombre (chair) ou blocs et poussière (pierre). */
+	BESTSLAYER_API void Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, EWeight Weight, const FVector& At, const FVector& Along, const FLinearColor& Color, int32 Serial);
+	/** Mort : le corps se défait selon sa matière, son énergie remonte. SizeM : hauteur du corps. */
+	BESTSLAYER_API void Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, const FVector& At, float SizeM, const FLinearColor& Color, int32 Serial);
 	/** Choc d'un ennemi projeté contre le décor (feedback.json > wall_slam). Normal sort du mur ; SpeedMS = vitesse du recul. */
 	BESTSLAYER_API void WallSlam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Slam, const FVector& Point, const FVector& Normal, float FloorZ, float SpeedMS);
 	/** Étoiles d'un ennemi sonné, en couronne penchée au-dessus de lui (couche Glow). */

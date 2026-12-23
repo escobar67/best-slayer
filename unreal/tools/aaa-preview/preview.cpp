@@ -451,6 +451,7 @@ int main(int Argc, char** Argv)
 		FVector Eye = FVector(-560, 60, 330), Aim = FVector(250, 0, 90);
 	};
 	const FVector HighEye(-760, 120, 620), HighAim(400, 0, 0);
+	const FVector HitEye(-330, 300, 260), HitAim(215, 10, 105); // de trois quarts : le héros ne cache pas le coup
 	const auto Zone = [](int Shape, const FVector& At, float Along, float Across, float Inner, const FLinearColor& Color, float Progress, float Release, int Seed)
 	{
 		FBSAaaZoneMark Z;
@@ -484,9 +485,9 @@ int main(int Argc, char** Argv)
 				{ return Of(Hlsl::RIM_LOOK(F3(Ink), Facing, std::max(Level * Flash.Strength, Idle), bHit ? Level * Flash.Emission : 0.f, bHit ? HitCfg.Sharpness : 3.2f)); });
 		};
 	};
-	const auto Struck = [&](const char* Effect, bool bCrit, bool bBig, const FProfile& Shape, const FLinearColor& Tone, const FBSVfxBurst& Bits, const FLinearColor& Ink)
+	const auto Struck = [&](const char* Effect, bool bCrit, bool bBig, const FProfile& Shape, const FLinearColor& Tone, BSAaaRecipes::EMatter Matter, BSAaaRecipes::EWeight Weight)
 	{
-		return [&, Effect, bCrit, bBig, Shape, Tone, Ink](FScene& S, float T)
+		return [&, Effect, bCrit, bBig, Shape, Tone, Matter, Weight](FScene& S, float T)
 		{
 			if (T <= Dt * 1.01f)
 			{
@@ -496,10 +497,7 @@ int main(int Argc, char** Argv)
 				Squash.Hit(bBig ? HitCfg.SquashHeavy : HitCfg.SquashLight, HitCfg.SquashInS, HitCfg.SquashBackS);
 				Dummy(S, Foe, Shape, Tone, 0.f);
 				S.Flip.Play(Effect, At, Fw, Teal);
-				FBSVfxEmit Em;
-				Em.Speed = bBig ? 1.2f : .8f; Em.Size = bBig ? 1.1f : .8f; Em.Life = .8f; Em.Count = bBig ? 16 : 7;
-				S.Sim.Burst(Bits, Em, At, FVector(-.4, 0, .9).GetSafeNormal(), Ink);
-				if (bBig) { Em.Count = 8; S.Sim.Burst(C.Bursts.Embers, Em, At, FVector(.8, 0, .5), Teal); Em.Count = 2; Em.Alpha = .6f; S.Sim.Burst(C.Bursts.Smoke, Em, At, FVector(.8, 0, .5), C.Soot); }
+				BSAaaRecipes::Struck(S.Sim, C, Matter, Weight, At, Fw, Teal, 5);
 			}
 			Flash.Age += Dt; Squash.Age += Dt;
 		};
@@ -545,11 +543,11 @@ int main(int Argc, char** Argv)
 			S.Actors = [&] { Body(Toad, BigShape, Steel); };
 			S.Extra = [T](FBSVfxMesh&, FBSVfxMesh& So) { const FVector Hand(900, -90, 220), Hook = Hand + FVector(-1, .1, -.08) * (T * 2600); BSAaaRecipes::Chain(So, Hand, Hook, (float)(Hook - Hand).Size() * .05f, 26); BSAaaRecipes::Hook(So, Hook, (Hook - Hand).GetSafeNormal(), 62);
 				const float An = 2.2f + T * 5; const FVector Fist(930, 110, 200), Mass = Fist + FVector(std::cos(An), std::sin(An), -.28) * 520; BSAaaRecipes::Chain(So, Fist, Mass, 10, 26); BSAaaRecipes::Weight(So, Mass, 58, T * 420); }; }},
-		{"coup_leger_metal", {.02f, .06f, .13f, .3f}, Struck("hit_light", false, false, EnemyShape, Steel, C.Bursts.Sparks, C.Fire.Hot)},
-		{"coup_lourd_chair", {.02f, .06f, .13f, .3f}, Struck("hit_heavy", false, true, EnemyShape, Flesh, C.Bursts.Debris, C.Soot)},
-		{"coup_critique", {.02f, .06f, .13f, .3f}, Struck("hit_crit", true, true, EnemyShape, Steel, C.Bursts.Sparks, C.Fire.Hot)},
-		{"coup_finisher_pierre", {.02f, .06f, .13f, .3f}, Struck("hit_finisher", false, true, EnemyShape, FLinearColor(.12f, .12f, .11f), C.Bursts.Rock, C.Stone)},
-		{"mort_ennemi", {.04f, .12f, .25f, .45f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { S.Flip.Play(TEXT("death"), Foe + FVector(100, 0, 95), Up, Teal, 1.f, 1.05f); } }},
+		{"coup_leger_metal", {.02f, .06f, .13f, .3f}, Struck("hit_light", false, false, EnemyShape, Steel, BSAaaRecipes::EMatter::Metal, BSAaaRecipes::EWeight::Light), HitEye, HitAim},
+		{"coup_lourd_chair", {.02f, .06f, .13f, .3f}, Struck("hit_heavy", false, true, EnemyShape, Flesh, BSAaaRecipes::EMatter::Flesh, BSAaaRecipes::EWeight::Heavy), HitEye, HitAim},
+		{"coup_critique", {.02f, .06f, .13f, .3f}, Struck("hit_crit", true, true, EnemyShape, Steel, BSAaaRecipes::EMatter::Metal, BSAaaRecipes::EWeight::Crit), HitEye, HitAim},
+		{"coup_finisher_pierre", {.02f, .06f, .13f, .3f}, Struck("hit_finisher", false, true, EnemyShape, FLinearColor(.12f, .12f, .11f), BSAaaRecipes::EMatter::Stone, BSAaaRecipes::EWeight::Finisher), HitEye, HitAim},
+		{"mort_ennemi", {.04f, .12f, .25f, .45f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Flesh, Foe + FVector(0, 0, 95), 1.9f, Teal, 3); S.Flip.Play(TEXT("death"), Foe + FVector(0, 0, 95), Up, Teal, 1.f, 1.05f); } }, HitEye, HitAim},
 		{"explosion_petard", {.04f, .12f, .25f, .5f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { const FVector At(420, 0, 60); BSVfxRecipes::PetardExplosion(S.Sim, C, At, 0.f, 250.f); S.Flip.Play(TEXT("explosion"), At, Up, FlipCfg.ExplosionColor, 1.f, 250.f / FlipCfg.ExplosionRef); S.Air.Play(TEXT("petard"), At, 250.f, C.Stone); } }},
 		{"elements_feu_foudre_faille", {.03f, .08f, .16f, .3f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { S.Flip.Play(TEXT("elem_feu"), FVector(250, -230, 110), Fw, BSVfxMath::HexToLinear(Feedback.TextOr(TEXT("sparks.colors.feu"), FString()), Teal)); S.Flip.Play(TEXT("elem_foudre"), FVector(250, 0, 110), Fw, BSVfxMath::HexToLinear(Feedback.TextOr(TEXT("sparks.colors.foudre"), FString()), Teal)); S.Flip.Play(TEXT("elem_faille"), FVector(250, 230, 110), Fw, BSVfxMath::HexToLinear(Feedback.TextOr(TEXT("sparks.colors.faille"), FString()), Teal)); } }},
 		{"orbe_en_vol", {.2f, .4f, .6f, .8f}, [&](FScene& S, float T) { S.Flip.FeedOrb(4, FVector(900 - T * 900, 130 - T * 160, 115), 28.f, Green, Dt); }},

@@ -262,9 +262,9 @@ void UBSMatchBody::DrawKit()
 	{
 		FVector At;
 		float Left = 0.f;
-		// ABSVfxWorld montre l'ancre et son temps restant pour le héros qu'il suit ; le sablier ne sert qu'aux autres
+		// ABSVfxWorld montre l'ancre et son temps restant pour le héros qu'il suit ; le sablier ne sert qu'aux autres, ou sans matériau
 		const ABSVfxWorld* Fx = ABSVfxWorld::Find(Body);
-		if (!(Fx && Fx->Follows(Body)) && Demain->GetAnchor(At, Left))
+		if (!(Fx && Fx->ShowsFire() && Fx->Follows(Body)) && Demain->GetAnchor(At, Left))
 		{
 			// Sablier dressé : la moitié haute se vide avec le temps qui reste
 			const float K = FMath::Clamp(Left, 0.05f, 1.f);
