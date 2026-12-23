@@ -120,7 +120,11 @@ float reach = dist / max(edge, 0.01);
 float fill = inside * (1.0 - smoothstep(front - 0.05, front, reach));
 // Liseré qui avance avec le remplissage : il dit QUAND le coup tombe, sans noyer le sol sous un aplat
 float edgeFront = inside * step(0.01, Progress) * smoothstep(front - 0.07, front - 0.02, reach) * (1.0 - smoothstep(front - 0.02, front, reach));
+#if RAYHITGROUPSHADER
+float3 facing = float3(0.0, 0.0, 1.0);
+#else
 float3 facing = cross(ddx(Where), ddy(Where));
+#endif
 float ground = smoothstep(0.5, 0.8, abs(facing.z) / max(length(facing), 0.000001));
 """
 

@@ -107,3 +107,78 @@ void ABSElitePetard::OnDeath(bool bByDamage)
 	Super::OnDeath(bByDamage);
 	Elite->NotifyDeath(GetActorLocation(), DamageScale);
 }
+
+ABSEliteFissureur::ABSEliteFissureur() { Elite = CreateDefaultSubobject<UBSEliteComponent>(TEXT("Elite")); }
+
+void ABSEliteFissureur::SetupFromData(const FBSEnemyData& InData)
+{
+	Super::SetupFromData(InData);
+	if (Elite->Promote(EnemyId, AISeed, Data, AI, Health, MaxHealth, MoveSpeedCm))
+	{
+		Elite->TuneBrain(Brain.T);
+	}
+}
+
+void ABSEliteFissureur::OnEmerged()
+{
+	Super::OnEmerged();
+	Elite->NotifyAttack(GetActorLocation(), DamageScale);
+}
+
+void ABSEliteFissureur::OnBuried(bool bBuried)
+{
+	Super::OnBuried(bBuried);
+	Elite->SetLabelShown(!bBuried);
+}
+
+void ABSEliteFissureur::OnDeath(bool bByDamage)
+{
+	Super::OnDeath(bByDamage);
+	Elite->NotifyDeath(GetActorLocation(), DamageScale);
+}
+
+ABSEliteSoigneur::ABSEliteSoigneur() { Elite = CreateDefaultSubobject<UBSEliteComponent>(TEXT("Elite")); }
+
+void ABSEliteSoigneur::SetupFromData(const FBSEnemyData& InData)
+{
+	Super::SetupFromData(InData);
+	if (Elite->Promote(EnemyId, AISeed, Data, AI, Health, MaxHealth, MoveSpeedCm))
+	{
+		Elite->TuneBrain(Brain.T);
+	}
+}
+
+void ABSEliteSoigneur::OnPulse()
+{
+	Super::OnPulse();
+	Elite->NotifyAttack(GetActorLocation(), DamageScale);
+}
+
+void ABSEliteSoigneur::OnDeath(bool bByDamage)
+{
+	Super::OnDeath(bByDamage);
+	Elite->NotifyDeath(GetActorLocation(), DamageScale);
+}
+
+ABSEliteVolant::ABSEliteVolant() { Elite = CreateDefaultSubobject<UBSEliteComponent>(TEXT("Elite")); }
+
+void ABSEliteVolant::SetupFromData(const FBSEnemyData& InData)
+{
+	Super::SetupFromData(InData);
+	if (Elite->Promote(EnemyId, AISeed, Data, AI, Health, MaxHealth, MoveSpeedCm))
+	{
+		Elite->TuneBrain(Brain.T);
+	}
+}
+
+void ABSEliteVolant::OnDiveLanded()
+{
+	Super::OnDiveLanded();
+	Elite->NotifyAttack(GetActorLocation(), DamageScale);
+}
+
+void ABSEliteVolant::OnDeath(bool bByDamage)
+{
+	Super::OnDeath(bByDamage);
+	Elite->NotifyDeath(GetActorLocation(), DamageScale);
+}

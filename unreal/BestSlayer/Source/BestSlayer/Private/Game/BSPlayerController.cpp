@@ -12,6 +12,7 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Presentation/BSPresentationData.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 #include "Waves/BSWaveDirector.h"
 
 ABSPlayerController::ABSPlayerController()
@@ -63,11 +64,13 @@ void ABSPlayerController::BuildInput()
 	UltimateAction = MakeAction(this, TEXT("IA_Ultimate"), EInputActionValueType::Boolean);
 	RestartAction = MakeAction(this, TEXT("IA_Restart"), EInputActionValueType::Boolean);
 
-	// Positions physiques des touches : W/A/S/D d'Unreal = Z/Q/S/D sur un clavier AZERTY
+	// Les EKeys suivent la disposition du clavier : W/A en QWERTY, Z/Q en AZERTY
 	MapDirection(Mapping, MoveAction, EKeys::W, true, false);
+	MapDirection(Mapping, MoveAction, EKeys::Z, true, false);
 	MapDirection(Mapping, MoveAction, EKeys::S, true, true);
 	MapDirection(Mapping, MoveAction, EKeys::D, false, false);
 	MapDirection(Mapping, MoveAction, EKeys::A, false, true);
+	MapDirection(Mapping, MoveAction, EKeys::Q, false, true);
 	Mapping->MapKey(MoveAction, EKeys::Gamepad_Left2D);
 
 	Mapping->MapKey(LookMouseAction, EKeys::Mouse2D);
@@ -216,6 +219,12 @@ void ABSPlayerController::OnRestart(const FInputActionValue& Value)
 	const ABSWaveDirector* Director = Mode ? Mode->GetDirector() : nullptr;
 	if (Director && (Director->GetMatchPhase() == EBSMatchPhase::Victory || Director->GetMatchPhase() == EBSMatchPhase::Defeat))
 	{
+		// Même départ que « Rejouer » dans les menus : derrière le voile de chargement
+		if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>())
+		{
+			Menus->Replay();
+			return;
+		}
 		BSRestart();
 	}
 }

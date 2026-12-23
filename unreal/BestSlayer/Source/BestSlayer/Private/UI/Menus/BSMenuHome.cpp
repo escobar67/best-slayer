@@ -149,11 +149,11 @@ void FBSMenuHome::BuildMain(TArray<FBSMenuItem>& Out) const
 void FBSMenuHome::BuildHero(TArray<FBSMenuItem>& Out) const
 {
 	using namespace BSMenuHomeDetail;
-	const float H = 104.f;
+	const float H = IsNarrow() ? 148.f : 104.f;
 	float Y = 540.f - (H + 10.f) * 0.5f * static_cast<float>(Catalog.Heroes.Num());
 	for (const FBSMenuHero& Hero : Catalog.Heroes)
 	{
-		FBSMenuItem It = Make(TEXT(""), Hero.Name, EBSMenuItemKind::Custom, {72.f, Y, 380.f, H});
+		FBSMenuItem It = Make(TEXT(""), Hero.Name, EBSMenuItemKind::Custom, {72.f, Y, ListRight() - 72.f, H});
 		It.Id = FString(TEXT("hero:")) + Hero.Id;
 		It.Note = Hero.bLocked ? Hero.LockText : Hero.Role;
 		It.bOn = Hero.Id == CurrentHero().Id;
@@ -539,17 +539,33 @@ void FBSMenuHome::PaintArt(IBSMenuCanvas& C) const
 			return;
 		}
 		const float Aspect = (H.ArtUv.W * Size.X) / (H.ArtUv.H * Size.Y);
-		const float ArtH = IBSMenuCanvas::Height;
-		const float ArtW = ArtH * Aspect;
+		// Entre la liste et la fiche, bords fondus compris : le portrait rapetisse plutôt que de passer sous un texte
+		constexpr float FeatherShare = 0.09f;
 		const float SheetLeft = SheetRect().X;
-		const float Center = 452.f + (SheetLeft - 452.f) * 0.5f;
-		const float SetupCenter = FMath::Min(ArtW * 0.5f + 24.f, (W - 72.f - FMath::Min(900.f, W - 640.f)) * 0.5f);
+		const float Room = SheetLeft + 24.f - ListRight();
+		const float FullW = IBSMenuCanvas::Height * Aspect;
+		const float Fit = FMath::Min(Room / (FullW * (1.f - 2.f * FeatherShare)), IsNarrow() ? 0.86f : 1.f); // étroit : la tête reste sous le titre
+		const float Scale = Fit + (1.f - Fit) * SlideK;
+		const float ArtH = IBSMenuCanvas::Height * Scale;
+		const float ArtW = ArtH * Aspect;
+		const float Center = ListRight() + Room * 0.5f;
+		const float SetupCenter = FMath::Min(FullW * 0.5f + 24.f, (W - 72.f - FMath::Min(900.f, W - 640.f)) * 0.5f);
 		const float X = Center + (SetupCenter - Center) * SlideK - ArtW * 0.5f + 24.f * (1.f - Alpha) - 40.f * SlideK * FMath::Clamp((1800.f - W) / 200.f, 0.f, 1.f);
-		const FBSMenuRect R{X, 0.f, ArtW, ArtH};
+		// Posé sur le même sol : c'est le haut qui descend
+		const FBSMenuRect R{X, IBSMenuCanvas::Height - ArtH, ArtW, ArtH};
 		C.Image(H.Art, R, H.ArtUv, FBSMenuColor{});
-		const float Feather = ArtW * 0.09f;
-		C.Gradient({R.X - 1.f, 0.f, Feather, ArtH}, true, {{0.f, H.Ground}, {1.f, H.Ground.WithA(0.f)}});
-		C.Gradient({R.Right() - Feather + 1.f, 0.f, Feather, ArtH}, true, {{0.f, H.Ground.WithA(0.f)}, {1.f, H.Ground}});
+		for (const FBSMenuRect& Part : H.HideUv)
+		{
+			const float Kx = R.W / H.ArtUv.W;
+			const float Ky = R.H / H.ArtUv.H;
+			const FBSMenuRect Hide{R.X + (Part.X - H.ArtUv.X) * Kx, R.Y + (Part.Y - H.ArtUv.Y) * Ky, Part.W * Kx, Part.H * Ky};
+			const float Ramp = FMath::Min(22.f * R.H / 965.f / Hide.W, 0.4f);
+			C.Gradient(Hide, true, {{0.f, H.Ground.WithA(0.f)}, {Ramp, H.Ground}, {1.f - Ramp, H.Ground}, {1.f, H.Ground.WithA(0.f)}});
+		}
+		const float Feather = ArtW * FeatherShare;
+		if (Scale < 1.f) { C.Gradient({R.X - 1.f, R.Y - 1.f, ArtW + 2.f, ArtH * 0.05f}, false, {{0.f, H.Ground}, {1.f, H.Ground.WithA(0.f)}}); }
+		C.Gradient({R.X - 1.f, R.Y, Feather, ArtH}, true, {{0.f, H.Ground}, {1.f, H.Ground.WithA(0.f)}});
+		C.Gradient({R.Right() - Feather + 1.f, R.Y, Feather, ArtH}, true, {{0.f, H.Ground.WithA(0.f)}, {1.f, H.Ground}});
 	};
 	if (LastHeroIndex >= 0 && HeroT < 1.f)
 	{
@@ -559,14 +575,6 @@ void FBSMenuHome::PaintArt(IBSMenuCanvas& C) const
 	// Vignette : les bords portent le texte, le héros reste en pleine lumière
 	C.Gradient({0.f, 0.f, W * 0.34f, IBSMenuCanvas::Height}, true, {{0.f, InkGround.WithA(0.72f * (1.f - 0.5f * SlideK))}, {1.f, InkGround.WithA(0.f)}});
 	C.Gradient({W * 0.52f, 0.f, W * 0.48f, IBSMenuCanvas::Height}, true, {{0.f, InkGround.WithA(0.f)}, {0.5f, InkGround.WithA(0.72f)}, {1.f, InkGround.WithA(0.86f)}});
-	// Écran étroit (4:3) : la fiche passe devant le tableau, sur son propre voile
-	const float Veil = FMath::Clamp((1800.f - W) / 200.f, 0.f, 1.f) * (1.f - SlideK);
-	if (Veil > 0.f)
-	{
-		const float SheetX = SheetRect().X;
-		C.Gradient({SheetX - 90.f, 0.f, 110.f, IBSMenuCanvas::Height}, true, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.86f * Veil)}});
-		C.Box({SheetX + 20.f, 0.f, W - SheetX - 20.f, IBSMenuCanvas::Height}, InkGround.WithA(0.86f * Veil));
-	}
 	C.Gradient({0.f, 800.f, W, 280.f}, false, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.78f)}});
 	// Réglages : le nom du héros se pose sur ses bottes, il lui faut un sol sombre
 	// (sur toute la largeur : arrêté en chemin, il laisserait une couture sous la colonne de droite)
@@ -600,6 +608,17 @@ void FBSMenuHome::PaintHero(IBSMenuCanvas& C) const
 			C.Gradient(R, true, {{0.f, H.Color.WithA(0.16f * G)}, {1.f, H.Color.WithA(0.f)}});
 			C.Frame(R, 1.f, Steel.WithA(0.12f + 0.3f * G));
 			C.Box({R.X, R.Y, 3.f, R.H}, H.Color.WithA(0.3f + 0.65f * G));
+			if (IsNarrow())
+			{
+				// Vignette : le visage plein cadre, le nom posé en bas, sur deux lignes s'il le faut
+				C.Image(H.Art, {R.X + 3.f, R.Y + 1.f, R.W - 4.f, R.H - 2.f}, H.FaceUv, FBSMenuColor{1.f, 1.f, 1.f, H.bLocked ? 0.4f : 0.62f + 0.38f * G});
+				C.Gradient({R.X + 3.f, R.Y + R.H * 0.4f, R.W - 4.f, R.H * 0.6f - 1.f}, false, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.95f)}});
+				const FBSMenuTextStyle Name = BSMenuDraw::Strong(20.f, Ink.WithA(0.75f + 0.25f * G));
+				const int32 Rows = FMath::Min(C.Wrap(H.Name, Name, R.W - 24.f).Num(), 2);
+				C.Paragraph(R.X + 14.f, R.Bottom() - 14.f - 23.f * static_cast<float>(Rows - 1), R.W - 24.f, H.Name, Name, 23.f, 2);
+				if (It.bOn) { C.Frame(R, 2.f, SteelLight.WithA(0.9f)); }
+				continue;
+			}
 			C.Image(H.Art, {R.X + 3.f, R.Y + 1.f, R.H - 2.f, R.H - 2.f}, H.FaceUv, FBSMenuColor{1.f, 1.f, 1.f, H.bLocked ? 0.35f : 0.62f + 0.38f * G});
 			C.TextFit(R.X + R.H + 20.f, R.Y + 50.f, R.W - R.H - 32.f, H.Name, BSMenuDraw::Title(35.f, Ink.WithA(0.72f + 0.28f * G)), 24.f);
 			C.TextFit(R.X + R.H + 20.f, R.Y + 78.f, R.W - R.H - 32.f, It.Note, BSMenuDraw::Body(18.f, H.bLocked ? Steel : Dim));

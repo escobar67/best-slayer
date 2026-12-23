@@ -360,20 +360,116 @@ BS_TEST(FBSSevereSealAugmentsTest, "BestSlayer.Severe.Augments.EmbersContainedAn
 
 // --- Éventail d'éclats --------------------------------------------------------------------------------------------
 
+namespace
+{
+	/** Garde le clic jusqu'à la charge pleine de l'Éventail ; vrai si elle y arrive. */
+	bool SevereChargeFully(FRig& R)
+	{
+		R.Next.bAttackPressed = true;
+		R.Next.bAttackHeld = true;
+		for (int32 I = 0; I < 300 && !(R.Kit.IsCharging() && R.Kit.ChargeRatio() >= 1.f); ++I) { R.Step(); }
+		return R.Kit.IsCharging() && R.Kit.ChargeRatio() >= 1.f;
+	}
+}
+
+// Le jeu relâche le clic à la place du joueur : cartes, pause, fin de partie
 BS_TEST(FBSSevereAbandonTest, "BestSlayer.Severe.Charge.AbandonThrowsNothing")
 {
+	for (const bool bStillHeld : {false, true})
+	{
+		FRig R;
+		BS_TRUE("Charge pleine", SevereChargeFully(R));
+		R.Kit.AbandonCharge();
+		R.Next.bAttackHeld = bStillHeld; // clic lâché par le jeu, ou encore tenu au retour du menu
+		R.Wait(90);
+		BS_FALSE("Charge perdue, et le clic tenu ne la relance pas", R.Kit.IsCharging());
+		BS_EQ("Annulation annoncée", R.Count(EBSSevereEvent::Special, TEXT("charge_cancel")), 1);
+		R.Next.bAttackHeld = false;
+		R.Step();
+		BS_EQ("Aucun éclat", R.Kit.GetBolts().Num(), 0);
+		BS_TRUE("La charge suivante se remplit", SevereChargeFully(R));
+		R.Next.bAttackHeld = false;
+		R.Step();
+		BS_TRUE("Et part", R.Kit.GetBolts().Num() > 0);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSSevereStandDownTest, "BestSlayer.Severe.MatchEnd.NothingFires")
+{
 	FRig R;
-	R.Next.bAttackHeld = true;
-	R.Next.bAttackPressed = true;
+	const uint64 Front = R.World.AddTarget(FVector(8, 0, 0));
+	R.FillUltimate();
+	R.Next.bUltimatePressed = true;
 	R.Step();
-	for (int32 I = 0; I < 200 && R.Kit.ChargeRatio() < 1.f; ++I) { R.Step(); }
-	BS_TRUE("Charge pleine", R.Kit.IsCharging());
-	R.Kit.AbandonCharge();
-	R.Next.bAttackHeld = false;
+	R.Wait(5);
+	BS_TRUE("Ultime en préparation", R.Kit.IsUltimateWindup());
+	R.Kit.StandDown();
+	R.Wait(180);
+	BS_FALSE("Plus de préparation", R.Kit.IsUltimateWindup());
+	BS_EQ("Annulation annoncée une fois", R.Count(EBSSevereEvent::UltimateCancel), 1);
+	BS_EQ("La Couronne ne part pas", R.World.CountTag(TEXT("couronne"), Front), 0);
+	BS_EQ("Croissants revenus", R.Kit.GetCrescents().ReadyCount(), 2);
+	R.FillUltimate();
+	R.Next.bUltimatePressed = true;
 	R.Step();
-	BS_FALSE("Charge perdue", R.Kit.IsCharging());
-	BS_EQ("Aucun éclat", R.Kit.GetBolts().Num(), 0);
-	BS_EQ("Annulation annoncée", R.Count(EBSSevereEvent::Special, TEXT("charge_cancel")), 1);
+	R.Wait(110);
+	BS_EQ("Partie suivante : l'ultime marche", R.World.CountTag(TEXT("couronne"), Front), 1);
+	FRig L;
+	BS_TRUE("Charge pleine", SevereChargeFully(L));
+	L.Next.bAttackHeld = false;
+	L.Kit.StandDown();
+	L.Wait(30);
+	BS_EQ("L'Éventail ne part pas", L.Kit.GetBolts().Num(), 0);
+	// Déjà partis à la fin : éclats de l'Éventail, puis Sceau, puis ultime
+	FRig B;
+	B.World.AddTarget(FVector(8, 0, 0));
+	BS_TRUE("Charge pleine", SevereChargeFully(B));
+	B.Next.bAttackHeld = false;
+	B.Wait(4);
+	BS_TRUE("Éclats en vol", B.Kit.GetBolts().Num() > 0);
+	int32 Struck = B.World.Log.Num();
+	B.Kit.StandDown();
+	B.Wait(120);
+	BS_EQ("Les éclats ne touchent plus", B.World.Log.Num(), Struck);
+	BS_TRUE("Chaque éclat s'éteint à l'image", B.Count(EBSSevereEvent::Fizzle) > 0);
+	BS_EQ("Arrêt annoncé une fois", B.Count(EBSSevereEvent::StandDown), 1);
+	FRig Z;
+	Z.World.AddTarget(FVector(4, 0, 0));
+	Z.Next.bSkillPressed = true;
+	Z.Step();
+	BS_TRUE("Sceau posé", Z.Kit.IsSealActive());
+	Struck = Z.World.Log.Num();
+	Z.Kit.StandDown();
+	Z.Wait(120);
+	BS_EQ("Le Sceau ne brûle plus", Z.World.Log.Num(), Struck);
+	BS_EQ("Sceau effacé, annoncé une fois", Z.Count(EBSSevereEvent::SealCleared), 1);
+	FRig W;
+	const uint64 Far = W.World.AddTarget(FVector(9, 0, 0));
+	W.FillUltimate();
+	W.Next.bUltimatePressed = true;
+	for (int32 I = 0; I < 200 && W.Count(EBSSevereEvent::UltimateWave) == 0; ++I) { W.Step(); }
+	BS_EQ("Couronne partie", W.Count(EBSSevereEvent::UltimateWave), 1);
+	Struck = W.World.Log.Num();
+	W.Kit.StandDown();
+	W.Wait(180);
+	BS_EQ("La Couronne partie ne touche plus", W.World.Log.Num(), Struck);
+	BS_EQ("Couronne arrêtée avant la cible", W.World.CountTag(TEXT("couronne"), Far), 0);
+	BS_EQ("Croissants revenus en orbite", W.Kit.GetCrescents().ReadyCount(), 2);
+	// Bûcher annoncé et seconde vague attendue : ni l'un ni l'autre n'arrivent
+	FRig Y;
+	Y.AddStat(TEXT("couronne_echo_mult"), 0.5f);
+	Y.Kit.SetSpecialCount(TEXT("crown_pyres"), 1);
+	const uint64 Close = Y.World.AddTarget(FVector(5, 0, 0));
+	Y.FillUltimate();
+	Y.Next.bUltimatePressed = true;
+	for (int32 I = 0; I < 200 && Y.Count(EBSSevereEvent::PyrePlanted) == 0; ++I) { Y.Step(); }
+	BS_EQ("Bûcher annoncé", Y.Count(EBSSevereEvent::PyrePlanted), 1);
+	const int32 Waves = Y.Count(EBSSevereEvent::UltimateWave);
+	Y.Kit.StandDown();
+	Y.Wait(180);
+	BS_EQ("Le bûcher ne s'embrase pas", Y.World.CountTag(TEXT("bûcher"), Close), 0);
+	BS_EQ("Pas de seconde vague", Y.Count(EBSSevereEvent::UltimateWave), Waves);
 	BS_PASS;
 }
 

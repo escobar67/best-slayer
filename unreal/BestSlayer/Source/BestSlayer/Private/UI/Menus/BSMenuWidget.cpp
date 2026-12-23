@@ -2,12 +2,15 @@
 
 #include "BSMenuSlateCanvas.h"
 #include "BestSlayer.h"
+#include "CoreGlobals.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/Texture2D.h"
+#include "ImageCore.h"
 #include "ImageUtils.h"
 #include "InputCoreTypes.h"
 #include "Misc/Paths.h"
 #include "UI/Menus/BSMenuHub.h"
+#include "UI/Menus/BSMenuTransit.h"
 
 namespace BSMenuWidgetDetail
 {
@@ -54,18 +57,20 @@ namespace BSMenuWidgetDetail
 	}
 }
 
-const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
+namespace BSMenuTexturesDetail
 {
-	if (const TSharedPtr<FSlateBrush>* Known = Brushes.Find(Path))
+	FString FileOf(const FString& Path)
 	{
-		return Known->Get();
+		return FPaths::ConvertRelativePathToFull(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), Path));
 	}
+}
+
+const FSlateBrush* UBSMenuTextures::Keep(const FString& Name, UTexture2D* Texture, const FString& File)
+{
 	TSharedPtr<FSlateBrush> Brush;
-	const FString Full = FPaths::ConvertRelativePathToFull(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), Path));
-	UTexture2D* Texture = !Path.IsEmpty() && FPaths::FileExists(Full) ? FImageUtils::ImportFileAsTexture2D(Full) : nullptr;
 	if (Texture != nullptr)
 	{
-		Loaded.Add(Path, Texture);
+		Loaded.Add(Name, Texture);
 		Brush = MakeShared<FSlateBrush>();
 		Brush->SetResourceObject(Texture);
 		Brush->ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
@@ -73,10 +78,48 @@ const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
 	}
 	else
 	{
-		UE_LOG(LogBestSlayer, Warning, TEXT("Menus : image absente : %s"), *Full);
+		UE_LOG(LogBestSlayer, Warning, TEXT("Menus : image absente : %s"), *File);
 	}
-	Brushes.Add(Path, Brush);
+	Brushes.Add(Name, Brush);
 	return Brush.Get();
+}
+
+const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
+{
+	if (const TSharedPtr<FSlateBrush>* Known = Brushes.Find(Path))
+	{
+		return Known->Get();
+	}
+	if (!IsInGameThread())
+	{
+		return nullptr; // écran de chargement : ses images ont été lues avant
+	}
+	const FString Full = BSMenuTexturesDetail::FileOf(Path);
+	return Keep(Path, !Path.IsEmpty() && FPaths::FileExists(Full) ? FImageUtils::ImportFileAsTexture2D(Full) : nullptr, Full);
+}
+
+const FSlateBrush* UBSMenuTextures::FindSmall(const FString& Path)
+{
+	const FString Name = Path + TEXT("@petit");
+	if (const TSharedPtr<FSlateBrush>* Known = Brushes.Find(Name))
+	{
+		return Known->Get();
+	}
+	if (!IsInGameThread())
+	{
+		return Find(Path); // écran de chargement : l'image entière est déjà là, la réduite peut-être pas
+	}
+	const FString Full = BSMenuTexturesDetail::FileOf(Path);
+	FImage Big;
+	if (!FImageUtils::LoadImage(*Full, Big) || Big.SizeX <= SmallPx || Big.SizeY <= 0)
+	{
+		const FSlateBrush* Same = Find(Path);
+		Brushes.Add(Name, Brushes.FindRef(Path)); // ne relit pas le fichier à chaque image
+		return Same;
+	}
+	FImage Small;
+	Big.ResizeTo(Small, SmallPx, FMath::Max(SmallPx * Big.SizeY / Big.SizeX, 1), ERawImageFormat::BGRA8, EGammaSpace::sRGB);
+	return Keep(Name, FImageUtils::CreateTexture2DFromImage(Small), Full);
 }
 
 void UBSMenuWidget::NativeOnInitialized()
@@ -115,6 +158,10 @@ void UBSMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		return;
 	}
 	Screen->Resize(BaseWidth);
+	if (UBSMenuTransit::IsHiding(GetWorld()))
+	{
+		return; // l'entrée de l'écran se joue une fois le voile levé
+	}
 	TickStick(Dt);
 	Screen->Tick(Dt);
 }
@@ -140,6 +187,10 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 	if (!Screen.IsValid())
 	{
 		return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+	}
+	if (UBSMenuTransit::IsHiding(GetWorld()) || UBSMenuTransit::IsLeaving(GetWorld()))
+	{
+		return FReply::Handled(); // un écran que le voile cache ne répond pas à l'aveugle
 	}
 	const FKey Key = InKeyEvent.GetKey();
 	Screen->Env.bPad = Key.IsGamepadKey();

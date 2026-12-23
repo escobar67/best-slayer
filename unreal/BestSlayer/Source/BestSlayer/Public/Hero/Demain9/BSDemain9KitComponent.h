@@ -113,6 +113,10 @@ struct BESTSLAYER_API FBSDemain9HitInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") bool bEmpowered = false;
 	/** Point d'impact à la surface de la cible, à mi-hauteur du corps (cm). */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") FVector ImpactPoint = FVector::ZeroVector;
+	/** Corps de la cible au moment du coup : pieds, rayon et hauteur (cm). */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") FVector TargetFeet = FVector::ZeroVector;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") float TargetRadius = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") float TargetHeight = 0.f;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnDemain9EventBP, const FBSDemain9EventInfo&, Event);
@@ -193,6 +197,14 @@ public:
 	/** Clic gardé enfoncé (charge de l'Élan) : à tenir à jour à chaque image. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Demain-9")
 	void SetAttackHeld(bool bHeld) { bAttackHeldInput = bHeld; }
+	/** Perd l'Élan en charge sans rien lancer. */
+	void AbandonCharge() { Kit.AbandonCharge(); }
+	/** Fin de partie : plus rien ne part, ni appui en attente, ni coup, ni ultime. */
+	void StandDown()
+	{
+		bPendingAttack = bPendingDash = bPendingJump = bPendingSkill = bPendingUltimate = false;
+		Kit.StandDown();
+	}
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Demain-9")
 	void PressDash() { bPendingDash = true; }
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Demain-9")
@@ -338,6 +350,9 @@ private:
 		float Height = 0.f;
 		bool bProjectile = false;
 	};
+
+	/** Corps touchés depuis le dernier compte rendu, mesurés avant les dégâts. */
+	TMap<uint64, FCandidate> StruckShapes;
 
 	/** Réglages de présentation lus à côté du kit (caméra, gel, rotation). */
 	struct FPresentation

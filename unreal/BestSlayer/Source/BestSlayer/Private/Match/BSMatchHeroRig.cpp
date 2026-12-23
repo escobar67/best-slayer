@@ -23,9 +23,12 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Control/BSHeroEntranceComponent.h"
+#include "Hero/Control/BSHeroLensComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Items/BSHeroItemsComponent.h"
+#include "Match/BSMatchLoot.h"
 #include "Match/BSMatchPlayerController.h"
 #include "Presentation/BSPresentationData.h"
 #include "Progression/BSItemCatalog.h"
@@ -219,9 +222,28 @@ void UBSMatchHeroRig::SetAim(float YawDeg, float PitchDeg)
 	}
 }
 
+void UBSMatchHeroRig::SetAimAssist(bool bOn)
+{
+	WithKit([bOn](auto& K) { K.bMeleeAimAssist = bOn; });
+}
+
 void UBSMatchHeroRig::AbandonCharge()
 {
-	if (UBSSevereKitComponent* S = Severe.Get()) { S->AbandonCharge(); }
+	WithKit([](auto& K) { K.AbandonCharge(); });
+}
+
+void UBSMatchHeroRig::ReleaseAttack(const AActor* Actor)
+{
+	if (UBSMatchHeroRig* Rig = Of(Actor))
+	{
+		Rig->AbandonCharge();
+		Rig->SetAttackHeld(false);
+	}
+	else if (UBSHeroCombatComponent* Combat = Actor ? Actor->FindComponentByClass<UBSHeroCombatComponent>() : nullptr)
+	{
+		Combat->AbandonCharge();
+		Combat->SetAttackHeld(false);
+	}
 }
 
 void UBSMatchHeroRig::SetInputLocked(bool bLocked)
@@ -230,8 +252,8 @@ void UBSMatchHeroRig::SetInputLocked(bool bLocked)
 	if (bLocked)
 	{
 		SetMove(FVector::ZeroVector);
-		AbandonCharge();
 		SetAttackHeld(false);
+		WithKit([](auto& K) { K.StandDown(); });
 	}
 }
 
@@ -296,6 +318,39 @@ float UBSMatchHeroRig::GetUltimate() const
 	if (const UBSBrecheComponent* B = Breche.Get()) { return B->GetUltimateRatio(); }
 	if (const UBSHeroCombatComponent* F = Fantassin.Get()) { return F->GetUltimateRatio(); }
 	return -1.f;
+}
+
+bool UBSMatchHeroRig::GetSkillAgain(FString& OutWord, float& OutSeconds, float& OutShare) const
+{
+	if (const UBSDemain9KitComponent* D = Demain9.Get(); D && D->HasSkillRecast())
+	{
+		OutWord = TEXT("Retour");
+		OutShare = FMath::Max(D->GetKit().AnchorRatio(), 0.f);
+		OutSeconds = D->GetKit().RecastSeconds();
+		return true;
+	}
+	if (const UBSBrecheComponent* B = Breche.Get(); B && B->IsGuarding())
+	{
+		OutWord = TEXT("Lancer les remparts");
+		OutSeconds = B->GetKit().GuardLeftSeconds();
+		OutShare = FMath::Clamp(OutSeconds / FMath::Max(B->GetKit().GetConfig().GuardTime, 0.01f), 0.f, 1.f);
+		return true;
+	}
+	return false;
+}
+
+bool UBSMatchHeroRig::GetCrescents(int32& OutTotal, int32& OutReady, int32& OutNext) const
+{
+	const UBSSevereKitComponent* S = Severe.Get();
+	if (!S)
+	{
+		return false;
+	}
+	const FBSSevereCrescents& Moons = S->GetKit().GetCrescents();
+	OutTotal = Moons.Count();
+	OutReady = Moons.ReadyCount();
+	OutNext = Moons.NextStep();
+	return true;
 }
 
 float UBSMatchHeroRig::GetReachM() const
@@ -595,6 +650,8 @@ void UBSMatchHeroRig::Respawn(const FVector& Location, float InvulnerabilityS, f
 		}
 	}
 	LastHealth = -1.f;
+	// Dans la même image : sinon le corps se montre debout un instant avant sa mise en scène
+	if (UBSHeroEntranceComponent* Show = Hero->FindComponentByClass<UBSHeroEntranceComponent>()) { Show->SyncLife(); }
 }
 
 void UBSMatchHeroRig::SeatFantassinStats()
@@ -671,8 +728,8 @@ void UBSMatchHeroRig::SyncStats(const FBSHeroStats& Wanted)
 	TArray<FBSMatchStatMod> Mods = BSMatchPlay::ModsOf(Wanted);
 	if (Breche.IsValid())
 	{
-		// Son kit lit lui-même les objets (TakeItem) : ne pas compter leurs stats deux fois
-		Mods.RemoveAll([](const FBSMatchStatMod& M) { return M.Source.StartsWith(TEXT("item:")); });
+		// Son kit lit lui-même les objets (TakeItem) : ne pas compter leurs stats deux fois. Un Unique n'est pas dans loot_items.json : ses stats passent par ici
+		Mods.RemoveAll([](const FBSMatchStatMod& M) { return M.Source.StartsWith(TEXT("item:")) && !FBSMatchLoot::IsForged(M.Source.RightChop(5)); });
 	}
 	const FBSMatchStatPlan Plan = BSMatchPlay::PlanStats(Synced, Mods);
 	if (Plan.IsEmpty())
@@ -695,35 +752,50 @@ void UBSMatchHeroRig::SyncStats(const FBSHeroStats& Wanted)
 
 void UBSMatchHeroRig::TakeItem(const FBSItemDef& Item)
 {
-	if (ACharacter* Hero = Body.Get(); Hero && !Item.Special.IsEmpty())
+	UBSBrecheComponent* B = Breche.Get();
+	const bool bKitReads = B && !FBSMatchLoot::IsForged(Item.Id);
+	if (bKitReads) { B->ApplyLootItem(FName(*Item.Id)); }
+	TakeSpecial(Item.Special, Item.Id, bKitReads);
+}
+
+void UBSMatchHeroRig::Heal(float Amount)
+{
+	ACharacter* Hero = Body.Get();
+	UBSHeroItemsComponent* Items = Hero && Amount > 0.f && IsReady() && !IsDead() ? UBSHeroItemsComponent::Ensure(*Hero, HeroId) : nullptr;
+	if (Items) { Items->HealHero(Amount); }
+}
+
+void UBSMatchHeroRig::TakeSpecial(const FString& Special, const FString& SourceId, bool bKitKnows)
+{
+	if (Special.IsEmpty())
+	{
+		return;
+	}
+	if (ACharacter* Hero = Body.Get())
 	{
 		// Créé au premier objet à effet : un héros sans objet n'a rien de plus à calculer
 		if (UBSHeroItemsComponent* Items = UBSHeroItemsComponent::Ensure(*Hero, HeroId))
 		{
 			if (!Items->OnItemHit.IsBoundToObject(this)) { Items->OnItemHit.AddUObject(this, &UBSMatchHeroRig::HandleItemHit); }
-			Items->AddSpecial(Item.Special);
+			Items->AddSpecial(Special);
 		}
 	}
 	if (UBSBrecheComponent* B = Breche.Get())
 	{
-		B->ApplyLootItem(FName(*Item.Id));
+		if (!bKitKnows) { B->MutableKit().SetSpecial(Special, B->MutableKit().SpecialCount(Special) + 1); }
 		return;
 	}
-	if (Item.Special.IsEmpty())
-	{
-		return;
-	}
-	int32& Count = Specials.FindOrAdd(Item.Special);
+	int32& Count = Specials.FindOrAdd(Special);
 	++Count;
-	if (UBSSevereKitComponent* S = Severe.Get()) { S->SetSpecialCount(Item.Special, Count); }
+	if (UBSSevereKitComponent* S = Severe.Get()) { S->SetSpecialCount(Special, Count); }
 	if (UBSHeroCombatComponent* F = Fantassin.Get())
 	{
-		if (int32* Owned = F->MutableKit().Specials.Find(Item.Special)) { *Owned = Count; }
+		if (int32* Owned = F->MutableKit().Specials.Find(Special)) { *Owned = Count; }
 	}
 	// Source à part : RemoveAugmentSource des stats de l'objet ne doit pas emporter son effet
 	if (UBSDemain9KitComponent* D = Demain9.Get())
 	{
-		D->AddSpecialEffect(FName(*Item.Special), FName(*FString::Printf(TEXT("special:%s:%d"), *Item.Id, Count)));
+		D->AddSpecialEffect(FName(*Special), FName(*FString::Printf(TEXT("special:%s:%d"), *SourceId, Count)));
 	}
 }
 
@@ -810,7 +882,8 @@ void UBSMatchHeroRig::StartEndShot(AActor* Focus)
 void UBSMatchHeroRig::TickDownShot(float Dt)
 {
 	// Héros à terre : la caméra recule et plonge sur lui, le temps du compte à rebours
-	const bool bDown = IsDead() && !bEndShot && !bCalm;
+	const UBSHeroLensComponent* Lens = Body.IsValid() ? Body->FindComponentByClass<UBSHeroLensComponent>() : nullptr;
+	const bool bDown = IsDead() && !bEndShot && !bCalm && !(Lens && Lens->IsShotActive()); // un plan de mort tient déjà l'image
 	DownS = bDown ? DownS + Dt : 0.f;
 	AController* C = bDown && Body.IsValid() ? Body->GetController() : nullptr;
 	if (C && DownS < MatchDownShotS)

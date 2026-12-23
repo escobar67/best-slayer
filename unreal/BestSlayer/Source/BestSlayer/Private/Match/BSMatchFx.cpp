@@ -14,6 +14,7 @@
 #include "Presentation/BSCombatFx.h"
 #include "Presentation/BSPresentationData.h"
 #include "ProceduralMeshComponent.h"
+#include "Vfx/BSDemainFx.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace
@@ -143,8 +144,13 @@ void ABSMatchFx::ShowHit(const FBSMatchHit& Hit)
 	const FBSImpactTier& Tier = Hit.bArea ? Config.Area
 		: (Hit.bCrit ? Config.Crit : (bFinisher ? Config.Finisher : (bHeavy ? Config.Heavy : Config.Light)));
 	const FLinearColor Color = MatchDamageColor(Hit.DamageType);
-	Sim.AddImpact(Config, Tier, bHeavy && !Hit.bArea, At, Hit.Direction, Color);
-	Flash(At + ToHero * 40.f, Tier.LightEnergy, Color);
+	// Percée et Élan de Demain-9 : ABSVfxWorld pose déjà l'étoile et sa lumière sur la cible, une seule par touche
+	const ABSVfxWorld* Vfx = FBSDemainFx::OwnsImpact(Hit.Tag.ToString()) ? ABSVfxWorld::Find(this) : nullptr;
+	if (!(Vfx && Vfx->ShowsFire() && Vfx->Follows(Hero)))
+	{
+		Sim.AddImpact(Config, Tier, bHeavy && !Hit.bArea, At, Hit.Direction, Color);
+		Flash(At + ToHero * 40.f, Tier.LightEnergy, Color);
+	}
 	FVector Label = At;
 	Label.Z = FMath::Min(Center.Z + Half + 15.0, At.Z + 110.0);
 	Numbers.Add(static_cast<int32>(Target->GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()),

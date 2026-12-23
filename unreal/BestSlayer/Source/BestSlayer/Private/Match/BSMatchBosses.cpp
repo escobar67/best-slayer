@@ -32,13 +32,16 @@ namespace
 		Out.Add(TEXT("tireur"), ABSPlayTireur::StaticClass());
 		Out.Add(TEXT("tank"), ABSPlayTank::StaticClass());
 		Out.Add(TEXT("petard"), ABSPlayPetard::StaticClass());
+		Out.Add(TEXT("fissureur"), ABSPlayFissureur::StaticClass());
+		Out.Add(TEXT("soigneur"), ABSPlaySoigneur::StaticClass());
+		Out.Add(TEXT("volant"), ABSPlayVolant::StaticClass());
 		return Out;
 	}
 
-	/** PV du créneau de mi-parcours ; Own si la partie n'en impose pas. */
+	/** PV du créneau de mi-parcours, sinon Own ; à la part voulue par la partie (Double Boss). */
 	float MatchSlotHealth(const UBSMatchBody* Stand, float Own)
 	{
-		return Stand && Stand->WantedHealth > 0.f ? Stand->WantedHealth : Own;
+		return Stand ? FMath::Max((Stand->WantedHealth > 0.f ? Stand->WantedHealth : Own) * Stand->HealthMult, 1.f) : Own;
 	}
 }
 

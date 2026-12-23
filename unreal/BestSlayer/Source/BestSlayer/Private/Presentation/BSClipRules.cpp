@@ -101,3 +101,64 @@ float BSClipRules::BlendAlpha(float Elapsed, float BlendS)
 	// Fondu adouci (départ et arrivée sans à-coup), comme les fondus de l'AnimationPlayer de Godot à l'œil
 	return T * T * (3.f - 2.f * T);
 }
+
+FVector BSClipRules::MirrorAxis(const FVector& Axis, const FVector& Side)
+{
+	// Un axe de rotation est un vecteur axial : le miroir garde sa part en travers du corps et retourne le reste
+	return Side * (2.0 * FVector::DotProduct(Axis, Side)) - Axis;
+}
+
+FString BSClipRules::OtherArmBone(const FString& Bone)
+{
+	for (const TCHAR* Part : {TEXT("Shoulder"), TEXT("Arm"), TEXT("ForeArm"), TEXT("Hand")})
+	{
+		if (Bone.Contains(FString(TEXT("Left")) + Part)) { return Bone.Replace(TEXT("Left"), TEXT("Right")); }
+		if (Bone.Contains(FString(TEXT("Right")) + Part)) { return Bone.Replace(TEXT("Right"), TEXT("Left")); }
+	}
+	return FString();
+}
+
+namespace
+{
+	/** Lâche les Count clips du dessous ; celui qui reste en bas est entier, il n'a plus rien à recouvrir. */
+	void DropFades(TArray<BSClipRules::FFadeLayer>& Layers, int32 Count)
+	{
+		for (int32 I = 0; I < Count; ++I)
+		{
+			Layers.RemoveAt(0);
+		}
+		if (Count > 0 && Layers.Num() > 0)
+		{
+			Layers[0].Alpha = 1.f;
+		}
+	}
+}
+
+int32 BSClipRules::PushFade(TArray<FFadeLayer>& Layers, float BlendS)
+{
+	FFadeLayer Top;
+	Top.BlendS = Layers.Num() > 0 ? FMath::Max(BlendS, 0.f) : 0.f;
+	Top.Alpha = BlendAlpha(0.f, Top.BlendS);
+	Layers.Add(Top);
+	// Sans fondu, le nouveau clip recouvre tout d'un coup
+	const int32 Drop = Top.Alpha >= 1.f ? Layers.Num() - 1 : FMath::Max(Layers.Num() - MaxFadeLayers, 0);
+	DropFades(Layers, Drop);
+	return Drop;
+}
+
+int32 BSClipRules::AdvanceFades(TArray<FFadeLayer>& Layers, float Dt)
+{
+	int32 Drop = 0;
+	for (int32 I = 1; I < Layers.Num(); ++I)
+	{
+		FFadeLayer& Layer = Layers[I];
+		Layer.Elapsed += Dt;
+		Layer.Alpha = BlendAlpha(Layer.Elapsed, Layer.BlendS);
+		if (Layer.Alpha >= 1.f)
+		{
+			Drop = I;
+		}
+	}
+	DropFades(Layers, Drop);
+	return Drop;
+}
