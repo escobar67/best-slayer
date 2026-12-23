@@ -1,0 +1,730 @@
+// Tests du HUD de partie, des cartes et de la fiche du héros (UI/Hud/).
+// Cloud : bash unreal/tools/cloud-tests/run.sh interface. PC : BestSlayer.Interface.*
+// Aperçus : BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh interface ; python3 unreal/tools/menu_previews.py <dossier>
+#include "BSTestMacros.h"
+
+#if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
+
+#include "UI/Hud/BSRunHudFill.h"
+#include "UI/Hud/BSRunHudGauges.h"
+#include "UI/Hud/BSRunHudSheet.h"
+#include "UI/Hud/BSRunOfferReserve.h"
+#include "UI/Menus/BSMenuCatalog.h"
+#include "UI/Menus/BSMenuDraw.h"
+
+#if defined(BS_CLOUD_TESTS)
+#include "BSMenuFixture.h"
+#include "BSProgressionJsonFixture.h"
+#include "BSRunHudFixture.h"
+#include <cstdio>
+#include <cstdlib>
+#else
+#include "Hero/Common/BSFlatJsonLoader.h"
+#include "UI/Menus/BSMenuDataLoader.h"
+#endif
+
+namespace BSRunHudTestUtil
+{
+	/** Surface qui mesure avec les vraies largeurs de police (cloud) et note tout ce qui est dessiné. */
+	class FRecorder : public IBSMenuCanvas
+	{
+	public:
+		explicit FRecorder(float InWidth = 1920.f) : ScreenW(InWidth) {}
+		struct FLine
+		{
+			FString Text;
+			float X = 0.f;
+			float Y = 0.f;
+			float W = 0.f;
+			float Px = 0.f;
+		};
+		mutable int32 Calls = 0;
+		TArray<FLine> Lines;
+		TArray<FString> MissingImages;
+
+		virtual float Width() const override { return ScreenW; }
+		virtual float TextWidth(const FString& Text, const FBSMenuTextStyle& Style) const override
+		{
+#if defined(BS_CLOUD_TESTS)
+			const auto& Table = BSMenuFixture::Advances(static_cast<int>(Style.Font));
+			float Sum = 0.f;
+			const char* P = *Text;
+			while (*P != 0)
+			{
+				unsigned Ch = static_cast<unsigned char>(*P++);
+				const int Extra = Ch >= 0xF0 ? 3 : (Ch >= 0xE0 ? 2 : (Ch >= 0xC0 ? 1 : 0));
+				Ch = Extra == 3 ? (Ch & 7u) : (Extra == 2 ? (Ch & 15u) : (Extra == 1 ? (Ch & 31u) : Ch));
+				for (int I = 0; I < Extra && *P != 0; ++I)
+				{
+					Ch = (Ch << 6) | (static_cast<unsigned char>(*P++) & 63u);
+				}
+				const auto It = Table.find(Ch);
+				Sum += (It != Table.end() ? static_cast<float>(It->second) : 600.f) + Style.Tracking;
+			}
+			return Sum * Style.Px / 1000.f;
+#else
+			return static_cast<float>(Text.Len()) * Style.Px * 0.45f;
+#endif
+		}
+		virtual FBSMenuPoint ImageSize(const FString& Path) const override
+		{
+#if defined(BS_CLOUD_TESTS)
+			const auto It = BSMenuFixture::Images().find(*Path);
+			return It != BSMenuFixture::Images().end() ? FBSMenuPoint{static_cast<float>(It->second.W), static_cast<float>(It->second.H)} : FBSMenuPoint{};
+#else
+			return FBSMenuPoint{384.f, 384.f};
+#endif
+		}
+		bool HasText(const FString& Part) const
+		{
+			for (const FLine& L : Lines)
+			{
+				if (L.Text.Contains(Part))
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+#if defined(BS_CLOUD_TESTS)
+		std::string Dump;
+		void Save(const char* Name) const
+		{
+			const char* Dir = std::getenv("BS_MENU_DUMP");
+			if (Dir == nullptr)
+			{
+				return;
+			}
+			if (FILE* F = std::fopen((std::string(Dir) + "/" + Name + ".jsonl").c_str(), "w"))
+			{
+				std::fprintf(F, "{\"w\":%.1f}\n%s", static_cast<double>(ScreenW), Dump.c_str());
+				std::fclose(F);
+			}
+		}
+#else
+		void Save(const char*) const {}
+#endif
+
+	protected:
+#if defined(BS_CLOUD_TESTS)
+		static std::string N(float V) { char B[32]; std::snprintf(B, sizeof(B), "%.3f", static_cast<double>(V)); return B; }
+		static std::string R4(const FBSMenuRect& R) { return "[" + N(R.X) + "," + N(R.Y) + "," + N(R.W) + "," + N(R.H) + "]"; }
+		static std::string C4(const FBSMenuColor& C) { return "[" + N(C.R) + "," + N(C.G) + "," + N(C.B) + "," + N(C.A) + "]"; }
+		static std::string Q(const FString& S)
+		{
+			std::string O = "\"";
+			for (const char* P = *S; *P != 0; ++P)
+			{
+				if (*P == '"' || *P == '\\')
+				{
+					O += '\\';
+				}
+				O += *P;
+			}
+			return O + "\"";
+		}
+		void Put(const std::string& S) { Dump += "{" + S + "}\n"; ++Calls; }
+#else
+		void Put(const FString&) { ++Calls; }
+#endif
+		virtual void DrawBox(const FBSMenuRect& R, const FBSMenuColor& C) override
+		{
+#if defined(BS_CLOUD_TESTS)
+			Put("\"k\":\"box\",\"r\":" + R4(R) + ",\"c\":" + C4(C));
+#else
+			Put(FString());
+#endif
+		}
+		virtual void DrawGradient(const FBSMenuRect& R, bool bAlongX, const TArray<FBSMenuStop>& Stops) override
+		{
+#if defined(BS_CLOUD_TESTS)
+			std::string S;
+			for (const FBSMenuStop& St : Stops)
+			{
+				S += (S.empty() ? "" : ",") + ("[" + N(St.At) + "," + C4(St.Color) + "]");
+			}
+			Put("\"k\":\"grad\",\"r\":" + R4(R) + ",\"x\":" + (bAlongX ? "true" : "false") + ",\"s\":[" + S + "]");
+#else
+			Put(FString());
+#endif
+		}
+		virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override
+		{
+			if (ImageSize(Path).X <= 0.f)
+			{
+				MissingImages.Add(Path);
+			}
+#if defined(BS_CLOUD_TESTS)
+			Put("\"k\":\"img\",\"p\":" + Q(Path) + ",\"r\":" + R4(R) + ",\"uv\":" + R4(Uv) + ",\"c\":" + C4(Tint));
+#else
+			Put(FString());
+#endif
+		}
+		virtual void DrawTextLine(float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, float Scale) override
+		{
+			FLine L;
+			L.Text = Text;
+			L.W = TextWidth(Text, Style);
+			L.X = Style.Align == EBSMenuAlign::Center ? X - L.W * 0.5f : (Style.Align == EBSMenuAlign::Right ? X - L.W : X);
+			L.Y = BaselineY;
+			L.Px = Style.Px;
+			Lines.Add(L);
+#if defined(BS_CLOUD_TESTS)
+			Put("\"k\":\"text\",\"x\":" + N(X) + ",\"y\":" + N(BaselineY) + ",\"t\":" + Q(Text) + ",\"f\":" + std::to_string(static_cast<int>(Style.Font)) + ",\"px\":" + N(Style.Px)
+				+ ",\"c\":" + C4(Style.Color) + ",\"a\":" + std::to_string(static_cast<int>(Style.Align)) + ",\"tr\":" + N(Style.Tracking) + ",\"sh\":" + N(Style.Shadow) + ",\"sc\":" + N(Scale));
+#else
+			Put(FString());
+#endif
+		}
+		virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override
+		{
+#if defined(BS_CLOUD_TESTS)
+			Put("\"k\":\"glow\",\"r\":" + R4(R) + ",\"d\":" + N(Spread) + ",\"c\":" + C4(C));
+#else
+			Put(FString());
+#endif
+		}
+
+	private:
+		float ScreenW;
+	};
+
+	inline FBSMenuFiles LoadFiles()
+	{
+		FBSMenuFiles F;
+#if defined(BS_CLOUD_TESTS)
+		F.Po = FString(BSMenuFixture::Po());
+		auto Fill = [](FBSFlatJson& Out, const std::string& Name)
+		{
+			const auto It = BSMenuFixture::Files().find(Name);
+			if (It == BSMenuFixture::Files().end())
+			{
+				return;
+			}
+			for (const BSMenuFixture::FEntry& E : It->second)
+			{
+				if (E.Text != nullptr)
+				{
+					Out.AddText(FString(E.Key), FString(E.Text));
+				}
+				else
+				{
+					Out.AddNumber(FString(E.Key), E.Number);
+				}
+			}
+		};
+		Fill(F.Hud, "hud.json");
+		Fill(F.Maps, "arena_maps.json");
+		Fill(F.MapArt, "map_art.json");
+		Fill(F.Waves, "arena_waves.json");
+		Fill(F.Meta, "meta.json");
+		Fill(F.Credits, "credits.json");
+		for (const FString& Id : BSMenuCatalog::HeroIds())
+		{
+			FBSFlatJson J;
+			Fill(J, "heroes/" + std::string(*Id) + ".json");
+			F.Heroes.Add(J);
+		}
+#else
+		TArray<FString> LoadErrors;
+		BSMenuDataLoader::LoadFiles(F, LoadErrors);
+#endif
+		return F;
+	}
+
+	inline FBSFlatJson Json(const char* File)
+	{
+		FBSFlatJson Out;
+#if defined(BS_CLOUD_TESTS)
+		for (const auto& E : BSProgressionJsonFixture::Entries)
+		{
+			if (FString(E.File) == FString(File))
+			{
+				if (E.Text) { Out.AddText(E.Key, E.Text); } else { Out.AddNumber(E.Key, E.Number); }
+			}
+		}
+#else
+		TArray<FString> LoadErrors;
+		BSFlatJsonLoader::LoadDataFile(FString(ANSI_TO_TCHAR(File)), Out, LoadErrors);
+#endif
+		return Out;
+	}
+
+	inline FBSFlatJson CardArt()
+	{
+		FBSFlatJson Out;
+#if defined(BS_CLOUD_TESTS)
+		for (const auto& E : BSRunHudFixture::CardArt) { Out.AddText(E.Key, E.Text); }
+#else
+		TArray<FString> LoadErrors;
+		BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), Out, LoadErrors);
+#endif
+		return Out;
+	}
+
+	/** Tout ce qu'une partie charge, lu une fois. */
+	struct FWorld
+	{
+		FBSMenuCatalog Menu;
+		FBSMenuFiles Files;
+		FBSProgressionData Data;
+		FBSFlatJson Art;
+		FBSTransformations Forms;
+		TArray<FString> Errors;
+		FWorld()
+		{
+			Files = LoadFiles();
+			BSMenuCatalog::Build(Files, FBSMenuAvailability(), Menu, Errors);
+			const FBSFlatJson Loot = Json("loot_items.json");
+			Data.Load(Loot, Json("progression.json"), Json("currencies.json"), Json("mutators.json"), Json("stats.json"), Errors);
+			Forms.Load(Loot, Errors);
+			Art = CardArt();
+		}
+		int32 HeroIndex(const FString& Id) const
+		{
+			const TArray<FString> Ids = BSMenuCatalog::HeroIds();
+			for (int32 I = 0; I < Ids.Num(); ++I) { if (Ids[I] == Id) { return I; } }
+			return 0;
+		}
+		FBSRunHudStatBook Book(const FString& Id) const
+		{
+			FBSRunHudStatBook B;
+			B.Load(Id, Files.Heroes[HeroIndex(Id)], Data.Stats, 2.f, Menu.Texts);
+			return B;
+		}
+	};
+	inline const FWorld& World()
+	{
+		static const FWorld W;
+		return W;
+	}
+
+	/** Un joueur en partie avec ses objets. */
+	struct FPlay
+	{
+		FBSRunProgression Run;
+		FBSHeroStats Stats;
+		FString Hero;
+		FPlay(const FString& InHero, const TArray<FString>& ItemIds) : Run(World().Data), Hero(InHero)
+		{
+			Stats.LoadCatalog(World().Data.Stats);
+			Run.Begin(1234u, TEXT("complete"));
+			Run.SetMutators({});
+			Run.AddPlayer(1, Hero);
+			Run.AttachStats(1, &Stats);
+			for (const FString& Id : ItemIds)
+			{
+				if (const FBSItemDef* D = World().Data.Items.Find(Id)) { Run.GiveItem(1, *D); }
+			}
+		}
+		TArray<FBSRunHudStatRow> Rows() const
+		{
+			return World().Book(Hero).Rows(Stats, BSRunHudFill::Sources(Run.Player(1)->Picked, Run.Mutators(), World().Forms));
+		}
+	};
+
+	inline const FBSRunHudStatRow* Row(const TArray<FBSRunHudStatRow>& Rows, const TCHAR* Key)
+	{
+		for (const FBSRunHudStatRow& R : Rows) { if (R.Key == FString(Key)) { return &R; } }
+		return nullptr;
+	}
+
+	inline FBSOfferCard Card(const FBSItemDef& D, int32 Owned)
+	{
+		FBSOfferCard C;
+		C.Id = D.Id;
+		C.Name = D.Name;
+		C.Rarity = BSOfferMath::RarityFromId(D.Rarity);
+		C.EffectLines.Add(D.Description);
+		C.KitPiece = D.Kit;
+		C.bHeroAugment = D.IsKitItem();
+		C.Owned = Owned;
+		for (const FBSItemStat& S : D.Stats) { C.Tokens.Add(S.Key); }
+		return C;
+	}
+
+	/** Cartes choisies à la main, avec leurs valeurs avant et après. */
+	inline FBSRunOfferView Offer(const FPlay& P, const TArray<FString>& Ids)
+	{
+		FBSRunOfferView V;
+		const FBSRunHudStatBook Book = World().Book(P.Hero);
+		for (const FString& Id : Ids)
+		{
+			const FBSItemDef* D = World().Data.Items.Find(Id);
+			if (!D) { continue; }
+			V.Cards.Add(Card(*D, P.Run.Player(1)->Inventory.Count(D->Id)));
+			V.Extras.Add(BSRunHudFill::Extra(*P.Run.Player(1), *D, World().Art, Book, World().Data.Stats, World().Forms, &P.Stats));
+			V.Lift.Add(V.Lift.Num() == 0 ? 1.f : 0.f);
+		}
+		V.Level = 7;
+		V.BatchTotal = 2;
+		V.Rerolls = 2;
+		return V;
+	}
+
+	inline FBSRunHudView HudView(const FPlay& P)
+	{
+		FBSRunHudView V;
+		V.Level = 7;
+		V.XpShare = 0.62f;
+		V.Items = BSRunHudFill::Items(P.Run.Player(1)->Picked, World().Art);
+		V.Resources = BSRunHudFill::Resources(P.Run.Player(1)->Wallet, World().Data.Wallet, {TEXT("gold"), TEXT("ferrite"), TEXT("bones")}, false);
+		return V;
+	}
+	inline TArray<FBSRunHudSlot> Slots(const FString& Hero)
+	{
+		TArray<FBSRunHudSlot> Out;
+		Out.AddDefaulted(3);
+		const TCHAR* Keys[3] = {TEXT("Maj"), TEXT("Clic D"), TEXT("E")};
+		for (int32 I = 0; I < 3; ++I)
+		{
+			Out[I].Key = Keys[I];
+			Out[I].bShown = true;
+			Out[I].Icon = World().Files.Hud.TextOr(I == 0 ? FString(TEXT("forged_hud.icons.dash")) : FString(TEXT("forged_hud.icons.")) + Hero + (I == 1 ? FString(TEXT(".skill")) : FString(TEXT(".ult"))), FString());
+			Out[I].Icon = Out[I].Icon.Mid(FString(TEXT("res://assets/ui/")).Len(), 200);
+		}
+		Out[1].Ready = 0.4f;
+		Out[1].Seconds = 2.3f;
+		Out[2].bGauge = true;
+		Out[2].Ready = 0.72f;
+		return Out;
+	}
+
+	inline const TArray<FString>& Build()
+	{
+		static const TArray<FString> B = {TEXT("lame_aiguisee"), TEXT("lame_aiguisee"), TEXT("puissance_rare"), TEXT("bottes_legeres"), TEXT("oeil_chasseur"), TEXT("frenesie"),
+			TEXT("blade_count_epique"), TEXT("armure_rare"), TEXT("boomerang_jumeau"), TEXT("vitalite_legendaire"), TEXT("recharge_rare")};
+		return B;
+	}
+}
+
+BS_TEST(FBSRunHudNumbersTest, "BestSlayer.Interface.FrenchNumbers")
+{
+	BS_TRUE("mult", BSRunHudFormat::Stat(TEXT("mult"), 1.2) == FString(TEXT("×1,20")));
+	BS_TRUE("signe", BSRunHudFormat::Decimal(-1.5, 1) == FString(TEXT("−1,5")));
+	BS_TRUE("nom", BSRunHudFormat::Named(TEXT("J{slot} à terre, {s} s"), {TEXT("slot"), TEXT("2"), TEXT("s"), TEXT("9")}) == FString(TEXT("J2 à terre, 9 s")));
+	BS_NEAR("couleur", BSRunHudFill::Hex(TEXT("#ff8000")).R, 1.f, 0.001f);
+	BS_PASS;
+}
+
+BS_TEST(FBSRunHudFillTest, "BestSlayer.Interface.ItemsAndResources")
+{
+	using namespace BSRunHudTestUtil;
+	BS_EQ("données", World().Errors.Num(), 0);
+	FPlay P(TEXT("fantassin"), Build());
+	const TArray<FBSRunHudItem> Items = BSRunHudFill::Items(P.Run.Player(1)->Picked, World().Art);
+	BS_EQ("dix objets différents", Items.Num(), 10);
+	BS_TRUE("le plus rare d'abord", Items[0].Id == FString(TEXT("vitalite_legendaire")));
+	int32 Twice = 0;
+	for (const FBSRunHudItem& I : Items)
+	{
+		BS_FALSE("emblème", I.Emblem.IsEmpty());
+		if (I.Count == 2) { ++Twice; }
+	}
+	BS_EQ("un seul doublon", Twice, 1);
+
+	const FBSWallet W;
+	const TArray<FString> Always = {TEXT("gold")};
+	BS_EQ("or montré même vide", BSRunHudFill::Resources(W, World().Data.Wallet, Always, false).Num(), 1);
+	BS_EQ("tout sur la fiche", BSRunHudFill::Resources(W, World().Data.Wallet, Always, true).Num(), World().Data.Wallet.Resources.Num());
+	BS_PASS;
+}
+
+BS_TEST(FBSRunHudStatsTest, "BestSlayer.Interface.StatsSaySources")
+{
+	using namespace BSRunHudTestUtil;
+	FPlay P(TEXT("fantassin"), Build());
+	const TArray<FBSRunHudStatRow> Rows = P.Rows();
+	const FBSRunHudStatRow* Dmg = Row(Rows, TEXT("damage_mult"));
+	BS_TRUE("ligne de dégâts", Dmg != nullptr);
+	BS_TRUE("modifiée", Dmg->bChanged && Dmg->bBetter);
+	BS_TRUE("deux sources au moins", Dmg->Parts.Num() >= 2);
+	for (const FBSRunHudStatPart& Part : Dmg->Parts) { BS_FALSE("source nommée", Part.Name.Contains(TEXT("item:"))); }
+	const FBSRunHudStatRow* Cd = Row(Rows, TEXT("skill_cooldown_mult"));
+	BS_TRUE("recharge plus courte = mieux", Cd != nullptr && Cd->bChanged && Cd->bBetter);
+	BS_PASS;
+}
+
+BS_TEST(FBSRunHudHeroBaseTest, "BestSlayer.Interface.SheetShowsHeroHealth")
+{
+	using namespace BSRunHudTestUtil;
+	for (const FString& Hero : BSMenuCatalog::HeroIds())
+	{
+		FPlay P(Hero, {});
+		const float Expected = World().Files.Heroes[World().HeroIndex(Hero)].NumberOr(TEXT("stats.max_health"), 100.f);
+		const FBSHeroStats Seated = World().Book(Hero).Seated(P.Stats);
+		BS_NEAR("PV du héros", Seated.Get(TEXT("max_health")), Expected, 0.01f);
+		for (const FBSRunHudStatRow& R : P.Rows())
+		{
+			BS_FALSE("libellé", R.Label.IsEmpty() || R.Label.StartsWith(TEXT("sheet.")));
+			BS_FALSE("rien de changé", R.bChanged);
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSRunHudPreviewTest, "BestSlayer.Interface.CardBeforeAfter")
+{
+	using namespace BSRunHudTestUtil;
+	FPlay P(TEXT("fantassin"), {TEXT("lame_aiguisee")});
+	const FBSRunOfferView V = Offer(P, {TEXT("puissance_rare"), TEXT("recharge_rare"), TEXT("frenesie")});
+	BS_EQ("trois cartes", V.Cards.Num(), 3);
+	BS_EQ("une valeur", V.Extras[0].Previews.Num(), 1);
+	BS_FALSE("change", V.Extras[0].Previews[0].Before == V.Extras[0].Previews[0].After);
+	BS_TRUE("mieux", V.Extras[0].Previews[0].bBetter);
+	BS_EQ("deux recharges", V.Extras[1].Previews.Num(), 2);
+	BS_TRUE("transformation annoncée", V.Extras[0].Progress.Contains(TEXT("2/3")));
+	// L'aperçu ne touche pas au héros
+	const FBSRunOfferView Again = Offer(P, {TEXT("puissance_rare")});
+	BS_TRUE("stable", Again.Extras[0].Previews[0].Before == V.Extras[0].Previews[0].Before);
+	BS_PASS;
+}
+
+BS_TEST(FBSRunHudBoardTest, "BestSlayer.Interface.HudAnimates")
+{
+	using namespace BSRunHudTestUtil;
+	FPlay P(TEXT("fantassin"), Build());
+	FBSRunHudBoard B;
+	B.Configure(FBSRunHudTuning(), World().Menu.Texts);
+	FBSRunHudView V = HudView(P);
+	B.Update(V, 0.016f);
+	BS_EQ("départ sans rattrapage", B.ShownLevel(), 7);
+	V.Level = 8;
+	V.XpShare = 0.1f;
+	B.Update(V, 0.016f);
+	BS_EQ("la barre finit d'abord le niveau", B.ShownLevel(), 7);
+	for (int32 I = 0; I < 180; ++I) { B.Update(V, 0.016f); }
+	BS_EQ("niveau rattrapé", B.ShownLevel(), 8);
+	BS_NEAR("part d'XP", B.ShownXp(), 0.1f, 0.02f);
+	for (int32 I = 0; I < 5; ++I) { B.PushItem(V.Items[I]); }
+	BS_TRUE("trois objets au plus", B.FeedCount() <= 3);
+	for (int32 I = 0; I < 300; ++I) { B.Update(V, 0.016f); }
+	BS_EQ("fil vidé", B.FeedCount(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSRunHudReadableTest, "BestSlayer.Interface.HealthNumberReadable")
+{
+	// Contraste WCAG du chiffre sur sa plaque à 82 %, au pire devant un décor blanc : la barre n'est jamais dessous (U01)
+	const auto Linear = [](float C) { return C <= 0.03928f ? C / 12.92f : FMath::Pow((C + 0.055f) / 1.055f, 2.4f); };
+	const auto Luma = [&Linear](const FBSMenuColor& C) { return 0.2126f * Linear(C.R) + 0.7152f * Linear(C.G) + 0.0722f * Linear(C.B); };
+	const FBSMenuColor N = BSRunHudGauges::NumberInk;
+	const FBSMenuColor P = BSRunHudGauges::NumberPlate;
+	constexpr float Veil = 0.72f;
+	const FBSMenuColor Under{P.R * Veil + (1.f - Veil), P.G * Veil + (1.f - Veil), P.B * Veil + (1.f - Veil), 1.f};
+	BS_TRUE("4,5 pour 1 même devant du blanc", (Luma(N) + 0.05f) / (Luma(Under) + 0.05f) >= 4.5f);
+	for (const float Share : {1.f, 0.59f, 0.3f, 0.2f})
+	{
+		BSRunHudTestUtil::FRecorder C;
+		FBSRunHudVitals V;
+		V.Share = V.Trail = Share;
+		V.Current = FMath::RoundToInt(180.f * Share);
+		V.Max = 180;
+		V.Fill = FBSMenuColor::Hex(0xE8DFC6u);
+		const FBSRunHudGaugeLayout L;
+		BSRunHudGauges::PaintVitals(C, L, V, 1.f, 1.f);
+		for (const BSRunHudTestUtil::FRecorder::FLine& Line : C.Lines) { BS_TRUE("au-dessus de la barre", Line.Y < L.BarTop - 6.f); }
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSRunHudCrescentTest, "BestSlayer.Interface.CrescentLine")
+{
+	FBSRunHudCrescents V;
+	BS_TRUE("autre héros : rien", BSRunHudGauges::CrescentLine(V).IsEmpty());
+	V.Total = 3;
+	V.Ready = 2;
+	V.Next = 1;
+	BS_TRUE("à lancer", BSRunHudGauges::CrescentLine(V) == FString(TEXT("Croissants à lancer 2 / 3")));
+	V.Next = 2;
+	BS_TRUE("finisher", BSRunHudGauges::CrescentLine(V).Contains(TEXT("Finisher prêt")));
+	V.Next = -1;
+	BS_TRUE("retour", BSRunHudGauges::CrescentLine(V).Contains(TEXT("en retour")));
+	BS_PASS;
+}
+
+BS_TEST(FBSRunOfferReserveTest, "BestSlayer.Interface.OffersWaitForTheKey")
+{
+	// Suite d'une partie (décision D-06) : combat, chute d'un premier boss, puis de nouveau combat
+	FBSRunOfferReserve Reserve;
+	Reserve.bPlayer = true;
+	bool bBossFall = false;
+	BS_TRUE("un niveau gagné en plein combat attend", Reserve.Holds(bBossFall, false));
+	BS_TRUE("une récompense aussi", Reserve.Holds(bBossFall, true));
+	bBossFall = true;
+	BS_FALSE("la touche ne coupe pas la chute du boss", Reserve.OpensOnDemand(bBossFall));
+	bBossFall = false;
+	BS_FALSE("la fin de la chute n'ouvre pas la réserve du joueur", Reserve.OpensAfterFall());
+	BS_TRUE("après le premier boss, un niveau attend encore", Reserve.Holds(bBossFall, false));
+	BS_TRUE("la touche ouvre", Reserve.OpensOnDemand(bBossFall));
+	Reserve.bPlayer = false;
+	BS_FALSE("réglage coupé : le niveau s'ouvre tout de suite", Reserve.Holds(false, false));
+	BS_TRUE("sauf pendant la chute d'un boss", Reserve.Holds(true, false));
+	BS_FALSE("la récompense du boss, elle, s'ouvre", Reserve.Holds(true, true));
+	BS_TRUE("et la partie rend ce qu'elle retenait", Reserve.OpensAfterFall());
+	BS_PASS;
+}
+
+BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
+{
+	using namespace BSRunHudTestUtil;
+	// Premier défaut d'un écran : image absente, texte non rempli ou hors de l'écran ; vide si tout va bien
+	const auto Fault = [](FRecorder& C, const char* Name)
+	{
+		C.Save(Name);
+		FString Out;
+		if (C.MissingImages.Num() > 0) { Out = FString(TEXT("image absente : ")) + C.MissingImages[0]; }
+		for (const FRecorder::FLine& L : C.Lines)
+		{
+			const bool bRaw = L.Text.Contains(TEXT("{")) || L.Text.Contains(TEXT("%s")) || L.Text.Contains(TEXT("%d"));
+			if (Out.IsEmpty() && (bRaw || L.X < -1.f || L.X + L.W > C.Width() + 1.f)) { Out = FString(TEXT("texte : ")) + L.Text; }
+		}
+#if defined(BS_CLOUD_TESTS)
+		if (!Out.IsEmpty()) { std::printf("  %s : %s\n", Name, *Out); }
+#endif
+		return Out;
+	};
+	FPlay P(TEXT("fantassin"), Build());
+	for (const float W : {1920.f, 1440.f, 2520.f})
+	{
+		const bool bMain = W > 1900.f && W < 2000.f;
+		FBSRunHudBoard B;
+		B.Configure(FBSRunHudTuning(), World().Menu.Texts);
+		FBSRunHudView V = HudView(P);
+		V.Offers = 2;
+		V.OfferKey = TEXT("C");
+		for (int32 I = 0; I < 3; ++I)
+		{
+			const FBSMenuHero& H = World().Menu.Heroes[I + 1];
+			FBSRunHudAlly A;
+			A.Slot = I + 2;
+			A.Hero = H.Name;
+			A.Art = H.Art;
+			A.FaceUv = H.FaceUv;
+			A.Ground = H.Ground;
+			A.Color = H.Color;
+			A.Level = 5 + I;
+			A.Health = 0.8f - 0.3f * static_cast<float>(I);
+			A.State = I == 2 ? EBSRunHudAlly::Down : EBSRunHudAlly::Up;
+			A.Seconds = 8.f;
+			A.Offers = I == 0 ? 1 : 0;
+			V.Allies.Add(A);
+		}
+		FBSRunHudFoe F;
+		for (int32 I = 0; I < 4; ++I)
+		{
+			F.Key = static_cast<uint32>(I + 1);
+			F.X = W * (0.3f + 0.13f * static_cast<float>(I));
+			F.Y = 380.f + 30.f * static_cast<float>(I);
+			F.Health = 0.9f - 0.2f * static_cast<float>(I);
+			F.Near = 1.f - 0.15f * static_cast<float>(I);
+			F.bElite = I == 1;
+			F.Title = F.bElite ? FString(TEXT("RAPIDE · BLINDÉ")) : FString();
+			F.Tint = FBSMenuColor::Hex(0x6FB8FFu);
+			V.Foes.Add(F);
+		}
+		B.Update(V, 0.016f);
+		for (FBSRunHudFoe& X : V.Foes) { X.Health -= 0.12f; }
+		for (int32 I = 0; I < 8; ++I) { B.Update(V, 0.016f); }
+		B.PushItem(V.Items[0]);
+		B.PushItem(V.Items[3]);
+		B.PushOverflow(12);
+		for (int32 I = 0; I < 40; ++I) { B.Update(V, 0.016f); }
+		FRecorder C(W);
+		B.PaintFoes(C, 1.f);
+		B.Paint(C, 1.f, 1.f);
+		FBSRunHudVitals Life;
+		Life.Share = 0.53f;
+		Life.Trail = 0.66f;
+		Life.Current = 96;
+		Life.Max = 180;
+		Life.Fill = FBSMenuColor::Hex(0xE8DFC6u);
+		Life.Lives = 3;
+		Life.LivesLeft = 2;
+		BSRunHudGauges::PaintVitals(C, FBSRunHudGaugeLayout(), Life, 1.f, 1.f);
+		BSRunHudGauges::PaintSlots(C, FBSRunHudGaugeLayout(), Slots(TEXT("fantassin")), FBSRunHudCrescents(), 1.f, 1.f);
+		BS_TRUE("écran propre", Fault(C, bMain ? "hub_partie_hud" : (W < 1900.f ? "hub_partie_hud_4_3" : "hub_partie_hud_21_9")).IsEmpty());
+
+		FBSRunOfferView O = Offer(P, {TEXT("tranchant_de_retour"), TEXT("recharge_legendaire"), TEXT("canalisation_commun")});
+		FRecorder C2(W);
+		BSRunOfferBoard::Paint(C2, O);
+		BS_TRUE("écran propre", Fault(C2, bMain ? "hub_partie_cartes" : (W < 1900.f ? "hub_partie_cartes_4_3" : "hub_partie_cartes_21_9")).IsEmpty());
+
+		const FBSMenuHero& H = World().Menu.Heroes[0];
+		FBSRunHudSheetView S;
+		S.HeroName = H.Name;
+		S.Role = H.Role;
+		S.Art = H.Art;
+		S.FaceUv = H.FaceUv;
+		S.Ground = H.Ground;
+		S.Color = H.Color;
+		S.Level = 7;
+		S.Xp = 31;
+		S.XpNeeded = 50;
+		S.Health = 96.f;
+		S.MaxHealth = 180.f;
+		S.Items = V.Items;
+		S.Resources = BSRunHudFill::Resources(P.Run.Player(1)->Wallet, World().Data.Wallet, {}, true);
+		S.Stats = P.Rows();
+		S.Seed = TEXT("K7QF-92MD");
+		S.Key = TEXT("Tab");
+		for (int32 I = 0; I < 3 && I < World().Data.Mutators.Mutators.Num(); ++I)
+		{
+			const FBSMutatorDef& M = World().Data.Mutators.Mutators[I];
+			S.Mutators.Add(FBSRunHudMutator{M.Label, M.Description});
+		}
+		FRecorder C3(W);
+		BSRunHudSheet::Paint(C3, S, 1.f, false);
+		BS_TRUE("écran propre", Fault(C3, bMain ? "hub_partie_fiche" : (W < 1900.f ? "hub_partie_fiche_4_3" : "hub_partie_fiche_21_9")).IsEmpty());
+	}
+	// Second appui de compétence, vie basse, croissants de Sévère ; HUD aux deux bornes de taille
+	for (const float Zoom : {0.75f, 1.f, 1.25f})
+	{
+		FRecorder C;
+		FBSRunHudVitals Low;
+		Low.Share = 0.2f;
+		Low.Trail = 0.34f;
+		Low.Current = 36;
+		Low.Max = 180;
+		Low.bLow = true;
+		Low.Fill = FBSMenuColor::Hex(0xE0331Fu);
+		BSRunHudGauges::PaintVitals(C, FBSRunHudGaugeLayout(), Low, 1.f, Zoom);
+		const bool bSevere = Zoom > 1.f;
+		TArray<FBSRunHudSlot> Kit = Slots(bSevere ? TEXT("severe") : TEXT("breche"));
+		FBSRunHudCrescents Moons;
+		if (bSevere)
+		{
+			Moons.Total = 2;
+			Moons.Next = 2;
+		}
+		else
+		{
+			Kit[1].Again = TEXT("Lancer les remparts");
+			Kit[1].AgainS = 0.94f;
+			Kit[1].AgainShare = 0.7f;
+		}
+		Kit[2].Ready = 1.f;
+		BSRunHudGauges::PaintSlots(C, FBSRunHudGaugeLayout(), Kit, Moons, 1.f, Zoom);
+		BS_TRUE("écran propre", Fault(C, bSevere ? "hub_partie_jauges_125" : (Zoom < 1.f ? "hub_partie_jauges_75" : "hub_partie_jauges")).IsEmpty());
+	}
+	// Variantes : récompense de boss avec un Unique à la manette, plus de relance ; ouverture ; début de partie
+	FBSRunOfferView U = Offer(P, {TEXT("recharge_legendaire"), TEXT("puissance_epique"), TEXT("blade_count_epique")});
+	U.Cards[0].Rarity = EBSRarity::Unique;
+	U.bBoss = true;
+	U.bPad = true;
+	U.Rerolls = 0;
+	U.RerollDeniedAge = 0.2f;
+	FRecorder C4;
+	BSRunOfferBoard::Paint(C4, U);
+	BS_TRUE("écran propre", Fault(C4, "hub_partie_cartes_boss").IsEmpty());
+	U.SinceCards = 0.16f;
+	U.SinceOpen = 0.2f;
+	U.bUnlocked = false;
+	U.LockShare = 0.4f;
+	FRecorder C5;
+	BSRunOfferBoard::Paint(C5, U);
+	BS_TRUE("écran propre", Fault(C5, "hub_partie_cartes_entree").IsEmpty());
+	BS_PASS;
+}
+
+#endif

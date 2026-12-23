@@ -24,6 +24,7 @@
 #include "Match/BSMatchPlay.h"
 #include "Presentation/BSBossStage.h"
 #include "Progression/BSProgressionSubsystem.h"
+#include "UI/Hud/BSRunHudStats.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 
 namespace
@@ -182,6 +183,8 @@ bool ABSMatchDirector::TryStart()
 		return false;
 	}
 	BossJson = Files.Bosses;
+	TArray<FString> ArtErrors;
+	BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), CardArt, ArtErrors); // sans lui : emblème par défaut
 	FBSFlatJson Feel;
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feel, Errors))
 	{
@@ -544,6 +547,7 @@ void ABSMatchDirector::PublishBuild()
 		Card.Special = Item.Special;
 		Card.Kit = Item.Kit;
 		Card.bAugment = Item.IsKitItem();
+		Card.Emblem = BSRunHudArt::Emblem(CardArt, Item);
 		Cards.Add(Card);
 	}
 	const FBSHeroStats* Stats = Progress->StatsOf(MatchSlot);

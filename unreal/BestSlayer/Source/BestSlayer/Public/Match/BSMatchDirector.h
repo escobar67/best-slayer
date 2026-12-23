@@ -184,6 +184,8 @@ private:
 	TUniquePtr<FBSMatchRun> Run;
 	TUniquePtr<FBSWaveWorldGround> Ground;
 	FBSFlatJson BossJson;
+	/** Emblèmes des objets (assets/ui/cards/card_art.json), pour les menus. */
+	FBSFlatJson CardArt;
 	FString Failure;
 	bool bFailed = false;
 	/** Attente du héros au lancement ; au-delà de 8 s, l'écran d'échec s'affiche. */

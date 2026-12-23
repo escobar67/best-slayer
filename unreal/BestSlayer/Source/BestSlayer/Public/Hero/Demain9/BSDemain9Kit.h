@@ -366,6 +366,8 @@ public:
 	float DashCooldownRatio() const { return Body.GetDash().CooldownRatio(); }
 	/** La compétence peut-elle repartir (rappel de l'ancre possible même en recharge) ? */
 	bool HasRecast() const { return ReturnLeft > 0.0; }
+	/** Secondes qui restent pour rappeler l'ancre (HUD). */
+	float RecastSeconds() const { return static_cast<float>(FMath::Max(ReturnLeft, 0.0)); }
 	double Clock() const { return ClockS; }
 
 	/** `hero_moves.gd > charge_ratio` : 0 au seuil, 1 à `full`, −1 sous le seuil. */

@@ -1,0 +1,49 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UI/Hud/BSRunHudBoard.h"
+#include "UI/Hud/BSRunHudStats.h"
+
+/**
+ * Fiche du héros (hud.gd > stat_sheet), tenue ouverte pendant la partie : portrait, ressources, mutateurs, augments,
+ * objets et stats. Sous chaque stat modifiée, une barre dit d'où vient le bonus, à la couleur de l'objet qui le donne.
+ * SANS moteur.
+ */
+
+struct FBSRunHudMutator
+{
+	FString Name;
+	FString Effect;
+};
+
+struct FBSRunHudSheetView
+{
+	FString HeroName;
+	FString Role;
+	FString Art;
+	FBSMenuRect FaceUv{0.f, 0.f, 1.f, 1.f};
+	FBSMenuColor Ground;
+	FBSMenuColor Color;
+	int32 Level = 1;
+	int32 Xp = 0;
+	int32 XpNeeded = 0;
+	float Health = 0.f;
+	float MaxHealth = 0.f;
+	TArray<FBSRunHudResource> Resources;
+	TArray<FBSRunHudMutator> Mutators;
+	/** Graine de la partie, à partager ; vide : cachée. */
+	FString Seed;
+	/** Augments et objets, triés du plus rare au plus courant. */
+	TArray<FBSRunHudItem> Items;
+	TArray<FBSRunHudStatRow> Stats;
+	/** Touche tenue pour garder la fiche ouverte. */
+	FString Key;
+};
+
+namespace BSRunHudSheet
+{
+	/** Largeur de dessin : en dessous, toute la fiche rapetisse au lieu de se chevaucher. */
+	inline constexpr float DesignWidth = 1840.f;
+	/** Shown : ouverture 0 à 1. */
+	BESTSLAYER_API void Paint(IBSMenuCanvas& C, const FBSRunHudSheetView& V, float Shown, bool bReduceMotion);
+}

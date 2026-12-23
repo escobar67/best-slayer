@@ -97,6 +97,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetSkillCooldown() const;
 	/** Jauge d'ultime (0 à 1) ; −1 : pas d'ultime. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetUltimate() const;
+	/**
+	 * Second appui possible sur la compétence (rappel de Demain-9, remparts de Brèche) : ce qu'il fait, secondes qui
+	 * restent et leur part. Faux : aucun.
+	 */
+	bool GetSkillAgain(FString& OutWord, float& OutSeconds, float& OutShare) const;
+	/** Croissants de Sévère : total, prêts, et prochain clic (0 ou 1 lance, 2 finisher, −1 retour). Faux : autre héros. */
+	bool GetCrescents(int32& OutTotal, int32& OutReady, int32& OutNext) const;
 	/** Portée du coup de base (m) : le viseur dit quand un ennemi est assez près. */
 	float GetReachM() const;
 	/** Temps écoulé depuis la dernière attaque (s) : le viseur s'écarte. */

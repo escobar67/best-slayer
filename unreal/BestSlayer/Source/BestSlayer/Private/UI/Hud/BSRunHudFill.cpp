@@ -1,0 +1,133 @@
+#include "UI/Hud/BSRunHudFill.h"
+
+#include "UI/Menus/BSMenuDraw.h"
+#include "UI/Menus/BSMenuPause.h"
+
+namespace BSRunHudFillDetail
+{
+	int32 HexDigit(TCHAR C)
+	{
+		if (C >= '0' && C <= '9') { return C - '0'; }
+		if (C >= 'a' && C <= 'f') { return C - 'a' + 10; }
+		return C >= 'A' && C <= 'F' ? C - 'A' + 10 : -1;
+	}
+
+	bool Before(const FBSRunHudItem& A, const FBSRunHudItem& B)
+	{
+		const int32 Ra = BSMenuRarity::Order(A.Rarity);
+		const int32 Rb = BSMenuRarity::Order(B.Rarity);
+		if (Ra != Rb) { return Ra < Rb; }
+		if (A.Count != B.Count) { return A.Count > B.Count; }
+		return A.Name < B.Name;
+	}
+}
+
+FBSMenuColor BSRunHudFill::Hex(const FString& Text)
+{
+	const int32 From = Text.StartsWith(TEXT("#")) ? 1 : 0;
+	const TCHAR* P = *Text;
+	uint32 Rgb = 0;
+	if (Text.Len() < From + 6) { return BSMenuTint::Ink; }
+	for (int32 I = From; I < From + 6; ++I)
+	{
+		const int32 D = BSRunHudFillDetail::HexDigit(P[I]);
+		if (D < 0) { return BSMenuTint::Ink; }
+		Rgb = Rgb * 16u + static_cast<uint32>(D);
+	}
+	return FBSMenuColor::Hex(Rgb);
+}
+
+FBSRunHudItem BSRunHudFill::Item(const FBSItemDef& Def, int32 Count, const FBSFlatJson& CardArt)
+{
+	FBSRunHudItem Out;
+	Out.Id = Def.Id;
+	Out.Name = Def.Name;
+	Out.Rarity = Def.Rarity;
+	Out.Description = Def.Description;
+	Out.Emblem = BSRunHudArt::Emblem(CardArt, Def);
+	Out.Count = Count;
+	Out.bAugment = Def.IsKitItem();
+	return Out;
+}
+
+TArray<FBSRunHudItem> BSRunHudFill::Items(const TArray<FBSItemDef>& Picked, const FBSFlatJson& CardArt)
+{
+	TArray<FBSRunHudItem> Out;
+	for (const FBSItemDef& Def : Picked)
+	{
+		bool bKnown = false;
+		for (FBSRunHudItem& I : Out)
+		{
+			if (I.Id == Def.Id)
+			{
+				++I.Count;
+				bKnown = true;
+			}
+		}
+		if (!bKnown) { Out.Add(Item(Def, 1, CardArt)); }
+	}
+	for (int32 A = 1; A < Out.Num(); ++A)
+	{
+		for (int32 K = A; K > 0 && BSRunHudFillDetail::Before(Out[K], Out[K - 1]); --K)
+		{
+			const FBSRunHudItem Swap = Out[K];
+			Out[K] = Out[K - 1];
+			Out[K - 1] = Swap;
+		}
+	}
+	return Out;
+}
+
+TArray<FBSRunHudResource> BSRunHudFill::Resources(const FBSWallet& Wallet, const FBSWalletConfig& Config, const TArray<FString>& Always, bool bAll)
+{
+	TArray<FBSRunHudResource> Out;
+	for (const FBSResourceDef& Def : Config.Resources)
+	{
+		const int32 Count = Wallet.Amount(Def.Id);
+		if (!bAll && Count <= 0 && !Always.Contains(Def.Id)) { continue; }
+		FBSRunHudResource R;
+		R.Id = Def.Id;
+		R.Label = Def.Label;
+		R.Count = Count;
+		R.Color = Hex(Def.Color);
+		if (!Def.Icon.IsEmpty()) { R.Icon = FString(TEXT("astral/")) + Def.Icon + TEXT(".png"); }
+		Out.Add(R);
+	}
+	return Out;
+}
+
+TArray<FBSRunHudSource> BSRunHudFill::Sources(const TArray<FBSItemDef>& Picked, const FBSMutatorSet& Mutators, const FBSTransformations& Forms)
+{
+	TArray<FBSRunHudSource> Out;
+	for (const FBSItemDef& Def : Picked) { Out.Add(FBSRunHudSource{FString(TEXT("item:")) + Def.Id, Def.Name, Def.Rarity}); }
+	for (const FBSMutatorDef& M : Mutators.Active()) { Out.Add(FBSRunHudSource{FString(TEXT("mutator:")) + M.Id, M.Label, FString()}); }
+	for (const FBSTransformationDef& T : Forms.Families) { Out.Add(FBSRunHudSource{T.Source(), T.Name, FString()}); }
+	for (const FBSTransformationDef& T : Forms.Awakenings) { Out.Add(FBSRunHudSource{T.Source(), T.Name, FString()}); }
+	return Out;
+}
+
+FBSRunOfferExtra BSRunHudFill::Extra(const FBSPlayerProgress& Player, const FBSItemDef& Def, const FBSFlatJson& CardArt, const FBSRunHudStatBook& Book,
+	const FBSFlatJson& StatsJson, const FBSTransformations& Forms, const FBSHeroStats* Stats)
+{
+	FBSRunOfferExtra Out;
+	Out.Emblem = BSRunHudArt::Emblem(CardArt, Def);
+	if (Stats) { Out.Previews = Book.Preview(*Stats, StatsJson, Def); }
+	const FBSTransformationProgress P = Forms.CardProgress(Player.Picked, Player.HeroId, Def);
+	Out.Progress = P.Text;
+	if (P.bCompletes)
+	{
+		// Transformation gagnée avec cette carte : son nom d'abord, le compte n'apprend plus rien
+		const FString Mark = TEXT("TRANSFORMATION : ");
+		for (int32 I = 0; I + Mark.Len() < P.Text.Len(); ++I)
+		{
+			if (P.Text.Mid(I, Mark.Len()) == Mark)
+			{
+				Out.Progress = FString(TEXT("Transformation : ")) + P.Text.Mid(I + Mark.Len(), P.Text.Len() - I - Mark.Len());
+				break;
+			}
+		}
+	}
+	Out.ProgressColor = Hex(P.Color);
+	Out.bCompletes = P.bCompletes;
+	return Out;
+}

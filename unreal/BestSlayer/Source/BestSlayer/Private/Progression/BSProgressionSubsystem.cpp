@@ -706,7 +706,7 @@ void UBSProgressionSubsystem::QueueOffer(int32 Slot, EBSOfferKind Kind, int32 Le
 	}
 	if (Slot == LocalSlot && (!bNow || Offer.OfferId > 0))
 	{
-		Offer.bHeld = bHoldLevelOffers && !bBoss;
+		Offer.bHeld = Reserve.Holds(bHoldLevelOffers, bBoss);
 		Queued.Add(Offer);
 		SendQueued();
 	}
@@ -715,9 +715,34 @@ void UBSProgressionSubsystem::QueueOffer(int32 Slot, EBSOfferKind Kind, int32 Le
 bool UBSProgressionSubsystem::OpenPending()
 {
 	const bool bAny = PendingCount() > 0;
+	if (bAny && Reserve.OpensAfterFall()) { ReleaseHeld(); }
+	return bAny;
+}
+
+bool UBSProgressionSubsystem::OpenReserve()
+{
+	if (!IsRunning() || PendingCount() <= 0 || !Reserve.OpensOnDemand(bHoldLevelOffers))
+	{
+		return false;
+	}
+	ReleaseHeld();
+	return true;
+}
+
+void UBSProgressionSubsystem::SetOfferReserve(bool bOn)
+{
+	if (Reserve.bPlayer == bOn)
+	{
+		return;
+	}
+	Reserve.bPlayer = bOn;
+	if (!bOn) { OpenReserve(); } // réglage coupé : ce qui attendait ne doit pas rester introuvable
+}
+
+void UBSProgressionSubsystem::ReleaseHeld()
+{
 	for (FQueuedOffer& O : Queued) { O.bHeld = false; }
 	SendQueued();
-	return bAny;
 }
 
 int32 UBSProgressionSubsystem::PendingCount() const
@@ -817,6 +842,24 @@ bool UBSProgressionSubsystem::RerollShownOffer()
 	}
 	S->SetCards(Run->Cards(ShownOffer));
 	return true;
+}
+
+const FBSItemDef* UBSProgressionSubsystem::ShownCard(int32 Index) const
+{
+	const FBSLootOffer* Offer = IsRunning() && ShownOffer > 0 ? Run->Offers().Find(ShownOffer) : nullptr;
+	return Offer && Offer->Cards.IsValidIndex(Index) ? &Offer->Cards[Index] : nullptr;
+}
+
+int32 UBSProgressionSubsystem::ShownRerolls() const
+{
+	const FBSLootOffer* Offer = IsRunning() && ShownOffer > 0 ? Run->Offers().Find(ShownOffer) : nullptr;
+	return Offer ? Run->RerollsLeft(LocalSlot, !Offer->bBoss) : -1;
+}
+
+AActor* UBSProgressionSubsystem::HeroOf(int32 Slot) const
+{
+	const FHeroEntry* H = Heroes.FindByPredicate([Slot](const FHeroEntry& E) { return E.Slot == Slot; });
+	return H ? H->Actor.Get() : nullptr;
 }
 
 TArray<FBSStatDelta> UBSProgressionSubsystem::PreviewShownCard(int32 Index) const

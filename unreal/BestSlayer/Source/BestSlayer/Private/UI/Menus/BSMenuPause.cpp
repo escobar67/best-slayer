@@ -298,7 +298,7 @@ void FBSMenuPause::PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, f
 		const FBSMenuColor Tint = Delta > 0.005f ? FBSMenuColor{0.62f, 0.86f, 0.58f, 1.f} : (Delta < -0.005f ? FBSMenuColor{0.95f, 0.5f, 0.42f, 1.f} : Ink);
 		C.Text(CX + 22.f, Band.Y + 74.f, BSMenuFormat::SignedPercent(Cells[I].Mult), BSMenuDraw::Number(34.f, Tint));
 	}
-	// Objets : une grille d'emblèmes ; augments : nom et effet en clair
+	// Objets et augments : emblème, nom et effet en clair
 	TArray<const FBSMenuPicked*> Objects;
 	TArray<const FBSMenuPicked*> Augments;
 	for (const FBSMenuPicked& P : Run.Picked)
@@ -310,49 +310,55 @@ void FBSMenuPause::PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, f
 	{
 		C.Text(X, 440.f, T(TEXT("pause.sheet.no_items")), BSMenuDraw::Body(20.f, Dim));
 	}
-	const float Slot = 92.f;
-	const int32 PerRow = FMath::Max(FMath::FloorToInt((W + 12.f) / (Slot + 12.f)), 1);
-	for (int32 I = 0; I < Objects.Num() && I < PerRow; ++I)
+	const float ColW = (W - 20.f) * 0.5f;
+	// Les deux listes se partagent la hauteur : les augments d'abord (trois rangées au plus), le reste aux objets
+	const bool bTight = Objects.Num() > 2 && Augments.Num() > 2;
+	const float AugH = bTight ? 104.f : 126.f;
+	const int32 AugRows = FMath::Clamp((Augments.Num() + 1) / 2, 0, 3);
+	const bool bNarrow = ColW < 440.f; // 4:3 : l'effet prend deux lignes
+	const float ObjH = bNarrow ? 90.f : 66.f;
+	const float Room = 1000.f - 410.f - 82.f - FMath::Max(AugH * static_cast<float>(AugRows), 40.f);
+	const int32 ObjRows = FMath::Clamp((Objects.Num() + 1) / 2, 0, FMath::Max(FMath::FloorToInt(Room / ObjH), 1));
+	for (int32 I = 0; I < Objects.Num() && I < ObjRows * 2; ++I)
 	{
 		const FBSMenuPicked& P = *Objects[I];
-		const FBSMenuRect R{X + (Slot + 12.f) * static_cast<float>(I), 414.f, Slot, Slot};
+		const FBSMenuRect R{X + (ColW + 20.f) * static_cast<float>(I % 2), 410.f + ObjH * static_cast<float>(I / 2), ColW, ObjH - 8.f};
 		const FBSMenuColor Tint = BSMenuRarity::Color(P.Rarity);
-		C.Box(R, InkGround.WithA(0.8f));
-		if (I == PerRow - 1 && Objects.Num() > PerRow)
-		{
-			C.Frame(R, 1.f, Steel.WithA(0.4f));
-			C.Text(R.X + Slot * 0.5f, R.Y + 57.f, FString(TEXT("+")) + FString::FromInt(Objects.Num() - PerRow + 1), BSMenuDraw::Number(30.f).Aligned(EBSMenuAlign::Center));
-			break;
-		}
-		C.Gradient(R, false, {{0.f, Tint.WithA(0.04f)}, {1.f, Tint.WithA(0.26f)}});
-		C.Image(EmblemOf(P), R.Grow(-8.f), {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
-		C.Frame(R, 1.f, Tint.WithA(0.55f));
-		C.Box({R.X, R.Bottom() - 3.f, R.W, 3.f}, Tint);
-		if (P.Count > 1)
-		{
-			C.Text(R.Right() - 7.f, R.Bottom() - 10.f, FString(TEXT("×")) + FString::FromInt(P.Count), BSMenuDraw::Number(20.f).Aligned(EBSMenuAlign::Right));
-		}
+		const FBSMenuRect Icon{R.X, R.Y, 58.f, 58.f};
+		C.Box(R, InkGround.WithA(0.5f));
+		C.Box(Icon, InkGround.WithA(0.8f));
+		C.Gradient(Icon, false, {{0.f, Tint.WithA(0.04f)}, {1.f, Tint.WithA(0.26f)}});
+		C.Image(EmblemOf(P), Icon.Grow(-4.f), {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
+		C.Frame(Icon, 1.f, Tint.WithA(0.55f));
+		C.Box({Icon.X, Icon.Bottom() - 3.f, Icon.W, 3.f}, Tint);
+		const float TX = Icon.Right() + 14.f;
+		const FString Title = P.Count > 1 ? P.Name + FString(TEXT(" ×")) + FString::FromInt(P.Count) : P.Name;
+		C.TextFit(TX, R.Y + 23.f, R.Right() - 10.f - TX, Title, BSMenuDraw::Strong(21.f), 18.f);
+		C.Paragraph(TX, R.Y + 48.f, R.Right() - 10.f - TX, P.Description, BSMenuDraw::Body(18.f, Soft), 23.f, bNarrow ? 2 : 1);
 	}
-	const float AY = Objects.Num() > 0 ? 566.f : 500.f;
+	if (Objects.Num() > ObjRows * 2)
+	{
+		C.Text(X + W, 394.f, FString(TEXT("+")) + FString::FromInt(Objects.Num() - ObjRows * 2), BSMenuDraw::Strong(20.f).Aligned(EBSMenuAlign::Right));
+	}
+	const float AY = Objects.Num() > 0 ? 410.f + ObjH * static_cast<float>(ObjRows) + 44.f : 500.f;
 	BSMenuDraw::Section(C, X, AY, W, Texts.Format(TEXT("pause.sheet.augments"), {FString::FromInt(Augments.Num())}));
 	if (Augments.Num() == 0)
 	{
 		C.Text(X, AY + 46.f, T(TEXT("pause.sheet.no_augments")), BSMenuDraw::Body(20.f, Dim));
 	}
-	const float ColW = (W - 20.f) * 0.5f;
 	const int32 MaxRows = 6;
 	for (int32 I = 0; I < Augments.Num() && I < MaxRows; ++I)
 	{
 		const FBSMenuPicked& P = *Augments[I];
-		const FBSMenuRect R{X + (ColW + 20.f) * static_cast<float>(I % 2), AY + 22.f + 126.f * static_cast<float>(I / 2), ColW, 114.f};
+		const FBSMenuRect R{X + (ColW + 20.f) * static_cast<float>(I % 2), AY + 22.f + AugH * static_cast<float>(I / 2), ColW, AugH - 12.f};
 		const FBSMenuColor Tint = BSMenuRarity::Color(P.Rarity);
 		BSMenuDraw::Panel(C, R, Tint.WithA(0.95f), 0.55f);
-		const FBSMenuRect Icon{R.X + 18.f, R.Y + 21.f, 72.f, 72.f};
+		const FBSMenuRect Icon{R.X + 18.f, R.Y + (R.H - 72.f) * 0.5f, 72.f, 72.f};
 		C.Image(EmblemOf(P), Icon, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
 		const float TX = Icon.Right() + 18.f;
 		const FString Title = P.Count > 1 ? P.Name + FString(TEXT(" ×")) + FString::FromInt(P.Count) : P.Name;
-		C.TextFit(TX, R.Y + 37.f, R.Right() - 18.f - TX, Title, BSMenuDraw::Title(27.f), 22.f);
-		C.Paragraph(TX, R.Y + 65.f, R.Right() - 18.f - TX, P.Description, BSMenuDraw::Body(18.f, Soft), 24.f, 2);
+		C.TextFit(TX, R.Y + (bTight ? 31.f : 37.f), R.Right() - 18.f - TX, Title, BSMenuDraw::Title(27.f), 22.f);
+		C.Paragraph(TX, R.Y + (bTight ? 56.f : 65.f), R.Right() - 18.f - TX, P.Description, BSMenuDraw::Body(18.f, Soft), bTight ? 22.f : 24.f, 2);
 	}
 	if (Augments.Num() > MaxRows)
 	{
