@@ -256,6 +256,9 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-34. Mort : la matière du corps donne la couleur** (12 % seulement du héros). La chair, le fer et la pierre ne meurent pas pareil.
 - **FX-35. Crochet et masse du Contremaître rouges de chaleur**, comme sa chaîne : ils blessent.
 - **FX-36. Près d'un danger ennemi, la lame du héros baisse d'éclat.** Le rouge et le vert gardent la priorité à l'œil.
-- **FX-37. Orbe du Tireur grossie avec la distance (jusqu'à 1,9 fois), à l'image seulement.** Le rayon qui touche ne change pas.
+- **FX-37. Orbe du Tireur grossie de loin (jusqu'à 1,5 fois), à l'image seulement, et toujours plus grande à l'écran en approchant.** Le rayon qui touche ne change pas.
 - **FX-38. Écrasement du corps au saut, au piqué et à l'ultime ; les remparts de Brèche gardent la taille au repos.**
 - **FX-39. Faille de partie : la déchirure des boss à taille de héros (environ 4 m), tournée lentement vers le joueur.** Violette, sans rien à plat au sol. Les deux corps simples ne servent que si le dessin des effets est absent.
+- **FX-40. Onde de choc des boss : le rang de pierres du front est complet, aucun trou de plus de 80 cm.** Tout l'anneau blesse, l'image ne promet pas de passage. Test `BestSlayer.Vfx.Wave.NoFalseGap`.
+- **FX-41. Un balayage dans une foule : un éclat plein, les suivants réduits de moitié.** On garde les ennemis et le sol lisibles.
+- **FX-42. Limite des zones de danger : une braise cassée qui ne s'éteint jamais**, et les creux se referment à l'approche du coup.

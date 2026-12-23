@@ -160,7 +160,7 @@ private:
 	FBSVfxMesh SolidBuffer;
 	bool bReady = false;
 	float Clock = 0.f;
-	float LastDeathS = -10.f, LastElementS = -10.f;
+	float LastDeathS = -10.f, LastStruckS = -1.f, LastElementS = -10.f;
 	FVector LastDeathAt = FVector::ZeroVector;
 	/** Morts fondues dans la dernière planche ; la troisième la relance, plus large, au milieu de la grappe. */
 	int32 DeathsMerged = 0;

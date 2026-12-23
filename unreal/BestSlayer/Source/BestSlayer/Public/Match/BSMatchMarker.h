@@ -105,4 +105,6 @@ private:
 	bool bBeam = true;
 	float FadeLeft = -1.f;
 	float FadeTime = 0.25f;
+	/** Faille : cap de la déchirure (degrés). */
+	float TearYaw = 0.f;
 };

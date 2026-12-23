@@ -777,6 +777,9 @@ namespace BSVfxRecipes
 			// Braises semées sur la course, à mesure qu'il passe
 			const float K = (static_cast<float>(I) + 0.5f) / 4.f;
 			Sim.Burst(Cfg.Bursts.Embers, Emit(S.N(TEXT("dash_aaa.embers")) * 0.5f, 1.f, 1.f, 1.f, 1.f, 25.f, 0.12f * K), Feet + UpZ * 80.0 + F * (DistanceCm * K), UpZ - F * 0.5, R.Body);
+			// Chaque appui arrache la poussière du sol : la course a du poids, sans trait de lumière
+			Sim.Burst(Cfg.Bursts.Smoke, Emit(2.f, 1.3f, 0.55f - 0.2f * K, 0.7f, 0.8f, 16.f, 0.12f * K), Feet + UpZ * 14.0 + F * (DistanceCm * K), UpZ * 0.35 - F, S.Color(TEXT("dust.smoke_tint")));
+			Sim.Burst(Cfg.Bursts.Debris, Emit(2.f, 0.7f, 0.5f, 0.7f, 1.f, 12.f, 0.12f * K), Feet + UpZ * 8.0 + F * (DistanceCm * K), UpZ * 0.8 - F, Cfg.Stone);
 		}
 		Light(Sim, Feet + UpZ * 90.0 + F * (DistanceCm * 0.4f), R.Body, 1.2f, 350.f, 0.18f);
 	}
@@ -1758,7 +1761,9 @@ namespace BSVfxRecipes
 			const float A = N > 1 ? SpreadDeg * (static_cast<float>(I) / static_cast<float>(N - 1) - 0.5f) : 0.f;
 			const FVector D = (Yaw(F, A) + UpZ * Axis.Z).GetSafeNormal();
 			const float Big = I % 2 == 0 ? 1.7f : 1.1f;
-			Tongue(Sim, R, Hand + D * (Charge.N(TEXT("launch_flame_ahead")) * CmPerM), FMath::Lerp(0.8f, 1.2f, Ratio) * Big * Charge.N(TEXT("launch_flame_height")), 0.15f * Big, 0.26f, 1.7f, D * 2.4);
+			Tongue(Sim, R, Hand + D * (Charge.N(TEXT("launch_flame_ahead")) * CmPerM), FMath::Lerp(0.8f, 1.2f, Ratio) * Big * Charge.N(TEXT("launch_flame_height")), 0.15f * Big, 0.2f + 0.12f * Hash(I, 57), 1.7f, D * 2.4, 0.045f * FMath::Abs(A) / FMath::Max(SpreadDeg * 0.5f, 1.f));
+			// La gerbe s'éteint en braises qui filent plus loin : elle avance, elle ne s'arrête pas net
+			Sim.Burst(Cfg.Bursts.Embers, Emit(2.f, 1.4f, 1.f, 0.9f, 1.f, 12.f, 0.1f), Hand + D * (Path.Size() * 0.6), D, R.Body);
 		}
 		// L'éclat et les étincelles du départ sont dans la main (SevereChargeLaunch)
 		Light(Sim, Hand + Path * 0.6, R.Body, 1.8f + Ratio, 400.f, 0.14f);
@@ -2764,7 +2769,9 @@ namespace BSVfxRecipes
 			const float Flip = (I % 2 == 0 ? 1.f : -1.f) * FMath::Lerp(0.6f, 1.f, Hash(I + Seed, 63));
 			const FVector Next = I == Links ? To : From + Way * static_cast<double>(T) + Across * static_cast<double>(Swing * Flip) + UpZ * static_cast<double>(Swing * (Hash(I + Seed, 64) * 1.4f - 0.3f));
 			const FVector Leg = Next - Last;
-			Spear(Sim, R, Last, Leg.GetSafeNormal(), static_cast<float>(Leg.Size()) * 1.08f, S.N(TEXT("arc.width")), Life, Energy, 0.12f, 0.012f * static_cast<float>(I));
+			// Les segments se chevauchent et meurent ensemble : une ligne brisée qui s'amincit, jamais un pointillé
+			const float Start = 0.006f * static_cast<float>(I);
+			Spear(Sim, R, Last - Leg * 0.22, Leg.GetSafeNormal(), static_cast<float>(Leg.Size()) * 1.44f, S.N(TEXT("arc.width")), Life - Start, Energy, 0.12f, Start);
 			Last = Next;
 		}
 		Flare(Sim, Cfg, To, R.Core, S.N(TEXT("arc.flare")));

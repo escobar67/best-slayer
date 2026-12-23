@@ -46,7 +46,7 @@ bool FBSAaaLaserConfig::Load(const FBSFlatJson& Bosses, TArray<FString>& OutErro
 	Core = Hex(TEXT("beam.core"));
 	Halo = Hex(TEXT("beam.halo"));
 	const FLinearColor Spiral = Hex(TEXT("beam.spiral"));
-	Lock = Hex(TEXT("reticle.lock_color"));
+	Lock = BSVfxMath::Mix(Hex(TEXT("reticle.lock_color")), Color, 0.45f); // vert acide franc : le jaune tirait vers l'or des récompenses
 	OpenBurst = Num(TEXT("beam.open_burst"));
 	OpenTime = Num(TEXT("beam.open_time"));
 	SightCm = Num(TEXT("beam.sight_width")) * M;
@@ -72,6 +72,8 @@ bool FBSAaaLaserConfig::Load(const FBSFlatJson& Bosses, TArray<FString>& OutErro
 		const FString Tint = Bosses.TextOr(Base + TEXT("tint"), TEXT("color"));
 		L.Tint = Tint == TEXT("core") ? Core : Tint == TEXT("spiral") ? Spiral : Color;
 		L.Energy = Bosses.NumberOr(Base + TEXT("energy"), 1.f) * Energy;
+		// Les gaines larges laissent voir l'arène derrière elles ; leur rayon, celui qui touche, ne change pas
+		if (L.Radius > 0.5f) { L.Energy *= 0.65f; }
 		L.EdgePower = Bosses.NumberOr(Base + TEXT("edge_power"), 1.f);
 		L.Streaks = Bosses.NumberOr(Base + TEXT("streaks"), 0.f);
 		L.Rings = Bosses.NumberOr(Base + TEXT("rings"), 0.f);

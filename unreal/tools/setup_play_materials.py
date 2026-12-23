@@ -192,13 +192,17 @@ float torn = N.Fbm(p * 4.3 + s * 0.7 + float2(T * 0.3, 0.0));
 float bile = step(0.5, Pattern) * step(Pattern, 1.5) * (1.0 - corridor) * step(Shape, 0.5);
 float bank = smoothstep(0.34, 0.62, N.Value(p * 1.4 + s * 2.1));
 float shore = bile * inside * (1.0 - smoothstep(0.02, 0.05 + 0.10 * torn + 0.55 * bank, edge)) * (0.10 + 0.75 * bank * torn);
+// Braise de limite : cassée en morceaux d'épaisseur inégale, jamais éteinte. Elle dit au pas près où le coup s'arrête
+float brink = inside * (1.0 - smoothstep(0.02, 0.07 + 0.12 * torn, edge)) * (0.16 + 0.84 * smoothstep(0.38, 0.62, N.Fbm(p * 2.7 + s * 3.7))) * (1.0 - bile);
 float rim = inside * (1.0 - smoothstep(0.02, 0.05 + 0.16 * torn, edge)) * crackle;
 float halo = inside * (1.0 - smoothstep(0.0, 0.7, edge)) * (0.06 + 0.94 * crackle) * (0.4 + 0.9 * torn) * (1.0 - 0.7 * notch) * (1.0 - 0.9 * open);
 // Le bord de la matière est rongé : elle prend dès la limite ici, 60 cm plus loin là. Aucune découpe nette au compas
-// Trois à cinq grandes baies par tour, creusées jusqu'à un tiers du rayon : la lumière n'y est plus un disque.
+// Trois à cinq grandes baies par tour, creusées jusqu'à un quart du rayon : la lumière n'y est plus un disque.
 // La zone qui blesse ne change pas : la pierre y reste noircie jusqu'à la limite (scorch, inside).
-float bay = open * min(0.42 * (corridor > 0.5 ? Size.y : (Shape > 1.5 ? Size.x - Size.z : Size.x)), 2.4);
+float bay = open * min(0.26 * (corridor > 0.5 ? Size.y : (Shape > 1.5 ? Size.x - Size.z : Size.x)), 2.4);
 bay *= 0.55 + 0.9 * N.Fbm(p * 2.1 + s * 1.1);
+// Le coup approche : les baies se referment, la surface entière dit où il tombe
+bay *= 1.0 - 0.75 * smoothstep(0.55, 0.92, Progress);
 float gnaw = smoothstep(0.0, 1.0, (edge - 0.75 * smoothstep(0.35, 0.65, torn) - 0.8 * notch * smoothstep(0.25, 0.6, torn) - bay) / 0.22) * inside;
 float scorch = inside * (1.0 - smoothstep(0.05, 0.35 + 0.7 * torn, edge)) * smoothstep(0.30, 0.60, torn);
 float live = step(0.999, Progress);
@@ -277,7 +281,7 @@ float ground = smoothstep(0.5, 0.8, abs(facing.z) / max(length(facing), 0.000001
 
 ZONE_LIGHT = ZONE_SHAPE + r"""
 float light = 0.006 * inside + 0.024 * fill * smoothstep(0.25, 0.75, N.Fbm(p * 0.7 + s * 1.9)) + 0.26 * body + 1.4 * rim + 0.20 * halo + 0.55 * front + 0.22 * chevron
-    + 0.01 * live * gnaw + Pulse * (0.035 * gnaw + 0.30 * body + 1.2 * rim + 0.25 * halo) + 0.8 * ember + 0.42 * flash + 0.85 * shore;
+    + 0.01 * live * gnaw + Pulse * (0.035 * gnaw + 0.30 * body + 1.2 * rim + 0.25 * halo) + 0.8 * ember + 0.42 * flash + 0.85 * shore + 0.55 * brink;
 // Le cœur blanchit un peu : vif, sans aplat
 float white = 0.22 * saturate(rim * 0.6 + front * 0.4 + body * 0.2 + 0.5 * flash);
 return lerp(Color, float3(1.0, 1.0, 1.0) * max(Color.x, max(Color.y, Color.z)), white) * Glow * light * keep * ground;
@@ -285,7 +289,7 @@ return lerp(Color, float3(1.0, 1.0, 1.0) * max(Color.x, max(Color.y, Color.z)), 
 
 ZONE_COVER = ZONE_SHAPE + r"""
 float cover = (0.05 + 0.16 * open) * inside + 0.12 * gnaw + 0.30 * fill + 0.40 * scorch + 0.20 * body + 0.55 * rim + 0.10 * halo + 0.25 * front + 0.12 * chevron
-    + 0.06 * live * gnaw + 0.05 * Pulse * gnaw + 0.35 * ember + 0.25 * flash + 0.45 * shore + 0.34 * bile * inside;
+    + 0.06 * live * gnaw + 0.05 * Pulse * gnaw + 0.35 * ember + 0.25 * flash + 0.45 * shore + 0.40 * brink + 0.34 * bile * inside;
 return ground * keep * min(cover, 0.85);
 """
 

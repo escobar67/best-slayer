@@ -47,7 +47,7 @@
 	},
 	"match_rift": {
 		"_doc": "Faille de partie (événement de carte) : la déchirure des arrivées de boss, dessinée en grand puis ramenée à draw_scale. Tailles en m avant réduction ; hauteur en jeu = portal.length × draw_scale.",
-		"color": "#A45CFF", "draw_scale": 0.42, "open_s": 0.7, "breath": 0.06, "turn_speed": 2.2,
+		"color": "#A45CFF", "draw_scale": 0.42, "open_s": 0.7, "breath": 0.06, "turn_speed": 2.2, "beam_height": 15.0, "beam_width": 0.42, "beam_core": 0.09, "beam_energy": 0.35, "beam_core_energy": 1.4,
 		"portal": {"length": 9.6, "half_width": 2.2, "lift": 0.5, "glow": 2.1, "suction_count": 34, "suction_radius": 4.5, "embers_count": 18, "embers_rise": 2.0}
 	},
 	"ram_start": {"_doc": "Bélier : jets de vapeur et poussière arrachée au départ.", "smoke": 7, "rock": 8, "sparks": 14},

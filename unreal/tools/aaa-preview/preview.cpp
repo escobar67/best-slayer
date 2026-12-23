@@ -548,6 +548,7 @@ int main(int Argc, char** Argv)
 		{"coup_critique", {.02f, .06f, .13f, .3f}, Struck("hit_crit", true, true, EnemyShape, Steel, BSAaaRecipes::EMatter::Metal, BSAaaRecipes::EWeight::Crit), HitEye, HitAim},
 		{"coup_finisher_pierre", {.02f, .06f, .13f, .3f}, Struck("hit_finisher", false, true, EnemyShape, FLinearColor(.12f, .12f, .11f), BSAaaRecipes::EMatter::Stone, BSAaaRecipes::EWeight::Finisher), HitEye, HitAim},
 		{"melee_dix_ennemis", {.06f, .32f, .62f, .9f}, [&](FScene& S, float T) {
+			S.Sim.SetBladeCalm(1.f); // un danger est annoncé sous la mêlée
 			// Planche combinée (V29) : dix ennemis, combo en trois coups, un critique, une mort, une annonce de Tank
 			static const FVector Spots[10] = {{190, 40, 0}, {210, -130, 0}, {240, 190, 0}, {390, -40, 0}, {420, 160, 0}, {430, -230, 0}, {620, 30, 0}, {650, -180, 0}, {680, 250, 0}, {860, 60, 0}};
 			S.Actors = [&, T] { for (int I = 0; I < 10; ++I) { if (I == 0 && T > .64f) { continue; } Body(Spots[I], EnemyShape, I % 3 == 0 ? Steel : I % 3 == 1 ? Flesh : FLinearColor(.12f, .12f, .11f)); } };
@@ -559,7 +560,7 @@ int main(int Argc, char** Argv)
 				{
 					const FVector At = Spots[I] + FVector(-35, 0, 110);
 					const bool bLast = K == 2;
-					S.Flip.Play(FBSAaaFlipConfig::HitEffect(false, I == 1 && K == 1, bLast, false), At, Fw, Teal);
+					S.Flip.Play(FBSAaaFlipConfig::HitEffect(false, I == 1 && K == 1, bLast, false), At, Fw, Teal, 1.f, I > 0 ? .55f : 1.f);
 					BSAaaRecipes::Struck(S.Sim, C, I == 0 ? BSAaaRecipes::EMatter::Metal : I == 1 ? BSAaaRecipes::EMatter::Flesh : BSAaaRecipes::EMatter::Stone, bLast ? BSAaaRecipes::EWeight::Finisher : I == 1 && K == 1 ? BSAaaRecipes::EWeight::Crit : BSAaaRecipes::EWeight::Light, At, Fw, Teal, K * 3 + I);
 				}
 			}

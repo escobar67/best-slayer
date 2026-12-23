@@ -30,8 +30,8 @@ namespace
 	constexpr float MatchGlowK = 0.42f;
 	/** Pièces de la cassure de la Faille Instable, posées avant son trait vers le ciel. */
 	constexpr int32 MatchBreachSlit = 3;
-	/** Corps simples de la Faille, posés en premier et remplacés par la déchirure dessinée. */
-	constexpr int32 MatchRiftBodies = 2;
+	/** Corps simples et trait de la Faille, posés en premier et remplacés par la déchirure dessinée. */
+	constexpr int32 MatchRiftBodies = 4;
 	const FLinearColor MatchRiftCore(0.92f, 0.84f, 1.f);
 	/** Les GLB importés regardent +Y d'Unreal (timon de l'épave vers +Z glTF) : même correction que presentation.json >
 	 *  mesh_yaw_deg, pour que l'avant du repère soit +X. Repère glTF, pas un réglage de jeu. */
@@ -134,11 +134,18 @@ void ABSMatchMarker::Build()
 		// Fente dressée, encadrée d'éclats de pierre arrachés. Les deux corps simples ne restent que sans le dessin des effets
 		Put(Form(MatchForm::Sphere), FVector(0, 0, 190), FVector(26, 96, 330), FRotator(0, 0, 7), Color, 9.f);
 		Put(Form(MatchForm::Sphere), FVector(2, 0, 190), FVector(28, 40, 270), FRotator(0, 0, 7), MatchRiftCore, 18.f);
-		for (int32 i = 0; i < 6; ++i)
+		// Éclats de roche arrachés qui flottent tout autour : deux pointes inégales par éclat, jamais deux pareils
+		for (int32 i = 0; i < 7; ++i)
 		{
-			const float Side = i % 2 == 0 ? 1.f : -1.f;
-			const float High = 50.f + 62.f * static_cast<float>(i / 2);
-			Put(Form(MatchForm::Cone), FVector(-10.f, Side * (92.f + 9.f * i), High), FVector(38, 38, 96), FRotator(0, 0, Side * (150.f - 22.f * i)), MatchStone, 0.f);
+			const float Uneven = static_cast<float>((i * 5) % 7) / 6.f;
+			const float Turn = 51.4f * static_cast<float>(i) + 17.f * Uneven;
+			const float Girth = FMath::Lerp(22.f, 46.f, Uneven);
+			const float Long = FMath::Lerp(58.f, 26.f, Uneven);
+			const FVector At = FRotator(0.f, Turn, 0.f).Vector() * (118.f + 26.f * Uneven) + FVector(0, 0, 36.f + 47.f * static_cast<float>((i * 3) % 7));
+			const FRotator Lean(24.f * Uneven - 10.f, Turn, 30.f - 58.f * Uneven);
+			const FVector Axis = Lean.RotateVector(FVector::UpVector);
+			Put(Form(MatchForm::Cone), At + Axis * (Long * 0.5f), FVector(Girth, Girth * 0.7f, Long), Lean, MatchStone, 0.f);
+			Put(Form(MatchForm::Cone), At - Axis * (Long * 0.3f), FVector(Girth, Girth * 0.7f, Long * 0.6f), FRotationMatrix::MakeFromZ(-Axis).Rotator(), MatchStone, 0.f);
 		}
 		PutBeam(470.f);
 		Light->SetRelativeLocation(FVector(60, 0, 190));
@@ -313,6 +320,7 @@ void ABSMatchMarker::Build()
 		Light->SetRelativeLocation(FVector(0, 0, 150));
 		break;
 	}
+	TearYaw = GetActorRotation().Yaw;
 	Light->SetLightColor(Color);
 	Tick(0.f);
 }
@@ -411,7 +419,7 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 	case EBSMatchMark::Rift:
 		if (Fade < 1.f) { Shine(Fade); }
 		TearOpen(DeltaSeconds, Fade);
-		SetActorScale3D(FVector(1.f, FMath::Max(Rise * Fade, 0.01f), FMath::Max(Rise, 0.01f)));
+		SetActorScale3D(FVector(FMath::Max(Rise * Fade, 0.01f)) * SizeK);
 		Candela = (24.f + 14.f * Pulse) * Fade;
 		break;
 	default:
@@ -445,14 +453,15 @@ void ABSMatchMarker::TearOpen(float DeltaSeconds, float Fade)
 	const APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
 	if (Viewer && Viewer->PlayerCameraManager)
 	{
-		// Une déchirure vue par la tranche disparaît : elle se tourne lentement vers le joueur, avec ses pierres
+		// Une déchirure vue par la tranche disparaît : elle se tourne lentement vers le joueur, ses pierres restent en place
 		const FVector ToEye = Viewer->PlayerCameraManager->GetCameraLocation() - GetActorLocation();
-		SetActorRotation(FRotator(0.f, BSAaaRift::Turn(Look, GetActorRotation().Yaw, ToEye.Rotation().Yaw, DeltaSeconds), 0.f));
+		TearYaw = BSAaaRift::Turn(Look, TearYaw, ToEye.Rotation().Yaw, DeltaSeconds);
 	}
 	for (int32 i = 0; i < FMath::Min(MatchRiftBodies, Glowing.Num()); ++i) { Glowing[i]->SetVisibility(false); }
 	BSAaaRift::FTear Tear;
 	Tear.Foot = GetActorLocation();
-	Tear.Toward = GetActorForwardVector();
+	Tear.Toward = FRotator(0.f, TearYaw, 0.f).Vector();
+	Light->SetWorldLocation(GetActorLocation() + Tear.Toward * (60.f * SizeK) + FVector(0, 0, 190.f * SizeK));
 	Tear.AgeS = Age;
 	Tear.Fade = Fade;
 	Tear.SizeK = SizeK;

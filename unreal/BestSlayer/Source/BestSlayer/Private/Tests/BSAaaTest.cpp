@@ -566,8 +566,10 @@ BS_TEST(FBSAaaHitRulesTest, "BestSlayer.Aaa.Coups.Regles")
 	Parry.Note(&A, 4.016f);
 	BS_TRUE("L'image suivante repart de zéro", Parry.Has(&A, 4.016f) && !Parry.Has(&B, 4.016f));
 	// L'orbe reste lisible de loin sans grossir à bout portant
-	BS_TRUE("Orbe grossie de loin", FBSAaaFlip::OrbScale(1400.f) > FBSAaaFlip::OrbScale(300.f) * 1.5f);
-	BS_TRUE("Orbe plafonnée", FMath::Abs(FBSAaaFlip::OrbScale(9000.f) - FBSAaaFlip::OrbScale(1400.f)) < 0.2f);
+	BS_TRUE("Orbe grossie de loin", FBSAaaFlip::OrbScale(1400.f) > FBSAaaFlip::OrbScale(300.f) * 1.3f);
+	// À l'écran, taille = échelle / distance : elle grandit d'au moins 30 % entre 13 et 7 m (V42)
+	BS_TRUE("L'orbe approche à l'œil", FBSAaaFlip::OrbScale(700.f) / 700.f > 1.3f * FBSAaaFlip::OrbScale(1300.f) / 1300.f);
+	BS_TRUE("Orbe plafonnée", FMath::Abs(FBSAaaFlip::OrbScale(9000.f) - FBSAaaFlip::OrbScale(1800.f)) < 0.01f);
 	// Un final critique garde la planche du final
 	BS_TRUE("Final critique", FBSAaaFlipConfig::HitEffect(false, true, true, false) == FBSAaaFlipConfig::HitEffect(false, false, true, false));
 	// La mort porte la matière du corps, pas la couleur du héros

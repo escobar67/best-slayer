@@ -552,7 +552,10 @@ void ABSAaaWorld::HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinis
 	// Un objet frappe à la couleur du métal : la teinte du héros reste celle de ses propres gestes
 	const FLinearColor Tint = bItem ? BSAaaRecipes::ItemSteel() : HeroColor;
 	Strike(Target, Tint, bCrit, bBig);
-	PlayFlip(FBSAaaFlipConfig::HitEffect(bArea, bCrit, bFinisher, bHeavy), At, Along, Tint);
+	// Un balayage qui touche une foule : un éclat plein, les suivants plus petits (même règle que l'entaille de Struck)
+	const bool bCrowd = LastStruckS == Clock;
+	LastStruckS = Clock;
+	PlayFlip(FBSAaaFlipConfig::HitEffect(bArea, bCrit, bFinisher, bHeavy), At, Along, Tint, 1.f, bCrowd ? 0.55f : 1.f);
 	const FString Element = Flip.Config.Elements.Json.TextOr(DamageType.ToString(), FString());
 	if (!Element.IsEmpty() && Clock - LastElementS > ElementEveryS)
 	{
