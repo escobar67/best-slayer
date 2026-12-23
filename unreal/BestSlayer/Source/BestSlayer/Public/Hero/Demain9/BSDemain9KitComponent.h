@@ -193,6 +193,14 @@ public:
 	/** Clic gardé enfoncé (charge de l'Élan) : à tenir à jour à chaque image. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Demain-9")
 	void SetAttackHeld(bool bHeld) { bAttackHeldInput = bHeld; }
+	/** Perd l'Élan en charge sans rien lancer. */
+	void AbandonCharge() { Kit.AbandonCharge(); }
+	/** Fin de partie : plus rien ne part, ni appui en attente, ni coup, ni ultime. */
+	void StandDown()
+	{
+		bPendingAttack = bPendingDash = bPendingJump = bPendingSkill = bPendingUltimate = false;
+		Kit.StandDown();
+	}
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Demain-9")
 	void PressDash() { bPendingDash = true; }
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Demain-9")

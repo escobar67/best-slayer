@@ -2,7 +2,9 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Match/BSMatchLoot.h"
 #include "Match/BSMatchRun.h"
+#include "Progression/BSMutators.h"
 #include "Templates/UniquePtr.h"
 #include "Waves/BSMatchFeed.h"
 #include "Waves/BSWaveWorld.h"
@@ -11,6 +13,7 @@
 class ABSBossBase;
 class ABSEnemyBase;
 class ABSMatchMarker;
+class ABSMatchNight;
 class UBSMatchHeroRig;
 class UBSProgressionSubsystem;
 enum class EBSMatchMark : uint8;
@@ -25,6 +28,8 @@ struct BESTSLAYER_API FBSMatchToast
 	bool bBig = false;
 	/** Durée d'une grande annonce (s) : la suivante attend son tour. */
 	static constexpr double BigLifeS = 3.6;
+	/** Durée de cette annonce (s), si elle est grande. */
+	double LifeS = BigLifeS;
 	/** Horloge du monde à l'affichage (s). */
 	double At = 0.0;
 };
@@ -64,6 +69,8 @@ public:
 	/** Vide : `arena_waves.json > default_difficulty`. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString Difficulty;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") int32 Seed = 1;
+	/** Mutateurs imposés, séparés par des virgules (essai, capture) ; « off » : aucun ; vide : ceux tirés au sort par la partie. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString Mutators;
 	/** Porte d'entrée du Contremaître. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") TObjectPtr<AActor> BossDoor;
 
@@ -86,6 +93,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") bool IsVictory() const;
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") int32 GetAliveEnemies() const { return Enemies.Num(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") ABSBossBase* GetBoss() const { return Boss.Get(); }
+	/** Boss debout ; deux avec le mutateur Double Boss. GetBoss est celui que le joueur vient de frapper. */
+	const TArray<TWeakObjectPtr<ABSBossBase>>& GetBosses() const { return Bosses; }
+	/** Noms des mutateurs de la partie, dans l'ordre du tirage. */
+	TArray<FString> GetMutatorNames() const;
+	/** Ce que prendre cette carte apporterait : « Puissance 2/3 → Bourreau » ; texte vide sinon. */
+	FBSTransformationProgress GetCardProgress(const FBSItemDef& Item) const { return Loot.GetInventory().CardProgress(Item); }
 	/** Motif d'un lancement impossible (données absentes), vide sinon. */
 	const FString& GetFailure() const { return Failure; }
 	const TArray<FBSMatchToast>& GetToasts() const { return Toasts; }
@@ -155,6 +168,20 @@ private:
 	/** Niveau, cartes et objets pris, vers les menus, seulement quand ils changent. */
 	void PublishBuild();
 	void SpawnBoss(const FBSMatchBossOrder& Order);
+	// --- Mutateurs et objets (BSMatchDirectorBuild.cpp) ---
+	/** Mutateurs de la partie : règles des boss, ennemis, nuit, et leur bannière à venir. */
+	void StartMutators();
+	void TickMutators(float Dt);
+	/** Cadence Folle : posée sur chaque ennemi avant son BeginPlay, d'où qu'il vienne. */
+	void HandleActorSpawned(AActor* Spawned);
+	/** Sang Chaud : une élimination du héros le soigne. */
+	void HealOnKill();
+	/** Jumeau du Double Boss : attend que le premier ait fini son entrée, s'annonce, puis surgit. */
+	void TickTwins(float Dt);
+	/** Le boss que le HUD montre suit les coups du joueur. */
+	void FollowBoss();
+	/** Objet pris : stats, effets, puis transformations atteintes et leur mise en scène. */
+	void TakeItem(const FBSItemDef& Item);
 	void ReturnHero(const FVector2D& Point, float HealthRatio, float InvulnerabilityS);
 	void WatchBoss();
 	void Finish();
@@ -169,7 +196,7 @@ private:
 	ABSMatchMarker* KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward);
 	void DropMarks(int32 Group, float FadeS);
 	FVector FloorAt(const FVector2D& Point) const;
-	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig);
+	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig, double LifeS = FBSMatchToast::BigLifeS);
 	/** Réplique d'un boss : grande annonce affichée tout de suite, celles qui attendent passent après. */
 	void SayNow(const FString& Title, const FString& Sub, const FLinearColor& Color);
 	/** Son d'interface de la partie, sans place dans l'arène. */
@@ -192,6 +219,8 @@ private:
 	FBSFlatJson BossJson;
 	FString Failure;
 	bool bFailed = false;
+	/** Le son d'arrivée du héros attend que l'image soit visible. */
+	bool bArrivalDue = false;
 	/** Attente du héros au lancement ; au-delà de 8 s, l'écran d'échec s'affiche. */
 	float WaitS = 0.f;
 	bool bFinished = false;
@@ -249,6 +278,29 @@ private:
 
 	TArray<TWeakObjectPtr<ABSEnemyBase>> Enemies;
 	TWeakObjectPtr<ABSBossBase> Boss;
+	/** Boss debout, le premier arrivé en tête ; leurs PV au dernier relevé, et l'heure du dernier coup reçu. */
+	TArray<TWeakObjectPtr<ABSBossBase>> Bosses;
+	struct FBossSeen
+	{
+		float Health = -1.f;
+		double HitAt = -100.0;
+	};
+	TArray<FBossSeen> BossSeen;
+	TArray<FBSMatchBossOrder> Twins;
+	/** Compte à rebours de l'arrivée annoncée du jumeau ; négatif : pas encore annoncée. */
+	float TwinIn = -1.f;
+	/** Boss qui n'est pas le dernier : il tombe sans carillon de victoire. */
+	bool bQuietDeath = false;
+	FBSMatchLoot Loot;
+	bool bLoot = false;
+	FBSEnemyMutation Mutation;
+	float KillHealPct = 0.f;
+	/** Attente de la bannière des mutateurs ; négatif : dite, ou rien à dire. */
+	float BannerIn = -1.f;
+	bool bNightWaits = false;
+	TWeakObjectPtr<ABSMatchNight> Night;
+	FBSFlatJson MutatorsJson;
+	FDelegateHandle SpawnHandle;
 	FString BossId;
 	/** Un boss vivant est attendu : s'il disparaît ou tombe, la partie ne doit pas rester bloquée. */
 	bool bBossUp = false;

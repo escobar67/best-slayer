@@ -8,6 +8,9 @@ using namespace BSBrecheConst;
 
 namespace
 {
+	/** Battement de la charge du Mur d'acier (`hero_moves.gd` : charge_ticks % 12). */
+	constexpr int32 BrechePulseTicks = 12;
+
 	int32 BrecheTicks(float Seconds)
 	{
 		return FMath::Max(0, FMath::RoundToInt(Seconds * 60.f));
@@ -1339,6 +1342,10 @@ void FBSBrecheKit::TickCharge(const FBSBrecheTickInput& In)
 					S.From = Position;
 				}
 			}
+			else if (ChargeTicks % BrechePulseTicks == 0)
+			{
+				Emit(EBSBrecheEvent::ChargePulse).Ratio = FMath::Max(CurrentChargeRatio(), 0.f);
+			}
 		}
 		else
 		{
@@ -1785,6 +1792,22 @@ void FBSBrecheKit::TakePending(TArray<FBSBrecheEventData>& OutEvents, FBSHitFeed
 	OutFeedback = PendingFeedback;
 	PendingEvents.Reset();
 	PendingFeedback = FBSHitFeedback();
+}
+
+void FBSBrecheKit::StandDown()
+{
+	if (Body.IsDead())
+	{
+		return;
+	}
+	Die(); // même nettoyage que la mort, le héros reste debout
+	if (Body.IsDashing())
+	{
+		Body.GetDash().Stop();
+		Emit(EBSBrecheEvent::RamEnd).Dir = RamDir;
+	}
+	Body.DashBuffer.Consume();
+	Body.JumpBuffer.Consume();
 }
 
 void FBSBrecheKit::Die()

@@ -2,12 +2,14 @@
 
 #include "BSMenuSlateCanvas.h"
 #include "BestSlayer.h"
+#include "CoreGlobals.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/Texture2D.h"
 #include "ImageUtils.h"
 #include "InputCoreTypes.h"
 #include "Misc/Paths.h"
 #include "UI/Menus/BSMenuHub.h"
+#include "UI/Menus/BSMenuTransit.h"
 
 namespace BSMenuWidgetDetail
 {
@@ -60,6 +62,10 @@ const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
 	if (const TSharedPtr<FSlateBrush>* Known = Brushes.Find(Path))
 	{
 		return Known->Get();
+	}
+	if (!IsInGameThread())
+	{
+		return nullptr; // écran de chargement : ses images ont été lues avant
 	}
 	TSharedPtr<FSlateBrush> Brush;
 	const FString Full = FPaths::ConvertRelativePathToFull(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), Path));
@@ -116,6 +122,10 @@ void UBSMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		return;
 	}
 	Screen->Resize(BaseWidth);
+	if (UBSMenuTransit::IsHiding(GetWorld()))
+	{
+		return; // l'entrée de l'écran se joue une fois le voile levé
+	}
 	TickStick(Dt);
 	Screen->Tick(Dt);
 }
@@ -141,6 +151,10 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 	if (!Screen.IsValid())
 	{
 		return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+	}
+	if (UBSMenuTransit::IsHiding(GetWorld()) || UBSMenuTransit::IsLeaving(GetWorld()))
+	{
+		return FReply::Handled(); // un écran que le voile cache ne répond pas à l'aveugle
 	}
 	const FKey Key = InKeyEvent.GetKey();
 	Screen->Env.bPad = Key.IsGamepadKey();

@@ -96,6 +96,11 @@ void FBSBossAnimator::OnSpawn()
 	}
 }
 
+void FBSBossAnimator::OnStagingEnded()
+{
+	Current = FString();
+}
+
 void FBSBossAnimator::OnDeath()
 {
 	if (bDead)

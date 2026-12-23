@@ -84,9 +84,9 @@ public:
 	void SetMove(const FVector& WorldDir);
 	/** Regard de la caméra (degrés). */
 	void SetAim(float YawDeg, float PitchDeg);
-	/** Perd la charge en cours sans rien lancer (Sévère) : le jeu relâche le clic à la place du joueur. */
+	/** Perd la charge en cours sans rien lancer, pour les quatre héros : le jeu relâche le clic à la place du joueur. */
 	void AbandonCharge();
-	/** Fin de partie : plus aucune entrée n'arrive au kit. */
+	/** Fin de partie : plus aucune entrée n'arrive au kit, et rien de ce qui se préparait ne part. */
 	void SetInputLocked(bool bLocked);
 
 	// --- Lecture (HUD, partie) --------------------------------------------------------------------------------------
@@ -143,6 +143,10 @@ public:
 	 * vont directement (Sévère, Demain-9), ou l'objet entier (Brèche, qui lit loot_items.json).
 	 */
 	void TakeItem(const FBSItemDef& Item);
+	/** Un exemplaire d'un effet spécial, d'où qu'il vienne (objet, Unique, transformation). bKitKnows : le kit l'a déjà compté. */
+	void TakeSpecial(const FString& Special, const FString& SourceId, bool bKitKnows = false);
+	/** Soin de la partie (Sang Chaud) : jamais au-delà des PV max, jamais sur un mort. */
+	void Heal(float Amount);
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;

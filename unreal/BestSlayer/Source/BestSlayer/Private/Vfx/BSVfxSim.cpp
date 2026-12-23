@@ -6,6 +6,12 @@ namespace BSVfxSimDetail
 {
 	using namespace BSVfxMath;
 
+	/** 1 loin de l'œil, 0 contre lui : ce qui reste derrière le héros ne grossit pas devant la caméra. */
+	float FarFrom(const FVector& At, const FVector& Camera, float NearCm)
+	{
+		return NearCm > 0.f ? BSVfxMath::SmoothStep(NearCm * 0.4f, NearCm, static_cast<float>((At - Camera).Size())) : 1.f;
+	}
+
 	/** Part de vie écoulée, ou −1 tant que le retard n'est pas passé (Age < 0). */
 	float Phase(float Age, float Life)
 	{
@@ -433,7 +439,30 @@ bool FBSVfxSim::ClearAnchor(int32 Id, FVector& OutAt)
 	return false;
 }
 
-void FBSVfxSim::FeedTrail(int32 Key, const FVector& At, float RadiusCm, float LifeS, float Energy, const FBSVfxRamp& Ramp)
+bool FBSVfxSim::HasAnchor(int32 Id) const
+{
+	for (const FBSVfxAnchor& A : Anchors)
+	{
+		if (A.Id == Id)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void FBSVfxSim::SetAnchorLeft(int32 Id, float Left)
+{
+	for (FBSVfxAnchor& A : Anchors)
+	{
+		if (A.Id == Id)
+		{
+			A.Left = FMath::Clamp(Left, 0.f, 1.f);
+		}
+	}
+}
+
+void FBSVfxSim::FeedTrail(int32 Key, const FVector& At, float RadiusCm, float LifeS, float Energy, const FBSVfxRamp& Ramp, float BornS, float NearCm)
 {
 	FBSVfxTrail* Found = nullptr;
 	for (FBSVfxTrail& T : Trails)
@@ -452,6 +481,7 @@ void FBSVfxSim::FeedTrail(int32 Key, const FVector& At, float RadiusCm, float Li
 	Found->Life = FMath::Max(LifeS, 0.02f);
 	Found->Energy = Energy;
 	Found->Ramp = Ramp;
+	Found->NearCm = NearCm;
 	Found->bFed = true;
 	if (Found->Points.Num() > 0)
 	{
@@ -465,12 +495,21 @@ void FBSVfxSim::FeedTrail(int32 Key, const FVector& At, float RadiusCm, float Li
 			Found->Points.Reset(); // saut d'un point à l'autre (réapparition) : jamais un trait à travers l'arène
 		}
 	}
+	// Haute cadence : le dernier point avance au lieu d'en ajouter un, sinon 24 points ne couvrent plus toute la vie
+	const int32 Have = Found->Points.Num();
+	if (Have >= 2 && Found->Points[Have - 2].Age < Found->Life / 22.f && (At - Found->Points[Have - 2].At).Size() < 60.0)
+	{
+		Found->Points[Have - 1].At = At;
+		Found->Points[Have - 1].Age = BornS;
+		return;
+	}
 	if (Found->Points.Num() >= 24)
 	{
 		Found->Points.RemoveAt(0);
 	}
 	FBSVfxTrail::FPoint P;
 	P.At = At;
+	P.Age = BornS;
 	Found->Points.Add(P);
 }
 
@@ -508,6 +547,22 @@ void FBSVfxSim::Hold(const FBSVfxBlade& B)
 	if (Held.Num() < Budget.Blades)
 	{
 		Held.Add(B);
+	}
+}
+
+void FBSVfxSim::Hold(const FBSVfxLight& L)
+{
+	HeldLights.Add(L);
+}
+
+void FBSVfxSim::Hold(const FBSVfxSpear& S)
+{
+	if (HeldSpears.Num() < Budget.Spears)
+	{
+		FBSVfxSpear N = S;
+		N.Age = S.Age > 0.f ? S.Age : N.Sweep * N.Life; // sans âge donné : tout juste déployée
+		N.Seed = S.Seed != 0 ? S.Seed : 901 + HeldSpears.Num(); // la même à chaque image : la matière ne scintille pas
+		HeldSpears.Add(N);
 	}
 }
 
@@ -853,6 +908,13 @@ void FBSVfxSim::ZoneLights(TArray<FBSVfxLight>& Out) const
 		L.Life = 1.f;
 		Out.Add(L);
 	}
+	for (const FBSVfxLight& Steady : HeldLights)
+	{
+		FBSVfxLight L = Steady;
+		L.Age = L.Rise = 0.f; // pleine énergie : c'est l'appelant qui la dose à chaque image
+		L.Life = 1.f;
+		Out.Add(L);
+	}
 }
 
 void FBSVfxSim::Clear()
@@ -861,6 +923,8 @@ void FBSVfxSim::Clear()
 	Tongues.Reset();
 	Blades.Reset();
 	Held.Reset();
+	HeldSpears.Reset();
+	HeldLights.Reset();
 	HeldTongues.Reset();
 	Spears.Reset();
 	Spikes.Reset();
@@ -877,7 +941,7 @@ void FBSVfxSim::Clear()
 
 bool FBSVfxSim::IsEmpty() const
 {
-	return Particles.Num() == 0 && Tongues.Num() == 0 && Blades.Num() == 0 && Held.Num() == 0 && HeldTongues.Num() == 0 && Spears.Num() == 0 && Spikes.Num() == 0
+	return Particles.Num() == 0 && Tongues.Num() == 0 && Blades.Num() == 0 && Held.Num() == 0 && HeldSpears.Num() == 0 && HeldTongues.Num() == 0 && Spears.Num() == 0 && Spikes.Num() == 0
 		&& Waves.Num() == 0 && Trails.Num() == 0 && Anchors.Num() == 0 && Clocks.Num() == 0 && Wisps.Num() == 0;
 }
 
@@ -893,33 +957,54 @@ int32 FBSVfxSim::Count(EBSVfxPart Kind) const
 
 // --- Maillages ------------------------------------------------------------------------------------------------------
 
-void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid) const
+void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid, FBSVfxMesh* Marks) const
 {
 	using namespace BSVfxSimDetail;
 	Glow.Reset();
 	Dust.Reset();
 	Solid.Reset();
+	if (Marks)
+	{
+		Marks->Reset();
+	}
 	BuildParticles(Camera, Glow, Dust, Solid);
 	for (const FBSVfxTongue& T : Tongues) { BuildTongue(T, Camera, Glow); }
-	for (const FBSVfxBlade& B : Blades) { BuildBlade(B, false, Glow); }
-	for (const FBSVfxBlade& B : Held) { BuildBlade(B, true, Glow); }
+	for (const FBSVfxBlade& B : Blades) { BuildBlade(B, false, Camera, Glow); }
+	for (const FBSVfxBlade& B : Held) { BuildBlade(B, true, Camera, Glow); }
 	for (const FBSVfxTongue& T : HeldTongues) { BuildTongue(T, Camera, Glow); }
 	for (const FBSVfxSpear& S : Spears) { BuildSpear(S, Camera, Glow); }
+	for (const FBSVfxSpear& S : HeldSpears) { BuildSpear(S, Camera, Glow); }
 	for (const FBSVfxSpike& S : Spikes) { BuildSpike(S, Glow, Solid); }
 	for (const FBSVfxWave& W : Waves) { BuildWave(W, Glow, Solid); }
 	for (const FBSVfxTrail& T : Trails) { BuildTrail(T, Camera, Glow); }
 	for (const FBSVfxWisp& W : Wisps) { BuildWisp(W, Camera, Glow); }
-	for (const FBSVfxPips& P : Pips) { BuildPips(P, Camera, Glow); }
+	for (const FBSVfxPips& P : Pips) { BuildPips(P, Camera, Marks ? *Marks : Glow); }
 	for (const FBSVfxAnchor& A : Anchors)
 	{
+		// Un cadran de sept éclats, tourné vers l'œil : jamais l'un devant l'autre, le compte se lit sous tous les angles
+		const FVector Heart = A.At + FVector(0, 0, 100);
+		const FVector Seen = Flat(Heart - Camera);
+		const FVector Across(-Seen.Y, Seen.X, 0.0);
+		const float Near = FMath::Clamp(static_cast<float>((Heart - Camera).Size()) / 300.f, 0.35f, 1.f); // tout près de l'œil, il garde sa taille à l'écran
 		for (int32 I = 0; I < 7; ++I)
 		{
-			const FVector D = Yaw(FVector(1, 0, 0), 360.f * static_cast<float>(I) / 7.f + A.Age * 150.f);
-			const FVector At = A.At + FVector(0, 0, 90) + D * 55.0 + FVector(0, 0, (I % 3 - 1) * 35.0);
-			const FVector Up(0, 0, 11);
-			const FVector Side = Yaw(D, 90.f) * 5.0;
-			const FLinearColor C = BSVfxMath::WithAlpha(A.Color, Alpha(2.6f, FMath::Clamp(A.Age / 0.15f, 0.f, 1.f)));
-			Glow.Quad(At - Up, At + Side, At + Up, At - Side, C, C, C, C, Sharp, Sharp, Sharp, Sharp);
+			const float Turn = FMath::DegreesToRadians(360.f * (static_cast<float>(I) + 0.5f) / 7.f); // dans le sens de l'horloge, depuis le haut
+			const FVector Out = Across * static_cast<double>(FMath::Sin(Turn)) + FVector(0, 0, static_cast<double>(FMath::Cos(Turn)));
+			const FVector Tangent = Across * static_cast<double>(FMath::Cos(Turn)) - FVector(0, 0, static_cast<double>(FMath::Sin(Turn)));
+			// Un septième du temps par éclat : il rapetisse et pâlit, puis reste en veille pour que le compte se lise
+			const float Live = FMath::Clamp(A.Left * 7.f - static_cast<float>(I), 0.f, 1.f);
+			const float Beat = A.Left < 0.4f && Live > 0.f ? 0.7f + 0.3f * FMath::Sin(A.Age * 17.f) : 1.f; // derniers instants, sous 3 battements par seconde
+			const float Size = FMath::Lerp(0.55f, 1.f, FMath::Sqrt(Live));
+			// Chacun un peu en avant ou en arrière : des éclats suspendus, pas une image collée
+			const FVector At = Heart + Out * static_cast<double>(52.f * Near) + Seen * static_cast<double>((I % 3 - 1) * 14.f * Near);
+			const FVector Up = Out * static_cast<double>(24.f * Size * Near);
+			const FVector Side = Tangent * static_cast<double>(10.f * Size * Near);
+			const float Born = FMath::Clamp(A.Age / 0.15f, 0.f, 1.f);
+			const FLinearColor Lit = BSVfxMath::WithAlpha(Mix(A.Color, FLinearColor(1.f, 1.f, 1.f), 0.5f * Live), Alpha(FMath::Lerp(0.3f, 3.2f, Live) * Beat, Born));
+			const FLinearColor Dim = BSVfxMath::WithAlpha(A.Color, Alpha(FMath::Lerp(0.18f, 1.6f, Live) * Beat, Born));
+			// Une face claire, une face sombre : un éclat de verre, pas un losange plat
+			Glow.Tri(At - Up, At + Side, At + Up, Lit, Lit, Lit, Sharp, Sharp, Sharp);
+			Glow.Tri(At - Up, At + Up, At - Side, Dim, Dim, Dim, Sharp, Sharp, Sharp);
 		}
 	}
 	for (const FBSVfxClock& C : Clocks)
@@ -1094,7 +1179,7 @@ void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfx
 	}
 }
 
-void FBSVfxSim::BuildBlade(const FBSVfxBlade& B, bool bHeld, FBSVfxMesh& Glow) const
+void FBSVfxSim::BuildBlade(const FBSVfxBlade& B, bool bHeld, const FVector& Camera, FBSVfxMesh& Glow) const
 {
 	using namespace BSVfxSimDetail;
 	const float L = bHeld ? 0.f : Phase(B.Age, B.Life);
@@ -1146,6 +1231,7 @@ void FBSVfxSim::BuildBlade(const FBSVfxBlade& B, bool bHeld, FBSVfxMesh& Glow) c
 				Show = Behind * Tear * (1.f - L * L) * (0.45f + 0.55f * SmoothStep(Head - 0.7f, Head, T));
 			}
 		}
+		Show *= FarFrom(P[I][1], Camera, B.NearCm);
 		C[I][0] = BSVfxMath::WithAlpha(B.Ramp.Core, Alpha(B.Energy * 1.6f, Show));
 		C[I][1] = BSVfxMath::WithAlpha(B.Ramp.Body, Alpha(B.Energy, Show));
 		C[I][2] = BSVfxMath::WithAlpha(B.Ramp.Deep, Alpha(B.Energy * 0.35f, Show));
@@ -1183,7 +1269,7 @@ void FBSVfxSim::BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMe
 		Basis(D, Side, Unused);
 	}
 	const FVector Other = FVector::CrossProduct(D, Side);
-	const float Head = FMath::Clamp(L / FMath::Max(S.Sweep, 0.01f), 0.05f, 1.f);
+	const float Head = FMath::Clamp(L / FMath::Max(S.Sweep, 0.001f), 0.05f, 1.f);
 	constexpr int32 N = 8;
 	for (int32 Plane = 0; Plane < 2; ++Plane)
 	{
@@ -1197,9 +1283,10 @@ void FBSVfxSim::BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMe
 			const float T = static_cast<float>(I) / N;
 			Mid[I] = S.From + D * (S.LengthCm * Head * T);
 			const float W = T < 0.75f ? FMath::Lerp(0.25f, 1.f, T / 0.75f) : FMath::Lerp(1.f, 0.f, (T - 0.75f) / 0.25f);
-			Half[I] = Wide * W;
+			const float Far = FarFrom(Mid[I], Camera, S.NearCm);
+			Half[I] = Wide * (W * Far);
 			const float Tear = SmoothStep(L * 1.3f - 0.4f, L * 1.3f - 0.05f, T);
-			Core[I] = BSVfxMath::WithAlpha(Mix(S.Ramp.Body, S.Ramp.Core, T), Alpha(S.Energy * 1.5f, Tear * (1.f - L * L) * FMath::Lerp(0.5f, 1.f, T)));
+			Core[I] = BSVfxMath::WithAlpha(Mix(S.Ramp.Body, S.Ramp.Core, T), Alpha(S.Energy * 1.5f, Tear * (1.f - L * L) * FMath::Lerp(0.5f, 1.f, T) * Far));
 		}
 		for (int32 I = 0; I < N; ++I)
 		{
@@ -1328,13 +1415,14 @@ void FBSVfxSim::BuildTrail(const FBSVfxTrail& T, const FVector& Camera, FBSVfxMe
 		const FVector A = T.Points[FMath::Max(I - 1, 0)].At;
 		const FVector B = T.Points[FMath::Min(I + 1, N - 1)].At;
 		const FVector View = (T.Points[I].At - Camera).GetSafeNormal();
+		const float Far = FarFrom(T.Points[I].At, Camera, T.NearCm);
 		const float Left = FMath::Clamp(1.f - T.Points[I].Age / T.Life, 0.f, 1.f);
-		Wide[I] = FVector::CrossProduct((B - A).GetSafeNormal(), View).GetSafeNormal() * (T.RadiusCm * FMath::Lerp(0.2f, 1.f, Left));
+		Wide[I] = FVector::CrossProduct((B - A).GetSafeNormal(), View).GetSafeNormal() * (T.RadiusCm * FMath::Lerp(0.2f, 1.f, Left) * Far);
 		if (T.HeadTaper > 0.f)
 		{
 			Wide[I] = Wide[I] * FMath::Min(static_cast<float>(N - 1 - I) / (T.HeadTaper * static_cast<float>(N - 1)), 1.f);
 		}
-		Core[I] = BSVfxMath::WithAlpha(Mix(T.Ramp.Body, T.Ramp.Core, Left * Left), Alpha(T.Energy * 1.5f, Left * Left));
+		Core[I] = BSVfxMath::WithAlpha(Mix(T.Ramp.Body, T.Ramp.Core, Left * Left), Alpha(T.Energy * 1.5f, Left * Left * Far));
 	}
 	const FLinearColor E = BSVfxMath::WithAlpha(T.Ramp.Deep, 0.f);
 	for (int32 I = 0; I + 1 < N; ++I)
