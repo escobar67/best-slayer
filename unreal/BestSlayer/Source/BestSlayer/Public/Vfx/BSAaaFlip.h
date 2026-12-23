@@ -132,6 +132,8 @@ public:
 	int32 Play(const FString& Effect, const FVector& At, const FVector& Dir, const FLinearColor& Color, float Scale = 1.f, float SizeMult = 1.f,
 		TArray<FBSAaaRing>* OutRings = nullptr);
 	/** Orbe en vol, à nourrir à chaque image : cœur qui tourne et volutes derrière lui. */
+	/** Taille d'une orbe selon sa distance à la caméra : exacte de près, grossie de loin pour rester lisible. */
+	static float OrbScale(float DistanceCm) { return 1.35f * FMath::Clamp(FMath::Sqrt(FMath::Max(DistanceCm, 0.f) / 700.f), 1.f, 1.5f); }
 	void FeedOrb(int32 Key, const FVector& At, float RadiusCm, const FLinearColor& Color, float Dt);
 	/** Arrêt sur image : tout se fige, sauf ce qui vient de naître. */
 	void SetFrozen(bool bOn);
@@ -156,12 +158,14 @@ private:
 		float Age = 0.f, Life = 1.f, Size = 100.f, Gravity = 0.f, Damp = 0.f, Grow0 = 1.f, Grow1 = 1.f;
 		float RotDeg = 0.f;
 		float Energy = 1.f, Alpha = 1.f, Erode0 = 0.f, Erode1 = 0.85f, Cold = 0.35f, CoreWhite = 0.6f, UnderEnergy = 0.f, UnderUntil = 0.4f;
+		/** Étirement le long de Vel, à l'écran (1 : rond). */
+		float Stretch = 1.f;
 		FLinearColor Color;
 		bool bCover = false;
 		bool bNoRamp = false;
 		bool bFree = false;
 	};
-	struct FOrbState { int32 Key = 0; FVector At = FVector::ZeroVector; float Clock = 0.f, Debt = 0.f, RadiusCm = 28.f; FLinearColor Color; bool bFed = false; };
+	struct FOrbState { int32 Key = 0; FVector At = FVector::ZeroVector, Way = FVector::ZeroVector; float Clock = 0.f, Debt = 0.f, RadiusCm = 28.f; FLinearColor Color; bool bFed = false; };
 
 	TArray<FParticle> Particles;
 	TArray<FOrbState> Orbs;
