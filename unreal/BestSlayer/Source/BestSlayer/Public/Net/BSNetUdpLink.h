@@ -16,7 +16,7 @@ public:
 /**
  * Liaison UDP du jeu : remplace ENet (Godot). Connexion en deux allers-retours avec un défi sans mémoire (une adresse
  * usurpée ne coûte rien à l'hôte), accusés et mesure d'aller-retour sur chaque paquet, messages fiables ordonnés
- * découpés en morceaux et renvoyés, messages non fiables dont seul le plus récent est livré.
+ * découpés en morceaux et renvoyés, messages non fiables livrés dès leur arrivée, jamais deux fois.
  * Logique pure : la prise, l'heure et l'aléa viennent de l'extérieur. Rien n'est chiffré, comme avec ENet.
  */
 class BESTSLAYER_API FBSNetUdpLink : public IBSNetTransport
@@ -81,6 +81,8 @@ private:
 	{
 		int32 Seq = 0;
 		int64 AtMs = 0;
+		/** Porte un message : l'autre poste l'accuse tout de suite, l'aller-retour se mesure dessus. */
+		bool bAnswered = false;
 		TArray<int32> Chunks;
 	};
 	struct FPeer
@@ -107,7 +109,6 @@ private:
 		int32 NextIn = 0;
 		TArray<FChunk> In;
 		TArray<uint8> Assembly;
-		int32 LastUnreliable[3] = { -1, -1, -1 };
 		// Seconde en cours et résultat de la précédente
 		int64 WindowMs = 0;
 		int32 WindowAcked = 0;
@@ -136,6 +137,8 @@ private:
 	bool bHost = false;
 	int32 NextPeer = 2;
 	int64 Now = 0;
+	/** Heure du dernier Tick. */
+	int64 TickedMs = 0;
 	bool bClock = false;
 	uint32 Key[4] = {};
 	// Invité : connexion en cours

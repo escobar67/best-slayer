@@ -64,6 +64,8 @@ bool FBSNetConfig::Load(const FBSFlatJson& Json, TArray<FString>& Errors)
 	HoldMaxTicks = R.Int(TEXT("prediction_hold_max_ticks"));
 	CatchupAbove = R.Int(TEXT("prediction_catchup_above"));
 	UltGraceTicks = R.Int(TEXT("prediction_ult_grace_ticks"));
+	ContactMarginM = R.Num(TEXT("prediction_contact_margin_m"));
+	ContactLookaheadS = R.Num(TEXT("prediction_contact_lookahead_s"));
 	DilationGain = R.Num(TEXT("prediction_dilation_gain"));
 	DilationMax = R.Num(TEXT("time_dilation_max"));
 	const auto Check = [&Errors](bool bOk, const TCHAR* What)

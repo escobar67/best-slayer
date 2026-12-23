@@ -284,6 +284,7 @@ void FBSNetUdpLink::SendPacket(FPeer& P, const TArray<uint8>& Payload, const TAr
 	S.Seq = P.OutSeq;
 	S.AtMs = Now;
 	S.Chunks = Chunks;
+	S.bAnswered = Payload.Num() > 0;
 	P.OutSeq = BSNetUdp::Next16(P.OutSeq);
 	P.LastSentMs = Now;
 	P.bAckDue = false;
@@ -334,8 +335,11 @@ void FBSNetUdpLink::FlushReliable(FPeer& P, double DeltaMs)
 
 void FBSNetUdpLink::Tick(int64 NowMs)
 {
-	const double DeltaMs = bClock ? static_cast<double>(FMath::Max(NowMs - Now, static_cast<int64>(0))) : 0.0;
+	// Depuis le dernier Tick, pas depuis Now : Receive l'avance aussi, et le débit accordé tomberait à zéro dès que
+	// l'autre poste parle à chaque image
+	const double DeltaMs = bClock ? static_cast<double>(FMath::Max(NowMs - TickedMs, static_cast<int64>(0))) : 0.0;
 	bClock = true;
+	TickedMs = NowMs;
 	Now = NowMs;
 	if (Dial != EDial::Idle)
 	{
@@ -570,7 +574,7 @@ void FBSNetUdpLink::OnAck(FPeer& P, int32 Ack, uint32 Bits)
 		if (bAcked)
 		{
 			++P.WindowAcked;
-			if (Behind == 0)
+			if (Behind == 0 && P.Sent[I].bAnswered)
 			{
 				const double Sample = static_cast<double>(Now - P.Sent[I].AtMs);
 				P.RttVar = P.bRttKnown ? P.RttVar * 0.75 + FMath::Abs(Sample - P.RttMs) * 0.25 : Sample * 0.5;
@@ -655,13 +659,6 @@ void FBSNetUdpLink::OnData(int32 PeerId, const TArray<uint8>& Bytes, bool bHasAc
 	const int32 Type = R.U8();
 	if (Type == static_cast<int32>(EBSNetChannel::World) || Type == static_cast<int32>(EBSNetChannel::Input))
 	{
-		int32& Last = P->LastUnreliable[Type];
-		if (Last >= 0 && BSNetUdp::Diff16(Seq, Last) <= 0)
-		{
-			++Counters.Late;
-			return;
-		}
-		Last = Seq;
 		TArray<uint8> Payload;
 		while (R.Left() > 0)
 		{

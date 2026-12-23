@@ -205,6 +205,17 @@ void FBSNetPvpRewind::SetRtt(int32 Slot, double RttMs, int32 Hz)
 	}
 }
 
+void FBSNetPvpRewind::Reset()
+{
+	History = FBSNetPositionHistory(Config.PvpRewindMaxMs, FBSNetConfig::TickHz);
+	Duels.Reset();
+	Now = 0;
+	for (int32& T : Ticks)
+	{
+		T = 0;
+	}
+}
+
 void FBSNetPvpRewind::Forget(int32 Slot)
 {
 	if (Slot >= 1 && Slot < 9)

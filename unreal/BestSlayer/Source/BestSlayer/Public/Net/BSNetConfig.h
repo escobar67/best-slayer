@@ -64,6 +64,9 @@ struct BESTSLAYER_API FBSNetConfig
 	int32 HoldMaxTicks = 0;
 	int32 CatchupAbove = 0;
 	int32 UltGraceTicks = 0;
+	/** Contact prédit d'une percée : marge (m) et avance (s) sur les répliques, montrées en retard. */
+	float ContactMarginM = 0.f;
+	float ContactLookaheadS = 0.f;
 	float DilationGain = 0.f;
 	float DilationMax = 0.f;
 

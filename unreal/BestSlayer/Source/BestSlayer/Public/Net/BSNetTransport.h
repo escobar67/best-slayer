@@ -2,7 +2,8 @@
 
 #include "CoreMinimal.h"
 
-/** Canaux du protocole. Fiable : ordonné, jamais perdu. Les autres : le plus récent seulement, sans renvoi. */
+/** Canaux du protocole. Fiable : ordonné, jamais perdu. Les autres : jamais renvoyés, jamais en double, mais parfois
+ * perdus ou dans le désordre : instantanés, accusés et entrées portent leur tick et s'en arrangent. */
 enum class EBSNetChannel : uint8 { Reliable = 0, World = 1, Input = 2, Count = 3 };
 
 /** Ce que la liaison annonce à la session. */

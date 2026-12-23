@@ -79,6 +79,8 @@ public:
 
 	/** Aller-retour mesuré d'un invité. */
 	void SetRtt(int32 Slot, double RttMs, int32 Hz);
+	/** Nouvelle partie : ni positions ni aller-retour. */
+	void Reset();
 	/** Oublie un emplacement (départ). */
 	void Forget(int32 Slot);
 	/** Fin du tick : positions des héros (Id = emplacement) et état des Brèches. */

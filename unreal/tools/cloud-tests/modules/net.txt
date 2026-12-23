@@ -1,4 +1,4 @@
-# Module net (BestSlayer.Net.*) : réseau et coop (Net/), portés de src/net/*.gd. Fixture : net.fixture.sh (net.json aplati).
+# Module net (BestSlayer.Net.*) : réseau et coop (Net/), portés de src/net/*.gd. Fixture : net.fixture.sh (JSON aplatis).
 # Références Godot : Private/Net/Tests/BSNetGodotGolden.h, généré par unreal/tools/net_golden.gd.
 Private/Hero/Common/BSFlatJson.cpp
 Private/Net/BSNetWire.cpp
@@ -7,3 +7,18 @@ Private/Net/BSNetSnapshot.cpp
 Private/Net/BSNetInput.cpp
 Private/Net/BSNetPrediction.cpp
 Private/Net/BSNetTime.cpp
+Private/Net/BSNetEvents.cpp
+Private/Net/BSNetProps.cpp
+Private/Net/BSNetPvp.cpp
+Private/Net/BSNetReplicator.cpp
+Private/Net/BSNetReplica.cpp
+Private/Net/BSNetUdpLink.cpp
+Private/Net/BSNetSlots.cpp
+Private/Net/BSNetHandshake.cpp
+Private/Net/BSNetMessages.cpp
+Private/Net/BSNetHostSession.cpp
+Private/Net/BSNetGuestSession.cpp
+Private/Net/BSNetHeroPredictor.cpp
+Private/Net/Tests/BSNetSessionTest.cpp
+Private/Net/BSNetBreach.cpp
+Private/Net/Tests/BSNetCoreTest.cpp
