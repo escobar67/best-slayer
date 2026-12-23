@@ -1,0 +1,223 @@
+#include "Tutorial/BSTrainingDraw.h"
+
+namespace BSTrainingDrawDetail
+{
+	using namespace BSMenuTint;
+
+	/** Case d'une capacité : icône, recharge qui descend, touche dessous. Ready : part disponible (0..1). */
+	static void Slot(IBSMenuCanvas& C, const FBSMenuRect& R, const FString& Icon, float Ready, const FString& KeyName, const FBSMenuColor& Tint)
+	{
+		const bool bReady = Ready >= 0.995f;
+		C.Box(R, InkGround.WithA(0.78f));
+		const float Lit = bReady ? 1.f : 0.45f;
+		C.Image(Icon, {R.X + 6.f, R.Y + 6.f, R.W - 12.f, R.H - 12.f}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{Lit, Lit, Lit, 1.f});
+		if (!bReady)
+		{
+			const float Left = R.H * (1.f - FMath::Clamp(Ready, 0.f, 1.f));
+			C.Box({R.X, R.Y, R.W, Left}, FBSMenuColor{0.f, 0.f, 0.f, 0.55f});
+			C.Box({R.X, R.Y + Left - 1.f, R.W, 2.f}, Tint.WithA(0.8f));
+		}
+		C.Frame(R, 1.f, bReady ? Tint.WithA(0.85f) : Steel.WithA(0.25f));
+		const float KeyW = BSMenuDraw::KeyWidth(C, KeyName);
+		BSMenuDraw::Key(C, R.X + (R.W - KeyW) * 0.5f, R.Bottom() + 27.f, KeyName);
+	}
+}
+
+void FBSTrainingAim::Read(const FBSFlatJson& Hud)
+{
+	const auto Num = [&Hud](const TCHAR* Key, float& Value) { Value = Hud.NumberOr(FString(TEXT("aim_cursor.")) + Key, Value); };
+	bOn = Hud.BoolOr(TEXT("aim_cursor.enabled"), true);
+	const TArray<float> Rgb = Hud.Numbers(TEXT("aim_cursor.color"));
+	if (Rgb.Num() >= 3)
+	{
+		Color = FBSMenuColor{Rgb[0], Rgb[1], Rgb[2], 1.f};
+	}
+	Num(TEXT("size"), Size);
+	Num(TEXT("crosshair.alpha"), Alpha);
+	Num(TEXT("crosshair.dot_px"), Dot);
+	Num(TEXT("crosshair.tick_px"), Tick);
+	Num(TEXT("crosshair.gap_px"), Gap);
+	Num(TEXT("crosshair.width_px"), Wide);
+	Num(TEXT("crosshair.outline_px"), Outline);
+	Num(TEXT("crosshair.outline_alpha"), OutlineAlpha);
+	Num(TEXT("crosshair.spread_px"), Spread);
+}
+
+void BSTrainingDraw::Crosshair(IBSMenuCanvas& C, const FBSTrainingAim& Aim, float Spread)
+{
+	if (!Aim.bOn)
+	{
+		return;
+	}
+	const float X = C.Width() * 0.5f;
+	const float Y = IBSMenuCanvas::Height * 0.5f;
+	const float K = Aim.Size;
+	const float Rim = Aim.Outline * K;
+	const auto Bar = [&C, &Aim, Rim](float Cx, float Cy, float W, float H)
+	{
+		const FBSMenuRect R{Cx - W * 0.5f, Cy - H * 0.5f, W, H};
+		C.Box(R.Grow(Rim), FBSMenuColor{0.f, 0.f, 0.f, Aim.Alpha * Aim.OutlineAlpha});
+		C.Box(R, Aim.Color.WithA(Aim.Alpha));
+	};
+	const float Dot = FMath::Max(2.f * Aim.Dot * K, 2.f);
+	Bar(X, Y, Dot, Dot);
+	const float Long = Aim.Tick * K;
+	const float Wide = FMath::Max(Aim.Wide * K, 1.f);
+	const float Far = (Aim.Gap + Aim.Spread * FMath::Clamp(Spread, 0.f, 1.f)) * K + Long * 0.5f;
+	for (const float Side : {-1.f, 1.f})
+	{
+		Bar(X + Side * Far, Y, Long, Wide);
+		Bar(X, Y + Side * Far, Wide, Long);
+	}
+}
+
+void BSTrainingDraw::Labels(IBSMenuCanvas& C, const TArray<FBSMenuHubLabel>& List, bool bPad, float MarginPx, float Zoom)
+{
+	using namespace BSMenuTint;
+	const FString KeyName(bPad ? TEXT("X") : TEXT("F"));
+	TArray<FBSMenuRect> Placed;
+	for (const FBSMenuHubLabel& L : List)
+	{
+		// Hors champ : pas de bout de nom coupé au bord
+		if (!L.bInFront || L.Anchor.X < 0.f || L.Anchor.X > C.Width() || L.Anchor.Y < 0.f || L.Anchor.Y > IBSMenuCanvas::Height)
+		{
+			continue;
+		}
+		const FBSMenuTextStyle Name = BSMenuDraw::Strong(24.f, L.bInside ? Ink : Soft);
+		const FBSMenuTextStyle Small = BSMenuDraw::Body(20.f, Ink);
+		const float KeyW = L.bInside ? BSMenuDraw::KeyWidth(C, KeyName) + 14.f : 0.f;
+		const float NameW = C.TextWidth(L.Text, Name);
+		const float SubW = L.Sub.IsEmpty() ? 0.f : C.TextWidth(L.Sub, Small);
+		const float W = FMath::Max(KeyW + NameW, SubW) + 36.f;
+		const float H = L.Sub.IsEmpty() ? 46.f : 76.f;
+		const FBSMenuPoint Mid = BSMenuHub::ClampCenter(L.Anchor, {W * Zoom * 0.5f, H * Zoom * 0.5f}, C.Width(), IBSMenuCanvas::Height, MarginPx);
+		FBSMenuRect Seat{Mid.X - W * Zoom * 0.5f, Mid.Y - H * Zoom * 0.5f, W * Zoom, H * Zoom};
+		Seat.Y -= BSMenuHub::LiftToClear(Seat, Placed, BSMenuHub::LabelGapPx);
+		Placed.Add(Seat);
+		FBSTrainingScaled Big(C, Zoom, Seat.Y);
+		const FBSMenuRect R{Seat.X / Zoom, Seat.Y, W, H};
+		const FBSMenuLayer Layer(Big, L.bInside ? 1.f : FMath::Clamp(1.25f - L.Distance * 0.045f, 0.62f, 1.f));
+		Big.Box(R, InkGround.WithA(L.bInside ? 0.86f : 0.6f));
+		Big.Box({R.X, R.Bottom() - 2.f, R.W, 2.f}, L.Tint.WithA(L.bInside ? 1.f : 0.55f));
+		const float X = R.X + (W - KeyW - NameW) * 0.5f;
+		if (L.bInside)
+		{
+			BSMenuDraw::Key(Big, X, R.Y + 32.f, KeyName);
+		}
+		Big.Text(X + KeyW, R.Y + 32.f, L.Text, Name);
+		if (!L.Sub.IsEmpty())
+		{
+			Big.Text(R.X + W * 0.5f, R.Y + 62.f, L.Sub, Small.Aligned(EBSMenuAlign::Center));
+		}
+	}
+}
+
+float BSTrainingDraw::KeysWidth(const IBSMenuCanvas& C, const TArray<FString>& Names)
+{
+	float W = 0.f;
+	for (const FString& Name : Names)
+	{
+		W += BSMenuDraw::KeyWidth(C, Name) + (W > 0.f ? 5.f : 0.f);
+	}
+	return W;
+}
+
+float BSTrainingDraw::Keys(IBSMenuCanvas& C, float X, float BaselineY, const TArray<FString>& Names)
+{
+	for (int32 I = 0; I < Names.Num(); ++I)
+	{
+		X += I > 0 ? 5.f : 0.f;
+		BSMenuDraw::Key(C, X, BaselineY, Names[I]);
+		X += BSMenuDraw::KeyWidth(C, Names[I]);
+	}
+	return X;
+}
+
+void BSTrainingDraw::Ribbon(IBSMenuCanvas& C, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, const FBSMenuColor& Tint)
+{
+	using namespace BSMenuTint;
+	const float Mid = C.Width() * 0.5f;
+	const float W = FMath::Min(C.TextWidth(Text, Style) + 240.f, C.Width() - 48.f);
+	const float Up = Style.Px * 1.15f;
+	const float H = Style.Px * 1.85f;
+	const FBSMenuRect R{Mid - W * 0.5f, BaselineY - Up, W, H};
+	C.Gradient(R, true, {{0.f, InkGround.WithA(0.f)}, {0.2f, InkGround.WithA(0.82f)}, {0.8f, InkGround.WithA(0.82f)}, {1.f, InkGround.WithA(0.f)}});
+	C.Gradient({R.X, R.Bottom() - 2.f, R.W, 2.f}, true, {{0.f, Tint.WithA(0.f)}, {0.5f, Tint}, {1.f, Tint.WithA(0.f)}});
+	C.Text(Mid, BaselineY, Text, Style.Aligned(EBSMenuAlign::Center));
+}
+
+FString BSTrainingDraw::KitIcon(const FString& HeroId, const FString& Piece)
+{
+	if (Piece == FString(TEXT("dash")))
+	{
+		return FString(TEXT("v3/icon_dash.png"));
+	}
+	const bool bUltimate = Piece == FString(TEXT("ultimate"));
+	if (HeroId == FString(TEXT("fantassin")))
+	{
+		return FString(bUltimate ? TEXT("v3/icon_tempest.png") : TEXT("v3/icon_boomerang.png"));
+	}
+	return FString(TEXT("v3/icon_")) + HeroId + FString(bUltimate ? TEXT("_ult.png") : TEXT("_skill.png"));
+}
+
+void BSTrainingDraw::Vitals(IBSMenuCanvas& C, const FBSTrainingHero& Hero, bool bPad, bool bShield, float Room, const FBSMenuColor& LowTint)
+{
+	using namespace BSMenuTint;
+	struct FPiece
+	{
+		const TCHAR* Piece;
+		const TCHAR* Action;
+		float Ready;
+	};
+	const FPiece All[] = {{TEXT("dash"), TEXT("dash"), Hero.Dash < 0.f ? -1.f : 1.f - Hero.Dash},
+		{TEXT("skill"), TEXT("skill"), Hero.Skill < 0.f ? -1.f : 1.f - Hero.Skill}, {TEXT("ultimate"), TEXT("ultimate"), Hero.Ultimate}};
+	int32 Shown = 0;
+	for (const FPiece& P : All)
+	{
+		Shown += P.Ready >= 0.f ? 1 : 0;
+	}
+	const float Side = 66.f;
+	const float Gap = 14.f;
+	const float BarW = FMath::Clamp(Room - 480.f, 300.f, 420.f);
+	const float Total = BarW + 28.f + static_cast<float>(Shown) * (Side + Gap) - Gap;
+	const float X = (Room - Total) * 0.5f;
+	const float Y = 954.f;
+	const float Ratio = Hero.MaxHealth > 0.f ? FMath::Clamp(Hero.Health / Hero.MaxHealth, 0.f, 1.f) : 0.f;
+	const FString Name = Hero.Level > 0 ? Hero.Name + FString(TEXT("  ·  niveau ")) + FString::FromInt(Hero.Level) : Hero.Name;
+	C.Gradient({X - 40.f, Y - 14.f, BarW + 60.f, 88.f}, true, {{0.f, InkGround.WithA(0.f)}, {0.15f, InkGround.WithA(0.6f)}, {0.85f, InkGround.WithA(0.6f)}, {1.f, InkGround.WithA(0.f)}});
+	C.TextFit(X, Y + 16.f, BarW - 120.f, Name, BSMenuDraw::Strong(20.f, Soft));
+	C.Text(X + BarW, Y + 18.f, FString::FromInt(FMath::CeilToInt(Hero.Health)) + FString(TEXT(" / ")) + FString::FromInt(FMath::RoundToInt(Hero.MaxHealth)),
+		BSMenuDraw::Number(22.f).Aligned(EBSMenuAlign::Right));
+	const FBSMenuRect Bar{X, Y + 30.f, BarW, 16.f};
+	BSMenuDraw::Bar(C, Bar, Ratio, Ratio < 0.3f ? LowTint : FBSMenuColor{0.5f, 0.78f, 0.46f, 1.f});
+	if (bShield)
+	{
+		C.Frame(Bar.Grow(4.f), 2.f, GoldLight.WithA(0.9f));
+	}
+	float SlotX = X + BarW + 28.f;
+	for (const FPiece& P : All)
+	{
+		if (P.Ready < 0.f)
+		{
+			continue;
+		}
+		BSTrainingDrawDetail::Slot(C, {SlotX, Y - 14.f, Side, Side}, KitIcon(Hero.Id, FString(P.Piece)), P.Ready, BSTutorial::KeyName(FString(P.Action), bPad), Hero.Color);
+		SlotX += Side + Gap;
+	}
+}
+
+void BSTrainingDraw::Shell(IBSMenuCanvas& C, const FBSMenuRect& R, float K, const FString& Title, const FBSMenuColor& Accent)
+{
+	using namespace BSMenuTint;
+	C.Box({0.f, 0.f, C.Width(), IBSMenuCanvas::Height}, InkGround.WithA(0.6f * K));
+	BSMenuDraw::Panel(C, R, Accent, 0.94f);
+	C.TextFit(R.X + 56.f, R.Y + 78.f, R.W - 112.f, Title, BSMenuDraw::Title(56.f), 36.f);
+	BSMenuDraw::Rule(C, R.X + 56.f, R.Y + 104.f, R.W - 112.f, Accent.WithA(0.6f));
+}
+
+void FBSTrainingScaled::DrawTextLine(float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, float TextScale)
+{
+	FBSMenuTextStyle Grown = Style.At(TextPx(Style.Px));
+	Grown.Shadow = Style.Shadow * K;
+	Out.Text(X * K, DownY(BaselineY), Text, Grown, TextScale);
+}

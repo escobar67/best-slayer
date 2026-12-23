@@ -16,6 +16,20 @@
   mutateurs, écrit les stats comme la fiche, et devient une liste à parcourir en longue partie (D-34, D-35) ; la rangée d'objets
   s'arrête avant les capacités à toute largeur et toute taille de HUD. **Reste** : U23, emblèmes partagés par plusieurs objets
   (il faut des images peintes dans `assets/ui`, communes avec Godot). **Attend le PC** : compilation MSVC, écrans vus en jeu.
+- 2026-12-23 (Claude, fil « Porter le tutoriel et l'entraînement vers Unreal ») : **tutoriel et mode Entraînement portés en
+  C++ Unreal** (`src/levels/tutorial`, `src/ui/practice_panel.gd`), dans `Tutorial/` seulement : liste de dix actions, zone
+  rouge à esquiver, autel, Faille, forge, vestiaire ; quatre boss à la demande, relances, réglages, cartes de niveau,
+  alertes de danger, entrée et mort des boss. 592/592 au cloud (9 tests `BestSlayer.Tutorial` et `BestSlayer.Practice`),
+  `check-engine.sh` sans erreur. **Jamais compilé avec MSVC ni vu dans le moteur.** Choix : `unreal/DECISIONS.md` § 6.
+  Aperçus : `/mnt/project-files/unreal/tutoriel-apercus/`.
+  **À brancher hors du dossier** : (1) `BSMenuCatalog.cpp`, retirer `tutorial` et `practice` de `HiddenEntries` ; (2)
+  `UBSMenuSubsystem::OnMenuEvent`, ouvrir `ABSTutorialGameMode::Address` et l'adresse de `ABSPracticeGameMode`, et demander
+  l'accueil au retour (`bSkipHome`) ; (3) `UBSBossStage::RepairDoor()` public, appelé par `ABSPracticeStage::Summon`, sinon
+  la porte reste défoncée au deuxième Contremaître ; (4) texte « Quitter » de la pause quand `bTraining` ; (5) textes de T-21 dans `fr.po`.
+  **Attend le PC** : compilation, contraste de la zone rouge au sol, mort face à chaque boss, tutoriel avec les quatre héros.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh tutoriel` ; en jeu, `open
+  L_Fonderie?game=/Script/BestSlayer.BSTutorialGameMode?BSHero=severe` et
+  `open L_Fonderie?game=/Script/BestSlayer.BSPracticeGameMode?BSHero=severe?BSBoss=crapaud`.
 - 2026-12-23 (Claude, fil « Finir le héros vers Unreal ») : **reste du héros porté en C++ Unreal** (`src/gameplay/player`,
   `camera`), dans `Hero/Control/` : regard et épaule, recul dans la foule, visée corrigée de la parallaxe, aide au stick,
   commandes en trames (joueur, bot, réseau), arrivées, morts, réapparitions et relèves des 4 héros avec leurs plans de

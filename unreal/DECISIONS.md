@@ -153,3 +153,34 @@ Tranché le 2026-12-23 par le fil « Finir le héros vers Unreal ». Code dans `
 - **H-08. Bots : le motif de Godot, sans rien de plus.** C'est un outil d'essai ; l'équilibrage ne s'y mesure pas.
 - **H-09. Coup de lentille de l'ultime (`screen_punch`)** : pas dans ce lot, il revient au fil des effets AAA avec les autres effets d'écran.
 - **H-10. Touche gardée enfoncée pendant un menu (H39)** : elle ne compte plus à la reprise, il faut la relâcher puis la presser. Vaut pour toutes les actions du héros.
+
+## 6. Tutoriel et Entraînement
+
+Décidé par le fil « Porter le tutoriel et l'entraînement » (2026-12-23), codé dans `Tutorial/`, jamais vu en jeu.
+
+- **T-01. Une action que le héros n'a pas est retirée de la liste**, au lieu de la bloquer. Depuis que le Fantassin a sa compétence et son ultime, les quatre héros ont la liste complète.
+- **T-02. Protection : des classes de héros protégées, pas un réglage de dégâts.** `damage_taken_mult` a un plancher de 0,25, donc un réglage à 0 laisse passer un quart des dégâts. Le coup est annulé à sa réception. Les récompenses d'une esquive parfaite ne se déclenchent donc pas sous protection.
+- **T-03. Ultime toujours plein** dans le tutoriel, et à l'Entraînement quand « Invincible » est allumé. C'est la jauge du kit qui est remplie, sans toucher aux données.
+- **T-04. Un repère montre où aller** (mannequin, autel, Faille), au bord de l'écran quand la cible est hors champ. Il n'existe pas dans Godot, où l'on cherche la station.
+- **T-05. Les dix crans de la liste prennent la couleur de ce que l'action apprend** : rouge pour la zone à esquiver, or pour la carte, violet pour la Faille, acier pour les gestes du héros.
+- **T-06. Le nom d'un mannequin n'apparaît que lorsqu'on le frappe**, avec le dernier coup et les dégâts par seconde.
+- **T-07. Changer de héros au vestiaire recommence la liste**, parce que les gestes changent.
+- **T-08. Manette : X pour interagir, Vue pour ouvrir le panneau d'Entraînement.** Godot n'a pas de touche de manette pour ce panneau.
+- **T-09. Le panneau d'Entraînement tient le héros, le monde continue** (`LocalInput.hold` dans Godot). F1 ou Vue le referme, et Ctrl 1 à 4 appellent un boss même panneau ouvert.
+- **T-10. Entraînement absent des versions publiées** (Shipping) : l'adresse y ramène à l'accueil. Il reste dans les paquets de développement, pour que les testeurs l'aient ; Godot le réserve à l'éditeur.
+- **T-11. Une enclume et un brasero marquent la station de forge.** Dans Godot, la station n'a qu'un nom.
+- **T-12. L'Entraînement a ses propres alertes de danger** (bords rouges du côté du coup, vie basse, flèches vers ce qui menace hors de l'image, carte du boss, bandes de cinéma) : `ABSMatchHud` ne dessine rien sans directeur de partie. Valeurs lues dans `feedback.json > boss_show`, teintes adaptées au mode daltonien.
+- **T-13. La barre de vie du boss attend que sa carte de nom s'efface**, sinon le nom s'affiche deux fois.
+- **T-14. Retirer ou remplacer un boss** le fait disparaître dans les éclats de la Faille, sans butin ni mise en scène de mort.
+- **T-15. Renforts de boss à l'Entraînement** : annoncés au sol 0,9 s, jamais à moins de 5 m du héros.
+- **T-16. L'ultime du tutoriel remonte en 1,6 s** au lieu d'être plein d'un coup : la jauge se voit se remplir et le signal « prêt » veut dire quelque chose. Précise T-03.
+- **T-17. L'Entraînement publie ses moments à la musique** (préparation, boss) mais jamais une fin de partie : rien n'est enregistré. `bs.Menu.Auto` est mis à 0 le temps de lancer cette carte, sinon l'accueil s'ouvre par-dessus.
+- **T-18. L'étape de la Faille se valide à la fermeture de son panneau.** Dans Godot, « Entraînement réussi ! » s'affiche derrière le texte et passe inaperçu.
+- **T-19. À terre, le héros revient dos au boss, à 9 m au moins.**
+- **T-20. Taille et opacité du HUD suivent les options**, mais l'opacité n'efface pas les alertes (coup reçu, reproche de la zone rouge, réussite).
+- **T-21. Quelques textes restent dans le code** (« À terre… », « Terrain vidé », sous-titre du vestiaire, « Mannequin », « Autre héros », « Rester ici ») : `assets/i18n/fr.po` est hors du périmètre de ce fil. À y ajouter quand Unreal chargera une autre langue.
+- **T-22. Ce qui est caché attend.** La réussite d'une carte ou d'une Faille se valide quand son panneau est fermé ; un niveau demandé à terre est donné à la relance ; le HUD s'efface pendant l'entrée du boss, sauf panneau ouvert.
+- **T-23. Le rouge de danger est celui des options de couleurs** partout (zone, cran, bandeau « TOUCHÉ », vie basse, barre du boss).
+- **T-24. Le tutoriel a un écran de fin** (absent de Godot) : portrait, actions apprises, « Retour à l'accueil », « Autre héros », « Rester ici ». Il vient après la bannière et n'écoute pas la première demi-seconde et vise « Rester ici » d'abord.
+- **T-25. Les consignes montrent les lettres du clavier réel** (ZQSD ou WASD, disposition lue sous Windows) ; les deux jeux de touches sont liés par `ABSMatchPlayerController`.
+- **T-26. Les cartes de niveau passent avant le panneau d'Entraînement**, qui se retire. Sans la matière des zones, la zone rouge du tutoriel est montrée par une lumière et le journal le dit.
