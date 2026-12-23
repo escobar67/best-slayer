@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Hub/BSForgeSession.h"
 #include "Items/BSTransformations.h"
 #include "Match/BSMatchLoot.h"
 #include "Match/BSMatchState.h"
@@ -99,8 +100,7 @@ public:
 	virtual void RefreshOffer(int32 Slot, int32 OfferId) override;
 	virtual FBSNetShop ReadShop(int32 Slot) override;
 	virtual FString BuyAtMerchant(int32 Slot, int32 Index) override;
-	/** La forge en partie n'a pas encore d'entrée pour un autre joueur que celui de ce poste : refus en clair. */
-	virtual FString BuyAtForge(int32 Slot, const FString& Action) override { return FString(TEXT("host_only")); }
+	virtual FString BuyAtForge(int32 Slot, const FString& Request) override;
 	virtual void SetScreenOpen(int32 Slot, bool bForge, bool bOpen) override;
 	virtual FString PressInteract(int32 Slot) override;
 	virtual FString SendPvp(int32 Slot, const FString& Kind, const FString& Affix) override { return FString(TEXT("unknown")); }
@@ -137,6 +137,10 @@ private:
 		/** Écrans ouverts chez lui : la pause d'équipe l'attend. */
 		bool bChoosing = false;
 		bool bAtForge = false;
+		/** Sa forge, tenue ici ; ses objets déjà vus, et les stats où elle est posée. */
+		TUniquePtr<FBSForgeSession> Forge;
+		int32 ForgeItems = -1;
+		const FBSHeroStats* ForgeStats = nullptr;
 		/** Ce qu'il a au contact, tel qu'envoyé la dernière fois. */
 		FBSNetShop Shop;
 		/** Ses PV max de départ sont donnés au directeur (plancher des pactes). */
@@ -201,6 +205,9 @@ private:
 	void HandleCue(const FBSEnemyCue& Cue);
 	void NoteHit(int32 Slot, AActor* Struck, int32 Amount, bool bCrit, bool bArea, const FString& DamageType, const FString& Tag, bool bItem);
 	void HandleItem(int32 Slot, const FBSItemDef& Item);
+	/** Forge d'un invité, à jour de ses objets ; nulle sans partie. */
+	FBSForgeSession* ForgeOf(FSeat& Seat);
+	FBSForgeAccess ForgeAccessOf(const FSeat& Seat) const;
 	/** Un joueur s'est transformé : les autres voient son aura. */
 	void ShowForm(FSeat& Seat, const FBSTransformationDef& Form);
 	/** Ce qui dure et doit figurer dans l'image d'un joueur qui revient : zones, ondes, transformations. */

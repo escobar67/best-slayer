@@ -1,0 +1,117 @@
+#pragma once
+
+// Partie de test pour la forge : vraies données, un héros, une bourse. Sert aux tests et aux aperçus.
+
+#include "Hub/BSForgeSession.h"
+#include "../../Items/Tests/BSItemsTestData.h"
+
+#ifndef BS_CLOUD_TESTS
+#include "Data/BSGameDataSubsystem.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#else
+#include "BSForgeFixture.h"
+#include "BSMenuFixture.h"
+#include <string>
+#endif
+
+namespace BSForgeTestUtil
+{
+	inline const FBSForgeData& ForgeData()
+	{
+		static FBSForgeData D;
+		static bool bDone = false;
+		if (!bDone)
+		{
+			bDone = true;
+			const BSItemsTestData::FShipped Shipped;
+			D.Items = Shipped.Data;
+			D.Wallet = Shipped.WalletConfig;
+#ifdef BS_CLOUD_TESTS
+			D.Texts.ParsePo(FString(BSMenuFixture::Po()));
+			for (const BSForgeFixture::FEntry& E : BSForgeFixture::CardArt)
+			{
+				if (E.Text != nullptr) { D.CardArt.AddText(FString(E.Key), FString(E.Text)); }
+				else { D.CardArt.AddNumber(FString(E.Key), E.Number); }
+			}
+#else
+			const FString Assets = FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."));
+			FString Po;
+			TArray<FString> Errors;
+			const bool bPo = FFileHelper::LoadFileToString(Po, *FPaths::Combine(Assets, TEXT("i18n"), TEXT("fr.po")));
+			D.Texts.ParsePo(Po);
+			const bool bArt = BSFlatJsonLoader::LoadFile(FPaths::Combine(Assets, TEXT("ui"), TEXT("cards"), TEXT("card_art.json")), D.CardArt, Errors);
+			ensure(bPo && bArt);
+#endif
+		}
+		return D;
+	}
+
+	inline FBSFlatJson HeroJson(const TCHAR* HeroId)
+	{
+		FBSFlatJson J;
+#ifdef BS_CLOUD_TESTS
+		const auto It = BSMenuFixture::Files().find(std::string("heroes/") + HeroId + ".json");
+		if (It != BSMenuFixture::Files().end())
+		{
+			for (const BSMenuFixture::FEntry& E : It->second)
+			{
+				if (E.Text != nullptr) { J.AddText(FString(E.Key), FString(E.Text)); }
+				else { J.AddNumber(FString(E.Key), E.Number); }
+			}
+		}
+#else
+		TArray<FString> Errors;
+		BSFlatJsonLoader::LoadDataFile(FString::Printf(TEXT("heroes/%s.json"), HeroId), J, Errors);
+#endif
+		return J;
+	}
+
+	/** Un joueur entre deux vagues. */
+	struct FForgeRun
+	{
+		BSItemsTestData::FShipped Shipped;
+		FBSHeroStats Stats;
+		FBSWallet Purse;
+		FBSGameRng Craft;
+		FBSForgeAccess Access;
+		FBSForgeSession Session;
+
+		explicit FForgeRun(const TCHAR* HeroId)
+			: Stats(Shipped.FreshStats()), Purse(ForgeData().Wallet), Craft(4242), Session(ForgeData(), HeroId, HeroJson(HeroId), 2.5f)
+		{
+			Match.Configure(ForgeData().Items.StatMap, ForgeData().Items.Transformations, HeroId);
+		}
+		void Give(int32 Gold, int32 Ferrite, int32 Bones, int32 Sap)
+		{
+			Purse.SetAmount(TEXT("gold"), Gold);
+			Purse.SetAmount(TEXT("ferrite"), Ferrite);
+			Purse.SetAmount(TEXT("bones"), Bones);
+			Purse.SetAmount(TEXT("sap"), Sap);
+		}
+		/** Inventaire de la partie (FBSMatchLoot) : lui seul pose les transformations. */
+		FBSHeroInventory Match;
+		/** Comme la partie : la progression pose les stats de l'objet, son inventaire les transformations ; la forge note l'objet. */
+		int32 Take(const TCHAR* Id)
+		{
+			const FBSItemDef Item = Shipped.Item(Id);
+			ForgeData().Items.StatMap.Apply(Stats, Item.Stats, FString(TEXT("item:")) + Id);
+			const int32 Gained = Match.Add(Item, Stats, true).Gained.Num();
+			Session.NoteItem(Item);
+			return Gained;
+		}
+		FBSForgeSheet Build() { return Session.Build(Access, Stats, Purse, &Craft); }
+		FBSForgeAnswer Buy(const TCHAR* Action)
+		{
+			const FBSForgeAnswer A = Session.Buy(Action, Access, Stats, Purse);
+			if (A.bOk) { Purse.Spend(A.Paid); }
+			return A;
+		}
+		FBSForgeAnswer Enchant(const FString& Item, const FString& Id)
+		{
+			const FBSForgeAnswer A = Session.Enchant(Item, Id, Access, Stats, Purse);
+			if (A.bOk) { Purse.Spend(A.Paid); }
+			return A;
+		}
+	};
+}

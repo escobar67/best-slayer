@@ -478,6 +478,80 @@ bool FBSNetGo::Read(FBSNetReader& R)
 	return R.Done();
 }
 
+// --- Forge d'un joueur -------------------------------------------------------------------------------------------------
+
+namespace BSNetMessagesImpl
+{
+	constexpr int32 ForgeListMax = 128;
+	constexpr int32 ForgeChoicesMax = 8;
+	constexpr int32 ForgeRankMax = 99;
+
+	void WriteForge(FBSNetWriter& W, const FBSForgeSnapshot& F)
+	{
+		W.U16(F.Tracks.Num());
+		for (const FBSForgeSnapshot::FTrack& T : F.Tracks)
+		{
+			W.Text(T.Id);
+			W.U8(T.Rank);
+		}
+		W.U16(F.Mutations.Num());
+		for (const FString& M : F.Mutations) { W.Text(M); }
+		W.U16(F.Enchants.Num());
+		for (const FBSForgeSnapshot::FEnchant& E : F.Enchants)
+		{
+			W.Text(E.ItemId);
+			W.Text(E.EnchantId);
+			W.Text(E.Rarity);
+		}
+		W.U16(F.Offers.Num());
+		for (const FBSForgeSnapshot::FOffer& O : F.Offers)
+		{
+			W.Text(O.ItemId);
+			W.U16(O.Choices.Num());
+			for (const FString& C : O.Choices) { W.Text(C); }
+		}
+	}
+
+	void ReadForge(FBSNetReader& R, FBSForgeSnapshot& Out)
+	{
+		Out = FBSForgeSnapshot();
+		for (int32 I = Count(R, ForgeListMax); I > 0 && R.Ok(); --I)
+		{
+			FBSForgeSnapshot::FTrack T;
+			T.Id = R.Text(NameMax);
+			T.Rank = FMath::Min(R.U8(), ForgeRankMax);
+			Out.Tracks.Add(T);
+		}
+		for (int32 I = Count(R, ForgeListMax); I > 0 && R.Ok(); --I) { Out.Mutations.Add(R.Text(NameMax)); }
+		for (int32 I = Count(R, ForgeListMax); I > 0 && R.Ok(); --I)
+		{
+			FBSForgeSnapshot::FEnchant E;
+			E.ItemId = R.Text(NameMax);
+			E.EnchantId = R.Text(NameMax);
+			E.Rarity = R.Text(NameMax);
+			Out.Enchants.Add(E);
+		}
+		for (int32 I = Count(R, ForgeListMax); I > 0 && R.Ok(); --I)
+		{
+			FBSForgeSnapshot::FOffer O;
+			O.ItemId = R.Text(NameMax);
+			for (int32 K = Count(R, ForgeChoicesMax); K > 0 && R.Ok(); --K) { O.Choices.Add(R.Text(NameMax)); }
+			Out.Offers.Add(O);
+		}
+	}
+
+	bool SameForge(const FBSForgeSnapshot& A, const FBSForgeSnapshot& B)
+	{
+		FBSNetWriter Left;
+		FBSNetWriter Right;
+		WriteForge(Left, A);
+		WriteForge(Right, B);
+		bool bSame = Left.Bytes.Num() == Right.Bytes.Num();
+		for (int32 I = 0; bSame && I < Left.Bytes.Num(); ++I) { bSame = Left.Bytes[I] == Right.Bytes[I]; }
+		return bSame;
+	}
+}
+
 // --- État d'un joueur ------------------------------------------------------------------------------------------------
 
 int32 FBSNetSlotState::Changed(const FBSNetSlotState& B) const
@@ -491,7 +565,7 @@ int32 FBSNetSlotState::Changed(const FBSNetSlotState& B) const
 	Out |= Xp != B.Xp || XpNeeded != B.XpNeeded || HeroLevel != B.HeroLevel ? static_cast<int32>(Level) : 0;
 	Out |= bEconomy != B.bEconomy || !BSNetMessagesImpl::SameList(Purse, B.Purse) ? static_cast<int32>(Wallet) : 0;
 	Out |= RerollsLeft != B.RerollsLeft ? static_cast<int32>(Rerolls) : 0;
-	Out |= bForgeOpen != B.bForgeOpen || !BSNetMessagesImpl::SameList(ForgeLines, B.ForgeLines) ? static_cast<int32>(Forge) : 0;
+	Out |= bForgeOpen != B.bForgeOpen || !BSNetMessagesImpl::SameForge(Forged, B.Forged) ? static_cast<int32>(Forge) : 0;
 	Out |= PactCount != B.PactCount ? static_cast<int32>(Pacts) : 0;
 	Out |= bMotion ? static_cast<int32>(Motion) : 0;
 	Out |= LeadTicks != B.LeadTicks ? static_cast<int32>(Lead) : 0;
@@ -525,15 +599,7 @@ void FBSNetSlotState::Write(FBSNetWriter& W, int32 Groups) const
 	if ((Groups & Forge) != 0)
 	{
 		W.Bool(bForgeOpen);
-		W.U16(ForgeLines.Num());
-		for (const FBSNetForgeLine& L : ForgeLines)
-		{
-			W.Text(L.Action);
-			W.I32(L.Level);
-			W.I32(L.Gold);
-			W.I32(L.Bones);
-			W.Text(L.Refusal);
-		}
+		BSNetMessagesImpl::WriteForge(W, Forged);
 	}
 	if ((Groups & Pacts) != 0)
 	{
@@ -586,18 +652,7 @@ void FBSNetSlotState::Read(FBSNetReader& R, int32& OutGroups)
 	if ((OutGroups & Forge) != 0)
 	{
 		Next.bForgeOpen = R.Bool();
-		Next.ForgeLines.Reset();
-		const int32 Num = BSNetMessagesImpl::Count(R, 64);
-		for (int32 I = 0; I < Num && R.Ok(); ++I)
-		{
-			FBSNetForgeLine L;
-			L.Action = R.Text(BSNetMessagesImpl::NameMax);
-			L.Level = FMath::Max(R.I32(), 0);
-			L.Gold = FMath::Max(R.I32(), 0);
-			L.Bones = FMath::Max(R.I32(), 0);
-			L.Refusal = R.Text(BSNetMessagesImpl::NameMax);
-			Next.ForgeLines.Add(L);
-		}
+		BSNetMessagesImpl::ReadForge(R, Next.Forged);
 	}
 	if ((OutGroups & Pacts) != 0)
 	{
@@ -663,6 +718,7 @@ void FBSNetShop::Write(FBSNetWriter& W) const
 {
 	W.Text(Prompt);
 	W.Bool(bPromptActs);
+	W.Bool(bPromptTaken);
 	W.Bool(bOpen);
 	const int32 Num = FMath::Min(Stock.Num(), StockMax);
 	W.U8(Num);
@@ -678,7 +734,7 @@ void FBSNetShop::Write(FBSNetWriter& W) const
 
 bool FBSNetShop::operator==(const FBSNetShop& O) const
 {
-	if (bOpen != O.bOpen || Prompt != O.Prompt || bPromptActs != O.bPromptActs || Stock.Num() != O.Stock.Num())
+	if (bOpen != O.bOpen || Prompt != O.Prompt || bPromptActs != O.bPromptActs || bPromptTaken != O.bPromptTaken || Stock.Num() != O.Stock.Num())
 	{
 		return false;
 	}
@@ -699,6 +755,7 @@ bool FBSNetShop::Read(FBSNetReader& R)
 	*this = FBSNetShop();
 	Prompt = R.Text(255);
 	bPromptActs = R.Bool();
+	bPromptTaken = R.Bool();
 	bOpen = R.Bool();
 	const int32 Num = R.U8();
 	if (Num > StockMax)

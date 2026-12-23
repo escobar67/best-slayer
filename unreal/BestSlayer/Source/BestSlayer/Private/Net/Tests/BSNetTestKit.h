@@ -303,6 +303,8 @@ namespace BSNetTestKit
 			A.Count = H != nullptr ? H->Gold : 0;
 			S.Purse.Add(A);
 			S.RunStats.Wave = 4;
+			S.bForgeOpen = true;
+			S.Forged = Forged;
 			return S;
 		}
 		virtual TArray<FBSNetMark> ReadMarks(int32 Slot) override { return TArray<FBSNetMark>(); }
@@ -359,9 +361,11 @@ namespace BSNetTestKit
 		/** Objets de chaque invité, et ce qu'ils ont à portée. */
 		TArray<FString> Taken;
 		FBSNetShop Shop;
+		FString LastForge;
+		FBSForgeSnapshot Forged;
 		virtual FBSNetShop ReadShop(int32 Slot) override { return Shop; }
 		virtual FString BuyAtMerchant(int32 Slot, int32 Index) override { return FString(); }
-		virtual FString BuyAtForge(int32 Slot, const FString& Action) override { Hero(Slot)->Gold -= 10; return FString(); }
+		virtual FString BuyAtForge(int32 Slot, const FString& Request) override { Hero(Slot)->Gold -= 10; LastForge = Request; return FString(); }
 		virtual void SetScreenOpen(int32 Slot, bool bForge, bool bOpen) override { if (FHeroNow* H = Hero(Slot)) { H->bScreen = bOpen; } }
 		virtual FString PressInteract(int32 Slot) override { ++Hero(Slot)->Interacts; return FString(); }
 		virtual FString SendPvp(int32 Slot, const FString& Kind, const FString& Affix) override { LastSend = Kind; return FString(); }

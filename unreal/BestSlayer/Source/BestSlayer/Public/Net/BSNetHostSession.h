@@ -77,7 +77,8 @@ public:
 	virtual void RefreshOffer(int32 Slot, int32 OfferId) = 0;
 	virtual FBSNetShop ReadShop(int32 Slot) = 0;
 	virtual FString BuyAtMerchant(int32 Slot, int32 Index) = 0;
-	virtual FString BuyAtForge(int32 Slot, const FString& Action) = 0;
+	/** Request : voir FBSForgeSession::Ask. Vide si payé et posé, sinon le numéro du refus (EBSForgeRefusal). */
+	virtual FString BuyAtForge(int32 Slot, const FString& Request) = 0;
 	/** L'écran d'offre ou de forge d'un invité est ouvert : la pause entre deux vagues l'attend. */
 	virtual void SetScreenOpen(int32 Slot, bool bForge, bool bOpen) = 0;
 	virtual FString PressInteract(int32 Slot) = 0;

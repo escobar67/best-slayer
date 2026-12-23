@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Items/BSWeaponForge.h"
 #include "Net/BSNetHandshake.h"
 
 class FBSFlatJson;
@@ -188,20 +189,6 @@ struct BESTSLAYER_API FBSNetAmount
 	bool operator==(const FBSNetAmount& O) const { return Id == O.Id && Count == O.Count; }
 };
 
-/** Un achat possible à la forge ; Refusal vide : possible. */
-struct BESTSLAYER_API FBSNetForgeLine
-{
-	FString Action;
-	int32 Level = 0;
-	int32 Gold = 0;
-	int32 Bones = 0;
-	FString Refusal;
-	bool operator==(const FBSNetForgeLine& O) const
-	{
-		return Action == O.Action && Level == O.Level && Gold == O.Gold && Bones == O.Bones && Refusal == O.Refusal;
-	}
-};
-
 /**
  * État privé d'un joueur, envoyé à lui seul et par groupes changés (portage de slot_delta.gd). L'XP, le palier et le
  * niveau partent toujours ensemble : une barre à moitié à jour montrerait un faux niveau.
@@ -219,8 +206,9 @@ struct BESTSLAYER_API FBSNetSlotState
 	bool bEconomy = false;
 	TArray<FBSNetAmount> Purse;
 	int32 RerollsLeft = 0;
+	/** La forge est ouverte pour lui, et ce qu'il y a déjà fait : rangs, mutations, renforts, propositions tirées. */
 	bool bForgeOpen = false;
-	TArray<FBSNetForgeLine> ForgeLines;
+	FBSForgeSnapshot Forged;
 	int32 PactCount = 0;
 	float MotionValues[MotionStats] = { 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f };
 	/** Débordement : avance des ticks de l'invité sur l'hôte. */
@@ -265,6 +253,8 @@ struct BESTSLAYER_API FBSNetShop
 	FString Prompt;
 	/** La touche d'interaction agit (sinon l'invite n'est qu'une information). */
 	bool bPromptActs = false;
+	/** Elle sert ici même ; sinon elle appelle le Forgeron. */
+	bool bPromptTaken = false;
 	bool operator==(const FBSNetShop& O) const;
 	void Write(FBSNetWriter& W) const;
 	bool Read(FBSNetReader& R);
@@ -297,7 +287,7 @@ struct BESTSLAYER_API FBSNetRequest
 	int32 Id = 0;
 	int32 Index = 0;
 	bool bOn = false;
-	/** Objet vu par l'invité, achat de forge, ou envoi du Débordement et son affixe. */
+	/** Objet vu par l'invité, achat de forge (et son bonus), ou envoi du Débordement et son affixe. */
 	FString Text;
 	FString Extra;
 	FBSNetSignal Sig;

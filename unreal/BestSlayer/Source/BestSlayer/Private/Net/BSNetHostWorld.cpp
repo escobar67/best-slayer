@@ -21,6 +21,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Match/BSMatchAura.h"
+#include "Hub/BSForgeSubsystem.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchHeroes.h"
 #include "Match/BSMatchHeroRig.h"
@@ -1068,7 +1069,8 @@ void FBSNetHostWorld::ListGuests(FBSMatchWorldInput& Out) const
 	const APlayerController* Mine = World.IsValid() ? World->GetFirstPlayerController() : nullptr;
 	const ABSCombatHud* Screen = Mine ? Mine->GetHUD<ABSCombatHud>() : nullptr;
 	const UBSOfferScreenWidget* Cards = Screen ? Screen->GetOfferScreen() : nullptr;
-	if (Cards && Cards->IsOfferOpen()) { Out.bPlayersBusy = true; }
+	const UBSForgeSubsystem* Forge = World.IsValid() ? World->GetSubsystem<UBSForgeSubsystem>() : nullptr;
+	if ((Cards && Cards->IsOfferOpen()) || (Forge && Forge->IsForgeOpen())) { Out.bPlayersBusy = true; }
 }
 
 void FBSNetHostWorld::HandleAlly(const FBSMatchEvent& Event)
@@ -1221,6 +1223,7 @@ FBSNetShop FBSNetHostWorld::ReadShop(int32 Slot)
 	if (!bAttached || !D) { return Out; }
 	Out.Prompt = D->PromptOf(Slot, Out.bPromptActs);
 	const FBSMerchantStall* Stall = D->StallOf(Slot);
+	Out.bPromptTaken = D->IsRunning() && D->GetRun().IsInteractTaken(Slot);
 	if (!Stall) { return Out; }
 	Out.bOpen = true;
 	for (const FBSMerchantEntry& Entry : Stall->Entries)
@@ -1247,6 +1250,66 @@ FString FBSNetHostWorld::PressInteract(int32 Slot)
 {
 	ABSMatchDirector* D = Director.Get();
 	return bAttached && D ? D->InteractAs(Slot).Left(BSNetEvents::TextMax) : FString(TEXT("match_over"));
+}
+
+FBSForgeAccess FBSNetHostWorld::ForgeAccessOf(const FSeat& Seat) const
+{
+	const ABSMatchDirector* D = Director.Get();
+	FBSForgeAccess A;
+	A.bSolo = false;
+	A.bForgeInMatch = bAttached && D && D->IsRunning();
+	if (!A.bForgeInMatch) { return A; }
+	const EBSMatchStage Stage = D->GetRun().GetState().GetStage();
+	A.bMatchOver = D->IsOver();
+	A.bBetweenWaves = Stage == EBSMatchStage::Prep || Stage == EBSMatchStage::Break;
+	A.bHeroAlive = !Seat.bAbsent && !Seat.Driver.IsDead();
+	return A;
+}
+
+FBSForgeSession* FBSNetHostWorld::ForgeOf(FSeat& Seat)
+{
+	const UBSProgressionSubsystem* P = Progress();
+	FBSRunProgression* Run = P ? P->GetRun() : nullptr;
+	const FBSPlayerProgress* Player = Run ? Run->Player(Seat.Slot) : nullptr;
+	UBSForgeSubsystem* Smith = World.IsValid() ? World->GetSubsystem<UBSForgeSubsystem>() : nullptr;
+	if (!Player || !Player->Stats || !Smith) { return nullptr; }
+	if (!Seat.Forge.IsValid())
+	{
+		if (Seat.ForgeItems == -2) { return nullptr; } // données illisibles : déjà dit
+		Seat.Forge = Smith->MakeSession(Seat.HeroId);
+		Seat.ForgeItems = Seat.Forge.IsValid() ? -1 : -2;
+		Seat.ForgeStats = Player->Stats;
+		if (!Seat.Forge.IsValid()) { return nullptr; }
+	}
+	Seat.Forge->NoteAll(Player->Picked);
+	if (Seat.ForgeStats != Player->Stats)
+	{
+		Seat.ForgeStats = Player->Stats;
+		Seat.Forge->Reattach(*Player->Stats);
+		if (UBSMatchHeroRig* Rig = Seat.Driver.GetRig()) { Rig->SyncStats(*Player->Stats); }
+	}
+	const FBSForgeAccess Now = ForgeAccessOf(Seat);
+	if (Now.IsOpen() && Seat.ForgeItems != Player->Picked.Num())
+	{
+		// Propositions tirées à l'avance, une fois par objet : son écran s'ouvre complet
+		Seat.ForgeItems = Player->Picked.Num();
+		Seat.Forge->Build(Now, *Player->Stats, Player->Wallet, Run->Rng.Stream(TEXT("craft"), Seat.Slot));
+	}
+	return Seat.Forge.Get();
+}
+
+FString FBSNetHostWorld::BuyAtForge(int32 Slot, const FString& Request)
+{
+	FSeat* Seat = Slot != LocalSlot ? FindSeat(Slot) : nullptr;
+	FBSForgeSession* Forge = Seat && bAttached ? ForgeOf(*Seat) : nullptr;
+	if (!Forge) { return FString::FromInt(static_cast<int32>(EBSForgeRefusal::Unavailable)); }
+	FBSRunProgression* Run = Progress()->GetRun();
+	const FBSPlayerProgress* Player = Run->Player(Slot);
+	const FBSForgeAnswer Answer = Forge->Ask(Request, ForgeAccessOf(*Seat), *Player->Stats, Player->Wallet);
+	if (!Answer.bOk) { return FString::FromInt(static_cast<int32>(Answer.Reason)); }
+	if (!Run->Spend(Slot, Answer.Paid)) { UE_LOG(LogBestSlayer, Error, TEXT("Réseau : achat de forge du joueur %d accordé mais non payé"), Slot); }
+	if (UBSMatchHeroRig* Rig = Seat->Driver.GetRig()) { Rig->SyncStats(*Player->Stats); }
+	return FString();
 }
 
 void FBSNetHostWorld::SetScreenOpen(int32 Slot, bool bForge, bool bOpen)
@@ -1552,6 +1615,14 @@ FBSNetSlotState FBSNetHostWorld::ReadSlot(int32 Slot)
 			{
 				Out.MotionValues[I] = BSNetMotion::Share(*Stats, FString(FBSNetHeroDriver::MotionStat(I)), bKitReadsItems);
 			}
+		}
+	}
+	if (FSeat* Smithing = Slot != LocalSlot ? FindSeat(Slot) : nullptr)
+	{
+		if (const FBSForgeSession* Forge = ForgeOf(*Smithing))
+		{
+			Out.bForgeOpen = ForgeAccessOf(*Smithing).IsOpen();
+			Out.Forged = Forge->GetForge().Snapshot();
 		}
 	}
 	Out.RunStats = ReadRun(Slot);

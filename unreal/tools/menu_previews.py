@@ -16,7 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 UI = ROOT / "assets/ui"
 FONTS = ["Cormorant-SemiBold", "SourceSans3-Body", "SourceSans3-SemiBold", "SourceSans3-Bold"]
 SS = 2  # suréchantillonnage : bords et filets fins
-OVER_GAME = ("pause", "victoire", "defaite", "hub", "options", "reconnexion", "hud_signaux")
+OVER_GAME = ("pause", "victoire", "defaite", "hub", "options", "forge", "reconnexion", "hud_signaux")
 
 
 def font_path(name):

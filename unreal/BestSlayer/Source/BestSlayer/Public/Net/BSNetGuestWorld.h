@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Hub/BSForgeRemote.h"
 #include "Hero/Common/BSHeroStats.h"
 #include "Items/BSTransformations.h"
 #include "Net/BSNetBossFx.h"
@@ -110,7 +111,7 @@ struct BESTSLAYER_API FBSNetGuestBoard
  *
  * Portage de `guest_world.gd`, `replica_world.gd` et `net_puppet.gd` (ADR-0016).
  */
-class BESTSLAYER_API FBSNetGuestWorld : public IBSNetGuestGame, public IBSNetReplicaView
+class BESTSLAYER_API FBSNetGuestWorld : public IBSNetGuestGame, public IBSNetReplicaView, public IBSForgeRemote
 {
 public:
 	FBSNetGuestWorld(IBSNetGuestHooks& InHooks, const FBSNetConfig& InConfig);
@@ -188,6 +189,17 @@ public:
 	virtual void OnEnded(const FBSNetEnded& Ended) override;
 	virtual void StoreTicket(const FBSNetTicket* Ticket) override;
 	virtual void SettleLost(const FBSNetRun& Run) override;
+
+	// --- IBSForgeRemote ---
+	virtual const FBSPlayerProgress* ForgePlayer() const override { return bAttached && Board.bRunning ? &Mine : nullptr; }
+	virtual FBSForgeAccess ForgeAccess() const override;
+	virtual const FBSForgeSnapshot& ForgeState() const override;
+	virtual int32 ForgeStamp() const override { return ForgeSerial; }
+	virtual bool IsAtStall() const override { return Board.Shop.bOpen; }
+	virtual bool IsInteractTaken() const override { return Board.Shop.bPromptTaken; }
+	virtual void TellForgeShown(bool bShown) override;
+	virtual bool AskForge(const FString& Request) override;
+	virtual void SayForge(const FString& Text) override;
 
 	// --- IBSNetReplicaView ---
 	virtual void ImageStarts() override { Zones.Reset(); }
@@ -281,6 +293,9 @@ private:
 	/** Offre dont le choix est parti, en attente de la réponse de l'hôte. */
 	int32 AskedOffer = 0;
 	FBSNetCard AskedCard;
+	/** Achat de forge parti, en attente de la réponse ; vide sinon. */
+	FString AskedForge;
+	int32 ForgeSerial = 0;
 	bool bProgressionTried = false;
 	bool bProgressionOk = false;
 	FBSProgressionData Progression;

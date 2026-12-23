@@ -225,6 +225,39 @@ BS_TEST(FBSNetCardsTest, "BestSlayer.Net.CardsAndShop")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetForgeStateTest, "BestSlayer.Net.ForgeState")
+{
+	FBSNetSlotState State;
+	State.bForgeOpen = true;
+	State.Forged.Tracks.Add({ FString(TEXT("portee")), 2 });
+	State.Forged.Mutations.Add(FString(TEXT("tranchant")));
+	State.Forged.Enchants.Add({ FString(TEXT("lame")), FString(TEXT("foudre")), FString(TEXT("rare")) });
+	FBSForgeSnapshot::FOffer Offer;
+	Offer.ItemId = FString(TEXT("coeur"));
+	Offer.Choices = { FString(TEXT("echo")), FString(TEXT("braise")) };
+	State.Forged.Offers.Add(Offer);
+	BS_EQ("seule la forge a changé", State.Changed(FBSNetSlotState()), static_cast<int32>(FBSNetSlotState::Forge));
+	FBSNetWriter W;
+	State.Write(W, FBSNetSlotState::Forge);
+	FBSNetReader Reader(W.Bytes);
+	FBSNetSlotState Back;
+	int32 Groups = 0;
+	Back.Read(Reader, Groups);
+	BS_TRUE("forge relue", Groups == FBSNetSlotState::Forge && Back.bForgeOpen && Back.Changed(State) == 0);
+	BS_TRUE("propositions gardées dans l'ordre", Back.Forged.Offers[0].Choices.Num() == 2 && Back.Forged.Offers[0].Choices[1] == FString(TEXT("braise")));
+	Back.Forged.Tracks[0].Rank = 3;
+	BS_EQ("un rang de plus repart", Back.Changed(State), static_cast<int32>(FBSNetSlotState::Forge));
+
+	// Un message coupé ne laisse jamais une forge à moitié lue
+	TArray<uint8> Cut = W.Bytes;
+	Cut.RemoveAt(Cut.Num() - 1);
+	FBSNetReader Short(Cut);
+	FBSNetSlotState Kept;
+	Kept.Read(Short, Groups);
+	BS_TRUE("message coupé : rien ne change", Groups == 0 && !Kept.bForgeOpen && Kept.Forged.Tracks.Num() == 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSNetResumeWhisperTest, "BestSlayer.Net.Resume.Whisper")
 {
 	const FBSNetWhisper All = FBSNetWhisper::From(FBSNetWhisper().ToText());

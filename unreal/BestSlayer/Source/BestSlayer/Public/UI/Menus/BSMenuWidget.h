@@ -18,6 +18,8 @@ class BESTSLAYER_API UBSMenuTextures : public UObject
 public:
 	/** Pinceau d'une image (chemin relatif à assets/ui) ; nullptr si elle manque (signalé une fois au journal). */
 	const FSlateBrush* Find(const FString& Path);
+	/** Lit et décode l'image hors du fil de jeu, pour un écran qui va s'ouvrir. Sans effet si elle est connue ou en route. */
+	void LoadAhead(const FString& Path);
 	/** Même image réduite à SmallPx : un emblème de 384 px dessiné à 44 px grésillerait, faute de mipmaps. */
 	const FSlateBrush* FindSmall(const FString& Path);
 	static constexpr int32 SmallPx = 112;
@@ -25,6 +27,7 @@ public:
 private:
 	UPROPERTY(Transient) TMap<FString, TObjectPtr<UTexture2D>> Loaded;
 	TMap<FString, TSharedPtr<FSlateBrush>> Brushes;
+	TArray<FString> OnTheWay;
 	const FSlateBrush* Keep(const FString& Name, UTexture2D* Texture, const FString& File);
 };
 
@@ -49,6 +52,10 @@ class BESTSLAYER_API UBSMenuWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	/** Flèches, Entrée, Échap et leurs pareils à la manette : sans eux un écran ne se pilote plus. */
+	static bool IsCoreKey(const FKey& Key);
+	/** Dernière touche enfoncée dans un écran et pas encore relâchée. */
+	const FKey& GetHeldKey() const { return HeldKey; }
 	void Setup(UBSMenuTextures* InTextures) { Textures = InTextures; }
 	void SetScreen(const TSharedPtr<FBSMenuScreen>& InScreen);
 	/** « Reconnecté », par-dessus la partie qui reprend ; ne prend ni touche ni souris. */
@@ -81,6 +88,7 @@ private:
 	FBSMenuStickRepeat Stick;
 	/** Dernière touche choisie dans la page des commandes, peut-être encore tenue. */
 	FKey Taken;
+	FKey HeldKey;
 	/** La dernière touche enfoncée a servi de commande : son caractère n'est pas à écrire. */
 	bool bCharTaken = false;
 	/** Stick poussé pendant la capture : choisi seulement s'il le reste un instant, sans bouton (L3 l'incline souvent). */

@@ -19,6 +19,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hub/BSForgeSubsystem.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Match/BSMatchAura.h"
@@ -28,6 +29,7 @@
 #include "Match/BSMatchMarker.h"
 #include "Net/BSNetBossDangers.h"
 #include "Net/BSNetBossStrikes.h"
+#include "Net/BSNetGuestHud.h"
 #include "Net/BSNetReplicaActors.h"
 #include "Net/BSNetSpace.h"
 #include "Net/BSNetTomb.h"
@@ -37,6 +39,7 @@
 #include "Progression/BSStatTools.h"
 #include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSVfxTypes.h"
+#include "UI/BSOfferScreenWidget.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Waves/BSMatchFeed.h"
@@ -202,6 +205,8 @@ bool FBSNetGuestWorld::Attach(UWorld& InWorld, ACharacter& Body, const FBSNetSet
 	// Le critique est tiré par l'hôte : un coup deviné n'en montre jamais un faux
 	Local.GetRig()->AddModifier(TEXT("crit_chance"), EBSStatLayer::Mult, 0.f, TEXT("net_guess"));
 	AskedOffer = 0;
+	AskedForge.Reset();
+	if (UBSForgeSubsystem* Smith = InWorld.GetSubsystem<UBSForgeSubsystem>()) { Smith->SetRemote(this); }
 	Local.Input = FBSNetInputFrame();
 	Local.Input.Yaw = BSNetSpace::YawToRad(Body.GetActorRotation().Yaw);
 	Predictor = MakeUnique<FBSNetHeroPredictor>(Local, Config);
@@ -261,6 +266,7 @@ void FBSNetGuestWorld::DropMate(FPuppet& Mate)
 void FBSNetGuestWorld::Detach()
 {
 	UWorld* Old = World.Get();
+	if (UBSForgeSubsystem* Smith = Old ? Old->GetSubsystem<UBSForgeSubsystem>() : nullptr) { Smith->SetRemote(nullptr); }
 	if (bAttached && Old && !Old->bIsTearingDown)
 	{
 		for (const TUniquePtr<FPuppet>& Mate : Puppets) { DropMate(*Mate); }
@@ -581,6 +587,7 @@ void FBSNetGuestWorld::OnSlotState(const FBSNetSlotState& State, int32 Groups)
 {
 	if ((Groups & FBSNetSlotState::Motion) != 0) { Local.SetMotion(State.MotionValues); }
 	SyncMine();
+	if ((Groups & (FBSNetSlotState::Forge | FBSNetSlotState::Wallet)) != 0) { ++ForgeSerial; }
 }
 
 void FBSNetGuestWorld::ResetMine()
@@ -598,6 +605,7 @@ void FBSNetGuestWorld::ResetMine()
 		ShownStats.LoadCatalog(Data->Stats);
 	}
 	Mine.Stats = &ShownStats;
+	++ForgeSerial;
 	SyncMine();
 }
 
@@ -618,6 +626,7 @@ TArray<FBSTransformationDef> FBSNetGuestWorld::NoteItem(const FBSItemDef& Item)
 {
 	TArray<FBSTransformationDef> Reached;
 	Mine.Picked.Add(Item);
+	++ForgeSerial;
 	Mine.Inventory.Add(Item.Id);
 	if (!Item.Special.IsEmpty()) { Mine.Specials.Add(Item.Special); }
 	const FBSProgressionData* Data = GetProgression();
@@ -752,6 +761,59 @@ bool FBSNetGuestWorld::AskInteract()
 	return true;
 }
 
+// --- Forge -------------------------------------------------------------------------------------------------------------
+
+FBSForgeAccess FBSNetGuestWorld::ForgeAccess() const
+{
+	const FBSNetSlotState* State = GetSlotState();
+	FBSForgeAccess A;
+	A.bSolo = false;
+	A.bForgeInMatch = bAttached && Board.bRunning && State && Session->GetState() == EBSNetState::Running;
+	A.bMatchOver = Board.bEnded;
+	A.bBetweenWaves = State && State->bForgeOpen;
+	A.bHeroAlive = Local.GetRig() && !Local.IsDead();
+	const APlayerController* PC = World.IsValid() ? World->GetFirstPlayerController() : nullptr;
+	const ABSNetGuestHud* Screen = PC ? PC->GetHUD<ABSNetGuestHud>() : nullptr;
+	const UBSOfferScreenWidget* Cards = Screen ? Screen->GetOfferScreen() : nullptr;
+	A.bOfferOpen = Cards && Cards->IsOfferOpen();
+	return A;
+}
+
+const FBSForgeSnapshot& FBSNetGuestWorld::ForgeState() const
+{
+	static const FBSForgeSnapshot Empty;
+	const FBSNetSlotState* State = GetSlotState();
+	return State ? State->Forged : Empty;
+}
+
+void FBSNetGuestWorld::TellForgeShown(bool bShown)
+{
+	if (!Session) { return; }
+	FBSNetRequest Tell;
+	Tell.Kind = FBSNetRequest::EKind::ForgeShown;
+	Tell.bOn = bShown;
+	Session->Request(Tell);
+}
+
+bool FBSNetGuestWorld::AskForge(const FString& Request)
+{
+	if (!Session || !AskedForge.IsEmpty()) { return false; }
+	FBSNetRequest Ask;
+	Ask.Kind = FBSNetRequest::EKind::ForgeBuy;
+	if (!Request.Split(TEXT("|"), &Ask.Text, &Ask.Extra)) { Ask.Text = Request; }
+	AskedForge = Request;
+	Session->Request(Ask);
+	return true;
+}
+
+void FBSNetGuestWorld::SayForge(const FString& Text)
+{
+	FBSNetToast Toast;
+	Toast.Title = Text;
+	Toast.bSmall = true;
+	AddToast(Toast);
+}
+
 void FBSNetGuestWorld::OnItems(const TArray<FBSNetCard>& Items, bool bFresh)
 {
 	TArray<FString> Have;
@@ -763,12 +825,23 @@ void FBSNetGuestWorld::OnItems(const TArray<FBSNetCard>& Items, bool bFresh)
 		Board.Offers.Reset();
 		++Board.OffersStamp;
 		AskedOffer = 0;
+		AskedForge.Reset();
 		Board.Refusal.Reset();
 	}
 }
 
 void FBSNetGuestWorld::OnAnswer(const FBSNetAnswer& Answer)
 {
+	if (Answer.Kind == FBSNetRequest::EKind::ForgeBuy)
+	{
+		// L'écran du Forgeron dit lui-même oui ou non
+		const FString Request = AskedForge;
+		AskedForge.Reset();
+		const int32 Code = Answer.IsOk() ? 0 : FMath::Clamp(FCString::Atoi(*Answer.Reason), 1, static_cast<int32>(EBSForgeRefusal::EnchantNotOffered));
+		UBSForgeSubsystem* Smith = World.IsValid() && !Request.IsEmpty() ? World->GetSubsystem<UBSForgeSubsystem>() : nullptr;
+		if (Smith) { Smith->TakeAnswer(Request, static_cast<EBSForgeRefusal>(Code)); }
+		return;
+	}
 	if (!Answer.IsOk())
 	{
 		// « stale » au marchand : c'est l'étal qui a changé, pas ses cartes

@@ -2,21 +2,38 @@
 
 #include "Arena/BSArenaLayout.h"
 #include "Arena/BSArenaMeshBuilder.h"
+#include "Audio/BSAudioRules.h"
+#include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
+#include "Combat/BSEnemyHit.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/World.h"
-#include "Game/BSPlayableHero.h"
-#include "Game/BSPlayerController.h"
+#include "GameFramework/Controller.h"
 #include "GameFramework/HUD.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Hero/Breche/BSBrecheComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Match/BSMatchFx.h"
+#include "Match/BSMatchHeroes.h"
+#include "Match/BSMatchHeroRig.h"
+#include "Match/BSMatchPlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
+#include "Presentation/BSCombatFx.h"
+#include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuHub.h"
+#include "UI/Menus/BSMenuSubsystem.h"
+#include "Vfx/BSVfxWorld.h"
+#include "Hub/BSHubNight.h"
+#include "Hub/BSHubWaveFx.h"
+#include "Vfx/BSAaaWorld.h"
 
 namespace BSMenuHubActorDetail
 {
-	/** Loin de l'arène de la carte courante (cm) : ni ses murs ni ses lumières ne s'y voient. */
+	/** Loin de l'arène de la carte courante (cm) : ses murs ne s'y voient pas ; ABSHubNight éteint son ciel. */
 	const FVector HubOrigin(0.0, 200000.0, 0.0);
 	/** Candelas par unité d'énergie de Godot (ordre de grandeur des lampes de la Fonderie). */
 	constexpr float CdPerEnergy = 14.f;
@@ -34,19 +51,21 @@ namespace BSMenuHubActorDetail
 	const FLook& Look(EBSMenuHubMat Mat)
 	{
 		static const FLook Looks[] = {
-			{TEXT("MI_Fonderie_Sol"), FColor(70, 76, 86), 0.f},          // Floor
-			{TEXT("MI_Fonderie_Pierre"), FColor(150, 152, 156), 0.f},    // Pale
-			{TEXT("MI_Fonderie_Pierre"), FColor(104, 108, 116), 0.f},    // Mid
-			{TEXT("MI_Fonderie_PierreSombre"), FColor(58, 62, 70), 0.f}, // Dark
-			{nullptr, FColor(92, 26, 30), 0.f},                          // Cloth
-			{TEXT("MI_Fonderie_Acier"), FColor(48, 50, 54), 0.f},        // Iron
-			{nullptr, FColor(128, 98, 62), 0.f},                         // Bronze
-			{nullptr, FColor(74, 54, 40), 0.f},                          // Wood
-			{nullptr, FColor(168, 140, 92), 0.f},                        // Straw
-			{nullptr, FColor(38, 46, 60), 0.f},                          // Slate
-			{nullptr, FColor(255, 170, 84), 2.2f},                       // Flame
-			{nullptr, FColor(126, 206, 220), 1.4f},                      // Cold
-			{nullptr, FColor(44, 54, 70), 0.f}};                         // Far
+			{TEXT("Fonderie/MI_Fonderie_Sol"), FColor(70, 76, 86), 0.f},          // Floor
+			{TEXT("Fonderie/MI_Fonderie_Pierre"), FColor(150, 152, 156), 0.f},    // Pale
+			{TEXT("Fonderie/MI_Fonderie_Pierre"), FColor(104, 108, 116), 0.f},    // Mid
+			{TEXT("Fonderie/MI_Fonderie_PierreSombre"), FColor(58, 62, 70), 0.f}, // Dark
+			{TEXT("Hub/MI_Hub_Drap"), FColor(50, 58, 72), 0.f},                   // Cloth
+			{TEXT("Fonderie/MI_Fonderie_Acier"), FColor(48, 50, 54), 0.f},        // Iron
+			{TEXT("Hub/MI_Hub_Bronze"), FColor(128, 98, 62), 0.f},                // Bronze
+			{TEXT("Hub/MI_Hub_Bois"), FColor(66, 56, 48), 0.f},                   // Wood
+			{TEXT("Hub/MI_Hub_Paille"), FColor(148, 134, 104), 0.f},               // Straw
+			{TEXT("Hub/MI_Hub_Ardoise"), FColor(38, 46, 60), 0.f},                // Slate
+			{nullptr, FColor(255, 118, 18), 0.24f},                                 // Flame
+			{nullptr, FColor(126, 206, 220), 1.4f},                               // Cold
+			{nullptr, FColor(44, 54, 70), 0.f},                                   // Far
+			{nullptr, FColor(255, 188, 70), 0.4f},                                // Core
+			{nullptr, FColor(3, 4, 8), 0.f}};                                     // Void
 		static_assert(UE_ARRAY_COUNT(Looks) == static_cast<int32>(EBSMenuHubMat::Count), "Une apparence par matière du hub");
 		return Looks[static_cast<int32>(Mat)];
 	}
@@ -56,7 +75,7 @@ namespace BSMenuHubActorDetail
 		const FLook& L = Look(Mat);
 		if (L.Asset != nullptr)
 		{
-			const FString Path = FString::Printf(TEXT("/Game/BestSlayer/Arena/Fonderie/%s.%s"), L.Asset, L.Asset);
+			const FString Path = FString(TEXT("/Game/BestSlayer/Arena/")) + L.Asset;
 			if (UMaterialInterface* Found = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
 			{
 				return Found;
@@ -105,12 +124,18 @@ void ABSMenuHubDummy::BeginPlay()
 	BSMenuHubLayout::BuildDummy(Faces, Target);
 	Faces.Append(Target);
 	ABSMenuHubActor::BuildMesh(Body, Faces);
+	if (UMaterialInterface* Glow = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/BestSlayer/Materials/Play/M_Orb.M_Orb"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		FlashGlow = UMaterialInstanceDynamic::Create(Glow, this);
+		FlashGlow->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.91f, 0.62f));
+	}
 }
 
 int32 ABSMenuHubDummy::ReceiveHeroHit(const FBSHitPacket& Packet)
 {
 	const int32 Damage = FMath::RoundToInt(Packet.BaseDamage * Packet.DamageStat * (Packet.bCrit ? Packet.CritDamage : 1.f));
 	SwingAge = 0.f;
+	Lean = 0.f;
 	Swing = FMath::Clamp(4.f + static_cast<float>(Damage) * 0.12f, 4.f, 14.f);
 	// Penche dans la direction du coup : axe de rotation perpendiculaire, à plat
 	const FVector Push = FVector(Packet.Direction.X, Packet.Direction.Y, 0.0).GetSafeNormal();
@@ -118,23 +143,130 @@ int32 ABSMenuHubDummy::ReceiveHeroHit(const FBSHitPacket& Packet)
 	FString Label = Packet.TagName.IsNone() ? FString() : Packet.TagName.ToString();
 	if (Label.IsEmpty())
 	{
-		switch (Packet.Tag)
+		Label = BSHeroTags::Name(Packet.Tag);
+	}
+	// Photosensible : trois éclats par seconde au plus, et bien plus doux
+	bCalmFlash = ABSAaaWorld::IsPhotosensitive(this);
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (!bCalmFlash || Now - FlashedAt > 0.4f)
+	{
+		FlashAge = 0.f;
+		FlashedAt = Now;
+	}
+	if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>())
+	{
+		// Paille et bois : la claque d'un petit ennemi, avec la masse que donnent les dégâts
+		TArray<FString> ImpactSounds;
+		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Enemy, FString(TEXT("faucheur")), false, true, Damage, ImpactSounds);
+		for (const FString& Layer : ImpactSounds)
 		{
-		case EBSHitTag::Finisher: Label = TEXT("finisher"); break;
-		case EBSHitTag::Moulinet: Label = TEXT("moulinet"); break;
-		case EBSHitTag::DashAttack: Label = TEXT("dash_attack"); break;
-		case EBSHitTag::PlungeStab:
-		case EBSHitTag::PlungeWave: Label = TEXT("plunge"); break;
-		default: Label = TEXT("combo"); break;
+			Audio->PlayEvent(Layer, GetActorLocation());
 		}
 	}
 	OnDummyHit.Broadcast(Damage, Label);
 	return Damage;
 }
 
+void ABSMenuHubDummy::TickFlash(float DeltaSeconds)
+{
+	constexpr float FlashS = 0.12f;
+	FlashAge += DeltaSeconds;
+	const bool bOn = FlashAge < FlashS && FlashGlow != nullptr;
+	if (bOn)
+	{
+		FlashGlow->SetScalarParameterValue(TEXT("Intensity"), (bCalmFlash ? 0.25f : 0.9f) * (1.f - FlashAge / FlashS));
+	}
+	if (bOn != bFlashOn)
+	{
+		bFlashOn = bOn;
+		Body->SetOverlayMaterial(bOn ? FlashGlow.Get() : nullptr);
+	}
+}
+
+void ABSMenuHubDummy::TickPractice(float DeltaSeconds)
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	APawn* Hero = PC != nullptr ? PC->GetPawn() : nullptr;
+	UBSBrecheComponent* Guard = Hero != nullptr ? Hero->FindComponentByClass<UBSBrecheComponent>() : nullptr;
+	const bool bNear = bPracticeOn && Guard != nullptr && FVector::Dist2D(Hero->GetActorLocation(), GetActorLocation()) <= FBSHubPractice::RangeM * 100.f;
+	const bool bWasWinding = Practice.Windup() > 0.f;
+	const FBSHubPractice::EBeat Beat = Practice.Tick(DeltaSeconds, bNear, bNear && Guard->IsGuarding());
+	if (bWasWinding && Practice.Windup() <= 0.f && Beat == FBSHubPractice::EBeat::None)
+	{
+		ABSVfxWorld::ZoneEnd(this); // le héros s'est éloigné : l'annonce s'éteint avec l'élan
+		OnPractice.Broadcast(FBSHubPractice::EBeat::None); // et la consigne aussi
+	}
+	if (Beat == FBSHubPractice::EBeat::None)
+	{
+		return;
+	}
+	if (Beat == FBSHubPractice::EBeat::Windup)
+	{
+		if (ABSVfxWorld* Fx = ABSVfxWorld::Ensure(*GetWorld()))
+		{
+			// Même clé que ZoneEnd : l'annonce s'éteint si le héros sort de portée
+			const int32 Id = ABSVfxWorld::ZoneKey(this);
+			Fx->Play(Fx->GroundUnder(GetActorLocation()), FBSHubPractice::WindupS, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
+				{ BSHubWaveFx::Omen(Sim, Cfg, Fx->GroundUnder(GetActorLocation()), FBSHubPractice::RangeM * 100.f, FBSHubPractice::WindupS, Id); });
+		}
+	}
+	else
+	{
+		if (ABSVfxWorld* Fx = ABSVfxWorld::Ensure(*GetWorld()))
+		{
+			const FVector Foot = Fx->GroundUnder(GetActorLocation());
+			Fx->Play(Foot, 0.6f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
+				{ BSHubWaveFx::Strike(Sim, Cfg, Foot, FBSHubPractice::RangeM * 100.f, Beat == FBSHubPractice::EBeat::Blocked); });
+		}
+	}
+	const FVector ToHero = (Hero->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+	if (Beat != FBSHubPractice::EBeat::Windup)
+	{
+		// Bascule vers le héros, d'un coup sec
+		SwingAxis = FVector::CrossProduct(FVector::UpVector, ToHero);
+		Swing = 13.f;
+		SwingAge = 0.f;
+		Lean = 0.f;
+	}
+	if (Beat == FBSHubPractice::EBeat::Blocked)
+	{
+		if (IBSHeroDamageable* Target = Cast<IBSHeroDamageable>(Hero))
+		{
+			FBSEnemyHitPacket Packet;
+			Packet.Damage = FBSHubPractice::Damage;
+			Packet.From = GetActorLocation();
+			Packet.Source = this;
+			Target->ReceiveEnemyHit(Packet);
+		}
+		// L'entraînement ne coûte rien : la garde laisse passer une part du coup, elle est rendue
+		Guard->MutableKit().GetBody().Heal(Guard->GetMaxHealth());
+	}
+	OnPractice.Broadcast(Beat);
+}
+
 void ABSMenuHubDummy::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	TickFlash(DeltaSeconds);
+	TickPractice(DeltaSeconds);
+	if (Practice.Windup() > 0.f && SwingAge > 0.35f)
+	{
+		// Élan : il se cabre loin du héros, et tremble en fin de course
+		const APawn* Hero = GetWorld()->GetFirstPlayerController() != nullptr ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
+		const FVector Away = Hero != nullptr ? (GetActorLocation() - Hero->GetActorLocation()).GetSafeNormal2D() : FVector::ForwardVector;
+		const float W = Practice.Windup();
+		Lean = 15.f * W * W * (3.f - 2.f * W) + 0.7f * W * FMath::Sin(W * 60.f);
+		LeanAxis = FVector::CrossProduct(FVector::UpVector, Away);
+		Body->SetWorldRotation(FQuat(LeanAxis, FMath::DegreesToRadians(Lean)) * GetActorQuat());
+		return;
+	}
+	if (Lean > 0.f && SwingAge > 1.2f)
+	{
+		// Élan abandonné ou héros parti : il se redresse, sans rester penché
+		Lean = Lean > 0.1f ? Lean * FMath::Exp(-8.f * DeltaSeconds) : 0.f;
+		Body->SetWorldRotation(FQuat(LeanAxis, FMath::DegreesToRadians(Lean)) * GetActorQuat());
+		return;
+	}
 	if (SwingAge > 1.2f)
 	{
 		return;
@@ -157,15 +289,59 @@ ABSMenuHubActor::ABSMenuHubActor()
 	Veil->SetupAttachment(Decor);
 	Veil->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Veil->SetCastShadow(false);
+	Fires = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Feux"));
+	Fires->SetupAttachment(Decor);
+	Fires->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Fires->SetCastShadow(false);
 }
 
-void ABSMenuHubActor::BuildMesh(UProceduralMeshComponent* Mesh, const TArray<FBSMenuHubFace>& Faces)
+namespace BSMenuHubActorDetail
 {
-	TArray<FBSArenaMeshBuilder> Builders;
+	/**
+	 * Sens des matières tissées et veinées, pour les sommets ajoutés depuis First (même calcul dans hub_preview.py) :
+	 * le fil du bois suit la longueur de la pièce, et le damas du drap reprend ses proportions (25 × 38 cm).
+	 */
+	static void OrientUV(FBSArenaMeshBuilder& B, int32 First, EBSMenuHubMat Mat)
+	{
+		if (Mat == EBSMenuHubMat::Cloth)
+		{
+			for (int32 I = First; I < B.UV0.Num(); ++I)
+			{
+				B.UV0[I].Y /= 1.5;
+			}
+			return;
+		}
+		if (Mat != EBSMenuHubMat::Wood || B.UV0.Num() < First + 3)
+		{
+			return;
+		}
+		const FVector2D E1 = B.UV0[First + 1] - B.UV0[First];
+		const FVector2D E2 = B.UV0[First + 2] - B.UV0[First + 1];
+		const FVector2D Long = E1.SizeSquared() >= E2.SizeSquared() ? E1 : E2;
+		if (FMath::Abs(Long.Y) <= FMath::Abs(Long.X))
+		{
+			return;
+		}
+		for (int32 I = First; I < B.UV0.Num(); ++I)
+		{
+			const FVector2D Old = B.UV0[I];
+			B.UV0[I] = FVector2D(Old.Y, -Old.X);
+			// PlanarUV : V descend le long de -Z sur un mur, de -X sur un sol
+			const bool bFloor = FMath::Abs(B.Normals[I].Z) >= FMath::Max(FMath::Abs(B.Normals[I].X), FMath::Abs(B.Normals[I].Y));
+			B.Tangents[I] = FProcMeshTangent(bFloor ? FVector(-1, 0, 0) : FVector(0, 0, -1), false);
+		}
+	}
+}
+
+namespace BSMenuHubActorDetail
+{
+static void Gather(const TArray<FBSMenuHubFace>& Faces, TArray<FBSArenaMeshBuilder>& Builders)
+{
 	Builders.SetNum(static_cast<int32>(EBSMenuHubMat::Count));
 	for (const FBSMenuHubFace& F : Faces)
 	{
 		FBSArenaMeshBuilder& B = Builders[static_cast<int32>(F.Mat)];
+		const int32 First = B.UV0.Num();
 		const FVector PA = BSArenaSpace::ToUnreal(F.A);
 		const FVector PB = BSArenaSpace::ToUnreal(F.B);
 		const FVector PC = BSArenaSpace::ToUnreal(F.C);
@@ -178,7 +354,15 @@ void ABSMenuHubActor::BuildMesh(UProceduralMeshComponent* Mesh, const TArray<FBS
 		{
 			B.AddQuad(PA, BSArenaSpace::ToUnreal(F.D), PC, PB);
 		}
+		OrientUV(B, First, F.Mat);
 	}
+}
+}
+
+void ABSMenuHubActor::BuildMesh(UProceduralMeshComponent* Mesh, const TArray<FBSMenuHubFace>& Faces)
+{
+	TArray<FBSArenaMeshBuilder> Builders;
+	BSMenuHubActorDetail::Gather(Faces, Builders);
 	for (int32 I = 0; I < Builders.Num(); ++I)
 	{
 		if (!Builders[I].IsEmpty())
@@ -210,6 +394,10 @@ void ABSMenuHubActor::BeginPlay()
 		}
 		Disc.Commit(Veil, 0, VeilGlow);
 	}
+	Hearths = Plan.Fires;
+	TArray<FBSMenuHubFace> Burning;
+	BSMenuHubLayout::BuildFires(Hearths, 0.f, Burning);
+	BuildMesh(Fires, Burning);
 	auto AddBlock = [this](const FVector& Center, const FVector& Size, bool bWall)
 	{
 		UBoxComponent* Box = NewObject<UBoxComponent>(this);
@@ -260,13 +448,30 @@ void ABSMenuHubActor::BeginPlay()
 		FTransform(PointToWorld(BSMenuHub::DummyX, 0.95f, BSMenuHub::DummyZ)), Params);
 }
 
+void ABSMenuHubActor::TickFires()
+{
+	TArray<FBSMenuHubFace> Burning;
+	BSMenuHubLayout::BuildFires(Hearths, Clock, Burning);
+	TArray<FBSArenaMeshBuilder> Builders;
+	BSMenuHubActorDetail::Gather(Burning, Builders);
+	for (int32 I = 0; I < Builders.Num(); ++I)
+	{
+		// Même nombre de sommets à chaque image (vérifié dans les tests) : seules les positions changent
+		if (!Builders[I].IsEmpty())
+		{
+			Fires->UpdateMeshSection(I, Builders[I].Vertices, Builders[I].Normals, Builders[I].UV0, TArray<FColor>(), Builders[I].Tangents);
+		}
+	}
+}
+
 void ABSMenuHubActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Clock += DeltaSeconds;
+	TickFires();
 	if (VeilGlow != nullptr)
 	{
-		VeilGlow->SetScalarParameterValue(TEXT("Intensity"), 0.32f + 0.08f * FMath::Sin(Clock * 0.9f));
+		VeilGlow->SetScalarParameterValue(TEXT("Intensity"), 0.5f + 0.1f * FMath::Sin(Clock * 0.9f));
 	}
 	for (const FFlame& Flame : Flames)
 	{
@@ -300,8 +505,9 @@ FTransform ABSMenuHubActor::GetHeroStart() const
 
 ABSMenuHubGameMode::ABSMenuHubGameMode()
 {
-	DefaultPawnClass = ABSPlayableHero::StaticClass();
-	PlayerControllerClass = ABSPlayerController::StaticClass();
+	// Mêmes commandes que la partie : ce qu'on apprend au mannequin sert dans l'arène
+	DefaultPawnClass = ABSMatchFantassin::StaticClass();
+	PlayerControllerClass = ABSMatchPlayerController::StaticClass();
 	HUDClass = AHUD::StaticClass();
 }
 
@@ -321,13 +527,80 @@ void ABSMenuHubGameMode::RestartPlayer(AController* NewPlayer)
 	if (const ABSMenuHubActor* Place = EnsureHub())
 	{
 		RestartPlayerAtTransform(NewPlayer, Place->GetHeroStart());
+		const UBSMatchHeroRig* Rig = NewPlayer != nullptr ? UBSMatchHeroRig::Of(NewPlayer->GetPawn()) : nullptr;
+		if (Rig != nullptr)
+		{
+			NewPlayer->SetControlRotation(FRotator(Rig->GetStartPitchDeg(), Place->GetHeroStart().Rotator().Yaw, 0.f));
+		}
 		return;
 	}
 	Super::RestartPlayer(NewPlayer);
+}
+
+void ABSMenuHubGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+	for (const FString& Wanted : {UGameplayStatics::ParseOption(Options, TEXT("BSHero")), UBSMenuSubsystem::GetLaunch().Hero, BSMenuDataLoader::LoadProfile().Last.Hero})
+	{
+		if (BSMatchHeroes::ClassFor(Wanted) != nullptr)
+		{
+			HeroId = Wanted;
+			break;
+		}
+	}
+}
+
+UClass* ABSMenuHubGameMode::GetDefaultPawnClassForController_Implementation(AController* InController)
+{
+	UClass* Hero = BSMatchHeroes::ClassFor(HeroId);
+	return Hero != nullptr ? Hero : Super::GetDefaultPawnClassForController_Implementation(InController);
+}
+
+bool ABSMenuHubGameMode::WearHero(const FString& Id)
+{
+	APlayerController* PC = GetWorld() != nullptr ? GetWorld()->GetFirstPlayerController() : nullptr;
+	APawn* Old = PC != nullptr ? PC->GetPawn() : nullptr;
+	if (Old == nullptr || Id == HeroId || BSMatchHeroes::ClassFor(Id) == nullptr)
+	{
+		return false;
+	}
+	HeroId = Id;
+	const FRotator View = PC->GetControlRotation();
+	const double Feet = Old->GetActorLocation().Z - Old->GetSimpleCollisionHalfHeight();
+	const FTransform Place(FRotator(0.f, Old->GetActorRotation().Yaw, 0.f), Old->GetActorLocation());
+	// L'ancien corps part d'abord : le nouveau naît exactement à sa place
+	PC->UnPossess();
+	Old->Destroy();
+	RestartPlayerAtTransform(PC, Place);
+	PC->SetControlRotation(View);
+	if (APawn* New = PC->GetPawn())
+	{
+		// Un héros plus grand ou plus petit garde les pieds au sol
+		FVector At = New->GetActorLocation();
+		At.Z = Feet + New->GetSimpleCollisionHalfHeight() + 1.0;
+		New->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+		return true;
+	}
+	return false;
 }
 
 void ABSMenuHubGameMode::StartPlay()
 {
 	EnsureHub();
 	Super::StartPlay();
+	UWorld* World = GetWorld();
+	if (World == nullptr)
+	{
+		return;
+	}
+	// Après Super : l'arène de la carte a posé sa lumière, celle du hub la remplace
+	ABSHubNight::Raise(*World, BSMenuHubActorDetail::HubOrigin);
+	// Impacts, chiffres de dégâts et effets des kits : les mêmes que dans une partie
+	World->SpawnActor<ABSCombatFx>(ABSCombatFx::StaticClass(), FTransform::Identity);
+	World->SpawnActor<ABSMatchFx>(ABSMatchFx::StaticClass(), FTransform::Identity);
+	const IConsoleVariable* Vfx = IConsoleManager::Get().FindConsoleVariable(TEXT("bs.Vfx.World"));
+	if (Vfx == nullptr || Vfx->GetInt() != 0)
+	{
+		World->SpawnActor<ABSVfxWorld>(ABSVfxWorld::StaticClass(), FTransform::Identity);
+	}
 }

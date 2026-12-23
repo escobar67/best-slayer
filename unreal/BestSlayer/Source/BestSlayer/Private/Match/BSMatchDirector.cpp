@@ -22,6 +22,7 @@
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Hero/Control/BSHeroLensComponent.h"
+#include "Hub/BSForgeSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/BSMatchBody.h"
 #include "Match/BSMatchBosses.h"
@@ -1471,6 +1472,11 @@ const FBSMerchantStall* ABSMatchDirector::GetStall() const
 
 void ABSMatchDirector::PressInteract()
 {
+	// Rien à faire ici même : la touche appelle le Forgeron
+	if (UBSForgeSubsystem* Forge = GetWorld()->GetSubsystem<UBSForgeSubsystem>(); Forge && !IsInteractTaken() && Forge->TryOpen())
+	{
+		return;
+	}
 	if (GetPrompt().IsEmpty())
 	{
 		return;

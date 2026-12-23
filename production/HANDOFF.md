@@ -14,7 +14,7 @@
 - 2026-12-23 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **réseau et coop à 2-4 joueurs portés en C++ Unreal** (`Net/`, PR 520,
   brouillon vers `claude/project-thread-4xk2a2-cloud`). Liaison UDP fiable, salon, hôte seul décideur, prédiction du héros de l'invité, copies
   interpolées des ennemis, boss et objets, chutes et relèves, cartes, marchand, autel, portail, départs, reconnexion (60 s), signaux d'équipe,
-  ouverture du port (UPnP), HUD d'invité. Décisions : `unreal/DECISIONS.md` N-01 à N-39.
+  ouverture du port (UPnP), HUD d'invité. Décisions : `unreal/DECISIONS.md` N-01 à N-40.
   **Fichiers communs touchés**, neutres en solo (`BestSlayer.MatchRun.EquipeEtSolo`, `BestSlayer.Match.PlayTeam`) : `BSMatchDirector` et `BSMatchPlay`
   (entrées par joueur), `BSBossBase`, `BSBossLogic` et `BSEnemyBase` (PV selon l'équipe, auteur du coup de grâce), `BSMatchGameMode`,
   `BSEnemySpecials`, `BSGameData*`, `BestSlayer.Build.cs` (`Sockets`, `Networking`), `mini_uht.py` (`Sockets`), faux en-têtes de `check-engine`.
@@ -22,7 +22,7 @@
   aussi (`HandleMenuLaunch`, avant d'effacer la partie suspendue) ; « Suspendre »
   n'existe pas en équipe (`ABSMatchDirector::IsSuspendable`) ; la partie d'un invité entre dans son profil.
   Écrans du salon, de la reconnexion et signaux d'équipe reliés (`BSNetMenuView`, `HandleOnlineRequest`, `PublishView`), **entrée ouverte à l'accueil**.
-  Noms, retrait d'un invité, « Rejouer ensemble » et protection au retour d'une coupure reliés.
+  Noms, retrait d'un invité, « Rejouer ensemble », protection au retour d'une coupure et **forge des invités** reliés.
   **ATTEND LE PC** : compilation MSVC, puis une partie à deux machines : `-BSNet=host -BSNetExpect=1` et `-BSNet=join:<adresse>`.
   Reste : forge en partie pour les invités (PR 492), Débordement en ligne (PR 497).
   Reproduire : `bash unreal/tools/cloud-tests/run.sh net match match_deroule boss` et `bash unreal/tools/cloud-tests/check-engine.sh`.
@@ -5209,6 +5209,18 @@
 - ATTEND LE PC : `Automation RunTests BestSlayer.HeroSequence.World` (nouveau, C46) ; chaîne dans la main pendant toute la mort ; temps d'image à l'éclatement de l'Astrarique. Si MSVC refuse `GetBoneTransform(FName)` (`BSRecyclerShow.cpp`), prendre `GetSocketTransform` ; si `DSP/…` manque, ajouter `SignalProcessing` à `Build.cs`.
 - Ce qui reste à réécrire, dossier par dossier : `unreal/RESTE-A-REECRIRE.md`.
 
+## 2026-12-22 — Unreal : hub, forge en jeu et enchantement (branche claude/project-thread-m6mdkg → claude/project-thread-4xk2a2-cloud, PR brouillon)
+
+- Fait : `Hub/` (forge en partie, enchantement, avis entre les vagues, onde d'entraînement, enchaînements de l'atelier), `UI/Menus/BSMenuHub*` (héros choisi, mannequin, historique rejouable, volumes et réglages appliqués dès l'entrée, manette du jeu). `BSMatchDirector` : `PressInteract` ouvre la forge, `Announce` public. Contrôle AAA : U15, U16, U17, U18, E16.
+- Matières du hub : `Data/hub_materials.json` et `Data/hub_textures/` (CC0). `unreal/tools/arena/hub/build_hub.py` crée les instances de `M_ArenaPBR` ; ajouté à `matin.ps1` après `build_fonderie.py`. Sans elles, teintes unies.
+- 2026-12-23 : des cartes en réserve ne ferment plus la forge ; Interagir réglé par le joueur ferme la forge (clavier, souris, molette, manette) ; consignes de l'atelier avec les vraies touches ; allée de vasques, enclume, armure, stèle gravée, nuit étoilée dans la Porte. Touches encore écrites en dur hors de ce lot : `BSTutorial::KeyName` et `BSTrainingDraw.cpp`.
+- 2026-12-23, relecture 5 : repères d'enchaînement au hub (`Hub/BSHubComboCue`), noms des enchaînements au mannequin, feux animés, foyer de forge, fermeture douce de la forge, prix manquants sur les lignes.
+- 2026-12-23, relecture 6 : nuit propre au hub (`Hub/BSHubNight`), lignes fermées sans prix, renfort sans effet refusé, annonce d'ouverture des mutations, flashs réduits respectés, Interagir referme les stations, arrivée du héros au vestiaire. Textes nouveaux écrits en dur (`fr.po` est commun avec Godot, hors de ce lot).
+- 2026-12-23, relecture 7 (8/10) : forge gardée par « Suspendre et quitter » ; elle se referme si une vague part ; onde de Brèche au rythme de Godot ; draps du hub bleu ardoise. Reste sous AAA : meubles du hub en volumes simples (vrais modèles à faire), coop (la vague n'attend pas le joueur qui forge, l'invité n'a pas de forge).
+- Aperçus sans Unreal : `BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus`, puis `unreal/tools/menu_previews.py <dossier> <sortie>` (écrans) ou `unreal/tools/hub_preview.py <dossier>/hub_scene.txt <image> mannequin` (hub, Python avec bpy).
+- Essayer : `bs.Menu hub` (hub), `bs.Forge` ou `bs.Forge riche` (forge en partie).
+- ATTEND LE PC : compilation MSVC, `matin.ps1` (matières), manette en main, sons, échange de héros sur place, forge ouverte pendant une vraie partie.
+- Reste : titre de maîtrise (la méta n'est pas portée).
 ## 2026-12-23 — Unreal : cônes des Tanks et Tempête (E30, E36, E37, C42)
 - Cône du Tank : voile et remplissage en un seul maillage, rampes dessinées d'un tenant, coins jamais relus. Mesuré hors moteur : 0,02 ms à plat, 0,13 ms au bord d'un socle, 0,09 ms devant un bloc (avant : 0,6 à 1,5 ms).
 - Plusieurs Tanks : le prochain coup garde toute sa force, les autres s'effacent, les voiles ne s'additionnent plus (`BSEnemyFx::ShareCones`). Front rouge, moins vif.

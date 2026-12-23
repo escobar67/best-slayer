@@ -692,6 +692,11 @@ void ABSVfxWorld::SetPhotosensitive(const UObject* Context, bool bOn)
 	}
 }
 
+int32 ABSVfxWorld::ZoneKey(const AActor* Source)
+{
+	return BSVfxActor::ActorZone(Source);
+}
+
 void ABSVfxWorld::ZoneEnd(const AActor* Source)
 {
 	if (ABSVfxWorld* W = Find(Source))

@@ -901,8 +901,12 @@ void FBSNetHostSession::OnRequest(int32 Slot, const FBSNetRequest& R)
 		Game.SetScreenOpen(Slot, R.Kind == FBSNetRequest::EKind::ForgeShown, R.bOn);
 		break;
 	case FBSNetRequest::EKind::ForgeBuy:
-		SendAnswer(Slot, R, Game.BuyAtForge(Slot, R.Text));
+	{
+		const FString Reason = Game.BuyAtForge(Slot, R.Extra.IsEmpty() ? R.Text : R.Text + TEXT("|") + R.Extra);
+		SendSlotStates(MatchTick);   // bourse et rangs d'abord : l'écran répond sur les bons chiffres
+		SendAnswer(Slot, R, Reason);
 		break;
+	}
 	case FBSNetRequest::EKind::MerchantBuy:
 	{
 		const FBSNetShop Shop = Game.ReadShop(Slot);

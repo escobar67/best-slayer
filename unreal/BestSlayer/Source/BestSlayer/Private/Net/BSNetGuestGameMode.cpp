@@ -20,6 +20,7 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Kismet/GameplayStatics.h"
+#include "Hub/BSForgeSubsystem.h"
 #include "Match/BSMatchFx.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Net/BSNetGuestHud.h"
@@ -353,9 +354,13 @@ void ABSNetGuestController::OnGuestUltimate(const FInputActionValue& Value) { Pr
 void ABSNetGuestController::OnGuestInteract(const FInputActionValue& Value)
 {
 	if (!MayPlay()) { return; }
-	Pressed |= FBSNetInputFrame::Interact;
 	UBSNetSubsystem* Net = UBSNetSubsystem::Of(this);
-	if (FBSNetGuestWorld* Guest = Net ? Net->GetGuestWorld() : nullptr) { Guest->AskInteract(); } // autel, coffres et portail : l'hôte décide
+	FBSNetGuestWorld* Guest = Net ? Net->GetGuestWorld() : nullptr;
+	// Rien à faire ici même : la touche appelle le Forgeron
+	UBSForgeSubsystem* Smith = GetWorld()->GetSubsystem<UBSForgeSubsystem>();
+	if (Guest && Smith && !Guest->IsInteractTaken() && Smith->TryOpen()) { return; }
+	Pressed |= FBSNetInputFrame::Interact;
+	if (Guest) { Guest->AskInteract(); } // autel, coffres et portail : l'hôte décide
 }
 
 void ABSNetGuestController::Buy(int32 Index)
