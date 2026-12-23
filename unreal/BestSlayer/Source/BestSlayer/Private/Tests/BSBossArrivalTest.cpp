@@ -152,6 +152,13 @@ BS_TEST(FBSBossArrivalDoorTest, "BestSlayer.Presentation.BossArrival.Door")
 	BS_TRUE("il finit à sa place", (Was - Long.Spot).Size() < 1.0);
 	BS_EQ("plus de pas sur une plus longue sortie", Walk.Sounds(TEXT("bos_contremaitre_step")), 6);
 	BS_TRUE("sans téléportation", Fastest < 60.0);
+	TArray<FVector2D> Path;
+	BSBossArrival::AddPathPoint(Path, 0.0, 80.0);
+	BSBossArrival::AddPathPoint(Path, 40.0, 140.0);   // un débris sur l'axe
+	BSBossArrival::AddPathPoint(Path, 80.0, 82.0);
+	BSBossArrival::AddPathPoint(Path, 120.0, 0.0);
+	BS_EQ("un objet posé sur le trajet ne soulève pas le boss", Path.Num(), 3);
+	BS_NEAR("le sol continue sous l'objet", BSBossArrival::PathHeight(Path, 40.0), 81.0, 0.01);
 	BS_TRUE("la carte attend la fin de la marche", A.RevealS() > 5.8f && A.RevealS() < Intro);
 
 	FBSArrivalPlace NoDoor = Place();

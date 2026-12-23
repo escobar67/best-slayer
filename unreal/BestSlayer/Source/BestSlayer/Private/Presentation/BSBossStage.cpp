@@ -342,7 +342,7 @@ void UBSBossStage::BeginStage(FShow& Show, ABSBossBase& Actor)
 				FHitResult Step;
 				if (GetWorld()->LineTraceSingleByObjectType(Step, Point + FVector(0, 0, 150), Point - FVector(0, 0, 400), FCollisionObjectQueryParams(ECC_WorldStatic), Params))
 				{
-					Place.Path.Add(FVector2D(AlongCm, Step.ImpactPoint.Z));
+					BSBossArrival::AddPathPoint(Place.Path, AlongCm, Step.ImpactPoint.Z);
 				}
 			}
 			Place.Path.Add(FVector2D(EndCm, Place.Spot.Z));

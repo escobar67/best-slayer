@@ -115,6 +115,8 @@ namespace BSBossArrival
 	BESTSLAYER_API float GroundRise(float T, float From, float To);
 	/** Hauteur du sol à AlongCm du seuil, entre deux relevés de Path (non vide). */
 	BESTSLAYER_API double PathHeight(const TArray<FVector2D>& Path, double AlongCm);
+	/** Ajoute un relevé du sol à Path ; un relevé qui monte de plus de 25 cm d'un coup est un objet posé là, pas le sol : il est ignoré. */
+	BESTSLAYER_API void AddPathPoint(TArray<FVector2D>& Path, double AlongCm, double HeightCm);
 	/** Élan du dernier coup : immobile jusqu'à BurstT, puis vers la brèche, atteinte à WalkT. */
 	BESTSLAYER_API float LungeEase(float T, float BurstT, float WalkT);
 	/** Point du saut à la part U : avance régulière, hauteur en parabole qui culmine à ApexCm au-dessus de la droite. */

@@ -68,6 +68,15 @@ namespace BSBossArrival
 		return X * X * (3.f - 2.f * X) * 0.35f + X * 0.65f;
 	}
 
+	void AddPathPoint(TArray<FVector2D>& Path, double AlongCm, double HeightCm)
+	{
+		constexpr double MaxRiseCm = 25.0;
+		if (Path.Num() == 0 || HeightCm - Path.Last().Y <= MaxRiseCm)
+		{
+			Path.Add(FVector2D(AlongCm, HeightCm));
+		}
+	}
+
 	double PathHeight(const TArray<FVector2D>& Path, double AlongCm)
 	{
 		for (int32 I = 1; I < Path.Num(); ++I)
