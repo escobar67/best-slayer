@@ -166,6 +166,7 @@ FBSHitPacket ABSEnemyProjectile::ReflectedHit() const
 	Packet.Direction = Orb.Direction;
 	Packet.DamageStat = ReflectorDamageStat;
 	Packet.bCrit = false; // F8 : pas de critique sur un renvoi
+	Packet.TagName = TEXT("reflect"); // projectile.gd > _check_enemies : un orbe renvoyé remplit la jauge des boss (gain_reflect)
 	Packet.DamageType = DamageType; // la résistance ou la faiblesse de la cible compte
 	Packet.bPhysical = DamageType.IsNone() || DamageType == TEXT("physique");
 	Packet.Source = Reflector;
