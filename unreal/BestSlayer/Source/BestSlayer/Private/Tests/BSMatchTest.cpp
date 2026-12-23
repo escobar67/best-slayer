@@ -415,6 +415,34 @@ BS_TEST(FBSMatchEventsConvoyModelTest, "BestSlayer.Match.Events.ConvoyModel")
 	BS_PASS;
 }
 
+BS_TEST(FBSMatchEventsUnrealModelsTest, "BestSlayer.Match.Events.UnrealModels")
+{
+	// Arrange : events.json du jeu et une table match_models.json (autel, marchand, coffre, plus deux clés à ignorer)
+	const FBSEventsConfig Cfg = MatchTestEvents();
+	FBSFlatJson Json;
+	Json.AddText(TEXT("events.autel_pacte"), TEXT("res://assets/models/props/prp_autel_pacte.glb"));
+	Json.AddText(TEXT("events.marchand_louche"), TEXT("res://assets/models/props/prp_marchand_louche.glb"));
+	Json.AddText(TEXT("events.convoi_ecrase"), TEXT("res://autre.glb"));
+	Json.AddText(TEXT("breach_chest"), TEXT("res://assets/models/props/prp_coffre_faille.glb"));
+	Json.AddNumber(TEXT("events.faille_instable"), 1.f);
+	Json.AddText(TEXT("events.anomalie_rage.sub"), TEXT("res://x.glb"));
+	// Act
+	const FBSMatchModels Models = FBSMatchModels::Read(Json);
+	const FBSEventDef* Altar = Cfg.Find(TEXT("autel_pacte"));
+	const FBSEventDef* Convoy = Cfg.Find(TEXT("convoi_ecrase"));
+	const FBSEventDef* Rage = Cfg.Find(TEXT("anomalie_rage"));
+	BS_TRUE("événements lus", Altar && Convoy && Rage);
+	if (!Altar || !Convoy || !Rage) { BS_PASS; }
+	// Assert : l'autel prend le modèle d'Unreal, le convoi garde celui de events.json, le reste n'a rien
+	BS_TRUE("autel", Models.ForEvent(*Altar) == TEXT("res://assets/models/props/prp_autel_pacte.glb"));
+	BS_TRUE("convoi : events.json d'abord", Models.ForEvent(*Convoy) == TEXT("res://assets/models/props/prp_convoi_epave.glb"));
+	BS_TRUE("anomalie sans modèle", Models.ForEvent(*Rage).IsEmpty());
+	BS_TRUE("coffre", Models.BreachChest == TEXT("res://assets/models/props/prp_coffre_faille.glb"));
+	BS_EQ("clés numériques et imbriquées ignorées", Models.Events.Num(), 3);
+	BS_TRUE("table vide : formes simples", FBSMatchModels::Read(FBSFlatJson()).BreachChest.IsEmpty());
+	BS_PASS;
+}
+
 BS_TEST(FBSMatchEventsFormulaTest, "BestSlayer.Match.Events.Formulas")
 {
 	const FBSEventsConfig Cfg = MatchTestEvents();

@@ -47,7 +47,7 @@ public:
 	ABSMatchMarker();
 
 	/** Pose un repère, pieds en Feet. Life > 0 : durée de l'annonce (s), qui règle la montée des éclats. Scale : gabarit (Élite, boss).
-	 *  Model : maillage importé déjà chargé (épave du convoi) ; nul : formes simples. */
+	 *  Model : maillage importé déjà chargé (épave, autel, marchand, coffre) ; nul : formes simples. */
 	static ABSMatchMarker* Drop(UWorld& World, EBSMatchMark Kind, const FVector& Feet, float YawDeg, float Life = 0.f, bool bRift = false, float Scale = 1.f,
 		UStaticMesh* Model = nullptr);
 	/** Porte : ouverte, en violet pour une vague de Faille. Faille Instable : ouverte, sa cassure s'embrase. */
@@ -88,7 +88,7 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Curtain;
 	/** Gabarit demandé. */
 	float SizeK = 1.f;
-	/** Maillage importé qui remplace les formes simples (convoi) ; nul : formes simples. */
+	/** Maillage importé qui remplace les formes sombres (convoi, autel, marchand, coffre) ; nul : formes simples. */
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Model;
 	/** Pose le maillage importé, avant vers +X ; faux s'il n'y en a pas. */
 	bool PutModel();

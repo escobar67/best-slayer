@@ -139,6 +139,19 @@ void ABSMatchMarker::Build()
 		break;
 	case EBSMatchMark::Chest:
 		Color = MatchGold;
+		// Châsse modélisée (Data/match_models.json) : la lumière d'or fuit par la fente sous le toit et par la serrure
+		if (PutModel())
+		{
+			Put(Form(MatchForm::Cube), FVector(0, 0, 58.2f), FVector(64, 98, 2), FRotator::ZeroRotator, Color, 16.f);
+			Put(Form(MatchForm::Cube), FVector(35, 0, 32), FVector(2, 2, 6), FRotator::ZeroRotator, Color, 10.f);
+			// fenêtres des arcades latérales : filets violets, la Faille dont vient le coffre
+			for (const float Side : {-1.f, 1.f})
+			{
+				Put(Form(MatchForm::Cube), FVector(32.5f, 27 * Side, 30), FVector(1, 3, 14), FRotator::ZeroRotator, MatchRift, 6.f);
+			}
+			Light->SetRelativeLocation(FVector(40, 0, 90));
+			break;
+		}
 		Put(Form(MatchForm::Cube), FVector(0, 0, 30), FVector(58, 88, 52), FRotator::ZeroRotator, MatchStone, 0.f);
 		Put(Form(MatchForm::Cube), FVector(-4, 0, 62), FVector(56, 90, 14), FRotator(9, 0, 0), MatchStone, 0.f);
 		Put(Form(MatchForm::Cube), FVector(2, 0, 56), FVector(56, 82, 4), FRotator::ZeroRotator, Color, 16.f);
@@ -181,6 +194,20 @@ void ABSMatchMarker::Build()
 		break;
 	case EBSMatchMark::Altar:
 		Color = MatchCold;
+		// Presse à sceller modélisée : filet de la dalle et rainures des montants, offrande entre les mâchoires
+		if (PutModel())
+		{
+			Put(Form(MatchForm::Cube), FVector(43, 0, 110), FVector(2, 134, 3.5f), FRotator::ZeroRotator, Color, 12.f);
+			for (const float Side : {-1.f, 1.f})
+			{
+				Put(Form(MatchForm::Cube), FVector(-3, 104 * Side, 95), FVector(2, 4, 100), FRotator::ZeroRotator, Color, 9.f);
+			}
+			FloatZ = 205.f;
+			Floating = Put(Form(MatchForm::Cube), FVector(0, 0, FloatZ), FVector(26, 26, 26), FRotator(45, 0, 35), Color, 18.f);
+			PutBeam();
+			Light->SetRelativeLocation(FVector(60, 0, 200));
+			break;
+		}
 		Put(Form(MatchForm::Cube), FVector(0, 0, 9), FVector(190, 250, 18), FRotator::ZeroRotator, MatchStone, 0.f);
 		Put(Form(MatchForm::Cube), FVector(0, 0, 26), FVector(140, 200, 18), FRotator::ZeroRotator, MatchStone, 0.f);
 		Put(Form(MatchForm::Cube), FVector(0, 0, 68), FVector(62, 110, 72), FRotator::ZeroRotator, MatchStone, 0.f);
@@ -201,6 +228,21 @@ void ABSMatchMarker::Build()
 	case EBSMatchMark::Merchant:
 	{
 		Color = MatchGold;
+		// Colporteur modélisé : flammes des deux lanternes et yeux sous le chapeau
+		if (PutModel())
+		{
+			for (const float Side : {-1.f, 1.f})
+			{
+				Put(Form(MatchForm::Cube), FVector(74, 92 * Side, 205), FVector(12, 12, 18), FRotator::ZeroRotator, Color, 16.f);
+			}
+			for (const float Side : {-1.f, 1.f})
+			{
+				Put(Form(MatchForm::Sphere), FVector(-13, 4.5f * Side, 178), FVector(3, 4, 2), FRotator::ZeroRotator, Color, 14.f);
+			}
+			PutBeam();
+			Light->SetRelativeLocation(FVector(110, 0, 190));
+			break;
+		}
 		Put(Form(MatchForm::Cube), FVector(20, 0, 44), FVector(66, 220, 88), FRotator::ZeroRotator, MatchWood, 0.f);
 		Put(Form(MatchForm::Cube), FVector(22, 0, 92), FVector(84, 244, 8), FRotator::ZeroRotator, MatchIron, 0.f);
 		for (const float Side : {-1.f, 1.f})
