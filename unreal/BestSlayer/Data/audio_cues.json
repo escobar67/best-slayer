@@ -80,7 +80,7 @@
 	"_doc_presence_loops_played_elsewhere": "Boucles de présence (audio.json > boss_soundscape) déjà jouées par une mise en scène : les scies du Recycleur (BSRecyclerShow, bosses.json > grand_recycleur > arrival > spin.sound).",
 	"presence_loops_played_elsewhere": ["rec_scies_loop"],
 	"audio_overlay": {
-		"_doc": "Sons propres à la version Unreal (fichiers unreal/BestSlayer/Audio/sfx/ue_*.wav, faits par unreal/tools/derive_sounds.sh). Même format qu'audio.json ; un événement de même nom remplace celui d'audio.json, les tables s'ajoutent (clé par clé). Contrôle AAA 2026-12-23 : S26 refus, E27 Soigneur et Volant.",
+		"_doc": "Sons propres à la version Unreal (unreal/BestSlayer/Audio/sfx/ue_*.wav, faits par unreal/tools/derive_sounds.sh à partir de prises CC0 d'OpenGameArt, unreal/BestSlayer/Audio/sources/cc0, ou de synthèse). Même format qu'audio.json ; un événement de même nom remplace celui d'audio.json, les tables s'ajoutent (clé par clé). Contrôles AAA du 2026-12-23 : S26 refus, E27 Soigneur et Volant, S28 renvoi, S30-S31 Mère-Crachat.",
 		"events": {
 			"ui_refuse": {
 				"min_interval_s": 0.25,
@@ -129,7 +129,7 @@
 			},
 			"imp_soigneur_masse": {
 				"pitch_var": 0.09,
-				"volume_db": -15.0,
+				"volume_db": -13.0,
 				"bus": "Effets",
 				"priority": 4,
 				"files": ["ue_soigneur_body_1.wav", "ue_soigneur_body_2.wav", "ue_soigneur_body_3.wav"]
@@ -144,7 +144,7 @@
 			},
 			"enemy_volant_voc": {
 				"pitch_var": 0.07,
-				"volume_db": -10.0,
+				"volume_db": -7.0,
 				"bus": "Effets",
 				"priority": 3,
 				"files": ["ue_volant_voc_1.wav", "ue_volant_voc_2.wav", "ue_volant_voc_3.wav"]
@@ -158,14 +158,14 @@
 			},
 			"imp_volant_claque": {
 				"pitch_var": 0.09,
-				"volume_db": -12.0,
+				"volume_db": -10.0,
 				"bus": "Effets",
 				"priority": 4,
 				"files": ["ue_volant_hit_1.wav", "ue_volant_hit_2.wav", "ue_volant_hit_3.wav"]
 			},
 			"imp_volant_masse": {
 				"pitch_var": 0.09,
-				"volume_db": -16.0,
+				"volume_db": -14.0,
 				"bus": "Effets",
 				"priority": 4,
 				"files": ["ue_volant_body_1.wav", "ue_volant_body_2.wav", "ue_volant_body_3.wav"]
