@@ -1444,6 +1444,7 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	Sim.OpenFlash(GetWorld()->GetTimeSeconds());
 	FeedOrbs(DeltaSeconds);
 	FeedHero(DeltaSeconds);
+	Sim.SetFrozen(ABSAaaWorld::IsHitstop(this));
 	Sim.Step(DeltaSeconds);
 
 	FVector Camera;

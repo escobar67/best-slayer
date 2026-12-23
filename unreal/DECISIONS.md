@@ -234,3 +234,13 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-17. L'éclat d'une zone tombe au début du coup.** Pour le laser, le couloir reste ensuite allumé tant qu'il touche.
 - **FX-18. Coulées du fourneau : une nappe de lave continue**, croûte sombre et veines vives, au lieu de rochers alignés.
 - **FX-19. Atterrissage de la Mère-Crachat : un seul choc, un seul son.** Le disque commun donne le choc, ce lot n'ajoute que la boue projetée. L'aura des transformations reste celle de `Match/BSMatchAura`.
+- **FX-20. Flaque d'Élite : sa limite reste au sol tant qu'elle blesse.** Godot l'effaçait dès le coup ; le joueur prenait des dégâts dans un vide apparent.
+- **FX-21. Arrêt sur image : les effets déjà nés se figent, l'éclat du coup joue.** Zones, ondes et alertes continuent, parce qu'elles disent ce qui touche.
+- **FX-22. Corps du héros : tassé 0,25 s à la ruée et à l'atterrissage**, comme Godot. Sévère, qui lévite, ne s'écrase pas en se posant. Affichage seul.
+- **FX-23. Vague de l'ultime de Sévère : basse au centre, haute sur les flancs**, pour voir ce qu'elle touche.
+- **FX-24. Coup final : plus fort à l'image qu'un critique.** Trois traits sortent de l'autre côté de la cible.
+- **FX-25. Objets : os et argent, jamais le turquoise du Fantassin.** On distingue l'effet d'un objet du coup du héros.
+- **FX-26. Zones de danger : la lumière est échancrée, la surface qui blesse ne l'est pas.** La limite exacte reste visible en pierre assombrie, sans anneau tracé.
+- **FX-27. Chaîne du Contremaître : acier à arête rouge chaude, crochet et poids agrandis.** Elle blesse au contact, donc rouge.
+- **FX-28. Un coup paré ne montre plus de blessure**, et les anciennes étincelles s'éteignent quand la nouvelle matière d'impact est là. Une seule réponse à l'image par coup.
+- **FX-29. Coups des héros : chacun sa couleur d'éclat, comme Godot. L'esquive lue garde l'or**, seule exception à « or = récompense », parce que Godot la traite comme une récompense.

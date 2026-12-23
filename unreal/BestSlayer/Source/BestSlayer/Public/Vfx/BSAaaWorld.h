@@ -74,6 +74,12 @@ public:
 	static void EnemyHit(ABSEnemyBase* Enemy, const FVector& From, float Applied, bool bReduced);
 	/** Coup paré par le bouclier d'un Tank. */
 	static void ShieldBlock(const AActor* Tank, const FVector& From);
+	/** Vrai si Target vient de parer à cette image : aucun autre effet ne doit montrer une blessure. */
+	static bool WasBlocked(const AActor* Target);
+	/** Suit ce héros : ses coups, ses gestes. Appelé seul pour le héros du joueur local. */
+	void WatchHero(APawn* Pawn);
+	/** Coups du héros reçus depuis le début, parés compris (tests). */
+	int32 GetHitsHeard() const { return HitsHeard; }
 	/** Ennemi projeté contre le décor : Point de contact, Normal sort du mur, SpeedMS = vitesse du recul. */
 	static void WallSlam(const AActor* Enemy, const FVector& Point, const FVector& Normal, float SpeedMS, float TopCm = 0.f);
 	static void Toad(const ABSCrapaud* Boss, EBSAaaToad Moment, const FVector& At, float RadiusCm = 0.f, bool bFirst = false, float SoundDelayS = 0.f);
@@ -84,10 +90,15 @@ public:
 	/** Explosion de rayon exact RadiusCm : planche de feu et onde d'air. */
 	static void Explosion(const UObject* Context, const FVector& At, float RadiusCm);
 
+	/** Esquive au dernier moment du héros local : éclat doré de part et d'autre du buste (`hero_hurt.gd`). */
+	static void ReadDodge(const AActor* Hero);
+	/** Vrai pendant l'arrêt sur image du héros local : les effets déjà nés s'arrêtent avec lui. */
+	static bool IsHitstop(const UObject* Context);
+
 	void SetPhotosensitive(bool bOn);
 	/** Option « photosensible » : aucune lumière brève à l'impact. */
 	static bool IsPhotosensitive(const UObject* Context);
-	/** Couleur du héros local (feedback.json > combat_fx.hero_colors), sinon Fallback. */
+	/** Couleur du héros local (feedback.json > impact.hero_colors), sinon Fallback. */
 	static FLinearColor HeroTint(const UObject* Context, const FLinearColor& Fallback);
 	/** Portée de la lumière d'un coup : elle éclaire la cible, pas le sol de l'arène. */
 	static constexpr float HitLightRangeCm = 210.f;
@@ -115,6 +126,8 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps;
 	UPROPERTY() TArray<TObjectPtr<UDecalComponent>> ZoneDecals;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> ZoneMaterials;
+	UPROPERTY() TObjectPtr<UMaterialInterface> ZoneMaster;
+	bool bZoneAsked = false;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> RimMaterials;
 	/** Une par planche ; nulle si sa texture manque. */
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> FlipMaterials;
@@ -178,6 +191,9 @@ private:
 	float GulpK = 0.f, SawSoundIn = 0.f, HeatDebt = 0.f, DrumDeg = 0.f;
 	int32 DrumSerial = 0;
 	int32 HookStepSeen = 0;
+	/** Chaîne du Contremaître de cette image (arête chaude, DrawGlow). */
+	FVector ChainFrom = FVector::ZeroVector, ChainTo = FVector::ZeroVector;
+	float ChainSag = 0.f, ChainK = 0.f, ChainDustIn = 0.f;
 	bool bWhirlSeen = false, bLaserSeen = false, bVentSeen = false;
 	FVector HookSeen = FVector::ZeroVector;
 	void StepToad(float Dt);
@@ -207,6 +223,8 @@ private:
 	};
 	TArray<FBody> Bodies;
 	TArray<TWeakObjectPtr<ABSEnemyBase>> Enemies;
+	/** Cadence des dégâts qui durent : un éclat au plus par ennemi dans ce délai (s). */
+	static constexpr double SoftEveryS = 0.22;
 	FBody* BodyOf(AActor* Actor);
 	void Release(FBody& Body);
 	void StepBodies(float Dt);
@@ -230,9 +248,16 @@ private:
 	FDelegateHandle SpawnHandle, HitHandle, FantassinHandle, FantassinHitHandle, BrecheHandle, ItemHandle;
 	FLinearColor HeroColor = FLinearColor::White;
 	FName HeroId;
+	int32 HitsHeard = 0;
 	void BindHero();
 	void UnbindHero();
 	bool IsFrozen() const;
+	/** Écrasement du modèle du héros à la ruée et à l'atterrissage (`player.gd > _squash`). Affichage seul. */
+	FVector HeroSquash = FVector::OneVector, HeroBaseScale = FVector::OneVector, HeroSetScale = FVector::OneVector;
+	float HeroSquashAge = 9.f;
+	bool bHeroSquashed = false, bHeroAirborne = false;
+	void SquashHero(float Wide, float Tall);
+	void StepHeroBody(float Dt);
 	FVector HeroFeet() const;
 	void HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinisher, bool bHeavy, FName DamageType, const FVector& Dir);
 	void OnRigHit(const FBSMatchHit& Hit);

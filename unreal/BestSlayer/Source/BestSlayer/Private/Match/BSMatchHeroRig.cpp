@@ -31,6 +31,7 @@
 #include "Items/BSHeroItemsComponent.h"
 #include "Match/BSMatchLoot.h"
 #include "Match/BSMatchPlayerController.h"
+#include "Vfx/BSAaaWorld.h"
 #include "Presentation/BSPresentationData.h"
 #include "Progression/BSItemCatalog.h"
 #include "Waves/BSMatchFeed.h"
@@ -624,6 +625,7 @@ void UBSMatchHeroRig::NoteHurt(bool bLanded, bool bReadDodge, const AActor* Sour
 	// Le Fantassin a déjà ses sons (UBSAudioSubsystem écoute son combat)
 	const bool bSounds = !Fantassin.IsValid();
 	if (bReadDodge && bSounds) { PlaySound(TEXT("hero.read_dodge"), GetOwner()->GetActorLocation()); }
+	if (bReadDodge) { ABSAaaWorld::ReadDodge(GetOwner()); }
 	if (!bLanded)
 	{
 		return;
