@@ -420,7 +420,7 @@ FBSMenuAvailability BSMenuCatalog::ShortRun(int32 FinalWave)
 	Mini.Sub = FString::FromInt(FinalWave) + FString(TEXT(" vagues, 1 boss"));
 	A.ExtraModes.Add(Mini);
 	A.MaxWave = FinalWave;
-	// Pas encore réécrits : tutoriel, entraînement, parties en ligne
+	// Partie courte de mesure : ni tutoriel, ni entraînement, ni parties en ligne
 	A.HiddenEntries.Add(TEXT("tutorial"));
 	A.HiddenEntries.Add(TEXT("practice"));
 	A.HiddenEntries.Add(TEXT("court"));
@@ -434,7 +434,7 @@ FBSMenuAvailability BSMenuCatalog::FullGame(const TArray<FString>& Maps)
 	A.Maps = Maps;
 	A.Modes.Add(TEXT("complete"));
 	A.Modes.Add(TEXT("tranche"));
-	A.HiddenEntries = ShortRun().HiddenEntries;
+	A.HiddenEntries.Add(TEXT("court")); // parties en ligne : pas encore réécrites
 	return A;
 }
 

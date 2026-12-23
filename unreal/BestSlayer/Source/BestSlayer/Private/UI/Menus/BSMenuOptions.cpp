@@ -6,7 +6,8 @@ namespace BSMenuOptionsDetail
 {
 	using namespace BSMenuTint;
 
-	constexpr int32 TabCount = 4;
+	constexpr int32 TabCount = 5;
+	constexpr int32 CommandsTab = 4;
 	constexpr int32 FpsSteps[] = {30, 60, 90, 120, 144, 165, 240, 0};
 	constexpr int32 FpsCount = 8;
 
@@ -22,6 +23,9 @@ namespace BSMenuOptionsDetail
 		return FpsCount - 1;
 	}
 
+	/** −1, 0, 1, 2 en boucle : « suit la qualité graphique » d'abord. */
+	int32 CycleDetail(int32 V, int32 Step) { return ((V + 1 + Step) % 4 + 4) % 4 - 1; }
+
 	FString Percent(float V)
 	{
 		return FString::FromInt(FMath::RoundToInt(V * 100.f)) + FString(TEXT("\u00A0%"));
@@ -32,15 +36,8 @@ namespace BSMenuOptionsDetail
 		return ((V + Step) % Count + Count) % Count;
 	}
 
-	struct FCommand
-	{
-		const TCHAR* Action;
-		const TCHAR* Keys;
-		const TCHAR* Pad;
-	};
-
-	/** Commandes réellement lues par ABSPlayerController et par les menus. */
-	const FCommand Commands[] = {
+	/** Touches de départ, sans joueur ouvert (aperçus, essais). */
+	const TArray<FBSMenuCommand> StartCommands = {
 		{TEXT("Se déplacer"), TEXT("Z Q S D"), TEXT("Stick gauche")},
 		{TEXT("Viser"), TEXT("Souris"), TEXT("Stick droit")},
 		{TEXT("Attaque"), TEXT("Clic gauche"), TEXT("RT")},
@@ -79,6 +76,11 @@ FBSMenuSettings BSMenuOptions::Clamp(const FBSMenuSettings& In)
 	S.Cinematic = FMath::Clamp(S.Cinematic, 0, 2);
 	S.MouseSensitivity = FMath::Clamp(S.MouseSensitivity, 0.1f, 3.f);
 	S.PadSensitivity = FMath::Clamp(S.PadSensitivity, 0.1f, 3.f);
+	S.Fov = FMath::Clamp(S.Fov, 60.f, 110.f);
+	S.Shadows = FMath::Clamp(S.Shadows, -1, 2);
+	S.EffectsQuality = FMath::Clamp(S.EffectsQuality, -1, 2);
+	S.ScreenShake = FMath::Clamp(S.ScreenShake, 0.f, 1.f);
+	S.Vibration = FMath::Clamp(S.Vibration, 0.f, 1.f);
 	return S;
 }
 
@@ -122,6 +124,15 @@ FString BSMenuOptions::HelpOf(const FString& Id)
 		{TEXT("fps"), TEXT("Plafonne les images par seconde : moins de bruit et de chaleur.")},
 		{TEXT("quality"), TEXT("Lumières, ombres, reflets et effets. À baisser si le jeu saccade.")},
 		{TEXT("render_scale"), TEXT("Baisse la finesse de l'image 3D pour gagner en fluidité ; les textes restent nets.")},
+		{TEXT("native"), TEXT("La 3D suit la taille de l'écran, au-delà de 1080p : plus net, mais plus lourd en 4K.")},
+		{TEXT("shadows"), TEXT("Finesse des ombres, à part de la qualité graphique.")},
+		{TEXT("fx"), TEXT("Quantité de particules et de lumières des effets.")},
+		{TEXT("fov"), TEXT("Largeur de ce que montre la caméra. Plus large : on voit venir, mais tout est plus petit.")},
+		{TEXT("taa"), TEXT("Adoucit les bords en mélangeant les images. À couper si l'image paraît floue.")},
+		{TEXT("ssao"), TEXT("Ombres douces dans les creux et sous les objets.")},
+		{TEXT("glow"), TEXT("Lueur autour des lumières vives et des effets.")},
+		{TEXT("vibration"), TEXT("Force des vibrations de la manette.")},
+		{TEXT("shake"), TEXT("Force des secousses de caméra aux impacts.")},
 		{TEXT("mouse"), TEXT("Vitesse de la caméra à la souris.")},
 		{TEXT("pad"), TEXT("Vitesse de la caméra au stick droit.")},
 		{TEXT("invert"), TEXT("Pousser vers le haut fait regarder vers le bas.")},
@@ -129,8 +140,8 @@ FString BSMenuOptions::HelpOf(const FString& Id)
 		{TEXT("hud_scale"), TEXT("Taille de la vie, des capacités, de l'or et des objets pendant la partie.")},
 		{TEXT("hud_opacity"), TEXT("Rend l'affichage de la partie plus discret.")},
 		{TEXT("colorblind"), TEXT("Change les couleurs de danger pour qu'elles restent faciles à distinguer.")},
-		{TEXT("cinematic"), TEXT("Arrivée et mort des boss : complets, plan fixe, ou sans coupure.")},
-		{TEXT("reserve"), TEXT("Les cartes attendent ta touche (C, ou LB) au lieu de couper le combat.")},
+		{TEXT("cinematic"), TEXT("Arrivée et mort des boss et du héros : complets, plan fixe, ou sans coupure.")},
+		{TEXT("reserve"), TEXT("Les cartes attendent ta touche au lieu de couper le combat.")},
 		{TEXT("motion"), TEXT("Moins de secousses et de mouvements de caméra ; menus sans animation.")},
 		{TEXT("flash"), TEXT("Adoucit les éclairs blancs et les lumières qui clignotent.")},
 	};
@@ -163,6 +174,9 @@ float* FBSMenuOptionsScreen::SliderOf(const FString& Id, float& Lo, float& Hi, f
 	if (Is(TEXT("hud_opacity"))) { Lo = BSMenuOptions::HudBounds().OpacityMin; Hi = BSMenuOptions::HudBounds().OpacityMax; return &Settings.HudOpacity; }
 	if (Is(TEXT("mouse"))) { Lo = 0.1f; Hi = 3.f; Step = 0.1f; return &Settings.MouseSensitivity; }
 	if (Is(TEXT("pad"))) { Lo = 0.1f; Hi = 3.f; Step = 0.1f; return &Settings.PadSensitivity; }
+	if (Is(TEXT("fov"))) { Lo = 60.f; Hi = 110.f; Step = 1.f; return &Settings.Fov; }
+	if (Is(TEXT("shake"))) { return &Settings.ScreenShake; }
+	if (Is(TEXT("vibration"))) { return &Settings.Vibration; }
 	return nullptr;
 }
 
@@ -173,8 +187,8 @@ void FBSMenuOptionsScreen::Rebuild()
 	const FBSMenuRect F = Frame();
 	const float X = F.X + 48.f;
 	const float W = F.W - 96.f;
-	const FString Tabs[TabCount] = {T(TEXT("options.audio")), T(TEXT("options.video")), T(TEXT("options.jeu")), T(TEXT("options.commandes"))};
-	const float TabW = (W - 3.f * 12.f) / 4.f;
+	const FString Tabs[TabCount] = {T(TEXT("options.audio")), T(TEXT("options.video")), T(TEXT("options.jeu")), FString(TEXT("Confort")), T(TEXT("options.commandes"))};
+	const float TabW = (W - static_cast<float>(TabCount - 1) * 12.f) / static_cast<float>(TabCount);
 	for (int32 I = 0; I < TabCount; ++I)
 	{
 		FBSMenuItem It;
@@ -186,6 +200,8 @@ void FBSMenuOptionsScreen::Rebuild()
 		Out.Add(It);
 	}
 	float Y = F.Y + 206.f;
+	// La page vidéo porte douze lignes : un peu plus serrées, pour tout voir sans défiler
+	const float Pitch = Tab == 1 ? 50.f : 68.f;
 	auto Row = [&](const TCHAR* Id, const FString& Label, EBSMenuItemKind Kind, const FString& Value, float Ratio)
 	{
 		FBSMenuItem It;
@@ -194,8 +210,6 @@ void FBSMenuOptionsScreen::Rebuild()
 		It.Kind = Kind;
 		It.Value = Value;
 		It.Ratio = Ratio;
-		// Onglet Jeu : dix lignes, un peu plus serrées pour garder l'explication dessous
-		const float Pitch = Tab == 2 ? 62.f : 68.f;
 		It.Rect = {X, Y, W, Pitch - 4.f};
 		Y += Pitch;
 		Out.Add(It);
@@ -206,7 +220,8 @@ void FBSMenuOptionsScreen::Rebuild()
 		float Hi = 1.f;
 		float Step = 0.05f;
 		const float* V = SliderOf(FString(Id), Lo, Hi, Step);
-		Row(Id, Label, EBSMenuItemKind::Slider, Percent(V != nullptr ? *V : 0.f), V != nullptr ? (*V - Lo) / (Hi - Lo) : 0.f);
+		const FString Shown = V == &Settings.Fov ? FString::FromInt(FMath::RoundToInt(Settings.Fov)) + FString(TEXT("\u00A0°")) : Percent(V != nullptr ? *V : 0.f);
+		Row(Id, Label, EBSMenuItemKind::Slider, Shown, V != nullptr ? (*V - Lo) / (Hi - Lo) : 0.f);
 	};
 	auto Pick = [&](const TCHAR* Id, const FString& Label, const FString& Value) { Row(Id, Label, EBSMenuItemKind::Option, Value, 0.f); };
 	auto Switch = [&](const TCHAR* Id, const FString& Label, bool bOn) { Pick(Id, Label, FString(bOn ? TEXT("Oui") : TEXT("Non"))); };
@@ -223,27 +238,42 @@ void FBSMenuOptionsScreen::Rebuild()
 	{
 		const TCHAR* Modes[] = {TEXT("options.plein_ecran"), TEXT("options.plein_ecran_fenetre"), TEXT("options.fenetre")};
 		const FString Levels[] = {T(TEXT("options.fx_quality.low")), T(TEXT("options.fx_quality.medium")), T(TEXT("options.fx_quality.high")), FString(TEXT("Très haute"))};
+		const FString Details[] = {FString(TEXT("Selon la qualité")), Levels[0], Levels[1], Levels[2]};
 		Pick(TEXT("window"), T(TEXT("options.mode_d_affichage")), T(Modes[Settings.WindowMode]));
 		Switch(TEXT("vsync"), T(TEXT("options.synchronisation_verticale")), Settings.bVSync);
 		Pick(TEXT("fps"), T(TEXT("options.limite_d_images_s")),
 			Settings.FpsLimit == 0 ? T(TEXT("options.illimite")) : Texts.Format(TEXT("options.fps"), {FString::FromInt(Settings.FpsLimit)}));
 		Pick(TEXT("quality"), FString(TEXT("Qualité graphique")), Levels[Settings.Quality]);
-		Slide(TEXT("render_scale"), T(TEXT("options.echelle_de_rendu_d")));
+		Pick(TEXT("shadows"), T(TEXT("options.ombres")), Details[Settings.Shadows + 1]);
+		Pick(TEXT("fx"), T(TEXT("options.fx_quality")), Details[Settings.EffectsQuality + 1]);
+		Switch(TEXT("native"), T(TEXT("options.resolution_native")), Settings.bNativeResolution);
+		// Sans résolution native, 100 % vaut 1080 lignes au plus ; avec, le curseur ne commande plus rien
+		Slide(TEXT("render_scale"), FString(TEXT("Échelle de rendu 3D (100\u00A0% : 1080p au plus)")));
+		Out[Out.Num() - 1].bEnabled = !Settings.bNativeResolution;
+		Slide(TEXT("fov"), T(TEXT("options.champ_de_vision")));
+		Switch(TEXT("taa"), T(TEXT("options.taa")), Settings.bTemporalAA);
+		Switch(TEXT("ssao"), T(TEXT("options.occlusion_ambiante_ssao")), Settings.bAmbientOcclusion);
+		Switch(TEXT("glow"), T(TEXT("options.halo_lumineux_glow")), Settings.bGlow);
 	}
 	else if (Tab == 2)
 	{
-		const TCHAR* Blind[] = {TEXT("options.colorblind.none"), TEXT("options.colorblind.protanopia"), TEXT("options.colorblind.deuteranopia"), TEXT("options.colorblind.tritanopia")};
 		if (bAimWired)
 		{
 			Slide(TEXT("mouse"), T(TEXT("options.sensibilite_souris")));
 			Slide(TEXT("pad"), T(TEXT("options.sensibilite_manette")));
 			Switch(TEXT("invert"), T(TEXT("options.inverser_l_axe_vertical")), Settings.bInvertY);
-			Switch(TEXT("assist"), T(TEXT("options.aim_assist")), Settings.bAimAssist);
 		}
+		Switch(TEXT("assist"), T(TEXT("options.aim_assist")), Settings.bAimAssist);
+		Switch(TEXT("reserve"), T(TEXT("options.offer_reserve")), Settings.bOfferReserve);
+		Slide(TEXT("vibration"), T(TEXT("options.vibrations")));
+		Slide(TEXT("shake"), T(TEXT("options.secousse_de_l_ecran")));
+	}
+	else if (Tab == 3)
+	{
+		const TCHAR* Blind[] = {TEXT("options.colorblind.none"), TEXT("options.colorblind.protanopia"), TEXT("options.colorblind.deuteranopia"), TEXT("options.colorblind.tritanopia")};
 		Slide(TEXT("hud_scale"), T(TEXT("options.hud_scale")));
 		Slide(TEXT("hud_opacity"), T(TEXT("options.hud_opacity")));
 		Pick(TEXT("colorblind"), T(TEXT("options.colorblind_mode")), T(Blind[Settings.Colorblind]));
-		Switch(TEXT("reserve"), T(TEXT("options.offer_reserve")), Settings.bOfferReserve);
 		const TCHAR* Shots[] = {TEXT("options.cinematic_camera.full"), TEXT("options.cinematic_camera.reduced"), TEXT("options.cinematic_camera.off")};
 		Pick(TEXT("cinematic"), T(TEXT("options.cinematic_camera")), T(Shots[Settings.Cinematic]));
 		Switch(TEXT("motion"), FString(TEXT("Réduire les animations")), Settings.bReduceMotion);
@@ -261,7 +291,10 @@ void FBSMenuOptionsScreen::Rebuild()
 	Reset.Label = TEXT("Valeurs par défaut");
 	Reset.Tag = FString();
 	Reset.Rect = {X, F.Bottom() - 88.f, 300.f, 56.f};
-	if (Tab != 3) { Out.Add(Reset); } // la page des commandes ne règle rien
+	if (Tab != CommandsTab)   // ce bouton ne touche pas aux commandes
+	{
+		Out.Add(Reset);
+	}
 	Page.Set(Out, FString(TEXT("tab:")) + FString::FromInt(Tab));
 }
 
@@ -314,7 +347,7 @@ void FBSMenuOptionsScreen::OnAccept(const FBSMenuItem& Item)
 	}
 	else if (Item.Id == FString(TEXT("defaults")))
 	{
-		Ask(FString(TEXT("Rétablir les réglages ?")), FString(TEXT("Son, vidéo et jeu reviennent à leurs valeurs par défaut.")), T(TEXT("confirm.ok")), T(TEXT("confirm.cancel")), {TEXT("defaults"), FString()});
+		Ask(FString(TEXT("Rétablir les réglages ?")), FString(TEXT("Son, vidéo, jeu et confort reviennent à leurs valeurs par défaut.")), T(TEXT("confirm.ok")), T(TEXT("confirm.cancel")), {TEXT("defaults"), FString()});
 	}
 	else if (Item.Kind == EBSMenuItemKind::Option)
 	{
@@ -361,6 +394,12 @@ void FBSMenuOptionsScreen::OnAdjust(const FBSMenuItem& Item, int32 Step)
 	else if (Is(TEXT("flash"))) { Settings.bPhotosensitive = !Settings.bPhotosensitive; }
 	else if (Is(TEXT("reserve"))) { Settings.bOfferReserve = !Settings.bOfferReserve; }
 	else if (Is(TEXT("invert"))) { Settings.bInvertY = !Settings.bInvertY; }
+	else if (Is(TEXT("shadows"))) { Settings.Shadows = CycleDetail(Settings.Shadows, Step); }
+	else if (Is(TEXT("fx"))) { Settings.EffectsQuality = CycleDetail(Settings.EffectsQuality, Step); }
+	else if (Is(TEXT("native"))) { Settings.bNativeResolution = !Settings.bNativeResolution; }
+	else if (Is(TEXT("taa"))) { Settings.bTemporalAA = !Settings.bTemporalAA; }
+	else if (Is(TEXT("ssao"))) { Settings.bAmbientOcclusion = !Settings.bAmbientOcclusion; }
+	else if (Is(TEXT("glow"))) { Settings.bGlow = !Settings.bGlow; }
 	else if (Is(TEXT("assist"))) { Settings.bAimAssist = !Settings.bAimAssist; }
 	else { return; }
 	Changed(true);
@@ -374,7 +413,8 @@ void FBSMenuOptionsScreen::OnSlide(const FBSMenuItem& Item, float Ratio)
 	if (float* V = SliderOf(Item.Id, Lo, Hi, Unit))
 	{
 		const float Next = FMath::Clamp(Lo + (Hi - Lo) * Ratio, Lo, Hi);
-		const float Snapped = static_cast<float>(FMath::RoundToInt(Next * 100.f)) / 100.f;
+		const float Grain = Unit >= 1.f ? Unit : 0.01f;   // des degrés entiers, sinon le pour cent
+		const float Snapped = static_cast<float>(FMath::RoundToInt(Next / Grain)) * Grain;
 		if (FMath::Abs(Snapped - *V) > 0.001f)
 		{
 			*V = Snapped;
@@ -415,20 +455,20 @@ void FBSMenuOptionsScreen::OnPaint(IBSMenuCanvas& C) const
 	C.Text(F.X + 48.f, F.Y + 84.f, FString(TEXT("Options")), BSMenuDraw::Title(60.f));
 	const float TabX = BSMenuDraw::KeyHintRight(C, F.Right() - 48.f, F.Y + 80.f, FString(Env.bPad ? TEXT("RB") : TEXT("E")), FString(TEXT("Onglets")));
 	BSMenuDraw::KeyHintRight(C, TabX - 4.f, F.Y + 80.f, FString(Env.bPad ? TEXT("LB") : TEXT("Q")), FString());
-	if (Tab == 3)
+	if (Tab == CommandsTab)
 	{
 		const float X = F.X + 48.f;
 		const float RowW = F.W - 96.f;
 		C.Text(X + RowW * 0.42f, F.Y + 236.f, FString(TEXT("Clavier et souris")), BSMenuDraw::Label(18.f, Steel));
 		C.Text(X + RowW * 0.74f, F.Y + 236.f, FString(TEXT("Manette")), BSMenuDraw::Label(18.f, Steel));
 		float Y = F.Y + 254.f;
-		for (const FCommand& Cmd : Commands)
+		for (const FBSMenuCommand& Cmd : Commands.Num() > 0 ? Commands : StartCommands)
 		{
-			C.Box({X, Y + 53.f, RowW, 1.f}, Steel.WithA(0.12f));
-			C.Text(X + 24.f, Y + 35.f, FString(Cmd.Action), BSMenuDraw::Body(21.f));
-			BSMenuDraw::Key(C, X + RowW * 0.42f, Y + 35.f, FString(Cmd.Keys));
-			BSMenuDraw::Key(C, X + RowW * 0.74f, Y + 35.f, FString(Cmd.Pad));
-			Y += 54.f;
+			C.Box({X, Y + 51.f, RowW, 1.f}, Steel.WithA(0.12f));
+			C.Text(X + 24.f, Y + 38.f, Cmd.Action, BSMenuDraw::Body(21.f));
+			BSMenuDraw::Key(C, X + RowW * 0.42f, Y + 38.f, Cmd.Keys);
+			BSMenuDraw::Key(C, X + RowW * 0.74f, Y + 38.f, Cmd.Pad);
+			Y += 52.f;
 		}
 	}
 	DrawItems(C);

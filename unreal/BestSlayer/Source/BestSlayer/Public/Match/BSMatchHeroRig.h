@@ -97,6 +97,7 @@ public:
 	static void ReleaseAttack(const AActor* Actor);
 	/** Fin de partie : plus aucune entrée n'arrive au kit, et rien de ce qui se préparait ne part. */
 	void SetInputLocked(bool bLocked);
+	bool IsInputLocked() const { return bInputLocked; }
 
 	// --- Lecture (HUD, partie) --------------------------------------------------------------------------------------
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") bool IsReady() const;

@@ -200,8 +200,6 @@ private:
 	void Refuse(const FString& Code);
 	/** Son d'un événement qui commence, propre à son type. */
 	void SoundEventStart(EBSMatchEventType Type) const;
-	/** Dépouille d'un boss de mi-parcours : elle s'enfonce dans le sol avant de disparaître. */
-	void SinkCorpse(float Dt);
 	void Sound(const TCHAR* Name, const FVector& At, const FString& Who = FString(), bool bBoss = false) const;
 	void SyncStats();
 
@@ -304,7 +302,6 @@ private:
 	bool bBossUp = false;
 	float BossOrderDamage = 1.f;
 	TWeakObjectPtr<ABSBossBase> Corpse;
-	float CorpseAge = 0.f;
 	/** Portail de la Faille à l'écran, et accepté : ignoré, il se referme avec un son et un mot. */
 	bool bPortalUp = false;
 	bool bPortalTaken = false;
