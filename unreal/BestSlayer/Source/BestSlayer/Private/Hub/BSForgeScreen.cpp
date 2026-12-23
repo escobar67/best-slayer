@@ -12,7 +12,6 @@ namespace BSForgeScreenDetail
 	const FBSMenuColor IronDark = FBSMenuColor::Hex(0x11100F);
 	const FBSMenuColor Rust = FBSMenuColor::Hex(0xD0705F);
 	const FBSMenuColor Notch = FBSMenuColor::Hex(0xD6B268);
-	const FBSMenuColor Better{0.55f, 0.95f, 0.6f, 1.f};
 	const FBSMenuColor Warn{0.91f, 0.81f, 0.85f, 1.f};
 	const FBSMenuColor Ember{1.f, 0.46f, 0.13f, 1.f};
 	const FBSMenuColor HotWhite{1.f, 0.93f, 0.78f, 1.f};
@@ -369,7 +368,11 @@ bool FBSForgeScreen::OnInput(EBSMenuInput In)
 	case EBSMenuInput::Accept: Pay(); return true;
 	case EBSMenuInput::Start: OnBack(); return true;
 	case EBSMenuInput::Interact:
-		if (Time > BSForgeScreenDetail::GuardS) { OnBack(); }
+		if (Time > BSForgeScreenDetail::GuardS)
+		{
+			bClosedByInteract = true;
+			OnBack();
+		}
 		return true;
 	default: return false;
 	}
@@ -451,7 +454,7 @@ void FBSForgeScreen::PaintRows(IBSMenuCanvas& C, const FLayout& L) const
 	const TArray<FBSForgeSheetRow>& List = Rows();
 	if (List.IsEmpty())
 	{
-		C.Paragraph(L.List.X, RowTop + 44.f, L.Right - L.Left, T(Sheet.ItemsHint()), Body(24.f, InkDim), 34.f, 3);
+		C.Paragraph(L.List.X, RowTop + 44.f, L.Right - L.Left, ItemsHint(), Body(24.f, InkDim), 34.f, 3);
 		return;
 	}
 	for (int32 I = 0; I < List.Num(); ++I)
@@ -524,8 +527,15 @@ void FBSForgeScreen::PaintRows(IBSMenuCanvas& C, const FLayout& L) const
 	}
 	if (bItems)
 	{
-		C.Paragraph(L.List.X, RowTop + RowStep * static_cast<float>(List.Num()) + 40.f, L.List.W - 20.f, T(Sheet.ItemsHint()), Body(20.f, InkDim.WithA(0.85f)), 28.f, 3);
+		C.Paragraph(L.List.X, RowTop + RowStep * static_cast<float>(List.Num()) + 40.f, L.List.W - 20.f, ItemsHint(), Body(20.f, InkDim.WithA(0.85f)), 28.f, 3);
 	}
+}
+
+FString FBSForgeScreen::ItemsHint() const
+{
+	const FString Key = Sheet.ItemsHint();
+	// La phrase de Godot promet un effet plus fort sur un objet rare ; la règle donne la même force à toutes les raretés
+	return Key == TEXT("forge.enchant_open") ? FString(TEXT("Un effet en plus sur un objet, payé en sève de néon. Même force pour toutes les raretés.")) : T(Key);
 }
 
 FString FBSForgeScreen::WeaponImage(const FString& HeroId)
@@ -804,11 +814,13 @@ void FBSForgeScreen::PaintFooter(IBSMenuCanvas& C, const FLayout& L) const
 	{
 		X = KeyHintRight(C, X - 36.f, 1030.f, TEXT("‹ ›"), TEXT("Changer d'objet"));
 	}
-	if (!Status.IsEmpty())
+	// Un refus déjà écrit sous le bouton ne se répète pas ici
+	const FBSForgeSheetRow* Shown = SelectedRow();
+	if (!Status.IsEmpty() && (bStatusOk || Shown == nullptr || Shown->Refusal.IsEmpty()))
 	{
 		const float In = Env.bReduceMotion ? 1.f : Ease(Time, StatusAt, 0.18f);
 		const FBSMenuLayer Layer(C, In, 0.f, 8.f * (1.f - In));
-		C.TextFit(L.Left, 1030.f, X - L.Left - 40.f, Status, Body(22.f, bStatusOk ? Better : Warn));
+		C.TextFit(L.Left, 1030.f, X - L.Left - 40.f, Status, Body(22.f, bStatusOk ? GoldLight : Warn));
 	}
 }
 

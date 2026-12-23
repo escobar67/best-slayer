@@ -43,7 +43,7 @@ protected:
 /**
  * Forge d'une partie complète : ouverte par [Interagir] en préparation et entre deux vagues (ABSMatchDirector::PressInteract),
  * elle fige la partie en solo, paie sur la bourse de la partie et reporte aussitôt les stats sur le héros. Tient aussi le
- * compte des objets pris : c'est lui qui annonce et pose les transformations (Bourreau, Orage, Colosse…).
+ * compte des objets pris ; les transformations (Bourreau, Orage, Colosse…) sont posées et annoncées par la partie (TakeItem).
  *
  * Toutes les règles sont dans FBSForgeSession (sans moteur). Console : `bs.Forge` ouvre l'écran, `bs.Forge riche` remplit
  * d'abord la bourse.

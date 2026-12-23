@@ -139,6 +139,8 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **HF-3. Au hub, on incarne le dernier héros joué.** Le vestiaire change le personnage sur place, sans recharger. Godot faisait de même au vestiaire.
 - **HF-4. Le mannequin est en paille** (bois dans Godot) : c'est la cible, elle doit se détacher des poteaux. L'onde d'entraînement ne sert que pour Brèche, part seulement atelier ouvert, montre sa portée (éclats rouges, corps à corps) et ne coûte aucun PV.
 - **HF-6. Au hub, l'ultime est toujours prêt** : jauge pleine dès l'arrivée, après un échange de héros et dès qu'il est parti, comme Godot.
+- **HF-7. Un pacte refusé garde la touche d'interaction** : devant l'autel, F dit pourquoi le pacte est refusé et n'ouvre pas la forge. La phrase de l'onglet Objets dit « même force pour toutes les raretés » : c'est la règle codée, le texte de Godot (`fr.po`) promettait le contraire.
+- **HF-8. Natte de paille sous le mannequin** au lieu du tapis rouge : le rouge reste au corps à corps, l'onde d'exercice s'y lit.
 - **HF-5. Historique : 20 parties gardées, 5 affichées**, avec « Copier » et « Rejouer » la graine.
 
 ## 4. Poser une question

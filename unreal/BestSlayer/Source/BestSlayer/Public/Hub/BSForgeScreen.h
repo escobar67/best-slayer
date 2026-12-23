@@ -25,6 +25,9 @@ public:
 	/** Ferme avec le son de retour (touche Interagir). */
 	void Close() { OnBack(); }
 
+	/** Fermé par la touche qui l'avait ouvert. */
+	bool IsClosedByInteract() const { return bClosedByInteract; }
+
 	bool IsOnItems() const { return bItems; }
 	const FBSForgeSheet& GetSheet() const { return Sheet; }
 	/** Ligne montrée dans la fiche ; nullptr sans ligne. */
@@ -60,7 +63,11 @@ private:
 		FBSMenuRect Detail;
 	};
 
+	/** Phrase de l'onglet Objets. */
+	FString ItemsHint() const;
+
 	FBSForgeSheet Sheet;
+	bool bClosedByInteract = false;
 	bool bItems = false;
 	int32 ItemIndex = -1;
 	int32 Selected = -1;

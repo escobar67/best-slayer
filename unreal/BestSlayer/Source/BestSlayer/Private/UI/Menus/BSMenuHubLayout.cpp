@@ -46,6 +46,7 @@ namespace BSMenuHubLayoutDetail
 	public:
 		explicit FKit(TArray<FBSMenuHubFace>& InFaces) : Faces(InFaces) {}
 		TArray<FBSMenuHubLight> Lights;
+		TArray<FBSMenuHubLight> Moons;
 		TArray<FBSMenuHubBlock> Blocks;
 
 		void Quad(const FVector& A, const FVector& B, const FVector& C, const FVector& D, EMat M)
@@ -291,6 +292,19 @@ namespace BSMenuHubLayoutDetail
 			}
 		}
 
+		/** Appoint froid et large : la lune entre dans la galerie et détache la station du fond, sans vaciller ni toucher au compte des flammes. */
+		void Moon(const FVector& P, float Energy, float Range)
+		{
+			FBSMenuHubLight L;
+			L.At = P;
+			L.R = 0.6f;
+			L.G = 0.76f;
+			L.B = 1.f;
+			L.Energy = Energy;
+			L.Range = Range;
+			Moons.Add(L);
+		}
+
 		void Candelabra(const FFrame& F, const FVector& Foot, bool bLit)
 		{
 			Cone(F, Foot, 0.06f, 0.045f, 2.f, 6, EMat::Iron);
@@ -484,8 +498,8 @@ namespace BSMenuHubLayoutDetail
 
 	void Training(FKit& K, const FFrame& W)
 	{
-		// Tapis rouge sombre bordé de bronze sous le mannequin
-		K.Box(W, {5.2f, 0.03f, 6.4f}, {-10.4f, 0.015f, -5.6f}, EMat::Cloth);
+		// Natte de paille bordée de bronze sous le mannequin : l'onde rouge de l'exercice s'y lit, sur un tapis rouge elle se perdait
+		K.Box(W, {5.2f, 0.03f, 6.4f}, {-10.4f, 0.015f, -5.6f}, EMat::Straw);
 		for (const float S : {-1.f, 1.f})
 		{
 			K.Box(W, {0.06f, 0.012f, 6.f}, {-10.4f + S * 2.4f, 0.034f, -5.6f}, EMat::Bronze);
@@ -593,7 +607,8 @@ namespace BSMenuHubLayoutDetail
 		K.Cone(W, Stand + FVector(0, 1.66f, 0), 0.14f, 0.1f, 0.3f, 8, EMat::Bronze);
 		// Une lanterne éclaire l'armoire : sans elle la station disparaît dans la galerie
 		K.LanternPost(W, A + FVector(0.7f, 0, -1.7f));
-		K.Warm(A + FVector(2.4f, 2.6f, 1.6f), 8.f, 8.f);
+		K.Warm(A + FVector(2.4f, 2.6f, 1.6f), 20.f, 9.f);
+		K.Moon(A + FVector(5.f, 5.2f, -1.5f), 110.f, 18.f);
 
 		// Stèle des records : ardoise gravée de lignes de bronze
 		const FVector R(14.1f, 0, 3.f);
@@ -612,7 +627,8 @@ namespace BSMenuHubLayoutDetail
 			K.Candelabra(East, {S * 1.75f, 0, 0.1f}, S > 0.f);
 		}
 		// La stèle se lit de loin : une flamme la prend de face, l'autre côté de l'établi sort de la nuit
-		K.Warm(R + FVector(-2.2f, 2.9f, 0), 11.f, 10.f);
+		K.Warm(R + FVector(-2.2f, 2.9f, 0), 24.f, 11.f);
+		K.Moon(R + FVector(-5.f, 5.2f, 2.f), 110.f, 18.f);
 
 		// Établi : enclume, marteau, coffret, meule
 		const FVector B(13.9f, 0, -6.f);
@@ -635,7 +651,8 @@ namespace BSMenuHubLayoutDetail
 		K.Disc(W, B + FVector(0.3f, 0.75f, -2.f), 0.42f, 0.14f, 16, EMat::Mid, Pi * 0.5f);
 		K.Box(W, {0.6f, 0.5f, 0.3f}, B + FVector(0.3f, 0.25f, -2.f), EMat::Wood);
 		K.LanternPost(W, B + FVector(0.6f, 0, 1.9f));
-		K.Warm(B + FVector(-1.f, 2.6f, -1.2f), 9.f, 9.f);
+		K.Warm(B + FVector(-1.f, 2.6f, -1.2f), 22.f, 10.f);
+		K.Moon(B + FVector(-5.f, 5.2f, -1.5f), 110.f, 18.f);
 	}
 
 	// ------------------------------------------------------------------------------------------- Lointain
@@ -729,6 +746,10 @@ FBSMenuHubDecor BSMenuHubLayout::Build()
 		K.Block({S * (HalfX + 0.5f), H * 0.5f, 0}, {1.f, H, HalfZ * 2.f}, true);
 	}
 	Out.Lights = K.Lights;
+	for (const FBSMenuHubLight& Moon : K.Moons)
+	{
+		Out.Lights.Add(Moon);
+	}
 	Out.Blocks = K.Blocks;
 	return Out;
 }

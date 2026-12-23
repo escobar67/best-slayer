@@ -416,7 +416,7 @@ void ABSMenuHubActor::Tick(float DeltaSeconds)
 	Clock += DeltaSeconds;
 	if (VeilGlow != nullptr)
 	{
-		VeilGlow->SetScalarParameterValue(TEXT("Intensity"), 0.32f + 0.08f * FMath::Sin(Clock * 0.9f));
+		VeilGlow->SetScalarParameterValue(TEXT("Intensity"), 0.5f + 0.1f * FMath::Sin(Clock * 0.9f));
 	}
 	for (const FFlame& Flame : Flames)
 	{

@@ -261,6 +261,7 @@ void UBSForgeSubsystem::HandleItem(int32 TakenSlot, const FBSItemDef& Item)
 	if (FBSForgeSession* Forge = TakenSlot == Slot() ? Session() : nullptr)
 	{
 		Forge->NoteItem(Item);
+		bPreloadListed = false; // son image part devant, avant qu'il ouvre l'écran
 	}
 }
 
@@ -386,12 +387,13 @@ void UBSForgeSubsystem::PushSheet(FBSForgeSession& Forge)
 
 void UBSForgeSubsystem::Close()
 {
+	// Fermé par la touche qui ouvre : attendre qu'elle remonte, sinon elle rouvrirait aussitôt
+	bWaitRelease = Screen.IsValid() && Screen->IsClosedByInteract();
 	Screen.Reset();
 	if (Backdrop != nullptr)
 	{
 		Backdrop->RemoveFromParent();
 	}
-	bWaitRelease = true;
 	ClosedAt = GetWorld()->GetRealTimeSeconds();
 }
 
@@ -435,7 +437,23 @@ void UBSForgeSubsystem::TickPreload()
 		{
 			Preloads.AddUnique(Row.Art);
 		}
-		Preloads.Add(FBSForgeScreen::WeaponImage(Sheet.HeroId));
+		for (const FBSForgeSheetItem& Item : Sheet.Items)
+		{
+			Preloads.AddUnique(Item.Emblem);
+		}
+		// Les bonus proposés se tirent à l'ouverture : tous partent devant, sans toucher au tirage
+		if (Sheet.Items.Num() > 0)
+		{
+			for (const FString& Art : FBSForgeSession::EnchantArtFiles())
+			{
+				Preloads.AddUnique(Art);
+			}
+		}
+		for (const FBSForgeCost& Coin : Sheet.Purse)
+		{
+			Preloads.AddUnique(Coin.Icon);
+		}
+		Preloads.AddUnique(FBSForgeScreen::WeaponImage(Sheet.HeroId));
 	}
 	if (Preloads.Num() > 0)
 	{

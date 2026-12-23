@@ -459,7 +459,8 @@ BS_TEST(FBSMatchRunKeyTaken, "BestSlayer.MatchRun.ToucheInteragir")
 	for (int32 i = 0; i < 60 * 3600 && !S.Run.GetState().IsOver(); ++i)
 	{
 		S.Step();
-		const bool bAsks = !S.Run.Prompt(1).IsEmpty() && S.Run.PromptActs(1);
+		const bool bAltar = S.Run.GetEvents().Active().Type == EBSMatchEventType::Altar;
+		const bool bAsks = !S.Run.Prompt(1).IsEmpty() && (S.Run.PromptActs(1) || bAltar);
 		BS_TRUE("prise si et seulement si une invite l'attend", S.Run.IsInteractTaken(1) == bAsks);
 		Taken += S.Run.IsInteractTaken(1) ? 1 : 0;
 		Free += S.Run.IsInteractTaken(1) ? 0 : 1;

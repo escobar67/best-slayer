@@ -250,6 +250,7 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 {
 	using namespace BSMenuHubDetail;
 	const FString KeyName(Env.bPad ? TEXT("X") : TEXT("F"));
+	const FBSMenuRect Panel = Workshop.IsOpen() ? WorkshopRect(C) : FBSMenuRect{};
 	TArray<FBSMenuRect> Placed;
 	for (const FBSMenuHubLabel& L : Labels)
 	{
@@ -267,6 +268,11 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 		const float H = L.Sub.IsEmpty() ? 46.f : 76.f;
 		FBSMenuPoint Mid = BSMenuHub::ClampCenter(L.Anchor, {W * 0.5f, H * 0.5f}, C.Width(), IBSMenuCanvas::Height, Catalog.StationMarginPx);
 		FBSMenuRect R{Mid.X - W * 0.5f, Mid.Y - H * 0.5f, W, H};
+		// L'atelier ouvert occupe le coin : le nom d'une station se range à sa gauche au lieu de passer dessous
+		if (Workshop.IsOpen() && R.Right() > Panel.X && R.Y < Panel.Bottom() && Panel.Y < R.Bottom())
+		{
+			R.X = Panel.X - BSMenuHub::LabelGapPx - W;
+		}
 		R.Y -= BSMenuHub::LiftToClear(R, Placed, BSMenuHub::LabelGapPx);
 		Placed.Add(R);
 		const float Far = FMath::Clamp(1.25f - L.Distance * 0.045f, 0.62f, 1.f);
@@ -314,13 +320,18 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 	}
 }
 
+FBSMenuRect FBSMenuHubOverlay::WorkshopRect(const IBSMenuCanvas& C) const
+{
+	const float W = 560.f;
+	return FBSMenuRect{C.Width() - W - 48.f, 48.f, W, 92.f + 40.f * static_cast<float>(Workshop.GetGoals().Num()) + 14.f};
+}
+
 void FBSMenuHubOverlay::PaintWorkshop(IBSMenuCanvas& C) const
 {
 	using namespace BSMenuHubDetail;
 	const TArray<FBSMenuWorkshop::FGoal>& Goals = Workshop.GetGoals();
-	const float W = 560.f;
-	const float H = 92.f + 40.f * static_cast<float>(Goals.Num()) + 14.f;
-	const FBSMenuRect R{C.Width() - W - 48.f, 48.f, W, H};
+	const FBSMenuRect R = WorkshopRect(C);
+	const float W = R.W;
 	// « Toucher avec » dit une fois dans le titre plutôt qu'à chaque ligne
 	const FString Lead(TEXT("Toucher avec "));
 	bool bSameLead = true;

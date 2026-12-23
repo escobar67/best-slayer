@@ -438,6 +438,13 @@ BS_TEST(FBSForgeInteractTest, "BestSlayer.Forge.Ecran.TouchePourFermer")
 	S.Tick(0.4f);
 	S.Input(EBSMenuInput::Interact);
 	BS_TRUE("la même touche referme", S.HasEvent(TEXT("close")));
+	BS_TRUE("et la partie attend qu'elle remonte", S.IsClosedByInteract());
+	FBSForgeScreen Esc(ForgeData().Texts, R.Build());
+	Esc.Resize(1920.f);
+	Esc.Tick(0.4f);
+	Esc.Input(EBSMenuInput::Back);
+	BS_TRUE("Échap ferme aussi", Esc.HasEvent(TEXT("close")));
+	BS_FALSE("sans bloquer la touche", Esc.IsClosedByInteract());
 	BS_PASS;
 }
 

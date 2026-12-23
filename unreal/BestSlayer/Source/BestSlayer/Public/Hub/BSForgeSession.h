@@ -46,6 +46,9 @@ public:
 	/** Stats recréées (réapparition) : repose transformations et forge sans rien racheter. */
 	void Reattach(FBSHeroStats& Stats);
 
+	/** Illustrations de tous les bonus, pour les lire avant l'ouverture. */
+	static TArray<FString> EnchantArtFiles();
+
 	/** Écran à montrer. Craft : flux « craft:<emplacement> », tiré une fois par objet puis gardé ; nul : aucun tirage. */
 	FBSForgeSheet Build(const FBSForgeAccess& Access, const FBSHeroStats& Stats, const FBSWallet& Purse, FBSGameRng* Craft);
 	FBSForgeAnswer Buy(const FString& Action, const FBSForgeAccess& Access, FBSHeroStats& Stats, const FBSWallet& Purse);

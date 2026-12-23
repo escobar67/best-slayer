@@ -162,7 +162,7 @@ public:
 	/** L'invite du moment attend [Interagir] ; faux si elle ne fait qu'informer. */
 	bool PromptActs(int32 Slot) const;
 	/** [Interagir] sert ici même : une invite est affichée et elle attend la touche. Faux : la touche appelle le Forgeron. */
-	bool IsInteractTaken(int32 Slot) const { return PromptActs(Slot) && !Prompt(Slot).IsEmpty(); }
+	bool IsInteractTaken(int32 Slot) const;
 	FString BuyFromMerchant(int32 Slot, int32 Index);
 
 	// --- Sorties, dans l'ordre --------------------------------------------------------------------------------------

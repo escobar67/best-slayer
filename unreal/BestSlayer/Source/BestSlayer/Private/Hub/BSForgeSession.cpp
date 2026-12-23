@@ -2,16 +2,17 @@
 
 namespace BSForgeSessionDetail
 {
-	/** Illustration d'un bonus : icônes peintes du jeu, choisies pour ce que le bonus change. */
+	struct FEnchantArt { const TCHAR* Id; const TCHAR* Path; };
+	/** Illustration de chaque bonus : icônes peintes du jeu, choisies pour ce que le bonus change. */
+	static const FEnchantArt EnchantArts[] = {{TEXT("fil_astre"), TEXT("cards/emblem_puissance.png")}, {TEXT("foudre"), TEXT("cards/emblem_cadence.png")},
+		{TEXT("vif_argent"), TEXT("cards/emblem_mobilite.png")}, {TEXT("oeil_faille"), TEXT("v3/forge_mut_tranchant.png")},
+		{TEXT("braise"), TEXT("cards/emblem_item_finisher_explosif.png")}, {TEXT("acier_rouille"), TEXT("cards/emblem_armure.png")},
+		{TEXT("seve_vive"), TEXT("cards/emblem_vitalite.png")}, {TEXT("echo"), TEXT("cards/emblem_recharge.png")},
+		{TEXT("dash_vif"), TEXT("v3/icon_dash.png")}, {TEXT("competence_forte"), TEXT("cards/emblem_canalisation.png")}};
+
 	FString EnchantArt(const FString& Id)
 	{
-		struct FArt { const TCHAR* Id; const TCHAR* Path; };
-		static const TArray<FArt> List = {{TEXT("fil_astre"), TEXT("cards/emblem_puissance.png")}, {TEXT("foudre"), TEXT("cards/emblem_cadence.png")},
-			{TEXT("vif_argent"), TEXT("cards/emblem_mobilite.png")}, {TEXT("oeil_faille"), TEXT("v3/forge_mut_tranchant.png")},
-			{TEXT("braise"), TEXT("cards/emblem_item_finisher_explosif.png")}, {TEXT("acier_rouille"), TEXT("cards/emblem_armure.png")},
-			{TEXT("seve_vive"), TEXT("cards/emblem_vitalite.png")}, {TEXT("echo"), TEXT("cards/emblem_recharge.png")},
-			{TEXT("dash_vif"), TEXT("v3/icon_dash.png")}, {TEXT("competence_forte"), TEXT("cards/emblem_canalisation.png")}};
-		for (const FArt& A : List)
+		for (const FEnchantArt& A : EnchantArts)
 		{
 			if (Id == A.Id) { return A.Path; }
 		}
@@ -30,6 +31,16 @@ FBSForgeSession::FBSForgeSession(const FBSForgeData& InData, const FString& InHe
 {
 	Scales.Load(HeroJson, PickupRadiusM);
 	Items.Configure(Data.Items.StatMap, Data.Items.Transformations, HeroId);
+}
+
+TArray<FString> FBSForgeSession::EnchantArtFiles()
+{
+	TArray<FString> Out;
+	for (const BSForgeSessionDetail::FEnchantArt& A : BSForgeSessionDetail::EnchantArts)
+	{
+		Out.Add(A.Path);
+	}
+	return Out;
 }
 
 void FBSForgeSession::NoteItem(const FBSItemDef& Item)

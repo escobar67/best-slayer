@@ -129,6 +129,7 @@ private:
 	FBSMenuColor CueTint;
 	float CueAt = -10.f;
 	float CueS = 0.f;
+	FBSMenuRect WorkshopRect(const IBSMenuCanvas& C) const;
 	void PaintWorkshop(IBSMenuCanvas& C) const;
 };
 
