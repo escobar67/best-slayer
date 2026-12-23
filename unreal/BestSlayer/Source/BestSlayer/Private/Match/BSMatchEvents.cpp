@@ -155,6 +155,7 @@ bool FBSEventsConfig::Load(const FBSFlatJson& Json, TArray<FString>& OutErrors)
 		}
 		case EBSMatchEventType::Convoy:
 		{
+			D.Model = Json.TextOr(K(TEXT("model")), FString());
 			D.Seconds = R.Num(K(TEXT("seconds")));
 			D.LootGoldBase = R.Int(K(TEXT("loot_gold_base")));
 			D.LootGoldPerWave = R.Int(K(TEXT("loot_gold_per_wave")));

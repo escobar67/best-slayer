@@ -4,6 +4,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 
 namespace
@@ -26,6 +27,9 @@ namespace
 	/** Pièces de la cassure de la Faille Instable, posées avant son trait vers le ciel. */
 	constexpr int32 MatchBreachSlit = 3;
 	const FLinearColor MatchRiftCore(0.92f, 0.84f, 1.f);
+	/** Les GLB importés regardent +Y d'Unreal (timon de l'épave vers +Z glTF) : même correction que presentation.json >
+	 *  mesh_yaw_deg, pour que l'avant du repère soit +X. Repère glTF, pas un réglage de jeu. */
+	constexpr float MatchModelYawDeg = -90.f;
 }
 
 ABSMatchMarker::ABSMatchMarker()
@@ -41,7 +45,8 @@ ABSMatchMarker::ABSMatchMarker()
 	Light->SetCastShadows(false);
 }
 
-ABSMatchMarker* ABSMatchMarker::Drop(UWorld& World, EBSMatchMark InKind, const FVector& Feet, float YawDeg, float InLife, bool bRift, float Scale)
+ABSMatchMarker* ABSMatchMarker::Drop(UWorld& World, EBSMatchMark InKind, const FVector& Feet, float YawDeg, float InLife, bool bRift, float Scale,
+	UStaticMesh* InModel)
 {
 	const FTransform Xf(FRotator(0.f, YawDeg, 0.f), Feet);
 	ABSMatchMarker* Mark = World.SpawnActorDeferred<ABSMatchMarker>(ABSMatchMarker::StaticClass(), Xf, nullptr, nullptr,
@@ -53,6 +58,7 @@ ABSMatchMarker* ABSMatchMarker::Drop(UWorld& World, EBSMatchMark InKind, const F
 	Mark->Kind = InKind;
 	Mark->Life = InLife;
 	Mark->SizeK = FMath::Max(Scale, 0.1f);
+	Mark->Model = InModel;
 	Mark->FinishSpawning(Xf);
 	Mark->Color = bRift ? MatchRift : MatchCold;
 	Mark->Build();
@@ -68,6 +74,24 @@ UStaticMeshComponent* ABSMatchMarker::Put(int32 Form, const FVector& At, const F
 		Shades.Add({InColor, Glow});
 	}
 	return Mesh;
+}
+
+bool ABSMatchMarker::PutModel()
+{
+	if (!Model)
+	{
+		return false;
+	}
+	// Échelle 1 : import_models.py ramène les mètres du GLB en centimètres (event_director.gd > convoy_visual : échelle 1)
+	UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(this);
+	Mesh->SetMobility(EComponentMobility::Movable);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetCanEverAffectNavigation(false);
+	Mesh->SetStaticMesh(Model);
+	Mesh->SetupAttachment(Base);
+	Mesh->SetRelativeRotation(FRotator(0.f, MatchModelYawDeg, 0.f));
+	Mesh->RegisterComponent();
+	return true;
 }
 
 void ABSMatchMarker::PutBeam(float FromZ)
@@ -212,7 +236,14 @@ void ABSMatchMarker::Build()
 	case EBSMatchMark::Convoy:
 	{
 		Color = MatchGold;
-		// Avant vers +X ; une roue avant cassée fait piquer le plateau
+		// Épave modélisée (events.json > convoi_ecrase > model), colonne d'or au-dessus comme dans Godot
+		if (PutModel())
+		{
+			PutBeam();
+			Light->SetRelativeLocation(FVector(-100, 60, 240));
+			break;
+		}
+		// Repli sans modèle importé. Avant vers +X ; une roue avant cassée fait piquer le plateau
 		const FRotator Lean(-5, 0, 7);
 		Put(Form(MatchForm::Cube), FVector(0, 0, 80), FVector(300, 170, 22), Lean, MatchWood, 0.f);
 		for (const float Side : {-1.f, 1.f})

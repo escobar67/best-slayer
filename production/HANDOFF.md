@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Porter les modèles 3D vers Unreal ») : **matières, tour 2 et reprise du contrôle AAA** (R18 à R33)
+  et **épave du convoi** (E19). Liseré teinté par la matière (RimAlbedo), reflet Godot converti (2 × s²), luminosité
+  avant le passage en linéaire, rugosité des cartes cuites remappée (Contremaître, Recycleur, Fissureur), ennemis et héros
+  en maillage plein (lods 1), Fissureur et épave `prp_convoi_epave` dans `models.json`. Le Convoi Écrasé pose l'épave
+  (`events.json > convoi_ecrase > model`, chargée en début de partie, formes simples en repli). Contrôles :
+  `check_materials.py`, `check_models.py`, test `BestSlayer.Match.Events.ConvoyModel`.
+  **Attend le PC** : compilation MSVC ; `prepare-models.ps1`, `import_models.py`, `setup_materials.py` ; `r.ForceLOD 0`
+  sans différence sur héros et ennemis ; épave du convoi à l'échelle, posée au sol, timon vers sa destination ; coût de
+  60 ennemis en maillage plein. Valeurs de liseré à poser dans `presentation.json > readability` (fil d'intégration).
 - 2026-12-23 (Claude, fil « Porter le tutoriel et l'entraînement vers Unreal ») : relecture du branchement. Consignes et
   interaction suivent les touches réglées par le joueur (elles restaient sur F et ZQSD) ; la dépouille des boss
   d'Entraînement garde sa dissolution au lieu de s'enfoncer avant. Contrôle AAA (T01 à T04, T06 à T10) :
