@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 11** : autel 7, coffre 6,5, Marchand 6 (PR 530) ; forge 7,
+  enchantement 6,5, hub 6 (PR 492) ; Fonderie : décor 7, lumière et lisibilité 6 (PR 529, R36 et R37 avant fusion) ; PvP 6 à 7 (PR 497, H60 avant
+  fusion) ; coop reprise 6,5 à 7 (PR 532, fusion conseillée). Rien vu en jeu.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 10** : écrans de coop en ligne (PR 528) entre 5,5 et 6,5 ;
   U34, U35, E42, E43 à corriger avant que la PR 520 ouvre la coop.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 9** : PR 525 tenue avec sa suite 527 (reprise de partie,
