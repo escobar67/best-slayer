@@ -9,6 +9,7 @@
 
 #include "BSBossTestData.h"
 #include "Bosses/BSBossLogic.h"
+#include "Combat/BSHeroCombat.h"
 
 namespace BSBossSharedTest
 {
@@ -169,6 +170,74 @@ BS_TEST(FBSBossStaggerAddAmountCloudTest, "BestSlayer.Bosses.StaggerAddAmountClo
 	BS_NEAR("Pas de décroissance pendant le délai", D.GetValue(), Threshold * 0.5f, 1e-4);
 	D.Tick();
 	BS_TRUE("Puis elle baisse", D.GetValue() < Threshold * 0.5f);
+	BS_PASS;
+}
+
+// Une étiquette du Fantassin par test : même nom et même gain que boss_stagger.gd (ABSBossBase::StaggerTagOf les reprend).
+
+BS_TEST(FBSStaggerChargeThrustTest, "BestSlayer.Bosses.Stagger.TagChargeThrust")
+{
+	const FBSBossCommonData Common = BSBossTestData::Common();
+	const FBSBossStagger S(Common, 1, 0.f);
+	const FName Tag(BSHeroTags::Name(EBSHitTag::ChargeThrust));
+	BS_TRUE("Étiquette Godot", Tag == FName(TEXT("estoc_charge")));
+	BS_NEAR("Gain de face", S.GainFor(Tag, false), Common.Stagger.FindRef(TEXT("gain_normal")), 1e-6);
+	BS_NEAR("Gain dans le dos", S.GainFor(Tag, true), Common.Stagger.FindRef(TEXT("gain_normal")), 1e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSStaggerRisingSlashTest, "BestSlayer.Bosses.Stagger.TagRisingSlash")
+{
+	const FBSBossCommonData Common = BSBossTestData::Common();
+	const FBSBossStagger S(Common, 1, 0.f);
+	const FName Tag(BSHeroTags::Name(EBSHitTag::RisingSlash));
+	BS_TRUE("Étiquette Godot", Tag == FName(TEXT("lame_montante")));
+	BS_NEAR("Gain de face", S.GainFor(Tag, false), Common.Stagger.FindRef(TEXT("gain_normal")), 1e-6);
+	BS_NEAR("Gain dans le dos", S.GainFor(Tag, true), Common.Stagger.FindRef(TEXT("gain_normal")), 1e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSStaggerDevourTest, "BestSlayer.Bosses.Stagger.TagDevour")
+{
+	const FBSBossCommonData Common = BSBossTestData::Common();
+	const FBSBossStagger S(Common, 1, 0.f);
+	const FName Tag(BSHeroTags::Name(EBSHitTag::Devour));
+	BS_TRUE("Étiquette Godot", Tag == FName(TEXT("estoc_devorant")));
+	BS_NEAR("Gain de face", S.GainFor(Tag, false), Common.Stagger.FindRef(TEXT("gain_normal")), 1e-6);
+	BS_NEAR("Gain dans le dos", S.GainFor(Tag, true), Common.Stagger.FindRef(TEXT("gain_normal")), 1e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSStaggerBladeTest, "BestSlayer.Bosses.Stagger.TagBlade")
+{
+	const FBSBossCommonData Common = BSBossTestData::Common();
+	const FBSBossStagger S(Common, 1, 0.f);
+	const FName Tag(BSHeroTags::Name(EBSHitTag::Blade));
+	BS_TRUE("Étiquette Godot", Tag == FName(TEXT("blade")));
+	BS_NEAR("Gain de face", S.GainFor(Tag, false), Common.Stagger.FindRef(TEXT("gain_blade")), 1e-6);
+	BS_NEAR("Gain dans le dos", S.GainFor(Tag, true), Common.Stagger.FindRef(TEXT("gain_blade_back")), 1e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSStaggerBladeUltTest, "BestSlayer.Bosses.Stagger.TagBladeUlt")
+{
+	const FBSBossCommonData Common = BSBossTestData::Common();
+	const FBSBossStagger S(Common, 1, 0.f);
+	const FName Tag(BSHeroTags::Name(EBSHitTag::BladeUlt));
+	BS_TRUE("Étiquette Godot", Tag == FName(TEXT("blade_ult")));
+	BS_NEAR("Gain de face", S.GainFor(Tag, false), Common.Stagger.FindRef(TEXT("gain_blade")), 1e-6);
+	BS_NEAR("Gain dans le dos", S.GainFor(Tag, true), Common.Stagger.FindRef(TEXT("gain_blade_back")), 1e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSStaggerRustBurstTest, "BestSlayer.Bosses.Stagger.TagRustBurst")
+{
+	const FBSBossCommonData Common = BSBossTestData::Common();
+	const FBSBossStagger S(Common, 1, 0.f);
+	const FName Tag(BSHeroTags::Name(EBSHitTag::RustBurst));
+	BS_TRUE("Étiquette Godot", Tag == FName(TEXT("rust_burst")));
+	BS_NEAR("Gain de face", S.GainFor(Tag, false), Common.Stagger.FindRef(TEXT("gain_normal")), 1e-6);
+	BS_NEAR("Gain dans le dos", S.GainFor(Tag, true), Common.Stagger.FindRef(TEXT("gain_normal")), 1e-6);
 	BS_PASS;
 }
 

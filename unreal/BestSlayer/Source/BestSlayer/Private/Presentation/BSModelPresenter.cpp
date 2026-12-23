@@ -18,6 +18,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Hero/BSHeroCharacter.h"
 #include "Materials/MaterialInterface.h"
+#include "Presentation/BSBladePresenter.h"
 #include "Presentation/BSClipAnimInstance.h"
 #include "Presentation/BSClipRules.h"
 #include "Presentation/BSPresentationData.h"
@@ -31,8 +32,8 @@ static_assert(static_cast<int32>(EBSBossState::Reposition) == BSClipRules::BossR
 namespace
 {
 	TAutoConsoleVariable<int32> CVarBSAnimators(TEXT("bs.Anim.Animators"),
-		0,
-		TEXT("1 : les personnages qui apparaissent ensuite choisissent leurs clips par les animateurs portés de Godot (Animation/). 0 : règles simples de la scène."),
+		1,
+		TEXT("1 (défaut) : les personnages qui apparaissent ensuite choisissent leurs clips par les animateurs portés de Godot (Animation/). 0 : règles simples de la scène."),
 		ECVF_Default);
 
 	const UBSGameDataSubsystem* PresenterGameData(const UObject* Context)
@@ -215,7 +216,7 @@ void UBSModelPresenter::SetBodyLift(float LiftCm)
 
 bool UBSModelPresenter::ShowsKitProps() const
 {
-	return Roster && Roster->ShowsProps();
+	return (Roster && Roster->ShowsProps()) || (BladeProps && BladeProps->ShowsProps());
 }
 
 float UBSModelPresenter::ClipLength(const FString& Name)
@@ -262,6 +263,7 @@ void UBSModelPresenter::BeginPlay()
 	if (ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner()); Hero && Hero->Combat)
 	{
 		CombatHandle = Hero->Combat->OnCombatEvent.AddUObject(this, &UBSModelPresenter::HandleCombatEvent);
+		KitHandle = Hero->Combat->OnFantassinEvent.AddUObject(this, &UBSModelPresenter::HandleFantassinEvent);
 	}
 	if (!bHasModel)
 	{
@@ -273,6 +275,11 @@ void UBSModelPresenter::BeginPlay()
 		Roster = NewObject<UBSRosterPresenter>(this);
 		Roster->Start(*this);
 		return;
+	}
+	if (const ABSHeroCharacter* BladeHero = Cast<ABSHeroCharacter>(GetOwner()); BladeHero && BladeHero->Combat)
+	{
+		BladeProps = NewObject<UBSBladePresenter>(this);
+		BladeProps->Start(*this);
 	}
 	if ((bUseAnimators || CVarBSAnimators.GetValueOnGameThread() > 0) && CreateAnimators() && HeroAnimator)
 	{
@@ -291,9 +298,15 @@ void UBSModelPresenter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		Roster->Stop();
 		Roster = nullptr;
 	}
+	if (BladeProps)
+	{
+		BladeProps->Stop();
+		BladeProps = nullptr;
+	}
 	if (ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner()); Hero && Hero->Combat && CombatHandle.IsValid())
 	{
 		Hero->Combat->OnCombatEvent.Remove(CombatHandle);
+		Hero->Combat->OnFantassinEvent.Remove(KitHandle);
 	}
 	if (ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner()); Hero && Hero->Combat)
 	{
@@ -327,6 +340,10 @@ void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	}
 	else if (ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner()))
 	{
+		if (BladeProps)
+		{
+			BladeProps->Advance();
+		}
 		if (!StagedKey.IsEmpty())
 		{
 			return; // fin de partie : la mise en scène tient le modèle
@@ -799,6 +816,27 @@ void UBSModelPresenter::ApplyClipCommand(const FBSClipCommand& Command)
 	Playing = Command.Clip;
 }
 
+void UBSModelPresenter::HandleFantassinEvent(const FBSFantassinEventData& Event)
+{
+	if (!HeroAnimator)
+	{
+		return; // règles simples : aucun geste de compétence
+	}
+	if (Event.Type == EBSFantassinEvent::BladeThrow || Event.Type == EBSFantassinEvent::SpinThrow)
+	{
+		HeroAnimator->OnSkill();
+	}
+	else if (Event.Type == EBSFantassinEvent::UltWindup)
+	{
+		HeroAnimator->OnUltimate();
+	}
+	else
+	{
+		return;
+	}
+	FlushHeroAnimator();
+}
+
 void UBSModelPresenter::HandleCombatEventAnimator(const FBSCombatEventData& Event)
 {
 	const ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner());
@@ -825,12 +863,33 @@ void UBSModelPresenter::HandleCombatEventAnimator(const FBSCombatEventData& Even
 		float WindupS = 0.f;
 		float TotalS = 0.f;
 		PresenterSwingTiming(*Hero->Combat, false, WindupS, TotalS);
-		HeroAnimator->OnDashAttack(WindupS, BSAnimMath::Forever);
+		if (Event.bCharge)
+		{
+			HeroAnimator->OnChargeRelease(WindupS, TotalS);
+		}
+		else
+		{
+			HeroAnimator->OnDashAttack(WindupS, BSAnimMath::Forever);
+		}
 		break;
 	}
 	case EBSCombatEvent::LungeEnd:
 		HeroAnimator->OnDashAttackEnd();
 		break;
+	case EBSCombatEvent::ChargeStart:
+		HeroAnimator->OnChargeStart();
+		break;
+	case EBSCombatEvent::ChargeCancel:
+		HeroAnimator->OnChargeCancel();
+		break;
+	case EBSCombatEvent::RisingSlash:
+	{
+		float WindupS = 0.f;
+		float TotalS = 0.f;
+		PresenterSwingTiming(*Hero->Combat, false, WindupS, TotalS);
+		HeroAnimator->OnRising(WindupS, TotalS);
+		break;
+	}
 	case EBSCombatEvent::PlungeStart:
 		HeroAnimator->OnPlungeStart();
 		break;

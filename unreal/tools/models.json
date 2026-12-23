@@ -437,6 +437,24 @@
 			}
 		},
 		{
+			"id": "fantassin_lames",
+			"path": "characters/chr_fantassin_lames",
+			"kind": "static",
+			"parts": [
+				"Lames"
+			],
+			"owner": "fantassin",
+			"game_scale": {
+				"file": "aucun",
+				"key": "boomerang.gd > VISUAL_SCALE",
+				"value_at_export": 1.35
+			},
+			"look": {
+				"file": "heroes/fantassin.json",
+				"key": "look"
+			}
+		},
+		{
 			"id": "breche_arme",
 			"path": "weapons/wpn_remparts_breche",
 			"kind": "static",
