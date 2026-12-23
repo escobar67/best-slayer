@@ -11,6 +11,26 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Porter les élites et vagues complètes vers Unreal ») : **ennemis Unreal, reprise du tour 5 du contrôle
+  AAA** (E05, E24, E25, E26, E28, E29). L'orbe renvoyé garde son type de dégât ; un Fissureur tué en plongeant remonte à la surface ;
+  sa fissure soulève les dalles du sol, sans rameau lumineux, et son couloir rougeoie sur toute sa largeur tant qu'il brûle ; le cône
+  du Tank et la fissure suivent rampes et estrades, coupés net au bord des marches ; le nom de l'Élite Volant passe au-dessus des ailes ;
+  aperçus tirés de `enemies.json`, avec une foule de 20 ennemis dont 3 Tanks.
+  Relecteur neuf : code 6,5/10, visuel 5,5/10 avant ses corrections (faites, pas renotées).
+  **Attend le PC** : compilation MSVC, sens des faces des dalles, matière du sol sur les dalles, coût avec 60 ennemis (E30).
+  Reste : trois cônes de Tank superposés se confondent un peu.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh ennemis`, `bash unreal/tools/enemy-fx-preview/preview.sh <dossier> relief`.
+  Images : `production/qa/evidence/unreal-ennemis-2026-12-23/`.
+- 2026-12-23 (Claude, fil « Finir les effets AAA restants ») : **effets AAA restants portés en C++ Unreal** (`Vfx/BSAaa*`,
+  acteur `ABSAaaWorld`) : planches animées, déformation de l'air, laser et bile de la Mère-Crachat, crochet et cœur ouvert du
+  Recycleur, zones de danger, coups et morts par matière, choc au mur, silhouette du héros derrière un obstacle, contour, auras,
+  coup de lentille d'ultime, arrivées des héros. Réglages : `unreal/BestSlayer/Data/vfx_aaa.json`. Matériaux :
+  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-19 : `unreal/DECISIONS.md`, section 7.
+  Relecteur neuf : 6/10 au premier tour, remarques corrigées ensuite ; second tour en cours.
+  **Jamais compilé avec MSVC ni vu en jeu.** **Attend le PC** : sens des décalques de zone, mode de réfraction, place du
+  coup de lentille dans la chaîne d'image, intensité des lueurs, coût avec 60 ennemis.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh aaa`, `bash unreal/tools/cloud-tests/check-engine.sh`,
+  `bash unreal/tools/aaa-preview/preview.sh <dossier> [filtre]` et `python3 unreal/tools/aaa-preview/check_materials.py`.
 - 2026-12-23 (Claude, fil « Réécrire Best Slayer sous Unreal », intégration) : **lots 498 à 516 réunis et branchés** sur
   `claude/project-thread-4xk2a2-cloud` : caméra, visée, arrivées et plans des héros, clavier du joueur, interface de partie, sept ennemis,
   Radôme, sons, sauvegarde et réglages, tutoriel et entraînement (ouverts depuis l'accueil, retour à l'accueil, porte réparée à chaque appel).
@@ -5106,3 +5126,11 @@
 - Relecture par un agent neuf : 7/10. Corrigés ensuite, pas renotés : effets qui restaient, disparitions sèches, geste trop bref de dos, front en retard, bûcher non testé.
 - H39 (touche de manette tenue pendant la pause ou les cartes) : hors de cette PR, la règle vient de la PR 506 (verrou de touche), posée au branchement par le fil d'intégration.
 - ATTEND LE PC : compilation MSVC, les deux tests de pause, victoire en pleine salve, lancer vu en jeu. De dos, les mains passent devant le corps entre 0,1 et 0,3 s : un vrai clip de lancer ferait mieux.
+
+## 2026-12-23 — Unreal : effets AAA, ennemis, reprises du contrôle qualité (claude/project-thread-4xk2a2-cloud, 32a9c4a0)
+- Fusionnées : PR 517 (ennemis) et 493 (effets AAA). `run.sh` 684/684, `check-engine.sh` 348 .cpp, 0 erreur. JAMAIS compilé avec MSVC, rien vu en jeu.
+- C08 : les orbes se renvoient sur tout l'arc du coup, à chaque tick actif (`FBSHeroCombat::OrbSector`). D-36 : la jauge de déséquilibre des boss lit l'étiquette du coup (`Bosses/BSBossHitTag.h`).
+- C46 : un boss qui entre pendant un plan du héros rend la vue au héros. B25 : chaîne du Contremaître accrochée à l'os de la main. B28 : plus de cônes sur la sortie de terre. V25 : la flaque s'étale.
+- B27 en partie : seules les cinq plus grosses pièces de l'Astrarique portent une ombre. Reste à préparer de vraies pièces statiques à l'import.
+- ATTEND LE PC : `Automation RunTests BestSlayer.HeroSequence.World` (nouveau, C46) ; chaîne dans la main pendant toute la mort ; temps d'image à l'éclatement de l'Astrarique. Si MSVC refuse `GetBoneTransform(FName)` (`BSRecyclerShow.cpp`), prendre `GetSocketTransform` ; si `DSP/…` manque, ajouter `SignalProcessing` à `Build.cs`.
+- Ce qui reste à réécrire, dossier par dossier : `unreal/RESTE-A-REECRIRE.md`.

@@ -93,6 +93,7 @@ void FBSHeroCombat::Reset(float HealthRatio, float InvulnerabilitySeconds)
 	bComboHitLive = false;
 	bPauseReady = false;
 	bMoulinet = false;
+	bSwingActive = false;
 	Special = ESpecial::None;
 	IdleTicks = 999;
 	TicksSinceDash = 999;
@@ -166,6 +167,7 @@ void FBSHeroCombat::Tick(const FBSCombatTickInput& In)
 void FBSHeroCombat::BeginTick(const FBSCombatTickInput& In)
 {
 	Events.Reset();
+	bSwingActive = false;
 	Move = FBSCombatMoveOutput();
 	Move.Velocity = In.Velocity;
 	AimPitch = In.AimPitchDeg;
@@ -435,6 +437,18 @@ void FBSHeroCombat::StartSwing(const FBSCombatTickInput& In)
 	Emit(EBSCombatEvent::SwingStart);
 }
 
+bool FBSHeroCombat::OrbSector(FOrbSector& Out) const
+{
+	if (!bSwingActive)
+	{
+		return false;
+	}
+	Out.Dir = AttackDirection;
+	Out.Reach = SwordReach();
+	Out.HalfAngleDeg = Config.HalfAngleDeg;
+	return true;
+}
+
 void FBSHeroCombat::ProcessSwing(const FBSCombatTickInput& In)
 {
 	const FBSAttackRunner::EEvent Ev = Runner.Step();
@@ -448,6 +462,7 @@ void FBSHeroCombat::ProcessSwing(const FBSCombatTickInput& In)
 	}
 	if (Ev == FBSAttackRunner::EEvent::Active)
 	{
+		bSwingActive = true;
 		const int32 K = Runner.ActiveIndex;
 		const int32 N = Runner.Phases[1];
 		if (bMoulinet)

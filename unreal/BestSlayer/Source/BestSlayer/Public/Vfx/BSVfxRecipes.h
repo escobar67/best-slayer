@@ -205,12 +205,16 @@ namespace BSVfxRecipes
 	/** Lame qui file de From à To (cm, à hauteur de corps), demi-largeur HalfCm ; les bords du couloir restent visibles. */
 	BESTSLAYER_API void ItemSlash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, float HalfCm, const FLinearColor& Color);
 	/** Foudre tendue d'un corps à l'autre, en l'air, hauteurs comprises. */
+	/** Volée de fers fins le long d'un couloir (éventail de lames) : HalfCm = demi-largeur qui touche. */
+	BESTSLAYER_API void ItemDart(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, float HalfCm, const FLinearColor& Color);
 	BESTSLAYER_API void ItemArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, const FLinearColor& Color);
 	/** Pas de foudre : l'arc et des colonnes électriques le long du passage. */
 	BESTSLAYER_API void ItemRail(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, const FLinearColor& Color);
 	/** Éclat lancé sur une cible, trois pointes à l'impact. */
 	BESTSLAYER_API void ItemShard(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, const FLinearColor& Color);
 	/** Soin, bouclier, recharge rendue : des traits de lumière montent le long du corps. */
+	/** Second souffle : deux éventails de plumes depuis les épaules, sans rien poser au sol. */
+	BESTSLAYER_API void ItemWings(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
 	BESTSLAYER_API void ItemPulse(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
 	/** Prochaine attaque armée : aiguilles aspirées vers la poitrine. */
 	BESTSLAYER_API void ItemReady(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);

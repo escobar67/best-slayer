@@ -21,6 +21,8 @@ namespace BSBossRemainsDetail
 	constexpr float MetreCm = 100.f;
 	/** Tout ce qui n'est pas la pièce tient dans un point, sur son articulation. */
 	constexpr double SpeckScale = 1.0e-3;
+	/** Pièces arrachées qui portent une ombre, les plus grosses d'abord. */
+	constexpr int32 ShadowPieces = 5;
 	/** Énergie de lumière Godot → candelas (BSArenaActor). */
 	constexpr float RemainCandela = 30.f;
 	const FName GlowParam(TEXT("Glow"));
@@ -190,7 +192,7 @@ bool FBSBossRemains::AddPart(ABSBossBase& Boss, int32 Index, const FVector& Hear
 	Part.Move.Spin = FMath::DegreesToRadians(static_cast<float>(FMath::Lerp(Spin.X, Spin.Y, static_cast<double>(BSVfxMath::Hash(Seed, 5)))));
 	Part.Move.Axis = FVector(static_cast<double>(BSVfxMath::Hash(Seed, 6) - 0.5f), static_cast<double>(BSVfxMath::Hash(Seed, 7) - 0.5f), static_cast<double>(BSVfxMath::Hash(Seed, 8) - 0.5f)).GetSafeNormal();
 	Copy->SetWorldTransform(FTransform(Turn, Joint.GetLocation(), Part.Scale));
-	Copy->RefreshBoneTransforms();
+	Copy->RefreshBoneTransforms(nullptr);
 	Parts.Add(Part);
 	return true;
 }
@@ -213,6 +215,15 @@ void FBSBossRemains::Burst(ABSBossBase& Boss)
 		{
 			Torn.Add(PieceBones[I]);
 		}
+	}
+	// Chaque pièce est une copie du boss entier : seules les plus grosses portent une ombre
+	TArray<float> Sizes;
+	for (const FPart& Part : Parts) { Sizes.Add(Part.SizeCm); }
+	Sizes.Sort([](float A, float B) { return A > B; });
+	const float Shade = Sizes.Num() > ShadowPieces ? Sizes[ShadowPieces - 1] : 0.f;
+	for (const FPart& Part : Parts)
+	{
+		if (UPoseableMeshComponent* Copy = Part.Mesh.Get(); Copy && Part.SizeCm < Shade) { Copy->SetCastShadow(false); }
 	}
 	for (const FName& Bone : Torn)
 	{
@@ -408,6 +419,16 @@ void FBSBossRemains::TickRope(ABSBossBase& Boss, float Dt)
 	{
 		return;
 	}
+	const auto Holder = [this, Mesh]()
+	{
+		const FTransform Hand = Mesh->GetBoneTransform(GripBone);
+		FBSRopeGrip::FHolder Out;
+		Out.At = Hand.GetLocation();
+		Out.X = Hand.GetRotation().RotateVector(FVector(1, 0, 0));
+		Out.Y = Hand.GetRotation().RotateVector(FVector(0, 1, 0));
+		Out.Z = Hand.GetRotation().RotateVector(FVector(0, 0, 1));
+		return Out;
+	};
 	if (!bRopeTried)
 	{
 		bRopeTried = true;
@@ -424,6 +445,12 @@ void FBSBossRemains::TickRope(ABSBossBase& Boss, float Dt)
 			RopeBones.Add(Bone);
 			Joints.Add(Mesh->GetBoneLocation(Bone));
 		}
+		GripBone = Mesh->GetSkeletalMeshAsset()->GetRefSkeleton().GetParentIndex(Mesh->GetBoneIndex(RopeBones[0]));
+		if (GripBone == INDEX_NONE)
+		{
+			return;
+		}
+		Grip.Take(Holder(), Joints[0]);
 		// Bout du crochet, dans le prolongement du dernier maillon
 		Joints.Add(Joints.Last() + (Joints.Last() - Joints[Joints.Num() - 2]).GetSafeNormal() * static_cast<double>(Chain.N(TEXT("end_length"), 0.3f) * BSBossRemainsDetail::MetreCm));
 		Rope.Start(Joints, Chain);
@@ -432,7 +459,7 @@ void FBSBossRemains::TickRope(ABSBossBase& Boss, float Dt)
 	{
 		return;
 	}
-	Rope.Step(Mesh->GetBoneLocation(RopeBones[0]), Dt, static_cast<double>(FloorZ));
+	Rope.Step(Grip.Where(Holder()), Dt, static_cast<double>(FloorZ));
 	FBSBoneRope Laid;
 	Laid.Bones = RopeBones;
 	const FTransform Space = Mesh->GetComponentTransform();

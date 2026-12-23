@@ -349,6 +349,20 @@ public:
 	float ChargeRatio() const;
 	bool IsCharging() const { return bCharging; }
 
+	/**
+	 * Secteur où ce coup renvoie les orbes pendant ce tick (`hero_attack.gd > deal_hits`) : tout l'arc autour de l'axe
+	 * du coup, à chaque tick actif, Moulinet compris. L'arc que la lame balaie ne compte que pour les ennemis.
+	 * Portée de la lame et demi-angle de la fiche ; la marge du renvoi est ajoutée par BSHitGeometry::OrbWedgeHits.
+	 */
+	struct FOrbSector
+	{
+		FVector Dir = FVector(1, 0, 0);
+		float Reach = 0.f;
+		float HalfAngleDeg = 0.f;
+	};
+	/** Vrai si un coup d'épée est dans un tick actif depuis le dernier Tick ; remplit Out. */
+	bool OrbSector(FOrbSector& Out) const;
+
 	/** Portée de la lame (attack.range × sword_reach_mult). */
 	float SwordReach() const { return Config.Range * Config.SwordReachMult; }
 
@@ -467,6 +481,8 @@ private:
 	bool bComboHitLive = false;
 	bool bPauseReady = false;
 	bool bMoulinet = false;
+	/** Le coup d'épée est dans un tick actif (remis à faux à chaque tick). */
+	bool bSwingActive = false;
 	ESpecial Special = ESpecial::None;
 	int32 IdleTicks = 999;
 

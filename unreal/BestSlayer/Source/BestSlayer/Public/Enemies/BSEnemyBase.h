@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "Data/BSGameDataTypes.h"
 #include "Enemies/BSEnemyBrains.h"
+#include "Enemies/BSEnemyFx.h"
 #include "Enemies/BSEnemyRules.h"
 #include "GameFramework/Character.h"
 #include "BSEnemyBase.generated.h"
@@ -132,6 +133,8 @@ public:
 
 	/** Corps affiché, lu à chaque image par UBSEnemyBody, même après la mort : hauteur ajoutée au maillage (cm). Sans effet sur les règles. */
 	virtual float StepBodyLift(float Dt) { return 0.f; }
+	/** Haut du modèle au-dessus des pieds, à l'échelle 1 (cm) ; 0 : le corps de collision suffit (étiquette de l'Élite). */
+	virtual float GetModelTopCm() const { return 0.f; }
 	/** Clip à lancer maintenant, vide si rien ne change ; bOutLoop : en boucle ; bOutHold : l'animateur commun ne choisit plus les clips. Vivant seulement. */
 	virtual FString StepBodyClip(bool bFinished, bool& bOutHold, bool& bOutLoop) { return FString(); }
 	/** Avancement du télégraphe en cours (0..1), pour l'animation et les VFX. */
@@ -231,6 +234,8 @@ protected:
 	 * ShowOmen et HideOmen, dans les couches d'ABSVfxWorld. Sans effet sur les règles ; rien sans ABSVfxWorld.
 	 */
 	void ShowOmen();
+	/** Hauteur du décor sous un point d'une annonce, autour de ses pieds (rampe, estrade, contrebas). */
+	FBSFloorPatch::FProbe FloorProbe() const;
 	void HideOmen();
 	virtual void DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const {}
 

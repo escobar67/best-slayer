@@ -88,6 +88,10 @@ public:
 	/** Cible verticale au buste du héros visé : centre (reticle.height au-dessus du point visé) et rayon (cm). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") FVector GetReticleCenter() const;
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetReticleRadiusCm() const;
+	/** Largeur et départ (cm, devant elle) du couloir qui frappe, et rayon d'aspiration de la Gorgée. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetJetWidthCm() const;
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetJetFrontCm() const;
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetGulpRadiusCm() const;
 	/** Couloir figé au sol : remplissage (0 au verrou, 1 au tir) sur le temps laissé pour en sortir. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetCorridorProgress() const;
 
