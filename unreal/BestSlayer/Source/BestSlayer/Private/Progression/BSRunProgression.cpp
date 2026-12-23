@@ -204,7 +204,7 @@ float FBSRunProgression::PickupRadiusM(int32 Slot) const
 	return Data->Xp.PickupRadiusM + (P && P->Stats ? P->Stats->Get(TEXT("pickup_radius_add")) : 0.f);
 }
 
-TArray<FBSItemDef> FBSRunProgression::Roll(FBSPlayerProgress& P, bool bBoss, bool bReroll, int32 Count)
+TArray<FBSItemDef> FBSRunProgression::Roll(FBSPlayerProgress& P, bool bBoss, const FString& MinRarity, bool bReroll, int32 Count)
 {
 	const bool bFull = Count <= 0;
 	FBSOfferRequest R;
@@ -212,7 +212,7 @@ TArray<FBSItemDef> FBSRunProgression::Roll(FBSPlayerProgress& P, bool bBoss, boo
 	R.HeroId = P.HeroId;
 	R.Inventory = P.Inventory;
 	R.Count = bFull ? Data->Offers.ChoicesPerLevel : Count;
-	R.MinRarity = bBoss ? TEXT("epique") : TEXT("");
+	R.MinRarity = MinRarity;
 	R.PityMisses = P.PityMisses;
 	R.bReroll = bReroll;
 	if (P.Stats)
@@ -225,15 +225,16 @@ TArray<FBSItemDef> FBSRunProgression::Roll(FBSPlayerProgress& P, bool bBoss, boo
 	return Out;
 }
 
-int32 FBSRunProgression::OpenOffer(int32 Slot, bool bBoss, int32 Level)
+int32 FBSRunProgression::OpenOffer(int32 Slot, bool bBoss, int32 Level, const FString& MinRarity)
 {
 	FBSPlayerProgress* P = FindPlayer(Slot);
 	if (!bRunning || !P)
 	{
 		return -1;
 	}
-	const TArray<FBSItemDef> Rolled = Roll(*P, bBoss, false, 0);
-	return Rolled.Num() > 0 ? Ledger.Register(Slot, Rolled, bBoss, Level) : -1;
+	const FString Floor = MinRarity.IsEmpty() && bBoss ? FString(TEXT("epique")) : MinRarity;
+	const TArray<FBSItemDef> Rolled = Roll(*P, bBoss, Floor, false, 0);
+	return Rolled.Num() > 0 ? Ledger.Register(Slot, Rolled, bBoss, Level, Floor) : -1;
 }
 
 TArray<FBSItemDef> FBSRunProgression::RollStock(int32 Slot, FBSGameRng& Stream, int32 Count, const FString& MinRarity) const
@@ -271,6 +272,7 @@ void FBSRunProgression::RefreshOffer(int32 Slot, int32 OfferId)
 		return;
 	}
 	const bool bBoss = Offer->bBoss;
+	const FString MinRarity = Offer->MinRarity;
 	const TArray<FBSItemDef> Old = Offer->Cards;
 	TArray<FBSItemDef> Fresh;
 	bool bChanged = false;
@@ -284,7 +286,7 @@ void FBSRunProgression::RefreshOffer(int32 Slot, int32 OfferId)
 		bChanged = true;
 		for (int32 Try = 0; Try < BSRunProgressionDetail::ReplaceTries; ++Try)
 		{
-			const TArray<FBSItemDef> Drawn = Roll(*P, bBoss, true, 1);
+			const TArray<FBSItemDef> Drawn = Roll(*P, bBoss, MinRarity, true, 1);
 			if (Drawn.Num() == 0) { break; }
 			const FBSItemDef& New = Drawn[0];
 			if (!BSRunProgressionDetail::HasCard(Old, New.Id) && !BSRunProgressionDetail::HasCard(Fresh, New.Id)
@@ -347,11 +349,12 @@ EBSOfferRefusal FBSRunProgression::Reroll(int32 Slot, int32 OfferId)
 		return R;
 	}
 	const bool bBoss = Ledger.Find(OfferId)->bBoss;
+	const FString MinRarity = Ledger.Find(OfferId)->MinRarity;
 	if (!Rerolls.Consume(Slot, !bBoss))
 	{
 		return EBSOfferRefusal::NoRerolls;
 	}
-	Ledger.Replace(Slot, OfferId, Roll(*FindPlayer(Slot), bBoss, true, 0));
+	Ledger.Replace(Slot, OfferId, Roll(*FindPlayer(Slot), bBoss, MinRarity, true, 0));
 	return EBSOfferRefusal::None;
 }
 

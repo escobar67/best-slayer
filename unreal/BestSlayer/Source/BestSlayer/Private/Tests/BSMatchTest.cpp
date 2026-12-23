@@ -504,6 +504,7 @@ BS_TEST(FBSMatchConvoyTest, "BestSlayer.Match.Events.Convoy")
 	BS_TRUE("escorté", T.LastWhy() == TEXT("escorted"));
 	BS_EQ("or double", T.Ports.Gold, 88);
 	BS_EQ("offre", T.Ports.Offers.Num(), 1);
+	BS_TRUE("épique ou mieux", T.Ports.Offers.Num() == 1 && T.Ports.Offers[0] == TEXT("epique"));
 
 	FMatchTestEventRig Loot;
 	Loot.Events.StartEvent(TEXT("convoi_ecrase"), 6, Loot.Heroes);

@@ -230,8 +230,11 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 		return;
 	}
 	const FVector Chest = H->GetActorLocation() + FVector(0, 0, 25);
-	if (Event.Type == EBSCombatEvent::SwingActive && Event.ActiveIndex == 0)
+	if (Event.Type == EBSCombatEvent::SwingActive && Event.IsFirstActive())
 	{
+		// L'axe et l'ouverture du coup entier : l'événement ne porte que la première tranche balayée
+		const FVector Axis = H->Combat ? H->Combat->GetCombat().AttackDir() : Event.Dir;
+		const float HalfDeg = H->Combat ? H->Combat->GetCombat().GetConfig().HalfAngleDeg : Event.HalfAngleDeg;
 		const float Reach = Event.Reach * 100.f;
 		if (Event.bMoulinet)
 		{
@@ -243,7 +246,7 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 			const float Side = Event.bFinisher || bEven ? 1.f : -1.f;
 			const FBSSlashLook& Look = Event.bFinisher ? Config.SlashFinisher : Config.SlashCombo;
 			const float Tilt = Event.bFinisher ? Config.TiltDeg[2] : Config.TiltDeg[bEven ? 0 : 1] * Side;
-			Sim.AddArc(Chest, Event.Dir, Reach, FMath::Max(Event.HalfAngleDeg, Event.bFinisher ? 80.f : 45.f), Side, Tilt,
+			Sim.AddArc(Chest, Axis, Reach, FMath::Max(HalfDeg, Event.bFinisher ? 80.f : 45.f), Side, Tilt,
 				Look.WidthM * 100.f, Look.LifeS, Config.HeroColor);
 		}
 	}
@@ -277,7 +280,9 @@ void ABSCombatFx::HandleHitLanded(AActor* Target, const FBSHitPacket& Packet, in
 	At.Z = FMath::Clamp(H->GetActorLocation().Z + 25.0, Center.Z - Half * 0.6, Center.Z + Half * 0.8);
 
 	const bool bFinisher = Packet.Tag == EBSHitTag::Finisher;
-	const bool bHeavy = bFinisher || Packet.bCrit || Packet.Tag == EBSHitTag::DashAttack || Packet.Tag == EBSHitTag::PlungeStab;
+	const bool bHeavy = bFinisher || Packet.bCrit || Packet.Tag == EBSHitTag::DashAttack || Packet.Tag == EBSHitTag::PlungeStab
+		|| Packet.Tag == EBSHitTag::ChargeThrust || Packet.Tag == EBSHitTag::RisingSlash || Packet.Tag == EBSHitTag::Devour
+		|| Packet.Tag == EBSHitTag::RustBurst;
 	const FBSImpactTier& Tier = Packet.bArea ? Config.Area
 		: (Packet.bCrit ? Config.Crit : (bFinisher ? Config.Finisher : (bHeavy ? Config.Heavy : Config.Light)));
 	Sim.AddImpact(Config, Tier, bHeavy && !Packet.bArea, At, Packet.Direction, Config.HeroColor);

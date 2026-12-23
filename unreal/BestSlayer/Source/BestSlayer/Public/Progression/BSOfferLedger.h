@@ -16,6 +16,8 @@ struct BESTSLAYER_API FBSLootOffer
 	bool bBoss = false;
 	/** Niveau atteint qui l'a donnée ; 0 pour une récompense. */
 	int32 Level = 0;
+	/** Rareté minimale des cartes, gardée pour la relance et les remplacements ; vide : toutes. */
+	FString MinRarity;
 	bool bResolved = false;
 	TArray<FBSItemDef> Cards;
 };
@@ -39,7 +41,7 @@ class BESTSLAYER_API FBSOfferLedger
 {
 public:
 	/** Enregistre une offre tirée ; renvoie son identifiant (> 0). */
-	int32 Register(int32 Slot, const TArray<FBSItemDef>& Cards, bool bBoss = false, int32 Level = 0);
+	int32 Register(int32 Slot, const TArray<FBSItemDef>& Cards, bool bBoss = false, int32 Level = 0, const FString& MinRarity = FString());
 	/** nullptr si l'offre est inconnue. Valable jusqu'au prochain Register. */
 	const FBSLootOffer* Find(int32 OfferId) const;
 	EBSOfferRefusal Refusal(int32 Slot, int32 OfferId) const;
