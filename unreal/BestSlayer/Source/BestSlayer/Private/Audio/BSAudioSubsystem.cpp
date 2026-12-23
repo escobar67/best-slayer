@@ -14,11 +14,13 @@
 #include "Enemies/BSEnemyProjectile.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "GameFramework/GameModeBase.h"
 #include "EngineUtils.h"
 #include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
 #include "Sound/ReverbEffect.h"
+#include "UI/Menus/BSMenuHubActor.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundWave.h"
@@ -71,6 +73,7 @@ void UBSAudioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	TArray<FString> Errors;
 	FBSAudioDataLoader::Load(DataDir, Config, Errors);
 	FBSAudioDataLoader::LoadCues(FBSAudioDataLoader::DefaultCuesFile(), Cues, Errors);
+	FBSAudioDataLoader::LoadOverlay(FBSAudioDataLoader::DefaultCuesFile(), Config, Errors);   // sons propres à Unreal
 	FBSAudioDataLoader::LoadHeroSfx(DataDir, HeroId, HeroSfx, Errors);
 	ReadDodgeSound = FBSAudioDataLoader::LoadReadDodgeSound(DataDir);
 	for (const FString& E : Errors)
@@ -147,6 +150,8 @@ void UBSAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		}
 	}
 	bool bArenaFound = false;
+	// S27 : le hub recharge la carte de la Fonderie comme décor ; ni son ambiance d'arène ni sa réverbération au menu
+	bMenuWorld = InWorld.GetAuthGameMode() != nullptr && InWorld.GetAuthGameMode()->IsA<ABSMenuHubGameMode>();
 	for (TActorIterator<AActor> It(&InWorld); It; ++It)
 	{
 		BindActor(*It);
@@ -164,8 +169,11 @@ void UBSAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	EnsureTheme(Config.Music.EndVictory, false);
 	EnsureTheme(Config.Music.EndDefeat, false);
 	EnsureTheme(Config.Music.EndDraw, false);
-	PlayAmbience(FBSAudioDataLoader::LoadMapAmbience(UBSGameDataSubsystem::ResolveDataDirectory(), MapId));
-	if (bArenaFound)
+	if (!bMenuWorld)
+	{
+		PlayAmbience(FBSAudioDataLoader::LoadMapAmbience(UBSGameDataSubsystem::ResolveDataDirectory(), MapId));
+	}
+	if (bArenaFound && !bMenuWorld)
 	{
 		ApplyArenaReverb();   // pas de réverbération de la Fonderie dans le monde du menu
 	}
@@ -177,6 +185,20 @@ void UBSAudioSubsystem::Tick(float DeltaTime)
 {
 	Clock += DeltaTime;
 	PollBosses();
+	const UWorld* TickWorld = GetWorld();
+	if (TickWorld == nullptr || !TickWorld->IsPaused())
+	{
+		for (int32 I = PendingCues.Num() - 1; I >= 0; --I)
+		{
+			PendingCues[I].LeftS -= DeltaTime;
+			if (PendingCues[I].LeftS <= 0.f)
+			{
+				const FPendingCue Due = PendingCues[I];
+				PendingCues.RemoveAt(I);
+				PlayCueInternal(Due.Name, true, Due.At, Due.Who, Due.bBoss);
+			}
+		}
+	}
 	TickVoices(DeltaTime);
 	TickPresence(DeltaTime);
 	TickMusic(DeltaTime);
@@ -188,7 +210,7 @@ void UBSAudioSubsystem::HandleActorSpawned(AActor* Actor)
 {
 	BindActor(Actor);
 	FBSArenaStage Stage;
-	if (BSArenaStage::Describe(Actor, Stage))
+	if (!bMenuWorld && BSArenaStage::Describe(Actor, Stage))
 	{
 		// Arène construite par le mode de jeu après le chargement du niveau (même la Fonderie, carte par défaut : S20)
 		if (Stage.MapId != MapId)
@@ -505,6 +527,29 @@ void UBSAudioSubsystem::Cue(const UObject* WorldContext, const FString& CueName,
 	}
 }
 
+void UBSAudioSubsystem::CueAfter(const UObject* WorldContext, float DelayS, const FString& CueName, const FVector& At,
+	const FString& Who, bool bBoss)
+{
+	UWorld* World = GEngine != nullptr ? GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::ReturnNull) : nullptr;
+	UBSAudioSubsystem* Audio = World != nullptr ? World->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	if (Audio == nullptr)
+	{
+		return;
+	}
+	if (DelayS <= 0.f)
+	{
+		Audio->PlayCueInternal(CueName, true, At, Who, bBoss);
+		return;
+	}
+	FPendingCue P;
+	P.Name = CueName;
+	P.At = At;
+	P.Who = Who;
+	P.bBoss = bBoss;
+	P.LeftS = DelayS;
+	Audio->PendingCues.Add(P);
+}
+
 void UBSAudioSubsystem::BossAnimCue(const UObject* WorldContext, const FString& BossId, const FString& Clip,
 	const FString& SoundEvent, bool bVoice, const FVector& At)
 {
@@ -583,6 +628,12 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	{
 		return;
 	}
+	// Délai minimal propre à l'événement (refus martelé : un « non » net, pas une rafale) ; horodaté une fois le son accepté
+	const int64* LastMs = Ev->MinIntervalS > 0.f ? LastPlayMs.Find(EventId) : nullptr;
+	if (LastMs != nullptr && Now - *LastMs < static_cast<int64>(Ev->MinIntervalS * 1000.f))
+	{
+		return;
+	}
 	// Variante tirée parmi les fichiers réellement importés (`audio_service.gd` ne garde que les flux chargés) :
 	// un import partiel ne fait jamais sauter le son au hasard.
 	TArray<int32>& Loaded = LoadedVariants.FindOrAdd(EventId);
@@ -613,6 +664,10 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 		return;
 	}
 	const FBSVoiceRequest Request = Voices.Request(EventId, Ev->Priority, Now);
+	if (Request.bOk && Ev->MinIntervalS > 0.f)
+	{
+		LastPlayMs.Add(EventId, Now);
+	}
 	if (!Request.bOk)
 	{
 		return;

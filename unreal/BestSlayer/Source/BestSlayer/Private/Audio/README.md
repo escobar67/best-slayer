@@ -94,10 +94,30 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - S09 : à la chute du boss final, le thème du boss s'éteint au lieu de relancer celui des vagues.
 - S10, S17 : sons manquants signalés une fois au journal (`ReportMissingSounds`), puis chaque nouveau manque.
 - S12 : compresseur (−12 dB, 3:1) et limiteur (−0,3 dB) sur la sortie, comme `default_bus_layout.tres`.
-- S15 : refus du menu → `hero_lock`.
+- S15 : refus du menu → `ui.refuse` (son propre depuis le contrôle n° 3, voir plus bas).
 - Non faits : S07 (kit du Fantassin pas encore en partie), S08 (musique en couches : il faut des pistes CC0),
   S11 (pas de directeur de failles dans Unreal), S14 (les cartes partagent `card_pick_1.wav` aussi dans Godot),
   S16 (aucun son de battement public).
+
+## Contrôle AAA n° 3 du 2026-12-23 (`/mnt/project-files/unreal/controle-aaa-tour2/17-sons.md`)
+
+- Sons propres à Unreal : `unreal/BestSlayer/Audio/sfx/ue_*.wav`, faits par `unreal/tools/derive_sounds.sh` (dérivés de
+  la banque Godot, jamais modifiée, ou synthétisés). Leurs événements : `audio_cues.json > audio_overlay` (même format
+  qu'`audio.json` ; un événement de même nom remplace l'original, les tables `enemy_*` s'ajoutent), lus par
+  `FBSAudioDataLoader::LoadOverlay`. `import_audio.py` les importe dans `/Game/BestSlayer/Audio/sfx/`.
+- S26 : refus = `ui_refuse` (bus Interface, 0,3 s, `min_interval_s` 0,25) partout : menus, refus en partie
+  (`ABSMatchDirector::Refuse`), cartes verrouillées et relance refusée (`BSOfferScreenWidget.cpp`), entraînement
+  (`BSTrainingController.cpp`). Si `BP_OnChoiceRefused` joue déjà un son dans le Blueprint, le retirer.
+- Fichiers de `derive_sounds.sh` : attaque des annonces < 30 ms, fins à zéro, crête réglée en deux passes.
+- E27 : Soigneur (annonce, soin organique, voix, coups, mort) et Volant (cri de piqué, voix, coups, mort) ont leurs sons.
+- S23 : Mère-Crachat : départ et chutes des obus du mortier (décalées comme les impacts), verrouillage du laser,
+  crachat de la gorgée (`mere_crachat.*`). Obus suivants de la salve : `mortar_land_quiet` (−15 dB, sans compression). `UBSAudioSubsystem::CueAfter` joue un repère après un délai.
+- S24 : 2e charge du Contremaître → `boss.windup`. S19 : les scies du Recycleur se taisent à la fin de la partie.
+- S25 : les secousses des boss prennent le maximum de l'image (plus d'addition). S22 : la mort du boss en mode
+  « son seul » a son propre verrou (`bSoundDeathPlayed`).
+- S27 : au menu (`ABSMenuHubGameMode`), ni ambiance ni réverbération de la Fonderie.
+- Non fait : S28 (renvoi d'orbe joué à la position de chaque orbe) : les kits du Fantassin et de Demain-9 n'émettent
+  qu'un compte, la position des orbes est à ajouter dans leurs événements (fils des héros).
 
 ## Reste à faire (hors de ce dossier)
 

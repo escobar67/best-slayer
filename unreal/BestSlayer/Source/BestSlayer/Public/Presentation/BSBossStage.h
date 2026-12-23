@@ -112,6 +112,8 @@ private:
 	FBSShakeModel Shake;
 	FBSCameraKickModel Kick;
 	float FrameTrauma = 0.f;
+	/** Plus fort ressenti de choc de l'image (plancher de la secousse, pas une somme). */
+	float FrameFelt = 0.f;
 	double LastRealS = 0.0;
 	bool bHolding = false;
 	float HeldYaw = 0.f;

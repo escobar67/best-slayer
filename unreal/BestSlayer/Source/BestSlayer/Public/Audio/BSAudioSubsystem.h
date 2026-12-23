@@ -59,6 +59,10 @@ public:
 	static void Cue(const UObject* WorldContext, const FString& CueName, const FVector& At, const FString& Who = FString(),
 		bool bBoss = false, bool bHasPosition = true);
 
+	/** Comme Cue, DelayS plus tard (temps du jeu : figé en pause). Ex. impacts du mortier égrenés (`sound_stagger_s`). */
+	static void CueAfter(const UObject* WorldContext, float DelayS, const FString& CueName, const FVector& At,
+		const FString& Who = FString(), bool bBoss = false);
+
 	/**
 	 * Signal sonore de l'animateur d'un boss (`boss_model.gd > _play`, `_steps`) : SoundEvent (bos_<id>_<clip> ou
 	 * bos_<id>_step) à At, et la réplique boss_<clip> si bVoice. Rien pour un boss qui joue ses propres sons ou un clip
@@ -166,6 +170,18 @@ private:
 	/** Fichier → son chargé (nullptr mémorisé : absent, signalé une fois). */
 	UPROPERTY() TMap<FString, TObjectPtr<USoundBase>> Sounds;
 	TSet<FString> MissingLogged;
+	/** Déclencheurs différés (CueAfter). */
+	struct FPendingCue
+	{
+		FString Name;
+		FVector At = FVector::ZeroVector;
+		FString Who;
+		bool bBoss = false;
+		float LeftS = 0.f;
+	};
+	TArray<FPendingCue> PendingCues;
+	/** Dernière lecture (ms) des événements à `min_interval_s`. */
+	TMap<FString, int64> LastPlayMs;
 	/** Fichiers facultatifs cherchés (hors du bilan des sons absents). */
 	TSet<FString> OptionalKeys;
 	TMap<FString, int32> LastVariant;
@@ -241,6 +257,8 @@ private:
 	/** Réverbération de la carte (`arena_maps.json > reverb`) ; carte jouée. */
 	UPROPERTY() TObjectPtr<UReverbEffect> ArenaReverb;
 	FString ReverbMapId;
+	/** Monde du menu (ABSMenuHubGameMode) : décor de la Fonderie sans son ambiance ni sa réverbération (S27). */
+	bool bMenuWorld = false;
 	/** Boss final tombé (son thème s'éteint en fondu jusqu'à l'écran de fin, `music_service.gd > _follow_match`). */
 	FString FallenFinalBossId;
 	bool bMissingReported = false;

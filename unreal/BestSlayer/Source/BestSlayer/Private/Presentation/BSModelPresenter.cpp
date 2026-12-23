@@ -522,6 +522,7 @@ void UBSModelPresenter::TickHero(ABSHeroCharacter* Hero, float Dt)
 	{
 		// Réapparition (ResetCombat) : la locomotion reprend
 		bDeathPlayed = false;
+		bSoundDeathPlayed = false;
 		Lock = 0.f;
 	}
 	const float Health = Combat->GetHealth();
@@ -1068,6 +1069,7 @@ void UBSModelPresenter::TickHeroAnimator(ABSHeroCharacter* Hero, float Dt)
 		// Réapparition (ResetCombat) : la locomotion reprend
 		HeroAnimator->OnRespawn();
 		bDeathPlayed = false;
+		bSoundDeathPlayed = false;
 	}
 	const UCharacterMovementComponent* Move = Hero->GetCharacterMovement();
 	UBSClipAnimInstance* Instance = Anim();
@@ -1207,10 +1209,12 @@ void UBSModelPresenter::TickEnemyAnimator(ABSEnemyBase* Enemy, float Dt)
 void UBSModelPresenter::TickBossAnimator(ABSBossBase* Boss, float Dt)
 {
 	const int32 State = static_cast<int32>(Boss->GetBossState());
-	if (State == BSClipRules::BossDead && !bDeathPlayed)
+	// Animateur pour le son seul : son propre drapeau, sinon TickBoss ne jouerait plus le clip de mort (S22)
+	bool& bDeathSeen = bBossSoundOnly ? bSoundDeathPlayed : bDeathPlayed;
+	if (State == BSClipRules::BossDead && !bDeathSeen)
 	{
 		BossAnimator->OnDeath();
-		bDeathPlayed = true;
+		bDeathSeen = true;
 	}
 	const UBSGameDataSubsystem* Data = PresenterGameData(this);
 	const FBSBossData* B = Data ? Data->FindBoss(Boss->BossId) : nullptr;

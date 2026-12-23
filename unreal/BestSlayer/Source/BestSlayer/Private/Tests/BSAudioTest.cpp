@@ -323,6 +323,43 @@ BS_TEST(FBSAudioCuesTest, "BestSlayer.Audio.Choix.DeclencheursAudioCues")
 	BS_PASS;
 }
 
+// Contrôle AAA n° 3 (S26, E27) : sons propres à Unreal (audio_cues.json > audio_overlay) fusionnés à audio.json
+BS_TEST(FBSAudioOverlayTest, "BestSlayer.Audio.Choix.SonsPropresUnreal")
+{
+	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
+	const FBSCueTable Cues = BSAudioTestData::Cues();
+	TArray<FString> Out;
+	FBSCueContext Ui;
+	FBSAudioRules::ResolveCue(Cfg, Cues, TEXT("ui.refuse"), Ui, Out);
+	BS_TRUE("refus : son propre", Out.Num() == 1 && Out[0] == FString(TEXT("ui_refuse")));
+	const FBSSoundEventDef* Refuse = Cfg.FindEvent(TEXT("ui_refuse"));
+	BS_TRUE("refus sur le bus Interface, jamais spatialisé", Refuse != nullptr && Refuse->Bus == TEXT("Interface") && Refuse->bUi);
+	BS_TRUE("refus martelé : délai minimal", Refuse != nullptr && Refuse->MinIntervalS > 0.1f);
+	BS_TRUE("refus distinct de la validation", Refuse != nullptr && !Refuse->Files.Contains(TEXT("hero_lock_1.wav")) && !Refuse->Files.Contains(TEXT("shield_block_1.wav")));
+	for (const TCHAR* Who : {TEXT("soigneur"), TEXT("volant")})
+	{
+		FBSCueContext Enemy;
+		Enemy.Who = Who;
+		FBSAudioRules::ResolveCue(Cfg, Cues, TEXT("enemy.death"), Enemy, Out);
+		BS_TRUE("mort propre", Out.Num() == 1 && Out[0] == FString(TEXT("enemy_")) + Who + TEXT("_death"));
+		FBSAudioRules::ResolveCue(Cfg, Cues, TEXT("enemy.windup"), Enemy, Out);
+		BS_TRUE("annonce + voix propres", Out.Num() == 2 && Out[1] == FString(TEXT("enemy_")) + Who + TEXT("_voc"));
+		const FBSSoundEventDef* Tele = Out.Num() > 0 ? Cfg.FindEvent(Out[0]) : nullptr;
+		BS_TRUE("annonce faite pour Unreal (plus la voix du boss)", Tele != nullptr && Tele->Files.Num() > 0 && Tele->Files[0].StartsWith(TEXT("ue_")));
+		const TArray<FString>* Impacts = Cfg.EnemyImpacts.Find(Who);
+		BS_TRUE("impacts propres", Impacts != nullptr && Impacts->Num() == 2);
+	}
+	const FBSSoundEventDef* Heal = Cfg.FindEvent(TEXT("soigneur_soin"));
+	BS_TRUE("soin : plus le son des récompenses", Heal != nullptr && !Heal->Files.Contains(TEXT("level_up_1.wav")) && !Heal->Files.Contains(TEXT("gem_1.wav")));
+	int32 Count = 0;
+	for (const FBSSoundEventDef& E : Cfg.Events)
+	{
+		Count += E.Id == TEXT("soigneur_soin") ? 1 : 0;
+	}
+	BS_EQ("remplacé, pas doublé", Count, 1);
+	BS_PASS;
+}
+
 // --- Musique (F1, R9, CA-05) -----------------------------------------------------------------------------------------
 
 BS_TEST(FBSMusicIntensityTest, "BestSlayer.Audio.Musique.IntensiteCA05")

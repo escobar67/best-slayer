@@ -4,6 +4,7 @@
 
 #include "Bosses/BSCrapaud.h"
 
+#include "Audio/BSAudioSubsystem.h"
 #include "Bosses/BSCrapaudEgg.h"
 #include "Components/CapsuleComponent.h"
 #include "Enemies/BSEnemyBase.h"
@@ -162,6 +163,7 @@ bool ABSCrapaud::OnRelease(FName AttackId)
 				BP_OnMortarLob(Shot.Id, Mouth, Shot.At, Flight, Shot.Order);
 			}
 		}
+		UBSAudioSubsystem::Cue(this, TEXT("mere_crachat.mortar_lob"), GetActorLocation(), BossId.ToString(), true);   // `mere_crachat.gd:140`
 		return false;
 	}
 	if (AttackId == CrpJet)
@@ -313,6 +315,9 @@ void ABSCrapaud::TickAcid(float Dt)
 		}
 		BP_OnMortarSplash(Shot.Id, Shot.At, SplashR, Shot.Order == 0 ? FName(TEXT("mortar")) : FName(TEXT("mortar_quiet")),
 			static_cast<float>(Shot.Order) * AttackNumber(CrpMortar, TEXT("sound_stagger_s"), 0.045f));
+		// Chute de chaque crachat, égrenée (`mere_crachat.gd > _lob`, sound_stagger_s par rang)
+		UBSAudioSubsystem::CueAfter(this, static_cast<float>(Shot.Order) * AttackNumber(CrpMortar, TEXT("sound_stagger_s"), 0.045f),
+			Shot.Order == 0 ? TEXT("mere_crachat.mortar_land") : TEXT("mere_crachat.mortar_land_quiet"), Shot.At, BossId.ToString(), true);
 		if (IsDead())
 		{
 			continue;
@@ -444,6 +449,8 @@ void ABSCrapaud::LockJet()
 	JetLen = BSLaserLock::BeamLength(WallDistanceCm(JetDir), CrpM(N(TEXT("max_length"), 70.f)));
 	// Couloir de tir figé au sol, sur toute la longueur du faisceau : TOUS les héros doivent en sortir.
 	const float Front = CrpM(N(TEXT("front"), 1.f));
+	// Le laser se fige : il faut sortir du couloir (`mere_crachat.gd:354`, au point visé)
+	UBSAudioSubsystem::Cue(this, TEXT("mere_crachat.jet_lock"), LockPoint, BossId.ToString(), true);
 	BP_OnJetLocked(GroundAt(GetActorLocation()) + JetDir * Front, JetDir, FMath::Max(JetLen - Front, CrpM(0.5f)), CrpM(N(TEXT("width"), 4.5f)),
 		FMath::Max(BSLaserLock::DodgeWindow(WindupSeconds(), N(TEXT("lock_time"), 1.f)), 0.f));
 }
@@ -642,6 +649,7 @@ void ABSCrapaud::TickGulp(float Dt)
 		SpitOrb(BSCrapaudMath::FanDir(Aim, Spread, i, GulpOrbCount));
 	}
 	Shake(GulpSpitShake);
+	UBSAudioSubsystem::Cue(this, TEXT("mere_crachat.gulp_spit"), GetActorLocation(), BossId.ToString(), true);   // `mere_crachat.gd:465`
 	BP_OnGulpSpit(GulpOrbCount);
 	EndGulp(false);
 	FinishActive();
