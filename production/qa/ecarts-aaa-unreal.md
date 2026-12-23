@@ -187,7 +187,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E07](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Parade du Tank doublée | Effets | certain |  | ouvert |
 | [E12](unreal-aaa-2026-12-22/5-ennemis-partie.md) | L'étiquette d'affixe passe derrière le décor et les autres ennemis | Interface | certain |  | ouvert |
 | [E19](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Autel, Marchand, convoi, Faille Instable et coffres faits de cubes, cônes et sphères | Effets | certain |  | ouvert |
-| [E21](unreal-aaa-2026-12-23-tour3/5-partie.md) | `run.sh match` seul ne se lie pas | Déroulé de partie | certain |  | ouvert |
 | [H05](unreal-aaa-2026-12-22/3-heros.md) | État des croissants absent du HUD | Interface | certain |  | ouvert |
 | [H06](unreal-aaa-2026-12-22/3-heros.md) | Impact de croissant générique | Effets | certain |  | ouvert |
 | [H07](unreal-aaa-2026-12-22/3-heros.md) | Arrivée, mort et relève non mises en scène | Héros (caméra, entrées) | certain |  | ouvert |
@@ -241,6 +240,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [C04](unreal-aaa-2026-12-22/2-combat.md) | Lame montante absente | Intégration | certain |  | revérifié dans le code, à voir en jeu (f1ef76a1) |
 | [C20](unreal-aaa-2026-12-22/2-combat.md) | Vitesse d'attaque non suivie dans la version simple | Intégration | certain |  | revérifié dans le code, à voir en jeu (f1ef76a1) |
 | [E18](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Aucun objet Unique dans les offres | Déroulé de partie | certain |  | revérifié dans le code, à voir en jeu (ca919721) |
+| [E21](unreal-aaa-2026-12-23-tour3/5-partie.md) | `run.sh match` seul ne se lie pas | Déroulé de partie | certain |  | revérifié, 31 tests verts (67419382) |
 | [H04](unreal-aaa-2026-12-22/3-heros.md) | Projectiles doublés par une sphère étirée | Sévère | certain |  | revérifié dans le code, à voir en jeu (656150b4) |
 | [H11](unreal-aaa-2026-12-22/3-heros.md) | Lance de la percée et de l'Élan affichée à l'arrivée | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (2315a0c2) |
 | [H15](unreal-aaa-2026-12-22/3-heros.md) | Bond du bélier sans effet | Brèche | certain |  | revérifié dans le code, à voir en jeu (86bcd8ee) |
@@ -263,8 +263,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [C15](unreal-aaa-2026-12-22/2-combat.md) | Saut de caméra à la relève | Héros (caméra, entrées) | probable |  | ouvert |
 | [C23](unreal-aaa-2026-12-23-tour3/2-fantassin.md) | La charge de l'Estoc ne se voit pas pendant 0,3 s | Intégration | certain |  | ouvert |
 | [C25](unreal-aaa-2026-12-23-tour3/2-fantassin.md) | Boss figé sur la fin de son cri d'entrée | Intégration | probable |  | ouvert |
-| [E22](unreal-aaa-2026-12-23-tour3/5-partie.md) | Son d'arrivée du héros perdu sous le voile | Déroulé de partie | probable |  | ouvert |
-| [E23](unreal-aaa-2026-12-23-tour3/5-partie.md) | Partie courte : Rejouer sans voile | Déroulé de partie | certain |  | ouvert |
+| [E23](unreal-aaa-2026-12-23-tour3/5-partie.md) | Partie courte : Rejouer sans voile | Intégration | certain |  | ouvert |
 | [H26](unreal-aaa-2026-12-23-tour3/1-severe.md) | Le corps de Sévère cache le départ des éclats | Sévère | certain |  | ouvert |
 | [H27](unreal-aaa-2026-12-23-tour3/1-severe.md) | Un ultime en préparation part encore après la fin de partie | Sévère | probable |  | ouvert |
 | [H31](unreal-aaa-2026-12-23-tour3/3-demain9.md) | Même largeur affichée pour la percée et l'Élan | Demain-9 | certain |  | ouvert |
@@ -285,6 +284,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U14](unreal-aaa-2026-12-22/8-interface.md) | Options peu engageantes | Interface | certain |  | ouvert |
 | [V08](unreal-aaa-2026-12-22/6-effets.md) | Critique non adouci | Effets | certain |  | ouvert |
 | [V24](unreal-aaa-2026-12-22/6-effets.md) | États tenus qui battent | Effets | probable |  | ouvert |
+| [E22](unreal-aaa-2026-12-23-tour3/5-partie.md) | Son d'arrivée du héros perdu sous le voile | Déroulé de partie | probable |  | revérifié dans le code, à voir en jeu (67419382) |
 | [H13](unreal-aaa-2026-12-22/3-heros.md) | Charge peu entretenue | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (2315a0c2) |
 | [H17](unreal-aaa-2026-12-22/3-heros.md) | Charge du Mur d'acier sans pulsation régulière | Brèche | certain |  | revérifié dans le code, à voir en jeu (86bcd8ee) |
 | [H21](unreal-aaa-2026-12-23/1-severe.md) | Partie finie clic tenu : l'Éventail part tout seul | Sévère | certain |  | revérifié dans le code, à voir en jeu (f13e75e4) |
