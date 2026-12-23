@@ -256,4 +256,15 @@ namespace BSSettingsModel
 
 	/** Toutes les lignes du contexte d'entrées : touches choisies, touches fixes, sticks entiers quand c'est possible. */
 	BESTSLAYER_API std::vector<FBSMappedKey> Resolve(const FBSBindings& B, const FBSKeyLayout& Layout);
+
+	// --- Touches fixes : étal et pause, une seule liste pour la partie, la page des commandes et les invites ---------------
+	/** Touches qui achètent l'article Slot (0 à 2), telles qu'Unreal les annonce : chiffres, rangée AZERTY, pavé, flèches, croix. */
+	BESTSLAYER_API std::vector<std::string> ShopKeys(int32 Slot);
+	BESTSLAYER_API std::vector<std::string> PauseKeys();
+	/** L'autre nom de la même touche, avec ou sans Maj en AZERTY (« One » et « Ampersand ») ; vide pour les autres. */
+	BESTSLAYER_API std::string TwinOf(const std::string& Key);
+	/** Celles que le joueur n'a pas prises pour une action de combat (Mapped : Resolve) ; les deux noms d'une touche cèdent ensemble. */
+	BESTSLAYER_API std::vector<std::string> FreeKeys(const std::vector<std::string>& Fixed, const std::vector<FBSMappedKey>& Mapped);
+	/** Celle à montrer parmi plusieurs qui font la même chose : le chiffre d'abord (« 1 », jamais « & »), sinon la première. */
+	BESTSLAYER_API std::string BestKey(const std::vector<std::string>& Shown, EBSBindSlot Slot);
 }

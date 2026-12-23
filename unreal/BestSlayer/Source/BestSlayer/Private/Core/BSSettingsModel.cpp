@@ -53,7 +53,7 @@ namespace BSSettingsModelDetail
 		{"Gamepad_FaceButton_Bottom", TEXT("A")}, {"Gamepad_FaceButton_Right", TEXT("B")}, {"Gamepad_FaceButton_Left", TEXT("X")},
 		{"Gamepad_FaceButton_Top", TEXT("Y")}, {"Gamepad_LeftShoulder", TEXT("LB")}, {"Gamepad_RightShoulder", TEXT("RB")},
 		{"Gamepad_LeftTrigger", TEXT("LT")}, {"Gamepad_RightTrigger", TEXT("RT")}, {"Gamepad_LeftThumbstick", TEXT("L3")},
-		{"Gamepad_RightThumbstick", TEXT("R3")}, {"Gamepad_Special_Left", TEXT("View")}, {"Gamepad_Special_Right", TEXT("Menu")},
+		{"Gamepad_RightThumbstick", TEXT("R3")}, {"Gamepad_Special_Left", TEXT("Vue")}, {"Gamepad_Special_Right", TEXT("Start")},
 		{"Gamepad_DPad_Up", TEXT("Croix ↑")}, {"Gamepad_DPad_Down", TEXT("Croix ↓")}, {"Gamepad_DPad_Left", TEXT("Croix ←")},
 		{"Gamepad_DPad_Right", TEXT("Croix →")},
 		{"Gamepad_LeftStick_Up", TEXT("Stick G ↑")}, {"Gamepad_LeftStick_Down", TEXT("Stick G ↓")},
@@ -591,4 +591,71 @@ std::vector<FBSMappedKey> BSSettingsModel::Resolve(const FBSBindings& B, const F
 		}
 	}
 	return Out;
+}
+
+std::vector<std::string> BSSettingsModel::ShopKeys(int32 Slot)
+{
+	// Rangée des chiffres en AZERTY : sans Maj, ses touches sont & é "
+	static const std::vector<std::string> All[3] = {
+		{"One", "Ampersand", "NumPadOne", "Left", "Gamepad_DPad_Left"},
+		{"Two", "E_AccentAigu", "NumPadTwo", "Up", "Gamepad_DPad_Up"},
+		{"Three", "Quote", "NumPadThree", "Right", "Gamepad_DPad_Right"}};
+	return Slot >= 0 && Slot < 3 ? All[Slot] : std::vector<std::string>();
+}
+
+std::vector<std::string> BSSettingsModel::PauseKeys() { return {"Escape", "P", "Gamepad_Special_Right"}; }
+
+std::string BSSettingsModel::TwinOf(const std::string& Key)
+{
+	static const char* const Pairs[3][2] = {{"One", "Ampersand"}, {"Two", "E_AccentAigu"}, {"Three", "Quote"}};
+	for (const char* const (&Pair)[2] : Pairs)
+	{
+		if (Key == Pair[0]) { return Pair[1]; }
+		if (Key == Pair[1]) { return Pair[0]; }
+	}
+	return std::string();
+}
+
+std::vector<std::string> BSSettingsModel::FreeKeys(const std::vector<std::string>& Fixed, const std::vector<FBSMappedKey>& Mapped)
+{
+	std::vector<std::string> Out;
+	for (const std::string& Key : Fixed)
+	{
+		const std::string Twin = TwinOf(Key);
+		const bool bTaken = std::any_of(Mapped.begin(), Mapped.end(), [&Key, &Twin](const FBSMappedKey& Line)
+		{
+			const FBSInputActionDef* const Def = FindAction(Line.Action);
+			// Les touches d'une offre ne servent qu'écran des cartes ouvert : l'étal est alors fermé
+			return (Line.Key == Key || Line.Key == Twin) && (Def == nullptr || (Def->bWired && !Def->bOffer));
+		});
+		if (!bTaken)
+		{
+			Out.push_back(Key);
+		}
+	}
+	return Out;
+}
+
+std::string BSSettingsModel::BestKey(const std::vector<std::string>& Shown, EBSBindSlot Slot)
+{
+	std::string First;
+	for (const std::string& Key : Shown)
+	{
+		if (SlotOf(Key) != Slot)
+		{
+			continue;
+		}
+		for (const char* Digit : {"One", "Two", "Three"})
+		{
+			if (Key == Digit || TwinOf(Key) == Digit)
+			{
+				return Digit;
+			}
+		}
+		if (First.empty())
+		{
+			First = Key;
+		}
+	}
+	return First;
 }

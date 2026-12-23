@@ -1,5 +1,6 @@
 #include "../../Tests/BSTestMacros.h"
 #include "BSCoreGodotGolden.h"
+#include "Core/BSLastDevice.h"
 #include "Core/BSSaveNotice.h"
 #include "Core/BSSettingsStore.h"
 
@@ -449,5 +450,92 @@ BS_TEST(FBSCoreRebind, "BestSlayer.Core.Touches.Capture")
 	S.Press("B", Fr);
 	BS_TRUE("échange sans bruit", S.GetState() == EState::Done && Store.GetBindings().Get("jump", KbSlot) == "B");
 	BS_FALSE("rien de perdu pour elle", Store.GetBindings().Get("pvp_sends", KbSlot).empty());
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreShopKeys, "BestSlayer.Core.Touches.Etal")
+{
+	const auto Shown = [](const FBSBindings& B, const FBSKeyLayout& Layout, int32 Slot)
+	{
+		return BSSettingsModel::BestKey(BSSettingsModel::FreeKeys(BSSettingsModel::ShopKeys(Slot), BSSettingsModel::Resolve(B, Layout)), EBSBindSlot::Keyboard);
+	};
+	for (const FBSKeyLayout& Layout : {FBSKeyLayout(), FBSKeyLayout::Azerty()})
+	{
+		FBSBindings B = BSSettingsModel::DefaultBindings();
+		BS_TRUE("1 2 3", Shown(B, Layout, 0) == "One" && Shown(B, Layout, 1) == "Two" && Shown(B, Layout, 2) == "Three");
+		// « 1 » choisie pour une action : Unreal l'annonce One en QWERTY, Ampersand en AZERTY ; les deux noms cèdent
+		for (const char* Name : {"One", "Ampersand"})
+		{
+			B = BSSettingsModel::DefaultBindings();
+			BSSettingsModel::Assign(B, "skill", Name);
+			BS_TRUE("1 prise", Shown(B, Layout, 0) == "NumPadOne" && Shown(B, Layout, 1) == "Two");
+		}
+	}
+	// L'ordre des touches du contexte ne compte pas : l'AZERTY venait la première et s'affichait « & É " »
+	BS_TRUE("jamais &", BSSettingsModel::BestKey({"Ampersand", "NumPadOne", "One", "Left"}, EBSBindSlot::Keyboard) == "One");
+	BS_TRUE("AZERTY seule", BSSettingsModel::BestKey({"Quote"}, EBSBindSlot::Keyboard) == "Three");
+	BS_TRUE("manette", BSSettingsModel::BestKey(BSSettingsModel::ShopKeys(1), EBSBindSlot::Gamepad) == "Gamepad_DPad_Up");
+	BS_TRUE("plus rien", BSSettingsModel::BestKey({}, EBSBindSlot::Keyboard).empty());
+	BS_TRUE("hors étal", BSSettingsModel::ShopKeys(3).empty());
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreLastDevice, "BestSlayer.Core.Touches.DernierAppareil")
+{
+	FBSLastDevice Last;
+	BS_FALSE("clavier au départ", Last.IsPad());
+	for (const char* Key : {"Gamepad_LeftShoulder", "Gamepad_Special_Left", "Gamepad_DPad_Up", "Gamepad_RightThumbstick"})
+	{
+		Last.NoteKey(Key);
+		BS_TRUE("bouton de manette", Last.IsPad());
+		for (const char* Board : {"E", "F", "LeftShift", "Tab", "One", "ThumbMouseButton"})
+		{
+			Last.NoteKey(Key);
+			Last.NoteKey(Board);
+			BS_FALSE("touche de clavier ou de souris", Last.IsPad());
+		}
+	}
+	Last.NoteAxis("Gamepad_LeftX", 0.15f);
+	BS_FALSE("stick usé", Last.IsPad());
+	Last.NoteAxis("Gamepad_LeftX", -0.8f);
+	BS_TRUE("stick poussé", Last.IsPad());
+	Last.NoteMouse(2.0, 1.0);
+	BS_TRUE("table bousculée", Last.IsPad());
+	Last.NoteMouse(-9.0, 4.0);
+	BS_FALSE("souris", Last.IsPad());
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreSettingsHalfReplaced, "BestSlayer.Core.Reglages.RenommageRefuse")
+{
+	for (const int32 Cut : {-1, 0, 20})
+	{
+		FBSMemoryDisk Disk;
+		{
+			FBSSettingsStore Store(Disk);
+			Store.Load();
+			Store.Set("video/fov", FBSSaveValue(95.0));
+			Disk.FailRename = {"settings.json"};
+			Store.Set("audio/music", FBSSaveValue(0.1));
+			BS_FALSE("fichier définitif parti", Disk.Exists("settings.json"));
+			Disk.TruncateAt = Cut;
+			for (int32 i = 0; i < 3; ++i)
+			{
+				Store.Set("audio/music", FBSSaveValue(0.2 + 0.1 * i));
+			}
+		}
+		{
+			FBSSettingsStore Stuck(Disk);
+			Stuck.Load();
+			BS_NEAR("relu même si le renommage échoue encore", Stuck.Get().Fov, 95.0, 1e-9);
+		}
+		Disk.FailRename.clear();
+		Disk.TruncateAt = -1;
+		FBSSettingsStore Next(Disk);
+		Next.Load();
+		BS_NEAR("champ de vision gardé", Next.Get().Fov, 95.0, 1e-9);
+		Next.Set("audio/music", FBSSaveValue(0.5));
+		BS_TRUE("tout est rangé", Disk.Exists("settings.json") && !Disk.Exists("settings.json.prev") && !Disk.Exists("settings.json.tmp"));
+	}
 	BS_PASS;
 }

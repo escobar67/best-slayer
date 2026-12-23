@@ -100,6 +100,18 @@ namespace BSCoreMenuBridgeDetail
 		}
 		return Out.IsEmpty() ? BSSettingsModel::LabelOf(std::string(), Layout) : Out;
 	}
+
+	/** « 1 2 3 » : la touche à montrer pour chacun des trois articles de l'étal. */
+	FString Shop(const std::vector<FBSMappedKey>& Mapped, const FBSKeyLayout& Layout, EBSBindSlot Slot)
+	{
+		FString Out;
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const std::string Key = BSSettingsModel::BestKey(BSSettingsModel::FreeKeys(BSSettingsModel::ShopKeys(i), Mapped), Slot);
+			Out = Out + (i == 0 ? FString() : FString(TEXT("  "))) + BSSettingsModel::LabelOf(Layout.ToPhysical(Key), Layout);
+		}
+		return Out;
+	}
 }
 
 FBSMenuSettings BSCoreMenuBridge::ToMenu(const FBSGameSettings& S)
@@ -148,25 +160,34 @@ TArray<BSCoreMenuBridge::FCommandLine> BSCoreMenuBridge::Commands(const FBSBindi
 	TArray<FCommandLine> Out;
 	Out.Add(FCommandLine{TEXT("Se déplacer"), Four(Keys, Layout, EBSBindSlot::Keyboard, Move, "move"), Four(Keys, Layout, EBSBindSlot::Gamepad, Move, "move")});
 	Out.Add(FCommandLine{TEXT("Viser"), TEXT("Souris"), Four(Keys, Layout, EBSBindSlot::Gamepad, Look, "look")});
-	// Le second bouton du dash compte aussi, tant qu'aucune action ne le prend
-	const auto PadLabel = [&Keys, &Layout](const char* Id)
+	// Le second bouton du dash et le bouton de souris des cartes comptent aussi, tant qu'aucune action ne les prend
+	const auto Label = [&Keys, &Layout](const char* Id, EBSBindSlot Slot)
 	{
-		FString Text = BSSettingsModel::LabelOf(Keys.Get(Id, EBSBindSlot::Gamepad), Layout);
+		const std::string Main = Keys.Get(Id, Slot);
+		FString Text = Main.empty() ? FString() : BSSettingsModel::LabelOf(Main, Layout);
 		for (const std::string& Extra : BSSettingsModel::EffectiveExtras(Keys, Id))
 		{
-			if (BSSettingsModel::SlotOf(Extra) == EBSBindSlot::Gamepad)
+			if (BSSettingsModel::SlotOf(Extra) == Slot)
 			{
-				Text = Text + FString(TEXT(", ")) + BSSettingsModel::LabelOf(Extra, Layout);
+				Text = Text + (Text.IsEmpty() ? FString() : FString(TEXT(", "))) + BSSettingsModel::LabelOf(Extra, Layout);
 			}
 		}
-		return Text;
+		return Text.IsEmpty() ? BSSettingsModel::LabelOf(std::string(), Layout) : Text;
 	};
 	for (const char* Id : {"attack", "skill", "ultimate", "jump", "dash", "interact", "open_offer", "sheet"})
 	{
-		Out.Add(FCommandLine{FString(BSSettingsModel::FindAction(Id)->Label), BSSettingsModel::LabelOf(Keys.Get(Id, EBSBindSlot::Keyboard), Layout),
-			PadLabel(Id)});
+		Out.Add(FCommandLine{FString(BSSettingsModel::FindAction(Id)->Label), Label(Id, EBSBindSlot::Keyboard), Label(Id, EBSBindSlot::Gamepad), Id});
 	}
-	Out.Add(FCommandLine{TEXT("Pause"), TEXT("Échap"), BSSettingsModel::LabelOf("Gamepad_Special_Right", Layout)});
+	const std::vector<FBSMappedKey> Mapped = BSSettingsModel::Resolve(Keys, Layout);
+	Out.Add(FCommandLine{TEXT("Acheter à l'étal"), Shop(Mapped, Layout, EBSBindSlot::Keyboard), Shop(Mapped, Layout, EBSBindSlot::Gamepad)});
+	FString Pause;
+	FString PausePad;
+	for (const std::string& Key : BSSettingsModel::FreeKeys(BSSettingsModel::PauseKeys(), Mapped))
+	{
+		FString& Side = BSSettingsModel::SlotOf(Key) == EBSBindSlot::Gamepad ? PausePad : Pause;
+		Side = Side + (Side.IsEmpty() ? FString() : FString(TEXT(", "))) + BSSettingsModel::LabelOf(Layout.ToPhysical(Key), Layout);
+	}
+	Out.Add(FCommandLine{TEXT("Pause"), Pause, PausePad});
 	return Out;
 }
 

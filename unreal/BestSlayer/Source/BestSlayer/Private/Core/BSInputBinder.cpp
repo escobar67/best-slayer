@@ -56,17 +56,15 @@ FString UBSInputBinder::LabelOf(const UInputAction* Action, bool bGamepad) const
 {
 	const UBSSettingsSubsystem* Settings = UBSSettingsSubsystem::Get();
 	const FBSKeyLayout Layout = Settings != nullptr ? Settings->GetKnownLayout() : FBSKeyLayout();
+	std::vector<std::string> Mine;
 	if (Context != nullptr)
 	{
 		for (const FEnhancedActionKeyMapping& Line : Context->GetMappings())
 		{
-			if (Line.Action == Action && Line.Key.IsGamepadKey() == bGamepad)
-			{
-				return BSSettingsModel::LabelOf(Layout.ToPhysical(NameOf(Line.Key)), Layout);
-			}
+			if (Line.Action == Action) { Mine.push_back(NameOf(Line.Key)); }
 		}
 	}
-	return BSSettingsModel::LabelOf(std::string(), Layout);
+	return BSSettingsModel::LabelOf(Layout.ToPhysical(BSSettingsModel::BestKey(Mine, bGamepad ? EBSBindSlot::Gamepad : EBSBindSlot::Keyboard)), Layout);
 }
 
 void UBSInputBinder::Setup(APlayerController* InPlayer, UInputMappingContext* InContext, const TArray<FBSBoundAction>& InBound,
@@ -117,7 +115,6 @@ void UBSInputBinder::Rebuild()
 	{
 		Context->UnmapAllKeysFromAction(Entry.Action);
 	}
-	TSet<FKey> Taken;
 	for (const FBSMappedKey& Line : Lines)
 	{
 		const FKey Key(FName(*BSSaveJson::FromUtf8(Line.Key)));
@@ -125,12 +122,11 @@ void UBSInputBinder::Rebuild()
 		if (Action != nullptr && Key.IsValid())
 		{
 			Map(Action, Key, Line.Kind);
-			Taken.Add(Key);
 		}
 	}
 	for (int32 i = 0; i < Yielding.Num(); ++i)
 	{
-		if (!Taken.Contains(YieldingKeys[i]))
+		if (!BSSettingsModel::FreeKeys({NameOf(YieldingKeys[i])}, Lines).empty())
 		{
 			Context->MapKey(Yielding[i].Action, YieldingKeys[i]);
 		}

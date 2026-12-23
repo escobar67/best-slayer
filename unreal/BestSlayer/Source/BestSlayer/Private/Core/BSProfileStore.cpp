@@ -1062,9 +1062,12 @@ void FBSProfileStore::RecordMatch(EBSMatchResult Result, const FBSMatchMeasures&
 		return;
 	}
 	Unkept.push_back(Match);
-	if (!KeepMatches("match_" + BSMetaModel::ResultId(Result)) && bReadOnly && bMayRetake)
+	if (!KeepMatches("match_" + BSMetaModel::ResultId(Result)) && bReadOnly)
 	{
-		Notify(TEXT("Partie pas encore enregistrée : elle le sera quand ta sauvegarde sera libre. Ne ferme pas le jeu avant."));
+		// Sans reprise possible, le dire à chaque partie : l'annonce du lancement est loin
+		Notify(bMayRetake ? TEXT("Partie pas encore enregistrée : elle le sera quand ta sauvegarde sera libre. Ne ferme pas le jeu avant.")
+			: (Config.Meta.Num() == 0 ? TEXT("Partie non enregistrée : il manque des fichiers au jeu.")
+				: TEXT("Partie non enregistrée : ton profil vient d'une version plus récente du jeu.")));
 	}
 }
 

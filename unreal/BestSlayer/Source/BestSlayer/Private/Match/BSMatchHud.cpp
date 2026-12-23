@@ -1331,12 +1331,12 @@ int32 UBSMatchHudWidget::PaintChoice(const FGeometry& Geo, FSlateWindowElementLi
 	}
 	const bool bPad = OnPad();
 	FString Keys;
-	if (PC->IsAtStart()) { Keys = bPad ? TEXT("Start : jouer      Select : quitter") : TEXT("Entrée : jouer      Retour arrière : quitter"); }
-	else if (PC->IsHalted()) { Keys = bPad ? TEXT("Start : reprendre      Croix haut : nouvelle partie      Select : quitter") : TEXT("Échap : reprendre      Entrée : nouvelle partie      Retour arrière : quitter"); }
-	else { Keys = bPad ? TEXT("Start : rejouer      Select : quitter") : TEXT("Entrée : rejouer      Retour arrière : quitter"); }
+	if (PC->IsAtStart()) { Keys = bPad ? TEXT("Start : jouer      Vue : quitter") : TEXT("Entrée : jouer      Retour arrière : quitter"); }
+	else if (PC->IsHalted()) { Keys = bPad ? TEXT("Start : reprendre      Croix haut : nouvelle partie      Vue : quitter") : TEXT("Échap : reprendre      Entrée : nouvelle partie      Retour arrière : quitter"); }
+	else { Keys = bPad ? TEXT("Start : rejouer      Vue : quitter") : TEXT("Entrée : rejouer      Retour arrière : quitter"); }
 	switch (PC->GetPendingConfirm())
 	{
-	case ABSMatchPlayerController::EConfirm::Quit: Keys = bPad ? TEXT("Encore Select pour quitter le jeu") : TEXT("Encore Retour arrière pour quitter le jeu"); break;
+	case ABSMatchPlayerController::EConfirm::Quit: Keys = bPad ? TEXT("Encore Vue pour quitter le jeu") : TEXT("Encore Retour arrière pour quitter le jeu"); break;
 	case ABSMatchPlayerController::EConfirm::NewGame: Keys = bPad ? TEXT("Encore Croix haut pour abandonner cette partie") : TEXT("Encore Entrée pour abandonner cette partie"); break;
 	default: break;
 	}
