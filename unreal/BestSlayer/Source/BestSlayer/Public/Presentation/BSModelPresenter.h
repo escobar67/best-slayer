@@ -76,6 +76,8 @@ public:
 	void SetBodyLift(float LiftCm);
 	/** Vrai si les accessoires du kit (remparts, éclats, lames) sont montrés par leurs vrais modèles. */
 	bool ShowsKitProps() const;
+	/** Garde et pointe de l'arme tenue, dans le monde (presentation.json > weapon) ; faux et sorties intactes sans arme. */
+	bool WeaponLine(FVector& OutGuard, FVector& OutTip) const;
 
 	virtual void InitializeComponent() override;
 	virtual void BeginPlay() override;

@@ -127,6 +127,12 @@ float m = (s.r + s.g + s.b) / 3.0;
 s = saturate(lerp(float3(m, m, m), s, Sat));
 return lerp(s / 12.92, pow((s + 0.055) / 1.055, 2.4), step(0.04045, s));
 """
+RIM_FROM_ALBEDO = r"""
+float3 b = max(Base, 0.0);
+float peak = max(max(b.r, b.g), max(b.b, 0.0001));
+// Texel presque noir : teinte peu fiable (bruit des coutures), on revient au liseré neutre
+return Rim * lerp(float3(1.0, 1.0, 1.0), b / peak, saturate(Amount) * saturate(peak * 20.0));
+"""
 DISSOLVE_COLOR = "return lerp(Base, Char, saturate(State.z * Strength)) * (Side < 0.0 ? Inside : 1.0);"
 DISSOLVE_GLOW = "return Emission * (1.0 - State.z) + lerp(Edge, Hot, State.y * State.y) * (Energy * State.y);"
 
@@ -230,10 +236,12 @@ def build_master(name, two_sided, pieces=False, dissolve=False):
     MEL.connect_material_expressions(_expr(mat, unreal.MaterialExpressionConstant, -900, 300, r=1.0), "", wear_rough, "B")
     MEL.connect_material_expressions(noise, "", wear_rough, "Alpha")
     rough = _mul(mat, rough, wear_rough, -650, 150)
-    # Plancher de rugosité (0 = aucun), puis bornée à [0, 1]
-    rough_min = _expr(mat, unreal.MaterialExpressionMax, -600, 250)
-    MEL.connect_material_expressions(rough, "", rough_min, "A")
-    MEL.connect_material_expressions(_scalar(mat, "RoughnessMin", 0.0, -800, 300), "", rough_min, "B")
+    # Plancher de rugosité remappé : lerp(RoughnessMin, 1, r) garde les variations de la carte au lieu d'aplatir tout ce
+    # qui est sous le plancher (0 = aucun effet), puis bornée à [0, 1]
+    rough_min = _expr(mat, unreal.MaterialExpressionLinearInterpolate, -600, 250)
+    MEL.connect_material_expressions(_scalar(mat, "RoughnessMin", 0.0, -800, 300), "", rough_min, "A")
+    rough_min.set_editor_property("const_b", 1.0)
+    MEL.connect_material_expressions(rough, "", rough_min, "Alpha")
     clamp_r = _expr(mat, unreal.MaterialExpressionClamp, -500, 150)
     MEL.connect_material_expressions(rough_min, "", clamp_r, "")
     MEL.connect_material_property(clamp_r, "", unreal.MaterialProperty.MP_ROUGHNESS)
@@ -260,7 +268,12 @@ def build_master(name, two_sided, pieces=False, dissolve=False):
     MEL.connect_material_expressions(_scalar(mat, "RimPower", 4.0, -1100, 1600), "", fresnel, "ExponentIn")
     rim = _scalar(mat, "Rim", 0.0, -900, 1650)
     rim_color = _vector(mat, "RimColor", unreal.LinearColor(1, 1, 1, 1), -900, 1750)
-    rim_light = _mul(mat, _mul(mat, fresnel, rim, -700, 1500), rim_color, -500, 1500)
+    # RimAlbedo (0..1) : liseré teinté par la couleur de la matière (sa teinte, à pleine valeur) au lieu d'un voile froid
+    # uniforme : la silhouette se détache sans repeindre Tireur, Tank et Pétard en bleu-gris (contrôle AAA R22).
+    rim_tint = _custom(mat, "Lisere teinte", RIM_FROM_ALBEDO, [
+        ("Rim", rim_color), ("Base", final_color), ("Amount", _scalar(mat, "RimAlbedo", 0.0, -900, 1850))],
+        unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, 1750)
+    rim_light = _mul(mat, _mul(mat, fresnel, rim, -700, 1500), rim_tint, -500, 1500)
     add = _expr(mat, unreal.MaterialExpressionAdd, -300, 1150)
     MEL.connect_material_expressions(emission, "", add, "A")
     MEL.connect_material_expressions(rim_light, "", add, "B")
@@ -294,12 +307,12 @@ def _load(name):
         return json.load(f)
 
 
-def _color(hex_str, default=(1, 1, 1)):
+def _color(hex_str, default=(1, 1, 1), brightness=1.0):
+    """Couleur hex sRGB → linéaire. brightness multiplie AVANT la conversion, comme albedo_color × brightness de Godot
+    (painted_look.gd > albedo_factor) : 1,2 donne × 1,52 en linéaire (contrôle AAA R27)."""
     if not hex_str:
-        return unreal.LinearColor(*default, 1)
-    h = hex_str.lstrip("#")
-    srgb = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
-    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in srgb]
+        hex_str = "#" + "".join("{:02X}".format(int(round(c * 255))) for c in default)
+    lin = material_look.tint_linear(hex_str, brightness)
     return unreal.LinearColor(lin[0], lin[1], lin[2], 1)
 
 
@@ -331,6 +344,12 @@ def _boss_look(boss_id):
             "materials": cfg.get("materials", {}) or {}}
 
 
+def warm_glow_for(model_id, mat_name):
+    """Vrai si enemies.json > materials vise ce matériau d'un warm_glow (painted_look.gd > material_settings)."""
+    block = (_load("enemies.json").get("materials", {}) or {}).get(model_id) or {}
+    return bool(material_look.material_settings(block, mat_name).get("warm_glow"))
+
+
 NEUTRAL_LOOK = {"saturation": 1.0, "tint": None, "brightness": 1.0, "glow": 1.0, "rim": 0.0, "rim_color": None, "raw": True}
 
 
@@ -338,7 +357,14 @@ def look_for(model_id, look_ref=None):
     """Réglages de rendu du modèle dans les JSON du jeu (mêmes règles que painted_look.gd / boss_model.gd /
     enemy_shapes.gd). look_ref = bloc « look » de models.json : file heroes/<id>.json → look du héros ; bosses.json →
     model du boss (premier mot de key) ; « aucun » → accessoire montré tel quel par le jeu (BossZones.prop, armes)."""
-    ref = look_ref or {}
+    look = _look_from_data(model_id, look_ref or {})
+    # Plancher de rugosité propre à Unreal (models.json > look > roughness_min) : carte Tripo trop lisse (Contremaître, R19)
+    if (look_ref or {}).get("roughness_min") is not None:
+        look["roughness_min"] = float(look_ref["roughness_min"])
+    return look
+
+
+def _look_from_data(model_id, ref):
     source = ref.get("file", "")
     if source == "aucun":
         return dict(NEUTRAL_LOOK)
@@ -367,8 +393,9 @@ def look_for(model_id, look_ref=None):
 
 
 def readable(model_id, look):
-    """Liseré propre à Unreal (presentation.json > readability) : la silhouette se détache des arcades noires. Le plus fort
-    des deux liserés gagne ; la nature du modèle vient des JSON du jeu."""
+    """Liseré propre à Unreal (presentation.json > readability) : la silhouette se détache des arcades noires. Le bloc
+    REMPLACE le liseré venu de Godot (blanc, puissance 4) : c'est lui qu'on règle sur les captures Unreal ; sinon un
+    bloc plus faible que le liseré du jeu resterait sans effet (contrôle AAA R22). La nature du modèle vient des JSON du jeu."""
     with open(os.path.join(PROJECT, "Data", "presentation.json"), encoding="utf-8") as f:
         cfg = json.load(f).get("readability", {})
     if model_id in _load("enemies.json").get("types", {}):
@@ -379,8 +406,9 @@ def readable(model_id, look):
         block = cfg.get("heroes")
     else:
         block = None
-    if block and block["rim"] > look.get("rim", 0.0):
-        look.update({"rim": block["rim"], "rim_power": block["power"], "rim_color": block["color"]})
+    if block:
+        look.update({"rim": block["rim"], "rim_power": block["power"], "rim_color": block["color"],
+                     "rim_albedo": block.get("albedo", 0.0)})
     return look
 
 
@@ -466,7 +494,7 @@ def make_instance(model_id, slot_name, source, master, look, folder, glb, textur
     base_factor = _find(src["vectors"], "base", "color") or _find(src["vectors"], "diffuse")
     if look.get("albedo"):
         # Valeurs Godot (Color, espace sRGB) → linéaire, comme _color()
-        lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in look["albedo"][:3]]
+        lin = [material_look.srgb_to_linear(c) for c in look["albedo"][:3]]
         base_factor = unreal.LinearColor(lin[0], lin[1], lin[2], 1)
     if base_factor:
         MEL.set_material_instance_vector_parameter_value(mi, "BaseColorFactor", base_factor)
@@ -480,18 +508,20 @@ def make_instance(model_id, slot_name, source, master, look, folder, glb, textur
                                    "metallicfactor": 1.0 if _find(src["scalars"], "metallic") is None else _find(src["scalars"], "metallic")}}
     pbr = material_look.surface_scalars(look, glb_view, relief, (game_glb or {}).get("scalars"))
     scalars = {
-        "Saturation": look.get("saturation", 1.0), "Brightness": look.get("brightness", 1.0),
+        # Luminosité portée par la teinte (convertie avec elle, comme Godot) : le paramètre Brightness reste à 1
+        "Saturation": look.get("saturation", 1.0), "Brightness": 1.0, "RimAlbedo": look.get("rim_albedo", 0.0),
         "GltfEmissiveStrength": float(strength), "Glow": float(look.get("glow", 1.0)), "Rim": look.get("rim", 0.0), "RimPower": look.get("rim_power", 4.0),
     }
     scalars.update({k: v for k, v in pbr.items() if k != "baked"})
     for k, v in scalars.items():
         MEL.set_material_instance_scalar_parameter_value(mi, k, float(v))
-    MEL.set_material_instance_vector_parameter_value(mi, "Tint", _color(look.get("tint")))
+    MEL.set_material_instance_vector_parameter_value(mi, "Tint", _color(look.get("tint"), brightness=look.get("brightness", 1.0)))
     if look.get("rim_color"):
         MEL.set_material_instance_vector_parameter_value(mi, "RimColor", _color(look.get("rim_color")))
     MEL.update_material_instance(mi)
     unreal.EditorAssetLibrary.save_loaded_asset(mi)
-    return mi, {"textures": sorted(src["textures"].keys()), "scalars": scalars, "tint": look.get("tint")}
+    return mi, {"textures": sorted(src["textures"].keys()), "scalars": scalars, "tint": look.get("tint"),
+                "brightness": look.get("brightness", 1.0)}
 
 
 def main():
@@ -546,6 +576,9 @@ def main():
                                          glb_materials.material_for_slot(game_mats, slot_name, names) if game_mats else None)
                 if "BaseColor" not in info["textures"]:
                     report["errors"].append("{} / {} : pas de texture de couleur (gris argile)".format(model["id"], slot_name))
+                if warm_glow_for(model["id"], glb["name"] if glb else slot_name) and "Emissive" not in info["textures"]:
+                    report["errors"].append("{} / {} : détails chauds (warm_glow) absents : relancer prepare-models.ps1 puis "
+                                            "import_models.py (matin.ps1 -Retour)".format(model["id"], slot_name))
                 info["double_face"] = two_sided
                 slot.set_editor_property("material_interface", mi)
                 fresh.append(slot)
@@ -562,6 +595,9 @@ def main():
                 if not got or got.get_path_name() != want:
                     report["errors"].append("{} / {} : l'emplacement pointe sur {} au lieu de {}".format(
                         model["id"], slot_name, got.get_path_name() if got else None, want))
+        if not entry["slots"]:
+            # Modèle absent ou import en échec : aucun maillage n'a reçu de matériau (contrôle AAA R29)
+            report["errors"].append("{} : aucun maillage dans {} (import_models.py en échec ?)".format(model["id"], root))
         report["models"].append(entry)
         unreal.log("Best Slayer : matériaux de {} posés ({} emplacements)".format(model["id"], len(entry["slots"])))
     os.makedirs(os.path.dirname(REPORT), exist_ok=True)

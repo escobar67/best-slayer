@@ -222,6 +222,15 @@ public:
 	/** Clic gardé enfoncé : Estoc chargé. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
 	void SetAttackHeld(bool bHeld) { bAttackHeld = bHeld; }
+	/** Perd l'Estoc en charge sans rien lancer. */
+	void AbandonCharge() { Combat.AbandonCharge(); }
+	/** Fin de partie : plus rien ne part, ni appui en attente, ni coup, ni ultime en préparation. */
+	void StandDown()
+	{
+		bPendingAttack = bPendingDash = bPendingJump = bPendingSkill = bPendingUltimate = false;
+		Combat.StandDown();
+		Kit.StandDown();
+	}
 	/** Compétence : lance la lame, ou la rappelle si elle vole. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
 	void PressSkill() { bPendingSkill = true; }

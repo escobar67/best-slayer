@@ -20,6 +20,8 @@ enum class EBSEnemyPhase : uint8
 };
 
 /** Règles pures des ennemis (logique sans acteur, testée) : mêmes formules que le jeu Godot. */
+struct FBSEnemyData;
+
 namespace BSEnemyRules
 {
 	constexpr int32 TicksPerSecond = 60;
@@ -74,6 +76,12 @@ namespace BSEnemyRules
 	 * sinon personne (les victimes ne comptent pas comme tuées par un héros).
 	 */
 	BESTSLAYER_API EBlastCredit BlastCredit(bool bKillerValid, bool bKilledDuringFuse, bool bPusherValid, float PushedAt, float Now, float Window);
+
+	/**
+	 * Cadence d'attaque (mutator_set.gd > apply_to_enemy) : récupération et intervalle de tir × Scale. Rien d'autre ne change,
+	 * ni la préparation (le télégraphe reste lisible), ni rien du tout à 1.
+	 */
+	BESTSLAYER_API void ScaleAttackCooldown(FBSEnemyData& Data, float Scale);
 
 	/** Le Pétard explose à sa mort seulement s'il est tué pendant sa mèche. */
 	BESTSLAYER_API bool PetardExplodesOnDeath(bool bFuseLit, bool bKilledByDamage);

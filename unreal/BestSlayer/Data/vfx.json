@@ -30,15 +30,20 @@
 		"trail_radius": 0.16, "trail_life": 0.22, "drip_every_m": 0.9, "pop_drops": 12, "pop_flare": 0.9, "pop_light": 1.2, "hit_mult": 1.5, "reflect_flare": 1.2, "reflect_sparks": 10
 	},
 	"severe_charge": {
-		"_doc": "Charge de l'Éventail de Sévère. Godot (hero_moves.gd > _charge_feedback) : toutes les beat_ticks images, embers + ratio × embers_gain braises dans la main ; à pleine charge, une flamme. Ajout Unreal : dès que la charge est prête, les éclats qui partiront (leur vrai nombre) naissent serrés au-dessus de la main, chacun au bout d'une flamme ; ils s'écartent avec la charge, puis grossissent et battent quand elle est pleine. Couples [prête, pleine]. Main : hand_* depuis les pieds ; hand_side négatif = à gauche, côté opposé au viseur (caméra décalée à droite). Tailles en m, temps en s.",
-		"beat_ticks": 10, "hand_up": 1.3, "hand_side": -0.72, "hand_ahead": 0.2,
-		"embers": 4, "embers_gain": 8, "ember_speed": 0.42, "ember_life": 0.5, "spark_speed": 0.6, "launch_ahead": 1.4, "launch_width": 0.16, "launch_life_s": 0.2, "launch_energy": 2.6, "cancel_embers": 9, "cancel_speed": 0.6, "cancel_life": 0.7,
+		"_doc": "Charge de l'Éventail de Sévère. Godot (hero_moves.gd > _charge_feedback) : toutes les beat_ticks images, embers + ratio × embers_gain braises dans la main ; à pleine charge, une flamme. Ajout Unreal : dès que la charge est prête, les éclats qui partiront (leur vrai nombre) naissent serrés au-dessus de la main, chacun au bout d'une flamme ; ils s'écartent avec la charge, puis grossissent et battent quand elle est pleine. Couples [prête, pleine]. Main : os de la main gauche levée (presentation.json > charge_pose) ; hand_* depuis les pieds, mesurés sur cette pose, servent sans modèle et à l'aperçu (négatif = à gauche, côté opposé au viseur). launch_join : distance où un éclat parti de la main rejoint sa vraie trajectoire. Tailles en m, temps en s.",
+		"beat_ticks": 10, "hand_up": 2.04, "hand_side": -0.09, "hand_ahead": 0.53,
+		"embers": 4, "embers_gain": 8, "ember_speed": 0.42, "ember_life": 0.5, "spark_speed": 0.6, "launch_join": 1.5, "launch_flare": 1.7, "launch_sparks": 14, "launch_speed": 1.4, "cancel_embers": 9, "cancel_speed": 0.6, "cancel_life": 0.7,
 		"flame_height": [0.3, 0.62], "flame_width": [0.07, 0.11], "flame_energy": [1.4, 2.0],
 		"shard_reach": [0.42, 0.62], "shard_open_deg": [14, 48], "shard_size": [0.2, 0.3], "shard_half_deg": 46, "shard_width": 0.34, "shard_thickness": 0.24, "shard_energy": [1.6, 2.4],
 		"full_size": 1.35, "full_reach": 1.12, "full_energy": 3.4, "full_beat_hz": 3.0, "full_beat": 0.12,
 		"ready_flare": 0.7, "ready_sparks": 8, "ready_light": 0.9,
 		"full_flame_height": 1.4, "full_flame_width": 0.22, "full_flame_life_s": 0.4, "full_flame_energy": 2.4, "full_flame_drop": 0.1,
 		"full_flare": 1.7, "full_sparks": 18, "full_light": 2.2, "light_range": 4.0, "light_life_s": 0.2
+	},
+	"breche_moves": {
+		"_doc": "Brèche, écarts voulus avec Godot. leap = appui du Bond du bélier (rayon : breche.json > vfx.aaa.leap_radius) : un seul front bas et mince, poussière et pierre chassées derrière lui ; il ne blesse personne, il doit peser moins qu'un coup. edge = fil de lumière sur le bord des remparts dès que la charge est prête, plus vif avec la charge ; pop = sursaut à « prête » et à « pleine ». Tailles en m, temps en s.",
+		"leap_height": 0.14, "leap_half_deg": 58, "leap_width": 0.2, "leap_thickness": 0.05, "leap_life_s": 0.17, "leap_energy": 0.6, "leap_stones": 6, "leap_dust": 6, "leap_dust_size": 0.6,
+		"edge_radius": 1.0, "edge_half_deg": 34, "edge_out": 0.32, "edge_back": 0.14, "edge_width": 0.1, "edge_thickness": 0.06, "edge_energy": [0.8, 2.0], "edge_pop": 1.6, "edge_full_width": 1.7, "edge_pop_width": 2.4, "edge_pop_s": 0.2, "ready_motes": 3
 	},
 	"ram_start": {"_doc": "Bélier : jets de vapeur et poussière arrachée au départ.", "smoke": 7, "rock": 8, "sparks": 14},
 	"wall_crash": {"_doc": "Choc contre un mur (fx_boss_impact.gd > wall).", "chunk_color": "#6B625A", "chunks": 12, "smoke": 4, "sparks": 24, "light_radius": 4.0},
@@ -86,8 +91,14 @@
 			"last_breath": {"style": "rise", "color": "#ffd94d", "sound": "coop_revive", "ready_sound": "coop_revive"}
 		}
 	},
+	"demain_9": {
+		"_doc": "Effets tenus de Demain-9 (BSDemainFx), en plus de heroes/demain_9.json > vfx. dash : lances du départ et traîne ; lunge : lance qui suit la percée et l'Élan (lead = avance de la pointe au-delà du rayon frappé ; aaa.thrust.length, echoes et echo_gap_s ne servent qu'à Godot, echo_lag = retard de l'écho, foot_height et foot_side = pied tendu où finit la pointe, ghost = force de l'Élan rejoué) ; charge : impulsion toutes les 12 images de hero_moves.gd, de min à max avec la charge. Tailles en m, temps en s.",
+		"dash": {"lance_length": 3.4, "lance_width": 0.1, "lance_side": 0.55, "lance_life_s": 0.26, "trail_life_s": 0.26, "trail_gain": 0.8, "strand_side": 0.36, "light": 1.2},
+		"lunge": {"lead": 0.4, "echo_lag": 0.9, "echo_fade": 0.38, "foot_height": 1.0, "foot_side": 0.25, "ghost": 0.55, "heavy_width": 1.4, "star": 1.1, "shards": 8, "light": 1.8},
+		"charge": {"every_s": 0.2, "needles_min": 4, "needles_max": 10, "length_min": 0.5, "length_max": 1.3, "reach": 0.3, "life_s": 0.3, "light": 1.8, "hands": 4, "hand_min": 0.25, "hand_max": 1.5, "hand_side": 0.7}
+	},
 	"budget": {
 		"_doc": "Plafonds d'une image : particules, langues, lames, lumières simultanées. candela_per_energy = conversion d'une énergie de lumière Godot ; gain = force du matériau additif ; energy_ref = énergie qui donne l'opacité pleine ; far_m = au-delà, la moitié des particules.",
-		"particles": 900, "tongues": 128, "blades": 40, "spears": 64, "spikes": 112, "lights": 6, "craters": 6, "candela_per_energy": 12, "gain": 8, "energy_ref": 4.0, "far_m": 45
+		"particles": 900, "tongues": 128, "blades": 40, "spears": 128, "spikes": 112, "lights": 6, "craters": 6, "candela_per_energy": 12, "gain": 8, "energy_ref": 4.0, "far_m": 45
 	}
 }

@@ -279,6 +279,8 @@ void FBSDemain9Kit::ResetState()
 	UltEchoes.Reset();
 	ZeroPointEchoes = 0;
 	ZeroPointPool = 0.f;
+	bAbandonAsked = false;
+	bStandDownAsked = false;
 }
 
 // --- Outils -------------------------------------------------------------------------------------------------------
@@ -373,6 +375,16 @@ void FBSDemain9Kit::TickState(const FBSDemain9Input& In, IBSHeroWorld& World)
 	RefreshStats();
 	FVector V = In.Velocity;
 
+	if (bStandDownAsked)
+	{
+		bStandDownAsked = false;
+		if (!Body.IsDead())
+		{
+			StopEverything();
+			Body.DashBuffer.Consume();
+			Body.JumpBuffer.Consume();
+		}
+	}
 	// Fin du tick Godot précédent (après move_and_slide) : arrivée au sol du Piqué, contact au sol
 	if (bDiving && In.bGrounded)
 	{
@@ -396,6 +408,11 @@ void FBSDemain9Kit::TickState(const FBSDemain9Input& In, IBSHeroWorld& World)
 		return;
 	}
 
+	if (bAbandonAsked)
+	{
+		bAbandonAsked = false; // ici et pas à la demande : les événements d'avant le tick seraient effacés
+		CancelCharge();
+	}
 	KitTick(World);
 	PlungeRecover = FMath::Max(PlungeRecover - 1, 0);
 	PostUltIframes = FMath::Max(PostUltIframes - 1, 0);

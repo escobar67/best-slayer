@@ -70,6 +70,7 @@ void ABSEnemyBase::BeginPlay()
 		TelegraphColor = *Color;
 	}
 	Data.Damage *= DamageScale;
+	BSEnemyRules::ScaleAttackCooldown(Data, AttackCooldownScale);
 	MaxHealth = Health = Data.Health * HealthScale;
 	MoveSpeedCm = BSUnits::Meters(Data.Speed);
 	GetCharacterMovement()->GravityScale = AI.GravityMultiplier;

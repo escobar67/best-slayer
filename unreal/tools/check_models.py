@@ -212,6 +212,25 @@ def main():
     models = {m["id"]: m for m in load(os.path.join(TOOLS, "models.json"))["models"]}
     presentation = load(os.path.join(TOOLS, "..", "BestSlayer", "Data", "presentation.json"))["models"]
 
+    # Ennemis Tripo (6 000 triangles) et héros (toujours à l'écran, à 3,9 m) : maillage plein seul, la réduction
+    # automatique d'Unreal les dégradait de près (R23, R28).
+    for mid, model in models.items():
+        file = (model.get("look") or {}).get("file", "")
+        if not model.get("kind") and (file == "enemies.json" or file.startswith("heroes/")) and model.get("lods") != 1:
+            errors.append("{} : sans « lods »: 1 (LOD réduits de près)".format(mid))
+    # Clips demandés par les animateurs (Data/animation.json > heroes > <id> > clips) : tous importés (R33).
+    animation = load(os.path.join(TOOLS, "..", "BestSlayer", "Data", "animation.json"))
+    for hid, cfg in (animation.get("heroes") or {}).items():
+        if hid.startswith("_") or hid not in models or "required_clips" not in models[hid]:
+            continue
+        missing = sorted({c for c in (cfg.get("clips") or {}).values() if isinstance(c, str)} - set(models[hid]["required_clips"]))
+        if missing:
+            errors.append("{} : clips de animation.json absents de required_clips : {}".format(hid, ", ".join(missing)))
+    # presentation.json appartient au fil d'intégration : un modèle importé mais pas encore branché est signalé, pas bloqué.
+    for mid, model in models.items():
+        if mid not in presentation and not model.get("kind") and not model.get("source"):
+            print("info     {} : importé mais absent de presentation.json > models (pas encore affiché en jeu)".format(mid))
+
     for mid, entry in presentation.items():
         if mid.startswith("_"):
             continue

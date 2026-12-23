@@ -9,7 +9,9 @@ Détails chauds (enemies.json > materials > <id> > warm_glow, cuits par bake_war
 ajoutés en emissiveTexture (sRGB, image « <id>_warm »), force = warm_glow.energy (KHR_materials_emissive_strength),
 seulement sur un matériau sans émission, comme painted_look.gd > apply_warm_glow.
 
-Usage : py unreal/tools/glb_add_relief.py <id> <glb>   (le GLB est modifié en place)
+Un modèle qui a ses propres cartes (Fissureur) n'a pas de relief cuit : seuls les détails chauds sont ajoutés.
+
+Usage : py unreal/tools/glb_add_relief.py <id> <glb> [--warm-only]   (le GLB est modifié en place)
 """
 import json
 import os
@@ -47,10 +49,11 @@ def add_image(gltf, binary, path, name):
     return binary, len(gltf["textures"]) - 1
 
 
-def add_relief(model_id, glb):
+def add_relief(model_id, glb, relief=True):
+    """relief=False : seulement les détails chauds (modèle qui a déjà ses cartes, sans bloc « relief »)."""
     normal = os.path.join(TOOLS, "relief", model_id + "_normal.png")
     rm = os.path.join(TOOLS, "relief", model_id + "_rm.png")
-    if not (os.path.exists(normal) and os.path.exists(rm)):
+    if relief and not (os.path.exists(normal) and os.path.exists(rm)):
         raise SystemExit("cartes absentes pour {} : lancer bake_relief.py".format(model_id))
     warm = os.path.join(TOOLS, "relief", model_id + "_warm.png")
     gltf, binary = read_glb(glb)
@@ -58,12 +61,12 @@ def add_relief(model_id, glb):
     added = {}  # chaque image n'est embarquée qu'une fois, même pour plusieurs matériaux
     for mat in gltf.get("materials", []):
         pbr = mat.setdefault("pbrMetallicRoughness", {})
-        if "normalTexture" not in mat:
+        if relief and "normalTexture" not in mat:
             if "n" not in added:
                 binary, added["n"] = add_image(gltf, binary, normal, model_id + "_normal")
             mat["normalTexture"] = {"index": added["n"]}
             done.append("normales")
-        if "metallicRoughnessTexture" not in pbr:
+        if relief and "metallicRoughnessTexture" not in pbr:
             if "rm" not in added:
                 binary, added["rm"] = add_image(gltf, binary, rm, model_id + "_rm")
             pbr["metallicRoughnessTexture"] = {"index": added["rm"]}
@@ -94,5 +97,5 @@ def add_relief(model_id, glb):
 
 
 if __name__ == "__main__":
-    result = add_relief(sys.argv[1], sys.argv[2])
+    result = add_relief(sys.argv[1], sys.argv[2], relief="--warm-only" not in sys.argv[3:])
     print("{} : relief {}".format(sys.argv[2], ", ".join(result) if result else "déjà présent"))

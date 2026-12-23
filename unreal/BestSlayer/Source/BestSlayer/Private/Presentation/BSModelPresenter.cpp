@@ -220,6 +220,30 @@ bool UBSModelPresenter::ShowsKitProps() const
 	return (Roster && Roster->ShowsProps()) || (BladeProps && BladeProps->ShowsProps());
 }
 
+bool UBSModelPresenter::WeaponLine(FVector& OutGuard, FVector& OutTip) const
+{
+	const FBSModelEntry* Model = FBSPresentationData::Get().FindModel(ModelId);
+	const ACharacter* Body = Cast<ACharacter>(GetOwner());
+	const USkeletalMeshComponent* Mesh = Body ? Body->GetMesh() : nullptr;
+	if (!Model || Model->WeaponBone.IsEmpty() || !Mesh)
+	{
+		return false;
+	}
+	for (int32 I = 0; I < Mesh->GetNumBones(); ++I)
+	{
+		const FName Bone = Mesh->GetBoneName(I);
+		if (Bone.ToString().EndsWith(Model->WeaponBone))
+		{
+			const FTransform Hand = Mesh->GetBoneTransform(I);
+			const double PerMeter = 100.0 * Mesh->GetComponentScale().Z;
+			OutGuard = Hand.GetLocation() + Hand.TransformVectorNoScale(Model->WeaponGuardM * PerMeter);
+			OutTip = Hand.GetLocation() + Hand.TransformVectorNoScale(Model->WeaponTipM * PerMeter);
+			return true;
+		}
+	}
+	return false;
+}
+
 float UBSModelPresenter::ClipLength(const FString& Name)
 {
 	const UAnimSequence* Sequence = Clip(Name);
@@ -255,6 +279,10 @@ void UBSModelPresenter::SetStagedClip(const FString& Name, float DurationS, cons
 
 void UBSModelPresenter::ClearStagedClip()
 {
+	if (!StagedKey.IsEmpty() && BossAnimator)
+	{
+		BossAnimator->OnStagingEnded();
+	}
 	StagedKey.Reset();
 }
 
@@ -814,6 +842,8 @@ void UBSModelPresenter::ApplyClipCommand(const FBSClipCommand& Command)
 		return;
 	}
 	Instance->PlayClip(Sequence, Command.bLoop, Command.Blend, Command.Rate, Command.Start, Command.bRestart);
+	const FBSModelEntry* Entry = FBSPresentationData::Get().FindModel(ModelId);
+	Instance->SetMirrorArms(Entry && !Command.Clip.IsEmpty() && Command.Clip == Entry->Roster.MirrorArmsClip);
 	Playing = Command.Clip;
 }
 
@@ -830,6 +860,18 @@ void UBSModelPresenter::HandleFantassinEvent(const FBSFantassinEventData& Event)
 	else if (Event.Type == EBSFantassinEvent::UltWindup)
 	{
 		HeroAnimator->OnUltimate();
+	}
+	else if (Event.Type == EBSFantassinEvent::BladeRecall)
+	{
+		HeroAnimator->OnRecall();
+	}
+	else if (Event.Type == EBSFantassinEvent::BladeCatch || Event.Type == EBSFantassinEvent::UltCaught)
+	{
+		HeroAnimator->OnCatch(GetOwner()->GetActorForwardVector() * -1.0);
+	}
+	else if (Event.Type == EBSFantassinEvent::UltCancel)
+	{
+		HeroAnimator->OnAttackCancelled(); // la pose tenue se relâche
 	}
 	else
 	{
