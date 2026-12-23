@@ -846,7 +846,7 @@ def build_materials(arena, waves, grade, render):
     day, obs = arena["lighting_jour"], render["observatoire"]
     looks = {
         "Nuit": dict(arena["lighting_peint"], fog=render["nuit"]["fog_color"], far=(0.12, 0.122, 0.13), cap=grade["profiles"]["night"].get("saturation_cap", 1.0)),
-        "Jour": dict(arena["lighting_peint_jour"], fog=day["fog_color"], far=(0.42, 0.44, 0.52), cap=grade["profiles"]["day"].get("saturation_cap", 1.0)),
+        "Jour": dict(arena["lighting_peint_jour"], fog=day["fog_color"], far=(0.3, 0.32, 0.38), cap=grade["profiles"]["day"].get("saturation_cap", 1.0)),
         "Obs": dict(arena["lighting_peint"], fog=obs["fog_color"], far=(0.13, 0.135, 0.15), cap=1.0),
     }
     for place, look in looks.items():

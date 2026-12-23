@@ -450,7 +450,7 @@ namespace BSCourPieces
 		}
 		Rock.push_back({R * 0.86, 0.14});
 		Rock.push_back({0.0, 0.3});
-		M.Lathe(Far, F, Rock, 26, true, 0.35, 0.07, Index * 0.3);
+		M.Lathe(Far, F, Rock, 20, true, 0.35, 0.07, Index * 0.3);
 		for (int32 k = 0; k < 4; ++k)   // stalactites de roche
 		{
 			const double A = CourTau * (k + CourHash(Index * 2.0 + k)) / 4.0, D = R * 0.5;

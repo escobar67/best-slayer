@@ -246,11 +246,13 @@ namespace BSCourMesh
 		}
 		// normale du profil par segment, puis par sommet (moyenne si lissé et si l'angle reste doux)
 		std::vector<std::pair<double, double>> Seg(Rows - 1);
+		std::vector<double> Span(Rows - 1);
 		for (size_t i = 0; i + 1 < Rows; ++i)
 		{
 			const double Dr = Profile[i + 1].first - Profile[i].first, Dy = Profile[i + 1].second - Profile[i].second;
 			const double Len = std::max(1.0e-9, std::hypot(Dr, Dy));
 			Seg[i] = {Dy / Len, -Dr / Len};
+			Span[i] = Len;
 		}
 		auto RowNormal = [&](size_t Segment, size_t Row)
 		{
@@ -261,7 +263,8 @@ namespace BSCourMesh
 			}
 			const size_t Other = Row == Segment ? (Segment == 0 ? Segment : Segment - 1) : std::min(Segment + 1, Rows - 2);
 			const auto Near = Seg[Other];
-			if (Own.first * Near.first + Own.second * Near.second < 0.5)
+			// un long fût garde sa normale au ras d'une moulure, sinon il paraît bombé sur toute sa hauteur
+			if (Own.first * Near.first + Own.second * Near.second < 0.5 || Span[Segment] > 3.0 * Span[Other])
 			{
 				return Own;   // arête vive
 			}

@@ -124,6 +124,20 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-26. Convoi : solo seulement**, avec les règles du 03/12. En coop, il n'apparaît pas.
 - **D-27. PvP : on ne porte que ce qui est dans `main`.** Les Manches de la Faille (PR 455) attendent : Juan David a refusé cette version et la refonte n'est pas validée. La Cape de fumée (PR 452) attend sa fusion.
 
+### Cour des Astres Morts et observatoire (fil de l'arène)
+
+- **A-01. Observatoire hors des menus.** Godot ne le propose pas non plus ; `-BSMap=astres_morts` l'ouvre (D-14 l'utilise).
+- **A-02. Ordre des arènes : Cour, Cour de jour, Radôme, Fonderie.** La Cour est l'arène par défaut de Godot.
+- **A-03. Points de porte de l'observatoire : les huit points intérieurs.** Ceux du bord tombent dans ses murs, plus proches.
+- **A-04. Pas de dalle gravée là où le relief couvre un point de porte.** Le point reste valable.
+- **A-05. Le socle peut tomber sur l'axe Est pour certaines graines, comme dans Godot** : les boss avancent tout droit et peuvent donc croiser un socle.
+- **A-06. Décor enrichi par rapport à Godot** : galeries voûtées, portail et couloir de forge, statues, flèches, châteaux du vide,
+  anneaux de l'observatoire qui tournent lentement. Aucune collision ajoutée : ce qui bloque reste celui de Godot.
+- **A-07. Observatoire ramené du mauve au gris-bleu** (lune, ambiante, brume, nébuleuse) : le violet est réservé à la Faille.
+- **A-08. Ombres de nuit plus claires que Godot** (`night_sky_gain` à 13 ; 7 donne le même éclairement) : murs et ennemis restent lisibles.
+- **A-09. Désaturation progressive du décor au fil de la partie (1 à 0,72 en 25 minutes) : pas portée.** À reprendre pour toutes les arènes à la fois.
+- **A-10. Distance de sortie du boss donnée par l'arène** (`FBSArenaStage::BossExitM`) ; à défaut, `presentation.json > exit_m`.
+
 ## 4. Poser une question
 
 Écrire au fil « Trancher le game design de la version Unreal » : ce que fait Godot (fichier et fonction), ce que dit le GDD, ce qui bloque.
