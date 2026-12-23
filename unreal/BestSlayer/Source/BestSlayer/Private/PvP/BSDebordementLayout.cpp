@@ -469,14 +469,14 @@ FBSDebordementLayout FBSDebordementLayout::Build(const IBSPvpNumbers& Arena, con
 	K.DoorColor = Tame.S(TEXT("door_color"), TEXT("#6A5A4A"));
 	K.DoorMult = Tame.F(TEXT("door_mult"), 1.f);
 
-	FBSPvpPaths& Paths = Out.Paths;
-	Paths.PitRadius = L.F(TEXT("pit_radius"), 11.f);
-	Paths.GapWidth = L.F(TEXT("gap_width"), 4.f);
-	Paths.PitGapWidth = L.F(TEXT("pit_gap_width"), 4.f);
-	for (const FString& Id : L.Kids(TEXT("gaps_z"))) { Paths.GapsZ.Add(L.At(TEXT("gaps_z")).F(*Id, 0.f)); }
-	auto Round = [&Paths](const FVector2D& C, float R, bool bPit = false)
+	FBSPvpPaths& Ways = Out.Paths;
+	Ways.PitRadius = L.F(TEXT("pit_radius"), 11.f);
+	Ways.GapWidth = L.F(TEXT("gap_width"), 4.f);
+	Ways.PitGapWidth = L.F(TEXT("pit_gap_width"), 4.f);
+	for (const FString& Id : L.Kids(TEXT("gaps_z"))) { Ways.GapsZ.Add(L.At(TEXT("gaps_z")).F(*Id, 0.f)); }
+	auto Round = [&Ways](const FVector2D& C, float R, bool bPit = false)
 	{
-		FBSPvpObstacle& O = Paths.Obstacles.AddDefaulted_GetRef();
+		FBSPvpObstacle& O = Ways.Obstacles.AddDefaulted_GetRef();
 		O.C = C;
 		O.R = R;
 		O.bPit = bPit;
@@ -503,31 +503,31 @@ FBSDebordementLayout FBSDebordementLayout::Build(const IBSPvpNumbers& Arena, con
 	const float FanalR = FMath::Max(Deb.FanalRadius, L.F(TEXT("fanal_stirrups.radius"), 0.f) + L.F(TEXT("fanal_stirrups.size.0"), 0.f) * 0.5f);
 	Round(BSDebordementRules::FanalPos(EBSPvpTeam::Rouge, Deb), FanalR);
 	Round(BSDebordementRules::FanalPos(EBSPvpTeam::Bleu, Deb), FanalR);
-	Round(FVector2D::ZeroVector, Paths.PitRadius, true);
+	Round(FVector2D::ZeroVector, Ways.PitRadius, true);
 
 	const FBuilder B{Out, L, L.F(TEXT("wall_thickness"), 0.5f), L.F(TEXT("collision_height"), 6.f), L.F(TEXT("visible_height"), 1.4f)};
 	// Mur droit en x = 0, de la fosse au muret, coupé aux Brèches
 	for (const float Dir : {1.f, -1.f})
 	{
 		TArray<float> Stops;
-		for (const float Z : Paths.GapsZ)
+		for (const float Z : Ways.GapsZ)
 		{
 			if (Z * Dir > 0.f) { Stops.Add(Z); }
 		}
 		Stops.Sort([](float X, float Y) { return FMath::Abs(X) < FMath::Abs(Y); });
-		float From = Paths.PitRadius * Dir;
+		float From = Ways.PitRadius * Dir;
 		for (const float Z : Stops)
 		{
-			B.Wall(FVector2D(0.0, From), FVector2D(0.0, Z - Dir * Paths.GapWidth * 0.5f), false);
-			B.Gate(FVector2D(0.0, Z), Paths.GapWidth);
-			From = Z + Dir * Paths.GapWidth * 0.5f;
+			B.Wall(FVector2D(0.0, From), FVector2D(0.0, Z - Dir * Ways.GapWidth * 0.5f), false);
+			B.Gate(FVector2D(0.0, Z), Ways.GapWidth);
+			From = Z + Dir * Ways.GapWidth * 0.5f;
 		}
 		B.Wall(FVector2D(0.0, From), FVector2D(0.0, (Out.Half + 1.f) * Dir), false);
 	}
-	B.Pit(Paths.PitRadius);
+	B.Pit(Ways.PitRadius);
 	B.Fanal(EBSPvpTeam::Rouge, Deb);
 	B.Fanal(EBSPvpTeam::Bleu, Deb);
-	B.CentreLine(Paths.PitRadius);
+	B.CentreLine(Ways.PitRadius);
 	B.Ramparts(BayCount);
 	B.Yard(Root.At(TEXT("yard")));
 	return Out;

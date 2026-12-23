@@ -68,7 +68,7 @@ BS_TEST(FBSPvpMatchBreachTest, "BestSlayer.PvP.PartieBreche")
 	BS_TRUE("le Fanal adverse encaisse", Defended > 0.f);
 	int32 Admitted = 1;
 	for (int32 i = 0; i < 20; ++i) { Admitted += W.Match.HitFanal(EBSPvpTeam::Bleu, 1) > 0.f ? 1 : 0; }
-	BS_TRUE("cadence limitée par attaquant", Admitted <= FMath::CeilToInt(W.Match.GetSetup().Match.FanalHitsPerS));
+	BS_TRUE("cadence limitée par attaquant", Admitted <= FMath::CeilToInt(static_cast<float>(W.Match.GetSetup().Match.FanalHitsPerS)));
 	W.Heroes[1].bAlive = false;
 	W.Run(1.f);
 	BS_TRUE("sans défenseur il encaisse plus", W.Match.HitFanal(EBSPvpTeam::Bleu, 1) > Defended);

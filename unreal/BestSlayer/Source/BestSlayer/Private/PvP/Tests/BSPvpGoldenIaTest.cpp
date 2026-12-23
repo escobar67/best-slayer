@@ -171,7 +171,7 @@ BS_TEST(FBSPvpGodotGoldenIaTest, "BestSlayer.PvP.GodotGoldenIa")
 #ifdef BS_CLOUD_TESTS
 		BS_TRUE(Label, bOk);
 #else
-		BS_TRUE(UTF8_TO_TCHAR(Label), bOk);
+		TestTrue(UTF8_TO_TCHAR(Label), bOk);
 #endif
 	}
 	BS_PASS;
