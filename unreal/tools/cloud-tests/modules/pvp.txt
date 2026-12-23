@@ -23,4 +23,7 @@ Private/Waves/BSWaveCompose.cpp
 Private/Waves/BSWaveSchedule.cpp
 Private/Waves/BSWavePlacer.cpp
 Private/PvP/Tests/BSPvpGoldenTest.cpp
+Private/PvP/Tests/BSPvpGoldenIaTest.cpp
+Private/PvP/Tests/BSPvpMatchTest.cpp
+Private/PvP/Tests/BSDebordementLayoutTest.cpp
 Private/PvP/Tests/BSPvpRulesTest.cpp
