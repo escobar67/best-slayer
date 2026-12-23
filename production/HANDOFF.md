@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tours 4 et 5** : Sévère, Demain-9, Brèche, matières et
+  écran des cartes à 7 (maximum sans Unreal) ; Radôme 6,5, HUD 6,5, pause et fiche 6, caméra et commandes 6. À savoir avant de brancher
+  la caméra (PR 506) : sa liste telle quelle rend le héros immobile (C26), suivre celle de `2-camera.md`. Rappel de lame du Fantassin
+  jamais affiché (U24). Liste : `production/qa/ecarts-aaa-unreal.md` ; preuves : dossiers `-tour4/` et `-tour5/`. Rien vu en jeu.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 3, six lots relus** : Sévère 7, combat du
   Fantassin 7, Demain-9 6,5, Brèche 6,5, partie complète 6,5, matières 6,5. 33 nouveaux écarts ; les plus graves : coup chargé
   lancé tout seul après les cartes (H23), Fissureur absent (E20), héros en maillage réduit (R28), trios cachés sur les cartes (U19).
