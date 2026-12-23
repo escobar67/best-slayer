@@ -130,6 +130,30 @@ BS_TEST(FBSBossArrivalDoorTest, "BestSlayer.Presentation.BossArrival.Door")
 	BS_TRUE("fini à sa place", (A.Pose(90.f).Feet - Place().Spot).Size() < 1.0);
 	BS_TRUE("carte avant la fin", A.RevealS() < Intro);
 
+	// Cour des Astres Morts : 12,4 m de sortie, terrasse à 80 cm jusqu'à 11,4 m, puis sa marche en pente
+	FBSArrivalPlace Long = Place();
+	Long.Sill.Z = 80.0;
+	Long.Spot = FVector(0, 1240, 0);
+	Long.Path = {FVector2D(0, 80), FVector2D(1140, 80), FVector2D(1200, 0), FVector2D(1240, 0)};
+	Long.WalkScale = 15.4f / 10.5f;
+	A.Setup(Cfg, Intro, Long, false);
+	double Sunk = 0.0, Fastest = 0.0;
+	FRun Walk;
+	FVector Was = A.Pose(90.f).Feet;
+	while (!A.IsDone())
+	{
+		A.Step(ArrivalFrame, Walk.Events);
+		const FVector Now = A.Pose(90.f).Feet;
+		if (Now.Y < 1140.0) { Sunk = FMath::Max(Sunk, 80.0 - Now.Z); }
+		Fastest = FMath::Max(Fastest, (Now - Was).Size());
+		Was = Now;
+	}
+	BS_TRUE("les pieds restent sur la terrasse", Sunk < 0.5);
+	BS_TRUE("il finit à sa place", (Was - Long.Spot).Size() < 1.0);
+	BS_EQ("plus de pas sur une plus longue sortie", Walk.Sounds(TEXT("bos_contremaitre_step")), 6);
+	BS_TRUE("sans téléportation", Fastest < 60.0);
+	BS_TRUE("la carte attend la fin de la marche", A.RevealS() > 5.8f && A.RevealS() < Intro);
+
 	FBSArrivalPlace NoDoor = Place();
 	NoDoor.bDoor = false;
 	A.Setup(Cfg, Intro, NoDoor, false);

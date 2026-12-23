@@ -68,6 +68,19 @@ namespace BSBossArrival
 		return X * X * (3.f - 2.f * X) * 0.35f + X * 0.65f;
 	}
 
+	double PathHeight(const TArray<FVector2D>& Path, double AlongCm)
+	{
+		for (int32 I = 1; I < Path.Num(); ++I)
+		{
+			if (AlongCm < Path[I].X)
+			{
+				const double Span = FMath::Max(Path[I].X - Path[I - 1].X, 0.01);
+				return FMath::Lerp(Path[I - 1].Y, Path[I].Y, FMath::Clamp((AlongCm - Path[I - 1].X) / Span, 0.0, 1.0));
+			}
+		}
+		return Path.Last().Y;
+	}
+
 	float LungeEase(float T, float BurstT, float WalkT)
 	{
 		if (T <= BurstT)
@@ -233,7 +246,23 @@ void FBSBossArrival::WalkWindow(float& OutFrom, float& OutTo) const
 {
 	const FString Key = Place.bDoorBroken ? TEXT("broken.walk") : TEXT("walk");
 	OutFrom = Cfg.N(FBSFlatJson::Key(Key, 0), 3.2f);
-	OutTo = Cfg.N(FBSFlatJson::Key(Key, 1), 5.2f);
+	OutTo = Cfg.N(FBSFlatJson::Key(Key, 1), 5.2f) + WalkExtra();
+}
+
+float FBSBossArrival::WalkExtra() const
+{
+	if (Place.WalkScale <= 1.f)
+	{
+		return 0.f;
+	}
+	const FString Key = Place.bDoorBroken ? TEXT("broken.walk") : TEXT("walk");
+	const float From = Cfg.N(FBSFlatJson::Key(Key, 0), 3.2f), To = Cfg.N(FBSFlatJson::Key(Key, 1), 5.2f);
+	return FMath::Clamp((Place.WalkScale - 1.f) * (To - From), 0.f, FMath::Max(Intro - To - 1.4f, 0.f));
+}
+
+int32 FBSBossArrival::WalkSteps() const
+{
+	return FMath::Max(FMath::RoundToInt(static_cast<float>(Cfg.I(TEXT("steps"), 4)) * FMath::Max(Place.WalkScale, 1.f)), 1);
 }
 
 void FBSBossArrival::StepDoor(TArray<FBSArrivalEvent>& Out)
@@ -279,7 +308,7 @@ void FBSBossArrival::StepDoor(TArray<FBSArrivalEvent>& Out)
 	}
 	float From = 0.f, To = 0.f;
 	WalkWindow(From, To);
-	const int32 Steps = Cfg.I(TEXT("steps"), 4);
+	const int32 Steps = WalkSteps();
 	while (StepIndex < Steps && T >= FMath::Lerp(From, To, static_cast<float>(StepIndex + 1) / (static_cast<float>(Steps) + 0.5f)))
 	{
 		++StepIndex;
@@ -521,7 +550,8 @@ FBSArrivalPose FBSBossArrival::Pose(float RestYaw) const
 		const FVector Start = Place.Sill - Place.Out * Behind;
 		const float U = FMath::Clamp((T - From) / FMath::Max(To - From, 0.01f), 0.f, 1.f);
 		P.Feet = Start + (Place.Spot - Start) * BSBossArrival::WalkEase(U);
-		P.Feet.Z = Start.Z + (Place.Spot.Z - Start.Z) * static_cast<double>(FMath::Clamp(U * 1.6f - 0.4f, 0.f, 1.f));
+		P.Feet.Z = Place.Path.Num() > 0 ? BSBossArrival::PathHeight(Place.Path, FVector::DotProduct(P.Feet - Place.Sill, Place.Out))
+			: Start.Z + (Place.Spot.Z - Start.Z) * static_cast<double>(FMath::Clamp(U * 1.6f - 0.4f, 0.f, 1.f));
 		P.YawDeg = YawLerp(BSBossArrival::YawOf(Place.Out), RestYaw, FMath::Clamp((T - To) / FMath::Max(Cfg.N(TEXT("turn_s"), 0.5f), 0.01f), 0.f, 1.f));
 	}
 	else if (Style == EBSArrivalStyle::Leap)
@@ -677,7 +707,7 @@ FBSArrivalClip FBSBossArrival::Clip() const
 		float From = 0.f, To = 0.f;
 		WalkWindow(From, To);
 		if (T >= To) { return Make(TEXT("intro"), FMath::Max(Intro - To, 0.6f), TEXT("cri"), false); }
-		if (T >= From) { return Make(TEXT("move"), (To - From) / FMath::Max(Cfg.N(TEXT("steps"), 4.f) * 0.5f, 1.f), TEXT("marche"), true); }
+		if (T >= From) { return Make(TEXT("move"), (To - From) / FMath::Max(static_cast<float>(WalkSteps()) * 0.5f, 1.f), TEXT("marche"), true); }
 		if (!Place.bDoorBroken)
 		{
 			const float Lead = FMath::Max(Cfg.N(TEXT("windup_s"), 0.6f), 0.05f);
@@ -726,7 +756,7 @@ float FBSBossArrival::RevealS() const
 {
 	switch (Style)
 	{
-	case EBSArrivalStyle::Door: return Place.bDoorBroken ? Cfg.N(TEXT("broken.reveal_t"), 3.6f) : Cfg.N(TEXT("reveal_t"), 5.4f);
+	case EBSArrivalStyle::Door: return (Place.bDoorBroken ? Cfg.N(TEXT("broken.reveal_t"), 3.6f) : Cfg.N(TEXT("reveal_t"), 5.4f)) + WalkExtra();
 	case EBSArrivalStyle::Leap: return Cfg.N(TEXT("reveal_t"), 2.9f);
 	case EBSArrivalStyle::Rift: return Cfg.N(TEXT("reveal_t"), 3.7f);
 	case EBSArrivalStyle::Assemble: return Build.RevealTime();

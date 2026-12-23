@@ -190,7 +190,7 @@ namespace BSCourPieces
 			M.Sweep(EMat::Fer, {C.At(std::cos(A) * 0.52, 1.8, std::sin(A) * 0.52), C.At(std::cos(A) * 0.68, 1.98, std::sin(A) * 0.68), C.At(std::cos(A) * 0.6, 2.16, std::sin(A) * 0.6)}, 0.022, 5);
 		}
 		// lit de braises bosselé, une seule grande flamme faite de quatre langues ; la matière part du PIED de la flamme
-		Fire.Lathe(EMat::Braise, C, {{0.5, 1.84}, {0.38, 1.94}, {0.18, 1.99}, {0.0, 2.02}}, 12, false, 0.5, 0.18);
+		Fire.Lathe(EMat::Braise, C, {{0.42, 1.86}, {0.34, 1.93}, {0.18, 1.98}, {0.0, 2.0}}, 16, false, 0.5, 0.03);
 		const double Phase = CourHash(C.O.X * 0.7 + C.O.Z * 1.9);
 		for (int32 k = 0; k < 4; ++k)
 		{
@@ -327,6 +327,22 @@ namespace BSCourPieces
 				{
 					M.Tri(Stone, P(T, 0), P(T, e), P(T, e + 1), Side, Tone * 0.7);
 				}
+			}
+		}
+		// âme de pierre derrière les joints : le ciel ne perce plus entre deux claveaux
+		const double CoreT0 = A0 + Sweep * 0.5 / Count, CoreT1 = A0 + Sweep * (Count - 0.5) / Count;
+		const int32 CoreSteps = Count * 2;
+		const double Cr[4] = {-Width * 0.42, Width * 0.42, Width * 0.42, -Width * 0.42}, Cy[4] = {-Thick * 0.42, -Thick * 0.42, Thick * 0.42, Thick * 0.42};
+		for (int32 s = 0; s < CoreSteps; ++s)
+		{
+			const double Ta = CourMix(CoreT0, CoreT1, static_cast<double>(s) / CoreSteps), Tb = CourMix(CoreT0, CoreT1, static_cast<double>(s + 1) / CoreSteps);
+			const double Tm = (Ta + Tb) * 0.5;
+			for (int32 e = 0; e < 4; ++e)
+			{
+				const int32 n = (e + 1) % 4;
+				const auto Q = [&](double T, int32 i) { return F.At(std::cos(T) * (Radius + Cr[i]), Cy[i], std::sin(T) * (Radius + Cr[i])); };
+				const FVector Away = (F.X * std::cos(Tm) + F.Z * std::sin(Tm)) * (Cy[n] - Cy[e]) - F.Y * (Cr[n] - Cr[e]);
+				M.Quad(Stone, Q(Ta, e), Q(Ta, n), Q(Tb, n), Q(Tb, e), Away, 0.0);
 			}
 		}
 		// limbe gradué : filet de bronze sur la tranche intérieure et sur les deux faces, un trait tous les 3°

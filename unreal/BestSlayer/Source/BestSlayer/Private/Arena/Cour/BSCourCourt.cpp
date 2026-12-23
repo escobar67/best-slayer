@@ -743,6 +743,7 @@ namespace BSCourCourtImpl
 			FBSCourBlock& B = Out.Blocks.AddDefaulted_GetRef();
 			B.Name = i == 0 ? TEXT("Anneau1") : (i == 1 ? TEXT("Anneau2") : TEXT("Anneau3"));
 			FCourBuilder M(B);
+			B.bCastShadow = false;   // il tourne : son ombre serait recalculée à chaque image, et elle tombe dans le vide
 			OrbitRing(M, FCourFrame(), Rings[i].R, Rings[i].W, Rings[i].T, Rings[i].A0, Rings[i].Sweep, 4, EMat::PaleMobile, EMat::BronzeMobile);
 			// lacet positif de Godot = lacet négatif d'Unreal
 			PlaceBlock(B, FCourFrame::Euler(At, Rings[i].Tilt), -(0.012 + 0.006 * i) * (i % 2 == 0 ? 1.0 : -1.0));
@@ -819,9 +820,16 @@ void FBSCourDecor::BuildCourt(const FBSCourLayout& L, FBSCourDecor& Out)
 	const TCHAR* const Sides[3] = {TEXT("Est"), TEXT("Ouest"), TEXT("Sud")};
 	for (int32 i = 0; i < 3; ++i)
 	{
-		// la galerie sud est derrière la caméra au départ : son ombre plongerait la cour dans le noir
+		// la galerie sud est à contre-jour : son ombre entière plongerait la cour dans le noir
 		FCourBuilder M(Add(Sides[i], i != 2));
 		Gallery(M, Fire, L, i, Out.Lights);
+	}
+	{
+		// un toit bas et invisible garde l'intérieur du sud à l'ombre, sans que celle-ci entre de plus de 3 m dans la cour
+		FBSCourBlock& Shade = Add(TEXT("OmbreSud"), true);
+		Shade.bShadowOnly = true;
+		FCourBuilder M(Shade);
+		M.Box(EMat::Sombre, FCourFrame(), FVector(0, 3.6, 38.0), FVector(74.0, 0.2, 12.6), 0.5);
 	}
 	FCourBuilder NorthSide(Add(TEXT("Nord"), true));
 	North(NorthSide, Fire, Out.Lights);

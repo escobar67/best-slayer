@@ -48,6 +48,8 @@ struct BESTSLAYER_API FBSCourBlock
 {
 	FString Name;
 	bool bCastShadow = true;
+	/** Invisible : ne sert qu'à porter une ombre. */
+	bool bShadowOnly = false;
 	/** Pose du composant (axes et origine d'Unreal, cm) ; identité pour le décor fixe. */
 	FVector AxisX = FVector(1, 0, 0);
 	FVector AxisY = FVector(0, 1, 0);

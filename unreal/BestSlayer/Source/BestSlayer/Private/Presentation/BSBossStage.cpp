@@ -329,6 +329,24 @@ void UBSBossStage::BeginStage(FShow& Show, ABSBossBase& Actor)
 		{
 			Place.Spot = Floor.ImpactPoint;
 		}
+		if (DoorAt.ExitM > 0.0)
+		{
+			// longue sortie sur un sol à niveaux : il suit la terrasse et sa marche, au lieu de couper au travers
+			const double SheetM = static_cast<double>(Sheet.N(TEXT("exit_m"), 7.5f)), InsideM = static_cast<double>(Sheet.N(TEXT("walk_from_m"), 3.f));
+			Place.WalkScale = static_cast<float>((ExitM + InsideM) / FMath::Max(SheetM + InsideM, 0.1));
+			Place.Path.Add(FVector2D(0.0, DoorAt.Sill.Z));
+			const double EndCm = ExitM * BSBossStageDetail::StageCm;
+			for (double AlongCm = 100.0; AlongCm < EndCm; AlongCm += 40.0)
+			{
+				const FVector Point = DoorAt.Sill + DoorAt.Out * AlongCm;
+				FHitResult Step;
+				if (GetWorld()->LineTraceSingleByObjectType(Step, Point + FVector(0, 0, 150), Point - FVector(0, 0, 400), FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+				{
+					Place.Path.Add(FVector2D(AlongCm, Step.ImpactPoint.Z));
+				}
+			}
+			Place.Path.Add(FVector2D(EndCm, Place.Spot.Z));
+		}
 		Actor.SetActorLocation(Place.Spot + FVector(0, 0, Actor.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0), false, nullptr,
 			ETeleportType::TeleportPhysics);
 	}

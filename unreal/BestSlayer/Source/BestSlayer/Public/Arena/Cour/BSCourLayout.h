@@ -222,6 +222,10 @@ struct BESTSLAYER_API FBSCourCalibration
 	/** Un ciel de nuit capté est plus sombre que l'ambiante de Godot : ce gain en rend une part, sans blanchir les reflets (nuit, observatoire). */
 	float NightSkyGain = 5.f;
 	float DaySkyGain = 2.f;
+	/** Part du reflet de l'astre sur les surfaces : entier, il blanchit le sol à contre-jour (vers le sud). */
+	float StarSpecular = 0.4f;
+	/** Teinte de la SkyLight de jour : compense le bleu du ciel capté. */
+	FLinearColor DaySkyTint = FLinearColor(1.15f, 1.f, 0.78f);
 	/** Appoint sans ombre ni reflet, la nuit : il révèle les faces à l'ombre de l'astre (lux). */
 	float NightFillLux = 2.4f;
 	/** Le même, le jour : rebond chaud de la cour ensoleillée (lux). */

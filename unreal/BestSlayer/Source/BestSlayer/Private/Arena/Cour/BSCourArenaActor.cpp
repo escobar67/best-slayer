@@ -356,6 +356,12 @@ bool ABSCourArenaActor::BuildDecor(const FBSCourDecor& Source)
 				Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 				Mesh->SetCanEverAffectNavigation(false);
 				Mesh->SetCastShadow(bShadow);
+				if (Block.bShadowOnly)
+				{
+					Mesh->SetVisibility(false);
+					Mesh->SetCastHiddenShadow(true);
+					Mesh->bAffectDynamicIndirectLighting = false;
+				}
 				Mesh->SetRelativeTransform(FTransform(Block.AxisX, Block.AxisY, Block.AxisZ, Block.Origin));
 				if (bSky)
 				{
@@ -401,6 +407,7 @@ void ABSCourArenaActor::BuildLighting(const FBSCourDecor& Source, bool bPaintedS
 	Star->LightSourceAngle = L.StarSoftDeg;
 	Star->SetAtmosphereSunLight(!bPaintedSky);
 	Star->SetCastShadows(true);
+	Star->SetSpecularScale(Calib.StarSpecular);
 	Star->DynamicShadowDistanceMovableLight = 12000.f;   // la cour et ses galeries ; au-delà, les tours sont en silhouette
 	Star->DynamicShadowCascades = 4;
 	Star->SetVolumetricScatteringIntensity(L.bDay ? 1.f : 1.4f);
@@ -446,7 +453,8 @@ void ABSCourArenaActor::BuildLighting(const FBSCourDecor& Source, bool bPaintedS
 	// le ciel capté porte déjà sa teinte : l'ambiante de Godot ne garde qu'un tiers de sa couleur, sinon les ombres virent au bleu cru
 	const FLinearColor Ambient = CourLinear(L.AmbientColor);
 	const float Grey = 0.2126f * Ambient.R + 0.7152f * Ambient.G + 0.0722f * Ambient.B;
-	SkyLight->SetLightColor(FLinearColor(FMath::Lerp(Grey, Ambient.R, 0.33f), FMath::Lerp(Grey, Ambient.G, 0.33f), FMath::Lerp(Grey, Ambient.B, 0.33f)));
+	const FLinearColor Balance = L.bDay ? Calib.DaySkyTint : FLinearColor::White;   // de jour, le ciel bleu peindrait toute la pierre à l'ombre
+	SkyLight->SetLightColor(FLinearColor(FMath::Lerp(Grey, Ambient.R, 0.33f) * Balance.R, FMath::Lerp(Grey, Ambient.G, 0.33f) * Balance.G, FMath::Lerp(Grey, Ambient.B, 0.33f) * Balance.B));
 	SkyLight->bLowerHemisphereIsBlack = false;
 	SkyLight->SetLowerHemisphereColor(CourLinear(L.FogColor) * 0.25f);
 	SkyLight->MarkRenderStateDirty();
@@ -509,6 +517,7 @@ void ABSCourArenaActor::BuildLighting(const FBSCourDecor& Source, bool bPaintedS
 		default:
 			Cd = L.CandleEnergy * Calib.CandleCdPerEnergy;
 			Range = CourCandleRangeCm;
+			Specular = 0.f;   // sinon une tache pâle traîne sur le sol mouillé, loin de la bougie
 			Tint = CourCandleColor;
 			break;
 		}

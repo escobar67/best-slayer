@@ -406,9 +406,9 @@ float bank = smoothstep(-0.03, -0.14, G.y);
 float ripple = 0.012 * (rd.noise(float3(G.x * 1.7, 0.0, G.z * 1.7)) - 0.5);
 float water = smoothstep(-0.155, -0.175, G.y + ripple);
 float shore = bank * smoothstep(-0.185, -0.155, G.y + ripple);
-col *= lerp(1.0, 0.8, bank);
+col *= lerp(1.0, 0.62, bank);
 col = lerp(col, col * 1.55 + 0.012, shore * smoothstep(0.3, 0.7, rd.noise(G * 6.0)) * 0.7);
-col = lerp(col, col * 0.7 + float3(0.006, 0.010, 0.012), water);
+col = lerp(col, col * 0.4 + float3(0.004, 0.008, 0.010), water);
 tex_r = lerp(tex_r, WetRough, film);
 tex_r = lerp(max(tex_r, min(0.4, WetRough + (1.0 - film) * 0.4)), 0.25, pool * 0.8);
 tex_r = lerp(lerp(tex_r, min(tex_r, 0.45), bank), 0.14, water);
@@ -470,14 +470,14 @@ float spec = 0.2;
 
 # Châteaux du vide : silhouettes de pierre, assises à peine lisibles, pied perdu dans la brume
 BODY_FAR = """
-float course = smoothstep(0.42, 0.5, abs(frac(G.y / 3.1) - 0.5));
+float course = smoothstep(0.40, 0.47, abs(frac(G.y / 3.1) - 0.5));
 float block = rd.noise(float3(floor((G.x + G.z) / 4.6), floor(G.y / 3.1), 1.0) * 5.3);
-float3 col = Tint * lerp(0.7, 1.3, shade) * (0.82 + 0.3 * block) * (1.0 - 0.2 * course) * (0.75 + 0.5 * rd.fbm(G * 0.13));
-float cleft = rd.fbm(G * float3(0.55, 1.5, 0.55) + 3.0);
-col *= lerp(0.55, 1.1, smoothstep(0.34, 0.56, cleft));
+float3 col = Tint * lerp(0.7, 1.3, shade) * (0.82 + 0.3 * block) * (1.0 - 0.38 * course) * (0.88 + 0.24 * rd.fbm(G * 0.9));
+float cleft = rd.fbm(G * float3(1.7, 0.5, 1.7) + 3.0);   // coulures fines : des taches larges faisaient de la pierre un nuage
+col *= lerp(0.8, 1.06, smoothstep(0.3, 0.6, cleft));
 float up = smoothstep(0.55, 0.9, N.y);
 col = lerp(col, col * 1.5, up);
-float sink = smoothstep(14.0, -14.0, G.y);
+float sink = smoothstep(2.0, -20.0, G.y);
 col = lerp(col, Mist, sink * 0.75);
 emit = Mist * MistGain * sink;
 float tex_r = 0.95;
@@ -913,7 +913,7 @@ def build_materials(arena, waves, grade, render):
         make("Fer", metal, {"Rough": 0.6, "Metal": 0.6, "Wear": 0.45}, {"Tint": (0.09, 0.09, 0.1), "Patina": (0.17, 0.12, 0.09)})
         make("Cire", metal, {"Rough": 0.55, "Metal": 0.0, "Wear": 0.1, "GlowGain": 0.25 if lit else 0.08}, {"Tint": (0.75, 0.70, 0.6), "Patina": (0.6, 0.54, 0.44)})
         make("Drap", cloth)
-        make("Lointain", far, {"MistGain": 0.18 if lit else 0.6}, {"Tint": look["far"], "Mist": look["fog"]})
+        make("Lointain", far, {"MistGain": 0.18 if lit else 0.45}, {"Tint": look["far"], "Mist": look["fog"]})
         make("Braise", furnace)
         make("Fenetre", window, {"Gain": 2.2 if lit else 0.35})
         make("Lune", moon, {"Gain": 1.4 if lit else 0.12})

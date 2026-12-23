@@ -36,8 +36,14 @@ namespace BSCourObservatoryImpl
 	void ObsPlinth(FCourBuilder& M, const FVector2D& P, double R, double H)
 	{
 		const FCourFrame F = FCourFrame().Moved(P.X, 0, P.Y);
-		M.Lathe(EMat::Milieu, F, {{R, 0.0}, {R, H * 0.22}, {R - 0.06, H * 0.28}, {R - 0.1, H * 0.34}, {R - 0.12, H * 0.72}, {R - 0.02, H * 0.8}, {R, H * 0.86}, {R - 0.01, H * 0.96}, {R - 0.05, H}, {0.0, H}},
+		M.Lathe(EMat::Milieu, F, {{R, 0.0}, {R, H * 0.22}, {R - 0.06, H * 0.28}, {R - 0.1, H * 0.34}, {R - 0.12, H * 0.72}, {R - 0.02, H * 0.8}, {R, H * 0.86}, {R - 0.01, H * 0.96}, {R - 0.05, H}},
 			40, true, 0.45);
+		// dessus d'une seule pierre fendue de joints rayonnants : la maçonnerie projetée y dessinait un plancher
+		M.Lathe(EMat::Fut, F, {{R - 0.05, H}, {R - 0.3, H}, {0.0, H}}, 40, true, 0.5);
+		for (int32 k = 0; k < 12; ++k)
+		{
+			M.Box(EMat::Sombre, F.Turned(CourTau * (k + 0.5) / 12.0), FVector(R * 0.5 + 0.12, H + 0.001, 0), FVector(R - 0.36, 0.004, 0.022), 0.1);
+		}
 		for (int32 k = 0; k < 24; ++k)   // rayons d'heure en bronze encastrés sur le dessus, tambour cannelé
 		{
 			const FCourFrame G = F.Turned(CourTau * k / 24.0);
@@ -151,6 +157,7 @@ namespace BSCourObservatoryImpl
 			B.Name = i == 0 ? TEXT("Anneau1") : (i == 1 ? TEXT("Anneau2") : TEXT("Anneau3"));
 			FCourBuilder M(B);
 			// l'anneau de Godot est dans le plan XY de son repère : un quart de tour couche notre plan XZ dessus
+			B.bCastShadow = false;   // il tourne : son ombre serait recalculée à chaque image, et elle tombe dans le vide
 			OrbitRing(M, FCourFrame(), Radius[i], 0.95, 1.1, 0.5 + i * 1.7, CourTau - 0.42, 3, EMat::PaleMobile, EMat::BronzeMobile);
 			PlaceBlock(B, FCourFrame::Euler(At, Tilt[i]).Pitched(CourPi * 0.5), (0.01 + 0.005 * i) * (i % 2 == 0 ? -1.0 : 1.0));
 		}

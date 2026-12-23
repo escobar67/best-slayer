@@ -108,9 +108,11 @@ bool FBSCourEngineCollisionTest::RunTest(const FString& Parameters)
 		Arena->Rebuild();
 		TestEqual(Label + TEXT(" : reconstruction sans double"), CountPrimitives(Arena), Before);
 		const uint64 Relief = L.ReliefSeed;
-		Arena->SetMatchSeed(13);
-		TestEqual(Label + TEXT(" : la nouvelle graine ne laisse aucun double"), CountPrimitives(Arena) > Before + 8, false);
+		const int32 Seed = Arena->MatchSeed;
+		Arena->SetMatchSeed(Seed + 13);
 		TestTrue(Label + TEXT(" : relief tiré de la graine"), L.IsObservatory() || Arena->GetLayout().ReliefSeed != Relief);
+		Arena->SetMatchSeed(Seed);
+		TestEqual(Label + TEXT(" : revenir à la graine rend le même nombre de pièces"), CountPrimitives(Arena), Before);
 	}
 
 	GEngine->DestroyWorldContext(TestWorld);

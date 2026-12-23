@@ -278,6 +278,8 @@ for _ in range(reader.i()):
         me.materials.append(mats[name])
         ob = bpy.data.objects.new(block + "_" + name, me)
         ob.visible_shadow = bool(shadow) and name != "Drap"
+        if block == "OmbreSud":   # bloc bShadowOnly
+            ob.visible_camera = ob.visible_diffuse = ob.visible_glossy = False
         ob["alpha"] = float(col[0, 3])
         scene.collection.objects.link(ob)
         if name == "Drap":   # motif tissé : la quatrième voie voyage dans le bleu de la normale locale, inutile ici
@@ -311,8 +313,9 @@ def godot_to_blender(x, y, z):
 
 
 sun = built.script["sun_direction"](look["moon_rotation_deg"] if not DAY else look["sun_rotation_deg"])
-lamp("SUN", linear(look["moon_color"]), look["moon_energy"] * render["star_lux_per_energy"], math.radians(look.get("moon_soft_deg", .9)),
-     direction=[-c for c in godot_to_blender(*sun)])
+for share, gloss in ((render["star_specular"], 1), (1 - render["star_specular"], 0)):   # SpecularScale : une part avec reflet, une part sans
+    lamp("SUN", linear(look["moon_color"]), look["moon_energy"] * render["star_lux_per_energy"] * share, math.radians(look.get("moon_soft_deg", .9)),
+         direction=[-c for c in godot_to_blender(*sun)], specular=gloss)
 lamp("SUN", linear((1, .93, .84) if DAY else (.80, .83, .90)), render["day_fill_lux" if DAY else "night_fill_lux"], .01, direction=godot_to_blender(sun[0], -math.hypot(sun[0], sun[2]) * math.tan(math.radians(render["fill_elevation_deg"])), sun[2]), shadow=False, specular=0)
 rim = lamp("SUN", linear(look["rim_color"]), look["rim_energy"] * render["rim_lux_per_energy"], .01, direction=(1, 0, 0), shadow=False, specular=0)
 lamp("POINT", linear(look["hero_light_color"]), math.pi * look["hero_light_energy"] * render["hero_cd_per_energy"], .1,
@@ -321,7 +324,7 @@ CD = {0: ((1, .62, .32), look["candle_energy"] * render["candle_cd_per_energy"])
       2: (linear(look["focal_color"]), look["focal_energy"] * render["focal_cd_per_energy"]), 3: ((1, .32, .08), render["door_spill_cd"]),
       4: (linear((.72, .79, .92)), 0 if DAY else render["gallery_cd"])}
 for kind, p in lights:
-    lamp("POINT", CD[kind][0], math.pi * CD[kind][1], {2: 1.2, 4: .6}.get(kind, .14), at=p * UE2B, shadow=kind == 1, specular=0 if kind == 4 else .5)
+    lamp("POINT", CD[kind][0], math.pi * CD[kind][1], {2: 1.2, 4: .6}.get(kind, .14), at=p * UE2B, shadow=kind == 1, specular=0 if kind in (0, 4) else .5)
 
 
 def sky(directions):
@@ -337,7 +340,7 @@ panorama = sky(dome)
 if not os.environ.get("BS_GARDER_BAS"):
     panorama[dome[:, 2] < 0] = np.array(linear(look["fog_color"])) * .25   # LowerHemisphereColor
 ambient = np.array(linear(look["ambient_color"]))
-panorama *= (ambient * .33 + ambient @ (.2126, .7152, .0722) * .67) * look["ambient_energy"] * render["sky_light_per_energy"] * render["day_sky_gain" if DAY else "night_sky_gain"]
+panorama *= (ambient * .33 + ambient @ (.2126, .7152, .0722) * .67) * look["ambient_energy"] * render["sky_light_per_energy"] * render["day_sky_gain" if DAY else "night_sky_gain"] * (np.array(render["day_sky_tint"]) if DAY else 1)
 env = bpy.data.images.new("ciel", 1024, 512, float_buffer=True, is_data=True)
 env.pixels.foreach_set(np.concatenate([panorama, np.ones((len(panorama), 1))], 1).astype("f").ravel())
 world = bpy.data.worlds.new("Ciel")
