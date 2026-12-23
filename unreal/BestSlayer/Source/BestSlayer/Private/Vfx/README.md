@@ -43,6 +43,21 @@ Options : `ABSVfxWorld::SetPhotosensitive(this, bOn)` quand le réglage change e
 (aucun menu Unreal ne l'enregistre encore : le mode reste éteint d'ici là). `FBSVfxHaptics` (vibrations) n'est encore
 branché nulle part : il attend l'entrée manette du joueur.
 
+## Couche AAA (`BSAaa*`)
+
+`ABSAaaWorld` se crée avec la partie et s'abonne aux événements existants ; un appel par temps fort, jamais une seconde boucle.
+
+| Fichier | Rôle |
+|---|---|
+| `BSAaaWorld*.cpp` | Acteur : héros et arrivées, coups et morts (`Hits`), boss (`Boss`) |
+| `BSAaaZone.*`, `BSAaaZoneDecal.*` | Zones de danger : limite exacte, battement, consumation |
+| `BSAaaFlip.*`, `BSAaaAir.*` | Planches animées ; déformation de l'air et coup de lentille |
+| `BSAaaLaser.*`, `BSAaaExtra.*` | Laser et bile ; recettes (matières, crochet, cœur ouvert, choc au mur) |
+| `BSAaaHero*.cpp`, `BSAaaHit.*` | Silhouette, contour, auras ; flash et écrasement des corps |
+
+Réglages : `Data/vfx_aaa.json` (`flip.effects` ajoute ou remplace un effet de `feedback.json`). Matériaux : `tools/setup_aaa_materials.py`.
+Images hors moteur : `bash unreal/tools/aaa-preview/preview.sh <dossier> [filtre]`.
+
 ## À ne pas doubler
 
 - `ABSCombatFx` dessine déjà l'arc de lame, l'éclat de coup, les chiffres et les morts : ce module ne les refait pas.

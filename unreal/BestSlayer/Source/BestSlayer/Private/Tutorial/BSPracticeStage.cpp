@@ -281,8 +281,9 @@ void ABSPracticeStage::Dismiss()
 	{
 		const FVector Feet = Body->GetActorLocation() - FVector(0.0, 0.0, Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 		if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, Feet, static_cast<float>(Body->GetActorRotation().Yaw) + 35.f, 0.f, false, BSPracticeStageDetail::BossMarkScale)) { Mark->Leave(0.7f); }
-		PlayAt(TEXT("wall_slam"), Feet);
-		if (UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>()) { Shaker->AddShake(0.35f); }
+		// Une dépouille déjà en train de se dissoudre part sans choc : seul un boss debout ébranle le sol
+		if (Boss.IsValid()) { PlayAt(TEXT("wall_slam"), Feet); }
+		if (UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>(); Shaker != nullptr && Boss.IsValid()) { Shaker->AddShake(0.35f); }
 	}
 	ClearFoes();
 }
@@ -365,7 +366,7 @@ void ABSPracticeStage::Summon(const FString& InBossId)
 	BossId = InBossId;
 	Spawned->FinishSpawning(Xf);
 	const FString Arrival = BossJson.TextOr(InBossId + TEXT(".arrival.style"), FString());
-	if (Arrival.IsEmpty() || (Arrival == TEXT("door") && !bDoor))
+	if (Arrival.IsEmpty() || !UBSBossStage::IsStagingOn())
 	{
 		// Sans mise en scène propre, le boss perce le sol dans une gerbe d'éclats
 		if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, Feet, YawDeg + 35.f, 0.f, false, BossMarkScale)) { Mark->Leave(1.4f); }
@@ -537,7 +538,8 @@ void ABSPracticeStage::SinkCorpse(float Dt)
 	{
 		return;
 	}
-	if (UBSBossStage::HoldsBody(Body)) { return; } // ses morceaux projetés s'effacent d'eux-mêmes
+	// Les dépouilles mises en scène (UBSBossStage) se dissolvent puis partent d'elles-mêmes : les enfoncer avant cacherait tout
+	if (BossJson.Has(Body->BossId.ToString() + TEXT(".model.shatter.vanish.after_s"))) { return; }
 	CorpseAge += Dt;
 	if (CorpseAge < SinkFromS)
 	{

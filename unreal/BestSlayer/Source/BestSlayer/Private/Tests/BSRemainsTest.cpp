@@ -102,6 +102,55 @@ BS_TEST(FBSRemainsRopeTest, "BestSlayer.Presentation.Remains.ChainLiesOnTheFloor
 	BS_PASS;
 }
 
+BS_TEST(FBSRemainsGripTest, "BestSlayer.Presentation.Remains.ChainStaysInTheHand")
+{
+	// Clip « death » du Contremaître : la main tombe de 5,8 m à 1,2 m en tournant. La chaîne part de l'os de la main ;
+	// partir du maillon que la corde vient de poser la laissait pendue en l'air.
+	FBSVfxSheet All, Cfg;
+	BS_TRUE("données", BSRemainsTestKit::Shatter(TEXT("contremaitre"), All));
+	Cfg.Take(All.Json, TEXT("chain_ground"), TEXT("chain_ground"));
+	const auto HandAt = [](float K)
+	{
+		FBSRopeGrip::FHolder H;
+		const float Turn = FMath::DegreesToRadians(110.f * K);
+		H.At = FVector(150.0 * K, 0, FMath::Lerp(580.f, 120.f, K));
+		H.X = FVector(FMath::Cos(Turn), 0, FMath::Sin(Turn));
+		H.Z = FVector(-FMath::Sin(Turn), 0, FMath::Cos(Turn));
+		return H;
+	};
+	TArray<FVector> Joints;
+	for (int32 I = 0; I < 6; ++I) { Joints.Add(HandAt(0.f).At + FVector(20, 0, -30 - 50 * I)); }
+	FBSRopeGrip Grip;
+	Grip.Take(HandAt(0.f), Joints[0]);
+	FBSRemainRope Rope;
+	Rope.Start(Joints, Cfg);
+	const double Arm = (Joints[0] - HandAt(0.f).At).Size();
+	double Worst = 0.0;
+	for (int32 I = 0; I < 300; ++I)
+	{
+		const FBSRopeGrip::FHolder Hand = HandAt(FMath::Min(static_cast<float>(I) / 100.f, 1.f));
+		Rope.Step(Grip.Where(Hand), 1.f / 60.f, 0.0);
+		Worst = FMath::Max(Worst, FMath::Abs((Rope.Points[0] - Hand.At).Size() - Arm));
+	}
+	BS_TRUE("premier maillon à moins de 5 cm du poing", Worst < 5.0);
+	BS_TRUE("bout de la chaîne au sol", Rope.Points.Last().Z < 15.0);
+	BS_PASS;
+}
+
+BS_TEST(FBSRemainsPuddleTest, "BestSlayer.Presentation.Remains.PuddleSpreads")
+{
+	FBSVfxCrater C;
+	C.RadiusCm = 300.f;
+	BS_NEAR("un impact marque d'un coup", C.Radius(), 300.f, 0.01f);
+	C.GrowS = 2.2f;
+	BS_TRUE("la flaque part petite", C.Radius() < 60.f);
+	C.Age = 1.1f;
+	BS_TRUE("elle s'étale", C.Radius() > 200.f && C.Radius() < 300.f);
+	C.Age = 3.f;
+	BS_NEAR("puis reste", C.Radius(), 300.f, 0.01f);
+	BS_PASS;
+}
+
 BS_TEST(FBSRemainsFxTest, "BestSlayer.Presentation.Remains.LightsAndSmoke")
 {
 	BS_NEAR("avant la coupure", BSRemains::LightLevel(-0.1f, 3, 0.7f, 0.5f), 1.f, 0.001f);

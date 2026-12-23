@@ -1,21 +1,24 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/StaticMesh.h"
 #include "Presentation/BSDissolveSkin.h"
 #include "Presentation/BSRemains.h"
+#include "UObject/StrongObjectPtr.h"
 
 class ABSBossBase;
 class ULightComponent;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
+class UMeshComponent;
 class UPoseableMeshComponent;
 
 /**
  * Mort d'un boss dans le moteur (boss_shatter.gd, `bosses.json > <boss> > model > shatter`), tenue par UBSBossStage :
  * ses vraies pièces sont arrachées et retombent, ses moignons fument, ses lumières meurent, puis tout se défait.
  *
- * Une pièce est un second maillage du boss dont seul l'os arraché garde sa taille ; le corps cache cet os. Aucun
- * découpage à préparer, mêmes matériaux. Trajectoires : FBSRemainPiece (testées au cloud). Rien ne touche au jeu.
+ * Une pièce est un vrai morceau préparé à l'import (glb_shatter_pieces.py, Astrarique) ; à défaut, un second maillage du
+ * boss dont seul l'os arraché garde sa taille. Le corps cache cet os, et la pièce porte les matériaux du boss. Trajectoires : FBSRemainPiece (testées au cloud). Rien ne touche au jeu.
  */
 class BESTSLAYER_API FBSBossRemains
 {
@@ -29,7 +32,7 @@ public:
 private:
 	struct FPart
 	{
-		TWeakObjectPtr<UPoseableMeshComponent> Mesh;
+		TWeakObjectPtr<UMeshComponent> Mesh;
 		FBSRemainPiece Move;
 		/** Articulation → milieu de la boîte, dans le repère de repos (cm, échelle comprise). */
 		FVector Offset = FVector::ZeroVector;
@@ -54,6 +57,8 @@ private:
 	bool bDark = false;
 	TArray<FBSRemainBox> PieceBoxes;
 	TArray<FName> PieceBones;
+	/** Morceaux préparés, un par pièce, nuls s'ils manquent ; chargés un par image pendant l'agonie. */
+	TArray<TStrongObjectPtr<UStaticMesh>> PieceMeshes;
 	TArray<FPart> Parts;
 	/** Corps sans clip (Astrarique) : il tombe d'un bloc. */
 	FBSRemainPiece Body;
@@ -63,6 +68,9 @@ private:
 	bool bGlowsFound = false;
 	FBSRemainRope Rope;
 	TArray<FName> RopeBones;
+	FBSRopeGrip Grip;
+	/** Os qui porte le premier maillon (la main). */
+	int32 GripBone = INDEX_NONE;
 	bool bRopeTried = false;
 	TWeakObjectPtr<UPointLightComponent> Residue;
 	float ResidueAge = 0.f;
@@ -74,6 +82,9 @@ private:
 
 	void Burst(ABSBossBase& Boss);
 	bool AddPart(ABSBossBase& Boss, int32 Index, const FVector& Heart);
+	/** Copie du boss entier réduite à cet os : le repli quand le morceau n'a pas été préparé. */
+	UPoseableMeshComponent* CopyOnly(ABSBossBase& Boss, int32 Bone, const TArray<FTransform>& Rest) const;
+	void LoadNextPiece();
 	void TickParts(ABSBossBase& Boss, float Dt);
 	void TickSmoke(ABSBossBase& Boss, float Dt);
 	void TickLights(ABSBossBase& Boss);

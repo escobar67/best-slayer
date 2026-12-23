@@ -16,6 +16,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace
@@ -634,7 +635,7 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 	{
 		return 0.f;
 	}
-	const float Incoming = IncomingMultiplier(From, bArea);
+	const float Incoming = IncomingMultiplier(From, bArea); // lu une fois : un coup paré ne sonne qu'une fois (E07)
 	const float Applied = FMath::Min(Damage * Incoming, Health);
 	Health -= Applied;
 
@@ -655,6 +656,7 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 	}
 	const bool bKilled = Health <= 0.f;
 	BP_OnDamaged(Applied, From, Incoming < 1.f, bKilled);
+	ABSAaaWorld::EnemyHit(this, From, Applied, Incoming < 1.f);
 	if (bKilled)
 	{
 		Killer = Source;

@@ -136,6 +136,7 @@ struct FLinearColor
 	float R = 0.f, G = 0.f, B = 0.f, A = 1.f;
 	FLinearColor() = default;
 	FLinearColor(float InR, float InG, float InB, float InA = 1.f) : R(InR), G(InG), B(InB), A(InA) {}
+	FLinearColor operator*(float S) const { return {R * S, G * S, B * S, A * S}; }
 	static const FLinearColor Red;
 	static const FLinearColor White;
 };

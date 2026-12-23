@@ -92,8 +92,6 @@ public:
 	/** Coup du héros : F1 (sans armure de base, le boss ne recule pas), puis ApplyResolvedHit avec l'étiquette du kit. */
 	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
 	virtual bool CanReceiveHeroHit() const override { return !IsInvulnerableNow(); }
-	/** Étiquette de déséquilibre d'un coup du Fantassin (finisher, combo… ; absente de bosses.json = gain_normal). */
-	static FName StaggerTagOf(EBSHitTag Tag);
 
 	/** Clé dans bosses.json. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Boss")
