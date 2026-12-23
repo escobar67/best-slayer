@@ -489,6 +489,8 @@ BS_TEST(FBSMenusTravelTest, "BestSlayer.Menus.Lancement")
 		== FString(TEXT("game=/Script/BestSlayer.BSMatchGameMode?BSHero=severe?BSMode=tranche?BSMap=radome?BSDifficulty=normal")));
 	L.Seed = 42;
 	BS_TRUE("graine écrite", BSMenuTravel::Options(L).EndsWith(FString(TEXT("?BSSeed=")) + FString::FromInt(BSMenuSeed::ToRunSeed(42))));
+	const FString Resumed = BSMenuTravel::ResumeOptions(L);
+	BS_TRUE("reprise : la graine vient de la partie", Resumed.EndsWith(TEXT("?BSResume=1")) && !Resumed.Contains(TEXT("BSSeed")) && Resumed.Contains(TEXT("BSHero=severe?")));
 	L.Mode = TEXT("mini");
 	BS_TRUE("partie courte : son mode de jeu, sans option", BSMenuTravel::Options(L) == FString(TEXT("game=/Script/BestSlayer.BSGameMode")));
 	BS_PASS;
@@ -567,7 +569,15 @@ BS_TEST(FBSMenusHomeTest, "BestSlayer.Menus.Accueil")
 	}
 	// Une partie suspendue n'est jamais écrasée d'un appui distrait
 	FBSMenuProfile Kept = Profile();
-	Kept.Suspended = TEXT("Vague 2");
+	Kept.Suspended = TEXT("Le Fantassin Consumé · vague 2");
+	FBSMenuHome Back(Slice(), Kept);
+	Back.Resize(1920.f);
+	Wait(Back, 2.f);
+	BS_TRUE("la reprise passe devant", Back.GetPage().FocusId() == FString(TEXT("resume")));
+	BS_TRUE("accueil avec reprise lisible", PaintFlaws(Back, "accueil_reprise").IsEmpty());
+	Back.Input(EBSMenuInput::Accept);
+	Wait(Back, 1.f);
+	BS_TRUE("reprise demandée", Back.HasEvent(TEXT("resume")));
 	FBSMenuHome Warn(Slice(), Kept, EBSMenuHomePhase::Hero);
 	Warn.Resize(1920.f);
 	Wait(Warn, 0.5f);
@@ -763,6 +773,20 @@ BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 		Pause.Input(EBSMenuInput::Back);
 		BS_TRUE("puis reprend la partie", Pause.HasEvent(TEXT("resume")));
 	}
+	// Suspendre : proposé tout de suite entre deux vagues, annoncé pour la fin de la vague pendant un combat
+	for (const bool bNow : {true, false})
+	{
+		FBSMenuRun Held = Run();
+		Held.bSuspendExists = true;
+		Held.bSuspendNow = bNow;
+		Held.SuspendWhy = bNow ? TEXT("") : TEXT("Disponible une fois le boss vaincu");
+		FBSMenuPause Pause(Slice(), Held);
+		Pause.Resize(1920.f);
+		Wait(Pause, 1.f);
+		const FBSMenuItem* Item = Pause.GetPage().Find(TEXT("suspend"));
+		BS_TRUE("ligne présente", Item != nullptr && Item->bEnabled == bNow);
+		BS_TRUE("pause avec suspension lisible", PaintFlaws(Pause, bNow ? "pause_suspendre" : "pause_suspendre_plus_tard").IsEmpty());
+	}
 	{
 		// Touches changées par le joueur : les combos les écrivent, plus celles d'origine
 		FBSMenuRun Mine = Run();
@@ -910,6 +934,17 @@ BS_TEST(FBSMenusEndTest, "BestSlayer.Menus.FinDePartie")
 			BS_TRUE("Rejouer", EndScreen.HasEvent(TEXT("replay")));
 		}
 	}
+	// Clavier posé, manette prise : la pastille du bouton change aussitôt, le focus reste
+	FBSMenuEnd Swap(Slice(), End(true));
+	Swap.Resize(1920.f);
+	Wait(Swap, 5.f);
+	Swap.Input(EBSMenuInput::Right);
+	const FString Held = Swap.GetPage().FocusId();
+	BS_TRUE("clavier", Swap.GetPage().Find(TEXT("replay"))->Tag == FString(TEXT("Entrée")));
+	Swap.Env.bPad = true;
+	Swap.Tick(1.f / 60.f);
+	BS_TRUE("manette", Swap.GetPage().Find(TEXT("replay"))->Tag == FString(TEXT("A")));
+	BS_TRUE("focus gardé", Swap.GetPage().FocusId() == Held);
 	// Dégâts : les coups inconnus du kit finissent dans « autres », la somme des parts fait 1
 	const TArray<FBSMenuSource> Rows = BSMenuEndModel::Sources(Slice(), End(true));
 	float Sum = 0.f;

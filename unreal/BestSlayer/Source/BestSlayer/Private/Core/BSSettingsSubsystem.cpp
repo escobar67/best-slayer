@@ -2,6 +2,7 @@
 
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
+#include "Combat/BSFeedbackModels.h"
 #include "Core/BSCoreMenuBridge.h"
 #include "Core/BSKeyboardLayout.h"
 #include "CoreGlobals.h"
@@ -86,6 +87,7 @@ void UBSSettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	// Premier lancement ou fichier perdu : la fenêtre et la qualité gardées par Unreal ne sont plus celles des options
 	bVideoPending = !bFound || Store->WasDamaged();
 	Shown = Store->Get();
+	FBSHitstopModel::bAllowed = Shown.bHitstop;
 	KnownLayout = GetLayout();
 	RefreshKeys();
 	LayoutTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UBSSettingsSubsystem::HandleLayout),
@@ -205,6 +207,7 @@ void UBSSettingsSubsystem::HandleChanged(EBSSettingsPart Part)
 	const FBSGameSettings Before = Shown;
 	const FBSGameSettings& Now = Store->Get();
 	Shown = Now;
+	FBSHitstopModel::bAllowed = Now.bHitstop;
 	if (BSHasPart(Part, EBSSettingsPart::Video) && !bApplying)
 	{
 		if (Before.WindowMode != Now.WindowMode || Before.bVSync != Now.bVSync || Before.FpsCap != Now.FpsCap || Before.Quality != Now.Quality

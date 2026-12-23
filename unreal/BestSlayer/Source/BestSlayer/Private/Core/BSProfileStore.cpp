@@ -1067,9 +1067,12 @@ void FBSProfileStore::RecordMatch(EBSMatchResult Result, const FBSMatchMeasures&
 		return;
 	}
 	Unkept.push_back(Match);
-	if (!KeepMatches("match_" + BSMetaModel::ResultId(Result)) && bReadOnly && bMayRetake)
+	if (!KeepMatches("match_" + BSMetaModel::ResultId(Result)) && bReadOnly)
 	{
-		Notify(TEXT("Partie pas encore enregistrée : elle le sera quand ta sauvegarde sera libre. Ne ferme pas le jeu avant."));
+		// Sans reprise possible, le dire à chaque partie : l'annonce du lancement est loin
+		Notify(bMayRetake ? TEXT("Partie pas encore enregistrée : elle le sera quand ta sauvegarde sera libre. Ne ferme pas le jeu avant.")
+			: (Config.Meta.Num() == 0 ? TEXT("Partie non enregistrée : il manque des fichiers au jeu.")
+				: TEXT("Partie non enregistrée : ton profil vient d'une version plus récente du jeu.")));
 	}
 }
 
@@ -1171,7 +1174,7 @@ bool FBSProfileStore::SaveSuspend(const FBSSaveValue& Data)
 {
 	if (bReadOnly || !Data.IsObject())
 	{
-		Fail(TEXT("Impossible de suspendre : ce profil est en lecture seule"));
+		Notify(TEXT("Impossible de suspendre : ta sauvegarde n'est pas accessible. La partie continue."));
 		return false;
 	}
 	FBSSaveValue Full = Data;
@@ -1180,46 +1183,70 @@ bool FBSProfileStore::SaveSuspend(const FBSSaveValue& Data)
 	Full.Set("data_version", Config.DataVersion);
 	Full.Set("content_hash", Config.ContentHash);
 	Full.Set("saved_at", BSSaveFile::IsoTime(Disk.NowUnix()));
+	// Une autre attendait, restée cachée quand un autre jeu tenait le profil : remplacée, elle compte
+	const FBSSaveValue Older = SuspendInfo();
 	if (!BSSaveFile::WriteAtomic(Disk, BSProfileStoreDetail::SuspendFile, BSSaveJson::Seal(Full, false)))
 	{
 		// La partie continue : un « .tmp » complet ne doit pas revenir au prochain lancement
 		ClearFile(std::string(BSProfileStoreDetail::SuspendFile) + ".tmp");
-		Fail(TEXT("Impossible d'enregistrer la partie suspendue"));
+		Notify(TEXT("La partie n'a pas pu être suspendue : le disque refuse l'écriture. Elle continue."));
 		return false;
 	}
 	MatchId.clear();
 	OpenMarker = FBSSaveValue();
 	WriteMarker();
+	if (Older.IsObject()) { CountUnplayed(Older); }
 	return true;
 }
 
-FBSSaveValue FBSProfileStore::TakeSuspend()
+FBSSaveValue FBSProfileStore::ReadSuspend()
 {
-	if (bReadOnly || !HasSuspend())
+	if (!HasSuspend())
 	{
+		return FBSSaveValue();
+	}
+	if (bReadOnly)
+	{
+		Notify(TEXT("La partie suspendue ne peut pas être reprise : ta sauvegarde n'est pas accessible."));
 		return FBSSaveValue();
 	}
 	FBSSaveValue Data;
-	const bool bSound = ReadSealed(BSProfileStoreDetail::SuspendFile, Data);
+	std::string Bytes;
+	if (!Disk.Read(BSProfileStoreDetail::SuspendFile, Bytes))
+	{
+		// Tenue par un autre programme, pas abîmée
+		Notify(TEXT("La partie suspendue ne peut pas être lue pour l'instant : son fichier est bloqué. Réessaie."));
+		return FBSSaveValue();
+	}
+	const bool bSound = BSSaveJson::Unseal(Bytes, Data);
 	const FBSSaveValue Raw = SuspendInfo();
 	const bool bSame = bSound && Data["engine"].AsText() == "unreal" && Data["format"].AsInt() == SuspendFormat
 		&& Data["data_version"].AsInt(-1) == Config.DataVersion && Data["content_hash"].AsText() == Config.ContentHash;
-	// Supprimé avant de rendre la partie ; s'il résiste, la reprise est refusée : elle pourrait être rejouée sans fin
-	const bool bGone = Disk.Remove(BSProfileStoreDetail::SuspendFile);
-	if (!bGone)
-	{
-		Fail(TEXT("La partie suspendue ne peut pas être reprise : son fichier est bloqué"));
-		return FBSSaveValue();
-	}
 	if (!bSame)
 	{
+		if (!Disk.Remove(BSProfileStoreDetail::SuspendFile))
+		{
+			Notify(TEXT("La partie suspendue ne peut pas être reprise : son fichier est bloqué."));
+			return FBSSaveValue();
+		}
 		CountUnplayed(Raw);
-		Notify(TEXT("La partie suspendue ne peut pas être reprise (fichier modifié ou autre version du jeu) : elle compte comme une défaite."));
+		Notify(TEXT("La partie suspendue ne peut pas être reprise (fichier modifié ou autre version du jeu) : elle compte comme un abandon."));
 		return FBSSaveValue();
 	}
-	// De nouveau « en cours » : un plantage la comptera comme un abandon
-	BeginMatch(Data["seed"].AsInt(), Data["mode"].AsText(BSProfileStoreDetail::SoloMode), Data["hero"].AsText());
 	return Data;
+}
+
+bool FBSProfileStore::StartSuspend()
+{
+	const FBSSaveValue Info = SuspendInfo();
+	// Le fichier part avant le premier pas ; s'il résiste, la reprise est refusée : elle pourrait être rejouée sans fin
+	if (bReadOnly || !Info.IsObject() || !Disk.Remove(BSProfileStoreDetail::SuspendFile))
+	{
+		return false;
+	}
+	// De nouveau « en cours » : un plantage la comptera comme un abandon
+	BeginMatch(Info["seed"].AsInt(), Info["mode"].AsText(BSProfileStoreDetail::SoloMode), Info["hero"].AsText());
+	return true;
 }
 
 void FBSProfileStore::AbandonSuspend()

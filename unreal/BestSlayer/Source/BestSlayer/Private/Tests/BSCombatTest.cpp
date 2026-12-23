@@ -680,6 +680,10 @@ BS_TEST(FBSCombatHitstopTest, "BestSlayer.Combat.Feel.HitstopExtendsWithinBudget
 	BS_EQ("Budget : 160 ms par seconde", H.Request(1200, 100), 30);
 	BS_FALSE("Libéré", H.IsFrozen(1300));
 	BS_EQ("Budget rendu une seconde plus tard", H.Request(2300, 100), 100);
+	FBSHitstopModel::bAllowed = false;
+	BS_EQ("Option éteinte : aucun gel", H.Request(9000, 100), 0);
+	FBSHitstopModel::bAllowed = true;
+	BS_EQ("Option rallumée", H.Request(9000, 100), 100);
 	BS_PASS;
 }
 

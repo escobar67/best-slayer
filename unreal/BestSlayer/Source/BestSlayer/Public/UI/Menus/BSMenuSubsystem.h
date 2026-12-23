@@ -16,6 +16,7 @@
 #include "BSMenuSubsystem.generated.h"
 
 class ABSEnemyBase;
+class ABSMatchDirector;
 class ABSMenuHubActor;
 class APlayerController;
 class UBSHeroCombatComponent;
@@ -71,14 +72,18 @@ public:
 	static const FBSMenuLaunch& GetLaunch();
 	/** Cartes et niveau de la partie, donnés par la progression ; sans appel, la pause et la fin n'en montrent aucun. */
 	void SetBuild(int32 Level, const TArray<FBSMenuPicked>& Picked);
+	/** Partie reprise : éliminations et temps d'avant la suspension, pour la pause et l'écran de fin. */
+	void ResumeRun(int32 Kills, float Seconds) { KillCount = Kills; RunTime = Seconds; }
 	/** Complète la pause à son ouverture (stats, transformations, mutateurs) ; posé par le HUD de la partie. */
 	TFunction<void(FBSMenuRun&)> DescribeBuild;
 
-	/** Quitte la partie complète pour une autre (ou pour l'accueil) derrière le fondu commun. */
+	/** Retour à l'accueil sans compter la partie : elle attend sur le disque. */
+	void LeaveUnplayed();
 	/** Quitte le tutoriel ou l'entraînement pour l'accueil. */
 	void ReturnHome();
 	/** La prochaine carte ouverte montre l'accueil. */
 	static void WantHome();
+	/** Quitte la partie complète pour une autre (ou pour l'accueil) derrière le fondu commun. */
 	void LeaveMatch(const FBSMenuLaunch& Launch, bool bToHome, const FString& Level, const FString& Options);
 
 protected:
@@ -182,7 +187,15 @@ private:
 	/** Ce monde joue la partie complète (BSMatchGameMode), ou le parvis ouvert depuis elle. */
 	bool IsFullGame() const;
 	/** Charge la carte de la partie choisie. */
-	void Travel(const FBSMenuLaunch& Launch);
+	void Travel(const FBSMenuLaunch& Launch, bool bResume = false);
+	/** Accueil, « Reprendre la partie ». */
+	void ResumeSuspended();
+	/** Relit le profil et redessine l'accueil, avec le son de refus. */
+	void RefreshHome();
+	/** Pause, « Suspendre et quitter ». */
+	void SuspendMatch();
+	/** Directeur de la partie complète de ce monde ; nul ailleurs. */
+	ABSMatchDirector* MatchDirector() const;
 	void TakeFeedDamage();
 	void HandlePhase(EBSMatchPhase NewPhase, int32 WaveNumber);
 

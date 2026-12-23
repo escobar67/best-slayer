@@ -45,6 +45,7 @@ void FBSWaveFlow::Restore(const FBSWaveTables& InTables, const FBSWaveSave& Save
 	bAfterBoss = Save.bAfterBoss;
 	Streak = Save.Streak;
 	AnchorCursor = Save.AnchorCursor;
+	NextGroupId = FMath::Max(Save.NextGroup, 1);
 	// Une porte sauvegardée peut avoir disparu des données de la carte : elle est oubliée
 	for (const int32 I : Save.PreviousGates)
 	{
@@ -70,6 +71,7 @@ FBSWaveSave FBSWaveFlow::MakeSave() const
 	Save.bAfterBoss = bAfterBoss;
 	Save.Streak = Streak;
 	Save.AnchorCursor = AnchorCursor;
+	Save.NextGroup = NextGroupId;
 	Save.PreviousGates = PreviousGates;
 	Save.NextGates = NextGates;
 	return Save;

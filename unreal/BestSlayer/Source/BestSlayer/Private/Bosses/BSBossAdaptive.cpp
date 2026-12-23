@@ -186,6 +186,40 @@ TArray<int32> FBSBossAdaptive::Slots() const
 	return Out;
 }
 
+FBSBossMemorySave FBSBossAdaptive::MakeSave() const
+{
+	FBSBossMemorySave Out;
+	Out.Clock = ClockS;
+	for (const FEntry& E : Entries)
+	{
+		FBSBossMemorySave::FSeat Seat;
+		Seat.Slot = E.Slot;
+		for (int32 i = 0; i < 5; ++i)
+		{
+			Seat.Counts.Add(E.Counts[i]);
+			if (E.bAnnounced[i]) { Seat.Announced.Add(i); }
+		}
+		Out.Seats.Add(Seat);
+	}
+	return Out;
+}
+
+void FBSBossAdaptive::Restore(const FBSBossMemorySave& Save)
+{
+	Entries.Reset();
+	ClockS = Save.Clock > 0.0 ? Save.Clock : 0.0;
+	for (const FBSBossMemorySave::FSeat& Seat : Save.Seats)
+	{
+		if (Seat.Slot <= 0) { continue; }
+		FEntry& E = Entry(Seat.Slot);
+		for (int32 i = 0; i < 5; ++i)
+		{
+			E.Counts[i] = Seat.Counts.IsValidIndex(i) && Seat.Counts[i] > 0.0 ? Seat.Counts[i] : 0.0;
+			E.bAnnounced[i] = Seat.Announced.Contains(i);
+		}
+	}
+}
+
 bool FBSBossAdaptive::TakeAnnouncement(int32 Slot, EBSDodgeHabit Habit)
 {
 	bool& bDone = Entry(Slot).bAnnounced[static_cast<int32>(Habit)];

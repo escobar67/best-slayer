@@ -54,7 +54,7 @@ public:
 	static bool IsDown(const APlayerController& From, const TCHAR* Id);
 	/** Cette touche commande cette action, telle que le joueur l'a réglée. */
 	static bool IsKeyOf(const FKey& Key, const TCHAR* Id);
-	/** Première touche qui déclenche encore une action, fixe ou non, prête à afficher (« 1 », ou « ← » si 1 est prise) ; « — » sinon. */
+	/** Touche qui déclenche encore une action, fixe ou non, prête à afficher (« 1 », ou « Pavé 1 » si 1 est prise) ; « — » sinon. */
 	FString LabelOf(const UInputAction* Action, bool bGamepad) const;
 
 	virtual void BeginDestroy() override;

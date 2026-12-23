@@ -186,6 +186,15 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **S-18. Profil Godot illisible au premier lancement : repris plus tard**, tant qu'aucune partie n'a été jouée sous Unreal.
 - **S-19. Profil et secours tous abîmés : la copie d'attente, si elle est bonne, est reprise** avant de créer un profil neuf.
 - **S-20. Chiffres du haut sur un AZERTY : la touche marquée « 1 & » vaut 1** à l'étal et pour les cartes, sans Maj.
+- **S-21. Suspendre : en solo, entre deux vagues, comme Godot.** « Suspendre et quitter » reste visible pendant un combat, avec « Disponible à la fin de la vague ». Une partie suspendue ne sert qu'une fois ; en lancer une neuve la compte comme un abandon, après confirmation. Le refus dit sa raison (vague, boss, K.O., carte à choisir). La partie quitte le disque au premier pas de la reprise : un échec, un plantage ou une sortie pendant le chargement ne la perd pas.
+- **S-22. Ce qu'une reprise ne rend pas**, comme Godot : série d'éliminations en cours, portail ou Faille acceptée mais pas finie, étal du marchand. Les cartes en attente se rouvrent 1,2 s après la reprise.
+- **S-23. Reprise ratée au chargement : la partie est rendue**, pas perdue. Godot la détruisait dès l'ouverture.
+- **S-24. Stick partiellement remappé : les sens restés sur le stick gardent leur progressivité** (marche lente, visée fine). Dans Godot aussi, chaque sens est lu à part.
+- **S-25. La molette ne sert pas aux actions qui se tiennent** (se déplacer, tourner la caméra, fiche, relance). Un échange qui l'y mettrait laisse la case vide et le dit.
+- **S-26. Viseur, arrêt sur image et taille des chiffres ont leur ligne et leur effet**, comme Godot. Le viseur existe dans la partie complète et à l'Entraînement, pas dans la partie courte, amenée à disparaître.
+- **S-27. Trois réglages de Godot abandonnés sous Unreal**, gardés dans le fichier mais sans ligne. *Échelle d'interface* : « Taille du HUD » suffit, les menus suivent la hauteur de l'écran. *Plafond de dégâts* : essai de comparaison, éteint par défaut. *Langue* : tous les textes d'Unreal sont en français ; la ligne reviendra avec la traduction.
+- **S-28. Les parties jouées sous Unreal avant la sauvegarde ne sont pas reprises.** L'ancien compteur ne gardait ni mode, ni héros, ni date : l'importer aurait faussé records et maîtrise. Le profil Godot, lui, est repris en entier.
+- **S-29. L'écran de fin montre la maîtrise gagnée** (points, objectifs, rang, déblocages) après une partie complète. La partie courte et l'Entraînement ne comptent pas.
 
 ## 4. Poser une question
 

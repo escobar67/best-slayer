@@ -46,6 +46,8 @@ public:
 	const FBSBindings& GetBindings() const { return Bindings; }
 	/** Touche en position QWERTY. Rend les actions échangées. */
 	std::vector<std::string> Rebind(const std::string& Action, const std::string& Key);
+	/** Vide un emplacement ; gardé vide au prochain lancement. Faux si l'action est inconnue ou l'emplacement déjà vide. */
+	bool Clear(const std::string& Action, EBSBindSlot Slot);
 
 private:
 	IBSSaveDisk& Disk;

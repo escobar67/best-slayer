@@ -145,6 +145,8 @@ struct BESTSLAYER_API FBSWaveSave
 	bool bAfterBoss = false;
 	FBSSpecialStreak Streak;
 	int32 AnchorCursor = 0;
+	/** Numéro du prochain groupe : le caractère de chaque ennemi (AISeed) en dépend. */
+	int32 NextGroup = 1;
 	TArray<int32> PreviousGates;
 	TArray<int32> NextGates;
 };

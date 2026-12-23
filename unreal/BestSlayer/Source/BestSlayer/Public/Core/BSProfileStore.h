@@ -154,11 +154,13 @@ public:
 	 */
 	bool SaveSuspend(const FBSSaveValue& Data);
 	/**
-	 * Rend la partie suspendue et supprime le fichier (jamais rechargée deux fois). Nul si elle est abîmée ou vient d'autres
-	 * données : elle compte alors comme une défaite.
+	 * Lit la partie suspendue ; le fichier reste jusqu'à StartSuspend, un plantage au chargement ne la perd pas. Nul si elle
+	 * est abîmée ou vient d'autres données : elle compte alors comme un abandon, et le joueur en est prévenu.
 	 */
-	FBSSaveValue TakeSuspend();
-	/** Le joueur y renonce : défaite. */
+	FBSSaveValue ReadSuspend();
+	/** La partie lue se joue : le fichier part (jamais rejouée deux fois). Faux s'il résiste, elle ne doit pas commencer. */
+	bool StartSuspend();
+	/** Le joueur y renonce : abandon. */
 	void AbandonSuspend();
 
 	// --- Partie en réseau : chaque poste garde les gains de maîtrise de son joueur -----------------------------------------
