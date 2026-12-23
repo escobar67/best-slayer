@@ -389,6 +389,8 @@ public:
 	/** Flamme tenue une seule image, à l'âge donné : elle suit la main qui la porte au lieu de rester sur place. */
 	void Hold(const FBSVfxTongue& T);
 	void Hold(const FBSVfxPips& P);
+	/** Lumière tenue une seule image (lame en vol, épée chargée). */
+	void Hold(const FBSVfxLight& L);
 
 	/** Vide les pièces tenues : à appeler avant de nourrir l'image. */
 	void BeginFrame()
@@ -396,23 +398,27 @@ public:
 		Held.Reset();
 		HeldTongues.Reset();
 		Pips.Reset();
+		HeldLights.Reset();
 	}
 	void Step(float Dt);
 	/** Tout s'arrête (changement de partie). */
 	void Clear();
 
 	/** Glow : additif ; Dust : bouffées triées de loin en près ; Solid : pierre et métal éclairés. */
-	void Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid) const;
+	void Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid) const { Build(Camera, Glow, Dust, Solid, nullptr); }
+	/** Marks, s'il est donné, reçoit les marques d'Emprise à part : leur matière passe devant les corps. */
+	void Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid, FBSVfxMesh* Marks) const;
 
 	bool IsEmpty() const;
 	int32 Count(EBSVfxPart Kind) const;
 	const TArray<FBSVfxLight>& GetLights() const { return Lights; }
-	/** Lumières continues des zones de cette image, à la suite des lumières brèves. */
+	/** Lumières continues de cette image (zones, lumières tenues), à la suite des lumières brèves. */
 	void ZoneLights(TArray<FBSVfxLight>& Out) const;
 	const TArray<FBSVfxCrater>& GetCraters() const { return Craters; }
 	const TArray<FBSVfxWave>& GetWaves() const { return Waves; }
 	const TArray<FBSVfxZone>& GetZones() const { return Zones; }
 	const TArray<FBSVfxTongue>& GetTongues() const { return Tongues; }
+	const TArray<FBSVfxBlade>& GetHeld() const { return Held; }
 	const TArray<FBSVfxTongue>& GetHeldTongues() const { return HeldTongues; }
 	const TArray<FBSVfxBlade>& GetBlades() const { return Blades; }
 	const TArray<FBSVfxSpear>& GetSpears() const { return Spears; }
@@ -472,5 +478,6 @@ private:
 	TArray<FBSVfxClock> Clocks;
 	TArray<FBSVfxWisp> Wisps;
 	TArray<FBSVfxPips> Pips;
+	TArray<FBSVfxLight> HeldLights;
 	int32 Serial = 0;
 };

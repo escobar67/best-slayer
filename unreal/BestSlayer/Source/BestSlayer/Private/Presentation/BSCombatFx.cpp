@@ -246,8 +246,10 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 			const float Side = Event.bFinisher || bEven ? 1.f : -1.f;
 			const FBSSlashLook& Look = Event.bFinisher ? Config.SlashFinisher : Config.SlashCombo;
 			const float Tilt = Event.bFinisher ? Config.TiltDeg[2] : Config.TiltDeg[bEven ? 0 : 1] * Side;
+			// Tranche de retour : entaille plus large et plus longue (`hero_hit_present.gd` : 1,14 contre 0,9 et 0,32 s contre 0,27)
+			const bool bReturnCut = H->Combat && H->Combat->GetCombat().IsReturnCutActive();
 			Sim.AddArc(Chest, Axis, Reach, FMath::Max(HalfDeg, Event.bFinisher ? 80.f : 45.f), Side, Tilt,
-				Look.WidthM * 100.f, Look.LifeS, Config.HeroColor);
+				Look.WidthM * 100.f * (bReturnCut ? 1.27f : 1.f), Look.LifeS * (bReturnCut ? 1.19f : 1.f), Config.HeroColor);
 		}
 	}
 	else if (Event.Type == EBSCombatEvent::LungeStart)

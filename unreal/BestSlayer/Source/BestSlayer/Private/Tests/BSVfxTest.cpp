@@ -128,17 +128,90 @@ namespace BSVfxTestKit
 		case 69: FantassinThrust(S, C, Zero, Fwd, 500.f, 1.f); return true;
 		case 70: FantassinCharge(S, C, Zero, Fwd, 0.5f, false); FantassinCharge(S, C, Zero, Fwd, 1.f, true); return true;
 		case 71: FantassinRising(S, C, Zero, Fwd, 300.f, true); return true;
-		case 72: FantassinBladeThrow(S, C, P, Fwd, false); FantassinBladeThrow(S, C, P, Fwd, true); FantassinBladeTurn(S, C, P, Fwd); return true;
+		case 72: FantassinBladeThrow(S, C, P, Fwd); FantassinBladeTurn(S, C, P, Fwd); return true;
 		case 73: FantassinBladeCatch(S, C, P, true); FantassinBladeEmbers(S, C, P); FantassinBladeCross(S, C, P, FantassinBladeAxis(C, Fwd), FantassinBladeSpin(3, 0.4f), 1.f, 1.f); return true;
 		case 74: FantassinEmpriseRip(S, C, FVector(500, 0, 0), P, 3); FantassinEmpriseSeep(S, C, Zero, 40.f, 180.f, 2); return true;
-		case 75: FantassinEmpriseBurst(S, C, Zero, 300.f); return true;
+		case 75: FantassinEmpriseBurst(S, C, FVector(0, 0, 80), Zero, 300.f); return true;
 		case 76: FantassinStormGather(S, C, Zero, 8, 0.7f); FantassinStormRelease(S, C, Zero, 8); FantassinMarks(S, C, FVector(400, 0, 190), FVector(-600, 0, 300), 2, 3, 3, 0.5f); return true;
 		case 77: SevereChargeBeat(S, C, P, -1.f); SevereChargeBeat(S, C, P, 1.f); SevereChargeCancel(S, C, P); SevereChargeLaunch(S, C, P, Fwd, 1.f, 5, P + Fwd * 140.0); SevereChargeMark(S, C, P, false); SevereChargeMark(S, C, P, true);
 			SevereChargeHold(S, C, P, Fwd, 1.f, 5, 0.3f, 0.1f); return true;
+		case 78: FantassinSpinThrow(S, C, P, Fwd, 8, 500.f); return true;
+		case 79: FantassinCharge(S, C, Zero, Fwd, -1.f, false); FantassinChargeReady(S, C, Zero, Fwd); return true;
+		case 80: FantassinReturnSlash(S, C, P, Fwd, 280.f, 50.f, 1.f, 20.f); return true;
+		case 81: FantassinDashCatch(S, C, P, Fwd); return true;
+		case 82: FantassinSwordLit(S, C, P, P + FVector(70, 0, 60), 1.f, 0.3f); FantassinBladeLight(S, C, P); return true;
 		default: return false;
 		}
 	}
-	const int32 RecipeCount = 78;
+	const int32 RecipeCount = 83;
+}
+
+BS_TEST(FBSVfxMarksLayerTest, "BestSlayer.Vfx.Fantassin.MarksHaveTheirOwnLayer")
+{
+	using namespace BSVfxTestKit;
+	FBSVfxConfig C;
+	BS_TRUE("Données lues", BSVfxTestKit::Config(C));
+	FBSVfxSim S;
+	S.Budget = C.Budget;
+	S.BeginFrame();
+	BSVfxRecipes::FantassinMarks(S, C, FVector(400, 0, 190), FVector(-600, 0, 300), 2, 3, 3, 0.5f);
+	FBSVfxMesh Glow, Dust, Solid, Marks;
+	S.Build(FVector(-600, 0, 300), Glow, Dust, Solid, &Marks);
+	BS_TRUE("Les marques vont dans leur couche", Marks.Vertices.Num() > 0);
+	BS_EQ("Rien dans la lumière commune", Glow.Vertices.Num(), 0);
+	S.Build(FVector(-600, 0, 300), Glow, Dust, Solid);
+	BS_TRUE("Sans couche à part : dans la lumière commune", Glow.Vertices.Num() > 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxHeldLightTest, "BestSlayer.Vfx.Fantassin.BladeAndSwordCarryLight")
+{
+	using namespace BSVfxTestKit;
+	FBSVfxConfig C;
+	BS_TRUE("Données lues", BSVfxTestKit::Config(C));
+	FBSVfxSim S;
+	S.Budget = C.Budget;
+	S.BeginFrame();
+	BSVfxRecipes::FantassinBladeLight(S, C, FVector(100, 0, 90));
+	BSVfxRecipes::FantassinSwordLit(S, C, FVector(0, 0, 90), FVector(0, 0, 190), 1.f, 0.f);
+	TArray<FBSVfxLight> Lit;
+	S.ZoneLights(Lit);
+	BS_EQ("Une lumière pour la lame, une pour l'épée", Lit.Num(), 2);
+	BS_NEAR("Lame : 1,2 comme Godot", Lit[0].Now(), 1.2f, 1e-4);
+	BS_NEAR("Lame : 3 m", Lit[0].RangeCm, 300.f, 1e-4);
+	S.BeginFrame();
+	TArray<FBSVfxLight> Off;
+	S.ZoneLights(Off);
+	BS_EQ("Tenue une seule image", Off.Num(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxStormLandsOnBladesTest, "BestSlayer.Vfx.Fantassin.StormEndsOnBladeHeadings")
+{
+	using namespace BSVfxTestKit;
+	FBSVfxConfig C;
+	BS_TRUE("Données lues", BSVfxTestKit::Config(C));
+	const int32 Counts[] = {5, 8, 12};
+	for (const int32 Count : Counts)
+	{
+		FBSVfxSim S;
+		S.Budget = C.Budget;
+		S.BeginFrame();
+		BSVfxRecipes::FantassinStormGather(S, C, FVector(0, 0, 0), Count, 1.f);
+		const TArray<FBSVfxBlade>& Held = S.GetHeld();
+		BS_EQ("Deux sabres par lame", Held.Num(), 2 * Count);
+		for (int32 I = 0; I < Count; ++I)
+		{
+			// Milieu de la croix = centre du sabre + 0,93 R vers son dos ; son cap doit être un cap de départ
+			const FVector Mid = Held[2 * I].Center + Held[2 * I].Dir * (Held[2 * I].R0 * 0.93f);
+			const float Step = 360.f / static_cast<float>(Count);
+			const float Deg = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(Mid.Y), static_cast<float>(Mid.X))) / Step;
+			BS_NEAR("Cap d'une vraie lame", Deg, static_cast<float>(FMath::RoundToInt(Deg)), 2e-2);
+			BS_NEAR("Même avance que les vraies lames", FVector(Mid.X, Mid.Y, 0.0).Size(), 80.0, 0.5);
+			BS_NEAR("Hauteur de main", Mid.Z, 110.0, 0.5);
+		}
+	}
+	BS_PASS;
 }
 
 BS_TEST(FBSVfxConfigTest, "BestSlayer.Vfx.Config.RealData")

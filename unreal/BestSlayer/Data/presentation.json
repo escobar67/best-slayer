@@ -15,7 +15,8 @@
 			"scale_from": "hero_stature",
 			"body": { "radius": 0.38, "height": 1.8 },
 			"clips_sidecar": "SourceArt/characters/chr_fantassin_tripo_jeu.clips.json",
-			"props": { "lames": "fantassin_lames" }
+			"props": { "lames": "fantassin_lames" },
+			"weapon": { "_doc": "Épée dans l'os de la main (chr_fantassin_tripo.tscn > Epee), garde et pointe en m, axes d'Unreal.", "bone": "RightHand", "guard_m": [0.058, 0.002, 0.184], "tip_m": [0.71, 0.153, 0.886] }
 		},
 		"faucheur": {
 			"path": "enemies/enm_faucheur_tripo_rig",

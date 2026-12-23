@@ -412,7 +412,7 @@ int main(int Argc, char** Argv)
 			if (std::fmod(T, .13f) < 1 / 60.f) { FantassinCharge(S, C, Z0, F, std::min(T / .8f, 1.f), T > .8f && T < .92f); } }},
 		{"fantassin_estoc_charge", {.04f, .1f, .2f, .3f}, [&](FBSVfxSim& S) { FantassinThrust(S, C, Z0, F, 550.f, 1.f); }, {}},
 		{"fantassin_montante", {.04f, .1f, .18f, .3f}, [&](FBSVfxSim& S) { FantassinRising(S, C, Z0, F, 280.f, false); }, {}},
-		{"fantassin_lame", {.05f, .25f, .5f, .7f}, [&](FBSVfxSim& S) { FantassinBladeThrow(S, C, FVector(0, 0, 110), F, false); }, [&](FBSVfxSim& S, float T) {
+		{"fantassin_lame", {.05f, .25f, .5f, .7f}, [&](FBSVfxSim& S) { FantassinBladeThrow(S, C, FVector(0, 0, 110), F); }, [&](FBSVfxSim& S, float T) {
 			const FVector At(T < .45f ? 80 + T * 1500 : 755 - (T - .45f) * 2600, 0, 115);
 			if (T >= .45f && T < .467f) { FantassinBladeTurn(S, C, At, F); }
 			if (T < .68f) { FantassinBladeCross(S, C, At, FantassinBladeAxis(C, F), FantassinBladeSpin(1, T), 1.f, 1.f); if (std::fmod(T, .075f) < 1 / 60.f) { FantassinBladeEmbers(S, C, At); } }
@@ -425,11 +425,15 @@ int main(int Argc, char** Argv)
 			if (T < .2f) { FantassinMarks(S, C, FVector(450, -150, 175), Cam, 3, 3, 3, Half); }
 			if (std::fmod(T, .2f) < 1 / 60.f) { FantassinEmpriseSeep(S, C, FVector(450, 250, 0), 45.f, 170.f, 2); }
 			if (T >= .2f && T < .217f) { FantassinEmpriseRip(S, C, FVector(450, -150, 0), Chest, 3); } }},
-		{"fantassin_emprise_eclat", {.03f, .1f, .2f, .4f}, [&](FBSVfxSim& S) { FantassinEmpriseBurst(S, C, FVector(400, 0, 0), 300.f); }, {}},
+		{"fantassin_emprise_eclat", {.03f, .1f, .2f, .4f}, [&](FBSVfxSim& S) { FantassinEmpriseBurst(S, C, FVector(400, 0, 0), FVector(400, 0, 0), 300.f); }, {}},
 		{"fantassin_tempete", {.2f, .48f, .56f, .8f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
 			if (T < .5f) { FantassinStormGather(S, C, Z0, 8, T / .5f); }
 			else if (T < .517f) { FantassinStormRelease(S, C, Z0, 8); }
 			if (T >= .5f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + (T - .5f) * 2200), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .8f); } } }},
+		{"fantassin_moulinet_lame", {.04f, .1f, .16f, .24f}, [&](FBSVfxSim& S) { FantassinSpinThrow(S, C, FVector(0, 0, 90), F, 8, 500.f); }, {}},
+		{"fantassin_tranche_prete", {.05f, .15f, .25f, .3f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) { FantassinSwordLit(S, C, FVector(20, 45, 95), FVector(60, 60, 190), 1.f - T, T); }},
+		{"fantassin_tranche_coup", {.05f, .1f, .18f, .28f}, [&](FBSVfxSim& S) { FantassinReturnSlash(S, C, FVector(0, 0, 115), F, 280.f, 50.f, 1.f, 20.f); }, {}},
+		{"fantassin_rattrapage_ruee", {.04f, .1f, .18f, .28f}, [&](FBSVfxSim& S) { FantassinDashCatch(S, C, FVector(0, 0, 110), F); }, {}},
 		{"fantassin_plunge", {.05f, .12f, .25f, .5f}, [&](FBSVfxSim& S) { FantassinPlungeLand(S, C, Z0, FVector(60, 0, 0), 300.f); }, {}},
 		{"severe_eruption", {.06f, .15f, .3f, .55f}, [&](FBSVfxSim& S) { SevereEruption(S, C, FVector(400, 0, 0), 250.f, 1.f); }, {}},
 		{"severe_seal", {.3f, .8f, .9f, 1.4f}, [&](FBSVfxSim& S) { S.StartZone(SevereSeal(C, 5, FVector(350, 0, 0), 300.f)); }, [&](FBSVfxSim& S, float T) {

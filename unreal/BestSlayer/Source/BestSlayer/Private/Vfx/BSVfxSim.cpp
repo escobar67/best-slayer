@@ -498,6 +498,11 @@ void FBSVfxSim::AimWisps(const FVector& To)
 	}
 }
 
+void FBSVfxSim::Hold(const FBSVfxLight& L)
+{
+	HeldLights.Add(L);
+}
+
 void FBSVfxSim::Hold(const FBSVfxPips& P)
 {
 	Pips.Add(P);
@@ -853,6 +858,13 @@ void FBSVfxSim::ZoneLights(TArray<FBSVfxLight>& Out) const
 		L.Life = 1.f;
 		Out.Add(L);
 	}
+	for (const FBSVfxLight& Steady : HeldLights)
+	{
+		FBSVfxLight L = Steady;
+		L.Age = L.Rise = 0.f; // pleine énergie : c'est l'appelant qui la dose à chaque image
+		L.Life = 1.f;
+		Out.Add(L);
+	}
 }
 
 void FBSVfxSim::Clear()
@@ -873,6 +885,7 @@ void FBSVfxSim::Clear()
 	Clocks.Reset();
 	Wisps.Reset();
 	Pips.Reset();
+	HeldLights.Reset();
 }
 
 bool FBSVfxSim::IsEmpty() const
@@ -893,12 +906,16 @@ int32 FBSVfxSim::Count(EBSVfxPart Kind) const
 
 // --- Maillages ------------------------------------------------------------------------------------------------------
 
-void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid) const
+void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid, FBSVfxMesh* Marks) const
 {
 	using namespace BSVfxSimDetail;
 	Glow.Reset();
 	Dust.Reset();
 	Solid.Reset();
+	if (Marks)
+	{
+		Marks->Reset();
+	}
 	BuildParticles(Camera, Glow, Dust, Solid);
 	for (const FBSVfxTongue& T : Tongues) { BuildTongue(T, Camera, Glow); }
 	for (const FBSVfxBlade& B : Blades) { BuildBlade(B, false, Glow); }
@@ -909,7 +926,7 @@ void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust,
 	for (const FBSVfxWave& W : Waves) { BuildWave(W, Glow, Solid); }
 	for (const FBSVfxTrail& T : Trails) { BuildTrail(T, Camera, Glow); }
 	for (const FBSVfxWisp& W : Wisps) { BuildWisp(W, Camera, Glow); }
-	for (const FBSVfxPips& P : Pips) { BuildPips(P, Camera, Glow); }
+	for (const FBSVfxPips& P : Pips) { BuildPips(P, Camera, Marks ? *Marks : Glow); }
 	for (const FBSVfxAnchor& A : Anchors)
 	{
 		for (int32 I = 0; I < 7; ++I)

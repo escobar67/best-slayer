@@ -100,6 +100,8 @@ private:
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> GlowMesh;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> DustMesh;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> SolidMesh;
+	/** Marques d'Emprise : lues à travers les corps, comme dans Godot (`no_depth_test`). */
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> MarkMesh;
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps;
 	UPROPERTY() TArray<TObjectPtr<UDecalComponent>> CraterDecals;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> CraterMaterials;
@@ -119,12 +121,12 @@ private:
 	FBSVfxSim Sim;
 	FBSVfxReadability Readability;
 	FBSVfxFlashGate FlashGate;
-	FBSVfxMesh GlowBuffer, DustBuffer, SolidBuffer;
+	FBSVfxMesh GlowBuffer, DustBuffer, SolidBuffer, MarkBuffer;
 	TArray<FOrb> Orbs;
 	TMap<FName, FOverlay> Overlays;
 	/** Id du cratère montré par chaque décalque (0 = libre). */
 	TArray<int32> CraterIds;
-	int32 GlowTier = 0, DustTier = 0, SolidTier = 0;
+	int32 GlowTier = 0, DustTier = 0, SolidTier = 0, MarkTier = 0;
 	int32 NextOrbKey = 100000;
 	int32 FurnaceLanes = 0;
 	/** Prochains instants (temps du jeu) des battements de charge, braises de lame et suintement d'Emprise. */
