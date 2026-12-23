@@ -441,7 +441,7 @@ void BSAaaRecipes::MagnetLines(FBSVfxMesh& Glow, const FBSAaaView& View, const F
 	FVector U, V;
 	BSVfxMath::Basis(D, U, V);
 	const float Len = static_cast<float>(Way.Size());
-	const int32 Chips = FMath::Clamp(FMath::RoundToInt(Len / 11.f), 24, 90);
+	const int32 Chips = FMath::Clamp(FMath::RoundToInt(Len / 16.f), 18, 60);
 	for (int32 I = 0; I < Chips; ++I)
 	{
 		const float A = 2.f * PI * (static_cast<float>(I % 5) + 0.55f * BSVfxMath::Hash(I, 3)) / 5.f;
@@ -451,7 +451,7 @@ void BSAaaRecipes::MagnetLines(FBSVfxMesh& Glow, const FBSAaaView& View, const F
 		const float Run = BSVfxMath::Wrap(TimeS * FMath::Lerp(0.8f, 1.5f, BSVfxMath::Hash(I, 5)) + BSVfxMath::Hash(I, 7), 1.f);
 		const float T = Run * Run * (1.6f - 0.6f * Run); // aspiré : il accélère
 		const FVector P = At(T), Axis = (At(FMath::Min(T + 0.02f, 1.f)) - At(FMath::Max(T - 0.02f, 0.f))).GetSafeNormal();
-		const float Size = FMath::Lerp(7.f, 22.f, BSVfxMath::Hash(I, 6) * BSVfxMath::Hash(I, 8)) * FMath::Lerp(1.f, 1.7f, T);
+		const float Size = FMath::Lerp(12.f, 42.f, BSVfxMath::Hash(I, 6) * BSVfxMath::Hash(I, 8)) * FMath::Lerp(1.f, 1.7f, T);
 		const FVector Side = FVector::CrossProduct(Axis, View.Fwd).GetSafeNormal() * static_cast<double>(Size * 0.28f);
 		const float Shown = FMath::Min(FMath::Min(Run * 8.f, (1.f - Run) * 8.f), 1.f);
 		const auto Ink = [&](const FLinearColor& C, float Energy) { return BSVfxMath::WithAlpha(C, FMath::Clamp(Energy * Shown / EnergyRef, 0.f, 1.f)); };
@@ -567,7 +567,7 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 	R.Deep = BSVfxMath::Mix(Color, FLinearColor(0.f, 0.f, 0.f), 0.7f);
 	R.Dust = R.Deep;
 	// L'entaille dit le poids : 80 cm pour un petit coup, deux traits croisés pour un critique, 2,6 m pour un final
-	const float Lengths[4] = {115.f, 170.f, 200.f, 310.f};
+	const float Lengths[4] = {105.f, 215.f, 225.f, 310.f};
 	// En foule, une seule entaille pleine par balayage ; et près d'un danger annoncé, toutes s'effacent un peu
 	float Loud = 1.f - 0.68f * Sim.GetBladeCalm();
 	for (const FBSVfxSpear& Same : Sim.GetSpears())
@@ -618,20 +618,21 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 		{
 			const float H = BSVfxMath::Hash(Serial + I, 91);
 			const FVector D = (BSVfxMath::Yaw(F, 70.f * (H - 0.5f)) + Up * static_cast<double>(0.2f + 0.5f * BSVfxMath::Hash(Serial + I, 92))).GetSafeNormal();
-			FBSVfxEmit Mist = Some(2, bBig ? 3.f : 2.f, bBig ? 0.4f : 0.3f, 0.6f, 6.f, 1.1f);
+			FBSVfxEmit Mist = Some(2, bBig ? 3.4f : 2.f, bBig ? 0.55f : 0.3f, 0.6f, 6.f, 1.1f);
 			Mist.DelayS = 0.012f * static_cast<float>(I);
-			Sim.Burst(Cfg.Bursts.Smoke, Mist, At + D * 15.0, D, FLinearColor(0.075f, 0.03f, 0.032f));
+			Sim.Burst(Cfg.Bursts.Smoke, Mist, At + D * 35.0, D, FLinearColor(0.13f, 0.014f, 0.013f));
 			FBSVfxWisp Drop;
 			Drop.From = At;
 			Drop.To = At + D * static_cast<double>((bBig ? 165.f : 80.f) * (0.6f + 0.6f * H)) - Up * 45.0;
 			Drop.Lift = D * 30.0 + Up * static_cast<double>(20.f + 40.f * H);
 			Drop.Life = 0.3f + 0.14f * H;
 			Drop.Tail = 0.45f;
-			Drop.RadiusCm = bBig ? 6.f : 3.5f;
-			Drop.Energy = 1.5f;
+			Drop.RadiusCm = bBig ? 10.f : 4.5f;
+			Drop.Energy = 0.8f;
 			Drop.bFree = true;
-			Drop.Ramp = R;
-			Drop.Ramp.Core = R.Body;
+			Drop.Ramp.Core = FLinearColor(0.55f, 0.025f, 0.018f); // la chair saigne rouge sombre, pas à la couleur du héros
+			Drop.Ramp.Body = FLinearColor(0.28f, 0.014f, 0.011f);
+			Drop.Ramp.Deep = Drop.Ramp.Dust = FLinearColor(0.05f, 0.005f, 0.005f);
 			Sim.Add(Drop);
 		}
 		if (bBig) { Sim.Burst(Cfg.Bursts.Embers, Some(8 + 3 * W, 1.6f, 0.8f, 0.7f), At, Spray, R.Body); }
@@ -771,8 +772,8 @@ void BSAaaRecipes::Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter
 		{
 			const FVector From = At + Up * static_cast<double>(Tall * (0.55f * static_cast<float>(I) - 0.4f));
 			const FVector D = (BSVfxMath::Yaw(Way, 30.f * static_cast<float>(I - 1)) + Up * static_cast<double>(0.05f + 0.12f * static_cast<float>(I))).GetSafeNormal();
-			Sim.Burst(Cfg.Bursts.Rock, Some(N(2.f), 1.45f, 2.9f - 0.4f * static_cast<float>(I), 1.5f, Tall * 0.14f), From, D, I == 1 ? Hide : Meat);
-			Sim.Burst(Cfg.Bursts.Rock, Some(N(3.f), 1.6f, 1.3f, 1.3f, Tall * 0.22f), From, D, Meat);
+			Sim.Burst(Cfg.Bursts.Rock, Some(N(I == 1 ? 1.f : 2.f), 1.45f, I == 1 ? 4.2f : 2.6f, 1.5f, Tall * 0.14f), From, D, I == 1 ? Hide : Meat);
+			Sim.Burst(Cfg.Bursts.Rock, Some(N(2.f), 1.6f, 1.3f, 1.3f, Tall * 0.22f), From, D, Meat);
 			Sim.Burst(Cfg.Bursts.Debris, Some(N(8.f), 1.5f, 1.4f, 1.1f, Tall * 0.25f), From, D, Meat);
 			Sim.Burst(Cfg.Bursts.Smoke, Some(N(3.f), 2.8f, 0.6f * K, 0.6f, Tall * 0.15f, 1.3f), From, D, FLinearColor(0.075f, 0.012f, 0.013f));
 		}

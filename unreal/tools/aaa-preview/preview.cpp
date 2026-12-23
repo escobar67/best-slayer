@@ -577,7 +577,7 @@ int main(int Argc, char** Argv)
 				const FVector At(235, -230 + 230 * I, 115);
 				const FLinearColor Own = BSVfxMath::HexToLinear(Feedback.TextOr(FString(TEXT("sparks.colors.")) + Kinds[I], FString()), Teal);
 				const FString Sheet = FString(TEXT("elem_")) + Kinds[I];
-				S.Flip.Play(*Sheet, At, Fw, Own, .6f);
+				S.Flip.Play(*Sheet, At, Fw, Own, .35f, .8f);
 				BSAaaRecipes::ElementHit(S.Sim, C, Sheet, At, Fw, Own, 5 + I);
 			} }},
 		{"orbe_en_vol", {.2f, .4f, .6f, .8f}, [&](FScene& S, float T) { const FVector Q(1050 - T * 900, 130 - T * 160, 115); S.Flip.FeedOrb(4, Q, 28.f * FBSAaaFlip::OrbScale((float)(Q - View.At).Size()), Green, Dt); }},

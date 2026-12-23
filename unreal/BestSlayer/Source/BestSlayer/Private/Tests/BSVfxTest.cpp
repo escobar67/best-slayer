@@ -1113,30 +1113,18 @@ BS_TEST(FBSVfxBrecheMovesTest, "BestSlayer.Vfx.Recipes.BrecheLeapAndCharge")
 	FBSVfxSim Leap = BSVfxTestKit::Sim(C);
 	const FVector From(300, 200, 0);
 	BSVfxRecipes::BrecheLeap(Leap, C, From, FVector(0, 1, 0));
-	BS_TRUE("Bond : un front", Leap.GetBlades().Num() > 0);
-	if (Leap.GetBlades().Num() == 0)
+	BS_EQ("Bond : aucune onde, ce n'est pas un coup", Leap.GetBlades().Num(), 0);
+	BS_TRUE("L'appui casse le sol", Leap.GetSpikes().Num() >= 4);
+	for (const FBSVfxSpike& X : Leap.GetSpikes())
 	{
-		BS_PASS;
+		BS_TRUE("Dalles derrière lui, près de l'appui", X.Base.Y < From.Y && (X.Base - From).Size() < 90.0);
 	}
-	const FBSVfxBlade& Front = Leap.GetBlades()[0];
-	BS_NEAR("Rayon de la fiche", Front.R1, C.Breche.N(TEXT("aaa.leap_radius")) * 100.f, 0.01f);
-	BS_NEAR("Au point de départ, X", Front.Center.X, From.X, 0.01);
-	BS_NEAR("Au point de départ, Y", Front.Center.Y, From.Y, 0.01);
-	BS_NEAR("Ouvert dans le sens du saut", Front.Dir.Y, 1.0, 1e-3);
-	BS_TRUE("Jamais un cercle fermé", Front.HalfDeg < 180.f);
-	BS_EQ("Un seul front, sans écho", Leap.GetBlades().Num(), 1);
 	BS_EQ("Sans lumière : ce n'est pas un coup", Leap.GetLights().Num(), 0);
 	// Le vrai coup porté, à la même échelle (RempartHit, émis au sol)
 	FBSVfxSim Blow = BSVfxTestKit::Sim(C);
 	BSVfxRecipes::BrecheHit(Blow, C, From, FVector(0, 1, 0), false);
 	BS_EQ("Un coup porté montre sa vague", Blow.GetBlades().Num(), 1);
-	if (Blow.GetBlades().Num() == 0)
-	{
-		BS_PASS;
-	}
-	const FBSVfxBlade& Hit = Blow.GetBlades()[0];
-	BS_TRUE("Deux fois moins voyant qu'un coup porté", Front.Energy * Front.WidthCm * Front.Life < Hit.Energy * Hit.WidthCm * Hit.Life * 0.5f);
-	BS_TRUE("Au ras du sol, sous le coup", Front.Center.Z < 20.0 && Front.Center.Z < Hit.Center.Z);
+	BS_TRUE("Un coup porté éclaire", Blow.GetLights().Num() > 0);
 
 	FBSVfxSim Edge = BSVfxTestKit::Sim(C);
 	Edge.BeginFrame();

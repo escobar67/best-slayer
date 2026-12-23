@@ -570,7 +570,7 @@ void ABSAaaWorld::HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinis
 		LastElementS = Clock;
 		// Couleur de l'élément, jamais celle du héros : feu orange, foudre bleue, Faille violette
 		const FLinearColor Own = BSVfxMath::HexToLinear(Feedback.TextOr(FString(TEXT("sparks.colors.")) + DamageType.ToString(), FString()), HeroColor);
-		PlayFlip(*Element, At, Along, Own, 0.6f);
+		PlayFlip(*Element, At, Along, Own, 0.35f, 0.8f);
 		if (Vfx.IsValid())
 		{
 			const int32 Serial = HitSerial;

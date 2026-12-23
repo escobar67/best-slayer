@@ -72,9 +72,9 @@
 		"bloom": {"white": 0.15, "flames": 13, "height": 0.75, "life_s": 0.6, "open_s": 0.26, "energy": 1.1},
 		"held": {"every_s": 0.2, "life_s": 0.62, "radius": 0.72, "turn_deg_s": 110, "width": 0.4, "needle": 0.55, "flame": 0.8, "energy": 1.0},
 		"look": {
-			"kill_burst": {"style": "burst", "color": "#94805f"},
-			"finisher_blast": {"style": "burst", "color": "#d2c2a6", "sound": "explosion"},
-			"kill_shards": {"style": "shard", "color": "#a39c92", "sound": "fantassin_blade_catch"},
+			"kill_burst": {"style": "burst", "color": "#868d95"},
+			"finisher_blast": {"style": "burst", "color": "#b2bac3", "sound": "explosion"},
+			"kill_shards": {"style": "shard", "color": "#98a0a8", "sound": "fantassin_blade_catch"},
 			"blade_wave": {"style": "slash", "color": "#86a6c8"},
 			"skill_fan": {"style": "dart", "color": "#7f95ad"},
 			"whirl_cleave": {"style": "whirl", "color": "#7690ac"},

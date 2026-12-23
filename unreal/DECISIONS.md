@@ -291,3 +291,8 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-57. Une zone retient son souffle puis s'embrase** (`ZONE_LIGHT`). Surface assombrie de 76 à 90 % de l'annonce, bord toujours allumé, puis pleine lumière jusqu'au coup.
 - **FX-58. Coups élémentaires en volume** (`BSAaaRecipes::ElementHit`) : langues de feu, traits de foudre brisés, cristaux de Faille ; la planche animée n'en est plus que la lueur.
 - **FX-59. Aimant du Grand Recycleur : limaille d'acier** qui file vers le noyau et rougit en arrivant, à la place des rubans.
+- **FX-60. Tous les blocs sont brisés** (`Block`). Flancs cassés à mi-hauteur, coins déplacés par la graine, facettes inégales, pied sombre au contact du sol. La hauteur des pierres d'onde ne change pas.
+- **FX-61. Chair touchée : rouge sombre derrière la cible**, l'entaille seule garde la couleur du héros ; un coup lourd est deux fois plus long qu'un léger.
+- **FX-62. Brèche sans croissant flottant** : proue du Bélier, départ du rempart et appui du Bond sont en pierre, l'améthyste vit sur la tranche.
+- **FX-63. Moulinets ouverts côté œil** : le second tour du Fantassin passe de 356 à 224 degrés, la Danse des lames de trois lames à deux.
+- **FX-64. Éventail de Sévère : des langues séparées**, plus ouvertes que les éclats qui frappent, et un départ de tir orienté vers la cible.
