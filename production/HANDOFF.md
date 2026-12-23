@@ -5153,3 +5153,8 @@
 - Tempête et Moulinet du Fantassin : étincelles vers le dehors, plus de gerbe blanche sur la tête.
 - `enemy-fx-preview/preview.sh` se construit de nouveau. Images : `production/qa/evidence/unreal-integration-2026-12-23/`.
 - ATTEND LE PC : temps d'image avec 60 ennemis dont 8 Tanks près d'un îlot ; rouge des cônes sous l'éclairage de l'arène.
+
+## 2026-12-23 — Unreal : mort de l'Astrarique, vraies pièces (B27)
+- `unreal/tools/glb_shatter_pieces.py` découpe les 21 pièces de l'Astrarique dans son GLB (37 285 triangles en tout, au lieu de 21 copies du boss entier). `prepare-models.ps1` la lance (modèle `astrarique_pieces` de `models.json`), `import_models.py` les importe, `BSBossRemains` les charge une par image pendant l'agonie et leur donne le matériau du boss. Sans elles, l'ancienne copie sert de repli.
+- `check_models.py` vérifie que chaque pièce tombe dans sa boîte de `depouilles.json`.
+- ATTEND LE PC : `prepare-models.ps1` puis `import_models.py` (dans `matin.ps1 -Retour`) ; à la mort de l'Astrarique, pièces à leur place au premier instant, pas d'image au-delà de 16,6 ms.
