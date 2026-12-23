@@ -18,6 +18,7 @@ class APlayerController;
 class UBSHeroCombatComponent;
 class UBSMenuTextures;
 class UBSMenuWidget;
+struct FBSMenuLoadCard;
 
 /** Écran ouvert, du plus ancien au plus récent : les options et les crédits se posent par-dessus et rendent la main. */
 enum class EBSMenuScreenKind : uint8 { Home, Pause, End, Options, Credits, Records, Guide };
@@ -39,6 +40,8 @@ class BESTSLAYER_API UBSMenuSubsystem : public UTickableWorldSubsystem
 	GENERATED_BODY()
 
 public:
+	/** Rejoue la même partie derrière le voile de chargement (touche Entrée en fin de partie courte). */
+	void Replay() { Restart(false); }
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	virtual void Deinitialize() override;
 	virtual void Tick(float DeltaTime) override;
@@ -56,12 +59,24 @@ public:
 	/** Partie choisie à l'accueil (héros, carte, mode, difficulté, graine) ; survit au rechargement de la carte. */
 	static const FBSMenuLaunch& GetLaunch();
 	/** Cartes et niveau de la partie, donnés par la progression ; sans appel, la pause et la fin n'en montrent aucun. */
-	void SetBuild(int32 Level, const TArray<FBSMenuPicked>& Picked, float DamageMult = 1.f, float SpeedMult = 1.f, float CooldownMult = 1.f);
+	void SetBuild(int32 Level, const TArray<FBSMenuPicked>& Picked);
+	/** Complète la pause à son ouverture (stats, transformations, mutateurs) ; posé par le HUD de la partie. */
+	TFunction<void(FBSMenuRun&)> DescribeBuild;
+
+	/** Quitte la partie complète pour une autre (ou pour l'accueil) derrière le fondu commun. */
+	/** Quitte le tutoriel ou l'entraînement pour l'accueil. */
+	void ReturnHome();
+	/** La prochaine carte ouverte montre l'accueil. */
+	static void WantHome();
+	void LeaveMatch(const FBSMenuLaunch& Launch, bool bToHome, const FString& Level, const FString& Options);
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+	/** Le test du menu pause (BSMenuPauseWorldTest) passe par la vraie prise de commandes. */
+	friend struct FBSMenuPauseProbe;
+
 	struct FEntry
 	{
 		EBSMenuScreenKind Kind = EBSMenuScreenKind::Home;
@@ -97,6 +112,12 @@ private:
 	bool bEndWon = false;
 	bool bRecorded = false;
 	bool bHomeWanted = false;
+	/** « Lancer » montre l'écran de chargement tout de suite ; les autres trajets, seulement s'ils durent. */
+	bool bShowLoading = false;
+	/** Le voile cache la carte : commandes du héros et des menus coupées. */
+	bool bVeiled = false;
+	/** Part du volume laissée par le voile d'un changement de carte. */
+	float VolumeShare = 1.f;
 
 	// Hub
 	TWeakObjectPtr<ABSMenuHubActor> Hub;
@@ -113,10 +134,15 @@ private:
 	void Dispatch();
 	void OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& Event);
 	void PlaySound(EBSMenuSound Sound);
-	void ApplySettings(bool bVideo);
+	void ApplySettings();
+	void ApplyVolumes(float Share);
+	void GoBehind(const FBSMenuLoadCard& Card, TFunction<void()> OpenMap);
+	/** Ouvre une carte derrière le fondu commun. */
+	void Leave(const FBSMenuLoadCard& Card, const FString& Level, const FString& Options);
 	void Record(bool bWon, bool bAbandon);
 	void Restart(bool bToHome);
 	void GoToHub();
+	void OpenTraining(bool bPractice);
 	float StageEnd();
 	void TickHub();
 	void BindWorld();

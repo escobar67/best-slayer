@@ -1,10 +1,14 @@
 #include "Match/BSMatchPlayerController.h"
 
+#include "Core/BSInputBinder.h"
 #include "Arena/BSArenaStage.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Hero/Control/BSHeroEntranceComponent.h"
+#include "Hero/Control/BSHeroInput.h"
+#include "Hero/Control/BSHeroViewComponent.h"
 #include "InputAction.h"
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
@@ -82,11 +86,13 @@ void ABSMatchPlayerController::BuildInput()
 	StartAction = MatchAction(this, TEXT("IA_MatchStart"));
 	QuitAction = MatchAction(this, TEXT("IA_MatchQuit"));
 
-	// Positions physiques des touches : W/A/S/D d'Unreal = Z/Q/S/D sur un clavier AZERTY
+	// Touches de départ d'un clavier QWERTY ; UBSInputBinder pose ensuite celles du joueur, dans sa disposition
 	MatchDirection(Mapping, MoveAction, EKeys::W, true, false);
 	MatchDirection(Mapping, MoveAction, EKeys::S, true, true);
 	MatchDirection(Mapping, MoveAction, EKeys::D, false, false);
 	MatchDirection(Mapping, MoveAction, EKeys::A, false, true);
+	MatchDirection(Mapping, MoveAction, EKeys::Z, true, false);
+	MatchDirection(Mapping, MoveAction, EKeys::Q, false, true);
 	MatchStick(Mapping, MoveAction, EKeys::Gamepad_Left2D);
 	Mapping->MapKey(LookMouseAction, EKeys::Mouse2D);
 	MatchStick(Mapping, LookStickAction, EKeys::Gamepad_Right2D);
@@ -103,6 +109,13 @@ void ABSMatchPlayerController::BuildInput()
 	Mapping->MapKey(UltimateAction, EKeys::Gamepad_FaceButton_Top);
 	Mapping->MapKey(InteractAction, EKeys::F);
 	Mapping->MapKey(InteractAction, EKeys::Gamepad_FaceButton_Left);
+	// Rangée des chiffres en AZERTY : sans Maj, ces touches écrivent & é " et portent ces noms-là
+	Mapping->MapKey(BuyFirstAction, EKeys::Ampersand);
+	Mapping->MapKey(BuySecondAction, EKeys::E_AccentAigu);
+	Mapping->MapKey(BuyThirdAction, EKeys::Quote);
+	Mapping->MapKey(BuyFirstAction, EKeys::NumPadOne);
+	Mapping->MapKey(BuySecondAction, EKeys::NumPadTwo);
+	Mapping->MapKey(BuyThirdAction, EKeys::NumPadThree);
 	Mapping->MapKey(BuyFirstAction, EKeys::One);
 	Mapping->MapKey(BuyFirstAction, EKeys::Gamepad_DPad_Left);
 	Mapping->MapKey(BuySecondAction, EKeys::Two);
@@ -170,6 +183,12 @@ void ABSMatchPlayerController::BeginPlay()
 	{
 		Input->AddMappingContext(Mapping, 0);
 	}
+	// Touches du joueur, à la place de celles de départ posées par BuildInput ; suit ensuite ses changements
+	Binder = NewObject<UBSInputBinder>(this);
+	Binder->Setup(this, Mapping, {{TEXT("move"), MoveAction}, {TEXT("look"), LookStickAction}, {TEXT("jump"), JumpAction},
+		{TEXT("dash"), DashAction}, {TEXT("attack"), AttackAction}, {TEXT("skill"), SkillAction},
+		{TEXT("ultimate"), UltimateAction}, {TEXT("interact"), InteractAction}},
+		{PauseAction, BuyFirstAction, BuySecondAction, BuyThirdAction});
 	if (const ABSMatchGameMode* Mode = GetWorld()->GetAuthGameMode<ABSMatchGameMode>())
 	{
 		ChosenHero = Mode->GetHeroId();
@@ -178,9 +197,39 @@ void ABSMatchPlayerController::BeginPlay()
 	}
 	bShowMouseCursor = false;
 	SetInputMode(FInputModeGameOnly());
+	Keys = FBSHeroKeyWatch::Start();
+}
+
+void ABSMatchPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	FBSHeroKeyWatch::Stop(Keys);
+	Super::EndPlay(EndPlayReason);
+}
+
+void ABSMatchPlayerController::ResumeKeys()
+{
+	if (Keys.IsValid()) { Keys->Gate.Resume(); }
+}
+
+bool ABSMatchPlayerController::AllowsKey(uint32 Button) const
+{
+	return !Keys.IsValid() || Keys->Gate.Allows(Button);
+}
+
+void ABSMatchPlayerController::AskSkip() const
+{
+	// Attaque ou dash pendant l'arrivée : elle s'écourte
+	UBSHeroEntranceComponent* Show = GetPawn() ? GetPawn()->FindComponentByClass<UBSHeroEntranceComponent>() : nullptr;
+	if (Show && Show->IsLocked()) { Show->RequestSkip(); }
 }
 
 UBSMatchHeroRig* ABSMatchPlayerController::Rig() const { return UBSMatchHeroRig::Of(GetPawn()); }
+
+FString ABSMatchPlayerController::KeyOfBuy(int32 Index) const
+{
+	const UInputAction* const Buys[] = {BuyFirstAction, BuySecondAction, BuyThirdAction};
+	return Binder != nullptr && Index >= 0 && Index < 3 ? Binder->LabelOf(Buys[Index], bGamepad) : FString();
+}
 
 ABSMatchDirector* ABSMatchPlayerController::FindDirector() const
 {
@@ -229,7 +278,8 @@ void ABSMatchPlayerController::OnAttack(const FInputActionValue& Value)
 {
 	if (UBSMatchHeroRig* R = Rig())
 	{
-		if (bStartMenu) { return; }
+		if (bStartMenu || !AllowsKey(BSHeroButton::Attack)) { return; }
+		AskSkip();
 		R->PressAttack();
 		R->SetAttackHeld(true);
 	}
@@ -238,7 +288,7 @@ void ABSMatchPlayerController::OnAttack(const FInputActionValue& Value)
 void ABSMatchPlayerController::OnAttackHold(const FInputActionValue& Value)
 {
 	// Bouton gardé pendant une pause : le maintien reprend de lui-même
-	if (UBSMatchHeroRig* R = Rig(); R && !bStartMenu) { R->SetAttackHeld(true); }
+	if (UBSMatchHeroRig* R = Rig(); R && !bStartMenu && AllowsKey(BSHeroButton::Attack)) { R->SetAttackHeld(true); }
 }
 
 void ABSMatchPlayerController::OnAttackStop(const FInputActionValue& Value)
@@ -248,22 +298,22 @@ void ABSMatchPlayerController::OnAttackStop(const FInputActionValue& Value)
 
 void ABSMatchPlayerController::OnJump(const FInputActionValue& Value)
 {
-	if (UBSMatchHeroRig* R = Rig(); R && !bStartMenu) { R->PressJump(); }
+	if (UBSMatchHeroRig* R = Rig(); R && !bStartMenu && AllowsKey(BSHeroButton::Jump)) { R->PressJump(); }
 }
 
 void ABSMatchPlayerController::OnDash(const FInputActionValue& Value)
 {
-	if (UBSMatchHeroRig* R = Rig(); R && !bStartMenu) { R->PressDash(); }
+	if (UBSMatchHeroRig* R = Rig(); R && !bStartMenu && AllowsKey(BSHeroButton::Dash)) { AskSkip(); R->PressDash(); }
 }
 
 void ABSMatchPlayerController::OnSkill(const FInputActionValue& Value)
 {
-	if (UBSMatchHeroRig* R = Rig(); R && !bStartMenu) { R->PressSkill(); }
+	if (UBSMatchHeroRig* R = Rig(); R && !bStartMenu && AllowsKey(BSHeroButton::Skill)) { R->PressSkill(); }
 }
 
 void ABSMatchPlayerController::OnUltimate(const FInputActionValue& Value)
 {
-	if (UBSMatchHeroRig* R = Rig(); R && !bStartMenu) { R->PressUltimate(); }
+	if (UBSMatchHeroRig* R = Rig(); R && !bStartMenu && AllowsKey(BSHeroButton::Ultimate)) { R->PressUltimate(); }
 }
 
 void ABSMatchPlayerController::OnInteract(const FInputActionValue& Value)
@@ -415,10 +465,7 @@ void ABSMatchPlayerController::SetHalted(bool bOn)
 void ABSMatchPlayerController::HandleOfferOpen(bool bOpen)
 {
 	FlushPressedKeys();
-	if (UBSMatchHeroRig* R = Rig(); R && bOpen)
-	{
-		R->AbandonCharge(); // touches vidées par l'écran des cartes : la salve ne part pas à la reprise
-	}
+	if (!bOpen) { ResumeKeys(); }
 	ReleaseHero();
 }
 
@@ -429,6 +476,7 @@ void ABSMatchPlayerController::ReleaseHero()
 	if (UBSMatchHeroRig* R = Rig())
 	{
 		R->SetMove(FVector::ZeroVector);
+		R->AbandonCharge(); // clic relâché par le jeu, pas par le joueur : le coup chargé ne part pas à la reprise
 		R->SetAttackHeld(false);
 	}
 }
@@ -485,10 +533,14 @@ void ABSMatchPlayerController::PlayerTick(float DeltaTime)
 	{
 		return; // le héros attend, on choisit
 	}
+	const UBSHeroViewComponent* Look = GetPawn() ? GetPawn()->FindComponentByClass<UBSHeroViewComponent>() : nullptr;
 	if (!StickLook.IsNearlyZero())
 	{
 		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS) * PadScale;
-		AddLook(StickLook.X * DegS * DeltaTime, StickLook.Y * DegS * DeltaTime * LookUpSign);
+		float YawDeg = static_cast<float>(StickLook.X) * DegS * DeltaTime;
+		float PitchDeg = static_cast<float>(StickLook.Y) * DegS * DeltaTime * LookUpSign;
+		if (Look) { Look->AssistStick(YawDeg, PitchDeg, FMath::Min(static_cast<float>(StickLook.Size()), 1.f), DeltaTime); }
+		AddLook(YawDeg, PitchDeg);
 	}
 	UBSMatchHeroRig* R = Rig();
 	if (!R || bPiloted)
@@ -501,5 +553,10 @@ void ABSMatchPlayerController::PlayerTick(float DeltaTime)
 	const FVector Right = FRotationMatrix(YawOnly).GetUnitAxis(EAxis::Y);
 	const FVector2D In = MoveValue.GetClampedToMaxSize(1.0);
 	R->SetMove(YawOnly.Vector() * In.Y + Right * In.X);
-	R->SetAim(View.Yaw, View.Pitch);
+	// Ce que désigne le centre de l'écran, vu depuis la poitrine : la caméra est à l'épaule, pas dans l'axe du héros
+	float AimYaw = static_cast<float>(View.Yaw);
+	float AimPitch = static_cast<float>(View.Pitch);
+	if (Look) { Look->SolveAim(AimYaw, AimPitch); }
+	R->SetAim(AimYaw, AimPitch);
+	R->SetCameraYaw(static_cast<float>(View.Yaw));
 }

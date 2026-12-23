@@ -93,6 +93,7 @@ void FBSHeroCombat::Reset(float HealthRatio, float InvulnerabilitySeconds)
 	bComboHitLive = false;
 	bPauseReady = false;
 	bMoulinet = false;
+	bSwingActive = false;
 	Special = ESpecial::None;
 	IdleTicks = 999;
 	TicksSinceDash = 999;
@@ -114,6 +115,8 @@ void FBSHeroCombat::Reset(float HealthRatio, float InvulnerabilitySeconds)
 	bReturnCut = false;
 	DashCatchTicks = 0;
 	bUltWindup = false;
+	bAbandonAsked = false;
+	bStandDownAsked = false;
 	bPlunging = false;
 	PlungeWindup = 0;
 	PlungeRecover = 0;
@@ -164,6 +167,7 @@ void FBSHeroCombat::Tick(const FBSCombatTickInput& In)
 void FBSHeroCombat::BeginTick(const FBSCombatTickInput& In)
 {
 	Events.Reset();
+	bSwingActive = false;
 	Move = FBSCombatMoveOutput();
 	Move.Velocity = In.Velocity;
 	AimPitch = In.AimPitchDeg;
@@ -180,6 +184,26 @@ void FBSHeroCombat::BeginTick(const FBSCombatTickInput& In)
 		Move.bOverrideZ = true;
 	}
 
+	if (bStandDownAsked)
+	{
+		bStandDownAsked = false;
+		if (!bDead)
+		{
+			if (bPlunging)
+			{
+				Emit(EBSCombatEvent::AttackCancelled); // la pose de plongée est tenue jusqu'à la réception
+			}
+			CancelCharge();
+			CancelAttack();
+			ClearComboFlags();
+			StrikeTicksLeft = 0;
+			bUltWindup = false;
+			bPlunging = false;
+			PlungeWindup = 0;
+			DashBuffer = 0;
+			JumpBuffer = 0;
+		}
+	}
 	// Fin du tick précédent côté Godot (après le déplacement) : réception de la plongée, contact avec le sol
 	if (bPlunging && In.bGrounded && PlungeWindup <= 0)
 	{
@@ -413,6 +437,18 @@ void FBSHeroCombat::StartSwing(const FBSCombatTickInput& In)
 	Emit(EBSCombatEvent::SwingStart);
 }
 
+bool FBSHeroCombat::OrbSector(FOrbSector& Out) const
+{
+	if (!bSwingActive)
+	{
+		return false;
+	}
+	Out.Dir = AttackDirection;
+	Out.Reach = SwordReach();
+	Out.HalfAngleDeg = Config.HalfAngleDeg;
+	return true;
+}
+
 void FBSHeroCombat::ProcessSwing(const FBSCombatTickInput& In)
 {
 	const FBSAttackRunner::EEvent Ev = Runner.Step();
@@ -426,6 +462,7 @@ void FBSHeroCombat::ProcessSwing(const FBSCombatTickInput& In)
 	}
 	if (Ev == FBSAttackRunner::EEvent::Active)
 	{
+		bSwingActive = true;
 		const int32 K = Runner.ActiveIndex;
 		const int32 N = Runner.Phases[1];
 		if (bMoulinet)
@@ -877,6 +914,11 @@ bool FBSHeroCombat::CanStartCharge(bool bGrounded) const
 
 void FBSHeroCombat::TickCharge(const FBSCombatTickInput& In)
 {
+	if (bAbandonAsked)
+	{
+		bAbandonAsked = false; // ici et pas à la demande : les événements d'avant le tick seraient effacés
+		CancelCharge();
+	}
 	if (bCharging)
 	{
 		if (StaggerTicks > 0 || Dash.IsDashing() || bUltWindup)
@@ -1066,6 +1108,7 @@ void FBSHeroCombat::FaceTowards(const FVector& Dir)
 	if (Flat.SizeSquared() > 1e-6f)
 	{
 		FacingDir = Flat.GetSafeNormal();
+		bFacingSet = true;
 	}
 }
 
@@ -1111,10 +1154,11 @@ void FBSHeroCombat::ProcessMovement(const FBSCombatTickInput& In, bool bJumpPres
 	{
 		FacingDir = BSHitGeometry::DirFromYaw(In.AimYawDeg); // il arme face au viseur
 	}
-	else if (!bAttacking && !bPlunging && !bDead && In.MoveDir.Size() > 0.1f)
+	else if (!bFacingSet && !bAttacking && !bPlunging && !bDead && In.MoveDir.Size() > 0.1f)
 	{
 		FacingDir = FVector(In.MoveDir.X, In.MoveDir.Y, 0.f).GetSafeNormal();
 	}
+	bFacingSet = false;
 }
 
 // --- Coups reçus ---------------------------------------------------------------------------------------------------

@@ -86,16 +86,13 @@ int32 FBSVfxReadability::Update(double NowS)
 float FBSVfxReadability::Register(int32 Priority, double NowS, float DurationS)
 {
 	Update(NowS);
-	if (Priority <= 1)
-	{
-		return 1.f;
-	}
+	// Un effet vital compte dans la charge (héros, boss, annonces), mais n'est jamais réduit
 	const float Scale = ScaleFor(Priority);
 	if (Scale > 0.f)
 	{
 		FActive A;
 		A.EndS = NowS + static_cast<double>(FMath::Max(DurationS, 0.f));
-		A.Weight = (Priority == 2 ? Weight2 : Priority == 3 ? Weight3 : Weight4) * Scale;
+		A.Weight = (Priority <= 2 ? Weight2 : Priority == 3 ? Weight3 : Weight4) * Scale;
 		Active.Add(A);
 	}
 	return Scale;

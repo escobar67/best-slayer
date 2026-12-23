@@ -157,6 +157,10 @@ public:
 	virtual void Typed(const FString&) {}
 	/** Vrai pendant une saisie : les lettres vont au champ, pas aux raccourcis. */
 	virtual bool IsTyping() const { return false; }
+	/** Vrai pendant le choix d'une touche : clavier, souris et manette vont à KeyPressed, plus à la navigation. */
+	virtual bool WantsKey() const { return false; }
+	/** Touche enfoncée, en nom de FKey (« SpaceBar », « Gamepad_RightTrigger »). */
+	virtual void KeyPressed(const FString&) {}
 	void Paint(IBSMenuCanvas& Canvas) const;
 
 	float GetWidth() const { return Width; }
@@ -166,6 +170,8 @@ public:
 	bool HasEvent(const FString& Id) const;
 
 protected:
+	/** Dernière position du pointeur : un menu qui s'ouvre sous une souris immobile ne vole pas le focus. */
+	FBSMenuPoint LastPointer{-1.f, -1.f};
 	const FBSMenuTexts& Texts;
 	FBSMenuPage Page;
 	FBSMenuConfirm Confirm;
@@ -199,8 +205,6 @@ protected:
 
 private:
 	FString DragId;
-	/** Dernière position du pointeur : un menu qui s'ouvre sous une souris immobile ne vole pas le focus. */
-	FBSMenuPoint LastPointer{-1.f, -1.f};
 	void Activate(FBSMenuPage& P, int32 Index);
 	void SlideTo(const FBSMenuPoint& P);
 	void LayoutConfirm();

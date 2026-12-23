@@ -13,15 +13,17 @@ namespace BSMenuCatalogDetail
 		FBSMenuRect Face;
 		uint32 Ground;
 		uint32 Accent;
+		/** Morceaux des voisins de la planche commune, à fondre dans le fond. */
+		TArray<FBSMenuRect> Hide;
 	};
 
 	const FArt* FindArt(const FString& Id)
 	{
 		static const FArt Arts[] = {
-			{TEXT("fantassin"), TEXT("roster/fantassin_splash.png"), 1024.f, 1536.f, {0.f, 0.f, 1024.f, 1536.f}, {415.f, 5.f, 250.f, 250.f}, 0x26262Cu, 0x40F2D9u},
-			{TEXT("breche"), TEXT("roster/roster_eres_faille.png"), 1536.f, 1024.f, {0.f, 65.f, 506.f, 903.f}, {212.f, 150.f, 140.f, 140.f}, 0x413B3Au, 0xB363FFu},
-			{TEXT("severe"), TEXT("roster/roster_eres_faille.png"), 1536.f, 1024.f, {506.f, 10.f, 526.f, 965.f}, {660.f, 50.f, 140.f, 140.f}, 0x423D3Cu, 0xFF5C26u},
-			{TEXT("demain_9"), TEXT("roster/roster_eres_faille.png"), 1536.f, 1024.f, {1034.f, 103.f, 502.f, 872.f}, {1270.f, 115.f, 140.f, 140.f}, 0x403A39u, 0xDBE6F7u},
+			{TEXT("fantassin"), TEXT("roster/fantassin_splash.png"), 1024.f, 1536.f, {0.f, 0.f, 1024.f, 1536.f}, {415.f, 5.f, 250.f, 250.f}, 0x26262Cu, 0x40F2D9u, {}},
+			{TEXT("breche"), TEXT("roster/roster_eres_faille.png"), 1536.f, 1024.f, {0.f, 65.f, 506.f, 903.f}, {212.f, 150.f, 140.f, 140.f}, 0x413B3Au, 0xB363FFu, {}},
+			{TEXT("severe"), TEXT("roster/roster_eres_faille.png"), 1536.f, 1024.f, {506.f, 10.f, 594.f, 965.f}, {660.f, 50.f, 140.f, 140.f}, 0x423D3Cu, 0xFF5C26u, {{945.f, 480.f, 177.f, 310.f}, {1012.f, 262.f, 110.f, 713.f}}},
+			{TEXT("demain_9"), TEXT("roster/roster_eres_faille.png"), 1536.f, 1024.f, {1034.f, 103.f, 502.f, 872.f}, {1270.f, 115.f, 140.f, 140.f}, 0x403A39u, 0xDBE6F7u, {{1012.f, 90.f, 70.f, 100.f}}},
 		};
 		for (const FArt& A : Arts)
 		{
@@ -135,6 +137,7 @@ namespace BSMenuCatalogDetail
 			{
 				H.Art = A->Path;
 				H.ArtUv = ToUv(A->Body, *A);
+				for (const FBSMenuRect& Px : A->Hide) { H.HideUv.Add(ToUv(Px, *A)); }
 				H.FaceUv = ToUv(A->Face, *A);
 				H.Ground = FBSMenuColor::Hex(A->Ground);
 				H.Color = FBSMenuColor::Hex(A->Accent);
@@ -417,7 +420,7 @@ FBSMenuAvailability BSMenuCatalog::ShortRun(int32 FinalWave)
 	Mini.Sub = FString::FromInt(FinalWave) + FString(TEXT(" vagues, 1 boss"));
 	A.ExtraModes.Add(Mini);
 	A.MaxWave = FinalWave;
-	// Pas encore réécrits : tutoriel, entraînement, parties en ligne
+	// Partie courte de mesure : ni tutoriel, ni entraînement, ni parties en ligne
 	A.HiddenEntries.Add(TEXT("tutorial"));
 	A.HiddenEntries.Add(TEXT("practice"));
 	A.HiddenEntries.Add(TEXT("court"));
@@ -431,7 +434,7 @@ FBSMenuAvailability BSMenuCatalog::FullGame(const TArray<FString>& Maps)
 	A.Maps = Maps;
 	A.Modes.Add(TEXT("complete"));
 	A.Modes.Add(TEXT("tranche"));
-	A.HiddenEntries = ShortRun().HiddenEntries;
+	A.HiddenEntries.Add(TEXT("court")); // parties en ligne : pas encore réécrites
 	return A;
 }
 

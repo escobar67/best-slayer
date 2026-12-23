@@ -362,7 +362,7 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 	{
 		// Le trait s'éteint vite ; les éclats tournent jusqu'à la fin de la protection, puis s'écartent
 		if (FadeLeft < 0.f && Age >= Life) { Leave(0.35f); }
-		const float Beam = FMath::Square(1.f - FMath::Clamp(Age / MatchReturnBeamS, 0.f, 1.f));
+		const float Beam = bBeam ? FMath::Square(1.f - FMath::Clamp(Age / MatchReturnBeamS, 0.f, 1.f)) : 0.f;
 		if (Glowing.Num() > 0) { BSMatchShapes::Resize(Glowing[0], FVector(FMath::Max(46.f * Beam, 0.1f), FMath::Max(46.f * Beam, 0.1f), 1400.f)); }
 		SetActorScale3D(FVector(FMath::Lerp(1.6f, 1.f, Fade), FMath::Lerp(1.6f, 1.f, Fade), 1.f));
 		SetActorRotation(FRotator(0.f, Age * 210.f, 0.f));

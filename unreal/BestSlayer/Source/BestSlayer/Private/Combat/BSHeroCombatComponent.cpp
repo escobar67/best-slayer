@@ -309,6 +309,7 @@ void UBSHeroCombatComponent::StepSimulation()
 		HandleCombatEvent(Event);
 		BroadcastCombatEvent(Event);
 	}
+	ReflectOrbs();
 	if (Pending.Swing.Count > 0)
 	{
 		Feedback(EBSHitSource::Swing, Pending.Swing.Count, Pending.Swing.bAnyCrit, Pending.Swing.Actors);
@@ -362,6 +363,7 @@ void UBSHeroCombatComponent::BroadcastCombatEvent(const FBSCombatEventData& Even
 		|| Event.Type == EBSCombatEvent::RisingSlash)
 	{
 		bSnapFacing = true; // le corps se tourne d'un coup vers le coup qui part
+		SnapDir = Combat.Facing();
 	}
 }
 
@@ -401,6 +403,7 @@ void UBSHeroCombatComponent::FlushKit()
 		if (Event.Type == EBSFantassinEvent::BladeThrow || Event.Type == EBSFantassinEvent::SpinThrow)
 		{
 			bSnapFacing = true;
+			SnapDir = Combat.Facing();
 		}
 		OnFantassinEvent.Broadcast(Event);
 	}
@@ -487,6 +490,33 @@ TArray<UBSHeroCombatComponent::FCandidate> UBSHeroCombatComponent::GatherCandida
 	return Out;
 }
 
+void UBSHeroCombatComponent::ReflectOrbs()
+{
+	FBSHeroCombat::FOrbSector Arc;
+	if (!Combat.OrbSector(Arc))
+	{
+		return;
+	}
+	const FBSHitSpec Spec = Combat.CurrentHit();
+	for (const FCandidate& C : GatherCandidates(TickFeet, Arc.Reach + BSHitGeometry::OrbExtraReach))
+	{
+		AActor* A = C.Actor.Get();
+		if (!A || !A->ActorHasTag(EnemyProjectileTag) || !BSHitGeometry::OrbWedgeHits(TickFeet, Arc.Dir, Arc.Reach, Arc.HalfAngleDeg,
+			FBSHeroCombat::SwingMinZ, FBSHeroCombat::SwingMaxZ, C.Feet, C.Radius, C.Height)
+			|| !Combat.RegisterTarget(static_cast<uint64>(A->GetUniqueID())))
+		{
+			continue;
+		}
+		ApplyMelee(C, Spec, TickFeet);
+		// L'orbe absorbe le coup (0 dégât) ; elle ne se laisse plus frapper une fois renvoyée
+		const IBSHittable* Orb = Cast<IBSHittable>(A);
+		if (Orb && !Orb->CanReceiveHeroHit())
+		{
+			++Pending.Swing.Reflected;
+		}
+	}
+}
+
 void UBSHeroCombatComponent::HandleCombatEvent(const FBSCombatEventData& Event)
 {
 	const FVector Feet = TickFeet;
@@ -531,6 +561,11 @@ void UBSHeroCombatComponent::HandleCombatEvent(const FBSCombatEventData& Event)
 		const FBSHitSpec Spec = Combat.CurrentHit();
 		for (const FCandidate& C : GatherCandidates(Feet, Event.Reach))
 		{
+			const AActor* Seen = C.Actor.Get();
+			if (Seen && Seen->ActorHasTag(EnemyProjectileTag))
+			{
+				continue; // orbes : ReflectOrbs, sur tout l'arc du coup
+			}
 			const bool bTouch = Event.bDisc
 				? BSHitGeometry::DiscHits(Feet, Event.Reach, FBSHeroCombat::DiscHeight, C.Feet, C.Radius, C.Height)
 				: BSHitGeometry::PitchedWedgeHits(Feet, Event.Dir, Event.Reach, Event.HalfAngleDeg,
@@ -922,7 +957,7 @@ void UBSHeroCombatComponent::UpdateFacing(float DeltaTime)
 	{
 		return;
 	}
-	const float TargetYaw = BSHitGeometry::YawFromDir(Combat.Facing());
+	const float TargetYaw = BSHitGeometry::YawFromDir(bSnapFacing ? SnapDir : Combat.Facing());
 	FRotator Rot = Owner->GetActorRotation();
 	if (bSnapFacing)
 	{

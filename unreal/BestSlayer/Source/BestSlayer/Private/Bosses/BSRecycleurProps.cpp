@@ -13,6 +13,7 @@
 #include "GameFramework/Pawn.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Vfx/BSAaaWorld.h"
 
 namespace
 {
@@ -158,6 +159,7 @@ void ABSRecycleurCube::Break(bool bShattered)
 	bBroken = true;
 	SetActorEnableCollision(false);
 	BP_OnBroken(bShattered);
+	ABSAaaWorld::ScrapBreak(this, Visual, 170.f);
 	// Le Blueprint joue les éclats ou l'enfoncement ; l'acteur disparaît ensuite (jamais de ferraille fantôme).
 	SetLifeSpan(2.f);
 }
@@ -218,5 +220,6 @@ void ABSRecycleurSaw::Retire()
 	}
 	bRetired = true;
 	BP_OnSawEnd();
+	ABSAaaWorld::ScrapBreak(this, Disc, 90.f);
 	SetLifeSpan(1.5f);
 }

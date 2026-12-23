@@ -67,12 +67,38 @@ namespace BSEnemyTestData
 		FBSEnemyData Data;
 		TArray<FString> Errors;
 		FBSGameDataLoader::ParseEnemy(FName(Type), *Fiche, Data, Errors);
+		FString Resist(Key);
+		if (Resist.RemoveFromStart(TEXT("resist.")))
+		{
+			return Data.GetResistance(FName(*Resist));
+		}
 		return Data.GetNumber(FName(Key), Default);
 	}
 	inline float Root(const TCHAR* Key, float Default)
 	{
 		double Value = 0.0;
-		return Raw().IsValid() && Raw()->TryGetNumberField(Key, Value) ? static_cast<float>(Value) : Default;
+		if (!Raw().IsValid())
+		{
+			return Default;
+		}
+		if (Raw()->TryGetNumberField(Key, Value))
+		{
+			return static_cast<float>(Value);
+		}
+		// Comme la fixture du cloud : réglages de « ai », puis ses groupes (« wall_slam.stun_s »)
+		const TSharedPtr<FJsonObject>* Ai = nullptr;
+		if (!Raw()->TryGetObjectField(TEXT("ai"), Ai) || !Ai)
+		{
+			return Default;
+		}
+		FString Group;
+		FString Leaf;
+		const TSharedPtr<FJsonObject>* Sub = nullptr;
+		if (FString(Key).Split(TEXT("."), &Group, &Leaf))
+		{
+			return (*Ai)->TryGetObjectField(Group, Sub) && Sub && (*Sub)->TryGetNumberField(Leaf, Value) ? static_cast<float>(Value) : Default;
+		}
+		return (*Ai)->TryGetNumberField(Key, Value) ? static_cast<float>(Value) : Default;
 	}
 }
 

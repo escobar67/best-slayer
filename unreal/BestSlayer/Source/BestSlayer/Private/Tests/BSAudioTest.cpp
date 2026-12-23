@@ -482,6 +482,9 @@ BS_TEST(FBSAudioBossAnimTest, "BestSlayer.Audio.Boss.SonsAnimationEtPresence")
 	BS_FALSE("Astrarique : ses propres sons", FBSAudioRules::BossAnimSoundHere(Cues, TEXT("astrarique"), TEXT("attack")));
 	BS_TRUE("Astrarique possède ses sons", FBSAudioRules::BossOwnsSounds(Cues, TEXT("astrarique")));
 	BS_TRUE("Astrarique : réaction au coup sonorisée ici", FBSAudioRules::BossAnimSoundHere(Cues, TEXT("astrarique"), TEXT("hit")));
+	// S02 : seules les ondes de Fonte font leur fracas au départ (les anneaux du Contremaître ont déjà sonné au choc)
+	BS_TRUE("ondes de Fonte", Cues.ShockwaveFeelsWithSound.Contains(TEXT("meltdown_wave")));
+	BS_FALSE("anneau du pilon muet", Cues.ShockwaveFeelsWithSound.Contains(TEXT("pilon_ring")));
 	BS_FALSE("intro jouée ailleurs", FBSAudioRules::BossAnimSoundHere(Cues, TEXT("mere_crachat"), TEXT("intro")));
 	// S03 : présence lue depuis audio.json > boss_soundscape
 	const FBSBossPresence* Rec = Cfg.FindPresence(TEXT("grand_recycleur"));

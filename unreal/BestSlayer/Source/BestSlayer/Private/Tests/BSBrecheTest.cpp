@@ -351,6 +351,7 @@ BS_TEST(FBSBrecheGuardTest, "BestSlayer.Breche.Guard.ParryStockAndThrow")
 	BS_TRUE("Riposte de faille (relance juste après le coup)", S.Last(EBSBrecheEvent::SkillThrow)->bFlag);
 	S.Run(30);
 	BS_EQ("Les deux remparts traversants touchent chacun", S.World.Get(Enemy).Damages.Num(), 2);
+	BS_TRUE("Étiquette lue par la jauge des boss", S.World.Get(Enemy).Tags[0] == FString(TEXT("remparts_charges")));
 	BS_NEAR("42 + stock (40), × skill_damage_mult", S.World.Get(Enemy).Damages[0], 82.0, 1e-3);
 	BS_NEAR("Riposte : étourdit", S.World.Get(Enemy).StunS, S.Config.RiposteStunS, 1e-5);
 	BS_PASS;
@@ -716,6 +717,86 @@ BS_TEST(FBSBrecheInterruptTest, "BestSlayer.Breche.Ultimate.GaugeGainsOnInterrup
 	BS_PASS;
 }
 
+BS_TEST(FBSBrecheLeapTest, "BestSlayer.Breche.Jump.LeapStartsAtTheFeet")
+{
+	FSim S;
+	S.In.Position = FVector(3, 2, 0);
+	S.Click();
+	S.Run(2);
+	const FVector Feet = S.In.Position;
+	S.In.bJumpPressed = true;
+	S.Step();
+	const FBSBrecheEventData* Leap = S.Last(EBSBrecheEvent::Leap);
+	BS_TRUE("Le saut coupe le coup : Bond du bélier", Leap != nullptr);
+	if (!Leap)
+	{
+		BS_PASS;
+	}
+	BS_EQ("Une seule onde", S.Count(EBSBrecheEvent::Leap), 1);
+	BS_NEAR("Part des pieds", (Leap->From - Feet).Size(), 0.0, 1e-3);
+	BS_NEAR("Vers le viseur sans direction tenue", Leap->Dir.X, 1.0, 1e-4);
+	// Comme `player.gd > _process_movement` : le tick du saut freine encore à l'accélération du sol
+	BS_NEAR("Élan du Bond", S.In.Velocity.X, S.Config.LeapSpeed - S.Config.Body.Acceleration / 60.f, 1e-3);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrechePulseTest, "BestSlayer.Breche.Charge.PulsesEveryTwelveTicks")
+{
+	FSim S;
+	S.In.bAttackHeld = true;
+	S.Click();
+	TArray<int32> At;
+	TArray<float> Ratios;
+	int32 Tick = 0;
+	int32 Full = 0;
+	for (int32 I = 0; I < 200 && Tick < 84; ++I)
+	{
+		const bool bWasCharging = S.Kit.IsCharging();
+		S.Step();
+		Tick += bWasCharging ? 1 : 0;
+		for (const FBSBrecheEventData& E : S.Kit.GetEvents())
+		{
+			if (E.Type == EBSBrecheEvent::ChargePulse) { At.Add(Tick); Ratios.Add(E.Ratio); }
+			if (E.Type == EBSBrecheEvent::ChargeFull) { Full = Tick; }
+		}
+	}
+	BS_EQ("12, 24, 36, 48, puis 72 et 84 : la pleine charge tient lieu de battement", At.Num(), 6);
+	if (At.Num() != 6)
+	{
+		BS_PASS;
+	}
+	BS_EQ("Premier battement au 12e tick", At[0], 12);
+	for (int32 I = 1; I < 4; ++I)
+	{
+		BS_EQ("Cadence régulière", At[I] - At[I - 1], 12);
+		BS_TRUE("La charge monte", Ratios[I] > Ratios[I - 1]);
+	}
+	BS_EQ("La pleine charge tombe en cadence", Full - At[3], 12);
+	BS_NEAR("Sous le minimum : ratio 0", Ratios[0], 0.0, 1e-6);
+	BS_NEAR("Tenue pleine : ratio 1", Ratios[5], 1.0, 1e-6);
+	S.In.bAttackHeld = false;
+	S.Run(30);
+	BS_EQ("Plus de battement une fois relâchée", S.Count(EBSBrecheEvent::ChargePulse), 6);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheAbandonTest, "BestSlayer.Breche.Charge.AbandonDropsItWithoutAPush")
+{
+	FSim S;
+	S.In.bAttackHeld = true;
+	S.Click();
+	S.Run(S.Config.ChargeHoldTicks + S.Config.ChargeFullTicks);
+	BS_TRUE("En charge", S.Kit.IsCharging());
+	S.Kit.AbandonCharge();
+	S.Run(30); // clic encore tenu : elle ne repart pas
+	S.In.bAttackHeld = false;
+	S.Run(30);
+	BS_FALSE("Charge perdue", S.Kit.IsCharging());
+	BS_EQ("Annulation annoncée", S.Count(EBSBrecheEvent::ChargeCancel), 1);
+	BS_EQ("Aucune poussée", S.Count(EBSBrecheEvent::Push), 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSBrecheFrontBlockTest, "BestSlayer.Breche.Charge.FrontBlockIsAnnounced")
 {
 	FSim S;
@@ -1070,6 +1151,67 @@ BS_TEST(FBSBrecheNestedDeathTest, "BestSlayer.Breche.Hurt.NestedLethalHitStopsTh
 	BS_NEAR("Aucun stock après la mort", S.Kit.StoredImpact(), 0.0, 1e-6);
 	S.Run(2);
 	BS_EQ("Garde refermée une fois", S.Count(EBSBrecheEvent::GuardClose), 1);
+	BS_PASS;
+}
+
+// --- Le jeu relâche le clic à la place du joueur : cartes, pause, fin de partie --------------------------------------
+
+BS_TEST(FBSBrecheAbandonRechargeTest, "BestSlayer.Breche.Charge.AbandonThenRecharge")
+{
+	for (const bool bStillHeld : {false, true})
+	{
+		FSim S;
+		S.World.Add(FVector(3.0, 0, 0), 5000.f);
+		S.In.bAttackHeld = true;
+		S.Click();
+		S.Run(S.Config.ChargeHoldTicks + S.Config.ChargeFullTicks + 20);
+		BS_TRUE("Charge pleine", S.Kit.IsCharging() && S.Count(EBSBrecheEvent::ChargeFull) == 1);
+		S.Kit.AbandonCharge();
+		S.In.bAttackHeld = bStillHeld; // clic lâché par le jeu, ou encore tenu au retour du menu
+		S.Run(90);
+		BS_FALSE("Charge perdue, et le clic tenu ne la relance pas", S.Kit.IsCharging());
+		BS_EQ("Annulation annoncée", S.Count(EBSBrecheEvent::ChargeCancel), 1);
+		S.In.bAttackHeld = false;
+		S.Run(30);
+		BS_EQ("Aucune Poussée", S.Count(EBSBrecheEvent::Push), 0);
+		S.In.bAttackHeld = true;
+		S.Click();
+		S.Run(S.Config.ChargeHoldTicks + S.Config.ChargeFullTicks + 20);
+		BS_TRUE("La charge suivante se remplit", S.Kit.IsCharging());
+		S.In.bAttackHeld = false;
+		S.Step();
+		BS_EQ("Et part", S.Count(EBSBrecheEvent::Push), 1);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheStandDownTest, "BestSlayer.Breche.MatchEnd.NothingFires")
+{
+	FSim S;
+	const uint64 Enemy = S.World.Add(FVector(5.0, 0, 0), 5000.f);
+	S.Kit.GetGauge().SetCharge(S.Kit.GetGauge().MaxCharge);
+	S.In.bUltimatePressed = true;
+	S.Run(5);
+	BS_TRUE("Ultime en préparation", S.Kit.IsCastingUltimate());
+	S.Kit.StandDown();
+	S.Run(180);
+	BS_EQ("La Citadelle ne part pas", S.Count(EBSBrecheEvent::UltRelease), 0);
+	BS_NEAR("Aucun dégât", S.World.Get(Enemy).Total(), 0.0, 1e-6);
+	S.Kit.GetGauge().SetCharge(S.Kit.GetGauge().MaxCharge);
+	S.In.bUltimatePressed = true;
+	S.Run(static_cast<int32>(S.Config.UltWindup * 60.f) + 2);
+	BS_EQ("Partie suivante : l'ultime marche", S.Count(EBSBrecheEvent::UltRelease), 1);
+	FSim L;
+	const uint64 Near = L.World.Add(FVector(3.0, 0, 0), 5000.f);
+	L.In.bAttackHeld = true;
+	L.Click();
+	L.Run(L.Config.ChargeHoldTicks + L.Config.ChargeFullTicks + 20);
+	const float Before = L.World.Get(Near).Total();
+	L.In.bAttackHeld = false;
+	L.Kit.StandDown();
+	L.Run(60);
+	BS_EQ("La Poussée ne part pas", L.Count(EBSBrecheEvent::Push), 0);
+	BS_NEAR("Aucun dégât de plus", L.World.Get(Near).Total(), Before, 1e-6);
 	BS_PASS;
 }
 

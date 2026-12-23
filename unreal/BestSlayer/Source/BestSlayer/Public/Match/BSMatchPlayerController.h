@@ -2,10 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "Hero/Control/BSHeroKeyWatch.h"
 #include "InputActionValue.h"
 #include "BSMatchPlayerController.generated.h"
 
 class ABSMatchDirector;
+class UBSInputBinder;
 class UBSMatchHeroRig;
 class UInputAction;
 class UInputMappingContext;
@@ -28,6 +30,8 @@ public:
 	virtual void PlayerTick(float DeltaTime) override;
 	/** Dernière entrée venue d'une manette : le HUD montre ses boutons. */
 	bool IsOnGamepad() const { return bGamepad; }
+	/** Touche du moment pour acheter l'article Index de l'étal. */
+	FString KeyOfBuy(int32 Index) const;
 	ABSMatchDirector* FindDirector() const;
 
 	/** Choix du héros et du boss affiché : au départ, en fin de partie, ou si la partie n'a pas pu démarrer. */
@@ -47,22 +51,30 @@ public:
 
 	/** Le pilote de contrôle tient le héros et la caméra : les commandes du joueur ne les touchent plus. */
 	void SetPiloted(bool bOn) { bPiloted = bOn; }
+	bool IsPiloted() const { return bPiloted; }
 
 	/** Relance la partie (console). */
 	UFUNCTION(Exec) void BSMatchRestart();
 
+	/** Relâche déplacement, visée et attaque tenus : à appeler quand les commandes sont coupées. */
+	void ReleaseHero();
+	/** Le jeu reprend après un menu : une touche restée enfoncée attend son vrai relâchement avant de valoir pour le héros. */
+	void ResumeKeys();
+
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupInputComponent() override;
 
 private:
 	void BuildInput();
 	void AddLook(float YawDeg, float PitchDeg);
+	bool AllowsKey(uint32 Button) const;
+	void AskSkip() const;
 	UBSMatchHeroRig* Rig() const;
 	void Buy(int32 Index);
 	void SetHalted(bool bOn);
 	void Launch();
-	void ReleaseHero();
 	/** Vrai au second appui ; le premier arme seulement. */
 	bool Confirm(EConfirm What);
 	void NewGameFromPause();
@@ -96,6 +108,7 @@ private:
 	void OnRestart(const FInputActionValue& Value);
 
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> Mapping;
+	UPROPERTY(Transient) TObjectPtr<UBSInputBinder> Binder;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> MoveAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LookMouseAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LookStickAction;
@@ -129,6 +142,7 @@ private:
 	FString ChosenBoss;
 	FString ChosenArena;
 	bool bPiloted = false;
+	TSharedPtr<FBSHeroKeyWatch> Keys;
 	FVector2D MoveValue = FVector2D::ZeroVector;
 	FVector2D StickLook = FVector2D::ZeroVector;
 	bool bGamepad = false;

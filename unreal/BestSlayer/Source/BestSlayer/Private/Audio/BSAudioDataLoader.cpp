@@ -437,6 +437,7 @@ bool FBSAudioDataLoader::ParseCues(const TSharedPtr<FJsonObject>& Json, FBSCueTa
 	Strings(Json->TryGetField(TEXT("boss_own_sounds")), Out.BossOwnSounds);
 	Strings(Json->TryGetField(TEXT("boss_clips_played_elsewhere")), Out.BossClipsElsewhere);
 	Strings(Json->TryGetField(TEXT("boss_clips_always_here")), Out.BossClipsAlwaysHere);
+	Strings(Json->TryGetField(TEXT("shockwave_feels_with_sound")), Out.ShockwaveFeelsWithSound);
 	Strings(Json->TryGetField(TEXT("presence_loops_played_elsewhere")), Out.PresenceLoopsElsewhere);
 	return bOk;
 }

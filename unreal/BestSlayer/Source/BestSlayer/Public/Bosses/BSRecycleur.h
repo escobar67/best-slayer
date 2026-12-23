@@ -56,6 +56,8 @@ public:
 	/** Broyeurs actifs (phase 2+), et bord intérieur du carré sûr (demi-côté, cm, autour de ArenaCenter). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") bool AreGrindersActive() const { return bGrinders; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetGrinderInnerEdgeCm() const;
+	/** Largeur des broyeurs, du carré sûr jusqu'au bord de l'arène (cm). */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetGrinderWidthCm() const { return EdgeMarginCm(); }
 	/** Griffe centrale : point visé (cm) et remplissage de son télégraphe (0..1). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") FVector GetFinalClawSpot() const { return CurrentAttack == FName(TEXT("claws")) && Spots.Num() > 2 ? Spots[2] : FeetLocation(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetFinalClawProgress() const { return Claw.FinalProgress(); }

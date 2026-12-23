@@ -62,6 +62,19 @@ struct BESTSLAYER_API FBSEnemySense
 	float MoveSpeed = 0.f;
 	/** Durée de récupération (s, enemies.json > recover). */
 	float Recover = 0.f;
+
+	// --- Types spéciaux (BSEnemySpecialBrains.h), en cm ; à zéro pour les autres ---
+	/** Pieds de l'ennemi et du héros visé, centre de l'arène. */
+	FVector Position = FVector::ZeroVector;
+	FVector HeroPos = FVector::ZeroVector;
+	FVector ArenaCenter = FVector::ZeroVector;
+	/** Soigneur : centre des alliés proches, puis des blessés qu'il peut soigner maintenant. */
+	bool bHasAllies = false;
+	FVector AlliesCenter = FVector::ZeroVector;
+	int32 NumPatients = 0;
+	FVector PatientsCenter = FVector::ZeroVector;
+	/** A touché le sol ou le décor depuis le pas précédent (piqué du Volant). */
+	bool bTouched = false;
 };
 
 /** Action ponctuelle à jouer par l'acteur ce pas. */
@@ -75,7 +88,13 @@ enum class EBSEnemyAction : uint8
 	/** Pétard : explosion de feu sur tous (héros et ennemis). */
 	Explode,
 	/** Tireur : orbe tiré dans ActionDir. */
-	Fire
+	Fire,
+	/** Fissureur : une fissure s'annonce dans l'axe ActionDir. */
+	OpenFissure,
+	/** Soigneur : les soins partent. */
+	Heal,
+	/** Volant : balayage du piqué sur le pas écoulé. */
+	DiveSweep
 };
 
 /** Réponse du cerveau pour un pas. */

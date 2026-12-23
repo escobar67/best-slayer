@@ -83,6 +83,8 @@ public:
 	bool OpenNext();
 	/** Cartes reçues pour l'offre ouverte (la sélection reste dans les bornes). */
 	void SetCards(const TArray<FBSOfferCard>& InCards);
+	/** Abandonne l'offre ouverte ; les suivantes restent dans la file. */
+	void Skip();
 	bool HasCards() const { return bOpen && Cards.Num() > 0; }
 	const TArray<FBSOfferCard>& GetCards() const { return Cards; }
 	EBSOfferKind CurrentKind() const { return Current.Kind; }

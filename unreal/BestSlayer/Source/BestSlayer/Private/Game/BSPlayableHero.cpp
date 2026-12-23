@@ -1,5 +1,6 @@
 #include "Game/BSPlayableHero.h"
 
+#include "Core/BSSettingsSubsystem.h"
 #include "Camera/CameraComponent.h"
 #include "Combat/BSHeroCombatComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -85,7 +86,11 @@ void ABSPlayableHero::Tick(float DeltaSeconds)
 		return;
 	}
 	const FBSPresentationData& P = FBSPresentationData::Get();
-	const float VerticalDeg = P.VerticalFovDeg + Combat->GetDashFovKick() + CameraData.BossFightFovAddDeg * BossCamera.GetFightShare();
+	// Mêmes réglages que dans la partie complète (UBSMatchHeroRig::SetReduceMotion)
+	const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
+	Combat->ScreenShakeSetting = static_cast<float>(Mine.ScreenShake) * (Mine.bReduceMotion ? 0.2f : 1.f);
+	Combat->bMeleeAimAssist = Mine.bAimAssist;
+	const float VerticalDeg = static_cast<float>(Mine.Fov) + Combat->GetDashFovKick() + CameraData.BossFightFovAddDeg * BossCamera.GetFightShare();
 	if (CameraArm)
 	{
 		const float FeetZ = static_cast<float>(GetActorLocation().Z) - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();

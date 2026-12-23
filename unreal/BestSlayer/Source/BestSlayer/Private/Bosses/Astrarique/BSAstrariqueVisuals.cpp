@@ -12,6 +12,8 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
+#include "Vfx/BSVfxRecipes.h"
+#include "Vfx/BSVfxWorld.h"
 
 #include <initializer_list>
 
@@ -81,12 +83,9 @@ namespace
 	constexpr float AstraDialBlastS = 0.4f;
 	constexpr float AstraDialBlastRise = 4.f;
 
-	/** Débris : places (pierres, braises) ; fissures : largeur (cm), durée (s), nombre. */
+	/** Débris : places (pierres, braises). */
 	constexpr int32 AstraRubblePlaces = 150;
 	constexpr int32 AstraEmberPlaces = 90;
-	constexpr float AstraScarCm = 34.f;
-	constexpr float AstraScarS = 0.9f;
-	constexpr int32 AstraScarPlaces = 4;
 
 	/** Lumière des chocs : intensité (candelas), portée (cm), durée (s). */
 	constexpr float AstraStrobeCd = 90.f;
@@ -351,18 +350,12 @@ void UBSAstrariqueVisuals::Begin(ABSAstrarique& InBoss)
 		DialFronts.Add(MakeSculpt());
 	}
 
-	// Débris et fissures
+	// Débris
 	Rubble.Reserve(AstraRubblePlaces);
 	Embers.Reserve(AstraEmberPlaces);
 	EmberMaterial = MakeGlow(GlowParent, Pale);
 	AstraLit(EmberMaterial, 14.f);
 	DebrisSculpt = MakeSculpt();
-	for (int32 i = 0; i < AstraScarPlaces; ++i)
-	{
-		Scars.Add(MakeSculpt());
-		ScarMaterials.Add(MakeGlow(GlowParent, Violet));
-		ScarLeft.Add(0.f);
-	}
 
 	StrikeLight = NewObject<UPointLightComponent>(GetOwner());
 	StrikeLight->SetupAttachment(this);
@@ -931,30 +924,11 @@ void UBSAstrariqueVisuals::LineBlast(const FVector& From, const FVector& Dir, fl
 		Strobe(From + Dir * (LengthCm * 0.5f) + FVector(0.f, 0.f, 150.f), AstraStrobeCd);
 	}
 
-	// Fissure en zigzag, plus large au milieu.
-	const int32 Slot = NextScar;
-	NextScar = (NextScar + 1) % AstraScarPlaces;
-	if (!ScarMaterials[Slot])
+	if (ABSVfxWorld* Fx = ABSVfxWorld::Find(this))
 	{
-		return;
+		const FVector Ground(From.X, From.Y, Boss->GetAttackCenter().Z);
+		Fx->Play(Ground, 1.6f, [&Ground, &Dir, LengthCm, Power](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSVfxRecipes::AstralLine(Sim, Cfg, Ground, Dir, LengthCm, Power); });
 	}
-	FAstraMesh Scar;
-	const int32 Steps = FMath::Max(FMath::CeilToInt(LengthCm / 70.f), 4);
-	FVector Before = FVector::ZeroVector;
-	float WidthBefore = 0.f;
-	for (int32 i = 1; i <= Steps; ++i)
-	{
-		const float K = static_cast<float>(i) / static_cast<float>(Steps);
-		const int32 Seed = DebrisSeed * 57 + i;
-		const FVector Here = Dir * (LengthCm * K) + Side * (70.f * (BSAstrariqueMath::VisualHash(Seed) - 0.5f));
-		const float WidthHere = i == Steps ? 0.f : AstraScarCm * Power * (0.35f + BSAstrariqueMath::VisualHash(Seed + 5)) * (1.f - FMath::Square(K * 2.f - 1.f) * 0.7f);
-		Scar.Quad(Before - Side * (WidthBefore * 0.5f), Before + Side * (WidthBefore * 0.5f), Here + Side * (WidthHere * 0.5f), Here - Side * (WidthHere * 0.5f));
-		Before = Here;
-		WidthBefore = WidthHere;
-	}
-	Scar.Send(Scars[Slot], 0, ScarMaterials[Slot]);
-	Scars[Slot]->SetWorldLocation(FVector(From.X, From.Y, Boss->GetAttackCenter().Z + AstraDialLiftCm));
-	ScarLeft[Slot] = 1.f;
 }
 
 void UBSAstrariqueVisuals::PhasePulse()
@@ -1036,11 +1010,5 @@ void UBSAstrariqueVisuals::TickDebris(float Dt)
 	else if (DebrisSculpt->IsVisible())
 	{
 		DebrisSculpt->SetVisibility(false);
-	}
-	for (int32 i = 0; i < Scars.Num(); ++i)
-	{
-		ScarLeft[i] = FMath::Max(ScarLeft[i] - Dt / AstraScarS, 0.f);
-		AstraLit(ScarMaterials[i], 9.f * ScarLeft[i] * ScarLeft[i]);
-		Scars[i]->SetVisibility(ScarLeft[i] > 0.f && ScarMaterials[i] != nullptr);
 	}
 }

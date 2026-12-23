@@ -63,6 +63,12 @@ namespace BSHitGeometry
 		return Angle <= FMath::Min(HalfAngleDeg, 89.f) + Widen;
 	}
 
+	bool OrbWedgeHits(const FVector& OriginFeet, const FVector& Dir, float Reach, float HalfAngleDeg, float MinZ, float MaxZ,
+		const FVector& TargetFeet, float TargetRadius, float TargetHeight)
+	{
+		return WedgeHits(OriginFeet, Dir, Reach + OrbExtraReach, FMath::Min(HalfAngleDeg + 15.f, 89.f), MinZ, MaxZ, TargetFeet, TargetRadius, TargetHeight);
+	}
+
 	bool PitchedWedgeHits(const FVector& OriginFeet, const FVector& Dir, float Reach, float HalfAngleDeg, float MinZ, float MaxZ,
 		float PitchDeg, float PivotHeight, const FVector& TargetFeet, float TargetRadius, float TargetHeight)
 	{

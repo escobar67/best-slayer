@@ -174,6 +174,10 @@ public:
 	void OnChargeRelease(float WindupS, float TotalS);
 	void OnRising(float WindupS, float TotalS);
 	void OnSkill();
+	/** Rappel de la lame : le lancer joué à l'envers, le bras tire vers lui. Jamais par-dessus un geste tenu. */
+	void OnRecall();
+	/** Lame rattrapée : le buste encaisse son poids. */
+	void OnCatch(const FVector& PushWorld);
 	void OnUltimate();
 	/** Coup ou percée coupé avant sa fin : le geste ne tient plus. */
 	void OnAttackCancelled();

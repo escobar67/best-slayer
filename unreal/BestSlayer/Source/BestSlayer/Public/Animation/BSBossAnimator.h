@@ -76,6 +76,8 @@ public:
 	/** Apparition : idle. */
 	void OnSpawn();
 	void OnDeath();
+	/** Fin d'une mise en scène qui jouait ses propres clips : la garde repart, le boss ne reste pas sur sa dernière pose. */
+	void OnStagingEnded();
 
 	bool Tick(const FBSBossAnimInput& In, FBSClipCommand& Out);
 	TArray<FBSClipCommand> ConsumeCommands();

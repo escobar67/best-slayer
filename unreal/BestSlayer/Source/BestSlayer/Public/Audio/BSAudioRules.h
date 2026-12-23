@@ -60,6 +60,8 @@ struct BESTSLAYER_API FBSCueTable
 	TArray<FString> BossClipsElsewhere;
 	/** Clips sonorisés ici même pour un boss de `BossOwnSounds` (son code ne les joue pas) : `boss_clips_always_here`. */
 	TArray<FString> BossClipsAlwaysHere;
+	/** Ressentis d'onde de choc qui font leur fracas au départ de l'onde (`shockwave_feels_with_sound`). */
+	TArray<FString> ShockwaveFeelsWithSound;
 	/** Boucles de présence déjà jouées par une mise en scène (scies du Recycleur) : `presence_loops_played_elsewhere`. */
 	TArray<FString> PresenceLoopsElsewhere;
 

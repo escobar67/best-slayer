@@ -3,8 +3,12 @@
 
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "TimerManager.h"
+#include "Enemies/BSEnemyCues.h"
+#include "Enemies/BSEnemyFx.h"
 #include "Enemies/BSEnemyProjectile.h"
+#include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSVfxWorld.h"
 
 // Valeurs : enemies.json > types > <id>, lues par les FromData des cerveaux (BSEnemyBrains.h) ; les valeurs par défaut
@@ -70,6 +74,76 @@ void ABSTank::PerformAction(const FBSEnemyIntent& Intent)
 	UBSAudioSubsystem::Cue(this, TEXT("tank.slam"), GetActorLocation(), EnemyId.ToString());
 }
 
+float ABSTank::GetSlamProgress() const
+{
+	return Phase == EBSEnemyPhase::Active ? 1.f
+		: Phase == EBSEnemyPhase::Windup && WindupDuration > 0.f ? FMath::Clamp(PhaseTime / WindupDuration, 0.f, 1.f) : 0.f;
+}
+
+void ABSTank::OnIntent(const FBSEnemyIntent& Intent)
+{
+	if (!Intent.Enters(EBSEnemyPhase::Windup) || IsDead())
+	{
+		return;
+	}
+	bConeShown = true;
+	ConeFloor.Close();
+	ShowOmen(); // le cône naît avec la préparation (tank.gd > _show_mark) et tourne avec lui
+	FBSEnemyCue Cue;
+	Cue.Kind = EBSEnemyCue::SlamConeOpen;
+	Cue.At = GetFeet();
+	Cue.Dir = Forward();
+	Cue.LengthCm = SlamReachCm();
+	Cue.HalfAngleDeg = GetSlamHalfAngleDeg();
+	Cue.Seconds = WindupDuration;
+	SendCue(Cue);
+}
+
+void ABSTank::OnPhaseEntered(EBSEnemyPhase NewPhase)
+{
+	Super::OnPhaseEntered(NewPhase);
+	if (bConeShown && NewPhase != EBSEnemyPhase::Windup && NewPhase != EBSEnemyPhase::Active)
+	{
+		bConeShown = false;
+		HideOmen();
+		FBSEnemyCue Cue;
+		Cue.Kind = EBSEnemyCue::SlamConeClose;
+		Cue.At = GetFeet();
+		SendCue(Cue);
+	}
+}
+
+void ABSTank::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
+{
+	// Le coup part du centre du corps, comme WedgeHeroes : mêmes pieds, même axe, même portée, même angle
+	const FVector Feet = GetFeet();
+	if (!ConeFloor.IsAround(Feet))
+	{
+		ConeFloor.Open(Feet, SlamReachCm(), FloorProbe());
+	}
+	// Plusieurs Tanks à la fois : le prochain coup se détache, les voiles ne s'additionnent pas
+	TArray<BSEnemyFx::FConeOmen> Cones;
+	auto Announce = [&Cones](const ABSTank& Tank)
+	{
+		BSEnemyFx::FConeOmen Cone;
+		Cone.Feet = Tank.GetFeet();
+		Cone.Fwd = Tank.Forward();
+		Cone.ReachCm = Tank.SlamReachCm();
+		Cone.LeftS = Tank.WindupDuration * (1.f - Tank.GetSlamProgress());
+		Cones.Add(Cone);
+	};
+	Announce(*this);
+	for (TActorIterator<ABSTank> It(GetWorld()); It; ++It)
+	{
+		if (*It != this && It->bConeShown)
+		{
+			Announce(**It);
+		}
+	}
+	BSEnemyFx::SlamCone(Glow, ConeFloor, Feet, Forward(), SlamReachCm(), GetSlamHalfAngleDeg(), GetSlamProgress(), AIClock(), TelegraphColor, EnergyRef,
+		BSEnemyFx::ShareCones(Cones, 0));
+}
+
 float ABSTank::IncomingMultiplier(const FVector& From, bool bArea) const
 {
 	const float Mult = BSEnemyRules::ShieldMultiplier(Forward(), From - GetActorLocation(), bArea, IsShieldLowered(),
@@ -77,6 +151,7 @@ float ABSTank::IncomingMultiplier(const FVector& From, bool bArea) const
 	if (Mult < 1.f)
 	{
 		BP_OnShieldBlock(From);
+		ABSAaaWorld::ShieldBlock(this, From);
 		UBSAudioSubsystem::Cue(this, TEXT("tank.shield_block"), GetActorLocation(), EnemyId.ToString());
 	}
 	return Mult;

@@ -210,6 +210,8 @@ public:
 	virtual float RandomUnit() override { return KitStream.FRand(); }
 
 protected:
+	/** Oublie les appuis qui attendent le prochain tick. */
+	void DropPresses() { bPendingAttack = bPendingDash = bPendingJump = bPendingSkill = bPendingUltimate = false; }
 	/** Entrées communes d'un tick, en mètres. */
 	struct FTickInput
 	{

@@ -6,6 +6,7 @@ Portée de `src/vfx/` et de `src/core/feedback/`. Rien ici ne change le jeu.
 |---|---|
 | `BSVfxSim` | Simulation sans moteur : particules, flammes, lames, ondes, zones, traînes, lumières |
 | `BSVfxRecipes` | Une fonction par effet (boss, ennemis, orbe, zones, quatre héros) |
+| `BSDemainFx` | Effets tenus de Demain-9 : traîne du dash, lance qui suit la ruée, charge, temps de l'ancre |
 | `BSVfxConfig` | Réglages lus dans `assets/data` et `unreal/BestSlayer/Data/vfx.json` |
 | `BSVfxFeedback` | Budget de lisibilité, limite de flashs, vibrations de manette |
 | `BSVfxWorld` | `ABSVfxWorld`, le seul fichier moteur : affiche la simulation et s'abonne au héros et aux orbes |
@@ -41,6 +42,21 @@ Zones des Élites : rien à poser, l'acteur s'abonne seul à `ABSEliteZone::OnAn
 Options : `ABSVfxWorld::SetPhotosensitive(this, bOn)` quand le réglage change et au début de la partie
 (aucun menu Unreal ne l'enregistre encore : le mode reste éteint d'ici là). `FBSVfxHaptics` (vibrations) n'est encore
 branché nulle part : il attend l'entrée manette du joueur.
+
+## Couche AAA (`BSAaa*`)
+
+`ABSAaaWorld` se crée avec la partie et s'abonne aux événements existants ; un appel par temps fort, jamais une seconde boucle.
+
+| Fichier | Rôle |
+|---|---|
+| `BSAaaWorld*.cpp` | Acteur : héros et arrivées, coups et morts (`Hits`), boss (`Boss`) |
+| `BSAaaZone.*`, `BSAaaZoneDecal.*` | Zones de danger : limite exacte, battement, consumation |
+| `BSAaaFlip.*`, `BSAaaAir.*` | Planches animées ; déformation de l'air et coup de lentille |
+| `BSAaaLaser.*`, `BSAaaExtra.*` | Laser et bile ; recettes (matières, crochet, cœur ouvert, choc au mur) |
+| `BSAaaHero*.cpp`, `BSAaaHit.*` | Silhouette, contour, auras ; flash et écrasement des corps |
+
+Réglages : `Data/vfx_aaa.json` (`flip.effects` ajoute ou remplace un effet de `feedback.json`). Matériaux : `tools/setup_aaa_materials.py`.
+Images hors moteur : `bash unreal/tools/aaa-preview/preview.sh <dossier> [filtre]`.
 
 ## À ne pas doubler
 

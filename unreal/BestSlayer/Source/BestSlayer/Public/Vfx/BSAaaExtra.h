@@ -1,0 +1,75 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Vfx/BSAaaFlip.h"
+#include "Vfx/BSVfxConfig.h"
+
+/**
+ * Recettes des effets restants, sans moteur : Mère-Crachat, chaîne du Contremaître, choc contre le décor, ennemi sonné,
+ * objets. Mêmes règles que BSVfxRecipes : ce qui frappe est montré à sa taille exacte, aucun anneau au sol.
+ */
+namespace BSAaaRecipes
+{
+	/** Dégradé d'acide tiré de la couleur du boss. */
+	BESTSLAYER_API FBSVfxRamp AcidRamp(const FBSVfxConfig& Cfg);
+
+	// --- Mère-Crachat ---
+	/** Crachat en vol : goutte lourde, traîne courte et chapelet de gouttes qui décroche. */
+	BESTSLAYER_API void AcidFlight(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At, bool bDrip = true);
+	/** Impact d'un crachat : couronne de liquide jusqu'au bord exact, lambeaux qui retombent, gouttes et vapeur. bFirst : le premier de la salve éclaire. */
+	BESTSLAYER_API void AcidSplash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, bool bFirst);
+	/** Flaque : bulles et vapeur ; Age01 → 1, elle sèche. À appeler à chaque image. */
+	BESTSLAYER_API void AcidPuddle(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, float Age01, float Dt, float& Debt, int32& Serial);
+	/** Gorgée : filets d'air et de bile aspirés vers la gueule, et bord cassé à RadiusCm, la portée exacte (couche Glow). K : force 0 à 1. */
+	BESTSLAYER_API void GulpFlow(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBSAaaView& View, const FVector& Mouth, const FVector& Feet, float RadiusCm, float TimeS, float K);
+	/** Point faible : cœur de la gueule ouverte (couche Glow). */
+	BESTSLAYER_API void GulpMaw(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBSAaaView& View, const FVector& Mouth, float TimeS, float K, bool bCalm = false);
+	BESTSLAYER_API void GulpSpit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Mouth, const FVector& Dir);
+	/** Retombée du bond : terre, poussière humide et bile ; ne blesse pas, donc pas de couleur de danger au bord. */
+	BESTSLAYER_API void HopLand(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float BodyCm);
+	BESTSLAYER_API void EggBreak(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet);
+
+	// --- Contremaître ---
+	/** Chaîne de From à To (couche Solid) : maillons alternés, ventre SagCm au milieu. */
+	BESTSLAYER_API void Chain(FBSVfxMesh& Solid, const FVector& From, const FVector& To, float SagCm, float LinkCm);
+	/** Crochet à trois dents au bout de la chaîne, tourné vers Dir. */
+	BESTSLAYER_API void Hook(FBSVfxMesh& Solid, const FVector& At, const FVector& Dir, float SizeCm);
+	/** Masse du moulinet au bout de la chaîne. */
+	BESTSLAYER_API void Weight(FBSVfxMesh& Solid, const FVector& At, float SizeCm, float SpinDeg);
+
+	// --- Grand Recycleur ---
+	/** Ferraille détruite : tôles, boulons, étincelles et poussière à la place du modèle, qui disparaît au même instant. */
+	BESTSLAYER_API void ScrapBreak(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float SizeCm);
+	/** Aimant : lignes de force courbes, de chaque cube vers le noyau (couche Glow). */
+	BESTSLAYER_API void MagnetLines(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& Core, const FVector& Cube, float TimeS, float EnergyRef);
+	/** Fonte : le noyau crache des braises et de la fumée. À appeler toutes les EveryS. */
+	BESTSLAYER_API void MeltHeat(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Core, const FVector& Facing, float BodyCm);
+	/** Évacuation après la Fonte : jets de vapeur sur les côtés, braises au cœur ouvert (fenêtre de punition). */
+	BESTSLAYER_API void VentSteam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Core, const FVector& Facing, float BodyCm);
+	/** Cœur à nu : lueur qui bat, dressée face à la caméra (couche Glow). K : force 0 à 1. */
+	BESTSLAYER_API void OpenCore(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBSAaaView& View, const FVector& Core, float ClockS, float K, bool bCalm = false);
+
+	// --- Lame du héros ---
+	/** Coup d'épée : lame de lumière à tête nette et queue déchirée, au rayon exact qui touche. Side +1 / -1 : sens du coup ; Weight : ampleur (largeur et durée). */
+	BESTSLAYER_API void SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, const FLinearColor& Color, float Weight = 1.f);
+
+	// --- Ennemis ---
+	/** Ce dont un corps est fait : sa réponse au coup change de forme, pas seulement de couleur. */
+	enum class EMatter : uint8 { Flesh, Metal, Stone };
+	/** Poids du coup : longueur de l'entaille, quantité de matière. */
+	enum class EWeight : uint8 { Light, Heavy, Crit, Finisher };
+	/** Coup porté : entaille à la taille du coup, puis gerbe de limaille (métal), giclée sombre (chair) ou blocs et poussière (pierre). */
+	BESTSLAYER_API void Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, EWeight Weight, const FVector& At, const FVector& Along, const FLinearColor& Color, int32 Serial);
+	/** Mort : le corps se défait selon sa matière, son énergie remonte. SizeM : hauteur du corps. */
+	BESTSLAYER_API void Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, const FVector& At, float SizeM, const FLinearColor& Color, int32 Serial);
+	/** Choc d'un ennemi projeté contre le décor (feedback.json > wall_slam). Normal sort du mur ; SpeedMS = vitesse du recul. */
+	BESTSLAYER_API void WallSlam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Slam, const FVector& Point, const FVector& Normal, float FloorZ, float SpeedMS);
+	/** Étoiles d'un ennemi sonné, en couronne penchée au-dessus de lui (couche Glow). */
+	BESTSLAYER_API void StunStars(FBSVfxMesh& Glow, const FBSVfxSheet& Slam, const FBSAaaView& View, const FVector& Above, float TimeS, float EnergyRef, float Energy);
+	/** Coup paré par le bouclier du Tank : étincelles franches et éclat froid, sans la gerbe d'un coup qui porte. */
+	BESTSLAYER_API void ShieldBlock(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& ToHero);
+
+	// --- Objets ---
+	/** Objet ramassé : colonne à la couleur de la rareté, braises et lumière (loot_items.json > pickup_fx). */
+	BESTSLAYER_API void ItemPickup(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color, float PillarM, float Seconds, int32 Embers, float LightEnergy, float LightRangeCm, float WidthCm);
+}

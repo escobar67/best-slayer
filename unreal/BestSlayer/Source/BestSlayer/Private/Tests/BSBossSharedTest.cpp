@@ -8,6 +8,7 @@
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
 #include "BSBossTestData.h"
+#include "Bosses/BSBossHitTag.h"
 #include "Bosses/BSBossLogic.h"
 #include "Combat/BSHeroCombat.h"
 
@@ -227,6 +228,76 @@ BS_TEST(FBSStaggerBladeUltTest, "BestSlayer.Bosses.Stagger.TagBladeUlt")
 	BS_TRUE("Étiquette Godot", Tag == FName(TEXT("blade_ult")));
 	BS_NEAR("Gain de face", S.GainFor(Tag, false), Common.Stagger.FindRef(TEXT("gain_blade")), 1e-6);
 	BS_NEAR("Gain dans le dos", S.GainFor(Tag, true), Common.Stagger.FindRef(TEXT("gain_blade_back")), 1e-6);
+	BS_PASS;
+}
+
+// Coups des trois autres héros : le paquet porte Tag = Combo et l'étiquette Godot dans TagName. Le gain vient de
+// bosses.json > stagger > tag_gains ; avec l'énumération seule, il retombait au gain normal.
+
+BS_TEST(FBSStaggerBrecheTest, "BestSlayer.Bosses.Stagger.HeroBreche")
+{
+	const FBSBossCommonData Common = BSBossTestData::Common();
+	const FBSBossStagger S(Common, 1, 0.f);
+	for (const TCHAR* Tag : {TEXT("remparts"), TEXT("remparts_charges")})
+	{
+		const float* Gain = Common.StaggerTagGains.Find(FName(Tag));
+		BS_TRUE("Gain présent dans bosses.json", Gain != nullptr);
+		BS_NEAR("Gain des remparts", S.GainFor(BSBossHitTag::Of(FName(Tag), EBSHitTag::Combo), false), *Gain, 1e-6);
+		BS_TRUE("Plus qu'un coup normal", *Gain > Common.Stagger.FindRef(TEXT("gain_normal")));
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSStaggerSevereTest, "BestSlayer.Bosses.Stagger.HeroSevere")
+{
+	const FBSBossCommonData Common = BSBossTestData::Common();
+	const FBSBossStagger S(Common, 1, 0.f);
+	for (const TCHAR* Tag : {TEXT("braise"), TEXT("detonation_braise")})
+	{
+		const float* Gain = Common.StaggerTagGains.Find(FName(Tag));
+		BS_TRUE("Gain présent dans bosses.json", Gain != nullptr);
+		BS_NEAR("Gain du sceau", S.GainFor(BSBossHitTag::Of(FName(Tag), EBSHitTag::Combo), false), *Gain, 1e-6);
+		BS_TRUE("Plus qu'un coup normal", *Gain > Common.Stagger.FindRef(TEXT("gain_normal")));
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSStaggerDemain9Test, "BestSlayer.Bosses.Stagger.HeroDemain9")
+{
+	const FBSBossCommonData Common = BSBossTestData::Common();
+	const FBSBossStagger S(Common, 1, 0.f);
+	for (const TCHAR* Tag : {TEXT("aller"), TEXT("retour"), TEXT("retour_marque")})
+	{
+		const float* Gain = Common.StaggerTagGains.Find(FName(Tag));
+		BS_TRUE("Gain présent dans bosses.json", Gain != nullptr);
+		BS_NEAR("Gain de l'aller-retour", S.GainFor(BSBossHitTag::Of(FName(Tag), EBSHitTag::Combo), false), *Gain, 1e-6);
+		BS_TRUE("Plus qu'un coup normal", *Gain > Common.Stagger.FindRef(TEXT("gain_normal")));
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSStaggerFantassinUnchangedTest, "BestSlayer.Bosses.Stagger.HeroFantassinUnchanged")
+{
+	// Gains du Fantassin avant la priorité à l'étiquette du paquet, coup par coup : finisher, lames, le reste normal.
+	const FBSBossCommonData Common = BSBossTestData::Common();
+	const FBSBossStagger S(Common, 1, 0.f);
+	const float Normal = Common.Stagger.FindRef(TEXT("gain_normal"));
+	for (uint8 I = 0; I <= static_cast<uint8>(EBSHitTag::RustBurst); ++I)
+	{
+		const EBSHitTag Kind = static_cast<EBSHitTag>(I);
+		const bool bBlade = Kind == EBSHitTag::Blade || Kind == EBSHitTag::BladeUlt;
+		const float Front = Kind == EBSHitTag::Finisher ? Common.Stagger.FindRef(TEXT("gain_finisher"))
+			: bBlade ? Common.Stagger.FindRef(TEXT("gain_blade")) : Normal;
+		const float Back = bBlade ? Common.Stagger.FindRef(TEXT("gain_blade_back")) : Front;
+		const FName Named = BSBossHitTag::Of(FName(BSHeroTags::Name(Kind)), Kind); // paquet du composant
+		const FName Bare = BSBossHitTag::Of(FName(), Kind);                        // paquet sans étiquette
+		BS_NEAR("De face", S.GainFor(Named, false), Front, 1e-6);
+		BS_NEAR("Dans le dos", S.GainFor(Named, true), Back, 1e-6);
+		BS_NEAR("Sans étiquette : pareil", S.GainFor(Bare, false), Front, 1e-6);
+	}
+	// Orbe renvoyé (BSEnemyProjectile) : l'étiquette passe devant la nature du coup
+	BS_NEAR("Orbe renvoyé", S.GainFor(BSBossHitTag::Of(FName(TEXT("reflect")), EBSHitTag::Combo), false),
+		Common.Stagger.FindRef(TEXT("gain_reflect")), 1e-6);
 	BS_PASS;
 }
 

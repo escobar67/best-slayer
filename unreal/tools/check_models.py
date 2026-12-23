@@ -110,10 +110,12 @@ def glb_mesh_nodes(path):
 
 # Repères avant / arrière (os du squelette) : (arrière, avant). L'avant doit être en +Z glTF.
 # Humanoïdes : orteil devant la cheville ; Mère-Crachat, Tireur : pattes avant ; corps sans jambes utiles : Grand
-# Recycleur (aimant devant le buste), Astrarique (lune avant / lune arrière), Tank (pagne devant le torse). Le Pétard,
+# Recycleur (aimant devant le buste), Astrarique (lune avant / lune arrière), Tank (pagne devant le torse), Soigneur (pans de robe), Volant et Fissureur
+# (tête devant la queue). Le Pétard,
 # rond et symétrique, n'a pas de repère.
 FORWARD_MARKS = [(r"leftfoot$", r"lefttoe(base|_end)?$"), (r"^foot_b_l$", r"^foot_f_l$"), (r"^leg_bl$", r"^leg_fl$"),
-                 (r"^chest$", r"^magnet$"), (r"^moon_b$", r"^moon_f$"), (r"^torso$", r"^rag$")]
+                 (r"^chest$", r"^magnet$"), (r"^moon_b$", r"^moon_f$"), (r"^torso$", r"^rag$"),
+                 (r"^robe_back$", r"^robe_front$"), (r"^tail(_1)?$", r"^head$")]
 
 
 def _node_matrix(node):
@@ -205,6 +207,27 @@ def check_glb(mid, model, glb, errors):
                 mid, forward[1], forward[2], forward[0]))
 
 
+def check_pieces(mid, model, models, errors):
+    """Pièces d'un boss qui se brise : découpées comme prepare-models.ps1, elles doivent tomber dans les boîtes de
+    depouilles.json, que le jeu fait rouler (glb_shatter_pieces.py et glb_piece_boxes.py suivent la même règle)."""
+    import glb_shatter_pieces
+    boss = model["shatter_of"]
+    pieces = load(os.path.join(DATA, "bosses.json"))[boss]["model"]["shatter"]["pieces"]
+    if model["parts"] != pieces or model["path"] != "bosses/bos_{}_pieces".format(boss):
+        errors.append("{} : parts ou path ne suivent plus bosses.json > {} (BSBossRemains cherche bos_<boss>_pieces)".format(mid, boss))
+        return
+    glb, _ = glb_shatter_pieces.pieces_glb(os.path.join(REPO, "assets", "models", models[boss]["path"] + ".glb"), pieces)
+    boxes = load(os.path.join(TOOLS, "..", "BestSlayer", "Data", "depouilles.json"))[boss]
+    for node in glb.gltf["nodes"]:
+        bounds = glb.gltf["accessors"][glb.gltf["meshes"][node["mesh"]]["primitives"][0]["attributes"]["POSITION"]]
+        box = boxes[node["name"]]
+        for axis, source in enumerate((0, 2, 1)):  # Unreal x, y, z = glTF x, z, y
+            middle = (bounds["min"][source] + bounds["max"][source]) * 50.0
+            if abs(middle - (box["center"][axis] - box["joint"][axis])) > 8.0:
+                errors.append("{} : {} hors de sa boîte de depouilles.json (relancer glb_piece_boxes.py)".format(mid, node["name"]))
+                break
+
+
 def main():
     errors = []
     models = {m["id"]: m for m in load(os.path.join(TOOLS, "models.json"))["models"]}
@@ -277,6 +300,9 @@ def main():
     godot = find_godot()
     exported = tempfile.mkdtemp(prefix="bs-check-models-") if godot else None
     for mid, model in models.items():
+        if model.get("shatter_of"):
+            check_pieces(mid, model, models, errors)
+            continue
         if model.get("source") == "godot_export":
             if not os.path.exists(res_path(model["godot_scene"])):
                 errors.append("{} : scène {} introuvable".format(mid, model["godot_scene"]))

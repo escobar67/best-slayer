@@ -222,6 +222,15 @@ public:
 	/** Clic gardé enfoncé : Estoc chargé. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
 	void SetAttackHeld(bool bHeld) { bAttackHeld = bHeld; }
+	/** Perd l'Estoc en charge sans rien lancer. */
+	void AbandonCharge() { Combat.AbandonCharge(); }
+	/** Fin de partie : plus rien ne part, ni appui en attente, ni coup, ni ultime en préparation. */
+	void StandDown()
+	{
+		bPendingAttack = bPendingDash = bPendingJump = bPendingSkill = bPendingUltimate = false;
+		Combat.StandDown();
+		Kit.StandDown();
+	}
 	/** Compétence : lance la lame, ou la rappelle si elle vole. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
 	void PressSkill() { bPendingSkill = true; }
@@ -419,6 +428,8 @@ private:
 	TArray<FCandidate> GatherCandidates(const FVector& CenterMeters, float RadiusMeters) const;
 	float AssistedAimYaw() const;
 	void HandleCombatEvent(const FBSCombatEventData& Event);
+	/** Coup d'épée en cours : renvoie les orbes de tout son arc (`hero_attack.gd > deal_hits`). */
+	void ReflectOrbs();
 	FBSKitHitResult ApplyMelee(const FCandidate& Target, const FBSHitSpec& Spec, const FVector& FromMeters);
 	/** Annonce un coup qui a porté (effets, sons, objets, relevé). */
 	void AnnounceHit(AActor* Target, const FBSHitPacket& Packet, int32 Final, bool bFirstEmpowered);
@@ -457,6 +468,8 @@ private:
 	FPendingHits Pending;
 	FVector TickFeet = FVector::ZeroVector;
 	bool bSnapFacing = false;
+	/** Cap du corps au moment du coup : un second pas dans la même image ne doit pas le remettre vers la course. */
+	FVector SnapDir = FVector::ForwardVector;
 	bool bDeathAnnounced = false;
 	/** Supplément de champ de vision du dash, lissé (`hero_camera.gd`, dash.fov_lerp_k). */
 	float DashFov = 0.f;
