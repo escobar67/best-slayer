@@ -472,6 +472,14 @@ bool UBSMenuSubsystem::OpenGuest(const TSharedPtr<FBSMenuScreen>& Screen, TFunct
 	return true;
 }
 
+void UBSMenuSubsystem::Preload(const FString& Image)
+{
+	if (EnsureReady())
+	{
+		Textures->Find(Image);
+	}
+}
+
 bool UBSMenuSubsystem::HasScreen(const FBSMenuScreen* Screen) const
 {
 	for (const FEntry& Entry : Stack)
@@ -812,6 +820,7 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 		if (Overlay.IsValid())
 		{
 			Overlay->Workshop.Start(HeroId());
+			FillUltimate();
 			Moves = FBSHubMoves();
 		}
 	}
@@ -972,6 +981,29 @@ void UBSMenuSubsystem::ApplySettings(bool bVideo)
 
 // --- Hub -----------------------------------------------------------------------------------------------------------
 
+FBSUltimateGauge* UBSMenuSubsystem::Ultimate() const
+{
+	const APlayerController* PC = Player();
+	const APawn* Pawn = PC != nullptr ? PC->GetPawn() : nullptr;
+	if (Pawn == nullptr)
+	{
+		return nullptr;
+	}
+	if (UBSSevereKitComponent* S = Pawn->FindComponentByClass<UBSSevereKitComponent>()) { return &S->MutableKit().GetGauge(); }
+	if (UBSDemain9KitComponent* D = Pawn->FindComponentByClass<UBSDemain9KitComponent>()) { return &D->MutableKit().GetGauge(); }
+	if (UBSBrecheComponent* B = Pawn->FindComponentByClass<UBSBrecheComponent>()) { return &B->MutableKit().GetGauge(); }
+	UBSHeroCombatComponent* F = Pawn->FindComponentByClass<UBSHeroCombatComponent>();
+	return F != nullptr ? &F->MutableKit().GetGauge() : nullptr;
+}
+
+void UBSMenuSubsystem::FillUltimate()
+{
+	if (FBSUltimateGauge* Gauge = Ultimate())
+	{
+		Gauge->SetCharge(UltFull);
+	}
+}
+
 void UBSMenuSubsystem::HandleDummyHit(int32 Damage, const FString& Tag)
 {
 	if (!Overlay.IsValid())
@@ -997,12 +1029,18 @@ void UBSMenuSubsystem::HandleDummyHit(int32 Damage, const FString& Tag)
 
 void UBSMenuSubsystem::HandlePractice(FBSHubPractice::EBeat Beat)
 {
-	if (!Overlay.IsValid() || Beat == FBSHubPractice::EBeat::Missed)
+	if (!Overlay.IsValid() || Beat == FBSHubPractice::EBeat::None)
 	{
 		return;
 	}
 	const bool bWindup = Beat == FBSHubPractice::EBeat::Windup;
 	const FString Skill(Overlay->Env.bPad ? TEXT("LT") : TEXT("Clic droit"));
+	if (Beat == FBSHubPractice::EBeat::Missed)
+	{
+		Overlay->ShowCue(FString(TEXT("ONDE MANQUÉE  ·  [")) + Skill + FString(TEXT("] avant qu’elle parte")), BSMenuTint::Dim, 1.1f);
+		PlaySound(EBSMenuSound::Refuse);
+		return;
+	}
 	const FString Text = Catalog.T(bWindup ? TEXT("hub.onde_d_entrainement_pour") : TEXT("hub.onde_bloquee_pour_relancer")).Replace(TEXT("%s"), *Skill);
 	Overlay->ShowCue(Text, bWindup ? BSMenuTint::SteelLight : BSMenuTint::Gold, bWindup ? FBSHubPractice::WindupS : 1.1f);
 	PlaySound(bWindup ? EBSMenuSound::Mode : EBSMenuSound::Accept);
@@ -1017,6 +1055,16 @@ void UBSMenuSubsystem::TickHub()
 		return;
 	}
 	Meter.Tick(Overlay->Time);
+	if (ABSMenuHubDummy* Dummy = Hub->GetDummy())
+	{
+		Dummy->SetPractice(Overlay->Workshop.IsOpen() && Stack.Num() == 0);
+	}
+	// L'ultime parti se recharge aussitôt : au hub on s'entraîne (hero_ultimate.gd > hub_mode)
+	if (FBSUltimateGauge* Gauge = Ultimate())
+	{
+		if (bUltWasFull && !Gauge->IsFull()) { Gauge->SetCharge(UltFull); }
+		bUltWasFull = Gauge->IsFull();
+	}
 	Overlay->Env.bReduceMotion = Settings.bReduceMotion;
 	if (const ABSMatchPlayerController* MatchPC = Cast<ABSMatchPlayerController>(PC))
 	{

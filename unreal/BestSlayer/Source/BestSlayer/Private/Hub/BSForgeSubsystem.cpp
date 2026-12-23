@@ -409,13 +409,14 @@ void UBSForgeSubsystem::HandleEvent(const FBSMenuEvent& Event)
 	if (Answer.bOk)
 	{
 		FString Reason;
-		if (!R->Spend(Slot(), Answer.Paid, &Reason))
+		// La session vient de vérifier la même bourse : un refus ici est un défaut du jeu, pas du joueur
+		if (!ensureMsgf(R->Spend(Slot(), Answer.Paid, &Reason), TEXT("Forge : achat accordé mais non payé")))
 		{
 			UE_LOG(LogBestSlayer, Error, TEXT("Forge : achat accordé mais non payé (%s)"), *Reason);
 		}
 		SyncHero();
 		// Le marteau, puis la voix de la matière : métal forgé, ou sève qui prend
-		BSForgeSubsystemDetail::Cue(this, TEXT("shield_block"));
+		BSForgeSubsystemDetail::Cue(this, TEXT("forge.strike"));
 		BSForgeSubsystemDetail::Cue(this, bEnchant ? TEXT("item_gain_high") : TEXT("item_gain"));
 		AffordWait = 0.f;
 	}
@@ -463,6 +464,31 @@ void UBSForgeSubsystem::Tick(float DeltaTime)
 	TickNotice(DeltaTime);
 }
 
+void UBSForgeSubsystem::TickPreload()
+{
+	UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>();
+	FBSForgeSession* Forge = Session();
+	const FBSPlayerProgress* Player = LocalPlayer();
+	if (Menus == nullptr || Forge == nullptr || Player == nullptr)
+	{
+		return;
+	}
+	if (!bPreloadListed)
+	{
+		bPreloadListed = true;
+		const FBSForgeSheet Sheet = Forge->Build(Access(), *Player->Stats, Player->Wallet, nullptr);
+		for (const FBSForgeSheetRow& Row : Sheet.Rows)
+		{
+			Preloads.AddUnique(Row.Art);
+		}
+		Preloads.Add(FBSForgeScreen::WeaponImage(Sheet.HeroId));
+	}
+	if (Preloads.Num() > 0)
+	{
+		Menus->Preload(Preloads.Pop());
+	}
+}
+
 void UBSForgeSubsystem::TickNotice(float DeltaTime)
 {
 	const ABSMatchDirector* D = Director();
@@ -483,7 +509,8 @@ void UBSForgeSubsystem::TickNotice(float DeltaTime)
 	{
 		return;
 	}
-	Notice.bKeyTaken = D != nullptr && D->DoesPromptAct();
+	TickPreload();
+	Notice.bKeyTaken = D != nullptr && D->IsInteractTaken();
 	const ABSMatchPlayerController* PC = Cast<ABSMatchPlayerController>(GetWorld()->GetFirstPlayerController());
 	Notice.bPad = PC != nullptr && PC->IsOnGamepad();
 	Notice.Tick(DeltaTime);

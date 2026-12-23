@@ -38,6 +38,49 @@ def light(scene, loc, color, energy, size):
 	scene.collection.objects.link(ob)
 
 
+def bronze_guard(ob):
+	"""Garde et pommeau de l'épée : quelques pixels étirés dans l'atlas du jeu, illisibles en grand. Bronze patiné à la place."""
+	mat = bpy.data.materials.new("bronze")
+	mat.use_nodes = True
+	n, link = mat.node_tree.nodes, mat.node_tree.links.new
+	bsdf = n["Principled BSDF"]
+	where, scale = n.new("ShaderNodeTexCoord"), n.new("ShaderNodeMapping")
+	scale.inputs["Scale"].default_value = (4.0, 4.0, 4.0)
+	link(where.outputs["Object"], scale.inputs[0])
+
+	def image(kind):
+		t = n.new("ShaderNodeTexImage")
+		t.image = bpy.data.images.load(str(ROOT / "assets/textures/pbr/cuivre_patine" / (kind + ".jpg")))
+		t.projection, t.projection_blend = "BOX", 0.25
+		if kind != "albedo":
+			t.image.colorspace_settings.name = "Non-Color"
+		link(scale.outputs[0], t.inputs[0])
+		return t.outputs[0]
+
+	warm = n.new("ShaderNodeMix")
+	warm.data_type, warm.blend_type = "RGBA", "MULTIPLY"
+	warm.inputs[0].default_value = 1.0
+	link(image("albedo"), warm.inputs[6])
+	warm.inputs[7].default_value = (1.15, 1.2, 0.95, 1)
+	link(warm.outputs[2], bsdf.inputs["Base Color"])
+	link(image("rough"), bsdf.inputs["Roughness"])
+	bsdf.inputs["Metallic"].default_value = 0.9
+	round_edges = n.new("ShaderNodeBevel")
+	round_edges.inputs["Radius"].default_value = 0.004
+	bump = n.new("ShaderNodeBump")
+	bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.25, 0.004
+	link(round_edges.outputs[0], bump.inputs["Normal"])
+	link(image("rough"), bump.inputs["Height"])
+	link(bump.outputs[0], bsdf.inputs["Normal"])
+	ob.data.materials.append(mat)
+	uv = ob.data.uv_layers.active.data
+	for p in ob.data.polygons:
+		u = sum(uv[i].uv.x for i in p.loop_indices) / len(p.loop_indices)
+		v = sum(uv[i].uv.y for i in p.loop_indices) / len(p.loop_indices)
+		if u > 0.55 and v < 0.35:  # les deux pavés de métal de l'atlas, sous le cuir de la poignée
+			p.material_index = len(ob.data.materials) - 1
+
+
 def render(hero, tmp):
 	name, keep, start, roll, half, gain = WEAPONS[hero]
 	bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -49,6 +92,8 @@ def render(hero, tmp):
 	kept = [meshes[int(keep)]] if keep.isdigit() else [o for o in meshes if keep in o.name]
 	for o in meshes:
 		o.hide_render = o not in kept
+	if hero == "fantassin":
+		bronze_guard(kept[0])
 	pts = [o.matrix_world @ v.co for o in kept for v in o.data.vertices]
 	lo = mathutils.Vector([min(p[i] for p in pts) for i in range(3)])
 	hi = mathutils.Vector([max(p[i] for p in pts) for i in range(3)])

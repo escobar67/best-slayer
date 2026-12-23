@@ -95,6 +95,8 @@ public:
 	FString GetPrompt() const;
 	/** L'invite attend une touche ; faux si elle ne fait qu'informer. */
 	bool DoesPromptAct() const { return IsRunning() && Run->PromptActs(1); }
+	/** La touche [Interagir] sert ici même (coffre, pacte, portail) ; sinon elle appelle le Forgeron. */
+	bool IsInteractTaken() const { return IsRunning() && Run->IsInteractTaken(1); }
 	const FBSMerchantStall* GetStall() const;
 	/** Lieux de la partie à montrer au bord de l'écran. */
 	TArray<FBSMatchGuide> GetGuides() const;

@@ -27,6 +27,7 @@
 #include "UI/Menus/BSMenuHub.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 #include "Vfx/BSVfxWorld.h"
+#include "Hub/BSHubWaveFx.h"
 
 namespace BSMenuHubActorDetail
 {
@@ -52,7 +53,7 @@ namespace BSMenuHubActorDetail
 			{TEXT("Fonderie/MI_Fonderie_Pierre"), FColor(150, 152, 156), 0.f},    // Pale
 			{TEXT("Fonderie/MI_Fonderie_Pierre"), FColor(104, 108, 116), 0.f},    // Mid
 			{TEXT("Fonderie/MI_Fonderie_PierreSombre"), FColor(58, 62, 70), 0.f}, // Dark
-			{TEXT("Hub/MI_Hub_Drap"), FColor(92, 26, 30), 0.f},                   // Cloth
+			{TEXT("Hub/MI_Hub_Drap"), FColor(76, 32, 35), 0.f},                   // Cloth
 			{TEXT("Fonderie/MI_Fonderie_Acier"), FColor(48, 50, 54), 0.f},        // Iron
 			{TEXT("Hub/MI_Hub_Bronze"), FColor(128, 98, 62), 0.f},                // Bronze
 			{TEXT("Hub/MI_Hub_Bois"), FColor(74, 54, 40), 0.f},                   // Wood
@@ -174,12 +175,36 @@ void ABSMenuHubDummy::TickPractice(float DeltaSeconds)
 {
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	APawn* Hero = PC != nullptr ? PC->GetPawn() : nullptr;
-	const UBSBrecheComponent* Guard = Hero != nullptr ? Hero->FindComponentByClass<UBSBrecheComponent>() : nullptr;
-	const bool bNear = Guard != nullptr && FVector::Dist2D(Hero->GetActorLocation(), GetActorLocation()) <= FBSHubPractice::RangeM * 100.f;
+	UBSBrecheComponent* Guard = Hero != nullptr ? Hero->FindComponentByClass<UBSBrecheComponent>() : nullptr;
+	const bool bNear = bPracticeOn && Guard != nullptr && FVector::Dist2D(Hero->GetActorLocation(), GetActorLocation()) <= FBSHubPractice::RangeM * 100.f;
+	const bool bWasWinding = Practice.Windup() > 0.f;
 	const FBSHubPractice::EBeat Beat = Practice.Tick(DeltaSeconds, bNear, bNear && Guard->IsGuarding());
+	if (bWasWinding && Practice.Windup() <= 0.f && Beat == FBSHubPractice::EBeat::None)
+	{
+		ABSVfxWorld::ZoneEnd(this); // le héros s'est éloigné : l'annonce s'éteint avec l'élan
+	}
 	if (Beat == FBSHubPractice::EBeat::None)
 	{
 		return;
+	}
+	if (Beat == FBSHubPractice::EBeat::Windup)
+	{
+		if (ABSVfxWorld* Fx = ABSVfxWorld::Ensure(*GetWorld()))
+		{
+			// Même clé que ZoneEnd : l'annonce s'éteint si le héros sort de portée
+			const int32 Id = ABSVfxWorld::ZoneKey(this);
+			Fx->Play(Fx->GroundUnder(GetActorLocation()), FBSHubPractice::WindupS, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
+				{ BSHubWaveFx::Omen(Sim, Cfg, Fx->GroundUnder(GetActorLocation()), FBSHubPractice::RangeM * 100.f, FBSHubPractice::WindupS, Id); });
+		}
+	}
+	else
+	{
+		if (ABSVfxWorld* Fx = ABSVfxWorld::Ensure(*GetWorld()))
+		{
+			const FVector Foot = Fx->GroundUnder(GetActorLocation());
+			Fx->Play(Foot, 0.6f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
+				{ BSHubWaveFx::Strike(Sim, Cfg, Foot, FBSHubPractice::RangeM * 100.f, Beat == FBSHubPractice::EBeat::Blocked); });
+		}
 	}
 	const FVector ToHero = (Hero->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 	if (Beat != FBSHubPractice::EBeat::Windup)
@@ -199,6 +224,8 @@ void ABSMenuHubDummy::TickPractice(float DeltaSeconds)
 			Packet.Source = this;
 			Target->ReceiveEnemyHit(Packet);
 		}
+		// L'entraînement ne coûte rien : la garde laisse passer une part du coup, elle est rendue
+		Guard->MutableKit().GetBody().Heal(Guard->GetMaxHealth());
 	}
 	OnPractice.Broadcast(Beat);
 }

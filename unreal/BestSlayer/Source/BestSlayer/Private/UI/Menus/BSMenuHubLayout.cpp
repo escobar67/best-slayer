@@ -16,7 +16,7 @@ namespace BSMenuHubLayoutDetail
 	constexpr float PortalR = 3.5f;
 	constexpr float PortalK = PortalR / 5.4f;
 	/** Lumières chaudes au plus : elles se recouvrent, et chacune coûte à l'image. */
-	constexpr int32 MaxWarm = 14;
+	constexpr int32 MaxWarm = 16;
 
 	/** Repère local : origine et axes (rotations d'Euler de Godot, ordre YXZ). */
 	struct FFrame
@@ -610,6 +610,8 @@ namespace BSMenuHubLayoutDetail
 		{
 			K.Candelabra(East, {S * 1.75f, 0, 0.1f}, S > 0.f);
 		}
+		// La stèle se lit de loin : une flamme la prend de face, l'autre côté de l'établi sort de la nuit
+		K.Warm(R + FVector(-2.2f, 2.9f, 0), 5.5f, 9.f);
 
 		// Établi : enclume, marteau, coffret, meule
 		const FVector B(13.9f, 0, -6.f);
@@ -632,6 +634,7 @@ namespace BSMenuHubLayoutDetail
 		K.Disc(W, B + FVector(0.3f, 0.75f, -2.f), 0.42f, 0.14f, 16, EMat::Mid, Pi * 0.5f);
 		K.Box(W, {0.6f, 0.5f, 0.3f}, B + FVector(0.3f, 0.25f, -2.f), EMat::Wood);
 		K.LanternPost(W, B + FVector(0.6f, 0, 1.9f));
+		K.Warm(B + FVector(-1.f, 2.6f, -1.2f), 4.5f, 8.f);
 	}
 
 	// ------------------------------------------------------------------------------------------- Lointain

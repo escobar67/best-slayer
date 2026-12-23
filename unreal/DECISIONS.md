@@ -129,7 +129,8 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **HF-1. La forge s'ouvre avec F, en préparation et entre deux vagues, jamais en combat.** Une carte, un pacte ou une porte à portée garde la touche. Pas de réouverture par la même pression.
 - **HF-2. L'enchantement suit Godot** (coûts, tirages, refus) ; l'écran suit la maquette « fer forgé » v3 validée par Juan David.
 - **HF-3. Au hub, on incarne le dernier héros joué.** Le vestiaire change le personnage sur place, sans recharger. Godot faisait de même au vestiaire.
-- **HF-4. Le mannequin est en paille** (bois dans Godot) : c'est la cible, elle doit se détacher des poteaux. L'onde d'entraînement ne sert que pour Brèche et ne tue jamais.
+- **HF-4. Le mannequin est en paille** (bois dans Godot) : c'est la cible, elle doit se détacher des poteaux. L'onde d'entraînement ne sert que pour Brèche, part seulement atelier ouvert, montre sa portée (éclats rouges, corps à corps) et ne coûte aucun PV.
+- **HF-6. Au hub, l'ultime est toujours prêt** : jauge pleine à l'ouverture de l'atelier et dès qu'il est parti, comme Godot.
 - **HF-5. Historique : 20 parties gardées, 5 affichées**, avec « Copier » et « Rejouer » la graine.
 
 ## 4. Poser une question

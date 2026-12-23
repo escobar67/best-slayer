@@ -4963,4 +4963,4 @@
 - Aperçus sans Unreal : `BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus`, puis `unreal/tools/menu_previews.py <dossier> <sortie>` (écrans) ou `unreal/tools/hub_preview.py <dossier>/hub_scene.txt <image> mannequin` (hub, Python avec bpy).
 - Essayer : `bs.Menu hub` (hub), `bs.Forge` ou `bs.Forge riche` (forge en partie).
 - ATTEND LE PC : compilation MSVC, `matin.ps1` (matières), manette en main, sons, échange de héros sur place, forge ouverte pendant une vraie partie.
-- Reste : titre de maîtrise (la méta n'est pas portée) ; au hub, l'ultime se charge en frappant le mannequin (Godot la remplit).
+- Reste : titre de maîtrise (la méta n'est pas portée).

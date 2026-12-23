@@ -8,6 +8,7 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include "Hub/BSHubWaveFx.h"
 #include "BSVfxTestData.h"
 #include "Items/BSItemCueFx.h"
 #include "Presentation/BSArrivalFx.h"
@@ -401,6 +402,8 @@ int main(int Argc, char** Argv)
 			if (T >= .25f && T < .266f) { TankSlam(S, C, FVector(500, 0, 0), FVector(-1, 0, 0), 300.f, 60.f); }
 			if (T >= .5f && T < .516f) { BrecheDisc(S, C, Z0, F, 400.f, .3f, 1.f); }
 			if (T >= .6f && T < .617f) { ZoneStrike(S, C, ZoneKindOf(C, TEXT("feu")), FVector(450, -330, 0), 260.f); ZoneStrike(S, C, ZoneKindOf(C, TEXT("foudre")), FVector(450, 330, 0), 260.f); S.StartZone(MakeZone(ZoneKindOf(C, TEXT("feu")), 7, FVector(450, -330, 0), 260.f, -1.f)); } }},
+		{"hub_onde", {.25f, .7f, 1.05f, 1.15f}, [&](FBSVfxSim& S) { BSHubWaveFx::Omen(S, C, FVector(400, 0, 0), 400.f, 1.f, 3); }, [&](FBSVfxSim& S, float T) {
+			if (T >= 1.f && T < 1.017f) { BSHubWaveFx::Strike(S, C, FVector(400, 0, 0), 400.f, false); } }},
 		{"tank_slam", {.03f, .12f, .3f, .6f}, [&](FBSVfxSim& S) { TankSlam(S, C, FVector(450, 0, 0), FVector(-1, 0, 0), 300.f, 60.f); }, {}},
 		{"orb", {.15f, .3f, .5f, .56f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
 			if (T < .5f) { OrbFlight(S, C, 4, FVector(900 - T * 1300, 150 - T * 200, 110), FVector(-1, -.15, 0), false, 22.f, Drip); }

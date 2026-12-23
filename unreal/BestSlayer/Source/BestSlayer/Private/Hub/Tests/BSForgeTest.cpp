@@ -276,6 +276,38 @@ BS_TEST(FBSForgeScreenLayoutTest, "BestSlayer.Forge.Ecran.MiseEnPage")
 			}
 		}
 	}
+	// Six crans pour Sévère : ils ne touchent jamais le nom de la voie, même en 4:3
+	for (const float W : {1440.f, 1920.f})
+	{
+		FForgeRun R(TEXT("severe"));
+		const FBSForgeSheet Sheet = R.Build();
+		FBSForgeScreen S(ForgeData().Texts, R.Build());
+		S.Resize(W);
+		Settle(S, 1.f);
+		FForgeRecorder C(W);
+		S.Paint(C);
+		int32 Checked = 0;
+		int32 Tracks = 0;
+		for (const FBSForgeSheetRow& Row : Sheet.Rows)
+		{
+			if (Row.Kind != EBSForgeRowKind::Track) { continue; }
+			++Tracks;
+			const FString Rank = FString::FromInt(Row.Rank) + TEXT(" / ") + FString::FromInt(Row.Max);
+			for (const FForgeRecorder::FLine& L : C.Lines)
+			{
+				if (!(L.Text == Row.Label)) { continue; }
+				for (const FForgeRecorder::FLine& K : C.Lines)
+				{
+					if (K.Text == Rank && FMath::Abs(K.Y - L.Y) < 40.f && L.X < K.X)
+					{
+						BS_TRUE("nom de voie à gauche des crans", L.X + L.W <= K.X + K.W - 4.f - ((Row.Max > 4 ? 21.f : 28.f) * static_cast<float>(Row.Max) - 6.f));
+						++Checked;
+					}
+				}
+			}
+		}
+		BS_EQ("chaque nom de voie écrit en entier", Checked, Tracks);
+	}
 	BS_PASS;
 }
 

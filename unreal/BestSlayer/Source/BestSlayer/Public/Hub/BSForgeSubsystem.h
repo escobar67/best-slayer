@@ -99,6 +99,10 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UBSForgeBackdrop> Backdrop;
 	UPROPERTY(Transient) TObjectPtr<UBSForgeNoticeWidget> NoticeWidget;
 	FBSForgeNotice Notice;
+	/** Images de l'écran lues d'avance, une par image du jeu, au premier appel du Forgeron. */
+	TArray<FString> Preloads;
+	bool bPreloadListed = false;
+	void TickPreload();
 	/** Prix et bourse ne changent pas à chaque image : relus quatre fois par seconde. */
 	float AffordWait = 0.f;
 	/** Fermée d'un appui tenu : la répétition de la touche ne la rouvre pas. */

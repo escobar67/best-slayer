@@ -29,6 +29,8 @@ public:
 	FBSMenuDummyHit OnDummyHit;
 	/** Élan, onde bloquée, onde passée : pour les consignes à l'écran. */
 	FBSMenuDummyPractice OnPractice;
+	/** L'onde ne part que pendant l'atelier, comme dans hub.gd > _physics_process. */
+	void SetPractice(bool bOn) { bPracticeOn = bOn; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -45,6 +47,7 @@ private:
 	float FlashAge = 10.f;
 	bool bFlashOn = false;
 	FBSHubPractice Practice;
+	bool bPracticeOn = false;
 	void TickPractice(float DeltaSeconds);
 	void TickFlash(float DeltaSeconds);
 };

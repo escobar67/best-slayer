@@ -498,7 +498,10 @@ void FBSForgeScreen::PaintRows(IBSMenuCanvas& C, const FLayout& L) const
 		else { DrawFitted(C, Row.Art, Medal.Grow(4.f), FBSMenuColor{1.f, 1.f, 1.f, Row.CanBuy() || Row.bDone ? 1.f : 0.72f}); }
 
 		const float X = R.X + 118.f;
-		const float Room = R.W - 118.f - 160.f;
+		// Une voie longue (six crans pour Sévère) serre ses crans : le nom garde sa place
+		const float NotchW = Row.Max > 4 ? 15.f : 22.f;
+		const float NW = (NotchW + 6.f) * static_cast<float>(Row.Max) - 6.f;
+		const float Room = R.W - 118.f - FMath::Max(160.f, Row.Kind == EBSForgeRowKind::Track ? NW + 44.f : 0.f);
 		C.TextFit(X, R.Y + 46.f, Row.Kind == EBSForgeRowKind::Enchant && !Row.bDone ? R.W - 150.f : Room,
 			bLocked ? T(TEXT("forge.mutations_header")) : Row.Label, Title(32.f, bOn ? GoldLight : Ink), 24.f);
 		FString Effect = Row.Desc;
@@ -510,8 +513,7 @@ void FBSForgeScreen::PaintRows(IBSMenuCanvas& C, const FLayout& L) const
 		const FBSMenuTextStyle Tag = Label(20.f, GoldLight).Aligned(EBSMenuAlign::Right);
 		if (Row.Kind == EBSForgeRowKind::Track)
 		{
-			const float NW = 28.f * static_cast<float>(Row.Max) - 6.f;
-			DrawNotches(C, R.Right() - 32.f - NW, R.Y + 34.f, {22.f, 8.f}, Row.Rank, Row.Max, Hot > 0.f ? StruckRank - 1 : -1, Hot);
+			DrawNotches(C, R.Right() - 32.f - NW, R.Y + 34.f, {NotchW, 8.f}, Row.Rank, Row.Max, Hot > 0.f ? StruckRank - 1 : -1, Hot);
 			C.Text(R.Right() - 28.f, R.Y + 73.f, Row.bDone ? BSMenuFormat::Upper(T(TEXT("forge.mastered"))) : FString::FromInt(Row.Rank) + TEXT(" / ") + FString::FromInt(Row.Max),
 				Tag.Tint(Row.bDone ? GoldLight : InkDim));
 		}
@@ -524,6 +526,11 @@ void FBSForgeScreen::PaintRows(IBSMenuCanvas& C, const FLayout& L) const
 	{
 		C.Paragraph(L.List.X, RowTop + RowStep * static_cast<float>(List.Num()) + 40.f, L.List.W - 20.f, T(Sheet.ItemsHint()), Body(20.f, InkDim.WithA(0.85f)), 28.f, 3);
 	}
+}
+
+FString FBSForgeScreen::WeaponImage(const FString& HeroId)
+{
+	return HeroId == TEXT("demain_9") ? FString(TEXT("v3/weapon_demain_9.png")) : FString(TEXT("../../unreal/BestSlayer/Data/forge/weapon_")) + HeroId + TEXT(".png");
 }
 
 void FBSForgeScreen::PaintSparks(IBSMenuCanvas& C, float X, float Y) const
@@ -570,11 +577,11 @@ void FBSForgeScreen::PaintWeapon(IBSMenuCanvas& C, const FLayout& L) const
 	if (Sheet.HeroId == TEXT("demain_9"))
 	{
 		// Demain-9 frappe avec ses chaussures : illustration peinte du jeu
-		DrawFitted(C, TEXT("v3/weapon_demain_9.png"), {L.Show.X, L.Show.Y + 90.f + Float, L.Show.W, L.Show.W}, FBSMenuColor{});
+		DrawFitted(C, WeaponImage(Sheet.HeroId), {L.Show.X, L.Show.Y + 90.f + Float, L.Show.W, L.Show.W}, FBSMenuColor{});
 	}
 	else
 	{
-		const FString Path = FString(TEXT("../../unreal/BestSlayer/Data/forge/weapon_")) + Sheet.HeroId + TEXT(".png");
+		const FString Path = WeaponImage(Sheet.HeroId);
 		const int32 Frames = SheetCols * SheetRows;
 		const float Turn = Env.bReduceMotion ? 0.5f : 0.5f + 0.5f * FMath::Sin(Time * 3.14159f / SwayS);
 		const float At = Turn * static_cast<float>(Frames - 1);

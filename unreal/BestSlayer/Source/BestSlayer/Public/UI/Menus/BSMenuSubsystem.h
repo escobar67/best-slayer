@@ -59,6 +59,8 @@ public:
 	bool OpenGuest(const TSharedPtr<FBSMenuScreen>& Screen, TFunction<void(const FBSMenuEvent&)> Handler);
 	/** Cet écran est encore ouvert (au-dessus ou sous un autre). */
 	bool HasScreen(const FBSMenuScreen* Screen) const;
+	/** Lit une image d'écran à l'avance (chemin relatif à assets/ui) : l'écran s'ouvre sans à-coup. */
+	void Preload(const FString& Image);
 	void RunCommand(const FString& Name);
 
 	/** Partie choisie à l'accueil (héros, carte, mode, difficulté, graine) ; survit au rechargement de la carte. */
@@ -115,6 +117,11 @@ private:
 	FBSMenuDummyMeter Meter;
 	/** Enchaînements du Fantassin pour l'atelier. */
 	FBSHubMoves Moves;
+	/** Au hub, l'ultime se recharge dès qu'il part ; SetCharge borne la valeur au plafond du héros. */
+	static constexpr float UltFull = 1000000.f;
+	bool bUltWasFull = false;
+	class FBSUltimateGauge* Ultimate() const;
+	void FillUltimate();
 
 	bool EnsureReady();
 	APlayerController* Player() const;

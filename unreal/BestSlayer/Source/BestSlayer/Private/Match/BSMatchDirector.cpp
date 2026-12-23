@@ -1240,7 +1240,7 @@ const FBSMerchantStall* ABSMatchDirector::GetStall() const
 void ABSMatchDirector::PressInteract()
 {
 	// Rien à faire ici même : la touche appelle le Forgeron
-	if (UBSForgeSubsystem* Forge = GetWorld()->GetSubsystem<UBSForgeSubsystem>(); Forge && !DoesPromptAct() && Forge->TryOpen())
+	if (UBSForgeSubsystem* Forge = GetWorld()->GetSubsystem<UBSForgeSubsystem>(); Forge && !IsInteractTaken() && Forge->TryOpen())
 	{
 		return;
 	}

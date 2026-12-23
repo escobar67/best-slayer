@@ -31,6 +31,9 @@ public:
 	const FBSForgeSheetRow* SelectedRow() const;
 	const FBSForgeSheetItem* ShownItem() const { return Sheet.Items.IsValidIndex(ItemIndex) ? &Sheet.Items[ItemIndex] : nullptr; }
 
+	/** Planche de l'arme du héros (chemin relatif à assets/ui). */
+	static FString WeaponImage(const FString& HeroId);
+
 	/** Demi-période du balancement de l'arme et nombre d'images de sa planche (render_forge_weapons.py). */
 	static constexpr float SwayS = 4.f;
 	static constexpr int32 SheetCols = 6;
