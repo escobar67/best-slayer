@@ -1,0 +1,13 @@
+# Module core (BestSlayer.Core.*) : profil, maîtrise, partie suspendue, réglages, touches, empreinte des données.
+# Fixture : core.fixture.sh (JSON bruts). Références BSCoreGodotGolden.h : sorties du vrai Godot 4.7.2, script core.golden.gd.
+Private/Core/BSSaveJson.cpp
+Private/Core/BSSaveDisk.cpp
+Private/Core/BSMetaModel.cpp
+Private/Core/BSProfileStore.cpp
+Private/Core/BSSettingsModel.cpp
+Private/Core/BSSettingsStore.cpp
+Private/Core/BSContentHash.cpp
+Private/Core/BSRunSave.cpp
+Private/Core/Tests/BSCoreSaveTest.cpp
+Private/Core/Tests/BSCoreMetaTest.cpp
+Private/Core/Tests/BSCoreSettingsTest.cpp

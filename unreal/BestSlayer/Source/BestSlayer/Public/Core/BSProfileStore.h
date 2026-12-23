@@ -1,0 +1,211 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Core/BSMetaModel.h"
+#include "Core/BSSaveDisk.h"
+#include "Core/BSSaveJson.h"
+#include <functional>
+
+/** Données du jeu dont le profil a besoin ; les défauts sont ceux de Godot. */
+struct BESTSLAYER_API FBSProfileConfig
+{
+	/** meta.json. */
+	FBSSaveValue Meta = FBSSaveValue::Object();
+	int32 BackupCount = 3;
+	int32 HistorySize = 20;
+	int64 DataVersion = 0;
+	/** Empreinte des données : une partie suspendue ne se reprend qu'avec les mêmes. */
+	std::string ContentHash;
+	/** Maximum de chaque mesure d'une partie en réseau (elles viennent de l'hôte). */
+	FBSSaveValue RunLimits = FBSSaveValue::Object();
+
+	/** Depuis progression.json, meta.json et arena_waves.json. */
+	static FBSProfileConfig FromData(const FBSSaveValue& Progression, const FBSSaveValue& InMeta, const FBSSaveValue& ArenaWaves);
+};
+
+/** Mesures d'une partie finie. */
+struct BESTSLAYER_API FBSMatchMeasures
+{
+	std::string Hero;
+	int64 Seed = 0;
+	/** Secondes. */
+	double Duration = 0.0;
+	int32 Kills = 0;
+	int32 Level = 0;
+	int64 DamageDealt = 0;
+	int64 GoldEarned = 0;
+	int32 Wave = 0;
+	int32 MaxStreak = 0;
+	int32 BossesKilled = 0;
+	/** Boss le plus vite vaincu (s) ; 0 : aucun. */
+	double BestBossTime = 0.0;
+	int32 RespawnsUsed = 0;
+	std::vector<std::string> Mutators;
+
+	/** Mesures lues par les objectifs de maîtrise, sans le résultat. */
+	FBSSaveValue ToRun() const;
+};
+
+/** Ce que les écrans montrent du joueur. */
+struct FBSProfileSummary
+{
+	int32 Played = 0;
+	int32 Won = 0;
+	/** Défaites, abandons compris. */
+	int32 Lost = 0;
+	int32 Abandoned = 0;
+	int64 Kills = 0;
+	int64 DamageDealt = 0;
+	int64 GoldEarned = 0;
+	double TimePlayed = 0.0;
+	/** Meilleure victoire (s) ; 0 : aucune. */
+	double BestTime = 0.0;
+	int32 BestLevel = 0;
+	int32 Pm = 0;
+	FBSRankProgress Rank;
+	std::string Title;
+	std::string SelectedHero;
+};
+
+/**
+ * Profil du joueur (profile_service.gd, GDD Profil et sauvegarde), en logique pure : statistiques, historique, maîtrise,
+ * partie suspendue, abandon. Même format et même somme de contrôle que le jeu Godot (schéma 3).
+ *
+ * Fichiers : profile.json et ses secours .bak1 à .bakN, suspend.json, match_in_progress.json (partie en cours : quitter ou
+ * planter compte comme une défaite), multi_run.json (partie en réseau), profile.lock (une seule instance écrit).
+ *
+ *   FBSProfileStore Store(Disk, Config);
+ *   Store.Load();                                             // verrou, lecture, abandon éventuel
+ *   Store.BeginMatch(Graine, "arena_solo_complete", "severe");
+ *   Store.RecordMatch(EBSMatchResult::Won, Mesures);          // une seule écriture, à la fin
+ *   Store.GetLastReport();                                    // écran de fin
+ */
+class BESTSLAYER_API FBSProfileStore
+{
+public:
+	static constexpr int32 SchemaVersion = 3;
+	/** Version du contenu de suspend.json côté Unreal. */
+	static constexpr int32 SuspendFormat = 1;
+	/** Le jeu ouvert réécrit son verrou à ce rythme ; plus vieux que LockStaleS, il est abandonné (plantage). */
+	static constexpr double LockHeartbeatS = 60.0;
+	static constexpr int64 LockStaleS = 180;
+
+	/** Le disque doit vivre plus longtemps que le profil. */
+	FBSProfileStore(IBSSaveDisk& InDisk, const FBSProfileConfig& InConfig) : Disk(InDisk), Config(InConfig) {}
+
+	/** Écriture réussie : icône de sauvegarde. */
+	std::function<void(const std::string& /*Raison*/)> OnSaved;
+	/** Échec d'écriture, en mots pour le joueur. */
+	std::function<void(const FString&)> OnSaveFailed;
+	/** Message pour le joueur ; ceux du chargement attendent aussi dans TakeNotices. */
+	std::function<void(const FString&)> OnNotice;
+
+	/**
+	 * Lancement : prend le verrou, lit le profil (ou son secours le plus récent, ou un neuf), puis compte une partie coupée.
+	 * Foreign : texte d'un profile.json du jeu Godot, repris si ce dossier n'a encore aucun profil.
+	 */
+	void Load(const std::string* Foreign = nullptr);
+	/** Fermeture normale : rend le verrou. Une partie en cours reste marquée. */
+	void Close();
+	/** À appeler toutes les LockHeartbeatS secondes. */
+	void TouchLock();
+	bool Save(const std::string& Reason);
+
+	bool IsReadOnly() const { return bReadOnly; }
+	const FBSSaveValue& Get() const { return Profile; }
+	const FBSProfileConfig& GetConfig() const { return Config; }
+	FBSProfileSummary Summary() const;
+	TArray<FString> TakeNotices();
+
+	// --- Choix du joueur ------------------------------------------------------------------------------------------------
+	bool IsUnlocked(const std::string& Id) const { return Profile["unlocks"].ContainsText(Id); }
+	void Unlock(const std::string& Id);
+	/** Héros choisi, ramené au premier jouable s'il est verrouillé. */
+	std::string SelectedHero(const std::string& Fallback = "fantassin") const;
+	void SelectHero(const std::string& Id);
+	/** Titre affiché, possédé seulement ; vide : aucun. */
+	void EquipTitle(const std::string& Id);
+	/** Consignes montrées une seule fois (« pvp.debordement.defend »). */
+	bool IsGuideSeen(const std::string& Flag) const { return Profile["guides_seen"].ContainsText(Flag); }
+	void MarkGuideSeen(const std::string& Flag);
+	/** Dernière partie choisie à l'accueil (carte, mode, difficulté) : objet « last_launch », inconnu de Godot qui le garde. */
+	void RememberLaunch(const FBSSaveValue& Launch);
+
+	// --- Partie solo ----------------------------------------------------------------------------------------------------
+	/** Une partie commence. Seuls les modes « arena_solo… » comptent ; les autres ne laissent aucune trace. */
+	void BeginMatch(int64 Seed, const std::string& Mode, const std::string& Hero);
+	/** Fin de partie : une seule fois par partie ; statistiques, historique, maîtrise, puis une écriture. */
+	void RecordMatch(EBSMatchResult Result, const FBSMatchMeasures& M);
+	/** Une partie solo commencée n'est pas encore comptée. */
+	bool IsMatchOpen() const { return !MatchId.empty() && !bMatchCounted; }
+	/** Bilan de maîtrise de la dernière partie comptée (bValid faux : aucune depuis le début de la suivante). */
+	const FBSMetaReport& GetLastReport() const { return LastReport; }
+	static bool IsSoloMode(const std::string& Mode) { return Mode.compare(0, 10, "arena_solo") == 0; }
+
+	// --- Partie suspendue -----------------------------------------------------------------------------------------------
+	bool HasSuspend() const { return Disk.Exists("suspend.json"); }
+	/** Contenu affichable (« Reprendre : vague 7 ») sans rien consommer, même abîmé ; nul sans fichier lisible. */
+	FBSSaveValue SuspendInfo() const;
+	/**
+	 * Garde la partie en cours. Data porte au moins seed, mode, hero ; versions et date sont ajoutées ici. Vrai : la partie
+	 * n'est plus « en cours », il faut la quitter.
+	 */
+	bool SaveSuspend(const FBSSaveValue& Data);
+	/**
+	 * Rend la partie suspendue et supprime le fichier (jamais rechargée deux fois). Nul si elle est abîmée ou vient d'autres
+	 * données : elle compte alors comme une défaite.
+	 */
+	FBSSaveValue TakeSuspend();
+	/** Le joueur y renonce : défaite. */
+	void AbandonSuspend();
+
+	// --- Partie en réseau : chaque poste garde les gains de maîtrise de son joueur -----------------------------------------
+	void BeginMulti(const std::string& Id);
+	/** Retour après un redémarrage : la progression notée reprend au lieu d'être comptée perdue. */
+	void ResumeMulti(const std::string& Id);
+	/** Fin de vague : note la progression, au cas où le jeu serait coupé. */
+	void NoteMulti(const FBSSaveValue& Run);
+	/** Fin de la partie : gains appliqués une seule fois. */
+	FBSMetaReport RecordMulti(EBSMatchResult Result, const FBSSaveValue& Run);
+	/** Lancement ou retour refusé : une progression restée d'une partie coupée compte comme une défaite. */
+	void SettleMulti();
+	const std::string& GetMultiId() const { return MultiId; }
+	/** Billet de retour encore frais : sa partie attend le joueur, ne pas appeler SettleMulti. */
+	static bool IsRejoinPending(int64 TicketAliveUnix, int64 NowUnix, double WindowS);
+
+	// --- Fonctions pures ------------------------------------------------------------------------------------------------
+	/** Migre jusqu'au schéma courant (1 → 2 → 3) ; un schéma plus récent est rendu tel quel. */
+	static FBSSaveValue Migrate(const FBSSaveValue& In, const FBSSaveValue& Meta);
+	/** Nombres et textes courts seulement. */
+	static FBSSaveValue CleanRun(const FBSSaveValue& Run);
+	/** Mesures négatives ou non entières écartées, trop grandes ramenées au maximum. */
+	static FBSSaveValue BoundRun(const FBSSaveValue& Run, const FBSSaveValue& Limits);
+	static std::string MakeUuid(IBSSaveDisk& Disk);
+
+private:
+	IBSSaveDisk& Disk;
+	FBSProfileConfig Config;
+	FBSSaveValue Profile;
+	FBSMetaReport LastReport;
+	TArray<FString> Notices;
+	std::string MatchId;
+	std::string MatchMode = "arena_solo";
+	bool bMatchCounted = false;
+	std::string MultiId;
+	bool bReadOnly = false;
+	bool bOwnsLock = false;
+
+	FBSSaveValue Blank() const;
+	void Complete();
+	bool AcquireLock();
+	void WriteLock();
+	/** Numéro et heure du verrou présent ; 0 sans verrou. */
+	void ReadLock(int32& OutPid, int64& OutStamp) const;
+	bool ReadSealed(const std::string& Name, FBSSaveValue& Out) const;
+	void CheckAbandon();
+	void CountUnplayed(const FBSSaveValue& Info);
+	void ClearFile(const std::string& Name);
+	void AddHeroStats(EBSMatchResult Result, const FBSMatchMeasures& M);
+	void Notify(const FString& Text);
+	void Fail(const FString& Text) const;
+};

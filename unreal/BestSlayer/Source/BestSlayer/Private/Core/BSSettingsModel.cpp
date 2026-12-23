@@ -1,0 +1,566 @@
+#include "Core/BSSettingsModel.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace BSSettingsModelDetail
+{
+	bool Holds(const std::vector<std::string>& List, const std::string& V)
+	{
+		return std::find(List.begin(), List.end(), V) != List.end();
+	}
+
+	constexpr double Pi = 3.14159265358979323846;
+
+	const TCHAR* const Moving = TEXT("Déplacement");
+	const TCHAR* const Fight = TEXT("Combat");
+	const TCHAR* const Screen = TEXT("Interface");
+	const TCHAR* const Camera = TEXT("Caméra");
+	const TCHAR* const Offers = TEXT("Offres d'amélioration");
+
+	/** Caméra au stick : suspendue pendant une offre. */
+	const std::vector<std::string> OfferSuspended = {"look_left", "look_right", "look_up", "look_down"};
+	/** Pause et retour, plein écran, pause à la manette. */
+	const std::vector<std::string> Reserved = {"Escape", "F11", "Gamepad_Special_Right"};
+
+	struct FKeyName
+	{
+		const char* Key;
+		const TCHAR* Label;
+	};
+
+	/** Touches connues hors lettres, chiffres et touches de fonction. */
+	const FKeyName Names[] = {
+		{"SpaceBar", TEXT("Espace")}, {"Tab", TEXT("Tab")}, {"Enter", TEXT("Entrée")}, {"BackSpace", TEXT("Retour arrière")},
+		{"CapsLock", TEXT("Verr. Maj")}, {"LeftShift", TEXT("Maj")}, {"LeftControl", TEXT("Ctrl")}, {"LeftAlt", TEXT("Alt")},
+		{"Escape", TEXT("Échap")}, {"Left", TEXT("←")}, {"Right", TEXT("→")}, {"Up", TEXT("↑")}, {"Down", TEXT("↓")},
+		{"Insert", TEXT("Inser")}, {"Delete", TEXT("Suppr")}, {"Home", TEXT("Début")}, {"End", TEXT("Fin")},
+		{"PageUp", TEXT("Page ↑")}, {"PageDown", TEXT("Page ↓")},
+		{"NumPadZero", TEXT("Pavé 0")}, {"NumPadOne", TEXT("Pavé 1")}, {"NumPadTwo", TEXT("Pavé 2")}, {"NumPadThree", TEXT("Pavé 3")},
+		{"NumPadFour", TEXT("Pavé 4")}, {"NumPadFive", TEXT("Pavé 5")}, {"NumPadSix", TEXT("Pavé 6")}, {"NumPadSeven", TEXT("Pavé 7")},
+		{"NumPadEight", TEXT("Pavé 8")}, {"NumPadNine", TEXT("Pavé 9")}, {"Multiply", TEXT("Pavé *")}, {"Add", TEXT("Pavé +")},
+		{"Subtract", TEXT("Pavé -")}, {"Decimal", TEXT("Pavé .")}, {"Divide", TEXT("Pavé /")},
+		{"Zero", TEXT("0")}, {"One", TEXT("1")}, {"Two", TEXT("2")}, {"Three", TEXT("3")}, {"Four", TEXT("4")},
+		{"Five", TEXT("5")}, {"Six", TEXT("6")}, {"Seven", TEXT("7")}, {"Eight", TEXT("8")}, {"Nine", TEXT("9")},
+		{"Semicolon", TEXT(";")}, {"Equals", TEXT("=")}, {"Comma", TEXT(",")}, {"Hyphen", TEXT("-")}, {"Underscore", TEXT("_")},
+		{"Period", TEXT(".")}, {"Slash", TEXT("/")}, {"Tilde", TEXT("~")}, {"LeftBracket", TEXT("[")}, {"Backslash", TEXT("\\")},
+		{"RightBracket", TEXT("]")}, {"Apostrophe", TEXT("'")}, {"Quote", TEXT("\"")}, {"Ampersand", TEXT("&")}, {"Asterix", TEXT("*")},
+		{"Caret", TEXT("^")}, {"Colon", TEXT(":")}, {"Dollar", TEXT("$")}, {"Exclamation", TEXT("!")}, {"LeftParantheses", TEXT("(")},
+		{"RightParantheses", TEXT(")")}, {"A_AccentGrave", TEXT("À")}, {"E_AccentGrave", TEXT("È")}, {"E_AccentAigu", TEXT("É")},
+		{"C_Cedille", TEXT("Ç")}, {"Section", TEXT("§")},
+		{"LeftMouseButton", TEXT("Clic gauche")}, {"RightMouseButton", TEXT("Clic droit")}, {"MiddleMouseButton", TEXT("Clic molette")},
+		{"ThumbMouseButton", TEXT("Souris 4")}, {"ThumbMouseButton2", TEXT("Souris 5")},
+		{"MouseScrollUp", TEXT("Molette ↑")}, {"MouseScrollDown", TEXT("Molette ↓")},
+		{"Gamepad_FaceButton_Bottom", TEXT("A")}, {"Gamepad_FaceButton_Right", TEXT("B")}, {"Gamepad_FaceButton_Left", TEXT("X")},
+		{"Gamepad_FaceButton_Top", TEXT("Y")}, {"Gamepad_LeftShoulder", TEXT("LB")}, {"Gamepad_RightShoulder", TEXT("RB")},
+		{"Gamepad_LeftTrigger", TEXT("LT")}, {"Gamepad_RightTrigger", TEXT("RT")}, {"Gamepad_LeftThumbstick", TEXT("L3")},
+		{"Gamepad_RightThumbstick", TEXT("R3")}, {"Gamepad_Special_Left", TEXT("View")}, {"Gamepad_Special_Right", TEXT("Menu")},
+		{"Gamepad_DPad_Up", TEXT("Croix ↑")}, {"Gamepad_DPad_Down", TEXT("Croix ↓")}, {"Gamepad_DPad_Left", TEXT("Croix ←")},
+		{"Gamepad_DPad_Right", TEXT("Croix →")},
+		{"Gamepad_LeftStick_Up", TEXT("Stick G ↑")}, {"Gamepad_LeftStick_Down", TEXT("Stick G ↓")},
+		{"Gamepad_LeftStick_Left", TEXT("Stick G ←")}, {"Gamepad_LeftStick_Right", TEXT("Stick G →")},
+		{"Gamepad_RightStick_Up", TEXT("Stick D ↑")}, {"Gamepad_RightStick_Down", TEXT("Stick D ↓")},
+		{"Gamepad_RightStick_Left", TEXT("Stick D ←")}, {"Gamepad_RightStick_Right", TEXT("Stick D →")},
+	};
+
+	bool IsLetter(const std::string& Key) { return Key.size() == 1 && Key[0] >= 'A' && Key[0] <= 'Z'; }
+
+	/** « F1 » à « F12 ». */
+	bool IsFunction(const std::string& Key)
+	{
+		if (Key.size() < 2 || Key.size() > 3 || Key[0] != 'F' || Key[1] < '1' || Key[1] > '9')
+		{
+			return false;
+		}
+		return Key.size() == 2 || (Key[1] == '1' && Key[2] >= '0' && Key[2] <= '2');
+	}
+
+	const FKeyName* NameOf(const std::string& Key)
+	{
+		for (const FKeyName& N : Names)
+		{
+			if (Key == N.Key)
+			{
+				return &N;
+			}
+		}
+		return nullptr;
+	}
+
+	// --- Visiteurs --------------------------------------------------------------------------------------------------------
+
+	/** Valeur lue vers un réglage, avec ses bornes ; rend faux si le type ne convient pas. */
+	struct FTake
+	{
+		static bool Flag(const FBSSaveValue& In, bool& V)
+		{
+			if (!In.IsBool()) { return false; }
+			V = In.AsBool();
+			return true;
+		}
+		static bool Number(const FBSSaveValue& In, double& V, double Lo, double Hi)
+		{
+			if (!In.IsNumber() || (In.GetType() == FBSSaveValue::EType::Float && std::isnan(In.AsDouble(std::nan(""))))) { return false; }
+			V = std::clamp(In.AsDouble(), Lo, Hi);
+			return true;
+		}
+		static bool Whole(const FBSSaveValue& In, int32& V, int32 Lo, int32 Hi)
+		{
+			double N = 0.0;
+			if (!Number(In, N, Lo, Hi)) { return false; }
+			V = static_cast<int32>(std::lround(N));
+			return true;
+		}
+		static bool Choice(const FBSSaveValue& In, int32& V, std::initializer_list<const char*> Options)
+		{
+			int32 I = 0;
+			for (const char* Option : Options)
+			{
+				if (In.IsText() && In.AsText() == Option)
+				{
+					V = I;
+					return true;
+				}
+				++I;
+			}
+			return false;
+		}
+	};
+
+	struct FReadVisitor
+	{
+		const FBSSaveValue& Root;
+		void Flag(const char* Section, const char* Name, bool& V) const { FTake::Flag(Root[Section][Name], V); }
+		void Number(const char* Section, const char* Name, double& V, double Lo, double Hi) const { FTake::Number(Root[Section][Name], V, Lo, Hi); }
+		void Whole(const char* Section, const char* Name, int32& V, int32 Lo, int32 Hi) const { FTake::Whole(Root[Section][Name], V, Lo, Hi); }
+		void Choice(const char* Section, const char* Name, int32& V, std::initializer_list<const char*> O) const { FTake::Choice(Root[Section][Name], V, O); }
+	};
+
+	const char* OptionAt(std::initializer_list<const char*> Options, int32 I)
+	{
+		return *(Options.begin() + std::clamp<int32>(I, 0, static_cast<int32>(Options.size()) - 1));
+	}
+
+	struct FWriteVisitor
+	{
+		FBSSaveValue& Root;
+		void Flag(const char* Section, const char* Name, const bool& V) const { Root.Edit(Section).Set(Name, V); }
+		void Number(const char* Section, const char* Name, const double& V, double Lo, double Hi) const { Root.Edit(Section).Set(Name, std::isfinite(V) ? std::clamp(V, Lo, Hi) : Lo); }
+		void Whole(const char* Section, const char* Name, const int32& V, int32 Lo, int32 Hi) const { Root.Edit(Section).Set(Name, std::clamp(V, Lo, Hi)); }
+		void Choice(const char* Section, const char* Name, const int32& V, std::initializer_list<const char*> O) const { Root.Edit(Section).Set(Name, OptionAt(O, V)); }
+	};
+
+	struct FSetVisitor
+	{
+		const std::string& Key;
+		const FBSSaveValue& Value;
+		bool bDone = false;
+		bool Mine(const char* Section, const char* Name) const { return Key == std::string(Section) + "/" + Name; }
+		void Flag(const char* Section, const char* Name, bool& V) { if (Mine(Section, Name)) { bDone = FTake::Flag(Value, V); } }
+		void Number(const char* Section, const char* Name, double& V, double Lo, double Hi) { if (Mine(Section, Name)) { bDone = FTake::Number(Value, V, Lo, Hi); } }
+		void Whole(const char* Section, const char* Name, int32& V, int32 Lo, int32 Hi) { if (Mine(Section, Name)) { bDone = FTake::Whole(Value, V, Lo, Hi); } }
+		void Choice(const char* Section, const char* Name, int32& V, std::initializer_list<const char*> O) { if (Mine(Section, Name)) { bDone = FTake::Choice(Value, V, O); } }
+	};
+
+	/** Action → axe (« move », « look ») et sens ; faux pour un simple bouton. */
+	bool AxisOf(const std::string& Action, std::string& OutAxis, EBSMapKind& OutKind)
+	{
+		struct FAxis { const char* Action; const char* Axis; EBSMapKind Kind; };
+		static const FAxis All[] = {
+			{"move_forward", "move", EBSMapKind::Up}, {"move_back", "move", EBSMapKind::Down},
+			{"move_left", "move", EBSMapKind::Left}, {"move_right", "move", EBSMapKind::Right},
+			{"look_up", "look", EBSMapKind::Up}, {"look_down", "look", EBSMapKind::Down},
+			{"look_left", "look", EBSMapKind::Left}, {"look_right", "look", EBSMapKind::Right}};
+		for (const FAxis& A : All)
+		{
+			if (Action == A.Action)
+			{
+				OutAxis = A.Axis;
+				OutKind = A.Kind;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Les quatre sens sont sur le même stick, dans l'ordre : « Gamepad_Left2D » ou « Gamepad_Right2D », sinon vide. */
+	std::string WholeStick(const FBSBindings& B, const char* const (&Four)[4])
+	{
+		for (const char* Side : {"Left", "Right"})
+		{
+			const std::string Base = std::string("Gamepad_") + Side + "Stick_";
+			if (B.Get(Four[0], EBSBindSlot::Gamepad) == Base + "Up" && B.Get(Four[1], EBSBindSlot::Gamepad) == Base + "Down"
+				&& B.Get(Four[2], EBSBindSlot::Gamepad) == Base + "Left" && B.Get(Four[3], EBSBindSlot::Gamepad) == Base + "Right")
+			{
+				return std::string("Gamepad_") + Side + "2D";
+			}
+		}
+		return std::string();
+	}
+}
+
+// --- Disposition du clavier ----------------------------------------------------------------------------------------------
+
+FBSKeyLayout::FBSKeyLayout()
+{
+	for (int32 I = 0; I < 26; ++I)
+	{
+		Letters[I] = static_cast<char>('A' + I);
+	}
+}
+
+void FBSKeyLayout::Validate()
+{
+	bool Seen[26] = {};
+	for (const char L : Letters)
+	{
+		if (L < 'A' || L > 'Z' || Seen[L - 'A'])
+		{
+			*this = FBSKeyLayout();
+			return;
+		}
+		Seen[L - 'A'] = true;
+	}
+}
+
+std::string FBSKeyLayout::ToShown(const std::string& Key) const
+{
+	return BSSettingsModelDetail::IsLetter(Key) ? std::string(1, Letters[Key[0] - 'A']) : Key;
+}
+
+std::string FBSKeyLayout::ToPhysical(const std::string& Key) const
+{
+	for (int32 I = 0; BSSettingsModelDetail::IsLetter(Key) && I < 26; ++I)
+	{
+		if (Letters[I] == Key[0])
+		{
+			return std::string(1, static_cast<char>('A' + I));
+		}
+	}
+	return Key;
+}
+
+FBSKeyLayout FBSKeyLayout::Azerty()
+{
+	FBSKeyLayout Out;
+	Out.Set('Q', 'A');
+	Out.Set('A', 'Q');
+	Out.Set('W', 'Z');
+	Out.Set('Z', 'W');
+	return Out;
+}
+
+std::string FBSBindings::Get(const std::string& Action, EBSBindSlot Slot) const
+{
+	const auto It = Keys.find(Action);
+	return It == Keys.end() ? std::string() : It->second.Of(Slot);
+}
+
+// --- Réglages --------------------------------------------------------------------------------------------------------------
+
+FBSGameSettings BSSettingsModel::Read(const FBSSaveValue& Root)
+{
+	FBSGameSettings S;
+	Visit(S, BSSettingsModelDetail::FReadVisitor{Root});
+	return S;
+}
+
+void BSSettingsModel::Write(const FBSGameSettings& S, FBSSaveValue& Root)
+{
+	Visit(S, BSSettingsModelDetail::FWriteVisitor{Root});
+}
+
+bool BSSettingsModel::Set(FBSGameSettings& S, const std::string& Key, const FBSSaveValue& Value)
+{
+	BSSettingsModelDetail::FSetVisitor V{Key, Value};
+	Visit(S, V);
+	return V.bDone;
+}
+
+FBSSaveValue BSSettingsModel::Get(const FBSGameSettings& S, const std::string& Key)
+{
+	FBSSaveValue Root = FBSSaveValue::Object();
+	Write(S, Root);
+	const size_t Slash = Key.find('/');
+	return Slash == std::string::npos ? FBSSaveValue() : Root[Key.substr(0, Slash)][Key.substr(Slash + 1)];
+}
+
+double BSSettingsModel::EffectiveRenderScale(int32 WindowHeight, double Wanted, bool bNative)
+{
+	if (bNative)
+	{
+		return 1.0;
+	}
+	if (WindowHeight <= RenderHeight)
+	{
+		return Wanted;
+	}
+	return std::clamp(Wanted * RenderHeight / WindowHeight, 0.25, 1.0);
+}
+
+double BSSettingsModel::HorizontalFov(double VerticalDeg, double Aspect)
+{
+	const double Half = VerticalDeg * BSSettingsModelDetail::Pi / 360.0;
+	return 2.0 * std::atan(std::tan(Half) * Aspect) * 180.0 / BSSettingsModelDetail::Pi;
+}
+
+std::string BSSettingsModel::LanguageOf(int32 Setting, const std::string& SystemLocale)
+{
+	if (Setting == 1 || Setting == 2)
+	{
+		return Setting == 1 ? "fr" : "en";
+	}
+	const bool bFrench = SystemLocale.size() >= 2 && (SystemLocale[0] == 'f' || SystemLocale[0] == 'F') && (SystemLocale[1] == 'r' || SystemLocale[1] == 'R')
+		&& (SystemLocale.size() == 2 || SystemLocale[2] == '_' || SystemLocale[2] == '-');
+	return bFrench ? "fr" : "en";
+}
+
+// --- Actions ---------------------------------------------------------------------------------------------------------------
+
+const std::vector<FBSInputActionDef>& BSSettingsModel::Actions()
+{
+	using namespace BSSettingsModelDetail;
+	static const std::vector<FBSInputActionDef> All = {
+		{"move_forward", TEXT("Avancer"), Moving, "W", "Gamepad_LeftStick_Up", {}, false},
+		{"move_back", TEXT("Reculer"), Moving, "S", "Gamepad_LeftStick_Down", {}, false},
+		{"move_left", TEXT("Gauche"), Moving, "A", "Gamepad_LeftStick_Left", {}, false},
+		{"move_right", TEXT("Droite"), Moving, "D", "Gamepad_LeftStick_Right", {}, false},
+		{"jump", TEXT("Saut"), Moving, "SpaceBar", "Gamepad_FaceButton_Bottom", {}, false},
+		// B en plus de RB : le portage Unreal du dash répondait déjà aux deux
+		{"dash", TEXT("Dash"), Moving, "LeftShift", "Gamepad_RightShoulder", {"Gamepad_FaceButton_Right"}, false},
+		{"attack", TEXT("Attaque (combo)"), Fight, "LeftMouseButton", "Gamepad_RightTrigger", {}, false},
+		{"skill", TEXT("Compétence"), Fight, "RightMouseButton", "Gamepad_LeftTrigger", {}, false},
+		{"ultimate", TEXT("Ultime"), Fight, "E", "Gamepad_FaceButton_Top", {}, false},
+		{"sheet", TEXT("Tableau de bord (maintenir)"), Screen, "Tab", "Gamepad_Special_Left", {}, false},
+		{"interact", TEXT("Interagir"), Screen, "F", "Gamepad_FaceButton_Left", {}, false},
+		{"look_left", TEXT("Caméra gauche"), Camera, "", "Gamepad_RightStick_Left", {}, false},
+		{"look_right", TEXT("Caméra droite"), Camera, "", "Gamepad_RightStick_Right", {}, false},
+		{"look_up", TEXT("Caméra haut"), Camera, "", "Gamepad_RightStick_Up", {}, false},
+		{"look_down", TEXT("Caméra bas"), Camera, "", "Gamepad_RightStick_Down", {}, false},
+		{"open_offer", TEXT("Ouvrir puis prendre"), Offers, "C", "Gamepad_LeftShoulder", {"ThumbMouseButton"}, false},
+		{"offer_prev", TEXT("Carte précédente"), Offers, "MouseScrollUp", "Gamepad_RightStick_Left", {"Left", "Gamepad_DPad_Left"}, true},
+		{"offer_next", TEXT("Carte suivante"), Offers, "MouseScrollDown", "Gamepad_RightStick_Right", {"Right", "Gamepad_DPad_Right"}, true},
+		{"offer_reroll", TEXT("Relancer (maintenir)"), Offers, "R", "Gamepad_DPad_Up", {}, true},
+		{"team_signal", TEXT("Signal (ennemi, objet ou ralliement)"), Screen, "MiddleMouseButton", "Gamepad_DPad_Down", {"G"}, false},
+		{"pvp_sends", TEXT("Envois de monstres (PvP)"), Screen, "B", "Gamepad_RightThumbstick", {}, false},
+	};
+	return All;
+}
+
+const FBSInputActionDef* BSSettingsModel::FindAction(const std::string& Id)
+{
+	for (const FBSInputActionDef& A : Actions())
+	{
+		if (Id == A.Id)
+		{
+			return &A;
+		}
+	}
+	return nullptr;
+}
+
+FBSBindings BSSettingsModel::DefaultBindings()
+{
+	FBSBindings Out;
+	for (const FBSInputActionDef& A : Actions())
+	{
+		Out.Keys[A.Id] = FBSBindings::FPair{A.Keyboard, A.Gamepad};
+	}
+	return Out;
+}
+
+EBSBindSlot BSSettingsModel::SlotOf(const std::string& Key)
+{
+	return Key.compare(0, 8, "Gamepad_") == 0 ? EBSBindSlot::Gamepad : EBSBindSlot::Keyboard;
+}
+
+std::string BSSettingsModel::Canonical(const std::string& Key)
+{
+	return Key == "RightShift" || Key == "RightControl" || Key == "RightAlt" ? "Left" + Key.substr(5) : Key;
+}
+
+bool BSSettingsModel::IsBindable(const std::string& Key)
+{
+	using namespace BSSettingsModelDetail;
+	return !Holds(Reserved, Key) && (IsLetter(Key) || IsFunction(Key) || NameOf(Key) != nullptr);
+}
+
+FString BSSettingsModel::LabelOf(const std::string& Key, const FBSKeyLayout& Layout)
+{
+	if (Key.empty())
+	{
+		return TEXT("—");
+	}
+	const BSSettingsModelDetail::FKeyName* const Name = BSSettingsModelDetail::NameOf(Canonical(Key));
+	return Name != nullptr ? FString(Name->Label) : BSSaveJson::FromUtf8(Layout.ToShown(Key));
+}
+
+bool BSSettingsModel::CanShare(const std::string& A, const std::string& B)
+{
+	using namespace BSSettingsModelDetail;
+	const FBSInputActionDef* const First = FindAction(A);
+	const FBSInputActionDef* const Second = FindAction(B);
+	return First != nullptr && Second != nullptr
+		&& ((First->bOffer && Holds(OfferSuspended, B)) || (Second->bOffer && Holds(OfferSuspended, A)));
+}
+
+std::string BSSettingsModel::FindConflict(const FBSBindings& B, const std::string& Action, const std::string& Key)
+{
+	if (!Key.empty())
+	{
+		for (const FBSInputActionDef& Other : Actions())
+		{
+			if (Action != Other.Id && !CanShare(Action, Other.Id) && B.Get(Other.Id, SlotOf(Key)) == Key)
+			{
+				return Other.Id;
+			}
+		}
+	}
+	return std::string();
+}
+
+std::vector<std::string> BSSettingsModel::Assign(FBSBindings& B, const std::string& Action, const std::string& Key)
+{
+	std::vector<std::string> Swapped;
+	const std::string Wanted = Canonical(Key);
+	if (FindAction(Action) == nullptr || !IsBindable(Wanted))
+	{
+		return Swapped;
+	}
+	const EBSBindSlot Slot = SlotOf(Wanted);
+	const std::string Previous = B.Get(Action, Slot);
+	if (Previous == Wanted)
+	{
+		return Swapped;
+	}
+	B.Keys[Action].Of(Slot) = Wanted;
+	// Le stick droit peut servir à la caméra ET aux offres : chaque action qui perd la touche reçoit l'ancienne
+	for (std::string Other = FindConflict(B, Action, Wanted); !Other.empty(); Other = FindConflict(B, Action, Wanted))
+	{
+		B.Keys[Other].Of(Slot).clear();
+		if (FindConflict(B, Other, Previous).empty())
+		{
+			B.Keys[Other].Of(Slot) = Previous;
+		}
+		Swapped.push_back(Other);
+	}
+	return Swapped;
+}
+
+std::vector<std::string> BSSettingsModel::EffectiveExtras(const FBSBindings& B, const std::string& Action)
+{
+	std::vector<std::string> Out;
+	if (const FBSInputActionDef* const Def = FindAction(Action))
+	{
+		for (const std::string& Key : Def->Extras)
+		{
+			if (FindConflict(B, Action, Key).empty())
+			{
+				Out.push_back(Key);
+			}
+		}
+	}
+	return Out;
+}
+
+std::vector<std::string> BSSettingsModel::MissingKeyboard(const FBSBindings& B)
+{
+	std::vector<std::string> Out;
+	for (const FBSInputActionDef& A : Actions())
+	{
+		if (A.Keyboard[0] != '\0' && B.Get(A.Id, EBSBindSlot::Keyboard).empty())
+		{
+			Out.push_back(A.Id);
+		}
+	}
+	return Out;
+}
+
+FBSBindings BSSettingsModel::ReadBindings(const FBSSaveValue& Saved)
+{
+	const FBSBindings Start = DefaultBindings();
+	FBSBindings Out = Start;
+	for (const EBSBindSlot Slot : {EBSBindSlot::Keyboard, EBSBindSlot::Gamepad})
+	{
+		const char* const Name = Slot == EBSBindSlot::Gamepad ? "pad" : "kb";
+		for (const FBSInputActionDef& A : Actions())
+		{
+			const FBSSaveValue& V = Saved[A.Id][Name];
+			const std::string Key = Canonical(V.AsText());
+			// Un texte vide est un choix (touche cédée à une autre action) ; une touche absente reprend son défaut
+			if (V.IsText() && (Key.empty() || (IsBindable(Key) && SlotOf(Key) == Slot)))
+			{
+				Out.Keys[A.Id].Of(Slot) = Key;
+			}
+		}
+		for (const FBSInputActionDef& A : Actions())
+		{
+			if (!FindConflict(Out, A.Id, Out.Get(A.Id, Slot)).empty())
+			{
+				// Fichier modifié à la main : deux actions sur la même touche. Tout l'emplacement repart des touches de départ.
+				for (const FBSInputActionDef& Each : Actions())
+				{
+					Out.Keys[Each.Id].Of(Slot) = Start.Get(Each.Id, Slot);
+				}
+				break;
+			}
+		}
+	}
+	return Out;
+}
+
+FBSSaveValue BSSettingsModel::WriteBindings(const FBSBindings& B)
+{
+	FBSSaveValue Out = FBSSaveValue::Object();
+	for (const FBSInputActionDef& A : Actions())
+	{
+		FBSSaveValue& Line = Out.Edit(A.Id);
+		Line.Set("kb", B.Get(A.Id, EBSBindSlot::Keyboard));
+		Line.Set("pad", B.Get(A.Id, EBSBindSlot::Gamepad));
+	}
+	return Out;
+}
+
+std::vector<FBSMappedKey> BSSettingsModel::Resolve(const FBSBindings& B, const FBSKeyLayout& Layout)
+{
+	using namespace BSSettingsModelDetail;
+	static const char* const Move[4] = {"move_forward", "move_back", "move_left", "move_right"};
+	static const char* const Look[4] = {"look_up", "look_down", "look_left", "look_right"};
+	std::vector<FBSMappedKey> Out;
+	const std::string MoveStick = WholeStick(B, Move);
+	const std::string LookStick = WholeStick(B, Look);
+	if (!MoveStick.empty()) { Out.push_back(FBSMappedKey{"move", MoveStick, EBSMapKind::Stick}); }
+	if (!LookStick.empty()) { Out.push_back(FBSMappedKey{"look", LookStick, EBSMapKind::Stick}); }
+	for (const FBSInputActionDef& A : Actions())
+	{
+		FBSMappedKey Line;
+		Line.Action = A.Id;
+		std::string Axis;
+		if (AxisOf(A.Id, Axis, Line.Kind))
+		{
+			Line.Action = Axis;
+		}
+		const bool bWhole = (Axis == "move" && !MoveStick.empty()) || (Axis == "look" && !LookStick.empty());
+		std::vector<std::string> Keys = EffectiveExtras(B, A.Id);
+		Keys.push_back(B.Get(A.Id, EBSBindSlot::Keyboard));
+		if (!bWhole)
+		{
+			Keys.push_back(B.Get(A.Id, EBSBindSlot::Gamepad));
+		}
+		for (const std::string& Key : Keys)
+		{
+			if (Key.empty())
+			{
+				continue;
+			}
+			Line.Key = Layout.ToShown(Key);
+			Out.push_back(Line);
+			if (Key == "LeftShift" || Key == "LeftControl" || Key == "LeftAlt")
+			{
+				Line.Key = "Right" + Key.substr(4);
+				Out.push_back(Line);
+			}
+		}
+	}
+	return Out;
+}
