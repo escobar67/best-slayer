@@ -6,6 +6,7 @@
 
 class UPointLightComponent;
 class USceneComponent;
+class UStaticMesh;
 class UStaticMeshComponent;
 
 /** Repère de la partie dans l'arène. */
@@ -45,8 +46,10 @@ class BESTSLAYER_API ABSMatchMarker : public AActor
 public:
 	ABSMatchMarker();
 
-	/** Pose un repère, pieds en Feet. Life > 0 : durée de l'annonce (s), qui règle la montée des éclats. Scale : gabarit (Élite, boss). */
-	static ABSMatchMarker* Drop(UWorld& World, EBSMatchMark Kind, const FVector& Feet, float YawDeg, float Life = 0.f, bool bRift = false, float Scale = 1.f);
+	/** Pose un repère, pieds en Feet. Life > 0 : durée de l'annonce (s), qui règle la montée des éclats. Scale : gabarit (Élite, boss).
+	 *  Model : maillage importé déjà chargé (épave du convoi) ; nul : formes simples. */
+	static ABSMatchMarker* Drop(UWorld& World, EBSMatchMark Kind, const FVector& Feet, float YawDeg, float Life = 0.f, bool bRift = false, float Scale = 1.f,
+		UStaticMesh* Model = nullptr);
 	/** Porte : ouverte, en violet pour une vague de Faille. Faille Instable : ouverte, sa cassure s'embrase. */
 	void SetOpen(bool bInOpen, bool bRift);
 	/** Le repère s'efface en FadeS puis se détruit. */
@@ -85,6 +88,10 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Curtain;
 	/** Gabarit demandé. */
 	float SizeK = 1.f;
+	/** Maillage importé qui remplace les formes simples (convoi) ; nul : formes simples. */
+	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Model;
+	/** Pose le maillage importé, avant vers +X ; faux s'il n'y en a pas. */
+	bool PutModel();
 
 	EBSMatchMark Kind = EBSMatchMark::Altar;
 	FLinearColor Color = FLinearColor::White;
