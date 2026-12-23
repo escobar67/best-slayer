@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "Tutorial/BSPracticeRules.h"
+#include "Tutorial/BSTrainingDanger.h"
 #include "Tutorial/BSTrainingDraw.h"
 #include "UI/Menus/BSMenuCatalog.h"
 
@@ -29,6 +30,8 @@ public:
 	int32 BossPhase = 1;
 	/** Héros à terre, avant sa relance. */
 	bool bDown = false;
+	/** Coups reçus, dangers hors de l'image et entrée du boss. */
+	FBSTrainingDanger Danger;
 	virtual void Paint(IBSMenuCanvas& C) const override;
 
 protected:

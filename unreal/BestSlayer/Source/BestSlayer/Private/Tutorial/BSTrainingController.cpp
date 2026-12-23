@@ -6,6 +6,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerInput.h"
 #include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -75,6 +76,11 @@ bool ABSTrainingController::Attach(ABSTrainingStage* InStage)
 	ScreenWidget->SetScreen(nullptr);
 	ScreenWidget->AddToViewport(BSTrainingControllerDetail::ScreenZ);
 	Stage = InStage;
+	if (PlayerInput != nullptr)
+	{
+		// Le moteur lie F1 à la vue en fil de fer hors version publiée : ici, F1 ouvre le panneau
+		PlayerInput->DebugExecBindings.RemoveAll([](const FKeyBind& Bind) { return Bind.Key == EKeys::F1; });
+	}
 	ApplySettings();
 	return true;
 }
@@ -108,7 +114,7 @@ bool ABSTrainingController::IsBusy() const
 {
 	const UWorld* World = GetWorld();
 	const UBSMenuSubsystem* Menus = World != nullptr ? World->GetSubsystem<UBSMenuSubsystem>() : nullptr;
-	return (Screen.IsValid() && Hold != EBSTrainingHold::None) || UGameplayStatics::IsGamePaused(this) || (Menus != nullptr && Menus->IsMenuOpen());
+	return Screen.IsValid() || UGameplayStatics::IsGamePaused(this) || (Menus != nullptr && Menus->IsMenuOpen());
 }
 
 // --- Écrans --------------------------------------------------------------------------------------------------------
@@ -129,12 +135,9 @@ void ABSTrainingController::ShowScreen(const TSharedPtr<FBSMenuScreen>& InScreen
 	Screen->Env.bReduceMotion = Settings.bReduceMotion;
 	Screen->Env.bPhotosensitive = Settings.bPhotosensitive;
 	bShowMouseCursor = true;
-	if (Hold != EBSTrainingHold::None)
-	{
-		// Une direction tenue à l'ouverture ne doit pas rester enfoncée pour le héros
-		FlushPressedKeys();
-		LockHero(true);
-	}
+	// Une direction tenue à l'ouverture ne doit pas rester enfoncée pour le héros
+	FlushPressedKeys();
+	LockHero(true);
 	if (Hold == EBSTrainingHold::World)
 	{
 		UGameplayStatics::SetGamePaused(this, true);
@@ -146,8 +149,9 @@ void ABSTrainingController::ShowScreen(const TSharedPtr<FBSMenuScreen>& InScreen
 
 void ABSTrainingController::FocusScreen()
 {
-	if (Hold == EBSTrainingHold::None)
+	if (Hold != EBSTrainingHold::World)
 	{
+		// Ce que l'écran n'utilise pas remonte au jeu : la touche du panneau et les raccourcis des boss
 		FInputModeGameAndUI Mode;
 		Mode.SetWidgetToFocus(ScreenWidget->TakeWidget());
 		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
@@ -173,10 +177,7 @@ void ABSTrainingController::CloseScreen()
 	{
 		UGameplayStatics::SetGamePaused(this, false);
 	}
-	if (Hold != EBSTrainingHold::None)
-	{
-		LockHero(false);
-	}
+	LockHero(false);
 	bPauseScreen = false;
 	bOptions = false;
 	bShowMouseCursor = false;
@@ -205,6 +206,7 @@ void ABSTrainingController::OpenPause()
 	if (ABSTrainingStage* S = Stage.Get())
 	{
 		Run.Level = S->GetHeroLevel();
+		S->FillPause(Run);
 	}
 	ShowScreen(MakeShared<FBSMenuPause>(Catalog, Run), EBSTrainingHold::World);
 	bPauseScreen = Screen.IsValid();
@@ -284,7 +286,8 @@ void ABSTrainingController::Dispatch()
 void ABSTrainingController::ReadKeys()
 {
 	ABSTrainingStage* S = Stage.Get();
-	if (S == nullptr || (Screen.IsValid() && Hold != EBSTrainingHold::None))
+	// Panneau ouvert : sa propre touche le referme et les raccourcis des boss marchent encore ; le reste attend
+	if (S == nullptr || (Screen.IsValid() && Hold == EBSTrainingHold::World))
 	{
 		return;
 	}

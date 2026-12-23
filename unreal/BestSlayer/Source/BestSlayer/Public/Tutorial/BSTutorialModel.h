@@ -121,6 +121,9 @@ namespace BSTutorial
 	/** Événements qu'un coup porté par le joueur sur un mannequin valide. */
 	BESTSLAYER_API TArray<FString> EventsOfHit(const FString& Tag);
 
+	/** Nom d'une technique réussie (`combo_cue` du héros : « charge_ready », « dash_followup »…) ; vide si Godot n'en dit rien. */
+	BESTSLAYER_API FString ComboText(const FBSMenuTexts& Texts, const FString& Kind, bool bPad);
+
 	/** Premier objet de chaque rareté demandée, permis au héros (loot_items.json) ; Art : card_art.json. Déterministe. */
 	BESTSLAYER_API TArray<FBSMenuPicked> SampleCards(const FBSFlatJson& Loot, const FBSFlatJson& Art, const FString& HeroId, const TArray<FString>& Rarities);
 	/** Emblème d'un objet (chemin relatif à assets/ui), résolu comme card_art.json le décrit. */

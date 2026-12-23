@@ -325,3 +325,34 @@ TArray<FBSMenuPicked> BSTutorial::SampleCards(const FBSFlatJson& Loot, const FBS
 	}
 	return Out;
 }
+
+FString BSTutorial::ComboText(const FBSMenuTexts& Texts, const FString& Kind, bool bPad)
+{
+	struct FRow
+	{
+		const TCHAR* Kind;
+		const TCHAR* Text;
+		/** Action dont la touche remplit le texte ; vide : aucune. */
+		const TCHAR* Action;
+	};
+	// hub.gd > _show_combo_cue : les autres repères se lisent déjà dans l'effet
+	static const FRow Rows[] = {
+		{TEXT("dash_followup"), TEXT("hub.percee_touchee_pour_enchainer"), TEXT("attack")},
+		{TEXT("plunge_followup"), TEXT("hub.plongee_touchee_apres_la"), TEXT("attack")},
+		{TEXT("charge_ready"), TEXT("cue.charge_ready"), TEXT("attack")},
+		{TEXT("charge_full"), TEXT("cue.charge_full"), TEXT("")},
+		{TEXT("charge_followup"), TEXT("cue.charge_followup"), TEXT("attack")},
+		{TEXT("perfect_guard"), TEXT("cue.perfect_guard"), TEXT("")},
+		{TEXT("esquive_lue"), TEXT("cue.read_dodge"), TEXT("")},
+		{TEXT("second_wind"), TEXT("cue.second_wind"), TEXT("")},
+		{TEXT("second_wind_ready"), TEXT("cue.second_wind_ready"), TEXT("")}};
+	for (const FRow& Row : Rows)
+	{
+		if (Kind == FString(Row.Kind))
+		{
+			const FString Action(Row.Action);
+			return Action.IsEmpty() ? Texts.Get(Row.Text) : Texts.Format(Row.Text, {KeyName(Action, bPad)});
+		}
+	}
+	return FString();
+}

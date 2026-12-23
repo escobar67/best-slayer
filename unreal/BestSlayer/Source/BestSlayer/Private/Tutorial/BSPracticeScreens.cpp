@@ -10,6 +10,8 @@ namespace BSPracticeScreensDetail
 
 void FBSPracticeOverlay::OnTick(float Dt)
 {
+	Danger.Health = bDown || Hero.MaxHealth <= 0.f ? 1.f : Hero.Health / Hero.MaxHealth;
+	Danger.Tick(Dt);
 	if (Boss.IsEmpty() || BossRatio > BossTrail)
 	{
 		BossTrail = BossRatio;
@@ -23,10 +25,17 @@ void FBSPracticeOverlay::Paint(IBSMenuCanvas& C) const
 	using namespace BSPracticeScreensDetail;
 	// Centré dans ce que le panneau laisse libre
 	const float Room = bPanel ? C.Width() - 518.f : C.Width();
+	Danger.PaintUnder(C, Env);
+	if (!bDown)
+	{
+		Danger.PaintOver(C, Env, Room);
+	}
+	const FBSMenuLayer Seen(C, Opacity);
 	BSTrainingDraw::Crosshair(C, Aim, Hero.Spread);
 	BSTrainingDraw::Vitals(C, Hero, Env.bPad, bShield, Room);
-	if (!Boss.IsEmpty())
+	if (!Boss.IsEmpty() && Danger.BarAlpha() > 0.01f)
 	{
+		const FBSMenuLayer BarIn(C, Danger.BarAlpha());
 		const float W = FMath::Min(780.f, Room - 120.f);
 		const float X = (Room - W) * 0.5f;
 		C.Gradient({X - 60.f, 26.f, W + 120.f, 84.f}, true, {{0.f, InkGround.WithA(0.f)}, {0.15f, InkGround.WithA(0.62f)}, {0.85f, InkGround.WithA(0.62f)}, {1.f, InkGround.WithA(0.f)}});

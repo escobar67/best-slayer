@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "Hero/Demain9/BSDemain9KitComponent.h"
+#include "Hero/Severe/BSSevereKitComponent.h"
 #include "Tutorial/BSTrainingStage.h"
 #include "Tutorial/BSTutorialModel.h"
 #include "Tutorial/BSTutorialScreens.h"
@@ -78,6 +80,7 @@ private:
 	float TakenAge = 0.f;
 	int32 NearStation = -1;
 	float Clock = 0.f;
+	FDelegateHandle BrecheMoves;
 
 	FVector DrillFeet = FVector::ZeroVector;
 	/** Dernière image du héros, pour compter les gestes. */
@@ -90,7 +93,11 @@ private:
 
 	void Record(const FString& EventId, float Amount = 1.f);
 	void HandleStruck(int32 Damage, const FString& Tag, int32 Index);
-	void WatchHero();
+	void WatchHero(float Dt);
+	void BindCombos();
+	void ShowCombo(const FString& Kind);
+	UFUNCTION() void HandleSevereMove(const FBSSevereEventInfo& Event);
+	UFUNCTION() void HandleDemain9Move(const FBSDemain9EventInfo& Event);
 	void StepDrill(float Dt);
 	void Strike();
 	void ReadScreen();

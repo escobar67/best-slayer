@@ -14,14 +14,16 @@
 
 namespace BSTrainingStageDetail
 {
-	/** Jauge remplie seulement quand elle ne l'est pas : le signal « ultime prêt » ne sonne qu'une fois. */
+	/** Remontée d'une jauge vide (s). */
+	constexpr float RefillS = 1.6f;
+
 	template <typename TKit>
-	static void Fill(TKit* Kit)
+	static void Fill(TKit* Kit, float Dt)
 	{
 		if (Kit != nullptr && Kit->GetUltimateRatio() < 1.f)
 		{
 			FBSUltimateGauge& Gauge = Kit->MutableKit().GetGauge();
-			Gauge.SetCharge(Gauge.MaxCharge);
+			Gauge.SetCharge(FMath::Min(Gauge.Ratio() + Dt / RefillS, 1.f) * Gauge.MaxCharge);
 		}
 	}
 }
@@ -78,6 +80,7 @@ void ABSTrainingStage::ReadHero(IBSTrainingOverlay& View) const
 	View.Env.bPad = PC->IsOnGamepad();
 	View.Env.bReduceMotion = PC->GetSettings().bReduceMotion;
 	View.Env.bPhotosensitive = PC->GetSettings().bPhotosensitive;
+	View.Opacity = PC->GetSettings().HudOpacity;
 	View.Aim = Aim;
 	FBSTrainingHero& Out = View.Hero;
 	if (Out.Id.IsEmpty())
@@ -98,16 +101,16 @@ void ABSTrainingStage::ReadHero(IBSTrainingOverlay& View) const
 	Out.Spread = 1.f - FMath::Clamp((R->SinceAttack() - SpreadHoldS) / FMath::Max(SpreadBackS, 0.01f), 0.f, 1.f);
 }
 
-void ABSTrainingStage::RefillUltimate() const
+void ABSTrainingStage::RefillUltimate(float Dt) const
 {
 	const ACharacter* Body = Hero();
 	if (Body == nullptr)
 	{
 		return;
 	}
-	BSTrainingStageDetail::Fill(Body->FindComponentByClass<UBSSevereKitComponent>());
-	BSTrainingStageDetail::Fill(Body->FindComponentByClass<UBSDemain9KitComponent>());
-	BSTrainingStageDetail::Fill(Body->FindComponentByClass<UBSBrecheComponent>());
+	BSTrainingStageDetail::Fill(Body->FindComponentByClass<UBSSevereKitComponent>(), Dt);
+	BSTrainingStageDetail::Fill(Body->FindComponentByClass<UBSDemain9KitComponent>(), Dt);
+	BSTrainingStageDetail::Fill(Body->FindComponentByClass<UBSBrecheComponent>(), Dt);
 }
 
 void ABSTrainingStage::PlayCue(const TCHAR* CueName) const

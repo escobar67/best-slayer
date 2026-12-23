@@ -294,7 +294,7 @@ BS_TEST(FBSTutorialOverlayTest, "BestSlayer.Tutorial.Affichage")
 			// Toutes les étapes, une par une : aucun texte coupé, aucune sortie d'écran
 			for (const FBSTutorialGoal& G : Shipped().Goals)
 			{
-				if (G.Id == FString(TEXT("telegraph"))) { O.NoteHit(); BS_TRUE("reproche", OverlayFlaws(O, FString(TEXT("hub_tuto_zone")) + Tail, Size.W).IsEmpty()); }
+				if (G.Id == FString(TEXT("telegraph"))) { O.NoteCombo(BSTutorial::ComboText(Catalog().Texts, TEXT("charge_ready"), bPad)); BS_TRUE("technique", OverlayFlaws(O, FString(TEXT("hub_tuto_technique")) + Tail, Size.W).IsEmpty()); O.NoteHit(); BS_TRUE("reproche", OverlayFlaws(O, FString(TEXT("hub_tuto_zone")) + Tail, Size.W).IsEmpty()); }
 				if (G.Id == FString(TEXT("rift")))
 				{
 					O.Guide.bOn = true;
@@ -436,6 +436,42 @@ BS_TEST(FBSPracticeScreensTest, "BestSlayer.Practice.Ecrans")
 			BS_TRUE("panneau lisible", Flaw.IsEmpty());
 		}
 	}
+	// Dangers : entrée d'un boss, puis coup de droite, vie basse et menaces hors de l'image
+	for (const float W : {1920.f, 1440.f, 2520.f})
+	{
+		const FString Tail = FString(W < 1500.f ? TEXT("_4_3") : (W > 2000.f ? TEXT("_21_9") : TEXT("")));
+		FBSPracticeOverlay O(Catalog());
+		O.Aim = Aim();
+		O.Hero = Fighter(TEXT("severe"));
+		O.Boss = TEXT("Le Contremaître");
+		O.BossRatio = 1.f;
+		O.Danger.bIntro = true;
+		O.Danger.NoteReveal(TEXT("Le Contremaître"), TEXT("Maître des fourneaux"), FBSMenuColor::Hex(0xFF7A1F));
+		for (int32 I = 0; I < 8; ++I) { O.Tick(0.1f); }
+		BS_TRUE("entrée du boss lisible", OverlayFlaws(O, FString(TEXT("hub_entrainement_entree")) + Tail, W).IsEmpty());
+		O.Danger.bIntro = false;
+		for (int32 I = 0; I < 40; ++I) { O.Tick(0.1f); }
+		O.Hero.Health = O.Hero.MaxHealth * 0.2f;
+		O.Danger.NoteHurt(90.f);
+		const auto Threat = [&O](FBSTrainingThreat::EKind Kind, float X, float Y, float Far)
+		{
+			FBSTrainingThreat T;
+			T.Kind = Kind;
+			T.Way = FBSMenuPoint{X, Y};
+			T.DistM = Far;
+			O.Danger.Threats.Add(T);
+		};
+		Threat(FBSTrainingThreat::EKind::Boss, 1.f, 0.f, 6.f);
+		Threat(FBSTrainingThreat::EKind::Windup, -0.98f, 0.2f, 4.f);
+		Threat(FBSTrainingThreat::EKind::Shot, 0.f, 1.f, 9.f);
+		Threat(FBSTrainingThreat::EKind::Foe, -0.7f, 0.7f, 15.f);
+		O.Tick(0.05f);
+		BS_TRUE("dangers lisibles", OverlayFlaws(O, FString(TEXT("hub_entrainement_danger")) + Tail, W).IsEmpty());
+		O.Danger.Clear();
+		BS_TRUE("terrain vidé", O.Danger.Threats.Num() == 0 && !O.Danger.bIntro);
+	}
+	BS_TRUE("technique nommée", BSTutorial::ComboText(Catalog().Texts, TEXT("dash_followup"), false).Len() > 8);
+	BS_TRUE("technique tue", BSTutorial::ComboText(Catalog().Texts, TEXT("sealed_crown"), false).IsEmpty());
 	FBSPracticePanel P(Catalog(), Bosses, FBSPracticeCheats());
 	P.Resize(1920.f);
 	Wait(P, 0.3f);

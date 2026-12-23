@@ -13,6 +13,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/HUD.h"
+#include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/BSMatchFx.h"
@@ -164,6 +165,7 @@ bool ABSTutorialStage::Begin(ABSTrainingController& InPlayer)
 	Overlay = MakeShared<FBSTutorialOverlay>(Catalog, Config, Model);
 	ReadHero(*Overlay);
 	InPlayer.SetOverlay(Overlay);
+	BindCombos();
 	PlayCue(TEXT("hero.arrival"));
 	return true;
 }
@@ -330,7 +332,50 @@ void ABSTutorialStage::HandleStruck(int32 Damage, const FString& Tag, int32 Inde
 	}
 }
 
-void ABSTutorialStage::WatchHero()
+void ABSTutorialStage::BindCombos()
+{
+	const ACharacter* Body = Hero();
+	if (Body == nullptr)
+	{
+		return;
+	}
+	if (UBSSevereKitComponent* Severe = Body->FindComponentByClass<UBSSevereKitComponent>())
+	{
+		Severe->OnSevereEventBP.AddUniqueDynamic(this, &ABSTutorialStage::HandleSevereMove);
+	}
+	if (UBSDemain9KitComponent* Demain = Body->FindComponentByClass<UBSDemain9KitComponent>())
+	{
+		Demain->OnDemain9EventBP.AddUniqueDynamic(this, &ABSTutorialStage::HandleDemain9Move);
+	}
+	if (UBSBrecheComponent* Breche = Body->FindComponentByClass<UBSBrecheComponent>())
+	{
+		BrecheMoves = Breche->OnBrecheEvent.AddWeakLambda(this, [this](const FBSBrecheEventInfo& Event)
+		{
+			if (Event.Kind == EBSBrecheEventKind::ComboCue) { ShowCombo(Event.Name.ToString()); }
+		});
+	}
+}
+
+void ABSTutorialStage::HandleSevereMove(const FBSSevereEventInfo& Event)
+{
+	if (Event.Kind == EBSSevereEventKind::ComboCue) { ShowCombo(Event.Name.ToString()); }
+}
+
+void ABSTutorialStage::HandleDemain9Move(const FBSDemain9EventInfo& Event)
+{
+	if (Event.Kind != EBSDemain9EventKind::Cue) { return; }
+	if (Event.Cue == EBSDemain9CueKind::DashFollowUp) { ShowCombo(TEXT("dash_followup")); }
+	else if (Event.Cue == EBSDemain9CueKind::ChargeFollowUp) { ShowCombo(TEXT("charge_followup")); }
+}
+
+void ABSTutorialStage::ShowCombo(const FString& Kind)
+{
+	const ABSTrainingController* PC = Player.Get();
+	const FString Text = PC != nullptr ? BSTutorial::ComboText(PC->GetCatalog().Texts, Kind, PC->IsOnGamepad()) : FString();
+	if (Overlay.IsValid() && !Text.IsEmpty()) { Overlay->NoteCombo(Text); }
+}
+
+void ABSTutorialStage::WatchHero(float Dt)
 {
 	ACharacter* Body = Hero();
 	const UBSMatchHeroRig* Rig = HeroRig();
@@ -364,7 +409,7 @@ void ABSTutorialStage::WatchHero()
 	bWasFalling = bFalling;
 	LastDash = Dash;
 	LastSkill = Skill;
-	RefillUltimate();
+	RefillUltimate(Dt);
 	LastUltimate = Rig->GetUltimate();
 }
 
@@ -637,7 +682,7 @@ void ABSTutorialStage::Tick(float DeltaSeconds)
 	}
 	const float Dt = FMath::Min(DeltaSeconds, 0.1f);
 	Clock += Dt;
-	WatchHero();
+	WatchHero(Dt);
 	StepDrill(Dt);
 	TickDecor(Dt);
 	ReadScreen();

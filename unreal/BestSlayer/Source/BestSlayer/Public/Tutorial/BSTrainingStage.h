@@ -31,6 +31,8 @@ public:
 	/** Ctrl 1 à 4 (Index 0 à 3). */
 	virtual void OnHotkey(int32 Index) {}
 	virtual void OnScreenEvent(const FBSMenuEvent& Event) {}
+	/** Ce que la pause montre du héros : cartes prises, bonus, temps. */
+	virtual void FillPause(FBSMenuRun& Run) const {}
 	/** Niveau affiché par la pause. */
 	virtual int32 GetHeroLevel() const { return 1; }
 
@@ -42,7 +44,8 @@ protected:
 	FVector HeroFeet() const;
 	/** Vie, recharges, viseur et réglages du joueur, vers l'affichage. */
 	void ReadHero(IBSTrainingOverlay& View) const;
-	void RefillUltimate() const;
+	/** La jauge d'ultime remonte seule en RefillS secondes : elle se voit, et le signal « prêt » tombe au bon moment. */
+	void RefillUltimate(float Dt) const;
 	void PlayCue(const TCHAR* CueName) const;
 	/** Événement d'audio.json posé dans le monde. */
 	void PlayAt(const TCHAR* EventId, const FVector& At) const;

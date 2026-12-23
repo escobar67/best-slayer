@@ -33,6 +33,7 @@ public:
 	virtual void OnHotkey(int32 Index) override;
 	virtual void OnScreenEvent(const FBSMenuEvent& Event) override;
 	virtual int32 GetHeroLevel() const override;
+	virtual void FillPause(FBSMenuRun& Run) const override;
 
 	/** Appelle un boss (bosses.json) ; celui qui est là disparaît d'abord. */
 	void Summon(const FString& BossId);
@@ -46,8 +47,41 @@ private:
 	FBSWaveTables Tables;
 	TUniquePtr<FBSWaveWorldGround> Ground;
 	FBSFlatJson BossJson;
-	/** Secousse du dernier coup (feedback.json > boss_show.death). */
-	float DeathShake = 0.5f;
+	/** Gel de l'image (ms) et secousse d'un moment fort (feedback.json > boss_show). */
+	struct FBeat
+	{
+		float StopMs = 0.f;
+		float Shake = 0.f;
+	};
+	FBeat RevealBeat;
+	FBeat PhaseBeat;
+	FBeat DeathBeat;
+	/** Impacts du corps qui tombe (bosses.json > model.death_impacts), puis carillon (feedback.json > boss_death). */
+	struct FFall
+	{
+		float At = 0.f;
+		float Power = 1.f;
+	};
+	TArray<FFall> Falls;
+	float FallShake = 0.6f;
+	float ChimeDelayS = 0.8f;
+	float DeathAge = -1.f;
+	float ChimeAt = -1.f;
+	FVector FallAt = FVector::ZeroVector;
+	double SlowUntil = -1.0;
+	/** Renfort annoncé au sol, qui sort un instant après. */
+	struct FAdd
+	{
+		FBSWaveOrder Order;
+		float Left = 0.f;
+	};
+	TArray<FAdd> Adds;
+	/** Entrée du boss : âge, instant où il se découvre, et si une mise en scène l'accompagne. */
+	float ShowAge = 0.f;
+	float RevealAt = -1.f;
+	bool bStaged = false;
+	float PlayedS = 0.f;
+	FDelegateHandle HurtHandle;
 
 	TWeakObjectPtr<ABSBossBase> Boss;
 	FString BossId;
@@ -74,12 +108,23 @@ private:
 	void WatchBoss();
 	void SinkCorpse(float Dt);
 	void ReadScreen(float Dt);
+	void ReadThreats();
+	void WatchArrival(float Dt);
+	void WatchFall(float Dt);
+	void WatchAdds(float Dt);
+	/** Moment et héros vers la musique et les sons (UBSMatchFeed). */
+	void Publish() const;
+	void Hold(const FBeat& Beat, bool bShake = true);
+	void EndSlow();
+	/** Le boss présent s'en va dans une gerbe d'éclats, sans butin. */
+	void Dismiss();
 	/** Point libre de l'arène à DistM du héros, devant sa caméra d'abord ; le centre si tout est pris. */
 	FVector FreePoint(float DistM) const;
 	FVector FloorAt(const FVector2D& Point) const;
 
 	UFUNCTION() void HandleBossDied();
 	UFUNCTION() void HandleBossPhase(int32 Phase);
+	UFUNCTION() void HandleAdds(ABSBossBase* Caller, FName Type, const TArray<FVector>& Points);
 };
 
 /**
@@ -103,5 +148,7 @@ private:
 	FString FirstBoss;
 	FString WantedArena;
 	FBSArenaStage Arena;
+	/** Valeur de bs.Menu.Auto à rendre une fois le monde lancé ; négatif : rien à rendre. */
+	int32 MenuAuto = -1;
 	static FString ReadChoice(const FString& Options, const TCHAR* Key);
 };

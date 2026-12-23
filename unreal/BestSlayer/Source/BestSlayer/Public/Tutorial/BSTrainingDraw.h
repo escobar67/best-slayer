@@ -51,6 +51,8 @@ public:
 	FBSMenuEnv Env;
 	FBSTrainingAim Aim;
 	FBSTrainingHero Hero;
+	/** Option « Opacité du HUD » du joueur ; les alertes de danger ne s'effacent pas avec elle. */
+	float Opacity = 1.f;
 	float Time = 0.f;
 	void Tick(float Dt) { Time += Dt; OnTick(Dt); }
 	virtual void Paint(IBSMenuCanvas& C) const = 0;

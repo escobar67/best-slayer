@@ -26,6 +26,7 @@ public:
 	/** Durées (s) : reproche « touché », bannière de fin. */
 	static constexpr float CueS = 3.f;
 	static constexpr float BannerS = 3.6f;
+	static constexpr float ComboS = 1.3f;
 
 	FBSTutorialOverlay(const FBSMenuCatalog& InCatalog, const FBSTutorialConfig& InConfig, const FBSTutorialModel& InModel)
 		: Catalog(InCatalog), Config(InConfig), Model(InModel) {}
@@ -36,6 +37,8 @@ public:
 	void NoteDone(const FString& GoalId);
 	/** Le héros était dans la zone à l'impact. */
 	void NoteHit() { HitAge = 0.f; }
+	/** Une technique du héros vient de se jouer (charge prête, percée touchée…) : elle est nommée un instant. */
+	void NoteCombo(const FString& Text) { Combo = Text; ComboAge = 0.f; }
 	bool IsFlashing() const { return FlashAge < FBSTutorialModel::DoneFlashS && !FlashId.IsEmpty(); }
 	virtual void Paint(IBSMenuCanvas& C) const override;
 
@@ -50,6 +53,8 @@ private:
 	float FlashAge = 99.f;
 	float HitAge = 99.f;
 	float BannerAge = 99.f;
+	FString Combo;
+	float ComboAge = 99.f;
 	void PaintPlate(IBSMenuCanvas& C) const;
 	void PaintKeys(IBSMenuCanvas& C) const;
 	void PaintGuide(IBSMenuCanvas& C) const;

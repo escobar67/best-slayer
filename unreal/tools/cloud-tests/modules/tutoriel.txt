@@ -4,6 +4,7 @@
 Private/Hero/Common/BSFlatJson.cpp
 Private/Tutorial/BSPracticeRules.cpp
 Private/Tutorial/BSPracticeScreens.cpp
+Private/Tutorial/BSTrainingDanger.cpp
 Private/Tutorial/BSTrainingDraw.cpp
 Private/Tutorial/BSTutorialModel.cpp
 Private/Tutorial/BSTutorialScreens.cpp

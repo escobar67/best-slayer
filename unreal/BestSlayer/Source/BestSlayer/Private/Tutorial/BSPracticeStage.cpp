@@ -14,6 +14,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
+#include "Camera/PlayerCameraManager.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
@@ -31,6 +32,8 @@
 #include "Progression/BSProgressionSubsystem.h"
 #include "Tutorial/BSTrainingController.h"
 #include "Tutorial/BSTrainingHeroes.h"
+#include "UI/BSHudDataLoader.h"
+#include "UI/BSHudModels.h"
 #include "UI/Menus/BSMenuTravel.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Waves/BSMatchFeed.h"
@@ -51,6 +54,15 @@ namespace BSPracticeStageDetail
 	constexpr float StatEveryS = 0.25f;
 	/** Gabarit des éclats d'un boss qui perce le sol. */
 	constexpr float BossMarkScale = 3.6f;
+	/** Image presque figée pendant un gel ; mêmes valeurs que la partie. */
+	constexpr float SlowRate = 0.04f;
+	constexpr float DeathClipS = 2.4f;
+	/** Renfort : annonce au sol (s) et distance gardée avec le héros (m). */
+	constexpr float AddWarnS = 0.9f;
+	constexpr float AddClearM = 5.f;
+	constexpr int32 MaxThreats = 4;
+
+	static FBSMenuColor Tint(const FColor& C) { return FBSMenuColor{C.R / 255.f, C.G / 255.f, C.B / 255.f, 1.f}; }
 
 	/** Retire tous les acteurs d'une classe. */
 	template <typename TActor>
@@ -85,7 +97,17 @@ bool ABSPracticeStage::Begin(ABSTrainingController& InPlayer)
 	FBSFlatJson Feel;
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feel, Errors))
 	{
-		DeathShake = Feel.NumberOr(TEXT("boss_show.death.shake"), DeathShake);
+		const auto Beat = [&Feel](const TCHAR* Moment, FBeat& Out)
+		{
+			const FString Key = FString(TEXT("boss_show.")) + Moment;
+			Out.StopMs = Feel.NumberOr(Key + TEXT(".hitstop_ms"), Out.StopMs);
+			Out.Shake = Feel.NumberOr(Key + TEXT(".shake"), Out.Shake);
+		};
+		Beat(TEXT("intro"), RevealBeat);
+		Beat(TEXT("phase"), PhaseBeat);
+		Beat(TEXT("death"), DeathBeat);
+		FallShake = Feel.NumberOr(TEXT("boss_death.shake"), FallShake);
+		ChimeDelayS = Feel.NumberOr(TEXT("boss_death.reward_delay_s"), ChimeDelayS);
 	}
 	for (const FString& Error : Errors)
 	{
@@ -99,6 +121,27 @@ bool ABSPracticeStage::Begin(ABSTrainingController& InPlayer)
 	}
 	Overlay = MakeShared<FBSPracticeOverlay>(InPlayer.GetCatalog());
 	ReadHero(*Overlay);
+	FBSTrainingShowTuning& Show = Overlay->Danger.Show;
+	const auto Num = [&Feel](const TCHAR* Key, float& Value) { Value = Feel.NumberOr(FString(TEXT("boss_show.")) + Key, Value); };
+	Num(TEXT("card_seconds"), Show.CardS);
+	Num(TEXT("letterbox_px"), Show.BandPx);
+	Num(TEXT("letterbox_in_s"), Show.BandS);
+	Num(TEXT("name_font_px"), Show.NamePx);
+	Num(TEXT("epithet_font_px"), Show.EpithetPx);
+	Num(TEXT("intro.flash_alpha"), Show.IntroFlash);
+	Num(TEXT("phase.flash_alpha"), Show.PhaseFlash);
+	Num(TEXT("death.flash_alpha"), Show.DeathFlash);
+	FBSDangerPalette Palette;
+	TArray<FString> PaletteErrors;
+	FBSHudDataLoader::LoadPalette(UBSGameDataSubsystem::ResolveDataDirectory(), Palette, PaletteErrors); // sans elle : teintes du jeu
+	const EBSColorblindMode Mode = static_cast<EBSColorblindMode>(FMath::Clamp(InPlayer.GetSettings().Colorblind, 0, 3));
+	const auto Adapt = [&Palette, Mode](FBSMenuColor& C)
+	{
+		const FBSRgb Seen = Palette.Adapt(FBSRgb{C.R, C.G, C.B}, Mode);
+		C = FBSMenuColor{Seen.R, Seen.G, Seen.B, C.A};
+	};
+	Adapt(Overlay->Danger.Melee);
+	Adapt(Overlay->Danger.Shot);
 	InPlayer.SetOverlay(Overlay);
 	return true;
 }
@@ -106,7 +149,7 @@ bool ABSPracticeStage::Begin(ABSTrainingController& InPlayer)
 /** Dès que le kit du héros est prêt : progression ouverte, réglages posés. */
 bool ABSPracticeStage::TryStart()
 {
-	const UBSMatchHeroRig* Rig = HeroRig();
+	UBSMatchHeroRig* Rig = HeroRig();
 	if (Rig == nullptr || !Rig->IsReady())
 	{
 		return false;
@@ -133,12 +176,22 @@ bool ABSPracticeStage::TryStart()
 		UE_LOG(LogBestSlayer, Error, TEXT("Entraînement : progression non lancée, « +1 niveau » sera sans effet"));
 	}
 	ApplyCheats();
+	HurtHandle = Rig->OnHurt.AddWeakLambda(this, [this](const FVector& From)
+	{
+		const FVector To = From - HeroFeet();
+		if (Player.IsValid() && To.Size2D() > 1.0)
+		{
+			Overlay->Danger.NoteHurt(static_cast<float>(FRotator::NormalizeAxis(To.Rotation().Yaw - Player->GetControlRotation().Yaw)));
+		}
+	});
+	Publish();
 	PlayCue(TEXT("hero.arrival"));
 	return true;
 }
 
 void ABSPracticeStage::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	EndSlow(); // le ralenti ne survit pas au changement de carte
 	if (UBSProgressionSubsystem* P = Progress.Get())
 	{
 		P->OnItemTaken.Remove(ItemHandle);
@@ -191,6 +244,60 @@ void ABSPracticeStage::ClearFoes()
 	BSWaveWorld::ClearHazards(World);
 	Boss.Reset();
 	Corpse.Reset();
+	Adds.Reset();
+	Falls.Reset();
+	DeathAge = ChimeAt = RevealAt = -1.f;
+	if (Overlay.IsValid()) { Overlay->Danger.Clear(); }
+	EndSlow();
+	Publish();
+}
+
+void ABSPracticeStage::Dismiss()
+{
+	const ABSBossBase* Body = Boss.IsValid() ? Boss.Get() : Corpse.Get();
+	if (Body != nullptr)
+	{
+		const FVector Feet = Body->GetActorLocation() - FVector(0.0, 0.0, Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, Feet, static_cast<float>(Body->GetActorRotation().Yaw) + 35.f, 0.f, false, BSPracticeStageDetail::BossMarkScale)) { Mark->Leave(0.7f); }
+		PlayAt(TEXT("wall_slam"), Feet);
+		if (UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>()) { Shaker->AddShake(0.35f); }
+	}
+	ClearFoes();
+}
+
+void ABSPracticeStage::Publish() const
+{
+	UBSMatchFeed* Feed = UBSMatchFeed::Of(this);
+	const UBSMatchHeroRig* Rig = HeroRig();
+	if (Feed == nullptr || Rig == nullptr || !bStarted)
+	{
+		return;
+	}
+	// La vague 1 donne à la musique sa tenue de combat ; aucune fin de partie n'est jamais publiée : rien à enregistrer
+	Feed->SetPhase(Boss.IsValid() ? EBSMatchPhase::Boss : EBSMatchPhase::Prep, 1);
+	Feed->SetHero(Rig->GetHealth() / FMath::Max(Rig->GetMaxHealth(), 1.f), Rig->IsDead());
+}
+
+void ABSPracticeStage::Hold(const FBeat& Beat, bool bShake)
+{
+	const double Until = GetWorld()->GetRealTimeSeconds() + static_cast<double>(Beat.StopMs) / 1000.0;
+	if (Beat.StopMs > 0.f && Until > SlowUntil)
+	{
+		UGameplayStatics::SetGlobalTimeDilation(this, BSPracticeStageDetail::SlowRate);
+		SlowUntil = Until;
+	}
+	UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>();
+	if (bShake && Shaker != nullptr) { Shaker->AddShake(Beat.Shake); }
+	if (UBSMatchHeroRig* Rig = HeroRig()) { Rig->RumbleBy(Beat.Shake); }
+}
+
+void ABSPracticeStage::EndSlow()
+{
+	if (SlowUntil >= 0.0)
+	{
+		SlowUntil = -1.0;
+		UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+	}
 }
 
 void ABSPracticeStage::Summon(const FString& InBossId)
@@ -202,7 +309,7 @@ void ABSPracticeStage::Summon(const FString& InBossId)
 		UE_LOG(LogBestSlayer, Error, TEXT("Entraînement : boss « %s » inconnu"), *InBossId);
 		return;
 	}
-	ClearFoes();
+	Dismiss();
 	const bool bDoor = InBossId == TEXT("contremaitre") && Door.IsValid();
 	const FVector Feet = bDoor ? FloorAt(BSWaveWorld::ToArena(Door->GetActorLocation(), GetActorLocation())) : FreePoint(BossFarM);
 	const FVector Look = (HeroFeet() - Feet).GetSafeNormal2D();
@@ -228,6 +335,7 @@ void ABSPracticeStage::Summon(const FString& InBossId)
 	}
 	Spawned->OnBossDied.AddUniqueDynamic(this, &ABSPracticeStage::HandleBossDied);
 	Spawned->OnBossPhaseChanged.AddUniqueDynamic(this, &ABSPracticeStage::HandleBossPhase);
+	Spawned->OnRequestAdds.AddUniqueDynamic(this, &ABSPracticeStage::HandleAdds);
 	if (UBSMatchHeroRig* Rig = HeroRig()) { Spawned->OnShake.AddUniqueDynamic(Rig, &UBSMatchHeroRig::HandleBossShake); }
 	Boss = Spawned;
 	BossId = InBossId;
@@ -239,23 +347,142 @@ void ABSPracticeStage::Summon(const FString& InBossId)
 		if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, Feet, YawDeg + 35.f, 0.f, false, BossMarkScale)) { Mark->Leave(1.4f); }
 	}
 	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NotifyBoss(Spawned); }
+	ShowAge = 0.f;
+	bStaged = UBSBossStage::RevealOf(Spawned, -1.f) >= 0.f;
+	RevealAt = 0.f; // l'instant exact se lit une fois la mise en scène prête (WatchArrival)
+	Publish();
 	Meter.Reset(Dealt); // les dégâts par seconde se lisent sur ce boss, pas sur le précédent
 	if (Panel.IsValid()) { Panel->SetNotice(FString(TEXT("Boss invoqué : ")) + BSMatchPlay::BossLabel(InBossId)); }
 }
 
 void ABSPracticeStage::HandleBossDied()
 {
-	if (UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>()) { Shaker->AddShake(DeathShake); }
-	if (UBSMatchHeroRig* Rig = HeroRig()) { Rig->RumbleBy(DeathShake); }
+	const ABSBossBase* Body = Boss.Get();
+	if (Body == nullptr)
+	{
+		return;
+	}
+	FallAt = Body->GetActorLocation() - FVector(0.0, 0.0, Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	Falls.Reset();
+	const FString Impacts = BossId + TEXT(".model.death_impacts");
+	for (int32 I = 0; I < BossJson.ArrayNum(Impacts); ++I)
+	{
+		const FString Key = FBSFlatJson::Key(Impacts, I);
+		const float Share = BossJson.NumberOr(Key + TEXT(".t"), 0.85f);
+		Falls.Add({BossJson.NumberOr(Key + TEXT(".at_s"), BSPracticeStageDetail::DeathClipS * Share), BossJson.NumberOr(Key + TEXT(".power"), 1.f)});
+	}
+	if (Falls.Num() == 0) { Falls.Add({BSPracticeStageDetail::DeathClipS * 0.85f, 1.f}); }
+	DeathAge = 0.f;
+	ChimeAt = RevealAt = -1.f;
 	Corpse = Boss;
 	CorpseAge = 0.f;
 	Boss.Reset();
+	Adds.Reset();
+	Hold(DeathBeat);
+	Overlay->Danger.NoteDeath();
+	Publish();
 	if (Panel.IsValid()) { Panel->SetNotice(BSMatchPlay::BossLabel(BossId) + TEXT(" : vaincu")); }
 }
 
 void ABSPracticeStage::HandleBossPhase(int32 Phase)
 {
+	Hold(PhaseBeat);
+	Overlay->Danger.NotePhase();
 	if (Panel.IsValid()) { Panel->SetNotice(BSMatchPlay::BossLabel(BossId) + TEXT(" : phase ") + FString::FromInt(Phase)); }
+}
+
+void ABSPracticeStage::HandleAdds(ABSBossBase* Caller, FName Type, const TArray<FVector>& Points)
+{
+	using namespace BSPracticeStageDetail;
+	const FVector2D Me = BSWaveWorld::ToArena(HeroFeet(), GetActorLocation());
+	constexpr double Edge = ArenaHalfM - 2.f;
+	for (const FVector& Point : Points)
+	{
+		FVector2D At = BSWaveWorld::ToArena(Point, GetActorLocation());
+		// Jamais sur le héros : repoussé du même côté, ou au-delà du boss s'il est contre un mur
+		const FVector2D Away = At - Me;
+		if (Away.Size() < AddClearM) { At = Me + (Away.Size() > 0.1 ? Away.GetSafeNormal() : FVector2D(1.0, 0.0)) * static_cast<double>(AddClearM); }
+		At = FVector2D(FMath::Clamp(At.X, -Edge, Edge), FMath::Clamp(At.Y, -Edge, Edge));
+		if (Ground.IsValid() && !Ground->IsFree(At)) { At = BSWaveWorld::ToArena(FreePoint(ReturnFarM), GetActorLocation()); }
+		FAdd Add;
+		Add.Order.Entry.TypeId = Type.ToString();
+		Add.Order.At = At;
+		Add.Order.Wave = 1;
+		Add.Order.bBossAdd = true;
+		Add.Order.AISeed = NextSeed++;
+		Add.Left = AddWarnS;
+		const FVector Feet = FloorAt(At);
+		if (Adds.Num() == 0) { PlayAt(TEXT("match.group_spawn"), Feet); }
+		ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, Feet, static_cast<float>(Add.Order.AISeed * 67 % 360), AddWarnS);
+		Adds.Add(Add);
+	}
+}
+
+void ABSPracticeStage::WatchAdds(float Dt)
+{
+	for (int32 I = Adds.Num() - 1; I >= 0; --I)
+	{
+		Adds[I].Left -= Dt;
+		if (Adds[I].Left <= 0.f)
+		{
+			const FBSWaveOrder Order = Adds[I].Order;
+			Adds.RemoveAt(I);
+			if (Ground.IsValid())
+			{
+				BSWaveWorld::SpawnOrder(GetWorld(), Order, GetActorLocation(), *Ground, BSWaveWorld::LivingHeroes(GetWorld(), GetActorLocation()), this);
+			}
+		}
+	}
+}
+
+void ABSPracticeStage::WatchArrival(float Dt)
+{
+	const ABSBossBase* Body = Boss.Get();
+	const bool bIntro = Body != nullptr && Body->GetBossState() == EBSBossState::Intro;
+	Overlay->Danger.bIntro = bIntro;
+	if (Body == nullptr || RevealAt < 0.f)
+	{
+		return;
+	}
+	ShowAge += Dt;
+	bStaged = bStaged || UBSBossStage::RevealOf(Body, -1.f) >= 0.f;
+	RevealAt = UBSBossStage::RevealOf(Body, 0.35f);
+	if (bIntro && ShowAge < RevealAt)
+	{
+		return;
+	}
+	RevealAt = -1.f;
+	const FBSBossData Sheet = Body->GetBossData();
+	const FColor Accent = FColor::FromHex(BossJson.TextOr(BossId + TEXT(".model.telegraph"), FString(TEXT("#E0331F"))));
+	Overlay->Danger.NoteReveal(BSMatchPlay::BossLabel(BossId), Sheet.Epithet, BSPracticeStageDetail::Tint(Accent));
+	Hold(RevealBeat, !bStaged); // une arrivée mise en scène a déjà ses propres secousses
+}
+
+void ABSPracticeStage::WatchFall(float Dt)
+{
+	if (DeathAge < 0.f)
+	{
+		return;
+	}
+	DeathAge += Dt;
+	while (Falls.Num() > 0 && DeathAge >= Falls[0].At)
+	{
+		const float Power = Falls[0].Power;
+		Falls.RemoveAt(0);
+		PlayAt(TEXT("boss_corpse_fall"), FallAt);
+		if (UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>()) { Shaker->AddShake(FallShake * Power); }
+		if (UBSMatchHeroRig* Rig = HeroRig()) { Rig->RumbleBy(FallShake * Power); }
+		if (Falls.Num() == 0)
+		{
+			PlayAt(TEXT("boss_corpse_rumble"), FallAt);
+			ChimeAt = DeathAge + ChimeDelayS;
+		}
+	}
+	if (ChimeAt >= 0.f && DeathAge >= ChimeAt)
+	{
+		PlayCue(TEXT("boss_victory"));
+		DeathAge = ChimeAt = -1.f;
+	}
 }
 
 void ABSPracticeStage::WatchBoss()
@@ -321,6 +548,47 @@ void ABSPracticeStage::SyncStats() const
 	if (Rig != nullptr && Stats != nullptr)
 	{
 		Rig->SyncStats(*Stats);
+	}
+}
+
+void ABSPracticeStage::FillPause(FBSMenuRun& Run) const
+{
+	Run.Time = PlayedS;
+	Run.Dealt = Dealt;
+	const FBSRunProgression* Progression = Progress.IsValid() ? Progress->GetRun() : nullptr;
+	const FBSPlayerProgress* Mine = Progression != nullptr ? Progression->Player(BSPracticeStageDetail::HeroSlot) : nullptr;
+	const FBSHeroStats* Stats = Progress.IsValid() ? Progress->StatsOf(BSPracticeStageDetail::HeroSlot) : nullptr;
+	const auto Mult = [Stats](const TCHAR* Name) { return Stats != nullptr ? Stats->GetOr(Name, 1.f) : 1.f; };
+	Run.DamageMult = Mult(TEXT("damage_mult"));
+	Run.SpeedMult = Mult(TEXT("move_speed_mult"));
+	Run.CooldownMult = Mult(TEXT("skill_cooldown_mult"));
+	for (const FBSPracticeMod& Mod : BSPractice::Modifiers(Cheats))
+	{
+		// Les réglages du panneau comptent aussi : la pause dit ce que le héros vaut en ce moment
+		const FString Stat = FString(Mod.Stat);
+		if (Stat == TEXT("damage_mult")) { Run.DamageMult *= Mod.Value; }
+		else if (Stat == TEXT("skill_cooldown_mult")) { Run.CooldownMult *= Mod.Value; }
+	}
+	if (Mine == nullptr)
+	{
+		return;
+	}
+	for (const FBSItemDef& Item : Mine->Picked)
+	{
+		if (FBSMenuPicked* Same = Run.Picked.FindByPredicate([&Item](const FBSMenuPicked& C) { return C.Id == Item.Id; }))
+		{
+			++Same->Count;
+			continue;
+		}
+		FBSMenuPicked Card;
+		Card.Id = Item.Id;
+		Card.Name = Item.Name;
+		Card.Rarity = Item.Rarity;
+		Card.Description = Item.Description;
+		Card.Special = Item.Special;
+		Card.Kit = Item.Kit;
+		Card.bAugment = Item.IsKitItem();
+		Run.Picked.Add(Card);
 	}
 }
 
@@ -398,7 +666,7 @@ void ABSPracticeStage::OnPanelKey()
 		PC->CloseScreen();
 		return;
 	}
-	if (PC->IsBusy())
+	if (PC->IsBusy() || Overlay->bDown)
 	{
 		return;
 	}
@@ -410,7 +678,7 @@ void ABSPracticeStage::OnPanelKey()
 	Panel = MakeShared<FBSPracticePanel>(PC->GetCatalog(), List, Cheats);
 	Panel->Level = GetHeroLevel();
 	Panel->Dps = Meter.GetDps();
-	PC->ShowScreen(Panel, EBSTrainingHold::None);
+	PC->ShowScreen(Panel, EBSTrainingHold::Hero);
 }
 
 void ABSPracticeStage::OnHotkey(int32 Index)
@@ -435,7 +703,7 @@ void ABSPracticeStage::OnScreenEvent(const FBSMenuEvent& Event)
 	}
 	else if (Event.Id == TEXT("clear"))
 	{
-		ClearFoes();
+		Dismiss();
 		Panel->SetNotice(TEXT("Terrain vidé"));
 	}
 	else if (Event.Id == TEXT("cheats"))
@@ -456,6 +724,53 @@ void ABSPracticeStage::OnScreenEvent(const FBSMenuEvent& Event)
 		PC->CloseScreen();
 	}
 }
+
+void ABSPracticeStage::ReadThreats()
+{
+	TArray<FBSTrainingThreat>& Out = Overlay->Danger.Threats;
+	Out.Reset();
+	const ABSTrainingController* PC = Player.Get();
+	if (PC == nullptr || PC->PlayerCameraManager == nullptr || Overlay->bDown)
+	{
+		return;
+	}
+	const APlayerCameraManager* Camera = PC->PlayerCameraManager;
+	const float TanHalf = FMath::Tan(FMath::DegreesToRadians(Camera->GetFOVAngle() * 0.5f));
+	int32 ViewW = 0;
+	int32 ViewH = 0;
+	PC->GetViewportSize(ViewW, ViewH);
+	const float Aspect = ViewH > 0 ? static_cast<float>(ViewW) / static_cast<float>(ViewH) : 16.f / 9.f;
+	const FVector Here = HeroFeet();
+	TArray<FBSMatchThreat> Found;
+	const auto Look = [&](const FVector& At, FBSMatchThreat::EKind Kind)
+	{
+		FBSMatchThreat T;
+		T.Kind = Kind;
+		T.DistM = static_cast<float>(FVector::Dist(Here, At)) * 0.01f;
+		T.Way = BSMatchPlay::EdgeWay(Camera->GetCameraRotation().UnrotateVector(At - Camera->GetCameraLocation()), TanHalf, Aspect, 0.95f);
+		if (T.DistM <= BSMatchPlay::ThreatFarM && T.Way.SizeSquared() > 0.5) { Found.Add(T); }
+	};
+	if (const ABSBossBase* Body = Boss.Get(); Body != nullptr && !Body->IsDead()) { Look(Body->GetActorLocation(), FBSMatchThreat::EKind::Boss); }
+	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsDead()) { Look(It->GetActorLocation(), It->IsWindingUp() ? FBSMatchThreat::EKind::Windup : FBSMatchThreat::EKind::Foe); }
+	}
+	for (TActorIterator<ABSEnemyProjectile> It(GetWorld()); It; ++It)
+	{
+		const FVector At = It->GetActorLocation();
+		if (!It->IsReflected() && FVector::DotProduct(It->GetDirection(), Here - At) > 0.0) { Look(At, FBSMatchThreat::EKind::Shot); }
+	}
+	BSMatchPlay::PickThreats(Found, BSPracticeStageDetail::MaxThreats);
+	for (const FBSMatchThreat& T : Found)
+	{
+		FBSTrainingThreat Seen;
+		Seen.Kind = static_cast<FBSTrainingThreat::EKind>(T.Kind);
+		Seen.Way = FBSMenuPoint{static_cast<float>(T.Way.X), static_cast<float>(T.Way.Y)};
+		Seen.DistM = T.DistM;
+		Out.Add(Seen);
+	}
+}
+static_assert(static_cast<uint8>(FBSTrainingThreat::EKind::Foe) == static_cast<uint8>(FBSMatchThreat::EKind::Foe), "FBSTrainingThreat::EKind doit suivre FBSMatchThreat::EKind");
 
 void ABSPracticeStage::ReadScreen(float Dt)
 {
@@ -482,21 +797,28 @@ void ABSPracticeStage::ReadScreen(float Dt)
 void ABSPracticeStage::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (SlowUntil >= 0.0 && GetWorld()->GetRealTimeSeconds() >= SlowUntil) { EndSlow(); }
 	if (!Overlay.IsValid() || (!bStarted && !TryStart()))
 	{
 		return;
 	}
 	const float Dt = FMath::Min(DeltaSeconds, 0.1f);
+	PlayedS += Dt;
 	StatWait -= Dt;
 	if (StatWait <= 0.f)
 	{
 		StatWait = BSPracticeStageDetail::StatEveryS;
 		SyncStats();
 	}
-	if (Cheats.bInvincible) { RefillUltimate(); }
+	if (Cheats.bInvincible) { RefillUltimate(Dt); }
 	WatchDown(Dt);
 	WatchBoss();
+	WatchArrival(Dt);
+	WatchFall(Dt);
+	WatchAdds(Dt);
 	SinkCorpse(Dt);
+	Publish();
+	ReadThreats();
 	ReadScreen(Dt);
 }
 
@@ -526,6 +848,13 @@ void ABSPracticeGameMode::InitGame(const FString& MapName, const FString& Option
 	else if (!Wanted.IsEmpty()) { UE_LOG(LogBestSlayer, Warning, TEXT("Entraînement : héros « %s » inconnu, Sévère à la place"), *Wanted); }
 	FirstBoss = BSMatchPlay::BossIdOf(ReadChoice(Options, TEXT("BSBoss")));
 	WantedArena = ReadChoice(Options, TEXT("BSMap"));
+	// Les menus ouvrent l'accueil dès qu'une partie publie son moment, et ils décident au lancement du monde : pas ici
+	IConsoleVariable* Auto = IConsoleManager::Get().FindConsoleVariable(TEXT("bs.Menu.Auto"));
+	if (Auto != nullptr && Auto->GetInt() != 0)
+	{
+		MenuAuto = Auto->GetInt();
+		Auto->Set(0, ECVF_SetByCode);
+	}
 }
 
 UClass* ABSPracticeGameMode::GetDefaultPawnClassForController_Implementation(AController* InController)
@@ -536,6 +865,11 @@ UClass* ABSPracticeGameMode::GetDefaultPawnClassForController_Implementation(ACo
 
 void ABSPracticeGameMode::StartPlay()
 {
+	if (IConsoleVariable* Auto = MenuAuto >= 0 ? IConsoleManager::Get().FindConsoleVariable(TEXT("bs.Menu.Auto")) : nullptr)
+	{
+		Auto->Set(MenuAuto, ECVF_SetByCode); // les autres cartes retrouvent leur accueil
+		MenuAuto = -1;
+	}
 	Super::StartPlay();
 	UWorld* World = GetWorld();
 	if (World == nullptr)

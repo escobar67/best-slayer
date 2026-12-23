@@ -39,6 +39,20 @@ namespace BSTutorialScreensDetail
 		return Out;
 	}
 
+	/** Remplace la première occurrence de From. */
+	static FString Swap(const FString& Text, const TCHAR* From, const FString& To)
+	{
+		const FString Old(From);
+		for (int32 I = 0; I + Old.Len() <= Text.Len(); ++I)
+		{
+			if (Text.Mid(I, Old.Len()) == Old)
+			{
+				return Text.Mid(0, I) + To + Text.Mid(I + Old.Len(), Text.Len() - I - Old.Len());
+			}
+		}
+		return Text;
+	}
+
 	static int32 RarityTier(const FString& Rarity) { return FMath::Clamp(6 - BSMenuRarity::Order(Rarity), 0, 6); }
 }
 
@@ -49,6 +63,7 @@ void FBSTutorialOverlay::OnTick(float Dt)
 	FlashAge += Dt;
 	HitAge += Dt;
 	BannerAge += Dt;
+	ComboAge += Dt;
 }
 
 void FBSTutorialOverlay::NoteDone(const FString& GoalId)
@@ -65,11 +80,24 @@ void FBSTutorialOverlay::NoteDone(const FString& GoalId)
 void FBSTutorialOverlay::Paint(IBSMenuCanvas& C) const
 {
 	using namespace BSTutorialScreensDetail;
-	BSTrainingDraw::Labels(C, Labels, Env.bPad, Catalog.StationMarginPx);
+	const FBSMenuLayer Seen(C, Opacity);
+	const float BannerIn = Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(BannerAge, 0.f, 0.35f);
+	const float Banner = BannerAge < BannerS ? BannerIn * FMath::Clamp((BannerS - BannerAge) / 0.6f, 0.f, 1.f) : 0.f;
+	{
+		// Le bandeau de fin est seul à parler : les noms s'effacent dessous, puis reviennent
+		const FBSMenuLayer Layer(C, 1.f - Banner);
+		BSTrainingDraw::Labels(C, Labels, Env.bPad, Catalog.StationMarginPx);
+	}
 	PaintGuide(C);
 	BSTrainingDraw::Crosshair(C, Aim, Hero.Spread);
 	PaintKeys(C);
 	PaintPlate(C);
+	if (ComboAge < ComboS && HitAge >= CueS && !Combo.IsEmpty())
+	{
+		// Au même endroit que le reproche, qui passe avant elle
+		const FBSMenuLayer Layer(C, FMath::Clamp((ComboS - ComboAge) / 0.25f, 0.f, 1.f));
+		BSTrainingDraw::Ribbon(C, 892.f, Combo, BSMenuDraw::Strong(26.f), SteelLight);
+	}
 	if (HitAge < CueS)
 	{
 		const FBSMenuLayer Layer(C, FMath::Clamp((CueS - HitAge) / 0.4f, 0.f, 1.f));
@@ -78,8 +106,7 @@ void FBSTutorialOverlay::Paint(IBSMenuCanvas& C) const
 	}
 	if (BannerAge < BannerS)
 	{
-		const float In = Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(BannerAge, 0.f, 0.35f);
-		const FBSMenuLayer Layer(C, In * FMath::Clamp((BannerS - BannerAge) / 0.6f, 0.f, 1.f), 0.f, -16.f * (1.f - In));
+		const FBSMenuLayer Layer(C, Banner, 0.f, -16.f * (1.f - BannerIn));
 		BSTrainingDraw::Ribbon(C, 350.f, Catalog.T(TEXT("tuto.done")), BSMenuDraw::Title(76.f, GoldLight), Gold);
 	}
 }
@@ -107,7 +134,11 @@ void FBSTutorialOverlay::PaintPlate(IBSMenuCanvas& C) const
 	TArray<FString> Where;
 	if (bAll && !bFlash)
 	{
-		Where = SplitDots(Catalog.T(TEXT("tuto.where")));
+		// La touche affichée est celle que le joueur tient, et « à gauche » n'est vrai que tant qu'il n'a pas tourné
+		FString Text0 = Catalog.T(TEXT("tuto.where"));
+		Text0 = Swap(Text0, TEXT(" (à gauche)"), FString());
+		Text0 = Swap(Text0, TEXT(" (à droite)"), FString());
+		Where = SplitDots(Env.bPad ? Swap(Text0, TEXT("Échap"), TEXT("Start")) : Text0);
 	}
 	const FBSMenuTextStyle Small = BSMenuDraw::Body(20.f, Soft);
 	const FBSMenuRect R{36.f, 32.f, W, 122.f + (Where.Num() > 0 ? 8.f + 30.f * static_cast<float>(Where.Num()) : 0.f)};
@@ -240,7 +271,7 @@ void FBSTutorialOverlay::PaintKeys(IBSMenuCanvas& C) const
 			if (Cell.Ready >= 0.f && Cell.Ready < 0.995f)
 			{
 				// En recharge : la touche s'éteint et se remplit
-				C.Box({X, Base - 21.f, Cell.KeyW, 30.f}, FBSMenuColor{0.f, 0.f, 0.f, 0.55f});
+				C.Box({X, Base - 21.f, Cell.KeyW, 30.f}, FBSMenuColor{0.f, 0.f, 0.f, 0.3f});
 				C.Box({X, Base + 7.f, Cell.KeyW * Cell.Ready, 2.f}, Hero.Color);
 			}
 			C.Text(X + Cell.KeyW + 10.f, Base, Cell.Label, Cell.bWanted ? Lit : Style);

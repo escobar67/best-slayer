@@ -16,10 +16,8 @@ class UBSTrainingWidget;
 /** Ce que le jeu devient sous un écran ouvert. */
 enum class EBSTrainingHold : uint8
 {
-	/** Le monde vit, le héros attend (panneaux du tutoriel). */
+	/** Le monde vit, le héros attend (panneaux du tutoriel et de l'Entraînement). */
 	Hero,
-	/** Le monde et le héros vivent ; seuls les clics et les flèches vont au panneau (panneau d'Entraînement). */
-	None,
 	/** Tout est figé (pause). */
 	World
 };
