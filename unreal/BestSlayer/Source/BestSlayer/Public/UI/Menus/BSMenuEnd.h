@@ -48,6 +48,9 @@ struct FBSMenuEndRun
 	FBSMenuMasteryReport Mastery;
 	bool bHub = true;
 	bool bTraining = false;
+	/** Partie en ligne : « Rejouer ensemble » ramène l'équipe au salon ; partir émet d'abord « online.leave ». */
+	bool bOnline = false;
+	bool bHost = false;
 };
 
 struct FBSMenuSource
@@ -109,11 +112,14 @@ public:
 	/** Les boutons sont-ils actifs ? Le joueur martèle encore l'attaque quand l'écran arrive. */
 	bool IsReady() const { return bReady; }
 	bool ShowsDetails() const { return bDetails; }
+	/** Session finie pendant le bilan : « Rejouer » et « Accueil » redeviennent ceux d'une partie seule. */
+	void GoOffline();
 
 protected:
 	virtual void Rebuild() override;
 	virtual void OnTick(float Dt) override;
 	virtual void OnAccept(const FBSMenuItem& Item) override;
+	virtual void OnConfirmed(const FBSMenuEvent& E) override;
 	virtual void OnBack() override;
 	virtual bool OnInput(EBSMenuInput In) override;
 	virtual bool AcceptsInput() const override { return bReady; }
@@ -134,5 +140,6 @@ private:
 	void PaintHead(IBSMenuCanvas& C) const;
 	void PaintLeft(IBSMenuCanvas& C) const;
 	void PaintRight(IBSMenuCanvas& C) const;
-	FString LeaveId() const { return FString(Run.bHub ? TEXT("hub") : TEXT("home")); }
+	FString LeaveId() const { return FString(Run.bHub && !Run.bOnline ? TEXT("hub") : TEXT("home")); }
+	void Leave();
 };

@@ -126,12 +126,18 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-34. Pause d'une longue partie : une liste à parcourir.** Tant que tous les effets tiennent en clair, rien ne change ; sinon objets, augments, transformations et mutateurs deviennent des cases nommées, et l'effet entier de la case choisie s'écrit dessous (souris, molette, clavier, manette). Godot coupe la liste.
 - **D-35. La pause écrit les stats comme la fiche du héros** : mêmes libellés, mêmes valeurs, prises au même endroit. Les pourcentages de Godot (« +24 % ») disparaissent de la pause.
 - **D-36. Réaffectation des touches : une page de deux colonnes, sans défilement**, clavier et manette côte à côte. Avant un échange, l'écran dit ce que chaque action recevra (« Saut prendra E. Ultime prendra J. ») ; « Remplacer » au lieu d'« Échanger » quand une action y perd sa touche, et sa case passe au rouge. Tab ou Y rend sa touche d'origine à une seule case (absent de Godot).
-- **D-37. L'adresse publique de l'hôte reste masquée** jusqu'à ce qu'il la copie, puis se montre 2,5 s. Un hôte qui diffuse son écran ne la donne pas à tout le monde. Godot l'affiche en clair.
+- **D-37. L'adresse publique reste masquée** à la porte comme au salon, sauf si le joueur demande « Afficher ». La copier ou la coller ne la montre pas. Un joueur qui diffuse son écran ne la donne pas à tout le monde. Les adresses privées restent en clair. Godot affiche tout.
 - **D-38. Adresse à la manette : un pavé à l'écran** (chiffres, point, deux-points). Godot demandait un clavier.
 - **D-39. Quitter un salon à plusieurs, ou la partie pendant une coupure, demande confirmation.** Seul dans son salon, on part sans question.
 - **D-40. En ligne, seuls les modes joués à plusieurs sont proposés** : partie complète et tranche. Le même héros peut servir à plusieurs joueurs, comme dans Godot.
 - **D-41. Signal de coop : une cible près d'une autre ne cache jamais sa marque.** Les marques et leurs légendes s'empilent, puis se décalent. Un boss dont la tête sort de l'image garde sa marque au bord, sans pastille.
 - **D-42. Une case de touche peut rester vide** : Retour arrière au clavier, X à la manette. Elle passe au rouge si l'action en avait une au départ.
+- **D-43. Vider la touche d'attaque, de saut, de dash ou de déplacement demande confirmation**, sauf si une autre touche fait encore l'action. Les autres se vident d'un appui.
+- **D-44. En ligne, la pause ne suspend rien** et le dit. « Suspendre », « abandonner » et le hub disparaissent ; « Quitter la partie » et « Quitter le jeu » préviennent le réseau. L'hôte confirme, car son départ finit la partie de l'équipe.
+- **D-45. Fin de session en pleine partie** : la raison s'affiche 1,6 s, puis l'accueil s'ouvre sur la porte de la coop. Sur l'écran de fin, le bilan reste lisible et la raison attend à l'accueil.
+- **D-46. L'hôte peut retirer un joueur du salon**, après confirmation. L'adresse ne change pas : le joueur peut revenir. Pas de liste noire.
+- **D-47. Le nom en ligne est facultatif**, 24 caractères au plus. Sans nom : J1 à J4.
+- **D-48. Un ennemi montré par plusieurs joueurs garde une seule marque**, avec tous les noms, et un seul cadre dont les coins se partagent leurs couleurs. Rien ne se pose sur la barre de boss, une annonce ou le viseur ; les marques glissent de 15 px par image au plus.
 
 ### Partie, son et PvP
 
@@ -157,7 +163,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **A-10. Distance de sortie du boss donnée par l'arène** (`FBSArenaStage::BossExitM`) ; à défaut, `presentation.json > exit_m`.
 - **A-11. Porte de forge à l'échelle 1, pas 0,76.** Les gestes de l'arrivée (coups, battants, éclats) sont réglés à cette taille dans `Presentation/`.
   La galerie s'y adapte : le plancher haut s'arrête de part et d'autre du portail, la voûte passe sous un caisson.
-- **A-12. Halo du ciel de nuit du côté de l'astre qui éclaire** (sud-est) : ombres et ciel concordent. Le croissant du nord est une pièce de l'astrolabe, avec sa petite lueur.
+- **A-12. Halo du ciel de nuit du côté de l'astre qui éclaire** (sud-est) : ombres et ciel concordent, et la vraie lune s'y voit. Le croissant du nord est une pièce de l'astrolabe, éclairée plus faiblement.
 - **A-13. Soleil de la Cour de jour à 48° au lieu de 32°** : ombres plus courtes, combat plus lisible. Le point noir du profil de jour est foncé pour cette carte seulement.
 - **A-14. Bord des bassins ondulé et margelle disjointe : à l'œil seulement.** La collision reste celle de Godot, à 5 cm près. L'eau est peinte, elle ne ralentit personne.
 - **A-15. Étoffes sans ombre portée** : elles bougent, et forceraient le recalcul des ombres de toute la galerie à chaque image.
@@ -166,11 +172,45 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **A-17. Le boss suit le sol en sortant de la forge.** Sur la Cour, sa sortie est 1,5 fois plus longue qu'à la Fonderie : 6 pas au lieu de 4, 0,6 s de plus.
   La Fonderie ne change pas.
   Il combat au pied de la terrasse (x = 23,6 m), plus sur ses marches ; si le relief tiré occupe la place, il s'arrête plus près du centre.
-  Sur 200 reliefs, 1 laisse un tronçon contre lui et 2 un obstacle sur sa sortie : le relief est celui de Godot, je ne le change pas.
+  Un socle ou un fût posé sur sa sortie est retiré (voir A-22).
 - **A-18. Reflet de l'astre à 20 %.** Entier, il blanchissait le sol face au sud, à contre-jour.
 - **A-19. Galerie sud : ombre portée par un toit bas et un mur invisibles.** L'intérieur reste à l'ombre, la cour n'est assombrie que sur 3 m.
 - **A-20. Anneaux de l'astrolabe sans ombre portée** : ils tournent, et leur ombre tombe dans le vide.
 - **A-21. Ambiante de jour réchauffée** : le ciel bleu peignait toute la pierre à l'ombre. Des lueurs chaudes sous les voûtes tiennent lieu de rebond.
+- **A-22. Sortie du boss toujours libre.** Un socle ou un fût tiré sur son passage (2,55 m de rayon) est retiré : 4 parties sur 200, le reste du relief est celui de Godot.
+- **A-23. Ciel et brume de la Cour de jour ramenés du mauve au gris-bleu**, comme l'observatoire (A-07) : le violet est réservé à la Faille.
+- **A-24. Astrolabe descendu** (9 m au lieu de 15 dans la Cour, 8,5 m au lieu de 12 et 4 m plus loin à l'observatoire) : le croissant se voit depuis la caméra de jeu.
+- **A-25. Dessus des obstacles bas éclaircis**, surtout la nuit : on les distingue du sol en se battant.
+- **A-26. Braseros et astrolabe presque sans reflet sur le sol mouillé** : une tache orange ou cyan au sol se lirait comme une attaque.
+- **A-27. Filets des dalles de porte en bronze gris**, plus en doré : l'or est réservé aux récompenses.
+
+### Hub et forge
+
+- **HF-1. La forge s'ouvre avec F, en préparation et entre deux vagues, jamais en combat.** Une carte, un pacte ou une porte à portée garde la touche. Pas de réouverture par la même pression.
+- **HF-2. L'enchantement suit Godot** (coûts, tirages, refus) ; l'écran suit la maquette « fer forgé » v3 validée par Juan David.
+- **HF-3. Au hub, on incarne le dernier héros joué.** Le vestiaire change le personnage sur place, sans recharger. Godot faisait de même au vestiaire.
+- **HF-4. Le mannequin est en paille** (bois dans Godot) : c'est la cible, elle doit se détacher des poteaux. L'onde d'entraînement ne sert que pour Brèche, part seulement atelier ouvert, montre sa portée (éclats rouges, corps à corps) et ne coûte aucun PV.
+- **HF-6. Au hub, l'ultime est toujours prêt** : jauge pleine dès l'arrivée, après un échange de héros et dès qu'il est parti, comme Godot.
+- **HF-7. Un pacte refusé garde la touche d'interaction** : devant l'autel, F dit pourquoi le pacte est refusé et n'ouvre pas la forge. La phrase de l'onglet Objets dit « même force pour toutes les raretés » : c'est la règle codée, le texte de Godot (`fr.po`) promettait le contraire.
+- **HF-8. Natte de paille sous le mannequin** au lieu du tapis rouge : le rouge reste au corps à corps, l'onde d'exercice s'y lit.
+- **HF-9. Des cartes gardées en réserve n'empêchent pas de forger** ; seul l'écran des cartes affiché bloque (comme Godot).
+- **HF-10. La touche Interagir du joueur ferme la forge avant tout raccourci de menu**, sauf flèches, Entrée, Échap et leurs pareils à la manette.
+- **HF-11. L'atelier se range seul 5 s après le dernier objectif** ; le guide propose aussi « Arrêter l'entraînement ». Ses consignes citent les touches réglées.
+- **HF-12. Allée de six vasques et filets de bronze** du départ à la Porte, qui s'ouvre sur une nuit étoilée : la cour vide manquait d'un axe.
+- **HF-13. Panneau « Maîtrise » détaillé non porté** : la méta-progression n'existe pas encore sous Unreal ; la stèle en garde le résumé.
+- **HF-14. Prix hors de portée écrits en rouille sur la ligne** (icône et montant manquant), pour ne plus ouvrir chaque fiche.
+- **HF-15. Feux du hub vivants** : langues et braises redessinées à chaque image, foyer de forge près de l'établi. Pas de crépitement : aucun son de feu dans le jeu.
+- **HF-16. Le hub joue l'ambiance de la Cour des Astres**, quelle que soit l'arène chargée dessous.
+- **HF-17. Le hub a sa propre nuit** (lune, ciel étoilé, brume, exposition), posée par `ABSHubNight` d'après `hub.gd` : celle de la carte chargée dessous est éteinte. Valeurs dans `BSHubNightLook.h`.
+- **HF-18. Rien ne se vend si rien ne change** : une ligne fermée (arme au rang maximal, mutation trop tôt) montre un cadenas et la raison, sans prix ; un renfort sans effet est refusé. Godot l'encaissait : écart voulu.
+- **HF-19. L'Établi reste la porte des réglages**, comme Godot, mais son étiquette le dit : « Image, son, touches, confort ». Le foyer à côté est un décor.
+- **HF-20. Interagir referme une station du hub**, sauf la Porte (la touche y confirmerait un départ). Le temps du hub s'arrête sous un panneau.
+- **HF-21. Au vestiaire, le nouveau héros fait son arrivée** (celle du début de partie) au lieu d'apparaître d'un coup.
+- **HF-22. Confort : avec « flashs réduits », la forge et le mannequin s'éclairent moins fort** et jamais plus de deux fois et demie par seconde.
+- **HF-23. L'état de la forge suit la partie suspendue** : rangs, mutations, renforts et propositions reviennent, rien n'est repayé ni retiré au sort.
+- **HF-24. Bannières et auvent du hub en drap bleu ardoise** au lieu du rouge : le rouge ne dit plus que le corps à corps, l'onde d'exercice comprise.
+- **HF-25. La forge se referme seule dès qu'elle n'est plus permise** (vague lancée, héros à terre, partie finie). Faire attendre la vague tant qu'un joueur forge, comme Godot, reste à brancher avec la coop.
+- **HF-5. Historique : 20 parties gardées, 5 affichées**, avec « Copier » et « Rejouer » la graine.
 
 ### Sauvegarde, réglages et touches
 

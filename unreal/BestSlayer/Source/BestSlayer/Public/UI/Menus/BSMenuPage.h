@@ -26,7 +26,9 @@ enum class EBSMenuInput : uint8
 	/** Start de la manette. */
 	Start,
 	/** Effacement dans un champ de saisie. */
-	Erase
+	Erase,
+	/** F, X : la touche Interagir du jeu ; seul un écran ouvert par elle la lit (la forge se referme ainsi). */
+	Interact
 };
 
 /** Sons d'interface, traduits en Cue par le moteur (audio_cues.json). */
@@ -168,6 +170,10 @@ public:
 	virtual bool IsTyping() const { return false; }
 	/** Vrai pendant le choix d'une touche : clavier, souris et manette vont à KeyPressed, plus à la navigation. */
 	virtual bool WantsKey() const { return false; }
+	/** Vrai si la touche Interagir du joueur referme l'écran : elle passe alors devant les raccourcis de menu. */
+	virtual bool ClosesOnInteract() const { return bInteractCloses; }
+	/** Ouvert depuis une station du hub : la touche Interagir et Start le referment. */
+	bool bInteractCloses = false;
 	/** Touche enfoncée, en nom de FKey (« SpaceBar », « Gamepad_RightTrigger »). */
 	virtual void KeyPressed(const FString&) {}
 	void Paint(IBSMenuCanvas& Canvas) const;

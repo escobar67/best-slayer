@@ -397,8 +397,8 @@ void FBSMenuEnd::Rebuild()
 		X += W + 16.f;
 		Buttons.Add(It);
 	};
-	Add(TEXT("replay"), T(TEXT("end.replay")), FString(Env.bPad ? TEXT("A") : TEXT("Entrée")), EBSMenuItemKind::Primary, 300.f);
-	Add(LeaveId(), Run.bHub ? T(TEXT("end.hub")) : FString(TEXT("Accueil")), FString(Env.bPad ? TEXT("B") : TEXT("Échap")), EBSMenuItemKind::Button, 300.f);
+	Add(TEXT("replay"), Run.bOnline ? FString(TEXT("Rejouer ensemble")) : T(TEXT("end.replay")), FString(Env.bPad ? TEXT("A") : TEXT("Entrée")), EBSMenuItemKind::Primary, 300.f);
+	Add(LeaveId(), Run.bOnline ? FString(TEXT("Quitter l'équipe")) : Run.bHub ? T(TEXT("end.hub")) : FString(TEXT("Accueil")), FString(Env.bPad ? TEXT("B") : TEXT("Échap")), EBSMenuItemKind::Button, 300.f);
 	if (AllSources.Num() > Catalog.End.SourceKeep + 1)
 	{
 		Add(TEXT("details"), bDetails ? FString(TEXT("Résumé")) : T(TEXT("end.details")), FString(Env.bPad ? TEXT("Y") : TEXT("Tab")), EBSMenuItemKind::Button, 240.f);
@@ -454,14 +454,46 @@ void FBSMenuEnd::OnAccept(const FBSMenuItem& Item)
 		OnInput(EBSMenuInput::Details);
 		return;
 	}
+	if (Item.Id == LeaveId())
+	{
+		Sound(EBSMenuSound::Accept);
+		Leave();
+		return;
+	}
 	Sound(EBSMenuSound::Accept);
 	Emit(Item.Id);
+}
+
+void FBSMenuEnd::OnConfirmed(const FBSMenuEvent& E)
+{
+	Emit(TEXT("online.leave"));
+	Emit(E.Id, E.Arg);
+}
+
+void FBSMenuEnd::GoOffline()
+{
+	if (!Run.bOnline) { return; }
+	Run.bOnline = false;
+	Confirm.bOpen = false; // « Quitter l'équipe ? » n'a plus d'objet
+	Rebuild();
+}
+
+void FBSMenuEnd::Leave()
+{
+	if (Run.bOnline && Run.bHost)
+	{
+		// Son départ ferme le salon où l'équipe allait se retrouver
+		Ask(FString(TEXT("Quitter l'équipe ?")), FString(TEXT("Tu es l'hôte : le salon se ferme et tes amis sont renvoyés à l'accueil.")), FString(TEXT("Quitter l'équipe")), FString(TEXT("Rester")), {LeaveId(), FString()});
+		return;
+	}
+	if (Run.bOnline) { Emit(TEXT("online.leave")); }
+	Emit(LeaveId());
 }
 
 void FBSMenuEnd::OnBack()
 {
 	Sound(EBSMenuSound::Back);
-	Emit(LeaveId());
+	Leave();
 }
 
 void FBSMenuEnd::OnPaint(IBSMenuCanvas& C) const

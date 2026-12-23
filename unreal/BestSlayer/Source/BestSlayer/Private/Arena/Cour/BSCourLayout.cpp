@@ -223,7 +223,7 @@ namespace BSCourLayoutImpl
 		// brume : le jour a la sienne dans les données ; celle de la nuit est écrite dans arena_look.gd (_dress_environment)
 		if (L.bDay)
 		{
-			CourColor(Grade, Id + TEXT("fog_color"), TEXT("#86A9CC"), L.FogColor);
+			CourColor(Render, TEXT("jour.fog_color"), TEXT("#A2ADBF"), L.FogColor);   // les données de Godot tirent sur le mauve, réservé à la Faille
 			L.StarRotationDeg = CourVec3(Render, TEXT("jour.sun_rotation_deg"), L.StarRotationDeg);
 			L.FogStartM = Render.NumberOr(TEXT("jour.fog_start_m"), L.FogStartM);
 			L.VolFogScale = Render.NumberOr(TEXT("jour.vol_fog_scale"), L.VolFogScale);
@@ -432,6 +432,44 @@ void FBSCourLayout::Generate(uint64 InReliefSeed)
 			Placed.push_back({F.Pos, F.Radius});
 		}
 	}
+}
+
+int32 FBSCourLayout::ClearBossWay()
+{
+	if (!Door.bPresent)
+	{
+		return 0;
+	}
+	// le boss sort droit devant lui : on retire le peu qui se trouve sous son corps, de la terrasse à sa place de combat
+	constexpr double Body = 2.55;
+	const double From = Rules.TerraceInner + Rules.TerraceSteps * Rules.TerraceTread;
+	auto Blocks = [this, From](const FBSCourFeature& F)
+	{
+		if (F.Kind != EBSCourFeature::Plinth && F.Kind != EBSCourFeature::Stump)
+		{
+			return false;
+		}
+		for (double X = From; X > Door.FightX - 0.1; X -= 0.1)
+		{
+			const FVector2D P(X, Door.AlongM);
+			const double Gap = F.Kind == EBSCourFeature::Plinth ? FBSRadomeLayout::FootprintDistance(P, F.Pos, F.Rot, F.Size) : (P - F.Pos).Size() - F.Radius;
+			if (Gap < Body)
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+	int32 Removed = 0;
+	for (int32 i = Features.Num() - 1; i >= 0; --i)
+	{
+		if (Blocks(Features[i]))
+		{
+			Features.RemoveAt(i);
+			++Removed;
+		}
+	}
+	return Removed;
 }
 
 // --- Sol et passages --------------------------------------------------------------------------------------------------

@@ -3,7 +3,7 @@
 #   1. compilation  2. tests BestSlayer.*  3. matériaux  4. partie de contrôle jusqu'au boss  5. sonde de l'arène
 # Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\matin.ps1 [-BudgetMinutes 10] [-ProofsDir <dossier>]
 # Retour du PC après une longue absence : ajouter -Retour (sans contrainte de temps). En plus : modèles 3D préparés et
-# réimportés, sons, cartes de la Fonderie et du Radôme refaites, puis une partie complète par héros et par boss.
+# réimportés, sons, cartes de la Fonderie, du Radôme et de la Cour refaites, puis une partie complète par héros et par boss.
 # À lancer dans le worktree du fil d’intégration, sur le commit à vérifier, sans éditeur Unreal ouvert.
 # Compilation rouge : le journal et la liste des erreurs sont poussés ; les dossiers isolés en faute (partie complète, menus,
 # Radôme, Astrarique, objets) sont écartés et la compilation repart ; sinon le script s'arrête (code 1). Le repli est la
@@ -170,11 +170,11 @@ if ($Retour) {
         Write-Host $Resume["modeles"] -ForegroundColor Red
     } else { $Resume["modeles"] = "tous prepares" }
     Copy-Item (Join-Path $Saved "prepare-models.log") $Out -ErrorAction SilentlyContinue
-    $Scripts = @("import_models.py") + $Scripts + @("import_audio.py", "arena\build_fonderie.py", "arena\radome\build_radome.py")
+    $Scripts = @("import_models.py") + $Scripts + @("import_audio.py", "arena\build_fonderie.py", "arena\hub\build_hub.py", "arena\radome\build_radome.py", "arena\cour\build_cour.py")
     $ScriptLimit = 3600
 }
 # Rapports d'un passage précédent : effacés, sinon un script planté montrerait l'ancien comme neuf (R29)
-$Rapports = @("materiaux-modeles.json", "play_materials.json", "vfx_materials.json", "import-modeles.json", "import-audio.json", "arena-build.json", "radome-build.json")
+$Rapports = @("materiaux-modeles.json", "play_materials.json", "vfx_materials.json", "import-modeles.json", "import-audio.json", "arena-build.json", "hub-build.json", "radome-build.json", "cour-build.json")
 foreach ($rapport in $Rapports) { Remove-Item -Force (Join-Path $Saved $rapport) -ErrorAction SilentlyContinue }
 foreach ($script in $Scripts) {
     if ((Left) -lt 90) { break }
@@ -221,8 +221,8 @@ if ((Left) -gt 60) {
 
 # --- 4 bis. Retour : partie complète, chaque héros puis chaque boss ------------------------------------------------------
 if ($Retour) {
-    # Réglages du joueur (aucun dpcvars) : ce passage doit montrer le jeu tel qu'il s'ouvre. Deux parties au Radôme.
-    $Matchs = @(@("severe", "contremaitre", "fonderie"), @("demain_9", "crapaud", "fonderie"), @("breche", "grand_recycleur", "radome"), @("fantassin", "contremaitre", "radome"), @("fantassin", "crapaud", "fonderie"))
+    # Réglages du joueur (aucun dpcvars) : ce passage doit montrer le jeu tel qu'il s'ouvre. Deux parties au Radôme, deux à la Cour (nuit et jour).
+    $Matchs = @(@("severe", "contremaitre", "fonderie"), @("demain_9", "crapaud", "fonderie"), @("breche", "grand_recycleur", "radome"), @("fantassin", "contremaitre", "radome"), @("fantassin", "crapaud", "fonderie"), @("severe", "contremaitre", "cour"), @("demain_9", "crapaud", "cour_jour"))
     $bilan = @()
     foreach ($m in $Matchs) {
         if ((Left) -lt 120) { break }

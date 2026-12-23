@@ -19,6 +19,7 @@ namespace BSCourDecorTest
 	{
 		FBSCourLayout L = BSCourTestData::Read(Place, bOk);
 		L.Generate(FBSCourLayout::ReliefSeedOf(Master));
+		L.ClearBossWay();   // comme ABSCourArenaActor
 		return L;
 	}
 
@@ -289,7 +290,7 @@ BS_TEST(FBSCourBossPathTest, "BestSlayer.Arena.Cour.BossDoorReachesCourt")
 	using namespace BSCourDecorTest;
 	bool bOk = false;
 	constexpr double BossBody = 2.55;
-	int32 Bad = 0, Blocked = 0, Rough = 0;
+	int32 Bad = 0, Blocked = 0, Rough = 0, Cleared = 0;
 	double Nearest = 99.0;
 	for (uint64 Seed = 1; Seed <= 200; ++Seed)
 	{
@@ -297,6 +298,9 @@ BS_TEST(FBSCourBossPathTest, "BestSlayer.Arena.Cour.BossDoorReachesCourt")
 		const FVector2D Fight = L.BossEntry();
 		// au sol de la cour, debout : ni sur les marches de la terrasse, ni sur une estrade, ni contre un obstacle
 		Bad += L.Door.bPresent && L.IsOpen(Fight, BossBody) && L.CanStand(Fight, 1.2) ? 0 : 1;
+		FBSCourLayout Raw = L;
+		Raw.Generate(L.ReliefSeed);
+		Cleared += Raw.Features.Num() != L.Features.Num() ? 1 : 0;
 		Nearest = FMath::Min(Nearest, Fight.X);
 		// trajet de sortie sur la vraie disposition : rien de solide dans la cour, aucune marche qu'il ne puisse suivre
 		bool bThrough = false;
@@ -305,16 +309,16 @@ BS_TEST(FBSCourBossPathTest, "BestSlayer.Arena.Cour.BossDoorReachesCourt")
 		{
 			const FVector2D P(X, L.Door.AlongM);
 			const double Z = L.WalkHeight(P);
-			bThrough = bThrough || (X < 27.0 && !L.IsOpen(P, 0.4));
+			bThrough = bThrough || (X < 26.2 && !L.IsOpen(P, BossBody));
 			Rough += Z - Was > 0.25 ? 1 : 0;
 			Was = Z;
 		}
 		Blocked += bThrough ? 1 : 0;
 	}
-	// le relief vient de Godot et ne connaît pas cette place : une graine sur cent peut poser un tronçon devant la porte
-	BS_TRUE("place du boss plate et libre", Bad <= 2);
-	BS_TRUE("rien de solide sur sa sortie", Blocked <= 2);
-	std::printf("places du boss : %d prises, %d sorties barrées sur 200, au plus près x = %.1f m\n", Bad, Blocked, Nearest);
+	BS_EQ("place du boss plate et libre", Bad, 0);
+	BS_EQ("rien de solide sur sa sortie, corps entier", Blocked, 0);
+	BS_TRUE("le relief de Godot ne change presque jamais", Cleared > 0 && Cleared <= 16);
+	std::printf("places du boss : %d prises, %d sorties barrées sur 200, %d reliefs dégagés, au plus près x = %.1f m\n", Bad, Blocked, Cleared, Nearest);
 	BS_EQ("aucune marche montante sur sa sortie", Rough, 0);
 	BS_TRUE("il combat du côté de la porte", Nearest > 13.0);
 	BS_PASS;
@@ -357,7 +361,7 @@ BS_TEST(FBSCourNoTwinTest, "BestSlayer.Arena.Cour.NoTwinFaces")
 					if (!Seen.insert(Key).second)
 					{
 						++Twins;
-						if (Twins < 12) { std::printf("jumelle : %s matière %d en (%.2f, %.2f, %.2f) m\n", *B.Name, m, G.X / 100.0, G.Y / 100.0, G.Z / 100.0); }
+						if (Twins < 12) { std::printf("jumelle : matière %d en (%.2f, %.2f, %.2f) m\n", m, G.X / 100.0, G.Y / 100.0, G.Z / 100.0); }
 					}
 				}
 			}

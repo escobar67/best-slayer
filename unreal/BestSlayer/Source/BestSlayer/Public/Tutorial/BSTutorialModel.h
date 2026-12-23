@@ -145,6 +145,8 @@ namespace BSTutorial
 
 	/** Nom d'une technique réussie (`combo_cue` du héros : « charge_ready », « dash_followup »…) ; vide si Godot n'en dit rien. */
 	BESTSLAYER_API FString ComboText(const FBSMenuTexts& Texts, const FString& Kind, bool bPad);
+	/** Le même, avec la touche d'attaque réglée par le joueur. */
+	BESTSLAYER_API FString ComboTextFor(const FBSMenuTexts& Texts, const FString& Kind, const FString& Attack);
 
 	/** Premier objet de chaque rareté demandée, permis au héros (loot_items.json) ; Art : card_art.json. Déterministe. */
 	BESTSLAYER_API TArray<FBSMenuPicked> SampleCards(const FBSFlatJson& Loot, const FBSFlatJson& Art, const FString& HeroId, const TArray<FString>& Rarities);

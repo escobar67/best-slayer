@@ -50,6 +50,8 @@ struct FBSMenuOnlinePlayer
 {
 	/** Emplacement, à partir de 1 (l'hôte). */
 	int32 Slot = 1;
+	/** Nom choisi par le joueur ; vide : « J2 ». */
+	FString Name;
 	FString Hero;
 	/** Héros verrouillé ; l'hôte l'est toujours. */
 	bool bReady = false;
@@ -79,6 +81,8 @@ struct FBSMenuOnlineView
 	int32 PingMs = -1;
 	/** Adresse en cours de connexion, ou dernière utilisée (préremplit le champ). */
 	FString Address;
+	/** Nom de ce joueur, gardé d'une fois sur l'autre (préremplit le champ). */
+	FString Name;
 	FBSMenuOnlineNotice Notice;
 };
 
@@ -95,11 +99,20 @@ namespace BSMenuOnline
 	/** Adresse montrée à l'écran : une adresse publique reste masquée tant que l'hôte ne la demande pas. */
 	BESTSLAYER_API FString Shown(const FBSMenuOnlineAddress& Address, bool bRevealed);
 	BESTSLAYER_API const FBSMenuOnlinePlayer* PlayerAt(const FBSMenuOnlineView& View, int32 Slot);
+	/** Nom de joueur propre : une ligne, sans blanc au bord, 24 caractères au plus. À appliquer aussi à ce que le réseau reçoit. */
+	BESTSLAYER_API FString CleanName(const FString& Text);
+	/** « Léa », ou « J2 » sans nom. */
+	BESTSLAYER_API FString NameOf(const FBSMenuOnlinePlayer& Player);
+	/** Durée de « Reconnecté », par-dessus la partie qui a repris. */
+	constexpr float BackS = 1.1f;
+	/** Retour de la liaison : le voile se lève et le mot s'efface ; ne prend aucune commande. T : secondes depuis le retour. */
+	BESTSLAYER_API void PaintBack(IBSMenuCanvas& C, float T, bool bReduceMotion);
 }
 
 /**
  * Écran de la coop en ligne.
- * Demandes au réseau (Id « online.… ») : host, join (adresse), leave, hero (id), ready (0 ou 1), mode, difficulty, map (id), start.
+ * Demandes au réseau (Id « online.… ») : name (texte, vide permis), host, join (adresse), leave, hero (id), ready (0 ou 1), mode, difficulty,
+ * map (id), start, kick (emplacement).
  * Demandes au jeu : « copy » (texte à mettre dans le presse-papiers), « paste » (à rendre par Pasted), « close ».
  */
 class BESTSLAYER_API FBSMenuOnline : public FBSMenuScreen
@@ -116,11 +129,12 @@ public:
 	bool IsOnTeam() const { return InLobby() && bTeam; }
 	const FBSMenuHero& CurrentHero() const { return Catalog.Heroes[HeroIndex]; }
 	const FString& GetAddress() const { return Address; }
+	const FString& GetName() const { return MyName; }
 
 	virtual void Typed(const FString& Text) override;
-	/** Un collage remplace l'adresse entière, déjà remplie par la dernière partie. */
+	/** L'adresse trouvée dans le texte collé remplace celle du champ, sans se montrer ; sans adresse, rien ne change et l'écran le dit. */
 	virtual void Pasted(const FString& Text) override;
-	virtual bool WantsPaste() const override { return AcceptsInput() && !Confirm.bOpen && (bTyping || Page.FocusId() == FString(TEXT("address"))); }
+	virtual bool WantsPaste() const override { return AcceptsInput() && !Confirm.bOpen && (bTyping || Page.FocusId() == FString(TEXT("address")) || Page.FocusId() == FString(TEXT("name"))); }
 	virtual bool IsTyping() const override { return bTyping; }
 
 protected:
@@ -140,10 +154,15 @@ protected:
 private:
 	const FBSMenuCatalog& Catalog;
 	FBSMenuOnlineView View;
-	/** Saisie de l'adresse ; bKeypad : pavé à l'écran, ouvert depuis une manette. */
+	/** Saisie de l'adresse, ou du nom (bNaming) ; bKeypad : pavé à l'écran, ouvert depuis une manette ; bLetters : sa page de lettres. */
 	FString Address;
+	FString MyName;
 	bool bTyping = false;
+	bool bNaming = false;
 	bool bKeypad = false;
+	bool bLetters = false;
+	/** Adresse publique montrée en clair, à la demande du joueur seulement. */
+	bool bReveal = false;
 	/** Message propre à l'écran (champ vide), avant celui du réseau. */
 	FBSMenuOnlineNotice Local;
 	/** Le dernier message du réseau a été lu : une nouvelle saisie ou demande le retire. */
@@ -165,9 +184,20 @@ private:
 	float Slide = 0.f;
 	/** Secondes depuis le dernier changement de chaque place (entrée, héros, prêt). */
 	TArray<float> SlotAge;
-	/** Adresse copiée, montrée en clair un moment, et depuis quand. */
+	/** Adresse copiée, et depuis quand. */
 	FString Copied;
 	float CopiedT = 0.f;
+	/** Invité : réglage changé par l'hôte (« la carte »), et depuis quand ; secondes de chaque ligne (mode, difficulté, carte). */
+	FString Changed;
+	float ChangedT = 0.f;
+	float RowAge[3] = {100.f, 100.f, 100.f};
+	/** Avis affiché au salon depuis ce temps. */
+	float NoticeT = 0.f;
+	/** Joueur dont le retrait est demandé (0 : aucun), et depuis quand. */
+	TArray<int32> KickSlots;
+	float KickT = 0.f;
+	/** Joueur visé par la question « Retirer… ? ». */
+	int32 AskedKick = 0;
 
 	bool InLobby() const { return View.Stage == EBSMenuOnlineStage::Lobby || View.Stage == EBSMenuOnlineStage::Loading; }
 	bool IsAlone() const { return View.Players.Num() <= 1; }
@@ -183,7 +213,15 @@ private:
 	void PaintSweep(IBSMenuCanvas& C, float X, float Y, float W) const;
 	/** Direct par Internet impossible (box derrière une autre, ou adresse partagée par l'opérateur). */
 	bool IsPublicDead() const { return View.Nat == FString(TEXT("cgnat")) || View.Nat == FString(TEXT("double_nat")); }
-	void Type(bool bOn);
+	void Type(bool bOn, bool bName = false);
+	/** Fin de saisie : un nom changé part au réseau. */
+	void StopTyping();
+	FString& Edited() { return bNaming ? MyName : Address; }
+	void Dismiss();
+	void Say(const TCHAR* Key, const FString& Value = FString());
+	/** Changement récent de l'hôte, en toutes lettres ; vide : rien à dire. */
+	FString ChangeText() const;
+	void BuildKeypad(TArray<FBSMenuItem>& Out) const;
 	void Join();
 	void AskLeave();
 	const FBSMenuOnlineNotice& ShownNotice() const { return Local.Key.IsEmpty() && !bRead ? View.Notice : Local; }
@@ -199,6 +237,7 @@ private:
 	void PaintDoor(IBSMenuCanvas& C) const;
 	void PaintHero(IBSMenuCanvas& C) const;
 	void PaintTeam(IBSMenuCanvas& C) const;
+	FBSMenuRect SlotRect(int32 Slot) const;
 	void PaintSlot(IBSMenuCanvas& C, const FBSMenuRect& R, int32 Slot) const;
 	void PaintShare(IBSMenuCanvas& C, float X, float W) const;
 	void PaintNotice(IBSMenuCanvas& C, float X, float Y, float W) const;
@@ -207,7 +246,8 @@ private:
 
 /**
  * Liaison perdue avec l'hôte (reconnect_overlay.gd) : le temps qu'il reste pour revenir, par-dessus la partie.
- * Se ferme seul au retour de la liaison. Demande : « online.give_up ».
+ * Se ferme seul au retour de la liaison. Sans retour possible (hôte parti, délai passé), dit pourquoi puis demande « home ».
+ * Demandes : « online.give_up », « home ».
  */
 class BESTSLAYER_API FBSMenuReconnect : public FBSMenuScreen
 {
@@ -216,6 +256,9 @@ public:
 	/** Secondes laissées par l'hôte avant d'abandonner la place. */
 	void SetSeconds(float NewSeconds);
 	int32 ShownSeconds() const { return FMath::Max(FMath::CeilToInt(Seconds - 0.001f), 0); }
+	/** Plus de retour possible : la phrase s'affiche un instant, puis l'écran ramène à l'accueil. */
+	void Fail(const FString& Why);
+	bool HasEnded() const { return EndedT >= 0.f; }
 
 protected:
 	virtual void Rebuild() override;
@@ -232,5 +275,11 @@ private:
 	bool bPadShown = false;
 	/** > 0 : départ demandé, l'écran attend que le jeu quitte la partie. */
 	float LeavingS = 0.f;
+	/** Secondes passées après la fin du délai. */
+	float OverS = 0.f;
+	/** ≥ 0 : la partie est perdue pour ce joueur, depuis ce temps. */
+	float EndedT = -1.f;
+	bool bSentHome = false;
+	FString Reason;
 	FString Stakes() const;
 };

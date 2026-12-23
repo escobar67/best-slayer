@@ -152,6 +152,19 @@ bool FBSMenuWorkshop::Hit(const FString& Tag, float Now)
 	return bNew;
 }
 
+void FBSMenuWorkshop::Tick(float Now)
+{
+	float Last = 0.f;
+	for (const FGoal& G : Goals)
+	{
+		Last = FMath::Max(Last, G.DoneAt);
+	}
+	if (bOpen && IsComplete() && Now - Last > DoneS)
+	{
+		Stop();
+	}
+}
+
 int32 FBSMenuWorkshop::NumDone() const
 {
 	int32 N = 0;
@@ -223,6 +236,20 @@ float BSMenuHub::LiftToClear(const FBSMenuRect& R, const TArray<FBSMenuRect>& Ot
 	return Lift;
 }
 
+FString BSMenuHub::GoalText(const FString& Text, const FString& Attack, const FString& Jump)
+{
+	FString Out = Text;
+	if (!Attack.IsEmpty() && Attack != FString(TEXT("Clic gauche")))
+	{
+		Out = Out.Replace(TEXT("clic"), *Attack);
+	}
+	if (!Jump.IsEmpty())
+	{
+		Out = Out.Replace(TEXT("(saut "), *(FString(TEXT("(")) + Jump + FString(TEXT(" ")))).Replace(TEXT(" puis saut)"), *(FString(TEXT(" puis ")) + Jump + FString(TEXT(")"))));
+	}
+	return Out;
+}
+
 FString BSMenuHub::MoveName(const FBSMenuTexts& Texts, const FString& Tag)
 {
 	for (const BSMenuHubDetail::FMove& M : BSMenuHubDetail::Moves)
@@ -238,10 +265,19 @@ FString BSMenuHub::MoveName(const FBSMenuTexts& Texts, const FString& Tag)
 
 // ----------------------------------------------------------------------------------------- Étiquettes, atelier
 
+void FBSMenuHubOverlay::ShowCue(const FString& Text, const FBSMenuColor& Tint, float Seconds)
+{
+	CueText = Text;
+	CueTint = Tint;
+	CueAt = Time;
+	CueS = Seconds;
+}
+
 void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 {
 	using namespace BSMenuHubDetail;
 	const FString KeyName = InteractKey;
+	const FBSMenuRect Panel = Workshop.IsOpen() ? WorkshopRect(C) : FBSMenuRect{};
 	TArray<FBSMenuRect> Placed;
 	for (const FBSMenuHubLabel& L : Labels)
 	{
@@ -259,6 +295,11 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 		const float H = L.Sub.IsEmpty() ? 46.f : 76.f;
 		FBSMenuPoint Mid = BSMenuHub::ClampCenter(L.Anchor, {W * 0.5f, H * 0.5f}, C.Width(), IBSMenuCanvas::Height, Catalog.StationMarginPx);
 		FBSMenuRect R{Mid.X - W * 0.5f, Mid.Y - H * 0.5f, W, H};
+		// L'atelier ouvert occupe le coin : le nom d'une station se range à sa gauche au lieu de passer dessous
+		if (Workshop.IsOpen() && R.Right() > Panel.X && R.Y < Panel.Bottom() && Panel.Y < R.Bottom())
+		{
+			R.X = Panel.X - BSMenuHub::LabelGapPx - W;
+		}
 		R.Y -= BSMenuHub::LiftToClear(R, Placed, BSMenuHub::LabelGapPx);
 		Placed.Add(R);
 		const float Far = FMath::Clamp(1.25f - L.Distance * 0.045f, 0.62f, 1.f);
@@ -287,19 +328,37 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 		C.Box({C.Width() * 0.5f - W * 0.5f, 978.f, W, 52.f}, InkGround.WithA(0.72f));
 		C.Text(C.Width() * 0.5f, 1012.f, Line, St);
 	}
+	const float CueAge = Time - CueAt;
+	if (CueAge >= 0.f && CueAge < CueS)
+	{
+		// Sous le héros, là où l'œil est déjà : la consigne arrive avec le geste du mannequin
+		const float Seen = Env.bReduceMotion ? 1.f : FMath::Clamp(CueAge / 0.08f, 0.f, 1.f) * FMath::Clamp((CueS - CueAge) / 0.14f, 0.f, 1.f);
+		const FBSMenuLayer Layer(C, Seen);
+		const FBSMenuTextStyle St = BSMenuDraw::Strong(26.f, Ink).Aligned(EBSMenuAlign::Center);
+		const float W = C.TextWidth(CueText, St) + 72.f;
+		const FBSMenuRect R{C.Width() * 0.5f - W * 0.5f, 820.f, W, 58.f};
+		C.Box(R, InkGround.WithA(0.82f));
+		C.Box({R.X, R.Bottom() - 3.f, R.W * FMath::Clamp(1.f - CueAge / CueS, 0.f, 1.f), 3.f}, CueTint);
+		C.Text(C.Width() * 0.5f, R.Y + 38.f, CueText, St);
+	}
 	if (Workshop.IsOpen())
 	{
 		PaintWorkshop(C);
 	}
 }
 
+FBSMenuRect FBSMenuHubOverlay::WorkshopRect(const IBSMenuCanvas& C) const
+{
+	const float W = 560.f;
+	return FBSMenuRect{C.Width() - W - 48.f, 48.f, W, 92.f + 40.f * static_cast<float>(Workshop.GetGoals().Num()) + 14.f};
+}
+
 void FBSMenuHubOverlay::PaintWorkshop(IBSMenuCanvas& C) const
 {
 	using namespace BSMenuHubDetail;
 	const TArray<FBSMenuWorkshop::FGoal>& Goals = Workshop.GetGoals();
-	const float W = 560.f;
-	const float H = 92.f + 40.f * static_cast<float>(Goals.Num()) + 14.f;
-	const FBSMenuRect R{C.Width() - W - 48.f, 48.f, W, H};
+	const FBSMenuRect R = WorkshopRect(C);
+	const float W = R.W;
 	// « Toucher avec » dit une fois dans le titre plutôt qu'à chaque ligne
 	const FString Lead(TEXT("Toucher avec "));
 	bool bSameLead = true;
@@ -323,7 +382,7 @@ void FBSMenuHubOverlay::PaintWorkshop(IBSMenuCanvas& C) const
 			C.Gradient({R.X + 3.f, Y, W - 3.f, 38.f}, true, {{0.f, SteelLight.WithA(0.4f * Flash)}, {1.f, SteelLight.WithA(0.f)}});
 		}
 		C.Text(R.X + 30.f, Y + 27.f, FString(G.bDone ? TEXT("✓") : TEXT("○")), BSMenuDraw::Body(20.f, G.bDone ? SteelLight : Dim));
-		const FString Goal = Catalog.T(G.TextKey);
+		const FString Goal = BSMenuHub::GoalText(Catalog.T(G.TextKey), AttackKey, JumpKey);
 		C.TextFit(R.X + 62.f, Y + 27.f, W - 88.f, bSameLead ? Goal.Mid(Lead.Len(), Goal.Len() - Lead.Len()) : Goal, BSMenuDraw::Body(20.f, G.bDone ? Dim : Ink), 18.f);
 	}
 }
@@ -332,11 +391,15 @@ void FBSMenuHubOverlay::PaintWorkshop(IBSMenuCanvas& C) const
 
 namespace BSMenuRecordsDetail
 {
+	constexpr float RowH = 78.f;
+	constexpr float RowTop = 376.f;
+	/** Largeur d'une des deux colonnes. */
+	static float ColumnW(const FBSMenuRect& R) { return (R.W - 112.f - 48.f) * 0.5f; }
 	// La hauteur suit le contenu : pas de vide avant le bouton
 	static FBSMenuRect Frame(float Width, int32 Goals, int32 Runs)
 	{
 		FBSMenuRect R = BSMenuHubDetail::Shell(Width);
-		const float Lists = FMath::Max(80.f * static_cast<float>(FMath::Min(Goals, 3)), 56.f * static_cast<float>(FMath::Clamp(Runs, 1, 6)));
+		const float Lists = FMath::Max(80.f * static_cast<float>(FMath::Min(Goals, 3)), RowH * static_cast<float>(FMath::Clamp(Runs, 1, FBSMenuRecords::MaxRuns)));
 		const float H = FMath::Min(380.f + Lists + 118.f, R.H);
 		R.Y += (R.H - H) * 0.5f;
 		R.H = H;
@@ -353,7 +416,62 @@ void FBSMenuRecords::Rebuild()
 	It.Kind = EBSMenuItemKind::Button;
 	It.Tag = Env.bPad ? TEXT("B") : TEXT("Échap");
 	It.Rect = {R.Right() - 56.f - 220.f, R.Bottom() - 82.f, 220.f, 52.f};
-	Page.Set({It}, TEXT("close"));
+	TArray<FBSMenuItem> All = {It};
+	const float ColW = BSMenuRecordsDetail::ColumnW(R);
+	const float RX = R.X + 56.f + ColW + 48.f;
+	for (int32 I = 0; I < Profile.Recent.Num() && I < MaxRuns; ++I)
+	{
+		if (SeedOf(I).IsEmpty())
+		{
+			continue;
+		}
+		const float Y = R.Y + BSMenuRecordsDetail::RowTop + BSMenuRecordsDetail::RowH * static_cast<float>(I);
+		FBSMenuItem Replay;
+		Replay.Id = FString(TEXT("replay:")) + FString::FromInt(I);
+		Replay.Label = T(TEXT("Rejouer"));
+		Replay.Kind = EBSMenuItemKind::Button;
+		Replay.Rect = {RX + ColW - 116.f, Y + 14.f, 116.f, 46.f};
+		FBSMenuItem Copy = Replay;
+		Copy.Id = FString(TEXT("copy:")) + FString::FromInt(I);
+		Copy.Label = Copied == I ? FString(TEXT("Copié")) : T(TEXT("Copier"));
+		Copy.Rect.X -= 116.f;
+		Copy.Rect.W = 106.f;
+		All.Add(Copy);
+		All.Add(Replay);
+	}
+	Page.Set(All, TEXT("close"));
+}
+
+void FBSMenuRecords::OnAccept(const FBSMenuItem& Item)
+{
+	const bool bCopy = Item.Id.StartsWith(TEXT("copy:"));
+	if (!bCopy && !Item.Id.StartsWith(TEXT("replay:")))
+	{
+		OnBack();
+		return;
+	}
+	int32 Rank = 0;
+	while (Rank < MaxRuns && !Item.Id.EndsWith(FString(TEXT(":")) + FString::FromInt(Rank)))
+	{
+		++Rank;
+	}
+	Sound(EBSMenuSound::Accept);
+	Emit(bCopy ? FString(TEXT("copy_seed")) : FString(TEXT("replay_run")), FString::FromInt(Rank));
+	if (bCopy)
+	{
+		Copied = Rank;
+		CopiedAt = Time;
+		Rebuild();
+	}
+}
+
+void FBSMenuRecords::OnTick(float)
+{
+	if (Copied >= 0 && Time - CopiedAt > CopiedS)
+	{
+		Copied = -1;
+		Rebuild();
+	}
 }
 
 void FBSMenuRecords::OnPaint(IBSMenuCanvas& C) const
@@ -397,7 +515,7 @@ void FBSMenuRecords::OnPaint(IBSMenuCanvas& C) const
 		C.Text(CX, R.Y + 294.f, Tiles[I].Label, BSMenuDraw::Body(20.f, Dim));
 	}
 	// Objectifs actifs, puis dernières parties
-	const float ColW = (W - 48.f) * 0.5f;
+	const float ColW = BSMenuRecordsDetail::ColumnW(R);
 	BSMenuDraw::Section(C, X, R.Y + 358.f, ColW, T(TEXT("meta.hub_objectives")));
 	const int32 MaxGoals = FMath::Min(Catalog.Objectives.Num(), 3);
 	for (int32 I = 0; I < MaxGoals; ++I)
@@ -414,13 +532,19 @@ void FBSMenuRecords::OnPaint(IBSMenuCanvas& C) const
 	{
 		C.Paragraph(RX, R.Y + 412.f, ColW, FString(TEXT("Ta première partie s'affichera ici.")), BSMenuDraw::Body(20.f, Dim), 28.f);
 	}
-	for (int32 I = 0; I < Profile.Recent.Num() && I < 6; ++I)
+	for (int32 I = 0; I < Profile.Recent.Num() && I < MaxRuns; ++I)
 	{
-		const float Y = R.Y + 380.f + 56.f * static_cast<float>(I);
-		C.Box({RX, Y + 48.f, ColW, 1.f}, Steel.WithA(0.16f));
+		const float Y = R.Y + BSMenuRecordsDetail::RowTop + BSMenuRecordsDetail::RowH * static_cast<float>(I);
+		const FString Seed = SeedOf(I);
+		C.Box({RX, Y + BSMenuRecordsDetail::RowH - 4.f, ColW, 1.f}, Steel.WithA(0.16f));
 		const bool bWon = Profile.Recent[I].StartsWith(TEXT("Victoire"));
-		C.Box({RX, Y + 12.f, 3.f, 24.f}, bWon ? Gold : Dim.WithA(0.5f));
-		C.TextFit(RX + 18.f, Y + 32.f, ColW - 18.f, Profile.Recent[I], BSMenuDraw::Body(20.f, bWon ? Ink : Soft), 18.f);
+		C.Box({RX, Y + 14.f, 3.f, 46.f}, bWon ? Gold : Dim.WithA(0.5f));
+		const float TextW = ColW - 18.f - (Seed.IsEmpty() ? 0.f : 246.f);
+		C.TextFit(RX + 18.f, Y + (Seed.IsEmpty() ? 44.f : 32.f), TextW, Profile.Recent[I], BSMenuDraw::Body(20.f, bWon ? Ink : Soft), 15.f);
+		if (!Seed.IsEmpty())
+		{
+			C.TextFit(RX + 18.f, Y + 58.f, TextW, Seed, BSMenuDraw::Body(18.f, Dim), 16.f);
+		}
 	}
 	DrawItems(C);
 }
@@ -432,7 +556,7 @@ void FBSMenuGuide::Rebuild()
 	const FBSMenuRect R = BSMenuHubDetail::Shell(Width);
 	FBSMenuItem Go;
 	Go.Id = TEXT("workshop");
-	Go.Label = FString(TEXT("S'entraîner sur le mannequin"));
+	Go.Label = FString(bTraining ? TEXT("Arrêter l’entraînement") : TEXT("S’entraîner sur le mannequin"));
 	Go.Kind = EBSMenuItemKind::Primary;
 	Go.Rect = {R.Right() - 56.f - 400.f, R.Bottom() - 82.f, 400.f, 52.f};
 	FBSMenuItem Close;

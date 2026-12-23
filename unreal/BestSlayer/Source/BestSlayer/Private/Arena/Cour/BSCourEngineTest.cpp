@@ -48,7 +48,13 @@ bool FBSCourEngineCollisionTest::RunTest(const FString& Parameters)
 		{
 			continue;
 		}
+		for (const FString& Error : Arena->GetBuildErrors())
+		{
+			AddError(Label + TEXT(" : ") + Error);
+		}
 		const FBSCourLayout& L = Arena->GetLayout();
+		TestEqual(Label + TEXT(" : sortie du boss transmise à la partie"), static_cast<double>(Stage.BossExitM), Arena->GetBossExitM(), 0.01);
+		TestTrue(Label + TEXT(" : le boss a une porte dans la Cour seulement"), (Arena->GetBossExitM() > 5.0) == !L.IsObservatory());
 		const FCollisionShape Hero = FCollisionShape::MakeCapsule(CourHeroRadius, CourHeroHalfHeight);
 		const FCollisionQueryParams Query(TEXT("BSCourTest"));
 		const FVector Lift(0.0, 0.0, CourHeroHalfHeight + 5.0);
@@ -113,6 +119,16 @@ bool FBSCourEngineCollisionTest::RunTest(const FString& Parameters)
 		TestTrue(Label + TEXT(" : relief tiré de la graine"), L.IsObservatory() || Arena->GetLayout().ReliefSeed != Relief);
 		Arena->SetMatchSeed(Seed);
 		TestEqual(Label + TEXT(" : revenir à la graine rend le même nombre de pièces"), CountPrimitives(Arena), Before);
+
+		// autres parties : la place et la sortie du boss restent libres dans le vrai monde
+		for (const int32 Other : {1, 2, 3, 5, 8, 21, 34, 55})
+		{
+			Arena->SetMatchSeed(Other);
+			TestTrue(FString::Printf(TEXT("%s, graine %d : construite sans erreur"), *Label, Other), Arena->IsBuilt() && Arena->GetBuildErrors().Num() == 0);
+			const FVector Fight = Arena->GetBossDoor().GetLocation() + FVector(0.0, 0.0, 275.0);
+			TestFalse(FString::Printf(TEXT("%s, graine %d : place du boss libre"), *Label, Other), TestWorld->OverlapBlockingTestByChannel(Fight,
+				FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(250.f), Query));
+		}
 	}
 
 	GEngine->DestroyWorldContext(TestWorld);

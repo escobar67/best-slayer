@@ -160,7 +160,7 @@ namespace BSCourObservatoryImpl
 
 	void ObsArmillary(FBSCourDecor& Out)
 	{
-		const FVector At(0, 12.0, -33.0);
+		const FVector At(0, 8.5, -37.0);   // plus bas et plus loin que Godot : visible en jeu, hors de la cour
 		const FVector Tilt[3] = {FVector(49, -17, 14), FVector(-36, 24, -21), FVector(64, 22, 7)};
 		const double Radius[3] = {15.0, 11.7, 8.6};
 		for (int32 i = 0; i < 3; ++i)

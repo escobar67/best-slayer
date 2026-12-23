@@ -420,7 +420,8 @@ for path, text in sources.items():
 		if not re.search(r"\bDEFINE_LOG_CATEGORY\s*\(\s*" + m.group(1), everything):
 			err(path, text.count("\n", 0, m.start()) + 1, f"catégorie {m.group(1)} sans DEFINE_LOG_CATEGORY")
 MODULES = {
-	"UMG": r"Blueprint/|Components/(Widget|Panel|Canvas|Text(?!Render)|Image|Button|Border|Overlay|Vertical|Horizontal|Progress|SizeBox|Slider|Scroll|Named)",
+	"ApplicationCore": r"HAL/PlatformApplicationMisc",
+	"UMG": r"Blueprint/|Components/(Widget|Panel|Canvas|Text(?!Render)|Image|Button|Border|Overlay|Vertical|Horizontal|Progress|SizeBox|Slider|Scroll|Named|BackgroundBlur)",
 	"AIModule": r"AIController\.h|AITypes\.h|Navigation/PathFollowing|BehaviorTree/|Perception/", "NavigationSystem": r"Navigation(System|Path|Data|InvokerComponent)\.h|NavMesh/|NavModifier",
 	"ProceduralMeshComponent": r"ProceduralMeshComponent\.h", "EnhancedInput": r"EnhancedInput|Input(Action|ActionValue|MappingContext|Modifiers|Triggers)\.h",
 	"InputCore": r"InputCoreTypes\.h", "Json": r"Dom/Json|Serialization/Json", "JsonUtilities": r"JsonObjectConverter\.h", "Slate": r"Framework/Application/|Widgets/",

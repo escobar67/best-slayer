@@ -179,6 +179,7 @@ void ABSCourArenaActor::RebuildRelief()
 	}
 	SeedBound.Reset();
 	Layout.Generate(FBSCourLayout::ReliefSeedOf(static_cast<uint64>(static_cast<uint32>(MatchSeed))));
+	Layout.ClearBossWay();
 	const int32 First = Built.Num();
 	BuildCollisions();
 	const TUniquePtr<FBSCourDecor> Source = MakeUnique<FBSCourDecor>();
@@ -221,6 +222,7 @@ void ABSCourArenaActor::Rebuild()
 	Layout = Loaded;
 	Calib = FBSCourCalibration::Parse(Render);
 	Layout.Generate(FBSCourLayout::ReliefSeedOf(static_cast<uint64>(static_cast<uint32>(MatchSeed))));
+	Layout.ClearBossWay();
 
 	BuildCollisions();
 	BuildMarkers();
@@ -488,6 +490,7 @@ void ABSCourArenaActor::BuildLighting(const FBSCourDecor& Source, bool bPaintedS
 		case EBSCourLight::Brazier:
 			Name = TEXT("Brasero");
 			Cd = L.BrazierEnergy * Calib.BrazierCdPerEnergy;
+			Specular = 0.04f;   // au-delà, une tache orange couvre le sol mouillé : cette couleur annonce le feu
 			Range = L.BrazierRange * 100.f;
 			Tint = L.BrazierColor;
 			break;

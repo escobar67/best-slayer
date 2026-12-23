@@ -368,6 +368,11 @@ void FBSMenuHome::OnAccept(const FBSMenuItem& Item)
 		}
 		Launch.Hero = CurrentHero().Id;
 		Sound(EBSMenuSound::HeroLock);
+		if (bWardrobe)
+		{
+			Emit(TEXT("wear_hero"), Launch.Hero);
+			return;
+		}
 		Go(EBSMenuHomePhase::Setup);
 	}
 	else if (Id.StartsWith(TEXT("map:")))

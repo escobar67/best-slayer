@@ -137,6 +137,20 @@ BS_TEST(FBSCoreMenuProfileTest, "BestSlayer.Core.Menus.Profil")
 	BS_TRUE("la plus récente d'abord", Menu.Recent[0] == FString(TEXT("Abandon  ·  Fantassin  ·  12:04")));
 	BS_TRUE("puis la victoire", Menu.Recent[1] == FString(TEXT("Victoire  ·  Fantassin  ·  12:04")));
 	BS_TRUE("rien à reprendre", Menu.Suspended.IsEmpty());
+	BS_EQ("une ligne rejouable par partie", Menu.RecentRuns.Num(), Menu.Recent.Num());
+	BS_TRUE("sans choix gardé, pas de graine", Menu.RecentRuns[0].SeedText.IsEmpty());
+	FBSMenuLaunch Launch;
+	Launch.Hero = TEXT("severe");
+	Launch.Map = TEXT("radome");
+	Launch.Difficulty = TEXT("difficile");
+	Store.RememberLaunch(BSCoreMenuBridge::LaunchToSave(Launch));
+	Disk.Now += 1000;
+	Store.BeginMatch(42, "arena_solo_complete", "fantassin");
+	Store.RecordMatch(EBSMatchResult::Won, Measures("fantassin", 724.0));
+	const FBSMenuLaunch Past = BSCoreMenuBridge::ToMenu(Store, &NameOfHero).RecentRuns[0];
+	BS_TRUE("héros joué", Past.Hero == FString(TEXT("fantassin")));
+	BS_TRUE("carte et difficulté", Past.Map == Launch.Map && Past.Difficulty == Launch.Difficulty);
+	BS_TRUE("graine", !Past.SeedText.IsEmpty());
 	BS_PASS;
 }
 

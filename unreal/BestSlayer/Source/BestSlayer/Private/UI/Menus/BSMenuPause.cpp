@@ -410,22 +410,30 @@ void FBSMenuPause::Rebuild()
 	Entry(TEXT("resume"), T(TEXT("pause.resume")));
 	Entry(TEXT("combos"), T(TEXT("pause.combos")));
 	Entry(TEXT("options"), T(TEXT("pause.options")));
-	if (Run.bSuspendExists && !Run.bTraining)
+	const bool bSuspend = Run.bSuspendExists && !Run.bTraining && !Run.bOnline;
+	if (bSuspend)
 	{
 		Entry(TEXT("suspend"), T(TEXT("pause.suspend")), Run.bSuspendNow ? FString(TEXT("Partie gardée, à reprendre depuis l'accueil")) : Run.SuspendWhy, Run.bSuspendNow);
 	}
 	// Un écart sépare ce qui garde la partie de ce qui la quitte, nommé quand les deux se côtoient
-	LossY = Run.bSuspendExists && !Run.bTraining ? Y + 32.f : 0.f;
+	LossY = bSuspend ? Y + 32.f : 0.f;
 	Y += LossY > 0.f ? 46.f : 22.f;
-	if (!Run.bTraining)
+	if (Run.bOnline)
 	{
-		Entry(TEXT("abandon"), T(TEXT("pause.abandon")));
+		Entry(TEXT("home"), FString(TEXT("Quitter la partie")));
 	}
-	if (Run.bHub)
+	else
 	{
-		Entry(TEXT("hub"), T(TEXT("hub.retour_au_hub")));
+		if (!Run.bTraining)
+		{
+			Entry(TEXT("abandon"), T(TEXT("pause.abandon")));
+		}
+		if (Run.bHub)
+		{
+			Entry(TEXT("hub"), T(TEXT("hub.retour_au_hub")));
+		}
+		Entry(TEXT("home"), T(TEXT("pause.back_home")));
 	}
-	Entry(TEXT("home"), T(TEXT("pause.back_home")));
 	Entry(TEXT("quit"), T(TEXT("pause.quit")));
 	bDense = !FitsOpen();
 	BuildTiles();
@@ -453,6 +461,13 @@ void FBSMenuPause::OnAccept(const FBSMenuItem& Item)
 	{
 		Chosen = TileOf(Item.Id); // l'effet se lit déjà dessous : rien à valider
 	}
+	else if (Run.bOnline && (Is(TEXT("home")) || Is(TEXT("quit"))))
+	{
+		const bool bGame = Is(TEXT("quit"));
+		Ask(FString(bGame ? TEXT("Quitter le jeu ?") : TEXT("Quitter la partie ?")),
+			FString(Run.bHost ? TEXT("Tu es l'hôte : la partie s'arrête pour toute l'équipe.") : TEXT("L'équipe continue sans toi. Tes gains de cette partie restent acquis.")),
+			bGame ? T(TEXT("pause.quit_yes")) : FString(TEXT("Quitter la partie")), FString(TEXT("Rester")), {Item.Id, FString()});
+	}
 	else if (Is(TEXT("suspend")) && !Run.SuspendLoss.IsEmpty())
 	{
 		Ask(FString(TEXT("Suspendre la partie ?")), Run.SuspendLoss, FString(TEXT("Suspendre")), FString(TEXT("Rester")), {TEXT("suspend"), FString()});
@@ -479,6 +494,12 @@ void FBSMenuPause::OnAccept(const FBSMenuItem& Item)
 		Sound(Is(TEXT("resume")) ? EBSMenuSound::Back : EBSMenuSound::Accept);
 		Emit(Item.Id);
 	}
+}
+
+void FBSMenuPause::OnConfirmed(const FBSMenuEvent& E)
+{
+	if (Run.bOnline) { Emit(TEXT("online.leave")); } // seules les sorties se confirment en ligne
+	Emit(E.Id, E.Arg);
 }
 
 void FBSMenuPause::OnBack()
@@ -524,7 +545,7 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 	const FBSMenuHero* H = Catalog.Hero(Run.Hero);
 	{
 		const FBSMenuLayer Layer(C, K, -18.f * (1.f - K));
-		C.Text(Left, 142.f, FString(TEXT("Pause")), BSMenuDraw::Title(84.f));
+		C.Text(Left, 142.f, FString(Run.bOnline ? TEXT("Menu") : TEXT("Pause")), BSMenuDraw::Title(84.f));
 		FString Sub;
 		if (Run.Wave > 0)
 		{
@@ -532,7 +553,8 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 									: Texts.Format(TEXT("end.sub_wave_only"), {FString::FromInt(Run.Wave)});
 			Sub = Sub + FString(TEXT("  ·  "));
 		}
-		C.Text(Left, 184.f, Sub + BSMenuFormat::Clock(Run.Time), BSMenuDraw::Body(22.f));
+		if (Run.bOnline) { C.Text(Left, 184.f, FString(TEXT("La partie continue pendant ce temps.")), BSMenuDraw::Strong(22.f, SteelLight)); }
+		else { C.Text(Left, 184.f, Sub + BSMenuFormat::Clock(Run.Time), BSMenuDraw::Body(22.f)); }
 		BSMenuDraw::Rule(C, Left, 208.f, MenuW, Steel.WithA(0.45f));
 		if (const FBSMenuItem* Combos = bCombos && Page.FocusId() != FString(TEXT("combos")) ? Page.Find(TEXT("combos")) : nullptr)
 		{

@@ -30,6 +30,7 @@ int main(int Argc, char** Argv)
 		return 3;
 	}
 	L.Generate(FBSCourLayout::ReliefSeedOf(std::strtoull(Argv[2], nullptr, 10)));
+	L.ClearBossWay();
 	FBSCourDecor D;
 	FBSCourDecor::Build(L, D);
 	Out = std::fopen(Argv[3], "wb");

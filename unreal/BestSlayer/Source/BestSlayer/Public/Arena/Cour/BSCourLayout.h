@@ -178,6 +178,8 @@ struct BESTSLAYER_API FBSCourLayout
 
 	/** Tire le relief pour une graine de relief (voir ReliefSeedOf). Sans effet sur l'observatoire. */
 	void Generate(uint64 InReliefSeed);
+	/** À appeler après Generate : retire le socle ou le fût posé sur la sortie du boss. Rend le nombre retiré (0 presque toujours). */
+	int32 ClearBossWay();
 	/** Graine du relief d'une partie : flux « arena » de la graine maître (`ArenaLayout.arena_seed`). */
 	static uint64 ReliefSeedOf(uint64 MasterSeed);
 
@@ -191,7 +193,6 @@ struct BESTSLAYER_API FBSCourLayout
 	double ReachableRatio(double Cell, double Radius) const;
 	/** Points de porte qui reçoivent une dalle gravée : au bord, sur sol plat (jamais au-dessus d'un bassin). */
 	TArray<FVector2D> SlabPoints() const;
-	/** Place de combat du boss à son arrivée, tourné vers le centre. */
 	/** Vrai si un corps de Radius (m) tient debout au niveau de la cour : pieds (1,2 m) à plat, rien qui monte de plus de 25 cm sous lui ; un creux au bord est permis. */
 	bool CanStand(const FVector2D& P, double Radius) const;
 	/** Place de combat du boss : devant la porte, sur la première aire libre où il tient debout, selon le relief tiré. */

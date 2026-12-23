@@ -13,19 +13,34 @@
 ## Fait
 - 2026-12-23 (Claude, fil « Porter l'arène Astres morts et les portes de vagues ») : **Cour des Astres Morts (nuit, jour) et observatoire
   portés en C++ Unreal** (`Arena/Cour/`, `ABSCourArenaActor`) : relief par graine, collisions et points de porte identiques à Godot
-  (cas écrits par Godot), décor enrichi, matières HLSL, choix dans les menus. Choix consignés : `unreal/DECISIONS.md` A-01 à A-21.
+  (cas écrits par Godot), décor enrichi, matières HLSL, choix dans les menus. Choix consignés : `unreal/DECISIONS.md` A-01 à A-27.
   Hors dossier : distance de sortie du boss donnée par l'arène (`Presentation/`, `ExitM`, 0 = valeur de la fiche), accord de l'intégration le 2026-12-23.
-  720/720 tests au cloud, `check-engine.sh` sans erreur. Relecteurs neufs : 6,8, puis 7, puis 7,2/10 ; remarques corrigées à chaque tour. **Jamais compilé avec MSVC ni vu en jeu** ; images hors moteur : bibliothèque du projet, `unreal/cour/`.
+  745/745 tests au cloud, `check-engine.sh` sans erreur. Relecteurs neufs : 6,8, 7, 7,2, puis 7/10 ; remarques corrigées à chaque tour. **Jamais compilé avec MSVC ni vu en jeu** ; images hors moteur : bibliothèque du projet, `unreal/cour/`.
   **Attend le PC**, dans l'ordre : `unreal/tools/arena/build_fonderie.py` (pièces de la porte de forge), `unreal/tools/arena/cour/build_cour.py`
   (textures, matières, cartes ; rapport `Saved/cour-build.json`), tests `BestSlayer.Arena.Cour`, conversion du décor en Static Mesh Nanite (sauf « Relief ») AVANT de régler la lumière, puis une partie `-BSMap=cour`,
   `cour_jour` et `astres_morts` : coût (600 000 triangles), exposition, brume, éblouissement du croissant, arrivée des boss.
   Reproduire au cloud : `bash unreal/tools/cloud-tests/run.sh cour`, `python3 unreal/tools/arena/cour/check_cour.py`.
+- 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **coop en ligne corrigée avant son ouverture** (U34 à U44, E42 à E44,
+  C48, C49 du contrôle AAA). Adresse publique masquée, adresse tirée d'un texte collé (`UI/Menus/BSMenuAddress`), noms, retrait d'un joueur,
+  pause et fin en ligne, hôte parti en pleine partie, « Reconnecté », signaux hors de la barre de boss et du viseur. Décisions D-37 (révisée),
+  D-43 à D-48. **Reste au fil réseau (PR 520)** : remplir `Name` (joueurs et vue), traiter `online.name` et `online.kick`, donner un `Id` stable à
+  chaque signal, garder un `FBSRunHudSignalGlide` dans le HUD (`Update` puis `Paint`) avec `bBossBar`, `bBanner` et `HudScale` ; « Rejouer
+  ensemble » émet `replay`, que sa branche doit mener au salon ; courte protection du héros au retour de liaison. **ATTEND LE PC** : compilation
+  MSVC, AltGr sur AZERTY, pavé à la manette, deux vraies machines.
 - 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **coop en ligne, côté écran** : porte (ouvrir, rejoindre), salon
   (héros, puis équipe, réglages et adresses), reconnexion (`UI/Menus/BSMenuOnline`), dessin des signaux (`UI/Hud/BSRunHudSignals`), entrée
   « Coop en ligne » à l'accueil (cachée tant que le réseau n'est pas lié). Décisions D-37 à D-41. Tests `BestSlayer.Menus.Salon*`,
   `BestSlayer.Interface.TeamSignals`. **Reste au fil réseau** : se lier à `UBSMenuSubsystem::OnOnlineRequest()`, appeler `SetOnlineView` et
   `SetReconnect`, peindre `BSRunHudSignals::Paint` dans son widget. **ATTEND LE PC** : compilation MSVC (module ApplicationCore), saisie et
   collage de l'adresse sur AZERTY, pavé à la manette, deux vraies machines.
+- 2026-12-23 (Claude, fil « Porter les modèles 3D vers Unreal ») : **Autel du Pacte, Marchand Louche et Coffre de la Faille modélisés**
+  (demande du contrôle AAA). `unreal/tools/blender/event_props.py` les construit en géométrie procédurale avec les matières CC0
+  de la Fonderie (`unreal/tools/props/prp_*.glb`) ; `render_prop.py` fait les images de relecture
+  (`production/qa/evidence/unreal-props-2026-12-23/`). `unreal/BestSlayer/Data/match_models.json` relie les repères
+  aux modèles (`FBSMatchModels`, chargés dans `TryStart` avant `ResumeMatch`), formes simples en repli. Les lueurs restent
+  des formes du repère (`BSMatchMarker`) : sceau froid de l'autel, lanternes et yeux du Marchand, joint et fissures violets du coffre.
+  `models.json` : source `unreal_props`. Test `BestSlayer.Match.Events.UnrealModels`. La Faille reste au fil des effets.
+  **Attend le PC** : compilation MSVC ; `prepare-models.ps1`, import, puis vérifier en jeu l'échelle, le sol et les lueurs.
 - 2026-12-23 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **retouches de la reprise** (U32, U33, E40, E41, C47), après la PR 525.
   La pause dit que la partie est gardée et sépare les sorties qui la perdent ; événement, portail ou Faille en cours annoncés avant de suspendre ;
   partie d'une ancienne version ou fichier abîmé expliqués dès l'accueil ; souris bousculée sans effet dans les menus ; niveau, arène et difficulté
@@ -5191,6 +5206,18 @@
 - ATTEND LE PC : `Automation RunTests BestSlayer.HeroSequence.World` (nouveau, C46) ; chaîne dans la main pendant toute la mort ; temps d'image à l'éclatement de l'Astrarique. Si MSVC refuse `GetBoneTransform(FName)` (`BSRecyclerShow.cpp`), prendre `GetSocketTransform` ; si `DSP/…` manque, ajouter `SignalProcessing` à `Build.cs`.
 - Ce qui reste à réécrire, dossier par dossier : `unreal/RESTE-A-REECRIRE.md`.
 
+## 2026-12-22 — Unreal : hub, forge en jeu et enchantement (branche claude/project-thread-m6mdkg → claude/project-thread-4xk2a2-cloud, PR brouillon)
+
+- Fait : `Hub/` (forge en partie, enchantement, avis entre les vagues, onde d'entraînement, enchaînements de l'atelier), `UI/Menus/BSMenuHub*` (héros choisi, mannequin, historique rejouable, volumes et réglages appliqués dès l'entrée, manette du jeu). `BSMatchDirector` : `PressInteract` ouvre la forge, `Announce` public. Contrôle AAA : U15, U16, U17, U18, E16.
+- Matières du hub : `Data/hub_materials.json` et `Data/hub_textures/` (CC0). `unreal/tools/arena/hub/build_hub.py` crée les instances de `M_ArenaPBR` ; ajouté à `matin.ps1` après `build_fonderie.py`. Sans elles, teintes unies.
+- 2026-12-23 : des cartes en réserve ne ferment plus la forge ; Interagir réglé par le joueur ferme la forge (clavier, souris, molette, manette) ; consignes de l'atelier avec les vraies touches ; allée de vasques, enclume, armure, stèle gravée, nuit étoilée dans la Porte. Touches encore écrites en dur hors de ce lot : `BSTutorial::KeyName` et `BSTrainingDraw.cpp`.
+- 2026-12-23, relecture 5 : repères d'enchaînement au hub (`Hub/BSHubComboCue`), noms des enchaînements au mannequin, feux animés, foyer de forge, fermeture douce de la forge, prix manquants sur les lignes.
+- 2026-12-23, relecture 6 : nuit propre au hub (`Hub/BSHubNight`), lignes fermées sans prix, renfort sans effet refusé, annonce d'ouverture des mutations, flashs réduits respectés, Interagir referme les stations, arrivée du héros au vestiaire. Textes nouveaux écrits en dur (`fr.po` est commun avec Godot, hors de ce lot).
+- 2026-12-23, relecture 7 (8/10) : forge gardée par « Suspendre et quitter » ; elle se referme si une vague part ; onde de Brèche au rythme de Godot ; draps du hub bleu ardoise. Reste sous AAA : meubles du hub en volumes simples (vrais modèles à faire), coop (la vague n'attend pas le joueur qui forge, l'invité n'a pas de forge).
+- Aperçus sans Unreal : `BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus`, puis `unreal/tools/menu_previews.py <dossier> <sortie>` (écrans) ou `unreal/tools/hub_preview.py <dossier>/hub_scene.txt <image> mannequin` (hub, Python avec bpy).
+- Essayer : `bs.Menu hub` (hub), `bs.Forge` ou `bs.Forge riche` (forge en partie).
+- ATTEND LE PC : compilation MSVC, `matin.ps1` (matières), manette en main, sons, échange de héros sur place, forge ouverte pendant une vraie partie.
+- Reste : titre de maîtrise (la méta n'est pas portée).
 ## 2026-12-23 — Unreal : cônes des Tanks et Tempête (E30, E36, E37, C42)
 - Cône du Tank : voile et remplissage en un seul maillage, rampes dessinées d'un tenant, coins jamais relus. Mesuré hors moteur : 0,02 ms à plat, 0,13 ms au bord d'un socle, 0,09 ms devant un bloc (avant : 0,6 à 1,5 ms).
 - Plusieurs Tanks : le prochain coup garde toute sa force, les autres s'effacent, les voiles ne s'additionnent plus (`BSEnemyFx::ShareCones`). Front rouge, moins vif.

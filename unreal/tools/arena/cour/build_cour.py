@@ -368,6 +368,9 @@ col = lerp(col, MOSS_C * Tint, saturate(min(mossy, 0.6)));
 col *= lerp(lerp(1.0, 0.55, Weather), 1.0, smoothstep(0.0, 1.6, foot));
 col = lerp(col, col * 1.35 + 0.02, smoothstep(0.6, 0.95, N.y) * Dust * 4.0 * m_mid);
 col *= lerp(0.82, 1.0, open_sky);
+// obstacles bas de la cour : dessus et arêtes plus clairs, on les lit à temps en se battant
+float inside = 1.0 - smoothstep(33.0, 35.0, max(abs(G.x), abs(G.z)));
+col *= 1.0 + Edge * smoothstep(0.35, 0.85, N.y) * smoothstep(0.03, 0.12, G.y) * (1.0 - smoothstep(1.5, 2.2, G.y)) * inside;
 float metal = 0.0;
 float spec = 0.35;
 """
@@ -680,7 +683,12 @@ col = lerp(col, cloud, cover * smoothstep(-0.02, 0.08, alt));
 col += MoonGlow * (pow(moon, 40.0) * 0.6 + pow(moon, 6.0) * 0.12) * (1.0 - cover * 0.6);
 // l'astrolabe a sa propre lueur, au nord, dans la brume haute
 float dead = max(dot(d, normalize(float3(0.0, 0.25, -0.97))), 0.0);
-col += MoonGlow * (pow(dead, 60.0) * 0.22 + pow(dead, 9.0) * 0.07) * (1.0 - cover * 0.4);
+col += MoonGlow * (pow(dead, 60.0) * 0.1 + pow(dead, 9.0) * 0.05) * (1.0 - cover * 0.4);
+// la lune qui éclaire : un vrai disque, là d'où partent les ombres ; les nuages la voilent sans l'éteindre
+float ma = acos(clamp(dot(d, md), -1.0, 1.0));
+float seas = rd.fbm(d * 70.0 + 3.0);
+float disc = smoothstep(0.0345, 0.0315, ma);
+col = lerp(col, MoonGlow * (2.6 - 1.5 * smoothstep(0.4, 0.65, seas)) * (1.0 - 0.35 * smoothstep(0.018, 0.033, ma)), disc * (1.0 - cover * 0.45));
 // voie d'astres morts : un ruban de poussière gris-bleu, sans violet (réservé à la Faille)
 float2 sph = float2(atan2(d.x, -d.z), asin(clamp(alt, -1.0, 1.0)));
 float field = rd.fbm(float3(sph * float2(6.0, 9.0), 3.0));
@@ -727,7 +735,8 @@ struct FSkyRd
         float2 p = uv + float2(t * 0.003, 0.0);
         float shape = (1.0 - worley(p * 1.1)) * 0.65 + (1.0 - worley(p * 2.6 + float2(3.7, 1.9))) * 0.35;
         float mask = smoothstep(0.35, 0.65, rd.fbm(float3(p * 0.35, 5.0)));
-        return (shape - rd.fbm(float3(p * 5.0, 2.0)) * 0.35) * (0.6 + 0.6 * mask);
+        float ragged = rd.fbm(float3(p * 5.0, 2.0)) * 0.35 + (rd.fbm(float3(p * 15.0, 8.0)) - 0.5) * 0.22;   // bords déchiquetés
+        return (shape - ragged) * (0.6 + 0.6 * mask);
     }
 };
 FSkyRd sk;
@@ -805,9 +814,10 @@ def build_skies(day, moon, obs_moon, sun):
     make_instance("Obs_Ciel", night, {"Clouds": 0.45, "Ribbon": 1.0}, {"Zenith": (0.029, 0.035, 0.058), "Horizon": (0.12, 0.135, 0.17),
                                                                              "MoonDir": unreal.LinearColor(*obs_moon, 1.0)})
     sky = day["sky"]
-    vectors = {"Zenith": sky["zenith"], "Horizon": sky["horizon"], "Ground": sky["ground"], "CloudLit": sky["cloud_lit"],
-               "CloudShade": sky["cloud_shade"], "LightTint": day["sun_color"]}
-    scalars = {"CloudGain": sky["cloud_gain"], "Coverage": sky["coverage"], "Sharpness": sky["sharpness"], "Cirrus": sky["cirrus"],
+    # horizon et dessous des nuages sont mauves dans Godot : cette couleur est réservée à la Faille, ils passent au gris-bleu
+    vectors = {"Zenith": "#3F69AE", "Horizon": "#B4BFCF", "Ground": "#61656E", "CloudLit": "#FFEFDC",
+               "CloudShade": "#8E98AB", "LightTint": day["sun_color"]}
+    scalars = {"CloudGain": sky["cloud_gain"], "Coverage": 0.5, "Sharpness": 0.26, "Cirrus": 0.4,
                "Rays": sky["rays"], "Halo": 0.25, "DiscPower": 1200.0, "DiscGain": 6.0, "Stars": 0.0}
     make_instance("Jour_Ciel", sky_material("M_Cour_CielJour", SKY_CODE, scalars, vectors, sun_direction(sun)))
 
@@ -865,7 +875,7 @@ def build_materials(arena, waves, grade, render):
     import_textures()
 
     stone_maps = {"A": "PierreA", "Nm": "PierreN", "R": "PierreR", "Mac": "Bruit"}
-    stone = surface("M_Cour_Pierre", BODY_STONE, {"Tile": 6.0, "Relief": 0.7, "Base": 0.0, "Moss": 0.12, "Dust": 0.15, "Weather": 1.0, "Plain": 0.0},
+    stone = surface("M_Cour_Pierre", BODY_STONE, {"Tile": 6.0, "Relief": 0.7, "Base": 0.0, "Moss": 0.12, "Dust": 0.15, "Weather": 1.0, "Plain": 0.0, "Edge": 0.0},
                     {"Tint": (0.55, 0.54, 0.55)}, stone_maps)
     st, wet = arena["floor_stone"], arena["floor_wet_mask"]
     floor = surface("M_Cour_Sol", BODY_FLOOR,
@@ -890,7 +900,7 @@ def build_materials(arena, waves, grade, render):
     day, obs = arena["lighting_jour"], render["observatoire"]
     looks = {
         "Nuit": dict(arena["lighting_peint"], fog=render["nuit"]["fog_color"], far=(0.12, 0.122, 0.13), cap=grade["profiles"]["night"].get("saturation_cap", 1.0)),
-        "Jour": dict(arena["lighting_peint_jour"], fog=day["fog_color"], far=(0.20, 0.22, 0.27), cap=grade["profiles"]["day"].get("saturation_cap", 1.0)),
+        "Jour": dict(arena["lighting_peint_jour"], fog=render["jour"]["fog_color"], far=(0.22, 0.225, 0.24), cap=grade["profiles"]["day"].get("saturation_cap", 1.0)),
         "Obs": dict(arena["lighting_peint"], fog=obs["fog_color"], far=(0.13, 0.135, 0.15), cap=1.0),
     }
     for place, look in looks.items():
@@ -902,15 +912,16 @@ def build_materials(arena, waves, grade, render):
 
         make("Sol", floor, {"Value": st["stone_value"] * (1.0 if lit else 1.45), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.8}, {"Tint": look["floor_tint"]})
         pale, mid = look["stone_pale_tint"], look["stone_mid_tint"]
-        make("Pale", stone, vectors={"Tint": pale})
-        make("Milieu", stone, {"Dust": 0.1}, {"Tint": mid})
+        edge = 1.0 if lit else 0.25
+        make("Pale", stone, {"Edge": edge}, {"Tint": pale})
+        make("Milieu", stone, {"Dust": 0.1, "Edge": edge}, {"Tint": mid})
         make("Sombre", stone, {"Moss": 0.05}, {"Tint": (0.42, 0.41, 0.43) if lit else (0.58, 0.58, 0.66)})
         make("Maconnerie", stone, {"Tile": 5.0}, {"Tint": (0.6, 0.55, 0.51)})
         make("Basalte", stone, {"Tile": 9.0, "Relief": 1.2, "Moss": 0.0}, {"Tint": (0.4, 0.4, 0.45) if lit else (0.56, 0.56, 0.64)})
-        make("Fut", stone, {"Plain": 1.0}, {"Tint": (0.6, 0.55, 0.51) if place == "Obs" else pale})
+        make("Fut", stone, {"Plain": 1.0, "Edge": edge}, {"Tint": (0.6, 0.55, 0.51) if place == "Obs" else pale})
         make("PaleMobile", stone, {"Plain": 1.0, "Tile": 5.0, "Base": -40.0, "Moss": 0.0, "Dust": 0.0}, {"Tint": pale})
         make("Dalle", stone, {"Tile": 2.4, "Base": -40.0, "Moss": 0.0, "Relief": 0.5, "Weather": 0.0}, {"Tint": slabs["tint"]})
-        make("Incrustation", metal, {"Rough": 0.55, "Metal": 0.6, "Wear": 0.35}, {"Tint": slabs["inlay_color"]})
+        make("Incrustation", metal, {"Rough": 0.55, "Metal": 0.6, "Wear": 0.35}, {"Tint": (0.25, 0.25, 0.24)})
         make("Bronze", metal)
         make("BronzeMobile", metal, {"Wear": 0.4, "Rough": 0.42})
         make("Fer", metal, {"Rough": 0.6, "Metal": 0.6, "Wear": 0.45}, {"Tint": (0.09, 0.09, 0.1), "Patina": (0.17, 0.12, 0.09)})
@@ -919,7 +930,7 @@ def build_materials(arena, waves, grade, render):
         make("Lointain", far, {"MistGain": 0.18 if lit else 0.45}, {"Tint": look["far"], "Mist": look["fog"]})
         make("Braise", furnace)
         make("Fenetre", window, {"Gain": {"Nuit": 2.2, "Jour": 0.35, "Obs": 1.3}[place]})
-        make("Lune", moon, {"Gain": 1.4 if lit else 0.12})
+        make("Lune", moon, {"Gain": 0.4 if lit else 0.12})
         for name, parent in sprites.items():
             make(name, parent, keep_sat=False)
         make("Brume", mist, {"Density": 0.75 if lit else 0.6},
