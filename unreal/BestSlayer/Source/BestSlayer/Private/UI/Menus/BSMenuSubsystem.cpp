@@ -37,6 +37,7 @@
 #include "Tutorial/BSPracticeRules.h"
 #include "Tutorial/BSTutorialStage.h"
 #include "UI/BSCombatHud.h"
+#include "Net/BSNetSubsystem.h"
 #include "UI/BSCombatHudWidget.h"
 #include "UI/BSOfferScreenWidget.h"
 #include "UI/Menus/BSMenuDataLoader.h"
@@ -815,6 +816,8 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 
 void UBSMenuSubsystem::Restart(bool bToHome)
 {
+	// Partie en ligne : le réseau décide (salon, hôte, départ) avant toute relance. Sans session, il répond non
+	if (UBSNetSubsystem* Net = UBSNetSubsystem::Of(this); Net && Net->HandleMenuRestart(bToHome)) { return; }
 	BSMenuSubsystemDetail::Session().bSkipHome = !bToHome;
 	BSMenuSubsystemDetail::Session().bOpenHome = bToHome;
 	UWorld* World = GetWorld();
