@@ -1,0 +1,4 @@
+# Module fonderie (BestSlayer.Arena.Fonderie.*) : pose du décor de la Fonderie (modules Blender, lumières), sur les vraies
+# cotes de arena_fonderie.json et du kit exporté. Fixture : fonderie.fixture.sh. L'acteur ne tourne que sur le PC.
+Private/Arena/BSArenaSpace.cpp
+Private/Arena/BSFonderieKit.cpp

@@ -171,7 +171,7 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 			Light(EBSFonderieLight::BayFill, W(X, 2.6, 1.1));
 			if ((i + Side) % 2 == 0)
 			{
-				Put(TEXT("vapeur"), W(X + (i % 4 < 2 ? 2.1 : -2.2), 0.4, 2.2), Yaw, FVector(1, 1, 0.8 + 0.12 * ((i + Side * 2) % 4)));
+				Put(TEXT("vapeur"), W(X + (i % 4 < 2 ? 2.1 : -2.2), 0.35, 1.25), Yaw, FVector(1.25, 1, 0.95 + 0.12 * ((i + Side * 2) % 4)));
 			}
 		}
 		for (const float Fx : Layout.ForgeX)

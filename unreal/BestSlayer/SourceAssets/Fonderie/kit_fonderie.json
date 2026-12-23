@@ -141,7 +141,9 @@
    "materials": [
     "PierreTaille",
     "Pierre",
-    "Vide"
+    "Vide",
+    "PierreSombre",
+    "Rouille"
    ],
    "box": [
     [
@@ -150,9 +152,9 @@
      -2.53
     ],
     [
-     2.53,
+     5.2,
      16.065,
-     2.53
+     5.2
     ]
    ]
   },
@@ -555,8 +557,9 @@
    "materials": [
     "Joint",
     "Dalle",
-    "Rouille",
-    "Vide"
+    "Fonte",
+    "Vide",
+    "Rouille"
    ],
    "box": [
     [
@@ -578,7 +581,7 @@
     "Vide",
     "Fenetre",
     "Ardoise",
-    "Rouille"
+    "Fonte"
    ],
    "box": [
     [
@@ -617,7 +620,7 @@
     "Pierre",
     "PierreTaille",
     "Ardoise",
-    "Rouille",
+    "Fonte",
     "Vide",
     "Fenetre"
    ],

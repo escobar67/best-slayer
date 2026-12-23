@@ -134,8 +134,10 @@ struct FLinearColor
 	FLinearColor(float InR, float InG, float InB, float InA = 1.f) : R(InR), G(InG), B(InB), A(InA) {}
 	static const FLinearColor Red;
 	static const FLinearColor White;
+	static const FLinearColor Black;
 };
 inline const FLinearColor FLinearColor::Red = FLinearColor(1.f, 0.f, 0.f, 1.f);
+inline const FLinearColor FLinearColor::Black = FLinearColor(0.f, 0.f, 0.f, 1.f);
 inline const FLinearColor FLinearColor::White = FLinearColor(1.f, 1.f, 1.f, 1.f);
 
 struct FVector2D
@@ -196,3 +198,9 @@ public:
 private:
 	std::set<T> S;
 };
+
+/** Pointeur partagé : déclaré seulement, pour lire les en-têtes qui le citent (lecture des JSON, jamais compilée ici). */
+template <typename T> class TSharedPtr;
+
+// FName et TMap font partie de CoreMinimal.h dans Unreal.
+#include "BSGameDataTypes.generated.h"

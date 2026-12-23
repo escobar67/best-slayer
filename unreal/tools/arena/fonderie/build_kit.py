@@ -297,6 +297,24 @@ def tour_angle(k):
             k.box("Vide", (2.06 * math.cos(a), y, 2.06 * math.sin(a)), (0.16, 1.45, 0.1), 0.0, (0, -math.degrees(a) + 90, 0))
 
 
+    # joues : ferment l'angle des deux alcôves voisines (sinon le ciel se voit par la dernière arcade)
+    far = ALCOVE - PIER_Z + 0.3
+    for turn in (0, 1):
+        for x, w, d0 in ((0.25, 0.7, 0.9), ):
+            c, sz = (x, TOP / 2, (d0 + far) / 2), (w, TOP, far - d0)
+            k.box("PierreSombre", c if not turn else (c[2], c[1], c[0]), sz if not turn else (sz[2], sz[1], sz[0]), 0.0, fixed=2)
+        for c, sz in (((-0.7, TOP / 2, far - 0.3), (2.2, TOP, 0.6)), ((-0.7, TOP - 0.35, (0.6 + far) / 2), (2.2, 0.7, far - 0.6))):   # fond et plafond jusqu'à la joue
+            k.box("PierreSombre", c if not turn else (c[2], c[1], c[0]), sz if not turn else (sz[2], sz[1], sz[0]), 0.0, fixed=2)
+        for t, w in ((1.5, 0.5), (3.3, 0.6)):
+            for y, h in ((SPRING / 2, SPRING), (SPRING + 0.2, 0.4)):
+                e = 0.0 if h > 1 else 0.12
+                p, q = (-0.2 - e / 2, y, t), (0.36 + e, h, w + e)
+                k.box("PierreTaille", p if not turn else (p[2], p[1], p[0]), q if not turn else (q[2], q[1], q[0]), 0.04)
+        for y, r in ((2.8, 0.3), (4.1, 0.17)):
+            p0, p1 = (-1.7, y, far - 1.0), (0.0, y, far - 1.0)
+            k.cyl("Rouille", p0 if not turn else (p0[2], p0[1], p0[0]), p1 if not turn else (p1[2], p1[1], p1[0]), r, 18, 0.0)
+
+
 @module("fond_a", moss=0.5, moss_top=1.8, cut=0.8)
 def fond_a(k):
     alcove(k, 0)
@@ -939,7 +957,7 @@ def sol(k):
         pts = [(x0 + g, z0 + g), (x1 - g, z0 + g), (x1 - g, z1 - g), (x0 + g, z1 - g)]
         ts = list(tilt)
         # un coin cassé de temps en temps
-        if k.rng.random() < 0.13 and min(x1 - x0, z1 - z0) > 0.7:
+        if k.rng.random() < 0.05 and min(x1 - x0, z1 - z0) > 0.7:
             i = k.rng.randrange(4)
             c, d = 0.1 + 0.16 * k.rng.random(), 0.1 + 0.16 * k.rng.random()
             sx, sz = (1, -1, -1, 1)[i], (1, 1, -1, -1)[i]
@@ -953,10 +971,10 @@ def sol(k):
         plate = far > 13.5 and min(x1 - x0, z1 - z0) > 0.9 and k.rng.random() < 0.07
         if plate:   # tôle rivetée qui remplace une dalle, en bordure seulement (centre de pierre, mat)
             cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
-            k.box("Rouille", (cx, -0.03, cz), (x1 - x0 - 0.02, 0.05, z1 - z0 - 0.02), 0.008)
+            k.box("Fonte", (cx, -0.03, cz), (x1 - x0 - 0.02, 0.05, z1 - z0 - 0.02), 0.008)
             for sx in (-1, 1):
                 for sz in (-1, 0, 1):
-                    k.bolt("Rouille", (cx + sx * ((x1 - x0) / 2 - 0.09), -0.008, cz + sz * ((z1 - z0) / 2 - 0.09)), (0, 1, 0), 0.022, False)
+                    k.bolt("Fonte", (cx + sx * ((x1 - x0) / 2 - 0.09), -0.008, cz + sz * ((z1 - z0) / 2 - 0.09)), (0, 1, 0), 0.022, False)
             return
         k.hull("Dalle", [V(x, -0.09, z) for x, z in pts], [V(x, sink + t, z) for (x, z), t in zip(pts, ts)], 0.013)
 
@@ -993,13 +1011,13 @@ def sol(k):
         for i in range(n):
             t = -long_ / 2 + 0.15 + (long_ - 0.3) * i / (n - 1)
             c = (gx + t, -0.034, gz) if along else (gx, -0.034, gz + t)
-            k.box("Rouille", c, (0.032, 0.04, short - 0.18) if along else (short - 0.18, 0.04, 0.032), 0.005)
+            k.box("Fonte", c, (0.032, 0.04, short - 0.18) if along else (short - 0.18, 0.04, 0.032), 0.005)
         for q in (-0.25, 0.25):
             c = (gx, -0.03, gz + q * short) if along else (gx + q * short, -0.03, gz)
-            k.box("Rouille", c, (long_ - 0.2, 0.03, 0.05) if along else (0.05, 0.03, long_ - 0.2), 0.005)
+            k.box("Fonte", c, (long_ - 0.2, 0.03, 0.05) if along else (0.05, 0.03, long_ - 0.2), 0.005)
         for sx in (-1, 1):
             for sz in (-1, 1):
-                k.lathe("Rouille", (gx + sx * (lx / 2 - 0.05), -0.006, gz + sz * (lz / 2 - 0.05)), (0, 1, 0), [(0.026, 0), (0.02, 0.005)], 8)
+                k.lathe("Fonte", (gx + sx * (lx / 2 - 0.05), -0.006, gz + sz * (lz / 2 - 0.05)), (0, 1, 0), [(0.026, 0), (0.02, 0.005)], 8)
 
 
 # =====================================================================================================================
@@ -1034,7 +1052,7 @@ def tower(k, x, z, r, h, seg=8, spire=0.0, lit=()):
         k.box("PierreTaille", (x + r * 1.1 * math.cos(a), h + 1.25, z + r * 1.1 * math.sin(a)), (r * 0.46, 1.3, 0.5), 0.06, (0, 90 - math.degrees(a), 0), jitter=0.04)
     if spire > 0:
         k.lathe("Ardoise", (x, h + 0.9, z), (0, 1, 0), [(r * 0.98, 0), (r * 0.86, 0.5), (r * 0.5, spire * 0.45), (0.05, spire)], seg, start=math.pi / seg)
-        k.lathe("Rouille", (x, h + 0.85 + spire, z), (0, 1, 0), [(0.05, 0), (0.22, 0.3), (0.05, 0.6), (0.04, 2.0)], 8)
+        k.lathe("Fonte", (x, h + 0.85 + spire, z), (0, 1, 0), [(0.05, 0), (0.22, 0.3), (0.05, 0.6), (0.04, 2.0)], 8)
     for i, y in enumerate((h * 0.3, h * 0.6, h * 0.88)):
         for a in (-math.pi / 2 - math.pi / 4, -math.pi / 2, -math.pi / 2 + math.pi / 4):
             c = r * math.cos(math.pi / seg) * (1.02 if seg == 8 else 1.0)
