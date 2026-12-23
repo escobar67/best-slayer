@@ -470,4 +470,70 @@ BS_TEST(FBSMusicPvpTest, "BestSlayer.Audio.Musique.Debordement")
 	BS_PASS;
 }
 
+
+// --- Boss : sons d'animation, présence (boss_soundscape), moteur (audit AAA S01, S03, S12, S13) -------------------
+
+BS_TEST(FBSAudioBossAnimTest, "BestSlayer.Audio.Boss.SonsAnimationEtPresence")
+{
+	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
+	const FBSCueTable Cues = BSAudioTestData::Cues();
+	// S01 : les clips du Contremaître sonnent ici ; l'Astrarique joue les siens ; l'intro est jouée par l'arrivée
+	BS_TRUE("Contremaître : attaque", FBSAudioRules::BossAnimSoundHere(Cues, TEXT("contremaitre"), TEXT("attack_slam")));
+	BS_FALSE("Astrarique : ses propres sons", FBSAudioRules::BossAnimSoundHere(Cues, TEXT("astrarique"), TEXT("attack")));
+	BS_TRUE("Astrarique possède ses sons", FBSAudioRules::BossOwnsSounds(Cues, TEXT("astrarique")));
+	BS_TRUE("Astrarique : réaction au coup sonorisée ici", FBSAudioRules::BossAnimSoundHere(Cues, TEXT("astrarique"), TEXT("hit")));
+	BS_FALSE("intro jouée ailleurs", FBSAudioRules::BossAnimSoundHere(Cues, TEXT("mere_crachat"), TEXT("intro")));
+	// S03 : présence lue depuis audio.json > boss_soundscape
+	const FBSBossPresence* Rec = Cfg.FindPresence(TEXT("grand_recycleur"));
+	BS_TRUE("présence du Recycleur", Rec != nullptr);
+	if (Rec)
+	{
+		BS_EQ("2 boucles", Rec->Loops.Num(), 2);
+		BS_NEAR("moteur au repos", FBSAudioRules::PresenceLoopDb(Rec->Loops[0], 0.f), -11.f, 1e-4);
+		BS_NEAR("moteur en marche", FBSAudioRules::PresenceLoopDb(Rec->Loops[0], 1.f), -7.f, 1e-4);
+		BS_NEAR("part bornée", FBSAudioRules::PresenceLoopDb(Rec->Loops[0], 3.f), -7.f, 1e-4);
+		BS_NEAR("scies à l'arrêt", FBSAudioRules::PresenceLoopPitch(Rec->Loops[1], 0.f), 0.85f, 1e-4);
+		BS_NEAR("scies au régime", FBSAudioRules::PresenceLoopPitch(Rec->Loops[1], -720.f), 1.f, 1e-4);
+		BS_NEAR("scies emballées", FBSAudioRules::PresenceLoopPitch(Rec->Loops[1], 5000.f), 1.5f, 1e-4);
+		BS_NEAR("moteur : hauteur fixe", FBSAudioRules::PresenceLoopPitch(Rec->Loops[0], 5000.f), 1.f, 1e-4);
+	}
+	BS_TRUE("pas de présence inconnue", Cfg.FindPresence(TEXT("inconnu")) == nullptr);
+	// Voix au repos : déterministe et dans l'intervalle
+	for (int32 N = 0; N < 50; ++N)
+	{
+		const float D = FBSAudioRules::PresenceVocalDelay(N, 6.f, 11.f);
+		BS_TRUE("dans [6, 11]", D >= 6.f && D <= 11.f);
+		BS_NEAR("déterministe", D, FBSAudioRules::PresenceVocalDelay(N, 6.f, 11.f), 0.0);
+	}
+	BS_TRUE("varie", FBSAudioRules::PresenceVocalDelay(0, 6.f, 11.f) != FBSAudioRules::PresenceVocalDelay(1, 6.f, 11.f));
+	// S13 : priorité moteur
+	BS_NEAR("P1 gardé", FBSAudioRules::EnginePriority(1), 4.f, 1e-6);
+	BS_NEAR("P4 coupé d'abord", FBSAudioRules::EnginePriority(4), 1.f, 1e-6);
+	BS_NEAR("borné", FBSAudioRules::EnginePriority(9), 1.f, 1e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSAudioMixTest, "BestSlayer.Audio.Mixage.SortieEtReverberation")
+{
+	// S12 : compresseur et limiteur de sortie (default_bus_layout.tres)
+	const FBSMasterDynamics D;
+	BS_NEAR("compresseur à −12 dB", D.CompThresholdDb, -12.f, 1e-6);
+	BS_NEAR("ratio 3:1", D.CompRatio, 3.f, 1e-6);
+	BS_TRUE("plafond sous 0 dB", D.LimiterCeilingDb < 0.f);
+	// Réverbération d'arène : sèche si wet 0, pleine à wet 0,2, durée selon room_size
+	FBSArenaReverb R;
+	R.bOn = true; R.RoomSize = 0.f; R.Wet = 0.f;
+	FBSReverbParams P = FBSReverbParams::From(R);
+	BS_NEAR("sèche", P.Volume, 0.f, 1e-6);
+	BS_NEAR("petite salle", P.DecayTime, 0.3f, 1e-4);
+	R.RoomSize = 1.f; R.Wet = 0.4f; R.PredelayMs = 900.f; R.Damping = 1.f;
+	P = FBSReverbParams::From(R);
+	BS_NEAR("volume plafonné", P.Volume, 1.f, 1e-6);
+	BS_NEAR("grande salle", P.DecayTime, 3.f, 1e-4);
+	BS_TRUE("pré-délai borné", P.ReflectionsDelay <= 0.3f);
+	BS_TRUE("aigus amortis", P.DecayHFRatio < 0.5f);
+	BS_PASS;
+}
+
 #endif
+

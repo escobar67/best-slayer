@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Bosses/BSBossAdaptive.h"
 #include "Bosses/BSBossLogic.h"
 #include "Combat/BSHittable.h"
 #include "CoreMinimal.h"
@@ -76,8 +77,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FBSBossRequestAdds, ABSBossBase*,
  * → Étourdi, dégâts subis × damage_taken_mult. Pas fixe de 1/60 s comme les ennemis (parties rejouables).
  * Chaque boss remplit les crochets OnWindupStart, WindupTick, OnRelease, ActiveTick, BossTick, CleanupEffects.
  * Présentation (animations, VFX, sons, secousses) : événements BP_* et délégués, branchés dans les Blueprints et le HUD.
- * Boss final (bFinalBoss) : minuteur de phase et armure à paliers. Pas encore repris : contres adaptatifs
- * (bosses.json > adaptive, habitudes d'esquive du héros), à brancher sur le combat du Fantassin à la fusion.
+ * Boss final (bFinalBoss) : armure à paliers ; minuteur de phase seulement si bAllowPhaseTimer (éteint, D-01).
+ * Contres adaptatifs (bosses.json > adaptive) : habitudes d'esquive lues dans UBSBossObserver, figées à l'apparition et
+ * à chaque phase ; elles ne changent que le poids des attaques au tirage.
  */
 UCLASS(Abstract)
 class BESTSLAYER_API ABSBossBase : public ACharacter, public IBSHittable
@@ -123,7 +125,7 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
 	float IntroTimeOverride = -1.f;
 
-	/** Boss final de la partie (partie_courte.json > boss_is_final), posé par les vagues : minuteur de phase et armure. */
+	/** Boss final de la partie (partie_courte.json > boss_is_final), posé par les vagues : armure à paliers. */
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
 	bool bFinalBoss = false;
 	/** Minuteur de phase du boss final autorisé par la partie (partie_courte.json > boss_phase_timer). */
@@ -289,6 +291,9 @@ protected:
 	FBSBossPhases Phases;
 	FBSBossStagger Stagger;
 	FBSBossAttackSelector Selector;
+	/** Contres du boss et habitudes figées, par emplacement de joueur. */
+	FBSBossCounters Counters;
+	TMap<int32, TArray<FBSBossHabit>> Habits;
 	FRandomStream Rng;
 	FLinearColor TelegraphColor = FLinearColor::Red;
 	FBSBossArmor Armor;
@@ -314,6 +319,9 @@ private:
 	void AcquireTarget();
 	void EmitStagger();
 	void TickPhaseTimer();
+	void FreezeHabits();
+	/** Habitudes figées du héros visé ; nullptr s'il n'en a pas. */
+	const TArray<FBSBossHabit>* TargetHabits() const;
 	void Die(AActor* Killer);
 
 	TWeakObjectPtr<AActor> Target;

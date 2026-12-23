@@ -20,6 +20,7 @@ class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class UProceduralMeshComponent;
 struct FBSCombatEventData;
+struct FBSFantassinEventData;
 
 /** Secousse ressentie par le héros local : trauma 0..1, direction du recul (à plat, unitaire), recul de caméra (m). */
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FBSOnFeltShake, float /*Trauma*/, const FVector& /*Direction*/, float /*KickM*/);
@@ -88,6 +89,8 @@ public:
 	FBSOnFeltShake OnFeltShake;
 
 	const FBSVfxSim& GetSim() const { return Sim; }
+	/** Vrai quand les flammes se dessinent ; faux si leur matériau manque : les formes provisoires doivent alors rester. */
+	bool ShowsFire() const { return bFireShown; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -124,19 +127,33 @@ private:
 	int32 GlowTier = 0, DustTier = 0, SolidTier = 0;
 	int32 NextOrbKey = 100000;
 	int32 FurnaceLanes = 0;
+	/** Prochains instants (temps du jeu) des battements de charge, braises de lame et suintement d'Emprise. */
+	float ChargePulseAt = 0.f, BladeEmberAt = 0.f, SeepAt = 0.f;
+	/** Préparation de l'ultime du Fantassin : début, durée (s) et lames. */
+	float StormAt = 0.f, StormS = 0.f;
+	int32 StormBlades = 0;
+	/** L'Estoc chargé vient de se remplir : à montrer au prochain battement. */
+	bool bChargeFull = false;
 	bool bReady = false;
+	bool bFireShown = false;
+	/** Temps restant avant le prochain battement de la charge de Sévère. */
+	float SevereBeatS = 0.f;
+	/** Temps depuis la pleine charge ; négatif avant. */
+	float SevereFullS = -1.f;
 
 	TWeakObjectPtr<APawn> HeroPawn;
 	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;
 	TWeakObjectPtr<UBSSevereKitComponent> Severe;
 	TWeakObjectPtr<UBSDemain9KitComponent> Demain;
 	TWeakObjectPtr<UBSBrecheComponent> Breche;
-	FDelegateHandle SpawnHandle, FantassinHandle, BrecheHandle, EliteZoneHandle;
+	FDelegateHandle SpawnHandle, FantassinHandle, FantassinKitHandle, BrecheHandle, EliteZoneHandle;
 
 	void BindHero();
 	void UnbindHero();
 	void WatchSpawn(AActor* Spawned);
 	void OnFantassin(const FBSCombatEventData& Event);
+	/** Lame boomerang, Emprise et ultime du Fantassin. */
+	void OnFantassinKit(const FBSFantassinEventData& Event);
 	void OnBreche(const FBSBrecheEventInfo& Event);
 	UFUNCTION() void OnSevere(const FBSSevereEventInfo& Event);
 	UFUNCTION() void OnDemain(const FBSDemain9EventInfo& Event);
@@ -147,10 +164,14 @@ private:
 	FVector FloorUnder(const FVector& At) const;
 	FVector HeroFeet() const;
 	FVector HeroFacing() const;
+	/** Main de Sévère qui charge l'Éventail, sur le corps en lévitation. */
+	FVector SevereHand() const;
 	void Eye(FVector& OutAt) const;
 
 	void FeedOrbs(float Dt);
-	void FeedHero();
+	void FeedHero(float Dt);
+	/** Lames en vol, charge, marques d'Emprise et lames de l'ultime du Fantassin. */
+	void FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS);
 	void PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, int32& Tier) const;
 	void PushLights();
 	void PushCraters();

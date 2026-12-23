@@ -17,3 +17,4 @@ struct FDamageEvent; struct FOverlapResult; class UEngineTypes : public UObject 
 struct FComponentReference {}; class UDamageType : public UObject { public: static UClass* StaticClass(); };
 namespace EVisibilityBasedAnimTickOptionShim { }
 enum EBlendMode : int { BLEND_Opaque, BLEND_Masked, BLEND_Translucent, BLEND_Additive, BLEND_Modulate, BLEND_AlphaComposite };
+namespace EAttachLocation { enum Type : int { KeepRelativeOffset, KeepWorldPosition, SnapToTarget, SnapToTargetIncludingScale }; }

@@ -56,6 +56,40 @@ struct BESTSLAYER_API FBSCombatConfig
 	float PauseKnockback = 0.f;
 	float PauseRadiusMult = 1.f;
 
+	// --- heroes/<id>.json > combos > charge (Estoc chargé) ; ChargeHoldTicks = 0 : ce héros ne charge pas ---
+	/** Ticks de clic maintenu avant que la charge commence. */
+	int32 ChargeHoldTicks = 0;
+	/** Ticks de charge pour pouvoir relâcher, puis pour la pleine puissance. */
+	int32 ChargeMinTicks = 0;
+	int32 ChargeFullTicks = 0;
+	/** Vitesse de marche pendant la charge (× vitesse de course). */
+	float ChargeMoveFactor = 1.f;
+	/** Valeurs [charge minimale, pleine charge]. */
+	float ChargeDamageMin = 0.f;
+	float ChargeDamageMax = 0.f;
+	float ChargeKnockbackMin = 0.f;
+	float ChargeKnockbackMax = 0.f;
+	float ChargeStrikeTicksMin = 0.f;
+	float ChargeStrikeTicksMax = 0.f;
+	float ChargeStrikeSpeed = 0.f;
+	float ChargeHitRadius = 0.f;
+	int32 ChargeRecoverTicks = 0;
+
+	// --- heroes/<id>.json > combos > jump_cancel (Lame montante) ; dégâts à 0 : pas de coup de saut ---
+	float RisingDamage = 0.f;
+	float RisingKnockback = 0.f;
+	float RisingHalfAngleDeg = 0.f;
+	/** Hauteur du saut de la Lame montante (× vitesse de saut). */
+	float RisingJumpMult = 1.f;
+	/** Dégâts après un finisher qui a touché (× RisingDamage) ; 0 = pas d'enchaînement depuis le finisher. */
+	float RisingFinisherMult = 0.f;
+	/** Le coup ne part que dans la fenêtre d'enchaînement, jamais pendant un coup. */
+	bool bRisingWindowOnly = false;
+
+	// --- heroes/<id>.json > combos > armed_thrust (Estoc chargé relâché dans la fenêtre de rappel) ---
+	float ArmedThrustBonusMult = 0.f;
+	int32 ArmedThrustInvulnerableTicks = 0;
+
 	// --- heroes/<id>.json > stats ---
 	float MoveSpeed = 0.f;
 	float DashCooldown = 0.f;

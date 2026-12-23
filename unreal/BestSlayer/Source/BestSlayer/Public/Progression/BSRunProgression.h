@@ -134,8 +134,9 @@ public:
 	/**
 	 * Tire une offre et l'enregistre ; renvoie son identifiant, −1 si refus. Solo : à l'ouverture de l'écran. Coop : tout
 	 * de suite au niveau gagné, pour que les cartes ne dépendent pas du moment où le joueur les regarde.
+	 * MinRarity : rareté minimale des cartes (« rare », « epique »…) ; vide, une récompense (bBoss) est épique ou mieux.
 	 */
-	int32 OpenOffer(int32 Slot, bool bBoss, int32 Level = 0);
+	int32 OpenOffer(int32 Slot, bool bBoss, int32 Level = 0, const FString& MinRarity = FString());
 	/** Avant l'affichage d'une offre en réserve : remplace les cartes devenues invalides (objet au maximum). */
 	void RefreshOffer(int32 Slot, int32 OfferId);
 	/** Le joueur prend la carte Index : stats posées, inventaire à jour, Events.ItemTaken. */
@@ -166,7 +167,7 @@ public:
 private:
 	FBSPlayerProgress* FindPlayer(int32 Slot);
 	EBSOfferRefusal OfferRefusal(int32 Slot, int32 OfferId) const;
-	TArray<FBSItemDef> Roll(FBSPlayerProgress& P, bool bBoss, bool bReroll, int32 Count);
+	TArray<FBSItemDef> Roll(FBSPlayerProgress& P, bool bBoss, const FString& MinRarity, bool bReroll, int32 Count);
 	void Take(FBSPlayerProgress& P, const FBSItemDef& Item);
 	void ApplyLevelBonus(FBSPlayerProgress& P, int32 Level) const;
 

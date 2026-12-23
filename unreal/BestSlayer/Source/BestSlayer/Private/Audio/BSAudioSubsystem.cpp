@@ -1,6 +1,7 @@
 #include "Audio/BSAudioSubsystem.h"
 
 #include "Arena/BSArenaStage.h"
+#include "AudioMixerBlueprintLibrary.h"
 #include "Audio/BSAudioDataLoader.h"
 #include "Audio/BSMusicModel.h"
 #include "BestSlayer.h"
@@ -17,9 +18,11 @@
 #include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
+#include "Sound/ReverbEffect.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundWave.h"
+#include "SubmixEffects/SubmixEffectDynamicsProcessor.h"
 #include "Waves/BSMatchFeed.h"
 
 namespace
@@ -34,6 +37,17 @@ namespace
 	constexpr int32 DefaultMaxAlive = 30;
 	/** Graine du hasard cosmétique des sons (aucun flux de gameplay). */
 	constexpr int32 CosmeticSeed = 0x5B5A0D10;
+	/** Présence des boss (`boss_soundscape.gd`) : départ silencieux, poursuite du volume (×6/s), fondu de mort. */
+	constexpr float PresenceStartDb = -80.f;
+	constexpr float PresenceFollowPerS = 6.f;
+	constexpr float PresenceDeathFadeS = 1.5f;
+	/** Décalage de départ entre deux boucles (deux boss identiques ne sonnent pas en phase). */
+	constexpr float PresenceStartStepS = 1.37f;
+	/** Étiquette et priorité de la réverbération de la carte (ActivateReverbEffect). */
+	const FName ArenaReverbTag(TEXT("BSArenaReverb"));
+	constexpr float ArenaReverbFadeS = 1.f;
+	/** Envoi de réverbération des sons du jeu (0..1, réglage manuel de l'atténuation PanOnly). */
+	constexpr float PanOnlyReverbSend = 0.5f;
 
 	EBSMusicPhase MusicPhaseOf(EBSMatchPhase Phase)
 	{
@@ -70,6 +84,11 @@ void UBSAudioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	PanOnly = NewObject<USoundAttenuation>(this);
 	PanOnly->Attenuation.bAttenuate = false;
 	PanOnly->Attenuation.bSpatialize = true;
+	// Envoi de réverbération fixe (pas la courbe par distance du moteur, trop mouillée au loin) : avec Gain 0,32 de
+	// UReverbEffect et le volume de la carte, l'écho reste vers −20 dB comme le wet 0,08 à 0,16 de Godot.
+	PanOnly->Attenuation.bEnableReverbSend = true;
+	PanOnly->Attenuation.ReverbSendMethod = EReverbSendMethod::Manual;
+	PanOnly->Attenuation.ManualReverbSendLevel = PanOnlyReverbSend;
 }
 
 void UBSAudioSubsystem::Deinitialize()
@@ -79,6 +98,18 @@ void UBSAudioSubsystem::Deinitialize()
 		World->RemoveOnActorSpawnedHandler(SpawnHandle);
 	}
 	Active.Reset();
+	if (MasterCompressor)
+	{
+		UAudioMixerBlueprintLibrary::RemoveMasterSubmixEffect(this, MasterCompressor);
+	}
+	if (MasterLimiter)
+	{
+		UAudioMixerBlueprintLibrary::RemoveMasterSubmixEffect(this, MasterLimiter);
+	}
+	if (ArenaReverb)
+	{
+		UGameplayStatics::DeactivateReverbEffect(this, ArenaReverbTag);
+	}
 	Super::Deinitialize();
 }
 
@@ -115,6 +146,7 @@ void UBSAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			}
 		}
 	}
+	bool bArenaFound = false;
 	for (TActorIterator<AActor> It(&InWorld); It; ++It)
 	{
 		BindActor(*It);
@@ -122,6 +154,7 @@ void UBSAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		if (BSArenaStage::Describe(*It, Stage))
 		{
 			MapId = Stage.MapId;
+			bArenaFound = true;
 		}
 	}
 	SpawnHandle = InWorld.AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &UBSAudioSubsystem::HandleActorSpawned));
@@ -132,6 +165,12 @@ void UBSAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	EnsureTheme(Config.Music.EndDefeat, false);
 	EnsureTheme(Config.Music.EndDraw, false);
 	PlayAmbience(FBSAudioDataLoader::LoadMapAmbience(UBSGameDataSubsystem::ResolveDataDirectory(), MapId));
+	if (bArenaFound)
+	{
+		ApplyArenaReverb();   // pas de réverbération de la Fonderie dans le monde du menu
+	}
+	ApplyMasterDynamics();
+	ReportMissingSounds();
 }
 
 void UBSAudioSubsystem::Tick(float DeltaTime)
@@ -139,6 +178,7 @@ void UBSAudioSubsystem::Tick(float DeltaTime)
 	Clock += DeltaTime;
 	PollBosses();
 	TickVoices(DeltaTime);
+	TickPresence(DeltaTime);
 	TickMusic(DeltaTime);
 }
 
@@ -153,6 +193,7 @@ void UBSAudioSubsystem::HandleActorSpawned(AActor* Actor)
 		// Arène construite par le mode de jeu après le chargement du niveau
 		MapId = Stage.MapId;
 		PlayAmbience(FBSAudioDataLoader::LoadMapAmbience(UBSGameDataSubsystem::ResolveDataDirectory(), MapId));
+		ApplyArenaReverb();
 	}
 	if (const ABSEnemyProjectile* Orb = Cast<ABSEnemyProjectile>(Actor))
 	{
@@ -187,6 +228,8 @@ void UBSAudioSubsystem::BindActor(AActor* Actor)
 			}
 		}
 		Combat->OnCombatEventBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleCombatEvent);
+		Combat->OnFantassinEvent.RemoveAll(this);
+		Combat->OnFantassinEvent.AddUObject(this, &UBSAudioSubsystem::HandleFantassinEvent);
 		Combat->OnHitLandedBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleHitLanded);
 		Combat->OnHeroHurtBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleHeroHurt);
 		Combat->OnHeroDiedBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleHeroDied);
@@ -208,6 +251,7 @@ void UBSAudioSubsystem::BindActor(AActor* Actor)
 		{
 			Bosses.Add(NewBoss);
 			BossLastState.Add(static_cast<uint8>(NewBoss->GetBossState()));
+			StartPresence(NewBoss);
 		}
 	}
 }
@@ -219,7 +263,7 @@ void UBSAudioSubsystem::HandleCombatEvent(const FBSCombatEventInfo& Info)
 	{
 	case EBSCombatEventKind::SwingActive:
 		// Souffle de la lame au premier tick actif, quand l'entaille se trace (`hero_hit_present.gd > show_sword_arc`)
-		if (Info.ActiveIndex == 0)
+		if (Info.IsFirstActive() && (Info.bMoulinet || !Info.bDisc))
 		{
 			const EBSHeroSwingKind Kind = FBSAudioRules::SwingKind(false, Info.bMoulinet, Info.bFinisher, false);
 			PlayCueInternal(FString(TEXT("hero.")) + FBSAudioRules::SwingKey(Kind), true, At, HeroId, false);
@@ -227,6 +271,12 @@ void UBSAudioSubsystem::HandleCombatEvent(const FBSCombatEventInfo& Info)
 		break;
 	case EBSCombatEventKind::LungeStart:
 		PlayCueInternal(TEXT("hero.thrust"), true, At, HeroId, false);
+		break;
+	case EBSCombatEventKind::ChargeFull:
+		PlayCueInternal(TEXT("hero.charge_full"), true, At, HeroId, false);
+		break;
+	case EBSCombatEventKind::RisingSlash:
+		PlayCueInternal(TEXT("hero.swing"), true, At, HeroId, false);
 		break;
 	case EBSCombatEventKind::DashStart:
 		PlayCueInternal(TEXT("hero.dash"), true, At, HeroId, false);
@@ -237,6 +287,23 @@ void UBSAudioSubsystem::HandleCombatEvent(const FBSCombatEventInfo& Info)
 	default:
 		break;
 	}
+}
+
+void UBSAudioSubsystem::HandleFantassinEvent(const FBSFantassinEventData& Event)
+{
+	const TCHAR* Cue = nullptr;
+	switch (Event.Type)
+	{
+	case EBSFantassinEvent::BladeThrow:
+	case EBSFantassinEvent::SpinThrow: Cue = TEXT("hero.blade_throw"); break;
+	case EBSFantassinEvent::BladeCatch: Cue = TEXT("hero.blade_catch"); break;
+	case EBSFantassinEvent::EmpriseRip: Cue = TEXT("hero.emprise_rip"); break;
+	case EBSFantassinEvent::EmpriseBurst: Cue = TEXT("hero.emprise_burst"); break;
+	case EBSFantassinEvent::UltWindup: Cue = TEXT("hero.ult_windup"); break;
+	case EBSFantassinEvent::UltRelease: Cue = TEXT("hero.ult_release"); break;
+	default: return;
+	}
+	PlayCueInternal(Cue, true, Event.At * 100.0, HeroId, false); // positions du kit en mètres
 }
 
 void UBSAudioSubsystem::HandleHitLanded(const FBSHitLandedInfo& Hit)
@@ -418,6 +485,40 @@ void UBSAudioSubsystem::Cue(const UObject* WorldContext, const FString& CueName,
 	}
 }
 
+void UBSAudioSubsystem::BossAnimCue(const UObject* WorldContext, const FString& BossId, const FString& Clip,
+	const FString& SoundEvent, bool bVoice, const FVector& At)
+{
+	UWorld* World = GEngine != nullptr ? GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::ReturnNull) : nullptr;
+	UBSAudioSubsystem* Audio = World != nullptr ? World->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	if (Audio == nullptr || !FBSAudioRules::BossAnimSoundHere(Audio->Cues, BossId, Clip))
+	{
+		return;
+	}
+	Audio->PlayResolved(SoundEvent, true, At);
+	if (bVoice)
+	{
+		// Réplique d'entrée ou de phase (R10, `Audio.play_voice("boss_" + clip)`) : sans effet tant qu'aucune voix n'est livrée
+		const FString Line = FBSAudioRules::VoiceEvent(Audio->Config, FString(TEXT("boss_")) + Clip, BossId);
+		const int64 Now = Audio->NowMs();
+		if (!Line.IsEmpty() && FBSAudioRules::VoiceAllowed(Now, Audio->LastVoiceMs, Audio->LastP1Ms,
+			static_cast<int64>(Audio->Config.VoiceMinGapS * 1000.f), static_cast<int64>(Audio->Config.VoiceTelegraphGuardS * 1000.f)))
+		{
+			Audio->LastVoiceMs = Now;
+			Audio->PlayResolved(Line, true, At);
+		}
+	}
+}
+
+void UBSAudioSubsystem::BossSound(const UObject* WorldContext, const FString& BossId, const FString& EventId, const FVector& At)
+{
+	UWorld* World = GEngine != nullptr ? GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::ReturnNull) : nullptr;
+	UBSAudioSubsystem* Audio = World != nullptr ? World->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	if (Audio != nullptr && !EventId.IsEmpty() && !FBSAudioRules::BossOwnsSounds(Audio->Cues, BossId))
+	{
+		Audio->PlayResolved(EventId, true, At);
+	}
+}
+
 void UBSAudioSubsystem::PlayEvent(const FString& EventId, FVector Location, bool bSpatial)
 {
 	PlayResolved(EventId, bSpatial, Location);
@@ -547,6 +648,13 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	{
 		Comp = UGameplayStatics::SpawnSoundAtLocation(this, Sound, At, FRotator::ZeroRotator, Linear, Pitch, 0.f, PanOnly,
 			nullptr, true);
+		if (Comp != nullptr && Ev->Priority == FBSVoiceModel::P1)
+		{
+			// Télégraphe (P1) : le moteur classe ses voix par priorité × volume ; un P1 lointain, ramené à son plancher,
+			// ne doit jamais céder sa place à un P4 proche. Relancé dans la même image avec bAlwaysPlay (inaudible).
+			Comp->bAlwaysPlay = true;
+			Comp->Play(0.f);
+		}
 	}
 	if (Comp == nullptr)
 	{
@@ -686,6 +794,11 @@ USoundBase* UBSAudioSubsystem::SoundFor(const FString& File, const FString& Fold
 	{
 		MissingLogged.Add(Key);
 		UE_LOG(LogBestSlayer, Verbose, TEXT("Son absent (lancer unreal/tools/import_audio.py) : %s"), *ObjectPath);
+		if (bMissingReported)
+		{
+			// Après le bilan du lancement : chaque nouveau manque se voit aussi dans le journal
+			UE_LOG(LogBestSlayer, Warning, TEXT("Son absent (lancer unreal/tools/import_audio.py) : %s"), *ObjectPath);
+		}
 	}
 	Sounds.Add(Key, Sound);
 	return Sound;
@@ -839,12 +952,33 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 					break;
 				}
 			}
-			const FString BossId = Boss != nullptr ? Boss->BossId.ToString() : FString();
+			// Chute du boss : la partie reste « Boss » le temps de sa chute, mais le combat musical est fini. Godot passe à
+			// la fin (`music_service.gd > _follow_match`) : son thème s'éteint en fondu, jamais le thème de vague.
+			// Seulement pour le boss final (dernière vague) : un boss intermédiaire mort rend la main au thème des vagues.
+			// Mémorisé : le corps peut disparaître (PollBosses) avant l'écran de fin.
+			const bool bFinalBoss = F->GetFinalWave() > 0 && Wave >= F->GetFinalWave();
+			if (Boss != nullptr || Phase != EBSMusicPhase::Boss || !bFinalBoss)
+			{
+				FallenFinalBossId.Reset();
+			}
+			else
+			{
+				for (const TWeakObjectPtr<ABSBossBase>& B : Bosses)
+				{
+					if (B.IsValid() && B->IsDead())
+					{
+						FallenFinalBossId = B->BossId.ToString();
+					}
+				}
+			}
+			const bool bFallen = Boss == nullptr && !FallenFinalBossId.IsEmpty();
+			const FString BossId = Boss != nullptr ? Boss->BossId.ToString() : FallenFinalBossId;
 			const FBSMusicTarget T = FBSMusicModel::Targets(M, Phase, Intensity, BossId, bHeroDead, MapId, Wave);
 			Theme = T.Theme;
-			Layers[0] = T.Layers[0];
-			Layers[1] = T.Layers[1];
-			Layers[2] = T.Layers[2];
+			const float Keep = bFallen ? 0.f : 1.f;
+			Layers[0] = T.Layers[0] * Keep;
+			Layers[1] = T.Layers[1] * Keep;
+			Layers[2] = T.Layers[2] * Keep;
 			if (Phase == EBSMusicPhase::Boss && Boss != nullptr)
 			{
 				// Boss épiques : la base seule pendant l'entrée, puis les couches montent de phase en phase
@@ -900,4 +1034,229 @@ void UBSAudioSubsystem::ApplyMusicCommands()
 		Comp->SetVolumeMultiplier(Db <= FBSMusicMixer::SilentDb ? 0.f : BSAudioMath::DbToLinear(Db) * Bus);
 	}
 	Mixer.ClearCommands();
+}
+
+// --- Présence des boss, sortie, réverbération ------------------------------------------------------------------------
+
+void UBSAudioSubsystem::StartPresence(ABSBossBase* Boss)
+{
+	if (!IsValid(Boss) || GetWorld() == nullptr || GetWorld()->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	const FString Id = Boss->BossId.ToString();
+	int32 ConfigIndex = INDEX_NONE;
+	for (int32 I = 0; I < Config.Presence.Num(); ++I)
+	{
+		ConfigIndex = Config.Presence[I].BossId == Id ? I : ConfigIndex;
+	}
+	if (ConfigIndex == INDEX_NONE)
+	{
+		return;
+	}
+	const FBSBossPresence& Cfg = Config.Presence[ConfigIndex];
+	FPresence P;
+	P.Boss = Boss;
+	P.ConfigIndex = ConfigIndex;
+	P.LastPos = Boss->GetActorLocation();
+	const float BossSpeed = Boss->GetBossData().Speed;
+	P.MoveRefMS = FMath::Max(BossSpeed > 0.f ? BossSpeed : 4.f, 0.5f);   // `move_speed`, 4 sans
+	P.VocalLeftS = Cfg.bIdleVocal ? FBSAudioRules::PresenceVocalDelay(0, Cfg.IdleVocalMinS, Cfg.IdleVocalMaxS) * 0.5f : 0.f;
+	for (int32 L = 0; L < Cfg.Loops.Num(); ++L)
+	{
+		const FBSPresenceLoop& Loop = Cfg.Loops[L];
+		if (Cues.PresenceLoopsElsewhere.Contains(Loop.Event))
+		{
+			continue;   // déjà jouée par une mise en scène (scies du Recycleur)
+		}
+		const FBSSoundEventDef* Ev = Config.FindEvent(Loop.Event);
+		USoundBase* Sound = Ev != nullptr && Ev->Files.Num() > 0 ? SoundFor(Ev->Files[0], TEXT("sfx")) : nullptr;
+		if (Sound == nullptr)
+		{
+			continue;
+		}
+		const USoundWave* Wave = Cast<USoundWave>(Sound);
+		const float Length = Wave != nullptr ? Wave->Duration : 0.f;
+		const float StartS = Length > 0.2f ? FMath::Fmod(static_cast<float>(P.Comps.Num()) * PresenceStartStepS, Length - 0.1f) : 0.f;
+		// Collée au boss, spatialisée sans atténuation du moteur (F2 recalculée à chaque image), figée avec la pause
+		UAudioComponent* Comp = UGameplayStatics::SpawnSoundAttached(Sound, Boss->GetRootComponent(), NAME_None, FVector::ZeroVector,
+			EAttachLocation::KeepRelativeOffset, true, 0.f, 1.f, StartS, PanOnly, nullptr, false);
+		if (Comp == nullptr)
+		{
+			continue;
+		}
+		P.Comps.Add(Comp);
+		P.LoopIndex.Add(L);
+		P.CurrentDb.Add(PresenceStartDb);
+	}
+	Presences.Add(P);
+}
+
+void UBSAudioSubsystem::TickPresence(float Dt)
+{
+	const UWorld* World = GetWorld();
+	if (World == nullptr || World->IsPaused() || Dt <= 0.f)
+	{
+		return;   // `PROCESS_MODE_PAUSABLE` : la présence se fige avec la partie
+	}
+	bool bListener = false;
+	const FVector Ear = ListenerLocation(bListener);
+	const float TrimDb = FBSAudioRules::BusTrimDb(Config, TEXT("Effets"));
+	const float Bus = BusLinear(TEXT("Effets"));
+	for (int32 I = Presences.Num() - 1; I >= 0; --I)
+	{
+		FPresence& P = Presences[I];
+		ABSBossBase* Boss = P.Boss.Get();
+		const bool bAlive = IsValid(Boss) && !Boss->IsDead();
+		if (!bAlive && !P.bFading)
+		{
+			P.bFading = true;   // mort ou retiré : les boucles s'éteignent (`fade_out`)
+		}
+		if (P.bFading)
+		{
+			P.Fade = FMath::Max(P.Fade - Dt / PresenceDeathFadeS, 0.f);
+		}
+		if (P.Fade <= 0.f)
+		{
+			for (const TWeakObjectPtr<UAudioComponent>& C : P.Comps)
+			{
+				if (UAudioComponent* Comp = C.Get())
+				{
+					Comp->Stop();
+					Comp->DestroyComponent();
+				}
+			}
+			Presences.RemoveAt(I);
+			continue;
+		}
+		const FBSBossPresence& Cfg = Config.Presence[P.ConfigIndex];
+		float MoveShare = 0.f;
+		FVector At = P.LastPos;
+		if (IsValid(Boss))
+		{
+			At = Boss->GetActorLocation();
+			const float SpeedMS = static_cast<float>(FVector::Dist2D(At, P.LastPos) / 100.0) / Dt;
+			MoveShare = FMath::Clamp(SpeedMS / P.MoveRefMS, 0.f, 1.f);
+			P.LastPos = At;
+		}
+		const float DistanceM = bListener ? static_cast<float>((At - Ear).Size()) / 100.f : 0.f;
+		const float DistanceDb = FBSVoiceModel::AttenuationDb(DistanceM, 3, Config.SpatialFullM, Config.SpatialSilentM, PresenceStartDb);
+		const float FadeDb = BSAudioMath::LinearToDb(FMath::Max(P.Fade, 0.0001f));
+		const float Follow = FMath::Clamp(Dt * PresenceFollowPerS, 0.f, 1.f);
+		for (int32 L = 0; L < P.Comps.Num(); ++L)
+		{
+			UAudioComponent* Comp = P.Comps[L].Get();
+			if (!IsValid(Comp))
+			{
+				continue;
+			}
+			const FBSPresenceLoop& Loop = Cfg.Loops[P.LoopIndex[L]];
+			const float Target = FBSAudioRules::PresenceLoopDb(Loop, MoveShare) + DistanceDb + TrimDb + FadeDb;
+			P.CurrentDb[L] = FMath::Lerp(P.CurrentDb[L], Target, Follow);
+			Comp->SetVolumeMultiplier(BSAudioMath::DbToLinear(P.CurrentDb[L]) * Bus);
+			// Pas de rouages suivis ici (la scie du Recycleur a sa propre mise en scène) : rpm 0, comme Godot sans rouages
+			Comp->SetPitchMultiplier(FBSAudioRules::PresenceLoopPitch(Loop, 0.f));
+		}
+		if (bAlive && !P.bFading && Cfg.bIdleVocal)
+		{
+			P.VocalLeftS -= Dt;
+			if (P.VocalLeftS <= 0.f)
+			{
+				P.VocalN += 1;
+				P.VocalLeftS = FBSAudioRules::PresenceVocalDelay(P.VocalN, Cfg.IdleVocalMinS, Cfg.IdleVocalMaxS);
+				// Pas par-dessus une préparation (elle a sa voix) : seulement au choix de l'attaque ou en marche
+				const EBSBossState State = Boss->GetBossState();
+				if (State == EBSBossState::Choose || State == EBSBossState::Reposition)
+				{
+					PlayCueInternal(TEXT("boss.vocal"), true, At, Boss->BossId.ToString(), true);
+				}
+			}
+		}
+	}
+}
+
+void UBSAudioSubsystem::ApplyMasterDynamics()
+{
+	if (MasterCompressor != nullptr || GetWorld() == nullptr || GetWorld()->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	// `default_bus_layout.tres`, bus Master : compresseur (−12 dB, 3:1) puis limiteur dur ; les sons s'additionnent
+	// sans saturer aux moments forts (boss, explosions, foule).
+	const FBSMasterDynamics& D = Config.Master;
+	USubmixEffectDynamicsProcessorPreset* Comp = NewObject<USubmixEffectDynamicsProcessorPreset>(this);
+	FSubmixEffectDynamicsProcessorSettings CompSettings;
+	CompSettings.DynamicsProcessorType = ESubmixEffectDynamicsProcessorType::Compressor;
+	CompSettings.ThresholdDb = D.CompThresholdDb;
+	CompSettings.Ratio = D.CompRatio;
+	CompSettings.AttackTimeMsec = FMath::Max(D.CompAttackMs, 1.f);   // 20 µs chez Godot, 1 ms au plus court ici
+	CompSettings.ReleaseTimeMsec = D.CompReleaseMs;
+	CompSettings.KneeBandwidthDb = 0.f;   // genou franc et sans anticipation, comme le compresseur de Godot
+	CompSettings.LookAheadMsec = 0.f;
+	Comp->SetSettings(CompSettings);
+	USubmixEffectDynamicsProcessorPreset* Limit = NewObject<USubmixEffectDynamicsProcessorPreset>(this);
+	FSubmixEffectDynamicsProcessorSettings LimitSettings;
+	LimitSettings.DynamicsProcessorType = ESubmixEffectDynamicsProcessorType::Limiter;
+	LimitSettings.ThresholdDb = D.LimiterCeilingDb;
+	LimitSettings.AttackTimeMsec = 1.f;
+	LimitSettings.PeakMode = ESubmixEffectDynamicsPeakMode::Peak;   // crêtes, pas la moyenne : rien au-dessus du plafond
+	LimitSettings.bAnalogMode = false;
+	LimitSettings.LookAheadMsec = 3.f;
+	LimitSettings.ReleaseTimeMsec = D.LimiterReleaseMs;
+	Limit->SetSettings(LimitSettings);
+	MasterCompressor = Comp;
+	MasterLimiter = Limit;
+	UAudioMixerBlueprintLibrary::AddMasterSubmixEffect(this, MasterCompressor);
+	UAudioMixerBlueprintLibrary::AddMasterSubmixEffect(this, MasterLimiter);
+}
+
+void UBSAudioSubsystem::ApplyArenaReverb()
+{
+	if (MapId == ReverbMapId || GetWorld() == nullptr || GetWorld()->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	ReverbMapId = MapId;
+	// `Audio.set_arena_reverb` : réverbération de la carte sur les Effets ; carte sans « reverb » : sèche
+	const FBSArenaReverb R = FBSAudioDataLoader::LoadMapReverb(UBSGameDataSubsystem::ResolveDataDirectory(), MapId);
+	if (ArenaReverb != nullptr)
+	{
+		UGameplayStatics::DeactivateReverbEffect(this, ArenaReverbTag);
+		ArenaReverb = nullptr;
+	}
+	if (!R.bOn)
+	{
+		return;
+	}
+	const FBSReverbParams P = FBSReverbParams::From(R);
+	UReverbEffect* Effect = NewObject<UReverbEffect>(this);
+	Effect->DecayTime = P.DecayTime;
+	Effect->DecayHFRatio = P.DecayHFRatio;
+	Effect->Diffusion = P.Diffusion;
+	Effect->Density = P.Density;
+	Effect->GainHF = P.GainHF;
+	Effect->ReflectionsDelay = P.ReflectionsDelay;
+	Effect->LateDelay = P.LateDelay;
+	ArenaReverb = Effect;
+	UGameplayStatics::ActivateReverbEffect(this, ArenaReverb, ArenaReverbTag, 1.f, P.Volume, ArenaReverbFadeS);
+}
+
+void UBSAudioSubsystem::ReportMissingSounds()
+{
+	if (bMissingReported)
+	{
+		return;
+	}
+	bMissingReported = true;
+	int32 Missing = 0;
+	for (const TPair<FString, TObjectPtr<USoundBase>>& Pair : Sounds)
+	{
+		Missing += Pair.Value == nullptr ? 1 : 0;
+	}
+	if (Missing > 0)
+	{
+		// Un import oublié ne passe plus inaperçu : un seul avertissement, avec le total, dans le journal de chaque partie
+		UE_LOG(LogBestSlayer, Warning, TEXT("Son : %d fichiers sur %d absents du projet. Lancer unreal/tools/import_audio.py."),
+			Missing, Sounds.Num());
+	}
 }

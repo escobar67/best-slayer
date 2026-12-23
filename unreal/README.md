@@ -98,12 +98,18 @@ Règles :
 - **Relief** (Tank, Pétard, Tireur : couleur seule dans le jeu) : normales et rugosité cuites une fois par
   `tools/bake_relief.py` (Blender/bpy, réglages `models.json > relief`) dans `tools/relief/`, ajoutées au GLB par
   `prepare-models.ps1` (`glb_add_relief.py`). Recuire après un changement de réglage ou de texture.
+  Détails chauds (`enemies.json > materials > <id> > warm_glow`, laiton du Tank) : masque cuit par
+  `tools/bake_warm_glow.py` (`tools/relief/<id>_warm.png`, même règle que `painted_look.gd > warm_mask`), ajouté en
+  émission par `glb_add_relief.py`. Tank et Tireur (`models.json > smooth_normals`) : normales soudées aux coutures
+  d'UV par `glb_smooth_normals.py` (plis des îlots Tripo, vus comme des facettes).
 - **Clips** : `required_clips` = ceux que le jeu joue ; noms du Fantassin `<bibliothèque>__<clip>` et
   correspondance pièce du kit → clip dans `SourceArt\characters\chr_fantassin_tripo_jeu.clips.json`
   (durées, boucles, instant d'impact).
-- **Matériaux** : `M_BS_Personnage` (PBR glTF + réglages du rendu Godot : saturation, teinte, luminosité,
-  lueur, liseré, échelles rugosité/métal). Les valeurs viennent des blocs `look` des JSON : relancer
-  `setup_materials.py` après un changement.
+- **Matériaux** : `M_BS_Personnage` (PBR glTF + réglages du rendu Godot : saturation sur les valeurs sRGB comme
+  `Image.adjust_bcs`, teinte, luminosité, lueur, liseré, rugosité/métal/reflet par matériau). Les valeurs viennent des
+  blocs `look` et `materials` des JSON, règles de `painted_look.gd` dans `tools/material_look.py` (matière cuite :
+  la carte ; matière peinte : rugosité ≥ 0,75, métal ≤ 0,15, reflet 0,3) : relancer `setup_materials.py` après un
+  changement. Contrôle sans Unreal : `tools/check_materials.py` (module cloud `modeles`).
 - Non porté (à refaire côté Unreal) : chaîne vivante du Contremaître (`chaine_vivante.gd`, SpringBone),
   bras sous la cape et réaction au coup du Fantassin (modificateurs d'os Godot), variété de foule
   (`feedback.json > crowd_variety`).
