@@ -140,6 +140,24 @@ struct FZoneNoise
         }
         return b - a;
     }
+    // Tirage propre à la plaque la plus proche : tout l'éclat de pierre partage la même valeur
+    float Plate(float2 p)
+    {
+        float2 i = floor(p);
+        float best = 9.0;
+        float pick = 0.0;
+        for (int y = -1; y <= 1; ++y)
+        {
+            for (int x = -1; x <= 1; ++x)
+            {
+                float2 c = i + float2(x, y);
+                float d = length(c + float2(0.1 + 0.8 * Hash(c), 0.1 + 0.8 * Hash(c + float2(7.3, 2.1))) - p);
+                pick = d < best ? Hash(c + float2(3.1, 9.7)) : pick;
+                best = min(best, d);
+            }
+        }
+        return pick;
+    }
 };
 FZoneNoise N;
 // Mètres : x le long de la zone, y en travers. Size = demi-longueur, demi-largeur, rayon intérieur
@@ -148,7 +166,9 @@ float2 s = float2(Seed * 97.0, Seed * 41.0);
 float corridor = (Shape > 0.5 && Shape < 1.5) ? 1.0 : 0.0;
 float r = length(p);
 // Le bord ondule vers l'extérieur seulement : aucun trait de lumière en deçà de la limite qui frappe
-float wob = 0.05 + 0.10 * smoothstep(0.22, 0.78, N.Fbm(p * 1.15 + s + float2(T * 0.22, -T * 0.17)));
+float slick = step(0.5, Pattern) * step(Pattern, 1.5) * step(Shape, 0.5);
+// Contour cassé : des plaques entières débordent de 0 à 26 cm, la bile coule en lobes. Le compas ne se voit plus
+float wob = lerp(0.02 + 0.24 * N.Plate(p * 1.25 + s), 0.02 + 0.26 * smoothstep(0.25, 0.75, N.Value(p * 1.15 + s)), slick);
 float d = corridor > 0.5 ? max(abs(p.x) - Size.x, abs(p.y) - Size.y) : r - Size.x;
 float edge = wob - d;
 if (Shape > 1.5)
@@ -168,6 +188,10 @@ float crackle = (1.0 - open) * smoothstep(0.53, 0.68, N.Fbm(p * 0.8 * fine + s *
 // Tant qu'elle dure, c'est la matière qui dit la limite ; le trait vif est pour l'annonce
 crackle *= (1.0 - 0.85 * notch) * (1.0 - 0.6 * step(0.999, Progress));
 float torn = N.Fbm(p * 4.3 + s * 0.7 + float2(T * 0.3, 0.0));
+// Bile : elle blesse tant qu'elle est là, sa berge reste continue ; l'épaisseur varie, donc jamais un anneau
+float bile = step(0.5, Pattern) * step(Pattern, 1.5) * (1.0 - corridor) * step(Shape, 0.5);
+float bank = smoothstep(0.34, 0.62, N.Value(p * 1.4 + s * 2.1));
+float shore = bile * inside * (1.0 - smoothstep(0.02, 0.05 + 0.10 * torn + 0.55 * bank, edge)) * (0.10 + 0.75 * bank * torn);
 float rim = inside * (1.0 - smoothstep(0.02, 0.05 + 0.16 * torn, edge)) * crackle;
 float halo = inside * (1.0 - smoothstep(0.0, 0.7, edge)) * (0.06 + 0.94 * crackle) * (0.4 + 0.9 * torn) * (1.0 - 0.7 * notch) * (1.0 - 0.9 * open);
 // Le bord de la matière est rongé : elle prend dès la limite ici, 60 cm plus loin là. Aucune découpe nette au compas
@@ -253,7 +277,7 @@ float ground = smoothstep(0.5, 0.8, abs(facing.z) / max(length(facing), 0.000001
 
 ZONE_LIGHT = ZONE_SHAPE + r"""
 float light = 0.006 * inside + 0.024 * fill * smoothstep(0.25, 0.75, N.Fbm(p * 0.7 + s * 1.9)) + 0.26 * body + 1.4 * rim + 0.20 * halo + 0.55 * front + 0.22 * chevron
-    + 0.01 * live * gnaw + Pulse * (0.035 * gnaw + 0.30 * body + 1.2 * rim + 0.25 * halo) + 0.8 * ember + 0.42 * flash;
+    + 0.01 * live * gnaw + Pulse * (0.035 * gnaw + 0.30 * body + 1.2 * rim + 0.25 * halo) + 0.8 * ember + 0.42 * flash + 0.85 * shore;
 // Le cœur blanchit un peu : vif, sans aplat
 float white = 0.22 * saturate(rim * 0.6 + front * 0.4 + body * 0.2 + 0.5 * flash);
 return lerp(Color, float3(1.0, 1.0, 1.0) * max(Color.x, max(Color.y, Color.z)), white) * Glow * light * keep * ground;
@@ -261,7 +285,7 @@ return lerp(Color, float3(1.0, 1.0, 1.0) * max(Color.x, max(Color.y, Color.z)), 
 
 ZONE_COVER = ZONE_SHAPE + r"""
 float cover = (0.05 + 0.16 * open) * inside + 0.12 * gnaw + 0.30 * fill + 0.40 * scorch + 0.20 * body + 0.55 * rim + 0.10 * halo + 0.25 * front + 0.12 * chevron
-    + 0.06 * live * gnaw + 0.05 * Pulse * gnaw + 0.35 * ember + 0.25 * flash;
+    + 0.06 * live * gnaw + 0.05 * Pulse * gnaw + 0.35 * ember + 0.25 * flash + 0.45 * shore + 0.34 * bile * inside;
 return ground * keep * min(cover, 0.85);
 """
 

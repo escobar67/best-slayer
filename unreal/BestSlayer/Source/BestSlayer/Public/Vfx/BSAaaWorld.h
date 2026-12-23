@@ -76,6 +76,8 @@ public:
 	static void ShieldBlock(const AActor* Tank, const FVector& From);
 	/** Vrai si Target vient de parer à cette image : aucun autre effet ne doit montrer une blessure. */
 	static bool WasBlocked(const AActor* Target);
+	/** Échelle de repos du modèle d'un héros, sans son écrasement du moment : ce qu'il porte se règle sur elle. */
+	static float HeroStature(const ACharacter* Hero);
 	/** Suit ce héros : ses coups, ses gestes. Appelé seul pour le héros du joueur local. */
 	void WatchHero(APawn* Pawn);
 	/** Coups du héros reçus depuis le début, parés compris (tests). */
@@ -94,6 +96,8 @@ public:
 	static void ReadDodge(const AActor* Hero);
 	/** Vrai pendant l'arrêt sur image du héros local : les effets déjà nés s'arrêtent avec lui. */
 	static bool IsHitstop(const UObject* Context);
+	/** Danger annoncé ou installé près du héros : 1 à moins de 5 m, 0 au-delà de 6,5 m. Ses lames s'effacent alors devant. */
+	static float DangerNear(const UObject* Context);
 
 	void SetPhotosensitive(bool bOn);
 	/** Option « photosensible » : aucune lumière brève à l'impact. */
@@ -161,9 +165,8 @@ private:
 	/** Morts fondues dans la dernière planche ; la troisième la relance, plus large, au milieu de la grappe. */
 	int32 DeathsMerged = 0;
 	int32 HitSerial = 0;
-	/** Dernier coup paré : le même coup ne joue pas en plus l'impact d'un coup qui porte. */
-	TWeakObjectPtr<const AActor> BlockedBy;
-	float BlockedAt = -1.f;
+	/** Coups parés : le même coup ne joue pas en plus l'impact d'un coup qui porte. */
+	FBSAaaParry Parry;
 
 	// --- Zones ---
 	struct FZone { uint64 Key = 0; FBSAaaZoneMark Mark; bool bFed = false; float LastStep = 0.f; };
@@ -194,6 +197,9 @@ private:
 	/** Chaîne du Contremaître de cette image (arête chaude, DrawGlow). */
 	FVector ChainFrom = FVector::ZeroVector, ChainTo = FVector::ZeroVector;
 	float ChainSag = 0.f, ChainK = 0.f, ChainDustIn = 0.f;
+	/** Tête au bout de la chaîne : direction du crochet (nulle pour la masse), taille, rotation. */
+	FVector HeadDir = FVector::ZeroVector;
+	float HeadCm = 84.f, HeadSpin = 0.f;
 	bool bWhirlSeen = false, bLaserSeen = false, bVentSeen = false;
 	FVector HookSeen = FVector::ZeroVector;
 	void StepToad(float Dt);
@@ -245,7 +251,7 @@ private:
 	TWeakObjectPtr<UBSSevereKitComponent> Severe;
 	TWeakObjectPtr<UBSDemain9KitComponent> Demain;
 	TWeakObjectPtr<UBSBrecheComponent> Breche;
-	FDelegateHandle SpawnHandle, HitHandle, FantassinHandle, FantassinHitHandle, BrecheHandle, ItemHandle;
+	FDelegateHandle SpawnHandle, HitHandle, FantassinHandle, FantassinHitHandle, FantassinKitHandle, BrecheHandle, ItemHandle;
 	FLinearColor HeroColor = FLinearColor::White;
 	FName HeroId;
 	int32 HitsHeard = 0;
@@ -259,10 +265,11 @@ private:
 	void SquashHero(float Wide, float Tall);
 	void StepHeroBody(float Dt);
 	FVector HeroFeet() const;
-	void HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinisher, bool bHeavy, FName DamageType, const FVector& Dir);
+	void HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinisher, bool bHeavy, FName DamageType, const FVector& Dir, bool bItem = false);
 	void OnRigHit(const FBSMatchHit& Hit);
 	void OnFantassinHit(AActor* Target, const FBSHitPacket& Packet, int32 Damage);
 	void OnFantassin(const FBSCombatEventData& Event);
+	void OnFantassinKit(const FBSFantassinEventData& Event);
 	void OnBreche(const FBSBrecheEventInfo& Event);
 	UFUNCTION() void OnSevere(const FBSSevereEventInfo& Event);
 	UFUNCTION() void OnDemain(const FBSDemain9EventInfo& Event);

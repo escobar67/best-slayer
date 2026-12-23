@@ -202,7 +202,9 @@ void ABSAaaWorld::StepForeman(float Dt)
 		ChainSag = static_cast<float>(Line.Size()) * Slack;
 		ChainK = Step == EBSHookStep::Fly || Step == EBSHookStep::Pull ? 1.f : 0.45f;
 		BSAaaRecipes::Chain(SolidBuffer, Hand, Hook, ChainSag, 34.f);
-		BSAaaRecipes::Hook(SolidBuffer, Hook, Line.IsNearlyZero() ? Boss->GetActorForwardVector() : Line.GetSafeNormal(), 84.f);
+		HeadDir = Line.IsNearlyZero() ? Boss->GetActorForwardVector() : Line.GetSafeNormal();
+		HeadCm = 84.f;
+		BSAaaRecipes::Hook(SolidBuffer, Hook, HeadDir, HeadCm);
 		if (static_cast<int32>(Step) != HookStepSeen)
 		{
 			const bool bHard = Step == EBSHookStep::Anchored || Step == EBSHookStep::Pull;
@@ -234,7 +236,10 @@ void ABSAaaWorld::StepForeman(float Dt)
 		ChainSag = static_cast<float>(Out.Size()) * 0.02f;
 		ChainK = 1.f;
 		BSAaaRecipes::Chain(SolidBuffer, Hand, Mass, ChainSag, 34.f);
-		BSAaaRecipes::Weight(SolidBuffer, Mass, 74.f, FMath::Fmod(Clock * 420.f, 360.f));
+		HeadDir = FVector::ZeroVector;
+		HeadCm = 74.f;
+		HeadSpin = FMath::Fmod(Clock * 420.f, 360.f);
+		BSAaaRecipes::Weight(SolidBuffer, Mass, HeadCm, HeadSpin);
 		HeatDebt += Dt * 40.f;
 		const int32 Count = FMath::FloorToInt(HeatDebt);
 		if (Count > 0)

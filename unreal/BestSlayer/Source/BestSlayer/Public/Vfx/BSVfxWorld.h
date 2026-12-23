@@ -63,6 +63,8 @@ public:
 	using FOverlay = TFunction<void(const FVector& /*Camera*/, FBSVfxMesh& /*Glow*/, FBSVfxMesh& /*Dust*/)>;
 	void SetOverlay(FName Key, FOverlay Draw);
 	float GetEnergyRef() const { return Config.Budget.EnergyRef; }
+	/** Compteur d'éclats du mode photosensible, partagé avec ABSAaaWorld : un seul plafond par seconde. */
+	FBSVfxFlashGate& GetFlashGate() { return FlashGate; }
 
 	// --- Boss : à appeler à côté des événements BP_* du même nom (positions et longueurs en cm) ---
 	static void BossImpact(const ABSBossBase* Boss, FName Feel, const FVector& Center, float RadiusCm);

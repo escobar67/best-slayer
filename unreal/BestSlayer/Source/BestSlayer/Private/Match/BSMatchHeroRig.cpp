@@ -559,6 +559,7 @@ void UBSMatchHeroRig::HandleItemHit(const FBSItemHitInfo& Hit)
 	Landed.Tag = Hit.Tag;
 	Landed.DamageType = Hit.DamageType;
 	Landed.Direction = Hit.Direction;
+	Landed.bItem = true;
 	NoteDealt(Hit.Tag.ToString(), Hit.Damage);
 	PlayImpact(Landed);
 	OnHit.Broadcast(Landed);

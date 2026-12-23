@@ -37,6 +37,22 @@ struct BESTSLAYER_API FBSAaaFlash
 	bool IsAlive() const { return Age < HoldS + DecayS; }
 };
 
+/** Coups parés à cette image : un balayage peut en faire parer plusieurs. Les adresses servent de clés, jamais de pointeurs. */
+struct FBSAaaParry
+{
+	void Note(const void* Target, float NowS)
+	{
+		if (NowS != At) { Held.Reset(); }
+		At = NowS;
+		if (!Held.Contains(Target)) { Held.Add(Target); }
+	}
+	bool Has(const void* Target, float NowS) const { return Target && NowS == At && Held.Contains(Target); }
+
+private:
+	TArray<const void*> Held;
+	float At = -1.f;
+};
+
 /** Écrasement d'un corps touché (`hit_squash.gd`) : il se tasse, s'élargit, puis revient ; le volume ne change pas. */
 struct BESTSLAYER_API FBSAaaSquash
 {

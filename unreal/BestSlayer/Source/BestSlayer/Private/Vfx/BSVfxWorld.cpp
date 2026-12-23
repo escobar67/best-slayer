@@ -1445,6 +1445,7 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	FeedOrbs(DeltaSeconds);
 	FeedHero(DeltaSeconds);
 	Sim.SetFrozen(ABSAaaWorld::IsHitstop(this));
+	Sim.SetBladeCalm(FMath::FInterpTo(Sim.GetBladeCalm(), ABSAaaWorld::DangerNear(this), DeltaSeconds, 12.f));
 	Sim.Step(DeltaSeconds);
 
 	FVector Camera;

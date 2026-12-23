@@ -42,6 +42,8 @@ struct BESTSLAYER_API FBSMatchHit
 	FName Tag;
 	FName DamageType;
 	FVector Direction = FVector::ForwardVector;
+	/** Coup d'un objet, pas d'un geste du héros : ses effets ne portent pas la couleur du héros. */
+	bool bItem = false;
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnMatchHit, const FBSMatchHit&);

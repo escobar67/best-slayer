@@ -280,7 +280,8 @@ bool FBSAaaFlipConfig::Load(const FBSFlatJson& Feedback, const FBSFlatJson& Aaa,
 
 const TCHAR* FBSAaaFlipConfig::HitEffect(bool bAreaHit, bool bCrit, bool bFinisher, bool bHeavy)
 {
-	return bAreaHit ? TEXT("hit_area") : bCrit ? TEXT("hit_crit") : bFinisher ? TEXT("hit_finisher") : bHeavy ? TEXT("hit_heavy") : TEXT("hit_light");
+	// Le final d'abord : critique ou de zone, il ne doit jamais paraître plus petit qu'un final ordinaire
+	return bFinisher ? (bAreaHit && !bCrit ? TEXT("hit_heavy") : TEXT("hit_finisher")) : bAreaHit ? TEXT("hit_area") : bCrit ? TEXT("hit_crit") : bHeavy ? TEXT("hit_heavy") : TEXT("hit_light");
 }
 
 float FBSAaaFlipConfig::ZoneScale(float RadiusCm) const

@@ -132,6 +132,8 @@ public:
 	int32 Play(const FString& Effect, const FVector& At, const FVector& Dir, const FLinearColor& Color, float Scale = 1.f, float SizeMult = 1.f,
 		TArray<FBSAaaRing>* OutRings = nullptr);
 	/** Orbe en vol, à nourrir à chaque image : cœur qui tourne et volutes derrière lui. */
+	/** Taille d'une orbe selon sa distance à la caméra : exacte de près, grossie de loin pour rester lisible. */
+	static float OrbScale(float DistanceCm) { return 1.35f * FMath::Clamp(DistanceCm / 700.f, 1.f, 1.9f); }
 	void FeedOrb(int32 Key, const FVector& At, float RadiusCm, const FLinearColor& Color, float Dt);
 	/** Arrêt sur image : tout se fige, sauf ce qui vient de naître. */
 	void SetFrozen(bool bOn);
