@@ -805,7 +805,7 @@ void FBSForgeScreen::PaintFooter(IBSMenuCanvas& C, const FLayout& L) const
 	using namespace BSForgeScreenDetail;
 	using namespace BSMenuDraw;
 	Rule(C, L.Left, 990.f, L.Right - L.Left, 0.3f);
-	float X = KeyHintRight(C, L.Right, 1030.f, Env.bPad ? TEXT("B") : TEXT("F"), T(TEXT("forge.sheet.resume")));
+	float X = KeyHintRight(C, L.Right, 1030.f, Env.bPad ? FString(TEXT("B")) : InteractKey, T(TEXT("forge.sheet.resume")));
 	if (const FBSForgeSheetRow* Row = SelectedRow(); Row != nullptr && Row->CanBuy())
 	{
 		X = KeyHintRight(C, X - 36.f, 1030.f, Env.bPad ? TEXT("A") : TEXT("Entrée"), Verb());

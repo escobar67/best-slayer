@@ -21,6 +21,7 @@
 #include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Hero/Control/BSHeroLensGuard.h"
 #include "Hero/Control/BSHeroViewComponent.h"
+#include "Presentation/BSBossStage.h"
 #include "Presentation/BSPresentationData.h"
 
 namespace
@@ -134,6 +135,8 @@ float UBSHeroLensComponent::TraceDecor(const FVector& FromM, const FVector& ToM)
 
 bool UBSHeroLensComponent::MayTakeView(const APlayerController& Player) const
 {
+	// L'entrée d'un boss tourne la caméra du héros sans prendre de vue à elle : elle passe avant le plan du héros
+	if (UBSBossStage::HoldsView(GetWorld())) { return false; }
 	const AActor* Now = Player.GetViewTarget();
 	return !Now || Now == GetOwner() || Now == ShotCamera.Get();
 }

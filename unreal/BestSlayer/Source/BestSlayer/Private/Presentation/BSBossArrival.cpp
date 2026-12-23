@@ -56,6 +56,12 @@ namespace BSBossArrival
 		return EBSArrivalStyle::None;
 	}
 
+	float GroundRise(float T, float From, float To)
+	{
+		const float X = To <= From ? (T >= To ? 1.f : 0.f) : FMath::Clamp((T - From) / (To - From), 0.f, 1.f);
+		return X * X;
+	}
+
 	float WalkEase(float U)
 	{
 		const float X = FMath::Clamp(U, 0.f, 1.f);
@@ -146,7 +152,7 @@ namespace BSBossArrival
 void FBSBossArrival::Setup(const FBSVfxSheet& Arrival, float IntroS, const FBSArrivalPlace& InPlace, bool bOwnRoar)
 {
 	Cfg = Arrival;
-	Style = BSBossArrival::StyleOf(Arrival, InPlace.bDoor);
+	Style = InPlace.bGround ? EBSArrivalStyle::Ground : BSBossArrival::StyleOf(Arrival, InPlace.bDoor);
 	Place = InPlace;
 	Intro = FMath::Max(IntroS, 0.5f);
 	bSelfRoar = bOwnRoar;
@@ -200,6 +206,7 @@ void FBSBossArrival::Step(float Dt, TArray<FBSArrivalEvent>& Out)
 	case EBSArrivalStyle::Leap: StepLeap(Out); break;
 	case EBSArrivalStyle::Rift: StepRift(Dt, Out); break;
 	case EBSArrivalStyle::Assemble: StepAssemble(Dt, Out); break;
+	case EBSArrivalStyle::Ground: StepGround(Dt, Out); break;
 	default: break;
 	}
 }
@@ -330,6 +337,39 @@ void FBSBossArrival::StepLeap(TArray<FBSArrivalEvent>& Out)
 	{
 		Out.Add(SoundAt(TEXT("bos_mere_crachat_intro"), Place.Spot));
 		Out.Add(ShakeAt(Cfg.N(TEXT("roar_shake"), 0.3f), Place.Spot, 0.f));
+	}
+}
+
+// --- Sortie de terre (boss_arrival.gd) : arène sans porte de forge ------------------------------------------------------
+
+void FBSBossArrival::StepGround(float Dt, TArray<FBSArrivalEvent>& Out)
+{
+	using namespace BSBossArrivalDetail;
+	const float To = GroundTo();
+	if (Once(0, 0.f)) { Out.Add(SoundAt(TEXT("boss_arrival_rumble"), Place.Spot)); }
+	if (T < To)
+	{
+		TremorLeft -= Dt;
+		if (TremorLeft <= 0.f)
+		{
+			TremorLeft = Cfg.N(TEXT("pulse_s"), 0.3f);
+			const float K = FMath::Clamp(T / FMath::Max(To, 0.01f), 0.f, 1.f);
+			Out.Add(ShakeAt(FMath::Lerp(Cfg.N(TEXT("rumble_min"), 0.08f), Cfg.N(TEXT("rumble_max"), 0.32f), K * K), Place.Spot, 0.f));
+			FBSArrivalEvent E = Fact(EBSArrivalBeat::GroundPulse, Place.Spot, K);
+			E.Index = ++WaitTurn;
+			Out.Add(E);
+		}
+	}
+	if (Once(1, To))
+	{
+		Out.Add(Fact(EBSArrivalBeat::GroundBreak, Place.Spot));
+		Out.Add(SoundAt(TEXT("boss_slam"), Place.Spot));
+		Out.Add(ShakeAt(0.8f, Place.Spot, 0.3f));
+	}
+	if (Once(2, To + 0.45f) && !bSelfRoar && !Place.RoarSound.IsEmpty())
+	{
+		Out.Add(SoundAt(*Place.RoarSound, Place.Spot));
+		Out.Add(ShakeAt(0.3f, Place.Spot, 0.f));
 	}
 }
 
@@ -518,6 +558,14 @@ FBSArrivalPose FBSBossArrival::Pose(float RestYaw) const
 		P.YawDeg = YawLerp(BSBossArrival::YawOf(Place.Facing), RestYaw, Smooth01((T - Build.SpinEnd()) / FMath::Max(Build.RoarTime() - Build.SpinEnd(), 0.05f)));
 		P.bVisible = Build.Built(T) > 0;
 	}
+	else if (Style == EBSArrivalStyle::Ground)
+	{
+		P.bVisible = T >= GroundFrom();
+		P.Feet.Z -= static_cast<double>(Place.DepthCm * (1.f - BSBossArrival::GroundRise(T, GroundFrom(), GroundTo())));
+		// Le corps jaillit un peu plus haut que le sol, puis s'y plante
+		const float Hop = (T - GroundTo()) / FMath::Max(Cfg.N(TEXT("hop_s"), 0.35f), 0.01f);
+		if (Hop > 0.f && Hop < 1.f) { P.Feet.Z += static_cast<double>(Cfg.N(TEXT("hop_m"), 0.5f)) * ArrivalCm * 4.0 * static_cast<double>(Hop * (1.f - Hop)); }
+	}
 	return P;
 }
 
@@ -602,6 +650,10 @@ float FBSBossArrival::FrameM() const
 	{
 		return Build.FrameM(T);
 	}
+	if (Style == EBSArrivalStyle::Ground)
+	{
+		return T < GroundTo() + 0.45f ? Place.DepthCm / 100.f * 1.05f : -1.f;
+	}
 	return -1.f;
 }
 
@@ -661,6 +713,12 @@ FBSArrivalClip FBSBossArrival::Clip() const
 		if (T >= Build.RoarTime()) { return Make(TEXT("intro"), FMath::Max(Intro - Build.RoarTime(), 0.6f), TEXT("cri"), false); }
 		return Make(TEXT("idle"), 2.4f, TEXT("assemblage"), true);
 	}
+	if (Style == EBSArrivalStyle::Ground)
+	{
+		const float Roar = GroundTo() + 0.45f;
+		if (T >= Roar) { return Make(TEXT("intro"), FMath::Max(Intro - Roar, 0.6f), TEXT("cri"), false); }
+		return Make(TEXT("idle"), 2.4f, TEXT("attente"), true);
+	}
 	return FBSArrivalClip();
 }
 
@@ -672,6 +730,7 @@ float FBSBossArrival::RevealS() const
 	case EBSArrivalStyle::Leap: return Cfg.N(TEXT("reveal_t"), 2.9f);
 	case EBSArrivalStyle::Rift: return Cfg.N(TEXT("reveal_t"), 3.7f);
 	case EBSArrivalStyle::Assemble: return Build.RevealTime();
+	case EBSArrivalStyle::Ground: return GroundTo();
 	default: return -1.f;
 	}
 }

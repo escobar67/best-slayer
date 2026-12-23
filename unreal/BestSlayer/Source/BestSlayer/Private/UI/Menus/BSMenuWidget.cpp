@@ -1,4 +1,5 @@
 #include "UI/Menus/BSMenuWidget.h"
+#include "Core/BSInputBinder.h"
 
 #include "Async/Async.h"
 #include "BSMenuSlateCanvas.h"
@@ -48,6 +49,12 @@ namespace BSMenuWidgetDetail
 				OutInput = B.Input;
 				return true;
 			}
+		}
+		// La touche Interagir du joueur referme ce qu'elle a ouvert (forge)
+		if ((!bTyping || Key.IsGamepadKey()) && UBSInputBinder::IsKeyOf(Key, TEXT("interact")))
+		{
+			OutInput = EBSMenuInput::Interact;
+			return true;
 		}
 		return false;
 	}

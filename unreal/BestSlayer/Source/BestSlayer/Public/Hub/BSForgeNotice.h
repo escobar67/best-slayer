@@ -17,6 +17,8 @@ public:
 	/** La touche Interagir sert déjà à autre chose (événement, portail au contact) : l'avis ne la promet pas. */
 	bool bKeyTaken = false;
 	bool bPad = false;
+	/** Touche Interagir du joueur ; vide : celle de départ. */
+	FString KeyName;
 	bool bReduceMotion = false;
 
 	void Tick(float Dt);
@@ -33,6 +35,6 @@ private:
 	float Shown = 0.f;
 	/** Depuis l'ouverture : une seule lueur parcourt la plaque, puis elle se tait. */
 	float Age = 0.f;
-	FString KeyLine() const { return FString(bPad ? TEXT("X") : TEXT("F")); }
+	FString KeyLine() const { return !KeyName.IsEmpty() ? KeyName : FString(bPad ? TEXT("X") : TEXT("F")); }
 	FString SubLine(const FBSMenuTexts& Texts) const;
 };

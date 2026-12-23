@@ -249,7 +249,7 @@ void FBSMenuHubOverlay::ShowCue(const FString& Text, const FBSMenuColor& Tint, f
 void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 {
 	using namespace BSMenuHubDetail;
-	const FString KeyName(Env.bPad ? TEXT("X") : TEXT("F"));
+	const FString KeyName = InteractKey;
 	const FBSMenuRect Panel = Workshop.IsOpen() ? WorkshopRect(C) : FBSMenuRect{};
 	TArray<FBSMenuRect> Placed;
 	for (const FBSMenuHubLabel& L : Labels)

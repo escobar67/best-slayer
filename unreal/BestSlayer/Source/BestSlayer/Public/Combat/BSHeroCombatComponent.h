@@ -466,6 +466,8 @@ private:
 	FPendingHits Pending;
 	FVector TickFeet = FVector::ZeroVector;
 	bool bSnapFacing = false;
+	/** Cap du corps au moment du coup : un second pas dans la même image ne doit pas le remettre vers la course. */
+	FVector SnapDir = FVector::ForwardVector;
 	bool bDeathAnnounced = false;
 	/** Supplément de champ de vision du dash, lissé (`hero_camera.gd`, dash.fov_lerp_k). */
 	float DashFov = 0.f;

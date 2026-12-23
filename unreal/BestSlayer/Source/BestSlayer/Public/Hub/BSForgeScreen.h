@@ -25,6 +25,8 @@ public:
 	/** Ferme avec le son de retour (touche Interagir). */
 	void Close() { OnBack(); }
 
+	/** Touche Interagir du joueur au clavier : elle referme aussi l'écran. */
+	FString InteractKey = TEXT("F");
 	/** Fermé par la touche qui l'avait ouvert. */
 	bool IsClosedByInteract() const { return bClosedByInteract; }
 

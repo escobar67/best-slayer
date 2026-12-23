@@ -1,5 +1,6 @@
 #include "Hero/Control/BSHeroKeyWatch.h"
 
+#include "Core/BSInputBinder.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Hero/Control/BSHeroInput.h"
 #include "Input/Events.h"
@@ -24,11 +25,17 @@ void FBSHeroKeyWatch::Tick(const float DeltaTime, FSlateApplication& SlateApp, T
 
 uint32 FBSHeroKeyWatch::ButtonOf(const FKey& Key)
 {
-	if (Key == EKeys::LeftMouseButton || Key == EKeys::Gamepad_RightTrigger) { return BSHeroButton::Attack; }
-	if (Key == EKeys::SpaceBar || Key == EKeys::Gamepad_FaceButton_Bottom) { return BSHeroButton::Jump; }
-	if (Key == EKeys::LeftShift || Key == EKeys::Gamepad_RightShoulder || Key == EKeys::Gamepad_FaceButton_Right) { return BSHeroButton::Dash; }
-	if (Key == EKeys::RightMouseButton || Key == EKeys::Gamepad_LeftTrigger) { return BSHeroButton::Skill; }
-	if (Key == EKeys::E || Key == EKeys::Gamepad_FaceButton_Top) { return BSHeroButton::Ultimate; }
+	struct FKeyAction
+	{
+		const TCHAR* Id;
+		uint32 Button;
+	};
+	static const FKeyAction Actions[] = {{TEXT("attack"), BSHeroButton::Attack}, {TEXT("jump"), BSHeroButton::Jump},
+		{TEXT("dash"), BSHeroButton::Dash}, {TEXT("skill"), BSHeroButton::Skill}, {TEXT("ultimate"), BSHeroButton::Ultimate}};
+	for (const FKeyAction& One : Actions)
+	{
+		if (UBSInputBinder::IsKeyOf(Key, One.Id)) { return One.Button; }
+	}
 	return 0;
 }
 

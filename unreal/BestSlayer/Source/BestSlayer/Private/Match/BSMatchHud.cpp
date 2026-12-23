@@ -15,6 +15,7 @@
 #include "Bosses/Astrarique/BSAstrarique.h"
 #include "Bosses/BSBossBase.h"
 #include "Components/SlateWrapperTypes.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -258,7 +259,7 @@ void UBSMatchHudWidget::ReadOptions()
 		if (UBSHeroViewComponent* Look = PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<UBSHeroViewComponent>() : nullptr) { Look->bAimAssist = Options.bAimAssist; }
 		if (UBSHeroLensComponent* Lens = PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<UBSHeroLensComponent>() : nullptr)
 		{
-			Lens->Shots = static_cast<EBSHeroShotChoice>(FMath::Clamp(Options.Cinematic, 0, 2));
+			Lens->Shots = static_cast<EBSHeroShotChoice>(BSMenuOptions::CinematicOf(Options));
 		}
 	}
 	ABSVfxWorld::SetPhotosensitive(this, Options.bPhotosensitive);
@@ -331,6 +332,12 @@ bool UBSMatchHudWidget::OnPad() const
 {
 	const ABSMatchPlayerController* PC = Cast<ABSMatchPlayerController>(GetOwningPlayer());
 	return PC && PC->IsOnGamepad();
+}
+
+FString UBSMatchHudWidget::KeyLabel(const TCHAR* ActionId) const
+{
+	const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get();
+	return Mine != nullptr ? Mine->KeyLabel(ActionId, OnPad()) : FString();
 }
 
 EBSHudPhase UBSMatchHudWidget::PhaseOf(const ABSMatchDirector& D)
@@ -513,12 +520,12 @@ void UBSMatchHudWidget::HandleHurt(const FVector& From)
 	HurtAge = 0.f;
 }
 
-void UBSMatchHudWidget::FeedSlot(int32 Index, const TCHAR* Name, const TCHAR* Key, const TCHAR* Pad, float ReadyShare, bool bGauge, float Dt)
+void UBSMatchHudWidget::FeedSlot(int32 Index, const TCHAR* Name, const TCHAR* ActionId, float ReadyShare, bool bGauge, float Dt)
 {
 	FSlot& Cell = Slots[Index];
 	Cell.bShown = ReadyShare >= 0.f;
 	Cell.Name = Name;
-	Cell.Key = OnPad() ? Pad : Key;
+	Cell.Key = KeyLabel(ActionId);
 	Cell.bGauge = bGauge;
 	const float Now = FMath::Clamp(ReadyShare, 0.f, 1.f);
 	Cell.SinceReady = Now >= 1.f && Cell.Ready < 1.f ? 0.f : Cell.SinceReady + Dt;
@@ -567,9 +574,9 @@ void UBSMatchHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 		if (IconHero != Rig->HeroId.ToString()) { ReadIcons(Rig->HeroId.ToString()); }
 		Health.Update(Rig->GetHealth(), Rig->GetMaxHealth(), LiveDt);
 		const auto Ready = [](float Cooldown) { return Cooldown < 0.f ? -1.f : 1.f - Cooldown; };
-		FeedSlot(0, TEXT("Dash"), TEXT("Maj"), TEXT("RB"), Ready(Rig->GetDashCooldown()), false, GameDt);
-		FeedSlot(1, Rig->CanRecallBlade() ? TEXT("Rappeler la lame") : TEXT("Compétence"), TEXT("Clic D"), TEXT("LT"), Ready(Rig->GetSkillCooldown()), false, GameDt);
-		FeedSlot(2, TEXT("Ultime"), TEXT("E"), TEXT("Y"), Rig->GetUltimate(), true, GameDt);
+		FeedSlot(0, TEXT("Dash"), TEXT("dash"), Ready(Rig->GetDashCooldown()), false, GameDt);
+		FeedSlot(1, Rig->CanRecallBlade() ? TEXT("Rappeler la lame") : TEXT("Compétence"), TEXT("skill"), Ready(Rig->GetSkillCooldown()), false, GameDt);
+		FeedSlot(2, TEXT("Ultime"), TEXT("ultimate"), Rig->GetUltimate(), true, GameDt);
 		if (!Rig->GetSkillAgain(Again, AgainS, AgainShare)) { Again.Reset(); }
 		if (!Rig->GetCrescents(Crescents.Total, Crescents.Ready, Crescents.Next)) { Crescents.Total = 0; }
 	}
@@ -1081,7 +1088,7 @@ int32 UBSMatchHudWidget::PaintStall(const FGeometry& Geo, FSlateWindowElementLis
 	const FString Patter = Front ? FString(TEXT("« ")) + Front->Pitch + TEXT(" »") : FString(TEXT("« Plus rien à vendre. »"));
 	WrappedCentered(Out, Layer + 2, Geo, X + W * 0.5f, Y + 34.f * S, W, Patter, LineF, WithAlpha(Palette::TextDim, A), 1.1f, 2);
 	Y += HeadH;
-	static const TCHAR* const PadKeys[] = {TEXT("Croix gauche"), TEXT("Croix haut"), TEXT("Croix droite")};
+	const ABSMatchPlayerController* Buyer = Cast<ABSMatchPlayerController>(GetOwningPlayer());
 	for (int32 i = 0; i < Stall.Entries.Num(); ++i)
 	{
 		const FBSMerchantEntry& E = Stall.Entries[i];
@@ -1108,7 +1115,7 @@ int32 UBSMatchHudWidget::PaintStall(const FGeometry& Geo, FSlateWindowElementLis
 		Text(Out, Layer + 2, Geo, FVector2f(X + 16.f * S, Y + H - 34.f * S), MatchText(Price), KeyF, WithAlpha(bCan ? Palette::Gold : Palette::TextDim, Dim * A));
 		if (bCan)
 		{
-			const FText Key = MatchText(OnPad() && i < 3 ? FString(PadKeys[i]) : FString::FromInt(i + 1));
+			const FText Key = MatchText(Buyer != nullptr ? Buyer->KeyOfBuy(i) : FString());
 			Text(Out, Layer + 2, Geo, FVector2f(X + W - 16.f * S - Measure(Key, KeyF).X, Y + H - 34.f * S), Key, KeyF, WithAlpha(Palette::Ivory, A));
 		}
 		Y += H + Gap;
@@ -1139,19 +1146,21 @@ int32 UBSMatchHudWidget::PaintPrompt(const FGeometry& Geo, FSlateWindowElementLi
 		TextCentered(Out, Layer, Geo, Cx, Screen.Y * 0.68f, MatchText(Prompt), F, WithAlpha(Palette::TextDim, A), 2.f * S);
 		return Layer + 1;
 	}
-	const FText Key = MatchText(OnPad() ? TEXT("X") : TEXT("F"));
+	const FText Key = MatchText(KeyLabel(TEXT("interact")));
 	const FText Words = MatchText(Prompt);
 	const FVector2f KeySize = Measure(Key, KeyF);
 	const FVector2f WordSize = Measure(Words, F);
-	const float Cap = FMath::Max(KeySize.X, KeySize.Y) + 14.f * S;
-	const float Wide = Cap + 14.f * S + WordSize.X;
+	// Case carrée pour une lettre, élargie pour « Clic droit »
+	const float Cap = KeySize.Y + 14.f * S;
+	const float CapW = FMath::Max(KeySize.X + 14.f * S, Cap);
+	const float Wide = CapW + 14.f * S + WordSize.X;
 	const float X = Cx - Wide * 0.5f;
 	const float Y = Screen.Y * 0.68f;
 	Gradient(Out, Layer, Geo, FVector2f(X - 90.f * S, Y - 10.f * S), FVector2f(Wide + 180.f * S, Cap + 20.f * S), true,
 		{{0.f, WithAlpha(Palette::Ink, 0.f)}, {0.25f, WithAlpha(Palette::Ink, 0.75f * A)}, {0.75f, WithAlpha(Palette::Ink, 0.75f * A)}, {1.f, WithAlpha(Palette::Ink, 0.f)}});
-	Frame(Out, Layer + 1, Geo, FVector2f(X, Y), FVector2f(Cap, Cap), FMath::Max(1.5f * S, 1.f), WithAlpha(Palette::Ivory, A));
-	TextCentered(Out, Layer + 1, Geo, X + Cap * 0.5f, Y + (Cap - KeySize.Y) * 0.5f, Key, KeyF, WithAlpha(Palette::Ivory, A));
-	Text(Out, Layer + 1, Geo, FVector2f(X + Cap + 14.f * S, Y + (Cap - WordSize.Y) * 0.5f), Words, F, WithAlpha(Palette::Ivory, A));
+	Frame(Out, Layer + 1, Geo, FVector2f(X, Y), FVector2f(CapW, Cap), FMath::Max(1.5f * S, 1.f), WithAlpha(Palette::Ivory, A));
+	TextCentered(Out, Layer + 1, Geo, X + CapW * 0.5f, Y + (Cap - KeySize.Y) * 0.5f, Key, KeyF, WithAlpha(Palette::Ivory, A));
+	Text(Out, Layer + 1, Geo, FVector2f(X + CapW + 14.f * S, Y + (Cap - WordSize.Y) * 0.5f), Words, F, WithAlpha(Palette::Ivory, A));
 	return Layer + 2;
 }
 

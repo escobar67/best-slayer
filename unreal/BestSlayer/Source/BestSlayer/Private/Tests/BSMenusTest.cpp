@@ -322,9 +322,8 @@ namespace BSMenusTestUtil
 		R.Time = 312.f;
 		R.Health = 84.f;
 		R.MaxHealth = 120.f;
-		R.DamageMult = 1.24f;
-		R.SpeedMult = 1.f;
-		R.CooldownMult = 0.88f;
+		R.Headline = {{TEXT("Dégâts"), TEXT("×1,12"), 1}, {TEXT("Vitesse de déplacement"), TEXT("7 m/s"), 0}, {TEXT("Recharge de compétence"), TEXT("2,87 s"), 1}};
+		R.Mutators = {{TEXT("Gravité lunaire"), TEXT("Sauts et dash plus longs, chutes lentes."), FBSMenuColor::Hex(0xBE8CFF)}};
 		R.Kills = 96;
 		R.Dealt = 18432;
 		R.Picked = Loot();
@@ -763,7 +762,100 @@ BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 		Pause.Input(EBSMenuInput::Back);
 		BS_TRUE("puis reprend la partie", Pause.HasEvent(TEXT("resume")));
 	}
+	// Longue partie : 20 objets, 8 augments, transformations et mutateurs ; chaque nom et chaque effet se lit
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		FBSMenuRun Long = Run();
+		Long.Picked.Reset();
+		const TCHAR* Tiers[] = {TEXT("commun"), TEXT("rare"), TEXT("super_rare"), TEXT("epique"), TEXT("legendaire"), TEXT("unique")};
+		const TArray<FBSMenuPicked> Some = Loot();
+		for (int32 I = 0; I < 28; ++I)
+		{
+			FBSMenuPicked Item = Some[I % 3];
+			Item.bAugment = I >= 20;
+			Item.Id = FString(TEXT("objet_")) + FString::FromInt(I);
+			Item.Name = FString(I % 4 == 0 ? TEXT("Cape du Dernier Souffle ") : TEXT("Lame de renfort ")) + FString::FromInt(I);
+			Item.Rarity = Tiers[(I * 5) % 6];
+			Item.Description = FString(TEXT("Effet ")) + FString::FromInt(I) + TEXT(" : ton dash foudroie et étourdit les ennemis que tu traverses, et rend 5 % de PV si l'un d'eux tombe avant la fin.");
+			Item.Count = I % 5 == 0 ? 3 : 1;
+			Long.Picked.Add(Item);
+		}
+		Long.Forms = {{TEXT("Horloger"), TEXT("Tes recharges tournent 15 % plus vite."), FBSMenuColor::Hex(0x9FD8D2)}, {TEXT("Lame de l'Aube"), TEXT("Le finisher projette une onde qui traverse les ennemis."), FBSMenuColor::Hex(0x6FA8FF)}};
+		FBSMenuPause Full(Slice(), Long);
+		Full.Resize(W);
+		BS_TRUE("liste dense", Full.IsDense());
+		Wait(Full, 1.f);
+		Full.Input(EBSMenuInput::Up);
+		BS_TRUE("haut et bas restent dans le menu", Full.GetPage().FocusId() == FString(TEXT("quit")));
+		Full.Input(EBSMenuInput::Right);
+		TArray<int32> Read;
+		// À la manette : chaque rangée de gauche à droite, jusqu'en bas
+		for (int32 Guard = 0; Guard < 200; ++Guard)
+		{
+			const int32 Here = Full.ChosenTile();
+			if (!Read.Contains(Here))
+			{
+				Read.Add(Here);
+				FRecorder C(W);
+				Full.Paint(C);
+				// L'effet est coupé en lignes : recollées, elles redonnent la phrase entière
+				FString Joined;
+				for (const FRecorder::FLine& Line : C.Lines)
+				{
+					if (Line.Y > 930.f && Line.Y < 1000.f && Line.X > 600.f) { Joined = Joined.IsEmpty() ? Line.Text : Joined + FString(TEXT(" ")) + Line.Text; }
+				}
+				BS_TRUE("nom lisible", C.HasText(Full.ChosenName()));
+				BS_TRUE("effet écrit en entier", Joined == Full.ChosenEffect());
+			}
+			Full.Input(EBSMenuInput::Right);
+			if (Full.ChosenTile() != Here) { continue; }
+			for (int32 K = 0; K < 3; ++K)
+			{
+				const int32 Was = Full.ChosenTile();
+				Full.Input(EBSMenuInput::Left);
+				if (Full.ChosenTile() == Was) { break; }
+			}
+			if (Full.GetPage().FocusId().StartsWith(TEXT("tile:")) == false) { Full.Input(EBSMenuInput::Right); }
+			const int32 Row = Full.ChosenTile();
+			Full.Input(EBSMenuInput::Down);
+			if (Full.ChosenTile() == Row) { break; }
+		}
+		BS_TRUE("toutes les cases se lisent à la manette", Read.Num() == 28 + 2 + 1);
+		Wait(Full, 0.5f);
+		BS_TRUE("bas de la longue liste propre", PaintFlaws(Full, W < 1500.f ? "pause_longue_4_3" : (W > 2000.f ? "pause_longue_21_9" : "pause_longue"), W).IsEmpty());
+		// À la souris : la molette remonte jusqu'à la première case, le survol la choisit
+		for (int32 I = 0; I < 40; ++I) { Full.Wheel(1.f); }
+		const FBSMenuItem* First = Full.GetPage().Find(TEXT("tile:0"));
+		BS_TRUE("la molette ramène en haut", First != nullptr);
+		if (First)
+		{
+			const FBSMenuPoint At{First->Rect.X + 20.f, First->Rect.Y + 10.f};
+			Full.PointerMove({5.f, 5.f});
+			Full.PointerMove(At);
+			BS_TRUE("le survol choisit", Full.ChosenTile() == 0);
+			Full.PointerDown(At);
+			BS_TRUE("un clic sur un objet ne quitte rien", Full.Events.Num() == 0);
+		}
+		BS_TRUE("haut de la longue liste propre", PaintFlaws(Full, W < 1500.f ? "pause_longue_haut_4_3" : "pause_longue_haut", W).IsEmpty());
+		// La molette descend jusqu'au bout, focus dans la liste compris
+		for (int32 I = 0; I < 40; ++I) { Full.Wheel(-1.f); }
+		BS_TRUE("la molette descend jusqu'en bas", Full.GetPage().Find(TEXT("tile:30")) != nullptr);
+		BS_TRUE("le détail suit la molette", Full.GetPage().FocusId() == FString(TEXT("tile:")) + FString::FromInt(Full.ChosenTile()));
+		// Changer de résolution garde la case choisie à l'écran et sous le focus
+		const int32 Kept = Full.ChosenTile();
+		for (const float Other : {1440.f, 1920.f, W})
+		{
+			Full.Resize(Other);
+			BS_TRUE("case gardée", Full.ChosenTile() == Kept && Full.GetPage().FocusId() == FString(TEXT("tile:")) + FString::FromInt(Kept));
+		}
+		Full.Input(EBSMenuInput::Details);
+		Full.Input(EBSMenuInput::Details);
+		BS_TRUE("les combos rendent la case choisie", Full.GetPage().FocusId() == FString(TEXT("tile:")) + FString::FromInt(Kept));
+		Full.Input(EBSMenuInput::Details);
+		BS_FALSE("combos ouverts : les cases s'effacent", Full.GetPage().Find(TEXT("tile:0")) != nullptr);
+	}
 	FBSMenuPause P(Slice(), Run());
+	BS_FALSE("quelques objets : tout en clair", P.IsDense());
 	P.Resize(1920.f);
 	while (P.GetPage().FocusId() != FString(TEXT("abandon")))
 	{
@@ -839,8 +931,8 @@ BS_TEST(FBSMenusOptionsTest, "BestSlayer.Menus.Options")
 	BS_TRUE("daltonien borné", Fixed.Colorblind >= 0 && Fixed.Colorblind <= 3);
 	FBSMenuOptionsScreen S(Slice().Texts, FBSMenuSettings(), true, false);
 	S.Resize(1920.f);
-	const char* Names[] = {"options_audio", "options_video", "options_jeu", "options_commandes"};
-	for (int32 I = 0; I < 4; ++I)
+	const char* Names[] = {"options_audio", "options_video", "options_jeu", "options_confort", "options_commandes"};
+	for (int32 I = 0; I < 5; ++I)
 	{
 		Wait(S, 0.5f);
 		BS_EQ("onglet", S.GetTab(), I);

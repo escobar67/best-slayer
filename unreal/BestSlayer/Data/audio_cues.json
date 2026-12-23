@@ -58,6 +58,7 @@
 		"match.group_spawn": "spawn_group",
 		"match.gate_announce": "gate_announce",
 		"ui.offer_open": "offer_open",
+		"ui.refuse": "shield_block",
 		"ui.card_hover": "card_hover",
 		"ui.card_pick": "card_pick",
 		"ui.rarity_flash": "rarity_flash",
@@ -70,6 +71,8 @@
 	"boss_clips_played_elsewhere": ["intro"],
 	"_doc_boss_clips_always_here": "Clips sonorisés par l'animateur même pour un boss de boss_own_sounds : la réaction au coup (bos_astrarique_hit), qu'AstralCue ne joue jamais.",
 	"boss_clips_always_here": ["hit"],
+	"_doc_shockwave_feels_with_sound": "Ressentis d'onde de choc qui jouent le fracas du boss au départ de chaque onde (boss_base.gd : seules les ondes de Fonte du Recycleur ont un ressenti ; les anneaux du Contremaître sont muets, leur choc a déjà sonné).",
+	"shockwave_feels_with_sound": ["meltdown_wave"],
 	"_doc_presence_loops_played_elsewhere": "Boucles de présence (audio.json > boss_soundscape) déjà jouées par une mise en scène : les scies du Recycleur (BSRecyclerShow, bosses.json > grand_recycleur > arrival > spin.sound).",
 	"presence_loops_played_elsewhere": ["rec_scies_loop"]
 }

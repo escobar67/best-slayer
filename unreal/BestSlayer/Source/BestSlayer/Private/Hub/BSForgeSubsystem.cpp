@@ -1,6 +1,8 @@
 #include "Hub/BSForgeSubsystem.h"
 
 #include "../UI/Menus/BSMenuSlateCanvas.h"
+#include "Core/BSInputBinder.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Blueprint/WidgetTree.h"
@@ -321,6 +323,10 @@ bool UBSForgeSubsystem::TryOpen()
 		return false;
 	}
 	Screen = Made;
+	if (const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get())
+	{
+		Made->InteractKey = Mine->KeyLabel(TEXT("interact"), false);
+	}
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC != nullptr && Backdrop == nullptr)
 	{
 		Backdrop = CreateWidget<UBSForgeBackdrop>(PC, UBSForgeBackdrop::StaticClass());
@@ -412,8 +418,8 @@ void UBSForgeSubsystem::Tick(float DeltaTime)
 		Close();
 	}
 	// Plus long que le délai avant répétition d'une touche tenue
-	const bool bLate = World->GetRealTimeSeconds() - ClosedAt > 0.8 && !PC->IsInputKeyDown(EKeys::F) && !PC->IsInputKeyDown(EKeys::Gamepad_FaceButton_Left);
-	if (bLate || PC->WasInputKeyJustReleased(EKeys::F) || PC->WasInputKeyJustReleased(EKeys::Gamepad_FaceButton_Left))
+	const bool bLate = World->GetRealTimeSeconds() - ClosedAt > 0.8 && !UBSInputBinder::IsDown(*PC, TEXT("interact"));
+	if (bLate || UBSInputBinder::WasJustReleased(*PC, TEXT("interact")))
 	{
 		bWaitRelease = false;
 	}
@@ -490,6 +496,10 @@ void UBSForgeSubsystem::TickNotice(float DeltaTime)
 	Notice.bKeyTaken = D != nullptr && D->IsInteractTaken();
 	const ABSMatchPlayerController* PC = Cast<ABSMatchPlayerController>(GetWorld()->GetFirstPlayerController());
 	Notice.bPad = PC != nullptr && PC->IsOnGamepad();
+	if (const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get())
+	{
+		Notice.KeyName = Mine->KeyLabel(TEXT("interact"), Notice.bPad);
+	}
 	Notice.Tick(DeltaTime);
 	if (NoticeWidget == nullptr && PC != nullptr)
 	{

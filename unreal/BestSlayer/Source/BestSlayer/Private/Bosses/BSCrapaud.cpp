@@ -9,6 +9,7 @@
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Engine/World.h"
+#include "Vfx/BSVfxWorld.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
@@ -716,6 +717,7 @@ void ABSCrapaud::TickHop(float Dt)
 			}
 			// Atterrissage d'un crapaud géant : aucun dégât, la zone ne change pas.
 			BP_OnHopLanded(GroundAt(HopTo));
+			ABSVfxWorld::BossImpact(this, TEXT("hop"), GroundAt(HopTo), CrpM(3.f));   // `mere_crachat.gd` : disque, son de chair
 		}
 		return;
 	}

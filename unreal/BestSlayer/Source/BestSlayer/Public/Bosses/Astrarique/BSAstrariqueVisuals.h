@@ -159,15 +159,11 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> DialVeils;
 	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> DialRims;
 
-	// Débris et fissures
+	// Débris
 	FBSAstrariqueDebris Rubble;
 	FBSAstrariqueDebris Embers;
 	int32 DebrisSeed = 1;
-	int32 NextScar = 0;
-	TArray<float> ScarLeft;
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> DebrisSculpt;
-	UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> Scars;
-	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> ScarMaterials;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> EmberMaterial;
 
 	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> StrikeLight;
