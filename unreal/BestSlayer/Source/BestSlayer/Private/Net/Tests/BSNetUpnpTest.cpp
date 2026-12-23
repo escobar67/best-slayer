@@ -26,6 +26,8 @@ namespace BSNetUpnpTestImpl
 		std::string Answered = "192.168.1.1";
 		bool bPresent = true;
 		bool bRefuse = false;
+		/** Ne connaît que les ouvertures sans fin (erreur 725). */
+		bool bForever = false;
 		std::string Mapped;
 		int32 Talks = 0;
 
@@ -57,6 +59,10 @@ namespace BSNetUpnpTestImpl
 			}
 			if (Request.find("#AddPortMapping\"") != std::string::npos && !bRefuse)
 			{
+				if (bForever && Request.find("<NewLeaseDuration>0<") == std::string::npos)
+				{
+					return Reply("<UPnPError><errorCode>725</errorCode></UPnPError>", 500);
+				}
 				Mapped = Request;
 				return Reply("<ok/>");
 			}
@@ -86,6 +92,10 @@ BS_TEST(FBSNetUpnpOpenTest, "BestSlayer.Net.Upnp.Ouverture")
 	Box.Mapped.clear();
 	BS_TRUE("renouvelée", BSNetUpnp::Renew(Box, R.Gateway, 24680, C) && !Box.Mapped.empty());
 	BS_TRUE("supprimée en quittant", BSNetUpnp::Close(Box, R.Gateway, 24680) && Box.Mapped.empty());
+	FFakeGateway Old;
+	Old.bForever = true;
+	BS_TRUE("box qui n'ouvre que sans fin", BSNetUpnp::Open(Old, 24680, C).IsMapped());
+	BS_TRUE("durée zéro acceptée", Old.Mapped.find("<NewLeaseDuration>0<") != std::string::npos);
 	BS_PASS;
 }
 

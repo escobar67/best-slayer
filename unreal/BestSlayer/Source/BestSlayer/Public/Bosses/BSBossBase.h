@@ -132,6 +132,9 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
 	bool bAllowPhaseTimer = false;
 
+	/** Jauge de déséquilibre, de 0 à 1 (coop : montrée aux invités). */
+	float GetStaggerRatio() const { return Stagger.GetThreshold() > 0.f ? FMath::Clamp(Stagger.GetValue() / Stagger.GetThreshold(), 0.f, 1.f) : 0.f; }
+
 	/** Renforts demandés (phase 2) : les vagues les placent au sol, les annoncent et les suivent. Sans abonné, le boss les fait apparaître lui-même. */
 	UPROPERTY(BlueprintAssignable) FBSBossRequestAdds OnRequestAdds;
 

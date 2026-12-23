@@ -60,7 +60,8 @@ public:
 	/** S'attache à la partie de ce monde dès que son directeur l'a lancée ; faux tant qu'il faut attendre. */
 	bool Attach(UWorld& World, const FBSNetSetup& Setup);
 	/** Quitte le monde : abonnements retirés, héros des invités retirés s'il existe encore. */
-	void Detach();
+	/** bKeepAllies : la partie est finie, les héros des invités restent debout dans le décor de l'écran de fin. */
+	void Detach(bool bKeepAllies = false);
 	bool IsAttached() const { return bAttached; }
 	UWorld* GetWorld() const { return World.Get(); }
 	/** Entité du réseau et son acteur, dans les deux sens (signaux d'équipe) : nul et 0 si elle n'existe pas ou plus. */
@@ -168,6 +169,8 @@ private:
 		int64 StateTick = 0;
 		float WindupS = 0.f;
 		bool bDead = false;
+		FBSNetGaugeFeed Stagger;
+		float StaggerShare = 0.f;
 	};
 	/** Objet du monde qui n'est ni un ennemi ni un boss. */
 	struct FThing
@@ -196,7 +199,7 @@ private:
 	void Unsubscribe(FSeat& Seat);
 	void HandleSpawned(AActor* Actor);
 	void HandleCue(const FBSEnemyCue& Cue);
-	void NoteHit(int32 Slot, AActor* Struck, int32 Amount, bool bCrit, bool bArea, const FString& DamageType);
+	void NoteHit(int32 Slot, AActor* Struck, int32 Amount, bool bCrit, bool bArea, const FString& DamageType, const FString& Tag, bool bItem);
 	void HandleItem(int32 Slot, const FBSItemDef& Item);
 	/** Un joueur s'est transformé : les autres voient son aura. */
 	void ShowForm(FSeat& Seat, const FBSTransformationDef& Form);
@@ -250,6 +253,7 @@ private:
 	/** Fissures annoncées depuis le dernier relevé (BSEnemyCues) : axe et taille que leur acteur garde pour lui. */
 	TArray<TPair<TWeakObjectPtr<ABSEnemyBase>, FBSNetFissure>> Cracks;
 	FDelegateHandle CueHandle;
+	FDelegateHandle StrikeHandle;
 	FBSNetZoneFeed Zones;
 	TArray<int32> ShownWaves;
 	/** Ondes en cours à ce tick, avec leur âge. */

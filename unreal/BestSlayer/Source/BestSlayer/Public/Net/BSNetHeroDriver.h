@@ -114,8 +114,9 @@ public:
 	virtual bool IsDead() const override;
 	virtual void SetStagger(int32 Ticks) override;
 	virtual void StopDive() override {}
-	// Les kits d'Unreal n'exposent ni le rang du combo, ni la récupération, ni la préparation de l'ultime à l'écriture :
-	// ces valeurs sont constantes des deux côtés, la prédiction ne les compare donc pas.
+	// Les kits d'Unreal n'exposent ni le rang du combo, ni la récupération, ni la préparation de l'ultime à l'écriture : la
+	// prédiction ne les compare pas. L'enchaînement reste d'accord parce que les gestes touchent aussi chez l'invité
+	// (FBSNetForeseen).
 	virtual int32 ComboCount() const override { return 0; }
 	virtual int32 Combo() const override { return -1; }
 	virtual void SetCombo(int32 Step) override {}

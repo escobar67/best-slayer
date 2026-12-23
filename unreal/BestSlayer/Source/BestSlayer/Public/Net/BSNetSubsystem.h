@@ -207,6 +207,8 @@ private:
 
 	/** Arène à ouvrir dès qu'aucun autre départ n'est en cours. */
 	bool bArenaDue = false;
+	/** Le départ de l'accueil vers l'arène est le nôtre, pas un autre choix du joueur. */
+	bool bTravels = false;
 	FBSNetSetup DueSetup;
 	/** Numéro de la partie, écrit dans l'adresse de sa carte (?BSNetMatch=). */
 	int32 MatchSerial = 0;

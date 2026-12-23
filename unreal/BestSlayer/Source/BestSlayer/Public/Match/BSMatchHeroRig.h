@@ -160,6 +160,10 @@ public:
 	/** Dégâts infligés, et PV perdus, depuis le dernier appel. */
 	int32 TakeDamageDealt();
 	int32 TakeHealthLost();
+	/** Un coup a porté : compté, entendu, senti dans la manette, puis annoncé par OnHit. */
+	void Land(const FBSMatchHit& Hit);
+	/** Compte un coup : total de la partie, et étiquette pour l'écran de fin. */
+	void NoteDealt(const FString& Tag, int32 Damage);
 
 	// --- Partie -----------------------------------------------------------------------------------------------------
 	/** Remet le héros en jeu, centre de capsule en Location : protection (s) et part des PV max. */
@@ -206,8 +210,6 @@ private:
 	/** Son du kit : tout nom d'événement d'audio.json se joue tel quel. */
 	void PlaySound(FName Event, const FVector& At) const;
 	void NoteHurt(bool bLanded, bool bReadDodge, const AActor* Source, const FVector& From);
-	/** Compte un coup : total de la partie, et étiquette pour l'écran de fin. */
-	void NoteDealt(const FString& Tag, int32 Damage);
 	/** Matière de la cible touchée (claque et masse d'un ennemi, métal d'un boss), critique compris. */
 	void PlayImpact(const FBSMatchHit& Hit);
 	/** Vibration d'un coup porté : feedback.json > shake (hit, crit, finisher). */

@@ -14,7 +14,7 @@
 - 2026-12-23 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **réseau et coop à 2-4 joueurs portés en C++ Unreal** (`Net/`, PR 520,
   brouillon vers `claude/project-thread-4xk2a2-cloud`). Liaison UDP fiable, salon, hôte seul décideur, prédiction du héros de l'invité, copies
   interpolées des ennemis, boss et objets, chutes et relèves, cartes, marchand, autel, portail, départs, reconnexion (60 s), signaux d'équipe,
-  ouverture du port (UPnP), HUD d'invité. Décisions : `unreal/DECISIONS.md` N-01 à N-33.
+  ouverture du port (UPnP), HUD d'invité. Décisions : `unreal/DECISIONS.md` N-01 à N-37.
   **Fichiers communs touchés**, neutres en solo (`BestSlayer.MatchRun.EquipeEtSolo`, `BestSlayer.Match.PlayTeam`) : `BSMatchDirector` et `BSMatchPlay`
   (entrées par joueur), `BSBossBase`, `BSBossLogic` et `BSEnemyBase` (PV selon l'équipe, auteur du coup de grâce), `BSMatchGameMode`,
   `BSEnemySpecials`, `BSGameData*`, `BestSlayer.Build.cs` (`Sockets`, `Networking`), `mini_uht.py` (`Sockets`), faux en-têtes de `check-engine`.

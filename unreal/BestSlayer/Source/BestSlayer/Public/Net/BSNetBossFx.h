@@ -72,6 +72,52 @@ struct BESTSLAYER_API FBSNetFissure
 	static bool FromEvent(const FBSNetEvent& Event, FBSNetFissure& Out);
 };
 
+/** Coup d'un boss montré par ABSVfxWorld (BSNetBossStrikes). L'ordre est celui du protocole. */
+enum class EBSNetStrike : uint8 { Impact, Feel, Furnace, FurnaceEnd, RamStart, RamCrash, Press, Count };
+
+/** Coup de boss qui vient de tomber : l'invité le rejoue avec la même fonction. Mètres et repère du protocole. */
+struct BESTSLAYER_API FBSNetStrike
+{
+	/** Directions au plus (les cinq coulées de la Fournaise, et de la marge). */
+	static constexpr int32 MaxDirs = 7;
+
+	int32 Boss = 0;
+	EBSNetStrike Kind = EBSNetStrike::Impact;
+	FString Feel;
+	FVector At = FVector::ZeroVector;
+	float SizeA = 0.f;
+	float SizeB = 0.f;
+	float SizeC = 0.f;
+	float Seconds = 0.f;
+	TArray<FVector> Dirs;
+
+	FBSNetEvent ToEvent() const;
+	static bool FromEvent(const FBSNetEvent& Event, FBSNetStrike& Out);
+};
+
+/** Jauge de déséquilibre d'un boss, de 0 à 1. */
+struct BESTSLAYER_API FBSNetStagger
+{
+	int32 Boss = 0;
+	float Share = 0.f;
+
+	FBSNetEvent ToEvent() const;
+	static bool FromEvent(const FBSNetEvent& Event, FBSNetStagger& Out);
+};
+
+/** Hôte : quand redire une jauge. Un coup se voit en un dixième de seconde ; vide et pleine partent tout de suite. */
+struct BESTSLAYER_API FBSNetGaugeFeed
+{
+	static constexpr float Step = 0.01f;
+	static constexpr int64 Every = 6;
+
+	bool Due(float Share, int64 Tick);
+
+private:
+	float Sent = 0.f;
+	int64 SentTick = -Every;
+};
+
 /**
  * Hôte : compare les zones présentes à ce que les invités savent déjà et n'envoie que ce qui change. Une zone part à son
  * apparition, une fois quand sa vitesse de remplissage est connue, puis seulement si elle bouge ou s'écarte de la prévision.

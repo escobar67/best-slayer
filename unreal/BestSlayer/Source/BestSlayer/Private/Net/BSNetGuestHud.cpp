@@ -392,6 +392,7 @@ void UBSNetGuestHudWidget::WatchBoss(const FBSNetGuestWorld& World, float Dt)
 				SeenPhase = Now->GetBossPhase();
 			}
 			BossBar.Start(Data.PhaseThresholds, bMet ? 0.f : Intro, bMet ? 0.f : Entry.RevealS);
+			if (const FBSNetReplicaBoss* Copy = FBSNetReplicaBoss::Of(Now)) { HandleStagger(Copy->GetStaggerShare(), 1.f); }
 		}
 	}
 	const bool bIntro = Now && Now->GetBossState() == EBSBossState::Intro;

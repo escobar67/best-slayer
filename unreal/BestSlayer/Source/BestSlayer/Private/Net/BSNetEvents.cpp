@@ -48,9 +48,41 @@ namespace BSNetEvents
 		return Types;
 	}
 
+	const TArray<FString>& HitTags()
+	{
+		static const TArray<FString> Tags = { TEXT("combo"), TEXT("finisher"), TEXT("moulinet"), TEXT("dash_attack"), TEXT("plunge"),
+			TEXT("estoc_charge"), TEXT("lame_montante"), TEXT("estoc_devorant"), TEXT("elan"), TEXT("couronne"), TEXT("poussee"), TEXT("remparts"),
+			TEXT("ultimate"), TEXT("skill"), TEXT("item") };
+		return Tags;
+	}
+
+	int32 HitTagOf(const FString& Tag, bool bItem)
+	{
+		const auto At = [](const TCHAR* Name)
+		{
+			for (int32 I = 0; I < HitTags().Num(); ++I)
+			{
+				if (HitTags()[I] == FString(Name)) { return I; }
+			}
+			return 0;
+		};
+		if (bItem) { return At(TEXT("item")); }
+		if (Tag.IsEmpty()) { return 0; }
+		for (int32 I = 0; I < HitTags().Num(); ++I)
+		{
+			if (HitTags()[I] == Tag) { return I; }
+		}
+		if (Tag == FString(TEXT("breche_belier")) || Tag == FString(TEXT("belier_blinde"))) { return At(TEXT("dash_attack")); }
+		if (Tag == FString(TEXT("faille_ligne"))) { return At(TEXT("plunge")); }
+		if (Tag == FString(TEXT("remparts_charges"))) { return At(TEXT("remparts")); }
+		if (Tag == FString(TEXT("citadelle")) || Tag == FString(TEXT("point_zero")) || Tag == FString(TEXT("blade_ult"))) { return At(TEXT("ultimate")); }
+		return At(TEXT("skill"));
+	}
+
 	const TArray<FString>& FxKinds()
 	{
-		static const TArray<FString> Kinds = { TEXT("ring"), TEXT("disc"), TEXT("sector"), TEXT("rect"), TEXT("wall"), TEXT("shock"), TEXT("fissure") };
+		static const TArray<FString> Kinds = { TEXT("ring"), TEXT("disc"), TEXT("sector"), TEXT("rect"), TEXT("wall"), TEXT("shock"), TEXT("fissure"), TEXT("strike"),
+			TEXT("stagger") };
 		return Kinds;
 	}
 
@@ -461,7 +493,9 @@ namespace BSNetEvents
 	{
 		W.U16(FMath::Clamp(FMath::Abs(Hit.Target), 0, 65535));
 		W.U16(FMath::Clamp(Hit.Amount, 0, 65535));
-		W.U8(Hit.DamageType >= 0 && Hit.DamageType < DamageTypes().Num() ? Hit.DamageType : 0);
+		// Quatre bits de type, quatre de geste : 0 (combo) garde les octets de Godot
+		W.U8((Hit.DamageType >= 0 && Hit.DamageType < DamageTypes().Num() ? Hit.DamageType : 0)
+			| (Hit.Tag > 0 && Hit.Tag < HitTags().Num() ? Hit.Tag << 4 : 0));
 		const int32 Who = Hit.Attacker >= 1 && Hit.Attacker <= 7 ? Hit.Attacker << 5 : 0;
 		W.U8((Hit.Flags & 15) | (Hit.Target < 0 ? FBSNetHit::TargetHero : 0) | Who);
 		W.VecQ(Hit.Origin, Lo, Hi);
@@ -472,7 +506,9 @@ namespace BSNetEvents
 		FBSNetHit Hit;
 		const int32 Target = R.U16();
 		Hit.Amount = R.U16();
-		Hit.DamageType = FMath::Min(R.U8(), DamageTypes().Num() - 1);
+		const int32 Nature = R.U8();
+		Hit.DamageType = FMath::Min(Nature & 15, DamageTypes().Num() - 1);
+		Hit.Tag = Nature >> 4 < HitTags().Num() ? Nature >> 4 : 0;
 		const int32 Flags = R.U8();
 		Hit.Target = (Flags & FBSNetHit::TargetHero) != 0 ? -Target : Target;
 		Hit.Flags = Flags & 15;

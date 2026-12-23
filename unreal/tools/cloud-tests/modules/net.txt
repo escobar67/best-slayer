@@ -24,6 +24,7 @@ Private/Net/Tests/BSNetResumeTest.cpp
 Private/Net/BSNetBreach.cpp
 Private/Net/Tests/BSNetCoreTest.cpp
 Private/Net/BSNetBossFx.cpp
+Private/Net/BSNetForeseen.cpp
 Private/Net/Tests/BSNetBossFxTest.cpp
 Private/Net/BSNetPlay.cpp
 Private/Net/BSNetMenuView.cpp

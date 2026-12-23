@@ -13,7 +13,9 @@ class UBSNetDangerView;
 
 /*
  * Répliques de l'invité : les acteurs du jeu, avec leur modèle, leurs animations et leurs sons, mais sans cerveau. Leur
- * phase, leurs PV, leur place et leur mort viennent de l'hôte ; un coup donné ici ne leur retire rien (l'hôte juge). Elles
+ * phase, leurs PV, leur place et leur mort viennent de l'hôte ; un coup donné ici ne leur retire rien (l'hôte juge). Pendant
+ * le tick prédit du joueur, elles répondent quand même « touché » à ses gestes (FBSNetForeseen) : le coup se sent tout de
+ * suite. Elles
  * restent des ABSEnemyBase et ABSBossBase : la visée, le HUD, les effets et la musique les reconnaissent sans rien savoir
  * du réseau.
  */
@@ -60,6 +62,9 @@ public:
 	virtual void FollowBossPhase(int32 Wanted) = 0;
 	virtual void FollowHealth(float Ratio) = 0;
 	virtual void ShowDeath() = 0;
+	/** Déséquilibre reçu de l'hôte, de 0 à 1. */
+	virtual void FollowStagger(float Share) = 0;
+	float GetStaggerShare() const { return StaggerShare; }
 	UBSNetDangerView* Dangers = nullptr;
 
 	static UClass* ClassFor(const FString& BossId);
@@ -69,6 +74,7 @@ protected:
 	float WantedMax = 0.f;
 	float StateS = 0.f;
 	float WindupLength = 0.5f;
+	float StaggerShare = 0.f;
 };
 
 /** Faucheur : il gonfle, puis bondit. */
@@ -79,7 +85,8 @@ class BESTSLAYER_API ABSNetFaucheur : public ABSEliteFaucheur, public FBSNetFoe
 	friend struct FBSNetFoeRun;
 public:
 	virtual void Tick(float DeltaSeconds) override;
-	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return 0; }
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
+	virtual bool CanBeStunned() const override { return false; } // l'hôte seul étourdit
 	virtual ABSEnemyBase& Body() override { return *this; }
 	virtual void Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) override;
 	virtual void FollowPhase(EBSEnemyPhase Wanted) override;
@@ -101,7 +108,8 @@ class BESTSLAYER_API ABSNetTireur : public ABSEliteTireur, public FBSNetFoe
 	friend struct FBSNetFoeRun;
 public:
 	virtual void Tick(float DeltaSeconds) override;
-	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return 0; }
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
+	virtual bool CanBeStunned() const override { return false; } // l'hôte seul étourdit
 	virtual ABSEnemyBase& Body() override { return *this; }
 	virtual void Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) override;
 	virtual void FollowPhase(EBSEnemyPhase Wanted) override;
@@ -123,7 +131,8 @@ class BESTSLAYER_API ABSNetTank : public ABSEliteTank, public FBSNetFoe
 	friend struct FBSNetFoeRun;
 public:
 	virtual void Tick(float DeltaSeconds) override;
-	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return 0; }
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
+	virtual bool CanBeStunned() const override { return false; } // l'hôte seul étourdit
 	virtual ABSEnemyBase& Body() override { return *this; }
 	/** Ce que son acteur joue en changeant de phase : cône au sol, puis coup de bouclier. */
 	void EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After);
@@ -147,7 +156,8 @@ class BESTSLAYER_API ABSNetPetard : public ABSElitePetard, public FBSNetFoe
 	friend struct FBSNetFoeRun;
 public:
 	virtual void Tick(float DeltaSeconds) override;
-	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return 0; }
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
+	virtual bool CanBeStunned() const override { return false; } // l'hôte seul étourdit
 	virtual ABSEnemyBase& Body() override { return *this; }
 	virtual void Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) override;
 	virtual void FollowPhase(EBSEnemyPhase Wanted) override;
@@ -169,7 +179,8 @@ class BESTSLAYER_API ABSNetFissureur : public ABSEliteFissureur, public FBSNetFo
 	friend struct FBSNetFoeRun;
 public:
 	virtual void Tick(float DeltaSeconds) override;
-	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return 0; }
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
+	virtual bool CanBeStunned() const override { return false; } // l'hôte seul étourdit
 	virtual ABSEnemyBase& Body() override { return *this; }
 	void EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After);
 	void StepShow(float Dt);
@@ -197,7 +208,8 @@ class BESTSLAYER_API ABSNetSoigneur : public ABSEliteSoigneur, public FBSNetFoe
 	friend struct FBSNetFoeRun;
 public:
 	virtual void Tick(float DeltaSeconds) override;
-	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return 0; }
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
+	virtual bool CanBeStunned() const override { return false; } // l'hôte seul étourdit
 	virtual ABSEnemyBase& Body() override { return *this; }
 	void EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After);
 	void StepShow(float Dt);
@@ -227,7 +239,8 @@ class BESTSLAYER_API ABSNetVolant : public ABSEliteVolant, public FBSNetFoe
 	friend struct FBSNetFoeRun;
 public:
 	virtual void Tick(float DeltaSeconds) override;
-	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return 0; }
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
+	virtual bool CanBeStunned() const override { return false; } // l'hôte seul étourdit
 	virtual ABSEnemyBase& Body() override { return *this; }
 	void EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After);
 	void StepShow(float Dt);
@@ -263,7 +276,8 @@ class BESTSLAYER_API ABSNetContremaitre : public ABSMatchContremaitre, public FB
 	friend struct FBSNetBossRun;
 public:
 	virtual void Tick(float DeltaSeconds) override;
-	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return 0; }
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
+	virtual void FollowStagger(float Share) override;
 	virtual ABSBossBase& Body() override { return *this; }
 	virtual void PrepareBoss(float InMaxHealth, bool bFinal) override;
 	virtual void FollowState(EBSBossState Wanted, FName Attack, float WindupS) override;
@@ -282,7 +296,8 @@ class BESTSLAYER_API ABSNetCrapaud : public ABSMatchCrapaud, public FBSNetReplic
 	friend struct FBSNetBossRun;
 public:
 	virtual void Tick(float DeltaSeconds) override;
-	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return 0; }
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
+	virtual void FollowStagger(float Share) override;
 	virtual ABSBossBase& Body() override { return *this; }
 	virtual void PrepareBoss(float InMaxHealth, bool bFinal) override;
 	virtual void FollowState(EBSBossState Wanted, FName Attack, float WindupS) override;
@@ -301,7 +316,8 @@ class BESTSLAYER_API ABSNetRecycleur : public ABSMatchRecycleur, public FBSNetRe
 	friend struct FBSNetBossRun;
 public:
 	virtual void Tick(float DeltaSeconds) override;
-	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return 0; }
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
+	virtual void FollowStagger(float Share) override;
 	virtual ABSBossBase& Body() override { return *this; }
 	virtual void PrepareBoss(float InMaxHealth, bool bFinal) override;
 	virtual void FollowState(EBSBossState Wanted, FName Attack, float WindupS) override;
@@ -320,7 +336,8 @@ class BESTSLAYER_API ABSNetAstrarique : public ABSMatchAstrarique, public FBSNet
 	friend struct FBSNetBossRun;
 public:
 	virtual void Tick(float DeltaSeconds) override;
-	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return 0; }
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
+	virtual void FollowStagger(float Share) override;
 	virtual ABSBossBase& Body() override { return *this; }
 	virtual void PrepareBoss(float InMaxHealth, bool bFinal) override;
 	virtual void FollowState(EBSBossState Wanted, FName Attack, float WindupS) override;

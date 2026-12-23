@@ -1,6 +1,7 @@
 #include "../../Tests/BSTestMacros.h"
 #include "BSNetTestKit.h"
 #include "Net/BSNetBossFx.h"
+#include "Net/BSNetForeseen.h"
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
@@ -260,6 +261,96 @@ BS_TEST(FBSNetSpinTest, "BestSlayer.Net.BossSpin")
 		BS_NEAR("même place", (Board.All()[0].Dir - Now.Dir).Size(), 0.0, 0.05);
 	}
 	BS_EQ("un seul envoi", Sent, 1);
+	BS_PASS;
+}
+
+/** Impacts et jauge du boss : mêmes valeurs à l'arrivée, valeurs folles refusées. */
+BS_TEST(FBSNetStrikeTest, "BestSlayer.Net.BossStrike")
+{
+	using namespace BSNetBossFxTests;
+	TArray<FBSNetEvent> Sent;
+	for (int32 Kind = 0; Kind < static_cast<int32>(EBSNetStrike::Count); ++Kind)
+	{
+		FBSNetStrike S;
+		S.Boss = 1204;
+		S.Kind = static_cast<EBSNetStrike>(Kind);
+		S.Feel = Kind == 0 ? FString(TEXT("marteau")) : FString();
+		S.At = FVector(4.5, 0.25, -7.5);
+		S.SizeA = 3.25f;
+		S.SizeB = 22.f;
+		S.SizeC = 1.5f;
+		S.Seconds = 1.25f;
+		for (int32 D = 0; D < Kind; ++D) { S.Dirs.Add(FVector(0.0, 0.0, D % 2 == 0 ? 1.0 : -1.0)); }
+		Sent.Add(S.ToEvent());
+	}
+	FBSNetStagger Gauge;
+	Gauge.Boss = 1204;
+	Gauge.Share = 0.625f;
+	Sent.Add(Gauge.ToEvent());
+	TArray<FBSNetEvent> Got;
+	BS_TRUE("lot lisible", Travel(Sent, Got));
+	BS_EQ("tout est arrivé", Got.Num(), Sent.Num());
+	FBSNetStrike Back;
+	for (int32 Kind = 0; Kind < static_cast<int32>(EBSNetStrike::Count); ++Kind)
+	{
+		BS_TRUE("coup reconnu", FBSNetStrike::FromEvent(Got[Kind], Back));
+		BS_TRUE("même coup", Back.Boss == 1204 && static_cast<int32>(Back.Kind) == Kind && Back.Dirs.Num() == Kind);
+		BS_TRUE("même taille", FMath::Abs(Back.SizeA - 3.25f) < 0.01f && FMath::Abs(Back.SizeB - 22.f) < 0.01f && FMath::Abs(Back.SizeC - 1.5f) < 0.01f);
+		BS_TRUE("même place", (Back.At - FVector(4.5, 0.25, -7.5)).Size() < 0.05);
+	}
+	BS_TRUE("ressenti", FBSNetStrike::FromEvent(Got[0], Back) && Back.Feel == FString(TEXT("marteau")));
+	FBSNetStagger GaugeBack;
+	BS_TRUE("jauge", FBSNetStagger::FromEvent(Got.Last(), GaugeBack) && FMath::Abs(GaugeBack.Share - 0.625f) < 0.001f);
+	BS_FALSE("une jauge n'est pas un coup", FBSNetStrike::FromEvent(Got.Last(), Back));
+	FBSNetStrike Mad;
+	Mad.Boss = 1;
+	Mad.SizeA = 5000.f;
+	BS_FALSE("rayon fou", FBSNetStrike::FromEvent(Mad.ToEvent(), Back));
+
+	// Une jauge qui monte à chaque tick part dix fois par seconde ; pleine ou vide, tout de suite
+	FBSNetGaugeFeed Feed;
+	int32 Told = 0;
+	for (int32 Tick = 0; Tick < 60; ++Tick) { Told += Feed.Due(0.012f * static_cast<float>(Tick + 1), 100 + Tick) ? 1 : 0; }
+	BS_TRUE("dix par seconde", Told >= 9 && Told <= 11);
+	BS_TRUE("pleine", Feed.Due(1.f, 160));
+	BS_FALSE("déjà dite", Feed.Due(1.f, 200));
+	BS_TRUE("vidée", Feed.Due(0.f, 201));
+	BS_PASS;
+}
+
+/** Un coup montré tout de suite n'est pas rejoué quand l'hôte le confirme. */
+BS_TEST(FBSNetForeseenTest, "BestSlayer.Net.Foreseen")
+{
+	FBSNetForeseen Book;
+	const FString Combo(TEXT("combo"));
+	BS_FALSE("hors du pas prédit, rien n'est deviné", FBSNetForeseen::IsGuessing());
+	{
+		const FBSNetForeseen::FScope Guess(Book, 10.0);
+		BS_TRUE("pendant le pas", FBSNetForeseen::IsGuessing() && FBSNetForeseen::Current() == &Book);
+		Book.Note(7, Combo);
+		Book.Note(7, Combo);
+		Book.Note(8, FString(TEXT("finisher")));
+	}
+	BS_FALSE("refermé", FBSNetForeseen::IsGuessing());
+	BS_FALSE("autre cible", Book.Confirm(9, Combo, 10.1));
+	BS_FALSE("autre geste", Book.Confirm(8, Combo, 10.1));
+	BS_TRUE("premier coup", Book.Confirm(7, Combo, 10.1));
+	BS_TRUE("second coup", Book.Confirm(7, Combo, 10.2));
+	BS_FALSE("pas de troisième", Book.Confirm(7, Combo, 10.2));
+	BS_FALSE("trop tard : l'hôte ne l'avait pas compté", Book.Confirm(8, FString(TEXT("finisher")), 11.5));
+	BS_EQ("oublié", Book.Num(), 0);
+	{
+		const FBSNetForeseen::FScope Guess(Book, 20.0);
+		for (int32 I = 0; I < 200; ++I) { Book.Note(1, Combo); }
+	}
+	BS_EQ("borné", Book.Num(), FBSNetForeseen::Max);
+	BS_TRUE("geste", FBSNetForeseen::IsGesture(FString(TEXT("dash_attack"))));
+	BS_FALSE("écho", FBSNetForeseen::IsGesture(FString(TEXT("echo"))));
+	// Chaque geste deviné garde un nom que le réseau sait redire
+	for (const TCHAR* Tag : { TEXT("breche_belier"), TEXT("faille_ligne"), TEXT("remparts_charges"), TEXT("couronne"), TEXT("poussee"), TEXT("elan") })
+	{
+		BS_TRUE("geste nommé", BSNetEvents::HitTags()[BSNetEvents::HitTagOf(FString(Tag), false)] != FString(TEXT("skill")));
+	}
 	BS_PASS;
 }
 

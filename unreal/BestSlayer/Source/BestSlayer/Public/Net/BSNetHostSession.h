@@ -23,7 +23,9 @@ struct BESTSLAYER_API FBSNetNotice
 		/** Un joueur arrive, revient, est coupé, ou part pour de bon. */
 		PlayerJoined, PlayerBack, PlayerCut, PlayerLeft,
 		/** Hôte : invité refusé. Invité : entrée refusée, session finie, reprise en cours ou réussie. */
-		Refused, Closed, Reconnecting, Resumed
+		Refused, Closed, Reconnecting, Resumed,
+		/** Hôte : plus aucun invité au moment de partir, le salon rouvre. */
+		LaunchDropped
 	};
 	EKind Kind = EKind::LobbyChanged;
 	int32 Slot = 0;

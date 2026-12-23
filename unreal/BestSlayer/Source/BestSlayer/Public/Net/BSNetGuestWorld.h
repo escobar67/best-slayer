@@ -4,6 +4,7 @@
 #include "Hero/Common/BSHeroStats.h"
 #include "Items/BSTransformations.h"
 #include "Net/BSNetBossFx.h"
+#include "Net/BSNetForeseen.h"
 #include "Net/BSNetGuestSession.h"
 #include "Net/BSNetHeroDriver.h"
 #include "Progression/BSMutators.h"
@@ -245,6 +246,10 @@ private:
 	void ApplyFx(const FBSNetEvent& E);
 	void ApplyDowns(const FBSNetEvent& E);
 	void PlayOwnHit(AActor& Target, const FBSNetHit& Hit);
+	/** Chiffre d'un coup déjà vu porter. */
+	void ShowOwnNumber(const AActor& Target, const FBSNetHit& Hit) const;
+	/** Horloge des coups devinés (s). */
+	double NowS() const;
 	/** bQuiet : objet repris au retour, déjà fêté. */
 	void TakeCard(const FBSNetCard& Card, bool bQuiet = false);
 	/** Pose l'objet sur les stats affichées ; renvoie les transformations qu'il achève, posées elles aussi. */
@@ -285,7 +290,6 @@ private:
 	FBSMutatorSet Mutators;
 	FBSTransformations Forms;
 	TArray<FString> FormsGained;
-	int32 LoudHits = 0;
-	uint64 LoudFrame = 0;
-	TArray<FString> HitSounds;
+	/** Coups vus porter, en attente de l'hôte. */
+	FBSNetForeseen Foreseen;
 };

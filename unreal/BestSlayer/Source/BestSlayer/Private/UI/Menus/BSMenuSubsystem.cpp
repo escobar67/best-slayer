@@ -38,6 +38,7 @@
 #include "Tutorial/BSPracticeRules.h"
 #include "Tutorial/BSTutorialStage.h"
 #include "UI/BSCombatHud.h"
+#include "Net/BSNetGuestGameMode.h"
 #include "Net/BSNetSubsystem.h"
 #include "UI/BSCombatHudWidget.h"
 #include "UI/BSOfferScreenWidget.h"
@@ -200,7 +201,7 @@ bool UBSMenuSubsystem::IsFullGame() const
 	{
 		return false;
 	}
-	return Mode->GetClass()->GetPathName() == BSMenuTravel::FullGameMode()
+	return Mode->GetClass()->GetPathName() == BSMenuTravel::FullGameMode() || Mode->IsA<ABSNetGuestGameMode>()
 		|| (Mode->IsA<ABSMenuHubGameMode>() && BSMenuSubsystemDetail::Session().bFullGame);
 }
 

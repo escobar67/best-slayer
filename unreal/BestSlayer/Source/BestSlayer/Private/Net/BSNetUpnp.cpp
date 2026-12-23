@@ -127,11 +127,17 @@ namespace BSNetUpnpImpl
 	bool Map(IBSNetUpnpWire& Wire, const FBSNetGateway& G, int32 Port, const FBSNetConfig& Config)
 	{
 		const std::string P = std::to_string(Port);
+		const auto Ask = [&](int32 LeaseS, std::string& Reply)
+		{
+			return Call(Wire, G, "AddPortMapping", "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + P + "</NewExternalPort><NewProtocol>UDP</NewProtocol>"
+				"<NewInternalPort>" + P + "</NewInternalPort><NewInternalClient>" + G.LocalAddress + "</NewInternalClient><NewEnabled>1</NewEnabled>"
+				"<NewPortMappingDescription>" + Escape(Config.UpnpDescription) + "</NewPortMappingDescription><NewLeaseDuration>"
+				+ std::to_string(LeaseS) + "</NewLeaseDuration>", Reply);
+		};
 		std::string Reply;
-		return Call(Wire, G, "AddPortMapping", "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + P + "</NewExternalPort><NewProtocol>UDP</NewProtocol>"
-			"<NewInternalPort>" + P + "</NewInternalPort><NewInternalClient>" + G.LocalAddress + "</NewInternalClient><NewEnabled>1</NewEnabled>"
-			"<NewPortMappingDescription>" + Escape(Config.UpnpDescription) + "</NewPortMappingDescription><NewLeaseDuration>"
-			+ std::to_string(Config.UpnpLeaseS) + "</NewLeaseDuration>", Reply);
+		if (Ask(Config.UpnpLeaseS, Reply)) { return true; }
+		// 725 : cette box ne connaît que les ouvertures sans fin. Le jeu la referme en quittant
+		return Reply.find("<errorCode>725<") != std::string::npos && Ask(0, Reply);
 	}
 }
 

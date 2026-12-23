@@ -438,11 +438,12 @@ void UBSNetSubsystem::TakeNotices()
 		{
 			FBSMenuOnlineArg Mine;
 			Mine.Name = TEXT("guest");
-			Mine.Value = Notice.Guest;
+			Mine.Value = BSNetName::Clean(Notice.Guest);
 			FBSMenuOnlineArg Theirs;
 			Theirs.Name = TEXT("host");
-			Theirs.Value = Notice.Host;
-			Tell(BSNetPlay::TextKey(Notice.Code, bRefused), {Mine, Theirs});
+			Theirs.Value = BSNetName::Clean(Notice.Host);
+			const FString Key = BSNetPlay::TextKey(Notice.Code, bRefused);
+			Tell(GetTexts().Has(Key) ? Key : FString(TEXT("net.notice.refused")), {Mine, Theirs});
 		}
 		UE_LOG(LogBestSlayer, Log, TEXT("Réseau : avis %d, joueur %d, « %s »"), static_cast<int32>(Notice.Kind), Notice.Slot, *Notice.Code);
 		if (UBSNetOverlayWidget* Shown = Overlay.Get()) { Shown->Say(Said, Notice.Slot); }
@@ -469,6 +470,7 @@ FString UBSNetSubsystem::Phrase(const FBSNetNotice& Notice)
 	case EKind::PlayerCut: return Who + TEXT(" · ") + GetTexts().Get(TEXT("hud.ally.absent"));
 	case EKind::PlayerLeft: return Who + TEXT(" quitte la partie");
 	case EKind::Resumed: return FString(TEXT("Connexion rétablie"));
+	case EKind::LaunchDropped: return FString(TEXT("Plus aucun invité : départ annulé"));
 	case EKind::Refused:
 	case EKind::Closed:
 	{
@@ -476,8 +478,8 @@ FString UBSNetSubsystem::Phrase(const FBSNetNotice& Notice)
 		if (!GuestSession.IsValid() || Notice.Code.IsEmpty()) { return FString(); }
 		const FString Key = BSNetPlay::TextKey(Notice.Code, Notice.Kind == EKind::Refused);
 		FString Text = GetTexts().Get(GetTexts().Has(Key) ? Key : FString(TEXT("net.notice.refused")));
-		BSNetSubsystemImpl::Fill(Text, TEXT("{guest}"), Notice.Guest);
-		BSNetSubsystemImpl::Fill(Text, TEXT("{host}"), Notice.Host);
+		BSNetSubsystemImpl::Fill(Text, TEXT("{guest}"), BSNetName::Clean(Notice.Guest));
+		BSNetSubsystemImpl::Fill(Text, TEXT("{host}"), BSNetName::Clean(Notice.Host));
 		return Text;
 	}
 	default: return FString();
@@ -592,6 +594,7 @@ void UBSNetSubsystem::OpenDueArena()
 	UWorld* World = PlayWorld();
 	if (!bArenaDue || !World || UBSMenuTransit::IsLeaving(World)) { return; }
 	bArenaDue = false;
+	bTravels = true;
 	const FBSNetPlayer* Me = nullptr;
 	for (const FBSNetPlayer& P : DueSetup.Players)
 	{
@@ -646,6 +649,7 @@ void UBSNetSubsystem::LeaveOrphanArena()
 	const UWorld* World = PlayWorld();
 	const AGameModeBase* Mode = World ? World->GetAuthGameMode() : nullptr;
 	if (!Mode || !Mode->IsA<ABSNetGuestGameMode>() || IsOnline() || (GuestWorld.IsValid() && GuestWorld->IsAttached())) { return; }
+	if (UBSMenuTransit::IsLeaving(World)) { return; } // déjà en route : l'accueil ne se recharge pas deux fois
 	bHomeDue = true;
 }
 
@@ -686,7 +690,14 @@ void UBSNetSubsystem::HandleWorldCleanup(UWorld* World, bool bSessionEnded, bool
 	if (World && World == PlayWorld())
 	{
 		bPausedAlone = false;
+		const bool bOurs = bTravels;
+		bTravels = false;
 		if (bMine) { bAfterMatch = !IsOnlineMatch(); }
+		else if (IsOnlineMatch())
+		{
+			// Parti jouer autre chose pendant que l'équipe charge : elle repart sans lui, et l'arène ne l'arrache pas à son choix
+			if (!bOurs) { Leave(); }
+		}
 		else if (!IsOnlineMatch())
 		{
 			// Le joueur quitte l'accueil pour autre chose (tutoriel, partie reprise) : le groupe ne l'emporte plus par surprise
@@ -939,9 +950,10 @@ void UBSNetSubsystem::ShowHomeAgain()
 	bHomeAgain = false;
 	UWorld* World = PlayWorld();
 	UBSMenuSubsystem* Menus = World ? World->GetSubsystem<UBSMenuSubsystem>() : nullptr;
-	if (!Menus || bArenaDue || IsOnlineMatch() || UBSMenuTransit::IsLeaving(World)) { return; }
+	if (!Menus || bArenaDue || IsMatchWorld(World) || UBSMenuTransit::IsLeaving(World)) { return; }
 	Menus->CloseAll();
 	Menus->OpenHome();
+	if (IsOnlineMatch()) { Menus->OpenOnline(); } // les invités chargent : le salon le dit et laisse annuler
 }
 
 void UBSNetSubsystem::LeaveAtHub()

@@ -5,6 +5,8 @@ namespace BSNetBossFxImpl
 	constexpr int32 ZoneFields = 12;
 	constexpr int32 ShockFields = 10;
 	constexpr int32 FissureFields = 8;
+	/** Champs d'un coup avant ses directions. */
+	constexpr int32 StrikeFields = 7;
 	/** Dernier identifiant d'une entité du réseau (16 bits). */
 	constexpr int32 LastEntity = 65535;
 	/** Nombre d'un effet lisible : fini, positif et à l'échelle d'une arène. */
@@ -113,6 +115,79 @@ bool FBSNetFissure::FromEvent(const FBSNetEvent& Event, FBSNetFissure& Out)
 	Out.WarnS = Event.NumAt(7);
 	return Out.Foe > 0 && Out.Foe <= BSNetBossFxImpl::LastEntity && BSNetBossFxImpl::Sane(Out.Length, 60.f) && BSNetBossFxImpl::Sane(Out.Width, 20.f) && BSNetBossFxImpl::Sane(Out.WarnS, 20.f)
 		&& FMath::Abs(Out.Dir.Size() - 1.0) < 0.05;
+}
+
+FBSNetEvent FBSNetStrike::ToEvent() const
+{
+	FBSNetEvent E = FBSNetEvent(EBSNetEvent::Fx).Text(TEXT("strike")).Int(Boss).Int(static_cast<int32>(Kind)).Text(Feel).Vec(At)
+		.Vec(FVector(SizeA, SizeB, SizeC)).Num(Seconds);
+	for (int32 I = 0; I < Dirs.Num() && I < MaxDirs; ++I)
+	{
+		E.Vec(Dirs[I]);
+	}
+	return E;
+}
+
+bool FBSNetStrike::FromEvent(const FBSNetEvent& Event, FBSNetStrike& Out)
+{
+	const int32 Ways = Event.Fields.Num() - BSNetBossFxImpl::StrikeFields;
+	if (Ways < 0 || Ways > MaxDirs || !BSNetBossFxImpl::Kinds(Event, TEXT("tiitvvfvvvvvvv"), Event.Fields.Num())
+		|| Event.TextAt(0) != FString(TEXT("strike")) || Event.IntAt(2) < 0 || Event.IntAt(2) >= static_cast<int32>(EBSNetStrike::Count))
+	{
+		return false;
+	}
+	Out.Boss = Event.IntAt(1);
+	Out.Kind = static_cast<EBSNetStrike>(Event.IntAt(2));
+	Out.Feel = Event.TextAt(3);
+	Out.At = Event.VecAt(4);
+	const FVector Size = Event.VecAt(5);
+	Out.SizeA = static_cast<float>(Size.X);
+	Out.SizeB = static_cast<float>(Size.Y);
+	Out.SizeC = static_cast<float>(Size.Z);
+	Out.Seconds = Event.NumAt(6);
+	Out.Dirs.Reset();
+	for (int32 I = 0; I < Ways; ++I)
+	{
+		const FVector Dir = Event.VecAt(BSNetBossFxImpl::StrikeFields + I);
+		if (FMath::Abs(Dir.Size() - 1.0) > 0.05)
+		{
+			return false;
+		}
+		Out.Dirs.Add(Dir);
+	}
+	const bool bAimed = Out.Kind != EBSNetStrike::Impact && Out.Kind != EBSNetStrike::Feel && Out.Kind != EBSNetStrike::FurnaceEnd;
+	return Out.Boss > 0 && Out.Boss <= BSNetBossFxImpl::LastEntity && (!bAimed || Ways > 0) && BSNetBossFxImpl::Sane(Out.SizeA, BSNetEvents::SizeMax)
+		&& BSNetBossFxImpl::Sane(Out.SizeB, BSNetEvents::SizeMax) && BSNetBossFxImpl::Sane(Out.SizeC, BSNetEvents::SizeMax)
+		&& BSNetBossFxImpl::Sane(Out.Seconds, 60.f);
+}
+
+FBSNetEvent FBSNetStagger::ToEvent() const
+{
+	return FBSNetEvent(EBSNetEvent::Fx).Text(TEXT("stagger")).Int(Boss).Num(Share);
+}
+
+bool FBSNetStagger::FromEvent(const FBSNetEvent& Event, FBSNetStagger& Out)
+{
+	if (!BSNetBossFxImpl::Kinds(Event, TEXT("tif"), 3) || Event.TextAt(0) != FString(TEXT("stagger")))
+	{
+		return false;
+	}
+	Out.Boss = Event.IntAt(1);
+	Out.Share = BSNetBossFxImpl::Clamp01(Event.NumAt(2));
+	return Out.Boss > 0 && Out.Boss <= BSNetBossFxImpl::LastEntity;
+}
+
+bool FBSNetGaugeFeed::Due(float Share, int64 Tick)
+{
+	const float Gap = FMath::Abs(Share - Sent);
+	const bool bEnd = Gap > 0.f && (Share <= 0.f || Share >= 1.f);
+	if (!bEnd && (Gap < Step || Tick - SentTick < Every))
+	{
+		return false;
+	}
+	Sent = Share;
+	SentTick = Tick;
+	return true;
 }
 
 void FBSNetZoneFeed::Scan(int64 Tick, const TArray<FBSNetZone>& Present, TArray<FBSNetEvent>& Out)

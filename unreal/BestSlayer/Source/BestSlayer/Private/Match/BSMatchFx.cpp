@@ -11,6 +11,7 @@
 #include "Match/BSMatchHeroRig.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Net/BSNetForeseen.h"
 #include "Presentation/BSCombatFx.h"
 #include "Presentation/BSPresentationData.h"
 #include "ProceduralMeshComponent.h"
@@ -156,10 +157,30 @@ void ABSMatchFx::ShowHit(const FBSMatchHit& Hit)
 		// Écran chargé : la lumière d'un petit coup baisse la première, jamais celle d'un gros coup
 		Flash(At + ToHero * 15.f, Tier.LightEnergy * ABSVfxWorld::Count(this, bHeavy ? 2 : 4, 0.2f), Color);
 	}
-	FVector Label = At;
-	Label.Z = FMath::Min(Center.Z + Half + 15.0, At.Z + 110.0);
-	Numbers.Add(static_cast<int32>(Target->GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()),
-		static_cast<float>(Hit.Damage), Hit.bCrit, Label);
+	if (!FBSNetForeseen::IsGuessing()) { ShowNumber(*Target, Hit.Damage, Hit.bCrit); } // coup deviné par l'invité : l'hôte donnera le chiffre
+}
+
+void ABSMatchFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit)
+{
+	const AActor* Hero = Rig.IsValid() ? Rig->GetOwner() : nullptr;
+	if (!Hero)
+	{
+		return;
+	}
+	float Radius = 40.f;
+	float Half = 90.f;
+	if (const ACharacter* Body = Cast<ACharacter>(&Target))
+	{
+		Radius = Body->GetCapsuleComponent()->GetScaledCapsuleRadius();
+		Half = Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	}
+	const double Eye = Hero->GetActorLocation().Z;
+	const FVector Center = Target.GetActorLocation();
+	const FVector ToHero = (Hero->GetActorLocation() - Center).GetSafeNormal2D();
+	FVector Label = Center + ToHero * (Radius + 12.f);
+	// Au-dessus de la tête des petits, à hauteur de regard sur un boss
+	Label.Z = FMath::Min(Center.Z + Half + 15.0, FMath::Clamp(Eye + 25.0, Center.Z - Half * 0.6, Center.Z + Half * 0.8) + 110.0);
+	Numbers.Add(static_cast<int32>(Target.GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()), static_cast<float>(Damage), bCrit, Label);
 }
 
 void ABSMatchFx::ShowSwing(const FVector& Dir, float ReachCm, float HalfAngleDeg, int32 Step)

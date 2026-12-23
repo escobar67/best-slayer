@@ -281,6 +281,13 @@ void FBSNetHostSession::CheckAllReady()
 	{
 		return;
 	}
+	if (Slots.Guests().Num() == 0 && Setup.Players.Num() > 1 && !Setup.Options.IsPvp())
+	{
+		// Tous partis pendant leur chargement : le salon rouvre, l'hôte ne part pas seul sans l'avoir voulu
+		Note(FBSNetNotice::EKind::LaunchDropped);
+		BackToLobby();
+		return;
+	}
 	for (const int32 Slot : Slots.Guests())
 	{
 		const FGuest* G = FindGuest(Slot);

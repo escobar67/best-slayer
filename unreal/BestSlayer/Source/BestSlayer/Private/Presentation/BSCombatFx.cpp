@@ -19,6 +19,7 @@
 #include "Hero/BSHeroCharacter.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Net/BSNetForeseen.h"
 #include "Presentation/BSPresentationData.h"
 #include "ProceduralMeshComponent.h"
 #include "Vfx/BSAaaExtra.h"
@@ -311,12 +312,26 @@ void ABSCombatFx::HandleHitLanded(AActor* Target, const FBSHitPacket& Packet, in
 	if (Sim.bFlares && !ABSAaaWorld::WasBlocked(Target)) { Sim.AddImpact(Config, Tier, bHeavy && !Packet.bArea, At, Packet.Direction, Config.HeroColor); }
 	// Écran chargé : la lumière d'un petit coup baisse la première, jamais celle d'un gros coup
 	if (!ABSAaaWorld::WasBlocked(Target)) { Flash(At + ToHero * 15.f, Tier.LightEnergy * ABSVfxWorld::Count(this, bHeavy ? 2 : 4, 0.2f), Config.HeroColor); }
+	if (!FBSNetForeseen::IsGuessing()) { ShowNumber(*Target, FinalDamage, Packet.bCrit); } // coup deviné par l'invité : l'hôte donnera le chiffre
+}
 
+void ABSCombatFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit)
+{
+	const ABSHeroCharacter* H = Hero.Get();
+	if (!H)
+	{
+		return;
+	}
+	float Radius = 0.f;
+	float Half = 0.f;
+	BSCombatFxActor::BodyOf(&Target, Radius, Half);
+	const double Eye = H->GetActorLocation().Z;
+	const FVector Center = Target.GetActorLocation();
+	const FVector ToHero = (H->GetActorLocation() - Center).GetSafeNormal2D();
+	FVector Label = Center + ToHero * (Radius + 12.f);
 	// Au-dessus de la tête des petits, à hauteur de regard sur un boss
-	FVector Label = At;
-	Label.Z = FMath::Min(Center.Z + Half + 15.0, At.Z + 110.0);
-	Numbers.Add(static_cast<int32>(Target->GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()),
-		static_cast<float>(FinalDamage), Packet.bCrit, Label);
+	Label.Z = FMath::Min(Center.Z + Half + 15.0, FMath::Clamp(Eye + 25.0, Center.Z - Half * 0.6, Center.Z + Half * 0.8) + 110.0);
+	Numbers.Add(static_cast<int32>(Target.GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()), static_cast<float>(Damage), bCrit, Label);
 }
 
 void ABSCombatFx::HandleHeroHurt(const FBSHeroHurtInfo& Hurt)

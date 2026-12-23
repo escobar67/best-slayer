@@ -26,7 +26,9 @@
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchMarker.h"
 #include "Match/BSMatchRun.h"
+#include "Match/BSMatchPlay.h"
 #include "Net/BSNetBossDangers.h"
+#include "Net/BSNetBossStrikes.h"
 #include "Net/BSNetMotion.h"
 #include "Net/BSNetReplicator.h"
 #include "Net/BSNetSpace.h"
@@ -217,6 +219,12 @@ bool FBSNetHostWorld::Attach(UWorld& InWorld, const FBSNetSetup& InSetup)
 	}
 	SpawnHandle = InWorld.AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateLambda([this](AActor* Actor) { HandleSpawned(Actor); }));
 	CueHandle = BSEnemyCues::OnCue().AddLambda([this](const FBSEnemyCue& Cue) { HandleCue(Cue); });
+	StrikeHandle = BSNetBossStrikes::OnStrike().AddLambda([this](const BSNetBossStrikes::FStrike& Strike)
+	{
+		// Le délégué est commun à tous les mondes
+		if (!Session || !Session->World() || Strike.Boss->GetWorld() != World.Get()) { return; }
+		if (const int32 Id = IdOf(Strike.Boss)) { Session->World()->Push(BSNetBossStrikes::ToNet(Strike, Id).ToEvent()); }
+	});
 	return true;
 }
 
@@ -297,7 +305,7 @@ void FBSNetHostWorld::Subscribe(FSeat& Seat)
 	const int32 Slot = Seat.Slot;
 	Seat.HitHandle = Rig->OnHit.AddLambda([this, Slot](const FBSMatchHit& Hit)
 	{
-		NoteHit(Slot, Hit.Target.Get(), Hit.Damage, Hit.bCrit, Hit.bArea, Hit.DamageType.ToString());
+		NoteHit(Slot, Hit.Target.Get(), Hit.Damage, Hit.bCrit, Hit.bArea, Hit.DamageType.ToString(), Hit.Tag.ToString(), Hit.bItem);
 	});
 	Seat.HurtHandle = Rig->OnHurt.AddLambda([this, Slot](const FVector& From)
 	{
@@ -318,7 +326,7 @@ void FBSNetHostWorld::Subscribe(FSeat& Seat)
 	{
 		Seat.FantassinHandle = Combat->OnHitLanded.AddLambda([this, Slot](AActor* Struck, const FBSHitPacket& Packet, int32 Final)
 		{
-			NoteHit(Slot, Struck, Final, Packet.bCrit, Packet.bArea, Packet.DamageType.ToString());
+			NoteHit(Slot, Struck, Final, Packet.bCrit, Packet.bArea, Packet.DamageType.ToString(), BSMatchPlay::HitTag(Packet.Tag), false);
 		});
 	}
 }
@@ -337,7 +345,7 @@ void FBSNetHostWorld::Unsubscribe(FSeat& Seat)
 	}
 }
 
-void FBSNetHostWorld::Detach()
+void FBSNetHostWorld::Detach(bool bKeepAllies)
 {
 	if (!bAttached)
 	{
@@ -345,6 +353,7 @@ void FBSNetHostWorld::Detach()
 	}
 	bAttached = false;
 	BSEnemyCues::OnCue().Remove(CueHandle);
+	BSNetBossStrikes::OnStrike().Remove(StrikeHandle);
 	if (ABSMatchDirector* D = Director.Get())
 	{
 		D->ReadAllies = nullptr;
@@ -366,8 +375,16 @@ void FBSNetHostWorld::Detach()
 		Unsubscribe(*S);
 		if (bAlive && S->Slot != LocalSlot)
 		{
-			// Le héros d'un invité ne survit pas à la session : personne ne le tient plus
+			// Le héros d'un invité parti en route ne survit pas à la session : personne ne le tient plus
 			if (UBSProgressionSubsystem* P = Progress()) { P->UnregisterHero(S->Slot); }
+			if (UBSMatchHeroRig* Rig = bKeepAllies ? S->Driver.GetRig() : nullptr)
+			{
+				// Partie finie : il s'arrête où il est, à côté de l'hôte, jusqu'au changement de carte
+				Rig->SetMove(FVector::ZeroVector);
+				Rig->SetAttackHeld(false);
+				S->Driver.Release();
+				continue;
+			}
 			S->Driver.Release();
 			if (S->Holder.IsValid()) { S->Holder->Destroy(); }
 			if (S->Body.IsValid()) { S->Body->Destroy(); }
@@ -500,7 +517,7 @@ void FBSNetHostWorld::EndMatch(bool bWon, const FString& Reason)
 	Result.Result = bWon ? FBSNetEnded::EResult::Won : FBSNetEnded::EResult::Lost;
 	Result.Reason = Reason;
 	Session->MatchEnded(Result);
-	Detach();
+	Detach(true);
 }
 
 void FBSNetHostWorld::ScanNewActors(int64 Tick)
@@ -571,7 +588,7 @@ void FBSNetHostWorld::ScanNewActors(int64 Tick)
 	Arrivals = Waiting;
 }
 
-void FBSNetHostWorld::NoteHit(int32 Slot, AActor* Struck, int32 Amount, bool bCrit, bool bArea, const FString& DamageType)
+void FBSNetHostWorld::NoteHit(int32 Slot, AActor* Struck, int32 Amount, bool bCrit, bool bArea, const FString& DamageType, const FString& Tag, bool bItem)
 {
 	FBSNetReplicator* R = bAttached && Session ? Session->World() : nullptr;
 	if (!R || !Struck || Amount <= 0)
@@ -607,6 +624,7 @@ void FBSNetHostWorld::NoteHit(int32 Slot, AActor* Struck, int32 Amount, bool bCr
 	Hit.Target = Target;
 	Hit.Amount = Amount;
 	Hit.DamageType = BSNetHostWorldImpl::IndexOf(BSNetEvents::DamageTypes(), DamageType);
+	Hit.Tag = BSNetEvents::HitTagOf(Tag, bItem);
 	Hit.Flags = FBSNetHit::HeroTeam | (bCrit ? FBSNetHit::Crit : 0) | (bArea ? FBSNetHit::Area : 0);
 	Hit.Attacker = Slot;
 	const FSeat* Seat = FindSeat(Slot);
@@ -686,6 +704,8 @@ void FBSNetHostWorld::ScanBosses(int64 Tick)
 			B.WindupS = FMath::Clamp(static_cast<float>(Tick - B.StateTick + 1) / 60.f / Boss->GetWindupAmount(), 0.f, 20.f);
 		}
 		R.SetBoss(B.Id, State, B.Attack.IsNone() ? FString() : B.Attack.ToString(), B.WindupS);
+		B.StaggerShare = Boss->GetStaggerRatio();
+		if (B.Stagger.Due(B.StaggerShare, Tick)) { R.Push(FBSNetStagger{B.Id, B.StaggerShare}.ToEvent()); }
 		BSNetBossDangers::Gather(*Boss, B.Id, Present);
 	}
 	TArray<FBSNetEvent> Changes;
@@ -742,6 +762,10 @@ void FBSNetHostWorld::PublishLasting(int64 Tick)
 {
 	TArray<FBSNetEvent> Lasting = Zones.Present(Tick);
 	Lasting.Append(RunningWaves);
+	for (const FBoss& B : Bosses)
+	{
+		if (!B.bDead) { Lasting.Add(FBSNetStagger{B.Id, B.StaggerShare}.ToEvent()); }
+	}
 	for (const TUniquePtr<FSeat>& S : Seats)
 	{
 		for (const FString& Id : S->Forms)

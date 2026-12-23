@@ -139,6 +139,8 @@ struct BESTSLAYER_API FBSNetHit
 	int32 Amount = 0;
 	/** Indice dans BSNetEvents::DamageTypes. */
 	int32 DamageType = 0;
+	/** Geste, indice dans BSNetEvents::HitTags. */
+	int32 Tag = 0;
 	/** Drapeaux Crit, Area, Soft, HeroTeam. */
 	int32 Flags = 0;
 	/** Emplacement du héros qui frappe (0 : ennemi ou piège) : chacun ne voit que ses propres chiffres. */
@@ -196,6 +198,10 @@ namespace BSNetEvents
 	/** Premier et dernier indices des boss dans EntityKinds. */
 	BESTSLAYER_API bool IsBossKind(int32 Kind);
 	BESTSLAYER_API const TArray<FString>& DamageTypes();
+	/** Gestes d'un coup de héros, quinze au plus ; le premier (« combo ») sert aussi d'inconnu. */
+	BESTSLAYER_API const TArray<FString>& HitTags();
+	/** Indice du geste d'après l'étiquette du kit ; les compétences propres à un héros se rangent sous « skill » ou « ultimate ». */
+	BESTSLAYER_API int32 HitTagOf(const FString& Tag, bool bItem);
 	BESTSLAYER_API const TArray<FString>& FxKinds();
 	BESTSLAYER_API const TArray<FString>& DecoShapes();
 	/** Forme des paramètres d'un genre de Match ou de PvpEvent ; faux si le genre est inconnu. */

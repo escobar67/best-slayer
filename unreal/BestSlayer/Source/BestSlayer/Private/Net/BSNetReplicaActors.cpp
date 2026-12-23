@@ -1,6 +1,8 @@
 #include "Net/BSNetReplicaActors.h"
 
 #include "Audio/BSAudioSubsystem.h"
+#include "Combat/BSCombatMath.h"
+#include "Combat/BSHittable.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -15,7 +17,10 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/BSNetBossDangers.h"
+#include "Net/BSNetEvents.h"
+#include "Net/BSNetForeseen.h"
 #include "Net/BSNetSpace.h"
+#include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace BSNetReplicaImpl
@@ -79,6 +84,19 @@ namespace BSNetReplicaImpl
 			ABSVfxWorld::PetardExplode(&Petard, Petard.GetActorLocation(), Petard.GetBlastRadiusCm());
 			UBSAudioSubsystem::Cue(&Petard, TEXT("petard.explode"), Petard.GetActorLocation(), Petard.EnemyId.ToString());
 		}
+	}
+}
+
+namespace BSNetReplicaImpl
+{
+	/** Note le coup montré ; faux si ce geste ne se devine pas (écho, objet, ultime, autre joueur). */
+	bool Foresee(const AActor& Struck, const FBSHitPacket& Packet)
+	{
+		FBSNetForeseen* Book = FBSNetForeseen::Current();
+		const FString Tag = Packet.TagName.IsNone() ? FString(BSHeroTags::Name(Packet.Tag)) : Packet.TagName.ToString();
+		if (!Book || !FBSNetForeseen::IsGesture(Tag)) { return false; }
+		Book->Note(Struck.GetUniqueID(), BSNetEvents::HitTags()[BSNetEvents::HitTagOf(Tag, false)]);
+		return true;
 	}
 }
 
@@ -163,6 +181,19 @@ struct FBSNetFoeRun
 		if (!Foe.IsDead()) { Foe.Health = FMath::Max(Foe.MaxHealth * FMath::Clamp(Ratio, 0.f, 1.f), 0.01f); }
 	}
 
+	/** Même calcul que chez l'hôte (F1, bouclier), sans rien retirer : la réponse sert à l'enchaînement et aux effets. */
+	template <typename TActor>
+	static int32 Feel(TActor& Foe, const FBSHitPacket& Packet)
+	{
+		if (!Foe.CanReceiveHeroHit() || !BSNetReplicaImpl::Foresee(Foe, Packet)) { return 0; }
+		const FVector From = Packet.From * BSUnits::CmPerMeter;
+		const float Share = Foe.IncomingMultiplier(From, Packet.bArea); // le Tank pare ici aussi : bouclier vu et entendu
+		const int32 Guess = FMath::Max(1, FMath::RoundToInt(Share * static_cast<float>(BSCombatMath::ResolveDamage(Packet.BaseDamage, Packet.DamageStat,
+			Packet.bCrit, Packet.CritDamage, Foe.Data.GetResistance(Packet.DamageType), Foe.Data.Armor, Packet.bPhysical))));
+		ABSAaaWorld::EnemyHit(&Foe, From, static_cast<float>(Guess), Share < 1.f);
+		return Guess;
+	}
+
 	template <typename TActor>
 	static void ShowDeath(TActor& Foe, bool bFuse, bool bByHero)
 	{
@@ -183,6 +214,7 @@ void ABSNetFaucheur::Prepare(bool bInElite, const FString& Affix, const FString&
 void ABSNetFaucheur::SetupFromData(const FBSEnemyData& InData) { FBSNetFoeRun::SetupFromData<ABSNetFaucheur, ABSEliteFaucheur, ABSPlayFaucheur>(*this, InData); }
 void ABSNetFaucheur::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetFaucheur, ABSEliteFaucheur>(*this); }
 void ABSNetFaucheur::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
+int32 ABSNetFaucheur::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
 void ABSNetFaucheur::FollowPhase(EBSEnemyPhase Wanted) { FBSNetFoeRun::FollowPhase(*this, Wanted); }
 void ABSNetFaucheur::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetFaucheur::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
@@ -192,6 +224,7 @@ void ABSNetTireur::Prepare(bool bInElite, const FString& Affix, const FString& A
 void ABSNetTireur::SetupFromData(const FBSEnemyData& InData) { FBSNetFoeRun::SetupFromData<ABSNetTireur, ABSEliteTireur, ABSPlayTireur>(*this, InData); }
 void ABSNetTireur::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetTireur, ABSEliteTireur>(*this); }
 void ABSNetTireur::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
+int32 ABSNetTireur::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
 void ABSNetTireur::FollowPhase(EBSEnemyPhase Wanted) { FBSNetFoeRun::FollowPhase(*this, Wanted); }
 void ABSNetTireur::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetTireur::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
@@ -201,6 +234,7 @@ void ABSNetTank::Prepare(bool bInElite, const FString& Affix, const FString& Aff
 void ABSNetTank::SetupFromData(const FBSEnemyData& InData) { FBSNetFoeRun::SetupFromData<ABSNetTank, ABSEliteTank, ABSPlayTank>(*this, InData); }
 void ABSNetTank::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetTank, ABSEliteTank>(*this); }
 void ABSNetTank::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
+int32 ABSNetTank::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
 void ABSNetTank::FollowPhase(EBSEnemyPhase Wanted) { FBSNetFoeRun::FollowPhase(*this, Wanted); }
 void ABSNetTank::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetTank::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
@@ -210,6 +244,7 @@ void ABSNetPetard::Prepare(bool bInElite, const FString& Affix, const FString& A
 void ABSNetPetard::SetupFromData(const FBSEnemyData& InData) { FBSNetFoeRun::SetupFromData<ABSNetPetard, ABSElitePetard, ABSPlayPetard>(*this, InData); }
 void ABSNetPetard::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetPetard, ABSElitePetard>(*this); }
 void ABSNetPetard::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
+int32 ABSNetPetard::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
 void ABSNetPetard::FollowPhase(EBSEnemyPhase Wanted) { FBSNetFoeRun::FollowPhase(*this, Wanted); }
 void ABSNetPetard::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetPetard::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
@@ -222,6 +257,7 @@ void ABSNetFissureur::SetupFromData(const FBSEnemyData& InData)
 }
 void ABSNetFissureur::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetFissureur, ABSEliteFissureur>(*this); }
 void ABSNetFissureur::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
+int32 ABSNetFissureur::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
 void ABSNetFissureur::FollowPhase(EBSEnemyPhase Wanted) { FBSNetFoeRun::FollowPhase(*this, Wanted); }
 void ABSNetFissureur::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetFissureur::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
@@ -235,6 +271,7 @@ void ABSNetSoigneur::SetupFromData(const FBSEnemyData& InData)
 }
 void ABSNetSoigneur::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetSoigneur, ABSEliteSoigneur>(*this); }
 void ABSNetSoigneur::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
+int32 ABSNetSoigneur::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
 void ABSNetSoigneur::FollowPhase(EBSEnemyPhase Wanted) { FBSNetFoeRun::FollowPhase(*this, Wanted); }
 void ABSNetSoigneur::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetSoigneur::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
@@ -253,6 +290,7 @@ void ABSNetVolant::SetupFromData(const FBSEnemyData& InData)
 }
 void ABSNetVolant::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetVolant, ABSEliteVolant>(*this); }
 void ABSNetVolant::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
+int32 ABSNetVolant::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
 void ABSNetVolant::FollowPhase(EBSEnemyPhase Wanted) { FBSNetFoeRun::FollowPhase(*this, Wanted); }
 void ABSNetVolant::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetVolant::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
@@ -547,6 +585,21 @@ struct FBSNetBossRun
 	}
 
 	template <typename TActor>
+	static int32 Feel(TActor& Actor, const FBSHitPacket& Packet)
+	{
+		if (!Actor.CanReceiveHeroHit() || !BSNetReplicaImpl::Foresee(Actor, Packet)) { return 0; }
+		return FMath::Max(1, BSCombatMath::ResolveDamage(Packet.BaseDamage, Packet.DamageStat, Packet.bCrit, Packet.CritDamage, 0.f, 0.f, Packet.bPhysical));
+	}
+
+	template <typename TActor>
+	static void FollowStagger(TActor& Actor, float Share)
+	{
+		if (Actor.IsDead()) { return; }
+		Actor.StaggerShare = Share;
+		Actor.OnStaggerChanged.Broadcast(Share, 1.f);
+	}
+
+	template <typename TActor>
 	static void FollowBossPhase(TActor& Actor, int32 Wanted)
 	{
 		if (Wanted <= Actor.Phases.Phase || Wanted > Actor.Phases.PhaseCount()) { return; }
@@ -583,6 +636,8 @@ void ABSNetContremaitre::PrepareBoss(float InMaxHealth, bool bFinal) { FBSNetBos
 void ABSNetContremaitre::BeginPlay() { FBSNetBossRun::BeginPlay<ABSNetContremaitre, ABSMatchContremaitre>(*this); }
 void ABSNetContremaitre::Tick(float DeltaSeconds) { FBSNetBossRun::Tick<ABSNetContremaitre, ABSMatchContremaitre>(*this, DeltaSeconds); }
 void ABSNetContremaitre::FollowState(EBSBossState Wanted, FName Attack, float WindupS) { FBSNetBossRun::FollowState(*this, Wanted, Attack, WindupS); }
+int32 ABSNetContremaitre::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetBossRun::Feel(*this, Packet); }
+void ABSNetContremaitre::FollowStagger(float Share) { FBSNetBossRun::FollowStagger(*this, Share); }
 void ABSNetContremaitre::FollowBossPhase(int32 Wanted) { FBSNetBossRun::FollowBossPhase(*this, Wanted); }
 void ABSNetContremaitre::FollowHealth(float Ratio) { FBSNetBossRun::FollowHealth(*this, Ratio); }
 void ABSNetContremaitre::ShowDeath() { FBSNetBossRun::ShowDeath(*this); }
@@ -591,6 +646,8 @@ void ABSNetCrapaud::PrepareBoss(float InMaxHealth, bool bFinal) { FBSNetBossRun:
 void ABSNetCrapaud::BeginPlay() { FBSNetBossRun::BeginPlay<ABSNetCrapaud, ABSMatchCrapaud>(*this); }
 void ABSNetCrapaud::Tick(float DeltaSeconds) { FBSNetBossRun::Tick<ABSNetCrapaud, ABSMatchCrapaud>(*this, DeltaSeconds); }
 void ABSNetCrapaud::FollowState(EBSBossState Wanted, FName Attack, float WindupS) { FBSNetBossRun::FollowState(*this, Wanted, Attack, WindupS); }
+int32 ABSNetCrapaud::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetBossRun::Feel(*this, Packet); }
+void ABSNetCrapaud::FollowStagger(float Share) { FBSNetBossRun::FollowStagger(*this, Share); }
 void ABSNetCrapaud::FollowBossPhase(int32 Wanted) { FBSNetBossRun::FollowBossPhase(*this, Wanted); }
 void ABSNetCrapaud::FollowHealth(float Ratio) { FBSNetBossRun::FollowHealth(*this, Ratio); }
 void ABSNetCrapaud::ShowDeath() { FBSNetBossRun::ShowDeath(*this); }
@@ -599,6 +656,8 @@ void ABSNetRecycleur::PrepareBoss(float InMaxHealth, bool bFinal) { FBSNetBossRu
 void ABSNetRecycleur::BeginPlay() { FBSNetBossRun::BeginPlay<ABSNetRecycleur, ABSMatchRecycleur>(*this); }
 void ABSNetRecycleur::Tick(float DeltaSeconds) { FBSNetBossRun::Tick<ABSNetRecycleur, ABSMatchRecycleur>(*this, DeltaSeconds); }
 void ABSNetRecycleur::FollowState(EBSBossState Wanted, FName Attack, float WindupS) { FBSNetBossRun::FollowState(*this, Wanted, Attack, WindupS); }
+int32 ABSNetRecycleur::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetBossRun::Feel(*this, Packet); }
+void ABSNetRecycleur::FollowStagger(float Share) { FBSNetBossRun::FollowStagger(*this, Share); }
 void ABSNetRecycleur::FollowBossPhase(int32 Wanted) { FBSNetBossRun::FollowBossPhase(*this, Wanted); }
 void ABSNetRecycleur::FollowHealth(float Ratio) { FBSNetBossRun::FollowHealth(*this, Ratio); }
 void ABSNetRecycleur::ShowDeath() { FBSNetBossRun::ShowDeath(*this); }
@@ -607,6 +666,8 @@ void ABSNetAstrarique::PrepareBoss(float InMaxHealth, bool bFinal) { FBSNetBossR
 void ABSNetAstrarique::BeginPlay() { FBSNetBossRun::BeginPlay<ABSNetAstrarique, ABSMatchAstrarique>(*this); }
 void ABSNetAstrarique::Tick(float DeltaSeconds) { FBSNetBossRun::Tick<ABSNetAstrarique, ABSMatchAstrarique>(*this, DeltaSeconds); }
 void ABSNetAstrarique::FollowState(EBSBossState Wanted, FName Attack, float WindupS) { FBSNetBossRun::FollowState(*this, Wanted, Attack, WindupS); }
+int32 ABSNetAstrarique::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetBossRun::Feel(*this, Packet); }
+void ABSNetAstrarique::FollowStagger(float Share) { FBSNetBossRun::FollowStagger(*this, Share); }
 void ABSNetAstrarique::FollowBossPhase(int32 Wanted) { FBSNetBossRun::FollowBossPhase(*this, Wanted); }
 void ABSNetAstrarique::FollowHealth(float Ratio) { FBSNetBossRun::FollowHealth(*this, Ratio); }
 void ABSNetAstrarique::ShowDeath() { FBSNetBossRun::ShowDeath(*this); }

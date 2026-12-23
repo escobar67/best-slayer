@@ -288,7 +288,7 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-01. Liaison UDP maison** (`FBSNetUdpLink`, port 24680), pas la réplication d'Unreal ni ENet. Chaque joueur garde son propre monde, la liaison survit aux chargements et tout se teste sans moteur. Pas de chiffrement, comme dans Godot. Un relais Steam ou EOS pourra remplacer la prise derrière `IBSNetTransport`.
 - **N-02. Protocole 101.** Le jeu Unreal et le jeu Godot (protocoles 1 à 6) ne se parlent pas. Contenu différent : connexion refusée, avec la phrase qui dit pourquoi.
 - **N-03. L'hôte décide de tout.** Un invité n'envoie que ses commandes et ses choix. Emplacement, dégâts et gains lui viennent de l'hôte.
-- **N-04. Le héros d'un invité joue son vrai kit chez lui**, sans attendre l'hôte. Position, PV et jauge suivent l'hôte ; enchaînement et préparation de l'ultime ne sont pas corrigés.
+- **N-04. Le héros d'un invité joue son vrai kit chez lui**, sans attendre l'hôte. Position, PV et jauge suivent l'hôte ; enchaînement et préparation de l'ultime ne sont pas corrigés : ses gestes touchent aussi chez lui (N-34), l'enchaînement reste donc d'accord.
 - **N-05. Pas de pause, de gel ni de ralenti** tant qu'un invité est là. L'hôte resté seul retrouve la pause.
 - **N-06. Règles de coop de Godot pour tout le monde, hôte compris** : relève par un allié ou retour après un délai, défaite quand tous sont à terre. Vagues, événements et boss suivent le nombre de joueurs présents (`arena_waves.json`, `bosses.json > coop`).
 - **N-07. Le nombre de joueurs d'un boss est lu à son apparition.** Un départ en plein combat ne change pas ses PV, comme dans Godot.
@@ -318,3 +318,7 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-31. L'entrée « Coop en ligne » reste cachée** jusqu'aux corrections de ses écrans (U34, U35, E42, E43). Le lien est prêt : `-BSCoop` au lancement l'affiche.
 - **N-32. Un joueur peut avoir un nom** (24 caractères au plus, « J2 » à défaut). Chaque poste le nettoie : ni retour à la ligne, ni caractère invisible ou qui retourne le texte.
 - **N-33. L'hôte peut retirer un invité du salon**, prêt ou non ; il lit « Refusé par l'hôte. ». Pas en pleine partie. Il peut revenir avec l'adresse : pas de liste noire.
+- **N-34. Un invité sent son coup au contact, pas après l'aller-retour.** Éclat, son, vibration et percée partent tout de suite ; le chiffre et le critique viennent de l'hôte, seul à compter les dégâts. Objets, échos et ultimes attendent l'hôte.
+- **N-35. Les coups d'un boss sont redits, plus devinés.** L'hôte envoie chaque impact, coulée, charge et presse qu'il montre ; l'invité rejoue le même effet. La jauge de déséquilibre suit, dix fois par seconde au plus.
+- **N-36. L'hôte ne part jamais seul par accident.** Si tous les invités quittent pendant le chargement, le salon rouvre et le dit. Pendant l'attente, il voit le salon et peut annuler. S'il part jouer autre chose, il quitte la partie en ligne.
+- **N-37. À la fin de la partie, les alliés restent debout** dans le décor de l'écran de fin, chez l'hôte aussi.
