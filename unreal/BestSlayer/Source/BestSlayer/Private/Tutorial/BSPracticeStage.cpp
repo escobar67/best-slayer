@@ -430,7 +430,7 @@ void ABSPracticeStage::HandleAdds(ABSBossBase* Caller, FName Type, const TArray<
 		Add.Order.AISeed = NextSeed++;
 		Add.Left = AddWarnS;
 		const FVector Feet = FloorAt(At);
-		if (Adds.Num() == 0) { PlayAt(TEXT("match.group_spawn"), Feet); }
+		if (Adds.Num() == 0) { PlayCueAt(TEXT("match.group_spawn"), Feet); }
 		ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, Feet, static_cast<float>(Add.Order.AISeed * 67 % 360), AddWarnS);
 		Adds.Add(Add);
 	}
@@ -627,6 +627,11 @@ int32 ABSPracticeStage::GetHeroLevel() const
 
 void ABSPracticeStage::LevelUp()
 {
+	if (Overlay->bDown)
+	{
+		++LevelsDue;
+		return;
+	}
 	FBSRunProgression* Run = Progress.IsValid() ? Progress->GetRun() : nullptr;
 	const FBSPlayerProgress* Mine = Run != nullptr ? Run->Player(BSPracticeStageDetail::HeroSlot) : nullptr;
 	if (Mine != nullptr)
@@ -675,6 +680,7 @@ void ABSPracticeStage::WatchDown(float Dt)
 	}
 	UBSAudioSubsystem::Cue(this, FString(TEXT("hero.arrival")), Feet, Rig->HeroId.ToString());
 	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NotifyHeroReturn(); }
+	for (; LevelsDue > 0; --LevelsDue) { LevelUp(); }
 	ApplyCheats(); // une relance remet le kit à neuf : les réglages du panneau restent
 }
 

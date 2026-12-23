@@ -14,7 +14,7 @@
 - 2026-12-23 (Claude, fil « Porter le tutoriel et l'entraînement vers Unreal ») : **tutoriel et mode Entraînement portés en
   C++ Unreal** (`src/levels/tutorial`, `src/ui/practice_panel.gd`), dans `Tutorial/` seulement : liste de dix actions, zone
   rouge à esquiver, autel, Faille, forge, vestiaire ; quatre boss à la demande, relances, réglages, cartes de niveau,
-  alertes de danger, entrée et mort des boss. 512/512 au cloud (9 tests `BestSlayer.Tutorial` et `BestSlayer.Practice`),
+  alertes de danger, entrée et mort des boss. 542/542 au cloud (9 tests `BestSlayer.Tutorial` et `BestSlayer.Practice`),
   `check-engine.sh` sans erreur. **Jamais compilé avec MSVC ni vu dans le moteur.** Choix : `unreal/DECISIONS.md` § 5.
   Aperçus : `/mnt/project-files/unreal/tutoriel-apercus/`.
   **À brancher hors du dossier** : (1) `BSMenuCatalog.cpp`, retirer `tutorial` et `practice` de `HiddenEntries` ; (2)

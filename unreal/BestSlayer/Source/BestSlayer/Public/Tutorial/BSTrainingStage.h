@@ -54,6 +54,8 @@ protected:
 	void PlayCue(const TCHAR* CueName) const;
 	/** Événement d'audio.json posé dans le monde. */
 	void PlayAt(const TCHAR* EventId, const FVector& At) const;
+	/** Repère d'audio_cues.json (« hero.hurt », « match.group_spawn ») posé dans le monde. */
+	void PlayCueAt(const TCHAR* CueName, const FVector& At, const FString& Who = FString()) const;
 
 private:
 	/** hud.json > aim_cursor : tenue puis retour du viseur après un coup (s). */

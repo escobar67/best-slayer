@@ -357,6 +357,8 @@ void ABSTutorialStage::BindCombos()
 			case EBSCombatEvent::LungeStart: Opening = Event.bCharge ? TEXT("charge_followup") : TEXT("dash_followup"); break;
 			case EBSCombatEvent::PlungeDive: Opening = TEXT("plunge_followup"); break;
 			case EBSCombatEvent::FollowUpOpened: ShowCombo(Opening); break;
+			case EBSCombatEvent::ReturnCutReady: ShowCombo(TEXT("return_cut_ready")); break;
+			case EBSCombatEvent::ReturnCutSpent: ShowCombo(TEXT("return_cut_spent")); break;
 			case EBSCombatEvent::ChargeReady: ShowCombo(TEXT("charge_ready")); break;
 			case EBSCombatEvent::ChargeFull: ShowCombo(TEXT("charge_full")); break;
 			default: break;
@@ -489,7 +491,7 @@ void ABSTutorialStage::Strike()
 	const float ViewYaw = Player.IsValid() ? static_cast<float>(Player->GetControlRotation().Yaw) : 0.f;
 	Overlay->NoteHit(static_cast<float>(FRotator::NormalizeAxis((At - Feet).Rotation().Yaw - ViewYaw)));
 	if (FVector::Dist2D(At, Feet) < 60.0) { Overlay->Danger.NoteHurtAround(); } // au cœur de la zone, le coup n'a pas de côté
-	PlayAt(TEXT("hero.hurt"), Feet);
+	PlayCueAt(TEXT("hero.hurt"), Feet, Overlay->Hero.Id);
 	if (UBSMatchHeroRig* Rig = HeroRig()) { Rig->RumbleBy(0.45f); }
 }
 
@@ -647,6 +649,11 @@ void ABSTutorialStage::OnScreenEvent(const FBSMenuEvent& Event)
 			bRiftPanel = false;
 			Record(TEXT("rift_opened"));
 		}
+		if (bCardTaken)
+		{
+			bCardTaken = false;
+			Record(TEXT("card_picked"));
+		}
 	}
 	else if (Event.Id == TEXT("card"))
 	{
@@ -658,7 +665,7 @@ void ABSTutorialStage::OnScreenEvent(const FBSMenuEvent& Event)
 				TakenAge = 0.f;
 			}
 		}
-		Record(TEXT("card_picked"));
+		bCardTaken = true; // l'envol se voit tout de suite, l'étape se valide panneau fermé
 	}
 	else if (Event.Id == TEXT("hero"))
 	{

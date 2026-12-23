@@ -58,6 +58,8 @@ public:
 	void Tick(float Dt);
 	/** Présence de la barre du boss : elle attend que son nom ait fini de se présenter. */
 	float BarAlpha() const;
+	/** Bandes de cinéma (0..1) : le HUD s'efface pendant l'entrée. */
+	float BandsIn() const { return Bands; }
 	/** Sous le HUD : bords rouges, bandes et éclat. Room : largeur que le panneau laisse libre. */
 	void PaintUnder(IBSMenuCanvas& C, const FBSMenuEnv& Env) const;
 	/** Sur le HUD : côté du coup, dangers hors de l'image, carte du boss. */

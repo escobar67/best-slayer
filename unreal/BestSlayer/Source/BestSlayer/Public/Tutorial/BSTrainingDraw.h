@@ -103,7 +103,7 @@ namespace BSTrainingDraw
 	/** Texte centré sur un voile sombre qui s'éteint aux deux bouts, filet teinté dessous. */
 	BESTSLAYER_API void Ribbon(IBSMenuCanvas& C, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, const FBSMenuColor& Tint);
 	/** Vie, dash, compétence et ultime, en bas au centre des Room premiers pixels (un panneau ouvert prend le reste). */
-	BESTSLAYER_API void Vitals(IBSMenuCanvas& C, const FBSTrainingHero& Hero, bool bPad, bool bShield, float Room);
+	BESTSLAYER_API void Vitals(IBSMenuCanvas& C, const FBSTrainingHero& Hero, bool bPad, bool bShield, float Room, const FBSMenuColor& LowTint);
 	/** Image d'assets/ui d'une pièce du kit (« skill », « ultimate », « dash »). */
 	BESTSLAYER_API FString KitIcon(const FString& HeroId, const FString& Piece);
 	/** Voile et panneau titré ; K : avancée de l'entrée (0..1). */

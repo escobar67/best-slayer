@@ -36,7 +36,6 @@ public:
 	FBSTutorialGuide Guide;
 	/** Une action vient d'être réussie : elle reste cochée un instant ; la dernière lance la bannière. */
 	void NoteDone(const FString& GoalId);
-	/** Le héros était dans la zone à l'impact. */
 	/** Coup reçu dans la zone rouge ; TurnDeg : côté d'où il vient (0 devant, 90 à droite). */
 	void NoteHit(float TurnDeg = 0.f) { HitAge = 0.f; Danger.NoteHurt(TurnDeg); }
 	/** Bord rouge du coup reçu, le même qu'à l'Entraînement. */
@@ -60,6 +59,7 @@ private:
 	FString Combo;
 	float ComboAge = 99.f;
 	void PaintPlate(IBSMenuCanvas& C) const;
+	FBSMenuColor LessonTint(const FString& GoalId) const;
 	/** Rend la ligne de base libre au-dessus du bandeau des touches. */
 	float PaintKeys(IBSMenuCanvas& C) const;
 	void PaintGuide(IBSMenuCanvas& C) const;

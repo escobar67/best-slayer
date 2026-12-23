@@ -31,10 +31,15 @@ void FBSPracticeOverlay::Paint(IBSMenuCanvas& C) const
 		Danger.PaintOver(C, Env, Room, FMath::Clamp(Scale, 0.8f, 1.3f));
 	}
 	const FBSMenuLayer Seen(C, Opacity);
-	BSTrainingDraw::Crosshair(C, Aim, Hero.Spread);
+	const float Still = bPanel ? 1.f : 1.f - Danger.BandsIn(); // panneau ouvert : les raccourcis restent utiles
+	{
+		const FBSMenuLayer Aimed(C, Still);
+		BSTrainingDraw::Crosshair(C, Aim, Hero.Spread);
+	}
 	const float Zoom = FMath::Clamp(Scale, 0.8f, 1.3f);
 	FBSTrainingScaled Low(C, Zoom, IBSMenuCanvas::Height);
-	BSTrainingDraw::Vitals(Low, Hero, Env.bPad, bShield, Room / Zoom);
+	const FBSMenuLayer Calm(Low, Still);
+	BSTrainingDraw::Vitals(Low, Hero, Env.bPad, bShield, Room / Zoom, Danger.Melee);
 	if (!Boss.IsEmpty() && Danger.BarAlpha() > 0.01f)
 	{
 		FBSTrainingScaled High(C, Zoom, 0.f);
@@ -47,7 +52,7 @@ void FBSPracticeOverlay::Paint(IBSMenuCanvas& C) const
 		const FBSMenuRect Bar{X, 80.f, W, 14.f};
 		High.Box(Bar, FBSMenuColor{0.f, 0.f, 0.f, 0.6f});
 		High.Box({Bar.X, Bar.Y, W * FMath::Clamp(BossTrail, 0.f, 1.f), Bar.H}, FBSMenuColor{1.f, 0.82f, 0.62f, 0.75f});
-		High.Gradient({Bar.X, Bar.Y, W * FMath::Clamp(BossRatio, 0.f, 1.f), Bar.H}, true, {{0.f, Red.WithA(0.7f)}, {1.f, Red}});
+		High.Gradient({Bar.X, Bar.Y, W * FMath::Clamp(BossRatio, 0.f, 1.f), Bar.H}, true, {{0.f, Danger.Melee.WithA(0.7f)}, {1.f, Danger.Melee}});
 		High.Frame(Bar, 1.f, Steel.WithA(0.3f));
 	}
 	if (!bPanel)

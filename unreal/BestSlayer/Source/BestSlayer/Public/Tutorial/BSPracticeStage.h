@@ -82,6 +82,8 @@ private:
 	float RevealAt = -1.f;
 	bool bStaged = false;
 	float PlayedS = 0.f;
+	/** Niveaux demandés à terre : donnés à la relance, la progression refuse un joueur mort. */
+	int32 LevelsDue = 0;
 	/** assets/ui/cards/card_art.json : emblème de chaque carte prise, pour la pause. */
 	FBSFlatJson CardArt;
 	FDelegateHandle HurtHandle;
@@ -121,7 +123,6 @@ private:
 	void EndSlow();
 	/** Le boss présent s'en va dans une gerbe d'éclats, sans butin. */
 	void Dismiss();
-	/** Point libre de l'arène à DistM du héros, devant sa caméra d'abord ; le centre si tout est pris. */
 	/** Sol libre à DistM m du héros, devant lui (ou dos au premier point évité si bAway), à AvoidM m au moins de chaque point évité. */
 	FVector FreePoint(float DistM, const TArray<FVector2D>& Avoid = TArray<FVector2D>(), float AvoidM = 0.f, bool bAway = false) const;
 	FVector FloorAt(const FVector2D& Point) const;

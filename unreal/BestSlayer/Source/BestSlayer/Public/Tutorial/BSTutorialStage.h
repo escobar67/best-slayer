@@ -86,6 +86,7 @@ private:
 	FString Opening;
 	/** Panneau de la Faille ouvert : l'étape se valide à sa fermeture, pour que la réussite se voie. */
 	bool bRiftPanel = false;
+	bool bCardTaken = false;
 	/** Rouge de la zone, tel que ce joueur le voit. */
 	FBSMenuColor ZoneTint = FBSMenuColor::Hex(0xE0331F);
 

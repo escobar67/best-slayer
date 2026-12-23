@@ -139,3 +139,8 @@ void ABSTrainingStage::PlayAt(const TCHAR* EventId, const FVector& At) const
 		Audio->PlayEvent(FString(EventId), At, true);
 	}
 }
+
+void ABSTrainingStage::PlayCueAt(const TCHAR* CueName, const FVector& At, const FString& Who) const
+{
+	UBSAudioSubsystem::Cue(this, FString(CueName), At, Who);
+}

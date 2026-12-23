@@ -114,13 +114,19 @@ void FBSTutorialOverlay::Paint(IBSMenuCanvas& C) const
 	{
 		const FBSMenuLayer Layer(Cues, FMath::Clamp((CueS - HitAge) / 0.4f, 0.f, 1.f));
 		const TArray<FString> Keys = BSTutorial::KeyNames({TEXT("dash")}, Env.bPad);
-		BSTrainingDraw::Ribbon(Cues, CueY, Catalog.Texts.Format(TEXT("cue.telegraph_missed"), Keys), BSMenuDraw::Strong(28.f), Red);
+		BSTrainingDraw::Ribbon(Cues, CueY, Catalog.Texts.Format(TEXT("cue.telegraph_missed"), Keys), BSMenuDraw::Strong(28.f), Danger.Melee);
 	}
 	if (BannerAge < BannerS)
 	{
 		const FBSMenuLayer Layer(C, Banner, 0.f, -16.f * (1.f - BannerIn));
 		BSTrainingDraw::Ribbon(C, 350.f, Catalog.T(TEXT("tuto.done")), BSMenuDraw::Title(76.f, GoldLight), Gold);
 	}
+}
+
+FBSMenuColor FBSTutorialOverlay::LessonTint(const FString& GoalId) const
+{
+	const EBSTutorialLesson Lesson = BSTutorial::LessonOf(GoalId);
+	return Lesson == EBSTutorialLesson::Danger ? Danger.Melee : BSTutorial::LessonColor(Lesson); // rouge vu par ce joueur
 }
 
 void FBSTutorialOverlay::PaintPlate(IBSMenuCanvas& C) const
@@ -130,7 +136,7 @@ void FBSTutorialOverlay::PaintPlate(IBSMenuCanvas& C) const
 	const bool bFlash = IsFlashing();
 	const FBSTutorialGoal* Goal = bFlash ? Model.Goal(FlashId) : Model.Current();
 	const FBSTutorialGoal* Next = Model.Current();
-	const FBSMenuColor Tint = bAll && !bFlash ? GoldLight : (Goal != nullptr ? BSTutorial::LessonColor(BSTutorial::LessonOf(Goal->Id)) : SteelLight);
+	const FBSMenuColor Tint = bAll && !bFlash ? GoldLight : (Goal != nullptr ? LessonTint(Goal->Id) : SteelLight);
 	const float Pad = 28.f;
 
 	// La consigne donne la largeur du bandeau, bornée : il ne mange jamais le champ de vision
@@ -171,7 +177,7 @@ void FBSTutorialOverlay::PaintPlate(IBSMenuCanvas& C) const
 	for (int32 I = 0; I < Model.Num(); ++I)
 	{
 		const FBSTutorialGoal& G = Model.GetGoals()[I];
-		const FBSMenuColor Notch = BSTutorial::LessonColor(BSTutorial::LessonOf(G.Id));
+		const FBSMenuColor Notch = LessonTint(G.Id);
 		const FBSMenuRect N{R.X + Pad + (Cell + Gap) * static_cast<float>(I), R.Y + 48.f, Cell, 6.f};
 		C.Box(N, FBSMenuColor{0.f, 0.f, 0.f, 0.5f});
 		C.Box(N, Notch.WithA(G.bDone ? 0.95f : 0.2f));
@@ -301,7 +307,7 @@ void FBSTutorialOverlay::PaintGuide(IBSMenuCanvas& C) const
 	{
 		return;
 	}
-	const FBSMenuColor Tint = BSTutorial::LessonColor(BSTutorial::LessonOf(Goal->Id));
+	const FBSMenuColor Tint = LessonTint(Goal->Id);
 	const float Margin = 74.f;
 	const float Zoom = FMath::Clamp(Scale, 0.8f, 1.3f);
 	const float W = C.Width();
@@ -631,6 +637,28 @@ void FBSTutorialWardrobe::OnPaint(IBSMenuCanvas& C) const
 			const float DrawW = ArtW * Cut;
 			C.Image(H.Art, {R.X + (R.W - DrawW) * 0.5f, R.Y + 8.f, DrawW, ArtH}, {H.ArtUv.X + H.ArtUv.W * (1.f - Cut) * 0.5f, H.ArtUv.Y, H.ArtUv.W * Cut, H.ArtUv.H},
 				FBSMenuColor{Lit, Lit, Lit, 1.f});
+			// Comme à l'accueil : débris des voisins de la planche et bords coupés fondus dans le fond du peintre
+			const FBSMenuColor Back{H.Ground.R * Lit, H.Ground.G * Lit, H.Ground.B * Lit, 1.f};
+			const float Left = R.X + (R.W - DrawW) * 0.5f;
+			const float FullLeft = Left - ArtW * (1.f - Cut) * 0.5f;
+			const float Kx = ArtW / H.ArtUv.W;
+			const float Ky = ArtH / H.ArtUv.H;
+			for (const FBSMenuRect& Part : H.HideUv)
+			{
+				const float From = FullLeft + (Part.X - H.ArtUv.X) * Kx;
+				const float HideL = FMath::Max(From, R.X);
+				const float HideR = FMath::Min(From + Part.W * Kx, R.Right());
+				if (HideR - HideL < 1.f)
+				{
+					continue;
+				}
+				const float Ramp = FMath::Min(22.f * ArtH / 965.f / (HideR - HideL), 0.4f);
+				C.Gradient({HideL, R.Y + 8.f + (Part.Y - H.ArtUv.Y) * Ky, HideR - HideL, Part.H * Ky}, true,
+					{{0.f, Back.WithA(0.f)}, {Ramp, Back}, {1.f - Ramp, Back}, {1.f, Back.WithA(0.f)}});
+			}
+			const float Feather = DrawW * 0.12f;
+			C.Gradient({Left - 1.f, R.Y + 8.f, Feather, ArtH}, true, {{0.f, Back}, {1.f, Back.WithA(0.f)}});
+			C.Gradient({Left + DrawW - Feather + 1.f, R.Y + 8.f, Feather, ArtH}, true, {{0.f, Back.WithA(0.f)}, {1.f, Back}});
 		}
 		C.Gradient({R.X, R.Bottom() - 260.f, R.W, 160.f}, false, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.92f)}});
 		C.Box({R.X, R.Bottom() - 100.f, R.W, 100.f}, InkGround.WithA(0.92f));

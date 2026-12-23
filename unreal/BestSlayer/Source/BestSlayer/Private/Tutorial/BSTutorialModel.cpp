@@ -339,6 +339,8 @@ FString BSTutorial::ComboText(const FBSMenuTexts& Texts, const FString& Kind, bo
 	static const FRow Rows[] = {
 		{TEXT("dash_followup"), TEXT("hub.percee_touchee_pour_enchainer"), TEXT("attack")},
 		{TEXT("plunge_followup"), TEXT("hub.plongee_touchee_apres_la"), TEXT("attack")},
+		{TEXT("return_cut_ready"), TEXT("hub.lame_receptionnee_maintenant"), TEXT("attack")},
+		{TEXT("return_cut_spent"), TEXT("hub.charge_de_rappel_utilisee"), TEXT("")},
 		{TEXT("charge_ready"), TEXT("cue.charge_ready"), TEXT("attack")},
 		{TEXT("charge_full"), TEXT("cue.charge_full"), TEXT("")},
 		{TEXT("charge_followup"), TEXT("cue.charge_followup"), TEXT("attack")},

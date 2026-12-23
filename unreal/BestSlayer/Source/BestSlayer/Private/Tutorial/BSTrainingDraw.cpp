@@ -160,7 +160,7 @@ FString BSTrainingDraw::KitIcon(const FString& HeroId, const FString& Piece)
 	return FString(TEXT("v3/icon_")) + HeroId + FString(bUltimate ? TEXT("_ult.png") : TEXT("_skill.png"));
 }
 
-void BSTrainingDraw::Vitals(IBSMenuCanvas& C, const FBSTrainingHero& Hero, bool bPad, bool bShield, float Room)
+void BSTrainingDraw::Vitals(IBSMenuCanvas& C, const FBSTrainingHero& Hero, bool bPad, bool bShield, float Room, const FBSMenuColor& LowTint)
 {
 	using namespace BSMenuTint;
 	struct FPiece
@@ -189,7 +189,7 @@ void BSTrainingDraw::Vitals(IBSMenuCanvas& C, const FBSTrainingHero& Hero, bool 
 	C.Text(X + BarW, Y + 18.f, FString::FromInt(FMath::CeilToInt(Hero.Health)) + FString(TEXT(" / ")) + FString::FromInt(FMath::RoundToInt(Hero.MaxHealth)),
 		BSMenuDraw::Number(22.f).Aligned(EBSMenuAlign::Right));
 	const FBSMenuRect Bar{X, Y + 30.f, BarW, 16.f};
-	BSMenuDraw::Bar(C, Bar, Ratio, Ratio < 0.3f ? Red : FBSMenuColor{0.5f, 0.78f, 0.46f, 1.f});
+	BSMenuDraw::Bar(C, Bar, Ratio, Ratio < 0.3f ? LowTint : FBSMenuColor{0.5f, 0.78f, 0.46f, 1.f});
 	if (bShield)
 	{
 		C.Frame(Bar.Grow(4.f), 2.f, GoldLight.WithA(0.9f));
