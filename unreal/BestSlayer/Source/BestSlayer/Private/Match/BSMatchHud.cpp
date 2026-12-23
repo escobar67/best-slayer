@@ -39,7 +39,6 @@
 namespace
 {
 	/** Durées d'affichage des messages de la partie (s). */
-	constexpr double MatchBigToastS = FBSMatchToast::BigLifeS;
 	constexpr double MatchSmallToastS = 2.8;
 	/** Le dernier coup se regarde, bandes noires et ralenti, avant le bilan. */
 	constexpr float MatchEndDelayS = 2.4f;
@@ -316,6 +315,11 @@ void UBSMatchHudWidget::WatchBoss(float Dt, float LiveDt)
 	ABSBossBase* Now = D ? D->GetBoss() : nullptr;
 	if (Now != Boss.Get())
 	{
+		if (ABSBossBase* Before = Boss.Get())
+		{
+			Before->OnStaggerChanged.RemoveDynamic(this, &UBSMatchHudWidget::HandleStagger);
+			Before->OnStaggered.RemoveDynamic(this, &UBSMatchHudWidget::HandleStaggered);
+		}
 		Boss = Now;
 		BossBar.Stop();
 		SeenPhase = 1;
@@ -334,7 +338,16 @@ void UBSMatchHudWidget::WatchBoss(float Dt, float LiveDt)
 			Show.Age = 0.f;
 			Show.bRevealed = false;
 			Show.Accent = FLinearColor(FColor::FromHex(BossJson.TextOr(Now->BossId.ToString() + TEXT(".model.telegraph"), TEXT("#E0331F"))));
-			BossBar.Start(Data.PhaseThresholds, Intro, Show.RevealS);
+			// Double Boss : la barre passe à celui que le joueur frappe, déjà entré en scène ; ni carte-titre ni éclair
+			const bool bMet = Now->GetBossState() != EBSBossState::Intro;
+			if (bMet)
+			{
+				Show.bRevealed = true;
+				Show.CardAge = 1000.f;
+				Show.FlashAge = 1000.f;
+				SeenPhase = Now->GetBossPhase();
+			}
+			BossBar.Start(Data.PhaseThresholds, bMet ? 0.f : Intro, bMet ? 0.f : Show.RevealS);
 		}
 	}
 	TickBossShow(Now, Dt, LiveDt);
@@ -431,7 +444,10 @@ void UBSMatchHudWidget::WatchThreats(const ABSMatchDirector& D)
 		T.DistM = static_cast<float>(FVector::Dist(Here, At)) / 100.f;
 		if (T.DistM <= BSMatchPlay::ThreatFarM && AimAt(At, Aspect, 0.95f, T.Way)) { Threats.Add(T); }
 	};
-	if (const ABSBossBase* Big = D.GetBoss(); Big && !Big->IsDead()) { Look(Big->GetActorLocation(), FBSMatchThreat::EKind::Boss); }
+	for (const TWeakObjectPtr<ABSBossBase>& Up : D.GetBosses())
+	{
+		if (const ABSBossBase* Big = Up.Get(); Big && !Big->IsDead()) { Look(Big->GetActorLocation(), FBSMatchThreat::EKind::Boss); }
+	}
 	for (const TWeakObjectPtr<ABSEnemyBase>& Weak : D.GetEnemies())
 	{
 		if (const ABSEnemyBase* Foe = Weak.Get(); Foe && !Foe->IsDead())
@@ -1043,9 +1059,9 @@ int32 UBSMatchHudWidget::PaintBanner(const FGeometry& Geo, FSlateWindowElementLi
 	for (int32 i = D.GetToasts().Num() - 1; i >= 0; --i)
 	{
 		const FBSMatchToast& T = D.GetToasts()[i];
-		if (T.bBig && Now >= T.At && Now - T.At < MatchBigToastS)
+		if (T.bBig && Now >= T.At && Now - T.At < T.LifeS)
 		{
-			Band(Geo, Out, Layer + 3, S, Next, T.Title, T.Sub, T.Color, MatchToastAlpha(Now - T.At, MatchBigToastS) * A, 1.f);
+			Band(Geo, Out, Layer + 3, S, Next, T.Title, T.Sub, T.Color, MatchToastAlpha(Now - T.At, T.LifeS) * A, 1.f);
 			break;
 		}
 	}

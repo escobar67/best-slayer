@@ -1,0 +1,35 @@
+# Tour 3 — Demain-9 : H08, H10, H11, H13 (commit 2315a0c2, base 3e915ce6)
+
+Méthode : chemins relus du kit jusqu'à l'affichage, planche unique regardée (8 séries de 4 images), comparaison à Godot. Tests hors moteur relancés (vfx, severe, breche, demain9) : 115/115 verts. **Rien n'a été vu dans Unreal** : la planche est un rendu logiciel approché, avec un mannequin en boîtes, sans ennemi, sans bras ni jambes. Aucune capture demandée par les critères n'existe donc encore. `Private/` = `unreal/BestSlayer/Source/BestSlayer/Private/`.
+
+## Verdicts
+
+- **H08 dash : `corrigé dans le code`.** `ABSMatchGameMode` crée le monde d'effets (`Private/Match/BSMatchGameMode.cpp:140`) ; `DashStart` est traité (`Private/Vfx/BSVfxWorld.cpp:903`) : trois lances et une traîne avec deux filets, nourrie tant que `IsDashing()` puis 0,28 s (`BSDemainFx.cpp:58-128`, `:335`). Pas d'images rémanentes, conforme à la demande. De dos, le corps reste lisible ; de côté, la traîne argentée est nette.
+- **H10 ancre : `corrigé dans le code`** pour le héros du joueur. Le sablier est coupé si le monde d'effets suit ce corps (`Private/Match/BSMatchBody.cpp:264`). Cadran vertical de sept éclats face à la caméra, qui s'éteignent un à un (`BSVfxSim.cpp:975-1001`) : ni cercle plat ni éclair au sol. Expiration, retour, mort et réapparition la retirent, avec rattrapage à chaque image (`BSDemainFx.cpp:375-387`). Le repli sans matériau est cassé : voir H28.
+- **H11 percée et Élan : `corrigé dans le code`.** La lance part sur `LungeStart` (`BSVfxWorld.cpp:910`), s'étire avec le corps et s'arrête au mur (`BSDemainFx.cpp:177-221`). Coupée par un dash, un coup ou la mort, elle se dissout sans point d'impact (`:326-331`). La pointe, 1,30 m devant le corps, correspond à peu près au bout réel de la zone (0,56 m du dernier pas + 0,90 m de rayon). Restent la place et le point d'arrivée : H29 et H30.
+- **H13 charge : `corrigé dans le code`.** Une impulsion toutes les 0,2 s, soit 12 images comme Godot (`hero_moves.gd:231-233`), de 4 à 10 aiguilles, plus quatre aiguilles dressées qui grandissent et une lampe tenue (`BSDemainFx.cpp:244-300`, `:341-361`). Montée évidente sur les quatre images. Tout s'éteint quand `IsCharging()` devient faux.
+
+## Extinction des effets
+- Mort : `StopEverything` coupe ruée, charge et ancre (`BSDemain9Kit.cpp:195-233`). Étourdissement : ruée et charge coupées (`:598-604`), ancre gardée, comme le kit le veut.
+- Pause : kit et effets s'arrêtent ensemble, rien ne se vide pendant l'arrêt. Changement de corps : `UnbindHero` retire l'ancre et `Reset` vide le reste.
+- Cartes et fin de partie : aucun effet resté allumé, mais l'Élan part seul (H23 du rapport Sévère, toujours ouvert) : `AbandonCharge` ne traite que Sévère (`Private/Match/BSMatchHeroRig.cpp:222-225`). La nouvelle lance rend ce coup non voulu plus visible.
+
+## Nouveaux défauts
+
+- [P2][certain] H28. Plus aucun repère d'ancre sans matériau — si `M_VfxGlow` et son repli `M_CombatFx` manquent, la couche lumineuse est cachée et le sablier de secours aussi : le joueur ne sait plus où il va revenir. Preuve : `BSMatchBody.cpp:264` teste `Follows(Body)` sans `ShowsFire()`, alors que `BSVfxWorld.cpp:143` et `:180` cachent la couche. Sévère a le bon test (`BSMatchBody.cpp:214`). Godot : l'ancre a toujours son matériau (`demain_fx.gd > anchor`). Correction attendue : `Fx && Fx->ShowsFire() && Fx->Follows(Body)`. Critère de réussite : matériaux retirés, le sablier revient ; matériaux présents, il disparaît.
+- [P2][certain] H29. Même étoile d'arrivée quand le coup rate — une percée dans le vide finit par une étoile, 8 éclats et une lumière, comme un coup porté ; le joueur croit avoir touché alors que le raté est puni (16 images de récupération au lieu de 4). Preuve : `BSVfxWorld.cpp:921-923` ignore `Event.Count`, qui vaut 1 si touché et 0 sinon (`BSDemain9Kit.cpp:1053`) ; `BSDemainFx.cpp:235-241`. Godot : l'Élan jette aussi ses éclats sans condition (`demain_fx.gd > thrust_aaa`), mais sans étoile. Correction attendue : étoile et lumière seulement si `Count > 0`, simple dissolution sinon. Critère de réussite : deux captures, touché et raté, qu'on distingue sans le son.
+- [P2][certain sur l'aperçu, pose à voir en jeu] H30. La lance n'est pas dans l'axe du coup — elle file à 84 cm du corps et à 1,28 m de haut, et l'étoile éclate à côté de la tête, dans le vide, alors que la cible est droit devant. Demain-9 frappe du pied : rien ne relie la lance à la jambe. Preuve : `BSDemainFx.cpp:9-10`, `:174`, `:238` ; planche `demain_percee`, 4e image. Godot : lance de l'Élan sur l'axe, à 1 m (`hero_hit_present.gd > show_sword_arc`, puis `thrust_aaa`) ; la percée y a une lame de temps, pas une lance. Correction attendue : garder le départ décalé mais ramener la pointe et l'étoile vers l'axe, à hauteur du pied tendu. Critère de réussite : capture de dos avec ennemi, pointe sur lui et corps visible.
+- [P3][certain] H31. Largeur identique pour deux zones différentes — percée (rayon 0,90 m) et Élan (1,20 m) gardent leurs lances à environ 83 cm de l'axe ; l'Élan touche donc un peu au-delà de ce qu'il montre. Seule l'épaisseur change (x1,4). Preuve : `BSDemainFx.cpp:10-12`, `:186` ; `demain_9.json`, `dash_attack.hit_radius` et `combos.charge.hit_radius`. Correction attendue : écart tiré du rayon de frappe. Critère de réussite : bord visible à moins de 10 cm du rayon réel pour les deux coups.
+- [P3][certain] H32. L'écho de l'Élan ne rejoue pas la même lance — il reste sur l'ancienne recette, 42 cm à droite avec deux flancs, alors que la lance d'origine passe à 84 cm, le plus souvent à gauche. L'idée « le passé rejoue le coup » se perd. Preuve : `BSVfxWorld.cpp:936-939` et `BSVfxRecipes.cpp:1904-1920`. Correction attendue : même côté, même hauteur, plus pâle. Critère de réussite : deux captures superposables, coup et écho.
+
+## Lisibilité, couleurs, régressions
+- Couleurs : blanc, argent et bleu pâle (`#FFFFFF`, `#DBE6F7`, `#9EB8F2`) ; aucune couleur réservée utilisée. Les échos bleutés restent pâles, mais leur écart avec le bleu électrique de la foudre est à confirmer en jeu, avec le halo réel.
+- Cible : le centre de l'écran reste libre sur la planche. Aucun ennemi n'y figure, donc ce point n'est pas prouvé. Charge pleine : aiguilles très blanches de chaque côté du buste, corps encore lisible.
+- Sévère, Brèche, Fantassin : aucune régression trouvée. Dans le code commun, `NearCm` vaut 0 par défaut (`BSVfxSim.cpp`, `FarFrom`) et le regroupement des points de traîne (`:500`) ne joue qu'à haute cadence ; leurs effets et réglages n'ont pas changé.
+
+## Demain-9 : 6,5/10 (aperçu hors moteur et lu dans le code)
+Les quatre écarts sont vraiment branchés et s'éteignent bien ; le dash, la charge et l'ancre ont enfin une signature propre.
+Sous 7 : étoile trompeuse sur un raté, lance détachée du pied, repli de l'ancre cassé, Élan lancé seul aux cartes et en fin de partie, et aucune image Unreal. H09 et H12 sont hors de ce lot et n'ont pas été revérifiés.
+
+Ce qui est déjà bon : temps d'ancre lisible d'un coup d'œil, montée de charge claire sans le son.
+Lances arrêtées ou resserrées par les murs, et effacées près de la caméra.

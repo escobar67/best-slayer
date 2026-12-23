@@ -166,6 +166,10 @@ void UBSRosterPresenter::HandleSevere(const FBSSevereEventInfo& SevereEvent)
 	{
 		Animator->OnReleased();
 	}
+	else if (SevereEvent.Kind == EBSSevereEventKind::UltimateCancel)
+	{
+		Animator->OnReleased(true);
+	}
 	else if (!SevereEvent.ClipKey.IsNone())
 	{
 		// Réception et mort sont suivies image par image ; OnMove ignore ces deux pièces

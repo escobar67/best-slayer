@@ -87,6 +87,15 @@ namespace
 			Out.Clips.Add(FString::Printf(TEXT("attack_%d"), I + 1), Combo[I]);
 		}
 		Num(Json, TEXT("run_speed_ref_ms"), Out.RunSpeedRefMS);
+		if (const TSharedPtr<FJsonObject> Pose = Child(Json, TEXT("charge_pose")))
+		{
+			bool bMirror = false;
+			Pose->TryGetStringField(TEXT("hand"), Out.ChargeHand);
+			if (Pose->TryGetBoolField(TEXT("mirror_arms"), bMirror) && bMirror)
+			{
+				Out.MirrorArmsClip = Out.Clips.FindRef(TEXT("charge"));
+			}
+		}
 		if (const TSharedPtr<FJsonObject> Hold = Child(Json, TEXT("hold_s")))
 		{
 			for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Hold->Values)
@@ -97,6 +106,15 @@ namespace
 					Out.Holds.Add(Pair.Key, static_cast<float>(Seconds));
 				}
 			}
+		}
+	}
+
+	void Point(const TSharedPtr<FJsonObject>& Json, const TCHAR* Key, FVector& Out)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+		if (Json.IsValid() && Json->TryGetArrayField(Key, Values) && Values && Values->Num() == 3)
+		{
+			Out = FVector((*Values)[0]->AsNumber(), (*Values)[1]->AsNumber(), (*Values)[2]->AsNumber());
 		}
 	}
 
@@ -151,6 +169,12 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 				Num(Body, TEXT("height"), E.HeightM);
 			}
 			Strings(*Obj, TEXT("parts"), E.Parts);
+			if (const TSharedPtr<FJsonObject> Weapon = Child(*Obj, TEXT("weapon")))
+			{
+				Str(Weapon, TEXT("bone"), E.WeaponBone);
+				Point(Weapon, TEXT("guard_m"), E.WeaponGuardM);
+				Point(Weapon, TEXT("tip_m"), E.WeaponTipM);
+			}
 			if (const TSharedPtr<FJsonObject> Roster = Child(*Obj, TEXT("hero_clips")))
 			{
 				ReadRosterClips(Roster, E.Roster);

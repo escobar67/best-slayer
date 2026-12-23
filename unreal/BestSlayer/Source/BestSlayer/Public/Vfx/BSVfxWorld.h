@@ -5,6 +5,7 @@
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
+#include "Vfx/BSDemainFx.h"
 #include "Vfx/BSVfxConfig.h"
 #include "Vfx/BSVfxFeedback.h"
 #include "BSVfxWorld.generated.h"
@@ -88,6 +89,9 @@ public:
 	 */
 	FBSOnFeltShake OnFeltShake;
 
+	/** Ce corps est-il le héros dont les effets sont montrés ici ? */
+	bool Follows(const AActor* Body) const;
+
 	const FBSVfxSim& GetSim() const { return Sim; }
 	/** Vrai quand les flammes se dessinent ; faux si leur matériau manque : les formes provisoires doivent alors rester. */
 	bool ShowsFire() const { return bFireShown; }
@@ -100,6 +104,8 @@ private:
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> GlowMesh;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> DustMesh;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> SolidMesh;
+	/** Marques d'Emprise : lues à travers les corps, comme dans Godot (`no_depth_test`). */
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> MarkMesh;
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps;
 	UPROPERTY() TArray<TObjectPtr<UDecalComponent>> CraterDecals;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> CraterMaterials;
@@ -119,12 +125,12 @@ private:
 	FBSVfxSim Sim;
 	FBSVfxReadability Readability;
 	FBSVfxFlashGate FlashGate;
-	FBSVfxMesh GlowBuffer, DustBuffer, SolidBuffer;
+	FBSVfxMesh GlowBuffer, DustBuffer, SolidBuffer, MarkBuffer;
 	TArray<FOrb> Orbs;
 	TMap<FName, FOverlay> Overlays;
 	/** Id du cratère montré par chaque décalque (0 = libre). */
 	TArray<int32> CraterIds;
-	int32 GlowTier = 0, DustTier = 0, SolidTier = 0;
+	int32 GlowTier = 0, DustTier = 0, SolidTier = 0, MarkTier = 0;
 	int32 NextOrbKey = 100000;
 	int32 FurnaceLanes = 0;
 	/** Prochains instants (temps du jeu) des battements de charge, braises de lame et suintement d'Emprise. */
@@ -140,11 +146,21 @@ private:
 	float SevereBeatS = 0.f;
 	/** Temps depuis la pleine charge ; négatif avant. */
 	float SevereFullS = -1.f;
+	/** Dernier Éventail : main et point de départ de ses projectiles. */
+	FVector FanHand = FVector::ZeroVector;
+	FVector FanFrom = FVector::ZeroVector;
+	/** Os de la main qui porte la charge (presentation.json) ; lu une fois. */
+	mutable FName SevereHandBone;
+	/** Brèche : temps depuis que sa charge est prête, puis pleine (sursaut du bord des remparts). */
+	float BrecheEdgeS = 0.f;
+	/** Part du sursaut permise par le quota de flashs. */
+	float BrecheEdgeFlash = 1.f;
 
 	TWeakObjectPtr<APawn> HeroPawn;
 	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;
 	TWeakObjectPtr<UBSSevereKitComponent> Severe;
 	TWeakObjectPtr<UBSDemain9KitComponent> Demain;
+	FBSDemainFx DemainFx;
 	TWeakObjectPtr<UBSBrecheComponent> Breche;
 	FDelegateHandle SpawnHandle, FantassinHandle, FantassinKitHandle, BrecheHandle, EliteZoneHandle;
 
@@ -157,11 +173,16 @@ private:
 	void OnBreche(const FBSBrecheEventInfo& Event);
 	UFUNCTION() void OnSevere(const FBSSevereEventInfo& Event);
 	UFUNCTION() void OnDemain(const FBSDemain9EventInfo& Event);
+	UFUNCTION() void OnDemainHit(const FBSDemain9HitInfo& Hit);
 
 	/** Prépare la simulation pour un effet : sol, densité (budget de lisibilité, distance). Faux = ne rien montrer. */
 	bool Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS);
 	void Felt(const FVector& At, float Trauma, float KickM);
 	FVector FloorUnder(const FVector& At) const;
+	/** Place libre (cm) de From vers Along avant un mur. */
+	float ClearAhead(const FVector& From, const FVector& Along) const;
+	/** Rayon frappé par la percée ou l'Élan (cm), lu dans le kit. */
+	float DemainRadius(bool bCharge) const;
 	FVector HeroFeet() const;
 	FVector HeroFacing() const;
 	/** Main de Sévère qui charge l'Éventail, sur le corps en lévitation. */

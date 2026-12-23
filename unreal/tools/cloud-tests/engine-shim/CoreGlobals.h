@@ -3,3 +3,4 @@
 #include "CoreMinimal.h"
 #include "EngineGlobals.h"
 bool IsRunningCommandlet();
+bool IsInGameThread();
