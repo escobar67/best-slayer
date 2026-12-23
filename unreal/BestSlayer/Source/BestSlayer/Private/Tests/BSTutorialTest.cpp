@@ -1,0 +1,457 @@
+// Tests du tutoriel et du mode Entraînement (Tutorial/) : règles, exercice de la zone rouge, écrans.
+// Unreal : UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -ExecCmds="Automation RunTests BestSlayer.Tutorial+BestSlayer.Practice; Quit" -unattended -nullrhi
+// Cloud : bash unreal/tools/cloud-tests/run.sh tutoriel
+// Aperçus : BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh tutoriel ; python3 unreal/tools/menu_previews.py <dossier> <sortie>
+// Repris de tests/unit/tutorial/tutorial_model_test.gd et tests/integration/menus/tutorial_test.gd.
+
+#include "BSTestMacros.h"
+
+#if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
+
+#include "BSTutorialRecorder.h"
+#include "Tutorial/BSPracticeScreens.h"
+#include "Tutorial/BSTutorialScreens.h"
+
+namespace BSTutorialTestUtil
+{
+	inline FBSFlatJson Data(const TCHAR* Name)
+	{
+		FBSFlatJson Out;
+#if defined(BS_CLOUD_TESTS)
+		const auto It = BSTutorialFixture::Files().find(Name);
+		if (It != BSTutorialFixture::Files().end())
+		{
+			for (const BSTutorialFixture::FEntry& E : It->second)
+			{
+				if (E.Text != nullptr) { Out.AddText(FString(E.Key), FString(E.Text)); }
+				else { Out.AddNumber(FString(E.Key), E.Number); }
+			}
+		}
+#else
+		TArray<FString> LoadErrors;
+		if (FString(Name) == TEXT("card_art.json"))
+		{
+			BSFlatJsonLoader::LoadFile(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), TEXT("cards"), Name), Out, LoadErrors);
+		}
+		else
+		{
+			BSFlatJsonLoader::LoadDataFile(Name, Out, LoadErrors);
+		}
+#endif
+		return Out;
+	}
+	inline const FBSMenuCatalog& Catalog()
+	{
+		static FBSMenuCatalog Built;
+		static bool bBuilt = false;
+		if (!bBuilt)
+		{
+			bBuilt = true;
+			TArray<FString> Errors;
+			BSMenuCatalog::Build(LoadFiles(), FBSMenuAvailability(), Built, Errors);
+		}
+		return Built;
+	}
+	inline const FBSTutorialConfig& Shipped()
+	{
+		static FBSTutorialConfig Config;
+		if (Config.Goals.Num() == 0)
+		{
+			TArray<FString> Errors;
+			BSTutorial::Parse(Data(TEXT("tutorial.json")), Config, Errors);
+		}
+		return Config;
+	}
+	/** Petite liste écrite ici : deux étapes et un combo. */
+	inline FBSTutorialConfig Small()
+	{
+		FBSTutorialConfig C;
+		const auto Add = [&C](const TCHAR* Id, const TCHAR* Event, float Amount)
+		{
+			FBSTutorialGoal G;
+			G.Id = Id;
+			G.Event = Event;
+			G.Amount = Amount;
+			C.Goals.Add(G);
+		};
+		Add(TEXT("move"), TEXT("move"), 4.f);
+		Add(TEXT("jump"), TEXT("jumped"), 1.f);
+		Add(TEXT("combo"), TEXT("combo_finisher"), 1.f);
+		return C;
+	}
+	inline FBSTrainingHero Fighter(const TCHAR* Id)
+	{
+		FBSTrainingHero H;
+		H.Id = Id;
+		if (const FBSMenuHero* Found = Catalog().Hero(H.Id))
+		{
+			H.Name = Found->Name;
+			H.Color = Found->Color;
+		}
+		H.Health = 92.f;
+		H.MaxHealth = 120.f;
+		H.Level = 4;
+		H.Dash = 0.f;
+		H.Skill = 0.4f;
+		H.Ultimate = 1.f;
+		return H;
+	}
+	inline FBSTrainingAim Aim()
+	{
+		FBSTrainingAim A;
+		A.Read(LoadFiles().Hud);
+		return A;
+	}
+	inline FString OverlayFlaws(const IBSTrainingOverlay& O, const FString& Name, float Width = 1920.f)
+	{
+		FRecorder R(Width);
+		O.Paint(R);
+		R.Save(Name);
+		const FString Flaw = Flaws(R);
+#if defined(BS_CLOUD_TESTS)
+		if (!Flaw.IsEmpty()) { std::printf("  %s : %s\n", *Name, *Flaw); }
+#endif
+		return Flaw;
+	}
+	inline void Wait(FBSMenuScreen& S, float Seconds)
+	{
+		for (float T = 0.f; T < Seconds; T += 1.f / 60.f) { S.Tick(1.f / 60.f); }
+	}
+	inline FString ArgOf(const FBSMenuScreen& S, const TCHAR* Id)
+	{
+		for (const FBSMenuEvent& E : S.Events)
+		{
+			if (E.Id == FString(Id)) { return E.Arg; }
+		}
+		return FString();
+	}
+	inline FBSMenuHubLabel Label(const FString& Text, float X, float Y, bool bInside, float Distance, const FBSMenuColor& Tint, const TCHAR* Sub = TEXT(""))
+	{
+		FBSMenuHubLabel L;
+		L.Text = Text;
+		L.Sub = Sub;
+		L.Anchor = {X, Y};
+		L.bInFront = true;
+		L.bInside = bInside;
+		L.Distance = Distance;
+		L.Tint = Tint;
+		return L;
+	}
+	inline TArray<FBSMenuHubLabel> World()
+	{
+		return {Label(Catalog().T(TEXT("tuto.station.wardrobe")), 300.f, 470.f, false, 11.f, FBSMenuColor{0.4f, 0.8f, 1.f, 1.f}),
+			Label(Catalog().T(TEXT("tuto.station.rift")), 640.f, 420.f, false, 7.f, FBSMenuColor::Hex(0xA45CFF)),
+			Label(Catalog().T(TEXT("tuto.station.cards")), 1330.f, 430.f, true, 1.8f, BSMenuTint::Gold),
+			Label(FString(TEXT("Mannequin")), 960.f, 350.f, false, 5.f, BSMenuTint::Steel, TEXT("42  ·  Finisher  ·  118 dégâts/s"))};
+	}
+}
+
+BS_TEST(FBSTutorialDataTest, "BestSlayer.Tutorial.Donnees")
+{
+	using namespace BSTutorialTestUtil;
+	FBSTutorialConfig C;
+	TArray<FString> Errors;
+	BS_TRUE("tutorial.json lu", BSTutorial::Parse(Data(TEXT("tutorial.json")), C, Errors));
+	BS_EQ("aucune erreur", Errors.Num(), 0);
+	BS_EQ("dix actions", C.Goals.Num(), 10);
+	BS_EQ("quatre mannequins", C.Dummies.Num(), 4);
+	BS_EQ("forge en quatre lignes", C.ForgeLines.Num(), 4);
+	BS_EQ("Faille en trois lignes", C.RiftLines.Num(), 3);
+	BS_NEAR("autel à droite", C.Cards.X, 6.0, 1e-4);
+	BS_NEAR("Faille à gauche", C.Rift.X, -6.0, 1e-4);
+	BS_NEAR("rayon de la zone", C.ZoneRadius, 2.5, 1e-4);
+	BS_NEAR("annonce", C.ZoneWindup, 1.2, 1e-4);
+	for (const FBSTutorialGoal& G : C.Goals)
+	{
+		BS_TRUE("chaque action montre une touche", BSTutorial::KeyNames(G.Actions, false).Num() > 0 && BSTutorial::KeyNames(G.Actions, true).Num() > 0);
+		BS_TRUE("chaque action a un texte", Catalog().Texts.Has(G.Label));
+	}
+	FBSFlatJson Bad;
+	Bad.AddText(TEXT("checklist.0.id"), TEXT("x"));
+	Bad.AddText(TEXT("checklist.0.event"), TEXT("pas_un_evenement"));
+	Errors.Reset();
+	BS_FALSE("événement inconnu écarté", BSTutorial::Parse(Bad, C, Errors));
+	BS_TRUE("et signalé", Errors.Num() > 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSTutorialChecklistTest, "BestSlayer.Tutorial.Liste")
+{
+	using namespace BSTutorialTestUtil;
+	FBSTutorialModel M;
+	M.Reset(Small());
+	BS_FALSE("la marche s'accumule", M.Record(TEXT("move"), 1.5f));
+	BS_FALSE("sous le seuil", M.Record(TEXT("move"), 2.f));
+	BS_TRUE("un saut avant la fin de la marche", M.Record(TEXT("jumped")));
+	BS_FALSE("une action ne se valide qu'une fois", M.Record(TEXT("jumped")));
+	BS_TRUE("la consigne reste la première pas faite", M.IsCurrent(TEXT("move")));
+	BS_TRUE("dernière réussie : le saut", M.GetLastDone() == FString(TEXT("jump")));
+	BS_TRUE("seuil atteint", M.Record(TEXT("move"), 0.6f));
+	BS_TRUE("puis le combo", M.IsCurrent(TEXT("combo")));
+	BS_FALSE("pas fini", M.IsComplete());
+	M.Record(TEXT("combo_finisher"));
+	BS_TRUE("fini", M.IsComplete() && M.Current() == nullptr);
+	M.Reset(Small());
+	BS_EQ("changer de héros recommence", M.NumDone(), 0);
+	FBSTutorialModel Empty;
+	BS_FALSE("une liste vide n'est pas réussie", Empty.IsComplete());
+	// Le Fantassin d'Unreal n'a ni compétence ni ultime : ces étapes ne le bloquent pas
+	FBSTutorialKit Kit;
+	Kit.bSkill = false;
+	Kit.bUltimate = false;
+	M.Reset(Shipped(), Kit);
+	BS_EQ("deux étapes de moins", M.Num(), 8);
+	BS_TRUE("sans la compétence", M.Goal(TEXT("skill")) == nullptr);
+	BS_PASS;
+}
+
+BS_TEST(FBSTutorialDrillTest, "BestSlayer.Tutorial.ZoneRouge")
+{
+	using EStep = FBSTutorialDrill::EStep;
+	FBSTutorialDrill D;
+	D.Configure(1.f, 2.f);
+	BS_TRUE("calme", D.Step(1.9f, true) == EStep::None);
+	BS_TRUE("annonce", D.Step(0.2f, true) == EStep::Announce && D.IsWinding());
+	BS_TRUE("la zone se remplit", D.Step(0.5f, true) == EStep::None);
+	BS_NEAR("à moitié", D.Ratio(), 0.5, 1e-4);
+	BS_TRUE("impact", D.Step(0.6f, true) == EStep::Strike);
+	BS_FALSE("retour au calme", D.IsWinding());
+	D.Step(2.1f, true);
+	BS_TRUE("un panneau s'ouvre : zone annulée", D.Step(5.f, false) == EStep::None && !D.IsWinding());
+	BS_TRUE("le calme repart de zéro", D.Step(1.5f, true) == EStep::None);
+	const FVector2D Center(0.0, 0.0);
+	BS_FALSE("dedans", BSTutorial::Dodged(Center, FVector2D(2.0, 0.0), 2.5f));
+	BS_TRUE("dehors", BSTutorial::Dodged(Center, FVector2D(0.0, 2.6), 2.5f));
+	BS_PASS;
+}
+
+BS_TEST(FBSTutorialKeysTest, "BestSlayer.Tutorial.Touches")
+{
+	using namespace BSTutorialTestUtil;
+	const TArray<FString> Walk = {TEXT("move_forward"), TEXT("move_left"), TEXT("move_back"), TEXT("move_right")};
+	const TArray<FString> Board = BSTutorial::KeyNames(Walk, false);
+	BS_EQ("quatre touches au clavier", Board.Num(), 4);
+	BS_TRUE("ZQSD", Board[0] == FString(TEXT("Z")) && Board[1] == FString(TEXT("Q")));
+	BS_EQ("un seul stick à la manette", BSTutorial::KeyNames(Walk, true).Num(), 1);
+	BS_TRUE("action inconnue : rien", BSTutorial::KeyName(TEXT("voler"), false).IsEmpty());
+	BS_EQ("un coup simple", BSTutorial::EventsOfHit(TEXT("attack_1")).Num(), 1);
+	BS_EQ("un finisher vaut aussi le combo", BSTutorial::EventsOfHit(TEXT("finisher")).Num(), 2);
+	BS_EQ("le Moulinet aussi", BSTutorial::EventsOfHit(TEXT("moulinet")).Num(), 2);
+	BS_PASS;
+}
+
+BS_TEST(FBSTutorialCardsTest, "BestSlayer.Tutorial.Cartes")
+{
+	using namespace BSTutorialTestUtil;
+	const FBSFlatJson Loot = Data(TEXT("loot_items.json"));
+	const FBSFlatJson Art = Data(TEXT("card_art.json"));
+	for (const FString& HeroId : BSMenuCatalog::HeroIds())
+	{
+		const TArray<FBSMenuPicked> Cards = BSTutorial::SampleCards(Loot, Art, HeroId, Shipped().CardRarities);
+		BS_EQ("trois cartes", Cards.Num(), 3);
+		BS_TRUE("dans l'ordre des raretés", Cards[0].Rarity == FString(TEXT("commun")) && Cards[1].Rarity == FString(TEXT("rare")) && Cards[2].Rarity == FString(TEXT("epique")));
+		FBSTutorialCards S(Catalog(), Shipped().CardLines, Cards);
+		S.Resize(1920.f);
+		Wait(S, 1.f);
+		const FString Name = FString(TEXT("hub_tuto_cartes_")) + HeroId;
+		BS_TRUE("écran lisible", PaintFlaws(S, Name).IsEmpty());
+		BS_TRUE("le focus est au milieu", S.GetPage().FocusId() == FString(TEXT("card.")) + Cards[1].Id);
+		S.Input(EBSMenuInput::Right);
+		S.Input(EBSMenuInput::Accept);
+		BS_TRUE("carte prise", ArgOf(S, TEXT("card")) == Cards[2].Id);
+		BS_FALSE("elle reste un instant", S.HasEvent(TEXT("close")));
+		S.Input(EBSMenuInput::Accept);
+		Wait(S, 1.f);
+		BS_TRUE("puis le panneau se ferme", S.HasEvent(TEXT("close")));
+		int32 Taken = 0;
+		for (const FBSMenuEvent& E : S.Events) { Taken += E.Id == FString(TEXT("card")) ? 1 : 0; }
+		BS_EQ("une seule carte", Taken, 1);
+	}
+	BS_TRUE("absente : sautée", BSTutorial::SampleCards(Loot, Art, TEXT("severe"), {TEXT("inexistante"), TEXT("rare")}).Num() == 1);
+	BS_PASS;
+}
+
+BS_TEST(FBSTutorialOverlayTest, "BestSlayer.Tutorial.Affichage")
+{
+	using namespace BSTutorialTestUtil;
+	struct FSize { float W; const TCHAR* Name; };
+	const FSize Sizes[] = {{1920.f, TEXT("")}, {1440.f, TEXT("_4_3")}, {2520.f, TEXT("_21_9")}};
+	for (const FSize& Size : Sizes)
+	{
+		for (const bool bPad : {false, true})
+		{
+			FBSTutorialModel M;
+			M.Reset(Shipped());
+			FBSTutorialOverlay O(Catalog(), Shipped(), M);
+			O.Aim = Aim();
+			O.Hero = Fighter(TEXT("severe"));
+			O.Env.bPad = bPad;
+			O.Tick(1.f);
+			const FString Tail = FString(Size.Name) + FString(bPad ? TEXT("_manette") : TEXT(""));
+			M.Record(TEXT("move"), 2.2f);
+			O.Labels = World();
+			BS_TRUE("premier écran", OverlayFlaws(O, FString(TEXT("hub_tuto_debut")) + Tail, Size.W).IsEmpty());
+			// Toutes les étapes, une par une : aucun texte coupé, aucune sortie d'écran
+			for (const FBSTutorialGoal& G : Shipped().Goals)
+			{
+				if (G.Id == FString(TEXT("telegraph"))) { O.NoteHit(); BS_TRUE("reproche", OverlayFlaws(O, FString(TEXT("hub_tuto_zone")) + Tail, Size.W).IsEmpty()); }
+				if (G.Id == FString(TEXT("rift")))
+				{
+					O.Guide.bOn = true;
+					O.Guide.Anchor = {-400.f, 500.f};
+					O.Guide.Distance = 12.f;
+					BS_TRUE("repère hors champ", OverlayFlaws(O, FString(TEXT("hub_tuto_faille")) + Tail, Size.W).IsEmpty());
+				}
+				if (M.Record(G.Event, G.Amount)) { O.NoteDone(G.Id); }
+				O.Tick(0.15f);
+				BS_TRUE("action cochée", O.IsFlashing());
+				BS_TRUE("coche lisible", OverlayFlaws(O, FString(TEXT("hub_tuto_coche")) + Tail, Size.W).IsEmpty());
+				O.Tick(1.3f);
+				BS_TRUE("étape suivante lisible", OverlayFlaws(O, TEXT("hub_tuto_etape"), Size.W).IsEmpty());
+			}
+			BS_TRUE("tout est fait", M.IsComplete());
+			FRecorder R(Size.W);
+			O.Paint(R);
+			BS_TRUE("bannière de fin", R.HasText(Catalog().T(TEXT("tuto.done"))));
+			BS_TRUE("fin lisible", OverlayFlaws(O, FString(TEXT("hub_tuto_fin")) + Tail, Size.W).IsEmpty());
+		}
+	}
+	// Le Fantassin n'a ni compétence ni ultime : ni touches ni cases
+	FBSTutorialModel M;
+	FBSTutorialOverlay O(Catalog(), Shipped(), M);
+	O.Hero = Fighter(TEXT("fantassin"));
+	O.Hero.Skill = -1.f;
+	O.Hero.Ultimate = -1.f;
+	FRecorder R;
+	O.Paint(R);
+	BS_FALSE("pas de touche d'ultime", R.HasText(Catalog().T(TEXT("tuto.key.ult"))));
+	BS_PASS;
+}
+
+BS_TEST(FBSTutorialPanelsTest, "BestSlayer.Tutorial.Panneaux")
+{
+	using namespace BSTutorialTestUtil;
+	for (const float W : {1920.f, 1440.f})
+	{
+		const FString Tail(W < 1500.f ? TEXT("_4_3") : TEXT(""));
+		FBSTutorialInfo Forge(Catalog(), FBSTutorialInfo::ETopic::Forge, Shipped().ForgeLines, TEXT("severe"));
+		Forge.Resize(W);
+		Wait(Forge, 1.f);
+		BS_TRUE("forge lisible", PaintFlaws(Forge, FString(TEXT("hub_tuto_forge")) + Tail, W).IsEmpty());
+		Forge.Input(EBSMenuInput::Accept);
+		BS_TRUE("un bouton suffit à fermer", Forge.HasEvent(TEXT("close")));
+		FBSTutorialInfo Rift(Catalog(), FBSTutorialInfo::ETopic::Rift, Shipped().RiftLines, TEXT("severe"));
+		Rift.Resize(W);
+		Wait(Rift, 1.f);
+		BS_TRUE("Faille lisible", PaintFlaws(Rift, FString(TEXT("hub_tuto_panneau_faille")) + Tail, W).IsEmpty());
+		FBSTutorialWardrobe Wardrobe(Catalog(), TEXT("severe"));
+		Wardrobe.Resize(W);
+		Wait(Wardrobe, 1.f);
+		BS_TRUE("vestiaire lisible", PaintFlaws(Wardrobe, FString(TEXT("hub_tuto_vestiaire")) + Tail, W).IsEmpty());
+		BS_TRUE("le focus part du héros actuel", Wardrobe.GetPage().FocusId() == FString(TEXT("hero.severe")));
+		Wardrobe.Input(EBSMenuInput::Right);
+		Wardrobe.Input(EBSMenuInput::Accept);
+		const FString Chosen = ArgOf(Wardrobe, TEXT("hero"));
+		BS_TRUE("un autre héros est demandé", !Chosen.IsEmpty() && Chosen != FString(TEXT("severe")));
+		FBSTutorialWardrobe Same(Catalog(), TEXT("breche"));
+		Same.Resize(W);
+		Wait(Same, 0.3f);
+		Same.Input(EBSMenuInput::Accept);
+		BS_TRUE("le même héros : on ferme sans relancer", Same.HasEvent(TEXT("close")) && !Same.HasEvent(TEXT("hero")));
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSPracticeRulesTest, "BestSlayer.Practice.Regles")
+{
+	BS_EQ("quatre boss", BSPractice::BossOrder().Num(), 4);
+	BS_EQ("×1 puis ×3", BSPractice::DamageStep(1, 1), 3);
+	BS_EQ("×10 puis ×1", BSPractice::DamageStep(10, 1), 1);
+	BS_EQ("en arrière", BSPractice::DamageStep(1, -1), 10);
+	BS_EQ("palier inconnu", BSPractice::DamageStep(7, 1), 1);
+	FBSPracticeCheats C;
+	BS_EQ("rien sans triche", BSPractice::Modifiers(C).Num(), 0);
+	C.DamageMult = 3;
+	C.bFastCooldowns = true;
+	const TArray<FBSPracticeMod> Mods = BSPractice::Modifiers(C);
+	BS_EQ("deux dégâts, trois recharges", Mods.Num(), 5);
+	BS_NEAR("×3", Mods[0].Value, 3.0, 1e-6);
+	BS_NEAR("×0,3", Mods[4].Value, 0.3, 1e-6);
+	BS_EQ("XP jusqu'au niveau", BSPractice::XpToNextLevel(30, 100), 70);
+	BS_EQ("au moins 1", BSPractice::XpToNextLevel(100, 100), 1);
+	BS_TRUE("absent d'une version publiée", BSPractice::Available(false) && !BSPractice::Available(true));
+	FBSPracticeMeter Meter;
+	Meter.Reset(0);
+	int64 Total = 0;
+	for (int32 I = 0; I < 600; ++I)
+	{
+		Total += I % 60 == 30 ? 200 : 0;
+		Meter.Tick(1.f / 60.f, Total);
+	}
+	BS_NEAR("200 dégâts par seconde", Meter.GetDps(), 200.0, 1.0);
+	for (int32 I = 0; I < 400; ++I) { Meter.Tick(1.f / 60.f, Total); }
+	BS_EQ("retombe à zéro", Meter.GetDps(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSPracticeScreensTest, "BestSlayer.Practice.Ecrans")
+{
+	using namespace BSTutorialTestUtil;
+	const TArray<FBSPracticeBoss> Bosses = {{TEXT("contremaitre"), TEXT("Le Contremaître")}, {TEXT("mere_crachat"), TEXT("La Mère-Crachat")},
+		{TEXT("grand_recycleur"), TEXT("Le Grand Recycleur")}, {TEXT("astrarique"), TEXT("L'Astrarique")}};
+	for (const float W : {1920.f, 1440.f})
+	{
+		for (const bool bPad : {false, true})
+		{
+			const FString Tail = FString(W < 1500.f ? TEXT("_4_3") : TEXT("")) + FString(bPad ? TEXT("_manette") : TEXT(""));
+			FBSPracticePanel P(Catalog(), Bosses, FBSPracticeCheats());
+			P.Env.bPad = bPad;
+			P.Resize(W);
+			P.Dps = 1284;
+			P.Level = 4;
+			Wait(P, 0.5f);
+			P.Input(EBSMenuInput::Accept);
+			BS_TRUE("premier boss invoqué", ArgOf(P, TEXT("summon")) == FString(TEXT("contremaitre")));
+			P.SetNotice(Catalog().Texts.Format(TEXT("practice.sheet.summoned"), {TEXT("Le Contremaître")}));
+			Wait(P, 0.5f);
+			FBSPracticeOverlay O(Catalog());
+			O.Aim = Aim();
+			O.Env.bPad = bPad;
+			O.Hero = Fighter(TEXT("severe"));
+			O.Dps = 1284;
+			O.Boss = TEXT("Le Contremaître");
+			O.BossRatio = 0.62f;
+			O.Tick(0.1f);
+			BS_TRUE("combat lisible", OverlayFlaws(O, FString(TEXT("hub_entrainement")) + Tail, W).IsEmpty());
+			O.bPanel = true;
+			O.bShield = true;
+			FRecorder R(W);
+			O.Paint(R);
+			P.Paint(R);
+			R.Save(FString(TEXT("hub_entrainement_panneau")) + Tail);
+			const FString Flaw = Flaws(R);
+#if defined(BS_CLOUD_TESTS)
+			if (!Flaw.IsEmpty()) { std::printf("  panneau : %s\n", *Flaw); }
+#endif
+			BS_TRUE("panneau lisible", Flaw.IsEmpty());
+		}
+	}
+	FBSPracticePanel P(Catalog(), Bosses, FBSPracticeCheats());
+	P.Resize(1920.f);
+	Wait(P, 0.3f);
+	for (int32 I = 0; I < 5; ++I) { P.Input(EBSMenuInput::Down); }
+	BS_TRUE("descend jusqu'à Invincible", P.GetPage().FocusId() == FString(TEXT("invincible")));
+	P.Input(EBSMenuInput::Accept);
+	BS_TRUE("invincible", P.GetCheats().bInvincible && P.HasEvent(TEXT("cheats")));
+	P.Input(EBSMenuInput::Down);
+	P.Input(EBSMenuInput::Down);
+	P.Input(EBSMenuInput::Right);
+	BS_EQ("dégâts ×3", P.GetCheats().DamageMult, 3);
+	P.Input(EBSMenuInput::Left);
+	BS_EQ("retour à ×1", P.GetCheats().DamageMult, 1);
+	P.Input(EBSMenuInput::Back);
+	BS_TRUE("fermé", P.HasEvent(TEXT("close")));
+	BS_PASS;
+}
+
+#endif

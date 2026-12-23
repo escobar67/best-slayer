@@ -1,0 +1,123 @@
+#pragma once
+
+// Écrans du tutoriel, SANS moteur (tutorial.gd) : consigne en cours, touches, noms des stations, et les quatre panneaux
+// (forge, Faille, cartes, vestiaire). Mêmes primitives que les menus : dessinés par Slate dans le jeu, par les aperçus au cloud.
+
+#include "CoreMinimal.h"
+#include "Tutorial/BSTrainingDraw.h"
+#include "Tutorial/BSTutorialModel.h"
+#include "UI/Menus/BSMenuCatalog.h"
+
+/** Repère de l'étape en cours, projeté à l'écran. */
+struct FBSTutorialGuide
+{
+	bool bOn = false;
+	FBSMenuPoint Anchor;
+	/** Faux : derrière la caméra ; Anchor.X dit alors de quel côté se tourner. */
+	bool bInFront = false;
+	/** Distance du héros (m). */
+	float Distance = 0.f;
+};
+
+/** Affichage du tutoriel par-dessus le jeu. */
+class BESTSLAYER_API FBSTutorialOverlay : public IBSTrainingOverlay
+{
+public:
+	/** Durées (s) : reproche « touché », bannière de fin. */
+	static constexpr float CueS = 3.f;
+	static constexpr float BannerS = 3.6f;
+
+	FBSTutorialOverlay(const FBSMenuCatalog& InCatalog, const FBSTutorialConfig& InConfig, const FBSTutorialModel& InModel)
+		: Catalog(InCatalog), Config(InConfig), Model(InModel) {}
+	/** Stations d'abord, mannequins ensuite (ils s'écartent des noms déjà posés). */
+	TArray<FBSMenuHubLabel> Labels;
+	FBSTutorialGuide Guide;
+	/** Une action vient d'être réussie : elle reste cochée un instant ; la dernière lance la bannière. */
+	void NoteDone(const FString& GoalId);
+	/** Le héros était dans la zone à l'impact. */
+	void NoteHit() { HitAge = 0.f; }
+	bool IsFlashing() const { return FlashAge < FBSTutorialModel::DoneFlashS && !FlashId.IsEmpty(); }
+	virtual void Paint(IBSMenuCanvas& C) const override;
+
+protected:
+	virtual void OnTick(float Dt) override;
+
+private:
+	const FBSMenuCatalog& Catalog;
+	const FBSTutorialConfig& Config;
+	const FBSTutorialModel& Model;
+	FString FlashId;
+	float FlashAge = 99.f;
+	float HitAge = 99.f;
+	float BannerAge = 99.f;
+	void PaintPlate(IBSMenuCanvas& C) const;
+	void PaintKeys(IBSMenuCanvas& C) const;
+	void PaintGuide(IBSMenuCanvas& C) const;
+};
+
+/** Panneau d'explication : la forge ou la Faille. Événement : « close ». */
+class BESTSLAYER_API FBSTutorialInfo : public FBSMenuScreen
+{
+public:
+	enum class ETopic : uint8 { Forge, Rift };
+	FBSTutorialInfo(const FBSMenuCatalog& InCatalog, ETopic InTopic, const TArray<FString>& InLines, const FString& InHero)
+		: FBSMenuScreen(InCatalog.Texts), Topic(InTopic), Lines(InLines), Hero(InHero) {}
+
+protected:
+	virtual void Rebuild() override;
+	virtual void OnAccept(const FBSMenuItem&) override { OnBack(); }
+	virtual void OnBack() override { Sound(EBSMenuSound::Back); Emit(TEXT("close")); }
+	virtual void OnPaint(IBSMenuCanvas& C) const override;
+
+private:
+	ETopic Topic;
+	TArray<FString> Lines;
+	FString Hero;
+	FBSMenuRect Frame() const;
+	void PaintSign(IBSMenuCanvas& C, const FString& Line, const FBSMenuRect& R) const;
+};
+
+/** Autel : trois vraies cartes, une seule à prendre, sans rien donner. Événements : « card » (Arg : objet), puis « close ». */
+class BESTSLAYER_API FBSTutorialCards : public FBSMenuScreen
+{
+public:
+	/** Temps laissé à la carte prise avant de refermer (s). */
+	static constexpr float LeaveS = 0.7f;
+	FBSTutorialCards(const FBSMenuCatalog& InCatalog, const TArray<FString>& InLines, const TArray<FBSMenuPicked>& InCards)
+		: FBSMenuScreen(InCatalog.Texts), Lines(InLines), Cards(InCards) {}
+	const FString& GetChosen() const { return Chosen; }
+
+protected:
+	virtual void Rebuild() override;
+	virtual void OnTick(float Dt) override;
+	virtual void OnAccept(const FBSMenuItem& Item) override;
+	virtual void OnBack() override;
+	virtual bool AcceptsInput() const override { return Chosen.IsEmpty(); }
+	virtual void OnPaint(IBSMenuCanvas& C) const override;
+
+private:
+	TArray<FString> Lines;
+	TArray<FBSMenuPicked> Cards;
+	FString Chosen;
+	float ChosenAge = 0.f;
+	bool bClosed = false;
+	void PaintCard(IBSMenuCanvas& C, const FBSMenuPicked& Card, const FBSMenuItem& Item, int32 Index) const;
+};
+
+/** Vestiaire : changer de héros recommence la liste. Événements : « hero » (Arg : identifiant), « close ». */
+class BESTSLAYER_API FBSTutorialWardrobe : public FBSMenuScreen
+{
+public:
+	FBSTutorialWardrobe(const FBSMenuCatalog& InCatalog, const FString& InHero) : FBSMenuScreen(InCatalog.Texts), Catalog(InCatalog), Current(InHero) {}
+
+protected:
+	virtual void Rebuild() override;
+	virtual void OnAccept(const FBSMenuItem& Item) override;
+	virtual void OnBack() override { Sound(EBSMenuSound::Back); Emit(TEXT("close")); }
+	virtual void OnFocus(const FBSMenuItem&) override { Sound(EBSMenuSound::HeroFocus); }
+	virtual void OnPaint(IBSMenuCanvas& C) const override;
+
+private:
+	const FBSMenuCatalog& Catalog;
+	FString Current;
+};

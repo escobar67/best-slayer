@@ -1,0 +1,128 @@
+#pragma once
+
+// Règles du tutoriel, SANS moteur (tutorial_model.gd, `assets/data/tutorial.json`) : liste d'actions à réussir, exercice de
+// la zone rouge, touches montrées, cartes d'exemple. Le décor et le héros sont dans BSTutorialStage.
+
+#include "CoreMinimal.h"
+#include "Hero/Common/BSFlatJson.h"
+#include "UI/Menus/BSMenuCanvas.h"
+#include "UI/Menus/BSMenuPause.h"
+
+/** Ce qu'une étape enseigne : la couleur du cran reprend le code couleur du jeu. */
+enum class EBSTutorialLesson : uint8 { Kit, Danger, Reward, Rift };
+
+/** Une action à réussir (`checklist`). */
+struct FBSTutorialGoal
+{
+	FString Id;
+	/** Clé de traduction (« tuto.goal.move »). */
+	FString Label;
+	FString Event;
+	float Amount = 1.f;
+	/** Actions dont on montre la touche. */
+	TArray<FString> Actions;
+	float Progress = 0.f;
+	bool bDone = false;
+};
+
+/** Une entrée du bandeau de touches (`keys`). */
+struct FBSTutorialKeyRow
+{
+	FString Label;
+	TArray<FString> Actions;
+};
+
+/** `assets/data/tutorial.json`, positions en mètres dans le plan de Godot (x à droite, z vers le sud). */
+struct FBSTutorialConfig
+{
+	TArray<FBSTutorialGoal> Goals;
+	TArray<FBSTutorialKeyRow> Keys;
+	TArray<FVector2D> Dummies;
+	TArray<FString> ForgeLines;
+	TArray<FString> CardLines;
+	TArray<FString> RiftLines;
+	TArray<FString> CardRarities;
+	FVector2D Cards = FVector2D(6.0, 3.0);
+	FVector2D Rift = FVector2D(-6.0, 3.0);
+	float ZoneRadius = 2.5f;
+	float ZoneWindup = 1.2f;
+	float ZoneInterval = 1.5f;
+};
+
+/** Étapes possibles pour ce héros : une pièce de kit absente ne bloque pas la liste. */
+struct FBSTutorialKit
+{
+	bool bSkill = true;
+	bool bUltimate = true;
+};
+
+/** Liste d'actions : chacune se valide une fois, dans n'importe quel ordre ; la consigne est la première pas encore faite. */
+class BESTSLAYER_API FBSTutorialModel
+{
+public:
+	/** Durée pendant laquelle l'action réussie reste affichée, cochée, avant la suivante (s). */
+	static constexpr float DoneFlashS = 1.2f;
+
+	void Reset(const FBSTutorialConfig& Config, const FBSTutorialKit& Kit = FBSTutorialKit());
+	/** Enregistre Amount unités d'un événement ; vrai si une action vient d'être réussie. */
+	bool Record(const FString& Event, float Amount = 1.f);
+	int32 NumDone() const;
+	int32 Num() const { return Goals.Num(); }
+	bool IsComplete() const { return Goals.Num() > 0 && NumDone() == Goals.Num(); }
+	const TArray<FBSTutorialGoal>& GetGoals() const { return Goals; }
+	const FBSTutorialGoal* Goal(const FString& Id) const;
+	/** Consigne à afficher ; nul quand tout est fait. */
+	const FBSTutorialGoal* Current() const;
+	bool IsCurrent(const FString& Id) const { const FBSTutorialGoal* G = Current(); return G != nullptr && G->Id == Id; }
+	/** Dernière action réussie ; vide tant qu'aucune. */
+	const FString& GetLastDone() const { return LastDone; }
+
+private:
+	TArray<FBSTutorialGoal> Goals;
+	FString LastDone;
+};
+
+/** Exercice du télégraphe : calme, annonce sous le héros, impact. */
+class BESTSLAYER_API FBSTutorialDrill
+{
+public:
+	enum class EStep : uint8 { None, Announce, Strike };
+	void Configure(float InWindup, float InInterval) { Windup = InWindup; Interval = InInterval; }
+	/** Inactif : la zone en cours est annulée et le calme repart de zéro. */
+	EStep Step(float Dt, bool bActive);
+	bool IsWinding() const { return bWinding; }
+	/** Avancée de l'annonce (0..1). */
+	float Ratio() const { return bWinding && Windup > 0.f ? FMath::Clamp(Clock / Windup, 0.f, 1.f) : 0.f; }
+
+private:
+	float Windup = 1.2f;
+	float Interval = 1.5f;
+	float Clock = 0.f;
+	bool bWinding = false;
+};
+
+namespace BSTutorial
+{
+	/** Un pas plus long que cela n'est pas de la marche (téléportation, relance) : il n'est pas compté (m). */
+	inline constexpr float MaxStepM = 2.f;
+
+	/** Lit tutorial.json ; les événements inconnus sont écartés. Faux si la liste est vide. */
+	BESTSLAYER_API bool Parse(const FBSFlatJson& Json, FBSTutorialConfig& Out, TArray<FString>& Errors);
+	BESTSLAYER_API bool KnownEvent(const FString& Event);
+	/** Hors de la zone au moment de l'impact, distance au sol (m). */
+	BESTSLAYER_API bool Dodged(const FVector2D& Center, const FVector2D& Hero, float RadiusM);
+	/** Touches d'une action (« move_left » → « Q », manette « LB ») ; vide si inconnue. */
+	BESTSLAYER_API FString KeyName(const FString& Action, bool bPad);
+	/** Touches d'une liste d'actions, sans doublon : ZQSD tient en une pastille, le stick aussi. */
+	BESTSLAYER_API TArray<FString> KeyNames(const TArray<FString>& Actions, bool bPad);
+	BESTSLAYER_API EBSTutorialLesson LessonOf(const FString& GoalId);
+	/** Acier : gestes du héros ; rouge : danger ; or : récompense ; violet : Faille. */
+	BESTSLAYER_API FBSMenuColor LessonColor(EBSTutorialLesson Lesson);
+	/** Événements qu'un coup porté par le joueur sur un mannequin valide. */
+	BESTSLAYER_API TArray<FString> EventsOfHit(const FString& Tag);
+
+	/** Premier objet de chaque rareté demandée, permis au héros (loot_items.json) ; Art : card_art.json. Déterministe. */
+	BESTSLAYER_API TArray<FBSMenuPicked> SampleCards(const FBSFlatJson& Loot, const FBSFlatJson& Art, const FString& HeroId, const TArray<FString>& Rarities);
+	/** Emblème d'un objet (chemin relatif à assets/ui), résolu comme card_art.json le décrit. */
+	BESTSLAYER_API FString Emblem(const FBSFlatJson& Art, const FString& Id, const FString& Family, const FString& Hero, const FString& Kit);
+}
