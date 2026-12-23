@@ -215,6 +215,9 @@ struct BESTSLAYER_API FBSCourCalibration
 	float FocalCdPerEnergy = 60.f;
 	float CandleCdPerEnergy = 6.3f;
 	float SkyLightPerEnergy = 3.f;
+	/** Un ciel de nuit capté est bien plus sombre que l'ambiante de Godot : ce gain rend l'éclairement et garde lisibles les murs à l'ombre (nuit, observatoire). */
+	float NightSkyGain = 13.f;
+	float DaySkyGain = 2.f;
 	float FogDensityScale = 10.f;
 	float FogHeightFalloff = 0.2f;
 	float VolumetricExtinctionScale = 1.f;

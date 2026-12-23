@@ -80,8 +80,12 @@ namespace BSCourMesh
 		void ArchWall(EMat Mat, const FCourFrame& F, double Rout, double Pointed, double HalfW, double Top, double Depth, double Shade = 0.5);
 		/** Boudin qui suit un arc (archivolte) au rayon R, à la profondeur Z. */
 		void ArchRoll(EMat Mat, const FCourFrame& F, double R, double Shift, double Z, double Radius, int32 Segments = 18);
-		/** Draperie : grille Cols × Rows, Shape(u, v) en local, normales lissées. */
-		void Cloth(EMat Mat, const FCourFrame& F, const std::function<FVector(double, double)>& Shape, int32 Cols, int32 Rows, double Shade = 0.5);
+		/**
+		 * Draperie : grille Cols × Rows, Shape(u, v) en local, normales lissées. UV1 = (−1 à 1 en travers, 0 à 1 vers le bas) ;
+		 * Soft(u, v) : souplesse au vent (0 à l'attache, 1 au bout libre), bleu du sommet ; Motif : croissant tissé, alpha.
+		 */
+		void Cloth(EMat Mat, const FCourFrame& F, const std::function<FVector(double, double)>& Shape, int32 Cols, int32 Rows, double Shade = 0.5,
+			const std::function<double(double, double)>& Soft = nullptr, double Motif = 0.0);
 		/** Flèche à Sides pans, crochets de pierre sur les arêtes (Crockets par arête) et fleuron. */
 		void Spire(EMat Mat, const FCourFrame& F, double Radius, double Height, int32 Sides = 4, int32 Crockets = 0, double Shade = 0.5);
 		void Ball(EMat Mat, const FCourFrame& F, const FVector& C, double Radius, int32 Sides = 14, double Shade = 0.5);

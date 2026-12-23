@@ -422,7 +422,8 @@ namespace BSCourMesh
 		Sweep(Mat, Path, Radius, 6);
 	}
 
-	void FCourBuilder::Cloth(EMat Mat, const FCourFrame& F, const std::function<FVector(double, double)>& Shape, int32 Cols, int32 Rows, double Shade)
+	void FCourBuilder::Cloth(EMat Mat, const FCourFrame& F, const std::function<FVector(double, double)>& Shape, int32 Cols, int32 Rows, double Shade,
+		const std::function<double(double, double)>& Soft, double Motif)
 	{
 		auto At = [&](double U, double V) { const FVector L = Shape(U, V); return F.At(L.X, L.Y, L.Z); };
 		auto Normal = [&](double U, double V)
@@ -440,7 +441,23 @@ namespace BSCourMesh
 				const double V0 = static_cast<double>(r) / Rows, V1 = static_cast<double>(r + 1) / Rows;
 				const FVector P[4] = {At(U0, V0), At(U0, V1), At(U1, V1), At(U1, V0)};
 				const FVector N[4] = {Normal(U0, V0), Normal(U0, V1), Normal(U1, V1), Normal(U1, V0)};
+				FBSCourSection& S = Block->Sections[static_cast<int32>(Mat)];
+				const int32 First = S.Vertices.Num();
 				QuadN(Mat, P, N, Shade);
+				const double Us[4] = {U0, U0, U1, U1}, Vs[4] = {V0, V1, V1, V0};
+				for (int32 i = First; i < S.Vertices.Num(); ++i)
+				{
+					for (int32 q = 0; q < 4; ++q)
+					{
+						if ((S.Vertices[i] - BSRadomeSpace::ToUnreal(P[q])).SizeSquared() < 1.0e-12)
+						{
+							S.UV1[i] = FVector2D(Us[q] * 2.0 - 1.0, Vs[q]);
+							S.Colors[i].B = Soft ? static_cast<float>(std::clamp(Soft(Us[q], Vs[q]), 0.0, 1.0)) : 0.f;
+							S.Colors[i].A = static_cast<float>(Motif);
+							break;
+						}
+					}
+				}
 			}
 		}
 	}

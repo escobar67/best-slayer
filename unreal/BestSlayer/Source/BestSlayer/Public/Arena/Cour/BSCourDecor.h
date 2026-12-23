@@ -19,6 +19,8 @@ enum class EBSCourMat : uint8
 	Bougie, Flamme, Poussiere, Escarbille,
 	/** Mer de brume sous la cour, coupole du ciel. */
 	Brume, Ciel,
+	/** Croissant au cœur de l'astrolabe : pierre pâle qui luit. */
+	Lune,
 	Count
 };
 
@@ -28,9 +30,9 @@ struct BESTSLAYER_API FBSCourSection
 	TArray<FVector> Vertices;
 	TArray<FVector> Normals;
 	TArray<FVector> Tangents;
-	/** Quads tournés vers la caméra : coin (−1 à 1) ; nul ailleurs. */
+	/** Quads tournés vers la caméra : coin (−1 à 1) ; étoffes : (−1 à 1 en travers, 0 à 1 vers le bas) ; nul ailleurs. */
 	TArray<FVector2D> UV1;
-	/** R : ton de la pierre ; G : ouverture au ciel (1 dehors, 0 au fond d'une galerie) ; B : phase ; A : taille du quad / 4 m. */
+	/** R : ton de la pierre ; G : ouverture au ciel (1 dehors, 0 au fond d'une galerie) ; B : phase ou souplesse d'étoffe ; A : taille du quad / 4 m ou motif tissé. */
 	TArray<FLinearColor> Colors;
 	TArray<int32> Triangles;
 

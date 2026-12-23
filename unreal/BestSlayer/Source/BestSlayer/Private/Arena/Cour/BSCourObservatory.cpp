@@ -57,7 +57,7 @@ namespace BSCourObservatoryImpl
 		for (int32 i = -3; i <= 3; ++i)
 		{
 			Column(M, G, FVector(i * 8.0, 0.85, 0.3), 6.75, 1.3, St);
-			M.Stone(St, G, FVector(i * 8.0, 9.6, 0.3), FVector(1.35, 4.0, 1.3), 0.06, 0.5);
+			M.Stone(St, G, FVector(i * 8.0, 9.6, 0.3), FVector(1.35, 4.0, 1.2), 0.06, 0.5);
 			if (i % 2 == 0)
 			{
 				M.Spire(St, G.Moved(i * 8.0, 11.6, 0.3), 0.95, 3.6, 4, 5);
@@ -156,7 +156,7 @@ namespace BSCourObservatoryImpl
 		FBSCourBlock& Heart = Out.Blocks.AddDefaulted_GetRef();
 		Heart.Name = TEXT("Astrolabe");
 		FCourBuilder M(Heart);
-		Crescent(M, FCourFrame::Euler(At, FVector(11, -14, -32)), 3.4, 1.4, EMat::Basalte);
+		Crescent(M, FCourFrame::Euler(At, FVector(11, -14, -32)), 3.4, 1.4, EMat::Lune);
 		FBSCourLight Glow;
 		Glow.Kind = EBSCourLight::Focal;
 		Glow.Location = BSRadomeSpace::ToUnreal(At + FVector(0, 0, 3.0));

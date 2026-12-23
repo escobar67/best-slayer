@@ -108,7 +108,7 @@ void ABSMatchGameMode::StartPlay()
 	{
 		return;
 	}
-	Stage = BSArenaStage::FindOrSpawn(*World, WantedArena);
+	Stage = BSArenaStage::FindOrSpawn(*World, WantedArena, MatchSeed);
 	SeatHero();
 	BSArenaStage::SpawnCharacterFill(*World, Stage);
 	// Au centre de l'arène, au sol : portes, bornes et points d'apparition sont relatifs au directeur

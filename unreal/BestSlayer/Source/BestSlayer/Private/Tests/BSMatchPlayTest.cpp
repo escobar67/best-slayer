@@ -203,6 +203,8 @@ BS_TEST(FBSMatchPlayLaunchTest, "BestSlayer.Match.PlayLaunch")
 {
 	BS_FALSE("la Fonderie a un nom", BSMatchPlay::ArenaName(TEXT("fonderie")) == FString(TEXT("fonderie")));
 	BS_FALSE("le Radôme a un nom", BSMatchPlay::ArenaName(TEXT("radome")) == FString(TEXT("radome")));
+	BS_FALSE("la Cour a un nom", BSMatchPlay::ArenaName(TEXT("cour")) == FString(TEXT("cour")));
+	BS_FALSE("la Cour de jour a un nom", BSMatchPlay::ArenaName(TEXT("cour_jour")) == FString(TEXT("cour_jour")));
 	BS_TRUE("arène sans nom : son identifiant", BSMatchPlay::ArenaName(TEXT("autre")) == FString(TEXT("autre")));
 
 	FBSMatchLaunch Launch;

@@ -134,6 +134,7 @@ const TCHAR* FBSCourDecor::MaterialName(EBSCourMat Mat)
 	case EBSCourMat::Escarbille: return TEXT("Escarbille");
 	case EBSCourMat::Brume: return TEXT("Brume");
 	case EBSCourMat::Ciel: return TEXT("Ciel");
+	case EBSCourMat::Lune: return TEXT("Lune");
 	default: return TEXT("Pale");
 	}
 }

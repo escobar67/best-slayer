@@ -159,8 +159,8 @@ namespace BSCourCourtImpl
 			M.Prism(EMat::Milieu, FBSCourFeature::TerraceOutline(F.Side, F.InnerEdge + F.Run - O, Wall + 1.0, F.HalfLength + O), -0.05,
 				F.Height * (k + 0.5) / F.Steps, 0.03, 0.42 + 0.05 * k);
 		}
-		M.Prism(EMat::Milieu, FBSCourFeature::TerraceOutline(F.Side, F.InnerEdge + F.Run - Tread * 0.5, Wall + 1.0, F.HalfLength + Tread * 0.5), -0.05, F.Height, 0.035, 0.58);
-		M.Prism(EMat::Sol, FBSCourFeature::TerraceOutline(F.Side, F.InnerEdge + F.Run + 0.4, Wall + 1.0, F.HalfLength - 0.4), F.Height - 0.02, F.Height + 0.012);
+		M.Prism(EMat::Milieu, FBSCourFeature::TerraceOutline(F.Side, F.InnerEdge + F.Run, Wall + 1.0, F.HalfLength), -0.05, F.Height, 0.035, 0.58);
+		M.Prism(EMat::Sol, FBSCourFeature::TerraceOutline(F.Side, F.InnerEdge + F.Run + 0.4, Wall + 0.5, F.HalfLength - 0.4), F.Height - 0.02, F.Height + 0.012);
 	}
 
 	/** Gravats et poussière de pierre au pied des murs : hors du combat, plus bas que la cheville. */
@@ -209,6 +209,7 @@ namespace BSCourCourtImpl
 		constexpr int32 Seg = 12;
 		const double Was = M.Open;
 		M.Open = 0.08;
+		M.ArchWall(EMat::Sombre, F.Moved(0, Spring, 0), Wide, 0.0, Wide + 0.05, DoorTop - GalleryFloor - Spring, 1.1, 0.35);
 		M.Box(EMat::Sombre, F, FVector(0, -0.02, Depth * 0.5), FVector(Wide * 2.0, 0.08, Depth), 0.2);
 		for (const double S : {-1.0, 1.0})
 		{
@@ -712,7 +713,7 @@ namespace BSCourCourtImpl
 			}
 			M.Sweep(EMat::Bronze, Collar, 0.09, 6, true);
 		}
-		Crescent(M, F.Rolled(-0.42).Turned(-0.25), 5.2, 1.9, EMat::Basalte);
+		Crescent(M, F.Rolled(-0.42).Turned(-0.25), 5.2, 1.9, EMat::Lune);
 		FBSCourLight Glow;
 		Glow.Kind = EBSCourLight::Focal;
 		Glow.Location = BSRadomeSpace::ToUnreal(At + FVector(0, 0, 4.0));

@@ -1,0 +1,120 @@
+// Acteur de la Cour dans le vrai moteur : lecture des JSON, collisions, points de jeu, graine. PC seulement.
+// Lancer : UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -ExecCmds="Automation RunTests BestSlayer.Arena.Cour; Quit" -unattended -nullrhi -stdout
+
+#include "Arena/BSArenaStage.h"
+#include "Arena/Cour/BSCourArenaActor.h"
+#include "CollisionQueryParams.h"
+#include "CollisionShape.h"
+#include "Components/BoxComponent.h"
+#include "Components/PrimitiveComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/HitResult.h"
+#include "Engine/World.h"
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace BSCourEngineTest
+{
+	constexpr EAutomationTestFlags CourEngineFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
+	/** Capsule du héros (player.tscn), cm. */
+	constexpr float CourHeroRadius = 38.f;
+	constexpr float CourHeroHalfHeight = 90.f;
+
+	int32 CountPrimitives(const AActor* Actor)
+	{
+		TArray<UPrimitiveComponent*> Found;
+		Actor->GetComponents<UPrimitiveComponent>(Found);
+		return Found.Num();
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSCourEngineCollisionTest, "BestSlayer.Arena.Cour.EngineCollisions", BSCourEngineTest::CourEngineFlags)
+bool FBSCourEngineCollisionTest::RunTest(const FString& Parameters)
+{
+	using namespace BSCourEngineTest;
+	UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false, TEXT("BSCourTest"));
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(TestWorld);
+	TestWorld->InitializeActorsForPlay(FURL());
+
+	for (const TCHAR* const Map : {TEXT("cour"), TEXT("cour_jour"), TEXT("astres_morts")})
+	{
+		const FString Label(Map);
+		const FBSArenaStage Stage = BSArenaStage::FindOrSpawn(*TestWorld, Label, 12);
+		ABSCourArenaActor* Arena = Cast<ABSCourArenaActor>(Stage.Actor.Get());
+		TestWorld->Tick(LEVELTICK_All, 1.f / 60.f);
+		if (!TestTrue(Label + TEXT(" se construit depuis les JSON"), Arena && Arena->IsBuilt() && Stage.MapId == Label))
+		{
+			continue;
+		}
+		const FBSCourLayout& L = Arena->GetLayout();
+		const FCollisionShape Hero = FCollisionShape::MakeCapsule(CourHeroRadius, CourHeroHalfHeight);
+		const FCollisionQueryParams Query(TEXT("BSCourTest"));
+		const FVector Lift(0.0, 0.0, CourHeroHalfHeight + 5.0);
+
+		// le sol porte le héros à la hauteur du relief, partout où l'on marche (centre des cases, corps entier libre)
+		int32 Wrong = 0, Tested = 0;
+		const double Reach = L.InnerHalf() - 1.0;
+		for (double X = -Reach; X <= Reach; X += 1.7)
+		{
+			for (double Z = -Reach; Z <= Reach; Z += 1.7)
+			{
+				const FVector2D P(X, Z);
+				if (!L.IsOpen(P, 0.6))
+				{
+					continue;
+				}
+				const FVector Above = BSRadomeSpace::ToUnreal(FVector(X, 4.0, Z));
+				FHitResult Hit;
+				const bool bHit = TestWorld->LineTraceSingleByObjectType(Hit, Above, Above - FVector(0.0, 0.0, 800.0),
+					FCollisionObjectQueryParams(ECC_WorldStatic), Query);
+				++Tested;
+				// rampes de collision lisses, marches visibles : 12 cm de tolérance
+				Wrong += bHit && FMath::Abs(Hit.ImpactPoint.Z - L.WalkHeight(P) * 100.0) < 12.0 ? 0 : 1;
+			}
+		}
+		TestTrue(FString::Printf(TEXT("%s : sol à la hauteur du relief (%d écarts sur %d)"), *Label, Wrong, Tested), Tested > 200 && Wrong == 0);
+
+		// murs : huit directions, au-dessus des obstacles bas
+		for (int32 i = 0; i < 8; ++i)
+		{
+			const double A = i * UE_DOUBLE_PI / 4.0;
+			const FVector Way(FMath::Cos(A), FMath::Sin(A), 0.0);
+			const FVector From(0.0, 0.0, 300.0 + CourHeroHalfHeight);
+			FHitResult Hit;
+			TestTrue(FString::Printf(TEXT("%s : le mur arrête le héros (%d°)"), *Label, i * 45),
+				TestWorld->SweepSingleByChannel(Hit, From, From + Way * 6000.0, FQuat::Identity, ECC_Pawn, Hero, Query)
+				&& FMath::Max(FMath::Abs(Hit.Location.X), FMath::Abs(Hit.Location.Y)) < Arena->GetPlayHalfCm());
+		}
+
+		// départs, apparitions : au sol, libres
+		TestTrue(Label + TEXT(" : le héros regarde le nord"), Stage.HeroStart.GetUnitAxis(EAxis::X).Equals(FVector(1.0, 0.0, 0.0), 1e-3));
+		TArray<FVector> Points = Arena->GetEnemySpawns();
+		for (const FTransform& Start : Arena->GetHeroStarts())
+		{
+			Points.Add(Start.GetLocation());
+		}
+		for (const FVector& Point : Points)
+		{
+			TestFalse(Label + TEXT(" : départ libre"), TestWorld->OverlapBlockingTestByChannel(Point + Lift, FQuat::Identity, ECC_Pawn, Hero, Query));
+		}
+		const FVector Door = Arena->GetBossDoor().GetLocation();
+		TestFalse(Label + TEXT(" : place du boss libre"), TestWorld->OverlapBlockingTestByChannel(Door + FVector(0.0, 0.0, 275.0), FQuat::Identity,
+			ECC_Pawn, FCollisionShape::MakeSphere(250.f), Query));
+
+		// graine : reconstruire ne laisse aucun double, le relief change
+		const int32 Before = CountPrimitives(Arena);
+		Arena->Rebuild();
+		TestEqual(Label + TEXT(" : reconstruction sans double"), CountPrimitives(Arena), Before);
+		const uint64 Relief = L.ReliefSeed;
+		Arena->SetMatchSeed(13);
+		TestTrue(Label + TEXT(" : relief tiré de la graine"), L.IsObservatory() || Arena->GetLayout().ReliefSeed != Relief);
+	}
+
+	GEngine->DestroyWorldContext(TestWorld);
+	TestWorld->DestroyWorld(false);
+	return true;
+}
+
+#endif

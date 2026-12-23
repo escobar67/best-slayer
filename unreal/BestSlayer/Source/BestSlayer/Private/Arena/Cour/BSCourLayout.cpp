@@ -668,6 +668,8 @@ FBSCourCalibration FBSCourCalibration::Parse(const FBSFlatJson& Json)
 	C.FocalCdPerEnergy = Json.NumberOr(TEXT("focal_cd_per_energy"), C.FocalCdPerEnergy);
 	C.CandleCdPerEnergy = Json.NumberOr(TEXT("candle_cd_per_energy"), C.CandleCdPerEnergy);
 	C.SkyLightPerEnergy = Json.NumberOr(TEXT("sky_light_per_energy"), C.SkyLightPerEnergy);
+	C.DaySkyGain = Json.NumberOr(TEXT("day_sky_gain"), C.DaySkyGain);
+	C.NightSkyGain = Json.NumberOr(TEXT("night_sky_gain"), C.NightSkyGain);
 	C.FogDensityScale = Json.NumberOr(TEXT("fog_density_scale"), C.FogDensityScale);
 	C.FogHeightFalloff = Json.NumberOr(TEXT("fog_height_falloff"), C.FogHeightFalloff);
 	C.VolumetricExtinctionScale = Json.NumberOr(TEXT("volumetric_extinction_scale"), C.VolumetricExtinctionScale);

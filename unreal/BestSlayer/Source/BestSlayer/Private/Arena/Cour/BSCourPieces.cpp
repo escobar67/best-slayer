@@ -114,7 +114,7 @@ namespace BSCourPieces
 			const double Tear = 0.18 * CourHash(std::floor(U * 9.0) + Seed) * V * V;   // bas effiloché
 			return FVector((U - 0.5) * Width * (1.0 - 0.05 * V), -V * Drop - (1.0 - std::fabs(U - 0.5) * 2.0) * 0.6 * V * V + Tear,
 				std::sin(U * CourTau * 1.5 + V * 2.0 + Seed) * (0.05 + 0.07 * V) - 0.15);
-		}, 14, 14);
+		}, 14, 14, 0.5, [](double, double V) { return V; }, 1.0);
 		M.Sweep(EMat::Fer, {B.At(-Width * 0.5 - 0.25, 0.05, -0.15), B.At(Width * 0.5 + 0.25, 0.05, -0.15)}, 0.04, 8);
 		for (const double S : {-1.0, 1.0})
 		{
@@ -131,7 +131,7 @@ namespace BSCourPieces
 			const double A = std::sin(U * CourPi);
 			return FVector((U - 0.5) * Span, -A * Sag * (1.0 + 0.12 * V) - V * 0.9 * (0.35 + 0.65 * A),
 				-0.12 * A - 0.1 * V + 0.07 * std::sin(V * 11.0) * (0.3 + A) + 0.03 * std::sin(U * 23.0));
-		}, 28, 10);
+		}, 28, 10, 0.5, [](double U, double V) { return 0.5 * std::sin(U * CourPi) * (0.4 + 0.6 * V); });
 		for (const double Side : {-1.0, 1.0})
 		{
 			const FCourFrame T = S.Moved(Side * Span * 0.5, -0.05, -0.1);
@@ -140,7 +140,7 @@ namespace BSCourPieces
 			{
 				const double Wide = 0.3 + 0.5 * V;
 				return FVector((U - 0.5) * Wide + 0.08 * std::sin(V * 6.0), -V * Len - 0.12 * std::sin(U * 14.0) * V, 0.06 * std::sin(U * 13.0) * (0.5 + V));
-			}, 8, 10);
+			}, 8, 10, 0.5, [](double, double V) { return 0.9 * V; });
 			M.Ball(EMat::Bronze, T, FVector(0, 0.02, -0.02), 0.11, 8);
 		}
 	}
@@ -368,7 +368,7 @@ namespace BSCourPieces
 		const double Rs = R * 4.6 / 5.2, Off = R * 0.5;
 		const double Ix = (Off * Off + R * R - Rs * Rs) / (2.0 * Off), Iy = std::sqrt(R * R - Ix * Ix);
 		const double At = std::atan2(Iy, Ix), Bt = std::atan2(Iy, Ix - Off);
-		constexpr int32 Rows = 34, Around = 9;
+		constexpr int32 Rows = 72, Around = 18;
 		// section : bord extérieur bombé, bord intérieur rongé d'éclats
 		auto P = [&](int32 i, int32 k)
 		{
@@ -377,24 +377,36 @@ namespace BSCourPieces
 			const FVector2D O(std::cos(A) * R, std::sin(A) * R), In(Off + std::cos(B) * Rs, std::sin(B) * Rs);
 			const double W = std::hypot(O.X - In.X, O.Y - In.Y) / (R * 0.62);
 			const double S = CourTau * (k % Around) / Around;
-			const double Chip = 0.14 * (CourHash(i * 3.17 + (k % Around) * 7.7) - 0.5) * std::min(1.0, W * 2.0);
+			const double Chip = 0.05 * (CourHash(i * 3.17 + (k % Around) * 7.7) - 0.5) * std::min(1.0, W * 2.0);
 			const double Mix = 0.5 - 0.5 * std::cos(S) + Chip;
 			const FVector2D Q = O + (In - O) * std::clamp(Mix, -0.05, 1.05);
 			return F.At(Q.X, Q.Y, std::sin(S) * Thick * 0.5 * std::min(1.0, W * 1.3) * (1.0 + Chip * 2.0));
 		};
+		// normales lisses, tirées des voisins : une lune modelée, pas un éclat à facettes
+		auto Normal = [&](int32 i, int32 k)
+		{
+			const int32 Lo = std::max(i - 1, 0), Hi = std::min(i + 1, Rows);
+			const FVector Along = P(Hi, k) - P(Lo, k), Round = P(i, k + 1) - P(i, k + Around - 1);
+			FVector Core(0, 0, 0);
+			for (int32 q = 0; q < Around; ++q)
+			{
+				Core = Core + P(i, q) * (1.0 / Around);
+			}
+			FVector Nm = CourCross(Along, Round).GetSafeNormal();
+			const FVector Out = P(i, k) - Core;
+			if (Nm.X * Out.X + Nm.Y * Out.Y + Nm.Z * Out.Z < 0.0)
+			{
+				Nm = -Nm;
+			}
+			return Nm.IsNearlyZero() ? F.Z : Nm;
+		};
 		for (int32 i = 0; i < Rows; ++i)
 		{
-			FVector Core(0, 0, 0);
 			for (int32 k = 0; k < Around; ++k)
 			{
-				Core = Core + (P(i, k) + P(i + 1, k)) * (0.5 / Around);
-			}
-			for (int32 k = 0; k < Around; ++k)
-			{
-				const FVector A = P(i, k), B = P(i, k + 1), C = P(i + 1, k + 1), D = P(i + 1, k);
-				const FVector Out = (A + B + C + D) * 0.25 - Core;
-				M.Tri(Mat, A, B, C, Out, 0.35 + 0.4 * CourHash(i * 1.9 + k));
-				M.Tri(Mat, A, C, D, Out, 0.35 + 0.4 * CourHash(i * 2.3 + k * 1.7));
+				const FVector E[4] = {P(i, k), P(i, k + 1), P(i + 1, k + 1), P(i + 1, k)};
+				const FVector En[4] = {Normal(i, k), Normal(i, k + 1), Normal(i + 1, k + 1), Normal(i + 1, k)};
+				M.QuadN(Mat, E, En, 0.5);
 			}
 		}
 	}
@@ -424,12 +436,25 @@ namespace BSCourPieces
 		FCourFrame F;
 		F.O = At;
 		const EMat Far = EMat::Lointain;
-		M.Lathe(Far, F, {{0.3, -R * 1.7}, {R * 0.22, -R * 1.25}, {R * 0.42, -R * 0.85}, {R * 0.7, -R * 0.45}, {R * 0.95, -R * 0.2}, {R, -R * 0.03}, {R * 0.86, 0.12}, {0.0, 0.3}},
-			13, false, 0.35, 0.22, Index * 0.3);
+		// roche du vide : profil redivisé en ressauts irréguliers, la silhouette ne montre plus de grandes facettes
+		const std::vector<std::pair<double, double>> Keys = {{0.02, -1.7}, {0.22, -1.25}, {0.42, -0.85}, {0.7, -0.45}, {0.95, -0.2}, {1.0, -0.03}, {0.86, 0.0}};
+		std::vector<std::pair<double, double>> Rock;
+		for (size_t k = 0; k + 1 < Keys.size(); ++k)
+		{
+			const int32 Cut = k + 2 < Keys.size() ? 5 : 1;
+			for (int32 q = 0; q < Cut; ++q)
+			{
+				const double T = static_cast<double>(q) / Cut, Ledge = 0.1 * CourHash(Index * 5.7 + static_cast<double>(k) * 2.9 + q * 1.3) - 0.05;
+				Rock.push_back({R * (CourMix(Keys[k].first, Keys[k + 1].first, T) * (1.0 + Ledge)), R * CourMix(Keys[k].second, Keys[k + 1].second, T) + 0.02 * k});
+			}
+		}
+		Rock.push_back({R * 0.86, 0.14});
+		Rock.push_back({0.0, 0.3});
+		M.Lathe(Far, F, Rock, 34, true, 0.35, 0.07, Index * 0.3);
 		for (int32 k = 0; k < 4; ++k)   // stalactites de roche
 		{
 			const double A = CourTau * (k + CourHash(Index * 2.0 + k)) / 4.0, D = R * 0.5;
-			M.Lathe(Far, F.Moved(std::cos(A) * D, 0, std::sin(A) * D), {{0.1, -R * (1.0 + 0.5 * CourHash(k * 3.0 + Index))}, {R * 0.13, -R * 0.6}, {R * 0.2, -R * 0.2}}, 7, false, 0.3, 0.25);
+			M.Lathe(Far, F.Moved(std::cos(A) * D, 0, std::sin(A) * D), {{0.1, -R * (1.0 + 0.5 * CourHash(k * 3.0 + Index))}, {R * 0.13, -R * 0.6}, {R * 0.2, -R * 0.2}}, 11, false, 0.3, 0.25);
 		}
 		const int32 Towers = 2 + Index % 3;
 		for (int32 k = 0; k < Towers; ++k)
@@ -437,8 +462,8 @@ namespace BSCourPieces
 			const double Ox = (k - (Towers - 1) * 0.5) * R * 0.42, Oz = (k % 2) * R * 0.3 - R * 0.1;
 			const double Th = R * (1.0 + 0.45 * ((Index + k) % 3)), W = R * (0.14 + 0.05 * CourHash(k * 2.2 + Index));
 			const FCourFrame T = F.Moved(Ox, 0, Oz);
-			M.Lathe(Far, T, {{W * 1.35, 0.0}, {W * 1.1, Th * 0.12}, {W, Th * 0.2}, {W * 0.96, Th * 0.86}, {W * 1.22, Th * 0.9}, {W * 1.22, Th * 0.98}, {W * 0.9, Th}}, 8, false, 0.45);
-			M.Spire(Far, T.Moved(0, Th, 0), W * 1.05, R * (0.75 + 0.3 * CourHash(k + Index * 1.1)), 8, 0, 0.35);
+			M.Lathe(Far, T, {{W * 1.35, 0.0}, {W * 1.1, Th * 0.12}, {W, Th * 0.2}, {W * 0.96, Th * 0.86}, {W * 1.22, Th * 0.9}, {W * 1.22, Th * 0.98}, {W * 0.9, Th}}, 12, false, 0.45);
+			M.Spire(Far, T.Moved(0, Th, 0), W * 1.05, R * (0.75 + 0.3 * CourHash(k + Index * 1.1)), 12, 0, 0.35);
 			for (int32 w = 0; w < 3; ++w)
 			{
 				const double A = CourTau * (w + CourHash(Index + k * 1.7)) / 3.0, Y = Th * (0.45 + 0.14 * w);
