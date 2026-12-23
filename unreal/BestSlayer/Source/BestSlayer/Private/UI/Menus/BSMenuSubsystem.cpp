@@ -720,6 +720,17 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 		{
 			return;
 		}
+		if (UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get(); Kept != nullptr && Profile.Suspended.IsEmpty())
+		{
+			// Un autre jeu tenait le profil à l'ouverture de l'accueil : sa partie suspendue n'a pas été annoncée
+			Kept->GetStore().TouchLock();
+			if (Kept->GetStore().HasSuspend() && !Kept->GetStore().IsReadOnly())
+			{
+				Kept->GetNotice().Say(TEXT("Une partie suspendue t'attend : reprends-la, ou lance-en une nouvelle."));
+				RefreshHome();
+				return;
+			}
+		}
 		BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
 		Session.Launch = static_cast<const FBSMenuHome&>(*Stack.Last().Screen).GetLaunch();
 		Profile.Last = Session.Launch;
@@ -891,21 +902,25 @@ void UBSMenuSubsystem::LeaveUnplayed()
 	Restart(true);
 }
 
+void UBSMenuSubsystem::RefreshHome()
+{
+	PlaySound(EBSMenuSound::Refuse);
+	Profile = BSMenuDataLoader::LoadProfile();
+	if (Stack.Num() > 0 && Widget != nullptr)
+	{
+		const TSharedPtr<FBSMenuScreen> Fresh = MakeShared<FBSMenuHome>(Catalog, Profile, EBSMenuHomePhase::Main);
+		Fresh->Env = Stack.Last().Screen->Env;
+		Stack.Last().Screen = Fresh;
+		Widget->SetScreen(Fresh);
+	}
+}
+
 void UBSMenuSubsystem::ResumeSuspended()
 {
 	UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
 	if (Kept == nullptr || !Kept->PrepareResume())
 	{
-		// Injouable : l'accueil se redessine sans elle, le profil a dit pourquoi
-		PlaySound(EBSMenuSound::Refuse);
-		Profile = BSMenuDataLoader::LoadProfile();
-		if (Stack.Num() > 0 && Widget != nullptr)
-		{
-			const TSharedPtr<FBSMenuScreen> Fresh = MakeShared<FBSMenuHome>(Catalog, Profile, EBSMenuHomePhase::Main);
-			Fresh->Env = Stack.Last().Screen->Env;
-			Stack.Last().Screen = Fresh;
-			Widget->SetScreen(Fresh);
-		}
+		RefreshHome(); // injouable : l'accueil se redessine, le profil a dit pourquoi
 		return;
 	}
 	const FBSRunSave& Save = *Kept->GetPrepared();

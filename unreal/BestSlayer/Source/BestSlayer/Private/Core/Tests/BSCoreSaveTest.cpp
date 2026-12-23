@@ -1123,6 +1123,21 @@ BS_TEST(FBSCoreSuspendRefused, "BestSlayer.Core.Suspension.Refusee")
 		BS_FALSE("fichier parti", Game.Store.HasSuspend());
 	}
 	{
+		// Fichier tenu par un antivirus : ni abîmé, ni perdu
+		FBSMemoryDisk Disk;
+		Prepare(Disk);
+		FGame Game(Disk);
+		Disk.FailRead = {"suspend.json"};
+		BS_TRUE("illisible pour l'instant", Game.Store.ReadSuspend().IsNull() && Game.Store.HasSuspend());
+		BS_EQ("pas comptée", Game.Stat("abandoned"), static_cast<int64>(0));
+		Disk.FailRead.clear();
+		BS_TRUE("puis rendue", Game.Store.ReadSuspend().IsObject());
+		// Une seconde partie suspendue par-dessus : la première compte
+		Game.Store.BeginMatch(3, "arena_solo", "severe");
+		BS_TRUE("remplacée", Game.Store.SaveSuspend(Suspended()));
+		BS_EQ("l'ancienne est un abandon", Game.Stat("abandoned"), static_cast<int64>(1));
+	}
+	{
 		FBSMemoryDisk Disk;
 		FGame Game(Disk);
 		Game.Store.BeginMatch(3, "arena_solo", "severe");

@@ -1178,6 +1178,8 @@ bool FBSProfileStore::SaveSuspend(const FBSSaveValue& Data)
 	Full.Set("data_version", Config.DataVersion);
 	Full.Set("content_hash", Config.ContentHash);
 	Full.Set("saved_at", BSSaveFile::IsoTime(Disk.NowUnix()));
+	// Une autre attendait, restée cachée quand un autre jeu tenait le profil : remplacée, elle compte
+	const FBSSaveValue Older = SuspendInfo();
 	if (!BSSaveFile::WriteAtomic(Disk, BSProfileStoreDetail::SuspendFile, BSSaveJson::Seal(Full, false)))
 	{
 		// La partie continue : un « .tmp » complet ne doit pas revenir au prochain lancement
@@ -1188,6 +1190,7 @@ bool FBSProfileStore::SaveSuspend(const FBSSaveValue& Data)
 	MatchId.clear();
 	OpenMarker = FBSSaveValue();
 	WriteMarker();
+	if (Older.IsObject()) { CountUnplayed(Older); }
 	return true;
 }
 
@@ -1203,7 +1206,14 @@ FBSSaveValue FBSProfileStore::ReadSuspend()
 		return FBSSaveValue();
 	}
 	FBSSaveValue Data;
-	const bool bSound = ReadSealed(BSProfileStoreDetail::SuspendFile, Data);
+	std::string Bytes;
+	if (!Disk.Read(BSProfileStoreDetail::SuspendFile, Bytes))
+	{
+		// Tenue par un autre programme, pas abîmée
+		Notify(TEXT("La partie suspendue ne peut pas être lue pour l'instant : son fichier est bloqué. Réessaie."));
+		return FBSSaveValue();
+	}
+	const bool bSound = BSSaveJson::Unseal(Bytes, Data);
 	const FBSSaveValue Raw = SuspendInfo();
 	const bool bSame = bSound && Data["engine"].AsText() == "unreal" && Data["format"].AsInt() == SuspendFormat
 		&& Data["data_version"].AsInt(-1) == Config.DataVersion && Data["content_hash"].AsText() == Config.ContentHash;

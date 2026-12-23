@@ -161,6 +161,8 @@ private:
 	void Travel(const FBSMenuLaunch& Launch, bool bResume = false);
 	/** Accueil, « Reprendre la partie ». */
 	void ResumeSuspended();
+	/** Relit le profil et redessine l'accueil, avec le son de refus. */
+	void RefreshHome();
 	/** Pause, « Suspendre et quitter ». */
 	void SuspendMatch();
 	/** Directeur de la partie complète de ce monde ; nul ailleurs. */
