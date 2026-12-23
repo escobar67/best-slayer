@@ -191,6 +191,8 @@ struct BESTSLAYER_API FBSVfxWave
 	float Radius() const;
 	/** Opacité et hauteur : naissance en 4 % de la course, retombée en FadeOutS. */
 	float Strength() const;
+	/** Force de la vague dans cette direction (degrés) : six pans inégaux, et entre eux un simple remous de gravats. */
+	float Lane(float Deg) const;
 	/** Hauteur relative du profil en travers (−1 = bord intérieur, 1 = front). */
 	static float Profile(float Across);
 };
@@ -292,6 +294,8 @@ struct BESTSLAYER_API FBSVfxWisp
 	float Energy = 2.f;
 	/** Taille de l'éclat à l'arrivée (m) ; 0 = aucun. */
 	float EndFlareM = 0.f;
+	/** Goutte ou lambeau à trajectoire propre : AimWisps ne la détourne pas vers le héros. */
+	bool bFree = false;
 	float DelayS = 0.f;
 	FBSVfxRamp Ramp;
 	float Age = 0.f;

@@ -122,6 +122,24 @@ struct FZoneNoise
         }
         return best;
     }
+    // Écart entre les deux centres les plus proches : 0 sur une fissure, grand au milieu d'une plaque
+    float Crack(float2 p)
+    {
+        float2 i = floor(p);
+        float a = 9.0;
+        float b = 9.0;
+        for (int y = -1; y <= 1; ++y)
+        {
+            for (int x = -1; x <= 1; ++x)
+            {
+                float2 c = i + float2(x, y);
+                float d = length(c + float2(0.1 + 0.8 * Hash(c), 0.1 + 0.8 * Hash(c + float2(7.3, 2.1))) - p);
+                b = min(b, max(a, d));
+                a = min(a, d);
+            }
+        }
+        return b - a;
+    }
 };
 FZoneNoise N;
 // Mètres : x le long de la zone, y en travers. Size = demi-longueur, demi-largeur, rayon intérieur
@@ -130,7 +148,7 @@ float2 s = float2(Seed * 97.0, Seed * 41.0);
 float corridor = (Shape > 0.5 && Shape < 1.5) ? 1.0 : 0.0;
 float r = length(p);
 // Le bord ondule vers l'extérieur seulement : aucun trait de lumière en deçà de la limite qui frappe
-float wob = 0.10 + (Pad - 0.12) * smoothstep(0.22, 0.78, N.Fbm(p * 1.15 + s + float2(T * 0.22, -T * 0.17)));
+float wob = 0.05 + 0.10 * smoothstep(0.22, 0.78, N.Fbm(p * 1.15 + s + float2(T * 0.22, -T * 0.17)));
 float d = corridor > 0.5 ? max(abs(p.x) - Size.x, abs(p.y) - Size.y) : r - Size.x;
 float edge = wob - d;
 if (Shape > 1.5)
@@ -139,9 +157,13 @@ if (Shape > 1.5)
 }
 float inside = smoothstep(0.0, 0.05, edge);
 // Plaques qui allument et éteignent le bord : jamais un cercle tracé
-float crackle = smoothstep(0.42, 0.62, N.Fbm(p * 0.85 + s * 1.7 + float2(-T * 0.10, T * 0.13)));
-float rim = inside * (1.0 - smoothstep(0.05, 0.13, edge)) * (0.10 + 0.90 * crackle);
-float halo = inside * (1.0 - smoothstep(0.0, 0.45, edge)) * (0.25 + 0.75 * crackle);
+float crackle = smoothstep(0.50, 0.66, N.Fbm(p * 0.95 + s * 1.7 + float2(-T * 0.10, T * 0.13)));
+float torn = N.Fbm(p * 4.3 + s * 0.7 + float2(T * 0.3, 0.0));
+float rim = inside * (1.0 - smoothstep(0.02, 0.05 + 0.16 * torn, edge)) * crackle;
+float halo = inside * (1.0 - smoothstep(0.0, 0.7, edge)) * (0.06 + 0.94 * crackle) * (0.4 + 0.9 * torn);
+// Le bord de la matière est rongé : elle prend dès la limite ici, 60 cm plus loin là. Aucune découpe nette au compas
+float gnaw = smoothstep(0.0, 1.0, (edge - 0.75 * smoothstep(0.35, 0.65, torn)) / 0.22) * inside;
+float scorch = inside * (1.0 - smoothstep(0.05, 0.35 + 0.7 * torn, edge)) * smoothstep(0.30, 0.60, torn);
 float live = step(0.999, Progress);
 float grain = smoothstep(0.24, 0.76, N.Fbm(p * 0.9 + s * 2.3));
 float fill = 0.0;
@@ -149,42 +171,53 @@ float front = 0.0;
 float chevron = 0.0;
 if (corridor > 0.5)
 {
-    // Couloir : un front cassé court vers le bout, des chevrons disent le sens
+    // Couloir : un front cassé court vers le bout, des lambeaux filent dans le sens du coup
     float u = p.x + Size.x + (N.Fbm(p * 1.6 + s) - 0.5) * 1.1;
     float at = Progress * (Size.x * 2.0 + 0.6);
-    fill = inside * (1.0 - smoothstep(at - 0.35, at, u)) * (1.0 - 0.45 * saturate((at - u) / 3.0));
-    front = inside * smoothstep(at - 0.7, at - 0.1, u) * (1.0 - smoothstep(at - 0.1, at, u)) * step(0.01, Progress) * (1.0 - live);
-    float c = frac((p.x + abs(p.y) * 0.9) / 1.5 - T * 0.9);
-    chevron = inside * smoothstep(0.62, 0.8, c) * (1.0 - smoothstep(0.92, 1.0, c)) * smoothstep(0.3, 0.6, N.Fbm(p * 2.1 + s)) * (1.0 - live);
+    fill = gnaw * (1.0 - smoothstep(at - 0.35, at, u)) * (1.0 - 0.45 * saturate((at - u) / 3.0));
+    front = inside * smoothstep(at - 0.7, at - 0.1, u) * (1.0 - smoothstep(at - 0.1, at, u)) * step(0.01, Progress) * (1.0 - live) * (0.25 + 0.75 * smoothstep(0.35, 0.65, torn));
+    float run = N.Fbm(float2(p.x * 0.55 - T * 1.7, p.y * 3.4) + s);
+    chevron = inside * smoothstep(0.60, 0.80, run) * (1.0 - live);
 }
 else
 {
     // Disque et couronne : la surface prend par plaques, elle est pleine au coup
     float take = Progress * 1.18;
-    fill = inside * smoothstep(grain - 0.02, grain + 0.16, take);
-    front = inside * smoothstep(grain - 0.02, grain + 0.05, take) * (1.0 - smoothstep(grain + 0.05, grain + 0.20, take)) * step(0.01, Progress);
+    fill = gnaw * smoothstep(grain - 0.02, grain + 0.16, take);
+    front = 0.55 * inside * smoothstep(grain - 0.02, grain + 0.10, take) * (1.0 - smoothstep(grain + 0.10, grain + 0.34, take)) * step(0.01, Progress) * smoothstep(0.42, 0.66, torn);
 }
-fill = max(fill, inside * live);
+fill = max(fill, gnaw * live);
 // Matière : 0 braises, 1 bulles d'acide, 2 nappes d'énergie
 float body = 0.0;
 if (Pattern < 0.5)
 {
-    float e = N.Fbm(p * 3.1 + s + float2(T * 0.12, T * 0.09));
-    body = smoothstep(0.56, 0.74, e) * (0.6 + 0.4 * sin(T * 5.0 + e * 40.0));
+    // Dalles fendues par la chaleur : la lumière vit dans les fissures, d'épaisseur inégale, la pierre reste sombre
+    float2 bend = float2(N.Fbm(p * 1.3 + s), N.Fbm(p * 1.3 - s + 4.0)) - 0.5;
+    float heat = N.Fbm(p * 0.8 + s + float2(T * 0.25, -T * 0.2));
+    float wide = 0.03 + 0.16 * smoothstep(0.35, 0.75, heat);
+    float c = N.Crack(p * 0.85 + s + bend * 1.1);
+    float thin = N.Crack(p * 2.3 - s + bend * 1.6);
+    body = (1.0 - smoothstep(wide * 0.35, wide, c)) * (0.35 + 1.1 * smoothstep(0.3, 0.7, heat))
+        + 0.35 * (1.0 - smoothstep(0.02, 0.09, thin)) * smoothstep(0.45, 0.7, heat);
+    body *= 1.5;
 }
 else if (Pattern < 1.5)
 {
-    float2 q = p * 2.1 + s + float2(0.0, T * 0.10);
-    float b = N.Cell(q);
-    float pop = 0.5 + 0.5 * sin(T * 2.4 + 9.0 * N.Hash(floor(q)));
-    body = smoothstep(0.30, 0.38, b) * (1.0 - smoothstep(0.40, 0.50, b)) * pop + 0.35 * (1.0 - smoothstep(0.0, 0.34, b));
+    // Bile épaisse : nappes luisantes qui glissent, bulles inégales et déformées, jamais des ronds au compas
+    float2 bend = float2(N.Fbm(p * 1.7 + s + T * 0.12), N.Fbm(p * 1.7 - s * 1.3 - T * 0.10)) - 0.5;
+    float2 q = p * 2.4 + s + bend * 1.5;
+    float big = N.Value(q * 0.45 + float2(3.7, T * 0.18));
+    float b = N.Cell(q) + 0.10 * (torn - 0.5);
+    float dome = 1.0 - smoothstep(0.05, 0.10 + 0.30 * big, b);
+    float shine = 1.0 - smoothstep(0.0, 0.10, abs(N.Fbm(p * 1.3 + bend * 2.4 + s) - 0.52));
+    body = dome * smoothstep(0.42, 0.7, big) * 0.75 + 0.45 * shine * shine;
 }
 else
 {
     float2 w = float2(N.Fbm(p * 0.8 + s + T * 0.35), N.Fbm(p * 0.8 - s - T * 0.28));
     body = smoothstep(0.46, 0.72, N.Fbm(p * 0.7 + w * 3.2));
 }
-body *= inside * (0.25 + 0.75 * fill);
+body *= gnaw * (0.12 + 0.88 * fill);
 // Fin : éclat, puis elle se consume par plaques, un liseré de braise sur le bord brûlé
 float keep = 1.0;
 float ember = 0.0;
@@ -194,24 +227,24 @@ if (Release > 0.0)
     float burn = smoothstep(0.2, 0.8, N.Fbm(p * 2.4 + s * 3.1));
     float gone = Release * 1.25 - 0.12;
     keep = smoothstep(gone, gone + 0.10, burn);
-    ember = inside * keep * (1.0 - smoothstep(gone + 0.10, gone + 0.30, burn));
-    flash = Flash * exp(-Release * 9.0) * inside;
+    ember = inside * keep * (1.0 - smoothstep(gone + 0.10, gone + 0.36, burn)) * smoothstep(0.36, 0.66, torn);
+    flash = Flash * exp(-Release * 9.0) * gnaw * (0.12 + 0.88 * smoothstep(0.38, 0.72, N.Fbm(p * 1.4 + s * 0.6)));
 }
 float3 facing = cross(ddx(Where), ddy(Where));
 float ground = smoothstep(0.5, 0.8, abs(facing.z) / max(length(facing), 0.000001));
 """
 
 ZONE_LIGHT = ZONE_SHAPE + r"""
-float light = 0.03 * inside + 0.02 * fill + 0.30 * body + 1.5 * rim + 0.22 * halo + 0.75 * front + 0.38 * chevron
-    + 0.02 * live * inside + Pulse * (0.03 * inside + 0.25 * body + 1.2 * rim) + 0.9 * ember + 0.8 * flash;
+float light = 0.006 * inside + 0.024 * fill * smoothstep(0.25, 0.75, N.Fbm(p * 0.7 + s * 1.9)) + 0.26 * body + 1.4 * rim + 0.20 * halo + 0.55 * front + 0.22 * chevron
+    + 0.01 * live * gnaw + Pulse * (0.035 * gnaw + 0.30 * body + 1.2 * rim + 0.25 * halo) + 0.8 * ember + 0.42 * flash;
 // Le cœur blanchit un peu : vif, sans aplat
-float white = 0.35 * saturate(rim * 0.6 + front * 0.5 + body * 0.3 + flash);
+float white = 0.22 * saturate(rim * 0.6 + front * 0.4 + body * 0.2 + 0.5 * flash);
 return lerp(Color, float3(1.0, 1.0, 1.0) * max(Color.x, max(Color.y, Color.z)), white) * Glow * light * keep * ground;
 """
 
 ZONE_COVER = ZONE_SHAPE + r"""
-float cover = 0.18 * inside + 0.22 * fill + 0.20 * body + 0.55 * rim + 0.10 * halo + 0.30 * front + 0.16 * chevron
-    + 0.06 * live * inside + 0.05 * Pulse * inside + 0.35 * ember + 0.25 * flash;
+float cover = 0.05 * inside + 0.12 * gnaw + 0.30 * fill + 0.40 * scorch + 0.20 * body + 0.55 * rim + 0.10 * halo + 0.25 * front + 0.12 * chevron
+    + 0.06 * live * gnaw + 0.05 * Pulse * gnaw + 0.35 * ember + 0.25 * flash;
 return ground * keep * min(cover, 0.85);
 """
 

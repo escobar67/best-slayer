@@ -1,5 +1,7 @@
 #include "Vfx/BSAaaExtra.h"
 
+#include "Vfx/BSAaaZone.h"
+
 namespace BSAaaExtraDetail
 {
 	const FVector Up(0, 0, 1);
@@ -67,33 +69,59 @@ FBSVfxRamp BSAaaRecipes::AcidRamp(const FBSVfxConfig& Cfg)
 
 void BSAaaRecipes::AcidFlight(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At)
 {
-	Sim.FeedTrail(Key, At, 30.f, 0.28f, 2.2f, AcidRamp(Cfg));
+	using namespace BSAaaExtraDetail;
+	const FBSVfxRamp Ramp = AcidRamp(Cfg);
+	Sim.FeedTrail(Key, At, 26.f, 0.09f, 1.5f, Ramp);
+	Sim.Burst(Cfg.Bursts.Embers, Some(1, 0.5f, 1.5f, 0.8f, 14.f), At, Up, Ramp.Body);
+	Sim.Burst(Cfg.Bursts.Debris, Some(1, 0.4f, 0.6f, 0.7f, 10.f), At, Up, Ramp.Body);
 }
 
 void BSAaaRecipes::AcidSplash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, bool bFirst)
 {
 	using namespace BSAaaExtraDetail;
 	const FBSVfxRamp Ramp = AcidRamp(Cfg);
-	// Corolle : des nappes hautes au cœur, basses et couchées vers le bord exact de la zone
-	constexpr int32 Petals = 9;
-	for (int32 I = 0; I < Petals; ++I)
+	const int32 Salt = 17 + FMath::Abs(FMath::RoundToInt(static_cast<float>(Center.X + Center.Y * 3.0)));
+	// Lambeaux de liquide : ils partent du cœur, s'arquent et retombent dans la zone, les plus longs sur son bord exact
+	const int32 Ropes = bFirst ? 16 : 11;
+	for (int32 I = 0; I < Ropes; ++I)
 	{
-		const float K = BSVfxMath::Hash(I, 17 + FMath::RoundToInt(static_cast<float>(Center.X)));
-		const FVector D = BSVfxMath::Yaw(FVector(1, 0, 0), 137.5f * static_cast<float>(I) + 40.f * K);
-		const float Out = I < 3 ? 0.18f : FMath::Lerp(0.45f, 0.78f, K);
-		FBSVfxTongue T;
-		T.Base = Center + D * (RadiusCm * Out);
-		T.HeightCm = I < 3 ? RadiusCm * FMath::Lerp(0.75f, 1.f, K) : RadiusCm * FMath::Lerp(0.3f, 0.5f, K);
-		T.RadiusCm = RadiusCm * FMath::Lerp(0.12f, 0.2f, K);
-		T.Lean = D * (I < 3 ? 0.15 : 0.55);
-		T.Life = FMath::Lerp(0.32f, 0.5f, K);
-		T.Energy = 1.9f;
-		T.DelayS = 0.02f * static_cast<float>(I % 3);
-		T.Ramp = Ramp;
-		Sim.Add(T);
+		const float K = BSVfxMath::Hash(I, Salt), Far = I % 3 == 0 ? 0.94f : FMath::Lerp(0.35f, 0.85f, K);
+		const FVector D = BSVfxMath::Yaw(FVector(1, 0, 0), 137.5f * static_cast<float>(I) + 50.f * K);
+		FBSVfxWisp W;
+		W.From = Center + D * (RadiusCm * 0.1f) + Up * 8.0;
+		W.To = Center + D * (RadiusCm * Far) + Up * 3.0;
+		W.Lift = D * (RadiusCm * Far * 0.45f) + Up * (RadiusCm * FMath::Lerp(0.7f, 1.7f, BSVfxMath::Hash(I, Salt + 1)));
+		W.Life = FMath::Lerp(0.34f, 0.58f, K);
+		W.Tail = 0.42f;
+		W.RadiusCm = FMath::Clamp(RadiusCm * FMath::Lerp(0.025f, 0.05f, K), 4.f, 11.f);
+		W.Energy = 1.35f;
+		W.DelayS = 0.05f * BSVfxMath::Hash(I, Salt + 2);
+		W.bFree = true;
+		W.Ramp = Ramp;
+		if (I % 3 != 0) { W.Ramp.Core = Ramp.Body; }
+		Sim.Add(W);
+	}
+	// Couronne : une nappe basse et large qui s'ouvre vers l'extérieur
+	for (int32 I = 0; I < 3; ++I)
+	{
+		FBSVfxBlade B;
+		B.Center = Center + Up * 10.0;
+		B.Dir = BSVfxMath::Yaw(FVector(1, 0, 0), 120.f * static_cast<float>(I) + 70.f * BSVfxMath::Hash(I, Salt + 3));
+		B.R0 = RadiusCm * 0.25f;
+		B.R1 = RadiusCm * FMath::Lerp(0.72f, 0.92f, BSVfxMath::Hash(I, Salt + 4));
+		B.HalfDeg = FMath::Lerp(34.f, 50.f, BSVfxMath::Hash(I, Salt + 5));
+		B.WidthCm = RadiusCm * 0.22f;
+		B.ThickCm = RadiusCm * FMath::Lerp(0.16f, 0.26f, BSVfxMath::Hash(I, Salt + 6));
+		B.Side = 0.f;
+		B.Life = 0.3f;
+		B.Energy = 0.9f;
+		B.Ramp = Ramp;
+		B.Ramp.Core = Ramp.Body;
+		Sim.Add(B);
 	}
 	// Gouttes lourdes qui retombent, embruns, vapeur basse
-	Sim.Burst(Cfg.Bursts.Debris, Some(12, 0.9f, 0.7f, 1.f, RadiusCm * 0.35f), Center + Up * 10.0, Up, Ramp.Deep);
+	Sim.Burst(Cfg.Bursts.Debris, Some(16, 0.9f, 0.6f, 1.f, RadiusCm * 0.35f), Center + Up * 10.0, Up, Ramp.Body);
+	Sim.Burst(Cfg.Bursts.Debris, Some(10, 1.1f, 0.9f, 1.f, RadiusCm * 0.25f), Center + Up * 10.0, Up, Ramp.Deep);
 	Sim.Burst(Cfg.Bursts.Sparks, Some(18, 0.8f, 1.1f, 1.f, RadiusCm * 0.3f), Center + Up * 15.0, Up, Ramp.Body);
 	Sim.Burst(Cfg.Bursts.Embers, Some(12, 0.9f, 1.2f, 1.1f, RadiusCm * 0.7f), Center + Up * 10.0, Up, Ramp.Body);
 	Sim.Burst(Cfg.Bursts.Smoke, Some(6, 0.8f, 1.5f, 1.1f, RadiusCm * 0.6f, 0.7f), Center + Up * 20.0, Up, BSVfxMath::Mix(Cfg.Soot, Ramp.Deep, 0.35f));
@@ -124,13 +152,13 @@ void BSAaaRecipes::AcidPuddle(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVe
 		// Bulle qui crève : petit dôme vif puis une goutte projetée
 		FBSVfxTongue T;
 		T.Base = At;
-		T.HeightCm = FMath::Lerp(14.f, 34.f, BSVfxMath::Hash(Serial, 3));
-		T.RadiusCm = T.HeightCm * 0.55f;
-		T.Life = 0.3f;
-		T.Energy = 1.3f;
+		T.HeightCm = FMath::Lerp(8.f, 20.f, BSVfxMath::Hash(Serial, 3));
+		T.RadiusCm = T.HeightCm * 1.1f;
+		T.Life = 0.26f;
+		T.Energy = 0.9f;
 		T.Ramp = AcidRamp(Cfg);
 		Sim.Add(T);
-		if (Serial % 3 == 0)
+		if (Serial % 2 == 0)
 		{
 			Sim.Burst(Cfg.Bursts.Embers, Some(2, 0.6f, 0.9f, 0.8f), At + Up * 12.0, Up, Cfg.Acid.Color);
 		}
@@ -149,8 +177,17 @@ void BSAaaRecipes::GulpFlow(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBS
 	}
 	const FBSVfxRamp Ramp = AcidRamp(Cfg);
 	const FVector2D Sharp(0.0, -1.0);
-	constexpr int32 Streams = 64;
-	constexpr int32 Steps = 5;
+	// Portée exacte de l'aspiration : un bord cassé, bas, sans remplissage (elle tire, elle ne blesse pas)
+	FBSAaaZoneMark Reach;
+	Reach.Center = Feet;
+	Reach.HalfAlong = Reach.HalfAcross = RadiusCm;
+	Reach.Color = Ramp.Body;
+	Reach.Progress = 0.45f * K;
+	Reach.bPersistent = true;
+	Reach.Seed = 61;
+	BSAaaZone::Curtain(Reach, TimeS, Glow);
+	constexpr int32 Streams = 52;
+	constexpr int32 Steps = 9;
 	for (int32 I = 0; I < Streams; ++I)
 	{
 		// Chaque filet naît au bord de l'aspiration, rase le sol, puis s'enroule et monte dans la gueule
@@ -168,37 +205,56 @@ void BSAaaRecipes::GulpFlow(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBS
 			const FVector Ground = Feet + BSVfxMath::Yaw(FVector(1, 0, 0), Start + 55.f * In) * (Born * (1.f - In)) + FVector(0, 0, Lift);
 			return Ground + (Mouth - Ground) * BSVfxMath::SmoothStep(0.55f, 1.f, U);
 		};
-		const float Len = 0.13f;
+		// Tête large et vive côté gueule, queue qui s'effile côté bord : le sens se lit même sur une image arrêtée
+		const float Len = 0.24f;
 		const float Fade = FMath::Clamp(T / 0.15f, 0.f, 1.f) * FMath::Clamp((1.f - T) / 0.1f, 0.f, 1.f) * K;
 		for (int32 S = 0; S < Steps; ++S)
 		{
 			const float S0 = static_cast<float>(S) / Steps, S1 = static_cast<float>(S + 1) / Steps;
 			const FVector P0 = At(T - Len * (1.f - S0)), P1 = At(T - Len * (1.f - S1));
-			const FVector Side = FVector::CrossProduct((P1 - P0).GetSafeNormal(), View.Fwd).GetSafeNormal() * FMath::Lerp(2.5f, 6.f, BSVfxMath::Hash(I, 6));
+			const FVector Side = FVector::CrossProduct((P1 - P0).GetSafeNormal(), View.Fwd).GetSafeNormal() * FMath::Lerp(4.f, 10.f, BSVfxMath::Hash(I, 6));
 			const FLinearColor C0 = BSVfxMath::WithAlpha(I % 4 == 0 ? Ramp.Core : Ramp.Body, 0.42f * Fade * S0 * S0), C1 = BSVfxMath::WithAlpha(I % 4 == 0 ? Ramp.Core : Ramp.Body, 0.42f * Fade * S1 * S1);
-			Glow.Quad(P0 - Side * S0, P0 + Side * S0, P1 + Side * S1, P1 - Side * S1, C0, C0, C1, C1, Sharp, Sharp, Sharp, Sharp);
+			const double Cell = 10.0 * (1 + I % 8);
+			Glow.Quad(P0 - Side * S0, P0 + Side * S0, P1 + Side * S1, P1 - Side * S1, C0, C0, C1, C1, FVector2D(-1.0, Cell + 0.99 * S0), FVector2D(1.0, Cell + 0.99 * S0), FVector2D(1.0, Cell + 0.99 * S1), FVector2D(-1.0, Cell + 0.99 * S1));
+			if (S + 1 == Steps)
+			{
+				const FVector Nose = P1 + (P1 - P0).GetSafeNormal() * (Side.Size() * 1.8);
+				Glow.Tri(P1 - Side, P1 + Side, Nose, C1, C1, BSVfxMath::WithAlpha(Ramp.Core, 0.6f * Fade), Sharp, Sharp, Sharp);
+			}
 		}
 	}
 }
 
-void BSAaaRecipes::GulpMaw(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBSAaaView& View, const FVector& Mouth, float TimeS, float K)
+void BSAaaRecipes::GulpMaw(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBSAaaView& View, const FVector& Mouth, float TimeS, float K, bool bCalm)
 {
 	if (K <= 0.01f)
 	{
 		return;
 	}
-	// Gorge à vif, qui bat : l'endroit où frapper se lit sans texte
+	// Gorge à vif : un tourbillon de bile qui s'enroule vers un fond sombre ; l'endroit où frapper se lit sans texte
 	const FBSVfxRamp Ramp = AcidRamp(Cfg);
-	const float Beat = 0.7f + 0.3f * FMath::Sin(TimeS * 11.f);
+	const float Beat = 0.75f + 0.25f * FMath::Sin(TimeS * 2.f * PI * (bCalm ? 0.7f : 1.8f));
 	const FVector2D Sharp(0.0, -1.0);
-	for (int32 I = 0; I < 11; ++I)
+	const FVector At = Mouth - View.Fwd * 35.0;
+	constexpr int32 Arms = 5, Steps = 12;
+	for (int32 I = 0; I < Arms; ++I)
 	{
-		const float A = 2.f * PI * (static_cast<float>(I) + 0.5f * BSVfxMath::Hash(I, 9)) / 11.f - TimeS * 1.4f;
-		const float Long = 95.f * (0.55f + 0.45f * BSVfxMath::Hash(I, 21 + FMath::FloorToInt(TimeS * 12.f)));
-		const FVector D = View.Right * FMath::Cos(A) + View.Up * FMath::Sin(A);
-		const FVector W = (View.Up * FMath::Cos(A) - View.Right * FMath::Sin(A)) * 20.0;
-		const FVector At = Mouth - View.Fwd * 35.0;
-		Glow.Tri(At - W, At + W, At + D * Long, BSVfxMath::WithAlpha(Ramp.Core, 0.5f * Beat * K), BSVfxMath::WithAlpha(Ramp.Body, 0.35f * Beat * K), BSVfxMath::WithAlpha(Ramp.Body, 0.f), Sharp, Sharp, Sharp);
+		const float Turn = 2.f * PI * (static_cast<float>(I) + 0.5f * BSVfxMath::Hash(I, 9)) / Arms - TimeS * 2.6f;
+		const float Wide = FMath::Lerp(105.f, 135.f, BSVfxMath::Hash(I, 21));
+		const auto Spot = [&](float T, float Off)
+		{
+			const float A = Turn - 3.4f * T, R = (Wide * FMath::Pow(1.f - T, 1.3f) + 24.f) + Off;
+			return At + (View.Right * FMath::Cos(A) + View.Up * (0.8f * FMath::Sin(A))) * R;
+		};
+		const double Cell = 10.0 * (1 + I);
+		for (int32 S = 0; S < Steps; ++S)
+		{
+			const float T0 = static_cast<float>(S) / Steps, T1 = static_cast<float>(S + 1) / Steps;
+			const float H0 = 22.f * FMath::Sin(PI * FMath::Min(T0 + 0.08f, 1.f)), H1 = 22.f * FMath::Sin(PI * FMath::Min(T1 + 0.08f, 1.f));
+			const FLinearColor C0 = BSVfxMath::WithAlpha(BSVfxMath::Mix(Ramp.Body, Ramp.Core, T0 * T0), 0.6f * Beat * K * FMath::Min(T0 * 4.f, 1.f));
+			const FLinearColor C1 = BSVfxMath::WithAlpha(BSVfxMath::Mix(Ramp.Body, Ramp.Core, T1 * T1), 0.6f * Beat * K * FMath::Min(T1 * 4.f, 1.f));
+			Glow.Quad(Spot(T0, -H0), Spot(T0, H0), Spot(T1, H1), Spot(T1, -H1), C0, C0, C1, C1, FVector2D(-1.0, Cell + 0.99 * T0), FVector2D(1.0, Cell + 0.99 * T0), FVector2D(1.0, Cell + 0.99 * T1), FVector2D(-1.0, Cell + 0.99 * T1));
+		}
 	}
 }
 

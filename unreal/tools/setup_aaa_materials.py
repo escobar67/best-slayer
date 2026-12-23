@@ -116,7 +116,10 @@ return Out * (Radius * (pinch * (1.0 + Wobble * n * 2.0) - 1.0));
 BEAM_LOOK = NOISE + r"""
 float along = UV.y * Length;
 float u = abs(UV.x * 2.0 - 1.0); // replié : aucune couture le long du tube
-float body = pow(max(Facing, 0.0001), EdgePower);
+// Une gaine rongée n'a pas de contour : elle se fond bien avant sa silhouette, sinon le laser se lit comme un tube
+float body = pow(max(Facing, 0.0001), EdgePower + (Erosion > 0.0 ? 1.4 : 0.6));
+// Le cœur respire : paquets d'énergie serrés puis creux, jamais une barre blanche unie
+float surge = (Erosion > 0.0 ? 1.0 : 0.55) * (0.22 + 1.1 * smoothstep(0.2, 0.8, N.Value(float2(along * 0.55 - 9.0 * T, 3.1))));
 // Stries fines qui filent le long du faisceau
 float s = 0.6 * N.Value(float2(u * 5.0, along * 0.35 - 10.5 * T)) + 0.4 * N.Value(float2(u * 12.0, along * 0.945 - 16.8 * T));
 float k = lerp(1.0, 0.25 + 1.6 * smoothstep(0.35, 0.85, s), Streaks);
@@ -131,7 +134,7 @@ if (Erosion > 0.0)
 }
 float caps = smoothstep(0.0, 0.25, along) * smoothstep(0.0, 1.0, Length - along);
 // Tiré droit vers la caméra, il s'efface au lieu de blanchir l'écran
-return Tint * (Intensity * Gain * body * k * ring * wisp * caps * smoothstep(2.5, 9.0, Near * 0.01));
+return Tint * (Intensity * Gain * body * surge * k * ring * wisp * caps * smoothstep(2.5, 9.0, Near * 0.01));
 """
 
 PUNCH_UV = r"""

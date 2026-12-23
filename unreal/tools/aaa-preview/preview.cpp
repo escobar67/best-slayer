@@ -292,7 +292,7 @@ namespace
 					if (U < 0 || U > 1 || Vv < 0 || Vv > 1) { continue; }
 					const Hlsl::float2 UV(U, Vv);
 					const Hlsl::float3 Size(Z.HalfAlong * 0.01f, Z.HalfAcross * 0.01f, Z.InnerCm * 0.01f), Where = F3(P);
-					const float Seed = (Z.Seed % 1000) / 1000.f, Pulse = Z.Release > 0 ? 0.f : BSAaaZone::Pulse(Z.Progress, TimeS), Pattern = (float)BSAaaZone::PatternOf(Z.Color);
+					const float Seed = (Z.Seed % 1000) / 1000.f, Pulse = Z.Release > 0 || Z.bPersistent ? 0.f : BSAaaZone::Pulse(Z.Progress, TimeS), Pattern = (float)BSAaaZone::PatternOf(Z.Color);
 					const float Op = Hlsl::ZONE_COVER(Where, UV, Size, TimeS, Z.Progress, Seed, (float)Z.Shape, Pad * 0.01f, Pattern, Z.Release, Pulse, Z.Flash);
 					const Px Light = Of(Hlsl::ZONE_LIGHT(Where, UV, Size, TimeS, Z.Progress, Seed, (float)Z.Shape, Pad * 0.01f, Pattern, Z.Release, Pulse, Z.Flash, F3(Z.Color), 6.f));
 					Base = Mix(Base, Px{Z.Color.R * .05f, Z.Color.G * .05f, Z.Color.B * .05f}, Op);
@@ -514,7 +514,7 @@ int main(int Argc, char** Argv)
 		{"zone_couloir_vert", {.25f, .6f, .88f, 1.f}, [&](FScene& S, float T) { Life(S, T, 1, FVector(500, 0, 0), 700, BeamCfg.HalfWidthCm(), 0, Green, 500); }},
 		{"zone_couronne_violet", {.3f, .72f, .88f, 1.f}, [&](FScene& S, float T) { Life(S, T, 2, FVector(600, 0, 0), 600, 600, 300, Violet, 222); }, HighEye, HighAim},
 		{"zone_flaque_acide", {.2f, .8f, 1.5f, 2.2f}, [&](FScene& S, float T) {
-			S.Zones.clear(); FBSAaaZoneMark Z = Zone(0, FVector(330, 60, 0), 170, 170, 0, FLinearColor(.11f, .34f, .03f), 1.f - .6f * T / 2.5f, 0, 74); Z.Flash = 0; S.Zones.push_back(Z);
+			S.Zones.clear(); FBSAaaZoneMark Z = Zone(0, FVector(330, 60, 0), 170, 170, 0, FLinearColor(.11f, .34f, .03f), .95f, .6f * std::clamp((T / 2.5f - .72f) / .28f, 0.f, 1.f), 74); Z.Flash = 0; Z.bPersistent = true; S.Zones.push_back(Z);
 			BSAaaRecipes::AcidPuddle(S.Sim, C, FVector(330, 60, 0), 170.f, T / 2.5f, Dt, Debt, Serial); }},
 		{"broyeurs", {.2f, .5f, .8f, 1.1f}, [&](FScene& S, float T) {
 			TArray<FBSAaaZoneMark> B; BSAaaZone::GrinderBands(FVector(300, 0, 0), 900.f, 300.f, Red, B); S.Zones.clear(); for (const FBSAaaZoneMark& Z : B) { S.Zones.push_back(Z); }

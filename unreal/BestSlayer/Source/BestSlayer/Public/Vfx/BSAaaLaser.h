@@ -51,6 +51,8 @@ class BESTSLAYER_API FBSAaaLaser
 {
 public:
 	FBSAaaLaserConfig Config;
+	/** Photosensible : rien ne bat plus de deux fois par seconde. */
+	bool bCalm = false;
 
 	/** Avance d'une image ; Burst reçoit gerbes et lumières. */
 	void Step(const FBSAaaLaserPose& NewPose, float Dt, FBSVfxSim& Sim, const FBSVfxConfig& Vfx);
@@ -71,6 +73,10 @@ public:
 
 private:
 	FBSAaaLaserPose Pose;
+	/** Oscillation 0 à 1 à Hz tours par seconde, ramenée sous 1,5 Hz en mode photosensible. */
+	float Beat(float Hz) const;
+	/** Boule de plasma : halo rond fondu et langues déchirées qui coulent vers Lean. */
+	void Plasma(const FBSAaaView& View, const FVector& At, const FVector& Lean, float SizeCm, float EnergyShare, int32 Seed, FBSVfxMesh& Glow) const;
 	float Time = 0.f, FiredT = 0.f, MoteDebt = 0.f, FluxDebt = 0.f, CrackleIn = 0.f;
 	int32 Serial = 0;
 	bool bWasFiring = false, bWasLocked = false;

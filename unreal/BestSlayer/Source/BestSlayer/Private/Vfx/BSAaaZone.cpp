@@ -19,12 +19,12 @@ namespace BSAaaZoneDetail
 		float Alpha;
 		FBSVfxMesh& Glow;
 
-		float Wander(float S) const { return 1.f + 26.f * Drift(S / 90.f, Mark.Seed + 3); }
+		float Wander(float S) const { return 2.f + 11.f * Drift(S / 90.f, Mark.Seed + 3); }
 
 		void Side(const FVector& A, const FVector& B, float S0, float S1) const
 		{
 			const float N0 = Drift(S0 / 85.f + TimeS * 0.9f, Mark.Seed + 7), N1 = Drift(S1 / 85.f + TimeS * 0.9f, Mark.Seed + 7);
-			const float K0 = BSVfxMath::SmoothStep(0.38f, 0.75f, N0), K1 = BSVfxMath::SmoothStep(0.38f, 0.75f, N1);
+			const float K0 = BSVfxMath::SmoothStep(0.46f, 0.74f, N0), K1 = BSVfxMath::SmoothStep(0.46f, 0.74f, N1);
 			if (K0 + K1 < 0.02f)
 			{
 				return;
@@ -80,21 +80,28 @@ int32 BSAaaZone::PatternOf(const FLinearColor& Color)
 	return Color.B >= Max ? 2 : Color.G >= Max ? 1 : 0;
 }
 
-float BSAaaZone::Pulse(float Progress, float TimeS)
+bool BSAaaZone::Struck(float Progress, float LastStep)
+{
+	// L'image du coup manque toujours : la jauge s'arrête un pas avant 1
+	return Progress + FMath::Max(LastStep * 1.6f, 0.01f) >= 1.f;
+}
+
+float BSAaaZone::Pulse(float Progress, float TimeS, bool bCalm)
 {
 	if (Progress <= PulseFrom || Progress >= 0.999f)
 	{
 		return 0.f;
 	}
-	return (Progress - PulseFrom) / (1.f - PulseFrom) * (0.5f + 0.5f * FMath::Sin(TimeS * 2.f * PI * PulseHz));
+	const float Rise = (Progress - PulseFrom) / (1.f - PulseFrom);
+	return bCalm ? 0.7f * Rise : Rise * (0.5f + 0.5f * FMath::Sin(TimeS * 2.f * PI * PulseHz));
 }
 
-void BSAaaZone::Curtain(const FBSAaaZoneMark& Mark, float TimeS, FBSVfxMesh& Glow)
+void BSAaaZone::Curtain(const FBSAaaZoneMark& Mark, float TimeS, FBSVfxMesh& Glow, bool bCalm)
 {
 	const float Live = Mark.Progress >= 0.999f ? 1.f : 0.f;
 	const float Out = 1.f - BSVfxMath::SmoothStep(0.35f, 1.f, Mark.Release);
-	const float Flash = Mark.Release > 0.f ? 1.6f * FMath::Exp(-Mark.Release * 9.f) : 0.f;
-	const float Alpha = (0.05f + 0.07f * Mark.Progress + 0.05f * Live + 0.14f * Pulse(Mark.Progress, TimeS)) * (1.f + Flash) * Out;
+	const float Flash = Mark.Release > 0.f ? Mark.Flash * FMath::Exp(-Mark.Release * 9.f) : 0.f;
+	const float Alpha = (0.05f + 0.07f * Mark.Progress + 0.05f * Live + (Mark.bPersistent ? 0.f : 0.14f * Pulse(Mark.Progress, TimeS, bCalm))) * (1.f + Flash) * Out;
 	if (Alpha < 0.002f)
 	{
 		return;
@@ -141,6 +148,8 @@ void BSAaaZone::GrinderBands(const FVector& SafeCenter, float InnerEdgeCm, float
 		M.HalfAlong = bAlongY ? InnerEdgeCm + MarginCm : InnerEdgeCm;
 		M.Color = Color;
 		M.Progress = 1.f;
+		M.bPersistent = true;
+		M.Flash = 0.f;
 		M.Seed = 41 + I;
 	}
 }

@@ -550,6 +550,7 @@ void ABSAaaWorld::SetPhotosensitive(bool bOn)
 {
 	Gate.bPhotosensitive = bOn;
 	Flip.bPhotosensitive = bOn;
+	Laser.bCalm = bOn;
 	Punch.Scale = bOn ? 0.3f : 1.f;
 }
 
@@ -563,6 +564,12 @@ FLinearColor ABSAaaWorld::HeroTint(const UObject* Context, const FLinearColor& F
 {
 	const ABSAaaWorld* W = Find(Context);
 	return W && !W->HeroId.IsNone() ? W->HeroColor : Fallback;
+}
+
+bool ABSAaaWorld::DrawsBeam(const UObject* Context)
+{
+	const ABSAaaWorld* W = Find(Context);
+	return W && W->Beams.Num() > 0;
 }
 
 bool ABSAaaWorld::ReplacesFlares(const UObject* Context)
@@ -590,6 +597,7 @@ void ABSAaaWorld::FeedZone(const UObject* Host, int32 ZoneId, const FBSAaaZoneMa
 	{
 		if (Zone.Key == Key)
 		{
+			Zone.LastStep = FMath::Max(Mark.Progress - Zone.Mark.Progress, 0.f);
 			Zone.Mark = Mark;
 			Zone.bFed = true;
 			return;
@@ -608,11 +616,16 @@ void ABSAaaWorld::StepZones(float Dt)
 		FZone& Zone = Zones[I];
 		if (!Zone.bFed)
 		{
-			// Retirée avant son coup : interrompue, elle disparaît sans flamber
-			if (Zone.Mark.Progress >= BSAaaZone::ReleaseFrom)
+			FBurn& Burn = Burns.AddDefaulted_GetRef();
+			Burn.Mark = Zone.Mark;
+			if (Zone.Mark.bPersistent || !BSAaaZone::Struck(Zone.Mark.Progress, Zone.LastStep))
 			{
-				FBurn& Burn = Burns.AddDefaulted_GetRef();
-				Burn.Mark = Zone.Mark;
+				// Interrompue ou simplement finie : elle se retire vite, sans l'éclat d'un coup
+				Burn.Mark.Flash = 0.f;
+				Burn.Age = BSAaaZone::CancelledFromS;
+			}
+			else
+			{
 				Burn.Mark.Progress = 1.f;
 			}
 			Zones.RemoveAt(I);
@@ -673,11 +686,11 @@ void ABSAaaWorld::DrawGlow(FBSVfxMesh& Glow)
 {
 	for (const FZone& Zone : Zones)
 	{
-		BSAaaZone::Curtain(Zone.Mark, Clock, Glow);
+		BSAaaZone::Curtain(Zone.Mark, Clock, Glow, Gate.bPhotosensitive);
 	}
 	for (const FBurn& Burn : Burns)
 	{
-		BSAaaZone::Curtain(Burn.Mark, Clock, Glow);
+		BSAaaZone::Curtain(Burn.Mark, Clock, Glow, Gate.bPhotosensitive);
 	}
 	const float EnergyRef = Vfx.IsValid() ? Vfx->GetEnergyRef() : 4.f;
 	Laser.Build(View, EnergyRef, Glow);
@@ -686,7 +699,7 @@ void ABSAaaWorld::DrawGlow(FBSVfxMesh& Glow)
 		const FVector Mouth = ToadMouth(*Boss);
 		const FVector Feet = Boss->GetActorLocation() - FVector(0, 0, Boss->GetSimpleCollisionHalfHeight());
 		BSAaaRecipes::GulpFlow(Glow, Vfx->GetConfig(), View, Mouth, Feet, Boss->GetGulpRadiusCm(), Clock, GulpK);
-		BSAaaRecipes::GulpMaw(Glow, Vfx->GetConfig(), View, Mouth, Clock, GulpK);
+		BSAaaRecipes::GulpMaw(Glow, Vfx->GetConfig(), View, Mouth, Clock, GulpK, Gate.bPhotosensitive);
 	}
 	if (Recycler.IsValid() && Vfx.IsValid())
 	{

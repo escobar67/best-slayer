@@ -2,6 +2,7 @@
 
 #include "Components/DecalComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Vfx/BSAaaWorld.h"
 
 void BSAaaZoneDecal::Apply(UDecalComponent& Decal, UMaterialInstanceDynamic* Material, const FBSAaaZoneMark& Mark, float HalfDepthCm, float TimeS)
 {
@@ -18,6 +19,7 @@ void BSAaaZoneDecal::Apply(UDecalComponent& Decal, UMaterialInstanceDynamic* Mat
 	{
 		return;
 	}
+	const bool bCalm = ABSAaaWorld::IsPhotosensitive(&Decal);
 	constexpr float MeterPerCm = 0.01f;
 	Material->SetVectorParameterValue(TEXT("Color"), Mark.Color);
 	Material->SetVectorParameterValue(TEXT("Size"), FLinearColor(Mark.HalfAlong * MeterPerCm, Mark.HalfAcross * MeterPerCm, Mark.InnerCm * MeterPerCm, 0.f));
@@ -26,7 +28,7 @@ void BSAaaZoneDecal::Apply(UDecalComponent& Decal, UMaterialInstanceDynamic* Mat
 	Material->SetScalarParameterValue(TEXT("Pattern"), static_cast<float>(BSAaaZone::PatternOf(Mark.Color)));
 	Material->SetScalarParameterValue(TEXT("Seed"), static_cast<float>(FMath::Abs(Mark.Seed) % 1000) / 1000.f);
 	Material->SetScalarParameterValue(TEXT("Progress"), FMath::Clamp(Mark.Progress, 0.f, 1.f));
-	Material->SetScalarParameterValue(TEXT("Pulse"), Mark.Release > 0.f ? 0.f : BSAaaZone::Pulse(Mark.Progress, TimeS));
+	Material->SetScalarParameterValue(TEXT("Pulse"), Mark.Release > 0.f || Mark.bPersistent ? 0.f : BSAaaZone::Pulse(Mark.Progress, TimeS, bCalm));
 	Material->SetScalarParameterValue(TEXT("Release"), Mark.Release);
-	Material->SetScalarParameterValue(TEXT("Flash"), Mark.Flash);
+	Material->SetScalarParameterValue(TEXT("Flash"), bCalm ? FMath::Min(Mark.Flash, 0.4f) : Mark.Flash);
 }

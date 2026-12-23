@@ -251,6 +251,8 @@ void ABSAaaWorld::ShieldBlock(const AActor* Tank, const FVector& From)
 	{
 		return;
 	}
+	W->BlockedBy = Tank;
+	W->BlockedAt = W->Clock;
 	const FVector At = Tank->GetActorLocation();
 	const FVector Out = (From - At).GetSafeNormal2D();
 	const FVector Face = At + Out * (Tank->GetSimpleCollisionRadius() + 25.0);
@@ -407,6 +409,10 @@ void ABSAaaWorld::HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinis
 	if (!Target || !HeroPawn.IsValid())
 	{
 		return;
+	}
+	if (BlockedBy.Get() == Target && BlockedAt == Clock)
+	{
+		return; // paré à cette image : le bouclier a déjà répondu
 	}
 	const FVector At = Contact(*Target, HeroPawn->GetActorLocation());
 	const FVector Along = Dir.IsNearlyZero() ? (Target->GetActorLocation() - HeroPawn->GetActorLocation()).GetSafeNormal2D() : Dir.GetSafeNormal();

@@ -432,6 +432,7 @@ void UBSMatchCrapaudFx::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	constexpr int32 JetKey = 300000;
 	// Les effets AAA dessinent laser, crachats en vol et chaîne : les formes simples ne servent que sans eux
 	const bool bRich = ABSAaaWorld::Find(this) != nullptr;
+	const bool bRichBeam = ABSAaaWorld::DrawsBeam(this);
 	const FVector Mouth = Toad->GetActorLocation() + Toad->GetActorForwardVector() * 150.f;
 	for (FMark& M : Marks)
 	{
@@ -471,7 +472,10 @@ void UBSMatchCrapaudFx::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		Acid.Center = Pool.Center;
 		Acid.HalfAcross = Acid.HalfAlong = Pool.RadiusCm;
 		Acid.Color = FLinearColor(0.11f, 0.34f, 0.03f);
-		Acid.Progress = 1.f - 0.6f * Pool.Progress;
+		// Installée, elle ne bat pas comme une annonce ; elle se retire par plaques sur la fin, sans éclat
+		Acid.bPersistent = true;
+		Acid.Progress = 0.95f;
+		Acid.Release = 0.6f * FMath::Clamp((Pool.Progress - 0.72f) / 0.28f, 0.f, 1.f);
 		Acid.Flash = 0.f;
 		Place(MarkOf(PuddleKey + Pool.Id), Acid);
 	}
@@ -495,9 +499,9 @@ void UBSMatchCrapaudFx::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		Lane.Progress = Step == EBSCrapaudJetStep::Fire ? 1.f : Toad->GetCorridorProgress();
 		Place(MarkOf(JetKey), Lane);
 	}
-	Beam->SetVisibility(bLine && !bRich);
-	BeamCore->SetVisibility(bLine && !bRich && Step == EBSCrapaudJetStep::Fire);
-	if (bLine && !bRich)
+	Beam->SetVisibility(bLine && !bRichBeam);
+	BeamCore->SetVisibility(bLine && !bRichBeam && Step == EBSCrapaudJetStep::Fire);
+	if (bLine && !bRichBeam)
 	{
 		// Trait fin qui s'épaissit avec la chauffe, puis colonne de laser
 		const float Width = Step == EBSCrapaudJetStep::Fire ? 95.f * FMath::Max(Toad->GetJetFire(), 0.08f) : 5.f + 11.f * Toad->GetJetCharge();

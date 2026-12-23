@@ -148,8 +148,8 @@ void ABSMatchEgg::Tick(float DeltaSeconds)
 	if (bModel)
 	{
 		Hull->SetRelativeScale3D(FVector(1.f / Wobble, 1.f / Wobble, Wobble));
-		// Le cœur gonfle jusqu'à percer la coque : le plus urgent à casser se voit
-		const float Swell = FMath::Lerp(0.4f, 1.06f, GetHatchProgress());
+		// Le cœur gonfle jusqu'à luire par les creux de la coque, sans jamais en sortir : le plus urgent à casser se voit
+		const float Swell = FMath::Lerp(0.4f, 0.94f, GetHatchProgress());
 		BSMatchShapes::Resize(Yolk, FVector(Wide * Swell, Wide * Swell, Half * 1.6f * Swell));
 		BSMatchShapes::Paint(Yolk, FLinearColor(0.30f, 0.90f, 0.06f), 2.f + 10.f * GetHatchProgress());
 		return;

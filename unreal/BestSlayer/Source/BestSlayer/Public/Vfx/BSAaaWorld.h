@@ -88,6 +88,8 @@ public:
 	static FLinearColor HeroTint(const UObject* Context, const FLinearColor& Fallback);
 	/** Portée de la lumière d'un coup : elle éclaire la cible, pas le sol de l'arène. */
 	static constexpr float HitLightRangeCm = 210.f;
+	/** Vrai si le laser en volume est prêt : sinon la forme simple de Match/ reste affichée. */
+	static bool DrawsBeam(const UObject* Context);
 	/** Vrai si les planches animées remplacent les étoiles d'impact dessinées par ABSCombatFx et ABSMatchFx. */
 	static bool ReplacesFlares(const UObject* Context);
 
@@ -140,9 +142,13 @@ private:
 	float Clock = 0.f;
 	float LastDeathS = -10.f, LastElementS = -10.f;
 	FVector LastDeathAt = FVector::ZeroVector;
+	int32 DeathWave = 0, DeathsMerged = 0;
+	/** Dernier coup paré : le même coup ne joue pas en plus l'impact d'un coup qui porte. */
+	TWeakObjectPtr<const AActor> BlockedBy;
+	float BlockedAt = -1.f;
 
 	// --- Zones ---
-	struct FZone { uint64 Key = 0; FBSAaaZoneMark Mark; bool bFed = false; };
+	struct FZone { uint64 Key = 0; FBSAaaZoneMark Mark; bool bFed = false; float LastStep = 0.f; };
 	struct FBurn { FBSAaaZoneMark Mark; float Age = 0.f; };
 	TArray<FZone> Zones;
 	TArray<FBurn> Burns;

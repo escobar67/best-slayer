@@ -88,6 +88,54 @@ bool FBSAaaLaserConfig::Load(const FBSFlatJson& Bosses, TArray<FString>& OutErro
 	return OutErrors.Num() == Before;
 }
 
+float FBSAaaLaser::Beat(float Hz) const
+{
+	return 0.5f + 0.5f * FMath::Sin(Time * 2.f * PI * (bCalm ? FMath::Min(Hz, 1.5f) : Hz));
+}
+
+void FBSAaaLaser::Plasma(const FBSAaaView& View, const FVector& At, const FVector& Lean, float SizeCm, float EnergyShare, int32 Seed, FBSVfxMesh& Glow) const
+{
+	using BSVfxMath::WithAlpha;
+	using BSVfxMath::Hash;
+	const FVector2D Sharp(0.0, -1.0);
+	const auto Around = [&](float A) { return View.Right * FMath::Cos(A) + View.Up * FMath::Sin(A); };
+	// Bruit continu en temps : la boule bouillonne, elle ne clignote pas
+	const auto Boil = [&](int32 I, float Hz)
+	{
+		const float T = Time * (bCalm ? FMath::Min(Hz, 1.5f) : Hz) + 7.f * Hash(I, Seed);
+		const int32 K = FMath::FloorToInt(T);
+		const float F = T - static_cast<float>(K);
+		return FMath::Lerp(Hash(I * 31 + K, Seed + 1), Hash(I * 31 + K + 1, Seed + 1), F * F * (3.f - 2.f * F));
+	};
+	constexpr int32 Sides = 18;
+	const FLinearColor Clear = WithAlpha(Config.Color, 0.f);
+	for (int32 I = 0; I < Sides; ++I)
+	{
+		const float A0 = 2.f * PI * static_cast<float>(I) / Sides, A1 = 2.f * PI * static_cast<float>(I + 1) / Sides;
+		const auto Rim = [&](int32 K, float A) { return Around(A) * (SizeCm * FMath::Lerp(0.42f, 0.68f, Boil(K % Sides, 4.f))); };
+		const FVector R0 = Rim(I, A0), R1 = Rim(I + 1, A1);
+		Glow.Tri(At, At + R0 * 0.55, At + R1 * 0.55, WithAlpha(Config.Core, 0.75f * EnergyShare), WithAlpha(Config.Color, 0.3f * EnergyShare), WithAlpha(Config.Color, 0.3f * EnergyShare), Sharp, Sharp, Sharp);
+		Glow.Quad(At + R0 * 0.55, At + R1 * 0.55, At + R1 * 1.5, At + R0 * 1.5, WithAlpha(Config.Color, 0.3f * EnergyShare), WithAlpha(Config.Color, 0.3f * EnergyShare), Clear, Clear, Sharp, Sharp, Sharp, Sharp);
+	}
+	// Langues de matière : larges, déchirées par le bruit du matériau, plus longues du côté où la matière part
+	constexpr int32 Tongues = 9;
+	const FVector Pull(FVector::DotProduct(Lean, View.Right), FVector::DotProduct(Lean, View.Up), 0.0);
+	for (int32 I = 0; I < Tongues; ++I)
+	{
+		const float A = 2.f * PI * (static_cast<float>(I) + 0.8f * Hash(I, Seed + 5)) / Tongues + 0.5f * (Boil(I + 40, 1.2f) - 0.5f);
+		const FVector D = Around(A);
+		const float Toward = 0.6f + 0.35f * static_cast<float>(FMath::Max(Pull.X * FMath::Cos(A) + Pull.Y * FMath::Sin(A), 0.0));
+		const float Long = SizeCm * Toward * FMath::Lerp(0.7f, 1.35f, Boil(I + 60, 3.f));
+		const FVector W = (View.Up * FMath::Cos(A) - View.Right * FMath::Sin(A)) * (SizeCm * FMath::Lerp(0.16f, 0.3f, Hash(I, Seed + 6)));
+		const FVector Bend = W * (1.6 * (Boil(I + 80, 1.6f) - 0.5f));
+		const double Cell = 10.0 * (1 + (I + Seed) % 8);
+		const FVector Mid = At + D * (Long * 0.55f) + Bend * 0.4, End = At + D * Long + Bend;
+		const FLinearColor Hot = WithAlpha(I % 3 == 0 ? Config.Core : Config.Color, 0.6f * EnergyShare), Warm = WithAlpha(Config.Color, 0.42f * EnergyShare);
+		Glow.Quad(At - W * 0.5, At + W * 0.5, Mid + W, Mid - W, Hot, Hot, Warm, Warm, FVector2D(-1.0, Cell), FVector2D(1.0, Cell), FVector2D(1.0, Cell + 0.5), FVector2D(-1.0, Cell + 0.5));
+		Glow.Quad(Mid - W, Mid + W, End + W * 0.35, End - W * 0.35, Warm, Warm, Clear, Clear, FVector2D(-1.0, Cell + 0.5), FVector2D(1.0, Cell + 0.5), FVector2D(1.0, Cell + 0.99), FVector2D(-1.0, Cell + 0.99));
+	}
+}
+
 float FBSAaaLaser::Open() const
 {
 	return Pose.bFiring ? 1.f + Config.OpenBurst * (1.f - FMath::Clamp(FiredT / FMath::Max(Config.OpenTime, 0.01f), 0.f, 1.f)) : 1.f;
@@ -228,7 +276,7 @@ void FBSAaaLaser::Lights(TArray<FBSVfxLight>& Out) const
 		L.Age = 0.0001f;
 		Out.Add(L);
 	};
-	const float Flicker = 1.f - 0.18f * (0.5f + 0.5f * FMath::Sin(Time * FMath::Lerp(9.f, 38.f, Pose.Charge)));
+	const float Flicker = 1.f - 0.18f * Beat(FMath::Lerp(1.4f, 6.f, Pose.Charge));
 	Hold(Pose.Mouth, Config.Halo, FMath::Max(Config.LightEnergy * Pose.Fire, Config.ChargeLight * Pose.Charge * Pose.Charge * Flicker), Config.LightRangeCm);
 	if (Pose.bFiring)
 	{
@@ -256,7 +304,7 @@ void FBSAaaLaser::Build(const FBSAaaView& View, float EnergyRef, FBSVfxMesh& Glo
 	if (!Pose.bFiring)
 	{
 		// Trait de visée : cœur fin et bords fondus, il s'épaissit et tremble avec la chauffe
-		const float K = 0.35f + 0.65f * Pose.Charge * (0.75f + 0.25f * FMath::Sin(Time * 30.f));
+		const float K = 0.35f + 0.65f * Pose.Charge * (0.5f + 0.5f * Beat(4.8f));
 		const float Half = Config.SightCm * 0.5f * FMath::Lerp(0.6f, 1.6f, Pose.Charge);
 		const FLinearColor C = WithAlpha(Pose.bLocked ? Config.Lock : Config.Color, Power(1.3f * K)), Out = WithAlpha(Config.Color, 0.f);
 		const FVector S = Across * Half, Thin = Across * (Half * 0.16f);
@@ -278,34 +326,45 @@ void FBSAaaLaser::Build(const FBSAaaView& View, float EnergyRef, FBSVfxMesh& Glo
 		const FVector Side = FVector::CrossProduct(M.Off.GetSafeNormal(), View.Fwd).GetSafeNormal() * (3.0 + 2.0 * T);
 		Glow.Tri(P - Side, P + Side, Tail, WithAlpha(Config.Core, Power(3.f * T)), WithAlpha(Config.Color, Power(3.f * T)), WithAlpha(Config.Color, 0.f), Sharp, Sharp, Sharp);
 	}
-	// Boule de la gueule et étoile du point d'impact : langues inégales, jamais un disque
-	const auto Star = [&](const FVector& At, float SizeCm, float Energy, int32 Seed)
-	{
-		const FLinearColor Hot = WithAlpha(Config.Core, Power(Energy)), Edge = WithAlpha(Config.Color, 0.f), Body = WithAlpha(Config.Color, Power(Energy * 0.5f));
-		for (int32 R = 0; R < 14; ++R)
-		{
-			const float A = 2.f * PI * (static_cast<float>(R) + 0.6f * BSVfxMath::Hash(R, Seed)) / 14.f + Time * (R % 2 == 0 ? 1.7f : -1.1f);
-			const float Long = SizeCm * (0.45f + 0.55f * BSVfxMath::Hash(R, Seed + FMath::FloorToInt(Time * 22.f)));
-			const FVector D = View.Right * FMath::Cos(A) + View.Up * FMath::Sin(A);
-			const FVector W = (View.Up * FMath::Cos(A) - View.Right * FMath::Sin(A)) * (SizeCm * 0.16f);
-			Glow.Tri(At - W, At + W, At + D * Long, Body, Hot, Edge, Sharp, Sharp, Sharp);
-		}
-	};
-	const float Flicker = 1.f - 0.18f * Pose.Charge * (0.5f + 0.5f * FMath::Sin(Time * FMath::Lerp(9.f, 38.f, Pose.Charge)));
+	const float Flicker = 1.f - 0.18f * Pose.Charge * Beat(FMath::Lerp(1.4f, 6.f, Pose.Charge));
 	const float MouthK = FMath::Max(Pose.Charge * Pose.Charge * Flicker, Pose.Fire * Open());
 	if (MouthK > 0.01f)
 	{
-		Star(Pose.Mouth - View.Fwd * 40.0, Config.MuzzleFlare * 100.f * FMath::Lerp(0.2f, 1.f, FMath::Min(MouthK, 1.f)) * (1.f + 0.6f * Pose.Fire), 1.2f + 1.6f * MouthK, 3);
+		Plasma(View, Pose.Mouth - View.Fwd * 40.0, Pose.bFiring ? Pose.Dir : -Pose.Dir, Config.MuzzleFlare * 100.f * FMath::Lerp(0.2f, 1.f, FMath::Min(MouthK, 1.f)) * (1.f + 0.6f * Pose.Fire), Power(1.2f + 1.6f * MouthK), 3, Glow);
 	}
 	if (Pose.bFiring)
 	{
-		Star(Hit - Pose.Dir * 30.0 - View.Fwd * 40.0, Config.ImpactFlare * 55.f * FMath::Lerp(0.5f, 1.f, Pose.Fire) * Open(), 2.6f * Pose.Fire, 11);
+		Plasma(View, Hit - Pose.Dir * 30.0 - View.Fwd * 40.0, FVector(0, 0, 0.8) - Pose.Dir * 0.6, Config.ImpactFlare * 55.f * FMath::Lerp(0.5f, 1.f, Pose.Fire) * Open(), Power(2.6f * Pose.Fire), 11, Glow);
+		// Trois filaments qui s'enroulent autour du cœur et filent vers l'impact, dans la gaine qui frappe
+		const FVector Wide = FVector::CrossProduct(FVector(0, 0, 1), Pose.Dir).GetSafeNormal(), Tall = FVector::CrossProduct(Pose.Dir, Wide);
+		constexpr int32 Strands = 3, Steps = 40;
+		for (int32 S = 0; S < Strands; ++S)
+		{
+			const auto Spot = [&](float T)
+			{
+				const float Far = T * Pose.LengthCm;
+				const float A = 2.f * PI * (static_cast<float>(S) / Strands + Far / (1150.f + 310.f * static_cast<float>(S)) + 0.35f * FMath::Sin(Far / 173.f - Time * 5.f + 1.7f * static_cast<float>(S))) - Time * (7.f + 2.f * static_cast<float>(S));
+				const float Bulge = Config.HalfWidthCm() * Pose.Fire * (0.2f + 0.09f * FMath::Sin(Far / 140.f - Time * 9.f + 2.1f * static_cast<float>(S))) * FMath::Min(T * 6.f, 1.f);
+				return Pose.Mouth + Pose.Dir * Far + (Wide * FMath::Cos(A) + Tall * FMath::Sin(A)) * Bulge;
+			};
+			for (int32 I = 0; I < Steps; ++I)
+			{
+				const float T0 = static_cast<float>(I) / Steps, T1 = static_cast<float>(I + 1) / Steps;
+				const FVector P0 = Spot(T0), P1 = Spot(T1);
+				const FVector N = FVector::CrossProduct((P1 - P0).GetSafeNormal(), (P0 - View.At).GetSafeNormal()).GetSafeNormal() * (S == 0 ? 8.0 : 5.5);
+				const float K = FMath::Min(1.f, 8.f * (1.f - T1) + 0.15f) * Power(1.5f * Pose.Fire);
+				const FLinearColor C = WithAlpha(Config.Color, K);
+				const double Cell = 10.0 * (1 + S);
+				const double V0 = BSVfxMath::Wrap(T0 * 8.f, 1.f), V1 = FMath::Min(V0 + 0.2, 0.99);
+				Glow.Quad(P0 - N, P0 + N, P1 + N, P1 - N, C, C, C, C, FVector2D(-1.0, Cell + V0), FVector2D(1.0, Cell + V0), FVector2D(1.0, Cell + V1), FVector2D(-1.0, Cell + V1));
+			}
+		}
 		return;
 	}
 	// Cible verticale face à la caméra, sur le héros visé : quatre arcs qui se resserrent, puis claquent au verrou
 	const FVector C = Pose.ReticleAt - View.Fwd * 60.0;
-	const float Beat = Pose.bLocked ? 0.65f + 0.35f * FMath::Sin(Time * 28.f) : 0.8f;
-	const FLinearColor Tint = WithAlpha(Pose.bLocked ? Config.Lock : Config.Color, Power(Config.ReticleEnergy * 0.8f * Beat));
+	const float Throb = Pose.bLocked ? 0.4f + 0.6f * Beat(4.5f) : 0.8f;
+	const FLinearColor Tint = WithAlpha(Pose.bLocked ? Config.Lock : Config.Color, Power(Config.ReticleEnergy * 0.8f * Throb));
 	const float Spin = Pose.bLocked ? PI * 0.25f : Time * 1.6f;
 	const auto Around = [&](float A, float R) { return C + (View.Right * FMath::Cos(A) + View.Up * FMath::Sin(A)) * R; };
 	const auto Arc = [&](float A0, float A1, float R, float Thick)

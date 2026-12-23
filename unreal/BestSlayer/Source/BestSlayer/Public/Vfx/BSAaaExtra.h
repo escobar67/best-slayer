@@ -14,16 +14,16 @@ namespace BSAaaRecipes
 	BESTSLAYER_API FBSVfxRamp AcidRamp(const FBSVfxConfig& Cfg);
 
 	// --- Mère-Crachat ---
-	/** Crachat en vol : goutte étirée et traîne. */
+	/** Crachat en vol : goutte lourde, traîne courte et chapelet de gouttes qui décroche. */
 	BESTSLAYER_API void AcidFlight(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At);
-	/** Impact d'un crachat : corolle de liquide jusqu'au bord exact, gouttes et vapeur. bFirst : le premier de la salve éclaire. */
+	/** Impact d'un crachat : couronne de liquide jusqu'au bord exact, lambeaux qui retombent, gouttes et vapeur. bFirst : le premier de la salve éclaire. */
 	BESTSLAYER_API void AcidSplash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, bool bFirst);
 	/** Flaque : bulles et vapeur ; Age01 → 1, elle sèche. À appeler à chaque image. */
 	BESTSLAYER_API void AcidPuddle(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, float Age01, float Dt, float& Debt, int32& Serial);
-	/** Gorgée : filets d'air et de bile aspirés vers la gueule depuis RadiusCm (couche Glow). K : force 0 à 1. */
+	/** Gorgée : filets d'air et de bile aspirés vers la gueule, et bord cassé à RadiusCm, la portée exacte (couche Glow). K : force 0 à 1. */
 	BESTSLAYER_API void GulpFlow(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBSAaaView& View, const FVector& Mouth, const FVector& Feet, float RadiusCm, float TimeS, float K);
 	/** Point faible : cœur de la gueule ouverte (couche Glow). */
-	BESTSLAYER_API void GulpMaw(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBSAaaView& View, const FVector& Mouth, float TimeS, float K);
+	BESTSLAYER_API void GulpMaw(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBSAaaView& View, const FVector& Mouth, float TimeS, float K, bool bCalm = false);
 	BESTSLAYER_API void GulpSpit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Mouth, const FVector& Dir);
 	/** Retombée du bond : terre, poussière humide et bile ; ne blesse pas, donc pas de couleur de danger au bord. */
 	BESTSLAYER_API void HopLand(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float BodyCm);

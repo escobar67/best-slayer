@@ -238,8 +238,11 @@ void ABSEliteZone::Paint()
 		FBSAaaZoneMark Mark; // disque
 		Mark.Center = GetActorLocation();
 		Mark.HalfAcross = Mark.HalfAlong = GetRadiusCm();
-		Mark.Color = ZoneColor * Fade;
-		Mark.Color.A = Fade;
+		Mark.Color = ZoneColor;
+		// Éteinte avant de frapper, elle se retire par plaques sans éclat ; après l'explosion, elle se consume
+		Mark.Release = 1.f - Fade;
+		Mark.Flash = bStruck && GetSpec().IsBurst() ? Mark.Flash : 0.f;
+		Mark.bPersistent = bStruck;
 		Mark.Progress = Progress;
 		Mark.Seed = static_cast<int32>(GetUniqueID() % 1000);
 		BSAaaZoneDecal::Apply(*Decal, ZoneInstance, Mark, FBSPresentationData::Get().DecalDepthM * 50.f, GetWorld()->GetTimeSeconds());
