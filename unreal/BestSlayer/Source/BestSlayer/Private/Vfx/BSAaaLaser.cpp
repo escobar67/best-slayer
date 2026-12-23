@@ -337,7 +337,7 @@ void FBSAaaLaser::Build(const FBSAaaView& View, float EnergyRef, FBSVfxMesh& Glo
 		Plasma(View, Hit - Pose.Dir * 30.0 - View.Fwd * 40.0, FVector(0, 0, 0.8) - Pose.Dir * 0.6, Config.ImpactFlare * 55.f * FMath::Lerp(0.5f, 1.f, Pose.Fire) * Open(), Power(2.6f * Pose.Fire), 11, Glow);
 		// Trois filaments qui s'enroulent autour du cœur et filent vers l'impact, dans la gaine qui frappe
 		const FVector Wide = FVector::CrossProduct(FVector(0, 0, 1), Pose.Dir).GetSafeNormal(), Tall = FVector::CrossProduct(Pose.Dir, Wide);
-		constexpr int32 Strands = 3, Steps = 40;
+		constexpr int32 Strands = 3, Steps = 110;
 		for (int32 S = 0; S < Strands; ++S)
 		{
 			const auto Spot = [&](float T)
@@ -351,11 +351,11 @@ void FBSAaaLaser::Build(const FBSAaaView& View, float EnergyRef, FBSVfxMesh& Glo
 			{
 				const float T0 = static_cast<float>(I) / Steps, T1 = static_cast<float>(I + 1) / Steps;
 				const FVector P0 = Spot(T0), P1 = Spot(T1);
-				const FVector N = FVector::CrossProduct((P1 - P0).GetSafeNormal(), (P0 - View.At).GetSafeNormal()).GetSafeNormal() * (S == 0 ? 8.0 : 5.5);
-				const float K = FMath::Min(1.f, 8.f * (1.f - T1) + 0.15f) * Power(1.5f * Pose.Fire);
+				const FVector N = FVector::CrossProduct((P1 - P0).GetSafeNormal(), (P0 - View.At).GetSafeNormal()).GetSafeNormal() * ((S == 0 ? 7.0 : 4.5) * FMath::Clamp((P0 - View.At).Size() / 900.0, 0.3, 1.0)); // fin près de l'œil : le héros reste lisible
+				const float K = FMath::Min(1.f, 8.f * (1.f - T1) + 0.15f) * Power(1.5f * Pose.Fire) * BSVfxMath::SmoothStep(150.f, 700.f, static_cast<float>((P0 - View.At).Size()));
 				const FLinearColor C = WithAlpha(Config.Color, K);
 				const double Cell = 10.0 * (1 + S);
-				const double V0 = BSVfxMath::Wrap(T0 * 8.f, 1.f), V1 = FMath::Min(V0 + 0.2, 0.99);
+				const double V0 = BSVfxMath::Wrap(T0 * 8.f, 1.f), V1 = FMath::Min(V0 + 8.0 / Steps, 0.99);
 				Glow.Quad(P0 - N, P0 + N, P1 + N, P1 - N, C, C, C, C, FVector2D(-1.0, Cell + V0), FVector2D(1.0, Cell + V0), FVector2D(1.0, Cell + V1), FVector2D(-1.0, Cell + V1));
 			}
 		}

@@ -54,6 +54,8 @@ struct BESTSLAYER_API FBSVfxTongue
 	/** Groupe d'un effet de héros qu'on peut éteindre ensemble (EndOmen aussi) ; évincé comme un effet ordinaire. 0 = aucun. */
 	int32 Group = 0;
 	float Age = 0.f;
+	/** Tenu par l'arrêt sur image. */
+	bool bStill = false;
 	int32 Seed = 0;
 };
 
@@ -82,6 +84,8 @@ struct BESTSLAYER_API FBSVfxBlade
 	float DelayS = 0.f;
 	FBSVfxRamp Ramp;
 	float Age = 0.f;
+	/** Tenu par l'arrêt sur image. */
+	bool bStill = false;
 	int32 Seed = 0;
 };
 
@@ -98,6 +102,8 @@ struct BESTSLAYER_API FBSVfxSpear
 	float DelayS = 0.f;
 	FBSVfxRamp Ramp;
 	float Age = 0.f;
+	/** Tenu par l'arrêt sur image. */
+	bool bStill = false;
 	int32 Seed = 0;
 	/** Plus près de l'œil que ceci (cm), elle s'affine et s'efface ; 0 : jamais. */
 	float NearCm = 0.f;
@@ -124,6 +130,8 @@ struct BESTSLAYER_API FBSVfxSpike
 	/** Marque d'une alerte (identifiant de sa zone) ; 0 = effet ordinaire. Une alerte n'est jamais évincée par un effet ordinaire. */
 	int32 Omen = 0;
 	float Age = 0.f;
+	/** Tenu par l'arrêt sur image. */
+	bool bStill = false;
 	int32 Seed = 0;
 };
 
@@ -138,6 +146,8 @@ struct BESTSLAYER_API FBSVfxLight
 	float Life = 0.2f;
 	float DelayS = 0.f;
 	float Age = 0.f;
+	/** Tenu par l'arrêt sur image. */
+	bool bStill = false;
 	/** Énergie à cet instant : montée brève, puis chute douce. */
 	float Now() const;
 };
@@ -157,6 +167,8 @@ struct BESTSLAYER_API FBSVfxCrater
 	/** Chaleur qui rougeoie au cœur, puis s'éteint (0 = pierre froide). */
 	float Heat = 0.f;
 	float Age = 0.f;
+	/** Tenu par l'arrêt sur image. */
+	bool bStill = false;
 	/** Tient 60 % de sa vie, puis s'efface. */
 	float Opacity() const;
 	/** Rayon à cet âge : vite d'abord, puis de plus en plus lentement. */
@@ -310,6 +322,8 @@ struct BESTSLAYER_API FBSVfxWisp
 	float DelayS = 0.f;
 	FBSVfxRamp Ramp;
 	float Age = 0.f;
+	/** Tenu par l'arrêt sur image. */
+	bool bStill = false;
 	int32 Seed = 0;
 
 	/** Place sur la courbe (0 = corps, 1 = arrivée). */
@@ -345,6 +359,8 @@ struct BESTSLAYER_API FBSVfxClock
 	FVector At = FVector::ZeroVector;
 	float Life = 0.7f;
 	float Age = 0.f;
+	/** Tenu par l'arrêt sur image. */
+	bool bStill = false;
 	FLinearColor Color;
 };
 
@@ -427,6 +443,11 @@ public:
 		HeldTongues.Reset();
 		Pips.Reset();
 	}
+	/**
+	 * Arrêt sur image (`fx_freeze.gd`) : ce qui est déjà né se fige, l'éclat du coup qui gèle joue quand même. Les zones,
+	 * les ondes et les alertes ne s'arrêtent jamais : elles disent ce qui touche.
+	 */
+	void SetFrozen(bool bOn);
 	void Step(float Dt);
 	/** Tout s'arrête (changement de partie). */
 	void Clear();
@@ -465,6 +486,7 @@ private:
 	float FlashScale = 1.f;
 	bool bFlashAsked = false;
 
+	bool bFrozen = false;
 	struct FParticle
 	{
 		EBSVfxPart Kind = EBSVfxPart::Spark;
@@ -478,6 +500,7 @@ private:
 		FLinearColor Color;
 		/** Ambiance d'une zone qui dure : première à céder sa place quand le plafond est atteint. */
 		bool bAmbient = false;
+		bool bStill = false;
 	};
 
 	void EmitWave(FBSVfxWave& W, float Dt);

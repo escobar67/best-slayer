@@ -63,6 +63,9 @@ struct FBSMenuRun
 	bool bHub = true;
 	/** Tutoriel ou entraînement : ni abandon ni défaite comptée. */
 	bool bTraining = false;
+	/** Touches du joueur pour les commandes des combos : clavier et souris, puis manette. */
+	FString AttackKey[2] = {FString(TEXT("Clic G")), FString(TEXT("RT"))};
+	FString JumpKey[2] = {FString(TEXT("Espace")), FString(TEXT("A"))};
 };
 
 namespace BSMenuRarity

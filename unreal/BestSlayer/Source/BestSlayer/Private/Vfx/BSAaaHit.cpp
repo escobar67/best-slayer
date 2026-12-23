@@ -110,3 +110,11 @@ FVector FBSAaaSquash::ScaleFor(float Amount)
 	const float Wide = 1.f / FMath::Sqrt(1.f - A);
 	return FVector(Wide, Wide, 1.f - A);
 }
+
+FVector FBSAaaSquash::HeroScale(const FVector& Start, float AgeS)
+{
+	const float U = FMath::Clamp(AgeS / HeroBackS, 0.f, 1.f) - 1.f;
+	constexpr float Over = 1.70158f;
+	const float K = U * U * ((Over + 1.f) * U + Over) + 1.f;
+	return FVector(1, 1, 1) * static_cast<double>(K) + Start * static_cast<double>(1.f - K);
+}

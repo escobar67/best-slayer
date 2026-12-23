@@ -136,6 +136,7 @@ void UBSOfferScreenWidget::TryChoose(int32 Index)
 		RefusedAge = 0.f;
 		RefusedIndex = Index;
 		BP_OnChoiceRefused();
+		UBSAudioSubsystem::Cue(this, TEXT("ui.refuse"), FVector::ZeroVector, FString(), false, false);   // délai minimal dans les données
 		return;
 	}
 	ExitCards = Queue.GetCards();
@@ -257,7 +258,11 @@ void UBSOfferScreenWidget::TryReroll()
 	}
 	if (!Queue.IsUnlocked())
 	{
+		// Relance demandée pendant le verrou : même « non » que pour une carte (S35)
 		Queue.NotePress();
+		RerollDeniedAge = 0.f;
+		BP_OnChoiceRefused();
+		UBSAudioSubsystem::Cue(this, TEXT("ui.refuse"), FVector::ZeroVector, FString(), false, false);
 		return;
 	}
 	// La partie répond par SetCards (nouvelles cartes) avant de rendre la main
@@ -265,6 +270,7 @@ void UBSOfferScreenWidget::TryReroll()
 	{
 		RerollDeniedAge = 0.f;
 		BP_OnChoiceRefused();
+		UBSAudioSubsystem::Cue(this, TEXT("ui.refuse"), FVector::ZeroVector, FString(), false, false);
 	}
 }
 

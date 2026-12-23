@@ -38,6 +38,8 @@ struct BESTSLAYER_API FBSSoundEventDef
 	/** Coupe courte (`length_s` puis fondu `fade_s`) ; 0 = fichier entier. */
 	float LengthS = 0.f;
 	float FadeS = 0.05f;
+	/** Délai minimal entre deux lectures de cet événement (`min_interval_s`, ex. refus martelé) ; 0 = aucun. */
+	float MinIntervalS = 0.f;
 	EBSDuckRule Duck = EBSDuckRule::None;
 	/** Son d'interface (`ui`) : jamais spatialisé. */
 	bool bUi = false;

@@ -209,8 +209,12 @@ Décidé par le fil « Porter le tutoriel et l'entraînement » (2026-12-23), co
 - **T-22. Ce qui est caché attend.** La réussite d'une carte ou d'une Faille se valide quand son panneau est fermé ; un niveau demandé à terre est donné à la relance ; le HUD s'efface pendant l'entrée du boss, sauf panneau ouvert.
 - **T-23. Le rouge de danger est celui des options de couleurs** partout (zone, cran, bandeau « TOUCHÉ », vie basse, barre du boss).
 - **T-24. Le tutoriel a un écran de fin** (absent de Godot) : portrait, actions apprises, « Retour à l'accueil », « Autre héros », « Rester ici ». Il vient après la bannière et n'écoute pas la première demi-seconde et vise « Rester ici » d'abord.
-- **T-25. Les consignes montrent les lettres du clavier réel** (ZQSD ou WASD, disposition lue sous Windows) ; les deux jeux de touches sont liés par `ABSMatchPlayerController`.
+- **T-25. Les consignes et l'interaction suivent les touches réglées par le joueur** (`BSTutorialKeys`, `UBSInputBinder`), dans sa disposition ; F1, Ctrl 1 à 4 et Échap restent fixes. Action laissée sans touche : « à régler » ; l'interaction garde F (X à la manette), sinon l'autel et la Faille seraient hors d'atteinte.
 - **T-26. Les cartes de niveau passent avant le panneau d'Entraînement**, qui se retire. Sans la matière des zones, la zone rouge du tutoriel est montrée par une lumière et le journal le dit.
+- **T-27. À l'Entraînement, la dépouille d'un boss suit sa mise en scène** (dissolution après 8 à 10 s) au lieu de s'enfoncer à 4,4 s. Un nouveau boss la retire aussitôt, sans choc ni secousse.
+- **T-28. Le troisième coup lancé vers un mannequin à moins de 8 m finit l'étape « combo »**, qu'il touche ou non, pour les quatre héros, une fois « Frapper un mannequin » validé. Dos tourné, il ne compte pas. Le finisher de Sévère s'écarte et rate la cible de près (portée gardée, D-03) : l'étape restait bloquée, et la zone rouge derrière elle.
+- **T-29. La leçon des cartes suit le réglage « niveaux en réserve »** : touche à presser (C, LB ou celle du joueur) s'il est allumé, pause s'il est éteint.
+- **T-30. Quelques textes propres à Unreal** (`BSTutorial::Phrase`) : « Tutoriel · héros », « Tutoriel terminé ! », récompense de la Faille, « dégâts/s · 5 s ». `fr.po`, commun avec Godot, ne change pas.
 
 ## 7. Effets visuels (`Vfx/BSAaa*`)
 
@@ -235,3 +239,13 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-17. L'éclat d'une zone tombe au début du coup.** Pour le laser, le couloir reste ensuite allumé tant qu'il touche.
 - **FX-18. Coulées du fourneau : une nappe de lave continue**, croûte sombre et veines vives, au lieu de rochers alignés.
 - **FX-19. Atterrissage de la Mère-Crachat : un seul choc, un seul son.** Le disque commun donne le choc, ce lot n'ajoute que la boue projetée. L'aura des transformations reste celle de `Match/BSMatchAura`.
+- **FX-20. Flaque d'Élite : sa limite reste au sol tant qu'elle blesse.** Godot l'effaçait dès le coup ; le joueur prenait des dégâts dans un vide apparent.
+- **FX-21. Arrêt sur image : les effets déjà nés se figent, l'éclat du coup joue.** Zones, ondes et alertes continuent, parce qu'elles disent ce qui touche.
+- **FX-22. Corps du héros : tassé 0,25 s à la ruée et à l'atterrissage**, comme Godot. Sévère, qui lévite, ne s'écrase pas en se posant. Affichage seul.
+- **FX-23. Vague de l'ultime de Sévère : basse au centre, haute sur les flancs**, pour voir ce qu'elle touche.
+- **FX-24. Coup final : plus fort à l'image qu'un critique.** Trois traits sortent de l'autre côté de la cible.
+- **FX-25. Objets : os et argent, jamais le turquoise du Fantassin.** On distingue l'effet d'un objet du coup du héros.
+- **FX-26. Zones de danger : la lumière est échancrée, la surface qui blesse ne l'est pas.** La limite exacte reste visible en pierre assombrie, sans anneau tracé.
+- **FX-27. Chaîne du Contremaître : acier à arête rouge chaude, crochet et poids agrandis.** Elle blesse au contact, donc rouge.
+- **FX-28. Un coup paré ne montre plus de blessure**, et les anciennes étincelles s'éteignent quand la nouvelle matière d'impact est là. Une seule réponse à l'image par coup.
+- **FX-29. Coups des héros : chacun sa couleur d'éclat, comme Godot. L'esquive lue garde l'or**, seule exception à « or = récompense », parce que Godot la traite comme une récompense.

@@ -484,6 +484,52 @@ BS_TEST(FBSFloorPatchTest, "BestSlayer.Enemies.Fx.OmensFollowTheGround")
 	BS_PASS;
 }
 
+BS_TEST(FBSConeShareTest, "BestSlayer.Enemies.Fx.NextSlamStandsOut")
+{
+	auto Cone = [](double Y, float LeftS)
+	{
+		BSEnemyFx::FConeOmen C;
+		C.Feet = FVector(0, Y, 0);
+		C.ReachCm = 280.f;
+		C.LeftS = LeftS;
+		return C;
+	};
+	TArray<BSEnemyFx::FConeOmen> Cones;
+	Cones.Add(Cone(0.0, 0.4f));
+	BS_NEAR("seul : pleine force", BSEnemyFx::ShareCones(Cones, 0).Veil, 1.0, 1e-4);
+	Cones.Add(Cone(60.0, 0.2f));
+	Cones.Add(Cone(-60.0, 0.6f));
+	Cones.Add(Cone(2000.0, 0.f));
+	const BSEnemyFx::FConeShare Late = BSEnemyFx::ShareCones(Cones, 0), First = BSEnemyFx::ShareCones(Cones, 1), Last = BSEnemyFx::ShareCones(Cones, 2);
+	BS_NEAR("le prochain coup garde son front entier", First.Front, 1.0, 1e-4);
+	BS_TRUE("les suivants s'effacent", Late.Front < 0.3f && Last.Front < 0.3f && First.Veil > 3.f * Late.Veil);
+	BS_TRUE("voiles superposés : jamais plus qu'un seul", First.Veil + Late.Veil + Last.Veil < 1.001f);
+	BS_NEAR("un Tank au loin ne compte pas", BSEnemyFx::ShareCones(Cones, 3).Veil, 1.0, 1e-4);
+	for (BSEnemyFx::FConeOmen& C : Cones) { C.LeftS = 0.3f; }
+	BS_NEAR("en même temps : chacun sa part de voile", BSEnemyFx::ShareCones(Cones, 1).Veil, 1.0 / 3.0, 1e-3);
+	BS_PASS;
+}
+
+/** Surface couverte et sommets : le voile suit le front sans trou ni doublon, et le bord d'un socle reste léger. */
+BS_TEST(FBSConeCostTest, "BestSlayer.Enemies.Fx.SlamConeStaysLight")
+{
+	const FLinearColor Red(1.f, 0.f, 0.f);
+	auto Count = [&Red](const FBSFloorPatch::FProbe& Probe)
+	{
+		FBSFloorPatch Floor;
+		Floor.Open(FVector::ZeroVector, 280.f, Probe);
+		FBSVfxMesh Cone;
+		BSEnemyFx::SlamCone(Cone, Floor, FVector::ZeroVector, FVector(1, 0, 0), 280.f, 50.f, 0.55f, 0.f, Red, 4.f);
+		return Cone.Vertices.Num();
+	};
+	const int32 Flat = Count([](const FVector&, float& OutZ) { OutZ = 0.f; return true; });
+	const int32 Ramp = Count([](const FVector& P, float& OutZ) { OutZ = static_cast<float>(P.X) * 0.4f; return true; });
+	const int32 Step = Count([](const FVector& P, float& OutZ) { OutZ = P.X > 130.0 ? 40.f : 0.f; return true; });
+	BS_EQ("une rampe régulière ne coûte pas plus que le plat", Ramp, Flat);
+	BS_TRUE("au bord d'un socle, quatre fois le plat au plus", Step > Flat && Step < 4 * Flat);
+	BS_PASS;
+}
+
 BS_TEST(FBSFissureSlabsTest, "BestSlayer.Enemies.Fx.FissureLiftsSlabsWithoutBranches")
 {
 	auto Get = [](const TCHAR* Key, float Default) { return BSEnemyTestData::Number(TEXT("fissureur"), Key, Default); };
