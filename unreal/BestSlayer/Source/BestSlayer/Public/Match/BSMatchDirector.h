@@ -77,6 +77,19 @@ public:
 	/** Menu de départ ouvert : la partie attend. */
 	bool bHold = false;
 
+	// --- Équipe (coop en ligne, hôte) ------------------------------------------------------------------------------------
+	/** Règles coop : chacun est relevé ou revient, l'équipe perd quand tous sont à terre. À poser avant le lancement. */
+	bool bTeamPlay = false;
+	/** Ajoute les autres héros de l'équipe (et leur regard, même ordre) à la suite du joueur local ; relu à chaque image. */
+	TFunction<void(FBSMatchWorldInput&)> ReadAllies;
+	/** Un allié tombe ; son retour arrive par OnAllyEvent. */
+	void NoteAllyDown(int32 Slot, const FVector2D& Pos);
+	/** Un allié est touché : sa relève en cours marque une pause. */
+	void NoteAllyHurt(int32 Slot, int32 Damage);
+	/** HeroRespawn ou HeroRevived d'un allié : à qui le tient de le remettre debout. */
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnAllyEvent, const FBSMatchEvent&);
+	FOnAllyEvent OnAllyEvent;
+
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -154,6 +167,8 @@ private:
 	/** Lance la partie dès que le héros est prêt ; faux tant qu'il faut attendre. */
 	bool TryStart();
 	void ReadHero(FBSMatchWorldInput& World);
+	/** Joueurs connectés de la partie, au moins 1 (PV et déséquilibre des boss). */
+	int32 TeamSize() const;
 	void ReadEnemies(FBSMatchWorldInput& World);
 	void PlayMatchEvents();
 	void PlayWaveEvents();

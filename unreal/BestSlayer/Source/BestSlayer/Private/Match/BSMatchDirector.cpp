@@ -178,6 +178,7 @@ bool ABSMatchDirector::TryStart()
 	Choice.Map = Map;
 	Choice.Difficulty = Difficulty;
 	Choice.FinalBoss = FinalBoss;
+	Choice.Team = bTeamPlay ? EBSTeamMode::Coop : EBSTeamMode::Solo;
 	Choice.Seed = static_cast<uint64>(static_cast<uint32>(Seed));
 	Choice.EnemyTypes = BSWaveWorld::SpawnableTypes();
 	// Rattachés avant Begin : la partie peut déjà parler à son hôte
@@ -336,6 +337,25 @@ void ABSMatchDirector::ReadHero(FBSMatchWorldInput& World)
 	}
 }
 
+void ABSMatchDirector::NoteAllyDown(int32 Slot, const FVector2D& Pos)
+{
+	if (IsRunning() && Slot != MatchSlot) { Run->NoteHeroDied(Slot, Pos); }
+}
+
+void ABSMatchDirector::NoteAllyHurt(int32 Slot, int32 Damage)
+{
+	if (IsRunning() && Slot != MatchSlot) { Run->NoteHeroHurt(Slot, Damage, false); }
+}
+
+int32 ABSMatchDirector::TeamSize() const
+{
+	FBSMatchWorldInput Allies;
+	if (ReadAllies) { ReadAllies(Allies); }
+	int32 Present = 1;
+	for (const FBSMatchHero& Ally : Allies.Heroes) { Present += Ally.bConnected ? 1 : 0; }
+	return Present;
+}
+
 void ABSMatchDirector::ReadEnemies(FBSMatchWorldInput& World)
 {
 	// Recompté à chaque pas : un groupe sorti au pas d'avant doit déjà retenir la vague
@@ -485,6 +505,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	}
 	FBSMatchWorldInput World;
 	ReadHero(World);
+	if (ReadAllies) { ReadAllies(World); }
 	World.Hazards = BSWaveWorld::CollectHazards(GetWorld(), GetActorLocation());
 	World.Ground = Ground.Get();
 	const UBSProgressionSubsystem* P = Progress.Get();
@@ -529,6 +550,12 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 		{
 			World.Heroes[0].bAlive = !Rig->IsDead();
 			World.Heroes[0].Pos = BSWaveWorld::ToArena(Rig->GetOwner()->GetActorLocation(), GetActorLocation());
+			if (ReadAllies)
+			{
+				World.Heroes.SetNum(1);
+				World.Facings.SetNum(1);
+				ReadAllies(World);
+			}
 		}
 	}
 	// Rage du boss final : ses dégâts montent avec le temps de la partie
@@ -712,6 +739,14 @@ void ABSMatchDirector::PlayMatchEvents()
 {
 	for (const FBSMatchEvent& E : Run->TakeMatchEvents())
 	{
+		if (E.Kind == EBSMatchEventKind::HeroDown || E.Kind == EBSMatchEventKind::HeroRespawn || E.Kind == EBSMatchEventKind::HeroRevived)
+		{
+			if (E.Slot != MatchSlot)
+			{
+				OnAllyEvent.Broadcast(E);
+				continue;
+			}
+		}
 		switch (E.Kind)
 		{
 		case EBSMatchEventKind::HeroRespawn:
@@ -949,10 +984,12 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 	}
 	if (Order.bTwin) { Spawned->IntroTimeOverride = 0.f; }
 	Spawned->bFinalBoss = Order.bFinal;
+	Spawned->TeamSize = TeamSize();
 	Spawned->bAllowPhaseTimer = false; // éteint aussi en partie complète : choix de Juan David (unreal/DECISIONS.md, D-01)
 	if (UBSMatchBody* Stand = Spawned->FindComponentByClass<UBSMatchBody>())
 	{
-		Stand->WantedHealth = Order.Health;
+		// PV du créneau : ils remplacent ceux du boss, donc la part de l'équipe se compte ici aussi
+		Stand->WantedHealth = Order.Health * (Data ? BSBossRules::CoopHealthMult(Spawned->TeamSize, Data->GetData().BossCommon.CoopHealthPerHero) : 1.f);
 		Stand->HealthMult = Order.HealthMult;
 	}
 	Spawned->OnBossDied.AddUniqueDynamic(this, &ABSMatchDirector::HandleBossDied);

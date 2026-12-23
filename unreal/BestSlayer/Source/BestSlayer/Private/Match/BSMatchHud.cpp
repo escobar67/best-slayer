@@ -1282,7 +1282,7 @@ int32 UBSMatchHudWidget::PaintDown(const FGeometry& Geo, FSlateWindowElementList
 	const float Left = State.SecondsToRespawn(1);
 	const int32 Lives = State.RespawnsLeft();
 	const FString Wait = Left >= 0.f ? FString::Printf(TEXT("Retour dans %d s"), FMath::CeilToInt(Left)) : FString();
-	const FString Rest = Lives == 0 ? FString(TEXT("Dernière vie")) : FString(TEXT("Encore ")) + FString::FromInt(Lives) + FString(Lives == 1 ? TEXT(" vie") : TEXT(" vies"));
+	const FString Rest = !State.IsSolo() ? FString(TEXT("Un allié peut te relever")) : Lives == 0 ? FString(TEXT("Dernière vie")) : FString(TEXT("Encore ")) + FString::FromInt(Lives) + FString(Lives == 1 ? TEXT(" vie") : TEXT(" vies"));
 	Band(Geo, Out, Layer, S, Geo.GetLocalSize().Y * 0.42f, TEXT("K.O."), Wait.IsEmpty() ? Rest : Wait + TEXT("  ·  ") + Rest, Danger(Palette::HpLow), HudAlpha(), 1.f);
 	return Layer + 3;
 }

@@ -60,6 +60,8 @@ private:
 	FString Difficulty;
 	/** Mutateurs imposés (essai) ; vide : tirage de la partie. */
 	FString Mutators;
+	/** Partie en équipe (option BSTeam de l'adresse, posée par le réseau). */
+	bool bTeamPlay = false;
 	/** Arène demandée, puis choix du menu ; vide : celle de la carte. */
 	FString WantedArena;
 	FBSArenaStage Stage;
