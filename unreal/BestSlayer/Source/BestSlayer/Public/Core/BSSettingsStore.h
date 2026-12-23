@@ -5,8 +5,8 @@
 #include "Core/BSSettingsModel.h"
 #include <functional>
 
-/** Ce qui vient de changer, pour ne réappliquer que cela. */
-enum class EBSSettingsPart : uint8 { None = 0, Video = 1, Audio = 2, Gameplay = 4, Bindings = 8, All = 15 };
+/** Ce qui vient de changer, pour ne réappliquer que cela. Camera : le champ de vision, qui ne touche ni à la fenêtre ni à la qualité. */
+enum class EBSSettingsPart : uint8 { None = 0, Video = 1, Audio = 2, Gameplay = 4, Bindings = 8, Camera = 16, All = 31 };
 constexpr EBSSettingsPart operator|(EBSSettingsPart A, EBSSettingsPart B) { return static_cast<EBSSettingsPart>(static_cast<uint8>(A) | static_cast<uint8>(B)); }
 constexpr bool BSHasPart(EBSSettingsPart All, EBSSettingsPart One) { return (static_cast<uint8>(All) & static_cast<uint8>(One)) != 0; }
 
@@ -27,6 +27,8 @@ public:
 	bool Load();
 	/** Vrai après Load si le fichier présent était illisible. */
 	bool WasDamaged() const { return bDamaged; }
+	/** Vrai si le fichier existe mais n'a pas pu être lu (tenu par un autre programme) : il n'est alors jamais réécrit. */
+	bool IsLocked() const { return bLocked; }
 	bool Save();
 	void BeginEdit() { bHold = true; }
 	void EndEdit();
@@ -54,6 +56,7 @@ private:
 	bool bHold = false;
 	bool bDirty = false;
 	bool bDamaged = false;
+	bool bLocked = false;
 	int32 WriteCount = 0;
 
 	void Changed(EBSSettingsPart Part);
@@ -61,7 +64,7 @@ private:
 
 /**
  * Capture d'une touche dans l'écran des options (options_menu.gd) : attend une touche du bon emplacement ; déjà prise, elle
- * propose l'échange. Échap annule. Aucun dessin : l'écran lit State et Message.
+ * propose l'échange et prévient si une action y perd sa seule touche. Échap annule, Start aussi à la manette. Aucun dessin : l'écran lit State et Message.
  */
 class BESTSLAYER_API FBSRebindSession
 {

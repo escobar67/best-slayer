@@ -240,7 +240,7 @@ void FBSProfileStore::ReadLock(int32& OutPid, int64& OutStamp) const
 
 void FBSProfileStore::WriteLock()
 {
-	Disk.Write(BSProfileStoreDetail::LockFile, std::to_string(Disk.ProcessId()) + " " + std::to_string(Disk.NowUnix()));
+	Disk.WriteNote(BSProfileStoreDetail::LockFile, std::to_string(Disk.ProcessId()) + " " + std::to_string(Disk.NowUnix()));
 }
 
 bool FBSProfileStore::AcquireLock()
@@ -365,6 +365,14 @@ void FBSProfileStore::Load(const std::string* Foreign)
 		BSSaveFile::RecoverTemp(Disk, ProfileFile, true);
 		BSSaveFile::RecoverTemp(Disk, SuspendFile, true);
 	}
+	std::string Probe;
+	const bool bHeld = Disk.Exists(ProfileFile) && !Disk.Read(ProfileFile, Probe);
+	if (bHeld)
+	{
+		// Tenu par un autre programme, pas abîmé : écrire maintenant remplacerait un bon profil par un plus ancien
+		bReadOnly = true;
+		Notify(TEXT("Ta sauvegarde est tenue par un autre programme : cette session ne sera pas enregistrée. Relance le jeu."));
+	}
 	bool bAnyFile = false;
 	bool bFound = false;
 	for (int32 K = 0; K <= Config.BackupCount && !bFound; ++K)
@@ -394,7 +402,7 @@ void FBSProfileStore::Load(const std::string* Foreign)
 				Save("migration");
 			}
 		}
-		if (K > 0)
+		if (K > 0 && !bHeld)
 		{
 			Notify(TEXT("Ta sauvegarde était abîmée : la copie de secours la plus récente a été restaurée."));
 		}
@@ -451,8 +459,8 @@ bool FBSProfileStore::Save(const std::string& Reason)
 		Fail(TEXT("Sauvegarde illisible après écriture"));
 		return false;
 	}
-	// Un secours qui ne tourne pas n'empêche pas la sauvegarde
-	for (int32 K = Config.BackupCount; K >= 1; --K)
+	// Un secours qui ne tourne pas n'empêche pas la sauvegarde. Sans fichier principal, rien ne tourne : un secours serait perdu.
+	for (int32 K = Disk.Exists(ProfileFile) ? Config.BackupCount : 0; K >= 1; --K)
 	{
 		const std::string From = K == 1 ? std::string(ProfileFile) : Backup(K - 1);
 		if (Disk.Exists(From))
@@ -572,7 +580,7 @@ void FBSProfileStore::BeginMatch(int64 Seed, const std::string& Mode, const std:
 	Marker.Set("hero", Hero);
 	Marker.Set("started", Started);
 	Marker.Set("match_id", MatchId);
-	Disk.Write(BSProfileStoreDetail::MarkerFile, BSSaveJson::Write(BSSaveJson::EncodeBigInts(Marker)));
+	Disk.WriteNote(BSProfileStoreDetail::MarkerFile, BSSaveJson::Write(BSSaveJson::EncodeBigInts(Marker)));
 }
 
 void FBSProfileStore::AddHeroStats(EBSMatchResult Result, const FBSMatchMeasures& M)

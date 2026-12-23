@@ -14,6 +14,8 @@ namespace BSSettingsStoreDetail
 		BSSettingsModel::Write(A, First);
 		BSSettingsModel::Write(B, Second);
 		EBSSettingsPart Out = EBSSettingsPart::None;
+		if (A.Fov != B.Fov) { Out = Out | EBSSettingsPart::Camera; }
+		Second.Edit("video").Set("fov", First["video"]["fov"]);
 		if (First["video"] != Second["video"]) { Out = Out | EBSSettingsPart::Video; }
 		if (First["audio"] != Second["audio"]) { Out = Out | EBSSettingsPart::Audio; }
 		if (First["gameplay"] != Second["gameplay"]) { Out = Out | EBSSettingsPart::Gameplay; }
@@ -41,6 +43,7 @@ bool FBSSettingsStore::Load()
 	bDirty = false;
 	std::string Bytes;
 	const bool bRead = Disk.Read(File, Bytes);
+	bLocked = !bRead && Disk.Exists(File);
 	if (bRead)
 	{
 		FBSSaveValue Loaded;
@@ -56,12 +59,21 @@ bool FBSSettingsStore::Load()
 	}
 	Settings = BSSettingsModel::Read(Root);
 	Bindings = BSSettingsModel::ReadBindings(Root["bindings"]);
-	return bRead;
+	return bRead || bLocked;
 }
 
 bool FBSSettingsStore::Save()
 {
 	bDirty = false;
+	if (bLocked)
+	{
+		// Ce sont les valeurs de départ qui partiraient à la place des choix du joueur
+		if (OnSaveFailed)
+		{
+			OnSaveFailed(TEXT("Tes options sont tenues par un autre programme : elles reviendront au prochain lancement."));
+		}
+		return false;
+	}
 	++WriteCount;
 	Root.Set("version", std::max<int64>(Root["version"].AsInt(), BSSettingsModel::FileVersion));
 	BSSettingsModel::Write(Settings, Root);
@@ -75,7 +87,7 @@ bool FBSSettingsStore::Save()
 	{
 		if (OnSaveFailed)
 		{
-			OnSaveFailed(TEXT("Impossible d'enregistrer les options"));
+			OnSaveFailed(TEXT("Tes options n'ont pas pu être enregistrées. Elles restent actives jusqu'à la fermeture du jeu."));
 		}
 		return false;
 	}
@@ -176,7 +188,7 @@ bool FBSRebindSession::Begin(const std::string& InAction, EBSBindSlot InSlot)
 	Pending.clear();
 	State = EState::Waiting;
 	Left = TimeoutS;
-	Message = Slot == EBSBindSlot::Gamepad ? TEXT("Appuie sur un bouton de la manette. Échap pour annuler.")
+	Message = Slot == EBSBindSlot::Gamepad ? TEXT("Appuie sur un bouton de la manette. Start ou Échap pour annuler.")
 		: TEXT("Appuie sur une touche ou un bouton de la souris. Échap pour annuler.");
 	return true;
 }
@@ -187,7 +199,7 @@ bool FBSRebindSession::Press(const std::string& ShownKey, const FBSKeyLayout& La
 	{
 		return false;
 	}
-	if (ShownKey == "Escape")
+	if (ShownKey == "Escape" || ShownKey == "Gamepad_Special_Right")
 	{
 		Cancel();
 		return true;
@@ -204,19 +216,33 @@ bool FBSRebindSession::Press(const std::string& ShownKey, const FBSKeyLayout& La
 	if (!BSSettingsModel::IsBindable(Key))
 	{
 		Message = TEXT("Cette touche est réservée au jeu. Choisis-en une autre.");
-		Left = TimeoutS;
 		return true;
 	}
 	Pending = Key;
-	const std::string Other = BSSettingsModel::FindConflict(Store.GetBindings(), Action, Key);
-	if (Other.empty())
+	const FBSBindings& Now = Store.GetBindings();
+	FString Others;
+	for (const FBSInputActionDef& Def : BSSettingsModel::Actions())
+	{
+		// Une action que le jeu ne lit pas encore échange sans bruit : le joueur ne la voit nulle part
+		if (Def.bWired && Action != Def.Id && !BSSettingsModel::CanShare(Action, Def.Id) && Now.Get(Def.Id, Slot) == Key)
+		{
+			Others = Others + (Others.IsEmpty() ? FString() : FString(TEXT(", "))) + FString(Def.Label);
+		}
+	}
+	if (Others.IsEmpty())
 	{
 		Answer(true);
 		return true;
 	}
 	State = EState::AskSwap;
-	Message = BSSettingsModel::LabelOf(Key, Layout) + FString(TEXT(" sert déjà à : ")) + FString(BSSettingsModel::FindAction(Other)->Label)
-		+ FString(TEXT(". Échanger les deux touches ?"));
+	const FString Taken = BSSettingsModel::LabelOf(Key, Layout) + FString(TEXT(" sert déjà à : ")) + Others;
+	FString Bare;
+	for (const std::string& Lost : BSSettingsModel::LeftWithout(Now, Action, Key))
+	{
+		Bare = Bare + (Bare.IsEmpty() ? FString() : FString(TEXT(", "))) + FString(BSSettingsModel::FindAction(Lost)->Label);
+	}
+	Message = Bare.IsEmpty() ? Taken + FString(TEXT(". Échanger ?"))
+		: Taken + FString(Slot == EBSBindSlot::Gamepad ? TEXT(". Plus aucun bouton pour : ") : TEXT(". Plus aucune touche pour : ")) + Bare + FString(TEXT(". Continuer ?"));
 	return true;
 }
 

@@ -6,6 +6,7 @@ Private/Core/BSMetaModel.cpp
 Private/Core/BSProfileStore.cpp
 Private/Core/BSSettingsModel.cpp
 Private/Core/BSSettingsStore.cpp
+Private/Core/BSSaveNotice.cpp
 Private/Core/BSContentHash.cpp
 Private/Core/BSRunSave.cpp
 Private/Core/BSCoreMenuBridge.cpp

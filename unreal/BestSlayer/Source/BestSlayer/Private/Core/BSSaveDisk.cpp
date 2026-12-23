@@ -74,7 +74,7 @@ bool BSSaveFile::RecoverTemp(IBSSaveDisk& Disk, const std::string& Name, bool bS
 bool FBSMemoryDisk::Read(const std::string& Name, std::string& Out) const
 {
 	const auto It = Files.find(Name);
-	if (It == Files.end())
+	if (It == Files.end() || BSSaveDiskDetail::Listed(FailRead, Name))
 	{
 		return false;
 	}

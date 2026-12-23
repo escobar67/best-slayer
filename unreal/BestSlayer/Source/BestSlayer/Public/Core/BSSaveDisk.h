@@ -19,6 +19,8 @@ public:
 	virtual bool Read(const std::string& Name, std::string& Out) const = 0;
 	/** Écrit tout le fichier et le pousse sur le disque ; faux si une seule étape échoue. */
 	virtual bool Write(const std::string& Name, const std::string& Bytes) = 0;
+	/** Petit repère sans gravité (verrou, partie en cours) : pas poussé sur le disque, donc sans à-coup en plein combat. */
+	virtual bool WriteNote(const std::string& Name, const std::string& Bytes) { return Write(Name, Bytes); }
 	virtual bool Remove(const std::string& Name) = 0;
 	/** To ne doit pas exister. */
 	virtual bool Rename(const std::string& From, const std::string& To) = 0;
@@ -56,6 +58,8 @@ public:
 	std::vector<int32> AlivePids;
 	/** Noms dont l'écriture, la suppression ou le renommage (vers ce nom) échoue. */
 	std::vector<std::string> FailWrite;
+	/** Fichiers présents mais tenus par un autre programme. */
+	std::vector<std::string> FailRead;
 	std::vector<std::string> FailRemove;
 	std::vector<std::string> FailRename;
 	/** Écriture tronquée à tant d'octets, qui se dit réussie (disque plein, coupure) ; −1 : aucune. */

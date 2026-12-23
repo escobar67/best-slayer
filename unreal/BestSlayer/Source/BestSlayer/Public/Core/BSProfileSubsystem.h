@@ -3,6 +3,7 @@
 #include "Containers/Ticker.h"
 #include "Core/BSProfileStore.h"
 #include "Core/BSSaveDiskEngine.h"
+#include "Core/BSSaveNotice.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Templates/UniquePtr.h"
 #include "BSProfileSubsystem.generated.h"
@@ -38,10 +39,14 @@ public:
 	/** Partie finie : compte, puis prévient l'écran de fin (OnMatchRecorded). */
 	void RecordMatch(EBSMatchResult Result, const FBSMatchMeasures& Measures);
 
-	/** Message pour le joueur (profil repris d'un secours, disque plein) ; ceux du lancement : GetStore().TakeNotices(). */
+	/** Icône de sauvegarde et messages au joueur, profil et options confondus ; affichés par UBSSaveNoticeWidget. */
+	FBSSaveNotice& GetNotice() { return Notice; }
+	const FBSSaveNotice& GetNotice() const { return Notice; }
+
+	/** Mêmes messages, pour qui veut les montrer autrement ; ceux du lancement sont déjà dans GetNotice. */
 	FBSOnProfileMessage OnMessage;
-	/** Écriture réussie : icône de sauvegarde. */
 	FBSOnProfileSaved OnSaved;
+	/** Bilan de maîtrise de la partie finie, juste après l'annonce de la victoire ou de la défaite. Écran de fin. */
 	FBSOnMatchRecorded OnMatchRecorded;
 	/** Juste avant la fermeture : une partie encore ouverte se compte ici. */
 	FBSOnProfileClosing OnClosing;
@@ -49,8 +54,11 @@ public:
 private:
 	TUniquePtr<FBSEngineDisk> Disk;
 	TUniquePtr<FBSProfileStore> Store;
+	FBSSaveNotice Notice;
 	FTSTicker::FDelegateHandle Heartbeat;
+	FDelegateHandle SettingsFailedHandle;
 
+	void Say(const FString& Message);
 	bool HandleHeartbeat(float DeltaTime);
 	static FBSProfileConfig ReadConfig();
 	/** Vrai si un profil Godot existe sur ce PC. */

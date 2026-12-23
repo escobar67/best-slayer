@@ -60,6 +60,31 @@ namespace BSCoreMenuBridgeDetail
 	}
 
 	const TCHAR* Dot = TEXT("  ·  ");
+
+	/** Quatre sens en une étiquette : « Z Q S D », ou le nom du stick quand ils y sont tous. */
+	FString Four(const FBSBindings& Keys, const FBSKeyLayout& Layout, EBSBindSlot Slot, const char* const (&Ids)[4], const char* Axis)
+	{
+		if (Slot == EBSBindSlot::Gamepad)
+		{
+			for (const FBSMappedKey& Line : BSSettingsModel::Resolve(Keys, Layout))
+			{
+				if (Line.Action == Axis && Line.Kind == EBSMapKind::Stick)
+				{
+					return FString(Line.Key == "Gamepad_Left2D" ? TEXT("Stick gauche") : TEXT("Stick droit"));
+				}
+			}
+		}
+		FString Out;
+		for (const char* Id : Ids)
+		{
+			const std::string Key = Keys.Get(Id, Slot);
+			if (!Key.empty())
+			{
+				Out = Out + (Out.IsEmpty() ? FString() : FString(TEXT(" "))) + BSSettingsModel::LabelOf(Key, Layout);
+			}
+		}
+		return Out.IsEmpty() ? BSSettingsModel::LabelOf(std::string(), Layout) : Out;
+	}
 }
 
 FBSMenuSettings BSCoreMenuBridge::ToMenu(const FBSGameSettings& S)
@@ -73,6 +98,47 @@ FBSGameSettings BSCoreMenuBridge::FromMenu(const FBSMenuSettings& Menu, const FB
 {
 	FBSGameSettings Out = Base;
 	BSCoreMenuBridgeDetail::Pair(Menu, Out, BSCoreMenuBridgeDetail::FToGame());
+	return Out;
+}
+
+FBSGameSettings BSCoreMenuBridge::Merge(const FBSMenuSettings& Menu, const FBSMenuSettings& Seen, const FBSGameSettings& Base)
+{
+	FBSSaveValue Mine = FBSSaveValue::Object();
+	FBSSaveValue Before = FBSSaveValue::Object();
+	FBSSaveValue Out = FBSSaveValue::Object();
+	BSSettingsModel::Write(FromMenu(Menu, Base), Mine);
+	BSSettingsModel::Write(FromMenu(Seen, Base), Before);
+	BSSettingsModel::Write(Base, Out);
+	for (int32 i = 0; i < Mine.Num(); ++i)
+	{
+		const std::string& Section = Mine.KeyAt(i);
+		for (int32 k = 0; k < Mine.At(i).Num(); ++k)
+		{
+			const std::string& Name = Mine.At(i).KeyAt(k);
+			if (Mine.At(i).At(k) != Before[Section][Name])
+			{
+				Out.Edit(Section).Set(Name, Mine.At(i).At(k));
+			}
+		}
+	}
+	return BSSettingsModel::Read(Out);
+}
+
+TArray<BSCoreMenuBridge::FCommandLine> BSCoreMenuBridge::Commands(const FBSBindings& Keys, const FBSKeyLayout& Layout)
+{
+	using namespace BSCoreMenuBridgeDetail;
+	// Ordre de lecture d'une main : Z Q S D
+	static const char* const Move[4] = {"move_forward", "move_left", "move_back", "move_right"};
+	static const char* const Look[4] = {"look_up", "look_left", "look_down", "look_right"};
+	TArray<FCommandLine> Out;
+	Out.Add(FCommandLine{TEXT("Se déplacer"), Four(Keys, Layout, EBSBindSlot::Keyboard, Move, "move"), Four(Keys, Layout, EBSBindSlot::Gamepad, Move, "move")});
+	Out.Add(FCommandLine{TEXT("Viser"), TEXT("Souris"), Four(Keys, Layout, EBSBindSlot::Gamepad, Look, "look")});
+	for (const char* Id : {"attack", "skill", "ultimate", "jump", "dash", "interact"})
+	{
+		Out.Add(FCommandLine{FString(BSSettingsModel::FindAction(Id)->Label), BSSettingsModel::LabelOf(Keys.Get(Id, EBSBindSlot::Keyboard), Layout),
+			BSSettingsModel::LabelOf(Keys.Get(Id, EBSBindSlot::Gamepad), Layout)});
+	}
+	Out.Add(FCommandLine{TEXT("Pause"), TEXT("Échap"), TEXT("Start")});
 	return Out;
 }
 

@@ -14,6 +14,8 @@ namespace BSSaveDiskEngineDetail
 {
 	/** Un fichier du joueur pèse quelques Ko : au-delà, ce n'en est pas un. */
 	constexpr int64 MaxFileBytes = 32 * 1024 * 1024;
+	constexpr int32 ReadTries = 4;
+	constexpr float ReadWaitS = 0.05f;
 
 	IPlatformFile& PlatformDisk() { return FPlatformFileManager::Get().GetPlatformFile(); }
 }
@@ -70,12 +72,29 @@ bool FBSEngineDisk::ReadWhole(const FString& Path, std::string& Out)
 
 bool FBSEngineDisk::Exists(const std::string& Name) const { return BSSaveDiskEngineDetail::PlatformDisk().FileExists(*PathOf(Name)); }
 
-bool FBSEngineDisk::Read(const std::string& Name, std::string& Out) const { return ReadWhole(PathOf(Name), Out); }
+bool FBSEngineDisk::Read(const std::string& Name, std::string& Out) const
+{
+	// Un antivirus ou une synchronisation tient parfois le fichier une fraction de seconde : réessayer avant d'y renoncer
+	for (int32 Try = 0; Try < BSSaveDiskEngineDetail::ReadTries; ++Try)
+	{
+		if (ReadWhole(PathOf(Name), Out))
+		{
+			return true;
+		}
+		if (!Exists(Name))
+		{
+			return false;
+		}
+		FPlatformProcess::Sleep(BSSaveDiskEngineDetail::ReadWaitS);
+	}
+	return false;
+}
 
-bool FBSEngineDisk::Write(const std::string& Name, const std::string& Bytes)
+bool FBSEngineDisk::Put(const std::string& Name, const std::string& Bytes, bool bPush)
 {
 	const TUniquePtr<IFileHandle> File(BSSaveDiskEngineDetail::PlatformDisk().OpenWrite(*PathOf(Name)));
-	return File.IsValid() && File->Write(reinterpret_cast<const uint8*>(Bytes.data()), static_cast<int64>(Bytes.size())) && File->Flush(true);
+	return File.IsValid() && File->Write(reinterpret_cast<const uint8*>(Bytes.data()), static_cast<int64>(Bytes.size()))
+		&& (!bPush || File->Flush(true));
 }
 
 bool FBSEngineDisk::Remove(const std::string& Name) { return BSSaveDiskEngineDetail::PlatformDisk().DeleteFile(*PathOf(Name)); }

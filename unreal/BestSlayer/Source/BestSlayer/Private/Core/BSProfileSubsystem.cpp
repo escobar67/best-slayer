@@ -2,6 +2,7 @@
 
 #include "BestSlayer.h"
 #include "Core/BSContentHash.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "CoreGlobals.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "HAL/PlatformMisc.h"
@@ -55,22 +56,36 @@ bool UBSProfileSubsystem::ReadGodotProfile(std::string& Out)
 void UBSProfileSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	Notice.Configure(BSProfileSubsystemDetail::GameJson("hud.json"));
+	if (UBSSettingsSubsystem* Settings = Collection.InitializeDependency<UBSSettingsSubsystem>())
+	{
+		SettingsFailedHandle = Settings->OnSaveFailed.AddUObject(this, &UBSProfileSubsystem::Say);
+		if (Settings->GetStore().WasDamaged())
+		{
+			Say(TEXT("Tes options étaient illisibles : elles sont revenues au départ (l'ancien fichier est conservé)."));
+		}
+		else if (Settings->GetStore().IsLocked())
+		{
+			Say(TEXT("Tes options sont tenues par un autre programme : elles reviendront au prochain lancement."));
+		}
+	}
 	Disk = MakeUnique<FBSEngineDisk>(FBSEngineDisk::PlayerFolder());
 	Store = MakeUnique<FBSProfileStore>(*Disk, ReadConfig());
 	Store->OnSaved = [this](const std::string& Reason)
 	{
 		UE_LOG(LogBestSlayer, Verbose, TEXT("Profil écrit (%s)."), *BSSaveJson::FromUtf8(Reason));
+		Notice.NoteSaved();
 		OnSaved.Broadcast();
 	};
 	Store->OnSaveFailed = [this](const FString& Message)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("%s"), *Message);
-		OnMessage.Broadcast(Message);
+		Say(TEXT("La sauvegarde n'a pas pu être écrite. Ta progression précédente est intacte ; le jeu réessaiera à la prochaine étape."));
 	};
 	Store->OnNotice = [this](const FString& Message)
 	{
 		UE_LOG(LogBestSlayer, Display, TEXT("%s"), *Message);
-		OnMessage.Broadcast(Message);
+		Say(Message);
 	};
 	std::string Godot;
 	const bool bGodot = ReadGodotProfile(Godot);
@@ -82,8 +97,18 @@ void UBSProfileSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	BSProfileSubsystemDetail::ActiveProfile = this;
 }
 
+void UBSProfileSubsystem::Say(const FString& Message)
+{
+	Notice.Say(Message);
+	OnMessage.Broadcast(Message);
+}
+
 void UBSProfileSubsystem::Deinitialize()
 {
+	if (UBSSettingsSubsystem* Settings = UBSSettingsSubsystem::Get())
+	{
+		Settings->OnSaveFailed.Remove(SettingsFailedHandle);
+	}
 	FTSTicker::GetCoreTicker().RemoveTicker(Heartbeat);
 	OnClosing.Broadcast();
 	if (Store.IsValid())

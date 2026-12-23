@@ -1,9 +1,11 @@
 #include "Core/BSCoreWorldLink.h"
 
 #include "Core/BSProfileSubsystem.h"
+#include "Core/BSSaveNoticeWidget.h"
 #include "Core/BSSettingsSubsystem.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Misc/CommandLine.h"
@@ -17,6 +19,8 @@ namespace BSCoreWorldLinkDetail
 	/** Joueur local d'une partie solo. */
 	constexpr int32 LocalSlot = 1;
 	constexpr float SampleEveryS = 1.f;
+	/** Au-dessus du HUD, des cartes et des menus. */
+	constexpr int32 NoticeZ = 1100;
 }
 
 bool UBSCoreWorldLink::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -37,9 +41,24 @@ void UBSCoreWorldLink::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		return;
 	}
+	ShowNotices(InWorld);
 	Feed->OnPhase.AddUObject(this, &UBSCoreWorldLink::HandlePhase);
 	// À la fermeture du jeu, le profil peut partir avant le monde
 	ClosingHandle = Profile->OnClosing.AddUObject(this, &UBSCoreWorldLink::Leave);
+}
+
+void UBSCoreWorldLink::ShowNotices(UWorld& World)
+{
+	// Un widget par monde : Unreal vide l'écran à chaque changement de carte, les messages en attente restent dans le profil
+	APlayerController* Player = World.GetFirstPlayerController();
+	if (Player != nullptr && Player->IsLocalController())
+	{
+		NoticeWidget = CreateWidget<UBSSaveNoticeWidget>(Player, UBSSaveNoticeWidget::StaticClass());
+		if (NoticeWidget != nullptr)
+		{
+			NoticeWidget->AddToViewport(BSCoreWorldLinkDetail::NoticeZ);
+		}
+	}
 }
 
 void UBSCoreWorldLink::Deinitialize()
@@ -62,12 +81,11 @@ void UBSCoreWorldLink::HandlePhase(EBSMatchPhase Phase, int32 Wave)
 	}
 	if (Phase == EBSMatchPhase::Prep && Wave <= 0)
 	{
-		// Partie relancée sans changer de monde
+		// Partie relancée sans changer de monde : l'ancienne se compte, puis la nouvelle s'ouvre
 		Leave();
-		return;
 	}
 	UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get();
-	if (bLive || Profile == nullptr || Phase == EBSMatchPhase::Prep)
+	if (bLive || Profile == nullptr)
 	{
 		return;
 	}

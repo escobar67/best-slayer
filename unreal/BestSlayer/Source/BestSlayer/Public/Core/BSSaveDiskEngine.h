@@ -20,7 +20,8 @@ public:
 
 	virtual bool Exists(const std::string& Name) const override;
 	virtual bool Read(const std::string& Name, std::string& Out) const override;
-	virtual bool Write(const std::string& Name, const std::string& Bytes) override;
+	virtual bool Write(const std::string& Name, const std::string& Bytes) override { return Put(Name, Bytes, true); }
+	virtual bool WriteNote(const std::string& Name, const std::string& Bytes) override { return Put(Name, Bytes, false); }
 	virtual bool Remove(const std::string& Name) override;
 	virtual bool Rename(const std::string& From, const std::string& To) override;
 	virtual bool Copy(const std::string& From, const std::string& To) override;
@@ -33,4 +34,6 @@ private:
 	FString Folder;
 
 	FString PathOf(const std::string& Name) const;
+	/** bPush : attend que le disque l'ait vraiment écrit (quelques ms). */
+	bool Put(const std::string& Name, const std::string& Bytes, bool bPush);
 };

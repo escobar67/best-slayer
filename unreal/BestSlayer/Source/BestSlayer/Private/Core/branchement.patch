@@ -1,3 +1,71 @@
+diff --git a/unreal/BestSlayer/Source/BestSlayer/Private/Game/BSPlayableHero.cpp b/unreal/BestSlayer/Source/BestSlayer/Private/Game/BSPlayableHero.cpp
+index ab7e7e3..fc5dece 100644
+--- a/unreal/BestSlayer/Source/BestSlayer/Private/Game/BSPlayableHero.cpp
++++ b/unreal/BestSlayer/Source/BestSlayer/Private/Game/BSPlayableHero.cpp
+@@ -1,5 +1,6 @@
+ #include "Game/BSPlayableHero.h"
+ 
++#include "Core/BSSettingsSubsystem.h"
+ #include "Camera/CameraComponent.h"
+ #include "Combat/BSHeroCombatComponent.h"
+ #include "Components/CapsuleComponent.h"
+@@ -85,7 +86,7 @@ void ABSPlayableHero::Tick(float DeltaSeconds)
+ 		return;
+ 	}
+ 	const FBSPresentationData& P = FBSPresentationData::Get();
+-	const float VerticalDeg = P.VerticalFovDeg + Combat->GetDashFovKick() + CameraData.BossFightFovAddDeg * BossCamera.GetFightShare();
++	const float VerticalDeg = static_cast<float>(UBSSettingsSubsystem::Current().Fov) + Combat->GetDashFovKick() + CameraData.BossFightFovAddDeg * BossCamera.GetFightShare();
+ 	if (CameraArm)
+ 	{
+ 		const float FeetZ = static_cast<float>(GetActorLocation().Z) - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+diff --git a/unreal/BestSlayer/Source/BestSlayer/Private/Game/BSPlayerController.cpp b/unreal/BestSlayer/Source/BestSlayer/Private/Game/BSPlayerController.cpp
+index c63bc99..f810b60 100644
+--- a/unreal/BestSlayer/Source/BestSlayer/Private/Game/BSPlayerController.cpp
++++ b/unreal/BestSlayer/Source/BestSlayer/Private/Game/BSPlayerController.cpp
+@@ -1,6 +1,8 @@
+ #include "Game/BSPlayerController.h"
+ 
+ #include "Combat/BSHeroCombatComponent.h"
++#include "Core/BSInputBinder.h"
++#include "Core/BSSettingsSubsystem.h"
+ #include "EnhancedInputComponent.h"
+ #include "EnhancedInputSubsystems.h"
+ #include "Engine/LocalPlayer.h"
+@@ -109,6 +111,10 @@ void ABSPlayerController::BeginPlay()
+ 	{
+ 		Input->AddMappingContext(Mapping, 0);
+ 	}
++	// Touches du joueur, les mêmes que dans la partie complète ; Entrée cède sa place si le joueur la prend
++	Binder = NewObject<UBSInputBinder>(this);
++	Binder->Setup(this, Mapping, {{TEXT("move"), MoveAction}, {TEXT("look"), LookStickAction}, {TEXT("jump"), JumpAction},
++		{TEXT("dash"), DashAction}, {TEXT("attack"), AttackAction}}, {RestartAction});
+ 	SetInputMode(FInputModeGameOnly());
+ }
+ 
+@@ -144,8 +150,9 @@ void ABSPlayerController::OnLookMouse(const FInputActionValue& Value)
+ {
+ 	// Souris : rad par pixel (réglage du jeu Godot) ; vers le haut de l'écran = caméra qui monte
+ 	const FVector2D D = Value.Get<FVector2D>();
+-	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx);
+-	AddLook(D.X * DegPerPx, D.Y * DegPerPx);
++	const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
++	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx) * static_cast<float>(Mine.MouseSensitivity);
++	AddLook(D.X * DegPerPx, D.Y * DegPerPx * (Mine.bInvertY ? -1.f : 1.f));
+ }
+ 
+ void ABSPlayerController::OnLookStick(const FInputActionValue& Value) { StickLook = Value.Get<FVector2D>(); }
+@@ -198,8 +205,9 @@ void ABSPlayerController::PlayerTick(float DeltaTime)
+ 	Super::PlayerTick(DeltaTime);
+ 	if (!StickLook.IsNearlyZero())
+ 	{
+-		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS);
+-		AddLook(StickLook.X * DegS * DeltaTime, StickLook.Y * DegS * DeltaTime);
++		const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
++		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS) * static_cast<float>(Mine.PadSensitivity);
++		AddLook(StickLook.X * DegS * DeltaTime, StickLook.Y * DegS * DeltaTime * (Mine.bInvertY ? -1.f : 1.f));
+ 	}
+ 	ABSPlayableHero* H = Hero();
+ 	if (!H || !H->Combat || bAutoPiloted)
 diff --git a/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchHeroRig.cpp b/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchHeroRig.cpp
 index 5ff84f6..d7e9bc9 100644
 --- a/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchHeroRig.cpp
@@ -46,8 +114,107 @@ index 5ff84f6..d7e9bc9 100644
  	const FVector At = Body->GetActorLocation();
  	const float FeetZ = static_cast<float>(At.Z) - Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
  	BossCamera.Update(GetWorld(), At, FeetZ, Cam, Body->GetControlRotation().GetNormalized().Pitch, VerticalDeg, CameraData, Dt);
+diff --git a/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchHud.cpp b/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchHud.cpp
+index 751b53a..2ab3acc 100644
+--- a/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchHud.cpp
++++ b/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchHud.cpp
+@@ -16,6 +16,7 @@
+ #include "Bosses/Astrarique/BSAstrarique.h"
+ #include "Bosses/BSBossBase.h"
+ #include "Components/SlateWrapperTypes.h"
++#include "Core/BSSettingsSubsystem.h"
+ #include "Data/BSGameDataSubsystem.h"
+ #include "Engine/World.h"
+ #include "EngineUtils.h"
+@@ -295,6 +296,12 @@ bool UBSMatchHudWidget::OnPad() const
+ 	return PC && PC->IsOnGamepad();
+ }
+ 
++FString UBSMatchHudWidget::KeyLabel(const TCHAR* ActionId) const
++{
++	const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get();
++	return Mine != nullptr ? Mine->KeyLabel(ActionId, OnPad()) : FString();
++}
++
+ EBSHudPhase UBSMatchHudWidget::PhaseOf(const ABSMatchDirector& D)
+ {
+ 	if (D.IsOver())
+@@ -458,12 +465,12 @@ void UBSMatchHudWidget::HandleHurt(const FVector& From)
+ 	HurtAge = 0.f;
+ }
+ 
+-void UBSMatchHudWidget::FeedSlot(int32 Index, const TCHAR* Name, const TCHAR* Key, const TCHAR* Pad, float ReadyShare, bool bGauge, float Dt)
++void UBSMatchHudWidget::FeedSlot(int32 Index, const TCHAR* Name, const TCHAR* ActionId, float ReadyShare, bool bGauge, float Dt)
+ {
+ 	FSlot& Cell = Slots[Index];
+ 	Cell.bShown = ReadyShare >= 0.f;
+ 	Cell.Name = Name;
+-	Cell.Key = OnPad() ? Pad : Key;
++	Cell.Key = KeyLabel(ActionId);
+ 	Cell.bGauge = bGauge;
+ 	const float Now = FMath::Clamp(ReadyShare, 0.f, 1.f);
+ 	Cell.SinceReady = Now >= 1.f && Cell.Ready < 1.f ? 0.f : Cell.SinceReady + Dt;
+@@ -512,9 +519,9 @@ void UBSMatchHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
+ 		if (IconHero != Rig->HeroId.ToString()) { ReadIcons(Rig->HeroId.ToString()); }
+ 		Health.Update(Rig->GetHealth(), Rig->GetMaxHealth(), LiveDt);
+ 		const auto Ready = [](float Cooldown) { return Cooldown < 0.f ? -1.f : 1.f - Cooldown; };
+-		FeedSlot(0, TEXT("Dash"), TEXT("MAJ"), TEXT("RB"), Ready(Rig->GetDashCooldown()), false, GameDt);
+-		FeedSlot(1, TEXT("Compétence"), TEXT("CLIC D"), TEXT("LT"), Ready(Rig->GetSkillCooldown()), false, GameDt);
+-		FeedSlot(2, TEXT("Ultime"), TEXT("E"), TEXT("Y"), Rig->GetUltimate(), true, GameDt);
++		FeedSlot(0, TEXT("Dash"), TEXT("dash"), Ready(Rig->GetDashCooldown()), false, GameDt);
++		FeedSlot(1, TEXT("Compétence"), TEXT("skill"), Ready(Rig->GetSkillCooldown()), false, GameDt);
++		FeedSlot(2, TEXT("Ultime"), TEXT("ultimate"), Rig->GetUltimate(), true, GameDt);
+ 	}
+ }
+ 
+@@ -1108,7 +1115,7 @@ int32 UBSMatchHudWidget::PaintStall(const FGeometry& Geo, FSlateWindowElementLis
+ 	const FString Patter = Front ? FString(TEXT("« ")) + Front->Pitch + TEXT(" »") : FString(TEXT("« Plus rien à vendre. »"));
+ 	WrappedCentered(Out, Layer + 2, Geo, X + W * 0.5f, Y + 34.f * S, W, Patter, LineF, WithAlpha(Palette::TextDim, A), 1.1f, 2);
+ 	Y += HeadH;
+-	static const TCHAR* const PadKeys[] = {TEXT("Croix gauche"), TEXT("Croix haut"), TEXT("Croix droite")};
++	const ABSMatchPlayerController* Buyer = Cast<ABSMatchPlayerController>(GetOwningPlayer());
+ 	for (int32 i = 0; i < Stall.Entries.Num(); ++i)
+ 	{
+ 		const FBSMerchantEntry& E = Stall.Entries[i];
+@@ -1135,7 +1142,7 @@ int32 UBSMatchHudWidget::PaintStall(const FGeometry& Geo, FSlateWindowElementLis
+ 		Text(Out, Layer + 2, Geo, FVector2f(X + 16.f * S, Y + H - 34.f * S), MatchText(Price), KeyF, WithAlpha(bCan ? Palette::Gold : Palette::TextDim, Dim * A));
+ 		if (bCan)
+ 		{
+-			const FText Key = MatchText(OnPad() && i < 3 ? FString(PadKeys[i]) : FString::FromInt(i + 1));
++			const FText Key = MatchText(Buyer != nullptr ? Buyer->KeyOfBuy(i) : FString());
+ 			Text(Out, Layer + 2, Geo, FVector2f(X + W - 16.f * S - Measure(Key, KeyF).X, Y + H - 34.f * S), Key, KeyF, WithAlpha(Palette::Ivory, A));
+ 		}
+ 		Y += H + Gap;
+@@ -1166,19 +1173,21 @@ int32 UBSMatchHudWidget::PaintPrompt(const FGeometry& Geo, FSlateWindowElementLi
+ 		TextCentered(Out, Layer, Geo, Cx, Screen.Y * 0.68f, MatchText(Prompt), F, WithAlpha(Palette::TextDim, A), 2.f * S);
+ 		return Layer + 1;
+ 	}
+-	const FText Key = MatchText(OnPad() ? TEXT("X") : TEXT("F"));
++	const FText Key = MatchText(KeyLabel(TEXT("interact")));
+ 	const FText Words = MatchText(Prompt);
+ 	const FVector2f KeySize = Measure(Key, KeyF);
+ 	const FVector2f WordSize = Measure(Words, F);
+-	const float Cap = FMath::Max(KeySize.X, KeySize.Y) + 14.f * S;
+-	const float Wide = Cap + 14.f * S + WordSize.X;
++	// Case carrée pour une lettre, élargie pour « Clic droit »
++	const float Cap = KeySize.Y + 14.f * S;
++	const float CapW = FMath::Max(KeySize.X + 14.f * S, Cap);
++	const float Wide = CapW + 14.f * S + WordSize.X;
+ 	const float X = Cx - Wide * 0.5f;
+ 	const float Y = Screen.Y * 0.68f;
+ 	Gradient(Out, Layer, Geo, FVector2f(X - 90.f * S, Y - 10.f * S), FVector2f(Wide + 180.f * S, Cap + 20.f * S), true,
+ 		{{0.f, WithAlpha(Palette::Ink, 0.f)}, {0.25f, WithAlpha(Palette::Ink, 0.75f * A)}, {0.75f, WithAlpha(Palette::Ink, 0.75f * A)}, {1.f, WithAlpha(Palette::Ink, 0.f)}});
+-	Frame(Out, Layer + 1, Geo, FVector2f(X, Y), FVector2f(Cap, Cap), FMath::Max(1.5f * S, 1.f), WithAlpha(Palette::Ivory, A));
+-	TextCentered(Out, Layer + 1, Geo, X + Cap * 0.5f, Y + (Cap - KeySize.Y) * 0.5f, Key, KeyF, WithAlpha(Palette::Ivory, A));
+-	Text(Out, Layer + 1, Geo, FVector2f(X + Cap + 14.f * S, Y + (Cap - WordSize.Y) * 0.5f), Words, F, WithAlpha(Palette::Ivory, A));
++	Frame(Out, Layer + 1, Geo, FVector2f(X, Y), FVector2f(CapW, Cap), FMath::Max(1.5f * S, 1.f), WithAlpha(Palette::Ivory, A));
++	TextCentered(Out, Layer + 1, Geo, X + CapW * 0.5f, Y + (Cap - KeySize.Y) * 0.5f, Key, KeyF, WithAlpha(Palette::Ivory, A));
++	Text(Out, Layer + 1, Geo, FVector2f(X + CapW + 14.f * S, Y + (Cap - WordSize.Y) * 0.5f), Words, F, WithAlpha(Palette::Ivory, A));
+ 	return Layer + 2;
+ }
+ 
 diff --git a/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchPlayerController.cpp b/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchPlayerController.cpp
-index 909606e..8e969aa 100644
+index 909606e..2352675 100644
 --- a/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchPlayerController.cpp
 +++ b/unreal/BestSlayer/Source/BestSlayer/Private/Match/BSMatchPlayerController.cpp
 @@ -1,5 +1,6 @@
@@ -66,7 +233,7 @@ index 909606e..8e969aa 100644
  	MatchDirection(Mapping, MoveAction, EKeys::W, true, false);
  	MatchDirection(Mapping, MoveAction, EKeys::S, true, true);
  	MatchDirection(Mapping, MoveAction, EKeys::D, false, false);
-@@ -170,6 +171,11 @@ void ABSMatchPlayerController::BeginPlay()
+@@ -170,6 +171,12 @@ void ABSMatchPlayerController::BeginPlay()
  	{
  		Input->AddMappingContext(Mapping, 0);
  	}
@@ -74,12 +241,57 @@ index 909606e..8e969aa 100644
 +	Binder = NewObject<UBSInputBinder>(this);
 +	Binder->Setup(this, Mapping, {{TEXT("move"), MoveAction}, {TEXT("look"), LookStickAction}, {TEXT("jump"), JumpAction},
 +		{TEXT("dash"), DashAction}, {TEXT("attack"), AttackAction}, {TEXT("skill"), SkillAction},
-+		{TEXT("ultimate"), UltimateAction}, {TEXT("interact"), InteractAction}}, {PauseAction});
++		{TEXT("ultimate"), UltimateAction}, {TEXT("interact"), InteractAction}},
++		{PauseAction, BuyFirstAction, BuySecondAction, BuyThirdAction});
  	if (const ABSMatchGameMode* Mode = GetWorld()->GetAuthGameMode<ABSMatchGameMode>())
  	{
  		ChosenHero = Mode->GetHeroId();
+@@ -182,6 +189,12 @@ void ABSMatchPlayerController::BeginPlay()
+ 
+ UBSMatchHeroRig* ABSMatchPlayerController::Rig() const { return UBSMatchHeroRig::Of(GetPawn()); }
+ 
++FString ABSMatchPlayerController::KeyOfBuy(int32 Index) const
++{
++	const UInputAction* const Buys[] = {BuyFirstAction, BuySecondAction, BuyThirdAction};
++	return Binder != nullptr && Index >= 0 && Index < 3 ? Binder->LabelOf(Buys[Index], bGamepad) : FString();
++}
++
+ ABSMatchDirector* ABSMatchPlayerController::FindDirector() const
+ {
+ 	const ABSMatchGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ABSMatchGameMode>() : nullptr;
+diff --git a/unreal/BestSlayer/Source/BestSlayer/Private/UI/BSCombatHudWidget.cpp b/unreal/BestSlayer/Source/BestSlayer/Private/UI/BSCombatHudWidget.cpp
+index 2804e61..dcd8a25 100644
+--- a/unreal/BestSlayer/Source/BestSlayer/Private/UI/BSCombatHudWidget.cpp
++++ b/unreal/BestSlayer/Source/BestSlayer/Private/UI/BSCombatHudWidget.cpp
+@@ -3,6 +3,7 @@
+ #include "BSHudPaint.h"
+ #include "Bosses/BSBossBase.h"
+ #include "Camera/PlayerCameraManager.h"
++#include "Core/BSSettingsSubsystem.h"
+ #include "EngineUtils.h"
+ #include "Engine/Texture2D.h"
+ #include "Framework/Application/SlateApplication.h"
+@@ -675,11 +676,17 @@ int32 UBSCombatHudWidget::PaintDash(const FGeometry& Geo, FSlateWindowElementLis
+ 		TextCentered(Out, Layer + 5, Geo, Pos.X + Px * 0.5f, Pos.Y + (Px - Tall) * 0.5f,
+ 			FText::AsNumber(FMath::CeilToInt(DashSecondsLeft)), SecFont, WithAlpha(Palette::Ivory, A), 2.f);
+ 	}
+-	TextCentered(Out, Layer + 5, Geo, Pos.X + Px * 0.5f, Pos.Y + Px + 4.f * S, bGamepadLast ? DashPadLabel : DashKeyLabel,
++	TextCentered(Out, Layer + 5, Geo, Pos.X + Px * 0.5f, Pos.Y + Px + 4.f * S, DashLabel(),
+ 		Readable(BodyFont, 18.f, S, Base), WithAlpha(Palette::Ivory, 0.9f * A), 1.f);
+ 	return Layer + 7;
+ }
+ 
++FText UBSCombatHudWidget::DashLabel() const
++{
++	const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get();
++	return Mine != nullptr ? FText::FromString(Mine->KeyLabel(TEXT("dash"), bGamepadLast)) : (bGamepadLast ? DashPadLabel : DashKeyLabel);
++}
++
+ int32 UBSCombatHudWidget::PaintWaveLine(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A) const
+ {
+ 	const FBSWaveLine& L = Wave.Line();
 diff --git a/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuDataLoader.cpp b/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuDataLoader.cpp
-index acf82ed..acd3e65 100644
+index acf82ed..6e8ce1f 100644
 --- a/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuDataLoader.cpp
 +++ b/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuDataLoader.cpp
 @@ -1,88 +1,11 @@
@@ -196,7 +408,7 @@ index acf82ed..acd3e65 100644
 -		GConfig->Flush(false, GGameUserSettingsIni);
 -	}
 -}
-+void BSMenuDataLoader::SaveSettings(const FBSMenuSettings& Settings) { BSCoreMenuBridge::SaveSettings(Settings); }
++void BSMenuDataLoader::SaveSettings(const FBSMenuSettings& Settings) { BSCoreMenuBridge::SaveSettings(Settings, LoadSettings()); }
  
 -FBSMenuProfile BSMenuDataLoader::LoadProfile()
 -{
@@ -219,11 +431,84 @@ index acf82ed..acd3e65 100644
 -	}
 -}
 +void BSMenuDataLoader::SaveProfile(const FBSMenuProfile& Profile) { BSCoreMenuBridge::SaveProfile(Profile); }
+diff --git a/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuHub.cpp b/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuHub.cpp
+index 233468c..b9129dd 100644
+--- a/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuHub.cpp
++++ b/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuHub.cpp
+@@ -241,7 +241,7 @@ FString BSMenuHub::MoveName(const FBSMenuTexts& Texts, const FString& Tag)
+ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
+ {
+ 	using namespace BSMenuHubDetail;
+-	const FString KeyName(Env.bPad ? TEXT("Y") : TEXT("F"));
++	const FString KeyName = InteractKey;
+ 	TArray<FBSMenuRect> Placed;
+ 	for (const FBSMenuHubLabel& L : Labels)
+ 	{
+diff --git a/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuOptions.cpp b/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuOptions.cpp
+index aba08bf..714c88f 100644
+--- a/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuOptions.cpp
++++ b/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuOptions.cpp
+@@ -32,22 +32,17 @@ namespace BSMenuOptionsDetail
+ 		return ((V + Step) % Count + Count) % Count;
+ 	}
+ 
+-	struct FCommand
+-	{
+-		const TCHAR* Action;
+-		const TCHAR* Keys;
+-		const TCHAR* Pad;
+-	};
+-
+-	/** Commandes réellement lues par ABSPlayerController et par les menus. */
+-	const FCommand Commands[] = {
++	/** Touches de départ, sans joueur ouvert (aperçus, essais). */
++	const TArray<FBSMenuCommand> StartCommands = {
+ 		{TEXT("Se déplacer"), TEXT("Z Q S D"), TEXT("Stick gauche")},
+ 		{TEXT("Viser"), TEXT("Souris"), TEXT("Stick droit")},
+-		{TEXT("Attaque"), TEXT("Clic gauche"), TEXT("X")},
++		{TEXT("Attaque"), TEXT("Clic gauche"), TEXT("RT")},
++		{TEXT("Compétence"), TEXT("Clic droit"), TEXT("LT")},
++		{TEXT("Ultime"), TEXT("E"), TEXT("Y")},
+ 		{TEXT("Saut"), TEXT("Espace"), TEXT("A")},
+-		{TEXT("Dash"), TEXT("Maj gauche"), TEXT("B")},
++		{TEXT("Dash"), TEXT("Maj"), TEXT("RB")},
++		{TEXT("Interagir"), TEXT("F"), TEXT("X")},
+ 		{TEXT("Pause"), TEXT("Échap"), TEXT("Start")},
+-		{TEXT("Interagir"), TEXT("F"), TEXT("Y")},
+ 	};
+ }
+ 
+@@ -352,12 +347,12 @@ void FBSMenuOptionsScreen::OnPaint(IBSMenuCanvas& C) const
+ 		C.Text(X + RowW * 0.42f, F.Y + 236.f, FString(TEXT("Clavier et souris")), BSMenuDraw::Label(18.f, Steel));
+ 		C.Text(X + RowW * 0.74f, F.Y + 236.f, FString(TEXT("Manette")), BSMenuDraw::Label(18.f, Steel));
+ 		float Y = F.Y + 254.f;
+-		for (const FCommand& Cmd : Commands)
++		for (const FBSMenuCommand& Cmd : Commands.Num() > 0 ? Commands : StartCommands)
+ 		{
+ 			C.Box({X, Y + 59.f, RowW, 1.f}, Steel.WithA(0.12f));
+-			C.Text(X + 24.f, Y + 38.f, FString(Cmd.Action), BSMenuDraw::Body(21.f));
+-			BSMenuDraw::Key(C, X + RowW * 0.42f, Y + 38.f, FString(Cmd.Keys));
+-			BSMenuDraw::Key(C, X + RowW * 0.74f, Y + 38.f, FString(Cmd.Pad));
++			C.Text(X + 24.f, Y + 38.f, Cmd.Action, BSMenuDraw::Body(21.f));
++			BSMenuDraw::Key(C, X + RowW * 0.42f, Y + 38.f, Cmd.Keys);
++			BSMenuDraw::Key(C, X + RowW * 0.74f, Y + 38.f, Cmd.Pad);
+ 			Y += 60.f;
+ 		}
+ 	}
 diff --git a/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuSubsystem.cpp b/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuSubsystem.cpp
-index 37be3fd..bf3677f 100644
+index 37be3fd..b84bb90 100644
 --- a/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuSubsystem.cpp
 +++ b/unreal/BestSlayer/Source/BestSlayer/Private/UI/Menus/BSMenuSubsystem.cpp
-@@ -11,7 +11,6 @@
+@@ -1,5 +1,8 @@
+ #include "UI/Menus/BSMenuSubsystem.h"
+ 
++#include "Core/BSCoreMenuBridge.h"
++#include "Core/BSInputBinder.h"
++#include "Core/BSSettingsSubsystem.h"
+ #include "Arena/BSArenaStage.h"
+ #include "Audio/BSAudioSubsystem.h"
+ #include "BestSlayer.h"
+@@ -11,7 +14,6 @@
  #include "Engine/World.h"
  #include "EngineUtils.h"
  #include "Game/BSGameMode.h"
@@ -231,7 +516,7 @@ index 37be3fd..bf3677f 100644
  #include "GameFramework/PlayerController.h"
  #include "HAL/IConsoleManager.h"
  #include "Hero/BSHeroCharacter.h"
-@@ -247,7 +246,7 @@ void UBSMenuSubsystem::BindWorld()
+@@ -247,7 +249,7 @@ void UBSMenuSubsystem::BindWorld()
  		{
  			// Premier instant où le HUD et le joueur existent : les réglages gardés s'appliquent
  			bHudReady = true;
@@ -240,16 +525,44 @@ index 37be3fd..bf3677f 100644
  		}
  	}
  	if (!HeroCombat.IsValid())
-@@ -660,7 +659,7 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
+@@ -510,8 +512,17 @@ void UBSMenuSubsystem::Open(EBSMenuScreenKind Kind)
+ 	case EBSMenuScreenKind::Pause: OpenPause(); break;
+ 	case EBSMenuScreenKind::End: OpenEnd(bEndWon); break;
+ 	case EBSMenuScreenKind::Options:
+-		Push(Kind, MakeShared<FBSMenuOptionsScreen>(Catalog.Texts, Settings, Cast<ABSMatchPlayerController>(Player()) != nullptr, Stack.Num() == 0 || Stack[0].Kind != EBSMenuScreenKind::Home));
++	{
++		// Relus à chaque ouverture : Alt+Entrée a pu changer la fenêtre depuis
++		Settings = BSCoreMenuBridge::LoadSettings();
++		const TSharedRef<FBSMenuOptionsScreen> Screen = MakeShared<FBSMenuOptionsScreen>(Catalog.Texts, Settings, true, Stack.Num() == 0 || Stack[0].Kind != EBSMenuScreenKind::Home);
++		for (const BSCoreMenuBridge::FCommandLine& Line : BSCoreMenuBridge::LoadCommands())
++		{
++			Screen->Commands.Add(FBSMenuCommand{Line.Action, Line.Keys, Line.Pad});
++		}
++		Push(Kind, Screen);
+ 		break;
++	}
+ 	case EBSMenuScreenKind::Credits: Push(Kind, MakeShared<FBSMenuCredits>(Catalog)); break;
+ 	case EBSMenuScreenKind::Records: Push(Kind, MakeShared<FBSMenuRecords>(Catalog, Profile)); break;
+ 	case EBSMenuScreenKind::Guide: Push(Kind, MakeShared<FBSMenuGuide>(Catalog, HeroId())); break;
+@@ -654,14 +665,15 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
+ 	{
+ 		if (Stack.Num() > 0 && Stack.Last().Kind == EBSMenuScreenKind::Options)
+ 		{
++			const FBSMenuSettings Before = Settings;
+ 			Settings = static_cast<const FBSMenuOptionsScreen&>(*Stack.Last().Screen).GetSettings();
+ 			for (FEntry& Entry : Stack)
+ 			{
  				Entry.Screen->Env.bReduceMotion = Settings.bReduceMotion;
  				Entry.Screen->Env.bPhotosensitive = Settings.bPhotosensitive;
  			}
 -			ApplySettings(true);
+-			BSMenuDataLoader::SaveSettings(Settings);
 +			ApplySettings();
- 			BSMenuDataLoader::SaveSettings(Settings);
++			BSCoreMenuBridge::SaveSettings(Settings, Before);
  		}
  	}
-@@ -806,16 +805,9 @@ void UBSMenuSubsystem::PlaySound(EBSMenuSound Sound)
+ 	else if (Id == TEXT("launch"))
+@@ -806,16 +818,9 @@ void UBSMenuSubsystem::PlaySound(EBSMenuSound Sound)
  	UBSAudioSubsystem::Cue(this, FString(Name), FVector::ZeroVector, FString(), false, false);
  }
  
@@ -268,7 +581,7 @@ index 37be3fd..bf3677f 100644
  	const APlayerController* PC = Player();
  	if (const ABSCombatHud* Hud = PC != nullptr ? Cast<ABSCombatHud>(PC->GetHUD()) : nullptr)
  	{
-@@ -831,21 +823,6 @@ void UBSMenuSubsystem::ApplySettings(bool bVideo)
+@@ -831,21 +836,6 @@ void UBSMenuSubsystem::ApplySettings(bool bVideo)
  			Offers->bReduceMotion = Settings.bReduceMotion;
  		}
  	}
@@ -290,8 +603,70 @@ index 37be3fd..bf3677f 100644
  }
  
  // --- Hub -----------------------------------------------------------------------------------------------------------
+@@ -882,6 +872,10 @@ void UBSMenuSubsystem::TickHub()
+ 	{
+ 		Overlay->Env.bPad = false;
+ 	}
++	if (const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get())
++	{
++		Overlay->InteractKey = Mine->KeyLabel(TEXT("interact"), Overlay->Env.bPad);
++	}
+ 
+ 	const TArray<FBSMenuStation> Stations = BSMenuHub::Stations(Catalog, HeroId());
+ 	const FVector2D At = Hub->WorldToPlan(Pawn->GetActorLocation());
+@@ -913,7 +907,7 @@ void UBSMenuSubsystem::TickHub()
+ 	Project(Target, BSMenuHub::DummyX, BSMenuHub::DummyLabelHeight, BSMenuHub::DummyZ);
+ 	Overlay->Labels.Add(Target);
+ 
+-	if (Near < 0 || !BSMenuSubsystemDetail::JustPressed(PC, EKeys::F, EKeys::Gamepad_FaceButton_Top))
++	if (Near < 0 || !UBSInputBinder::WasJustPressed(*PC, TEXT("interact")))
+ 	{
+ 		return;
+ 	}
+diff --git a/unreal/BestSlayer/Source/BestSlayer/Public/Game/BSPlayerController.h b/unreal/BestSlayer/Source/BestSlayer/Public/Game/BSPlayerController.h
+index 8e279e5..ce1f4ba 100644
+--- a/unreal/BestSlayer/Source/BestSlayer/Public/Game/BSPlayerController.h
++++ b/unreal/BestSlayer/Source/BestSlayer/Public/Game/BSPlayerController.h
+@@ -6,6 +6,7 @@
+ #include "BSPlayerController.generated.h"
+ 
+ class ABSPlayableHero;
++class UBSInputBinder;
+ class UInputAction;
+ class UInputMappingContext;
+ 
+@@ -40,6 +41,7 @@ protected:
+ 
+ private:
+ 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> Mapping;
++	UPROPERTY(Transient) TObjectPtr<UBSInputBinder> Binder;
+ 	UPROPERTY(Transient) TObjectPtr<UInputAction> MoveAction;
+ 	UPROPERTY(Transient) TObjectPtr<UInputAction> LookMouseAction;
+ 	UPROPERTY(Transient) TObjectPtr<UInputAction> LookStickAction;
+diff --git a/unreal/BestSlayer/Source/BestSlayer/Public/Match/BSMatchHud.h b/unreal/BestSlayer/Source/BestSlayer/Public/Match/BSMatchHud.h
+index ae6d5e6..b990c72 100644
+--- a/unreal/BestSlayer/Source/BestSlayer/Public/Match/BSMatchHud.h
++++ b/unreal/BestSlayer/Source/BestSlayer/Public/Match/BSMatchHud.h
+@@ -122,7 +122,7 @@ private:
+ 	/** Dt : temps de jeu, nul en pause et ralenti avec le monde ; LiveDt : temps réel hors pause, pour les éclats et la carte. */
+ 	void WatchBoss(float Dt, float LiveDt);
+ 	static EBSHudPhase PhaseOf(const ABSMatchDirector& D);
+-	void FeedSlot(int32 Index, const TCHAR* Name, const TCHAR* Key, const TCHAR* Pad, float ReadyShare, bool bGauge, float Dt);
++	void FeedSlot(int32 Index, const TCHAR* Name, const TCHAR* ActionId, float ReadyShare, bool bGauge, float Dt);
+ 
+ 	int32 PaintVitals(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
+ 	int32 PaintSlots(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
+@@ -144,6 +144,8 @@ private:
+ 	/** Bandeau centré, qui s'efface sur les côtés : titre et sous-titre. */
+ 	void Band(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top, const FString& Title,
+ 		const FString& Sub, const FLinearColor& Color, float Alpha, float Scale) const;
++	/** Touche choisie par le joueur pour cette action, sur l'appareil qu'il tient. */
++	FString KeyLabel(const TCHAR* ActionId) const;
+ 	bool OnPad() const;
+ 
+ 	static constexpr int32 SlotCount = 3;
 diff --git a/unreal/BestSlayer/Source/BestSlayer/Public/Match/BSMatchPlayerController.h b/unreal/BestSlayer/Source/BestSlayer/Public/Match/BSMatchPlayerController.h
-index 23f101a..80ca245 100644
+index 23f101a..9246fbd 100644
 --- a/unreal/BestSlayer/Source/BestSlayer/Public/Match/BSMatchPlayerController.h
 +++ b/unreal/BestSlayer/Source/BestSlayer/Public/Match/BSMatchPlayerController.h
 @@ -6,6 +6,7 @@
@@ -302,7 +677,16 @@ index 23f101a..80ca245 100644
  class UBSMatchHeroRig;
  class UInputAction;
  class UInputMappingContext;
-@@ -96,6 +97,7 @@ private:
+@@ -28,6 +29,8 @@ public:
+ 	virtual void PlayerTick(float DeltaTime) override;
+ 	/** Dernière entrée venue d'une manette : le HUD montre ses boutons. */
+ 	bool IsOnGamepad() const { return bGamepad; }
++	/** Touche du moment pour acheter l'article Index de l'étal. */
++	FString KeyOfBuy(int32 Index) const;
+ 	ABSMatchDirector* FindDirector() const;
+ 
+ 	/** Choix du héros et du boss affiché : au départ, en fin de partie, ou si la partie n'a pas pu démarrer. */
+@@ -96,6 +99,7 @@ private:
  	void OnRestart(const FInputActionValue& Value);
  
  	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> Mapping;
@@ -310,6 +694,60 @@ index 23f101a..80ca245 100644
  	UPROPERTY(Transient) TObjectPtr<UInputAction> MoveAction;
  	UPROPERTY(Transient) TObjectPtr<UInputAction> LookMouseAction;
  	UPROPERTY(Transient) TObjectPtr<UInputAction> LookStickAction;
+diff --git a/unreal/BestSlayer/Source/BestSlayer/Public/UI/BSCombatHudWidget.h b/unreal/BestSlayer/Source/BestSlayer/Public/UI/BSCombatHudWidget.h
+index f1cd84a..d84dfe2 100644
+--- a/unreal/BestSlayer/Source/BestSlayer/Public/UI/BSCombatHudWidget.h
++++ b/unreal/BestSlayer/Source/BestSlayer/Public/UI/BSCombatHudWidget.h
+@@ -144,6 +144,8 @@ private:
+ 
+ 	int32 PaintVitals(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A) const;
+ 	int32 PaintDash(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A) const;
++	/** Touche du dash choisie par le joueur, sinon DashKeyLabel ou DashPadLabel. */
++	FText DashLabel() const;
+ 	int32 PaintWaveLine(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A) const;
+ 	int32 PaintBossBar(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A) const;
+ 	int32 PaintStagger(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A, float Top) const;
+diff --git a/unreal/BestSlayer/Source/BestSlayer/Public/UI/Menus/BSMenuHub.h b/unreal/BestSlayer/Source/BestSlayer/Public/UI/Menus/BSMenuHub.h
+index 2804884..ace59ff 100644
+--- a/unreal/BestSlayer/Source/BestSlayer/Public/UI/Menus/BSMenuHub.h
++++ b/unreal/BestSlayer/Source/BestSlayer/Public/UI/Menus/BSMenuHub.h
+@@ -118,6 +118,8 @@ public:
+ 	TArray<FBSMenuHubLabel> Labels;
+ 	FBSMenuWorkshop Workshop;
+ 	FBSMenuEnv Env;
++	/** Touche du joueur pour entrer dans une station. */
++	FString InteractKey = TEXT("F");
+ 	float Time = 0.f;
+ 	void Paint(IBSMenuCanvas& C) const;
+ 
+diff --git a/unreal/BestSlayer/Source/BestSlayer/Public/UI/Menus/BSMenuOptions.h b/unreal/BestSlayer/Source/BestSlayer/Public/UI/Menus/BSMenuOptions.h
+index 731c202..fc1f41e 100644
+--- a/unreal/BestSlayer/Source/BestSlayer/Public/UI/Menus/BSMenuOptions.h
++++ b/unreal/BestSlayer/Source/BestSlayer/Public/UI/Menus/BSMenuOptions.h
+@@ -44,6 +44,14 @@ namespace BSMenuOptions
+ 	BESTSLAYER_API float BusVolume(const FBSMenuSettings& S, float Bus);
+ }
+ 
++/** Ligne de la page des commandes. */
++struct FBSMenuCommand
++{
++	FString Action;
++	FString Keys;
++	FString Pad;
++};
++
+ /** Options à onglets. Événements : « settings » (lire GetSettings, à appliquer aussitôt), « close ». */
+ class BESTSLAYER_API FBSMenuOptionsScreen : public FBSMenuScreen
+ {
+@@ -53,6 +61,8 @@ public:
+ 		: FBSMenuScreen(InTexts), Settings(BSMenuOptions::Clamp(InSettings)), bAimWired(bInAimWired), bOverGame(bInOverGame) {}
+ 	const FBSMenuSettings& GetSettings() const { return Settings; }
+ 	int32 GetTab() const { return Tab; }
++	/** Touches du joueur, posées à l'ouverture ; vide : celles de départ. */
++	TArray<FBSMenuCommand> Commands;
+ 
+ protected:
+ 	virtual void Rebuild() override;
 diff --git a/unreal/BestSlayer/Source/BestSlayer/Public/UI/Menus/BSMenuSubsystem.h b/unreal/BestSlayer/Source/BestSlayer/Public/UI/Menus/BSMenuSubsystem.h
 index 491d1e5..264404e 100644
 --- a/unreal/BestSlayer/Source/BestSlayer/Public/UI/Menus/BSMenuSubsystem.h

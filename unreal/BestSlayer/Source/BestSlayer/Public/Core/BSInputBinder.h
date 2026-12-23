@@ -42,10 +42,14 @@ public:
 	 */
 	void Setup(APlayerController* InPlayer, UInputMappingContext* InContext, const TArray<FBSBoundAction>& InBound,
 		const TArray<UInputAction*>& InYielding = TArray<UInputAction*>());
-	/** Repose tout ; inutile après un changement de réglages, déjà suivi. À rappeler si la disposition du clavier change. */
+	/** Repose tout ; inutile après un changement de réglages, déjà suivi. */
 	void Rebuild();
 	/** Nom de touche des réglages, depuis celui qu'Unreal annonce (capture dans l'écran des options). */
 	static std::string NameOf(const FKey& Key);
+	/** Le joueur vient d'enfoncer une de ses touches pour cette action : écrans et stations qui n'ont pas d'action Unreal. */
+	static bool WasJustPressed(const APlayerController& From, const TCHAR* Id);
+	/** Première touche qui déclenche encore une action, fixe ou non, prête à afficher (« 1 », ou « ← » si 1 est prise) ; « — » sinon. */
+	FString LabelOf(const UInputAction* Action, bool bGamepad) const;
 
 	virtual void BeginDestroy() override;
 

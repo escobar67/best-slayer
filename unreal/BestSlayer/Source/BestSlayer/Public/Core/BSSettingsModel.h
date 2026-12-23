@@ -29,6 +29,8 @@ struct FBSInputActionDef
 	std::vector<std::string> Extras;
 	/** N'agit que pendant une offre affichée : peut partager le stick droit avec la caméra, alors suspendue. */
 	bool bOffer = false;
+	/** Lue par le jeu Unreal d'aujourd'hui. Sinon l'action garde sa place dans le fichier, sans se montrer au joueur. */
+	bool bWired = true;
 };
 
 /** Disposition du clavier : lettre à cette position (QWERTY) ⇄ lettre que Windows annonce. Identité par défaut. */
@@ -42,6 +44,7 @@ struct BESTSLAYER_API FBSKeyLayout
 	std::string ToShown(const std::string& Key) const;
 	std::string ToPhysical(const std::string& Key) const;
 	static FBSKeyLayout Azerty();
+	bool operator==(const FBSKeyLayout& O) const;
 
 private:
 	char Letters[26];
@@ -213,8 +216,6 @@ namespace BSSettingsModel
 
 	/** Échelle 3D à appliquer : celle du joueur, réduite pour ne pas dépasser RenderHeight lignes (4K : 0,5). */
 	BESTSLAYER_API double EffectiveRenderScale(int32 WindowHeight, double Wanted, bool bNative);
-	/** Champ de vision horizontal d'une caméra Unreal pour un champ vertical, en degrés (70° → 102,5° en 16:9). */
-	BESTSLAYER_API double HorizontalFov(double VerticalDeg, double Aspect = 16.0 / 9.0);
 	/** « fr » ou « en », d'après le réglage et la langue du système (« fr_CA », « de-DE »). */
 	BESTSLAYER_API std::string LanguageOf(int32 Setting, const std::string& SystemLocale);
 
@@ -240,11 +241,16 @@ namespace BSSettingsModel
 	 * Sans effet si l'action ou la touche n'est pas valable.
 	 */
 	BESTSLAYER_API std::vector<std::string> Assign(FBSBindings& B, const std::string& Action, const std::string& Key);
+	/** Actions, parmi celles que le jeu lit, qui n'auraient plus rien dans cet emplacement si Action prenait Key. */
+	BESTSLAYER_API std::vector<std::string> LeftWithout(const FBSBindings& B, const std::string& Action, const std::string& Key);
 	BESTSLAYER_API std::vector<std::string> EffectiveExtras(const FBSBindings& B, const std::string& Action);
 	/** Actions qui ont une touche de clavier au départ et n'en ont plus. */
 	BESTSLAYER_API std::vector<std::string> MissingKeyboard(const FBSBindings& B);
 
-	/** Fichier → touches : touche inconnue ou réservée → défaut ; deux actions n'ont jamais la même. */
+	/**
+	 * Fichier → touches : touche inconnue ou réservée → défaut ; deux actions n'ont jamais la même. Une action absente du
+	 * fichier (ajoutée par une mise à jour) cède toujours : elle ne défait aucun choix du joueur.
+	 */
 	BESTSLAYER_API FBSBindings ReadBindings(const FBSSaveValue& Saved);
 	BESTSLAYER_API FBSSaveValue WriteBindings(const FBSBindings& B);
 

@@ -49,6 +49,7 @@ public:
 
 	/** Lecture et changement des réglages et des touches ; BeginEdit et EndEdit pour un écran d'options. */
 	FBSSettingsStore& GetStore() { return *Store; }
+	const FBSSettingsStore& GetStore() const { return *Store; }
 	/** Applique aussitôt, écrit une seule fois quand le joueur a fini de bouger son curseur. */
 	void ChangeSoon(const FBSGameSettings& New);
 
@@ -57,7 +58,7 @@ public:
 	FBSOnSettingsFailed OnSaveFailed;
 
 	// --- Commandes ------------------------------------------------------------------------------------------------------
-	/** Toutes les actions remappables avec leurs touches du moment, dans l'ordre de l'écran des options. */
+	/** Les actions que le jeu lit aujourd'hui, avec leurs touches du moment, dans l'ordre de l'écran des options. */
 	TArray<FBSControlLine> GetControls() const;
 	/** Touche d'une action, prête à afficher (« Clic gauche », « RT ») ; « — » sans touche. */
 	FString KeyLabel(const FString& Action, bool bGamepad) const;
@@ -66,8 +67,6 @@ public:
 
 	/** Volumes du joueur sur les sons de ce monde. */
 	void ApplyAudio(const UWorld& World) const;
-	/** Champ de vision horizontal à donner à la caméra, pour la forme de l'écran. */
-	float CameraFov() const;
 	/** « fr » ou « en ». */
 	FString GetLanguage() const;
 
@@ -83,10 +82,14 @@ private:
 	bool bApplying = false;
 	double AppliedScale = 0.0;
 	FTSTicker::FDelegateHandle WriteTicker;
+	FTSTicker::FDelegateHandle LayoutTicker;
+	FBSKeyLayout KnownLayout;
 	FDelegateHandle ResizeHandle;
 	FDelegateHandle FullscreenHandle;
 
 	bool HandleWrite(float DeltaTime);
+	/** Clavier changé dans Windows (Maj+Alt) : les touches se reposent toutes seules. */
+	bool HandleLayout(float DeltaTime);
 	void HandleChanged(EBSSettingsPart Part);
 	void HandleResized(FViewport* Viewport, uint32 Unused);
 	void HandleFullscreen(bool bFullscreen);

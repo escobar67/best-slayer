@@ -72,11 +72,17 @@ bool BSCoreMenuBridge::ReadOldSettings(FBSGameSettings& InOut)
 
 FBSMenuSettings BSCoreMenuBridge::LoadSettings() { return BSMenuOptions::Clamp(ToMenu(UBSSettingsSubsystem::Current())); }
 
-void BSCoreMenuBridge::SaveSettings(const FBSMenuSettings& Settings)
+TArray<BSCoreMenuBridge::FCommandLine> BSCoreMenuBridge::LoadCommands()
+{
+	const UBSSettingsSubsystem* Active = UBSSettingsSubsystem::Get();
+	return Active != nullptr ? Commands(Active->GetStore().GetBindings(), Active->GetLayout()) : Commands(BSSettingsModel::DefaultBindings(), FBSKeyLayout());
+}
+
+void BSCoreMenuBridge::SaveSettings(const FBSMenuSettings& Settings, const FBSMenuSettings& Seen)
 {
 	if (UBSSettingsSubsystem* Active = UBSSettingsSubsystem::Get())
 	{
-		Active->ChangeSoon(FromMenu(Settings, Active->GetStore().Get()));
+		Active->ChangeSoon(Merge(Settings, Seen, Active->GetStore().Get()));
 	}
 }
 

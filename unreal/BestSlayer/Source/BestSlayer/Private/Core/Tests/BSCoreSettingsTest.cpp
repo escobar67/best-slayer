@@ -1,5 +1,6 @@
 #include "../../Tests/BSTestMacros.h"
 #include "BSCoreGodotGolden.h"
+#include "Core/BSSaveNotice.h"
 #include "Core/BSSettingsStore.h"
 
 #include <limits>
@@ -74,7 +75,6 @@ BS_TEST(FBSCoreSettingsRender, "BestSlayer.Core.Reglages.ImageEtLangue")
 		BS_NEAR("échelle de Godot", BSSettingsModel::EffectiveRenderScale(G.Height, G.Wanted, false), G.Applied, 1e-12);
 	}
 	BS_NEAR("taille native", BSSettingsModel::EffectiveRenderScale(2160, 0.5, true), 1.0, 0.0);
-	BS_NEAR("fov horizontal", BSSettingsModel::HorizontalFov(70.0), 102.45, 0.01);
 	BS_TRUE("langue du système", BSSettingsModel::LanguageOf(0, "fr-CA") == "fr" && BSSettingsModel::LanguageOf(0, "de-DE") == "en" && BSSettingsModel::LanguageOf(0, "fry") == "en");
 	BS_TRUE("langue choisie", BSSettingsModel::LanguageOf(1, "en") == "fr" && BSSettingsModel::LanguageOf(2, "fr") == "en");
 	BS_PASS;
@@ -167,6 +167,25 @@ BS_TEST(FBSCoreBindFile, "BestSlayer.Core.Touches.Fichier")
 	const FBSBindings Doubles = BSSettingsModel::ReadBindings(Saved);
 	BS_TRUE("doublon : clavier au départ", Doubles.Get("attack", KbSlot) == "LeftMouseButton" && Doubles.Get("jump", KbSlot) == "SpaceBar");
 	BS_TRUE("manette gardée", Doubles.Get("jump", PadSlot) == "Gamepad_DPad_Up");
+
+	// Fichier d'une version plus ancienne : l'action qui lui manque ne défait aucun choix
+	B = BSSettingsModel::DefaultBindings();
+	BSSettingsModel::Assign(B, "attack", "K");
+	BSSettingsModel::Assign(B, "dash", "E");
+	FBSSaveValue Old = BSSettingsModel::WriteBindings(B);
+	Old.Remove("ultimate");
+	const FBSBindings Newer = BSSettingsModel::ReadBindings(Old);
+	BS_TRUE("choix gardés", Newer.Get("attack", KbSlot) == "K" && Newer.Get("dash", KbSlot) == "E");
+	BS_TRUE("la nouvelle action prend la touche libérée", Newer.Get("ultimate", KbSlot) == "LeftShift");
+	// Touche libérée déjà reprise par une autre action : aucune plutôt qu'un doublon
+	B = BSSettingsModel::DefaultBindings();
+	B.Keys["dash"].Keyboard = "E";
+	B.Keys["jump"].Keyboard = "LeftShift";
+	Old = BSSettingsModel::WriteBindings(B);
+	Old.Remove("ultimate");
+	const FBSBindings Crowded = BSSettingsModel::ReadBindings(Old);
+	BS_TRUE("sans touche, signalée", Crowded.Get("dash", KbSlot) == "E" && Crowded.Get("jump", KbSlot) == "LeftShift"
+		&& BSSettingsModel::MissingKeyboard(Crowded) == std::vector<std::string>{"ultimate"});
 	BS_PASS;
 }
 
@@ -224,7 +243,7 @@ BS_TEST(FBSCoreSettingsStore, "BestSlayer.Core.Reglages.Fichier")
 	EBSSettingsPart Last = EBSSettingsPart::None;
 	Store.OnChanged = [&](EBSSettingsPart P) { ++Heard; Last = P; };
 	BS_TRUE("clé", Store.Set("video/fov", 90));
-	BS_TRUE("image seule", Last == EBSSettingsPart::Video);
+	BS_TRUE("caméra seule", Last == EBSSettingsPart::Camera);
 	BS_FALSE("clé inconnue", Store.Set("video/arc_en_ciel", 1));
 	BS_FALSE("mauvais type", Store.Set("video/vsync", "non"));
 	Store.Set("video/fov", 90);
@@ -286,6 +305,66 @@ BS_TEST(FBSCoreSettingsBroken, "BestSlayer.Core.Reglages.Pannes")
 	BS_PASS;
 }
 
+BS_TEST(FBSCoreSettingsParts, "BestSlayer.Core.Reglages.ChampDeVisionSansFenetre")
+{
+	FBSMemoryDisk Disk;
+	FBSSettingsStore Store(Disk);
+	Store.Load();
+	EBSSettingsPart Seen = EBSSettingsPart::None;
+	Store.OnChanged = [&Seen](EBSSettingsPart Part) { Seen = Part; };
+	Store.Set("video/fov", 90.0);
+	BS_TRUE("caméra seule", Seen == EBSSettingsPart::Camera);
+	Store.Set("video/vsync", false);
+	BS_TRUE("image seule", Seen == EBSSettingsPart::Video);
+	Store.Reset(EBSSettingsPart::Video);
+	BS_TRUE("les deux", Seen == (EBSSettingsPart::Camera | EBSSettingsPart::Video) && Store.Get().Fov == 70.0);
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreSettingsHeld, "BestSlayer.Core.Reglages.FichierTenuJamaisEcrase")
+{
+	FBSMemoryDisk Disk;
+	{
+		FBSSettingsStore Store(Disk);
+		Store.Load();
+		Store.Set("audio/music", 0.2);
+	}
+	const std::string Before = Disk.Files["settings.json"];
+	Disk.FailRead = {"settings.json"};
+	FBSSettingsStore Store(Disk);
+	int32 Told = 0;
+	Store.OnSaveFailed = [&Told](const FString&) { ++Told; };
+	BS_TRUE("présent mais tenu", Store.Load() && Store.IsLocked() && !Store.WasDamaged());
+	Store.Set("audio/music", 0.9);
+	BS_TRUE("dit au joueur", Told == 1);
+	BS_TRUE("fichier intact", Disk.Files["settings.json"] == Before);
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreNotice, "BestSlayer.Core.Reglages.IndicateurDeSauvegarde")
+{
+	FBSSaveNotice N;
+	N.Configure(FBSSaveValue::Object());
+	BS_TRUE("muet au départ", N.GetIconAlpha() <= 0.f && N.GetMessage().IsEmpty());
+	N.NoteSaved();
+	N.Tick(0.5f);
+	BS_NEAR("icône pleine", N.GetIconAlpha(), 1.f, 1e-4f);
+	N.Tick(0.4f);
+	BS_NEAR("icône qui s'efface", N.GetIconAlpha(), 0.4f, 1e-3f);
+	N.Tick(0.2f);
+	BS_NEAR("icône partie", N.GetIconAlpha(), 0.f, 1e-6f);
+	N.Say(TEXT("un"));
+	N.Say(TEXT("un"));
+	N.Say(TEXT("deux"));
+	N.Tick(4.9f);
+	BS_TRUE("premier message", N.GetMessage() == FString(TEXT("un")) && N.GetMessageAlpha() < 1.f);
+	N.Tick(0.2f);
+	BS_TRUE("puis le second, sans doublon", N.GetMessage() == FString(TEXT("deux")) && N.GetMessageAlpha() >= 1.f);
+	N.Tick(5.f);
+	BS_TRUE("fini", N.GetMessage().IsEmpty() && N.GetMessageAlpha() <= 0.f);
+	BS_PASS;
+}
+
 BS_TEST(FBSCoreRebind, "BestSlayer.Core.Touches.Capture")
 {
 	FBSMemoryDisk Disk;
@@ -321,5 +400,19 @@ BS_TEST(FBSCoreRebind, "BestSlayer.Core.Touches.Capture")
 		S.Tick(0.5f);
 	}
 	BS_TRUE("sans réponse, s'arrête", S.GetState() == EState::Cancelled);
+	S.Begin("jump", PadSlot);
+	S.Press("Gamepad_Special_Right", Fr);
+	BS_TRUE("Start annule à la manette", S.GetState() == EState::Cancelled);
+
+	// La caméra n'a pas de touche au clavier : lui donner Interagir laisserait l'action sans rien, et l'écran le dit
+	S.Begin("look_left", KbSlot);
+	S.Press("F", Fr);
+	BS_TRUE("perte annoncée", S.GetState() == EState::AskSwap && S.GetMessage().Contains(FString(TEXT("Plus aucune touche pour : Interagir"))));
+	S.Answer(false);
+	// Une action que le jeu ne lit pas encore ne pose pas de question
+	S.Begin("jump", KbSlot);
+	S.Press("Tab", Fr);
+	BS_TRUE("échange sans bruit", S.GetState() == EState::Done && Store.GetBindings().Get("jump", KbSlot) == "Tab");
+	BS_FALSE("rien de perdu pour elle", Store.GetBindings().Get("sheet", KbSlot).empty());
 	BS_PASS;
 }

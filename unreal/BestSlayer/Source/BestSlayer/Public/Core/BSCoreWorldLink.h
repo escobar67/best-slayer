@@ -7,12 +7,13 @@
 #include "BSCoreWorldLink.generated.h"
 
 class ABSMatchDirector;
+class UBSSaveNoticeWidget;
 
 /**
  * Lien entre un monde et le joueur : pose ses réglages à l'ouverture (volumes compris, dans le hub aussi) et compte les
- * parties complètes dans son profil. Rien à appeler : il écoute UBSMatchFeed.
+ * parties complètes dans son profil ; montre aussi l'indicateur de sauvegarde. Rien à appeler : il écoute UBSMatchFeed.
  *
- * Une partie commence à la première vague, finit à la victoire ou à la défaite ; quitter avant compte un abandon. La
+ * Une partie commence dès sa préparation, finit à la victoire ou à la défaite ; quitter avant compte un abandon. La
  * partie courte (ABSWaveDirector), les écrans sans partie et -BSAutoPlay ne comptent pas.
  */
 UCLASS()
@@ -28,6 +29,7 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+	UPROPERTY(Transient) TObjectPtr<UBSSaveNoticeWidget> NoticeWidget;
 	TWeakObjectPtr<ABSMatchDirector> Director;
 	FBSMatchMeasures Last;
 	bool bLive = false;
@@ -36,6 +38,7 @@ private:
 	FTimerHandle SampleTimer;
 	FDelegateHandle ClosingHandle;
 
+	void ShowNotices(UWorld& World);
 	void HandlePhase(EBSMatchPhase Phase, int32 Wave);
 	/** Relevé chaque seconde : à la fermeture, la partie est déjà défaite et ne peut plus être lue. */
 	void Sample();

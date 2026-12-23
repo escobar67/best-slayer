@@ -46,6 +46,37 @@ BS_TEST(FBSCoreMenuSettingsTest, "BestSlayer.Core.Menus.Reglages")
 	BS_PASS;
 }
 
+BS_TEST(FBSCoreMenuMergeTest, "BestSlayer.Core.Menus.AltEntreeGarde")
+{
+	FBSGameSettings Now;
+	const FBSMenuSettings Seen = BSCoreMenuBridge::ToMenu(Now);
+	// Écran ouvert, puis Alt+Entrée : la copie de l'écran croit encore au plein écran
+	Now.WindowMode = 2;
+	FBSMenuSettings Screen = Seen;
+	Screen.Music = 0.2f;
+	const FBSGameSettings Out = BSCoreMenuBridge::Merge(Screen, Seen, Now);
+	BS_EQ("fenêtre gardée", Out.WindowMode, 2);
+	BS_NEAR("musique changée", Out.Music, 0.2, 1e-9);
+	BS_NEAR("reste intact", Out.Fov, Now.Fov, 1e-9);
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreMenuCommandsTest, "BestSlayer.Core.Menus.PageDesCommandes")
+{
+	FBSBindings Keys = BSSettingsModel::DefaultBindings();
+	TArray<BSCoreMenuBridge::FCommandLine> Page = BSCoreMenuBridge::Commands(Keys, FBSKeyLayout::Azerty());
+	BS_EQ("lignes", Page.Num(), 9);
+	BS_TRUE("déplacement", Page[0].Keys == FString(TEXT("Z Q S D")) && Page[0].Pad == FString(TEXT("Stick gauche")));
+	BS_TRUE("caméra", Page[1].Keys == FString(TEXT("Souris")) && Page[1].Pad == FString(TEXT("Stick droit")));
+	BS_TRUE("attaque", Page[2].Keys == FString(TEXT("Clic gauche")) && Page[2].Pad == FString(TEXT("RT")));
+	BSSettingsModel::Assign(Keys, "attack", "K");
+	BSSettingsModel::Assign(Keys, "move_forward", "Gamepad_DPad_Up");
+	Page = BSCoreMenuBridge::Commands(Keys, FBSKeyLayout());
+	BS_TRUE("suit les touches du joueur", Page[2].Keys == FString(TEXT("K")) && Page[0].Keys == FString(TEXT("W A S D")));
+	BS_TRUE("stick coupé en quatre", Page[0].Pad.Contains(FString(TEXT("Croix"))));
+	BS_PASS;
+}
+
 BS_TEST(FBSCoreMenuProfileTest, "BestSlayer.Core.Menus.Profil")
 {
 	using namespace BSCoreMenuTestHelp;

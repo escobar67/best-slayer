@@ -16,6 +16,38 @@ namespace BSInputBinderDetail
 
 std::string UBSInputBinder::NameOf(const FKey& Key) { return BSSaveJson::ToUtf8(Key.GetFName().ToString()); }
 
+bool UBSInputBinder::WasJustPressed(const APlayerController& From, const TCHAR* Id)
+{
+	const UBSSettingsSubsystem* Settings = UBSSettingsSubsystem::Get();
+	const FBSBindings Keys = Settings != nullptr ? Settings->GetStore().GetBindings() : BSSettingsModel::DefaultBindings();
+	const std::string Wanted = BSSaveJson::ToUtf8(Id);
+	for (const FBSMappedKey& Line : BSSettingsModel::Resolve(Keys, Settings != nullptr ? Settings->GetLayout() : FBSKeyLayout()))
+	{
+		if (Line.Action == Wanted && From.WasInputKeyJustPressed(FKey(FName(*BSSaveJson::FromUtf8(Line.Key)))))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+FString UBSInputBinder::LabelOf(const UInputAction* Action, bool bGamepad) const
+{
+	const UBSSettingsSubsystem* Settings = UBSSettingsSubsystem::Get();
+	const FBSKeyLayout Layout = Settings != nullptr ? Settings->GetLayout() : FBSKeyLayout();
+	if (Context != nullptr)
+	{
+		for (const FEnhancedActionKeyMapping& Line : Context->GetMappings())
+		{
+			if (Line.Action == Action && Line.Key.IsGamepadKey() == bGamepad)
+			{
+				return BSSettingsModel::LabelOf(Layout.ToPhysical(NameOf(Line.Key)), Layout);
+			}
+		}
+	}
+	return BSSettingsModel::LabelOf(std::string(), Layout);
+}
+
 void UBSInputBinder::Setup(APlayerController* InPlayer, UInputMappingContext* InContext, const TArray<FBSBoundAction>& InBound,
 	const TArray<UInputAction*>& InYielding)
 {

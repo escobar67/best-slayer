@@ -16,6 +16,21 @@ namespace BSCoreMenuBridge
 	BESTSLAYER_API FBSMenuSettings ToMenu(const FBSGameSettings& S);
 	/** Base, avec ce que l'écran a changé ; ce qu'il ne montre pas (champ de vision, vibrations…) ne bouge pas. */
 	BESTSLAYER_API FBSGameSettings FromMenu(const FBSMenuSettings& Menu, const FBSGameSettings& Base);
+	/**
+	 * Base, avec les seules lignes que le joueur a bougées depuis Seen : ce qui a changé entre-temps ailleurs (Alt+Entrée,
+	 * console) n'est pas défait par la copie que l'écran gardait.
+	 */
+	BESTSLAYER_API FBSGameSettings Merge(const FBSMenuSettings& Menu, const FBSMenuSettings& Seen, const FBSGameSettings& Base);
+
+	/** Une ligne de la page des commandes. */
+	struct FCommandLine
+	{
+		FString Action;
+		FString Keys;
+		FString Pad;
+	};
+	/** Commandes du joueur, dans l'ordre de la page ; déplacement et caméra tiennent en une ligne chacun. */
+	BESTSLAYER_API TArray<FCommandLine> Commands(const FBSBindings& Keys, const FBSKeyLayout& Layout);
 	/** HeroName : nom affiché d'un héros d'après son identifiant. */
 	BESTSLAYER_API FBSMenuProfile ToMenu(const FBSProfileStore& Store, const std::function<FString(const std::string&)>& HeroName);
 	BESTSLAYER_API FBSSaveValue LaunchToSave(const FBSMenuLaunch& Launch);
@@ -23,7 +38,10 @@ namespace BSCoreMenuBridge
 
 	// --- Moteur (BSCoreMenuBridgeEngine.cpp) ----------------------------------------------------------------------------
 	BESTSLAYER_API FBSMenuSettings LoadSettings();
-	BESTSLAYER_API void SaveSettings(const FBSMenuSettings& Settings);
+	/** Celles du moment. */
+	BESTSLAYER_API TArray<FCommandLine> LoadCommands();
+	/** Seen : la copie que l'écran avait avant ce changement (Merge). */
+	BESTSLAYER_API void SaveSettings(const FBSMenuSettings& Settings, const FBSMenuSettings& Seen);
 	BESTSLAYER_API FBSMenuProfile LoadProfile();
 	/** Ne garde que la dernière partie choisie : les statistiques viennent des parties comptées. */
 	BESTSLAYER_API void SaveProfile(const FBSMenuProfile& Profile);

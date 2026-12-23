@@ -10,7 +10,6 @@ namespace BSSettingsModelDetail
 		return std::find(List.begin(), List.end(), V) != List.end();
 	}
 
-	constexpr double Pi = 3.14159265358979323846;
 
 	const TCHAR* const Moving = TEXT("Déplacement");
 	const TCHAR* const Fight = TEXT("Combat");
@@ -223,6 +222,8 @@ void FBSKeyLayout::Validate()
 	}
 }
 
+bool FBSKeyLayout::operator==(const FBSKeyLayout& O) const { return std::equal(Letters, Letters + 26, O.Letters); }
+
 std::string FBSKeyLayout::ToShown(const std::string& Key) const
 {
 	return BSSettingsModelDetail::IsLetter(Key) ? std::string(1, Letters[Key[0] - 'A']) : Key;
@@ -298,12 +299,6 @@ double BSSettingsModel::EffectiveRenderScale(int32 WindowHeight, double Wanted, 
 	return std::clamp(Wanted * RenderHeight / WindowHeight, 0.25, 1.0);
 }
 
-double BSSettingsModel::HorizontalFov(double VerticalDeg, double Aspect)
-{
-	const double Half = VerticalDeg * BSSettingsModelDetail::Pi / 360.0;
-	return 2.0 * std::atan(std::tan(Half) * Aspect) * 180.0 / BSSettingsModelDetail::Pi;
-}
-
 std::string BSSettingsModel::LanguageOf(int32 Setting, const std::string& SystemLocale)
 {
 	if (Setting == 1 || Setting == 2)
@@ -320,6 +315,7 @@ std::string BSSettingsModel::LanguageOf(int32 Setting, const std::string& System
 const std::vector<FBSInputActionDef>& BSSettingsModel::Actions()
 {
 	using namespace BSSettingsModelDetail;
+	// Dernier champ à false : écran ou mode pas encore porté (tableau de bord, offres en réserve, signal, PvP)
 	static const std::vector<FBSInputActionDef> All = {
 		{"move_forward", TEXT("Avancer"), Moving, "W", "Gamepad_LeftStick_Up", {}, false},
 		{"move_back", TEXT("Reculer"), Moving, "S", "Gamepad_LeftStick_Down", {}, false},
@@ -331,18 +327,18 @@ const std::vector<FBSInputActionDef>& BSSettingsModel::Actions()
 		{"attack", TEXT("Attaque (combo)"), Fight, "LeftMouseButton", "Gamepad_RightTrigger", {}, false},
 		{"skill", TEXT("Compétence"), Fight, "RightMouseButton", "Gamepad_LeftTrigger", {}, false},
 		{"ultimate", TEXT("Ultime"), Fight, "E", "Gamepad_FaceButton_Top", {}, false},
-		{"sheet", TEXT("Tableau de bord (maintenir)"), Screen, "Tab", "Gamepad_Special_Left", {}, false},
+		{"sheet", TEXT("Tableau de bord (maintenir)"), Screen, "Tab", "Gamepad_Special_Left", {}, false, false},
 		{"interact", TEXT("Interagir"), Screen, "F", "Gamepad_FaceButton_Left", {}, false},
 		{"look_left", TEXT("Caméra gauche"), Camera, "", "Gamepad_RightStick_Left", {}, false},
 		{"look_right", TEXT("Caméra droite"), Camera, "", "Gamepad_RightStick_Right", {}, false},
 		{"look_up", TEXT("Caméra haut"), Camera, "", "Gamepad_RightStick_Up", {}, false},
 		{"look_down", TEXT("Caméra bas"), Camera, "", "Gamepad_RightStick_Down", {}, false},
-		{"open_offer", TEXT("Ouvrir puis prendre"), Offers, "C", "Gamepad_LeftShoulder", {"ThumbMouseButton"}, false},
-		{"offer_prev", TEXT("Carte précédente"), Offers, "MouseScrollUp", "Gamepad_RightStick_Left", {"Left", "Gamepad_DPad_Left"}, true},
-		{"offer_next", TEXT("Carte suivante"), Offers, "MouseScrollDown", "Gamepad_RightStick_Right", {"Right", "Gamepad_DPad_Right"}, true},
-		{"offer_reroll", TEXT("Relancer (maintenir)"), Offers, "R", "Gamepad_DPad_Up", {}, true},
-		{"team_signal", TEXT("Signal (ennemi, objet ou ralliement)"), Screen, "MiddleMouseButton", "Gamepad_DPad_Down", {"G"}, false},
-		{"pvp_sends", TEXT("Envois de monstres (PvP)"), Screen, "B", "Gamepad_RightThumbstick", {}, false},
+		{"open_offer", TEXT("Ouvrir puis prendre"), Offers, "C", "Gamepad_LeftShoulder", {"ThumbMouseButton"}, false, false},
+		{"offer_prev", TEXT("Carte précédente"), Offers, "MouseScrollUp", "Gamepad_RightStick_Left", {"Left", "Gamepad_DPad_Left"}, true, false},
+		{"offer_next", TEXT("Carte suivante"), Offers, "MouseScrollDown", "Gamepad_RightStick_Right", {"Right", "Gamepad_DPad_Right"}, true, false},
+		{"offer_reroll", TEXT("Relancer (maintenir)"), Offers, "R", "Gamepad_DPad_Up", {}, true, false},
+		{"team_signal", TEXT("Signal (ennemi, objet ou ralliement)"), Screen, "MiddleMouseButton", "Gamepad_DPad_Down", {"G"}, false, false},
+		{"pvp_sends", TEXT("Envois de monstres (PvP)"), Screen, "B", "Gamepad_RightThumbstick", {}, false, false},
 	};
 	return All;
 }
@@ -447,6 +443,21 @@ std::vector<std::string> BSSettingsModel::Assign(FBSBindings& B, const std::stri
 	return Swapped;
 }
 
+std::vector<std::string> BSSettingsModel::LeftWithout(const FBSBindings& B, const std::string& Action, const std::string& Key)
+{
+	FBSBindings After = B;
+	std::vector<std::string> Out;
+	const EBSBindSlot Slot = SlotOf(Key);
+	for (const std::string& Other : Assign(After, Action, Key))
+	{
+		if (After.Get(Other, Slot).empty() && EffectiveExtras(After, Other).empty() && FindAction(Other)->bWired)
+		{
+			Out.push_back(Other);
+		}
+	}
+	return Out;
+}
+
 std::vector<std::string> BSSettingsModel::EffectiveExtras(const FBSBindings& B, const std::string& Action)
 {
 	std::vector<std::string> Out;
@@ -483,6 +494,7 @@ FBSBindings BSSettingsModel::ReadBindings(const FBSSaveValue& Saved)
 	for (const EBSBindSlot Slot : {EBSBindSlot::Keyboard, EBSBindSlot::Gamepad})
 	{
 		const char* const Name = Slot == EBSBindSlot::Gamepad ? "pad" : "kb";
+		std::vector<std::string> Chosen;
 		for (const FBSInputActionDef& A : Actions())
 		{
 			const FBSSaveValue& V = Saved[A.Id][Name];
@@ -491,13 +503,27 @@ FBSBindings BSSettingsModel::ReadBindings(const FBSSaveValue& Saved)
 			if (V.IsText() && (Key.empty() || (IsBindable(Key) && SlotOf(Key) == Slot)))
 			{
 				Out.Keys[A.Id].Of(Slot) = Key;
+				Chosen.push_back(A.Id);
 			}
+		}
+		const auto IsChosen = [&Chosen](const std::string& Id) { return std::find(Chosen.begin(), Chosen.end(), Id) != Chosen.end(); };
+		for (const FBSInputActionDef& A : Actions())
+		{
+			const std::string Wanted = Out.Get(A.Id, Slot);
+			const std::string Holder = IsChosen(A.Id) ? std::string() : FindConflict(Out, A.Id, Wanted);
+			if (Holder.empty())
+			{
+				continue;
+			}
+			// Action ajoutée depuis, dont la touche de départ est déjà prise : celle que le joueur a libérée, sinon aucune
+			const std::string Freed = Start.Get(Holder, Slot);
+			Out.Keys[A.Id].Of(Slot) = FindConflict(Out, A.Id, Freed).empty() ? Freed : std::string();
 		}
 		for (const FBSInputActionDef& A : Actions())
 		{
 			if (!FindConflict(Out, A.Id, Out.Get(A.Id, Slot)).empty())
 			{
-				// Fichier modifié à la main : deux actions sur la même touche. Tout l'emplacement repart des touches de départ.
+				// Fichier modifié à la main : deux choix sur la même touche. Tout l'emplacement repart des touches de départ.
 				for (const FBSInputActionDef& Each : Actions())
 				{
 					Out.Keys[Each.Id].Of(Slot) = Start.Get(Each.Id, Slot);

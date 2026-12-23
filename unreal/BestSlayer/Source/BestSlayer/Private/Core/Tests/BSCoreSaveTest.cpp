@@ -284,6 +284,38 @@ BS_TEST(FBSCorePowerCut, "BestSlayer.Core.Profil.CoupureDeCourant")
 	Disk.Files["profile.json.tmp"] = Disk.Files["profile.json"].substr(0, 60);
 	FGame Game(Disk);
 	BS_TRUE("ancien profil intact", Game.Store.IsUnlocked("severe"));
+	// Fichier principal absent au moment d'écrire : les secours ne tournent pas, aucun n'est perdu
+	Game.Store.Save("test");
+	Disk.Files.erase("profile.json");
+	const std::string Spare = Disk.Files["profile.json.bak1"];
+	Game.Store.Save("test");
+	BS_TRUE("secours gardé", Disk.Files["profile.json.bak1"] == Spare && Disk.Exists("profile.json"));
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreHeldFile, "BestSlayer.Core.Profil.FichierTenuJamaisEcrase")
+{
+	FBSMemoryDisk Disk;
+	{
+		FGame Game(Disk);
+		Game.Store.Unlock("severe");
+		Game.Store.Unlock("breche");
+		Game.Store.Close();
+	}
+	const std::string Good = Disk.Files["profile.json"];
+	const std::string Spare = Disk.Files["profile.json.bak1"];
+	Disk.FailRead = {"profile.json"};
+	{
+		FGame Game(Disk);
+		BS_TRUE("ouvert sur le secours, en lecture seule", Game.Store.IsReadOnly() && Game.Store.IsUnlocked("severe"));
+		BS_EQ("un seul message", Game.Store.TakeNotices().Num(), 1);
+		Game.Store.Unlock("demain9");
+		Game.Store.Close();
+	}
+	BS_TRUE("rien d'écrasé", Disk.Files["profile.json"] == Good && Disk.Files["profile.json.bak1"] == Spare);
+	Disk.FailRead.clear();
+	FGame Game(Disk);
+	BS_TRUE("tout revient au lancement suivant", !Game.Store.IsReadOnly() && Game.Store.IsUnlocked("breche"));
 	BS_PASS;
 }
 

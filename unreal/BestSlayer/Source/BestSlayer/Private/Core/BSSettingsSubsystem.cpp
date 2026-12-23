@@ -20,6 +20,7 @@ namespace BSSettingsSubsystemDetail
 {
 	/** Silence après lequel un changement part sur le disque (s). */
 	constexpr float WriteDelayS = 0.5f;
+	constexpr float LayoutCheckS = 1.f;
 
 	TWeakObjectPtr<UBSSettingsSubsystem> ActiveSettings;
 
@@ -74,8 +75,12 @@ void UBSSettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		{
 			Store->Change(Imported);
 		}
-		bVideoPending = true;
 	}
+	// Premier lancement ou fichier perdu : la fenêtre et la qualité gardées par Unreal ne sont plus celles des options
+	bVideoPending = !bFound || Store->WasDamaged();
+	KnownLayout = GetLayout();
+	LayoutTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UBSSettingsSubsystem::HandleLayout),
+		BSSettingsSubsystemDetail::LayoutCheckS);
 	Store->OnChanged = [this](EBSSettingsPart Part) { HandleChanged(Part); };
 	BSSettingsSubsystemDetail::ActiveSettings = this;
 }
@@ -92,6 +97,7 @@ void UBSSettingsSubsystem::Deinitialize()
 		bWindowBound = false;
 	}
 	FTSTicker::GetCoreTicker().RemoveTicker(WriteTicker);
+	FTSTicker::GetCoreTicker().RemoveTicker(LayoutTicker);
 	if (Store.IsValid())
 	{
 		// Un écran d'options encore ouvert à la fermeture du jeu : ses changements sont gardés
@@ -119,6 +125,16 @@ bool UBSSettingsSubsystem::HandleWrite(float /*DeltaTime*/)
 	return false;
 }
 
+bool UBSSettingsSubsystem::HandleLayout(float /*DeltaTime*/)
+{
+	if (const FBSKeyLayout Now = GetLayout(); !(Now == KnownLayout))
+	{
+		KnownLayout = Now;
+		OnChanged.Broadcast(EBSSettingsPart::Bindings);
+	}
+	return true;
+}
+
 // --- Commandes ------------------------------------------------------------------------------------------------------
 
 FBSKeyLayout UBSSettingsSubsystem::GetLayout() const { return BSKeyboardLayout::Current(); }
@@ -129,6 +145,10 @@ TArray<FBSControlLine> UBSSettingsSubsystem::GetControls() const
 	TArray<FBSControlLine> Out;
 	for (const FBSInputActionDef& Def : BSSettingsModel::Actions())
 	{
+		if (!Def.bWired)
+		{
+			continue;
+		}
 		FBSControlLine Line;
 		Line.Id = BSSaveJson::FromUtf8(Def.Id);
 		Line.Label = Def.Label;
@@ -143,7 +163,7 @@ TArray<FBSControlLine> UBSSettingsSubsystem::GetControls() const
 FString UBSSettingsSubsystem::KeyLabel(const FString& Action, bool bGamepad) const
 {
 	const EBSBindSlot Slot = bGamepad ? EBSBindSlot::Gamepad : EBSBindSlot::Keyboard;
-	return BSSettingsModel::LabelOf(Store->GetBindings().Get(BSSaveJson::ToUtf8(Action), Slot), GetLayout());
+	return BSSettingsModel::LabelOf(Store->GetBindings().Get(BSSaveJson::ToUtf8(Action), Slot), KnownLayout);
 }
 
 // --- Application ----------------------------------------------------------------------------------------------------
@@ -170,12 +190,13 @@ void UBSSettingsSubsystem::ApplyAudio(const UWorld& World) const
 		return;
 	}
 	const FBSGameSettings& S = Store->Get();
-	const auto Bus = [Audio, &S](const TCHAR* Name, double Volume) { Audio->SetBusVolume(Name, static_cast<float>(S.Master * Volume)); };
-	Bus(TEXT("Musique"), S.Music);
-	Bus(TEXT("Effets"), S.Sfx);
+	const auto Bus = [Audio](const TCHAR* Name, double Volume) { Audio->SetBusVolume(Name, static_cast<float>(Volume)); };
+	Bus(TEXT("Musique"), S.Master * S.Music);
+	Bus(TEXT("Effets"), S.Master * S.Sfx);
+	// L'Ambiance passe par les Effets (UBSAudioSubsystem::BusLinear) : le volume général y est déjà
 	Bus(TEXT("Ambiance"), S.Ambience);
-	Bus(TEXT("Voix"), S.Voices);
-	Bus(TEXT("Interface"), S.Interface);
+	Bus(TEXT("Voix"), S.Master * S.Voices);
+	Bus(TEXT("Interface"), S.Master * S.Interface);
 }
 
 void UBSSettingsSubsystem::HandleWorldReady(const UWorld& World)
@@ -213,13 +234,6 @@ FIntPoint UBSSettingsSubsystem::WindowSize()
 {
 	const UGameViewportClient* Client = GEngine != nullptr ? GEngine->GameViewport.Get() : nullptr;
 	return Client != nullptr && Client->Viewport != nullptr ? Client->Viewport->GetSizeXY() : FIntPoint(0, 0);
-}
-
-float UBSSettingsSubsystem::CameraFov() const
-{
-	const FIntPoint Size = WindowSize();
-	const double Aspect = Size.X > 0 && Size.Y > 0 ? static_cast<double>(Size.X) / Size.Y : 16.0 / 9.0;
-	return static_cast<float>(BSSettingsModel::HorizontalFov(Store->Get().Fov, Aspect));
 }
 
 FString UBSSettingsSubsystem::GetLanguage() const
@@ -316,6 +330,8 @@ void UBSSettingsSubsystem::HandleFullscreen(bool bFullscreen)
 	{
 		return;
 	}
-	S.WindowMode = bFullscreen ? 1 : 2;
+	// Unreal passe en plein écran dans le mode de cette variable (0 exclusif, 1 fenêtré)
+	const IConsoleVariable* Kind = IConsoleManager::Get().FindConsoleVariable(TEXT("r.FullScreenMode"));
+	S.WindowMode = !bFullscreen ? 2 : (Kind != nullptr && Kind->GetInt() == 0 ? 0 : 1);
 	Store->Change(S);
 }
