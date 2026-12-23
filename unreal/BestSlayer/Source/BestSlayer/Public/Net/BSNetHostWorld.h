@@ -7,6 +7,7 @@
 #include "Net/BSNetHeroDriver.h"
 #include "Net/BSNetHostSession.h"
 
+class ABSNetTomb;
 class ABSBossBase;
 class ABSEnemyBase;
 class ABSMatchDirector;
@@ -156,6 +157,8 @@ private:
 		int32 Slot = 0;
 		int32 Id = 0;
 		int32 ShownStep = -1;
+		/** La même stèle, à l'écran de l'hôte. */
+		TWeakObjectPtr<ABSNetTomb> Stone;
 	};
 
 	FSeat* FindSeat(int32 Slot);

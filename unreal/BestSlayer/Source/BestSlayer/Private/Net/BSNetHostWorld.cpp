@@ -25,6 +25,7 @@
 #include "Net/BSNetBossDangers.h"
 #include "Net/BSNetReplicator.h"
 #include "Net/BSNetSpace.h"
+#include "Net/BSNetTomb.h"
 #include "Progression/BSGroundPickup.h"
 #include "Progression/BSProgressionSubsystem.h"
 #include "Vfx/BSVfxWorld.h"
@@ -285,6 +286,10 @@ void FBSNetHostWorld::Detach()
 	Foes.Reset();
 	Bosses.Reset();
 	Things.Reset();
+	for (const FTomb& T : Tombs)
+	{
+		if (bAlive && T.Stone.IsValid()) { T.Stone->Destroy(); }
+	}
 	Tombs.Reset();
 	Arrivals.Reset();
 	Cracks.Reset();
@@ -889,6 +894,7 @@ void FBSNetHostWorld::StepRescue()
 			if (At != INDEX_NONE)
 			{
 				R.Remove(Tombs[At].Id);
+				if (Tombs[At].Stone.IsValid()) { Tombs[At].Stone->Destroy(); }
 				Tombs.RemoveAt(At);
 			}
 			continue;
@@ -906,12 +912,14 @@ void FBSNetHostWorld::StepRescue()
 			Tomb.Slot = S->Slot;
 			Tomb.Id = R.Announce(Create);
 			Tomb.ShownStep = Step;
+			if (UWorld* W = World.Get()) { Tomb.Stone = ABSNetTomb::Plant(*W, BSNetSpace::ToCm(Feet), FLinearColor(0.7f, 0.8f, 0.9f, 1.f)); }
 			Tombs.Add(Tomb);
 		}
 		else if (Tombs[At].ShownStep != Step)
 		{
 			Tombs[At].ShownStep = Step;
 			R.Reannounce(Tombs[At].Id, Create);
+			if (Tombs[At].Stone.IsValid()) { Tombs[At].Stone->SetProgress(Ratio, Ratio > 0.f); }
 		}
 	}
 	R.SetDowns(Downs);
@@ -1138,6 +1146,7 @@ void FBSNetHostWorld::LeaveMatch(int32 Slot)
 		if (Tombs[I].Slot == Slot)
 		{
 			if (Session && Session->World()) { Session->World()->Remove(Tombs[I].Id); }
+			if (Tombs[I].Stone.IsValid()) { Tombs[I].Stone->Destroy(); }
 			Tombs.RemoveAt(I);
 		}
 	}
