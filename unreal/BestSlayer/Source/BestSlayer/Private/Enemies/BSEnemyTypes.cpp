@@ -85,6 +85,7 @@ void ABSTank::OnIntent(const FBSEnemyIntent& Intent)
 		return;
 	}
 	bConeShown = true;
+	ConeFloor.Close();
 	ShowOmen(); // le cône naît avec la préparation (tank.gd > _show_mark) et tourne avec lui
 	FBSEnemyCue Cue;
 	Cue.Kind = EBSEnemyCue::SlamConeOpen;
@@ -113,7 +114,12 @@ void ABSTank::OnPhaseEntered(EBSEnemyPhase NewPhase)
 void ABSTank::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
 {
 	// Le coup part du centre du corps, comme WedgeHeroes : mêmes pieds, même axe, même portée, même angle
-	BSEnemyFx::SlamCone(Glow, GetFeet(), Forward(), SlamReachCm(), GetSlamHalfAngleDeg(), GetSlamProgress(), AIClock(), TelegraphColor, EnergyRef);
+	const FVector Feet = GetFeet();
+	if (!ConeFloor.IsAround(Feet))
+	{
+		ConeFloor.Open(Feet, SlamReachCm(), FloorProbe());
+	}
+	BSEnemyFx::SlamCone(Glow, ConeFloor, Feet, Forward(), SlamReachCm(), GetSlamHalfAngleDeg(), GetSlamProgress(), AIClock(), TelegraphColor, EnergyRef);
 }
 
 float ABSTank::IncomingMultiplier(const FVector& From, bool bArea) const

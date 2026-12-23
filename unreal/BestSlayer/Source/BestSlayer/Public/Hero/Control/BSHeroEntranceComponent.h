@@ -96,7 +96,7 @@ private:
 	void PushPose(float Dt);
 	void SendFx();
 	/** Remplace le lecteur de clips du corps par celui qui sait jouer les séquences. */
-	void SeatAnimation(const struct FBSFlatJson& HeroJson);
+	void SeatAnimation(const class FBSFlatJson& HeroJson);
 	bool IsLocalHero() const;
 
 	FBSHeroKitPort Kit;

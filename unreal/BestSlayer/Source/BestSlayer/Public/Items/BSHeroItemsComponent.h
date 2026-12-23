@@ -18,7 +18,7 @@ class UBSSevereKitComponent;
 struct FBSBrecheEventInfo;
 struct FBSBrecheHitInfo;
 struct FBSCombatEventData;
-struct FBSDashModel;
+class FBSDashModel;
 struct FBSDemain9EventInfo;
 struct FBSDemain9HitInfo;
 struct FBSHitPacket;

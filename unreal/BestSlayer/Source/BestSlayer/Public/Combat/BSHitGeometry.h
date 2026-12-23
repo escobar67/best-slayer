@@ -36,6 +36,15 @@ namespace BSHitGeometry
 	BESTSLAYER_API bool PitchedWedgeHits(const FVector& OriginFeet, const FVector& Dir, float Reach, float HalfAngleDeg, float MinZ, float MaxZ,
 		float PitchDeg, float PivotHeight, const FVector& TargetFeet, float TargetRadius, float TargetHeight);
 
+	/**
+	 * Renvoi d'un orbe : le secteur du coup, plus large de 15° de chaque côté (89° au plus) et plus long de 0,5 m
+	 * (`hero_attack.gd > deal_hits`). HalfAngleDeg et Reach sont ceux du coup.
+	 */
+	BESTSLAYER_API bool OrbWedgeHits(const FVector& OriginFeet, const FVector& Dir, float Reach, float HalfAngleDeg, float MinZ, float MaxZ,
+		const FVector& TargetFeet, float TargetRadius, float TargetHeight);
+	/** Portée ajoutée au renvoi d'un orbe (m). */
+	inline constexpr float OrbExtraReach = 0.5f;
+
 	/** Disque au sol (cylindre de hauteur Height posé sur les pieds). */
 	BESTSLAYER_API bool DiscHits(const FVector& CenterFeet, float Radius, float Height, const FVector& TargetFeet, float TargetRadius, float TargetHeight);
 

@@ -16,6 +16,16 @@
   d'une case ou de toutes (D-36). Test `BestSlayer.Menus.Touches` sur trois largeurs. Relecteurs neufs : 7,5/10 deux fois, remarques corrigées depuis, pas renoté.
   **ATTEND LE PC** : compilation MSVC, puis à la manette : stick choisi comme touche, L3 sans prendre le stick, B et Menu pour annuler.
   Reste : passer un seul sens de stick sur un bouton retire l'analogique aux trois autres (`Core/BSSettingsModel`, `BSInputBinder`) ; vider une case.
+- 2026-12-23 (Claude, fil « Porter les élites et vagues complètes vers Unreal ») : **ennemis Unreal, reprise du tour 5 du contrôle
+  AAA** (E05, E24, E25, E26, E28, E29). L'orbe renvoyé garde son type de dégât ; un Fissureur tué en plongeant remonte à la surface ;
+  sa fissure soulève les dalles du sol, sans rameau lumineux, et son couloir rougeoie sur toute sa largeur tant qu'il brûle ; le cône
+  du Tank et la fissure suivent rampes et estrades, coupés net au bord des marches ; le nom de l'Élite Volant passe au-dessus des ailes ;
+  aperçus tirés de `enemies.json`, avec une foule de 20 ennemis dont 3 Tanks.
+  Relecteur neuf : code 6,5/10, visuel 5,5/10 avant ses corrections (faites, pas renotées).
+  **Attend le PC** : compilation MSVC, sens des faces des dalles, matière du sol sur les dalles, coût avec 60 ennemis (E30).
+  Reste : trois cônes de Tank superposés se confondent un peu.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh ennemis`, `bash unreal/tools/enemy-fx-preview/preview.sh <dossier> relief`.
+  Images : `production/qa/evidence/unreal-ennemis-2026-12-23/`.
 - 2026-12-23 (Claude, fil « Réécrire Best Slayer sous Unreal », intégration) : **lots 498 à 516 réunis et branchés** sur
   `claude/project-thread-4xk2a2-cloud` : caméra, visée, arrivées et plans des héros, clavier du joueur, interface de partie, sept ennemis,
   Radôme, sons, sauvegarde et réglages, tutoriel et entraînement (ouverts depuis l'accueil, retour à l'accueil, porte réparée à chaque appel).

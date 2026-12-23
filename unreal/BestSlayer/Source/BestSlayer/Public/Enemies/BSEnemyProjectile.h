@@ -39,6 +39,9 @@ public:
 	/** Un pas fixe ; public pour les tests. */
 	void StepOrb(float Dt);
 
+	/** Coup de l'orbe renvoyé sur un ennemi, à son type de dégât (projectile.gd > type). */
+	FBSHitPacket ReflectedHit() const;
+
 	/** Rayon visuel (cm, projectile.gd > size 0,28 m) ; les zones de touche en découlent (+10 cm héros, +20 cm ennemis, +25 cm renvoi). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Orbe")
 	float VisualRadiusCm = 28.f;

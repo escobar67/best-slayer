@@ -123,6 +123,28 @@ void ABSEnemyBase::ShowOmen()
 	});
 }
 
+FBSFloorPatch::FProbe ABSEnemyBase::FloorProbe() const
+{
+	return [WeakThis = TWeakObjectPtr<const ABSEnemyBase>(this)](const FVector& At, float& OutZ)
+	{
+		const ABSEnemyBase* Enemy = WeakThis.Get();
+		if (!Enemy || !Enemy->GetWorld())
+		{
+			return false;
+		}
+		FHitResult Hit;
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSEnemyFloor), false, Enemy);
+		// Parti de l'intérieur d'un mur ou d'une machine : aucun sol à dessiner là, la hauteur des pieds suffit
+		if (!Enemy->GetWorld()->LineTraceSingleByObjectType(Hit, At + FVector(0.0, 0.0, BSEnemyFx::FloorProbeUpCm),
+			At - FVector(0.0, 0.0, BSEnemyFx::FloorProbeDownCm), FCollisionObjectQueryParams(ECC_WorldStatic), Params) || Hit.bStartPenetrating)
+		{
+			return false;
+		}
+		OutZ = static_cast<float>(Hit.ImpactPoint.Z);
+		return true;
+	};
+}
+
 void ABSEnemyBase::HideOmen()
 {
 	if (!bOmenShown)
