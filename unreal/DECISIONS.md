@@ -131,6 +131,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-39. Quitter un salon à plusieurs, ou la partie pendant une coupure, demande confirmation.** Seul dans son salon, on part sans question.
 - **D-40. En ligne, seuls les modes joués à plusieurs sont proposés** : partie complète et tranche. Le même héros peut servir à plusieurs joueurs, comme dans Godot.
 - **D-41. Signal de coop : une cible près d'une autre ne cache jamais sa marque.** Les marques et leurs légendes s'empilent, puis se décalent. Un boss dont la tête sort de l'image garde sa marque au bord, sans pastille.
+- **D-42. Une case de touche peut rester vide** : Retour arrière au clavier, X à la manette. Elle passe au rouge si l'action en avait une au départ.
 
 ### Partie, son et PvP
 
@@ -174,6 +175,9 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **S-27. Trois réglages de Godot abandonnés sous Unreal**, gardés dans le fichier mais sans ligne. *Échelle d'interface* : « Taille du HUD » suffit, les menus suivent la hauteur de l'écran. *Plafond de dégâts* : essai de comparaison, éteint par défaut. *Langue* : tous les textes d'Unreal sont en français ; la ligne reviendra avec la traduction.
 - **S-28. Les parties jouées sous Unreal avant la sauvegarde ne sont pas reprises.** L'ancien compteur ne gardait ni mode, ni héros, ni date : l'importer aurait faussé records et maîtrise. Le profil Godot, lui, est repris en entier.
 - **S-29. L'écran de fin montre la maîtrise gagnée** (points, objectifs, rang, déblocages) après une partie complète. La partie courte et l'Entraînement ne comptent pas.
+- **S-30. Une partie suspendue d'une ancienne version ne compte pas comme un abandon.** L'accueil la montre grisée et dit pourquoi ; la partie suivante l'efface sans confirmation. Godot la comptait comme une défaite. Un fichier abîmé reste un abandon, annoncé lui aussi avant tout appui.
+- **S-31. Suspendre avec un événement ou un portail ouvert demande confirmation** et nomme ce qui aura disparu (S-22). Godot ne disait rien.
+- **S-32. La forge entre dans la partie suspendue par `UBSProfileSubsystem::OnRunSuspending` et `OnRunResuming`** : le directeur ne dépend pas du dossier Hub/. À brancher par la PR 492.
 
 ## 4. Poser une question
 

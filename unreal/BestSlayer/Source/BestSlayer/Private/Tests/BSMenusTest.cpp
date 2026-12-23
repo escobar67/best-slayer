@@ -577,7 +577,9 @@ BS_TEST(FBSMenusHomeTest, "BestSlayer.Menus.Accueil")
 	}
 	// Une partie suspendue n'est jamais écrasée d'un appui distrait
 	FBSMenuProfile Kept = Profile();
-	Kept.Suspended = TEXT("Le Fantassin Consumé · vague 2");
+	Kept.Suspended = TEXT("Le Fantassin Consumé  ·  niveau 14  ·  vague 12");
+	Kept.SuspendedMap = TEXT("fonderie");
+	Kept.SuspendedDifficulty = TEXT("difficile");
 	FBSMenuHome Back(Slice(), Kept);
 	Back.Resize(1920.f);
 	Wait(Back, 2.f);
@@ -586,6 +588,21 @@ BS_TEST(FBSMenusHomeTest, "BestSlayer.Menus.Accueil")
 	Back.Input(EBSMenuInput::Accept);
 	Wait(Back, 1.f);
 	BS_TRUE("reprise demandée", Back.HasEvent(TEXT("resume")));
+	{
+		// Partie d'une ancienne version : expliquée sans clic, ni proposée ni confirmée
+		FBSMenuProfile Old = Kept;
+		Old.SuspendedWhy = TEXT("Jeu mis à jour : perdue, sans abandon compté");
+		FBSMenuHome Stale(Slice(), Old);
+		Stale.Resize(1920.f);
+		Wait(Stale, 2.f);
+		BS_TRUE("jouer passe devant", Stale.GetPage().FocusId() == FString(TEXT("play")) && !Stale.GetPage().Find(TEXT("resume"))->bEnabled);
+		BS_TRUE("accueil périmé lisible", PaintFlaws(Stale, "accueil_reprise_perimee").IsEmpty());
+		Old.SuspendedWhy = TEXT("Fichier abîmé : perdue, comptée en abandon");
+		FBSMenuHome Broken(Slice(), Old);
+		Broken.Resize(1920.f);
+		Wait(Broken, 2.f);
+		BS_TRUE("fichier abîmé lisible", PaintFlaws(Broken, "accueil_reprise_abimee").IsEmpty());
+	}
 	FBSMenuHome Warn(Slice(), Kept, EBSMenuHomePhase::Hero);
 	Warn.Resize(1920.f);
 	Wait(Warn, 0.5f);
@@ -1255,6 +1272,15 @@ BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 		const FBSMenuItem* Item = Pause.GetPage().Find(TEXT("suspend"));
 		BS_TRUE("ligne présente", Item != nullptr && Item->bEnabled == bNow);
 		BS_TRUE("pause avec suspension lisible", PaintFlaws(Pause, bNow ? "pause_suspendre" : "pause_suspendre_plus_tard").IsEmpty());
+		if (!bNow) { continue; }
+		Held.SuspendLoss = TEXT("La reprise ne rendra pas « Marchand Louche » ni « Portail de la Faille ». Ta partie, elle, est gardée.");
+		FBSMenuPause Risk(Slice(), Held);
+		Risk.Resize(1920.f);
+		for (int32 I = 0; I < 3; ++I) { Risk.Input(EBSMenuInput::Down); }
+		Risk.Input(EBSMenuInput::Accept);
+		Wait(Risk, 0.6f);
+		BS_TRUE("perte annoncée", Risk.GetConfirm().bOpen && !Risk.HasEvent(TEXT("suspend")));
+		BS_TRUE("annonce lisible", PaintFlaws(Risk, "pause_suspendre_perte").IsEmpty());
 	}
 	{
 		// Touches changées par le joueur : les combos les écrivent, plus celles d'origine
@@ -1574,6 +1600,10 @@ BS_TEST(FBSMenusKeysTest, "BestSlayer.Menus.Touches")
 		BS_TRUE("touche d'origine de la case", Label(TEXT("key:jump")) == FString(TEXT("Espace")));
 		S.Input(EBSMenuInput::Details);
 		BS_TRUE("déjà d'origine", Label(TEXT("key:jump")) == FString(TEXT("Espace")) && !S.WantsKey());
+		S.Input(EBSMenuInput::Erase);
+		BS_TRUE("case vidée", Label(TEXT("key:jump")) == FString(TEXT("—")) && !S.WantsKey());
+		S.Input(EBSMenuInput::Details);
+		BS_TRUE("case vidée puis rendue", Label(TEXT("key:jump")) == FString(TEXT("Espace")));
 		Click(TEXT("pad:jump"));
 		S.KeyPressed(TEXT("Gamepad_LeftThumbstick"));
 		BS_TRUE("bouton de manette posé", !S.WantsKey() && Label(TEXT("pad:jump")) == FString(TEXT("L3")));

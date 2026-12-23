@@ -17,6 +17,11 @@
   `BestSlayer.Interface.TeamSignals`. **Reste au fil réseau** : se lier à `UBSMenuSubsystem::OnOnlineRequest()`, appeler `SetOnlineView` et
   `SetReconnect`, peindre `BSRunHudSignals::Paint` dans son widget. **ATTEND LE PC** : compilation MSVC (module ApplicationCore), saisie et
   collage de l'adresse sur AZERTY, pavé à la manette, deux vraies machines.
+- 2026-12-23 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **retouches de la reprise** (U32, U33, E40, E41, C47), après la PR 525.
+  La pause dit que la partie est gardée et sépare les sorties qui la perdent ; événement, portail ou Faille en cours annoncés avant de suspendre ;
+  partie d'une ancienne version ou fichier abîmé expliqués dès l'accueil ; souris bousculée sans effet dans les menus ; niveau, arène et difficulté
+  à l'accueil. Décisions S-30 à S-32. **Attend le PC** : compilation MSVC ; souris bousculée puis clic, manette en main.
+  Reste : la PR 492 branche la forge sur `OnRunSuspending` et `OnRunResuming` (`Core/BSProfileSubsystem.h`).
 - 2026-12-23 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **reprise du contrôle AAA de la sauvegarde et des réglages**
   (C43, C44, C45, U12, U28 à U31, E31 à E35), après la PR 516. Suspendre une partie entre deux vagues et la reprendre depuis l'accueil
   (`Match/BSMatchDirectorSuspend.cpp`) ; maîtrise gagnée sur l'écran de fin ; viseur, arrêt sur image et taille des chiffres réglables ; stick
