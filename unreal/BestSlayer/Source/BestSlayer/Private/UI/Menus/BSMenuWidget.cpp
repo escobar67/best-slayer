@@ -1,5 +1,7 @@
 #include "UI/Menus/BSMenuWidget.h"
+#include "Core/BSInputBinder.h"
 
+#include "Async/Async.h"
 #include "BSMenuSlateCanvas.h"
 #include "BestSlayer.h"
 #include "Core/BSKeyboardLayout.h"
@@ -13,6 +15,7 @@
 #include "ImageUtils.h"
 #include "InputCoreTypes.h"
 #include "Misc/Paths.h"
+#include "Modules/ModuleManager.h"
 #include "UI/Menus/BSMenuHub.h"
 #include "UI/Menus/BSMenuTransit.h"
 
@@ -35,7 +38,7 @@ namespace BSMenuWidgetDetail
 	constexpr float NextRepeatS = 0.12f;
 
 	/** Commande de menu d'une touche ; faux si la touche n'en est pas une. */
-	bool Translate(const FKey& Key, bool bTyping, EBSMenuInput& OutInput)
+	bool Translate(const FKey& Key, bool bTyping, bool bInteractFirst, EBSMenuInput& OutInput)
 	{
 		struct FBinding
 		{
@@ -53,8 +56,10 @@ namespace BSMenuWidgetDetail
 			{EKeys::Gamepad_FaceButton_Bottom, EBSMenuInput::Accept, false}, {EKeys::Gamepad_FaceButton_Right, EBSMenuInput::Back, false},
 			{EKeys::Gamepad_FaceButton_Top, EBSMenuInput::Details, false}, {EKeys::Gamepad_FaceButton_Left, EBSMenuInput::Erase, false}, {EKeys::Gamepad_LeftShoulder, EBSMenuInput::PrevTab, false},
 			{EKeys::Gamepad_RightShoulder, EBSMenuInput::NextTab, false}, {EKeys::Gamepad_Special_Right, EBSMenuInput::Start, false}};
+		// La touche Interagir du joueur referme ce qu'elle a ouvert (forge) ; elle passe devant les raccourcis, pas devant les flèches et la validation
+		const bool bInteract = (!bTyping || Key.IsGamepadKey()) && UBSInputBinder::IsKeyOf(Key, TEXT("interact"));
 		const std::string Place = Key.IsGamepadKey() || bTyping ? std::string() : BSKeyboardLayout::Current().ToPhysical(BSSaveJson::ToUtf8(Key.GetFName().ToString()));
-		if (Place == "Q" || Place == "E")
+		if (!(bInteract && bInteractFirst) && (Place == "Q" || Place == "E"))
 		{
 			OutInput = Place == "Q" ? EBSMenuInput::PrevTab : EBSMenuInput::NextTab;
 			return true;
@@ -63,11 +68,16 @@ namespace BSMenuWidgetDetail
 		{
 			if (B.Key == Key && !(bTyping && B.bLetter))
 			{
+				if (bInteract && bInteractFirst && !UBSMenuWidget::IsCoreKey(Key))
+				{
+					break;
+				}
 				OutInput = B.Input;
 				return true;
 			}
 		}
-		return false;
+		OutInput = bInteract ? EBSMenuInput::Interact : OutInput;
+		return bInteract;
 	}
 
 	/** Une touche tenue se répète pour naviguer et effacer, jamais pour valider ou fermer. */
@@ -118,6 +128,38 @@ const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
 	return Keep(Path, !Path.IsEmpty() && FPaths::FileExists(Full) ? FImageUtils::ImportFileAsTexture2D(Full) : nullptr, Full);
 }
 
+void UBSMenuTextures::LoadAhead(const FString& Path)
+{
+	const FString Full = BSMenuTexturesDetail::FileOf(Path);
+	if (Brushes.Contains(Path) || OnTheWay.Contains(Path) || Path.IsEmpty() || !FPaths::FileExists(Full))
+	{
+		return;
+	}
+	OnTheWay.Add(Path);
+	// Le module se charge sur le fil de jeu ; la lecture et le décodage n'y touchent plus
+	FModuleManager::LoadModuleChecked<IModuleInterface>(TEXT("ImageWrapper"));
+	const TWeakObjectPtr<UBSMenuTextures> Weak(this);
+	AsyncTask(ENamedThreads::AnyBackgroundThreadNormalTask, [Weak, Path, Full]()
+	{
+		const TSharedPtr<FImage> Pixels = MakeShared<FImage>();
+		const bool bRead = FImageUtils::LoadImage(*Full, *Pixels);
+		AsyncTask(ENamedThreads::GameThread, [Weak, Path, Full, Pixels, bRead]()
+		{
+			UBSMenuTextures* Self = Weak.Get();
+			if (Self == nullptr)
+			{
+				return;
+			}
+			Self->OnTheWay.Remove(Path);
+			// L'écran a pu s'ouvrir avant et la lire lui-même
+			if (bRead && !Self->Brushes.Contains(Path))
+			{
+				if (UTexture2D* Texture = FImageUtils::CreateTexture2DFromImage(*Pixels)) { Self->Keep(Path, Texture, Full); }
+			}
+		});
+	});
+}
+
 const FSlateBrush* UBSMenuTextures::FindSmall(const FString& Path)
 {
 	const FString Name = Path + TEXT("@petit");
@@ -150,6 +192,8 @@ void UBSMenuWidget::NativeOnInitialized()
 
 void UBSMenuWidget::SetScreen(const TSharedPtr<FBSMenuScreen>& InScreen)
 {
+	// Une touche relâchée après la fermeture part au jeu : ne pas la croire encore tenue à la prochaine station
+	if (!Screen.IsValid() || !InScreen.IsValid()) { HeldKey = FKey(); }
 	Screen = InScreen;
 	Stick = FBSMenuStickRepeat();
 	SetVisibility(Screen.IsValid() ? ESlateVisibility::Visible : ESlateVisibility::HitTestInvisible);
@@ -169,12 +213,10 @@ void UBSMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	}
 	// Une image longue (chargement) ne fait pas sauter une animation d'entrée
 	const float Dt = FMath::Min(InDeltaTime, 0.05f);
-	if (Overlay.IsValid())
-	{
-		Overlay->Time += Dt;
-	}
 	if (!Screen.IsValid())
 	{
+		// Un écran ouvert fige le hub : consigne, fenêtre d'enchaînement et mesure reprennent où elles en étaient
+		if (Overlay.IsValid()) { Overlay->Time += Dt; }
 		return;
 	}
 	Screen->Resize(BaseWidth);
@@ -208,6 +250,13 @@ int32 UBSMenuWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Allott
 	return Canvas.LastLayer();
 }
 
+bool UBSMenuWidget::IsCoreKey(const FKey& Key)
+{
+	return Key == EKeys::Up || Key == EKeys::Down || Key == EKeys::Left || Key == EKeys::Right || Key == EKeys::Enter || Key == EKeys::Escape
+		|| Key == EKeys::Gamepad_DPad_Up || Key == EKeys::Gamepad_DPad_Down || Key == EKeys::Gamepad_DPad_Left || Key == EKeys::Gamepad_DPad_Right
+		|| Key == EKeys::Gamepad_FaceButton_Bottom || Key == EKeys::Gamepad_FaceButton_Right;
+}
+
 FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
 	if (!Screen.IsValid())
@@ -219,6 +268,7 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 		return FReply::Handled(); // un écran que le voile cache ne répond pas à l'aveugle
 	}
 	const FKey Key = InKeyEvent.GetKey();
+	HeldKey = Key;
 	if (Key == Taken)
 	{
 		// Encore tenue depuis qu'elle a été choisie : sa répétition ne pilote pas le menu
@@ -246,7 +296,7 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 		return FReply::Handled();
 	}
 	EBSMenuInput Command = EBSMenuInput::Accept;
-	if (BSMenuWidgetDetail::Translate(Key, Screen->IsTyping(), Command))
+	if (BSMenuWidgetDetail::Translate(Key, Screen->IsTyping(), Screen->ClosesOnInteract(), Command))
 	{
 		// Au pavé de la manette, Y tenu efface toute l'adresse
 		if (!InKeyEvent.IsRepeat() || BSMenuWidgetDetail::Repeats(Command) || (Command == EBSMenuInput::Details && Screen->IsTyping()))
@@ -279,6 +329,7 @@ FReply UBSMenuWidget::NativeOnKeyChar(const FGeometry& InGeometry, const FCharac
 FReply UBSMenuWidget::NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
 	if (InKeyEvent.GetKey() == StickWish) { StickWish = FKey(); }
+	if (InKeyEvent.GetKey() == HeldKey) { HeldKey = FKey(); }
 	if (InKeyEvent.GetKey() == Taken) { Taken = FKey(); }
 	return Super::NativeOnKeyUp(InGeometry, InKeyEvent);
 }
@@ -398,6 +449,10 @@ FReply UBSMenuWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const
 	{
 		Screen->Input(EBSMenuInput::Back);
 	}
+	else if (Screen->ClosesOnInteract() && UBSInputBinder::IsKeyOf(InMouseEvent.GetEffectingButton(), TEXT("interact")))
+	{
+		Screen->Input(EBSMenuInput::Interact);
+	}
 	// Un clic dans le vide ne fait pas perdre le clavier au menu
 	SetKeyboardFocus();
 	return FReply::Handled();
@@ -430,6 +485,12 @@ FReply UBSMenuWidget::NativeOnMouseWheel(const FGeometry& InGeometry, const FPoi
 		if (InMouseEvent.GetWheelDelta() != 0.f) { Capture(InMouseEvent.GetWheelDelta() > 0.f ? EKeys::MouseScrollUp : EKeys::MouseScrollDown); }
 		return FReply::Handled();
 	}
-	Screen->Wheel(InMouseEvent.GetWheelDelta());
+	const float Turned = InMouseEvent.GetWheelDelta();
+	if (Turned != 0.f && Screen->ClosesOnInteract() && UBSInputBinder::IsKeyOf(Turned > 0.f ? EKeys::MouseScrollUp : EKeys::MouseScrollDown, TEXT("interact")))
+	{
+		Screen->Input(EBSMenuInput::Interact);
+		return FReply::Handled();
+	}
+	Screen->Wheel(Turned);
 	return FReply::Handled();
 }

@@ -43,6 +43,11 @@ bool UBSInputBinder::WasJustPressed(const APlayerController& From, const TCHAR* 
 	return BSInputBinderDetail::AnyKey(Id, bKeyboardOnly, [&From](const FKey& Key) { return From.WasInputKeyJustPressed(Key); });
 }
 
+bool UBSInputBinder::WasJustReleased(const APlayerController& From, const TCHAR* Id)
+{
+	return BSInputBinderDetail::AnyKey(Id, false, [&From](const FKey& Key) { return From.WasInputKeyJustReleased(Key); });
+}
+
 bool UBSInputBinder::IsDown(const APlayerController& From, const TCHAR* Id)
 {
 	return BSInputBinderDetail::AnyKey(Id, false, [&From](const FKey& Key) { return From.IsInputKeyDown(Key); });

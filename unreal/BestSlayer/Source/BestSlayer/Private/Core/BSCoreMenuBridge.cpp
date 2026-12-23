@@ -1,4 +1,5 @@
 #include "Core/BSCoreMenuBridge.h"
+#include "UI/Menus/BSMenuSeed.h"
 
 #include <algorithm>
 #include <cmath>
@@ -210,6 +211,15 @@ FBSMenuProfile BSCoreMenuBridge::ToMenu(const FBSProfileStore& Store, const std:
 		const FBSSaveValue& Entry = History.At(i);
 		Out.Recent.Add(FString(Outcome(Entry["result"].AsText())) + FString(Dot) + HeroName(Entry["hero"].AsText()) + FString(Dot)
 			+ Clock(Entry["duration"].AsDouble()));
+		// Une partie d'avant (ou du jeu Godot, au hasard différent) n'a pas de quoi être rejouée : pas de graine affichée
+		FBSMenuLaunch Past;
+		if (Entry["launch"].IsObject())
+		{
+			Past = LaunchFromSave(Entry["launch"]);
+			Past.Hero = BSSaveJson::FromUtf8(Entry["hero"].AsText());
+			Past.SeedText = BSMenuSeed::Encode(Entry["seed"].AsInt());
+		}
+		Out.RecentRuns.Add(Past);
 	}
 	if (Store.HasSuspend() && !Store.IsReadOnly()) // tenue ailleurs : ni reprise ni avertissement de perte
 	{

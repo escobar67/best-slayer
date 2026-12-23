@@ -87,6 +87,10 @@ public:
 	/** bLasting : flaque qui brûle jusqu'à ZoneEnd ; faux : éclat unique. */
 	static void ZoneStrike(const AActor* Source, FName DamageType, const FVector& Center, float RadiusCm, bool bLasting);
 	static void ZoneEnd(const AActor* Source);
+	/** Clé de la zone posée par Source, pour une recette jouée avec Play que ZoneEnd doit pouvoir éteindre. */
+	static int32 ZoneKey(const AActor* Source);
+	/** Le sol sous At. */
+	FVector GroundUnder(const FVector& At) const { return FloorUnder(At); }
 
 	/** Option « photosensible » : éclats et lumières brèves adoucis, 3 par seconde au plus (feedback.json > flash). */
 	static void SetPhotosensitive(const UObject* Context, bool bOn);

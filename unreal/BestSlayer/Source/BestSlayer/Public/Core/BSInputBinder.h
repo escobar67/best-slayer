@@ -48,6 +48,8 @@ public:
 	static std::string NameOf(const FKey& Key);
 	/** Le joueur vient d'enfoncer une de ses touches pour cette action : écrans et stations qui n'ont pas d'action Unreal. */
 	static bool WasJustPressed(const APlayerController& From, const TCHAR* Id, bool bKeyboardOnly = false);
+	/** Le joueur vient de relâcher une de ses touches pour cette action. */
+	static bool WasJustReleased(const APlayerController& From, const TCHAR* Id);
 	/** Une touche du joueur pour cette action est tenue. */
 	static bool IsDown(const APlayerController& From, const TCHAR* Id);
 	/** Cette touche commande cette action, telle que le joueur l'a réglée. */
