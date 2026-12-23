@@ -666,7 +666,7 @@ FBSKitHitResult UBSRosterKitComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit)
 		GetOwner());
 	const bool bWasWindingUp = IsWindingUp(Id);
 	Result.Final = Hittable->ReceiveHeroHit(Packet);
-	Result.bCrit = bCrit && Result.Final > 0;
+	Result.bCrit = Packet.bCrit && Result.Final > 0;
 	Result.bKilled = Result.Final > 0 && !IsAlive(Id);
 	Result.bInterrupted = Result.Final > 0 && bWasWindingUp && !Result.bKilled && !IsWindingUp(Id);
 	if (Hit.StunSeconds > 0.f && Result.Final > 0)

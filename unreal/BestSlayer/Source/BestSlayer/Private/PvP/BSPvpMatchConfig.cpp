@@ -168,6 +168,17 @@ FBSPvpMatchConfig BSPvpMatchConfig::Load(const IBSPvpNumbers& Pvp, const IBSPvpN
 	B.F(TEXT("combat.ultimate_radius"), T.UltimateRadius);
 	B.F(TEXT("combat.dash_gap"), T.DashGap);
 	B.F(TEXT("combat.dash_every_s"), T.DashEveryS);
+	B.F(TEXT("duel.dodge_chance"), T.DodgeChance);
+	B.F(TEXT("duel.dodge_react_s"), T.DodgeReactS);
+	B.F(TEXT("duel.dodge_every_s"), T.DodgeEveryS);
+	B.F(TEXT("duel.dodge_retry_s"), T.DodgeRetryS);
+	B.F(TEXT("duel.dodge_radius"), T.DodgeRadius);
+	B.F(TEXT("duel.dodge_see_s"), T.DodgeSeeS);
+	B.F(TEXT("duel.dodge_boss_windup"), T.DodgeBossWindup);
+	B.I(TEXT("duel.burst_min"), T.BurstMin);
+	B.I(TEXT("duel.burst_max"), T.BurstMax);
+	B.F(TEXT("duel.breathe_min_s"), T.BreatheMinS);
+	B.F(TEXT("duel.breathe_max_s"), T.BreatheMaxS);
 	B.F(TEXT("move.avoid_margin"), T.AvoidMargin);
 	B.F(TEXT("move.waypoint_reach"), T.WaypointReach);
 	B.F(TEXT("move.gap_clear"), T.GapClear);

@@ -629,6 +629,7 @@ float ABSPvpDirector::WeighDuel(const FBSHitPacket& Packet, int32 AttackerSlot, 
 	const FString Tag = Packet.TagName.IsNone() ? FString(BSHeroTags::Name(Packet.Tag)) : Packet.TagName.ToString();
 	const float Power = Stats ? BSPvpDuel::DamageStat(*Stats, Tag, bUltimate, Setup.Combat, bEmpowered) : Packet.DamageStat;
 	const bool bCrit = Packet.bCrit && (!Stats || CritRolls.FRand() < BSPvpCombatRules::CritKeepChance(Stats->GetOr(TEXT("crit_chance"), 0.f), Setup.Combat));
+	Packet.bCrit = bCrit; // un critique retiré ne s'affiche ni ne s'entend
 	return BSCombatMath::ResolveDamageExact(Packet.BaseDamage, Power, bCrit, BSPvpDuel::CritDamage(Packet.CritDamage, Setup.Match), 0.f, 0.f, Packet.bPhysical);
 }
 
@@ -643,7 +644,10 @@ void ABSPvpDirector::DriveBots()
 	{
 		const FBSPvpFighter* F = FindFighter(H.Slot);
 		if (F && F->bBot) { H.TargetId = F->Pilot.GetTargetId(); }
+		const UBSMatchHeroRig* Hand = F ? F->Rig.Get() : nullptr;
+		H.bStriking = Hand && Hand->SinceAttack() < Setup.Match.Bots.DodgeSeeS;
 	}
+	World.bBossStriking = Foe && Foe->GetWindupAmount() >= Setup.Match.Bots.DodgeBossWindup;
 	const FBSPvpPaths& Paths = Arena.IsValid() ? Arena->GetPlan().Paths : FBSDebordementLayout().Paths;
 	for (FBSPvpFighter& F : Fighters)
 	{

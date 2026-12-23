@@ -248,7 +248,7 @@ FBSKitHitResult UBSHeroCombatComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit
 	{
 		return Result;
 	}
-	Result.bCrit = bRolledCrit;
+	Result.bCrit = Packet.bCrit;
 	Result.bKilled = !IsAlive(Id);
 	Result.bInterrupted = bWasWindingUp && !Result.bKilled && !IsWindingUp(Id);
 	if (bEmpowered)

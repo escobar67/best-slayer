@@ -20,6 +20,8 @@
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Presentation/BSPresentationData.h"
+#include "PvP/BSHeroRoster.h"
+#include "PvP/BSPvpHeroes.h"
 
 namespace
 {
@@ -238,9 +240,17 @@ TArray<FVector> UBSHeroViewComponent::Foes(double RangeCm, double HeightCm, bool
 		const FVector Feet = HeroFeet(Foe);
 		if (FVector::DistSquared(Feet, Hero) <= RangeCm * RangeCm) { Out.Add(Feet + FVector(0.0, 0.0, HeightCm)); }
 	};
+	// En PvP, un monstre de l'autre côté du mur ne menace personne ici : ni foule, ni aide à la visée
+	const bool bSplit = UBSPvpHeroTag::Of(GetOwner()) != nullptr;
+	const auto Seen = [this](const AActor& Foe)
+	{
+		bool bSeen = false;
+		BSHeroRoster::ForEach(Foe, [this, &bSeen](APawn& Target) { bSeen |= &Target == GetOwner(); });
+		return bSeen;
+	};
 	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead()) { Note(**It); }
+		if (!It->IsDead() && (!bSplit || Seen(**It))) { Note(**It); }
 	}
 	if (bBosses)
 	{

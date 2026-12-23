@@ -593,7 +593,7 @@ void UBSHeroItemsComponent::Collect(const FVector& Ref, float Radius, TTest Test
 		}
 		Seen.Add(A);
 		const IBSHittable* Hittable = Cast<IBSHittable>(A);
-		if (!Hittable || !Hittable->CanReceiveHeroHit() || A->ActorHasTag(ProjectileTag))
+		if (!Hittable || !Hittable->CanReceiveHitFrom(*Hero) || A->ActorHasTag(ProjectileTag))
 		{
 			continue;
 		}
@@ -714,7 +714,7 @@ FBSKitHitResult UBSHeroItemsComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit)
 	AActor* A = ActorOf(Id);
 	IBSHittable* Hittable = Cast<IBSHittable>(A);
 	FVector Feet;
-	if (!Hittable || !Hittable->CanReceiveHeroHit() || !TargetFeet(Id, Feet) || (Hit.bArea && IsBehindCover(*A, Feet, Hit)))
+	if (!Hittable || !Hittable->CanReceiveHitFrom(*GetOwner()) || !TargetFeet(Id, Feet) || (Hit.bArea && IsBehindCover(*A, Feet, Hit)))
 	{
 		return Result;
 	}

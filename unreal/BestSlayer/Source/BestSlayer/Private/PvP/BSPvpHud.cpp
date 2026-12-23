@@ -973,6 +973,8 @@ namespace BSPvpHudViewImpl
 		const int32 Level = BSPvpHudModel::PressureLevel(N, H.Cfg.Gauge);
 		const float Beat = Level >= 2 ? Wave(H.TimeS, Level == 3 ? H.Cfg.Gauge.OverPulseHz : H.Cfg.Gauge.BeatHz) : 0.f;
 		const FBSMenuColor Full = Level == 0 ? TeamColor : Pal.Alert;
+		// Plaque pleine : les dents vides se lisent aussi devant un ciel clair
+		C.Rect(FBSMenuRect{R.X - 3.f, R.Y - 3.f, R.W + 6.f, R.H + 6.f}, FBSMenuColor{0.03f, 0.025f, 0.02f, 0.92f});
 		C.Line(FBSMenuPoint{R.X, R.Bottom() + 1.f}, FBSMenuPoint{R.Right(), R.Bottom() + 1.f}, 2.f, Pal.IronLight);
 		for (int32 I = 0; I < Total; ++I)
 		{
@@ -995,7 +997,7 @@ namespace BSPvpHudViewImpl
 			}
 			else
 			{
-				C.Fill(P, Pal.IronDark.WithA(0.85f));
+				C.Fill(P, bWide ? Pal.IronDark : BSPvpDraw::Mix(Pal.IronDark, Pal.IronLight, 0.45f));
 				if (bWide) { C.Outline(P, 1.f, Pal.IronLight.WithA(0.75f)); }
 			}
 		}

@@ -705,7 +705,7 @@ FBSKitHitResult UBSHeroCombatComponent::ApplyMelee(const FCandidate& Target, con
 	if (Final > 0)
 	{
 		Result.Final = Final;
-		Result.bCrit = bRolledCrit;
+		Result.bCrit = Packet.bCrit;
 		Result.bKilled = !IsAlive(Id);
 		Result.bInterrupted = bWasWindingUp && !Result.bKilled && !IsWindingUp(Id);
 		AnnounceHit(A, Packet, Final, bFirstEmpowered);

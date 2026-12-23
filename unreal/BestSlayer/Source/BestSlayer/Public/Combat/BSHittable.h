@@ -21,7 +21,8 @@ struct BESTSLAYER_API FBSHitPacket
 	FVector From = FVector::ZeroVector;
 	FVector Direction = FVector(1, 0, 0);
 	EBSHitTag Tag = EBSHitTag::Combo;
-	bool bCrit = false;
+	/** Critique ; la cible peut le retirer en résolvant le coup (duel du PvP, `combat.gd > hit`) : à relire après ReceiveHeroHit. */
+	mutable bool bCrit = false;
 	float CritDamage = 2.f;
 	/** Multiplicateur de dégâts du héros (stats.json > damage_mult). */
 	float DamageStat = 1.f;

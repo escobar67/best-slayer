@@ -308,6 +308,57 @@ BS_TEST(FBSPvpPilotTest, "BestSlayer.PvP.PiloteBot")
 	BS_PASS;
 }
 
+BS_TEST(FBSPvpPilotDuelTest, "BestSlayer.PvP.PiloteDuel")
+{
+	using namespace BSPvpMatchUtil;
+	const FBSPvpMatchSetup S = Setup();
+	const FBSDebordementLayout Arena = FBSDebordementLayout::Build(BSPvpTestData::Arena(), S.Debordement, 6);
+	// Le bot bleu face à un rouge entré chez lui, qui frappe une fois par seconde pendant 60 s
+	const auto Duel = [&](bool bStrikes, int32& OutDashes, int32& OutPauses, int32& OutHits, double& OutSide)
+	{
+		FBSPvpBotPilot Pilot;
+		int32 Quiet = 0;
+		OutDashes = OutPauses = OutHits = 0;
+		OutSide = 1.0;
+		for (int32 I = 0; I < 3600; ++I)
+		{
+			FBSPvpSensed World;
+			World.bBreachOpen = true;
+			World.BreachLeftS = 30.f;
+			World.Pressure[BSPvpTeams::Index(EBSPvpTeam::Bleu)] = 1.f; // il reste défendre
+			FBSPvpSensedHero Me;
+			Me.Id = 102; Me.Slot = 2; Me.Team = EBSPvpTeam::Bleu; Me.At = FVector2D(20.0, 0.0); Me.bBot = true;
+			FBSPvpSensedHero Foe;
+			Foe.Id = 101; Foe.Slot = 1; Foe.At = FVector2D(18.2, 0.0);
+			Foe.bStriking = bStrikes && I % 60 < 7;
+			World.Heroes = {Foe, Me};
+			const FBSPvpBotFrame F = Pilot.NextFrame(2, World, FBSPvpBotKit(), Arena.Paths, S.Debordement, S.Match.Bots);
+			if (F.bDash)
+			{
+				++OutDashes;
+				OutSide = FMath::Min(OutSide, FMath::Abs(F.Move.Y));
+			}
+			if (F.bAttack) { ++OutHits; }
+			Quiet = F.bAttack ? 0 : Quiet + 1;
+			if (Quiet == 30) { ++OutPauses; }
+		}
+	};
+	int32 Dashes = 0;
+	int32 Pauses = 0;
+	int32 Hits = 0;
+	double Side = 0.0;
+	Duel(true, Dashes, Pauses, Hits, Side);
+	BS_TRUE("il esquive parfois, jamais toujours", Dashes >= 6 && Dashes <= 22);
+	BS_TRUE("sur le côté", Side > 0.8);
+	BS_TRUE("il frappe par séries", Hits > 80 && Pauses >= 10);
+	int32 Again = 0;
+	Duel(true, Again, Pauses, Hits, Side);
+	BS_EQ("même suite à chaque partie", Again, Dashes);
+	Duel(false, Dashes, Pauses, Hits, Side);
+	BS_EQ("rien à esquiver, pas de dash", Dashes, 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSPvpFanalAnimTest, "BestSlayer.PvP.FanalAnime")
 {
 	const FBSFanalLookConfig Cfg = BSPvpTestData::Match().FanalLook;

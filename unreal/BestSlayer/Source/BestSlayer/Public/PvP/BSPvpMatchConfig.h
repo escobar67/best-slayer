@@ -72,6 +72,23 @@ struct BESTSLAYER_API FBSPvpBotConfig
 	float DashGap = 9.f;
 	float DashEveryS = 3.f;
 
+	// Réglages propres à Unreal, lus dans `bots.duel` si pvp.json les donne un jour (DECISIONS V-35).
+	/** Part des coups annoncés qu'un bot esquive, temps de réaction, repos entre deux esquives et après un coup laissé passer (s). */
+	float DodgeChance = 0.4f;
+	float DodgeReactS = 0.15f;
+	float DodgeEveryS = 2.5f;
+	float DodgeRetryS = 0.6f;
+	/** Portée à laquelle un coup inquiète, au-delà du rayon de l'attaquant (m). */
+	float DodgeRadius = 4.f;
+	/** Un héros vient d'attaquer si son coup a moins de DodgeSeeS s ; le boss prépare le sien à partir de cette part. */
+	float DodgeSeeS = 0.12f;
+	float DodgeBossWindup = 0.6f;
+	/** Face à un héros : coups d'une série, puis souffle (s) pendant lequel il tourne autour de lui. */
+	int32 BurstMin = 3;
+	int32 BurstMax = 6;
+	float BreatheMinS = 0.35f;
+	float BreatheMaxS = 0.8f;
+
 	float AvoidMargin = 1.f;
 	float WaypointReach = 1.5f;
 	float GapClear = 2.5f;

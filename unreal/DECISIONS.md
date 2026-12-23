@@ -288,3 +288,4 @@ Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code d
 - **V-32. La visée et l'aide à la manette prennent l'adversaire, jamais l'allié ni son propre Fanal** (`IBSHittable::CanReceiveHitFrom`). Le viseur s'allume aussi sur le Fanal adverse quand ses Brèches sont ouvertes. Le solo ne change pas.
 - **V-33. Écran de fin : cadres et jauges aux couleurs des équipes.** L'or est gardé pour les meilleures valeurs et la victoire.
 - **V-34. Le partage du boss n'apparaît qu'au premier coup**, et le chrono comme les pourcentages ont des chiffres de hauteur égale.
+- **V-35. Bots moins mécaniques en duel.** Ils esquivent de côté environ 4 coups annoncés sur 10 (héros adverse ou boss), et frappent un héros par séries de 3 à 6 avant un souffle où ils tournent autour de lui. Contre les monstres, rien ne change. Écart volontaire avec Godot ; réglages dans `FBSPvpBotConfig`, clés `bots.duel` prévues.

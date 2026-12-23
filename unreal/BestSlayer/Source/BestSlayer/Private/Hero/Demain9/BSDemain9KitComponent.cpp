@@ -816,7 +816,7 @@ FBSKitHitResult UBSDemain9KitComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit
 	ShapeOf(*A, Shape);
 	StruckShapes.Add(Id, Shape);
 	Result.Final = Hittable->ReceiveHeroHit(Packet);
-	Result.bCrit = bCrit && Result.Final > 0;
+	Result.bCrit = Packet.bCrit && Result.Final > 0;
 	Result.bKilled = Result.Final > 0 && !IsAlive(Id);
 	if (Result.Final > 0 && bWasWindingUp && !Result.bKilled && !Enemy->IsWindingUp())
 	{

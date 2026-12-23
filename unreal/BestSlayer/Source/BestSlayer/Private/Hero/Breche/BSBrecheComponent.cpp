@@ -1253,6 +1253,7 @@ FBSKitHitResult UBSBrecheComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit)
 	if (IBSHittable* Hittable = Cast<IBSHittable>(A))
 	{
 		R.Final = Hittable->ReceiveHeroHit(Packet);
+		R.bCrit = Packet.bCrit;
 	}
 	else
 	{

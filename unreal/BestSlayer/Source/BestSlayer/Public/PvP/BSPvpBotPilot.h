@@ -16,6 +16,8 @@ struct BESTSLAYER_API FBSPvpSensedHero
 	float RadiusM = 0.4f;
 	bool bDead = false;
 	bool bBot = false;
+	/** Son coup vient de partir. */
+	bool bStriking = false;
 	/** Cible de ce bot ; −1 si aucune ou s'il s'agit d'un humain. */
 	int32 TargetId = -1;
 };
@@ -47,6 +49,8 @@ struct BESTSLAYER_API FBSPvpSensed
 	int32 BossId = -1;
 	FVector2D BossAt = FVector2D::ZeroVector;
 	float BossRadiusM = 0.f;
+	/** Son coup est sur le point de partir. */
+	bool bBossStriking = false;
 };
 
 /** Portées du héros piloté (`heroes/<id>.json > attack.range`, `skill.range`). */
@@ -71,7 +75,8 @@ struct BESTSLAYER_API FBSPvpBotFrame
 /**
  * Pilote d'un bot (portage de `pvp_bot_pilot.gd`) : demande un but au cerveau, choisit une cible, marche en contournant
  * les obstacles, frappe. Aucun dégât direct : ses commandes passent par UBSMatchHeroRig, comme celles d'un joueur.
- * Déterministe : aucun hasard, cadences comptées en ticks et décalées par emplacement.
+ * Déterministe : cadences comptées en ticks et décalées par emplacement ; esquives et souffles suivent une suite fixée
+ * par l'emplacement, sans tirage de la partie.
  */
 class BESTSLAYER_API FBSPvpBotPilot
 {
@@ -108,6 +113,11 @@ private:
 	FTarget DefendTarget(const FBSPvpSensedHero& Me, const FBSPvpSensed& World, const FBSDebordementConfig& Deb, const FBSPvpBotConfig& Cfg, int32 PrevId, int32 AllyTarget);
 	FVector2D Unstick(const FVector2D& Pos, const FVector2D& Dir, const FBSPvpBotConfig& Cfg, bool bInReach, int32 Tps);
 
+	/** Prochain nombre de la suite du bot, dans [0, 1[. */
+	float Roll(int32 Slot);
+	/** Esquive d'un coup annoncé : vrai à l'image où le dash part, OutDir = pas de côté. */
+	bool Dodge(const FBSPvpSensedHero& Me, const FBSPvpSensed& World, const FBSPvpBotConfig& Cfg, int32 Tps, FVector2D& OutDir);
+
 	EBSPvpGoal Goal = EBSPvpGoal::Defend;
 	FTarget Target;
 	FBSPvpBotContext Context;
@@ -125,4 +135,13 @@ private:
 	int32 StuckTicks = 0;
 	int32 UnstickTicks = 0;
 	float UnstickSide = 1.f;
+	uint32 Rolls = 0;
+	int32 DodgeIn = 0;
+	int32 DodgeReadyTick = 0;
+	bool bThreatened = false;
+	FVector2D ThreatAt = FVector2D::ZeroVector;
+	int32 Burst = 0;
+	int32 BurstGoal = 0;
+	int32 BreatheUntil = 0;
+	float CircleSide = 1.f;
 };

@@ -70,6 +70,50 @@ bool FBSPvpBotPilot::Refresh(const FBSPvpSensed& World, const FBSDebordementConf
 	return false;
 }
 
+float FBSPvpBotPilot::Roll(int32 Slot)
+{
+	// Mélange d'entiers : même bot, même suite, d'une partie à l'autre et sur chaque machine
+	uint32 X = ++Rolls * 2654435761u ^ static_cast<uint32>(Slot + 1) * 40503u;
+	X ^= X >> 15;
+	X *= 2246822519u;
+	X ^= X >> 13;
+	return static_cast<float>(X % 10000u) / 10000.f;
+}
+
+bool FBSPvpBotPilot::Dodge(const FBSPvpSensedHero& Me, const FBSPvpSensed& World, const FBSPvpBotConfig& Cfg, int32 Tps, FVector2D& OutDir)
+{
+	bool bThreat = World.bBoss && World.bBossStriking && BSPvpBotBrain::Distance(World.BossAt, Me.At) <= World.BossRadiusM + Cfg.DodgeRadius;
+	FVector2D From = World.BossAt;
+	for (const FBSPvpSensedHero& H : World.Heroes)
+	{
+		if (H.Team != Me.Team && !H.bDead && H.bStriking && World.bBreachOpen && BSPvpBotBrain::Distance(H.At, Me.At) <= H.RadiusM + Cfg.DodgeRadius)
+		{
+			bThreat = true;
+			From = H.At;
+		}
+	}
+	// Un seul choix par coup, à son départ
+	if (bThreat && !bThreatened && DodgeIn <= 0 && Tick >= DodgeReadyTick)
+	{
+		const bool bWill = Roll(Me.Slot) < Cfg.DodgeChance;
+		DodgeReadyTick = Tick + Ticks(bWill ? Cfg.DodgeEveryS : Cfg.DodgeRetryS, Tps);
+		if (bWill)
+		{
+			DodgeIn = Ticks(Cfg.DodgeReactS, Tps) + 1;
+			ThreatAt = From;
+		}
+	}
+	bThreatened = bThreat;
+	if (DodgeIn <= 0 || --DodgeIn > 0)
+	{
+		return false;
+	}
+	const FVector2D Away = (Me.At - ThreatAt).GetSafeNormal();
+	const FVector2D Aside = BSPvpBotBrain::Rotated(Away, Roll(Me.Slot) < 0.5f ? PI * 0.5f : -PI * 0.5f);
+	OutDir = FVector2D(Aside.X + Away.X * 0.4, Aside.Y + Away.Y * 0.4).GetSafeNormal();
+	return OutDir.Size() > 0.001;
+}
+
 FBSPvpBotFrame FBSPvpBotPilot::NextFrame(int32 Slot, const FBSPvpSensed& World, const FBSPvpBotKit& Kit, const FBSPvpPaths& Paths,
 	const FBSDebordementConfig& Deb, const FBSPvpBotConfig& Cfg, int32 Tps)
 {
@@ -87,6 +131,9 @@ FBSPvpBotFrame FBSPvpBotPilot::NextFrame(int32 Slot, const FBSPvpSensed& World, 
 		Target = FTarget();
 		Attacker = -1;
 		ThinkIn = 0;
+		DodgeIn = 0;
+		Burst = 0;
+		BreatheUntil = 0;
 		Frame.YawRad = Yaw;
 		return Frame;
 	}
@@ -136,12 +183,38 @@ FBSPvpBotFrame FBSPvpBotPilot::NextFrame(int32 Slot, const FBSPvpSensed& World, 
 	{
 		const bool bWorth = Target.Kind == ETargetKind::Boss || Target.Kind == ETargetKind::Hero || MonstersNear >= Cfg.UltimateMinMonsters;
 		Frame.bAttack = Every(Cfg.AttackEveryS, Slot, Tps);
+		if (Target.Kind == ETargetKind::Hero)
+		{
+			// Une série, puis un souffle à tourner autour de lui : l'ouverture se lit et se punit
+			if (Tick < BreatheUntil)
+			{
+				Frame.bAttack = false;
+				Dir = BSPvpBotBrain::Rotated((AimAt - Pos).GetSafeNormal(), PI * 0.5f * CircleSide);
+			}
+			else if (Frame.bAttack)
+			{
+				if (BurstGoal <= 0) { BurstGoal = Cfg.BurstMin + FMath::FloorToInt(Roll(Slot) * static_cast<float>(FMath::Max(Cfg.BurstMax - Cfg.BurstMin + 1, 1))); }
+				if (++Burst >= BurstGoal)
+				{
+					Burst = 0;
+					BurstGoal = 0;
+					BreatheUntil = Tick + Ticks(FMath::Lerp(Cfg.BreatheMinS, Cfg.BreatheMaxS, Roll(Slot)), Tps);
+					CircleSide = Roll(Slot) < 0.5f ? 1.f : -1.f;
+				}
+			}
+		}
 		Frame.bSkill = Dist <= Kit.SkillRangeM + Target.RadiusM && Every(Cfg.SkillEveryS, Slot, Tps);
 		Frame.bUltimate = bWorth && Every(Cfg.UltimateEveryS, Slot, Tps);
 	}
 	else if (bMoving && BSPvpBotBrain::Distance(Pos, Waypoint) >= Cfg.DashGap)
 	{
 		Frame.bDash = Every(Cfg.DashEveryS, Slot, Tps);
+	}
+	if (FVector2D Aside; Dodge(*Me, World, Cfg, Tps, Aside))
+	{
+		Dir = Aside;
+		Frame.bDash = true;
+		Frame.bAttack = Frame.bSkill = Frame.bUltimate = false;
 	}
 	Frame.Move = Dir;
 	Frame.YawRad = Yaw;
