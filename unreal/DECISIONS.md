@@ -325,3 +325,7 @@ Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code d
 - **V-44. Rouge de la jauge de pression : seulement pour sa propre moitié.** Quand l'adversaire déborde, sa crémaillère bat dans sa couleur. Godot rougissait les deux.
 - **V-45. Barres, noms et viseur ignorent la partie invisible des murs.** Les murs se voient à 1,4 m mais arrêtent jusqu'à 6 m : dos au mur, tout s'éteignait. L'allié reste repéré à travers le décor.
 - **V-46. Les éclats de retour prennent la couleur de l'équipe** : on sait si le héros protégé est un adversaire.
+- **V-47. Les objets des autres héros ne secouent pas l'écran** et leurs effets passent après ceux du joueur.
+- **V-48. Seules les gemmes d'XP tombent en Débordement.** Le GDD prévoit une forge dans chaque moitié : tant qu'elle n'y est pas, l'or et les matériaux ne servent à rien et brouillent le sol. L'or du cadeau devient une gemme d'XP (0,2 XP par pièce, environ un demi-niveau). À rouvrir avec la forge : `bXpOnly` à faux.
+- **V-49. Les bots voient les gros coups** : estoc chargé, piqués, compétences et ultimes, au départ du geste et non à l'appui. Le viseur suit la même règle.
+- **V-50. Le nom de chaque envoi est écrit sur sa case**, plus seulement celui de la case choisie.

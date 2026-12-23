@@ -232,6 +232,7 @@ private:
 	/** Coup d'un effet d'objet : compté et montré comme ceux du kit. */
 	void HandleItemHit(const FBSItemHitInfo& Hit);
 	void HandleFantassinEvent(const FBSCombatEventData& Event);
+	void HandleFantassinKit(const FBSFantassinEventData& Event);
 	void NoteDodge();
 	void HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage);
 	UFUNCTION() void HandleRosterHit(const FBSRosterHitInfo& Hit);

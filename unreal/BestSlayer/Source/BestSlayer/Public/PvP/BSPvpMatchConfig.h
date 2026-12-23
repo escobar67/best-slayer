@@ -180,6 +180,8 @@ struct BESTSLAYER_API FBSPvpMatchConfig
 	float GiftRadius = 3.f;
 	float GiftOpenRadius = 1.2f;
 	float GiftPetardSpread = 1.8f;
+	/** XP par pièce du cadeau, tant que l'or ne sert pas : environ un demi-niveau par cadeau. */
+	float GiftXpPerGold = 0.2f;
 	float GiftLookScale = 1.3f;
 	float PetardDamage = 30.f;
 	float PetardKnockback = 9.f;

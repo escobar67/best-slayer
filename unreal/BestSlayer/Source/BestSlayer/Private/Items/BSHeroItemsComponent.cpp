@@ -10,6 +10,7 @@
 #include "Enemies/BSEnemyBase.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
+#include "GameFramework/Pawn.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "Hero/Breche/BSBrecheComponent.h"
@@ -523,11 +524,14 @@ void UBSHeroItemsComponent::ShowItemCue(const FBSItemCue& Cue)
 	{
 		return;
 	}
-	if (Cue.Shake > 0.f) { Vfx->OnFeltShake.Broadcast(Cue.Shake, HeroAimDir(), 0.f); }
+	// À quatre héros, la secousse ne vient que de ses propres objets ; ceux des autres se voient, en retrait
+	const APawn* Holder = Cast<APawn>(GetOwner());
+	const bool bMine = Holder && Holder->IsPlayerControlled() && Holder->IsLocallyControlled();
+	if (bMine && Cue.Shake > 0.f) { Vfx->OnFeltShake.Broadcast(Cue.Shake, HeroAimDir(), 0.f); }
 	if (Shown.Density > 0.f)
 	{
 		constexpr float CueSeconds = 0.5f;
-		Vfx->Play(At, CueSeconds, [&](FBSVfxSim& Sim, const FBSVfxConfig& Config) { BSItemCueFx::Play(Sim, Config, Cue, Shown.Density); }, BSItemCueFx::IsVital(Cue) ? 1 : 3);
+		Vfx->Play(At, CueSeconds, [&](FBSVfxSim& Sim, const FBSVfxConfig& Config) { BSItemCueFx::Play(Sim, Config, Cue, Shown.Density); }, !bMine ? 4 : BSItemCueFx::IsVital(Cue) ? 1 : 3);
 	}
 }
 

@@ -1071,6 +1071,7 @@ bool FBSPvpMatch::OpenGift(int32 GiftId, int32 Slot)
 	{
 		FBSPvpEvent& E = Emit(EBSPvpEventType::GrantGold);
 		E.Slot = Slot;
+		E.At = G.At;
 		E.Count = Outcome.Gold;
 		return true;
 	}

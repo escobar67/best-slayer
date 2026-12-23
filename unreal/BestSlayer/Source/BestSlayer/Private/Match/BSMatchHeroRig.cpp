@@ -113,6 +113,7 @@ void UBSMatchHeroRig::BeginPlay()
 	{
 		K->OnHitLanded.AddUObject(this, &UBSMatchHeroRig::HandleFantassinHit);
 		K->OnCombatEvent.AddUObject(this, &UBSMatchHeroRig::HandleFantassinEvent);
+		K->OnFantassinEvent.AddUObject(this, &UBSMatchHeroRig::HandleFantassinKit);
 		K->OnHeroHurtBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleHurt);
 	}
 
@@ -167,7 +168,6 @@ void UBSMatchHeroRig::PressAttack()
 {
 	if (!bInputLocked)
 	{
-		NoteAttack();
 		WithKit([](auto& K) { K.PressAttack(); });
 	}
 }
@@ -595,11 +595,32 @@ void UBSMatchHeroRig::NoteDodge()
 void UBSMatchHeroRig::HandleFantassinEvent(const FBSCombatEventData& Event)
 {
 	if (Event.Type == EBSCombatEvent::DashStart) { NoteDodge(); }
+	// Le coup qui part, pas l'appui : le viseur et les bots adverses réagissent à ce qu'on voit
+	if (Event.Type == EBSCombatEvent::SwingStart || Event.Type == EBSCombatEvent::LungeStart || Event.Type == EBSCombatEvent::PlungeStart
+		|| Event.Type == EBSCombatEvent::RisingSlash)
+	{
+		NoteAttack();
+	}
+}
+
+void UBSMatchHeroRig::HandleFantassinKit(const FBSFantassinEventData& Event)
+{
+	if (Event.Type == EBSFantassinEvent::BladeThrow || Event.Type == EBSFantassinEvent::SpinThrow || Event.Type == EBSFantassinEvent::UltWindup
+		|| Event.Type == EBSFantassinEvent::UltRelease)
+	{
+		NoteAttack();
+	}
 }
 
 void UBSMatchHeroRig::HandleSevereEvent(const FBSSevereEventInfo& Info)
 {
 	if (Info.Kind == EBSSevereEventKind::DashStart) { NoteDodge(); }
+	const bool bHeavyMove = Info.Kind == EBSSevereEventKind::Special && (Info.Name == FName(TEXT("charge_release")) || Info.Name == FName(TEXT("plunge")));
+	if (bHeavyMove || Info.Kind == EBSSevereEventKind::AirCastTelegraph || Info.Kind == EBSSevereEventKind::SealPlaced
+		|| Info.Kind == EBSSevereEventKind::UltimateWindup || Info.Kind == EBSSevereEventKind::UltimateWave)
+	{
+		NoteAttack();
+	}
 	if (Info.Kind == EBSSevereEventKind::Sound)
 	{
 		if (Info.Name.ToString().Contains(TEXT("swing"))) { NoteAttack(); }
@@ -614,6 +635,11 @@ void UBSMatchHeroRig::HandleSevereEvent(const FBSSevereEventInfo& Info)
 void UBSMatchHeroRig::HandleDemain9Event(const FBSDemain9EventInfo& Info)
 {
 	if (Info.Kind == EBSDemain9EventKind::DashStart) { NoteDodge(); }
+	if (Info.Kind == EBSDemain9EventKind::ChargeRelease || Info.Kind == EBSDemain9EventKind::LungeStart || Info.Kind == EBSDemain9EventKind::DiveStart
+		|| Info.Kind == EBSDemain9EventKind::Return || Info.Kind == EBSDemain9EventKind::UltimateWindup || Info.Kind == EBSDemain9EventKind::UltimateRelease)
+	{
+		NoteAttack();
+	}
 	if (Info.Kind != EBSDemain9EventKind::OrbReflected)   // renvoi : l'orbe joue son son à sa place (S28)
 	{
 		PlaySound(Info.SoundEvent, GetOwner()->GetActorLocation());
@@ -630,6 +656,11 @@ void UBSMatchHeroRig::HandleDemain9Event(const FBSDemain9EventInfo& Info)
 void UBSMatchHeroRig::HandleBrecheEvent(const FBSBrecheEventInfo& Info)
 {
 	if (Info.Kind == EBSBrecheEventKind::RamStart) { NoteDodge(); } // le Bélier est le dash de Brèche
+	if (Info.Kind == EBSBrecheEventKind::SkillThrow || Info.Kind == EBSBrecheEventKind::Push || Info.Kind == EBSBrecheEventKind::PlungeStart
+		|| Info.Kind == EBSBrecheEventKind::UltWindup || Info.Kind == EBSBrecheEventKind::UltRelease)
+	{
+		NoteAttack();
+	}
 	if (Info.Kind == EBSBrecheEventKind::Sound)
 	{
 		if (Info.Name.ToString().Contains(TEXT("swing"))) { NoteAttack(); }

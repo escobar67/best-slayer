@@ -375,6 +375,7 @@ void BSPvpText::Complete(FBSMenuTexts& Texts)
 	const TCHAR* const Fixed[][3] = {
 		{TEXT("pvp.lobby.team_mine"), TEXT("Ton équipe"), TEXT("Votre équipe")},
 		{TEXT("pvp.msg.send_out"), TEXT("{send} envoyé dans leur moitié"), TEXT("Envoi dans leur moitié : {send}")},
+		{TEXT("pvp.msg.gift_gold"), TEXT("Cadeau : +{n} or"), TEXT("Cadeau : de l'expérience")},
 		{TEXT("pvp.msg.champion_out"), TEXT("{send} ({affix}) envoyé dans leur moitié"), TEXT("Envoi dans leur moitié : {send} ({affix})")}};
 	for (const TCHAR* const* Line : Fixed)
 	{

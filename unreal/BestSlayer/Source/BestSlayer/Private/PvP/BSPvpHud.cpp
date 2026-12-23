@@ -1303,11 +1303,22 @@ namespace BSPvpHudViewImpl
 		BSPvpDraw::Glyph(C, TEXT("caltrop"), FBSMenuRect{X + Uw, Y + M.PricePx * 0.22f, Coin, Coin}, Pay);
 		C.Text(X, Y + (M.PricePx - M.UnitsPx) * 0.6f, Units, Tech, M.UnitsPx, Pal.Ink.WithA(A * 0.8f));
 		C.Text(X + Uw + Coin + 4.f, Y, Price, Num, M.PricePx, Pay);
-		if (bWaiting || Cell.Tag.IsEmpty()) { return; }
-		// Refus : bande sombre au bas de la case, une ou deux lignes
-		const TArray<FString> Lines = BSPvpDraw::TwoLines(C, Tech, Cell.Tag, M.TagPx, M.CellWPx - 12.f);
+		// Le nom sur chaque case : la partie continue, on choisit d'un coup d'œil sans les parcourir
+		const bool bRefused = !bWaiting && !Cell.Tag.IsEmpty();
 		const float LineH = M.TagPx * 1.12f;
+		const TArray<FString> Lines = bRefused ? BSPvpDraw::TwoLines(C, Tech, Cell.Tag, M.TagPx, M.CellWPx - 12.f) : TArray<FString>();
 		const float Bh = LineH * static_cast<float>(Lines.Num()) + 6.f;
+		const float PriceEnd = Y + M.PricePx * 1.2f;
+		const float NameEnd = bRefused ? R.Bottom() - Bh - 4.f : R.Bottom() - 6.f;
+		if (NameEnd - PriceEnd >= M.TagPx * 1.05f)
+		{
+			// Un nom long se resserre plutôt que de se couper
+			const float NamePx = M.TagPx * FMath::Clamp((R.W - 10.f) / FMath::Max(C.TextWidth(Cell.Name, Tech, M.TagPx), 1.f), 0.75f, 1.f);
+			C.Text(R.X + 4.f, (PriceEnd + NameEnd - NamePx * 1.26f) * 0.5f, BSPvpDraw::Fit(C, Tech, Cell.Name, NamePx, R.W - 8.f), Tech, NamePx,
+				Pal.Ink.WithA(A * (bLit ? 1.f : 0.7f)), EBSMenuAlign::Center, R.W - 8.f);
+		}
+		if (!bRefused) { return; }
+		// Refus : bande sombre au bas de la case, une ou deux lignes
 		const FBSMenuRect Band{R.X + 3.f, R.Bottom() - Bh - 4.f, R.W - 6.f, Bh};
 		C.Rect(Band, FBSMenuColor{0.f, 0.f, 0.f, 0.72f * A});
 		C.Rect(FBSMenuRect{Band.X, Band.Y, 2.f, Band.H}, BSPvpDraw::Mix(Pal.Alert, Pal.Ink, 0.35f).WithA(A));

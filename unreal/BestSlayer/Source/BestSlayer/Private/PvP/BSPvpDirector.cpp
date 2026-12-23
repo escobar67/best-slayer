@@ -307,6 +307,7 @@ bool ABSPvpDirector::TryStart()
 		P->LocalSlot = LocalSlot;
 		P->SetOfferReserve(!bAutoLocal); // aucune pause en duel : le HUD du PvP montre la réserve dans sa bande de cartes
 		P->bAutoPick = bAutoLocal;
+		P->bXpOnly = true; // la forge n'est pas encore dans les moitiés (DECISIONS V-48)
 		if (!P->BeginRun(Seed, TEXT("debordement")))
 		{
 			UE_LOG(LogBestSlayer, Error, TEXT("PvP : progression non lancée, ni XP ni cartes"));
@@ -779,12 +780,8 @@ void ABSPvpDirector::Play(const FBSPvpEvent& E)
 		if (UBSProgressionSubsystem* P = Progress.Get()) { P->OpenReward(E.Slot); }
 		break;
 	case EBSPvpEventType::GrantGold:
-		if (FBSRunProgression* Run = Progress.IsValid() ? Progress->GetRun() : nullptr)
-		{
-			Run->Grant(E.Slot, {{TEXT("gold"), E.Count}});
-			const FString& Chime = Progress->GetData().Wallet.Pickup.SoundGold;
-			if (E.Slot == LocalSlot && !Chime.IsEmpty()) { UBSAudioSubsystem::Cue(this, Chime, FVector::ZeroVector, FString(), false, false); }
-		}
+		// L'or du cadeau devient une gemme d'XP tant que rien ne s'achète en Débordement (DECISIONS V-48)
+		if (UBSProgressionSubsystem* P = Progress.Get()) { P->DropXp(FloorAt(E.At), FMath::Max(FMath::RoundToInt(E.Count * Setup.Match.GiftXpPerGold), 1)); }
 		break;
 	case EBSPvpEventType::Decided:
 		Finish(E);
