@@ -95,7 +95,7 @@ public:
 	/** Souris : élément sous le pointeur (0 à 5, −1 : aucun). */
 	int32 ItemAt(const IBSPvpCanvas& C, const FBSMenuPoint& P) const;
 	void Hover(int32 Item) { if (Item >= 0 && !bIgniting) { Focus = Item; } }
-	/** Clic : héros suivant sur une plaque, maintien sur la mèche. */
+	/** Clic : ce visage, héros d'avant (chevron gauche) ou suivant sur une plaque ; maintien sur la mèche. */
 	void Click(const IBSPvpCanvas& C, const FBSMenuPoint& P, bool bPressed);
 
 	/** Plan de lancement fini : la partie peut s'ouvrir. */
@@ -114,6 +114,14 @@ public:
 	/** Choix bruts des emplacements 1 à 4 (« random » compris), pour rouvrir le salon. */
 	const TArray<FString>& GetChoices() const { return Choices; }
 	TArray<FString> TakeSounds();
+
+	/** Zone cliquable de la plaque ouverte, telle que dessinée : un visage (Hero), ou le chevron gauche (Hero vide). */
+	struct FSpot
+	{
+		FBSMenuRect Rect;
+		FString Hero;
+	};
+	const TArray<FSpot>& GetSpots() const { return Spots; }
 
 	FBSMenuRect PlateRect(float W, int32 Item) const;
 	FBSMenuRect FuseRect(float W) const;
@@ -146,4 +154,6 @@ private:
 	bool bMotion = true;
 	bool bPhoto = false;
 	TArray<FString> Sounds;
+	/** Relevées à chaque dessin : la place des visages dépend de la largeur du nom. */
+	mutable TArray<FSpot> Spots;
 };

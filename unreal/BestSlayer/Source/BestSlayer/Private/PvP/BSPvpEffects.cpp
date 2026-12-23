@@ -67,13 +67,22 @@ ABSPvpEffects* ABSPvpEffects::Ensure(UWorld& World)
 	return World.SpawnActor<ABSPvpEffects>();
 }
 
+float ABSPvpEffects::CandelasPerEnergy()
+{
+	static const float Known = []
+	{
+		FBSArenaRenderCalibration Calib;
+		TArray<FString> Errors;
+		FBSArenaRenderCalibration::Load(FBSArenaRenderCalibration::DefaultPath(), Calib, Errors);
+		return Calib.BrazierCdPerEnergy;
+	}();
+	return Known;
+}
+
 void ABSPvpEffects::BeginPlay()
 {
 	Super::BeginPlay();
-	FBSArenaRenderCalibration Calib;
-	TArray<FString> Errors;
-	FBSArenaRenderCalibration::Load(FBSArenaRenderCalibration::DefaultPath(), Calib, Errors);
-	CdPerEnergy = Calib.BrazierCdPerEnergy;
+	CdPerEnergy = CandelasPerEnergy();
 	Dress(*SolidMesh, BSPvpEffectsImpl::SolidPath);
 	Dress(*GlowMesh, BSPvpEffectsImpl::GlowPath);
 	Dress(*DustMesh, BSPvpEffectsImpl::DustPath);

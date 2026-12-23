@@ -181,6 +181,25 @@ BS_TEST(FBSPvpLobbyScreenTest, "BestSlayer.PvP.SalonEcran")
 	L.Side(1);
 	BS_TRUE("héros du bot 4 choisi", L.GetChoices()[3] == TEXT("fantassin"));
 	BS_TRUE("bande des héros : tout tient", Check(L, "salon_choix"));
+	{
+		// Souris : le visage cliqué est le héros choisi, le chevron gauche revient en arrière
+		BSPvpRec::FCanvas Page;
+		L.Draw(Page);
+		const TArray<FBSPvpLobby::FSpot> Spots = L.GetSpots();
+		const auto Press = [&](const FBSMenuRect& R) { L.Click(Page, FBSMenuPoint{R.X + R.W * 0.5f, R.Y + R.H * 0.5f}, true); };
+		BS_TRUE("un chevron et des visages", Spots.Num() >= 3 && Spots[0].Hero.IsEmpty());
+		const FString Before = L.GetChoices()[3];
+		Press(Spots.Last().Rect);
+		BS_TRUE("le dernier visage", L.GetChoices()[3] == Spots.Last().Hero);
+		for (const FBSPvpLobby::FSpot& Spot : Spots)
+		{
+			if (Spot.Hero == Before) { Press(Spot.Rect); }
+		}
+		BS_TRUE("retour au premier choix", L.GetChoices()[3] == Before);
+		Press(Spots[0].Rect);
+		L.Side(1);
+		BS_TRUE("le chevron gauche recule", L.GetChoices()[3] == Before);
+	}
 	L.MoveFocus(-3);
 	L.Side(-1);
 	BS_TRUE("le joueur ne prend pas un héros verrouillé", L.GetChoices()[0] == TEXT("severe"));

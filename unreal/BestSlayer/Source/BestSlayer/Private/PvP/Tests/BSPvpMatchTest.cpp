@@ -316,10 +316,12 @@ BS_TEST(FBSPvpPilotDuelTest, "BestSlayer.PvP.PiloteDuel")
 	const FBSDebordementLayout Arena = FBSDebordementLayout::Build(BSPvpTestData::Arena(), S.Debordement, 6);
 	// Le bot bleu face à un rouge entré chez lui, qui frappe une fois par seconde pendant 60 s
 	bool bFog = false;
+	int32 SkillsInPause = 0;
 	const auto Duel = [&](bool bStrikes, int32& OutDashes, int32& OutPauses, int32& OutHits, double& OutSide)
 	{
 		FBSPvpBotPilot Pilot;
 		int32 Quiet = 0;
+		int32 Heavy = 0;
 		OutDashes = OutPauses = OutHits = 0;
 		OutSide = 1.0;
 		for (int32 I = 0; I < 3600; ++I)
@@ -342,6 +344,8 @@ BS_TEST(FBSPvpPilotDuelTest, "BestSlayer.PvP.PiloteDuel")
 				OutSide = FMath::Min(OutSide, FMath::Abs(F.Move.Y));
 			}
 			if (F.bAttack) { ++OutHits; }
+			Heavy = F.bAttack ? 0 : Heavy + (F.bSkill || F.bUltimate ? 1 : 0);
+			if (Quiet == 30 && !bFog && Heavy > 0) { ++SkillsInPause; }
 			Quiet = F.bAttack ? 0 : Quiet + 1;
 			if (Quiet == 30) { ++OutPauses; }
 		}
@@ -354,6 +358,7 @@ BS_TEST(FBSPvpPilotDuelTest, "BestSlayer.PvP.PiloteDuel")
 	BS_TRUE("il esquive parfois, jamais toujours", Dashes >= 6 && Dashes <= 22);
 	BS_TRUE("sur le côté", Side > 0.8);
 	BS_TRUE("il frappe par séries", Hits > 80 && Pauses >= 10);
+	BS_EQ("souffle : ni compétence ni ultime", SkillsInPause, 0);
 	int32 FogDashes = 0;
 	int32 FogHits = 0;
 	bFog = true;

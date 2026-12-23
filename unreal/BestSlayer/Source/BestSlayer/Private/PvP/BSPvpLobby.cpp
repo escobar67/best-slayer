@@ -218,7 +218,22 @@ void FBSPvpLobby::Click(const IBSPvpCanvas& C, const FBSMenuPoint& P, bool bPres
 	const int32 Item = ItemAt(C, P);
 	if (Item < 0 || bIgniting) { return; }
 	Focus = Item;
-	if (Item < 4) { Cycle(SlotOf(Item), 1); }
+	if (Item < 4)
+	{
+		// Un visage choisit ce héros, le chevron de gauche recule, le reste de la plaque avance
+		for (const FSpot& Spot : Spots)
+		{
+			if (P.X < Spot.Rect.X || P.X > Spot.Rect.Right() || P.Y < Spot.Rect.Y || P.Y > Spot.Rect.Bottom()) { continue; }
+			if (Spot.Hero.IsEmpty()) { Cycle(SlotOf(Item), -1); }
+			else if (Choices[SlotOf(Item) - 1] != Spot.Hero)
+			{
+				Choices[SlotOf(Item) - 1] = Spot.Hero;
+				Sounds.Add(TEXT("pvp_lobby_swap"));
+			}
+			return;
+		}
+		Cycle(SlotOf(Item), 1);
+	}
 	else { Accept(true); }
 }
 
@@ -328,6 +343,7 @@ void FBSPvpLobby::DrawPlate(IBSPvpCanvas& C, int32 Item) const
 	{
 		const float My = Y + Px * 0.66f;
 		const float H = Px * 0.2f;
+		Spots.Add(FSpot{FBSMenuRect{NameX - Chevron - 8.f, Y, Chevron + 8.f, Px * 1.2f}, FString()});
 		for (const float Dir : {-1.f, 1.f})
 		{
 			const float Tip = Dir < 0.f ? NameX - Chevron + 2.f : NameX + NameW + Chevron - 2.f;
@@ -350,6 +366,7 @@ void FBSPvpLobby::DrawPlate(IBSPvpCanvas& C, int32 Item) const
 	{
 		const bool bCurrent = List[I] == Choices[Slot - 1];
 		const FBSMenuRect B{(bRight ? R.Right() - Total : R.X) + (Cell + 6.f) * static_cast<float>(I), Y, Cell, Cell};
+		Spots.Add(FSpot{B, List[I]});
 		C.Rect(B, FBSMenuColor::Hex(0x0D0F14));
 		const FBSPvpHeroCard* Other = CardOf(List[I]);
 		if (Other != nullptr && !Other->Art.IsEmpty()) { C.ImageUv(Other->Art, B, Other->Bust, bCurrent ? 1.f : 0.5f); }
@@ -425,6 +442,7 @@ void FBSPvpLobby::DrawFuse(IBSPvpCanvas& C) const
 
 void FBSPvpLobby::Draw(IBSPvpCanvas& C) const
 {
+	Spots.Reset();
 	using namespace BSPvpLobbyImpl;
 	const float W = C.Width();
 	constexpr float H = IBSPvpCanvas::Height;

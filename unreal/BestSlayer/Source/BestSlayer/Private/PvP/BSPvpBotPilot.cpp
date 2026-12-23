@@ -185,11 +185,12 @@ FBSPvpBotFrame FBSPvpBotPilot::NextFrame(int32 Slot, const FBSPvpSensed& World, 
 	if (bInReach)
 	{
 		const bool bWorth = Target.Kind == ETargetKind::Boss || Target.Kind == ETargetKind::Hero || MonstersNear >= Cfg.UltimateMinMonsters;
+		const bool bBreathing = Target.Kind == ETargetKind::Hero && Tick < BreatheUntil;
 		Frame.bAttack = Every(Cfg.AttackEveryS * Slow, Slot, Tps);
 		if (Target.Kind == ETargetKind::Hero)
 		{
 			// Une série, puis un souffle à tourner autour de lui : l'ouverture se lit et se punit
-			if (Tick < BreatheUntil)
+			if (bBreathing)
 			{
 				Frame.bAttack = false;
 				Dir = BSPvpBotBrain::Rotated((AimAt - Pos).GetSafeNormal(), PI * 0.5f * CircleSide);
@@ -206,8 +207,9 @@ FBSPvpBotFrame FBSPvpBotPilot::NextFrame(int32 Slot, const FBSPvpSensed& World, 
 				}
 			}
 		}
-		Frame.bSkill = Dist <= Kit.SkillRangeM + Target.RadiusM && Every(Cfg.SkillEveryS * Slow, Slot, Tps);
-		Frame.bUltimate = bWorth && Every(Cfg.UltimateEveryS, Slot, Tps);
+		// Le souffle est une vraie ouverture : ni compétence ni ultime
+		Frame.bSkill = !bBreathing && Dist <= Kit.SkillRangeM + Target.RadiusM && Every(Cfg.SkillEveryS * Slow, Slot, Tps);
+		Frame.bUltimate = !bBreathing && bWorth && Every(Cfg.UltimateEveryS, Slot, Tps);
 	}
 	else if (bMoving && BSPvpBotBrain::Distance(Pos, Waypoint) >= Cfg.DashGap)
 	{

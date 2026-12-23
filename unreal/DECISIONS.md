@@ -329,3 +329,4 @@ Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code d
 - **V-48. Seules les gemmes d'XP tombent en Débordement.** Le GDD prévoit une forge dans chaque moitié : tant qu'elle n'y est pas, l'or et les matériaux ne servent à rien et brouillent le sol. L'or du cadeau devient une gemme d'XP (0,2 XP par pièce, environ un demi-niveau). À rouvrir avec la forge : `bXpOnly` à faux.
 - **V-49. Les bots voient les gros coups** : estoc chargé, piqués, compétences et ultimes, au départ du geste et non à l'appui. Le viseur suit la même règle.
 - **V-50. Le nom de chaque envoi est écrit sur sa case**, plus seulement celui de la case choisie.
+- **V-51. Salon : cliquer un visage choisit ce héros**, le chevron de gauche recule. Godot avançait d'un cran quel que soit l'endroit cliqué. Lampes, halo et silhouettes du décor passent au bleu et au rouge des panneaux.

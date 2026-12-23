@@ -22,6 +22,7 @@
 #include "PvP/BSPvpFanalActor.h"
 #include "PvP/BSPvpHeroes.h"
 #include "PvP/BSPvpJsonNumbers.h"
+#include "PvP/BSPvpLobby.h"
 #include "PvP/BSPvpMatchConfig.h"
 
 namespace BSPvpLobbyStageImpl
@@ -77,10 +78,13 @@ void ABSPvpLobbyStage::Build(ABSPvpArena* InArena, bool bMotion)
 	Show = MakeUnique<FBSPvpLobbyShow>(FBSPvpLobbyShowConfig::Load(From(TEXT("hud.json"))));
 	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Décor du salon : %s"), *Error); }
 	Show->SetMotion(bMotion);
-	Ally = ABSPvpEffects::Tint(Match.AllyColor);
-	Enemy = ABSPvpEffects::Tint(Match.EnemyColor);
+	// Bleu et rouge comme les panneaux de cet écran (V-18) ; acier et ambre ne valent qu'en partie
+	const FBSPvpLobbyConfig Panels = FBSPvpLobbyConfig::Load(From(TEXT("hud.json")));
+	const auto Lit = [](const FBSMenuColor& C) { return FLinearColor::FromSRGBColor(FColor(static_cast<uint8>(C.R * 255.f), static_cast<uint8>(C.G * 255.f), static_cast<uint8>(C.B * 255.f))); };
+	Ally = Lit(Panels.Mine);
+	Enemy = Lit(Panels.Theirs);
 	Shadow = ABSPvpEffects::Tint(Show->Cfg.Silhouette);
-	CdPerEnergy = FBSArenaRenderCalibration().BrazierCdPerEnergy;
+	CdPerEnergy = ABSPvpEffects::CandelasPerEnergy();
 
 	const FVector Middle = GetActorLocation();
 	ABSPvpEffects* Brush = ABSPvpEffects::Ensure(*World);

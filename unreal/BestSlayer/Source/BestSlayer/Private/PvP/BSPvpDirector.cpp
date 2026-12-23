@@ -458,7 +458,7 @@ void ABSPvpDirector::Tick(float DeltaSeconds)
 	}
 	SpotNow = FMath::FInterpConstantTo(SpotNow, bSpotOn ? 1.f : 0.f, DeltaSeconds, 1.f / (bSpotOn ? SpotInS : SpotOutS));
 	PitSpot->SetVisibility(SpotNow > 0.f);
-	PitSpot->SetIntensity(SpotNow * Setup.Match.CentreSpotEnergy * FBSArenaRenderCalibration().BrazierCdPerEnergy);
+	PitSpot->SetIntensity(SpotNow * Setup.Match.CentreSpotEnergy * ABSPvpEffects::CandelasPerEnergy());
 	SinkBoss(DeltaSeconds);
 	Publish();
 }

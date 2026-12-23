@@ -35,6 +35,8 @@ public:
 
 	/** Couleur « #RRGGBB » des données, en linéaire. */
 	static FLinearColor Tint(const FString& Hex);
+	/** Candelas par unité d'énergie de Godot, lues une fois dans arena_render.json. */
+	static float CandelasPerEnergy();
 
 	/** Lampe ponctuelle de Holder, éteinte : Glow() lui donne son énergie. */
 	static UPointLightComponent* AddLamp(AActor& Holder, const FLinearColor& Color, float RangeM, bool bShadows = false);
