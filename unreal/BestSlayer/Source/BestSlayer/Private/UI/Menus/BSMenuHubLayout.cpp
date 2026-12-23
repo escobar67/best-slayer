@@ -735,7 +735,7 @@ namespace BSMenuHubLayoutDetail
 			// Panneaux en retrait bordés de bronze, pentures de fer sur toute la largeur du battant
 			for (const float Y : {0.85f, 1.95f})
 			{
-				K.Box(W, {0.02f, 0.78f, 0.46f}, A + FVector(0.572f, Y, Dz), EMat::Slate);
+				K.Box(W, {0.02f, 0.78f, 0.46f}, A + FVector(0.572f, Y, Dz), EMat::Iron);
 				for (const float Side : {-1.f, 1.f})
 				{
 					K.Box(W, {0.03f, 0.82f, 0.025f}, A + FVector(0.58f, Y, Dz + Side * 0.235f), EMat::Bronze);
@@ -795,7 +795,7 @@ namespace BSMenuHubLayoutDetail
 		K.Block(R + FVector(0, 1.5f, 0), {0.9f, 3.f, 2.4f});
 		K.Box(W, {0.9f, 0.4f, 2.4f}, R + FVector(0, 0.2f, 0), EMat::Mid);
 		K.Box(W, {0.45f, 2.6f, 2.f}, R + FVector(0, 1.7f, 0), EMat::Pale);
-		K.Box(W, {0.06f, 2.1f, 1.6f}, R + FVector(-0.24f, 1.7f, 0), EMat::Slate);
+		K.Box(W, {0.06f, 2.1f, 1.6f}, R + FVector(-0.24f, 1.7f, 0), EMat::Iron);
 		// Astre à huit branches, puis les noms : un rang puis sa ligne, la première plus haute que les autres
 		for (int32 I = 0; I < 4; ++I)
 		{
@@ -878,7 +878,7 @@ namespace BSMenuHubLayoutDetail
 			K.Box(W, {0.05f, 0.2f, 0.05f}, Rack + FVector(-0.1f, 2.24f, Dz), EMat::Wood);
 		}
 		K.LanternPost(W, B + FVector(0.6f, 0, 1.9f));
-		K.Warm(B + FVector(-1.f, 2.6f, -1.2f), 5.f, 10.f);
+		K.Warm(B + FVector(-1.f, 2.6f, -1.2f), 3.5f, 10.f);
 		K.Moon(B + FVector(-5.f, 5.2f, -1.5f), 6.f, 20.f);
 		// Foyer de forge adossé au mur de la terrasse : il remplit l'angle et nomme l'établi de loin
 		const FVector H(10.9f, 0, -9.15f);
@@ -896,7 +896,7 @@ namespace BSMenuHubLayoutDetail
 		K.Box(W, {1.02f, 0.14f, 1.02f}, H + FVector(0, 5.1f, -0.05f), EMat::Mid);
 		K.Box(W, {1.5f, 0.1f, 0.9f}, H + FVector(0, 1.f, 0), EMat::Iron);
 		K.Fires.Add({H + FVector(0, 1.05f, 0), 0.42f, 0.85f});
-		K.Warm(H + FVector(0, 1.7f, 1.3f), 8.f, 8.f);
+		K.Warm(H + FVector(0, 1.7f, 1.3f), 4.5f, 8.f);
 		// Bac de trempe cerclé, charbon et lingots : l'outillage du forgeron au pied du feu
 		const FVector Tub = H + FVector(-1.95f, 0, 0.35f);
 		K.Block(Tub + FVector(0, 0.4f, 0), {0.9f, 0.8f, 0.9f});

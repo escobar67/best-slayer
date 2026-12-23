@@ -567,10 +567,10 @@ TArray<FString> FBSForgeScreen::TabKeys() const
 {
 	const FString& Taken = Env.bPad ? InteractPad : InteractKey;
 	TArray<FString> Out;
-	for (const TCHAR* Name : {Env.bPad ? TEXT("LB") : TEXT("Q"), Env.bPad ? TEXT("RB") : TEXT("E")})
-	{
-		if (FString(Name) != Taken) { Out.Add(FString(Name)); }
-	}
+	const FString Prev = Env.bPad ? FString(TEXT("LB")) : Env.PrevTabKey;
+	const FString Next = Env.bPad ? FString(TEXT("RB")) : Env.NextTabKey;
+	if (Prev != Taken) { Out.Add(Prev); }
+	if (Next != Taken) { Out.Add(Next); }
 	return Out;
 }
 

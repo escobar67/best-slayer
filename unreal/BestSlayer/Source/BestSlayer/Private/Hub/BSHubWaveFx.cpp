@@ -44,8 +44,8 @@ void BSHubWaveFx::Omen(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& C
 		FBSVfxSpike S;
 		S.Base = Center + Out * (RadiusCm * FMath::Lerp(0.28f, 1.f, Along * Along) * FMath::Lerp(0.95f, 1.f, BSVfxMath::Hash(I, 73)));
 		S.Dir = (WaveUp + Out * FMath::Lerp(0.25f, 0.6f, BSVfxMath::Hash(I, 74))).GetSafeNormal();
-		S.HeightCm = FMath::Lerp(26.f, 48.f, BSVfxMath::Hash(I, 75)) * (0.7f + 0.9f * Along);
-		S.WidthCm = 12.f;
+		S.HeightCm = FMath::Lerp(38.f, 62.f, BSVfxMath::Hash(I, 75)) * (0.6f + 1.f * Along);
+		S.WidthCm = FMath::Lerp(11.f, 19.f, Along);
 		S.Rise = 0.06f;
 		S.Hold = FMath::Max(Seconds - Delay - 0.06f, 0.05f);
 		S.Fall = 0.08f;

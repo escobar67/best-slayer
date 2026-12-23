@@ -61,10 +61,10 @@ namespace BSMenuHubActorDetail
 			{TEXT("Hub/MI_Hub_Bois"), FColor(74, 54, 40), 0.f},                   // Wood
 			{TEXT("Hub/MI_Hub_Paille"), FColor(168, 140, 92), 0.f},               // Straw
 			{TEXT("Hub/MI_Hub_Ardoise"), FColor(38, 46, 60), 0.f},                // Slate
-			{nullptr, FColor(255, 136, 22), 0.5f},                                 // Flame
+			{nullptr, FColor(255, 118, 18), 0.24f},                                 // Flame
 			{nullptr, FColor(126, 206, 220), 1.4f},                               // Cold
 			{nullptr, FColor(44, 54, 70), 0.f},                                   // Far
-			{nullptr, FColor(255, 196, 84), 0.9f},                                // Core
+			{nullptr, FColor(255, 188, 70), 0.4f},                                // Core
 			{nullptr, FColor(3, 4, 8), 0.f}};                                     // Void
 		static_assert(UE_ARRAY_COUNT(Looks) == static_cast<int32>(EBSMenuHubMat::Count), "Une apparence par matière du hub");
 		return Looks[static_cast<int32>(Mat)];

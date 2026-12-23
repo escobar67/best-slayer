@@ -56,7 +56,7 @@ def material(name, spec):
     bsdf = n["Principled BSDF"]
     if spec is None:
         # BSMenuHubActor.cpp > Looks : teinte et force de M_Orb (additive, non éclairée) ; 0 = matière mate
-        hexa, force = {"Flame": ("#ff8816", 0.5), "Core": ("#ffc454", 0.9), "Cold": ("#7ecedc", 1.4), "Far": ("#2c3646", 0.0), "Void": ("#030408", 0.0)}[name]
+        hexa, force = {"Flame": ("#ff7612", 0.24), "Core": ("#ffbc46", 0.4), "Cold": ("#7ecedc", 1.4), "Far": ("#2c3646", 0.0), "Void": ("#030408", 0.0)}[name]
         if force > 0:
             glow, clear, both = n.new("ShaderNodeEmission"), n.new("ShaderNodeBsdfTransparent"), n.new("ShaderNodeAddShader")
             glow.inputs[0].default_value, glow.inputs[1].default_value = (*linear(hexa), 1), force
