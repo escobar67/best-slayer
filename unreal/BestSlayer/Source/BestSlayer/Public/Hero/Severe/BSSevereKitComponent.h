@@ -109,6 +109,8 @@ public:
 	// --- Lecture (animation, HUD, effets) ---
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Severe") bool IsAttacking() const { return Kit.IsAttacking(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Severe") bool IsCharging() const { return Kit.IsCharging(); }
+	/** Perd la charge de l'Éventail sans rien lancer (commandes verrouillées). */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Severe") void AbandonCharge() { Kit.AbandonCharge(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Severe") bool IsLunging() const { return Kit.IsLunging(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Severe") bool IsAirCasting() const { return Kit.IsAirCasting(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Severe") bool IsUltimateWindup() const { return Kit.IsUltimateWindup(); }
