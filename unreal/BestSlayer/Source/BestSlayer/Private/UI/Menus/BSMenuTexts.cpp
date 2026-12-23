@@ -119,6 +119,18 @@ int32 FBSMenuTexts::ParsePo(const FString& PoText)
 	return Entries.Num();
 }
 
+void FBSMenuTexts::Put(const FString& Key, const FString& Text)
+{
+	const int32 At = Find(Key);
+	if (At >= 0)
+	{
+		Entries[At].Text = Text;
+		return;
+	}
+	Entries.Add(FEntry{Key, Text});
+	Entries.Sort([](const FEntry& A, const FEntry& B) { return A.Key < B.Key; });
+}
+
 int32 FBSMenuTexts::Find(const FString& Key) const
 {
 	int32 Lo = 0;

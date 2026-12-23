@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Porter la fin du PvP vers Unreal ») : **PvP Débordement complet dans Unreal** (PR 497), à la suite des règles de la PR 483.
+  Salon, partie à deux moitiés, Fanaux, Brèches, envois et malédictions, boss commun, duel entre héros, bots, cartes en bande, HUD, bilan, musique
+  et sons, dans `PvP/`. Points d'accroche ajoutés hors du dossier : `IBSHittable` (qui peut frapper, où, pierre), `FBSMatchFeedDuel`,
+  `ABSVfxWorld::Accompany`, `UBSProgressionSubsystem::bXpOnly`, `ABSBossBase::DropDanger`. Décisions V-01 à V-53 (`unreal/DECISIONS.md`, section 8).
+  Relecteur neuf : 8/10 au dixième tour, sur le code et les aperçus. **Jamais compilé avec MSVC ni vu en jeu.**
+  **Attend le PC** : compilation, puis `L_Fonderie?game=/Script/BestSlayer.BSPvpGameMode`, clavier puis manette ; regarder un duel contre chaque
+  héros, la caméra du boss dans la fosse, les cartes au stick droit en plein combat, le mixage à quatre héros, l'ambre adverse à côté de l'or.
+  Reproduire sans PC : `bash unreal/tools/cloud-tests/run.sh pvp` ; écrans : `BS_PVP_DUMP=<dossier>` puis `unreal/tools/pvp_previews.py` ;
+  formes : `unreal/tools/pvp-preview/preview.sh <dossier>`.
+  Reste : entrée PvP dans l'accueil, réseau, forge dans les moitiés, sons provisoires, flèche mal placée dans `prp_fanal.glb`.
 - 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **coop en ligne corrigée avant son ouverture** (U34 à U44, E42 à E44,
   C48, C49 du contrôle AAA). Adresse publique masquée, adresse tirée d'un texte collé (`UI/Menus/BSMenuAddress`), noms, retrait d'un joueur,
   pause et fin en ligne, hôte parti en pleine partie, « Reconnecté », signaux hors de la barre de boss et du viseur. Décisions D-37 (révisée),

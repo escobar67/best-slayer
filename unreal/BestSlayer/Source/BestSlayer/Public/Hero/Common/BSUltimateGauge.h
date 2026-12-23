@@ -23,6 +23,8 @@ public:
 	float DamageGain = 0.f;
 	/** Étiquettes des coups de l'ultime (ne remplissent pas la jauge). */
 	TArray<FString> UltimateTags;
+	/** Part des gains pris sur les monstres : touches, victimes, dégâts subis (Débordement : ult_monster_gain_mult). */
+	float MonsterMult = 1.f;
 
 	/** Événements de gain (Godot GAIN_KEYS). */
 	enum class EEvent : uint8 { Hit, Kill, Burst, Interrupt };
@@ -37,6 +39,8 @@ public:
 	float GainScaled(EEvent Event, float Mult);
 	/** Coup porté : ignoré si son étiquette est celle de l'ultime. */
 	float GainHit(const FString& Tag);
+	/** La prochaine touche a frappé un héros adverse (PvP) : le mode de jeu a déjà donné son gain, GainHit la saute. */
+	void SkipNextHit() { bSkipHit = true; }
 	/** Dégâts subis : + gain par tranche complète de 5, le reste est gardé. */
 	float TakeDamage(float Amount);
 	/** Ajout brut, plafonné ; renvoie le gain réel. */
@@ -58,4 +62,5 @@ private:
 	float EventValue(EEvent Event) const;
 	float DamageAcc = 0.f;
 	bool bFilledSignal = false;
+	bool bSkipHit = false;
 };

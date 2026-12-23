@@ -31,6 +31,7 @@
 #include "Items/BSHeroItemsComponent.h"
 #include "Match/BSMatchLoot.h"
 #include "Match/BSMatchPlayerController.h"
+#include "Presentation/BSBossStage.h"
 #include "Vfx/BSAaaWorld.h"
 #include "Presentation/BSPresentationData.h"
 #include "Progression/BSItemCatalog.h"
@@ -112,6 +113,7 @@ void UBSMatchHeroRig::BeginPlay()
 	{
 		K->OnHitLanded.AddUObject(this, &UBSMatchHeroRig::HandleFantassinHit);
 		K->OnCombatEvent.AddUObject(this, &UBSMatchHeroRig::HandleFantassinEvent);
+		K->OnFantassinEvent.AddUObject(this, &UBSMatchHeroRig::HandleFantassinKit);
 		K->OnHeroHurtBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleHurt);
 	}
 
@@ -166,7 +168,6 @@ void UBSMatchHeroRig::PressAttack()
 {
 	if (!bInputLocked)
 	{
-		NoteAttack();
 		WithKit([](auto& K) { K.PressAttack(); });
 	}
 }
@@ -452,6 +453,10 @@ void UBSMatchHeroRig::PlayImpact(const FBSMatchHit& Hit)
 	{
 		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Enemy, Foe->EnemyId.ToString(), false, true, Hit.Damage, ImpactLayers);
 	}
+	else if (UBSMatchHeroRig::Of(Target))
+	{
+		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Hero, FString(), false, true, Hit.Damage, ImpactLayers);
+	}
 	else
 	{
 		return;
@@ -497,14 +502,15 @@ void UBSMatchHeroRig::SetReduceMotion(bool bOn)
 
 void UBSMatchHeroRig::HandleBossShake(float Trauma)
 {
-	RumbleBy(Trauma);
+	const UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>();
+	RumbleBy(Stage ? Stage->FeltFromBoss(Trauma) : Trauma);
 }
 
 void UBSMatchHeroRig::WatchUltimate()
 {
 	// Jauge pleine puis vidée : l'ultime vient de partir, quel que soit le kit
 	const float Now = GetUltimate();
-	if (SeenUltimate >= 0.f && SeenUltimate < 1.f && Now >= 1.f)
+	if (SeenUltimate >= 0.f && SeenUltimate < 1.f && Now >= 1.f && Body.IsValid() && Body->IsPlayerControlled())
 	{
 		// Pleine : la manette et l'oreille le disent, l'œil reste au combat
 		Rumble(TEXT("crit"));
@@ -544,9 +550,17 @@ void UBSMatchHeroRig::HandleBrecheHit(const FBSBrecheHitInfo& Hit)
 void UBSMatchHeroRig::HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage)
 {
 	// Ses sons d'impact viennent déjà de UBSAudioSubsystem
-	const FString Tag = BSMatchPlay::HitTag(Packet.Tag);
-	NoteDealt(Tag, FinalDamage);
-	if (FinalDamage > 0) { RumbleHit(FName(*Tag), Packet.bCrit); }
+	FBSMatchHit Landed;
+	Landed.Target = Struck;
+	Landed.Damage = FinalDamage;
+	Landed.bCrit = Packet.bCrit;
+	Landed.bArea = Packet.bArea;
+	Landed.Tag = FName(*BSMatchPlay::HitTag(Packet.Tag));
+	Landed.DamageType = Packet.DamageType;
+	Landed.Direction = Packet.Direction;
+	NoteDealt(Landed.Tag.ToString(), FinalDamage);
+	if (FinalDamage > 0) { RumbleHit(Landed.Tag, Packet.bCrit); }
+	OnHit.Broadcast(Landed);
 }
 
 void UBSMatchHeroRig::HandleItemHit(const FBSItemHitInfo& Hit)
@@ -581,11 +595,32 @@ void UBSMatchHeroRig::NoteDodge()
 void UBSMatchHeroRig::HandleFantassinEvent(const FBSCombatEventData& Event)
 {
 	if (Event.Type == EBSCombatEvent::DashStart) { NoteDodge(); }
+	// Le coup qui part, pas l'appui : le viseur et les bots adverses réagissent à ce qu'on voit
+	if (Event.Type == EBSCombatEvent::SwingStart || Event.Type == EBSCombatEvent::LungeStart || Event.Type == EBSCombatEvent::PlungeStart
+		|| Event.Type == EBSCombatEvent::RisingSlash)
+	{
+		NoteAttack();
+	}
+}
+
+void UBSMatchHeroRig::HandleFantassinKit(const FBSFantassinEventData& Event)
+{
+	if (Event.Type == EBSFantassinEvent::BladeThrow || Event.Type == EBSFantassinEvent::SpinThrow || Event.Type == EBSFantassinEvent::UltWindup
+		|| Event.Type == EBSFantassinEvent::UltRelease)
+	{
+		NoteAttack();
+	}
 }
 
 void UBSMatchHeroRig::HandleSevereEvent(const FBSSevereEventInfo& Info)
 {
 	if (Info.Kind == EBSSevereEventKind::DashStart) { NoteDodge(); }
+	const bool bHeavyMove = Info.Kind == EBSSevereEventKind::Special && (Info.Name == FName(TEXT("charge_release")) || Info.Name == FName(TEXT("plunge")));
+	if (bHeavyMove || Info.Kind == EBSSevereEventKind::AirCastTelegraph || Info.Kind == EBSSevereEventKind::SealPlaced
+		|| Info.Kind == EBSSevereEventKind::UltimateWindup || Info.Kind == EBSSevereEventKind::UltimateWave)
+	{
+		NoteAttack();
+	}
 	if (Info.Kind == EBSSevereEventKind::Sound)
 	{
 		if (Info.Name.ToString().Contains(TEXT("swing"))) { NoteAttack(); }
@@ -600,6 +635,11 @@ void UBSMatchHeroRig::HandleSevereEvent(const FBSSevereEventInfo& Info)
 void UBSMatchHeroRig::HandleDemain9Event(const FBSDemain9EventInfo& Info)
 {
 	if (Info.Kind == EBSDemain9EventKind::DashStart) { NoteDodge(); }
+	if (Info.Kind == EBSDemain9EventKind::ChargeRelease || Info.Kind == EBSDemain9EventKind::LungeStart || Info.Kind == EBSDemain9EventKind::DiveStart
+		|| Info.Kind == EBSDemain9EventKind::Return || Info.Kind == EBSDemain9EventKind::UltimateWindup || Info.Kind == EBSDemain9EventKind::UltimateRelease)
+	{
+		NoteAttack();
+	}
 	if (Info.Kind != EBSDemain9EventKind::OrbReflected)   // renvoi : l'orbe joue son son à sa place (S28)
 	{
 		PlaySound(Info.SoundEvent, GetOwner()->GetActorLocation());
@@ -616,6 +656,11 @@ void UBSMatchHeroRig::HandleDemain9Event(const FBSDemain9EventInfo& Info)
 void UBSMatchHeroRig::HandleBrecheEvent(const FBSBrecheEventInfo& Info)
 {
 	if (Info.Kind == EBSBrecheEventKind::RamStart) { NoteDodge(); } // le Bélier est le dash de Brèche
+	if (Info.Kind == EBSBrecheEventKind::SkillThrow || Info.Kind == EBSBrecheEventKind::Push || Info.Kind == EBSBrecheEventKind::PlungeStart
+		|| Info.Kind == EBSBrecheEventKind::UltWindup || Info.Kind == EBSBrecheEventKind::UltRelease)
+	{
+		NoteAttack();
+	}
 	if (Info.Kind == EBSBrecheEventKind::Sound)
 	{
 		if (Info.Name.ToString().Contains(TEXT("swing"))) { NoteAttack(); }
@@ -675,6 +720,60 @@ void UBSMatchHeroRig::Respawn(const FVector& Location, float InvulnerabilityS, f
 	LastHealth = -1.f;
 	// Dans la même image : sinon le corps se montre debout un instant avant sa mise en scène
 	if (UBSHeroEntranceComponent* Show = Hero->FindComponentByClass<UBSHeroEntranceComponent>()) { Show->SyncLife(); }
+}
+
+// --- Duel entre héros -----------------------------------------------------------------------------------------------
+
+bool UBSMatchHeroRig::DescribeDuel(const FVector& FromCm, FBSHeroDuelState& Out) const
+{
+	if (!IsReady())
+	{
+		return false;
+	}
+	const FVector From = FromCm / 100.0;
+	const FVector At = GetOwner()->GetActorLocation() / 100.0;
+	if (const UBSSevereKitComponent* S = Severe.Get()) { S->GetKit().DescribeDuel(From, At, Out); }
+	else if (const UBSDemain9KitComponent* D = Demain9.Get()) { D->GetKit().DescribeDuel(From, At, Out); }
+	else if (const UBSBrecheComponent* B = Breche.Get()) { B->GetKit().DescribeDuel(From, At, Out); }
+	else if (const UBSHeroCombatComponent* F = Fantassin.Get())
+	{
+		F->GetCombat().DescribeDuel(Out);
+		F->GetKit().DescribeDuel(Out);
+		Out.IncomingMult = GetFantassinTakenMult();
+	}
+	return true;
+}
+
+void UBSMatchHeroRig::SetDuelRules(float MonsterGaugeMult, float DashCooldownFloor, float HealShare)
+{
+	if (FBSUltimateGauge* Gauge = MutableGauge()) { Gauge->MonsterMult = MonsterGaugeMult; }
+	const auto Tune = [DashCooldownFloor, HealShare](auto& Part)
+	{
+		Part.SetHealMult(HealShare);
+		Part.GetDash().CooldownMultFloor = FMath::Max(Part.GetConfig().DashCooldownMultFloor, DashCooldownFloor);
+	};
+	if (UBSSevereKitComponent* S = Severe.Get()) { Tune(S->MutableKit().GetBody()); }
+	else if (UBSDemain9KitComponent* D = Demain9.Get()) { Tune(D->MutableKit().GetBody()); }
+	else if (UBSBrecheComponent* B = Breche.Get()) { Tune(B->MutableKit().GetBody()); }
+	else if (UBSHeroCombatComponent* F = Fantassin.Get()) { Tune(F->MutableCombat()); }
+}
+
+void UBSMatchHeroRig::DropProtection()
+{
+	if (UBSSevereKitComponent* S = Severe.Get()) { S->MutableKit().GetBody().ClearIframes(); }
+	else if (UBSDemain9KitComponent* D = Demain9.Get()) { D->MutableKit().GetBody().ClearIframes(); }
+	else if (UBSBrecheComponent* B = Breche.Get()) { B->MutableKit().GetBody().ClearIframes(); }
+	else if (UBSHeroCombatComponent* F = Fantassin.Get()) { F->MutableCombat().ClearIframes(); }
+}
+
+FBSUltimateGauge* UBSMatchHeroRig::MutableGauge()
+{
+	if (!IsReady()) { return nullptr; }
+	if (UBSSevereKitComponent* S = Severe.Get()) { return &S->MutableKit().GetGauge(); }
+	if (UBSDemain9KitComponent* D = Demain9.Get()) { return &D->MutableKit().GetGauge(); }
+	if (UBSBrecheComponent* B = Breche.Get()) { return &B->MutableKit().GetGauge(); }
+	UBSHeroCombatComponent* F = Fantassin.Get();
+	return F ? &F->MutableKit().GetGauge() : nullptr;
 }
 
 void UBSMatchHeroRig::SeatFantassinStats()

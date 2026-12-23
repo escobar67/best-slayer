@@ -1,0 +1,125 @@
+#pragma once
+
+#include "Combat/BSHittable.h"
+#include "Components/ActorComponent.h"
+#include "CoreMinimal.h"
+#include "Match/BSMatchHeroes.h"
+#include "PvP/BSDebordementRules.h"
+#include "PvP/BSPvpDuel.h"
+#include "PvP/BSPvpDuelGuard.h"
+#include "BSPvpHeroes.generated.h"
+
+DECLARE_DELEGATE_RetVal_TwoParams(FBSPvpDuelOutcome, FBSOnPvpDuel, int32 /*Victime*/, const FBSPvpDuelHit&);
+
+class ABSMatchMarker;
+
+/**
+ * Ce qu'un héros du Débordement porte en plus de son kit : son emplacement, son équipe, et le chemin d'un coup de héros
+ * adverse (portage de `pvp_hero_combat.gd`). Le directeur juge le coup (OnDuel) ; le kit de la victime le subit ensuite
+ * tel quel. Ses protections face aux héros (FBSPvpDuelGuard) ne sont pas celles de son kit, réservées aux monstres.
+ */
+UCLASS()
+class BESTSLAYER_API UBSPvpHeroTag : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	/** Celui d'un acteur ; nullptr s'il n'est pas un héros du Débordement. */
+	static UBSPvpHeroTag* Of(const AActor* Actor);
+
+	int32 Slot = 0;
+	EBSPvpTeam Team = EBSPvpTeam::Rouge;
+	bool bBot = false;
+	/** Brèches ouvertes et adversaire proche : le directeur le tient à jour. */
+	bool bDuelNear = false;
+	FBSOnPvpDuel OnDuel;
+	/** Dégâts d'un coup de l'emplacement donné aux règles du duel (bonus rabotés, critique plafonné, coup renforcé par une esquive lue) ; vide : ceux du paquet. */
+	TFunction<float(const FBSHitPacket& Packet, int32 AttackerSlot, bool bUltimate, bool bEmpowered)> Weigh;
+
+	/** Règles du duel, posées par le directeur. */
+	FBSPvpCombatConfig Rules;
+	/** Éclats de la protection au retour : ils s'éteignent avec elle. */
+	TWeakObjectPtr<ABSMatchMarker> GuardMark;
+	/** Un pas de partie : protections, jauge, recharge du dash et soins de ce mode. */
+	void Watch(int32 InTick);
+
+	/** Coup d'un autre héros ; rend les dégâts à afficher (0 : même équipe, Brèches fermées, esquivé ou plafonné). */
+	int32 Take(const FBSHitPacket& Packet);
+	bool CanBeHit() const;
+	/** Vrai si Attacker est un héros de l'autre équipe et qu'un coup peut compter. */
+	bool CanBeHitBy(const AActor& Attacker) const;
+	/** Emplacement du dernier héros adverse qui l'a blessé il y a moins de WindowS ; 0 : personne. */
+	int32 LastFoe(float WindowS) const;
+	/** Nouvelle vie : le passé est oublié, il est protégé jusqu'à sa première attaque. */
+	void Forget();
+	/** Il tombe : une part de sa jauge d'ultime est perdue. */
+	void Fall();
+
+private:
+	/** Gerbe grise, à cadence bornée : le coup a touché, mais n'a rien pris. */
+	void ShowDenied(const FVector& FromCm);
+
+	/** Fraction de PV pas encore retirée : les kits comptent en entiers. */
+	float Residue = 0.f;
+	/** Dégâts bruts qui l'accompagnent : la garde de Brèche en remplit son rempart. */
+	float ResidueBase = 0.f;
+	FBSPvpDuelGuard Guard;
+	int32 Tick = 0;
+	int32 FoeSlot = 0;
+	double FoeAt = -1000.0;
+	double CappedAt = -1000.0;
+};
+
+UCLASS()
+class BESTSLAYER_API ABSPvpFantassin : public ABSMatchFantassin, public IBSHittable
+{
+	GENERATED_BODY()
+public:
+	ABSPvpFantassin();
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return Badge->Take(Packet); }
+	virtual bool CanReceiveHeroHit() const override { return Badge->CanBeHit(); }
+	virtual bool CanReceiveHitFrom(const AActor& Attacker) const override { return Badge->CanBeHitBy(Attacker); }
+	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|PvP") TObjectPtr<UBSPvpHeroTag> Badge;
+};
+
+UCLASS()
+class BESTSLAYER_API ABSPvpSevere : public ABSMatchSevere, public IBSHittable
+{
+	GENERATED_BODY()
+public:
+	ABSPvpSevere();
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return Badge->Take(Packet); }
+	virtual bool CanReceiveHeroHit() const override { return Badge->CanBeHit(); }
+	virtual bool CanReceiveHitFrom(const AActor& Attacker) const override { return Badge->CanBeHitBy(Attacker); }
+	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|PvP") TObjectPtr<UBSPvpHeroTag> Badge;
+};
+
+UCLASS()
+class BESTSLAYER_API ABSPvpDemain9 : public ABSMatchDemain9, public IBSHittable
+{
+	GENERATED_BODY()
+public:
+	ABSPvpDemain9();
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return Badge->Take(Packet); }
+	virtual bool CanReceiveHeroHit() const override { return Badge->CanBeHit(); }
+	virtual bool CanReceiveHitFrom(const AActor& Attacker) const override { return Badge->CanBeHitBy(Attacker); }
+	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|PvP") TObjectPtr<UBSPvpHeroTag> Badge;
+};
+
+UCLASS()
+class BESTSLAYER_API ABSPvpBreche : public ABSMatchBreche, public IBSHittable
+{
+	GENERATED_BODY()
+public:
+	ABSPvpBreche();
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override { return Badge->Take(Packet); }
+	virtual bool CanReceiveHeroHit() const override { return Badge->CanBeHit(); }
+	virtual bool CanReceiveHitFrom(const AActor& Attacker) const override { return Badge->CanBeHitBy(Attacker); }
+	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|PvP") TObjectPtr<UBSPvpHeroTag> Badge;
+};
+
+namespace BSPvpHeroes
+{
+	/** Classe PvP d'un héros du jeu ; nullptr si l'identifiant est inconnu. */
+	BESTSLAYER_API UClass* ClassFor(const FString& HeroId);
+}

@@ -482,6 +482,13 @@ void ABSMatchMarker::SetOpen(bool bInOpen, bool bRift)
 	}
 }
 
+void ABSMatchMarker::Tint(const FLinearColor& InColor)
+{
+	Color = InColor;
+	Light->SetLightColor(Color);
+	for (FShade& Shade : Shades) { Shade.Color = Color; }
+}
+
 void ABSMatchMarker::Leave(float FadeS)
 {
 	if (FadeLeft < 0.f)

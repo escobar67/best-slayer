@@ -4,6 +4,7 @@
 #include "Combat/BSCombatConfig.h"
 #include "Combat/BSDashModel.h"
 #include "Combat/BSHeroCombat.h"
+#include "Hero/Common/BSHeroDuelState.h"
 #include "Hero/Common/BSHeroHurtHooks.h"
 
 class FBSFlatJson;
@@ -192,6 +193,12 @@ public:
 	int32 HurtIframesLeft() const { return HurtTicks; }
 	/** Invulnérabilité d'au moins Ticks (fin d'un ultime) ; ne raccourcit jamais celle en cours. */
 	void GrantIframes(int32 Ticks) { HurtTicks = FMath::Max(HurtTicks, Ticks); }
+	/** Ce que les règles d'un duel ont besoin de savoir ; le kit complète avec ses propres états. */
+	void DescribeDuel(FBSHeroDuelState& Out) const;
+	/** Retire la protection en cours (réapparition rompue par une attaque, PvP). */
+	void ClearIframes() { HurtTicks = 0; }
+	/** Part des soins reçus (blessure entre héros, PvP) ; 1 = tout. */
+	void SetHealMult(float Value) { HealMult = FMath::Max(Value, 0.f); }
 	float GetHealth() const { return Health; }
 	float GetMaxHealth() const { return Config.MaxHealth; }
 	/** Soin borné au maximum ; renvoie le soin réel. */
@@ -227,6 +234,7 @@ private:
 	FBSDashModel Dash;
 	FBSHeroHurtHooks HurtHooks;
 	float Health = 0.f;
+	float HealMult = 1.f;
 	bool bDead = false;
 	int32 HurtTicks = 0;
 	int32 StaggerTicks = 0;

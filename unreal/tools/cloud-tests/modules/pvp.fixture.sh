@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Fixture du module pvp : BSPvpJsonFixture.h, pvp.json, arena_debordement.json et arena_waves.json aplatis comme les lit
+# Fixture du module pvp : BSPvpJsonFixture.h, pvp.json, arena_debordement.json, arena_waves.json, enemies.json, hud.json et progression.json aplatis comme les lit
 # FBSPvpJsonNumbers côté moteur : clés à points (objets et listes indexées depuis 0), booléens 1/0, textes gardés,
 # clés « _ » ignorées, ordre du fichier gardé (Children). Variables fournies par run.sh : BS_HERE, BS_SRC, BS_OUT, BS_REPO.
 set -euo pipefail
 python3 - "$BS_REPO/assets/data" "$BS_OUT/BSPvpJsonFixture.h" <<'PY'
 import json, os, sys
 root, dst = sys.argv[1], sys.argv[2]
-files = ["pvp.json", "arena_debordement.json", "arena_waves.json"]
+files = ["pvp.json", "arena_debordement.json", "arena_waves.json", "enemies.json", "hud.json", "progression.json"]
 def flat(prefix, v, out):
     if isinstance(v, dict):
         for k, x in v.items():
@@ -36,3 +36,9 @@ with open(dst, "w", encoding="utf-8") as f:
         f.write("\t}},\n")
     f.write("}; return M; }\n}\n")
 PY
+# Vagues, ennemis et cartes : fixture partagée avec le module vagues_elites (BSWaveTestData.h)
+bash "$BS_HERE/modules/vagues_elites.fixture.sh"
+# Textes français, tailles des images et largeurs des polices : fixture partagée avec le module menus
+bash "$BS_HERE/modules/menus.fixture.sh"
+# Modèle du Fanal lu tel quel par BSPvpModel
+printf '#pragma once\nnamespace BSPvpFanalPath { inline const char* Glb = "%s"; }\n' "$BS_REPO/assets/models/pvp/prp_fanal.glb" > "$BS_OUT/BSPvpFanalPath.h"
