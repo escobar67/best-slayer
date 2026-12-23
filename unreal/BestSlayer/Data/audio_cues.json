@@ -24,6 +24,7 @@
 		"hero.parry": "@sfx:parry|shield_block",
 		"hero.ult_windup": "@sfx:ult_windup",
 		"hero.ult_release": "@sfx:ult_release",
+		"forge.strike": "boss_grappin_plante + imp_contremaitre + rec_etincelles",
 		"hero.reflect": "reflect",
 		"hero.hurt": "hurt",
 		"hero.read_dodge": "@read_dodge",

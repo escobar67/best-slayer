@@ -80,7 +80,7 @@ Dans l'éditeur, deux joueurs PIE partagent `Get()` (le dernier ouvert) et le m�
    repose tout avant le premier pas. Le fichier part à ce premier pas (`StartPrepared`) : monde fermé, plantage ou échec avant, rien n'est perdu.
 3. Test de fond : une partie coupée à chaque pause et reprise finit exactement comme la même partie d'un trait (`run.sh match_deroule`).
 
-`FBSRunSave::Forge` est prêt mais vide : la forge en partie (PR 492) doit le remplir et le relire dans `BSMatchDirectorSuspend.cpp`.
+`FBSRunSave::Forge` est rempli et relu par `UBSForgeSubsystem` (`Hub/`), sur `OnRunSuspending` et `OnRunResuming`.
 
 ## Vérifier
 

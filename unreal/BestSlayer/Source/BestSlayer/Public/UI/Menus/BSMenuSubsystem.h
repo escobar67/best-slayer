@@ -4,6 +4,9 @@
 // Types complets exigés par le code généré (paramètres d'UFUNCTION)
 #include "Combat/BSHeroCombatComponent.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "Hub/BSHubComboCue.h"
+#include "Hub/BSHubMoves.h"
+#include "Hub/BSHubPractice.h"
 #include "UI/Menus/BSMenuEnd.h"
 #include "UI/Menus/BSMenuHome.h"
 #include "UI/Menus/BSMenuHub.h"
@@ -23,7 +26,9 @@ class UBSMenuWidget;
 struct FBSMenuLoadCard;
 
 /** Écran ouvert, du plus ancien au plus récent : les options et les crédits se posent par-dessus et rendent la main. */
-enum class EBSMenuScreenKind : uint8 { Home, Pause, End, Options, Credits, Records, Guide, Online, Reconnect };
+enum class EBSMenuScreenKind : uint8 { Home, Pause, End, Options, Credits, Records, Guide, Online, Reconnect,
+	/** Écran d'un autre système (la forge) : ses demandes lui reviennent. */
+	Guest };
 
 /**
  * Menus de la partie : accueil, pause, victoire, défaite, options, hub. Ouvre et ferme les écrans, met la partie en pause,
@@ -56,6 +61,14 @@ public:
 	void Open(EBSMenuScreenKind Kind);
 	void CloseAll();
 	bool IsMenuOpen() const { return Stack.Num() > 0; }
+	/** Écran d'un autre système : même pause, même souris, mêmes sons. Handler reçoit ses demandes, sauf « close ». */
+	bool OpenGuest(const TSharedPtr<FBSMenuScreen>& Screen, TFunction<void(const FBSMenuEvent&)> Handler);
+	/** Cet écran est encore ouvert (au-dessus ou sous un autre). */
+	bool HasScreen(const FBSMenuScreen* Screen) const;
+	/** Referme l'écran d'un autre système, même sous une pause ou un avis. */
+	void CloseGuest() { Remove(EBSMenuScreenKind::Guest); }
+	/** Lit une image d'écran à l'avance (chemin relatif à assets/ui) : l'écran s'ouvre sans à-coup. */
+	void Preload(const FString& Image);
 	void RunCommand(const FString& Name);
 
 	/** Partie choisie à l'accueil (héros, carte, mode, difficulté, graine) ; survit au rechargement de la carte. */
@@ -101,6 +114,7 @@ private:
 	{
 		EBSMenuScreenKind Kind = EBSMenuScreenKind::Home;
 		TSharedPtr<FBSMenuScreen> Screen;
+		TFunction<void(const FBSMenuEvent&)> Handler;
 	};
 
 	UPROPERTY(Transient) TObjectPtr<UBSMenuWidget> Widget;
@@ -143,6 +157,23 @@ private:
 	TWeakObjectPtr<ABSMenuHubActor> Hub;
 	TSharedPtr<FBSMenuHubOverlay> Overlay;
 	FBSMenuDummyMeter Meter;
+	/** Enchaînements du Fantassin pour l'atelier. */
+	FBSHubMoves Moves;
+	/** Repères d'enchaînement du héros porté. */
+	UPROPERTY(Transient) TObjectPtr<UBSHubComboCue> ComboCue;
+	void HandleComboCue(const FString& Kind);
+	/** Au hub, l'ultime se recharge dès qu'il part ; SetCharge borne la valeur au plafond du héros. */
+	static constexpr float UltFull = 1000000.f;
+	/** L'ultime se joue jusqu'au bout avant que sa jauge ne se remplisse (s). */
+	static constexpr float UltRefillS = 4.f;
+	/** Instant (horloge du hub) où la jauge s'est vidée ; négatif : pleine ou jamais remplie. */
+	float UltSpentAt = -1.f;
+	bool bUltSeenFull = false;
+	/** Touche qui vient de fermer le dernier écran, encore tenue : sa répétition ne rouvre rien. */
+	FKey ClosingKey;
+	double ClosingAt = 0.0;
+	void TickClosingKey(const APlayerController& PC);
+	class FBSUltimateGauge* Ultimate() const;
 
 	bool EnsureReady();
 	APlayerController* Player() const;
@@ -192,4 +223,9 @@ private:
 	UFUNCTION() void HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero);
 	UFUNCTION() void HandleHit(const FBSHitLandedInfo& Hit);
 	void HandleDummyHit(int32 Damage, const FString& Tag);
+	void HandlePractice(FBSHubPractice::EBeat Beat);
+	/** Partie passée (rang dans l'historique) : réglages repris, graine déjà saisie. */
+	void ReplayRun(int32 Row);
+	/** Vestiaire : habille le joueur au hub et garde ce choix pour la prochaine partie. */
+	void WearHero(const FString& Id);
 };

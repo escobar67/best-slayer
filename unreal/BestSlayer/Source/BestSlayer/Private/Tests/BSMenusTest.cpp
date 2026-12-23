@@ -9,7 +9,9 @@
 
 #include "UI/Menus/BSMenuEnd.h"
 #include "UI/Menus/BSMenuHome.h"
+#include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSMenuHub.h"
+#include "Hub/BSHubNightLook.h"
 #include "UI/Menus/BSMenuHubLayout.h"
 #include "UI/Menus/BSMenuLoading.h"
 #include "UI/Menus/BSMenuOnline.h"
@@ -293,6 +295,11 @@ namespace BSMenusTestUtil
 		P.BestTime = 724.f;
 		P.Pm = 610;
 		P.Recent = {TEXT("Victoire  ·  Le Fantassin  ·  12:04"), TEXT("Défaite  ·  Le Fantassin  ·  08:41"), TEXT("Victoire  ·  Le Fantassin  ·  13:20")};
+		P.RecentRuns.Add(FBSMenuLaunch());
+		P.RecentRuns.Add(FBSMenuLaunch());
+		P.RecentRuns[0].SeedText = BSMenuSeed::Encode(481516);
+		P.RecentRuns[0].Hero = TEXT("fantassin");
+		P.RecentRuns[1].SeedText = BSMenuSeed::Encode(2342);
 		P.Last.Hero = TEXT("fantassin");
 		P.Last.Map = TEXT("fonderie");
 		P.Version = TEXT("Alpha 0.3");
@@ -1677,6 +1684,29 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 	Records.Resize(1920.f);
 	Wait(Records, 1.5f);
 	BS_TRUE("records lisibles", PaintFlaws(Records, "hub_records").IsEmpty());
+	// Historique : la graine se copie ou se rejoue ; une ancienne ligne sans graine n'a pas de bouton
+	BS_TRUE("ligne sans graine", Records.GetPage().Find(TEXT("replay:2")) == nullptr);
+	const FBSMenuRect Copy = Records.GetPage().Find(TEXT("copy:1"))->Rect;
+	Records.PointerDown({Copy.X + 5.f, Copy.Y + 5.f});
+	BS_TRUE("graine copiée", Records.HasEvent(TEXT("copy_seed")) && Records.Events.Last().Arg == FString(TEXT("1")));
+	Records.Input(EBSMenuInput::Right);
+	Records.Input(EBSMenuInput::Accept);
+	BS_TRUE("partie rejouée", Records.HasEvent(TEXT("replay_run")) && Records.Events.Last().Arg == FString(TEXT("1")));
+	Wait(Records, 0.3f);
+	BS_TRUE("copie confirmée lisible", PaintFlaws(Records, "hub_records_copie").IsEmpty());
+	FBSMenuHome Again(Slice(), Profile(), EBSMenuHomePhase::Setup);
+	Again.PresetSeed(BSMenuSeed::Encode(2342));
+	Again.Resize(1920.f);
+	Again.Input(EBSMenuInput::Accept);
+	Wait(Again, 1.f);
+	BS_TRUE("même graine relancée", Again.HasEvent(TEXT("launch")) && Again.GetLaunch().Seed == 2342);
+	// Vestiaire : choisir habille le joueur, sans passer par les réglages de partie
+	FBSMenuHome Wardrobe(Slice(), Profile(), EBSMenuHomePhase::Hero);
+	Wardrobe.bWardrobe = true;
+	Wardrobe.Resize(1920.f);
+	Wait(Wardrobe, 0.5f);
+	Wardrobe.Input(EBSMenuInput::Accept);
+	BS_TRUE("héros porté", Wardrobe.HasEvent(TEXT("wear_hero")) && Wardrobe.GetPhase() == EBSMenuHomePhase::Hero);
 	for (const FString& Id : BSMenuCatalog::HeroIds())
 	{
 		FBSMenuGuide Guide(Slice(), Id);
@@ -1706,6 +1736,8 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 	O.Workshop.Start(TEXT("fantassin"));
 	O.Workshop.Hit(TEXT("finisher"), 1.f);
 	O.Workshop.Hit(TEXT("dash"), 2.9f);
+	O.ShowCue(FString(TEXT("ONDE D’ENTRAÎNEMENT  ·  [Clic droit] pour lever la garde")), BSMenuTint::SteelLight, 0.85f);
+	O.Time += 0.3f;
 	FRecorder R2;
 	O.Paint(R2);
 	R2.Save("hub_atelier");
@@ -1713,11 +1745,166 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 	BS_PASS;
 }
 
+BS_TEST(FBSMenusHubInteractTest, "BestSlayer.Menus.Hub.ToucheQuiReferme")
+{
+	const FBSMenuCatalog Catalog = BSMenusTestUtil::Slice();
+	const auto Closes = [&Catalog](bool bFromHub, float Wait, EBSMenuInput In)
+	{
+		FBSMenuGuide Guide(Catalog, TEXT("fantassin"));
+		Guide.bInteractCloses = bFromHub;
+		Guide.Resize(1920.f);
+		for (float T = 0.f; T < Wait; T += 0.05f) { Guide.Tick(0.05f); }
+		Guide.Input(In);
+		return Guide.HasEvent(TEXT("close"));
+	};
+	BS_TRUE("Interagir referme la station", Closes(true, 0.5f, EBSMenuInput::Interact));
+	BS_TRUE("Start aussi", Closes(true, 0.5f, EBSMenuInput::Start));
+	BS_FALSE("l'appui d'ouverture ne compte pas", Closes(true, 0.05f, EBSMenuInput::Interact));
+	BS_FALSE("ailleurs, Interagir ne ferme rien", Closes(false, 0.5f, EBSMenuInput::Interact));
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusHubNightTest, "BestSlayer.Menus.Hub.Nuit")
+{
+	const FBSHubNightLook N;
+	BS_TRUE("la lune éclaire d'en haut", N.MoonRotationDeg.X < -20.0 && N.MoonRotationDeg.X > -85.0);
+	BS_TRUE("l'astre est au-dessus de la Porte", N.MoonInSky.Y > 0.2 && N.MoonInSky.Z < 0.0);
+	BS_TRUE("l'horizon détache les tours du zénith", N.Horizon.B > N.Zenith.B * 2.f);
+	BS_TRUE("jamais de noir pur dans les ombres", N.SkyLight * N.LowerSky.B > 0.05f);
+	BS_TRUE("la brume laisse voir les îles", N.FogMaxOpacity < 0.95f && N.FogDensity > 0.f);
+	// Tout le décor tient dans la coque peinte
+	const FBSMenuHubDecor Hub = BSMenuHubLayout::Build();
+	double Far = 0.0;
+	for (const FBSMenuHubFace& Face : Hub.Faces)
+	{
+		for (const FVector& P : {Face.A, Face.B, Face.C, Face.D}) { Far = FMath::Max(Far, P.Size()); }
+	}
+	BS_TRUE("le ciel est derrière les îles", Far < N.DomeM * 0.9);
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusHubFiresTest, "BestSlayer.Menus.Hub.FeuxVivants")
+{
+	const FBSMenuHubDecor D = BSMenuHubLayout::Build();
+	BS_EQ("six vasques et un foyer", D.Fires.Num(), 7);
+	TArray<FBSMenuHubFace> First;
+	BSMenuHubLayout::BuildFires(D.Fires, 0.f, First);
+	for (const float Clock : {0.4f, 7.3f, 612.9f})
+	{
+		TArray<FBSMenuHubFace> Next;
+		BSMenuHubLayout::BuildFires(D.Fires, Clock, Next);
+		BS_EQ("même nombre de faces", Next.Num(), First.Num());
+		int32 Swapped = 0;
+		int32 Away = 0;
+		double Moved = 0.0;
+		for (int32 I = 0; I < Next.Num(); ++I)
+		{
+			Swapped += Next[I].Mat != First[I].Mat || (FVector::DotProduct(Next[I].C - Next[I].D, Next[I].C - Next[I].D) < 1e-12) != (FVector::DotProduct(First[I].C - First[I].D, First[I].C - First[I].D) < 1e-12) ? 1 : 0;
+			Moved = FMath::Max(Moved, FMath::Abs(Next[I].C.Y - First[I].C.Y));
+			bool bHome = false;
+			for (const FBSMenuHubFire& Fire : D.Fires)
+			{
+				const FVector Off = Next[I].A - Fire.At;
+				bHome = bHome || (FMath::Abs(Off.X) < 0.9 && FMath::Abs(Off.Z) < 0.9 && Off.Y > -0.05 && Off.Y < 2.7);
+			}
+			Away += bHome ? 0 : 1;
+		}
+		BS_EQ("même matière et même forme, face à face", Swapped, 0);
+		BS_EQ("le feu reste sur son foyer", Away, 0);
+		BS_TRUE("il bouge", Moved > 0.02);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusHubWorkshopKeysTest, "BestSlayer.Menus.Hub.AtelierTouchesEtFin")
+{
+	const FString Mill(TEXT("le Moulinet (clic, clic, pause, clic)"));
+	BS_TRUE("clavier de départ : inchangé", BSMenuHub::GoalText(Mill, TEXT("Clic gauche"), FString()) == Mill);
+	BS_TRUE("manette", BSMenuHub::GoalText(Mill, TEXT("RT"), TEXT("A")) == FString(TEXT("le Moulinet (RT, RT, pause, RT)")));
+	BS_TRUE("saut en premier", BSMenuHub::GoalText(TEXT("le Piqué (saut puis clic)"), TEXT("RT"), TEXT("A")) == FString(TEXT("le Piqué (A puis RT)")));
+	BS_TRUE("saut en second", BSMenuHub::GoalText(TEXT("la Lame montante (clic puis saut)"), TEXT("RT"), TEXT("A")) == FString(TEXT("la Lame montante (RT puis A)")));
+	FBSMenuWorkshop Shop;
+	Shop.Start(TEXT("fantassin"));
+	BS_TRUE("ouvert", Shop.IsOpen());
+	Shop.Tick(1000.f);
+	BS_TRUE("pas fini : il reste", Shop.IsOpen());
+	const TArray<FBSMenuWorkshop::FGoal> Goals = Shop.GetGoals();
+	for (const FBSMenuWorkshop::FGoal& G : Goals)
+	{
+		FString Tag = G.Tags;
+		for (const TCHAR* One : {TEXT("elan"), TEXT("elan_echo")})
+		{
+			if (Tag.StartsWith(FString(One) + FString(TEXT("|")))) { Tag = One; }
+		}
+		Shop.Hit(Tag, 20.f);
+	}
+	BS_TRUE("tout validé", Shop.IsComplete());
+	Shop.Tick(20.f + FBSMenuWorkshop::DoneS - 0.1f);
+	BS_TRUE("le temps de lire", Shop.IsOpen());
+	Shop.Tick(20.f + FBSMenuWorkshop::DoneS + 0.1f);
+	BS_FALSE("puis il se range", Shop.IsOpen());
+	BS_PASS;
+}
+
+#ifdef BS_CLOUD_TESTS
+/** Géométrie du hub pour unreal/tools/hub_preview.py : « f matière 12 nombres », « l » pour une lumière (m, repère de Godot). */
+static void SaveHubScene(const FBSMenuHubDecor& D)
+{
+	const char* Dir = std::getenv("BS_MENU_DUMP");
+	FILE* F = Dir != nullptr ? std::fopen((std::string(Dir) + "/hub_scene.txt").c_str(), "w") : nullptr;
+	if (F == nullptr)
+	{
+		return;
+	}
+	TArray<FBSMenuHubFace> Dummy;
+	TArray<FBSMenuHubFace> Target;
+	BSMenuHubLayout::BuildDummy(Dummy, Target);
+	auto Put = [F](const TArray<FBSMenuHubFace>& Faces, const FVector& At)
+	{
+		for (const FBSMenuHubFace& Face : Faces)
+		{
+			std::fprintf(F, "f %d", static_cast<int>(Face.Mat));
+			for (const FVector& P : {Face.A, Face.B, Face.C, Face.D})
+			{
+				std::fprintf(F, " %.4f %.4f %.4f", P.X + At.X, P.Y + At.Y, P.Z + At.Z);
+			}
+			std::fprintf(F, "\n");
+		}
+	};
+	Put(D.Faces, FVector(0, 0, 0));
+	TArray<FBSMenuHubFace> Burning;
+	BSMenuHubLayout::BuildFires(D.Fires, 3.1f, Burning);
+	Put(Burning, FVector(0, 0, 0));
+	Put(Dummy, FVector(BSMenuHub::DummyX, 0, BSMenuHub::DummyZ));
+	Put(Target, FVector(BSMenuHub::DummyX, 0, BSMenuHub::DummyZ));
+	for (const FBSMenuHubLight& L : D.Lights)
+	{
+		std::fprintf(F, "l %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f\n", L.At.X, L.At.Y, L.At.Z, static_cast<double>(L.R), static_cast<double>(L.G),
+			static_cast<double>(L.B), static_cast<double>(L.Energy), static_cast<double>(L.Range));
+	}
+	const FBSHubNightLook N;
+	std::fprintf(F, "night %.3f %.3f %.3f", N.MoonRotationDeg.X, N.MoonRotationDeg.Y, N.MoonRotationDeg.Z);
+	for (const FLinearColor& Tint : {N.MoonColor, N.Zenith, N.Horizon, N.Ground, N.CloudLit, N.CloudShade, N.MoonGlow, N.LowerSky, N.FogColor})
+	{
+		std::fprintf(F, " %.4f %.4f %.4f", static_cast<double>(Tint.R), static_cast<double>(Tint.G), static_cast<double>(Tint.B));
+	}
+	for (const float V : {static_cast<float>(N.MoonInSky.X), static_cast<float>(N.MoonInSky.Y), static_cast<float>(N.MoonInSky.Z), N.MoonEnergy * N.LuxPerEnergy, N.Stars, N.SkyLight, N.FogDensity, N.FogMaxOpacity, N.ExposureEV})
+	{
+		std::fprintf(F, " %.4f", static_cast<double>(V));
+	}
+	std::fprintf(F, "\n");
+	std::fclose(F);
+}
+#endif
+
 BS_TEST(FBSMenusHubLayoutTest, "BestSlayer.Menus.Parvis")
 {
 	const FBSMenuHubDecor D = BSMenuHubLayout::Build();
+#ifdef BS_CLOUD_TESTS
+	SaveHubScene(D);
+#endif
 	BS_TRUE("décor construit", D.Faces.Num() > 5000);
-	BS_TRUE("lumières comptées", D.Lights.Num() >= 8 && D.Lights.Num() <= 16);
+	BS_TRUE("lumières comptées", D.Lights.Num() >= 8 && D.Lights.Num() <= 24);
 	// Aucune face dégénérée (rouge à la construction du maillage) et rien d'invisible
 	int32 Flat = 0;
 	for (const FBSMenuHubFace& F : D.Faces)

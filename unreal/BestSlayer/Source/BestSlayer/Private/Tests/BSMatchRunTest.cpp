@@ -449,6 +449,30 @@ BS_TEST(FBSMatchRunCoop, "BestSlayer.MatchRun.Coop")
 	BS_PASS;
 }
 
+BS_TEST(FBSMatchRunKeyTaken, "BestSlayer.MatchRun.ToucheInteragir")
+{
+	// Loin de tout, [Interagir] appelle le Forgeron ; dès qu'une invite attend la touche, elle lui revient
+	FMatchRunSim S;
+	S.Begin(MatchRunChoice(20261222));
+	S.Step();
+	BS_TRUE("début de partie : aucune invite", S.Run.Prompt(1).IsEmpty());
+	BS_FALSE("la touche est libre", S.Run.IsInteractTaken(1));
+	BS_FALSE("joueur absent : jamais prise", S.Run.IsInteractTaken(4));
+	int32 Taken = 0;
+	int32 Free = 0;
+	for (int32 i = 0; i < 60 * 3600 && !S.Run.GetState().IsOver(); ++i)
+	{
+		S.Step();
+		const bool bAltar = S.Run.GetEvents().Active().Type == EBSMatchEventType::Altar;
+		const bool bAsks = !S.Run.Prompt(1).IsEmpty() && (S.Run.PromptActs(1) || bAltar);
+		BS_TRUE("prise si et seulement si une invite l'attend", S.Run.IsInteractTaken(1) == bAsks);
+		Taken += S.Run.IsInteractTaken(1) ? 1 : 0;
+		Free += S.Run.IsInteractTaken(1) ? 0 : 1;
+	}
+	BS_TRUE("les deux cas se présentent", Taken > 0 && Free > Taken);
+	BS_PASS;
+}
+
 BS_TEST(FBSMatchRunResume, "BestSlayer.MatchRun.SuspendreEtReprendre")
 {
 	FMatchRunSim A;

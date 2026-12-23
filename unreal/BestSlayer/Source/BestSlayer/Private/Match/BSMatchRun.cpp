@@ -468,6 +468,12 @@ bool FBSMatchRun::PromptActs(int32 Slot) const
 	return Hero && (!Events.HasPoi() || !Touches(Hero->Pos, Events.PoiPos(), PoiRadius) || Events.PromptActs(*Hero));
 }
 
+bool FBSMatchRun::IsInteractTaken(int32 Slot) const
+{
+	// Un pacte refusé garde la touche : le joueur lit pourquoi, au lieu de voir la forge s'ouvrir devant l'autel
+	return !Prompt(Slot).IsEmpty() && (PromptActs(Slot) || Events.Active().Type == EBSMatchEventType::Altar);
+}
+
 FString FBSMatchRun::BuyFromMerchant(int32 Slot, int32 Index)
 {
 	const FBSEventHero* Hero = FindHero(Slot);
