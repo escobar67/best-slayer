@@ -77,6 +77,8 @@ namespace BSMenuSubsystemDetail
 		FBSMenuOnlineView Online;
 		/** Dernier message du réseau lu avant de fermer l'écran. */
 		FBSMenuOnlineNotice OnlineRead;
+		/** Départ demandé par le joueur : la fin de session qui suit ne lui apprend rien. */
+		bool bLeaving = false;
 	};
 	FSession& Session()
 	{
@@ -460,8 +462,32 @@ UBSMenuSubsystem::FOnOnlineRequest& UBSMenuSubsystem::OnOnlineRequest()
 
 void UBSMenuSubsystem::SetOnlineView(const FBSMenuOnlineView& View)
 {
-	BSMenuSubsystemDetail::Session().Online = View;
+	BSMenuSubsystemDetail::FSession& Kept = BSMenuSubsystemDetail::Session();
+	const bool bLost = Kept.Online.Stage == EBSMenuOnlineStage::Playing && View.Stage == EBSMenuOnlineStage::Offline && !Kept.bLeaving;
+	Kept.Online = View;
+	Kept.bLeaving = Kept.bLeaving && View.Stage != EBSMenuOnlineStage::Offline;
 	FBSMenuScreen* Screen = Shown(EBSMenuScreenKind::Online);
+	if (View.Stage == EBSMenuOnlineStage::Offline)
+	{
+		if (Widget != nullptr) { Widget->HideBack(); } // la coupure ne s'est pas réparée : elle s'est terminée
+		if (Shown(EBSMenuScreenKind::Reconnect) != nullptr)
+		{
+			EndReconnect(BSMenuOnline::NoticeText(Catalog.Texts, View.Notice));
+			return;
+		}
+		if (FBSMenuScreen* const End = Shown(EBSMenuScreenKind::End))
+		{
+			static_cast<FBSMenuEnd*>(End)->GoOffline(); // le bilan se lit encore ; la raison attend à l'accueil
+			return;
+		}
+		if (bLost && !UBSMenuTransit::IsLeaving(GetWorld()))
+		{
+			// L'hôte ferme en pleine partie, sans coupure avant : même écran, déjà fini
+			SetReconnect(true);
+			EndReconnect(BSMenuOnline::NoticeText(Catalog.Texts, View.Notice));
+			return;
+		}
+	}
 	if (View.Stage == EBSMenuOnlineStage::Playing)
 	{
 		// Ni salon ni accueil devant la partie ; la pause et les options, elles, restent
@@ -489,9 +515,20 @@ void UBSMenuSubsystem::SetReconnect(bool bLost, float Seconds)
 {
 	if (!bLost)
 	{
+		FBSMenuScreen* const Open = Shown(EBSMenuScreenKind::Reconnect);
+		if (Open == nullptr || static_cast<FBSMenuReconnect*>(Open)->HasEnded()) { return; } // il dit pourquoi, puis ramène à l'accueil
+		const EBSMenuOnlineStage Stage = BSMenuSubsystemDetail::Session().Online.Stage;
+		if (Stage == EBSMenuOnlineStage::Offline)
+		{
+			EndReconnect(BSMenuOnline::NoticeText(Catalog.Texts, BSMenuSubsystemDetail::Session().Online.Notice));
+			return;
+		}
 		Remove(EBSMenuScreenKind::Reconnect);
+		if (Widget != nullptr) { Widget->ShowBack(Settings.bReduceMotion); }
+		PlaySound(EBSMenuSound::Open);
 		return;
 	}
+	if (Widget != nullptr) { Widget->HideBack(); }
 	if (Shown(EBSMenuScreenKind::Reconnect) == nullptr)
 	{
 		if (!EnsureReady())
@@ -503,6 +540,14 @@ void UBSMenuSubsystem::SetReconnect(bool bLost, float Seconds)
 		if (const ABSMatchPlayerController* MatchPC = Cast<ABSMatchPlayerController>(Player())) { Shown(EBSMenuScreenKind::Reconnect)->Env.bPad = MatchPC->IsOnGamepad(); }
 	}
 	static_cast<FBSMenuReconnect*>(Shown(EBSMenuScreenKind::Reconnect))->SetSeconds(Seconds);
+}
+
+void UBSMenuSubsystem::EndReconnect(const FString& Why)
+{
+	FBSMenuScreen* const Open = Shown(EBSMenuScreenKind::Reconnect);
+	if (Open == nullptr) { return; }
+	const FString Lost = TEXT("La liaison avec l'hôte est perdue. Tes gains de cette partie sont gardés.");
+	static_cast<FBSMenuReconnect*>(Open)->Fail(Why.IsEmpty() ? Lost : Why);
 }
 
 FBSMenuScreen* UBSMenuSubsystem::Shown(EBSMenuScreenKind Kind) const
@@ -662,6 +707,9 @@ void UBSMenuSubsystem::OpenPause()
 		}
 		Now.SuspendWhy = BSMatchPlay::SuspendText(Match->SuspendBar());
 	}
+	const FBSMenuOnlineView& Net = BSMenuSubsystemDetail::Session().Online;
+	Now.bOnline = Net.Stage == EBSMenuOnlineStage::Playing || Net.Stage == EBSMenuOnlineStage::Loading;
+	Now.bHost = Net.bHost;
 	if (DescribeBuild) { DescribeBuild(Now); }
 	Push(EBSMenuScreenKind::Pause, MakeShared<FBSMenuPause>(Catalog, Now));
 }
@@ -700,6 +748,9 @@ void UBSMenuSubsystem::OpenEnd(bool bWon, const FString& Cause)
 	End.Damage = Dealt;
 	End.ByTag = ByTag;
 	End.Picked = Run.Picked;
+	const FBSMenuOnlineView& Net = BSMenuSubsystemDetail::Session().Online;
+	End.bOnline = Net.Stage != EBSMenuOnlineStage::Offline;
+	End.bHost = Net.bHost;
 	// La partie vient d'être comptée, à l'annonce de sa fin ; la partie courte, elle, ne compte pas
 	if (const UBSProfileSubsystem* Mine = UBSProfileSubsystem::Get(); Mine != nullptr && IsFullGame()) { End.Mastery = BSCoreMenuBridge::ToMenu(Mine->GetStore().GetLastReport()); }
 	Push(EBSMenuScreenKind::End, MakeShared<FBSMenuEnd>(Catalog, End));
@@ -1020,6 +1071,8 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 	}
 	else if (Id.StartsWith(BSMenuOnline::Prefix()))
 	{
+		const FString Asked = Id.RightChop(FCString::Strlen(BSMenuOnline::Prefix()));
+		if (Asked == TEXT("leave") || Asked == TEXT("give_up")) { BSMenuSubsystemDetail::Session().bLeaving = true; }
 		OnOnlineRequest().Broadcast(Id.RightChop(FCString::Strlen(BSMenuOnline::Prefix())), Event.Arg);
 	}
 	else if (Id == TEXT("paste"))
@@ -1045,6 +1098,26 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 	else if (Id == TEXT("replay"))
 	{
 		Restart(false);
+	}
+	else if (Id == TEXT("home") && Kind == EBSMenuScreenKind::Reconnect)
+	{
+		// Partie perdue pour cet invité, comptée par le réseau : l'accueil s'ouvre sur la porte, avec la raison
+		FBSMenuOnlineView& Net = BSMenuSubsystemDetail::Session().Online;
+		const FBSMenuOnlineNotice& Read = BSMenuSubsystemDetail::Session().OnlineRead;
+		if (Net.Stage != EBSMenuOnlineStage::Offline || Net.Notice.Key.IsEmpty() || (Net.Notice.Serial == Read.Serial && Net.Notice.Key == Read.Key))
+		{
+			// Le réseau n'a rien dit : l'écran, lui, sait que la liaison est perdue
+			const int32 Serial = Net.Notice.Serial + 1;
+			const FString Address = Net.Address;
+			const FString Name = Net.Name;
+			Net = FBSMenuOnlineView();
+			Net.Address = Address;
+			Net.Name = Name;
+			Net.Notice.Key = TEXT("notice.connection_lost");
+			Net.Notice.Serial = Serial;
+		}
+		bRecorded = true;
+		Restart(true);
 	}
 	else if (Id == TEXT("abandon") || Id == TEXT("home"))
 	{
