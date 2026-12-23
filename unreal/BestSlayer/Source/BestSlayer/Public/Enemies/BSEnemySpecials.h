@@ -30,6 +30,7 @@ public:
 
 	/** Sous terre : ni touchable, ni visible, ni ciblable. */
 	virtual bool IsInvulnerableNow() const override { return Phase == EBSEnemyPhase::Active; }
+	virtual void Tick(float DeltaSeconds) override;
 	virtual float StepBodyLift(float Dt) override;
 	/** Enfoncement du corps : 0 à la surface, 1 sous terre. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Fissureur") float GetDepth() const { return Ground.Depth; }
@@ -59,6 +60,8 @@ private:
 		FBSFloorPatch Floor;
 		int32 Seed = 0;
 		float CrustLeft = 0.f;
+		float EmberLeft = 0.f;
+		int32 EmberBeat = 0;
 		/** Déjà frappés par le front : une fois par héros et par fissure. */
 		TArray<TWeakObjectPtr<AActor>> Struck;
 	};

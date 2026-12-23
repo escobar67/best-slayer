@@ -152,6 +152,7 @@ int main(int Argc, char** Argv)
 				Zone.Age = T;
 				if (T < Tele && static_cast<int>(T * 60.f) % 9 == 0) { BSEnemyFx::FissureCrust(S, C, Zone, ZoneFloor, std::fmod(T * 3.1f, 1.f) * T / Tele); }
 				if (Once(T, Dt, Tele)) { BSEnemyFx::FissureErupt(S, C, Zone, ZoneFloor, Lava); }
+				if (T >= Tele && static_cast<int>(T / Lava.EmberEvery) != static_cast<int>((T - Dt) / Lava.EmberEvery)) { BSEnemyFx::FissureEmber(S, C, Zone, ZoneFloor, 3, static_cast<int>(T / Lava.EmberEvery), Lava); }
 			},
 			DrawZone,
 			[&] { DrawBody(Beast, BeastAt + FVector(0, 0, Relief(BeastAt))); DrawRock(Zone, ZoneFloor, 3); }},
@@ -159,6 +160,7 @@ int main(int Argc, char** Argv)
 			[&](FBSVfxSim& S, float T, float Dt) {
 				Zone.Age = T;
 				if (Once(T, Dt, Tele)) { BSEnemyFx::FissureErupt(S, C, Zone, ZoneFloor, Lava); }
+				if (T >= Tele && static_cast<int>(T / Lava.EmberEvery) != static_cast<int>((T - Dt) / Lava.EmberEvery)) { BSEnemyFx::FissureEmber(S, C, Zone, ZoneFloor, 3, static_cast<int>(T / Lava.EmberEvery), Lava); }
 			},
 			[&](FBSVfxMesh& G, FBSVfxMesh& D) {
 				for (int I = 0; I < 3; ++I) { BSEnemyFx::SlamCone(G, FBSFloorPatch(), Crowd[I], -Crowd[I].GetSafeNormal(), TankT.SlamReach(), TankT.SlamHalfAngle, std::min(TimeS / TankPrep, 1.f), TimeS, Red, Ref); }

@@ -465,6 +465,17 @@ BS_TEST(FBSFloorPatchTest, "BestSlayer.Enemies.Fx.OmensFollowTheGround")
 	bool bBuried = false;
 	for (int32 Y = -200; Y <= 200; Y += 5) { bBuried |= Floor.Z(FVector(0, Y, 0)) < (Y > 100 ? 59.9f : -0.1f); }
 	BS_FALSE("jamais sous le sol au bord d'une marche", bBuried);
+	BS_NEAR("rien ne flotte au pied de la marche", Floor.Z(FVector(0, 90, 0)), 0.0, 0.01);
+	BS_NEAR("et le dessus commence à son bord", Floor.Z(FVector(0, 112, 0)), 60.0, 0.01);
+	FBSVfxMesh Cone;
+	BSEnemyFx::SlamCone(Cone, Floor, FVector::ZeroVector, FVector(0, 1, 0), 180.f, 30.f, 0.5f, 0.f, FLinearColor(1.f, 0.f, 0.f), 4.f);
+	bool bAcross = false;
+	for (int32 I = 0; I + 2 < Cone.Vertices.Num(); I += 3)
+	{
+		const double Za = Cone.Vertices[I].Z, Zb = Cone.Vertices[I + 1].Z, Zc = Cone.Vertices[I + 2].Z;
+		bAcross |= FMath::Max(Za, FMath::Max(Zb, Zc)) > 55.0 && FMath::Min(Za, FMath::Min(Zb, Zc)) < 50.0;
+	}
+	BS_FALSE("aucun voile tendu en travers de la marche", bAcross);
 	BS_NEAR("au-dessus du vide, la hauteur des pieds", Floor.Z(FVector(255, -60, 0)), 0.0, 0.01);
 	const int32 Before = Probes;
 	Floor.Z(FVector(90, -60, 0));
@@ -529,6 +540,15 @@ BS_TEST(FBSFissureSlabsTest, "BestSlayer.Enemies.Fx.FissureLiftsSlabsWithoutBran
 	BS_FALSE("aucun rameau lumineux au sol", bBranch);
 	Zone.Age = Zone.Telegraph + Zone.Rush + 0.1f;
 	BS_TRUE("dressées après le front", BSEnemyFx::SlabUp(Zone, 0.5f, Look) > 0.95f);
+	Glow.Vertices.Reset();
+	Glow.Colors.Reset();
+	BSEnemyFx::Fissure(Glow, Dust, Zone, Floor, 5, BSEnemyFx::FView(), Look);
+	float Burning = 0.f;
+	for (int32 I = 0; I < Glow.Vertices.Num(); ++I)
+	{
+		if (Glow.Colors[I].A > 0.05f) { Burning = FMath::Max(Burning, static_cast<float>(FMath::Abs(Glow.Vertices[I].Y))); }
+	}
+	BS_TRUE("tant qu'il brûle, le couloir se voit sur toute sa largeur", Burning > 0.88f * Zone.HalfWidthCm);
 	Look3();
 	BS_EQ("toujours le même nombre de sommets", Count, First);
 	Zone.Age = Zone.Telegraph + Zone.Rush + Zone.BurnTime;

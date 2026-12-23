@@ -229,7 +229,16 @@ void ABSFissureur::OnStep(float Dt)
 		break;
 	}
 	StepFissures(Dt);
-	DrawSlabs();
+}
+
+void ABSFissureur::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	// Une fois par image, pas à chaque pas fixe
+	if (!IsActorBeingDestroyed())
+	{
+		DrawSlabs();
+	}
 }
 
 void ABSFissureur::DressSlabs()
@@ -311,6 +320,13 @@ void ABSFissureur::DrawSlabs()
 		return;
 	}
 	SlabVertices = Rock.Vertices.Num();
+	// Unreal montre l'autre côté des triangles (voir BSArenaMeshBuilder) : sens inversé, normales toujours vers l'extérieur
+	for (int32 i = 0; i + 2 < Rock.Triangles.Num(); i += 3)
+	{
+		const int32 Second = Rock.Triangles[i + 1];
+		Rock.Triangles[i + 1] = Rock.Triangles[i + 2];
+		Rock.Triangles[i + 2] = Second;
+	}
 	Slabs->CreateMeshSection(0, Rock.Vertices, Rock.Triangles, Normals, Rock.UVs, Colors, NoTangents, false);
 }
 
@@ -365,6 +381,13 @@ void ABSFissureur::StepFissures(float Dt)
 			SendCue(Cue);
 			Fissures.RemoveAt(i);
 			continue;
+		}
+		Open.EmberLeft -= Dt;
+		if (Open.EmberLeft <= 0.f && Vfx)
+		{
+			Open.EmberLeft = Look.EmberEvery;
+			const int32 Beat = Open.EmberBeat++;
+			Vfx->Play(Middle, 0.6f, [&Zone, &Open, Beat, this](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::FissureEmber(Sim, Cfg, Zone, Open.Floor, Open.Seed, Beat, Look); });
 		}
 		if (Events.StrikeReach <= 0.f && !Events.bBurn)
 		{

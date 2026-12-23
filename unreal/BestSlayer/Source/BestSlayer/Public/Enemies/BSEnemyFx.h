@@ -16,7 +16,7 @@ struct FBSFissure;
 
 /**
  * Relief du sol sous une annonce : hauteurs lues à la demande sur une grille (jamais deux fois le même point), puis
- * interpolées. Au bord d'une marche, la hauteur du dessus gagne : l'annonce peut flotter d'une main, jamais s'enterrer.
+ * interpolées. Une case à cheval sur une marche est relue tous les 8 cm : l'annonce s'arrête au pied et reprend dessus.
  */
 class BESTSLAYER_API FBSFloorPatch
 {
@@ -35,8 +35,10 @@ public:
 
 private:
 	static constexpr float CellCm = 40.f;
-	/** Écart de hauteur d'une case au-delà duquel c'est une marche et non une pente (45°). */
-	static constexpr float StepCm = 40.f;
+	/** Une case qui penche plus que ça est relue finement : marche, îlot ou pente raide. */
+	static constexpr float RoughCm = 12.f;
+	static constexpr int32 FineSteps = 5;
+	static constexpr float FineCm = CellCm / FineSteps;
 
 	FVector Middle = FVector::ZeroVector;
 	FVector Corner = FVector::ZeroVector;
@@ -44,8 +46,14 @@ private:
 	FProbe Probe;
 	mutable TArray<float> Heights;
 	mutable TArray<uint8> Known;
+	/** Début du relevé fin de chaque case dans FineHeights ; -1 tant qu'elle n'en a pas. */
+	mutable TArray<int32> FineStart;
+	mutable TArray<float> FineHeights;
+	mutable TArray<uint8> FineKnown;
 
+	float Read(const FVector& At) const;
 	float Node(int32 X, int32 Y) const;
+	float FineNode(int32 Cell, int32 X, int32 Y, int32 I, int32 J) const;
 };
 
 namespace BSEnemyFx
@@ -87,6 +95,10 @@ namespace BSEnemyFx
 		float RiseTime = 0.14f;
 		/** Les dalles retombent sous cette part de chaleur. */
 		float SinkFrom = 0.3f;
+		/** Lueurs tenues pendant toute la brûlure ; portée en part de la largeur du couloir. */
+		float LightEnergy = 1.1f;
+		float LightRange = 2.2f;
+		float EmberEvery = 0.07f;
 
 		template <typename FGetter>
 		void Read(FGetter&& Get)
@@ -100,11 +112,15 @@ namespace BSEnemyFx
 			SlabRise = Get(TEXT("fissure_look.slab_rise"), 0.16f) * 100.f;
 			RiseTime = FMath::Max(Get(TEXT("fissure_look.slab_rise_time"), 0.14f), 0.01f);
 			SinkFrom = FMath::Max(Get(TEXT("fissure_look.sink_from_heat"), 0.3f), 0.01f);
+			LightEnergy = Get(TEXT("fissure_look.light_energy"), 1.1f);
+			LightRange = Get(TEXT("fissure_look.light_range_mult"), 2.2f);
+			EmberEvery = FMath::Max(Get(TEXT("fissure_look.ember_every"), 0.07f), 0.02f);
 		}
 	};
 	/**
 	 * Fissure : la terre noircit pendant l'annonce (bords exacts du couloir), une lueur sourd de l'axe sans jamais se ramifier,
-	 * puis le front ouvre une crevasse de lave qui refroidit pendant la brûlure. Seed : forme de la crevasse.
+	 * puis le front ouvre une crevasse de lave qui refroidit pendant la brûlure ; tant que le couloir brûle, sa terre rougeoie
+	 * sur toute la largeur dangereuse. Seed : forme de la crevasse.
 	 */
 	BESTSLAYER_API void Fissure(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FBSFissure& Zone, const FBSFloorPatch& Floor, int32 Seed, const FView& View, const FFissureLook& Look);
 
@@ -146,6 +162,9 @@ namespace BSEnemyFx
 	BESTSLAYER_API void FissureCrust(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSFissure& Zone, const FBSFloorPatch& Floor, float Along);
 	/** Le front court : langues de feu, roche et braises sur toute la longueur, au rythme de la course. */
 	BESTSLAYER_API void FissureErupt(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSFissure& Zone, const FBSFloorPatch& Floor, const FFissureLook& Look);
+	/** Pendant la brûlure, tous les EmberEvery : braises et fumée le long de la crevasse. Beat : numéro de la bouffée. */
+	BESTSLAYER_API void FissureEmber(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSFissure& Zone, const FBSFloorPatch& Floor, int32 Seed, int32 Beat,
+		const FFissureLook& Look);
 
 	/** Soigneur : l'impulsion sur la lanterne (bLantern) ou sur un corps soigné. */
 	BESTSLAYER_API void HealBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, bool bLantern, const FLinearColor& Color);
