@@ -415,6 +415,10 @@ void ABSMatchPlayerController::SetHalted(bool bOn)
 void ABSMatchPlayerController::HandleOfferOpen(bool bOpen)
 {
 	FlushPressedKeys();
+	if (UBSMatchHeroRig* R = Rig(); R && bOpen)
+	{
+		R->AbandonCharge(); // touches vidées par l'écran des cartes : la salve ne part pas à la reprise
+	}
 	ReleaseHero();
 }
 

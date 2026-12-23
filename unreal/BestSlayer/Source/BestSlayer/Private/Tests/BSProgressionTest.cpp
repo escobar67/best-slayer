@@ -348,6 +348,64 @@ BS_TEST(FBSProgressionNoUniqueTest, "BestSlayer.Progression.OffersWithoutUniqueG
 	BS_PASS;
 }
 
+BS_TEST(FBSProgressionRewardFloorTest, "BestSlayer.Progression.RewardKeepsItsMinimumRarity")
+{
+	using namespace BSProgressionTestUtil;
+	FBSRunProgression Run(Data());
+	Run.Begin(23, TEXT("complete"));
+	Run.AddPlayer(1, TEXT("severe"));
+	int32 RareSeen = 0;
+	const auto Holds = [&Run, &RareSeen](int32 OfferId, int32 Floor)
+	{
+		const FBSLootOffer* O = Run.Offers().Find(OfferId);
+		if (!O || !O->bBoss || O->Cards.Num() != 3) { return false; }
+		for (const FBSItemDef& C : O->Cards)
+		{
+			RareSeen += Floor == 1 && C.RarityRank() == 1 ? 1 : 0;
+			if (C.RarityRank() < Floor && C.Id != Data().Items.FallbackItem) { return false; }
+		}
+		return true;
+	};
+	BSP_EQ(FBSItemCatalog::RarityRank(TEXT("rare")), 1);
+	for (int32 n = 0; n < 60; ++n)
+	{
+		// Faille : « rare » ou mieux, relance comprise ; sans précision, une récompense reste épique
+		Run.RerollState().SetRemaining(1, 3);
+		const int32 Rift = Run.OpenOffer(1, true, 0, TEXT("rare"));
+		BSP_TRUE(Holds(Rift, 1));
+		BSP_TRUE(Run.Reroll(1, Rift) == EBSOfferRefusal::None);
+		BSP_TRUE(Holds(Rift, 1));
+		const int32 Epic = Run.OpenOffer(1, true);
+		BSP_TRUE(Holds(Epic, 3));
+		BSP_TRUE(Run.Reroll(1, Epic) == EBSOfferRefusal::None);
+		BSP_TRUE(Holds(Epic, 3));
+	}
+	BSP_TRUE(RareSeen > 60);   // la rareté du bas est bien proposée, pas seulement permise
+	BSP_EQ(Run.Player(1)->PityMisses, 0);   // une récompense ne touche pas la protection contre la malchance
+
+	// En réserve, une carte devenue invalide est remplacée sans descendre sous la rareté de l'offre
+	int32 Limited = 0;
+	int32 Replaced = 0;
+	for (uint64 Seed = 1; Seed <= 40; ++Seed)
+	{
+		FBSRunProgression Later(Data());
+		Later.Begin(Seed, TEXT("complete"));
+		Later.AddPlayer(1, TEXT("severe"));
+		const int32 Held = Later.OpenOffer(1, true, 0, TEXT("rare"));
+		const FBSItemDef Maxed = Later.Offers().Find(Held)->Cards[0];
+		if (Maxed.MaxStacks <= 0) { continue; }   // exemplaires sans limite : jamais invalide
+		++Limited;
+		for (int32 k = 0; k < 20 && Later.GiveItem(1, Maxed); ++k) {}
+		Later.RefreshOffer(1, Held);
+		const TArray<FBSItemDef>& Cards = Later.Offers().Find(Held)->Cards;
+		Replaced += Cards.Num() == 3 && Cards[0].Id != Maxed.Id ? 1 : 0;
+		for (const FBSItemDef& C : Cards) { BSP_TRUE(C.RarityRank() >= 1 || C.Id == Data().Items.FallbackItem); }
+	}
+	BSP_TRUE(Limited > 5);
+	BSP_EQ(Replaced, Limited);
+	BS_PASS;
+}
+
 BS_TEST(FBSProgressionUniqueLimitTest, "BestSlayer.Progression.UniqueLimitPerMatch")
 {
 	using namespace BSProgressionTestUtil;
