@@ -32,6 +32,7 @@
 #include "Tutorial/BSTrainingController.h"
 #include "Tutorial/BSTrainingHeroes.h"
 #include "UI/Menus/BSMenuHubActor.h"
+#include "UI/Menus/BSMenuTravel.h"
 #include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxWorld.h"
 
@@ -336,6 +337,7 @@ void ABSTutorialStage::HandleStruck(int32 Damage, const FString& Tag, int32 Inde
 void ABSTutorialStage::OnSettings()
 {
 	ZoneTint = Adapted(FBSMenuColor::Hex(0xE0331F)); // rouge du corps à corps, comme les annonces du Faucheur
+	if (Overlay.IsValid()) { Overlay->Danger.Melee = ZoneTint; }
 	if (ZoneInk != nullptr) { ZoneInk->SetVectorParameterValue(TEXT("Color"), BSTutorialStageDetail::Srgb(ZoneTint)); }
 }
 
@@ -484,7 +486,10 @@ void ABSTutorialStage::Strike()
 		Record(TEXT("telegraph_dodged"));
 		return;
 	}
-	Overlay->NoteHit();
+	const float ViewYaw = Player.IsValid() ? static_cast<float>(Player->GetControlRotation().Yaw) : 0.f;
+	Overlay->NoteHit(static_cast<float>(FRotator::NormalizeAxis((At - Feet).Rotation().Yaw - ViewYaw)));
+	if (FVector::Dist2D(At, Feet) < 60.0) { Overlay->Danger.NoteHurtAround(); } // au cœur de la zone, le coup n'a pas de côté
+	PlayAt(TEXT("hero.hurt"), Feet);
 	if (UBSMatchHeroRig* Rig = HeroRig()) { Rig->RumbleBy(0.45f); }
 }
 
@@ -805,5 +810,6 @@ void ABSTutorialGameMode::StartPlay()
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("Tutoriel : données illisibles, voir les erreurs au-dessus"));
 		Lesson->Destroy();
+		UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World, true)), true, BSMenuTravel::WaitingOptions());
 	}
 }

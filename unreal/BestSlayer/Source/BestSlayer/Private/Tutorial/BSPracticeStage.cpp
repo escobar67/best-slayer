@@ -27,6 +27,7 @@
 #include "Match/BSMatchPlay.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
 #include "Presentation/BSBossStage.h"
 #include "Presentation/BSCombatFx.h"
 #include "Presentation/BSRecyclerScraps.h"
@@ -133,6 +134,7 @@ bool ABSPracticeStage::Begin(ABSTrainingController& InPlayer)
 	Num(TEXT("intro.flash_alpha"), Show.IntroFlash);
 	Num(TEXT("phase.flash_alpha"), Show.PhaseFlash);
 	Num(TEXT("death.flash_alpha"), Show.DeathFlash);
+	BSFlatJsonLoader::LoadFile(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), TEXT("cards"), TEXT("card_art.json")), CardArt, Errors); // sans elle : emblème commun
 	OnSettings();
 	InPlayer.SetOverlay(Overlay);
 	return true;
@@ -329,7 +331,7 @@ void ABSPracticeStage::Summon(const FString& InBossId)
 	}
 	Dismiss();
 	const bool bDoor = InBossId == TEXT("contremaitre") && Door.IsValid();
-	const FVector Feet = bDoor ? FloorAt(BSWaveWorld::ToArena(Door->GetActorLocation(), GetActorLocation())) : FreePoint(BossFarM);
+	const FVector Feet = bDoor ? FloorAt(BSWaveWorld::ToArena(Door->GetActorLocation(), GetActorLocation())) : FreePoint(BossFarM, {BSWaveWorld::ToArena(HeroFeet(), GetActorLocation())}, 6.f);
 	const FVector Look = (HeroFeet() - Feet).GetSafeNormal2D();
 	const float YawDeg = static_cast<float>(Look.Rotation().Yaw);
 	const ABSBossBase* Default = CastChecked<ABSBossBase>(Class->GetDefaultObject());
@@ -413,14 +415,9 @@ void ABSPracticeStage::HandleAdds(ABSBossBase* Caller, FName Type, const TArray<
 {
 	using namespace BSPracticeStageDetail;
 	const FVector2D Me = BSWaveWorld::ToArena(HeroFeet(), GetActorLocation());
-	constexpr double Edge = ArenaHalfM - 2.f;
 	for (const FVector& Point : Points)
 	{
-		FVector2D At = BSWaveWorld::ToArena(Point, GetActorLocation());
-		// Jamais sur le héros : repoussé du même côté, ou au-delà du boss s'il est contre un mur
-		const FVector2D Away = At - Me;
-		if (Away.Size() < AddClearM) { At = Me + (Away.Size() > 0.1 ? Away.GetSafeNormal() : FVector2D(1.0, 0.0)) * static_cast<double>(AddClearM); }
-		At = FVector2D(FMath::Clamp(At.X, -Edge, Edge), FMath::Clamp(At.Y, -Edge, Edge));
+		FVector2D At = BSPractice::AddPoint(BSWaveWorld::ToArena(Point, GetActorLocation()), Me, AddClearM, ArenaHalfM - 2.f);
 		TArray<FVector2D> Taken;
 		for (const FAdd& Before : Adds) { Taken.Add(Before.Order.At); }
 		const bool bTaken = Taken.ContainsByPredicate([&At](const FVector2D& Other) { return FVector2D::Distance(At, Other) < AddApartM; });
@@ -610,6 +607,7 @@ void ABSPracticeStage::FillPause(FBSMenuRun& Run) const
 		}
 		FBSMenuPicked Card;
 		Card.Id = Item.Id;
+		Card.Emblem = BSTutorial::Emblem(CardArt, Item.Id, Item.Family, Item.Hero, Item.Kit);
 		Card.Name = Item.Name;
 		Card.Rarity = Item.Rarity;
 		Card.Description = Item.Description;
@@ -772,18 +770,24 @@ void ABSPracticeStage::ReadThreats()
 	const float Aspect = ViewH > 0 ? static_cast<float>(ViewW) / static_cast<float>(ViewH) : 16.f / 9.f;
 	const FVector Here = HeroFeet();
 	TArray<FBSMatchThreat> Found;
-	const auto Look = [&](const FVector& At, FBSMatchThreat::EKind Kind)
+	TArray<FVector2D> Shooters; // directions des tirs qui se préparent
+	const auto Look = [&](const FVector& At, FBSMatchThreat::EKind Kind, bool bRanged = false)
 	{
 		FBSMatchThreat T;
 		T.Kind = Kind;
 		T.DistM = static_cast<float>(FVector::Dist(Here, At)) * 0.01f;
 		T.Way = BSMatchPlay::EdgeWay(Camera->GetCameraRotation().UnrotateVector(At - Camera->GetCameraLocation()), TanHalf, Aspect, 0.95f);
-		if (T.DistM <= BSMatchPlay::ThreatFarM && T.Way.SizeSquared() > 0.5) { Found.Add(T); }
+		if (T.DistM <= BSMatchPlay::ThreatFarM && T.Way.SizeSquared() > 0.5)
+		{
+			Found.Add(T);
+			if (bRanged) { Shooters.Add(FVector2D(T.Way.X, T.Way.Y)); }
+		}
 	};
 	if (const ABSBossBase* Body = Boss.Get(); Body != nullptr && !Body->IsDead()) { Look(Body->GetActorLocation(), FBSMatchThreat::EKind::Boss); }
 	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead()) { Look(It->GetActorLocation(), It->IsWindingUp() ? FBSMatchThreat::EKind::Windup : FBSMatchThreat::EKind::Foe); }
+		const bool bWinding = It->IsWindingUp();
+		if (!It->IsDead()) { Look(It->GetActorLocation(), bWinding ? FBSMatchThreat::EKind::Windup : FBSMatchThreat::EKind::Foe, bWinding && It->IsA<ABSTireur>()); }
 	}
 	for (TActorIterator<ABSEnemyProjectile> It(GetWorld()); It; ++It)
 	{
@@ -797,6 +801,7 @@ void ABSPracticeStage::ReadThreats()
 		Seen.Kind = static_cast<FBSTrainingThreat::EKind>(T.Kind);
 		Seen.Way = FBSMenuPoint{static_cast<float>(T.Way.X), static_cast<float>(T.Way.Y)};
 		Seen.DistM = T.DistM;
+		Seen.bRanged = T.Kind == FBSMatchThreat::EKind::Windup && Shooters.ContainsByPredicate([&T](const FVector2D& Way) { return FVector2D::Distance(Way, FVector2D(T.Way.X, T.Way.Y)) < 0.001; });
 		Out.Add(Seen);
 	}
 }
@@ -947,6 +952,7 @@ void ABSPracticeGameMode::StartPlay()
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("Entraînement : données illisibles, voir les erreurs au-dessus"));
 		Floor->Destroy();
+		UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World, true)), true, BSMenuTravel::WaitingOptions());
 		return;
 	}
 	if (!FirstBoss.IsEmpty())

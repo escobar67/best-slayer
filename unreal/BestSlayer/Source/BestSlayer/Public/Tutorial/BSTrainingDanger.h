@@ -13,6 +13,8 @@ struct FBSTrainingThreat
 	EKind Kind = EKind::Foe;
 	FBSMenuPoint Way;
 	float DistM = 0.f;
+	/** Coup préparé qui sera un tir : vert acide avant même que l'orbe parte. */
+	bool bRanged = false;
 };
 
 /** Durées et tailles de la mise en scène des boss (feedback.json > boss_show). */
@@ -59,7 +61,7 @@ public:
 	/** Sous le HUD : bords rouges, bandes et éclat. Room : largeur que le panneau laisse libre. */
 	void PaintUnder(IBSMenuCanvas& C, const FBSMenuEnv& Env) const;
 	/** Sur le HUD : côté du coup, dangers hors de l'image, carte du boss. */
-	void PaintOver(IBSMenuCanvas& C, const FBSMenuEnv& Env, float Room) const;
+	void PaintOver(IBSMenuCanvas& C, const FBSMenuEnv& Env, float Room, float Zoom = 1.f) const;
 
 private:
 	float Clock = 0.f;

@@ -82,6 +82,8 @@ private:
 	float RevealAt = -1.f;
 	bool bStaged = false;
 	float PlayedS = 0.f;
+	/** assets/ui/cards/card_art.json : emblème de chaque carte prise, pour la pause. */
+	FBSFlatJson CardArt;
 	FDelegateHandle HurtHandle;
 
 	TWeakObjectPtr<ABSBossBase> Boss;

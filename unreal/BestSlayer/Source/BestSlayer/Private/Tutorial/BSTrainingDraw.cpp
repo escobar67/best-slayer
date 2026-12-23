@@ -71,7 +71,7 @@ void BSTrainingDraw::Crosshair(IBSMenuCanvas& C, const FBSTrainingAim& Aim, floa
 	}
 }
 
-void BSTrainingDraw::Labels(IBSMenuCanvas& C, const TArray<FBSMenuHubLabel>& List, bool bPad, float MarginPx)
+void BSTrainingDraw::Labels(IBSMenuCanvas& C, const TArray<FBSMenuHubLabel>& List, bool bPad, float MarginPx, float Zoom)
 {
 	using namespace BSMenuTint;
 	const FString KeyName(bPad ? TEXT("X") : TEXT("F"));
@@ -90,22 +90,24 @@ void BSTrainingDraw::Labels(IBSMenuCanvas& C, const TArray<FBSMenuHubLabel>& Lis
 		const float SubW = L.Sub.IsEmpty() ? 0.f : C.TextWidth(L.Sub, Small);
 		const float W = FMath::Max(KeyW + NameW, SubW) + 36.f;
 		const float H = L.Sub.IsEmpty() ? 46.f : 76.f;
-		const FBSMenuPoint Mid = BSMenuHub::ClampCenter(L.Anchor, {W * 0.5f, H * 0.5f}, C.Width(), IBSMenuCanvas::Height, MarginPx);
-		FBSMenuRect R{Mid.X - W * 0.5f, Mid.Y - H * 0.5f, W, H};
-		R.Y -= BSMenuHub::LiftToClear(R, Placed, BSMenuHub::LabelGapPx);
-		Placed.Add(R);
-		const FBSMenuLayer Layer(C, L.bInside ? 1.f : FMath::Clamp(1.25f - L.Distance * 0.045f, 0.62f, 1.f));
-		C.Box(R, InkGround.WithA(L.bInside ? 0.86f : 0.6f));
-		C.Box({R.X, R.Bottom() - 2.f, R.W, 2.f}, L.Tint.WithA(L.bInside ? 1.f : 0.55f));
+		const FBSMenuPoint Mid = BSMenuHub::ClampCenter(L.Anchor, {W * Zoom * 0.5f, H * Zoom * 0.5f}, C.Width(), IBSMenuCanvas::Height, MarginPx);
+		FBSMenuRect Seat{Mid.X - W * Zoom * 0.5f, Mid.Y - H * Zoom * 0.5f, W * Zoom, H * Zoom};
+		Seat.Y -= BSMenuHub::LiftToClear(Seat, Placed, BSMenuHub::LabelGapPx);
+		Placed.Add(Seat);
+		FBSTrainingScaled Big(C, Zoom, Seat.Y);
+		const FBSMenuRect R{Seat.X / Zoom, Seat.Y, W, H};
+		const FBSMenuLayer Layer(Big, L.bInside ? 1.f : FMath::Clamp(1.25f - L.Distance * 0.045f, 0.62f, 1.f));
+		Big.Box(R, InkGround.WithA(L.bInside ? 0.86f : 0.6f));
+		Big.Box({R.X, R.Bottom() - 2.f, R.W, 2.f}, L.Tint.WithA(L.bInside ? 1.f : 0.55f));
 		const float X = R.X + (W - KeyW - NameW) * 0.5f;
 		if (L.bInside)
 		{
-			BSMenuDraw::Key(C, X, R.Y + 32.f, KeyName);
+			BSMenuDraw::Key(Big, X, R.Y + 32.f, KeyName);
 		}
-		C.Text(X + KeyW, R.Y + 32.f, L.Text, Name);
+		Big.Text(X + KeyW, R.Y + 32.f, L.Text, Name);
 		if (!L.Sub.IsEmpty())
 		{
-			C.Text(R.X + W * 0.5f, R.Y + 62.f, L.Sub, Small.Aligned(EBSMenuAlign::Center));
+			Big.Text(R.X + W * 0.5f, R.Y + 62.f, L.Sub, Small.Aligned(EBSMenuAlign::Center));
 		}
 	}
 }

@@ -64,6 +64,7 @@ void FBSTutorialOverlay::OnTick(float Dt)
 	HitAge += Dt;
 	BannerAge += Dt;
 	ComboAge += Dt;
+	Danger.Tick(Dt);
 }
 
 void FBSTutorialOverlay::NoteDone(const FString& GoalId)
@@ -80,41 +81,45 @@ void FBSTutorialOverlay::NoteDone(const FString& GoalId)
 void FBSTutorialOverlay::Paint(IBSMenuCanvas& C) const
 {
 	using namespace BSTutorialScreensDetail;
+	const float Zoom = FMath::Clamp(Scale, 0.8f, 1.3f);
+	Danger.PaintUnder(C, Env);
 	const float BannerIn = Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(BannerAge, 0.f, 0.35f);
 	const float Banner = BannerAge < BannerS ? BannerIn * FMath::Clamp((BannerS - BannerAge) / 0.6f, 0.f, 1.f) : 0.f;
 	{
 		const FBSMenuLayer Seen(C, Opacity);
 		// Le bandeau de fin est seul à parler : les noms s'effacent dessous, puis reviennent
 		const FBSMenuLayer Layer(C, 1.f - Banner);
-		BSTrainingDraw::Labels(C, Labels, Env.bPad, Catalog.StationMarginPx);
+		BSTrainingDraw::Labels(C, Labels, Env.bPad, Catalog.StationMarginPx, Zoom);
 	}
+	float CueY = 990.f;
 	{
 		const FBSMenuLayer Seen(C, Opacity);
-		const float Zoom = FMath::Clamp(Scale, 0.8f, 1.3f);
 		PaintGuide(C);
 		BSTrainingDraw::Crosshair(C, Aim, Hero.Spread);
-		FBSTrainingScaled Low(C, Zoom, true);
-		PaintKeys(Low);
-		FBSTrainingScaled High(C, Zoom, false);
+		FBSTrainingScaled Low(C, Zoom, IBSMenuCanvas::Height);
+		CueY = PaintKeys(Low);
+		FBSTrainingScaled High(C, Zoom, 0.f);
+		const FBSMenuLayer Plate(High, 1.f - Banner); // le bandeau dit déjà la réussite
 		PaintPlate(High);
 	}
 	// Reproche, technique et réussite gardent toute leur force : l'opacité du HUD ne les efface pas
+	FBSTrainingScaled Cues(C, Zoom, IBSMenuCanvas::Height);
 	if (ComboAge < ComboS && HitAge >= CueS && !Combo.IsEmpty())
 	{
-		// Au même endroit que le reproche, qui passe avant elle
-		const FBSMenuLayer Layer(C, FMath::Clamp((ComboS - ComboAge) / 0.25f, 0.f, 1.f));
-		BSTrainingDraw::Ribbon(C, 892.f, Combo, BSMenuDraw::Strong(26.f), SteelLight);
+		// Juste au-dessus des touches, comme dans Godot : ni les pieds ni la zone ne sont couverts. Même endroit que le reproche, qui passe avant elle
+		const FBSMenuLayer Layer(Cues, FMath::Clamp((ComboS - ComboAge) / 0.25f, 0.f, 1.f));
+		BSTrainingDraw::Ribbon(Cues, CueY, Combo, BSMenuDraw::Strong(26.f), SteelLight);
 	}
 	if (HitAge < CueS)
 	{
-		const FBSMenuLayer Layer(C, FMath::Clamp((CueS - HitAge) / 0.4f, 0.f, 1.f));
+		const FBSMenuLayer Layer(Cues, FMath::Clamp((CueS - HitAge) / 0.4f, 0.f, 1.f));
 		const TArray<FString> Keys = BSTutorial::KeyNames({TEXT("dash")}, Env.bPad);
-		BSTrainingDraw::Ribbon(C, 892.f, Catalog.Texts.Format(TEXT("cue.telegraph_missed"), Keys), BSMenuDraw::Strong(28.f), Red);
+		BSTrainingDraw::Ribbon(Cues, CueY, Catalog.Texts.Format(TEXT("cue.telegraph_missed"), Keys), BSMenuDraw::Strong(28.f), Red);
 	}
 	if (BannerAge < BannerS)
 	{
 		const FBSMenuLayer Layer(C, Banner, 0.f, -16.f * (1.f - BannerIn));
-		BSTrainingDraw::Ribbon(C, 350.f + 450.f * FMath::Max(Scale - 1.f, 0.f), Catalog.T(TEXT("tuto.done")), BSMenuDraw::Title(76.f, GoldLight), Gold);
+		BSTrainingDraw::Ribbon(C, 350.f, Catalog.T(TEXT("tuto.done")), BSMenuDraw::Title(76.f, GoldLight), Gold);
 	}
 }
 
@@ -201,7 +206,7 @@ void FBSTutorialOverlay::PaintPlate(IBSMenuCanvas& C) const
 	C.Text(R.X + BSMenuDraw::KeyWidth(C, Menu) + 12.f, Hint, Catalog.T(TEXT("tuto.key.pause")), BSMenuDraw::Body(19.f));
 }
 
-void FBSTutorialOverlay::PaintKeys(IBSMenuCanvas& C) const
+float FBSTutorialOverlay::PaintKeys(IBSMenuCanvas& C) const
 {
 	using namespace BSTutorialScreensDetail;
 	struct FCell
@@ -246,7 +251,7 @@ void FBSTutorialOverlay::PaintKeys(IBSMenuCanvas& C) const
 	}
 	if (Cells.Num() == 0)
 	{
-		return;
+		return 990.f;
 	}
 	// Écran étroit : le bandeau passe sur deux rangées plutôt que de rétrécir le texte
 	const float Room = C.Width() - 96.f;
@@ -285,6 +290,7 @@ void FBSTutorialOverlay::PaintKeys(IBSMenuCanvas& C) const
 			X += Cell.W + Gap;
 		}
 	}
+	return 990.f - 48.f * static_cast<float>(Rows - 1);
 }
 
 void FBSTutorialOverlay::PaintGuide(IBSMenuCanvas& C) const
@@ -297,25 +303,26 @@ void FBSTutorialOverlay::PaintGuide(IBSMenuCanvas& C) const
 	}
 	const FBSMenuColor Tint = BSTutorial::LessonColor(BSTutorial::LessonOf(Goal->Id));
 	const float Margin = 74.f;
+	const float Zoom = FMath::Clamp(Scale, 0.8f, 1.3f);
 	const float W = C.Width();
 	const bool bSeen = Guide.bInFront && Guide.Anchor.X >= Margin && Guide.Anchor.X <= W - Margin && Guide.Anchor.Y >= 220.f && Guide.Anchor.Y <= 880.f;
 	const FString Far = FString::FromInt(FMath::Max(FMath::RoundToInt(Guide.Distance), 1)) + FString(TEXT(" m"));
 	if (bSeen)
 	{
 		// Au-dessus du nom de la station, sans le toucher
-		const float Y = Guide.Anchor.Y - 52.f;
-		C.Text(Guide.Anchor.X, Y, FString(TEXT("◆")), BSMenuDraw::Strong(30.f, Tint).Aligned(EBSMenuAlign::Center));
-		C.Text(Guide.Anchor.X + 22.f, Y - 2.f, Far, BSMenuDraw::Number(20.f, Ink));
+		const float Y = Guide.Anchor.Y - 52.f * Zoom;
+		C.Text(Guide.Anchor.X, Y, FString(TEXT("◆")), BSMenuDraw::Strong(30.f * Zoom, Tint).Aligned(EBSMenuAlign::Center));
+		C.Text(Guide.Anchor.X + 22.f * Zoom, Y - 2.f, Far, BSMenuDraw::Number(FMath::Max(20.f * Zoom, 18.f), Ink));
 		return;
 	}
 	// Hors champ : au bord, du côté où se tourner
 	const bool bRight = Guide.Anchor.X > W * 0.5f;
 	const float X = bRight ? W - Margin : Margin;
 	const float Y = FMath::Clamp(Guide.bInFront ? Guide.Anchor.Y : 540.f, 320.f, 780.f);
-	const FBSMenuRect R{X - 46.f, Y - 40.f, 92.f, 80.f};
+	const FBSMenuRect R{X - 46.f * Zoom, Y - 40.f * Zoom, 92.f * Zoom, 80.f * Zoom};
 	C.Gradient(R, true, {{0.f, InkGround.WithA(bRight ? 0.f : 0.8f)}, {1.f, InkGround.WithA(bRight ? 0.8f : 0.f)}});
-	C.Text(X, Y + 2.f, FString(bRight ? TEXT("›") : TEXT("‹")), BSMenuDraw::Strong(56.f, Tint).Aligned(EBSMenuAlign::Center));
-	C.Text(X, Y + 30.f, Far, BSMenuDraw::Number(20.f, Ink).Aligned(EBSMenuAlign::Center));
+	C.Text(X, Y + 2.f, FString(bRight ? TEXT("›") : TEXT("‹")), BSMenuDraw::Strong(56.f * Zoom, Tint).Aligned(EBSMenuAlign::Center));
+	C.Text(X, Y + 30.f * Zoom, Far, BSMenuDraw::Number(FMath::Max(20.f * Zoom, 18.f), Ink).Aligned(EBSMenuAlign::Center));
 }
 
 // ------------------------------------------------------------------------------------------- Forge et Faille

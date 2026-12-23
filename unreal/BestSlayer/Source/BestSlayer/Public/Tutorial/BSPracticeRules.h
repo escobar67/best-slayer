@@ -56,6 +56,8 @@ namespace BSPractice
 	BESTSLAYER_API TArray<FBSPracticeMod> Modifiers(const FBSPracticeCheats& Cheats);
 	/** XP qui manque pour passer exactement au niveau suivant (≥ 1). */
 	BESTSLAYER_API int32 XpToNextLevel(int32 Xp, int32 Needed);
+	/** Place d'un renfort : la place voulue, écartée à ClearM m du héros et tenue à EdgeM m du centre ; contre un mur, de l'autre côté. */
+	BESTSLAYER_API FVector2D AddPoint(const FVector2D& Wanted, const FVector2D& Hero, float ClearM, float EdgeM);
 	/** Outil de développement : absent des versions publiées. */
 	BESTSLAYER_API bool Available(bool bShipping);
 }

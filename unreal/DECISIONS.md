@@ -142,7 +142,7 @@ Décidé par le fil « Porter le tutoriel et l'entraînement » (2026-12-23), co
 - **T-07. Changer de héros au vestiaire recommence la liste**, parce que les gestes changent.
 - **T-08. Manette : X pour interagir, Vue pour ouvrir le panneau d'Entraînement.** Godot n'a pas de touche de manette pour ce panneau.
 - **T-09. Le panneau d'Entraînement tient le héros, le monde continue** (`LocalInput.hold` dans Godot). F1 ou Vue le referme, et Ctrl 1 à 4 appellent un boss même panneau ouvert.
-- **T-10. Entraînement absent des versions publiées**, comme dans Godot. L'adresse y ramène à l'accueil.
+- **T-10. Entraînement absent des versions publiées** (Shipping) : l'adresse y ramène à l'accueil. Il reste dans les paquets de développement, pour que les testeurs l'aient ; Godot le réserve à l'éditeur.
 - **T-11. Une enclume et un brasero marquent la station de forge.** Dans Godot, la station n'a qu'un nom.
 - **T-12. L'Entraînement a ses propres alertes de danger** (bords rouges du côté du coup, vie basse, flèches vers ce qui menace hors de l'image, carte du boss, bandes de cinéma) : `ABSMatchHud` ne dessine rien sans directeur de partie. Valeurs lues dans `feedback.json > boss_show`, teintes adaptées au mode daltonien.
 - **T-13. La barre de vie du boss attend que sa carte de nom s'efface**, sinon le nom s'affiche deux fois.

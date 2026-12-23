@@ -340,7 +340,10 @@ void ABSTrainingController::PlayerTick(float DeltaTime)
 	}
 	else
 	{
+		const FRotator Held = GetControlRotation();
+		const bool bHeld = Screen.IsValid();
 		Super::PlayerTick(DeltaTime);
+		if (bHeld) { SetControlRotation(Held); } // le stick droit ne tourne pas la caméra derrière un panneau
 		ReadKeys();
 	}
 	if (bOptions && Screen.IsValid())

@@ -1,5 +1,7 @@
 #include "Tutorial/BSTrainingDanger.h"
 
+#include "Tutorial/BSTrainingDraw.h"
+
 namespace BSTrainingDangerDetail
 {
 	using namespace BSMenuTint;
@@ -104,7 +106,7 @@ void FBSTrainingDanger::PaintUnder(IBSMenuCanvas& C, const FBSMenuEnv& Env) cons
 	}
 }
 
-void FBSTrainingDanger::PaintOver(IBSMenuCanvas& C, const FBSMenuEnv& Env, float Room) const
+void FBSTrainingDanger::PaintOver(IBSMenuCanvas& C, const FBSMenuEnv& Env, float Room, float Zoom) const
 {
 	using namespace BSTrainingDangerDetail;
 	const float H = IBSMenuCanvas::Height;
@@ -114,12 +116,12 @@ void FBSTrainingDanger::PaintOver(IBSMenuCanvas& C, const FBSMenuEnv& Env, float
 		const bool bNow = T.Kind != FBSTrainingThreat::EKind::Foe;
 		const bool bWindup = T.Kind == FBSTrainingThreat::EKind::Windup;
 		const float Near = FMath::Clamp(1.f - T.DistM / FarM, 0.25f, 1.f);
-		const float A = bNow ? FMath::Max(Near, 0.75f) : FMath::Max(0.7f * Near, 0.5f);
-		const float Reach = FMath::Min(Room * 0.34f / FMath::Max(FMath::Abs(T.Way.X), 0.001f), H * 0.25f / FMath::Max(FMath::Abs(T.Way.Y), 0.001f));
+		const float A = bNow ? FMath::Max(Near, 0.75f) : FMath::Max(0.85f * Near, 0.7f);
+		const float Reach = FMath::Min(Room * 0.36f / FMath::Max(FMath::Abs(T.Way.X), 0.001f), H * 0.25f / FMath::Max(FMath::Abs(T.Way.Y), 0.001f));
 		const FBSMenuPoint At{Mid.X + T.Way.X * Reach, Mid.Y + T.Way.Y * Reach};
 		const float Beat = bWindup && !Env.bReduceMotion ? 1.f + 0.18f * FMath::Abs(FMath::Sin(Clock * 9.f)) : 1.f;
-		const float Px = (T.Kind == FBSTrainingThreat::EKind::Boss ? 58.f : (bNow ? 46.f : 34.f)) * Beat;
-		const FBSMenuColor Tint = T.Kind == FBSTrainingThreat::EKind::Shot ? Shot : Melee;
+		const float Px = (T.Kind == FBSTrainingThreat::EKind::Boss ? 58.f : (bNow ? 46.f : 40.f)) * Beat * Zoom;
+		const FBSMenuColor Tint = T.bRanged || T.Kind == FBSTrainingThreat::EKind::Shot ? Shot : Melee;
 		const FBSMenuRect Seat{At.X - Px * 0.36f, At.Y - Px * 0.36f, Px * 0.72f, Px * 0.72f};
 		C.Glow(Seat, Px * 0.5f, InkGround.WithA(0.75f * A));
 		C.Text(At.X, At.Y + Px * 0.34f, FString(Arrow(T.Way)), BSMenuDraw::Strong(Px, Tint.WithA(A)).Aligned(EBSMenuAlign::Center));
@@ -133,16 +135,18 @@ void FBSTrainingDanger::PaintOver(IBSMenuCanvas& C, const FBSMenuEnv& Env, float
 	{
 		// Épithète, nom, filet à la couleur du boss : sous sa barre de vie, le boss reste visible
 		const float In = Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(CardAge, 0.f, 0.35f);
-		const FBSMenuLayer Layer(C, In * FMath::Clamp((Show.CardS - CardAge) / 0.5f, 0.f, 1.f));
+		FBSTrainingScaled Big(C, Zoom, 0.f);
+		const float Center = Mid.X / Zoom;
+		const FBSMenuLayer Layer(Big, In * FMath::Clamp((Show.CardS - CardAge) / 0.5f, 0.f, 1.f));
 		const FBSMenuTextStyle Name = BSMenuDraw::Title(Show.NamePx).Aligned(EBSMenuAlign::Center);
 		const FBSMenuTextStyle Sub = BSMenuDraw::Label(Show.EpithetPx, Copper).Aligned(EBSMenuAlign::Center);
 		const FString Upper = BSMenuFormat::Upper(CardSub);
-		const float Wide = FMath::Min(FMath::Max(C.TextWidth(CardName, Name), C.TextWidth(Upper, Sub)) + 420.f, Room - 40.f);
+		const float Wide = FMath::Min(FMath::Max(Big.TextWidth(CardName, Name), Big.TextWidth(Upper, Sub)) + 420.f, Room / Zoom - 40.f);
 		const float Top = 136.f;
-		C.Gradient({Mid.X - Wide * 0.5f, Top, Wide, 132.f}, true, {{0.f, InkGround.WithA(0.f)}, {0.25f, InkGround.WithA(0.72f)}, {0.75f, InkGround.WithA(0.72f)}, {1.f, InkGround.WithA(0.f)}});
-		C.Text(Mid.X, Top + 32.f, Upper, Sub);
-		C.Text(Mid.X, Top + 94.f, CardName, Name, Env.bReduceMotion ? 1.f : 1.18f - 0.18f * In);
+		Big.Gradient({Center - Wide * 0.5f, Top, Wide, 132.f}, true, {{0.f, InkGround.WithA(0.f)}, {0.25f, InkGround.WithA(0.72f)}, {0.75f, InkGround.WithA(0.72f)}, {1.f, InkGround.WithA(0.f)}});
+		Big.Text(Center, Top + 32.f, Upper, Sub);
+		Big.Text(Center, Top + 94.f, CardName, Name, Env.bReduceMotion ? 1.f : 1.18f - 0.18f * In);
 		const float Rule = Wide * 0.8f * In;
-		C.Gradient({Mid.X - Rule * 0.5f, Top + 116.f, Rule, 2.f}, true, {{0.f, CardTint.WithA(0.f)}, {0.5f, CardTint}, {1.f, CardTint.WithA(0.f)}});
+		Big.Gradient({Center - Rule * 0.5f, Top + 116.f, Rule, 2.f}, true, {{0.f, CardTint.WithA(0.f)}, {0.5f, CardTint}, {1.f, CardTint.WithA(0.f)}});
 	}
 }

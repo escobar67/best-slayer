@@ -11,6 +11,21 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Porter le tutoriel et l'entraînement vers Unreal ») : **tutoriel et mode Entraînement portés en
+  C++ Unreal** (`src/levels/tutorial`, `src/ui/practice_panel.gd`), dans `Tutorial/` seulement : liste de dix actions, zone
+  rouge à esquiver, autel, Faille, forge, vestiaire ; quatre boss à la demande, relances, réglages, cartes de niveau,
+  alertes de danger, entrée et mort des boss. 512/512 au cloud (9 tests `BestSlayer.Tutorial` et `BestSlayer.Practice`),
+  `check-engine.sh` sans erreur. **Jamais compilé avec MSVC ni vu dans le moteur.** Choix : `unreal/DECISIONS.md` § 5.
+  Aperçus : `/mnt/project-files/unreal/tutoriel-apercus/`.
+  **À brancher hors du dossier** : (1) `BSMenuCatalog.cpp`, retirer `tutorial` et `practice` de `HiddenEntries` ; (2)
+  `UBSMenuSubsystem::OnMenuEvent`, ouvrir `ABSTutorialGameMode::Address` et l'adresse de `ABSPracticeGameMode`, et demander
+  l'accueil au retour (`bSkipHome`) ; (3) `UBSBossStage::RepairDoor()` public, appelé par `ABSPracticeStage::Summon`, sinon
+  la porte reste défoncée au deuxième Contremaître ; (4) texte « Quitter » de la pause quand `bTraining` ; (5) vérifier
+  ZQSD et 1-2-3 sur un clavier AZERTY (`ABSMatchPlayerController`) ; (6) textes de T-21 dans `fr.po`.
+  **Attend le PC** : compilation, contraste de la zone rouge au sol, mort face à chaque boss, tutoriel avec les quatre héros.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh tutoriel` ; en jeu, `open
+  L_Fonderie?game=/Script/BestSlayer.BSTutorialGameMode?BSHero=severe` et
+  `open L_Fonderie?game=/Script/BestSlayer.BSPracticeGameMode?BSHero=severe?BSBoss=crapaud`.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 2, trois lots relus avant fusion** : Sévère 6/10
   (PR 495), matières 5/10 (PR 499), sons 5 à 6/10 (PR 496). 8 corrections tenues dans le code, 11 rouvertes, 15 nouveaux écarts.
   À savoir au retour du PC : `matin.ps1` allume les animateurs, le jeu normal les éteint (C16), donc il masque les sons de boss muets (S01).

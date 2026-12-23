@@ -82,3 +82,28 @@ bool BSPractice::Available(bool bShipping)
 {
 	return !bShipping;
 }
+
+FVector2D BSPractice::AddPoint(const FVector2D& Wanted, const FVector2D& Hero, float ClearM, float EdgeM)
+{
+	const double Edge = static_cast<double>(EdgeM);
+	const double Clear = static_cast<double>(ClearM);
+	const auto Inside = [Edge](const FVector2D& At) { return FVector2D(FMath::Clamp(At.X, -Edge, Edge), FMath::Clamp(At.Y, -Edge, Edge)); };
+	const FVector2D Kept = Inside(Wanted);
+	const FVector2D Away = Kept - Hero;
+	if (Away.Size() >= Clear)
+	{
+		return Kept;
+	}
+	const FVector2D Way = Away.Size() > 0.1 ? Away * (1.0 / Away.Size()) : FVector2D(1.0, 0.0);
+	// Du même côté, puis en face, puis vers le centre : la première place que le mur ne ramène pas sur le héros
+	const FVector2D ToMiddle = Hero.Size() > 0.1 ? Hero * (-1.0 / Hero.Size()) : FVector2D(0.0, 1.0);
+	for (const FVector2D& Dir : {Way, Way * -1.0, ToMiddle})
+	{
+		const FVector2D At = Inside(Hero - Dir * -Clear);
+		if ((At - Hero).Size() >= Clear - 0.01)
+		{
+			return At;
+		}
+	}
+	return Inside(Hero - ToMiddle * -Clear);
+}

@@ -382,6 +382,15 @@ BS_TEST(FBSPracticeRulesTest, "BestSlayer.Practice.Regles")
 	BS_NEAR("×0,3", Mods[4].Value, 0.3, 1e-6);
 	BS_EQ("XP jusqu'au niveau", BSPractice::XpToNextLevel(30, 100), 70);
 	BS_EQ("au moins 1", BSPractice::XpToNextLevel(100, 100), 1);
+	const FVector2D Wall(26.0, 0.0);
+	for (const FVector2D& Wanted : {FVector2D(27.0, 0.0), FVector2D(26.0, 0.0), FVector2D(24.0, 1.0), FVector2D(40.0, 0.0)})
+	{
+		const FVector2D At = BSPractice::AddPoint(Wanted, Wall, 5.f, 28.f);
+		BS_TRUE("renfort jamais sur le héros, même contre un mur", (At - Wall).Size() > 4.98 && FMath::Abs(At.X) <= 28.0 && FMath::Abs(At.Y) <= 28.0);
+	}
+	const FVector2D Corner(28.0, 28.0);
+	BS_TRUE("ni dans un coin", (BSPractice::AddPoint(Corner, Corner, 5.f, 28.f) - Corner).Size() > 4.98);
+	BS_TRUE("place libre gardée", (BSPractice::AddPoint(FVector2D(3.0, 4.0), Wall, 5.f, 28.f) - FVector2D(3.0, 4.0)).Size() < 0.01);
 	BS_TRUE("absent d'une version publiée", BSPractice::Available(false) && !BSPractice::Available(true));
 	FBSPracticeMeter Meter;
 	Meter.Reset(0);

@@ -64,13 +64,13 @@ protected:
 };
 
 /**
- * Surface agrandie (option « Taille du HUD ») : l'écran paraît plus étroit d'autant, et le dessin reste accroché en haut
- * ou en bas. Tout ce qui se centre sur Width() reste centré.
+ * Surface agrandie (option « Taille du HUD ») : l'écran paraît plus étroit d'autant, et le dessin reste accroché à
+ * la hauteur InHook (0 : haut, Height : bas). Tout ce qui se centre sur Width() reste centré.
  */
 class BESTSLAYER_API FBSTrainingScaled : public IBSMenuCanvas
 {
 public:
-	FBSTrainingScaled(IBSMenuCanvas& InOut, float InScale, bool bFromBottom) : Out(InOut), K(InScale), Hook(bFromBottom ? Height : 0.f) {}
+	FBSTrainingScaled(IBSMenuCanvas& InOut, float InScale, float InHook) : Out(InOut), K(InScale), Hook(InHook) {}
 	virtual float Width() const override { return Out.Width() / K; }
 	virtual float TextWidth(const FString& Text, const FBSMenuTextStyle& Style) const override { return Out.TextWidth(Text, Style.At(TextPx(Style.Px))) / K; }
 	virtual FBSMenuPoint ImageSize(const FString& Path) const override { return Out.ImageSize(Path); }
@@ -96,7 +96,7 @@ namespace BSTrainingDraw
 {
 	BESTSLAYER_API void Crosshair(IBSMenuCanvas& C, const FBSTrainingAim& Aim, float Spread);
 	/** Noms posés dans le monde ; la station à portée montre sa touche. Même rendu que le hub, touche « X » à la manette. */
-	BESTSLAYER_API void Labels(IBSMenuCanvas& C, const TArray<FBSMenuHubLabel>& List, bool bPad, float MarginPx);
+	BESTSLAYER_API void Labels(IBSMenuCanvas& C, const TArray<FBSMenuHubLabel>& List, bool bPad, float MarginPx, float Zoom = 1.f);
 	/** Suite de pastilles de touches ; renvoie le bord droit. */
 	BESTSLAYER_API float Keys(IBSMenuCanvas& C, float X, float BaselineY, const TArray<FString>& Names);
 	BESTSLAYER_API float KeysWidth(const IBSMenuCanvas& C, const TArray<FString>& Names);

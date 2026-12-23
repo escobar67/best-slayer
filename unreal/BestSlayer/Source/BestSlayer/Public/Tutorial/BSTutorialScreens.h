@@ -4,6 +4,7 @@
 // (forge, Faille, cartes, vestiaire). Mêmes primitives que les menus : dessinés par Slate dans le jeu, par les aperçus au cloud.
 
 #include "CoreMinimal.h"
+#include "Tutorial/BSTrainingDanger.h"
 #include "Tutorial/BSTrainingDraw.h"
 #include "Tutorial/BSTutorialModel.h"
 #include "UI/Menus/BSMenuCatalog.h"
@@ -36,7 +37,10 @@ public:
 	/** Une action vient d'être réussie : elle reste cochée un instant ; la dernière lance la bannière. */
 	void NoteDone(const FString& GoalId);
 	/** Le héros était dans la zone à l'impact. */
-	void NoteHit() { HitAge = 0.f; }
+	/** Coup reçu dans la zone rouge ; TurnDeg : côté d'où il vient (0 devant, 90 à droite). */
+	void NoteHit(float TurnDeg = 0.f) { HitAge = 0.f; Danger.NoteHurt(TurnDeg); }
+	/** Bord rouge du coup reçu, le même qu'à l'Entraînement. */
+	FBSTrainingDanger Danger;
 	/** Une technique du héros vient de se jouer (charge prête, percée touchée…) : elle est nommée un instant. */
 	void NoteCombo(const FString& Text) { Combo = Text; ComboAge = 0.f; }
 	bool IsFlashing() const { return FlashAge < FBSTutorialModel::DoneFlashS && !FlashId.IsEmpty(); }
@@ -56,7 +60,8 @@ private:
 	FString Combo;
 	float ComboAge = 99.f;
 	void PaintPlate(IBSMenuCanvas& C) const;
-	void PaintKeys(IBSMenuCanvas& C) const;
+	/** Rend la ligne de base libre au-dessus du bandeau des touches. */
+	float PaintKeys(IBSMenuCanvas& C) const;
 	void PaintGuide(IBSMenuCanvas& C) const;
 };
 

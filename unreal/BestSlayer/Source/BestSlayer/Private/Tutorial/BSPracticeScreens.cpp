@@ -28,16 +28,16 @@ void FBSPracticeOverlay::Paint(IBSMenuCanvas& C) const
 	Danger.PaintUnder(C, Env);
 	if (!bDown)
 	{
-		Danger.PaintOver(C, Env, Room);
+		Danger.PaintOver(C, Env, Room, FMath::Clamp(Scale, 0.8f, 1.3f));
 	}
 	const FBSMenuLayer Seen(C, Opacity);
 	BSTrainingDraw::Crosshair(C, Aim, Hero.Spread);
 	const float Zoom = FMath::Clamp(Scale, 0.8f, 1.3f);
-	FBSTrainingScaled Low(C, Zoom, true);
+	FBSTrainingScaled Low(C, Zoom, IBSMenuCanvas::Height);
 	BSTrainingDraw::Vitals(Low, Hero, Env.bPad, bShield, Room / Zoom);
 	if (!Boss.IsEmpty() && Danger.BarAlpha() > 0.01f)
 	{
-		FBSTrainingScaled High(C, Zoom, false);
+		FBSTrainingScaled High(C, Zoom, 0.f);
 		const FBSMenuLayer BarIn(High, Danger.BarAlpha());
 		const float W = FMath::Min(780.f, Room / Zoom - 120.f);
 		const float X = (Room / Zoom - W) * 0.5f;
@@ -61,7 +61,8 @@ void FBSPracticeOverlay::Paint(IBSMenuCanvas& C) const
 	}
 	if (bDown)
 	{
-		BSTrainingDraw::Ribbon(C, 560.f, FString(TEXT("À terre. Tu reviens dans l'arène.")), BSMenuDraw::Strong(30.f), Red);
+		FBSTrainingScaled Middle(C, Zoom, 560.f);
+		BSTrainingDraw::Ribbon(Middle, 560.f, FString(TEXT("À terre. Tu reviens dans l'arène.")), BSMenuDraw::Strong(30.f), Red);
 	}
 }
 
