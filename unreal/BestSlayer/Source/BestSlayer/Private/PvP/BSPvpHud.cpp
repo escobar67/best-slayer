@@ -915,9 +915,9 @@ namespace BSPvpHudViewImpl
 		{
 			// Brèche ouverte : son compte à rebours est le seul grand chiffre, l'horloge passe dessous
 			const FString Left = Seconds(H, H.BreachLeft);
-			const float X = Cx - (K.IconPx + 12.f + C.TextWidth(Left, TitleFont, K.BreachOpenPx)) * 0.5f;
+			const float X = Cx - (K.IconPx + 12.f + C.TextWidth(Left, Num, K.BreachOpenPx)) * 0.5f;
 			BSPvpDraw::Glyph(C, TEXT("herse_open"), FBSMenuRect{X, Y + K.BreachOpenPx * 0.34f, K.IconPx, K.IconPx}, Pal.Ink.WithA(HerseAlpha(H)));
-			C.Text(X + K.IconPx + 12.f, Y, Left, TitleFont, K.BreachOpenPx, Pal.Ink);
+			C.Text(X + K.IconPx + 12.f, Y, Left, Num, K.BreachOpenPx, Pal.Ink);
 			Y += K.BreachOpenPx * 1.2f;
 			BSPvpDraw::Rule(C, Cx, Y, 96.f, RuleColor);
 			Y += 8.f;
@@ -932,11 +932,11 @@ namespace BSPvpHudViewImpl
 			Y += 8.f;
 			const FString Left = BSPvpHudModel::ClockText(H.BreachLeft);
 			const FString Boss = H.NextBoss >= 0 ? H.Tr(TEXT("pvp.hud.boss_sign")) : FString();
-			const float LeftW = C.TextWidth(Left, TitleFont, K.BreachPx);
+			const float LeftW = C.TextWidth(Left, Num, K.BreachPx);
 			const float BossW = Boss.IsEmpty() ? 0.f : C.TextWidth(Boss, Tech, K.LabelPx) + 12.f;
 			const float X = Cx - (K.IconPx + 10.f + LeftW + BossW) * 0.5f;
 			BSPvpDraw::Glyph(C, TEXT("herse"), FBSMenuRect{X, Y + 3.f, K.IconPx, K.IconPx}, Pal.Ink.WithA(HerseAlpha(H)));
-			C.Text(X + K.IconPx + 10.f, Y - 2.f, Left, TitleFont, K.BreachPx, Pal.Ink);
+			C.Text(X + K.IconPx + 10.f, Y - 2.f, Left, Num, K.BreachPx, Pal.Ink);
 			C.Text(X + K.IconPx + 22.f + LeftW, Y + (K.BreachPx - K.LabelPx) * 0.7f, Boss, Tech, K.LabelPx, Pal.Ink);
 			Y += K.BreachPx * 1.25f;
 		}
@@ -951,11 +951,11 @@ namespace BSPvpHudViewImpl
 		const FString Breach = H.bBreachOpen ? Seconds(H, H.BreachLeft) : BSPvpHudModel::ClockText(H.BreachLeft);
 		const FString ClockText = BSPvpHudModel::ClockText(H.Clock);
 		const float Icon = H.Cfg.Clock.IconPx - 4.f;
-		const float Bw = C.TextWidth(Breach, TitleFont, Px);
+		const float Bw = C.TextWidth(Breach, Num, Px);
 		const float X = R.X + R.W * 0.5f - (Icon + 46.f + Bw + C.TextWidth(ClockText, Num, Px)) * 0.5f;
 		BSPvpDraw::Glyph(C, H.bBreachOpen ? TEXT("herse_open") : TEXT("herse"), FBSMenuRect{X, R.Y + 5.f, Icon, Icon}, Pal.Ink.WithA(HerseAlpha(H)));
 		C.Disc(FBSMenuPoint{X + Icon + 28.f + Bw, R.Y + Px * 0.66f}, 2.5f, Pal.Ink.WithA(0.6f));
-		C.Text(X + Icon + 10.f, R.Y, Breach, TitleFont, Px, Pal.Ink);
+		C.Text(X + Icon + 10.f, R.Y, Breach, Num, Px, Pal.Ink);
 		C.Text(X + Icon + 46.f + Bw, R.Y, ClockText, Num, Px, H.bSudden ? BSPvpDraw::Mix(Pal.Alert, Pal.Ink, 0.25f) : Pal.Ink.WithA(0.85f));
 	}
 
