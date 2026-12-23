@@ -226,7 +226,7 @@
   "lampe_eteinte": {
    "materials": [
     "Acier",
-    "Vide",
+    "Cadran",
     "Rouille",
     "Fonte"
    ],
@@ -269,7 +269,8 @@
     "Acier",
     "Rouille",
     "Cuivre",
-    "Cadran"
+    "Cadran",
+    "Charbon"
    ],
    "box": [
     [
@@ -316,6 +317,7 @@
     "Rouille",
     "Cuivre",
     "Cadran",
+    "Charbon",
     "Verdi"
    ],
    "box": [
@@ -356,6 +358,7 @@
     "PierreTaille",
     "Rouille",
     "Acier",
+    "Braise",
     "Cuivre",
     "Charbon"
    ],
@@ -378,13 +381,13 @@
    ],
    "box": [
     [
-     -1.15,
+     -1.38,
      0.0,
      0.0
     ],
     [
-     1.15,
-     1.8,
+     1.38,
+     2.376,
      0.3
     ]
    ]

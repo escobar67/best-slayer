@@ -476,7 +476,7 @@ def lampe_droite(k):
 @module("lampe_eteinte", ground=False)
 def lampe_eteinte(k):
     """Même réglette, tube mort."""
-    straight_lamp(k, "Vide")
+    straight_lamp(k, "Cadran")
 
 
 @module("lampe_pendante", ground=False)
@@ -510,7 +510,10 @@ def gauge(k, p, r=0.16):
     x, y, z = p
     k.lathe("Cuivre", p, (0, 0, -1), [(r, -0.06), (r, 0.03), (r * 0.9, 0.05)], 20)
     k.lathe("Cadran", (x, y, z - 0.03), (0, 0, -1), [(r * 0.8, 0), (r * 0.8, 0.024)], 20)
-    k.beam("Acier", (x, y, z - 0.062), (x + r * 0.5, y + r * 0.42, z - 0.062), 0.012, 0.014, 0.0, (0, 0, 1))
+    for i in range(9):   # graduations, puis aiguille
+        a = math.radians(-40 + 32.5 * i)
+        k.beam("Charbon", (x + math.cos(a) * r * 0.56, y + math.sin(a) * r * 0.56, z - 0.058), (x + math.cos(a) * r * 0.74, y + math.sin(a) * r * 0.74, z - 0.058), r * 0.1, 0.006, 0.0, (0, 0, 1))
+    k.beam("Charbon", (x, y, z - 0.062), (x + r * 0.5, y + r * 0.42, z - 0.062), 0.012, 0.014, 0.0, (0, 0, 1))
 
 
 def wheel_valve(k, p, d, r):
@@ -780,12 +783,13 @@ def machine_volant(k):
 
 # --- haut-fourneau ---------------------------------------------------------------------------------------------------
 FUR = ARENA["forges"]["furnace"]
+MOUTH = (0.30, 1.32)   # gueule modélisée : demi-largeur (part de la largeur du four), hauteur (× mouth_height du jeu)
 
 
 @module("haut_fourneau", moss=0.0)
 def haut_fourneau(k):
     """Haut-fourneau : origine sur l'axe de la travée, au sol, z = 0 à l'axe du four."""
-    w, h, mh = FUR["width"], FUR["height"], FUR["mouth_height"]
+    w, h, mh = FUR["width"], FUR["height"], FUR["mouth_height"] * MOUTH[1]
     rb = w / 2
     front = -rb * math.cos(math.pi / 8)
     k.box("PierreTaille", (0, 0.2, 0.1), (w + 0.9, 0.4, 3.9), 0.05)
@@ -813,7 +817,7 @@ def haut_fourneau(k):
                 off = 0.5 * (i % 2)
                 k.hull("PierreTaille", [V(x, y0 + 0.006, z) for x, z in bot], [V(x, y1 - 0.006, z) for x, z in top], 0.025)
                 del off
-    for yy in (mh + 0.95, 3.75, 4.75):
+    for yy in (mh + 0.95, 4.75):
         rr = rb * (1 - 0.3 * (yy - 0.4) / (h - 0.4)) + 0.05
         k.lathe("Rouille", (0, yy, 0), (0, 1, 0), [(rr / 1.0, 0), (rr, 0.26)], 8, 0.02, start=math.pi / 8)
         for f in range(8):
@@ -826,10 +830,23 @@ def haut_fourneau(k):
     for yy in (h + 1.6, h + 3.2, h + 4.8):
         k.lathe("Rouille", (0, yy, 0), (0, 1, 0), [(rb * 0.44, 0), (rb * 0.44, 0.14)], 28, 0.012)
     k.bolt_ring("Acier", (0, h + 0.36, 0), (0, 1, 0), rb * 0.7, 20, 0.05)
+    # évents : fentes de braise cerclées de fonte sur les trois faces visibles, la cuve se lit en entier
+    yy = 4.12
+    rr = rb * (1 - 0.3 * (yy - 0.4) / (h - 0.4)) * math.cos(math.pi / 8)
+    for f in (5, 6, 7):
+        m = f * math.pi / 4
+        n, t = (math.cos(m), 0, math.sin(m)), (-math.sin(m), 0, math.cos(m))
+        for s in (-0.42, 0.0, 0.42):
+            c = [n[j] * (rr + 0.01) + t[j] * s for j in range(3)]
+            k.beam("Braise", (c[0], yy - 0.17, c[2]), (c[0], yy + 0.17, c[2]), 0.1, 0.03, 0.0, n)
+            for e in (-0.09, 0.09):
+                k.beam("Acier", (c[0] + t[0] * e, yy - 0.24, c[2] + t[2] * e), (c[0] + t[0] * e, yy + 0.24, c[2] + t[2] * e), 0.06, 0.14, 0.01, n)
+        for q in (-0.23, 0.23):
+            k.beam("Acier", [n[j] * rr + t[j] * -0.6 + (yy + q if j == 1 else 0) for j in range(3)], [n[j] * rr + t[j] * 0.6 + (yy + q if j == 1 else 0) for j in range(3)], 0.07, 0.16, 0.012, (0, 1, 0))
     # tour de gueule : arc gothique de fonte, jambages, linteau, rivets
-    gw = w * 0.25
+    gw = w * MOUTH[0]
     for s in (-1, 1):
-        k.box("Acier", (s * (gw + 0.2), 0.4 + mh * 0.5, front - 0.1), (0.42, mh + 0.05, 0.5), 0.04)
+        k.box("Acier", (s * (gw + 0.2), 0.4 + mh * 0.5, front + 0.12), (0.42, mh + 0.05, 0.94), 0.04)
         for i in range(4):
             k.bolt("Rouille", (s * (gw + 0.2), 0.66 + i * mh * 0.27, front - 0.35), (0, 0, -1), 0.05)
         k.beam("Acier", (s * (gw + 0.3), 0.36 + mh, front - 0.12), (0, mh + 1.35, front - 0.12), 0.5, 0.34, 0.04, (0, 0, 1))
@@ -850,7 +867,7 @@ def haut_fourneau(k):
 @module("gueule", ground=False, plain=True)
 def gueule(k):
     """Bain de métal vu par la gueule : uv 0-1, bas = 0 (M_ArenaMolten). Origine : milieu du bas."""
-    w, h = FUR["width"] * 0.25, FUR["mouth_height"]
+    w, h = FUR["width"] * MOUTH[0], FUR["mouth_height"] * MOUTH[1]
     n = 8
     for i in range(n):   # légèrement creusé, pour que la lueur tourne avec la caméra
         a, b = i / n, (i + 1) / n

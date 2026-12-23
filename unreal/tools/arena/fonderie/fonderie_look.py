@@ -37,25 +37,25 @@ SURFACES = {
     "Toile":        _m("pierre_grain", 1.60, (0.062, 0.074, 0.094), 0.1, (0.86, 0.98), normal=0.35, wear=((0.12, 0.135, 0.155), 0.7), dirt=((0.022, 0.019, 0.016), 0.8), streak=0.9),
     "Rouille":      _m("metal_plaques_rouille", 0.70, (0.098, 0.056, 0.040), 0.5, (0.55, 0.95), 0.25, 1.0, ((0.24, 0.19, 0.165), 0.55), ((0.030, 0.018, 0.013), 0.7), 0.55),
     "Acier":        _m("porte_fer_forge", 0.60, (0.105, 0.112, 0.122), 0.5, (0.38, 0.72), 0.75, 1.0, (STEEL, 0.75), ((0.055, 0.030, 0.020), 0.7), 0.35),
-    "Fonte":        _m("porte_fer_forge", 0.80, (0.078, 0.082, 0.088), 0.3, (0.50, 0.85), 0.45, 0.8, ((0.19, 0.19, 0.195), 0.75), ((0.060, 0.032, 0.020), 0.9), 0.55),
+    "Fonte":        _m("porte_fer_forge", 0.80, (0.094, 0.098, 0.105), 0.3, (0.50, 0.85), 0.45, 0.8, ((0.19, 0.19, 0.195), 0.75), ((0.060, 0.032, 0.020), 0.9), 0.55),
     "Tole":         _m("metal_plaques_rouille", 0.90, (0.034, 0.033, 0.034), 0.4, (0.42, 0.80), 0.4, 1.0, ((0.075, 0.07, 0.068), 0.5), ((0.024, 0.015, 0.011), 0.8)),   # plaques du sol, à la valeur des dalles
     "Cuivre":       _m("cuivre_patine", 0.70, (0.190, 0.098, 0.062), 0.8, (0.35, 0.70), 0.8, 1.0, ((0.46, 0.27, 0.19), 0.7), ((0.060, 0.100, 0.085), 0.8), 0.4),
     "Verdi":        _m("cuivre_patine", 0.70, (0.085, 0.120, 0.105), 0.2, (0.60, 0.90), 0.3, 1.0, ((0.34, 0.20, 0.14), 0.6), ((0.045, 0.050, 0.035), 0.6), 0.5),
     "Charbon":      _m("debris_briques", 1.20, (0.014, 0.014, 0.015), 0.0, (0.60, 0.95), 0.0, 1.0, ((0.03, 0.03, 0.03), 0.3), ((0.01, 0.01, 0.01), 0.3)),
     "Brique":       _m("debris_briques", 0.40, (0.085, 0.048, 0.038), 0.6, (0.80, 0.98), 0.0, 0.8, ((0.13, 0.09, 0.075), 0.4), ((0.02, 0.02, 0.02), 0.7), 0.6),
     "Ardoise":      _m("ardoise_toit", 0.35, (0.058, 0.064, 0.074), 0.2, (0.55, 0.90), 0.0, 1.0, ((0.11, 0.115, 0.125), 0.4), (MOSS, 0.4), 0.3),
-    "Cadran":       _m("pierre_grain", 2.0, (0.42, 0.39, 0.31), 0.3, (0.30, 0.50), 0.0, 0.1, ((0.42, 0.39, 0.31), 0.0), ((0.1, 0.07, 0.04), 0.6)),
+    "Cadran":       _m("pierre_grain", 2.0, (0.26, 0.235, 0.18), 0.3, (0.30, 0.50), 0.0, 0.1, ((0.26, 0.235, 0.18), 0.0), ((0.1, 0.07, 0.04), 0.6)),
     "Vide":         _m("pierre_grain", 1.0, (0.004, 0.004, 0.005), 0.0, (0.95, 1.0), 0.0, 0.0, ((0, 0, 0), 0.0), ((0, 0, 0), 0.0)),
 }
 
 # Sol (choix de Juan David du 2026-12-21, image de référence) : grandes dalles sombres, usées, fissurées, un peu humides, brillant
 # satiné ; flaques rares, vers les bords. Les reflets restent plus faibles que les télégraphes : rugosité ≥ rough_wet au centre.
 FLOOR = {
-    "tex": "pierre_grain", "tile": 0.33, "albedo": (0.0235, 0.0252, 0.0282), "sat": 0.15, "tone": 0.42, "normal": 1.05, "edge_wear": 0.9,
-    "rough": (0.36, 0.70), "rough_wet": 0.20, "wet_dark": 0.72, "wet_amount": 0.85, "wet_centre": 0.8, "wear_rough": 0.25,
+    "tex": "pierre_grain", "tile": 0.33, "albedo": (0.0235, 0.0252, 0.0282), "sat": 0.15, "tone": 0.42, "normal": 0.68, "edge_wear": 0.9,
+    "rough": (0.36, 0.68), "rough_wet": 0.21, "wet_dark": 0.72, "wet_amount": 0.92, "wet_centre": 1.0, "wear_rough": 0.25,
     "puddle_rough": 0.09, "puddle_from": 17.5, "puddle_to": 22.5,
     "crack_scale": 0.42, "crack_share": 0.62, "crack_dark": 0.22, "chip": 0.8,   # chip : arêtes ébréchées le long des fissures
-    "slab_tilt": 0.034, "slab_gloss": 0.42,   # chaque dalle a son dévers et son poli : les reflets se cassent d'une dalle à l'autre
+    "slab_tilt": 0.034, "slab_gloss": 0.26,   # chaque dalle a son dévers et son poli : les reflets se cassent d'une dalle à l'autre
     "wear": (0.056, 0.060, 0.066), "joint": (0.012, 0.013, 0.014), "moss": (0.020, 0.029, 0.011), "soot": (0.007, 0.007, 0.008),
 }
 
@@ -65,6 +65,6 @@ EMISSIVES = {"Tube": ("#F0C391", 8.0), "Fenetre": ("#D9A066", 0.75)}
 # Effets animés (nits et opacités) et ciel couvert (compléments à arena_fonderie.json > sky)
 EFFECTS = {"flame_nits": 6.5, "spark_nits": 26.0, "steam_albedo": (0.55, 0.57, 0.60), "steam_alpha": 0.30}
 # lune : rayon (degrés), nits du disque, éclaircie dans les nuages autour d'elle ; edge = liseré clair au bord des nuages
-SKY = {"flatten": 0.38, "scale": 2.1, "warp": 0.7, "relief": 5.5, "lit": 0.85, "edge": 0.30, "moon_deg": 2.4, "moon_nits": 1.5, "moon_clear": 0.75, "gain": 0.68, "soft": 0.7}
+SKY = {"flatten": 0.38, "scale": 2.1, "warp": 0.7, "relief": 5.5, "lit": 0.85, "edge": 0.46, "moon_deg": 2.4, "moon_nits": 1.5, "moon_clear": 0.75, "gain": 0.68, "soft": 0.52}
 # Brume de profondeur (surfaces seulement) : de `near` à `far` mètres du centre de la cour, plus légère en hauteur ; sépare remparts, château et ciel
 HAZE = {"near": 31.0, "far": 78.0, "top": 0.45, "low_m": 12.0, "high_m": 42.0, "gain": 1.5}

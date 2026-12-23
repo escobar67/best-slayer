@@ -173,6 +173,8 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **F-11. L'appoint froid de la cour porte ombre**, contre le mur qui cache la lune : sans lui, ni ombre ni jambes lisibles au pied du mur. La contre-lumière des personnages passe de 2 à 4 lux (`presentation.json`).
 - **F-13. Lune à l'est (75°) dans Unreal, au lieu de 35° dans Godot** (`moon_yaw_deg`) : les ombres tombent de côté et ancrent héros et ennemis quand la caméra regarde le nord ou le sud. Ciel peint, lumière et contre-lumière suivent. Hauteur de la lune inchangée (50°).
 - **F-14. Pierre des murs assombrie d'un quart et patinée** (coulures, mousse) : sous la lune, les arcs clairs attiraient l'œil avant les ennemis.
+- **F-15. Trois feux de forge sur huit couvent sous leurs braises** (sud, est, ouest) : les vasques du jeu restent à leur place, sans flamme ni lumière. Un brasero devant chaque machine faisait vitrine. Haut-fourneau et porte gardent les leurs.
+- **F-16. Gueule du haut-fourneau agrandie d'un tiers et évents de braise sur la cuve** : pièce maîtresse visible depuis le centre. Collisions et données du jeu inchangées.
 - **F-12. Brume de profondeur peinte dans les matières du château** (au-delà de 31 m) : remparts, château et ciel font trois plans, sans épaissir le brouillard de la cour.
 - **F-05. Ciel peint (lune voilée, nuages, lueur basse, château) sur un dôme**, sans atmosphère ni nuages volumétriques du moteur : rendu fixe, moins cher et réglable.
 - **F-06. Les noirs se débouchent par le ciel et un appoint froid**, pas par une exposition plus forte : l'orange reste réservé au feu.

@@ -388,7 +388,7 @@ if (Joint > 0.5)
     col = lerp({joint}, {moss} * 0.8, smoothstep(0.45, 0.7, FN_N3(p * 0.6 + 6.1)) * smoothstep(8.0, 23.0, edge));
 }}
 float ring = smoothstep({puddle_from}, {puddle_to}, edge);
-float wet = smoothstep(0.44, 0.62, FN_N1(p * 0.21 + 4.3)) * {wet_amount} * lerp({wet_centre}, 1.0, ring);
+float wet = smoothstep(0.38, 0.60, FN_N1(p * 0.21 + 4.3)) * {wet_amount} * lerp({wet_centre}, 1.0, ring);
 float pud = smoothstep(0.600, 0.612, FN_N3((p + float2(17.0, 5.0)) * 0.30) * (0.75 + 0.25 * ring) + (spot - 0.5) * 0.03) * smoothstep(0.35, 0.45, ring);
 col *= (1.0 - wet * (1.0 - pud) * (1.0 - {wet_dark})) * (0.35 + 0.65 * ao);
 float rough = lerp({r0}, {r1}, Texture2DSample(Rugosite, RugositeSampler, uv).r);
@@ -622,14 +622,14 @@ c *= 1.0 - {clear} * smoothstep(0.96593, 0.99863, toward + (n - 0.5) * 0.03);
 float relief = saturate((n - ciel.fbm(q + float2({sx}, {sz}))) * {relief} + 0.5);
 float lit = saturate(smoothstep(0.25, 0.8, relief * 0.65 + n2 * 0.45) * {lit} + pow(toward, 4.0) * 0.4);
 col = lerp(col, lerp({dark}, {bright}, lit), c * veil) * {gain};
-col += {glow} * {strength} * (pow(toward, 24.0) * 0.8 + pow(toward, 5.0) * 0.25) * (1.0 - c * 0.5) * veil;
+col += {glow} * {strength} * (pow(toward, 420.0) * 1.1 + pow(toward, 24.0) * 0.8 + pow(toward, 5.0) * 0.25) * (1.0 - c * 0.5) * veil;
 // liseré : bords minces des nuages traversés par la lune ; disque voilé, mers sombres
 col += {bright} * {edge} * 4.0 * c * (1.0 - c) * (0.25 + toward * toward * toward) * veil;
 float mr = length(cross(d, Sun)) / {moon_sin};
 if (toward > 0.9 && mr < 1.0)
 {{
     float seas = smoothstep(0.42, 0.62, ciel.nz(d.xy * 75.0) * 0.65 + ciel.nz(d.xy * 170.0) * 0.35);
-    col += {moon} * (1.0 - smoothstep(0.93, 1.0, mr)) * (1.0 - 0.55 * seas) * (1.0 - 0.35 * mr * mr * mr * mr) * (1.0 - 0.85 * c);
+    col += {moon} * (1.0 - smoothstep(0.93, 1.0, mr)) * (1.0 - 0.72 * seas) * (1.0 - 0.35 * mr * mr * mr * mr) * (1.0 - 0.85 * c);
 }}
 // brouillard de hauteur jusqu'au dôme
 float k = {fall} * alt * {far};

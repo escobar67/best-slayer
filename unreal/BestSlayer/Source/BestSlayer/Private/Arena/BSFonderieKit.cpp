@@ -159,6 +159,7 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 			{
 				Light(EBSFonderieLight::Door, W(X, Spring + 0.4 - Layout.AlcoveLightDrop, Layout.AlcoveLightZ));
 				Put(TEXT("seuil"), W(X, 0, Layout.BossDoorDepth - 0.35), Yaw, One);
+				Light(EBSFonderieLight::BayFill, W(X, 3.4, -1.6));   // la porte du boss se lit, et les ennemis se détachent devant elle
 				Light(EBSFonderieLight::DoorSill, W(X, 0.35, Layout.BossDoorDepth - 0.7));
 				continue;
 			}
@@ -169,6 +170,7 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 				Put(TEXT("haut_fourneau"), W(X, 0, FurnaceZ), Yaw, One);
 				Put(TEXT("gueule"), W(X, 0.45, MouthZ + 0.02), Yaw, One);
 				Put(TEXT("coulee"), W(X, 0.4, MouthZ - 0.35), Yaw, FVector(1, FMath::Max(MouthZ - 0.35f - Layout.FurnaceRunTo, 0.1f), 1));
+				Light(EBSFonderieLight::BayFill, W(X - 1.9, 5.2, 0.9));   // cuve et cerclages au-dessus de la gueule
 				Light(EBSFonderieLight::Focal, W(X, Layout.FurnaceLightHeight, Layout.FurnaceLightZ));
 				continue;
 			}
@@ -213,6 +215,12 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 		{
 			const float Bh = Layout.ForgeBaseHeight;
 			Put(TEXT("forge"), W(Fx, 0, Layout.ForgeZ), Yaw, One);
+			// un feu sur deux couve sous ses braises, sauf au nord (haut-fourneau et porte) : pas de brasero devant chaque machine
+			const bool bNorth = Layout.FurnaceSide == Side;
+			if (!bNorth && (Fx > 0.f) == (Side % 2 == 0))
+			{
+				continue;
+			}
 			// feux inégaux : hauteur et largeur propres à chacun
 			const double Tall = 0.72 + 0.17 * ((Side * 2 + (Fx > 0.f ? 1 : 0) * 3) % 4);
 			Put(TEXT("flamme"), W(Fx, Bh + 0.5, Layout.ForgeZ), Yaw + 25.f * Side, FVector(0.8 + 0.2 * Tall, 0.8 + 0.2 * Tall, Tall));

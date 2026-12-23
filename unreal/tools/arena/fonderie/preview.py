@@ -250,7 +250,7 @@ def floor(joint):
         c = cmix(f["joint"], cscale(f["moss"], 0.8), step(0.45, 0.7, noise(flat, 0.6, 3.0)) * step(8.0, 23.0, edge))
     # humidité : film satiné par plaques ; flaques rares, seulement vers les bords
     ring = step(f["puddle_from"], f["puddle_to"], edge)
-    wet = step(0.44, 0.62, noise(flat, 0.21, 4.0, 0.6)) * f["wet_amount"] * (f["wet_centre"] + (1.0 - f["wet_centre"]) * ring)
+    wet = step(0.38, 0.60, noise(flat, 0.21, 4.0, 0.6)) * f["wet_amount"] * (f["wet_centre"] + (1.0 - f["wet_centre"]) * ring)
     pud = step(0.600, 0.612, noise(vec(px + 17.0, py + 5.0), 0.30, 3.0) * (0.75 + 0.25 * ring) + (spot - 0.5) * 0.03) * step(0.35, 0.45, ring)
     c = cscale(c, (1.0 - wet * (1.0 - pud) * (1.0 - f["wet_dark"])) * (0.35 + 0.65 * ao))
     r = tex(f["tex"], "rough", uv, False)
@@ -395,11 +395,11 @@ def sky_image(w=4096, h=2048):
     relief = np.clip((n - fbm(cuv + s2)) * look.SKY["relief"] + .5, 0, 1)
     lit = ss(.25, .8, relief * .65 + n2 * .45) * look.SKY["lit"] + toward ** 4 * .4
     col = mix(col, mix(C["cloud_dark"], C["cloud_lit"], np.clip(lit, 0, 1)), c * ss(-.01, .12, alt)) * look.SKY["gain"]
-    col = col + C["sun_glow"] * (sk["sun_strength"] * (toward ** 24 * .8 + toward ** 5 * .25) * (1 - c * .5) * ss(-.01, .12, alt))[..., None]
+    col = col + C["sun_glow"] * (sk["sun_strength"] * (toward ** 420 * 1.1 + toward ** 24 * .8 + toward ** 5 * .25) * (1 - c * .5) * ss(-.01, .12, alt))[..., None]
     # liseré : bords minces des nuages traversés par la lune ; disque voilé, mers sombres
     col = col + C["cloud_lit"] * (look.SKY["edge"] * 4 * c * (1 - c) * (.25 + toward ** 3) * ss(-.01, .12, alt))[..., None]
     r = np.degrees(np.arccos(np.clip(d @ sun, -1, 1))) / look.SKY["moon_deg"]
-    disc = (1 - ss(.93, 1.0, r)) * (1 - .55 * ss(.42, .62, nz(d[..., [0, 1]] * 75.0) * .65 + nz(d[..., [0, 1]] * 170.0) * .35)) * (1 - .35 * np.clip(r, 0, 1) ** 4)
+    disc = (1 - ss(.93, 1.0, r)) * (1 - .72 * ss(.42, .62, nz(d[..., [0, 1]] * 75.0) * .65 + nz(d[..., [0, 1]] * 170.0) * .35)) * (1 - .35 * np.clip(r, 0, 1) ** 4)
     col = col + np.array(rgb(LIGHT["moon_color"])) * (look.SKY["moon_nits"] * disc * (1 - .85 * c))[..., None]
     return np.concatenate((col, np.ones((h, w, 1))), -1).astype(np.float32)
 
