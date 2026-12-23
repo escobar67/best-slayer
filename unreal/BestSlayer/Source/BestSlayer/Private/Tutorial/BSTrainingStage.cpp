@@ -1,0 +1,124 @@
+#include "Tutorial/BSTrainingStage.h"
+
+#include "Audio/BSAudioSubsystem.h"
+#include "BestSlayer.h"
+#include "Components/CapsuleComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/Character.h"
+#include "Hero/Breche/BSBrecheComponent.h"
+#include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Demain9/BSDemain9KitComponent.h"
+#include "Hero/Severe/BSSevereKitComponent.h"
+#include "Match/BSMatchHeroRig.h"
+#include "Tutorial/BSTrainingController.h"
+
+namespace BSTrainingStageDetail
+{
+	/** Jauge remplie seulement quand elle ne l'est pas : le signal « ultime prêt » ne sonne qu'une fois. */
+	template <typename TKit>
+	static void Fill(TKit* Kit)
+	{
+		if (Kit != nullptr && Kit->GetUltimateRatio() < 1.f)
+		{
+			FBSUltimateGauge& Gauge = Kit->MutableKit().GetGauge();
+			Gauge.SetCharge(Gauge.MaxCharge);
+		}
+	}
+}
+
+ABSTrainingStage::ABSTrainingStage()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PostUpdateWork;
+}
+
+bool ABSTrainingStage::Begin(ABSTrainingController& InPlayer)
+{
+	if (!InPlayer.Attach(this))
+	{
+		return false;
+	}
+	Player = &InPlayer;
+	FBSFlatJson Hud;
+	TArray<FString> Errors;
+	if (BSFlatJsonLoader::LoadDataFile(TEXT("hud.json"), Hud, Errors))
+	{
+		Aim.Read(Hud);
+		SpreadHoldS = Hud.NumberOr(TEXT("aim_cursor.crosshair.spread_hold_s"), SpreadHoldS);
+		SpreadBackS = Hud.NumberOr(TEXT("aim_cursor.crosshair.spread_back_s"), SpreadBackS);
+	}
+	for (const FString& Error : Errors)
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Entraînement : %s"), *Error);
+	}
+	return true;
+}
+
+ACharacter* ABSTrainingStage::Hero() const
+{
+	return Player.IsValid() ? Cast<ACharacter>(Player->GetPawn()) : nullptr;
+}
+
+UBSMatchHeroRig* ABSTrainingStage::HeroRig() const { return UBSMatchHeroRig::Of(Hero()); }
+
+FVector ABSTrainingStage::HeroFeet() const
+{
+	const ACharacter* Body = Hero();
+	return Body != nullptr ? Body->GetActorLocation() - FVector(0.0, 0.0, Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()) : GetActorLocation();
+}
+
+void ABSTrainingStage::ReadHero(IBSTrainingOverlay& View) const
+{
+	const ABSTrainingController* PC = Player.Get();
+	const UBSMatchHeroRig* R = HeroRig();
+	if (PC == nullptr || R == nullptr)
+	{
+		return;
+	}
+	View.Env.bPad = PC->IsOnGamepad();
+	View.Env.bReduceMotion = PC->GetSettings().bReduceMotion;
+	View.Env.bPhotosensitive = PC->GetSettings().bPhotosensitive;
+	View.Aim = Aim;
+	FBSTrainingHero& Out = View.Hero;
+	if (Out.Id.IsEmpty())
+	{
+		Out.Id = R->HeroId.ToString();
+		if (const FBSMenuHero* Known = PC->GetCatalog().Hero(Out.Id))
+		{
+			Out.Name = Known->Name;
+			Out.Color = Known->Color;
+		}
+	}
+	Out.Level = GetHeroLevel();
+	Out.Health = R->GetHealth();
+	Out.MaxHealth = R->GetMaxHealth();
+	Out.Dash = R->GetDashCooldown();
+	Out.Skill = R->GetSkillCooldown();
+	Out.Ultimate = R->GetUltimate();
+	Out.Spread = 1.f - FMath::Clamp((R->SinceAttack() - SpreadHoldS) / FMath::Max(SpreadBackS, 0.01f), 0.f, 1.f);
+}
+
+void ABSTrainingStage::RefillUltimate() const
+{
+	const ACharacter* Body = Hero();
+	if (Body == nullptr)
+	{
+		return;
+	}
+	BSTrainingStageDetail::Fill(Body->FindComponentByClass<UBSSevereKitComponent>());
+	BSTrainingStageDetail::Fill(Body->FindComponentByClass<UBSDemain9KitComponent>());
+	BSTrainingStageDetail::Fill(Body->FindComponentByClass<UBSBrecheComponent>());
+}
+
+void ABSTrainingStage::PlayCue(const TCHAR* CueName) const
+{
+	UBSAudioSubsystem::Cue(this, FString(CueName), FVector::ZeroVector, FString(), false, false);
+}
+
+void ABSTrainingStage::PlayAt(const TCHAR* EventId, const FVector& At) const
+{
+	if (UBSAudioSubsystem* Audio = GetWorld() != nullptr ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr)
+	{
+		Audio->PlayEvent(FString(EventId), At, true);
+	}
+}

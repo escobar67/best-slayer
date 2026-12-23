@@ -1,0 +1,592 @@
+#include "Tutorial/BSPracticeStage.h"
+
+#include "Audio/BSAudioSubsystem.h"
+#include "BestSlayer.h"
+#include "Bosses/BSBossBase.h"
+#include "Bosses/BSCrapaudEgg.h"
+#include "Bosses/BSRecycleurProps.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SceneComponent.h"
+#include "Data/BSGameDataSubsystem.h"
+#include "Enemies/BSEnemyBase.h"
+#include "Enemies/BSEnemyProjectile.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "HAL/IConsoleManager.h"
+#include "Hero/Common/BSFlatJsonLoader.h"
+#include "Kismet/GameplayStatics.h"
+#include "Match/BSMatchBosses.h"
+#include "Match/BSMatchFx.h"
+#include "Match/BSMatchHeroRig.h"
+#include "Match/BSMatchHud.h"
+#include "Match/BSMatchMarker.h"
+#include "Match/BSMatchPlay.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Presentation/BSBossStage.h"
+#include "Presentation/BSCombatFx.h"
+#include "Progression/BSProgressionSubsystem.h"
+#include "Tutorial/BSTrainingController.h"
+#include "Tutorial/BSTrainingHeroes.h"
+#include "UI/Menus/BSMenuTravel.h"
+#include "Vfx/BSVfxWorld.h"
+#include "Waves/BSMatchFeed.h"
+
+namespace BSPracticeStageDetail
+{
+	/** Emplacement du joueur dans la progression. */
+	constexpr int32 HeroSlot = 1;
+	/** Distance d'apparition d'un boss sans porte, et d'une relance (m). */
+	constexpr float BossFarM = 13.f;
+	constexpr float ReturnFarM = 9.f;
+	/** Demi-côté de l'arène des boss (m) quand la carte n'en donne pas. */
+	constexpr float ArenaHalfM = 30.f;
+	/** Dépouille : elle s'enfonce, puis disparaît (s) ; mêmes temps qu'un boss de mi-parcours. */
+	constexpr float SinkFromS = 4.4f;
+	constexpr float SinkToS = 6.f;
+	/** Stats de progression reportées tous les quarts de seconde. */
+	constexpr float StatEveryS = 0.25f;
+	/** Gabarit des éclats d'un boss qui perce le sol. */
+	constexpr float BossMarkScale = 3.6f;
+
+	/** Retire tous les acteurs d'une classe. */
+	template <typename TActor>
+	static void Sweep(UWorld* World)
+	{
+		for (TActorIterator<TActor> It(World); It; ++It)
+		{
+			It->Destroy();
+		}
+	}
+}
+
+ABSPracticeStage::ABSPracticeStage()
+{
+	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Center")));
+}
+
+void ABSPracticeStage::SetArena(const FBSArenaStage& InArena, AActor* InDoor)
+{
+	Arena = InArena;
+	Door = InDoor;
+}
+
+bool ABSPracticeStage::Begin(ABSTrainingController& InPlayer)
+{
+	if (!Super::Begin(InPlayer))
+	{
+		return false;
+	}
+	TArray<FString> Errors;
+	BSFlatJsonLoader::LoadDataFile(TEXT("bosses.json"), BossJson, Errors);
+	FBSFlatJson Feel;
+	if (BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feel, Errors))
+	{
+		DeathShake = Feel.NumberOr(TEXT("boss_show.death.shake"), DeathShake);
+	}
+	for (const FString& Error : Errors)
+	{
+		UE_LOG(LogBestSlayer, Error, TEXT("Entraînement : %s"), *Error);
+	}
+	FBSWaveSelection Choice;
+	Choice.Map = Arena.MapId;
+	if (BSWaveWorld::LoadTables(Choice, Tables))
+	{
+		Ground = MakeUnique<FBSWaveWorldGround>(GetWorld(), GetActorLocation(), Tables);
+	}
+	Overlay = MakeShared<FBSPracticeOverlay>(InPlayer.GetCatalog());
+	ReadHero(*Overlay);
+	InPlayer.SetOverlay(Overlay);
+	return true;
+}
+
+/** Dès que le kit du héros est prêt : progression ouverte, réglages posés. */
+bool ABSPracticeStage::TryStart()
+{
+	const UBSMatchHeroRig* Rig = HeroRig();
+	if (Rig == nullptr || !Rig->IsReady())
+	{
+		return false;
+	}
+	bStarted = true;
+	UBSProgressionSubsystem* P = GetWorld()->GetSubsystem<UBSProgressionSubsystem>();
+	// Graine fixe : deux essais donnent les mêmes cartes
+	if (P != nullptr && P->BeginRun(1, TEXT("tranche")) && P->RegisterHero(BSPracticeStageDetail::HeroSlot, Hero(), Rig->HeroId.ToString()))
+	{
+		Progress = P;
+		ItemHandle = P->OnItemTaken.AddWeakLambda(this, [this](int32 Slot, const FBSItemDef& Item)
+		{
+			UBSMatchHeroRig* R = HeroRig();
+			if (R != nullptr && Slot == BSPracticeStageDetail::HeroSlot)
+			{
+				SyncStats();
+				R->TakeItem(Item);
+			}
+		});
+		SyncStats();
+	}
+	else
+	{
+		UE_LOG(LogBestSlayer, Error, TEXT("Entraînement : progression non lancée, « +1 niveau » sera sans effet"));
+	}
+	ApplyCheats();
+	PlayCue(TEXT("hero.arrival"));
+	return true;
+}
+
+void ABSPracticeStage::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UBSProgressionSubsystem* P = Progress.Get())
+	{
+		P->OnItemTaken.Remove(ItemHandle);
+		P->EndRun();
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+// --- Terrain -------------------------------------------------------------------------------------------------------
+
+FVector ABSPracticeStage::FloorAt(const FVector2D& Point) const
+{
+	FVector Feet;
+	return Ground.IsValid() && Ground->FindFloor(Point, Feet) ? Feet : BSWaveWorld::ToWorld(Point, GetActorLocation());
+}
+
+FVector ABSPracticeStage::FreePoint(float DistM) const
+{
+	const FVector2D Me = BSWaveWorld::ToArena(HeroFeet(), GetActorLocation());
+	const float ViewDeg = Player.IsValid() ? static_cast<float>(Player->GetControlRotation().Yaw) : 0.f;
+	const FVector2D Ahead = BSWaveWorld::ToArena(HeroFeet() + FRotator(0.f, ViewDeg, 0.f).Vector() * 100.0, GetActorLocation()) - Me;
+	constexpr float Edge = BSPracticeStageDetail::ArenaHalfM - 8.f;
+	for (int32 Try = 0; Try < 24; ++Try)
+	{
+		// Devant, puis de plus en plus de côté ; un second tour plus près si l'arène est encombrée
+		const float Turn = FMath::DegreesToRadians(static_cast<float>((Try % 12 + 1) / 2) * 30.f * (Try % 2 == 0 ? 1.f : -1.f));
+		const float Far = Try < 12 ? DistM : DistM * 0.65f;
+		const FVector2D Way(Ahead.X * FMath::Cos(Turn) - Ahead.Y * FMath::Sin(Turn), Ahead.X * FMath::Sin(Turn) + Ahead.Y * FMath::Cos(Turn));
+		const FVector2D At = Me + Way * Far;
+		if (FMath::Abs(At.X) < Edge && FMath::Abs(At.Y) < Edge && (!Ground.IsValid() || Ground->IsFree(At)))
+		{
+			return FloorAt(At);
+		}
+	}
+	return FloorAt(FVector2D::ZeroVector);
+}
+
+// --- Boss ----------------------------------------------------------------------------------------------------------
+
+void ABSPracticeStage::ClearFoes()
+{
+	using namespace BSPracticeStageDetail;
+	UWorld* World = GetWorld();
+	Sweep<ABSBossBase>(World);
+	Sweep<ABSEnemyBase>(World);
+	Sweep<ABSEnemyProjectile>(World);
+	Sweep<ABSCrapaudEgg>(World);
+	Sweep<ABSRecycleurCube>(World);
+	Sweep<ABSRecycleurSaw>(World);
+	BSWaveWorld::ClearHazards(World);
+	Boss.Reset();
+	Corpse.Reset();
+}
+
+void ABSPracticeStage::Summon(const FString& InBossId)
+{
+	using namespace BSPracticeStageDetail;
+	UClass* Class = BSMatchBosses::ClassFor(InBossId);
+	if (Class == nullptr || !Class->IsChildOf(ABSBossBase::StaticClass()))
+	{
+		UE_LOG(LogBestSlayer, Error, TEXT("Entraînement : boss « %s » inconnu"), *InBossId);
+		return;
+	}
+	ClearFoes();
+	const bool bDoor = InBossId == TEXT("contremaitre") && Door.IsValid();
+	const FVector Feet = bDoor ? FloorAt(BSWaveWorld::ToArena(Door->GetActorLocation(), GetActorLocation())) : FreePoint(BossFarM);
+	const FVector Look = (HeroFeet() - Feet).GetSafeNormal2D();
+	const float YawDeg = static_cast<float>(Look.Rotation().Yaw);
+	const ABSBossBase* Default = CastChecked<ABSBossBase>(Class->GetDefaultObject());
+	const FTransform Xf(FRotator(0.f, YawDeg, 0.f), Feet + FVector(0.0, 0.0, Default->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() + 2.0));
+	ABSBossBase* Spawned = GetWorld()->SpawnActorDeferred<ABSBossBase>(Class, Xf, this, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+	if (Spawned == nullptr)
+	{
+		return;
+	}
+	// Une graine par appel : les enchaînements changent d'un essai à l'autre, dans le même ordre à chaque lancement
+	Spawned->AISeed = NextSeed++;
+	Spawned->ArenaCenter = GetActorLocation();
+	Spawned->ArenaHalfSizeM = ArenaHalfM;
+	Spawned->bFinalBoss = false;
+	Spawned->bAllowPhaseTimer = false;
+	const UGameInstance* Game = GetGameInstance();
+	const UBSGameDataSubsystem* Data = Game != nullptr ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
+	if (bDoor && Data != nullptr)
+	{
+		Spawned->IntroTimeOverride = Data->GetData().Slice.BossIntroTime;
+	}
+	Spawned->OnBossDied.AddUniqueDynamic(this, &ABSPracticeStage::HandleBossDied);
+	Spawned->OnBossPhaseChanged.AddUniqueDynamic(this, &ABSPracticeStage::HandleBossPhase);
+	if (UBSMatchHeroRig* Rig = HeroRig()) { Spawned->OnShake.AddUniqueDynamic(Rig, &UBSMatchHeroRig::HandleBossShake); }
+	Boss = Spawned;
+	BossId = InBossId;
+	Spawned->FinishSpawning(Xf);
+	const FString Arrival = BossJson.TextOr(InBossId + TEXT(".arrival.style"), FString());
+	if (Arrival.IsEmpty() || (Arrival == TEXT("door") && !bDoor))
+	{
+		// Sans mise en scène propre, le boss perce le sol dans une gerbe d'éclats
+		if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, Feet, YawDeg + 35.f, 0.f, false, BossMarkScale)) { Mark->Leave(1.4f); }
+	}
+	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NotifyBoss(Spawned); }
+	Meter.Reset(Dealt); // les dégâts par seconde se lisent sur ce boss, pas sur le précédent
+	if (Panel.IsValid()) { Panel->SetNotice(FString(TEXT("Boss invoqué : ")) + BSMatchPlay::BossLabel(InBossId)); }
+}
+
+void ABSPracticeStage::HandleBossDied()
+{
+	if (UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>()) { Shaker->AddShake(DeathShake); }
+	if (UBSMatchHeroRig* Rig = HeroRig()) { Rig->RumbleBy(DeathShake); }
+	Corpse = Boss;
+	CorpseAge = 0.f;
+	Boss.Reset();
+	if (Panel.IsValid()) { Panel->SetNotice(BSMatchPlay::BossLabel(BossId) + TEXT(" : vaincu")); }
+}
+
+void ABSPracticeStage::HandleBossPhase(int32 Phase)
+{
+	if (Panel.IsValid()) { Panel->SetNotice(BSMatchPlay::BossLabel(BossId) + TEXT(" : phase ") + FString::FromInt(Phase)); }
+}
+
+void ABSPracticeStage::WatchBoss()
+{
+	ABSBossBase* Body = Boss.Get();
+	if (Body == nullptr || Body->IsDead())
+	{
+		return;
+	}
+	const FVector Gap = Body->GetActorLocation() - GetActorLocation();
+	if (Gap.Z < -800.0 || Gap.Size2D() > (BSPracticeStageDetail::ArenaHalfM + 15.f) * 150.0)
+	{
+		const FVector Feet = FloorAt(FVector2D::ZeroVector);
+		Body->SetActorLocation(Feet + FVector(0.0, 0.0, Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0), false, nullptr, ETeleportType::TeleportPhysics);
+	}
+}
+
+void ABSPracticeStage::SinkCorpse(float Dt)
+{
+	using namespace BSPracticeStageDetail;
+	ABSBossBase* Body = Corpse.Get();
+	if (Body == nullptr)
+	{
+		return;
+	}
+	CorpseAge += Dt;
+	if (CorpseAge < SinkFromS)
+	{
+		return;
+	}
+	Body->GetCharacterMovement()->DisableMovement();
+	const float K = FMath::Clamp((CorpseAge - SinkFromS) / (SinkToS - SinkFromS), 0.f, 1.f);
+	const float Speed = 4.8f * Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * K / (SinkToS - SinkFromS);
+	Body->SetActorLocation(Body->GetActorLocation() - FVector(0.0, 0.0, Speed * Dt), false, nullptr, ETeleportType::TeleportPhysics);
+	if (K >= 1.f)
+	{
+		Corpse.Reset();
+		Body->Destroy();
+	}
+}
+
+// --- Héros ---------------------------------------------------------------------------------------------------------
+
+void ABSPracticeStage::ApplyCheats() const
+{
+	UBSMatchHeroRig* Rig = HeroRig();
+	if (Rig == nullptr)
+	{
+		return;
+	}
+	Rig->RemoveModifiers(BSPractice::Source());
+	for (const FBSPracticeMod& Mod : BSPractice::Modifiers(Cheats))
+	{
+		Rig->AddModifier(Mod.Stat, EBSStatLayer::Mult, Mod.Value, BSPractice::Source());
+	}
+	BSTrainingHeroes::SetShield(Hero(), Cheats.bInvincible);
+}
+
+void ABSPracticeStage::SyncStats() const
+{
+	UBSMatchHeroRig* Rig = HeroRig();
+	const FBSHeroStats* Stats = Progress.IsValid() ? Progress->StatsOf(BSPracticeStageDetail::HeroSlot) : nullptr;
+	if (Rig != nullptr && Stats != nullptr)
+	{
+		Rig->SyncStats(*Stats);
+	}
+}
+
+int32 ABSPracticeStage::GetHeroLevel() const
+{
+	FBSRunProgression* Run = Progress.IsValid() ? Progress->GetRun() : nullptr;
+	const FBSPlayerProgress* Mine = Run != nullptr ? Run->Player(BSPracticeStageDetail::HeroSlot) : nullptr;
+	return Mine != nullptr ? Mine->Level : 1;
+}
+
+void ABSPracticeStage::LevelUp()
+{
+	FBSRunProgression* Run = Progress.IsValid() ? Progress->GetRun() : nullptr;
+	const FBSPlayerProgress* Mine = Run != nullptr ? Run->Player(BSPracticeStageDetail::HeroSlot) : nullptr;
+	if (Mine != nullptr)
+	{
+		Run->AddXp(BSPracticeStageDetail::HeroSlot, BSPractice::XpToNextLevel(Mine->Xp, Run->XpNeeded(BSPracticeStageDetail::HeroSlot)));
+	}
+}
+
+void ABSPracticeStage::WatchDown(float Dt)
+{
+	UBSMatchHeroRig* Rig = HeroRig();
+	const ACharacter* Body = Hero();
+	if (Rig == nullptr || Body == nullptr)
+	{
+		return;
+	}
+	const bool bDown = Rig->IsDead();
+	FBSRunProgression* Run = Progress.IsValid() ? Progress->GetRun() : nullptr;
+	if (bDown && !Overlay->bDown && Run != nullptr) { Run->SetAlive(BSPracticeStageDetail::HeroSlot, false); }
+	Overlay->bDown = bDown;
+	if (!bDown)
+	{
+		DownS = 0.f;
+		return;
+	}
+	DownS += Dt;
+	if (DownS < BSPractice::RespawnDelayS)
+	{
+		return;
+	}
+	DownS = 0.f;
+	Overlay->bDown = false;
+	const FVector Feet = FreePoint(BSPracticeStageDetail::ReturnFarM);
+	Rig->Respawn(Feet + FVector(0.0, 0.0, Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0), BSPractice::RespawnShieldS, 1.f);
+	if (Run != nullptr) { Run->SetAlive(BSPracticeStageDetail::HeroSlot, true); }
+	const FVector Look = (Boss.IsValid() ? Boss->GetActorLocation() : GetActorLocation()) - Feet;
+	if (Player.IsValid() && Look.Size2D() > 100.0)
+	{
+		Player->SetControlRotation(FRotator(Rig->GetStartPitchDeg(), Look.Rotation().Yaw, 0.f));
+	}
+	if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Return, Feet, 0.f, BSPractice::RespawnShieldS))
+	{
+		Mark->AttachToActor(Hero(), FAttachmentTransformRules::KeepWorldTransform);
+	}
+	UBSAudioSubsystem::Cue(this, FString(TEXT("hero.arrival")), Feet, Rig->HeroId.ToString());
+	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NotifyHeroReturn(); }
+	ApplyCheats(); // une relance remet le kit à neuf : les réglages du panneau restent
+}
+
+// --- Panneau -------------------------------------------------------------------------------------------------------
+
+void ABSPracticeStage::OnPanelKey()
+{
+	ABSTrainingController* PC = Player.Get();
+	if (PC == nullptr || !bStarted)
+	{
+		return;
+	}
+	if (Panel.IsValid())
+	{
+		Panel.Reset();
+		PC->PlaySound(EBSMenuSound::Back);
+		PC->CloseScreen();
+		return;
+	}
+	if (PC->IsBusy())
+	{
+		return;
+	}
+	TArray<FBSPracticeBoss> List;
+	for (const FString& Id : BSPractice::BossOrder())
+	{
+		List.Add(FBSPracticeBoss{Id, BSMatchPlay::BossLabel(Id)});
+	}
+	Panel = MakeShared<FBSPracticePanel>(PC->GetCatalog(), List, Cheats);
+	Panel->Level = GetHeroLevel();
+	Panel->Dps = Meter.GetDps();
+	PC->ShowScreen(Panel, EBSTrainingHold::None);
+}
+
+void ABSPracticeStage::OnHotkey(int32 Index)
+{
+	const TArray<FString> Order = BSPractice::BossOrder();
+	if (bStarted && Order.IsValidIndex(Index))
+	{
+		Summon(Order[Index]);
+	}
+}
+
+void ABSPracticeStage::OnScreenEvent(const FBSMenuEvent& Event)
+{
+	ABSTrainingController* PC = Player.Get();
+	if (PC == nullptr || !Panel.IsValid())
+	{
+		return;
+	}
+	if (Event.Id == TEXT("summon"))
+	{
+		Summon(Event.Arg);
+	}
+	else if (Event.Id == TEXT("clear"))
+	{
+		ClearFoes();
+		Panel->SetNotice(TEXT("Terrain vidé"));
+	}
+	else if (Event.Id == TEXT("cheats"))
+	{
+		Cheats = Panel->GetCheats();
+		ApplyCheats();
+	}
+	else if (Event.Id == TEXT("level"))
+	{
+		// Le panneau laisse la place : les cartes de niveau prennent la souris et figent le combat
+		Panel.Reset();
+		PC->CloseScreen();
+		LevelUp();
+	}
+	else if (Event.Id == TEXT("close"))
+	{
+		Panel.Reset();
+		PC->CloseScreen();
+	}
+}
+
+void ABSPracticeStage::ReadScreen(float Dt)
+{
+	ReadHero(*Overlay);
+	if (UBSMatchHeroRig* Rig = HeroRig()) { Dealt += Rig->TakeDamageDealt(); }
+	Meter.Tick(Dt, Dealt);
+	const ABSTrainingController* PC = Player.Get();
+	if (Panel.IsValid() && (PC == nullptr || !PC->IsScreenOpen())) { Panel.Reset(); }
+	Overlay->Dps = Meter.GetDps();
+	Overlay->bPanel = Panel.IsValid();
+	Overlay->bShield = Cheats.bInvincible;
+	const ABSBossBase* Body = Boss.Get();
+	const bool bUp = Body != nullptr && !Body->IsDead();
+	Overlay->Boss = bUp ? BSMatchPlay::BossLabel(BossId) : FString();
+	Overlay->BossRatio = bUp ? Body->GetHealth() / FMath::Max(Body->GetMaxHealth(), 1.f) : 0.f;
+	Overlay->BossPhase = bUp ? Body->GetBossPhase() : 1;
+	if (Panel.IsValid())
+	{
+		Panel->Dps = Overlay->Dps;
+		Panel->Level = Overlay->Hero.Level;
+	}
+}
+
+void ABSPracticeStage::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!Overlay.IsValid() || (!bStarted && !TryStart()))
+	{
+		return;
+	}
+	const float Dt = FMath::Min(DeltaSeconds, 0.1f);
+	StatWait -= Dt;
+	if (StatWait <= 0.f)
+	{
+		StatWait = BSPracticeStageDetail::StatEveryS;
+		SyncStats();
+	}
+	if (Cheats.bInvincible) { RefillUltimate(); }
+	WatchDown(Dt);
+	WatchBoss();
+	SinkCorpse(Dt);
+	ReadScreen(Dt);
+}
+
+// --- Mode de jeu ---------------------------------------------------------------------------------------------------
+
+ABSPracticeGameMode::ABSPracticeGameMode()
+{
+	DefaultPawnClass = ABSTrainingSevere::StaticClass();
+	PlayerControllerClass = ABSTrainingController::StaticClass();
+	// Il porte l'écran des cartes de niveau ; son HUD de partie ne dessine rien sans directeur
+	HUDClass = ABSMatchHud::StaticClass();
+}
+
+FString ABSPracticeGameMode::ReadChoice(const FString& Options, const TCHAR* Key)
+{
+	FString Value = UGameplayStatics::ParseOption(Options, Key);
+	if (Value.IsEmpty()) { FParse::Value(FCommandLine::Get(), *(FString(Key) + TEXT("=")), Value); }
+	return Value;
+}
+
+void ABSPracticeGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+	const FString Wanted = ReadChoice(Options, TEXT("BSHero"));
+	const FString Known = BSMatchPlay::HeroIdOf(Wanted);
+	if (!Known.IsEmpty()) { HeroId = Known; }
+	else if (!Wanted.IsEmpty()) { UE_LOG(LogBestSlayer, Warning, TEXT("Entraînement : héros « %s » inconnu, Sévère à la place"), *Wanted); }
+	FirstBoss = BSMatchPlay::BossIdOf(ReadChoice(Options, TEXT("BSBoss")));
+	WantedArena = ReadChoice(Options, TEXT("BSMap"));
+}
+
+UClass* ABSPracticeGameMode::GetDefaultPawnClassForController_Implementation(AController* InController)
+{
+	UClass* Class = BSTrainingHeroes::ClassFor(HeroId);
+	return Class != nullptr ? Class : Super::GetDefaultPawnClassForController_Implementation(InController);
+}
+
+void ABSPracticeGameMode::StartPlay()
+{
+	Super::StartPlay();
+	UWorld* World = GetWorld();
+	if (World == nullptr)
+	{
+		return;
+	}
+	if (!BSPractice::Available(UE_BUILD_SHIPPING != 0))
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Entraînement : absent de la version publiée"));
+		UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World, true)), true, BSMenuTravel::WaitingOptions());
+		return;
+	}
+	Arena = BSArenaStage::FindOrSpawn(*World, WantedArena);
+	ABSTrainingController* PC = Cast<ABSTrainingController>(World->GetFirstPlayerController());
+	ACharacter* Body = PC != nullptr ? Cast<ACharacter>(PC->GetPawn()) : nullptr;
+	if (Body == nullptr)
+	{
+		UE_LOG(LogBestSlayer, Error, TEXT("Entraînement : pas de héros, rien n'est posé"));
+		return;
+	}
+	if (Arena.IsValid())
+	{
+		// Le héros naît avant l'arène, au départ de la carte ouverte : il rejoint celui de l'arène en place
+		const FRotator Look(0.f, Arena.HeroStart.Rotator().Yaw, 0.f);
+		const double Half = Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		Body->SetActorLocationAndRotation(Arena.HeroStart.GetLocation() + FVector(0.0, 0.0, Half + 2.0), Look, false, nullptr, ETeleportType::TeleportPhysics);
+		const UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Body);
+		PC->SetControlRotation(FRotator(Rig != nullptr ? Rig->GetStartPitchDeg() : 0.f, Look.Yaw, 0.f));
+	}
+	BSArenaStage::SpawnCharacterFill(*World, Arena);
+	World->SpawnActor<ABSCombatFx>(ABSCombatFx::StaticClass(), FTransform::Identity);
+	World->SpawnActor<ABSMatchFx>(ABSMatchFx::StaticClass(), FTransform::Identity);
+	const IConsoleVariable* Vfx = IConsoleManager::Get().FindConsoleVariable(TEXT("bs.Vfx.World"));
+	if (Vfx == nullptr || Vfx->GetInt() != 0)
+	{
+		ABSVfxWorld::Ensure(*World);
+	}
+	ABSPracticeStage* Floor = World->SpawnActor<ABSPracticeStage>(ABSPracticeStage::StaticClass(), FTransform(Arena.Center));
+	if (Floor == nullptr)
+	{
+		return;
+	}
+	Floor->SetArena(Arena, BSArenaStage::FindOrSpawnBossDoor(*World, Arena));
+	if (!Floor->Begin(*PC))
+	{
+		UE_LOG(LogBestSlayer, Error, TEXT("Entraînement : données illisibles, voir les erreurs au-dessus"));
+		Floor->Destroy();
+		return;
+	}
+	if (!FirstBoss.IsEmpty())
+	{
+		Floor->Summon(FirstBoss);
+	}
+}
