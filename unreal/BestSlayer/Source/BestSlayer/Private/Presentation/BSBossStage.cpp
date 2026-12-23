@@ -131,6 +131,11 @@ void UBSBossStage::RepairDoor()
 	bDoorMoving = true; // les battants reprennent leur place à la prochaine image
 }
 
+bool UBSBossStage::IsStagingOn()
+{
+	return BSBossStageDetail::CVarBossStaging.GetValueOnGameThread() > 0;
+}
+
 float UBSBossStage::RevealOf(const ABSBossBase* InBoss, float Fallback)
 {
 	const UWorld* W = InBoss ? InBoss->GetWorld() : nullptr;
@@ -230,7 +235,7 @@ void UBSBossStage::Watch(ABSBossBase& Actor)
 	if (Actor.GetBossState() == EBSBossState::Intro)
 	{
 		Show.bFocus = Tuning.bEnabled;
-		if (BSBossStageDetail::CVarBossStaging.GetValueOnGameThread() > 0)
+		if (IsStagingOn())
 		{
 			BeginStage(Show, Actor);
 		}

@@ -12,7 +12,7 @@ Juan David peut renverser n'importe quelle ligne : on barre l'ancienne et on ajo
 
 ## 1. À appliquer dans le code
 
-D-01, D-02, D-03, D-05 et D-07 sont codés (2026-12-22, PR 494), testés au cloud, **jamais compilés par MSVC ni vus en jeu**. D-06 est codé par le fil de l'interface (2026-12-23). Reste D-04.
+D-01, D-02, D-03, D-05 et D-07 sont codés (2026-12-22, PR 494), testés au cloud, **jamais compilés par MSVC ni vus en jeu**. D-06 est codé par le fil de l'interface (2026-12-23). D-04 est codé (2026-12-23, fil des élites et vagues) : les sept ennemis sont dans le tirage.
 La colonne « Où » décrit le code d'avant correction.
 
 | N° | Correction | Où | Preuve attendue |
@@ -125,6 +125,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-33. Vie des héros et des coéquipiers : vert au-dessus de 60 %, ivoire au milieu, rouge sous 30 %** (seuils de `hud.json`), sur le HUD, la pause et la fiche.
 - **D-34. Pause d'une longue partie : une liste à parcourir.** Tant que tous les effets tiennent en clair, rien ne change ; sinon objets, augments, transformations et mutateurs deviennent des cases nommées, et l'effet entier de la case choisie s'écrit dessous (souris, molette, clavier, manette). Godot coupe la liste.
 - **D-35. La pause écrit les stats comme la fiche du héros** : mêmes libellés, mêmes valeurs, prises au même endroit. Les pourcentages de Godot (« +24 % ») disparaissent de la pause.
+- **D-36. Réaffectation des touches : une page de deux colonnes, sans défilement**, clavier et manette côte à côte. Avant un échange, l'écran dit ce que chaque action recevra (« Saut prendra E. Ultime prendra J. ») ; « Remplacer » au lieu d'« Échanger » quand une action y perd sa touche, et sa case passe au rouge. Tab ou Y rend sa touche d'origine à une seule case (absent de Godot).
 
 ### Partie, son et PvP
 
@@ -133,6 +134,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-25. Son : on suit le code Godot, pas le GDD** (volume ±1 dB ; à la limite globale, on coupe la voix la moins importante, puis la plus ancienne, jamais une priorité 1).
 - **D-26. Convoi : solo seulement**, avec les règles du 03/12. En coop, il n'apparaît pas.
 - **D-27. PvP : on ne porte que ce qui est dans `main`.** Les Manches de la Faille (PR 455) attendent : Juan David a refusé cette version et la refonte n'est pas validée. La Cape de fumée (PR 452) attend sa fusion.
+- **D-36. Jauge de déséquilibre des boss : l'étiquette du coup passe devant l'énumération du Fantassin.** Comme dans Godot, `bosses.json > stagger > tag_gains` compte pour Brèche, Sévère et Demain-9, et un orbe renvoyé vaut `gain_reflect`. Rien ne change pour les coups du Fantassin.
 
 ### Sauvegarde, réglages et touches
 
@@ -209,3 +211,27 @@ Décidé par le fil « Porter le tutoriel et l'entraînement » (2026-12-23), co
 - **T-24. Le tutoriel a un écran de fin** (absent de Godot) : portrait, actions apprises, « Retour à l'accueil », « Autre héros », « Rester ici ». Il vient après la bannière et n'écoute pas la première demi-seconde et vise « Rester ici » d'abord.
 - **T-25. Les consignes montrent les lettres du clavier réel** (ZQSD ou WASD, disposition lue sous Windows) ; les deux jeux de touches sont liés par `ABSMatchPlayerController`.
 - **T-26. Les cartes de niveau passent avant le panneau d'Entraînement**, qui se retire. Sans la matière des zones, la zone rouge du tutoriel est montrée par une lumière et le journal le dit.
+
+## 7. Effets visuels (`Vfx/BSAaa*`)
+
+Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants ».
+
+- **FX-01. Images fantômes du dash : éteintes.** Juan David les a retirées de Godot le 14/12. Rien n'est porté, pas même en réserve.
+- **FX-02. Aucun anneau dessiné.** Les anneaux des planches Godot deviennent une déformation de l'air, sans trait ni aplat au sol.
+- **FX-03. Occultation : le héros se voit à travers l'obstacle, le décor ne se perce pas.** Godot faisait les deux ; percer le décor clignotait dans la foule.
+- **FX-04. Lumière clé et liseré du héros : portés mais éteints**, comme dans les données Godot. Seules les lames et les gemmes éclairent.
+- **FX-05. Zone de danger : la limite est exacte, tout ce qui déborde est de la lumière.** Bord rongé, jamais un trait parfait. Une zone annulée s'efface sans éclat : l'éclat veut dire « le coup est parti ».
+- **FX-06. Les objets quittent les couleurs de danger.** Turquoise pour l'onde du héros, acier pour la lame, fer mat pour la garde, ivoire pour le soin. Le second souffle n'est plus doré : l'or reste aux récompenses.
+- **FX-07. États vitaux du héros : toujours montrés** (garde brisée, garde prête, second souffle), même quand la foule d'effets allège le reste.
+- **FX-08. Coups et morts : chair, métal ou pierre, et quatre poids.** Remplace la même gerbe pour tous. Un coup élémentaire garde la couleur de son élément.
+- **FX-09. Coup paré : la parade seule**, sans effet de blessure.
+- **FX-10. Mode photosensible : aucun battement au-dessus de 1,5 par seconde**, et pas d'éclat plein écran.
+- **FX-11. Vagues de la presse et du Bélier : les gravats restent entre les secteurs**, parce que la bande y frappe encore.
+- **FX-12. Sons de boss : jamais doublés.** L'animateur joue déjà ceux des attaques ; ce lot n'ajoute que le crochet, la vapeur, la scie, la ferraille et la bouche du laser.
+- **FX-13. Brume de chaleur autour du laser : pas dessinée.** Elle troublait la limite de la zone qui touche.
+- **FX-14. Foule : deux effets d'objet complets à la fois, six visibles.** Au-delà, l'effet est réduit puis retiré. Les états vitaux passent toujours.
+- **FX-15. Tour complet de lame : un arc ouvert de 140°, jamais un anneau fermé.** Le mouvement se lit et le sol reste libre.
+- **FX-16. Dégâts qui durent : un éclat au plus toutes les 0,22 s par ennemi.** Sinon la gerbe devient continue.
+- **FX-17. L'éclat d'une zone tombe au début du coup.** Pour le laser, le couloir reste ensuite allumé tant qu'il touche.
+- **FX-18. Coulées du fourneau : une nappe de lave continue**, croûte sombre et veines vives, au lieu de rochers alignés.
+- **FX-19. Atterrissage de la Mère-Crachat : un seul choc, un seul son.** Le disque commun donne le choc, ce lot n'ajoute que la boue projetée. L'aura des transformations reste celle de `Match/BSMatchAura`.

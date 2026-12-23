@@ -92,6 +92,7 @@ bool FBSCombatFxConfig::Load(const FString& DataDirectory, FBSCombatFxConfig& Ou
 	ReadTier(Aaa, TEXT("finisher"), Out.Finisher);
 	ReadTier(Aaa, TEXT("area"), Out.Area);
 	Read(Aaa, TEXT("flare_white"), Out.FlareWhite);
+	Read(Aaa, TEXT("flare_alpha"), Out.FlareAlpha);
 	Read(Aaa, TEXT("life_s"), Out.SparkLifeS);
 	Read(Sub(Aaa, TEXT("spread_deg")), TEXT("light"), Out.SpreadLightDeg);
 	Read(Sub(Aaa, TEXT("spread_deg")), TEXT("heavy"), Out.SpreadHeavyDeg);

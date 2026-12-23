@@ -3,9 +3,12 @@
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
 #include "Components/DecalComponent.h"
+#include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Presentation/BSPresentationData.h"
+#include "Vfx/BSAaaWorld.h"
+#include "Vfx/BSAaaZoneDecal.h"
 
 UBSDangerZoneDecals::UBSDangerZoneDecals()
 {
@@ -71,45 +74,32 @@ void UBSDangerZoneDecals::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			Decal->RegisterComponent();
 			UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(ZoneMaterial, Decal);
 			Decal->SetDecalMaterial(Mid);
-			Mid->SetScalarParameterValue(TEXT("Seed"), static_cast<float>(Zone.EdgeSeed % 1000) / 1000.f);
-			Mid->SetScalarParameterValue(TEXT("Shape"), static_cast<float>(static_cast<int32>(Zone.Shape)));
 			Item = &Shown.Add(Zone.Id, FShown{Decal, Mid});
 		}
 		UDecalComponent* Decal = Item->Decal.Get();
 		UMaterialInstanceDynamic* Mid = Item->Material.Get();
 
-		// Repère du décalque : X projette vers le bas, Z suit la direction de la zone, Y la traverse
-		const FVector Dir = Zone.Direction.GetSafeNormal2D().IsNearlyZero() ? FVector::ForwardVector : Zone.Direction.GetSafeNormal2D();
-		const float Yaw = Dir.Rotation().Yaw;
-		FVector Center = Zone.Center;
-		FVector Extent(DepthCm * 0.5f, Zone.SizeA, Zone.SizeA);
-		switch (Zone.Shape)
+		FBSAaaZoneMark Mark;
+		Mark.Shape = static_cast<int32>(Zone.Shape);
+		Mark.Dir = Zone.Direction.GetSafeNormal2D().IsNearlyZero() ? FVector::ForwardVector : Zone.Direction.GetSafeNormal2D();
+		Mark.Center = Zone.Center;
+		Mark.HalfAcross = Mark.HalfAlong = Zone.SizeA;
+		if (Zone.Shape == EBSBossZoneShape::Corridor)
 		{
-		case EBSBossZoneShape::Corridor:
-			Center += Dir * (Zone.SizeA * 0.5f);
-			Extent = FVector(DepthCm * 0.5f, Zone.SizeB * 0.5f, Zone.SizeA * 0.5f);
-			break;
-		case EBSBossZoneShape::Annulus:
-			Extent = FVector(DepthCm * 0.5f, Zone.SizeB, Zone.SizeB);
-			if (Mid)
-			{
-				Mid->SetScalarParameterValue(TEXT("Inner"), Zone.SizeB > 0.f ? Zone.SizeA / Zone.SizeB : 0.f);
-			}
-			break;
-		default:
-			break;
+			Mark.Center += Mark.Dir * (Zone.SizeA * 0.5f);
+			Mark.HalfAcross = Zone.SizeB * 0.5f;
+			Mark.HalfAlong = Zone.SizeA * 0.5f;
 		}
-		if (!Decal->DecalSize.Equals(Extent, 0.5))
+		else if (Zone.Shape == EBSBossZoneShape::Annulus)
 		{
-			Decal->DecalSize = Extent;
-			Decal->MarkRenderStateDirty();
+			Mark.HalfAcross = Mark.HalfAlong = Zone.SizeB;
+			Mark.InnerCm = Zone.SizeA;
 		}
-		Decal->SetWorldLocationAndRotation(Center, FRotator(-90.f, Yaw, 0.f));
-		if (Mid)
-		{
-			Mid->SetVectorParameterValue(TEXT("Color"), Zone.Color);
-			Mid->SetScalarParameterValue(TEXT("Progress"), Zone.Progress);
-		}
+		Mark.Color = Zone.Color;
+		Mark.Progress = Zone.Progress;
+		Mark.Seed = Zone.EdgeSeed;
+		BSAaaZoneDecal::Apply(*Decal, Mid, Mark, DepthCm * 0.5f, GetWorld()->GetTimeSeconds());
+		ABSAaaWorld::FeedZone(Boss, Zone.Id, Mark);
 	}
 	for (auto It = Shown.CreateIterator(); It; ++It)
 	{

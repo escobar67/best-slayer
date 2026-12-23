@@ -54,6 +54,7 @@ struct BESTSLAYER_API FBSCombatFxConfig
 	float CutSizeM = 1.2f;
 	float FlareLifeS = 0.12f;
 	float FlareWhite = 0.35f;
+	float FlareAlpha = 1.f;
 	float LightRangeM = 4.2f;
 	float LightLifeS = 0.22f;
 	int32 LightsMax = 4;
@@ -104,6 +105,8 @@ public:
 
 	/** Impact : éclat, entaille (si Tier.Cut > 0) et gerbe dans le sens du coup. At en cm, Dir unitaire. */
 	void AddImpact(const FBSCombatFxConfig& Cfg, const FBSImpactTier& Tier, bool bHeavy, const FVector& At, const FVector& Dir, const FLinearColor& Color);
+	/** Faux quand les planches animées (ABSAaaWorld) dessinent l'éclat et l'entaille : il ne reste que la gerbe. */
+	bool bFlares = true;
 	/** Gerbe seule. SpreadDeg 180 = dans toutes les directions. */
 	void AddSparks(const FVector& At, const FVector& Dir, float SpreadDeg, int32 Count, float SpeedCmS, float LifeS, const FLinearColor& Color);
 	/** Croissant de lame : Side +1 / −1 = sens du balayage, HalfAngleDeg 180 = tour complet. */

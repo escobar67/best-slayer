@@ -16,6 +16,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace
@@ -121,6 +122,28 @@ void ABSEnemyBase::ShowOmen()
 			Enemy->DrawOmen(Camera, EnergyRef, Glow, Dust);
 		}
 	});
+}
+
+FBSFloorPatch::FProbe ABSEnemyBase::FloorProbe() const
+{
+	return [WeakThis = TWeakObjectPtr<const ABSEnemyBase>(this)](const FVector& At, float& OutZ)
+	{
+		const ABSEnemyBase* Enemy = WeakThis.Get();
+		if (!Enemy || !Enemy->GetWorld())
+		{
+			return false;
+		}
+		FHitResult Hit;
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSEnemyFloor), false, Enemy);
+		// Parti de l'intérieur d'un mur ou d'une machine : aucun sol à dessiner là, la hauteur des pieds suffit
+		if (!Enemy->GetWorld()->LineTraceSingleByObjectType(Hit, At + FVector(0.0, 0.0, BSEnemyFx::FloorProbeUpCm),
+			At - FVector(0.0, 0.0, BSEnemyFx::FloorProbeDownCm), FCollisionObjectQueryParams(ECC_WorldStatic), Params) || Hit.bStartPenetrating)
+		{
+			return false;
+		}
+		OutZ = static_cast<float>(Hit.ImpactPoint.Z);
+		return true;
+	};
 }
 
 void ABSEnemyBase::HideOmen()
@@ -612,7 +635,7 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 	{
 		return 0.f;
 	}
-	const float Incoming = IncomingMultiplier(From, bArea);
+	const float Incoming = IncomingMultiplier(From, bArea); // lu une fois : un coup paré ne sonne qu'une fois (E07)
 	const float Applied = FMath::Min(Damage * Incoming, Health);
 	Health -= Applied;
 
@@ -633,6 +656,7 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 	}
 	const bool bKilled = Health <= 0.f;
 	BP_OnDamaged(Applied, From, Incoming < 1.f, bKilled);
+	ABSAaaWorld::EnemyHit(this, From, Applied, Incoming < 1.f);
 	if (bKilled)
 	{
 		Killer = Source;

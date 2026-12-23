@@ -115,6 +115,50 @@ BS_TEST(FBSCombatCoup1Test, "BestSlayer.Combat.Combo.Coup1TimingDamageAndArc")
 	BS_PASS;
 }
 
+BS_TEST(FBSCombatOrbArcTest, "BestSlayer.Combat.Combo.OrbReflectedOnWholeArc")
+{
+	// hero_attack.gd > deal_hits : l'orbe est cherché sur tout l'arc du coup dès le premier tick actif, pas dans la
+	// tranche balayée. Ici, un orbe à 80° à droite alors que le coup 1 commence à gauche.
+	const FVector Orb(2.0 * FMath::Cos(FMath::DegreesToRadians(80.f)), 2.0 * FMath::Sin(FMath::DegreesToRadians(80.f)), 1.0);
+	const auto Reflects = [&Orb](const FBody& B, const FVector& Feet)
+	{
+		FBSHeroCombat::FOrbSector Arc;
+		return B.Combat.OrbSector(Arc) && BSHitGeometry::OrbWedgeHits(Feet, Arc.Dir, Arc.Reach, Arc.HalfAngleDeg,
+			FBSHeroCombat::SwingMinZ, FBSHeroCombat::SwingMaxZ, Feet + Orb, 0.1f, 0.3f);
+	};
+	FBody B;
+	B.Attack();
+	B.Run(2);
+	BS_FALSE("Rien pendant la préparation", Reflects(B, B.Pos));
+	B.Step(); // premier tick actif
+	const FBSCombatEventData Slice = B.Log[1];
+	BS_FALSE("La tranche du premier tick n'y est pas", BSHitGeometry::OrbWedgeHits(B.Pos, Slice.Dir, Slice.Reach, Slice.HalfAngleDeg,
+		FBSHeroCombat::SwingMinZ, FBSHeroCombat::SwingMaxZ, B.Pos + Orb, 0.1f, 0.3f));
+	BS_TRUE("Orbe renvoyé dès le premier tick actif", Reflects(B, B.Pos));
+	B.Run(2);
+	BS_TRUE("Et jusqu'au dernier", Reflects(B, B.Pos));
+	B.Step();
+	BS_FALSE("Plus rien en récupération", Reflects(B, B.Pos));
+
+	// Moulinet : le disque ne frappe qu'une fois, l'orbe se renvoie à chaque tick actif
+	FBody M;
+	M.Attack();
+	M.Run(14);
+	M.Attack();
+	M.Run(33);
+	M.Attack();
+	BS_TRUE("Moulinet", M.Combat.IsMoulinet());
+	M.Run(21);
+	int32 Ticks = 0;
+	for (int32 I = 0; I < 8; ++I)
+	{
+		M.Step();
+		Ticks += Reflects(M, M.Pos) ? 1 : 0;
+	}
+	BS_EQ("Quatre ticks actifs", Ticks, 4);
+	BS_PASS;
+}
+
 BS_TEST(FBSCombatCoup2Test, "BestSlayer.Combat.Combo.Coup2InWindowReversesArc")
 {
 	FBody B;
@@ -559,6 +603,10 @@ BS_TEST(FBSCombatGeometryWedgeTest, "BestSlayer.Combat.Geometry.WedgeDiscSweep")
 	BS_TRUE("Devant, à portée", BSHitGeometry::WedgeHits(O, Fwd, 2.8f, 25.f, -0.4f, 2.2f, FVector(2.5, 0, 0), 0.4f, 1.8f));
 	BS_TRUE("Bord de capsule à portée", BSHitGeometry::WedgeHits(O, Fwd, 2.8f, 25.f, -0.4f, 2.2f, FVector(3.1, 0, 0), 0.4f, 1.8f));
 	BS_FALSE("Trop loin", BSHitGeometry::WedgeHits(O, Fwd, 2.8f, 25.f, -0.4f, 2.2f, FVector(3.5, 0, 0), 0.4f, 1.8f));
+	BS_TRUE("Orbe : un demi-mètre de plus", BSHitGeometry::OrbWedgeHits(O, Fwd, 2.8f, 25.f, -0.4f, 2.2f, FVector(3.5, 0, 0), 0.4f, 0.4f));
+	const FVector Wide(2.0 * FMath::Cos(FMath::DegreesToRadians(80.f)), 2.0 * FMath::Sin(FMath::DegreesToRadians(80.f)), 1.0);
+	BS_FALSE("Ennemi à 80° d'un coup de 70° : manqué", BSHitGeometry::WedgeHits(O, Fwd, 2.8f, 70.f, -0.4f, 2.2f, Wide, 0.1f, 0.3f));
+	BS_TRUE("Orbe à 80° : renvoyé", BSHitGeometry::OrbWedgeHits(O, Fwd, 2.8f, 70.f, -0.4f, 2.2f, Wide, 0.1f, 0.3f));
 	BS_FALSE("Derrière", BSHitGeometry::WedgeHits(O, Fwd, 2.8f, 25.f, -0.4f, 2.2f, FVector(-1.5, 0, 0), 0.4f, 1.8f));
 	BS_FALSE("Hors de l'angle", BSHitGeometry::WedgeHits(O, Fwd, 2.8f, 25.f, -0.4f, 2.2f, FVector(1.0, 2.0, 0), 0.3f, 1.8f));
 	BS_FALSE("Trop haut (sur une passerelle)", BSHitGeometry::WedgeHits(O, Fwd, 2.8f, 25.f, -0.4f, 2.2f, FVector(2.0, 0, 3.0), 0.4f, 1.8f));
