@@ -27,6 +27,7 @@ public:
 
 	/** Touche Interagir du joueur au clavier : elle referme aussi l'écran. */
 	FString InteractKey = TEXT("F");
+	virtual bool ClosesOnInteract() const override { return true; }
 	/** Fermé par la touche qui l'avait ouvert. */
 	bool IsClosedByInteract() const { return bClosedByInteract; }
 

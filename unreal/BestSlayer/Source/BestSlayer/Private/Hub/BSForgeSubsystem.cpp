@@ -243,7 +243,9 @@ FBSForgeAccess UBSForgeSubsystem::Access() const
 	A.bMatchOver = D->IsOver();
 	A.bBetweenWaves = Stage == EBSMatchStage::Prep || Stage == EBSMatchStage::Break;
 	A.bHeroAlive = !D->IsHeroDown();
-	A.bOfferOpen = R->Offers().OpenCount(Slot()) > 0;
+	// Seul l'écran des cartes affiché bloque, comme Godot : des cartes en réserve n'empêchent pas de forger
+	const ABSMatchPlayerController* PC = Cast<ABSMatchPlayerController>(GetWorld()->GetFirstPlayerController());
+	A.bOfferOpen = PC != nullptr && PC->IsOfferShown();
 	return A;
 }
 
@@ -325,7 +327,13 @@ bool UBSForgeSubsystem::TryOpen()
 	Screen = Made;
 	if (const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get())
 	{
-		Made->InteractKey = Mine->KeyLabel(TEXT("interact"), false);
+		// Une flèche, Entrée ou un clic choisi pour Interagir garde son rôle de menu : l'écran annonce alors Échap
+		bool bBusy = UBSInputBinder::IsKeyOf(EKeys::LeftMouseButton, TEXT("interact")) || UBSInputBinder::IsKeyOf(EKeys::RightMouseButton, TEXT("interact"));
+		for (const FKey& Core : {EKeys::Up, EKeys::Down, EKeys::Left, EKeys::Right, EKeys::Enter})
+		{
+			bBusy = bBusy || UBSInputBinder::IsKeyOf(Core, TEXT("interact"));
+		}
+		Made->InteractKey = bBusy ? FString(TEXT("Échap")) : Mine->KeyLabel(TEXT("interact"), false);
 	}
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC != nullptr && Backdrop == nullptr)
 	{

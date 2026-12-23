@@ -30,6 +30,8 @@ public:
 	virtual void PlayerTick(float DeltaTime) override;
 	/** Dernière entrée venue d'une manette : le HUD montre ses boutons. */
 	bool IsOnGamepad() const { return bGamepad; }
+	/** L'écran des cartes est affiché (des cartes gardées en réserve ne comptent pas). */
+	bool IsOfferShown() const { return bOfferShown; }
 	/** Touche du moment pour acheter l'article Index de l'étal. */
 	FString KeyOfBuy(int32 Index) const;
 	ABSMatchDirector* FindDirector() const;
@@ -84,6 +86,7 @@ private:
 	void OnAttackHold(const FInputActionValue& Value);
 	/** Écran des cartes ouvert ou fermé : aucune touche tenue ne doit survivre au changement. */
 	UFUNCTION() void HandleOfferOpen(bool bOpen);
+	bool bOfferShown = false;
 	void OnBossBack(const FInputActionValue& Value);
 	void OnArena(const FInputActionValue& Value);
 	void OnPause(const FInputActionValue& Value);

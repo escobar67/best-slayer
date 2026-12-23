@@ -1192,6 +1192,36 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 	BS_PASS;
 }
 
+BS_TEST(FBSMenusHubWorkshopKeysTest, "BestSlayer.Menus.Hub.AtelierTouchesEtFin")
+{
+	const FString Mill(TEXT("le Moulinet (clic, clic, pause, clic)"));
+	BS_TRUE("clavier de départ : inchangé", BSMenuHub::GoalText(Mill, TEXT("Clic gauche"), FString()) == Mill);
+	BS_TRUE("manette", BSMenuHub::GoalText(Mill, TEXT("RT"), TEXT("A")) == FString(TEXT("le Moulinet (RT, RT, pause, RT)")));
+	BS_TRUE("saut en premier", BSMenuHub::GoalText(TEXT("le Piqué (saut puis clic)"), TEXT("RT"), TEXT("A")) == FString(TEXT("le Piqué (A puis RT)")));
+	BS_TRUE("saut en second", BSMenuHub::GoalText(TEXT("la Lame montante (clic puis saut)"), TEXT("RT"), TEXT("A")) == FString(TEXT("la Lame montante (RT puis A)")));
+	FBSMenuWorkshop Shop;
+	Shop.Start(TEXT("fantassin"));
+	BS_TRUE("ouvert", Shop.IsOpen());
+	Shop.Tick(1000.f);
+	BS_TRUE("pas fini : il reste", Shop.IsOpen());
+	const TArray<FBSMenuWorkshop::FGoal> Goals = Shop.GetGoals();
+	for (const FBSMenuWorkshop::FGoal& G : Goals)
+	{
+		FString Tag = G.Tags;
+		for (const TCHAR* One : {TEXT("elan"), TEXT("elan_echo")})
+		{
+			if (Tag.StartsWith(FString(One) + FString(TEXT("|")))) { Tag = One; }
+		}
+		Shop.Hit(Tag, 20.f);
+	}
+	BS_TRUE("tout validé", Shop.IsComplete());
+	Shop.Tick(20.f + FBSMenuWorkshop::DoneS - 0.1f);
+	BS_TRUE("le temps de lire", Shop.IsOpen());
+	Shop.Tick(20.f + FBSMenuWorkshop::DoneS + 0.1f);
+	BS_FALSE("puis il se range", Shop.IsOpen());
+	BS_PASS;
+}
+
 #ifdef BS_CLOUD_TESTS
 /** Géométrie du hub pour unreal/tools/hub_preview.py : « f matière 12 nombres », « l » pour une lumière (m, repère de Godot). */
 static void SaveHubScene(const FBSMenuHubDecor& D)
@@ -1236,7 +1266,7 @@ BS_TEST(FBSMenusHubLayoutTest, "BestSlayer.Menus.Parvis")
 	SaveHubScene(D);
 #endif
 	BS_TRUE("décor construit", D.Faces.Num() > 5000);
-	BS_TRUE("lumières comptées", D.Lights.Num() >= 8 && D.Lights.Num() <= 21);
+	BS_TRUE("lumières comptées", D.Lights.Num() >= 8 && D.Lights.Num() <= 23);
 	// Aucune face dégénérée (rouge à la construction du maillage) et rien d'invisible
 	int32 Flat = 0;
 	for (const FBSMenuHubFace& F : D.Faces)

@@ -812,7 +812,7 @@ void FBSForgeScreen::PaintFooter(IBSMenuCanvas& C, const FLayout& L) const
 	}
 	if (bItems && Sheet.Items.Num() > 1)
 	{
-		X = KeyHintRight(C, X - 36.f, 1030.f, TEXT("‹ ›"), TEXT("Changer d'objet"));
+		X = KeyHintRight(C, X - 36.f, 1030.f, Env.bPad ? TEXT("Croix ← →") : TEXT("← →"), TEXT("Changer d'objet"));
 	}
 	// Un refus déjà écrit sous le bouton ne se répète pas ici
 	const FBSForgeSheetRow* Shown = SelectedRow();

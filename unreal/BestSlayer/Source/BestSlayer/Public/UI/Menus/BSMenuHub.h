@@ -75,6 +75,9 @@ public:
 	/** Known non vide : seuls les objectifs dont le jeu sait reconnaître le coup sont proposés. */
 	void Start(const FString& HeroId, const TArray<FString>& Known = TArray<FString>());
 	void Stop() { bOpen = false; }
+	/** Terminé, l'atelier se range seul après ce délai. */
+	static constexpr float DoneS = 5.f;
+	void Tick(float Now);
 	/** Vrai si ce coup vient de valider un objectif. */
 	bool Hit(const FString& Tag, float Now);
 	int32 NumDone() const;
@@ -105,6 +108,8 @@ namespace BSMenuHub
 	BESTSLAYER_API FBSMenuPoint ClampCenter(const FBSMenuPoint& Center, const FBSMenuPoint& Half, float ScreenW, float ScreenH, float Margin);
 	/** De combien monter R pour qu'il ne touche aucun des autres rectangles (écart Gap). */
 	BESTSLAYER_API float LiftToClear(const FBSMenuRect& R, const TArray<FBSMenuRect>& Others, float Gap);
+	/** Objectif de l'atelier avec les touches du joueur : « (clic maintenu) » devient « (RT maintenu) » à la manette. */
+	BESTSLAYER_API FString GoalText(const FString& Text, const FString& Attack, const FString& Jump);
 	/** Nom français d'un coup d'après son étiquette (training_dummy.gd > _move_name) ; vide si inconnu. */
 	BESTSLAYER_API FString MoveName(const FBSMenuTexts& Texts, const FString& Tag);
 }
@@ -120,6 +125,9 @@ public:
 	FBSMenuEnv Env;
 	/** Touche du joueur pour entrer dans une station. */
 	FString InteractKey = TEXT("F");
+	/** Touches citées par les objectifs de l'atelier ; vides : « clic » et « saut » restent écrits. */
+	FString AttackKey;
+	FString JumpKey;
 	float Time = 0.f;
 	/** Consigne brève au centre bas (« ONDE D'ENTRAÎNEMENT · [clic droit]… »). */
 	void ShowCue(const FString& Text, const FBSMenuColor& Tint, float Seconds);
@@ -144,10 +152,13 @@ class BESTSLAYER_API FBSMenuRecords : public FBSMenuScreen
 public:
 	/** Lignes de l'historique affichées. */
 	static constexpr int32 MaxRuns = 5;
+	/** « Copié » s'affiche ce temps, puis redevient « Copier ». */
+	static constexpr float CopiedS = 1.5f;
 	FBSMenuRecords(const FBSMenuCatalog& InCatalog, const FBSMenuProfile& InProfile) : FBSMenuScreen(InCatalog.Texts), Catalog(InCatalog), Profile(InProfile) {}
 
 protected:
 	virtual void Rebuild() override;
+	virtual void OnTick(float Dt) override;
 	virtual void OnAccept(const FBSMenuItem& Item) override;
 	virtual void OnBack() override { Sound(EBSMenuSound::Back); Emit(TEXT("close")); }
 	virtual void OnPaint(IBSMenuCanvas& C) const override;
@@ -157,6 +168,7 @@ private:
 	FBSMenuProfile Profile;
 	/** Ligne dont la graine vient d'être copiée. */
 	int32 Copied = -1;
+	float CopiedAt = 0.f;
 	/** Graine de la ligne ; vide si elle est inconnue. */
 	FString SeedOf(int32 Row) const { return Profile.RecentRuns.IsValidIndex(Row) ? Profile.RecentRuns[Row].SeedText : FString(); }
 };
@@ -165,7 +177,8 @@ private:
 class BESTSLAYER_API FBSMenuGuide : public FBSMenuScreen
 {
 public:
-	FBSMenuGuide(const FBSMenuCatalog& InCatalog, const FString& InHero) : FBSMenuScreen(InCatalog.Texts), Catalog(InCatalog), Hero(InHero) {}
+	FBSMenuGuide(const FBSMenuCatalog& InCatalog, const FString& InHero, bool bInTraining = false)
+		: FBSMenuScreen(InCatalog.Texts), Catalog(InCatalog), Hero(InHero), bTraining(bInTraining) {}
 
 protected:
 	virtual void Rebuild() override;
@@ -176,4 +189,6 @@ protected:
 private:
 	const FBSMenuCatalog& Catalog;
 	FString Hero;
+	/** L'atelier tourne déjà : le bouton l'arrête. */
+	bool bTraining = false;
 };

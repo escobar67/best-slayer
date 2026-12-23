@@ -5144,6 +5144,7 @@
 
 - Fait : `Hub/` (forge en partie, enchantement, avis entre les vagues, onde d'entraînement, enchaînements de l'atelier), `UI/Menus/BSMenuHub*` (héros choisi, mannequin, historique rejouable, volumes et réglages appliqués dès l'entrée, manette du jeu). `BSMatchDirector` : `PressInteract` ouvre la forge, `Announce` public. Contrôle AAA : U15, U16, U17, U18, E16.
 - Matières du hub : `Data/hub_materials.json` et `Data/hub_textures/` (CC0). `unreal/tools/arena/hub/build_hub.py` crée les instances de `M_ArenaPBR` ; ajouté à `matin.ps1` après `build_fonderie.py`. Sans elles, teintes unies.
+- 2026-12-23 : des cartes en réserve ne ferment plus la forge ; Interagir réglé par le joueur ferme la forge (clavier, souris, molette, manette) ; consignes de l'atelier avec les vraies touches ; allée de vasques, enclume, armure, stèle gravée, nuit étoilée dans la Porte. Touches encore écrites en dur hors de ce lot : `BSTutorial::KeyName` et `BSTrainingDraw.cpp`.
 - Aperçus sans Unreal : `BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus`, puis `unreal/tools/menu_previews.py <dossier> <sortie>` (écrans) ou `unreal/tools/hub_preview.py <dossier>/hub_scene.txt <image> mannequin` (hub, Python avec bpy).
 - Essayer : `bs.Menu hub` (hub), `bs.Forge` ou `bs.Forge riche` (forge en partie).
 - ATTEND LE PC : compilation MSVC, `matin.ps1` (matières), manette en main, sons, échange de héros sur place, forge ouverte pendant une vraie partie.

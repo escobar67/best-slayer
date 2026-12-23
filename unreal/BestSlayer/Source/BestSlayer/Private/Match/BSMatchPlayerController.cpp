@@ -464,6 +464,7 @@ void ABSMatchPlayerController::SetHalted(bool bOn)
 
 void ABSMatchPlayerController::HandleOfferOpen(bool bOpen)
 {
+	bOfferShown = bOpen;
 	FlushPressedKeys();
 	if (!bOpen) { ResumeKeys(); }
 	ReleaseHero();

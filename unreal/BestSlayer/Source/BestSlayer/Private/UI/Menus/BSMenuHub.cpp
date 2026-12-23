@@ -152,6 +152,19 @@ bool FBSMenuWorkshop::Hit(const FString& Tag, float Now)
 	return bNew;
 }
 
+void FBSMenuWorkshop::Tick(float Now)
+{
+	float Last = 0.f;
+	for (const FGoal& G : Goals)
+	{
+		Last = FMath::Max(Last, G.DoneAt);
+	}
+	if (bOpen && IsComplete() && Now - Last > DoneS)
+	{
+		Stop();
+	}
+}
+
 int32 FBSMenuWorkshop::NumDone() const
 {
 	int32 N = 0;
@@ -221,6 +234,20 @@ float BSMenuHub::LiftToClear(const FBSMenuRect& R, const TArray<FBSMenuRect>& Ot
 		}
 	}
 	return Lift;
+}
+
+FString BSMenuHub::GoalText(const FString& Text, const FString& Attack, const FString& Jump)
+{
+	FString Out = Text;
+	if (!Attack.IsEmpty() && Attack != FString(TEXT("Clic gauche")))
+	{
+		Out = Out.Replace(TEXT("clic"), *Attack);
+	}
+	if (!Jump.IsEmpty())
+	{
+		Out = Out.Replace(TEXT("(saut "), *(FString(TEXT("(")) + Jump + FString(TEXT(" ")))).Replace(TEXT(" puis saut)"), *(FString(TEXT(" puis ")) + Jump + FString(TEXT(")"))));
+	}
+	return Out;
 }
 
 FString BSMenuHub::MoveName(const FBSMenuTexts& Texts, const FString& Tag)
@@ -355,7 +382,7 @@ void FBSMenuHubOverlay::PaintWorkshop(IBSMenuCanvas& C) const
 			C.Gradient({R.X + 3.f, Y, W - 3.f, 38.f}, true, {{0.f, SteelLight.WithA(0.4f * Flash)}, {1.f, SteelLight.WithA(0.f)}});
 		}
 		C.Text(R.X + 30.f, Y + 27.f, FString(G.bDone ? TEXT("✓") : TEXT("○")), BSMenuDraw::Body(20.f, G.bDone ? SteelLight : Dim));
-		const FString Goal = Catalog.T(G.TextKey);
+		const FString Goal = BSMenuHub::GoalText(Catalog.T(G.TextKey), AttackKey, JumpKey);
 		C.TextFit(R.X + 62.f, Y + 27.f, W - 88.f, bSameLead ? Goal.Mid(Lead.Len(), Goal.Len() - Lead.Len()) : Goal, BSMenuDraw::Body(20.f, G.bDone ? Dim : Ink), 18.f);
 	}
 }
@@ -433,6 +460,16 @@ void FBSMenuRecords::OnAccept(const FBSMenuItem& Item)
 	if (bCopy)
 	{
 		Copied = Rank;
+		CopiedAt = Time;
+		Rebuild();
+	}
+}
+
+void FBSMenuRecords::OnTick(float)
+{
+	if (Copied >= 0 && Time - CopiedAt > CopiedS)
+	{
+		Copied = -1;
 		Rebuild();
 	}
 }
@@ -519,7 +556,7 @@ void FBSMenuGuide::Rebuild()
 	const FBSMenuRect R = BSMenuHubDetail::Shell(Width);
 	FBSMenuItem Go;
 	Go.Id = TEXT("workshop");
-	Go.Label = FString(TEXT("S'entraîner sur le mannequin"));
+	Go.Label = FString(bTraining ? TEXT("Arrêter l'entraînement") : TEXT("S'entraîner sur le mannequin"));
 	Go.Kind = EBSMenuItemKind::Primary;
 	Go.Rect = {R.Right() - 56.f - 400.f, R.Bottom() - 82.f, 400.f, 52.f};
 	FBSMenuItem Close;

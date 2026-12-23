@@ -16,7 +16,7 @@ namespace BSMenuHubLayoutDetail
 	constexpr float PortalR = 3.5f;
 	constexpr float PortalK = PortalR / 5.4f;
 	/** Lumières chaudes au plus : elles se recouvrent, et chacune coûte à l'image. */
-	constexpr int32 MaxWarm = 18;
+	constexpr int32 MaxWarm = 20;
 
 	/** Repère local : origine et axes (rotations d'Euler de Godot, ordre YXZ). */
 	struct FFrame
@@ -484,6 +484,21 @@ namespace BSMenuHubLayoutDetail
 				K.Box(Piece, {Size, Size, Size}, {FMath::Cos(A) * R, -FMath::Sin(A) * R, 0}, EMat::Pale, 0.3f * F + 0.2f, 0.5f * F, 0.25f);
 			}
 		}
+		// La Porte donne sur une autre nuit : un fond noir semé d'astres, que le voile lumineux recouvre
+		// Un disque par moitié d'anneau : elles se sont écartées en se brisant, le fond remplit tout l'espace entre elles
+		for (const float S : {-1.f, 1.f})
+		{
+			K.Disc(Root, {0.6f * S, -0.3f, -0.42f - 0.01f * S}, PortalR - 0.45f * PortalK, 0.05f, 48, EMat::Iron, Pi * 0.5f);
+		}
+		for (int32 I = 0; I < 46; ++I)
+		{
+			// Angle d'or : semis régulier, sans hasard ; plus gros et plus serré vers le cœur
+			const float F = (static_cast<float>(I) + 0.5f) / 46.f;
+			const float A = 2.39996f * static_cast<float>(I);
+			const float R = Out.PortalRadius * 0.94f * FMath::Sqrt(F);
+			const float Size = 0.03f + 0.07f * (1.f - F) * (I % 3 == 0 ? 1.f : 0.45f);
+			K.Box(Root, {Size, Size, 0.02f}, {FMath::Cos(A) * R * 1.16f, FMath::Sin(A) * R - 0.25f, -0.37f}, EMat::Cold, 0.f, 0.f, Pi * 0.25f);
+		}
 		FBSMenuHubLight L;
 		L.At = Centre + FVector(0, -PortalR * 0.4f, 2.f);
 		L.R = 0.45f;
@@ -492,6 +507,38 @@ namespace BSMenuHubLayoutDetail
 		L.Energy = 1.4f;
 		L.Range = 10.f;
 		K.Lights.Add(L);
+	}
+
+	// ------------------------------------------------------------------------------- Allée centrale
+
+	void Avenue(FKit& K, const FFrame& W)
+	{
+		// Trois paires de vasques et deux filets de bronze : du départ, l'œil suit l'allée jusqu'à la Porte
+		for (const float S : {-1.f, 1.f})
+		{
+			K.Box(W, {0.09f, 0.012f, 13.4f}, {S * 2.9f, 0.006f, -0.9f}, EMat::Bronze);
+			K.Box(W, {0.05f, 0.012f, 13.4f}, {S * 3.12f, 0.006f, -0.9f}, EMat::Bronze);
+			for (const float Z : {-5.2f, -0.6f, 4.f})
+			{
+				const FVector Foot(S * 4.f, 0, Z);
+				K.Block(Foot + FVector(0, 0.6f, 0), {0.8f, 1.2f, 0.8f});
+				K.Box(W, {0.8f, 0.16f, 0.8f}, Foot + FVector(0, 0.08f, 0), EMat::Mid);
+				K.Cone(W, Foot + FVector(0, 0.16f, 0), 0.3f, 0.2f, 0.52f, 8, EMat::Pale);
+				K.Cone(W, Foot + FVector(0, 0.68f, 0), 0.2f, 0.27f, 0.12f, 8, EMat::Pale);
+				K.Cone(W, Foot + FVector(0, 0.8f, 0), 0.16f, 0.46f, 0.26f, 12, EMat::Bronze);
+				K.Cone(W, Foot + FVector(0, 1.06f, 0), 0.49f, 0.49f, 0.05f, 12, EMat::Bronze);
+				K.Cone(W, Foot + FVector(0, 1.1f, 0), 0.4f, 0.3f, 0.06f, 10, EMat::Iron);
+				for (int32 I = 0; I < 5; ++I)
+				{
+					const float A = 1.2566f * static_cast<float>(I) + Z;
+					const float High = I % 2 == 0 ? 0.34f : 0.24f;
+					K.Cone(W, Foot + FVector(FMath::Sin(A) * 0.17f, 1.13f, FMath::Cos(A) * 0.17f), 0.11f, 0.f, High, 5, EMat::Flame);
+				}
+				K.Cone(W, Foot + FVector(0, 1.13f, 0), 0.15f, 0.f, 0.5f, 6, EMat::Flame);
+			}
+			// Deux lumières pour six vasques : une par côté, entre les deux premières
+			K.Warm({S * 3.8f, 2.1f, 1.7f}, 14.f, 8.f);
+		}
 	}
 
 	// ------------------------------------------------------------------------------- Coin d'entraînement
@@ -599,12 +646,37 @@ namespace BSMenuHubLayoutDetail
 		K.Block(Stand + FVector(0, 0.9f, 0), {0.6f, 1.8f, 0.6f});
 		K.Box(W, {0.6f, 0.1f, 0.6f}, Stand + FVector(0, 0.05f, 0), EMat::Wood);
 		K.Box(W, {0.1f, 1.f, 0.1f}, Stand + FVector(0, 0.55f, 0), EMat::Wood);
-		K.Cone(W, Stand + FVector(0, 0.98f, 0), 0.2f, 0.3f, 0.6f, 8, EMat::Bronze);
+		// Harnois de bronze tourné vers le parvis : taille, plastron, gorgerin, épaulières étagées, heaume à cimier
+		K.Cone(W, Stand + FVector(0, 0.68f, 0), 0.36f, 0.22f, 0.3f, 14, EMat::Iron);
+		K.Cone(W, Stand + FVector(0, 0.8f, 0), 0.33f, 0.24f, 0.14f, 14, EMat::Bronze);
+		K.Cone(W, Stand + FVector(0, 0.94f, 0), 0.22f, 0.34f, 0.32f, 14, EMat::Bronze);
+		K.Cone(W, Stand + FVector(0, 1.26f, 0), 0.34f, 0.15f, 0.22f, 14, EMat::Bronze);
+		K.Cone(W, Stand + FVector(0, 0.92f, 0), 0.245f, 0.245f, 0.06f, 14, EMat::Iron);
+		K.Cone(W, Stand + FVector(0, 1.46f, 0), 0.17f, 0.14f, 0.12f, 14, EMat::Iron);
 		for (const float S : {-1.f, 1.f})
 		{
-			K.Cone(W, Stand + FVector(0, 1.46f, S * 0.32f), 0.17f, 0.08f, 0.2f, 8, EMat::Bronze);
+			for (int32 I = 0; I < 3; ++I)
+			{
+				const float F = static_cast<float>(I);
+				K.Cone(W, Stand + FVector(0, 1.27f - 0.09f * F, S * (0.33f + 0.035f * F)), 0.19f - 0.02f * F, 0.1f - 0.01f * F, 0.15f, 12, I == 1 ? EMat::Iron : EMat::Bronze);
+			}
+			K.Cone(W, Stand + FVector(0.02f, 0.72f, S * 0.42f), 0.055f, 0.1f, 0.42f, 10, EMat::Iron);
+			K.Cone(W, Stand + FVector(0.02f, 0.66f, S * 0.42f), 0.085f, 0.07f, 0.12f, 10, EMat::Bronze);
 		}
-		K.Cone(W, Stand + FVector(0, 1.66f, 0), 0.14f, 0.1f, 0.3f, 8, EMat::Bronze);
+		K.Cone(W, Stand + FVector(0, 1.56f, 0), 0.14f, 0.16f, 0.2f, 14, EMat::Bronze);
+		K.Cone(W, Stand + FVector(0, 1.76f, 0), 0.16f, 0.05f, 0.14f, 14, EMat::Bronze);
+		K.Box(W, {0.06f, 0.05f, 0.24f}, Stand + FVector(0.12f, 1.69f, 0), EMat::Iron);
+		K.Box(W, {0.05f, 0.18f, 0.04f}, Stand + FVector(0.13f, 1.6f, 0), EMat::Iron);
+		for (int32 I = 0; I < 5; ++I)
+		{
+			const float F = static_cast<float>(I);
+			K.Box(W, {0.14f, 0.26f - 0.03f * F, 0.035f}, Stand + FVector(0.1f - 0.1f * F, 1.94f - 0.035f * F * F, 0), EMat::Cloth, 0.f, 0.f, 0.22f * F);
+		}
+		// Bouclier posé contre l'armoire : umbo et cerclage de fer
+		const FVector Shield = A + FVector(0.72f, 0.62f, -0.62f);
+		K.Disc(W, Shield, 0.56f, 0.06f, 20, EMat::Wood, 0.f, -Pi * 0.5f + 0.2f);
+		K.Disc(W, Shield + FVector(0.05f, 0.01f, 0), 0.17f, 0.1f, 12, EMat::Bronze, 0.f, -Pi * 0.5f + 0.2f);
+		K.Disc(W, Shield + FVector(-0.02f, 0, 0), 0.61f, 0.04f, 20, EMat::Iron, 0.f, -Pi * 0.5f + 0.2f);
 		// Une lanterne éclaire l'armoire : sans elle la station disparaît dans la galerie
 		K.LanternPost(W, A + FVector(0.7f, 0, -1.7f));
 		K.Warm(A + FVector(2.4f, 2.6f, 1.6f), 20.f, 9.f);
@@ -616,9 +688,28 @@ namespace BSMenuHubLayoutDetail
 		K.Box(W, {0.9f, 0.4f, 2.4f}, R + FVector(0, 0.2f, 0), EMat::Mid);
 		K.Box(W, {0.45f, 2.6f, 2.f}, R + FVector(0, 1.7f, 0), EMat::Pale);
 		K.Box(W, {0.06f, 2.1f, 1.6f}, R + FVector(-0.24f, 1.7f, 0), EMat::Slate);
-		for (int32 I = 0; I < 7; ++I)
+		// Astre à huit branches, puis les noms : un rang puis sa ligne, la première plus haute que les autres
+		for (int32 I = 0; I < 4; ++I)
 		{
-			K.Box(W, {0.02f, 0.05f, 1.3f - 0.12f * static_cast<float>(I % 3)}, R + FVector(-0.28f, 2.5f - static_cast<float>(I) * 0.24f, 0), EMat::Bronze);
+			const float Turn = Pi * 0.25f * static_cast<float>(I);
+			const float Ray = I % 2 == 0 ? 0.62f : 0.4f;
+			K.Box(W, {0.03f, Ray, 0.055f}, R + FVector(-0.285f, 2.36f, 0), EMat::Bronze, Turn);
+		}
+		K.Disc(W, R + FVector(-0.29f, 2.36f, 0), 0.12f, 0.06f, 12, EMat::Cold, 0.f, Pi * 0.5f);
+		for (int32 I = 0; I < 6; ++I)
+		{
+			const float F = static_cast<float>(I);
+			const float High = I == 0 ? 0.11f : 0.06f;
+			const float Y = 1.86f - F * 0.2f;
+			const float Long = I == 0 ? 0.98f : 0.86f - 0.14f * static_cast<float>((I * 2) % 3);
+			K.Box(W, {0.025f, High, High}, R + FVector(-0.28f, Y, -0.62f), EMat::Bronze, Pi * 0.25f);
+			K.Box(W, {0.02f, High * 0.6f, Long}, R + FVector(-0.28f, Y, -0.48f + Long * 0.5f), EMat::Bronze);
+		}
+		for (const float S : {-1.f, 1.f})
+		{
+			K.Cone(W, R + FVector(-0.24f, 0.4f, S * 0.92f), 0.1f, 0.08f, 2.5f, 8, EMat::Pale);
+			K.Cone(W, R + FVector(-0.24f, 2.9f, S * 0.92f), 0.08f, 0.14f, 0.14f, 8, EMat::Bronze);
+			K.Cone(W, R + FVector(-0.24f, 0.4f, S * 0.92f), 0.15f, 0.1f, 0.12f, 8, EMat::Bronze);
 		}
 		K.Pinnacle(W, R + FVector(0, 3.f, 0), 0.6f, 1.f);
 		const FFrame East = W.Child(R, 0.f, Pi * 0.5f, 0.f);
@@ -650,6 +741,34 @@ namespace BSMenuHubLayoutDetail
 		K.Block(B + FVector(0.3f, 0.6f, -2.f), {0.7f, 1.2f, 0.5f});
 		K.Disc(W, B + FVector(0.3f, 0.75f, -2.f), 0.42f, 0.14f, 16, EMat::Mid, Pi * 0.5f);
 		K.Box(W, {0.6f, 0.5f, 0.3f}, B + FVector(0.3f, 0.25f, -2.f), EMat::Wood);
+		// Enclume sur son billot, devant l'établi : la silhouette qui dit « forge » de loin
+		const FVector Anvil = B + FVector(-1.15f, 0, 1.75f);
+		K.Block(Anvil + FVector(0, 0.55f, 0), {0.7f, 1.1f, 1.1f});
+		K.Cone(W, Anvil, 0.36f, 0.31f, 0.58f, 12, EMat::Wood);
+		K.Cone(W, Anvil + FVector(0, 0.14f, 0), 0.36f, 0.35f, 0.07f, 12, EMat::Iron);
+		K.Cone(W, Anvil + FVector(0, 0.58f, 0), 0.27f, 0.15f, 0.16f, 4, EMat::Iron, Pi * 0.25f);
+		K.Cone(W, Anvil + FVector(0, 0.74f, 0), 0.15f, 0.25f, 0.1f, 4, EMat::Iron, Pi * 0.25f);
+		K.Box(W, {0.3f, 0.17f, 0.66f}, Anvil + FVector(0, 0.92f, 0), EMat::Iron);
+		K.Cone(W.Child(Anvil + FVector(0, 0.94f, 0.33f), Pi * 0.5f), {0, 0, 0}, 0.1f, 0.f, 0.42f, 10, EMat::Iron);
+		K.Box(W, {0.07f, 0.03f, 0.62f}, Anvil + FVector(0.02f, 1.02f, -0.12f), EMat::Flame, 0.f, 0.35f);
+		// Râtelier de lames au mur
+		const FVector Rack = B + FVector(0.78f, 0, 0);
+		for (const float S : {-1.f, 1.f})
+		{
+			K.Box(W, {0.1f, 2.5f, 0.1f}, Rack + FVector(0, 1.25f, S * 1.25f), EMat::Wood);
+		}
+		// Fond de planches : le fer sombre des lames s'y découpe
+		K.Box(W, {0.05f, 1.2f, 2.4f}, Rack + FVector(0.05f, 1.72f, 0), EMat::Wood);
+		K.Box(W, {0.12f, 0.12f, 2.7f}, Rack + FVector(0, 2.35f, 0), EMat::Wood);
+		K.Box(W, {0.12f, 0.1f, 2.6f}, Rack + FVector(0, 1.5f, 0), EMat::Wood);
+		for (int32 I = 0; I < 5; ++I)
+		{
+			const float Dz = -0.96f + 0.48f * static_cast<float>(I);
+			const float Long = I % 2 == 0 ? 0.92f : 0.74f;
+			K.Box(W, {0.03f, Long, 0.1f + 0.03f * static_cast<float>(I % 3)}, Rack + FVector(-0.1f, 2.1f - Long * 0.5f, Dz), I == 2 ? EMat::Bronze : EMat::Iron);
+			K.Box(W, {0.07f, 0.05f, 0.3f}, Rack + FVector(-0.1f, 2.12f, Dz), EMat::Bronze);
+			K.Box(W, {0.05f, 0.2f, 0.05f}, Rack + FVector(-0.1f, 2.24f, Dz), EMat::Wood);
+		}
 		K.LanternPost(W, B + FVector(0.6f, 0, 1.9f));
 		K.Warm(B + FVector(-1.f, 2.6f, -1.2f), 22.f, 10.f);
 		K.Moon(B + FVector(-5.f, 5.2f, -1.5f), 110.f, 18.f);
@@ -726,6 +845,7 @@ FBSMenuHubDecor BSMenuHubLayout::Build()
 	// Les lumières chaudes sont comptées : stations et terrasse d'abord, galeries ensuite
 	Portal(K, W, Out);
 	TerraceAndStairs(K, W);
+	Avenue(K, W);
 	Training(K, W);
 	Furniture(K, W);
 	for (const float S : {-1.f, 1.f})

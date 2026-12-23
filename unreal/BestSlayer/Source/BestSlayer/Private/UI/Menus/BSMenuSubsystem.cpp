@@ -616,7 +616,7 @@ void UBSMenuSubsystem::Open(EBSMenuScreenKind Kind)
 	}
 	case EBSMenuScreenKind::Credits: Push(Kind, MakeShared<FBSMenuCredits>(Catalog)); break;
 	case EBSMenuScreenKind::Records: Push(Kind, MakeShared<FBSMenuRecords>(Catalog, Profile)); break;
-	case EBSMenuScreenKind::Guide: Push(Kind, MakeShared<FBSMenuGuide>(Catalog, HeroId())); break;
+	case EBSMenuScreenKind::Guide: Push(Kind, MakeShared<FBSMenuGuide>(Catalog, HeroId(), Overlay.IsValid() && Overlay->Workshop.IsOpen())); break;
 	case EBSMenuScreenKind::Guest: break; // seul son système sait le construire (OpenGuest)
 	}
 }
@@ -849,7 +849,8 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 		CloseAll();
 		if (Overlay.IsValid())
 		{
-			Overlay->Workshop.Start(HeroId());
+			if (Overlay->Workshop.IsOpen()) { Overlay->Workshop.Stop(); }
+			else { Overlay->Workshop.Start(HeroId()); }
 			Moves = FBSHubMoves();
 		}
 	}
@@ -1101,7 +1102,8 @@ void UBSMenuSubsystem::HandlePractice(FBSHubPractice::EBeat Beat)
 		return;
 	}
 	const bool bWindup = Beat == FBSHubPractice::EBeat::Windup;
-	const FString Skill(Overlay->Env.bPad ? TEXT("LT") : TEXT("Clic droit"));
+	const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get();
+	const FString Skill = Mine != nullptr ? Mine->KeyLabel(TEXT("skill"), Overlay->Env.bPad) : FString(Overlay->Env.bPad ? TEXT("LT") : TEXT("Clic droit"));
 	if (Beat == FBSHubPractice::EBeat::Missed)
 	{
 		Overlay->ShowCue(FString(TEXT("ONDE MANQUÉE  ·  [")) + Skill + FString(TEXT("] avant qu’elle parte")), BSMenuTint::Dim, 1.1f);
@@ -1122,6 +1124,7 @@ void UBSMenuSubsystem::TickHub()
 		return;
 	}
 	Meter.Tick(Overlay->Time);
+	Overlay->Workshop.Tick(Overlay->Time);
 	if (ABSMenuHubDummy* Dummy = Hub->GetDummy())
 	{
 		Dummy->SetPractice(Overlay->Workshop.IsOpen() && Stack.Num() == 0);
@@ -1139,6 +1142,8 @@ void UBSMenuSubsystem::TickHub()
 	if (const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get())
 	{
 		Overlay->InteractKey = Mine->KeyLabel(TEXT("interact"), Overlay->Env.bPad);
+		Overlay->AttackKey = Mine->KeyLabel(TEXT("attack"), Overlay->Env.bPad);
+		Overlay->JumpKey = Mine->KeyLabel(TEXT("jump"), Overlay->Env.bPad);
 	}
 
 	const TArray<FBSMenuStation> Stations = BSMenuHub::Stations(Catalog, HeroId());

@@ -34,7 +34,7 @@ namespace BSMenuWidgetDetail
 	constexpr float NextRepeatS = 0.12f;
 
 	/** Commande de menu d'une touche ; faux si la touche n'en est pas une. */
-	bool Translate(const FKey& Key, bool bTyping, EBSMenuInput& OutInput)
+	bool Translate(const FKey& Key, bool bTyping, bool bInteractFirst, EBSMenuInput& OutInput)
 	{
 		struct FBinding
 		{
@@ -53,21 +53,22 @@ namespace BSMenuWidgetDetail
 			{EKeys::Gamepad_FaceButton_Bottom, EBSMenuInput::Accept, false}, {EKeys::Gamepad_FaceButton_Right, EBSMenuInput::Back, false},
 			{EKeys::Gamepad_FaceButton_Top, EBSMenuInput::Details, false}, {EKeys::Gamepad_LeftShoulder, EBSMenuInput::PrevTab, false},
 			{EKeys::Gamepad_RightShoulder, EBSMenuInput::NextTab, false}, {EKeys::Gamepad_Special_Right, EBSMenuInput::Start, false}};
+		// La touche Interagir du joueur referme ce qu'elle a ouvert (forge) ; elle passe devant les raccourcis, pas devant les flèches et la validation
+		const bool bInteract = (!bTyping || Key.IsGamepadKey()) && UBSInputBinder::IsKeyOf(Key, TEXT("interact"));
 		for (const FBinding& B : Bindings)
 		{
 			if (B.Key == Key && !(bTyping && B.bLetter))
 			{
+				if (bInteract && bInteractFirst && !UBSMenuWidget::IsCoreKey(Key))
+				{
+					break;
+				}
 				OutInput = B.Input;
 				return true;
 			}
 		}
-		// La touche Interagir du joueur referme ce qu'elle a ouvert (forge)
-		if ((!bTyping || Key.IsGamepadKey()) && UBSInputBinder::IsKeyOf(Key, TEXT("interact")))
-		{
-			OutInput = EBSMenuInput::Interact;
-			return true;
-		}
-		return false;
+		OutInput = bInteract ? EBSMenuInput::Interact : OutInput;
+		return bInteract;
 	}
 
 	/** Une touche tenue se répète pour naviguer et effacer, jamais pour valider ou fermer. */
@@ -240,6 +241,13 @@ int32 UBSMenuWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Allott
 	return Canvas.LastLayer();
 }
 
+bool UBSMenuWidget::IsCoreKey(const FKey& Key)
+{
+	return Key == EKeys::Up || Key == EKeys::Down || Key == EKeys::Left || Key == EKeys::Right || Key == EKeys::Enter || Key == EKeys::Escape
+		|| Key == EKeys::Gamepad_DPad_Up || Key == EKeys::Gamepad_DPad_Down || Key == EKeys::Gamepad_DPad_Left || Key == EKeys::Gamepad_DPad_Right
+		|| Key == EKeys::Gamepad_FaceButton_Bottom || Key == EKeys::Gamepad_FaceButton_Right;
+}
+
 FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
 	if (!Screen.IsValid())
@@ -265,7 +273,7 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 	}
 	Screen->Env.bPad = Key.IsGamepadKey();
 	EBSMenuInput Command = EBSMenuInput::Accept;
-	if (BSMenuWidgetDetail::Translate(Key, Screen->IsTyping(), Command))
+	if (BSMenuWidgetDetail::Translate(Key, Screen->IsTyping(), Screen->ClosesOnInteract(), Command))
 	{
 		if (!InKeyEvent.IsRepeat() || BSMenuWidgetDetail::Repeats(Command))
 		{
@@ -404,6 +412,10 @@ FReply UBSMenuWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const
 	{
 		Screen->Input(EBSMenuInput::Back);
 	}
+	else if (Screen->ClosesOnInteract() && UBSInputBinder::IsKeyOf(InMouseEvent.GetEffectingButton(), TEXT("interact")))
+	{
+		Screen->Input(EBSMenuInput::Interact);
+	}
 	// Un clic dans le vide ne fait pas perdre le clavier au menu
 	SetKeyboardFocus();
 	return FReply::Handled();
@@ -436,6 +448,12 @@ FReply UBSMenuWidget::NativeOnMouseWheel(const FGeometry& InGeometry, const FPoi
 		if (InMouseEvent.GetWheelDelta() != 0.f) { Capture(InMouseEvent.GetWheelDelta() > 0.f ? EKeys::MouseScrollUp : EKeys::MouseScrollDown); }
 		return FReply::Handled();
 	}
-	Screen->Wheel(InMouseEvent.GetWheelDelta());
+	const float Turned = InMouseEvent.GetWheelDelta();
+	if (Turned != 0.f && Screen->ClosesOnInteract() && UBSInputBinder::IsKeyOf(Turned > 0.f ? EKeys::MouseScrollUp : EKeys::MouseScrollDown, TEXT("interact")))
+	{
+		Screen->Input(EBSMenuInput::Interact);
+		return FReply::Handled();
+	}
+	Screen->Wheel(Turned);
 	return FReply::Handled();
 }
