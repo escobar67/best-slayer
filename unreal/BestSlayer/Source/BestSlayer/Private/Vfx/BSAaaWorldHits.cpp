@@ -456,7 +456,7 @@ void ABSAaaWorld::WatchHero(APawn* Pawn)
 		HeroId = TEXT("fantassin");
 		FantassinHandle = Combat->OnCombatEvent.AddUObject(this, &ABSAaaWorld::OnFantassin);
 		FantassinKitHandle = Combat->OnFantassinEvent.AddUObject(this, &ABSAaaWorld::OnFantassinKit);
-		// Toujours ici, volant ou non : UBSMatchHeroRig ne diffuse pas les coups du Fantassin par OnHit
+		// Ses coups d'arme viennent d'ici, avec leur étiquette précise ; OnRigHit ne garde de lui que ceux des objets
 		FantassinHitHandle = Combat->OnHitLanded.AddUObject(this, &ABSAaaWorld::OnFantassinHit);
 	}
 	if (MatchRig)
@@ -580,6 +580,10 @@ void ABSAaaWorld::HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinis
 
 void ABSAaaWorld::OnRigHit(const FBSMatchHit& Hit)
 {
+	if (!Hit.bItem && Fantassin.IsValid())
+	{
+		return; // déjà montré par OnFantassinHit : le même coup passe aussi par UBSMatchHeroRig
+	}
 	const bool bFinisher = Hit.Tag == TEXT("finisher");
 	const bool bHeavy = Hit.Tag == TEXT("dash_attack") || Hit.Tag == TEXT("plunge") || Hit.Tag == TEXT("plunge_stab") || Hit.Tag == TEXT("ultimate");
 	const bool bParried = Parry.Has(Hit.Target.Get(), Clock);
