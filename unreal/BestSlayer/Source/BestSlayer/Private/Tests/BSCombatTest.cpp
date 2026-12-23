@@ -905,6 +905,25 @@ BS_TEST(FBSCombatDataMatchesJsonTest, "BestSlayer.Combat.Data.FixtureMatchesJson
 	BS_EQ("Plongée : récupération", Loaded.PlungeRecoverTicks, F.PlungeRecoverTicks);
 	BS_EQ("Moulinet : pause max", Loaded.PauseMaxTicks, F.PauseMaxTicks);
 	BS_EQ("Moulinet : dégâts", Loaded.PauseDamageMult, F.PauseDamageMult);
+	BS_EQ("Charge : clic maintenu", Loaded.ChargeHoldTicks, F.ChargeHoldTicks);
+	BS_EQ("Charge : seuil", Loaded.ChargeMinTicks, F.ChargeMinTicks);
+	BS_EQ("Charge : pleine", Loaded.ChargeFullTicks, F.ChargeFullTicks);
+	BS_EQ("Charge : marche", Loaded.ChargeMoveFactor, F.ChargeMoveFactor);
+	BS_EQ("Estoc chargé : dégâts minimum", Loaded.ChargeDamageMin, F.ChargeDamageMin);
+	BS_EQ("Estoc chargé : dégâts maximum", Loaded.ChargeDamageMax, F.ChargeDamageMax);
+	BS_EQ("Estoc chargé : recul maximum", Loaded.ChargeKnockbackMax, F.ChargeKnockbackMax);
+	BS_EQ("Estoc chargé : ticks maximum", Loaded.ChargeStrikeTicksMax, F.ChargeStrikeTicksMax);
+	BS_EQ("Estoc chargé : vitesse", Loaded.ChargeStrikeSpeed, F.ChargeStrikeSpeed);
+	BS_EQ("Estoc chargé : rayon", Loaded.ChargeHitRadius, F.ChargeHitRadius);
+	BS_EQ("Estoc chargé : récupération", Loaded.ChargeRecoverTicks, F.ChargeRecoverTicks);
+	BS_EQ("Lame montante : dégâts", Loaded.RisingDamage, F.RisingDamage);
+	BS_EQ("Lame montante : recul", Loaded.RisingKnockback, F.RisingKnockback);
+	BS_EQ("Lame montante : demi-angle", Loaded.RisingHalfAngleDeg, F.RisingHalfAngleDeg);
+	BS_EQ("Lame montante : saut", Loaded.RisingJumpMult, F.RisingJumpMult);
+	BS_EQ("Lame montante : après un finisher", Loaded.RisingFinisherMult, F.RisingFinisherMult);
+	BS_EQ("Lame montante : fenêtre seulement", Loaded.bRisingWindowOnly, F.bRisingWindowOnly);
+	BS_EQ("Estoc armé : bonus", Loaded.ArmedThrustBonusMult, F.ArmedThrustBonusMult);
+	BS_EQ("Estoc armé : invulnérable", Loaded.ArmedThrustInvulnerableTicks, F.ArmedThrustInvulnerableTicks);
 	BS_EQ("Dash : vitesse", Loaded.DashSpeed, F.DashSpeed);
 	BS_EQ("Dash : ticks", Loaded.DashDurationTicks, F.DashDurationTicks);
 	BS_EQ("Dash : recharge", Loaded.DashCooldown, F.DashCooldown);
@@ -964,6 +983,140 @@ BS_TEST(FBSCombatHealTest, "BestSlayer.Combat.Hurt.HealIsCappedAndNeverRevives")
 	FBody Dead;
 	Dead.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(100000.f));
 	BS_NEAR("Un mort n'est pas soigné", Dead.Combat.Heal(50.f), 0.0, 1e-6);
+	BS_PASS;
+}
+
+// --- Estoc chargé, Lame montante, Tranche de retour, rattrapage en dash, ultime ---------------------------------------
+
+namespace BSCombatTestUtil
+{
+	/** Garde le clic enfoncé Held ticks (le premier est l'appui), puis relâche. */
+	inline void HoldAttack(FBody& B, int32 Held)
+	{
+		for (int32 I = 0; I < Held; ++I)
+		{
+			B.Next.bAttackPressed = I == 0;
+			B.Next.bAttackHeld = true;
+			B.Step();
+		}
+		B.Step();
+	}
+	/** Ticks de clic avant que la charge commence (le premier coup doit avoir frappé). */
+	inline int32 TicksToCharge()
+	{
+		FBody B;
+		for (int32 I = 0; I < 200; ++I)
+		{
+			B.Next.bAttackPressed = I == 0;
+			B.Next.bAttackHeld = true;
+			B.Step();
+			if (B.Combat.IsCharging()) { return I + 1; }
+		}
+		return -1;
+	}
+}
+
+BS_TEST(FBSCombatChargeTest, "BestSlayer.Combat.Charge.RatioGivesDamageAndReach")
+{
+	const int32 Start = BSCombatTestUtil::TicksToCharge();
+	const FBSCombatConfig C = BSCombatTestUtil::FantassinConfig();
+	BS_TRUE("La charge commence", Start >= C.ChargeHoldTicks);
+	{
+		FBody B;
+		BSCombatTestUtil::HoldAttack(B, Start + C.ChargeMinTicks - 2);
+		BS_EQ("Sous le seuil : perdue", B.Count(EBSCombatEvent::ChargeCancel), 1);
+		BS_EQ("Sous le seuil : pas de ruée", B.Count(EBSCombatEvent::LungeStart), 0);
+	}
+	{
+		FBody B;
+		BSCombatTestUtil::HoldAttack(B, Start + C.ChargeFullTicks + 20);
+		const FBSCombatEventData E = B.Last(EBSCombatEvent::LungeStart);
+		BS_TRUE("Ruée de charge", E.bCharge);
+		BS_NEAR("Pleine charge", E.Ratio, 1.0, 1e-5);
+		BS_EQ("Pleine une fois", B.Count(EBSCombatEvent::ChargeFull), 1);
+		BS_NEAR("Dégâts max", B.Combat.CurrentHit().Damage, C.ChargeDamageMax, 1e-4);
+		BS_NEAR("Longueur", E.Reach, C.ChargeStrikeSpeed * C.ChargeStrikeTicksMax / 60.0, 1e-3);
+		BS_FALSE("Un engagement : pas d'invulnérabilité", B.Combat.IsInvulnerable());
+		B.Combat.ReportHits(EBSHitSource::Lunge, 1, false);
+		B.Run(static_cast<int32>(C.ChargeStrikeTicksMax) + C.ChargeRecoverTicks + 2);
+		B.Attack();
+		BS_TRUE("Touchée : le clic suivant est le finisher", B.Combat.IsFinisher());
+	}
+	{
+		FBody B;
+		BSCombatTestUtil::HoldAttack(B, Start + C.ChargeFullTicks);
+		B.Run(1);
+		B.DashPress();
+		BS_TRUE("Le dash annule la ruée", B.Combat.IsDashing() && !B.Combat.IsLunging());
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSCombatArmedThrustTest, "BestSlayer.Combat.Charge.RecallArmsTheThrust")
+{
+	const FBSCombatConfig C = BSCombatTestUtil::FantassinConfig();
+	FBody B;
+	const int32 Held = BSCombatTestUtil::TicksToCharge() + C.ChargeFullTicks;
+	for (int32 I = 0; I < Held; ++I)
+	{
+		B.Next.bAttackPressed = I == 0;
+		B.Next.bAttackHeld = true;
+		B.Step();
+	}
+	B.Combat.OpenReturnCut(18, 6.f);
+	B.Step();
+	BS_NEAR("Bonus de rappel multiplié", B.Combat.CurrentHit().Damage, C.ChargeDamageMax + 6.f * C.ArmedThrustBonusMult, 1e-4);
+	BS_TRUE("Début invulnérable", B.Combat.IsInvulnerable());
+	B.Run(C.ArmedThrustInvulnerableTicks);
+	BS_FALSE("Puis exposé", B.Combat.IsInvulnerable());
+	BS_PASS;
+}
+
+BS_TEST(FBSCombatRisingTest, "BestSlayer.Combat.Rising.OnlyInTheComboWindow")
+{
+	const FBSCombatConfig C = BSCombatTestUtil::FantassinConfig();
+	{
+		FBody B;
+		B.Jump();
+		BS_EQ("Saut simple", B.Count(EBSCombatEvent::RisingSlash), 0);
+	}
+	{
+		FBody B;
+		B.Attack();
+		while (B.Combat.IsAttacking()) { B.Step(); }
+		B.Jump();
+		BS_EQ("Après un coup", B.Count(EBSCombatEvent::RisingSlash), 1);
+		BS_NEAR("Dégâts", B.Combat.RisingHit().Damage, C.RisingDamage, 1e-4);
+		BS_TRUE("Saut plus haut", B.Combat.GetMove().Velocity.Z > C.JumpVelocity);
+	}
+	{
+		// Une plongée réussie ouvre aussi une fenêtre, mais pas pour la Lame montante
+		FBody B;
+		B.Jump();
+		B.Run(8);
+		B.Attack();
+		while (B.Combat.IsPlunging()) { B.Step(); }
+		B.Combat.ReportHits(EBSHitSource::Plunge, 1, false);
+		B.Run(C.PlungeRecoverTicks + 1);
+		B.Jump();
+		BS_EQ("Pas après une plongée", B.Count(EBSCombatEvent::RisingSlash), 0);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSCombatUltWindupTest, "BestSlayer.Combat.Ultimate.WindupProtects")
+{
+	FBody B;
+	B.Attack();
+	B.Combat.BeginUltimateWindup(5.f);
+	BS_FALSE("Le coup est coupé", B.Combat.IsAttacking());
+	BS_TRUE("Invulnérable", B.Combat.IsInvulnerable());
+	BS_TRUE("Coup ignoré", B.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(20.f)).bEvaded);
+	B.Combat.EndUltimateWindup(3);
+	B.Run(2);
+	BS_TRUE("Encore un peu", B.Combat.IsInvulnerable());
+	B.Run(1);
+	BS_FALSE("Fini", B.Combat.IsInvulnerable());
 	BS_PASS;
 }
 

@@ -24,15 +24,21 @@
  * | Récup. percée   | fin de la ruée                                           | fin → Libre (coup 2 prêt si la percée a touché)  |
  * | Plongée         | clic en l'air (≥ 4 ticks)                                | sol → Récupération de plongée                    |
  * | Récup. plongée  | réception                                                | fin → Libre (finisher prêt si elle a touché)     |
+ * | Charge          | clic maintenu au sol                                     | relâché → Estoc chargé ; dash, saut, coup reçu → Libre |
+ * | Estoc chargé    | charge relâchée après le seuil                           | fin de la ruée → récupération ; dash → Dash      |
  *
- * Écarts assumés avec Godot (hors de la partie courte) : pas de compétence (lame boomerang), ni d'Emprise, ni de coupe
- * de retour, ni d'Estoc chargé, de Lame montante, de rattrapage en dash ; pas d'objets ni de PvP.
+ * La lame boomerang, l'Emprise et la Tempête dévorante sont dans FBSFantassinKit, qui ouvre ici la Tranche de retour
+ * (OpenReturnCut), le rattrapage en dash (OpenDashCatch) et tient la préparation de l'ultime (BeginUltimateWindup).
+ * Écart assumé avec Godot : un coup reçu pendant l'Estoc chargé arrête la ruée (Godot la laissait finir sans la frappe).
+ * Pas de PvP ici.
  */
 
 /** Entrées d'un tick. Mètres et m/s, Z en haut, lacet Unreal en degrés. */
 struct BESTSLAYER_API FBSCombatTickInput
 {
 	bool bAttackPressed = false;
+	/** Clic gardé enfoncé (Estoc chargé). */
+	bool bAttackHeld = false;
 	bool bDashPressed = false;
 	bool bJumpPressed = false;
 	/** Direction voulue à plat (longueur ≤ 1), déjà relative à la caméra. */
@@ -71,7 +77,7 @@ enum class EBSCombatEvent : uint8
 	SwingEnd,
 	DashStart,
 	DashEnd,
-	/** Percée : départ (Dir). */
+	/** Percée ou Estoc chargé (bCharge) : départ (Dir, Reach = longueur de la ruée, Ratio = part de charge). */
 	LungeStart,
 	/** Percée : segment balayé à ce tick (From, To, Reach = rayon). */
 	LungeSweep,
@@ -87,6 +93,18 @@ enum class EBSCombatEvent : uint8
 	FollowUpOpened,
 	/** Coup ou percée coupé avant sa fin (dash, coup reçu, plongée, mort) : l'animation de coup doit s'arrêter. */
 	AttackCancelled,
+	/** Estoc chargé : le héros arme, puis la charge atteint son seuil, puis sa pleine puissance, ou se perd. */
+	ChargeStart,
+	ChargeReady,
+	ChargeFull,
+	ChargeCancel,
+	/** Lame montante : chercher les cibles (Dir, HalfAngleDeg, Reach) ; bFinisher = enchaînée d'un finisher. */
+	RisingSlash,
+	/** La lame a été rattrapée en dash : le clic qui suit est le finisher. */
+	DashCatch,
+	/** Tranche de retour prête (la lame rappelée vient de revenir), puis dépensée par le coup qui part. */
+	ReturnCutReady,
+	ReturnCutSpent,
 };
 
 struct BESTSLAYER_API FBSCombatEventData
@@ -106,10 +124,24 @@ struct BESTSLAYER_API FBSCombatEventData
 	float PitchDeg = 0.f;
 	/** Disque autour du héros au lieu d'un secteur (Moulinet, cible collée). */
 	bool bDisc = false;
+	/** Ruée de l'Estoc chargé (et non percée du dash). */
+	bool bCharge = false;
+	/** Part de charge (0 à 1) de l'Estoc chargé. */
+	float Ratio = 0.f;
 };
 
 /** Nature d'un coup, pour le paquet de dégâts et le rendu. */
-enum class EBSHitTag : uint8 { Combo, Finisher, Moulinet, DashAttack, PlungeStab, PlungeWave };
+enum class EBSHitTag : uint8 { Combo, Finisher, Moulinet, DashAttack, PlungeStab, PlungeWave,
+	/** Estoc chargé, Lame montante, estoc dévorant (plongée qui arrache l'Emprise), lame, lame de l'ultime, éclat d'Emprise. */
+	ChargeThrust, RisingSlash, Devour, Blade, BladeUlt, RustBurst };
+
+/** Étiquettes Godot des coups du Fantassin (`damage_packet.gd > tag`) : jauge des boss, objets, relevé, mannequin du hub. */
+namespace BSHeroTags
+{
+	BESTSLAYER_API const TCHAR* Name(EBSHitTag Tag);
+	/** Nature du coup d'après son étiquette (Combo si elle n'est pas au Fantassin). */
+	BESTSLAYER_API EBSHitTag FromName(const FString& Name);
+}
 
 /** Dégâts et recul d'un coup (m/s), avant la résolution par la cible. */
 struct BESTSLAYER_API FBSHitSpec
@@ -177,7 +209,7 @@ struct BESTSLAYER_API FBSHurtResult
 };
 
 /** Origine d'une série de touches, pour choisir le palier de ressenti. */
-enum class EBSHitSource : uint8 { Swing, Lunge, Plunge };
+enum class EBSHitSource : uint8 { Swing, Lunge, Plunge, Rising };
 
 /** Ressenti d'une série de touches à ce tick (feedback.json). Tout à 0 si rien n'a touché. */
 struct BESTSLAYER_API FBSHitFeedback
@@ -222,6 +254,12 @@ public:
 
 	/** Avance d'un tick (1/60 s) ; remplit les événements et la sortie de mouvement. */
 	void Tick(const FBSCombatTickInput& In);
+	/**
+	 * Le même tick en deux temps, pour un kit qui agit au milieu comme dans Godot (`hero_tick.gd` : entrées et clic, puis
+	 * compétence et ultime, puis coup, ruée, dash et déplacement). Tick = BeginTick puis EndTick.
+	 */
+	void BeginTick(const FBSCombatTickInput& In);
+	void EndTick(const FBSCombatTickInput& In);
 
 	const TArray<FBSCombatEventData>& GetEvents() const { return Events; }
 	const FBSCombatMoveOutput& GetMove() const { return Move; }
@@ -233,6 +271,8 @@ public:
 	FBSHitSpec CurrentHit() const;
 	FBSHitSpec PlungeStabHit() const;
 	FBSHitSpec PlungeWaveHit() const;
+	/** Lame montante de l'événement RisingSlash du tick. */
+	FBSHitSpec RisingHit() const;
 
 	/**
 	 * Le composant rend les touches du tick. Ouvre les enchaînements (percée ou plongée qui touche) et renvoie
@@ -273,6 +313,30 @@ public:
 	/** Super-armure : vrai si un coup de ce type d'ennemi coupe l'attaque (`hero_hurt.gd > keeps_attack`). */
 	static bool Interrupts(const FBSCombatConfig& Config, const FString& EnemyId, bool bBoss);
 
+	// --- Liens avec le kit du Fantassin (FBSFantassinKit) ---
+	/** Tranche de retour : le coup qui part dans les Ticks ticks frappe Bonus plus fort (`hero_attack.gd > consume_return_cut`). */
+	void OpenReturnCut(int32 Ticks, float Bonus);
+	/** Le coup en cours porte la Tranche de retour (marques d'Emprise en plus, `_recall_rust_extra`). */
+	bool IsReturnCutActive() const { return bReturnCut; }
+	int32 ReturnCutLeft() const { return ReturnCutTicks; }
+	/** Lame rattrapée en dash : le clic au sol dans les Ticks ticks est le finisher (`hero_rush.gd > try_dash_catch`). */
+	void OpenDashCatch(int32 Ticks);
+	/** Moulinet en cours, à ses ticks actifs ou LateTicks après : la compétence lance les lames en cercle. */
+	bool IsSpinThrowOpen(int32 LateTicks) const;
+	/** La charge se perd sans coup (compétence, ultime). */
+	void CancelCharge();
+	/** Préparation de l'ultime : coup et charge coupés, petit bond HopSpeed (m/s), invulnérable jusqu'à EndUltimateWindup. */
+	void BeginUltimateWindup(float HopSpeed);
+	/** Fin de la préparation ; invulnérable encore InvulnerableTicks ticks. */
+	void EndUltimateWindup(int32 InvulnerableTicks);
+	bool IsUltimateWindingUp() const { return bUltWindup; }
+	/** Le corps se tourne net (lancer de la lame). */
+	void FaceTowards(const FVector& Dir);
+
+	/** Part de charge de l'Estoc (0 à 1), −1 hors charge ou sous le seuil. */
+	float ChargeRatio() const;
+	bool IsCharging() const { return bCharging; }
+
 	/** Portée de la lame (attack.range × sword_reach_mult). */
 	float SwordReach() const { return Config.Range * Config.SwordReachMult; }
 
@@ -281,8 +345,15 @@ public:
 	bool IsDashing() const { return Dash.IsDashing(); }
 	bool IsLunging() const { return StrikeTicksLeft > 0; }
 	bool IsPlunging() const { return bPlunging; }
-	/** Invulnérable : dash, percée (GDD Combat, « percée invulnérable »), juste après un coup reçu, mort. */
-	bool IsInvulnerable() const { return Dash.IsDashing() || StrikeTicksLeft > 0 || HurtTicks > 0 || bDead; }
+	/**
+	 * Invulnérable : dash, percée (GDD Combat, « percée invulnérable »), début d'un Estoc chargé armé par le rappel,
+	 * préparation de l'ultime, juste après un coup reçu, mort. L'Estoc chargé, lui, reste un engagement.
+	 */
+	bool IsInvulnerable() const
+	{
+		return Dash.IsDashing() || (StrikeTicksLeft > 0 && (Special == ESpecial::Dash || (LungeInvulnAbove >= 0 && StrikeTicksLeft > LungeInvulnAbove)))
+			|| bUltWindup || HurtTicks > 0 || bDead;
+	}
 	bool IsDead() const { return bDead; }
 	/** Ticks d'invulnérabilité restants après un coup reçu (clignotement du corps, `hero_tick.gd`). */
 	int32 HurtIframesLeft() const { return HurtTicks; }
@@ -317,7 +388,17 @@ public:
 	void Reset(float HealthRatio = 1.f, float InvulnerabilitySeconds = 0.f);
 
 private:
-	enum class ESpecial : uint8 { None, Dash };
+	enum class ESpecial : uint8 { None, Dash, Charge };
+
+	/** Réglages de la ruée en cours : percée (fiche) ou Estoc chargé (selon la charge). */
+	struct FLunge
+	{
+		float Damage = 0.f;
+		float Knockback = 0.f;
+		float Speed = 0.f;
+		float HitRadius = 0.f;
+		int32 RecoverTicks = 0;
+	};
 
 	void ApplyTuning(const FBSCombatConfig& InConfig);
 	void Emit(EBSCombatEvent Type);
@@ -336,6 +417,15 @@ private:
 	bool DashReady(bool bGrounded) const;
 
 	void StartDashAttack(const FBSCombatTickInput& In);
+	void StartLunge(const FVector& Dir, ESpecial Kind, const FLunge& Spec, int32 Ticks, float Ratio);
+	void ConsumeReturnCut();
+	float ReturnCutDamage() const { return bReturnCut ? ReturnCutBonus * ReturnCutMult : 0.f; }
+
+	void TickCharge(const FBSCombatTickInput& In);
+	bool CanStartCharge(bool bGrounded) const;
+	void ReleaseCharge(const FBSCombatTickInput& In);
+	/** Saut depuis le sol : Lame montante si un coup vient d'ouvrir l'enchaînement (`hero_moves.gd > on_jump`). */
+	void TryRisingSlash(const FBSCombatTickInput& In);
 	void ProcessStrike(const FBSCombatTickInput& In);
 	void ProcessStrikeRecover(const FBSCombatTickInput& In);
 
@@ -372,6 +462,27 @@ private:
 	int32 StrikeTicksLeft = 0;
 	int32 StrikeRecover = 0;
 	bool bStrikeConnected = false;
+	FLunge Lunge;
+	/** Estoc armé : invulnérable tant qu'il reste plus de ticks de ruée que ce nombre ; −1 = non. */
+	int32 LungeInvulnAbove = -1;
+
+	bool bCharging = false;
+	int32 ChargeTicks = 0;
+	int32 HoldTicks = 0;
+	bool bHoldEligible = false;
+	/** Le coup du combo en cours a touché (Lame montante enchaînée d'un finisher). */
+	bool bSwingLanded = false;
+	/** Enchaînement ouvert par une ruée ou une plongée : le saut n'y déclenche pas la Lame montante. */
+	bool bPendingLink = false;
+	float RisingMult = 1.f;
+
+	int32 ReturnCutTicks = 0;
+	float ReturnCutBonus = 0.f;
+	float ReturnCutMult = 1.f;
+	bool bReturnCut = false;
+	int32 DashCatchTicks = 0;
+	bool bUltWindup = false;
+	bool bTickSkipped = false;
 
 	bool bPlunging = false;
 	int32 PlungeWindup = 0;
