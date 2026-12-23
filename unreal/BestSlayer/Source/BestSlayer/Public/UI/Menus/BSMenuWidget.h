@@ -63,6 +63,7 @@ protected:
 		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 	virtual FReply NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+	virtual FReply NativeOnKeyChar(const FGeometry& InGeometry, const FCharacterEvent& InCharEvent) override;
 	virtual FReply NativeOnAnalogValueChanged(const FGeometry& InGeometry, const FAnalogInputEvent& InAnalogEvent) override;
 	virtual FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
@@ -77,6 +78,8 @@ private:
 	FBSMenuStickRepeat Stick;
 	/** Dernière touche choisie dans la page des commandes, peut-être encore tenue. */
 	FKey Taken;
+	/** La dernière touche enfoncée a servi de commande : son caractère n'est pas à écrire. */
+	bool bCharTaken = false;
 	/** Stick poussé pendant la capture : choisi seulement s'il le reste un instant, sans bouton (L3 l'incline souvent). */
 	FKey StickWish;
 	float StickWishS = 0.f;

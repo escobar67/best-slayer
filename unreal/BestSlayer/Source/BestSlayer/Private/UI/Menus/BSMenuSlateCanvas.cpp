@@ -188,3 +188,43 @@ void FBSMenuSlateCanvas::DrawGlow(const FBSMenuRect& R, float Spread, const FBSM
 	Enter(TEXT("lueur"));
 	BSHudPaint::Glow(Out, Layer, Geo, Pos(R.X, R.Y), Pos(R.W, R.H), Spread * S, BSMenuSlateDetail::Linear(C));
 }
+
+void FBSMenuSlateCanvas::DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C)
+{
+	Enter(TEXT("forme"));
+	const int32 N = Points.Num();
+	FVector2f Middle(0.f, 0.f);
+	for (const FBSMenuPoint& P : Points) { Middle += Pos(P.X, P.Y) / static_cast<float>(N); }
+	// Slate ne lisse pas un maillage : un liseré d'un pixel s'éteint autour de la forme
+	const FLinearColor Full = BSMenuSlateDetail::Linear(C);
+	FLinearColor Clear = Full;
+	Clear.A = 0.f;
+	TArray<FVector2f> Verts;
+	TArray<FLinearColor> Colors;
+	TArray<uint32> Idx;
+	for (int32 I = 0; I < N; ++I)
+	{
+		const FVector2f P = Pos(Points[I].X, Points[I].Y);
+		const FVector2f Away = (P - Middle).GetSafeNormal();
+		Verts.Add(P - Away * 0.5f);
+		Verts.Add(P + Away * 0.7f);
+		Colors.Add(Full);
+		Colors.Add(Clear);
+	}
+	for (int32 I = 0; I < N; ++I)
+	{
+		const uint32 A = static_cast<uint32>(2 * I);
+		const uint32 B = static_cast<uint32>(2 * ((I + 1) % N));
+		if (I > 0 && I + 1 < N) { Idx.Append({0u, A, B}); }
+		Idx.Append({A, A + 1u, B, B, A + 1u, B + 1u});
+	}
+	BSHudPaint::Mesh(Out, Layer, Geo, Verts, Colors, Idx);
+}
+
+void FBSMenuSlateCanvas::DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C)
+{
+	Enter(TEXT("trait"));
+	TArray<FVector2f> Line;
+	for (const FBSMenuPoint& P : Points) { Line.Add(Pos(P.X, P.Y)); }
+	BSHudPaint::Lines(Out, Layer, Geo, Line, FMath::Max(T * S, 1.f), BSMenuSlateDetail::Linear(C));
+}
