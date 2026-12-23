@@ -535,7 +535,7 @@ int main(int Argc, char** Argv)
 		{"heros_slam", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { HeroStage(S, C, TEXT("slam"), Z0, F, FLinearColor(.25f, .95f, .85f), true); }, {}},
 		{"heros_rift", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { HeroStage(S, C, TEXT("rift"), Z0, F, FLinearColor(.64f, .36f, 1.f), true); }, {}},
 		{"heros_echo", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { HeroStage(S, C, TEXT("echo"), Z0, F, FLinearColor(.5f, .85f, 1.f), true); }, {}},
-		{"heros_rise", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { HeroStage(S, C, TEXT("rise"), Z0, F, FLinearColor(1.f, .54f, .16f), true); }, {}},
+		{"heros_rise", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { HeroStage(S, C, TEXT("rise"), Z0, F, FLinearColor(.2f, 1.f, .8f), true); }, {}},
 		{"heros_fall", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { HeroStage(S, C, TEXT("fall"), Z0, F, FLinearColor(1.f, .54f, .16f), true); }, {}},
 		{"fantassin_charge", {.1f, .5f, .85f, .95f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
 			const FVector Gd(20, 45, 95), Tp(60, 60, 190); FantassinChargeHeld(S, C, Gd, Tp, std::min(T / .8f, 1.f), T); if (std::fmod(T, .13f) < 1 / 60.f) { FantassinCharge(S, C, Gd, Tp, std::min(T / .8f, 1.f), T > .8f && T < .92f); } }},

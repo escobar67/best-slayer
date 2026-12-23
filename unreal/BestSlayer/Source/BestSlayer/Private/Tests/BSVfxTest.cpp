@@ -701,11 +701,25 @@ BS_TEST(FBSVfxRadiusTest, "BestSlayer.Vfx.Recipes.StayInTheirZone")
 	BS_TRUE("Les flammes couvrent la zone sans la dépasser", Far > 200.0 && Far <= 300.0);
 	FBSVfxSim B = BSVfxTestKit::Sim(C);
 	BSVfxRecipes::BrecheWave(B, C, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 500.f, 0.35f, 1.f);
-	BS_NEAR("L'onde de Brèche finit au rayon qui touche", B.GetBlades()[0].R1, 500.f, 1e-3);
-	for (const FBSVfxBlade& X : B.GetBlades())
+	BS_EQ("L'onde de Brèche est en pierre : aucune nappe ni croissant", B.GetBlades().Num(), 0);
+	double Reach = 0.0, Behind = 1.0;
+	for (const FBSVfxSpike& X : B.GetSpikes())
 	{
-		BS_TRUE("Jamais un anneau fermé", X.HalfDeg <= 150.f);
+		Reach = FMath::Max(Reach, X.Base.Size());
+		Behind = FMath::Min(Behind, FVector::DotProduct(X.Base.GetSafeNormal(), BSVfxTestKit::Fwd));
 	}
+	BS_TRUE("Son front va jusqu'au rayon qui touche, sans le dépasser", Reach > 440.0 && Reach <= 500.0);
+	BS_TRUE("Jamais un anneau fermé", Behind > -0.87);
+	FBSVfxSim Cut = BSVfxTestKit::Sim(C);
+	BSVfxRecipes::BossSector(Cut, C, C.SignatureOf(TEXT("contremaitre")), BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 500.f, 100.f);
+	int32 Edge[2] = {0, 0};
+	for (const FBSVfxSpike& X : Cut.GetSpikes())
+	{
+		const double A = FMath::RadiansToDegrees(FMath::Atan2(X.Base.Y, X.Base.X));
+		BS_TRUE("Le secteur d'un boss ne déborde pas de son angle", FMath::Abs(A) <= 53.0 && X.Base.Size() <= 500.0);
+		if (FMath::Abs(A) > 40.0) { ++Edge[A > 0.0 ? 1 : 0]; }
+	}
+	BS_TRUE("Deux arêtes continues", Edge[0] >= 8 && Edge[1] >= 8);
 	BS_PASS;
 }
 

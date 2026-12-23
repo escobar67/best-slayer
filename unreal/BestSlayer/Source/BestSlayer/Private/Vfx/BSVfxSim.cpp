@@ -1401,12 +1401,13 @@ void FBSVfxSim::BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMe
 		{
 			const float T = static_cast<float>(I) / N;
 			Mid[I] = S.From + D * (S.LengthCm * Head * T);
-			const float W = T < 0.75f ? FMath::Lerp(0.25f, 1.f, T / 0.75f) : FMath::Lerp(1.f, 0.f, (T - 0.75f) / 0.25f);
+			// Fuseau : les deux bouts finissent en pointe, jamais coupés droit
+			const float W = T < 0.62f ? FMath::Lerp(0.02f, 1.f, SmoothStep(0.f, 0.62f, T)) : FMath::Lerp(1.f, 0.f, (T - 0.62f) / 0.38f);
 			const float Slim = S.TipCm > 0.f ? FMath::Lerp(S.TipThin, 1.f, SmoothStep(S.TipCm, S.TipCm * 1.6f, S.LengthCm * Head * (1.f - T))) : 1.f;
 			const float Far = FarFrom(Mid[I], Camera, S.NearCm) * Slim;
 			Half[I] = Wide * (W * Far);
 			const float Tear = SmoothStep(L * 1.3f - 0.4f, L * 1.3f - 0.05f, T);
-			Core[I] = BSVfxMath::WithAlpha(Mix(S.Ramp.Body, S.Ramp.Core, T), Alpha(S.Energy * 1.5f, Tear * (1.f - L * L) * FMath::Lerp(0.5f, 1.f, T) * Far));
+			Core[I] = BSVfxMath::WithAlpha(Mix(S.Ramp.Body, S.Ramp.Core, T), Alpha(S.Energy * 1.5f, Tear * (1.f - L * L) * FMath::Lerp(0.15f, 1.f, SmoothStep(0.f, 0.5f, T)) * Far));
 		}
 		for (int32 I = 0; I < N; ++I)
 		{
@@ -1606,10 +1607,9 @@ void FBSVfxSim::BuildTrail(const FBSVfxTrail& T, const FVector& Camera, FBSVfxMe
 		const float Far = FarFrom(T.Points[I].At, Camera, T.NearCm);
 		const float Left = FMath::Clamp(1.f - T.Points[I].Age / T.Life, 0.f, 1.f);
 		Wide[I] = FVector::CrossProduct((B - A).GetSafeNormal(), View).GetSafeNormal() * (T.RadiusCm * FMath::Lerp(0.2f, 1.f, Left) * Far);
-		if (T.HeadTaper > 0.f)
-		{
-			Wide[I] = Wide[I] * FMath::Min(static_cast<float>(N - 1 - I) / (T.HeadTaper * static_cast<float>(N - 1)), 1.f);
-		}
+		// La tête s'effile toujours un peu : une traînée collée au corps ne finit pas en barre coupée
+		const float Taper = T.HeadTaper > 0.f ? T.HeadTaper : 0.3f;
+		Wide[I] = Wide[I] * FMath::Min(static_cast<float>(N - 1 - I) / (Taper * static_cast<float>(N - 1)), 1.f);
 		Core[I] = BSVfxMath::WithAlpha(Mix(T.Ramp.Body, T.Ramp.Core, Left * Left), Alpha(T.Energy * 1.5f, Left * Left * Far));
 	}
 	const FLinearColor E = BSVfxMath::WithAlpha(T.Ramp.Deep, 0.f);

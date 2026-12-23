@@ -73,7 +73,7 @@ bool FBSAaaLaserConfig::Load(const FBSFlatJson& Bosses, TArray<FString>& OutErro
 		L.Tint = Tint == TEXT("core") ? Core : Tint == TEXT("spiral") ? Spiral : Color;
 		L.Energy = Bosses.NumberOr(Base + TEXT("energy"), 1.f) * Energy;
 		// Les gaines larges laissent voir l'arène derrière elles ; leur rayon, celui qui touche, ne change pas
-		if (L.Radius > 0.5f) { L.Energy *= 0.65f; }
+		if (L.Radius > 0.5f) { L.Energy *= 0.36f; }
 		L.EdgePower = Bosses.NumberOr(Base + TEXT("edge_power"), 1.f);
 		L.Streaks = Bosses.NumberOr(Base + TEXT("streaks"), 0.f);
 		L.Rings = Bosses.NumberOr(Base + TEXT("rings"), 0.f);
@@ -109,12 +109,15 @@ void FBSAaaLaser::Plasma(const FBSAaaView& View, const FVector& At, const FVecto
 		const float F = T - static_cast<float>(K);
 		return FMath::Lerp(Hash(I * 31 + K, Seed + 1), Hash(I * 31 + K + 1, Seed + 1), F * F * (3.f - 2.f * F));
 	};
+	// Vers le bas, la matière s'étale avant le sol : jamais une boule tranchée par la dalle
+	const float Clear0 = FMath::Max(static_cast<float>(At.Z) - Pose.FloorZ, 5.f);
+	const auto Room = [&](const FVector& D, float Reach) { return D.Z < -0.02 ? FMath::Min(static_cast<float>(Clear0 / (-D.Z * Reach)), 1.f) : 1.f; };
 	constexpr int32 Sides = 18;
 	const FLinearColor Clear = WithAlpha(Config.Color, 0.f);
 	for (int32 I = 0; I < Sides; ++I)
 	{
 		const float A0 = 2.f * PI * static_cast<float>(I) / Sides, A1 = 2.f * PI * static_cast<float>(I + 1) / Sides;
-		const auto Rim = [&](int32 K, float A) { return Around(A) * (SizeCm * FMath::Lerp(0.42f, 0.68f, Boil(K % Sides, 4.f))); };
+		const auto Rim = [&](int32 K, float A) { const FVector D = Around(A); const float Reach = SizeCm * FMath::Lerp(0.42f, 0.68f, Boil(K % Sides, 4.f)); return D * (Reach * Room(D, Reach * 1.5f)); };
 		const FVector R0 = Rim(I, A0), R1 = Rim(I + 1, A1);
 		Glow.Tri(At, At + R0 * 0.55, At + R1 * 0.55, WithAlpha(Config.Core, 0.75f * EnergyShare), WithAlpha(Config.Color, 0.3f * EnergyShare), WithAlpha(Config.Color, 0.3f * EnergyShare), Sharp, Sharp, Sharp);
 		Glow.Quad(At + R0 * 0.55, At + R1 * 0.55, At + R1 * 1.5, At + R0 * 1.5, WithAlpha(Config.Color, 0.3f * EnergyShare), WithAlpha(Config.Color, 0.3f * EnergyShare), Clear, Clear, Sharp, Sharp, Sharp, Sharp);
@@ -127,7 +130,7 @@ void FBSAaaLaser::Plasma(const FBSAaaView& View, const FVector& At, const FVecto
 		const float A = 2.f * PI * (static_cast<float>(I) + 0.8f * Hash(I, Seed + 5)) / Tongues + 0.5f * (Boil(I + 40, 1.2f) - 0.5f);
 		const FVector D = Around(A);
 		const float Toward = 0.6f + 0.35f * static_cast<float>(FMath::Max(Pull.X * FMath::Cos(A) + Pull.Y * FMath::Sin(A), 0.0));
-		const float Long = SizeCm * Toward * FMath::Lerp(0.7f, 1.35f, Boil(I + 60, 3.f));
+		const float Raw = SizeCm * Toward * FMath::Lerp(0.7f, 1.35f, Boil(I + 60, 3.f)), Long = Raw * Room(D, Raw * 1.1f);
 		const FVector W = (View.Up * FMath::Cos(A) - View.Right * FMath::Sin(A)) * (SizeCm * FMath::Lerp(0.16f, 0.3f, Hash(I, Seed + 6)));
 		const FVector Bend = W * (1.6 * (Boil(I + 80, 1.6f) - 0.5f));
 		const double Cell = 10.0 * (1 + (I + Seed) % 8);

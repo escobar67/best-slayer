@@ -282,3 +282,12 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-48. Coulée du four : la nappe dessinée couvre toute la largeur qui brûle** et ne déborde que vers l'extérieur.
 - **FX-49. Le corps accompagne les ultimes de Sévère et de Demain-9** (il se tend à la préparation, s'écrase au lâcher).
 - **FX-50. Impacts élémentaires : feu, foudre et Faille à la même taille** (`vfx_aaa.json > flip.effects`).
+- **FX-51. L'onde de Brèche est un mur de dalles qui avance** (`BrecheWave`). Plus aucun croissant : trois rangs de pierre, une arête d'améthyste une dalle sur deux.
+- **FX-52. Le secteur d'un boss se lit par ses deux côtés** (`BossSector`). Dalles serrées de la pointe au bout, flammèches tirées depuis la pointe, rien ne vole hors du secteur.
+- **FX-53. Aucun bout coupé droit.** Lances et traînées finissent en pointe des deux côtés ; le laser s'éteint avant l'impact et sa boule s'étale au-dessus du sol. Gaine large du laser à 36 % (65 % avant), largeur qui frappe inchangée.
+- **FX-54. Un ennemi de chair éclate en gros morceaux rouge sombre** emportés par le dernier coup, qui retombent. Plus de gouttes ni de filets clairs.
+- **FX-55. L'ultime de Demain-9 a deux temps** : une aiguille géante tombe du ciel, puis le sol se lève en rayons jusqu'au bord exact ; l'aiguille reste en éclats suspendus.
+- **FX-56. Objets : l'acier remplace l'ambre** pour Résonance, Frappe armée et recharge. L'or reste aux récompenses.
+- **FX-57. Une zone retient son souffle puis s'embrase** (`ZONE_LIGHT`). Surface assombrie de 76 à 90 % de l'annonce, bord toujours allumé, puis pleine lumière jusqu'au coup.
+- **FX-58. Coups élémentaires en volume** (`BSAaaRecipes::ElementHit`) : langues de feu, traits de foudre brisés, cristaux de Faille ; la planche animée n'en est plus que la lueur.
+- **FX-59. Aimant du Grand Recycleur : limaille d'acier** qui file vers le noyau et rougit en arrivant, à la place des rubans.
