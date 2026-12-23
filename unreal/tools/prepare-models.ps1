@@ -4,7 +4,7 @@
 # - Les autres : textures WebP du jeu Godot → PNG/JPEG embarqués (glb_webp_to_png.py).
 # - Tous : pose de liaison ramenée à la pose de repos (glb_rest_pose.py).
 # - Tank, Pétard, Tireur (bloc « relief ») : normales et rugosité cuites ajoutées (glb_add_relief.py), détails chauds du
-#   Tank (relief\tank_warm.png) ; Tank et Tireur (bloc « smooth_normals ») : normales soudées (glb_smooth_normals.py).
+#   Tank (relief\tank_warm.png) ; Fissureur : détails chauds seuls (relief\fissureur_warm.png) ; Tank et Tireur (bloc « smooth_normals ») : normales soudées (glb_smooth_normals.py).
 # Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\prepare-models.ps1 [-KeepGodotExport]
 # -KeepGodotExport : garde un GLB « godot_export » déjà présent dans SourceArt (copié d'un autre poste) au lieu de le refaire.
 param([switch]$KeepGodotExport)
@@ -71,6 +71,10 @@ foreach ($m in $Models) {
     if ($m.relief) {
         & $Python (Join-Path $PSScriptRoot "glb_add_relief.py") $m.id $dst
         if ($LASTEXITCODE -ne 0) { throw "Ajout du relief en échec : $dst" }
+    } elseif (Test-Path (Join-Path $PSScriptRoot ("relief\{0}_warm.png" -f $m.id))) {
+        # Modèle qui a ses propres cartes (Fissureur) : seulement les détails chauds cuits (bake_warm_glow.py).
+        & $Python (Join-Path $PSScriptRoot "glb_add_relief.py") $m.id $dst "--warm-only"
+        if ($LASTEXITCODE -ne 0) { throw "Ajout des détails chauds en échec : $dst" }
     }
     # Normales soudées aux coutures d'UV (models.json > smooth_normals) : plis des îlots Tripo, sinon facettes de près.
     if ($m.smooth_normals) {

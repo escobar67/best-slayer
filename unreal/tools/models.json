@@ -47,6 +47,7 @@
 		{
 			"id": "faucheur",
 			"path": "enemies/enm_faucheur_tripo_rig",
+			"lods": 1,
 			"native_height_m": 2.0,
 			"game_scale": {
 				"file": "enemies.json",
@@ -70,6 +71,7 @@
 		{
 			"id": "tank",
 			"path": "enemies/enm_tank_tripo_rig",
+			"lods": 1,
 			"native_height_m": 2.13,
 			"game_scale": {
 				"file": "enemies.json",
@@ -119,6 +121,7 @@
 		{
 			"id": "petard",
 			"path": "enemies/enm_petard_tripo_rig",
+			"lods": 1,
 			"native_height_m": 1.09,
 			"game_scale": {
 				"file": "enemies.json",
@@ -166,6 +169,7 @@
 		{
 			"id": "tireur",
 			"path": "enemies/enm_tireur_tripo_rig",
+			"lods": 1,
 			"native_height_m": 1.7,
 			"game_scale": {
 				"file": "enemies.json",
@@ -212,6 +216,30 @@
 			}
 		},
 		{
+			"id": "fissureur",
+			"path": "enemies/enm_fissureur_tripo_rig",
+			"lods": 1,
+			"native_height_m": 1.2,
+			"game_scale": {
+				"file": "enemies.json",
+				"key": "1 (échelle native) × feedback.json > crowd_variety > looks (build, size_jitter)",
+				"value_at_export": 1.0
+			},
+			"game_height_m": 1.2,
+			"required_clips": [
+				"idle",
+				"move",
+				"attack_windup",
+				"attack",
+				"hit",
+				"death"
+			],
+			"look": {
+				"file": "enemies.json",
+				"key": "look > default + types > fissureur ; materials > fissureur (veines de lave : warm_glow)"
+			}
+		},
+		{
 			"id": "contremaitre",
 			"path": "bosses/bos_contremaitre_robot",
 			"native_height_m": 2.99,
@@ -243,7 +271,9 @@
 			],
 			"look": {
 				"file": "bosses.json",
-				"key": "contremaitre.model (tint, saturation, glow, glow_tint, brightness, materials)"
+				"key": "contremaitre.model (tint, saturation, glow, glow_tint, brightness, materials)",
+				"roughness_min": 0.45,
+				"_roughness_min": "Propre à Unreal (contrôle AAA R19) : la carte Tripo du robot est lisse (80 % des texels sous 0,35) et Lumen la rend en plastique ; plancher de rugosité."
 			}
 		},
 		{

@@ -210,6 +210,11 @@ def main():
     models = {m["id"]: m for m in load(os.path.join(TOOLS, "models.json"))["models"]}
     presentation = load(os.path.join(TOOLS, "..", "BestSlayer", "Data", "presentation.json"))["models"]
 
+    # Ennemis Tripo (6 000 triangles) : maillage plein seul, la réduction automatique d'Unreal les dégradait de près (R23).
+    for mid, model in models.items():
+        if (model.get("look") or {}).get("file") == "enemies.json" and model.get("lods") != 1:
+            errors.append("{} : ennemi sans « lods »: 1 (LOD réduits dès 3 à 5 m)".format(mid))
+
     for mid, entry in presentation.items():
         if mid.startswith("_"):
             continue
