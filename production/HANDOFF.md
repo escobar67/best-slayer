@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Porter Demain-9 vers Unreal ») : **effets de Demain-9 refaits après le contrôle AAA (H08, H10, H11, H13)**,
+  dans `Vfx/BSDemainFx` : lances de temps et traîne argentée du dash ; lance qui part avec la percée et la suit, du côté opposé
+  à la caméra d'épaule ; charge entretenue, qui suit le corps ; ancre = cadran de sept éclats qui se vide (les deux cônes de
+  `BSMatchBody.cpp` ne restent qu'en secours). Réglages : `unreal/BestSlayer/Data/vfx.json > demain_9`. 486/486 tests au
+  cloud, `check-engine.sh` sans erreur. Relecteur neuf : 7,5/10, ses deux points majeurs corrigés ensuite, pas renotés.
+  **Jamais compilé avec MSVC ni vu en jeu.** Preuve : `production/qa/evidence/unreal-demain9-aaa-2026-12-22/`.
+  **Attend le PC** : compilation, éblouissement réel, lecture en mêlée et sur sol clair, vrai modèle, murs et pentes.
+  Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
 - 2026-12-22 (Claude, fil « Porter les effets visuels et paramètres vers Unreal ») : **effets visuels portés en C++ Unreal**
   (`src/vfx`, `src/core/feedback` de Godot), dans `Vfx/` seulement : ondes, impacts, crochets et fournaise des boss,
   Pétard, Tank, orbe du Tireur, zones de sol des Élites, Fantassin, Sévère, Demain-9, Brèche ; réglages lus dans

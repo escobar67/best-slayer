@@ -36,7 +36,7 @@ namespace BSVfxActor
 	// Plages de clés : traînes et zones ne se marchent jamais dessus
 	constexpr int32 SealZone = 5000;
 	constexpr int32 FurnaceZone = 5100;
-	constexpr int32 AnchorKey = 5200;
+	constexpr int32 AnchorKey = FBSDemainFx::AnchorKey; // puis TrailKey (5300) pour ses traînes
 	constexpr int32 CrescentKey = 6000;
 	constexpr int32 RempartKey = 7000;
 	constexpr int32 BoltKey = 10000;
@@ -283,6 +283,7 @@ void ABSVfxWorld::BindHero()
 	if (UBSDemain9KitComponent* DemainKit = Pawn->FindComponentByClass<UBSDemain9KitComponent>())
 	{
 		Demain = DemainKit;
+		DemainFx.Reset();
 		DemainKit->OnDemain9EventBP.AddUniqueDynamic(this, &ABSVfxWorld::OnDemain);
 	}
 	if (UBSBrecheComponent* BrecheKit = Pawn->FindComponentByClass<UBSBrecheComponent>())
@@ -358,6 +359,24 @@ FVector ABSVfxWorld::FloorUnder(const FVector& At) const
 		return Hit.ImpactPoint;
 	}
 	return At;
+}
+
+bool ABSVfxWorld::Follows(const AActor* Body) const
+{
+	return Body && HeroPawn.Get() == Body;
+}
+
+float ABSVfxWorld::ClearAhead(const FVector& From, const FVector& Along) const
+{
+	constexpr float Far = 400.f;
+	constexpr float Margin = 12.f; // l'étoile reste devant la pierre
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSVfxAhead), false, this);
+	if (GetWorld()->LineTraceSingleByObjectType(Hit, From, From + Along * static_cast<double>(Far), FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+	{
+		return FMath::Max(static_cast<float>(FVector::Dist(From, Hit.ImpactPoint)) - Margin, 0.f);
+	}
+	return Far;
 }
 
 FVector ABSVfxWorld::HeroFeet() const
@@ -858,9 +877,26 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 			BSVfxRecipes::DemainKick(Sim, Config, Feet, Axis, Event.Step, Event.bFinisher);
 		}
 		break;
+	case EBSDemain9EventKind::DashStart:
+	{
+		const FVector Waist = Feet + FVector(0, 0, 100);
+		const FVector Right = BSVfxMath::Yaw(BSVfxMath::Flat(Event.Direction), 90.f);
+		DemainFx.Dash(Sim, Config, Feet, Event.Direction, ClearAhead(Waist, Event.Direction), ClearAhead(Waist, Right), ClearAhead(Waist, Right * -1.0));
+		break;
+	}
+	case EBSDemain9EventKind::LungeStart: // la lance part avec le coup et suit la ruée (FeedHero)
+	{
+		// À l'opposé de la caméra d'épaule, pour ne pas barrer le corps ; un mur de ce côté la renvoie en face
+		const FVector Right = BSVfxMath::Yaw(BSVfxMath::Flat(Event.Direction), 90.f);
+		const FVector Shoulder = Event.From + FVector(0, 0, 128);
+		FVector View;
+		Eye(View);
+		DemainFx.LungeStart(Event.From, Event.Direction, Event.bCharge,
+			FBSDemainFx::PassLeft(Event.From, Event.Direction, View, ClearAhead(Shoulder, Right), ClearAhead(Shoulder, Right * -1.0)));
+		break;
+	}
 	case EBSDemain9EventKind::LungeEnd:
-		// Longueur réelle de la ruée, mur compris
-		BSVfxRecipes::DemainThrust(Sim, Config, Event.From, Event.To - Event.From, static_cast<float>(FVector::Dist2D(Event.From, Event.To)));
+		DemainFx.LungeEnd(Sim, Config, Event.To, ClearAhead(DemainFx.Shoulder(Event.To), DemainFx.Axis(Event.To)));
 		break;
 	case EBSDemain9EventKind::ChargeReady:
 		BSVfxRecipes::DemainCharge(Sim, Config, Feet, false);
@@ -896,6 +932,7 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 		break;
 	case EBSDemain9EventKind::Step:
 		BSVfxRecipes::DemainStep(Sim, Config, Event.From, Event.To);
+		DemainFx.Leap(Sim, Config, Event.From, Event.To);
 		break;
 	case EBSDemain9EventKind::Return: // le déplacement a déjà été montré par Step
 		Sim.TimeShards(Event.To + FVector(0, 0, 90), 8, 4.f, 0.18f, Config.DemainRamp.Body);
@@ -1033,7 +1070,7 @@ void ABSVfxWorld::FeedOrbs(float Dt)
 	}
 }
 
-void ABSVfxWorld::FeedHero()
+void ABSVfxWorld::FeedHero(float Dt)
 {
 	const float NowS = static_cast<float>(GetWorld()->GetTimeSeconds());
 	if (const UBSHeroCombatComponent* Combat = Fantassin.Get(); Combat && Combat->HasKit())
@@ -1057,6 +1094,24 @@ void ABSVfxWorld::FeedHero()
 		{
 			BSVfxRecipes::SevereBolt(Sim, Config, BSVfxActor::BoltKey + B.Id % 80000, B.Location, B.Heading);
 		}
+	}
+	if (const UBSDemain9KitComponent* Kit = Demain.Get())
+	{
+		FBSDemainFxFrame Frame;
+		Frame.Feet = HeroFeet();
+		Frame.bDashing = Kit->IsDashing();
+		Frame.bLunging = Kit->IsLunging();
+		Eye(Frame.Camera);
+		if (Frame.bLunging)
+		{
+			Frame.SideCm = ClearAhead(Frame.Feet + FVector(0, 0, 128), DemainFx.Beside(Frame.Feet));
+			Frame.OtherCm = ClearAhead(Frame.Feet + FVector(0, 0, 84), DemainFx.Beside(Frame.Feet) * -1.0);
+			Frame.ClearCm = ClearAhead(DemainFx.Shoulder(Frame.Feet), DemainFx.Axis(Frame.Feet));
+		}
+		Frame.bCharging = Kit->IsCharging();
+		Frame.ChargeRatio = Kit->GetChargeRatio();
+		Frame.bAnchor = Kit->GetAnchor(Frame.AnchorAt, Frame.AnchorLeft);
+		DemainFx.Step(Sim, Config, Frame, Dt);
 	}
 	if (const UBSBrecheComponent* Kit = Breche.Get())
 	{
@@ -1090,7 +1145,7 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	Sim.Density = 1.f;
 	Sim.OpenFlash(GetWorld()->GetTimeSeconds());
 	FeedOrbs(DeltaSeconds);
-	FeedHero();
+	FeedHero(DeltaSeconds);
 	Sim.Step(DeltaSeconds);
 
 	FVector Camera;

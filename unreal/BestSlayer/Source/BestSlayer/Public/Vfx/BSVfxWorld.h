@@ -5,6 +5,7 @@
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
+#include "Vfx/BSDemainFx.h"
 #include "Vfx/BSVfxConfig.h"
 #include "Vfx/BSVfxFeedback.h"
 #include "BSVfxWorld.generated.h"
@@ -88,6 +89,9 @@ public:
 	 */
 	FBSOnFeltShake OnFeltShake;
 
+	/** Ce corps est-il le héros dont les effets sont montrés ici ? */
+	bool Follows(const AActor* Body) const;
+
 	const FBSVfxSim& GetSim() const { return Sim; }
 
 protected:
@@ -138,6 +142,7 @@ private:
 	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;
 	TWeakObjectPtr<UBSSevereKitComponent> Severe;
 	TWeakObjectPtr<UBSDemain9KitComponent> Demain;
+	FBSDemainFx DemainFx;
 	TWeakObjectPtr<UBSBrecheComponent> Breche;
 	FDelegateHandle SpawnHandle, FantassinHandle, FantassinKitHandle, BrecheHandle, EliteZoneHandle;
 
@@ -155,12 +160,14 @@ private:
 	bool Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS);
 	void Felt(const FVector& At, float Trauma, float KickM);
 	FVector FloorUnder(const FVector& At) const;
+	/** Place libre (cm) de From vers Along avant un mur. */
+	float ClearAhead(const FVector& From, const FVector& Along) const;
 	FVector HeroFeet() const;
 	FVector HeroFacing() const;
 	void Eye(FVector& OutAt) const;
 
 	void FeedOrbs(float Dt);
-	void FeedHero();
+	void FeedHero(float Dt);
 	/** Lames en vol, charge, marques d'Emprise et lames de l'ultime du Fantassin. */
 	void FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS);
 	void PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, int32& Tier) const;

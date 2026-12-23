@@ -90,6 +90,8 @@ struct BESTSLAYER_API FBSVfxConfig
 
 	/** heroes/<id>.json > vfx, et vfx.json > petard, orb, tank_slam, ram_start, wall_crash, items. */
 	FBSVfxSheet Fantassin, Severe, Demain9, Breche, Petard, OrbSheet, TankSlam, RamStart, WallCrash, Items;
+	/** vfx.json > demain_9 : effets tenus de Demain-9 (BSDemainFx). */
+	FBSVfxSheet DemainHeld;
 
 	/**
 	 * Lit tout. Palette et Mode : couleurs de danger adaptées au daltonisme (orbe, Pétard, zones), comme
