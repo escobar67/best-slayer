@@ -22,7 +22,7 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundWave.h"
-#include "SubmixEffects/SubmixEffectDynamicsProcessor.h"
+#include "SubmixEffects/AudioMixerSubmixEffectDynamicsProcessor.h"
 #include "Waves/BSMatchFeed.h"
 
 namespace
@@ -188,12 +188,15 @@ void UBSAudioSubsystem::HandleActorSpawned(AActor* Actor)
 {
 	BindActor(Actor);
 	FBSArenaStage Stage;
-	if (BSArenaStage::Describe(Actor, Stage) && Stage.MapId != MapId)
+	if (BSArenaStage::Describe(Actor, Stage))
 	{
-		// Arène construite par le mode de jeu après le chargement du niveau
-		MapId = Stage.MapId;
-		PlayAmbience(FBSAudioDataLoader::LoadMapAmbience(UBSGameDataSubsystem::ResolveDataDirectory(), MapId));
-		ApplyArenaReverb();
+		// Arène construite par le mode de jeu après le chargement du niveau (même la Fonderie, carte par défaut : S20)
+		if (Stage.MapId != MapId)
+		{
+			MapId = Stage.MapId;
+			PlayAmbience(FBSAudioDataLoader::LoadMapAmbience(UBSGameDataSubsystem::ResolveDataDirectory(), MapId));
+		}
+		ApplyArenaReverb();   // une fois par carte (ReverbMapId)
 	}
 	if (const ABSEnemyProjectile* Orb = Cast<ABSEnemyProjectile>(Actor))
 	{
@@ -307,12 +310,18 @@ void UBSAudioSubsystem::HandleFantassinEvent(const FBSFantassinEventData& Event)
 	case EBSFantassinEvent::SpinThrow: Cue = TEXT("hero.blade_throw"); break;
 	case EBSFantassinEvent::BladeRecall: Cue = TEXT("hero.blade_recall"); break;
 	case EBSFantassinEvent::BladeCatch: Cue = Event.bEmpowered ? TEXT("hero.return_ready") : TEXT("hero.blade_catch"); break;
+	case EBSFantassinEvent::BladeTurn: Cue = Event.bSecondary ? nullptr : TEXT("hero.blade_turn"); break;
+	case EBSFantassinEvent::EmpriseMark: Cue = Event.bEmpowered ? TEXT("hero.emprise_full") : nullptr; break;
 	case EBSFantassinEvent::EmpriseRip: Cue = TEXT("hero.emprise_rip"); break;
 	case EBSFantassinEvent::EmpriseBurst: Cue = TEXT("hero.emprise_burst"); break;
 	case EBSFantassinEvent::UltWindup: Cue = TEXT("hero.ult_windup"); break;
 	case EBSFantassinEvent::UltRelease: Cue = TEXT("hero.ult_release"); break;
 	case EBSFantassinEvent::UltCaught: Cue = TEXT("hero.ult_caught"); break;
 	default: return;
+	}
+	if (!Cue)
+	{
+		return;
 	}
 	PlayCueInternal(Cue, true, Event.At * 100.0, HeroId, false); // positions du kit en mètres
 }
@@ -528,6 +537,13 @@ void UBSAudioSubsystem::BossSound(const UObject* WorldContext, const FString& Bo
 	{
 		Audio->PlayResolved(EventId, true, At);
 	}
+}
+
+bool UBSAudioSubsystem::ShockwaveSounds(const UObject* WorldContext, FName Feel)
+{
+	UWorld* World = GEngine != nullptr ? GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::ReturnNull) : nullptr;
+	const UBSAudioSubsystem* Audio = World != nullptr ? World->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	return Audio != nullptr && !Feel.IsNone() && Audio->Cues.ShockwaveFeelsWithSound.Contains(Feel.ToString());
 }
 
 void UBSAudioSubsystem::PlayEvent(const FString& EventId, FVector Location, bool bSpatial)
@@ -788,7 +804,7 @@ void UBSAudioSubsystem::PlayAmbience(const FString& EventId)
 	Ambience->Play(0.f);
 }
 
-USoundBase* UBSAudioSubsystem::SoundFor(const FString& File, const FString& Folder)
+USoundBase* UBSAudioSubsystem::SoundFor(const FString& File, const FString& Folder, bool bOptional)
 {
 	const FString Key = Folder + TEXT("/") + File;
 	if (const TObjectPtr<USoundBase>* Found = Sounds.Find(Key))
@@ -801,7 +817,11 @@ USoundBase* UBSAudioSubsystem::SoundFor(const FString& File, const FString& Fold
 	{
 		Sound = LoadObject<USoundBase>(nullptr, *ObjectPath);
 	}
-	if (Sound == nullptr && !MissingLogged.Contains(Key))
+	if (Sound == nullptr && bOptional)
+	{
+		OptionalKeys.Add(Key);
+	}
+	else if (Sound == nullptr && !MissingLogged.Contains(Key))
 	{
 		MissingLogged.Add(Key);
 		UE_LOG(LogBestSlayer, Verbose, TEXT("Son absent (lancer unreal/tools/import_audio.py) : %s"), *ObjectPath);
@@ -872,7 +892,7 @@ void UBSAudioSubsystem::EnsureTheme(const FString& Theme, bool bLoop)
 	TArray<USoundBase*> Files;
 	for (int32 L = 0; L < FBSMusicModel::LayerCount; ++L)
 	{
-		if (USoundBase* S = SoundFor(FString::Printf(TEXT("%s_%d"), *Theme, L), TEXT("music")))
+		if (USoundBase* S = SoundFor(FString::Printf(TEXT("%s_%d"), *Theme, L), TEXT("music"), true))
 		{
 			Files.Add(S);
 		}
@@ -1071,7 +1091,8 @@ void UBSAudioSubsystem::StartPresence(ABSBossBase* Boss)
 	P.ConfigIndex = ConfigIndex;
 	P.LastPos = Boss->GetActorLocation();
 	const float BossSpeed = Boss->GetBossData().Speed;
-	P.MoveRefMS = FMath::Max(BossSpeed > 0.f ? BossSpeed : 4.f, 0.5f);   // `move_speed`, 4 sans
+	P.MoveRefMS = FMath::Max(BossSpeed > 0.f ? BossSpeed : 4.f, 0.5f);
+	P.bMoveRefKnown = BossSpeed > 0.f;   // `move_speed`, 4 sans
 	P.VocalLeftS = Cfg.bIdleVocal ? FBSAudioRules::PresenceVocalDelay(0, Cfg.IdleVocalMinS, Cfg.IdleVocalMaxS) * 0.5f : 0.f;
 	for (int32 L = 0; L < Cfg.Loops.Num(); ++L)
 	{
@@ -1118,10 +1139,12 @@ void UBSAudioSubsystem::TickPresence(float Dt)
 	{
 		FPresence& P = Presences[I];
 		ABSBossBase* Boss = P.Boss.Get();
-		const bool bAlive = IsValid(Boss) && !Boss->IsDead();
+		// Écran de fin (S19) : le boss figé ne gronde plus, ses boucles s'éteignent comme à sa mort
+		const bool bMatchOver = Feed.IsValid() && Feed->IsOver();
+		const bool bAlive = IsValid(Boss) && !Boss->IsDead() && !bMatchOver;
 		if (!bAlive && !P.bFading)
 		{
-			P.bFading = true;   // mort ou retiré : les boucles s'éteignent (`fade_out`)
+			P.bFading = true;   // mort, retiré ou partie finie : les boucles s'éteignent (`fade_out`)
 		}
 		if (P.bFading)
 		{
@@ -1146,6 +1169,13 @@ void UBSAudioSubsystem::TickPresence(float Dt)
 		if (IsValid(Boss))
 		{
 			At = Boss->GetActorLocation();
+			if (!P.bMoveRefKnown)
+			{
+				// S18 : vitesse réelle du boss dès qu'elle est lue (BeginPlay), pas le repli de 4 m/s
+				const float BossSpeed = Boss->GetBossData().Speed;
+				P.bMoveRefKnown = BossSpeed > 0.f;
+				P.MoveRefMS = P.bMoveRefKnown ? FMath::Max(BossSpeed, 0.5f) : P.MoveRefMS;
+			}
 			const float SpeedMS = static_cast<float>(FVector::Dist2D(At, P.LastPos) / 100.0) / Dt;
 			MoveShare = FMath::Clamp(SpeedMS / P.MoveRefMS, 0.f, 1.f);
 			P.LastPos = At;
@@ -1213,6 +1243,7 @@ void UBSAudioSubsystem::ApplyMasterDynamics()
 	LimitSettings.PeakMode = ESubmixEffectDynamicsPeakMode::Peak;   // crêtes, pas la moyenne : rien au-dessus du plafond
 	LimitSettings.bAnalogMode = false;
 	LimitSettings.LookAheadMsec = 3.f;
+	LimitSettings.KneeBandwidthDb = 0.f;   // limiteur dur, comme Godot (S21)
 	LimitSettings.ReleaseTimeMsec = D.LimiterReleaseMs;
 	Limit->SetSettings(LimitSettings);
 	MasterCompressor = Comp;
@@ -1260,14 +1291,19 @@ void UBSAudioSubsystem::ReportMissingSounds()
 	}
 	bMissingReported = true;
 	int32 Missing = 0;
+	int32 Wanted = 0;
 	for (const TPair<FString, TObjectPtr<USoundBase>>& Pair : Sounds)
 	{
-		Missing += Pair.Value == nullptr ? 1 : 0;
+		if (!OptionalKeys.Contains(Pair.Key))
+		{
+			++Wanted;
+			Missing += Pair.Value == nullptr ? 1 : 0;
+		}
 	}
 	if (Missing > 0)
 	{
 		// Un import oublié ne passe plus inaperçu : un seul avertissement, avec le total, dans le journal de chaque partie
 		UE_LOG(LogBestSlayer, Warning, TEXT("Son : %d fichiers sur %d absents du projet. Lancer unreal/tools/import_audio.py."),
-			Missing, Sounds.Num());
+			Missing, Wanted);
 	}
 }

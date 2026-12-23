@@ -123,6 +123,29 @@ BS_TEST(FBSEliteTuneTest, "BestSlayer.Elites.Tune")
 	R.Windup = 1.f;
 	BSEliteRules::Tune(R, Mr, Fast, T);
 	BS_NEAR("Tireur : préparation", R.Windup, 0.85, 1.0e-5);
+
+	FBSFissureurTuning X;
+	X.Burrow = 1.f; X.ZoneLength = 100.f; X.ZoneWidth = 100.f; X.ZoneCount = 1;
+	BSEliteRules::Tune(X, T.ModsOf(TEXT("fissureur")), Fast, T);
+	BS_NEAR("Fissureur : terrier", X.Burrow, 0.85, 1.0e-5);
+	BS_NEAR("Fissureur : longueur", X.ZoneLength, 130.0, 1.0e-3);
+	BS_NEAR("Fissureur : largeur", X.ZoneWidth, 130.0, 1.0e-3);
+	BS_EQ("Fissureur : une fissure de plus", X.ZoneCount, 2);
+
+	FBSSoigneurTuning S;
+	S.Windup = 1.f; S.HealRadius = 100.f; S.MaxTargets = 3;
+	BSEliteRules::Tune(S, T.ModsOf(TEXT("soigneur")), Slow, T);
+	BS_NEAR("Soigneur : préparation", S.Windup, 1.0, 1.0e-5);
+	BS_NEAR("Soigneur : portée du soin", S.HealRadius, 130.0, 1.0e-3);
+	BS_EQ("Soigneur : un allié de plus", S.MaxTargets, 4);
+
+	FBSVolantTuning V;
+	V.Windup = 1.f; V.HitRadius = 100.f; V.GroundTime = 1.f; V.CenterOffset = 45.f;
+	BSEliteRules::Tune(V, T.ModsOf(TEXT("volant")), Fast, T);
+	BS_NEAR("Volant : préparation", V.Windup, 1.15 * 0.85, 1.0e-5);
+	BS_NEAR("Volant : rayon du piqué", V.HitRadius, 130.0, 1.0e-3);
+	BS_NEAR("Volant : temps au sol", V.GroundTime, 0.75, 1.0e-5);
+	BS_NEAR("Volant : centre du corps", V.CenterOffset, 72.0, 1.0e-3);
 	BS_PASS;
 }
 

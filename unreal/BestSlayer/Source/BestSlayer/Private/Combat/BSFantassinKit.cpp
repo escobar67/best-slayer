@@ -156,6 +156,13 @@ FBSFantassinEventData& FBSFantassinKit::Emit(EBSFantassinEvent Type, const FVect
 
 void FBSFantassinKit::StandDown()
 {
+	// Les lames déjà parties ne touchent plus personne (Godot refuse tout coup dès la fin)
+	for (const FBSBlade& Blade : Blades)
+	{
+		Emit(EBSFantassinEvent::BladeFizzle, Blade.Position);
+	}
+	Blades.Reset();
+	bManualRecall = false;
 	if (UltWindupTicks >= 0)
 	{
 		UltWindupTicks = -1;
@@ -385,7 +392,9 @@ void FBSFantassinKit::Caught(const FVector& Feet, FBSHeroCombat& Combat)
 	CooldownTicks = BSFantassinKitDetail::TicksUp(CooldownLeft() * (1.f - Config.CatchRefund));
 	const bool bCut = bManualRecall && !Combat.IsDead();
 	bManualRecall = false;
-	Emit(EBSFantassinEvent::BladeCatch, Feet + FVector(0.0, 0.0, HandHeight)).bEmpowered = bCut;
+	FBSFantassinEventData& E = Emit(EBSFantassinEvent::BladeCatch, Feet + FVector(0.0, 0.0, HandHeight));
+	E.bEmpowered = bCut;
+	E.Trauma = bCut ? CatchTrauma : 0.f; // la lame rappelée pèse dans la main ; jamais de gel, le coup suivant doit partir
 	if (bCut)
 	{
 		Combat.OpenReturnCut(Config.ReturnCutTicks, Config.ReturnCutBonus * Stats.RecallCutMult);
@@ -582,6 +591,7 @@ void FBSFantassinKit::AddMarks(uint64 TargetId, int32 Count, IBSHeroWorld& World
 		M = &Marks.AddDefaulted_GetRef();
 		M->TargetId = TargetId;
 	}
+	const int32 Before = M->Count;
 	M->Count = FMath::Min(M->Count + Count, MarkLimit());
 	M->Left = Config.MarkDuration;
 	FVector Feet = FVector(0, 0, 0);
@@ -589,6 +599,7 @@ void FBSFantassinKit::AddMarks(uint64 TargetId, int32 Count, IBSHeroWorld& World
 	FBSFantassinEventData& E = Emit(EBSFantassinEvent::EmpriseMark, Feet);
 	E.TargetId = TargetId;
 	E.Count = M->Count;
+	E.bEmpowered = Before < Config.MaxMarks && M->Count >= Config.MaxMarks; // mûre : l'éclat est prêt
 }
 
 float FBSFantassinKit::Rip(uint64 TargetId, bool bReduceCooldown, FBSHeroCombat& Combat, IBSHeroWorld& World)

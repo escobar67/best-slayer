@@ -166,6 +166,8 @@ public:
 	bool HasEvent(const FString& Id) const;
 
 protected:
+	/** Dernière position du pointeur : un menu qui s'ouvre sous une souris immobile ne vole pas le focus. */
+	FBSMenuPoint LastPointer{-1.f, -1.f};
 	const FBSMenuTexts& Texts;
 	FBSMenuPage Page;
 	FBSMenuConfirm Confirm;
@@ -199,8 +201,6 @@ protected:
 
 private:
 	FString DragId;
-	/** Dernière position du pointeur : un menu qui s'ouvre sous une souris immobile ne vole pas le focus. */
-	FBSMenuPoint LastPointer{-1.f, -1.f};
 	void Activate(FBSMenuPage& P, int32 Index);
 	void SlideTo(const FBSMenuPoint& P);
 	void LayoutConfirm();

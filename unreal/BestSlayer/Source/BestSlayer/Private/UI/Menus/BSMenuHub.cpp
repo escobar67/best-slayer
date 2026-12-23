@@ -241,7 +241,7 @@ FString BSMenuHub::MoveName(const FBSMenuTexts& Texts, const FString& Tag)
 void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 {
 	using namespace BSMenuHubDetail;
-	const FString KeyName(Env.bPad ? TEXT("Y") : TEXT("F"));
+	const FString KeyName = InteractKey;
 	TArray<FBSMenuRect> Placed;
 	for (const FBSMenuHubLabel& L : Labels)
 	{

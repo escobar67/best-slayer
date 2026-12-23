@@ -247,10 +247,11 @@ def module_usage(mat):
         optional_property(mat, key, True)
 
 
-def surface(name, body, textures=None, scalars=None, vectors=None, extra=None, two_sided=False, masked=False, uses_uv1=False):
+def surface(name, body, textures=None, scalars=None, vectors=None, extra=None, two_sided=False, masked=False, uses_uv1=False, sheen=None):
     """
     Matière opaque écrite en HLSL. `body` (après FRAME) doit définir col, tex_r, tilt, metal, spec, et mask_out si
-    masked. Trois nœuds partagent le même texte (couleur, normale, rugosité / métal / spéculaire).
+    masked. Trois nœuds partagent le même texte (couleur, normale, rugosité / métal / spéculaire). `sheen` = (code,
+    teinte, force) : un quatrième nœud, émissif, qui reçoit aussi SkyTint, Sheen et CamVec.
     """
     mat = fresh_material(name)
     mat.set_editor_property("tangent_space_normal", False)
@@ -295,6 +296,17 @@ def surface(name, body, textures=None, scalars=None, vectors=None, extra=None, t
     mel.connect_material_property(channel(mat, misc, "r", -150, 300), "", MP.MP_ROUGHNESS)
     mel.connect_material_property(channel(mat, misc, "g", -150, 380), "", MP.MP_METALLIC)
     mel.connect_material_property(channel(mat, misc, "b", -150, 460), "", MP.MP_SPECULAR)
+    if sheen:
+        tint = expr(mat, unreal.MaterialExpressionVectorParameter, -900, 1100)
+        tint.set_editor_property("parameter_name", "SkyTint")
+        tint.set_editor_property("default_value", color(sheen[1]))
+        force = expr(mat, unreal.MaterialExpressionScalarParameter, -900, 1300)
+        force.set_editor_property("parameter_name", "Sheen")
+        force.set_editor_property("default_value", float(sheen[2]))
+        view = expr(mat, unreal.MaterialExpressionCameraVectorWS, -900, 1400)
+        glow = custom(mat, name + "_reflet", code + sheen[0], inputs + [("SkyTint", tint, ""), ("Sheen", force, ""), ("CamVec", view, "")], F3, -400, 900)
+        if not mel.connect_material_property(glow, "", MP.MP_EMISSIVE_COLOR):
+            report["errors"].append(name + " : reflet non branché")
     if masked:
         cut = custom(mat, name + "_decoupe", code + "\nreturn float3(mask_out, mask_out, mask_out);", inputs, F3, -400, 600)
         mel.connect_material_property(channel(mat, cut, "r", -150, 600), "", MP.MP_OPACITY_MASK)
@@ -314,28 +326,75 @@ def soot_code(islands):
         lines.append("{{ float2 q = G.xz - float2({:.4f}, {:.4f}); q = float2(q.x * {:.5f} - q.y * {:.5f}, q.x * {:.5f} + q.y * {:.5f}) / float2({:.4f}, {:.4f});"
                      .format(float(item["pos"][0]), float(item["pos"][1]), c, s, s, c,
                              float(item["size"][0]) * 0.5 + margin, float(item["size"][2]) * 0.5 + margin))
-        lines.append("  float e = length(q) + 0.35 * (rd.fbm(p * 1.7 + 5.0) - 0.5); soot = max(soot, e < 0.55 ? lerp(1.0, 0.55, saturate(e / 0.55)) : 0.55 * saturate((1.0 - e) / 0.45)); }")
+        lines.append("  float e = length(q) + 1.5 * (rd.fbm(p * 0.9 + 5.0) - 0.5); soot = max(soot, e < 0.55 ? lerp(1.0, 0.55, saturate(e / 0.55)) : 0.55 * saturate((1.0 - e) / 0.45)); }")
     lines.append("col = lerp(col, {}, soot * {:.3f});".format(f3(islands.get("soot_color", "#000000")), float(islands.get("soot_alpha", 0.55))))
     return "\n".join(lines) + "\n"
 
 
-def body_track(paver_inner, paver_width):
-    """radome_asphalt.gdshader : asphalte mat, fissures, anneaux peints usés, pavés, flaques en périphérie seulement."""
+# Flaques : seul le ciel doré s'y reflète, en rasant. Les lumières froides (contre-jour, projecteurs) y laisseraient une
+# traînée blanc-violet, couleur réservée à la Faille, et le soleil une tache dorée qui concurrence les récompenses.
+TRACK_SHEEN = """
+float graze = pow(1.0 - saturate(CamVec.z), 3.0);
+return SkyTint * Sheen * pud * graze * (0.65 + 0.5 * rd.fbm(p * 0.9 + 3.0));
+"""
+
+
+def body_track(paver_inner, paver_width, track):
+    """
+    radome_asphalt.gdshader : asphalte mat, fissures, anneaux peints usés, pavés, flaques en périphérie seulement.
+    `track` (arena_render_radome.json) : clarté, matité et force des fissures propres à Unreal.
+    """
     return """
 float3 p = float3(G.x, 0.0, G.z);
 float n = rd.fbm(p * 0.35);
-float2 uv = G.xz / Tile;
-float3 fine = Texture2DSampleBias(A, ASampler, uv, 1.0).rgb;
-float3 broad = Texture2DSampleBias(A, ASampler, uv, 3.0).rgb;
-// la moyenne locale est ramenée à celle de la photo : pas de carreaux de 5 m visibles sur 60 m de piste
-float3 flat_tone = Texture2DSampleLevel(A, ASampler, uv, 12.0).rgb / max(Texture2DSampleLevel(A, ASampler, uv, 6.0).rgb, 0.01);
-float3 col = lerp(broad, fine, 0.5) * clamp(flat_tone, 0.6, 1.6) * (1.15 + 0.35 * n);
-float tex_r = Texture2DSampleBias(R, RSampler, uv, 1.0).r;
-float2 na = Texture2DSampleBias(Nm, NmSampler, uv, 1.0).xy * 2.0 - 1.0;
+// chaque plaque relit la photo tournée et décalée au hasard : les mêmes fissures ne reviennent pas tous les 5 m
+float patch_id = rd.fbm(p * 0.13 + 17.0) * 14.0;
+float patch_mix = smoothstep(0.35, 0.65, frac(patch_id));
+// pas de dérivée d'écran dans un shader de lancer de rayons (Lumen matériel) : pas fixe d'environ 1 cm
+#if RAYHITGROUPSHADER
+float2 gx = float2(0.01, 0.0) / Tile;
+float2 gy = float2(0.0, 0.01) / Tile;
+#else
+float2 gx = ddx(G.xz) / Tile;
+float2 gy = ddy(G.xz) / Tile;
+#endif
+float3 fine = 0.0, broad = 0.0, near_mean = 0.0, mean = 0.0;
+float tex_r = 0.0;
+float2 na = 0.0;
+for (int k = 0; k < 2; k++)
+{
+    float part = k == 0 ? 1.0 - patch_mix : patch_mix;
+    float key = floor(patch_id) + k;
+    float turn = rd.hash(float3(key, 3.0, 9.0)) * 6.2831853;
+    float ct = cos(turn), st = sin(turn);
+    float2 uv = float2(ct * G.x + st * G.z, -st * G.x + ct * G.z) / Tile + float2(rd.hash(float3(key, 5.0, 2.0)), rd.hash(float3(key, 8.0, 4.0)));
+    float2 dx = float2(ct * gx.x + st * gx.y, -st * gx.x + ct * gx.y);
+    float2 dy = float2(ct * gy.x + st * gy.y, -st * gy.x + ct * gy.y);
+    fine += part * Texture2DSampleGrad(A, ASampler, uv, dx * 2.0, dy * 2.0).rgb;
+    broad += part * Texture2DSampleGrad(A, ASampler, uv, dx * 8.0, dy * 8.0).rgb;
+    near_mean += part * Texture2DSampleLevel(A, ASampler, uv, 6.0).rgb;
+    mean += part * Texture2DSampleLevel(A, ASampler, uv, 12.0).rgb;
+    tex_r += part * Texture2DSampleGrad(R, RSampler, uv, dx * 2.0, dy * 2.0).r;
+    float2 nk = Texture2DSampleGrad(Nm, NmSampler, uv, dx * 2.0, dy * 2.0).xy * 2.0 - 1.0;
+    na += part * float2(ct * nk.x - st * nk.y, st * nk.x + ct * nk.y);   // pente ramenée dans le repère de la piste
+}
+// la moyenne locale est ramenée à celle de la photo : pas de taches qui se répètent
+float3 col = lerp(broad, fine, 0.5) * clamp(mean / max(near_mean, 0.01), 0.6, 1.6) * (1.15 + 0.35 * n) * GAIN;
+tex_r = lerp(tex_r, 1.0, MATTE);
 float3 tilt = float3(na.x, 0.0, na.y) * 0.5;
 float3 crack = CRACK;
+// fissures de la photo : le creux est noirci, pour rester lisible sous une lumière rasante et de loin
+// dalles presque intactes et zones très abîmées : pas un semis régulier de fissures
+float worn = smoothstep(0.46, 0.58, rd.fbm(p * 0.14 + 31.0)) * lerp(0.55, 1.0, smoothstep(6.0, 18.0, length(G.xz)));
+float hollow = dot(fine, 0.333) / max(dot(near_mean, 0.333), 0.01);
+col = lerp(col, crack * 0.5, smoothstep(0.72, 0.42, hollow) * CRACKS * worn);
+// grandes fissures de la dalle : cœur noir, lèvres épaufrées un peu plus claires, largeur qui varie
 float c = abs(rd.fbm(p * 0.5 + 4.0) - 0.5);
-col = lerp(col, crack, (1.0 - smoothstep(0.002, 0.006, c)) * 0.45 * step(0.45, rd.noise(p * 0.3)));
+float broken = smoothstep(0.42, 0.5, rd.noise(p * 0.3)) * lerp(0.45, 1.0, worn);
+float width = (0.0016 + 0.0032 * rd.noise(p * 1.3 + 2.0)) * lerp(0.8, 1.7, worn);
+col *= 1.0 + 0.22 * CRACKS * broken * smoothstep(width * 4.0, width * 1.5, c);
+float open_crack = smoothstep(width, width * 0.35, c) * broken;
+col = lerp(col, crack * 0.5, open_crack * CRACKS);
 float r = length(G.xz);
 float wear = smoothstep(0.35, 0.6, rd.fbm(p * 1.4));
 float ring = 1.0 - smoothstep(LINE_W * 0.5, LINE_W * 0.5 + 0.02, abs(r - LINE_R));
@@ -356,14 +415,17 @@ if (pv > 0.0)
 // flaques : quasi miroirs au bord, jamais au centre (les zones de danger y restent lisibles)
 float fp = rd.fbm(p * 0.28 + 11.0);
 float wet_here = lerp(min(WetAmount, WetCenter), WetAmount, smoothstep(WetInner, WetOuter, r));
-float pud = smoothstep(WetLevel, WetLevel + 0.04, fp) * wet_here * (1.0 - pv);
+float pud = smoothstep(WetLevel, WetLevel + 0.05, fp) * wet_here * (1.0 - pv);
 float damp = smoothstep(WetLevel - 0.07, WetLevel, fp) * wet_here * (1.0 - pv);
-col *= (1.0 - 0.25 * damp) * (1.0 - 0.45 * pud);
+col *= (1.0 - 0.38 * damp) * (1.0 - 0.45 * pud);
 tilt *= 1.0 - pud;
 tex_r = lerp(lerp(tex_r, tex_r * 0.6, damp), WetRough, pud);
 float metal = 0.0;
-float spec = lerp(0.3, 0.36, pud);
-""".replace("LINE_R", "28.1").replace("LINE_W", "0.28").replace("INNER_R", "26.0").replace("INNER_W", "0.08") \
+float spec = SPEC_DRY * (1.0 - max(damp, pud));   // asphalte sec presque sans reflet : le contre-jour ne dore pas le centre
+""".replace("GAIN", "{:.4f}".format(float(track.get("albedo_gain", 1.0)))).replace("MATTE", "{:.4f}".format(float(track.get("matte", 0.0)))) \
+        .replace("SPEC_DRY", "{:.4f}".format(float(track.get("specular", 0.3)))) \
+        .replace("CRACKS", "{:.4f}".format(float(track.get("cracks", 0.45)))) \
+        .replace("LINE_R", "28.1").replace("LINE_W", "0.28").replace("INNER_R", "26.0").replace("INNER_W", "0.08") \
         .replace("PAVER_R", "{:.4f}".format(paver_inner)).replace("PAVER_W", "{:.4f}".format(paver_width)) \
         .replace("PAVER *", f3((0.5, 0.49, 0.46)) + " *").replace("PAINT", f3((0.62, 0.62, 0.58))).replace("CRACK", f3((0.07, 0.07, 0.075)))
 
@@ -572,12 +634,29 @@ else
     float2 toward = normalize(SunDir.xz + 1e-4) * 0.12;
     float shadow = saturate((sk.clouds(uv + toward, TimeS) - c) * 6.0 + 0.5);
     float lit = saturate(1.0 - shadow * 0.9);
-    float3 cc = lerp(CloudShade, CloudLit * CloudGain, lit * lit);
+    // volume : bourrelets clairs, creux plus sombres, au lieu d'un aplat jaune
+    float puffs = rd.fbm(float3(uv * 3.2, 8.0)) * 0.65 + (1.0 - sk.worley(uv * 5.5)) * 0.35;
+    float core = smoothstep(0.02, 0.4, c - Coverage);
+    lit *= lerp(1.0, lerp(0.62, 1.08, smoothstep(0.32, 0.68, puffs)) * lerp(1.06, 0.84, core), Volume);
+    // l'ombre des nuages garde du brun doré de l'horizon : pas de trous violets dans le ciel
+    float3 shade_c = lerp(CloudShade, Horizon * 0.62, 0.6 * Volume);
+    float3 cc = lerp(shade_c, CloudLit * CloudGain, lit * lerp(lit, 1.0, 0.35 * Volume));
     cc += LightTint * dens * (1.0 - dens) * 4.0 * pow(sun_dot, 4.0) * 0.8;
     cc = lerp(cc, Horizon, smoothstep(0.25, 0.0, h) * 0.5);
     float ci = smoothstep(0.55, 0.85, rd.fbm(float3(uv.x * 0.4, uv.y * 2.5, 3.0))) * Cirrus * smoothstep(0.05, 0.4, h);
     col = lerp(col, float3(0.89, 0.91, 0.955), ci * (1.0 - dens));
     col = lerp(col, cc, dens);
+    // bancs bas, étirés, frangés d'or par le soleil rasant : entre le dôme et les montagnes, dans la vue de jeu
+    float az = atan2(d.z, d.x);
+    float3 bp = float3(cos(az) * 2.6, h * 17.0, sin(az) * 2.6);
+    float drift_b = rd.fbm(bp * 0.8 + float3(TimeS * 0.002, 0.0, 6.0));
+    float bank = rd.fbm(bp + float3(0.0, drift_b * 1.4, TimeS * 0.004));
+    float bank_up = rd.fbm(bp + float3(0.0, drift_b * 1.4 + 0.55, TimeS * 0.004));
+    float bank_d = smoothstep(0.5, 0.66, bank) * smoothstep(0.03, 0.1, h) * smoothstep(0.5, 0.24, h) * Banks * (1.0 - dens);
+    float rim_lit = saturate((bank - bank_up) * 5.0 + 0.5);
+    float3 bank_c = lerp(lerp(CloudShade, Horizon, 0.45), CloudLit * CloudGain * 0.95, rim_lit * rim_lit);
+    col = lerp(col, lerp(bank_c, Horizon, smoothstep(0.14, 0.03, h) * 0.6), bank_d);
+    dens = max(dens, bank_d);
     float3 sx = normalize(cross(SunDir, float3(0.0, 1.0, 0.0)));
     float3 sy = cross(sx, SunDir);
     float ang = atan2(dot(d, sy), dot(d, sx));
@@ -601,8 +680,11 @@ def sun_direction(rotation_deg):
     return (math.cos(rx) * math.sin(ry), -math.sin(rx), math.cos(rx) * math.cos(ry))
 
 
-def build_sky(look):
-    """radome_sky.gdshader : coque lointaine non éclairée, captée par la SkyLight (is_sky)."""
+def build_sky(look, extra):
+    """
+    radome_sky.gdshader : coque lointaine non éclairée, captée par la SkyLight (is_sky). `extra` (arena_render_radome.json
+    > sky) : bancs de nuages bas dorés dans le champ de la caméra de jeu, et volume des nuages.
+    """
     sky = look.get("sky", {})
     mat = fresh_material("M_Radome_Ciel")
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
@@ -618,6 +700,7 @@ def build_sky(look):
     scalars = {"CloudGain": ("cloud_gain", 1.6), "Coverage": ("coverage", 0.36), "Sharpness": ("sharpness", 0.1), "Cirrus": ("cirrus", 0.35),
                "Rays": ("rays", 0.18), "Halo": ("halo", 0.25), "DiscPower": ("disc_power", 1200.0), "DiscGain": ("disc_gain", 6.0),
                "Stars": ("stars", 0.0)}
+    scalars["Banks"], scalars["Volume"] = ("banks", float(extra.get("banks", 0.0))), ("volume", float(extra.get("volume", 0.0)))
     values = {pin: color(sky.get(key, default)) for pin, (key, default) in vectors.items()}
     values["SunDir"] = unreal.LinearColor(d[0], d[1], d[2], 1.0)
     for i, (pin, value) in enumerate(values.items()):
@@ -632,6 +715,125 @@ def build_sky(look):
         inputs.append((pin, s, ""))
     mel.connect_material_property(custom(mat, "RadomeCiel", SKY_CODE, inputs, F3, -300, 0), "", MP.MP_EMISSIVE_COLOR)
     make_instance("Ciel", finish(mat))
+
+
+MOTE_MOTION = """
+float turns = TimeS / Life + Seed.x;
+float cycle = floor(turns);
+float age = turns - cycle;
+"""
+
+# Même calcul que FBSRadomeDust::PositionAt (BSRadomeDust.cpp) ; rend le centre du grain, repère de l'arène, cm
+MOTE_CENTER = NOISE + MOTE_MOTION + """
+float3 birth = float3(Pos.y, Pos.z, -Pos.x) * 0.01;
+float3 box = max(Extents, 0.001);
+birth = Center + (frac((birth - Center) / (2.0 * box) + 0.5 + cycle * float3(0.618034, 0.754878, 0.569840)) - 0.5) * 2.0 * Extents;
+float angle = age * 6.2831853 + Seed.x * 40.0;
+float swirl = VelB.y;
+float3 at = birth + float3(VelA.x, VelA.y, VelB.x) * age * Life
+    + swirl * float3(sin(angle), 0.35 * sin(angle * 1.7), cos(angle));
+return rd.toUE(at) * 100.0;
+"""
+
+# Le carré s'ouvre face à la caméra. Jamais plus fin que MinPixel × distance : un grain lointain ne scintille pas.
+MOTE_OPEN = """
+float size = max(Size * Seed.y * 100.0, max(ViewPos.z, 0.0) * MinPixel);
+// étiré dans le sens du vent vu à l'écran : une poussière portée, pas un point rond
+float3 wind = float3(-VelB.x, VelA.x, VelA.y);
+float2 along = float2(dot(wind, Right), dot(wind, Up)) + float2(0.0001, 0.0);
+along /= length(along);
+float2 c = (Corner - 0.5) * float2(Stretch, 1.0 / sqrt(Stretch));
+float2 q = along * c.x + float2(-along.y, along.x) * c.y;
+return (Mid - Pos) + (Right * q.x + Up * q.y) * size;
+"""
+
+# Additif, rond et doux (fx_mote.gdshader). Discret dos au soleil, il s'allume à contre-jour ; s'efface contre l'objectif.
+MOTE_COLOR = MOTE_MOTION + """
+float fade = saturate(age / 0.15) * saturate((1.0 - age) / 0.25);
+float d = length(Corner - 0.5) * 2.0;
+float disc = 1.0 - smoothstep(1.0 - Softness, 1.0, d);
+float real = Size * Seed.y * 100.0;
+float thin = min(real / max(Depth * MinPixel, 0.001), 1.0);
+float3 to_sun = float3(-SunDir.z, SunDir.x, SunDir.y);
+float toward = saturate(dot(-normalize(CamVec), to_sun));
+float glow = Ambient + (1.0 - Ambient) * pow(toward, 6.0);
+float close = smoothstep(250.0, 600.0, Depth) * (1.0 - smoothstep(1400.0, 3000.0, Depth));
+float own = frac(Seed.x * 57.0);   // peu de grains vifs, beaucoup de grains ternes : de la poussière, pas de la neige
+return pow(max(Tint, 0.0001), 2.6) * lerp(0.2, 1.0, own * own) * Energy * Opacity * fade * disc * thin * thin * glow * close;
+"""
+
+
+def build_motes(system, look, tuning):
+    """
+    Particules d'ambiance d'un système `atmosphere` (arena_atmosphere.gd). Le C++ pose quatre sommets confondus par grain ;
+    ici la matière les ouvre face à la caméra et les fait dériver : rien à calculer côté processeur.
+    """
+    name = str(system.get("node", "Particules"))
+    mat = fresh_material("M_Radome_" + name)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    mat.set_editor_property("two_sided", True)
+
+    def scalar(key, value, y):
+        s = expr(mat, unreal.MaterialExpressionScalarParameter, -1200, y)
+        s.set_editor_property("parameter_name", key)
+        s.set_editor_property("default_value", float(value))
+        return (key, s, "")
+
+    def vector(key, value, y):
+        v = expr(mat, unreal.MaterialExpressionVectorParameter, -1200, y)
+        v.set_editor_property("parameter_name", key)
+        v.set_editor_property("default_value", unreal.LinearColor(float(value[0]), float(value[1]), float(value[2]), 1.0))
+        return (key, v, "")
+
+    def coords(key, index, y):
+        t = expr(mat, unreal.MaterialExpressionTextureCoordinate, -1200, y)
+        t.set_editor_property("coordinate_index", index)
+        return (key, t, "")
+
+    def link(done, what):
+        """Un branchement refusé laisserait des grains invisibles sans rien dire."""
+        if not done:
+            report["errors"].append("{} : {} non branché".format(name, what))
+
+    def view_axis(key, axis, y):
+        """Axe de l'écran dans le monde (l'arène n'est jamais tournée)."""
+        c = expr(mat, unreal.MaterialExpressionConstant3Vector, -1400, y)
+        c.set_editor_property("constant", unreal.LinearColor(axis[0], axis[1], axis[2], 0.0))
+        t = expr(mat, unreal.MaterialExpressionTransform, -1200, y)
+        t.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_VIEW)
+        t.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+        link(mel.connect_material_expressions(c, "", t, ""), key)
+        return (key, t, "")
+
+    pos = ("Pos", expr(mat, unreal.MaterialExpressionLocalPosition, -1200, -900), "")
+    origins = getattr(unreal, "LocalPositionOrigin", None)
+    if origins is not None:
+        optional_property(pos[1], "local_origin", origins.PRIMITIVE)
+    clock = ("TimeS", expr(mat, unreal.MaterialExpressionTime, -1200, -800), "")
+    corner, seed = coords("Corner", 0, -700), coords("Seed", 1, -600)
+    life = scalar("Life", max(float(system.get("lifetime", 8.0)), 0.1), -500)
+    size = scalar("Size", float(system.get("size", 0.06)) * float(tuning.get("size_scale", 1.0)), -400)
+    pixel = scalar("MinPixel", tuning.get("min_pixel", 0.0022), -300)
+    vel_a, vel_b = coords("VelA", 2, -200), coords("VelB", 3, -100)
+    center = custom(mat, name + "_centre", MOTE_CENTER, [pos, clock, seed, life, vel_a, vel_b,
+        vector("Center", system.get("center", [0.0, 3.0, 0.0]), 0), vector("Extents", system.get("extents", [20.0, 3.0, 20.0]), 200)], F3, -800, -700)
+    seen = expr(mat, unreal.MaterialExpressionTransformPosition, -600, -500)
+    seen.set_editor_property("transform_source_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
+    seen.set_editor_property("transform_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_VIEW)
+    link(mel.connect_material_expressions(center, "", seen, ""), "position vue")
+    offset = custom(mat, name + "_carre", MOTE_OPEN, [pos, ("Mid", center, ""), ("ViewPos", seen, ""), corner, seed, size, pixel,
+        ("VelA", vel_a[1], ""), ("VelB", vel_b[1], ""), scalar("Stretch", max(float(tuning.get("stretch", 1.0)), 1.0), 100),
+        view_axis("Right", (1.0, 0.0, 0.0), 400), view_axis("Up", (0.0, 1.0, 0.0), 600)], F3, -300, -600)
+    link(mel.connect_material_property(offset, "", MP.MP_WORLD_POSITION_OFFSET), "déplacement")
+    glow = custom(mat, name + "_lueur", MOTE_COLOR, [clock, corner, seed, life, size, pixel,
+        ("CamVec", expr(mat, unreal.MaterialExpressionCameraVectorWS, -1200, 800), ""),
+        ("Depth", expr(mat, unreal.MaterialExpressionPixelDepth, -1200, 900), ""),
+        vector("Tint", rgb(system.get("color", "#FFFFFF")), 1000), vector("SunDir", sun_direction(look["sun_rotation_deg"]), 1200),
+        scalar("Energy", float(system.get("energy", 1.0)) * float(tuning.get("gain", 1.0)), 1400), scalar("Opacity", system.get("alpha", 0.6), 1500),
+        scalar("Softness", tuning.get("softness", 0.8), 1600), scalar("Ambient", tuning.get("ambient", 0.2), 1700)], F3, -300, 800)
+    link(mel.connect_material_property(glow, "", MP.MP_EMISSIVE_COLOR), "lueur")
+    make_instance(name, finish(mat))
 
 
 def build_lamp(nits):
@@ -686,11 +888,14 @@ def build_materials(arena, look, profile, render):
     tex = {name: import_textures(name) for name in ("asphalt", "concrete", "panel", "rock", "rust", "tundra")}
     puddles = {"amount": 0.5, "level": 0.68, "rough": 0.03, "center": 1.0, "inner": 0.0, "outer": 1.0}   # défauts du shader Godot
     puddles.update({k: float(v) for k, v in detail.get("puddles", {}).items() if not k.startswith("_")})
+    track = render.get("track", {})
+    puddles["level"] += float(track.get("puddle_level_offset", 0.0))   # seuil plus bas : flaques plus grandes
     pavers = detail.get("pavers", {})
 
-    make_instance("Piste", surface("M_Radome_Piste", body_track(float(pavers.get("inner", 30.0)), float(pavers.get("width", 0.0))) + soot_code(arena["islands"]), tex["asphalt"],
-        {"Tile": 5.0, "WetAmount": puddles["amount"], "WetLevel": puddles["level"], "WetRough": puddles["rough"],
-         "WetCenter": puddles["center"], "WetInner": puddles["inner"], "WetOuter": puddles["outer"]}))
+    make_instance("Piste", surface("M_Radome_Piste", body_track(float(pavers.get("inner", 30.0)), float(pavers.get("width", 0.0)), track) + soot_code(arena["islands"]), tex["asphalt"],
+        {"Tile": 5.0, "WetAmount": puddles["amount"], "WetLevel": puddles["level"], "WetRough": puddles["rough"] + float(track.get("puddle_rough_offset", 0.0)),
+         "WetCenter": puddles["center"] * float(track.get("puddle_center_scale", 1.0)), "WetInner": puddles["inner"], "WetOuter": puddles["outer"]},
+        sheen=(TRACK_SHEEN, look.get("sky", {}).get("horizon", "#808080"), track.get("puddle_sky", 0.0))))
     make_instance("Toundra", surface("M_Radome_Toundra", BODY_TUNDRA, tex["tundra"],
         {"Tile": 7.0}, extra={"Depth": unreal.MaterialExpressionPixelDepth}))
     make_instance("Beton", surface("M_Radome_Beton", BODY_CONCRETE, tex["concrete"], {"Tile": 3.0}))
@@ -729,7 +934,9 @@ def build_materials(arena, look, profile, render):
     for name, (tint, rough, metal, wear) in flat.items():
         make_instance(name, plain, {"Rough": rough, "Metal": metal, "Wear": wear}, {"Tint": color(tint)})
     build_lamp(float(render.get("lamp_nits", 12.0)))
-    build_sky(look)
+    build_sky(look, render.get("sky", {}))
+    for system in look.get("atmosphere", []):
+        build_motes(system, look, render.get("dust", {}))
     build_grade(profile)
 
 

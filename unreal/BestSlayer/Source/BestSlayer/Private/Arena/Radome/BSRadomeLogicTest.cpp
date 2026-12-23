@@ -4,6 +4,7 @@
 // PC : UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -ExecCmds="Automation RunTests BestSlayer.Arena.Radome; Quit" -unattended -nullrhi -stdout
 
 #include "Arena/Radome/BSRadomeDecor.h"
+#include "Arena/Radome/BSRadomeDust.h"
 #include "Arena/Radome/BSRadomeLayout.h"
 #include "../../Tests/BSTestMacros.h"
 
@@ -487,11 +488,83 @@ BS_TEST(FBSRadomeDeterminismTest, "BestSlayer.Arena.Radome.DeterministicDecor")
 	BS_PASS;
 }
 
+BS_TEST(FBSRadomeDustReadTest, "BestSlayer.Arena.Radome.DustReadsGameJson")
+{
+	const auto& F = BSRadomeLogicTest::Real();
+	BS_EQ("un système par entrée de look_dusk > atmosphere", F.Layout.Look.Atmosphere.Num(), F.Arena.ArrayNum(TEXT("look_dusk.atmosphere")));
+	BS_TRUE("au moins un système", F.Layout.Look.Atmosphere.Num() > 0);
+	const FBSRadomeMotes& M = F.Layout.Look.Atmosphere[0];
+	BS_TRUE("nom, donc matière MI_Radome_<nom>", M.Name == F.Arena.TextOr(TEXT("look_dusk.atmosphere.0.node"), TEXT("")));
+	BS_EQ("nombre de grains", M.Amount, F.Arena.IntOr(TEXT("look_dusk.atmosphere.0.amount"), -1));
+	BS_NEAR("vent", M.Drift.X, F.Arena.NumberOr(TEXT("look_dusk.atmosphere.0.drift.0"), -1.f), 1e-6);
+	BS_NEAR("durée", M.Lifetime, F.Arena.NumberOr(TEXT("look_dusk.atmosphere.0.lifetime"), -1.f), 1e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSRadomeDustMeshTest, "BestSlayer.Arena.Radome.DustMeshIsSound")
+{
+	const FBSRadomeMotes& System = BSRadomeLogicTest::Real().Layout.Look.Atmosphere[0];
+	const float Scale = FBSRadomeCalibration::Parse(BSRadomeLogicTest::Real().Render).DustAmountScale;
+	FBSRadomeMoteMesh M, Again;
+	FBSRadomeDust::Build(System, Scale, M);
+	FBSRadomeDust::Build(System, Scale, Again);
+	BS_EQ("densité des réglages", M.Num(), static_cast<int32>(System.Amount * Scale + 0.5f));
+	BS_EQ("six indices par grain", M.Triangles.Num(), M.Num() * 6);
+	BS_TRUE("autant de données que de sommets", M.Corner.Num() == M.Vertices.Num() && M.PhaseScale.Num() == M.Vertices.Num()
+		&& M.VelocityXY.Num() == M.Vertices.Num() && M.VelocityZSwirl.Num() == M.Vertices.Num());
+	for (const int32 Index : M.Triangles)
+	{
+		BS_TRUE("indice valide", Index >= 0 && Index < M.Vertices.Num());
+	}
+	double Gap = 0.0;
+	const double Wind = System.Drift.Size();
+	for (int32 i = 0; i < M.Num(); ++i)
+	{
+		const int32 V = i * 4;
+		Gap += (M.Vertices[V] - Again.Vertices[V]).Size() + (M.PhaseScale[V] - Again.PhaseScale[V]).Size();
+		BS_NEAR("les quatre sommets sont confondus", (M.Vertices[V] - M.Vertices[V + 2]).Size(), 0.0, 1e-9);
+		BS_TRUE("les quatre coins sont distincts", (M.Corner[V] - M.Corner[V + 2]).Size() > 1.4 && (M.Corner[V + 1] - M.Corner[V + 3]).Size() > 1.4);
+		const FVector Speed(M.VelocityXY[V].X, M.VelocityXY[V].Y, M.VelocityZSwirl[V].X);
+		BS_TRUE("vent de 0,6 à 1,4 fois la dérive", Speed.Size() > Wind * 0.599 && Speed.Size() < Wind * 1.401);
+	}
+	BS_NEAR("semis identique d'une construction à l'autre", Gap, 0.0, 1e-12);
+	FBSRadomeDust::Build(System, 1000.f, Again);
+	BS_EQ("nombre plafonné", Again.Num(), FBSRadomeDust::MaxMotes);
+	FBSRadomeDust::Build(System, 0.f, Again);
+	BS_EQ("densité nulle : rien", Again.Vertices.Num(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSRadomeDustMotionTest, "BestSlayer.Arena.Radome.DustDriftsWithoutJump")
+{
+	const FBSRadomeMotes& System = BSRadomeLogicTest::Real().Layout.Look.Atmosphere[0];
+	FBSRadomeMoteMesh M;
+	FBSRadomeDust::Build(System, 1.f, M);
+	constexpr double Step = 1.0 / 60.0;
+	const double Reach = System.Drift.Size() * 1.4 * System.Lifetime + System.Turbulence;
+	for (int32 i = 0; i < M.Num(); i += 7)
+	{
+		for (double T = 0.0; T < System.Lifetime * 2.0; T += Step)
+		{
+			const FVector At = FBSRadomeDust::PositionAt(System, M, i, T);
+			const double Fade = FBSRadomeDust::FadeAt(System, M, i, T);
+			BS_TRUE("opacité de 0 à 1", Fade >= 0.0 && Fade <= 1.0);
+			BS_TRUE("reste autour de la boîte", FMath::Abs(At.X - System.Center.X) < System.Extents.X + Reach
+				&& FMath::Abs(At.Z - System.Center.Z) < System.Extents.Z + Reach);
+			const double Move = (FBSRadomeDust::PositionAt(System, M, i, T + Step) - At).Size();
+			// un grand saut n'a lieu qu'à la renaissance, quand le grain est éteint
+			BS_TRUE("aucun saut visible", Move < 0.05 || Fade < 0.02);
+		}
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSRadomeCalibrationTest, "BestSlayer.Arena.Radome.RenderCalibration")
 {
 	const FBSFlatJson& J = BSRadomeLogicTest::Real().Render;
 	const FBSRadomeCalibration C = FBSRadomeCalibration::Parse(J);
 	BS_NEAR("soleil", C.SunLuxPerEnergy, J.NumberOr(TEXT("sun_lux_per_energy"), -1.f), 1e-6);
+	BS_NEAR("densité de la poussière", C.DustAmountScale, J.NumberOr(TEXT("dust_amount_scale"), -1.f), 1e-6);
 	BS_NEAR("projecteurs", C.AccentCdPerEnergy, J.NumberOr(TEXT("accent_cd_per_energy"), -1.f), 1e-6);
 	const FBSRadomeCalibration Default = FBSRadomeCalibration::Parse(FBSFlatJson());
 	BS_NEAR("défaut gardé sans fichier", Default.SunLuxPerEnergy, FBSRadomeCalibration().SunLuxPerEnergy, 1e-6);

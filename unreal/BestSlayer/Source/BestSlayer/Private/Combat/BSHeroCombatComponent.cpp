@@ -362,6 +362,7 @@ void UBSHeroCombatComponent::BroadcastCombatEvent(const FBSCombatEventData& Even
 		|| Event.Type == EBSCombatEvent::RisingSlash)
 	{
 		bSnapFacing = true; // le corps se tourne d'un coup vers le coup qui part
+		SnapDir = Combat.Facing();
 	}
 }
 
@@ -401,6 +402,7 @@ void UBSHeroCombatComponent::FlushKit()
 		if (Event.Type == EBSFantassinEvent::BladeThrow || Event.Type == EBSFantassinEvent::SpinThrow)
 		{
 			bSnapFacing = true;
+			SnapDir = Combat.Facing();
 		}
 		OnFantassinEvent.Broadcast(Event);
 	}
@@ -529,13 +531,16 @@ void UBSHeroCombatComponent::HandleCombatEvent(const FBSCombatEventData& Event)
 	case EBSCombatEvent::SwingActive:
 	{
 		const FBSHitSpec Spec = Combat.CurrentHit();
-		for (const FCandidate& C : GatherCandidates(Feet, Event.Reach))
+		for (const FCandidate& C : GatherCandidates(Feet, Event.Reach + BSHitGeometry::OrbExtraReach))
 		{
-			const bool bTouch = Event.bDisc
+			const AActor* Seen = C.Actor.Get();
+			const bool bOrb = Seen && Seen->ActorHasTag(EnemyProjectileTag);
+			const bool bTouch = (bOrb && BSHitGeometry::OrbWedgeHits(Feet, Event.Dir, Event.Reach, Event.HalfAngleDeg,
+				FBSHeroCombat::SwingMinZ, FBSHeroCombat::SwingMaxZ, C.Feet, C.Radius, C.Height)) || (Event.bDisc
 				? BSHitGeometry::DiscHits(Feet, Event.Reach, FBSHeroCombat::DiscHeight, C.Feet, C.Radius, C.Height)
 				: BSHitGeometry::PitchedWedgeHits(Feet, Event.Dir, Event.Reach, Event.HalfAngleDeg,
 					FBSHeroCombat::SwingMinZ, FBSHeroCombat::SwingMaxZ, Event.PitchDeg, Config.AimOriginHeight,
-					C.Feet, C.Radius, C.Height);
+					C.Feet, C.Radius, C.Height));
 			if (bTouch)
 			{
 				TryHit(C, Spec, Feet);
@@ -922,7 +927,7 @@ void UBSHeroCombatComponent::UpdateFacing(float DeltaTime)
 	{
 		return;
 	}
-	const float TargetYaw = BSHitGeometry::YawFromDir(Combat.Facing());
+	const float TargetYaw = BSHitGeometry::YawFromDir(bSnapFacing ? SnapDir : Combat.Facing());
 	FRotator Rot = Owner->GetActorRotation();
 	if (bSnapFacing)
 	{

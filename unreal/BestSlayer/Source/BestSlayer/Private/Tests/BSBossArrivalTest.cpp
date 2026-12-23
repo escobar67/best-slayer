@@ -135,6 +135,24 @@ BS_TEST(FBSBossArrivalDoorTest, "BestSlayer.Presentation.BossArrival.Door")
 	A.Setup(Cfg, Intro, NoDoor, false);
 	BS_TRUE("sans porte : pas de mise en scène", A.GetStyle() == EBSArrivalStyle::None && A.IsDone());
 
+	FBSFlatJson Feel;
+	FBSVfxSheet Risen;
+	BS_TRUE("données", BSVfxTestData::Load(TEXT("feedback.json"), Feel));
+	Risen.Take(Feel, TEXT("boss_arrival"), TEXT("boss_arrival"));
+	NoDoor.bGround = true;
+	NoDoor.DepthCm = 1000.f;
+	NoDoor.RoarSound = TEXT("bos_contremaitre_intro");
+	A.Setup(Risen, Intro, NoDoor, false);
+	BS_TRUE("sans porte : sortie de terre", A.GetStyle() == EBSArrivalStyle::Ground);
+	BS_NEAR("enfoui de toute sa hauteur", A.Pose(90.f).Feet.Z, -1000.0, 0.01);
+	const FRun Up = Play(A);
+	BS_EQ("le sol cède une fois", Up.Count(EBSArrivalBeat::GroundBreak), 1);
+	BS_TRUE("le sol enfle avant", Up.Count(EBSArrivalBeat::GroundPulse) >= 5);
+	BS_EQ("un cri", Up.Sounds(TEXT("bos_contremaitre_intro")), 1);
+	BS_NEAR("carte quand le sol cède", A.RevealS(), Up.First(EBSArrivalBeat::GroundBreak), 0.02f);
+	BS_TRUE("debout à sa place", Up.bFinite && Up.MaxJump < 60.0 && (A.Pose(90.f).Feet - Place().Spot).Size() < 1.0);
+	BS_EQ("aucun réglage absent", A.GetConfig().Missing.Num(), 0);
+
 	FBSArrivalPlace Broken = Place();
 	Broken.bDoorBroken = true;
 	A.Setup(Cfg, Intro, Broken, false);
@@ -392,6 +410,13 @@ BS_TEST(FBSArrivalFxTest, "BestSlayer.Presentation.BossArrival.Fx")
 	BS_EQ("assemblage : aucun réglage absent", Build.Missing.Num() + Scraps.Missing.Num() + Saw.Missing.Num(), 0);
 	BS_TRUE("souffle", Runs([&](FBSVfxSim& S) { BSArrivalFx::LeapGust(S, C, Leap, FVector(0, 0, 0)); }));
 	BS_TRUE("impact", Runs([&](FBSVfxSim& S) { BSArrivalFx::LeapImpact(S, C, Leap, FVector(0, 0, 0)); }));
+	FBSVfxSheet Risen;
+	FBSFlatJson Feel;
+	BS_TRUE("données", BSVfxTestData::Load(TEXT("feedback.json"), Feel));
+	Risen.Take(Feel, TEXT("boss_arrival"), TEXT("boss_arrival"));
+	BS_TRUE("sol qui enfle", Runs([&](FBSVfxSim& S) { BSArrivalFx::GroundPulse(S, C, Risen, FVector(0, 0, 0), 3, 0.7f); }));
+	BS_TRUE("sol crevé", Runs([&](FBSVfxSim& S) { BSArrivalFx::GroundBreak(S, C, Risen, FVector(0, 0, 0)); }));
+	BS_EQ("sortie de terre : aucun réglage absent", Risen.Missing.Num(), 0);
 	BS_TRUE("tremblement", Runs([&](FBSVfxSim& S) { BSArrivalFx::RiftTremor(S, C, Rift, FVector(0, 0, 0), FVector(0, 1, 0), 0.5f); }));
 	BS_TRUE("sortie", Runs([&](FBSVfxSim& S) { BSArrivalFx::RiftEmerge(S, C, Rift, FVector(0, 0, 0), FVector(1, 0, 0)); }));
 

@@ -16,6 +16,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Control/BSHeroEntranceComponent.h"
+#include "Hero/Control/BSHeroLensComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/BSMatchBody.h"
 #include "Match/BSMatchBosses.h"
@@ -25,6 +27,7 @@
 #include "Match/BSMatchPlay.h"
 #include "Presentation/BSBossStage.h"
 #include "Progression/BSProgressionSubsystem.h"
+#include "UI/Hud/BSRunHudStats.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 #include "UI/Menus/BSMenuTransit.h"
 
@@ -43,9 +46,6 @@ namespace
 	constexpr double MatchEndSlowS = 1.5;
 	/** Arrêt sur image du dernier ennemi d'une vague : vitesse du monde. */
 	constexpr float MatchFinaleSlow = 0.04f;
-	/** Dépouille d'un boss de mi-parcours : début de l'enfoncement et disparition (s après sa mort). */
-	constexpr float MatchCorpseSinkS = 4.4f;
-	constexpr float MatchCorpseGoneS = 6.f;
 	/** Durée retenue d'un clip de mort de boss (s), pour les chocs donnés en part du clip. */
 	constexpr float MatchDeathClipS = 2.4f;
 	/** Gabarit des éclats qui accompagnent l'arrivée d'un boss. */
@@ -197,6 +197,8 @@ bool ABSMatchDirector::TryStart()
 		return false;
 	}
 	BossJson = Files.Bosses;
+	TArray<FString> ArtErrors;
+	BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), CardArt, ArtErrors); // sans lui : emblème par défaut
 	WatchHabits(*Found);
 	FBSFlatJson Feel;
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feel, Errors))
@@ -471,6 +473,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	{
 		// Au lever du voile : dessous, tous les volumes sont à zéro
 		bArrivalDue = false;
+		if (UBSHeroEntranceComponent* Show = Rig.IsValid() ? Rig->GetOwner()->FindComponentByClass<UBSHeroEntranceComponent>() : nullptr) { Show->BeginEntrance(); }
 		if (const UBSMatchHeroRig* R = Rig.Get()) { Sound(TEXT("hero.arrival"), R->GetOwner()->GetActorLocation(), R->HeroId.ToString()); }
 	}
 	const bool bWasFalling = IsBossFalling();
@@ -547,7 +550,6 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	TickTwins(DeltaSeconds);
 	WatchBoss();
 	FollowBoss();
-	SinkCorpse(DeltaSeconds);
 	RefreshMarks();
 }
 
@@ -615,34 +617,10 @@ void ABSMatchDirector::PublishBuild()
 		Card.Special = Item.Special;
 		Card.Kit = Item.Kit;
 		Card.bAugment = Item.IsKitItem();
+		Card.Emblem = BSRunHudArt::Emblem(CardArt, Item);
 		Cards.Add(Card);
 	}
-	const FBSHeroStats* Stats = Progress->StatsOf(MatchSlot);
-	const auto Mult = [Stats](const TCHAR* Name) { return Stats ? Stats->GetOr(Name, 1.f) : 1.f; };
-	Menus->SetBuild(ShownLevel, Cards, Mult(TEXT("damage_mult")), Mult(TEXT("move_speed_mult")), Mult(TEXT("skill_cooldown_mult")));
-}
-
-void ABSMatchDirector::SinkCorpse(float Dt)
-{
-	ABSBossBase* Body = Corpse.Get();
-	if (!Body)
-	{
-		return;
-	}
-	CorpseAge += Dt;
-	if (CorpseAge < MatchCorpseSinkS)
-	{
-		return;
-	}
-	Body->GetCharacterMovement()->DisableMovement();
-	const float K = FMath::Clamp((CorpseAge - MatchCorpseSinkS) / (MatchCorpseGoneS - MatchCorpseSinkS), 0.f, 1.f);
-	const float Speed = 2.4f * Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 2.f * K / (MatchCorpseGoneS - MatchCorpseSinkS);
-	Body->SetActorLocation(Body->GetActorLocation() - FVector(0.f, 0.f, Speed * Dt), false, nullptr, ETeleportType::TeleportPhysics);
-	if (K >= 1.f)
-	{
-		Corpse.Reset();
-		Body->Destroy();
-	}
+	Menus->SetBuild(ShownLevel, Cards);
 }
 
 void ABSMatchDirector::WatchBoss()
@@ -722,6 +700,9 @@ void ABSMatchDirector::ReturnHero(const FVector2D& Point, float HealthRatio, flo
 	if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Return, Feet, 0.f, FMath::Max(InvulnerabilityS, 1.f)))
 	{
 		Mark->AttachToActor(R->GetOwner(), FAttachmentTransformRules::KeepWorldTransform);
+		// Le héros a sa propre séquence de retour : le trait commun la cacherait
+		const UBSHeroEntranceComponent* Show = Hero->FindComponentByClass<UBSHeroEntranceComponent>();
+		if (Show && Show->GetShow().IsPlaying()) { Mark->HideBeam(); }
 	}
 	Sound(TEXT("hero.arrival"), Feet, R->HeroId.ToString());
 	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NotifyHeroReturn(); }
@@ -749,6 +730,11 @@ void ABSMatchDirector::PlayMatchEvents()
 			break;
 		}
 		case EBSMatchEventKind::HeroRevived:
+			if (const UBSMatchHeroRig* R = Rig.Get())
+			{
+				// Relève par un allié, pas une réapparition : pose et plan différents
+				if (UBSHeroEntranceComponent* Show = R->GetOwner()->FindComponentByClass<UBSHeroEntranceComponent>()) { Show->MarkRevived(); }
+			}
 			ReturnHero(E.Pos, E.HealthRatio, Run->GetState().GetConfig().Revive.Invuln);
 			break;
 		case EBSMatchEventKind::StreakChanged:
@@ -1033,7 +1019,6 @@ void ABSMatchDirector::HandleBossDied()
 			if (UBSProgressionSubsystem* Purse = Progress.Get()) { Purse->DropXp(CorpseAt, BossJson.IntOr(BossId + TEXT(".xp"), 0)); }
 			if (Corpse.IsValid()) { Corpse->Destroy(); }
 			Corpse = Boss;
-			CorpseAge = 0.f;
 			if (Bosses.Num() > 0) { Boss = Bosses[0]; }
 			Say(TEXT("Il en reste un"), TEXT("L'autre se bat toujours"), MatchSayCopper, true);
 			return;
@@ -1044,12 +1029,11 @@ void ABSMatchDirector::HandleBossDied()
 		Run->NoteBossKilled(MatchSlot);
 		bHoldOffers = false;
 		if (P && HeldOffers.Num() == 0) { P->bHoldLevelOffers = false; }
-		// La dépouille d'un boss de mi-parcours libère l'arène une fois tombée ; celle du boss final reste
+		// La dépouille d'un boss de mi-parcours se défait (BSBossRemains) ; celle du boss final reste
 		if (Boss.IsValid() && !Boss->bFinalBoss)
 		{
 			if (Corpse.IsValid()) { Corpse->Destroy(); }
 			Corpse = Boss;
-			CorpseAge = 0.f;
 		}
 	}
 }
@@ -1129,6 +1113,9 @@ void ABSMatchDirector::Finish()
 	BSWaveWorld::ClearHazards(GetWorld());
 	if (UBSMatchHeroRig* R = Rig.Get())
 	{
+		// Une arrivée ou une relève en cours rend le corps et l'image avant le plan de fin ; un héros à terre y reste
+		if (UBSHeroEntranceComponent* Show = R->GetOwner()->FindComponentByClass<UBSHeroEntranceComponent>(); Show && !R->IsDead()) { Show->StopSequence(); }
+		if (UBSHeroLensComponent* Lens = R->GetOwner()->FindComponentByClass<UBSHeroLensComponent>()) { Lens->CancelShot(); }
 		R->SetInputLocked(true);
 		// Tourné vers le boss qui tombe ; en victoire, les menus du jeu posent ensuite leur propre plan devant le héros
 		R->StartEndShot(Boss.Get());

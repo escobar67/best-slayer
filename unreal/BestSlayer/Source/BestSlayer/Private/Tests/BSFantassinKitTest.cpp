@@ -451,6 +451,29 @@ BS_TEST(FBSFantassinStandDownTest, "BestSlayer.Fantassin.FinDePartie.RienNePart"
 	L.Combat.StandDown();
 	L.Run(60);
 	BS_EQ("l'Estoc chargé ne part pas", L.CountCombat(EBSCombatEvent::LungeStart), 0);
+	// Lames déjà en vol à la fin : compétence, puis ultime
+	for (const bool bUlt : {false, true})
+	{
+		FFantassinRig F;
+		F.World.AddTarget(FVector(6, 0, 0));
+		if (bUlt)
+		{
+			F.Kit.GetGauge().SetCharge(F.C().ChargeMax);
+			F.Ultimate();
+			F.Run(Ticks60(F.C().UltWindup));
+		}
+		else
+		{
+			F.Skill();
+		}
+		F.Run(2);
+		BS_TRUE("lames en vol", F.Kit.GetBlades().Num() > 0);
+		const int32 Struck = F.World.Log.Num();
+		F.Kit.StandDown();
+		F.Run(240);
+		BS_EQ("plus aucune lame", F.Kit.GetBlades().Num(), 0);
+		BS_EQ("aucune touche après la fin", F.World.Log.Num(), Struck);
+	}
 	// Plongée coupée au tick même où elle touche le sol : aucun coup, et la pose tenue est relâchée
 	FFantassinRig P;
 	P.Next.bGrounded = false;

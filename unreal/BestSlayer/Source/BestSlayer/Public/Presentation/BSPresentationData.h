@@ -11,6 +11,10 @@ struct BESTSLAYER_API FBSRosterClipTable
 	/** « combo » y devient attack_1 à attack_3 ; une pièce vide n'y est pas. */
 	TMap<FString, FString> Clips;
 	TMap<FString, float> Holds;
+	/** Relâché de la charge : temps du clip joué avant son impact (s) ; négatif = poses > kit > lead_s. */
+	float ReleaseLeadS = -1.f;
+	/** Fondu vers ce clip (s) ; négatif = celui des autres coups. */
+	float ReleaseBlendS = -1.f;
 	float RunSpeedRefMS = 6.5f;
 	/** Clip joué bras gauche et droit échangés (vide : aucun), et os de la main qui porte la charge. */
 	FString MirrorArmsClip;

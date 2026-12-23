@@ -211,7 +211,12 @@ def solid():
     pos.set_editor_property("world_position_shader_offset", unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
     cam = expr(mat, unreal.MaterialExpressionCameraVectorWS, -1100, 400)
     normal = custom(mat, "M_VfxSolid : facette", r"""
+// Pas de dérivées d'écran en lancer de rayons : sans cette garde la matière ne compile pas
+#if RAYHITGROUPSHADER
+float3 n = V;
+#else
 float3 n = cross(ddx(P), ddy(P));
+#endif
 n = n / max(length(n), 0.00001);
 return dot(n, V) < 0.0 ? -n : n;
 """, [("P", pos, ""), ("V", cam, "")], F3, -500, 300)

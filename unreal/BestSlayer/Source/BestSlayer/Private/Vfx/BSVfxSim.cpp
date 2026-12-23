@@ -122,7 +122,7 @@ void FBSVfxSim::EndOmen(int32 Id)
 	}
 	for (FBSVfxTongue& T : Tongues)
 	{
-		if (T.Omen == Id)
+		if (T.Omen == Id || T.Group == Id)
 		{
 			T.Life = T.Age < 0.f ? 0.f : FMath::Min(T.Life, T.Age + 0.1f);
 			T.Age = FMath::Max(T.Age, 0.f);
@@ -223,6 +223,18 @@ void FBSVfxSim::AddParticle(const FParticle& P)
 	if (Particles.Num() < Budget.Particles)
 	{
 		Particles.Add(P);
+	}
+	else if (P.Kind == EBSVfxPart::Flare)
+	{
+		// L'éclair d'une touche passe avant une poussière : il prend la place de la plus ancienne
+		for (FParticle& Old : Particles)
+		{
+			if (Old.Kind != EBSVfxPart::Flare)
+			{
+				Old = P;
+				return;
+			}
+		}
 	}
 }
 
@@ -1200,9 +1212,10 @@ void FBSVfxSim::BuildBlade(const FBSVfxBlade& B, bool bHeld, const FVector& Came
 	const FVector Center = B.Center + F * (bHeld ? 0.f : Go);
 	// Le front s'affine en grandissant ; une lame garde son corps
 	const float Slim = B.R1 > B.R0 * 1.5f ? FMath::Lerp(1.f, 0.6f, L) : 1.f;
-	constexpr int32 N = 16;
-	FVector P[N + 1][4];
-	FLinearColor C[N + 1][4];
+	constexpr int32 MaxN = 48;
+	const int32 N = FMath::Clamp(FMath::CeilToInt(B.HalfDeg / 3.5f), 16, MaxN); // un grand arc garde sa courbe
+	FVector P[MaxN + 1][4];
+	FLinearColor C[MaxN + 1][4];
 	for (int32 I = 0; I <= N; ++I)
 	{
 		const float T = static_cast<float>(I) / N;
@@ -1283,7 +1296,8 @@ void FBSVfxSim::BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMe
 			const float T = static_cast<float>(I) / N;
 			Mid[I] = S.From + D * (S.LengthCm * Head * T);
 			const float W = T < 0.75f ? FMath::Lerp(0.25f, 1.f, T / 0.75f) : FMath::Lerp(1.f, 0.f, (T - 0.75f) / 0.25f);
-			const float Far = FarFrom(Mid[I], Camera, S.NearCm);
+			const float Slim = S.TipCm > 0.f ? FMath::Lerp(S.TipThin, 1.f, SmoothStep(S.TipCm, S.TipCm * 1.6f, S.LengthCm * Head * (1.f - T))) : 1.f;
+			const float Far = FarFrom(Mid[I], Camera, S.NearCm) * Slim;
 			Half[I] = Wide * (W * Far);
 			const float Tear = SmoothStep(L * 1.3f - 0.4f, L * 1.3f - 0.05f, T);
 			Core[I] = BSVfxMath::WithAlpha(Mix(S.Ramp.Body, S.Ramp.Core, T), Alpha(S.Energy * 1.5f, Tear * (1.f - L * L) * FMath::Lerp(0.5f, 1.f, T) * Far));

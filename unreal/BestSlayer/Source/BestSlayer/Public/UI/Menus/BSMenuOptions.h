@@ -1,17 +1,18 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Hero/Common/BSFlatJson.h"
 #include "UI/Menus/BSMenuPage.h"
 
 /** Réglages du joueur (options_menu.gd). Les bornes viennent de BSMenuOptions::Clamp. */
 struct FBSMenuSettings
 {
 	float Master = 1.f;
-	float Music = 0.8f;
+	float Music = 0.7f;
 	float Effects = 1.f;
 	float Ambience = 0.9f;
 	float Voices = 1.f;
-	float Interface = 0.9f;
+	float Interface = 0.8f;
 	/** 0 plein écran, 1 plein écran fenêtré, 2 fenêtré (EWindowMode). */
 	int32 WindowMode = 1;
 	bool bVSync = true;
@@ -32,6 +33,30 @@ struct FBSMenuSettings
 	float MouseSensitivity = 1.f;
 	float PadSensitivity = 1.f;
 	bool bInvertY = false;
+	/** Champ de vision vertical, en degrés. */
+	float Fov = 70.f;
+	/** 3D à la taille de l'écran : l'échelle de rendu n'est plus plafonnée en 1080p. */
+	bool bNativeResolution = false;
+	bool bTemporalAA = true;
+	bool bGlow = true;
+	bool bAmbientOcclusion = true;
+	/** −1 suit la qualité graphique, puis 0 à 2. */
+	int32 Shadows = -1;
+	int32 EffectsQuality = -1;
+	float ScreenShake = 1.f;
+	float Vibration = 1.f;
+	bool bAimAssist = true;
+	/** Niveaux et récompenses en réserve : les cartes attendent la touche au lieu de couper le combat. */
+	bool bOfferReserve = true;
+};
+
+/** Bornes du HUD (hud.json > hud_scale_*, hud_opacity_*). */
+struct FBSMenuHudBounds
+{
+	float ScaleMin = 0.75f;
+	float ScaleMax = 1.25f;
+	float OpacityMin = 0.5f;
+	float OpacityMax = 1.f;
 };
 
 namespace BSMenuOptions
@@ -40,9 +65,22 @@ namespace BSMenuOptions
 	BESTSLAYER_API int32 CinematicOf(const FBSMenuSettings& S);
 	/** Ramène chaque réglage dans ses bornes (fichier de réglages abîmé ou d'une autre version). */
 	BESTSLAYER_API FBSMenuSettings Clamp(const FBSMenuSettings& In);
+	/** Bornes en vigueur : celles de hud.json une fois SetHudBounds appelé (BSMenuDataLoader::LoadFiles). */
+	BESTSLAYER_API const FBSMenuHudBounds& HudBounds();
+	BESTSLAYER_API void SetHudBounds(const FBSFlatJson& Hud);
+	/** Une ligne en clair sous le réglage choisi ; vide : son nom suffit. */
+	BESTSLAYER_API FString HelpOf(const FString& Id);
 	/** Volume effectif d'un bus : général × bus. */
 	BESTSLAYER_API float BusVolume(const FBSMenuSettings& S, float Bus);
 }
+
+/** Ligne de la page des commandes. */
+struct FBSMenuCommand
+{
+	FString Action;
+	FString Keys;
+	FString Pad;
+};
 
 /** Options à onglets. Événements : « settings » (lire GetSettings, à appliquer aussitôt), « close ». */
 class BESTSLAYER_API FBSMenuOptionsScreen : public FBSMenuScreen
@@ -52,7 +90,10 @@ public:
 	FBSMenuOptionsScreen(const FBSMenuTexts& InTexts, const FBSMenuSettings& InSettings, bool bInAimWired, bool bInOverGame)
 		: FBSMenuScreen(InTexts), Settings(BSMenuOptions::Clamp(InSettings)), bAimWired(bInAimWired), bOverGame(bInOverGame) {}
 	const FBSMenuSettings& GetSettings() const { return Settings; }
+	/** 0 audio, 1 vidéo, 2 jeu, 3 confort, 4 commandes. */
 	int32 GetTab() const { return Tab; }
+	/** Touches du joueur, posées à l'ouverture ; vide : celles de départ. */
+	TArray<FBSMenuCommand> Commands;
 
 protected:
 	virtual void Rebuild() override;
@@ -71,7 +112,7 @@ private:
 	bool bOverGame;
 	int32 Tab = 0;
 
-	FBSMenuRect Frame() const { return FBSMenuRect{Width * 0.5f - 620.f, 70.f, 1240.f, 940.f}; }
+	FBSMenuRect Frame() const { return FBSMenuRect{Width * 0.5f - 620.f, 50.f, 1240.f, 980.f}; }
 	void SetTab(int32 Next);
 	void Changed(bool bSound);
 	float* SliderOf(const FString& Id, float& Lo, float& Hi, float& Step);

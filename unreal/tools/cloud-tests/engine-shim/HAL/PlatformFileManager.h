@@ -1,4 +1,4 @@
 // Faux en-tête Unreal (vérification au cloud) : voir README.md
 #pragma once
 #include "CoreMinimal.h"
-class IPlatformFile { public: bool FileExists(const TCHAR*); bool DirectoryExists(const TCHAR*); bool CreateDirectoryTree(const TCHAR*); bool DeleteFile(const TCHAR*); }; class FPlatformFileManager { public: static FPlatformFileManager& Get(); IPlatformFile& GetPlatformFile(); };
+class IFileHandle { public: virtual ~IFileHandle(); virtual int64 Size(); virtual bool Read(uint8*, int64); virtual bool Write(const uint8*, int64); virtual bool Flush(const bool bFullFlush = false); }; class IPlatformFile { public: IFileHandle* OpenRead(const TCHAR*, bool = false); IFileHandle* OpenWrite(const TCHAR*, bool = false, bool = false); bool MoveFile(const TCHAR* To, const TCHAR* From); bool CopyFile(const TCHAR* To, const TCHAR* From); bool FileExists(const TCHAR*); bool DirectoryExists(const TCHAR*); bool CreateDirectoryTree(const TCHAR*); bool DeleteFile(const TCHAR*); }; class FPlatformFileManager { public: static FPlatformFileManager& Get(); IPlatformFile& GetPlatformFile(); };

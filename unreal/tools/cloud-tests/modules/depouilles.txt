@@ -1,0 +1,11 @@
+# Module depouilles (BestSlayer.Presentation.Remains.*) : morceaux, chaîne et fumées des boss morts, sur bosses.json.
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Control/BSHeroPoseMath.cpp
+Private/UI/BSHudModels.cpp
+Private/Vfx/BSVfxTypes.cpp
+Private/Vfx/BSVfxSim.cpp
+Private/Vfx/BSVfxConfig.cpp
+Private/Vfx/BSVfxRecipes.cpp
+Private/Vfx/BSVfxFeedback.cpp
+Private/Presentation/BSRemains.cpp
+Private/Tests/BSRemainsTest.cpp

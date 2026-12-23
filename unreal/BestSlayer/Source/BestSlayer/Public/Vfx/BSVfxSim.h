@@ -51,6 +51,8 @@ struct BESTSLAYER_API FBSVfxTongue
 	FBSVfxRamp Ramp;
 	/** Marque d'une alerte (identifiant de sa zone) ; 0 = effet ordinaire. Une alerte n'est jamais évincée par un effet ordinaire. */
 	int32 Omen = 0;
+	/** Groupe d'un effet de héros qu'on peut éteindre ensemble (EndOmen aussi) ; évincé comme un effet ordinaire. 0 = aucun. */
+	int32 Group = 0;
 	float Age = 0.f;
 	int32 Seed = 0;
 };
@@ -99,6 +101,9 @@ struct BESTSLAYER_API FBSVfxSpear
 	int32 Seed = 0;
 	/** Plus près de l'œil que ceci (cm), elle s'affine et s'efface ; 0 : jamais. */
 	float NearCm = 0.f;
+	/** Fin effilée : sur ses derniers TipCm, sa largeur et sa force tombent à TipThin ; 0 : non. */
+	float TipCm = 0.f;
+	float TipThin = 1.f;
 };
 
 /** Pointe qui jaillit du sol, tient, puis se rétracte (éclats de temps du Talon, améthystes de Brèche). */
@@ -386,7 +391,7 @@ public:
 	/** Pulsation : gerbe des couches « on_burst » et sursaut de lumière. */
 	void KickZone(int32 Id);
 	void StopZone(int32 Id);
-	/** Éteint en 0,1 s les marques d'alerte de cette zone. */
+	/** Éteint en 0,1 s les marques d'alerte de cette zone, ou les flammes de ce groupe. */
 	void EndOmen(int32 Id);
 	void SetAnchor(int32 Id, const FVector& At, const FLinearColor& Color);
 	bool HasAnchor(int32 Id) const;

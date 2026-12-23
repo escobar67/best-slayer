@@ -7,6 +7,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "Hero/Control/BSHeroControlSeat.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchFx.h"
@@ -100,6 +101,8 @@ void ABSMatchGameMode::SeatHero()
 	Hero->SetActorLocationAndRotation(Stage.HeroStart.GetLocation() + FVector(0.f, 0.f, Half + 2.f), Look, false, nullptr, ETeleportType::TeleportPhysics);
 	const UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Hero);
 	Player->SetControlRotation(FRotator(Rig ? Rig->GetStartPitchDeg() : 0.f, Look.Yaw, 0.f));
+	// Regard, plans de caméra, arrivée, mort et relève ; l'arrivée part au lever du voile (ABSMatchDirector::Tick)
+	BSHeroControl::Seat(*Hero);
 }
 
 void ABSMatchGameMode::StartPlay()

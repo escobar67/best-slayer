@@ -227,6 +227,9 @@ struct BESTSLAYER_API FBSSevereConfig
 	FBSSevereOrbit Orbit;
 	FBSSevereSounds Sounds;
 
+	/** Ouverture de l'Éventail (degrés, d'un bord à l'autre) : la même pour les coups et pour l'effet du départ. */
+	float FanSpreadDeg(int32 Count, float Ratio) const;
+
 	/** Phases [préparation, coup, récupération] du coup Step (le finisher a les siennes). */
 	const TArray<int32>& PhasesFor(int32 Step) const { return Step == 2 ? FinisherPhases : Phases; }
 

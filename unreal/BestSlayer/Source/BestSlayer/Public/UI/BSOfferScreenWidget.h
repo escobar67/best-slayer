@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "UI/BSOfferModels.h"
+#include "UI/Hud/BSRunOfferBoard.h"
+#include "UI/Menus/BSMenuWidget.h"
 #include "BSOfferScreenWidget.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSOnOfferCardChosen, const FString&, CardId, int32, Index);
@@ -10,21 +12,11 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSOnOfferCardChosen, const FString
 DECLARE_MULTICAST_DELEGATE_TwoParams(FBSOnOfferCardsNeeded, EBSOfferKind /*Kind*/, int32 /*Level*/);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnOfferOpenChanged, bool, bOpen);
 
-/** Textes d'une carte déjà coupés en lignes (cache de l'écran des cartes). */
-struct FBSOfferCardLayout
-{
-	TArray<FString> NameLines;
-	TArray<FString> EffectLines;
-	float EffectPx = 20.f;
-	/** Effets qui ne tiennent pas sur la carte (« … +N », détail complet sous la rangée). */
-	int32 HiddenEffects = 0;
-};
-
 /**
  * Écran des cartes d'amélioration (GDD Écran d'amélioration ; maquette levelup v3) : titre « NIVEAU 2 ! », trois
  * cartes au cadre de leur famille de rareté (fer, argent violet, or ; lumière qui tourne autour d'un Unique),
- * étiquettes, effets en clair, « Nouveau » ou « ×2 → ×3 ». Choix à la souris, aux touches 1/2/3, aux flèches ou à la
- * manette ; verrou anti-clic (progression.json > offer_lock_*). Dessiné en C++ (NativePaint), sans .uasset.
+ * emblème peint, effets en clair, valeurs avant et après, transformation, « Nouveau » ou « ×2 → ×3 ». Choix à la souris, aux touches 1/2/3, aux flèches ou à la
+ * manette ; relance (R, Y, clic) ; verrou anti-clic (progression.json > offer_lock_*). Dessin : BSRunOfferBoard, sans .uasset.
  * Le tirage des cartes n'est pas fait ici : l'écran les reçoit (SetCards) et annonce le choix (OnCardChosen).
  */
 UCLASS()
@@ -41,6 +33,8 @@ public:
 	void SetCards(const TArray<FBSOfferCard>& Cards);
 	/** Fin de partie pendant une offre : tout est abandonné, l'écran se ferme sans choix. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Cartes") void ClearOffers();
+	/** Aucune carte possible pour l'offre ouverte : passe à la suivante, ou rend la main au jeu. */
+	void SkipOffer();
 
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Cartes") bool IsOfferOpen() const { return Queue.IsOpen() || ExitAge >= 0.f; }
 	/**
@@ -50,15 +44,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Cartes") float NoCardsTimeoutS = 3.f;
 	/** Réduire les mouvements : pas de lévitation, de respiration ni de lumière qui tourne. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Cartes") bool bReduceMotion = false;
+	/** Attenuer les flashs : pas d'éclat blanc ni de lumière qui tourne vite. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Cartes") bool bPhotosensitive = false;
 
 	UPROPERTY(BlueprintAssignable) FBSOnOfferCardChosen OnCardChosen;
 	UPROPERTY(BlueprintAssignable) FBSOnOfferOpenChanged OnOpenChanged;
 	FBSOnOfferCardsNeeded OnCardsNeeded;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Cartes") FSlateFontInfo TitleFont;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Cartes") FSlateFontInfo BodyFont;
-	/** Ligne de rareté, étiquettes, aide (Source Sans 3 demi-gras, `ui_fonts.gd > celeste_tech`). */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Cartes") FSlateFontInfo LabelFont;
+	/**
+	 * Posés par la partie. DescribeCards : emblèmes, valeurs avant et après des cartes affichées, relances restantes
+	 * (−1 : pas de relance). AskReroll : demande de nouvelles cartes, faux si refus.
+	 */
+	TFunction<void(TArray<FBSRunOfferExtra>& /*OutExtras*/, int32& /*OutRerolls*/)> DescribeCards;
+	TFunction<bool()> AskReroll;
+	/** Images partagées avec le HUD : les emblèmes ne se chargent qu'une fois. */
+	void ShareTextures(UBSMenuTextures* InTextures) { Textures = InTextures; }
 
 protected:
 	/** Sons et effets (banque de sons, Niagara) : branchés dans un Blueprint dérivé. BestRarity : 0 commun … 5 unique. */
@@ -95,6 +95,7 @@ private:
 	float ExitAge = -1.f;
 	int32 ExitChosen = -1;
 	TArray<FBSOfferCard> ExitCards;
+	TArray<FBSRunOfferExtra> ExitExtras;
 	EBSOfferKind ExitKind = EBSOfferKind::Level;
 	int32 ExitLevel = 0;
 	int32 ExitBatchIndex = 1;
@@ -102,12 +103,12 @@ private:
 	/** Choix refusé (verrou) : petite secousse de la carte visée (celle de la touche 1/2/3, ou la sélection). */
 	float RefusedAge = 1.0e9f;
 	int32 RefusedIndex = -1;
-	/** Mise en page des textes des cartes (coupures de lignes), refaite seulement quand les cartes ou l'échelle changent. */
-	mutable TArray<FBSOfferCardLayout> Layouts;
-	mutable float LayoutScale = -1.f;
-	mutable int32 LayoutSerial = -1;
-	int32 CardsSerial = 0;
-	int32 Hovered = -1;
+	/** Compléments des cartes affichées et relances restantes. */
+	TArray<FBSRunOfferExtra> Extras;
+	int32 Rerolls = -1;
+	bool bRerollHover = false;
+	float RerollDeniedAge = 1.0e9f;
+	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Textures;
 	/** Lévitation lissée de chaque carte (0 = posée, 1 = sélectionnée). */
 	float Lift[8] = {};
 	bool bShownEventSent = false;
@@ -118,12 +119,9 @@ private:
 	void Move(int32 Step);
 	void SetOpenState(bool bOpen);
 
-	/** Rectangle de la carte Index (pixels locaux), décalages d'animation compris. */
-	FBox2f CardRect(const FGeometry& Geo, int32 Index, int32 Count) const;
-	int32 CardAt(const FGeometry& Geo, const FVector2f& Local) const;
-	int32 PaintCard(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, const FBSOfferCard& Card, const FBSOfferCardLayout& L,
-		int32 Index, int32 Count, float Appear, bool bSelected, bool bChosen, bool bExit, float ExitT, float S) const;
-	/** Ligne de détail sous la rangée : tous les effets de la carte visée (rien n'est coupé). */
-	int32 PaintDetail(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, const FBSOfferCard& Card, float Top, float S, float A) const;
-	void EnsureLayouts(const TArray<FBSOfferCard>& Cards, float S) const;
+	void TryReroll();
+	/** Point de la souris et largeur de l'écran dans la base 1080p. */
+	FBSMenuPoint ToBase(const FGeometry& Geo, const FPointerEvent& Event) const;
+	static float BaseWidth(const FGeometry& Geo);
+	int32 CardAt(const FGeometry& Geo, const FBSMenuPoint& At) const;
 };

@@ -1,0 +1,18 @@
+# Module tutoriel (BestSlayer.Tutorial.*, BestSlayer.Practice.*) : règles et écrans du tutoriel et du mode Entraînement.
+# Fixture : tutoriel.fixture.sh (celle des menus, plus tutorial.json, loot_items.json et card_art.json).
+# Aperçus : BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh tutoriel, puis unreal/tools/menu_previews.py <dossier>.
+Private/Hero/Common/BSFlatJson.cpp
+Private/Tutorial/BSPracticeRules.cpp
+Private/Tutorial/BSPracticeScreens.cpp
+Private/Tutorial/BSTrainingDanger.cpp
+Private/Tutorial/BSTrainingDraw.cpp
+Private/Tutorial/BSTutorialModel.cpp
+Private/Tutorial/BSTutorialScreens.cpp
+Private/UI/Menus/BSMenuCanvas.cpp
+Private/UI/Menus/BSMenuCatalog.cpp
+Private/UI/Menus/BSMenuDraw.cpp
+Private/UI/Menus/BSMenuHub.cpp
+Private/UI/Menus/BSMenuPage.cpp
+Private/UI/Menus/BSMenuPause.cpp
+Private/UI/Menus/BSMenuTexts.cpp
+Private/Tests/BSTutorialTest.cpp
