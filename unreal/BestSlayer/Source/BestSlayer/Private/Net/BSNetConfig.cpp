@@ -14,6 +14,7 @@ bool FBSNetConfig::Load(const FBSFlatJson& Json, TArray<FString>& Errors)
 	MaxPlayers = R.Int(TEXT("max_players"));
 	AuthTimeoutS = R.Num(TEXT("auth_timeout_s"));
 	AuthMessagesMax = R.Int(TEXT("auth_messages_max"));
+	SpareConnections = R.Int(TEXT("spare_connections"));
 	RefusalLingerMs = R.Int(TEXT("refusal_linger_ms"));
 	ConnectTimeoutS = R.Num(TEXT("connect_timeout_s"));
 	ReadyTimeoutS = R.Num(TEXT("ready_timeout_s"));

@@ -12,6 +12,8 @@ struct BESTSLAYER_API FBSNetConfig
 	int32 MaxPlayers = 0;
 	float AuthTimeoutS = 0.f;
 	int32 AuthMessagesMax = 0;
+	/** Connexions acceptées en plus des joueurs, le temps de lire un refus. */
+	int32 SpareConnections = 0;
 	int32 RefusalLingerMs = 0;
 	float ConnectTimeoutS = 0.f;
 	float ReadyTimeoutS = 0.f;
