@@ -103,6 +103,8 @@ private:
 	bool bHomeWanted = false;
 	/** « Lancer » montre l'écran de chargement tout de suite ; les autres trajets, seulement s'ils durent. */
 	bool bShowLoading = false;
+	/** Le voile cache la carte : commandes du héros et des menus coupées. */
+	bool bVeiled = false;
 	/** Part du volume laissée par le voile d'un changement de carte. */
 	float VolumeShare = 1.f;
 
@@ -123,6 +125,7 @@ private:
 	void PlaySound(EBSMenuSound Sound);
 	void ApplySettings(bool bVideo);
 	void ApplyVolumes(float Share);
+	void GoBehind(const FBSMenuLoadCard& Card, TFunction<void()> OpenMap);
 	/** Ouvre une carte derrière le fondu commun. */
 	void Leave(const FBSMenuLoadCard& Card, const FString& Level, const FString& Options);
 	void Record(bool bWon, bool bAbandon);

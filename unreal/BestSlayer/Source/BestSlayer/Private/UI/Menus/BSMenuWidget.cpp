@@ -151,6 +151,10 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 	{
 		return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 	}
+	if (UBSMenuTransit::IsHiding(GetWorld()) || UBSMenuTransit::IsLeaving(GetWorld()))
+	{
+		return FReply::Handled(); // un écran que le voile cache ne répond pas à l'aveugle
+	}
 	const FKey Key = InKeyEvent.GetKey();
 	Screen->Env.bPad = Key.IsGamepadKey();
 	EBSMenuInput Command = EBSMenuInput::Accept;

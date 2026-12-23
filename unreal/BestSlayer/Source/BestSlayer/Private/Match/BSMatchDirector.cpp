@@ -79,20 +79,21 @@ FVector ABSMatchDirector::FloorAt(const FVector2D& Point) const
 	return Ground.IsValid() && Ground->FindFloor(Point, Feet) ? Feet : BSWaveWorld::ToWorld(Point, GetActorLocation());
 }
 
-void ABSMatchDirector::Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig)
+void ABSMatchDirector::Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig, double LifeS)
 {
 	FBSMatchToast Toast;
 	Toast.Title = Title;
 	Toast.Sub = Sub;
 	Toast.Color = Color;
 	Toast.bBig = bBig;
+	Toast.LifeS = LifeS;
 	const double Now = GetWorld()->GetTimeSeconds();
 	Toast.At = Now;
 	if (bBig)
 	{
 		// Deux annonces dans la même pause (événement et Faille) : l'une après l'autre
 		const int32 Last = Toasts.FindLastByPredicate([](const FBSMatchToast& T) { return T.bBig; });
-		if (Last != INDEX_NONE) { Toast.At = BSMatchPlay::AnnounceAt(Now, Toasts[Last].At, FBSMatchToast::BigLifeS); }
+		if (Last != INDEX_NONE) { Toast.At = BSMatchPlay::AnnounceAt(Now, Toasts[Last].At, Toasts[Last].LifeS); }
 	}
 	Toasts.Add(Toast);
 	constexpr int32 Kept = 12;
@@ -978,6 +979,7 @@ void ABSMatchDirector::HandleBossDied()
 		if (bQuietDeath)
 		{
 			Run->NoteBossKilled(MatchSlot);
+			if (UBSProgressionSubsystem* Purse = Progress.Get()) { Purse->DropXp(CorpseAt, BossJson.IntOr(BossId + TEXT(".xp"), 0)); }
 			if (Corpse.IsValid()) { Corpse->Destroy(); }
 			Corpse = Boss;
 			CorpseAge = 0.f;

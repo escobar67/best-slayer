@@ -554,12 +554,13 @@ void FBSMenuHome::PaintArt(IBSMenuCanvas& C) const
 		// Posé sur le même sol : c'est le haut qui descend
 		const FBSMenuRect R{X, IBSMenuCanvas::Height - ArtH, ArtW, ArtH};
 		C.Image(H.Art, R, H.ArtUv, FBSMenuColor{});
-		if (H.HideUv.W > 0.f)
+		for (const FBSMenuRect& Part : H.HideUv)
 		{
 			const float Kx = R.W / H.ArtUv.W;
 			const float Ky = R.H / H.ArtUv.H;
-			const FBSMenuRect Hide{R.X + (H.HideUv.X - H.ArtUv.X) * Kx, R.Y + (H.HideUv.Y - H.ArtUv.Y) * Ky, H.HideUv.W * Kx, H.HideUv.H * Ky};
-			C.Gradient(Hide, true, {{0.f, H.Ground.WithA(0.f)}, {0.25f, H.Ground}, {1.f, H.Ground}});
+			const FBSMenuRect Hide{R.X + (Part.X - H.ArtUv.X) * Kx, R.Y + (Part.Y - H.ArtUv.Y) * Ky, Part.W * Kx, Part.H * Ky};
+			const float Ramp = FMath::Min(22.f * R.H / 965.f / Hide.W, 0.4f);
+			C.Gradient(Hide, true, {{0.f, H.Ground.WithA(0.f)}, {Ramp, H.Ground}, {1.f - Ramp, H.Ground}, {1.f, H.Ground.WithA(0.f)}});
 		}
 		const float Feather = ArtW * FeatherShare;
 		if (Scale < 1.f) { C.Gradient({R.X - 1.f, R.Y - 1.f, ArtW + 2.f, ArtH * 0.05f}, false, {{0.f, H.Ground}, {1.f, H.Ground.WithA(0.f)}}); }

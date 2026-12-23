@@ -638,7 +638,7 @@ void UBSMenuSubsystem::Dispatch()
 	const TArray<FBSMenuEvent> Events = Screen->Events;
 	Screen->Sounds.Reset();
 	Screen->Events.Reset();
-	if (UBSMenuTransit::IsLeaving(GetWorld()))
+	if (UBSMenuTransit::IsLeaving(GetWorld()) || UBSMenuTransit::IsHiding(GetWorld()))
 	{
 		return; // l'écran s'éteint déjà : une seconde demande ne compte pas deux fois
 	}
@@ -770,7 +770,7 @@ void UBSMenuSubsystem::Restart(bool bToHome)
 	{
 		const TWeakObjectPtr<ABSGameMode> Weak = Mode;
 		const FBSMenuLoadCard Card = bToHome ? BSMenuLoading::ForPlace(TEXT("Best Slayer")) : BSMenuLoading::ForLaunch(Catalog, GetLaunch(), HeroId());
-		UBSMenuTransit::Go(World, Card, Catalog.Texts, [Weak]()
+		GoBehind(Card, [Weak]()
 		{
 			if (Weak.IsValid())
 			{
@@ -787,15 +787,20 @@ void UBSMenuSubsystem::Restart(bool bToHome)
 
 void UBSMenuSubsystem::Leave(const FBSMenuLoadCard& Card, const FString& Level, const FString& Options)
 {
+	const TWeakObjectPtr<UWorld> From = GetWorld();
+	GoBehind(Card, [From, Level, Options]()
+	{
+		if (From.IsValid()) { UGameplayStatics::OpenLevel(From.Get(), FName(*Level), true, Options); }
+	});
+}
+
+void UBSMenuSubsystem::GoBehind(const FBSMenuLoadCard& Card, TFunction<void()> OpenMap)
+{
 	EnsureReady(); // les textes de l'écran de chargement
 	FBSMenuLoadCard Shown = Card;
 	Shown.bShowNow = bShowLoading;
 	Shown.bReduceMotion = Settings.bReduceMotion;
-	const TWeakObjectPtr<UWorld> From = GetWorld();
-	UBSMenuTransit::Go(GetWorld(), Shown, Catalog.Texts, [From, Level, Options]()
-	{
-		if (From.IsValid()) { UGameplayStatics::OpenLevel(From.Get(), FName(*Level), true, Options); }
-	});
+	UBSMenuTransit::Go(GetWorld(), Shown, Catalog.Texts, MoveTemp(OpenMap));
 }
 
 void UBSMenuSubsystem::LeaveMatch(const FBSMenuLaunch& Launch, bool bToHome, const FString& Level, const FString& Options)
@@ -956,7 +961,7 @@ void UBSMenuSubsystem::TickHub()
 	Project(Target, BSMenuHub::DummyX, BSMenuHub::DummyLabelHeight, BSMenuHub::DummyZ);
 	Overlay->Labels.Add(Target);
 
-	if (Near < 0 || !BSMenuSubsystemDetail::JustPressed(PC, EKeys::F, EKeys::Gamepad_FaceButton_Top))
+	if (Near < 0 || bVeiled || !BSMenuSubsystemDetail::JustPressed(PC, EKeys::F, EKeys::Gamepad_FaceButton_Top))
 	{
 		return;
 	}
@@ -1002,6 +1007,19 @@ void UBSMenuSubsystem::Tick(float DeltaTime)
 	}
 	BindWorld();
 	Dispatch();
+	const bool bHidden = UBSMenuTransit::IsHiding(World) || UBSMenuTransit::IsLeaving(World);
+	if (bHidden != bVeiled)
+	{
+		bVeiled = bHidden;
+		// Rien ne se joue sans être vu : le héros n'obéit qu'une fois l'image revenue
+		if (bHidden) { PC->DisableInput(PC); }
+		else
+		{
+			PC->EnableInput(PC);
+			// Un clic sur le voile a pu prendre le clavier et la manette au menu
+			if (Stack.Num() > 0 && Widget != nullptr) { Widget->SetKeyboardFocus(); }
+		}
+	}
 	const bool bPaused = UGameplayStatics::IsGamePaused(this);
 	const UBSMatchFeed* Feed = LiveFeed();
 	const bool bOver = Feed != nullptr && Feed->IsOver();
@@ -1035,7 +1053,7 @@ void UBSMenuSubsystem::Tick(float DeltaTime)
 		OpenHome();
 		return;
 	}
-	if ((bAuto || Hub.IsValid()) && Stack.Num() == 0 && !bPaused && !bOver
+	if ((bAuto || Hub.IsValid()) && Stack.Num() == 0 && !bPaused && !bOver && !bHidden
 		&& BSMenuSubsystemDetail::JustPressed(PC, EKeys::Escape, EKeys::Gamepad_Special_Right))
 	{
 		OpenPause();

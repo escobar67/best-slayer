@@ -11,6 +11,8 @@ namespace BSMenuLoadingDetail
 	constexpr int32 CoverFrames = 2;
 	/** La carte n'a pas pu s'ouvrir : on rend la main au bout de ce temps de jeu. */
 	constexpr float LostS = 6.f;
+	/** Une astuce de cette longueur se lit d'un coup d'œil. */
+	constexpr int32 QuickTipChars = 80;
 	/** Un aller de la lumière sur la ligne de chargement (s). */
 	constexpr double SweepS = 1.7;
 
@@ -228,6 +230,25 @@ FBSMenuLoadCard BSMenuLoading::ForLaunch(const FBSMenuCatalog& Catalog, const FB
 	Add(LabelOf(Catalog.Modes, Launch.Mode));
 	Add(LabelOf(Catalog.Difficulties, Launch.Difficulty));
 	return Out;
+}
+
+int32 BSMenuLoading::QuickTip(const FBSMenuTexts& Texts, int32 TipCount, int32 Roll)
+{
+	const int32 Count = FMath::Max(TipCount, 1);
+	int32 Best = 1;
+	int32 BestLen = 100000;
+	for (int32 Turn = 0; Turn < Count; ++Turn)
+	{
+		const int32 No = (Roll + Turn) % Count + 1;
+		const int32 Len = Texts.Get(FString(TEXT("loading.tip.")) + FString::FromInt(No)).Len();
+		if (Len <= BSMenuLoadingDetail::QuickTipChars) { return No; }
+		if (Len < BestLen)
+		{
+			Best = No;
+			BestLen = Len;
+		}
+	}
+	return Best;
 }
 
 FBSMenuLoadCard BSMenuLoading::ForPlace(const FString& Title)

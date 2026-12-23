@@ -39,7 +39,6 @@
 namespace
 {
 	/** Durées d'affichage des messages de la partie (s). */
-	constexpr double MatchBigToastS = FBSMatchToast::BigLifeS;
 	constexpr double MatchSmallToastS = 2.8;
 	/** Le dernier coup se regarde, bandes noires et ralenti, avant le bilan. */
 	constexpr float MatchEndDelayS = 2.4f;
@@ -1060,9 +1059,9 @@ int32 UBSMatchHudWidget::PaintBanner(const FGeometry& Geo, FSlateWindowElementLi
 	for (int32 i = D.GetToasts().Num() - 1; i >= 0; --i)
 	{
 		const FBSMatchToast& T = D.GetToasts()[i];
-		if (T.bBig && Now >= T.At && Now - T.At < MatchBigToastS)
+		if (T.bBig && Now >= T.At && Now - T.At < T.LifeS)
 		{
-			Band(Geo, Out, Layer + 3, S, Next, T.Title, T.Sub, T.Color, MatchToastAlpha(Now - T.At, MatchBigToastS) * A, 1.f);
+			Band(Geo, Out, Layer + 3, S, Next, T.Title, T.Sub, T.Color, MatchToastAlpha(Now - T.At, T.LifeS) * A, 1.f);
 			break;
 		}
 	}

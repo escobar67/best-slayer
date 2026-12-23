@@ -104,9 +104,11 @@ void ABSMatchDirector::TickMutators(float Dt)
 	{
 		return;
 	}
+	// banner_seconds couvre l'annonce entière, comme le bandeau de Godot : à plusieurs, chacun prend sa part
+	const double Share = static_cast<double>(P->GetData().Mutators.BannerSeconds) / static_cast<double>(FMath::Max(P->Mutators().Active().Num(), 1));
 	for (const FBSMutatorDef& M : P->Mutators().Active())
 	{
-		Say(FString(TEXT("Mutateur : ")) + M.Label, M.Description, MatchThreatColor(M.Threat), true);
+		Say(FString(TEXT("Mutateur : ")) + M.Label, M.Description, MatchThreatColor(M.Threat), true, FMath::Max(Share, FBSMatchToast::BigLifeS));
 	}
 	Chime(TEXT("transformation"));
 	if (bNightWaits)

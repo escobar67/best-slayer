@@ -697,6 +697,17 @@ BS_TEST(FBSMenusPassageTest, "BestSlayer.Menus.Passage")
 	BS_EQ("ouverte une seule fois", Opened, 1);
 	BS_FALSE("jamais bloqué dans le noir", Lost.IsActive());
 
+	TArray<int32> Quick;
+	for (int32 Roll = 0; Roll < Tuning.TipCount; ++Roll)
+	{
+		const int32 No = BSMenuLoading::QuickTip(Full().Texts, Tuning.TipCount, Roll);
+#if defined(BS_CLOUD_TESTS)
+		std::printf("  astuce %d : %d signes\n", No, Full().Texts.Get(FString(TEXT("loading.tip.")) + FString::FromInt(No)).Len());
+#endif
+		if (!Quick.Contains(No)) { Quick.Add(No); }
+	}
+	BS_TRUE("plusieurs astuces courtes", Quick.Num() >= 2);
+
 	FBSMenuLaunch Launch;
 	Launch.Map = Full().DefaultMap;
 	Launch.Mode = Full().DefaultMode;

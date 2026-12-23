@@ -128,7 +128,7 @@ void UBSMenuTransit::Begin(const FBSMenuLoadCard& Card, const FBSMenuTexts& Text
 
 	FBSMenuLoadCard Shown = Card;
 	// Hasard d'affichage : ne touche pas au tirage de la partie
-	Shown.FirstTip = 1 + static_cast<int32>(FPlatformTime::Cycles64() % static_cast<uint64>(FMath::Max(State->Pass.Tuning.TipCount, 1)));
+	Shown.FirstTip = BSMenuLoading::QuickTip(Texts, State->Pass.Tuning.TipCount, static_cast<int32>(FPlatformTime::Cycles64() % 1000u));
 	State->Pass.Start(Shown, FPlatformTime::Seconds());
 	ShowVeil();
 	if (!StepHandle.IsValid())

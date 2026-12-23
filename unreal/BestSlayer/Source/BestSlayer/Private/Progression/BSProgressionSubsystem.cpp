@@ -475,6 +475,11 @@ void UBSProgressionSubsystem::DropForKill(const FVector& Feet, const FBSKillLoot
 	}
 }
 
+void UBSProgressionSubsystem::DropXp(const FVector& Feet, int32 Xp)
+{
+	if (IsRunning()) { SpawnGem(Feet, Xp, true); }
+}
+
 void UBSProgressionSubsystem::DropForBoss(const FVector& Feet, int32 Xp, int32 Wave)
 {
 	if (!IsRunning())

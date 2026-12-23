@@ -28,6 +28,8 @@ struct BESTSLAYER_API FBSMatchToast
 	bool bBig = false;
 	/** Durée d'une grande annonce (s) : la suivante attend son tour. */
 	static constexpr double BigLifeS = 3.6;
+	/** Durée de cette annonce (s), si elle est grande. */
+	double LifeS = BigLifeS;
 	/** Horloge du monde à l'affichage (s). */
 	double At = 0.0;
 };
@@ -190,7 +192,7 @@ private:
 	ABSMatchMarker* KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward);
 	void DropMarks(int32 Group, float FadeS);
 	FVector FloorAt(const FVector2D& Point) const;
-	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig);
+	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig, double LifeS = FBSMatchToast::BigLifeS);
 	/** Son d'interface de la partie, sans place dans l'arène. */
 	void Chime(const TCHAR* EventId) const;
 	void Refuse(const FString& Code);
