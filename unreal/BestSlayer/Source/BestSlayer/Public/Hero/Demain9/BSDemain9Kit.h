@@ -468,6 +468,8 @@ private:
 	/** Retire la marque I et le signale. */
 	void ClearMark(int32 I, bool bConsumed);
 	FBSKitHitResult KitHit(IBSHeroWorld& World, uint64 Id, float Damage, const FVector& Origin, const FString& Tag);
+	/** Ressenti d'un appui ou d'un écho de l'ultime : petite secousse sans gel, ou palier « ultimate » pour le coup final. */
+	void UltimateFeel(bool bFinal, const TArray<uint64>& Touched);
 	TArray<uint64> KitArea(IBSHeroWorld& World, const FVector& Center, float Radius, float Damage, const FString& Tag);
 	void OnMeleeHit(uint64 Id, bool bFinisher, IBSHeroWorld& World);
 	void OnDashHit(uint64 Id, IBSHeroWorld& World);
@@ -571,6 +573,8 @@ private:
 	FVector UltOrigin = FVector(0, 0, 0);
 	TArray<uint64> UltTargets;
 	TArray<FVector> UltEchoes;
+	/** Le coup final de l'ultime a eu son ressenti (dernier appui porté) ; sinon le dernier écho le prend. */
+	bool bUltFinalFelt = false;
 	double UltStepIn = 0.0;
 	double UltEchoLeft = 0.0;
 	float UltEchoDamage = 0.f;

@@ -201,9 +201,12 @@ bool FBSDemain9Config::Load(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	Out.HitstopHeavyMs = F.Int(TEXT("hitstop_ms.heavy"));
 	Out.HitstopCritMs = F.Int(TEXT("hitstop_ms.crit"));
 	Out.HitstopFinisherMs = F.Int(TEXT("hitstop_ms.finisher"));
+	Out.HitstopUltimateMs = F.Int(TEXT("hitstop_ms.ultimate"));
 	Out.ShakeHit = F.Num(TEXT("shake.hit"));
 	Out.ShakeCrit = F.Num(TEXT("shake.crit"));
 	Out.ShakeFinisher = F.Num(TEXT("shake.finisher"));
+	Out.ShakeProjectile = F.Num(TEXT("shake.projectile"));
+	Out.ShakeUltimate = F.Num(TEXT("shake.ultimate"));
 	Out.KickLightM = F.Num(TEXT("shake.kick.light_m"));
 	Out.KickCritM = F.Num(TEXT("shake.kick.crit_m"));
 	Out.KickFinisherM = F.Num(TEXT("shake.kick.finisher_m"));
