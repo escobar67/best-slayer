@@ -397,7 +397,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R12](unreal-aaa-2026-12-22/1-rendu.md) | Lointain et piliers simplifiés | Fonderie | certain |  | ouvert |
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
 | [S11](unreal-aaa-2026-12-22/7-sons.md) | Portail de Faille sans bourdonnement | Son | certain |  | ouvert |
-| [S33](unreal-aaa-2026-12-23-tour8/1-sons.md) | Ambiance de la forge à l'accueil | Intégration | certain |  | ouvert |
 | [U29](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Boutons « View » et « Menu » en anglais | Sauvegarde et réglages | certain |  | ouvert |
 | [U31](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Page Commandes incomplète | Sauvegarde et réglages | certain |  | ouvert |
 | [V29](unreal-aaa-2026-12-23-tour7/5-effets.md) | Anciens et nouveaux effets en double sur un coup et une mort | Effets | probable |  | partiel : doublons retirés, planche combinée à faire (5a08bca6) |
@@ -445,6 +444,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [S28](unreal-aaa-2026-12-23-tour6/2-sons.md) | Orbes renvoyées par Fantassin ou Demain-9 : un seul son, aux pieds du héros | Son | certain |  | revérifié dans le code, à voir en jeu (2678c834) |
 | [S29](unreal-aaa-2026-12-23-tour6/2-sons.md) | La notice du son contredit le code | Son | certain |  | revérifié dans le code, à voir en jeu (886bfaeb) |
 | [S32](unreal-aaa-2026-12-23-tour8/1-sons.md) | Secousses des ennemis et des objets qui ne s'additionnent plus | Son | certain |  | revérifié dans le code, à voir en jeu (2678c834) |
+| [S33](unreal-aaa-2026-12-23-tour8/1-sons.md) | Ambiance de la forge à l'accueil | Intégration | certain |  | revérifié dans le code, à voir en jeu (c30f8971) |
 | [S35](unreal-aaa-2026-12-23-tour8/1-sons.md) | Relance demandée trop tôt : aucun son | Son | certain |  | revérifié dans le code, à voir en jeu (2678c834) |
 | [S36](unreal-aaa-2026-12-23-tour8/1-sons.md) | Mort du Soigneur, prise 2 écrêtée | Son | certain |  | revérifié dans le code, à voir en jeu (2678c834) |
 | [S37](unreal-aaa-2026-12-23-tour8/1-sons.md) | Le soin passe devant des annonces d'attaque | Son | probable |  | revérifié dans le code, à voir en jeu (2678c834) |
