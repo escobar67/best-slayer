@@ -53,7 +53,7 @@
 	"_court_fill": "Appoint froid, avec ombre portée, au-dessus de la bande de cour que le mur prive de lune (côtés d'où vient la lune) : court_fill_cd candelas, portée. moon_specular_scale : part des reflets de la lune (1 = physique), baissée pour que le sol satiné ne blanchisse pas à contre-jour.",
 	"court_fill_cd": 200.0,
 	"court_fill_range_m": 16.0,
-	"moon_specular_scale": 0.34,
+	"moon_specular_scale": 0.46,
 	"_moon_yaw": "Azimut de la lune avec le décor modélisé (Godot : 35). 75 = presque plein est : les ombres tombent de côté, visibles quand la caméra regarde le nord ou le sud (relecture du 2026-12-23).",
 	"moon_yaw_deg": 75.0,
 	"_backdrop": "Silhouettes de la forteresse derrière les murs (tours à flèche, cheminées d'usine) : nombre (0 = aucune).",

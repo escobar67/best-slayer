@@ -51,7 +51,7 @@ SURFACES = {
 # Sol (choix de Juan David du 2026-12-21, image de référence) : grandes dalles sombres, usées, fissurées, un peu humides, brillant
 # satiné ; flaques rares, vers les bords. Les reflets restent plus faibles que les télégraphes : rugosité ≥ rough_wet au centre.
 FLOOR = {
-    "tex": "pierre_grain", "tile": 0.33, "albedo": (0.0235, 0.0252, 0.0282), "sat": 0.15, "tone": 0.42, "normal": 0.68, "edge_wear": 0.9,
+    "tex": "pierre_grain", "tile": 0.33, "albedo": (0.0262, 0.0281, 0.0314), "sat": 0.15, "tone": 0.42, "normal": 0.68, "edge_wear": 0.9,
     "rough": (0.36, 0.68), "rough_wet": 0.21, "wet_dark": 0.72, "wet_amount": 0.92, "wet_centre": 1.0, "wear_rough": 0.25,
     "puddle_rough": 0.09, "puddle_from": 17.5, "puddle_to": 22.5,
     "crack_scale": 0.42, "crack_share": 0.62, "crack_dark": 0.22, "chip": 0.8,   # chip : arêtes ébréchées le long des fissures

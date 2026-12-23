@@ -24,7 +24,11 @@ namespace BSFonderieKitImpl
 
 	// Forteresse derrière les murs. Depuis la caméra de jeu, seul ce qui dépasse ≈ 25 m à 50 m se voit : silhouettes hautes,
 	// inégales, avec de larges trouées de ciel. Le nord (porte du boss, haut-fourneau) porte le donjon et la nef en ruine.
+	// Les cinq premiers collent au mur, avant la brume : un repère sombre par côté, pour s'orienter sans lire le sol.
 	const FFarPiece FarPieces[] = {
+		{TEXT("cheminee"), 2, 4.f, 11.5f, 0.f, 0.66f},        {TEXT("tour_angle"), 0, -5.f, 11.f, 0.f, 1.55f},   // nord : cheminée du four ; sud : grosse tour
+		{TEXT("cheminee"), 1, 5.f, 11.5f, 0.f, 0.72f},        {TEXT("cheminee"), 1, 11.f, 11.f, 25.f, 0.56f},   // est : deux cheminées
+		{TEXT("chateau_ruine"), 3, 4.f, 12.f, -4.f, 0.74f},   // ouest : nef effondrée
 		{TEXT("chateau_donjon"), 2, -13.f, 27.f, 6.f, 1.05f}, {TEXT("chateau_ruine"), 2, 21.f, 25.f, -7.f, 1.05f},
 		{TEXT("cheminee"), 2, 4.5f, 31.f, 0.f, 0.95f},        {TEXT("chateau_tours"), 2, -44.f, 34.f, 14.f, 1.15f},
 		{TEXT("chateau_tours"), 1, -10.f, 27.f, -5.f, 1.1f},  {TEXT("cheminee"), 1, 11.f, 24.f, 20.f, 0.85f},
