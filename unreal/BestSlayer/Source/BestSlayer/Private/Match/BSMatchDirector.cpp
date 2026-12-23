@@ -620,9 +620,7 @@ void ABSMatchDirector::PublishBuild()
 		Card.Emblem = BSRunHudArt::Emblem(CardArt, Item);
 		Cards.Add(Card);
 	}
-	const FBSHeroStats* Stats = Progress->StatsOf(MatchSlot);
-	const auto Mult = [Stats](const TCHAR* Name) { return Stats ? Stats->GetOr(Name, 1.f) : 1.f; };
-	Menus->SetBuild(ShownLevel, Cards, Mult(TEXT("damage_mult")), Mult(TEXT("move_speed_mult")), Mult(TEXT("skill_cooldown_mult")));
+	Menus->SetBuild(ShownLevel, Cards);
 }
 
 void ABSMatchDirector::WatchBoss()

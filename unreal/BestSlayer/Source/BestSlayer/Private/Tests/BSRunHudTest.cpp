@@ -40,6 +40,7 @@ namespace BSRunHudTestUtil
 		};
 		mutable int32 Calls = 0;
 		TArray<FLine> Lines;
+		TArray<FBSMenuRect> Pictures;
 		TArray<FString> MissingImages;
 
 		virtual float Width() const override { return ScreenW; }
@@ -154,6 +155,7 @@ namespace BSRunHudTestUtil
 			{
 				MissingImages.Add(Path);
 			}
+			Pictures.Add(R);
 #if defined(BS_CLOUD_TESTS)
 			Put("\"k\":\"img\",\"p\":" + Q(Path) + ",\"r\":" + R4(R) + ",\"uv\":" + R4(Uv) + ",\"c\":" + C4(Tint));
 #else
@@ -729,6 +731,67 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 		FRecorder C3(W);
 		BSRunHudSheet::Paint(C3, S, 1.f, false);
 		BS_TRUE("écran propre", Fault(C3, bMain ? "hub_partie_fiche" : (W < 1900.f ? "hub_partie_fiche_4_3" : "hub_partie_fiche_21_9")).IsEmpty());
+	}
+	// La rangée d'objets et le repère des offres s'arrêtent avant les capacités, à toute largeur et toute taille de HUD
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		for (const float Zoom : {0.75f, 1.f, 1.25f})
+		{
+			FBSRunHudBoard B;
+			B.Configure(FBSRunHudTuning(), World().Menu.Texts);
+			FBSRunHudView V = HudView(P);
+			V.Offers = 3;
+			V.OfferKey = TEXT("C");
+			for (int32 I = 0; I < 90; ++I) { B.Update(V, 1.f / 60.f); }
+			FRecorder Row(W);
+			B.Paint(Row, 1.f, Zoom);
+			FRecorder Kit(W);
+			BSRunHudGauges::PaintSlots(Kit, FBSRunHudGaugeLayout(), Slots(TEXT("fantassin")), FBSRunHudCrescents(), 1.f, Zoom);
+			BS_TRUE("objets et cases dessinés", Row.Pictures.Num() > 0 && Kit.Pictures.Num() > 0);
+			float Edge = W;
+			for (const FBSMenuRect& R : Kit.Pictures) { Edge = FMath::Min(Edge, R.X); }
+			float Reach = 0.f;
+			for (const FBSMenuRect& R : Row.Pictures) { Reach = FMath::Max(Reach, R.Right()); }
+			for (const FRecorder::FLine& L : Row.Lines)
+			{
+				Reach = FMath::Max(Reach, L.X + L.W);
+				BS_TRUE("texte d'au moins 16 px", L.Px >= 16.f);
+			}
+			for (const FRecorder::FLine& L : Kit.Lines) { BS_TRUE("texte d'au moins 16 px", L.Px >= 16.f); }
+			BS_TRUE("aucun recouvrement", Reach + 8.f < Edge);
+			if (W < 1500.f && Zoom > 1.f)
+			{
+				BSRunHudGauges::PaintSlots(Row, FBSRunHudGaugeLayout(), Slots(TEXT("fantassin")), FBSRunHudCrescents(), 1.f, Zoom);
+				BS_TRUE("écran propre", Fault(Row, "hub_partie_4_3_125").IsEmpty());
+			}
+		}
+	}
+	// La pause écrit les mêmes stats que la fiche, avec transformations et mutateurs
+	{
+		FBSMenuRun Now;
+		const TArray<FBSRunHudStatRow> Rows = P.Rows();
+		BSRunHudFill::Pause(Now, Rows, {FBSRunHudMutator{TEXT("Horloger"), TEXT("Recharges plus rapides.")}}, {FBSRunHudMutator{TEXT("Gravité lunaire"), TEXT("Sauts plus longs.")}});
+		BS_EQ("trois stats", Now.Headline.Num(), 3);
+		for (const FBSMenuStat& S : Now.Headline)
+		{
+			bool bSame = false;
+			for (const FBSRunHudStatRow& R : Rows) { bSame = bSame || (R.Label == S.Label && R.Value == S.Value); }
+			BS_TRUE("même libellé et même valeur", bSame);
+		}
+		BS_TRUE("transformation et mutateur", Now.Forms.Num() == 1 && Now.Mutators.Num() == 1);
+	}
+	// Rappel de lame : la case s'allume, sans barre de temps, et s'éteint avec lui
+	{
+		TArray<FBSRunHudSlot> Kit = Slots(TEXT("fantassin"));
+		FRecorder Off;
+		BSRunHudGauges::PaintSlots(Off, FBSRunHudGaugeLayout(), Kit, FBSRunHudCrescents(), 1.f, 1.f);
+		BS_FALSE("éteint", Off.HasText(TEXT("Rappeler la lame")));
+		Kit[1].Again = TEXT("Rappeler la lame");
+		Kit[1].AgainShare = -1.f;
+		FRecorder On;
+		BSRunHudGauges::PaintSlots(On, FBSRunHudGaugeLayout(), Kit, FBSRunHudCrescents(), 1.f, 1.f);
+		BS_TRUE("mot lisible", On.HasText(TEXT("Rappeler la lame")) && !On.HasText(TEXT("0,0")));
+		BS_TRUE("écran propre", Fault(On, "hub_partie_rappel").IsEmpty());
 	}
 	// Second appui de compétence, vie basse, croissants de Sévère ; HUD aux deux bornes de taille
 	for (const float Zoom : {0.75f, 1.f, 1.25f})

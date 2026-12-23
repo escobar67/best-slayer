@@ -334,13 +334,10 @@ void UBSMenuSubsystem::HandlePhase(EBSMatchPhase NewPhase, int32 WaveNumber)
 	}
 }
 
-void UBSMenuSubsystem::SetBuild(int32 Level, const TArray<FBSMenuPicked>& Picked, float DamageMult, float SpeedMult, float CooldownMult)
+void UBSMenuSubsystem::SetBuild(int32 Level, const TArray<FBSMenuPicked>& Picked)
 {
 	Run.Level = Level;
 	Run.Picked = Picked;
-	Run.DamageMult = DamageMult;
-	Run.SpeedMult = SpeedMult;
-	Run.CooldownMult = CooldownMult;
 }
 
 void UBSMenuSubsystem::Record(bool bWon, bool bAbandon)
@@ -440,6 +437,7 @@ void UBSMenuSubsystem::OpenPause()
 			Now.Taken = Facts.Taken;
 		}
 	}
+	if (DescribeBuild) { DescribeBuild(Now); }
 	Push(EBSMenuScreenKind::Pause, MakeShared<FBSMenuPause>(Catalog, Now));
 }
 

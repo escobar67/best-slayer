@@ -19,6 +19,7 @@
 #include "UI/Hud/BSRunHudFill.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuSeed.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 #include "UI/Menus/BSMenuWidget.h"
 
 namespace BSRunHudWidgetDetail
@@ -95,6 +96,7 @@ void UBSRunHudWidget::LoadData()
 		T.Left = L.Left;
 		T.BarW = L.BarW;
 		T.BarTop = L.BarTop;
+		T.SlotsW = L.SlotRight + 3.f * L.SlotPx + 76.f; // trois cases, deux écarts de 26 px et une marge
 	}
 	Board.Configure(T, Catalog.Texts);
 }
@@ -108,6 +110,14 @@ void UBSRunHudWidget::Listen(UBSProgressionSubsystem& Progress)
 	Heard = &Progress;
 	Progress.OnItemTaken.AddUObject(this, &UBSRunHudWidget::HandleItemTaken);
 	Progress.OnResourceGained.AddUObject(this, &UBSRunHudWidget::HandleResourceGained);
+	if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>())
+	{
+		const TWeakObjectPtr<UBSRunHudWidget> Self(this);
+		Menus->DescribeBuild = [Self](FBSMenuRun& Out)
+		{
+			if (UBSRunHudWidget* W = Self.Get()) { W->DescribeBuild(Out); }
+		};
+	}
 	if (Textures)
 	{
 		// Icônes de ressources lues maintenant : la première ramassée ne coûte rien en plein combat
@@ -152,6 +162,20 @@ void UBSRunHudWidget::DescribeCards(TArray<FBSRunOfferExtra>& Out, int32& OutRer
 	{
 		Out.Add(BSRunHudFill::Extra(*Player, *Def, CardArt, Now, P->GetData().Stats, Forms, P->StatsOf(P->LocalSlot)));
 	}
+}
+
+void UBSRunHudWidget::DescribeBuild(FBSMenuRun& Out)
+{
+	const UBSProgressionSubsystem* P = Heard.Get();
+	const FBSRunProgression* Run = P ? P->GetRun() : nullptr;
+	const FBSPlayerProgress* Player = Run ? Run->Player(P->LocalSlot) : nullptr;
+	const FBSHeroStats* Stats = Player ? P->StatsOf(P->LocalSlot) : nullptr;
+	if (!Stats)
+	{
+		return;
+	}
+	const TArray<FBSRunHudStatRow> Rows = BookOf(Player->HeroId, *P).Rows(*Stats, BSRunHudFill::Sources(Player->Picked, Run->Mutators(), Forms), Player->Specials.Count(TEXT("twin_boomerang")));
+	BSRunHudFill::Pause(Out, Rows, BSRunHudFill::Gained(*Stats, P->GetData().Stats, Forms), BSRunHudFill::Active(Run->Mutators()));
 }
 
 void UBSRunHudWidget::WatchReserve(const ABSMatchDirector& D, const ABSMatchPlayerController& PC, UBSProgressionSubsystem& Progress, float Dt)
@@ -327,7 +351,7 @@ void UBSRunHudWidget::FillSheet(const ABSMatchDirector& D, const UBSProgressionS
 		Sheet.MaxHealth = Rig->GetMaxHealth();
 	}
 	Sheet.Resources = BSRunHudFill::Resources(Player->Wallet, Progress.GetData().Wallet, TArray<FString>(), true);
-	for (const FBSMutatorDef& M : Run->Mutators().Active()) { Sheet.Mutators.Add(FBSRunHudMutator{M.Label, M.Description}); }
+	Sheet.Mutators = BSRunHudFill::Active(Run->Mutators());
 	Sheet.Seed = BSMenuSeed::Encode(D.Seed);
 	Sheet.Items = View.Items;
 	if (const FBSHeroStats* Stats = Progress.StatsOf(Progress.LocalSlot))

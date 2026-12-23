@@ -18,6 +18,7 @@ class UBSMenuTextures;
 class UBSOfferScreenWidget;
 class UBSProgressionSubsystem;
 struct FBSItemDef;
+struct FBSMenuRun;
 struct FBSResourceAmount;
 
 /**
@@ -47,6 +48,8 @@ private:
 	void HandleResourceGained(int32 PlayerSlot, const TArray<FBSResourceAmount>& Gains, int32 OverflowXp);
 	/** Emblèmes, valeurs avant et après et relances des cartes affichées. */
 	void DescribeCards(TArray<FBSRunOfferExtra>& Out, int32& OutRerolls);
+	/** Stats, transformations et mutateurs de la pause : mêmes noms et mêmes valeurs que la fiche. */
+	void DescribeBuild(FBSMenuRun& Out);
 	const FBSRunHudStatBook& BookOf(const FString& HeroId, const UBSProgressionSubsystem& Progress);
 	/** Touche de la réserve, et mort du héros qui l'ouvre. */
 	void WatchReserve(const ABSMatchDirector& D, const ABSMatchPlayerController& PC, UBSProgressionSubsystem& Progress, float Dt);

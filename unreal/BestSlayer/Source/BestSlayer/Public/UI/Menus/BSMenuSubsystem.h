@@ -59,7 +59,9 @@ public:
 	/** Partie choisie à l'accueil (héros, carte, mode, difficulté, graine) ; survit au rechargement de la carte. */
 	static const FBSMenuLaunch& GetLaunch();
 	/** Cartes et niveau de la partie, donnés par la progression ; sans appel, la pause et la fin n'en montrent aucun. */
-	void SetBuild(int32 Level, const TArray<FBSMenuPicked>& Picked, float DamageMult = 1.f, float SpeedMult = 1.f, float CooldownMult = 1.f);
+	void SetBuild(int32 Level, const TArray<FBSMenuPicked>& Picked);
+	/** Complète la pause à son ouverture (stats, transformations, mutateurs) ; posé par le HUD de la partie. */
+	TFunction<void(FBSMenuRun&)> DescribeBuild;
 
 	/** Quitte la partie complète pour une autre (ou pour l'accueil) derrière le fondu commun. */
 	void LeaveMatch(const FBSMenuLaunch& Launch, bool bToHome, const FString& Level, const FString& Options);
