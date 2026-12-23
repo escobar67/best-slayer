@@ -82,6 +82,7 @@ bool ABSMatchDirector::Suspend()
 	{
 		for (const TPair<FString, int64>& Entry : Feed->GetDealt()) { Save.DamageSources[BSSaveJson::ToUtf8(Entry.Key)] = static_cast<double>(Entry.Value); }
 	}
+	Profile->OnRunSuspending.Broadcast(GetWorld(), Save);
 	if (!Profile->SuspendRun(Save))
 	{
 		bReopenLoot = true; // les niveaux gagnés avec ce butin s'ouvriront une fois la pause fermée
@@ -127,6 +128,7 @@ bool ABSMatchDirector::ResumeProgress()
 	{
 		return false;
 	}
+	if (UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get()) { Profile->OnRunResuming.Broadcast(GetWorld(), *Suspended); }
 	KeptOffers = Suspended->Offers;
 	ReopenIn = MatchReopenAfterS;
 	return true;

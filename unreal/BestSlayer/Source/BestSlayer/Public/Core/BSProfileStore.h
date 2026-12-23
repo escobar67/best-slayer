@@ -148,6 +148,10 @@ public:
 	bool HasSuspend() const { return Disk.Exists("suspend.json"); }
 	/** Contenu affichable (« Reprendre : vague 7 ») sans rien consommer, même abîmé ; nul sans fichier lisible. */
 	FBSSaveValue SuspendInfo() const;
+	/** Partie saine mais d'une autre version du jeu : plus jouable, et jamais comptée comme un abandon. */
+	bool IsSuspendOutdated() const;
+	/** Fichier là, mais modifié, abîmé ou illisible : perdu, et compté comme un abandon. */
+	bool IsSuspendDamaged() const;
 	/**
 	 * Garde la partie en cours. Data porte au moins seed, mode, hero ; versions et date sont ajoutées ici. Vrai : la partie
 	 * n'est plus « en cours », il faut la quitter.
@@ -155,7 +159,7 @@ public:
 	bool SaveSuspend(const FBSSaveValue& Data);
 	/**
 	 * Lit la partie suspendue ; le fichier reste jusqu'à StartSuspend, un plantage au chargement ne la perd pas. Nul si elle
-	 * est abîmée ou vient d'autres données : elle compte alors comme un abandon, et le joueur en est prévenu.
+	 * est abîmée (comptée comme un abandon) ou d'une autre version (laissée là, pas comptée) ; le joueur en est prévenu.
 	 */
 	FBSSaveValue ReadSuspend();
 	/** La partie lue se joue : le fichier part (jamais rejouée deux fois). Faux s'il résiste, elle ne doit pas commencer. */
@@ -244,6 +248,7 @@ private:
 	void ReleaseLock();
 	/** Lecture seule passagère : si le profil est libre, le relit et y ajoute les parties de cette session. */
 	void Retake();
+	bool IsSameGame(const FBSSaveValue& Data) const;
 	/** Numéro et heure du verrou présent ; 0 sans verrou. */
 	void ReadLock(int32& OutPid, int64& OutStamp) const;
 	bool ReadSealed(const std::string& Name, FBSSaveValue& Out) const;

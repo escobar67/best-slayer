@@ -383,6 +383,17 @@ FString BSMatchPlay::SuspendText(EBSSuspendBar Bar)
 	return TEXT("Indisponible");
 }
 
+FString BSMatchPlay::SuspendLoss(const FString& EventLabel, const FString& Rift)
+{
+	FString Lost;
+	for (const FString* Name : {&EventLabel, &Rift})
+	{
+		if (Name->IsEmpty()) { continue; }
+		Lost = Lost + (Lost.IsEmpty() ? TEXT("« ") : TEXT(" ni « ")) + *Name + TEXT(" »");
+	}
+	return Lost.IsEmpty() ? Lost : FString(TEXT("La reprise ne rendra pas ")) + Lost + TEXT(". Ta partie, elle, est gardée.");
+}
+
 FString BSMatchPlay::RefusalText(const FString& Code)
 {
 	if (Code == TEXT("already_open")) { return TEXT("Déjà ouverte"); }
