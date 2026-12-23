@@ -309,3 +309,7 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-69. Plus de croissant d'améthyste sur les remparts de Brèche ni au-dessus de Sévère.** L'améthyste est portée par les dalles, la Vague part en langues de feu.
 - **FX-70. Limaille de l'aimant en acier opaque** (`MagnetLines`, maillage plein) ; seule la tranche rougit en arrivant.
 - **FX-71. Atterrissage piqué : la dalle éclate depuis la lame**, pierres plus hautes vers le bord ; les éclats clairs restent sur le rayon qui touche.
+- **FX-72. Secteur de boss et coup du Tank : les deux côtés restent rouges tant que la pierre est debout**, dalles basses au centre, moins de gravats.
+- **FX-73. Brèche : le sol suit le coup.** Balayage, coup porté et Citadelle lèvent des dalles depuis la dalle ; l'arête de charge est brisée en quatre éclats. Plus aucun croissant lisse.
+- **FX-74. Tempête du Fantassin : moitié moins de lances, un seul souffle, brume réduite de 60 %.** Les ennemis touchés restent visibles.
+- **FX-75. Demain-9 : le talon du coup final reste au-dessus du sol, les aiguilles du piqué sont plantées** et fendent la pierre.

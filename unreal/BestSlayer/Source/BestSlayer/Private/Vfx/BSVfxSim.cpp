@@ -1531,7 +1531,7 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Sol
 			}
 			const float Bump = FMath::Sin(PI * FMath::Clamp(Frac, 0.f, 1.f));
 			const float Noise = Hash(Id, 82);
-			const float Height = W.CrestCm * W.Look.HeightMult * Power * (bRubble ? 0.42f + 0.25f * Noise : FMath::Max(Lane * (0.4f + 0.95f * Noise * Noise), 0.42f)) * (0.55f + 0.45f * Bump)
+			const float Height = W.CrestCm * W.Look.HeightMult * Power * (bRubble ? (Row == 0 ? 0.56f : 0.42f) + 0.25f * Noise : FMath::Max(Lane * (0.4f + 0.95f * Noise * Noise), Row == 0 ? 0.62f : 0.42f)) * (0.55f + 0.45f * Bump)
 				* FMath::Max(FBSVfxWave::Profile(Row == 0 ? 0.1f : -0.5f), 0.25f);
 			const FVector D = Yaw(FVector(1, 0, 0), Deg);
 			const FVector Side = Yaw(D, 90.f + 12.f * (Hash(Id, 84) - 0.5f));

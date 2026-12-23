@@ -1123,7 +1123,7 @@ BS_TEST(FBSVfxBrecheMovesTest, "BestSlayer.Vfx.Recipes.BrecheLeapAndCharge")
 	// Le vrai coup porté, à la même échelle (RempartHit, émis au sol)
 	FBSVfxSim Blow = BSVfxTestKit::Sim(C);
 	BSVfxRecipes::BrecheHit(Blow, C, From, FVector(0, 1, 0), false);
-	BS_EQ("Un coup porté montre sa vague", Blow.GetBlades().Num(), 1);
+	BS_TRUE("Un coup porté lève la pierre, sans croissant", Blow.GetSpikes().Num() >= 4 && Blow.GetBlades().Num() == 0);
 	BS_TRUE("Un coup porté éclaire", Blow.GetLights().Num() > 0);
 
 	FBSVfxSim Edge = BSVfxTestKit::Sim(C);
@@ -1135,21 +1135,21 @@ BS_TEST(FBSVfxBrecheMovesTest, "BestSlayer.Vfx.Recipes.BrecheLeapAndCharge")
 	BSVfxRecipes::BrecheChargeEdge(Edge, C, Wall, FVector(1, 0, 0), 1, 0.f, 0.f, 1.f);
 	BSVfxRecipes::BrecheChargeEdge(Edge, C, Wall, FVector(1, 0, 0), 1, 0.f, 1.f, 0.f);
 	BSVfxRecipes::BrecheChargeEdge(Edge, C, Wall, FVector(1, 0, 0), 1, -20.f, 0.f, 0.f);
-	BS_EQ("Prête : ils s'allument", Edge.GetHeld().Num(), 4);
-	if (Edge.GetHeld().Num() != 4)
+	BS_EQ("Prête : ils s'allument, en quatre éclats", Edge.GetHeld().Num(), 16);
+	if (Edge.GetHeld().Num() != 16)
 	{
 		BS_PASS;
 	}
 	const FBSVfxBlade& Ready = Edge.GetHeld()[0];
-	const FBSVfxBlade& Pop = Edge.GetHeld()[1];
-	const FBSVfxBlade& Full = Edge.GetHeld()[2];
-	const FBSVfxBlade& Open = Edge.GetHeld()[3];
+	const FBSVfxBlade& Pop = Edge.GetHeld()[4];
+	const FBSVfxBlade& Full = Edge.GetHeld()[8];
+	const FBSVfxBlade& Open = Edge.GetHeld()[12];
 	BS_TRUE("Sursaut au moment où elle est prête", Pop.Energy > Ready.Energy * 1.3f && Pop.WidthCm > Ready.WidthCm * 1.3f);
 	BS_TRUE("Pleine : plus vif et plus large", Full.Energy > Ready.Energy * 1.3f && Full.WidthCm > Ready.WidthCm * 1.3f);
 	const FVector Rim = Ready.Center + Ready.Dir * static_cast<double>(Ready.R1);
 	BS_TRUE("Le fil est au bord extérieur du rempart", Rim.Y > Wall.Y + 20.0 && Rim.Y < Wall.Y + 45.0);
 	const FVector Turned = BSVfxMath::Yaw(FVector(0, 1, 0), -20.f);
-	BS_NEAR("Il tourne avec le rempart ouvert", FVector::DotProduct(Open.Dir, Turned), 1.0, 1e-3);
+	BS_NEAR("Il tourne avec le rempart ouvert", FVector::DotProduct(BSVfxMath::Flat(Open.Dir), Turned), 1.0, 1e-3);
 
 	int32 Last = 0;
 	for (int32 I = 0; I < 3; ++I)

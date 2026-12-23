@@ -441,7 +441,7 @@ void BSAaaRecipes::MagnetLines(FBSVfxMesh& Glow, FBSVfxMesh& Solid, const FBSAaa
 	FVector U, V;
 	BSVfxMath::Basis(D, U, V);
 	const float Len = static_cast<float>(Way.Size());
-	const int32 Chips = FMath::Clamp(FMath::RoundToInt(Len / 16.f), 18, 60);
+	const int32 Chips = FMath::Clamp(FMath::RoundToInt(Len / 13.f), 24, 72);
 	for (int32 I = 0; I < Chips; ++I)
 	{
 		const float A = 2.f * PI * (static_cast<float>(I % 5) + 0.55f * BSVfxMath::Hash(I, 3)) / 5.f;
@@ -451,7 +451,7 @@ void BSAaaRecipes::MagnetLines(FBSVfxMesh& Glow, FBSVfxMesh& Solid, const FBSAaa
 		const float Run = BSVfxMath::Wrap(TimeS * FMath::Lerp(0.8f, 1.5f, BSVfxMath::Hash(I, 5)) + BSVfxMath::Hash(I, 7), 1.f);
 		const float T = Run * Run * (1.6f - 0.6f * Run); // aspiré : il accélère
 		const FVector P = At(T), Axis = (At(FMath::Min(T + 0.02f, 1.f)) - At(FMath::Max(T - 0.02f, 0.f))).GetSafeNormal();
-		const float Size = FMath::Lerp(12.f, 42.f, BSVfxMath::Hash(I, 6) * BSVfxMath::Hash(I, 8)) * FMath::Lerp(1.f, 1.7f, T) * FMath::Clamp(FMath::Min(Run * 8.f, (1.f - Run) * 8.f), 0.05f, 1.f);
+		const float Size = FMath::Lerp(20.f, 66.f, BSVfxMath::Hash(I, 6) * BSVfxMath::Hash(I, 8)) * FMath::Lerp(1.f, 1.7f, T) * FMath::Clamp(FMath::Min(Run * 8.f, (1.f - Run) * 8.f), 0.05f, 1.f);
 		const FVector Side = FVector::CrossProduct(Axis, View.Fwd).GetSafeNormal() * static_cast<double>(Size * 0.28f);
 		const float Shown = FMath::Min(FMath::Min(Run * 8.f, (1.f - Run) * 8.f), 1.f);
 		const auto Ink = [&](const FLinearColor& C, float Energy) { return BSVfxMath::WithAlpha(C, FMath::Clamp(Energy * Shown / EnergyRef, 0.f, 1.f)); };
