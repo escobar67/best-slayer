@@ -99,8 +99,9 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Sons des boss, `886bfaeb` (PR 518) | **6** | S19, S22 à S25 tenus ; S30, S31 à reprendre |
 | Sons des ennemis, `886bfaeb` | **6** | E27 partiel ; S34 à reprendre |
 | Interface sonore, `886bfaeb` | **7** | S26, S27, S29 tenus ; maximum sans Unreal |
-| Tutoriel, `0b2bb173` (PR 521) | **6,5** | T01 à T04, T07, T09, T10 tenus ; restent T05 (images) et la fin de T06 |
+| Tutoriel, `0b2bb173` (PR 521) | **6,5** | T01 à T04, T07, T09, T10 tenus ; T06 tenu depuis en `32cdb996` ; reste T05 (images) |
 | Entraînement, `0b2bb173` | **7** | T03, T04, T08, B26 tenus ; maximum sans Unreal |
+| Morts et dépouilles de boss, `d97cfdcc` | **7** | B21, B26, B27 tenus ; maximum sans Unreal |
 
 Tour 1 :
 
@@ -237,7 +238,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 
 | N° | Défaut | Fil propriétaire | Certitude | Vérifié | État |
 |---|---|---|---|---|---|
-| [B27](unreal-aaa-2026-12-23-tour7/1-boss-integration.md) | Mort de l'Astrarique très lourde | Intégration | probable |  | partiel : ombres allégées, copies entières gardées (32a9c4a0) |
 | [C05](unreal-aaa-2026-12-22/2-combat.md) | Esquive au dernier moment sans image | Effets | certain |  | ouvert, relu (32a9c4a0) |
 | [C06](unreal-aaa-2026-12-22/2-combat.md) | Les effets continuent pendant le gel d'image | Effets | certain |  | partiel : seules les planches se figent (V27) (32a9c4a0) |
 | [C07](unreal-aaa-2026-12-22/2-combat.md) | Corps rigide à la ruée, au saut et à l'atterrissage | Effets | certain |  | ouvert, relu (32a9c4a0) |
@@ -288,6 +288,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [B23](unreal-aaa-2026-12-23-tour3/5-partie.md) | Double Boss : l'éclat de mort peut sortir du boss vivant | Intégration | certain |  | revérifié dans le code, à voir en jeu (0ea4a6a3) |
 | [B24](unreal-aaa-2026-12-23-tour3/5-partie.md) | Double Boss : la caméra ne suit qu'un seul boss | Intégration | certain |  | revérifié dans le code, à voir en jeu (0ea4a6a3) |
 | [B26](unreal-aaa-2026-12-23-tour7/1-boss-integration.md) | Deux boss s'enfoncent encore dans le sol à l'entraînement | Intégration | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
+| [B27](unreal-aaa-2026-12-23-tour7/1-boss-integration.md) | Mort de l'Astrarique très lourde | Intégration | probable |  | revérifié dans le code, import et cadence à voir sur PC (d97cfdcc) |
 | [B28](unreal-aaa-2026-12-23-tour7/1-boss-integration.md) | Cônes de repère sur la sortie de terre | Intégration | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [C04](unreal-aaa-2026-12-22/2-combat.md) | Lame montante absente | Intégration | certain |  | revérifié dans le code, à voir en jeu (f1ef76a1) |
 | [C11](unreal-aaa-2026-12-22/2-combat.md) | Pas de recul quand le héros est encerclé | Héros (caméra, entrées) | certain |  | revérifié dans le code, à voir en jeu (0ea4a6a3) |
@@ -396,7 +397,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [S35](unreal-aaa-2026-12-23-tour8/1-sons.md) | Relance demandée trop tôt : aucun son | Son | certain |  | ouvert |
 | [S36](unreal-aaa-2026-12-23-tour8/1-sons.md) | Mort du Soigneur, prise 2 écrêtée | Son | certain |  | ouvert |
 | [S37](unreal-aaa-2026-12-23-tour8/1-sons.md) | Le soin passe devant des annonces d'attaque | Son | probable |  | ouvert |
-| [T06](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Deux modes portent le même nom | Tutoriel | certain |  | partiel : reste une phrase dans la pause du tutoriel (0b2bb173) |
 | [U29](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Boutons « View » et « Menu » en anglais | Sauvegarde et réglages | certain |  | ouvert |
 | [U31](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Page Commandes incomplète | Sauvegarde et réglages | certain |  | ouvert |
 | [V29](unreal-aaa-2026-12-23-tour7/5-effets.md) | Anciens et nouveaux effets en double sur un coup et une mort | Effets | probable |  | ouvert |
@@ -443,6 +443,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [S26](unreal-aaa-2026-12-23-tour6/2-sons.md) | Refus en partie : même son que la validation, mauvais bus | Son | certain |  | revérifié dans le code, à voir en jeu (886bfaeb) |
 | [S27](unreal-aaa-2026-12-23-tour6/2-sons.md) | Le hub garde l'ambiance et l'écho de la Fonderie | Son | probable |  | revérifié dans le code, à voir en jeu (886bfaeb) |
 | [S29](unreal-aaa-2026-12-23-tour6/2-sons.md) | La notice du son contredit le code | Son | certain |  | revérifié dans le code, à voir en jeu (886bfaeb) |
+| [T06](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Deux modes portent le même nom | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (32cdb996) |
 | [T07](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Phrase maladroite sur la Faille | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
 | [T09](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Refuser sonne comme choisir un héros | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
 | [T10](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | « DPS » non expliqué | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
