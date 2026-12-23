@@ -1,0 +1,258 @@
+// Pose du décor de la Fonderie (FBSFonderieKit), sur les vraies cotes du jeu et les boîtes du kit Blender exporté :
+// tout module posé existe, le décor n'empiète jamais sur la cour, la porte du boss reste libre, chaque lampe éclaire.
+// Cloud seulement : unreal/tools/cloud-tests/run.sh fonderie (fixture générée depuis arena_fonderie.json et kit_fonderie.json).
+
+#include "Arena/BSFonderieKit.h"
+#include "../Tests/BSTestMacros.h"
+
+#ifdef BS_CLOUD_TESTS
+
+#include "BSFonderieFixture.h"
+
+namespace BSFonderieKitTest
+{
+	template <typename... T> std::string Text(const char* Format, T... Args)
+	{
+		char Buffer[256];
+		std::snprintf(Buffer, sizeof(Buffer), Format, Args...);
+		return Buffer;
+	}
+	double Flat(const FVector& A, const FVector& B) { return std::hypot(A.X - B.X, A.Y - B.Y); }
+	double Far(const FVector& A, const FVector& B) { return std::hypot(A.X - B.X, A.Y - B.Y, A.Z - B.Z); }
+	template <typename T, typename F> bool Any(const TArray<T>& List, F Test)
+	{
+		for (const T& Item : List)
+		{
+			if (Test(Item))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Contrôle dont le message porte la mesure. */
+	void Check(const std::string& What, bool bOk)
+	{
+		if (!bOk)
+		{
+			BSCloud::Fail(What.c_str(), "faux");
+		}
+	}
+
+	const BSFonderieFixture::FKitModule* Find(const FString& Name)
+	{
+		for (const BSFonderieFixture::FKitModule& M : BSFonderieFixture::KitModules)
+		{
+			if (Name == M.Name)
+			{
+				return &M;
+			}
+		}
+		return nullptr;
+	}
+
+	/** Boîte posée : coins du module (x, y, z en m) → Unreal (cm). */
+	struct FPosed
+	{
+		FVector Min = FVector(1e9, 1e9, 1e9);
+		FVector Max = FVector(-1e9, -1e9, -1e9);
+	};
+
+	FPosed Pose(const FBSFonderiePlacement& P, const BSFonderieFixture::FKitModule& M)
+	{
+		FPosed Out;
+		const double A = FMath::DegreesToRadians(static_cast<double>(P.YawDeg));
+		const double C = FMath::Cos(A), S = FMath::Sin(A);
+		for (int32 k = 0; k < 8; ++k)
+		{
+			const double X = ((k & 1) ? M.Max[0] : M.Min[0]) * 100.0 * P.Scale.X;
+			const double Y = ((k & 2) ? M.Max[2] : M.Min[2]) * 100.0 * P.Scale.Y;
+			const double Z = ((k & 4) ? M.Max[1] : M.Min[1]) * 100.0 * P.Scale.Z;
+			const FVector W(P.Location.X + X * C - Y * S, P.Location.Y + X * S + Y * C, P.Location.Z + Z);
+			Out.Min = FVector(FMath::Min(Out.Min.X, W.X), FMath::Min(Out.Min.Y, W.Y), FMath::Min(Out.Min.Z, W.Z));
+			Out.Max = FVector(FMath::Max(Out.Max.X, W.X), FMath::Max(Out.Max.Y, W.Y), FMath::Max(Out.Max.Z, W.Z));
+		}
+		return Out;
+	}
+
+	/** De combien (cm) la boîte entre dans la cour (carré de demi-côté Half) ; ≤ 0 : dehors. */
+	double Intrusion(const FPosed& B, double Half)
+	{
+		return FMath::Min(FMath::Min(Half - B.Min.X, B.Max.X + Half), FMath::Min(Half - B.Min.Y, B.Max.Y + Half));
+	}
+
+	/** Posé dans la cour : sol, socles, îlots, éboulis (cotes vérifiées à part), ciel et particules (sans matière). */
+	bool InsideByDesign(const FString& Module)
+	{
+		return FBSFonderieKit::IsEffect(Module) || Module == TEXT("sol") || Module == TEXT("socle") || Module == TEXT("eboulis") || Module.StartsWith(TEXT("ilot"));
+	}
+}
+
+BS_TEST(FBSFonderieKitFilesTest, "BestSlayer.Arena.Fonderie.KitMatchesGame")
+{
+	const FBSArenaLayout L = BSFonderieFixture::MakeLayout();
+	BS_EQ("kit exporté pour le demi-côté du jeu", BSFonderieFixture::KitHalf, L.Half);
+	BS_EQ("kit exporté pour le nombre de travées du jeu", BSFonderieFixture::KitBays, L.BayCount());
+	for (const TCHAR* Module : FBSFonderieKit::Modules())
+	{
+		BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("%s est dans kit_fonderie.glb"), Module), BSFonderieKitTest::Find(Module) != nullptr);
+	}
+	for (const BSFonderieFixture::FKitModule& M : BSFonderieFixture::KitModules)
+	{
+		BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("%s est chargé par l'acteur"), M.Name),
+			BSFonderieKitTest::Any(FBSFonderieKit::Modules(), [&M](const TCHAR* Name) { return FString(Name) == M.Name; }));
+	}
+	FBSFonderieKit Kit;
+	FBSFonderieKit::Build(L, true, Kit);
+	for (const TCHAR* Module : FBSFonderieKit::Modules())
+	{
+		BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("%s est posé au moins une fois"), Module),
+			BSFonderieKitTest::Any(Kit.Placements, [Module](const FBSFonderiePlacement& P) { return FString(P.Module) == Module; }));
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSFonderieKitCourtTest, "BestSlayer.Arena.Fonderie.CourtStaysClear")
+{
+	using namespace BSFonderieKitTest;
+	const FBSArenaLayout L = BSFonderieFixture::MakeLayout();
+	const double Half = L.Half * 100.0;
+	FBSFonderieKit Kit;
+	FBSFonderieKit::Build(L, true, Kit);
+	int32 Rubble = 0;
+	for (const FBSFonderiePlacement& P : Kit.Placements)
+	{
+		const FString Module(P.Module);
+		const BSFonderieFixture::FKitModule* M = Find(Module);
+		if (!M)
+		{
+			BSFonderieKitTest::Check(Text("%s : module inconnu", *Module), false);
+			continue;
+		}
+		const FPosed B = Pose(P, *M);
+		if (!InsideByDesign(Module))
+		{
+			// aucune collision sur le décor : ce qui dépasserait du muret à hauteur d'homme se traverserait à l'écran
+			double Over = Intrusion(B, Half);
+			double Allowed = B.Min.Z > 160.0 ? 30.0 : 6.0;
+			if (Module == TEXT("tour_angle"))
+			{
+				// tour octogonale, un pan face au coin de la cour : distance de ce pan au coin, sur la diagonale ;
+				// un corps de 40 cm de rayon reste à 57 cm du coin, il ne la touche jamais
+				const double Flat = -M->Min[0] * 100.0;
+				Over = Flat - (std::fabs(P.Location.X) - Half) * std::sqrt(2.0);
+				Allowed = 40.0;
+			}
+			Check(Text("%s reste derrière le muret (%.1f cm dans la cour)", *Module, Over), Over <= Allowed);
+		}
+		else if (Module == TEXT("eboulis"))
+		{
+			++Rubble;
+			BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("éboulis bas (%.0f cm)"), B.Max.Z), B.Max.Z <= 35.0);
+			BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("éboulis collé au muret (%.0f cm)"), Intrusion(B, Half)), Intrusion(B, Half) <= 95.0);
+		}
+		else if (Module == TEXT("sol"))
+		{
+			BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("dessus du sol à la hauteur de la collision (%.1f cm)"), B.Max.Z), FMath::Abs(B.Max.Z) <= 2.0);
+		}
+	}
+	BSFonderieKitTest::Check(std::string("des éboulis au pied des murs"), Rubble > 8);
+
+	// Socles et îlots : la silhouette suit la collision du jeu (décor sans collision propre)
+	auto Matches = [&](const TCHAR* Module, const FVector& At, double HalfWidth, double Height)
+	{
+		for (const FBSFonderiePlacement& P : Kit.Placements)
+		{
+			if (FString(P.Module) == Module && BSFonderieKitTest::Flat(P.Location, At) < 1.0)
+			{
+				const BSFonderieFixture::FKitModule& M = *Find(P.Module);
+				const double Wide = FMath::Max(M.Max[0] - M.Min[0], M.Max[2] - M.Min[2]) * 50.0 * P.Scale.X;
+				const double Tall = M.Max[1] * 100.0 * P.Scale.Z;
+				BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("%s : demi-largeur %.0f cm pour %.0f"), Module, Wide, HalfWidth), FMath::Abs(Wide - HalfWidth) <= 18.0);
+				BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("%s : hauteur %.0f cm pour %.0f"), Module, Tall, Height), FMath::Abs(Tall - Height) <= 15.0);
+				return;
+			}
+		}
+		BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("%s absent à sa place"), Module), false);
+	};
+	for (const FBSArenaPlinth& P : L.Plinths)
+	{
+		Matches(TEXT("socle"), BSArenaSpace::GroundToUnreal(P.Pos), P.Radius * 100.0, P.Height * 100.0);
+	}
+	for (const FBSArenaIsland& I : L.Islands)
+	{
+		Matches(*(FString(TEXT("ilot_")) + I.Kind), BSArenaSpace::GroundToUnreal(I.Pos), FMath::Max(I.Size.X, I.Size.Z) * 50.0, I.Size.Y * 100.0);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSFonderieKitMachinesTest, "BestSlayer.Arena.Fonderie.MachinesAndDoor")
+{
+	const FBSArenaLayout L = BSFonderieFixture::MakeLayout();
+	FBSFonderieKit Kit;
+	FBSFonderieKit::Build(L, true, Kit);
+	const int32 Bays = L.BayCount();
+	for (int32 Side = 0; Side < 4; ++Side)
+	{
+		for (int32 Bay = 0; Bay + 1 < Bays; ++Bay)
+		{
+			BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("côté %d, travées %d et %d : machines différentes"), Side, Bay, Bay + 1), !(FString(FBSFonderieKit::MachineOf(Side, Bay)) == FBSFonderieKit::MachineOf(Side, Bay + 1)));
+		}
+	}
+	// porte du boss : rien devant ni dedans, sauf l'arcade et son fond
+	const float DoorX = -L.Half + L.BayWidth() * (L.BossDoorBay + 0.5f);
+	const FVector Sill = BSArenaSpace::ToUnreal(BSArenaSpace::SidePointGodot(L.BossDoorSide, L.Half, FVector(DoorX, 0, 1.0)));
+	for (const FBSFonderiePlacement& P : Kit.Placements)
+	{
+		const FString Module(P.Module);
+		const bool bFrame = Module.StartsWith(TEXT("travee")) || Module.StartsWith(TEXT("fond"));
+		if (!bFrame && BSFonderieKitTest::Flat(P.Location, Sill) < 250.0)
+		{
+			BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("%s encombre la porte du boss"), *Module), false);
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSFonderieKitLightsTest, "BestSlayer.Arena.Fonderie.EveryLampHasALight")
+{
+	const FBSArenaLayout L = BSFonderieFixture::MakeLayout();
+	FBSFonderieKit Kit, Again;
+	FBSFonderieKit::Build(L, true, Kit);
+	FBSFonderieKit::Build(L, true, Again);
+	int32 Count[6] = {0, 0, 0, 0, 0, 0};
+	for (const FBSFonderieLight& Light : Kit.Lights)
+	{
+		++Count[static_cast<int32>(Light.Kind)];
+		if (Light.Kind == EBSFonderieLight::Alcove || Light.Kind == EBSFonderieLight::Brazier)
+		{
+			const bool bLamp = Light.Kind == EBSFonderieLight::Alcove;
+			BSFonderieKitTest::Check(std::string("une source visible à moins de 1,2 m de chaque lumière"), BSFonderieKitTest::Any(Kit.Placements, [&](const FBSFonderiePlacement& P)
+			{
+				const FString Module(P.Module);
+				return (bLamp ? Module.StartsWith(TEXT("lampe")) : Module == TEXT("flamme")) && BSFonderieKitTest::Far(P.Location, Light.Location) < 120.0;
+			}));
+		}
+	}
+	const int32 Machines = 4 * L.BayCount() - 2;   // sans la porte du boss ni le haut-fourneau
+	BS_EQ("un feu par forge", Count[static_cast<int32>(EBSFonderieLight::Brazier)], 4 * L.ForgeX.Num());
+	BS_EQ("une lampe par machine", Count[static_cast<int32>(EBSFonderieLight::Alcove)], Machines);
+	BS_EQ("un appoint par machine", Count[static_cast<int32>(EBSFonderieLight::BayFill)], Machines);
+	BS_EQ("une lueur de haut-fourneau", Count[static_cast<int32>(EBSFonderieLight::Focal)], 1);
+	BS_EQ("une lueur de porte", Count[static_cast<int32>(EBSFonderieLight::Door)], 1);
+	BS_EQ("un seuil de porte", Count[static_cast<int32>(EBSFonderieLight::DoorSill)], 1);
+
+	bool bSame = Kit.Placements.Num() == Again.Placements.Num();
+	for (int32 i = 0; bSame && i < Kit.Placements.Num(); ++i)
+	{
+		bSame = FString(Kit.Placements[i].Module) == Again.Placements[i].Module && BSFonderieKitTest::Far(Kit.Placements[i].Location, Again.Placements[i].Location) <= 0.0
+			&& Kit.Placements[i].YawDeg == Again.Placements[i].YawDeg;
+	}
+	BSFonderieKitTest::Check(std::string("même forme, même décor"), bSame);
+	BSFonderieKitTest::Check(std::string("la vapeur ne porte pas d'ombre"), !(FBSFonderieKit::CastsShadow(TEXT("vapeur"))));
+	BSFonderieKitTest::Check(std::string("les machines portent ombre"), FBSFonderieKit::CastsShadow(TEXT("presse")));
+	BS_PASS;
+}
+
+#endif

@@ -2,3 +2,4 @@
 # cotes de arena_fonderie.json et du kit exporté. Fixture : fonderie.fixture.sh. L'acteur ne tourne que sur le PC.
 Private/Arena/BSArenaSpace.cpp
 Private/Arena/BSFonderieKit.cpp
+Private/Arena/BSFonderieKitTest.cpp

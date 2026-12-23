@@ -12,15 +12,18 @@ Fait, sans rien demander :
     et le matériau lumineux M_ArenaEmissive ;
  3. crée les instances lues par ABSArenaActor (/Game/BestSlayer/Arena/Fonderie/MI_Fonderie_*), réglées d'après
     assets/data/arena_fonderie.json (teintes, tailles de motif, rugosité) et unreal/BestSlayer/Data/arena_render.json ;
- 4. crée (ou refait) la carte /Game/BestSlayer/Maps/L_Fonderie : l'arène (ABSArenaActor) + un PlayerStart au centre.
+ 4. importe le décor modélisé et ses matières (fonderie/build_fonderie_kit.py) : /Game/BestSlayer/Arena/Fonderie/Kit ;
+ 5. crée (ou refait) la carte /Game/BestSlayer/Maps/L_Fonderie : l'arène (ABSArenaActor) + un PlayerStart au centre.
 Rapport : BestSlayer/Saved/arena-build.json
 """
 import json
 import os
+import sys
 
 import unreal
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(TOOLS, "fonderie"))
 REPO = os.path.normpath(os.path.join(TOOLS, "..", "..", ".."))
 PROJECT = os.path.join(REPO, "unreal", "BestSlayer")
 DATA = os.path.join(REPO, "assets", "data")
@@ -778,6 +781,9 @@ def build_map(arena_data):
     arena.set_actor_label("Fonderie")
     start = eas.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(0, 0, 100), unreal.Rotator(0, 0, 0))
     start.set_actor_label("DepartHeros")
+    # le repère de départ ne doit pas percer la navigation (sonde rouge : 13 trajets vers le centre refusés)
+    for shape in start.get_components_by_class(unreal.PrimitiveComponent):
+        shape.set_can_ever_affect_navigation(False)
     # Volume de navigation : sans lui, le mode « génération autour des invocateurs » ne crée aucune donnée de
     # navigation (validation en jeu : nav_present = false). Il borne la cour + 10 m ; l'invocateur de
     # ABSArenaActor décide toujours où les tuiles sont construites.
@@ -814,6 +820,14 @@ def main():
         build_door(tri)
     except Exception as error:
         report["errors"].append("porte : {}".format(error))
+    try:
+        import build_fonderie_kit
+        grade = json.load(open(os.path.join(DATA, "arena_grade.json"), encoding="utf-8"))["profiles"]["fonderie"]
+        kit = build_fonderie_kit.build(arena, render, grade)
+        report["errors"] += kit["errors"]
+        report["kit"] = {k: v for k, v in kit.items() if k != "errors"}
+    except Exception as error:
+        report["errors"].append("kit : {!r}".format(error))
     try:
         build_map(arena)
     except Exception as error:  # le rapport sort même si l'API des cartes a changé en 5.9

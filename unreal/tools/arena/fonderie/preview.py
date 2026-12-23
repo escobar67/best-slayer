@@ -274,7 +274,7 @@ def material(name):
     elif name == "Gueule":
         fu = F["furnace"]
         n = noise(vec(u * 3.0, v * 1.1), 1.0, 4.0, 0.6, 0.6)
-        hot = ((1.0 - step(0.0, 0.55, v)) * 0.75 + step(0.35, 0.7, n + 0.25 - v * 0.45) * 0.5).sat()
+        hot = ((1.0 - step(0.0, 0.55, v)) * 0.5 + step(0.35, 0.7, n + 0.25 - v * 0.45) * 0.55).sat()
         side = step(0.0, 0.16, u) * step(0.0, 0.16, 1.0 - u) * step(0.0, 0.30, 1.0 - v)
         hot = hot * (0.15 + 0.85 * side)
         c = cmix(cmix(rgb(fu["molten_deep"]), rgb(fu["mouth_color"]), step(0.0, 0.6, hot)), rgb(fu["molten_core"]), step(0.6, 1.0, hot))

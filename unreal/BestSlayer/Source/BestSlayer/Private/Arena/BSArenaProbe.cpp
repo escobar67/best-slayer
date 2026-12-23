@@ -6,6 +6,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/ShapeComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Dom/JsonObject.h"
@@ -51,6 +52,32 @@ namespace
 	constexpr float AgentTimeout = 30.f;
 	constexpr float ReachRadiusCm = 260.f;
 	constexpr float ShotSettle = 3.f;
+	/** Hors de la cour : le héros y attend quand on mesure la navigation. */
+	const FVector HeroParking(0.f, 0.f, -5000.f);
+
+	/**
+	 * Seule l'arène compte pour la navigation mesurée. Captures du 2026-12-21 : les traversées passant par le centre
+	 * allongeaient de 3 cm (4503 au lieu de 4500) et les 13 trajets vers le centre échouaient, soit un corps de 40 à 50 cm
+	 * posé au départ (héros, spectateur ou PlayerStart) qui y perçait la navigation.
+	 */
+	int32 MuteNavigation(AActor* Actor)
+	{
+		int32 Muted = 0;
+		Actor->ForEachComponent<UPrimitiveComponent>(false, [Actor, &Muted](UPrimitiveComponent* C)
+		{
+			if (UShapeComponent* Shape = Cast<UShapeComponent>(C))
+			{
+				Shape->bDynamicObstacle = false;
+			}
+			if (C->CanEverAffectNavigation())
+			{
+				UE_LOG(LogBestSlayer, Log, TEXT("Validation : %s.%s ne compte plus pour la navigation"), *Actor->GetName(), *C->GetName());
+				C->SetCanEverAffectNavigation(false);
+				++Muted;
+			}
+		});
+		return Muted;
+	}
 }
 
 ABSArenaProbeGameMode::ABSArenaProbeGameMode()
@@ -154,7 +181,19 @@ void ABSArenaProbeRunner::BeginPlay()
 		Hero->GetCharacterMovement()->GravityScale = GravityScale;
 		Hero->GetCharacterMovement()->MaxAcceleration = 6000.f;   // hero_controller.json > movement > acceleration (60 m/s²)
 		Hero->GetCharacterMovement()->BrakingDecelerationWalking = 6000.f;
+		// pas au départ : la navigation se construit là, et les 13 trajets des portes y mènent
+		Hero->GetCharacterMovement()->DisableMovement();
+		Hero->TeleportTo(HeroParking, FRotator::ZeroRotator, false, true);
 	}
+	int32 Muted = 0;
+	for (TActorIterator<AActor> It(World); It; ++It)
+	{
+		if (*It != Arena && !It->GetClass()->GetName().Contains(TEXT("Volume")))   // le volume de navigation garde son rôle
+		{
+			Muted += MuteNavigation(*It);
+		}
+	}
+	Report->SetNumberField(TEXT("nav_muted_components"), Muted);
 	Camera = World->SpawnActor<ACameraActor>();
 	Camera->GetCameraComponent()->SetFieldOfView(102.f);   // 70° vertical de Godot en 16:9
 	Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
@@ -196,6 +235,7 @@ ACharacter* ABSArenaProbeRunner::SpawnBody(const FVector& Ground, float Radius, 
 			Mid->SetVectorParameterValue(TEXT("Color"), Tint);
 		}
 	}
+	MuteNavigation(C);
 	AAIController* Ctrl = GetWorld()->SpawnActor<AAIController>();
 	Ctrl->Possess(C);
 	return C;
@@ -286,6 +326,10 @@ void ABSArenaProbeRunner::TickWaitNav(float Dt)
 					}
 				});
 			}
+		}
+		if (Hero)
+		{
+			Hero->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 		}
 		StartPhase(EPhase::PlayerRuns);
 	}
@@ -380,7 +424,9 @@ void ABSArenaProbeRunner::StartAgents(bool bCrossings)
 	Agents.Reset();
 	if (Hero)
 	{
-		Hero->TeleportTo(Arena->GetHeroStart().GetLocation() + FVector(0, 0, HeroHalfHeight + 2.f), FRotator::ZeroRotator, false, true);
+		// hors du passage : l'arène se mesure seule, sans corps à contourner au but des trajets
+		Hero->GetCharacterMovement()->DisableMovement();
+		Hero->TeleportTo(HeroParking, FRotator::ZeroRotator, false, true);
 	}
 	TArray<TPair<FVector2D, FVector2D>> Trips;
 	if (bCrossings)
@@ -389,11 +435,6 @@ void ABSArenaProbeRunner::StartAgents(bool bCrossings)
 		const float D = G * 0.71f;
 		Trips = {{FVector2D(0, -G), FVector2D(0, G)}, {FVector2D(G, 0), FVector2D(-G, 0)},
 		         {FVector2D(D, D), FVector2D(-D, -D)}, {FVector2D(-D, D), FVector2D(D, -D)}};
-		if (Hero)
-		{
-			Hero->TeleportTo(FVector(0, 0, -5000.f), FRotator::ZeroRotator, false, true);   // hors du passage
-			Hero->GetCharacterMovement()->DisableMovement();
-		}
 	}
 	else
 	{
