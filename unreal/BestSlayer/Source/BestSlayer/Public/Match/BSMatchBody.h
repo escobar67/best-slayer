@@ -89,7 +89,12 @@ private:
 		TWeakObjectPtr<UStaticMeshComponent> Drop;
 		float FlightFrom = -1.f;
 		bool bSeen = false;
+		/** Flaque : temps depuis son dernier dégât (s), négatif pour les autres marques, et son dernier état. */
+		float DryS = -1.f;
+		FBSAaaZoneMark Last;
 	};
+	/** Séchage d'une flaque après son dernier dégât (s). */
+	static constexpr float DryingS = 0.7f;
 	FMark& MarkOf(int32 Key);
 	/** Décalque de la zone et, si elle va frapper, son rideau de lumière. */
 	void Place(FMark& Mark, FBSAaaZoneMark Zone);

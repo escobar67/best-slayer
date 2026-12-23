@@ -89,7 +89,7 @@ struct BESTSLAYER_API FBSVfxConfig
 	float FarM = 45.f;
 
 	/** heroes/<id>.json > vfx, et vfx.json > petard, orb, tank_slam, ram_start, wall_crash, items. */
-	FBSVfxSheet Fantassin, Severe, Demain9, Breche, Petard, OrbSheet, TankSlam, RamStart, WallCrash, Items, SevereCharge;
+	FBSVfxSheet Fantassin, Severe, Demain9, Breche, Petard, OrbSheet, TankSlam, RamStart, WallCrash, Items, SevereCharge, MatchRift;
 	/** vfx.json > breche_moves : appui du Bond du bélier, bord des remparts en charge. */
 	FBSVfxSheet BrecheMoves;
 	/** vfx.json > demain_9 : effets tenus de Demain-9 (BSDemainFx). */
