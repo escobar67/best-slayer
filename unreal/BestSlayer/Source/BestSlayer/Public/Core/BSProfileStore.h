@@ -111,7 +111,10 @@ public:
 	void TouchLock();
 	bool Save(const std::string& Reason);
 
+	/** Rien ne s'écrit pour l'instant ; prend fin de soi-même quand l'autre jeu ou programme rend le profil. */
 	bool IsReadOnly() const { return bReadOnly; }
+	/** Des parties finies attendent encore d'être écrites : l'écran de fin peut le dire. */
+	bool HasUnkeptMatches() const { return !Unkept.empty(); }
 	const FBSSaveValue& Get() const { return Profile; }
 	const FBSProfileConfig& GetConfig() const { return Config; }
 	FBSProfileSummary Summary() const;
@@ -196,6 +199,18 @@ private:
 	bool bUnsaved = false;
 	/** save_count du dernier profile.json lu ou écrit par ce jeu ; plus grand sur le disque : un autre jeu a écrit. */
 	int64 DiskCount = 0;
+	/** La lecture seule vient d'un verrou ou d'un fichier tenu : elle peut prendre fin. */
+	bool bMayRetake = false;
+	bool bQuiet = false;
+	/** Parties finies que le disque n'a pas encore. */
+	struct FUnkept
+	{
+		std::string Id;
+		std::string Mode;
+		EBSMatchResult Result = EBSMatchResult::Lost;
+		FBSMatchMeasures Measures;
+	};
+	std::vector<FUnkept> Unkept;
 
 	FBSSaveValue Blank() const;
 	void Complete();
@@ -206,7 +221,18 @@ private:
 	void RetrySave();
 	/** Met à la place de InOut la sauvegarde plus récente restée dans « .tmp ». */
 	bool TakeLeftover(FBSSaveValue& InOut) const;
-	bool Replace(const std::string& Temp);
+	/** Reprend un profil Godot meilleur que celui, jamais joué, du dossier. */
+	bool TakeForeign(const std::string& Foreign, FBSSaveValue& InOut) const;
+	/** Ne laisse que la copie d'attente la plus récente ; faux si elle ne se laisse pas ranger. */
+	bool KeepBestTemp();
+	bool WriteTemp(const std::string& Bytes);
+	bool Replace();
+	bool IsLockFree() const;
+	/** Un fichier du profil existe mais ne se laisse pas lire, avant tout fichier sain. */
+	bool IsHeld() const;
+	void ReleaseLock();
+	/** Lecture seule passagère : si le profil est libre, le relit et y ajoute les parties de cette session. */
+	void Retake();
 	/** Numéro et heure du verrou présent ; 0 sans verrou. */
 	void ReadLock(int32& OutPid, int64& OutStamp) const;
 	bool ReadSealed(const std::string& Name, FBSSaveValue& Out) const;

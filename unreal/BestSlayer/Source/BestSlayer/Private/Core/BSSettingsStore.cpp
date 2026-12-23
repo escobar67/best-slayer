@@ -87,8 +87,9 @@ bool FBSSettingsStore::Save()
 	{
 		if (OnSaveFailed)
 		{
-			OnSaveFailed(TEXT("Tes options n'ont pas pu être enregistrées. Elles restent actives jusqu'à la fermeture du jeu."));
+			OnSaveFailed(TEXT("Tes options n'ont pas pu être enregistrées. Le jeu réessaiera à la fermeture."));
 		}
+		bDirty = true;   // EndEdit, à la fermeture, réessaie
 		return false;
 	}
 	return true;

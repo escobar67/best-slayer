@@ -247,7 +247,9 @@ void UBSSettingsSubsystem::HandleWorldReady(const UWorld& World)
 		FullscreenHandle = GEngine->GameViewport->OnToggleFullscreen().AddUObject(this, &UBSSettingsSubsystem::HandleFullscreen);
 		// Fenêtre, synchronisation et qualité sont déjà gardées par Unreal : seul le reste se repose à chaque lancement
 		ApplyRendering();
-		if (bVideoPending)
+		// Alt+Entrée ou F11 à la session d'avant : Unreal n'a pas forcément gardé ce changement, les options si
+		const UGameUserSettings* Video = UGameUserSettings::GetGameUserSettings();
+		if (bVideoPending || (Video != nullptr && Video->GetFullscreenMode() != BSSettingsSubsystemDetail::ToWindowMode(Store->Get().WindowMode)))
 		{
 			bVideoPending = false;
 			ApplyVideo();
@@ -328,6 +330,8 @@ void UBSSettingsSubsystem::ApplyRendering() const
 	SetVariable(TEXT("r.AntiAliasingMethod"), S.bTemporalAA ? 4 : 1);
 	SetVariable(TEXT("r.BloomQuality"), S.bGlow ? (S.Quality >= 2 ? 5 : 4) : 0);
 	SetVariable(TEXT("r.AmbientOcclusionLevels"), S.bAmbientOcclusion ? FMath::Clamp(S.Quality, 1, 3) : 0);
+	// Avec Lumen, les ombres de contact viennent de son propre calcul de proximité et non du précédent
+	SetVariable(TEXT("r.Lumen.ScreenProbeGather.ShortRangeAO"), S.bAmbientOcclusion ? 1 : 0);
 }
 
 void UBSSettingsSubsystem::HandleResized(FViewport* /*Viewport*/, uint32 /*Unused*/)

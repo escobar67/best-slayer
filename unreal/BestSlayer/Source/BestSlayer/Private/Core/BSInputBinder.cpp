@@ -16,14 +16,15 @@ namespace BSInputBinderDetail
 
 std::string UBSInputBinder::NameOf(const FKey& Key) { return BSSaveJson::ToUtf8(Key.GetFName().ToString()); }
 
-bool UBSInputBinder::WasJustPressed(const APlayerController& From, const TCHAR* Id)
+bool UBSInputBinder::WasJustPressed(const APlayerController& From, const TCHAR* Id, bool bKeyboardOnly)
 {
 	const UBSSettingsSubsystem* Settings = UBSSettingsSubsystem::Get();
 	static const std::vector<FBSMappedKey> Start = BSSettingsModel::Resolve(BSSettingsModel::DefaultBindings(), FBSKeyLayout());
 	const std::string Wanted = BSSaveJson::ToUtf8(Id);
 	for (const FBSMappedKey& Line : Settings != nullptr ? Settings->GetMappedKeys() : Start)
 	{
-		if (Line.Action == Wanted && From.WasInputKeyJustPressed(FKey(FName(*BSSaveJson::FromUtf8(Line.Key)))))
+		if (Line.Action == Wanted && !(bKeyboardOnly && BSSettingsModel::SlotOf(Line.Key) == EBSBindSlot::Gamepad)
+			&& From.WasInputKeyJustPressed(FKey(FName(*BSSaveJson::FromUtf8(Line.Key)))))
 		{
 			return true;
 		}

@@ -128,7 +128,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 
 Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et la même somme de contrôle. Écarts voulus :
 
-- **S-01. Deux jeux ouverts : le second ne touche pas au profil.** (Les options n'ont pas de verrou : le dernier qui écrit gagne.) Dans Godot, il efface le repère de partie du premier et peut lui prendre sa partie suspendue. Bug évident.
+- **S-01. Deux jeux ouverts : le second ne touche pas au profil tant que le premier est ouvert**, puis il le relit et y ajoute ses parties. (Les options n'ont pas de verrou : le dernier qui écrit gagne.) Dans Godot, il efface le repère de partie du premier et peut lui prendre sa partie suspendue. Bug évident.
 - **S-02. Coupure pendant une écriture : le fichier `.tmp` complet est repris.** Godot perdait la dernière sauvegarde.
 - **S-03. Une partie suspendue ne se rejoue pas deux fois.** Si son fichier ne peut pas être supprimé, la reprise est refusée. Une partie déjà comptée ne l'est pas une seconde fois après un plantage.
 - **S-04. Partie suspendue de Godot : jamais reprise dans Unreal.** Le hasard et le contenu diffèrent. Le profil Godot, lui, est repris une fois, au premier lancement, sans être modifié. Les réglages Godot ne le sont pas.
@@ -139,12 +139,13 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **S-09. Quitter une partie en cours compte un abandon ; fermer le jeu ou planter aussi.** Un boss final déjà vaincu compte une victoire, même si on quitte pendant sa chute.
 - **S-10. Seules les parties complètes comptent dans le profil.** Ni la partie courte, ni le hub, ni le pilote automatique.
 - **S-11. Une partie compte dès sa préparation**, comme dans Godot : la quitter avant la première vague est un abandon.
-- **S-12. Fichier tenu par un autre programme : jamais réécrit.** Le jeu réessaie 0,2 s, puis ouvre la copie de secours en lecture seule et le dit. Godot le prenait pour un fichier abîmé.
+- **S-12. Fichier tenu par un autre programme : jamais réécrit.** Le jeu réessaie 0,15 s, ouvre la copie de secours en lecture seule et le dit, puis reprend le vrai fichier dès qu'il est libre. Godot le prenait pour un fichier abîmé.
 - **S-13. Mise à jour qui ajoute une action : les touches choisies ne bougent pas.** La nouvelle action prend la touche libérée, sinon aucune.
 - **S-14. À la manette, l'attaque du hub passe de X à RT**, et les stations s'ouvrent avec le bouton « Interagir » (X). Un seul jeu de touches partout.
-- **S-15. Une victoire ne revient jamais en défaite.** Sauvegarde refusée (fichier tenu, disque plein) : le jeu réessaie chaque minute et à la fermeture, puis reprend au lancement la copie écrite mais pas mise en place. Godot comptait un abandon.
-- **S-16. Jeu resté figé (veille) pendant qu'un autre jouait : il ne réécrit plus rien.** Godot écrasait la partie de l'autre.
+- **S-15. Une victoire ne revient jamais en défaite.** Sauvegarde refusée (fichier tenu, disque plein) : le jeu réessaie chaque minute et à la fermeture, puis reprend au lancement la copie en attente, ou le résultat noté dans le marqueur de partie. Godot comptait un abandon.
+- **S-16. Jeu resté figé (veille) pendant qu'un autre jouait : il n'écrase plus rien.** Ses propres parties s'ajoutent au profil de l'autre. Godot écrasait la partie de l'autre.
 - **S-17. Options en cinq onglets** : « Confort » regroupe HUD, daltonisme, cinématiques, animations et flashs. Seuls les réglages qui agissent ont une ligne.
+- **S-18. Profil Godot illisible au premier lancement : repris plus tard**, tant qu'aucune partie n'a été jouée sous Unreal.
 
 ## 4. Poser une question
 

@@ -5,6 +5,7 @@
 #include "Core/BSSettingsSubsystem.h"
 #include "CoreGlobals.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
 #include "Misc/Paths.h"
 
@@ -47,10 +48,27 @@ FBSProfileConfig UBSProfileSubsystem::ReadConfig()
 	return Config;
 }
 
-bool UBSProfileSubsystem::ReadGodotProfile(std::string& Out)
+bool UBSProfileSubsystem::ReadGodotProfile(std::string& Out, bool& bOutPresent)
 {
+	bOutPresent = false;
 	const FString Roaming = FPlatformMisc::GetEnvironmentVariable(TEXT("APPDATA"));
-	return !Roaming.IsEmpty() && FBSEngineDisk::ReadWhole(FPaths::Combine(Roaming, TEXT("Godot/app_userdata/BestSlayer/profile.json")), Out);
+	const FString Folder = FPaths::Combine(Roaming, TEXT("Godot/app_userdata/BestSlayer"));
+	if (Roaming.IsEmpty() || !IFileManager::Get().DirectoryExists(*Folder))
+	{
+		return false;   // ne pas créer le dossier d'un jeu jamais installé
+	}
+	// Le profil, sinon son secours le plus récent
+	const FBSEngineDisk Godot(Folder);
+	for (const char* Name : {"profile.json", "profile.json.bak1", "profile.json.bak2", "profile.json.bak3"})
+	{
+		FBSSaveValue Sound;
+		bOutPresent |= Godot.Exists(Name);
+		if (Godot.Read(Name, Out) && BSSaveJson::Unseal(Out, Sound))
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 void UBSProfileSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -88,9 +106,14 @@ void UBSProfileSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		Say(Message);
 	};
 	std::string Godot;
-	const bool bGodot = ReadGodotProfile(Godot);
+	bool bPresent = false;
+	const bool bGodot = ReadGodotProfile(Godot, bPresent);
 	Store->Load(bGodot ? &Godot : nullptr);
-	UE_LOG(LogBestSlayer, Log, TEXT("Profil lu dans %s%s."), *Disk->GetFolder(), Store->IsReadOnly() ? TEXT(" (lecture seule : le jeu est déjà ouvert)") : TEXT(""));
+	if (bPresent && !bGodot && Store->Summary().Played == 0)
+	{
+		Say(TEXT("Ton profil de la version Godot n'a pas pu être lu. Relance le jeu avant de jouer pour le reprendre."));
+	}
+	UE_LOG(LogBestSlayer, Log, TEXT("Profil lu dans %s%s."), *Disk->GetFolder(), Store->IsReadOnly() ? TEXT(" (lecture seule pour l'instant)") : TEXT(""));
 	// Horloge du moteur et non du monde : elle bat aussi pendant la pause et les chargements, sinon le verrou se périme
 	Heartbeat = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UBSProfileSubsystem::HandleHeartbeat),
 		static_cast<float>(FBSProfileStore::LockHeartbeatS));

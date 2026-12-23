@@ -417,6 +417,7 @@ BS_TEST(FBSCoreLock, "BestSlayer.Core.Profil.VerrouEtLectureSeule")
 
 	// Jeu figé (veille) : un autre a pris la main
 	Disk.Files["profile.lock"] = "300 " + std::to_string(Disk.Now);
+	Disk.AlivePids = {300};
 	Late.Store.TouchLock();
 	BS_TRUE("cède", Late.Store.IsReadOnly());
 	Late.Store.Close();
@@ -524,7 +525,7 @@ BS_TEST(FBSCoreWriteFailures, "BestSlayer.Core.Profil.PannesDEcriture")
 	Game.Store.RecordMatch(EBSMatchResult::Won, Measures("severe"));
 	BS_EQ("signalé", Game.Failures, 1);
 	BS_TRUE("ancien fichier intact", Disk.Files["profile.json"] == Before);
-	BS_FALSE("partie finie : plus jamais un abandon", Disk.Exists("match_in_progress.json"));
+	BS_TRUE("le marqueur porte le vrai résultat", Disk.Files["match_in_progress.json"].find("\"won\"") != std::string::npos);
 	Disk.FailWrite.clear();
 
 	Disk.TruncateAt = 40;
@@ -588,7 +589,146 @@ BS_TEST(FBSCoreWinSurvives, "BestSlayer.Core.Profil.VictoireGardeeMalgreLaPanne"
 	}
 	Disk.FailWrite.clear();
 	FGame Game(Disk);
+	BS_EQ("comptée grâce au marqueur", Game.Stat("won"), static_cast<int64>(1));
 	BS_EQ("aucune défaite inventée", Game.Stat("lost"), static_cast<int64>(0));
+	BS_EQ("mesures comprises", Game.Stat("kills"), static_cast<int64>(Measures("severe").Kills));
+	BS_FALSE("marqueur rendu", Disk.Exists("match_in_progress.json"));
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreSpareTemp, "BestSlayer.Core.Profil.RepriseSansEcraserLaBonneCopie")
+{
+	FBSMemoryDisk Disk;
+	{
+		FGame Game(Disk);
+		Game.Store.BeginMatch(1, "arena_solo", "severe");
+		Disk.FailRemove = {"profile.json"};
+		Game.Store.RecordMatch(EBSMatchResult::Won, Measures("severe"));
+		Disk.TruncateAt = 40;   // disque plein à la reprise, puis plantage
+		Game.Store.TouchLock();
+		Disk.TruncateAt = -1;
+	}
+	Disk.FailRemove.clear();
+	Disk.Files.erase("match_in_progress.json");
+	FGame Game(Disk);
+	BS_EQ("la copie d'attente a suffi", Game.Stat("won"), static_cast<int64>(1));
+	BS_FALSE("rien ne traîne", Disk.Exists("profile.json.tmp") || Disk.Exists("profile.json.tmp2"));
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreNextMatchMarker, "BestSlayer.Core.Profil.ReprisePendantLaPartieSuivante")
+{
+	FBSMemoryDisk Disk;
+	{
+		FGame Game(Disk);
+		Game.Store.BeginMatch(1, "arena_solo", "severe");
+		Disk.FailRemove = {"profile.json"};
+		Game.Store.RecordMatch(EBSMatchResult::Won, Measures("severe"));
+		Disk.FailRemove.clear();
+		Disk.Now += 60;
+		Game.Store.BeginMatch(2, "arena_solo", "severe");
+		Game.Store.TouchLock();
+		BS_EQ("la première est écrite", OnDisk(Disk)["stats"]["won"].AsInt(), static_cast<int64>(1));
+		BS_TRUE("la seconde reste marquée", Disk.Exists("match_in_progress.json"));
+	}
+	FGame Game(Disk);
+	BS_EQ("quittée en route : abandon", Game.Stat("abandoned"), static_cast<int64>(1));
+	BS_EQ("la victoire reste", Game.Stat("won"), static_cast<int64>(1));
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreRetake, "BestSlayer.Core.Profil.LectureSeulePassagere")
+{
+	// Jeu planté dont le processus traîne, ou profil tenu au lancement : la session se rattrape dès que c'est libre
+	for (int32 Case = 0; Case < 4; ++Case)
+	{
+		const bool bLock = Case < 2;
+		const bool bFreedBefore = Case % 2 == 0;
+		FBSMemoryDisk Disk;
+		{
+			FGame First(Disk);
+			First.Store.Unlock("severe");
+			First.Store.Close();
+		}
+		const auto Release = [&Disk]() { Disk.AlivePids.clear(); Disk.FailRead.clear(); };
+		if (bLock)
+		{
+			Disk.Files["profile.lock"] = "300 " + std::to_string(Disk.Now);
+			Disk.AlivePids = {300};
+		}
+		else
+		{
+			Disk.FailRead = {"profile.json"};
+		}
+		{
+			FGame Game(Disk);
+			BS_TRUE("lecture seule", Game.Store.IsReadOnly());
+			Game.Store.TouchLock();
+			BS_EQ("les essais ne se répètent pas à l'écran", static_cast<int32>(Game.Said.size()), 1);
+			Game.Store.BeginMatch(5, "arena_solo", "severe");
+			if (bFreedBefore)
+			{
+				Release();
+			}
+			Game.Store.RecordMatch(EBSMatchResult::Won, Measures("severe"));
+			BS_EQ("bilan de la partie", Game.Store.GetLastReport().bValid, true);
+			BS_EQ("en attente si c'est encore tenu", Game.Store.HasUnkeptMatches(), !bFreedBefore);
+			Release();
+			Game.Store.TouchLock();
+			BS_FALSE("de nouveau à lui", Game.Store.IsReadOnly() || Game.Store.HasUnkeptMatches());
+			BS_EQ("une seule fois", Game.Stat("won"), static_cast<int64>(1));
+			Game.Store.Close();
+		}
+		FGame Next(Disk);
+		BS_EQ("gardée", Next.Stat("won"), static_cast<int64>(1));
+		BS_EQ("rien d'autre", Next.Stat("played"), static_cast<int64>(1));
+		BS_TRUE("déblocages gardés", Next.Store.IsUnlocked("severe"));
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreLateImport, "BestSlayer.Core.Profil.ImportGodotRattrape")
+{
+	FBSMemoryDisk Other;
+	{
+		FGame Godot(Other);
+		Godot.Store.BeginMatch(1, "arena_solo", "severe");
+		Godot.Store.RecordMatch(EBSMatchResult::Won, Measures("severe"));
+	}
+	const std::string Text = Other.Files["profile.json"];
+	FBSMemoryDisk Disk;
+	{
+		FGame First(Disk);   // profil Godot tenu ce jour-là
+		First.Store.SelectHero("fantassin");
+		First.Store.Close();
+	}
+	{
+		FGame Second(Disk, false);
+		Second.Store.Load(&Text);
+		BS_EQ("repris au lancement suivant", Second.Stat("won"), static_cast<int64>(1));
+		Second.Store.BeginMatch(2, "arena_solo", "severe");
+		Second.Store.RecordMatch(EBSMatchResult::Lost, Measures("severe"));
+		Second.Store.Close();
+	}
+	FGame Third(Disk, false);
+	Third.Store.Load(&Text);
+	BS_EQ("jamais deux fois", Third.Stat("played"), static_cast<int64>(2));
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreMissingMeta, "BestSlayer.Core.Profil.DonneesDuJeuManquantes")
+{
+	FBSMemoryDisk Disk;
+	{
+		FGame Game(Disk);
+		Game.Store.Close();
+	}
+	const std::string Good = Disk.Files["profile.json"];
+	FBSProfileStore Bare(Disk, FBSProfileConfig());
+	Bare.Load();
+	Bare.SelectHero("severe");
+	Bare.TouchLock();
+	BS_TRUE("objectifs du joueur protégés", Bare.IsReadOnly() && Disk.Files["profile.json"] == Good);
 	BS_PASS;
 }
 
@@ -607,6 +747,20 @@ BS_TEST(FBSCoreReplaceCut, "BestSlayer.Core.Profil.CoupureAuMilieuDuRemplacement
 	{
 		FGame Game(Disk);
 		BS_TRUE("ancien profil remis", Game.Store.SelectedHero() == "severe" && Game.Said.empty());
+		Game.Store.Close();
+	}
+	// Le même, mais tenu au lancement : ni secours présenté comme « abîmé », ni ancien profil effacé
+	Disk.Files["profile.json.prev"] = Good;
+	Disk.Files.erase("profile.json");
+	Disk.Files["profile.json.bak1"] = Good;
+	Disk.FailRemove = {"profile.json.prev"};
+	{
+		FGame Game(Disk);
+		Game.Store.SelectHero("breche");
+		BS_TRUE("rien d'écrit", Game.Store.IsReadOnly() && Disk.Files["profile.json.prev"] == Good && !Disk.Exists("profile.json"));
+		Disk.FailRemove.clear();
+		Game.Store.TouchLock();
+		BS_TRUE("repris une fois libre", !Game.Store.IsReadOnly() && Disk.Exists("profile.json"));
 		Game.Store.Close();
 	}
 	// Un « .tmp » d'un autre profil, ou plus ancien, ne remplace rien
@@ -636,10 +790,16 @@ BS_TEST(FBSCoreFrozenGame, "BestSlayer.Core.Profil.JeuFigeNEcrasePasLAutre")
 		{
 			Frozen.Store.TouchLock();
 		}
-		Frozen.Store.SelectHero("fantassin");
-		Frozen.Store.MarkGuideSeen("essai");
-		BS_TRUE("lecture seule, et dit une fois", Frozen.Store.IsReadOnly() && Frozen.Said.size() == 1);
+		else
+		{
+			Frozen.Store.SelectHero("fantassin");
+			Frozen.Store.MarkGuideSeen("essai");
+			BS_TRUE("lecture seule, et dit une fois", Frozen.Store.IsReadOnly() && Frozen.Said.size() == 1);
+		}
 		BS_EQ("la victoire de l'autre reste", OnDisk(Disk)["stats"]["won"].AsInt(), static_cast<int64>(1));
+		Frozen.Store.BeginMatch(3, "arena_solo", "severe");
+		Frozen.Store.RecordMatch(EBSMatchResult::Won, Measures("severe"));
+		BS_EQ("les deux victoires, une fois l'autre fermé", OnDisk(Disk)["stats"]["won"].AsInt(), static_cast<int64>(2));
 	}
 	// Verrou effacé à la main, personne d'autre n'a écrit : le jeu continue
 	FBSMemoryDisk Disk;

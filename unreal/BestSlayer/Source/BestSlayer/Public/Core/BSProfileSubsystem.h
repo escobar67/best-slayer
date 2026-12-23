@@ -62,5 +62,5 @@ private:
 	bool HandleHeartbeat(float DeltaTime);
 	static FBSProfileConfig ReadConfig();
 	/** Vrai si un profil Godot existe sur ce PC. */
-	static bool ReadGodotProfile(std::string& Out);
+	static bool ReadGodotProfile(std::string& Out, bool& bOutPresent);
 };

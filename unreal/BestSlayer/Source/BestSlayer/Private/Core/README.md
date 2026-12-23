@@ -32,10 +32,13 @@ git apply unreal/BestSlayer/Source/BestSlayer/Private/Core/branchement.patch
 | `UI/Menus/BSMenuSubsystem` | n'applique plus le son ni l'image ; relit les options à chaque ouverture ; stations du hub sur la touche « Interagir » du joueur |
 | `UI/Menus/BSMenuOptions`, `Tests/BSMenusTest.cpp` | cinq onglets ; dix lignes de plus : champ de vision, résolution native, lissage, occlusion, halo, ombres, effets, secousses, vibrations, aide à la visée ; vraies touches du joueur dans « Commandes » ; mêmes valeurs de départ que le jeu |
 | `UI/Menus/BSMenuHub` | invites du hub : touche du joueur |
-| `Game/BSPlayerController`, `BSPlayableHero.cpp` | hub et partie courte : touches, sensibilité, axe inversé et champ de vision du joueur. À la manette, l'attaque passe de X à RT, comme dans la partie complète |
+| `Game/BSPlayerController`, `BSPlayableHero.cpp` | hub et partie courte : touches, sensibilité, axe inversé, champ de vision, secousses et aide à la visée du joueur. À la manette, l'attaque passe de X à RT, comme dans la partie complète |
 | `Match/BSMatchPlayerController` | touches du joueur (`UBSInputBinder`) ; P et les touches 1, 2, 3 de l'étal cèdent la leur si le joueur la prend (les flèches restent) |
 | `Match/BSMatchHud`, `UI/BSCombatHudWidget` | touches affichées sous les compétences, dans les invites et à l'étal |
 | `Match/BSMatchHeroRig.cpp` | champ de vision, force des secousses et des vibrations, aide à la visée |
+
+Libellés sans clé de traduction (« Confort », « Selon la qualité », « Échelle de rendu 3D… ») : à ajouter à `assets/i18n` avec les autres textes en
+dur des menus.
 
 Le patch chevauche la PR 500 (`BSMatchHud.cpp`, `BSMatchHeroRig.cpp`, `BSMenuSubsystem.cpp`) : `git apply --3way` si elle passe avant.
 
@@ -43,6 +46,7 @@ Tant qu'il n'est pas appliqué, l'écran des options écrit encore dans l'ancien
 
 Écran de fin : `UBSProfileSubsystem::OnMatchRecorded` donne le bilan de maîtrise (points, rang, objectifs) juste après l'annonce de la
 fin ; `GetStore().GetLastReport()` le garde jusqu'à la partie suivante.
+`GetStore().HasUnkeptMatches()` : la partie finie attend encore d'être écrite (l'indicateur le dit déjà au joueur).
 
 ## Pour l'écran des options et la page des commandes
 
@@ -72,7 +76,8 @@ Les menus eux-mêmes gardent des touches fixes : un joueur ne peut pas s'enferme
 
 Le profil et les réglages sont poussés sur le disque (quelques ms) : début ou fin de partie, écrans de menu, jamais en plein combat.
 Le verrou (toutes les 60 s) et le repère de partie en cours sont écrits sans attendre le disque. Une sauvegarde
-échouée est réessayée chaque minute, sans attente, puis à la fermeture. Ne pas appeler
+échouée est réessayée chaque minute, sans attente, puis à la fermeture.
+La lecture seule (autre jeu ouvert, fichier tenu) prend fin d'elle-même hors combat : le profil est relu et les parties finies s'y ajoutent. Ne pas appeler
 `Unlock`, `MarkGuideSeen` ou `Save` pendant une vague.
 
 Dans l'éditeur, deux joueurs PIE partagent `Get()` (le dernier ouvert) et le même dossier : lancer deux jeux avec `-BSProfil=a` et
@@ -86,11 +91,11 @@ relever et reposer cet état (`ABSMatchDirector`) : tant qu'il manque, aucune pa
 ## Vérifier
 
 ```bash
-bash unreal/tools/cloud-tests/run.sh core          # 54 tests
+bash unreal/tools/cloud-tests/run.sh core          # 59 tests
 bash unreal/tools/cloud-tests/check-engine.sh
 ```
 
 Références Godot : `modules/core.golden.gd`, à relancer si `meta.json` ou `progression.json` change.
 
-**Attend le PC** : compilation MSVC ; touches sur un clavier AZERTY (`bs.Core.KeyLayout` 0 QWERTY, 1 Windows, 2 AZERTY) ; coupure du jeu
+**Attend le PC** : compilation MSVC ; effet de « Occlusion ambiante » avec Lumen ; Alt+Entrée gardé au lancement suivant ; touches sur un clavier AZERTY (`bs.Core.KeyLayout` 0 QWERTY, 1 Windows, 2 AZERTY) ; coupure du jeu
 en pleine partie puis relance (une défaite de plus) ; deux jeux ouverts à la fois ; premier lancement en 4K ; Alt+Entrée puis options ; place et lisibilité de l'indicateur de sauvegarde ; Maj+Alt (changement de clavier) en jeu.

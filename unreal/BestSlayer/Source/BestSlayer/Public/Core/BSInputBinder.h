@@ -47,7 +47,7 @@ public:
 	/** Nom de touche des réglages, depuis celui qu'Unreal annonce (capture dans l'écran des options). */
 	static std::string NameOf(const FKey& Key);
 	/** Le joueur vient d'enfoncer une de ses touches pour cette action : écrans et stations qui n'ont pas d'action Unreal. */
-	static bool WasJustPressed(const APlayerController& From, const TCHAR* Id);
+	static bool WasJustPressed(const APlayerController& From, const TCHAR* Id, bool bKeyboardOnly = false);
 	/** Première touche qui déclenche encore une action, fixe ou non, prête à afficher (« 1 », ou « ← » si 1 est prise) ; « — » sinon. */
 	FString LabelOf(const UInputAction* Action, bool bGamepad) const;
 
