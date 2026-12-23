@@ -8,3 +8,8 @@ Private/Waves/BSWavePlacer.cpp
 Private/Arena/Radome/BSRadomeLayout.cpp
 Private/Arena/Cour/BSCourLayout.cpp
 Private/Arena/Cour/BSCourLayoutTest.cpp
+Private/Arena/Cour/BSCourMesh.cpp
+Private/Arena/Cour/BSCourPieces.cpp
+Private/Arena/Cour/BSCourDecor.cpp
+Private/Arena/Cour/BSCourCourt.cpp
+Private/Arena/Cour/BSCourObservatory.cpp
