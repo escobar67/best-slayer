@@ -890,10 +890,6 @@ void FBSVfxSim::EmitZone(FBSVfxZone& Z, float Dt)
 
 void FBSVfxSim::ZoneLights(TArray<FBSVfxLight>& Out) const
 {
-	for (const FBSVfxLight& L : HeldLights)
-	{
-		Out.Add(L);
-	}
 	for (const FBSVfxZone& Z : Zones)
 	{
 		const float On = FBSVfxZone::Envelope(Z.Age, Z.Duration, Z.Kind.BirthS, Z.Kind.DeathS);
@@ -909,6 +905,13 @@ void FBSVfxSim::ZoneLights(TArray<FBSVfxLight>& Out) const
 		L.Energy = Z.Kind.LightEnergy * On * Z.Intensity
 			* (1.f + Z.Kind.Flicker * FBSVfxZone::FlickerAt(Z.Age * Z.Kind.FlickerHz) + 1.5f * Z.Kick);
 		L.RangeCm = (bLane ? Z.A * 0.75f : Z.A) * Z.Kind.LightRangeMult;
+		L.Life = 1.f;
+		Out.Add(L);
+	}
+	for (const FBSVfxLight& Steady : HeldLights)
+	{
+		FBSVfxLight L = Steady;
+		L.Age = L.Rise = 0.f; // pleine énergie : c'est l'appelant qui la dose à chaque image
 		L.Life = 1.f;
 		Out.Add(L);
 	}
@@ -954,12 +957,16 @@ int32 FBSVfxSim::Count(EBSVfxPart Kind) const
 
 // --- Maillages ------------------------------------------------------------------------------------------------------
 
-void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid) const
+void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid, FBSVfxMesh* Marks) const
 {
 	using namespace BSVfxSimDetail;
 	Glow.Reset();
 	Dust.Reset();
 	Solid.Reset();
+	if (Marks)
+	{
+		Marks->Reset();
+	}
 	BuildParticles(Camera, Glow, Dust, Solid);
 	for (const FBSVfxTongue& T : Tongues) { BuildTongue(T, Camera, Glow); }
 	for (const FBSVfxBlade& B : Blades) { BuildBlade(B, false, Glow); }
@@ -971,7 +978,7 @@ void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust,
 	for (const FBSVfxWave& W : Waves) { BuildWave(W, Glow, Solid); }
 	for (const FBSVfxTrail& T : Trails) { BuildTrail(T, Camera, Glow); }
 	for (const FBSVfxWisp& W : Wisps) { BuildWisp(W, Camera, Glow); }
-	for (const FBSVfxPips& P : Pips) { BuildPips(P, Camera, Glow); }
+	for (const FBSVfxPips& P : Pips) { BuildPips(P, Camera, Marks ? *Marks : Glow); }
 	for (const FBSVfxAnchor& A : Anchors)
 	{
 		// Un cadran de sept éclats, tourné vers l'œil : jamais l'un devant l'autre, le compte se lit sous tous les angles

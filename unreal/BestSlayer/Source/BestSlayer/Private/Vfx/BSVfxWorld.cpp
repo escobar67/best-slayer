@@ -31,6 +31,7 @@
 namespace BSVfxActor
 {
 	const TCHAR* const GlowPath = TEXT("/Game/BestSlayer/Materials/Vfx/M_VfxGlow.M_VfxGlow");
+	const TCHAR* const MarkPath = TEXT("/Game/BestSlayer/Materials/Vfx/M_VfxMark.M_VfxMark");
 	const TCHAR* const GlowFallback = TEXT("/Game/BestSlayer/Materials/Play/M_CombatFx.M_CombatFx");
 	const TCHAR* const DustPath = TEXT("/Game/BestSlayer/Materials/Vfx/M_VfxDust.M_VfxDust");
 	const TCHAR* const SolidPath = TEXT("/Game/BestSlayer/Materials/Vfx/M_VfxSolid.M_VfxSolid");
@@ -68,7 +69,8 @@ ABSVfxWorld::ABSVfxWorld()
 	GlowMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Glow"));
 	DustMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Dust"));
 	SolidMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Solid"));
-	UProceduralMeshComponent* const Surfaces[] = { GlowMesh.Get(), DustMesh.Get(), SolidMesh.Get() };
+	MarkMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Marks"));
+	UProceduralMeshComponent* const Surfaces[] = { GlowMesh.Get(), DustMesh.Get(), SolidMesh.Get(), MarkMesh.Get() };
 	for (UProceduralMeshComponent* Surface : Surfaces)
 	{
 		Surface->SetupAttachment(RootComponent);
@@ -79,6 +81,7 @@ ABSVfxWorld::ABSVfxWorld()
 	}
 	DustMesh->SetTranslucentSortPriority(3);
 	GlowMesh->SetTranslucentSortPriority(5);
+	MarkMesh->SetTranslucentSortPriority(8);
 }
 
 ABSVfxWorld* ABSVfxWorld::Find(const UObject* Context)
@@ -180,6 +183,7 @@ void ABSVfxWorld::BeginPlay()
 	bFireShown = Dress(GlowMesh, BSVfxActor::GlowPath, BSVfxActor::GlowFallback) != nullptr;
 	Dress(DustMesh, BSVfxActor::DustPath, nullptr);
 	Dress(SolidMesh, BSVfxActor::SolidPath, nullptr);
+	Dress(MarkMesh, BSVfxActor::MarkPath, BSVfxActor::GlowFallback);
 
 	for (int32 I = 0; I < Config.Budget.Lights; ++I)
 	{
@@ -640,6 +644,11 @@ void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
 		BSVfxRecipes::FantassinDash(Sim, Config, Feet, Event.Dir, C.DashSpeed * static_cast<float>(C.DashDurationTicks) * PerTick * MeterCm);
 		break;
 	case EBSCombatEvent::LungeStart:
+		bChargeFull = false;
+		if (Combat->GetCombat().IsReturnCutActive())
+		{
+			BSVfxRecipes::FantassinReturnSlash(Sim, Config, Feet + FVector(0, 0, 115), Event.Dir, 240.f, 60.f, 1.f, -8.f);
+		}
 		BSVfxRecipes::FantassinThrust(Sim, Config, Feet, Event.Dir,
 			Event.bCharge ? Event.Reach * MeterCm : C.DashAttackStrikeSpeed * static_cast<float>(C.DashAttackStrikeTicks) * PerTick * MeterCm,
 			Event.bCharge ? Event.Ratio : 0.f);
@@ -653,6 +662,24 @@ void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
 		{
 			BSVfxRecipes::FantassinFinisher(Sim, Config, Feet, Combat->GetCombat().AttackDir(), Event.Reach * MeterCm);
 		}
+		if (Event.IsFirstActive() && !Event.bMoulinet && !Event.bDisc && Combat->GetCombat().IsReturnCutActive())
+		{
+			// Même côté que l'entaille d'ABSCombatFx
+			const float Side = Event.bFinisher || Event.Step % 2 == 0 ? 1.f : -1.f;
+			BSVfxRecipes::FantassinReturnSlash(Sim, Config, Feet + FVector(0, 0, 115), Combat->GetCombat().AttackDir(), Event.Reach * MeterCm,
+				FMath::Max(C.HalfAngleDeg, 45.f), Side, Event.bFinisher ? 30.f : 20.f * Side);
+		}
+		break;
+	case EBSCombatEvent::DashCatch:
+		BSVfxRecipes::FantassinDashCatch(Sim, Config, Feet + FVector(0, 0, 110), HeroFacing());
+		break;
+	case EBSCombatEvent::ChargeStart:
+	case EBSCombatEvent::ChargeCancel:
+		bChargeFull = false;
+		ChargePulseAt = 0.f;
+		break;
+	case EBSCombatEvent::ChargeReady:
+		BSVfxRecipes::FantassinChargeReady(Sim, Config, Feet, HeroFacing());
 		break;
 	case EBSCombatEvent::RisingSlash:
 		BSVfxRecipes::FantassinRising(Sim, Config, Feet, Event.Dir, Event.Reach * MeterCm, Event.bFinisher);
@@ -684,8 +711,10 @@ void ABSVfxWorld::OnFantassinKit(const FBSFantassinEventData& Event)
 	switch (Event.Type)
 	{
 	case EBSFantassinEvent::BladeThrow:
+		BSVfxRecipes::FantassinBladeThrow(Sim, Config, At, Event.Dir);
+		break;
 	case EBSFantassinEvent::SpinThrow:
-		BSVfxRecipes::FantassinBladeThrow(Sim, Config, At, Event.Dir, Event.Type == EBSFantassinEvent::SpinThrow);
+		BSVfxRecipes::FantassinSpinThrow(Sim, Config, At, Event.Dir, Event.Count, Event.Radius * MeterCm);
 		break;
 	case EBSFantassinEvent::BladeTurn:
 		if (!Event.bFromUlt)
@@ -700,7 +729,7 @@ void ABSVfxWorld::OnFantassinKit(const FBSFantassinEventData& Event)
 		BSVfxRecipes::FantassinEmpriseRip(Sim, Config, At, HeroFeet() + FVector(0, 0, 110), Event.Count);
 		break;
 	case EBSFantassinEvent::EmpriseBurst:
-		BSVfxRecipes::FantassinEmpriseBurst(Sim, Config, Ground, Event.Radius * MeterCm);
+		BSVfxRecipes::FantassinEmpriseBurst(Sim, Config, At, Ground, Event.Radius * MeterCm);
 		break;
 	case EBSFantassinEvent::UltWindup:
 		StormAt = static_cast<float>(GetWorld()->GetTimeSeconds());
@@ -726,7 +755,7 @@ void ABSVfxWorld::FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS
 
 	const FBSHeroCombat& Logic = Combat.GetCombat();
 	const float Charge = Logic.IsCharging() ? Logic.ChargeRatio() : -1.f;
-	if (Charge >= 0.f && NowS >= ChargePulseAt)
+	if (Logic.IsCharging() && NowS >= ChargePulseAt)
 	{
 		ChargePulseAt = NowS + PulseEveryS;
 		BSVfxRecipes::FantassinCharge(Sim, Config, Feet, HeroFacing(), Charge, bChargeFull);
@@ -751,12 +780,27 @@ void ABSVfxWorld::FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS
 	const UBSModelPresenter* Presenter = Body ? Body->FindComponentByClass<UBSModelPresenter>() : nullptr;
 	const bool bRealBlade = Presenter && Presenter->ShowsKitProps();
 	const bool bEmbers = NowS >= BladeEmberAt;
+	const int32 CutTicks = Combat.GetKit().GetConfig().ReturnCutTicks;
+	if (Logic.ReturnCutLeft() > 0 && CutTicks > 0)
+	{
+		// Tranche de retour prête : l'épée porte l'énergie de la lame jusqu'au prochain coup
+		FVector Guard = Feet + FVector(0, 0, 100) + BSVfxMath::Yaw(HeroFacing(), 90.f) * 45.0;
+		FVector Tip = Guard + HeroFacing() * 80.0 + FVector(0, 0, 45);
+		if (Presenter)
+		{
+			Presenter->WeaponLine(Guard, Tip);
+		}
+		BSVfxRecipes::FantassinSwordLit(Sim, Config, Guard, Tip, 0.5f + 0.5f * static_cast<float>(Logic.ReturnCutLeft()) / static_cast<float>(CutTicks), NowS);
+	}
 	for (const FBSBladeView& View : Views)
 	{
-		if (View.bEnergy || !bRealBlade)
+		// Voile d'énergie léger sur la vraie lame : l'acier seul se perd dans le décor sombre
+		const float Power = View.bEnergy ? 0.8f : (bRealBlade ? 0.35f : 1.f);
+		BSVfxRecipes::FantassinBladeCross(Sim, Config, View.Location, BSVfxRecipes::FantassinBladeAxis(Config, View.Course),
+			BSVfxRecipes::FantassinBladeSpin(View.Id, NowS), 1.f, Power);
+		if (!View.bEnergy)
 		{
-			BSVfxRecipes::FantassinBladeCross(Sim, Config, View.Location, BSVfxRecipes::FantassinBladeAxis(Config, View.Course),
-				BSVfxRecipes::FantassinBladeSpin(View.Id, NowS), 1.f, View.bEnergy ? 0.8f : 1.f);
+			BSVfxRecipes::FantassinBladeLight(Sim, Config, View.Location);
 		}
 		if (!View.bEnergy && bEmbers)
 		{
@@ -1057,14 +1101,19 @@ void ABSVfxWorld::OnBreche(const FBSBrecheEventInfo& Event)
 	case EBSBrecheEventKind::RamStart:
 		BSVfxRecipes::BrecheRam(Sim, Config, Feet, Dir);
 		break;
-	case EBSBrecheEventKind::ChargeReady:
-		BSVfxRecipes::BrecheCharge(Sim, Config, HeroFeet(), 0.5f, false);
+	case EBSBrecheEventKind::ChargePulse:
+		// Rien sur ChargeReady, comme Godot : un éclat hors cadence casserait la montée
+		BSVfxRecipes::BrecheCharge(Sim, Config, HeroFeet(), Event.Ratio, false);
 		break;
 	case EBSBrecheEventKind::ChargeFull:
 		BSVfxRecipes::BrecheCharge(Sim, Config, HeroFeet(), 1.f, true);
 		break;
 	case EBSBrecheEventKind::Push:
 		BSVfxRecipes::BrechePush(Sim, Config, Feet, Dir, Event.RadiusCm, Event.HalfAngleDeg);
+		break;
+	case EBSBrecheEventKind::Leap:
+		// Ouverte dans le sens du saut (Godot : à l'opposé de la caméra) : elle montre où part Brèche
+		BSVfxRecipes::BrecheLeap(Sim, Config, Ground, Dir);
 		break;
 	case EBSBrecheEventKind::PlungeLand:
 		BSVfxRecipes::BrecheDisc(Sim, Config, Ground, HeroFacing(), Event.RadiusCm, 0.28f, 0.8f);
@@ -1230,7 +1279,7 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 
 	FVector Camera;
 	Eye(Camera);
-	Sim.Build(Camera, GlowBuffer, DustBuffer, SolidBuffer);
+	Sim.Build(Camera, GlowBuffer, DustBuffer, SolidBuffer, &MarkBuffer);
 	for (const TPair<FName, FOverlay>& Overlay : Overlays)
 	{
 		Overlay.Value(Camera, GlowBuffer, DustBuffer);
@@ -1238,6 +1287,7 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	PushMesh(GlowMesh, GlowBuffer, GlowTier);
 	PushMesh(DustMesh, DustBuffer, DustTier);
 	PushMesh(SolidMesh, SolidBuffer, SolidTier);
+	PushMesh(MarkMesh, MarkBuffer, MarkTier);
 	PushLights();
 	PushCraters();
 }

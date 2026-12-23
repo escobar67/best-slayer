@@ -51,6 +51,9 @@ public:
 	/** Relance la partie (console). */
 	UFUNCTION(Exec) void BSMatchRestart();
 
+	/** Relâche déplacement, visée et attaque tenus : à appeler quand les commandes sont coupées. */
+	void ReleaseHero();
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
@@ -62,7 +65,6 @@ private:
 	void Buy(int32 Index);
 	void SetHalted(bool bOn);
 	void Launch();
-	void ReleaseHero();
 	/** Vrai au second appui ; le premier arme seulement. */
 	bool Confirm(EConfirm What);
 	void NewGameFromPause();

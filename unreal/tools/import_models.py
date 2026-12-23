@@ -466,18 +466,19 @@ def tidy_names(model, destination):
     return renames
 
 
-LOD_COUNT = 3  # LOD0 + 2 réductions automatiques d'Unreal (foule d'ennemis, boss lointain)
+LOD_COUNT = 3  # LOD0 + 2 réductions automatiques d'Unreal (héros et boss lointains)
 
 
-def make_lods(destination):
-    """LOD automatiques du SkeletalMesh (réduction du moteur). Renvoie le nombre de LOD, ou l'erreur si l'API a
-    changé : le rapport le dit au lieu de bloquer l'import."""
+def make_lods(destination, count=LOD_COUNT):
+    """LOD automatiques du SkeletalMesh (réduction du moteur). count = models.json > lods (1 = maillage plein seul :
+    ennemis Tripo de 6 000 triangles, que la réduction par défaut d'Unreal affichait réduits dès 3 à 5 m, contrôle
+    AAA R23). Renvoie le nombre de LOD, ou l'erreur si l'API a changé : le rapport le dit au lieu de bloquer l'import."""
     try:
         subsystem = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
         for path in unreal.EditorAssetLibrary.list_assets(destination, recursive=False, include_folder=False):
             mesh = unreal.load_asset(str(path))
             if isinstance(mesh, unreal.SkeletalMesh):
-                subsystem.regenerate_lod(mesh, LOD_COUNT, False, False)
+                subsystem.regenerate_lod(mesh, count, False, False)
                 unreal.EditorAssetLibrary.save_loaded_asset(mesh)
                 return subsystem.get_lod_count(mesh)
     except Exception as error:  # noqa: BLE001 — noté dans le rapport
@@ -499,7 +500,7 @@ def main():
             continue
         import_glb(source, destination, model)
         entry["renommages"] = tidy_names(model, destination)
-        entry["lods"] = make_lods(destination)
+        entry["lods"] = make_lods(destination, int(model.get("lods", LOD_COUNT)))
         for path in unreal.EditorAssetLibrary.list_assets(destination, recursive=True, include_folder=False):
             asset = unreal.load_asset(str(path))
             if asset:

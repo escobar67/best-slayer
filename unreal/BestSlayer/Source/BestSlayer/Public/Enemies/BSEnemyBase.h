@@ -110,6 +110,9 @@ public:
 	float HealthScale = 1.f;
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Ennemi")
 	float DamageScale = 1.f;
+	/** Mutateur « Cadence Folle » (mutator_set.gd > apply_to_enemy) : récupération et intervalle de tir × cette valeur. Posé avant BeginPlay. */
+	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Ennemi")
+	float AttackCooldownScale = 1.f;
 
 	UPROPERTY(BlueprintAssignable) FBSEnemyPhaseChanged OnPhaseChanged;
 	UPROPERTY(BlueprintAssignable) FBSEnemyDied OnDied;

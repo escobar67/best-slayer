@@ -417,17 +417,20 @@ public:
 	void Clear();
 
 	/** Glow : additif ; Dust : bouffées triées de loin en près ; Solid : pierre et métal éclairés. */
-	void Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid) const;
+	void Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid) const { Build(Camera, Glow, Dust, Solid, nullptr); }
+	/** Marks, s'il est donné, reçoit les marques d'Emprise à part : leur matière passe devant les corps. */
+	void Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid, FBSVfxMesh* Marks) const;
 
 	bool IsEmpty() const;
 	int32 Count(EBSVfxPart Kind) const;
 	const TArray<FBSVfxLight>& GetLights() const { return Lights; }
-	/** Lumières continues des zones de cette image, à la suite des lumières brèves. */
+	/** Lumières continues de cette image (zones, lumières tenues), à la suite des lumières brèves. */
 	void ZoneLights(TArray<FBSVfxLight>& Out) const;
 	const TArray<FBSVfxCrater>& GetCraters() const { return Craters; }
 	const TArray<FBSVfxWave>& GetWaves() const { return Waves; }
 	const TArray<FBSVfxZone>& GetZones() const { return Zones; }
 	const TArray<FBSVfxTongue>& GetTongues() const { return Tongues; }
+	const TArray<FBSVfxBlade>& GetHeld() const { return Held; }
 	const TArray<FBSVfxTongue>& GetHeldTongues() const { return HeldTongues; }
 	const TArray<FBSVfxBlade>& GetBlades() const { return Blades; }
 	const TArray<FBSVfxSpear>& GetSpears() const { return Spears; }
