@@ -109,6 +109,37 @@ BS_TEST(FBSPvpVitalsPlayTest, "BestSlayer.PvP.CombatAffichage")
 	Run(0.1f);
 	BS_TRUE("la traînée garde l'ancienne vie", V.Monsters[0].Trail > 0.55f);
 	BS_TRUE("combat : tout tient", BSPvpVitalsUtil::Fits(V, Hud, "combat"));
+	// Dangers hors de l'image : une flèche chacun, sous toutes les largeurs, sans toucher la vie ni les capacités
+	const auto Threat = [](FBSMatchThreat::EKind Kind, double X, double Y, float DistM)
+	{
+		FBSMatchThreat T;
+		T.Kind = Kind;
+		T.Way = FVector2D(X, Y).GetSafeNormal();
+		T.DistM = DistM;
+		return T;
+	};
+	BSPvpRec::FCanvas Calm;
+	V.DrawWorld(Calm);
+	F.Threats = {Threat(FBSMatchThreat::EKind::Shot, 0.2, 1.0, 9.f), Threat(FBSMatchThreat::EKind::Windup, -1.0, 0.3, 4.f),
+		Threat(FBSMatchThreat::EKind::Boss, 1.0, -0.4, 18.f), Threat(FBSMatchThreat::EKind::Foe, 0.8, 0.8, 12.f)};
+	Run(0.05f);
+	BSPvpRec::FCanvas Warned;
+	V.DrawWorld(Warned);
+	BS_TRUE("les flèches se dessinent", Warned.Triangles > Calm.Triangles + 20);
+	for (const float W : {1920.f, 1440.f, 2520.f})
+	{
+		for (int32 I = 0; I < 32; ++I)
+		{
+			const double Turn = 2.0 * PI * I / 32.0;
+			const FBSMenuPoint At = FBSPvpVitals::ThreatAt(W, FVector2D(FMath::Cos(Turn), FMath::Sin(Turn)));
+			const FBSMenuRect Room{At.X - 30.f, At.Y - 30.f, 60.f, 60.f};
+			const auto Hits = [&Room](const FBSMenuRect& R) { return Room.X < R.Right() && R.X < Room.Right() && Room.Y < R.Bottom() && R.Y < Room.Bottom(); };
+			BS_FALSE("flèche hors de la vie et des capacités", Hits(V.VitalsRect()) || Hits(V.SkillsRect(W)));
+			BS_TRUE("flèche dans l'image, hors du viseur", Room.X > 0.f && Room.Right() < W && FMath::Square(At.X - W * 0.5f) + FMath::Square(At.Y - 540.f) > 230.f * 230.f);
+		}
+	}
+	BS_TRUE("dangers : tout tient", BSPvpVitalsUtil::Fits(V, Hud, "combat_dangers"));
+	F.Threats.Reset();
 	// Boss commun : sa barre tient entre les deux jauges
 	V.StartBoss({0.66f, 0.33f}, 1.f);
 	F.bBoss = true;
@@ -125,6 +156,17 @@ BS_TEST(FBSPvpVitalsPlayTest, "BestSlayer.PvP.CombatAffichage")
 	BSPvpRec::FCanvas BossBar;
 	V.DrawScreen(BossBar);
 	BS_TRUE("le boss est nommé", BossBar.HasText(TEXT("Le Contremaître")));
+	BS_TRUE("le déséquilibre est nommé", BossBar.HasText(TEXT("DÉSÉQUILIBRE")) && !BossBar.HasText(TEXT("◆")));
+	// Chaque coup lourd le monte, puis l'étourdissement prend sa place
+	V.Boss.SetStagger(30.f, 100.f);
+	BS_NEAR("il monte", V.Boss.StaggerRatio(), 0.3, 1e-4);
+	BS_TRUE("déséquilibre : tout tient", BSPvpVitalsUtil::Fits(V, Hud, "combat_boss_desequilibre"));
+	V.Boss.SetStunned();
+	BSPvpRec::FCanvas Stunned;
+	V.DrawScreen(Stunned);
+	BS_TRUE("l'étourdissement est écrit", Stunned.HasText(TEXT("ÉTOURDI")) && !Stunned.HasText(TEXT("DÉSÉQUILIBRE")));
+	BS_TRUE("étourdi : tout tient", BSPvpVitalsUtil::Fits(V, Hud, "combat_boss_etourdi"));
+	V.Boss.SetStagger(0.f, 100.f);
 	const FBSPvpVitalsConfig Look = FBSPvpVitalsConfig::Load(BSPvpTestData::Hud(), FBSHudTuning());
 	BS_TRUE("sa vie n'est pas rouge", Look.BossFill.R - Look.BossFill.B < 0.12f && Look.BossTop.R - Look.BossTop.B < 0.12f);
 	// À terre, puis question d'abandon

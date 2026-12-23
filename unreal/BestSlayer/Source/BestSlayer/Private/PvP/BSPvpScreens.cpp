@@ -9,6 +9,7 @@
 #include "Core/BSSettingsSubsystem.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
+#include "Enemies/BSEnemyProjectile.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
@@ -44,6 +45,9 @@ namespace BSPvpScreensImpl
 	constexpr float BarEliteFarM = 48.f;
 	constexpr float BarWidthPx = 74.f;
 	constexpr float BarEliteK = 1.45f;
+	/** Flèches de danger : au plus quatre (hud_danger.gd), pour ce qui sort de 95 % de l'image. */
+	constexpr int32 MaxThreats = 4;
+	constexpr float ThreatSafe = 0.95f;
 	/** Marge de portée du viseur (m), celle du HUD de la partie solo. */
 	constexpr float AimMarginM = 0.5f;
 	/** Hauteur visible des murs du Débordement : leur collision monte bien plus haut. */
@@ -609,6 +613,49 @@ void UBSPvpHudWidget::ReadMonsters(FBSPvpVitalsFrame& Out, float Dt)
 	}
 }
 
+void UBSPvpHudWidget::ReadThreats(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out) const
+{
+	const ABSPvpDirector* D = Director.Get();
+	const APlayerController* PC = GetOwningPlayer();
+	const APlayerCameraManager* Camera = PC ? PC->PlayerCameraManager.Get() : nullptr;
+	const AActor* Hero = Me.Body.Get();
+	if (!Hero || !Camera || Me.bDown || D->GetMatch()->IsFinished())
+	{
+		return;
+	}
+	const FVector Here = Hero->GetActorLocation();
+	const FVector Lens = Camera->GetCameraLocation();
+	const FRotator View = Camera->GetCameraRotation();
+	const float TanHalf = FMath::Tan(FMath::DegreesToRadians(Camera->GetFOVAngle() * 0.5f));
+	const auto Look = [&](const FVector& At, FBSMatchThreat::EKind Kind)
+	{
+		FBSMatchThreat T;
+		T.Kind = Kind;
+		T.DistM = static_cast<float>(FVector::Dist(Here, At)) / 100.f;
+		if (T.DistM > BSMatchPlay::ThreatFarM) { return; }
+		T.Way = BSMatchPlay::EdgeWay(View.UnrotateVector(At - Lens), TanHalf, BaseWidth / IBSPvpCanvas::Height, BSPvpScreensImpl::ThreatSafe);
+		if (T.Way.SizeSquared() > 0.5) { Out.Threats.Add(T); }
+	};
+	if (const ABSBossBase* Big = SeenBoss.Get(); Big && !Big->IsDead()) { Look(Big->GetActorLocation(), FBSMatchThreat::EKind::Boss); }
+	// De l'autre côté du mur, un monstre ne peut rien au héros : il ne se signale pas
+	const auto SideOf = [D](const FVector& At) { return BSWaveWorld::ToArena(At, D->GetActorLocation()).X; };
+	const double Mine = SideOf(Here);
+	for (const ABSPvpDirector::FBody& B : D->GetBodies())
+	{
+		const ABSEnemyBase* Foe = B.Enemy.Get();
+		if (Foe && !Foe->IsDead() && Mine * SideOf(Foe->GetActorLocation()) > 0.0)
+		{
+			Look(Foe->GetActorLocation(), Foe->IsWindingUp() ? FBSMatchThreat::EKind::Windup : FBSMatchThreat::EKind::Foe);
+		}
+	}
+	for (TActorIterator<ABSEnemyProjectile> It(GetWorld()); It; ++It)
+	{
+		const FVector At = It->GetActorLocation();
+		if (!It->IsReflected() && Mine * SideOf(At) > 0.0 && FVector::DotProduct(It->GetDirection(), Here - At) > 0.0) { Look(At, FBSMatchThreat::EKind::Shot); }
+	}
+	BSMatchPlay::PickThreats(Out.Threats, BSPvpScreensImpl::MaxThreats);
+}
+
 void UBSPvpHudWidget::ReadPlayers(FBSPvpHudFrame& Out, float Dt)
 {
 	const ABSPvpDirector* D = Director.Get();
@@ -733,6 +780,7 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	FBSPvpVitalsFrame Life;
 	ReadVitals(*Me, Life);
 	ReadMonsters(Life, Dt);
+	ReadThreats(*Me, Life);
 	Vitals->Update(Dt, Life);
 	FBSPvpHudFrame Frame;
 	Frame.LocalSlot = D->LocalSlot;

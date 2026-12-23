@@ -1308,10 +1308,11 @@ void UBSBrecheComponent::Stun(uint64 Id, float Seconds)
 
 void UBSBrecheComponent::PullToward(uint64 Id, const FVector& Center, float Strength)
 {
-	// `enemy_base.gd > pull_toward` : jamais un boss ; vitesse vers le centre × (1 − résistance au recul)
-	AActor* A = ActorOf(Id);
+	// `enemy_base.gd > pull_toward` : seuls les monstres sont tirés, jamais un boss, un héros adverse ni un Fanal ;
+	// vitesse vers le centre × (1 − résistance au recul)
+	ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(ActorOf(Id));
 	FVector Feet;
-	if (!A || A->ActorHasTag(TEXT("Boss")) || !TargetFeet(Id, Feet))
+	if (!Enemy || Enemy->ActorHasTag(TEXT("Boss")) || !TargetFeet(Id, Feet))
 	{
 		return;
 	}
@@ -1320,17 +1321,13 @@ void UBSBrecheComponent::PullToward(uint64 Id, const FVector& Center, float Stre
 	{
 		return;
 	}
-	float Resist = 0.f;
-	if (const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(A))
-	{
-		const UGameInstance* Game = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
-		const UBSGameDataSubsystem* GameData = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
-		const FBSEnemyData* EnemyData = GameData ? GameData->FindEnemy(Enemy->EnemyId) : nullptr;
-		Resist = EnemyData ? EnemyData->KnockbackResist : 0.f;
-	}
+	const UGameInstance* Game = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+	const UBSGameDataSubsystem* GameData = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
+	const FBSEnemyData* EnemyData = GameData ? GameData->FindEnemy(Enemy->EnemyId) : nullptr;
+	const float Resist = EnemyData ? EnemyData->KnockbackResist : 0.f;
 	Pulls.RemoveAll([Id](const FPull& Existing) { return Existing.Id == Id; });
 	FPull Pull;
-	Pull.Actor = A;
+	Pull.Actor = Enemy;
 	Pull.Id = Id;
 	Pull.Direction = Flat.GetSafeNormal();
 	Pull.Speed = Strength * (1.f - FMath::Clamp(Resist, 0.f, 1.f));

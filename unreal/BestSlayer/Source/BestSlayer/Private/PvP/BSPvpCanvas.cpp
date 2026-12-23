@@ -340,6 +340,12 @@ FString BSPvpText::Head(const FString& Text)
 	return Text.Mid(0, N);
 }
 
+FString BSPvpText::Bare(const FString& Text)
+{
+	const FString Mark = TEXT("◆ ");
+	return Text.StartsWith(Mark) ? Text.Mid(Mark.Len(), Text.Len() - Mark.Len()) : Text;
+}
+
 void BSPvpText::Complete(FBSMenuTexts& Texts)
 {
 	const TCHAR* const Added[][2] = {

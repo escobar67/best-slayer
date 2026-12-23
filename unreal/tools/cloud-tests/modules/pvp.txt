@@ -26,6 +26,8 @@ Private/PvP/BSPvpFanalModel.cpp
 Private/PvP/BSPvpFx.cpp
 Private/PvP/BSPvpDuelGuard.cpp
 Private/PvP/BSPvpOfferBand.cpp
+# Flèches de danger : règles du HUD solo
+Private/Match/BSMatchPlay.cpp
 # Bande de cartes : règles et aperçus de l'écran solo
 Private/UI/BSOfferModels.cpp
 Private/UI/Hud/BSRunHudStats.cpp

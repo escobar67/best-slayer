@@ -13,6 +13,11 @@ namespace BSPvpVitalsImpl
 	const FBSMenuColor Well{0.03f, 0.025f, 0.02f, 0.92f};
 	constexpr float FrameH = 31.f;
 	constexpr float HurtLifeS = 0.9f;
+	/** Déséquilibre du boss : écart sous sa vie, mot, trait (px). */
+	constexpr float StaggerGapPx = 9.f;
+	constexpr float StaggerWordPx = 18.f;
+	constexpr float StaggerWidthPx = 420.f;
+	constexpr float StaggerHighPx = 7.f;
 	constexpr float BossTopPx = 58.f;
 	constexpr float BossNamePx = 28.f;
 	constexpr float MonsterTrailHoldS = 0.25f;
@@ -228,6 +233,7 @@ void FBSPvpVitals::DrawWorld(IBSPvpCanvas& C) const
 	}
 	DrawAim(C);
 	DrawHurt(C);
+	DrawThreats(C);
 	C.Flush();
 }
 
@@ -367,6 +373,29 @@ void FBSPvpVitals::DrawBoss(IBSPvpCanvas& C) const
 		Diamond(C, At, 8.f + (bReduceMotion ? 0.f : 14.f * (1.f - Burst) * (Burst > 0.f ? 1.f : 0.f)), Cfg.BossBack.WithA(Burst > 0.f ? 0.f : 1.f));
 		Diamond(C, At, Burst > 0.f ? 6.f + 14.f * (1.f - Burst) : 5.f, Cfg.BossTrail.WithA(Burst > 0.f ? Burst : (Boss.Shown() < Boss.Anchors()[I] ? 0.4f : 1.f)));
 	}
+	DrawStagger(C, R.Bottom() + StaggerGapPx);
+}
+
+void FBSPvpVitals::DrawStagger(IBSPvpCanvas& C, float Top) const
+{
+	using namespace BSPvpVitalsImpl;
+	// Une ligne entre la vie et le partage du boss : le mot, puis le trait qui monte à chaque coup lourd
+	const bool bStun = Boss.IsStunned();
+	const FString Word = BSPvpText::Bare(Texts->Get(bStun ? TEXT("hud.etourdi") : TEXT("hud.desequilibre")));
+	const FBSMenuColor Tone = bStun ? White(1.f) : Cfg.BossTrail;
+	const float WordW = C.TextWidth(Word, Tech, StaggerWordPx);
+	const float Left = C.Width() * 0.5f - (WordW + 12.f + StaggerWidthPx) * 0.5f;
+	C.Text(Left, Top, Word, Tech, StaggerWordPx, bStun ? Tone : Cfg.Pal.Ink.WithA(0.85f));
+	const FBSMenuRect R{Left + WordW + 12.f, Top + StaggerWordPx * 0.66f - StaggerHighPx * 0.5f, StaggerWidthPx, StaggerHighPx};
+	if (bStun)
+	{
+		// Fenêtre où frapper : toute la jauge blanche, avec un halo qui respire
+		const float Beat = bReduceMotion ? 0.6f : 0.5f + 0.5f * FMath::Sin(TimeS * 2.f * PI * 3.f);
+		C.Rect(R.Grow(5.f), White(0.28f * Beat));
+	}
+	C.Rect(R.Grow(1.5f), Black(0.75f));
+	C.Rect(R, Cfg.BossBack);
+	C.Rect(FBSMenuRect{R.X, R.Y, R.W * Boss.StaggerRatio(), R.H}, Tone);
 }
 
 void FBSPvpVitals::DrawAim(IBSPvpCanvas& C) const
@@ -432,6 +461,55 @@ void FBSPvpVitals::DrawHurt(IBSPvpCanvas& C) const
 	constexpr float Half = 0.42f;
 	C.Arc(Mid, 210.f, At - Half, At + Half, 9.f, Black(0.5f * A));
 	C.Arc(Mid, 210.f, At - Half, At + Half, 5.f, Cfg.Pal.Alert.WithA(A));
+}
+
+FBSMenuPoint FBSPvpVitals::ThreatAt(float W, const FVector2D& Way)
+{
+	const float X = static_cast<float>(Way.X);
+	const float Y = static_cast<float>(Way.Y);
+	const float Reach = FMath::Min(W * 0.32f / FMath::Max(FMath::Abs(X), 0.001f), BSPvpVitalsImpl::ViewH * 0.24f / FMath::Max(FMath::Abs(Y), 0.001f));
+	return FBSMenuPoint{W * 0.5f + X * Reach, BSPvpVitalsImpl::ViewH * 0.5f + Y * Reach};
+}
+
+void FBSPvpVitals::DrawThreats(IBSPvpCanvas& C) const
+{
+	using namespace BSPvpVitalsImpl;
+	if (Frame.bDown || Frame.bQuitAsk)
+	{
+		return;
+	}
+	for (const FBSMatchThreat& T : Frame.Threats)
+	{
+		// Encre pour les monstres (l'orange serait l'équipe adverse, `debordement_hud.gd`), rouge pour le boss commun
+		const bool bNow = T.Kind != FBSMatchThreat::EKind::Foe;
+		const bool bBoss = T.Kind == FBSMatchThreat::EKind::Boss;
+		const bool bWindup = T.Kind == FBSMatchThreat::EKind::Windup;
+		const float Near = BSMatchPlay::ThreatAlpha(T.DistM);
+		const float A = bNow ? FMath::Max(Near, 0.75f) : 0.6f * Near;
+		const float Beat = bWindup && !bReduceMotion ? 1.f + 0.18f * FMath::Abs(FMath::Sin(TimeS * 9.f)) : 1.f;
+		const float K = Beat * (bBoss ? 1.5f : (bNow ? 1.2f : 0.85f));
+		const FBSMenuPoint At = ThreatAt(C.Width(), T.Way);
+		const float Dx = static_cast<float>(T.Way.X);
+		const float Dy = static_cast<float>(T.Way.Y);
+		const auto Spot = [&](float Along, float Aside) { return FBSMenuPoint{At.X + (Dx * Along - Dy * Aside) * K, At.Y + (Dy * Along + Dx * Aside) * K}; };
+		const FBSMenuColor Tone = (bBoss ? Cfg.Pal.Alert : Cfg.Pal.Ink).WithA(A);
+		const TArray<FBSMenuPoint> Head{Spot(17.f, 0.f), Spot(-9.f, 13.f), Spot(-4.f, 0.f), Spot(-9.f, -13.f)};
+		C.Outline(Head, 5.f, Black(0.75f * A));
+		C.Fill(Head, Tone);
+		if (bWindup)
+		{
+			// Coup imminent : une barre derrière la pointe, lisible sans la couleur
+			C.Line(Spot(-16.f, 13.f), Spot(-16.f, -13.f), 7.f, Black(0.75f * A));
+			C.Line(Spot(-16.f, 13.f), Spot(-16.f, -13.f), 3.5f, Tone);
+		}
+		else if (T.Kind == FBSMatchThreat::EKind::Shot)
+		{
+			// Tir qui arrive : une boule derrière la pointe
+			const FBSMenuPoint Ball = Spot(-17.f, 0.f);
+			C.Arc(Ball, 3.f, 0.f, 2.f * PI, 9.f, Black(0.75f * A));
+			C.Arc(Ball, 2.5f, 0.f, 2.f * PI, 5.f, Tone);
+		}
+	}
 }
 
 void FBSPvpVitals::DrawDown(IBSPvpCanvas& C) const

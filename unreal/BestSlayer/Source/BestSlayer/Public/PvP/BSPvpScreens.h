@@ -92,6 +92,8 @@ private:
 	void Leave();
 	void ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out);
 	void ReadMonsters(FBSPvpVitalsFrame& Out, float Dt);
+	/** Flèches de danger : boss commun, monstres de la moitié où se tient le héros, tirs qui viennent vers lui. */
+	void ReadThreats(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out) const;
 	void ReadPlayers(FBSPvpHudFrame& Out, float Dt);
 	void WatchBoss();
 	void WatchRig(UBSMatchHeroRig* Rig);

@@ -105,6 +105,8 @@ namespace BSPvpText
 {
 	/** Nombre de lettres (texte UTF-8 au cloud, UTF-16 dans Unreal). */
 	BESTSLAYER_API int32 Letters(const FString& Text);
+	/** Sans le losange de tête de certains textes du jeu (« ◆ DÉSÉQUILIBRE »). */
+	BESTSLAYER_API FString Bare(const FString& Text);
 	/** Remplace chaque {clé} ; une clé inconnue reste telle quelle. */
 	BESTSLAYER_API FString Fill(const FString& Template, const TArray<FBSPvpArg>& Args);
 	/** Mots séparés par des espaces (espaces insécables gardées). */

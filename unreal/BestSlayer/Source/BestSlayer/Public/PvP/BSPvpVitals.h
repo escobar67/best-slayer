@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Match/BSMatchPlay.h"
 #include "PvP/BSPvpCanvas.h"
 #include "PvP/BSPvpConfig.h"
 #include "UI/BSHudModels.h"
@@ -61,6 +62,8 @@ struct BESTSLAYER_API FBSPvpVitalsFrame
 	float BossMaxHealth = 1.f;
 	FString BossName;
 	TArray<FBSPvpMonsterBar> Monsters;
+	/** Dangers hors de l'image, déjà triés (BSMatchPlay::PickThreats). */
+	TArray<FBSMatchThreat> Threats;
 	/** Viseur montré ; ennemi visé et à portée ; secondes depuis la dernière attaque. */
 	bool bAim = true;
 	bool bAimed = false;
@@ -134,6 +137,8 @@ public:
 	FBSMenuRect SkillsRect(float W) const;
 	/** Réponse à la question d'abandon, pour la souris : 0 « Non », 1 « Oui ». */
 	static FBSMenuRect QuitButton(float W, int32 Index);
+	/** Centre d'une flèche de danger : sur un ovale autour du héros, hors des jauges et du menu d'envois. */
+	static FBSMenuPoint ThreatAt(float W, const FVector2D& Way);
 	/** Une vie se montre une fois le monstre touché, toujours pour une Élite, jamais à zéro (`combat_hud_model.gd`). */
 	static bool IsBarShown(float Ratio, bool bTouched, bool bElite) { return Ratio > 0.f && (bElite || bTouched); }
 
@@ -148,8 +153,11 @@ private:
 	void DrawHealth(IBSPvpCanvas& C) const;
 	void DrawAbility(IBSPvpCanvas& C, int32 Index) const;
 	void DrawBoss(IBSPvpCanvas& C) const;
+	/** Déséquilibre du boss commun, ou son étourdissement, sous sa vie. */
+	void DrawStagger(IBSPvpCanvas& C, float Top) const;
 	void DrawAim(IBSPvpCanvas& C) const;
 	void DrawHurt(IBSPvpCanvas& C) const;
+	void DrawThreats(IBSPvpCanvas& C) const;
 	void DrawDown(IBSPvpCanvas& C) const;
 	void DrawQuit(IBSPvpCanvas& C) const;
 
