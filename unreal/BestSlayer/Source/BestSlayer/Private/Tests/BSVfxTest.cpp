@@ -133,10 +133,11 @@ namespace BSVfxTestKit
 		case 74: FantassinEmpriseRip(S, C, FVector(500, 0, 0), P, 3); FantassinEmpriseSeep(S, C, Zero, 40.f, 180.f, 2); return true;
 		case 75: FantassinEmpriseBurst(S, C, Zero, 300.f); return true;
 		case 76: FantassinStormGather(S, C, Zero, 8, 0.7f); FantassinStormRelease(S, C, Zero, 8); FantassinMarks(S, C, FVector(400, 0, 190), FVector(-600, 0, 300), 2, 3, 3, 0.5f); return true;
+		case 77: BrecheLeap(S, C, Zero, Fwd); return true;
 		default: return false;
 		}
 	}
-	const int32 RecipeCount = 77;
+	const int32 RecipeCount = 78;
 }
 
 BS_TEST(FBSVfxConfigTest, "BestSlayer.Vfx.Config.RealData")
@@ -473,6 +474,41 @@ BS_TEST(FBSVfxTrailTest, "BestSlayer.Vfx.Trail.FollowsAndFades")
 	BS_EQ("Une réapparition ne trace pas l'arène", S.GetTrails()[0].Points.Num(), 1);
 	BSVfxTestKit::Run(S, 2.f);
 	BS_TRUE("Elle s'efface seule", S.IsEmpty());
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxBrecheMovesTest, "BestSlayer.Vfx.Recipes.BrecheLeapAndCharge")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	FBSVfxSim Leap = BSVfxTestKit::Sim(C);
+	const FVector From(300, 200, 0);
+	BSVfxRecipes::BrecheLeap(Leap, C, From, FVector(0, 1, 0));
+	BS_TRUE("Bond : un front", Leap.GetBlades().Num() > 0);
+	if (Leap.GetBlades().Num() == 0)
+	{
+		BS_PASS;
+	}
+	const FBSVfxBlade& Front = Leap.GetBlades()[0];
+	BS_NEAR("Rayon de la fiche", Front.R1, C.Breche.N(TEXT("aaa.leap_radius")) * 100.f, 0.01f);
+	BS_NEAR("Au point de départ, X", Front.Center.X, From.X, 0.01);
+	BS_NEAR("Au point de départ, Y", Front.Center.Y, From.Y, 0.01);
+	BS_NEAR("Ouvert dans le sens du saut", Front.Dir.Y, 1.0, 1e-3);
+	BS_TRUE("Jamais un cercle fermé", Front.HalfDeg < 180.f);
+
+	int32 Last = 0;
+	for (int32 I = 0; I < 3; ++I)
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		BSVfxRecipes::BrecheCharge(S, C, FVector::ZeroVector, 0.5f * I, false);
+		S.Step(1.f / 60.f);
+		FBSVfxMesh Glow, Dust, Solid;
+		S.Build(FVector(-600, 0, 300), Glow, Dust, Solid);
+		const int32 Seen = Glow.Vertices.Num() + Dust.Vertices.Num() + Solid.Vertices.Num();
+		BS_TRUE("Chaque battement montre plus que le précédent", Seen > Last);
+		BS_EQ("Un battement n'est pas un flash", S.GetLights().Num(), 0);
+		Last = Seen;
+	}
 	BS_PASS;
 }
 

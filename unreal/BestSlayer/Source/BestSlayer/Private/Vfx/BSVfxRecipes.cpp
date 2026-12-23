@@ -1571,11 +1571,20 @@ namespace BSVfxRecipes
 		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("aaa.ram.dust")), 1.2f, 0.7f), Feet + UpZ * 15.0, UpZ * 0.4 - F, Cfg.BrecheRamp.Dust);
 	}
 
+	void BrecheLeap(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Ground, const FVector& Dir)
+	{
+		BrecheWave(Sim, Cfg, Ground, Dir, Cfg.Breche.N(TEXT("aaa.leap_radius")) * CmPerM, 0.12f, 0.1f);
+	}
+
 	void BrecheCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float Ratio, bool bFull)
 	{
 		const FBSVfxSheet& S = Cfg.Breche;
 		const FBSVfxRamp& R = Cfg.BrecheRamp;
-		Sim.Burst(Cfg.Bursts.Embers, Emit(3.f + FMath::Max(Ratio, 0.f) * S.N(TEXT("aaa.charge.motes")), 0.8f, 1.f, 1.f, 1.f, 60.f), Feet + UpZ * 30.0, UpZ, Mix(R.Body, Cfg.Gem, 0.3f));
+		// La montée se lit de battement en battement : éclats plus nombreux, plus gros, plus hauts, plus écartés du corps.
+		// Aucune lumière, comme Godot : rien n'est encore parti, et un flash par battement userait le quota photosensible.
+		const float K = FMath::Clamp(Ratio, 0.f, 1.f);
+		Sim.Burst(Cfg.Bursts.Embers, Emit(3.f + K * S.N(TEXT("aaa.charge.motes")), FMath::Lerp(0.8f, 1.7f, K), FMath::Lerp(0.9f, 1.7f, K), 1.f, 1.f, FMath::Lerp(60.f, 105.f, K)),
+			Feet + UpZ * FMath::Lerp(30.f, 60.f, K), UpZ, Mix(R.Body, Cfg.Gem, 0.3f));
 		if (bFull)
 		{
 			Flare(Sim, Cfg, Feet + UpZ * 110.0, R.Core, S.N(TEXT("aaa.charge.full_flare")));

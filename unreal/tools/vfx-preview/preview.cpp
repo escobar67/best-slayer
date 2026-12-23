@@ -417,6 +417,10 @@ int main(int Argc, char** Argv)
 		{"severe_comet", {.05f, .12f, .25f, .4f}, [&](FBSVfxSim& S) { SevereComet(S, C, Z0, FVector(.5, 1, 0), 450.f); }, {}},
 		{"breche_swing", {.03f, .08f, .15f, .25f}, [&](FBSVfxSim& S) { BrecheSwing(S, C, Z0, F, 2); }, {}},
 		{"breche_disc", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { BrecheDisc(S, C, Z0, F, 400.f, .3f, 1.f); }, {}},
+		{"breche_leap", {.03f, .09f, .18f, .32f}, [&](FBSVfxSim& S) { BrecheLeap(S, C, Z0, F); }, {}},
+		{"breche_charge", {.47f, .67f, .87f, 1.07f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
+			const int Tick = int(std::lround(T * 60.f)); // cadence du kit : 12 ticks, pleine à 60
+			if (Tick > 0 && Tick % 12 == 0) { BrecheCharge(S, C, Z0, std::max(0.f, float(Tick - 18) / 42.f), Tick == 60); } }},
 		{"breche_pull", {.1f, .25f, .4f, .55f}, [&](FBSVfxSim& S) { BrechePull(S, C, Z0, 600.f, .5f); }, {}},
 		{"breche_wave", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { BrecheWave(S, C, Z0, F, 500.f, .35f, 1.f); }, {}},
 		{"breche_line", {.08f, .2f, .35f, .6f}, [&](FBSVfxSim& S) { BrecheLine(S, C, Z0, F, 900.f, 200.f); }, {}},

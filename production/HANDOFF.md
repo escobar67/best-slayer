@@ -4913,3 +4913,11 @@
 - À savoir : une riposte différée est jugée avec l'état de fin de tick (bélier déjà fini = plus d'esquive), comme chez Sévère. Aucun ennemi C++ ne riposte dans le tick aujourd'hui.
 - Relecture par un agent neuf : 7,5/10 avant corrections. Tous les défauts signalés sont corrigés sauf la ligne précédente ; pas renotée.
 - Ajout pour le déroulé de partie : `AddStatModifier` et `RemoveStatSource` sur `UBSBrecheComponent` (cartes, niveaux, série, pactes ; pas les objets, déjà posés par `ApplyLootItem`). Test PC : `BestSlayer.Breche.World.StatModifiersReachTheBody`.
+
+## 2026-12-23 — Unreal : deux écarts du contrôle AAA de Brèche, H15 et H17 (branche claude/project-thread-r54s04 → claude/project-thread-4xk2a2-cloud, PR brouillon)
+
+- H15 : le Bond du bélier joue une onde courte au point de départ (`BSVfxRecipes::BrecheLeap`, rayon `leap_radius`), ouverte dans le sens du saut (Godot : à l'opposé de la caméra).
+- H17 : la charge du Mur d'acier bat tous les 12 ticks, comme Godot (nouvel événement `ChargePulse`, ratio 0 à 1). Plus que Godot : les éclats grossissent, montent et s'écartent avec la charge. Aucune lumière par battement (quota photosensible).
+- Preuves (rendu approché, pas une capture Unreal) : `production/qa/evidence/unreal-breche-aaa-2026-12-23/`. À refaire : `bash unreal/tools/vfx-preview/preview.sh <dossier> breche_ 3`.
+- Tests : `bash unreal/tools/cloud-tests/run.sh breche vfx`. ATTEND LE PC : compilation MSVC et regard en jeu (Bond à 11 m/s à travers son onde, charge en mêlée).
+- Relecture par un agent neuf : 7/10 avant corrections, pas renotée.

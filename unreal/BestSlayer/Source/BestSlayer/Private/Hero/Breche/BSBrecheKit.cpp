@@ -8,6 +8,9 @@ using namespace BSBrecheConst;
 
 namespace
 {
+	/** Battement de la charge du Mur d'acier (`hero_moves.gd` : charge_ticks % 12). */
+	constexpr int32 BrechePulseTicks = 12;
+
 	int32 BrecheTicks(float Seconds)
 	{
 		return FMath::Max(0, FMath::RoundToInt(Seconds * 60.f));
@@ -1338,6 +1341,10 @@ void FBSBrecheKit::TickCharge(const FBSBrecheTickInput& In)
 					S.Name = Config.ChargeFullSound;
 					S.From = Position;
 				}
+			}
+			else if (ChargeTicks % BrechePulseTicks == 0)
+			{
+				Emit(EBSBrecheEvent::ChargePulse).Ratio = FMath::Max(CurrentChargeRatio(), 0.f);
 			}
 		}
 		else

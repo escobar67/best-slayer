@@ -155,6 +155,8 @@ enum class EBSBrecheEvent : uint8
 	ChargeStart,
 	ChargeReady,
 	ChargeFull,
+	/** Battement de la charge, tous les 12 ticks (Ratio 0..1) ; à pleine charge, ChargeFull le remplace sur son tick. */
+	ChargePulse,
 	ChargeCancel,
 	/** Poussée des remparts (Dir, Radius = portée, HalfAngleDeg, Ratio = charge). */
 	Push,

@@ -20,7 +20,7 @@ UENUM(BlueprintType)
 enum class EBSBrecheEventKind : uint8
 {
 	SwingStart, RempartLaunch, RempartHit, Wave, GuardOpen, GuardClose, GuardHit, GuardArmor, SkillThrow, GuardBurst,
-	RamStart, RamHit, RamEnd, ChargeStart, ChargeReady, ChargeFull, ChargeCancel, Push, Leap, Jump,
+	RamStart, RamHit, RamEnd, ChargeStart, ChargeReady, ChargeFull, ChargePulse, ChargeCancel, Push, Leap, Jump,
 	PlungeStart, PlungeLand, PlungeLine, PlungeCancel, UltWindup, UltRelease, CitadelPull, UltCancel, BastionRaise, BastionFall,
 	AttackCancelled, FrontBlock, ComboCue, Sound
 };
