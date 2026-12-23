@@ -10,8 +10,8 @@ class UMaterialInstanceDynamic;
 /**
  * Télégraphes au sol d'un boss : un décalque par zone de danger (ABSBossBase::Zones), suivi à chaque image
  * (position, remplissage). Matériau M_DangerZone (unreal/tools/setup_play_materials.py) : bord organique cassé par
- * plaques, jamais un cercle ou un anneau net (règle « sol sans cercles », 2026-12-10). Paramètres : Color, Progress,
- * Seed, Shape (0 disque, 1 couloir, 2 couronne), Inner (rayon intérieur / extérieur de la couronne).
+ * plaques, jamais un cercle ou un anneau net (règle « sol sans cercles », 2026-12-10). Mesures et paramètres posés par
+ * BSAaaZoneDecal::Apply ; ABSAaaWorld dresse au-dessus le rideau qui bat avant le coup, puis l'éclat.
  */
 UCLASS(ClassGroup = (BestSlayer), meta = (BlueprintSpawnableComponent))
 class BESTSLAYER_API UBSDangerZoneDecals : public UActorComponent

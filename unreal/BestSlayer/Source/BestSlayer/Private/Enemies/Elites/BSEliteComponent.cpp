@@ -5,6 +5,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Data/BSGameDataTypes.h"
+#include "Enemies/BSEnemyBase.h"
 #include "Enemies/Elites/BSEliteZone.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -78,7 +79,9 @@ bool UBSEliteComponent::Promote(FName TypeId, int32 AISeed, FBSEnemyData& Data, 
 	const float HalfHeight = Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	Body->SetActorScale3D(Body->GetActorScale3D() * Scale);
 	Body->AddActorWorldOffset(FVector(0.f, 0.f, HalfHeight * (Scale - 1.f)), false, nullptr, ETeleportType::TeleportPhysics);
-	BuildLabel(HalfHeight * Scale);
+	// Au-dessus de tout le modèle : les ailes relevées du Volant ne cachent plus son nom
+	const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Body);
+	BuildLabel(FMath::Max(HalfHeight * Scale, Enemy ? (Enemy->GetModelTopCm() - HalfHeight) * Scale : 0.f));
 	return true;
 }
 

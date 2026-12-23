@@ -73,7 +73,7 @@ protected:
 	virtual void OnShattered() override;
 };
 
-/** Œuf de la Couvée visible : coque vert acide qui gigote de plus en plus avant d'éclore. */
+/** Œuf de la Couvée visible : le modèle du jeu, qui gigote de plus en plus ; son cœur vert acide s'allume avant d'éclore. */
 UCLASS()
 class BESTSLAYER_API ABSMatchEgg : public ABSCrapaudEgg
 {
@@ -87,6 +87,8 @@ protected:
 private:
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Hull;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Yolk;
+	/** Vrai si Hull porte le modèle du jeu ; faux : sphère de repli. */
+	bool bModel = false;
 };
 
 namespace BSMatchBosses

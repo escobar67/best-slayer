@@ -149,21 +149,28 @@ void ABSEnemyProjectile::HitEnemies(const FVector& From, const FVector& To)
 		{
 			continue;
 		}
-		FBSHitPacket Packet;
-		Packet.BaseDamage = Orb.Damage;
-		Packet.Knockback = FBSOrbState::EnemyKnockback;
-		Packet.From = GetActorLocation() / BSUnits::CmPerMeter; // les coups du héros sont en mètres (FBSHitPacket)
-		Packet.Direction = Orb.Direction;
-		Packet.DamageStat = ReflectorDamageStat;
-		Packet.bCrit = false; // F8 : pas de critique sur un renvoi
-		Packet.bPhysical = DamageType == TEXT("physique");
-		Packet.Source = Reflector;
-		if (Target->ReceiveHeroHit(Packet) > 0)
+		if (Target->ReceiveHeroHit(ReflectedHit()) > 0)
 		{
 			Pop(true);
 			return;
 		}
 	}
+}
+
+FBSHitPacket ABSEnemyProjectile::ReflectedHit() const
+{
+	FBSHitPacket Packet;
+	Packet.BaseDamage = Orb.Damage;
+	Packet.Knockback = FBSOrbState::EnemyKnockback;
+	Packet.From = GetActorLocation() / BSUnits::CmPerMeter; // les coups du héros sont en mètres (FBSHitPacket)
+	Packet.Direction = Orb.Direction;
+	Packet.DamageStat = ReflectorDamageStat;
+	Packet.bCrit = false; // F8 : pas de critique sur un renvoi
+	Packet.TagName = TEXT("reflect"); // projectile.gd > _check_enemies : un orbe renvoyé remplit la jauge des boss (gain_reflect)
+	Packet.DamageType = DamageType; // la résistance ou la faiblesse de la cible compte
+	Packet.bPhysical = DamageType.IsNone() || DamageType == TEXT("physique");
+	Packet.Source = Reflector;
+	return Packet;
 }
 
 int32 ABSEnemyProjectile::ReceiveHeroHit(const FBSHitPacket& Packet)

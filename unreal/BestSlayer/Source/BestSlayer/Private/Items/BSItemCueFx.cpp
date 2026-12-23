@@ -8,8 +8,14 @@ namespace BSItemCueFxDetail
 	constexpr double SameBurstS = 0.12;
 	constexpr double SameSoundS = 0.07;
 	constexpr double SameBurstM = 1.4;
-	constexpr int32 FullBursts = 3;
-	constexpr int32 MaxBursts = 9;
+	constexpr int32 FullBursts = 2;
+	constexpr int32 MaxBursts = 6;
+	/** Surface (m²) couverte d'effets entiers, puis d'effets tout court, pendant la fenêtre. */
+	constexpr float FullAreaM2 = 85.f;
+	constexpr float MaxAreaM2 = 260.f;
+	constexpr double SameVitalS = 0.2;
+
+	float AreaOf(const FBSItemCue& Cue) { return Cue.Shape == EBSItemCue::Burst ? PI * Cue.Radius * Cue.Radius : 0.f; }
 
 	FString LookKey(const FString& Effect, const TCHAR* Field) { return FString(TEXT("look.")) + Effect + TEXT(".") + Field; }
 
@@ -26,6 +32,11 @@ namespace BSItemCueFxDetail
 	}
 }
 
+bool BSItemCueFx::IsVital(const FBSItemCue& Cue)
+{
+	return Cue.Shape == EBSItemCue::Pulse || Cue.Shape == EBSItemCue::Ready || Cue.Shape == EBSItemCue::Broken || Cue.Effect == TEXT("last_breath");
+}
+
 FBSItemCueGate::FAnswer FBSItemCueGate::Ask(const FBSItemCue& Cue, double NowS)
 {
 	using namespace BSItemCueFxDetail;
@@ -34,34 +45,44 @@ FBSItemCueGate::FAnswer FBSItemCueGate::Ask(const FBSItemCue& Cue, double NowS)
 		if (NowS - Recent[I].AtS > GateWindowS) { Recent.RemoveAt(I); }
 	}
 	FAnswer Out;
+	const bool bVital = BSItemCueFx::IsVital(Cue);
 	int32 Bursts = 0;
+	float Area = AreaOf(Cue);
 	for (const FSeen& Seen : Recent)
 	{
-		++Bursts;
+		if (!Seen.bVital)
+		{
+			++Bursts;
+			Area += Seen.AreaM2;
+		}
 		if (!(Seen.Effect == Cue.Effect)) { continue; }
+		if (bVital && Seen.Shape == Cue.Shape && NowS - Seen.AtS < SameVitalS) { Out.Density = 0.f; } // un seul soin montré par rafale
 		if (Seen.bHeard && NowS - Seen.AtS < SameSoundS) { Out.bSound = false; }
-		if (NowS - Seen.AtS < SameBurstS && (Seen.At - Cue.From).SizeSquared() < SameBurstM * SameBurstM) { Out.Density = 0.f; }
+		if (Cue.Shape == EBSItemCue::Burst && NowS - Seen.AtS < SameBurstS && (Seen.At - Cue.From).SizeSquared() < SameBurstM * SameBurstM) { Out.Density = 0.f; }
 	}
-	if (Cue.Shape != EBSItemCue::Burst)
+	// Traits et éclats comptent dans la foule comme les explosions : au-delà du plafond, plus rien ne se lit
+	if (bVital)
 	{
-		// Un trait relie deux corps précis, un éclat dit un état : toujours montrés
-		Out.Density = 1.f;
+		// Rien à alléger
 	}
-	else if (Bursts >= MaxBursts)
+	else if (Bursts >= MaxBursts || (Bursts > 0 && Area > MaxAreaM2))
 	{
 		Out.Density = 0.f;
 	}
-	else if (Out.Density > 0.f && Bursts >= FullBursts)
+	else if (Out.Density > 0.f && (Bursts >= FullBursts || (Bursts > 0 && Area > FullAreaM2)))
 	{
 		Out.Density = 0.4f;
 	}
-	if (Cue.Shape == EBSItemCue::Burst && Out.Density > 0.f)
+	if (Out.Density > 0.f)
 	{
 		FSeen Mark;
 		Mark.Effect = Cue.Effect;
 		Mark.At = Cue.From;
 		Mark.AtS = NowS;
 		Mark.bHeard = Out.bSound;
+		Mark.bVital = bVital;
+		Mark.Shape = Cue.Shape;
+		Mark.AreaM2 = AreaOf(Cue);
 		Recent.Add(Mark);
 	}
 	return Out;
@@ -95,15 +116,16 @@ void BSItemCueFx::Play(FBSVfxSim& Sim, const FBSVfxConfig& Config, const FBSItem
 		else if (Style == TEXT("cross")) { BSVfxRecipes::ItemCross(Sim, Config, From, RadiusCm, Color); }
 		else if (Style == TEXT("rise"))
 		{
-			// Retour d'entre les morts : l'éclat d'abord, puis le souffle qui s'ouvre
-			BSVfxRecipes::ItemStar(Sim, Config, From, RadiusCm, Color, 1.4f);
-			BSVfxRecipes::ItemBloom(Sim, Config, From, RadiusCm, Color);
+			// Retour d'entre les morts : une montée serrée sur le héros, le danger autour reste visible au réveil
+			BSVfxRecipes::ItemPulse(Sim, Config, From, Color);
+			BSVfxRecipes::ItemWings(Sim, Config, From, Color);
 		}
 		else if (Style == TEXT("bloom")) { BSVfxRecipes::ItemBloom(Sim, Config, From, RadiusCm, Color); }
 		else { BSVfxRecipes::ItemBurst(Sim, Config, From, RadiusCm, Color, Density); }
 		break;
 	case EBSItemCue::Line:
-		if (Style == TEXT("arc")) { BSVfxRecipes::ItemArc(Sim, Config, From, To, Color); }
+		if (Style == TEXT("dart")) { BSVfxRecipes::ItemDart(Sim, Config, From, To, RadiusCm, Color); }
+		else if (Style == TEXT("arc")) { BSVfxRecipes::ItemArc(Sim, Config, From, To, Color); }
 		else if (Style == TEXT("rail")) { BSVfxRecipes::ItemRail(Sim, Config, From, To, Color); }
 		else if (Style == TEXT("shard")) { BSVfxRecipes::ItemShard(Sim, Config, From, To, Color); }
 		else { BSVfxRecipes::ItemSlash(Sim, Config, From, To, RadiusCm, Color); }

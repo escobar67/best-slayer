@@ -148,6 +148,8 @@ struct BESTSLAYER_API FBSVfxCrater
 	int32 Id = 0;
 	FVector At = FVector::ZeroVector;
 	float RadiusCm = 100.f;
+	/** Temps (s) pour s'étaler jusqu'à RadiusCm (0 = d'un coup, pour un impact). */
+	float GrowS = 0.f;
 	float YawDeg = 0.f;
 	float Life = 8.f;
 	float Alpha = 0.75f;
@@ -157,6 +159,8 @@ struct BESTSLAYER_API FBSVfxCrater
 	float Age = 0.f;
 	/** Tient 60 % de sa vie, puis s'efface. */
 	float Opacity() const;
+	/** Rayon à cet âge : vite d'abord, puis de plus en plus lentement. */
+	float Radius() const;
 };
 
 /** Matière d'une onde ou d'un impact de boss (feedback.json > boss_impacts > signatures). */
@@ -198,6 +202,8 @@ struct BESTSLAYER_API FBSVfxWave
 	float Radius() const;
 	/** Opacité et hauteur : naissance en 4 % de la course, retombée en FadeOutS. */
 	float Strength() const;
+	/** Force de la vague dans cette direction (degrés) : six pans inégaux, et entre eux un simple remous de gravats. */
+	float Lane(float Deg) const;
 	/** Hauteur relative du profil en travers (−1 = bord intérieur, 1 = front). */
 	static float Profile(float Across);
 };
@@ -299,6 +305,8 @@ struct BESTSLAYER_API FBSVfxWisp
 	float Energy = 2.f;
 	/** Taille de l'éclat à l'arrivée (m) ; 0 = aucun. */
 	float EndFlareM = 0.f;
+	/** Goutte ou lambeau à trajectoire propre : AimWisps ne la détourne pas vers le héros. */
+	bool bFree = false;
 	float DelayS = 0.f;
 	FBSVfxRamp Ramp;
 	float Age = 0.f;
@@ -468,6 +476,8 @@ private:
 		float Dash = 0.f;
 		int32 Seed = 0;
 		FLinearColor Color;
+		/** Ambiance d'une zone qui dure : première à céder sa place quand le plafond est atteint. */
+		bool bAmbient = false;
 	};
 
 	void EmitWave(FBSVfxWave& W, float Dt);
@@ -480,6 +490,8 @@ private:
 	void BuildBlade(const FBSVfxBlade& B, bool bHeld, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
+	/** Nappe d'une coulée (zone en couloir avec FlowS) : fond sombre et fonte vive. */
+	void BuildMelt(const FBSVfxZone& Z, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
 	void BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
 	void BuildTrail(const FBSVfxTrail& T, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildWisp(const FBSVfxWisp& W, const FVector& Camera, FBSVfxMesh& Glow) const;

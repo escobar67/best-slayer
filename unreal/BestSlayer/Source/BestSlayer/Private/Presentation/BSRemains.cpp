@@ -114,6 +114,17 @@ bool FBSRemainPiece::Step(float Dt, float GravityCm, double FloorZ, float Bounce
 	return bHit;
 }
 
+void FBSRopeGrip::Take(const FHolder& Holder, const FVector& Link)
+{
+	const FVector Out = Link - Holder.At;
+	Local = FVector(FVector::DotProduct(Out, Holder.X), FVector::DotProduct(Out, Holder.Y), FVector::DotProduct(Out, Holder.Z));
+}
+
+FVector FBSRopeGrip::Where(const FHolder& Holder) const
+{
+	return Holder.At + Holder.X * Local.X + Holder.Y * Local.Y + Holder.Z * Local.Z;
+}
+
 void FBSRemainRope::Start(const TArray<FVector>& Joints, const FBSVfxSheet& Cfg)
 {
 	Points = Joints;
@@ -310,6 +321,8 @@ namespace BSRemains
 			C.RadiusCm = RadiusCm * (I == 0 ? 0.72f : 0.34f + 0.16f * BSVfxMath::Hash(I, 78));
 			C.YawDeg = 97.f * static_cast<float>(I);
 			C.Life = LifeS;
+			// Elle s'étale sous le ventre pendant que les gouttes retombent (boss_shatter.gd)
+			C.GrowS = Shatter.N(TEXT("puddle.grow_s"), 2.2f);
 			C.Alpha = 0.85f;
 			C.Color = Stain;
 			Sim.Add(C);
