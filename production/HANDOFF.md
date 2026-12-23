@@ -14,6 +14,7 @@
 - 2026-12-23 (Claude, fil « Porter l'arène Astres morts et les portes de vagues ») : **Cour des Astres Morts (nuit, jour) et observatoire
   portés en C++ Unreal** (`Arena/Cour/`, `ABSCourArenaActor`) : relief par graine, collisions et points de porte identiques à Godot
   (cas écrits par Godot), décor enrichi, matières HLSL, choix dans les menus. Choix consignés : `unreal/DECISIONS.md` A-01 à A-16.
+  Hors dossier : distance de sortie du boss donnée par l'arène (`Presentation/`, `ExitM`, 0 = valeur de la fiche), accord de l'intégration le 2026-12-23.
   677/677 tests au cloud, `check-engine.sh` sans erreur. Relecteur neuf : 6,8/10, ses remarques corrigées ensuite ; seconde relecture en cours. **Jamais compilé avec MSVC ni vu en jeu** ; images hors moteur : bibliothèque du projet, `unreal/cour/`.
   **Attend le PC**, dans l'ordre : `unreal/tools/arena/build_fonderie.py` (pièces de la porte de forge), `unreal/tools/arena/cour/build_cour.py`
   (textures, matières, cartes ; rapport `Saved/cour-build.json`), tests `BestSlayer.Arena.Cour`, puis une partie `-BSMap=cour`,
