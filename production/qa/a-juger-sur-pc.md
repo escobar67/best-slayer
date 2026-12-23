@@ -30,7 +30,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P11 | Annonces des boss et des ennemis au sol | la zone se lit avant le coup, sans cercle plat, et correspond à ce qui blesse | E03, E26, E37 |
 | P12 | Sens et couleur des décalques de zone, zone rouge du tutoriel | décalque à l'endroit, rouge lisible sur sol clair et sombre | FX, tutoriel |
 | P13 | 60 ennemis, dont 8 Tanks près d'un socle | image à 16,6 ms ou moins | E30 |
-| P14 | Mort de l'Astrarique | aucune image au-delà de 16,6 ms à l'éclatement | B27 |
+| P14 | Mort de l'Astrarique | les 21 pièces `SM_…` importées, à leur place et texturées ; aucune image au-delà de 16,6 ms, de l'agonie à l'éclatement | B27 |
 
 ## Rang 3 : est-ce que c'est beau et clair ?
 
@@ -53,7 +53,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 |---|---|---|---|
 | P25 | Vague pleine avec boss | aucun coup ni alerte coupé ; 64 voix réelles dans `au.debug.sounds` | S13 |
 | P26 | Impacts, parades, orbes renvoyés des quatre héros | matière et poids distincts, pas de bouillie | S01, S05, S07 |
-| P27 | Les quatre boss, de l'arrivée à la mort | chaque attaque dangereuse s'entend venir | S22 à S25 |
+| P27 | Les quatre boss, de l'arrivée à la mort | chaque attaque dangereuse s'entend venir | S22 à S25, S30, S31 |
 | P28 | Défaite contre le Grand Recycleur | la scie se tait | S19 |
 | P29 | Musique : accueil, vague, boss, victoire, défaite | passages sans trou ni saut, tempo suivi | S06, S09, S20 |
 | P30 | Volumes à 50 %, en partie et au tutoriel | mêmes niveaux partout | U16, T08 |

@@ -225,6 +225,11 @@ float FBSAudioRules::BusTrimDb(const FBSAudioConfig& Cfg, const FString& Bus)
 	return Cfg.BusTrimDb.Get(Bus, 0.f);
 }
 
+bool FBSAudioRules::ArenaSounds(bool bMenuWorld, bool bAwaitMatch, bool bMatchLive)
+{
+	return !bMenuWorld && (!bAwaitMatch || bMatchLive);
+}
+
 bool FBSAudioRules::Ducks(EBSDuckRule Rule, bool bBossPresent)
 {
 	return Rule == EBSDuckRule::Always || (Rule == EBSDuckRule::BossOnly && bBossPresent);

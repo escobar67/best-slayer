@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Porter les modèles 3D vers Unreal ») : **matières, tour 2 et reprise du contrôle AAA** (R18 à R33)
+  et **épave du convoi** (E19). Liseré teinté par la matière (RimAlbedo), reflet Godot converti (2 × s²), luminosité
+  avant le passage en linéaire, rugosité des cartes cuites remappée (Contremaître, Recycleur, Fissureur), ennemis et héros
+  en maillage plein (lods 1), Fissureur et épave `prp_convoi_epave` dans `models.json`. Le Convoi Écrasé pose l'épave
+  (`events.json > convoi_ecrase > model`, chargée en début de partie, formes simples en repli). Contrôles :
+  `check_materials.py`, `check_models.py`, test `BestSlayer.Match.Events.ConvoyModel`.
+  **Attend le PC** : compilation MSVC ; `prepare-models.ps1`, `import_models.py`, `setup_materials.py` ; `r.ForceLOD 0`
+  sans différence sur héros et ennemis ; épave du convoi à l'échelle, posée au sol, timon vers sa destination ; coût de
+  60 ennemis en maillage plein. Valeurs de liseré à poser dans `presentation.json > readability` (fil d'intégration).
+- 2026-12-23 (Claude, fil « Porter le tutoriel et l'entraînement vers Unreal ») : relecture du branchement. Consignes et
+  interaction suivent les touches réglées par le joueur (elles restaient sur F et ZQSD) ; la dépouille des boss
+  d'Entraînement garde sa dissolution au lieu de s'enfoncer avant. Contrôle AAA (T01 à T04, T06 à T10) :
+  l'étape « combo » passe avec Sévère, leçon des cartes juste, ambiance réglée une seule fois. Jamais vu en moteur. `DECISIONS.md` T-25, T-27 à T-30.
 - 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **écran de réaffectation des touches** dans l'onglet Commandes des options
   (`UI/Menus/BSMenuKeys`, `BSMenuOptions`, `BSMenuWidget`), au-dessus de `FBSRebindSession`. Capture, échange annoncé, touche perdue en rouge, remise
   d'une case ou de toutes (D-36). Test `BestSlayer.Menus.Touches` sur trois largeurs. Relecteurs neufs : 7,5/10 deux fois, remarques corrigées depuis, pas renoté.
@@ -123,6 +136,9 @@
   **Attend le PC** : compilation, éblouissement réel, lecture en mêlée et sur sol clair, vrai modèle, murs et pentes.
   Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 8** : cônes des Tanks et Tempête tenus (7) ; sons de la PR 518 :
+  boss 7, ennemis 6,5, interface 7 ; tutoriel 6,5, entraînement 7, morts de boss 7 ; effets repris (PR 523) de 6 à 6,5, le Fantassin a ses
+  nouveaux impacts en partie. Rien écouté ni vu en jeu.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 7** : arrivées de boss 6,5, morts de boss 5,5, tutoriel 5,5,
   entraînement 6,5, annonces des ennemis 6,5, écran des touches 7 ; effets de combat 5,
   zones, effets des boss et des objets 6. Le plus grave : le Fantassin n'a pas ses nouveaux impacts en partie (V26). Caméra figée (C46) et chaîne du Contremaître (B25) corrigées puis relues.
@@ -5158,3 +5174,8 @@
 - `unreal/tools/glb_shatter_pieces.py` découpe les 21 pièces de l'Astrarique dans son GLB (37 285 triangles en tout, au lieu de 21 copies du boss entier). `prepare-models.ps1` la lance (modèle `astrarique_pieces` de `models.json`), `import_models.py` les importe, `BSBossRemains` les charge une par image pendant l'agonie et leur donne le matériau du boss. Sans elles, l'ancienne copie sert de repli.
 - `check_models.py` vérifie que chaque pièce tombe dans sa boîte de `depouilles.json`.
 - ATTEND LE PC : `prepare-models.ps1` puis `import_models.py` (dans `matin.ps1 -Retour`) ; à la mort de l'Astrarique, pièces à leur place au premier instant, pas d'image au-delà de 16,6 ms.
+
+## 2026-12-23 — Unreal : sons n° 3 (PR 518) et accueil sans la forge (S33)
+- PR 518 fusionnée : sons propres de la Mère-Crachat, du Soigneur et du Volant ; le renvoi d'une orbe est joué par l'orbe elle-même (`ABSEnemyProjectile::ReceiveHeroHit`), plus par les héros.
+- S33 : l'accueil partage le monde de la partie ; l'ambiance et la réverbération de l'arène attendent que la partie commence (`FBSAudioRules::ArenaSounds`, `UBSAudioSubsystem::SoundArena`).
+- ATTEND LE PC : relancer `import_audio.py` ; à l'accueil, seule la musique du menu ; au départ de la partie, la Fonderie monte en fondu.

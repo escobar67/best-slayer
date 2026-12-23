@@ -704,6 +704,7 @@ void ABSContremaitre::RamCrash()
 		bRamRetarget = true;
 		StepTime = 0.f;
 		BP_OnRamRetarget(RamDir, FMath::Max(AttackNumber(CtmRam, TEXT("retarget_windup"), 0.6f), Common.MinTelegraph));
+		UBSAudioSubsystem::Cue(this, TEXT("boss.windup"), GetActorLocation(), BossId.ToString(), true);   // `contremaitre.gd:599`
 		return;
 	}
 	// Coincé contre le mur, sonné : la fenêtre de punition.

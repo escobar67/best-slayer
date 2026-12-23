@@ -54,16 +54,17 @@ void ABSAaaWorld::Toad(const ABSCrapaud* Boss, EBSAaaToad Moment, const FVector&
 	{
 	case EBSAaaToad::Splash:
 		Fx->Play(At, 0.8f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::AcidSplash(Sim, Cfg, At, RadiusCm, bFirst); });
-		W->LateSounds.Add(FLateSound{TEXT("boss_impact_mere_crachat"), At, SoundDelayS});
+		// Son : BSCrapaud > UBSAudioSubsystem::CueAfter (mere_crachat.mortar_land / _quiet, audio_cues.json), décalé de SoundDelayS
+		static_cast<void>(SoundDelayS);
 		break;
 	case EBSAaaToad::Lock:
-		W->Sound(TEXT("bos_mere_crachat_lock"), At); // la gerbe du verrou est jouée par FBSAaaLaser
+		// son : BSCrapaud > Cue mere_crachat.jet_lock ; la gerbe du verrou est jouée par FBSAaaLaser
 		break;
 	case EBSAaaToad::GulpSpit:
 	{
 		const FVector Mouth = ToadMouth(*Boss);
 		Fx->Play(At, 0.8f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::GulpSpit(Sim, Cfg, Mouth, Boss->GetActorForwardVector()); });
-		W->Sound(TEXT("bos_mere_crachat_attack_mortar"), Mouth);
+		// son : BSCrapaud > Cue mere_crachat.gulp_spit (audio_cues.json)
 		break;
 	}
 	case EBSAaaToad::HopLand:
@@ -105,9 +106,7 @@ void ABSAaaWorld::StepToad(float Dt)
 		Pose.ReticleCm = Boss->GetReticleRadiusCm();
 		if (Pose.bFiring && !bLaserSeen)
 		{
-			// Départ entendu à la gueule, contact entendu au mur
-			Sound(TEXT("explosion"), Pose.Mouth + Pose.Dir * Pose.LengthCm);
-			Sound(TEXT("imp_mere_crachat"), Pose.Mouth);
+			// Son du départ : bos_mere_crachat_attack_jet (animateur du boss, audio_cues.json), comme Godot ; rien en plus ici
 			Air.Play(TEXT("severe_fan"), FVector(Pose.Mouth.X, Pose.Mouth.Y, Pose.FloorZ), 0.f, DustUnder());
 		}
 	}
