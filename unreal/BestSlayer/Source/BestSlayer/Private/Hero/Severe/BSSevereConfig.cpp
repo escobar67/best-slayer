@@ -1,6 +1,7 @@
 #include "Hero/Severe/BSSevereConfig.h"
 
 #include "Hero/Common/BSFlatJson.h"
+#include "Hero/Common/BSKitBolts.h"
 
 namespace
 {
@@ -262,4 +263,11 @@ bool FBSSevereConfig::Load(const FBSFlatJson& Hero, const FBSFlatJson& Controlle
 		Errors.Add(TEXT("heroes/severe.json > levitation.air_cast : impact_tick doit tomber pendant hover_ticks"));
 	}
 	return Errors.Num() == ErrorsBefore;
+}
+
+float FBSSevereConfig::FanSpreadDeg(int32 Count, float Ratio) const
+{
+	return bChargeSpreadStep
+		? FBSKitBolts::FanSpread(Count, ChargeSpreadStepDeg, FBSSevereConstants::FanMaxSpreadDeg)
+		: FMath::Lerp(ChargeSpreadDeg[0], ChargeSpreadDeg[1], FMath::Clamp(Ratio, 0.f, 1.f));
 }

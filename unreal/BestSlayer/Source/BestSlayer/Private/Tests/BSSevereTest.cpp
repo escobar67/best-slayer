@@ -421,6 +421,55 @@ BS_TEST(FBSSevereStandDownTest, "BestSlayer.Severe.MatchEnd.NothingFires")
 	L.Kit.StandDown();
 	L.Wait(30);
 	BS_EQ("L'Éventail ne part pas", L.Kit.GetBolts().Num(), 0);
+	// Déjà partis à la fin : éclats de l'Éventail, puis Sceau, puis ultime
+	FRig B;
+	B.World.AddTarget(FVector(8, 0, 0));
+	BS_TRUE("Charge pleine", SevereChargeFully(B));
+	B.Next.bAttackHeld = false;
+	B.Wait(4);
+	BS_TRUE("Éclats en vol", B.Kit.GetBolts().Num() > 0);
+	int32 Struck = B.World.Log.Num();
+	B.Kit.StandDown();
+	B.Wait(120);
+	BS_EQ("Les éclats ne touchent plus", B.World.Log.Num(), Struck);
+	BS_TRUE("Chaque éclat s'éteint à l'image", B.Count(EBSSevereEvent::Fizzle) > 0);
+	BS_EQ("Arrêt annoncé une fois", B.Count(EBSSevereEvent::StandDown), 1);
+	FRig Z;
+	Z.World.AddTarget(FVector(4, 0, 0));
+	Z.Next.bSkillPressed = true;
+	Z.Step();
+	BS_TRUE("Sceau posé", Z.Kit.IsSealActive());
+	Struck = Z.World.Log.Num();
+	Z.Kit.StandDown();
+	Z.Wait(120);
+	BS_EQ("Le Sceau ne brûle plus", Z.World.Log.Num(), Struck);
+	BS_EQ("Sceau effacé, annoncé une fois", Z.Count(EBSSevereEvent::SealCleared), 1);
+	FRig W;
+	const uint64 Far = W.World.AddTarget(FVector(9, 0, 0));
+	W.FillUltimate();
+	W.Next.bUltimatePressed = true;
+	for (int32 I = 0; I < 200 && W.Count(EBSSevereEvent::UltimateWave) == 0; ++I) { W.Step(); }
+	BS_EQ("Couronne partie", W.Count(EBSSevereEvent::UltimateWave), 1);
+	Struck = W.World.Log.Num();
+	W.Kit.StandDown();
+	W.Wait(180);
+	BS_EQ("La Couronne partie ne touche plus", W.World.Log.Num(), Struck);
+	BS_EQ("Couronne arrêtée avant la cible", W.World.CountTag(TEXT("couronne"), Far), 0);
+	BS_EQ("Croissants revenus en orbite", W.Kit.GetCrescents().ReadyCount(), 2);
+	// Bûcher annoncé et seconde vague attendue : ni l'un ni l'autre n'arrivent
+	FRig Y;
+	Y.AddStat(TEXT("couronne_echo_mult"), 0.5f);
+	Y.Kit.SetSpecialCount(TEXT("crown_pyres"), 1);
+	const uint64 Close = Y.World.AddTarget(FVector(5, 0, 0));
+	Y.FillUltimate();
+	Y.Next.bUltimatePressed = true;
+	for (int32 I = 0; I < 200 && Y.Count(EBSSevereEvent::PyrePlanted) == 0; ++I) { Y.Step(); }
+	BS_EQ("Bûcher annoncé", Y.Count(EBSSevereEvent::PyrePlanted), 1);
+	const int32 Waves = Y.Count(EBSSevereEvent::UltimateWave);
+	Y.Kit.StandDown();
+	Y.Wait(180);
+	BS_EQ("Le bûcher ne s'embrase pas", Y.World.CountTag(TEXT("bûcher"), Close), 0);
+	BS_EQ("Pas de seconde vague", Y.Count(EBSSevereEvent::UltimateWave), Waves);
 	BS_PASS;
 }
 

@@ -5013,3 +5013,15 @@
 - Ultime annulé : nouveaux événements `UltCancel` (Fantassin) et `UltimateCancel` (Sévère), pour relâcher la pose et éteindre la couronne ou les lames.
 - Relecture par un agent neuf : 7,5/10 (H23 9 ; H24 8,5 ; H25 8 ; H26 6,5 ; H27 6). Ses défauts de code sont corrigés ensuite, pas renotés. Restent : aucun geste où la main gauche s'abat vers l'avant (le clip de lancer part de la poitrine) ; menu pause et `BSMatchHeroRig` sans test automatique (acteurs Unreal).
 - Relectures par des agents neufs : 7/10 (H15, H17), 6,5/10 au contrôle AAA, puis 6,5/10 sur H33, H34 et H36 ; ses remarques sont corrigées ensuite, pas renotées. Le branchement dans `ABSVfxWorld` n'a pas de test hors moteur.
+
+## 2026-12-23 — Unreal : fin de partie, pause à l'entraînement, lancer de Sévère, contrôle AAA H37, H38, H40 (claude/project-thread-kamcbt → claude/project-thread-4xk2a2-cloud, PR brouillon)
+
+- H37 : `StandDown` arrête aussi ce qui est déjà parti. Fantassin : lames et Tempête. Sévère : éclats, Couronne, seconde vague, bûchers, Sceau ; les croissants reviennent en orbite sans toucher (`FBSSevereCrescents::Recall`). À l'image : braises à la place d'une lame ou d'un éclat (`BladeFizzle`, `Fizzle`), flammes annoncées éteintes (`StandDown`).
+- H38 : `UBSMatchHeroRig::ReleaseAttack` relâche aussi le clic d'un héros sans volant (salle d'entraînement).
+- H40 : le clip du relâché part de son début avec un fondu de 0,16 s, la main gauche levée s'abat vers la cible (`presentation.json > charge_pose > release_lead_s, release_blend_s`). Le front de feu naît dans la main, descend et s'ouvre comme les éclats (`vfx.json > severe_charge > launch_blade_*, launch_flame_*`). Écart voulu avec Godot, qui entre dans ce clip bras déjà en croix.
+- Commun : `FBSVfxTongue::Group`, groupe de flammes qu'on éteint ensemble sans leur donner la priorité des alertes ennemies ; la couronne de l'ultime l'utilise aussi.
+- Tests : fin de partie avec lames, Tempête, éclats, Sceau, Couronne, bûcher et écho en cours. Pause : `BSMenuPauseWorldTest.cpp` (`BestSlayer.Menus.World.*`), qui ne tourne QUE sur le PC et appelle la prise de commandes du menu, pas l'ouverture de l'écran.
+- Preuve : `production/qa/evidence/unreal-severe-charge-2026-12-22/` (`geste-lancer.png` : pose simulée dans Godot, dos et profil ; `charge-zoom.png` : aperçu logiciel). PAS une capture Unreal.
+- Relecture par un agent neuf : 7/10. Corrigés ensuite, pas renotés : effets qui restaient, disparitions sèches, geste trop bref de dos, front en retard, bûcher non testé.
+- OUVERT, H39 : à la manette, gâchette ou A tenue pendant la pause ou les cartes, un coup ou un saut simple peut partir à la reprise (répétition de touche après `FlushPressedKeys`). Piste : ignorer attaque et saut jusqu'à un vrai relâché ; à écrire avec le PC, l'API d'entrée ne se vérifie pas au cloud.
+- ATTEND LE PC : compilation MSVC, les deux tests de pause, victoire en pleine salve, lancer vu en jeu. De dos, les mains passent devant le corps entre 0,1 et 0,3 s : un vrai clip de lancer ferait mieux.

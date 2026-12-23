@@ -761,6 +761,9 @@ void ABSVfxWorld::OnFantassinKit(const FBSFantassinEventData& Event)
 		StormS = Event.Radius; // durée de la préparation (s)
 		StormBlades = Event.Count;
 		break;
+	case EBSFantassinEvent::BladeFizzle:
+		BSVfxRecipes::FantassinBladeEmbers(Sim, Config, At);
+		break;
 	case EBSFantassinEvent::UltCancel:
 		StormBlades = 0;
 		break;
@@ -951,7 +954,7 @@ void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
 		FanHand = SevereHand();
 		FanFrom = Event.Location;
 		BSVfxRecipes::SevereChargeLaunch(Sim, Config, FanHand, Event.Direction);
-		BSVfxRecipes::SevereFan(Sim, Config, HeroFeet() + FVector(0, 0, 105), Event.Direction, Event.Strength, Event.Count);
+		BSVfxRecipes::SevereFan(Sim, Config, FanHand, FanFrom, Event.Direction, C.FanSpreadDeg(Event.Count, Event.Strength), Event.Strength, Event.Count);
 		break;
 	case EBSSevereEventKind::DashStart:
 		BSVfxRecipes::SevereDash(Sim, Config, HeroFeet(), Event.Direction);
@@ -964,6 +967,13 @@ void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
 		break;
 	case EBSSevereEventKind::UltimateWindup:
 		BSVfxRecipes::SevereCrown(Sim, Config, HeroFeet(), Event.Direction, Event.Seconds);
+		break;
+	case EBSSevereEventKind::Fizzle:
+		BSVfxRecipes::SevereChargeCancel(Sim, Config, At);
+		break;
+	case EBSSevereEventKind::StandDown:
+		Sim.EndOmen(BSVfxRecipes::SevereOmenMark);
+		Sim.EndOmen(BSVfxRecipes::SevereWaveMark);
 		break;
 	case EBSSevereEventKind::UltimateCancel:
 		Sim.EndOmen(BSVfxRecipes::SevereCrownMark);

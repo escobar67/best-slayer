@@ -88,9 +88,11 @@
 				"run_stop": "kit__run_stop",
 				"charge": "banque__Incantation",
 				"charge_pose": {
-					"_doc": "Godot lève le bras droit et tend la main gauche ; Unreal échange les deux bras : la main qui porte le feu est du côté opposé au viseur (caméra à droite). hand : os où naît la charge.",
+					"_doc": "Godot lève le bras droit et tend la main gauche ; Unreal échange les deux bras : la main qui porte le feu est du côté opposé au viseur (caméra à droite). hand : os où naît la charge. release_lead_s : le clip du relâché part de son début, la main levée s'abat vers la cible en 0,15 s, le temps du fondu release_blend_s (Godot entre à 0,05 s de l'impact, bras déjà en croix).",
 					"mirror_arms": true,
-					"hand": "mixamorig_LeftHandMiddle1"
+					"hand": "mixamorig_LeftHandMiddle1",
+					"release_lead_s": 0.3,
+					"release_blend_s": 0.16
 				},
 				"charge_release": "kit__charge_release",
 				"skill": "kit__skill",

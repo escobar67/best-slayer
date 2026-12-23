@@ -117,7 +117,7 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void SevereBoltHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet);
 	BESTSLAYER_API void SevereHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, bool bFinisher);
 	/** Éventail : lame et langues à la taille ; l'éclat du départ est dans la main (SevereChargeLaunch). */
-	BESTSLAYER_API void SevereFan(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Origin, const FVector& Dir, float Ratio, int32 Count);
+	BESTSLAYER_API void SevereFan(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, const FVector& Origin, const FVector& Dir, float SpreadDeg, float Ratio, int32 Count);
 	/** Main qui charge l'Éventail, depuis les pieds et le regard. */
 	BESTSLAYER_API FVector SevereChargeHand(const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Facing);
 	/** Battement de la charge (toutes les beat_ticks images) : de plus en plus de braises. Ratio : -1 avant le seuil, 0 à 1 ensuite. */
@@ -134,6 +134,9 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void SevereChargeCancel(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand);
 	/** Marque des flammes de la couronne : FBSVfxSim::EndOmen(SevereCrownMark) les éteint si l'ultime est annulé. */
 	inline constexpr int32 SevereCrownMark = 5001;
+	/** Même usage en fin de partie : zone annoncée (bûcher, sort aérien) et front de la Couronne. */
+	inline constexpr int32 SevereOmenMark = 5002;
+	inline constexpr int32 SevereWaveMark = 5003;
 	BESTSLAYER_API void SevereCrown(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Facing, float Seconds);
 	/** Sortie de l'ultime : croissants de feu, puis front de flammes qui avance jusqu'à ReachCm (WaveS secondes). */
 	BESTSLAYER_API void SevereWave(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Ground, const FVector& Dir, float ReachCm, float HalfAngleDeg, float WaveS, bool bEcho);

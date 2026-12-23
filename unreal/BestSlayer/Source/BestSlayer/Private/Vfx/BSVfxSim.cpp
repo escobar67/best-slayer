@@ -122,7 +122,7 @@ void FBSVfxSim::EndOmen(int32 Id)
 	}
 	for (FBSVfxTongue& T : Tongues)
 	{
-		if (T.Omen == Id)
+		if (T.Omen == Id || T.Group == Id)
 		{
 			T.Life = T.Age < 0.f ? 0.f : FMath::Min(T.Life, T.Age + 0.1f);
 			T.Age = FMath::Max(T.Age, 0.f);

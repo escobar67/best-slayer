@@ -86,6 +86,11 @@ public:
 	void SetAim(float YawDeg, float PitchDeg);
 	/** Perd la charge en cours sans rien lancer, pour les quatre héros : le jeu relâche le clic à la place du joueur. */
 	void AbandonCharge();
+	/**
+	 * Relâche le clic d'un pion à la place du joueur (menus) : la charge se perd, rien ne part à la reprise. Vaut aussi
+	 * pour un héros sans volant (salle d'entraînement).
+	 */
+	static void ReleaseAttack(const AActor* Actor);
 	/** Fin de partie : plus aucune entrée n'arrive au kit, et rien de ce qui se préparait ne part. */
 	void SetInputLocked(bool bLocked);
 

@@ -164,6 +164,8 @@ enum class EBSFantassinEvent : uint8
 	UltCaught,
 	/** Fin de partie pendant la préparation : rien ne part. */
 	UltCancel,
+	/** Fin de partie : une lame en vol s'éteint (At). */
+	BladeFizzle,
 };
 
 struct BESTSLAYER_API FBSFantassinEventData
