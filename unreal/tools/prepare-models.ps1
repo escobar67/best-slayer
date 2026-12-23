@@ -3,7 +3,8 @@
 #   export_fantassin_glb.gd ou le godot_script du modèle (export_roster_glb.gd), avec leur fichier .clips.json.
 # - Les autres : textures WebP du jeu Godot → PNG/JPEG embarqués (glb_webp_to_png.py).
 # - Tous : pose de liaison ramenée à la pose de repos (glb_rest_pose.py).
-# - Tank, Pétard, Tireur (bloc « relief ») : normales et rugosité cuites ajoutées (glb_add_relief.py).
+# - Tank, Pétard, Tireur (bloc « relief ») : normales et rugosité cuites ajoutées (glb_add_relief.py), détails chauds du
+#   Tank (relief\tank_warm.png) ; Tank et Tireur (bloc « smooth_normals ») : normales soudées (glb_smooth_normals.py).
 # Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\prepare-models.ps1 [-KeepGodotExport]
 # -KeepGodotExport : garde un GLB « godot_export » déjà présent dans SourceArt (copié d'un autre poste) au lieu de le refaire.
 param([switch]$KeepGodotExport)
@@ -70,6 +71,11 @@ foreach ($m in $Models) {
     if ($m.relief) {
         & $Python (Join-Path $PSScriptRoot "glb_add_relief.py") $m.id $dst
         if ($LASTEXITCODE -ne 0) { throw "Ajout du relief en échec : $dst" }
+    }
+    # Normales soudées aux coutures d'UV (models.json > smooth_normals) : plis des îlots Tripo, sinon facettes de près.
+    if ($m.smooth_normals) {
+        & $Python (Join-Path $PSScriptRoot "glb_smooth_normals.py") $dst $m.smooth_normals.angle_deg
+        if ($LASTEXITCODE -ne 0) { throw "Lissage des normales en échec : $dst" }
     }
     Write-Host ("{0} prêt : {1}" -f $m.id, $dst)
 }
