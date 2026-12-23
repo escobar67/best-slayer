@@ -114,7 +114,9 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
   voix (créature douce), coups (plainte + gelée) et mort tirés de prises CC0 d'OpenGameArt jamais employées par la
   banque Godot. Volant : cri d'oiseau-machine CC0 (« Angry Robot Bird ») sur un souffle d'air (P1, atténuation en combat
   de boss), voix, coups et mort d'insecte CC0. Prises et crédits : `unreal/BestSlayer/Audio/sources/cc0/README.md`.
-  2 variantes par annonce, variantes ramenées à la même sonie. À écouter sur le PC.
+  Piqué et impact du Volant aussi (`volant_pique`, `volant_impact` : plus le dash du héros ni `breche_plunge`), prêts
+  pour quand le Volant sera porté. 2 variantes par annonce, sonie réglée en 2 passes, fondu de 3 ms à chaque attaque.
+  À écouter sur le PC.
 - Voix volée par le plafond de voix : fondu de 25 ms (`StopVoice`), plus de coupure franche.
 - S23 : Mère-Crachat : départ et chutes des obus du mortier (décalées comme les impacts), verrouillage du laser,
   crachat de la gorgée (`mere_crachat.*`). Obus suivants de la salve : `mortar_land_quiet` (−18 dB, sans compression). `UBSAudioSubsystem::CueAfter` joue un repère après un délai.

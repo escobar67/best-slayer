@@ -10,5 +10,6 @@ CC0 (domaine public), téléchargées depuis OpenGameArt ; renommées `oga_<pack
 | `oga_slime_*` | 40 CC0 water / splash / slime SFX | https://opengameart.org/content/40-cc0-water-splash-slime-sfx |
 | `oga_angry_robot_bird.ogg` | Angry Robot Bird | https://opengameart.org/content/angry-robot-bird |
 
-Prises déjà employées par la banque Godot (Mère-Crachat : cute_04/05/09, die_02/04, bug_04, slime_04/09/10/15/16…)
-évitées ici, pour que le Soigneur et le Volant ne ressemblent pas au boss.
+Prises déjà employées par la banque Godot évitées ici (`tools/audio/build_enemy_ambience_sfx.py` : cute_04/05/09 pour le
+Pétard, die_02/04 et bug_04 pour le Faucheur, slime_* pour le Tireur ; Mère-Crachat : frog, burble, creature_slime, mud),
+pour que le Soigneur et le Volant ne ressemblent à aucun autre ennemi.
