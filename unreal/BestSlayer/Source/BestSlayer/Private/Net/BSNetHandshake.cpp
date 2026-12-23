@@ -10,6 +10,7 @@ void FBSNetHello::Write(FBSNetWriter& W) const
 	W.I32(Build.GenVersion);
 	W.Text(Build.VersionId);
 	W.Text(HeroId);
+	W.Text(Name);
 	W.Bool(bRejoin);
 	if (bRejoin)
 	{
@@ -32,6 +33,7 @@ void FBSNetHello::Read(FBSNetReader& R)
 	Build.GenVersion = R.I32();
 	Build.VersionId = R.Text(64);
 	HeroId = R.Text(32);
+	Name = R.Text(64);
 	bRejoin = R.Bool();
 	if (bRejoin)
 	{

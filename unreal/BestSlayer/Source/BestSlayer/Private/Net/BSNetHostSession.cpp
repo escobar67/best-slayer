@@ -186,6 +186,26 @@ void FBSNetHostSession::Close()
 	Note(FBSNetNotice::EKind::Closed);
 }
 
+void FBSNetHostSession::SetName(const FString& Name)
+{
+	if (FBSNetPlayer* Me = Lobby.Find(FBSNetSlots::HostSlot))
+	{
+		Me->Name = BSNetName::Clean(Name);
+		BroadcastLobby();
+	}
+}
+
+bool FBSNetHostSession::RemoveGuest(int32 Slot)
+{
+	if (State != EBSNetState::Hosting || !Slots.Guests().Contains(Slot))
+	{
+		return false;
+	}
+	Kick(Slot, TEXT("refused"));   // « Refusé par l'hôte. » : phrase déjà traduite
+	BroadcastLobby();
+	return true;
+}
+
 bool FBSNetHostSession::ChooseHero(const FString& HeroId)
 {
 	FBSNetPlayer* Me = Lobby.Find(FBSNetSlots::HostSlot);
@@ -405,6 +425,7 @@ void FBSNetHostSession::OnHello(int32 Peer, FBSNetReader& R)
 		FBSNetPlayer Player;
 		Player.Slot = Slot;
 		Player.HeroId = Catalog.ValidHero(Hello.HeroId) ? Hello.HeroId : Catalog.Heroes[0];
+		Player.Name = BSNetName::Clean(Hello.Name);
 		Lobby.Players.Add(Player);
 		Lobby.Players.Sort([](const FBSNetPlayer& A, const FBSNetPlayer& B) { return A.Slot < B.Slot; });
 		Note(FBSNetNotice::EKind::PlayerJoined, Slot);

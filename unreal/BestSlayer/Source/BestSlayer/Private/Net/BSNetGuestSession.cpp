@@ -166,6 +166,7 @@ void FBSNetGuestSession::OnPeerConnected(int32 Peer)
 	FBSNetHello Hello;
 	Hello.Build = Build;
 	Hello.HeroId = HeroChoice;
+	Hello.Name = BSNetName::Clean(NameChoice);
 	Hello.bRejoin = Phase == EPhase::Calling || bCold;
 	Hello.RejoinSlot = MySlot;
 	Hello.Secret = Secret;

@@ -136,6 +136,8 @@ private:
 	void Pump();
 	void TakeNotices();
 	FString Phrase(const FBSNetNotice& Notice);
+	/** Nom du joueur, même juste après son départ ; « J2 » s'il n'en a pas. */
+	FString NameOf(int32 Slot) const;
 	void OpenDueArena();
 	/** Arène d'invité ouverte sans session (l'hôte est parti pendant le chargement) : retour à l'accueil. */
 	void LeaveOrphanArena();
@@ -187,6 +189,10 @@ private:
 	int32 OpenPort = 0;
 	FBSNetPortOpener PortOpener;
 	FString JoinAddress;
+	/** Nom demandé par l'écran (« online.name »), gardé jusqu'à la fermeture du jeu. */
+	FString MyName;
+	/** Joueurs du dernier salon connu : un départ se dit encore avec son nom. */
+	TArray<FBSNetPlayer> KnownPlayers;
 	/** Session finie : prise à couper à cette heure (les adieux partent d'abord) ; 0 : rien à couper. */
 	int64 DropAtMs = 0;
 	bool bHomeDue = false;

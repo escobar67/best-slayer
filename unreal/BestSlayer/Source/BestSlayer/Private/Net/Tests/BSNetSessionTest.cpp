@@ -61,6 +61,42 @@ BS_TEST(FBSNetLobbyFlowTest, "BestSlayer.Net.Lobby")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetNamesTest, "BestSlayer.Net.NamesAndRemoval")
+{
+	BS_TRUE("blancs réduits", BSNetName::Clean(FString(TEXT("  Juan \t  D  "))) == FString(TEXT("Juan D")));
+	BS_TRUE("contrôles retirés", BSNetName::Clean(FString(TEXT("A\nB\x01"))) == FString(TEXT("AB")));
+	BS_EQ("coupé", BSNetName::Clean(FString(TEXT("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"))).Len(), BSNetName::MaxLen);
+	BS_TRUE("jamais un blanc au bout", BSNetName::Clean(FString(TEXT("aaaaaaaaaaaaaaaaaaaaaaa bbb"))).Len() == 23);
+	BS_TRUE("sans nom : J2", BSNetName::Shown(FString(), 2) == FString(TEXT("J2")));
+
+	BSNetTestKit::FTable T;
+	T.A.Session.SetName(FString(TEXT(" Lame\nVive ")));
+	BS_TRUE("trois invités entrent", T.Gather(3));
+	T.Host.Session.SetName(FString(TEXT("Forgeron")));
+	T.Run(0.5);
+	const FBSNetPlayer* A = T.C.Session.GetLobby().Find(2);
+	const FBSNetPlayer* H = T.C.Session.GetLobby().Find(1);
+	BS_TRUE("C lit le nom de A, nettoyé", A != nullptr && A->Name == FString(TEXT("LameVive")));
+	BS_TRUE("C lit le nom de l'hôte", H != nullptr && H->Name == FString(TEXT("Forgeron")));
+
+	// Un absent bloque le salon : l'hôte le retire et la partie peut partir
+	T.A.Session.SetReady(true);
+	T.C.Session.SetReady(true);
+	T.Run(0.5);
+	BS_FALSE("B n'est pas prêt", T.Host.Session.GetLobby().AllReady());
+	BS_FALSE("l'hôte ne se retire pas", T.Host.Session.RemoveGuest(1));
+	BS_FALSE("place vide", T.Host.Session.RemoveGuest(9));
+	BS_TRUE("B retiré", T.Host.Session.RemoveGuest(3));
+	T.Run(1.0);
+	BS_TRUE("tous prêts", T.Host.Session.GetLobby().AllReady());
+	BS_TRUE("B est hors ligne", T.B.Session.GetState() == EBSNetState::Offline);
+	BS_TRUE("B sait pourquoi", BSNetTestKit::HasNotice(T.B.Session.TakeNotices(), FBSNetNotice::EKind::Closed, TEXT("refused")));
+	BS_EQ("départ vu par C", T.C.Session.GetLobby().Players.Num(), 3);
+	BS_TRUE("la partie part", T.Host.Session.Start(7));
+	BS_FALSE("en partie, personne n'est retiré ainsi", T.Host.Session.RemoveGuest(2));
+	BS_PASS;
+}
+
 BS_TEST(FBSNetRefusalTest, "BestSlayer.Net.Refusals")
 {
 	BSNetTestKit::FTable T;

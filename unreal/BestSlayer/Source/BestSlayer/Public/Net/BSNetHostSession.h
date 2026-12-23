@@ -111,6 +111,10 @@ public:
 
 	// --- Salon --------------------------------------------------------------------------------------------------------
 	void Open(const FString& HeroId, int64 NowMs);
+	/** Nom de l'hôte dans le salon. */
+	void SetName(const FString& Name);
+	/** Salon seulement : renvoie un invité, prêt ou non. Faux si la place n'est pas celle d'un invité présent. */
+	bool RemoveGuest(int32 Slot);
 	/** Ferme la session en prévenant les invités. La liaison se coupe refusal_linger_ms plus tard, à l'appelant de la fermer. */
 	void Close();
 	bool ChooseHero(const FString& HeroId);

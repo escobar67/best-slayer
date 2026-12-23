@@ -286,7 +286,7 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la coop vers Unreal ». Référence : `src/net`, ADR-0015 et ADR-0016.
 
 - **N-01. Liaison UDP maison** (`FBSNetUdpLink`, port 24680), pas la réplication d'Unreal ni ENet. Chaque joueur garde son propre monde, la liaison survit aux chargements et tout se teste sans moteur. Pas de chiffrement, comme dans Godot. Un relais Steam ou EOS pourra remplacer la prise derrière `IBSNetTransport`.
-- **N-02. Protocole 100.** Le jeu Unreal et le jeu Godot (protocoles 1 à 6) ne se parlent pas. Contenu différent : connexion refusée, avec la phrase qui dit pourquoi.
+- **N-02. Protocole 101.** Le jeu Unreal et le jeu Godot (protocoles 1 à 6) ne se parlent pas. Contenu différent : connexion refusée, avec la phrase qui dit pourquoi.
 - **N-03. L'hôte décide de tout.** Un invité n'envoie que ses commandes et ses choix. Emplacement, dégâts et gains lui viennent de l'hôte.
 - **N-04. Le héros d'un invité joue son vrai kit chez lui**, sans attendre l'hôte. Position, PV et jauge suivent l'hôte ; enchaînement et préparation de l'ultime ne sont pas corrigés.
 - **N-05. Pas de pause, de gel ni de ralenti** tant qu'un invité est là. L'hôte resté seul retrouve la pause.
@@ -315,3 +315,6 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-28. Après la fin, « Hub » quitte la session**, comme dans Godot. Quitter l'accueil pour un tutoriel ou une partie reprise retire le « prêt ».
 - **N-29. Un boss qui tire ou pousse un héros agit aussi sur les invités**, contre le même décor que l'hôte.
 - **N-30. Les invités partis, un menu resté ouvert chez l'hôte refige sa partie.**
+- **N-31. L'entrée « Coop en ligne » reste cachée** jusqu'aux corrections de ses écrans (U34, U35, E42, E43). Le lien est prêt : `-BSCoop` au lancement l'affiche.
+- **N-32. Un joueur peut avoir un nom** (24 caractères au plus, « J2 » à défaut). Chaque poste le nettoie : ni retour à la ligne, ni caractère invisible ou qui retourne le texte.
+- **N-33. L'hôte peut retirer un invité du salon**, prêt ou non ; il lit « Refusé par l'hôte. ». Pas en pleine partie. Il peut revenir avec l'adresse : pas de liste noire.

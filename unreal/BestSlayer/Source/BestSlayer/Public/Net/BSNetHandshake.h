@@ -9,7 +9,7 @@ class FBSNetWriter;
 struct BESTSLAYER_API FBSNetBuild
 {
 	/** Version de ce protocole. Les versions 1 à 6 sont celles du jeu Godot : les deux jeux ne se parlent pas. */
-	static constexpr int32 ProtocolVersion = 100;
+	static constexpr int32 ProtocolVersion = 101;
 
 	int32 Protocol = ProtocolVersion;
 	/** Version et empreinte des JSON de assets/data, version de l'arène, version du jeu. */
@@ -24,6 +24,8 @@ struct BESTSLAYER_API FBSNetHello
 {
 	FBSNetBuild Build;
 	FString HeroId;
+	/** Nom choisi par l'invité ; vide : « J2 ». L'hôte le nettoie toujours lui-même (BSNetName::Clean). */
+	FString Name;
 	/** Retour à sa place, prouvé par le secret reçu à l'entrée. Cold : jeu relancé, l'arène est à recharger. */
 	bool bRejoin = false;
 	int32 RejoinSlot = 0;

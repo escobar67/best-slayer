@@ -58,6 +58,8 @@ public:
 	FString Join(const FString& Text, const FString& HeroId, const FBSNetTicket* Saved, int64 NowMs, int64 NowUnix);
 	/** Départ volontaire. */
 	void Leave();
+	/** Avant Join : le nom part avec la demande d'entrée. */
+	void SetName(const FString& Name) { NameChoice = Name; }
 	bool ChooseHero(const FString& HeroId);
 	bool SetReady(bool bReady);
 	/** Arène chargée ; InWorld : répliques de cette partie, à garder jusqu'à ShowLobby ou ShowMenu. */
@@ -131,6 +133,7 @@ private:
 	FBSNetSlotState Mine;
 	FString Target;
 	FString HeroChoice;
+	FString NameChoice;
 	bool bReadyChoice = false;
 	int32 MySlot = 0;
 	TArray<uint8> Secret;

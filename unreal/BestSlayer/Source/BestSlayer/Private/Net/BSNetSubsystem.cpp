@@ -73,7 +73,11 @@ void UBSNetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	PreHandle = FWorldDelegates::OnWorldPreActorTick.AddUObject(this, &UBSNetSubsystem::HandlePreTick);
 	PostHandle = FWorldDelegates::OnWorldPostActorTick.AddUObject(this, &UBSNetSubsystem::HandlePostTick);
 	CleanupHandle = FWorldDelegates::OnWorldCleanup.AddUObject(this, &UBSNetSubsystem::HandleWorldCleanup);
-	RequestHandle = UBSMenuSubsystem::OnOnlineRequest().AddUObject(this, &UBSNetSubsystem::HandleOnlineRequest);
+	// Entrée « Coop en ligne » cachée tant que l'écran n'a pas ses corrections (DECISIONS N-31) : sans abonné, elle disparaît
+	if (FParse::Param(Line, TEXT("BSCoop")) || !bLaunchDone)
+	{
+		RequestHandle = UBSMenuSubsystem::OnOnlineRequest().AddUObject(this, &UBSNetSubsystem::HandleOnlineRequest);
+	}
 }
 
 void UBSNetSubsystem::Deinitialize()
@@ -191,6 +195,7 @@ FString UBSNetSubsystem::Host(int32 Port, const FString& HeroId)
 	Link->Events = HostSession.Get();
 	Link->Listen();
 	HostSession->Open(HeroId, NowMs());
+	HostSession->SetName(MyName);
 	// Salon ouvert par une option de lancement : c'est un essai, il ne touche pas à la box
 	FString Trial;
 	if (Config.bUpnp && !FParse::Value(FCommandLine::Get(), TEXT("BSNet="), Trial)) { PortOpener.Start(OpenPort, Config); }
@@ -213,6 +218,7 @@ FString UBSNetSubsystem::Join(const FString& Address, const FString& HeroId)
 	GuestWorld = MakeUnique<FBSNetGuestWorld>(*this, Config);
 	GuestSession = MakeUnique<FBSNetGuestSession>(*Link, *GuestWorld, Config, Catalog, Build);
 	GuestWorld->Bind(GuestSession.Get());
+	GuestSession->SetName(MyName);
 	Link->Events = GuestSession.Get();
 	FBSNetTicket Ticket;
 	const bool bTicket = BSNetFiles::ReadTicket(Ticket);
@@ -414,6 +420,15 @@ void UBSNetSubsystem::TakeNotices()
 {
 	const TArray<FBSNetNotice> Notices = HostSession.IsValid() ? HostSession->TakeNotices()
 		: GuestSession.IsValid() ? GuestSession->TakeNotices() : TArray<FBSNetNotice>();
+	const FBSNetLobby* Table = GetLobby();
+	if (Table && Notices.Num() > 0)
+	{
+		for (const FBSNetPlayer& P : Table->Players)
+		{
+			KnownPlayers.RemoveAll([&P](const FBSNetPlayer& Old) { return Old.Slot == P.Slot; });
+			KnownPlayers.Add(P);
+		}
+	}
 	for (const FBSNetNotice& Notice : Notices)
 	{
 		if (Notice.Kind == FBSNetNotice::EKind::LobbyChanged) { continue; }
@@ -434,10 +449,19 @@ void UBSNetSubsystem::TakeNotices()
 	}
 }
 
+FString UBSNetSubsystem::NameOf(int32 Slot) const
+{
+	for (const FBSNetPlayer& P : KnownPlayers)
+	{
+		if (P.Slot == Slot) { return BSNetName::Shown(P.Name, Slot); }
+	}
+	return BSNetName::Shown(FString(), Slot);
+}
+
 FString UBSNetSubsystem::Phrase(const FBSNetNotice& Notice)
 {
 	using EKind = FBSNetNotice::EKind;
-	const FString Who = FString::Printf(TEXT("J%d"), Notice.Slot);
+	const FString Who = NameOf(Notice.Slot);
 	switch (Notice.Kind)
 	{
 	case EKind::PlayerJoined: return Who + TEXT(" rejoint le salon");
@@ -860,6 +884,12 @@ void UBSNetSubsystem::HandleOnlineRequest(const FString& Id, const FString& Arg)
 	else if (Is(TEXT("hero"))) { ChooseHero(Arg); }
 	else if (Is(TEXT("ready"))) { SetReady(Arg == TEXT("1")); }
 	else if (Is(TEXT("start"))) { StartMatch(); }
+	else if (Is(TEXT("name"))) // avant host ou join ; l'hôte peut aussi le changer dans son salon
+	{
+		MyName = BSNetName::Clean(Arg);
+		if (HostSession.IsValid()) { HostSession->SetName(MyName); }
+	}
+	else if (Is(TEXT("kick")) && HostSession.IsValid()) { HostSession->RemoveGuest(FCString::Atoi(*Arg)); }
 	else if (HostSession.IsValid() && (Is(TEXT("mode")) || Is(TEXT("difficulty")) || Is(TEXT("map"))))
 	{
 		FBSNetOptions Options = HostSession->GetLobby().Options;

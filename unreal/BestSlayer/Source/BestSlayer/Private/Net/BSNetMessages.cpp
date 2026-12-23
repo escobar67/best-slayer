@@ -135,6 +135,48 @@ bool FBSNetLobby::AllReady() const
 	return true;
 }
 
+FString BSNetName::Clean(const FString& Typed)
+{
+	const auto IsHidden = [](int32 Code)
+	{
+		return Code < 0x20 || Code == 0x7F || (sizeof(TCHAR) > 1
+			&& ((Code >= 0x80 && Code < 0xA0) || (Code >= 0x200B && Code <= 0x200F) || (Code >= 0x2028 && Code <= 0x202E)
+				|| (Code >= 0x2060 && Code <= 0x206F) || Code == 0xFEFF));
+	};
+	FString Out;
+	const TCHAR* Chars = *Typed;
+	bool bGap = false;
+	int32 Last = 0;
+	for (int32 I = 0; I < Typed.Len() && Out.Len() < MaxLen; ++I)
+	{
+		const int32 Code = static_cast<int32>(Chars[I]) & (sizeof(TCHAR) == 1 ? 0xFF : 0xFFFF);
+		if (Code == 0x20 || Code == 0x09)
+		{
+			bGap = Out.Len() > 0;
+			continue;
+		}
+		if (IsHidden(Code))
+		{
+			continue;
+		}
+		if (bGap && Out.Len() + 1 >= MaxLen)
+		{
+			break;
+		}
+		const TCHAR One[2] = { Chars[I], static_cast<TCHAR>(0) };
+		Out = bGap ? Out + FString(TEXT(" ")) + FString(One) : Out + FString(One);
+		bGap = false;
+		Last = Code;
+	}
+	// Première moitié d'un caractère double restée seule au bord de la coupe
+	return sizeof(TCHAR) > 1 && Last >= 0xD800 && Last < 0xDC00 ? Out.Mid(0, Out.Len() - 1) : Out;
+}
+
+FString BSNetName::Shown(const FString& Name, int32 Slot)
+{
+	return Name.IsEmpty() ? FString(TEXT("J")) + FString::FromInt(Slot) : Name;
+}
+
 void FBSNetLobby::Write(FBSNetWriter& W) const
 {
 	W.U8(MaxPlayers);
@@ -146,6 +188,7 @@ void FBSNetLobby::Write(FBSNetWriter& W) const
 	{
 		W.U8(P.Slot);
 		W.Text(P.HeroId);
+		W.Text(P.Name);
 		W.Bool(P.bReady);
 	}
 }
@@ -163,6 +206,7 @@ void FBSNetLobby::Read(FBSNetReader& R, const FBSNetCatalog& Catalog, int32 MaxA
 		FBSNetPlayer P;
 		P.Slot = R.U8();
 		P.HeroId = R.Text(BSNetMessagesImpl::NameMax);
+		P.Name = BSNetName::Clean(R.Text(64));
 		P.bReady = R.Bool();
 		if (P.Slot >= 1 && P.Slot <= MaxAllowed && Catalog.ValidHero(P.HeroId) && Next.Find(P.Slot) == nullptr)
 		{

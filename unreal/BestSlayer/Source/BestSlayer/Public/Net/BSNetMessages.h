@@ -50,10 +50,22 @@ struct BESTSLAYER_API FBSNetOptions
 	bool Valid(const FBSNetCatalog& Catalog) const;
 };
 
+/** Nom d'un joueur : saisi par un inconnu, montré chez tous les autres. */
+namespace BSNetName
+{
+	static constexpr int32 MaxLen = 24;
+	/** Sans caractère de contrôle, invisible ou qui retourne le sens du texte ; blancs réduits ; coupé à MaxLen sans casser un caractère. */
+	BESTSLAYER_API FString Clean(const FString& Typed);
+	/** Le nom, ou « J2 ». */
+	BESTSLAYER_API FString Shown(const FString& Name, int32 Slot);
+}
+
 struct BESTSLAYER_API FBSNetPlayer
 {
 	int32 Slot = 0;
 	FString HeroId;
+	/** Nom choisi, déjà nettoyé ; vide : montrer « J2 ». */
+	FString Name;
 	bool bReady = false;
 	/** Tenu par un bot de l'hôte (Débordement). */
 	bool bBot = false;

@@ -14,14 +14,15 @@
 - 2026-12-23 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **réseau et coop à 2-4 joueurs portés en C++ Unreal** (`Net/`, PR 520,
   brouillon vers `claude/project-thread-4xk2a2-cloud`). Liaison UDP fiable, salon, hôte seul décideur, prédiction du héros de l'invité, copies
   interpolées des ennemis, boss et objets, chutes et relèves, cartes, marchand, autel, portail, départs, reconnexion (60 s), signaux d'équipe,
-  ouverture du port (UPnP), HUD d'invité. Décisions : `unreal/DECISIONS.md` N-01 à N-30.
+  ouverture du port (UPnP), HUD d'invité. Décisions : `unreal/DECISIONS.md` N-01 à N-33.
   **Fichiers communs touchés**, neutres en solo (`BestSlayer.MatchRun.EquipeEtSolo`, `BestSlayer.Match.PlayTeam`) : `BSMatchDirector` et `BSMatchPlay`
   (entrées par joueur), `BSBossBase`, `BSBossLogic` et `BSEnemyBase` (PV selon l'équipe, auteur du coup de grâce), `BSMatchGameMode`,
   `BSEnemySpecials`, `BSGameData*`, `BestSlayer.Build.cs` (`Sockets`, `Networking`), `mini_uht.py` (`Sockets`), faux en-têtes de `check-engine`.
   `UBSMenuSubsystem::Restart` demande d'abord au réseau (`UBSNetSubsystem::HandleMenuRestart`), qui répond non hors ligne ; « Lancer la partie »
   aussi (`HandleMenuLaunch`, avant d'effacer la partie suspendue) ; « Suspendre »
   n'existe pas en équipe (`ABSMatchDirector::IsSuspendable`) ; la partie d'un invité entre dans son profil.
-  Écrans du salon, de la reconnexion et signaux d'équipe reliés (`BSNetMenuView`, `HandleOnlineRequest`, `PublishView`).
+  Écrans du salon, de la reconnexion et signaux d'équipe reliés (`BSNetMenuView`, `HandleOnlineRequest`, `PublishView`), **entrée cachée** sans
+  `-BSCoop` jusqu'aux corrections U34, U35, E42 et E43. Nom des joueurs et retrait d'un invité prêts côté réseau.
   **ATTEND LE PC** : compilation MSVC, puis une partie à deux machines : `-BSNet=host -BSNetExpect=1` et `-BSNet=join:<adresse>`.
   Reste : forge en partie pour les invités (PR 492), Débordement en ligne (PR 497).
   Reproduire : `bash unreal/tools/cloud-tests/run.sh net match match_deroule boss` et `bash unreal/tools/cloud-tests/check-engine.sh`.
