@@ -193,6 +193,12 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 		return FReply::Handled(); // un écran que le voile cache ne répond pas à l'aveugle
 	}
 	const FKey Key = InKeyEvent.GetKey();
+	if (Screen->WantsKey())
+	{
+		// La touche qui a ouvert la capture se répète tant qu'elle est tenue : seul un nouvel appui compte
+		if (!InKeyEvent.IsRepeat()) { Capture(Key); }
+		return FReply::Handled();
+	}
 	Screen->Env.bPad = Key.IsGamepadKey();
 	EBSMenuInput Command = EBSMenuInput::Accept;
 	if (BSMenuWidgetDetail::Translate(Key, Screen->IsTyping(), Command))
@@ -228,6 +234,12 @@ FReply UBSMenuWidget::NativeOnAnalogValueChanged(const FGeometry& InGeometry, co
 	return Super::NativeOnAnalogValueChanged(InGeometry, InAnalogEvent);
 }
 
+void UBSMenuWidget::Capture(const FKey& Key)
+{
+	Screen->Env.bPad = Key.IsGamepadKey();
+	Screen->KeyPressed(Key.GetFName().ToString());
+}
+
 void UBSMenuWidget::TickStick(float Dt)
 {
 	using namespace BSMenuWidgetDetail;
@@ -242,6 +254,13 @@ void UBSMenuWidget::TickStick(float Dt)
 	if (Dir < 0)
 	{
 		Stick.Held = -1;
+		return;
+	}
+	if (Screen->WantsKey())
+	{
+		// Un stick poussé pour être choisi ne déplace pas le menu ensuite
+		Stick.Held = Dir;
+		Stick.Wait = FirstRepeatS;
 		return;
 	}
 	Stick.Wait -= Dt;
@@ -281,7 +300,11 @@ FReply UBSMenuWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const
 	{
 		return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 	}
-	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+	if (Screen->WantsKey())
+	{
+		Capture(InMouseEvent.GetEffectingButton());
+	}
+	else if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
 	{
 		Screen->PointerDown(ToBase(InGeometry, InMouseEvent));
 	}
@@ -309,6 +332,11 @@ FReply UBSMenuWidget::NativeOnMouseWheel(const FGeometry& InGeometry, const FPoi
 	if (!Screen.IsValid())
 	{
 		return Super::NativeOnMouseWheel(InGeometry, InMouseEvent);
+	}
+	if (Screen->WantsKey())
+	{
+		if (InMouseEvent.GetWheelDelta() != 0.f) { Capture(InMouseEvent.GetWheelDelta() > 0.f ? EKeys::MouseScrollUp : EKeys::MouseScrollDown); }
+		return FReply::Handled();
 	}
 	Screen->Wheel(InMouseEvent.GetWheelDelta());
 	return FReply::Handled();

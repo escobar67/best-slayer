@@ -75,4 +75,6 @@ private:
 
 	FBSMenuPoint ToBase(const FGeometry& Geo, const FPointerEvent& Event) const;
 	void TickStick(float Dt);
+	/** Donne la touche à l'écran qui en attend une. */
+	void Capture(const FKey& Key);
 };

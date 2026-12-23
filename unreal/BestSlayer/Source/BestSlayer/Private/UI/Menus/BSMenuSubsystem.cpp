@@ -520,9 +520,10 @@ void UBSMenuSubsystem::Open(EBSMenuScreenKind Kind)
 		// Relus à chaque ouverture : Alt+Entrée a pu changer la fenêtre depuis
 		Settings = BSCoreMenuBridge::LoadSettings();
 		const TSharedRef<FBSMenuOptionsScreen> Screen = MakeShared<FBSMenuOptionsScreen>(Catalog.Texts, Settings, true, Stack.Num() == 0 || Stack[0].Kind != EBSMenuScreenKind::Home);
-		for (const BSCoreMenuBridge::FCommandLine& Line : BSCoreMenuBridge::LoadCommands())
+		if (UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get())
 		{
-			Screen->Commands.Add(FBSMenuCommand{Line.Action, Line.Keys, Line.Pad});
+			const TWeakObjectPtr<UBSSettingsSubsystem> Weak(Mine);
+			Screen->Keys = std::make_unique<FBSMenuKeyEditor>(Mine->GetStore(), [Weak]() { return Weak.IsValid() ? Weak->GetLayout() : FBSKeyLayout(); });
 		}
 		Push(Kind, Screen);
 		break;
