@@ -57,6 +57,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P28 | Défaite contre le Grand Recycleur | la scie se tait | S19 |
 | P29 | Musique : accueil, vague, boss, victoire, défaite | passages sans trou ni saut, tempo suivi | S06, S09, S20 |
 | P30 | Volumes à 50 %, en partie et au tutoriel | mêmes niveaux partout | U16, T08 |
+| P33 | Soigneur et Volant en vague | on les reconnaît à l'oreille, sans les confondre avec un autre ennemi | E27, S34, S37 |
 
 ## Rang 5 : tutoriel et entraînement
 
