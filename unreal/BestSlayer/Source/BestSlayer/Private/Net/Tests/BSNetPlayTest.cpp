@@ -83,4 +83,34 @@ BS_TEST(FBSNetSignalPickTest, "BestSlayer.Net.TeamSignal")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetMenuActTest, "BestSlayer.Net.MenuActs")
+{
+	using EState = EBSNetState;
+	using EAct = EBSNetMenuAct;
+	const auto Restart = [](EState State, bool bArena, bool bGuest, bool bToHome) { return static_cast<int32>(BSNetPlay::OnRestart(State, bArena, bGuest, bToHome)); };
+	const auto Is = [](EAct Act) { return static_cast<int32>(Act); };
+	for (const bool bToHome : { false, true })
+	{
+		BS_EQ("hors ligne : rien ne change", Restart(EState::Offline, false, false, bToHome), Is(EAct::Solo));
+		BS_EQ("hôte dont la session est fermée : partie solo", Restart(EState::Offline, true, false, bToHome), Is(EAct::Solo));
+		BS_EQ("invité sans hôte : accueil", Restart(EState::Offline, true, true, bToHome), Is(EAct::LeaveForHome));
+	}
+	BS_EQ("rejouer, hôte : retour au salon", Restart(EState::Hosting, true, false, false), Is(EAct::Table));
+	BS_EQ("rejouer, invité : retour au salon", Restart(EState::Lobby, true, true, false), Is(EAct::Table));
+	BS_EQ("rejouer en pleine partie : personne n'est coupé", Restart(EState::Running, true, false, false), Is(EAct::Stay));
+	BS_EQ("rejouer une partie solo, salon ouvert", Restart(EState::Hosting, false, false, false), Is(EAct::Solo));
+	BS_EQ("accueil, hôte : quitte", Restart(EState::Running, true, false, true), Is(EAct::LeaveThenSolo));
+	BS_EQ("accueil, invité : quitte", Restart(EState::Running, true, true, true), Is(EAct::LeaveForHome));
+
+	// La partie solo suspendue n'est effacée que si le menu lance lui-même une partie (réponse Solo)
+	BS_EQ("lancer hors ligne : comme avant", static_cast<int32>(BSNetPlay::OnLaunch(EState::Offline)), Is(EAct::Solo));
+	BS_EQ("lancer, hôte : le groupe part", static_cast<int32>(BSNetPlay::OnLaunch(EState::Hosting)), Is(EAct::Start));
+	BS_EQ("lancer, invité : prêt", static_cast<int32>(BSNetPlay::OnLaunch(EState::Lobby)), Is(EAct::Ready));
+	for (const EState Open : { EState::Hosting, EState::Joining, EState::Lobby, EState::Loading, EState::Running })
+	{
+		BS_TRUE("salon ouvert : la partie suspendue reste", BSNetPlay::OnLaunch(Open) != EAct::Solo);
+	}
+	BS_PASS;
+}
+
 #endif

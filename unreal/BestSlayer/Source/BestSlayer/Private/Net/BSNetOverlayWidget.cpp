@@ -392,7 +392,7 @@ void UBSNetOverlayWidget::PaintLobby(const FGeometry& Geo, FSlateWindowElementLi
 	const float Row = 36.f * S;
 	const float X = Screen.X - W - 40.f * S;
 	float Y = 40.f * S;
-	TArray<FString> Foot;
+	TArray<FString> Foot = WrapLines(N->DescribeOptions(Lobby->Options), LineF, W - 48.f * S);
 	if (!N->GetStatus().IsEmpty()) { Foot.Append(WrapLines(N->GetStatus(), LineF, W - 48.f * S)); }
 	if (N->IsHost())
 	{

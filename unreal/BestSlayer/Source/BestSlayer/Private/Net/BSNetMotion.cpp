@@ -25,3 +25,14 @@ float BSNetMotion::Share(const FBSHeroStats& Stats, const FString& Stat, bool bK
 	const float Known = Own.Get();
 	return Known > 0.01f ? Total / Known : Total;
 }
+
+FVector FBSNetShownBody::Between(double Alpha) const
+{
+	return Before + (Exact - Before) * FMath::Clamp(Alpha, 0.0, 1.0);
+}
+
+FVector FBSNetShownBody::Push(const FVector& Now) const
+{
+	const FVector Drift = Now - Shown;
+	return bShown && !Drift.IsNearlyZero(SlackCm) ? Drift : FVector::ZeroVector;
+}

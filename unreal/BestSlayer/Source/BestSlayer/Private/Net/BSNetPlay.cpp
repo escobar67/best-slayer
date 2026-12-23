@@ -204,3 +204,32 @@ FString BSNetPlay::TextKey(const FString& Code, bool bRefused)
 	}
 	return FString(TEXT("net.notice.")) + Code;
 }
+
+EBSNetMenuAct BSNetPlay::OnRestart(EBSNetState State, bool bArena, bool bGuest, bool bToHome)
+{
+	const bool bStranded = bArena && bGuest;
+	if (State == EBSNetState::Offline)
+	{
+		return bStranded ? EBSNetMenuAct::LeaveForHome : EBSNetMenuAct::Solo;
+	}
+	if (bToHome)
+	{
+		return bStranded ? EBSNetMenuAct::LeaveForHome : EBSNetMenuAct::LeaveThenSolo;
+	}
+	if (State == EBSNetState::Loading || State == EBSNetState::Running)
+	{
+		return EBSNetMenuAct::Stay; // une relance en pleine partie couperait tout le monde
+	}
+	return bArena ? EBSNetMenuAct::Table : EBSNetMenuAct::Solo;
+}
+
+EBSNetMenuAct BSNetPlay::OnLaunch(EBSNetState State)
+{
+	switch (State)
+	{
+	case EBSNetState::Offline: return EBSNetMenuAct::Solo;
+	case EBSNetState::Hosting: return EBSNetMenuAct::Start;
+	case EBSNetState::Lobby: return EBSNetMenuAct::Ready;
+	default: return EBSNetMenuAct::Stay;
+	}
+}

@@ -138,6 +138,8 @@ private:
 	bool bLinked = false;
 	bool bArenaReady = false;
 	bool bAwaitingImage = false;
+	/** Heure de la dernière demande d'image : sans réponse (trop rapprochée, l'hôte l'a refusée), elle repart. */
+	int64 ImageAskedMs = 0;
 	TArray<uint8> PendingSnapshot;
 	TArray<FBSNetNotice> Notices;
 	int64 Now = 0;

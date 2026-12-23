@@ -783,6 +783,35 @@ BS_TEST(FBSNetWorldTest, "BestSlayer.Net.Resync")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetTwiceLostTest, "BestSlayer.Net.ResyncTwice")
+{
+	// Deux désaccords rapprochés : la seconde demande est refusée par l'hôte (trop tôt), l'invité la refait et se répare
+	const FBSNetConfig& Cfg = BSNetTestKit::Config();
+	BSNetTestKit::FTable T;
+	BS_TRUE("partie", T.Play(1));
+	for (int32 I = 0; I < 5; ++I) { T.Spawn(); }
+	T.Run(1.0);
+	const auto Lose = [&T, &Cfg](int32 Which)
+	{
+		FBSNetBatch Lie;
+		Lie.Tick = static_cast<uint32>(T.Tick);
+		FBSNetEvent Gone(EBSNetEvent::Gone);
+		Gone.Int(T.Host.Game.Enemies[Which]);
+		Lie.Events.Add(Gone);
+		T.A.World.OnBatch(BSNetEvents::EncodeBatch(Lie, Cfg.BoundsMin, Cfg.BoundsMax));
+	};
+	Lose(2);
+	for (int32 I = 0; I < 2000 && T.Host.Session.Counters.ImagesSent == 0; ++I) { T.Step(); }
+	T.Run(0.3);
+	BS_EQ("réparé une première fois", T.A.World.Count(), 5);
+	Lose(3);
+	T.Run(static_cast<double>(Cfg.ImageRequestCooldownS) * 3.0 + 8.0);
+	BS_TRUE("une demande refusée", T.Host.Session.Counters.ImagesRefused >= 1);
+	BS_EQ("deux images envoyées", T.Host.Session.Counters.ImagesSent, 2);
+	BS_EQ("réparé une seconde fois", T.A.World.Count(), 5);
+	BS_PASS;
+}
+
 BS_TEST(FBSNetSpaceTest, "BestSlayer.Net.Space")
 {
 	const FVector P(1.5, 2.25, -4.0);   // 1,5 m à droite, 2,25 m de haut, 4 m devant

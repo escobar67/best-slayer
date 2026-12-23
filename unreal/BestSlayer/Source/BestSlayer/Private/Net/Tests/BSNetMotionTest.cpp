@@ -71,4 +71,59 @@ BS_TEST(FBSNetMotionTest, "BestSlayer.Net.MotionShare")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetShownBodyTest, "BestSlayer.Net.PulledBetweenTicks")
+{
+	// Même suite d'appels que FBSNetHeroDriver : montré, tiré par un boss, montré encore, puis le tick suivant
+	FBSNetShownBody Spot;
+	FVector Body(100.0, 0.0, 90.0);
+	Spot.Reset(Body);
+	double Wall = 1.0e9; // le décor arrête le héros à cette abscisse
+	const auto Settle = [&Spot, &Body, &Wall]()
+	{
+		if (!Spot.bShown) { return; }
+		const FVector Push = Spot.Push(Body);
+		Body = Spot.Exact + Push;
+		Body.X = FMath::Min(Body.X, Wall);
+		Spot.Take(Body - Spot.Exact);
+		Spot.bShown = false;
+	};
+	const auto Present = [&Spot, &Body, &Settle](double Alpha)
+	{
+		Settle();
+		Spot.Exact = Body;
+		Body = Spot.Between(Alpha);
+		Spot.Show(Body);
+	};
+	const auto Walk = [&Spot, &Body, &Settle](double Dx)
+	{
+		Settle();
+		Spot.Before = Body;
+		Body.X += Dx;
+		Spot.Exact = Body;
+	};
+	Walk(10.0);
+	Present(0.25);
+	BS_NEAR("montré entre les deux ticks", Body.X, 102.5, 1e-9);
+	BS_NEAR("sa vraie place ne change pas", Spot.Place(Body).X, 110.0, 1e-9);
+	Present(0.75);
+	BS_NEAR("deux images sans tick : rien ne dérive", Spot.Place(Body).X, 110.0, 1e-9);
+
+	Body.X += 7.0; // la chaîne le tire pendant l'image
+	BS_NEAR("la traction compte tout de suite", Spot.Place(Body).X, 117.0, 1e-9);
+	Present(0.9);
+	Body.X += 7.0; // et encore à l'image suivante, sans tick entre les deux
+	Walk(0.0);
+	BS_NEAR("aucune traction perdue", Body.X, 124.0, 1e-9);
+	Present(1.0);
+	BS_NEAR("montré à sa place", Body.X, 124.0, 1e-9);
+
+	Wall = 130.0;
+	Body.X += 20.0;
+	Walk(0.0);
+	BS_NEAR("un mur arrête la traction", Body.X, 130.0, 1e-9);
+	for (int32 I = 0; I < 1000; ++I) { Present(0.3); }
+	BS_NEAR("mille images : aucune dérive", Spot.Place(Body).X, 130.0, 1e-6);
+	BS_PASS;
+}
+
 #endif

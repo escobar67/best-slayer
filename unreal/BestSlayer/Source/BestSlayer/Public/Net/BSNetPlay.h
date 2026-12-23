@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Hero/Common/BSFlatJson.h"
+#include "Net/BSNetHostSession.h"
 #include "Net/BSNetMessages.h"
 
 /**
@@ -88,8 +89,37 @@ struct FBSNetSignalTarget
 	double DistM = 0.0;
 };
 
+/** Ce que le jeu en ligne fait d'un choix de menu (voir BSNetPlay::OnRestart et OnLaunch). */
+enum class EBSNetMenuAct : uint8
+{
+	/** Rien : le menu fait comme hors ligne. */
+	Solo,
+	/** Le menu ne relance rien, la session continue. */
+	Stay,
+	/** Retour à l'accueil, salon ouvert : on change de héros et on se remet prêt. */
+	Table,
+	/** Quitte la session, puis le menu continue. */
+	LeaveThenSolo,
+	/** Quitte la session et rentre à l'accueil. */
+	LeaveForHome,
+	/** Hôte : prend les choix de l'accueil et part dès que tous sont prêts. */
+	Start,
+	/** Invité : prend le héros choisi et se dit prêt. */
+	Ready
+};
+
 namespace BSNetPlay
 {
+	/**
+	 * « Rejouer » (bToHome faux) ou « Accueil ». bArena : le monde ouvert est l'arène en ligne ; bGuest : elle appartient à
+	 * un invité, qui n'a pas de partie à relancer sans son hôte.
+	 */
+	BESTSLAYER_API EBSNetMenuAct OnRestart(EBSNetState State, bool bArena, bool bGuest, bool bToHome);
+	/**
+	 * « Lancer la partie » à l'accueil. Solo est la seule réponse qui laisse le menu lancer sa partie, et donc effacer la
+	 * partie solo suspendue.
+	 */
+	BESTSLAYER_API EBSNetMenuAct OnLaunch(EBSNetState State);
 	/**
 	 * Cible désignée par le centre de l'écran : l'ennemi le plus proche du centre, sinon un objet, sinon rien (−1) : c'est
 	 * alors un ralliement au sol. À écart égal (à 8 px près), le plus proche en mètres. K : hauteur de l'écran / 720.

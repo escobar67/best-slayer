@@ -67,8 +67,7 @@ bool FBSNetHeroDriver::Resolve(ACharacter& Body)
 	}
 	Hero = &Body;
 	bDrives = false;
-	bPresented = false;
-	ExactCm = BeforeCm = Body.GetActorLocation();
+	Spot.Reset(Body.GetActorLocation());
 	return true;
 }
 
@@ -180,18 +179,32 @@ FVector FBSNetHeroDriver::FeetCm() const
 	{
 		return FVector::ZeroVector;
 	}
-	const FVector Center = bPresented ? ExactCm : Body->GetActorLocation();
+	const FVector Center = Spot.Place(Body->GetActorLocation());
 	return Center - FVector(0.0, 0.0, Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 }
 
 void FBSNetHeroDriver::Settle()
 {
 	ACharacter* Body = Hero.Get();
-	if (Body && bPresented)
+	if (!Body || !Spot.bShown)
 	{
-		Body->SetActorLocation(ExactCm, false, nullptr, ETeleportType::TeleportPhysics);
+		Spot.bShown = false;
+		return;
 	}
-	bPresented = false;
+	const FVector Push = Spot.Push(Body->GetActorLocation());
+	if (Push.Size() > FBSNetShownBody::TeleportCm)
+	{
+		Spot.Reset(Body->GetActorLocation());
+		return;
+	}
+	Body->SetActorLocation(Spot.Exact, false, nullptr, ETeleportType::TeleportPhysics);
+	if (Push.SizeSquared() > 0.0)
+	{
+		// Un boss l'a tiré ou poussé depuis l'image : rejoué depuis la place exacte, contre le même décor
+		Body->AddActorWorldOffset(Push, true);
+		Spot.Take(Body->GetActorLocation() - Spot.Exact);
+	}
+	Spot.bShown = false;
 }
 
 void FBSNetHeroDriver::Present(double Alpha, const FVector& Offset)
@@ -201,14 +214,11 @@ void FBSNetHeroDriver::Present(double Alpha, const FVector& Offset)
 	{
 		return;
 	}
-	if (!bPresented)
-	{
-		ExactCm = Body->GetActorLocation();
-	}
-	const FVector Between = FMath::Lerp(BeforeCm, ExactCm, FMath::Clamp(Alpha, 0.0, 1.0));
-	const FVector Seen = Between + BSNetSpace::DirToUnreal(Offset) * BSNetSpace::CmPerM;
-	Body->SetActorLocation(Seen, false, nullptr, ETeleportType::TeleportPhysics);
-	bPresented = true;
+	// L'hôte affiche plus d'images qu'il ne joue de ticks : une poussée reçue entre deux images compte aussi
+	Settle();
+	Spot.Exact = Body->GetActorLocation();
+	Body->SetActorLocation(Spot.Between(Alpha) + BSNetSpace::DirToUnreal(Offset) * BSNetSpace::CmPerM, false, nullptr, ETeleportType::TeleportPhysics);
+	Spot.Show(Body->GetActorLocation());
 }
 
 void FBSNetHeroDriver::Play(const FBSNetInputFrame& Frame, FBSNetPredictedStep* Out)
@@ -251,7 +261,7 @@ void FBSNetHeroDriver::Play(const FBSNetInputFrame& Frame, FBSNetPredictedStep* 
 	}
 	GaugeHold = FMath::Max(GaugeHold - 1, 0);
 
-	BeforeCm = Body->GetActorLocation();
+	Spot.Before = Body->GetActorLocation();
 	const FVector FeetBefore = FeetCm();
 	// Même ordre que dans l'image : le kit décide de la vitesse, le mouvement la joue
 	Kit->TickComponent(BSNetDriverImpl::TickS, LEVELTICK_All, nullptr);
@@ -262,7 +272,7 @@ void FBSNetHeroDriver::Play(const FBSNetInputFrame& Frame, FBSNetPredictedStep* 
 	if (Puppet) { Puppet->bMoving = true; }
 	static_cast<UActorComponent*>(Cmc)->TickComponent(BSNetDriverImpl::TickS, LEVELTICK_All, &Cmc->PrimaryComponentTick);
 	if (Puppet) { Puppet->bMoving = false; }
-	ExactCm = Body->GetActorLocation();
+	Spot.Exact = Body->GetActorLocation();
 
 	bool bStaggered = false;
 	int32 StaggerTicks = 0;
@@ -309,7 +319,7 @@ void FBSNetHeroDriver::Respawn(const FVector& FeetAt, float ProtectionS, float H
 	Settle();
 	Rig->Respawn(FeetAt + FVector(0.0, 0.0, Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + BSNetDriverImpl::FloorGapCm),
 		ProtectionS, HealthRatio);
-	ExactCm = BeforeCm = Body->GetActorLocation();
+	Spot.Reset(Body->GetActorLocation());
 	StaggerLeft = 0;
 	bWasStaggered = false;
 	bStaggerPending = false;
@@ -340,9 +350,9 @@ void FBSNetHeroDriver::SetPosition(const FVector& Pos)
 	const FVector Old = Body->GetActorLocation();
 	const FVector Center = BSNetSpace::ToCm(Pos) + FVector(0.0, 0.0, Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 	Body->SetActorLocation(Center, false, nullptr, ETeleportType::TeleportPhysics);
-	ExactCm = Center;
+	Spot.Exact = Center;
 	// Le tick précédent suit le même recalage : l'image ne glisse que de l'écart gommé par le prédicteur
-	BeforeCm += Center - Old;
+	Spot.Before += Center - Old;
 }
 
 void FBSNetHeroDriver::SetVelocity(const FVector& Vel)

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
 #include "Net/BSNetHeroPredictor.h"
+#include "Net/BSNetMotion.h"
 #include "Net/BSNetMessages.h"
 #include "Net/BSNetSnapshot.h"
 #include "BSNetHeroDriver.generated.h"
@@ -158,13 +159,10 @@ private:
 	TWeakObjectPtr<UBSBrecheComponent> Breche;
 	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;
 
-	/** Place exacte (centre de capsule, cm) après le dernier tick et après le précédent. */
-	FVector ExactCm = FVector::ZeroVector;
-	FVector BeforeCm = FVector::ZeroVector;
+	/** Place exacte et place montrée (centre de capsule, cm). */
+	FBSNetShownBody Spot;
 	/** Le pilote tient le héros ; faux : il ne fait que l'observer. */
 	bool bDrives = false;
-	/** Le corps est montré ailleurs qu'à sa place exacte. */
-	bool bPresented = false;
 	int32 StaggerLeft = 0;
 	bool bWasStaggered = false;
 	/** Réaction demandée par l'hôte, jouée avec la vitesse qui suit. */

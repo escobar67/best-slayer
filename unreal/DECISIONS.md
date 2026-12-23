@@ -304,3 +304,8 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-23. Une partie finie pendant qu'un joueur y revient lui rend le salon.** Il voit le résultat s'il a déjà l'arène, sinon il retrouve le salon à l'accueil.
 - **N-24. Au retour refusé, le joueur lit le vrai motif** (place plus gardée, version différente), pas « l'hôte a quitté ». Ses gains restent.
 - **N-25. La partie d'un invité compte dans son profil**, avec le temps et les éliminations de l'hôte. Il n'y a pas de suspension en ligne.
+- **N-26. « Rejouer » en ligne ramène au salon, à l'accueil**, comme dans Godot : chacun peut changer de héros. « Lancer la partie » y sert au groupe : l'invité prend son héros et se dit prêt, l'hôte part au dernier « prêt ». Si tous les invités s'en vont, l'hôte n'est pas lancé seul.
+- **N-27. Un salon ouvert ne touche jamais à la partie solo suspendue.** Seul un lancement hors ligne la remplace.
+- **N-28. Après la fin, « Hub » quitte la session**, comme dans Godot. Quitter l'accueil pour un tutoriel ou une partie reprise retire le « prêt ».
+- **N-29. Un boss qui tire ou pousse un héros agit aussi sur les invités**, contre le même décor que l'hôte.
+- **N-30. Les invités partis, un menu resté ouvert chez l'hôte refige sa partie.**

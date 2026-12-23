@@ -10,10 +10,12 @@
 #include "Net/BSNetPortOpener.h"
 #include "Net/BSNetSocket.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuTexts.h"
 #include "BSNetSubsystem.generated.h"
 
 class UBSNetOverlayWidget;
+struct FBSMenuLaunch;
 
 /** Signal d'équipe à l'écran ; un seul par joueur. */
 struct FBSNetShownSignal
@@ -90,13 +92,20 @@ public:
 	/** Dernière phrase d'état, pour l'écran de salon. */
 	const FString& GetStatus() const { return Status; }
 	const FBSMenuTexts& GetTexts();
+	/** « Mode : … · Difficulté : … · Carte : … », avec les noms que montrent les menus. */
+	FString DescribeOptions(const FBSNetOptions& Options);
 
 	// --- Partie -------------------------------------------------------------------------------------------------------
 	/**
-	 * « Rejouer » ou « Accueil » choisi dans un menu. Vrai : le réseau s'en charge (l'hôte relance, l'invité se dit prêt,
-	 * l'accueil quitte la session) et le menu ne recharge rien lui-même.
+	 * « Rejouer » ou « Accueil » choisi dans un menu. Vrai : le réseau s'en charge (« Rejouer » ramène au salon, à l'accueil,
+	 * pour changer de héros ; « Accueil » quitte la session) et le menu ne recharge rien lui-même.
 	 */
 	bool HandleMenuRestart(bool bToHome);
+	/**
+	 * « Lancer la partie » à l'accueil, avant que le menu n'efface la partie suspendue. Vrai : un salon est ouvert, ces choix
+	 * sont ceux du groupe. L'hôte part dès que tous sont prêts, l'invité prend son héros et se dit prêt.
+	 */
+	bool HandleMenuLaunch(const FBSMenuLaunch& Choice);
 	/** Montre un point à l'équipe (coordonnées du monde, cm) ; Target : ennemi ou objet visé, nul pour un ralliement. */
 	bool SendTeamSignal(EBSNetSignal Kind, const FVector& WorldPos, const AActor* Target);
 	const TArray<FBSNetShownSignal>& GetSignals() const { return Signals; }
@@ -143,6 +152,15 @@ private:
 	void LeaveOrphanArena();
 	void GoHome();
 	void KeepWorldRunning();
+	/** Le menu resté ouvert fige de nouveau la partie de l'hôte que ses invités viennent de quitter. */
+	void GivePauseBack(UWorld& World);
+	/** Partie demandée par l'hôte avant que tous soient prêts : elle part au dernier « prêt ». */
+	void StartWhenReady();
+	/** Après la fin : au hub, chacun est chez soi, la session est quittée. */
+	void LeaveAtHub();
+	/** Accueil remis à l'écran après « Lancer la partie », en attendant les autres. */
+	void ShowHomeAgain();
+	void SayInOverlay(const FString& Line, int32 Slot);
 	void ShowOverlay();
 	void RunLaunchOptions();
 	void RunCut();
@@ -160,6 +178,8 @@ private:
 	FBSNetBuild Build;
 	FBSNetSignalTuning SignalTuning;
 	FBSMenuTexts Texts;
+	/** Noms des cartes, modes et difficultés. */
+	FBSMenuCatalog Labels;
 	bool bTextsTried = false;
 
 	// Ordre de vie : chacun s'appuie sur ceux d'avant
@@ -176,6 +196,14 @@ private:
 	/** Session finie : prise à couper à cette heure (les adieux partent d'abord) ; 0 : rien à couper. */
 	int64 DropAtMs = 0;
 	bool bHomeDue = false;
+	bool bHomeAgain = false;
+	/** L'hôte a demandé la partie ; DueSeed : graine tapée à l'accueil, 0 au hasard. */
+	bool bStartDue = false;
+	int32 DueSeed = 0;
+	/** L'arène en ligne vient de se fermer après sa fin : le prochain monde dit si le joueur garde le salon. */
+	bool bAfterMatch = false;
+	/** Pause d'un menu levée parce que le temps est commun, et menu encore ouvert. */
+	bool bPauseLifted = false;
 
 	/** Arène à ouvrir dès qu'aucun autre départ n'est en cours. */
 	bool bArenaDue = false;

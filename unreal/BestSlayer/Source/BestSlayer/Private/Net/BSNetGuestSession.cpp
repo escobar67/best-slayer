@@ -154,6 +154,7 @@ void FBSNetGuestSession::ClearMatch()
 	Phase = EPhase::None;
 	bArenaReady = false;
 	bAwaitingImage = false;
+	ImageAskedMs = 0;
 	PendingSnapshot.Reset();
 	HostRttMs = 0.0;
 	TicketMs = 0;
@@ -767,8 +768,10 @@ void FBSNetGuestSession::Tick(int64 NowMs, int64 NowUnix)
 		return;
 	}
 	SaveTicket(NowUnix);
-	if (World != nullptr && !bAwaitingImage && World->TakeResyncRequest())
+	const bool bMayAsk = !bAwaitingImage || Now - ImageAskedMs >= static_cast<int64>(Config.ImageRequestCooldownS * 1000.f);
+	if (World != nullptr && bMayAsk && World->TakeResyncRequest())
 	{
+		ImageAskedMs = Now;
 		bAwaitingImage = true;
 		Send(BSNetGuestImpl::Head(EBSNetMsg::ImageRequest));
 	}
