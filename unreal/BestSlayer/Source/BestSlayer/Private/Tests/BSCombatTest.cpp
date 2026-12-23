@@ -559,6 +559,10 @@ BS_TEST(FBSCombatGeometryWedgeTest, "BestSlayer.Combat.Geometry.WedgeDiscSweep")
 	BS_TRUE("Devant, à portée", BSHitGeometry::WedgeHits(O, Fwd, 2.8f, 25.f, -0.4f, 2.2f, FVector(2.5, 0, 0), 0.4f, 1.8f));
 	BS_TRUE("Bord de capsule à portée", BSHitGeometry::WedgeHits(O, Fwd, 2.8f, 25.f, -0.4f, 2.2f, FVector(3.1, 0, 0), 0.4f, 1.8f));
 	BS_FALSE("Trop loin", BSHitGeometry::WedgeHits(O, Fwd, 2.8f, 25.f, -0.4f, 2.2f, FVector(3.5, 0, 0), 0.4f, 1.8f));
+	BS_TRUE("Orbe : un demi-mètre de plus", BSHitGeometry::OrbWedgeHits(O, Fwd, 2.8f, 25.f, -0.4f, 2.2f, FVector(3.5, 0, 0), 0.4f, 0.4f));
+	const FVector Wide(2.0 * FMath::Cos(FMath::DegreesToRadians(80.f)), 2.0 * FMath::Sin(FMath::DegreesToRadians(80.f)), 1.0);
+	BS_FALSE("Ennemi à 80° d'un coup de 70° : manqué", BSHitGeometry::WedgeHits(O, Fwd, 2.8f, 70.f, -0.4f, 2.2f, Wide, 0.1f, 0.3f));
+	BS_TRUE("Orbe à 80° : renvoyé", BSHitGeometry::OrbWedgeHits(O, Fwd, 2.8f, 70.f, -0.4f, 2.2f, Wide, 0.1f, 0.3f));
 	BS_FALSE("Derrière", BSHitGeometry::WedgeHits(O, Fwd, 2.8f, 25.f, -0.4f, 2.2f, FVector(-1.5, 0, 0), 0.4f, 1.8f));
 	BS_FALSE("Hors de l'angle", BSHitGeometry::WedgeHits(O, Fwd, 2.8f, 25.f, -0.4f, 2.2f, FVector(1.0, 2.0, 0), 0.3f, 1.8f));
 	BS_FALSE("Trop haut (sur une passerelle)", BSHitGeometry::WedgeHits(O, Fwd, 2.8f, 25.f, -0.4f, 2.2f, FVector(2.0, 0, 3.0), 0.4f, 1.8f));
