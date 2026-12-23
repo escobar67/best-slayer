@@ -123,6 +123,8 @@
   **Attend le PC** : compilation, éblouissement réel, lecture en mêlée et sur sol clair, vrai modèle, murs et pentes.
   Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 8** : cônes des Tanks et Tempête tenus (7) ; sons de la PR 518 :
+  boss 6, ennemis 6, interface 7. Fusionner la 518 après S32 et S36. Rien écouté ni vu en jeu.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 7** : arrivées de boss 6,5, morts de boss 5,5, tutoriel 5,5,
   entraînement 6,5, annonces des ennemis 6,5, écran des touches 7 ; effets de combat 5,
   zones, effets des boss et des objets 6. Le plus grave : le Fantassin n'a pas ses nouveaux impacts en partie (V26). Caméra figée (C46) et chaîne du Contremaître (B25) corrigées puis relues.
