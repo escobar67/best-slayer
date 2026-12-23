@@ -51,6 +51,8 @@ struct BESTSLAYER_API FBSFanalPose
 	/** Chute de la tour (0 à 1) : tête penchée et abaissée. */
 	float Collapse = 0.f;
 	float SpireLeanDeg = 0.f;
+	/** Chute de chaque pinacle (0 debout, 1 à terre). */
+	float Pinnacle[3] = {0.f, 0.f, 0.f};
 };
 
 /** Animateur du Fanal : la flamme glisse, la Faille monte par à-coups, la tour s'effondre. Pur, sans moteur. */

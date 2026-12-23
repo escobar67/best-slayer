@@ -19,6 +19,11 @@ Private/PvP/BSPvpCanvas.cpp
 Private/PvP/BSPvpHud.cpp
 Private/PvP/BSPvpEnd.cpp
 Private/PvP/BSPvpLobby.cpp
+Private/PvP/BSPvpModel.cpp
+Private/PvP/BSPvpFanalModel.cpp
+Private/PvP/BSPvpFx.cpp
+Private/Vfx/BSVfxTypes.cpp
+Private/UI/BSHudModels.cpp
 Private/UI/Menus/BSMenuCanvas.cpp
 Private/UI/Menus/BSMenuTexts.cpp
 # Vagues et hasard partagés avec le module vagues_elites
@@ -35,3 +40,4 @@ Private/PvP/Tests/BSDebordementLayoutTest.cpp
 Private/PvP/Tests/BSPvpRulesTest.cpp
 Private/PvP/Tests/BSPvpHudTest.cpp
 Private/PvP/Tests/BSPvpScreensTest.cpp
+Private/PvP/Tests/BSPvpFxTest.cpp

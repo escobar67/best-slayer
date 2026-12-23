@@ -135,6 +135,12 @@ const FBSFanalPose& FBSFanalAnimator::Tick(float Dt)
 	Pose.SmokeLevel = BSFanalRules::SmokeLevel(Ratio, Cfg);
 	Pose.Wear = BSFanalRules::Wear(Ratio, Cfg);
 	Pose.SpireLeanDeg = Toward(Pose.SpireLeanDeg, Pose.Stage >= 3 ? Cfg.SpireLeanDeg : 0.f, 12.f * Dt);
+	// `silhouette_pinnacles` [1, 2] cèdent l'un après l'autre en 0,8 s ; la tour tombée les emporte tous
+	for (int32 I = 0; I < 3; ++I)
+	{
+		const bool bBroken = bCollapsed || (I > 0 && Pose.Stage >= I);
+		Pose.Pinnacle[I] = Toward(Pose.Pinnacle[I], bBroken ? 1.f : 0.f, Dt / 0.8f);
+	}
 	// Chute : accélération puis arrêt net
 	Pose.Collapse = CollapseT * CollapseT;
 	return Pose;

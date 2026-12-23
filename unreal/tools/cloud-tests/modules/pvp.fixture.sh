@@ -40,3 +40,5 @@ PY
 bash "$BS_HERE/modules/vagues_elites.fixture.sh"
 # Textes français, tailles des images et largeurs des polices : fixture partagée avec le module menus
 bash "$BS_HERE/modules/menus.fixture.sh"
+# Modèle du Fanal lu tel quel par BSPvpModel
+printf '#pragma once\nnamespace BSPvpFanalPath { inline const char* Glb = "%s"; }\n' "$BS_REPO/assets/models/pvp/prp_fanal.glb" > "$BS_OUT/BSPvpFanalPath.h"
