@@ -4,6 +4,8 @@
 
 #include "../UI/Menus/BSMenuSlateCanvas.h"
 #include "Core/BSInputBinder.h"
+#include "Core/BSProfileSubsystem.h"
+#include "Core/BSRunSave.h"
 #include "Core/BSSettingsSubsystem.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
@@ -137,6 +139,11 @@ void UBSForgeSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		ItemHandle = Progress->OnItemTaken.AddUObject(this, &UBSForgeSubsystem::HandleItem);
 	}
+	if (UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get())
+	{
+		SuspendHandle = Profile->OnRunSuspending.AddUObject(this, &UBSForgeSubsystem::HandleSuspending);
+		ResumeHandle = Profile->OnRunResuming.AddUObject(this, &UBSForgeSubsystem::HandleResuming);
+	}
 }
 
 void UBSForgeSubsystem::Deinitialize()
@@ -144,6 +151,11 @@ void UBSForgeSubsystem::Deinitialize()
 	if (UBSProgressionSubsystem* Progress = GetWorld() != nullptr ? GetWorld()->GetSubsystem<UBSProgressionSubsystem>() : nullptr)
 	{
 		Progress->OnItemTaken.Remove(ItemHandle);
+	}
+	if (UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get())
+	{
+		Profile->OnRunSuspending.Remove(SuspendHandle);
+		Profile->OnRunResuming.Remove(ResumeHandle);
 	}
 	if (NoticeWidget != nullptr)
 	{
@@ -297,6 +309,29 @@ void UBSForgeSubsystem::HandleItem(int32 TakenSlot, const FBSItemDef& Item)
 	{
 		Forge->NoteItem(Item);
 		bPreloadListed = false; // son image part devant, avant qu'il ouvre l'écran
+	}
+}
+
+void UBSForgeSubsystem::HandleSuspending(UWorld* World, FBSRunSave& Save)
+{
+	const FBSForgeSession* Forge = World == GetWorld() ? Session() : nullptr;
+	if (Forge != nullptr)
+	{
+		Save.Forge = Forge->GetForge().Snapshot();
+	}
+}
+
+void UBSForgeSubsystem::HandleResuming(UWorld* World, const FBSRunSave& Save)
+{
+	// Les objets viennent d'être rejoués (HandleItem) et la partie relit les stats juste après : rien d'autre à synchroniser
+	FBSForgeSession* Forge = World == GetWorld() ? Session() : nullptr;
+	if (Forge != nullptr)
+	{
+		Forge->Restore(Save.Forge, *LocalPlayer()->Stats);
+	}
+	else if (World == GetWorld())
+	{
+		UE_LOG(LogBestSlayer, Error, TEXT("Forge : partie reprise sans joueur prêt, l'arme forgée n'est pas rendue."));
 	}
 }
 

@@ -10,6 +10,7 @@
 #include "BSForgeSubsystem.generated.h"
 
 class ABSMatchDirector;
+struct FBSRunSave;
 class FBSRunProgression;
 class UBackgroundBlur;
 class UBSMenuTextures;
@@ -94,6 +95,9 @@ private:
 	int32 Slot() const;
 	FBSForgeAccess Access() const;
 	void HandleItem(int32 TakenSlot, const FBSItemDef& Item);
+	/** « Suspendre et quitter » : la forge part avec la partie, et revient à la reprise. */
+	void HandleSuspending(UWorld* World, FBSRunSave& Save);
+	void HandleResuming(UWorld* World, const FBSRunSave& Save);
 	void HandleEvent(const FBSMenuEvent& Event);
 	void PushSheet(FBSForgeSession& Forge);
 	void SyncHero() const;
@@ -108,6 +112,8 @@ private:
 	const FBSRunProgression* SeenRun = nullptr;
 	const FBSHeroStats* SeenStats = nullptr;
 	FDelegateHandle ItemHandle;
+	FDelegateHandle SuspendHandle;
+	FDelegateHandle ResumeHandle;
 
 	TSharedPtr<FBSForgeScreen> Screen;
 	UPROPERTY(Transient) TObjectPtr<UBSForgeBackdrop> Backdrop;
