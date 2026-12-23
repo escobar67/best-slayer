@@ -18,10 +18,14 @@ class BESTSLAYER_API UBSMenuTextures : public UObject
 public:
 	/** Pinceau d'une image (chemin relatif à assets/ui) ; nullptr si elle manque (signalé une fois au journal). */
 	const FSlateBrush* Find(const FString& Path);
+	/** Même image réduite à SmallPx : un emblème de 384 px dessiné à 44 px grésillerait, faute de mipmaps. */
+	const FSlateBrush* FindSmall(const FString& Path);
+	static constexpr int32 SmallPx = 112;
 
 private:
 	UPROPERTY(Transient) TMap<FString, TObjectPtr<UTexture2D>> Loaded;
 	TMap<FString, TSharedPtr<FSlateBrush>> Brushes;
+	const FSlateBrush* Keep(const FString& Name, UTexture2D* Texture, const FString& File);
 };
 
 /** Répétition d'une direction tenue (croix, stick, flèches du clavier passent par la répétition du système). */

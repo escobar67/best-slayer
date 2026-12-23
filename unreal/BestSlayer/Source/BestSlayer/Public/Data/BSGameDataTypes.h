@@ -121,6 +121,17 @@ struct BESTSLAYER_API FBSEnemyData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName DamageType;
 	/** Toutes les valeurs numériques du type, sous leur nom JSON (ex. "fuse", "slam_range"). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Numbers;
+	/** Résistances (`resist`) par type de dégât : 0,5 = moitié moins, −0,2 = faiblesse, 20 % de plus. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Resist;
+	/** Couleurs du type (valeurs « #RRGGBB » du JSON, ex. heal_color, molten_color), en linéaire. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FLinearColor> Colors;
+
+	/** Résistance à un type de dégât ; vide = « physique » (damage_packet.gd). 0 si le type n'en a pas. */
+	float GetResistance(FName Type) const
+	{
+		const float* Found = Resist.Find(Type.IsNone() ? FName(TEXT("physique")) : Type);
+		return Found ? *Found : 0.f;
+	}
 
 	/** Valeur numérique par son nom JSON, ou Default si le type ne l'a pas. */
 	float GetNumber(FName Key, float Default = 0.f) const
@@ -150,6 +161,22 @@ struct BESTSLAYER_API FBSEnemyAIData
 	/** Distance de séparation entre ennemis (m) et gain du ressort. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float SeparationDistance = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float SeparationGain = 0.f;
+	/** Ennemi tombé hors de l'arène : pieds sous OutOfArenaY (m, par rapport au sol) pendant OutOfArenaDelay (s) = mort. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float OutOfArenaY = -5.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float OutOfArenaDelay = 1.f;
+	/** Centre de l'arène dans le repère du jeu Godot (x, z en m) ; sans héros, l'ennemi y rentre et s'arrête à HomeStopDistance (m). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FVector2D ArenaCenter = FVector2D::ZeroVector;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float HomeStopDistance = 1.f;
+	/** Contournement des obstacles bas : ticks de mémoire après le dernier contact, hauteur maximale (m). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 SkirtMemoryTicks = 20;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float SkirtMaxHeight = 1.6f;
+	/** Projection contre le décor (`ai > wall_slam`) : reculs et vitesses en m/s, étourdissements en s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bWallSlam = true;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float WallSlamMinKnockback = 9.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float WallSlamMinSpeed = 3.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float WallSlamMaxNormalZ = 0.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float WallSlamStun = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float WallSlamEliteStun = 0.5f;
 };
 
 /** Une attaque de boss (`bosses.json > <id> > attacks > <attaque>`). Durées en s, distances en m. */
@@ -307,6 +334,8 @@ struct BESTSLAYER_API FBSFeedbackData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> HitstopMs;
 	/** Intensité de secousse par type de coup (0..1). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Shake;
+	/** Secousse d'un gros impact ennemi proche (`shake_near`) : X = trauma, Y = rayon (m) ; × (1 − distance / rayon)². */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FVector2D> ShakeNear;
 	/** Couleur du télégraphe par type d'ennemi (`telegraph > colors`) : rouge corps à corps, orange feu… */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FLinearColor> TelegraphColors;
 	/** Couleurs de l'orbe du Tireur (`enemy_orb`) : body_color (vert acide), core_color, reflected_color (or). */

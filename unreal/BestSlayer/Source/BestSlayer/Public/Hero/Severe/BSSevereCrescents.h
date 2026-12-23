@@ -116,6 +116,8 @@ public:
 	/** Avance d'un pas : vague, écart, croissants. Touches et renvois passent par Handler. */
 	void Tick(float Dt, IBSHeroWorld& World, IBSSevereCrescentHandler& Handler);
 	void Reset();
+	/** Fin de partie : vague et écart s'arrêtent, les croissants partis reviennent en orbite sans plus rien toucher. */
+	void Recall();
 
 	TArray<FFragment>& GetFragments() { return Fragments; }
 	const TArray<FFragment>& GetFragments() const { return Fragments; }

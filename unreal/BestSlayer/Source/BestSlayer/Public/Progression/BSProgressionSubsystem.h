@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Progression/BSRunProgression.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "UI/Hud/BSRunOfferReserve.h"
 #include "UI/BSOfferModels.h"
 #include "Waves/BSWaveDirector.h"
 #include "BSProgressionSubsystem.generated.h"
@@ -88,19 +89,31 @@ public:
 	/** Ouvre une récompense (boss, Faille, Autel, Convoi) pour ce joueur. MinRarity vide : épique ou mieux. */
 	void OpenReward(int32 Slot, const FString& MinRarity = FString());
 	/**
-	 * « Niveaux en réserve » (levelup_ui.gd) : les offres de niveau attendent OpenPending au lieu de figer la mêlée.
-	 * Actif dans Godot ; éteint ici tant que le jeu n'a ni touche `open_offer` ni repère à l'écran, sinon les cartes
-	 * seraient introuvables.
+	 * Chute d'un boss : le directeur retient les offres de niveau, puis les rend avec OpenPending. Sans rapport avec le
+	 * réglage du joueur (SetOfferReserve), qui garde ses offres même après.
 	 */
 	bool bHoldLevelOffers = false;
-	/** Ouvre les offres en réserve ; faux s'il n'y en a pas. */
+	/** Fin de la chute du boss : ouvre ce qu'elle retenait, sauf si le joueur garde ses offres en réserve. */
 	bool OpenPending();
+	/**
+	 * « Niveaux en réserve » (levelup_ui.gd, option offer_reserve) : niveaux et récompenses attendent OpenReserve au lieu
+	 * de figer la mêlée. Éteint tant que le HUD de la partie, qui a la touche et le repère, ne l'a pas allumé.
+	 */
+	void SetOfferReserve(bool bOn);
+	/** Le joueur ouvre sa réserve (touche `open_offer`, ou mort du héros) ; faux si rien n'attend ou si un boss tombe. */
+	bool OpenReserve();
 	/** Offres en réserve (« OFFRE ×N »). */
 	int32 PendingCount() const;
 	/** Relance l'offre affichée ; faux si refus (plus de relance). */
 	bool RerollShownOffer();
 	/** « avant → après » de la carte Index de l'offre affichée. */
 	TArray<FBSStatDelta> PreviewShownCard(int32 Index) const;
+	/** Carte Index de l'offre affichée ; nullptr hors offre. */
+	const FBSItemDef* ShownCard(int32 Index) const;
+	/** Relances possibles sur l'offre affichée ; −1 sans offre. */
+	int32 ShownRerolls() const;
+	/** Héros d'un joueur ; nullptr s'il n'est pas inscrit ou a disparu. */
+	AActor* HeroOf(int32 Slot) const;
 	/** Écran à utiliser ; sinon celui du HUD de combat est trouvé tout seul. */
 	void BindOfferScreen(UBSOfferScreenWidget* InScreen);
 	/** Sans écran : la première carte est prise aussitôt (partie de contrôle, serveur sans affichage). */
@@ -191,6 +204,8 @@ private:
 	TWeakObjectPtr<UBSOfferScreenWidget> Screen;
 	FDelegateHandle CardsNeededHandle;
 	TArray<FQueuedOffer> Queued;
+	FBSRunOfferReserve Reserve;
+	void ReleaseHeld();
 	/** Offre affichée ; −1 sans offre. */
 	int32 ShownOffer = -1;
 };

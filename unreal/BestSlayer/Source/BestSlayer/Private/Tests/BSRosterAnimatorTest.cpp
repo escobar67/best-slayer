@@ -105,6 +105,17 @@ BS_TEST(FBSRosterAnimChargeTest, "BestSlayer.Animation.RosterCharge")
 	const FBSClipCommand Release = RosterTestStep(A, RosterTestInput());
 	BS_TRUE("Coup relâché", Release.Clip == FString("charge_release"));
 	BS_NEAR("Impact 0,05 s après le signal", Release.Start, 0.25f, 1e-5);
+	// Sévère : le geste entier du relâché, la main levée s'abat
+	FBSRosterAnimConfig Whole = RosterTestConfig();
+	Whole.ReleaseLeadS = 0.3f;
+	Whole.ReleaseBlendS = 0.16f;
+	FBSRosterAnimator Thrower(Whole);
+	Thrower.OnMove(EBSRosterAnim::ChargeRelease);
+	const FBSClipCommand Throw = Thrower.ConsumeCommands()[0];
+	BS_NEAR("Relâché joué du début", Throw.Start, 0.f, 1e-5);
+	BS_NEAR("Fondu propre au relâché", Throw.Blend, 0.16f, 1e-5);
+	Thrower.OnMove(EBSRosterAnim::Skill);
+	BS_NEAR("Les autres coups gardent leur avance", Thrower.ConsumeCommands()[0].Start, Whole.Get(EBSRosterAnim::Skill).Impact - Whole.LeadS, 1e-5);
 
 	// Sort aérien de Sévère : impact au tick d'impact du jeu ; plongeon de Brèche : joué du début
 	FBSRosterAnimConfig C = RosterTestConfig();

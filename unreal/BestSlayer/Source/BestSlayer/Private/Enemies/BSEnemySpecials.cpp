@@ -1,0 +1,742 @@
+#include "Enemies/BSEnemySpecials.h"
+
+#include "Audio/BSAudioSubsystem.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Presentation/BSPresentationData.h"
+#include "Vfx/BSVfxWorld.h"
+
+namespace
+{
+	/** Lecteur des nombres d'une fiche d'ennemi pour les FromData. */
+	auto SpecialsGetter(const FBSEnemyData& D)
+	{
+		return [&D](const TCHAR* Key, float Default) { return D.GetNumber(FName(Key), Default); };
+	}
+
+	FLinearColor SpecialsColor(const FBSEnemyData& D, const TCHAR* Key, const FLinearColor& Default)
+	{
+		const FLinearColor* Found = D.Colors.Find(FName(Key));
+		return Found ? *Found : Default;
+	}
+
+	/** Pieds d'un héros : le bas de son corps de collision. */
+	FVector SpecialsFeet(const AActor& Actor)
+	{
+		return Actor.GetActorLocation() - FVector(0.f, 0.f, Actor.GetSimpleCollisionHalfHeight());
+	}
+
+	// Présentation seulement (fissureur.gd > _process, soigneur.gd, volant.gd) : aucune règle n'en dépend.
+	constexpr float SpecialsTrailEvery = 0.12f;
+	constexpr float SpecialsCrustEvery = 0.15f;
+	constexpr float SpecialsHealFade = 0.35f;
+	/** Rayon de sondage du sol sous le Volant (cm). */
+	constexpr float SpecialsGroundProbe = 4000.f;
+	/** Lanterne du Soigneur (soigneur.gd : OmniLight, portée 4 m, énergie 0,25 puis jusqu'à 2,65 au soin). */
+	constexpr float SpecialsLampReach = 400.f;
+	constexpr float SpecialsLampIdle = 0.25f;
+	constexpr float SpecialsLampHeal = 2.4f;
+	/** Chute de la dépouille du Volant (cm/s²) : au sol quand son clip s'écrase, 0,5 s depuis la hauteur de vol. */
+	constexpr float SpecialsCorpseGravity = 1200.f;
+	/** En dessous, il meurt déjà au sol : pas de choc. */
+	constexpr float SpecialsCorpseMinFall = 20.f;
+	/** Pieds à moins de ça du sol : le Volant y est (cm). */
+	constexpr float SpecialsTouchdown = 25.f;
+}
+
+// ---------------------------------------------------------------- Fissureur
+
+ABSFissureur::ABSFissureur()
+{
+	EnemyId = TEXT("fissureur");
+	CreateDefaultSubobject<UBSEnemyBody>(TEXT("Body"));
+}
+
+void ABSFissureur::SetupFromData(const FBSEnemyData& D)
+{
+	Brain.T = FBSFissureurTuning::FromData(SpecialsGetter(D));
+	FBSStreamDice Dice(Rng);
+	Brain.Begin(Dice);
+	Look.Omen = TelegraphColor;
+	Look.Molten = SpecialsColor(D, TEXT("molten_color"), Look.Molten);
+	Look.Hot = SpecialsColor(D, TEXT("lava_hot_color"), Look.Hot);
+}
+
+void ABSFissureur::PerformAction(const FBSEnemyIntent& Intent)
+{
+	if (Intent.Action != EBSEnemyAction::OpenFissure)
+	{
+		return;
+	}
+	FOpenFissure Open;
+	Open.Zone = FBSFissure::Make(Brain.T, GetFeet(), Intent.ActionDir);
+	Open.Seed = static_cast<int32>(GetUniqueID() % 97u) + 7 * FissuresMade++;
+	Fissures.Add(Open);
+	ShowOmen();
+	const FVector Middle = Open.Zone.Origin + Open.Zone.Dir * (Open.Zone.LengthCm * 0.5f);
+	UBSAudioSubsystem::Cue(this, TEXT("fissureur.warn"), Middle, EnemyId.ToString());
+	FBSEnemyCue Cue;
+	Cue.Kind = EBSEnemyCue::FissureWarn;
+	Cue.At = Open.Zone.Origin;
+	Cue.Dir = Open.Zone.Dir;
+	Cue.LengthCm = Open.Zone.LengthCm;
+	Cue.WidthCm = Open.Zone.HalfWidthCm * 2.f;
+	Cue.Seconds = Open.Zone.Telegraph;
+	Cue.Zone = Open.Seed;
+	SendCue(Cue);
+}
+
+void ABSFissureur::Dig(EBSEnemyCue Kind, float Strength)
+{
+	const FVector Feet = GetFeet();
+	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
+	{
+		const FLinearColor Hot = Look.Hot;
+		Vfx->Play(Feet, 1.2f, [&Feet, Strength, &Hot](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::DigBurst(Sim, Cfg, Feet, Strength, Hot); });
+	}
+	FBSEnemyCue Cue;
+	Cue.Kind = Kind;
+	Cue.At = Feet;
+	Cue.Seconds = Kind == EBSEnemyCue::Dig ? WindupDuration : Brain.T.EmergeRise;
+	SendCue(Cue);
+}
+
+void ABSFissureur::OnPhaseEntered(EBSEnemyPhase NewPhase)
+{
+	Super::OnPhaseEntered(NewPhase);
+	const bool bWasBuried = bBuriedNow;
+	switch (NewPhase)
+	{
+	case EBSEnemyPhase::Windup:
+		Dig(EBSEnemyCue::Dig, 0.6f);
+		break;
+	case EBSEnemyPhase::Active:
+		SetBuried(true);
+		TrailLeft = 0.f;
+		Dig(EBSEnemyCue::Dig, 1.f);
+		break;
+	case EBSEnemyPhase::Dead:
+		SetBuried(false);
+		Fissures.Reset(); // ses fissures s'éteignent avec lui ; Die retire l'annonce
+		break;
+	default:
+		RiseFrom = Depth;
+		SetBuried(false);
+		if (bWasBuried && NewPhase == EBSEnemyPhase::Recover)
+		{
+			const FVector Feet = GetFeet();
+			Dig(EBSEnemyCue::Emerge, 1.4f);
+			UBSAudioSubsystem::Cue(this, TEXT("fissureur.erupt"), Feet, EnemyId.ToString());
+			BSEnemyCues::ShakeNear(this, TEXT("fissureur_eruption"), Feet);
+			OnEmerged();
+		}
+		break;
+	}
+}
+
+void ABSFissureur::SetBuried(bool bBuried)
+{
+	if (bBuried == bBuriedNow)
+	{
+		return;
+	}
+	bBuriedNow = bBuried;
+	if (GetMesh())
+	{
+		GetMesh()->SetVisibility(!bBuried, true);
+	}
+	// Il traverse les personnages ; le décor l'arrête toujours. Ressorti, il ne les bloque qu'une fois séparé d'eux
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	bSlippingOut = !bBuried;
+	OnBuried(bBuried);
+}
+
+void ABSFissureur::SlipOut()
+{
+	TArray<FOverlapResult> Overlaps;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSFissureurOut), false, this);
+	GetWorld()->OverlapMultiByObjectType(Overlaps, GetActorLocation(), FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
+		GetCapsuleComponent()->GetCollisionShape(), Params);
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		const ABSEnemyBase* Other = Cast<ABSEnemyBase>(Overlap.GetActor());
+		if (Overlap.GetActor() && !(Other && Other->IsFlying()))
+		{
+			return;
+		}
+	}
+	bSlippingOut = false;
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+}
+
+void ABSFissureur::OnStep(float Dt)
+{
+	switch (Phase)
+	{
+	case EBSEnemyPhase::Windup:
+		Depth = FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f);
+		break;
+	case EBSEnemyPhase::Active:
+		Depth = 1.f;
+		TrailLeft -= Dt;
+		if (TrailLeft <= 0.f)
+		{
+			TrailLeft = SpecialsTrailEvery;
+			if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
+			{
+				const FVector Feet = GetFeet();
+				const FLinearColor Hot = Look.Hot;
+				Vfx->Play(Feet, 0.6f, [&Feet, &Hot](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::TunnelTrail(Sim, Cfg, Feet, Hot); });
+			}
+		}
+		break;
+	default:
+		Depth = RiseFrom * FMath::Clamp(1.f - PhaseTime / FMath::Max(Brain.T.EmergeRise, 0.01f), 0.f, 1.f);
+		if (bSlippingOut)
+		{
+			SlipOut();
+		}
+		break;
+	}
+	StepFissures(Dt);
+}
+
+void ABSFissureur::StepFissures(float Dt)
+{
+	if (Fissures.Num() == 0)
+	{
+		return;
+	}
+	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
+	for (int32 i = Fissures.Num() - 1; i >= 0; --i)
+	{
+		FOpenFissure& Open = Fissures[i];
+		const FBSFissure::FEvents Events = Open.Zone.Step(Dt);
+		const FBSFissure& Zone = Open.Zone;
+		const FVector Middle = Zone.Origin + Zone.Dir * (Zone.LengthCm * 0.5f);
+		if (Zone.Age < Zone.Telegraph)
+		{
+			Open.CrustLeft -= Dt;
+			if (Open.CrustLeft <= 0.f && Vfx)
+			{
+				Open.CrustLeft = SpecialsCrustEvery;
+				const float Along = FMath::Frac(Zone.Age * 3.1f) * Zone.Age / FMath::Max(Zone.Telegraph, 0.01f);
+				Vfx->Play(Middle, 0.6f, [&Zone, Along](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::FissureCrust(Sim, Cfg, Zone, Along); });
+			}
+			continue;
+		}
+		if (Events.bOpened)
+		{
+			UBSAudioSubsystem::Cue(this, TEXT("fissureur.erupt"), Middle, EnemyId.ToString());
+			BSEnemyCues::ShakeNear(this, TEXT("fissureur_eruption"), Middle);
+			if (Vfx)
+			{
+				Vfx->Play(Middle, 1.6f, [&Zone, this](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::FissureErupt(Sim, Cfg, Zone, Look); });
+			}
+			FBSEnemyCue Cue;
+			Cue.Kind = EBSEnemyCue::FissureOpen;
+			Cue.At = Zone.Origin;
+			Cue.Dir = Zone.Dir;
+			Cue.LengthCm = Zone.LengthCm;
+			Cue.WidthCm = Zone.HalfWidthCm * 2.f;
+			Cue.Seconds = Zone.Rush + Zone.BurnTime;
+			Cue.Zone = Open.Seed;
+			SendCue(Cue);
+		}
+		if (Events.bDone)
+		{
+			FBSEnemyCue Cue;
+			Cue.Kind = EBSEnemyCue::FissureEnd;
+			Cue.At = Zone.Origin;
+			Cue.Zone = Open.Seed;
+			SendCue(Cue);
+			Fissures.RemoveAt(i);
+			continue;
+		}
+		if (Events.StrikeReach <= 0.f && !Events.bBurn)
+		{
+			continue;
+		}
+		for (AActor* Hero : HeroesNear(Middle, Zone.LengthCm * 0.5f + Zone.HalfWidthCm + 100.f))
+		{
+			const FVector Feet = SpecialsFeet(*Hero);
+			if (Zone.Contains(Feet, Events.StrikeReach) && !Open.Struck.Contains(Hero))
+			{
+				Open.Struck.Add(Hero);
+				HitHero(Hero, Data.Damage, Brain.T.Knockback, Hero->GetActorLocation() - Zone.Dir * 100.f, true, false, TEXT("fissure"));
+				if (IsDead())
+				{
+					return; // la riposte du héros l'a tué : ses fissures n'existent plus
+				}
+			}
+			if (Events.bBurn && Zone.Contains(Feet, Zone.LengthCm))
+			{
+				HitHero(Hero, Brain.T.BurnDps * Brain.T.BurnTick * DamageScale, 0.f, Hero->GetActorLocation(), true, true, TEXT("fissure_burn"));
+				if (IsDead())
+				{
+					return;
+				}
+			}
+		}
+	}
+	if (Fissures.Num() == 0)
+	{
+		HideOmen();
+	}
+}
+
+void ABSFissureur::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
+{
+	const BSEnemyFx::FView View{Camera, AIClock(), EnergyRef};
+	for (const FOpenFissure& Open : Fissures)
+	{
+		BSEnemyFx::Fissure(Glow, Dust, Open.Zone, Open.Seed, View, Look);
+	}
+}
+
+// ---------------------------------------------------------------- Soigneur
+
+ABSSoigneur::ABSSoigneur()
+{
+	EnemyId = TEXT("soigneur");
+	Lamp = CreateDefaultSubobject<UPointLightComponent>(TEXT("Lamp"));
+	Lamp->SetupAttachment(GetMesh(), TEXT("Lantern"));
+	Lamp->SetIntensityUnits(ELightUnits::Candelas);
+	Lamp->SetAttenuationRadius(SpecialsLampReach);
+	Lamp->SetCastShadows(false);
+	Lamp->SetIntensity(0.f);
+}
+
+void ABSSoigneur::SetupFromData(const FBSEnemyData& D)
+{
+	Brain.T = FBSSoigneurTuning::FromData(SpecialsGetter(D));
+	FBSStreamDice Dice(Rng);
+	Brain.Begin(Dice);
+	HealColor = SpecialsColor(D, TEXT("heal_color"), HealColor);
+	Lamp->SetLightColor(HealColor);
+}
+
+FVector ABSSoigneur::GetLantern() const
+{
+	static const FName LanternBone(TEXT("Lantern"));
+	if (GetMesh() && GetMesh()->DoesSocketExist(LanternBone))
+	{
+		return GetMesh()->GetSocketLocation(LanternBone);
+	}
+	return GetFeet() + FVector(0.0, 0.0, LanternHeightCm * GetActorScale3D().Z);
+}
+
+FBSPatient ABSSoigneur::Describe(const ABSEnemyBase& Enemy) const
+{
+	FBSPatient P;
+	P.Pos = Enemy.GetFeet();
+	P.Health = Enemy.GetHealth();
+	P.MaxHealth = Enemy.GetMaxHealth();
+	P.Healed = Enemy.GetHealedTotal();
+	P.bElite = Enemy.IsElite();
+	P.bExcluded = &Enemy == this || Enemy.IsDead() || Enemy.IsInvulnerableNow() || Enemy.ActorHasTag(TEXT("Boss"));
+	return P;
+}
+
+void ABSSoigneur::Survey(TArray<FBSPatient>& OutPatients, TArray<ABSEnemyBase*>& OutActors) const
+{
+	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
+	{
+		FBSPatient P = Describe(**It);
+		P.Index = OutActors.Num();
+		OutPatients.Add(P);
+		OutActors.Add(*It);
+	}
+}
+
+void ABSSoigneur::FillSense(FBSEnemySense& Sense)
+{
+	const FVector Feet = GetFeet();
+	Sense.Position = Feet;
+	Sense.ArenaCenter = ArenaCentre();
+	Sense.HeroPos = Target.IsValid() ? SpecialsFeet(*Target) : Feet;
+	if (Phase == EBSEnemyPhase::Move && Sense.bDecisionTick)
+	{
+		FVector Sum = FVector::ZeroVector;
+		int32 Count = 0;
+		for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
+		{
+			const ABSEnemyBase* Ally = *It;
+			if (Ally != this && !Ally->IsDead() && Ally->EnemyId != EnemyId && !Ally->ActorHasTag(TEXT("Boss"))
+				&& (Ally->GetFeet() - Feet).Size2D() <= Brain.T.AllyRadius)
+			{
+				Sum += Ally->GetFeet();
+				++Count;
+			}
+		}
+		Sense.bHasAllies = Count > 0;
+		Sense.AlliesCenter = Count > 0 ? Sum / static_cast<double>(Count) : FVector::ZeroVector;
+		if (Brain.WantsPatients(1.f / BSEnemyRules::TicksPerSecond))
+		{
+			TArray<FBSPatient> Patients;
+			TArray<ABSEnemyBase*> Actors;
+			Survey(Patients, Actors);
+			Cares.Reset();
+			for (const FBSPatient& P : BSHealRules::Select(Feet, Patients, Brain.T))
+			{
+				Cares.Add(Actors[P.Index]);
+			}
+		}
+	}
+	FVector Middle = FVector::ZeroVector;
+	Sense.NumPatients = 0;
+	for (const TWeakObjectPtr<ABSEnemyBase>& Care : Cares)
+	{
+		if (Care.IsValid())
+		{
+			Middle += Care->GetFeet();
+			++Sense.NumPatients;
+		}
+	}
+	Sense.PatientsCenter = Sense.NumPatients > 0 ? Middle / static_cast<double>(Sense.NumPatients) : Feet + Forward() * 100.f;
+}
+
+void ABSSoigneur::PerformAction(const FBSEnemyIntent& Intent)
+{
+	if (Intent.Action != EBSEnemyAction::Heal)
+	{
+		return;
+	}
+	const FVector Feet = GetFeet();
+	const FVector Lantern = GetLantern();
+	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
+	auto Burst = [this, Vfx](const FVector& At, bool bLantern)
+	{
+		if (Vfx)
+		{
+			Vfx->Play(At, 1.f, [this, &At, bLantern](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::HealBurst(Sim, Cfg, At, bLantern, HealColor); });
+		}
+	};
+	for (int32 i = Cares.Num() - 1; i >= 0; --i)
+	{
+		ABSEnemyBase* Care = Cares[i].Get();
+		// Revérifié à l'impulsion : mort, parti, sous terre ou déjà soigné par un autre entre-temps
+		const FBSPatient P = Care ? Describe(*Care) : FBSPatient();
+		if (!Care || !BSHealRules::IsValid(Feet, P, Brain.T))
+		{
+			Cares.RemoveAt(i);
+			continue;
+		}
+		Care->ReceiveHeal(BSHealRules::Amount(P, Brain.T));
+		Burst(Care->GetActorLocation(), false);
+	}
+	Burst(Lantern, true);
+	UBSAudioSubsystem::Cue(this, TEXT("soigneur.heal"), Lantern, EnemyId.ToString());
+	FBSEnemyCue Cue;
+	Cue.Kind = EBSEnemyCue::HealPulse;
+	Cue.At = Lantern;
+	Cue.Seconds = Brain.T.Active;
+	SendCue(Cue);
+	OnPulse();
+}
+
+void ABSSoigneur::OnPhaseEntered(EBSEnemyPhase NewPhase)
+{
+	Super::OnPhaseEntered(NewPhase);
+	if (NewPhase == EBSEnemyPhase::Dead)
+	{
+		Lamp->SetVisibility(false); // la flamme meurt avec lui
+	}
+	FBSEnemyCue Cue;
+	if (NewPhase == EBSEnemyPhase::Windup)
+	{
+		ShowOmen();
+		Cue.Kind = EBSEnemyCue::HealOpen;
+		Cue.Seconds = WindupDuration;
+	}
+	else if (NewPhase != EBSEnemyPhase::Active && GlowK > 0.f)
+	{
+		Cue.Kind = EBSEnemyCue::HealClose;
+	}
+	else
+	{
+		return;
+	}
+	Cue.At = GetLantern();
+	SendCue(Cue);
+}
+
+void ABSSoigneur::OnStep(float Dt)
+{
+	if (Phase == EBSEnemyPhase::Windup)
+	{
+		GlowK = FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.02f, 1.f);
+	}
+	else if (Phase == EBSEnemyPhase::Active)
+	{
+		GlowK = 1.f;
+	}
+	else if (GlowK > 0.f)
+	{
+		GlowK = FMath::Max(GlowK - Dt / SpecialsHealFade, 0.f);
+		if (GlowK <= 0.f)
+		{
+			Cares.Reset();
+			HideOmen();
+		}
+	}
+	Lamp->SetIntensity((SpecialsLampIdle + SpecialsLampHeal * GlowK) * FBSPresentationData::Get().FxLightCandela);
+}
+
+void ABSSoigneur::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
+{
+	const BSEnemyFx::FView View{Camera, AIClock(), EnergyRef};
+	const FVector Lantern = GetLantern();
+	BSEnemyFx::HealColumn(Glow, Lantern, GlowK, static_cast<float>(GetActorScale3D().Z), View, HealColor);
+	for (const TWeakObjectPtr<ABSEnemyBase>& Care : Cares)
+	{
+		if (Care.IsValid() && !Care->IsDead())
+		{
+			BSEnemyFx::HealFilament(Glow, Lantern, Care->GetActorLocation(), GlowK, View, HealColor);
+		}
+	}
+}
+
+// ---------------------------------------------------------------- Volant
+
+ABSVolant::ABSVolant()
+{
+	EnemyId = TEXT("volant");
+	CreateDefaultSubobject<UBSEnemyBody>(TEXT("Body"));
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	Move->DefaultLandMovementMode = MOVE_Flying;
+	Move->MaxFlySpeed = 5000.f;                  // la vitesse vient de l'IA
+	Move->BrakingDecelerationFlying = 1000000.f; // sans vitesse voulue, il s'arrête net comme les autres
+	// Il survole la horde et les héros : seul le décor l'arrête
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+}
+
+void ABSVolant::SetupFromData(const FBSEnemyData& D)
+{
+	Brain.T = FBSVolantTuning::FromData(SpecialsGetter(D));
+	FBSStreamDice Dice(Rng);
+	Brain.Begin(Dice);
+	AI.SeparationDistance = Brain.T.SeparationDistance; // ses voisins sont les autres Volants (IsFlying)
+	Look.LineAlpha = D.GetNumber(TEXT("look.line_alpha"), 0.6f);
+	Look.LineRadius = BSUnits::Meters(D.GetNumber(TEXT("look.line_radius"), 0.11f));
+	Look.TipRadius = BSUnits::Meters(D.GetNumber(TEXT("look.line_tip_radius"), 0.03f));
+	Look.StreakRadius = BSUnits::Meters(D.GetNumber(TEXT("look.streak_radius"), 0.28f));
+	LineTargetCm = BSUnits::Meters(D.GetNumber(TEXT("look.line_target_height"), 1.f));
+	StreakFadeS = FMath::Max(D.GetNumber(TEXT("look.streak_fade"), 0.35f), 0.01f);
+
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	Move->GravityScale = 0.f;
+	Move->SetMovementMode(MOVE_Flying);
+	GroundZ = static_cast<float>(GetFeet().Z);
+	ProbeGround();
+}
+
+void ABSVolant::ProbeGround()
+{
+	const FVector Feet = GetFeet();
+	FHitResult Hit;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSVolantGround), false, this);
+	if (GetWorld()->LineTraceSingleByObjectType(Hit, Feet + FVector(0.0, 0.0, 10.0), Feet - FVector(0.0, 0.0, SpecialsGroundProbe),
+		FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+	{
+		GroundZ = static_cast<float>(Hit.ImpactPoint.Z); // au-dessus du vide, la dernière hauteur connue est gardée
+	}
+}
+
+FVector ABSVolant::BodyCentre(const FVector& Feet) const
+{
+	return Feet + FVector(0.0, 0.0, Brain.T.CenterOffset * GetActorScale3D().Z);
+}
+
+float ABSVolant::VerticalSpeedCm() const
+{
+	return Brain.VerticalSpeed(Phase, PhaseTime, static_cast<float>(GetFeet().Z), GroundZ);
+}
+
+float ABSVolant::IncomingMultiplier(const FVector& From, bool bArea) const
+{
+	return GetStage() == EBSVolantStage::Ground ? Brain.T.GroundedDamageMult : 1.f;
+}
+
+FVector ABSVolant::NoTarget(float Dt)
+{
+	switch (Phase)
+	{
+	case EBSEnemyPhase::Windup:
+		SetPhase(EBSEnemyPhase::Recover);
+		return FVector::ZeroVector;
+	case EBSEnemyPhase::Move:
+		return Super::NoTarget(Dt);
+	default:
+		return Think(Dt); // le piqué, le sol et la remontée suivent leur cours
+	}
+}
+
+void ABSVolant::FillSense(FBSEnemySense& Sense)
+{
+	Sense.Position = GetFeet();
+	Sense.ArenaCenter = ArenaCentre();
+	Sense.HeroPos = Target.IsValid() ? SpecialsFeet(*Target) : Sense.Position;
+}
+
+void ABSVolant::PerformAction(const FBSEnemyIntent& Intent)
+{
+	if (Intent.Action != EBSEnemyAction::DiveSweep)
+	{
+		return;
+	}
+	const FVector Rise = BodyCentre(GetFeet()) - GetActorLocation();
+	TArray<FHitResult> Hits;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSVolantDive), false, this);
+	GetWorld()->SweepMultiByObjectType(Hits, PrevLocation + Rise, GetActorLocation() + Rise, FQuat::Identity,
+		FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(Brain.T.HitRadius), Params);
+	for (const FHitResult& Hit : Hits)
+	{
+		AActor* Actor = Hit.GetActor();
+		if (Actor && !Actor->ActorHasTag(TEXT("Enemy")) && !Struck.Contains(Actor))
+		{
+			Struck.Add(Actor); // chaque héros une fois par piqué
+			HitHero(Actor, Data.Damage, Brain.T.Knockback, GetActorLocation(), false);
+		}
+	}
+}
+
+void ABSVolant::OnPhaseEntered(EBSEnemyPhase NewPhase)
+{
+	Super::OnPhaseEntered(NewPhase);
+	const bool bWasDiving = bDiving;
+	bDiving = NewPhase == EBSEnemyPhase::Active;
+	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
+	const FVector Dir = (Brain.GetDiveTo() - Brain.GetDiveFrom()).GetSafeNormal();
+	FBSEnemyCue Cue;
+	switch (NewPhase)
+	{
+	case EBSEnemyPhase::Windup:
+		ShowOmen();
+		Cue.Kind = EBSEnemyCue::DiveAim;
+		Cue.Seconds = WindupDuration;
+		Cue.At = GetFeet();
+		SendCue(Cue);
+		break;
+	case EBSEnemyPhase::Active:
+	{
+		Struck.Reset();
+		StreakFade = 1.f;
+		const FVector From = BodyCentre(GetFeet());
+		if (Vfx)
+		{
+			Vfx->Play(From, 0.7f, [&From, &Dir](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::DiveStart(Sim, Cfg, From, Dir); });
+		}
+		UBSAudioSubsystem::Cue(this, TEXT("volant.dive"), From, EnemyId.ToString());
+		Cue.Kind = EBSEnemyCue::Dive;
+		Cue.At = Brain.GetDiveFrom();
+		Cue.Dir = Dir;
+		Cue.LengthCm = static_cast<float>(FVector::Dist(Brain.GetDiveFrom(), Brain.GetDiveTo()));
+		Cue.Seconds = Brain.GetDiveTime();
+		Cue.Speed = Cue.LengthCm / BSUnits::CmPerMeter / FMath::Max(Cue.Seconds, 0.01f);
+		SendCue(Cue);
+		break;
+	}
+	case EBSEnemyPhase::Recover:
+		if (bWasDiving) // un piqué fini, pas une préparation coupée
+		{
+			const FVector Feet = GetFeet();
+			if (Vfx)
+			{
+				Vfx->Play(Feet, 4.f, [this, &Feet, &Dir](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::DiveLand(Sim, Cfg, Feet, Dir, TelegraphColor); });
+			}
+			UBSAudioSubsystem::Cue(this, TEXT("volant.land"), Feet, EnemyId.ToString());
+			Cue.Kind = EBSEnemyCue::DiveLand;
+			Cue.At = Feet;
+			Cue.Dir = Dir;
+			SendCue(Cue);
+			OnDiveLanded();
+		}
+		break;
+	default:
+		break;
+	}
+}
+
+FString ABSVolant::StepBodyClip(bool bFinished, bool& bOutHold, bool& bOutLoop)
+{
+	const bool bStruck = GetHealth() < BodyHealth;
+	BodyHealth = GetHealth();
+	const FString Clip = GroundBody.Step(GetStage(), GetFeet().Z - GroundZ < SpecialsTouchdown, bStruck, bFinished);
+	bOutHold = GroundBody.bHold;
+	bOutLoop = Clip == TEXT("grounded") || Clip == TEXT("climb") || Clip == TEXT("idle");
+	return Clip;
+}
+
+float ABSVolant::StepBodyLift(float Dt)
+{
+	if (!IsDead())
+	{
+		return 0.f;
+	}
+	const FVector Feet = GetFeet();
+	const float Floor = FMath::Min(GroundZ - static_cast<float>(Feet.Z), 0.f);
+	// Hauteurs du monde ; le maillage, lui, est à l'échelle de l'acteur (Élite)
+	const float PerWorldCm = 1.f / FMath::Max(static_cast<float>(GetActorScale3D().Z), 0.01f);
+	if (bCorpseLanded)
+	{
+		return Floor * PerWorldCm;
+	}
+	FallSpeed += SpecialsCorpseGravity * Dt;
+	FallLift -= FallSpeed * Dt;
+	if (FallLift > Floor)
+	{
+		return FallLift * PerWorldCm;
+	}
+	bCorpseLanded = true;
+	if (Floor < -SpecialsCorpseMinFall)
+	{
+		const FVector At(Feet.X, Feet.Y, GroundZ);
+		if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
+		{
+			const FVector Dir = Forward();
+			Vfx->Play(At, 1.2f, [this, &At, &Dir](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::DiveLand(Sim, Cfg, At, Dir, TelegraphColor, 0.5f); });
+		}
+		UBSAudioSubsystem::Cue(this, TEXT("volant.land"), At, EnemyId.ToString());
+	}
+	return Floor * PerWorldCm;
+}
+
+void ABSVolant::OnStep(float Dt)
+{
+	if (IsDecisionTick())
+	{
+		ProbeGround();
+	}
+	if (Phase == EBSEnemyPhase::Windup || Phase == EBSEnemyPhase::Active)
+	{
+		return;
+	}
+	StreakFade = FMath::Max(StreakFade - Dt / StreakFadeS, 0.f);
+	if (StreakFade <= 0.f)
+	{
+		HideOmen();
+	}
+}
+
+void ABSVolant::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
+{
+	const BSEnemyFx::FView View{Camera, AIClock(), EnergyRef};
+	const FVector Body = BodyCentre(GetFeet());
+	if (Phase == EBSEnemyPhase::Windup)
+	{
+		// Du bec au buste du héros : le trajet exact du piqué, borné comme lui
+		const FVector End = BSVolantRules::DiveEnd(GetFeet(), Brain.GetAimPoint(), Brain.T.DiveMaxDistance);
+		BSEnemyFx::DiveLine(Glow, Body + Forward() * 50.f, End + FVector(0.0, 0.0, LineTargetCm),
+			FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f), View, TelegraphColor, Look);
+	}
+	if (StreakFade > 0.f)
+	{
+		BSEnemyFx::DiveStreak(Glow, BodyCentre(Brain.GetDiveFrom()), Body, StreakFade, View, TelegraphColor, Look);
+	}
+}

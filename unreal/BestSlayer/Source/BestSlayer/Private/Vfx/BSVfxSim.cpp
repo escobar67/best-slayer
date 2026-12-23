@@ -122,7 +122,7 @@ void FBSVfxSim::EndOmen(int32 Id)
 	}
 	for (FBSVfxTongue& T : Tongues)
 	{
-		if (T.Omen == Id)
+		if (T.Omen == Id || T.Group == Id)
 		{
 			T.Life = T.Age < 0.f ? 0.f : FMath::Min(T.Life, T.Age + 0.1f);
 			T.Age = FMath::Max(T.Age, 0.f);
@@ -223,6 +223,18 @@ void FBSVfxSim::AddParticle(const FParticle& P)
 	if (Particles.Num() < Budget.Particles)
 	{
 		Particles.Add(P);
+	}
+	else if (P.Kind == EBSVfxPart::Flare)
+	{
+		// L'éclair d'une touche passe avant une poussière : il prend la place de la plus ancienne
+		for (FParticle& Old : Particles)
+		{
+			if (Old.Kind != EBSVfxPart::Flare)
+			{
+				Old = P;
+				return;
+			}
+		}
 	}
 }
 
@@ -1283,7 +1295,8 @@ void FBSVfxSim::BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMe
 			const float T = static_cast<float>(I) / N;
 			Mid[I] = S.From + D * (S.LengthCm * Head * T);
 			const float W = T < 0.75f ? FMath::Lerp(0.25f, 1.f, T / 0.75f) : FMath::Lerp(1.f, 0.f, (T - 0.75f) / 0.25f);
-			const float Far = FarFrom(Mid[I], Camera, S.NearCm);
+			const float Slim = S.TipCm > 0.f ? FMath::Lerp(S.TipThin, 1.f, SmoothStep(S.TipCm, S.TipCm * 1.6f, S.LengthCm * Head * (1.f - T))) : 1.f;
+			const float Far = FarFrom(Mid[I], Camera, S.NearCm) * Slim;
 			Half[I] = Wide * (W * Far);
 			const float Tear = SmoothStep(L * 1.3f - 0.4f, L * 1.3f - 0.05f, T);
 			Core[I] = BSVfxMath::WithAlpha(Mix(S.Ramp.Body, S.Ramp.Core, T), Alpha(S.Energy * 1.5f, Tear * (1.f - L * L) * FMath::Lerp(0.5f, 1.f, T) * Far));

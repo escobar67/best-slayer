@@ -116,6 +116,21 @@ struct BESTSLAYER_API FBSRadomeDecorConfig
 	double BaseRadius() const { return GroundRadius() + BaseDepth; }
 };
 
+/** Particules d'ambiance (`atmosphere`, voir `arena_atmosphere.gd`) : poussière dans la lumière. Repère de Godot, mètres. */
+struct FBSRadomeMotes
+{
+	/** Nom du système ; sa matière s'appelle MI_Radome_<Name>. */
+	FString Name;
+	int32 Amount = 60;
+	float Lifetime = 8.f;
+	FVector Center = FVector(0, 3, 0);
+	FVector Extents = FVector(20, 3, 20);
+	/** Vent (m/s) et ouverture du cône de direction (degrés). */
+	FVector Drift = FVector(0, 0, 0);
+	float SpreadDeg = 25.f;
+	float Turbulence = 0.f;
+};
+
 /** Lumière et ambiance de l'heure choisie (`look_aaa` recouvert clé par clé par `look_<heure>`). */
 struct BESTSLAYER_API FBSRadomeLook
 {
@@ -143,6 +158,8 @@ struct BESTSLAYER_API FBSRadomeLook
 	float VolFogAnisotropy = 0.75f;
 	float VolFogLength = 120.f;
 	float SunFogEnergy = 1.8f;
+	/** Poussière dans la lumière. */
+	TArray<FBSRadomeMotes> Atmosphere;
 	/** Étalonnage de l'heure (`arena_grade.json > profiles`). */
 	FString GradeProfile;
 	FBSRadomeRgb FogColor;
@@ -248,6 +265,8 @@ struct BESTSLAYER_API FBSRadomeCalibration
 	float VolumetricExtinctionScale = 1.f;
 	float BloomScale = 1.f;
 	float VignetteIntensity = 0.35f;
+	/** Densité de la poussière : grains d'Unreal par grain de Godot. */
+	float DustAmountScale = 4.f;
 	/** Correction de lacet (degrés) des modules importés, si l'import les a tournés. */
 	float ModuleMeshYawDeg = 0.f;
 

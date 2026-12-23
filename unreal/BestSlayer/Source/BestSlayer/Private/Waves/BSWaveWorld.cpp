@@ -121,7 +121,7 @@ FVector2D BSWaveWorld::ToArena(const FVector& Location, const FVector& Origin)
 
 TArray<FString> BSWaveWorld::SpawnableTypes()
 {
-	return {TEXT("faucheur"), TEXT("tireur"), TEXT("tank"), TEXT("petard")};
+	return {TEXT("faucheur"), TEXT("tireur"), TEXT("tank"), TEXT("petard"), TEXT("fissureur"), TEXT("soigneur"), TEXT("volant")};
 }
 
 TSubclassOf<ABSEnemyBase> BSWaveWorld::ClassFor(const FString& TypeId, bool bElite)
@@ -141,6 +141,18 @@ TSubclassOf<ABSEnemyBase> BSWaveWorld::ClassFor(const FString& TypeId, bool bEli
 	if (TypeId == TEXT("petard"))
 	{
 		return bElite ? ABSElitePetard::StaticClass() : ABSPlayPetard::StaticClass();
+	}
+	if (TypeId == TEXT("fissureur"))
+	{
+		return bElite ? ABSEliteFissureur::StaticClass() : ABSPlayFissureur::StaticClass();
+	}
+	if (TypeId == TEXT("soigneur"))
+	{
+		return bElite ? ABSEliteSoigneur::StaticClass() : ABSPlaySoigneur::StaticClass();
+	}
+	if (TypeId == TEXT("volant"))
+	{
+		return bElite ? ABSEliteVolant::StaticClass() : ABSPlayVolant::StaticClass();
 	}
 	return nullptr;
 }
@@ -263,6 +275,7 @@ ABSEnemyBase* BSWaveWorld::SpawnOrder(UWorld* World, const FBSWaveOrder& Order, 
 	{
 		return nullptr;
 	}
+	Enemy->SetArena(Origin);
 	Enemy->AISeed = Order.AISeed;
 	Enemy->HealthScale = static_cast<float>(Order.HealthScale);
 	Enemy->DamageScale = static_cast<float>(Order.DamageScale);
