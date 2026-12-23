@@ -214,6 +214,10 @@ def main():
     for mid, model in models.items():
         if (model.get("look") or {}).get("file") == "enemies.json" and model.get("lods") != 1:
             errors.append("{} : ennemi sans « lods »: 1 (LOD réduits dès 3 à 5 m)".format(mid))
+    # presentation.json appartient au fil d'intégration : un modèle importé mais pas encore branché est signalé, pas bloqué.
+    for mid, model in models.items():
+        if mid not in presentation and not model.get("kind") and not model.get("source"):
+            print("info     {} : importé mais absent de presentation.json > models (pas encore affiché en jeu)".format(mid))
 
     for mid, entry in presentation.items():
         if mid.startswith("_"):

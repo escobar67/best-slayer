@@ -61,7 +61,7 @@ def surface_scalars(look, glb_mat, relief=None, game_scalars=None):
     game_scalars : facteurs du même matériau dans le GLB du jeu (glb_add_relief remet la rugosité du GLB préparé à 1).
         surface_scalars({"specular": 0.3}, {"name": "m", "textures": {"MetallicRoughness": "rm"}, "scalars": {}})["Specular"] == 0.18
     Valeurs Godot en entrée (specular, metallic_specular) ; « Specular » rendu = valeur Unreal (unreal_specular).
-    look > roughness_min (models.json, propre à Unreal) : plancher de rugosité d'une matière cuite.
+    look > roughness_min (models.json, propre à Unreal) : plancher remappé d'une matière cuite (lerp(min, 1, r) dans le maître).
     """
     glb_mat = glb_mat or {"name": "", "textures": {}, "scalars": {}}
     if look.get("raw"):
@@ -120,6 +120,6 @@ def tint_linear(hex_str, brightness=1.0):
 def rim_tint(rim_rgb, base_rgb, amount):
     """RIM_FROM_ALBEDO (setup_materials.py) rejoué : couleur du liseré teintée par la teinte de la matière (contrôle AAA R22)."""
     peak = max(max(base_rgb), 0.0001)
-    a = min(max(float(amount), 0.0), 1.0)
+    a = min(max(float(amount), 0.0), 1.0) * min(peak * 20.0, 1.0)
     return tuple(r * ((1.0 - a) + a * max(b, 0.0) / peak) for r, b in zip(rim_rgb, base_rgb))
 

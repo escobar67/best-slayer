@@ -77,9 +77,9 @@ def check_surfaces():
               and abs(got["WearRoughnessMin"] - (float(wear.get("roughness_min", 0.6)) if wear else 1.0)) < 1e-6,
               "{} : usure (salissure {}, rugosité min {})".format(mid, got["Grime"], got["WearRoughnessMin"]))
     bosses = data("bosses.json")
-    # Reflet Godot 0,3 → Unreal 0,18 (R24) ; Contremaître : plancher de rugosité 0,45 de models.json (R19).
+    # Reflet Godot 0,3 → Unreal 0,18 (R24) ; Contremaître : rugosité remappée depuis 0,3 (models.json, R19).
     for bid, file, want in (("contremaitre", "bos_contremaitre_robot", {"RoughnessFactor": 1.0, "Specular": 0.18, "Grime": 0.0,
-                                                                        "RoughnessMin": 0.45}),
+                                                                        "RoughnessMin": 0.3}),
                             ("grand_recycleur", "bos_grand_recycleur_tripo", {"RoughnessFactor": 0.85, "Specular": 0.18})):
         cfg = (bosses.get(bid) or bosses["bosses"][bid])["model"]
         mat = glb_materials.read_materials(os.path.join(ROOT, "assets", "models", "bosses", file + ".glb"))[0]

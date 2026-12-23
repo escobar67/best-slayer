@@ -272,8 +272,8 @@
 			"look": {
 				"file": "bosses.json",
 				"key": "contremaitre.model (tint, saturation, glow, glow_tint, brightness, materials)",
-				"roughness_min": 0.45,
-				"_roughness_min": "Propre à Unreal (contrôle AAA R19) : la carte Tripo du robot est lisse (80 % des texels sous 0,35) et Lumen la rend en plastique ; plancher de rugosité."
+				"roughness_min": 0.3,
+				"_roughness_min": "Propre à Unreal (contrôle AAA R19) : la carte Tripo du robot est lisse (80 % des texels sous 0,35) et Lumen la rend en plastique ; rugosité remappée lerp(0,3 ; 1 ; r) : 0,31 en moyenne devient 0,52, les variations restent."
 			}
 		},
 		{

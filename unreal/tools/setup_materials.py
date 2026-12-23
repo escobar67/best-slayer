@@ -130,7 +130,8 @@ return lerp(s / 12.92, pow((s + 0.055) / 1.055, 2.4), step(0.04045, s));
 RIM_FROM_ALBEDO = r"""
 float3 b = max(Base, 0.0);
 float peak = max(max(b.r, b.g), max(b.b, 0.0001));
-return Rim * lerp(float3(1.0, 1.0, 1.0), b / peak, saturate(Amount));
+// Texel presque noir : teinte peu fiable (bruit des coutures), on revient au liseré neutre
+return Rim * lerp(float3(1.0, 1.0, 1.0), b / peak, saturate(Amount) * saturate(peak * 20.0));
 """
 DISSOLVE_COLOR = "return lerp(Base, Char, saturate(State.z * Strength)) * (Side < 0.0 ? Inside : 1.0);"
 DISSOLVE_GLOW = "return Emission * (1.0 - State.z) + lerp(Edge, Hot, State.y * State.y) * (Energy * State.y);"
@@ -235,10 +236,12 @@ def build_master(name, two_sided, pieces=False, dissolve=False):
     MEL.connect_material_expressions(_expr(mat, unreal.MaterialExpressionConstant, -900, 300, r=1.0), "", wear_rough, "B")
     MEL.connect_material_expressions(noise, "", wear_rough, "Alpha")
     rough = _mul(mat, rough, wear_rough, -650, 150)
-    # Plancher de rugosité (0 = aucun), puis bornée à [0, 1]
-    rough_min = _expr(mat, unreal.MaterialExpressionMax, -600, 250)
-    MEL.connect_material_expressions(rough, "", rough_min, "A")
-    MEL.connect_material_expressions(_scalar(mat, "RoughnessMin", 0.0, -800, 300), "", rough_min, "B")
+    # Plancher de rugosité remappé : lerp(RoughnessMin, 1, r) garde les variations de la carte au lieu d'aplatir tout ce
+    # qui est sous le plancher (0 = aucun effet), puis bornée à [0, 1]
+    rough_min = _expr(mat, unreal.MaterialExpressionLinearInterpolate, -600, 250)
+    MEL.connect_material_expressions(_scalar(mat, "RoughnessMin", 0.0, -800, 300), "", rough_min, "A")
+    rough_min.set_editor_property("const_b", 1.0)
+    MEL.connect_material_expressions(rough, "", rough_min, "Alpha")
     clamp_r = _expr(mat, unreal.MaterialExpressionClamp, -500, 150)
     MEL.connect_material_expressions(rough_min, "", clamp_r, "")
     MEL.connect_material_property(clamp_r, "", unreal.MaterialProperty.MP_ROUGHNESS)
@@ -267,7 +270,7 @@ def build_master(name, two_sided, pieces=False, dissolve=False):
     rim_color = _vector(mat, "RimColor", unreal.LinearColor(1, 1, 1, 1), -900, 1750)
     # RimAlbedo (0..1) : liseré teinté par la couleur de la matière (sa teinte, à pleine valeur) au lieu d'un voile froid
     # uniforme : la silhouette se détache sans repeindre Tireur, Tank et Pétard en bleu-gris (contrôle AAA R22).
-    rim_tint = _custom(mat, "Liseré teinté", RIM_FROM_ALBEDO, [
+    rim_tint = _custom(mat, "Lisere teinte", RIM_FROM_ALBEDO, [
         ("Rim", rim_color), ("Base", final_color), ("Amount", _scalar(mat, "RimAlbedo", 0.0, -900, 1850))],
         unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, 1750)
     rim_light = _mul(mat, _mul(mat, fresnel, rim, -700, 1500), rim_tint, -500, 1500)
