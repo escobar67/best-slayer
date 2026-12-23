@@ -170,6 +170,11 @@ private:
 
 	void BindHero();
 	void UnbindHero();
+	/** Écoute les arrivées, morts et relèves du héros. */
+	void BindStaging();
+	void OnHeroStage(const struct FBSHeroStageFx& Fx);
+	TWeakObjectPtr<class UBSHeroEntranceComponent> Staging;
+	FDelegateHandle StagingHandle;
 	void WatchSpawn(AActor* Spawned);
 	void OnFantassin(const FBSCombatEventData& Event);
 	/** Lame boomerang, Emprise et ultime du Fantassin. */
@@ -183,6 +188,8 @@ private:
 	bool Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS);
 	void Felt(const FVector& At, float Trauma, float KickM);
 	FVector FloorUnder(const FVector& At) const;
+	/** Garde et pointe de l'épée du Fantassin (cm, monde). */
+	void SwordLine(FVector& OutGuard, FVector& OutTip) const;
 	/** Place libre (cm) de From vers Along avant un mur. */
 	float ClearAhead(const FVector& From, const FVector& Along) const;
 	/** Rayon frappé par la percée ou l'Élan (cm), lu dans le kit. */

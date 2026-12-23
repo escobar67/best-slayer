@@ -75,7 +75,7 @@ private:
 	const FBSMenuCatalog& Catalog;
 	FBSMenuRun Run;
 	bool bCombos = false;
-	float SheetX() const { return FMath::Max(Width * 0.4f, 690.f); }
+	float SheetX() const { return FMath::Max(FMath::Max(Width * 0.4f, 690.f), Width - 96.f - 1080.f); }
 	void PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, float W) const;
 	void PaintCombos(IBSMenuCanvas& C, const FBSMenuHero& H, float X, float W) const;
 	void PaintRun(IBSMenuCanvas& C) const;

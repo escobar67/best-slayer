@@ -7,7 +7,7 @@
 class UBSEliteComponent;
 
 /*
- * Les quatre ennemis en version Élite (GDD IA ennemie R8, F3). Même cerveau, mêmes attaques et même modèle que l'ennemi de
+ * Les sept ennemis en version Élite (GDD IA ennemie R8, F3). Même cerveau, mêmes attaques et même modèle que l'ennemi de
  * base ; UBSEliteComponent change les valeurs, la taille et ajoute l'affixe. Préparation jamais interruptible (R7).
  * Choisir la classe par BSWaveWorld::ClassFor ; poser l'affixe avant FinishSpawning (BSWaveWorld::SpawnOrder le fait).
  */
@@ -68,5 +68,54 @@ public:
 
 protected:
 	virtual void SetupFromData(const FBSEnemyData& InData) override;
+	virtual void OnDeath(bool bByDamage) override;
+};
+
+/** Sous terre, son étiquette disparaît avec lui. */
+UCLASS()
+class BESTSLAYER_API ABSEliteFissureur : public ABSPlayFissureur
+{
+	GENERATED_BODY()
+public:
+	ABSEliteFissureur();
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Best Slayer|Élite") TObjectPtr<UBSEliteComponent> Elite;
+
+protected:
+	virtual void SetupFromData(const FBSEnemyData& InData) override;
+	virtual bool IsWindupInterruptible() const override { return false; }
+	virtual void OnEmerged() override;
+	virtual void OnBuried(bool bBuried) override;
+	virtual void OnDeath(bool bByDamage) override;
+};
+
+/** Il ne se soigne pas lui-même : sa flaque part de ses pieds à chaque impulsion. */
+UCLASS()
+class BESTSLAYER_API ABSEliteSoigneur : public ABSPlaySoigneur
+{
+	GENERATED_BODY()
+public:
+	ABSEliteSoigneur();
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Best Slayer|Élite") TObjectPtr<UBSEliteComponent> Elite;
+
+protected:
+	virtual void SetupFromData(const FBSEnemyData& InData) override;
+	virtual bool IsWindupInterruptible() const override { return false; }
+	virtual void OnPulse() override;
+	virtual void OnDeath(bool bByDamage) override;
+};
+
+/** Sa flaque naît là où il s'écrase. */
+UCLASS()
+class BESTSLAYER_API ABSEliteVolant : public ABSPlayVolant
+{
+	GENERATED_BODY()
+public:
+	ABSEliteVolant();
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Best Slayer|Élite") TObjectPtr<UBSEliteComponent> Elite;
+
+protected:
+	virtual void SetupFromData(const FBSEnemyData& InData) override;
+	virtual bool IsWindupInterruptible() const override { return false; }
+	virtual void OnDiveLanded() override;
 	virtual void OnDeath(bool bByDamage) override;
 };

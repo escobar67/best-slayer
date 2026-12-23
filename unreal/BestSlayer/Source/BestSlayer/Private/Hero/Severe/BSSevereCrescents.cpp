@@ -327,6 +327,20 @@ void FBSSevereCrescents::Reset()
 	}
 }
 
+void FBSSevereCrescents::Recall()
+{
+	bSplitPending = false;
+	bConeActive = false;
+	for (FFragment& F : Fragments)
+	{
+		F.bBurning = false;
+		if (F.Phase != EPhase::Orbit && F.Phase != EPhase::Returning)
+		{
+			BeginReturn(F);
+		}
+	}
+}
+
 void FBSSevereCrescents::UpdateLift(float Dt, bool bDead)
 {
 	// `roster_animator.gd` : le modèle flotte et se balance, il se pose à la mort ; ses croissants le suivent

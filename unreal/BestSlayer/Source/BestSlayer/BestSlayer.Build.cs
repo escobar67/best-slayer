@@ -13,13 +13,13 @@ public class BestSlayer : ModuleRules
 			// Presse-papiers : copier la graine d'une partie
 			"ApplicationCore",
 			// HUD de combat et écran des cartes (UI/, dessinés en C++ dans NativePaint)
-			"UMG", "Slate", "SlateCore"
+			"UMG", "Slate", "SlateCore",
+			// Emblèmes réduits au chargement (FImage::ResizeTo)
+			"ImageCore"
 		});
 
 		// Écran de chargement animé pendant l'ouverture d'une carte (UI/Menus/BSMenuTransit)
 		PrivateDependencyModuleNames.Add("MoviePlayer");
-		// Images des menus décodées hors du fil de jeu (UBSMenuTextures::LoadAhead)
-		PrivateDependencyModuleNames.Add("ImageCore");
 
 		// Arène (La Fonderie) : maillages procéduraux, navigation, IA de la scène de validation
 		PublicDependencyModuleNames.AddRange(new string[] { "ProceduralMeshComponent", "NavigationSystem", "AIModule" });

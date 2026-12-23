@@ -110,3 +110,81 @@ bool BSEnemyRules::PetardExplodesOnDeath(bool bFuseLit, bool bKilledByDamage)
 {
 	return bFuseLit && bKilledByDamage;
 }
+
+bool BSEnemyRules::WallSlamArms(const FWallSlam& Cfg, float EffectiveKnockback, bool bFromHero)
+{
+	return Cfg.bEnabled && bFromHero && EffectiveKnockback >= Cfg.MinKnockback;
+}
+
+float BSEnemyRules::WallImpactSpeed(const FVector& Knockback, const FVector& Normal, float MaxNormalZ)
+{
+	if (FMath::Abs(Normal.Z) > MaxNormalZ)
+	{
+		return 0.f;
+	}
+	const FVector N(Normal.X, Normal.Y, 0.0);
+	if (N.SizeSquared() < 0.0001)
+	{
+		return 0.f;
+	}
+	const FVector Flat(Knockback.X, Knockback.Y, 0.0);
+	return static_cast<float>(FMath::Max(-FVector::DotProduct(Flat, N.GetSafeNormal()), 0.0));
+}
+
+float BSEnemyRules::WallSlamStun(const FWallSlam& Cfg, float ImpactSpeed, bool bElite)
+{
+	return ImpactSpeed < Cfg.MinSpeed ? 0.f : (bElite ? Cfg.EliteStun : Cfg.Stun);
+}
+
+float BSEnemyRules::StunAfter(bool bAlreadyStunned, float Left, float NewSeconds)
+{
+	return bAlreadyStunned ? FMath::Max(Left, NewSeconds) : NewSeconds;
+}
+
+void FBSSkirt::Touch(const FVector& Desired, const FVector& Normal, const FVector& Position)
+{
+	const FVector N = FVector(Normal.X, Normal.Y, 0.0).GetSafeNormal();
+	const double Speed = FVector(Desired.X, Desired.Y, 0.0).Size();
+	if (N.IsNearlyZero() || Speed < 1.0 || Desired.X * N.X + Desired.Y * N.Y >= 0.0)
+	{
+		return;
+	}
+	// Nouvelle face, ou contact perdu depuis longtemps : on choisit un côté ; sinon on garde le même
+	if (Quiet > MemoryTicks * 3 || N.X * Face.X + N.Y * Face.Y < 0.7)
+	{
+		const double Along = -N.Y * Desired.X + N.X * Desired.Y;
+		if (FMath::Abs(Along) > Speed * 0.1)
+		{
+			Side = Along > 0.0 ? 1.0 : -1.0;
+		}
+		else
+		{
+			const int32 Cell = FMath::FloorToInt(static_cast<float>(Position.X * 0.03 + Position.Y * 0.07));
+			Side = (Cell % 2 + 2) % 2 == 0 ? 1.0 : -1.0;
+		}
+	}
+	Face = N;
+	TicksLeft = MemoryTicks;
+	Quiet = 0;
+}
+
+FVector FBSSkirt::Step(const FVector& Desired)
+{
+	const double Speed = FVector(Desired.X, Desired.Y, 0.0).Size();
+	if (Speed < 1.0)
+	{
+		return Desired;
+	}
+	++Quiet;
+	if (TicksLeft <= 0)
+	{
+		return Desired;
+	}
+	--TicksLeft;
+	if (Desired.X * Face.X + Desired.Y * Face.Y >= 0.0)
+	{
+		TicksLeft = 0; // la cible n'est plus derrière l'obstacle
+		return Desired;
+	}
+	return FVector(-Face.Y * Side * Speed, Face.X * Side * Speed, Desired.Z);
+}

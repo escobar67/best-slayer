@@ -1,6 +1,7 @@
 #include "Arena/Radome/BSRadomeArenaActor.h"
 
 #include "Arena/BSArenaLayout.h"
+#include "Arena/Radome/BSRadomeDust.h"
 #include "BestSlayer.h"
 #include "Components/ArrowComponent.h"
 #include "Components/BoxComponent.h"
@@ -80,6 +81,11 @@ ABSRadomeArenaActor::ABSRadomeArenaActor()
 	SetupMesh(SkyDome, false);
 	SkyDome->bAffectDynamicIndirectLighting = false;
 	SkyDome->bAffectDistanceFieldLighting = false;
+	Dust = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Poussiere"));
+	SetupMesh(Dust, false);
+	Dust->bAffectDynamicIndirectLighting = false;
+	Dust->bAffectDistanceFieldLighting = false;
+	Dust->BoundsScale = 3.f;   // les grains dérivent hors de leur point de naissance : ne pas les couper au bord de l'écran
 
 	Sun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Soleil"));
 	Sun->SetupAttachment(Root);
@@ -153,6 +159,7 @@ void ABSRadomeArenaActor::BuildFrom(const FBSRadomeLayout& InLayout, const FBSRa
 	const bool bPaintedSky = BuildDecor(*Source);
 	BuildModules(*Source);
 	BuildLighting(*Source, bPaintedSky);
+	BuildDust();
 	BuildMarkers();
 	bBuilt = true;
 }
@@ -170,6 +177,7 @@ void ABSRadomeArenaActor::ClearBuilt()
 	Decor->ClearAllMeshSections();
 	DecorFlat->ClearAllMeshSections();
 	SkyDome->ClearAllMeshSections();
+	Dust->ClearAllMeshSections();
 }
 
 void ABSRadomeArenaActor::Adopt(USceneComponent* Component)
@@ -420,6 +428,34 @@ void ABSRadomeArenaActor::BuildLighting(const FBSRadomeDecor& Source, bool bPain
 
 	const float Radius = Layout.PlayRadius * 100.f;
 	NavInvoker->SetGenerationRadii(Radius * 1.5f, Radius * 2.f);
+}
+
+void ABSRadomeArenaActor::BuildDust()
+{
+	int32 Section = 0;
+	for (const FBSRadomeMotes& System : Layout.Look.Atmosphere)
+	{
+		const FString Path = MaterialPath(System.Name);
+		UMaterialInterface* MoteMaterial = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!MoteMaterial)
+		{
+			// sans la matière qui les ouvre, les grains n'ont pas de surface : rien à poser
+			BuildErrors.Add(FString::Printf(TEXT("poussière %s absente (lancer unreal/tools/arena/radome/build_radome.py)"), *Path));
+			continue;
+		}
+		FBSRadomeMoteMesh Motes;
+		FBSRadomeDust::Build(System, Calib.DustAmountScale, Motes);
+		if (Motes.Num() == 0)
+		{
+			continue;
+		}
+		TArray<FVector> Normals;
+		Normals.Init(FVector(0.0, 0.0, 1.0), Motes.Vertices.Num());
+		Dust->CreateMeshSection_LinearColor(Section, Motes.Vertices, Motes.Triangles, Normals, Motes.Corner, Motes.PhaseScale,
+			Motes.VelocityXY, Motes.VelocityZSwirl, TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false, false);
+		Dust->SetMaterial(Section, MoteMaterial);
+		++Section;
+	}
 }
 
 FTransform ABSRadomeArenaActor::OnGround(const FVector2D& Point, const FVector2D& LookAt) const

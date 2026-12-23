@@ -16,6 +16,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Control/BSHeroEntranceComponent.h"
+#include "Hero/Control/BSHeroLensComponent.h"
 #include "Hub/BSForgeSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/BSMatchBody.h"
@@ -26,6 +28,7 @@
 #include "Match/BSMatchPlay.h"
 #include "Presentation/BSBossStage.h"
 #include "Progression/BSProgressionSubsystem.h"
+#include "UI/Hud/BSRunHudStats.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 #include "UI/Menus/BSMenuTransit.h"
 
@@ -198,6 +201,8 @@ bool ABSMatchDirector::TryStart()
 		return false;
 	}
 	BossJson = Files.Bosses;
+	TArray<FString> ArtErrors;
+	BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), CardArt, ArtErrors); // sans lui : emblème par défaut
 	WatchHabits(*Found);
 	FBSFlatJson Feel;
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feel, Errors))
@@ -472,6 +477,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	{
 		// Au lever du voile : dessous, tous les volumes sont à zéro
 		bArrivalDue = false;
+		if (UBSHeroEntranceComponent* Show = Rig.IsValid() ? Rig->GetOwner()->FindComponentByClass<UBSHeroEntranceComponent>() : nullptr) { Show->BeginEntrance(); }
 		if (const UBSMatchHeroRig* R = Rig.Get()) { Sound(TEXT("hero.arrival"), R->GetOwner()->GetActorLocation(), R->HeroId.ToString()); }
 	}
 	const bool bWasFalling = IsBossFalling();
@@ -616,6 +622,7 @@ void ABSMatchDirector::PublishBuild()
 		Card.Special = Item.Special;
 		Card.Kit = Item.Kit;
 		Card.bAugment = Item.IsKitItem();
+		Card.Emblem = BSRunHudArt::Emblem(CardArt, Item);
 		Cards.Add(Card);
 	}
 	const FBSHeroStats* Stats = Progress->StatsOf(MatchSlot);
@@ -750,6 +757,11 @@ void ABSMatchDirector::PlayMatchEvents()
 			break;
 		}
 		case EBSMatchEventKind::HeroRevived:
+			if (const UBSMatchHeroRig* R = Rig.Get())
+			{
+				// Relève par un allié, pas une réapparition : pose et plan différents
+				if (UBSHeroEntranceComponent* Show = R->GetOwner()->FindComponentByClass<UBSHeroEntranceComponent>()) { Show->MarkRevived(); }
+			}
 			ReturnHero(E.Pos, E.HealthRatio, Run->GetState().GetConfig().Revive.Invuln);
 			break;
 		case EBSMatchEventKind::StreakChanged:
@@ -1130,6 +1142,9 @@ void ABSMatchDirector::Finish()
 	BSWaveWorld::ClearHazards(GetWorld());
 	if (UBSMatchHeroRig* R = Rig.Get())
 	{
+		// Une arrivée ou une relève en cours rend le corps et l'image avant le plan de fin ; un héros à terre y reste
+		if (UBSHeroEntranceComponent* Show = R->GetOwner()->FindComponentByClass<UBSHeroEntranceComponent>(); Show && !R->IsDead()) { Show->StopSequence(); }
+		if (UBSHeroLensComponent* Lens = R->GetOwner()->FindComponentByClass<UBSHeroLensComponent>()) { Lens->CancelShot(); }
 		R->SetInputLocked(true);
 		// Tourné vers le boss qui tombe ; en victoire, les menus du jeu posent ensuite leur propre plan devant le héros
 		R->StartEndShot(Boss.Get());

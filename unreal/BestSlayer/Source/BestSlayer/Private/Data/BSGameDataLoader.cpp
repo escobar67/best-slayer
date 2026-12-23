@@ -230,7 +230,8 @@ const TArray<FName>& FBSGameDataLoader::SliceHeroes()
 
 const TArray<FName>& FBSGameDataLoader::SliceEnemies()
 {
-	static const TArray<FName> Ids = {TEXT("faucheur"), TEXT("tireur"), TEXT("tank"), TEXT("petard")};
+	static const TArray<FName> Ids = {TEXT("faucheur"), TEXT("tireur"), TEXT("tank"), TEXT("petard"),
+		TEXT("fissureur"), TEXT("soigneur"), TEXT("volant")};
 	return Ids;
 }
 
@@ -352,6 +353,25 @@ bool FBSGameDataLoader::ParseEnemy(FName Id, const TSharedPtr<FJsonObject>& Json
 	Out.DamageType = FName(*DamageType);
 	ReadNumberMap(Json, Out.Numbers);
 	ReadFlatNumberArrays(Json, Out.Numbers);
+	const TSharedPtr<FJsonObject>* Look = nullptr;
+	if (Json->TryGetObjectField(TEXT("look"), Look) && Look) // réglages d'apparence du type (Volant) : « look.<clé> »
+	{
+		ReadNumbersDeep(*Look, TEXT("look."), Out.Numbers);
+	}
+	const TSharedPtr<FJsonObject>* Resist = nullptr;
+	if (Json->TryGetObjectField(TEXT("resist"), Resist) && Resist)
+	{
+		ReadNumberMap(*Resist, Out.Resist);
+	}
+	for (const TPair<FString, TSharedPtr<FJsonValue>>& Field : Json->Values)
+	{
+		FString Text;
+		if (!Field.Key.StartsWith(TEXT("_")) && Field.Value.IsValid() && Field.Value->Type == EJson::String && Field.Value->TryGetString(Text)
+			&& Text.StartsWith(TEXT("#")))
+		{
+			Out.Colors.Add(FName(*Field.Key), FLinearColor::FromSRGBColor(FColor::FromHex(Text)));
+		}
+	}
 	return OutErrors.Num() == ErrorsBefore;
 }
 
@@ -369,6 +389,32 @@ bool FBSGameDataLoader::ParseEnemyAI(const TSharedPtr<FJsonObject>& EnemiesJson,
 	ReadOptionalNumber(AI, TEXT("gravity_multiplier"), Out.GravityMultiplier);
 	ReadOptionalNumber(AI, TEXT("separation_distance"), Out.SeparationDistance);
 	ReadOptionalNumber(AI, TEXT("separation_gain"), Out.SeparationGain);
+	if (!AI.IsValid())
+	{
+		return false;
+	}
+	ReadOptionalNumber(AI, TEXT("out_of_arena_y"), Out.OutOfArenaY);
+	ReadOptionalNumber(AI, TEXT("out_of_arena_delay"), Out.OutOfArenaDelay);
+	ReadOptionalNumber(AI, TEXT("home_stop_distance"), Out.HomeStopDistance);
+	ReadOptionalNumber(AI, TEXT("skirt_max_height"), Out.SkirtMaxHeight);
+	TMap<FName, float> Lists;
+	ReadNumberMap(AI, Lists);
+	ReadFlatNumberArrays(AI, Lists);
+	if (const float* Ticks = Lists.Find(TEXT("skirt_memory_ticks")))
+	{
+		Out.SkirtMemoryTicks = FMath::RoundToInt(*Ticks);
+	}
+	Out.ArenaCenter = FVector2D(Lists.FindRef(TEXT("arena_center_0")), Lists.FindRef(TEXT("arena_center_1")));
+	const TSharedPtr<FJsonObject>* Slam = nullptr;
+	if (AI->TryGetObjectField(TEXT("wall_slam"), Slam) && Slam)
+	{
+		(*Slam)->TryGetBoolField(TEXT("enabled"), Out.bWallSlam);
+		ReadOptionalNumber(*Slam, TEXT("min_knockback"), Out.WallSlamMinKnockback);
+		ReadOptionalNumber(*Slam, TEXT("min_impact_speed"), Out.WallSlamMinSpeed);
+		ReadOptionalNumber(*Slam, TEXT("max_normal_y"), Out.WallSlamMaxNormalZ);
+		ReadOptionalNumber(*Slam, TEXT("stun_s"), Out.WallSlamStun);
+		ReadOptionalNumber(*Slam, TEXT("elite_stun_s"), Out.WallSlamEliteStun);
+	}
 	return OutErrors.Num() == ErrorsBefore;
 }
 
@@ -556,6 +602,19 @@ bool FBSGameDataLoader::ParseFeedback(const TSharedPtr<FJsonObject>& Json, FBSFe
 	const int32 ErrorsBefore = OutErrors.Num();
 	ReadNumberMap(GetJsonObject(Json, TEXT("hitstop_ms"), TEXT("feedback.json"), OutErrors), Out.HitstopMs);
 	ReadNumberMap(GetJsonObject(Json, TEXT("shake"), TEXT("feedback.json"), OutErrors), Out.Shake);
+	const TSharedPtr<FJsonObject>* Near = nullptr;
+	if (Json.IsValid() && Json->TryGetObjectField(TEXT("shake_near"), Near) && Near)
+	{
+		TMap<FName, float> Flat;
+		ReadNumbersDeep(*Near, TEXT(""), Flat);
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : (*Near)->Values)
+		{
+			if (!Pair.Key.StartsWith(TEXT("_")))
+			{
+				Out.ShakeNear.Add(FName(*Pair.Key), FVector2D(Flat.FindRef(FName(*(Pair.Key + TEXT(".trauma")))), Flat.FindRef(FName(*(Pair.Key + TEXT(".radius_m"))))));
+			}
+		}
+	}
 	const TSharedPtr<FJsonObject> Telegraph = GetJsonObject(Json, TEXT("telegraph"), TEXT("feedback.json"), OutErrors);
 	const TSharedPtr<FJsonObject> Colors = GetJsonObject(Telegraph, TEXT("colors"), TEXT("feedback.json > telegraph"), OutErrors);
 	if (Colors.IsValid())

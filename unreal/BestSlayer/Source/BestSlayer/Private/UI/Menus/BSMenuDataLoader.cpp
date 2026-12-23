@@ -57,6 +57,8 @@ namespace BSMenuDataDetail
 		Store.Key(TEXT("MouseSensitivity"), V.MouseSensitivity);
 		Store.Key(TEXT("PadSensitivity"), V.PadSensitivity);
 		Store.Key(TEXT("InvertY"), V.bInvertY);
+		Store.Key(TEXT("AimAssist"), V.bAimAssist);
+		Store.Key(TEXT("OfferReserve"), V.bOfferReserve);
 	}
 
 	void Walk(const FStore& Store, FBSMenuProfile& V)
@@ -121,6 +123,7 @@ bool BSMenuDataLoader::LoadFiles(FBSMenuFiles& Out, TArray<FString>& OutErrors)
 		OutErrors.Add(FString::Printf(TEXT("%s illisible"), *PoPath));
 	}
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("hud.json"), Out.Hud, OutErrors);
+	BSMenuOptions::SetHudBounds(Out.Hud);
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("arena_maps.json"), Out.Maps, OutErrors);
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("arena_waves.json"), Out.Waves, OutErrors);
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("meta.json"), Out.Meta, OutErrors);

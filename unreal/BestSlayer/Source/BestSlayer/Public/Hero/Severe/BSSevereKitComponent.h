@@ -11,9 +11,9 @@ enum class EBSSevereEventKind : uint8
 {
 	Sound, Shake, Feel, Special, ComboCue, Attacked, CrescentThrown, CrescentSplit, AirCastTelegraph, Eruption,
 	SealPlaced, SealMoved, SealPulse, SealCleared, BoltHit, FanRelease, DashStart, Rise, Landed, UltimateWindup,
-	UltimateWave, PyrePlanted, ProjectileReflected, Died, UltimateCancel
+	UltimateWave, PyrePlanted, ProjectileReflected, Died, UltimateCancel, Fizzle, StandDown
 };
-static_assert(static_cast<uint8>(EBSSevereEventKind::UltimateCancel) == static_cast<uint8>(EBSSevereEvent::UltimateCancel),
+static_assert(static_cast<uint8>(EBSSevereEventKind::StandDown) == static_cast<uint8>(EBSSevereEvent::StandDown),
 	"EBSSevereEventKind doit suivre l'ordre de EBSSevereEvent");
 
 /** Phase d'un croissant (miroir de FBSSevereCrescents::EPhase, même ordre). */

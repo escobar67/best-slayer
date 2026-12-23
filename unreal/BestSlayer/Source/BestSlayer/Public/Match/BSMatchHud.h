@@ -7,6 +7,7 @@
 #include "Match/BSMatchPlay.h"
 #include "UI/BSCombatHud.h"
 #include "UI/BSHudModels.h"
+#include "UI/Hud/BSRunHudGauges.h"
 #include "BSMatchHud.generated.h"
 
 class ABSBossBase;
@@ -14,7 +15,8 @@ class ABSMatchDirector;
 class UBSMatchHeroRig;
 struct FBSMerchantStall;
 class UBSMatchHudWidget;
-class UTexture2D;
+class UBSMenuTextures;
+class UBSRunHudWidget;
 
 /**
  * HUD d'une partie complète : garde l'écran des cartes de ABSCombatHud et remplace son HUD de combat, écrit pour le
@@ -34,6 +36,10 @@ protected:
 
 private:
 	UPROPERTY() TObjectPtr<UBSMatchHudWidget> MatchHud;
+	/** Niveau, or, objets, coéquipiers, barres des ennemis, fiche du héros. */
+	UPROPERTY() TObjectPtr<UBSRunHudWidget> RunHud;
+	/** Images communes au HUD, aux cartes et à la fiche. */
+	UPROPERTY() TObjectPtr<UBSMenuTextures> Pictures;
 };
 
 /** Affichage de la partie, dessiné avec les aides et les réglages du HUD de combat (hud.json, polices du jeu). */
@@ -43,9 +49,17 @@ class BESTSLAYER_API UBSMatchHudWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	void Setup(UBSOfferScreenWidget* InOffer);
+	void Setup(UBSOfferScreenWidget* InOffer, UBSMenuTextures* InPictures);
 	/** Efface ou rend le HUD de combat, en fondu ; sans effet sur le bilan de fin ni sur les menus. */
 	void SetShown(bool bShow);
+	/** Opacité à suivre par le HUD de progression ; 0 derrière un menu et en fin de partie. */
+	float RunAlpha() const;
+	float GetHudScale() const { return HudScale; }
+	/** Place de la vie et des capacités (hud.json), et confort choisi par le joueur. */
+	FBSRunHudGaugeLayout GaugeLayout() const;
+	bool WantsOfferReserve() const { return bOfferReserve; }
+	/** Part de la fiche du héros à l'écran : le HUD lui laisse la place. */
+	void SetCovered(float Share) { Covered = Share; }
 	/** Relit les options du joueur : HUD, daltonisme, mouvements et flashs réduits, sensibilité du regard. */
 	void ReadOptions();
 
@@ -95,7 +109,7 @@ private:
 
 	void ReadAim();
 	void ReadShow();
-	/** Icônes des capacités du héros (hud.json > forged_hud), lues dans assets/ui/v3. */
+	/** Chemins des icônes de capacités du héros (hud.json > forged_hud). */
 	void ReadIcons(const FString& Hero);
 	/** Viseur : apparition, écart à l'attaque, et coins quand un ennemi est visé à portée. */
 	void WatchAim(const ABSMatchDirector& D, const UBSMatchHeroRig* Rig, float Dt);
@@ -115,7 +129,7 @@ private:
 	/** HUD demandé par les menus du jeu : caché derrière un écran, options relues à sa fermeture. */
 	void WatchMenus();
 	/** Opacité du HUD de combat : écran des cartes, réglage du joueur, puis entrée d'un boss. */
-	float HudAlpha() const { return Fade.Alpha() * HudOpacity * ShownK * (1.f - Show.Bands); }
+	float HudAlpha() const { return Fade.Alpha() * HudOpacity * ShownK * (1.f - Show.Bands) * (1.f - Covered); }
 	/** Rouge de danger, adapté au mode daltonien. */
 	FLinearColor Danger(const FLinearColor& C) const;
 	int32 PaintStall(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D, const FBSMerchantStall& Stall) const;
@@ -124,8 +138,8 @@ private:
 	static EBSHudPhase PhaseOf(const ABSMatchDirector& D);
 	void FeedSlot(int32 Index, const TCHAR* Name, const TCHAR* Key, const TCHAR* Pad, float ReadyShare, bool bGauge, float Dt);
 
-	int32 PaintVitals(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
-	int32 PaintSlots(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
+	int32 PaintVitals(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer) const;
+	int32 PaintSlots(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer) const;
 	/** OutBottom : bas du bloc du haut, sous lequel la bannière se place. */
 	int32 PaintTop(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D, float& OutBottom) const;
 	int32 PaintBanner(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D, float Above) const;
@@ -173,11 +187,16 @@ private:
 	FBossShow Show;
 	FBSFlatJson BossJson;
 	TArray<FBSMatchThreat> Threats;
-	/** Case de fer, biseau, puis icônes des capacités (dash, compétence, ultime) ; textures gardées en vie. */
-	TSharedPtr<FSlateBrush> CellBack;
-	TSharedPtr<FSlateBrush> CellRim;
-	TSharedPtr<FSlateBrush> SlotIcons[SlotCount];
-	UPROPERTY(Transient) TArray<TObjectPtr<UTexture2D>> IconTextures;
+	/** Icônes des capacités (dash, compétence, ultime), relatives à assets/ui. */
+	FString SlotIcons[SlotCount];
+	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Pictures;
+	/** Second appui possible sur la compétence. */
+	FString Again;
+	float AgainS = 0.f;
+	float AgainShare = 0.f;
+	FBSRunHudCrescents Crescents;
+	float Covered = 0.f;
+	bool bOfferReserve = true;
 	FString IconHero;
 	FAim Aim;
 	float AimShown = 0.f;

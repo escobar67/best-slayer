@@ -20,12 +20,15 @@ public:
 	const FSlateBrush* Find(const FString& Path);
 	/** Lit et décode l'image hors du fil de jeu, pour un écran qui va s'ouvrir. Sans effet si elle est connue ou en route. */
 	void LoadAhead(const FString& Path);
+	/** Même image réduite à SmallPx : un emblème de 384 px dessiné à 44 px grésillerait, faute de mipmaps. */
+	const FSlateBrush* FindSmall(const FString& Path);
+	static constexpr int32 SmallPx = 112;
 
 private:
-	const FSlateBrush* Keep(const FString& Path, UTexture2D* Texture);
-	TArray<FString> OnTheWay;
 	UPROPERTY(Transient) TMap<FString, TObjectPtr<UTexture2D>> Loaded;
 	TMap<FString, TSharedPtr<FSlateBrush>> Brushes;
+	TArray<FString> OnTheWay;
+	const FSlateBrush* Keep(const FString& Name, UTexture2D* Texture, const FString& File);
 };
 
 /** Répétition d'une direction tenue (croix, stick, flèches du clavier passent par la répétition du système). */
