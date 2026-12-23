@@ -631,18 +631,18 @@ void FBSVfxSim::SetFrozen(bool bOn)
 {
 	if (bOn && !bFrozen)
 	{
-		const auto Hold = [](auto& Items)
+		const auto Still = [](auto& Items)
 		{
 			for (auto& Item : Items) { Item.bStill = Item.Age > 1.f / 60.f + 0.001f; }
 		};
-		Hold(Particles);
-		Hold(Tongues);
-		Hold(Blades);
-		Hold(Spears);
-		Hold(Lights);
-		Hold(Craters);
-		Hold(Clocks);
-		Hold(Wisps);
+		Still(Particles);
+		Still(Tongues);
+		Still(Blades);
+		Still(Spears);
+		Still(Lights);
+		Still(Craters);
+		Still(Clocks);
+		Still(Wisps);
 		for (FBSVfxSpike& S : Spikes) { S.bStill = S.Omen == 0 && S.Age > 1.f / 60.f + 0.001f; }
 	}
 	bFrozen = bOn;
