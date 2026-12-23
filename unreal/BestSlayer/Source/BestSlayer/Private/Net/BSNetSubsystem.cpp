@@ -34,10 +34,8 @@ namespace BSNetSubsystemImpl
 	constexpr float LossMax = 0.5f;
 	/** Au-dessus du HUD (10-11), sous les cartes (20) et les menus (50) pendant une partie. */
 	constexpr int32 MatchZ = 12;
-	/** Au salon, l'état de la session se lit par-dessus l'accueil. */
-	constexpr int32 LobbyZ = 60;
-	/** Temps laissé à l'accueil pour s'ouvrir tout seul sur une carte neuve. */
-	constexpr float HomeWindowS = 3.f;
+	/** Les adresses de ce PC (Wi-Fi, tunnel) sont relues à ce rythme. */
+	constexpr double SharesEveryS = 5.0;
 
 	void NetCommand(const TArray<FString>& Args, UWorld* World)
 	{
@@ -75,6 +73,7 @@ void UBSNetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	PreHandle = FWorldDelegates::OnWorldPreActorTick.AddUObject(this, &UBSNetSubsystem::HandlePreTick);
 	PostHandle = FWorldDelegates::OnWorldPostActorTick.AddUObject(this, &UBSNetSubsystem::HandlePostTick);
 	CleanupHandle = FWorldDelegates::OnWorldCleanup.AddUObject(this, &UBSNetSubsystem::HandleWorldCleanup);
+	RequestHandle = UBSMenuSubsystem::OnOnlineRequest().AddUObject(this, &UBSNetSubsystem::HandleOnlineRequest);
 }
 
 void UBSNetSubsystem::Deinitialize()
@@ -83,6 +82,7 @@ void UBSNetSubsystem::Deinitialize()
 	FWorldDelegates::OnWorldPreActorTick.Remove(PreHandle);
 	FWorldDelegates::OnWorldPostActorTick.Remove(PostHandle);
 	FWorldDelegates::OnWorldCleanup.Remove(CleanupHandle);
+	UBSMenuSubsystem::OnOnlineRequest().Remove(RequestHandle);
 	// Jeu fermé : les autres joueurs l'apprennent tout de suite, sans attendre un délai
 	if (HostSession.IsValid()) { HostSession->Close(); }
 	if (GuestSession.IsValid()) { GuestSession->Leave(); }
@@ -140,27 +140,24 @@ const FBSMenuTexts& UBSNetSubsystem::GetTexts()
 		TArray<FString> Errors;
 		BSMenuDataLoader::LoadFiles(Files, Errors);
 		Texts.ParsePo(Files.Po);
-		BSMenuCatalog::Build(Files, BSMenuCatalog::FullGame(BSArenaStage::Known()), Labels, Errors);
-		for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Réseau, textes : %s"), *Error); }
 	}
 	return Texts;
 }
 
-FString UBSNetSubsystem::DescribeOptions(const FBSNetOptions& Options)
+// --- Salon ---------------------------------------------------------------------------------------------------------------
+
+void UBSNetSubsystem::Tell(const FString& TextKey, const TArray<FBSMenuOnlineArg>& Args)
 {
-	FString Line = GetTexts().Get(TEXT("net.lobby.options"));
-	const auto Name = [&Line](const TCHAR* Mark, const TArray<FBSMenuChoice>& List, const FString& Id)
-	{
-		const FBSMenuChoice* Found = List.FindByPredicate([&Id](const FBSMenuChoice& C) { return C.Id == Id; });
-		BSNetSubsystemImpl::Fill(Line, Mark, Found ? Found->Label : Id);
-	};
-	Name(TEXT("{mode}"), Labels.Modes, Options.Mode);
-	Name(TEXT("{difficulty}"), Labels.Difficulties, Options.Difficulty);
-	Name(TEXT("{map}"), Labels.Maps, Options.Map);
-	return Line;
+	Told.Key = BSNetMenuView::NoticeKey(TextKey);
+	Told.Args = Args;
+	++Told.Serial;
 }
 
-// --- Salon ---------------------------------------------------------------------------------------------------------------
+FString UBSNetSubsystem::Fail(const FString& TextKey)
+{
+	Tell(TextKey);
+	return GetTexts().Get(TextKey);
+}
 
 bool UBSNetSubsystem::OpenSocket(int32 Port, FString& OutError)
 {
@@ -170,7 +167,7 @@ bool UBSNetSubsystem::OpenSocket(int32 Port, FString& OutError)
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Réseau : prise fermée (%s)"), *Why);
 		Socket.Reset();
-		OutError = GetTexts().Get(Port > 0 ? TEXT("net.status.host_failed") : TEXT("net.fail.bind_failed"));
+		OutError = Fail(Port > 0 ? TEXT("net.status.host_failed") : TEXT("net.fail.bind_failed"));
 		return false;
 	}
 	Socket->Fake.LagMs = FakeLagMs;
@@ -183,10 +180,10 @@ FString UBSNetSubsystem::Host(int32 Port, const FString& HeroId)
 {
 	Leave();
 	Drop();
-	if (!EnsureData()) { return Status = GetTexts().Get(TEXT("net.status.host_failed")); }
+	if (!EnsureData()) { return Fail(TEXT("net.status.host_failed")); }
 	OpenPort = Port > 0 ? Port : Config.Port;
 	FString Error;
-	if (!OpenSocket(OpenPort, Error)) { return Status = Error; }
+	if (!OpenSocket(OpenPort, Error)) { return Error; }
 	DropWorlds();
 	HostWorld = MakeUnique<FBSNetHostWorld>(*this);
 	HostSession = MakeUnique<FBSNetHostSession>(*Link, *HostWorld, Random, Config, Catalog, Build);
@@ -197,7 +194,7 @@ FString UBSNetSubsystem::Host(int32 Port, const FString& HeroId)
 	// Salon ouvert par une option de lancement : c'est un essai, il ne touche pas à la box
 	FString Trial;
 	if (Config.bUpnp && !FParse::Value(FCommandLine::Get(), TEXT("BSNet="), Trial)) { PortOpener.Start(OpenPort, Config); }
-	Status.Reset();
+	Tell(FString());
 	UE_LOG(LogBestSlayer, Log, TEXT("Réseau : salon ouvert sur le port %d"), OpenPort);
 	return FString();
 }
@@ -206,12 +203,12 @@ FString UBSNetSubsystem::Join(const FString& Address, const FString& HeroId)
 {
 	Leave();
 	Drop();
-	if (!EnsureData()) { return Status = GetTexts().Get(TEXT("net.notice.connect_failed")); }
+	if (!EnsureData()) { return Fail(TEXT("net.notice.connect_failed")); }
 	// L'adresse d'abord : une faute de frappe n'ouvre rien
 	const BSNetAddress::FTarget Target = BSNetAddress::Parse(Address, Config.Port);
-	if (!Target.IsOk()) { return Status = GetTexts().Get(BSNetPlay::TextKey(Target.Error, false)); }
+	if (!Target.IsOk()) { return Fail(BSNetPlay::TextKey(Target.Error, false)); }
 	FString Error;
-	if (!OpenSocket(0, Error)) { return Status = Error; }
+	if (!OpenSocket(0, Error)) { return Error; }
 	DropWorlds();
 	GuestWorld = MakeUnique<FBSNetGuestWorld>(*this, Config);
 	GuestSession = MakeUnique<FBSNetGuestSession>(*Link, *GuestWorld, Config, Catalog, Build);
@@ -223,11 +220,10 @@ FString UBSNetSubsystem::Join(const FString& Address, const FString& HeroId)
 	if (!Code.IsEmpty())
 	{
 		Drop();
-		return Status = GetTexts().Get(BSNetPlay::TextKey(Code, false));
+		return Fail(BSNetPlay::TextKey(Code, false));
 	}
 	JoinAddress = Address;
-	Status = GetTexts().Get(TEXT("net.status.connecting"));
-	BSNetSubsystemImpl::Fill(Status, TEXT("{address}"), Address);
+	Tell(FString());
 	return FString();
 }
 
@@ -282,9 +278,7 @@ void UBSNetSubsystem::DropWorlds()
 
 bool UBSNetSubsystem::ChooseHero(const FString& HeroId)
 {
-	const bool bOk = HostSession.IsValid() ? HostSession->ChooseHero(HeroId) : GuestSession.IsValid() && GuestSession->ChooseHero(HeroId);
-	if (bOk) { OnLobby.Broadcast(); }
-	return bOk;
+	return HostSession.IsValid() ? HostSession->ChooseHero(HeroId) : GuestSession.IsValid() && GuestSession->ChooseHero(HeroId);
 }
 
 bool UBSNetSubsystem::SetReady(bool bReady)
@@ -295,9 +289,7 @@ bool UBSNetSubsystem::SetReady(bool bReady)
 bool UBSNetSubsystem::SetOptions(const FBSNetOptions& Options)
 {
 	// Débordement : ses règles sont portées, pas encore son arène ni ses acteurs. Refusé ici, jamais lancé à moitié
-	const bool bOk = !Options.IsPvp() && HostSession.IsValid() && HostSession->SetOptions(Options);
-	if (bOk) { OnLobby.Broadcast(); }
-	return bOk;
+	return !Options.IsPvp() && HostSession.IsValid() && HostSession->SetOptions(Options);
 }
 
 bool UBSNetSubsystem::StartMatch(int32 Seed)
@@ -367,12 +359,13 @@ bool UBSNetSubsystem::Step(float DeltaTime)
 	if (PortOpener.Poll(FPlatformTime::Seconds()))
 	{
 		UE_LOG(LogBestSlayer, Log, TEXT("Réseau : ouverture du port sur la box, %s"), *BSNetUpnp::TextKey(PortOpener.GetNat()));
-		OnLobby.Broadcast();
+		SharesS = -100.0;
 	}
 	if (DropAtMs > 0 && NowMs() >= DropAtMs) { Drop(); }
 	// Tous partis avant d'être prêts : l'hôte attendait du monde, il ne part pas seul sans le redemander
 	if (bStartDue && HostSession.IsValid() && HostSession->GetSlots().Guests().Num() == 0) { bStartDue = false; }
 	if (bStartDue) { StartWhenReady(); }
+	PublishView(); // avant tout changement de carte : la carte suivante sait qu'une partie en ligne l'ouvre
 	OpenDueArena();
 	LeaveOrphanArena();
 	if (bAfterMatch) { LeaveAtHub(); }
@@ -400,17 +393,16 @@ void UBSNetSubsystem::Pump()
 	const EBSNetState State = GetState();
 	if (State != ToldState)
 	{
-		if (State == EBSNetState::Loading) { Status = GetTexts().Get(TEXT("net.status.loading")); }
 		if (State == EBSNetState::Lobby && GuestSession.IsValid())
 		{
-			const bool bBack = ToldState == EBSNetState::Running;
-			Status = GetTexts().Get(bBack ? TEXT("net.status.back_in_lobby") : TEXT("net.status.accepted"));
-			BSNetSubsystemImpl::Fill(Status, TEXT("{slot}"), FString::FromInt(GetMySlot()));
+			FBSMenuOnlineArg Slot;
+			Slot.Name = TEXT("slot");
+			Slot.Value = FString::FromInt(GetMySlot());
+			Tell(ToldState == EBSNetState::Running ? TEXT("net.status.back_in_lobby") : TEXT("net.status.accepted"), {Slot});
 			if (bAutoReady) { GuestSession->SetReady(true); }
 		}
-		if (State == EBSNetState::Hosting && ToldState == EBSNetState::Running) { Status = GetTexts().Get(TEXT("net.status.back_in_lobby")); }
+		if (State == EBSNetState::Hosting && ToldState == EBSNetState::Running) { Tell(TEXT("net.status.back_in_lobby")); }
 		ToldState = State;
-		OnLobby.Broadcast();
 	}
 	if (ExpectGuests > 0 && State == EBSNetState::Hosting && HostSession.IsValid())
 	{
@@ -424,16 +416,21 @@ void UBSNetSubsystem::TakeNotices()
 		: GuestSession.IsValid() ? GuestSession->TakeNotices() : TArray<FBSNetNotice>();
 	for (const FBSNetNotice& Notice : Notices)
 	{
-		if (Notice.Kind == FBSNetNotice::EKind::LobbyChanged)
-		{
-			OnLobby.Broadcast();
-			continue;
-		}
+		if (Notice.Kind == FBSNetNotice::EKind::LobbyChanged) { continue; }
 		const FString Said = Phrase(Notice);
-		if (GuestSession.IsValid() && !Said.IsEmpty()) { Status = Said; }
+		const bool bRefused = Notice.Kind == FBSNetNotice::EKind::Refused;
+		if (GuestSession.IsValid() && !Notice.Code.IsEmpty() && (bRefused || Notice.Kind == FBSNetNotice::EKind::Closed))
+		{
+			FBSMenuOnlineArg Mine;
+			Mine.Name = TEXT("guest");
+			Mine.Value = Notice.Guest;
+			FBSMenuOnlineArg Theirs;
+			Theirs.Name = TEXT("host");
+			Theirs.Value = Notice.Host;
+			Tell(BSNetPlay::TextKey(Notice.Code, bRefused), {Mine, Theirs});
+		}
 		UE_LOG(LogBestSlayer, Log, TEXT("Réseau : avis %d, joueur %d, « %s »"), static_cast<int32>(Notice.Kind), Notice.Slot, *Notice.Code);
 		if (UBSNetOverlayWidget* Shown = Overlay.Get()) { Shown->Say(Said, Notice.Slot); }
-		OnNotice.Broadcast(Notice, Said);
 	}
 }
 
@@ -536,9 +533,8 @@ void UBSNetSubsystem::ShowOverlay()
 	UWorld* World = PlayWorld();
 	APlayerController* Player = World ? World->GetFirstPlayerController() : nullptr;
 	UBSNetOverlayWidget* Shown = Overlay.Get();
-	const bool bWanted = IsOnline() || (Shown && Shown->IsTalking());
-	const bool bMatch = IsMatchWorld(World);
-	if (Shown && (!bWanted || Shown->GetWorld() != World || Shown->bInMatch != bMatch))
+	const bool bWanted = IsMatchWorld(World) && (IsOnline() || (Shown && Shown->IsTalking()));
+	if (Shown && (!bWanted || Shown->GetWorld() != World))
 	{
 		Shown->RemoveFromParent();
 		Overlay.Reset();
@@ -547,8 +543,8 @@ void UBSNetSubsystem::ShowOverlay()
 	if (Shown || !bWanted || !Player || !Player->IsLocalController()) { return; }
 	UBSNetOverlayWidget* Fresh = CreateWidget<UBSNetOverlayWidget>(Player, UBSNetOverlayWidget::StaticClass());
 	if (!Fresh) { return; }
-	Fresh->Setup(this, bMatch);
-	Fresh->AddToViewport(bMatch ? BSNetSubsystemImpl::MatchZ : BSNetSubsystemImpl::LobbyZ);
+	Fresh->Setup(this);
+	Fresh->AddToViewport(BSNetSubsystemImpl::MatchZ);
 	Overlay = Fresh;
 }
 
@@ -590,7 +586,6 @@ void UBSNetSubsystem::OpenDueArena()
 	Signals.Reset();
 	Clock.Reset();
 	bTickOpen = false;
-	bHomeToClose = true;
 
 	const FString Wanted = BSArenaStage::LevelOf(Next.Map);
 	const FString Level = !Wanted.IsEmpty() && FPackageName::DoesPackageExist(Wanted) ? Wanted : UGameplayStatics::GetCurrentLevelName(World, true);
@@ -634,43 +629,31 @@ void UBSNetSubsystem::KeepWorldRunning()
 {
 	UWorld* World = PlayWorld();
 	if (!IsMatchWorld(World)) { return; }
-	if (bHomeToClose)
-	{
-		// L'accueil d'un jeu fraîchement lancé s'ouvrirait sur l'arène en ligne
-		UBSMenuSubsystem* Menus = World->GetSubsystem<UBSMenuSubsystem>();
-		if (Menus && Menus->IsMenuOpen())
-		{
-			Menus->CloseAll();
-			bHomeToClose = false;
-		}
-		else if (World->GetTimeSeconds() > BSNetSubsystemImpl::HomeWindowS && !UBSMenuTransit::IsHiding(World)) { bHomeToClose = false; }
-	}
 	const bool bShared = GuestWorld.IsValid() ? GetState() == EBSNetState::Running && !GuestWorld->GetBoard().bEnded
 		: IsOnlineMatch() && HostSession.IsValid() && HostSession->GetSlots().Guests().Num() > 0;
 	if (!bShared)
 	{
-		GivePauseBack(*World);
+		PauseAlone(*World);
 		return;
 	}
 	// À plusieurs, le temps est commun : un menu, un écran de cartes ou un arrêt sur coup ne fige personne
-	const APlayerController* Player = World->GetFirstPlayerController();
-	if (UGameplayStatics::IsGamePaused(World))
-	{
-		UGameplayStatics::SetGamePaused(World, false);
-		bPauseLifted = true;
-	}
-	else if (!Player || !Player->bShowMouseCursor) { bPauseLifted = false; } // menu ou écran de cartes refermé
+	bPausedAlone = false;
+	if (UGameplayStatics::IsGamePaused(World)) { UGameplayStatics::SetGamePaused(World, false); }
 	if (!FMath::IsNearlyEqual(UGameplayStatics::GetGlobalTimeDilation(World), 1.f)) { UGameplayStatics::SetGlobalTimeDilation(World, 1.f); }
 }
 
-void UBSNetSubsystem::GivePauseBack(UWorld& World)
+void UBSNetSubsystem::PauseAlone(UWorld& World)
 {
-	if (!bPauseLifted) { return; }
-	bPauseLifted = false;
-	// L'invité n'a pas de partie à figer ; après la fin (Hosting), l'écran de résultat laisse vivre le décor
+	// Les menus ne figent pas une partie en ligne : c'est ici que l'hôte sans invité retrouve sa pause. Après la fin
+	// (Hosting), l'écran de résultat laisse vivre le décor
 	const APlayerController* Player = World.GetFirstPlayerController();
-	if (GuestWorld.IsValid() || GetState() == EBSNetState::Hosting || !Player || !Player->bShowMouseCursor) { return; }
-	UGameplayStatics::SetGamePaused(&World, true);
+	const bool bWant = HostSession.IsValid() && GetState() == EBSNetState::Running && Player && Player->bShowMouseCursor;
+	if (bWant && !UGameplayStatics::IsGamePaused(&World)) { bPausedAlone = UGameplayStatics::SetGamePaused(&World, true); }
+	else if (!bWant && bPausedAlone)
+	{
+		bPausedAlone = false;
+		UGameplayStatics::SetGamePaused(&World, false);
+	}
 }
 
 void UBSNetSubsystem::HandleWorldCleanup(UWorld* World, bool bSessionEnded, bool bCleanupResources)
@@ -678,7 +661,7 @@ void UBSNetSubsystem::HandleWorldCleanup(UWorld* World, bool bSessionEnded, bool
 	const bool bMine = IsMatchWorld(World);
 	if (World && World == PlayWorld())
 	{
-		bPauseLifted = false;
+		bPausedAlone = false;
 		if (bMine) { bAfterMatch = !IsOnlineMatch(); }
 		else if (!IsOnlineMatch())
 		{
@@ -754,7 +737,7 @@ void UBSNetSubsystem::HandlePostTick(UWorld* World, ELevelTick TickType, float D
 
 void UBSNetSubsystem::HostLobbyReady()
 {
-	OnLobby.Broadcast();
+	// Le retour au salon se lit à l'état de la session (Pump) ; l'écran de fin reste ouvert jusqu'au choix du joueur
 }
 
 // --- Partie de l'invité --------------------------------------------------------------------------------------------------
@@ -789,7 +772,6 @@ void UBSNetSubsystem::GuestLobbyReady()
 		bArenaDue = false;
 		bHomeDue = IsMatchWorld(PlayWorld());
 	}
-	OnLobby.Broadcast();
 }
 
 void UBSNetSubsystem::GuestSessionOver(bool bPlayed)
@@ -798,7 +780,6 @@ void UBSNetSubsystem::GuestSessionOver(bool bPlayed)
 	bArenaDue = false;
 	// Partie finie à l'écran : son écran de fin mène à l'accueil. Sinon l'arène n'a plus de raison d'être
 	bHomeDue = !bPlayed && IsMatchWorld(PlayWorld());
-	OnLobby.Broadcast();
 }
 
 void UBSNetSubsystem::KeepTicket(const FBSNetTicket* Ticket)
@@ -838,11 +819,7 @@ bool UBSNetSubsystem::HandleMenuLaunch(const FBSMenuLaunch& Choice)
 	if (Act == EBSNetMenuAct::Ready)
 	{
 		ChooseHero(Choice.Hero);
-		if (SetReady(true))
-		{
-			Status.Reset(); // la consigne « mettez-vous prêts » est faite ; la table le montre
-			SayInOverlay(GetTexts().Get(TEXT("net.lobby.state.ready")), GetMySlot());
-		}
+		SetReady(true);
 		return true;
 	}
 	if (Act != EBSNetMenuAct::Start) { return true; }
@@ -855,16 +832,6 @@ bool UBSNetSubsystem::HandleMenuLaunch(const FBSMenuLaunch& Choice)
 	DueSeed = static_cast<int32>(Choice.Seed & 0x7FFFFFFF);
 	bStartDue = true;
 	StartWhenReady();
-	if (bStartDue)
-	{
-		const FBSNetLobby& Table = HostSession->GetLobby();
-		int32 Ready = 0;
-		for (const FBSNetPlayer& P : Table.Players) { Ready += P.Slot == FBSNetSlots::HostSlot || P.bReady ? 1 : 0; }
-		FString Wait = GetTexts().Get(TEXT("net.lobby.wait_ready"));
-		BSNetSubsystemImpl::Fill(Wait, TEXT("{ready}"), FString::FromInt(Ready));
-		BSNetSubsystemImpl::Fill(Wait, TEXT("{count}"), FString::FromInt(Table.Players.Num()));
-		SayInOverlay(Wait, 0);
-	}
 	return true;
 }
 
@@ -879,9 +846,62 @@ void UBSNetSubsystem::StartWhenReady()
 	if (StartMatch(DueSeed)) { bStartDue = false; }
 }
 
-void UBSNetSubsystem::SayInOverlay(const FString& Line, int32 Slot)
+void UBSNetSubsystem::HandleOnlineRequest(const FString& Id, const FString& Arg)
 {
-	if (UBSNetOverlayWidget* Shown = Overlay.Get()) { Shown->Say(Line, Slot); }
+	const auto Is = [&Id](const TCHAR* Name) { return Id == Name; };
+	const auto LastHero = []() // héros de la dernière partie ; au premier lancement, celui des réglages du jeu
+	{
+		const FString Now = UBSMenuSubsystem::GetLaunch().Hero;
+		return Now.IsEmpty() ? BSMenuDataLoader::LoadProfile().Last.Hero : Now;
+	};
+	if (Is(TEXT("host"))) { Host(0, LastHero()); }
+	else if (Is(TEXT("join"))) { Join(Arg, LastHero()); }
+	else if (Is(TEXT("leave")) || Is(TEXT("give_up"))) { Leave(); } // en partie, l'écran de fin garde le bilan
+	else if (Is(TEXT("hero"))) { ChooseHero(Arg); }
+	else if (Is(TEXT("ready"))) { SetReady(Arg == TEXT("1")); }
+	else if (Is(TEXT("start"))) { StartMatch(); }
+	else if (HostSession.IsValid() && (Is(TEXT("mode")) || Is(TEXT("difficulty")) || Is(TEXT("map"))))
+	{
+		FBSNetOptions Options = HostSession->GetLobby().Options;
+		(Is(TEXT("mode")) ? Options.Mode : Is(TEXT("map")) ? Options.Map : Options.Difficulty) = Arg;
+		SetOptions(Options);
+	}
+}
+
+void UBSNetSubsystem::PublishView()
+{
+	UWorld* World = PlayWorld();
+	UBSMenuSubsystem* Menus = World ? World->GetSubsystem<UBSMenuSubsystem>() : nullptr;
+	if (!Menus) { return; }
+	const double Left = GetReconnectSeconds();
+	const bool bLost = Left >= 0.0 && IsMatchWorld(World);
+	if (bLost || bReconnectShown) { Menus->SetReconnect(bLost, static_cast<float>(FMath::Max(Left, 0.0))); }
+	bReconnectShown = bLost;
+	if (bViewSent && GetState() == EBSNetState::Running && SentView.Stage == EBSMenuOnlineStage::Playing) { return; }
+	FBSNetMenuFacts Facts;
+	Facts.State = GetState();
+	Facts.bHost = HostSession.IsValid();
+	Facts.MySlot = GetMySlot();
+	Facts.Lobby = GetLobby();
+	Facts.Catalog = bDataOk ? &Catalog : nullptr; // lu au premier salon : une partie solo ne charge rien du réseau
+	if (Facts.bHost && Facts.Lobby)
+	{
+		if (FPlatformTime::Seconds() - SharesS >= BSNetSubsystemImpl::SharesEveryS)
+		{
+			SharesS = FPlatformTime::Seconds();
+			Shares = GetShareAddresses();
+		}
+		Facts.Addresses = Shares;
+		Facts.Nat = GetNat();
+	}
+	else if (GuestSession.IsValid()) { Facts.PingMs = GetPingMs(); }
+	Facts.Address = JoinAddress;
+	Facts.Notice = Told;
+	const FBSMenuOnlineView View = BSNetMenuView::Build(Facts);
+	if (bViewSent && BSNetMenuView::Same(View, SentView)) { return; }
+	bViewSent = true;
+	SentView = View;
+	Menus->SetOnlineView(View);
 }
 
 void UBSNetSubsystem::ShowHomeAgain()

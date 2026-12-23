@@ -6,11 +6,11 @@
 #include "Net/BSNetFiles.h"
 #include "Net/BSNetGuestWorld.h"
 #include "Net/BSNetHostWorld.h"
+#include "Net/BSNetMenuView.h"
 #include "Net/BSNetPlay.h"
 #include "Net/BSNetPortOpener.h"
 #include "Net/BSNetSocket.h"
 #include "Subsystems/GameInstanceSubsystem.h"
-#include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuTexts.h"
 #include "BSNetSubsystem.generated.h"
 
@@ -44,13 +44,6 @@ class BESTSLAYER_API UBSNetSubsystem : public UGameInstanceSubsystem, public IBS
 	GENERATED_BODY()
 
 public:
-	/** Changement à montrer : avis du réseau et sa phrase (vide : rien à dire au joueur). */
-	DECLARE_MULTICAST_DELEGATE_TwoParams(FOnNotice, const FBSNetNotice&, const FString&);
-	FOnNotice OnNotice;
-	/** Le salon a changé (joueurs, héros, prêts, réglages, état). */
-	DECLARE_MULTICAST_DELEGATE(FOnLobbyChanged);
-	FOnLobbyChanged OnLobby;
-
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
@@ -60,7 +53,7 @@ public:
 	// --- Salon --------------------------------------------------------------------------------------------------------
 	/** Ouvre un salon ; Port 0 : celui de net.json. Vide si c'est fait, sinon la phrase à montrer. */
 	FString Host(int32 Port, const FString& HeroId);
-	/** Rejoint une adresse. Vide si l'appel part, sinon la phrase à montrer ; la suite arrive par OnNotice et OnLobby. */
+	/** Rejoint une adresse. Vide si l'appel part, sinon la phrase à montrer ; la suite se lit à l'écran du salon. */
 	FString Join(const FString& Address, const FString& HeroId);
 	/** Quitte la session ; en partie, l'invité revient à l'accueil et l'hôte la ferme pour tous. */
 	void Leave();
@@ -89,11 +82,7 @@ public:
 	double GetPingMs() const;
 	/** Invité en reprise : secondes avant l'abandon ; −1 sinon. */
 	double GetReconnectSeconds() const;
-	/** Dernière phrase d'état, pour l'écran de salon. */
-	const FString& GetStatus() const { return Status; }
 	const FBSMenuTexts& GetTexts();
-	/** « Mode : … · Difficulté : … · Carte : … », avec les noms que montrent les menus. */
-	FString DescribeOptions(const FBSNetOptions& Options);
 
 	// --- Partie -------------------------------------------------------------------------------------------------------
 	/**
@@ -152,15 +141,22 @@ private:
 	void LeaveOrphanArena();
 	void GoHome();
 	void KeepWorldRunning();
-	/** Le menu resté ouvert fige de nouveau la partie de l'hôte que ses invités viennent de quitter. */
-	void GivePauseBack(UWorld& World);
+	/** Hôte seul dans sa partie : un menu ou un écran de cartes ouvert la fige, comme en solo. */
+	void PauseAlone(UWorld& World);
+	/** Demande de l'écran « Coop en ligne » (BSMenuOnline.h). */
+	void HandleOnlineRequest(const FString& Id, const FString& Arg);
+	/** Donne l'état de la session à l'écran du salon et à celui de la reconnexion. */
+	void PublishView();
+	/** Message pour l'écran du salon ; TextKey : clé de fr.po. */
+	void Tell(const FString& TextKey, const TArray<FBSMenuOnlineArg>& Args = TArray<FBSMenuOnlineArg>());
+	/** Tell, et la phrase pour le journal. */
+	FString Fail(const FString& TextKey);
 	/** Partie demandée par l'hôte avant que tous soient prêts : elle part au dernier « prêt ». */
 	void StartWhenReady();
 	/** Après la fin : au hub, chacun est chez soi, la session est quittée. */
 	void LeaveAtHub();
 	/** Accueil remis à l'écran après « Lancer la partie », en attendant les autres. */
 	void ShowHomeAgain();
-	void SayInOverlay(const FString& Line, int32 Slot);
 	void ShowOverlay();
 	void RunLaunchOptions();
 	void RunCut();
@@ -178,8 +174,6 @@ private:
 	FBSNetBuild Build;
 	FBSNetSignalTuning SignalTuning;
 	FBSMenuTexts Texts;
-	/** Noms des cartes, modes et difficultés. */
-	FBSMenuCatalog Labels;
 	bool bTextsTried = false;
 
 	// Ordre de vie : chacun s'appuie sur ceux d'avant
@@ -202,16 +196,14 @@ private:
 	int32 DueSeed = 0;
 	/** L'arène en ligne vient de se fermer après sa fin : le prochain monde dit si le joueur garde le salon. */
 	bool bAfterMatch = false;
-	/** Pause d'un menu levée parce que le temps est commun, et menu encore ouvert. */
-	bool bPauseLifted = false;
+	/** Pause mise par PauseAlone, à lever quand le menu se ferme. */
+	bool bPausedAlone = false;
 
 	/** Arène à ouvrir dès qu'aucun autre départ n'est en cours. */
 	bool bArenaDue = false;
 	FBSNetSetup DueSetup;
 	/** Numéro de la partie, écrit dans l'adresse de sa carte (?BSNetMatch=). */
 	int32 MatchSerial = 0;
-	/** L'accueil s'ouvre au premier lancement de chaque jeu ; il n'a rien à faire sur l'arène en ligne. */
-	bool bHomeToClose = false;
 
 	FBSNetTickClock Clock;
 	double LastTickS = 0.0;
@@ -219,7 +211,14 @@ private:
 	/** Tick de l'hôte ouvert avant le pas du monde, à refermer après. */
 	bool bTickOpen = false;
 
-	FString Status;
+	/** Message montré par l'écran du salon, et dernier état qui lui a été donné. */
+	FBSMenuOnlineNotice Told;
+	FBSMenuOnlineView SentView;
+	bool bViewSent = false;
+	bool bReconnectShown = false;
+	/** Adresses de ce PC : les cartes réseau ne se relisent pas à chaque image. */
+	TArray<FString> Shares;
+	double SharesS = -100.0;
 	EBSNetState ToldState = EBSNetState::Offline;
 	TArray<FBSNetShownSignal> Signals;
 	double SignalSentS = -100.0;
@@ -229,6 +228,7 @@ private:
 	FDelegateHandle PreHandle;
 	FDelegateHandle PostHandle;
 	FDelegateHandle CleanupHandle;
+	FDelegateHandle RequestHandle;
 
 	// Options de lancement
 	FBSNetLaunch LaunchAsk;

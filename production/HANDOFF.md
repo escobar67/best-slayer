@@ -20,15 +20,15 @@
   `BSEnemySpecials`, `BSGameData*`, `BestSlayer.Build.cs` (`Sockets`, `Networking`), `mini_uht.py` (`Sockets`), faux en-têtes de `check-engine`.
   `UBSMenuSubsystem::Restart` demande d'abord au réseau (`UBSNetSubsystem::HandleMenuRestart`), qui répond non hors ligne ; « Lancer la partie »
   aussi (`HandleMenuLaunch`, avant d'effacer la partie suspendue) ; « Suspendre »
-  n'existe pas en équipe (`ABSMatchDirector::IsSuspendable`) ; la partie d'un invité entre dans son profil. À brancher : écran « En ligne » (fil interface).
+  n'existe pas en équipe (`ABSMatchDirector::IsSuspendable`) ; la partie d'un invité entre dans son profil.
+  Écrans du salon, de la reconnexion et signaux d'équipe reliés (`BSNetMenuView`, `HandleOnlineRequest`, `PublishView`).
   **ATTEND LE PC** : compilation MSVC, puis une partie à deux machines : `-BSNet=host -BSNetExpect=1` et `-BSNet=join:<adresse>`.
   Reste : forge en partie pour les invités (PR 492), Débordement en ligne (PR 497).
   Reproduire : `bash unreal/tools/cloud-tests/run.sh net match match_deroule boss` et `bash unreal/tools/cloud-tests/check-engine.sh`.
 - 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **coop en ligne, côté écran** : porte (ouvrir, rejoindre), salon
   (héros, puis équipe, réglages et adresses), reconnexion (`UI/Menus/BSMenuOnline`), dessin des signaux (`UI/Hud/BSRunHudSignals`), entrée
   « Coop en ligne » à l'accueil (cachée tant que le réseau n'est pas lié). Décisions D-37 à D-41. Tests `BestSlayer.Menus.Salon*`,
-  `BestSlayer.Interface.TeamSignals`. **Reste au fil réseau** : se lier à `UBSMenuSubsystem::OnOnlineRequest()`, appeler `SetOnlineView` et
-  `SetReconnect`, peindre `BSRunHudSignals::Paint` dans son widget. **ATTEND LE PC** : compilation MSVC (module ApplicationCore), saisie et
+  `BestSlayer.Interface.TeamSignals`. Relié au réseau dans la PR 520. **ATTEND LE PC** : compilation MSVC (module ApplicationCore), saisie et
   collage de l'adresse sur AZERTY, pavé à la manette, deux vraies machines.
 - 2026-12-23 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **retouches de la reprise** (U32, U33, E40, E41, C47), après la PR 525.
   La pause dit que la partie est gardée et sépare les sorties qui la perdent ; événement, portail ou Faille en cours annoncés avant de suspendre ;

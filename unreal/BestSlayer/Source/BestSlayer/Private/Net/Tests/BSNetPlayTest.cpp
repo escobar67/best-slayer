@@ -1,5 +1,6 @@
 #include "../../Tests/BSTestMacros.h"
 #include "BSNetTestKit.h"
+#include "Net/BSNetMenuView.h"
 #include "Net/BSNetPlay.h"
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
@@ -110,6 +111,64 @@ BS_TEST(FBSNetMenuActTest, "BestSlayer.Net.MenuActs")
 	{
 		BS_TRUE("salon ouvert : la partie suspendue reste", BSNetPlay::OnLaunch(Open) != EAct::Solo);
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSNetMenuViewTest, "BestSlayer.Net.MenuView")
+{
+	FBSNetLobby Table;
+	Table.Options.Mode = FString(TEXT("complete"));
+	Table.Options.Map = FString(TEXT("fonderie"));
+	for (int32 Slot = 1; Slot <= 2; ++Slot)
+	{
+		FBSNetPlayer P;
+		P.Slot = Slot;
+		P.HeroId = FString(TEXT("severe"));
+		Table.Players.Add(P);
+	}
+	FBSNetMenuFacts Facts;
+	Facts.Catalog = &BSNetTestKit::Catalog();
+	Facts.Address = FString(TEXT("192.168.1.20"));
+	BS_TRUE("hors ligne", BSNetMenuView::Build(Facts).Stage == EBSMenuOnlineStage::Offline);
+	BS_TRUE("dernière adresse proposée", BSNetMenuView::Build(Facts).Address == Facts.Address);
+	BS_TRUE("Débordement pas proposé", !BSNetMenuView::Build(Facts).Modes.Contains(FBSNetCatalog::Pvp()) && BSNetMenuView::Build(Facts).Modes.Num() >= 2);
+	Facts.State = EBSNetState::Joining;
+	BS_TRUE("connexion", BSNetMenuView::Build(Facts).Stage == EBSMenuOnlineStage::Joining);
+
+	Facts.State = EBSNetState::Hosting;
+	Facts.bHost = true;
+	Facts.MySlot = 1;
+	Facts.Lobby = &Table;
+	Facts.Nat = EBSNetNat::DoubleNat;
+	Facts.Addresses = { FString(TEXT("192.168.1.5:24690")), FString(TEXT("100.90.1.2")), FString(TEXT("82.66.1.2:24690")) };
+	const FBSMenuOnlineView Host = BSNetMenuView::Build(Facts);
+	BS_TRUE("salon de l'hôte", Host.Stage == EBSMenuOnlineStage::Lobby && Host.bHost && Host.Players.Num() == 2);
+	BS_TRUE("l'hôte est toujours prêt", Host.Players[0].bReady && !Host.Players[1].bReady);
+	BS_TRUE("un invité pas prêt : pas de départ", !Host.bCanStart);
+	BS_TRUE("box derrière une box", Host.Nat == FString(TEXT("double_nat")));
+	BS_TRUE("adresse locale", Host.Addresses[0].Reach == EBSMenuOnlineReach::Local);
+	BS_TRUE("adresse de tunnel", Host.Addresses[1].Reach == EBSMenuOnlineReach::Tunnel);
+	BS_TRUE("adresse publique, masquée à l'écran", Host.Addresses[2].Reach == EBSMenuOnlineReach::Public);
+	BS_TRUE("rien de neuf", BSNetMenuView::Same(Host, BSNetMenuView::Build(Facts)));
+	Table.Players[1].bReady = true;
+	const FBSMenuOnlineView Ready = BSNetMenuView::Build(Facts);
+	BS_TRUE("tous prêts : l'hôte peut lancer", Ready.bCanStart && !BSNetMenuView::Same(Host, Ready));
+	++Facts.Notice.Serial;
+	BS_TRUE("le même message deux fois se voit", !BSNetMenuView::Same(Ready, BSNetMenuView::Build(Facts)));
+
+	Facts.State = EBSNetState::Lobby;
+	Facts.bHost = false;
+	Facts.MySlot = 2;
+	BS_EQ("latence inconnue", BSNetMenuView::Build(Facts).PingMs, -1);
+	Facts.PingMs = 41.0;
+	const FBSMenuOnlineView Guest = BSNetMenuView::Build(Facts);
+	BS_EQ("latence arrondie", Guest.PingMs, 40);
+	BS_TRUE("un invité ne lance rien et ne voit pas d'adresse", !Guest.bCanStart && Guest.Addresses.Num() == 0 && Guest.Nat.IsEmpty());
+	Facts.PingMs = 42.0;
+	BS_TRUE("une milliseconde ne redessine rien", BSNetMenuView::Same(Guest, BSNetMenuView::Build(Facts)));
+	Facts.State = EBSNetState::Running;
+	BS_TRUE("en partie, l'écran se ferme", BSNetMenuView::Build(Facts).Stage == EBSMenuOnlineStage::Playing);
+	BS_TRUE("clé d'avis", BSNetMenuView::NoticeKey(BSNetPlay::TextKey(FString(TEXT("full")), true)) == FString(TEXT("refuse.full")));
 	BS_PASS;
 }
 
