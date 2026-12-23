@@ -527,19 +527,19 @@ void ABSVfxWorld::BossImpact(const ABSBossBase* Boss, FName Feel, const FVector&
 	const FVector Ground = W->FloorUnder(Center);
 	if (W->Begin(Ground, static_cast<float>(Ground.Z), 1, 1.f))
 	{
-		BSVfxRecipes::BossDisc(W->Sim, W->Config, W->Config.SignatureOf(Id), Ground, RadiusCm, Attack && Attack->bCrater);
+		BSVfxRecipes::BossDisc(W->Sim, W->Config, W->Config.SignatureFor(Id, Feel.ToString()), Ground, RadiusCm, Attack && Attack->bCrater);
 		ABSAaaWorld::Shock(Boss, TEXT("boss"), Ground, RadiusCm);
 	}
 	BossFeel(Boss, Feel, Ground);
 }
 
-void ABSVfxWorld::Shockwave(const ABSBossBase* Boss, int32 WaveId, const FVector& Center, float R0Cm, float R1Cm, float DurS, float WidthCm, float CrestCm)
+void ABSVfxWorld::Shockwave(const ABSBossBase* Boss, int32 WaveId, const FVector& Center, float R0Cm, float R1Cm, float DurS, float WidthCm, float CrestCm, FName Feel)
 {
 	if (ABSVfxWorld* W = Find(Boss))
 	{
 		const FVector Ground = W->FloorUnder(Center);
 		W->Begin(Ground, static_cast<float>(Ground.Z), 1, DurS);
-		W->Sim.StartWave(BSVfxRecipes::MakeWave(W->Config, W->Config.SignatureOf(Boss->BossId.ToString()), WaveId, Ground, R0Cm, R1Cm, DurS, WidthCm, CrestCm));
+		W->Sim.StartWave(BSVfxRecipes::MakeWave(W->Config, W->Config.SignatureFor(Boss->BossId.ToString(), Feel.ToString()), WaveId, Ground, R0Cm, R1Cm, DurS, WidthCm, CrestCm));
 	}
 }
 

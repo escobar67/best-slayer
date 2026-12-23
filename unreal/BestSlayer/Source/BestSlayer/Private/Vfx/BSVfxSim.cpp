@@ -113,6 +113,47 @@ namespace BSVfxSimDetail
 		}
 		Items.Add(Item);
 	}
+
+	/** Rang d'une pierre : héros, coup ennemi, puis alerte. Budget plein, elle prend la place d'une pierre de rang égal ou inférieur, la plus avancée. */
+	inline int32 StoneRank(const FBSVfxSpike& S)
+	{
+		return S.Omen != 0 ? 2 : S.bFoe ? 1 : 0;
+	}
+
+	inline void AddStone(TArray<FBSVfxSpike>& Items, const FBSVfxSpike& Item, int32 Cap)
+	{
+		if (Cap <= 0)
+		{
+			return;
+		}
+		if (Items.Num() >= Cap)
+		{
+			int32 Out = -1;
+			float Best = 0.f;
+			for (int32 I = 0; I < Items.Num(); ++I)
+			{
+				const int32 Rank = StoneRank(Items[I]);
+				if (Rank > StoneRank(Item))
+				{
+					continue;
+				}
+				// D'abord le rang le plus bas, puis la pierre la plus proche de sa fin : elle ne saute pas aux yeux
+				const float Done = Items[I].Age / FMath::Max(Items[I].Rise + Items[I].Hold + Items[I].Fall, 0.01f);
+				const float Score = static_cast<float>(-10 * Rank) + FMath::Clamp(Done, -1.f, 1.f);
+				if (Out < 0 || Score > Best)
+				{
+					Out = I;
+					Best = Score;
+				}
+			}
+			if (Out < 0)
+			{
+				return;
+			}
+			Items.RemoveAt(Out);
+		}
+		Items.Add(Item);
+	}
 }
 
 float FBSVfxSim::TakeFlash()
@@ -380,7 +421,8 @@ void FBSVfxSim::Add(const FBSVfxSpike& S)
 	FBSVfxSpike N = S;
 	N.Age = -S.DelayS;
 	N.Seed = ++Serial;
-	BSVfxSimDetail::AddKeepingOmens(Spikes, N, Budget.Spikes);
+	N.bFoe = S.bFoe || bFoeStones;
+	BSVfxSimDetail::AddStone(Spikes, N, Budget.Spikes);
 }
 
 void FBSVfxSim::Add(const FBSVfxLight& L)

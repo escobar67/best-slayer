@@ -444,6 +444,49 @@ BS_TEST(FBSVfxSevereChargeTest, "BestSlayer.Vfx.Severe.ChargeReadsInThreeSteps")
 	BS_PASS;
 }
 
+BS_TEST(FBSVfxMeltColorTest, "BestSlayer.Vfx.Boss.MeltStaysOrange")
+{
+	// La Fonte et le four sont du feu : orange comme leur annonce. Griffes et pilon sont des chocs : rouges
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	const auto Ember = [&](const TCHAR* Boss, const TCHAR* Feel) { return BSVfxRecipes::MakeWave(C, C.SignatureFor(Boss, Feel), 1, BSVfxTestKit::Zero, 300.f, 1600.f, 1.3f, 120.f, 54.f).Look.Ember; };
+	const auto Fire = [](const FLinearColor& Hue) { return Hue.R > 0.7f && Hue.G > Hue.R * 0.1f && Hue.B < Hue.G; };
+	BS_TRUE("Ondes de la Fonte : orange", Fire(Ember(TEXT("grand_recycleur"), TEXT("meltdown_wave"))));
+	BS_TRUE("Four du Contremaître : orange", Fire(Ember(TEXT("contremaitre"), TEXT("furnace"))));
+	BS_TRUE("Griffes : rouges", !Fire(Ember(TEXT("grand_recycleur"), TEXT("claws"))));
+	BS_TRUE("Pilon : rouge", !Fire(Ember(TEXT("contremaitre"), TEXT("pilon_stomp"))));
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxFoeStonesTest, "BestSlayer.Vfx.Sim.FoeStonesStay")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	const auto Foes = [](const FBSVfxSim& S)
+	{
+		int32 N = 0;
+		for (const FBSVfxSpike& P : S.GetSpikes()) { N += P.bFoe ? 1 : 0; }
+		return N;
+	};
+	// Le Tank frappe, une foudre est annoncée au sol, puis Brèche lâche son disque et sa Citadelle
+	FBSVfxSim S = BSVfxTestKit::Sim(C);
+	BSVfxRecipes::TankSlam(S, C, FVector(450, 0, 0), FVector(-1, 0, 0), 300.f, 60.f);
+	const int32 Tank = Foes(S);
+	BS_TRUE("Le Tank lève ses pierres", Tank > 15);
+	S.Step(0.05f);
+	BSVfxRecipes::BrecheDisc(S, C, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 400.f, 0.3f, 1.f);
+	BSVfxRecipes::BrecheCitadelRise(S, C, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 0.7f);
+	BSVfxRecipes::BrecheWave(S, C, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 400.f, 0.3f, 1.f);
+	BS_EQ("Aucune pierre du Tank évincée", Foes(S), Tank);
+	BS_TRUE("Plafond tenu", S.GetSpikes().Num() <= C.Budget.Spikes);
+	// Budget plein de pierres du héros : le coup ennemi passe quand même en entier
+	FBSVfxSim Late = BSVfxTestKit::Sim(C);
+	for (int32 I = 0; I < 3; ++I) { BSVfxRecipes::BrecheDisc(Late, C, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 400.f, 0.3f, 1.f); }
+	BSVfxRecipes::TankSlam(Late, C, FVector(450, 0, 0), FVector(-1, 0, 0), 300.f, 60.f);
+	BS_EQ("Le Tank passe devant le héros", Foes(Late), Tank);
+	BS_PASS;
+}
+
 BS_TEST(FBSVfxBudgetTest, "BestSlayer.Vfx.Sim.BudgetHolds")
 {
 	FBSVfxConfig C;

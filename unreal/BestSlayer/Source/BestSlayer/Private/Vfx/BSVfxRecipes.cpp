@@ -323,6 +323,7 @@ namespace BSVfxRecipes
 
 	void AstralBeam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Dir, float LengthCm, float HalfWidthCm, int32 Serial)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const FBSVfxSignature& Look = Cfg.SignatureOf(TEXT("astrarique"));
 		FBSVfxRamp R;
 		R.Core = Look.Flash;
@@ -359,6 +360,7 @@ namespace BSVfxRecipes
 
 	void AstralLine(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Dir, float LengthCm, float Power)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const FBSVfxSignature& Look = Cfg.SignatureOf(TEXT("astrarique"));
 		Sim.FloorZ = static_cast<float>(From.Z);
 		const FVector Side = FVector::CrossProduct(UpZ, Dir);
@@ -404,6 +406,7 @@ namespace BSVfxRecipes
 
 	void BossDisc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Matter, const FVector& Center, float RadiusCm, bool bCrater)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const FBSVfxSignature Look = StruckLook(Matter);
 		const float R = RadiusCm / CmPerM;
 		const FBSVfxBossTuning& T = Cfg.Boss;
@@ -467,6 +470,7 @@ namespace BSVfxRecipes
 
 	void BossSector(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Matter, const FVector& Center, const FVector& Dir, float RadiusCm, float WidthDeg)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const FBSVfxSignature Look = StruckLook(Matter);
 		const FVector F = Flat(Dir);
 		const float R = RadiusCm / CmPerM;
@@ -582,6 +586,7 @@ namespace BSVfxRecipes
 
 	void BossRect(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Matter, const FVector& Start, const FVector& Dir, float LengthCm, float WidthCm)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const FBSVfxSignature Look = StruckLook(Matter);
 		const FVector F = Flat(Dir);
 		const FVector Side = Yaw(F, 90.f);
@@ -640,6 +645,7 @@ namespace BSVfxRecipes
 
 	void WallCrash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Matter, const FVector& Point, const FVector& Normal, float FloorZ)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const FBSVfxSignature Look = StruckLook(Matter);
 		const FBSVfxSheet& W = Cfg.WallCrash;
 		const FVector Out = Flat(Normal);
@@ -685,6 +691,7 @@ namespace BSVfxRecipes
 
 	void RamStart(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Matter, const FVector& Feet, const FVector& Dir, float BodyCm)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const FBSVfxSignature Look = StruckLook(Matter);
 		const FBSVfxSheet& R = Cfg.RamStart;
 		const FVector F = Flat(Dir);
@@ -723,6 +730,7 @@ namespace BSVfxRecipes
 	void FurnaceLane(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, int32 Id, const FVector& Feet, const FVector& Dir, float StartCm,
 		float LengthCm, float WidthCm, float FlowS)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const FVector F = Flat(Dir);
 		FBSVfxZone Z;
 		Z.Id = Id;
@@ -770,6 +778,7 @@ namespace BSVfxRecipes
 
 	void PetardExplosion(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float FloorZ, float RadiusCm)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const FBSVfxSheet& P = Cfg.Petard;
 		const float K = FMath::Clamp(RadiusCm / CmPerM / FMath::Max(P.N(TEXT("ref_radius"), 3.f), 0.1f), P.N(TEXT("scale.0"), 0.4f), P.N(TEXT("scale.1"), 2.5f));
 		FBSVfxRamp Ramp;
@@ -818,6 +827,7 @@ namespace BSVfxRecipes
 
 	void TankSlam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm, float HalfAngleDeg)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const FBSVfxSheet& T = Cfg.TankSlam;
 		const FBSVfxSignature* Look = Cfg.SignatureNamed(T.S(TEXT("signature")));
 		// Même teinte que la signature, mais des pierres au lieu d'un mur de fumée : le secteur reste lisible derrière le héros
@@ -1654,6 +1664,7 @@ namespace BSVfxRecipes
 
 	void ZoneStrike(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxZoneKind& Kind, const FVector& Center, float RadiusCm)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		Sim.FloorZ = static_cast<float>(Center.Z);
 		FBSVfxRamp R;
 		R.Core = Kind.Hot;

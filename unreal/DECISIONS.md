@@ -313,3 +313,5 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-73. Brèche : le sol suit le coup.** Balayage, coup porté et Citadelle lèvent des dalles depuis la dalle ; l'arête de charge est brisée en quatre éclats. Plus aucun croissant lisse.
 - **FX-74. Tempête du Fantassin : moitié moins de lances, un seul souffle, brume réduite de 60 %.** Les ennemis touchés restent visibles.
 - **FX-75. Demain-9 : le talon du coup final reste au-dessus du sol, les aiguilles du piqué sont plantées** et fendent la pierre.
+- **FX-76. La Fonte du Recycleur et le four du Contremaître restent orange** (`SignatureFor`, matière « fonte » comme Godot). Griffes, pilon, masse et pinces restent rouges. Précise FX-44. Test `BestSlayer.Vfx.Boss.MeltStaysOrange`.
+- **FX-77. Une pierre du héros n'efface jamais une pierre ennemie.** Budget plein, on retire d'abord celle du héros la plus proche de sa fin. Test `BestSlayer.Vfx.Sim.FoeStonesStay`.
