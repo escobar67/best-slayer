@@ -8,12 +8,13 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 src="$here/../../assets/audio/sfx"
 out="$here/../BestSlayer/Audio/sfx"
+cc0="$here/../BestSlayer/Audio/sources/cc0"   # prises CC0 propres à Unreal (voir son README.md)
 mkdir -p "$out"
 ff() { ffmpeg -nostdin -hide_banner -loglevel error -y "$@"; }
 # pitch <rapport> : hauteur ET durée changées (comme le pitch de Godot)
 pitch() { echo "aresample=48000,asetrate=48000*$1,aresample=48000"; }
 # Début net : le silence de tête des prises est retiré (attaque des télégraphes < 30 ms)
-trim="silenceremove=start_periods=1:start_threshold=-45dB"
+trim="silenceremove=start_periods=1:start_threshold=-45dB,afade=t=in:d=0.003"   # fondu de 3 ms : jamais de clic à l'attaque
 # peak <fichier> <dB> : ramène la crête à <dB> (deux passes, sans limiteur qui renormalise)
 peak() {
 	local m; m=$(ffmpeg -nostdin -i "$1" -af volumedetect -f null - 2>&1 | sed -n 's/.*max_volume: \([-0-9.]*\) dB/\1/p')
@@ -21,8 +22,11 @@ peak() {
 }
 # lufs <fichier> <LUFS> : sonie intégrée ramenée à <LUFS>, crêtes tenues à -1 dBFS (limiteur sans renormalisation)
 lufs() {
-	local l; l=$(ffmpeg -nostdin -i "$1" -af "apad=pad_dur=0.5,ebur128" -f null - 2>&1 | grep -E '^\s+I:' | tail -1 | awk '{print $2}')
-	ff -i "$1" -af "volume=$(python3 -c "print(round($2-($l),2))")dB,highpass=f=20,alimiter=limit=0.76:level=0:latency=1:attack=3:release=60" -c:a pcm_s16le "$1.tmp.wav" && mv "$1.tmp.wav" "$1"
+	local l pass
+	for pass in 1 2; do   # 2 passes : le limiteur bride les sons à transitoires, la 2e rattrape la cible
+		l=$(ffmpeg -nostdin -i "$1" -af "apad=pad_dur=0.5,ebur128" -f null - 2>&1 | grep -E '^\s+I:' | tail -1 | awk '{print $2}')
+		ff -i "$1" -af "volume=$(python3 -c "print(round($2-($l),2))")dB,highpass=f=20,alimiter=limit=0.76:level=0:latency=1:attack=3:release=60" -c:a pcm_s16le "$1.tmp.wav" && mv "$1.tmp.wav" "$1"
+	done
 }
 # Fin à zéro garantie : court fondu final sur les 12 dernières ms
 tail0() {
@@ -65,25 +69,27 @@ for v in 1 2; do
 		-ac 1 -c:a pcm_s16le "$out/ue_soigneur_soin_$v.wav"
 	lufs "$out/ue_soigneur_soin_$v.wav" -17
 done
-# Voix : Tireur transposé (0,84 ± 6 %, hors de la plage du Tireur 0,91-1,09), modulé, formant de gorge vers 1,1 kHz
-# (S34 : passe-haut d'ordre 4 à 280 Hz, le corps de la voix est dans le médium, lisible sur de petits haut-parleurs)
-for i in 1 2 3; do
-	ff -i "$src/enemy_tireur_voc_$i.ogg" -af "$trim,$(pitch 0.84),vibrato=f=9:d=0.45,highpass=f=280,highpass=f=280,equalizer=f=1100:t=q:w=1:g=7,lowpass=f=3400,aecho=0.5:0.3:18:0.2" -ac 1 "$out/ue_soigneur_voc_$i.wav"
+# Voix : petite créature douce et mouillée (prises CC0 « cute », jamais employées par la banque Godot), un peu grave et
+# vibrée ; rien d'utile sous 250 Hz
+i=0; for f in cute_01 cute_02 cute_06; do i=$((i+1))
+	ff -i "$cc0/oga_creature1_$f.ogg" -af "aresample=48000,$trim,$(pitch 0.9),vibrato=f=7:d=0.25,highpass=f=250,lowpass=f=5000,aecho=0.5:0.3:22:0.15" -ac 1 "$out/ue_soigneur_voc_$i.wav"
 	lufs "$out/ue_soigneur_voc_$i.wav" -16
 done
-# Touché : claque grave (Tank 0,8) + écrasement mouillé (bruit filtré 40 ms) ; masse : coup sourd du Tank adouci
-for i in 1 2 3; do
-	ff -i "$src/enemy_tank_hit_$i.ogg" -f lavfi -i "anoisesrc=d=0.06:c=pink:r=48000:a=0.5:seed=$((30+i))" -filter_complex \
-		"[0:a]$trim,$(pitch 0.8),lowpass=f=3800[a];[1:a]bandpass=f=750:w=1.5,afade=t=out:d=0.05[b];[a][b]amix=inputs=2:duration=longest:normalize=0" \
-		-ac 1 "$out/ue_soigneur_hit_$i.wav"
+# Touché : plainte brève (CC0 « hurt », 0,25 s) sur une claque de gelée (CC0 « slime ») ; masse : la gelée seule, sourde
+i=0; for f in 01 02 03; do i=$((i+1)); sl=$(echo "02 05 07" | cut -d' ' -f$i)
+	ff -i "$cc0/oga_creature1_hurt_$f.ogg" -i "$cc0/oga_slime_slime_$sl.ogg" -filter_complex \
+		"[0:a]aresample=48000,$trim,atrim=0:0.28,afade=t=out:st=0.18:d=0.1,highpass=f=220,volume=0.8[a];[1:a]aresample=48000,$trim,atrim=0:0.3,afade=t=out:st=0.2:d=0.1[b];[a][b]amix=inputs=2:duration=longest:normalize=0" \
+		-ac 1 -c:a pcm_s16le "$out/ue_soigneur_hit_$i.wav"
 	lufs "$out/ue_soigneur_hit_$i.wav" -15
-	ff -i "$src/enemy_tank_body_$i.ogg" -af "$trim,$(pitch 0.92),lowpass=f=1800" -ac 1 "$out/ue_soigneur_body_$i.wav"
+	ff -i "$cc0/oga_slime_slime_$sl.ogg" -f lavfi -i "aevalsrc='min(t/0.003\,1)*exp(-t*16)*sin(2*PI*($((62+6*i))*t-40*t*t))':s=48000:d=0.35" -filter_complex \
+		"[0:a]aresample=48000,$trim,$(pitch 0.8),atrim=0:0.35,lowpass=f=2200,highpass=f=90,acompressor=threshold=-20dB:ratio=5:attack=1:release=60:makeup=4,afade=t=out:st=0.22:d=0.13[a];[1:a]volume=0.9[b];[a][b]amix=inputs=2:duration=longest:normalize=0" \
+		-ac 1 -c:a pcm_s16le "$out/ue_soigneur_body_$i.wav"
 	lufs "$out/ue_soigneur_body_$i.wav" -16
 done
-# Mort : râle grave qui retombe dans un souffle qui se vide (bruit rose descendant)
-for i in 1 2; do
-	ff -i "$src/enemy_tireur_death_$i.ogg" -f lavfi -i "anoisesrc=d=0.9:c=pink:r=48000:a=0.5:seed=$((40+i))" -filter_complex \
-		"[0:a]$trim,$(pitch 0.86),highpass=f=170,equalizer=f=1000:t=q:w=1:g=6,lowpass=f=3200[a];[1:a]bandpass=f=1100:w=1.2,afade=t=in:d=0.15,afade=t=out:st=0.35:d=0.5,adelay=200|200[b];[a][b]amix=inputs=2:duration=longest:normalize=0" \
+# Mort : râle de créature (CC0 « die ») qui retombe dans une gelée qui s'affaisse
+i=0; for f in die_01 die_03; do i=$((i+1))
+	ff -i "$cc0/oga_creature2_$f.ogg" -i "$cc0/oga_slime_slime_07.ogg" -filter_complex \
+		"[0:a]aresample=48000,$trim,$(pitch 0.88),highpass=f=160,lowpass=f=4500[a];[1:a]aresample=48000,$(pitch 0.7),lowpass=f=1800,afade=t=in:d=0.05,volume=0.6,adelay=$((260+60*i))|$((260+60*i))[b];[a][b]amix=inputs=2:duration=longest:normalize=0" \
 		-ac 1 -c:a pcm_s16le "$out/ue_soigneur_death_$i.wav"
 	lufs "$out/ue_soigneur_death_$i.wav" -17
 done
@@ -93,13 +99,13 @@ done
 # aigu (2,5-5 kHz, au-dessus de la charge) : « la cible est figée » s'entend pendant la charge
 ff -i "$src/bos_mere_crachat_lock_1.wav" -f lavfi -i "aevalsrc='min(t/0.002\,1)*exp(-t*9)*(sin(2*PI*2960*t)+0.6*sin(2*PI*4440*t)+0.3*sin(2*PI*5920*t))*(1+0.2*sin(2*PI*23*t))':s=48000:d=0.45" \
 	-f lavfi -i "anoisesrc=d=0.03:c=white:r=48000:a=0.9:seed=61" -filter_complex \
-	"[0:a]aresample=48000,highpass=f=120[a];[1:a]highpass=f=2000,volume=0.8[p];[2:a]bandpass=f=3800:w=1,afade=t=out:d=0.03[c];[a][p][c]amix=inputs=3:duration=longest:normalize=0" \
+	"[0:a]aresample=48000,highpass=f=120,afade=t=in:d=0.003[a];[1:a]highpass=f=2000,volume=0.8[p];[2:a]bandpass=f=3800:w=1,afade=t=in:d=0.002,afade=t=out:d=0.03[c];[a][p][c]amix=inputs=3:duration=longest:normalize=0" \
 	-ac 1 -c:a pcm_s16le "$out/ue_mc_lock_1.wav"
 lufs "$out/ue_mc_lock_1.wav" -14
 # Obus suivants de la salve : attaque seule de chaque prise d'impact (transitoire à 0 ms, 90 ms à décroissance exp.),
 # pour que la salve s'entende comme des impacts distincts et non comme un seul coup
 for i in 1 2 3; do
-	ff -i "$src/boss_impact_mere_crachat_$i.ogg" -af "aresample=48000,silenceremove=start_periods=1:start_threshold=-30dB,atrim=0:0.09,highpass=f=280,equalizer=f=2500:t=q:w=1:g=4,afade=t=out:st=0.012:d=0.078:curve=exp" -ac 1 -c:a pcm_s16le "$out/ue_mc_mortar_quiet_$i.wav"
+	ff -i "$src/boss_impact_mere_crachat_$i.ogg" -af "aresample=48000,silenceremove=start_periods=1:start_threshold=-30dB,afade=t=in:d=0.002,atrim=0:0.09,highpass=f=280,equalizer=f=2500:t=q:w=1:g=4,afade=t=out:st=0.012:d=0.078:curve=exp" -ac 1 -c:a pcm_s16le "$out/ue_mc_mortar_quiet_$i.wav"
 	lufs "$out/ue_mc_mortar_quiet_$i.wav" -15
 done
 
@@ -110,28 +116,45 @@ i=0; for r in 0.94 1.0 1.07; do i=$((i+1))
 	lufs "$out/ue_reflect_$i.wav" -16
 done
 
-# --- Volant : léger, aigu, rapide ; cri d'oiseau-machine ---------------------------------------------------------------
-# Annonce du piqué (2 variantes) : cri de rapace synthétique (glissando, attaque 3 ms, rauque) sur un souffle d'air
-# qui fend (bruit rose filtré) et un claquement métallique bref : une créature qui plonge, pas un son d'interface
+# --- Volant : léger, aigu, rapide ; oiseau-machine et insecte (prises CC0) ---------------------------------------------
+# Annonce du piqué (2 variantes) : cri d'oiseau-machine (CC0 « Angry Robot Bird », deux cris pris dans la phrase)
+# sur un souffle d'air qui fend : une créature qui plonge, aigu et perçant (P1)
 for v in 1 2; do
-	f1=$((2700+300*v)); g=$((2500+250*v))
-	ff -f lavfi -i "aevalsrc='min(t/0.003\,1)*exp(-t*7)*clip((0.3-t)/0.02\,0\,1)*(sin(2*PI*($f1*t-$g*t*t))+0.35*sin(2*PI*2*($f1*t-$g*t*t))+0.2*sin(2*PI*3.01*($f1*t-$g*t*t)))*(1+0.45*sin(2*PI*41*t))':s=48000:d=0.3" \
-		-f lavfi -i "anoisesrc=d=0.3:c=pink:r=48000:a=0.8:seed=$((50+v))" -i "$src/enemy_faucheur_hit_2.ogg" -filter_complex \
-		"[0:a]highpass=f=600[a];[1:a]bandpass=f=1800:w=1.4,afade=t=in:d=0.02,afade=t=out:st=0.12:d=0.16,volume=3.2[n];[2:a]$trim,$(pitch 1.6),highpass=f=1500,volume=0.5[b];[a][n][b]amix=inputs=3:duration=first:normalize=0,asoftclip=type=atan:param=1.6,aecho=0.5:0.3:31:0.15" \
+	st=$(echo "0.31 1.70" | cut -d' ' -f$v)
+	ff -ss $st -t 0.34 -i "$cc0/oga_angry_robot_bird.ogg" -f lavfi -i "anoisesrc=d=0.34:c=pink:r=48000:a=0.8:seed=$((50+v))" -filter_complex \
+		"[0:a]aresample=48000,$(pitch 1.12),highpass=f=500,afade=t=in:d=0.004,afade=t=out:st=0.24:d=0.1[a];[1:a]bandpass=f=1800:w=1.4,afade=t=in:d=0.02,afade=t=out:st=0.12:d=0.2,volume=1.6[n];[a][n]amix=inputs=2:duration=first:normalize=0,aecho=0.5:0.3:31:0.12" \
 		-ac 1 -c:a pcm_s16le "$out/ue_volant_telegraph_$v.wav"
 	lufs "$out/ue_volant_telegraph_$v.wav" -16
 done
-for i in 1 2 3; do
-	ff -i "$src/enemy_faucheur_voc_$i.ogg" -af "$(pitch 1.38),highpass=f=350" -ac 1 "$out/ue_volant_voc_$i.wav"
+# Voix : stridulation d'insecte volant (CC0 « bug »), légère
+i=0; for f in creature1_bug_01 creature1_bug_02 creature2_bug_07; do i=$((i+1))
+	ff -i "$cc0/oga_$f.ogg" -af "aresample=48000,$trim,highpass=f=350,lowpass=f=6000" -ac 1 "$out/ue_volant_voc_$i.wav"
 	lufs "$out/ue_volant_voc_$i.wav" -19
-	ff -i "$src/enemy_faucheur_hit_$i.ogg" -af "$(pitch 1.25),highpass=f=250" -ac 1 "$out/ue_volant_hit_$i.wav"
-	lufs "$out/ue_volant_hit_$i.wav" -21
-	ff -i "$src/enemy_faucheur_body_$i.ogg" -af "$(pitch 1.2),highpass=f=150" -ac 1 "$out/ue_volant_body_$i.wav"
+done
+# Touché : cliquetis de carapace (CC0 « bug », 0,2 s) ; masse : le même, plus sourd
+i=0; for f in bug_05 bug_08 bug_10; do i=$((i+1))
+	ff -i "$cc0/oga_creature2_$f.ogg" -af "aresample=48000,$trim,atrim=0:0.2,highpass=f=300,lowpass=f=6000,afade=t=out:st=0.12:d=0.08" -ac 1 -c:a pcm_s16le "$out/ue_volant_hit_$i.wav"
+	lufs "$out/ue_volant_hit_$i.wav" -18
+	ff -i "$cc0/oga_creature2_$f.ogg" -f lavfi -i "aevalsrc='min(t/0.003\,1)*exp(-t*22)*sin(2*PI*($((100+10*i))*t-60*t*t))':s=48000:d=0.22" -filter_complex \
+		"[0:a]aresample=48000,$trim,$(pitch 0.7),atrim=0:0.22,lowpass=f=2500,highpass=f=120,afade=t=out:st=0.14:d=0.08[a];[1:a]volume=0.8[b];[a][b]amix=inputs=2:duration=longest:normalize=0" \
+		-ac 1 -c:a pcm_s16le "$out/ue_volant_body_$i.wav"
 	lufs "$out/ue_volant_body_$i.wav" -18
 done
-for i in 1 2; do
-	ff -i "$src/enemy_faucheur_death_$i.ogg" -af "$(pitch 1.3),highpass=f=200" -ac 1 "$out/ue_volant_death_$i.wav"
+# Mort : stridulation qui s'étrangle et retombe (grave, ralentie)
+i=0; for f in bug_12 bug_13; do i=$((i+1))
+	ff -i "$cc0/oga_creature2_$f.ogg" -af "aresample=48000,$trim,$(pitch 0.78),highpass=f=200,aecho=0.6:0.4:60:0.3,afade=t=out:st=0.3:d=0.25" -ac 1 -c:a pcm_s16le "$out/ue_volant_death_$i.wav"
 	lufs "$out/ue_volant_death_$i.wav" -19
 done
+# Piqué (2 variantes) : battement d'ailes qui fend l'air (bruit rose, bande qui monte 600 → 2 500 Hz, battements à 14 Hz) ;
+# remplace le dash du héros (volant_pique d'audio.json) ; impact : choc de carapace sur un coup sourd
+for v in 1 2; do
+	ff -f lavfi -i "anoisesrc=d=0.5:c=pink:r=48000:a=0.9:seed=$((70+v))" -af "bandpass=f=$((900+200*v)):w=1.3,tremolo=f=$((13+2*v)):d=0.55,afade=t=in:d=0.25:curve=exp,afade=t=out:st=0.38:d=0.12,flanger=delay=1:depth=2:speed=0.6" -ac 1 -c:a pcm_s16le "$out/ue_volant_pique_$v.wav"
+	lufs "$out/ue_volant_pique_$v.wav" -17
+done
+ff -i "$cc0/oga_creature2_bug_10.ogg" -f lavfi -i "aevalsrc='min(t/0.002\,1)*exp(-t*14)*sin(2*PI*(78*t-50*t*t))':s=48000:d=0.4" -filter_complex \
+	"[0:a]aresample=48000,$trim,$(pitch 0.6),atrim=0:0.25,lowpass=f=3500,afade=t=out:st=0.15:d=0.1[a];[a][1:a]amix=inputs=2:duration=longest:normalize=0" \
+	-ac 1 -c:a pcm_s16le "$out/ue_volant_impact_1.wav"
+lufs "$out/ue_volant_impact_1.wav" -15
+
 for f in "$out"/ue_*.wav; do tail0 "$f"; done
 ls "$out" | wc -l
