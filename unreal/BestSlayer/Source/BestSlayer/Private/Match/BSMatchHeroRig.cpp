@@ -105,6 +105,7 @@ void UBSMatchHeroRig::BeginPlay()
 	if (UBSHeroCombatComponent* K = Fantassin.Get()) 
 	{
 		K->OnHitLanded.AddUObject(this, &UBSMatchHeroRig::HandleFantassinHit);
+		K->OnCombatEvent.AddUObject(this, &UBSMatchHeroRig::HandleFantassinEvent);
 		K->OnHeroHurtBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleHurt);
 	}
 
@@ -140,7 +141,7 @@ void UBSMatchHeroRig::BeginPlay()
 void UBSMatchHeroRig::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (UBSBrecheComponent* K = Breche.Get()) { K->OnHitLanded.RemoveAll(this); K->OnBrecheEvent.RemoveAll(this); }
-	if (UBSHeroCombatComponent* K = Fantassin.Get()) { K->OnHitLanded.RemoveAll(this); }
+	if (UBSHeroCombatComponent* K = Fantassin.Get()) { K->OnHitLanded.RemoveAll(this); K->OnCombatEvent.RemoveAll(this); }
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -201,6 +202,7 @@ void UBSMatchHeroRig::PressUltimate()
 void UBSMatchHeroRig::SetMove(const FVector& WorldDir)
 {
 	const FVector Dir = bInputLocked ? FVector::ZeroVector : WorldDir;
+	HeldMove = Dir;
 	WithKit([&Dir](auto& K) { K.SetMoveInput(Dir); });
 }
 
@@ -208,6 +210,7 @@ void UBSMatchHeroRig::SetAim(float YawDeg, float PitchDeg)
 {
 	if (!bInputLocked)
 	{
+		LookYaw = YawDeg;
 		WithKit([YawDeg, PitchDeg](auto& K) { K.SetAimYaw(YawDeg); K.SetAimPitch(PitchDeg); });
 	}
 }
@@ -476,8 +479,20 @@ void UBSMatchHeroRig::PlaySound(FName Event, const FVector& At) const
 	}
 }
 
+void UBSMatchHeroRig::NoteDodge()
+{
+	const FRotationMatrix View(FRotator(0.f, LookYaw, 0.f));
+	OnDodge.Broadcast(FVector2D(FVector::DotProduct(HeldMove, View.GetScaledAxis(EAxis::Y)), -FVector::DotProduct(HeldMove, View.GetScaledAxis(EAxis::X))));
+}
+
+void UBSMatchHeroRig::HandleFantassinEvent(const FBSCombatEventData& Event)
+{
+	if (Event.Type == EBSCombatEvent::DashStart) { NoteDodge(); }
+}
+
 void UBSMatchHeroRig::HandleSevereEvent(const FBSSevereEventInfo& Info)
 {
+	if (Info.Kind == EBSSevereEventKind::DashStart) { NoteDodge(); }
 	if (Info.Kind == EBSSevereEventKind::Sound)
 	{
 		if (Info.Name.ToString().Contains(TEXT("swing"))) { NoteAttack(); }
@@ -487,6 +502,7 @@ void UBSMatchHeroRig::HandleSevereEvent(const FBSSevereEventInfo& Info)
 
 void UBSMatchHeroRig::HandleDemain9Event(const FBSDemain9EventInfo& Info)
 {
+	if (Info.Kind == EBSDemain9EventKind::DashStart) { NoteDodge(); }
 	PlaySound(Info.SoundEvent, GetOwner()->GetActorLocation());
 	if (Info.Kind == EBSDemain9EventKind::SwingActive && Info.ActiveIndex == 0 && !Info.bDisc)
 	{
@@ -497,6 +513,7 @@ void UBSMatchHeroRig::HandleDemain9Event(const FBSDemain9EventInfo& Info)
 
 void UBSMatchHeroRig::HandleBrecheEvent(const FBSBrecheEventInfo& Info)
 {
+	if (Info.Kind == EBSBrecheEventKind::RamStart) { NoteDodge(); } // le Bélier est le dash de Brèche
 	if (Info.Kind == EBSBrecheEventKind::Sound)
 	{
 		if (Info.Name.ToString().Contains(TEXT("swing"))) { NoteAttack(); }

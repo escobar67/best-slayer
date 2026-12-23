@@ -217,9 +217,11 @@ private:
 	/** Instant du carillon de victoire ; négatif : déjà joué. */
 	float ChimeAt = -1.f;
 	float CorpseShake = 0.9f, ChimeDelayS = 0.45f, OfferDelayS = 3.6f;
-	/** Offres retenues le temps de voir tomber le boss. */
+	/** Boss adaptatifs : ouvre la mémoire des esquives, y inscrit le héros et relaie la réplique du boss au HUD. */
+	void WatchHabits(UBSMatchHeroRig& Hero);
+	/** Offres retenues le temps de voir tomber le boss : rareté minimale de chacune, dans l'ordre. */
 	bool bHoldOffers = false;
-	int32 HeldOffers = 0;
+	TArray<FString> HeldOffers;
 	double LastKillAt = -1.0;
 	FVector LastKillFeet = FVector::ZeroVector;
 	bool bEnraged = false;
@@ -229,6 +231,8 @@ private:
 	TWeakObjectPtr<UBSMatchHeroRig> Rig;
 	TWeakObjectPtr<UBSProgressionSubsystem> Progress;
 	FDelegateHandle ItemHandle;
+	FDelegateHandle HabitHandle;
+	FDelegateHandle DodgeHandle;
 	/** Au moins une image du héros écoulée : ses PV de départ sont connus. */
 	float BaseMaxHealth = 0.f;
 	/** Dernier relevé envoyé aux menus : niveau et or restent lisibles une fois la progression fermée. */
