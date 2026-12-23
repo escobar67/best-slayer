@@ -49,4 +49,8 @@ struct BESTSLAYER_API FBSFonderieKit
 	static bool CastsShadow(const FString& Module);
 	/** Vrai pour les modules animés ou translucides : ni Nanite, ni surface de Lumen. */
 	static bool IsEffect(const FString& Module);
+	/** Vrai pour ce qui luit de sa propre brume (ciel peint, forteresse au loin) : s'éteint avec la nuit. */
+	static bool DimsAtNight(const FString& Module);
+	/** Étiquette des composants à éteindre la nuit : leurs matières ont un paramètre « Nuit » (1 = jour). */
+	static const TCHAR* NightTag() { return TEXT("LueurDeNuit"); }
 };

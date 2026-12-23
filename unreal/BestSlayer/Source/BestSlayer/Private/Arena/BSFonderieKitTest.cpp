@@ -257,6 +257,13 @@ BS_TEST(FBSFonderieKitLightsTest, "BestSlayer.Arena.Fonderie.EveryLampHasALight"
 	BS_TRUE("bande à l'ombre des murs éclairée", Count[static_cast<int32>(EBSFonderieLight::CourtFill)] >= 3);
 	BS_EQ("un seuil de porte", Count[static_cast<int32>(EBSFonderieLight::DoorSill)], 1);
 
+	int32 Night = 0;
+	for (const FBSFonderiePlacement& P : Kit.Placements)
+	{
+		if (FBSFonderieKit::DimsAtNight(P.Module)) { ++Night; }
+	}
+	BS_TRUE("ciel et forteresse s'éteignent la nuit, pas la cour", FBSFonderieKit::DimsAtNight(TEXT("ciel")) && Night > 5 && !FBSFonderieKit::DimsAtNight(TEXT("sol")) && !FBSFonderieKit::DimsAtNight(TEXT("pilier")));
+
 	bool bSame = Kit.Placements.Num() == Again.Placements.Num();
 	for (int32 i = 0; bSame && i < Kit.Placements.Num(); ++i)
 	{

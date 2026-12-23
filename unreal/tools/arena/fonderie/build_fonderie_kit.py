@@ -276,10 +276,11 @@ def surface_master(noise, render):
     m.uv("Uv0").uv("Uv1", 1).uv("Uv2", 2).arena_position().add("VN", m.node(unreal.MaterialExpressionVertexNormalWS))
     m.tex("Bruit", noise, LINEAR)
     m.tex("Albedo", first["albedo"], COLOR).tex("Normale", first["normal"], NORMAL).tex("Rugosite", first["rough"], GREY)
+    m.scalar("Nuit", 1.0)   # part de jour de la brume lumineuse (mutateur Nuit Néon, BSMatchNight.cpp)
     m.vector("Moyenne", (0.16, 0.12, 0.08, 0)).vector("Teinte", (0.15, 0.15, 0.15, 0)).vector("Usure", (0.3, 0.3, 0.3, 0.5))
     m.vector("Salete", (0.05, 0.06, 0.03, 0.8)).vector("Reglages", (0.5, 0.25, 0.5, 1.0)).vector("Matiere", (0.7, 0.98, 0.0, 0.0))
     m.out(m.custom("couleur", SURFACE + "return max(col * (1.0 - haze), 0.0);", F3), MP.MP_BASE_COLOR)
-    m.out(m.custom("brume", SURFACE + "return {} * haze * {};".format(f3(render["fog_color"]), num(look.HAZE["gain"])), F3), MP.MP_EMISSIVE_COLOR)
+    m.out(m.custom("brume", SURFACE + "return {} * haze * {} * Nuit;".format(f3(render["fog_color"]), num(look.HAZE["gain"])), F3), MP.MP_EMISSIVE_COLOR)
     m.out(m.custom("normale", "float2 n = (Texture2DSample(Normale, NormaleSampler, Uv0 * Reglages.x).xy * 2.0 - 1.0) * Reglages.w;\n"
                    "return normalize(float3(n, 1.0));", F3), MP.MP_NORMAL)
     misc = m.custom("matiere", SURFACE + "return float3(rough, Matiere.z * (1.0 - haze), 0.5);", F3)
@@ -417,6 +418,19 @@ def build_floor(arena, noise):
                        "return normalize(float3(n, 1.0));".format(num(look.FLOOR["normal"]), num(look.FLOOR["slab_tilt"])), F3), MP.MP_NORMAL)
         m.out(m.custom("rugosite", code + "return rough;", F1), MP.MP_ROUGHNESS)
         instance(slot, m.done())
+    # dalles arrachées par le Fissureur (BSEnemySpecials.cpp > DressSlabs) : même pierre, projetée depuis la position dans
+    # l'arène, puisque ces éclats n'ont ni les UV ni les masques du sol posé
+    m = Mat("M_FonderieKit_DalleLevee")
+    m.arena_position().add("VN", m.node(unreal.MaterialExpressionVertexNormalWS)).tex("Bruit", noise, LINEAR)
+    m.tex("Albedo", t["albedo"], COLOR).tex("Rugosite", t["rough"], GREY).scalar("Joint", 0.0)
+    torn = """float3 M = Pos * 0.01;
+float2 Uv0 = abs(VN.z) > 0.5 ? M.xy : (abs(VN.x) > abs(VN.y) ? M.yz : M.xz);
+float2 Uv1 = float2(1.0, 1.0);
+float2 Uv2 = float2(1.0, 0.5);
+""" + code
+    m.out(m.custom("couleur", torn + "return max(col, 0.0);", F3), MP.MP_BASE_COLOR)
+    m.out(m.custom("rugosite", torn + "return rough;", F1), MP.MP_ROUGHNESS)
+    instance("DalleLevee", m.done(nanite=False))
 
 
 def unlit(name, blend=None, two_sided=False):
@@ -587,7 +601,7 @@ def build_sky(arena, render):
     flat = math.hypot(sun[0], sun[2])
     m = unlit("M_FonderieKit_Ciel", None, True)
     m.optional(m.m, "is_sky", True)
-    m.add("CamVec", m.node(unreal.MaterialExpressionCameraVectorWS)).time()
+    m.add("CamVec", m.node(unreal.MaterialExpressionCameraVectorWS)).time().scalar("Nuit", 1.0)   # 1 = jour, baissé par Nuit Néon
     m.out(m.custom("lumiere", """
 struct FFonderieCiel
 {{
@@ -635,7 +649,7 @@ if (toward > 0.9 && mr < 1.0)
 float k = {fall} * alt * {far};
 float h = abs(k) < 0.001 ? 0.6931 : (1.0 - exp2(-clamp(k, -30.0, 60.0))) / k;
 float clear = exp2(-{dens} * exp2(-{fall} * 3.0) * h);
-return max(lerp({fog}, col, clear), 0.0);
+return max(lerp({fog}, col, clear), 0.0) * Nuit;
 """.format(sun=f3(sun), horizon=f3(sk["horizon"]), zenith=f3(sk["zenith"]), ground=f3(sk["ground"]), flatten=num(S["flatten"]),
            scale=num(sk["cloud_scale"] * S["scale"]), offset=num(sk["cloud_offset"]), warp=num(S["warp"]), thr=num((1 - sk["cover"]) * 0.75),
            gain=num(S["gain"]), soft=num(sk["cover_softness"] * S["soft"]), sx=num(sun[0] / flat * 0.22), sz=num(sun[2] / flat * 0.22), relief=num(S["relief"]), lit=num(S["lit"]),

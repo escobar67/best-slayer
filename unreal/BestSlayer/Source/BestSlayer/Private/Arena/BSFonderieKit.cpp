@@ -73,6 +73,11 @@ bool FBSFonderieKit::IsEffect(const FString& Module)
 	return Module == TEXT("flamme") || Module == TEXT("vapeur") || Module == TEXT("cendres") || Module == TEXT("escarbilles") || Module == TEXT("ciel");
 }
 
+bool FBSFonderieKit::DimsAtNight(const FString& Module)
+{
+	return Module == TEXT("ciel") || Module.StartsWith(TEXT("chateau")) || Module == TEXT("cheminee");
+}
+
 bool FBSFonderieKit::CastsShadow(const FString& Module)
 {
 	return !IsEffect(Module) && Module != TEXT("gueule") && Module != TEXT("coulee") && !Module.StartsWith(TEXT("chateau")) && Module != TEXT("cheminee");

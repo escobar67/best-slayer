@@ -375,6 +375,10 @@ bool ABSArenaActor::BuildKit()
 		C->bAffectDistanceFieldLighting = !bEffect;
 		C->bAffectDynamicIndirectLighting = !bEffect;
 		C->SetReceivesDecals(!bEffect);
+		if (FBSFonderieKit::DimsAtNight(Module))
+		{
+			C->ComponentTags.AddUnique(FName(FBSFonderieKit::NightTag()));
+		}
 		Keep(C);
 		C->RegisterComponent();
 		C->AddInstances(Pair.Value, false, false);
