@@ -1,17 +1,15 @@
 #include "Presentation/BSBossCamera.h"
 
 #include "Bosses/BSBossBase.h"
-#include "CollisionQueryParams.h"
-#include "CollisionShape.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/BSSettingsSubsystem.h"
-#include "Engine/HitResult.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "Hero/Control/BSHeroArmComponent.h"
 #include "Hero/Control/BSHeroLensComponent.h"
 #include "Presentation/BSPresentationData.h"
 
@@ -78,20 +76,22 @@ void FBSBossCamera::Update(const ACharacter& Hero, const USpringArmComponent& Bo
 	Scene.ShoulderM = static_cast<float>(Boom.SocketOffset.Y) / 100.f;
 	Scene.ArmM = Data.Distance + Data.BossFightExtraDistance * FightShare;
 	// Place libre derrière le joueur, mesurée sur le plus long bras possible : la réponse ne dépend pas de la caméra en cours
-	const double Longest = static_cast<double>(Scene.ArmM + Rules.ExtraArmM) * 100.0;
-	FHitResult Wall;
-	const FCollisionQueryParams Query(FName(TEXT("BSBossCamera")), false, &Hero);
-	if (World->SweepSingleByChannel(Wall, Pivot, Pivot - Look.Vector() * Longest, FQuat::Identity, ECC_Camera,
-		FCollisionShape::MakeSphere(Boom.ProbeSize), Query) && !Wall.bStartPenetrating)
+	Scene.TallM = Framed->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 2.f / 100.f;
+	const float LongestM = Scene.ArmM + Rules.ExtraArmM;
+	const UBSHeroArmComponent* Own = Cast<UBSHeroArmComponent>(&Boom);
+	FBSArmEase::FFan Fan;
+	if (Own)
 	{
-		Scene.FreeArmM = static_cast<float>(Longest) * Wall.Time / 100.f;
+		Fan = Own->Feel(Pivot, Pivot - Look.Vector() * static_cast<double>(LongestM * 100.f) + Right * Boom.SocketOffset.Y);
+		Scene.FreeArmM = FBSArmEase::Along(P.CameraArm, LongestM, Scene.ShoulderM, Fan);
 	}
 	const auto Place = [&Feet, &Ahead, &Right](const FVector& Where, float PadM)
 	{
 		const FVector Off = (Where - Feet) / 100.0;
 		FBSBossFraming::FPoint Out;
 		Out.HeightM = static_cast<float>(Off.Z) + PadM;
-		Out.AheadM = static_cast<float>(FVector::DotProduct(Off, Ahead));
+		// Vers la caméra aussi : un bras tendu au-dessus du héros monte plus haut dans l'image que son os
+		Out.AheadM = static_cast<float>(FVector::DotProduct(Off, Ahead)) - PadM;
 		Out.SideM = static_cast<float>(FVector::DotProduct(Off, Right));
 		Out.SideM += Out.SideM > 0.f ? PadM : -PadM;
 		return Out;
@@ -108,6 +108,13 @@ void FBSBossCamera::Update(const ACharacter& Hero, const USpringArmComponent& Bo
 	}
 	const FBSBossFraming::FPoint Middle = Place(BossAt, 0.f);
 	Scene.AsideDeg = FMath::RadiansToDegrees(FMath::Atan2(FMath::Abs(Middle.SideM), Middle.AheadM));
+	if (Own)
+	{
+		// Le bras se pose selon sa longueur voulue : ce premier cadrage la donne, celui de Step part de la vraie place
+		const float WantM = Scene.ArmM + Rules.Solve(Scene).ExtraArmM;
+		const float RealM = FBSArmEase::Along(P.CameraArm, WantM, Scene.ShoulderM, Fan);
+		if (RealM < WantM - 0.01f) { Scene.FreeArmM = RealM; }
+	}
 	Lens.Step(Rules, P.BossPace, &Scene, DeltaSeconds);
 }
 

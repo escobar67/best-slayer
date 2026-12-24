@@ -226,8 +226,6 @@ BS_TEST(FBSHeroLockFlickTest, "BestSlayer.Camera.Cible.Gestes")
 				Flick(Many, -Deg, Seconds);
 				Many.Wait(0.4f, Fps);
 				BS_EQ("puis retour", Many.Lock.GetTarget(), 1);
-				Kept += One.Lock.IsOn() ? 0 : 1;
-				Moved += Many.Lock.GetTarget() == 1 ? 1 : 0;
 			}
 		}
 		for (const float DegS : {90.f, 180.f, 300.f})

@@ -13,13 +13,21 @@ namespace
 		return FMath::RadiansToDegrees(FMath::Atan(Screen * FMath::Tan(FMath::DegreesToRadians(VerticalFovDeg * 0.5f))));
 	}
 
+	/** Part du bras que le décor laisse : le moteur ramène l'objectif vers l'attache, épaule et descente comprises. */
+	float FramingLeft(const FBSBossFraming::FScene& Scene, const FBSBossFraming::FShot& Shot)
+	{
+		return FMath::Min(Scene.FreeArmM / FMath::Max(Scene.ArmM + Shot.ExtraArmM, 0.1f), 1.f);
+	}
+
 	/** Objectif, vu des pieds du héros : recul (m, vers l'arrière) et hauteur. */
 	void FramingLens(const FBSBossFraming::FScene& Scene, const FBSBossFraming::FShot& Shot, float& OutBackM, float& OutHeightM)
 	{
-		const float Arm = FMath::Min(Scene.ArmM + Shot.ExtraArmM, Scene.FreeArmM);
+		const float Left = FramingLeft(Scene, Shot);
+		const float Arm = (Scene.ArmM + Shot.ExtraArmM) * Left;
+		const float Down = Shot.DropM * Left;
 		const float P = FMath::DegreesToRadians(Scene.PitchDeg);
-		OutBackM = Arm * FMath::Cos(P) - Shot.DropM * FMath::Sin(P);
-		OutHeightM = Scene.PivotHeightM - Arm * FMath::Sin(P) - Shot.DropM * FMath::Cos(P);
+		OutBackM = Arm * FMath::Cos(P) - Down * FMath::Sin(P);
+		OutHeightM = Scene.PivotHeightM - Arm * FMath::Sin(P) - Down * FMath::Cos(P);
 	}
 
 	/** Part de A à B parcourue par V, bornée. */
@@ -31,6 +39,8 @@ namespace
 	/** Efforts essayés par dichotomie : 1/4096 de précision, invisible. */
 	constexpr int32 FramingSteps = 12;
 	constexpr float FramingPeakSlackM = 0.1f;
+	/** Sous cette part de bras, la descente n'est plus allongée : elle passerait trop loin sous le sol. */
+	constexpr float FramingLeastLeft = 0.3f;
 }
 
 float FBSBossFraming::TiltDeg(const FView& View) const
@@ -53,7 +63,7 @@ bool FBSBossFraming::Project(const FScene& Scene, const FShot& Shot, const FPoin
 	const float Depth = X * FMath::Cos(Q) + Z * FMath::Sin(Q);
 	if (Depth < 0.1f) { return false; }
 	const float Half = FMath::Tan(FMath::DegreesToRadians((Scene.VerticalFovDeg + Shot.FovAddDeg) * 0.5f));
-	OutScreen.X = static_cast<double>((Point.SideM - Scene.ShoulderM) / (Depth * Half * Scene.Aspect));
+	OutScreen.X = static_cast<double>((Point.SideM - Scene.ShoulderM * FramingLeft(Scene, Shot)) / (Depth * Half * Scene.Aspect));
 	OutScreen.Y = static_cast<double>((Z * FMath::Cos(Q) - X * FMath::Sin(Q)) / (Depth * Half));
 	return true;
 }
@@ -70,7 +80,8 @@ bool FBSBossFraming::Try(const FScene& Scene, float Effort, FShot& Out) const
 	float Back = 0.f;
 	float Height = 0.f;
 	FramingLens(Scene, Out, Back, Height);
-	Out.DropM = FMath::Min(DropM * FramingRamp(Effort, 0.3f, 0.8f), FMath::Max(Height - FloorM, 0.f));
+	// Le mur raccourcit aussi la descente : demandée plus longue, l'objectif arrive bien à la hauteur voulue
+	Out.DropM = FMath::Min(DropM * FramingRamp(Effort, 0.3f, 0.8f), FMath::Max(Height - FloorM, 0.f)) / FMath::Max(FramingLeft(Scene, Out), FramingLeastLeft);
 	FramingLens(Scene, Out, Back, Height);
 
 	const float Fov = Scene.VerticalFovDeg + Out.FovAddDeg;
@@ -97,20 +108,33 @@ bool FBSBossFraming::Try(const FScene& Scene, float Effort, FShot& Out) const
 	return bFits;
 }
 
+FBSBossFraming FBSBossFraming::Cornered(const FScene& Scene) const
+{
+	FBSBossFraming Out = *this;
+	const float Share = CornerTiltDeg > 0.f ? FramingRamp(Scene.TallM, TallFromM, TallFullM) * FramingRamp(-Scene.FreeArmM, -CornerFromM, -CornerFullM) : 0.f;
+	Out.MaxTiltDeg += (CornerTiltDeg - MaxTiltDeg) * Share;
+	Out.DropM += (CornerDropM - DropM) * Share;
+	// Champ : mouvements réduits l'ont mis à zéro, il y reste
+	if (FovAddDeg > 0.f) { Out.FovAddDeg += (CornerFovAddDeg - FovAddDeg) * Share; }
+	Out.FovCeilingDeg += (CornerCeilingDeg - FovCeilingDeg) * Share;
+	return Out;
+}
+
 FBSBossFraming::FShot FBSBossFraming::Solve(const FScene& Scene) const
 {
 	FShot Out;
 	if (Scene.Points.Num() == 0) { return Out; }
-	if (!Try(Scene, 0.f, Out))
+	const FBSBossFraming Room = Cornered(Scene);
+	if (!Room.Try(Scene, 0.f, Out))
 	{
 		float Low = 0.f;
 		float High = 1.f;
 		for (int32 I = 0; I < FramingSteps; ++I)
 		{
 			const float Middle = (Low + High) * 0.5f;
-			(Try(Scene, Middle, Out) ? High : Low) = Middle;
+			(Room.Try(Scene, Middle, Out) ? High : Low) = Middle;
 		}
-		Try(Scene, High, Out);
+		Room.Try(Scene, High, Out);
 	}
 	// Le joueur baisse les yeux vers le sol : le cadrage lui rend une part de l'image au lieu de la retenir
 	const float Lowered = FMath::Max(RestPitchDeg - LookFreeDeg - Scene.PitchDeg, 0.f);

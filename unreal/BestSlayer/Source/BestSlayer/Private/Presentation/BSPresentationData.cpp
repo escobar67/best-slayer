@@ -227,6 +227,17 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 		Num(B, TEXT("hero_keep_m"), R.HeroKeepM);
 		Num(B, TEXT("hero_last_keep_m"), R.HeroLastKeepM);
 		Num(B, TEXT("max_tilt_deg"), R.MaxTiltDeg);
+		if (const TSharedPtr<FJsonObject> Corner = Child(B, TEXT("corner")))
+		{
+			Num(Corner, TEXT("max_tilt_deg"), R.CornerTiltDeg);
+			Num(Corner, TEXT("fov_add_deg"), R.CornerFovAddDeg);
+			Num(Corner, TEXT("fov_ceiling_deg"), R.CornerCeilingDeg);
+			Num(Corner, TEXT("drop_m"), R.CornerDropM);
+			Num(Corner, TEXT("tall_from_m"), R.TallFromM);
+			Num(Corner, TEXT("tall_full_m"), R.TallFullM);
+			Num(Corner, TEXT("free_from_m"), R.CornerFromM);
+			Num(Corner, TEXT("free_full_m"), R.CornerFullM);
+		}
 		Num(B, TEXT("rest_pitch_deg"), R.RestPitchDeg);
 		Num(B, TEXT("look_free_deg"), R.LookFreeDeg);
 		Num(B, TEXT("look_share"), R.LookShare);

@@ -11,6 +11,10 @@ class BESTSLAYER_API UBSHeroArmComponent : public USpringArmComponent
 {
 	GENERATED_BODY()
 
+public:
+	/** Décor autour du bras, de Origin à Tip : l'axe, puis les moustaches (m). */
+	FBSArmEase::FFan Feel(const FVector& Origin, const FVector& Tip) const;
+
 protected:
 	virtual FVector BlendLocations(const FVector& DesiredArmLocation, const FVector& TraceHitLocation, bool bHitSomething, float DeltaTime) override;
 

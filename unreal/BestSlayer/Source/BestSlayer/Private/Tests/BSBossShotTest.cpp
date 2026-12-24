@@ -3,6 +3,7 @@
 #if defined(BS_CLOUD_TESTS)
 
 #include "BSCameraFixture.h"
+#include "Presentation/BSArmEase.h"
 #include "Presentation/BSBossFraming.h"
 
 #include <cstdio>
@@ -35,6 +36,14 @@ namespace
 		F.FloorM = ShotNumber("floor_m");
 		F.FovAddDeg = ShotNumber("fov_add_deg");
 		F.FovCeilingDeg = ShotNumber("fov_ceiling_deg");
+		F.CornerTiltDeg = ShotNumber("corner.max_tilt_deg");
+		F.CornerFovAddDeg = ShotNumber("corner.fov_add_deg");
+		F.CornerCeilingDeg = ShotNumber("corner.fov_ceiling_deg");
+		F.CornerDropM = ShotNumber("corner.drop_m");
+		F.TallFromM = ShotNumber("corner.tall_from_m");
+		F.TallFullM = ShotNumber("corner.tall_full_m");
+		F.CornerFromM = ShotNumber("corner.free_from_m");
+		F.CornerFullM = ShotNumber("corner.free_full_m");
 		F.RestPitchDeg = ShotNumber("rest_pitch_deg");
 		F.LookFreeDeg = ShotNumber("look_free_deg");
 		F.LookShare = ShotNumber("look_share");
@@ -118,12 +127,14 @@ namespace
 	{
 		const float Pad = ShotNumber("bone_pad_m");
 		Scene.AsideDeg = AsideDeg;
+		Scene.TallM = Boss.Tall;
 		Scene.Points.Reset();
 		Scene.Points.Add(ShotPoint({0.f, 0.f, Boss.RestTop, false}, BossM, AsideDeg));
 		for (const BSCameraFixture::FDot& Bone : Pose.Bones)
 		{
 			FBSBossFraming::FPoint P = ShotPoint(Bone, BossM, AsideDeg);
 			P.HeightM += Pad;
+			P.AheadM -= Pad;
 			P.SideM += P.SideM > 0.f ? Pad : -Pad;
 			Scene.Points.Add(P);
 		}
@@ -147,13 +158,15 @@ namespace
 				const FBSBossFraming::FShot New = Rules.Solve(Scene);
 				for (const FBSBossFraming::FShot* Shot : {&Old, &New})
 				{
-					const float Arm = FMath::Min(Scene.ArmM + Shot->ExtraArmM, Scene.FreeArmM);
+					const float Left = FMath::Min(Scene.FreeArmM / (Scene.ArmM + Shot->ExtraArmM), 1.f);
+					const float Arm = (Scene.ArmM + Shot->ExtraArmM) * Left;
+					const float Down = Shot->DropM * Left;
 					const float P = FMath::DegreesToRadians(Scene.PitchDeg);
 					const FShotSeen Seen = ShotCount(Scene, *Shot, Pose, BossM, 0.f);
 					std::fprintf(F, "{\"boss\":\"%s\",\"pose\":\"%s\",\"wall\":%.1f,\"after\":%s,\"boss_m\":%.3f,\"back\":%.3f,\"height\":%.3f,\"shoulder\":%.3f,\"pitch\":%.3f,\"fov\":%.3f,\"body\":%.3f,\"threat\":%.3f}\n",
-						BossName, PoseName, Wall, Shot == &New ? "true" : "false", BossM, Arm * FMath::Cos(P) - Shot->DropM * FMath::Sin(P),
-						Scene.PivotHeightM - Arm * FMath::Sin(P) - Shot->DropM * FMath::Cos(P),
-						Scene.ShoulderM, Scene.PitchDeg + Shot->TiltDeg, Scene.VerticalFovDeg + Shot->FovAddDeg, Seen.Body, Seen.Threat);
+						BossName, PoseName, Wall, Shot == &New ? "true" : "false", BossM, Arm * FMath::Cos(P) - Down * FMath::Sin(P),
+						Scene.PivotHeightM - Arm * FMath::Sin(P) - Down * FMath::Cos(P),
+						Scene.ShoulderM * Left, Scene.PitchDeg + Shot->TiltDeg, Scene.VerticalFovDeg + Shot->FovAddDeg, Seen.Body, Seen.Threat);
 				}
 			}
 		}
@@ -216,8 +229,85 @@ BS_TEST(FBSBossShotSweepTest, "BestSlayer.Camera.BossEntierAuContact")
 			BS_TRUE("jamais moins bien qu'avant", Sum[1] >= Sum[0] - 0.001f * N && Threat[1] >= Threat[0] - 0.001f * N && Worst[1] >= Worst[0] && WorstThreat[1] >= WorstThreat[0]);
 			// Au large, puis à 3 m d'un mur, puis dos au mur
 			BS_TRUE("corps à l'écran", Sum[1] / N >= (Wall > 5.f ? 0.99f : Wall > 2.5f ? 0.97f : 0.95f));
-			BS_TRUE("mains et armes à l'écran", Threat[1] / N >= (Wall > 50.f ? 0.98f : Wall > 2.5f ? 0.88f : 0.82f));
-			BS_TRUE("même au pire, le boss reste lisible", Worst[1] >= (Wall > 50.f ? 0.97f : 0.65f));
+			BS_TRUE("mains et armes à l'écran", Threat[1] / N >= (Wall > 50.f ? 0.99f : Wall > 2.5f ? 0.97f : 0.94f));
+			BS_TRUE("même au pire, le boss reste lisible", Worst[1] >= (Wall > 50.f ? 0.97f : 0.8f));
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBossShotHookTest, "BestSlayer.Camera.CrochetDosAuMur")
+{
+	const FBSBossFraming Rules = ShotRules();
+	for (const BSCameraFixture::FBoss& Boss : BSCameraFixture::Bosses())
+	{
+		for (const BSCameraFixture::FPose& Pose : Boss.Poses)
+		{
+			if (std::string(Boss.Name) != "contremaitre" || std::string(Pose.Name) != "windup_hook") { continue; }
+			for (const float Wall : {5.f, 4.f, 3.f, 2.f})
+			{
+				const float BossM = Boss.Radius + 0.38f + 0.9f;
+				FBSBossFraming::FScene Scene = ShotScene(-9.f, Wall);
+				ShotFill(Scene, Boss, Pose, BossM, 0.f);
+				const FBSBossFraming::FShot Shot = Rules.Solve(Scene);
+				const FShotSeen Seen = ShotCount(Scene, Shot, Pose, BossM, 0.f);
+				std::printf("  crochet, mur a %.0f m : armes %3.0f %%, corps %3.0f %%, releve %.0f, champ +%.0f\n", static_cast<double>(Wall), 100.0 * Seen.Threat, 100.0 * Seen.Body,
+					static_cast<double>(Shot.TiltDeg), static_cast<double>(Shot.FovAddDeg));
+				BS_TRUE("le crochet levé au-dessus du héros se voit", Seen.bHero && Seen.Threat > (Wall > 2.5f ? 0.98f : 0.7f) && Seen.Body > (Wall > 2.5f ? 0.96f : 0.9f));
+			}
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBossShotSideWallTest, "BestSlayer.Camera.BossEntierLeLongDUnMur")
+{
+	const FBSBossFraming Rules = ShotRules();
+	FBSArmEase::FConfig C;
+	C.Whiskers = FMath::RoundToInt(BSCameraFixture::Arm().at("whiskers"));
+	C.StepDeg = BSCameraFixture::Arm().at("step_deg");
+	for (const float Wall : {100.f, 3.f, 2.f, 1.5f, 1.f})
+	{
+		for (const BSCameraFixture::FBoss& Boss : BSCameraFixture::Bosses())
+		{
+			float Body = 0.f, Threat = 0.f, WorstBody = 1.f, WorstThreat = 1.f, Arm = 0.f;
+			int32 Count = 0;
+			for (const BSCameraFixture::FPose& Pose : Boss.Poses)
+			{
+				for (const float Turn : {-8.f, 0.f, 8.f})
+				{
+					// Mur droit et sans fin, à Wall du héros sur sa droite, plus ou moins de biais (sonde de 0,25 m comprise)
+					const float BossM = Boss.Radius + 0.38f + 0.9f;
+					FBSBossFraming::FScene Scene = ShotScene(-9.f, 100.f);
+					ShotFill(Scene, Boss, Pose, BossM, 0.f);
+					const float Long = FMath::Sqrt(FMath::Square(Scene.ArmM + Rules.ExtraArmM) + FMath::Square(Scene.ShoulderM));
+					const float Axis = Turn + FMath::RadiansToDegrees(FMath::Asin(Scene.ShoulderM / Long));
+					const auto Into = [Axis](float Deg) { return FMath::Sin(FMath::DegreesToRadians(Axis + Deg)); };
+					const auto Free = [&Into, Wall, Long](float Deg) { return Into(Deg) > 0.001f ? FMath::Min((Wall - 0.25f) / Into(Deg), Long) : Long; };
+					FBSArmEase::FFan Fan;
+					Fan.FreeM = Free(0.f);
+					for (int32 K = 1; K <= C.Whiskers; ++K)
+					{
+						for (const float Side : {-1.f, 1.f})
+						{
+							const float At = Free(Side * K * C.StepDeg);
+							Fan.Sides.Add({At, At < Long ? FBSArmEase::Carry(At, -Into(Side * K * C.StepDeg), -Into(Side * (K - 1) * C.StepDeg)) : Long});
+						}
+					}
+					Scene.FreeArmM = FBSArmEase::Along(C, Scene.ArmM + Rules.ExtraArmM, Scene.ShoulderM, Fan);
+					const float Want = Scene.ArmM + Rules.Solve(Scene).ExtraArmM;
+					Scene.FreeArmM = FBSArmEase::Along(C, Want, Scene.ShoulderM, Fan);
+					const FShotSeen Seen = ShotCount(Scene, Rules.Solve(Scene), Pose, BossM, 0.f);
+					Body += Seen.Body; Threat += Seen.Threat; Arm += Scene.FreeArmM;
+					WorstBody = FMath::Min(WorstBody, Seen.Body);
+					WorstThreat = FMath::Min(WorstThreat, Seen.Threat);
+					BS_TRUE("le héros reste à l'écran", Seen.bHero);
+					++Count;
+				}
+			}
+			std::printf("  mur de cote %5.1f m %-16s bras %.1f m  corps %3.0f %% (pire %3.0f)  armes %3.0f %% (pire %3.0f)\n", static_cast<double>(Wall), Boss.Name,
+				static_cast<double>(Arm / Count), 100.0 * Body / Count, 100.0 * WorstBody, 100.0 * Threat / Count, 100.0 * WorstThreat);
+			BS_TRUE("un mur de côté ne cache ni le corps ni les armes", Body / Count > 0.98f && Threat / Count > 0.98f && WorstThreat > 0.9f);
 		}
 	}
 	BS_PASS;

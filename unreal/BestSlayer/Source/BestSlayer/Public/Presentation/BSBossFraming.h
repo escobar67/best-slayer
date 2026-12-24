@@ -27,6 +27,18 @@ struct BESTSLAYER_API FBSBossFraming
 	float FovCeilingDeg = 90.f;
 	/** Dernier recours, dos au mur : on garde au moins ce point du héros (m), au ras du bas de l'image. */
 	float HeroLastKeepM = 1.1f;
+	/**
+	 * Dos au mur face à un géant : boss de TallFromM à TallFullM de haut, bras libre de CornerFromM à CornerFullM. Les limites
+	 * glissent alors vers celles-ci : regard presque sous le menton, champ plus large, objectif plus bas. Nul : jamais.
+	 */
+	float CornerTiltDeg = 0.f;
+	float CornerFovAddDeg = 0.f;
+	float CornerCeilingDeg = 0.f;
+	float CornerDropM = 0.f;
+	float TallFromM = 7.f;
+	float TallFullM = 8.f;
+	float CornerFromM = 4.5f;
+	float CornerFullM = 3.2f;
 	/** L'objectif ne descend pas sous cette hauteur (m). */
 	float FloorM = 0.7f;
 	/** Joueur qui baisse les yeux de plus de LookFreeDeg sous RestPitchDeg : l'image le suit pour LookShare de son geste. */
@@ -57,6 +69,8 @@ struct BESTSLAYER_API FBSBossFraming
 		/** Bras voulu avant ce cadrage, et bras possible avant le premier mur (m). */
 		float ArmM = 6.5f;
 		float FreeArmM = 100.f;
+		/** Taille du boss (m). */
+		float TallM = 0.f;
 		/** Écart entre le regard et la direction du boss (degrés). */
 		float AsideDeg = 0.f;
 		TArray<FPoint> Points;
@@ -94,6 +108,8 @@ struct BESTSLAYER_API FBSBossFraming
 	float TiltDeg(const FView& View) const;
 
 private:
+	/** Mêmes règles, limites glissées vers celles du dos au mur selon la scène. */
+	FBSBossFraming Cornered(const FScene& Scene) const;
 	/** Essaie un effort ; rend vrai si tout tient. */
 	bool Try(const FScene& Scene, float Effort, FShot& Out) const;
 };
