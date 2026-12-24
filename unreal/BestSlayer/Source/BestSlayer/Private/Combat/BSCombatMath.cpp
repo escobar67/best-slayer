@@ -2,32 +2,43 @@
 
 namespace BSCombatMath
 {
-	float ResolveDamageExact(float Base, float DamageStat, bool bCrit, float CritDamage, float Resistance, float Armor, bool bPhysical)
+	namespace
 	{
-		if (Base <= 0.f)
+		/** Calcul en double, comme Godot (float 64 bits) : en float 32 bits, 7 × 0,75 × (1 − 50/150) tombait à 3,4999998
+		 *  et s'arrondissait à 3 au lieu de 4. */
+		double ResolveDamageDouble(double Base, double DamageStat, bool bCrit, double CritDamage, double Resistance, double Armor, bool bPhysical)
+		{
+			double D = Base * DamageStat;
+			if (bCrit)
+			{
+				D *= CritDamage;
+			}
+			D *= (1.0 - Resistance);
+			if (bPhysical)
+			{
+				D *= (1.0 - FMath::Min(Armor / (Armor + static_cast<double>(ArmorK)), static_cast<double>(ArmorMax)));
+			}
+			return D;
+		}
+	}
+
+	float ResolveDamageExact(double Base, double DamageStat, bool bCrit, double CritDamage, double Resistance, double Armor, bool bPhysical)
+	{
+		if (Base <= 0.0)
 		{
 			return 0.f;
 		}
-		float D = Base * DamageStat;
-		if (bCrit)
-		{
-			D *= CritDamage;
-		}
-		D *= (1.f - Resistance);
-		if (bPhysical)
-		{
-			D *= (1.f - FMath::Min(Armor / (Armor + ArmorK), ArmorMax));
-		}
-		return D;
+		return static_cast<float>(ResolveDamageDouble(Base, DamageStat, bCrit, CritDamage, Resistance, Armor, bPhysical));
 	}
 
-	int32 ResolveDamage(float Base, float DamageStat, bool bCrit, float CritDamage, float Resistance, float Armor, bool bPhysical)
+	int32 ResolveDamage(double Base, double DamageStat, bool bCrit, double CritDamage, double Resistance, double Armor, bool bPhysical)
 	{
-		if (Base <= 0.f)
+		if (Base <= 0.0)
 		{
 			return 0;
 		}
-		return FMath::Max(1, FMath::RoundToInt(ResolveDamageExact(Base, DamageStat, bCrit, CritDamage, Resistance, Armor, bPhysical)));
+		const double D = ResolveDamageDouble(Base, DamageStat, bCrit, CritDamage, Resistance, Armor, bPhysical);
+		return FMath::Max(1, static_cast<int32>(FMath::RoundToDouble(D)));
 	}
 
 	int32 PhaseTicks(int32 BaseTicks, float AttackSpeed)

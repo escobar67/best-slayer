@@ -1012,6 +1012,27 @@
     ]
    ]
   },
+  "grande_roue": {
+   "materials": [
+    "Fonte",
+    "Rouille",
+    "Acier",
+    "Bronze",
+    "PierreTaille"
+   ],
+   "box": [
+    [
+     -6.132,
+     4.55,
+     -1.81
+    ],
+    [
+     4.872,
+     15.472,
+     2.4
+    ]
+   ]
+  },
   "dalle_porte": {
    "materials": [
     "PierreBreche",

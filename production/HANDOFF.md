@@ -45,6 +45,9 @@
   en solo : `Match/BSMatch{Director,HeroRig,Night,Run}`, `Waves/BSWaveFlow` (lecture), `Progression/BS{RunProgression,ProgressionSubsystem}`, `Core/BS{CoreWorldLink,ProfileStore,ProfileSubsystem}`, `Items/BS{ItemEffects,ItemFeed,ItemHurtHook,HeroItemsComponent}`.
   **Attend le PC** : compilation MSVC, vraie partie à deux avec `-BSMutators=nuit_neon`, écran de fin et points gagnés des deux côtés.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh net net_allies net_carriere net_garde core match_deroule progression` et `check-engine.sh`.
+- 2026-12-24 (Claude, fil « Améliorer le décor de la Fonderie ») : **mur sud et ciel de la Fonderie sous Unreal** (R44, décisions F-29 et F-30) :
+  module `grande_roue` (`build_kit.py`, posé par `FBSFonderieKit`), nuages de `M_FonderieKit_Ciel` refaits, aperçu avec le Fantassin actuel (`preview.py`).
+  Sur le PC : `powershell -ExecutionPolicy Bypass -File unreal\tools\arena\validate-fonderie.ps1` (réimporte le kit et les matières). Jamais vu dans Unreal ; coût du ciel (6 octaves) à mesurer avec R45.
 - 2026-12-24 (Claude, fil « Améliorer le décor de la Fonderie ») : **Fonderie sous Unreal, écarts avec Godot** (R66, R67, R44, R47, tubes morts) :
   départ du héros à 9 m au sud (`FBSArenaLayout::HeroStart`), dalles gravées aux 8 portes du bord (`dalle_porte`), poche de coulée géante à l'est
   (`poche`), feux plus ambre (`fire_color`), tubes éteints en verre noirci. Décisions F-26 à F-28. **Attend le PC** : compilation MSVC, import du kit
@@ -328,7 +331,7 @@
   Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 16, comparaison avec Godot**, code contre code, tous les
-  blocs sauf le Débordement. Règles et valeurs presque partout fidèles. Fusions conseillées : PR 544 à 560. À
+  blocs sauf le Débordement. Règles et valeurs presque partout fidèles. Fusions conseillées : PR 544 à 561. À
   reprendre d'abord : E100, E101 (Débordement), E104 et R77 (compte rendu du matin). En ligne, tous les écarts sont corrigés par les PR 546 et 559 (relues), sauf U108 (P3). Corrigés depuis (e021979f) : C56, B37, B38, V91, S45. Rapports : `production/qa/unreal-aaa-2026-12-24-tour16/`. Rien vu en jeu.
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 15** : Fonderie (PR 539) 6,5 à 7, Cour des Astres Morts
   (PR 522) 7, jour et observatoire 6, coop (PR 541) 6 à 7, effets (PR 540, eea1b265) 7, boss 6,5, Débordement (PR 543) 7, bots 6. Fusions
@@ -5414,3 +5417,12 @@
 - `check-engine.sh` refuse une classe exportée qui garde un `TArray<TUniquePtr>` sans interdire sa copie (C2280 chez MSVC).
 - Contrôle AAA : 7/10 pour les trois, plafond sans image d'Unreal. Ouverts : E100 à E103, H64, V97, R76, S46, U105 à U107.
 - ATTEND LE PC : compilation MSVC ; relancer `build_fonderie.py` (sol du Débordement, sinon l'ancien décor sert) ; coop à deux PC, tombes, sons et effets d'un allié.
+## 2026-12-24 (nuit) — Unreal : combat, héros, visée, événements et boss adaptatif comparés à Godot (claude/nuit-1224-combat-golden → claude/project-thread-4xk2a2-cloud) [Fait, non fusionnée, JAMAIS compilée sur PC]
+
+Même méthode que la PR 498 : le jeu Godot calcule sur les vrais JSON, le C++ doit retrouver les mêmes nombres.
+- Générateur : `unreal/tools/cloud-tests/modules/combat_golden.golden.gd`, lancé par `godot --headless --path . unreal/tools/cloud-tests/modules/combat_golden.tscn` ; écrit `Private/Tests/Golden/BSCombatGolden.h` (963 cas).
+- Couvert : combat_math (dégâts F1, chaîne, durées d'attaque, recul, interruption, micro-pause), stat_formulas (armure, PV effectifs, dégâts attendus, PV max), jauge d'ultime des 4 héros (gains, tags, dégâts subis, consommer, remettre), visée (angles, direction, aide manette : choix de cible, ralenti, attraction, erreur), événements (fenêtres, autel, marchand, convoi, faille, 60 tirages par graine), boss adaptatifs (habitudes, oubli, profils, poids du Contremaître).
+- Tests `BestSlayer.CombatGolden.*` (4) ; cloud : `bash unreal/tools/cloud-tests/run.sh combat_golden`.
+- **Vrai écart trouvé et corrigé** : `BSCombatMath::ResolveDamage` calculait en float 32 bits ; aux arrondis pile sur ,5 il donnait 1 de moins que Godot (12,5 × crit 1,8 = 22 au lieu de 23 ; 7 × 0,75 × armure 50 = 3 au lieu de 4). Calcul et paramètres passés en double (appelants inchangés, float → double implicite). Seule modification hors fichiers neufs, avec `FMath::RoundToDouble` ajouté au faux CoreMinimal du cloud (fonction réelle d'UE).
+- Vérifié : combat_golden 4/4 ; test vu en échec avec 3 valeurs falsifiées (1/4) puis restauré ; tous les modules cloud 848/848 ; check-engine 465 .cpp à 0 erreur.
+- Reste sur PC : compiler (MSVC), lancer `Automation RunTests BestSlayer.CombatGolden`.

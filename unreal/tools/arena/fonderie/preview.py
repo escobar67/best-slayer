@@ -393,7 +393,15 @@ def sky_image(w=4096, h=2048):
         hh = lambda a, b: fr(np.sin((i[..., 0] + a) * 41.37 + (i[..., 1] + b) * 289.13) * 16743.17)
         return (hh(0, 0) * (1 - f[..., 0]) + hh(1, 0) * f[..., 0]) * (1 - f[..., 1]) + (hh(0, 1) * (1 - f[..., 0]) + hh(1, 1) * f[..., 0]) * f[..., 1]
 
-    fbm = lambda p: nz(p) * .46 + nz(p * 2.03 + 1.7) * .25 + nz(p * 4.07 + 3.1) * .14 + nz(p * 8.11 + 5.3) * .09 + nz(p * 16.3 + 7.9) * .06
+    def fbm(p):
+        """Nuages : bruit et bourrelets (|2 b - 1| : creux fins, dômes pleins), chaque octave tournée pour ne pas voir la grille."""
+        s, a = 0.0, .5
+        for _ in range(6):
+            b = nz(p)
+            s = s + a * (b * (1 - look.SKY["puff"]) + np.abs(b * 2 - 1) * look.SKY["puff"])
+            p = np.stack((p[..., 0] * 1.62 - p[..., 1] * 1.21, p[..., 0] * 1.21 + p[..., 1] * 1.62), -1) + 3.7
+            a *= look.SKY["rough"]
+        return s
 
     def ss(a, b, x):
         t = np.clip((x - a) / (b - a), 0, 1)
@@ -409,15 +417,17 @@ def sky_image(w=4096, h=2048):
     warp = np.stack((nz(cuv * .9 + 4.0), nz(cuv * .9 + 9.0)), -1) - .5
     cuv = cuv + warp * look.SKY["warp"]
     n, n2 = fbm(cuv), fbm(cuv * 2.3 + 11)
-    thr = 1 - sk["cover"]
-    c = ss(thr * .75, thr * .75 + sk["cover_softness"] * look.SKY["soft"], n * (1.1 - er) + n2 * er)
+    thr = look.SKY["cut"] - sk["cover"] * .3
+    body = n * (1.1 - er) + n2 * er
+    c = ss(thr, thr + sk["cover_softness"] * look.SKY["soft"], body)
     toward = np.maximum(d @ sun, 0)
     c = c * (1 - look.SKY["moon_clear"] * ss(math.cos(math.radians(15)), math.cos(math.radians(3)), toward + (n - .5) * .03))
     # relief : différence de densité vers le soleil (ventres sombres, crêtes claires)
     s2 = np.array([sun[0], sun[2]]) / math.hypot(sun[0], sun[2]) * .22
     s2 = np.array([(s2[0] * wc + s2[1] * ws) / st, s2[1] * wc - s2[0] * ws])
     relief = np.clip((n - fbm(cuv + s2)) * look.SKY["relief"] + .5, 0, 1)
-    lit = ss(.25, .8, relief * .65 + n2 * .45) * look.SKY["lit"] + toward ** 4 * .4
+    belly = ss(thr + look.SKY["belly"][0], thr + look.SKY["belly"][1], body)   # nuage épais : ventre sombre
+    lit = (.15 + .85 * relief) * (1 - look.SKY["belly"][2] * belly) * look.SKY["lit"] + toward ** 4 * .4
     col = mix(col, mix(C["cloud_dark"], C["cloud_lit"], np.clip(lit, 0, 1)), c * ss(-.01, .12, alt)) * look.SKY["gain"]
     col = col + C["sun_glow"] * (sk["sun_strength"] * (toward ** 420 * 1.1 + toward ** 24 * .8 + toward ** 5 * .25) * (1 - c * .5) * ss(-.01, .12, alt))[..., None]
     # liseré : bords minces des nuages traversés par la lune ; disque voilé, mers sombres
