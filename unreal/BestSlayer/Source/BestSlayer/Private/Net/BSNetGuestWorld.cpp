@@ -68,6 +68,8 @@ namespace BSNetGuestWorldImpl
 	constexpr float FormShake = 0.5f;
 	constexpr float FormToastS = 3.f;
 	constexpr int32 GemBig = 5;
+	/** Écart d'horloge toléré avec l'hôte : la seconde entamée et le trajet. */
+	constexpr float ClockSlackS = 1.75f;
 
 	template <typename TActor>
 	TActor* Begin(UWorld& InWorld, UClass* Class, const FVector& At, float YawDeg)
@@ -215,12 +217,16 @@ bool FBSNetGuestWorld::Attach(UWorld& InWorld, ACharacter& Body, const FBSNetSet
 		}
 	}
 	BSNetMateFx::KeepEars(Body);
+	TArray<FString> FeelErrors;
+	FBSFlatJson Feel;
+	if (BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feel, FeelErrors)) { Finale.Read(Feel); }
 	ResetMine();
 	Zones.Reset();
 	Foreseen.Reset();
 	// Le critique est tiré par l'hôte : un coup deviné n'en montre jamais un faux
 	Local.GetRig()->AddModifier(TEXT("crit_chance"), EBSStatLayer::Mult, 0.f, TEXT("net_guess"));
 	AskedOffer = 0;
+	PinnedOffer = 0;
 	AskedForge.Reset();
 	if (UBSForgeSubsystem* Smith = InWorld.GetSubsystem<UBSForgeSubsystem>()) { Smith->SetRemote(this); }
 	// Contour et effets de son héros à sa couleur de joueur, pas à celle de l'hôte
@@ -577,6 +583,7 @@ void FBSNetGuestWorld::BeginMatch(const FBSNetGo& Go)
 		}
 	}
 	Board.bRunning = true;
+	Board.bResumed = Go.bResume;
 	if (const FBSProgressionData* Data = GetProgression())
 	{
 		Mutators = FBSMutatorSet(Data->Mutators, Go.Mutators);
@@ -591,6 +598,7 @@ void FBSNetGuestWorld::BeginMatch(const FBSNetGo& Go)
 		// Retour à froid : le kit retrouve ses cartes, puis sa vie et ses jauges
 		for (const FBSNetCard& Card : Go.Hero.Items) { TakeCard(Card, true); }
 		Local.Restore(Go.Hero);
+		Board.PlayedS = Go.Hero.PlayedS;
 	}
 	if (Predictor) { Predictor->Restart(); }
 	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(World.Get())) { Feed->SetPhase(EBSMatchPhase::Prep, 0); }
@@ -719,7 +727,7 @@ void FBSNetGuestWorld::OnOffer(const FBSNetOffer& Offer)
 			return;
 		}
 	}
-	if (Offer.Cards.Num() > 0) { Board.Offers.Add(Offer); }
+	if (Offer.Cards.Num() > 0) { BSNetGuestScreens::PutOffer(Board.Offers, Offer, AskedOffer, PinnedOffer); }
 }
 
 void FBSNetGuestWorld::ChooseCard(int32 Index)
@@ -938,12 +946,30 @@ void FBSNetGuestWorld::PlayTeamSound(const FBSNetEvent& Event) const
 	{
 		UBSAudioSubsystem::Cue(W, Heard.Name, At, Heard.Who, (Heard.Flags & FBSNetSound::Boss) != 0, bPlaced);
 	}
+	if ((Heard.Flags & FBSNetSound::Finale) != 0)
+	{
+		PunchFinale(FCString::Atoi(*Heard.Who) == Setup.MySlot, At);
+		return;
+	}
 	ABSVfxWorld::BossCorpse(W, Heard.Name, At, FMath::Min(Heard.Shake, 1.f)); // chute d'un boss : même poussière et même gerbe que chez l'hôte
 	if (Heard.Shake > 0.f)
 	{
 		if (UBSBossStage* Stage = W->GetSubsystem<UBSBossStage>()) { Stage->AddShake(Heard.Shake); }
 		if (UBSMatchHeroRig* Rig = Local.GetRig()) { Rig->RumbleBy(Heard.Shake); }
 	}
+}
+
+void FBSNetGuestWorld::PunchFinale(bool bMine, const FVector& Feet) const
+{
+	// Jugé ici, comme chez l'hôte (ABSMatchDirector::PlayFinale) : l'éclat entier à qui a vidé la vague, une part aux autres
+	const float Trauma = Finale.Trauma * (bMine ? 1.f : Finale.AllyShare);
+	if (UBSBossStage* Stage = World.IsValid() ? World->GetSubsystem<UBSBossStage>() : nullptr)
+	{
+		Stage->AddShake(Trauma);
+		if (bMine) { Stage->AddKick(Finale.KickM, Feet); }
+	}
+	if (UBSMatchHeroRig* Rig = Local.GetRig()) { Rig->RumbleBy(Trauma); }
+	if (ACharacter* Hero = bMine ? Local.GetHero() : nullptr) { BSNetMateFx::HoldPose(*Hero, Finale.StopMs); }
 }
 
 void FBSNetGuestWorld::PlayPickup(const ABSGroundPickup& Pickup)
@@ -1141,6 +1167,7 @@ AActor* FBSNetGuestWorld::MakeFoe(UWorld& InWorld, int32 Id, const FBSNetEvent& 
 		return nullptr;
 	}
 	Foe->AutoPossessAI = EAutoPossessAI::Disabled;
+	Foe->LookId = E.IntAt(8); // même teinte et même carrure que chez l'hôte
 	Face->Prepare(E.FlagAt(4), E.TextAt(5), E.TextAt(6), E.NumAt(3), E.NumAt(7));
 	BSNetGuestWorldImpl::Finish(*Foe, Feet + FVector(0.0, 0.0, BSNetGuestWorldImpl::HalfHeight(*Foe)), YawDeg);
 	Foe->SetActorLocation(Feet + FVector(0.0, 0.0, BSNetGuestWorldImpl::HalfHeight(*Foe)));
@@ -1457,9 +1484,9 @@ void FBSNetGuestWorld::MoveProp(const FBSNetPropState& State)
 		// Un repère ne bouge pas : seule sa lumière change, portée par l'opacité (BSNetProps::MarkOpen)
 		bool bWasRift = false;
 		const bool bWasOpen = Mark->IsOpen(bWasRift);
-		const bool bOpen = State.Alpha >= 0.f && State.Alpha < 0.5f * (BSNetProps::MarkShut + BSNetProps::MarkOpen);
-		const bool bRift = bOpen && State.Alpha < 0.5f * (BSNetProps::MarkOpen + BSNetProps::MarkOpenRift);
-		if (State.Alpha >= 0.f && (bOpen != bWasOpen || bRift != bWasRift)) { Mark->SetOpen(bOpen, bRift); }
+		bool bOpen = false;
+		bool bRift = false;
+		if (BSNetProps::ReadMark(State.Alpha, bOpen, bRift) && (bOpen != bWasOpen || bRift != bWasRift)) { Mark->SetOpen(bOpen, bRift); }
 		return;
 	}
 	if (ABSRecycleurCube* Cube = Cast<ABSRecycleurCube>(Actor))
@@ -1512,6 +1539,11 @@ void FBSNetGuestWorld::HeroAct(int32 Slot, EBSNetHeroAct Act, const FBSNetValue&
 	{
 		const UBSMatchHeroRig* Saved = Slot == Setup.MySlot ? Local.GetRig() : Mate ? Mate->Driver.GetRig() : nullptr;
 		if (UBSHeroItemsComponent* Items = Saved ? Saved->GetItems() : nullptr) { Items->Breathe(); }
+		return;
+	}
+	if (Act == EBSNetHeroAct::Overflow)
+	{
+		if (Slot == Setup.MySlot) { Board.OverflowXp += FMath::Clamp(Arg.I, 0, 1000000); }
 		return;
 	}
 	if (!Mate)
@@ -1640,7 +1672,7 @@ void FBSNetGuestWorld::ShowHit(const FBSNetHit& Hit)
 		ACharacter* Body = Mate ? Mate->Body.Get() : nullptr;
 		if (ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Target)) { ABSAaaWorld::EnemyHit(Foe, BSNetSpace::ToCm(Hit.Origin), static_cast<float>(Hit.Amount), false, Body); }
 		UBSMatchHeroRig* Rig = Mate ? Mate->Driver.GetRig() : nullptr;
-		if (Body && Rig) { BSNetMateFx::Landed(*Body, *Rig, HitOf(*Body, *Target, Hit)); }
+		if (Body && Rig) { BSNetMateFx::Landed(*Body, *Rig, HitOf(*Body, *Target, Hit), (Hit.Flags & FBSNetHit::Heavy) != 0); }
 	}
 }
 
@@ -1654,6 +1686,7 @@ FBSMatchHit FBSNetGuestWorld::HitOf(const ACharacter& Hero, AActor& Target, cons
 	Out.Damage = Hit.Amount;
 	Out.bCrit = (Hit.Flags & FBSNetHit::Crit) != 0;
 	Out.bArea = (Hit.Flags & FBSNetHit::Area) != 0;
+	Out.bEmpowered = (Hit.Flags & FBSNetHit::Empowered) != 0;
 	Out.bItem = Tag == TEXT("item");
 	Out.Tag = FName(*Tag);
 	Out.DamageType = FName(Types.IsValidIndex(Hit.DamageType) ? *Types[Hit.DamageType] : TEXT("physique"));
@@ -1679,7 +1712,7 @@ void FBSNetGuestWorld::PlayOwnHit(AActor& Target, const FBSNetHit& Hit)
 		return;
 	}
 	if (ABSEnemyBase* Foe = Cast<ABSEnemyBase>(&Target)) { ABSAaaWorld::EnemyHit(Foe, Hero->GetActorLocation(), static_cast<float>(Hit.Amount), false); }
-	BSNetMateFx::Landed(*Hero, *Rig, Landed);
+	BSNetMateFx::Landed(*Hero, *Rig, Landed, (Hit.Flags & FBSNetHit::Heavy) != 0);
 }
 
 void FBSNetGuestWorld::ShowOwnNumber(const AActor& Target, const FBSNetHit& Hit) const
@@ -1721,6 +1754,9 @@ void FBSNetGuestWorld::MatchEvent(const FBSNetEvent& Event, bool bLive)
 			if (Board.FindMate(Event.IntAt(I)))
 			{
 				FBSNetMate& M = Board.Mate(Event.IntAt(I));
+				const int32 Gained = Event.IntAt(I + 1) - M.Level;
+				// Les siens se fêtent à la réception de son état (OnSlotState) ; un premier niveau connu n'est pas un gain
+				if (bLive && M.Level > 0 && Gained > 0 && M.Slot != Setup.MySlot && !Board.bEnded) { ABSAaaWorld::LevelUp(GetHeroOf(M.Slot), Gained); }
 				M.Level = Event.IntAt(I + 1);
 				M.Offers = Event.IntAt(I + 2);
 			}
@@ -1788,6 +1824,12 @@ void FBSNetGuestWorld::ApplyStatus(const FBSNetEvent& E)
 	Board.bFinalBoss = S.bFinalBoss;
 	Board.bBossNext = S.bBossNext;
 	Board.Alive = S.Alive;
+	Board.WaveLeft = S.WaveLeft;
+	Board.Special = S.Special;
+	// Elle court seule entre deux états ; un écart visible (partie figée pendant une coupure) se rattrape d'un coup
+	if (FMath::Abs(Board.PlayedS - static_cast<float>(S.Clock)) > BSNetGuestWorldImpl::ClockSlackS) { Board.PlayedS = static_cast<float>(S.Clock); }
+	Board.Escort = S.Escort;
+	Board.bEscorted = S.bEscorted;
 	// La fin de partie arrive avec son bilan (OnEnded) : c'est lui qui l'annonce
 	if (bMoved && Next != EBSMatchPhase::Victory && Next != EBSMatchPhase::Defeat)
 	{

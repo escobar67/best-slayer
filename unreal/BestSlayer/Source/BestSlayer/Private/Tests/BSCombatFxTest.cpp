@@ -158,7 +158,8 @@ BS_TEST(FBSNumberGrowTest, "BestSlayer.Presentation.DamageNumbersKeepApart")
 	const FBSScreenBox Hero = {900.0, 500.0, 90.0, 200.0};
 	uint32 State = 12345u;
 	const auto Rand = [&State] { State = State * 1664525u + 1013904223u; return static_cast<float>(State >> 8) / 16777216.f; };
-	int32 Seen = 0, Hidden = 0;
+	int32 Seen = 0, Hidden = 0, Astray = 0;
+	double Farthest = 0.0;
 	double Fastest = 0.0;
 	for (int32 Draw = 0; Draw < 400; ++Draw)
 	{
@@ -198,6 +199,10 @@ BS_TEST(FBSNumberGrowTest, "BestSlayer.Presentation.DamageNumbersKeepApart")
 				if (Old[I] == 1) { Fastest = FMath::Max(Fastest, (D.Offset - Was[I]).Size()); }
 				if (L.Alpha < 0.3f) { continue; }
 				const FVector2D C = Views[I].Anchor + D.Offset;
+				Farthest = FMath::Max(Farthest, D.Offset.Size());
+				bool bOther = false;
+				for (int32 K = 0; K < 5; ++K) { bOther = bOther || (C - At[K]).Size() < D.Offset.Size() - 0.01; }
+				Astray += bOther ? 1 : 0;
 				Boxes.Add(FBSScreenBox::Label(FVector2D(C.X, C.Y - L.RiseCm * 0.6f), L.SizePx, FString::FromInt(FMath::RoundToInt(D.Total)).Len()));
 			}
 			for (int32 I = 0; I < Boxes.Num(); ++I)
@@ -209,6 +214,8 @@ BS_TEST(FBSNumberGrowTest, "BestSlayer.Presentation.DamageNumbersKeepApart")
 			}
 		}
 	}
+	BS_TRUE("Jamais à plus de 90 px de sa cible", Farthest < 90.5);
+	BS_TRUE("Moins de 15 % de chiffres plus proches d'une autre cible", Astray * 100 < Seen * 15);
 	BS_TRUE("Moins de 3 % de chiffres recouverts d'un quart", Hidden * 100 < Seen * 3);
 	BS_TRUE("Aucun saut : un chiffre glisse", Fastest < 14.0);
 	BS_PASS;

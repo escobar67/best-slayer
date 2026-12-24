@@ -145,6 +145,8 @@ private:
 		int32 Paces[FBSNetSlotState::MotionStats] = {};
 		/** Un objet vient d'entrer : sa liste part au prochain relevé, après la réponse à son choix. */
 		bool bItemsDue = false;
+		/** XP d'une bourse pleine, à lui annoncer au prochain relevé. */
+		int32 OverflowXp = 0;
 		/** Écrans ouverts chez lui : la pause d'équipe l'attend. */
 		bool bChoosing = false;
 		bool bAtForge = false;
@@ -209,7 +211,7 @@ private:
 	void Unsubscribe(FSeat& Seat);
 	void HandleSpawned(AActor* Actor);
 	void HandleCue(const FBSEnemyCue& Cue);
-	void NoteHit(int32 Slot, AActor* Struck, int32 Amount, bool bCrit, bool bArea, const FString& DamageType, const FString& Tag, bool bItem);
+	void NoteHit(int32 Slot, const FBSMatchHit& Landed);
 	void HandleItem(int32 Slot, const FBSItemDef& Item);
 	/** Forge d'un invité, à jour de ses objets ; nulle sans partie. */
 	FBSForgeSession* ForgeOf(FSeat& Seat);
@@ -280,6 +282,7 @@ private:
 	TArray<TWeakObjectPtr<AActor>> Arrivals;
 	FDelegateHandle SpawnHandle;
 	FDelegateHandle ItemHandle;
+	FDelegateHandle GainHandle;
 	/** Fissures annoncées depuis le dernier relevé (BSEnemyCues) : axe et taille que leur acteur garde pour lui. */
 	TArray<TPair<TWeakObjectPtr<ABSEnemyBase>, FBSNetFissure>> Cracks;
 	FDelegateHandle CueHandle;
@@ -296,6 +299,9 @@ private:
 	FDelegateHandle AllyHandle;
 	FDelegateHandle SayHandle;
 	FDelegateHandle SoundHandle;
+	FDelegateHandle FinaleHandle;
+	/** Gestes lourds (feedback.json > impact) : le corps touché recule plus. */
+	TArray<FString> HeavyTags;
 	FDelegateHandle BossRewardHandle;
 	FDelegateHandle BossCueHandle;
 	/** Répliques des boss sur les habitudes d'esquive des invités. */

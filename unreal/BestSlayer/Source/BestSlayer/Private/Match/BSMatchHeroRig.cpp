@@ -431,6 +431,10 @@ int32 UBSMatchHeroRig::TakeHealthLost()
 
 namespace
 {
+	bool IsEmpoweredHit(const FBSRosterHitInfo&) { return false; } // Sévère n'en a pas
+	bool IsEmpoweredHit(const FBSDemain9HitInfo& Hit) { return Hit.bEmpowered; }
+	bool IsEmpoweredHit(const FBSBrecheHitInfo& Hit) { return Hit.bEmpowered; }
+
 	template <typename THit>
 	FBSMatchHit MatchHitOf(const THit& Hit)
 	{
@@ -439,6 +443,7 @@ namespace
 		Out.Damage = Hit.FinalDamage;
 		Out.bCrit = Hit.bCrit;
 		Out.bArea = Hit.bArea;
+		Out.bEmpowered = IsEmpoweredHit(Hit);
 		Out.Tag = Hit.Tag;
 		Out.DamageType = Hit.DamageType;
 		Out.Direction = Hit.Direction;
@@ -576,6 +581,7 @@ void UBSMatchHeroRig::HandleFantassinHit(AActor* Struck, const FBSHitPacket& Pac
 	Landed.Damage = FinalDamage;
 	Landed.bCrit = Packet.bCrit;
 	Landed.bArea = Packet.bArea;
+	Landed.bEmpowered = Packet.bEmpowered;
 	Landed.Tag = FName(*BSMatchPlay::HitTag(Packet.Tag));
 	Landed.DamageType = Packet.DamageType;
 	Landed.Direction = Packet.Direction;

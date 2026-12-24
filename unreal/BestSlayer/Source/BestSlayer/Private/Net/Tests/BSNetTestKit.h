@@ -323,6 +323,7 @@ namespace BSNetTestKit
 		{
 			FBSNetHeroSave S;
 			S.Health = 64.f;
+			S.PlayedS = 721.f;
 			for (const FString& Id : Taken)
 			{
 				FBSNetCard Card;
@@ -392,6 +393,7 @@ namespace BSNetTestKit
 		int32 Settled = 0;
 		int32 PuppetFrames = 0;
 		FBSNetGo LastGo;
+		int32 OverflowXp = 0;
 		FBSNetOffer Offer;
 		TArray<FBSNetAnswer> Answers;
 		TArray<FBSNetSignal> Signals;
@@ -469,7 +471,7 @@ namespace BSNetTestKit
 		}
 		virtual void UpdateHero(const FBSNetHeroState& State) override {}
 		virtual void PuppetFrame(int32 HeroSlot, const FBSNetInputFrame& Frame) override { ++PuppetFrames; }
-		virtual void HeroAct(int32 HeroSlot, EBSNetHeroAct Act, const FBSNetValue& Arg) override {}
+		virtual void HeroAct(int32 HeroSlot, EBSNetHeroAct Act, const FBSNetValue& Arg) override { if (Act == EBSNetHeroAct::Overflow) { OverflowXp += Arg.I; } }
 		virtual void HeroLeft(int32 HeroSlot) override {}
 		virtual void ShowHit(const FBSNetHit& Hit) override {}
 		FBSNetStatus Status;
@@ -679,7 +681,7 @@ namespace BSNetTestKit
 		int32 Spawn()
 		{
 			FBSNetEvent E(EBSNetEvent::Enemy);
-			E.Int(0).Int(1).Vec(FVector(2.0, 0.0, 2.0)).Num(100.0).Flag(false).Text(FString()).Text(FString()).Num(1.0);
+			E.Int(0).Int(1).Vec(FVector(2.0, 0.0, 2.0)).Num(100.0).Flag(false).Text(FString()).Text(FString()).Num(1.0).Int(0);
 			const int32 Id = Host.Session.World()->Announce(E);
 			Host.Game.Enemies.Add(Id);
 			return Id;

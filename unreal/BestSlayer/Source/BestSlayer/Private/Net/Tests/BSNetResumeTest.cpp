@@ -31,16 +31,47 @@ BS_TEST(FBSNetStatusTripTest, "BestSlayer.Net.StatusTrip")
 	S.Countdown = 11;
 	S.bFinalBoss = true;
 	S.Alive = 38;
-	T.Host.Session.World()->SetStatus(S.Values());
+	S.WaveLeft = 42;
+	S.Escort = 73;
+	S.bEscorted = true;
+	S.Clock = 754;
+	S.Special = FString(TEXT("Ruée"));
+	T.Host.Session.World()->SetStatus(S.Values(), S.Special);
 	T.Run(0.5);
 	const FBSNetStatus& G = T.A.Game.Status;
 	BS_TRUE("en direct", G.Phase == 2 && G.Wave == 7 && G.FinalWave == 21 && G.Kills == 143 && G.Streak == 5 && G.Countdown == 11 && G.bFinalBoss && G.Alive == 38);
+	BS_TRUE("vague et convoi en direct", G.Clock == 754 && G.WaveLeft == 42 && G.Escort == 73 && G.bEscorted && G.Special == S.Special);
 	T.A.Game.Status = FBSNetStatus();
 	T.A.Session.SimulateCut();
 	BS_TRUE("reprise", T.Until([&T]() { return !T.A.Session.IsReconnecting(); }, 30.0));
 	BS_TRUE("dans l'image", G.Phase == 2 && G.Wave == 7 && G.Kills == 143 && G.Alive == 38);
+	BS_TRUE("vague et convoi dans l'image", G.Clock == 754 && G.WaveLeft == 42 && G.Escort == 73 && G.bEscorted && G.Special == S.Special);
+	S.Special = FString();
+	T.Host.Session.World()->SetStatus(S.Values(), S.Special);
+	T.Run(0.5);
+	BS_TRUE("le nom seul change", G.Special.IsEmpty() && G.WaveLeft == 42);
+	const FBSNetStatus Wild = S;
+	S.Wave = -5;
+	S.FinalWave = 2000000000;
+	FBSNetEvent Odd(EBSNetEvent::Status);
+	Odd.Int(1);
+	for (const int32 V : S.Values()) { Odd.Int(V); }
+	Odd.Text(FString());
+	FBSNetStatus Kept;
+	BS_TRUE("valeurs folles ramenées", FBSNetStatus::FromEvent(Odd, Kept) && Kept.Wave == 0 && Kept.FinalWave == 999 && Kept.Kills == Wild.Kills);
 	FBSNetStatus Bad;
 	BS_FALSE("incomplet refusé", FBSNetStatus::FromEvent(FBSNetEvent(EBSNetEvent::Status).Int(1).Int(2), Bad));
+	BS_PASS;
+}
+
+BS_TEST(FBSNetOverflowTest, "BestSlayer.Net.FullPurseSaid")
+{
+	// Bourse pleine : l'XP reçue à la place se dit à son joueur, y compris quand son héros est prédit
+	BSNetTestKit::FTable T;
+	BS_TRUE("partie", T.Play(1));
+	T.Host.Session.World()->Push(FBSNetEvent(EBSNetEvent::Hero).Int(T.A.Session.GetSlot()).Int(static_cast<int32>(EBSNetHeroAct::Overflow)).Int(24));
+	T.Run(0.5);
+	BS_EQ("une fois", T.A.Game.OverflowXp, 24);
 	BS_PASS;
 }
 
@@ -213,6 +244,7 @@ BS_TEST(FBSNetCardsTest, "BestSlayer.Net.CardsAndShop")
 	Item.Price = 45;
 	Item.Curse = FString(TEXT("Fragile"));
 	Item.Pitch = FString(TEXT("Une affaire."));
+	Item.Discount = 45;
 	Shop.Stock.Add(Item);
 	FBSNetWriter W;
 	Shop.Write(W);
@@ -220,6 +252,10 @@ BS_TEST(FBSNetCardsTest, "BestSlayer.Net.CardsAndShop")
 	FBSNetShop Back;
 	BS_TRUE("étal relu", Back.Read(Reader) && Reader.Done() && Back == Shop);
 	BS_TRUE("carte changée relue en entier", Back.Stock[0].Card.bAltered && Back.Stock[0].Card.Stats.Num() == 1 && Back.Stock[0].Card.Stats[0].Value < -0.11f);
+	BS_EQ("remise relue", Back.Stock[0].Discount, 45);
+	Back.Stock[0].Discount = 20;
+	BS_FALSE("une remise change l'étal", Back == Shop);
+	Back.Stock[0].Discount = 45;
 	Back.Stock[0].bSold = true;
 	BS_FALSE("une vente change l'étal", Back == Shop);
 	BS_PASS;

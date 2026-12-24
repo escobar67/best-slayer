@@ -29,3 +29,9 @@ Le sol de jour par défaut de l'aperçu passe du bleuté au gris (`SunFloor` 0.7
 
 ## Non vérifié
 Unreal, la coop à deux postes, la vraie couleur du sol de la Cour, le coût en ms. Le nouveau matériau de zone n'agit qu'après avoir relancé `setup_play_materials.py` sur le PC.
+
+## Suite : PR 558 (`7be0d125`), V98 et V99 revérifiés avec les mêmes mesures
+
+- **V98 tenu.** Écart violet-bleu de jour à 30 % de l'annonce : 25 → 42 à 45 ; à 88 % : 33 → 50 à 54. Teinte du violet 278 à 287° : toujours violet, pas rose. Les quatre autres couleurs ne bougent pas, le bleu garde 34 à 61 contre le sol.
+- **V99 tenu.** Chiffres plus proches d'une autre cible 24 → 10 %, comme sans placement ; écart maximal 114 → 90 px ; recouvrement de plus d'un quart 1 %, chiffre opaque sur le héros 0,1 %.
+- Tests aaa 17/17, vfx 35/35, scene 14/14. Fusion conseillée. Rien vu dans Unreal : 7/10.
