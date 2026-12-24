@@ -7,6 +7,7 @@
  * Qui raconte un coup reçu au joueur distant ? Son accusé, quand le coup l'étourdit : chaque étourdissement porte un numéro,
  * que l'accusé répète jusqu'au suivant. Sinon le message du coup, marqué `FBSNetHit::Plain`. Une seule réaction par coup,
  * jamais deux, jamais aucune, quels que soient le délai, la gigue et les accusés perdus.
+ * Le SON, lui, vient toujours du message du coup : lui seul porte la vie perdue, donc la taille de la blessure.
  */
 class BESTSLAYER_API FBSNetHurtTeller
 {
@@ -27,6 +28,10 @@ public:
 	void Publish() { Told = Serial; }
 	/** Hôte : numéro du dernier étourdissement raconté, à poser dans l'accusé. */
 	int32 GetSerial() const { return Told; }
+	/** Hôte : vie perdue, telle que le message du coup la porte (au moins 1). */
+	static int32 LossOf(float Before, float Now) { return FMath::Max(FMath::RoundToInt(Before - Now), 1); }
+	/** Invité : part de la vie que ce coup a prise ; négative si l'on ne sait pas (son moyen). */
+	static float ShareOf(int32 Amount, float MaxHealth) { return MaxHealth > 0.f ? static_cast<float>(Amount) / MaxHealth : -1.f; }
 	/** Hôte : fin du tick. Le numéro reste, même quand le héros change de main. */
 	void EndTick() { bStruck = bAckTells = false; }
 

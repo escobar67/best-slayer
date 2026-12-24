@@ -1,0 +1,30 @@
+{
+	"_doc": "Butin des quatre affixes d'Élite propres à Unreal ; un matériau rare monte d'un rang au son (rarete_2).",
+	"_nouveau": [
+		"sources.elite.by_affix.permutant",
+		"sources.elite.by_affix.remanent",
+		"sources.elite.by_affix.parasite",
+		"sources.elite.by_affix.galvanisant"
+	],
+	"sources": {
+		"elite": {
+			"by_affix": {
+				"permutant": {
+					"sap": 1
+				},
+				"remanent": {
+					"ash": 1
+				},
+				"parasite": {
+					"sap": 1
+				},
+				"galvanisant": {
+					"ash": 1
+				}
+			}
+		}
+	},
+	"feedback": {
+		"sound_rare": "rarete_2"
+	}
+}

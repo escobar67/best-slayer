@@ -701,6 +701,14 @@ int main(int Argc, char** Argv)
 				S.Actors = [&, Elite] { Elite(); Body(FVector(300, -120, 0), {{0, 0}, {60, 2}, {70, 80}, {85, 150}, {60, 190}, {25, 195}, {28, 225}, {0, 235}}, Steel); };
 				BSAaaRecipes::ShieldBlock(S.Sim, C, FVector(205, -110, 120), FVector(-1, 0, 0)); } }},
 		{"esquive_lue", {.04f, .1f, .18f, .28f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::ReadDodge(S.Sim, C, Up * 110, Fw); } }},
+		{"rebond_premier_cran", {.03f, .1f, .18f, .28f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::Rebound(S.Sim, C, FVector(45, 25, 105), Fw, Teal, 1.f / 3.f, false); } }},
+		{"rebond_plein", {.03f, .1f, .18f, .28f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::Rebound(S.Sim, C, FVector(45, 25, 105), Fw, Teal, 1.f, false); } }},
+		{"rebond_arme_prete", {.3f, .6f, .9f, 1.2f}, [&, Drip = 0, Next = 0.f](FScene& S, float T) mutable {
+			if (T <= Dt * 1.01f) { Drip = 0; Next = 0.f; }
+			Next -= Dt;
+			if (Next <= 0.f) { Next = BSAaaRecipes::HotWeaponEveryS; BSAaaRecipes::HotWeapon(S.Sim, C, FVector(35, 25, 95), O, Teal, ++Drip); } }},
+		{"rebond_trempe", {.03f, .1f, .18f, .28f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::Rebound(S.Sim, C, FVector(45, 25, 105), Fw, Teal, 0.f, true); BSAaaRecipes::SwordArc(S.Sim, C, Up * 110, Fw, 340, 80, 1, -20, true, Teal); } }},
+		{"rebond_chaleur_perdue", {.05f, .15f, .3f, .5f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::CoolWeapon(S.Sim, C, FVector(35, 25, 95)); } }},
 		{"objet_legendaire", {.08f, .25f, .5f, .8f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::ItemPickup(S.Sim, C, O, FLinearColor(1.f, .55f, .05f), 8.f, .9f, 14, 2.4f, 350.f, 34.f); } }},
 		{"montee_de_niveau", {.06f, .18f, .35f, .55f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { FBSAaaLevelUpLook Look; TArray<FString> Bad; Look.Load(Aaa, Bad); BSAaaRecipes::LevelUp(S.Sim, C, O, Look, FVector(-600, 0, 300)); S.Air.Play(TEXT("level_up"), O, 0.f, C.Stone); } }},
 		{"montee_trois_niveaux", {.06f, .18f, .35f, .55f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { FBSAaaLevelUpLook Look; TArray<FString> Bad; Look.Load(Aaa, Bad); Look = Look.For(3, false); BSAaaRecipes::LevelUp(S.Sim, C, O, Look, FVector(-600, 0, 300)); S.Air.Play(TEXT("level_up"), O, 0.f, C.Stone); } }},

@@ -68,6 +68,7 @@ FString FBSMusicMixer::PlayableTheme(const FString& Name) const
 
 void FBSMusicMixer::Request(const FBSMusicConfig& Cfg, const FString& Theme, const float Layers[3])
 {
+	const bool bChanged = Theme != CurrentTheme;
 	CurrentTheme = Theme;
 	for (int32 L = 0; L < FBSMusicModel::LayerCount; ++L)
 	{
@@ -76,6 +77,8 @@ void FBSMusicMixer::Request(const FBSMusicConfig& Cfg, const FString& Theme, con
 	const int32 Index = Find(Theme);
 	if (Index >= 0)
 	{
+		// Redemandée à chaque image : une piste de fin déjà jouée se tait jusqu'à ce qu'un autre thème passe
+		Themes[Index].bDone = Themes[Index].bDone && !bChanged;
 		StartIfStopped(Index);
 	}
 }
@@ -83,7 +86,7 @@ void FBSMusicMixer::Request(const FBSMusicConfig& Cfg, const FString& Theme, con
 void FBSMusicMixer::StartIfStopped(int32 Index)
 {
 	FBSMusicThemeState& T = Themes[Index];
-	if (T.Mode == EBSMusicMode::None || T.bPlaying)
+	if (T.Mode == EBSMusicMode::None || T.bPlaying || T.bDone)
 	{
 		return;
 	}
@@ -197,6 +200,7 @@ void FBSMusicMixer::Tick(const FBSMusicConfig& Cfg, float Dt, float DuckDbNow, f
 			else
 			{
 				T.bPlaying = false;   // piste de fin : jouée une fois, puis le silence
+				T.bDone = true;
 				T.PositionS = 0.f;
 			}
 		}

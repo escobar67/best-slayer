@@ -470,9 +470,9 @@ LOD_COUNT = 3  # LOD0 + 2 réductions automatiques d'Unreal (héros et boss loin
 
 
 def make_lods(destination, count=LOD_COUNT):
-    """LOD automatiques du SkeletalMesh (réduction du moteur). count = models.json > lods (1 = maillage plein seul :
-    ennemis Tripo de 6 000 triangles, que la réduction par défaut d'Unreal affichait réduits dès 3 à 5 m, contrôle
-    AAA R23). Renvoie le nombre de LOD, ou l'erreur si l'API a changé : le rapport le dit au lieu de bloquer l'import."""
+    """LOD automatiques du SkeletalMesh (réduction du moteur). count = models.json > lods (1 = maillage plein seul : héros,
+    que la réduction par défaut d'Unreal affichait réduits dès 3 à 5 m, contrôle AAA R23 ; ennemis : 3 niveaux, choisis en jeu
+    par la distance, Data/foule_lointaine.json). Renvoie le nombre de LOD, ou l'erreur si l'API a changé : le rapport le dit au lieu de bloquer l'import."""
     try:
         subsystem = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
         for path in unreal.EditorAssetLibrary.list_assets(destination, recursive=False, include_folder=False):

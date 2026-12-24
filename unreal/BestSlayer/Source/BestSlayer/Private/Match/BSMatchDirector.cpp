@@ -10,6 +10,7 @@
 #include "Core/BSProfileSubsystem.h"
 #include "Data/BSAssetPaths.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Engine/GameInstance.h"
@@ -24,6 +25,7 @@
 #include "Hero/Control/BSHeroLensComponent.h"
 #include "Hub/BSForgeSubsystem.h"
 #include "Kismet/GameplayStatics.h"
+#include "Loading/BSRunPreload.h"
 #include "Match/BSMatchBody.h"
 #include "Match/BSMatchBosses.h"
 #include "Match/BSMatchGameMode.h"
@@ -234,7 +236,7 @@ bool ABSMatchDirector::TryStart()
 	ChestModel = nullptr;
 	FBSFlatJson ModelJson;
 	TArray<FString> ModelErrors;
-	BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/match_models.json"), ModelJson, ModelErrors); // sans lui : formes simples
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/match_models.json")), ModelJson, ModelErrors); // sans lui : formes simples
 	const FBSMatchModels Models = FBSMatchModels::Read(ModelJson);
 	for (const FBSEventDef& Def : Run->GetEvents().GetConfig().Events)
 	{
@@ -242,7 +244,7 @@ bool ABSMatchDirector::TryStart()
 	}
 	ChestModel = LoadMarkModel(Models.BreachChest);
 	TArray<FString> ArtErrors;
-	BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), CardArt, ArtErrors); // sans lui : emblème par défaut
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), CardArt, ArtErrors); // sans lui : emblème par défaut
 	WatchHabits(*Found);
 	FBSFlatJson Feel;
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feel, Errors))
@@ -580,7 +582,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 		if (bFailed && bResume) { LeaveFailedResume(); }
 		return;
 	}
-	if (UBSMenuTransit::IsHiding(GetWorld()))
+	if (UBSMenuTransit::IsHiding(GetWorld()) || UBSRunPreload::IsHolding(this))
 	{
 		return; // écran de chargement : la première vague et l'annonce des mutateurs attendent d'être vues
 	}
@@ -1110,6 +1112,11 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 	}
 	if (Order.bTwin) { Spawned->Tags.Add(UBSBossStage::TwinTag); } // il sort de terre : la porte et la caméra restent au premier
 	Spawned->bFinalBoss = Order.bFinal;
+	Spawned->PatienceMult = Order.PatienceMult;
+	Spawned->RiposteCooldownMult = Order.RiposteCooldownMult;
+	Spawned->RecoverMult = Order.RecoverMult;
+	Spawned->HitCapShare = Order.HitCapShare;
+	Spawned->bChains = Order.bChains;
 	Spawned->TeamSize = TeamSize();
 	Spawned->bAllowPhaseTimer = false; // éteint aussi en partie complète : choix de Juan David (unreal/DECISIONS.md, D-01)
 	if (UBSMatchBody* Stand = Spawned->FindComponentByClass<UBSMatchBody>())
@@ -1137,6 +1144,14 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 		if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, Feet, Look.Rotation().Yaw + 35.f, 0.f, false, MatchBossMarkScale)) { Mark->Leave(1.4f); }
 	}
 	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NotifyBoss(Spawned); } // cri d'arrivée compris
+	// À plusieurs : ce que l'équipe peut faire ensemble contre lui, dit à tous
+	const FString Hint = Spawned->TeamSize > 1 && !Order.bTwin ? BossJson.TextOr(Order.Id + TEXT(".coop_hint.text"), FString()) : FString();
+	if (!Hint.IsEmpty())
+	{
+		const FString HintTitle = BossJson.TextOr(Order.Id + TEXT(".coop_hint.title"), TEXT("À plusieurs"));
+		Say(HintTitle, Hint, MatchSayGold, false);
+		OnAllySay.Broadcast(0, HintTitle, Hint, MatchSayGold, FString());
+	}
 }
 
 void ABSMatchDirector::HandleBossDied()

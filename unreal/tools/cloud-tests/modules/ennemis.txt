@@ -6,6 +6,8 @@ Private/Enemies/BSEnemyRules.cpp
 Private/Enemies/BSEnemyBrains.cpp
 Private/Enemies/BSEnemySpecialBrains.cpp
 Private/Enemies/BSEnemyFx.cpp
+Private/Enemies/BSLateAttack.cpp
+Private/Enemies/BSEnemyReaction.cpp
 # Dépendance : images des ennemis (dédoublonné avec le module vfx).
 Private/Vfx/BSVfxTypes.cpp
 Private/Vfx/BSVfxSim.cpp

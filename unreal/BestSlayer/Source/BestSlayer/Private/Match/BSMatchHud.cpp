@@ -11,6 +11,7 @@
 #include "Hero/Control/BSHeroViewComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/Paths.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Bosses/Astrarique/BSAstrarique.h"
 #include "Bosses/BSBossBase.h"
@@ -94,7 +95,7 @@ void ABSMatchHud::BeginPlay()
 	MatchHud = PC ? CreateWidget<UBSMatchHudWidget>(PC, UBSMatchHudWidget::StaticClass()) : nullptr;
 	if (MatchHud)
 	{
-		Pictures = NewObject<UBSMenuTextures>(this);
+		Pictures = UBSMenuSubsystem::PicturesFor(*this);
 		MatchHud->Setup(GetOfferScreen(), Pictures);
 		MatchHud->AddToViewport(10);
 		RunHud = CreateWidget<UBSRunHudWidget>(PC, UBSRunHudWidget::StaticClass());

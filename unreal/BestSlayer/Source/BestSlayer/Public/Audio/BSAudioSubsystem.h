@@ -6,6 +6,7 @@
 #include "Audio/BSMusicMixer.h"
 #include "Audio/BSMusicScenes.h"
 #include "Audio/BSVoiceModel.h"
+#include "Audio/BSWorldSoundRules.h"
 #include "Combat/BSHeroCombatComponent.h"
 #include "Enemies/BSEnemyRules.h"
 #include "Subsystems/WorldSubsystem.h"
@@ -91,6 +92,15 @@ public:
 	/** Éteint la boucle de Source en FadeS (une demi-seconde au plus) : à appeler avant que Source ne parte. */
 	static void EndHum(const AActor* Source, float FadeS = 0.5f);
 
+	/** Boucle qui tient sa place dans le décor (point d'un lieu, `places`), au niveau de son événement ; elle finit avec la partie. */
+	void HumAt(const FVector& At, const FString& EventId);
+	/** Carte dont on entend le sol et les lieux : « hub » hors d'une partie. */
+	FString GetSoundMap() const { return bMenuWorld ? FString(TEXT("hub")) : MapId; }
+	/** Centre de l'arène, au sol. */
+	const FVector& GetStageCenter() const { return StageCenter; }
+	/** Les lieux s'entendent : au hub, ou dans une arène dont la partie est en cours. */
+	bool PlacesSound() const;
+
 	/** Joue l'événement d'audio.json EventId (Blueprint : « Play Sound Event »). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son", meta = (DisplayName = "Play Sound Event"))
 	void PlayEvent(const FString& EventId, FVector Location, bool bSpatial = true);
@@ -99,8 +109,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son", meta = (DisplayName = "Play Sound Cue"))
 	void PlayCue(const FString& CueName, FVector Location, const FString& Who, bool bBoss, bool bSpatial = true);
 
-	/** Le motif « ultime prêt », dans le ton de la musique entendue, sur la prochaine croche ; Fallback sans partition. */
-	void UltimateReady(const FString& Fallback);
+	/** Le motif « ultime prêt », dans le ton de la musique entendue, sur la prochaine croche ; rien sans partition. */
+	void UltimateReady();
 
 	/** Volume d'un bus voulu par le joueur (0..1 ; Musique, Effets, Ambiance, Voix, Interface). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son")
@@ -253,6 +263,8 @@ private:
 		float LengthS = 0.f;
 		float FadeS = 0.f;
 		bool bP4 = false;
+		FString Mouth;
+		int32 Priority = 3;
 	};
 	TArray<FActiveVoice> Active;
 	int64 LastVoiceMs = -1;
@@ -270,7 +282,10 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> MusicComps;
 	TArray<int32> MusicCompTheme;
 	TArray<int32> MusicCompLayer;
-	bool bMusicPaused = false;
+	/** Passe-bas en place (Hz) ; -1 : jamais réglé. */
+	TArray<float> MusicCompHz;
+	/** Passe-bas posé sur la musique, et celui que la vie demande (Hz). */
+	float LowLifeHz = FBSWorldSoundRules::OpenHz;
 
 	TWeakObjectPtr<AActor> Hero;
 	/** Le héros a été choisi (FollowHero) : un autre qui apparaît ne prend pas sa place. */
@@ -321,12 +336,26 @@ private:
 		float Fade = 0.f;
 		float FallS = 0.5f;
 		bool bEnding = false;
+		/** Point du décor (HumAt) : pas d'acteur à suivre, bus de l'événement. */
+		bool bPlaced = false;
+		FString Bus = TEXT("Effets");
 	};
 	TArray<FHum> Hums;
 	void TickHums(float Dt);
 	/** Temps avant le prochain battement de vie basse. */
 	float HeartLeftS = 0.f;
 	void TickHeart(float Dt);
+	/** La musique s'écarte devant les coups (`music_push`) ; creux du moment, déjà diminué du ducking. */
+	FBSMusicPush MusicPush;
+	float MusicDipDb = 0.f;
+	/** Fond et points des lieux remontés entre les vagues, musique baissée en même temps (`places > calm_*`), 0..1. */
+	float Calm = 0.f;
+	void TickCalm(float Dt);
+	/** Remontée du bus Ambiance (dB). */
+	float AmbienceLiftDb() const;
+	/** Attaque préparée par le boss Who le plus près de At ; "" si rien ne se prépare. */
+	FString AttackOf(const FString& Who, const FVector& At) const;
+	FVector StageCenter = FVector::ZeroVector;
 
 	/** Compresseur puis limiteur sur la sortie (`default_bus_layout.tres`, bus Master). */
 	UPROPERTY() TObjectPtr<USoundEffectSubmixPreset> MasterCompressor;

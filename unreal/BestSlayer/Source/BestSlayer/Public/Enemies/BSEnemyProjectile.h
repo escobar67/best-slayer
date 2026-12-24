@@ -49,8 +49,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Orbe") bool IsReflected() const { return Orb.bReflected; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Orbe") float GetDamage() const { return Orb.Damage; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Orbe") FVector GetDirection() const { return Orb.Direction; }
-	/** Vitesse (cm/s), pour la traînée. */
-	UFUNCTION(BlueprintPure, Category = "Best Slayer|Orbe") float GetSpeed() const { return Orb.Speed; }
+	/** Vitesse (cm/s), pour la traînée ; 0 pour une orbe de garde arrêtée. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Orbe") float GetSpeed() const { return Orb.bHolding ? 0.f : Orb.Speed; }
 
 	/** L'orbe part (couleurs de feedback.json > enemy_orb : corps vert acide, cœur clair). */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Orbe") void BP_OnLaunched(FLinearColor BodyColor, FLinearColor CoreColor);
@@ -72,6 +72,11 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	/** Orbe de garde arrêtée : sa ligne de tir annoncée pendant HoldS s, chez l'hôte comme chez l'invité. */
+	void ShowGuard(float HoldS);
+	void HideGuard();
+	float GuardAge = 0.f;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Best Slayer|Orbe")
 	TObjectPtr<USphereComponent> Hurtbox;
@@ -80,6 +85,8 @@ private:
 	void HitHeroes(const FVector& From, const FVector& To);
 	void HitEnemies(const FVector& From, const FVector& To);
 	void Pop(bool bHit);
+	/** Éclat entendu d'un tir de boss ; celui du Tireur a le sien (frappe reçue, mur). */
+	void TellImpact();
 
 	FBSOrbState Orb;
 	FName DamageType = TEXT("faille");
@@ -90,4 +97,8 @@ private:
 	FLinearColor ReflectedColor = FLinearColor(1.f, 0.69f, 0.07f);
 	float StepAccumulator = 0.f;
 	bool bPopped = false;
+	FName GuardKey() const;
+	float GuardTotal = 0.9f;
+	float GuardReachCm = 0.f;
+	bool bGuardShown = false;
 };

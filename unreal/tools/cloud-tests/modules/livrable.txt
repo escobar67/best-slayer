@@ -1,0 +1,27 @@
+# Module livrable (BestSlayer.Livrable.*) : jeu empaqueté, préchargement, machine, cadence, voisins. La fixture lance aussi
+# check_embarque.py : un fichier lu ou un asset nommé qui ne part pas avec le jeu fait échouer la suite.
+Private/Data/BSBundleCheck.cpp
+Private/Tests/BSBundleCheckTest.cpp
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Loading/BSPreloadPlan.cpp
+Private/Loading/BSOpeningRules.cpp
+Private/Tests/BSOpeningTest.cpp
+Private/Progression/BSItemCatalog.cpp
+Private/Progression/BSStatTools.cpp
+Private/UI/Hud/BSRunHudStats.cpp
+Private/UI/Menus/BSMenuCanvas.cpp
+Private/UI/Menus/BSMenuCatalog.cpp
+Private/UI/Menus/BSMenuDraw.cpp
+Private/UI/Menus/BSMenuLoading.cpp
+Private/UI/Menus/BSMenuTexts.cpp
+Private/Tests/BSPreloadPlanTest.cpp
+Private/Core/BSFrameGuard.cpp
+Private/Core/BSMachineProfile.cpp
+Private/Tests/BSMachineTest.cpp
+Private/Enemies/BSCrowdGrid.cpp
+Private/Enemies/BSSeparation.cpp
+Private/Presentation/BSFarCrowd.cpp
+Private/Tests/BSCrowdGridTest.cpp
+Private/Core/BSAwayRules.cpp
+Private/Tests/BSAwayTest.cpp

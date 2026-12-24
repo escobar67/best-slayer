@@ -93,11 +93,11 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
   musique 5) et `AudioMaxChannels=64` (Windows).
 - S09 : à la chute du boss final, le thème du boss s'éteint au lieu de relancer celui des vagues.
 - S10, S17 : sons manquants signalés une fois au journal (`ReportMissingSounds`), puis chaque nouveau manque.
-- S12 : compresseur (−12 dB, 3:1) et limiteur (−0,3 dB) sur la sortie, comme `default_bus_layout.tres`.
+- S12 : compresseur (−6 dB, 2:1 depuis le 2026-12-24) et limiteur (−0,3 dB) sur la sortie, comme `default_bus_layout.tres`.
 - S15 : refus du menu → `ui.refuse` (son propre depuis le contrôle n° 3, voir plus bas).
 - Non faits : S07 (kit du Fantassin pas encore en partie). S08 : voir « Musique propre à Unreal ».
 - Faits le 2026-12-24 : S11 (`UBSAudioSubsystem::Hum`, boucle `portal_hum` collée au repère de la Faille, chez l'invité et au
-  tutoriel aussi), S14 (`ue_card_hover_*`, `ue_offer_open_1` ; choisir garde `card_pick_1.wav`), S16 (`low_health`, battement
+  tutoriel aussi), S14 (survol, `ue_offer_open_1` ; choisir garde `card_pick_1.wav`), S16 (`low_health`, battement
   propre à Unreal, rythme de `FBSAudioRules::LowHealthBeat`). À écouter sur le PC.
 
 ## Contrôle AAA n° 3 du 2026-12-23 (`/mnt/project-files/unreal/controle-aaa-tour2/17-sons.md`)
@@ -161,6 +161,35 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - **Ultime prêt** : `UBSAudioSubsystem::UltimateReady` joue `mus_ultime_<tonique>` dans le ton du thème, sur la croche suivante.
 - **Ajouter un thème** : la piste dans `assets/audio/music` ou `Audio/music`, une ligne dans `couches.py > THEMES`, puis tempo et
   tonique dans `music_score`. Un nouveau boss : aussi `motif.py > BOSS`, `boss_hold_s` et ses deux événements.
+
+## Audit du 2026-12-24 (`audits/exterieur-2026-12-24/4-son.md`) : le corps, le danger, les lieux
+
+- Règles pures : `BSWorldSoundRules` (tests `BestSlayer.Audio.Corps/Danger/Lieux/Mixage`). Branchement :
+  `UBSWorldSoundSubsystem`, qui observe et ne touche à rien ; l'invité en coop entend donc la même chose sans message réseau.
+- Corps (S2) : le pas tombe quand le pied se pose (os `LeftFoot` / `RightFoot`), sinon tous les `stride_m`. Son = sol de la
+  carte × poids du corps, plus la tenue du héros. Sévère flotte : pas de pas, sa robe seulement. Table : `bodies`.
+- Voix sans mots (S1) : `voix_<héros>_<moment>`, une seule bouche par héros (`mouth`) : la douleur coupe l'effort, jamais
+  l'inverse. `voices > on` : false les éteint toutes ; la mort s'entend quand même (`mort_corps_<héros>`, bus Effets). Un
+  seul acteur par héros : fiches dans `voices > casting`, tenues par `check_sounds.py`. Souffles : 10 à 15 par minute.
+- Compétence prête (S10) : un grain. Il ne se perd jamais : plus bas (`ready > soft_db`) si le joueur enchaîne (`quiet_s`) ou
+  s'il vient de sonner (`gap_s`). `min_s` reste sous la plus courte recharge de `assets/data/heroes/*.json` (test).
+- Blessure : trois tailles selon la vie vraiment perdue. En coop, l'hôte l'envoie : `UBSMatchHeroRig::SoundHurt` (moi) et
+  `BSNetMateFx::Hurt` (l'allié). Le coup rejoué chez l'invité ne sonne pas lui-même (`bHurtSoundElsewhere`).
+- Attaque de boss (S7) : `bos_<boss>_windup_<attaque>` + courte signature `telegraph_court_<boss>`. **Attaque sans geste
+  dédié : le jeu joue la longue annonce `telegraph_<boss>`** ; rien à déclarer. Un ennemi nouveau frappe avec `ennemi_frappe`
+  (`enemy_strikes > *`). `check_sounds.py` liste les attaques qui attendent leur son.
+- Raté de peu (S9) : `near_miss`. Frappe : l'ennemi est suivi tant qu'il frappe ; il faut qu'il soit passé à moins de
+  `reach_m` et que rien n'ait touché. Tir : il faut qu'il soit passé et vole encore (`CanReceiveHeroHit`), donc ni éclaté sur
+  moi, ni sur un mur, ni renvoyé. Un ennemi nouveau se déclare dans `reach_m`.
+- Lieux (S13) : `places > maps > <carte>`, repère des fiches d'arène. Sans `every_s` : boucle placée. Avec : événement rare.
+  Entre les vagues le fond monte (`calm_lift_db`) et la musique descend (`calm_music_db`).
+- Mixage (S14) : la musique s'écarte devant P1 et P2 par une enveloppe (`music_push`), pas par la chaîne latérale du
+  moteur : `FSubmixEffectDynamicsProcessorSettings` sait le faire, mais il faut un asset de submix pour la musique, qu'on
+  ne peut pas créer sans l'éditeur. Compresseur général calmé (`master`) : −6 dB, 2:1.
+  `budget_db_s` : une annonce seule a ses 6 dB, un combat de boss ne prend qu'environ 0,7 dB de moyenne (calcul). Les coups de
+  boss ne creusent plus rien : leur annonce l'a déjà fait. L'ancien `DuckDb` du modèle ne sert que si `music_push` est éteint.
+  Vie basse (S19) : `low_life_filter`.
+- Contrôle : `python3 unreal/tools/check_sounds.py --mesures`. Refaire les sons : `derive_world_sounds.py`.
 
 ## Reste à faire (hors de ce dossier)
 

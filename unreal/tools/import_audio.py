@@ -8,7 +8,7 @@ Source unique : assets/audio/ du dépôt Godot (rien n'est copié dans le dépô
 - assets/audio/music/<nom>.<wav|ogg|mp3> → /Game/BestSlayer/Audio/music/<nom>
 C'est le chemin que lit UBSAudioSubsystem (BSAssetPaths : res://assets/audio/<dossier>/<nom>.<ext>).
 assets/audio/music/_local/ (musiques privées, non versionnées) est ignoré.
-Sons propres à Unreal : unreal/BestSlayer/Audio/sfx/ue_*.wav (unreal/tools/derive_sounds.sh) → /Game/BestSlayer/Audio/sfx/ ;
+Sons propres à Unreal : unreal/BestSlayer/Audio/sfx/ue_*.wav (unreal/tools/derive_sounds.sh) et ue_*.ogg (derive_world_sounds.py) → /Game/BestSlayer/Audio/sfx/ ;
 leurs événements sont dans unreal/BestSlayer/Data/audio_cues.json > audio_overlay (même format qu'audio.json, prioritaires).
 Musique propre à Unreal (unreal/tools/music/construire.py) : couches unreal/BestSlayer/Audio/music/<thème>_{0,1,2}.ogg, préférées
 à la piste unique, et fins de partie bs_*.ogg (audio_cues.json > audio_overlay > music_score > end_themes, sans boucle)
@@ -128,8 +128,8 @@ def import_all():
         else:
             asset.set_editor_property("looping", name in looping)
             asset.set_editor_property("priority", priority.get(name, 1.0))
-            if name in presence_files:
-                # Boucle de présence lancée à 0 puis montée en fondu : jamais virtualisée (garde son décalage de départ)
+            if name in presence_files or name in looping:
+                # Boucle lancée à 0 puis montée en fondu (présence de boss, lieu_*, fond) : sans ça le moteur la coupe
                 asset.set_editor_property("virtualization_mode", unreal.VirtualizationMode.PLAY_WHEN_SILENT)
         unreal.EditorAssetLibrary.save_loaded_asset(asset)
         report["imported"].append({"asset": object_path, "duration_s": round(asset.get_editor_property("duration"), 3)})

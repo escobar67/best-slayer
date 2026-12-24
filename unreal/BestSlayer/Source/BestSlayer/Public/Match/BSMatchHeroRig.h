@@ -11,6 +11,7 @@
 #include "Vfx/BSVfxFeedback.h"
 #include "BSMatchHeroRig.generated.h"
 
+struct FBSHeroReflexEvent;
 class ACharacter;
 class UBSBrecheComponent;
 class UBSDemain9KitComponent;
@@ -189,6 +190,10 @@ public:
 	bool WasStaggered() const { return bLastStaggered; }
 	/** Coup encaissé sans étourdissement, dit par l'hôte : entendu et montré, sans interrompre le geste. bRumble : la manette le sent. */
 	void TellHurt(const FVector& From, bool bRumble = false);
+	/** Son d'un coup reçu, à la taille de la part de vie perdue ; négative : inconnue, taille moyenne. */
+	void SoundHurt(float Share) const;
+	/** Vrai pendant qu'un coup de l'hôte est rejoué ici avec un dégât de façade : le message du coup a déjà le son. */
+	bool bHurtSoundElsewhere = false;
 	/** Un coup a porté : compté, entendu, senti dans la manette, puis annoncé par OnHit. */
 	void Land(const FBSMatchHit& Hit);
 	/** Compte un coup : total de la partie, et étiquette pour l'écran de fin. */
@@ -281,6 +286,8 @@ private:
 	void HandleItemHit(const FBSItemHitInfo& Hit);
 	void HandleFantassinEvent(const FBSCombatEventData& Event);
 	void HandleFantassinKit(const FBSFantassinEventData& Event);
+	/** Frappe au rebond : son et étincelles du clic juste et de la Trempe. */
+	void HandleReflex(const FBSHeroReflexEvent& Event);
 	void NoteDodge();
 	void HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage);
 	UFUNCTION() void HandleRosterHit(const FBSRosterHitInfo& Hit);

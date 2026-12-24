@@ -178,6 +178,20 @@ void FBSMusicModel::BossLayers(const FBSMusicConfig& Cfg, bool bIntro, int32 Pha
 	DeadCut(bHeroDead, Out);
 }
 
+void FBSMusicModel::BossMelee(const FBSMusicConfig& Cfg, float Intensity, float InOut[3])
+{
+	const float From = Cfg.Score.BossMelee[0], Full = Cfg.Score.BossMelee[1];
+	if (!Cfg.Score.bOn || Full <= From)
+	{
+		return;
+	}
+	const float K = FMath::Clamp((Intensity - From) / (Full - From), 0.f, 1.f);
+	for (int32 I = 0; I < LayerCount; ++I)
+	{
+		InOut[I] = FMath::Max(InOut[I], InOut[I] + (Cfg.BossLastLayers[I] - InOut[I]) * K);
+	}
+}
+
 void FBSMusicModel::BossPhaseOf(float HealthRatio, const TArray<float>& Thresholds, int32& OutPhase, int32& OutCount)
 {
 	int32 Count = 1;

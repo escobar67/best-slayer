@@ -216,6 +216,16 @@ struct BESTSLAYER_API FBSEnemyAIData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float WallSlamMaxNormalZ = 0.5f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float WallSlamStun = 1.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float WallSlamEliteStun = 0.5f;
+	/** Sursaut et jauge de rupture (`ai > hit_reaction`, `ai > poise`), sous « groupe.clé » ; vide : les ennemis n'encaissent pas. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Reactions;
+	/** Étiquettes des coups finaux des héros (`ai > hit_reaction > heavy_tags`). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<FName> FinalHitTags;
+
+	float GetReaction(FName Key, float Default = 0.f) const
+	{
+		const float* Found = Reactions.Find(Key);
+		return Found ? *Found : Default;
+	}
 };
 
 /** Une attaque de boss (`bosses.json > <id> > attacks > <attaque>`). Durées en s, distances en m. */
@@ -272,6 +282,8 @@ struct BESTSLAYER_API FBSBossCommonData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> StaggerTagGains;
 	/** Onde du changement de phase (push_radius m, push_speed m/s, push_time s). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> PhaseChange;
+	/** Joueur collé au boss (réglage Unreal `contact` : gap m, patience s, rear_deg, rear_reach m) ; vide = pas de riposte. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Contact;
 	/** Coop (`coop`) : PV et seuil de déséquilibre × (1 + part × héros en plus). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float CoopHealthPerHero = 0.75f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float CoopStaggerPerHero = 0.5f;

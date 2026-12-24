@@ -5,6 +5,7 @@
 #include "Audio/BSMusicMixer.h"
 #include "Audio/BSMusicModel.h"
 #include "Audio/BSMusicScenes.h"
+#include "Audio/BSWorldSoundRules.h"
 #include "Audio/BSVoiceModel.h"
 #include "BSAudioTestData.h"
 #include "BSTestMacros.h"
@@ -192,7 +193,7 @@ BS_TEST(FBSAudioTablesTest, "BestSlayer.Audio.Choix.ParTypeEtParBoss")
 	FBSAudioRules::ImpactLayers(Cfg, EBSImpactTarget::Hero, TEXT("fantassin"), false, false, 12, Layers);
 	BS_EQ("héros touché : rien", Layers.Num(), 0);
 	BS_TRUE("feu", FBSAudioRules::DamageTypeEvent(Cfg, TEXT("feu")) == FString(TEXT("impact_feu")));
-	BS_TRUE("la foudre attend son son", FBSAudioRules::DamageTypeEvent(Cfg, TEXT("foudre")).IsEmpty());
+	BS_TRUE("foudre (S12)", FBSAudioRules::DamageTypeEvent(Cfg, TEXT("foudre")) == FString(TEXT("impact_foudre")) && Cfg.HasEvent(TEXT("impact_foudre")));
 	BS_TRUE("ambiance de La Fonderie déclarée", Cfg.HasEvent(BSAudioTestData::FonderieAmbience()));
 	BS_TRUE("esquive lue déclarée", Cfg.HasEvent(BSAudioTestData::ReadDodgeSound()));
 	BS_PASS;
@@ -318,7 +319,8 @@ BS_TEST(FBSAudioCuesTest, "BestSlayer.Audio.Choix.DeclencheursAudioCues")
 		Any.Who = Cue.StartsWith(TEXT("enemy.")) ? FString(TEXT("tireur")) : (Any.bBoss ? FString(TEXT("contremaitre")) : FString(TEXT("fantassin")));
 		FBSAudioRules::ResolveCue(Cfg, Cues, Cue, Any, Out);
 		const bool bOptional = Cue == FString(TEXT("hero.ult_windup")) || Cue == FString(TEXT("hero.ult_release"))
-			|| Cue == FString(TEXT("hero.blade_throw")) || Cue == FString(TEXT("hero.blade_catch"));
+			|| Cue == FString(TEXT("hero.blade_throw")) || Cue == FString(TEXT("hero.blade_catch"))
+			|| Cue == FString(TEXT("enemy.strike"));   // le Tireur frappe par son tir (enemy.shot)
 		BS_TRUE("le déclencheur joue un son", bOptional || Out.Num() > 0);
 	}
 	BS_PASS;
@@ -350,6 +352,16 @@ BS_TEST(FBSAudioOverlayTest, "BestSlayer.Audio.Choix.SonsPropresUnreal")
 		const TArray<FString>* Impacts = Cfg.EnemyImpacts.Find(Who);
 		BS_TRUE("impacts propres", Impacts != nullptr && Impacts->Num() == 2);
 	}
+	// Frappe au rebond : un son à elle par annonce, jamais celui d'une reprise d'arme, d'un renvoi ou d'un critique
+	TSet<FString> Forged;
+	for (const TCHAR* Cue : {TEXT("hero.rebound_first"), TEXT("hero.rebound"), TEXT("hero.rebound_full"), TEXT("hero.temper"), TEXT("hero.heat_lost")})
+	{
+		FBSAudioRules::ResolveCue(Cfg, Cues, Cue, Ui, Out);
+		const FBSSoundEventDef* Own = Out.Num() == 1 ? Cfg.FindEvent(Out[0]) : nullptr;
+		BS_TRUE("rebond : son propre", Own != nullptr && Own->Files.Num() == 1 && Own->Files[0].StartsWith(TEXT("ue_")));
+		if (Own != nullptr) { Forged.Add(Own->Files[0]); }
+	}
+	BS_EQ("rebond : cinq annonces, cinq sons", Forged.Num(), 5);
 	const FBSSoundEventDef* Heal = Cfg.FindEvent(TEXT("soigneur_soin"));
 	BS_TRUE("soin : plus le son des récompenses", Heal != nullptr && !Heal->Files.Contains(TEXT("level_up_1.wav")) && !Heal->Files.Contains(TEXT("gem_1.wav")));
 	int32 Count = 0;
@@ -647,6 +659,72 @@ BS_TEST(FBSMusicEndSilenceTest, "BestSlayer.Audio.Musique.FinDePartieEteintLAnci
 	BS_TRUE("l'ancien thème est muet dans la coupure (1,2 s avant)", GoneAt > 0.f && GoneAt < M.Score.CutFadeS + 0.05f);
 	BS_TRUE("il est arrêté", !Mix.Theme(Mix.Find(TEXT("arena"))).bPlaying);
 	BS_TRUE("la victoire garde son attaque", WonAt > 0.f && WonAt < 0.1f);
+	BS_PASS;
+}
+
+// Redemandée à chaque image pendant une minute, la piste de fin ne part qu'une fois (4 départs avant)
+BS_TEST(FBSMusicEndOnceTest, "BestSlayer.Audio.Musique.PisteDeFinJoueeUneFois")
+{
+	const FBSMusicConfig& M = BSAudioTestData::Config().Music;
+	FBSMusicMixer Mix;
+	FBSMusicScenes Scenes;
+	BSMusicTestKit::Start(M, Mix);
+	const int32 Won = Mix.AddTheme(M.EndVictory, EBSMusicMode::Single, 16.79f, false);
+	FBSMusicMoment Now;
+	Now.bOver = true;
+	int32 Starts = 0;
+	const auto Minute = [&]()
+	{
+		for (int32 K = 0; K < 3600; ++K)
+		{
+			BSMusicTestKit::Step(M, Mix, Scenes, Now, *M.EndVictory);
+			Starts += Mix.Starts().Contains(Won) ? 1 : 0;
+			Mix.ClearCommands();
+		}
+	};
+	Minute();
+	BS_EQ("un seul départ en 60 s", Starts, 1);
+	BS_TRUE("puis le silence", !Mix.Theme(Won).bPlaying);
+	Now.bOver = false;
+	for (int32 K = 0; K < 300; ++K) { BSMusicTestKit::Step(M, Mix, Scenes, Now, TEXT("arena")); }
+	Mix.ClearCommands();
+	Now.bOver = true;
+	Minute();
+	BS_EQ("à la partie suivante, elle rejoue une fois", Starts, 2);
+	BS_PASS;
+}
+
+BS_TEST(FBSMusicBossMeleeTest, "BestSlayer.Audio.Musique.LaMeleeRemplitLePont")
+{
+	const FBSMusicConfig& M = BSAudioTestData::Config().Music;
+	float Calm[3], Melee[3], Last[3];
+	FBSMusicModel::BossLayers(M, false, 1, 3, false, Calm);
+	FBSMusicModel::BossLayers(M, false, 1, 3, false, Melee);
+	FBSMusicModel::BossMelee(M, 0.2f, Calm);
+	FBSMusicModel::BossMelee(M, 0.9f, Melee);
+	FBSMusicModel::BossLayers(M, false, 3, 3, false, Last);
+	BS_NEAR("boss seul, phase 1 : la relève reste en retrait", Calm[2], M.Score.BossFirst[2], 1e-4);
+	for (int32 L = 0; L < 3; ++L) { BS_NEAR("mêlée forte : comme la dernière phase", Melee[L], Last[L], 1e-4); }
+	BS_NEAR("dernière phase : relève entière, le pont ne baisse plus", Last[2], 1.f, 1e-4);
+	BS_PASS;
+}
+
+// Les baisses de la musique ne s'additionnent pas : creux des annonces, vie basse, calme, pause, motifs
+BS_TEST(FBSMusicDipsTest, "BestSlayer.Audio.Mixage.LesBaissesNeSAdditionnentPas")
+{
+	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
+	const float Open = FBSWorldSoundRules::OpenHz;
+	BS_NEAR("vie haute : creux entier", FBSWorldSoundRules::PushUnderFilter(-6.f, Open, Cfg.LowLife), -6.f, 1e-3);
+	BS_NEAR("vie basse, filtre fermé : 2,1 dB au lieu de 6", FBSWorldSoundRules::PushUnderFilter(-6.f, Cfg.LowLife.Hz, Cfg.LowLife), -2.1f, 0.01f);
+	BS_NEAR("pause, en couches : claire même à vie basse", FBSWorldSoundRules::MusicHz(true, true, Cfg.LowLife.Hz, 900.f), Open, 1e-3);
+	BS_NEAR("pause, piste unique : étouffée", FBSWorldSoundRules::MusicHz(true, false, Open, 900.f), 900.f, 1e-3);
+	for (const TCHAR* Id : {TEXT("mus_boss_astrarique"), TEXT("mus_phase_contremaitre"), TEXT("mus_ultime_11")})
+	{
+		const FBSSoundEventDef* Ev = Cfg.FindEvent(Id);
+		FBSMusicPush P;
+		if (Ev != nullptr) { P.Feed(Cfg.MusicPush, Id, Ev->Priority, 0.f); }
+		BS_TRUE("un motif est de la musique : il ne la creuse pas", Ev != nullptr && P.Tick(Cfg.MusicPush, 0.03f) > -0.001f);
+	}
 	BS_PASS;
 }
 

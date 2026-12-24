@@ -38,6 +38,8 @@ struct BESTSLAYER_API FBSMusicThemeState
 	bool bLoop = true;
 	/** Vient de partir de son premier temps : monte en `enter_fade_s` jusqu'à sa cible. */
 	bool bEntering = false;
+	/** Piste sans boucle jouée jusqu'au bout : ne repart qu'après un autre thème. */
+	bool bDone = false;
 };
 
 class BESTSLAYER_API FBSMusicMixer

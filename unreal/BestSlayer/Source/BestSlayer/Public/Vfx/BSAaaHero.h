@@ -60,6 +60,12 @@ struct BESTSLAYER_API FBSAaaHeroLights
 	TArray<FBSAaaGlowLight> Glows;
 
 	bool Load(const FBSFlatJson& Feedback, const FBSFlatJson& Hero, TArray<FString>& OutErrors);
+	/** Lueur de l'arme selon la chaleur de la Frappe au rebond (0 à 1) : elle monte, puis bat deux fois par seconde quand tout est plein. */
+	static float WarmthOf(float Heat, double Seconds)
+	{
+		if (Heat < 1.f) { return 1.f + 0.6f * FMath::Max(Heat, 0.f); }
+		return 2.6f + 0.8f * static_cast<float>(FMath::Sin(FMath::Fmod(Seconds, 1.0) * 4.0 * 3.14159265358979));
+	}
 	/** Place de la lumière clé (de côté et au-dessus de l'axe caméra) et du liseré (derrière le héros). */
 	FVector KeyAt(const FVector& Feet, const FVector& CameraFwd) const;
 	FVector AccentAt(const FVector& Feet, const FVector& CameraFwd) const;

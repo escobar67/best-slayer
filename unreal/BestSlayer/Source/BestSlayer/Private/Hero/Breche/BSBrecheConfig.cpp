@@ -59,6 +59,7 @@ bool FBSBrecheConfig::Parse(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	B.HitstopHurtMs = F.Int(TEXT("hitstop_ms.hurt"));
 	// Dash propre au héros : le bélier (`breche.json > dash` : speed, ticks)
 	B.ApplyHeroDash(Hero);
+	B.ReadReflex(Hero, Controller);
 	Out.Armor = B.Armor;
 
 	Out.ComboDamage = H.Nums(TEXT("attack.combo_damage"), 3);
@@ -175,6 +176,8 @@ bool FBSBrecheConfig::Parse(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	Out.HitstopUltimateMs = F.Int(TEXT("hitstop_ms.ultimate"));
 	Out.ShakeHit = F.Num(TEXT("shake.hit"));
 	Out.ShakeFinisher = F.Num(TEXT("shake.finisher"));
+	Out.HitstopTemperMs = F.OptInt(TEXT("hitstop_ms.temper"), Out.HitstopHeavyMs);
+	Out.ShakeTemper = F.Opt(TEXT("shake.temper"), Out.ShakeFinisher);
 	Out.ShakeUltimate = F.Num(TEXT("shake.ultimate"));
 	Out.KickLightM = F.Num(TEXT("shake.kick.light_m"));
 	Out.KickFinisherM = F.Num(TEXT("shake.kick.finisher_m"));

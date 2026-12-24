@@ -1,6 +1,7 @@
 #include "Animation/BSAnimationData.h"
 
 #include "Data/BSGameDataLoader.h"
+#include "Data/BSGamePaths.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "Misc/Paths.h"
@@ -285,7 +286,7 @@ namespace
 
 FString BSAnimationData::DefaultPath()
 {
-	return FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/animation.json"));
+	return BSGamePaths::Project(TEXT("Data/animation.json"));
 }
 
 bool BSAnimationData::LoadHero(const FString& AnimPath, const FString& DataDir, FName HeroId, const FClipResolver& Resolver,
@@ -522,6 +523,60 @@ bool BSAnimationData::LoadEnemy(const FString& AnimPath, const FString& DataDir,
 	return OutErrors.Num() == ErrorsBefore;
 }
 
+namespace
+{
+	/** Gestes propres des ripostes : boss_gestures.json, à côté d'animation.json. Fichier absent : aucun geste. */
+	void AnimReadGestures(const FString& File, const FString& BossId, const BSAnimationData::FClipResolver& Resolver, FBSBossAnimConfig& Out, TArray<FString>& OutErrors)
+	{
+		if (!FPaths::FileExists(File))
+		{
+			return;
+		}
+		const TSharedPtr<FJsonObject> Root = FBSGameDataLoader::ReadJsonFile(File, OutErrors);
+		AnimJsonNum(Root, TEXT("release_s"), Out.GestureReleaseS);
+		const TSharedPtr<FJsonObject> Boss = AnimJsonChild(AnimJsonChild(Root, TEXT("bosses")), *BossId);
+		if (!Boss.IsValid())
+		{
+			return;
+		}
+		for (const auto& Pair : Boss->Values)
+		{
+			const FString Key(*Pair.Key);
+			const TSharedPtr<FJsonObject> G = AnimJsonChild(Boss, *Key);
+			if (!G.IsValid())
+			{
+				continue;
+			}
+			FBSBossGesture Gesture;
+			G->TryGetStringField(TEXT("clip"), Gesture.Clip);
+			AnimJsonNum(G, TEXT("from"), Gesture.From);
+			AnimJsonNum(G, TEXT("to"), Gesture.To);
+			AnimJsonNum(G, TEXT("settle_s"), Gesture.SettleS);
+			AnimJsonRange(G, TEXT("shake"), Gesture.ShakeDeg, Gesture.ShakeHz);
+			if (const TSharedPtr<FJsonObject> Turns = AnimJsonChild(G, TEXT("turns")))
+			{
+				for (const auto& Bone : Turns->Values)
+				{
+					const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
+					const FString Name(*Bone.Key);
+					double V[3] = {};
+					if (Turns->TryGetArrayField(*Name, Arr) && Arr && Arr->Num() == 3 && (*Arr)[0]->TryGetNumber(V[0]) && (*Arr)[1]->TryGetNumber(V[1]) && (*Arr)[2]->TryGetNumber(V[2]))
+					{
+						FBSBossTurn Turn;
+						Turn.Bone = FName(*Name);
+						Turn.Deg = FVector(V[0], V[1], V[2]);
+						Gesture.Turns.Add(Turn);
+					}
+				}
+			}
+			if (!Out.SetGesture(Key, AnimResolve(Resolver, Gesture.Clip, false), Gesture))
+			{
+				OutErrors.Add(FString::Printf(TEXT("boss_gestures.json : %s > %s, clip « %s » introuvable"), *BossId, *Key, *Gesture.Clip));
+			}
+		}
+	}
+}
+
 bool BSAnimationData::LoadBoss(const FString& AnimPath, const FString& DataDir, FName BossId, const TArray<FName>& Attacks,
 	const FClipResolver& Resolver, FBSBossAnimConfig& Out, TArray<FString>& OutErrors)
 {
@@ -565,6 +620,7 @@ bool BSAnimationData::LoadBoss(const FString& AnimPath, const FString& DataDir, 
 			Out.Set(Name, Clip);
 		}
 	}
+	AnimReadGestures(FPaths::GetPath(AnimPath) / TEXT("boss_gestures.json"), Out.BossId, Resolver, Out, OutErrors);
 	if (!Out.Find(TEXT("idle")))
 	{
 		OutErrors.Add(FString::Printf(TEXT("bosses : clip « idle » introuvable dans le modèle de %s"), *BossId.ToString()));

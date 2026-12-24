@@ -238,9 +238,10 @@ void ABSTrainingController::LockHero(bool bLocked) const
 	}
 }
 
-void ABSTrainingController::OpenPause()
+void ABSTrainingController::OpenPause(const FString& Away)
 {
 	FBSMenuRun Run;
+	Run.Away = Away;
 	Run.bTraining = true;
 	Run.bHub = false;
 	if (const UBSMatchHeroRig* R = UBSMatchHeroRig::Of(GetPawn()))
@@ -417,7 +418,7 @@ void ABSTrainingController::PlaySound(EBSMenuSound Sound) const
 	{
 	case EBSMenuSound::Focus: break;
 	case EBSMenuSound::Accept: Name = TEXT("ui.card_pick"); break;
-	case EBSMenuSound::Back: Name = TEXT("skill_hover"); break;
+	case EBSMenuSound::Back: Name = TEXT("ui.back"); break;
 	case EBSMenuSound::Refuse: Name = TEXT("ui.refuse"); break;   // « non » distinct de la validation (audio_cues.json)
 	case EBSMenuSound::Open: Name = TEXT("ui.offer_open"); break;
 	case EBSMenuSound::HeroFocus: Name = TEXT("hero_hover"); break;

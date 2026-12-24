@@ -163,6 +163,7 @@ bool UBSRosterKitComponent::LoadData(TArray<FString>& OutErrors)
 	Presentation.HitstopReturnMaxM = F.Num(TEXT("hitstop_return.max_m"));
 	Presentation.FreezeShakeM = F.Num(TEXT("hitstop_freeze.shake_m"));
 	Presentation.FreezeShakeHz = F.Num(TEXT("hitstop_freeze.shake_hz"));
+	Presentation.Impact.Read([&F](const TCHAR* Path, float Default) { return F.Opt(Path, Default); });
 	FeelValues.Reset();
 	for (const FBSFlatJson::FEntry& Entry : Data.Feedback.Entries)
 	{
@@ -212,8 +213,10 @@ void UBSRosterKitComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 void UBSRosterKitComponent::ResetFeedback()
 {
 	Hitstop = FBSHitstopModel(Presentation.HitstopBudgetMs);
+	Hitstop.Tiers = Presentation.Impact.Tiers;
 	Shake = FBSShakeModel();
 	Shake.MaxOffset = Presentation.ShakeMaxOffset;
+	Shake.Along = Presentation.Impact.Along;
 	Shake.MaxRollDeg = Presentation.ShakeMaxRollDeg;
 	Shake.Decay = Presentation.ShakeDecayPerS;
 	Kick = FBSCameraKickModel();
@@ -390,6 +393,13 @@ void UBSRosterKitComponent::FlushAfterTick()
 	DeferredHits.Reset();
 	// Un abonné qui fait réapparaître le héros périme le reste du lot (ResetCount)
 	const int32 ResetBefore = ResetCount;
+	if (FBSHeroBody* Body = KitMutableBody())
+	{
+		for (const FBSHeroReflexEvent& Reflex : Body->Reflex.TakeEvents())
+		{
+			OnHeroReflex.Broadcast(Reflex);
+		}
+	}
 	for (const FBSRosterHitInfo& Info : Hits)
 	{
 		if (ResetCount == ResetBefore)
@@ -830,6 +840,7 @@ float UBSRosterKitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		StartHitstop(R.HitstopMs, nullptr);
 		if (R.Trauma > 0.f)
 		{
+			Shake.Axis = KickScreenDir(GetOwner()->GetActorLocation() - Packet.From);
 			Shake.Add(R.Trauma);
 		}
 	}
@@ -951,12 +962,15 @@ void UBSRosterKitComponent::ApplyRespawn(const FVector& ActorLocationCm, float I
 void UBSRosterKitComponent::PlayFeel(const FString& HitstopKey, const FString& ShakeKey, const FString& KickKey, uint64 TargetId,
 	const FVector& Dir)
 {
-	const float FreezeMs = HitstopKey.IsEmpty() ? 0.f : FeelValues.FindRef(TEXT("hitstop_ms.") + HitstopKey);
+	const float* const Tuned = HitstopKey.IsEmpty() ? nullptr : FeelValues.Find(TEXT("hitstop_ms.") + HitstopKey);
+	// « heavy_crit » n'existe que dans les réglages : sans lui, le critique ordinaire
+	const float FreezeMs = Tuned ? *Tuned : HitstopKey == TEXT("heavy_crit") ? FeelValues.FindRef(TEXT("hitstop_ms.crit")) : 0.f;
 	const float Trauma = ShakeKey.IsEmpty() ? 0.f : FeelValues.FindRef(TEXT("shake.") + ShakeKey);
 	const float KickM = KickKey.IsEmpty() ? 0.f : FeelValues.FindRef(TEXT("shake.kick.") + KickKey + TEXT("_m"));
 	StartHitstop(FMath::RoundToInt(FreezeMs), FindActor(TargetId));
 	if (Trauma > 0.f)
 	{
+		Shake.Axis = KickScreenDir(Dir);
 		Shake.Add(Trauma);
 	}
 	if (KickM > 0.f)
@@ -1011,6 +1025,7 @@ void UBSRosterKitComponent::FreezeActor(AActor* Actor, bool bShakeTarget, const 
 		Entry.FrozenRotation = Mesh->GetComponentQuat();
 		Entry.bShake = bShakeTarget;
 		Entry.ShakeDir = ShakeDir;
+		Entry.FrozenAt = NowSeconds();
 		Mesh->bPauseAnims = true;
 		if (Existing)
 		{
@@ -1041,9 +1056,9 @@ void UBSRosterKitComponent::UpdateFrozen()
 		{
 			// La cible encaisse : elle tremble dans l'axe du coup (feedback.json > hitstop_freeze)
 			FVector Tremble = FVector::ZeroVector;
-			if (F.bShake && Presentation.FreezeShakeHz > 0.f)
+			if (F.bShake)
 			{
-				Tremble = F.ShakeDir * (FMath::Sin(Now * 2.0 * UE_DOUBLE_PI * Presentation.FreezeShakeHz) * Presentation.FreezeShakeM * RosterCm);
+				Tremble = F.ShakeDir * (BSHitstopReturn::Recoil(Now, Now - F.FrozenAt, Presentation.Impact.PunchM, Presentation.FreezeShakeM, Presentation.FreezeShakeHz) * RosterCm);
 			}
 			Mesh->SetWorldLocationAndRotation(F.FrozenWorld + Tremble, F.FrozenRotation);
 			continue;

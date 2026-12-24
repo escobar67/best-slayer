@@ -3,6 +3,7 @@
 #include "Data/BSDataTuning.h"
 #include "BestSlayer.h"
 #include "Data/BSAssetPaths.h"
+#include "Data/BSGamePaths.h"
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -397,7 +398,8 @@ bool FBSGameDataLoader::ParseEnemy(FName Id, const TSharedPtr<FJsonObject>& Json
 	ReadNumberMap(Json, Out.Numbers);
 	ReadFlatNumberArrays(Json, Out.Numbers);
 	// Réglages d'apparence du type (Volant, Fissureur) : « look.<clé> », « fissure_look.<clé> »
-	for (const TCHAR* Group : {TEXT("look"), TEXT("fissure_look")})
+	// Deuxième attaque et jauge de rupture : « late_attack.<clé> », « poise.<clé> »
+	for (const TCHAR* Group : {TEXT("look"), TEXT("fissure_look"), TEXT("late_attack"), TEXT("poise")})
 	{
 		const TSharedPtr<FJsonObject>* Look = nullptr;
 		if (!Json->TryGetObjectField(Group, Look) || !Look)
@@ -406,10 +408,13 @@ bool FBSGameDataLoader::ParseEnemy(FName Id, const TSharedPtr<FJsonObject>& Json
 		}
 		const FString Prefix = FString(Group) + TEXT(".");
 		ReadNumbersDeep(*Look, Prefix, Out.Numbers);
-		FString Rock;
-		if ((*Look)->TryGetStringField(TEXT("rock_tint"), Rock) && Rock.StartsWith(TEXT("#")))
+		for (const TCHAR* Key : {TEXT("rock_tint"), TEXT("color")})
 		{
-			Out.Colors.Add(FName(*(Prefix + TEXT("rock_tint"))), FLinearColor::FromSRGBColor(FColor::FromHex(Rock)));
+			FString Tint;
+			if ((*Look)->TryGetStringField(Key, Tint) && Tint.StartsWith(TEXT("#")))
+			{
+				Out.Colors.Add(FName(*(Prefix + Key)), FLinearColor::FromSRGBColor(FColor::FromHex(Tint)));
+			}
 		}
 	}
 	const TSharedPtr<FJsonObject>* Resist = nullptr;
@@ -484,6 +489,22 @@ bool FBSGameDataLoader::ParseEnemyAI(const TSharedPtr<FJsonObject>& EnemiesJson,
 		Out.SkirtMemoryTicks = FMath::RoundToInt(*Ticks);
 	}
 	Out.ArenaCenter = FVector2D(Lists.FindRef(TEXT("arena_center_0")), Lists.FindRef(TEXT("arena_center_1")));
+	for (const TCHAR* Group : {TEXT("hit_reaction"), TEXT("poise")})
+	{
+		const TSharedPtr<FJsonObject>* Reaction = nullptr;
+		if (AI->TryGetObjectField(Group, Reaction) && Reaction)
+		{
+			ReadNumbersDeep(*Reaction, FString(Group) + TEXT("."), Out.Reactions);
+			TArray<FString> Finals;
+			if ((*Reaction)->TryGetStringArrayField(TEXT("heavy_tags"), Finals))
+			{
+				for (const FString& Final : Finals)
+				{
+					Out.FinalHitTags.Add(FName(*Final));
+				}
+			}
+		}
+	}
 	const TSharedPtr<FJsonObject>* Slam = nullptr;
 	if (AI->TryGetObjectField(TEXT("wall_slam"), Slam) && Slam)
 	{
@@ -518,6 +539,11 @@ bool FBSGameDataLoader::ParseBossCommon(const TSharedPtr<FJsonObject>& BossesJso
 		}
 	}
 	ReadNumberMap(GetJsonObject(BossesJson, TEXT("phase_change"), Where, OutErrors), Out.PhaseChange);
+	const TSharedPtr<FJsonObject>* Contact = nullptr;
+	if (BossesJson.IsValid() && BossesJson->TryGetObjectField(TEXT("contact"), Contact) && Contact)
+	{
+		ReadNumberMap(*Contact, Out.Contact);
+	}
 	const TSharedPtr<FJsonObject> Coop = GetJsonObject(BossesJson, TEXT("coop"), Where, OutErrors);
 	ReadNumber(Coop, TEXT("health_per_extra_hero"), Out.CoopHealthPerHero, Where + TEXT(" > coop"), OutErrors);
 	ReadNumber(Coop, TEXT("stagger_per_extra_hero"), Out.CoopStaggerPerHero, Where + TEXT(" > coop"), OutErrors);
@@ -736,7 +762,7 @@ bool FBSGameDataLoader::ParseFeedback(const TSharedPtr<FJsonObject>& Json, FBSFe
 
 FString FBSGameDataLoader::DefaultSliceFile()
 {
-	return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Data/partie_courte.json"));
+	return BSGamePaths::Project(TEXT("Data/partie_courte.json"));
 }
 
 bool FBSGameDataLoader::LoadAll(const FString& DataDir, FBSGameData& OutData, TArray<FString>& OutErrors, const FString& SliceFile)

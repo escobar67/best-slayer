@@ -26,6 +26,7 @@
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Hero/Control/BSHeroLensComponent.h"
+#include "Hero/Common/BSHeroReflexLink.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Items/BSHeroItemsComponent.h"
@@ -94,6 +95,7 @@ void UBSMatchHeroRig::BeginPlay()
 	Fantassin = Hero->FindComponentByClass<UBSHeroCombatComponent>();
 	if (UBSSevereKitComponent* K = Severe.Get()) 
 	{
+		K->OnHeroReflex.AddUObject(this, &UBSMatchHeroRig::HandleReflex);
 		K->OnRosterHitBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleRosterHit);
 		K->OnHitFeedbackBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleHitFeedback);
 		K->OnSevereEventBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleSevereEvent);
@@ -101,6 +103,7 @@ void UBSMatchHeroRig::BeginPlay()
 	}
 	if (UBSDemain9KitComponent* K = Demain9.Get()) 
 	{
+		K->OnHeroReflex.AddUObject(this, &UBSMatchHeroRig::HandleReflex);
 		K->OnDemain9HitBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleDemain9Hit);
 		K->OnHitFeedbackBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleHitFeedback);
 		K->OnDemain9EventBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleDemain9Event);
@@ -108,6 +111,7 @@ void UBSMatchHeroRig::BeginPlay()
 	}
 	if (UBSBrecheComponent* K = Breche.Get()) 
 	{
+		K->OnHeroReflex.AddUObject(this, &UBSMatchHeroRig::HandleReflex);
 		K->OnHitLanded.AddUObject(this, &UBSMatchHeroRig::HandleBrecheHit);
 		K->OnHitFeedbackBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleHitFeedback);
 		K->OnBrecheEvent.AddUObject(this, &UBSMatchHeroRig::HandleBrecheEvent);
@@ -115,6 +119,7 @@ void UBSMatchHeroRig::BeginPlay()
 	}
 	if (UBSHeroCombatComponent* K = Fantassin.Get()) 
 	{
+		K->OnHeroReflex.AddUObject(this, &UBSMatchHeroRig::HandleReflex);
 		K->OnHitLanded.AddUObject(this, &UBSMatchHeroRig::HandleFantassinHit);
 		K->OnCombatEvent.AddUObject(this, &UBSMatchHeroRig::HandleFantassinEvent);
 		K->OnHitFeedbackBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleHitFeedback);
@@ -544,7 +549,12 @@ void UBSMatchHeroRig::WatchUltimate()
 	{
 		// Pleine : la manette et l'oreille le disent, l'œil reste au combat
 		Rumble(TEXT("crit"));
-		if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>()) { Audio->UltimateReady(TEXT("rarity_flash")); }
+		if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>())
+		{
+			// Le grain du héros tout de suite, puis le motif dans le ton de la musique
+			Audio->PlayCue(TEXT("hero.ultimate_ready"), FVector::ZeroVector, HeroId.ToString(), false, false);
+			Audio->UltimateReady();
+		}
 	}
 	// Celui du Fantassin vibre déjà avec sa secousse, au moment où il part
 	if (!Fantassin.IsValid() && SeenUltimate >= 1.f && Now >= 0.f && Now < 0.5f && !IsDead()) { Rumble(TEXT("ultimate")); }
@@ -585,6 +595,13 @@ void UBSMatchHeroRig::HandleFantassinHit(AActor* Struck, const FBSHitPacket& Pac
 	Landed.Tag = FName(*BSMatchPlay::HitTag(Packet.Tag));
 	Landed.DamageType = Packet.DamageType;
 	Landed.Direction = Packet.Direction;
+	// La matière du coup (foudre, faille, feu) : le seul son que la chaîne du Fantassin ne donne pas (S16)
+	UBSAudioSubsystem* Audio = GetWorld() ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	if (Audio != nullptr && Struck != nullptr && FinalDamage > 0)
+	{
+		const UBSAudioSubsystem::FAside Low(this, AsideDb);
+		Audio->PlayEvent(FBSAudioRules::DamageTypeEvent(Audio->GetConfig(), Packet.DamageType.ToString()), Struck->GetActorLocation());
+	}
 	NoteDealt(Landed.Tag.ToString(), FinalDamage);
 	OnHit.Broadcast(Landed);
 }
@@ -609,6 +626,22 @@ void UBSMatchHeroRig::PlaySound(FName Event, const FVector& At) const
 		const UBSAudioSubsystem::FAside Low(this, AsideDb);
 		UBSAudioSubsystem::Cue(this, Event.ToString(), At, HeroId.ToString());
 	}
+}
+
+void UBSMatchHeroRig::HandleReflex(const FBSHeroReflexEvent& Event)
+{
+	const FString Cue = BSHeroReflexCue(Event);
+	if (Cue.IsEmpty())
+	{
+		return;
+	}
+	PlaySound(FName(*Cue), GetOwner()->GetActorLocation());
+	if (Event.Kind == EBSHeroReflexKind::HeatLost)
+	{
+		ABSAaaWorld::CoolWeapon(GetOwner());
+		return;
+	}
+	ABSAaaWorld::Rebound(GetOwner(), Event.Ratio(), Event.Kind == EBSHeroReflexKind::Temper);
 }
 
 void UBSMatchHeroRig::NoteDodge()
@@ -704,16 +737,26 @@ void UBSMatchHeroRig::NoteHurt(bool bLanded, bool bReadDodge, const AActor* Sour
 	}
 	StruckAt = GetWorld() ? GetWorld()->GetTimeSeconds() : StruckAt;
 	bLastStaggered = bStaggered;
-	if (bSounds) { PlaySound(TEXT("hero.hurt"), GetOwner()->GetActorLocation()); }
+	if (bSounds && !bHurtSoundElsewhere)
+	{
+		// LastHealth date de l'image d'avant : l'écart est la part de vie que ce coup prend
+		const float Share = LastHealth >= 0.f && GetMaxHealth() > 0.f ? FMath::Max(LastHealth - GetHealth(), 0.f) / GetMaxHealth() : -1.f;
+		SoundHurt(Share);
+	}
 	RumbleBy(Trauma);
 	OnHurt.Broadcast(Source ? Source->GetActorLocation() : From);
 	OnStruck.Broadcast(Source ? Source->GetActorLocation() : From);
 }
 
+void UBSMatchHeroRig::SoundHurt(float Share) const
+{
+	const UBSAudioSubsystem* Audio = GetWorld() ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	PlaySound(Audio ? FName(FBSAudioRules::HurtCue(Audio->GetConfig(), Share)) : FName(TEXT("hero.hurt")), GetOwner()->GetActorLocation());
+}
+
 void UBSMatchHeroRig::TellHurt(const FVector& From, bool bRumble)
 {
 	StruckAt = GetWorld() ? GetWorld()->GetTimeSeconds() : StruckAt;
-	PlaySound(TEXT("hero.hurt"), GetOwner()->GetActorLocation());
 	if (bRumble) { RumbleBy(FeedbackJson.NumberOr(TEXT("shake.hurt"), 0.f) * FBSHeroCombat::SuperArmorTraumaFactor); }
 	OnHurt.Broadcast(From);
 	OnStruck.Broadcast(From);
@@ -1166,6 +1209,8 @@ void UBSMatchHeroRig::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	LastMaxHealth = MaxHealth;
 	ApplyFantassinStats();
 	WatchUltimate();
+	const FBSHeroReflex* Warm = IsDead() || !GetOwner() ? nullptr : BSHeroReflexLink::Of(*GetOwner());
+	ABSAaaWorld::SetWeaponHeat(GetOwner(), Warm ? Warm->HeatRatio() : 0.f);
 	TickEndShot();
 	TickDownShot(DeltaTime);
 	if (bOwnsCamera)

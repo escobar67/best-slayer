@@ -4,6 +4,7 @@
 #include "Data/BSDataTuning.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Containers/StringConv.h"
+#include "Data/BSGamePaths.h"
 #include "Dom/JsonObject.h"
 #include "HAL/FileManager.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
@@ -46,7 +47,7 @@ bool BSNetFiles::Load(FBSNetConfig& OutConfig, FBSNetCatalog& OutCatalog, TArray
 		&& BSFlatJsonLoader::LoadDataFile(TEXT("hud.json"), Hud, OutErrors);
 	// Fichier absent (jeu empaqueté sans Data/) : les valeurs par défaut suffisent, la partie en ligne reste possible
 	TArray<FString> CoopErrors;
-	if (!BSFlatJsonLoader::LoadFile(FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/coop.json")), Coop, CoopErrors))
+	if (!BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/coop.json")), Coop, CoopErrors))
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Data/coop.json illisible : réglages de coop par défaut"));
 	}

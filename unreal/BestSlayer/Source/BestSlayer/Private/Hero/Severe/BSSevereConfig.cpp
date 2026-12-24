@@ -50,6 +50,7 @@ bool FBSSevereConfig::Load(const FBSFlatJson& Hero, const FBSFlatJson& Controlle
 	B.DashCooldownMinExtraSeconds = C.Num(TEXT("dash.cooldown_min_extra_seconds"));
 	B.AirDashes = C.Int(TEXT("dash.air_dashes"));
 	B.ApplyHeroDash(Hero);
+	B.ReadReflex(Hero, Controller);
 	B.Acceleration = C.Num(TEXT("movement.acceleration"));
 	B.AirControl = C.Num(TEXT("movement.air_control"));
 	B.JumpVelocity = C.Num(TEXT("jump.velocity"));
