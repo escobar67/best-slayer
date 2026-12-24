@@ -428,7 +428,7 @@ void FBSMenuHome::OnAccept(const FBSMenuItem& Item)
 	}
 	else
 	{
-		Sound(EBSMenuSound::Accept);
+		Sound(Id == FString(TEXT("versus")) ? EBSMenuSound::Mode : EBSMenuSound::Accept);
 		Emit(Id);
 	}
 }
@@ -664,8 +664,13 @@ void FBSMenuHome::PaintHints(IBSMenuCanvas& C) const
 	}
 	if (Phase == EBSMenuHomePhase::Main && Page.FocusId() == FString(TEXT("versus")))
 	{
-		// Le nom du mode ne dit pas la règle : elle se lit avant d'entrer
-		C.Text(C.Width() - 72.f, Y - 50.f, T(TEXT("menu.debordement_hint")), BSMenuDraw::Body(22.f, Soft).Aligned(EBSMenuAlign::Right));
+		// Le nom du mode ne dit ni la règle ni contre qui : les deux se lisent sous la liste, avant d'entrer
+		// (à droite quand une partie suspendue allonge la liste jusqu'en bas)
+		const FBSMenuItem* Resume = Page.Find(TEXT("resume"));
+		const float At = Resume ? C.Width() - 72.f : 132.f;
+		const EBSMenuAlign Side = Resume ? EBSMenuAlign::Right : EBSMenuAlign::Left;
+		C.Text(At, Y - 98.f, T(TEXT("menu.debordement_hint")), BSMenuDraw::Body(22.f, Soft).Aligned(Side));
+		C.Text(At, Y - 68.f, FString(TEXT("Allié et adversaires sont des bots pour l'instant.")), BSMenuDraw::Body(20.f, Dim).Aligned(Side));
 	}
 	if (Phase != EBSMenuHomePhase::Main)
 	{

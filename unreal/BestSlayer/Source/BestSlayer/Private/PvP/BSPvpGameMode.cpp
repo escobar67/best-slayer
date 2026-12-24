@@ -25,6 +25,7 @@
 #include "PvP/BSPvpPlayerController.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuSubsystem.h"
+#include "UI/Menus/BSMenuTransit.h"
 #include "UI/Menus/BSMenuTravel.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Waves/BSMatchFeed.h"
@@ -296,7 +297,8 @@ void ABSPvpGameMode::GoHome()
 void ABSPvpGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (bLeaving)
+	// Sous le voile d'arrivée, un départ serait ignoré : un échec dès le chargement attend qu'il se lève
+	if (bLeaving || UBSMenuTransit::IsLeaving(GetWorld()))
 	{
 		return;
 	}
