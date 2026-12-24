@@ -129,6 +129,8 @@ private:
 		bool bDown = false;
 		float SeenHealth = -1.f;
 		FVector HurtFrom = FVector::ZeroVector;
+		/** Coup franc reçu depuis le dernier relevé : une perte sans lui (brûlure) n'a ni son ni arc chez les invités. */
+		bool bStruck = false;
 		int32 Kills = 0;
 		int32 Damage = 0;
 		int32 Returns = 0;
@@ -151,17 +153,10 @@ private:
 		/** Ses PV max de départ sont donnés au directeur (plancher des pactes). */
 		bool bSeated = false;
 		FDelegateHandle HitHandle;
-		FDelegateHandle FantassinHandle;
 		FDelegateHandle HurtHandle;
 		FDelegateHandle DodgeHandle;
 		/** Coups qui attendent l'esquive de cet invité, partie avec le retard du réseau. */
 		TBSNetForgiveness<FBSEnemyHitPacket> Grace;
-		// Gestes de l'hôte, reconnus à leurs effets
-		float SeenAttackAge = 1000.f;
-		float SeenSkillCd = 0.f;
-		float SeenUlt = 0.f;
-		bool bSeenDash = false;
-		bool bSeenAir = false;
 	};
 	struct FFoe
 	{
@@ -227,7 +222,8 @@ private:
 	void ScanBosses(int64 Tick);
 	void ScanThings(int64 Tick);
 	void ScanHeroes(int64 Tick);
-	void ScanHostGestures(FSeat& Seat);
+	/** Commandes de l'hôte à ce tick, envoyées comme celles d'un invité : son héros fait les mêmes gestes chez tous. */
+	void NoteHostFrame(UBSMatchHeroRig& Rig);
 	/** Invités, pour la partie de l'hôte : vagues, boss, événements et chutes les comptent. */
 	void ListGuests(FBSMatchWorldInput& Out) const;
 	/** Invités tombés, stèles et comptes à rebours ; les règles sont celles de la partie (FBSMatchState, coop). */

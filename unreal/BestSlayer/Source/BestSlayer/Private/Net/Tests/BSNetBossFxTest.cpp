@@ -361,6 +361,12 @@ BS_TEST(FBSNetForeseenTest, "BestSlayer.Net.Foreseen")
 	{
 		BS_TRUE("geste nommé", BSNetEvents::HitTags()[BSNetEvents::HitTagOf(FString(Tag), false)] != FString(TEXT("skill")));
 	}
+	// L'écho d'un allié garde son éclat ; seize noms au plus, quatre bits
+	for (const TCHAR* Tag : { TEXT("elan_echo"), TEXT("elan_inverse"), TEXT("paradoxe") })
+	{
+		BS_TRUE("écho nommé", BSNetEvents::HitTags()[BSNetEvents::HitTagOf(FString(Tag), false)] == FString(TEXT("elan_echo")));
+	}
+	BS_TRUE("tient sur quatre bits", BSNetEvents::HitTags().Num() <= 16);
 	BS_PASS;
 }
 

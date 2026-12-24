@@ -10,6 +10,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Net/BSNetFixedZone.h"
 #include "Presentation/BSPresentationData.h"
 #include "ProceduralMeshComponent.h"
 #include "Vfx/BSVfxWorld.h"
@@ -423,7 +424,10 @@ void ABSFissureur::StepFissures(float Dt)
 			if (Zone.Contains(Feet, Events.StrikeReach) && !Open.Struck.Contains(Hero))
 			{
 				Open.Struck.Add(Hero);
-				HitHero(Hero, Data.Damage, Brain.T.Knockback, Hero->GetActorLocation() - Zone.Dir * 100.f, true, false, TEXT("fissure"));
+				{
+					const FBSNetFixedZone Split([Crack = Zone](const AActor& Who) { return Crack.Contains(SpecialsFeet(Who), Crack.LengthCm); });
+					HitHero(Hero, Data.Damage, Brain.T.Knockback, Hero->GetActorLocation() - Zone.Dir * 100.f, true, false, TEXT("fissure"));
+				}
 				if (IsDead())
 				{
 					return; // la riposte du héros l'a tué : ses fissures n'existent plus

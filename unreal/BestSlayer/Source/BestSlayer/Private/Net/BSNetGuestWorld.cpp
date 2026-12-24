@@ -35,6 +35,7 @@
 #include "Net/BSNetBossStrikes.h"
 #include "Net/BSNetGuestHud.h"
 #include "Net/BSNetGuestScreens.h"
+#include "Net/BSNetMateFx.h"
 #include "Net/BSNetReplicaActors.h"
 #include "Net/BSNetSounds.h"
 #include "Net/BSNetSpace.h"
@@ -61,9 +62,6 @@ namespace BSNetGuestWorldImpl
 	constexpr float FormShake = 0.5f;
 	constexpr float FormToastS = 3.f;
 	constexpr int32 GemBig = 5;
-	/** Vitesse (m/s) sous laquelle l'hôte est à l'arrêt, et celle d'une course pleine. */
-	constexpr double StillSpeed = 0.3;
-	constexpr double FullSpeed = 4.0;
 
 	template <typename TActor>
 	TActor* Begin(UWorld& InWorld, UClass* Class, const FVector& At, float YawDeg)
@@ -209,6 +207,7 @@ bool FBSNetGuestWorld::Attach(UWorld& InWorld, ACharacter& Body, const FBSNetSet
 			UE_LOG(LogBestSlayer, Error, TEXT("Réseau : héros « %s » du joueur %d non créé"), *Player.HeroId, Player.Slot);
 		}
 	}
+	BSNetMateFx::KeepEars(Body);
 	ResetMine();
 	Zones.Reset();
 	Foreseen.Reset();
@@ -265,6 +264,7 @@ bool FBSNetGuestWorld::SeatMate(UWorld& InWorld, const FBSNetPlayer& Player, con
 	}
 	// Sa place vient de l'hôte : il ne pousse pas le héros du joueur, qui est prédit sans lui
 	Body->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	if (UBSMatchHeroRig* Rig = Mate->Driver.GetRig()) { BSNetMateFx::Follow(*Body, *Rig, Config); }
 	Puppets.Add(MoveTemp(Mate));
 	return true;
 }
@@ -425,29 +425,6 @@ void FBSNetGuestWorld::Step()
 		// Le temps de ce pas, ses gestes touchent tout de suite ; l'hôte confirmera
 		const FBSNetForeseen::FScope Guess(Foreseen, NowS());
 		for (const FBSNetInputFrame& Frame : Predictor->Tick()) { Session->SubmitFrame(Frame); }
-	}
-	// L'hôte n'envoie pas ses commandes, seulement sa place et ses gestes : son kit reçoit des commandes reconstituées
-	for (const TUniquePtr<FPuppet>& Mate : Puppets)
-	{
-		if (Mate->Slot != 1 || !Mate->bPlaced)
-		{
-			continue;
-		}
-		FBSNetInputFrame Frame;
-		Frame.Yaw = Mate->Yaw;
-		const FVector Flat(Mate->Vel.X, 0.0, Mate->Vel.Z);
-		const double Speed = Flat.Size();
-		if (Speed > BSNetGuestWorldImpl::StillSpeed)
-		{
-			const FVector Way = BSNetSpace::DirToUnreal(Flat) / FMath::Max(Speed, BSNetGuestWorldImpl::FullSpeed);
-			const FVector Turned = FRotator(0.f, static_cast<float>(BSNetSpace::YawToDeg(Mate->Yaw)), 0.f).UnrotateVector(Way);
-			Frame.Move = FVector2D(Turned.Y, -Turned.X);
-		}
-		Frame.Buttons = Mate->Buttons;
-		Frame.Held = Mate->Buttons & ~FBSNetInputFrame::Attack;
-		Mate->Buttons = 0;
-		Mate->Driver.Play(Frame);
-		Mate->Driver.SetPosition(Mate->Pos);
 	}
 }
 
@@ -1440,7 +1417,6 @@ void FBSNetGuestWorld::PlaceHero(int32 Slot, const FVector& Pos, double Yaw, con
 	}
 	Mate->Pos = Pos;
 	Mate->Yaw = Yaw;
-	Mate->Vel = Vel;
 	Mate->bPlaced = true;
 	Mate->Driver.SetPosition(Pos);
 }
@@ -1464,24 +1440,12 @@ void FBSNetGuestWorld::HeroAct(int32 Slot, EBSNetHeroAct Act, const FBSNetValue&
 	{
 		return; // les siennes viennent de ses objets (TakeCard)
 	}
-	switch (Act)
-	{
-	case EBSNetHeroAct::Transform:
-	{
-		const FBSTransformationDef* Form = GetProgression() ? Forms.Find(Arg.T) : nullptr;
-		ACharacter* Body = Mate->Body.Get();
-		if (!Form || !Body || Mate->Forms.Contains(Arg.T)) { return; }
-		Mate->Forms.Add(Arg.T);
-		UBSMatchAuraComponent::Gain(*Body, BSVfxMath::HexToLinear(Form->Color, FLinearColor(0.7f, 0.8f, 0.9f)), Form->Scale);
-		return;
-	}
-	case EBSNetHeroAct::Attack: Mate->Buttons |= FBSNetInputFrame::Attack; return;
-	case EBSNetHeroAct::Dash: Mate->Buttons |= FBSNetInputFrame::Dash; return;
-	case EBSNetHeroAct::Jump: Mate->Buttons |= FBSNetInputFrame::Jump; return;
-	case EBSNetHeroAct::Skill: Mate->Buttons |= FBSNetInputFrame::Skill; return;
-	case EBSNetHeroAct::Ultimate: Mate->Buttons |= FBSNetInputFrame::Ultimate; return;
-	default: return;
-	}
+	if (Act != EBSNetHeroAct::Transform) { return; } // ses gestes arrivent par ses commandes (PuppetFrame)
+	const FBSTransformationDef* Form = GetProgression() ? Forms.Find(Arg.T) : nullptr;
+	ACharacter* Body = Mate->Body.Get();
+	if (!Form || !Body || Mate->Forms.Contains(Arg.T)) { return; }
+	Mate->Forms.Add(Arg.T);
+	UBSMatchAuraComponent::Gain(*Body, BSVfxMath::HexToLinear(Form->Color, FLinearColor(0.7f, 0.8f, 0.9f)), Form->Scale);
 }
 
 void FBSNetGuestWorld::FollowReturn(ACharacter& Body)
@@ -1516,7 +1480,9 @@ void FBSNetGuestWorld::UpdateHero(const FBSNetHeroState& State)
 	M.Health = State.Hp;
 	M.MaxHealth = State.HpMax;
 	M.bDown = (State.Flags & FBSNetHeroState::Dead) != 0;
+	const bool bWasAway = M.bAway;
 	M.bAway = (State.Flags & FBSNetHeroState::Absent) != 0;
+	if (Mate && M.bAway && !bWasAway) { Mate->Driver.Rest(); } // plus aucune commande ne vient : sa charge ne reste pas figée
 }
 
 void FBSNetGuestWorld::HeroLeft(int32 Slot)
@@ -1544,6 +1510,13 @@ void FBSNetGuestWorld::ShowHit(const FBSNetHit& Hit)
 			Board.HurtFrom = BSNetSpace::ToCm(Hit.Origin);
 			Board.HurtAgeS = 0.f;
 		}
+		else if ((Hit.Flags & FBSNetHit::Soft) == 0)
+		{
+			const FPuppet* Hurt = FindMate(-Hit.Target);
+			ACharacter* Ally = Hurt ? Hurt->Body.Get() : nullptr;
+			const UBSMatchHeroRig* Theirs = Hurt ? Hurt->Driver.GetRig() : nullptr;
+			if (Ally && Theirs) { BSNetMateFx::Hurt(*Ally, *Theirs); }
+		}
 		return;
 	}
 	const FCopy* Copy = FindCopy(Hit.Target);
@@ -1556,11 +1529,32 @@ void FBSNetGuestWorld::ShowHit(const FBSNetHit& Hit)
 	{
 		PlayOwnHit(*Target, Hit);
 	}
-	else if (ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Target))
+	else
 	{
 		// Chaque joueur voit ses propres chiffres ; le corps, lui, accuse les coups de toute l'équipe
-		ABSAaaWorld::EnemyHit(Foe, BSNetSpace::ToCm(Hit.Origin), static_cast<float>(Hit.Amount), false);
+		const FPuppet* Mate = FindMate(Hit.Attacker);
+		ACharacter* Body = Mate ? Mate->Body.Get() : nullptr;
+		if (ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Target)) { ABSAaaWorld::EnemyHit(Foe, BSNetSpace::ToCm(Hit.Origin), static_cast<float>(Hit.Amount), false, Body); }
+		UBSMatchHeroRig* Rig = Mate ? Mate->Driver.GetRig() : nullptr;
+		if (Body && Rig) { BSNetMateFx::Landed(*Body, *Rig, HitOf(*Body, *Target, Hit)); }
 	}
+}
+
+FBSMatchHit FBSNetGuestWorld::HitOf(const ACharacter& Hero, AActor& Target, const FBSNetHit& Hit)
+{
+	const TArray<FString>& Types = BSNetEvents::DamageTypes();
+	const TArray<FString>& Tags = BSNetEvents::HitTags();
+	const FString Tag = Tags.IsValidIndex(Hit.Tag) ? Tags[Hit.Tag] : Tags[0];
+	FBSMatchHit Out;
+	Out.Target = &Target;
+	Out.Damage = Hit.Amount;
+	Out.bCrit = (Hit.Flags & FBSNetHit::Crit) != 0;
+	Out.bArea = (Hit.Flags & FBSNetHit::Area) != 0;
+	Out.bItem = Tag == TEXT("item");
+	Out.Tag = FName(*Tag);
+	Out.DamageType = FName(Types.IsValidIndex(Hit.DamageType) ? *Types[Hit.DamageType] : TEXT("physique"));
+	Out.Direction = (Target.GetActorLocation() - Hero.GetActorLocation()).GetSafeNormal2D();
+	return Out;
 }
 
 void FBSNetGuestWorld::PlayOwnHit(AActor& Target, const FBSNetHit& Hit)
@@ -1571,52 +1565,18 @@ void FBSNetGuestWorld::PlayOwnHit(AActor& Target, const FBSNetHit& Hit)
 	{
 		return;
 	}
-	const TArray<FString>& Types = BSNetEvents::DamageTypes();
-	const FName Type(Types.IsValidIndex(Hit.DamageType) ? *Types[Hit.DamageType] : TEXT("physique"));
-	const TArray<FString>& Tags = BSNetEvents::HitTags();
-	const FString Tag = Tags.IsValidIndex(Hit.Tag) ? Tags[Hit.Tag] : Tags[0];
-	const FVector Way = (Target.GetActorLocation() - Hero->GetActorLocation()).GetSafeNormal2D();
-	const bool bCrit = (Hit.Flags & FBSNetHit::Crit) != 0;
-	const bool bArea = (Hit.Flags & FBSNetHit::Area) != 0;
-	const bool bItem = Tag == TEXT("item");
-	if (!bItem && Foreseen.Confirm(Target.GetUniqueID(), Tag, NowS()))
+	const FBSMatchHit Landed = HitOf(*Hero, Target, Hit);
+	if (!Landed.bItem && Foreseen.Confirm(Target.GetUniqueID(), Landed.Tag.ToString(), NowS()))
 	{
 		// Éclat, son et vibration sont partis au contact : il manque le chiffre, et le critique que l'hôte a tiré
-		Rig->NoteDealt(Tag, Hit.Amount);
-		if (bCrit) { UBSAudioSubsystem::Cue(Hero, TEXT("hero.crit"), Target.GetActorLocation(), HeroId); }
+		Rig->NoteDealt(Landed.Tag.ToString(), Hit.Amount);
+		if (Landed.bCrit) { UBSAudioSubsystem::Cue(Hero, TEXT("hero.crit"), Target.GetActorLocation(), HeroId); }
 		ShowOwnNumber(Target, Hit);
 		return;
 	}
 	if (ABSEnemyBase* Foe = Cast<ABSEnemyBase>(&Target)) { ABSAaaWorld::EnemyHit(Foe, Hero->GetActorLocation(), static_cast<float>(Hit.Amount), false); }
-	UBSHeroCombatComponent* Fantassin = bItem ? nullptr : Hero->FindComponentByClass<UBSHeroCombatComponent>();
-	if (Fantassin)
-	{
-		// Son combat a ses propres écouteurs : effets, sons, relevé
-		FBSHitPacket Packet;
-		Packet.BaseDamage = static_cast<float>(Hit.Amount);
-		Packet.From = Hero->GetActorLocation() / BSNetSpace::CmPerM;
-		Packet.Direction = Way;
-		Packet.Tag = BSHeroTags::FromName(Tag);
-		Packet.TagName = FName(*Tag);
-		Packet.bCrit = bCrit;
-		Packet.bArea = bArea;
-		Packet.bPhysical = Type == TEXT("physique");
-		Packet.DamageType = Type;
-		Packet.Source = Hero;
-		Fantassin->OnHitLanded.Broadcast(&Target, Packet, Hit.Amount);
-		return;
-	}
-	FBSMatchHit Landed;
-	Landed.Target = &Target;
-	Landed.Damage = Hit.Amount;
-	Landed.bCrit = bCrit;
-	Landed.bArea = bArea;
-	Landed.Tag = FName(*Tag);
-	Landed.DamageType = Type;
-	Landed.Direction = Way;
-	Landed.bItem = bItem;
-	Rig->Land(Landed);
-	if (Hero->FindComponentByClass<UBSHeroCombatComponent>()) { ShowOwnNumber(Target, Hit); } // ABSCombatFx n'écoute pas ses objets
+	BSNetMateFx::Landed(*Hero, *Rig, Landed);
+	if (Landed.bItem && Hero->FindComponentByClass<UBSHeroCombatComponent>()) { ShowOwnNumber(Target, Hit); } // ABSCombatFx n'écoute pas ses objets
 }
 
 void FBSNetGuestWorld::ShowOwnNumber(const AActor& Target, const FBSNetHit& Hit) const

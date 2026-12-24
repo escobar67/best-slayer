@@ -82,9 +82,11 @@ public:
 	/** Montre le héros à la part Alpha (0 à 1) du tick en cours, décalé de Offset (m). */
 	void Present(double Alpha, const FVector& Offset);
 
-	/** Remet le héros en jeu, pieds en FeetAt (cm), protégé ProtectionS secondes, avec cette part de PV. */
+	/** Lâche tout ce qu'il faisait (charge, garde, tirs en vol), le temps que son joueur revienne. */
+	void Rest();
 	/** Le rend intouchable au moins Seconds, sans rien changer d'autre (retour d'une coupure). */
 	void Shelter(float Seconds);
+	/** Remet le héros en jeu, pieds en FeetAt (cm), protégé ProtectionS secondes, avec cette part de PV. */
 	void Respawn(const FVector& FeetAt, float ProtectionS, float HealthRatio);
 
 	// --- Hôte ---

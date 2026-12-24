@@ -22,6 +22,7 @@ class ACharacter;
 class APlayerController;
 class UWorld;
 enum class EBSMatchMark : uint8;
+struct FBSMatchHit;
 
 /** Ce que le monde de l'invité demande au jeu autour de lui (cartes, menus, ticket). Rempli par UBSNetSubsystem. */
 class IBSNetGuestHooks
@@ -239,11 +240,8 @@ private:
 		TWeakObjectPtr<APlayerController> Holder;
 		FBSNetHeroDriver Driver;
 		FVector Pos = FVector::ZeroVector;
-		FVector Vel = FVector::ZeroVector;
 		double Yaw = 0.0;
 		bool bPlaced = false;
-		/** Gestes reçus de l'hôte, joués au prochain tick. */
-		int32 Buttons = 0;
 		/** Transformations déjà montrées sur lui : une image du monde les répète. */
 		TArray<FString> Forms;
 	};
@@ -269,6 +267,8 @@ private:
 	void ApplyBossState(const FBSNetEvent& E);
 	void ApplyFx(const FBSNetEvent& E);
 	void ApplyDowns(const FBSNetEvent& E);
+	/** Coup jugé par l'hôte, vu du héros qui l'a donné. */
+	static FBSMatchHit HitOf(const ACharacter& Hero, AActor& Target, const FBSNetHit& Hit);
 	void PlayOwnHit(AActor& Target, const FBSNetHit& Hit);
 	/** Chiffre d'un coup déjà vu porter. */
 	void ShowOwnNumber(const AActor& Target, const FBSNetHit& Hit) const;

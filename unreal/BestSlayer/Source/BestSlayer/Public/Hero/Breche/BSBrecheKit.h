@@ -282,6 +282,11 @@ public:
 	static float GuardArmorAfter(float Current, float Step, float Cap, float Level);
 	/** Parade : fenêtre > 0, coup franc et 0 ≤ écoulé ≤ fenêtre. */
 	static bool IsPerfectGuard(float Elapsed, float Window, bool bSoft);
+	/**
+	 * Coop, héros d'un invité : temps (s) entre l'arrivée de sa garde chez l'hôte et le coup tel que lui le voit, en plus de ce que
+	 * mesure l'horloge du kit. La garde parfaite garde ainsi la même fenêtre qu'en solo. 0 ailleurs.
+	 */
+	void SetGuardLead(float Seconds) { GuardLeadS = Seconds; }
 	/** Charge : −1 sous le minimum, sinon (ticks − min) / (plein − min) borné à [0 ; 1]. */
 	static float ChargeRatio(int32 Ticks, int32 MinTicks, int32 FullTicks);
 	/** Mur d'acier : 1 − blocage si la source est dans le demi-angle devant, sinon 1 (dégénéré → 1). */
@@ -526,6 +531,7 @@ private:
 	float GuardLeft = 0.f;
 	float Stock = 0.f;
 	double GuardPosedAt = -100.0;
+	float GuardLeadS = 0.f;
 	double RiposteUntil = -100.0;
 	bool bGuardBurstUsed = false;
 	float GuardArmorValue = 0.f;

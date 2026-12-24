@@ -16,6 +16,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Net/BSNetFixedZone.h"
 #include "PvP/BSHeroRoster.h"
 #include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSVfxWorld.h"
@@ -601,6 +602,7 @@ void ABSEnemyBase::Blast(const FVector& Center, float RadiusCm, float Damage, bo
 		}
 		else if (!Actor->ActorHasTag(TEXT("Enemy"))) // le boss n'est pas touché par les explosions des siens
 		{
+			const FBSNetFixedZone Zone(Center, RadiusCm); // coop : un invité sorti à temps n'est pas blessé
 			HitHero(Actor, Damage, KnockbackMS, Center, true);
 		}
 	}
@@ -647,7 +649,7 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 	}
 	const bool bKilled = Health <= 0.f;
 	BP_OnDamaged(Applied, From, Incoming < 1.f, bKilled);
-	ABSAaaWorld::EnemyHit(this, From, Applied, Incoming < 1.f);
+	ABSAaaWorld::EnemyHit(this, From, Applied, Incoming < 1.f, Source);
 	if (bKilled)
 	{
 		Killer = Source;

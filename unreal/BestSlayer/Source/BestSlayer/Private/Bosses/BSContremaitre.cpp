@@ -9,6 +9,7 @@
 #include "CoreGlobals.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Net/BSNetFixedZone.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace
@@ -553,15 +554,20 @@ void ABSContremaitre::Burn(float Amount, float KnockbackMS)
 	const float Start = CtmM(AttackNumber(CtmFurnace, TEXT("start"), 1.7f));
 	const float Length = CtmM(AttackNumber(CtmFurnace, TEXT("length"), 12.f));
 	const float HalfW = CtmM(AttackNumber(CtmFurnace, TEXT("width"), 1.8f)) * 0.5f;
+	const auto InLane = [Dirs = Lanes, Here, Start, Length, HalfW](const AActor& Hero)
+	{
+		for (const FVector& Dir : Dirs)
+		{
+			if (BSContremaitreMath::InCorridor(Hero.GetActorLocation(), Here + Dir * Start, Dir, Length, HalfW)) { return true; }
+		}
+		return false;
+	};
+	const FBSNetFixedZone Zone(InLane);
 	for (AActor* Hero : LivingHeroes())
 	{
-		for (const FVector& Dir : Lanes)
+		if (InLane(*Hero))
 		{
-			if (BSContremaitreMath::InCorridor(Hero->GetActorLocation(), Here + Dir * Start, Dir, Length, HalfW))
-			{
-				HitHero(Hero, Amount, KnockbackMS, Here, true, CtmFurnace, TEXT("feu"), KnockbackMS <= 0.f);
-				break;
-			}
+			HitHero(Hero, Amount, KnockbackMS, Here, true, CtmFurnace, TEXT("feu"), KnockbackMS <= 0.f);
 		}
 	}
 }

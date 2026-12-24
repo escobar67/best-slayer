@@ -19,6 +19,7 @@
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Items/BSItemCueFx.h"
+#include "Match/BSMatchHeroRig.h"
 #include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxWorld.h"
 
@@ -518,6 +519,8 @@ void UBSHeroItemsComponent::ShowItemCue(const FBSItemCue& Cue)
 	{
 		const FString Sound = Cue.Sound.IsEmpty() && Vfx ? BSItemCueFx::SoundOf(Vfx->GetConfig(), Cue) : Cue.Sound;
 		UBSAudioSubsystem* Audio = World->GetSubsystem<UBSAudioSubsystem>();
+		const UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(GetOwner());
+		const UBSAudioSubsystem::FAside Low(this, Rig ? Rig->GetAsideDb() : 0.f);
 		if (Audio && !Sound.IsEmpty()) { Audio->PlayEvent(Sound, At); }
 	}
 	if (!Vfx)

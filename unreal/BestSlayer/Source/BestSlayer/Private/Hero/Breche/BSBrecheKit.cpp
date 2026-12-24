@@ -1159,7 +1159,7 @@ void FBSBrecheKit::StoreImpact(float Damage, bool bSoft, uint64 Attacker)
 	Stock = FMath::Min(Stock + Damage * Config.ImpactConversion, Cap);
 	const float Window = FMath::Max(Config.ParryWindowS, StatOr(TEXT("perfect_guard_time"), 0.f));
 	bool bPerfect = false;
-	if (IsPerfectGuard(static_cast<float>(ClockSeconds - GuardPosedAt), Window, bSoft) && Stock < Cap)
+	if (IsPerfectGuard(static_cast<float>(ClockSeconds - GuardPosedAt) + GuardLeadS, Window, bSoft) && Stock < Cap)
 	{
 		bPerfect = true;
 		Stock = Cap;

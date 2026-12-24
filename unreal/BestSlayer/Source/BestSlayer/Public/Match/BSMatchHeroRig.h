@@ -62,6 +62,19 @@ struct BESTSLAYER_API FBSMatchHit
 	bool bItem = false;
 };
 
+/** Ce qu'on a demandé au héros depuis la dernière lecture (UBSMatchHeroRig::TakeCommands). */
+struct BESTSLAYER_API FBSMatchCommands
+{
+	enum : int32 { Attack = 1, Dash = 2, Jump = 4, Skill = 8, Ultimate = 16, Abandon = 32 };
+	/** Appuis, gardés jusqu'à la lecture. */
+	int32 Pressed = 0;
+	bool bAttackHeld = false;
+	/** Direction voulue dans le monde, à plat, et visée (degrés). */
+	FVector Move = FVector::ZeroVector;
+	float AimYaw = 0.f;
+	float AimPitch = 0.f;
+};
+
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnMatchHit, const FBSMatchHit&);
 DECLARE_MULTICAST_DELEGATE_FourParams(FBSOnMatchSwing, const FVector& /*Dir*/, float /*ReachCm*/, float /*HalfAngleDeg*/, int32 /*Step*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnMatchHurt, const FVector& /*From*/);
@@ -116,6 +129,8 @@ public:
 	/** Fin de partie : plus aucune entrée n'arrive au kit, et rien de ce qui se préparait ne part. */
 	void SetInputLocked(bool bLocked);
 	bool IsInputLocked() const { return bInputLocked; }
+	/** Commandes reçues depuis le dernier appel : l'hôte d'une partie en ligne les fait rejouer chez ses invités. */
+	FBSMatchCommands TakeCommands();
 
 	// --- Lecture (HUD, partie) --------------------------------------------------------------------------------------
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") bool IsReady() const;
@@ -193,6 +208,16 @@ public:
 	// --- Coop en ligne (hôte) ----------------------------------------------------------------------------------------
 	/** Pose par l'hôte sur le héros d'un invité : vrai si ce coup attend son esquive, partie avec le retard du réseau. Vide ailleurs. */
 	TFunction<bool(const FBSEnemyHitPacket&)> HoldHit;
+	/** Retard (s) entre le geste de ce joueur et le coup tel qu'il le voit : sa garde parfaite se juge avec. 0 ailleurs qu'en ligne. */
+	void SetGuardLead(float Seconds);
+
+	/**
+	 * Héros d'un allié : ses sons sortent SoundDb plus bas (négatif) et ses effets se montrent en retrait. À poser avant son
+	 * premier coup.
+	 */
+	void SetAside(float SoundDb) { AsideDb = SoundDb; }
+	bool IsAside() const { return AsideDb < 0.f; }
+	float GetAsideDb() const { return AsideDb; }
 
 	// --- Duel entre héros (PvP) --------------------------------------------------------------------------------------
 	/** Ce que fait le héros, pour les règles d'un duel ; FromCm : d'où vient le coup. Faux tant qu'aucun kit n'est prêt. */
@@ -262,6 +287,8 @@ private:
 	/** Direction voulue dans le monde et regard de la caméra, tels que reçus. */
 	FVector HeldMove = FVector::ZeroVector;
 	float LookYaw = 0.f;
+	FBSMatchCommands Commands;
+	float AsideDb = 0.f;
 
 	bool bEndShot = false;
 	float EndShotS = 0.f;

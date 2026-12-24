@@ -71,7 +71,8 @@ public:
 	static void FeedZone(const UObject* Owner, int32 ZoneId, const FBSAaaZoneMark& Mark);
 
 	/** Ennemi touché : éclat blanc, liseré, écrasement (`enemy_base.gd > _flash, play_hit_squash`). */
-	static void EnemyHit(ABSEnemyBase* Enemy, const FVector& From, float Applied, bool bReduced);
+	/** By : qui a frappé ; l'éclat prend la couleur de son héros (celle du joueur par défaut). */
+	static void EnemyHit(ABSEnemyBase* Enemy, const FVector& From, float Applied, bool bReduced, const AActor* By = nullptr);
 	/** Coup paré par le bouclier d'un Tank. */
 	static void ShieldBlock(const AActor* Tank, const FVector& From);
 	/** Vrai si Target vient de parer à cette image : aucun autre effet ne doit montrer une blessure. */

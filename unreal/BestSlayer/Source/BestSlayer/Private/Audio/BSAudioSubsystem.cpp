@@ -642,6 +642,22 @@ void UBSAudioSubsystem::PlayCueInternal(const FString& CueName, bool bHasPos, co
 	}
 }
 
+UBSAudioSubsystem::FAside::FAside(const UObject* Context, float Db)
+{
+	const UWorld* World = Db < 0.f && Context ? Context->GetWorld() : nullptr;
+	Audio = World ? World->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	if (UBSAudioSubsystem* Mine = Audio.Get())
+	{
+		Before = Mine->AsideDb;
+		Mine->AsideDb = FMath::Min(Before, Db);
+	}
+}
+
+UBSAudioSubsystem::FAside::~FAside()
+{
+	if (UBSAudioSubsystem* Mine = Audio.Get()) { Mine->AsideDb = Before; }
+}
+
 void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const FVector& At)
 {
 	const FBSSoundEventDef* Ev = Config.FindEvent(EventId);
@@ -651,12 +667,16 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 		return;
 	}
 	const int64 Now = NowMs();
-	if (Voices.IsDuplicate(EventId, bHasPos, At, Now, Config.DedupMs, Config.DedupRadiusM * 100.f))
+	// En retrait : compté à part, pour ne jamais faire taire le même son joué par le joueur
+	const bool bAside = AsideDb < 0.f;
+	const FString Voice = bAside ? EventId + TEXT("+") : EventId;
+	const int32 Priority = bAside && Ev->Priority != FBSVoiceModel::P1 ? FMath::Min(Ev->Priority + 1, 4) : Ev->Priority;
+	if (Voices.IsDuplicate(Voice, bHasPos, At, Now, Config.DedupMs, Config.DedupRadiusM * 100.f))
 	{
 		return;
 	}
 	// Délai minimal propre à l'événement (refus martelé : un « non » net, pas une rafale) ; horodaté une fois le son accepté
-	const int64* LastMs = Ev->MinIntervalS > 0.f ? LastPlayMs.Find(EventId) : nullptr;
+	const int64* LastMs = Ev->MinIntervalS > 0.f ? LastPlayMs.Find(Voice) : nullptr;
 	if (LastMs != nullptr && Now - *LastMs < static_cast<int64>(Ev->MinIntervalS * 1000.f))
 	{
 		return;
@@ -690,7 +710,7 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	{
 		return;
 	}
-	const FBSVoiceRequest Request = Voices.Request(EventId, Ev->Priority, Now);
+	const FBSVoiceRequest Request = Voices.Request(Voice, Priority, Now);
 	if (!Request.bOk)
 	{
 		return;
@@ -707,7 +727,7 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 			}
 		}
 	}
-	Voices.NoteStarted(EventId, bHasPos, At, Now);
+	Voices.NoteStarted(Voice, bHasPos, At, Now);
 	if (Ev->Priority == FBSVoiceModel::P1)
 	{
 		LastP1Ms = Now;   // R10 : pas de réplique parlée sur un télégraphe
@@ -717,7 +737,7 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	{
 		bBossPresent = bBossPresent || (B.IsValid() && !B->IsDead());
 	}
-	if (FBSAudioRules::Ducks(Ev->Duck, bBossPresent))
+	if (!bAside && FBSAudioRules::Ducks(Ev->Duck, bBossPresent))
 	{
 		// Un son en boucle annonce une durée « infinie » : on retombe alors sur duck_hold_s
 		const float Length = Sound->GetDuration();
@@ -736,7 +756,7 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	}
 	const float Pitch = FBSAudioRules::FinalPitch(*Ev, FBSVoiceModel::VariationPitch(CosmeticU(), FBSAudioRules::PitchVarOf(Config, *Ev)));
 	const float VariationDb = FBSVoiceModel::VariationVolumeDb(CosmeticU(), Config.VolumeVariationDb);
-	const float Db = FBSAudioRules::FinalVolumeDb(Config, *Ev, VariationDb, DistanceDb, Voices.DuckDb(Now, Config.DuckDb));
+	const float Db = FBSAudioRules::FinalVolumeDb(Config, *Ev, VariationDb, DistanceDb, Voices.DuckDb(Now, Config.DuckDb)) + AsideDb;
 	const float Linear = BSAudioMath::DbToLinear(Db) * BusLinear(Ev->Bus);
 	UAudioComponent* Comp = nullptr;
 	if (bUi)
@@ -768,7 +788,7 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	}
 	if (Ev->MinIntervalS > 0.f)
 	{
-		LastPlayMs.Add(EventId, Now);   // horodaté une fois le son réellement lancé
+		LastPlayMs.Add(Voice, Now);   // horodaté une fois le son réellement lancé
 	}
 	FActiveVoice& V = Active.AddDefaulted_GetRef();
 	V.Id = Request.Id;
@@ -776,7 +796,7 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	V.BaseLinear = Linear;
 	V.LengthS = Ev->LengthS;
 	V.FadeS = FMath::Max(Ev->FadeS, 0.01f);
-	V.bP4 = Ev->Priority >= 4;
+	V.bP4 = Priority >= 4;
 }
 
 void UBSAudioSubsystem::TickVoices(float Dt)

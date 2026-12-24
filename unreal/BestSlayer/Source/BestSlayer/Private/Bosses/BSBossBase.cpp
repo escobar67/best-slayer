@@ -16,6 +16,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Net/BSNetFixedZone.h"
 #include "PvP/BSHeroRoster.h"
 #include "Vfx/BSVfxWorld.h"
 
@@ -682,9 +683,12 @@ TArray<AActor*> ABSBossBase::HeroesInDisc(const FVector& Center, float RadiusCm)
 
 void ABSBossBase::GroundImpact(const FVector& Center, float RadiusCm, float Damage, float KnockbackMS, FName Feel)
 {
-	for (AActor* Hero : HeroesInDisc(Center, RadiusCm))
 	{
-		HitHero(Hero, Damage, KnockbackMS, Center, true, Feel);
+		const FBSNetFixedZone Zone(Center, RadiusCm); // coop : un invité sorti à temps n'est pas blessé
+		for (AActor* Hero : HeroesInDisc(Center, RadiusCm))
+		{
+			HitHero(Hero, Damage, KnockbackMS, Center, true, Feel);
+		}
 	}
 	// Impact à la taille EXACTE de la zone qui frappe (audit des ondes 2026-12-13 P0-1).
 	BP_OnImpact(Feel, Center, RadiusCm);

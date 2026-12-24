@@ -1,0 +1,17 @@
+# Module net_garde (BestSlayer.NetGuard.*) : garde parfaite de Brèche en ligne, vrai kit et vraie attente des coups (Net/BSNetFairPlay).
+# Fixture : net_garde.fixture.sh (JSON aplatis du réseau et des héros).
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSAttackRunner.cpp
+Private/Combat/BSDashModel.cpp
+Private/Combat/BSFeedbackModels.cpp
+Private/Combat/BSHitGeometry.cpp
+Private/Combat/BSHeroCombat.cpp
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Hero/Common/BSHeroBody.cpp
+Private/Hero/Common/BSUltimateGauge.cpp
+Private/Hero/Breche/BSBrecheConfig.cpp
+Private/Hero/Breche/BSBrecheKit.cpp
+Private/Net/BSNetConfig.cpp
+Private/Net/BSNetFairPlay.cpp
+Private/Net/Tests/BSNetGuardTest.cpp

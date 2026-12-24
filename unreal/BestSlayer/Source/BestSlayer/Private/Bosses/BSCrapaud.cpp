@@ -10,6 +10,7 @@
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Engine/World.h"
+#include "Net/BSNetFixedZone.h"
 #include "Vfx/BSVfxWorld.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -312,9 +313,12 @@ void ABSCrapaud::TickAcid(float Dt)
 	for (const FBSCrapaudAcid::FShot& Shot : Step.Landed)
 	{
 		// Impact du crachat (22 faille, recul), à la taille exacte de son télégraphe, puis flaque d'acide.
-		for (AActor* Hero : HeroesInDisc(Shot.At, SplashR))
 		{
-			HitHero(Hero, BossDamage(AttackNumber(CrpMortar, TEXT("damage"), 22.f)), MortarKnockbackMS, Shot.At, true, TEXT("hazard"), TEXT("faille"));
+			const FBSNetFixedZone Zone(Shot.At, SplashR);
+			for (AActor* Hero : HeroesInDisc(Shot.At, SplashR))
+			{
+				HitHero(Hero, BossDamage(AttackNumber(CrpMortar, TEXT("damage"), 22.f)), MortarKnockbackMS, Shot.At, true, TEXT("hazard"), TEXT("faille"));
+			}
 		}
 		BP_OnMortarSplash(Shot.Id, Shot.At, SplashR, Shot.Order == 0 ? FName(TEXT("mortar")) : FName(TEXT("mortar_quiet")),
 			static_cast<float>(Shot.Order) * AttackNumber(CrpMortar, TEXT("sound_stagger_s"), 0.045f));

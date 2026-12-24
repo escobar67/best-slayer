@@ -1,4 +1,5 @@
 #include "Net/BSNetHostWorld.h"
+#include "Net/BSNetMateFx.h"
 
 #include "Arena/BSArenaStage.h"
 #include "Audio/BSAudioSubsystem.h"
@@ -36,6 +37,8 @@
 #include "Net/BSNetMotion.h"
 #include "Net/BSNetReplicator.h"
 #include "Net/BSNetSounds.h"
+#include "Net/BSNetFixedZone.h"
+#include "Net/BSNetOverlayWidget.h"
 #include "Net/BSNetSpace.h"
 #include "Net/BSNetTomb.h"
 #include "Progression/BSGroundPickup.h"
@@ -54,10 +57,6 @@ namespace BSNetHostWorldImpl
 	constexpr float HurtShown = 0.5f;
 	/** Paliers de progression d'une stèle montrés aux invités. */
 	constexpr int32 TombSteps = 20;
-	/** Chute de jauge ou saut de recharge qui trahit un ultime ou une compétence. */
-	constexpr float GaugeDrop = 0.4f;
-	constexpr float CooldownJump = 0.2f;
-	constexpr float JumpSpeedCm = 200.f;
 	/** Durée annoncée d'une orbe : l'hôte dit lui-même quand elle disparaît. */
 	constexpr double ShotLifeS = 30.0;
 	constexpr double WindupReadShare = 0.05;
@@ -193,6 +192,7 @@ bool FBSNetHostWorld::Attach(UWorld& InWorld, const FBSNetSetup& InSetup)
 	Host->Body = LocalBody;
 	Host->Driver.Watch(*LocalBody);
 	Subscribe(*Host);
+	Local->TakeCommands(); // ce qu'il a fait avant la partie ne regarde personne
 	Seats.Add(MoveTemp(Host));
 
 	if (UBSProgressionSubsystem* P = Progress())
@@ -206,6 +206,7 @@ bool FBSNetHostWorld::Attach(UWorld& InWorld, const FBSNetSetup& InSetup)
 			UE_LOG(LogBestSlayer, Error, TEXT("Réseau : héros « %s » du joueur %d non créé"), *Player.HeroId, Player.Slot);
 		}
 	}
+	BSNetMateFx::KeepEars(*LocalBody);
 	Found->ReadAllies = [this](FBSMatchWorldInput& Out) { ListGuests(Out); };
 	AllyHandle = Found->OnAllyEvent.AddLambda([this](const FBSMatchEvent& Event) { HandleAlly(Event); });
 	Found->RigOfAlly = [this](int32 Slot) -> UBSMatchHeroRig*
@@ -345,6 +346,7 @@ bool FBSNetHostWorld::SeatGuest(UWorld& InWorld, const FBSNetPlayer& Player)
 		}
 	}
 	Subscribe(*Seat);
+	if (UBSMatchHeroRig* Rig = Seat->Driver.GetRig(); Rig && Session) { BSNetMateFx::Follow(*Body, *Rig, Session->GetConfig()); }
 	Seats.Add(MoveTemp(Seat));
 	return true;
 }
@@ -363,7 +365,7 @@ void FBSNetHostWorld::Subscribe(FSeat& Seat)
 	});
 	Seat.HurtHandle = Rig->OnHurt.AddLambda([this, Slot](const FVector& From)
 	{
-		if (FSeat* S = FindSeat(Slot)) { S->HurtFrom = From; }
+		if (FSeat* S = FindSeat(Slot)) { S->HurtFrom = From; S->bStruck = true; }
 	});
 	if (Slot != LocalSlot)
 	{
@@ -376,14 +378,6 @@ void FBSNetHostWorld::Subscribe(FSeat& Seat)
 			if (Habits && Director.IsValid() && !Director->IsOver()) { Habits->RecordDodge(Slot, Move); }
 		});
 	}
-	// Le volant ne relaie pas les coups du Fantassin : ils viennent de son combat
-	if (UBSHeroCombatComponent* Combat = Seat.Body.IsValid() ? Seat.Body->FindComponentByClass<UBSHeroCombatComponent>() : nullptr)
-	{
-		Seat.FantassinHandle = Combat->OnHitLanded.AddLambda([this, Slot](AActor* Struck, const FBSHitPacket& Packet, int32 Final)
-		{
-			NoteHit(Slot, Struck, Final, Packet.bCrit, Packet.bArea, Packet.DamageType.ToString(), BSMatchPlay::HitTag(Packet.Tag), false);
-		});
-	}
 }
 
 void FBSNetHostWorld::Unsubscribe(FSeat& Seat)
@@ -394,10 +388,6 @@ void FBSNetHostWorld::Unsubscribe(FSeat& Seat)
 		Rig->OnHurt.Remove(Seat.HurtHandle);
 		Rig->OnDodge.Remove(Seat.DodgeHandle);
 		if (Seat.Slot != LocalSlot) { Rig->HoldHit = nullptr; }
-	}
-	if (UBSHeroCombatComponent* Combat = Seat.Body.IsValid() ? Seat.Body->FindComponentByClass<UBSHeroCombatComponent>() : nullptr)
-	{
-		Combat->OnHitLanded.Remove(Seat.FantassinHandle);
 	}
 }
 
@@ -564,16 +554,24 @@ bool FBSNetHostWorld::IsPlaceMark(const AActor* Actor)
 bool FBSNetHostWorld::HoldHit(int32 Slot, const FBSEnemyHitPacket& Packet)
 {
 	FSeat* S = FindSeat(Slot);
-	const UBSMatchHeroRig* Rig = S ? S->Driver.GetRig() : nullptr;
-	if (!Rig || !Session || !World.IsValid() || !S->Body.IsValid() || S->bAbsent || Packet.Damage <= 0.f || S->Driver.IsDead()
-		|| !BSNetFairPlay::MayHold(Packet.Tag.ToString(), Packet.bSoft, Packet.bDuel))
+	UBSMatchHeroRig* Rig = S ? S->Driver.GetRig() : nullptr;
+	if (!Rig || !Session || !World.IsValid() || !S->Body.IsValid() || S->bAbsent || Packet.Damage <= 0.f || S->Driver.IsDead())
 	{
 		return false;
 	}
 	const FBSNetConfig& Rules = Session->GetConfig();
+	const FBSNetHold Hold = BSNetFairPlay::HoldFor(Session->RttOf(Slot), Session->GetSnapshotHz(), Rules, Rig->HeroId == TEXT("breche"));
+	// Garde parfaite : jugée contre l'impact tel qu'il le voit, pas contre l'heure où sa garde arrive ici
+	Rig->SetGuardLead(BSNetFairPlay::GuardLead(Hold, S->Grace.GetWaited()));
+	if (!BSNetFairPlay::MayHold(Packet.Tag.ToString(), Packet.bSoft, Packet.bDuel)) { return false; }
+	TFunction<bool()> Inside;
+	if (const FBSNetFixedZone::FInside& Zone = FBSNetFixedZone::Current())
+	{
+		Inside = [Zone, Hero = S->Body]() { return Hero.IsValid() && Zone(*Hero.Get()); };
+	}
 	const double Jump = BSNetFairPlay::CanJumpOver(Packet.Tag.ToString()) ? BSUnits::Meters(Rules.JumpOverM) : 0.0;
 	return S->Grace.Take(Packet, BSNetHostWorldImpl::HeroNow(*Rig, *S->Body.Get(), Packet.From), Packet.From.Z, Jump,
-		BSNetFairPlay::HoldTicks(Session->RttOf(Slot), Session->GetSnapshotHz(), Rules), World->GetTimeSeconds());
+		Hold.Ticks, World->GetTimeSeconds(), Inside);
 }
 
 void FBSNetHostWorld::LandHeldHits(FSeat& Seat, bool bAll)
@@ -1034,7 +1032,7 @@ void FBSNetHostWorld::ScanHeroes(int64 Tick)
 	FBSNetReplicator& R = *Session->World();
 	for (const TUniquePtr<FSeat>& S : Seats)
 	{
-		const UBSMatchHeroRig* Rig = S->Driver.GetRig();
+		UBSMatchHeroRig* Rig = S->Driver.GetRig();
 		if (!Rig || !Rig->IsReady())
 		{
 			continue;
@@ -1046,66 +1044,55 @@ void FBSNetHostWorld::ScanHeroes(int64 Tick)
 			FBSNetHit Hit;
 			Hit.Target = -S->Slot;
 			Hit.Amount = Lost;
-			Hit.Flags = FBSNetHit::TargetHero;
+			Hit.Flags = FBSNetHit::TargetHero | (S->bStruck ? 0 : FBSNetHit::Soft);
 			Hit.Origin = BSNetSpace::ToNet(S->HurtFrom);
 			R.AddHit(Hit);
 			Director->NoteAllyHurt(S->Slot, Lost);
 		}
 		S->SeenHealth = Health;
+		S->bStruck = false;
 		if (S->Slot == LocalSlot)
 		{
 			// Le directeur le relève lui-même : ses retours se comptent à la fin de sa chute
 			if (S->bDown && !Rig->IsDead()) { ++S->Returns; }
 			S->bDown = Rig->IsDead();
-			ScanHostGestures(*S);
+			NoteHostFrame(*Rig);
 		}
-		else if (UBSMatchHeroRig* Mine = S->Driver.GetRig())
+		else
 		{
-			S->Damage += Mine->TakeDamageDealt();
-			Mine->TakeHealthLost();
+			S->Damage += Rig->TakeDamageDealt();
+			Rig->TakeHealthLost();
 			// Même rythme que le directeur pour son propre héros
 			const UBSProgressionSubsystem* P = Progress();
 			const FBSHeroStats* Stats = P && Tick % BSNetHostWorldImpl::RefreshEvery == 0 ? P->StatsOf(S->Slot) : nullptr;
-			if (Stats) { Mine->SyncStats(*Stats); }
+			if (Stats) { Rig->SyncStats(*Stats); }
 			if (!S->bSeated)
 			{
 				S->bSeated = true;
-				Director->NoteAllySeated(S->Slot, Mine->GetMaxHealth());
+				Director->NoteAllySeated(S->Slot, Rig->GetMaxHealth());
 			}
 		}
 	}
 }
 
-void FBSNetHostWorld::ScanHostGestures(FSeat& Seat)
+void FBSNetHostWorld::NoteHostFrame(UBSMatchHeroRig& Rig)
 {
-	const UBSMatchHeroRig* Rig = Seat.Driver.GetRig();
-	const ACharacter* Body = Seat.Body.Get();
-	const UCharacterMovementComponent* Move = Body ? Body->GetCharacterMovement() : nullptr;
-	if (!Move)
+	const FBSMatchCommands Asked = Rig.TakeCommands();
+	static constexpr int32 Pairs[][2] = {
+		{FBSMatchCommands::Attack, FBSNetInputFrame::Attack}, {FBSMatchCommands::Dash, FBSNetInputFrame::Dash},
+		{FBSMatchCommands::Jump, FBSNetInputFrame::Jump}, {FBSMatchCommands::Skill, FBSNetInputFrame::Skill},
+		{FBSMatchCommands::Ultimate, FBSNetInputFrame::Ultimate}, {FBSMatchCommands::Abandon, FBSNetInputFrame::Drop}};
+	FBSNetInputFrame Frame;
+	for (const int32 (&Pair)[2] : Pairs)
 	{
-		return;
+		if ((Asked.Pressed & Pair[0]) != 0) { Frame.Buttons |= Pair[1]; }
 	}
-	// Les commandes de l'hôte sont réglables et passent par son contrôleur : ses gestes se reconnaissent à leurs effets
-	FBSNetReplicator& R = *Session->World();
-	const auto Act = [&R, &Seat](EBSNetHeroAct What)
-	{
-		R.Push(FBSNetEvent(EBSNetEvent::Hero).Int(Seat.Slot).Int(static_cast<int32>(What)).Int(0));
-	};
-	const float AttackAge = Rig->SinceAttack();
-	if (AttackAge < Seat.SeenAttackAge) { Act(EBSNetHeroAct::Attack); }
-	Seat.SeenAttackAge = AttackAge;
-	const float SkillCd = Rig->GetSkillCooldown();
-	if (SkillCd > Seat.SeenSkillCd + BSNetHostWorldImpl::CooldownJump) { Act(EBSNetHeroAct::Skill); }
-	Seat.SeenSkillCd = SkillCd;
-	const float Ult = Rig->GetUltimate();
-	if (Ult < Seat.SeenUlt - BSNetHostWorldImpl::GaugeDrop && !Rig->IsDead()) { Act(EBSNetHeroAct::Ultimate); }
-	Seat.SeenUlt = Ult;
-	const bool bDash = (Seat.Driver.ReadState().Flags & FBSNetHeroState::Dashing) != 0;
-	if (bDash && !Seat.bSeenDash) { Act(EBSNetHeroAct::Dash); }
-	Seat.bSeenDash = bDash;
-	const bool bAir = !Move->IsMovingOnGround();
-	if (bAir && !Seat.bSeenAir && Move->Velocity.Z > BSNetHostWorldImpl::JumpSpeedCm) { Act(EBSNetHeroAct::Jump); }
-	Seat.bSeenAir = bAir;
+	Frame.Held = Asked.bAttackHeld ? static_cast<int32>(FBSNetInputFrame::Attack) : 0;
+	Frame.Yaw = Frame.AimYaw = BSNetSpace::YawToRad(Asked.AimYaw);
+	Frame.AimPitch = BSNetSpace::PitchToRad(Asked.AimPitch);
+	Frame.bHasAim = true;
+	Frame.Move = BSNetSpace::MoveToNet(Asked.Move, Frame.Yaw);
+	Session->World()->NoteFrame(LocalSlot, Frame);
 }
 
 // --- Chutes et retours ------------------------------------------------------------------------------------------------
@@ -1226,7 +1213,8 @@ void FBSNetHostWorld::StepRescue()
 		const FVector Feet = S->Driver.Position();
 		Downs.Int(S->Slot).Num(Wait < 0.f ? -1.0 : FMath::CeilToDouble(Wait)).Num(FMath::RoundToDouble(Ratio * BSNetHostWorldImpl::TombSteps) / BSNetHostWorldImpl::TombSteps).Vec(Feet);
 		const int32 Step = FMath::RoundToInt(Ratio * static_cast<float>(BSNetHostWorldImpl::TombSteps));
-		const FBSNetEvent Create = BSNetHostWorldImpl::Create(EBSNetEvent::Marker).Vec(Feet).Color(FLinearColor(0.7f, 0.8f, 0.9f, 1.f))
+		const FLinearColor Hue = UBSNetOverlayWidget::SlotColor(S->Slot);
+		const FBSNetEvent Create = BSNetHostWorldImpl::Create(EBSNetEvent::Marker).Vec(Feet).Color(Hue)
 			.Num(Rescue.GetConfig().Revive.Radius).Num(FMath::Clamp(Ratio, 0.f, 1.f)).Flag(Ratio > 0.f);
 		if (At == INDEX_NONE)
 		{
@@ -1234,7 +1222,7 @@ void FBSNetHostWorld::StepRescue()
 			Tomb.Slot = S->Slot;
 			Tomb.Id = R.Announce(Create);
 			Tomb.ShownStep = Step;
-			if (UWorld* W = World.Get()) { Tomb.Stone = ABSNetTomb::Plant(*W, BSNetSpace::ToCm(Feet), FLinearColor(0.7f, 0.8f, 0.9f, 1.f)); }
+			if (UWorld* W = World.Get()) { Tomb.Stone = ABSNetTomb::Plant(*W, BSNetSpace::ToCm(Feet), Hue); }
 			Tombs.Add(Tomb);
 		}
 		else if (Tombs[At].ShownStep != Step)
@@ -1635,6 +1623,7 @@ void FBSNetHostWorld::SetAbsent(int32 Slot, bool bAbsent)
 		return;
 	}
 	S->Driver.Settle();
+	if (bAbsent) { S->Driver.Rest(); }
 	// Sans contrôleur, plus personne ne le prend pour cible ; sans collision, aucune zone ne le touche
 	if (bAbsent)
 	{

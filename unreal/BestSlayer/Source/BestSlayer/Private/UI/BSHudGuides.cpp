@@ -1,6 +1,7 @@
 #include "BSHudGuides.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "CoreGlobals.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Match/BSMatchPlay.h"
@@ -17,6 +18,25 @@ namespace BSHudGuidesImpl
 	constexpr int32 StreakShown = 5;
 
 	FText Label(const FString& Words) { return FText::FromString(Words); }
+
+	/** Ce que la dernière image a fléché ; un seul joueur par poste. */
+	struct FDrawn
+	{
+		TWeakObjectPtr<const APlayerController> PC;
+		TArray<FVector2D> Ways;
+		uint64 Frame = 0;
+	};
+	FDrawn& Drawn()
+	{
+		static FDrawn Last;
+		return Last;
+	}
+}
+
+TArray<FVector2D> BSHudGuides::EdgeWays(const APlayerController* PC)
+{
+	const BSHudGuidesImpl::FDrawn& Last = BSHudGuidesImpl::Drawn();
+	return Last.PC.Get() == PC && Last.Frame + 1 >= GFrameCounter ? Last.Ways : TArray<FVector2D>();
 }
 
 bool BSHudGuides::AimAt(const APlayerController* PC, const FVector& World, float Aspect, float Safe, FVector2D& OutWay, FVector2f* OutSpot)
@@ -51,6 +71,10 @@ int32 BSHudGuides::Paint(const FGeometry& Geo, FSlateWindowElementList& Out, int
 	{
 		return Layer;
 	}
+	FDrawn& Seen = Drawn();
+	Seen.PC = PC;
+	Seen.Frame = GFrameCounter;
+	Seen.Ways.Reset();
 	const FVector2f Screen(Geo.GetLocalSize());
 	const float Aspect = Screen.X / FMath::Max(Screen.Y, 1.f);
 	const APawn* Pawn = PC->GetPawn();
@@ -71,6 +95,7 @@ int32 BSHudGuides::Paint(const FGeometry& Geo, FSlateWindowElementList& Out, int
 			}
 			continue;
 		}
+		Seen.Ways.Add(Way);
 		const FVector2f Dir(static_cast<float>(Way.X), static_cast<float>(Way.Y));
 		const FVector2f Side(-Dir.Y, Dir.X);
 		// Sur un cadre qui laisse libres la vie, les capacités et la ligne de vague

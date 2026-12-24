@@ -316,6 +316,9 @@ namespace BSNetGuestViewImpl
 			Hurts += Body.GetHealth() < Before ? 1 : 0;
 		}
 		void Wave(const FBSHeroIncomingHit& Hit) { if (!Grace.Take(Hit, Now(), 0.0, 60.0, Wait, NowS())) { Receive(Hit); } }
+		/** Coup d'une zone fixe : bInZone dit, à chaque instant, si l'hôte le voit encore dedans. */
+		void Blast(const FBSHeroIncomingHit& Hit) { if (!Grace.Take(Hit, Now(), 0.0, 0.0, Wait, NowS(), [this]() { return bInZone; })) { Receive(Hit); } }
+		bool bInZone = true;
 		void Land(bool bAll) { Grace.Step(Now(), bAll, [this](const FBSHeroIncomingHit& Hit) { Receive(Hit); }); }
 		void Run(int32 Ticks)
 		{
@@ -385,6 +388,44 @@ BS_TEST(FBSNetHeldBlowsTest, "BestSlayer.Net.HeldBlowsStayFair")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetZoneExitTest, "BestSlayer.Net.LeavingABlastInTimeCostsNothing")
+{
+	using namespace BSNetGuestViewImpl;
+	const FBSNetConfig& C = BSNetTestKit::Config();
+	for (const double Rtt : { 80.0, 150.0 })
+	{
+		const double LagMs = static_cast<double>(BSNetFairPlay::LagSeconds(Rtt, C.SnapshotHz, C)) * 1000.0;
+		// BeforeMs : avant l'explosion telle qu'il la voit, il sort ; l'hôte l'apprend un trajet et un tampon plus tard
+		const auto Hurts = [Rtt, LagMs](double BeforeMs)
+		{
+			FFarHero H(Rtt);
+			H.Blast(Punch());
+			const int32 Known = FMath::CeilToInt(static_cast<float>((LagMs - BeforeMs) / FBSNetClock::TickMs));
+			H.Run(Known - 1); // sa trame du tick Known est jouée avant les coups retenus (SubmitInput)
+			H.bInZone = false;
+			H.Run(60);
+			return H.Hurts;
+		};
+		BS_EQ("sorti 80 ms avant l'explosion vue", Hurts(80.0), 0);
+		BS_EQ("sorti 60 ms avant l'explosion vue", Hurts(60.0), 0);
+		BS_EQ("sorti après l'explosion vue", Hurts(-30.0), 1);
+		FFarHero Stays(Rtt);
+		Stays.Blast(Punch());
+		Stays.Run(60);
+		BS_EQ("resté dedans : blessé une fois", Stays.Hurts, 1);
+		FFarHero Quits(Rtt);
+		Quits.Blast(Punch());
+		Quits.bInZone = false;
+		Quits.Land(true);
+		BS_EQ("se débrancher n'est pas sortir", Quits.Hurts, 1);
+	}
+	// Sans retard, rien n'attend : la règle du solo
+	FFarHero Near(0.0);
+	Near.Blast(Punch());
+	BS_EQ("joué tout de suite", Near.Hurts, 1);
+	BS_PASS;
+}
+
 BS_TEST(FBSNetReturnTest, "BestSlayer.Net.ReturnFromCutIsSheltered")
 {
 	using namespace BSNetGuestViewImpl;
@@ -440,6 +481,60 @@ BS_TEST(FBSNetPlatesTest, "BestSlayer.Net.AllyNamesNeverOverlap")
 		BSNetPlates::Stack(Pair, 14.f);
 		BS_TRUE("pas d'échange", Pair[0].Lift > 0.f && Pair[1].Lift == 0.f);
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSNetEdgeMarksTest, "BestSlayer.Net.FallenAlliesKeepTheirOwnArrow")
+{
+	const auto At = [](double Deg) { return FVector2D(FMath::Cos(FMath::DegreesToRadians(Deg)), FMath::Sin(FMath::DegreesToRadians(Deg))); };
+	const auto Apart = [](const FVector2D& A, const FVector2D& B) { return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(A.X * B.X + A.Y * B.Y, -1.0, 1.0))); };
+	for (const double Second : { 0.0, 3.0, -5.0, 14.0 })
+	{
+		TArray<FVector2D> Ways = { At(0.0), At(Second), At(4.0) };
+		BSNetPlates::Fan(Ways, 9.f);
+		BS_NEAR("le premier ne bouge pas", Ways[0].X, 1.0, 1.e-9);
+		for (int32 A = 0; A < 3; ++A)
+		{
+			BS_NEAR("reste une direction", Ways[A].X * Ways[A].X + Ways[A].Y * Ways[A].Y, 1.0, 1.e-6);
+			for (int32 B = A + 1; B < 3; ++B) { BS_TRUE("trois flèches distinctes", Apart(Ways[A], Ways[B]) >= 8.9); }
+		}
+	}
+	// Un lieu fléché au même endroit garde sa place, et sa distance reste lisible
+	TArray<FVector2D> Busy = { At(90.0), At(92.0), At(90.0) };
+	BSNetPlates::Fan(Busy, 11.f, 2);
+	BS_TRUE("les lieux ne bougent pas", Apart(Busy[1], At(92.0)) < 1.e-3 && Apart(Busy[2], Busy[0]) >= 10.9 && Apart(Busy[2], Busy[1]) >= 10.9);
+
+	// Trois alliés à terre derrière le joueur, ou en haut de l'image : trois noms lisibles
+	BSNetPlates::FEdgeFrame Frame;
+	Frame.Wide = 0.37;
+	Frame.High = 0.26;
+	Frame.Inset = 26.0;
+	for (const double Side : { 90.0, -90.0, 0.0, 180.0, 40.0 })
+	{
+		TArray<FVector2D> Ways = { At(Side), At(Side + 1.0), At(Side - 2.0) };
+		BSNetPlates::Fan(Ways, 11.f);
+		TArray<FBSNetPlateBox> Labels;
+		for (int32 I = 0; I < 3; ++I)
+		{
+			FBSNetPlateBox Box;
+			Box.W = 240.f;
+			Box.H = 24.f;
+			Labels.Add(Box);
+		}
+		BSNetPlates::EdgeLabels(Labels, Ways, Frame, 14.f);
+		for (int32 A = 0; A < 3; ++A)
+		{
+			const double Top = BSNetPlates::LabelTop(Labels[A], Ways[A]);
+			BS_TRUE("dans l'image", Top > 0.0 && Top + 24.0 < 1080.0 && Labels[A].X > 120.f && Labels[A].X < 1800.f);
+			for (int32 B = A + 1; B < 3; ++B)
+			{
+				BS_TRUE("aucun nom sur un autre", FMath::Abs(Labels[A].X - Labels[B].X) >= 239.9f || FMath::Abs(Top - BSNetPlates::LabelTop(Labels[B], Ways[B])) >= 23.9);
+			}
+		}
+	}
+	TArray<FVector2D> Far = { At(0.0), At(90.0) };
+	BSNetPlates::Fan(Far, 9.f);
+	BS_NEAR("éloignées : inchangées", Far[1].Y, 1.0, 1.e-9);
 	BS_PASS;
 }
 

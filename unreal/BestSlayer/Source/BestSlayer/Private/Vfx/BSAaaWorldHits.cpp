@@ -249,7 +249,7 @@ void ABSAaaWorld::Strike(AActor* Target, const FLinearColor& Color, bool bCrit, 
 	}
 }
 
-void ABSAaaWorld::EnemyHit(ABSEnemyBase* Enemy, const FVector&, float Applied, bool bReduced)
+void ABSAaaWorld::EnemyHit(ABSEnemyBase* Enemy, const FVector&, float Applied, bool bReduced, const AActor* By)
 {
 	ABSAaaWorld* W = Find(Enemy);
 	if (W && Applied > 0.f && !bReduced && !Enemy->IsDead())
@@ -258,7 +258,8 @@ void ABSAaaWorld::EnemyHit(ABSEnemyBase* Enemy, const FVector&, float Applied, b
 		FBody* Body = W->BodyOf(Enemy);
 		if (Body && W->Clock - Body->SoftAt < SoftEveryS) { return; }
 		if (Body) { Body->SoftAt = W->Clock; }
-		W->Strike(Enemy, W->HeroColor, false, false);
+		const UBSMatchHeroRig* Other = By && By != W->HeroPawn.Get() ? UBSMatchHeroRig::Of(By) : nullptr;
+		W->Strike(Enemy, Other ? BSAaaRecipes::HeroColor(W->Feedback, Other->HeroId.ToString(), W->HeroColor) : W->HeroColor, false, false);
 	}
 }
 

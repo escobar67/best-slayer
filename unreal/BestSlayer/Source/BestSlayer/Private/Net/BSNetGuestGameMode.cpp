@@ -290,6 +290,8 @@ void ABSNetGuestController::FillFrame(float DeltaTime)
 	Frame.Move = FVector2D(Walk.X, -Walk.Y); // repère du protocole : y vers l'arrière
 	Frame.Yaw = BSNetSpace::YawToRad(View.Yaw);
 	if (bFree) { Frame.Buttons |= Pressed; }
+	else if (bWasFree) { Frame.Buttons |= FBSNetInputFrame::Drop; } // un écran s'ouvre : la charge se perd, comme chez l'hôte
+	bWasFree = bFree;
 	Frame.Held = bFree && bAttackHeld ? static_cast<int32>(FBSNetInputFrame::Attack) : 0;
 	Pressed = 0;
 	float AimYaw = static_cast<float>(View.Yaw);

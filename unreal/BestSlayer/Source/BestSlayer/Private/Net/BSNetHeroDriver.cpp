@@ -249,6 +249,7 @@ void FBSNetHeroDriver::Play(const FBSNetInputFrame& Frame, FBSNetPredictedStep* 
 	R->SetAim(YawDeg, PitchDeg);
 	R->SetMove(BSNetSpace::MoveToUnreal(Frame.Move, Frame.Yaw));
 	const auto Rising = [&Frame](int32 Button) { return (Frame.Buttons & Button) != 0; };
+	if (Rising(FBSNetInputFrame::Drop)) { R->AbandonCharge(); }
 	if (Rising(FBSNetInputFrame::Attack)) { R->PressAttack(); }
 	R->SetAttackHeld((Frame.Held & FBSNetInputFrame::Attack) != 0);
 	if (Rising(FBSNetInputFrame::Dash)) { R->PressDash(); }
@@ -336,6 +337,15 @@ void FBSNetHeroDriver::Respawn(const FVector& FeetAt, float ProtectionS, float H
 	StaggerLeft = 0;
 	bWasStaggered = false;
 	bStaggerPending = false;
+}
+
+void FBSNetHeroDriver::Rest()
+{
+	if (!IsReady() || !bDrives) { return; }
+	const bool bWasLocked = Rig->IsInputLocked();
+	Rig->SetInputLocked(true);
+	Kit->TickComponent(BSNetDriverImpl::TickS, LEVELTICK_All, nullptr); // le kit range tout à son tick, et ses effets avec lui
+	Rig->SetInputLocked(bWasLocked);
 }
 
 void FBSNetHeroDriver::Shelter(float Seconds)
