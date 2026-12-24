@@ -188,6 +188,13 @@ BS_TEST(FBSCoreBindFile, "BestSlayer.Core.Touches.Fichier")
 	B.Keys["attack"].Keyboard = "MouseScrollUp";
 	B.Keys["offer_prev"].Keyboard = "LeftMouseButton";
 	BSSettingsModel::Assign(B, "attack", "F");
+	FBSBindings Look = BSSettingsModel::DefaultBindings();
+	BSSettingsModel::Assign(Look, "look_left", "F");
+	BS_TRUE("F prise par une action sans touche : une voisine", Look.Get("look_left", KbSlot) == "F" && Look.Get("interact", KbSlot) == "G"
+		&& BSSettingsModel::ReadBindings(BSSettingsModel::WriteBindings(Look)) == Look);
+	Old = BSSettingsModel::WriteBindings(Look);
+	Old.Remove("interact");
+	BS_TRUE("même chose à la relecture", BSSettingsModel::ReadBindings(Old).Get("interact", KbSlot) == "G");
 	BS_TRUE("jamais sans touche", B.Get("attack", KbSlot) == "F" && B.Get("interact", KbSlot) == "G" && BSSettingsModel::FindConflict(B, "interact", "G").empty());
 
 	// Fichier d'une version plus ancienne : l'action qui lui manque ne défait aucun choix

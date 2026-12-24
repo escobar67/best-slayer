@@ -62,7 +62,7 @@ FString FBSMenuKeyEditor::ClearLoss(const FString& Id, bool bPad) const
 	const std::string Name = BSSaveJson::ToUtf8(Id);
 	const EBSBindSlot Place = bPad ? EBSBindSlot::Gamepad : EBSBindSlot::Keyboard;
 	const FBSInputActionDef* const Def = BSSettingsModel::FindAction(Name);
-	static const char* const Vital[] = {"attack", "jump", "dash", "move_forward", "move_back", "move_left", "move_right"};
+	static const char* const Vital[] = {"attack", "jump", "dash", "move_forward", "move_back", "move_left", "move_right", "interact"};
 	bool bVital = false;
 	for (const char* const One : Vital) { bVital = bVital || Name == One; }
 	if (!bVital || Def == nullptr || Store.GetBindings().Get(Name, Place).empty()) { return FString(); }

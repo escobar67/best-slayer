@@ -488,7 +488,7 @@ std::vector<std::string> BSSettingsModel::Assign(FBSBindings& B, const std::stri
 	for (std::string Other = FindConflict(B, Action, Wanted); !Other.empty(); Other = FindConflict(B, Action, Wanted))
 	{
 		B.Keys[Other].Of(Slot).clear();
-		if (CanServe(Other, Previous) && FindConflict(B, Other, Previous).empty())
+		if (!Previous.empty() && CanServe(Other, Previous) && FindConflict(B, Other, Previous).empty())
 		{
 			B.Keys[Other].Of(Slot) = Previous;
 		}
@@ -587,7 +587,7 @@ FBSBindings BSSettingsModel::ReadBindings(const FBSSaveValue& Saved)
 			}
 			// Action ajoutée depuis, dont la touche de départ est déjà prise : celle que le joueur a libérée, sinon aucune
 			const std::string Freed = Start.Get(Holder, Slot);
-			Out.Keys[A.Id].Of(Slot) = CanServe(A.Id, Freed) && FindConflict(Out, A.Id, Freed).empty() ? Freed
+			Out.Keys[A.Id].Of(Slot) = !Freed.empty() && CanServe(A.Id, Freed) && FindConflict(Out, A.Id, Freed).empty() ? Freed
 				: Slot == EBSBindSlot::Keyboard ? BSSettingsModelDetail::SpareFor(Out, A.Id) : std::string();
 		}
 		for (const FBSInputActionDef& A : Actions())
