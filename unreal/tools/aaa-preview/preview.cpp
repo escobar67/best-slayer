@@ -247,6 +247,7 @@ namespace
 		A = O[3];
 	}
 
+	constexpr float SunFloor = 0.75f; // rend le gris de la vraie Cour de jour à l'écran : 85, 85, 87 (unreal/tools/arena/cour/preview_hlsl.py)
 	struct FScene
 	{
 		FBSVfxSim Sim;
@@ -257,6 +258,7 @@ namespace
 		std::function<void(FBSVfxMesh&, FBSVfxMesh&)> Extra; // lumière, volumes
 		std::function<void()> Actors;
 		bool bHero = true, bLens = false, bBeam = false, bTeams = false;
+		bool bPale = false;  // sol bleuté clair, le pire cas pour une zone bleue
 		float Day = 0.f; // arène au soleil : zones au profil du jour
 		float FogK = 1.f; // contour sous la Brume
 		FLinearColor HeroColor;
@@ -291,7 +293,7 @@ namespace
 				const float Joint = std::min({Tx - std::floor(Tx), Ty - std::floor(Ty), 1 - Tx + std::floor(Tx), 1 - Ty + std::floor(Ty)});
 				const float Tone = (0.05f + 0.022f * Rnd(std::floor(Tx), std::floor(Ty)) + 0.02f * (Fbm((float)P.X * 0.03f, (float)P.Y * 0.03f) - 0.5f)) * (Joint < 0.012f ? 0.45f : 1.f);
 				Px Base{Tone, Tone * 0.97f, Tone * 0.95f};
-				if (S.Day > 0.f) { Base = Px{Tone * 1.9f, Tone * 2.5f, Tone * 3.5f}; } // sol de référence du jour : #405161 (feedback.json)
+				if (S.Day > 0.f) { Base = S.bPale ? Px{Tone * 1.9f, Tone * 2.5f, Tone * 3.5f} : Px{Tone * SunFloor, Tone * SunFloor, Tone * SunFloor * 1.03f}; }
 				Px Em{};
 				for (const FBSAaaZoneMark& Z : S.Zones)
 				{
@@ -302,7 +304,7 @@ namespace
 					const Hlsl::float2 UV(U, Vv);
 					const Hlsl::float3 Size(Z.HalfAlong * 0.01f, Z.HalfAcross * 0.01f, Z.InnerCm * 0.01f), Where = F3(P);
 					const float Seed = (Z.Seed % 1000) / 1000.f, Pulse = Z.Release > 0 || Z.bPersistent ? 0.f : BSAaaZone::Pulse(Z.Progress, TimeS), Pattern = (float)BSAaaZone::PatternOf(Z.Color);
-					const float Op = Hlsl::ZONE_COVER(Where, UV, Size, TimeS, Z.Progress, Seed, (float)Z.Shape, Pad * 0.01f, Pattern, Z.Release, Pulse, Z.Flash, 1.f, S.Day);
+					const float Op = Hlsl::ZONE_COVER(Where, UV, Size, TimeS, Z.Progress, Seed, (float)Z.Shape, Pad * 0.01f, Pattern, Z.Release, Pulse, Z.Flash, 1.f, S.Day, F3(Z.Color));
 					const Px Light = Of(Hlsl::ZONE_LIGHT(Where, UV, Size, TimeS, Z.Progress, Seed, (float)Z.Shape, Pad * 0.01f, Pattern, Z.Release, Pulse, Z.Flash, 1.f, S.Day, F3(Z.Color), 6.f));
 					Base = Mix(Base, Of(Hlsl::ZONE_PAINT(F3(Z.Color), S.Day)), Op);
 					Em = Em * (1 - Op) + Light * Op;
@@ -429,7 +431,7 @@ namespace
 				{
 					const Px& C = Copy[Y * W + X];
 					Img[Y * W + X] = Of(Hlsl::TEAM_LOOK(Hlsl::float3(C.R, C.G, C.B), Seen(X, Y), Seen(X + Fine, Y), Seen(X - Fine, Y), Seen(X, Y + Fine), Seen(X, Y - Fine),
-						Seen(X + Bold, Y), Seen(X - Bold, Y), Seen(X, Y + Bold), Seen(X, Y - Bold), Hlsl::float3(.503f, .631f, .791f), Hlsl::float3(.694f, .175f, .024f), 202.f, 203.f, .6f * S.FogK, .9f * S.FogK, 1.f));
+						Seen(X + Bold, Y), Seen(X - Bold, Y), Seen(X, Y + Bold), Seen(X, Y - Bold), Hlsl::float3(.503f, .631f, .791f), Hlsl::float3(.913f, .292f, .413f), 202.f, 203.f, .6f * S.FogK, .9f * S.FogK, 1.f));
 				}
 			}
 		}
@@ -539,13 +541,18 @@ int main(int Argc, char** Argv)
 	float Debt = 0.f;
 	int32 Serial = 0;
 	FBSAaaAura Aura;
+	const auto Five = [&](FScene& S, float T)
+	{
+		S.Zones.clear();
+		if (T < .1f) { return; }
+		const FLinearColor Colors[5] = {Red, FLinearColor(1.f, .35f, .04f), Green, FLinearColor(.12f, .45f, 1.f), Violet};
+		for (int I = 0; I < 5; ++I) { S.Zones.push_back(Zone(0, FVector(1000, (I - 2) * 540, 0), 250, 250, 0, Colors[I], T, 0, 37 + I * 211)); }
+	};
 	const std::vector<FShot> Shots = {
 		{"zone_disque_rouge", {.3f, .72f, .88f, 1.f}, [&](FScene& S, float T) { Life(S, T, 0, FVector(350, 0, 0), 350, 350, 0, Red, 37); }},
-		{"zone_jour", {.3f, .72f, .88f, 1.f}, [&](FScene& S, float T) {
-			// V79 : les cinq couleurs à 15 m, sur le sol de référence en plein soleil
-			S.Day = 1.f; S.Zones.clear();
-			const FLinearColor Five[5] = {Red, FLinearColor(1.f, .35f, .04f), Green, FLinearColor(.12f, .45f, 1.f), Violet};
-			for (int I = 0; I < 5; ++I) { S.Zones.push_back(Zone(0, FVector(1100, (I - 2) * 420, 0), 190, 190, 0, Five[I], T, 0, 37 + I * 211)); } }, HighEye, HighAim},
+		// V79 et V92 : les cinq couleurs à 15 m de la caméra, au soleil ; première image sans zone (sol de référence pour mesurer l'écart)
+		{"zone_jour_cour", {.01f, .3f, .6f, .88f}, [&](FScene& S, float T) { S.Day = 1.f; Five(S, T); }, HighEye, HighAim},
+		{"zone_jour_dalle_bleue", {.01f, .3f, .6f, .88f}, [&](FScene& S, float T) { S.Day = 1.f; S.bPale = true; Five(S, T); }, HighEye, HighAim},
 		{"zone_disque_10m", {.3f, .72f, .88f, 1.f}, [&](FScene& S, float T) { Life(S, T, 0, FVector(1000, 0, 0), 300, 300, 0, FLinearColor(1.f, .35f, .04f), 911); }},
 		{"zone_couloir_vert", {.25f, .6f, .88f, 1.f}, [&](FScene& S, float T) { Life(S, T, 1, FVector(500, 0, 0), 700, BeamCfg.HalfWidthCm(), 0, Green, 500); }},
 		{"zone_couronne_avant_le_coup", {.792f, .828f, .873f, .93f}, [&](FScene& S, float T) { Life(S, T, 2, FVector(550, 0, 0), 900, 900, 400, FLinearColor(1.f, .45f, .04f), 37); }, FVector(-390, 110, 250), FVector(300, 110, 90), 51.f},
@@ -696,6 +703,8 @@ int main(int Argc, char** Argv)
 		{"esquive_lue", {.04f, .1f, .18f, .28f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::ReadDodge(S.Sim, C, Up * 110, Fw); } }},
 		{"objet_legendaire", {.08f, .25f, .5f, .8f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::ItemPickup(S.Sim, C, O, FLinearColor(1.f, .55f, .05f), 8.f, .9f, 14, 2.4f, 350.f, 34.f); } }},
 		{"montee_de_niveau", {.06f, .18f, .35f, .55f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { FBSAaaLevelUpLook Look; TArray<FString> Bad; Look.Load(Aaa, Bad); BSAaaRecipes::LevelUp(S.Sim, C, O, Look, FVector(-600, 0, 300)); S.Air.Play(TEXT("level_up"), O, 0.f, C.Stone); } }},
+		{"montee_trois_niveaux", {.06f, .18f, .35f, .55f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { FBSAaaLevelUpLook Look; TArray<FString> Bad; Look.Load(Aaa, Bad); Look = Look.For(3, false); BSAaaRecipes::LevelUp(S.Sim, C, O, Look, FVector(-600, 0, 300)); S.Air.Play(TEXT("level_up"), O, 0.f, C.Stone); } }},
+		{"montee_allie", {.06f, .18f, .35f, .55f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { FBSAaaLevelUpLook Look; TArray<FString> Bad; Look.Load(Aaa, Bad); Look = Look.For(1, true); BSAaaRecipes::LevelUp(S.Sim, C, O, Look, FVector(-600, 0, 300)); } }},
 		{"onde_atterrissage", {.05f, .12f, .2f, .32f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { S.Air.Play(TEXT("fantassin_plunge"), O, 300.f, C.Stone); BSVfxRecipes::FantassinPlungeLand(S.Sim, C, O, FVector(60, 0, 0), 300.f); } }},
 		{"epee_combo", {.03f, .05f, .08f, .16f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::SwordArc(S.Sim, C, Up * 110, Fw, 300, 60, -1, 14, false, Teal); } }},
 		{"epee_finisher", {.03f, .06f, .1f, .2f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::SwordArc(S.Sim, C, Up * 110, Fw, 340, 80, 1, -20, true, Teal); } }},

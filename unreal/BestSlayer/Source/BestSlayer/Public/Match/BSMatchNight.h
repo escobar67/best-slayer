@@ -28,6 +28,8 @@ public:
 
 	/** La nuit tombe en FadeS secondes sur l'arène de Director. */
 	static ABSMatchNight* Fall(ABSMatchDirector& Director, const FBSFlatJson& MutatorsJson, const FBSFlatJson& BossesJson, float FadeS = 1.5f);
+	/** La même nuit dans l'arène d'un invité, qui n'a pas de directeur : suit HeroBody et les ennemis présents dans le monde. */
+	static ABSMatchNight* FallFor(UWorld& World, AActor& HeroBody, const FBSFlatJson& MutatorsJson, const FBSFlatJson& BossesJson, float FadeS = 1.5f);
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
@@ -62,6 +64,8 @@ private:
 	FBSMatchLampPool Pool;
 	TMap<FName, FLinearColor> BossColors;
 	TWeakObjectPtr<ABSMatchDirector> Match;
+	/** Héros éclairé quand il n'y a pas de directeur. */
+	TWeakObjectPtr<AActor> Lone;
 	FBSMatchNightTuning Tuning;
 	float FadeTime = 1.5f;
 	float Age = 0.f;

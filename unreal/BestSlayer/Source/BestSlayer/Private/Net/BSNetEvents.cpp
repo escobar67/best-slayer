@@ -53,7 +53,7 @@ namespace BSNetEvents
 	{
 		static const TArray<FString> Tags = { TEXT("combo"), TEXT("finisher"), TEXT("moulinet"), TEXT("dash_attack"), TEXT("plunge"),
 			TEXT("estoc_charge"), TEXT("lame_montante"), TEXT("estoc_devorant"), TEXT("elan"), TEXT("couronne"), TEXT("poussee"), TEXT("remparts"),
-			TEXT("ultimate"), TEXT("skill"), TEXT("item") };
+			TEXT("ultimate"), TEXT("skill"), TEXT("item"), TEXT("elan_echo") }; // seize au plus : quatre bits dans le coup
 		return Tags;
 	}
 
@@ -77,6 +77,7 @@ namespace BSNetEvents
 		if (Tag == FString(TEXT("faille_ligne"))) { return At(TEXT("plunge")); }
 		if (Tag == FString(TEXT("remparts_charges"))) { return At(TEXT("remparts")); }
 		if (Tag == FString(TEXT("citadelle")) || Tag == FString(TEXT("point_zero")) || Tag == FString(TEXT("blade_ult"))) { return At(TEXT("ultimate")); }
+		if (Tag == FString(TEXT("elan_inverse")) || Tag == FString(TEXT("paradoxe"))) { return At(TEXT("elan_echo")); }
 		return At(TEXT("skill"));
 	}
 
@@ -339,7 +340,7 @@ namespace BSNetEvents
 		case EBSNetEvent::Shot:
 			return Between(E.NumAt(3), 0.f, 1000.f) && Between(E.NumAt(4), 0.f, 20.f) && Between(E.NumAt(6), 0.f, 60.f);
 		case EBSNetEvent::Hero:
-			return E.IntAt(0) >= 1 && E.IntAt(0) <= 8 && E.IntAt(1) >= 1 && E.IntAt(1) <= static_cast<int32>(EBSNetHeroAct::Left);
+			return E.IntAt(0) >= 1 && E.IntAt(0) <= 8 && E.IntAt(1) >= 1 && E.IntAt(1) <= static_cast<int32>(EBSNetHeroAct::Breath);
 		case EBSNetEvent::Deco:
 		{
 			const FVector Size = E.VecAt(2);

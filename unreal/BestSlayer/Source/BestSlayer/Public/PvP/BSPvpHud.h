@@ -193,7 +193,7 @@ public:
 	{
 		float Clock = 0.f;
 		float Pressure = 0.f;
-		bool bAffordable = false, bBreachOpen = false, bMinibossIn = false, bBoss = false, bSudden = false, bBusy = false;
+		bool bAffordable = false, bForge = false, bBreachOpen = false, bMinibossIn = false, bBoss = false, bSudden = false, bBusy = false;
 	};
 	/** SeenFlags : drapeaux du profil (« pvp.debordement.<id> »). */
 	void Configure(const FBSPvpHudConfig& InCfg, const TArray<FString>& SeenFlags);
@@ -238,6 +238,9 @@ struct BESTSLAYER_API FBSPvpHudFrame
 	/** Direction de son Fanal vue de la caméra (rad, 0 : devant, positif : à droite) ; bFanalWay faux : inconnue. */
 	bool bFanalWay = false;
 	float FanalRad = 0.f;
+	/** Un achat est à portée à la forge, et sa touche : la consigne de première partie en parle. */
+	bool bForge = false;
+	FString ForgeKey = TEXT("F");
 };
 
 /** Une ligne du menu, prête à dessiner. */

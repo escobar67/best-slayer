@@ -10,6 +10,7 @@
 #include "Match/BSMatchHeroRig.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Net/BSNetSubsystem.h"
 #include "Progression/BSProgressionSubsystem.h"
 #include "TimerManager.h"
 #include "Waves/BSMatchFeed.h"
@@ -101,7 +102,11 @@ void UBSCoreWorldLink::HandlePhase(EBSMatchPhase Phase, int32 Wave)
 	bWon = false;
 	Last = FBSMatchMeasures();
 	Sample();
-	Profile->GetStore().BeginMatch(Last.Seed, "arena_solo_" + BSSaveJson::ToUtf8(Director->GetRun().GetChoice().Mode), Last.Hero);
+	const UBSNetSubsystem* Net = UBSNetSubsystem::Of(this);
+	OnlineId = Net != nullptr ? Net->GetHostedRunId() : FString();
+	OnlineRun = FBSNetRun();
+	if (!OnlineId.IsEmpty()) { Career.Begin(Profile->GetStore(), OnlineId, FString(Last.Hero.c_str())); }
+	else { Profile->GetStore().BeginMatch(Last.Seed, "arena_solo_" + BSSaveJson::ToUtf8(Director->GetRun().GetChoice().Mode), Last.Hero); }
 	GetWorld()->GetTimerManager().SetTimer(SampleTimer, this, &UBSCoreWorldLink::Sample, BSCoreWorldLinkDetail::SampleEveryS, true);
 }
 
@@ -140,6 +145,17 @@ void UBSCoreWorldLink::Sample()
 		}
 	}
 	bWon = Match->IsVictory();
+	const UBSNetSubsystem* Net = OnlineId.IsEmpty() ? nullptr : UBSNetSubsystem::Of(this);
+	FBSNetRun Mine;
+	if (Net != nullptr && Net->ReadHostedRun(Mine))
+	{
+		// En ligne, l'hôte se mesure comme ses invités : ses éliminations à lui, pas celles de l'équipe
+		OnlineRun = Mine;
+		if (UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get())
+		{
+			Profile->DuringPlay([this](FBSProfileStore& Store) { Career.Note(Store, OnlineRun); });
+		}
+	}
 }
 
 void UBSCoreWorldLink::LetGo()
@@ -170,6 +186,7 @@ void UBSCoreWorldLink::Finish(EBSMatchResult Result)
 	}
 	if (UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get())
 	{
-		Profile->RecordMatch(Result, Last);
+		if (OnlineId.IsEmpty()) { Profile->RecordMatch(Result, Last); }
+		else if (Career.Finish(Profile->GetStore(), Result, OnlineRun)) { Profile->OnMatchRecorded.Broadcast(Profile->GetStore().GetLastReport()); }
 	}
 }

@@ -181,6 +181,7 @@ FBSPvpHudConfig FBSPvpHudConfig::Load(const IBSPvpNumbers& Hud)
 	// Mise à terre : absente de Godot, donc de hud.json
 	C.Kinds.Add(FBSPvpKindConfig{TEXT("ko"), TEXT("feed"), 3, 3.f});
 	C.Kinds.Add(FBSPvpKindConfig{TEXT("fanal_hit"), TEXT("breach"), 8, 2.5f});
+	C.Kinds.Add(FBSPvpKindConfig{TEXT("form"), TEXT("breach"), 6, 3.f});
 	C.Kinds.Add(FBSPvpKindConfig{TEXT("ko_mine"), TEXT("breach"), 7, 2.f});
 	const FHudReader D = H.At(TEXT("guide"));
 	int32 Enabled = 1;
@@ -200,6 +201,13 @@ FBSPvpHudConfig FBSPvpHudConfig::Load(const IBSPvpNumbers& Hud)
 		HR.F(TEXT("at"), Hint.At);
 		HR.F(TEXT("seconds"), Hint.Seconds);
 	}
+	// La forge n'existe pas dans le Débordement de Godot : sa consigne non plus
+	FBSPvpHintConfig& Smith = C.Hints.AddDefaulted_GetRef();
+	Smith.Id = TEXT("forge");
+	Smith.When = TEXT("forge");
+	Smith.Text = TEXT("pvp.guide.forge");
+	Smith.AfterS = 15.f;
+	Smith.Seconds = 8.f;
 	const FHudReader S = H.At(TEXT("sounds"));
 	S.S(TEXT("send_in"), C.SendInSound);
 	S.S(TEXT("danger"), C.DangerSound);
@@ -484,6 +492,7 @@ bool FBSPvpGuide::Triggered(const FBSPvpHintConfig& H, const FContext& Ctx)
 	if (H.When == TEXT("start")) { return Ctx.Clock >= H.AfterS; }
 	if (H.When == TEXT("pressure")) { return Ctx.Pressure >= H.At; }
 	if (H.When == TEXT("rancune")) { return Ctx.bAffordable; }
+	if (H.When == TEXT("forge")) { return Ctx.bForge && Ctx.Clock >= H.AfterS; }
 	if (H.When == TEXT("breach_open")) { return Ctx.bBreachOpen; }
 	if (H.When == TEXT("miniboss_in")) { return Ctx.bMinibossIn; }
 	if (H.When == TEXT("boss")) { return Ctx.bBoss; }
@@ -809,6 +818,7 @@ void FBSPvpHud::Update(float Dt, const FBSPvpMatch& Match, const TArray<FBSPvpEv
 	Ctx.Clock = Clock;
 	Ctx.Pressure = Match.Pressure(Team);
 	Ctx.bAffordable = bAffordable;
+	Ctx.bForge = Frame.bForge;
 	Ctx.bBreachOpen = bBreachOpen;
 	Ctx.bMinibossIn = Clock - MinibossAt < Cfg.MinibossWindowS;
 	Ctx.bBoss = bBoss;
@@ -816,7 +826,7 @@ void FBSPvpHud::Update(float Dt, const FBSPvpMatch& Match, const TArray<FBSPvpEv
 	Ctx.bBusy = Match.IsFinished();
 	if (const FBSPvpHintConfig* Hint = Guide.Tick(Dt, Ctx))
 	{
-		Feed.Push(TEXT("guide"), TrF(Hint->Text, {{TEXT("key"), MenuKey}}), Tr(TEXT("pvp.guide.title")), EBSPvpTone::Ink, Hint->Seconds);
+		Feed.Push(TEXT("guide"), TrF(Hint->Text, {{TEXT("key"), MenuKey}, {TEXT("forge"), Frame.ForgeKey}}), Tr(TEXT("pvp.guide.title")), EBSPvpTone::Ink, Hint->Seconds);
 		SeenNow.Add(FBSPvpGuide::FlagOf(Hint->Id));
 		if (!Cfg.GuideSound.IsEmpty()) { Sounds.Add(Cfg.GuideSound); }
 	}

@@ -47,6 +47,8 @@ public:
 
 	/** Un coup du héros ou d'un effet a porté. Feet = pieds de la cible au moment du coup. */
 	void NoteHit(uint64 TargetId, const FVector& Feet, const FString& Tag, int32 Final, bool bKilled);
+	/** Mort annoncée après son coup, déjà noté (copie d'un ennemi, tué chez l'hôte) : seuls les effets à l'élimination partent. */
+	void NoteKill(uint64 TargetId, const FVector& Feet, const FString& Tag);
 	/** Première frappe du finisher. bAddToHits : mêlée, les ennemis soufflés comptent avec ceux du coup. */
 	void NoteFinisher(const FVector& Center, bool bAddToHits);
 	/** Compétence relancée sans nouvelle recharge (rappel de l'ancre de Demain-9). */
@@ -73,6 +75,7 @@ private:
 	FBSItemEffects* Effects;
 	FBSItemFeedRules Rules;
 	TArray<FNote> Notes;
+	TArray<FNote> Kills;
 	TArray<FBlast> Finishers;
 	bool bRecast = false;
 	bool bStarted = false;

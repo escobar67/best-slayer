@@ -82,6 +82,8 @@ public:
 	void SetEnemyLoot(ABSEnemyBase* Enemy, const FBSKillLoot& Loot);
 	/** Lâche gemme et butin individuel au sol. Feet : pieds de la victime (cm). */
 	void DropForKill(const FVector& Feet, const FBSKillLoot& Loot, int32 Wave);
+	/** Pose au sol des ressources déjà tirées pour ce joueur, même quand bXpOnly retient le butin ordinaire. */
+	void DropLoot(const FVector& Feet, int32 Slot, const TArray<FBSResourceAmount>& Gains);
 	/** Lâche seulement l'expérience : le premier de deux boss à tomber (son butin attend la fin du combat). */
 	void DropXp(const FVector& Feet, int32 Xp);
 	/** Récompense d'un boss : part aussitôt vers les joueurs. */
@@ -139,7 +141,7 @@ public:
 	void BindOfferScreen(UBSOfferScreenWidget* InScreen);
 	/** Sans écran : la première carte est prise aussitôt (partie de contrôle, serveur sans affichage). */
 	bool bAutoPick = false;
-	/** Seules les gemmes d'XP tombent, ni or ni matériaux : mode où rien ne se forge. À poser avant BeginRun. */
+	/** Seules les gemmes d'XP tombent, ni or ni matériaux : le mode les partage lui-même (DropLoot). À poser avant BeginRun. */
 	bool bXpOnly = false;
 
 	FBSOnHeroLeveledUp OnLeveledUp;

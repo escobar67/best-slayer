@@ -21,6 +21,7 @@ namespace BSPvpFighterEchoImpl
 	/** Rang des effets d'un autre héros dans le budget de lisibilité : après les siens, avant l'ambiance. */
 	constexpr int32 Rank = 3;
 	constexpr float StruckS = 0.5f;
+	constexpr int32 AllyStars = 3;
 
 	BSAaaRecipes::EMatter MatterOf(const AActor& Target)
 	{
@@ -34,7 +35,7 @@ namespace BSPvpFighterEchoImpl
 	}
 }
 
-void UBSPvpFighterEcho::Attach(ACharacter& Body, UBSMatchHeroRig& Rig)
+void UBSPvpFighterEcho::Attach(ACharacter& Body, UBSMatchHeroRig& InRig)
 {
 	if (Body.GetNetMode() == NM_DedicatedServer || Body.FindComponentByClass<UBSPvpFighterEcho>())
 	{
@@ -42,18 +43,19 @@ void UBSPvpFighterEcho::Attach(ACharacter& Body, UBSMatchHeroRig& Rig)
 	}
 	UBSPvpFighterEcho* Echo = NewObject<UBSPvpFighterEcho>(&Body);
 	Echo->RegisterComponent();
-	Echo->Listen(Rig);
+	Echo->Listen(InRig);
 }
 
-void UBSPvpFighterEcho::Listen(UBSMatchHeroRig& Rig)
+void UBSPvpFighterEcho::Listen(UBSMatchHeroRig& InRig)
 {
+	Rig = &InRig;
 	FBSCombatFxConfig::Load(UBSGameDataSubsystem::ResolveDataDirectory(), Config); // échec déjà signalé par ABSCombatFx
 	FBSFlatJson Feedback;
 	TArray<FString> Errors;
 	BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feedback, Errors);
-	const FString Tint = Feedback.TextOr(FString(TEXT("combat_fx.hero_colors.")) + Rig.HeroId.ToString(), FString());
+	const FString Tint = Feedback.TextOr(FString(TEXT("combat_fx.hero_colors.")) + InRig.HeroId.ToString(), FString());
 	HeroColor = BSVfxMath::HexToLinear(Tint, Config.HeroColor);
-	Rig.OnHit.AddUObject(this, &UBSPvpFighterEcho::ShowHit);
+	InRig.OnHit.AddUObject(this, &UBSPvpFighterEcho::ShowHit);
 
 	UBSHeroCombatComponent* Kit = GetOwner()->FindComponentByClass<UBSHeroCombatComponent>();
 	if (!Kit)
@@ -68,14 +70,26 @@ void UBSPvpFighterEcho::Listen(UBSMatchHeroRig& Rig)
 	Kit->OnOrbsReflectedBP.AddUniqueDynamic(this, &UBSPvpFighterEcho::HandleReflected);
 }
 
+float UBSPvpFighterEcho::AsideDb() const
+{
+	const UBSMatchHeroRig* R = Rig.Get();
+	return R ? R->GetAsideDb() : 0.f;
+}
+
+ABSVfxWorld* UBSPvpFighterEcho::Stage() const
+{
+	return AsideDb() < 0.f && GetOwner() ? ABSVfxWorld::FindFor(*GetOwner()) : ABSVfxWorld::Find(this);
+}
+
 void UBSPvpFighterEcho::Say(const FString& CueName, const FVector& At) const
 {
+	const UBSAudioSubsystem::FAside Low(this, AsideDb());
 	if (!CueName.IsEmpty()) { UBSAudioSubsystem::Cue(this, CueName, At, BSPvpFighterEchoImpl::Fantassin); }
 }
 
 void UBSPvpFighterEcho::Slash(const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, float LifeS, float Weight)
 {
-	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
+	if (ABSVfxWorld* Vfx = Stage())
 	{
 		const FVector Chest = GetOwner()->GetActorLocation() + FVector(0, 0, 25);
 		Vfx->Play(Chest, LifeS, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
@@ -122,6 +136,7 @@ void UBSPvpFighterEcho::HandleKit(const FBSFantassinEventData& Event)
 
 void UBSPvpFighterEcho::HandleLanded(const FBSHitLandedInfo& Hit)
 {
+	const UBSAudioSubsystem::FAside Low(this, AsideDb());
 	if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>()) { Audio->PlayHit(Hit, GetOwner()->GetActorLocation()); }
 }
 
@@ -134,6 +149,7 @@ void UBSPvpFighterEcho::HandleHurt(const FBSHeroHurtInfo& Hurt)
 void UBSPvpFighterEcho::HandleReflected(int32 Count, FName SoundEvent)
 {
 	UBSAudioSubsystem* Audio = Count > 0 ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	const UBSAudioSubsystem::FAside Low(this, AsideDb());
 	if (Audio && !SoundEvent.IsNone()) { Audio->PlayEvent(SoundEvent.ToString(), GetOwner()->GetActorLocation()); }
 }
 
@@ -141,13 +157,19 @@ void UBSPvpFighterEcho::ShowHit(const FBSMatchHit& Hit)
 {
 	using namespace BSPvpFighterEchoImpl;
 	const AActor* Target = Hit.Target.Get();
-	ABSVfxWorld* Vfx = Target && Hit.Damage > 0 && HitFrame != GFrameCounter ? ABSVfxWorld::Find(this) : nullptr;
+	if (HitFrame != GFrameCounter)
+	{
+		HitFrame = GFrameCounter;
+		HitStars.Reset();
+	}
+	const bool bRoom = HitStars.Num() < (AsideDb() < 0.f ? AllyStars : 1) && !HitStars.Contains(Target);
+	ABSVfxWorld* Vfx = Target && Hit.Damage > 0 && bRoom ? Stage() : nullptr;
 	// Percée et Élan de Demain-9 : son compagnon pose déjà l'étoile sur la cible
 	if (!Vfx || FBSDemainFx::OwnsImpact(Hit.Tag.ToString()))
 	{
 		return;
 	}
-	HitFrame = GFrameCounter;
+	HitStars.Add(Target);
 	const FVector From = GetOwner()->GetActorLocation();
 	const FVector Body = Target->GetActorLocation();
 	FVector At = Body + (From - Body).GetSafeNormal2D() * (Target->GetSimpleCollisionRadius() * 0.8)

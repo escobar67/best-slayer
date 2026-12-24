@@ -29,6 +29,7 @@ namespace
 		FBSHeroStats Stats[4];
 		int32 Rewards = 0;
 		int32 RewardsOf[4] = {};
+		int32 BossGifts = 0;
 
 		bool Setup(uint64 Seed, const FString& Mode, int32 Players)
 		{
@@ -92,6 +93,7 @@ namespace
 			for (int32 Slot = 1; Slot <= Progress->PlayerCount(); ++Slot) { Progress->Grant(Slot, Progress->RollDrops(Slot, TEXT("boss"), Wave)); }
 		}
 		virtual void CollectLoot() override {}
+		virtual void NoteBossReward(const FString& MinRarity) override { ++BossGifts; }
 
 		int32 Amount(int32 Slot, const TCHAR* Id) const { return BSResources::Get(Progress->Player(Slot)->Wallet.All(), Id); }
 	};
@@ -276,6 +278,8 @@ BS_TEST(FBSMatchRunComplete, "BestSlayer.MatchRun.Complete")
 	BS_TRUE("victoire", S.Run.GetState().GetOutcome() == EBSMatchOutcome::Victory);
 	BS_EQ("20 vagues", S.Waves, 20);
 	BS_EQ("deux boss de mi-parcours et le final", S.Bosses.Num(), 3);
+	BS_EQ("offre de boss annoncée aux deux boss seulement, pas aux autels ni à la Faille", S.Economy.BossGifts, 2);
+	BS_TRUE("d'autres offres ont été ouvertes", S.Economy.Rewards > S.Economy.BossGifts);
 	if (S.Bosses.Num() == 3)
 	{
 		BS_TRUE("mi-parcours différents", !(S.Bosses[0] == S.Bosses[1]));

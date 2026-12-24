@@ -171,7 +171,7 @@ void ABSAaaWorld::StepForeman(float Dt)
 	SolidBuffer.Reset();
 	ChainK = 0.f;
 	const ABSContremaitre* Boss = Foreman.Get();
-	if (!Boss || Boss->IsDead())
+	if (!Boss || Boss->IsDead() || Boss->IsHidden()) // caché : la partie est finie, son attaque s'arrête avec lui
 	{
 		HookStepSeen = 0;
 		bWhirlSeen = false;

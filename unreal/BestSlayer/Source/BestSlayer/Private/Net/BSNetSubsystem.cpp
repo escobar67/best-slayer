@@ -4,6 +4,7 @@
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Blueprint/UserWidget.h"
+#include "Core/BSProfileSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -55,6 +56,8 @@ namespace BSNetSubsystemImpl
 void UBSNetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	Collection.InitializeDependency<UBSProfileSubsystem>();
+	SettleLeftRun();
 	const TCHAR* Line = FCommandLine::Get();
 	FString Text;
 	if (FParse::Value(Line, TEXT("BSNet="), Text)) { bLaunchDone = false; }
@@ -82,6 +85,7 @@ void UBSNetSubsystem::Deinitialize()
 	FWorldDelegates::OnWorldPostActorTick.Remove(PostHandle);
 	FWorldDelegates::OnWorldCleanup.Remove(CleanupHandle);
 	UBSMenuSubsystem::OnOnlineRequest().Remove(RequestHandle);
+	if (UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get()) { Profile->OnClosing.Remove(ClosingHandle); }
 	// Jeu fermé : les autres joueurs l'apprennent tout de suite, sans attendre un délai
 	if (HostSession.IsValid()) { HostSession->Close(); }
 	if (GuestSession.IsValid()) { GuestSession->Leave(); }
@@ -316,6 +320,32 @@ bool UBSNetSubsystem::IsOnlineMatch() const
 {
 	const EBSNetState State = GetState();
 	return State == EBSNetState::Loading || State == EBSNetState::Running;
+}
+
+FString UBSNetSubsystem::GetHostedRunId() const
+{
+	return HostSession.IsValid() && IsOnlineMatch() ? HostSession->GetSetup().RunId() : FString();
+}
+
+bool UBSNetSubsystem::ReadHostedRun(FBSNetRun& Out) const
+{
+	if (!HostWorld.IsValid() || GetHostedRunId().IsEmpty()) { return false; }
+	const FBSNetRun Run = HostWorld->ReadRun(FBSNetSlots::HostSlot);
+	if (Run.DurationS <= 0.f) { return false; }
+	Out = Run;
+	return true;
+}
+
+void UBSNetSubsystem::SettleLeftRun()
+{
+	UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get();
+	if (!Profile) { return; }
+	// À la fermeture du jeu, le profil peut partir avant la session
+	ClosingHandle = Profile->OnClosing.AddLambda([this]() { if (GuestWorld.IsValid()) { GuestWorld->AbandonRun(); } });
+	FBSNetTicket Ticket;
+	const bool bPending = BSNetFiles::ReadTicket(Ticket) && EnsureData()
+		&& FBSProfileStore::IsRejoinPending(Ticket.AliveUnix, NowUnix(), FBSNetTicket::WindowS(Config));
+	if (!bPending) { Profile->GetStore().SettleMulti(); }
 }
 
 int32 UBSNetSubsystem::GetMySlot() const
@@ -849,6 +879,9 @@ void UBSNetSubsystem::GuestSessionOver(bool bPlayed)
 void UBSNetSubsystem::KeepTicket(const FBSNetTicket* Ticket)
 {
 	BSNetFiles::WriteTicket(Ticket);
+	// Retour refusé ou périmé : la partie notée compte comme perdue. Une partie encore ouverte se compte à sa propre fin
+	UBSProfileSubsystem* Profile = Ticket ? nullptr : UBSProfileSubsystem::Get();
+	if (Profile) { Profile->GetStore().SettleMulti(); }
 }
 
 // --- Menus et signaux ----------------------------------------------------------------------------------------------------

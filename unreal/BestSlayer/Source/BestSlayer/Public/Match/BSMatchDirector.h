@@ -94,8 +94,8 @@ public:
 	TFunction<void(FBSMatchWorldInput&)> ReadAllies;
 	/** Un allié tombe ; son retour arrive par OnAllyEvent. */
 	void NoteAllyDown(int32 Slot, const FVector2D& Pos);
-	/** Un allié est touché : sa relève en cours marque une pause. */
-	void NoteAllyHurt(int32 Slot, int32 Damage);
+	/** Un allié est touché : la relève qu'il donne marque une pause, sauf sous un dégât continu (bSoft). */
+	void NoteAllyHurt(int32 Slot, int32 Damage, bool bSoft = false);
 	/** HeroRespawn ou HeroRevived d'un allié : à qui le tient de le remettre debout. */
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnAllyEvent, const FBSMatchEvent&);
 	FOnAllyEvent OnAllyEvent;
@@ -111,6 +111,9 @@ public:
 	/** Son que toute l'équipe entend (portes, Faille, autel, dernier coup, chute d'un boss), avec sa secousse ; bEvent : nom d'audio.json. */
 	DECLARE_MULTICAST_DELEGATE_FiveParams(FOnTeamSound, const FString& /*Name*/, bool /*bEvent*/, const FVector& /*At*/, bool /*bPlaced*/, float /*Shake*/);
 	FOnTeamSound OnTeamSound;
+	/** Boss vaincu : chaque joueur présent a reçu son offre ; à qui tient les absents de garder la leur. */
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnBossReward, const FString& /*MinRarity*/);
+	FOnBossReward OnBossReward;
 	/** Maillage importé d'un repère d'après son chemin Godot ; nul s'il manque : formes simples. */
 	static UStaticMesh* LoadMarkModel(const FString& GodotPath);
 	/** Ce qu'un joueur a au contact, et ses demandes ; mêmes règles pour tous. Refus : code ou phrase, vide si c'est fait. */
@@ -202,6 +205,7 @@ public:
 	virtual bool AddModifier(int32 Slot, const FString& Stat, const FString& Layer, float Value, const FString& Source) override;
 	virtual void RemoveModifiers(int32 Slot, const FString& Source) override;
 	virtual void OpenRewardOffer(int32 Slot, const FString& MinRarity) override;
+	virtual void NoteBossReward(const FString& MinRarity) override { OnBossReward.Broadcast(MinRarity); }
 	virtual TArray<FBSItemDef> DrawMerchantItems(int32 Slot, const FString& MinRarity, int32 Count, FBSGameRng& Rng) override;
 	virtual bool GiveItem(int32 Slot, const FBSItemDef& Item) override;
 	virtual TArray<FBSResourceAmount> RollChest(int32 Wave, int32 Slot) override;

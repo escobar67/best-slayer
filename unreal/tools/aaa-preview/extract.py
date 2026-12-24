@@ -6,7 +6,7 @@ import sys
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FUNCTIONS = [  # (constante, type rendu, entrées)
     ("setup_play_materials.py", "ZONE_LIGHT", "float3", "float3 Where, float2 UV, float3 Size, float T, float Progress, float Seed, float Shape, float Pad, float Pattern, float Release, float Pulse, float Flash, float Breath, float Day, float3 Color, float Glow"),
-    ("setup_play_materials.py", "ZONE_COVER", "float", "float3 Where, float2 UV, float3 Size, float T, float Progress, float Seed, float Shape, float Pad, float Pattern, float Release, float Pulse, float Flash, float Breath, float Day"),
+    ("setup_play_materials.py", "ZONE_COVER", "float", "float3 Where, float2 UV, float3 Size, float T, float Progress, float Seed, float Shape, float Pad, float Pattern, float Release, float Pulse, float Flash, float Breath, float Day, float3 Color"),
     ("setup_play_materials.py", "ZONE_PAINT", "float3", "float3 Color, float Day"),
     ("setup_aaa_materials.py", "FLIP_CELL", "float2", "float2 UV, float Frame, float Next"),
     ("setup_aaa_materials.py", "FLIP_ADD", "float3", "float3 S0, float A0, float3 S1, float A1, float2 UV, float Frame, float2 Look, float2 Fade, float3 Tint, float Alpha, float Gain, float Soft"),

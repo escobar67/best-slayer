@@ -95,9 +95,15 @@ bool FBSNetConfig::Load(const FBSFlatJson& Json, TArray<FString>& Errors)
 bool FBSNetConfig::LoadCoop(const FBSFlatJson& Json, TArray<FString>& Errors)
 {
 	const int32 Before = Errors.Num();
+	GuardHoldMaxMs = Json.NumberOr(TEXT("guard_hold_max_ms"), GuardHoldMaxMs);
 	LateDodgeMs = Json.NumberOr(TEXT("late_dodge_ms"), LateDodgeMs);
 	ReturnShelterEveryS = Json.NumberOr(TEXT("return_shelter_every_s"), ReturnShelterEveryS);
 	JumpOverM = Json.NumberOr(TEXT("jump_over_m"), JumpOverM);
+	AllyFxShare = Json.NumberOr(TEXT("ally_fx_share"), AllyFxShare);
+	AllySoundDb = Json.NumberOr(TEXT("ally_sound_db"), AllySoundDb);
+	if (GuardHoldMaxMs < static_cast<float>(RewindMaxMs)) { Errors.Add(FString(TEXT("coop.json > guard_hold_max_ms : au moins net.json > rewind_max_ms"))); }
 	if (LateDodgeMs < 0.f || ReturnShelterEveryS < 0.f || JumpOverM <= 0.f) { Errors.Add(FString(TEXT("coop.json > valeurs positives attendues"))); }
+	if (AllyFxShare < 0.f || AllyFxShare > 1.f) { Errors.Add(FString(TEXT("coop.json > ally_fx_share entre 0 et 1"))); }
+	if (AllySoundDb >= 0.f) { Errors.Add(FString(TEXT("coop.json > ally_sound_db négatif attendu"))); }
 	return Errors.Num() == Before;
 }

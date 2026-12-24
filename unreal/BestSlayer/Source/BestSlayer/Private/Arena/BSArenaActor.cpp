@@ -362,8 +362,13 @@ bool ABSArenaActor::BuildKit()
 	TMap<FString, UStaticMesh*> Meshes;
 	FString Missing;
 	TArray<FString> Bare;
+	const FString Floor = FBSFonderieKit::FloorOf(Layout);
 	for (const TCHAR* Module : FBSFonderieKit::Modules())
 	{
+		if (FString(Module).StartsWith(TEXT("sol")) && Floor != Module)
+		{
+			continue;   // le dallage de l'autre cour ne se charge pas ici
+		}
 		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *KitPath(FString(TEXT("SM_Fonderie_")) + Module), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!Mesh)
 		{

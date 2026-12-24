@@ -95,6 +95,8 @@ private:
 	int32 Pressed = 0;
 	bool bAttackHeld = false;
 	bool bCouldPlay = false;
+	/** Le héros obéissait à l'image d'avant. */
+	bool bWasFree = false;
 	bool bArrivalDue = true;
 	FVector2D GuestWalk = FVector2D(0.0, 0.0);
 	FVector2D GuestTurn = FVector2D(0.0, 0.0);

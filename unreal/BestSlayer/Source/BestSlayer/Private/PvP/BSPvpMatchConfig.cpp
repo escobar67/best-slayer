@@ -83,7 +83,6 @@ FBSPvpMatchConfig BSPvpMatchConfig::Load(const IBSPvpNumbers& Pvp, const IBSPvpN
 	D.F(TEXT("gift.radius"), C.GiftRadius);
 	D.F(TEXT("gift.open_radius"), C.GiftOpenRadius);
 	D.F(TEXT("gift.petard_spread"), C.GiftPetardSpread);
-	D.F(TEXT("gift.xp_per_gold"), C.GiftXpPerGold);
 	D.F(TEXT("gift.look.scale"), C.GiftLookScale);
 	D.S(TEXT("centre_boss.boss_id"), C.CentreBossId);
 	D.F(TEXT("centre_boss.edge_share"), C.CentreEdgeShare);
