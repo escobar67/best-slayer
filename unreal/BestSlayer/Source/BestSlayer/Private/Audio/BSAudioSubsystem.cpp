@@ -4,6 +4,7 @@
 #include "AudioMixerBlueprintLibrary.h"
 #include "Audio/BSAudioDataLoader.h"
 #include "Audio/BSMusicModel.h"
+#include "Audio/BSWorldSoundSubsystem.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
 #include "Camera/PlayerCameraManager.h"
@@ -163,6 +164,7 @@ void UBSAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		if (BSArenaStage::Describe(*It, Stage))
 		{
 			MapId = Stage.MapId;
+			StageCenter = Stage.Center;
 			bArenaFound = true;
 		}
 	}
@@ -199,6 +201,7 @@ void UBSAudioSubsystem::Tick(float DeltaTime)
 			}
 		}
 	}
+	TickCalm(DeltaTime);
 	TickVoices(DeltaTime);
 	TickPresence(DeltaTime);
 	TickHums(DeltaTime);
@@ -216,6 +219,7 @@ void UBSAudioSubsystem::HandleActorSpawned(AActor* Actor)
 	{
 		// Arène construite par le mode de jeu après le chargement du niveau (même la Fonderie, carte par défaut : S20)
 		MapId = Stage.MapId;
+		StageCenter = Stage.Center;
 		bHasArena = true;
 		SoundArena();
 	}
@@ -408,8 +412,10 @@ void UBSAudioSubsystem::PlayHit(const FBSHitLandedInfo& Hit, const FVector& From
 
 void UBSAudioSubsystem::HandleHeroHurt(const FBSHeroHurtInfo& Hurt)
 {
+	float Share = -1.f;
 	if (Hurt.MaxHealth > 0.f)
 	{
+		Share = FMath::Max(HeroHpRatio - Hurt.Health / Hurt.MaxHealth, 0.f);
 		HeroHpRatio = FMath::Clamp(Hurt.Health / Hurt.MaxHealth, 0.f, 1.f);
 	}
 	const FVector At = HeroLocation();
@@ -420,7 +426,7 @@ void UBSAudioSubsystem::HandleHeroHurt(const FBSHeroHurtInfo& Hurt)
 	else if (!Hurt.bEvaded && !Hurt.bSoft && Hurt.bLanded)
 	{
 		// Un coup doux (brûlure) n'a que l'éclair, sans son (`hero_hurt.gd`)
-		PlayCueInternal(TEXT("hero.hurt"), true, At, HeroId, false);
+		PlayCueInternal(FBSAudioRules::HurtCue(Config, Share), true, At, HeroId, false);
 	}
 	if (Hurt.bDied)
 	{
@@ -452,6 +458,12 @@ void UBSAudioSubsystem::HandleEnemyPhase(ABSEnemyBase* Enemy, EBSEnemyPhase NewP
 	{
 		// Préparation propre au type (P1, jamais coupée) + sa vocalisation (P3)
 		PlayCueInternal(TEXT("enemy.windup"), true, Enemy->GetActorLocation(), Enemy->EnemyId.ToString(), false);
+	}
+	else if (IsValid(Enemy) && NewPhase == EBSEnemyPhase::Active && !Enemy->IsDead())
+	{
+		// La frappe elle-même (S9) : un ennemi qui a déjà son tir, son explosion ou sa masse n'en joue pas une seconde
+		PlayCueInternal(TEXT("enemy.strike"), true, Enemy->GetActorLocation(), Enemy->EnemyId.ToString(), false);
+		if (UBSWorldSoundSubsystem* Around = GetWorld() ? GetWorld()->GetSubsystem<UBSWorldSoundSubsystem>() : nullptr) { Around->NoteStrike(*Enemy); }
 	}
 }
 
@@ -640,11 +652,24 @@ void UBSAudioSubsystem::PlayCueInternal(const FString& CueName, bool bHasPos, co
 	Ctx.bBoss = bBoss;
 	Ctx.HeroSfx = &HeroSfx;
 	Ctx.ReadDodgeSound = ReadDodgeSound;
+	if (bBoss && CueName == TEXT("boss.windup")) { Ctx.Attack = AttackOf(Who, At); }
 	FBSAudioRules::ResolveCue(Config, Cues, CueName, Ctx, ResolvedScratch);
 	for (const FString& Ev : ResolvedScratch)
 	{
 		PlayResolved(Ev, bHasPos, At);
 	}
+}
+
+FString UBSAudioSubsystem::AttackOf(const FString& Who, const FVector& At) const
+{
+	const ABSBossBase* Near = nullptr;
+	for (const TWeakObjectPtr<ABSBossBase>& Known : Bosses)
+	{
+		const ABSBossBase* B = Known.Get();
+		if (!IsValid(B) || B->IsDead() || B->BossId.ToString() != Who) { continue; }
+		if (Near == nullptr || FVector::DistSquared(B->GetActorLocation(), At) < FVector::DistSquared(Near->GetActorLocation(), At)) { Near = B; }
+	}
+	return Near == nullptr || Near->GetCurrentAttack().IsNone() ? FString() : Near->GetCurrentAttack().ToString();
 }
 
 UBSAudioSubsystem::FAside::FAside(const UObject* Context, float Db)
@@ -715,6 +740,17 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	{
 		return;
 	}
+	const FString Mouth = Ev->Mouth.IsEmpty() || !bAside ? Ev->Mouth : Ev->Mouth + TEXT("+");
+	if (!Mouth.IsEmpty())
+	{
+		// Une bouche ne dit qu'une chose : le cri de douleur coupe l'effort, jamais l'inverse
+		for (int32 I = Active.Num() - 1; I >= 0; --I)
+		{
+			if (Active[I].Mouth != Mouth) { continue; }
+			if (!FBSWorldSoundRules::MouthTakes(Priority, Active[I].Priority)) { return; }
+			StopVoice(I);
+		}
+	}
 	const FBSVoiceRequest Request = Voices.Request(Voice, Priority, Now);
 	if (!Request.bOk)
 	{
@@ -758,10 +794,13 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 		const float DistanceM = bListener ? static_cast<float>((At - Ear).Size()) / 100.f : 0.f;
 		DistanceDb = FBSVoiceModel::AttenuationDb(DistanceM, Ev->Priority, Config.SpatialFullM, Config.SpatialSilentM,
 			Config.SpatialP1FloorDb);
+		if (Ev->Bus == TEXT("Ambiance")) { DistanceDb = FMath::Max(DistanceDb, Config.Places.FloorDb); }
 	}
 	const float Pitch = FBSAudioRules::FinalPitch(*Ev, FBSVoiceModel::VariationPitch(CosmeticU(), FBSAudioRules::PitchVarOf(Config, *Ev)));
 	const float VariationDb = FBSVoiceModel::VariationVolumeDb(CosmeticU(), Config.VolumeVariationDb);
-	const float Db = FBSAudioRules::FinalVolumeDb(Config, *Ev, VariationDb, DistanceDb, Voices.DuckDb(Now, Config.DuckDb)) + AsideDb;
+	const float Db = FBSAudioRules::FinalVolumeDb(Config, *Ev, VariationDb, DistanceDb, Voices.DuckDb(Now, Config.DuckDb)) + AsideDb
+		+ (Ev->Bus == TEXT("Ambiance") ? AmbienceLiftDb() : 0.f);
+	MusicPush.Feed(Config.MusicPush, EventId, Priority, DistanceDb + AsideDb);
 	const float Linear = BSAudioMath::DbToLinear(Db) * BusLinear(Ev->Bus);
 	UAudioComponent* Comp = nullptr;
 	if (bUi)
@@ -802,6 +841,8 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	V.LengthS = Ev->LengthS;
 	V.FadeS = FMath::Max(Ev->FadeS, 0.01f);
 	V.bP4 = Priority >= 4;
+	V.Mouth = Mouth;
+	V.Priority = Priority;
 }
 
 void UBSAudioSubsystem::TickVoices(float Dt)
@@ -843,7 +884,7 @@ void UBSAudioSubsystem::TickVoices(float Dt)
 	{
 		AmbienceDb = FMath::Min(AmbienceDb + Step, AmbienceTargetDb);
 		const FBSSoundEventDef* Ev = Config.FindEvent(AmbienceEvent);
-		Ambience->SetVolumeMultiplier(BSAudioMath::DbToLinear(AmbienceDb) * BusLinear(Ev != nullptr ? Ev->Bus : FString()));
+		Ambience->SetVolumeMultiplier(BSAudioMath::DbToLinear(AmbienceDb + AmbienceLiftDb()) * BusLinear(Ev != nullptr ? Ev->Bus : FString()));
 	}
 	for (int32 I = FadingOut.Num() - 1; I >= 0; --I)
 	{
@@ -1179,7 +1220,10 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 	EnsureTheme(Theme);
 	const FString Playable = Mixer.PlayableTheme(Theme);
 	Mixer.Request(M, Playable, Layers);
-	Mixer.Tick(M, Dt, Voices.DuckDb(NowMs(), Config.DuckDb), FBSAudioRules::BusTrimDb(Config, TEXT("Musique")));
+	const float DuckNow = Voices.DuckDb(NowMs(), Config.DuckDb);
+	Mixer.Tick(M, Dt, DuckNow, FBSAudioRules::BusTrimDb(Config, TEXT("Musique")));
+	// Au calme, elle laisse aussi la place au lieu ; pas au hub, où elle est déjà basse
+	MusicDipDb = FBSWorldSoundRules::MusicDipDb(MusicPush.Tick(Config.MusicPush, Dt), DuckNow) + (bMenuWorld ? 0.f : Calm * Config.Places.CalmMusicDb);
 	ApplyMusicCommands();
 }
 
@@ -1211,7 +1255,7 @@ void UBSAudioSubsystem::ApplyMusicCommands()
 			Comp->SetLowPassFilterEnabled(bPaused);
 		}
 		const float Db = Mixer.LayerDb(Theme, MusicCompLayer[I]);
-		Comp->SetVolumeMultiplier(Db <= FBSMusicMixer::SilentDb ? 0.f : BSAudioMath::DbToLinear(Db) * Bus);
+		Comp->SetVolumeMultiplier(Db <= FBSMusicMixer::SilentDb ? 0.f : BSAudioMath::DbToLinear(Db + MusicDipDb) * Bus);
 	}
 	Mixer.ClearCommands();
 }
@@ -1296,6 +1340,41 @@ void UBSAudioSubsystem::Hum(AActor* Source, const FString& EventId)
 	}
 }
 
+bool UBSAudioSubsystem::PlacesSound() const
+{
+	return bMenuWorld || (bHasArena && FBSAudioRules::ArenaSounds(false, bAwaitMatch, Feed.IsValid() && Feed->IsLive()) && !(Feed.IsValid() && Feed->IsOver()));
+}
+
+void UBSAudioSubsystem::HumAt(const FVector& At, const FString& EventId)
+{
+	UWorld* World = GetWorld();
+	const FBSSoundEventDef* Ev = World != nullptr && World->GetNetMode() != NM_DedicatedServer ? Config.FindEvent(EventId) : nullptr;
+	USoundBase* Sound = Ev != nullptr && Ev->Files.Num() > 0 ? SoundFor(Ev->Files[0], TEXT("sfx")) : nullptr;
+	if (Sound == nullptr) { return; }
+	FHum H;
+	H.bPlaced = true;
+	H.At = At;
+	H.Bus = Ev->Bus;
+	H.VolumeDb = Ev->VolumeDb;
+	H.Comp = UGameplayStatics::SpawnSoundAtLocation(this, Sound, At, FRotator::ZeroRotator, 0.f, 1.f, 0.f, PanOnly, nullptr, false);
+	if (H.Comp.IsValid()) { Hums.Add(H); }
+}
+
+void UBSAudioSubsystem::TickCalm(float Dt)
+{
+	// Entre les vagues et avant la première, le lieu reprend sa place ; au premier ennemi, il la rend
+	const UBSMatchFeed* F = Feed.Get();
+	const bool bCalm = bMenuWorld || (F != nullptr && F->IsLive() && !F->HasDuel() && (F->GetPhase() == EBSMatchPhase::Prep || F->GetPhase() == EBSMatchPhase::Break));
+	const float Step = Dt / Config.Places.LiftS;
+	Calm = FMath::Clamp(Calm + (bCalm ? Step : -2.f * Step), 0.f, 1.f);
+}
+
+float UBSAudioSubsystem::AmbienceLiftDb() const
+{
+	// Au hub, la musique est plus basse et le feu tout près : la moitié suffit
+	return Calm * Config.Places.CalmLiftDb * (bMenuWorld ? 0.5f : 1.f);
+}
+
 void UBSAudioSubsystem::EndHum(const AActor* Source, float FadeS)
 {
 	const UWorld* World = Source != nullptr ? Source->GetWorld() : nullptr;
@@ -1322,14 +1401,12 @@ void UBSAudioSubsystem::TickHums(float Dt)
 	constexpr float RiseS = 0.3f;
 	bool bListener = false;
 	const FVector Ear = ListenerLocation(bListener);
-	const float Bus = BusLinear(TEXT("Effets"));
-	const float TrimDb = FBSAudioRules::BusTrimDb(Config, TEXT("Effets"));
-	const bool bMatchOver = Feed.IsValid() && Feed->IsOver();
+	const bool bMatchOver = !bMenuWorld && Feed.IsValid() && Feed->IsOver();
 	for (int32 I = Hums.Num() - 1; I >= 0; --I)
 	{
 		FHum& H = Hums[I];
 		const AActor* Source = H.Source.Get();
-		H.bEnding = H.bEnding || bMatchOver || !IsValid(Source) || Source->IsHidden();
+		H.bEnding = H.bEnding || bMatchOver || (!H.bPlaced && (!IsValid(Source) || Source->IsHidden()));
 		H.Fade = FMath::Clamp(H.Fade + (H.bEnding ? -Dt / H.FallS : Dt / RiseS), 0.f, 1.f);
 		UAudioComponent* Comp = H.Comp.Get();
 		if (!IsValid(Comp) || (H.bEnding && H.Fade <= 0.f))
@@ -1347,8 +1424,8 @@ void UBSAudioSubsystem::TickHums(float Dt)
 			H.At = Source->GetActorLocation();
 		}
 		const float DistanceM = bListener ? static_cast<float>((H.At - Ear).Size()) / 100.f : 0.f;
-		const float Db = H.VolumeDb + TrimDb + FBSVoiceModel::AttenuationDb(DistanceM, 3, Config.SpatialFullM, Config.SpatialSilentM, PresenceStartDb);
-		Comp->SetVolumeMultiplier(BSAudioMath::DbToLinear(Db) * Bus * H.Fade);
+		const float Db = H.VolumeDb + FBSAudioRules::BusTrimDb(Config, H.Bus) + (H.bPlaced ? AmbienceLiftDb() : 0.f) + FBSVoiceModel::AttenuationDb(DistanceM, 3, Config.SpatialFullM, Config.SpatialSilentM, PresenceStartDb);
+		Comp->SetVolumeMultiplier(BSAudioMath::DbToLinear(Db) * BusLinear(H.Bus) * H.Fade);
 	}
 }
 
@@ -1466,8 +1543,8 @@ void UBSAudioSubsystem::ApplyMasterDynamics()
 	{
 		return;
 	}
-	// `default_bus_layout.tres`, bus Master : compresseur (−12 dB, 3:1) puis limiteur dur ; les sons s'additionnent
-	// sans saturer aux moments forts (boss, explosions, foule).
+	// Compresseur puis limiteur dur : les sons s'additionnent sans saturer (boss, explosions, foule). Godot : −12 dB, 3:1 ;
+	// ici −6 dB, 2:1 (audio_cues.json > master) : la musique s'écarte déjà devant les coups, le mixage ne pompe plus (S14).
 	const FBSMasterDynamics& D = Config.Master;
 	USubmixEffectDynamicsProcessorPreset* Comp = NewObject<USubmixEffectDynamicsProcessorPreset>(this);
 	FSubmixEffectDynamicsProcessorSettings CompSettings;

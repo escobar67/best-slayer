@@ -1,0 +1,265 @@
+#include "Audio/BSWorldSoundSubsystem.h"
+
+#include "Arena/BSArenaLayout.h"
+#include "Audio/BSAudioSubsystem.h"
+#include "Bosses/BSBossBase.h"
+#include "Combat/BSHeroCombatComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Enemies/BSEnemyBase.h"
+#include "Enemies/BSEnemyProjectile.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "Match/BSMatchHeroRig.h"
+#include "UI/Menus/BSMenuHubActor.h"
+
+namespace BSWorldSoundActors
+{
+	constexpr float CmPerMeter = 100.f;
+	/** Un corps qui change de place plus vite se téléporte (m/s) : ni pas ni chute. */
+	constexpr float JumpCutMs = 60.f;
+	/** Recherche de nouveaux corps (s). */
+	constexpr float FindEveryS = 0.5f;
+
+	/** Os du pied, avec ou sans l'étiquette de Mixamo ; NAME_None : le modèle n'en a pas. */
+	FName FootBone(const USkeletalMeshComponent* Mesh, const TCHAR* Plain)
+	{
+		for (const TCHAR* Prefix : {TEXT(""), TEXT("mixamorig_"), TEXT("mixamorig:")})
+		{
+			const FName Bone(*(FString(Prefix) + Plain));
+			if (Mesh != nullptr && Mesh->GetBoneIndex(Bone) != INDEX_NONE) { return Bone; }
+		}
+		return NAME_None;
+	}
+}
+
+bool UBSWorldSoundSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
+{
+	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+TStatId UBSWorldSoundSubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UBSWorldSoundSubsystem, STATGROUP_Tickables);
+}
+
+ACharacter* UBSWorldSoundSubsystem::MyHero() const
+{
+	const UWorld* World = GetWorld();
+	const APlayerController* Player = World != nullptr ? World->GetFirstPlayerController() : nullptr;
+	return Player != nullptr ? Cast<ACharacter>(Player->GetPawn()) : nullptr;
+}
+
+void UBSWorldSoundSubsystem::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	UWorld* World = GetWorld();
+	UBSAudioSubsystem* Audio = World != nullptr && World->GetNetMode() != NM_DedicatedServer ? World->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	if (Audio == nullptr || World->IsPaused() || DeltaTime <= 0.f)
+	{
+		return;
+	}
+	TickPlaces(*Audio, DeltaTime);
+	FindLeftS -= DeltaTime;
+	if (FindLeftS <= 0.f)
+	{
+		FindLeftS = BSWorldSoundActors::FindEveryS;
+		FindBodies(*Audio);
+	}
+	for (int32 I = Bodies.Num() - 1; I >= 0; --I)
+	{
+		if (!Bodies[I].Who.IsValid())
+		{
+			Bodies.RemoveAt(I);
+			continue;
+		}
+		if (!Bodies[I].Rig.IsValid() && FindLeftS >= BSWorldSoundActors::FindEveryS)
+		{
+			Bodies[I].Rig = UBSMatchHeroRig::Of(Bodies[I].Who.Get());   // posé après nous
+			Bodies[I].bHero = Bodies[I].Rig.IsValid();
+		}
+		if (Bodies[I].bHero) { TickHero(*Audio, Bodies[I]); }
+		if (Bodies[I].Walker != INDEX_NONE) { TickBody(*Audio, Bodies[I], DeltaTime); }
+	}
+	if (const ACharacter* Hero = MyHero())
+	{
+		if (UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Hero); Rig != Mine.Get())
+		{
+			if (Mine.IsValid()) { Mine->OnStruck.RemoveAll(this); }
+			Mine = Rig;
+			if (Rig != nullptr) { Rig->OnStruck.AddUObject(this, &UBSWorldSoundSubsystem::HandleStruck); }
+		}
+		if (Miss.Tick(DeltaTime)) { Audio->PlayCue(TEXT("enemy.near_miss"), Miss.Where, FString(), false); }
+		TickShots(*Audio, *Hero);
+	}
+}
+
+void UBSWorldSoundSubsystem::FindBodies(const UBSAudioSubsystem& Audio)
+{
+	const FBSBodyRules& Rules = Audio.GetConfig().Bodies;
+	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
+	{
+		ACharacter* Found = *It;
+		if (!IsValid(Found) || Bodies.ContainsByPredicate([Found](const FHeardBody& B) { return B.Who.Get() == Found; })) { continue; }
+		FHeardBody Body;
+		Body.Who = Found;
+		Body.Rig = UBSMatchHeroRig::Of(Found);
+		if (Body.Rig.IsValid())
+		{
+			Body.Id = Body.Rig->HeroId.ToString();
+			Body.bHero = true;
+		}
+		else if (const UBSHeroCombatComponent* Combat = Found->FindComponentByClass<UBSHeroCombatComponent>()) { Body.Id = Combat->HeroId.ToString(); }
+		else if (const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Found)) { Body.Id = Enemy->EnemyId.ToString(); }
+		if (Body.Id.IsEmpty()) { continue; }   // pas encore préparé : on y revient
+		Body.Walker = Rules.bOn ? Rules.Walkers.IndexOfByPredicate([&Body](const FBSWalkerDef& W) { return W.Id == Body.Id; }) : INDEX_NONE;
+		if (Cast<ABSEnemyBase>(Found) == nullptr)
+		{
+			// Un ennemi garde la distance pour horloge : ses pieds ne valent pas deux os lus par image et par corps
+			Body.Foot[0] = BSWorldSoundActors::FootBone(Found->GetMesh(), TEXT("LeftFoot"));
+			Body.Foot[1] = BSWorldSoundActors::FootBone(Found->GetMesh(), TEXT("RightFoot"));
+		}
+		Bodies.Add(Body);
+	}
+}
+
+void UBSWorldSoundSubsystem::TickBody(UBSAudioSubsystem& Audio, FHeardBody& Body, float Dt)
+{
+	using namespace BSWorldSoundActors;
+	const ACharacter* Who = Body.Who.Get();
+	const FVector At = Who->GetActorLocation();
+	const FVector Moved = (At - Body.Last) / CmPerMeter;
+	const bool bCut = !Body.bSeen || Moved.Size() > JumpCutMs * Dt;
+	Body.Last = At;
+	Body.bSeen = true;
+	const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Who);
+	if (bCut || Body.bDead || Who->IsHidden() || (Enemy != nullptr && Enemy->IsDead())) { return; }
+
+	const FBSAudioConfig& Cfg = Audio.GetConfig();
+	const FBSWalkerDef& Walker = Cfg.Bodies.Walkers[Body.Walker];
+	const float HalfCm = Who->GetCapsuleComponent() != nullptr ? Who->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+	const FVector Ground = At - FVector(0.0, 0.0, HalfCm);
+	FBSBodyFrame In;
+	In.Dt = Dt;
+	In.SpeedMs = static_cast<float>(FVector2D(Moved.X, Moved.Y).Size()) / Dt;
+	In.RiseMs = static_cast<float>(Moved.Z) / Dt;
+	In.HeadingDeg = static_cast<float>(Moved.Rotation().Yaw);
+	// « tombe » plutôt que « marche » : la copie d'un allié n'a pas de sol sous elle, son mouvement est rejoué
+	const UCharacterMovementComponent* Move = Who->GetCharacterMovement();
+	In.bGrounded = Enemy != nullptr || !(Move != nullptr && Move->IsFalling());
+	const USkeletalMeshComponent* Mesh = Who->GetMesh();
+	In.bFeet = Mesh != nullptr && !Body.Foot[0].IsNone() && !Body.Foot[1].IsNone();
+	for (int32 F = 0; In.bFeet && F < 2; ++F)
+	{
+		In.FootM[F] = static_cast<float>(Mesh->GetSocketLocation(Body.Foot[F]).Z - Ground.Z) / CmPerMeter;
+	}
+	const FBSBodySounds Heard = Body.Tracker.Tick(In, Walker.StrideM, Cfg.Bodies.HardLandMs, Cfg.Bodies.DashMs);
+
+	const UBSAudioSubsystem::FAside Low(&Audio, Body.Rig.IsValid() ? Body.Rig->GetAsideDb() : 0.f);
+	if (Heard.bStep)
+	{
+		const FString Step = FBSWorldSoundRules::StepEvent(Cfg.Bodies, Audio.GetSoundMap(), Walker);
+		if (!Step.IsEmpty()) { Audio.PlayEvent(Step, Ground); }
+		if (!Walker.Gear.IsEmpty()) { Audio.PlayEvent(Walker.Gear, At); }
+	}
+	if (Heard.bRustle && !Walker.Rustle.IsEmpty()) { Audio.PlayEvent(Walker.Rustle, At); }
+	if (Heard.bJump && !Walker.Jump.IsEmpty()) { Audio.PlayEvent(Walker.Jump, Ground); }
+	if (Heard.bLand)
+	{
+		const FString& Land = Heard.bHardLand && !Walker.LandHard.IsEmpty() ? Walker.LandHard : Walker.Land;
+		if (!Land.IsEmpty()) { Audio.PlayEvent(Land, Ground); }
+	}
+}
+
+void UBSWorldSoundSubsystem::TickHero(UBSAudioSubsystem& Audio, FHeardBody& Body)
+{
+	const UBSMatchHeroRig* Rig = Body.Rig.Get();
+	if (Rig == nullptr || !Rig->IsReady()) { return; }
+	const FVector At = Body.Who->GetActorLocation();
+	const UBSAudioSubsystem::FAside Low(&Audio, Rig->GetAsideDb());
+	const bool bDead = Rig->IsDead();
+	if (Body.bLifeKnown && bDead && !Body.bDead) { Audio.PlayCue(TEXT("hero.death"), At, Body.Id, false); }
+	Body.bDead = bDead;
+	Body.bLifeKnown = true;
+
+	const bool bBreath = Body.Effort.Tick(Rig->SinceAttack(), Audio.GetConfig().HeroVoices);
+	const float Gauge = Rig->GetUltimate();
+	const bool bUltimate = Body.Ultimate >= 1.f && Gauge >= 0.f && Gauge < 0.5f;
+	Body.Ultimate = Gauge;
+	const bool bReady = Body.Skill.Tick(Rig->GetSkillCooldown());
+	if (bDead) { return; }
+	if (bUltimate) { Audio.PlayCue(TEXT("hero.ultimate_voice"), At, Body.Id, false); }
+	else if (bBreath) { Audio.PlayCue(TEXT("hero.effort"), At, Body.Id, false); }
+	if (bReady && Body.Who.Get() == MyHero()) { Audio.PlayCue(TEXT("hero.skill_ready"), At, Body.Id, false, false); }
+}
+
+void UBSWorldSoundSubsystem::NoteStrike(const ABSEnemyBase& Enemy)
+{
+	const UBSAudioSubsystem* Audio = GetWorld() != nullptr ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	const ACharacter* Hero = MyHero();
+	if (Audio == nullptr || Hero == nullptr || !Audio->GetConfig().NearMiss.Types.Contains(Enemy.EnemyId.ToString())) { return; }
+	const FVector To = Hero->GetActorLocation() - Enemy.GetActorLocation();
+	const FVector Flat = FVector(To.X, To.Y, 0.0).GetSafeNormal();
+	Miss.Strike(Enemy.GetActorLocation(), static_cast<float>(To.Size()) / BSWorldSoundActors::CmPerMeter,
+		static_cast<float>(FVector::DotProduct(Enemy.GetActorForwardVector(), Flat)), Audio->GetConfig().NearMiss);
+}
+
+void UBSWorldSoundSubsystem::TickShots(UBSAudioSubsystem& Audio, const ACharacter& Hero)
+{
+	const FBSNearMissRules& Rules = Audio.GetConfig().NearMiss;
+	if (!Rules.bOn) { return; }
+	for (int32 I = Shots.Num() - 1; I >= 0; --I)
+	{
+		if (!Shots[I].Shot.IsValid()) { Shots.RemoveAt(I); }
+	}
+	for (TActorIterator<ABSEnemyProjectile> It(GetWorld()); It; ++It)
+	{
+		ABSEnemyProjectile* Orb = *It;
+		FHeardShot* Known = Shots.FindByPredicate([Orb](const FHeardShot& S) { return S.Shot.Get() == Orb; });
+		if (Known == nullptr)
+		{
+			Known = &Shots.AddDefaulted_GetRef();
+			Known->Shot = Orb;
+		}
+		const float DistanceM = static_cast<float>(FVector::Dist(Orb->GetActorLocation(), Hero.GetActorLocation())) / BSWorldSoundActors::CmPerMeter;
+		if (Known->Pass.Tick(DistanceM, Rules.ShotM)) { Audio.PlayCue(TEXT("enemy.near_miss"), Orb->GetActorLocation(), FString(), false); }
+	}
+}
+
+void UBSWorldSoundSubsystem::TickPlaces(UBSAudioSubsystem& Audio, float Dt)
+{
+	const FString Map = Audio.PlacesSound() ? Audio.GetSoundMap() : FString();
+	const TArray<FBSPlacePoint>* Points = Audio.GetConfig().Places.Find(Map);
+	FVector Center = Audio.GetStageCenter();
+	if (Points != nullptr && Map == TEXT("hub"))
+	{
+		const TActorIterator<ABSMenuHubActor> Hub(GetWorld());
+		if (!Hub) { return; }   // décor pas encore posé
+		Center = Hub->GetActorLocation();
+	}
+	if (Map != PlacesMap)
+	{
+		PlacesMap = Map;
+		RareLeftS.Reset();
+		RareCount.Reset();
+		for (int32 I = 0; Points != nullptr && I < Points->Num(); ++I)
+		{
+			const FBSPlacePoint& P = (*Points)[I];
+			RareLeftS.Add(FBSWorldSoundRules::RareDelay(P, I, 0));
+			RareCount.Add(0);
+			if (!P.IsRare()) { Audio.HumAt(Center + BSArenaSpace::ToUnreal(P.At), P.Event); }
+		}
+	}
+	for (int32 I = 0; Points != nullptr && I < Points->Num() && I < RareLeftS.Num(); ++I)
+	{
+		const FBSPlacePoint& P = (*Points)[I];
+		if (!P.IsRare()) { continue; }
+		RareLeftS[I] -= Dt;
+		if (RareLeftS[I] > 0.f) { continue; }
+		RareLeftS[I] = FBSWorldSoundRules::RareDelay(P, I, ++RareCount[I]);
+		Audio.PlayEvent(P.Event, Center + BSArenaSpace::ToUnreal(P.At));
+	}
+}

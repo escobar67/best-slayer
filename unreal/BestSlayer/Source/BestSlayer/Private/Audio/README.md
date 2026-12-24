@@ -93,11 +93,11 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
   musique 5) et `AudioMaxChannels=64` (Windows).
 - S09 : à la chute du boss final, le thème du boss s'éteint au lieu de relancer celui des vagues.
 - S10, S17 : sons manquants signalés une fois au journal (`ReportMissingSounds`), puis chaque nouveau manque.
-- S12 : compresseur (−12 dB, 3:1) et limiteur (−0,3 dB) sur la sortie, comme `default_bus_layout.tres`.
+- S12 : compresseur (−6 dB, 2:1 depuis le 2026-12-24) et limiteur (−0,3 dB) sur la sortie, comme `default_bus_layout.tres`.
 - S15 : refus du menu → `ui.refuse` (son propre depuis le contrôle n° 3, voir plus bas).
 - Non faits : S07 (kit du Fantassin pas encore en partie), S08 (fait le 2026-12-24 : `unreal/tools/derive_music_layers.py` sépare chaque thème CC0 en trois couches, `Audio/music/<thème>_{0,1,2}.ogg`).
 - Faits le 2026-12-24 : S11 (`UBSAudioSubsystem::Hum`, boucle `portal_hum` collée au repère de la Faille, chez l'invité et au
-  tutoriel aussi), S14 (`ue_card_hover_*`, `ue_offer_open_1` ; choisir garde `card_pick_1.wav`), S16 (`low_health`, battement
+  tutoriel aussi), S14 (survol, `ue_offer_open_1` ; choisir garde `card_pick_1.wav`), S16 (`low_health`, battement
   propre à Unreal, rythme de `FBSAudioRules::LowHealthBeat`). À écouter sur le PC.
 
 ## Contrôle AAA n° 3 du 2026-12-23 (`/mnt/project-files/unreal/controle-aaa-tour2/17-sons.md`)
@@ -139,6 +139,25 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - Renvoi : `reflect` remplacé par 3 prises (`ue_reflect_*`) avec variation de hauteur, pour les rafales de renvois.
 - S34 : voix et mort du Soigneur remontées dans le médium. S35 : relance demandée pendant le verrou des cartes → refus.
   S36 : plus aucun fichier écrêté. S37 : soin sous les annonces d'attaque.
+
+## Audit du 2026-12-24 (`audits/exterieur-2026-12-24/4-son.md`) : le corps, le danger, les lieux
+
+- Règles pures : `BSWorldSoundRules` (tests `BestSlayer.Audio.Corps/Danger/Lieux/Mixage`). Branchement :
+  `UBSWorldSoundSubsystem`, qui observe et ne touche à rien ; l'invité en coop entend donc la même chose sans message réseau.
+- Corps (S2) : le pas tombe quand le pied se pose (os `LeftFoot` / `RightFoot`), sinon tous les `stride_m`. Son = sol de la
+  carte × poids du corps, plus la tenue du héros. Sévère flotte : pas de pas, sa robe seulement. Table : `bodies`.
+- Voix sans mots (S1) : `voix_<héros>_<moment>`, une seule bouche par héros (`mouth`) : la douleur coupe l'effort, jamais
+  l'inverse. `voices > on` : false les éteint toutes.
+- Attaque de boss (S7) : `bos_<boss>_windup_<attaque>` + courte signature `telegraph_court_<boss>`. **Attaque sans geste
+  dédié : le jeu joue la longue annonce `telegraph_<boss>`** ; rien à déclarer. Un ennemi nouveau frappe avec `ennemi_frappe`
+  (`enemy_strikes > *`). `check_sounds.py` liste les attaques qui attendent leur son.
+- Raté de peu (S9) : `near_miss` ; la frappe part tout près et rien n'a touché 0,28 s plus tard, ou un tir frôle.
+- Lieux (S13) : `places > maps > <carte>`, repère des fiches d'arène. Sans `every_s` : boucle placée. Avec : événement rare.
+  Entre les vagues le fond monte (`calm_lift_db`) et la musique descend (`calm_music_db`).
+- Mixage (S14) : la musique s'écarte devant P1 et P2 par une enveloppe (`music_push`), pas par la chaîne latérale du
+  moteur : `FSubmixEffectDynamicsProcessorSettings` sait le faire, mais il faut un asset de submix pour la musique, qu'on
+  ne peut pas créer sans l'éditeur. Compresseur général calmé (`master`) : −6 dB, 2:1.
+- Contrôle : `python3 unreal/tools/check_sounds.py --mesures`. Refaire les sons : `derive_world_sounds.py`.
 
 ## Reste à faire (hors de ce dossier)
 
