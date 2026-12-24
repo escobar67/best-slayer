@@ -209,8 +209,7 @@ BS_TEST(FBSBodyStanceTest, "BestSlayer.Body.AppuiFixe")
 BS_TEST(FBSBodyBrecheTest, "BestSlayer.Body.BrecheCourseLourde")
 {
 	const char* Gait = BS_BODY_DIR "course.flat";
-	// Le GLB du dépôt est 2,09 fois plus petit que son export pour le jeu (bassin à 52,7 contre 110,1 cm)
-	FBodyRig Base = BodyRig("chr_breche_tripo", "breche", 1.075 * 2.09, true, Gait);
+	FBodyRig Base = BodyRig("breche_jeu", "breche", 1.075, true, Gait);
 	Base.Model.Clips["Walk_Loop"].Frames.Add(Base.Model.Skeleton.Rest); // le GLB du dépôt n'a pas de clips : seule l'allure compte
 	FBodyRig Fast = Base;
 	const FWalk Slow = BodyWalk(Base, "Walk_Loop", 1.0, 5.9, 60.0);
@@ -225,6 +224,21 @@ BS_TEST(FBSBodyBrecheTest, "BestSlayer.Body.BrecheCourseLourde")
 	BS_NEAR("à l'appui, le pied recule à la vitesse vraie", A.StrideM / (A.Duty * A.CycleS), 5.9, 0.1);
 	BS_NEAR("avec le bonus aussi", B.StrideM / (B.Duty * B.CycleS), 5.9 * 1.4, 0.15);
 	BS_TRUE("pas de glisse", Slow.Slip < 10.0 && Quick.Slip < 12.0);
+	// Les remparts flottent de part et d'autre, face intérieure à 45 cm de l'axe : ni coude ni main dedans, ni dans les cuisses
+	double Wide = 0.0, Tight = 1e9;
+	for (int K = 0; K < 60; ++K)
+	{
+		Base.Step(1.0 / 60.0, FVector(0.0, 590.0, 0.0));
+		for (const char* Bone : {"mixamorig_LeftForeArm", "mixamorig_RightForeArm", "mixamorig_LeftHand", "mixamorig_RightHand"}) { Wide = FMath::Max(Wide, std::fabs(Base.Bone(Bone).X)); }
+		for (const char* Side : {"Left", "Right"})
+		{
+			const std::string Bone = std::string("mixamorig_") + Side;
+			Tight = FMath::Min(Tight, (Base.Bone((Bone + "Hand").c_str()) - Base.Bone((Bone + "UpLeg").c_str())).Size());
+		}
+	}
+	std::printf("  bras : coudes et mains à %.1f cm de l'axe au plus (rempart à 45), main à %.1f cm de la hanche au moins\n", Wide, Tight);
+	BS_TRUE("les bras passent entre les remparts", Wide < 39.0);
+	BS_TRUE("et au-dessus des cuisses", Tight > 18.0);
 	BS_PASS;
 }
 

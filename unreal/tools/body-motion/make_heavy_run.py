@@ -14,6 +14,7 @@ import sys
 import numpy as np
 
 COUNT = 24
+INWARD = 9.0   # degrés
 CLIP = "ual__Jog_Fwd_Loop"
 RIGHT, UP, FWD = np.array([-1.0, 0, 0]), np.array([0, 0, 1.0]), np.array([0, 1.0, 0])
 
@@ -81,7 +82,7 @@ def calm_arms(frames, dn, dp, dr, key, part, pull):
             calm = q * (1 - part) + mean * part
             calm = mul(g[chest], calm / np.linalg.norm(calm))
             way = fore + 2 * np.cross(calm[:3], np.cross(calm[:3], fore) + calm[3] * fore)
-            turn = mul(mul(arc(way, way * [0.75, 1, 1] - UP * pull), calm), inv(g[arm]))
+            turn = mul(mul(arc(way, way * [0.3, 1, 1] - UP * pull), calm), inv(g[arm]))
             for j in g:
                 b = j
                 while b >= 0 and b != arm:
@@ -137,11 +138,19 @@ def main(src_path, dst_path, out_path):
         add("Spine2", rot(np.cross(UP, RIGHT), 5.0 * load_side))          # l'épaule tombe du côté qui porte
         add("Neck", rot(np.cross(UP, FWD), -9))                          # le regard reste à l'horizontale
         for side, s in (("Left", -1.0), ("Right", 1.0)):
-            add(side + "Arm", rot(FWD, 9.0 * s))                         # coudes écartés : les remparts ne passent pas dans les cuisses
             add(side + "ForeArm", rot(np.cross(UP, FWD), -10 - 4 * np.sin(phase + (0 if s > 0 else np.pi))))
         goals.append(goal)
         poses.append(pose)
     calm_arms(goals, dn, dp, dr, key, 0.45, 0.75)
+    for goal in goals:                                                   # avant-bras entre les remparts, qui flottent à 48 cm de l'axe
+        for side, s in (("Left", -1.0), ("Right", 1.0)):
+            turn = rot(UP, -INWARD * s)
+            for j in goal:
+                b = j
+                while b >= 0 and b != key[side + "ForeArm"]:
+                    b = dp[b]
+                if b >= 0:
+                    goal[j] = mul(turn, goal[j])
     frames = []
     for goal, pose in zip(goals, poses):
         row = []
