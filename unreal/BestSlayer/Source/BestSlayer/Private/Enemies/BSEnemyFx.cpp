@@ -966,14 +966,15 @@ namespace BSEnemyFx
 		const int32 Nu = FMath::Clamp(FMath::RoundToInt(Wide / 45.f), 2, 16), Nv = FMath::Clamp(FMath::RoundToInt(Long / 60.f), 3, 14);
 		const float Beat = 0.85f + 0.15f * FMath::Sin(View.TimeS * (10.f + 16.f * K));
 		const auto On = [&](float U, float V, float Lift = 3.f) { return Floor.On(ZonePoint(Zone, U, V), Lift); };
-		// Chaleur du geste en ce point : vive juste derrière le front, elle retombe ensuite (jamais un aplat)
+		// Chaleur du geste en ce point : une traîne courte derrière le front, puis presque rien (jamais un aplat)
+		const float Tail = FMath::Clamp(150.f / FMath::Max(bSweep || bSlit ? Wide : Long, 1.f), 0.16f, 0.6f);
 		const auto Taken = [&](float U, float V)
 		{
 			const float Way = bSweep ? U : bInward ? 1.f - V : bSlit ? FMath::Abs(2.f * U - 1.f) : V;
 			const float Behind = K * 1.08f - Way;
-			return FMath::Clamp(Behind * 9.f, 0.f, 1.f) * (0.22f + 0.78f * FMath::Square(FMath::Clamp(1.f - Behind * 1.6f, 0.f, 1.f)));
+			return FMath::Clamp(Behind * 9.f, 0.f, 1.f) * (0.05f + 0.95f * FMath::Square(FMath::Clamp(1.f - Behind / Tail, 0.f, 1.f)));
 		};
-		const auto Veil = [&](float U, float V) { return Lit(Color, 0.035f + (0.13f + 0.15f * K) * Beat * Taken(U, V), View.Ref); };
+		const auto Veil = [&](float U, float V) { return Lit(Color, 0.012f + (0.15f + 0.13f * K) * Beat * Taken(U, V), View.Ref); };
 		for (int32 I = 0; I < Nu; ++I)
 		{
 			for (int32 J = 0; J < Nv; ++J)
@@ -983,8 +984,8 @@ namespace BSEnemyFx
 					[&](const FVector& A, const FVector& B, const FVector& C, const FVector& D, float Ua, float Va, float Ub, float Vb)
 					{
 						const float Pu = FMath::Lerp(U0, U1, Ua), Qu = FMath::Lerp(U0, U1, Ub), Pv = FMath::Lerp(V0, V1, Va), Qv = FMath::Lerp(V0, V1, Vb);
-						// Le bruit suit le sol en cm, pas la forme : une bande et un croissant ont le même grain
-						const auto Tex = [&](float U, float V) { return Uv(0.7f * (2.f * U - 1.f), V, 3 + I % 3); };
+						// Une seule nappe de bruit pour toute la zone : aucun raccord visible d'un carreau à l'autre
+						const auto Tex = [&](float U, float V) { return Uv(0.55f * (2.f * U - 1.f), V, 3); };
 						Glow.Quad(A, B, C, D, Veil(Pu, Pv), Veil(Qu, Pv), Veil(Qu, Qv), Veil(Pu, Qv), Tex(Pu, Pv), Tex(Qu, Pv), Tex(Qu, Qv), Tex(Pu, Qv));
 					});
 			}
