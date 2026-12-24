@@ -6,7 +6,8 @@
 /** Son du jeu entendu par toute l'équipe (portes, Faille, autel, mort d'un boss, alertes d'attaque), avec sa secousse. */
 struct BESTSLAYER_API FBSNetSound
 {
-	enum : int32 { Event = 1, Placed = 2, Boss = 4 };
+	/** Finale : coup qui vide la vague ; Who est l'emplacement de son auteur, la secousse se règle sur chaque poste. */
+	enum : int32 { Event = 1, Placed = 2, Boss = 4, Finale = 8 };
 
 	/** Nom d'un événement d'audio.json (Event) ou d'une réplique d'audio_cues.json : jamais un chemin. */
 	FString Name;

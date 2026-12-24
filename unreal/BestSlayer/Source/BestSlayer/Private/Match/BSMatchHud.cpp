@@ -752,8 +752,9 @@ int32 UBSMatchHudWidget::PaintVitals(const FGeometry& Geo, FSlateWindowElementLi
 	V.bLow = Health.Band() == EBSHpBand::Low;
 	V.Fill = MatchTint(Health.Band() == EBSHpBand::High ? Palette::HpHigh : (V.bLow ? Danger(Palette::HpLow) : Palette::HpMid));
 	V.Flash = FMath::Max(Health.HealFlash(), Health.HitFlash());
-	if (const ABSMatchDirector* D = Director(); D && D->IsRunning())
+	if (const ABSMatchDirector* D = Director(); D && D->IsRunning() && D->GetRun().GetState().IsSolo())
 	{
+		// À plusieurs, relèves et retours n'en consomment pas
 		V.Lives = D->GetRun().GetState().GetConfig().SoloRespawns;
 		V.LivesLeft = D->GetRun().GetState().RespawnsLeft();
 	}

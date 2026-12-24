@@ -46,6 +46,8 @@ private:
 	void WatchOffers(FBSNetGuestWorld& World, const ABSNetGuestController& PC, float Dt);
 	void ShowCards(FBSNetGuestWorld& World);
 	void DescribeCards(TArray<FBSRunOfferExtra>& Out, int32& OutRerolls);
+	/** Relances de l'offre à l'écran. */
+	static int32 RerollsFor(const FBSNetGuestWorld& World);
 	void DescribeBuild(FBSMenuRun& Out);
 	void FillView(FBSNetGuestWorld& World, const ABSNetGuestController& PC);
 	void FillFoes(const FBSNetGuestWorld& World, const ABSNetGuestController& PC);
@@ -57,6 +59,8 @@ private:
 	FBSMenuFiles Files;
 	FBSMenuCatalog Catalog;
 	FBSFlatJson CardArt;
+	/** Touches enseignées (tutorial.json), pour l'aide des premières parties. */
+	FBSFlatJson Lessons;
 	FBSTransformations Forms;
 	FBSRunHudStatBook Book;
 	FBSRunHudBoard Board;
@@ -67,11 +71,14 @@ private:
 	FBSNetShownOffer ShownOffer;
 	int32 SeenStamp = -1;
 	/** Offres données à l'écran et pas encore choisies. */
-	int32 Queued = 0;
+	TArray<int32> Queued;
 	bool bCardsWanted = false;
 	bool bOpenOwed = false;
 	float DownFor = 0.f;
 	int32 SeenPicked = -1;
+	/** XP de bourse pleine déjà annoncée. */
+	int32 SeenOverflow = 0;
+	bool bIconsRead = false;
 	float SheetShown = 0.f;
 	float SheetWait = 0.f;
 	float BaseWidth = 1920.f;

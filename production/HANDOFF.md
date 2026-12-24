@@ -29,6 +29,11 @@
   matières `DalleCour` et `JointCour`. Tests : `run.sh pvp menus hub_forge progression fonderie`. Aperçu du sol : `tools/arena/fonderie/preview.py <dossier> --debordement`.
   **Attend le PC** : MSVC ; relancer `unreal/tools/arena/build_fonderie.py` (sans lui, tout le Débordement retombe sur l'ancien décor) ; étal en plein combat
   (souris, manette), rythme de l'or. Reste : l'invité en ligne lit `StateOf`, `AccessOf`, `StampOf` et demande par `Ask` (fil réseau).
+- 2026-12-24 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **HUD de l'invité au niveau de la PR 550** (U85, U87, U88, U92, U93, plus relances, offres de
+  boss, jauge du convoi et flèche du coffre, absentes aussi). Puis E96, E98, E103, U99, U100, U101, R75 et V96. Protocole 106, décisions N-59 à N-63.
+  **Fichiers communs touchés**, neutres en solo : `Match/BSMatchDirector` (`OnWaveFinale`, `FFinale` public), `Match/BSMatchHeroRig` (`FBSMatchHit::bEmpowered`),
+  `Match/BSMatchMarker` (`IsLeaving`), `Match/BSMatchHud` (vies en solo seulement), `Combat/BSHittable.h` (`FBSHitPacket::bEmpowered`, posé à l'annonce du coup).
+  **Attend le PC** : lire ces lignes à deux, vague spéciale, convoi, Faille Instable ouverte, étal, héros à terre. Reproduire : `run.sh net` et `check-engine.sh`.
 - 2026-12-24 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **coop Unreal, suite du contrôle AAA et comparaison à Godot** (E90 à E94,
   V89, V90, R72 ; PR 546). Chez l'invité : ultimes, coups et objets des alliés joués au bon moment, Nuit Néon, partie comptée dans son profil
   (`Net/BSNetCareer`) ; l'hôte compte la sienne de la même façon, hors statistiques solo. Offre de boss séparée des autels, convois et Failles, brûlure sans effet sur
@@ -319,8 +324,8 @@
   Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 16, comparaison avec Godot**, code contre code, tous les
-  blocs sauf le Débordement. Règles et valeurs presque partout fidèles. Fusions conseillées : PR 544 à 558. À
-  reprendre d'abord : E100, E101 (Débordement). En ligne, corrigés par la PR 546 (c88091d4, relue) : E90 à E94, E97, E99, V89, V90, R72 ; restent E96, E98, U99, U101. Corrigés depuis (e021979f) : C56, B37, B38, V91, S45. Rapports : `production/qa/unreal-aaa-2026-12-24-tour16/`. Rien vu en jeu.
+  blocs sauf le Débordement. Règles et valeurs presque partout fidèles. Fusions conseillées : PR 544 à 559. À
+  reprendre d'abord : E100, E101 (Débordement). En ligne, tous les écarts sont corrigés par les PR 546 et 559 (relues), sauf U108 (P3). Corrigés depuis (e021979f) : C56, B37, B38, V91, S45. Rapports : `production/qa/unreal-aaa-2026-12-24-tour16/`. Rien vu en jeu.
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 15** : Fonderie (PR 539) 6,5 à 7, Cour des Astres Morts
   (PR 522) 7, jour et observatoire 6, coop (PR 541) 6 à 7, effets (PR 540, eea1b265) 7, boss 6,5, Débordement (PR 543) 7, bots 6. Fusions
   conseillées. À reprendre d'abord : E69, U75 (coop), R53 (sol du Débordement). Rien vu en jeu.

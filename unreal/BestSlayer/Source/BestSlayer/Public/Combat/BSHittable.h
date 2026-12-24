@@ -28,6 +28,8 @@ struct BESTSLAYER_API FBSHitPacket
 	float DamageStat = 1.f;
 	/** Coup de zone (onde de la plongée). */
 	bool bArea = false;
+	/** Première cible d'un coup renforcé par une esquive lue ; posé à l'annonce du coup, la cible ne le lit pas. */
+	bool bEmpowered = false;
 	/** Dégât physique (l'armure compte). */
 	bool bPhysical = true;
 	/**

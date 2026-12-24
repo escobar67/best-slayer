@@ -23,10 +23,20 @@ struct BESTSLAYER_API FBSNetPropState
 namespace BSNetProps
 {
 	constexpr int32 UpdateBytes = 28;
-	/** Repère de vague (porte, portail) : son état voyage dans l'opacité. Fermé, ouvert, ouvert à la lumière de la Faille. */
+	/** Repère de vague (porte, portail) : son état voyage dans l'opacité. Fermé, fermé mais de la Faille, ouvert, ouvert à la lumière
+	 *  de la Faille. */
 	constexpr float MarkShut = 1.f;
+	constexpr float MarkShutRift = 0.75f;
 	constexpr float MarkOpen = 0.5f;
 	constexpr float MarkOpenRift = 0.f;
+	inline float MarkAlpha(bool bOpen, bool bRift) { return bOpen ? (bRift ? MarkOpenRift : MarkOpen) : (bRift ? MarkShutRift : MarkShut); }
+	/** Faux si l'opacité ne dit rien (−1). */
+	inline bool ReadMark(float Alpha, bool& bOutOpen, bool& bOutRift)
+	{
+		bOutOpen = Alpha < 0.5f * (MarkShutRift + MarkOpen);
+		bOutRift = bOutOpen ? Alpha < 0.5f * (MarkOpen + MarkOpenRift) : Alpha < 0.5f * (MarkShut + MarkShutRift);
+		return Alpha >= 0.f;
+	}
 	/** Réel 16 bits (IEEE 754) : arrondi au plus proche, borné à ±60 000. */
 	BESTSLAYER_API int32 ToHalf(double Value);
 	BESTSLAYER_API double FromHalf(int32 Bits);

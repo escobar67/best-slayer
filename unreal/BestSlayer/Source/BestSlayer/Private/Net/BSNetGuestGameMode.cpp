@@ -250,7 +250,7 @@ void ABSNetGuestController::StartArrival()
 	const FBSNetGuestWorld* Guest = Net ? Net->GetGuestWorld() : nullptr;
 	if (!Guest || !Guest->IsAttached() || !Guest->GetBoard().bRunning) { return; } // les autres chargent encore
 	bArrivalDue = false;
-	if (Guest->GetBoard().PlayedS > 5.f) { return; } // retour en cours de partie : le combat n'attend pas
+	if (Guest->GetBoard().bResumed) { return; } // retour en cours de partie : le combat n'attend pas
 	if (UBSHeroEntranceComponent* Show = Hero->FindComponentByClass<UBSHeroEntranceComponent>()) { Show->BeginEntrance(); }
 	const UBSMatchHeroRig* Held = UBSMatchHeroRig::Of(Hero);
 	UBSAudioSubsystem::Cue(this, FString(TEXT("hero.arrival")), Hero->GetActorLocation(), Held ? Held->HeroId.ToString() : FString(), true, false);

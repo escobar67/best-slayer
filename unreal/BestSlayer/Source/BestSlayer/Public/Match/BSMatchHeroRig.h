@@ -55,6 +55,8 @@ struct BESTSLAYER_API FBSMatchHit
 	int32 Damage = 0;
 	bool bCrit = false;
 	bool bArea = false;
+	/** Renforcé par le kit : pèse comme un critique sur le corps touché. */
+	bool bEmpowered = false;
 	/** Étiquette Godot du coup (finisher, dash_attack…) et type de dégâts (physique, feu, foudre, faille). */
 	FName Tag;
 	FName DamageType;

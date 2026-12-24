@@ -292,7 +292,7 @@ namespace BSNetEvents
 	{
 		switch (Type)
 		{
-		case EBSNetEvent::Enemy: return TEXT("nkvfbttf");
+		case EBSNetEvent::Enemy: return TEXT("nkvfbttfi");
 		case EBSNetEvent::Gone: return TEXT("n");
 		case EBSNetEvent::Kill: return TEXT("iik");
 		case EBSNetEvent::Shot: return TEXT("nvvfftfb");
@@ -300,7 +300,7 @@ namespace BSNetEvents
 		case EBSNetEvent::Loot: return TEXT("nvtii");
 		case EBSNetEvent::Hero: return TEXT("kkp");
 		case EBSNetEvent::Boss: return TEXT("nktf");
-		case EBSNetEvent::Status: return TEXT("iiiiiiiii");
+		case EBSNetEvent::Status: return TEXT("iiiiiiiiiiiit");
 		case EBSNetEvent::Deco: return TEXT("ntvcvfbf");
 		case EBSNetEvent::DecoMoves: return TEXT("x");
 		case EBSNetEvent::Hazard: return TEXT("nvfffbcfft");
@@ -340,7 +340,7 @@ namespace BSNetEvents
 		case EBSNetEvent::Shot:
 			return Between(E.NumAt(3), 0.f, 1000.f) && Between(E.NumAt(4), 0.f, 20.f) && Between(E.NumAt(6), 0.f, 60.f);
 		case EBSNetEvent::Hero:
-			return E.IntAt(0) >= 1 && E.IntAt(0) <= 8 && E.IntAt(1) >= 1 && E.IntAt(1) <= static_cast<int32>(EBSNetHeroAct::Breath);
+			return E.IntAt(0) >= 1 && E.IntAt(0) <= 8 && E.IntAt(1) >= 1 && E.IntAt(1) <= static_cast<int32>(EBSNetHeroAct::Overflow);
 		case EBSNetEvent::Deco:
 		{
 			const FVector Size = E.VecAt(2);
@@ -366,7 +366,7 @@ namespace BSNetEvents
 				return false;
 			}
 			return !(E.TextAt(0) == FString(TEXT("sound"))) || (BSNetSounds::SafeName(E.TextAt(1), false) && BSNetSounds::SafeName(E.TextAt(2), true)
-				&& E.IntAt(3) >= 0 && E.IntAt(3) <= 7 && Between(E.NumAt(5), 0.f, 1.f));
+				&& E.IntAt(3) >= 0 && E.IntAt(3) <= 15 && Between(E.NumAt(5), 0.f, 1.f));
 		case EBSNetEvent::PvpEvent:
 			if (!PvpShape(E.TextAt(0), Shape) || !Matches(E.Fields, 1, Shape))
 			{
@@ -511,9 +511,9 @@ namespace BSNetEvents
 	{
 		W.U16(FMath::Clamp(FMath::Abs(Hit.Target), 0, 65535));
 		W.U16(FMath::Clamp(Hit.Amount, 0, 65535));
-		// Quatre bits de type, quatre de geste : 0 (combo) garde les octets de Godot
+		// Trois bits de type (huit au plus), un de coup lourd, quatre de geste : 0 (combo) garde les octets de Godot
 		W.U8((Hit.DamageType >= 0 && Hit.DamageType < DamageTypes().Num() ? Hit.DamageType : 0)
-			| (Hit.Tag > 0 && Hit.Tag < HitTags().Num() ? Hit.Tag << 4 : 0));
+			| ((Hit.Flags & FBSNetHit::Heavy) != 0 ? 8 : 0) | (Hit.Tag > 0 && Hit.Tag < HitTags().Num() ? Hit.Tag << 4 : 0));
 		const int32 Who = Hit.Attacker >= 1 && Hit.Attacker <= 7 ? Hit.Attacker << 5 : 0;
 		W.U8((Hit.Flags & 15) | (Hit.Target < 0 ? FBSNetHit::TargetHero : 0) | Who);
 		W.VecQ(Hit.Origin, Lo, Hi);
@@ -525,11 +525,11 @@ namespace BSNetEvents
 		const int32 Target = R.U16();
 		Hit.Amount = R.U16();
 		const int32 Nature = R.U8();
-		Hit.DamageType = FMath::Min(Nature & 15, DamageTypes().Num() - 1);
+		Hit.DamageType = FMath::Min(Nature & 7, DamageTypes().Num() - 1);
 		Hit.Tag = Nature >> 4 < HitTags().Num() ? Nature >> 4 : 0;
 		const int32 Flags = R.U8();
 		Hit.Target = (Flags & FBSNetHit::TargetHero) != 0 ? -Target : Target;
-		Hit.Flags = Flags & 15;
+		Hit.Flags = (Flags & 15) | ((Nature & 8) != 0 ? FBSNetHit::Heavy : 0);
 		Hit.Attacker = Flags >> 5;
 		Hit.Origin = R.VecQ(Lo, Hi);
 		return Hit;
@@ -613,24 +613,33 @@ TArray<int32> FBSNetStatus::Values() const
 	Out.Add(Countdown);
 	Out.Add((bFinalBoss ? BSNetEvents::StatusFinalBoss : 0) | (bBossNext ? BSNetEvents::StatusBossNext : 0));
 	Out.Add(Alive);
+	Out.Add(WaveLeft);
+	Out.Add(Escort < 0 ? -1 : FMath::Min(Escort, 100) * 2 + (bEscorted ? 1 : 0));
+	Out.Add(Clock);
 	return Out;
 }
 
 bool FBSNetStatus::FromEvent(const FBSNetEvent& Event, FBSNetStatus& Out)
 {
-	if (Event.Type != EBSNetEvent::Status || Event.Fields.Num() < 9)
+	if (Event.Type != EBSNetEvent::Status || Event.Fields.Num() < ValueCount + 2)
 	{
 		return false;
 	}
 	// Le champ 0 est le tick
-	Out.Phase = Event.IntAt(1);
-	Out.Wave = Event.IntAt(2);
-	Out.FinalWave = Event.IntAt(3);
-	Out.Kills = Event.IntAt(4);
-	Out.Streak = Event.IntAt(5);
-	Out.Countdown = Event.IntAt(6);
+	Out.Phase = FMath::Clamp(Event.IntAt(1), 0, 64);
+	Out.Wave = FMath::Clamp(Event.IntAt(2), 0, 999);
+	Out.FinalWave = FMath::Clamp(Event.IntAt(3), -1, 999);
+	Out.Kills = FMath::Clamp(Event.IntAt(4), 0, 999999);
+	Out.Streak = FMath::Clamp(Event.IntAt(5), 0, 999999);
+	Out.Countdown = FMath::Clamp(Event.IntAt(6), 0, 3600);
 	Out.bFinalBoss = (Event.IntAt(7) & BSNetEvents::StatusFinalBoss) != 0;
 	Out.bBossNext = (Event.IntAt(7) & BSNetEvents::StatusBossNext) != 0;
-	Out.Alive = Event.IntAt(8);
+	Out.Alive = FMath::Clamp(Event.IntAt(8), 0, 9999);
+	Out.WaveLeft = FMath::Clamp(Event.IntAt(9), -1, 36000);
+	const int32 Trip = FMath::Clamp(Event.IntAt(10), -1, 201);
+	Out.Escort = Trip < 0 ? -1 : Trip / 2;
+	Out.bEscorted = Trip >= 0 && Trip % 2 == 1;
+	Out.Clock = FMath::Clamp(Event.IntAt(11), 0, 360000);
+	Out.Special = Event.TextAt(12);
 	return true;
 }

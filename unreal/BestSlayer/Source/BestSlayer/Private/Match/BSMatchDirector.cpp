@@ -247,13 +247,7 @@ bool ABSMatchDirector::TryStart()
 	FBSFlatJson Feel;
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feel, Errors))
 	{
-		Finale.bOn = Feel.BoolOr(TEXT("last_kill.enabled"), true);
-		Finale.WindowS = Feel.NumberOr(TEXT("last_kill.window_s"), Finale.WindowS);
-		Finale.StopMs = Feel.NumberOr(TEXT("last_kill.hitstop_ms"), Finale.StopMs);
-		Finale.Trauma = Feel.NumberOr(TEXT("last_kill.trauma"), Finale.Trauma);
-		Finale.AllyShare = Feel.NumberOr(TEXT("last_kill.ally_share"), Finale.AllyShare);
-		Finale.KickM = Feel.NumberOr(TEXT("shake.kick.finisher_m"), Finale.KickM);
-		Finale.BurstS = Feel.NumberOr(TEXT("last_kill.ground_s"), Finale.BurstS);
+		Finale.Read(Feel);
 		const auto Beat = [&Feel](const TCHAR* Moment, FBossBeat& Out)
 		{
 			const FString Key = FString(TEXT("boss_show.")) + Moment;
@@ -462,6 +456,17 @@ void ABSMatchDirector::ReadEnemies(FBSMatchWorldInput& World)
 	}
 }
 
+void ABSMatchDirector::FFinale::Read(const FBSFlatJson& Feel)
+{
+	bOn = Feel.BoolOr(TEXT("last_kill.enabled"), true);
+	WindowS = Feel.NumberOr(TEXT("last_kill.window_s"), WindowS);
+	StopMs = Feel.NumberOr(TEXT("last_kill.hitstop_ms"), StopMs);
+	Trauma = Feel.NumberOr(TEXT("last_kill.trauma"), Trauma);
+	AllyShare = Feel.NumberOr(TEXT("last_kill.ally_share"), AllyShare);
+	KickM = Feel.NumberOr(TEXT("shake.kick.finisher_m"), KickM);
+	BurstS = Feel.NumberOr(TEXT("last_kill.ground_s"), BurstS);
+}
+
 void ABSMatchDirector::PlayFinale()
 {
 	// Fin de vague : seul le coup qui la vide se ponctue, pas une vague qui s'achève d'elle-même
@@ -482,7 +487,8 @@ void ABSMatchDirector::PlayFinale()
 	}
 	if (UBSMatchHeroRig* R = Rig.Get()) { R->RumbleBy(Trauma); }
 	ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Finale, LastKillFeet, 0.f, Finale.BurstS);
-	TeamSound(TEXT("wall_slam"), true, LastKillFeet, true, Finale.Trauma * (bMine ? Finale.AllyShare : 1.f)); // l'inverse, vu des alliés
+	if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>()) { Audio->PlayEvent(TEXT("wall_slam"), LastKillFeet, true); }
+	OnWaveFinale.Broadcast(LastKillSlot, LastKillFeet); // chaque poste en tire sa part
 }
 
 void ABSMatchDirector::Freeze(float StopMs)

@@ -10,14 +10,14 @@ fichiers et recherche de noms, pas par relecture ligne à ligne : l'écart fin e
 | `src/gameplay/pvp` | Règles, envois, économie ; partie, Fanal, bots, cadeaux, arène, duel (PR 497), entrée à l'accueil (PR 535), contour d'équipe et fin en scène (PR 543), forge dans les moitiés et sol (PR 555) | — | Réseau du Débordement |
 | `src/net` | Poignée de main, instantanés, prédiction, réplique, reprise, ouverture de port, compte de l'équipe (PR 520), partie vue par l'invité (PR 541), alliés, tombes, objets et carrière des parties en ligne (PR 546) | — | Débordement en ligne (fil réseau, PR à part) |
 | `src/levels` | La Fonderie et son nouveau décor (PR 529), Radôme, porte de forge, tas du Recycleur, tutoriel, entraînement, hub (492), arène PvP (497), Cour des Astres Morts, observatoire et portails de vague (PR 522) | — | — |
-| `src/ui` hors PvP | HUD, cartes, fiche, pause, fin de partie, options, crédits, chargement, accueil, sauvegarde, forge (492) ; salon en ligne, reconnexion et dessin du signal de coop (PR 532, reliés au réseau par la PR 520) ; étal en écran, crédits Unreal, aide des touches (U84 à U96) | temps de vague, portes et aide des touches chez l'invité en ligne | — |
+| `src/ui` hors PvP | HUD, cartes, fiche, pause, fin de partie, options, crédits, chargement, accueil, sauvegarde, forge (492) ; salon en ligne, reconnexion et dessin du signal de coop (PR 532, reliés au réseau par la PR 520) ; étal en écran, crédits Unreal, aide des touches (U84 à U96) ; écran de l'invité en ligne au niveau du solo (PR 559) | — | — |
 | `src/ui/pvp` | HUD, salon, cartes en bande, fin (PR 497) | — | — |
 | `src/core` | Sauvegarde, suspension et reprise de partie, réglages, touches, sons, musique, retours de coup | — | — |
 | `src/vfx` | Effets des héros, des ennemis, des boss et effets AAA (PR 493, 523, 526) | — | — (`src/vfx` revu fichier par fichier : le reste est porté sous d'autres noms, ou vient avec les portails de vague) |
 
 ## La réécriture est complète quand
 
-1. Le Débordement en ligne est intégré, et le HUD de l'invité a les ajouts de la PR 550.
+1. Le Débordement en ligne est intégré.
 2. La comparaison finale avec Godot, système par système, ne laisse plus d'écart non décidé.
 3. Tout compile sur le PC et une partie complète se joue avec chaque héros, sur chaque arène.
 

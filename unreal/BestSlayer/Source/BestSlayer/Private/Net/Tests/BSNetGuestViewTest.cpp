@@ -7,10 +7,13 @@
 #include "Net/BSNetFairPlay.h"
 #include "Net/BSNetPlaces.h"
 #include "Net/BSNetFixedZone.h"
+#include "Net/BSNetGuestScreens.h"
 #include "Net/BSNetPlates.h"
+#include "Net/BSNetProps.h"
 #include "Net/BSNetReplica.h"
 #include "Net/BSNetReplicator.h"
 #include "Net/BSNetSounds.h"
+#include "Net/BSNetWire.h"
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
@@ -178,8 +181,10 @@ BS_TEST(FBSNetBossNextTest, "BestSlayer.Net.BossNextTrip")
 		FBSNetEvent E(EBSNetEvent::Status);
 		E.Int(9);
 		for (const int32 V : S.Values()) { E.Int(V); }
+		E.Text(S.Special);
 		FBSNetStatus Out;
 		BS_TRUE("lu", FBSNetStatus::FromEvent(E, Out));
+		BS_TRUE("sans horloge ni convoi", Out.WaveLeft == -1 && Out.Escort == -1 && !Out.bEscorted);
 		BS_TRUE("chacun son bit", Out.bFinalBoss == S.bFinalBoss && Out.bBossNext == S.bBossNext);
 	}
 	BS_PASS;
@@ -546,6 +551,94 @@ BS_TEST(FBSNetEdgeMarksTest, "BestSlayer.Net.FallenAlliesKeepTheirOwnArrow")
 	TArray<FVector2D> Far = { At(0.0), At(90.0) };
 	BSNetPlates::Fan(Far, 9.f);
 	BS_NEAR("éloignées : inchangées", Far[1].Y, 1.0, 1.e-9);
+	BS_PASS;
+}
+
+BS_TEST(FBSNetMarkLightTest, "BestSlayer.Net.GateLightTrip")
+{
+	for (int32 Bits = 0; Bits < 4; ++Bits)
+	{
+		const bool bOpen = (Bits & 1) != 0;
+		const bool bRift = (Bits & 2) != 0;
+		bool bReadOpen = !bOpen;
+		bool bReadRift = !bRift;
+		// L'opacité voyage sur un octet
+		const float Sent = FMath::RoundToInt(BSNetProps::MarkAlpha(bOpen, bRift) * 255.f) / 255.f;
+		BS_TRUE("état connu", BSNetProps::ReadMark(Sent, bReadOpen, bReadRift));
+		BS_TRUE("porte et lumière", bReadOpen == bOpen && bReadRift == bRift);
+	}
+	bool bAny = false;
+	BS_FALSE("sans état", BSNetProps::ReadMark(-1.f, bAny, bAny));
+	BS_PASS;
+}
+
+BS_TEST(FBSNetOfferOrderTest, "BestSlayer.Net.BossOfferFirst")
+{
+	const auto Put = [](TArray<FBSNetOffer>& To, int32 Id, bool bBoss, int32 Asked, int32 Pinned)
+	{
+		FBSNetOffer O;
+		O.Id = Id;
+		O.bBoss = bBoss;
+		BSNetGuestScreens::PutOffer(To, O, Asked, Pinned);
+	};
+	const auto Is = [](const TArray<FBSNetOffer>& Got, const TArray<int32>& Want)
+	{
+		bool bSame = Got.Num() == Want.Num();
+		for (int32 I = 0; bSame && I < Got.Num(); ++I) { bSame = Got[I].Id == Want[I]; }
+		return bSame;
+	};
+	TArray<FBSNetOffer> Free;
+	Put(Free, 1, false, 0, 0);
+	Put(Free, 2, false, 0, 0);
+	Put(Free, 3, true, 0, 0);
+	Put(Free, 4, true, 0, 0);
+	Put(Free, 5, false, 0, 0);
+	BS_TRUE("les boss d'abord, chacun dans son ordre", Is(Free, { 3, 4, 1, 2, 5 }));
+	BS_EQ("la suivante, une fois la première choisie", BSNetGuestScreens::NextOffer(Free, 3), 4);
+	TArray<FBSNetOffer> Seen;
+	Put(Seen, 1, false, 0, 0);
+	Put(Seen, 2, false, 0, 0);
+	Put(Seen, 3, false, 0, 0);
+	Put(Seen, 4, true, 0, 1);
+	BS_TRUE("celle à l'écran ne bouge pas", Is(Seen, { 1, 4, 2, 3 }));
+	TArray<FBSNetOffer> Asked;
+	Put(Asked, 1, false, 0, 0);
+	Put(Asked, 2, false, 0, 0);
+	Put(Asked, 3, false, 0, 0);
+	Put(Asked, 4, true, 1, 2);
+	BS_TRUE("ni la choisie, ni celle qui va la suivre", Is(Asked, { 1, 2, 4, 3 }));
+	TArray<FBSNetOffer> Back;
+	Put(Back, 4, true, 0, 1);
+	Put(Back, 1, false, 0, 1);
+	Put(Back, 2, false, 0, 1);
+	BS_TRUE("au retour d'une coupure, celle qu'on lisait reste devant le boss", Is(Back, { 1, 4, 2 }));
+	BS_PASS;
+}
+
+BS_TEST(FBSNetHeavyHitTest, "BestSlayer.Net.HeavyHitTrip")
+{
+	const FVector Lo(-50.0, -5.0, -50.0);
+	const FVector Hi(50.0, 20.0, 50.0);
+	const int32 Types = BSNetEvents::DamageTypes().Num();
+	BS_TRUE("les types laissent un bit libre", Types <= 8);
+	for (int32 Type = 0; Type < Types; ++Type)
+	{
+		for (const int32 Flags : { 0, static_cast<int32>(FBSNetHit::Heavy), FBSNetHit::Heavy | FBSNetHit::Empowered | FBSNetHit::HeroTeam })
+		{
+			FBSNetHit Hit;
+			Hit.Target = 12;
+			Hit.Amount = 34;
+			Hit.DamageType = Type;
+			Hit.Tag = BSNetEvents::HitTags().Num() - 1;
+			Hit.Attacker = 2;
+			Hit.Flags = Flags;
+			FBSNetWriter W;
+			BSNetEvents::WriteHit(W, Hit, Lo, Hi);
+			FBSNetReader R(W.Bytes);
+			const FBSNetHit Got = BSNetEvents::ReadHit(R, Lo, Hi);
+			BS_TRUE("coup lourd, renforcé, type et geste", Got.Flags == Flags && Got.DamageType == Type && Got.Tag == Hit.Tag && Got.Attacker == 2);
+		}
+	}
 	BS_PASS;
 }
 

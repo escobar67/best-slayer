@@ -173,6 +173,8 @@ struct BESTSLAYER_API FBSNetHeroSave
 	float SkillCd = 0.f;
 	float GuardArmor = 0.f;
 	int32 BreathKills = 0;
+	/** Horloge de la partie : celle qu'il lit en revenant est celle de l'équipe. */
+	float PlayedS = 0.f;
 	TArray<FBSNetCard> Items;
 	void Write(FBSNetWriter& W) const;
 	void Read(FBSNetReader& R);
@@ -213,7 +215,9 @@ struct BESTSLAYER_API FBSNetSlotState
 	int32 HeroLevel = 0;
 	bool bEconomy = false;
 	TArray<FBSNetAmount> Purse;
+	/** Relances d'une offre de niveau, bonus compris, puis d'une offre de boss, sans eux. */
 	int32 RerollsLeft = 0;
+	int32 BossRerolls = 0;
 	/** La forge est ouverte pour lui, et ce qu'il y a déjà fait : rangs, mutations, renforts, propositions tirées. */
 	bool bForgeOpen = false;
 	FBSForgeSnapshot Forged;
@@ -252,6 +256,8 @@ struct BESTSLAYER_API FBSNetShop
 		/** Malédiction (Marchand Louche) et boniment ; vides sans. */
 		FString Curse;
 		FString Pitch;
+		/** Remise, en %. */
+		int32 Discount = 0;
 	};
 	static constexpr int32 StockMax = 8;
 	/** Au contact d'un étal ouvert. */
