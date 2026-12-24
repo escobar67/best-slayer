@@ -74,28 +74,31 @@ def main():
         parts.append((None, beep(1)))
 
     before, after = was("arena_fonderie_a"), new("arena_fonderie_a")
-    then = climb(before, 20, 11, [(0, OLD_BREAK), (5, OLD_FULL)])
-    then[:5 * RATE] = band(then, high=900)[:5 * RATE]     # l'ancien passe-bas de la pause
+    then = climb(before, 20, 8, [(0, OLD_BREAK), (4, OLD_FULL)])
+    then[:4 * RATE] = band(then, high=900)[:4 * RATE]     # l'ancien passe-bas de la pause
     scene("AVANT, Fonderie : pause des cartes, puis plus fort du combat", then, OLD_GAIN)
     loop = was("boss_astrarique")
     size = len(loop[0]) / RATE
-    scene("AVANT, Astrarique : la boucle se referme (trou)", climb(loop, size - 4, 7, [(0, OLD_FULL)]))
+    scene("AVANT, Astrarique : la boucle se referme (trou)", climb(loop, size - 3, 5, [(0, OLD_FULL)]))
     parts.append((None, beep(3)))
-    scene("APRÈS, Fonderie : même passage", climb(after, 20, 13, [(0, SCORE["break"]), (5, SCORE["wave"]), (8, (1, 1, 1))]))
+    scene("APRÈS, Fonderie : même passage", climb(after, 20, 10, [(0, SCORE["break"]), (4, SCORE["wave"]), (6, (1, 1, 1))]))
     loop = new("boss_astrarique")
     size = len(loop[0]) / RATE
-    scene("APRÈS, Astrarique : la boucle se referme", climb(loop, size - 4, 7, [(0, (1, 1, 1))]), 1.0)
+    scene("APRÈS, Astrarique : la boucle se referme", climb(loop, size - 3, 5, [(0, (1, 1, 1))]), 1.0)
+    boss, bar = new("boss_contremaitre"), 240 / 113.0
     # Arrivée du Contremaître : le motif, puis son thème sur son premier temps
     hold = SCORE["boss_hold_s"]["contremaitre"]
-    theme = climb(new("boss_contremaitre"), 0, 9, [(0, SCORE["boss_intro"]), (4.2, (1, 1, 1))], 0.05) * db(1.0)
+    theme = climb(boss, 0, 6, [(0, SCORE["boss_intro"]), (2.12, (1, 1, 1))], 0.05) * db(1.0)
     sting = sfx("ue_mus_boss_contremaitre")
-    entry = np.zeros((int((hold + 9) * RATE), 2), np.float32)
+    entry = np.zeros((int((hold + 6) * RATE), 2), np.float32)
     entry[:len(sting)] += sting[:len(entry)]
     entry[int(hold * RATE):int(hold * RATE) + len(theme)] += theme[:len(entry) - int(hold * RATE)]
     scene("APRÈS, arrivée du Contremaître : motif, puis thème", edges(entry))
+    scene("APRÈS, Contremaître, tour 2 : la batterie s'arrête, la forge mène", climb(boss, 18 * bar + 1, 7, [(0, (1, 1, 1))]), 1.0)
+    scene("APRÈS, Contremaître, tour 3 : fin du pont, tout repart", climb(boss, 45 * bar, 10, [(0, (1, 1, 1))]), 1.0)
     scene("APRÈS, ultime prêt", edges(sfx("ue_mus_ultime_0")), -2.0)
     scene("APRÈS, victoire", read(AUDIO / "music/bs_victoire.ogg"), 1.0)
-    scene("APRÈS, défaite (début)", edges(read(AUDIO / "music/bs_defaite.ogg")[:int(8.5 * RATE)], b=1.0), 1.0)
+    scene("APRÈS, défaite (début)", edges(read(AUDIO / "music/bs_defaite.ogg")[:int(6 * RATE)], b=1.0), 1.0)
     out, at = [], 0.0
     for text, samples in parts[:-1]:
         if text:

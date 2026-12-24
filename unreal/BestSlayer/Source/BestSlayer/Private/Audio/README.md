@@ -150,6 +150,10 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
   piste joue déjà à cet instant. Les trois ensemble : -14 LUFS pour tous les thèmes, crête sous 0 dB.
 - **Boucles** : le fichier part sur un premier temps et dure un nombre entier de mesures ; toute la piste boucle (pas de point de
   boucle à régler dans l'éditeur). La queue du morceau résonne par-dessus la reprise.
+- **Tours** : un thème à plusieurs tours change de scène (`couches.py > SCENES`) : forge sans batterie, pont, archets serrés.
+- **Accords** : `chords_of` ôte les harmoniques puis choisit une triade ; aucune voix ajoutée n'en frotte une autre d'un demi-ton.
+  Les notes écrites sont dans `partitions.json`, relues par le contrôle.
+- **Horloge** : `FBSMusicClock` lit le temps réel du monde ; l'arrêt sur image et le ralenti ne touchent pas la musique.
 - **Réglages** : `audio_cues.json > audio_overlay > music_score` (couches par moment, tempo, tonique, gains, durée des motifs).
 - **Moments** (`FBSMusicScenes`, sans moteur) : arrivée d'un boss = musique coupée, motif `mus_boss_<id>` seul, puis son thème sur
   son premier temps ; nouvelle phase = batterie coupée sous `mus_phase_<id>`, retour sur la barre ; pause des cartes = la batterie
