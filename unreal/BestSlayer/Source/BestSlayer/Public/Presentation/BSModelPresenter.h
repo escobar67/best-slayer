@@ -71,8 +71,11 @@ public:
 
 	/** Le coup de cet ennemi a touché le héros : son geste se fige un instant (enemy_weight > hit_hold_s). */
 	void NotifyDealtHit();
-	/** Cet ennemi vient d'être touché : sens du coup (monde, à plat) et coup lourd (critique ou renforcé). */
-	void NotifyStruck(const FVector& PushWorld, bool bHeavy);
+	/**
+	 * Cet ennemi vient d'être touché par un héros : sens du coup (monde, à plat), coup lourd (critique ou renforcé), coup
+	 * de zone. Le modèle seul bascule et recule (feedback.json > hit_react, hit_common > recoil), jamais la capsule.
+	 */
+	void NotifyStruck(const FVector& PushWorld, bool bHeavy, bool bArea = false, const FString& Tag = FString());
 
 	/** Clip du modèle par son nom d'asset : durée, impact et boucle ; invalide s'il manque. */
 	FBSAnimClip ResolveClip(const FString& Asset);
@@ -176,6 +179,30 @@ private:
 	void HandleHitLanded(const FBSHitLandedInfo& HitInfo);
 	UFUNCTION()
 	void HandleEnemyPhase(ABSEnemyBase* PhaseOwner, EBSEnemyPhase EnteredPhase);
+	// --- Corps d'un ennemi (Animation/BSEnemyBodyFx) : bascule et recul au coup, mort mise en scène, variante d'aspect ---
+	FBSEnemyBodyConfig BodyCfg;
+	bool bBodyFx = false;
+	/** Élite : garde la matière de son type et recule moitié moins. */
+	bool bEliteBody = false;
+	int64 BodyId = 0;
+	/** Allure du clip de mort propre à l'instance (crowd_variety > loops). */
+	float DeathRate = 1.f;
+	FBSHitBody HitBody;
+	FBSCorpseStage CorpseStage;
+	bool bCorpseStaged = false;
+	float CorpseClock = 0.f;
+	/** Tangage de la pose au moment de la mort : la bascule de la dépouille part de lui. */
+	float CorpseFromPitch = 0.f;
+	/** Bascule et recul en cours à la mort, fondus en `SettleS` au lieu de sauter. */
+	float CorpseFromRoll = 0.f;
+	FVector CorpseFromOff = FVector::ZeroVector;
+	/** Déplacement du maillage de la dépouille (glissade, soulèvement, secousse), cm, repère de l'acteur. */
+	FVector CorpseOffsetCm = FVector::ZeroVector;
+	/** Variante d'aspect tirée par l'identifiant (looks) : teinte, rugosité, carrure et taille du modèle seul. */
+	void ApplyLook(ABSEnemyBase* Enemy);
+	/** Plan de la mort au premier Tick de la dépouille : face au coup, glissade, une des quatre façons de mourir. */
+	void StageCorpse(ABSEnemyBase* Enemy);
+
 	/** Sens et force du dernier coup reçu par l'ennemi, lus au prochain Tick. */
 	FVector StruckPushWorld = FVector::ZeroVector;
 	bool bStruckHeavy = false;

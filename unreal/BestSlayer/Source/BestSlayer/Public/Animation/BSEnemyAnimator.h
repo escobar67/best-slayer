@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Animation/BSAnimTypes.h"
 #include "Animation/BSCrowdVariety.h"
+#include "Animation/BSEnemyBodyFx.h"
 
 /**
  * Animations d'un ennemi riggé (portage de enemy_animator.gd) : clip choisi d'après la phase d'IA, la vitesse et la
@@ -36,6 +37,8 @@ struct BESTSLAYER_API FBSEnemyAnimConfig
 	float SpawnDesyncS = 0.37f;
 	FBSCrowdVarietyConfig Variety;
 	FBSAttackWeightConfig Weight;
+	/** Bascule et recul au coup, mise en scène de la mort, variante d'aspect (feedback.json ; type de l'ennemi). */
+	FBSEnemyBodyConfig Body;
 
 	FBSEnemyAnimConfig();
 	const FBSAnimClip& Get(EBSEnemyAnim Anim) const;
