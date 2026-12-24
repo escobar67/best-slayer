@@ -82,6 +82,8 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P43 | Coop à deux : ultime d'un allié, repères d'un allié à 30 m | l'invité voit et entend l'ultime ; repères lisibles | E90, U75, U76 |
 | P44 | Tutoriel : écouter le décor | aucune ambiance de la Fonderie | S42 |
 | P45 | Vague pleine, après `setup_materials.py` : tuer et frapper des ennemis | quatre morts différentes, bascule et recul visibles, trois aspects par type, silhouettes intactes | R69, R70, R71 |
+| P46 | Fonderie : départ de partie, dalles aux points de porte, caméra sous la poche de l'est | porte de forge en face ; dalles lisibles sans distraire ; la poche ne bouche pas la vue | R66, R67, R44, R47 |
+| P47 | Sons : cartes, vie basse, Faille ouverte puis fermée (après `import_audio.py`) | trois gestes distincts ; battement discret ; la Faille se tait en se fermant | S11, S14, S16, S45 |
 
 ## Ensuite
 
