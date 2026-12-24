@@ -544,7 +544,7 @@ void UBSMatchHeroRig::WatchUltimate()
 	{
 		// Pleine : la manette et l'oreille le disent, l'œil reste au combat
 		Rumble(TEXT("crit"));
-		if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>()) { Audio->PlayEvent(TEXT("rarity_flash"), FVector::ZeroVector, false); }
+		if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>()) { Audio->PlayCue(TEXT("hero.ultimate_ready"), FVector::ZeroVector, HeroId.ToString(), false, false); }
 	}
 	// Celui du Fantassin vibre déjà avec sa secousse, au moment où il part
 	if (!Fantassin.IsValid() && SeenUltimate >= 1.f && Now >= 0.f && Now < 0.5f && !IsDead()) { Rumble(TEXT("ultimate")); }
@@ -585,6 +585,13 @@ void UBSMatchHeroRig::HandleFantassinHit(AActor* Struck, const FBSHitPacket& Pac
 	Landed.Tag = FName(*BSMatchPlay::HitTag(Packet.Tag));
 	Landed.DamageType = Packet.DamageType;
 	Landed.Direction = Packet.Direction;
+	// La matière du coup (foudre, faille, feu) : le seul son que la chaîne du Fantassin ne donne pas (S16)
+	UBSAudioSubsystem* Audio = GetWorld() ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	if (Audio != nullptr && Struck != nullptr && FinalDamage > 0)
+	{
+		const UBSAudioSubsystem::FAside Low(this, AsideDb);
+		Audio->PlayEvent(FBSAudioRules::DamageTypeEvent(Audio->GetConfig(), Packet.DamageType.ToString()), Struck->GetActorLocation());
+	}
 	NoteDealt(Landed.Tag.ToString(), FinalDamage);
 	OnHit.Broadcast(Landed);
 }
@@ -704,7 +711,13 @@ void UBSMatchHeroRig::NoteHurt(bool bLanded, bool bReadDodge, const AActor* Sour
 	}
 	StruckAt = GetWorld() ? GetWorld()->GetTimeSeconds() : StruckAt;
 	bLastStaggered = bStaggered;
-	if (bSounds) { PlaySound(TEXT("hero.hurt"), GetOwner()->GetActorLocation()); }
+	if (bSounds)
+	{
+		// LastHealth date de l'image d'avant : l'écart est la part de vie que ce coup prend
+		const UBSAudioSubsystem* Audio = GetWorld() ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+		const float Share = LastHealth >= 0.f && GetMaxHealth() > 0.f ? FMath::Max(LastHealth - GetHealth(), 0.f) / GetMaxHealth() : -1.f;
+		PlaySound(Audio ? FName(FBSAudioRules::HurtCue(Audio->GetConfig(), Share)) : FName(TEXT("hero.hurt")), GetOwner()->GetActorLocation());
+	}
 	RumbleBy(Trauma);
 	OnHurt.Broadcast(Source ? Source->GetActorLocation() : From);
 	OnStruck.Broadcast(Source ? Source->GetActorLocation() : From);

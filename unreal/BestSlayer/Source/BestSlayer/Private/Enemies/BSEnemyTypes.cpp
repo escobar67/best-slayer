@@ -184,7 +184,7 @@ void ABSPetard::OnIntent(const FBSEnemyIntent& Intent)
 	if (Intent.bFuseTick && !Intent.bDie) // pas de tic après la détonation
 	{
 		BP_OnFuseTick(Intent.bFirstFuseTick, Intent.FuseProgress);
-		UBSAudioSubsystem::Cue(this, TEXT("enemy.fuse_tick"), GetActorLocation(), EnemyId.ToString());
+		UBSAudioSubsystem::Cue(this, FBSAudioRules::FuseCue(Intent.FuseProgress), GetActorLocation(), EnemyId.ToString());
 	}
 }
 

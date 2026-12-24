@@ -80,6 +80,8 @@ private:
 	void HitHeroes(const FVector& From, const FVector& To);
 	void HitEnemies(const FVector& From, const FVector& To);
 	void Pop(bool bHit);
+	/** Éclat entendu d'un tir de boss ; celui du Tireur a le sien (frappe reçue, mur). */
+	void TellImpact();
 
 	FBSOrbState Orb;
 	FName DamageType = TEXT("faille");

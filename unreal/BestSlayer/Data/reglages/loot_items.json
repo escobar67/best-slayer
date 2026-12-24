@@ -1,0 +1,11 @@
+{
+	"_doc": "Chaque rareté ramassée a son son, du même escalier que l'écran des cartes (audio_cues.json > rarete_1 à rarete_4).",
+	"pickup_fx": {
+		"commun": {"sound": "rarete_1"},
+		"rare": {"sound": "rarete_2"},
+		"super_rare": {"sound": "rarete_2"},
+		"epique": {"sound": "rarete_3"},
+		"legendaire": {"sound": "rarete_4"},
+		"unique": {"sound": "rarete_4"}
+	}
+}
