@@ -101,6 +101,22 @@ struct FBSGameSettings
 	double RenderScale = 1.0;
 	/** 3D à la taille de l'écran, sans plafond. */
 	bool bNativeResolution = false;
+	/** Sinon, hauteur au plus de la 3D (px), agrandie ensuite par TSR. */
+	int32 RenderLines = 1080;
+	/** Finesse baissée quand la cadence chute (FBSFrameGuard). */
+	bool bAdaptive = true;
+	/** Lumière et ombres par rayons matériels, si la carte en a. */
+	bool bHardwareRays = true;
+	/** 1 : la luminosité voulue par le jeu. */
+	double Brightness = 1.0;
+	/** Hauteur de la fenêtre ou du plein écran exclusif (px) ; 0 : choisie par le jeu. */
+	int32 WindowLines = 0;
+	/** EBSImageProfile : 0 selon le PC, 1 60 images/s, 2 belle image, 3 personnalisée. */
+	int32 Profile = 3;
+	/** Dernier passage du banc d'essai (négatif : jamais) et carte mesurée : une autre carte se remesure. */
+	double BenchGpu = -1.0;
+	double BenchCpu = -1.0;
+	int32 BenchCard = 0;
 	/** 0 basse … 3 très haute. */
 	int32 Quality = 3;
 	/** Lissage temporel (TSR). */
@@ -169,6 +185,15 @@ namespace BSSettingsModel
 		V.Whole("video", "fps_cap", S.FpsCap, 0, 360);
 		V.Number("video", "scale_3d", S.RenderScale, 0.5, 1.0);
 		V.Flag("video", "native_resolution", S.bNativeResolution);
+		V.Whole("video", "render_lines", S.RenderLines, 720, 2160);
+		V.Flag("video", "adaptive_resolution", S.bAdaptive);
+		V.Flag("video", "hardware_rays", S.bHardwareRays);
+		V.Number("video", "brightness", S.Brightness, 0.7, 1.4);
+		V.Whole("video", "window_lines", S.WindowLines, 0, 4320);
+		V.Whole("video", "profile", S.Profile, 0, 3);
+		V.Number("video", "bench_gpu", S.BenchGpu, -1.0, 100000.0);
+		V.Number("video", "bench_cpu", S.BenchCpu, -1.0, 100000.0);
+		V.Whole("video", "bench_card", S.BenchCard, 0, 2147483647);
 		V.Whole("video", "quality", S.Quality, 0, 3);
 		V.Flag("video", "taa", S.bTemporalAA);
 		V.Number("video", "fov", S.Fov, 60.0, 110.0);
@@ -214,8 +239,8 @@ namespace BSSettingsModel
 	BESTSLAYER_API bool Set(FBSGameSettings& S, const std::string& Key, const FBSSaveValue& Value);
 	BESTSLAYER_API FBSSaveValue Get(const FBSGameSettings& S, const std::string& Key);
 
-	/** Échelle 3D à appliquer : celle du joueur, réduite pour ne pas dépasser RenderHeight lignes (4K : 0,5). */
-	BESTSLAYER_API double EffectiveRenderScale(int32 WindowHeight, double Wanted, bool bNative);
+	/** Échelle 3D à appliquer : celle du joueur, réduite pour ne pas dépasser MaxLines lignes (4K en 1080 : 0,5). */
+	BESTSLAYER_API double EffectiveRenderScale(int32 WindowHeight, double Wanted, bool bNative, int32 MaxLines = RenderHeight);
 	/** « fr » ou « en », d'après le réglage et la langue du système (« fr_CA », « de-DE »). */
 	BESTSLAYER_API std::string LanguageOf(int32 Setting, const std::string& SystemLocale);
 

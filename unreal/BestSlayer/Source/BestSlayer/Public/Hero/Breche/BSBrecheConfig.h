@@ -158,6 +158,9 @@ struct BESTSLAYER_API FBSBrecheConfig
 	// --- feedback.json ---
 	int32 HitstopHitMs = 0, HitstopHeavyMs = 0, HitstopUltimateMs = 0;
 	float ShakeHit = 0.f, ShakeFinisher = 0.f, ShakeUltimate = 0.f;
+	/** Trempe (Rupture à chaleur pleine) ; sans réglage, celle du coup lourd. */
+	int32 HitstopTemperMs = 0;
+	float ShakeTemper = 0.f;
 	float KickLightM = 0.f, KickFinisherM = 0.f;
 	/** Corps figé rendu en douceur (s, m) et tremblement des cibles pendant le gel (m, Hz). */
 	float HitstopReturnS = 0.f, HitstopReturnMaxM = 0.f;

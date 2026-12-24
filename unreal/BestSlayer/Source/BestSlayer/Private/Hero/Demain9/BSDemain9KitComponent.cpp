@@ -1,5 +1,6 @@
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 
+#include "Hero/Common/BSHeroStepProbe.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
 #include "Combat/BSHitGeometry.h"
@@ -140,6 +141,7 @@ bool UBSDemain9KitComponent::LoadData(FBSDemain9Config& OutConfig, TArray<FStrin
 	Presentation.HitstopReturnMaxM = F.Num(TEXT("hitstop_return.max_m"));
 	Presentation.FreezeShakeM = F.Num(TEXT("hitstop_freeze.shake_m"));
 	Presentation.FreezeShakeHz = F.Num(TEXT("hitstop_freeze.shake_hz"));
+	Presentation.Impact.Read([&F](const TCHAR* Path, float Default) { return F.Opt(Path, Default); });
 	const FBSFlatReader C(ControllerJson, TEXT("hero_controller.json"), OutErrors);
 	Presentation.DashFovLerpK = C.Num(TEXT("dash.fov_lerp_k"));
 	Presentation.TurnSpeed = C.Num(TEXT("movement.turn_speed"));
@@ -188,8 +190,10 @@ void UBSDemain9KitComponent::ApplyConfig(const FBSDemain9Config& InConfig)
 	KitConfig = InConfig;
 	Kit.Configure(KitConfig);
 	Hitstop = FBSHitstopModel(Presentation.HitstopBudgetMs);
+	Hitstop.Tiers = Presentation.Impact.Tiers;
 	Shake = FBSShakeModel();
 	Shake.MaxOffset = Presentation.ShakeMaxOffset;
+	Shake.Along = Presentation.Impact.Along;
 	Shake.MaxRollDeg = Presentation.ShakeMaxRollDeg;
 	Shake.Decay = Presentation.ShakeDecayPerS;
 	Kick = FBSCameraKickModel();
@@ -321,9 +325,11 @@ void UBSDemain9KitComponent::StepSimulation()
 	bPendingAttack = bPendingDash = bPendingJump = bPendingSkill = bPendingUltimate = false;
 	In.MoveDir = FVector(MoveInput.X, MoveInput.Y, 0.0).GetClampedToMaxSize(1.0);
 	In.AimYawDeg = AimYaw;
+	const bool bAims = In.bAttackPressed || Kit.WantsSwingAim();
 	// L'aimant (requête physique) ne sert qu'aux ticks où un coup du combo peut partir : clic ou coup en cours
-	In.SwingYawDeg = (In.bAttackPressed || Kit.IsAttacking()) ? AssistedAimYaw() : AimYaw;
+	In.SwingYawDeg = bAims ? AssistedAimYaw() : AimYaw;
 	In.bHasSwingYaw = true;
+	In.StepRoomM = bAims ? StepRoomMeters(true) : -1.f;
 	In.AimPitchDeg = AimPitch;
 	In.Position = FeetMeters() + SubTickOffset;
 	In.bGrounded = Cmc ? Cmc->IsMovingOnGround() : true;
@@ -390,6 +396,10 @@ void UBSDemain9KitComponent::StepSimulation()
 
 	const int32 ResetBefore = ResetCount;
 	PlayFeedback(TickFeedback);
+	for (const FBSHeroReflexEvent& Reflex : Kit.GetBody().Reflex.TakeEvents())
+	{
+		OnHeroReflex.Broadcast(Reflex);
+	}
 	for (const FBSDemain9HitRecord& Record : TickHits)
 	{
 		FBSDemain9HitInfo Info;
@@ -566,6 +576,32 @@ float UBSDemain9KitComponent::AssistedAimYaw() const
 	}
 	return BSHitGeometry::MeleeSnapYaw(Feet, AimYaw, BSHitGeometry::AimAssistPoints(Candidates), KitConfig.MeleeSnapDeg,
 		KitConfig.MeleeSnapRangeM);
+}
+
+float UBSDemain9KitComponent::StepRoomMeters(bool bGiven) const
+{
+	const FBSHeroReflexConfig& Rule = Kit.GetBody().Reflex.Config;
+	const UCharacterMovementComponent* Mover = Character.IsValid() ? Character->GetCharacterMovement() : nullptr;
+	if (!Rule.HasStep() || (Mover && !Mover->IsMovingOnGround()))
+	{
+		return -1.f;
+	}
+	const FVector Feet = FeetMeters() + SubTickOffset;
+	const bool bFromFrame = bGiven && bStepGiven;
+	TArray<FVector> Points;
+	TArray<float> Radii;
+	TArray<FCandidate> Near;
+	if (!bFromFrame) { Gather(Feet, Rule.StepSeekM, false, Near); }
+	for (const FCandidate& C : Near)
+	{
+		Points.Add(C.Feet);
+		Radii.Add(C.Radius);
+	}
+	const FVector Dir = Kit.IsAttacking() ? Kit.AttackDir() : BSHitGeometry::DirFromYaw(AssistedAimYaw());
+	const UCapsuleComponent* Body = Character.IsValid() ? Character->GetCapsuleComponent() : nullptr;
+	return BSHeroStepProbe::Clip(GetWorld(), GetOwner(), Feet, Dir,
+		bFromFrame ? GivenStepRoom : BSHitGeometry::StepRoom(Feet, Dir, Points, Radii, Rule.StepConeDeg, Rule.StepSeekM, Rule.StepGapM),
+		Body ? static_cast<float>(Body->GetScaledCapsuleRadius() / D9Cm) : 0.4f);
 }
 
 // ---------------------------------------------------------------- Monde vu par le kit (IBSHeroWorld)
@@ -974,6 +1010,7 @@ float UBSDemain9KitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		StartHitstop(R.HitstopMs, TArray<uint64>());
 		if (R.Trauma > 0.f)
 		{
+			Shake.Axis = KickScreenDir(GetOwner()->GetActorLocation() - Packet.From);
 			Shake.Add(R.Trauma);
 		}
 	}
@@ -1017,6 +1054,7 @@ void UBSDemain9KitComponent::ResetKit()
 	CastCamera.Cancel();
 	bSnapFacing = false;
 	Hitstop = FBSHitstopModel(Presentation.HitstopBudgetMs);
+	Hitstop.Tiers = Presentation.Impact.Tiers;
 	Shake.Trauma = 0.f;
 	Kick = FBSCameraKickModel();
 	Kick.InS = Presentation.KickInS;
@@ -1105,6 +1143,7 @@ void UBSDemain9KitComponent::PlayFeedback(const FBSDemain9Feedback& Fb)
 	StartHitstop(Fb.HitstopMs, Fb.FrozenTargets);
 	if (Fb.Trauma > 0.f)
 	{
+		Shake.Axis = KickScreenDir(Fb.KickDir);
 		Shake.Add(Fb.Trauma);
 	}
 	if (Fb.KickM > 0.f)
@@ -1162,6 +1201,7 @@ void UBSDemain9KitComponent::FreezeActor(AActor* Actor, bool bShakeTarget, const
 		Entry.FrozenRotation = Mesh->GetComponentQuat();
 		Entry.bShake = bShakeTarget;
 		Entry.ShakeDir = ShakeDir;
+		Entry.FrozenAt = NowSeconds();
 		Mesh->bPauseAnims = true;
 		if (Existing)
 		{
@@ -1192,9 +1232,9 @@ void UBSDemain9KitComponent::UpdateFrozen()
 		{
 			// La cible encaisse : elle tremble dans l'axe du coup (feedback.json > hitstop_freeze)
 			FVector Tremble = FVector::ZeroVector;
-			if (F.bShake && Presentation.FreezeShakeHz > 0.f)
+			if (F.bShake)
 			{
-				Tremble = F.ShakeDir * (FMath::Sin(Now * 2.0 * UE_DOUBLE_PI * Presentation.FreezeShakeHz) * Presentation.FreezeShakeM * D9Cm);
+				Tremble = F.ShakeDir * (BSHitstopReturn::Recoil(Now, Now - F.FrozenAt, Presentation.Impact.PunchM, Presentation.FreezeShakeM, Presentation.FreezeShakeHz) * D9Cm);
 			}
 			Mesh->SetWorldLocationAndRotation(F.FrozenWorld + Tremble, F.FrozenRotation);
 			continue;

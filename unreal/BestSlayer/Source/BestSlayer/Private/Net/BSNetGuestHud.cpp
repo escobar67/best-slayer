@@ -41,6 +41,7 @@
 #include "UI/Hud/BSMerchantScreen.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuOptions.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 #include "UI/Menus/BSMenuWidget.h"
 #include "Vfx/BSVfxWorld.h"
 
@@ -120,7 +121,7 @@ void ABSNetGuestHud::BeginPlay()
 	APlayerController* PC = GetOwningPlayerController();
 	Fight = PC ? CreateWidget<UBSNetGuestHudWidget>(PC, UBSNetGuestHudWidget::StaticClass()) : nullptr;
 	if (!Fight) { return; }
-	Pictures = NewObject<UBSMenuTextures>(this);
+	Pictures = UBSMenuSubsystem::PicturesFor(*this);
 	Fight->Setup(GetOfferScreen(), Pictures);
 	Fight->AddToViewport(10);
 	Run = CreateWidget<UBSNetGuestRunWidget>(PC, UBSNetGuestRunWidget::StaticClass());

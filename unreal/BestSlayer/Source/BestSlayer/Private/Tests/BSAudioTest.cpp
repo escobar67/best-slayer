@@ -350,6 +350,16 @@ BS_TEST(FBSAudioOverlayTest, "BestSlayer.Audio.Choix.SonsPropresUnreal")
 		const TArray<FString>* Impacts = Cfg.EnemyImpacts.Find(Who);
 		BS_TRUE("impacts propres", Impacts != nullptr && Impacts->Num() == 2);
 	}
+	// Frappe au rebond : un son à elle par annonce, jamais celui d'une reprise d'arme, d'un renvoi ou d'un critique
+	TSet<FString> Forged;
+	for (const TCHAR* Cue : {TEXT("hero.rebound_first"), TEXT("hero.rebound"), TEXT("hero.rebound_full"), TEXT("hero.temper"), TEXT("hero.heat_lost")})
+	{
+		FBSAudioRules::ResolveCue(Cfg, Cues, Cue, Ui, Out);
+		const FBSSoundEventDef* Own = Out.Num() == 1 ? Cfg.FindEvent(Out[0]) : nullptr;
+		BS_TRUE("rebond : son propre", Own != nullptr && Own->Files.Num() == 1 && Own->Files[0].StartsWith(TEXT("ue_")));
+		if (Own != nullptr) { Forged.Add(Own->Files[0]); }
+	}
+	BS_EQ("rebond : cinq annonces, cinq sons", Forged.Num(), 5);
 	const FBSSoundEventDef* Heal = Cfg.FindEvent(TEXT("soigneur_soin"));
 	BS_TRUE("soin : plus le son des récompenses", Heal != nullptr && !Heal->Files.Contains(TEXT("level_up_1.wav")) && !Heal->Files.Contains(TEXT("gem_1.wav")));
 	int32 Count = 0;

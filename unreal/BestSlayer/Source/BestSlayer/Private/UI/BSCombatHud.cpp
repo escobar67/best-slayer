@@ -2,6 +2,7 @@
 
 #include "BestSlayer.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -54,7 +55,7 @@ void ABSCombatHud::BeginPlay()
 	}
 	CombatHud->SetDangerPalette(Palette);
 	// Images du HUD du jeu (assets/ui/v3) à côté du dossier de données (assets/data) : une seule source
-	CombatHud->SetIconDirectory(FPaths::ConvertRelativePathToFull(FPaths::Combine(DataDir, TEXT(".."), TEXT("ui"), TEXT("v3"))));
+	CombatHud->SetIconDirectory(BSGamePaths::Asset(TEXT("ui/v3")));
 	OfferScreen->SetTuning(Tuning);
 	CombatHud->SetOfferScreen(OfferScreen);
 	CombatHud->AddToViewport(10);

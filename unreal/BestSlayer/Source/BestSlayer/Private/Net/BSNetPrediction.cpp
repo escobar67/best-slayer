@@ -17,12 +17,13 @@ TArray<uint8> FBSNetAck::Encode() const
 	W.U16(FMath::Clamp(SkillCd, 0, 65535));
 	W.U8(FMath::Clamp(Lock, 0, 255));
 	W.U8(UltWindup < 0 ? 0 : FMath::Clamp(UltWindup + 1, 1, 255));
+	if (Heat > 0) { W.U8(FMath::Min(Heat, 255)); }
 	return W.Bytes;
 }
 
 bool FBSNetAck::Decode(const TArray<uint8>& InBytes)
 {
-	if (InBytes.Num() != Bytes)
+	if (InBytes.Num() != Bytes && InBytes.Num() != Bytes + 1)
 	{
 		return false;
 	}
@@ -40,6 +41,7 @@ bool FBSNetAck::Decode(const TArray<uint8>& InBytes)
 	A.SkillCd = R.U16();
 	A.Lock = R.U8();
 	A.UltWindup = R.U8() - 1;
+	A.Heat = InBytes.Num() > Bytes ? R.U8() : 0;
 	if (!R.Done())
 	{
 		return false;
@@ -87,7 +89,7 @@ const FBSNetPredictedStep* FBSNetPrediction::StepAt(uint32 Tick) const
 	return nullptr;
 }
 
-void FBSNetPrediction::ShiftDiscrete(uint32 Tick, int32 ComboDelta, int32 ComboLen, int32 DashDelta, int32 SkillDelta, int32 LockDelta)
+void FBSNetPrediction::ShiftDiscrete(uint32 Tick, int32 ComboDelta, int32 ComboLen, int32 DashDelta, int32 SkillDelta, int32 LockDelta, int32 HeatDelta, int32 HeatMax)
 {
 	for (FBSNetPredictedStep& S : History)
 	{
@@ -102,6 +104,7 @@ void FBSNetPrediction::ShiftDiscrete(uint32 Tick, int32 ComboDelta, int32 ComboL
 		S.DashCd = FMath::Max(S.DashCd + DashDelta, 0);
 		S.SkillCd = FMath::Max(S.SkillCd + SkillDelta, 0);
 		S.Lock = FMath::Max(S.Lock + LockDelta, 0);
+		if (HeatDelta != 0) { S.Heat = FMath::Clamp(S.Heat + HeatDelta, 0, HeatMax); }
 	}
 }
 

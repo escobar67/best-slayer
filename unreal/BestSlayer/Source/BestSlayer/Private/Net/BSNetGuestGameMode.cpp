@@ -20,6 +20,7 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Kismet/GameplayStatics.h"
+#include "Loading/BSRunPreload.h"
 #include "Hub/BSForgeSubsystem.h"
 #include "Match/BSMatchFx.h"
 #include "Match/BSMatchHeroRig.h"
@@ -81,6 +82,10 @@ void ABSNetGuestGameMode::StartPlay()
 	AGameModeBase::StartPlay();
 	UWorld* World = GetWorld();
 	if (!World) { return; }
+	// Mêmes chargements que chez l'hôte, héros des coéquipiers compris
+	FBSPreloadRun Load;
+	Load.Arena = UGameplayStatics::ParseOption(OptionsString, TEXT("BSMap"));
+	UBSRunPreload::Prepare(this, Load, true);
 	Arena = BSArenaStage::FindOrSpawn(*World, UGameplayStatics::ParseOption(OptionsString, TEXT("BSMap")), GetMatchSeed()); // même relief que l'hôte
 	APlayerController* Player = World->GetFirstPlayerController();
 	ACharacter* Hero = Player ? Cast<ACharacter>(Player->GetPawn()) : nullptr;

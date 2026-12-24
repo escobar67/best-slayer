@@ -44,6 +44,7 @@ bool FBSDemain9Config::Load(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	B.DashCooldownMinExtraSeconds = C.Num(TEXT("dash.cooldown_min_extra_seconds"));
 	B.AirDashes = C.Int(TEXT("dash.air_dashes"));
 	B.ApplyHeroDash(Hero); // dash propre (heroes/demain_9.json > dash : speed 30, ticks 10)
+	B.ReadReflex(Hero, Controller);
 	B.Acceleration = C.Num(TEXT("movement.acceleration"));
 	B.AirControl = C.Num(TEXT("movement.air_control"));
 	B.JumpVelocity = C.Num(TEXT("jump.velocity"));
@@ -200,11 +201,14 @@ bool FBSDemain9Config::Load(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	Out.HitstopHitMs = F.Int(TEXT("hitstop_ms.hit"));
 	Out.HitstopHeavyMs = F.Int(TEXT("hitstop_ms.heavy"));
 	Out.HitstopCritMs = F.Int(TEXT("hitstop_ms.crit"));
+	Out.HitstopHeavyCritMs = F.OptInt(TEXT("hitstop_ms.heavy_crit"), Out.HitstopCritMs);
 	Out.HitstopFinisherMs = F.Int(TEXT("hitstop_ms.finisher"));
+	Out.HitstopTemperMs = F.OptInt(TEXT("hitstop_ms.temper"), Out.HitstopFinisherMs);
 	Out.HitstopUltimateMs = F.Int(TEXT("hitstop_ms.ultimate"));
 	Out.ShakeHit = F.Num(TEXT("shake.hit"));
 	Out.ShakeCrit = F.Num(TEXT("shake.crit"));
 	Out.ShakeFinisher = F.Num(TEXT("shake.finisher"));
+	Out.ShakeTemper = F.Opt(TEXT("shake.temper"), Out.ShakeFinisher);
 	Out.ShakeProjectile = F.Num(TEXT("shake.projectile"));
 	Out.ShakeUltimate = F.Num(TEXT("shake.ultimate"));
 	Out.KickLightM = F.Num(TEXT("shake.kick.light_m"));

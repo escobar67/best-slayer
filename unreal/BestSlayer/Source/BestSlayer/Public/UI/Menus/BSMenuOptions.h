@@ -39,6 +39,17 @@ struct FBSMenuSettings
 	float Fov = 70.f;
 	/** 3D à la taille de l'écran : l'échelle de rendu n'est plus plafonnée en 1080p. */
 	bool bNativeResolution = false;
+	/** Hauteur au plus de la 3D sans résolution native (px). */
+	int32 RenderLines = 1080;
+	/** Finesse de la 3D baissée quand la cadence chute. */
+	bool bAdaptive = true;
+	bool bHardwareRays = true;
+	/** 0,7 à 1,4. */
+	float Brightness = 1.f;
+	/** Hauteur de la fenêtre (px) ; 0 : choisie par le jeu. */
+	int32 WindowLines = 0;
+	/** 0 selon ce PC, 1 60 images/s, 2 belle image, 3 personnalisée. */
+	int32 Profile = 3;
 	bool bTemporalAA = true;
 	bool bGlow = true;
 	bool bAmbientOcclusion = true;
@@ -90,7 +101,19 @@ struct FBSMenuCommand
 	FString Pad;
 };
 
-/** Options à onglets. Événements : « settings » (lire GetSettings, à appliquer aussitôt), « close ». */
+/** Ce que la page vidéo sait du PC (UBSSettingsSubsystem) ; vide : rien n'est masqué. */
+struct FBSMenuMachine
+{
+	/** Hauteurs de fenêtre proposées, 0 d'abord. */
+	TArray<int32> WindowLines = {0, 720, 900, 1080, 1440};
+	bool bRays = true;
+	/** Ce qu'a donné la mesure, en une ligne ; vide : ce PC n'a pas été mesuré. */
+	FString Bench;
+	/** Réglages d'un profil sur ce PC ; absent : pas de profil proposé. */
+	TFunction<FBSMenuSettings(const FBSMenuSettings&, int32)> ForProfile;
+};
+
+/** Options à onglets. Événements : « settings » (lire GetSettings, à appliquer aussitôt), « measure » (mesurer ce PC), « close ». */
 class BESTSLAYER_API FBSMenuOptionsScreen : public FBSMenuScreen
 {
 public:
@@ -98,6 +121,9 @@ public:
 	FBSMenuOptionsScreen(const FBSMenuTexts& InTexts, const FBSMenuSettings& InSettings, bool bInAimWired, bool bInOverGame)
 		: FBSMenuScreen(InTexts), Settings(BSMenuOptions::Clamp(InSettings)), bAimWired(bInAimWired), bOverGame(bInOverGame) {}
 	const FBSMenuSettings& GetSettings() const { return Settings; }
+	/** À poser avant le premier dessin, et après une mesure. */
+	void SetMachine(const FBSMenuMachine& InMachine) { Machine = InMachine; Rebuild(); }
+	void SetSettings(const FBSMenuSettings& New) { Settings = BSMenuOptions::Clamp(New); Rebuild(); }
 	/** 0 audio, 1 vidéo, 2 jeu, 3 confort, 4 commandes. */
 	int32 GetTab() const { return Tab; }
 	/** Touches du joueur, à poser avant le premier dessin ; nul : la page montre celles de départ, sans les changer. */
@@ -154,7 +180,13 @@ private:
 	void PaintCapture(IBSMenuCanvas& C) const;
 
 	FBSMenuRect Frame() const { return FBSMenuRect{Width * 0.5f - 620.f, 50.f, 1240.f, 980.f}; }
+	FBSMenuMachine Machine;
+	/** Pages en deux colonnes : titres au-dessus des lignes. */
+	TArray<FKeyGroup> Heads;
 	void SetTab(int32 Next);
+	/** Un réglage d'image touché à la main : le profil devient « Personnalisée ». */
+	void Touched(const FString& Id);
+	void PickProfile(int32 Profile);
 	void Changed(bool bSound);
 	float* SliderOf(const FString& Id, float& Lo, float& Hi, float& Step);
 };

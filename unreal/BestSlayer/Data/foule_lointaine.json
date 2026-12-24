@@ -1,0 +1,8 @@
+{
+	"_doc": "Ennemis loin de la caméra (Presentation/BSFarCrowd) : maillage réduit et pose calculée une image sur trois, lissée par Unreal. Distances en mètres pour un champ de 90° : un zoom les repousse d'autant, un plan serré garde donc le modèle plein. Ne change que l'image, jamais la simulation.",
+	"niveaux_m": [12, 22],
+	"_pose_m": "Au-delà, seul un ennemi qui marche ou arrive est espacé. Celui qui prépare un coup, frappe, encaisse ou meurt garde toutes ses images : on doit pouvoir le lire de loin.",
+	"pose_m": 12,
+	"_marge_m": "Il faut se rapprocher d'autant avant de revenir en arrière : pas de va-et-vient au seuil.",
+	"marge_m": 1.5
+}

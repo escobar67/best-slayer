@@ -296,6 +296,7 @@ for p in glob.glob(os.path.join(SOURCE, "**", "*.*"), recursive=True):
 # « hero. » + SwingKey et « boss_impact_ » + boss (feedback.json) se composent en jeu
 told = {"hero.spin", "hero.finisher"} | set(re.findall(r'TEXT\("([\w.@:+|-]+)"\)', code))
 cues = cues_file["cues"]
+told |= {stem + who for stem in re.findall(r'TEXT\("([\w.]+\.)%s"\)', code) for who in tuned("enemies.json")["types"]}   # « late. » + ennemi
 quiet = {"hero.parry", "contremaitre.intro", "contremaitre.step", "ui.rarity_flash", "ui.rarity_flash_high"}   # audit, § Traçabilité ; anciens éclats
 for cue in cues:
     need(cue.startswith("_") or cue in told or cue in quiet, f"déclencheur jamais appelé : {cue}")

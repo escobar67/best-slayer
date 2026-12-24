@@ -11,6 +11,7 @@
 #include "Vfx/BSVfxFeedback.h"
 #include "BSMatchHeroRig.generated.h"
 
+struct FBSHeroReflexEvent;
 class ACharacter;
 class UBSBrecheComponent;
 class UBSDemain9KitComponent;
@@ -285,6 +286,8 @@ private:
 	void HandleItemHit(const FBSItemHitInfo& Hit);
 	void HandleFantassinEvent(const FBSCombatEventData& Event);
 	void HandleFantassinKit(const FBSFantassinEventData& Event);
+	/** Frappe au rebond : son et étincelles du clic juste et de la Trempe. */
+	void HandleReflex(const FBSHeroReflexEvent& Event);
 	void NoteDodge();
 	void HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage);
 	UFUNCTION() void HandleRosterHit(const FBSRosterHitInfo& Hit);

@@ -262,6 +262,7 @@ BS_TEST(FBSWorldSoundVoiceTest, "BestSlayer.Audio.Corps.VoixDesQuatreHeros")
 
 BS_TEST(FBSWorldSoundEffortTest, "BestSlayer.Audio.Corps.UnSouffleParEnchainement")
 {
+	using namespace BSWorldSoundTestImpl;
 	const FBSHeroVoiceRules& Rules = BSAudioTestData::Config().HeroVoices;
 	for (const float Dt : {1.f / 30.f, 1.f / 60.f, 1.f / 144.f})
 	{
@@ -293,6 +294,24 @@ BS_TEST(FBSWorldSoundEffortTest, "BestSlayer.Audio.Corps.UnSouffleParEnchainemen
 		for (float S = 0.f; S < 2.f; S += 1.f / 60.f) { Breaths += Alone.Tick(S, 1.f / 60.f, Rules) ? 1 : 0; }
 	}
 	BS_EQ("coups isolés : aucun", Breaths, 0);
+	// La Trempe : le finisher souffle une fois au plus, et son marteau ne prend pas la bouche du héros
+	FBSEffortCounter Forge;
+	int32 Voices = 0;
+	for (int32 Step = 0; Step < 3; ++Step)
+	{
+		for (float S = 0.f; S < 0.5f; S += 1.f / 60.f) { Voices += Forge.Tick(S, 1.f / 60.f, Rules) ? 1 : 0; }
+	}
+	BS_EQ("combo fini par la Trempe : une seule voix", Voices, 1);
+	for (const TCHAR* H : {TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")})
+	{
+		for (const TCHAR* Cue : {TEXT("hero.temper"), TEXT("hero.rebound"), TEXT("hero.rebound_full"), TEXT("hero.heat_lost")})
+		{
+			TArray<FString> Steel;
+			FBSAudioRules::ResolveCue(BSAudioTestData::Config(), BSAudioTestData::Cues(), Cue, WsOf(H), Steel);
+			const FBSSoundEventDef* Ev = Steel.Num() == 1 ? BSAudioTestData::Config().FindEvent(Steel[0]) : nullptr;
+			BS_TRUE("rebond et Trempe : de l'acier, jamais une voix", Ev != nullptr && Ev->Mouth.IsEmpty() && Ev->Bus != TEXT("Voix"));
+		}
+	}
 	BS_PASS;
 }
 

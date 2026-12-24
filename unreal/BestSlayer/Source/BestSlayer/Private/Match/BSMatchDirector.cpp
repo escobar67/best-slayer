@@ -10,6 +10,7 @@
 #include "Core/BSProfileSubsystem.h"
 #include "Data/BSAssetPaths.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Engine/GameInstance.h"
@@ -24,6 +25,7 @@
 #include "Hero/Control/BSHeroLensComponent.h"
 #include "Hub/BSForgeSubsystem.h"
 #include "Kismet/GameplayStatics.h"
+#include "Loading/BSRunPreload.h"
 #include "Match/BSMatchBody.h"
 #include "Match/BSMatchBosses.h"
 #include "Match/BSMatchGameMode.h"
@@ -234,7 +236,7 @@ bool ABSMatchDirector::TryStart()
 	ChestModel = nullptr;
 	FBSFlatJson ModelJson;
 	TArray<FString> ModelErrors;
-	BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/match_models.json"), ModelJson, ModelErrors); // sans lui : formes simples
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/match_models.json")), ModelJson, ModelErrors); // sans lui : formes simples
 	const FBSMatchModels Models = FBSMatchModels::Read(ModelJson);
 	for (const FBSEventDef& Def : Run->GetEvents().GetConfig().Events)
 	{
@@ -242,7 +244,7 @@ bool ABSMatchDirector::TryStart()
 	}
 	ChestModel = LoadMarkModel(Models.BreachChest);
 	TArray<FString> ArtErrors;
-	BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), CardArt, ArtErrors); // sans lui : emblème par défaut
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), CardArt, ArtErrors); // sans lui : emblème par défaut
 	WatchHabits(*Found);
 	FBSFlatJson Feel;
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feel, Errors))
@@ -580,7 +582,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 		if (bFailed && bResume) { LeaveFailedResume(); }
 		return;
 	}
-	if (UBSMenuTransit::IsHiding(GetWorld()))
+	if (UBSMenuTransit::IsHiding(GetWorld()) || UBSRunPreload::IsHolding(this))
 	{
 		return; // écran de chargement : la première vague et l'annonce des mutateurs attendent d'être vues
 	}
