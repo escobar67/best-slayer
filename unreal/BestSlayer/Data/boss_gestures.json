@@ -191,32 +191,56 @@
 				]
 			},
 			"windup_glands": {
-				"clip": "idle",
+				"clip": "windup_gulp",
 				"from": 0.0,
-				"to": 0.25,
+				"to": 0.5,
 				"turns": {
+					"pelvis": [
+						9,
+						0,
+						0
+					],
+					"leg_B_L": [
+						-9,
+						0,
+						0
+					],
+					"leg_B_R": [
+						-9,
+						0,
+						0
+					],
 					"spine": [
 						20,
 						0,
 						0
 					],
+					"leg_F_L": [
+						-29,
+						26,
+						0
+					],
+					"leg_F_R": [
+						-29,
+						-26,
+						0
+					],
 					"head": [
-						-15,
+						30,
 						0,
 						0
 					],
 					"shell": [
-						25,
-						0,
-						0
-					],
-					"stack_1": [
-						12,
+						38,
 						0,
 						0
 					]
 				},
-				"_doc": "Elle tasse l'avant ; la carapace se soulève derrière comme un couvercle."
+				"shake": [
+					1.5,
+					13
+				],
+				"_doc": "Nez au sol, croupe dressée, la carapace ouverte derrière comme un couvercle."
 			},
 			"attack_glands": {
 				"clip": "idle",
@@ -224,21 +248,37 @@
 				"to": 0.4,
 				"turns": {
 					"spine": [
-						6,
+						-27,
+						0,
+						0
+					],
+					"head": [
+						-30,
+						0,
+						0
+					],
+					"jaw": [
+						24,
+						0,
+						0
+					],
+					"throat": [
+						-16,
 						0,
 						0
 					],
 					"shell": [
-						36,
+						-10,
 						0,
 						0
 					]
 				},
-				"settle_s": 0.06,
+				"settle_s": 0.1,
 				"shake": [
 					3,
 					19
-				]
+				],
+				"_doc": "La croupe claque au sol, la gorge se dresse gueule ouverte : tout sort par derrière."
 			}
 		},
 		"grand_recycleur": {
@@ -329,47 +369,57 @@
 				"from": 0.0,
 				"to": 1.0,
 				"turns": {
-					"hover": [
+					"root": [
 						0,
 						0,
 						-50
 					],
+					"hover": [
+						-14,
+						0,
+						0
+					],
 					"arm_low_L": [
 						0,
-						30,
+						55,
 						0
 					],
 					"arm_low_R": [
 						0,
-						-30,
+						-55,
+						0
+					],
+					"arm_up_L": [
+						0,
+						60,
+						0
+					],
+					"arm_up_R": [
+						0,
+						-60,
 						0
 					]
 				},
-				"_doc": "Elle s'arme en tournant, plaques basses ouvertes au ras du sol."
+				"_doc": "Elle se referme et se dresse, plaques levées, ses lunes au plus haut."
 			},
 			"attack_perigee": {
 				"clip": "idle",
 				"from": 0.0,
 				"to": 0.35,
 				"turns": {
-					"hover": [
+					"root": [
 						0,
 						0,
 						310
 					],
-					"arm_low_L": [
+					"hover": [
+						172,
 						0,
-						30,
-						0
-					],
-					"arm_low_R": [
-						0,
-						-30,
 						0
 					]
 				},
-				"settle_s": 0.8,
-				"_doc": "Un tour entier, au rythme des lunes."
+				"settle_s": 0.45,
+				"_doc": "Elle bascule tête en bas et tourne : ses lunes rasent le sol une à une."
 			},
 			"windup_dark_side": {
 				"clip": "idle",

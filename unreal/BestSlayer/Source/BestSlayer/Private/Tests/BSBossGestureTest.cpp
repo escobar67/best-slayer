@@ -116,6 +116,7 @@ BS_TEST(FBSBossGestureDataTest, "BestSlayer.BossGestes.ChaqueRiposteASaPose")
 			BS_TRUE("les os changent la silhouette", Bent >= 10.0);
 			++Own;
 		}
+		BS_TRUE("la pose du coup tranche sur celle de la préparation", Apart(GestureOf(A.Boss, (std::string("windup_") + A.Name).c_str()), GestureOf(A.Boss, (std::string("attack_") + A.Name).c_str())) >= 60.0);
 		// Loin de l'autre riposte du même boss, et d'une préparation d'origine jouée jusqu'à sa pose
 		const FBSBossGesture Mine = GestureOf(A.Boss, (std::string("windup_") + A.Name).c_str());
 		for (const FAttack& B : Attacks)
