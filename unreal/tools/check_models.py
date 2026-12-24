@@ -15,16 +15,21 @@ JSON du jeu ↔ GLB du dépôt. Sort en erreur (code 1) au premier écart listé
   comme le Fantassin, que mesh_yaw_deg (−90) tourne vers +X dans Unreal ;
 - modèles « godot_export » : si Godot 4.7.2 est là ($GODOT, sinon ~/.cache/best-slayer/godot-4.7.2/), ils sont
   exportés dans un dossier temporaire puis contrôlés comme les autres (hauteur, clips, sens, pièces).
+- étoffes : un héros dont la cape est activée (heroes/<id>.json > cape ou Data/etoffes.json > heroes) a ses os d'étoffe
+  dans le modèle préparé, sans qu'un os ni un clip du jeu ait bougé (glb_cloth.py) ;
 Usage : python3 unreal/tools/check_models.py
+        python3 unreal/tools/check_models.py --etoffes <id> <fichier.glb>   (étoffe seule, après prepare-models.ps1)
         python3 unreal/tools/check_models.py --sens <fichier.glb>...   (sens seul, après prepare-models.ps1)
 """
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 
+import glb_cloth
 import glb_materials
 from glb_webp_to_png import read_glb
 
@@ -226,6 +231,39 @@ def check_glb(mid, model, glb, errors):
                 mid, forward[1], forward[2], forward[0]))
 
 
+def check_cloth_data(models, errors):
+    """Capes activées sans étoffe, ou étape oubliée dans la chaîne : se voit même sans Godot."""
+    spec = load(glb_cloth.SPEC)
+    for mid in models:
+        hero = os.path.join(DATA, "heroes", mid + ".json")
+        cape = (load(hero).get("cape") or {}) if os.path.exists(hero) else {}
+        if cape.get("enabled") and not (spec["heroes"].get(mid) or {}).get("sheets"):
+            errors.append("{} : cape activée dans heroes/{}.json, sans chaînes dans etoffes.json : elle resterait raide".format(mid, mid))
+    for mid in spec["heroes"]:
+        names = glb_cloth.expected_bones(spec, mid)
+        if mid not in models:
+            errors.append("etoffes.json > {} : pas de modèle de ce nom".format(mid))
+        if len(set(names)) != len(names):
+            errors.append("etoffes.json > {} : deux chaînes du même nom".format(mid))
+    with open(os.path.join(TOOLS, "prepare-models.ps1"), encoding="utf-8-sig") as f:
+        if "glb_cloth.py" not in f.read():
+            errors.append("prepare-models.ps1 n'appelle pas glb_cloth.py : les capes n'auraient pas d'os")
+
+
+def check_cloth(mid, glb, errors):
+    """Modèle exporté : étoffe posée sur une copie, comme prepare-models.ps1, puis comparée à l'original."""
+    spec = load(glb_cloth.SPEC)
+    if not glb_cloth.hero_sheets(spec, mid):
+        return
+    dressed = glb + ".etoffe.glb"
+    shutil.copyfile(glb, dressed)
+    try:
+        glb_cloth.main(mid, dressed)
+        errors += ["{} : {}".format(mid, line) for line in glb_cloth.problems(spec, mid, dressed, glb)]
+    except ValueError as wrong:
+        errors.append("{} : {}".format(mid, wrong))
+
+
 def check_pieces(mid, model, models, errors):
     """Pièces d'un boss qui se brise : découpées comme prepare-models.ps1, elles doivent tomber dans les boîtes de
     depouilles.json, que le jeu fait rouler (glb_shatter_pieces.py et glb_piece_boxes.py suivent la même règle)."""
@@ -344,6 +382,9 @@ def main():
                 errors.append("{} : {} introuvable".format(mid, glb))
                 continue
         check_glb(mid, model, glb, errors)
+        if model.get("source") == "godot_export":
+            check_cloth(mid, glb, errors)
+    check_cloth_data(models, errors)
 
     bosses = load(os.path.join(DATA, "bosses.json"))
     by_path = {"res://assets/models/{}.glb".format(m["path"]): mid for mid, m in models.items() if m.get("source") != "godot_export"}
@@ -391,4 +432,9 @@ def main_sens(paths):
 if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[1] == "--sens":
         sys.exit(main_sens(sys.argv[2:]))
+    if len(sys.argv) == 4 and sys.argv[1] == "--etoffes":
+        wrong = glb_cloth.problems(load(glb_cloth.SPEC), sys.argv[2], sys.argv[3])
+        for line in wrong:
+            print("ÉCHEC   {} : {}".format(sys.argv[2], line))
+        sys.exit(1 if wrong else 0)
     sys.exit(main())
