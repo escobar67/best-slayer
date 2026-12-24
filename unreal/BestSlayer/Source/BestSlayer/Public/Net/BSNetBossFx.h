@@ -95,7 +95,7 @@ struct BESTSLAYER_API FBSNetFoeMark
 };
 
 /**
- * État d'un ennemi dans un instantané (un octet) : phase, deuxième attaque en cours, plaques tombées. Un état d'avant ces deux
+ * État d'un ennemi dans un instantané (un octet) : phase, deuxième attaque en cours, plaques tombées, sursaut. Un état d'avant ces
  * ajouts se relit tel quel.
  */
 struct BESTSLAYER_API FBSNetFoeState
@@ -103,8 +103,10 @@ struct BESTSLAYER_API FBSNetFoeState
 	int32 Phase = 0;
 	bool bLate = false;
 	int32 LostPlates = 0;
+	/** Il sursaute (coup reçu) : l'animation de l'invité le montre aussi. */
+	bool bFlinch = false;
 
-	int32 Pack() const { return (Phase & 7) | (bLate ? 8 : 0) | (FMath::Clamp(LostPlates, 0, 4) << 4); }
+	int32 Pack() const { return (Phase & 7) | (bLate ? 8 : 0) | (FMath::Clamp(LostPlates, 0, 4) << 4) | (bFlinch ? 128 : 0); }
 	static FBSNetFoeState Unpack(int32 State);
 };
 

@@ -181,8 +181,8 @@ public:
 	/** Résistance au recul (0..1), Élite comprise. */
 	float GetKnockbackResist() const { return Data.KnockbackResist; }
 
-	/** Sursaute en ce moment (coup reçu) : il ne marche pas et ne lance rien. */
-	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsFlinching() const { return Flinch.IsFlinching(); }
+	/** Sursaute en ce moment (coup reçu) : il ne marche pas et ne lance rien. Juste aussi sur l'écran d'un invité. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsFlinching() const { return bShownFlinch || Flinch.IsFlinching(); }
 	/** Plaques tombées de sa jauge de rupture : 0 (intact, ou sans jauge) à 4 (rompu). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") int32 GetLostPlates() const { return ShownPlates; }
 	/** Rompu : étourdi par sa jauge, garde ouverte. */
@@ -354,6 +354,8 @@ protected:
 	/** Relève sa marche et fait vivre ses plaques, une fois par image. */
 	void StepShown(float Dt);
 	int32 ShownPlates = 0;
+	/** Sursaut reçu de l'hôte (copie chez l'invité). */
+	bool bShownFlinch = false;
 	FBSHitReactionTuning Reaction;
 	FBSFlinch Flinch;
 	FBSPoise Poise;

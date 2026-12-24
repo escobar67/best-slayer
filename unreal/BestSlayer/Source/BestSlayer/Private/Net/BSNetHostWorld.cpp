@@ -1907,6 +1907,7 @@ void FBSNetHostWorld::ReadWorld(TArray<FBSNetHeroState>& Heroes, TArray<FBSNetEn
 			Now.Phase = static_cast<int32>(Enemy->GetPhase());
 			Now.bLate = Enemy->IsLateAttacking();
 			Now.LostPlates = Enemy->GetLostPlates();
+			Now.bFlinch = Enemy->IsFlinching();
 			Put(F.Id, *Enemy, Enemy->GetHealth(), Enemy->GetMaxHealth(), Now.Pack());
 		}
 	}

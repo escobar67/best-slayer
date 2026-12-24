@@ -376,15 +376,17 @@ BS_TEST(FBSNetFoeStateTest, "BestSlayer.Net.FoeState")
 	{
 		BS_EQ("un état d'avant se relit tel quel", FBSNetFoeState::Unpack(Phase).Phase, Phase);
 		BS_FALSE("sans deuxième attaque", FBSNetFoeState::Unpack(Phase).bLate);
+		BS_FALSE("ni sursaut", FBSNetFoeState::Unpack(Phase).bFlinch);
 		for (int32 Lost = 0; Lost <= 4; ++Lost)
 		{
 			FBSNetFoeState S;
 			S.Phase = Phase;
 			S.bLate = Lost % 2 == 1;
 			S.LostPlates = Lost;
+			S.bFlinch = (Phase + Lost) % 2 == 0;
 			const FBSNetFoeState Back = FBSNetFoeState::Unpack(S.Pack());
 			BS_TRUE("tient dans un octet", S.Pack() >= 0 && S.Pack() <= 255);
-			BS_TRUE("aller et retour", Back.Phase == Phase && Back.bLate == S.bLate && Back.LostPlates == Lost);
+			BS_TRUE("aller et retour", Back.Phase == Phase && Back.bLate == S.bLate && Back.LostPlates == Lost && Back.bFlinch == S.bFlinch);
 		}
 	}
 	BS_PASS;

@@ -239,6 +239,7 @@ void ABSNetFaucheur::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaS
 int32 ABSNetFaucheur::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
 void ABSNetFaucheur::FollowPhase(EBSEnemyPhase Wanted, bool bLate) { FBSNetFoeRun::FollowPhase(*this, Wanted, bLate); }
 void ABSNetFaucheur::FollowPlates(int32 Lost) { ShowPlates(Lost); }
+void ABSNetFaucheur::FollowFlinch(bool bNow) { bShownFlinch = bNow; }
 void ABSNetFaucheur::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetFaucheur::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
 void ABSNetFaucheur::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
@@ -250,6 +251,7 @@ void ABSNetTireur::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSec
 int32 ABSNetTireur::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
 void ABSNetTireur::FollowPhase(EBSEnemyPhase Wanted, bool bLate) { FBSNetFoeRun::FollowPhase(*this, Wanted, bLate); }
 void ABSNetTireur::FollowPlates(int32 Lost) { ShowPlates(Lost); }
+void ABSNetTireur::FollowFlinch(bool bNow) { bShownFlinch = bNow; }
 void ABSNetTireur::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetTireur::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
 void ABSNetTireur::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
@@ -261,6 +263,7 @@ void ABSNetTank::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSecon
 int32 ABSNetTank::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
 void ABSNetTank::FollowPhase(EBSEnemyPhase Wanted, bool bLate) { FBSNetFoeRun::FollowPhase(*this, Wanted, bLate); }
 void ABSNetTank::FollowPlates(int32 Lost) { ShowPlates(Lost); }
+void ABSNetTank::FollowFlinch(bool bNow) { bShownFlinch = bNow; }
 void ABSNetTank::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetTank::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
 void ABSNetTank::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
@@ -272,6 +275,7 @@ void ABSNetPetard::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSec
 int32 ABSNetPetard::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
 void ABSNetPetard::FollowPhase(EBSEnemyPhase Wanted, bool bLate) { FBSNetFoeRun::FollowPhase(*this, Wanted, bLate); }
 void ABSNetPetard::FollowPlates(int32 Lost) { ShowPlates(Lost); }
+void ABSNetPetard::FollowFlinch(bool bNow) { bShownFlinch = bNow; }
 void ABSNetPetard::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetPetard::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
 void ABSNetPetard::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
@@ -286,6 +290,7 @@ void ABSNetFissureur::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, Delta
 int32 ABSNetFissureur::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
 void ABSNetFissureur::FollowPhase(EBSEnemyPhase Wanted, bool bLate) { FBSNetFoeRun::FollowPhase(*this, Wanted, bLate); }
 void ABSNetFissureur::FollowPlates(int32 Lost) { ShowPlates(Lost); }
+void ABSNetFissureur::FollowFlinch(bool bNow) { bShownFlinch = bNow; }
 void ABSNetFissureur::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetFissureur::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
 void ABSNetFissureur::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
@@ -301,6 +306,7 @@ void ABSNetSoigneur::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaS
 int32 ABSNetSoigneur::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
 void ABSNetSoigneur::FollowPhase(EBSEnemyPhase Wanted, bool bLate) { FBSNetFoeRun::FollowPhase(*this, Wanted, bLate); }
 void ABSNetSoigneur::FollowPlates(int32 Lost) { ShowPlates(Lost); }
+void ABSNetSoigneur::FollowFlinch(bool bNow) { bShownFlinch = bNow; }
 void ABSNetSoigneur::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetSoigneur::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
 void ABSNetSoigneur::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
@@ -321,6 +327,7 @@ void ABSNetVolant::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSec
 int32 ABSNetVolant::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
 void ABSNetVolant::FollowPhase(EBSEnemyPhase Wanted, bool bLate) { FBSNetFoeRun::FollowPhase(*this, Wanted, bLate); }
 void ABSNetVolant::FollowPlates(int32 Lost) { ShowPlates(Lost); }
+void ABSNetVolant::FollowFlinch(bool bNow) { bShownFlinch = bNow; }
 void ABSNetVolant::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetVolant::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
 void ABSNetVolant::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }

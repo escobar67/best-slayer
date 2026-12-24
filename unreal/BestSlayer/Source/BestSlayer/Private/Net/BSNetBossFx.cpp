@@ -146,6 +146,7 @@ FBSNetFoeState FBSNetFoeState::Unpack(int32 State)
 	S.Phase = State & 7;
 	S.bLate = (State & 8) != 0;
 	S.LostPlates = FMath::Clamp((State >> 4) & 7, 0, 4);
+	S.bFlinch = (State & 128) != 0;
 	return S;
 }
 

@@ -1514,6 +1514,7 @@ void FBSNetGuestWorld::UpdateReplica(int32 Id, float HpRatio, int32 State)
 		const FBSNetFoeState Now = FBSNetFoeState::Unpack(State);
 		if (Now.Phase <= static_cast<int32>(EBSEnemyPhase::Dead)) { Foe->FollowPhase(static_cast<EBSEnemyPhase>(Now.Phase), Now.bLate); }
 		Foe->FollowPlates(Now.LostPlates);
+		Foe->FollowFlinch(Now.bFlinch);
 	}
 }
 
