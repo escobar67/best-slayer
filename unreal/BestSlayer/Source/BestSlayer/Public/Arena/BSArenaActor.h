@@ -62,6 +62,9 @@ struct BESTSLAYER_API FBSArenaRenderCalibration
 	float CharacterFillLux = -1.f;
 	/** Teinte des lampes d'arcade avec le décor modélisé (`alcove_color`) ; alpha 0 = celle de arena_<carte>.json. */
 	FLinearColor AlcoveColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
+	/** Même règle pour les feux (`fire_color` : braseros et haut-fourneau) et la porte du boss (`door_color`). */
+	FLinearColor FireColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
+	FLinearColor DoorColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
 	/** Silhouettes de la forteresse derrière les murs (tours, flèches, cheminées) : 0 = aucune. */
 	int32 BackdropTowers = 0;
 	/** Couleur du brouillard (linéaire) quand le ciel est peint : explicite, plus de teinte bleue de l'atmosphère du moteur. */
@@ -75,8 +78,13 @@ struct BESTSLAYER_API FBSArenaRenderCalibration
 	float GradeSaturation = 1.f;
 	float GradeContrast = 1.f;
 
-	/** Lit le fichier ; garde les valeurs par défaut pour une clé absente. Faux si le fichier ne se lit pas. */
-	static bool Load(const FString& Path, FBSArenaRenderCalibration& Out, TArray<FString>& OutErrors);
+	/**
+	 * Lit le fichier. bKitValues : l'objet « kit » (décor modélisé) remplace les valeurs de l'ancien décor. Garde les valeurs par défaut pour une
+	 * clé absente. Faux si le fichier ne se lit pas.
+	 */
+	static bool Load(const FString& Path, FBSArenaRenderCalibration& Out, TArray<FString>& OutErrors, bool bKitValues = true);
+	/** Prend les clés présentes dans Values. */
+	void Take(const class FJsonObject& Values);
 	static FString DefaultPath();
 };
 
@@ -142,7 +150,8 @@ public:
 	 * Construit à partir d'une forme déjà lue (tests) : collisions, décor, lumières. Calibration par défaut si nulle.
 	 * Les matériaux manquants (avant l'import des textures) laissent le matériau par défaut du moteur.
 	 */
-	void BuildFrom(const FBSArenaLayout& InLayout, const FBSArenaRenderCalibration* Calibration = nullptr);
+	void BuildFrom(const FBSArenaLayout& InLayout, const FBSArenaRenderCalibration* Calibration = nullptr,
+		const FBSArenaRenderCalibration* Fallback = nullptr);
 
 	/** Chemins des matériaux de l'arène (créés par `unreal/tools/arena/build_fonderie.py`). */
 	static FString MaterialPath(const TCHAR* Name);

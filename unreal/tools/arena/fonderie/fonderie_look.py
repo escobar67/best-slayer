@@ -52,7 +52,7 @@ SURFACES = {
 # satiné ; flaques rares, vers les bords. Les reflets restent plus faibles que les télégraphes : rugosité ≥ rough_wet au centre.
 FLOOR = {
     "tex": "pierre_grain", "tile": 0.33, "albedo": (0.0262, 0.0281, 0.0314), "sat": 0.15, "tone": 0.42, "normal": 0.68, "edge_wear": 0.9,
-    "rough": (0.36, 0.68), "rough_wet": 0.21, "wet_dark": 0.72, "wet_amount": 0.92, "wet_centre": 1.0, "wear_rough": 0.25,
+    "rough": (0.36, 0.68), "rough_wet": 0.27, "wet_dark": 0.72, "wet_amount": 0.92, "wet_centre": 1.0, "wear_rough": 0.25,
     "puddle_rough": 0.09, "puddle_from": 17.5, "puddle_to": 22.5,
     "crack_scale": 0.42, "crack_share": 0.62, "crack_dark": 0.22, "chip": 0.8,   # chip : arêtes ébréchées le long des fissures
     "slab_tilt": 0.034, "slab_gloss": 0.26,   # chaque dalle a son dévers et son poli : les reflets se cassent d'une dalle à l'autre
@@ -60,11 +60,15 @@ FLOOR = {
 }
 
 # Émissifs (nits à l'exposition du jeu ; image = nits × 2^exposure_ev100, 1 = blanc avant la courbe du film)
-EMISSIVES = {"Tube": ("#F0C391", 8.0), "Fenetre": ("#D9A066", 0.75)}
+# Tube : ambre jusqu'au cœur, jamais une barre blanche (art bible § 6). GLOW_NITS : forge vue
+# par les fentes de la porte du boss (matière Lueur, braises lentes), dix fois plus douce que les braises des vasques.
+EMISSIVES = {"Tube": ("#F0963C", 1.7), "Fenetre": ("#D9A066", 0.75), "Vitre": ("#838E9D", 0.16), "VitreSale": ("#747E8B", 0.115)}
+GLOW_NITS = 9.0
 
 # Effets animés (nits et opacités) et ciel couvert (compléments à arena_fonderie.json > sky)
-EFFECTS = {"flame_nits": 6.5, "spark_nits": 26.0, "steam_albedo": (0.55, 0.57, 0.60), "steam_alpha": 0.30}
+EFFECTS = {"flame_nits": 6.5, "spark_nits": 26.0, "steam_albedo": (0.55, 0.57, 0.60), "steam_alpha": 0.42}
 # lune : rayon (degrés), nits du disque, éclaircie dans les nuages autour d'elle ; edge = liseré clair au bord des nuages
-SKY = {"flatten": 0.38, "scale": 2.1, "warp": 0.7, "relief": 5.5, "lit": 0.85, "edge": 0.46, "moon_deg": 2.4, "moon_nits": 1.5, "moon_clear": 0.75, "gain": 0.68, "soft": 0.52}
+# wind : nuages étirés dans le sens du vent (degrés, facteur) ; erode = part du détail fin qui déchire les bords
+SKY = {"wind_deg": 28.0, "stretch": 1.35, "erode": 0.62, "flatten": 0.38, "scale": 2.1, "warp": 0.7, "relief": 5.5, "lit": 0.85, "edge": 0.46, "moon_deg": 2.4, "moon_nits": 1.15, "moon_clear": 0.45, "gain": 0.52, "soft": 0.24}
 # Brume de profondeur (surfaces seulement) : de `near` à `far` mètres du centre de la cour, plus légère en hauteur ; sépare remparts, château et ciel
 HAZE = {"near": 31.0, "far": 78.0, "top": 0.45, "low_m": 12.0, "high_m": 42.0, "gain": 1.5}

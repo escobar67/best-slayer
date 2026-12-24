@@ -232,6 +232,18 @@ if (Test-Path $matReport) {
     $gris = @((Get-Content $matReport -Raw -Encoding UTF8 | ConvertFrom-Json).errors)
     if ($gris.Count) { $Resume["materiaux"] += " ; SANS TEXTURE : " + ($gris -join " | ") }
 } else { $Resume["materiaux"] += " ; ROUGE : pas de rapport des materiaux, setup_materials.py n'est pas alle au bout" }
+# Décors : un échec de matière ou de module s'affiche ROUGE, jamais comme un succès (R39)
+foreach ($d in @(@("arena-build.json", "fonderie", "arena\build_fonderie.py"), @("radome-build.json", "radome", "arena\radome\build_radome.py"))) {
+    if ($Scripts -notcontains $d[2]) { continue }
+    $rapportDecor = Join-Path $Saved $d[0]
+    if (Test-Path $rapportDecor) {
+        $rates = @((Get-Content $rapportDecor -Raw -Encoding UTF8 | ConvertFrom-Json).errors | Where-Object { $_ })
+        $Resume["decor $($d[1])"] = if ($rates.Count) { "ROUGE, $($rates.Count) erreur(s) : " + (($rates | Select-Object -First 8) -join " | ") } else { "construit sans erreur" }
+    } else { $Resume["decor $($d[1])"] = "ROUGE : pas de rapport, $($d[2]) n'est pas alle au bout" }
+}
+if (-not (Test-Path (Join-Path (Split-Path $Project) "Content\BestSlayer\Arena\Fonderie\Kit\SM_Fonderie_sol.uasset"))) {
+    $Resume["decor fonderie"] = "$($Resume['decor fonderie']) ; ANCIEN DECOR : nouveau decor pas importe, relancer matin.ps1 -Retour".TrimStart(" ;")
+}
 Get-ChildItem $Saved -Include $Rapports -Recurse -Depth 0 -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
 
 # --- 4. Partie de contrôle : captures, mesures, animateurs actifs -------------------------------------------------------

@@ -76,6 +76,10 @@
   pause et fin en ligne, hôte parti en pleine partie, « Reconnecté », signaux hors de la barre de boss et du viseur. Décisions D-37 (révisée),
   D-43 à D-48. Relié au réseau dans la PR 520. **ATTEND LE PC** : compilation
   MSVC, AltGr sur AZERTY, pavé à la manette, deux vraies machines.
+- 2026-12-24 (Claude, fil « Améliorer le décor de la Fonderie ») : **suite du décor de la Fonderie sous Unreal** (écarts R38 à R48) :
+  porte du boss forgée, mur ouest crevé, grue à l'est, sol assombri face à la lune, lampes ambrées, valeurs de lumière séparées
+  avec et sans le décor modélisé. Décisions F-18 à F-23 dans `unreal/DECISIONS.md`. **Attend le PC** : même commande que
+  ci-dessous, puis coût du sol au profileur GPU (F-22).
 - 2026-12-23 (Claude, fil « Améliorer le décor de la Fonderie ») : **décor de la Fonderie refait sous Unreal**
   (`design/art/art-bible.md`, `moodboard/arene-industrielle.png`, `unreal/DECISIONS.md` F-01 à F-17). Kit de 40 modules
   (`unreal/tools/arena/fonderie/build_kit.py` → `SourceAssets/Fonderie/kit_fonderie.glb.gz`) : cinq machines, herses, haut-fourneau,

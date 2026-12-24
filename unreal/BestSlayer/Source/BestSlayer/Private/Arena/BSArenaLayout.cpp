@@ -261,6 +261,8 @@ bool FBSArenaLayoutLoader::Parse(const TSharedPtr<FJsonObject>& Arena, const TSh
 		Num(Alc, TEXT("light_z"), Out.AlcoveLightZ, AW, OutErrors);
 		Num(Alc, TEXT("light_drop"), Out.AlcoveLightDrop, AW, OutErrors);
 		L.Door.RangeM = L.Alcove.RangeM;
+		Num(Alc, TEXT("light_specular"), L.Alcove.Specular, AW, OutErrors);
+		L.Door.Specular = L.Alcove.Specular;
 	}
 	if (const TSharedPtr<FJsonObject> Sky = Child(Arena, TEXT("sky"), W, OutErrors))
 	{
@@ -284,6 +286,11 @@ bool FBSArenaLayoutLoader::Parse(const TSharedPtr<FJsonObject>& Arena, const TSh
 		Num(Lp, TEXT("ambient_energy"), L.AmbientEnergy, LW, OutErrors);
 		Light(Lp, TEXT("brazier"), L.Brazier, LW, OutErrors);
 		Light(Lp, TEXT("focal"), L.Focal, LW, OutErrors);
+		if (const TSharedPtr<FJsonObject> Fires = Child(Arena, TEXT("forges"), W, OutErrors))
+		{
+			Num(Fires, TEXT("light_specular"), L.Brazier.Specular, W + TEXT(" > forges"), OutErrors);
+			L.Focal.Specular = L.Brazier.Specular;
+		}
 		Num(Lp, TEXT("fog_density"), L.FogDensity, LW, OutErrors);
 		Num(Lp, TEXT("fog_height"), L.FogHeight, LW, OutErrors);
 		Num(Lp, TEXT("fog_height_density"), L.FogHeightDensity, LW, OutErrors);
