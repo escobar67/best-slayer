@@ -64,6 +64,16 @@ FString BSMenuTravel::WaitingOptions()
 	return FString(TEXT("game=")) + FullGameMode();
 }
 
+FString BSMenuTravel::CourtOptions(const FString& Hero)
+{
+	using BSMenuTravelDetail::AddOption;
+	FString Out = FString(TEXT("game=/Script/BestSlayer.BSPracticeGameMode"));
+	AddOption(Out, TEXT("BSHero"), Hero);
+	AddOption(Out, TEXT("BSMap"), FString(TEXT("astres_morts")));
+	AddOption(Out, TEXT("BSBoss"), FString(TEXT("astrarique")));
+	return Out;
+}
+
 FString BSMenuTravel::VersusOptions()
 {
 	return FString(TEXT("game=/Script/BestSlayer.BSPvpGameMode"));

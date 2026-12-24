@@ -346,7 +346,7 @@ void ABSMatchPilot::Obey(const FBSPilotOrder& Order, float Dt, ABSMatchDirector&
 	}
 	if (Order.bInteract)
 	{
-		D.PressInteract();
+		if (!D.GetStall()) { D.PressInteract(); } // l'étal ouvre un écran de joueur ; le pilote achète sans lui
 		++Interactions;
 	}
 }

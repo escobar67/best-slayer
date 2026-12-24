@@ -832,6 +832,15 @@ int32 UBSProgressionSubsystem::PendingCount() const
 	return Count;
 }
 
+int32 UBSProgressionSubsystem::PendingBossCount() const
+{
+	int32 Count = 0;
+	for (const FQueuedOffer& O : Queued) { Count += O.bHeld && O.Kind == EBSOfferKind::Boss ? 1 : 0; }
+	return Count;
+}
+
+int32 UBSProgressionSubsystem::RerollsLeft() const { return IsRunning() ? Run->RerollsLeft(LocalSlot, true) : -1; }
+
 void UBSProgressionSubsystem::FindScreen()
 {
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();

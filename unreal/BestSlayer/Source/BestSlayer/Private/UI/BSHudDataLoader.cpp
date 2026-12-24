@@ -134,6 +134,10 @@ bool FBSHudDataLoader::Parse(const TSharedPtr<FJsonObject>& Hud, const TSharedPt
 	Offer.Num(TEXT("fade_out_s"), Out.OfferFadeOutS);
 	Offer.Num(TEXT("fade_in_s"), Out.OfferFadeInS);
 
+	FHudReader Ko = H.Child(TEXT("ko_skill_bar"));
+	Ko.Num(TEXT("fade_out_s"), Out.KoFadeOutS);
+	Ko.Num(TEXT("fade_in_s"), Out.KoFadeInS);
+
 	FHudReader Forged = H.Child(TEXT("forged_hud"));
 	float Vitals[3] = {Out.VitalsLeftPx, Out.VitalsTopPx, Out.VitalsWidthPx};
 	Forged.Nums(TEXT("vitals"), 3, Vitals);

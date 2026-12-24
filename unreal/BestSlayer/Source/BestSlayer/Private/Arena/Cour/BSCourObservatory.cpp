@@ -152,6 +152,19 @@ namespace BSCourObservatoryImpl
 		Island(M, FVector(-46, 2, -92), 9.0, 2, true);
 		Island(M, FVector(52, 8, -108), 11.0, 4, true);
 		Island(M, FVector(8, -10, -130), 10.0, 1, true);
+		// au sud, Godot n'a que le ciel : une île habitée hors axe, deux plus loin, et des flèches qui sortent de la brume
+		Island(M, FVector(27, 1, 84), 12.0, 5, true);
+		Island(M, FVector(-34, 6, 104), 11.0, 3, true);
+		Island(M, FVector(-6, -6, 140), 13.0, 7, true);
+		for (int32 i = 0; i < 7; ++i)
+		{
+			const double H = 13.0 + ((i * 5) % 9);
+			const FCourFrame F = FCourFrame().Moved(-62.0 + i * 20.0 + 5.0 * CourHash(i * 1.9), -9.0, 66.0 + 14.0 * CourHash(i * 3.7));
+			M.Lathe(EMat::Lointain, F, {{2.9, 0.0}, {2.0, 6.0}, {1.8, H}, {2.3, H + 0.5}, {2.3, H + 1.4}}, 14, false, 0.4);
+			Crown(M, F, 2.3, H + 1.4, 0.6, 8);
+			M.Spire(EMat::Lointain, F.Moved(0, H + 1.4, 0), 1.85, 7.0, 12, 0, 0.35);
+			M.Box(EMat::Lointain, F, FVector(4.6, H * 0.3, 0), FVector(8.0, H * 0.6, 2.6), 0.4);
+		}
 	}
 
 	void ObsArmillary(FBSCourDecor& Out)

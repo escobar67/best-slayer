@@ -82,6 +82,14 @@ public:
 	/** L'onde de choc de ce ressenti fait-elle son fracas à son départ (`shockwave_feels_with_sound`, ondes de Fonte) ? */
 	static bool ShockwaveSounds(const UObject* WorldContext, FName Feel);
 
+	/**
+	 * Boucle collée à un lieu (bourdonnement d'une Faille, `rift_director.gd > play_portal_hum`) : on la situe dos tourné.
+	 * Elle monte en 0,3 s, se fige avec la pause et s'éteint quand Source disparaît, est cachée, ou que la partie finit.
+	 */
+	static void Hum(AActor* Source, const FString& EventId);
+	/** Éteint la boucle de Source en fondu. */
+	static void EndHum(const AActor* Source);
+
 	/** Joue l'événement d'audio.json EventId (Blueprint : « Play Sound Event »). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son", meta = (DisplayName = "Play Sound Event"))
 	void PlayEvent(const FString& EventId, FVector Location, bool bSpatial = true);
@@ -268,6 +276,22 @@ private:
 		bool bFading = false;
 	};
 	TArray<FPresence> Presences;
+
+	/** Boucle d'un lieu (Hum). */
+	struct FHum
+	{
+		TWeakObjectPtr<AActor> Source;
+		TWeakObjectPtr<UAudioComponent> Comp;
+		FVector At = FVector::ZeroVector;
+		float VolumeDb = 0.f;
+		float Fade = 0.f;
+		bool bEnding = false;
+	};
+	TArray<FHum> Hums;
+	void TickHums(float Dt);
+	/** Temps avant le prochain battement de vie basse. */
+	float HeartLeftS = 0.f;
+	void TickHeart(float Dt);
 
 	/** Compresseur puis limiteur sur la sortie (`default_bus_layout.tres`, bus Master). */
 	UPROPERTY() TObjectPtr<USoundEffectSubmixPreset> MasterCompressor;

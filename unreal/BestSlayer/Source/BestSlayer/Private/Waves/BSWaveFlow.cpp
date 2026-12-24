@@ -87,6 +87,11 @@ int32 FBSWaveFlow::GetAnnouncedCount() const
 	return N;
 }
 
+double FBSWaveFlow::GetWaveLeft() const
+{
+	return Stage == EBSWaveStage::Wave && Wave < Tables.Mode.FinalWave ? FMath::Max(Tables.WaveDuration - StageSeconds, 0.0) : -1.0;
+}
+
 double FBSWaveFlow::GetCountdown() const
 {
 	return Stage == EBSWaveStage::Prep || Stage == EBSWaveStage::Break ? Countdown : -1.0;

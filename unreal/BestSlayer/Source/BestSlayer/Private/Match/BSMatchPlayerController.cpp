@@ -332,7 +332,8 @@ void ABSMatchPlayerController::Buy(int32 Index)
 		else { ChosenHero = BSMatchPlay::Cycle(BSMatchPlay::Heroes(), ChosenHero, Index == 0 ? -1 : 1); }
 		return;
 	}
-	if (ABSMatchDirector* D = FindDirector()) { D->PressBuy(Index); }
+	// En solo, on achète dans l'écran de l'étal, sous les yeux du joueur
+	if (ABSMatchDirector* D = FindDirector(); D && D->GetHudStall()) { D->PressBuy(Index); }
 }
 
 void ABSMatchPlayerController::OnBuyFirst(const FInputActionValue& Value) { Buy(0); }

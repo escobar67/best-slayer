@@ -40,6 +40,30 @@ ff -f lavfi -i "aevalsrc='min(t/0.004\,1)*exp(-t*26)*clip((0.09-t)/0.01\,0\,1)*(
 	-af "lowpass=f=2600,aecho=0.6:0.25:23:0.12" -ac 1 -c:a pcm_s16le "$out/ue_ui_refuse_1.wav"
 peak "$out/ue_ui_refuse_1.wav" -3
 
+# --- Cartes (S14) : trois gestes, trois sons ; choisir garde card_pick_1.wav -------------------------------------------
+# Enveloppes par aeval (à l'échantillon) : volume=eval=frame ne les suivrait que toutes les 21 ms
+# Survol (2 variantes) : effleurement de carte, 50 ms, sans note
+for v in 1 2; do
+	ff -f lavfi -i "anoisesrc=d=0.09:c=white:r=48000:a=0.7:seed=$((40+v))" -f lavfi -i "aevalsrc='exp(-t*140)*sin(2*PI*$((1500+220*v))*t)':s=48000:d=0.09" -filter_complex \
+		"[0:a]bandpass=f=$((3000+500*v)):w=1.2,aeval='val(0)*(min(t/0.004\,1)*exp(-t*60))'[n];[1:a]volume=0.22[c];[n][c]amix=inputs=2:normalize=0" -ac 1 -c:a pcm_s16le "$out/ue_card_hover_$v.wav"
+	peak "$out/ue_card_hover_$v.wav" -6
+	tail0 "$out/ue_card_hover_$v.wav"
+done
+# Ouverture : trois cartes qui claquent l'une après l'autre sur un souffle qui monte, puis deux lames d'acier (quinte)
+snap() { echo "gte(t\,$1)*exp(-(t-$1)*70)"; }
+ff -f lavfi -i "anoisesrc=d=0.75:c=pink:r=48000:a=0.8:seed=51" -f lavfi -i "anoisesrc=d=0.75:c=white:r=48000:a=0.8:seed=52" \
+	-f lavfi -i "aevalsrc='gte(t\,0.21)*min((t-0.21)/0.006\,1)*exp(-(t-0.21)*8)*(sin(2*PI*587*(t-0.21))+0.4*sin(2*PI*1618*(t-0.21))+0.18*sin(2*PI*3170*(t-0.21))) + gte(t\,0.29)*min((t-0.29)/0.006\,1)*exp(-(t-0.29)*7)*(sin(2*PI*880*(t-0.29))+0.35*sin(2*PI*2427*(t-0.29)))':s=48000:d=0.75" -filter_complex \
+	"[0:a]bandpass=f=900:w=1.4,aeval='val(0)*(0.9*min(t/0.2\,1)*exp(-max(t-0.2\,0)*16))'[w];[1:a]bandpass=f=2600:w=1.6,aeval='val(0)*($(snap 0)+$(snap 0.075)+1.2*$(snap 0.15))'[s];[2:a]volume=0.2[m];[w][s][m]amix=inputs=3:normalize=0,aecho=0.7:0.3:31:0.15" \
+	-ac 1 -c:a pcm_s16le "$out/ue_offer_open_1.wav"
+peak "$out/ue_offer_open_1.wav" -3
+tail0 "$out/ue_offer_open_1.wav"
+
+# --- Vie basse (S16) : un battement « poum-poum » sourd ; harmoniques vers 110-220 Hz pour les petites enceintes --------
+ff -f lavfi -i "aevalsrc='min(t/0.006\,1)*exp(-t*17)*(sin(2*PI*(62*t-34*t*t))+0.45*sin(2*PI*(124*t-60*t*t))+0.2*sin(2*PI*210*t)*exp(-t*30)) + gte(t\,0.24)*min((t-0.24)/0.006\,1)*0.72*exp(-(t-0.24)*19)*(sin(2*PI*(54*(t-0.24)-30*(t-0.24)*(t-0.24)))+0.45*sin(2*PI*108*(t-0.24))+0.16*sin(2*PI*190*(t-0.24))*exp(-(t-0.24)*30))':s=48000:d=0.62" \
+	-af "lowpass=f=420" -ac 1 -c:a pcm_s16le "$out/ue_low_health_1.wav"
+peak "$out/ue_low_health_1.wav" -3
+tail0 "$out/ue_low_health_1.wav"
+
 # --- Soigneur : organique et mouillé, jamais cristallin (pas de parenté avec les récompenses), ni Tireur ni boss -------
 # Matières : voix de gorge humide de synthèse (son riche en harmoniques passé dans des formants, trémolo « mouillé »),
 # battement sourd et souffle rose filtré (anoisesrc, graine fixe) ; voix, coups et mort partent de prises d'ennemis

@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **sons manquants** sur `-cloud` : bourdonnement de la Faille (S11), trois sons de cartes distincts (S14), battement de vie basse (S16), curseur « Voix » retiré tant qu'aucune réplique n'existe (U11). ATTEND LE PC : relancer `import_audio.py` (4 nouveaux `ue_*.wav`), puis écouter.
+- 2026-12-24 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **treize manques de l'interface face à Godot** (écarts U84 à U96 ; D-49 à D-54).
+  Pause par-dessus les cartes, étal du marchand en écran (`UI/Hud/BSMerchantScreen`, `BSMerchantStage`), temps restant et nom de la vague, portes au bord
+  de l'écran, aide des touches aux trois premières parties, relances et offres de boss, plafond et usage des ressources, barre de compétences effacée au K.O.,
+  crédits Unreal et licences de polices, « Signaler un bug », données abîmées nommées. Tests : `run.sh menus interface hud match`.
+  **Attend le PC** : MSVC, touche Interagir tenue à la fermeture de l'étal, pause sur les cartes à la manette. **Avant toute diffusion** : relire la page
+  actuelle de l'EULA d'Unreal (mentions prises dans les PDF officiels d'Epic, la page web n'a pas pu être lue) et joindre les notices tierces du dossier
+  `Engine/Source/ThirdParty/Licenses`. Reste : l'invité en ligne (`BSNetGuestHud.cpp`) n'a ni temps de vague, ni portes, ni aide des touches ; U23 et T05 (images).
+- 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **caméra, pilon et retombée des boss** sur `-cloud` (C56, B37, B38, V91). La capsule des ennemis, des boss et des héros ignore la caméra (test Unreal `BestSlayer.Camera.World`) ; le dernier pilon et la chute du Contremaître touchent derrière un pilier, étiquette « pilon » comme dans Godot ; plus aucun héros éjecté sous un boss qui retombe ; poussière de mort continue et or plus haut. PR 550 fusionnée. À voir sur PC : héros au centre d'un Tank puis sous le Contremaître, la caméra ne bouge pas ; un mur l'avance toujours.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **mort des boss** sur `-cloud` (B33, B35) : poussière à chaque choc, vague au sol au dernier, gerbe dorée avec le carillon, Faille qui se referme pour l'Astrarique ; partie, Entraînement et invité de la coop (`ABSVfxWorld::BossCorpse`). PR 547, 548 et 549 fusionnées. À voir sur PC : force de la poussière à la mort du Contremaître.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **écarts avec Godot corrigés** sur `-cloud` (E73 à E89, B29, B31, B32, B34, B36,
   C50 à C55, H62, H63, S43, S44, U79, R68 ; choix G-01 à G-10 de `unreal/DECISIONS.md`). Nouveau : `Enemies/BSTargetSelector` (cible par menace, ennemis,
@@ -21,10 +30,21 @@
   dès l'ouverture et gardées après « vider ». Tutoriel : ni ambiance ni écho de l'arène chargée dessous (`Audio/BSAudioSubsystem`, demandé par le
   contrôle qualité), enchaînements nommés sur les mannequins comme au hub. Décisions T-31 à T-33. Tests : `run.sh tutoriel`. **Attend le PC** :
   compilation MSVC ; épaves visibles à l'ouverture, retombée après « vider » ; silence d'arène au tutoriel ; noms sur les mannequins.
+- 2026-12-24 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **treize manques de l'interface face à Godot** (écarts U84 à U96 ; D-49 à D-54).
+  Pause par-dessus les cartes, étal du marchand en écran (`UI/Hud/BSMerchantScreen`, `BSMerchantStage`), temps restant et nom de la vague, portes au bord
+  de l'écran, aide des touches aux trois premières parties, relances et offres de boss, plafond et usage des ressources, barre de compétences effacée au K.O.,
+  crédits Unreal et licences de polices, « Signaler un bug », données abîmées nommées. Tests : `run.sh menus interface hud match`.
+  **Attend le PC** : MSVC, touche Interagir tenue à la fermeture de l'étal, pause sur les cartes à la manette. **Avant toute diffusion** : relire la page
+  actuelle de l'EULA d'Unreal (mentions prises dans les PDF officiels d'Epic, la page web n'a pas pu être lue) et joindre les notices tierces du dossier
+  `Engine/Source/ThirdParty/Licenses`. Reste : l'invité en ligne (`BSNetGuestHud.cpp`) n'a ni temps de vague, ni portes, ni aide des touches ; U23 et T05 (images).
 - 2026-12-24 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **Records et signal d'équipe** (quatre écarts avec Godot). La stèle montre les
   objectifs en cours du profil, le titre porté (qui se change), les déblocages, puis dans un second onglet tous les totaux et le tableau par héros ;
   date et niveau dans l'historique ; le signal d'équipe a sa ligne dans Commandes. HF-13 réécrite. **Attend le PC** : compilation MSVC ; accomplir un
   objectif puis rouvrir Records ; changer de titre puis relancer ; remapper le signal en coop. Reproduire : `bash unreal/tools/cloud-tests/run.sh core menus`.
+- 2026-12-24 (Claude, fil « Porter l'arène Astres morts et les portes de vagues ») : **suites du contrôle AAA de la Cour** (E70, R60 à R65 ; `unreal/DECISIONS.md` A-01, A-31 à A-34) :
+  observatoire et Astrarique dans l'accueil, rosace à l'ouest et astronome colossal au sud, sol de jour usé, croissant de jour clair, horizon au sud de l'observatoire, braseros sans ombre,
+  contre-lumière des personnages à 7 lux la nuit, Entraînement borné à la taille de l'arène. 872/872 tests au cloud, `check-engine.sh` sans erreur. Relecteur neuf : 7/10 avant ses corrections.
+  **ATTEND LE PC** : relancer `unreal/tools/arena/cour/build_cour.py` (matières changées), contraste des ennemis la nuit, zones de danger sur le sol de jour, coût du décor.
 - 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **lisibilité du Débordement et écran de fin en scène** (V-55 à V-60 ; écarts U62, U64,
   U65, E60, H61, V60). Contour d'équipe (`BSPvpTeamOutline`, matériau `M_AaaTeamOutline` de `setup_aaa_materials.py`), auteur réel des mises à terre,
   duel à toute portée, vouvoiement, flèche du Fanal attaqué, arrivée du mini-boss à la couleur de l'envoyeur, scène de fin (`BSPvpEndShow` pur, `BSPvpEndStage`,
@@ -263,8 +283,8 @@
   Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 16, comparaison avec Godot**, code contre code, tous les
-  blocs sauf le Débordement. Règles et valeurs presque partout fidèles. Fusions conseillées : PR 544, 546, 547, 548, 549. À
-  reprendre d'abord : E73, E74, E75, E76, B29, E90, E91, E93. Rapports : `production/qa/unreal-aaa-2026-12-24-tour16/`. Rien vu en jeu.
+  blocs sauf le Débordement. Règles et valeurs presque partout fidèles. Fusions conseillées : PR 544 à 550, 552. À
+  reprendre d'abord : C56 (la caméra bute sur les ennemis), B37, B38, E90, E91, E93. Rapports : `production/qa/unreal-aaa-2026-12-24-tour16/`. Rien vu en jeu.
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 15** : Fonderie (PR 539) 6,5 à 7, Cour des Astres Morts
   (PR 522) 7, jour et observatoire 6, coop (PR 541) 6 à 7, effets (PR 540, eea1b265) 7, boss 6,5, Débordement (PR 543) 7, bots 6. Fusions
   conseillées. À reprendre d'abord : E69, U75 (coop), R53 (sol du Débordement). Rien vu en jeu.
@@ -5337,3 +5357,9 @@
 - PR 518 fusionnée : sons propres de la Mère-Crachat, du Soigneur et du Volant ; le renvoi d'une orbe est joué par l'orbe elle-même (`ABSEnemyProjectile::ReceiveHeroHit`), plus par les héros.
 - S33 : l'accueil partage le monde de la partie ; l'ambiance et la réverbération de l'arène attendent que la partie commence (`FBSAudioRules::ArenaSounds`, `UBSAudioSubsystem::SoundArena`).
 - ATTEND LE PC : relancer `import_audio.py` ; à l'accueil, seule la musique du menu ; au départ de la partie, la Fonderie monte en fondu.
+
+## 2026-12-24 — Unreal : corps des ennemis comme dans Godot (R69, R70, R71)
+- `Animation/BSEnemyBodyFx` (logique pure) : bascule et recul au coup (`hit_react`, `hit_common > recoil`, lourd = crit, renforcé ou `impact > heavy_tags`), quatre morts tirées par l'identifiant (`crowd_variety > death`, `death_styles`), trois variantes par type et ±5 % de taille (`looks`), sauf Élites. Lu par `BSAnimationData > AnimReadBody`, branché dans `BSModelPresenter` (modèle seul, capsule immobile).
+- Ajouts Unreal : la dépouille tourne vers le coup en 0,1 s (`death > turn_in_s`) et la bascule en cours fond en 0,12 s (`settle_s`), au lieu de sauter.
+- Tests : `bash unreal/tools/cloud-tests/run.sh corps` (golden écrit par le vrai Godot 4.7.2 via `modules/corps.golden.gd`). Planches Blender : `unreal/tools/body-preview/preview.sh`, images dans `production/qa/evidence/unreal-corps-ennemis-2026-12-24/`.
+- ATTEND LE PC : relancer `setup_materials.py` (nouveau paramètre `RoughnessAdd` des maîtres, sinon la rugosité des variantes est sans effet) ; capture en jeu d'un coup léger, d'un finisher, des quatre morts et d'une vague mêlée vues de la caméra d'épaule.

@@ -143,6 +143,16 @@ struct FBSMenuFiles
 	FBSFlatJson Waves;
 	FBSFlatJson Meta;
 	FBSFlatJson Credits;
+	/** Version du jeu et formulaire des bugs (alpha.json). */
+	FBSFlatJson Alpha;
+	/** Version des données d'équilibrage (data_manifest.json > data_version). */
+	int32 DataVersion = 0;
+	/** Année écrite dans la mention d'Epic : l'année en cours, jamais avant celle de l'écriture. */
+	int32 Year = 2026;
+	/** Textes livrés avec les polices, ligne à ligne, dans l'ordre de credits.json > license_files ; vide : illisible. */
+	TArray<TArray<FString>> LicenseTexts;
+	/** Fichiers de données illisibles, à nommer au joueur. */
+	TArray<FString> Damaged;
 	/** Dans l'ordre de BSMenuCatalog::HeroIds. */
 	TArray<FBSFlatJson> Heroes;
 };
@@ -175,6 +185,14 @@ struct BESTSLAYER_API FBSMenuCatalog
 	FString DefaultMode;
 	FString DefaultDifficulty;
 	TArray<FBSMenuCreditSection> Credits;
+	/** Licences entières des polices : un titre, puis un paragraphe par ligne. */
+	TArray<FBSMenuCreditEntry> Licenses;
+	/** « Alpha 0.2.0 · build 4 · données v287 » ; vide si alpha.json manque. */
+	FString Version;
+	/** Formulaire « Signaler un bug », version comprise ; vide : le bouton n'existe pas. */
+	FString BugUrl;
+	/** Données abîmées, fichiers nommés ; vide : tout va bien. */
+	FString DataNotice;
 	FBSMenuEndTuning End;
 	TArray<FBSMenuTagRule> TagRules;
 	TArray<FBSMenuObjective> Objectives;
@@ -201,8 +219,14 @@ namespace BSMenuCatalog
 	BESTSLAYER_API bool Build(const FBSMenuFiles& Files, const FBSMenuAvailability& Available, FBSMenuCatalog& Out, TArray<FString>& Errors);
 	/** Contenu réellement jouable dans Unreal aujourd'hui : le Fantassin sur La Fonderie, FinalWave vagues puis le boss. */
 	BESTSLAYER_API FBSMenuAvailability ShortRun(int32 FinalWave = 3);
+	/** Version publiée : ni Entraînement, ni duel d'essai de l'observatoire, qui passe par lui. */
+	BESTSLAYER_API void HideTestEntries(FBSMenuAvailability& Open);
 	/** Partie complète : les quatre héros, les deux modes solo, et les arènes que le jeu Unreal sait construire. */
 	BESTSLAYER_API FBSMenuAvailability FullGame(const TArray<FString>& Maps);
+	/** Adresse du formulaire avec la version en paramètre (build_info.gd > bug_url) ; vide sans adresse https. */
+	BESTSLAYER_API FString BugUrl(const FBSFlatJson& Alpha, int32 DataVersion);
+	/** Recolle les lignes coupées à la main d'un texte de licence : une ligne vide sépare deux paragraphes, les filets tombent. */
+	BESTSLAYER_API TArray<FString> Paragraphs(const TArray<FString>& Lines);
 	/** Indice d'un choix (0 s'il manque). */
 	BESTSLAYER_API int32 IndexOf(const TArray<FBSMenuChoice>& Choices, const FString& Id);
 }
