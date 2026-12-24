@@ -219,6 +219,12 @@ void BSEliteRules::Tune(FBSVolantTuning& Brain, const FBSEliteTypeMods& Mods, co
 	EliteScale(Brain.CenterOffset, T.Scale); // volant.gd : center_offset × _visual_scale
 }
 
+FBSAttackZone BSEliteRules::EchoZone(const FBSEliteAffixes& A, const FVector& At, double GroundZ, const FVector& Dir)
+{
+	return FBSAttackZone::Strip(FVector(At.X, At.Y, GroundZ) - Dir * (A.EchoLength * 50.0), Dir, 0.f, static_cast<float>(A.EchoLength * 100.0),
+		static_cast<float>(A.EchoWidth * 50.0));
+}
+
 FBSEliteZoneSpec BSEliteRules::AtWave(const FBSEliteZoneSpec& Zone, double WaveDamageScale)
 {
 	FBSEliteZoneSpec Out = Zone;

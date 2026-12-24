@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Enemies/BSEnemyBrains.h"
 #include "Enemies/BSEnemySpecialBrains.h"
+#include "Enemies/BSLateAttack.h"
 #include "Hero/Common/BSFlatJson.h"
 
 class FBSGameRng;
@@ -170,6 +171,9 @@ namespace BSEliteRules
 	BESTSLAYER_API void Tune(FBSFissureurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
 	BESTSLAYER_API void Tune(FBSSoigneurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
 	BESTSLAYER_API void Tune(FBSVolantTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
+
+	/** Rémanent : l'entaille autour de At, posée au sol (GroundZ, cm) même si l'Élite a frappé en volant. */
+	BESTSLAYER_API FBSAttackZone EchoZone(const FBSEliteAffixes& A, const FVector& At, double GroundZ, const FVector& Dir);
 
 	/** Zone d'affixe à la montée des dégâts de la vague (sans le × 1,5 de l'Élite, comme Godot). */
 	BESTSLAYER_API FBSEliteZoneSpec AtWave(const FBSEliteZoneSpec& Zone, double WaveDamageScale);

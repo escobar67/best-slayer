@@ -359,8 +359,7 @@ void UBSEliteComponent::LeaveEcho(const FVector& At, float WaveDamageScale)
 	}
 	const FBSEliteAffixes& A = Tables.Affixes;
 	FBSEliteEchoSpec Spec;
-	Spec.Zone = FBSAttackZone::Strip(FVector(At.X, At.Y, Self->GetFeet().Z) - Dir * (A.EchoLength * 50.0), Dir, 0.f, static_cast<float>(A.EchoLength * 100.0),
-		static_cast<float>(A.EchoWidth * 50.0));
+	Spec.Zone = BSEliteRules::EchoZone(A, At, Self->GetGroundPoint().Z, Dir);
 	Spec.WarnS = static_cast<float>(A.EchoDelay);
 	Spec.Damage = static_cast<float>(A.EchoDamage) * WaveDamageScale;
 	Spec.KnockbackMS = static_cast<float>(A.EchoKnockback);

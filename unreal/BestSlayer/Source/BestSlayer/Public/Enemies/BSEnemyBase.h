@@ -197,6 +197,8 @@ public:
 	EBSLateKind GetLateKind() const { return LateKind; }
 	/** Zones de sa deuxième attaque à cet instant : les mêmes sont dessinées et blessent. */
 	TArray<FBSAttackZone> LateZones() const;
+	/** Le sol sous lui (cm) : ses pieds, sauf s'il vole. */
+	FVector GetGroundPoint() const { return LateOrigin(); }
 
 	/** Allié au bout du fil du Soigneur, choisi ici ou reçu de l'hôte. */
 	void TieWire(ABSEnemyBase* Ally) { LateAlly = Ally; }

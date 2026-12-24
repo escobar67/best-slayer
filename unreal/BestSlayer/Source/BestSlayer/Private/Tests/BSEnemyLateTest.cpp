@@ -559,6 +559,22 @@ BS_TEST(FBSViseShownTest, "BestSlayer.EnemiesLate.ViseDrawnIsOpened")
 	BS_PASS;
 }
 
+BS_TEST(FBSEchoFromAirTest, "BestSlayer.EnemiesLate.EchoOfFlyingElite")
+{
+	FBSEliteTables T;
+	TArray<FString> Errors;
+	BS_TRUE("tables", FBSEliteTables::Build(LT::Json(true), T, Errors));
+	// Volant d'Élite à sa hauteur de vol, au-dessus d'un sol à 2 m : héros au sol dans l'entaille, puis un pas à côté
+	const double Floor = 200.0, Feet = Floor + LT::Of("volant")(TEXT("fly_height"), 0.f) * 100.0;
+	const FVector Struck(400, 0, Feet), Hero(400, 30, Floor), Aside(400, 120, Floor);
+	const FBSAttackZone Before = BSEliteRules::EchoZone(T.Affixes, Struck, Feet, FVector(1, 0, 0)), After = BSEliteRules::EchoZone(T.Affixes, Struck, Floor, FVector(1, 0, 0));
+	BS_FALSE("posée à ses pieds, elle passait au-dessus du héros", Before.Contains(Hero));
+	BS_TRUE("posée au sol, elle blesse", After.Contains(Hero));
+	BS_FALSE("un pas de côté l'évite", After.Contains(Aside));
+	BS_NEAR("elle est centrée là où il a frappé", After.Middle().X, Struck.X, 1e-3);
+	BS_PASS;
+}
+
 BS_TEST(FBSLateGaitTest, "BestSlayer.EnemiesLate.GaitIsSteady")
 {
 	using EGait = BSEnemyRules::EGait;
