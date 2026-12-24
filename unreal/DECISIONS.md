@@ -464,6 +464,12 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-110. Sous le coup d'un Tank, les effets du héros gardent 20 % de leur lumière** (V69, avant 30 %) : un quart de pixels brûlés en moins dans la foule.
 - **FX-111. Au soleil, une zone se dit par son pigment** (V79, profil « day » de `feedback.json`) : sol teinté plus dense, lumière et blanc réduits. Cour de jour et Radôme, comme `telegraph_profile` dans Godot ; Fonderie et Cour de nuit inchangées. Les valeurs du matériau sont réglées à l'œil sur l'aperçu, pas recopiées.
 - **FX-112. La couronne reste lue comme une couronne** (V30) : c'est la forme exacte qui frappe. Des baies décalées sur le bord intérieur ont été essayées, sans gain mesurable à l'image floutée, donc retirées. À juger en jeu.
+- **FX-113. De jour, une zone bleue s'assombrit au lieu de briller** (V92) : bleu profond, plus couvrant ; le violet suit un peu. Il se détache du gris de la Cour comme d'une dalle bleutée claire.
+- **FX-114. Un chiffre réserve à sa naissance la place d'un total à trois chiffres** (V93), s'écarte jusqu'à la limite permise au lieu de renoncer, et glisse sans saut s'il devient encore plus large. Mieux que Godot, qui ne place qu'une fois.
+- **FX-115. Les coups du héros comptent dans la charge comme dans Godot** (V94) : éclat et entaille en priorité 3 à leurs durées, plus un chiffre par nouvelle cible. L'élément et la langue de feu de Sévère ne comptent pas en double.
+- **FX-116. Plusieurs niveaux gagnés à la même image font un seul effet** (V95), plus haut et plus long, pas plus blanc.
+- **FX-117. Le niveau d'un allié se voit, plus bas et plus doux** (V96) : `ABSAaaWorld::LevelUp(acteur, niveaux)`, à appeler par le réseau chez l'invité.
+- **FX-118. Sous un danger annoncé, le cœur des lames et des entailles du héros blanchit moins** (V69). Leur force et leur couleur ne changent pas.
 
 ## 8. PvP Débordement
 

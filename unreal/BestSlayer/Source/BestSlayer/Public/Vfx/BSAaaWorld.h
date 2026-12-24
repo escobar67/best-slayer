@@ -89,9 +89,13 @@ public:
 	/** Ennemi projeté contre le décor : Point de contact, Normal sort du mur, SpeedMS = vitesse du recul. */
 	static void WallSlam(const AActor* Enemy, const FVector& Point, const FVector& Normal, float SpeedMS, float TopCm = 0.f);
 	static void Toad(const ABSCrapaud* Boss, EBSAaaToad Moment, const FVector& At, float RadiusCm = 0.f, bool bFirst = false, float SoundDelayS = 0.f);
+	/**
+	 * Niveaux gagnés d'un coup par ce héros : une seule colonne cyan, un peu plus ample à plusieurs. L'invité l'appelle quand
+	 * l'hôte lui annonce un niveau, pour son héros comme pour le corps d'un allié (Hero : l'acteur répliqué). Un héros qui n'est
+	 * pas celui du joueur local sort plus bas et plus doux, sans onde d'air.
+	 */
+	static void LevelUp(const AActor* Hero, int32 Levels = 1);
 	/** Onde d'air nommée de vfx_aaa.json > shock ; HitRadiusCm : rayon du coup. */
-	/** Niveau gagné par ce héros : colonne et souffle cyan à ses pieds. Appelé par l'invité, qui reçoit son niveau de l'hôte. */
-	static void LevelUp(const AActor* Hero);
 	static void Shock(const UObject* Context, const TCHAR* Name, const FVector& At, float HitRadiusCm = 0.f, float DelayS = 0.f);
 	/** Ferraille du Grand Recycleur détruite : le modèle disparaît, ses morceaux partent, avec le bruit du métal. */
 	static void ScrapBreak(const AActor* Scrap, UMeshComponent* Shown, float SizeCm);
@@ -288,6 +292,9 @@ private:
 	UFUNCTION() void OnDemain(const FBSDemain9EventInfo& Event);
 	void OnItem(int32 Slot, const FBSItemDef& Item);
 	void OnLevel(int32 Slot, int32 Level);
+	void StepLevels();
+	struct FNewLevels { TWeakObjectPtr<const AActor> Hero; int32 Count = 0; };
+	TArray<FNewLevels> NewLevels;
 
 	// --- Orbes ---
 	struct FOrb { TWeakObjectPtr<ABSEnemyProjectile> Actor; int32 Key = 0; };

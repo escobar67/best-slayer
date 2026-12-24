@@ -614,7 +614,7 @@ void FBSNetGuestWorld::OnSlotState(const FBSNetSlotState& State, int32 Groups)
 	if (bLevelSeen && Mine.Level > Before && !Board.bEnded)
 	{
 		UBSAudioSubsystem::Cue(World.Get(), TEXT("hero.level_up"), FVector::ZeroVector, FString(), false, false);
-		ABSAaaWorld::LevelUp(Local.GetHero());
+		ABSAaaWorld::LevelUp(Local.GetHero(), Mine.Level - Before);
 	}
 	bLevelSeen = true;
 	if ((Groups & (FBSNetSlotState::Forge | FBSNetSlotState::Wallet)) != 0) { ++ForgeSerial; }
