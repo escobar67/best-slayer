@@ -95,6 +95,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P56 | Hub, dossier `hub/` des preuves (`matin.ps1 -Retour`, PR 565) : départ, atelier, éclair du mannequin, foyer et stèle à 2 m ; temps d'image | vrais modèles et matières ; ombres sans fuite ; étoile de la stèle allumée ; bois pas trop clair ; charbons du foyer pas trop bruns | U45 à U48, R78, R79 |
 | P57 | Débordement : test `PvP.World.ExplosionEpargneEnvoyeur`, puis au moins quatre envois adverses pendant une vague, néons gris chaud | test vert ; signe et couleur de l'envoyeur lisibles en foule ; aucun néon ambre | E100, V97, R76 |
 | P58 | Débordement : Entrée réglée sur une action du héros, puis un envoi ; un monstre poussé hors de la cour | la touche affichée envoie, et elle seule ; le monstre revient dans sa moitié | U112, E106 |
+| P59 | Débordement à deux machines, à 0, 80 et 150 ms (`-BSNetLag=`), puis une coupure (`-BSNetCut=20:8`) : duel, envoi, forge, boss, fin | coups sentis comptés ; aucune saccade ; chaque coup reçu s'entend une fois, avec la bonne direction ; même bilan des deux côtés | U108, U113, U114, E108 |
 
 ## Ensuite
 
