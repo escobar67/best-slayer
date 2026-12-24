@@ -129,6 +129,14 @@ FBSPvpEndData BSPvpEndModel::Gather(const FBSPvpMatch& Match, const TArray<FBSPv
 	return D;
 }
 
+float BSPvpEndModel::OpenDelay(const FString& Reason, float DelayS, float CollapseS)
+{
+	constexpr float BreathS = 0.4f; // la poussière retombe avant la coupe
+	if (Reason != TEXT("fanal")) { return DelayS; }
+	const float Fall = CollapseS <= SlowS * SlowK ? CollapseS / SlowK : SlowS + CollapseS - SlowS * SlowK;
+	return FMath::Max(DelayS, Fall + BreathS);
+}
+
 bool BSPvpEndModel::Unlocked(float Age, float SincePress, float Lock, float Quiet, float MaxLock)
 {
 	return Age >= FMath::Max(Lock, 0.f) && (Age >= MaxLock || SincePress >= Quiet);
@@ -312,10 +320,11 @@ void FBSPvpEndScreen::DrawTeam(IBSPvpCanvas& C, const FBSMenuRect& R, int32 Side
 		const float H = RowH(P);
 		if (P.bLocal) { C.RectH(FBSMenuRect{X - 8.f, Y - 3.f, W + 16.f, H + 6.f}, Ink.WithA(0.09f), Ink.WithA(0.02f)); }
 		const FBSMenuColor Color = P.bLocal ? Ink : Ink.WithA(0.82f);
-		// Trop long (écran 4:3) : ses premiers mots, « Le Fantassin », plutôt que des points de suspension
+		// Trop long (écran 4:3) : le nom entier, plus petit ; sous 16 px, ses premiers mots
 		const float NameRoom = ColX(0) - X;
-		const TArray<FString> Name = BSPvpDraw::Wrap(C, EBSMenuFont::Label, P.Name, Cfg.RowPx, NameRoom);
-		C.Text(X, Y, BSPvpDraw::Fit(C, EBSMenuFont::Label, Name.Num() > 0 ? Name[0] : P.Name, Cfg.RowPx, NameRoom), EBSMenuFont::Label, Cfg.RowPx, Color);
+		const float NamePx = FMath::Clamp(Cfg.RowPx * NameRoom / FMath::Max(C.TextWidth(P.Name, EBSMenuFont::Label, Cfg.RowPx), 1.f), 16.f, Cfg.RowPx);
+		const TArray<FString> Name = BSPvpDraw::Wrap(C, EBSMenuFont::Label, P.Name, NamePx, NameRoom);
+		C.Text(X, Y + (Cfg.RowPx - NamePx) * 0.8f, BSPvpDraw::Fit(C, EBSMenuFont::Label, Name.Num() > 0 ? Name[0] : P.Name, NamePx, NameRoom), EBSMenuFont::Label, NamePx, Color);
 		C.Text(X, Y + Cfg.RowPx * Line, Who(P), EBSMenuFont::Body, Cfg.LabelPx, InkDim);
 		for (int32 Col = 0; Col < FBSPvpEndPlayer::Columns; ++Col)
 		{
@@ -398,10 +407,10 @@ void FBSPvpEndScreen::DrawNames(IBSPvpCanvas& C) const
 void FBSPvpEndScreen::Draw(IBSPvpCanvas& C) const
 {
 	using namespace BSPvpEndImpl;
-	if (Age < 0.f) { return; }
+	if (Age < FMath::Max(TitleAt, 0.f)) { return; }
 	const float W = C.Width();
 	const FPlaces P = Places(C);
-	const float K = Cfg.FadeS <= 0.f ? 1.f : FMath::Clamp(Age / Cfg.FadeS, 0.f, 1.f);
+	const float K = Cfg.FadeS <= 0.f ? (Age >= TitleAt ? 1.f : 0.f) : FMath::Clamp((Age - TitleAt) / Cfg.FadeS, 0.f, 1.f);
 	const float Late = TableK();
 	C.SetLayer(K, 0.f);
 	DrawBackdrop(C, P);

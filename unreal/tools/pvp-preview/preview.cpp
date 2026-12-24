@@ -256,7 +256,7 @@ int main(int Argc, char** Argv)
 		if (bFell) { A.Collapse(); }
 		if (Result != EBSPvpEndResult::Draw) { A.SetVigil(Result == EBSPvpEndResult::Won); }
 		for (int32 I = 0; I < 900; ++I) { A.Tick(1.f / 60.f); }
-		return [&, Result, P = A.GetPose(), Court = Yard(false, false)](float T, FBSVfxMesh& So, FBSVfxMesh& G, FBSVfxMesh& D)
+		return [&, Result, bFell, P = A.GetPose(), Court = Yard(false, false)](float T, FBSVfxMesh& So, FBSVfxMesh& G, FBSVfxMesh& D)
 		{
 			const FBSPvpEndShow Show(EndCfg, Result, FVector2D(-FanalX, 0.f));
 			Court(T, So, G, D);
@@ -266,6 +266,7 @@ int main(int Argc, char** Argv)
 			Lamp(Show.WashPoint(), Rgb(Result == EBSPvpEndResult::Won ? *EndCfg.Flame : *EndCfg.Moon), Show.Mood().Wash * .35f, 1400.f);
 			Tower(So, F, P);
 			BSPvpFx::Fanal(G, D, Cam, F, P, Match.FanalLook, Built.Veins, T);
+			if (bFell) { BSPvpFx::Embers(G, Cam, FVector(0, -FanalX * 100.0, 0), T); }
 			for (const FBSPvpEndActor& Who : Show.Actors(1))
 			{
 				Lamp(Who.Key.From, Rgb("#FFFFFF"), Show.Mood().Key * .3f, Who.Key.RangeM * 100.f);

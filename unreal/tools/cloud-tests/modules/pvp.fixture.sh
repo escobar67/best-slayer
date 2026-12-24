@@ -43,3 +43,22 @@ bash "$BS_HERE/modules/vagues_elites.fixture.sh"
 bash "$BS_HERE/modules/menus.fixture.sh"
 # Modèle du Fanal lu tel quel par BSPvpModel
 printf '#pragma once\nnamespace BSPvpFanalPath { inline const char* Glb = "%s"; }\n' "$BS_REPO/assets/models/pvp/prp_fanal.glb" > "$BS_OUT/BSPvpFanalPath.h"
+# Gestes de fin : le clip demandé (alias compris) est-il dans la liste contrôlée à l'import (models.json > required_clips) ?
+python3 - "$BS_REPO" "$BS_OUT/BSPvpGestures.h" <<'PY'
+import json, os, sys
+root, dst = sys.argv[1], sys.argv[2]
+read = lambda *p: json.load(open(os.path.join(root, *p), encoding="utf-8"))
+look, built = read("unreal", "BestSlayer", "Data", "presentation.json"), {m["id"]: m for m in read("unreal", "tools", "models.json")["models"]}
+rows = []
+for hero in ("fantassin", "severe", "demain_9", "breche"):
+    model = look["models"][hero]
+    own = read("assets", "data", "heroes", hero + ".json").get("poses", {}).get("victory_variant")
+    clip = own or look["end_stage"]["victory_clips"].get(hero, "")
+    clip = model.get("clip_alias", {}).get(clip, clip)
+    rows.append((hero, clip, clip in built[hero].get("required_clips", [])))
+with open(dst, "w", encoding="utf-8") as f:
+    f.write("#pragma once\nnamespace BSPvpGestures {\nstruct FRow { const char* Hero; const char* Clip; bool bExported; };\ninline const FRow Rows[] = {\n")
+    for hero, clip, found in rows:
+        f.write("\t{%s, %s, %s},\n" % (json.dumps(hero), json.dumps(clip), "true" if found else "false"))
+    f.write("};\n}\n")
+PY

@@ -18,10 +18,12 @@ struct BESTSLAYER_API FBSPvpOutlineLook
 	float RescanS = 0.5f;
 	/** Part du contour gardée quand la Brume couvre la moitié du joueur : elle doit gêner aussi le regard. */
 	float FogShare = 0.25f;
+	/** Trait adverse « #RRGGBB » : plus brûlé que l'ambre du HUD, qui se lit comme de l'or en plein jeu. */
+	FString EnemyTint = TEXT("#D9742B");
 	/** Clés trouvées dans le fichier : 0 dit que la section manque ou que le fichier n'est pas le bon. */
 	int32 Read = 0;
 
-	static constexpr int32 Keys = 8;
+	static constexpr int32 Keys = 9;
 
 	static FBSPvpOutlineLook Load(const IBSPvpNumbers& Data)
 	{
@@ -43,6 +45,8 @@ struct BESTSLAYER_API FBSPvpOutlineLook
 		F(TEXT("energy"), L.Energy);
 		F(TEXT("rescan_s"), L.RescanS);
 		F(TEXT("fog_share"), L.FogShare);
+		FString Tint;
+		if (Data.Text(FString(TEXT("team_outline.enemy_tint")), Tint)) { L.EnemyTint = Tint; ++L.Read; }
 		return L;
 	}
 };

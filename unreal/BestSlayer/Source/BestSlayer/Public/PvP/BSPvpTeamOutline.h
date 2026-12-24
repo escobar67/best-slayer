@@ -25,7 +25,7 @@ public:
 	UBSPvpTeamOutline();
 
 	/** Prépare le contour ; à appeler une fois les couleurs lues. */
-	void Prepare(const FLinearColor& Ally, const FLinearColor& Enemy);
+	void Prepare(const FLinearColor& Ally);
 	/** Suit un héros jusqu'à la fin de la partie. bAlly : de l'équipe du joueur de cette machine. */
 	void Follow(AActor& Hero, bool bAlly);
 	/** Rend tous les corps (écran de fin). */

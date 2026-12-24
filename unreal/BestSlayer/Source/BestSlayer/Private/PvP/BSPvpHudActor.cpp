@@ -189,5 +189,6 @@ void ABSPvpHud::Tick(float DeltaSeconds)
 	// Heure réelle : la chute du Fanal passe au ralenti
 	const double Now = GetWorld()->GetRealTimeSeconds();
 	if (EndedAt < 0.0) { EndedAt = Now; }
-	if (Now - EndedAt >= static_cast<double>(EnsureData()->End.DelayS)) { OpenEnd(); }
+	const float Wait = BSPvpEndModel::OpenDelay(Match->GetEndReason(), EnsureData()->End.DelayS, Director->GetCollapseS());
+	if (Now - EndedAt >= static_cast<double>(Wait)) { OpenEnd(); }
 }

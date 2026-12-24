@@ -81,6 +81,7 @@ BS_TEST(FBSPvpOutlineLookTest, "BestSlayer.PvP.ContourReglages")
 	const FBSPvpOutlineLook Look = FBSPvpOutlineLook::Load(BSPvpTestData::Outline());
 	BS_EQ("toutes les clés trouvées", Look.Read, FBSPvpOutlineLook::Keys);
 	BS_TRUE("étiquettes distinctes", Look.AllyStencil != Look.EnemyStencil && Look.AllyStencil > 0);
+	BS_TRUE("trait adverse plus sombre que l'ambre du HUD", Look.EnemyTint == TEXT("#D9742B"));
 	BS_TRUE("la Brume l'efface presque", Look.FogShare > 0.f && Look.FogShare < 0.4f);
 	BS_EQ("mauvais fichier : zéro clé", FBSPvpOutlineLook::Load(BSPvpTestData::Pvp()).Read, 0);
 	BS_PASS;

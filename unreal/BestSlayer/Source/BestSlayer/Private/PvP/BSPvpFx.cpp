@@ -579,6 +579,25 @@ FLinearColor BSPvpFx::Burnt(const FLinearColor& C)
 	return C.R > C.B ? FLinearColor(C.R * 0.9f, C.G * 0.5f, C.B * 0.3f, C.A) : C;
 }
 
+void BSPvpFx::Embers(FBSVfxMesh& Glow, const FVector& Eye, const FVector& Foot, float Time)
+{
+	using namespace BSPvpFxImpl;
+	const FLinearColor Hot = BSVfxMath::HexToLinear(TEXT("#D8622A"), FLinearColor(0.7f, 0.12f, 0.02f));
+	for (int32 I = 0; I < 46; ++I)
+	{
+		const float Age = Wrap(Time * (0.16f + 0.1f * Hash(I, 201)) + Hash(I, 203), 1.f);
+		const float A = 6.28f * Hash(I, 205);
+		const double R = 60.0 + 330.0 * Hash(I, 207) + 160.0 * Age;
+		const double Sway = 40.0 * FMath::Sin(Time * (0.8f + Hash(I, 209)) + I);
+		const double From = 420.0 + 330.0 * Hash(I, 211);
+		// Un court élan vers le haut, puis la chute
+		const double Z = From + 150.0 * Age - (From + 130.0) * Age * Age;
+		const FVector P = Foot + FVector(FMath::Cos(A) * R + Sway, FMath::Sin(A) * R - Sway * 0.6, FMath::Max(Z, 6.0));
+		const float Flicker = 0.65f + 0.35f * FMath::Sin(Time * 9.f + I * 1.7f);
+		BSPvpShapes::Soft(Glow, Eye, P, 4.5f + 4.f * Hash(I, 213), Hot, 0.6f * Flicker * SmoothStep(0.f, 0.08f, Age) * (1.f - Age));
+	}
+}
+
 float BSPvpFx::RiftLight(float T, float DelayS, float FadeS)
 {
 	const float K = FMath::Clamp(T / FMath::Max(DelayS, 0.01f), 0.f, 1.f);
@@ -592,8 +611,10 @@ void BSPvpFx::Rift(FBSVfxMesh& Solid, FBSVfxMesh& Glow, FBSVfxMesh& Dust, const 
 	const float Out = 1.f - FMath::Clamp((T - DelayS) / FMath::Max(FadeS, 0.01f), 0.f, 1.f);
 	if (Out <= 0.f) { return; }
 	const float R = (35.f + 115.f * K * K) * (0.35f + 0.65f * Out);
-	const FLinearColor Core = Shade(TeamCol, 0.5f); // le signe garde la teinte exacte de l'équipe, sans halo rouge
-	const FLinearColor Seam = Shade(TeamCol, 0.34f); // filets : la couleur de l'équipe en veilleuse, ni lave ni néon
+	// Le matériau additif multiplie par 8 : au-dessus d'un huitième, l'ambre vire au jaune clair, l'or d'un butin
+	const FLinearColor Sender = Burnt(TeamCol);
+	const FLinearColor Core = Shade(Sender, 0.125f);
+	const FLinearColor Seam = Shade(Sender, 0.09f);
 	const float Tall = (180.f + 520.f * K * K) * (0.4f + 0.6f * Out);
 	FVector Side, Up;
 	Screen(Eye, Feet + FVector(0, 0, 160), Side, Up);

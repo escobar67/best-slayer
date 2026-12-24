@@ -32,6 +32,7 @@ public:
 	void Raise(EBSPvpTeam InTeam, const FBSDebordementLayout& Layout, const FBSFanalLookConfig& InLook);
 
 	EBSPvpTeam GetTeam() const { return Team; }
+	bool IsFallen() const { return bFallen; }
 	/** Flamme de veille, en haut de la tour ; l'acteur, lui, est au pied (AddColliders l'y déplace). */
 	FVector GetFlamePoint() const;
 	/** PV restants (0 à 1) et pression de sa moitié (monstres pondérés / seuil). */

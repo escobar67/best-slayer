@@ -13,6 +13,9 @@
 #include "PvP/BSPvpEndShow.h"
 #include "PvP/BSPvpLobby.h"
 #include "PvP/BSPvpLobbyShow.h"
+#ifdef BS_CLOUD_TESTS
+#include "BSPvpGestures.h"
+#endif
 
 namespace BSPvpScreensUtil
 {
@@ -135,6 +138,10 @@ BS_TEST(FBSPvpEndScreenTest, "BestSlayer.PvP.FinEcran")
 	S.Draw(Early);
 	BS_EQ("la chute du Fanal se voit d'abord", Early.Calls, 0);
 	BS_TRUE("pas de son avant", S.TakeSound().IsEmpty());
+	const float FallS = BSPvpTestData::Match().FanalLook.CollapseS;
+	const float Open = BSPvpEndModel::OpenDelay(TEXT("fanal"), Cfg.DelayS, FallS);
+	BS_TRUE("Fanal abattu : sa chute entière, ralenti compris", BSPvpEndModel::SlowS * BSPvpEndModel::SlowK + (Open - BSPvpEndModel::SlowS) > FallS + 0.2f && Open < 4.f);
+	BS_NEAR("au temps ou sur abandon : rien ne tombe", BSPvpEndModel::OpenDelay(TEXT("timeout"), Cfg.DelayS, FallS), Cfg.DelayS, 0.001f);
 	S.Update(Cfg.DelayS - 1.f + 0.7f);
 	BS_TRUE("son du résultat, une fois", S.TakeSound() == TEXT("victory") && S.TakeSound().IsEmpty());
 	S.Confirm();
@@ -154,8 +161,13 @@ BS_TEST(FBSPvpEndScreenTest, "BestSlayer.PvP.FinEcran")
 		N.OpenNow();
 		N.SetStaged(true);
 		N.HoldTable(2.2f);
+		N.HoldTitle(0.6f);
 		N.SetNames(Names(EBSPvpEndResult::Won, 0.f));
-		N.Update(1.2f);
+		N.Update(0.5f);
+		BSPvpRec::FCanvas Quiet;
+		N.Draw(Quiet);
+		BS_EQ("la scène d'abord sans un mot", Quiet.Calls, 0);
+		N.Update(0.7f);
 		BSPvpRec::FCanvas Bare;
 		N.Draw(Bare);
 		BS_TRUE("le résultat seul sur la scène", N.TableK() <= 0.f && !N.IsUnlocked());
@@ -213,6 +225,19 @@ BS_TEST(FBSPvpEndScreenTest, "BestSlayer.PvP.FinEcran")
 	BS_PASS;
 }
 
+#ifdef BS_CLOUD_TESTS
+/** Geste des vainqueurs : le clip de chaque héros existe dans son modèle (un nom faux ne se verrait qu'en jeu). */
+BS_TEST(FBSPvpEndGestureTest, "BestSlayer.PvP.FinGestes")
+{
+	for (const BSPvpGestures::FRow& Row : BSPvpGestures::Rows)
+	{
+		if (!Row.bExported) { std::printf("  geste absent : %s, « %s »\n", Row.Hero, Row.Clip); }
+		BS_TRUE("geste présent dans le modèle", Row.bExported);
+	}
+	BS_PASS;
+}
+#endif
+
 /** Scène de fin : qui est debout, où, et rien entre la caméra, les héros et le Fanal. */
 BS_TEST(FBSPvpEndShowTest, "BestSlayer.PvP.FinDecor")
 {
@@ -220,7 +245,7 @@ BS_TEST(FBSPvpEndShowTest, "BestSlayer.PvP.FinDecor")
 	const FBSDebordementLayout Yard = FBSDebordementLayout::Build(BSPvpTestData::Arena(), BSPvpTestData::Debordement(), 6);
 	const float X = BSPvpTestData::Debordement().FanalX;
 	const auto Flat = [](const FVector& P) { return FVector2D(P.Y / 100.0, -P.X / 100.0); }; // Unreal → sol de Godot
-	const float PerPx = FMath::Tan(Cfg.FovDeg * 0.5f * PI / 180.f) / 540.f;
+	const float PerPx = FMath::Tan(Cfg.TableFovDeg * 0.5f * PI / 180.f) / 540.f;
 	for (int32 R = 0; R < 3; ++R)
 	{
 		const EBSPvpEndResult Result = static_cast<EBSPvpEndResult>(R);
@@ -243,7 +268,14 @@ BS_TEST(FBSPvpEndShowTest, "BestSlayer.PvP.FinDecor")
 				return FVector2D(FVector::DotProduct(D, Right) / Z, 540.0 - FVector::DotProduct(D, Up) / Z);
 			};
 			const FVector Tower(-Home.Y * 100.0, Home.X * 100.0, 0.0);
-			BS_NEAR("Fanal à droite du titre", Screen(Tower).X, static_cast<double>(Cfg.FanalPx), 1.0);
+			BS_NEAR("Fanal à droite du titre", Screen(Tower).X, static_cast<double>(Cfg.FanalPx * FMath::Tan(Cfg.FovDeg * 0.5f * PI / 180.f) / 540.f / PerPx), 1.0);
+			for (const FVector2D& Fire : Yard.PitFires)
+			{
+				const FVector At(-Fire.Y * 100.0, Fire.X * 100.0, 160.0);
+				BS_TRUE("aucun brasero derrière le titre", FVector::DotProduct(At - V.Eye, V.Forward) < 0.0 || FMath::Abs(Screen(At).X) > 800.0);
+			}
+			const double SpireCm = 1325.0 * static_cast<double>(BSPvpTestData::Match().FanalLook.LookScale.Z);
+			BS_TRUE("la tour entière, flèche comprise", Screen(Tower + FVector(0.0, 0.0, SpireCm)).Y > 0.0);
 			const double FlameCm = 775.0 * static_cast<double>(BSPvpTestData::Match().FanalLook.LookScale.Z);
 			BS_TRUE("sa flamme dans l'image, tableau compris", Screen(Tower + FVector(0.0, 0.0, FlameCm)).Y > 30.0 && Screen(Tower + FVector(0.0, 0.0, FlameCm)).Y < 330.0);
 			const TArray<FBSPvpEndActor> Who = Show.Actors(Local);
@@ -274,7 +306,7 @@ BS_TEST(FBSPvpEndShowTest, "BestSlayer.PvP.FinDecor")
 					BS_TRUE("aucun ne cache l'autre", A.Slot == B.Slot || A.bDown != B.bDown || FMath::Abs(Screen(A.Feet).X - Screen(B.Feet).X) > 110.0);
 				}
 			}
-			BS_EQ("geste de victoire, une fois", Show.TakesClip() ? 1 : 0, Result == EBSPvpEndResult::Won ? 1 : 0);
+			BS_EQ("geste des vainqueurs, une fois", Show.TakesClip() ? 1 : 0, Result == EBSPvpEndResult::Draw ? 0 : 1);
 			BS_FALSE("jamais deux", Show.TakesClip());
 		}
 	}

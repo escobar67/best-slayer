@@ -36,6 +36,7 @@
 #include "PvP/BSHeroRoster.h"
 #include "PvP/BSPvpArenaActor.h"
 #include "PvP/BSPvpEffects.h"
+#include "PvP/BSPvpEnd.h"
 #include "PvP/BSPvpFanalActor.h"
 #include "PvP/BSPvpFighterEcho.h"
 #include "PvP/BSPvpGiftActor.h"
@@ -65,8 +66,6 @@ namespace BSPvpDirectorImpl
 	constexpr double LostBelowCm = 800.0;
 	/** Souffle du cadeau, au-dessus du sol (cm). */
 	constexpr double BlastUpCm = 40.0;
-	constexpr float EndSlow = 0.3f;
-	constexpr double EndSlowS = 1.5;
 	const TCHAR* const HeavySource = TEXT("pvp_curse_heavy");
 
 	FBSPvpJsonNumbers Read(const TCHAR* File, TArray<FString>& Errors)
@@ -322,7 +321,7 @@ bool ABSPvpDirector::TryStart()
 		});
 	}
 	for (FBSPvpFighter& F : Fighters) { WireFighter(F); }
-	Outline->Prepare(TeamColor(LocalTeam()), TeamColor(BSPvpTeams::At(1 - BSPvpTeams::Index(LocalTeam()))));
+	Outline->Prepare(TeamColor(LocalTeam()));
 	for (const FBSPvpFighter& F : Fighters)
 	{
 		if (F.Slot != LocalSlot && F.Body.IsValid()) { Outline->Follow(*F.Body, F.Team == LocalTeam()); }
@@ -1102,8 +1101,8 @@ void ABSPvpDirector::Finish(const FBSPvpEvent& E)
 		Rig->SetInputLocked(true);
 		if (F.Slot == LocalSlot && E.Text == TEXT("fanal")) { Rig->StartEndShot(Fanals[BSPvpTeams::Index(Lost)].Get()); }
 	}
-	UGameplayStatics::SetGlobalTimeDilation(this, BSPvpDirectorImpl::EndSlow);
-	SlowUntil = GetWorld()->GetRealTimeSeconds() + BSPvpDirectorImpl::EndSlowS;
+	UGameplayStatics::SetGlobalTimeDilation(this, BSPvpEndModel::SlowK);
+	SlowUntil = GetWorld()->GetRealTimeSeconds() + static_cast<double>(BSPvpEndModel::SlowS);
 	if (UBSProgressionSubsystem* P = Progress.Get()) { P->EndRun(); }
 	UE_LOG(LogBestSlayer, Log, TEXT("PvP : partie finie (%s), vainqueur %d, %.0f s, Fanaux %.0f %% et %.0f %%"), *E.Text, static_cast<int32>(E.Winner), Match->Clock(),
 		Match->FanalRatio(EBSPvpTeam::Rouge) * 100.f, Match->FanalRatio(EBSPvpTeam::Bleu) * 100.f);

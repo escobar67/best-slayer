@@ -9,6 +9,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/Paths.h"
+#include "PvP/BSPvpEffects.h"
 #include "PvP/BSPvpJsonNumbers.h"
 
 namespace BSPvpTeamOutlineImpl
@@ -21,7 +22,7 @@ UBSPvpTeamOutline::UBSPvpTeamOutline()
 	PrimaryComponentTick.bCanEverTick = false; // le directeur donne le pas
 }
 
-void UBSPvpTeamOutline::Prepare(const FLinearColor& Ally, const FLinearColor& Enemy)
+void UBSPvpTeamOutline::Prepare(const FLinearColor& Ally)
 {
 	if (LensMaterial || !GetOwner() || !GetOwner()->GetRootComponent() || GetNetMode() == NM_DedicatedServer)
 	{
@@ -44,7 +45,7 @@ void UBSPvpTeamOutline::Prepare(const FLinearColor& Ally, const FLinearColor& En
 	}
 	LensMaterial = UMaterialInstanceDynamic::Create(Master, this);
 	LensMaterial->SetVectorParameterValue(TEXT("AllyColor"), Ally);
-	LensMaterial->SetVectorParameterValue(TEXT("FoeColor"), Enemy);
+	LensMaterial->SetVectorParameterValue(TEXT("FoeColor"), ABSPvpEffects::Tint(Look.EnemyTint));
 	LensMaterial->SetScalarParameterValue(TEXT("Ally"), static_cast<float>(Look.AllyStencil));
 	LensMaterial->SetScalarParameterValue(TEXT("Foe"), static_cast<float>(Look.EnemyStencil));
 	LensMaterial->SetScalarParameterValue(TEXT("Bias"), Look.BiasM * 100.f);

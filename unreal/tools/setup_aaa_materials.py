@@ -544,6 +544,7 @@ def team_outline():
     mat, screen = screen_material("M_AaaTeamOutline")
     ids = unreal.SceneTextureId
     image = scene_texture(mat, ids.PPI_POST_PROCESS_INPUT0, None, -1600, -600)
+    tags = scene_texture(mat, ids.PPI_CUSTOM_STENCIL, None, -2200, -200)
     bias = scalar(mat, "Bias", 12.0, -1700, -400)
 
     def seen(uv, y):
@@ -557,8 +558,9 @@ def team_outline():
     for ring, pixels in (("A", 1.5), ("B", 3.2)):
         for i, (dx, dy) in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
             y = 300 + 400 * (i + (4 if ring == "B" else 0))
-            uv = custom(mat, "Contour d'équipe : voisin", "return Screen + float2({}, {}) * (Size.y / 1080.0) / max(Size.x, 1.0) * float2(1.0, Size.x / max(Size.y, 1.0));"
-                        .format(dx * pixels, dy * pixels), [("Screen", screen, ""), ("Size", image, "Size")], F2, -1900, y)
+            # Pas de l'étiquette, à la définition interne du rendu : au moins un pixel (allié), deux (adversaire), même agrandi par le TSR
+            uv = custom(mat, "Contour d'équipe : voisin", "return Screen + float2({}, {}) * max({} * Size.y / 1080.0, {}) / max(Size.xy, 1.0);"
+                        .format(dx, dy, pixels, 1.0 if ring == "A" else 2.0), [("Screen", screen, ""), ("Size", tags, "Size")], F2, -1900, y)
             inputs.append((ring + str(i), seen(uv, y), ""))
     em = custom(mat, "Contour d'équipe", TEAM_LOOK, inputs
                 + [("AllyColor", vector(mat, "AllyColor", (0.5, 0.63, 0.79, 1.0), -700, 900), ""), ("FoeColor", vector(mat, "FoeColor", (0.8, 0.36, 0.1, 1.0), -700, 1050), "")]

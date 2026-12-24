@@ -34,6 +34,9 @@ FBSPvpEndShowConfig FBSPvpEndShowConfig::Load(const IBSPvpNumbers& Data)
 	F(TEXT("camera.fanal_px"), C.FanalPx);
 	F(TEXT("camera.push_m"), C.PushM);
 	F(TEXT("camera.push_s"), C.PushS);
+	F(TEXT("clip_gap_s"), C.ClipGapS);
+	F(TEXT("title_delay_s"), C.TitleDelayS);
+	F(TEXT("camera.table_fov"), C.TableFovDeg);
 	F(TEXT("light.in_s"), C.LightInS);
 	F(TEXT("light.key_white"), C.KeyWhite);
 	S(TEXT("light.flame"), C.Flame);
@@ -93,7 +96,7 @@ FBSPvpLobbyShow::FView FBSPvpEndShow::View() const
 	const float Raised = bMotion ? Table * Table * (3.f - 2.f * Table) : 1.f;
 	const double P = FMath::Lerp(Cfg.PitchDeg, Cfg.TablePitchDeg, Raised) * Deg;
 	Out.Forward = ToCm(Ahead * FMath::Cos(P) + FVector(0.0, FMath::Sin(P), 0.0)).GetSafeNormal();
-	Out.VerticalFovDeg = Cfg.FovDeg;
+	Out.VerticalFovDeg = FMath::Lerp(Cfg.FovDeg, Cfg.TableFovDeg, Raised);
 	return Out;
 }
 
@@ -149,7 +152,7 @@ FBSMenuPoint FBSPvpEndShow::PointAt(const FVector& P) const
 	const FVector Right = FVector::CrossProduct(FVector(0.0, 0.0, 1.0), V.Forward).GetSafeNormal();
 	const FVector Up = FVector::CrossProduct(V.Forward, Right);
 	const FVector D = P - V.Eye;
-	const double Z = FMath::Max(FVector::DotProduct(D, V.Forward), 1.0) * FMath::Tan(Cfg.FovDeg * 0.5 * BSPvpEndShowImpl::Deg) / 540.0;
+	const double Z = FMath::Max(FVector::DotProduct(D, V.Forward), 1.0) * FMath::Tan(V.VerticalFovDeg * 0.5 * BSPvpEndShowImpl::Deg) / 540.0;
 	return FBSMenuPoint{static_cast<float>(FVector::DotProduct(D, Right) / Z), static_cast<float>(540.0 - FVector::DotProduct(D, Up) / Z)};
 }
 

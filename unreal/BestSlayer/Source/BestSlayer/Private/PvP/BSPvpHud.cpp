@@ -1263,7 +1263,7 @@ namespace BSPvpHudViewImpl
 		}
 		if (bAlert)
 		{
-			C.Rect(FBSMenuRect{Plate.X + 10.f, Plate.Bottom() - 5.f, Plate.W - 20.f, 2.f}, Pal.Alert.WithA(A));
+			C.Rect(FBSMenuRect{Plate.X + 10.f, Plate.Bottom() - 2.f, Plate.W - 20.f, 2.f}, Pal.Alert.WithA(A));
 			BSPvpDraw::TeamShape(C, true, FBSMenuRect{Plate.X + 18.f, R.Y + (R.H - 20.f) * 0.5f, 16.f, 19.f}, H.Ally.WithA(A));
 		}
 		const FBSMenuColor Ink = (E.Tone == EBSPvpTone::Ally || E.Tone == EBSPvpTone::Enemy) ? Tone : Pal.Ink;

@@ -18,6 +18,7 @@
 #include "PvP/BSPvpDirector.h"
 #include "PvP/BSPvpEffects.h"
 #include "PvP/BSPvpFanalActor.h"
+#include "PvP/BSPvpFx.h"
 #include "PvP/BSPvpJsonNumbers.h"
 #include "PvP/BSPvpLobbyStage.h"
 
@@ -28,6 +29,8 @@ namespace BSPvpEndStageImpl
 	const TCHAR* const GestureKey = TEXT("pvp_fin");
 	const TCHAR* const DownKey = TEXT("pvp_fin_terre");
 	constexpr float FallS = 0.08f;
+	/** Geste introuvable : on cesse de le demander (s). */
+	constexpr float GiveUpS = 2.f;
 
 	/** Geste de victoire du héros : sa fiche, sinon presentation.json (mêmes gestes que la fin de partie solo). */
 	FString GestureOf(const FString& HeroId)
@@ -104,12 +107,25 @@ bool ABSPvpEndStage::Build(ABSPvpDirector& Director, EBSPvpEndResult Result, boo
 		W.Place = A;
 		W.bLocal = A.Slot == Director.LocalSlot;
 		if (A.bDown) { W.DownClip = BSPvpEndStageImpl::DeathOf(F->HeroId); }
+		else
+		{
+			W.GestureClip = BSPvpEndStageImpl::GestureOf(F->HeroId);
+			W.GestureWait = Show->Cfg.ClipGapS * static_cast<float>(Posed.Num() - 1);
+		}
 		W.HeroId = F->HeroId;
 		W.Body = ABSPvpLobbyStage::PoseHero(*this, F->HeroId, Middle + A.Feet, A.Facing);
 	}
 	WashLamp = ABSPvpEffects::AddLamp(*this, bWarm ? Flame : Moon, 16.f);
 	WashLamp->SetWorldLocation(Middle + Show->WashPoint());
 
+	// Défaite : la tour qui vient de tomber rend encore ses braises, seul mouvement de l'image avec les vainqueurs
+	if (ABSPvpEffects* Brush = Result == EBSPvpEndResult::Lost && Tower->IsFallen() ? Effects.Get() : nullptr)
+	{
+		Brush->SetLayer(this, [Ground = Tower->GetActorLocation()](const FVector& Eye, float Now, FBSVfxMesh&, FBSVfxMesh& Glow, FBSVfxMesh&)
+		{
+			BSPvpFx::Embers(Glow, Eye, Ground, Now);
+		});
+	}
 	Lens->GetCameraComponent()->SetConstraintAspectRatio(false);
 	Grade(*Lens);
 	PlaceCamera();
@@ -125,6 +141,7 @@ void ABSPvpEndStage::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		if (ACharacter* Body = W.Body.Get()) { Body->Destroy(); }
 	}
 	if (ACameraActor* Lens = Camera.Get()) { Lens->Destroy(); }
+	if (ABSPvpEffects* Brush = Effects.Get()) { Brush->SetLayer(this, nullptr); }
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -181,12 +198,22 @@ void ABSPvpEndStage::StepGesture(FPosed& W, float Dt)
 	if (!Model) { return; }
 	if (W.bGesture)
 	{
-		const FString Clip = BSPvpEndStageImpl::GestureOf(W.HeroId);
-		const float Length = Model->ResolveClip(Clip).Length;
-		if (Length <= 0.f) { return; } // modèle pas encore prêt : redemandé à l'image suivante
+		W.GestureWait -= Dt;
+		if (W.GestureWait > 0.f) { return; } // son tour vient
+		const float Length = W.GestureClip.IsEmpty() ? 0.f : Model->ResolveClip(W.GestureClip).Length;
+		if (Length <= 0.f)
+		{
+			// Modèle pas encore prêt : redemandé à l'image suivante, puis abandonné
+			if (W.GestureWait < -BSPvpEndStageImpl::GiveUpS)
+			{
+				UE_LOG(LogBestSlayer, Warning, TEXT("Écran de fin : geste « %s » de %s introuvable"), *W.GestureClip, *W.HeroId);
+				W.bGesture = false;
+			}
+			return;
+		}
 		W.bGesture = false;
 		W.GestureLeft = Length;
-		Model->SetStagedClip(Clip, 0.f, BSPvpEndStageImpl::GestureKey, false);
+		Model->SetStagedClip(W.GestureClip, 0.f, BSPvpEndStageImpl::GestureKey, false);
 	}
 	else if (W.GestureLeft > 0.f)
 	{
@@ -219,7 +246,7 @@ void ABSPvpEndStage::Tick(float DeltaSeconds)
 	const bool bGestureDue = Show->TakesClip();
 	for (FPosed& W : Posed)
 	{
-		W.bGesture = W.bGesture || bGestureDue;
+		W.bGesture = W.bGesture || (bGestureDue && !W.Place.bDown);
 		StepGesture(W, DeltaSeconds);
 	}
 }

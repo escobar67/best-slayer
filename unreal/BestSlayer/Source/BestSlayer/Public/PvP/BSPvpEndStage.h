@@ -36,6 +36,7 @@ public:
 	/** Signes et noms à poser sur les héros, pour l'image en cours ; Name porte l'identifiant du héros. */
 	TArray<FBSPvpEndName> GetNames() const;
 	/** Durée de la scène nue (s). */
+	float GetTitleDelay() const { return Show ? Show->Cfg.TitleDelayS : 0.f; }
 	float GetTableDelay() const { return Show ? Show->Cfg.TableDelayS : -1.f; }
 
 protected:
@@ -51,8 +52,10 @@ private:
 		bool bLocal = false;
 		/** Geste de mort, joué d'un trait sous le noir : il est déjà à terre quand l'image vient. */
 		FString DownClip;
-		/** Geste de victoire dû, puis temps restant (s). */
+		/** Geste de victoire : son nom, dû, attente de son tour (l'un après l'autre), puis temps restant (s). */
+		FString GestureClip;
 		bool bGesture = false;
+		float GestureWait = 0.f;
 		float GestureLeft = -1.f;
 	};
 	void PlaceCamera();

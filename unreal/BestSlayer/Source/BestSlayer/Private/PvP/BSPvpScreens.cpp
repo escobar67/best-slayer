@@ -1065,7 +1065,11 @@ void UBSPvpEndWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuT
 	Stage = InStage;
 	Screen->OpenNow(); // le HUD a déjà attendu la chute du Fanal
 	Screen->SetStaged(InStage != nullptr);
-	if (InStage) { Screen->HoldTable(InStage->GetTableDelay()); }
+	if (InStage)
+	{
+		Screen->HoldTable(InStage->GetTableDelay());
+		Screen->HoldTitle(InStage->GetTitleDelay());
+	}
 }
 
 void UBSPvpEndWidget::PageTick(float Dt)

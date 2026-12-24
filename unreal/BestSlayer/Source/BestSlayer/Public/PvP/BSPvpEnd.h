@@ -64,6 +64,11 @@ namespace BSPvpEndModel
 	BESTSLAYER_API void MarkBest(TArray<FBSPvpEndPlayer>& Players);
 	/** Nom et monstres tués viennent de l'appelant (Players), le reste de la partie. */
 	BESTSLAYER_API FBSPvpEndData Gather(const FBSPvpMatch& Match, const TArray<FBSPvpEndPlayer>& Players, int32 LocalSlot);
+	/** Ralenti de fin de partie : vitesse du monde, durée réelle (s). */
+	inline constexpr float SlowK = 0.3f;
+	inline constexpr float SlowS = 1.5f;
+	/** Attente réelle avant l'écran (s) : au moins DelayS ; Fanal abattu, sa chute entière (CollapseS, ralenti compris) et un souffle. */
+	BESTSLAYER_API float OpenDelay(const FString& Reason, float DelayS, float CollapseS);
 	/** Boutons actifs : verrou passé et calme depuis le dernier appui, ou délai maximal atteint. */
 	BESTSLAYER_API bool Unlocked(float Age, float SincePress, float Lock, float Quiet, float MaxLock);
 }
@@ -118,6 +123,8 @@ public:
 	void SetStaged(bool bInStaged) { bStaged = bInStaged; }
 	/** Tableau après TableS de scène nue ; un appui le fait venir tout de suite. */
 	void HoldTable(float TableS) { TableAt = TableS; }
+	/** Titre et noms après TitleS : la scène se lit d'abord seule. */
+	void HoldTitle(float TitleS) { TitleAt = TitleS; }
 	/** L'appelant a déjà laissé passer DelayS (chute du Fanal) : l'écran paraît maintenant. */
 	void OpenNow() { Age = 0.f; }
 	/** Part du tableau entrée (0 à 1). */
@@ -154,6 +161,8 @@ private:
 	bool bUnlocked = false;
 	/** Entrée du tableau (s après l'ouverture) ; négatif : panels_delay_s. */
 	float TableAt = -1.f;
+	/** Entrée du titre et des noms (s après l'ouverture). */
+	float TitleAt = 0.f;
 	/** Appui pendant le verrou : le tableau viendra dès qu'il se lève. */
 	bool bHurry = false;
 	TArray<FBSPvpEndName> Names;

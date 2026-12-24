@@ -98,6 +98,8 @@ public:
 	FLinearColor TeamColor(EBSPvpTeam Team) const;
 	/** Partie finie : cache combattants, monstres, boss et cadeaux, éteint contours et malédictions. L'écran de fin a sa scène. */
 	void ClearCourt();
+	/** Durée de chute d'un Fanal abattu (s de jeu). */
+	float GetCollapseS() const { return Setup.Match.FanalLook.CollapseS; }
 
 	/** Le joueur quitte : l'équipe adverse gagne. */
 	void Abandon();

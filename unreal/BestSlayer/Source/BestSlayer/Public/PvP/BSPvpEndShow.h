@@ -36,6 +36,8 @@ struct BESTSLAYER_API FBSPvpEndShowConfig
 	float FanalM = 26.f, AngleDeg = 22.f, EyeM = 0.42f;
 	/** Inclinaison sur la scène nue, puis quand le tableau couvre le bas : les héros remontent, entiers au-dessus de lui. */
 	float FovDeg = 40.f, PitchDeg = 0.f, TablePitchDeg = 0.f;
+	/** Focale quand le tableau est là : plus large, la tour garde sa flèche. */
+	float TableFovDeg = 40.f;
 	/** Durée de la scène nue avant le tableau. */
 	float TableDelayS = 2.2f;
 	/** Durée du redressement. */
@@ -44,6 +46,10 @@ struct BESTSLAYER_API FBSPvpEndShowConfig
 	float FanalPx = 190.f;
 	float PushM = 0.5f, PushS = 9.f;
 	float LightInS = 0.9f, KeyWhite = 0.6f;
+	/** Le second vainqueur fait son geste après le premier (s). */
+	float ClipGapS = 0.45f;
+	/** Le titre et les noms attendent que la scène se soit posée (s). */
+	float TitleDelayS = 0.6f;
 	FString Flame = TEXT("#FFE6C4"), Moon = TEXT("#8A9BB4");
 	/** Dans l'ordre d'EBSPvpEndResult. */
 	FBSPvpEndMood Moods[3];
