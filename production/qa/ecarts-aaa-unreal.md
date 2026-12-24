@@ -128,6 +128,7 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Hub et forge, `5c706152` (PR 560) | caisse, écran, icônes, vue de jeu **7** ; hub à 2 m et lumières **6** ; compte rendu du matin **5** | E49, E50, U45, U48 à U50, U52, U53 tenus, fusion conseillée ; E104, R77, R78 à corriger d’abord |
 | Débordement, corrections, `6b9407b3` (PR 562) | **7** ; touches et arrivées d’envois **6,5** | les dix écarts tenus (E100 à E102, H64, V97, R76, S46, U105 à U107), fusion conseillée ; U111, H65, U112, E106 tenus ensuite (`bc61bd0b`, PR 564) |
 | Débordement en ligne, `d8315ef2` (PR 563) | règles, écran de l’invité, robustesse **7** | fidèle à Godot, fusion conseillée ; U108, U113, U114, S47 tenus ; E107 partiel, E108 décidé |
+| Tête finale, `3a4e0538` | **7** (musique 6,5) | S48, S49, S51, R81, R82 tenus ; S50 à écouter ; R80, T05, U23 restent ouverts |
 | Tête assemblée, `45dfd5d3` | **6 à 7** | U98 tenu, R05 à prouver sur PC, S08 fait mais mal réglé : S48 à S51 ; R81, R82 mineurs |
 | Fonderie, `287945f9` (PR 544) | **7** | R48, R49, R50, R52, R53 tenus, fusion conseillée |
 
@@ -286,7 +287,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R04](unreal-aaa-2026-12-22/1-rendu.md) | Pas de lumière rebondie par le décor | Fonderie | probable |  | partiel : réglé, à juger sur PC (aa729757) |
 | [R05](unreal-aaa-2026-12-22/1-rendu.md) | Matériau par défaut à la première attaque du boss | Fonderie | certain |  | partiel : matières préparées au lancement, effet à prouver sur le PC (P60) (45dfd5d3) |
 | [R18](unreal-aaa-2026-12-22/1-rendu.md) | Lueurs de rôle absentes | Modèles | certain |  | modèle prêt, attend E20 (d8d5c918) |
-| [S08](unreal-aaa-2026-12-22/7-sons.md) | La musique ne monte jamais en intensité | Son | certain |  | partiel : trois couches en place, réglage à revoir (S48 à S51), jamais écoutées (45dfd5d3) |
+| [S08](unreal-aaa-2026-12-22/7-sons.md) | La musique ne monte jamais en intensité | Son | certain |  | partiel : trois couches en place, montée continue réglée (3a4e0538), jamais écoutées (45dfd5d3) |
 | [B09](unreal-aaa-2026-12-22/4-boss.md) (= V18) | Boss recouvert d'un aplat orange pendant ses préparations | Intégration | certain |  | à revoir en jeu |
 | [B20](unreal-aaa-2026-12-22/4-boss.md) | Fin de victoire mal cadrée | Intégration | certain |  | à revoir en jeu |
 | [C10](unreal-aaa-2026-12-22/2-combat.md) (= B08) | Tête du boss hors cadre ou cachée par sa barre de vie au corps à corps | Intégration | certain |  | à revoir en jeu |
@@ -400,9 +401,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R45](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Coût du matériau du sol jamais mesuré | Fonderie | probable |  | ouvert |
 | [R60](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour de nuit : ennemis presque de la valeur du sol | Cour des Astres | probable |  | partiel : contre-lumière branchée, contraste à juger en jeu (6446d110) |
 | [R65](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour : coût de rendu jamais mesuré, huit braseros avec ombres | Cour des Astres | probable |  | partiel : braseros sans ombre, coût à mesurer sur le PC (6446d110) |
-| [S48](unreal-aaa-2026-12-24-tour16/33-tete-assemblee-45dfd5d3.md) | La batterie n'entre qu'au milieu de la partie | Intégration | certain |  | ouvert |
-| [S49](unreal-aaa-2026-12-24-tour16/33-tete-assemblee-45dfd5d3.md) | La pause a plus de batterie que la vague qui suit | Intégration | certain |  | ouvert |
-| [S50](unreal-aaa-2026-12-24-tour16/33-tete-assemblee-45dfd5d3.md) | Le fond seul sonne comme la piste étouffée | Intégration | probable |  | ouvert |
+| [S50](unreal-aaa-2026-12-24-tour16/33-tete-assemblee-45dfd5d3.md) | Le fond seul sonne comme la piste étouffée | Intégration | probable |  | partiel : part de brillance rendue au calme, à écouter (P61) (3a4e0538) |
 | [T05](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Images de cartes inégales | Interface | certain |  | ouvert |
 | [U18](unreal-aaa-2026-12-22/8-interface.md) | Matières unies | Hub et forge | certain |  | matières branchées et distinctes, à confirmer par une capture Unreal (0e6366ef) |
 | [U23](unreal-aaa-2026-12-23-tour5/3-interface.md) | Des objets différents partagent le même emblème, dont tous les Uniques | Interface | certain |  | ouvert, attend des images peintes (be1c2425) |
@@ -578,6 +577,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [S43](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Relève d'un allié muette | Intégration | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
 | [S45](unreal-aaa-2026-12-24-tour16/21-sons-manquants.md) | Le bourdonnement peut continuer après la fermeture de la Faille | Intégration | probable |  | revérifié dans le code, à voir en jeu (e021979f) |
 | [S47](unreal-aaa-2026-12-24-tour16/32-debordement-en-ligne-pr563.md) | Coup léger reçu sans son en coop | Réseau et coop | probable |  | revérifié dans le code, à voir en jeu (d8315ef2) |
+| [S48](unreal-aaa-2026-12-24-tour16/33-tete-assemblee-45dfd5d3.md) | La batterie n'entre qu'au milieu de la partie | Intégration | certain |  | revérifié dans le code, à voir en jeu (3a4e0538) |
+| [S49](unreal-aaa-2026-12-24-tour16/33-tete-assemblee-45dfd5d3.md) | La pause a plus de batterie que la vague qui suit | Intégration | certain |  | revérifié dans le code, à voir en jeu (3a4e0538) |
 | [T03](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Touches changées ignorées au tutoriel et à l'entraînement | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
 | [T04](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Bouton tenu à la fermeture d'un panneau : le héros agit | Tutoriel | probable |  | revérifié dans le code, à voir en jeu (0b2bb173) |
 | [T08](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | L'ambiance baisse deux fois avec le volume général | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
@@ -676,9 +677,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
 | [R46](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Kit hors LFS et fichiers générés non ignorés par git | Fonderie | certain |  | décidé : pas de LFS, le poids part avec la fusion finale en un seul commit (modèles du hub compris) (26aa987a) |
 | [R80](unreal-aaa-2026-12-24-tour16/30-hub-forge-pr560.md) | L'arme achetée est plus belle que l'arme portée | Modèles | certain |  | ouvert |
-| [R81](unreal-aaa-2026-12-24-tour16/33-tete-assemblee-45dfd5d3.md) | L'effet d'écran de l'ultime de Sévère n'est pas préparé | Intégration | certain |  | ouvert |
-| [R82](unreal-aaa-2026-12-24-tour16/33-tete-assemblee-45dfd5d3.md) | La préparation peut être cachée par un mur | Intégration | probable |  | ouvert |
-| [S51](unreal-aaa-2026-12-24-tour16/33-tete-assemblee-45dfd5d3.md) | Aucune marge autour des seuils | Intégration | certain |  | ouvert |
 | [U51](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Apostrophes droites et courbes mélangées | Hub et forge | certain |  | partiel : reste le Débordement (U110) (5c706152) |
 | [B34](unreal-aaa-2026-12-24-tour16/4-boss.md) | Barre de l'Astrarique fermée trop discrète | Intégration | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
 | [B35](unreal-aaa-2026-12-24-tour16/4-boss.md) | Mort de l'Astrarique : le son de Faille qui se referme manque | Intégration | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
@@ -760,6 +758,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R68](unreal-aaa-2026-12-24-tour16/7-arenes.md) | Radôme en solo : départ décalé de 2,5 m | Radôme | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
 | [R74](unreal-aaa-2026-12-24-tour16/15-cour-pr545.md) | Observatoire : socles des tours en boîtes nues | Cour des Astres | certain |  | revérifié dans le code, à voir en jeu (1c2fd908) |
 | [R79](unreal-aaa-2026-12-24-tour16/30-hub-forge-pr560.md) | Cœur de l'étoile de la stèle éteint | Hub et forge | certain |  | revérifié dans le code, à voir en jeu (d5127905) |
+| [R81](unreal-aaa-2026-12-24-tour16/33-tete-assemblee-45dfd5d3.md) | L'effet d'écran de l'ultime de Sévère n'est pas préparé | Intégration | certain |  | revérifié dans le code, à voir en jeu (3a4e0538) |
+| [R82](unreal-aaa-2026-12-24-tour16/33-tete-assemblee-45dfd5d3.md) | La préparation peut être cachée par un mur | Intégration | probable |  | revérifié dans le code, à voir en jeu (3a4e0538) |
 | [S11](unreal-aaa-2026-12-22/7-sons.md) | Portail de Faille sans bourdonnement | Son | certain |  | revérifié dans le code, à voir en jeu (e021979f) |
 | [S18](unreal-aaa-2026-12-23/3-sons.md) | La présence des boss monte trop peu quand ils marchent | Son | certain |  | revérifié dans le code, à voir en jeu (33417912) |
 | [S19](unreal-aaa-2026-12-23/3-sons.md) | Le boss gronde et crie encore sur l'écran de défaite | Son | probable |  | revérifié dans le code, à voir en jeu (886bfaeb) |
@@ -776,6 +776,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [S37](unreal-aaa-2026-12-23-tour8/1-sons.md) | Le soin passe devant des annonces d'attaque | Son | probable |  | revérifié dans le code, à voir en jeu (2678c834) |
 | [S44](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Impacts plafonnés à trois par image | Intégration | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
 | [S46](unreal-aaa-2026-12-24-tour16/26-debordement-hors-ligne.md) | Le cadeau ouvert joue d'autres sons | PvP | certain |  | revérifié dans le code, à voir en jeu (6b9407b3) |
+| [S51](unreal-aaa-2026-12-24-tour16/33-tete-assemblee-45dfd5d3.md) | Aucune marge autour des seuils | Intégration | certain |  | revérifié dans le code, à voir en jeu (3a4e0538) |
 | [T06](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Deux modes portent le même nom | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (32cdb996) |
 | [T07](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Phrase maladroite sur la Faille | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
 | [T09](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Refuser sonne comme choisir un héros | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
@@ -861,7 +862,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 
 - **E13** : la recherche confirme que le filet de la partie complète ne teste que la position au sol et qu'aucune hauteur mortelle n'est réglée dans le
   dépôt. Qu'un ennemi traverse vraiment le sol n'est pas établi. La correction est petite, donc à faire sans attendre.
-- **S08** : couches ajoutées le 2026-12-24, au-delà de Godot ; réglage à revoir (S48 à S51) et écoute sur le PC (P61).
+- **S08** : couches ajoutées le 2026-12-24, au-delà de Godot ; montée continue réglée (S48 à S51), écoute sur le PC (P61).
 - **R22** : le critère de teinte du Pétard est abandonné, la lumière froide l'empêche à elle seule. Seule compte la part du liseré, moins de 25 %. Risque inverse à regarder au retour du PC : le liseré avait été ajouté parce que
   les ennemis étaient noirs sur des arcades noires ; à 0,08 leur silhouette dépend maintenant de la lumière de l'arène (R01 à R08).
 - **C16** (tour 1) : les captures du matin montrent les animateurs allumés, le jeu normal les a éteints. Les images flattent donc le jeu réel.
