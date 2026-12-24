@@ -828,6 +828,7 @@ BS_TEST(FBSVfxFarStonesTest, "BestSlayer.Vfx.Sim.FarStonesAreLight")
 	const auto Look = [&](const FVector& Born, const FVector& Eye, double& Top)
 	{
 		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		S.bShowBacks = true;
 		FBSVfxMesh Glow, Dust, Solid;
 		S.Build(Born, Glow, Dust, Solid);
 		BSVfxRecipes::BrecheWave(S, C, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 500.f, 0.35f, 1.f);
@@ -845,6 +846,19 @@ BS_TEST(FBSVfxFarStonesTest, "BestSlayer.Vfx.Sim.FarStonesAreLight")
 	// V71 : la caméra qui avance ou recule ne change jamais une pierre déjà née
 	BS_EQ("Née près, vue de loin : inchangée", Look(NearEye, FarEye, Same), Near);
 	BS_EQ("Née loin, vue de près : inchangée", Look(FarEye, NearEye, Same), Far);
+	// Les faces qui tournent le dos à la caméra ne coûtent plus rien
+	FBSVfxSim Wave = BSVfxTestKit::Sim(C);
+	Wave.StartWave(BSVfxRecipes::MakeWave(C, C.SignatureOf(TEXT("contremaitre")), 7, BSVfxTestKit::Zero, 100.f, 1100.f, 1.f, 160.f, 50.f));
+	Wave.Step(0.6f);
+	const auto Cost = [&](bool bAll)
+	{
+		FBSVfxMesh Glow, Dust, Solid;
+		Wave.bShowBacks = bAll;
+		Wave.Build(FVector(-600, 0, 400), Glow, Dust, Solid);
+		return static_cast<float>(Solid.Triangles.Num() / 3);
+	};
+	const float All = Cost(true), Seen = Cost(false);
+	BS_TRUE("Onde de boss : un quart de triangles en moins", All > 900.f && Seen < All * 0.77f && Seen > All * 0.35f);
 	BS_PASS;
 }
 
@@ -857,7 +871,7 @@ BS_TEST(FBSVfxFoeBlowTest, "BestSlayer.Vfx.Sim.FoeBlowStaysOnTop")
 	BSVfxRecipes::TankSlam(S, C, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 260.f, 40.f);
 	S.Step(0.1f);
 	BS_EQ("Le coup est noté", S.GetFoeBlows().Num(), 1);
-	BS_NEAR("Au cœur du coup", FBSVfxFoeBlow::Left(S.GetFoeBlows(), FVector(130, 0, 100)), 0.3f, 0.01f);
+	BS_NEAR("Au cœur du coup", FBSVfxFoeBlow::Left(S.GetFoeBlows(), FVector(130, 0, 100)), 0.2f, 0.01f);
 	BS_NEAR("Loin du coup", FBSVfxFoeBlow::Left(S.GetFoeBlows(), FVector(900, 0, 100)), 1.f, 0.001f);
 	int32 Foes = 0;
 	for (const FBSVfxSpear& One : S.GetSpears()) { Foes += One.bFoe ? 1 : 0; }
@@ -898,7 +912,7 @@ BS_TEST(FBSVfxSignalTest, "BestSlayer.Vfx.Sim.SignalsAndFoesKeepTheirForce")
 	};
 	const float Full = Light(EMark::Hero, false);
 	BS_TRUE("De la lumière à mesurer", Full > 1.f);
-	BS_NEAR("Allié : 30 %", Light(EMark::Hero, true) / Full, 0.3f, 0.03f);
+	BS_NEAR("Allié : 20 %", Light(EMark::Hero, true) / Full, 0.2f, 0.03f);
 	BS_NEAR("Signal : entier", Light(EMark::Signal, true) / Full, 1.f, 0.001f);
 	BS_NEAR("Ennemi : entier", Light(EMark::Foe, true) / Full, 1.f, 0.001f);
 	BS_PASS;
@@ -1391,18 +1405,18 @@ BS_TEST(FBSVfxReadabilityTest, "BestSlayer.Vfx.Feedback.Readability")
 	BS_PASS;
 }
 
-BS_TEST(FBSVfxPriorityTest, "BestSlayer.Vfx.Feedback.VitalCompte")
+BS_TEST(FBSVfxPriorityTest, "BestSlayer.Vfx.Feedback.VitalHorsBudget")
 {
 	FBSFlatJson J;
 	TArray<FString> E;
 	FBSVfxReadability R;
 	BS_TRUE("Réglages", BSVfxTestData::Load(TEXT("feedback.json"), J) && R.Load(J, E));
-	for (int32 I = 0; I < 60; ++I)
+	for (int32 I = 0; I < 100; ++I)
 	{
 		BS_NEAR("Un effet vital sort toujours plein", R.Register(1, 0.0, 1.f), 1.f, 1e-6);
 	}
-	BS_EQ("Il compte pourtant dans la charge", R.Update(0.0), 2);
-	BS_NEAR("L'ambiance se tait la première", R.ScaleFor(4), 0.f, 1e-6);
+	BS_EQ("Cent effets vitaux ne chargent rien", R.Update(0.0), 0);
+	BS_NEAR("L'ambiance reste entière", R.ScaleFor(4), 1.f, 1e-6);
 	BS_PASS;
 }
 

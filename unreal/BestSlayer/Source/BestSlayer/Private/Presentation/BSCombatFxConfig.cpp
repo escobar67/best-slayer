@@ -132,6 +132,7 @@ bool FBSCombatFxConfig::Load(const FString& DataDirectory, FBSCombatFxConfig& Ou
 	const TSharedPtr<FJsonObject> NumbersJson = Sub(Root, TEXT("numbers"));
 	FBSDamageNumberConfig& N = Out.Numbers;
 	Read(NumbersJson, TEXT("merge_window_s"), N.MergeWindowS);
+	Read(NumbersJson, TEXT("merge_window_overload_s"), N.MergeWindowBusyS);
 	Read(NumbersJson, TEXT("merge_max_s"), N.MergeMaxS);
 	Read(NumbersJson, TEXT("stack_merge_s"), N.StackMergeS);
 	Read(NumbersJson, TEXT("max_height_px"), N.MaxHeightPx);
@@ -152,6 +153,26 @@ bool FBSCombatFxConfig::Load(const FString& DataDirectory, FBSCombatFxConfig& Ou
 	ReadColor(Sub(NumbersJson, TEXT("colors")), TEXT("faille"), N.Rift);
 	ReadColor(Sub(NumbersJson, TEXT("colors")), TEXT("reduced"), N.Reduced);
 	Read(NumbersJson, TEXT("reduced_ratio"), N.ReducedRatio);
+	// Placement : seulement si les aides de lisibilité du héros sont actives
+	const TSharedPtr<FJsonObject> Readable = Sub(Root, TEXT("hero_readability"));
+	const TSharedPtr<FJsonObject> LayoutJson = Sub(Readable, TEXT("numbers"));
+	bool bReadable = false;
+	bool bWanted = true;
+	if (Readable.IsValid()) { Readable->TryGetBoolField(TEXT("enabled"), bReadable); }
+	if (LayoutJson.IsValid()) { LayoutJson->TryGetBoolField(TEXT("layout"), bWanted); }
+	N.bLayout = bReadable && bWanted;
+	if (N.bLayout)
+	{
+		Read(LayoutJson, TEXT("rise_m"), N.RiseM);
+		Read(LayoutJson, TEXT("gap_px"), N.GapPx);
+		Read(LayoutJson, TEXT("hero_margin_px"), N.HeroMarginPx);
+		Read(LayoutJson, TEXT("max_up_px"), N.MaxUpPx);
+		Read(LayoutJson, TEXT("max_side_px"), N.MaxSidePx);
+		Read(LayoutJson, TEXT("over_hero_transparency"), N.OverHero);
+		Read(LayoutJson, TEXT("over_hero_fade_per_s"), N.OverHeroFadePerS);
+		Read(Sub(Readable, TEXT("hero")), TEXT("height_m"), N.HeroHeightM);
+		Read(Sub(Readable, TEXT("hero")), TEXT("width_m"), N.HeroWidthM);
+	}
 
 	// Traînées de lame du Fantassin : heroes/fantassin.json > vfx (`fantassin_fx.gd > slash`)
 	const TSharedPtr<FJsonObject> Vfx = Sub(ReadRoot(DataDirectory / TEXT("heroes/fantassin.json")), TEXT("vfx"));

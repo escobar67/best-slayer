@@ -19,6 +19,7 @@
 #include "Misc/Paths.h"
 #include "NavigationInvokerComponent.h"
 #include "ProceduralMeshComponent.h"
+#include "Vfx/BSAaaZoneDecal.h"
 
 namespace BSRadomeActorImpl
 {
@@ -123,6 +124,7 @@ void ABSRadomeArenaActor::BeginPlay()
 	{
 		Rebuild();
 	}
+	BSAaaZoneDecal::SetDay(GetWorld(), bBuilt && Layout.Look.bDayZones);
 	for (const FString& Error : BuildErrors)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("Radôme : %s"), *Error);

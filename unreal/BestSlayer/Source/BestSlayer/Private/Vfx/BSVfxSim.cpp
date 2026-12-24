@@ -31,10 +31,28 @@ namespace BSVfxSimDetail
 	const FVector2D Sharp(0.0, -1.0);
 
 	/** Bloc arraché, de base Du × Dv et de sommet Top : quatre flancs brisés à mi-hauteur, coins et arêtes déplacés par la graine, facettes de tons
-	 *  inégaux, pied sombre au contact. bFar : mêmes coins et même silhouette, sans la cassure (10 triangles au lieu de 18). */
+	 *  inégaux, pied sombre au contact. bFar : mêmes coins et même silhouette, sans la cassure (10 triangles au lieu de 18).
+	 *  Eye : les faces qui tournent franchement le dos à l'œil ne sont pas envoyées ; le bloc, fermé et opaque, les cachait déjà. */
 	void Block(FBSVfxMesh& Out, const FVector& Base, const FVector& Du, const FVector& Dv, const FVector& Top, float Pinch,
-		const FLinearColor& Side, const FLinearColor& Cap, int32 Seed, bool bFar = false)
+		const FLinearColor& Side, const FLinearColor& Cap, int32 Seed, bool bFar = false, const FVector* Eye = nullptr)
 	{
+		const FVector Heart = Base + Top * 0.45;
+		const auto Face3 = [&](const FVector& A, const FVector& B, const FVector& C, const FLinearColor& Ca, const FLinearColor& Cb, const FLinearColor& Cc)
+		{
+			if (Eye)
+			{
+				const FVector Mean = (A + B + C) / 3.0;
+				const FVector Raw = FVector::CrossProduct(B - A, C - A).GetSafeNormal();
+				const double Turned = FVector::DotProduct(Raw, (*Eye - Mean).GetSafeNormal()) * (FVector::DotProduct(Raw, Mean - Heart) < 0.0 ? -1.0 : 1.0);
+				if (Turned < -0.1) { return; } // marge : la caméra peut avancer d'une image
+			}
+			Out.Tri(A, B, C, Ca, Cb, Cc, Sharp, Sharp, Sharp);
+		};
+		const auto Face4 = [&](const FVector& A, const FVector& B, const FVector& C, const FVector& D, const FLinearColor& Low, const FLinearColor& High)
+		{
+			Face3(A, B, C, Low, Low, High);
+			Face3(A, C, D, Low, High, High);
+		};
 		const auto Jit = [Seed](int32 I, int32 Salt) { return Hash(Seed * 7 + I, Salt) - 0.5f; };
 		const FVector Corner[4] = {-Du - Dv, Du - Dv, Du + Dv, -Du + Dv};
 		const float Waist = 0.38f + 0.3f * (Jit(0, 180) + 0.5f);
@@ -55,14 +73,15 @@ namespace BSVfxSimDetail
 			const FLinearColor Dirt = Shade(Side, 0.34f * Lower), Belt = Shade(Side, 0.8f * Lower), Rise0 = Shade(Side, 0.72f * Upper), Crest = Shade(Side, 1.08f * Upper);
 			if (bFar)
 			{
-				Out.Quad(Foot[I], Foot[J], Lid[J], Lid[I], Dirt, Dirt, Crest, Crest, Sharp, Sharp, Sharp, Sharp);
+				Face4(Foot[I], Foot[J], Lid[J], Lid[I], Dirt, Crest);
 				continue;
 			}
-			Out.Quad(Foot[I], Foot[J], Mid[J], Mid[I], Dirt, Dirt, Belt, Belt, Sharp, Sharp, Sharp, Sharp);
-			Out.Quad(Mid[I], Mid[J], Lid[J], Lid[I], Rise0, Rise0, Crest, Crest, Sharp, Sharp, Sharp, Sharp);
+			Face4(Foot[I], Foot[J], Mid[J], Mid[I], Dirt, Belt);
+			Face4(Mid[I], Mid[J], Lid[J], Lid[I], Rise0, Crest);
 		}
 		const FLinearColor Worn = Shade(Cap, 0.86f);
-		Out.Quad(Lid[0], Lid[1], Lid[2], Lid[3], Cap, Worn, Cap, Worn, Sharp, Sharp, Sharp, Sharp);
+		Face3(Lid[0], Lid[1], Lid[2], Cap, Worn, Cap);
+		Face3(Lid[0], Lid[2], Lid[3], Cap, Cap, Worn);
 	}
 
 	template <typename T>
@@ -1611,24 +1630,24 @@ void FBSVfxSim::BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& S
 		if (Cut == 1)
 		{
 			// Dalle couchée de champ : large, mince, cassée en biseau
-			Block(Solid, Foot, X * 1.25, Y * 0.62, Tip * 0.92 + X * 0.35, 0.62f, S.Color, Fresh, S.Seed * 2, bFar);
+			Block(Solid, Foot, X * 1.25, Y * 0.62, Tip * 0.92 + X * 0.35, 0.62f, S.Color, Fresh, S.Seed * 2, bFar, bShowBacks ? nullptr : &LastEye);
 			return;
 		}
 		if (Cut == 2)
 		{
 			// Fourche : deux éclats inégaux sortis de la même souche
-			Block(Solid, Foot + X * 0.36, X * 0.62, Y * 0.85, Tip + X * 0.3, 0.2f, S.Color, Fresh, S.Seed * 2, bFar);
-			Block(Solid, Foot - X * 0.5, X * 0.5, Y * 0.72, Tip * 0.58 - X * 0.42, 0.34f, S.Color, Raw, S.Seed * 2 + 1, bFar);
+			Block(Solid, Foot + X * 0.36, X * 0.62, Y * 0.85, Tip + X * 0.3, 0.2f, S.Color, Fresh, S.Seed * 2, bFar, bShowBacks ? nullptr : &LastEye);
+			Block(Solid, Foot - X * 0.5, X * 0.5, Y * 0.72, Tip * 0.58 - X * 0.42, 0.34f, S.Color, Raw, S.Seed * 2 + 1, bFar, bShowBacks ? nullptr : &LastEye);
 			return;
 		}
 		if (Cut == 3)
 		{
 			// Aiguille d'un seul jet
-			Block(Solid, Foot, X * 0.8, Y, Tip + Slip, 0.14f, S.Color, Fresh, S.Seed * 2, bFar);
+			Block(Solid, Foot, X * 0.8, Y, Tip + Slip, 0.14f, S.Color, Fresh, S.Seed * 2, bFar, bShowBacks ? nullptr : &LastEye);
 			return;
 		}
-		Block(Solid, Foot, X, Y, Shoulder, 0.74f, S.Color, Raw, S.Seed * 2, bFar);
-		Block(Solid, Foot + Shoulder, X * 0.56 + Y * 0.12, Y * 0.6 - X * 0.1, Tip - Shoulder + Slip, FMath::Lerp(0.12f, 0.34f, Hash(S.Seed, 74)), Fresh, Raw, S.Seed * 2 + 1, bFar);
+		Block(Solid, Foot, X, Y, Shoulder, 0.74f, S.Color, Raw, S.Seed * 2, bFar, bShowBacks ? nullptr : &LastEye);
+		Block(Solid, Foot + Shoulder, X * 0.56 + Y * 0.12, Y * 0.6 - X * 0.1, Tip - Shoulder + Slip, FMath::Lerp(0.12f, 0.34f, Hash(S.Seed, 74)), Fresh, Raw, S.Seed * 2 + 1, bFar, bShowBacks ? nullptr : &LastEye);
 		return;
 	}
 	const FVector P[4] = {S.Base - X, S.Base - Y, S.Base + X, S.Base + Y};
@@ -1701,7 +1720,7 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Sol
 			const FVector Top = FVector(0, 0, Height + 8.f) + Radial * (Reach * 0.35f) + Side * (HalfSide * 0.45f * (Hash(Id, 93) - 0.5f));
 			const FLinearColor Stone = Mix(W.Look.Stone, W.Look.Rim, 0.12f + 0.2f * Hash(Id, 87));
 			const FLinearColor Cap = Mix(W.Look.Stone, W.Look.Rim, 0.35f + 0.4f * Hash(Id, 88));
-			Block(Solid, Base, Side * HalfSide, Radial * Reach, Top, FMath::Lerp(0.3f, 0.7f, Hash(Id, 89)), Stone, Cap, Id, bFar);
+			Block(Solid, Base, Side * HalfSide, Radial * Reach, Top, FMath::Lerp(0.3f, 0.7f, Hash(Id, 89)), Stone, Cap, Id, bFar, bShowBacks ? nullptr : &LastEye);
 			// Braise dans les joints : un segment court au pied de la dalle, côté front, une sur deux
 			if (W.Look.EmberEnergy > 0.f && Hash(Id, 90) < (Row == 0 ? 2.f : 1.f) * (bRubble ? 0.8f : W.Look.Molten > 0.f ? 0.95f : 0.62f))
 			{
