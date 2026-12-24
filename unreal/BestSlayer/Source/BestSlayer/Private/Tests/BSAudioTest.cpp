@@ -546,6 +546,30 @@ BS_TEST(FBSAudioBossAnimTest, "BestSlayer.Audio.Boss.SonsAnimationEtPresence")
 		BS_NEAR("déterministe", D, FBSAudioRules::PresenceVocalDelay(N, 6.f, 11.f), 0.0);
 	}
 	BS_TRUE("varie", FBSAudioRules::PresenceVocalDelay(0, 6.f, 11.f) != FBSAudioRules::PresenceVocalDelay(1, 6.f, 11.f));
+	// S16 : le cœur bat sous le seuil, plus vite près de la mort, et se tait au-dessus
+	{
+		const auto Beats = [&Cfg](float Life, bool bActive, float Seconds)
+		{
+			float Left = 0.f;
+			int32 Count = 0;
+			for (int32 I = 0; I < FMath::RoundToInt(Seconds * 60.f); ++I) { Count += FBSAudioRules::LowHealthBeat(Life, Cfg.Music.LowHealthRatio, bActive, 1.f / 60.f, Left) ? 1 : 0; }
+			return Count;
+		};
+		BS_EQ("silence en bonne santé", Beats(0.21f, true, 10.f), 0);
+		BS_TRUE("bat au seuil", Beats(0.2f, true, 10.f) >= 8);
+		BS_TRUE("s'accélère", Beats(0.02f, true, 10.f) > Beats(0.2f, true, 10.f) + 2);
+		BS_EQ("silence à la mort", Beats(0.f, true, 10.f), 0);
+		BS_EQ("silence hors combat", Beats(0.1f, false, 10.f), 0);
+	}
+	// S14, S11 : trois gestes de carte, trois sons ; la Faille a sa boucle
+	{
+		const FBSSoundEventDef* Hover = Cfg.FindEvent(TEXT("card_hover"));
+		const FBSSoundEventDef* Pick = Cfg.FindEvent(TEXT("card_pick"));
+		const FBSSoundEventDef* Open = Cfg.FindEvent(TEXT("offer_open"));
+		BS_TRUE("sons de cartes déclarés", Hover && Pick && Open);
+		BS_TRUE("tous différents", Hover->Files[0] != Pick->Files[0] && Open->Files[0] != Pick->Files[0] && Open->Files[0] != Hover->Files[0]);
+		BS_TRUE("bourdonnement et cœur déclarés", Cfg.FindEvent(TEXT("portal_hum")) != nullptr && Cfg.FindEvent(TEXT("low_health")) != nullptr);
+	}
 	// S13 : priorité moteur
 	BS_NEAR("P1 gardé", FBSAudioRules::EnginePriority(1), 4.f, 1e-6);
 	BS_NEAR("P4 coupé d'abord", FBSAudioRules::EnginePriority(4), 1.f, 1e-6);

@@ -392,6 +392,24 @@ float FBSAudioRules::PresenceVocalDelay(int32 N, float MinS, float MaxS)
 	return MinS + (MaxS - MinS) * Frac;
 }
 
+bool FBSAudioRules::LowHealthBeat(float Life, float Ratio, bool bActive, float Dt, float& LeftS)
+{
+	if (!bActive || Life <= 0.f || Life > Ratio)
+	{
+		LeftS = 0.f;
+		return false;
+	}
+	LeftS -= Dt;
+	if (LeftS > 0.f)
+	{
+		return false;
+	}
+	constexpr float CalmS = 1.15f;
+	constexpr float LastS = 0.75f;
+	LeftS = FMath::Lerp(LastS, CalmS, FMath::Clamp(Life / FMath::Max(Ratio, 0.001f), 0.f, 1.f));
+	return true;
+}
+
 float FBSAudioRules::EnginePriority(int32 Priority)
 {
 	return static_cast<float>(FMath::Clamp(5 - Priority, 1, 4));

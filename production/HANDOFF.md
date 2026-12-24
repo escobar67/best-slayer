@@ -11,6 +11,7 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **sons manquants** sur `-cloud` : bourdonnement de la Faille (S11), trois sons de cartes distincts (S14), battement de vie basse (S16), curseur « Voix » retiré tant qu'aucune réplique n'existe (U11). ATTEND LE PC : relancer `import_audio.py` (4 nouveaux `ue_*.wav`), puis écouter.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **mort des boss** sur `-cloud` (B33, B35) : poussière à chaque choc, vague au sol au dernier, gerbe dorée avec le carillon, Faille qui se referme pour l'Astrarique ; partie, Entraînement et invité de la coop (`ABSVfxWorld::BossCorpse`). PR 547, 548 et 549 fusionnées. À voir sur PC : force de la poussière à la mort du Contremaître.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **écarts avec Godot corrigés** sur `-cloud` (E73 à E89, B29, B31, B32, B34, B36,
   C50 à C55, H62, H63, S43, S44, U79, R68 ; choix G-01 à G-10 de `unreal/DECISIONS.md`). Nouveau : `Enemies/BSTargetSelector` (cible par menace, ennemis,

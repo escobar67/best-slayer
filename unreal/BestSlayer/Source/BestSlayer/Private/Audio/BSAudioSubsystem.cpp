@@ -201,7 +201,9 @@ void UBSAudioSubsystem::Tick(float DeltaTime)
 	}
 	TickVoices(DeltaTime);
 	TickPresence(DeltaTime);
+	TickHums(DeltaTime);
 	TickMusic(DeltaTime);
+	TickHeart(DeltaTime);
 }
 
 // --- Écoute du jeu --------------------------------------------------------------------------------------------------
@@ -1246,6 +1248,98 @@ void UBSAudioSubsystem::StartPresence(ABSBossBase* Boss)
 		P.CurrentDb.Add(PresenceStartDb);
 	}
 	Presences.Add(P);
+}
+
+void UBSAudioSubsystem::Hum(AActor* Source, const FString& EventId)
+{
+	UWorld* World = IsValid(Source) ? Source->GetWorld() : nullptr;
+	UBSAudioSubsystem* Audio = World != nullptr && World->GetNetMode() != NM_DedicatedServer ? World->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	const FBSSoundEventDef* Ev = Audio != nullptr ? Audio->Config.FindEvent(EventId) : nullptr;
+	USoundBase* Sound = Ev != nullptr && Ev->Files.Num() > 0 ? Audio->SoundFor(Ev->Files[0], TEXT("sfx")) : nullptr;
+	if (Sound == nullptr)
+	{
+		return;
+	}
+	FHum H;
+	H.Source = Source;
+	H.At = Source->GetActorLocation();
+	H.VolumeDb = Ev->VolumeDb;
+	// Spatialisée sans atténuation du moteur : le niveau selon la distance est recalculé à chaque image (TickHums)
+	H.Comp = UGameplayStatics::SpawnSoundAttached(Sound, Source->GetRootComponent(), NAME_None, FVector::ZeroVector,
+		EAttachLocation::KeepRelativeOffset, false, 0.f, 1.f, 0.f, Audio->PanOnly, nullptr, false);
+	if (H.Comp.IsValid())
+	{
+		Audio->Hums.Add(H);
+	}
+}
+
+void UBSAudioSubsystem::EndHum(const AActor* Source)
+{
+	const UWorld* World = Source != nullptr ? Source->GetWorld() : nullptr;
+	if (UBSAudioSubsystem* Audio = World != nullptr ? World->GetSubsystem<UBSAudioSubsystem>() : nullptr)
+	{
+		for (FHum& H : Audio->Hums)
+		{
+			H.bEnding = H.bEnding || H.Source.Get() == Source;
+		}
+	}
+}
+
+void UBSAudioSubsystem::TickHums(float Dt)
+{
+	const UWorld* World = GetWorld();
+	if (Hums.Num() == 0 || World == nullptr || World->IsPaused() || Dt <= 0.f)
+	{
+		return;
+	}
+	constexpr float RiseS = 0.3f;
+	constexpr float FallS = 0.5f;
+	bool bListener = false;
+	const FVector Ear = ListenerLocation(bListener);
+	const float Bus = BusLinear(TEXT("Effets"));
+	const float TrimDb = FBSAudioRules::BusTrimDb(Config, TEXT("Effets"));
+	const bool bMatchOver = Feed.IsValid() && Feed->IsOver();
+	for (int32 I = Hums.Num() - 1; I >= 0; --I)
+	{
+		FHum& H = Hums[I];
+		const AActor* Source = H.Source.Get();
+		H.bEnding = H.bEnding || bMatchOver || !IsValid(Source) || Source->IsHidden();
+		H.Fade = FMath::Clamp(H.Fade + (H.bEnding ? -Dt / FallS : Dt / RiseS), 0.f, 1.f);
+		UAudioComponent* Comp = H.Comp.Get();
+		if (!IsValid(Comp) || (H.bEnding && H.Fade <= 0.f))
+		{
+			if (IsValid(Comp))
+			{
+				Comp->Stop();
+				Comp->DestroyComponent();
+			}
+			Hums.RemoveAt(I);
+			continue;
+		}
+		if (IsValid(Source))
+		{
+			H.At = Source->GetActorLocation();
+		}
+		const float DistanceM = bListener ? static_cast<float>((H.At - Ear).Size()) / 100.f : 0.f;
+		const float Db = H.VolumeDb + TrimDb + FBSVoiceModel::AttenuationDb(DistanceM, 3, Config.SpatialFullM, Config.SpatialSilentM, PresenceStartDb);
+		Comp->SetVolumeMultiplier(BSAudioMath::DbToLinear(Db) * Bus * H.Fade);
+	}
+}
+
+void UBSAudioSubsystem::TickHeart(float Dt)
+{
+	// `music_service.gd > _update_low_health` : le fichier de Godot est privé, le battement est propre à Unreal
+	const UWorld* World = GetWorld();
+	const UBSMatchFeed* F = Feed.Get();
+	if (World == nullptr || World->IsPaused())
+	{
+		return; // figé avec la partie, il reprend où il en était
+	}
+	const bool bFight = F != nullptr && F->IsLive() && F->HasHero() && !F->IsOver() && !(F->HasDuel() && F->GetDuel().bOver) && !bHeroDead;
+	if (FBSAudioRules::LowHealthBeat(bFight ? F->GetHeroLife() : 1.f, Config.Music.LowHealthRatio, bFight, Dt, HeartLeftS))
+	{
+		PlayResolved(TEXT("low_health"), false, FVector::ZeroVector);
+	}
 }
 
 void UBSAudioSubsystem::TickPresence(float Dt)

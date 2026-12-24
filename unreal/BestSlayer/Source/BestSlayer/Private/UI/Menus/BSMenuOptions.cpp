@@ -243,7 +243,7 @@ void FBSMenuOptionsScreen::Rebuild()
 		Slide(TEXT("music"), T(TEXT("options.musique")));
 		Slide(TEXT("effects"), T(TEXT("options.effets")));
 		Slide(TEXT("ambience"), FString(TEXT("Ambiance")));
-		Slide(TEXT("voices"), FString(TEXT("Voix")));
+		// « Voix » : aucune réplique n'existe encore, le réglage reste dans la sauvegarde mais son curseur ne réglerait rien (U11)
 		Slide(TEXT("interface"), T(TEXT("options.interface")));
 	}
 	else if (Tab == 1)
