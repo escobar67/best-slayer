@@ -183,6 +183,8 @@ void UBSNetGuestRunWidget::HandleCardsNeeded(EBSOfferKind Kind, int32 Level)
 {
 	bCardsWanted = true;
 	ShownOffer.Clear();
+	// L'écran vient d'ouvrir ce rang : plus rien ne passe devant. Avant, un boss passe devant, dans sa file comme ici
+	if (FBSNetGuestWorld* World = Guest()) { World->PinOffer(BSNetGuestScreens::NextOffer(World->GetBoard().Offers, World->GetAskedOffer())); }
 }
 
 void UBSNetGuestRunWidget::HandleOpen(bool bOpen)
@@ -210,7 +212,7 @@ void UBSNetGuestRunWidget::HandleChosen(const FString& CardId, int32 Index)
 	{
 		World->ChooseCard(Index);
 	}
-	if (World) { World->PinOffer(BSNetGuestScreens::NextOffer(*Offers, World->GetAskedOffer())); }
+	if (World) { World->PinOffer(0); } // la suivante se range quand l'écran l'ouvre (HandleCardsNeeded)
 	ShownOffer.Clear();
 }
 

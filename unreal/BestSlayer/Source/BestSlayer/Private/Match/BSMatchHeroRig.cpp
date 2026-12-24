@@ -581,6 +581,7 @@ void UBSMatchHeroRig::HandleFantassinHit(AActor* Struck, const FBSHitPacket& Pac
 	Landed.Damage = FinalDamage;
 	Landed.bCrit = Packet.bCrit;
 	Landed.bArea = Packet.bArea;
+	Landed.bEmpowered = Packet.bEmpowered;
 	Landed.Tag = FName(*BSMatchPlay::HitTag(Packet.Tag));
 	Landed.DamageType = Packet.DamageType;
 	Landed.Direction = Packet.Direction;

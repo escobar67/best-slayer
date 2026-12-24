@@ -53,7 +53,12 @@ namespace BSNetGuestScreens
 	inline void PutOffer(TArray<FBSNetOffer>& Offers, const FBSNetOffer& Fresh, int32 Asked, int32 Pinned)
 	{
 		int32 At = Offers.Num();
-		if (Fresh.bBoss)
+		if (Pinned != 0 && Fresh.Id == Pinned)
+		{
+			// Retour de coupure : l'hôte renvoie tout, boss d'abord ; celle que le joueur lisait garde sa place
+			At = Offers.Num() > 0 && Offers[0].Id == Asked ? 1 : 0;
+		}
+		else if (Fresh.bBoss)
 		{
 			At = 0;
 			while (At < Offers.Num() && (Offers[At].bBoss || Offers[At].Id == Asked || Offers[At].Id == Pinned)) { ++At; }

@@ -607,6 +607,11 @@ BS_TEST(FBSNetOfferOrderTest, "BestSlayer.Net.BossOfferFirst")
 	Put(Asked, 3, false, 0, 0);
 	Put(Asked, 4, true, 1, 2);
 	BS_TRUE("ni la choisie, ni celle qui va la suivre", Is(Asked, { 1, 2, 4, 3 }));
+	TArray<FBSNetOffer> Back;
+	Put(Back, 4, true, 0, 1);
+	Put(Back, 1, false, 0, 1);
+	Put(Back, 2, false, 0, 1);
+	BS_TRUE("au retour d'une coupure, celle qu'on lisait reste devant le boss", Is(Back, { 1, 4, 2 }));
 	BS_PASS;
 }
 

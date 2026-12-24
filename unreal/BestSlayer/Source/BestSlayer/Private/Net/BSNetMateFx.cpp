@@ -47,6 +47,7 @@ void BSNetMateFx::Landed(ACharacter& Hero, UBSMatchHeroRig& Rig, const FBSMatchH
 		Packet.TagName = Hit.Tag;
 		Packet.bCrit = Hit.bCrit;
 		Packet.bArea = Hit.bArea;
+		Packet.bEmpowered = Hit.bEmpowered;
 		Packet.bPhysical = Hit.DamageType == TEXT("physique");
 		Packet.DamageType = Hit.DamageType;
 		Packet.Source = &Hero;
@@ -99,7 +100,8 @@ void BSNetMateFx::HoldPose(ACharacter& Hero, float StopMs)
 	USkeletalMeshComponent* Mesh = Hero.GetMesh();
 	UWorld* World = Hero.GetWorld();
 	if (!Mesh || !World || StopMs <= 0.f || !FBSHitstopModel::bAllowed) { return; }
-	Mesh->bPauseAnims = true;
+	// Par la vitesse, pas par la pause : l'arrêt sur coup du kit, plus court, rend la pause à sa fin et couperait la pose
+	Mesh->GlobalAnimRateScale = 0.f;
 	FTimerHandle Until;
-	World->GetTimerManager().SetTimer(Until, FTimerDelegate::CreateWeakLambda(Mesh, [Mesh]() { Mesh->bPauseAnims = false; }), StopMs / 1000.f, false);
+	World->GetTimerManager().SetTimer(Until, FTimerDelegate::CreateWeakLambda(Mesh, [Mesh]() { Mesh->GlobalAnimRateScale = 1.f; }), StopMs / 1000.f, false);
 }

@@ -612,7 +612,7 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-60. L'invité qui relance le jeu retrouve l'horloge de l'équipe**, et son entrée ne se joue pas en plein combat. L'XP d'une bourse pleine lui est dite. Les vies ne s'affichent qu'en solo : à plusieurs, relèves et retours n'en consomment pas.
 - **N-61. En ligne, le dernier coup d'une vague ne fige que son auteur.** Le temps est commun : personne ne l'arrête. Celui qui a vidé la vague sent la secousse entière, le recul de caméra et sa pose tenue 0,15 s (`feedback.json > last_kill`), les autres 40 % de la secousse. Chaque poste le juge pour son joueur.
 - **N-62. Une récompense de boss passe devant les niveaux chez l'invité aussi**, sans jamais remplacer l'offre qu'il lit. Une relance offerte par un bonus n'y sert pas, comme en solo.
-- **N-63. Un ennemi a la même apparence chez tous** : l'hôte annonce sa variante (teinte, carrure). Il recule autant sous les coups lourds de Sévère et de Brèche vus de loin que chez l'hôte.
+- **N-63. Un ennemi a la même apparence chez tous** : l'hôte annonce sa variante (teinte, carrure). Il recule autant sous les coups lourds de Sévère et de Brèche, et sous les coups renforcés du Fantassin, vus de loin que chez l'hôte.
 
 ## 10. Alignement final sur Godot
 

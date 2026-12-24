@@ -261,7 +261,9 @@ bool FBSNetHostWorld::Attach(UWorld& InWorld, const FBSNetSetup& InSetup)
 		if (!Session || !Session->World()) { return; }
 		const FSeat* Mine = FindSeat(FBSNetSlots::HostSlot);
 		const ABSMatchDirector* D = Director.Get();
-		if (Slot == FBSNetSlots::HostSlot && Mine && Mine->Body.IsValid() && D) { BSNetMateFx::HoldPose(*Mine->Body.Get(), D->GetFinale().StopMs); }
+		// Seul en ligne, il a gardé l'arrêt sur image du solo (UBSNetSubsystem::KeepWorldRunning) : pas les deux
+		const bool bShared = Session->GetSlots().Guests().Num() > 0;
+		if (bShared && Slot == FBSNetSlots::HostSlot && Mine && Mine->Body.IsValid() && D) { BSNetMateFx::HoldPose(*Mine->Body.Get(), D->GetFinale().StopMs); }
 		FBSNetSound Heard;
 		Heard.Name = TEXT("wall_slam");
 		Heard.Who = FString::FromInt(Slot);
@@ -1311,7 +1313,7 @@ void FBSNetHostWorld::ScanOffers()
 		}
 		S->KnownOffers = Open;
 		if (Open.Num() == 0) { S->bChoosing = false; } // sa dernière carte est prise : son écran se ferme
-		if (S->OverflowXp > 0)
+		if (S->OverflowXp > 0 && !S->bAbsent) // coupé, il le lira à son retour
 		{
 			PushHero(S->Slot, EBSNetHeroAct::Overflow, FString(), S->OverflowXp);
 			S->OverflowXp = 0;
