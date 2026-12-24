@@ -3,8 +3,9 @@
 (audio_cues.json > audio_overlay > music_score). Sort en erreur si une règle tombe.
 
 Par thème : durée en mesures entières ; raccord de boucle dans la dynamique du morceau, sans clic ; écart de sonie de la pause au
-plus fort (6 LU au moins) ; aigu gardé à la pause ; crête du mélange ; notes ajoutées déjà présentes dans la piste ; frappes
-ajoutées calées sur celles de la piste.
+plus fort (6 LU au moins) ; aigu gardé à la pause ; crête du mélange ; notes ajoutées déjà présentes dans la piste ; forge isolée
+à 8 ms au plus de la piste d'origine, en tout et par phrase ; pas de demi-ton tenu entre deux voix ajoutées, ni dans la partition
+(partitions.json, écrite par construire.py) ni dans le son ; tours d'un même thème différents.
 Motifs : les notes attendues dominent à l'instant attendu.
 
 Lancer : python3 unreal/tools/music/controle.py [thème…] [--json sortie.json]      (numpy, scipy, soundfile, ffmpeg)
@@ -15,14 +16,17 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+from scipy.ndimage import uniform_filter1d
 
 import motif
 from banc import RATE, loudness
-from couches import THEMES, onsets, salience
+import couches
+from couches import THEMES, salience
 
 ROOT = Path(__file__).resolve().parents[3]
 AUDIO = ROOT / "unreal/BestSlayer/Audio"
 SCORE = json.loads((ROOT / "unreal/BestSlayer/Data/audio_cues.json").read_text(encoding="utf-8"))["audio_overlay"]["music_score"]
+PARTITIONS = json.loads((Path(__file__).parent / "partitions.json").read_text(encoding="utf-8")) if (Path(__file__).parent / "partitions.json").exists() else {}
 QUIET_DB = 15.0      # sous la médiane : un trou
 
 
@@ -67,15 +71,72 @@ def foreign_share(track, layer, beats):
     return float(out.sum() / max(ours.sum(), 1e-9))
 
 
-def lag_ms(track, layer):
-    """Avance ou retard des frappes ajoutées sur celles de la piste (ms), au plus près de zéro."""
-    a, rate = onsets(track)
-    b, _ = onsets(layer)
-    n = min(len(a), len(b))
-    a, b = a[:n] - a[:n].mean(), b[:n] - b[:n].mean()
-    lags = np.arange(-14, 15)
-    values = [float(np.dot(a[20:-20], np.roll(b, -k)[20:-20])) for k in lags]
-    return float(lags[int(np.argmax(values))] * 1000 / rate), float(max(values) / np.sqrt((a ** 2).sum() * (b ** 2).sum()))
+def source_of(name):
+    """La piste d'origine, coupée et calée comme le rendu : (boucle, parties tenues, coups)."""
+    theme = couches.THEMES[name]
+    loop = couches.rolled(couches.loop_of(read(ROOT / "assets/audio/music" / (name + ".ogg")), theme), theme)
+    return (loop, *couches.separate(couches.level_ride(loop, 240.0 / theme["bpm"])))
+
+
+def forge_alone(layers, source, theme):
+    """La forge sans la batterie de la piste, sur le premier tour : couche 1 moins la part de coups, au gain lu sur la couche 0."""
+    _, held, hits = source
+    size, window = len(held), int(0.1 * RATE)
+    kept = theme.get("base_drums", couches.DRUMS_IN_BASE)
+    base = held + kept * hits
+    gain = uniform_filter1d((layers[0][:size] * base).mean(1), window) / np.maximum(uniform_filter1d((base ** 2).mean(1), window), 1e-7)
+    return layers[1][:size] - (1 - kept) * hits * gain[:, None]
+
+
+def lags_ms(track, forge, theme):
+    """Avance (moins) ou retard de la forge sur la piste d'origine, en ms : en tout, et le pire par phrase de 8 mesures assez marquée."""
+    a, rate = couches.attacks(track)
+    b, _ = couches.attacks(forge)
+    whole, _ = couches.lag_of(a, b, rate)
+    size, parts = 8 * 240.0 / theme["bpm"] * rate, []
+    for k in range(theme["bars"] // 8):
+        late, alike = couches.lag_of(a[int(k * size):int((k + 1) * size)], b[int(k * size):int((k + 1) * size)], rate)
+        if alike >= 0.15:
+            parts.append(late)
+    return whole * 1000, max(parts, key=abs, default=0.0) * 1000
+
+
+def rubs(notes, seconds):
+    """Part du temps où deux notes ajoutées tiennent ensemble à 1, 11 ou 13 demi-tons (croisement de 0,12 s toléré)."""
+    marks = np.zeros((12, int(seconds * 100) + 1), np.int32)
+    for midi, begin, length in notes:
+        for part in ((begin, begin + length - 0.12),):
+            marks[midi % 12, int(part[0] * 100):max(int(part[1] * 100), int(part[0] * 100))] = 1
+    return float(((marks * np.roll(marks, 1, axis=0)).sum(0) > 0).mean())
+
+
+def rubs_heard(layer, beats):
+    """Même question posée au son de la couche 2 : demi-mesures où deux classes voisines dépassent 0,45 du plus fort."""
+    table, _ = salience(layer, beats)
+    strong = table >= 0.45
+    return float((strong & np.roll(strong, 1, axis=1)).any(1).mean())
+
+
+def alike(samples, theme):
+    """Ressemblance de deux tours : corrélation du spectre (32 bandes) par double croche, moyenne de chaque bande retirée."""
+    passes = theme.get("passes", 1)
+    if passes < 2:
+        return []
+    step = int(15.0 / theme["bpm"] * RATE)
+    size, turns = theme["bars"] * 16, []
+    f = np.fft.rfftfreq(4096, 1 / RATE)
+    edges = np.searchsorted(f, np.geomspace(50, 14000, 33))
+    for turn in range(passes):
+        rows = []
+        for k in range(size):
+            begin = int((turn * size + k) * 15.0 / theme["bpm"] * RATE)
+            piece = samples[begin:begin + min(step, 4096)].mean(1)
+            power = np.abs(np.fft.rfft(piece * np.hanning(len(piece)), 4096)) ** 2
+            rows.append([power[a:max(b, a + 1)].sum() for a, b in zip(edges[:-1], edges[1:])])
+        rows = 10 * np.log10(np.array(rows) + 1e-6)
+        turns.append(rows - rows.mean(0))
+    return [round(float((a * b).sum() / np.sqrt((a ** 2).sum() * (b ** 2).sum())), 3)
+            for i, a in enumerate(turns) for b in turns[i + 1:]]
 
 
 def theme_report(name):
@@ -96,15 +157,22 @@ def theme_report(name):
     beats = np.arange(theme["bars"] * 4 + 1) * 60.0 / theme["bpm"]
     size = int(theme["bars"] * 240.0 / theme["bpm"] * RATE)
     foreign = foreign_share(layers[0][:size], layers[2][:size], beats)
-    lag, tight = lag_ms(layers[0][:size] + 0.5 * layers[1][:size], layers[1][:size] - 0.0)
+    source = source_of(name)
+    lag, worst = lags_ms(source[0], forge_alone(layers, source, theme), theme)
+    every = np.arange(theme["bars"] * theme.get("passes", 1) * 4 + 1) * 60.0 / theme["bpm"]
+    heard = rubs_heard(layers[2], every)
+    written = rubs(PARTITIONS[name], len(full) / RATE) if name in PARTITIONS else 1.0
+    turns = alike(full, theme)
     out = {"duree_s": round(len(full) / RATE, 2), "mesures": round(bars, 3), "bpm": tempo, "trou_s": hole, "creux_dB": round(dip, 1),
            "creux_pause_dB": round(pause_dip, 1), "clic": round(click, 2), "sonie": states, "montee_LU": round(states["plein"] - states["pause"], 1),
            "aigu_pause_dB": round(sheen, 1), "crete": round(float(np.abs(full).max()), 3), "notes_etrangeres": round(foreign, 3),
-           "decalage_ms": round(lag, 1)}
+           "decalage_ms": round(lag, 1), "pire_phrase_ms": round(worst, 1),
+           "demi_tons_ecrits": round(written, 3), "demi_tons_entendus": round(heard, 3), "tours_semblables": turns}
     rules = ((abs(bars - round(bars)) < 0.002, "durée hors mesure"), (hole == 0 and pause_hole == 0, "trou au raccord"),
              (dip > -10, "creux au raccord"), (click < 1.5, "clic au raccord"), (out["montee_LU"] >= 6.0, "montée sous 6 LU"),
              (sheen > -3.0, "pause ternie"), (out["crete"] <= 1.0, "écrêtage"), (foreign < 0.2, "notes étrangères"),
-             (abs(lag) <= 25, "forge décalée"))
+             (abs(lag) <= 8 and abs(worst) <= 8, "forge décalée"),
+             (written < 0.02 and heard < 0.1, "demi-tons entre voix"), (max(turns, default=0) < 0.8, "tours trop semblables"))
     out["errors"] = [text for ok, text in rules if not ok]
     return out
 

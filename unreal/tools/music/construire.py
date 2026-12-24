@@ -7,6 +7,8 @@
 Sources : assets/audio/music (pistes CC0 du jeu Godot, jamais modifiées) et deux banques de prises CC0 (banc.py, 2 Go téléchargés
 une fois). Sorties : unreal/BestSlayer/Audio/music/*.ogg et Audio/sfx/ue_mus_*.ogg, importées par import_audio.py.
 """
+import fcntl      # Linux et macOS
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -38,7 +40,20 @@ def theme(name):
     layers, partition, _ = couches.compose(read(name), couches.THEMES[name])
     for i, layer in enumerate(layers):
         write(OUT / "music" / "{}_{}.ogg".format(name, i), layer)
+    keep_score(name, partition.notes)
     print(name, "motif :", [(q["bar"], q["move"], len(q["notes"]), q["score"]) for q in partition.quotes], flush=True)
+
+
+def keep_score(name, notes):
+    """Notes ajoutées, relues par controle.py. Verrou : deux rendus peuvent tourner ensemble."""
+    with open(Path(__file__).parent / "partitions.json", "a+", encoding="utf-8") as book:
+        fcntl.flock(book, fcntl.LOCK_EX)
+        book.seek(0)
+        text = book.read()
+        scores = json.loads(text) if text else {}
+        scores[name] = notes
+        book.truncate(0)
+        book.write("{\n" + ",\n".join("{}: {}".format(json.dumps(k), json.dumps(scores[k], separators=(",", ":"))) for k in sorted(scores)) + "\n}\n")
 
 
 def hub():
