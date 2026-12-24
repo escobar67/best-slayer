@@ -181,6 +181,19 @@ namespace BSMenuCatalogDetail
 			}
 			Out.Maps.Insert(C, At);
 		}
+		// Même lieu à deux heures : l'heure entre dans le nom, partout où la carte se nomme
+		TArray<FString> Twins;
+		for (int32 I = 0; I < Out.Maps.Num(); ++I)
+		{
+			for (int32 J = 0; J < I; ++J)
+			{
+				if (Out.Maps[I].Label == Out.Maps[J].Label) { Twins.Add(Out.Maps[I].Label); }
+			}
+		}
+		for (FBSMenuChoice& M : Out.Maps)
+		{
+			if (Twins.Contains(M.Label) && !M.Tag.IsEmpty()) { M.Label = M.Label + FString(TEXT(" · ")) + M.Tag; }
+		}
 		if (Out.Maps.Num() == 0)
 		{
 			Errors.Add(TEXT("arena_maps.json > order vide"));
