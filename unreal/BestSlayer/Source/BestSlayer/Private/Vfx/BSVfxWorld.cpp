@@ -550,6 +550,12 @@ float ABSVfxWorld::Count(const UObject* Context, int32 Priority, float DurationS
 	return W ? W->Readability.Register(Priority, W->GetWorld()->GetTimeSeconds(), DurationS) : 1.f;
 }
 
+bool ABSVfxWorld::IsCrowded(const UObject* Context)
+{
+	const ABSVfxWorld* W = Find(Context);
+	return W && W->Readability.GetLevel() >= 2;
+}
+
 bool ABSVfxWorld::Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS)
 {
 	FBSVfxReadability& Shared = Leader.IsValid() ? Leader->Readability : Readability;

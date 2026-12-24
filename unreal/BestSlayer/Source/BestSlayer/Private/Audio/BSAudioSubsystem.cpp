@@ -1286,21 +1286,25 @@ void UBSAudioSubsystem::Hum(AActor* Source, const FString& EventId)
 	H.VolumeDb = Ev->VolumeDb;
 	// Spatialisée sans atténuation du moteur : le niveau selon la distance est recalculé à chaque image (TickHums)
 	H.Comp = UGameplayStatics::SpawnSoundAttached(Sound, Source->GetRootComponent(), NAME_None, FVector::ZeroVector,
-		EAttachLocation::KeepRelativeOffset, false, 0.f, 1.f, 0.f, Audio->PanOnly, nullptr, false);
+		EAttachLocation::KeepRelativeOffset, true, 0.f, 1.f, 0.f, Audio->PanOnly, nullptr, false); // coupée au pire avec son lieu
 	if (H.Comp.IsValid())
 	{
 		Audio->Hums.Add(H);
 	}
 }
 
-void UBSAudioSubsystem::EndHum(const AActor* Source)
+void UBSAudioSubsystem::EndHum(const AActor* Source, float FadeS)
 {
 	const UWorld* World = Source != nullptr ? Source->GetWorld() : nullptr;
 	if (UBSAudioSubsystem* Audio = World != nullptr ? World->GetSubsystem<UBSAudioSubsystem>() : nullptr)
 	{
 		for (FHum& H : Audio->Hums)
 		{
-			H.bEnding = H.bEnding || H.Source.Get() == Source;
+			if (H.Source.Get() == Source && !H.bEnding)
+			{
+				H.bEnding = true;
+				H.FallS = FMath::Clamp(FadeS, 0.05f, H.FallS);
+			}
 		}
 	}
 }
@@ -1313,7 +1317,6 @@ void UBSAudioSubsystem::TickHums(float Dt)
 		return;
 	}
 	constexpr float RiseS = 0.3f;
-	constexpr float FallS = 0.5f;
 	bool bListener = false;
 	const FVector Ear = ListenerLocation(bListener);
 	const float Bus = BusLinear(TEXT("Effets"));
@@ -1324,7 +1327,7 @@ void UBSAudioSubsystem::TickHums(float Dt)
 		FHum& H = Hums[I];
 		const AActor* Source = H.Source.Get();
 		H.bEnding = H.bEnding || bMatchOver || !IsValid(Source) || Source->IsHidden();
-		H.Fade = FMath::Clamp(H.Fade + (H.bEnding ? -Dt / FallS : Dt / RiseS), 0.f, 1.f);
+		H.Fade = FMath::Clamp(H.Fade + (H.bEnding ? -Dt / H.FallS : Dt / RiseS), 0.f, 1.f);
 		UAudioComponent* Comp = H.Comp.Get();
 		if (!IsValid(Comp) || (H.bEnding && H.Fade <= 0.f))
 		{

@@ -7,6 +7,7 @@
 #include "Combat/BSHeroCombat.h"
 #include "Combat/BSHeroCombatComponent.h"
 #include "Combat/BSHittable.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/PointLightComponent.h"
@@ -51,6 +52,49 @@ void UBSDamageNumbersWidget::NativeOnInitialized()
 	SetVisibility(ESlateVisibility::HitTestInvisible);
 }
 
+void UBSDamageNumbersWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	APlayerController* PC = GetOwningPlayer();
+	if (!Numbers || !PC || !PC->PlayerCameraManager || !GetWorld() || Numbers->GetItems().Num() == 0)
+	{
+		return;
+	}
+	const double S = FMath::Max(BSHudPaint::Scale1080(MyGeometry), 0.01f);
+	const auto Project = [&](const FVector& At, FVector2D& Out)
+	{
+		const bool bSeen = UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, At, Out, false);
+		Out = Out / S;
+		return bSeen;
+	};
+	TArray<FBSNumberView> Views;
+	for (const FBSDamageNumber& N : Numbers->GetItems())
+	{
+		FBSNumberView& V = Views.AddDefaulted_GetRef();
+		FVector2D Above;
+		V.bVisible = Project(N.At, V.Anchor) && Project(N.At + FVector(0, 0, 100), Above);
+		V.PxPerCm = V.bVisible ? static_cast<float>(FMath::Max(V.Anchor.Y - Above.Y, 0.0) * 0.01) : 0.f;
+	}
+	FBSScreenBox Hero;
+	const APawn* Pawn = PC->GetPawn();
+	const UBSMatchHeroRig* Rig = Pawn ? Pawn->FindComponentByClass<UBSMatchHeroRig>() : nullptr;
+	if (Pawn && !(Rig && Rig->IsDead()))
+	{
+		const FBSDamageNumberConfig& Cfg = Numbers->Cfg;
+		const FVector Low = Pawn->GetActorLocation() - FVector(0, 0, Pawn->GetSimpleCollisionHalfHeight());
+		const FVector Right = FRotationMatrix(PC->PlayerCameraManager->GetCameraRotation()).GetUnitAxis(EAxis::Y);
+		const FVector Mid = Low + FVector(0, 0, 100);
+		FVector2D Feet, Head, Left, Far;
+		if (Project(Low, Feet) && Project(Low + FVector(0, 0, Cfg.HeroHeightM * 100.f), Head)
+			&& Project(Mid - Right * (Cfg.HeroWidthM * 50.f), Left) && Project(Mid + Right * (Cfg.HeroWidthM * 50.f), Far))
+		{
+			const double Wide = FMath::Abs(Far.X - Left.X);
+			Hero = {Feet.X - Wide * 0.5, Head.Y, Wide, FMath::Max(Feet.Y - Head.Y, 1.0)};
+		}
+	}
+	Numbers->Arrange(static_cast<float>(GetWorld()->GetTimeSeconds()), InDeltaTime, static_cast<float>(UBSSettingsSubsystem::Current().NumberSize), Views, Hero);
+}
+
 int32 UBSDamageNumbersWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
 	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
@@ -74,10 +118,11 @@ int32 UBSDamageNumbersWidget::NativePaint(const FPaintArgs& Args, const FGeometr
 		}
 		const FText Label = FText::FromString(FString::FromInt(FMath::RoundToInt(N.Total)) + (N.bCrit ? TEXT(" !") : TEXT("")));
 		const FSlateFontInfo Sized = BSHudPaint::Sized(Font, static_cast<float>(FMath::RoundToInt(L.SizePx * S)));
-		const FLinearColor Color = BSHudPaint::WithAlpha(N.bCrit ? Numbers->Cfg.CritColor : N.Color, L.Alpha);
+		const FLinearColor Color = BSHudPaint::WithAlpha(N.bCrit ? Numbers->Cfg.CritColor : N.Color, L.Alpha * (1.f - N.Veil));
+		const FVector2D Shift = Numbers->Cfg.bLayout ? N.Offset : FVector2D(N.Side * 26.f, 0.0);
 		++Layer;
-		BSHudPaint::TextCenteredScaled(OutDrawElements, Layer, AllottedGeometry, static_cast<float>(Pos.X) + N.Side * 26.f * S,
-			static_cast<float>(Pos.Y) - L.SizePx * S * 0.5f, Label, Sized, Color, L.Pop, 3.f * S);
+		BSHudPaint::TextCenteredScaled(OutDrawElements, Layer, AllottedGeometry, static_cast<float>(Pos.X + Shift.X * S),
+			static_cast<float>(Pos.Y + Shift.Y * S) - L.SizePx * S * 0.5f, Label, Sized, Color, L.Pop, 3.f * S);
 		++Layer; // l'ombre et le texte occupent deux couches
 	}
 	return Layer;
@@ -366,6 +411,7 @@ void ABSCombatFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit, FNa
 	FVector Label = At;
 	// Au-dessus de la tête des petits, à hauteur de regard sur un boss
 	Label.Z = bOwnPoint ? At.Z + 110.0 : FMath::Min(Center.Z + Half + 15.0, At.Z + 110.0);
+	Numbers.bBusy = ABSVfxWorld::IsCrowded(this);
 	Numbers.Add(static_cast<int32>(Target.GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()), static_cast<float>(Damage), bCrit, Label,
 		Numbers.Cfg.ColorOf(Type, KeptShare(Target, Type, BlockedWithinS)));
 }

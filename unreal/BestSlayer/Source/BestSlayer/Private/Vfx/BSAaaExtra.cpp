@@ -765,21 +765,23 @@ FLinearColor BSAaaRecipes::DeathTone(EMatter Matter, const FLinearColor& Hero)
 	return BSVfxMath::Mix(Own, Hero, 0.12f);
 }
 
-void BSAaaRecipes::Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, const FVector& At, float SizeM, const FLinearColor& Color, int32 Serial, const FVector& Push)
+void BSAaaRecipes::Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, const FVector& At, float SizeM, const FLinearColor& Color, int32 Serial, const FVector& Push, float Wide)
 {
 	using namespace BSAaaExtraDetail;
-	const float K = FMath::Clamp(SizeM / 1.8f, 0.6f, 1.8f);
+	const float K = FMath::Clamp(SizeM / 1.8f, 0.6f, 1.8f) * Wide;
 	const float Tall = SizeM * 50.f;
 	const auto N = [K](float Count) { return FMath::RoundToInt(Count * K); };
+	// Élite : la gerbe part plus loin, sans quitter le corps en hauteur
+	const auto Far = [Wide](FBSVfxEmit E) { E.Speed *= Wide; return E; };
 	if (Matter == EMatter::Metal)
 	{
-		Sim.Burst(Cfg.Bursts.Scrap, Some(N(11.f), 0.8f, 0.9f, 1.f, Tall * 0.4f), At, Up, Cfg.Metal);
-		Sim.Burst(Cfg.Bursts.Sparks, Some(N(16.f), 0.9f, 0.7f, 1.f, Tall * 0.3f), At, Up, Cfg.Fire.Hot);
+		Sim.Burst(Cfg.Bursts.Scrap, Far(Some(N(11.f), 0.8f, 0.9f, 1.f, Tall * 0.4f)), At, Up, Cfg.Metal);
+		Sim.Burst(Cfg.Bursts.Sparks, Far(Some(N(16.f), 0.9f, 0.7f, 1.f, Tall * 0.3f)), At, Up, Cfg.Fire.Hot);
 	}
 	else if (Matter == EMatter::Stone)
 	{
-		Sim.Burst(Cfg.Bursts.Rock, Some(N(10.f), 0.7f, 1.6f, 1.1f, Tall * 0.5f), At, Up, Cfg.Stone);
-		Sim.Burst(Cfg.Bursts.Debris, Some(N(14.f), 0.9f, 0.8f, 1.f, Tall * 0.5f), At, Up, Cfg.Stone);
+		Sim.Burst(Cfg.Bursts.Rock, Far(Some(N(10.f), 0.7f, 1.6f, 1.1f, Tall * 0.5f)), At, Up, Cfg.Stone);
+		Sim.Burst(Cfg.Bursts.Debris, Far(Some(N(14.f), 0.9f, 0.8f, 1.f, Tall * 0.5f)), At, Up, Cfg.Stone);
 	}
 	else
 	{
@@ -790,10 +792,10 @@ void BSAaaRecipes::Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter
 		{
 			const FVector From = At + Up * static_cast<double>(Tall * (0.55f * static_cast<float>(I) - 0.4f));
 			const FVector D = (BSVfxMath::Yaw(Way, 30.f * static_cast<float>(I - 1)) + Up * static_cast<double>(0.05f + 0.12f * static_cast<float>(I))).GetSafeNormal();
-			Sim.Burst(Cfg.Bursts.Rock, Some(N(I == 1 ? 1.f : 2.f), 1.45f, I == 1 ? 4.2f : 2.6f, 1.5f, Tall * 0.14f), From, D, I == 1 ? Hide : Meat);
-			Sim.Burst(Cfg.Bursts.Rock, Some(N(2.f), 1.6f, 1.3f, 1.3f, Tall * 0.22f), From, D, Meat);
-			Sim.Burst(Cfg.Bursts.Debris, Some(N(8.f), 1.5f, 1.4f, 1.1f, Tall * 0.25f), From, D, Meat);
-			Sim.Burst(Cfg.Bursts.Smoke, Some(N(3.f), 2.8f, 0.6f * K, 0.6f, Tall * 0.15f, 1.3f), From, D, FLinearColor(0.075f, 0.012f, 0.013f));
+			Sim.Burst(Cfg.Bursts.Rock, Far(Some(N(I == 1 ? 1.f : 2.f), 1.45f, I == 1 ? 4.2f : 2.6f, 1.5f, Tall * 0.14f)), From, D, I == 1 ? Hide : Meat);
+			Sim.Burst(Cfg.Bursts.Rock, Far(Some(N(2.f), 1.6f, 1.3f, 1.3f, Tall * 0.22f)), From, D, Meat);
+			Sim.Burst(Cfg.Bursts.Debris, Far(Some(N(8.f), 1.5f, 1.4f, 1.1f, Tall * 0.25f)), From, D, Meat);
+			Sim.Burst(Cfg.Bursts.Smoke, Far(Some(N(3.f), 2.8f, 0.6f * K, 0.6f, Tall * 0.15f, 1.3f)), From, D, FLinearColor(0.075f, 0.012f, 0.013f));
 		}
 		for (int32 I = 0; I < N(6.f); ++I)
 		{
@@ -989,6 +991,81 @@ void BSAaaRecipes::ItemPickup(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVe
 		S.Ramp.Body = S.Ramp.Deep = Color;
 		Sim.Add(S);
 	}
+}
+
+void BSAaaRecipes::LevelUp(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FBSAaaLevelUpLook& Look, const FVector& Camera)
+{
+	using namespace BSAaaExtraDetail;
+	const FLinearColor White(1.f, 1.f, 1.f);
+	const FVector Eye = BSVfxMath::Flat(Camera - Feet);
+	// Colonne : trois hauts jets, puis des courts qui gardent le pied allumé ; le côté caméra reste libre pour voir le héros
+	for (int32 I = 0; I < Look.Jets; ++I)
+	{
+		const float H = BSVfxMath::Hash(I, 211);
+		const bool bTall = I < 3;
+		const float Step = bTall ? 72.f * static_cast<float>(I - 1) : 230.f * (static_cast<float>(I - 3) + 0.5f) / static_cast<float>(FMath::Max(Look.Jets - 3, 1)) - 115.f;
+		const FVector D = BSVfxMath::Yaw(Eye, 180.f + Step + 16.f * (H - 0.5f));
+		FBSVfxSpear S;
+		S.From = Feet + D * static_cast<double>(Look.RadiusCm * (0.78f + 0.3f * H)) + Up * 4.0;
+		S.Dir = Up;
+		S.LengthCm = Look.HeightCm * (I == 1 ? 1.f : bTall ? 0.72f + 0.12f * H : 0.2f + 0.2f * H);
+		S.WidthCm = Look.RadiusCm * (bTall ? 0.42f : 0.26f);
+		S.Life = Look.Seconds * (bTall ? 1.f : 0.6f);
+		S.Sweep = bTall ? 0.5f : 0.65f;
+		S.DelayS = bTall ? 0.03f * static_cast<float>(I) : Look.Seconds * 0.45f * H;
+		S.Energy = Look.Energy * (bTall ? 1.f : 0.8f);
+		S.Ramp.Core = BSVfxMath::Mix(Look.Color, White, 0.3f);
+		S.Ramp.Body = S.Ramp.Deep = Look.Color;
+		Sim.Add(S);
+	}
+	// Souffle : des langues basses, inégales, qui filent jusqu'au bord ; ni anneau ni étoile régulière
+	for (int32 I = 0; I < Look.Gusts; ++I)
+	{
+		const float H = BSVfxMath::Hash(I, 223), G = BSVfxMath::Hash(I, 227);
+		const FVector D = BSVfxMath::Yaw(FVector(1, 0, 0), 360.f * (static_cast<float>(I) + 1.4f * H) / static_cast<float>(FMath::Max(Look.Gusts, 1)));
+		FBSVfxWisp W;
+		W.From = Feet + D * static_cast<double>(Look.RadiusCm * (0.5f + 0.5f * G)) + Up * 12.0;
+		W.To = Feet + BSVfxMath::Yaw(D, 30.f) * static_cast<double>(Look.WaveCm * (0.6f + 0.4f * G)) + Up * static_cast<double>(8.f + 20.f * H);
+		W.Lift = D * 60.0 + Up * static_cast<double>(14.f + 34.f * H);
+		W.Life = Look.Seconds * (0.5f + 0.4f * H);
+		W.Tail = 0.55f;
+		W.RadiusCm = 4.f + 9.f * G;
+		W.Energy = Look.Energy * (0.35f + 0.3f * G);
+		W.DelayS = 0.08f * H;
+		W.bFree = true;
+		W.Seed = I;
+		W.Ramp.Core = Look.Color;
+		W.Ramp.Body = BSVfxMath::Mix(Look.Color, FLinearColor(0.f, 0.f, 0.f), 0.35f);
+		W.Ramp.Deep = W.Ramp.Dust = BSVfxMath::Mix(Look.Color, FLinearColor(0.f, 0.f, 0.f), 0.8f);
+		Sim.Add(W);
+	}
+	Sim.Burst(Cfg.Bursts.Smoke, Some(5, 1.1f, 0.7f, 0.8f, Look.RadiusCm, 0.45f), Feet + Up * 12.0, Up, BSVfxMath::Mix(Cfg.Stone, Look.Color, 0.15f));
+	Sim.Burst(Cfg.Bursts.Embers, Some(Look.Embers, 1.3f, 1.1f, 1.f, Look.RadiusCm), Feet + Up * 30.0, Up, Look.Color);
+	Flash(Sim, Feet + Up * 120.0, Look.Color, Look.LightEnergy, Look.LightRangeCm, Look.Seconds);
+}
+
+bool FBSAaaLevelUpLook::Load(const FBSFlatJson& Aaa, TArray<FString>& OutErrors)
+{
+	const int32 Before = OutErrors.Num();
+	const auto Need = [&](const TCHAR* Key, float& Out, float Mult)
+	{
+		const FString Path = FString(TEXT("level_up.")) + Key;
+		const float V = Aaa.NumberOr(Path, -1.f);
+		if (V < 0.f) { OutErrors.Add(Path); return; }
+		Out = V * Mult;
+	};
+	Color = BSVfxMath::HexToLinear(Aaa.TextOr(TEXT("level_up.color"), FString()), Color);
+	Need(TEXT("seconds"), Seconds, 1.f);
+	Need(TEXT("height"), HeightCm, BSVfxMath::CmPerM);
+	Need(TEXT("radius"), RadiusCm, BSVfxMath::CmPerM);
+	Need(TEXT("wave"), WaveCm, BSVfxMath::CmPerM);
+	Need(TEXT("energy"), Energy, 1.f);
+	Need(TEXT("light_energy"), LightEnergy, 1.f);
+	Need(TEXT("light_range"), LightRangeCm, BSVfxMath::CmPerM);
+	Jets = Aaa.IntOr(TEXT("level_up.jets"), Jets);
+	Gusts = Aaa.IntOr(TEXT("level_up.gusts"), Gusts);
+	Embers = Aaa.IntOr(TEXT("level_up.embers"), Embers);
+	return OutErrors.Num() == Before;
 }
 
 FString BSAaaRecipes::HeroColorKey(const FString& HeroId)

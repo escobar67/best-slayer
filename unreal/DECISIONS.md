@@ -281,6 +281,9 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **F-19. Le mur ouest est crevé sur deux travées** (nef en ruine visible derrière) et une grue dépasse du mur est : on devine où l'on regarde sans voir le ciel. Le muret et ses collisions restent entiers.
 - **F-24. Deux verrières gothiques crevées ferment deux arcades du mur sud**, sans machine ni feu : troisième repère à hauteur d'arche, et fond calme derrière les ennemis. Un appoint de 5 lux dans le sens de la lune (`character_key_lux`), réservé aux personnages, les détache quand la caméra regarde l'ouest ; la brèche est en pierre plus sombre qu'eux.
 - **F-25. En Débordement, le sol modélisé s'agrandit avec la cour (80 m) et la porte du boss est éteinte** : la teinte calmée de `decor_tame` prime, et sans décor modélisé l'ancien garde ses lumières.
+- **F-26. Le héros commence 9 m au sud, face à la porte de forge**, comme dans Godot (R66). Le Débordement garde ses départs d'équipe.
+- **F-27. Huit dalles gravées marquent les points de porte du bord** (`arena_waves.json > gate_slabs`, R67) : pierre à peine plus claire que le sol, incrustations de bronze, moins de 10 cm, sans collision. Seulement avec le décor modélisé. Quatre grilles du sol déplacées pour ne pas être recouvertes.
+- **F-28. Repère de l'est : une poche de coulée géante**, basculée vers la cour devant le pilier du milieu, à plus de 5,5 m du sol, sans collision. Ses fentes sont ambre fixe : ni le rouge du corps à corps, ni la braise animée de la porte du boss.
 - **F-20. Deux jeux de valeurs de lumière** : l'objet `kit` d'`arena_render.json` ne vaut que si le décor modélisé est importé. Sinon l'ancien décor garde ses réglages d'avant. Une matière manquante est une erreur, dite par `matin.ps1`.
 - **F-21. Feux et porte plus ambre que dans Godot** (`fire_color`, `door_color`) : ils viraient la pierre au saumon et le seuil au rouge, couleur du corps à corps. Tubes des arcades ambrés jusqu'au cœur.
 - **F-22. Coût du sol : pas touché avant une mesure sur le PC.** La formule est écrite dans trois nœuds ; la fusionner ou cuire les fissures sans profileur serait un pari. Seuil : 60 images/s avec une vague sur la RTX 4060.
@@ -456,6 +459,14 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-102. Le chiffre prend la couleur du type, gris quand la cible réduit le coup** (V82, `feedback.json > numbers`). La part gardée se calcule sur la résistance, l'armure et le bouclier de la cible, pas sur les PV retirés : un coup de grâce n'est donc jamais gris à tort.
 - **FX-103. Les dégâts des objets ont leur chiffre** (V81), chez l'hôte comme chez l'invité, jamais en double.
 - **FX-104. Le corps du héros touché s'éclaire brièvement** (V83), par la présentation et sous la limite photosensible commune ; la brûlure pulse au rythme lent de cette limite.
+- **FX-105. La montée de niveau se voit sur le héros** (V85) : colonne de jets cyan et souffles bas irréguliers jusqu'à 3 m. L'onde de Godot n'est pas reprise en cercle (règle : aucun cercle plat au sol), et le côté caméra reste dégagé pour ne pas cacher le héros.
+- **FX-106. Les chiffres de dégâts se placent comme dans Godot** (V86, `hero_readability`) : ils s'écartent les uns des autres et du héros, fusionnent plus longtemps en pleine mêlée, et un chiffre fusionné garde sa hauteur.
+- **FX-107. Les effets vitaux ne comptent plus dans le budget** (V87), comme Godot : priorité 0 ou 1 toujours jouée et jamais comptée.
+- **FX-108. La mort d'un Élite est 1,6 fois plus large** (V88, `death_burst.elite_mult`) et ne se fond jamais avec une autre mort.
+- **FX-109. Les faces cachées des pierres ne sont plus envoyées** (V63) : un quart de triangles en moins sur l'onde et le disque des boss, image inchangée. Les débris en vol gardent toutes leurs faces.
+- **FX-110. Sous le coup d'un Tank, les effets du héros gardent 20 % de leur lumière** (V69, avant 30 %) : un quart de pixels brûlés en moins dans la foule.
+- **FX-111. Au soleil, une zone se dit par son pigment** (V79, profil « day » de `feedback.json`) : sol teinté plus dense, lumière et blanc réduits. Cour de jour et Radôme, comme `telegraph_profile` dans Godot ; Fonderie et Cour de nuit inchangées. Les valeurs du matériau sont réglées à l'œil sur l'aperçu, pas recopiées.
+- **FX-112. La couronne reste lue comme une couronne** (V30) : c'est la forme exacte qui frappe. Des baies décalées sur le bord intérieur ont été essayées, sans gain mesurable à l'image floutée, donc retirées. À juger en jeu.
 
 ## 8. PvP Débordement
 

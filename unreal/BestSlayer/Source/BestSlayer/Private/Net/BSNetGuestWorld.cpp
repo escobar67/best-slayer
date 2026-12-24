@@ -615,7 +615,11 @@ void FBSNetGuestWorld::OnSlotState(const FBSNetSlotState& State, int32 Groups)
 	{
 		Profile->DuringPlay([this, &State](FBSProfileStore& Store) { Career.Note(Store, State.RunStats); });
 	}
-	if (bLevelSeen && Mine.Level > Before && !Board.bEnded) { UBSAudioSubsystem::Cue(World.Get(), TEXT("hero.level_up"), FVector::ZeroVector, FString(), false, false); }
+	if (bLevelSeen && Mine.Level > Before && !Board.bEnded)
+	{
+		UBSAudioSubsystem::Cue(World.Get(), TEXT("hero.level_up"), FVector::ZeroVector, FString(), false, false);
+		ABSAaaWorld::LevelUp(Local.GetHero());
+	}
 	bLevelSeen = true;
 	if ((Groups & (FBSNetSlotState::Forge | FBSNetSlotState::Wallet)) != 0) { ++ForgeSerial; }
 }

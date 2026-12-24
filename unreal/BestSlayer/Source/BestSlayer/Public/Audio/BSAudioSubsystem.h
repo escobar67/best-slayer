@@ -87,8 +87,8 @@ public:
 	 * Elle monte en 0,3 s, se fige avec la pause et s'éteint quand Source disparaît, est cachée, ou que la partie finit.
 	 */
 	static void Hum(AActor* Source, const FString& EventId);
-	/** Éteint la boucle de Source en fondu. */
-	static void EndHum(const AActor* Source);
+	/** Éteint la boucle de Source en FadeS (une demi-seconde au plus) : à appeler avant que Source ne parte. */
+	static void EndHum(const AActor* Source, float FadeS = 0.5f);
 
 	/** Joue l'événement d'audio.json EventId (Blueprint : « Play Sound Event »). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son", meta = (DisplayName = "Play Sound Event"))
@@ -304,6 +304,7 @@ private:
 		FVector At = FVector::ZeroVector;
 		float VolumeDb = 0.f;
 		float Fade = 0.f;
+		float FallS = 0.5f;
 		bool bEnding = false;
 	};
 	TArray<FHum> Hums;

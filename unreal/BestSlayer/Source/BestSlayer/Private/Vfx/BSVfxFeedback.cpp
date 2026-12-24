@@ -86,7 +86,10 @@ int32 FBSVfxReadability::Update(double NowS)
 float FBSVfxReadability::Register(int32 Priority, double NowS, float DurationS)
 {
 	Update(NowS);
-	// Un effet vital compte dans la charge (héros, boss, annonces), mais n'est jamais réduit
+	if (Priority <= 1)
+	{
+		return 1.f; // vital (héros, boss, annonces) : hors budget, jamais réduit (`readability_model.gd > register`)
+	}
 	const float Scale = ScaleFor(Priority);
 	if (Scale > 0.f)
 	{

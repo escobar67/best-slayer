@@ -18,6 +18,11 @@
   en solo : `Match/BSMatch{Director,HeroRig,Night,Run}`, `Waves/BSWaveFlow` (lecture), `Progression/BS{RunProgression,ProgressionSubsystem}`, `Core/BS{CoreWorldLink,ProfileStore,ProfileSubsystem}`, `Items/BS{ItemEffects,ItemFeed,ItemHurtHook,HeroItemsComponent}`.
   **Attend le PC** : compilation MSVC, vraie partie à deux avec `-BSMutators=nuit_neon`, écran de fin et points gagnés des deux côtés.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh net net_allies net_carriere net_garde core match_deroule progression` et `check-engine.sh`.
+- 2026-12-24 (Claude, fil « Améliorer le décor de la Fonderie ») : **Fonderie sous Unreal, écarts avec Godot** (R66, R67, R44, R47, tubes morts) :
+  départ du héros à 9 m au sud (`FBSArenaLayout::HeroStart`), dalles gravées aux 8 portes du bord (`dalle_porte`), poche de coulée géante à l'est
+  (`poche`), feux plus ambre (`fire_color`), tubes éteints en verre noirci. Décisions F-26 à F-28. **Attend le PC** : compilation MSVC, import du kit
+  (51 modules, matières `TubeMort` et `Bronze`), `BestSlayer.Arena.CirculationRules` avec le nouveau départ, sonde de navigation, caméra sous la poche.
+  Reproduire : `powershell -ExecutionPolicy Bypass -File unreal\tools\arena\validate-fonderie.ps1` ; au cloud, `run.sh fonderie` et `check_fonderie.py`.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **sons manquants** sur `-cloud` : bourdonnement de la Faille (S11), trois sons de cartes distincts (S14), battement de vie basse (S16), curseur « Voix » retiré tant qu'aucune réplique n'existe (U11). ATTEND LE PC : relancer `import_audio.py` (4 nouveaux `ue_*.wav`), puis écouter.
 - 2026-12-24 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **treize manques de l'interface face à Godot** (écarts U84 à U96 ; D-49 à D-54).
   Pause par-dessus les cartes, étal du marchand en écran (`UI/Hud/BSMerchantScreen`, `BSMerchantStage`), temps restant et nom de la vague, portes au bord
@@ -26,6 +31,8 @@
   **Attend le PC** : MSVC, touche Interagir tenue à la fermeture de l'étal, pause sur les cartes à la manette. **Avant toute diffusion** : relire la page
   actuelle de l'EULA d'Unreal (mentions prises dans les PDF officiels d'Epic, la page web n'a pas pu être lue) et joindre les notices tierces du dossier
   `Engine/Source/ThirdParty/Licenses`. Reste : l'invité en ligne (`BSNetGuestHud.cpp`) n'a ni temps de vague, ni portes, ni aide des touches ; U23 et T05 (images).
+- 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : PR 551 (effets), 552 (corps des ennemis) et 553 (Fonderie) fusionnées dans `-cloud`. S45 : le bourdonnement d'une Faille s'éteint avec son image (`EndHum` dans `ABSMatchMarker::Leave`). R75 : les ennemis ordinaires de l'invité retrouvent leurs variantes et leur recul. À écouter sur PC : Faille fermée, silence en une demi-seconde, sans claquement.
+- 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **Cour des Astres Morts, R73 et R74** sur `-cloud`. De jour, l'usure du sol change la teinte et presque plus la valeur : l'ombre du héros reste la tache la plus sombre. Observatoire : corps bas des tours lointaines en gradins, créneaux, toits en croupe et tourelle, plus de boîte nue. ATTEND LE PC : relancer `tools/arena/cour/build_cour.py`.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **caméra, pilon et retombée des boss** sur `-cloud` (C56, B37, B38, V91). La capsule des ennemis, des boss et des héros ignore la caméra (test Unreal `BestSlayer.Camera.World`) ; le dernier pilon et la chute du Contremaître touchent derrière un pilier, étiquette « pilon » comme dans Godot ; plus aucun héros éjecté sous un boss qui retombe ; poussière de mort continue et or plus haut. PR 550 fusionnée. À voir sur PC : héros au centre d'un Tank puis sous le Contremaître, la caméra ne bouge pas ; un mur l'avance toujours.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **mort des boss** sur `-cloud` (B33, B35) : poussière à chaque choc, vague au sol au dernier, gerbe dorée avec le carillon, Faille qui se referme pour l'Astrarique ; partie, Entraînement et invité de la coop (`ABSVfxWorld::BossCorpse`). PR 547, 548 et 549 fusionnées. À voir sur PC : force de la poussière à la mort du Contremaître.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **écarts avec Godot corrigés** sur `-cloud` (E73 à E89, B29, B31, B32, B34, B36,
@@ -198,7 +205,7 @@
   acteur `ABSAaaWorld`) : planches animées, déformation de l'air, laser et bile de la Mère-Crachat, crochet et cœur ouvert du
   Recycleur, zones de danger, coups et morts par matière, choc au mur, silhouette du héros derrière un obstacle, contour, auras,
   coup de lentille d'ultime, arrivées des héros. Réglages : `unreal/BestSlayer/Data/vfx_aaa.json`. Matériaux :
-  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-104 : `unreal/DECISIONS.md`, section 7.
+  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-112 : `unreal/DECISIONS.md`, section 7.
   Relecteurs neufs : 6, 6,5, 6,7, 6, 7, 7,1, puis quatre fois 7,4/10 (plafond des aperçus hors moteur), remarques corrigées après chaque tour ; retours du contrôle qualité (V04 à V39) repris.
   Faille de partie (E19) : vraie déchirure violette (`Vfx/BSAaaRift`) à la place des deux sphères.
   **Jamais compilé avec MSVC ni vu en jeu.** **Attend le PC** : sens des décalques de zone, mode de réfraction, place du
@@ -293,8 +300,8 @@
   Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 16, comparaison avec Godot**, code contre code, tous les
-  blocs sauf le Débordement. Règles et valeurs presque partout fidèles. Fusions conseillées : PR 544 à 550, 552. À
-  reprendre d'abord : C56 (la caméra bute sur les ennemis), B37, B38, E90, E91, E93. Rapports : `production/qa/unreal-aaa-2026-12-24-tour16/`. Rien vu en jeu.
+  blocs sauf le Débordement. Règles et valeurs presque partout fidèles. Fusions conseillées : PR 544 à 553. À
+  reprendre d'abord : E90, E91, E93, S45. Corrigés depuis (8239523d) : C56, B37, B38, V91. Rapports : `production/qa/unreal-aaa-2026-12-24-tour16/`. Rien vu en jeu.
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 15** : Fonderie (PR 539) 6,5 à 7, Cour des Astres Morts
   (PR 522) 7, jour et observatoire 6, coop (PR 541) 6 à 7, effets (PR 540, eea1b265) 7, boss 6,5, Débordement (PR 543) 7, bots 6. Fusions
   conseillées. À reprendre d'abord : E69, U75 (coop), R53 (sol du Débordement). Rien vu en jeu.
