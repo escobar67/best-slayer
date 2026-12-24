@@ -90,3 +90,18 @@ Mêmes cinq stations, même mannequin, même départ, mêmes positions, même ai
 - Compilation MSVC et version livrée.
 - Sons : aucun nouveau fichier, rien d'écouté.
 - Navigation manette : lue dans le code et sur `forge-4-3-manette.jpg`, pas jouée.
+
+## Suite : PR 565 (`d5127905`), sept écarts revérifiés
+
+Diff lu en entier, trois aperçus regardés ; hub_forge 23/23, menus 27/27, pvp 77/77, `check_models.py` 53 modèles sans écart. Jamais vu dans Unreal.
+
+- **E104 tenu** : l'alerte a sa propre clé, et une planche absente est signalée.
+- **R77 tenu** : `bare_slots` déclare les emplacements voulus ; tout autre reste signalé, même avant le PC.
+- **R78 tenu sur aperçu** : braises dans les gerçures, plus de carrés ni de nappe rose. Les charbons du foyer restent bruns, à juger en capture.
+- **R79 tenu** : l'étoile a sa texture d'émission, le contrôle refuse toute lueur sans texture.
+- **U109 tenu** : le nom de la station visée monte au-dessus du mannequin, sans saut.
+- **U110 tenu** : apostrophe typographique à la mesure comme au dessin, dans tout l'écran du Débordement.
+- **E105 tenu** : candélabres et rondache arrêtent le héros.
+- Ajout utile : `matin.ps1 -Retour` ouvre le hub, prend 12 captures et mesure le temps d'image.
+
+Notes (plafond 7 sans Unreal) : hub à 2 m 7 ; compte rendu du matin 7.

@@ -92,8 +92,9 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P53 | Après `setup_play_materials.py` : zones de foudre et de Faille côte à côte dans la Cour de jour ; mêlée contre cinq ennemis serrés | bleu et violet distingués aussitôt ; chaque chiffre se rattache à sa cible | V92, V93, V98, V99 |
 | P54 | Cour de jour, de haut et à hauteur de héros | ombre du héros nette ; le sol se lit comme un plein jour, sans paraître uni ni terne | R61, R73 |
 | P55 | Coop à deux avec de la latence : invité contre la Mère-Crachat, dernier coup d'une vague, étal, deux niveaux d'affilée | aucun accroc sur les œufs ; pose figée brève sans glissement ; mêmes ennemis et même étal que l'hôte | E96, E98, R75, U99, U101 |
-| P56 | Hub, captures à la main (`matin.ps1` ne l'ouvre pas) : départ, atelier, éclair du mannequin, foyer et stèle à 2 m ; temps d'image | vrais modèles et matières ; ombres sans fuite ; étoile de la stèle allumée ; bois pas trop clair | U45 à U48, R78, R79 |
+| P56 | Hub, dossier `hub/` des preuves (`matin.ps1 -Retour`, PR 565) : départ, atelier, éclair du mannequin, foyer et stèle à 2 m ; temps d'image | vrais modèles et matières ; ombres sans fuite ; étoile de la stèle allumée ; bois pas trop clair ; charbons du foyer pas trop bruns | U45 à U48, R78, R79 |
 | P57 | Débordement : test `PvP.World.ExplosionEpargneEnvoyeur`, puis au moins quatre envois adverses pendant une vague, néons gris chaud | test vert ; signe et couleur de l'envoyeur lisibles en foule ; aucun néon ambre | E100, V97, R76 |
+| P58 | Débordement : Entrée réglée sur une action du héros, puis un envoi ; un monstre poussé hors de la cour | la touche affichée envoie, et elle seule ; le monstre revient dans sa moitié | U112, E106 |
 
 ## Ensuite
 
