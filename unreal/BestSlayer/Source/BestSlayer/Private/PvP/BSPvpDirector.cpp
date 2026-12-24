@@ -333,7 +333,7 @@ bool ABSPvpDirector::TryStart()
 	{
 		int32 Count[2] = {0, 0};
 		for (const FBSPvpFighter& F : Fighters) { ++Count[BSPvpTeams::Index(F.Team)]; }
-		Run->LootParty = FMath::Max(Count[0], Count[1]);
+		Run->ShareLootBy(FMath::Max(Count[0], Count[1]));
 	}
 	Smiths.OnForm = [Weak = TWeakObjectPtr<ABSPvpDirector>(this)](int32 Who, const FBSTransformationDef& Form)
 	{

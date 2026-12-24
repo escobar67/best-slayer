@@ -149,11 +149,16 @@ void UBSProfileSubsystem::Deinitialize()
 
 bool UBSProfileSubsystem::HandleHeartbeat(float /*DeltaTime*/)
 {
-	// Peut tomber en plein combat : un fichier tenu attendra la minute suivante plutôt que de figer l'image
-	Disk->bPatient = false;
-	Store->TouchLock();
-	Disk->bPatient = true;
+	// Peut tomber en plein combat : un fichier tenu attendra la minute suivante
+	DuringPlay([](FBSProfileStore& Profile) { Profile.TouchLock(); });
 	return true;
+}
+
+void UBSProfileSubsystem::DuringPlay(TFunctionRef<void(FBSProfileStore&)> Work)
+{
+	Disk->bPatient = false;
+	Work(*Store);
+	Disk->bPatient = true;
 }
 
 void UBSProfileSubsystem::RecordMatch(EBSMatchResult Result, const FBSMatchMeasures& Measures)

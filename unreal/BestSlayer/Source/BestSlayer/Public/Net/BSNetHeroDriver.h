@@ -4,6 +4,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Net/BSNetHeroPredictor.h"
 #include "Net/BSNetMotion.h"
+#include "Net/BSNetPuppetGauge.h"
 #include "Net/BSNetMessages.h"
 #include "Net/BSNetSnapshot.h"
 #include "BSNetHeroDriver.generated.h"
@@ -82,9 +83,11 @@ public:
 	/** Montre le héros à la part Alpha (0 à 1) du tick en cours, décalé de Offset (m). */
 	void Present(double Alpha, const FVector& Offset);
 
-	/** Remet le héros en jeu, pieds en FeetAt (cm), protégé ProtectionS secondes, avec cette part de PV. */
+	/** Lâche tout ce qu'il faisait (charge, garde, tirs en vol), le temps que son joueur revienne. */
+	void Rest();
 	/** Le rend intouchable au moins Seconds, sans rien changer d'autre (retour d'une coupure). */
 	void Shelter(float Seconds);
+	/** Remet le héros en jeu, pieds en FeetAt (cm), protégé ProtectionS secondes, avec cette part de PV. */
 	void Respawn(const FVector& FeetAt, float ProtectionS, float HealthRatio);
 
 	// --- Hôte ---
@@ -171,7 +174,7 @@ private:
 	/** Réaction demandée par l'hôte, jouée avec la vitesse qui suit. */
 	bool bStaggerPending = false;
 	/** Ticks pendant lesquels la jauge de l'hôte n'est pas suivie : l'ultime prédit vient de la vider. */
-	int32 GaugeHold = 0;
+	FBSNetPuppetGauge GaugeHold;
 	float GravityMult = 1.f;
 	/** PV max ajoutés au Fantassin pour égaler ceux de l'hôte. */
 	float HealthAdded = 0.f;

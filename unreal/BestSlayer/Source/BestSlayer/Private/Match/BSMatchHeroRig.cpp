@@ -171,25 +171,29 @@ void UBSMatchHeroRig::WithKit(TFn&& Fn) const
 
 void UBSMatchHeroRig::PressAttack()
 {
-	if (!bInputLocked)
-	{
-		WithKit([](auto& K) { K.PressAttack(); });
-	}
+	if (bInputLocked) { return; }
+	Commands.Pressed |= FBSMatchCommands::Attack;
+	WithKit([](auto& K) { K.PressAttack(); });
 }
 
 void UBSMatchHeroRig::PressDash()
 {
-	if (!bInputLocked) { WithKit([](auto& K) { K.PressDash(); }); }
+	if (bInputLocked) { return; }
+	Commands.Pressed |= FBSMatchCommands::Dash;
+	WithKit([](auto& K) { K.PressDash(); });
 }
 
 void UBSMatchHeroRig::PressJump()
 {
-	if (!bInputLocked) { WithKit([](auto& K) { K.PressJump(); }); }
+	if (bInputLocked) { return; }
+	Commands.Pressed |= FBSMatchCommands::Jump;
+	WithKit([](auto& K) { K.PressJump(); });
 }
 
 void UBSMatchHeroRig::SetAttackHeld(bool bHeld)
 {
 	const bool bOn = bHeld && !bInputLocked;
+	Commands.bAttackHeld = bOn;
 	if (UBSSevereKitComponent* S = Severe.Get()) { S->SetAttackHeld(bOn); }
 	if (UBSDemain9KitComponent* D = Demain9.Get()) { D->SetAttackHeld(bOn); }
 	if (UBSBrecheComponent* B = Breche.Get()) { B->SetAttackHeld(bOn); }
@@ -199,6 +203,7 @@ void UBSMatchHeroRig::SetAttackHeld(bool bHeld)
 void UBSMatchHeroRig::PressSkill()
 {
 	if (bInputLocked) { return; }
+	Commands.Pressed |= FBSMatchCommands::Skill;
 	if (UBSSevereKitComponent* S = Severe.Get()) { S->PressSkill(); }
 	if (UBSDemain9KitComponent* D = Demain9.Get()) { D->PressSkill(); }
 	if (UBSBrecheComponent* B = Breche.Get()) { B->PressSkill(); }
@@ -208,6 +213,7 @@ void UBSMatchHeroRig::PressSkill()
 void UBSMatchHeroRig::PressUltimate()
 {
 	if (bInputLocked) { return; }
+	Commands.Pressed |= FBSMatchCommands::Ultimate;
 	if (UBSSevereKitComponent* S = Severe.Get()) { S->PressUltimate(); }
 	if (UBSDemain9KitComponent* D = Demain9.Get()) { D->PressUltimate(); }
 	if (UBSBrecheComponent* B = Breche.Get()) { B->PressUltimate(); }
@@ -226,6 +232,8 @@ void UBSMatchHeroRig::SetAim(float YawDeg, float PitchDeg)
 	if (!bInputLocked)
 	{
 		LookYaw = YawDeg;
+		Commands.AimYaw = YawDeg;
+		Commands.AimPitch = PitchDeg;
 		WithKit([YawDeg, PitchDeg](auto& K) { K.SetAimYaw(YawDeg); K.SetAimPitch(PitchDeg); });
 	}
 }
@@ -237,7 +245,16 @@ void UBSMatchHeroRig::SetAimAssist(bool bOn)
 
 void UBSMatchHeroRig::AbandonCharge()
 {
+	Commands.Pressed |= FBSMatchCommands::Abandon;
 	WithKit([](auto& K) { K.AbandonCharge(); });
+}
+
+FBSMatchCommands UBSMatchHeroRig::TakeCommands()
+{
+	FBSMatchCommands Out = Commands;
+	Out.Move = HeldMove;
+	Commands.Pressed = 0;
+	return Out;
 }
 
 void UBSMatchHeroRig::ReleaseAttack(const AActor* Actor)
@@ -261,6 +278,7 @@ void UBSMatchHeroRig::SetInputLocked(bool bLocked)
 	{
 		SetMove(FVector::ZeroVector);
 		SetAttackHeld(false);
+		Commands.Pressed = FBSMatchCommands::Abandon;
 		WithKit([](auto& K) { K.StandDown(); });
 	}
 }
@@ -398,6 +416,12 @@ int32 UBSMatchHeroRig::TakeDamageDealt()
 	return Out;
 }
 
+bool UBSMatchHeroRig::WasStruck() const
+{
+	constexpr double FreshS = 0.1; // le directeur relève les PV à l'image suivante
+	return GetWorld() && GetWorld()->GetTimeSeconds() - StruckAt < FreshS;
+}
+
 int32 UBSMatchHeroRig::TakeHealthLost()
 {
 	const int32 Out = FMath::FloorToInt(HealthLost);
@@ -426,7 +450,9 @@ void UBSMatchHeroRig::NoteDealt(const FString& Tag, int32 Damage)
 {
 	if (FBSNetForeseen::IsGuessing()) { return; } // coup deviné par l'invité : compté quand l'hôte le confirme
 	DamageDealt += Damage;
-	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NoteDealt(Tag, Damage); }
+	// Le relevé de fin est celui du joueur de ce poste, pas la somme de l'équipe
+	UBSMatchFeed* Feed = Body.IsValid() && Body->IsLocallyControlled() ? UBSMatchFeed::Of(this) : nullptr;
+	if (Feed) { Feed->NoteDealt(Tag, Damage); }
 }
 
 void UBSMatchHeroRig::PlayImpact(const FBSMatchHit& Hit)
@@ -437,6 +463,7 @@ void UBSMatchHeroRig::PlayImpact(const FBSMatchHit& Hit)
 	{
 		return;
 	}
+	const UBSAudioSubsystem::FAside Low(this, AsideDb);
 	// Pas de limite ici : FBSVoiceModel (4 voix par son, doublons proches) garde un grand balayage lisible
 	const FVector At = Target->GetActorLocation();
 	if (Hit.bCrit) { PlaySound(TEXT("hero.crit"), At); }
@@ -508,7 +535,7 @@ void UBSMatchHeroRig::WatchUltimate()
 {
 	// Jauge pleine puis vidée : l'ultime vient de partir, quel que soit le kit
 	const float Now = GetUltimate();
-	if (SeenUltimate >= 0.f && SeenUltimate < 1.f && Now >= 1.f && Body.IsValid() && Body->IsPlayerControlled())
+	if (SeenUltimate >= 0.f && SeenUltimate < 1.f && Now >= 1.f && Body.IsValid() && Body->IsPlayerControlled() && Body->IsLocallyControlled())
 	{
 		// Pleine : la manette et l'oreille le disent, l'œil reste au combat
 		Rumble(TEXT("crit"));
@@ -573,6 +600,7 @@ void UBSMatchHeroRig::PlaySound(FName Event, const FVector& At) const
 {
 	if (!Event.IsNone())
 	{
+		const UBSAudioSubsystem::FAside Low(this, AsideDb);
 		UBSAudioSubsystem::Cue(this, Event.ToString(), At, HeroId.ToString());
 	}
 }
@@ -668,6 +696,7 @@ void UBSMatchHeroRig::NoteHurt(bool bLanded, bool bReadDodge, const AActor* Sour
 	{
 		return;
 	}
+	StruckAt = GetWorld() ? GetWorld()->GetTimeSeconds() : StruckAt;
 	if (bSounds) { PlaySound(TEXT("hero.hurt"), GetOwner()->GetActorLocation()); }
 	RumbleBy(Trauma);
 	OnHurt.Broadcast(Source ? Source->GetActorLocation() : From);
@@ -715,6 +744,11 @@ void UBSMatchHeroRig::Respawn(const FVector& Location, float InvulnerabilityS, f
 }
 
 // --- Duel entre héros -----------------------------------------------------------------------------------------------
+
+void UBSMatchHeroRig::SetGuardLead(float Seconds)
+{
+	if (UBSBrecheComponent* B = Breche.Get()) { B->SetGuardLead(Seconds); }
+}
 
 bool UBSMatchHeroRig::DescribeDuel(const FVector& FromCm, FBSHeroDuelState& Out) const
 {
@@ -879,6 +913,17 @@ void UBSMatchHeroRig::Heal(float Amount)
 	if (Items) { Items->HealHero(Amount); }
 }
 
+UBSHeroItemsComponent* UBSMatchHeroRig::GetItems() const
+{
+	return Body.IsValid() ? Body->FindComponentByClass<UBSHeroItemsComponent>() : nullptr;
+}
+
+int32 UBSMatchHeroRig::GetBreaths() const
+{
+	const UBSHeroItemsComponent* Items = GetItems();
+	return Items && Items->GetEffects() ? Items->GetEffects()->GetBreaths() : 0;
+}
+
 FBSMatchVitals UBSMatchHeroRig::GetVitals() const
 {
 	FBSMatchVitals Out;
@@ -900,7 +945,7 @@ FBSMatchVitals UBSMatchHeroRig::GetVitals() const
 		Out.Ultimate = F->GetKit().GetGauge().Charge;
 		Out.SkillCooldown = F->GetKit().CooldownLeft();
 	}
-	const UBSHeroItemsComponent* Items = Body.IsValid() ? Body->FindComponentByClass<UBSHeroItemsComponent>() : nullptr;
+	const UBSHeroItemsComponent* Items = GetItems();
 	if (Items && Items->GetEffects()) { Out.BreathKillsLeft = Items->GetEffects()->GetState().BreathKillsLeft; }
 	return Out;
 }
@@ -927,7 +972,7 @@ void UBSMatchHeroRig::RestoreVitals(const FBSMatchVitals& Kept)
 		F->MutableKit().GetGauge().SetCharge(Kept.Ultimate);
 		F->MutableKit().RestoreCooldown(Kept.SkillCooldown);
 	}
-	if (UBSHeroItemsComponent* Items = Body.IsValid() ? Body->FindComponentByClass<UBSHeroItemsComponent>() : nullptr) { Items->RestoreBreath(Kept.BreathKillsLeft); }
+	if (UBSHeroItemsComponent* Items = GetItems()) { Items->RestoreBreath(Kept.BreathKillsLeft); }
 	DamageDealt = 0;
 	HealthLost = 0.f;
 	LastHealth = -1.f;
@@ -946,6 +991,7 @@ void UBSMatchHeroRig::TakeSpecial(const FString& Special, const FString& SourceI
 		if (UBSHeroItemsComponent* Items = UBSHeroItemsComponent::Ensure(*Hero, HeroId))
 		{
 			if (!Items->OnItemHit.IsBoundToObject(this)) { Items->OnItemHit.AddUObject(this, &UBSMatchHeroRig::HandleItemHit); }
+			if (bToldDeaths) { Items->FollowToldDeaths(); }
 			Items->AddSpecial(Special);
 		}
 	}

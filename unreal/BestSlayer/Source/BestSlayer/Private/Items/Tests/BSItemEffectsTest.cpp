@@ -521,6 +521,48 @@ BS_TEST(FBSItemFxCoverage, "BestSlayer.Items.Effects.EveryGenericSpecialIsHandle
 	BS_PASS;
 }
 
+BS_TEST(FBSItemFxToldDeath, "BestSlayer.Items.Effects.ToldDeaths")
+{
+	// Copie d'un héros en ligne : l'hôte tient sa vie
+	BSItemEffectsTestUtil::FArenaDouble A;
+	A.Wear(TEXT("last_breath"));
+	A.AddFoe(3.0, 0.0);
+	FBSItemHurtHook Hook(A.Effects);
+	FBSHeroHurtView Blow;
+	Blow.Damage = 500.f;
+	Hook.bToldDeaths = true;
+	BS_FALSE("sa mort n'est jamais annulée ici", Hook.PreventHeroDeath(Blow));
+	BS_EQ("et rien ne se montre", A.Cues.Num(), 0);
+	A.Effects.Breathe();
+	BS_NEAR("sauvetage annoncé : 1 PV", A.Health, 1.0, 1e-5);
+	BS_EQ("avec son onde", A.CuesOf(TEXT("last_breath"), EBSItemCue::Burst), 1);
+	BS_EQ("compté pour l'annonce", A.Effects.GetBreaths(), 1);
+	A.Health = 20.f;
+	Hook.bToldDeaths = false;
+	A.Effects.Reset();
+	BS_TRUE("chez l'hôte, la cape décide", Hook.PreventHeroDeath(Blow) && A.Effects.GetBreaths() == 2);
+	BS_PASS;
+}
+
+BS_TEST(FBSItemFeedToldKill, "BestSlayer.Items.Feed.ToldKill")
+{
+	BSItemEffectsTestUtil::FArenaDouble A;
+	A.Wear(TEXT("kill_burst"));
+	const uint64 Dead = A.AddFoe(0.0, 0.0);
+	A.AddFoe(1.0, 0.0);
+	FBSItemFeed Feed(A.Effects, FBSItemFeedRules::ForHero(TEXT("severe")));
+	const FBSItemFeedFrame Still;
+	Feed.NoteKill(Dead, FVector(0, 0, 0), TEXT(""));
+	Feed.Advance(Still);
+	BS_EQ("la mort annoncée souffle les voisins", A.Hits(TEXT("kill_burst")), 1);
+	Feed.Advance(Still);
+	BS_EQ("une seule fois", A.Hits(TEXT("kill_burst")), 1);
+	Feed.NoteKill(Dead, FVector(0, 0, 0), TEXT("kill_burst"));
+	Feed.Advance(Still);
+	BS_EQ("tué par un effet : pas de chaîne", A.Hits(TEXT("kill_burst")), 1);
+	BS_PASS;
+}
+
 BS_TEST(FBSItemFeedMelee, "BestSlayer.Items.Feed.MeleeAndRanged")
 {
 	BSItemEffectsTestUtil::FArenaDouble A;

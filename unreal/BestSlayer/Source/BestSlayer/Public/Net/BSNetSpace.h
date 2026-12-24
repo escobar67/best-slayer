@@ -32,4 +32,12 @@ namespace BSNetSpace
 		const double S = FMath::Sin(A);
 		return FVector(-S * Move.X - C * Move.Y, C * Move.X - S * Move.Y, 0.0);
 	}
+	/** Inverse de MoveToUnreal. */
+	inline FVector2D MoveToNet(const FVector& Dir, double YawRad)
+	{
+		const double A = YawToDeg(YawRad) * (3.14159265358979323846 / 180.0);
+		const double C = FMath::Cos(A);
+		const double S = FMath::Sin(A);
+		return FVector2D(C * Dir.Y - S * Dir.X, -C * Dir.X - S * Dir.Y);
+	}
 }

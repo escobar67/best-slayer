@@ -17,6 +17,9 @@ struct FBSPlayerProgress;
 class BESTSLAYER_API FBSPvpForge
 {
 public:
+	FBSPvpForge() = default;
+	FBSPvpForge(const FBSPvpForge&) = delete; // MSVC instancie la copie d'une classe exportée : interdite par les TUniquePtr
+	FBSPvpForge& operator=(const FBSPvpForge&) = delete;
 	void Open(UWorld& World, int32 InLocalSlot);
 	/** Plus de forge pour personne ; AccessOf répond « fermée ». */
 	void Close();

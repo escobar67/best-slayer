@@ -22,6 +22,7 @@ Code de retour : 0 sans erreur, 1 s'il reste une ERREUR, 2 si l'outil lui-même 
 | Paramètre d'UFUNCTION ou d'événement Blueprint du nom d'un membre | C4458 dans le .gen.cpp |
 | Format de `Printf` et `UE_LOG` (`%s` sans `*`, `%d` avec un réel) | erreur de compilation |
 | Règles d'UHT : spécificateur inconnu, types refusés, conteneurs imbriqués, membre privé exposé, RPC sans Reliable, .generated.h mal placé, noms en double | échec d'UHT |
+| Classe exportée qui garde des `TUniquePtr` dans un conteneur sans interdire sa copie | C2280 de MSVC |
 | Rétrécissement dans `{}`, adresse d'un temporaire, tableau de taille variable | C2397, C2102, C2131 |
 | Classe UCLASS restée abstraite | C2259 dans le .gen.cpp |
 | Fonction ou catégorie de log déclarée, citée, mais sans corps nulle part | LNK2019 |

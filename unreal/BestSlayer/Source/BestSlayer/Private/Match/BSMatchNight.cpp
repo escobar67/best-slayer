@@ -53,12 +53,20 @@ ABSMatchNight::ABSMatchNight()
 ABSMatchNight* ABSMatchNight::Fall(ABSMatchDirector& Director, const FBSFlatJson& MutatorsJson, const FBSFlatJson& BossesJson, float FadeS)
 {
 	UWorld* World = Director.GetWorld();
-	ABSMatchNight* Night = World ? World->SpawnActor<ABSMatchNight>(ABSMatchNight::StaticClass(), FTransform::Identity) : nullptr;
+	const UBSMatchHeroRig* Rig = Director.GetRig();
+	ABSMatchNight* Night = World && Rig && Rig->GetOwner() ? FallFor(*World, *Rig->GetOwner(), MutatorsJson, BossesJson, FadeS) : nullptr;
+	if (Night) { Night->Match = &Director; }
+	return Night;
+}
+
+ABSMatchNight* ABSMatchNight::FallFor(UWorld& World, AActor& HeroBody, const FBSFlatJson& MutatorsJson, const FBSFlatJson& BossesJson, float FadeS)
+{
+	ABSMatchNight* Night = World.SpawnActor<ABSMatchNight>(ABSMatchNight::StaticClass(), FTransform::Identity);
 	if (!Night)
 	{
 		return nullptr;
 	}
-	Night->Match = &Director;
+	Night->Lone = &HeroBody;
 	Night->Tuning.Load(MutatorsJson);
 	Night->FadeTime = FMath::Max(FadeS, 0.05f);
 	if (const ABSVfxWorld* Vfx = ABSVfxWorld::Find(Night)) { Night->CandelaPerEnergy = Vfx->GetConfig().CandelaPerEnergy; }
@@ -220,7 +228,7 @@ FLinearColor ABSMatchNight::GlowOf(const AActor& Foe)
 void ABSMatchNight::TickLamps(float Dt)
 {
 	const ABSMatchDirector* D = Match.Get();
-	const AActor* Hero = D && D->GetRig() ? D->GetRig()->GetOwner() : nullptr;
+	const AActor* Hero = D && D->GetRig() ? D->GetRig()->GetOwner() : Lone.Get();
 	const float K = FMath::Clamp(Age / FadeTime, 0.f, 1.f);
 	HeroLamp->SetVisibility(Hero != nullptr);
 	if (!Hero)
@@ -237,13 +245,20 @@ void ABSMatchNight::TickLamps(float Dt)
 	};
 	TArray<FFoe> Foes;
 	const FVector Here = Hero->GetActorLocation();
-	for (const TWeakObjectPtr<ABSBossBase>& Boss : D->GetBosses())
+	const auto Light = [&Foes, &Here](const ABSBossBase* Boss, const ABSEnemyBase* Enemy)
 	{
-		if (Boss.IsValid() && !Boss->IsDead()) { Foes.Add({Boss.Get(), 0.0}); }
+		if (Boss && !Boss->IsDead()) { Foes.Add({Boss, 0.0}); }
+		if (Enemy && !Enemy->IsDead()) { Foes.Add({Enemy, FVector::DistSquared(Enemy->GetActorLocation(), Here)}); }
+	};
+	if (D)
+	{
+		for (const TWeakObjectPtr<ABSBossBase>& Boss : D->GetBosses()) { Light(Boss.Get(), nullptr); }
+		for (const TWeakObjectPtr<ABSEnemyBase>& Enemy : D->GetEnemies()) { Light(nullptr, Enemy.Get()); }
 	}
-	for (const TWeakObjectPtr<ABSEnemyBase>& Enemy : D->GetEnemies())
+	else
 	{
-		if (Enemy.IsValid() && !Enemy->IsDead()) { Foes.Add({Enemy.Get(), FVector::DistSquared(Enemy->GetActorLocation(), Here)}); }
+		for (TActorIterator<ABSBossBase> It(GetWorld()); It; ++It) { Light(*It, nullptr); }
+		for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It) { Light(nullptr, *It); }
 	}
 	Foes.Sort([](const FFoe& A, const FFoe& B) { return A.Gap < B.Gap; });
 	TArray<uint32> Nearest;

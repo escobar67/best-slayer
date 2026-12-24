@@ -726,6 +726,9 @@ BS_TEST(FBSNetInputRulesTest, "BestSlayer.Net.InputRules")
 	const FBSNetInputFrame Tame = BSNetInputCodec::AsReceived(Wild);
 	BS_TRUE("direction bornée à 1", Tame.Move.X * Tame.Move.X + Tame.Move.Y * Tame.Move.Y <= 1.0001);
 	BS_EQ("boutons inconnus effacés", Tame.Buttons, static_cast<int32>(FBSNetInputFrame::AllButtons));
+	// Charge lâchée derrière un menu : l'appui « lâcher » fait le trajet comme les autres
+	Wild.Buttons = FBSNetInputFrame::Drop | FBSNetInputFrame::Skill;
+	BS_EQ("charge lâchée", BSNetInputCodec::AsReceived(Wild).Buttons, static_cast<int32>(FBSNetInputFrame::Drop | FBSNetInputFrame::Skill));
 	BS_PASS;
 }
 
@@ -836,6 +839,11 @@ BS_TEST(FBSNetSpaceTest, "BestSlayer.Net.Space")
 		const FVector Right = BSNetSpace::MoveToUnreal(FVector2D(1.0, 0.0), Yaw);
 		BS_NEAR("avancer", (Fwd - BSNetSpace::DirToUnreal(GodotFwd)).Size(), 0.0, 1e-9);
 		BS_NEAR("aller à droite", (Right - BSNetSpace::DirToUnreal(GodotRight)).Size(), 0.0, 1e-9);
+		// Les gestes de l'hôte reviennent dans la même trame que ceux d'un invité
+		const FVector2D Stick(0.6, -0.35);
+		const FVector2D Again = BSNetSpace::MoveToNet(BSNetSpace::MoveToUnreal(Stick, Yaw), Yaw);
+		BS_NEAR("manche aller-retour x", Again.X, Stick.X, 1e-6);
+		BS_NEAR("manche aller-retour y", Again.Y, Stick.Y, 1e-6);
 	}
 	BS_PASS;
 }

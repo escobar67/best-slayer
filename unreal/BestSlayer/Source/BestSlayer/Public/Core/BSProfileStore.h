@@ -175,8 +175,8 @@ public:
 	void BeginMulti(const std::string& Id);
 	/** Retour après un redémarrage : la progression notée reprend au lieu d'être comptée perdue. */
 	void ResumeMulti(const std::string& Id);
-	/** Fin de vague : note la progression, au cas où le jeu serait coupé. */
-	void NoteMulti(const FBSSaveValue& Run);
+	/** Fin de vague : note la progression, au cas où le jeu serait coupé. Faux si le fichier résiste : à refaire un peu plus tard. */
+	bool NoteMulti(const FBSSaveValue& Run);
 	/** Fin de la partie : gains appliqués une seule fois. */
 	FBSMetaReport RecordMulti(EBSMatchResult Result, const FBSSaveValue& Run);
 	/** Lancement ou retour refusé : une progression restée d'une partie coupée compte comme une défaite. */
