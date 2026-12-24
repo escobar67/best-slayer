@@ -527,6 +527,7 @@ void UBSProgressionSubsystem::DropForKill(const FVector& Feet, const FBSKillLoot
 		return;
 	}
 	SpawnGem(Feet, Loot.Xp, false);
+	if (bXpOnly) { return; }
 	for (const FHeroEntry& H : Heroes)
 	{
 		SpawnLoot(Feet, H.Slot, Run->RollDrops(H.Slot, Loot.bElite ? TEXT("elite") : TEXT("normal"), Wave, Loot.Affix), false);
@@ -545,6 +546,7 @@ void UBSProgressionSubsystem::DropForBoss(const FVector& Feet, int32 Xp, int32 W
 		return;
 	}
 	SpawnGem(Feet, Xp, true);
+	if (bXpOnly) { return; }
 	for (const FHeroEntry& H : Heroes)
 	{
 		SpawnLoot(Feet, H.Slot, Run->RollDrops(H.Slot, TEXT("boss"), Wave), true);
@@ -620,6 +622,7 @@ void UBSProgressionSubsystem::SpawnLoot(const FVector& Feet, int32 Slot, const T
 			continue;
 		}
 		P->OwnerSlot = Slot;
+		P->SetActorHiddenInGame(Slot != LocalSlot); // le lot d'un autre héros ne se ramasse pas : le montrer tromperait
 		P->Resource = Def.Id;
 		P->Value = Amount;
 		P->Magnet.AccelCm = Tuning.MagnetAccel * 100.f;

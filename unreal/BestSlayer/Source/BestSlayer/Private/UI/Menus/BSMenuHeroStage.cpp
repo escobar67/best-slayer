@@ -56,7 +56,10 @@ void BSMenuHeroStage::PaintArt(IBSMenuCanvas& C, const FBSMenuHeroStage& Stage)
 		const float ArtH = IBSMenuCanvas::Height * Scale;
 		const float ArtW = ArtH * Aspect;
 		const float Center = ListRight(W) + Room * 0.5f;
-		const float SetupCenter = FMath::Min(FullW * 0.5f + 24.f, (W - 72.f - SetupWidth(W)) * 0.5f);
+		// Près du bord en 16:9 ; écran très large : au milieu de la place libre, sinon un grand vide le sépare de la colonne
+		const float Middle = (W - 72.f - SetupWidth(W)) * 0.5f;
+		const float Near = FMath::Min(FullW * 0.5f + 24.f, Middle);
+		const float SetupCenter = Near + (Middle - Near) * FMath::Clamp((W - 1920.f) / 400.f, 0.f, 1.f);
 		const float X = Center + (SetupCenter - Center) * SlideK - ArtW * 0.5f + 24.f * (1.f - Alpha) - 40.f * SlideK * FMath::Clamp((1800.f - W) / 200.f, 0.f, 1.f);
 		// Posé sur le même sol : c'est le haut qui descend
 		const FBSMenuRect R{X, IBSMenuCanvas::Height - ArtH, ArtW, ArtH};

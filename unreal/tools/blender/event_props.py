@@ -221,6 +221,21 @@ class Prop(forge.Boss):
     tex = 2048
     max_tris = 16000
     glow_strength = 1.0
+    # Penché : (z0, k) ; au-dessus de z0, y recule de (z - z0) * k (vers l'avant, -Y). None : droit.
+    lean = None
+
+    def leaned(self, p):
+        """Point (x, y, z) tel que la posture penchée le déplace."""
+        x, y, z = p
+        if self.lean and z > self.lean[0]:
+            y -= (z - self.lean[0]) * self.lean[1]
+        return Vector((x, y, z))
+
+    def add_bm(self, bm, kind, bone, bevel=0.0, recalc=True, smooth=False):
+        if self.lean:
+            for v in bm.verts:
+                v.co = self.leaned(v.co)
+        return super().add_bm(bm, kind, bone, bevel, recalc, smooth)
 
 
 def arch(w, h, n=8):
@@ -432,12 +447,12 @@ def build_marchand():
         between(B, (0.62 + math.cos(a) * 0.07, cy + 0.12 + math.sin(a) * 0.07, h + 0.24),
                 (0.62 + math.cos(a) * 0.07, cy + 0.12 + math.sin(a) * 0.07, h + 0.50), 0.01, "f_fer", "root", sides=4)
     # balance de fer : pied, fléau, deux plateaux (le bras mécanique la tient)
-    bx, by = -0.25, cy - 0.05
-    zb = h + 0.62   # fléau tenu en l'air par la pince, plateaux au-dessus du comptoir
+    bx, by = -0.48, cy - 0.12   # tendue à côté du masque, à hauteur de poitrine, au-dessus du comptoir
+    zb = 1.42   # fléau tenu en l'air par la pince, plateaux au-dessus du comptoir
     torus(B, 0.03, 0.008, (bx, by, zb + 0.06), "f_fer", "root", rot=(90, 0, 0), U=10, V=4)
     between(B, (bx, by, zb), (bx, by, zb + 0.05), 0.012, "f_fer", "root", sides=6)
     between(B, (bx - 0.26, by, zb - 0.02), (bx + 0.26, by, zb + 0.02), 0.016, "f_fer", "root", sides=6)
-    for sx, zz in ((-1, 0.60), (1, 0.64)):
+    for sx, zz in ((-1, zb - h - 0.02), (1, zb - h + 0.02)):
         for k in range(3):
             a = math.radians(120 * k)
             between(B, (bx + sx * 0.26, by, h + zz), (bx + sx * 0.26 + math.cos(a) * 0.07, by + math.sin(a) * 0.07,
@@ -445,18 +460,24 @@ def build_marchand():
         cyl(B, 0.08, 0.02, (bx + sx * 0.26, by, h + zz - 0.25), "f_rouille", "root", sides=12, r2=0.06)
     # --- Le Marchand, derrière la malle : silhouette étroite et haute, épaules carrées, cape qui tombe jusqu'au sol
     mx, my = -0.05, 0.42
-    # manteau long, étroit, cintré à la taille
-    loft(B, [(mx, my + 0.02, 0.0), (mx, my, 0.50), (mx, my - 0.02, 1.00), (mx, my - 0.05, 1.30), (mx, my - 0.07, 1.50),
-             (mx, my - 0.08, 1.58)],
-         [(0.30, 0.24), (0.24, 0.19), (0.20, 0.16), (0.24, 0.16), (0.27, 0.15), (0.10, 0.09)], "coat", "root",
-         sides=16, power=2.6, res=2)
-    # cape : grande étoffe accrochée aux épaules, qui tombe derrière lui jusqu'au sol, bas déchiré
-    rag(B, 0.78, 1.52, (mx, my + 0.10, 1.56), "coat", "root", rot=(-6, 0, 180), teeth=4, curl=0.22, thick=0.05, seed=2,
-        rows=5)
-    # épaules carrées : épaulettes rembourrées et col haut
-    for sx in (-1, 1):
-        forge.sph_plate(B, (mx + sx * 0.25, my - 0.06, 1.50), (0.15, 0.17, 0.10), (0, 360), (-20, 80), 0.03, "coat",
-                        "root", nu=12, nv=4, lip=0.2)
+    # penché sur sa malle : tout le haut du corps avance (la tête passe au-dessus du bord arrière du comptoir)
+    B.lean = (1.05, 0.30)
+    # manteau d'une seule masse souple : long, évasé au sol, épaules rondes
+    loft(B, [(mx, my + 0.03, 0.0), (mx, my, 0.50), (mx, my - 0.02, 1.00), (mx, my - 0.05, 1.30), (mx, my - 0.07, 1.50),
+             (mx, my - 0.08, 1.60)],
+         [(0.36, 0.30), (0.27, 0.22), (0.21, 0.17), (0.25, 0.18), (0.29, 0.19), (0.12, 0.10)], "coat", "root",
+         sides=20, power=2.2, res=3)
+    # plis du manteau : côtes d'étoffe qui cassent la masse lisse du bas
+    for k, (dx, top) in enumerate(((-0.17, 0.95), (-0.06, 0.80), (0.07, 0.90), (0.18, 0.75))):
+        between(B, (mx + dx * 1.35, my - 0.30 + abs(dx) * 0.35, 0.03), (mx + dx, my - 0.19 + abs(dx) * 0.3, top), 0.028,
+                "coat", "root", sides=6, r2=0.012)
+    # bandoulière de cuir en travers du buste, sacoche à la hanche
+    between(B, (mx + 0.20, my - 0.15, 1.55), (mx - 0.20, my - 0.20, 1.06), 0.03, "leather", "root", sides=6)
+    box(B, (0.16, 0.08, 0.14), (mx - 0.24, my - 0.20, 1.00), "leather", "root", bevel=0.015)
+    # pèlerine : cloche d'étoffe sur les épaules, qui tombe jusqu'aux coudes et arrondit la silhouette
+    loft(B, [(mx, my - 0.07, 1.64), (mx, my - 0.06, 1.52), (mx, my - 0.03, 1.36), (mx, my, 1.18)],
+         [(0.15, 0.13), (0.30, 0.22), (0.37, 0.28), (0.40, 0.31)], "coat", "root", sides=20, power=2.2, res=2,
+         caps=(False, False))
     loft(B, [(mx, my - 0.07, 1.52), (mx, my - 0.06, 1.68)], [(0.17, 0.15), (0.15, 0.13)], "scarf", "root", sides=14,
          caps=(False, False))
     # écharpe de laine grise : pan qui tombe sur la poitrine (pas de rouge : réservé au corps à corps)
@@ -491,12 +512,14 @@ def build_marchand():
     # bras mécanique (droite, -X) : épaule de fer, pistons, coude à engrenage, pince fermée sur le fléau de la balance
     # le bras sort d'un bâti de fer sur le dos, au-dessus de l'épaule : il dépasse de la silhouette du manteau
     # en grue : coude levé haut au-dessus du chapeau, avant-bras qui redescend vers la balance (rien de braqué)
-    sh, el = Vector((mx - 0.30, my + 0.16, 1.86)), Vector((mx - 0.42, my - 0.04, 2.40))
+    # coude bas, devant le buste : le bras passe par-dessus l'épaule puis tend la balance à hauteur de poitrine
+    sh, el = B.leaned((mx - 0.30, my + 0.16, 1.86)), Vector((mx - 0.40, my - 0.36, 1.30))
     # caisson dorsal à piston : on voit d'où part le bras
     box(B, (0.34, 0.24, 0.46), (mx - 0.14, my + 0.24, 1.62), "f_rouille", "root", bevel=0.015)
     cyl(B, 0.05, 0.30, (mx - 0.24, my + 0.24, 1.92), "f_fer", "root", sides=10)
-    wr = Vector((bx, by + 0.02, zb + 0.10))
-    between(B, (mx - 0.20, my + 0.22, 1.80), sh, 0.06, "f_fer", "root", sides=8)          # potence dorsale
+    wr = Vector((bx, by + 0.02, zb + 0.12))
+    between(B, (mx - 0.20, my + 0.22, 1.80), (mx - 0.30, my + 0.16, 1.86), 0.06, "f_fer", "root", sides=8)  # potence
+    B.lean = None   # le bras part de l'épaule penchée (sh) ; la suite est posée telle quelle
     sphere(B, 0.13, tuple(sh), "f_fer", "root")
     band(B, tuple(sh), 0.135, 0.135, 0.05, "f_rouille", "root", sides=14, rot=(0, 90, 0))
     box(B, (0.22, 0.24, 0.06), (sh.x, sh.y, sh.z + 0.12), "f_rouille", "root", rot=(0, 18, 0), bevel=0.01)

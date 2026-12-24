@@ -1,5 +1,6 @@
 #include "UI/Menus/BSMenuOnline.h"
 
+#include "UI/Menus/BSMenuAddress.h"
 #include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSMenuHeroStage.h"
 
@@ -18,7 +19,22 @@ namespace BSMenuOnlineDetail
 	constexpr float CopiedS = 2.5f;
 	/** Attente la plus longue d'une réponse avant de rendre la main. */
 	constexpr float AnswerS = 2.f;
-	constexpr int32 MaxAddress = 60;
+	constexpr int32 MaxName = 24;
+	/** Avis au salon : s'efface seul. */
+	constexpr float NoticeS = 8.f;
+	/** Réglage changé par l'hôte : phrase, et ligne éclairée. */
+	constexpr float ChangeS = 4.f;
+	constexpr float LitS = 2.5f;
+	/** Reconnexion : attente après la fin du délai, puis temps de lire la raison. */
+	constexpr float GraceS = 0.8f;
+	constexpr float ReasonS = 1.6f;
+	/** Hauts des blocs de la porte. */
+	constexpr float NameY = 292.f;
+	constexpr float HostY = 384.f;
+	constexpr float FieldY = 540.f;
+	constexpr float JoinY = 612.f;
+	const TCHAR* const RowIds[3] = {TEXT("mode"), TEXT("difficulty"), TEXT("map")};
+	const TCHAR* const RowNames[3] = {TEXT("le mode"), TEXT("la difficulté"), TEXT("la carte")};
 	/** Liaison lente à partir de là (ms). */
 	constexpr int32 SlowPing = 120;
 
@@ -60,9 +76,15 @@ FString BSMenuOnline::NoticeText(const FBSMenuTexts& Texts, const FBSMenuOnlineN
 	{
 		return FString();
 	}
-	if (Notice.Key == FString(TEXT("fail.silent")))
+	// Phrases propres à cette version, absentes de fr.po
+	static const TCHAR* const Own[][2] = {{TEXT("fail.silent"), TEXT("Pas de réponse. Réessaie.")},
+		{TEXT("fail.paste"), TEXT("Le presse-papiers ne contient pas d'adresse.")},
+		{TEXT("news.left"), TEXT("{name} est parti.")},
+		{TEXT("notice.kicked"), TEXT("L'hôte t'a retiré du salon.")},
+		{TEXT("notice.connection_lost"), TEXT("La liaison avec l'hôte est perdue. Tes gains de cette partie sont gardés.")}};
+	for (const auto& Line : Own)
 	{
-		return FString(TEXT("Pas de réponse. Réessaie."));
+		if (Notice.Key == FString(Line[0])) { return Fill(FString(Line[1]), Notice.Args); }
 	}
 	const FString Net = FString(TEXT("net."));
 	FString Key = Net + Notice.Key;
@@ -109,6 +131,27 @@ const FBSMenuOnlinePlayer* BSMenuOnline::PlayerAt(const FBSMenuOnlineView& View,
 	return nullptr;
 }
 
+FString BSMenuOnline::CleanName(const FString& Text)
+{
+	FString Out;
+	for (int32 I = 0; I < Text.Len() && Out.Len() < BSMenuOnlineDetail::MaxName; ++I)
+	{
+		// En Unreal, TCHAR est signé ou non selon la machine : seuls les caractères de commande sont écartés
+		const TCHAR Code = (*Text)[I];
+		const FString One = Text.Mid(I, 1);
+		const bool bBlank = Code == TEXT(' ') || Code == TEXT('\t') || Code == TEXT('\n') || Code == TEXT('\r');
+		if (bBlank) { Out = Out.IsEmpty() || Out.EndsWith(TEXT(" ")) ? Out : Out + FString(TEXT(" ")); }
+		else if (!(Code > 0 && Code < 32) && Code != 127 && Code != TEXT('{') && Code != TEXT('}')) { Out = Out + One; }
+	}
+	return Out.EndsWith(TEXT(" ")) ? Out.Mid(0, Out.Len() - 1) : Out;
+}
+
+FString BSMenuOnline::NameOf(const FBSMenuOnlinePlayer& Player)
+{
+	const FString Name = CleanName(Player.Name);
+	return Name.IsEmpty() ? BSMenuOnlineDetail::SlotTag(Player.Slot) : Name;
+}
+
 FBSMenuOnline::FBSMenuOnline(const FBSMenuCatalog& InCatalog, const FBSMenuOnlineView& InView)
 	: FBSMenuScreen(InCatalog.Texts), Catalog(InCatalog)
 {
@@ -142,15 +185,22 @@ void FBSMenuOnline::SetView(const FBSMenuOnlineView& NewView)
 	{
 		Address = View.Address;
 	}
+	if (!(bTyping && bNaming) && !View.Name.IsEmpty() && !(View.Name == Old.Name)) // vide : le réseau ne sait pas encore
+	{
+		MyName = BSMenuOnline::CleanName(View.Name);
+	}
 	if (bNews)
 	{
 		Local = FBSMenuOnlineNotice();
 		bRead = false;
+		NoticeT = 0.f;
 	}
 	if (View.Stage != Old.Stage)
 	{
-		bTyping = false;
+		StopTyping();
 		Copied = FString();
+		bReveal = false;
+		KickSlots.Reset();
 		if (Confirm.bOpen && !InLobby())
 		{
 			Confirm.bOpen = false; // la question « Quitter le salon ? » n'a plus d'objet
@@ -224,6 +274,7 @@ void FBSMenuOnline::SetView(const FBSMenuOnlineView& NewView)
 		bool bCame = false;
 		bool bLeft = false;
 		bool bLocked = false;
+		FString Gone;
 		for (int32 Slot = 1; Slot <= View.MaxPlayers; ++Slot)
 		{
 			const FBSMenuOnlinePlayer* Now = BSMenuOnline::PlayerAt(View, Slot);
@@ -233,12 +284,36 @@ void FBSMenuOnline::SetView(const FBSMenuOnlineView& NewView)
 				SlotAge[Slot - 1] = 0.f;
 			}
 			bCame = bCame || (Now != nullptr && Was == nullptr);
-			bLeft = bLeft || (Now == nullptr && Was != nullptr);
+			if (Now == nullptr && Was != nullptr)
+			{
+				bLeft = true;
+				if (Slot == AskedKick) { Confirm.bOpen = Confirm.bOpen && !(Confirm.OnYes.Id == FString(TEXT("kick"))); } // déjà parti : la place peut servir à un autre
+				if (KickSlots.Contains(Slot)) { KickSlots.RemoveAll([Slot](int32 Asked) { return Asked == Slot; }); } // retrait demandé : rien à apprendre à l'hôte
+				else { Gone = BSMenuOnline::NameOf(*Was); }
+			}
 			bLocked = bLocked || (Now != nullptr && Was != nullptr && Slot != View.MySlot && Now->bReady && !Was->bReady);
 		}
 		if (bCame) { Sound(EBSMenuSound::Open); }
 		else if (bLeft) { Sound(EBSMenuSound::Back); }
 		else if (bLocked) { Sound(EBSMenuSound::HeroLock); }
+		if (!Gone.IsEmpty() && !bNews) { Say(TEXT("news.left"), Gone); }
+		if (!View.bHost)
+		{
+			const bool bRow[3] = {!(View.Mode == Old.Mode), !(View.Difficulty == Old.Difficulty), !(View.Map == Old.Map)};
+			FString Which;
+			for (int32 I = 0; I < 3; ++I)
+			{
+				if (!bRow[I]) { continue; }
+				RowAge[I] = 0.f;
+				Which = Which + (Which.IsEmpty() ? FString() : FString(TEXT(" et "))) + FString(BSMenuOnlineDetail::RowNames[I]);
+			}
+			if (!Which.IsEmpty())
+			{
+				Changed = Which;
+				ChangedT = 0.f;
+				Sound(EBSMenuSound::Mode);
+			}
+		}
 	}
 	Rebuild();
 	if (InLobby() != bWasLobby)
@@ -310,41 +385,86 @@ void FBSMenuOnline::BuildDoor(TArray<FBSMenuItem>& Out) const
 	using namespace BSMenuOnlineDetail;
 	if (View.Stage == EBSMenuOnlineStage::Joining)
 	{
-		Out.Add(Make(TEXT("leave"), IsWaiting(TEXT("leave")) ? FString(TEXT("Départ…")) : T(TEXT("confirm.cancel")), EBSMenuItemKind::Button, {DoorX, 588.f, DoorW, 62.f}));
+		Out.Add(Make(TEXT("leave"), IsWaiting(TEXT("leave")) ? FString(TEXT("Départ…")) : T(TEXT("confirm.cancel")), EBSMenuItemKind::Button, {DoorX, JoinY, DoorW, 62.f}));
 		return;
 	}
 	if (bKeypad && bTyping)
 	{
-		// Pavé pour la manette, à la place des autres entrées : on ne peut pas s'y perdre
-		static const TCHAR* const Keys[] = {TEXT("1"), TEXT("2"), TEXT("3"), TEXT("4"), TEXT("5"), TEXT("6"), TEXT("7"), TEXT("8"), TEXT("9"), TEXT("."), TEXT("0"), TEXT(":")};
-		constexpr float KeyW = 104.f;
-		constexpr float KeyH = 62.f;
-		for (int32 I = 0; I < 12; ++I)
-		{
-			FBSMenuItem Key = Make(TEXT(""), FString(Keys[I]), EBSMenuItemKind::Segment,
-				{DoorX + (KeyW + 10.f) * static_cast<float>(I % 3), 588.f + (KeyH + 10.f) * static_cast<float>(I / 3), KeyW, KeyH});
-			Key.Id = FString(TEXT("key:")) + FString(Keys[I]);
-			Out.Add(Key);
-		}
-		const float X = DoorX + 3.f * (KeyW + 10.f) + 14.f;
-		const float W = DoorX + DoorW - X;
-		Out.Add(Make(TEXT("paste"), FString(TEXT("Coller")), EBSMenuItemKind::Button, {X, 588.f, W, KeyH}));
-		Out.Add(Make(TEXT("clear"), FString(TEXT("Tout effacer")), EBSMenuItemKind::Button, {X, 588.f + KeyH + 10.f, W, KeyH}));
-		FBSMenuItem Erase = Make(TEXT("erase"), FString(TEXT("Effacer")), EBSMenuItemKind::Button, {X, 588.f + 2.f * (KeyH + 10.f), W, KeyH});
-		Out.Add(Erase);
-		Out.Add(Make(TEXT("join"), T(TEXT("net.connect")), EBSMenuItemKind::Primary, {X, 588.f + 3.f * (KeyH + 10.f), W, KeyH}));
+		BuildKeypad(Out);
 		return;
 	}
-	FBSMenuItem Host = Make(TEXT("host"), FString(TEXT("Ouvrir un salon")), EBSMenuItemKind::Entry, {DoorX - 24.f, 330.f, DoorW + 24.f, 84.f});
-	Host.Note = IsWaiting(TEXT("host")) ? TEXT("Ouverture du salon…") : TEXT("Tu choisis le mode, la difficulté et la carte. Tes amis te rejoignent.");
+	FBSMenuItem Who = Make(TEXT("name"), FString(), EBSMenuItemKind::Field, {DoorX, NameY, DoorW, 52.f});
+	Who.Value = MyName;
+	Who.Note = TEXT("Facultatif. Sans nom, tu es J1, J2, J3 ou J4.");
+	Who.bOn = bTyping && bNaming;
+	Out.Add(Who);
+	FBSMenuItem Host = Make(TEXT("host"), FString(TEXT("Ouvrir un salon")), EBSMenuItemKind::Entry, {DoorX - 24.f, HostY, DoorW + 24.f, 84.f});
+	Host.Note = IsWaiting(TEXT("host")) ? TEXT("Ouverture du salon…") : TEXT("Tu choisis la partie, tes amis te rejoignent.");
 	Out.Add(Host);
-	FBSMenuItem Field = Make(TEXT("address"), FString(), EBSMenuItemKind::Field, {DoorX, 516.f, DoorW, 56.f});
-	Field.Value = Address;
+	const bool bTypingHere = bTyping && !bNaming;
+	const bool bSecret = !bTypingHere && BSMenuAddress::IsPublic(Address);
+	const float ShowW = bSecret ? 148.f : 0.f;
+	FBSMenuItem Field = Make(TEXT("address"), FString(), EBSMenuItemKind::Field, {DoorX, FieldY, DoorW - ShowW, 56.f});
+	Field.Value = bSecret && !bReveal ? BSMenuOnline::Shown({Address, EBSMenuOnlineReach::Public}, false) : Address;
 	Field.Note = T(TEXT("net.address_hint"));
-	Field.bOn = bTyping;
+	Field.bOn = bTypingHere;
 	Out.Add(Field);
+	if (bSecret)
+	{
+		Out.Add(Make(TEXT("show"), FString(bReveal ? TEXT("Masquer") : TEXT("Afficher")), EBSMenuItemKind::Button, {DoorX + DoorW - 136.f, FieldY, 136.f, 56.f}));
+	}
 	// Sans adresse, le cuivre n'attire pas vers un échec
-	Out.Add(Make(TEXT("join"), IsWaiting(TEXT("join")) ? FString(TEXT("Connexion…")) : T(TEXT("net.connect")), Address.IsEmpty() ? EBSMenuItemKind::Button : EBSMenuItemKind::Primary, {DoorX, 588.f, DoorW, 62.f}));
+	Out.Add(Make(TEXT("join"), IsWaiting(TEXT("join")) ? FString(TEXT("Connexion…")) : T(TEXT("net.connect")), Address.IsEmpty() ? EBSMenuItemKind::Button : EBSMenuItemKind::Primary, {DoorX, JoinY, DoorW, 62.f}));
+}
+
+/** Pavé pour la manette, à la place des autres entrées : on ne peut pas s'y perdre. Chiffres d'abord, lettres pour un nom ou une IPv6. */
+void FBSMenuOnline::BuildKeypad(TArray<FBSMenuItem>& Out) const
+{
+	using namespace BSMenuOnlineDetail;
+	constexpr float PadW = 332.f;
+	constexpr float PadH = 278.f;
+	const auto Key = [&Out](const FString& Char, const FString& Label, const FBSMenuRect& R)
+	{
+		FBSMenuItem It = Make(TEXT(""), Label, EBSMenuItemKind::Segment, R);
+		It.Id = FString(TEXT("key:")) + Char;
+		Out.Add(It);
+	};
+	if (bLetters)
+	{
+		// Majuscule en tête de mot pour un nom ; une adresse s'écrit en minuscules
+		const bool bBig = bNaming && (MyName.IsEmpty() || MyName.EndsWith(TEXT(" ")) || MyName.EndsWith(TEXT("-")));
+		const FString Letters = bBig ? TEXT("ABCDEFGHIJKLMNOPQRSTUVWXYZ") : TEXT("abcdefghijklmnopqrstuvwxyz");
+		const FString Signs = bNaming ? TEXT("-' ") : TEXT("-.[]");
+		constexpr float W = (PadW - 5.f * 8.f) / 6.f;
+		constexpr float H = (PadH - 4.f * 8.f) / 5.f;
+		for (int32 I = 0; I < 26 + Signs.Len(); ++I)
+		{
+			const FString Char = I < 26 ? Letters.Mid(I, 1) : Signs.Mid(I - 26, 1);
+			const bool bSpace = Char == FString(TEXT(" ")); // deux cases de large, comme sur un clavier
+			Key(Char, bSpace ? FString(TEXT("espace")) : Char, {DoorX + (W + 8.f) * static_cast<float>(I % 6), JoinY + (H + 8.f) * static_cast<float>(I / 6), bSpace ? 2.f * W + 8.f : W, H});
+		}
+	}
+	else
+	{
+		const FString Digits = bNaming ? TEXT("123456789-0.") : TEXT("123456789.0:");
+		constexpr float W = 104.f;
+		constexpr float H = 62.f;
+		for (int32 I = 0; I < 12; ++I)
+		{
+			Key(Digits.Mid(I, 1), Digits.Mid(I, 1), {DoorX + (W + 10.f) * static_cast<float>(I % 3), JoinY + (H + 10.f) * static_cast<float>(I / 3), W, H});
+		}
+	}
+	const float X = DoorX + PadW + 24.f;
+	const float W = DoorX + DoorW - X;
+	constexpr float H = (PadH - 4.f * 8.f) / 5.f;
+	const auto Side = [X, W](int32 Row) { return FBSMenuRect{X, JoinY + (H + 8.f) * static_cast<float>(Row), W, H}; };
+	Out.Add(Make(TEXT("page"), FString(bLetters ? TEXT("Chiffres") : TEXT("Lettres et crochets")), EBSMenuItemKind::Button, Side(0)));
+	if (bNaming) { Out[Out.Num() - 1].Label = bLetters ? TEXT("Chiffres") : TEXT("Lettres"); }
+	Out.Add(Make(TEXT("paste"), FString(TEXT("Coller")), EBSMenuItemKind::Button, Side(1)));
+	Out.Add(Make(TEXT("clear"), FString(TEXT("Tout effacer")), EBSMenuItemKind::Button, Side(2)));
+	Out.Add(Make(TEXT("erase"), FString(TEXT("Effacer")), EBSMenuItemKind::Button, Side(3)));
+	if (bNaming) { Out.Add(Make(TEXT("named"), FString(TEXT("Valider")), EBSMenuItemKind::Primary, Side(4))); }
+	else { Out.Add(Make(TEXT("join"), T(TEXT("net.connect")), EBSMenuItemKind::Primary, Side(4))); }
 }
 
 void FBSMenuOnline::BuildHero(TArray<FBSMenuItem>& Out) const
@@ -379,6 +499,14 @@ void FBSMenuOnline::BuildTeam(TArray<FBSMenuItem>& Out) const
 		Out.Add(Make(TEXT("unready"), FString(IsWaiting(TEXT("unready")) ? TEXT("L'hôte est prévenu…") : TEXT("Changer de héros")), EBSMenuItemKind::Button, {X, 948.f, W, 62.f}));
 		return;
 	}
+	for (const FBSMenuOnlinePlayer& P : View.Players)
+	{
+		// Ligne d'un joueur : l'hôte peut le retirer
+		if (P.Slot == View.MySlot || P.Slot > View.MaxPlayers || KickSlots.Contains(P.Slot)) { continue; }
+		FBSMenuItem Line = Make(TEXT(""), FString(), EBSMenuItemKind::Custom, SlotRect(P.Slot));
+		Line.Id = FString(TEXT("player:")) + FString::FromInt(P.Slot);
+		Out.Add(Line);
+	}
 	const TArray<FString> Rows = {FString(TEXT("mode")), FString(TEXT("difficulty")), FString(TEXT("map"))};
 	for (int32 I = 0; I < Rows.Num(); ++I)
 	{
@@ -389,13 +517,20 @@ void FBSMenuOnline::BuildTeam(TArray<FBSMenuItem>& Out) const
 	}
 	const TArray<int32> Shared = SharedAddresses();
 	const float Cell = (W - 14.f * 2.f) / 3.f;
+	bool bHidden = false;
 	for (int32 Place = 0; Place < Shared.Num(); ++Place)
 	{
 		const int32 I = Shared[Place];
 		FBSMenuItem A = Make(TEXT(""), View.Addresses[I].Text, EBSMenuItemKind::Custom, {X + (Cell + 14.f) * static_cast<float>(Place), 806.f, Cell, 72.f});
 		A.Id = FString(TEXT("address:")) + FString::FromInt(I);
 		A.bEnabled = View.Addresses[I].Reach != EBSMenuOnlineReach::Public || !IsPublicDead();
+		bHidden = bHidden || (A.bEnabled && View.Addresses[I].Reach == EBSMenuOnlineReach::Public);
 		Out.Add(A);
+	}
+	if (bHidden)
+	{
+		// Copier ne montre rien ; voir l'adresse est un autre geste
+		Out.Add(Make(TEXT("show"), FString(bReveal ? TEXT("Masquer l'adresse Internet") : TEXT("Afficher l'adresse Internet")), EBSMenuItemKind::Custom, {X + W - 290.f, 762.f, 290.f, 38.f}));
 	}
 	FBSMenuItem Start = Make(TEXT("start"), FString(), EBSMenuItemKind::Primary, {X, 948.f, W, 68.f});
 	int32 Ready = 0;
@@ -441,7 +576,7 @@ void FBSMenuOnline::AskAndWait(const FString& Id, const FString& Arg, const TCHA
 	{
 		Ask(TEXT("leave")); // demande précédente restée muette : sa réponse tardive ne doit pas ouvrir un autre salon
 	}
-	bTyping = false;
+	StopTyping();
 	Pending = Name != nullptr ? FString(Name) : Id;
 	WaitS = BSMenuOnlineDetail::AnswerS;
 	Local = FBSMenuOnlineNotice();
@@ -499,13 +634,24 @@ void FBSMenuOnline::OnTick(float Dt)
 {
 	StepT = Env.bReduceMotion ? 10.f : StepT + Dt;
 	CopiedT += Dt;
+	ChangedT += Dt;
+	for (float& Age : RowAge) { Age += Dt; }
+	NoticeT += Dt;
+	if (InLobby() && NoticeT > BSMenuOnlineDetail::NoticeS && WaitS <= 0.f) { Dismiss(); }
+	KickT += Dt;
+	if (KickSlots.Num() > 0 && KickT > BSMenuOnlineDetail::AnswerS)
+	{
+		KickSlots.Reset();
+		Say(TEXT("fail.silent"));
+		Sound(EBSMenuSound::Refuse);
+		Rebuild();
+	}
 	if (WaitS > 0.f)
 	{
 		WaitS -= Dt;
 		if (WaitS <= 0.f)
 		{
-			Local = FBSMenuOnlineNotice();
-			Local.Key = TEXT("fail.silent");
+			Say(TEXT("fail.silent"));
 			Sound(EBSMenuSound::Refuse);
 			Rebuild();
 		}
@@ -547,26 +693,64 @@ void FBSMenuOnline::OnFocus(const FBSMenuItem& Item)
 		ShowHero(Catalog.HeroIndex(BSMenuOnlineDetail::Tail(Item.Id, 5)), true);
 		return;
 	}
-	if (bTyping && !bKeypad && !(Item.Id == FString(TEXT("address"))))
+	if (bTyping && !bKeypad && !(Item.Id == FString(bNaming ? TEXT("name") : TEXT("address"))))
 	{
 		Type(false);
 	}
 	Sound(EBSMenuSound::Focus);
 }
 
-void FBSMenuOnline::Type(bool bOn)
+void FBSMenuOnline::Say(const TCHAR* Key, const FString& Value)
 {
-	bTyping = bOn;
-	bKeypad = bOn && Env.bPad;
+	Local = FBSMenuOnlineNotice();
+	Local.Key = Key;
+	if (!Value.IsEmpty()) { Local.Args.Add(FBSMenuOnlineArg{FString(TEXT("name")), Value}); }
+	NoticeT = 0.f;
+}
+
+void FBSMenuOnline::Dismiss()
+{
+	Local = FBSMenuOnlineNotice();
+	bRead = true;
+}
+
+FString FBSMenuOnline::ChangeText() const
+{
+	return Changed.IsEmpty() || ChangedT > BSMenuOnlineDetail::ChangeS ? FString() : FString(TEXT("L'hôte a changé ")) + Changed + FString(TEXT("."));
+}
+
+void FBSMenuOnline::StopTyping()
+{
+	if (bTyping && bNaming)
+	{
+		MyName = BSMenuOnline::CleanName(MyName);
+		if (!(MyName == BSMenuOnline::CleanName(View.Name)))
+		{
+			View.Name = MyName;
+			Ask(TEXT("name"), MyName);
+		}
+	}
+	bTyping = false;
+	bNaming = false;
+	bKeypad = false;
+}
+
+void FBSMenuOnline::Type(bool bOn, bool bName)
+{
 	if (!bOn)
 	{
+		StopTyping();
 		Rebuild();
 		return;
 	}
-	Local = FBSMenuOnlineNotice();
-	bRead = true;
+	const bool bWasPad = bKeypad && bNaming == bName;
+	bTyping = true;
+	bNaming = bName;
+	bKeypad = Env.bPad;
+	bLetters = bWasPad ? bLetters : bName;
+	Dismiss();
 	Rebuild();
-	if (bKeypad) { Page.SetFocus(TEXT("key:1")); }
+	if (bKeypad && !bWasPad) { Page.SetFocus(Page.Items[0].Id); }
 }
 
 void FBSMenuOnline::Typed(const FString& Text)
@@ -575,21 +759,51 @@ void FBSMenuOnline::Typed(const FString& Text)
 	{
 		return;
 	}
-	// Une adresse n'a ni espace ni retour à la ligne : un texte collé en traîne souvent
-	const FString Clean = Text.Replace(TEXT(" "), TEXT("")).Replace(TEXT("\n"), TEXT("")).Replace(TEXT("\r"), TEXT("")).Replace(TEXT("\t"), TEXT(""));
-	if (bKeypad && !Env.bPad) { Type(true); } // passé au clavier : le pavé se referme
-	Address = (Address + Clean).Mid(0, BSMenuOnlineDetail::MaxAddress);
+	if (bKeypad && !Env.bPad) { Type(true, bNaming); } // passé au clavier : le pavé se referme
+	Dismiss();
+	if (bNaming)
+	{
+		// L'espace tapé en fin de nom attend la suite : le nettoyage complet vient à la validation
+		const FString Next = MyName + Text;
+		MyName = Text == FString(TEXT(" ")) ? (MyName.IsEmpty() || MyName.EndsWith(TEXT(" ")) || MyName.Len() >= BSMenuOnlineDetail::MaxName ? MyName : Next) : BSMenuOnline::CleanName(Next);
+	}
+	else if (const FString Clean = Text.Replace(TEXT(" "), TEXT("")); (Address + Clean).Len() <= BSMenuAddress::MaxLen)
+	{
+		Address = Address + Clean;
+	}
 	Rebuild();
 }
 
 void FBSMenuOnline::Pasted(const FString& Text)
 {
-	if (WantsPaste() && !Text.IsEmpty())
+	if (!WantsPaste()) { return; }
+	if (bTyping ? bNaming : Page.FocusId() == FString(TEXT("name")))
 	{
-		if (!bTyping) { Type(true); }
-		Address = FString();
-		Typed(Text);
+		const bool bWas = bTyping;
+		bTyping = true;
+		bNaming = true;
+		MyName = BSMenuOnline::CleanName(Text);
+		if (!bWas) { StopTyping(); }
+		Rebuild();
+		return;
 	}
+	const FString Found = BSMenuAddress::Find(Text);
+	Dismiss();
+	if (Found.IsEmpty())
+	{
+		Say(TEXT("fail.paste"));
+		Sound(EBSMenuSound::Refuse);
+		return;
+	}
+	Address = Found;
+	bReveal = false;
+	const FString Wrong = BSMenuAddress::Fault(Address);
+	if (!Wrong.IsEmpty()) { Say(*Wrong); }
+	// Collée, elle est complète : la saisie se referme, l'adresse reste discrète et « Se connecter » attend
+	StopTyping();
+	Rebuild();
+	Page.SetFocus(Wrong.IsEmpty() ? TEXT("join") : TEXT("address"));
+	Sound(Wrong.IsEmpty() ? EBSMenuSound::Accept : EBSMenuSound::Refuse);
 }
 
 bool FBSMenuOnline::OnInput(EBSMenuInput In)
@@ -603,19 +817,22 @@ bool FBSMenuOnline::OnInput(EBSMenuInput In)
 	{
 		if (bKeypad && !Env.bPad)
 		{
-			Type(true);
-			Page.SetFocus(TEXT("address"));
+			Type(true, bNaming);
+			Page.SetFocus(bNaming ? TEXT("name") : TEXT("address"));
 		}
 		if (In == EBSMenuInput::Erase || (bKeypad && In == EBSMenuInput::Details))
 		{
-			Address = Address.Mid(0, FMath::Max(Address.Len() - 1, 0));
+			FString& Line = Edited();
+			Line = Line.Mid(0, FMath::Max(Line.Len() - 1, 0));
+			Dismiss();
 			Rebuild();
 			return true;
 		}
 		if (In == EBSMenuInput::Back)
 		{
+			const bool bWasName = bNaming;
 			Type(false);
-			Page.SetFocus(TEXT("address"));
+			Page.SetFocus(bWasName ? TEXT("name") : TEXT("address"));
 			Sound(EBSMenuSound::Back);
 			return true;
 		}
@@ -625,7 +842,12 @@ bool FBSMenuOnline::OnInput(EBSMenuInput In)
 		}
 		if (In == EBSMenuInput::Accept)
 		{
-			Join();
+			if (bNaming)
+			{
+				Type(false);
+				Sound(EBSMenuSound::Accept);
+			}
+			else { Join(); }
 			return true;
 		}
 		if (In == EBSMenuInput::Up || In == EBSMenuInput::Down)
@@ -646,10 +868,13 @@ bool FBSMenuOnline::OnInput(EBSMenuInput In)
 
 void FBSMenuOnline::Join()
 {
-	bTyping = false;
-	if (Address.IsEmpty())
+	const FString Wrong = BSMenuAddress::Fault(Address);
+	if (!Wrong.IsEmpty())
 	{
-		Local.Key = TEXT("fail.empty");
+		// À corriger tout de suite, sauf un champ vide : il n'y a encore rien à relire
+		if (Address.IsEmpty()) { StopTyping(); }
+		else if (!bTyping && !BSMenuAddress::IsPublic(Address)) { Type(true); } // publique : elle ne se montre pas toute seule
+		Say(*Wrong);
 		Sound(EBSMenuSound::Refuse);
 		Rebuild();
 		Page.SetFocus(TEXT("address"));
@@ -674,6 +899,7 @@ void FBSMenuOnline::OnAdjust(const FBSMenuItem& Item, int32 Step)
 		Sound(EBSMenuSound::Refuse);
 		return;
 	}
+	Dismiss();
 	Sound(EBSMenuSound::Mode);
 	Ask(Item.Id, List[(At + Step + List.Num()) % List.Num()]->Id);
 }
@@ -682,6 +908,7 @@ void FBSMenuOnline::OnAccept(const FBSMenuItem& Item)
 {
 	using namespace BSMenuOnlineDetail;
 	const FString& Id = Item.Id;
+	if (InLobby()) { Dismiss(); } // premier choix : l'avis a été lu
 	if (Id.StartsWith(TEXT("key:")))
 	{
 		Sound(EBSMenuSound::Focus);
@@ -694,8 +921,43 @@ void FBSMenuOnline::OnAccept(const FBSMenuItem& Item)
 	else if (Id == FString(TEXT("clear")))
 	{
 		Sound(EBSMenuSound::Back);
-		Address = FString();
+		Edited() = FString();
+		Dismiss();
 		Rebuild();
+	}
+	else if (Id == FString(TEXT("page")))
+	{
+		Sound(EBSMenuSound::Mode);
+		bLetters = !bLetters;
+		Rebuild();
+	}
+	else if (Id == FString(TEXT("named")))
+	{
+		Sound(EBSMenuSound::Accept);
+		Type(false);
+		Page.SetFocus(TEXT("name"));
+	}
+	else if (Id == FString(TEXT("name")))
+	{
+		Sound(EBSMenuSound::Accept);
+		Type(true, true);
+	}
+	else if (Id == FString(TEXT("show")))
+	{
+		Sound(EBSMenuSound::Mode);
+		bReveal = !bReveal;
+		Rebuild();
+	}
+	else if (Id.StartsWith(TEXT("player:")))
+	{
+		for (const FBSMenuOnlinePlayer& P : View.Players)
+		{
+			if (!(Tail(Id, 7) == FString::FromInt(P.Slot))) { continue; }
+			AskedKick = P.Slot;
+			FBSMenuScreen::Ask(FString(TEXT("Retirer ")) + BSMenuOnline::NameOf(P) + FString(TEXT(" ?")), FString(TEXT("Sa place redevient libre. L'adresse du salon ne change pas : un retour reste possible.")),
+				FString(TEXT("Retirer du salon")), T(TEXT("confirm.cancel")), {FString(TEXT("kick")), FString::FromInt(P.Slot)});
+			break;
+		}
 	}
 	else if (Id == FString(TEXT("paste")))
 	{
@@ -838,9 +1100,17 @@ void FBSMenuOnline::AskLeave()
 	AskAndWait(TEXT("leave"));
 }
 
-void FBSMenuOnline::OnConfirmed(const FBSMenuEvent&)
+void FBSMenuOnline::OnConfirmed(const FBSMenuEvent& E)
 {
-	AskAndWait(TEXT("leave")); // seule question posée ici
+	if (E.Id == FString(TEXT("kick")))
+	{
+		KickSlots.Add(AskedKick);
+		KickT = 0.f;
+		Ask(TEXT("kick"), E.Arg);
+		Rebuild();
+		return;
+	}
+	AskAndWait(TEXT("leave"));
 }
 
 FString FBSMenuOnline::Setup() const
@@ -888,10 +1158,10 @@ void FBSMenuOnline::PaintNotice(IBSMenuCanvas& C, float X, float Y, float W) con
 	{
 		return;
 	}
-	const FBSMenuTextStyle Style = BSMenuDraw::Body(20.f, Ink);
-	const float H = 28.f + 27.f * static_cast<float>(C.Wrap(Text, Style, W - 52.f).Num());
+	const FBSMenuTextStyle Style = BSMenuDraw::Body(22.f, Ink);
+	const float H = 28.f + 29.f * static_cast<float>(C.Wrap(Text, Style, W - 52.f).Num());
 	BSMenuDraw::Panel(C, {X, Y, W, H}, (BSMenuOnline::IsFailure(ShownNotice()) ? Red : Steel).WithA(0.9f), 0.82f);
-	C.Paragraph(X + 28.f, Y + 34.f, W - 52.f, Text, Style, 27.f);
+	C.Paragraph(X + 28.f, Y + 35.f, W - 52.f, Text, Style, 29.f);
 }
 
 /** Va-et-vient lent : l'attente vit, sans promettre une avancée. */
@@ -913,29 +1183,40 @@ void FBSMenuOnline::PaintDoor(IBSMenuCanvas& C) const
 	C.Gradient({0.f, 860.f, W, 220.f}, false, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.8f)}});
 	const float A = BSMenuDraw::Ease(StepT, 0.02f, 0.3f);
 	const FBSMenuLayer Layer(C, A, -24.f * (1.f - A));
-	C.Text(DoorX, 196.f, FString(TEXT("Coop en ligne")), BSMenuDraw::Title(76.f));
-	C.Paragraph(DoorX, 244.f, DoorW, TEXT("Jusqu'à quatre joueurs contre les mêmes vagues. L'un ouvre le salon, les autres le rejoignent par son adresse."), BSMenuDraw::Body(21.f, Soft), 30.f, 3);
-	BSMenuDraw::Section(C, DoorX, 484.f, DoorW, FString(TEXT("Rejoindre un ami")));
-	if (Page.Find(TEXT("address")) == nullptr)
+	C.Text(DoorX, 146.f, FString(TEXT("Coop en ligne")), BSMenuDraw::Title(76.f));
+	C.Paragraph(DoorX, 194.f, DoorW, TEXT("Jusqu'à quatre joueurs contre les mêmes vagues. L'un ouvre le salon, les autres le rejoignent par son adresse."), BSMenuDraw::Body(22.f, Soft), 30.f, 3);
+	const bool bNamePad = bKeypad && bTyping && bNaming;
+	const bool bAddressPad = bKeypad && bTyping && !bNaming;
+	// Au pavé, il ne reste que le champ qu'on écrit, son titre juste au-dessus
+	if (!bAddressPad) { BSMenuDraw::Section(C, DoorX, bNamePad ? JoinY - 98.f : NameY - 16.f, DoorW, FString(TEXT("Ton nom"))); }
+	const auto Still = [this, &C](const FBSMenuRect& R, const FString& Value, const FString& Note, bool bOn)
 	{
-		// Connexion en cours, ou pavé : l'adresse reste lisible, sans être un choix
 		FBSMenuItem Field;
 		Field.Kind = EBSMenuItemKind::Field;
-		Field.Rect = {DoorX, 516.f, DoorW, 56.f};
-		Field.Value = Address;
-		Field.Note = T(TEXT("net.address_hint"));
-		Field.bOn = bTyping;
+		Field.Rect = R;
+		Field.Value = Value;
+		Field.Note = Note;
+		Field.bOn = bOn;
 		BSMenuDraw::Item(C, Field, false, Time);
+	};
+	if (bNamePad) { Still({DoorX, JoinY - 72.f, DoorW, 56.f}, MyName, FString(), true); }
+	else if (Page.Find(TEXT("name")) == nullptr && !bAddressPad) { C.TextFit(DoorX, NameY + 34.f, DoorW, MyName.IsEmpty() ? FString(TEXT("Sans nom")) : MyName, BSMenuDraw::Strong(22.f, MyName.IsEmpty() ? Dim : Ink)); }
+	if (!bNamePad) { BSMenuDraw::Section(C, DoorX, FieldY - 26.f, DoorW, FString(TEXT("Rejoindre un ami"))); }
+	if (Page.Find(TEXT("address")) == nullptr && !bNamePad)
+	{
+		// Pavé : l'adresse se relit en s'écrivant. Connexion en cours : une adresse publique reste masquée
+		const bool bClear = bTyping || !BSMenuAddress::IsPublic(Address);
+		Still({DoorX, FieldY, DoorW, 56.f}, bClear ? Address : BSMenuOnline::Shown({Address, EBSMenuOnlineReach::Public}, false), T(TEXT("net.address_hint")), bTyping);
 	}
 	if (View.Stage == EBSMenuOnlineStage::Joining)
 	{
-		C.TextFit(DoorX, 700.f, DoorW, BSMenuOnline::Fill(T(TEXT("net.status.connecting")), {{FString(TEXT("address")), Address}}), BSMenuDraw::Body(21.f, Ink));
-		PaintSweep(C, DoorX, 722.f, DoorW);
-		if (!Local.Key.IsEmpty()) { PaintNotice(C, DoorX, 748.f, DoorW); } // annulation sans réponse
+		C.Text(DoorX, JoinY + 112.f, FString(TEXT("Connexion à l'hôte…")), BSMenuDraw::Body(22.f, Ink));
+		PaintSweep(C, DoorX, JoinY + 134.f, DoorW);
+		if (!Local.Key.IsEmpty()) { PaintNotice(C, DoorX, JoinY + 160.f, DoorW); } // annulation sans réponse
 	}
-	else if (!(bKeypad && bTyping))
+	else
 	{
-		PaintNotice(C, DoorX, 684.f, DoorW);
+		PaintNotice(C, DoorX, bKeypad && bTyping ? JoinY + 298.f : JoinY + 94.f, DoorW);
 	}
 	if (const FBSMenuItem* Host = Page.Find(TEXT("host")))
 	{
@@ -954,18 +1235,21 @@ void FBSMenuOnline::PaintHero(IBSMenuCanvas& C) const
 		const FBSMenuLayer Layer(C, A, -24.f * (1.f - A));
 		C.Text(72.f, 118.f, FString(TEXT("Choix du héros")), BSMenuDraw::Title(52.f));
 		const FString Count = FString::FromInt(View.Players.Num()) + FString(TEXT(" sur ")) + FString::FromInt(View.MaxPlayers);
-		C.Text(72.f, 158.f, FString(View.bHost ? TEXT("Ton salon") : TEXT("Salon rejoint")) + FString(TEXT("  ·  joueurs : ")) + Count, BSMenuDraw::Body(20.f, Soft));
+		C.Text(72.f, 158.f, FString(View.bHost ? TEXT("Ton salon") : TEXT("Salon rejoint")) + FString(TEXT("  ·  joueurs : ")) + Count, BSMenuDraw::Body(22.f, Soft));
 		if (!View.bHost)
 		{
-			C.TextFit(72.f, 192.f, 460.f, Setup(), BSMenuDraw::Body(19.f, SteelLight));
+			const FString News = ChangeText();
+			const float Lit = Env.bPhotosensitive ? 0.f : 1.f - BSMenuDraw::Ease(ChangedT, 0.2f, LitS);
+			if (!News.IsEmpty()) { C.Gradient({56.f, 169.f, 480.f, 34.f}, true, {{0.f, SteelLight.WithA(0.1f + 0.18f * Lit)}, {1.f, SteelLight.WithA(0.f)}}); }
+			C.TextFit(72.f, 192.f, 460.f, News.IsEmpty() ? Setup() : News, News.IsEmpty() ? BSMenuDraw::Body(22.f, SteelLight) : BSMenuDraw::Strong(22.f, Ink), 22.f);
 		}
 		else if (IsAlone())
 		{
-			C.Text(72.f, 192.f, FString(TEXT("L'adresse à donner à tes amis est à l'étape suivante.")), BSMenuDraw::Body(19.f, Dim));
+			C.Text(72.f, 192.f, FString(TEXT("L'adresse à donner à tes amis est à l'étape suivante.")), BSMenuDraw::Body(22.f, Dim));
 		}
 		if (View.Notice.Key == FString(TEXT("status.back_in_lobby")))
 		{
-			C.Paragraph(72.f, 220.f, 420.f, FString(View.bHost ? TEXT("Partie finie. Change de héros si tu veux, puis relance.") : TEXT("Partie finie. Change de héros si tu veux, puis redis-toi prêt.")), BSMenuDraw::Body(19.f, Dim), 26.f, 3);
+			C.Paragraph(72.f, 226.f, 460.f, FString(View.bHost ? TEXT("Partie finie. Change de héros si tu veux, puis relance.") : TEXT("Partie finie. Change de héros si tu veux, puis redis-toi prêt.")), BSMenuDraw::Body(22.f, Dim), 29.f, 3);
 		}
 		for (const FBSMenuItem& It : Page.Items)
 		{
@@ -1004,6 +1288,14 @@ void FBSMenuOnline::PaintHero(IBSMenuCanvas& C) const
 	DrawItems(C);
 }
 
+FBSMenuRect FBSMenuOnline::SlotRect(int32 Slot) const
+{
+	constexpr float Gap = 8.f;
+	const float W = BSMenuHeroStage::SetupWidth(Width);
+	const float RowH = (366.f - Gap * static_cast<float>(View.MaxPlayers - 1)) / static_cast<float>(FMath::Max(View.MaxPlayers, 4));
+	return {Width - 72.f - W, 144.f + (RowH + Gap) * static_cast<float>(Slot - 1), W, RowH};
+}
+
 void FBSMenuOnline::PaintSlot(IBSMenuCanvas& C, const FBSMenuRect& R, int32 Slot) const
 {
 	using namespace BSMenuOnlineDetail;
@@ -1014,8 +1306,8 @@ void FBSMenuOnline::PaintSlot(IBSMenuCanvas& C, const FBSMenuRect& R, int32 Slot
 	{
 		C.Box(R, InkGround.WithA(0.4f));
 		C.Frame(R, 1.f, Steel.WithA(0.12f));
-		C.Text(R.X + 24.f, Mid + 7.f, SlotTag(Slot), BSMenuDraw::Number(20.f, Dim.WithA(0.7f)));
-		C.Text(R.X + R.H + 24.f, Mid + 7.f, FString(TEXT("Place libre")), BSMenuDraw::Body(20.f, Dim));
+		C.Text(R.X + 24.f, Mid + 7.f, SlotTag(Slot), BSMenuDraw::Number(22.f, Dim.WithA(0.7f)));
+		C.Text(R.X + R.H + 24.f, Mid + 7.f, FString(TEXT("Place libre")), BSMenuDraw::Body(22.f, Dim));
 		return;
 	}
 	const bool bLocked = P->bReady || Slot == 1 || View.Stage == EBSMenuOnlineStage::Loading; // lancé : plus personne ne choisit
@@ -1034,16 +1326,35 @@ void FBSMenuOnline::PaintSlot(IBSMenuCanvas& C, const FBSMenuRect& R, int32 Slot
 	C.Text(X, Mid + 8.f, SlotTag(Slot), Tag);
 	const float NameX = X + 44.f;
 	const bool bMe = Slot == View.MySlot;
+	const FBSMenuItem* const Line = Page.Find(FString(TEXT("player:")) + FString::FromInt(Slot));
+	const float Glow = Line != nullptr ? Line->Glow : 0.f;
+	if (Glow > 0.f)
+	{
+		C.Box(R, Steel.WithA(0.12f * Glow));
+		C.Frame(R, 1.f, SteelLight.WithA(0.8f * Glow));
+	}
 	FString State = Slot == 1 ? T(TEXT("lobby.state.host")) : (bLocked ? FString(TEXT("PRÊT")) : T(TEXT("lobby.state.choosing")));
-	const FBSMenuTextStyle StateStyle = BSMenuDraw::Label(18.f, bLocked ? SteelLight : Dim);
+	const bool bOffer = Glow > 0.5f || KickSlots.Contains(Slot);
+	if (bOffer) { State = KickSlots.Contains(Slot) ? TEXT("Retrait…") : TEXT("Retirer du salon"); }
+	const FBSMenuTextStyle StateStyle = bOffer ? BSMenuDraw::Strong(22.f, Ink) : BSMenuDraw::Label(22.f, bLocked ? SteelLight : Dim);
 	const float StateW = C.TextWidth(State, StateStyle);
 	const FBSMenuTextStyle Name = BSMenuDraw::Title(33.f, Ink.WithA(bLocked ? 1.f : 0.78f));
 	const FString Hero = H != nullptr ? H->Name : FString(TEXT("Héros inconnu"));
+	const FString Person = BSMenuOnline::CleanName(P->Name);
 	const float Room = R.Right() - 24.f - StateW - 24.f - NameX - 64.f;
-	C.TextFit(NameX, Mid + 10.f, Room, Hero, Name, 24.f);
-	if (bMe || P->bBot)
+	const FString Aside = bMe ? T(TEXT("lobby.you")) : (P->bBot ? FString(TEXT("bot")) : FString());
+	if (Person.IsEmpty())
 	{
-		C.Text(NameX + FMath::Min(C.TextWidth(Hero, Name), Room) + 14.f, Mid + 9.f, bMe ? T(TEXT("lobby.you")) : FString(TEXT("bot")), BSMenuDraw::Body(19.f, Dim));
+		C.TextFit(NameX, Mid + 10.f, Room, Hero, Name, 24.f);
+		C.Text(NameX + FMath::Min(C.TextWidth(Hero, Name), Room) + 14.f, Mid + 9.f, Aside, BSMenuDraw::Body(22.f, Dim));
+	}
+	else
+	{
+		// Le joueur d'abord, à sa couleur ; son héros dessous
+		const FBSMenuTextStyle Who = BSMenuDraw::Strong(26.f, Mine);
+		C.TextFit(NameX, Mid - 6.f, Room, Person, Who, 22.f);
+		C.Text(NameX + FMath::Min(C.TextWidth(Person, Who), Room) + 14.f, Mid - 6.f, Aside, BSMenuDraw::Body(22.f, Dim));
+		C.TextFit(NameX, Mid + 26.f, Room, Hero, BSMenuDraw::Title(27.f, Ink.WithA(bLocked ? 0.95f : 0.75f)), 22.f);
 	}
 	C.Text(R.Right() - 24.f - StateW, Mid + 7.f, State, StateStyle);
 	// Arrivée, héros changé, choix verrouillé : la ligne s'éclaire une fois
@@ -1057,7 +1368,14 @@ void FBSMenuOnline::PaintSlot(IBSMenuCanvas& C, const FBSMenuRect& R, int32 Slot
 void FBSMenuOnline::PaintShare(IBSMenuCanvas& C, float X, float W) const
 {
 	using namespace BSMenuOnlineDetail;
-	BSMenuDraw::Section(C, X, 790.f, W, FString(TEXT("À donner à tes amis")));
+	const FBSMenuItem* const Show = Page.Find(TEXT("show"));
+	BSMenuDraw::Section(C, X, 790.f, Show != nullptr ? W - 310.f : W, FString(TEXT("À donner à tes amis")));
+	if (Show != nullptr)
+	{
+		C.Box(Show->Rect, Steel.WithA(0.14f * Show->Glow));
+		C.Frame(Show->Rect, 1.f, SteelLight.WithA(0.7f * Show->Glow));
+		C.Text(Show->Rect.Right() - 12.f, Show->Rect.Y + 27.f, Show->Label, BSMenuDraw::Body(22.f, Show->Glow > 0.5f ? Ink : Soft).Aligned(EBSMenuAlign::Right));
+	}
 	for (const FBSMenuItem& It : Page.Items)
 	{
 		if (!It.Id.StartsWith(TEXT("address:")))
@@ -1075,20 +1393,27 @@ void FBSMenuOnline::PaintShare(IBSMenuCanvas& C, float X, float W) const
 		C.Box(R, InkGround.WithA(0.72f));
 		C.Box(R, Steel.WithA(0.03f + 0.13f * It.Glow + 0.12f * It.Press));
 		C.Frame(R, 1.f, (It.Glow > 0.5f ? SteelLight : Steel).WithA(0.24f + 0.55f * It.Glow));
-		C.TextFit(R.X + 16.f, R.Y + 31.f, R.W - 32.f, BSMenuOnline::Shown(Item, bJust), BSMenuDraw::Number(21.f, It.bEnabled ? Ink : Dim.WithA(0.6f)), 18.f);
+		C.TextFit(R.X + 14.f, R.Y + 31.f, R.W - 24.f, BSMenuOnline::Shown(Item, bReveal && It.bEnabled), BSMenuDraw::Number(22.f, It.bEnabled ? Ink : Dim.WithA(0.6f)), 22.f);
 		const TCHAR* Where = Item.Reach == EBSMenuOnlineReach::Local ? TEXT("Même réseau")
-			: (Item.Reach == EBSMenuOnlineReach::Tunnel ? TEXT("Réseau privé") : (It.bEnabled ? TEXT("Internet") : TEXT("Internet : injoignable")));
+			: (Item.Reach == EBSMenuOnlineReach::Tunnel ? TEXT("Réseau privé") : (It.bEnabled ? TEXT("Par Internet") : TEXT("Internet injoignable")));
 		const FString Under = bJust ? FString(TEXT("Copiée")) : (It.bEnabled && It.Glow > 0.5f ? FString(TEXT("Copier l'adresse")) : FString(Where));
-		C.TextFit(R.X + 16.f, R.Y + 57.f, R.W - 32.f, Under, BSMenuDraw::Body(18.f, bJust ? SteelLight : Soft));
+		C.TextFit(R.X + 14.f, R.Y + 60.f, R.W - 24.f, Under, BSMenuDraw::Body(22.f, bJust ? SteelLight : Soft), 22.f);
 	}
 	if (View.Addresses.Num() == 0)
 	{
-		C.Paragraph(X, 830.f, W, T(TEXT("net.lobby.share_none")), BSMenuDraw::Body(19.f, Soft), 26.f, 2);
+		C.Paragraph(X, 830.f, W, T(TEXT("net.lobby.share_none")), BSMenuDraw::Body(22.f, Soft), 29.f, 2);
 		return;
 	}
-	if (!View.Nat.IsEmpty() && Texts.Has(FString(TEXT("net.nat.")) + View.Nat))
+	// Plus court que fr.po (deux lignes à 22 px) : la phrase entière reste celle de l'état connu du jeu
+	static const TCHAR* const NatText[][2] = {{TEXT("searching"), TEXT("Ouverture du port sur ta box…")},
+		{TEXT("open"), TEXT("Port ouvert sur ta box : tes amis peuvent passer par Internet.")},
+		{TEXT("cgnat"), TEXT("Ton opérateur bloque l'accès par Internet. Avec Tailscale ou ZeroTier chez chacun, donne l'adresse du réseau privé.")},
+		{TEXT("double_nat"), TEXT("Deux box se suivent : pas d'accès par Internet. Avec Tailscale ou ZeroTier chez chacun, donne l'adresse du réseau privé.")},
+		{TEXT("no_upnp"), TEXT("Par Internet, ouvre toi-même le port UDP sur ta box, ou installez Tailscale ou ZeroTier.")},
+		{TEXT("failed"), TEXT("Par Internet, ouvre toi-même le port UDP sur ta box, ou installez Tailscale ou ZeroTier.")}};
+	for (const auto& Line : NatText)
 	{
-		C.Paragraph(X, 904.f, W, T(FString(TEXT("net.nat.")) + View.Nat), BSMenuDraw::Body(18.f, Soft), 24.f, 2);
+		if (View.Nat == FString(Line[0])) { C.Paragraph(X, 908.f, W, FString(Line[1]), BSMenuDraw::Body(22.f, Soft), 28.f, 2); }
 	}
 }
 
@@ -1108,19 +1433,17 @@ void FBSMenuOnline::PaintTeam(IBSMenuCanvas& C) const
 	C.Text(X + W, 116.f, Count, BSMenuDraw::Number(28.f, Soft).Aligned(EBSMenuAlign::Right));
 	if (View.bHost && !IsAlone() && View.Notice.Key == FString(TEXT("status.back_in_lobby")))
 	{
-		C.Text(X + W - 90.f, 115.f, FString(TEXT("Partie finie, l'équipe est toujours là.")), BSMenuDraw::Body(19.f, Soft).Aligned(EBSMenuAlign::Right));
+		C.Text(X + W - 90.f, 115.f, FString(TEXT("Partie finie, l'équipe est toujours là.")), BSMenuDraw::Body(22.f, Soft).Aligned(EBSMenuAlign::Right));
 	}
 	if (!View.bHost && View.PingMs >= 0)
 	{
 		const bool bSlow = View.PingMs >= SlowPing;
 		C.Text(X + W - 90.f, 115.f, FString(bSlow ? TEXT("Liaison lente, ") : TEXT("Liaison ")) + FString::FromInt(View.PingMs) + FString(TEXT(" ms")),
-			BSMenuDraw::Body(19.f, bSlow ? Copper : Dim).Aligned(EBSMenuAlign::Right));
+			BSMenuDraw::Body(22.f, bSlow ? Copper : Dim).Aligned(EBSMenuAlign::Right));
 	}
-	const float Gap = 8.f;
-	const float RowH = (366.f - Gap * static_cast<float>(View.MaxPlayers - 1)) / static_cast<float>(FMath::Max(View.MaxPlayers, 4));
 	for (int32 Slot = 1; Slot <= View.MaxPlayers; ++Slot)
 	{
-		PaintSlot(C, {X, 144.f + (RowH + Gap) * static_cast<float>(Slot - 1), W, RowH}, Slot);
+		PaintSlot(C, SlotRect(Slot), Slot);
 	}
 	BSMenuDraw::Section(C, X, 550.f, W, FString(TEXT("La partie")));
 	const TArray<FString> Rows = {FString(TEXT("mode")), FString(TEXT("difficulty")), FString(TEXT("map"))};
@@ -1134,14 +1457,25 @@ void FBSMenuOnline::PaintTeam(IBSMenuCanvas& C) const
 			const FBSMenuChoice* Now = Chosen(Rows[I]);
 			const FBSMenuRect R{X, 566.f + 50.f * static_cast<float>(I), W, 48.f};
 			C.Box({R.X, R.Bottom() - 1.f, R.W, 1.f}, Steel.WithA(0.12f));
-			C.Text(R.X + 24.f, R.Y + 31.f, T(FString(TEXT("menu.")) + Rows[I]), BSMenuDraw::Body(21.f, Soft));
+			if (RowAge[I] < LitS)
+			{
+				// Changé par l'hôte : la ligne reste éclairée le temps d'être vue, puis s'éteint
+				const float Lit = 1.f - BSMenuDraw::Ease(RowAge[I], LitS - 0.5f, 0.5f);
+				C.Box(R, SteelLight.WithA(0.16f * Lit));
+				C.Box({R.X, R.Y, 3.f, R.H}, SteelLight.WithA(Lit));
+			}
+			C.Text(R.X + 24.f, R.Y + 31.f, T(FString(TEXT("menu.")) + Rows[I]), BSMenuDraw::Body(22.f, Soft));
 			const FBSMenuRect Track = BSMenuDraw::SliderTrack(R);
-			C.Text(Track.X + Track.W * 0.5f, R.Y + 31.f, Now != nullptr ? Now->Label : FString(), BSMenuDraw::Strong(21.f).Aligned(EBSMenuAlign::Center));
+			C.Text(Track.X + Track.W * 0.5f, R.Y + 31.f, Now != nullptr ? Now->Label : FString(), BSMenuDraw::Strong(22.f).Aligned(EBSMenuAlign::Center));
 		}
 	}
-	if (const FBSMenuChoice* Now = Chosen(Row))
+	if (const FString News = ChangeText(); !News.IsEmpty())
 	{
-		C.TextFit(X + 24.f, 746.f, W - 48.f, Now->Sub, BSMenuDraw::Body(19.f, Dim));
+		C.TextFit(X + 24.f, 746.f, W - 48.f, News, BSMenuDraw::Strong(22.f, SteelLight), 22.f);
+	}
+	else if (const FBSMenuChoice* Now = Chosen(Row))
+	{
+		C.TextFit(X + 24.f, 746.f, W - 48.f, Now->Sub, BSMenuDraw::Body(22.f, Dim), 20.f);
 	}
 	if (View.Stage == EBSMenuOnlineStage::Loading)
 	{
@@ -1155,7 +1489,7 @@ void FBSMenuOnline::PaintTeam(IBSMenuCanvas& C) const
 	else
 	{
 		C.Text(X, 872.f, FString(TEXT("Tu es prêt")), BSMenuDraw::Title(40.f));
-		C.Text(X, 908.f, FString(TEXT("L'hôte lance la partie quand toute l'équipe a choisi.")), BSMenuDraw::Body(20.f, Soft));
+		C.Text(X, 908.f, FString(TEXT("L'hôte lance la partie quand toute l'équipe a choisi.")), BSMenuDraw::Body(22.f, Soft));
 	}
 	DrawItems(C);
 }
@@ -1174,7 +1508,7 @@ void FBSMenuOnline::PaintHints(IBSMenuCanvas& C) const
 	if (On == nullptr || On->bEnabled)
 	{
 		X = BSMenuDraw::KeyHintRight(C, X, Y, T(Env.bPad ? TEXT("menu.hint_key_pad") : TEXT("menu.hint_key_keyboard")),
-			bTyping && !bKeypad ? T(TEXT("net.connect")) : T(TEXT("menu.hint_confirm"))) - 28.f;
+			bTyping && !bKeypad && !bNaming ? T(TEXT("net.connect")) : T(TEXT("menu.hint_confirm"))) - 28.f;
 	}
 	X = BSMenuDraw::KeyHintRight(C, X, Y, BackKey, bHeroStep || View.Stage == EBSMenuOnlineStage::Loading ? T(TEXT("net.cancel")) : (View.Stage == EBSMenuOnlineStage::Joining ? T(TEXT("confirm.cancel")) : (InLobby() && !View.bHost ? FString(TEXT("Changer de héros")) : T(TEXT("menu.back"))))) - 28.f;
 	if (bHeroStep)
@@ -1195,6 +1529,7 @@ void FBSMenuOnline::PaintHints(IBSMenuCanvas& C) const
 
 void FBSMenuReconnect::SetSeconds(float NewSeconds)
 {
+	OverS = NewSeconds > 0.f ? 0.f : OverS;
 	Seconds = FMath::Max(NewSeconds, 0.f);
 	Total = FMath::Max(Total, Seconds);
 }
@@ -1207,7 +1542,7 @@ void FBSMenuReconnect::Rebuild()
 	Quit.Kind = EBSMenuItemKind::Button;
 	Quit.Tag = Env.bPad ? TEXT("B") : TEXT("Échap");
 	Quit.Rect = {Width * 0.5f - 170.f, 600.f, 340.f, 58.f};
-	if (LeavingS > 0.f)
+	if (LeavingS > 0.f || HasEnded())
 	{
 		Page.Set({});
 		return;
@@ -1222,9 +1557,38 @@ FString FBSMenuReconnect::Stakes() const
 	return Place + FString(TEXT(" Si tu quittes, tes gains de cette partie restent acquis."));
 }
 
+void FBSMenuReconnect::Fail(const FString& Why)
+{
+	if (HasEnded()) { return; }
+	// Départ déjà demandé par le joueur : rien à lui apprendre, il part tout de suite
+	EndedT = LeavingS > 0.f ? BSMenuOnlineDetail::ReasonS : 0.f;
+	Reason = LeavingS > 0.f ? FString(TEXT("Retour à l'accueil…")) : Why;
+	Confirm.bOpen = false;
+	Sound(EBSMenuSound::Refuse);
+	Rebuild();
+}
+
 void FBSMenuReconnect::OnTick(float Dt)
 {
+	if (HasEnded())
+	{
+		EndedT += Dt;
+		if (EndedT >= BSMenuOnlineDetail::ReasonS && !bSentHome)
+		{
+			bSentHome = true;
+			Emit(TEXT("home"));
+		}
+		return;
+	}
 	Seconds = FMath::Max(Seconds - Dt, 0.f);
+	OverS = Seconds > 0.f ? 0.f : OverS + Dt;
+	// Durée jamais donnée : une minute, pour ne pas attendre sans fin
+	if (OverS > (Total > 0.f ? BSMenuOnlineDetail::GraceS : 60.f) && LeavingS <= 0.f)
+	{
+		Emit(FString(BSMenuOnline::Prefix()) + FString(TEXT("give_up")));
+		Fail(FString(TEXT("Le délai est passé, ta place est libérée. Tes gains sont gardés.")));
+		return;
+	}
 	if (Confirm.bOpen) { Confirm.Text = Stakes(); }
 	if (LeavingS > 0.f)
 	{
@@ -1248,7 +1612,7 @@ void FBSMenuReconnect::OnConfirmed(const FBSMenuEvent& E)
 void FBSMenuReconnect::OnBack()
 {
 	// La coupure tombe en plein combat : un appui destiné au jeu ne doit pas faire perdre la place
-	if (Time < 0.5f || LeavingS > 0.f)
+	if (Time < 0.5f || LeavingS > 0.f || HasEnded())
 	{
 		return;
 	}
@@ -1284,6 +1648,12 @@ void FBSMenuReconnect::OnPaint(IBSMenuCanvas& C) const
 	}
 	C.Text(Mid, 452.f, FString(TEXT("Connexion perdue")), BSMenuDraw::Title(60.f).Aligned(EBSMenuAlign::Center));
 	const int32 Left = ShownSeconds();
+	if (HasEnded())
+	{
+		C.TextFit(Mid, 510.f, FMath::Min(W - 160.f, 1100.f), Reason, BSMenuDraw::Body(24.f, Ink).Aligned(EBSMenuAlign::Center), 22.f);
+		C.Text(Mid, 560.f, FString(TEXT("Retour à l'accueil…")), BSMenuDraw::Body(22.f, Soft).Aligned(EBSMenuAlign::Center));
+		return;
+	}
 	C.Text(Mid, 500.f, LeavingS > 0.f ? FString(TEXT("Retour à l'accueil…")) : Left > 0 ? FString(TEXT("Reconnexion à l'hôte. Ta place est gardée encore ")) + FString::FromInt(Left) + FString(TEXT(" s.")) : FString(TEXT("Reconnexion à l'hôte…")),
 		BSMenuDraw::Body(22.f, Soft).Aligned(EBSMenuAlign::Center));
 	const float BarW = 520.f;
@@ -1291,4 +1661,29 @@ void FBSMenuReconnect::OnPaint(IBSMenuCanvas& C) const
 	C.Box({Mid - BarW * 0.5f, 536.f, BarW, 4.f}, Steel.WithA(0.2f));
 	C.Box({Mid - BarW * 0.5f * K, 536.f, BarW * K, 4.f}, SteelLight);
 	DrawItems(C);
+}
+
+void BSMenuOnline::PaintBack(IBSMenuCanvas& C, float T, bool bReduceMotion)
+{
+	using namespace BSMenuTint;
+	if (T < 0.f || T >= BackS) { return; }
+	const float W = C.Width();
+	// Le voile de la coupure se lève d'abord : le combat est déjà rendu au joueur
+	C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, FBSMenuColor{0.f, 0.f, 0.f, 0.4f * (1.f - BSMenuDraw::Ease(T, 0.f, 0.25f))});
+	const FBSMenuLayer Layer(C, bReduceMotion ? 1.f : 1.f - BSMenuDraw::Ease(T, BackS - 0.35f, 0.35f));
+	constexpr float Y = 330.f; // sous les annonces, au-dessus du viseur
+	const auto Band = [&C, W](float Top, float H, float Share)
+	{
+		const FBSMenuColor Full = InkGround.WithA(0.72f * Share);
+		C.Gradient({W * 0.5f - 300.f, Top, 600.f, H}, true, {{0.f, InkGround.WithA(0.f)}, {0.3f, Full}, {0.7f, Full}, {1.f, InkGround.WithA(0.f)}});
+	};
+	Band(Y, 62.f, 1.f);
+	for (int32 I = 0; I < 8; ++I)
+	{
+		// Bords fondus, comme l'écran de reconnexion
+		const float Share = 1.f - (static_cast<float>(I) + 0.5f) / 8.f;
+		Band(Y - 3.f * static_cast<float>(I + 1), 3.f, Share * Share);
+		Band(Y + 62.f + 3.f * static_cast<float>(I), 3.f, Share * Share);
+	}
+	C.Text(W * 0.5f, Y + 44.f, FString(TEXT("Reconnecté")), BSMenuDraw::Title(40.f).Aligned(EBSMenuAlign::Center));
 }

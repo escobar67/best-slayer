@@ -590,6 +590,18 @@ float FBSDemain9Kit::HealCapacityNow() const
 
 // --- Coups reçus (`hero_hurt.gd > on_damage`) ----------------------------------------------------------------------
 
+void FBSDemain9Kit::DescribeDuel(const FVector& /*From*/, const FVector& /*HeroPosition*/, FBSHeroDuelState& Out) const
+{
+	Out.bActing = bAttacking || StrikeTicksLeft > 0 || UltWindupTicks >= 0 || bDiving;
+	Out.bSoloInvulnerable = IsInvulnerable() || PostUltIframes > 0;
+	Body.DescribeDuel(Out);
+	Out.bDashStrike = StrikeTicksLeft > 0 && Special == ESpecial::Dash;
+	Out.UltWindupS = Config.UltWindup;
+	Out.UltInvulnS = Config.UltInvulnerability;
+	Out.UltElapsedTicks = UltWindupTicks >= 0 ? FMath::Max(FMath::RoundToInt(Config.UltWindup * 60.f) - UltWindupTicks, 0) : -1;
+	Out.IncomingMult = Stat(TEXT("damage_taken_mult"), 1.f);
+}
+
 FBSHeroHurtResult FBSDemain9Kit::ReceiveHit(const FBSHeroIncomingHit& Hit)
 {
 	if (!bTicking)
@@ -603,7 +615,7 @@ FBSHeroHurtResult FBSDemain9Kit::ReceiveHit(const FBSHeroIncomingHit& Hit)
 	Ctx.bKitDodging = StrikeTicksLeft > 0 && Special == ESpecial::Dash;
 	Ctx.bKitInvulnerable = Ctx.bKitDodging || UltWindupTicks >= 0 || PostUltIframes > 0;
 	const FBSHeroHurtResult R = Body.ReceiveHit(Hit, Ctx);
-	if (R.Taken > 0)
+	if (R.Taken > 0 && !Hit.bDuel)
 	{
 		Gauge.TakeDamage(static_cast<float>(R.Taken));
 	}

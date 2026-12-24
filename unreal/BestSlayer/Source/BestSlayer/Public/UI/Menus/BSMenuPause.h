@@ -67,6 +67,9 @@ struct FBSMenuRun
 	bool bHub = true;
 	/** Tutoriel ou entraînement : ni abandon ni défaite comptée. */
 	bool bTraining = false;
+	/** Partie en ligne : elle continue pendant ce menu. bHost : ce joueur l'héberge, son départ l'arrête pour tous. */
+	bool bOnline = false;
+	bool bHost = false;
 	/** Touches du joueur pour les commandes des combos : clavier et souris, puis manette. */
 	FString AttackKey[2] = {FString(TEXT("Clic G")), FString(TEXT("RT"))};
 	FString JumpKey[2] = {FString(TEXT("Espace")), FString(TEXT("A"))};
@@ -81,7 +84,10 @@ namespace BSMenuRarity
 	BESTSLAYER_API int32 Order(const FString& Rarity);
 }
 
-/** Pause (pause_menu.gd, pause_sheet.gd). Événements : « resume », « suspend », « home », « hub », « quit », « abandon », « options ». */
+/**
+ * Pause (pause_menu.gd, pause_sheet.gd). Événements : « resume », « suspend », « home », « hub », « quit », « abandon », « options ».
+ * En ligne, « online.leave » part une fois juste avant « home » ou « quit », et la partie ne se suspend pas.
+ */
 class BESTSLAYER_API FBSMenuPause : public FBSMenuScreen
 {
 public:
@@ -96,6 +102,7 @@ public:
 protected:
 	virtual void Rebuild() override;
 	virtual void OnAccept(const FBSMenuItem& Item) override;
+	virtual void OnConfirmed(const FBSMenuEvent& E) override;
 	virtual void OnBack() override;
 	virtual bool OnInput(EBSMenuInput In) override;
 	virtual void OnFocus(const FBSMenuItem& Item) override;

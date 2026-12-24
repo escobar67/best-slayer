@@ -471,7 +471,7 @@ void UBSRosterKitComponent::Gather(const FVector& CenterMeters, float RadiusMete
 		}
 		Seen.Add(A);
 		const IBSHittable* Hittable = Cast<IBSHittable>(A);
-		if (!Hittable || !Hittable->CanReceiveHeroHit() || A->ActorHasTag(EnemyProjectileTag) != bProjectiles)
+		if (!Hittable || !Hittable->CanReceiveHitFrom(*Owner) || A->ActorHasTag(EnemyProjectileTag) != bProjectiles)
 		{
 			continue;
 		}
@@ -666,7 +666,7 @@ FBSKitHitResult UBSRosterKitComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit)
 		GetOwner());
 	const bool bWasWindingUp = IsWindingUp(Id);
 	Result.Final = Hittable->ReceiveHeroHit(Packet);
-	Result.bCrit = bCrit && Result.Final > 0;
+	Result.bCrit = Packet.bCrit && Result.Final > 0;
 	Result.bKilled = Result.Final > 0 && !IsAlive(Id);
 	Result.bInterrupted = Result.Final > 0 && bWasWindingUp && !Result.bKilled && !IsWindingUp(Id);
 	if (Hit.StunSeconds > 0.f && Result.Final > 0)
@@ -823,6 +823,9 @@ float UBSRosterKitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	Incoming.bInterrupts = !Presentation.bSuperArmor
 		|| (bBoss ? Presentation.bBossesInterrupt : EnemyId.IsEmpty() || Presentation.Interrupters.Contains(EnemyId));
 	Incoming.bSoft = Packet.bSoft;
+	Incoming.bDuel = Packet.bDuel;
+	Incoming.DuelBase = Packet.DuelBase;
+	Incoming.DuelStaggerTicks = Packet.DuelStaggerTicks;
 	Incoming.SourceId = Source ? static_cast<uint64>(Source->GetUniqueID()) : 0;
 	Incoming.bFromProjectile = Packet.Tag == FName(TEXT("projectile"));
 	if (Source)

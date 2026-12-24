@@ -484,6 +484,15 @@ void ABSAaaWorld::PushAir()
 
 void ABSAaaWorld::PushSolid()
 {
+	if (Recycler.IsValid() && PulledScrap.Num() > 0)
+	{
+		const FVector Core = RecyclerCore();
+		FBSVfxMesh Unused; // leur tranche rougie est dessinée par DrawGlow, avec le reste de la lumière
+		for (const TWeakObjectPtr<AActor>& Scrap : PulledScrap)
+		{
+			if (const AActor* Cube = Scrap.Get()) { BSAaaRecipes::MagnetLines(Unused, SolidBuffer, View, Core, Cube->GetActorLocation(), Clock, 4.f); }
+		}
+	}
 	BSAaaActor::PushFacets(*SolidMesh, SolidBuffer, SolidTier, SolidMaster);
 }
 
@@ -726,9 +735,10 @@ void ABSAaaWorld::DrawGlow(FBSVfxMesh& Glow)
 	if (Recycler.IsValid() && Vfx.IsValid())
 	{
 		const FVector Core = RecyclerCore();
+		FBSVfxMesh Unused; // les copeaux opaques sont posés par PushSolid
 		for (const TWeakObjectPtr<AActor>& Scrap : PulledScrap)
 		{
-			if (const AActor* Cube = Scrap.Get()) { BSAaaRecipes::MagnetLines(Glow, View, Core, Cube->GetActorLocation(), Clock, EnergyRef); }
+			if (const AActor* Cube = Scrap.Get()) { BSAaaRecipes::MagnetLines(Glow, Unused, View, Core, Cube->GetActorLocation(), Clock, EnergyRef); }
 		}
 		BSAaaRecipes::OpenCore(Glow, Vfx->GetConfig(), View, Core, Clock, OpenK, Gate.bPhotosensitive);
 	}

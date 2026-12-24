@@ -58,6 +58,9 @@ public:
 	const FKey& GetHeldKey() const { return HeldKey; }
 	void Setup(UBSMenuTextures* InTextures) { Textures = InTextures; }
 	void SetScreen(const TSharedPtr<FBSMenuScreen>& InScreen);
+	/** « Reconnecté », par-dessus la partie qui reprend ; ne prend ni touche ni souris. */
+	void ShowBack(bool bReduceMotion) { BackT = 0.f; bBackStill = bReduceMotion; }
+	void HideBack() { BackT = -1.f; }
 	/** Étiquettes du hub, sous l'écran ouvert ; sans écran, le widget laisse passer la souris. */
 	void SetOverlay(const TSharedPtr<FBSMenuHubOverlay>& InOverlay) { Overlay = InOverlay; }
 	/** Largeur de l'écran dans la base 1080p. */
@@ -92,6 +95,9 @@ private:
 	FKey StickWish;
 	float StickWishS = 0.f;
 	float BaseWidth = 1920.f;
+	/** Secondes depuis le retour de la liaison ; négatif : rien à montrer. */
+	float BackT = -1.f;
+	bool bBackStill = false;
 
 	FBSMenuPoint ToBase(const FGeometry& Geo, const FPointerEvent& Event) const;
 	void TickStick(float Dt);

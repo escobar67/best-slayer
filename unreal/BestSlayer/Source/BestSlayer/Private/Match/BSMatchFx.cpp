@@ -2,6 +2,7 @@
 
 #include "BestSlayer.h"
 #include "Blueprint/UserWidget.h"
+#include "Combat/BSHittable.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Data/BSGameDataSubsystem.h"
@@ -14,6 +15,7 @@
 #include "Presentation/BSCombatFx.h"
 #include "Presentation/BSPresentationData.h"
 #include "ProceduralMeshComponent.h"
+#include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSDemainFx.h"
 #include "Vfx/BSVfxWorld.h"
@@ -140,13 +142,15 @@ void ABSMatchFx::ShowHit(const FBSMatchHit& Hit)
 	const FVector ToHero = (Hero->GetActorLocation() - Center).GetSafeNormal2D();
 	FVector At = Center + ToHero * (Radius + 12.f);
 	At.Z = FMath::Clamp(Hero->GetActorLocation().Z + 25.0, Center.Z - Half * 0.6, Center.Z + Half * 0.8);
+	const IBSHittable* Hittable = Cast<IBSHittable>(Target);
+	const bool bOwnPoint = Hittable && Hittable->GetStrikePoint(Hero->GetActorLocation(), At);
 	const bool bFinisher = Hit.Tag == TEXT("finisher");
 	const bool bHeavy = Hit.bCrit || MatchHeavyTag(Hit.Tag);
 	const FBSImpactTier& Tier = Hit.bArea ? Config.Area
 		: (Hit.bCrit ? Config.Crit : (bFinisher ? Config.Finisher : (bHeavy ? Config.Heavy : Config.Light)));
 	// Un coup physique garde la couleur de son héros
 	const bool bPhysical = Hit.DamageType.IsNone() || Hit.DamageType == TEXT("physique");
-	const FLinearColor Color = bPhysical ? ABSAaaWorld::HeroTint(this, MatchDamageColor(Hit.DamageType)) : MatchDamageColor(Hit.DamageType);
+	const FLinearColor Color = !bPhysical ? MatchDamageColor(Hit.DamageType) : Hit.bItem ? BSAaaRecipes::ItemSteel() : ABSAaaWorld::HeroTint(this, MatchDamageColor(Hit.DamageType)); // un objet frappe en acier, éclat et lumière
 	Sim.bFlares = !ABSAaaWorld::ReplacesFlares(this);
 	// Percée et Élan de Demain-9 : ABSVfxWorld pose déjà l'étoile et sa lumière sur la cible, une seule par touche
 	const ABSVfxWorld* Vfx = FBSDemainFx::OwnsImpact(Hit.Tag.ToString()) ? ABSVfxWorld::Find(this) : nullptr;
@@ -157,7 +161,7 @@ void ABSMatchFx::ShowHit(const FBSMatchHit& Hit)
 		Flash(At + ToHero * 15.f, Tier.LightEnergy * ABSVfxWorld::Count(this, bHeavy ? 2 : 4, 0.2f), Color);
 	}
 	FVector Label = At;
-	Label.Z = FMath::Min(Center.Z + Half + 15.0, At.Z + 110.0);
+	Label.Z = bOwnPoint ? At.Z + 110.0 : FMath::Min(Center.Z + Half + 15.0, At.Z + 110.0);
 	Numbers.Add(static_cast<int32>(Target->GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()),
 		static_cast<float>(Hit.Damage), Hit.bCrit, Label);
 }

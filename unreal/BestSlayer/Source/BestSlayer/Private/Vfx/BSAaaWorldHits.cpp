@@ -7,12 +7,15 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Combat/BSHeroCombat.h"
 #include "Combat/BSHeroCombatComponent.h"
+#include "Combat/BSHittable.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyCues.h"
 #include "Enemies/BSEnemyProjectile.h"
+#include "Enemies/BSEnemyTypes.h"
 #include "Enemies/Elites/BSEliteComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "BestSlayer.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -59,6 +62,9 @@ namespace BSAaaHitDetail
 	/** Point touché : sur le corps, du côté du héros, à hauteur de torse. */
 	FVector Contact(const AActor& Target, const FVector& Hero)
 	{
+		FVector Own;
+		const IBSHittable* Hittable = Cast<IBSHittable>(&Target);
+		if (Hittable && Hittable->GetStrikePoint(Hero, Own)) { return Own; }
 		const FVector At = Target.GetActorLocation();
 		return At + (Hero - At).GetSafeNormal2D() * (Target.GetSimpleCollisionRadius() * 0.8) + FVector(0, 0, FMath::Min(Target.GetSimpleCollisionHalfHeight() * 0.15f, 30.f));
 	}
@@ -390,8 +396,14 @@ float ABSAaaWorld::DangerNear(const UObject* Context)
 	float Near = 0.f;
 	for (const FZone& Zone : W->Zones)
 	{
-		const float Gap = static_cast<float>(FVector::Dist2D(Zone.Mark.Center, Hero)) - FMath::Max(Zone.Mark.HalfAcross, Zone.Mark.HalfAlong);
-		Near = FMath::Max(Near, FMath::Clamp((650.f - Gap) / 150.f, 0.f, 1.f)); // pleine à 5 m, nulle à 6,5 m
+		Near = FMath::Max(Near, BSAaaZone::Presence(Zone.Mark.Gap(Hero)));
+	}
+	for (TActorIterator<ABSTank> It(W->GetWorld()); It; ++It)
+	{
+		if (It->IsConeShown())
+		{
+			Near = FMath::Max(Near, BSAaaZone::Presence(BSAaaZone::ConeGap(It->GetActorLocation(), It->GetActorForwardVector(), It->SlamReachCm(), It->GetSlamHalfAngleDeg(), Hero)));
+		}
 	}
 	return Near;
 }
@@ -452,7 +464,7 @@ void ABSAaaWorld::WatchHero(APawn* Pawn)
 		HeroId = TEXT("fantassin");
 		FantassinHandle = Combat->OnCombatEvent.AddUObject(this, &ABSAaaWorld::OnFantassin);
 		FantassinKitHandle = Combat->OnFantassinEvent.AddUObject(this, &ABSAaaWorld::OnFantassinKit);
-		// Toujours ici, volant ou non : UBSMatchHeroRig ne diffuse pas les coups du Fantassin par OnHit
+		// Ses coups d'arme viennent d'ici, avec leur étiquette précise ; OnRigHit ne garde de lui que ceux des objets
 		FantassinHitHandle = Combat->OnHitLanded.AddUObject(this, &ABSAaaWorld::OnFantassinHit);
 	}
 	if (MatchRig)
@@ -561,20 +573,31 @@ void ABSAaaWorld::HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinis
 	{
 		LastElementS = Clock;
 		// Couleur de l'élément, jamais celle du héros : feu orange, foudre bleue, Faille violette
-		PlayFlip(*Element, At, Along, BSVfxMath::HexToLinear(Feedback.TextOr(FString(TEXT("sparks.colors.")) + DamageType.ToString(), FString()), HeroColor));
+		const FLinearColor Own = BSVfxMath::HexToLinear(Feedback.TextOr(FString(TEXT("sparks.colors.")) + DamageType.ToString(), FString()), HeroColor);
+		PlayFlip(*Element, At, Along, Own, 0.35f, 0.8f);
+		if (Vfx.IsValid())
+		{
+			const int32 Serial = HitSerial;
+			Vfx->Play(At, 0.4f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::ElementHit(Sim, Cfg, Element, At, Along, Own, Serial); }, 3);
+		}
 	}
 	if (!Vfx.IsValid())
 	{
 		return;
 	}
 	const EWeight Weight = bFinisher ? EWeight::Finisher : bCrit ? EWeight::Crit : bHeavy ? EWeight::Heavy : EWeight::Light;
-	const EMatter Matter = MatterOf(IdOf(Target));
+	const IBSHittable* Hittable = Cast<IBSHittable>(Target);
+	const EMatter Matter = Hittable && Hittable->IsStone() ? EMatter::Stone : MatterOf(IdOf(Target));
 	++HitSerial;
 	Vfx->Play(At, 0.5f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Struck(Sim, Cfg, Matter, Weight, At, Along, Tint, HitSerial, bCrit); });
 }
 
 void ABSAaaWorld::OnRigHit(const FBSMatchHit& Hit)
 {
+	if (!Hit.bItem && Fantassin.IsValid())
+	{
+		return; // déjà montré par OnFantassinHit : le même coup passe aussi par UBSMatchHeroRig
+	}
 	const bool bFinisher = Hit.Tag == TEXT("finisher");
 	const bool bHeavy = Hit.Tag == TEXT("dash_attack") || Hit.Tag == TEXT("plunge") || Hit.Tag == TEXT("plunge_stab") || Hit.Tag == TEXT("ultimate");
 	const bool bParried = Parry.Has(Hit.Target.Get(), Clock);
@@ -722,10 +745,15 @@ void ABSAaaWorld::OnSevere(const FBSSevereEventInfo& Event)
 		PlayFlip(TEXT("dash"), Feet, Event.Direction, HeroColor);
 		break;
 	case EBSSevereEventKind::UltimateWindup:
+		SquashHero(0.86f, 1.22f); // elle se tend vers le haut, puis tout le corps pousse la vague
 		Punch.Charge(Event.Seconds);
 		break;
 	case EBSSevereEventKind::UltimateWave:
-		if (Event.Name != TEXT("echo")) { Punch.Release(); }
+		if (Event.Name != TEXT("echo"))
+		{
+			SquashHero(1.24f, 0.8f);
+			Punch.Release();
+		}
 		break;
 	case EBSSevereEventKind::Died:
 		Punch.Cancel();
@@ -754,6 +782,15 @@ void ABSAaaWorld::OnDemain(const FBSDemain9EventInfo& Event)
 		break;
 	case EBSDemain9EventKind::LungeStart:
 		SquashHero(1.3f, 0.8f);
+		break;
+	case EBSDemain9EventKind::UltimateWindup:
+		SquashHero(1.15f, 0.82f);
+		break;
+	case EBSDemain9EventKind::UltimateRelease:
+		SquashHero(0.8f, 1.28f);
+		break;
+	case EBSDemain9EventKind::UltimateLand:
+		SquashHero(1.25f, 0.78f);
 		break;
 	case EBSDemain9EventKind::DiveLand:
 		Air.Play(TEXT("demain_dive"), Event.From, FMath::Max(Event.RadiusCm, 160.f), DustUnder());
