@@ -50,6 +50,8 @@ struct BESTSLAYER_API FBSNetConfig
 	float LateDodgeMs = 50.f;
 	/** Un nouvel abri de retour ne se donne qu'après ce temps (s). */
 	float ReturnShelterEveryS = 15.f;
+	/** Plafond de l'attente d'un coup porté à une Brèche, dont la garde se juge au moment près. */
+	float GuardHoldMaxMs = 355.f;
 	/** Hauteur (m) à partir de laquelle une onde, une scie ou la chaîne passe sous le héros. */
 	float JumpOverM = 0.6f;
 	/** Force des effets d'un allié (0 à 1) et recul de ses sons (dB, négatif), chez l'hôte comme chez l'invité. */

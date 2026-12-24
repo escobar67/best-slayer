@@ -470,11 +470,25 @@ void ABSCrapaud::TickJet(float Dt)
 	const float BeamTime = N(TEXT("beam_time"), 2.f);
 	const float TickS = N(TEXT("tick"), 0.25f);
 	const FVector Origin = GroundAt(GetActorLocation());
+	const float FrontCm = CrpM(N(TEXT("front"), 1.f));
+	const float WidthCm = CrpM(N(TEXT("width"), 4.5f));
+	const auto InJet = [Origin, Dir = JetDir, Len = JetLen, FrontCm, WidthCm](const AActor& Hero)
+	{
+		return BSLaserLock::Hits(Origin, Dir, Len, Hero.GetActorLocation(), FrontCm, WidthCm);
+	};
+	// Coop : sorti du couloir avant l'allumage qu'il voit, un invité est sauf ; s'il y revient, il est touché
+	const bool bLighting = JetTime < FBSNetFixedZone::LightingS;
+	const FBSNetFixedZone Zone([InJet, bLighting, Self = TWeakObjectPtr<ABSCrapaud>(this)](const AActor& Hero)
+	{
+		const bool bIn = !bLighting || InJet(Hero);
+		if (!bIn && Self.IsValid()) { Self->JetHits.Remove(const_cast<AActor*>(&Hero)); }
+		return bIn;
+	});
 	// Tous les héros dans le faisceau, un coup toutes les « tick » s, éjectés sur le côté ; le dash latéral l'évite.
 	for (AActor* Hero : LivingHeroes())
 	{
 		const FVector HeroAt = Hero->GetActorLocation();
-		if (!BSLaserLock::Hits(Origin, JetDir, JetLen, HeroAt, CrpM(N(TEXT("front"), 1.f)), CrpM(N(TEXT("width"), 4.5f))))
+		if (!InJet(*Hero))
 		{
 			continue;
 		}

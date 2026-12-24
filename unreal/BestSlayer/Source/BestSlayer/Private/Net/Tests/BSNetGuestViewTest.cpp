@@ -6,6 +6,7 @@
 #include "Hero/Common/BSHeroBody.h"
 #include "Net/BSNetFairPlay.h"
 #include "Net/BSNetPlaces.h"
+#include "Net/BSNetFixedZone.h"
 #include "Net/BSNetPlates.h"
 #include "Net/BSNetReplica.h"
 #include "Net/BSNetReplicator.h"
@@ -419,6 +420,7 @@ BS_TEST(FBSNetZoneExitTest, "BestSlayer.Net.LeavingABlastInTimeCostsNothing")
 		Quits.Land(true);
 		BS_EQ("se débrancher n'est pas sortir", Quits.Hurts, 1);
 	}
+	BS_TRUE("rayon : l'allumage couvre la plus longue attente", FBSNetFixedZone::LightingS * 1000.f >= FMath::Max(C.GuardHoldMaxMs, static_cast<float>(C.RewindMaxMs)));
 	// Sans retard, rien n'attend : la règle du solo
 	FFarHero Near(0.0);
 	Near.Blast(Punch());
@@ -521,10 +523,19 @@ BS_TEST(FBSNetEdgeMarksTest, "BestSlayer.Net.FallenAlliesKeepTheirOwnArrow")
 			Box.H = 24.f;
 			Labels.Add(Box);
 		}
-		BSNetPlates::EdgeLabels(Labels, Ways, Frame, 14.f);
+		// La mêlée est autour des tombés : une pointe de danger sur chaque nom
+		BSNetPlates::FEdgeFrame Near = Frame;
+		Near.Wide = 0.32;
+		Near.High = 0.22;
+		const TArray<FVector2D> Dangers = { BSNetPlates::EdgeSpot(Ways[0], Near), BSNetPlates::EdgeSpot(Ways[2], Near) };
+		BSNetPlates::EdgeLabels(Labels, Ways, Frame, 14.f, Dangers, 28.f);
 		for (int32 A = 0; A < 3; ++A)
 		{
 			const double Top = BSNetPlates::LabelTop(Labels[A], Ways[A]);
+			for (const FVector2D& D : Dangers)
+			{
+				BS_TRUE("aucun danger couvert", FMath::Abs(static_cast<double>(Labels[A].X) - D.X) >= 147.9 || Top >= D.Y + 27.9 || Top + 24.0 <= D.Y - 27.9);
+			}
 			BS_TRUE("dans l'image", Top > 0.0 && Top + 24.0 < 1080.0 && Labels[A].X > 120.f && Labels[A].X < 1800.f);
 			for (int32 B = A + 1; B < 3; ++B)
 			{

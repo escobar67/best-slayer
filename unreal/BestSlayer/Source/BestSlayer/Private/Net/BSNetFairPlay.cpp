@@ -14,7 +14,8 @@ FBSNetHold BSNetFairPlay::HoldFor(double RttMs, int32 SnapshotHz, const FBSNetCo
 {
 	const double MarginMs = bTimedGuard ? 0.0 : static_cast<double>(Config.LateDodgeMs);
 	const double LagMs = static_cast<double>(LagSeconds(RttMs, SnapshotHz, Config)) * 1000.0;
-	const double Ms = FMath::Clamp(LagMs - MarginMs, 0.0, static_cast<double>(Config.RewindMaxMs));
+	const double MostMs = bTimedGuard ? static_cast<double>(Config.GuardHoldMaxMs) : static_cast<double>(Config.RewindMaxMs);
+	const double Ms = FMath::Clamp(LagMs - MarginMs, 0.0, MostMs);
 	FBSNetHold Hold;
 	Hold.Ticks = FMath::CeilToInt(static_cast<float>(Ms / FBSNetClock::TickMs - 0.001));
 	Hold.LagS = static_cast<float>(FMath::Min(LagMs, Ms + MarginMs) / 1000.0);

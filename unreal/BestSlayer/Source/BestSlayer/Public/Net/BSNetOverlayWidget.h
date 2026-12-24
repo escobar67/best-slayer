@@ -69,6 +69,10 @@ private:
 		bool bDown = false;
 		int32 FarM = 0;
 		float Alpha = 0.f;
+		/** Écart (rad) pris pour ne couvrir aucun autre repère. */
+		float Turn = 0.f;
+		/** Haut de son nom sous sa flèche (px, négatif au-dessus), rejoint en glissant. */
+		float DropPx = 0.f;
 		/** Place de son nom (BSNetPlates::EdgeLabels). */
 		FBSNetPlateBox Words;
 	};

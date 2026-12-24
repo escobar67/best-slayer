@@ -65,6 +65,9 @@ namespace BSNetOverlayImpl
 	constexpr float EdgeLeaves = 0.96f;
 	constexpr float EdgeReturns = 0.9f;
 	constexpr float EdgeMateAlpha = 0.6f;
+	/** Demi-taille d'une pointe de danger (px à 1080p), et vitesse à laquelle une flèche écartée glisse à sa place. */
+	constexpr float ThreatPx = 28.f;
+	constexpr float EdgeTurnRate = 14.f;
 
 	FText Label(const FString& Text) { return FText::FromString(Text); }
 	/** Nom d'un allié ; à terre, ce qu'il attend et à quelle distance. */
@@ -240,7 +243,8 @@ void UBSNetOverlayWidget::PlacePlates(const FVector2f& Screen, float S, float Dt
 		const double Far = FVector::Dist(From, Head);
 		float Want = FMath::Lerp(1.f, PlateFarAlpha, static_cast<float>(FMath::Clamp((Far - PlateNearCm) / (PlateFarCm - PlateNearCm), 0.0, 1.0)));
 		if (bDown) { Want = DownAlpha; }
-		if ((P.At - Screen * 0.5f).Size() < Screen.Y * PlateAimShare) { Want = FMath::Min(Want, PlateAimAlpha); }
+		if (!bDown && (P.At - Screen * 0.5f).Size() < Screen.Y * PlateAimShare) // on court vers un allié à terre : son nom reste
+		{ Want = FMath::Min(Want, PlateAimAlpha); }
 		P.Lift = Old ? Old->Lift : 0.f;
 		P.Alpha = FMath::FInterpConstantTo(Shown, Want, Dt, PlateFadeRate);
 		Plates.Add(P);
@@ -257,7 +261,15 @@ void UBSNetOverlayWidget::PlacePlates(const FVector2f& Screen, float S, float Dt
 	for (int32 I = 0; I < Edges.Num(); ++I)
 	{
 		FEdge& Mark = Edges[I];
-		Mark.Way = Ways[Places + I];
+		// Seul l'écart glisse : la direction, elle, suit la caméra sans retard
+		const FVector2D Raw = Mark.Way;
+		const FVector2D& Placed = Ways[Places + I];
+		const float Turn = static_cast<float>(FMath::Atan2(Raw.X * Placed.Y - Raw.Y * Placed.X, Raw.X * Placed.X + Raw.Y * Placed.Y));
+		const FEdge* Was = EdgesBefore.FindByPredicate([&Mark](const FEdge& B) { return B.Slot == Mark.Slot; });
+		Mark.Turn = Was ? FMath::FInterpTo(Was->Turn, Turn, Dt, EdgeTurnRate) : Turn;
+		const double C = FMath::Cos(static_cast<double>(Mark.Turn));
+		const double Sn = FMath::Sin(static_cast<double>(Mark.Turn));
+		Mark.Way = FVector2D(Raw.X * C - Raw.Y * Sn, Raw.X * Sn + Raw.Y * C);
 		if (!Mark.bDown) { continue; }
 		const FVector2f Size = BSHudPaint::Measure(PlateWords(Mark.Name, true, Mark.FarM), F);
 		Mark.Words.W = Size.X + 12.f * HudS;
@@ -265,13 +277,13 @@ void UBSNetOverlayWidget::PlacePlates(const FVector2f& Screen, float S, float Dt
 		Labels.Add(Mark.Words);
 		LabelWays.Add(Mark.Way);
 	}
-	BSNetPlates::EdgeLabels(Labels, LabelWays, EdgeFrame(Screen, HudS), PlateKeepPx * S);
+	BSNetPlates::EdgeLabels(Labels, LabelWays, EdgeFrame(Screen, HudS), PlateKeepPx * S, BSHudGuides::ThreatSpots(PC), ThreatPx * HudS);
 	for (int32 I = 0; I < Labels.Num(); ++I) // ceux à terre sont les premiers
 	{
 		const FEdge* Known = EdgesBefore.FindByPredicate([this, I](const FEdge& B) { return B.Slot == Edges[I].Slot; });
-		const float Lift = Known ? FMath::FInterpTo(Known->Words.Lift, Labels[I].Lift, Dt, PlateSlideRate) : Labels[I].Lift;
+		const float Drop = static_cast<float>(BSNetPlates::LabelTop(Labels[I], LabelWays[I]) - BSNetPlates::EdgeSpot(LabelWays[I], EdgeFrame(Screen, HudS)).Y);
 		Edges[I].Words = Labels[I];
-		Edges[I].Words.Lift = Lift;
+		Edges[I].DropPx = Known && Known->bDown ? FMath::FInterpTo(Known->DropPx, Drop, Dt, PlateSlideRate) : Drop;
 	}
 	// Mêlée, relève : un nom qui en toucherait un autre glisse juste au-dessus
 	TArray<FBSNetPlateBox> Boxes;
@@ -362,7 +374,7 @@ void UBSNetOverlayWidget::PaintEdges(const FGeometry& Geo, FSlateWindowElementLi
 		// Son nom, à l'intérieur de l'image, sur un voile : lisible sur tous les sols
 		const FText Words = PlateWords(Mark.Name, true, Mark.FarM);
 		const FVector2f Size = Measure(Words, F);
-		const float Top = static_cast<float>(BSNetPlates::LabelTop(Mark.Words, Mark.Way));
+		const float Top = At.Y + Mark.DropPx;
 		const float Wide = Size.X + 44.f * S;
 		Gradient(Out, Layer, Geo, FVector2f(Mark.Words.X - Wide * 0.5f, Top), FVector2f(Wide, Size.Y), true,
 			{{0.f, WithAlpha(Palette::Ink, 0.f)}, {0.25f, WithAlpha(Palette::Ink, 0.55f * A)}, {0.75f, WithAlpha(Palette::Ink, 0.55f * A)}, {1.f, WithAlpha(Palette::Ink, 0.f)}});

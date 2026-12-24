@@ -27,9 +27,6 @@ namespace
 	/** Propre à Unreal : le poids remonte de 1,4 m aux bouts de la ligne, comme un vrai pendule (visuel seulement). */
 	constexpr float AstraWeightLiftM = 1.4f;
 
-	/** Coop : temps (s) pendant lequel l'allumage du rayon n'est peut-être pas encore à l'écran d'un invité (net.json > rewind_max_ms). */
-	constexpr float AstraBeamLightingS = 0.25f;
-
 	float AstraM(float Meters) { return BSUnits::Meters(Meters); }
 }
 
@@ -489,7 +486,7 @@ void ABSAstrarique::TickAlignment()
 	};
 	// En sortir à temps vaut pour l'allumage : traverser un rayon déjà allumé à l'écran blesse. Le rayon dure : qui en est
 	// sorti puis y revient est touché comme les autres
-	const bool bLighting = ActiveClock < AstraBeamLightingS;
+	const bool bLighting = ActiveClock < FBSNetFixedZone::LightingS;
 	const FBSNetFixedZone Zone([InBeam, bLighting, Self = TWeakObjectPtr<ABSAstrarique>(this)](const AActor& Hero)
 	{
 		const bool bIn = !bLighting || InBeam(Hero);

@@ -13,6 +13,12 @@ class AActor;
 class BESTSLAYER_API FBSNetFixedZone
 {
 public:
+	/**
+	 * Rayon qui dure : temps (s) pendant lequel son allumage n'est peut-être pas encore à l'écran d'un invité. Au moins la plus
+	 * longue attente d'un coup (vérifié par BestSlayer.Net.LeavingABlastInTimeCostsNothing).
+	 */
+	static constexpr float LightingS = 0.36f;
+
 	/** Vrai si ce héros est dans la zone. Lue après coup : tout capturer par valeur, jamais l'ennemi lui-même. */
 	using FInside = TFunction<bool(const AActor&)>;
 

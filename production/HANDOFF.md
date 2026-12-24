@@ -35,7 +35,8 @@
   U66 à U72, U74 à U76, V72, V73 ; brouillon vers `-cloud`). Chez l'invité : flèches, temps restant, sons, portes qui s'ouvrent, nom des alliés au-dessus
   d'eux, esquive tardive comptée. IPv6 de secours sous Windows. Coups des alliés visibles et sonores
   (`Net/BSNetMateFx`). Allié à terre : faisceau, nom, flèche. Zones fixes
-  (`Net/BSNetFixedZone`, une ligne autour de chaque coup de zone des boss et ennemis) et garde parfaite jugées sur ce que voit l'invité. Décisions N-41 à N-52. Dessin des flèches et de la série sorti de `BSMatchHud`
+  (`Net/BSNetFixedZone`, une ligne autour de chaque coup de zone des boss et ennemis) et garde parfaite jugées sur ce que voit l'invité ; module de test
+  `net_garde`. Décisions N-41 à N-52. À voir sur PC : faisceau sur le sol clair de la Cour, allié à terre retrouvé à 30 m dos tourné, quatre ultimes à 60 images/s. Dessin des flèches et de la série sorti de `BSMatchHud`
   vers `UI/BSHudGuides`, commun aux deux HUD. Réglages de la coop : `unreal/BestSlayer/Data/coop.json` (à embarquer avec les autres `Data/`). **Fichiers communs touchés**, neutres en solo : `Match/BSMatch{Director,Heroes,HeroRig,Hud,Marker}`,
   `Audio/BSAudioSubsystem`, `UI/Hud/BSRunHud{Board,Signals,Widget}`, `UI/Menus/BSMenu{End,Online,Subsystem}`, `Vfx/BSAaaHeroLook`, `Vfx/BSVfxWorld` (un compagnon s'en va avec son héros).
   **Attend le PC** : compilation MSVC ; un hôte Windows avec IPv6 publique, IPv4 et IPv6 joignables en même temps (chercher l'avertissement IPv6 au

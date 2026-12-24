@@ -1,6 +1,6 @@
 #include "Net/BSNetPlates.h"
 
-void BSNetPlates::Stack(TArray<FBSNetPlateBox>& Boxes, float KeepPx)
+void BSNetPlates::Stack(TArray<FBSNetPlateBox>& Boxes, float KeepPx, const TArray<FBSNetPlateBox>& Taken)
 {
 	// Du plus bas au plus haut ; celui qui était monté compte comme un peu plus haut
 	const auto Rank = [&Boxes, KeepPx](int32 I) { return Boxes[I].Y - (Boxes[I].Lift > 0.5f ? KeepPx : 0.f); };
@@ -21,12 +21,13 @@ void BSNetPlates::Stack(TArray<FBSNetPlateBox>& Boxes, float KeepPx)
 	{
 		FBSNetPlateBox& Box = Boxes[Order[A]];
 		float Bottom = Box.Y;
-		for (int32 Pass = 0; Pass < A; ++Pass) // au plus un saut par nom déjà posé
+		const int32 Set = A + Taken.Num();
+		for (int32 Pass = 0; Pass < Set; ++Pass) // au plus un saut par place déjà prise
 		{
 			bool bMoved = false;
-			for (int32 B = 0; B < A && !bMoved; ++B)
+			for (int32 B = 0; B < Set && !bMoved; ++B)
 			{
-				const FBSNetPlateBox& Other = Boxes[Order[B]];
+				const FBSNetPlateBox& Other = B < A ? Boxes[Order[B]] : Taken[B - A];
 				const float OtherBottom = Other.Y - Other.Lift;
 				if (FMath::Abs(Box.X - Other.X) < (Box.W + Other.W) * 0.5f && Bottom - Box.H < OtherBottom && Bottom > OtherBottom - Other.H)
 				{
@@ -70,7 +71,8 @@ FVector2D BSNetPlates::EdgeSpot(const FVector2D& Way, const FEdgeFrame& Frame)
 	return FVector2D(Frame.Screen.X * 0.5 + Way.X * Reach, Frame.Screen.Y * 0.5 + Way.Y * Reach);
 }
 
-void BSNetPlates::EdgeLabels(TArray<FBSNetPlateBox>& Labels, const TArray<FVector2D>& Ways, const FEdgeFrame& Frame, float KeepPx)
+void BSNetPlates::EdgeLabels(TArray<FBSNetPlateBox>& Labels, const TArray<FVector2D>& Ways, const FEdgeFrame& Frame, float KeepPx,
+	const TArray<FVector2D>& Avoid, float AvoidPx)
 {
 	// Moitié haute vue dans un miroir : Stack pousse toujours vers le haut, ici ce sera vers le centre
 	for (const bool bHigh : {false, true})
@@ -90,7 +92,16 @@ void BSNetPlates::EdgeLabels(TArray<FBSNetPlateBox>& Labels, const TArray<FVecto
 			Half.Add(Box);
 			Who.Add(I);
 		}
-		Stack(Half, KeepPx);
+		TArray<FBSNetPlateBox> Taken;
+		for (const FVector2D& Spot : Avoid)
+		{
+			FBSNetPlateBox Box;
+			Box.X = static_cast<float>(Spot.X);
+			Box.Y = static_cast<float>(bHigh ? -Spot.Y : Spot.Y) + AvoidPx;
+			Box.W = Box.H = 2.f * AvoidPx;
+			Taken.Add(Box);
+		}
+		Stack(Half, KeepPx, Taken);
 		for (int32 K = 0; K < Who.Num(); ++K) { Labels[Who[K]] = Half[K]; }
 	}
 }

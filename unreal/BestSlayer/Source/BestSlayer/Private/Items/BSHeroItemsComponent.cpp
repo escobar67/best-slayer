@@ -513,7 +513,7 @@ void UBSHeroItemsComponent::ShowItemCue(const FBSItemCue& Cue)
 {
 	const FBSItemCueGate::FAnswer Shown = CueGate.Ask(Cue, Clock / 60.0);
 	const FVector At = Cue.From * BSHeroItemsDetail::ItemsCm;
-	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
+	ABSVfxWorld* Vfx = ABSVfxWorld::FindFor(*GetOwner()); // un allié a les siens, en retrait
 	const UWorld* World = GetWorld();
 	if (Shown.bSound && World)
 	{
@@ -543,7 +543,7 @@ void UBSHeroItemsComponent::ShowHeldEffects()
 	// Un état qui dure se voit tant qu'il dure : bouclier, charges, frappe armée, riposte du Second souffle
 	const FBSItemEffectsState& State = Effects->GetState();
 	const int32 Now = ItemTick();
-	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
+	ABSVfxWorld* Vfx = ABSVfxWorld::FindFor(*GetOwner());
 	if (!Vfx || Now < NextHeldTick || HeroHealth() <= 0.f)
 	{
 		return;
@@ -552,13 +552,15 @@ void UBSHeroItemsComponent::ShowHeldEffects()
 	const FVector Feet = HeroFeet() * BSHeroItemsDetail::ItemsCm;
 	const float Phase = static_cast<float>(FMath::Fmod(Clock / 60.0, 1000.0));
 	constexpr float HeldSeconds = 0.6f;
+	const APawn* Holder = Cast<APawn>(GetOwner());
+	const bool bMine = Holder && Holder->IsPlayerControlled() && Holder->IsLocallyControlled();
 	Vfx->Play(Feet, HeldSeconds, [&](FBSVfxSim& Sim, const FBSVfxConfig& Config)
 	{
 		if (State.Ward > 0.f && Now < State.WardEndTick) { BSVfxRecipes::ItemHeldShield(Sim, Config, Feet, Phase, BSItemCueFx::ColorOf(Config, TEXT("skill_ward"), FString())); }
 		if (State.EmpowerCharges > 0) { BSVfxRecipes::ItemHeldCharges(Sim, Config, Feet, Phase, State.EmpowerCharges, BSItemCueFx::ColorOf(Config, TEXT("skill_empower"), FString())); }
 		if (State.bStrikeArmed) { BSVfxRecipes::ItemHeldCharges(Sim, Config, Feet, Phase + 0.5f, 1, BSItemCueFx::ColorOf(Config, TEXT("dash_strike"), FString())); }
 		if (Now < State.RiposteEndTick) { BSVfxRecipes::ItemHeldRiposte(Sim, Config, Feet, Phase, BSItemCueFx::ColorOf(Config, TEXT("last_breath"), FString())); }
-	}, 1); // l'état du héros ne cède jamais à la foule
+	}, bMine ? 1 : 4); // l'état du joueur ne cède jamais à la foule ; celui d'un allié passe après
 }
 
 // --- Le monde (IBSHeroWorld) ---------------------------------------------------------------------------------------------

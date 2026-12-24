@@ -31,12 +31,33 @@ namespace BSHudGuidesImpl
 		static FDrawn Last;
 		return Last;
 	}
+	FDrawn& Dangers()
+	{
+		static FDrawn Last;
+		return Last;
+	}
+	TArray<FVector2D> Read(const FDrawn& Last, const APlayerController* PC)
+	{
+		return Last.PC.Get() == PC && Last.Frame + 1 >= GFrameCounter ? Last.Ways : TArray<FVector2D>();
+	}
 }
 
 TArray<FVector2D> BSHudGuides::EdgeWays(const APlayerController* PC)
 {
-	const BSHudGuidesImpl::FDrawn& Last = BSHudGuidesImpl::Drawn();
-	return Last.PC.Get() == PC && Last.Frame + 1 >= GFrameCounter ? Last.Ways : TArray<FVector2D>();
+	return BSHudGuidesImpl::Read(BSHudGuidesImpl::Drawn(), PC);
+}
+
+void BSHudGuides::NoteThreats(const APlayerController* PC, const TArray<FVector2D>& Spots)
+{
+	BSHudGuidesImpl::FDrawn& Now = BSHudGuidesImpl::Dangers();
+	Now.PC = PC;
+	Now.Frame = GFrameCounter;
+	Now.Ways = Spots;
+}
+
+TArray<FVector2D> BSHudGuides::ThreatSpots(const APlayerController* PC)
+{
+	return BSHudGuidesImpl::Read(BSHudGuidesImpl::Dangers(), PC);
 }
 
 bool BSHudGuides::AimAt(const APlayerController* PC, const FVector& World, float Aspect, float Safe, FVector2D& OutWay, FVector2f* OutSpot)

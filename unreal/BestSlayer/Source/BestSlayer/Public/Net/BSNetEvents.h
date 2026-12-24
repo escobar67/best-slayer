@@ -62,7 +62,7 @@ enum class EBSNetEvent : uint8
 /** Manière de mourir. */
 enum class EBSNetKill : uint8 { Hit = 0, Fuse = 1, Fall = 2 };
 
-/** Geste d'un héros rejoué par les invités (présentation seulement). */
+/** Geste d'un héros rejoué par les invités (présentation seulement). Attack à Special : numéros réservés, plus envoyés (trames de commandes). */
 enum class EBSNetHeroAct : uint8 { None = 0, Attack = 1, Dash = 2, Jump = 3, Skill = 4, Ultimate = 5, Special = 6, Transform = 7, Left = 8 };
 
 /** Valeur d'un champ d'événement. Kind est la lettre du schéma (voir BSNetEvents::SchemaOf). */

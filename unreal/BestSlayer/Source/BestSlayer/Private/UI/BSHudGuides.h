@@ -27,6 +27,9 @@ namespace BSHudGuides
 	bool AimAt(const APlayerController* PC, const FVector& World, float Aspect, float Safe, FVector2D& OutWay, FVector2f* OutSpot = nullptr);
 	/** Directions des lieux fléchés au bord par la dernière image de ce joueur : les repères d'alliés s'en écartent. */
 	TArray<FVector2D> EdgeWays(const APlayerController* PC);
+	/** Pointes de danger de cette image (px), à redire à chaque dessin : le nom d'un allié à terre ne les couvre pas. */
+	void NoteThreats(const APlayerController* PC, const TArray<FVector2D>& Spots);
+	TArray<FVector2D> ThreatSpots(const APlayerController* PC);
 	/** Flèche, distance et nom de chaque lieu. Renvoie le calque suivant. */
 	int32 Paint(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, const APlayerController* PC, const TArray<FBSMatchGuide>& Guides, const FStyle& Look);
 	/** Événement et temps restant, sous la ligne de vague ; bUrgent : les dernières secondes, en blanc qui bat. Renvoie la hauteur prise. */
