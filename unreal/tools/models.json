@@ -51,7 +51,7 @@
 		{
 			"id": "faucheur",
 			"path": "enemies/enm_faucheur_tripo_rig",
-			"lods": 1,
+			"lods": 3,
 			"native_height_m": 2.0,
 			"game_scale": {
 				"file": "enemies.json",
@@ -75,7 +75,7 @@
 		{
 			"id": "tank",
 			"path": "enemies/enm_tank_tripo_rig",
-			"lods": 1,
+			"lods": 3,
 			"native_height_m": 2.13,
 			"game_scale": {
 				"file": "enemies.json",
@@ -125,7 +125,7 @@
 		{
 			"id": "petard",
 			"path": "enemies/enm_petard_tripo_rig",
-			"lods": 1,
+			"lods": 3,
 			"native_height_m": 1.09,
 			"game_scale": {
 				"file": "enemies.json",
@@ -173,7 +173,7 @@
 		{
 			"id": "tireur",
 			"path": "enemies/enm_tireur_tripo_rig",
-			"lods": 1,
+			"lods": 3,
 			"native_height_m": 1.7,
 			"game_scale": {
 				"file": "enemies.json",
@@ -222,7 +222,7 @@
 		{
 			"id": "fissureur",
 			"path": "enemies/enm_fissureur_tripo_rig",
-			"lods": 1,
+			"lods": 3,
 			"native_height_m": 1.2,
 			"game_scale": {
 				"file": "enemies.json",
@@ -248,7 +248,7 @@
 		{
 			"id": "soigneur",
 			"path": "enemies/enm_soigneur_jeu",
-			"lods": 1,
+			"lods": 3,
 			"source": "godot_export",
 			"godot_scene": "res://src/gameplay/enemies/soigneur.tscn",
 			"godot_script": "unreal/tools/export_enemy_shapes_glb.gd",
@@ -279,7 +279,7 @@
 		{
 			"id": "volant",
 			"path": "enemies/enm_volant_jeu",
-			"lods": 1,
+			"lods": 3,
 			"source": "godot_export",
 			"godot_scene": "res://src/gameplay/enemies/volant.tscn",
 			"godot_script": "unreal/tools/export_enemy_shapes_glb.gd",

@@ -8,12 +8,12 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Enemies/BSEnemyCrowd.h"
 #include "Enemies/BSEnemyCues.h"
 #include "Enemies/Elites/BSEliteComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
-#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -485,15 +485,7 @@ FVector ABSEnemyBase::Separate(const FVector& Desired)
 	}
 	if (IsDecisionTick() || !bCrowdKnown)
 	{
-		TArray<FVector> Neighbours;
-		for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
-		{
-			if (*It != this && !It->IsDead() && It->IsFlying() == IsFlying())
-			{
-				Neighbours.Add(It->GetActorLocation());
-			}
-		}
-		Crowd.Sense(GetActorLocation(), Neighbours, BSUnits::Meters(AI.SeparationDistance), AI.SeparationLookahead);
+		UBSEnemyCrowd::Sense(*this, Crowd, BSUnits::Meters(AI.SeparationDistance), AI.SeparationLookahead);
 		bCrowdKnown = true;
 	}
 	return Crowd.Apply(Desired, AI.SeparationGain);
