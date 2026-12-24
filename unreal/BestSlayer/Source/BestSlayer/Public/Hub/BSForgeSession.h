@@ -19,6 +19,18 @@ struct BESTSLAYER_API FBSForgeData
 	FBSMenuTexts Texts;
 };
 
+/** Bourse sur laquelle une session de forge encaisse. */
+class BESTSLAYER_API IBSForgeTill
+{
+public:
+	virtual ~IBSForgeTill() = default;
+	virtual const FBSWallet& Held() const = 0;
+	/** Retire ce prix ; faux : rien n'est retiré, et l'achat n'a pas lieu. */
+	virtual bool Pay(const TArray<FBSResourceAmount>& Price) = 0;
+	/** Rend un prix payé. */
+	virtual void GiveBack(const TArray<FBSResourceAmount>& Price) = 0;
+};
+
 /** Réponse à une demande d'achat. */
 struct BESTSLAYER_API FBSForgeAnswer
 {
@@ -26,8 +38,10 @@ struct BESTSLAYER_API FBSForgeAnswer
 	EBSForgeRefusal Reason = EBSForgeRefusal::Unknown;
 	/** Phrase du pied d'écran : confirmation ou motif du refus. */
 	FString Text;
-	/** À retirer de la bourse de la partie (vide si refus). */
+	/** Déjà retiré de la bourse (vide si refus). */
 	TArray<FBSResourceAmount> Paid;
+	/** Refusé après paiement, donc remboursé : ne doit jamais arriver, à signaler. */
+	bool bGivenBack = false;
 };
 
 class BESTSLAYER_API FBSForgeSession
@@ -55,11 +69,13 @@ public:
 
 	/** Écran à montrer. Craft : flux « craft:<emplacement> », tiré une fois par objet puis gardé ; nul : aucun tirage. */
 	FBSForgeSheet Build(const FBSForgeAccess& Access, const FBSHeroStats& Stats, const FBSWallet& Purse, FBSGameRng* Craft);
-	FBSForgeAnswer Buy(const FString& Action, const FBSForgeAccess& Access, FBSHeroStats& Stats, const FBSWallet& Purse);
-	FBSForgeAnswer Enchant(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access, FBSHeroStats& Stats, const FBSWallet& Purse);
-
-	/** Achat demandé en un seul texte : « track:<voie> », mutation, ou « <objet>|<bonus> » pour un renfort. */
-	FBSForgeAnswer Ask(const FString& Request, const FBSForgeAccess& Access, FBSHeroStats& Stats, const FBSWallet& Purse);
+	/**
+	 * Achat demandé en un seul texte : « track:<voie> », mutation, ou « <objet>|<bonus> » pour un renfort. Vérifie, encaisse sur
+	 * Till, puis seulement pose le rang, la mutation ou le renfort : un paiement refusé laisse rang, stats et bourse intacts.
+	 */
+	FBSForgeAnswer Ask(const FString& Request, const FBSForgeAccess& Access, FBSHeroStats& Stats, IBSForgeTill& Till);
+	/** Coupe « <objet>|<bonus> » ; faux si la demande n'est pas un renfort bien formé. */
+	static bool ReadEnchant(const FString& Request, FString& OutItem, FString& OutBonus);
 	/** Réponse d'un hôte à cette même demande, en clair. Paid reste vide : c'est lui qui a payé. */
 	FBSForgeAnswer Told(const FString& Request, EBSForgeRefusal Reason) const;
 

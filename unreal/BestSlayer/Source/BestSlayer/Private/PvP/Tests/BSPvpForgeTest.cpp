@@ -101,8 +101,9 @@ BS_TEST(FBSPvpForgeBotTest, "BestSlayer.PvP.Forge.AchatsDuBot")
 			const bool bTrack = Want.StartsWith(TEXT("track:"));
 			BS_TRUE("une mutation passe d'abord", !bMutationReady || (!bEnchant && !bTrack));
 			(bEnchant ? Enchants : (bTrack ? Track : Mutations)) += 1;
-			const FBSForgeAnswer A = R.Session.Ask(Want, R.Access, R.Stats, R.Purse);
-			BS_TRUE("ce qu'il demande lui est accordé et payé", A.bOk && R.Purse.Spend(A.Paid));
+			BSForgeTestUtil::FTestTill Till(R.Purse);
+			const FBSForgeAnswer A = R.Session.Ask(Want, R.Access, R.Stats, Till);
+			BS_TRUE("ce qu'il demande lui est accordé et payé", A.bOk && !A.Paid.IsEmpty());
 		}
 		// Assert
 		BS_TRUE("il finit par s'arrêter", Turn < 80);
@@ -121,7 +122,8 @@ BS_TEST(FBSPvpForgeBotFocusTest, "BestSlayer.PvP.Forge.UneVoieDAbord")
 	R.Give(5000, 90, 90, 0);
 	// Act
 	const FString First = BSPvpForgeRules::NextBuy(R.Build());
-	const FBSForgeAnswer A = R.Session.Ask(First, R.Access, R.Stats, R.Purse);
+	BSForgeTestUtil::FTestTill Till(R.Purse);
+	const FBSForgeAnswer A = R.Session.Ask(First, R.Access, R.Stats, Till);
 	const FString Second = BSPvpForgeRules::NextBuy(R.Build());
 	// Assert
 	BS_TRUE("il pousse la voie commencée", A.bOk && First.StartsWith(TEXT("track:")) && Second == First);
@@ -216,12 +218,13 @@ BS_TEST(FBSPvpForgeSeatTest, "BestSlayer.PvP.Forge.AchatEtFermeture")
 	BS_TRUE("l'or ramassé rafraîchit la bande", P.Seat.Stamp() != Old && P.Seat.HasOffer(P.Hand()));
 	// Act / Assert : achat, puis coup reçu
 	const FString Want = BSPvpForgeRules::NextBuy(P.Seat.Look(P.Hand()));
-	const FBSForgeAnswer A = P.Seat.Ask(Want, P.Hand());
-	BS_TRUE("achat accordé", A.bOk && P.Purse.Spend(A.Paid));
+	BSForgeTestUtil::FTestTill Till(P.Purse);
+	const FBSForgeAnswer A = P.Seat.Ask(Want, P.Hand(), Till);
+	BS_TRUE("achat accordé", A.bOk && !A.Paid.IsEmpty() && P.Purse.Amount(TEXT("gold")) < 5000);
 	P.Seat.NoteHurt();
 	BS_TRUE("un coup ferme, et le dit", !P.Seat.Access().IsOpen() && P.Seat.WhyClosed() == TEXT("pvp.forge.hurt"));
 	BS_TRUE("le repère reste, en gris", P.Seat.HasOffer(P.Hand()));
-	BS_FALSE("un achat en plein coup est refusé", P.Seat.Ask(Want, P.Hand()).bOk);
+	BS_FALSE("un achat en plein coup est refusé", P.Seat.Ask(Want, P.Hand(), Till).bOk);
 	FBSPvpForgeSeen Seen = BSPvpForgeTestUtil::AtHome();
 	P.Seat.See(Seen);
 	BS_FALSE("regarder le combattant n'efface pas le coup", P.Seat.Access().IsOpen());

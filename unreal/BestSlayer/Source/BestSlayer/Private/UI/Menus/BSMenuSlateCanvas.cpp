@@ -7,6 +7,7 @@
 #include "Rendering/SlateRenderer.h"
 #include "Styling/CoreStyle.h"
 #include "Textures/SlateShaderResource.h"
+#include "UI/Menus/BSMenuTexts.h"
 #include "UI/Menus/BSMenuWidget.h"
 
 namespace BSMenuSlateDetail
@@ -72,7 +73,7 @@ FSlateFontInfo FBSMenuSlateCanvas::FontFor(const FBSMenuTextStyle& Style, float 
 
 float FBSMenuSlateCanvas::TextWidth(const FString& Text, const FBSMenuTextStyle& Style) const
 {
-	return Text.IsEmpty() ? 0.f : BSHudPaint::Measure(FText::FromString(Text), FontFor(Style, Style.Px * S)).X / S;
+	return Text.IsEmpty() ? 0.f : BSHudPaint::Measure(FText::FromString(BSMenuFormat::Curly(Text)), FontFor(Style, Style.Px * S)).X / S;
 }
 
 FBSMenuPoint FBSMenuSlateCanvas::ImageSize(const FString& Path) const
@@ -159,7 +160,7 @@ void FBSMenuSlateCanvas::DrawTextLine(float X, float BaselineY, const FString& T
 		return;
 	}
 	Enter(TEXT("texte"));
-	const FText Line = FText::FromString(Text);
+	const FText Line = FText::FromString(BSMenuFormat::Curly(Text));
 	const FSlateFontInfo Font = FontFor(Style, Style.Px * S);
 	const TSharedRef<FSlateFontMeasure> Meter = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
 	const FVector2f Size = BSHudPaint::Measure(Line, Font) + FVector2f(4.f, 4.f);

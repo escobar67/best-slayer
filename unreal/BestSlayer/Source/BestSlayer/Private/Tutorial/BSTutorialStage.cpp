@@ -607,7 +607,7 @@ void ABSTutorialStage::ReadScreen()
 			continue; // un mannequin au repos se passe de nom : l'écran reste dégagé
 		}
 		FBSMenuHubLabel Label;
-		Label.Text = TEXT("Mannequin");
+		Label.Text = TEXT("MANNEQUIN");
 		Label.Sub = FString::FromInt(Target.Meter.GetLast());
 		if (!Target.Meter.GetLastMove().IsEmpty()) { Label.Sub += TEXT("  ·  ") + Target.Meter.GetLastMove(); }
 		Label.Sub += FString::Printf(TEXT("  ·  %d dégâts/s"), FMath::RoundToInt(Target.Meter.Dps(Overlay->Time)));

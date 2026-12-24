@@ -125,13 +125,13 @@ EBSForgeRefusal FBSPvpForge::Ask(int32 Slot, const FString& Request)
 		return EBSForgeRefusal::Unavailable;
 	}
 	Follow(*P, *Player);
-	const FBSForgeAnswer Answer = P->Seat->Ask(Request, HandOf(Slot, *Player));
+	FBSRunForgeTill Till(*Progress->GetRun(), Slot);
+	const FBSForgeAnswer Answer = P->Seat->Ask(Request, HandOf(Slot, *Player), Till);
+	if (Answer.bGivenBack) { UE_LOG(LogBestSlayer, Error, TEXT("PvP : forge de l'emplacement %d payée puis refusée, prix rendu"), Slot); }
 	if (!Answer.bOk)
 	{
 		return Answer.Reason;
 	}
-	FString Why;
-	if (!Progress->GetRun()->Spend(Slot, Answer.Paid, &Why)) { UE_LOG(LogBestSlayer, Error, TEXT("PvP : forge de l'emplacement %d accordée mais non payée (%s)"), Slot, *Why); }
 	if (UBSMatchHeroRig* Rig = P->Rig.Get()) { Rig->SyncStats(*Player->Stats); }
 	if (OnForged) { OnForged(Slot, !Request.StartsWith(TEXT("track"))); }
 	return EBSForgeRefusal::None;

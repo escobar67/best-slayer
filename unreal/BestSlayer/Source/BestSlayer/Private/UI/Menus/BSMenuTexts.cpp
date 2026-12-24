@@ -79,7 +79,7 @@ int32 FBSMenuTexts::ParsePo(const FString& PoText)
 	{
 		if (Mode == 2 && !Value.IsEmpty() && IsKey(Id))
 		{
-			Entries.Add(FEntry{Id, Value});
+			Entries.Add(FEntry{Id, BSMenuFormat::Curly(Value)});
 		}
 	};
 	int32 Start = 0;

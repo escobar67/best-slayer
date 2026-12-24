@@ -16,7 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 UI = ROOT / "assets/ui"
 FONTS = ["Cormorant-SemiBold", "SourceSans3-Body", "SourceSans3-SemiBold", "SourceSans3-Bold"]
 SS = 2  # suréchantillonnage : bords et filets fins
-OVER_GAME = ("pause", "victoire", "defaite", "hub", "options", "forge", "reconnexion", "hud_signaux")
+OVER_GAME = ("pause", "victoire", "defaite", "hub", "options", "forge", "reconnexion", "hud_signaux", "avis")
 
 
 def font_path(name):
@@ -91,6 +91,7 @@ class Painter:
 		return self.fonts[key]
 
 	def text(self, d):
+		d = dict(d, t=d["t"].replace("'", "\u2019")) # comme FBSMenuSlateCanvas
 		f = self.font(d["f"], d["px"] * d["sc"])
 		gap = d["tr"] * d["px"] * d["sc"] * SS / 1000
 		width = sum(f.getlength(c) + gap for c in d["t"]) if gap else f.getlength(d["t"])

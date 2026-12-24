@@ -236,6 +236,40 @@ float BSMenuHub::LiftToClear(const FBSMenuRect& R, const TArray<FBSMenuRect>& Ot
 	return Lift;
 }
 
+TArray<int32> BSMenuHub::NamesToShow(const TArray<FBSMenuHubLabel>& Labels, bool bTraining)
+{
+	TArray<int32> Out;
+	int32 Inside = -1;
+	int32 Target = -1;
+	int32 Closest = -1;
+	for (int32 I = 0; I < Labels.Num(); ++I)
+	{
+		const FBSMenuHubLabel& L = Labels[I];
+		if (L.bTarget) { Target = I; }
+		else if (L.bInside) { Inside = I; }
+		else if (Closest < 0 || L.Distance < Labels[Closest].Distance) { Closest = I; }
+	}
+	if (Inside >= 0)
+	{
+		Out.Add(Inside);
+		return Out;
+	}
+	if (Target >= 0 && Labels[Target].Distance <= TargetNearM)
+	{
+		// À l'entraînement, plus rien ne passe devant la cible : ses dégâts se lisent dans l'atelier
+		if (!bTraining) { Out.Add(Target); }
+		return Out;
+	}
+	for (int32 I = 0; I < Labels.Num(); ++I)
+	{
+		if (bTraining && I == Target) { continue; }
+		if (I == Closest || Labels[I].Distance >= FarNameM) { Out.Add(I); }
+	}
+	// Les plus proches se posent d'abord : un nom qui en toucherait un autre laisse sa place
+	Out.Sort([&Labels](const int32 A, const int32 B) { return Labels[A].Distance < Labels[B].Distance; });
+	return Out;
+}
+
 FString BSMenuHub::GoalText(const FString& Text, const FString& Attack, const FString& Jump)
 {
 	FString Out = Text;
@@ -273,14 +307,68 @@ void FBSMenuHubOverlay::ShowCue(const FString& Text, const FBSMenuColor& Tint, f
 	CueS = Seconds;
 }
 
+void FBSMenuHubOverlay::Settle(float Dt)
+{
+	constexpr float FadeS = 0.18f;
+	const TArray<int32> Wanted = BSMenuHub::NamesToShow(Labels, Workshop.IsOpen());
+	for (int32 I = 0; I < Labels.Num(); ++I)
+	{
+		FPresence* Mine = nullptr;
+		for (FPresence& P : Presences) { if (P.Text == Labels[I].Text) { Mine = &P; } }
+		const bool bOn = Wanted.Contains(I) && !Crowded.Contains(Labels[I].Text);
+		if (Mine == nullptr)
+		{
+			FPresence Made;
+			Made.Text = Labels[I].Text;
+			Made.Share = bOn ? 1.f : 0.f;
+			Presences.Add(Made);
+			continue;
+		}
+		Mine->Share = Env.bReduceMotion ? (bOn ? 1.f : 0.f) : FMath::Clamp(Mine->Share + (bOn ? Dt : -Dt) / FadeS, 0.f, 1.f);
+	}
+}
+
+float FBSMenuHubOverlay::Share(const FBSMenuHubLabel& Label, bool bWanted) const
+{
+	for (const FPresence& P : Presences)
+	{
+		if (P.Text == Label.Text) { return P.Share; }
+	}
+	return bWanted ? 1.f : 0.f;
+}
+
+FString FBSMenuHubOverlay::TargetLine() const
+{
+	for (const FBSMenuHubLabel& L : Labels)
+	{
+		if (L.bTarget) { return L.Sub; }
+	}
+	return FString();
+}
+
 void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 {
 	using namespace BSMenuHubDetail;
 	const FString KeyName = InteractKey;
 	const FBSMenuRect Panel = Workshop.IsOpen() ? WorkshopRect(C) : FBSMenuRect{};
 	TArray<FBSMenuRect> Placed;
-	for (const FBSMenuHubLabel& L : Labels)
+	Crowded.Reset();
+	// Les noms voulus d'abord ; ceux qui s'effacent ensuite, sans prendre la place des autres
+	TArray<int32> Order = BSMenuHub::NamesToShow(Labels, Workshop.IsOpen());
+	const int32 NumWanted = Order.Num();
+	for (int32 I = 0; I < Labels.Num(); ++I)
 	{
+		if (!Order.Contains(I)) { Order.Add(I); }
+	}
+	for (int32 Rank = 0; Rank < Order.Num(); ++Rank)
+	{
+		const FBSMenuHubLabel& L = Labels[Order[Rank]];
+		const float Seen = Share(L, Rank < NumWanted);
+		const bool bWanted = Rank < NumWanted;
+		if (Seen <= 0.f && !bWanted)
+		{
+			continue;
+		}
 		// Station hors champ : pas de bout de nom coupé au bord
 		if (!L.bInFront || L.Anchor.X < 0.f || L.Anchor.X > C.Width() || L.Anchor.Y < 0.f || L.Anchor.Y > IBSMenuCanvas::Height)
 		{
@@ -295,15 +383,22 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 		const float H = L.Sub.IsEmpty() ? 46.f : 76.f;
 		FBSMenuPoint Mid = BSMenuHub::ClampCenter(L.Anchor, {W * 0.5f, H * 0.5f}, C.Width(), IBSMenuCanvas::Height, Catalog.StationMarginPx);
 		FBSMenuRect R{Mid.X - W * 0.5f, Mid.Y - H * 0.5f, W, H};
-		// L'atelier ouvert occupe le coin : le nom d'une station se range à sa gauche au lieu de passer dessous
-		if (Workshop.IsOpen() && R.Right() > Panel.X && R.Y < Panel.Bottom() && Panel.Y < R.Bottom())
+		if (BSMenuHub::LiftToClear(R, Placed, BSMenuHub::LabelGapPx) > 0.f || (Workshop.IsOpen() && R.Right() > Panel.X && R.Y < Panel.Bottom() && Panel.Y < R.Bottom()))
 		{
-			R.X = Panel.X - BSMenuHub::LabelGapPx - W;
+			// Sans Settle (premier rendu), pas de fondu en cours : le nom de trop n'est simplement pas dessiné
+			Crowded.Add(L.Text);
+			if (Presences.IsEmpty()) { continue; }
 		}
-		R.Y -= BSMenuHub::LiftToClear(R, Placed, BSMenuHub::LabelGapPx);
-		Placed.Add(R);
-		const float Far = FMath::Clamp(1.25f - L.Distance * 0.045f, 0.62f, 1.f);
-		const FBSMenuLayer Layer(C, L.bInside ? 1.f : Far);
+		else if (bWanted)
+		{
+			Placed.Add(R);
+		}
+		if (Seen <= 0.f)
+		{
+			continue;
+		}
+		const float Far = FMath::Clamp(1.25f - L.Distance * 0.045f, 0.8f, 1.f);
+		const FBSMenuLayer Layer(C, Seen * (L.bInside ? 1.f : Far));
 		C.Box(R, InkGround.WithA(L.bInside ? 0.86f : 0.6f));
 		C.Box({R.X, R.Bottom() - 2.f, R.W, 2.f}, L.Tint.WithA(L.bInside ? 1.f : 0.55f));
 		const float X = R.X + (W - KeyW - NameW) * 0.5f;
@@ -347,10 +442,14 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 	}
 }
 
+/** Hauteur d'une ligne de l'atelier. */
+static constexpr float GoalRowH = 30.f;
+
 FBSMenuRect FBSMenuHubOverlay::WorkshopRect(const IBSMenuCanvas& C) const
 {
-	const float W = 560.f;
-	return FBSMenuRect{C.Width() - W - 48.f, 48.f, W, 92.f + 40.f * static_cast<float>(Workshop.GetGoals().Num()) + 14.f};
+	// Compact et haut : la lame du héros, tenue à droite de l'image, reste dégagée
+	const float W = 500.f;
+	return FBSMenuRect{C.Width() - W - 40.f, 24.f, W, 92.f + GoalRowH * static_cast<float>(Workshop.GetGoals().Num()) + (TargetLine().IsEmpty() ? 14.f : 58.f)};
 }
 
 void FBSMenuHubOverlay::PaintWorkshop(IBSMenuCanvas& C) const
@@ -375,15 +474,22 @@ void FBSMenuHubOverlay::PaintWorkshop(IBSMenuCanvas& C) const
 	for (int32 I = 0; I < Goals.Num(); ++I)
 	{
 		const FBSMenuWorkshop::FGoal& G = Goals[I];
-		const float Y = R.Y + 84.f + 40.f * static_cast<float>(I);
+		const float Y = R.Y + 82.f + GoalRowH * static_cast<float>(I);
 		const float Flash = Env.bReduceMotion ? 0.f : FMath::Clamp(1.f - (Time - G.DoneAt) / 0.7f, 0.f, 1.f);
 		if (G.bDone && Flash > 0.f)
 		{
-			C.Gradient({R.X + 3.f, Y, W - 3.f, 38.f}, true, {{0.f, SteelLight.WithA(0.4f * Flash)}, {1.f, SteelLight.WithA(0.f)}});
+			C.Gradient({R.X + 3.f, Y, W - 3.f, GoalRowH - 2.f}, true, {{0.f, SteelLight.WithA(0.4f * Flash)}, {1.f, SteelLight.WithA(0.f)}});
 		}
-		C.Text(R.X + 30.f, Y + 27.f, FString(G.bDone ? TEXT("✓") : TEXT("○")), BSMenuDraw::Body(20.f, G.bDone ? SteelLight : Dim));
+		C.Text(R.X + 30.f, Y + 23.f, FString(G.bDone ? TEXT("✓") : TEXT("○")), BSMenuDraw::Body(20.f, G.bDone ? SteelLight : Dim));
 		const FString Goal = BSMenuHub::GoalText(Catalog.T(G.TextKey), AttackKey, JumpKey);
-		C.TextFit(R.X + 62.f, Y + 27.f, W - 88.f, bSameLead ? Goal.Mid(Lead.Len(), Goal.Len() - Lead.Len()) : Goal, BSMenuDraw::Body(20.f, G.bDone ? Dim : Ink), 18.f);
+		C.TextFit(R.X + 62.f, Y + 23.f, W - 88.f, bSameLead ? Goal.Mid(Lead.Len(), Goal.Len() - Lead.Len()) : Goal, BSMenuDraw::Body(20.f, G.bDone ? Dim : Ink), 18.f);
+	}
+	// La mesure du mannequin se lit ici : rien ne flotte entre le héros et sa cible
+	const FString Measure = TargetLine();
+	if (!Measure.IsEmpty())
+	{
+		BSMenuDraw::Rule(C, R.X + 30.f, R.Bottom() - 46.f, W - 60.f, Steel.WithA(0.35f));
+		C.TextFit(R.X + 30.f, R.Bottom() - 16.f, W - 60.f, Measure, BSMenuDraw::Body(20.f, Ink), 18.f);
 	}
 }
 

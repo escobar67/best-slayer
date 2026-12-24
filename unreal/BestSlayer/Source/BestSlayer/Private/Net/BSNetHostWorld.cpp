@@ -1462,9 +1462,10 @@ FString FBSNetHostWorld::BuyAtForge(int32 Slot, const FString& Request)
 	if (!Forge) { return FString::FromInt(static_cast<int32>(EBSForgeRefusal::Unavailable)); }
 	FBSRunProgression* Run = Progress()->GetRun();
 	const FBSPlayerProgress* Player = Run->Player(Slot);
-	const FBSForgeAnswer Answer = Forge->Ask(Request, ForgeAccessOf(*Seat), *Player->Stats, Player->Wallet);
+	FBSRunForgeTill Till(*Run, Slot);
+	const FBSForgeAnswer Answer = Forge->Ask(Request, ForgeAccessOf(*Seat), *Player->Stats, Till);
+	if (Answer.bGivenBack) { UE_LOG(LogBestSlayer, Error, TEXT("Forge : « %s » payé puis refusé, prix rendu"), *Request); }
 	if (!Answer.bOk) { return FString::FromInt(static_cast<int32>(Answer.Reason)); }
-	if (!Run->Spend(Slot, Answer.Paid)) { UE_LOG(LogBestSlayer, Error, TEXT("Réseau : achat de forge du joueur %d accordé mais non payé"), Slot); }
 	if (UBSMatchHeroRig* Rig = Seat->Driver.GetRig()) { Rig->SyncStats(*Player->Stats); }
 	return FString();
 }

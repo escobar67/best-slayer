@@ -13,6 +13,7 @@
 #include "UI/Menus/BSMenuHub.h"
 #include "Hub/BSHubNightLook.h"
 #include "UI/Menus/BSMenuHubLayout.h"
+#include "UI/Menus/BSMenuHubParts.h"
 #include "UI/Menus/BSMenuLoading.h"
 #include "UI/Menus/BSMenuAddress.h"
 #include "UI/Menus/BSMenuOnline.h"
@@ -445,6 +446,9 @@ namespace BSMenusTestUtil
 BS_TEST(FBSMenusTextsTest, "BestSlayer.Menus.Textes")
 {
 	FBSMenuTexts T;
+	FBSMenuTexts Quotes;
+	Quotes.ParsePo(FString(TEXT("msgid \"a.b\"\nmsgstr \"L'arme de l’hôte\"\n")));
+	BS_TRUE("une seule sorte d'apostrophe à l'écran", Quotes.Get(TEXT("a.b")) == FString(TEXT("L’arme de l’hôte")));
 	T.ParsePo(FString(TEXT("msgid \"\"\nmsgstr \"entête\"\n\nmsgid \"a.b\"\nmsgstr \"Vague %d sur %d\"\n\nmsgid \"a.long\"\nmsgstr \"\"\n\"Une \"\n\"suite\"\n\nmsgid \"Mot simple\"\nmsgstr \"x\"\n")));
 	BS_EQ("entrées à points", T.Num(), 2);
 	BS_TRUE("arguments", T.Format(TEXT("a.b"), {TEXT("2"), TEXT("3")}) == FString(TEXT("Vague 2 sur 3")));
@@ -1061,13 +1065,13 @@ BS_TEST(FBSMenusOnlineTest, "BestSlayer.Menus.CoopEnLigne")
 		BS_TRUE("échec lisible", PaintFlaws(Door, W < 1500.f ? "coop_echec_4_3" : (W > 2000.f ? "coop_echec_21_9" : "coop_echec"), W).IsEmpty());
 	}
 	Door.Resize(1920.f);
+	BS_TRUE("échec affiché", ShowsText(Door, TEXT("L’hôte ne répond pas")));
 	BS_TRUE("échec sans adresse publique", !ShowsText(Door, TEXT("82.64")));
-	BS_TRUE("échec affiché", ShowsText(Door, TEXT("L'hôte ne répond pas")));
 	Door.Input(EBSMenuInput::Accept);
-	BS_TRUE("nouvel essai : l'ancien échec s'efface", !ShowsText(Door, TEXT("L'hôte ne répond pas")) && ShowsText(Door, TEXT("Connexion…")));
+	BS_TRUE("nouvel essai : l'ancien échec s'efface", !ShowsText(Door, TEXT("L’hôte ne répond pas")) && ShowsText(Door, TEXT("Connexion…")));
 	Failed.Notice.Serial = 1;
 	Door.SetView(Failed);
-	BS_TRUE("nouvel échec affiché", ShowsText(Door, TEXT("L'hôte ne répond pas")));
+	BS_TRUE("nouvel échec affiché", ShowsText(Door, TEXT("L’hôte ne répond pas")));
 	Door.Input(EBSMenuInput::Back);
 	BS_TRUE("retour ferme la porte", Door.HasEvent(TEXT("close")));
 
@@ -2272,19 +2276,129 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 		L.Anchor = {960.f + List[I].X * 60.f, 560.f + List[I].Z * 8.f};
 		O.Labels.Add(L);
 	}
+	FBSMenuHubLabel Dummy;
+	Dummy.Text = TEXT("MANNEQUIN");
+	Dummy.Sub = TEXT("312  ·  Finisher  ·  118 dégâts/s");
+	Dummy.bTarget = true;
+	Dummy.bInFront = true;
+	Dummy.Distance = 14.f;
+	Dummy.Anchor = {960.f + BSMenuHub::DummyX * 60.f, 560.f};
+	O.Labels.Add(Dummy);
+	// Dans une station, elle seule est nommée
+	BS_TRUE("station seule nommée", BSMenuHub::NamesToShow(O.Labels, false).Num() == 1 && BSMenuHub::NamesToShow(O.Labels, false)[0] == 0);
+	O.Labels[0].bInside = false;
+	O.Labels[0].Distance = 14.f;
+	for (int32 I = 1; I < List.Num(); ++I) { O.Labels[I].Distance = I == 1 ? 5.f : 6.f + 2.f * static_cast<float>(I); }
+	const TArray<int32> Roam = BSMenuHub::NamesToShow(O.Labels, false);
+	BS_TRUE("la plus proche d'abord", Roam.Num() > 1 && Roam[0] == 1);
+	for (const int32 I : Roam) { BS_TRUE("les autres de loin", I == 1 || O.Labels[I].Distance >= BSMenuHub::FarNameM); }
 	FRecorder R;
 	O.Paint(R);
-	R.Save("hub_etiquettes");
 	BS_TRUE("étiquettes lisibles", Flaws(R).IsEmpty());
+	// À l'arrivée, vues par la vraie caméra du parvis (hub_preview.py > depart) : chaque nom se pose sur sa station
+	{
+		FBSMenuHubOverlay Arrival(Slice());
+		Arrival.Time = 12.f;
+		const auto Seen = [](float X, float Y, float Z, FBSMenuHubLabel& L)
+		{
+			const FVector Eye(0.6f, 2.35f, 10.2f);
+			const FVector To = FVector(0.0f, 1.5f, -8.0f) - Eye;
+			const float Flat = FMath::Sqrt(static_cast<float>(To.X * To.X + To.Z * To.Z));
+			const float Long = FMath::Sqrt(static_cast<float>(To.X * To.X + To.Y * To.Y + To.Z * To.Z));
+			const FVector D = FVector(X, Y, Z) - Eye;
+			const FVector Side(-To.Z / Flat, 0.f, To.X / Flat);
+			const float Deep = static_cast<float>(D.X * To.X + D.Y * To.Y + D.Z * To.Z) / Long;
+			const float Right = static_cast<float>(D.X * Side.X + D.Z * Side.Z);
+			const float Up = (static_cast<float>(D.Y) - Deep * static_cast<float>(To.Y) / Long) * Long / Flat;
+			const float Px = 960.f / 0.7002f;
+			L.bInFront = Deep > 0.1f;
+			L.Anchor = {960.f + Px * Right / Deep, 540.f - Px * Up / Deep};
+			L.Distance = FMath::Sqrt(X * X + (Z - 6.f) * (Z - 6.f));
+		};
+		for (const FBSMenuStation& St : List)
+		{
+			FBSMenuHubLabel L;
+			L.Text = St.Title;
+			L.Tint = St.Color;
+			Seen(St.X, BSMenuHub::LabelHeight, St.Z, L);
+			Arrival.Labels.Add(L);
+		}
+		FBSMenuHubLabel L;
+		L.Text = TEXT("MANNEQUIN");
+		L.bTarget = true;
+		Seen(BSMenuHub::DummyX, BSMenuHub::DummyLabelHeight, BSMenuHub::DummyZ, L);
+		Arrival.Labels.Add(L);
+		FRecorder Wide;
+		Arrival.Paint(Wide);
+		Wide.Save("hub_etiquettes");
+		BS_TRUE("étiquettes de l'arrivée lisibles", Flaws(Wide).IsEmpty());
+		BS_TRUE("la porte est nommée", Wide.Lines.Num() > 0);
+	}
+	// Au mannequin : son nom seul, puis plus rien dès que l'atelier s'ouvre
+	O.Labels.Last().Distance = 3.f;
+	BS_TRUE("mannequin seul nommé", BSMenuHub::NamesToShow(O.Labels, false).Num() == 1 && BSMenuHub::NamesToShow(O.Labels, false)[0] == O.Labels.Num() - 1);
+	BS_EQ("rien devant la cible pendant l'atelier", BSMenuHub::NamesToShow(O.Labels, true).Num(), 0);
+	// Parti faire un tour, atelier encore ouvert : les stations gardent leur nom et leur touche
+	O.Labels.Last().Distance = 14.f;
+	O.Labels[1].bInside = true;
+	BS_TRUE("station nommée, atelier ouvert", BSMenuHub::NamesToShow(O.Labels, true).Num() == 1 && BSMenuHub::NamesToShow(O.Labels, true)[0] == 1);
+	O.Labels[1].bInside = false;
+	BS_TRUE("la plus proche nommée, atelier ouvert", BSMenuHub::NamesToShow(O.Labels, true).Contains(1));
+	BS_FALSE("jamais le mannequin, atelier ouvert", BSMenuHub::NamesToShow(O.Labels, true).Contains(O.Labels.Num() - 1));
+	O.Labels.Last().Distance = 3.f;
 	O.Workshop.Start(TEXT("fantassin"));
 	O.Workshop.Hit(TEXT("finisher"), 1.f);
 	O.Workshop.Hit(TEXT("dash"), 2.9f);
-	O.ShowCue(FString(TEXT("ONDE D’ENTRAÎNEMENT  ·  [Clic droit] pour lever la garde")), BSMenuTint::SteelLight, 0.85f);
 	O.Time += 0.3f;
 	FRecorder R2;
 	O.Paint(R2);
 	R2.Save("hub_atelier");
 	BS_TRUE("atelier lisible", Flaws(R2).IsEmpty());
+	// L'onde n'est jouée qu'avec Brèche (BSHubPractice)
+	O.Workshop.Start(TEXT("breche"));
+	O.ShowCue(FString(TEXT("ONDE D’ENTRAÎNEMENT  ·  [Clic droit] pour lever la garde")), BSMenuTint::SteelLight, 0.85f);
+	O.Time += 0.3f;
+	FRecorder R3;
+	O.Paint(R3);
+	R3.Save("hub_atelier_breche");
+	BS_TRUE("onde lisible", Flaws(R3).IsEmpty());
+	// Un nom s'efface en douceur au lieu de disparaître d'un coup
+	O.Workshop.Stop();
+	O.Settle(0.f);
+	O.Workshop.Start(TEXT("breche"));
+	O.Settle(0.09f);
+	FRecorder Half;
+	O.Paint(Half);
+	O.Settle(1.f);
+	FRecorder Gone;
+	O.Paint(Gone);
+	BS_TRUE("effacement progressif", Half.Lines.Num() > Gone.Lines.Num());
+	// Deux noms qui se touchent : le plus lointain s'efface aussi en douceur, puis ne revient pas en clignotant
+	FBSMenuHubOverlay Pair(Slice());
+	Pair.Time = 20.f;
+	for (int32 I = 0; I < 2; ++I)
+	{
+		FBSMenuHubLabel L;
+		L.Text = I == 0 ? TEXT("Établi") : TEXT("Records");
+		L.bInFront = true;
+		L.Distance = 10.f + 2.f * static_cast<float>(I);
+		L.Anchor = {600.f + 700.f * static_cast<float>(I), 500.f};
+		Pair.Labels.Add(L);
+	}
+	const auto Drawn = [&Pair](float Dt)
+	{
+		Pair.Settle(Dt);
+		FRecorder Now;
+		Pair.Paint(Now);
+		return Now.Lines.Num();
+	};
+	const int32 Both = Drawn(1.f);
+	Pair.Labels[1].Anchor = Pair.Labels[0].Anchor;
+	Drawn(0.016f);
+	BS_EQ("encore visible à mi-fondu", Drawn(0.09f), Both);
+	const int32 One = Drawn(1.f);
+	BS_TRUE("le nom de trop est parti", One < Both);
+	BS_EQ("et ne clignote pas", Drawn(0.016f), One);
 	BS_PASS;
 }
 
@@ -2359,6 +2473,55 @@ BS_TEST(FBSMenusHubFiresTest, "BestSlayer.Menus.Hub.FeuxVivants")
 	BS_PASS;
 }
 
+BS_TEST(FBSMenusHubTonguesTest, "BestSlayer.Menus.Hub.FlammesPeintes")
+{
+	const FBSMenuHubDecor D = BSMenuHubLayout::Build();
+	BS_TRUE("bougies et lanternes allumées", D.Wicks.Num() > 20);
+	TArray<FBSMenuHubTongue> First;
+	BSMenuHubLayout::BuildTongues(D.Fires, D.Wicks, 0.f, First);
+	for (const float Clock : {0.4f, 7.3f, 612.9f})
+	{
+		TArray<FBSMenuHubTongue> Next;
+		BSMenuHubLayout::BuildTongues(D.Fires, D.Wicks, Clock, Next);
+		BS_EQ("même nombre de flammes", Next.Num(), First.Num());
+		int32 Wrong = 0;
+		for (int32 I = 0; I < Next.Num(); ++I)
+		{
+			const FBSMenuHubTongue& T = Next[I];
+			Wrong += T.Sheet == First[I].Sheet && T.Frame >= 0.f && T.Frame <= 64.f && T.Alpha >= 0.f && T.Alpha <= 1.f && T.High > 0.05f && T.High < 2.6f ? 0 : 1;
+		}
+		BS_EQ("même planche, image et opacité dans les bornes", Wrong, 0);
+	}
+	// Vues des deux bouts du parvis : chaque flamme est peinte avant toutes celles qui sont plus près
+	for (const FVector& Eye : {FVector(1.0, 2.0, 14.0), FVector(-1.0, 2.0, -14.0)})
+	{
+		TArray<FBSMenuHubTongue> Order = First;
+		BSMenuHubLayout::SortTongues(Order, Eye);
+		int32 Wrong = 0;
+		for (int32 I = 1; I < Order.Num(); ++I)
+		{
+			auto Away = [&Eye](const FVector& At) { return (At.X - Eye.X) * (At.X - Eye.X) + (At.Z - Eye.Z) * (At.Z - Eye.Z); };
+			Wrong += Away(Order[I - 1].Foot) < Away(Order[I].Foot) ? 1 : 0;
+		}
+		BS_EQ("du plus loin au plus près", Wrong, 0);
+		BS_EQ("aucune flamme perdue", Order.Num(), First.Num());
+	}
+	const TArray<int32> Group = BSMenuHubLayout::GroupFlames(D.Fires, D.Wicks);
+	BS_EQ("chaque feu et chaque mèche a son groupe", Group.Num(), D.Fires.Num() + D.Wicks.Num());
+	int32 Shared = 0;
+	int32 NumGroups = 0;
+	for (int32 I = 0; I < Group.Num(); ++I)
+	{
+		Shared += I < D.Fires.Num() ? (Group[I] == I ? 0 : 1) : (Group[I] < D.Fires.Num() ? 1 : 0);
+		NumGroups = FMath::Max(NumGroups, Group[I] + 1);
+	}
+	BS_EQ("un feu ne partage jamais le sien", Shared, 0);
+	BS_TRUE("les mèches voisines vont ensemble", NumGroups > D.Fires.Num() && NumGroups < Group.Num());
+	for (const FBSMenuHubTongue& T : First) { Shared += T.Source < 0 || T.Source >= Group.Num() ? 1 : 0; }
+	BS_EQ("chaque flamme sait d'où elle vient", Shared, 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSMenusHubWorkshopKeysTest, "BestSlayer.Menus.Hub.AtelierTouchesEtFin")
 {
 	const FString Mill(TEXT("le Moulinet (clic, clic, pause, clic)"));
@@ -2399,9 +2562,6 @@ static void SaveHubScene(const FBSMenuHubDecor& D)
 	{
 		return;
 	}
-	TArray<FBSMenuHubFace> Dummy;
-	TArray<FBSMenuHubFace> Target;
-	BSMenuHubLayout::BuildDummy(Dummy, Target);
 	auto Put = [F](const TArray<FBSMenuHubFace>& Faces, const FVector& At)
 	{
 		for (const FBSMenuHubFace& Face : Faces)
@@ -2415,15 +2575,23 @@ static void SaveHubScene(const FBSMenuHubDecor& D)
 		}
 	};
 	Put(D.Faces, FVector(0, 0, 0));
-	TArray<FBSMenuHubFace> Burning;
-	BSMenuHubLayout::BuildFires(D.Fires, 3.1f, Burning);
-	Put(Burning, FVector(0, 0, 0));
-	Put(Dummy, FVector(BSMenuHub::DummyX, 0, BSMenuHub::DummyZ));
-	Put(Target, FVector(BSMenuHub::DummyX, 0, BSMenuHub::DummyZ));
+	for (const FBSMenuHubProp& P : D.Props)
+	{
+		std::fprintf(F, "p %s %.4f %.4f %.4f %.3f %.3f\n", P.Model, P.At.X, P.At.Y, P.At.Z, static_cast<double>(P.Yaw), static_cast<double>(P.Lean));
+	}
+	std::fprintf(F, "p %s %.4f 0 %.4f 0 0\n", BSMenuHubLayout::DummyModel, static_cast<double>(BSMenuHub::DummyX), static_cast<double>(BSMenuHub::DummyZ));
+	TArray<FBSMenuHubTongue> Burning;
+	BSMenuHubLayout::BuildTongues(D.Fires, D.Wicks, 3.1f, Burning);
+	for (const FBSMenuHubTongue& T : Burning)
+	{
+		std::fprintf(F, "t %d %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f\n", static_cast<int>(T.Sheet), T.Foot.X, T.Foot.Y, T.Foot.Z, static_cast<double>(T.High), static_cast<double>(T.Wide),
+			static_cast<double>(T.Frame), static_cast<double>(T.Energy), static_cast<double>(T.Alpha));
+	}
+	std::fprintf(F, "stamp %d %u\n", D.Faces.Num(), BSMenuHubLayout::Stamp(D.Faces));
 	for (const FBSMenuHubLight& L : D.Lights)
 	{
-		std::fprintf(F, "l %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f\n", L.At.X, L.At.Y, L.At.Z, static_cast<double>(L.R), static_cast<double>(L.G),
-			static_cast<double>(L.B), static_cast<double>(L.Energy), static_cast<double>(L.Range));
+		std::fprintf(F, "l %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %d\n", L.At.X, L.At.Y, L.At.Z, static_cast<double>(L.R), static_cast<double>(L.G),
+			static_cast<double>(L.B), static_cast<double>(L.Energy), static_cast<double>(L.Range), L.bShadow ? 1 : 0);
 	}
 	const FBSHubNightLook N;
 	std::fprintf(F, "night %.3f %.3f %.3f", N.MoonRotationDeg.X, N.MoonRotationDeg.Y, N.MoonRotationDeg.Z);
@@ -2446,7 +2614,13 @@ BS_TEST(FBSMenusHubLayoutTest, "BestSlayer.Menus.Parvis")
 #ifdef BS_CLOUD_TESTS
 	SaveHubScene(D);
 #endif
-	BS_TRUE("décor construit", D.Faces.Num() > 5000);
+	BS_TRUE("décor construit", D.Faces.Num() > 2000);
+	BS_EQ("hub_decor.glb à jour (sinon : unreal/tools/hub_decor.py)", D.Faces.Num(), BSMenuHubParts::Faces);
+	BS_TRUE("hub_decor.glb : même empreinte", BSMenuHubLayout::Stamp(D.Faces) == BSMenuHubParts::Stamp);
+	int32 Shadows = 0;
+	for (const FBSMenuHubLight& L : D.Lights) { Shadows += L.bShadow ? 1 : 0; }
+	BS_EQ("trois lampes portent des ombres", Shadows, 3);
+	for (const FBSMenuHubProp& P : D.Props) { BS_TRUE("chaque meuble a sa version simple", P.Model != nullptr && P.Spare.Num() > 0); }
 	BS_TRUE("lumières comptées", D.Lights.Num() >= 8 && D.Lights.Num() <= 24);
 	// Aucune face dégénérée (rouge à la construction du maillage) et rien d'invisible
 	int32 Flat = 0;

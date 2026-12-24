@@ -57,6 +57,17 @@ private:
 	bool bLeaving = false;
 };
 
+/** La bourse d'un joueur de la partie. */
+struct BESTSLAYER_API FBSRunForgeTill : IBSForgeTill
+{
+	FBSRunProgression& Run;
+	int32 Seat;
+	FBSRunForgeTill(FBSRunProgression& InRun, int32 InSeat) : Run(InRun), Seat(InSeat) {}
+	virtual const FBSWallet& Held() const override;
+	virtual bool Pay(const TArray<FBSResourceAmount>& Price) override;
+	virtual void GiveBack(const TArray<FBSResourceAmount>& Price) override;
+};
+
 /**
  * Forge d'une partie complète : ouverte par [Interagir] en préparation et entre deux vagues (ABSMatchDirector::PressInteract),
  * elle fige la partie en solo, paie sur la bourse de la partie et reporte aussitôt les stats sur le héros. Tient aussi le
@@ -80,8 +91,10 @@ public:
 	/** Ouvre le Forgeron ; faux si rien ne s'est passé (hors partie, partie finie, héros à terre). */
 	bool TryOpen();
 	bool IsForgeOpen() const { return Screen.IsValid(); }
+#if !UE_BUILD_SHIPPING
 	/** Console : de quoi tout essayer. */
 	void FillPurse();
+#endif
 
 	/** Partie tenue par un autre poste : l'écran lit et demande par lui. Nul : la partie est ici. L'appelant le retire avant de mourir. */
 	void SetRemote(IBSForgeRemote* InRemote);

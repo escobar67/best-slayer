@@ -33,8 +33,8 @@ public:
 	/** Objets pris, bourse et stats recréées depuis le dernier appel. */
 	FNews Follow(const FHand& Hand);
 	FBSForgeSheet Look(const FHand& Hand);
-	/** Achat demandé ; Paid est à retirer de la bourse de la partie. */
-	FBSForgeAnswer Ask(const FString& Request, const FHand& Hand);
+	/** Achat demandé, encaissé par Till avant d'être posé. */
+	FBSForgeAnswer Ask(const FString& Request, const FHand& Hand, IBSForgeTill& Till);
 	/** Bot : ce qu'il achète à ce pas ; vide la plupart du temps. */
 	FString BotWant(float Dt, const FHand& Hand);
 	/** Quelque chose est payable chez soi ; un coup reçu n'y change rien, le repère clignoterait dans la mêlée. */

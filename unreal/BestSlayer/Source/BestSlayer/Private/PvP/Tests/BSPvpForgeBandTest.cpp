@@ -49,8 +49,8 @@ namespace BSPvpForgeBandUtil
 	/** Même achat que FBSPvpForge::Ask. */
 	inline bool Serve(BSForgeTestUtil::FForgeRun& R, FBSPvpForgeBand& B, const FString& Want)
 	{
-		const FBSForgeAnswer A = R.Session.Ask(Want, R.Access, R.Stats, R.Purse);
-		if (!A.bOk || !R.Purse.Spend(A.Paid)) { return false; }
+		BSForgeTestUtil::FTestTill Till(R.Purse);
+		if (!R.Session.Ask(Want, R.Access, R.Stats, Till).bOk) { return false; }
 		B.NoteBought();
 		B.Refresh(R.Build());
 		return true;
@@ -285,8 +285,8 @@ BS_TEST(FBSPvpForgeBandDrawTest, "BestSlayer.PvP.ForgeAffichage")
 				{
 					const FString Want = BSPvpForgeRules::NextBuy(R.Build());
 					if (Want.IsEmpty()) { break; }
-					const FBSForgeAnswer A = R.Session.Ask(Want, R.Access, R.Stats, R.Purse);
-					if (A.bOk) { R.Purse.Spend(A.Paid); }
+					BSForgeTestUtil::FTestTill Till(R.Purse);
+					R.Session.Ask(Want, R.Access, R.Stats, Till);
 				}
 				R.Take(Stage == 1 ? TEXT("bottes_legeres") : TEXT("lame_aiguisee"));
 				R.Give(1450, 14, 3, 2);

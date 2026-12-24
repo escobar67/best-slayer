@@ -51,4 +51,9 @@ namespace BSMenuFormat
 	BESTSLAYER_API FString OneDecimal(float Value);
 	/** Majuscules françaises (accents compris) pour les accroches : « Le Contremaître » → « LE CONTREMAÎTRE ». */
 	BESTSLAYER_API FString Upper(const FString& Text);
+	/** Apostrophe typographique partout à l'écran : « l'arme » → « l’arme ». Les fichiers de textes mélangent les deux. */
+	inline FString Curly(const FString& Text)
+	{
+		return Text.Contains(TEXT("'")) ? Text.Replace(TEXT("'"), TEXT("’")) : Text;
+	}
 }

@@ -7,6 +7,7 @@
    A densité) sous /Game/BestSlayer/Vfx/Flipbooks/T_Flip_<nom>, en linéaire.
 2. Crée sous /Game/BestSlayer/Materials/Vfx/ (chemins lus par Private/Vfx/BSAaa*.cpp) :
    - M_AaaFlipAdd, M_AaaFlipMix : planches additives et éclairées (fx_flipbook.gdshader).
+  - M_AaaFlipFire : feu posé vu de près (vasques, foyer, bougies du hub), lumière et couverture.
    - M_AaaBeam : une gaine du laser de la Mère-Crachat (gaine érodée, stries, anneaux qui filent, fumerolles).
    - M_AaaAir : onde d'air, elle déforme l'image derrière elle ; un voile de poussière, aucun trait.
    - M_AaaPunch : coup de poing à l'écran de l'ultime de Sévère (post-traitement).
@@ -29,6 +30,7 @@ SHEETS = "/Game/BestSlayer/Vfx/Flipbooks"
 CHARACTER = "/Game/BestSlayer/Materials/M_BS_Personnage"
 PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 SOURCES = os.path.normpath(os.path.join(PROJECT, "..", "..", "assets", "vfx", "flipbooks"))
+HUB_SOURCES = os.path.join(PROJECT, "Data", "hub_textures", "flammes")   # hub_flames.py : brasier, étincelles et bougie
 REPORT = os.path.join(PROJECT, "Saved", "aaa_materials.json")
 
 mel = unreal.MaterialEditingLibrary
@@ -94,6 +96,17 @@ col = lerp(col, float3(1.0, 1.0, 1.0), smoothstep(0.65, 1.0, heat) * Look.y);
 """
 FLIP_ADD = FLIP_LOOK + r"""
 return col * (Fade.y * Gain * dens * Alpha * Soft);
+"""
+# Feu posé : bord orange sombre, corps à la teinte, cœur jaune chaud. Couvre ce qu'il cache : du feu seulement additif
+# vire au rose devant une pierre claire.
+FLIP_FIRE = FLIP_LOOK + r"""
+// Presque pas de bleu et une lumière mesurée : trop fort, le rendu de l'écran décolore l'orange en saumon
+float3 fire = lerp(Tint * float3(0.55, 0.42, 0.10), Tint * float3(0.95, 1.30, 0.30), smoothstep(0.0, 0.50, heat));
+fire = lerp(fire, float3(1.25, 0.72, 0.10), smoothstep(0.45, 1.0, heat) * Look.y);
+return fire * (Fade.y * Gain * dens * Alpha * Soft);
+"""
+FLIP_FIRE_COVER = FLIP_LOOK + r"""
+return saturate(dens * Alpha * Soft * Fade.y * Look.x);
 """
 FLIP_MIX_COLOR = FLIP_LOOK + r"""
 return col;
@@ -361,12 +374,12 @@ def finish(mat):
 # --- Planches -------------------------------------------------------------------------------------------------------
 
 def import_sheets():
-    for source in sorted(os.listdir(SOURCES)):
+    for folder, source in [(d, f) for d in (SOURCES, HUB_SOURCES) for f in sorted(os.listdir(d))]:
         if not source.endswith(".png"):
             continue
         name = "T_Flip_" + os.path.splitext(source)[0]
         task = unreal.AssetImportTask()
-        for prop, value in (("filename", os.path.join(SOURCES, source)), ("destination_path", SHEETS), ("destination_name", name),
+        for prop, value in (("filename", os.path.join(folder, source)), ("destination_path", SHEETS), ("destination_name", name),
                             ("automated", True), ("replace_existing", True), ("save", True)):
             task.set_editor_property(prop, value)
         tools.import_asset_tasks([task])
@@ -415,6 +428,17 @@ def flip_add():
     ins, _ = sheet_inputs(mat, scalars(mat, [("Gain", 1.5)]) + [("Soft", soft_edge(mat, 25.0, -1150, 800), "")])
     em = custom(mat, "Planche additive : lumière", FLIP_ADD, ins, F3, -600, 0)
     link(em, "", MP.MP_EMISSIVE_COLOR, "M_AaaFlipAdd")
+    finish(mat)
+
+
+def flip_fire():
+    mat = fresh_material("M_AaaFlipFire")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ALPHA_COMPOSITE)   # lumière + fond × (1 − couverture)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    ins, _ = sheet_inputs(mat, scalars(mat, [("Gain", 0.95)]) + [("Soft", soft_edge(mat, 12.0, -1150, 800), "")])
+    link(custom(mat, "Feu posé : lumière", FLIP_FIRE, ins, F3, -600, 0), "", MP.MP_EMISSIVE_COLOR, "M_AaaFlipFire > lumière")
+    link(custom(mat, "Feu posé : couverture", FLIP_FIRE_COVER, ins, F1, -600, 200), "", MP.MP_OPACITY, "M_AaaFlipFire > couverture")
     finish(mat)
 
 
@@ -636,7 +660,7 @@ def main():
     for folder in (ROOT, SHEETS):
         if not eal.does_directory_exist(folder):
             eal.make_directory(folder)
-    for step in (import_sheets, flip_add, flip_mix, beam, air, punch, hit_rim, aura, hero_outline, team_outline, fade):
+    for step in (import_sheets, flip_add, flip_fire, flip_mix, beam, air, punch, hit_rim, aura, hero_outline, team_outline, fade):
         try:
             step()
         except Exception as exc:  # noqa: BLE001 — le rapport garde l'erreur, les autres se font quand même

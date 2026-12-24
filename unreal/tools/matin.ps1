@@ -232,6 +232,18 @@ if (Test-Path $matReport) {
     $gris = @((Get-Content $matReport -Raw -Encoding UTF8 | ConvertFrom-Json).errors)
     if ($gris.Count) { $Resume["materiaux"] += " ; SANS TEXTURE : " + ($gris -join " | ") }
 } else { $Resume["materiaux"] += " ; ROUGE : pas de rapport des materiaux, setup_materials.py n'est pas alle au bout" }
+# Matieres des effets et planches de flammes : sans elles, le jeu revient a des formes simples sans le dire
+$aaaReport = Join-Path $Saved "aaa_materials.json"
+if (Test-Path $aaaReport) {
+    $manques = @((Get-Content $aaaReport -Raw -Encoding UTF8 | ConvertFrom-Json).errors | Where-Object { $_ -and $_ -notmatch "\(facultatif\)" })
+    if ($manques.Count) { $Resume["effets"] = "ROUGE, $($manques.Count) erreur(s) : " + (($manques | Select-Object -First 8) -join " | ") }
+} elseif ($Scripts -contains "setup_aaa_materials.py") { $Resume["effets"] = "ROUGE : pas de rapport, setup_aaa_materials.py n'est pas alle au bout" }
+$hubReport = Join-Path $Saved "hub-build.json"
+if (Test-Path $hubReport) {
+    $hub = Get-Content $hubReport -Raw -Encoding UTF8 | ConvertFrom-Json
+    $manques = @($hub.errors | Where-Object { $_ })
+    $Resume["hub"] = if ($manques.Count) { "ROUGE : " + ($manques -join " | ") } else { "$(@($hub.materials).Count) matieres pretes" }
+} elseif ($Retour) { $Resume["hub"] = "ROUGE : pas de rapport, build_hub.py n'est pas alle au bout" }
 # Décors : un échec de matière ou de module s'affiche ROUGE, jamais comme un succès (R39)
 foreach ($d in @(@("arena-build.json", "fonderie", "arena\build_fonderie.py"), @("radome-build.json", "radome", "arena\radome\build_radome.py"))) {
     if ($Scripts -notcontains $d[2]) { continue }

@@ -29,6 +29,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Progression/BSProgressionSubsystem.h"
+#include "Progression/BSRunProgression.h"
 #include "Stats/Stats.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuSubsystem.h"
@@ -46,6 +47,7 @@ namespace BSForgeSubsystemDetail
 		UBSAudioSubsystem::Cue(Context, FString(Name), FVector::ZeroVector, FString(), false, false);
 	}
 
+#if !UE_BUILD_SHIPPING
 	void ForgeCommand(const TArray<FString>& Args, UWorld* World)
 	{
 		UBSForgeSubsystem* Forge = World != nullptr ? World->GetSubsystem<UBSForgeSubsystem>() : nullptr;
@@ -65,7 +67,12 @@ namespace BSForgeSubsystemDetail
 	FAutoConsoleCommandWithWorldAndArgs GForgeCommand(TEXT("bs.Forge"),
 		TEXT("Ouvre le Forgeron de la partie. « bs.Forge riche » remplit d'abord la bourse."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&ForgeCommand));
+#endif
 }
+
+const FBSWallet& FBSRunForgeTill::Held() const { return Run.Player(Seat)->Wallet; }
+void FBSRunForgeTill::GiveBack(const TArray<FBSResourceAmount>& Price) { Run.Grant(Seat, Price); }
+bool FBSRunForgeTill::Pay(const TArray<FBSResourceAmount>& Price) { return Run.Spend(Seat, Price); }
 
 // --- Widgets -----------------------------------------------------------------------------------------------------------
 
@@ -354,6 +361,7 @@ void UBSForgeSubsystem::HandleResuming(UWorld* World, const FBSRunSave& Save)
 	}
 }
 
+#if !UE_BUILD_SHIPPING
 void UBSForgeSubsystem::FillPurse()
 {
 	FBSRunProgression* R = Run();
@@ -372,6 +380,7 @@ void UBSForgeSubsystem::FillPurse()
 	}
 	R->Grant(Slot(), Gains);
 }
+#endif
 
 // --- Écran -------------------------------------------------------------------------------------------------------------
 
@@ -441,7 +450,7 @@ bool UBSForgeSubsystem::TryOpen()
 void UBSForgeSubsystem::HandleEvent(const FBSMenuEvent& Event)
 {
 	const FString Request = Event.Arg;
-	if (!Screen.IsValid() || !(Event.Id == TEXT("forge_buy") || (Event.Id == TEXT("forge_enchant") && Request.Contains(TEXT("|")))))
+	if (!Screen.IsValid() || Event.Id != TEXT("forge_buy"))
 	{
 		return;
 	}
@@ -457,17 +466,10 @@ void UBSForgeSubsystem::HandleEvent(const FBSMenuEvent& Event)
 	{
 		return;
 	}
-	const FBSForgeAnswer Answer = Forge->Ask(Request, Access(), *Player->Stats, Player->Wallet);
-	if (Answer.bOk)
-	{
-		FString Reason;
-		// La session vient de vérifier la même bourse : un refus ici est un défaut du jeu, pas du joueur
-		if (!ensureMsgf(R->Spend(Slot(), Answer.Paid, &Reason), TEXT("Forge : achat accordé mais non payé")))
-		{
-			UE_LOG(LogBestSlayer, Error, TEXT("Forge : achat accordé mais non payé (%s)"), *Reason);
-		}
-		SyncHero();
-	}
+	FBSRunForgeTill Till(*R, Slot());
+	const FBSForgeAnswer Answer = Forge->Ask(Request, Access(), *Player->Stats, Till);
+	if (Answer.bGivenBack) { UE_LOG(LogBestSlayer, Error, TEXT("Forge : « %s » payé puis refusé, prix rendu"), *Request); }
+	if (Answer.bOk) { SyncHero(); }
 	ShowAnswer(*Forge, Request, Answer);
 }
 
@@ -489,7 +491,7 @@ void UBSForgeSubsystem::ShowAnswer(FBSForgeSession& Forge, const FString& Reques
 		AffordWait = 0.f;
 	}
 	PushSheet(Forge);
-	Screen->Answer(Answer.Text, Answer.bOk);
+	Screen->Answer(Answer.Text, Answer.bOk, Request);
 	if (Answer.bOk && Screen->JustUnlocked()) { BSForgeSubsystemDetail::Cue(this, TEXT("transformation")); }
 }
 

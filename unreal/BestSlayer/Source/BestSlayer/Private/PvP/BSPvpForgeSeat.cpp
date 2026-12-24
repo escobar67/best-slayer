@@ -62,9 +62,9 @@ FBSPvpForgeSeat::FNews FBSPvpForgeSeat::Follow(const FHand& Hand)
 	return Out;
 }
 
-FBSForgeAnswer FBSPvpForgeSeat::Ask(const FString& Request, const FHand& Hand)
+FBSForgeAnswer FBSPvpForgeSeat::Ask(const FString& Request, const FHand& Hand, IBSForgeTill& Till)
 {
-	const FBSForgeAnswer Answer = Session.Ask(Request, Access(), Hand.Stats, Hand.Purse);
+	const FBSForgeAnswer Answer = Session.Ask(Request, Access(), Hand.Stats, Till);
 	if (Answer.bOk) { ++Stamped; }
 	return Answer;
 }

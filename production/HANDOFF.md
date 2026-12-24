@@ -15,6 +15,14 @@
   V-67 à V-70). `ABSEnemyBase::SparesFromBlast` (vide hors PvP) épargne l'équipe de l'envoyeur ; XP divisée par 1,6 à deux au lieu de 2 ; la fosse n'est plus
   dans la vue des monstres d'une moitié (`BSDebordementRules::Sees`) ; `FBSDebordementLayout::Quiets` dit quels modules retirer près des Fanaux.
   Tests : `run.sh pvp` (touches lues par `BSSettingsModel::Resolve`), et sur PC `BestSlayer.PvP.World.ExplosionEpargneEnvoyeur`. Relancer `build_fonderie.py` : nouvelle matière `TubeCalme`. Aperçu : `preview.py <dossier> fanal envois --debordement`. **Attend le PC** : MSVC ; un Pétard envoyé qui explose entre un héros rouge et un bleu ; couleur des repères d'arrivée ; les deux Fanaux sans fumée.
+- 2026-12-24 (Claude, fil « Porter le hub, la forge et l'enchantement vers Unreal ») : **suite du contrôle AAA du hub et de la forge** (U45 à U53,
+  E48 à E50), après la PR 492. Vingt meubles modelés (`unreal/tools/blender/hub_props.py` → `unreal/tools/props/hub_*.glb`),
+  flammes peintes (`unreal/tools/hub_flames.py`, importées par `setup_aaa_materials.py`), éclair
+  du mannequin, ombres sur trois lampes, décor en maillage importé (`unreal/tools/hub_decor.py` : **à relancer si `BSMenuHubLayout` change**, le test
+  `BestSlayer.Menus.Parvis` le dit), armes de la vitrine refaites (`render_forge_weapons.py`, `forge_weapon_breche.py`), achat de forge encaissé avant d'être posé
+  (`FBSForgeSession::Ask` et `IBSForgeTill`, chez l'hôte comme en solo).
+  Décisions HF-26 à HF-35. Aperçus : `BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus`, puis `unreal/tools/hub_preview.py`.
+  **Attend le PC** : compilation MSVC, `matin.ps1` (import des modèles), puis `stat gpu` au hub.
 - 2026-12-24 (Claude, fil « Finir les effets AAA restants ») : **violet séparé du bleu au soleil, chiffres près de leur cible** (V98, V99 ; FX-113 et FX-114
   complétées). `M_DangerZone` : le violet de la Faille perd son vert de jour. `BSNumberLayout::Place` reçoit les ancres voisines : 90 px au plus, côté de sa cible.
   Tests : `run.sh scene`. **Attend le PC** : MSVC ; relancer `unreal/tools/setup_play_materials.py`. V96 : appel chez l'invité à poser par le fil réseau.
@@ -320,8 +328,8 @@
   Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 16, comparaison avec Godot**, code contre code, tous les
-  blocs sauf le Débordement. Règles et valeurs presque partout fidèles. Fusions conseillées : PR 544 à 559. À
-  reprendre d'abord : E100, E101 (Débordement). En ligne, tous les écarts sont corrigés par les PR 546 et 559 (relues), sauf U108 (P3). Corrigés depuis (e021979f) : C56, B37, B38, V91, S45. Rapports : `production/qa/unreal-aaa-2026-12-24-tour16/`. Rien vu en jeu.
+  blocs sauf le Débordement. Règles et valeurs presque partout fidèles. Fusions conseillées : PR 544 à 560. À
+  reprendre d'abord : E100, E101 (Débordement), E104 et R77 (compte rendu du matin). En ligne, tous les écarts sont corrigés par les PR 546 et 559 (relues), sauf U108 (P3). Corrigés depuis (e021979f) : C56, B37, B38, V91, S45. Rapports : `production/qa/unreal-aaa-2026-12-24-tour16/`. Rien vu en jeu.
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 15** : Fonderie (PR 539) 6,5 à 7, Cour des Astres Morts
   (PR 522) 7, jour et observatoire 6, coop (PR 541) 6 à 7, effets (PR 540, eea1b265) 7, boss 6,5, Débordement (PR 543) 7, bots 6. Fusions
   conseillées. À reprendre d'abord : E69, U75 (coop), R53 (sol du Débordement). Rien vu en jeu.

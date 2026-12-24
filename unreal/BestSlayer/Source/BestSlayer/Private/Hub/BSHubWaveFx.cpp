@@ -103,3 +103,18 @@ void BSHubWaveFx::Strike(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector&
 	L.Life = 0.18f;
 	Sim.Add(L);
 }
+
+void BSHubWaveFx::Straw(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Foot, const FVector& Push, float Power)
+{
+	using namespace BSHubWaveFxDetail;
+	Sim.FloorZ = static_cast<float>(Foot.Z);
+	const FLinearColor Wisp(0.50f, 0.41f, 0.25f);
+	const FVector Side = FVector::CrossProduct(WaveUp, Push);
+	// Deux gerbes de part et d'autre du coup, vers celui qui frappe, puis une plus rare qui suit la lame
+	for (const float S : {-1.f, 1.f})
+	{
+		Sim.Burst(Cfg.Bursts.Debris, Puff(3 + FMath::RoundToInt(5.f * Power), 0.5f + 0.5f * Power, 0.45f, 9.f), At, (Side * S - Push * 0.6 + WaveUp * 0.7).GetSafeNormal(), Wisp);
+	}
+	Sim.Burst(Cfg.Bursts.Debris, Puff(2 + FMath::RoundToInt(4.f * Power), 0.8f + 0.5f * Power, 0.4f, 6.f), At, (Push + WaveUp * 0.5).GetSafeNormal(), Wisp);
+	Sim.Burst(Cfg.Bursts.Smoke, Puff(1, 0.4f, 0.3f + 0.25f * Power, 10.f), At, WaveUp, FLinearColor(0.36f, 0.32f, 0.25f));
+}

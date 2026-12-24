@@ -3,7 +3,7 @@
   BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus
   python hub_preview.py <dossier>/hub_scene.txt <sortie.png> [vue] [heros.glb]      (Python avec bpy : pip install bpy)
 
-Vues : depart, etabli, vestiaire, mannequin, records. L'éclairage approche celui du jeu ; les matières (texture, taille
+Vues : depart, etabli, vestiaire, mannequin, records, et enclume2m, mannequin2m, armure2m, vasque2m, lanterne2m. L'éclairage approche celui du jeu ; les matières (texture, taille
 du motif, teinte, rugosité, métal) sont exactement les réglages donnés à M_ArenaPBR.
 """
 import json
@@ -17,7 +17,7 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 # Mêmes unités que le jeu : lune en lux (puissance du soleil de Blender), lampes en candelas (4π W par candela)
-CD_PER_ENERGY = 14.0
+CD_PER_ENERGY = 9.0
 NAMES = ["Floor", "Pale", "Mid", "Dark", "Cloth", "Iron", "Bronze", "Wood", "Straw", "Slate", "Flame", "Cold", "Far", "Core", "Void"]
 HUB = {"Cloth": "MI_Hub_Drap", "Bronze": "MI_Hub_Bronze", "Wood": "MI_Hub_Bois", "Straw": "MI_Hub_Paille", "Slate": "MI_Hub_Ardoise"}
 PBR = "assets/textures/pbr/"
@@ -36,6 +36,17 @@ VIEWS = {
     "vestiaire": ((-6.6, 2.1, 5.2), (-12.2, 1.2, 2.6)),
     "mannequin": ((-5.6, 1.9, -1.8), (-9.6, 1.1, -5.6)),
     "records": ((7.0, 2.1, 5.4), (11.8, 1.3, 2.6)),
+    # gros plans à deux mètres (contrôle AAA U46)
+    "enclume2m": ((10.9, 1.65, -3.0), (12.75, 0.85, -4.3)),
+    "mannequin2m": ((-7.7, 1.65, -2.7), (-9.4, 1.15, -4.8)),
+    "eclair2m": ((-7.7, 1.65, -2.7), (-9.4, 1.15, -4.8)),   # à l'impact
+    "armure2m": ((-11.2, 1.65, 5.2), (-13.2, 1.15, 4.6)),
+    "vasque2m": ((2.4, 1.6, 0.9), (4.0, 1.25, -0.6)),
+    "foyer2m": ((10.9, 1.75, -6.6), (10.9, 1.2, -9.1)),
+    "lances2m": ((-12.3, 1.75, -4.0), (-14.6, 1.35, -5.3)),
+    "armoire2m": ((-11.0, 1.75, 2.2), (-13.9, 1.45, 3.2)),
+    "lutrin2m": ((-11.6, 1.8, -7.6), (-13.3, 1.1, -8.3)),
+    "lanterne2m": ((-10.2, 1.9, -1.9), (-11.85, 2.15, -2.8)),
 }
 
 
@@ -127,6 +138,135 @@ def planar_uv(p, n):
     else:
         u, v = -ux * math.copysign(1, ny), -uz
     return u, -v
+
+
+TONGUE_SHEETS = ["unreal/BestSlayer/Data/hub_textures/flammes/hub_fire", "unreal/BestSlayer/Data/hub_textures/flammes/hub_candle", "unreal/BestSlayer/Data/hub_textures/flammes/hub_ember"]
+FIRE_TINT = (1.0, 0.27, 0.035)   # BSMenuHubActor.cpp > FireTint
+LOOK_COLD, LOOK_WHITE, GAIN = 0.45, 0.0, 1.5   # braises : M_AaaFlipAdd
+COVER, CORE, FIRE_GAIN = 0.92, 0.95, 0.95   # feu : M_AaaFlipFire
+PLACED = {"depart": (0.0, 0.0, 6.0), "mannequin": (-7.3, 0.0, -4.3)}
+
+
+def put_glb(path, at, yaw, lean, loaded={}):
+    """Meuble de hub_props.py posé comme PutProp : avant vers +z de Godot quand yaw = 0."""
+    if not os.path.exists(path):
+        print("ATTENTION : modèle absent", path)
+        return
+    if path not in loaded:
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=path)
+        loaded[path] = [(o.data, o.matrix_world.copy()) for o in set(bpy.data.objects) - before if o.type == "MESH"]
+        for o in set(bpy.data.objects) - before:
+            bpy.data.objects.remove(o)
+        for mesh, _ in loaded[path]:
+            for m in mesh.materials:
+                NAMES.append(m.name)   # la brume s'applique aussi aux meubles
+    place = Matrix.Translation(to_blender(at)) @ Matrix.Rotation(math.radians(yaw), 4, "Z") @ Matrix.Rotation(math.radians(-lean), 4, "X")
+    for mesh, local in loaded[path]:
+        o = bpy.data.objects.new(mesh.name, mesh)
+        o.matrix_world = place @ local
+        bpy.context.collection.objects.link(o)
+
+
+def flash(at):
+    """ABSMenuHubDummy::Tick au premier instant du coup : surcouche M_Orb (0,05) et lampe de 17 cd devant la cible."""
+    for mat in {m for o in bpy.data.objects if o.type == "MESH" and "mannequin" in o.name for m in o.data.materials}:
+        n, link = mat.node_tree.nodes, mat.node_tree.links.new
+        out = n["Material Output"].inputs[0]
+        glow, both = n.new("ShaderNodeEmission"), n.new("ShaderNodeAddShader")
+        glow.inputs[0].default_value, glow.inputs[1].default_value = (1.0, 0.86, 0.74, 1), 0.05
+        link(out.links[0].from_socket, both.inputs[0])
+        link(glow.outputs[0], both.inputs[1])
+        link(both.outputs[0], out)
+    lamp = bpy.data.lights.new("eclair", "POINT")
+    lamp.color, lamp.energy, lamp.use_shadow = (1.0, 0.86, 0.6), 17 * 4 * math.pi, False
+    o = bpy.data.objects.new("eclair", lamp)
+    o.location = to_blender((at[0], 1.40, at[2] + 0.75))
+    bpy.context.collection.objects.link(o)
+
+
+def tongue_material(sheet, frame, energy, alpha):
+    """FLIP_ADD de setup_aaa_materials.py : R = chaleur, G = ordre d'effacement, A = masse, deux images fondues."""
+    mat = bpy.data.materials.new("flamme")
+    mat.use_nodes = True
+    n, link = mat.node_tree.nodes, mat.node_tree.links.new
+    uv = n.new("ShaderNodeUVMap").outputs[0]
+    path = os.path.join(REPO, TONGUE_SHEETS[sheet] + ".png")
+    img = bpy.data.images.load(path, check_existing=True)
+    img.colorspace_settings.name = "Non-Color"
+    img.alpha_mode = "CHANNEL_PACKED"
+
+    def m(op, *args):
+        x = n.new("ShaderNodeMath")
+        x.operation = op
+        for i, a in enumerate(args):
+            if hasattr(a, "is_output"):
+                link(a, x.inputs[i])
+            else:
+                x.inputs[i].default_value = a
+        return x.outputs[0]
+
+    def step(a, b, x):
+        t = m("MINIMUM", m("MAXIMUM", m("DIVIDE", m("SUBTRACT", x, a), b - a), 0.0), 1.0)
+        return m("MULTIPLY", m("MULTIPLY", t, t), m("SUBTRACT", 3.0, m("MULTIPLY", 2.0, t)))
+
+    reads = []
+    for i in (0, 1):
+        f = min(63, int(frame) + i)
+        cell = n.new("ShaderNodeMapping")
+        cell.inputs["Scale"].default_value = (1 / 8, 1 / 8, 1)
+        cell.inputs["Location"].default_value = ((f % 8) / 8, 1 - (f // 8 + 1) / 8, 0)
+        link(uv, cell.inputs[0])
+        tex = n.new("ShaderNodeTexImage")
+        tex.image = img
+        link(cell.outputs[0], tex.inputs[0])
+        rgb = n.new("ShaderNodeSeparateColor")
+        link(tex.outputs[0], rgb.inputs[0])
+        reads.append((rgb.outputs[0], rgb.outputs[1], tex.outputs[1]))
+    k = frame - int(frame)
+    heat, order, mass = (m("ADD", m("MULTIPLY", a, 1 - k), m("MULTIPLY", b, k)) for a, b in zip(*reads))
+    dens = m("MULTIPLY", mass, step(0.0, 0.18, m("ADD", m("ADD", m("MULTIPLY", order, 0.6), m("MULTIPLY", mass, 0.4)), 0.001)))
+    warm, white = step(0.0, 0.6, heat), m("MULTIPLY", step(0.65, 1.0, heat), LOOK_WHITE)
+    color = n.new("ShaderNodeCombineColor")
+    for i, c in enumerate(FIRE_TINT):
+        if sheet == 2:
+            base = m("ADD", c * LOOK_COLD, m("MULTIPLY", warm, c * (1 - LOOK_COLD)))
+            link(m("ADD", m("MULTIPLY", base, m("SUBTRACT", 1.0, white)), white), color.inputs[i])
+        else:   # FLIP_FIRE
+            low, c, core = c * (0.55, 0.42, 0.10)[i], c * (0.95, 1.30, 0.30)[i], m("MULTIPLY", step(0.45, 1.0, heat), CORE)
+            base = m("ADD", low, m("MULTIPLY", step(0.0, 0.50, heat), c - low))
+            link(m("ADD", m("MULTIPLY", base, m("SUBTRACT", 1.0, core)), m("MULTIPLY", core, (1.25, 0.72, 0.10)[i])), color.inputs[i])
+    glow, clear, both = n.new("ShaderNodeEmission"), n.new("ShaderNodeBsdfTransparent"), n.new("ShaderNodeAddShader")
+    link(color.outputs[0], glow.inputs[0])
+    link(m("MULTIPLY", dens, energy * (GAIN if sheet == 2 else FIRE_GAIN) * alpha), glow.inputs[1])
+    link(glow.outputs[0], both.inputs[0])
+    link(clear.outputs[0], both.inputs[1])
+    if sheet != 2:
+        left = n.new("ShaderNodeCombineColor")
+        for i in range(3):
+            link(m("SUBTRACT", 1.0, m("MINIMUM", m("MULTIPLY", dens, alpha * energy * COVER), 1.0)), left.inputs[i])
+        link(left.outputs[0], clear.inputs[0])
+    link(both.outputs[0], n["Material Output"].inputs[0])
+    return mat
+
+
+def tongue(v, eye):
+    """ABSMenuHubActor::TickTongues : quadrilatère debout, tourné vers l'œil."""
+    foot = to_blender(v[1:4])
+    to = eye - foot
+    to.z = 0
+    to.normalize()
+    side = Vector((-to.y, to.x, 0)) * (v[5] * 0.5)
+    low, up = foot - Vector((0, 0, v[4] * 0.02)), Vector((0, 0, v[4]))
+    mesh = bpy.data.meshes.new("flamme")
+    mesh.from_pydata([low - side, low + side, low + side + up, low - side + up], [], [[0, 1, 2, 3]])
+    layer = mesh.uv_layers.new(name="UVMap")
+    for i, uv in enumerate(((0.008, 0.008), (0.992, 0.008), (0.992, 0.992), (0.008, 0.992))):
+        layer.data[i].uv = uv
+    mesh.materials.append(tongue_material(int(v[0]), v[6], v[7], v[8]))
+    o = bpy.data.objects.new("flamme", mesh)
+    o.visible_shadow = o.visible_diffuse = o.visible_glossy = False
+    bpy.context.collection.objects.link(o)
 
 
 def sky(scene, v):
@@ -244,9 +384,19 @@ def main():
     faces, night = {}, None
     for line in open(source, encoding="utf-8"):
         parts = line.split()
+        if parts[0] == "stamp":
+            continue
+        if parts[0] == "p":
+            v = [float(x) for x in parts[2:]]
+            if parts[1] == "hub_mannequin":
+                dummy = v[:3]
+            put_glb(os.path.join(HERE, "props", parts[1] + ".glb"), v[:3], v[3], v[4])
+            continue
         v = [float(x) for x in parts[1:]]
         if parts[0] == "night":
             night = v
+        elif parts[0] == "t":
+            tongue(v, to_blender(VIEWS[view][0]))
         elif parts[0] == "f":
             q = [v[i:i + 3] for i in (1, 4, 7, 10)]
             faces.setdefault(NAMES[int(v[0])], []).append(q[:3] if q[2] == q[3] else q)
@@ -254,8 +404,8 @@ def main():
             lamp = bpy.data.lights.new("lampe", "POINT")
             lamp.color = [c ** 2.2 for c in v[3:6]]
             lamp.energy = v[6] * CD_PER_ENERGY * 4 * math.pi
-            lamp.use_shadow = False  # BSMenuHubActor.cpp : SetCastShadows(false)
-            lamp.shadow_soft_size = 0.12
+            lamp.use_shadow = v[8] > 0  # FBSMenuHubLight::bShadow
+            lamp.shadow_soft_size = 0.05
             lamp.cutoff_distance = v[7]
             lamp.use_custom_distance = True
             o = bpy.data.objects.new("lampe", lamp)
@@ -287,11 +437,13 @@ def main():
     if len(sys.argv) > 4:
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=sys.argv[4])
-        place = {"depart": (0.0, 0.0, 6.0), "mannequin": (-7.3, 0.0, -4.3)}.get(view, (0.0, 0.0, 6.0))
+        place = PLACED.get(view, (0.0, 0.0, 6.0))
         for o in set(bpy.data.objects) - before:
             if o.parent is None:
                 o.matrix_world = Matrix.Translation(to_blender(place)) @ Matrix.Rotation(math.pi, 4, "Z") @ o.matrix_world
     scene = bpy.context.scene
+    if view == "eclair2m":
+        flash(dummy)
     exposure = sky(scene, night)
     cam = bpy.data.cameras.new("cam")
     cam.angle = math.radians(70)
@@ -303,6 +455,7 @@ def main():
     scene.camera = eye
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 48
+    scene.cycles.transparent_max_bounces = 64   # flammes superposées
     scene.cycles.use_denoising = True
     scene.render.resolution_x, scene.render.resolution_y = 1280, 720
     # Khronos PBR Neutral garde la teinte des feux, comme la courbe filmique d'Unreal ; AgX les tirait vers le saumon
