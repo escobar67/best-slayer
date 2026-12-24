@@ -324,7 +324,7 @@ CD = {0: ((1, .62, .32), look["candle_energy"] * render["candle_cd_per_energy"])
       2: (linear(look["focal_color"]), look["focal_energy"] * render["focal_cd_per_energy"]), 3: ((1, .32, .08), render["door_spill_cd"]),
       4: (linear((1, .9, .77) if DAY else (.72, .79, .92)), render["day_gallery_cd" if DAY else "gallery_cd"])}
 for kind, p in lights:
-    lamp("POINT", CD[kind][0], math.pi * CD[kind][1], {2: 1.2, 4: .6}.get(kind, .14), at=p * UE2B, shadow=kind == 1, specular=0 if kind in (0, 1, 2, 4) else .5)
+    lamp("POINT", CD[kind][0], math.pi * CD[kind][1], {2: 1.2, 4: .6}.get(kind, .14), at=p * UE2B, shadow=kind == 1 and bool(render.get("brazier_shadows", 0)), specular=0 if kind in (0, 1, 2, 4) else .5)
 
 
 def sky(directions):

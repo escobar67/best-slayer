@@ -221,7 +221,11 @@ bool UBSMenuSubsystem::EnsureReady()
 		const UBSMatchFeed* Feed = LiveFeed();
 		const int32 FinalWave = Feed != nullptr && Feed->GetFinalWave() > 0 ? Feed->GetFinalWave() : 3;
 		FBSMenuAvailability Open = IsFullGame() ? BSMenuCatalog::FullGame(BSArenaStage::Known()) : BSMenuCatalog::ShortRun(FinalWave);
-		if (!BSPractice::Available(UE_BUILD_SHIPPING != 0)) { Open.HiddenEntries.AddUnique(TEXT("practice")); }
+		if (!BSPractice::Available(UE_BUILD_SHIPPING != 0)) 
+		{
+			Open.HiddenEntries.AddUnique(TEXT("practice"));
+			Open.HiddenEntries.AddUnique(TEXT("court")); // le duel d'essai de l'observatoire passe par l'Entraînement
+		}
 		if (!OnOnlineRequest().IsBound()) { Open.HiddenEntries.AddUnique(TEXT("online")); }
 		bCatalogOk = bFiles && BSMenuCatalog::Build(Files, Open, Catalog, Errors);
 		for (const FString& Error : Errors)
@@ -1055,6 +1059,10 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 	{
 		OpenTraining(Id == TEXT("practice"));
 	}
+	else if (Id == TEXT("court"))
+	{
+		OpenCourt();
+	}
 	else if (Id == TEXT("versus"))
 	{
 		OpenVersus();
@@ -1348,6 +1356,16 @@ void UBSMenuSubsystem::OpenTraining(bool bPractice)
 	}
 	Leave(BSMenuLoading::ForPlace(Catalog.Texts.Get(bPractice ? TEXT("menu.practice") : TEXT("menu.tutorial"))),
 		UGameplayStatics::GetCurrentLevelName(GetWorld(), true), Options);
+}
+
+void UBSMenuSubsystem::OpenCourt()
+{
+	BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
+	Session.bFullGame = true;
+	Session.bSkipHome = true;
+	const FString Level = BSArenaStage::LevelOf(TEXT("astres_morts"));
+	Leave(BSMenuLoading::ForPlace(Catalog.Texts.Get(TEXT("menu.court"))),
+		FPackageName::DoesPackageExist(Level) ? Level : UGameplayStatics::GetCurrentLevelName(GetWorld(), true), BSMenuTravel::CourtOptions(Profile.Last.Hero));
 }
 
 void UBSMenuSubsystem::OpenVersus()

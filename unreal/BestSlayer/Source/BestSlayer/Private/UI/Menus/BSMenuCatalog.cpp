@@ -466,7 +466,6 @@ FBSMenuAvailability BSMenuCatalog::FullGame(const TArray<FString>& Maps)
 	A.Maps = Maps;
 	A.Modes.Add(TEXT("complete"));
 	A.Modes.Add(TEXT("tranche"));
-	A.HiddenEntries.Add(TEXT("court")); // parties en ligne : pas encore réécrites
 	return A;
 }
 
