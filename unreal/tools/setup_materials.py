@@ -16,6 +16,7 @@ Rapport : BestSlayer/Saved/materiaux-modeles.json.
 import json
 import os
 import sys
+import types
 
 import unreal
 
@@ -24,6 +25,8 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 import glb_materials  # noqa: E402 — module voisin
 import material_look  # noqa: E402 — module voisin (règles PBR de painted_look.gd, testées sans Unreal)
+import matiere_noeuds  # noqa: E402 — module voisin (matière de près, V5 et V12)
+import matiere_regles  # noqa: E402 — module voisin (Data/matieres.json, une matière par corps)
 
 PROJECT = os.path.normpath(os.path.join(TOOLS, "..", "BestSlayer"))
 DATA = os.path.normpath(os.path.join(TOOLS, "..", "..", "assets", "data"))
@@ -44,6 +47,9 @@ FLAT_NORMAL = "/Engine/EngineMaterials/DefaultNormal"
 # Blanc par défaut de la carte rugosité/métal : linéaire et en TC_MASKS comme les cartes importées (import_models.py
 # les passe en TC_MASKS). WhiteSquareTexture est sRGB : avec lui le maître ne compile pas (« Default Material »).
 WHITE_MASKS = MAT_DIR + "/T_BS_BlancMasques"
+# Noir linéaire : masque et planches par défaut de la matière de près (noir = aucun détail, le corps garde son rendu)
+BLACK_LINEAR = MAT_DIR + "/T_BS_NoirLineaire"
+NEAR_DIR = MAT_DIR + "/Matiere"   # planches et masques importés de unreal/tools/matieres/
 
 
 # --- Matériau maître ---------------------------------------------------------------------------------------------
@@ -83,6 +89,25 @@ def white_masks():
         tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
         unreal.EditorAssetLibrary.save_loaded_asset(tex)
     return WHITE_MASKS
+
+
+def black_linear():
+    """Copie du noir du moteur en linéaire (créée une fois)."""
+    if not unreal.EditorAssetLibrary.does_asset_exist(BLACK_LINEAR):
+        tex = unreal.EditorAssetLibrary.duplicate_asset(BLACK, BLACK_LINEAR)
+        tex.set_editor_property("srgb", False)
+        tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_DEFAULT)
+        unreal.EditorAssetLibrary.save_loaded_asset(tex)
+    return BLACK_LINEAR
+
+
+def _rest(kind, mat, x, y):
+    """Position ou normale d'avant l'animation. Unreal ne la donne qu'au vertex shader : un VertexInterpolator la porte
+    jusqu'aux pixels (branchée directement sur la couleur, elle empêche le maître de compiler)."""
+    source = _expr(mat, getattr(unreal, "MaterialExpression" + kind), x, y)
+    carried = _expr(mat, unreal.MaterialExpressionVertexInterpolator, x + 200, y)
+    MEL.connect_material_expressions(source, "", carried, "")
+    return carried
 
 
 # Un nœud Custom ne peut pas déclarer de fonction, seulement une struct. Même règle que FBSDissolveLook::Threshold.
@@ -183,7 +208,18 @@ def _dissolve(mat, base, emission):
     MEL.connect_material_property(mask, "", unreal.MaterialProperty.MP_OPACITY_MASK)
 
 
-def build_master(name, two_sided, pieces=False, dissolve=False):
+def _near_tools():
+    """Aides prêtées à matiere_noeuds.brancher."""
+    linear = unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
+    return types.SimpleNamespace(
+        unreal=unreal, mel=MEL, expr=_expr, scalar=_scalar, vector=_vector, mul=_mul, custom=_custom, repos=_rest,
+        objet_masque=lambda mat, name, x, y: _tex(mat, name, black_linear(), linear, x, y),
+        objet_texture=lambda mat, name, x, y: _expr(mat, unreal.MaterialExpressionTextureObjectParameter, x, y, parameter_name=name,
+                                                    texture=unreal.load_asset(black_linear()), sampler_type=linear))
+
+
+def build_master(name, two_sided, pieces=False, dissolve=False, near=True):
+    """near : ajoute la matière de près (matiere_noeuds.py), éteinte tant que l'instance n'a pas de masque."""
     path = "{}/{}".format(MAT_DIR, name)
     # Refait sur place : supprimer le maître laisserait sans parent les instances des modèles déjà posées.
     mat = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
@@ -212,7 +248,7 @@ def build_master(name, two_sided, pieces=False, dissolve=False):
     # Usure d'une matière peinte (painted_look.gd > apply_wear) : bruit 3D fixé au modèle (position avant skinning, il ne
     # glisse pas pendant l'animation), salissure = couleur × [1 − Grime, 1], rugosité × [WearRoughnessMin, 1].
     # WearScale : répétitions par cm (grime_scale / 100). Grime 0 et WearRoughnessMin 1 = aucune usure.
-    wear_pos = _mul(mat, _expr(mat, unreal.MaterialExpressionPreSkinnedPosition, -900, 950),
+    wear_pos = _mul(mat, _rest("PreSkinnedPosition", mat, -1100, 950),
                     _scalar(mat, "WearScale", 0.015, -900, 1050), -700, 950)
     noise = _expr(mat, unreal.MaterialExpressionNoise, -500, 950, output_min=0.0, output_max=1.0, levels=4, scale=1.0)
     MEL.connect_material_expressions(wear_pos, "", noise, "Position")
@@ -224,7 +260,6 @@ def build_master(name, two_sided, pieces=False, dissolve=False):
     MEL.connect_material_expressions(_expr(mat, unreal.MaterialExpressionConstant, -500, 1150, r=1.0), "", grime, "B")
     MEL.connect_material_expressions(noise, "", grime, "Alpha")
     final_color = _mul(mat, _mul(mat, tinted, brightness, -400, -300), grime, -250, -300)
-    MEL.connect_material_property(final_color, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
     # Rugosité (vert) et métal (bleu) de la carte glTF, × facteurs glTF × échelles du look.
     rm = _tex(mat, "MetallicRoughness", white_masks(), masks, -1400, 150)
@@ -249,7 +284,6 @@ def build_master(name, two_sided, pieces=False, dissolve=False):
     MEL.connect_material_expressions(_scalar(mat, "RoughnessAdd", 0.0, -700, 200), "", rough_add, "B")
     clamp_r = _expr(mat, unreal.MaterialExpressionClamp, -500, 150)
     MEL.connect_material_expressions(rough_add, "", clamp_r, "")
-    MEL.connect_material_property(clamp_r, "", unreal.MaterialProperty.MP_ROUGHNESS)
     metal_f = _scalar(mat, "MetallicFactor", 1.0, -1100, 600)
     metal_s = _scalar(mat, "MetallicScale", 1.0, -1100, 700)
     metal = _mul(mat, _mul(mat, rm, metal_f, -900, 600, "B", ""), metal_s, -700, 600)
@@ -257,12 +291,16 @@ def build_master(name, two_sided, pieces=False, dissolve=False):
     metal_min = _expr(mat, unreal.MaterialExpressionMax, -500, 600)
     MEL.connect_material_expressions(metal, "", metal_min, "A")
     MEL.connect_material_expressions(_scalar(mat, "MetallicMin", 0.0, -700, 750), "", metal_min, "B")
-    MEL.connect_material_property(metal_min, "", unreal.MaterialProperty.MP_METALLIC)
     # Reflet des matières non métalliques (metallic_specular de Godot : 0,3 rendu peint, 0,5 cartes cuites)
     MEL.connect_material_property(_scalar(mat, "Specular", 0.5, -500, 800), "", unreal.MaterialProperty.MP_SPECULAR)
 
     nrm = _tex(mat, "Normal", FLAT_NORMAL, normal, -1400, 850)
-    MEL.connect_material_property(nrm, "RGB", unreal.MaterialProperty.MP_NORMAL)
+    rough_out, metal_out, normal_out = clamp_r, metal_min, nrm
+    if near:
+        final_color, rough_out, metal_out, normal_out = matiere_noeuds.brancher(_near_tools(), mat, final_color, clamp_r, metal_min, nrm)
+    for source, target in ((final_color, unreal.MaterialProperty.MP_BASE_COLOR), (rough_out, unreal.MaterialProperty.MP_ROUGHNESS),
+                           (metal_out, unreal.MaterialProperty.MP_METALLIC), (normal_out, unreal.MaterialProperty.MP_NORMAL)):
+        MEL.connect_material_property(source, "", target)
 
     # Émission glTF × force, + liseré (Fresnel) : le « rim » du rendu Godot, pour détacher la silhouette du décor.
     emi = _tex(mat, "Emissive", BLACK, color, -1400, 1150)
@@ -303,6 +341,80 @@ def build_master(name, two_sided, pieces=False, dissolve=False):
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
     return mat
+
+
+def _statistics(mat):
+    """Coût relevé par l'éditeur : {instructions, lectures, samplers}, ou None si l'éditeur ne le donne pas."""
+    try:
+        got = MEL.get_statistics(mat)
+        return {"instructions": int(got.num_pixel_shader_instructions), "samplers": int(got.num_samplers),
+                "lectures": int(got.num_pixel_texture_samples)}
+    except Exception as error:  # noqa: BLE001 — propriété renommée : le rapport le dit
+        unreal.log_warning("Best Slayer : coût des maîtres non relevé ({})".format(error))
+        return None
+
+
+def checked_master(report, name, *args, **options):
+    """Maître avec la matière de près ; s'il ne compile pas, le même sans elle, et une erreur au rapport : jamais un corps gris."""
+    mat = build_master(name, *args, **options)
+    cost = _statistics(mat)
+    if cost and cost["instructions"] == 0:
+        # Zéro : soit le maître ne compile pas, soit l'éditeur ne donne pas ce relevé. Le même sans la matière de près tranche.
+        mat = build_master(name, *args, near=False, **options)
+        plain = _statistics(mat)
+        if plain and plain["instructions"] > 0:
+            report["errors"].append("{} : ne compile pas avec la matière de près, refait sans elle".format(name))
+            cost = plain
+        else:
+            mat = build_master(name, *args, **options)
+            cost = None
+    report["masters"].append({"path": mat.get_path_name(), "cout": cost})
+    return mat
+
+
+def import_near_textures(report):
+    """Planches et masques de la matière de près (unreal/tools/matieres/) : {chemin source: texture}, en linéaire (BC7)."""
+    data, wanted, out = matiere_regles.charger(), {}, {}
+    for model_id, own in data["modeles"].items():
+        wanted[matiere_regles.masque(model_id)] = "T_Masque_" + model_id
+        for slot in own["emplacements"].values():
+            wanted[matiere_regles.planche(slot["planche"])] = "T_Planche_" + slot["planche"]
+    for source, name in sorted(wanted.items()):
+        texture = None
+        if os.path.isfile(source):
+            task = unreal.AssetImportTask()
+            for prop, value in (("filename", source), ("destination_path", NEAR_DIR), ("destination_name", name),
+                                ("automated", True), ("replace_existing", True), ("save", True)):
+                task.set_editor_property(prop, value)
+            unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+            texture = unreal.load_asset("{}/{}".format(NEAR_DIR, name))
+        if not isinstance(texture, unreal.Texture2D):
+            report["errors"].append("matière de près : {} non importé".format(os.path.basename(source)))
+            continue
+        texture.set_editor_property("srgb", False)   # des données, pas une couleur
+        texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_BC7)
+        texture.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_CHARACTER)
+        unreal.EditorAssetLibrary.save_loaded_asset(texture, only_if_is_dirty=False)
+        out[source] = texture
+    return out
+
+
+def set_near(mi, model_id, near_textures, material_name=""):
+    """Matière de près du modèle sur son instance ; False s'il n'en a pas (l'instance garde le noir : rendu d'avant)."""
+    near = matiere_regles.parametres(model_id, materiau=material_name)
+    if not near:
+        return False
+    images = {"Matiere": near_textures.get(matiere_regles.masque(model_id))}
+    images.update({"Planche" + slot: near_textures.get(matiere_regles.planche(name)) for slot, name in near["planches"].items()})
+    if not all(images.values()):
+        return False   # une image manque (déjà au rapport) : tout ou rien, jamais un corps à moitié habillé
+    for name, texture in images.items():
+        MEL.set_material_instance_texture_parameter_value(mi, name, texture)
+    for name, value in near["scalars"].items():
+        MEL.set_material_instance_scalar_parameter_value(mi, name, float(value))
+    for name, value in near["vectors"].items():
+        MEL.set_material_instance_vector_parameter_value(mi, name, unreal.LinearColor(value[0], value[1], value[2], 1.0))
+    return True
 
 
 # --- Réglages « look » lus dans les JSON du jeu ------------------------------------------------------------------
@@ -477,7 +589,7 @@ def _find(values, *words):
     return None
 
 
-def make_instance(model_id, slot_name, source, master, look, folder, glb, textures, relief=None, game_glb=None):
+def make_instance(model_id, slot_name, source, master, look, folder, glb, textures, relief=None, game_glb=None, near_textures=None):
     # Valeurs lues AVANT de refaire l'instance : au 2e passage la source est l'instance faite par ce script.
     src = _source_values(source)
     from_glb = _glb_values(glb, textures)
@@ -523,19 +635,21 @@ def make_instance(model_id, slot_name, source, master, look, folder, glb, textur
     MEL.set_material_instance_vector_parameter_value(mi, "Tint", _color(look.get("tint"), brightness=look.get("brightness", 1.0)))
     if look.get("rim_color"):
         MEL.set_material_instance_vector_parameter_value(mi, "RimColor", _color(look.get("rim_color")))
+    near = set_near(mi, model_id, near_textures or {}, glb["name"] if glb else slot_name)
     MEL.update_material_instance(mi)
     unreal.EditorAssetLibrary.save_loaded_asset(mi)
-    return mi, {"textures": sorted(src["textures"].keys()), "scalars": scalars, "tint": look.get("tint"),
+    return mi, {"matiere_de_pres": near, "textures": sorted(src["textures"].keys()), "scalars": scalars, "tint": look.get("tint"),
                 "brightness": look.get("brightness", 1.0)}
 
 
 def main():
-    masters = {False: build_master(MASTER, False), True: build_master(MASTER_TWO_SIDED, True)}
-    pieces_master = build_master(MASTER_BUILD, True, True)
+    report = {"masters": [], "models": [], "errors": []}
+    masters = {False: checked_master(report, MASTER, False), True: checked_master(report, MASTER_TWO_SIDED, True)}
+    pieces_master = checked_master(report, MASTER_BUILD, True, pieces=True)
     config = json.load(open(os.path.join(TOOLS, "models.json"), encoding="utf-8"))
-    report = {"masters": [m.get_path_name() for m in list(masters.values()) + [pieces_master]], "models": [], "errors": []}
+    near_textures = import_near_textures(report)
     try:
-        report["masters"].append(build_master(MASTER_DISSOLVE, True, dissolve=True).get_path_name())
+        checked_master(report, MASTER_DISSOLVE, True, dissolve=True)
     except Exception as error:  # noqa: BLE001 — sans lui le corps reste entier jusqu'à son retrait ; les modèles passent d'abord
         report["errors"].append("{} : {}".format(MASTER_DISSOLVE, error))
     for model in config["models"]:
@@ -580,7 +694,7 @@ def main():
                 two_sided = glb["double_sided"] if glb else bool(base and base.get_editor_property("two_sided"))
                 mi, info = make_instance(model["id"], slot_name, source, pieces_master if model.get("split_parts") else masters[two_sided],
                                          look, root + "/Materiaux", glb, textures, model.get("relief"),
-                                         glb_materials.material_for_slot(game_mats, slot_name, names) if game_mats else None)
+                                         glb_materials.material_for_slot(game_mats, slot_name, names) if game_mats else None, near_textures)
                 if "BaseColor" not in info["textures"] and not glb_materials.bare_expected(model, glb["name"] if glb else slot_name):
                     report["errors"].append("{} / {} : pas de texture de couleur (gris argile)".format(model["id"], slot_name))
                 if warm_glow_for(model["id"], glb["name"] if glb else slot_name) and "Emissive" not in info["textures"]:
