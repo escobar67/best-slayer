@@ -368,6 +368,17 @@ const FBSVfxSignature& FBSVfxConfig::SignatureFor(const FString& BossId, const F
 	return Own ? *Own : SignatureOf(BossId);
 }
 
+FString FBSVfxConfig::SoundFor(const FString& BossId, const FString& Feel) const
+{
+	const FBSVfxBossAttack* Attack = AttackOf(BossId, Feel);
+	if (Attack && Attack->bOwnSound)
+	{
+		return Attack->Sound;
+	}
+	const FBSVfxSignature* Own = Attack && !Attack->Signature.IsEmpty() ? SignatureNamed(Attack->Signature) : nullptr;
+	return Own ? Own->Sound : SignatureOf(BossId).Sound;
+}
+
 const FBSVfxBossAttack* FBSVfxConfig::AttackOf(const FString& BossId, const FString& Feel) const
 {
 	const FString Key = BossId + TEXT(".") + Feel;

@@ -18,6 +18,8 @@
 		"events.bos_astrarique_attack_perigee",
 		"events.bos_astrarique_windup_dark_side",
 		"events.bos_astrarique_attack_dark_side",
+		"events.bos_astrarique_strike_perigee",
+		"events.bos_astrarique_strike_dark_side",
 		"events.bos_astrarique_echo",
 		"events.bos_astrarique_parallax"
 	],
@@ -161,6 +163,22 @@
 		},
 		"bos_astrarique_attack_dark_side": {
 			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_astrarique_attack_alignment_1.wav"
+			]
+		},
+		"bos_astrarique_strike_perigee": {
+			"volume_db": -9.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_astrarique_attack_dial_1.wav"
+			]
+		},
+		"bos_astrarique_strike_dark_side": {
+			"volume_db": -6.0,
 			"bus": "Effets",
 			"priority": 2,
 			"files": [

@@ -60,7 +60,7 @@ void BSNetBossStrikes::Replay(const ABSBossBase& Boss, const FBSNetStrike& Strik
 	const FVector Way = Dirs.Num() > 0 ? Dirs[0] : FVector::ForwardVector;
 	switch (Strike.Kind)
 	{
-	case EBSNetStrike::Impact: ABSVfxWorld::BossImpact(&Boss, Feel, At, A); return;
+	case EBSNetStrike::Impact: ABSVfxWorld::BossImpact(&Boss, Feel, At, A, B); return;
 	case EBSNetStrike::Feel: ABSVfxWorld::BossFeel(&Boss, Feel, At); return;
 	case EBSNetStrike::Furnace: ABSVfxWorld::Furnace(&Boss, Dirs, A, B, C, Strike.Seconds); return;
 	case EBSNetStrike::FurnaceEnd: ABSVfxWorld::FurnaceEnd(&Boss); return;

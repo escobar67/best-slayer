@@ -28,7 +28,8 @@
 				"trauma": 0.5,
 				"radius_m": 28.0,
 				"kick_m": 0.2,
-				"signature": "fonte"
+				"signature": "fonte",
+				"sound": "boss_fonte_vague"
 			},
 			"contremaitre.purge_quiet": {
 				"trauma": 0.0,
@@ -40,7 +41,8 @@
 				"trauma": 0.35,
 				"radius_m": 24.0,
 				"kick_m": 0.12,
-				"signature": "fonte"
+				"signature": "fonte",
+				"sound": "recycleur_vapeur"
 			},
 			"contremaitre.exhaust_quiet": {
 				"trauma": 0.0,
@@ -52,7 +54,8 @@
 				"trauma": 0.3,
 				"radius_m": 26.0,
 				"kick_m": 0.08,
-				"signature": "fonte"
+				"signature": "fonte",
+				"sound": "bos_contremaitre_attack_furnace"
 			},
 			"contremaitre.gutters_quiet": {
 				"trauma": 0.0,
@@ -73,7 +76,8 @@
 			"mere_crachat.glands": {
 				"trauma": 0.25,
 				"radius_m": 20.0,
-				"kick_m": 0.08
+				"kick_m": 0.08,
+				"sound": "crachat_atterrissage"
 			},
 			"mere_crachat.glands_quiet": {
 				"trauma": 0.0,
@@ -83,7 +87,8 @@
 			"grand_recycleur.scrap": {
 				"trauma": 0.4,
 				"radius_m": 24.0,
-				"kick_m": 0.14
+				"kick_m": 0.14,
+				"sound": "porte_chute"
 			},
 			"grand_recycleur.scrap_quiet": {
 				"trauma": 0.0,
@@ -93,7 +98,8 @@
 			"grand_recycleur.rebuild": {
 				"trauma": 0.35,
 				"radius_m": 24.0,
-				"kick_m": 0.12
+				"kick_m": 0.12,
+				"sound": "bos_grand_recycleur_attack_claws"
 			},
 			"grand_recycleur.rebuild_quiet": {
 				"trauma": 0.0,

@@ -80,7 +80,7 @@ public:
 	FBSVfxFlashGate& GetFlashGate() { return FlashGate; }
 
 	// --- Boss : à appeler à côté des événements BP_* du même nom (positions et longueurs en cm) ---
-	static void BossImpact(const ABSBossBase* Boss, FName Feel, const FVector& Center, float RadiusCm);
+	static void BossImpact(const ABSBossBase* Boss, FName Feel, const FVector& Center, float RadiusCm, float InnerCm = 0.f);
 	/** Quartiers qui frappent ensemble (cadran de l'Astrarique), un par axe : rien hors d'eux, un seul son et une seule secousse. */
 	static void BossSectors(const ABSBossBase* Boss, FName Feel, const FVector& Center, const TArray<FVector>& Dirs, float RadiusCm, float WidthDeg);
 	/** Ressenti d'un choc de boss sans disque (`boss_impact_fx.gd > _feel`) : son, secousse et recul du héros. */
