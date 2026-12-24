@@ -22,6 +22,20 @@ struct BESTSLAYER_API FBSMatchFeedRun
 	int64 Taken = -1;
 };
 
+/** Tension d'une partie à deux équipes, pour la musique (« audio.json > music > pvp »). */
+struct BESTSLAYER_API FBSMatchFeedDuel
+{
+	/** Pression de sa moitié et de celle d'en face, de 0 à 1. */
+	float Mine = 0.f;
+	float Theirs = 0.f;
+	bool bBreachOpen = false;
+	bool bSudden = false;
+	/** Partie finie : musique de fin, boss figé muet. bDraw : égalité. */
+	bool bOver = false;
+	bool bWon = false;
+	bool bDraw = false;
+};
+
 DECLARE_MULTICAST_DELEGATE_TwoParams(FBSMatchFeedPhase, EBSMatchPhase /*Phase*/, int32 /*Vague*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSMatchFeedBoss, ABSBossBase* /*Boss*/);
 DECLARE_MULTICAST_DELEGATE(FBSMatchFeedHero);
@@ -67,6 +81,11 @@ public:
 	bool HasHero() const { return bHasHero; }
 	float GetHeroLife() const { return HeroLife; }
 
+	/** Partie à deux équipes : à chaque pas. Sans cet appel, la musique suit les vagues comme en solo. */
+	void SetDuel(const FBSMatchFeedDuel& NewDuel) { Duel = NewDuel; bHasDuel = true; }
+	bool HasDuel() const { return bHasDuel; }
+	const FBSMatchFeedDuel& GetDuel() const { return Duel; }
+
 	bool HasRun() const { return bHasRun; }
 	const FBSMatchFeedRun& GetRun() const { return Run; }
 	const TMap<FString, int64>& GetDealt() const { return Dealt; }
@@ -76,6 +95,9 @@ public:
 	 * UBSMenuSubsystem avant le lancement du mode de jeu ; faux tant que les menus sont éteints.
 	 */
 	bool bMenusInCharge = false;
+
+	/** Thème de l'écran ouvert avant la partie (« pvp_lobby ») ; vide ou sans fichier : celui de l'accueil. */
+	FString MenuTheme;
 
 	FBSMatchFeedPhase OnPhase;
 	FBSMatchFeedBoss OnBoss;
@@ -93,6 +115,8 @@ private:
 	bool bHasHero = false;
 	bool bHeroDown = false;
 	float HeroLife = 1.f;
+	bool bHasDuel = false;
+	FBSMatchFeedDuel Duel;
 	bool bHasRun = false;
 	FBSMatchFeedRun Run;
 	TMap<FString, int64> Dealt;

@@ -23,6 +23,7 @@
 #include "Hero/Control/BSHeroViewComponent.h"
 #include "Presentation/BSBossStage.h"
 #include "Presentation/BSPresentationData.h"
+#include "PvP/BSPvpHeroes.h"
 
 namespace
 {
@@ -144,6 +145,7 @@ bool UBSHeroLensComponent::MayTakeView(const APlayerController& Player) const
 int32 UBSHeroLensComponent::FindAlly(FVector& OutAtM, bool& bOutFound) const
 {
 	const ACharacter* Hero = Cast<ACharacter>(GetOwner());
+	const UBSPvpHeroTag* Mine = UBSPvpHeroTag::Of(Hero);
 	int32 Count = 0;
 	double Best = static_cast<double>(Sequence.GetConfig().AllyMaxDistM);
 	bOutFound = false;
@@ -151,6 +153,12 @@ int32 UBSHeroLensComponent::FindAlly(FVector& OutAtM, bool& bOutFound) const
 	{
 		const UBSHeroEntranceComponent* Other = *It != Hero ? It->FindComponentByClass<UBSHeroEntranceComponent>() : nullptr;
 		if (!Other)
+		{
+			continue;
+		}
+		// En PvP, celui qui vient de le tuer n'est pas un allié qui vient le relever
+		const UBSPvpHeroTag* Theirs = Mine ? UBSPvpHeroTag::Of(*It) : nullptr;
+		if (Theirs && Theirs->Team != Mine->Team)
 		{
 			continue;
 		}

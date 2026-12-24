@@ -1,11 +1,13 @@
 #include "Arena/BSArenaActor.h"
 
 #include "Arena/BSArenaMeshBuilder.h"
+#include "Arena/BSFonderieKit.h"
 #include "BestSlayer.h"
 #include "Components/ArrowComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -24,6 +26,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "UObject/UnrealType.h"
 
 using namespace BSArenaDecor;
 
@@ -71,15 +74,35 @@ bool FBSArenaRenderCalibration::Load(const FString& Path, FBSArenaRenderCalibrat
 	Read(TEXT("door_sill_energy"), Out.DoorSillEnergy);
 	Read(TEXT("bay_fill_cd"), Out.BayFillCd);
 	Read(TEXT("bay_fill_range_m"), Out.BayFillRangeM);
+	Read(TEXT("court_fill_cd"), Out.CourtFillCd);
+	Read(TEXT("court_fill_range_m"), Out.CourtFillRangeM);
+	Read(TEXT("moon_specular_scale"), Out.MoonSpecularScale);
+	Read(TEXT("moon_yaw_deg"), Out.MoonYawDeg);
+	Read(TEXT("character_fill_lux"), Out.CharacterFillLux);
 	FString FillHex;
 	if (Root->TryGetStringField(TEXT("bay_fill_color"), FillHex))
 	{
 		Out.BayFillColor = FLinearColor::FromSRGBColor(FColor::FromHex(FillHex));
 	}
+	FString LampHex;
+	if (Root->TryGetStringField(TEXT("alcove_color"), LampHex))
+	{
+		Out.AlcoveColor = FLinearColor::FromSRGBColor(FColor::FromHex(LampHex));
+	}
 	double Towers = 0.0;
 	if (Root->TryGetNumberField(TEXT("backdrop_towers"), Towers))
 	{
 		Out.BackdropTowers = FMath::Clamp(static_cast<int32>(Towers), 0, 64);
+	}
+	Read(TEXT("fog_sky_distance_m"), Out.FogSkyDistanceM);
+	Read(TEXT("bloom_scale"), Out.BloomScale);
+	Read(TEXT("grade_saturation"), Out.GradeSaturation);
+	Read(TEXT("grade_contrast"), Out.GradeContrast);
+	Root->TryGetBoolField(TEXT("volumetric_fog"), Out.bVolumetricFog);
+	FString FogHex;
+	if (Root->TryGetStringField(TEXT("fog_color"), FogHex))
+	{
+		Out.FogColor = FLinearColor::FromSRGBColor(FColor::FromHex(FogHex));
 	}
 	return true;
 }
@@ -100,6 +123,9 @@ namespace
 		TEXT("MI_Fonderie_Sol"), TEXT("MI_Fonderie_Pierre"), TEXT("MI_Fonderie_PierreSombre"), TEXT("MI_Fonderie_Rouille"),
 		TEXT("MI_Fonderie_Acier"), TEXT("MI_Fonderie_Braise"), TEXT("MI_Fonderie_Gueule"), TEXT("MI_Fonderie_Coulee")};
 
+	/** Étiquette des composants construits (voir ClearBuilt). */
+	const FName ArenaBuiltTag(TEXT("ArenaConstruit"));
+
 	/** Hauteur sous clé d'une ogive de portée Span (m), comme `fonderie_decor.gd > _arch_height`. */
 	float ArchHeight(float Span)
 	{
@@ -111,6 +137,11 @@ namespace
 FString ABSArenaActor::MaterialPath(const TCHAR* Name)
 {
 	return FString::Printf(TEXT("/Game/BestSlayer/Arena/Fonderie/%s.%s"), Name, Name);
+}
+
+FString ABSArenaActor::KitPath(const FString& Name)
+{
+	return FString::Printf(TEXT("/Game/BestSlayer/Arena/Fonderie/Kit/%s.%s"), *Name, *Name);
 }
 
 ABSArenaActor::ABSArenaActor()
@@ -194,7 +225,15 @@ void ABSArenaActor::BuildFrom(const FBSArenaLayout& InLayout, const FBSArenaRend
 	Calib = Calibration ? *Calibration : FBSArenaRenderCalibration();
 	ClearBuilt();
 	BuildCollisions();
-	BuildDecor();
+	bKit = BuildKit();
+	if (bKit && FMath::Abs(Calib.MoonYawDeg) <= 360.f)
+	{
+		Layout.Lighting.MoonRotationDeg.Y = Calib.MoonYawDeg;   // même lune que le ciel peint (build_fonderie_kit.py > build_sky)
+	}
+	if (!bKit)
+	{
+		BuildDecor();
+	}
 	BuildLighting();
 	BuildMarkers();
 	bBuilt = true;
@@ -210,9 +249,27 @@ void ABSArenaActor::ClearBuilt()
 		}
 	}
 	Built.Reset();
+	// Restes d'une construction enregistrée dans la carte : la liste Built est Transient, ces composants n'y sont plus. Sans
+	// ce balayage, une carte rechargée en jeu avait ses lumières et ses collisions en double.
+	TArray<USceneComponent*> Leftovers;
+	GetComponents(Leftovers);
+	for (USceneComponent* C : Leftovers)
+	{
+		if (IsValid(C) && C->ComponentHasTag(ArenaBuiltTag))
+		{
+			C->DestroyComponent();
+		}
+	}
 	Decor->ClearAllMeshSections();
 	PlinthCollision->ClearAllMeshSections();
 	PlinthCollision->ClearCollisionConvexMeshes();
+}
+
+void ABSArenaActor::Keep(USceneComponent* Component)
+{
+	Component->SetFlags(RF_Transient);
+	Component->ComponentTags.AddUnique(ArenaBuiltTag);
+	Built.Add(Component);
 }
 
 UBoxComponent* ABSArenaActor::AddCollisionBox(const FName& Name, const FVector& Center, const FVector& HalfExtent, float YawDeg)
@@ -226,7 +283,7 @@ UBoxComponent* ABSArenaActor::AddCollisionBox(const FName& Name, const FVector& 
 	Box->SetCanEverAffectNavigation(true);
 	Box->SetHiddenInGame(true);
 	Box->RegisterComponent();
-	Built.Add(Box);
+	Keep(Box);
 	return Box;
 }
 
@@ -273,6 +330,75 @@ void ABSArenaActor::BuildCollisions()
 		}
 		PlinthCollision->AddCollisionConvexMesh(Hull);
 	}
+}
+
+bool ABSArenaActor::BuildKit()
+{
+	TMap<FString, UStaticMesh*> Meshes;
+	FString Missing;
+	for (const TCHAR* Module : FBSFonderieKit::Modules())
+	{
+		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *KitPath(FString(TEXT("SM_Fonderie_")) + Module), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Mesh)
+		{
+			Missing += FString(TEXT(" ")) + Module;
+			continue;
+		}
+		Meshes.Add(Module, Mesh);
+	}
+	if (!Missing.IsEmpty())
+	{
+		BuildErrors.Add(FString::Printf(TEXT("modules de décor absents :%s (lancer unreal/tools/arena/build_fonderie.py) ; décor de repli"), *Missing));
+		return false;
+	}
+
+	FBSFonderieKit Kit;
+	FBSFonderieKit::Build(Layout, Calib.BackdropTowers > 0, Kit);
+	TMap<FString, TArray<FTransform>> Instances;
+	for (const FBSFonderiePlacement& P : Kit.Placements)
+	{
+		Instances.FindOrAdd(P.Module).Add(FTransform(FRotator(0.f, P.YawDeg, 0.f), P.Location, P.Scale));
+	}
+	for (const TPair<FString, TArray<FTransform>>& Pair : Instances)
+	{
+		const FString& Module = Pair.Key;
+		UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this,
+			MakeUniqueObjectName(this, UInstancedStaticMeshComponent::StaticClass(), FName(*(FString(TEXT("Decor_")) + Module))));
+		const bool bEffect = FBSFonderieKit::IsEffect(Module);
+		C->CreationMethod = EComponentCreationMethod::UserConstructionScript;
+		C->SetupAttachment(Root);
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetStaticMesh(Meshes[Module]);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // les seules collisions sont celles de BuildCollisions
+		C->SetCanEverAffectNavigation(false);
+		C->SetCastShadow(FBSFonderieKit::CastsShadow(Module));
+		C->bAffectDistanceFieldLighting = !bEffect;
+		C->bAffectDynamicIndirectLighting = !bEffect;
+		C->SetReceivesDecals(!bEffect);
+		if (FBSFonderieKit::DimsAtNight(Module))
+		{
+			C->ComponentTags.AddUnique(FName(FBSFonderieKit::NightTag()));
+		}
+		Keep(C);
+		C->RegisterComponent();
+		C->AddInstances(Pair.Value, false, false);
+	}
+
+	// Porte de forge du boss, à sa place au fond de l'arcade ; à défaut du modèle, un vantail de fer
+	if (Layout.BossDoorSide >= 0)
+	{
+		const float X = -Layout.Half + Layout.BayWidth() * (Layout.BossDoorBay + 0.5f);
+		auto W = [this, X](float Y, float Z) { return BSArenaSpace::ToUnreal(BSArenaSpace::SidePointGodot(Layout.BossDoorSide, Layout.Half, FVector(X, Y, Z))); };
+		const FVector Sill = W(0.f, Layout.BossDoorDepth);
+		if (!BuildForgeDoor(Sill, (W(0.f, Layout.BossDoorDepth - 1.f) - Sill).GetSafeNormal()))
+		{
+			FBSArenaMeshBuilder Slab;
+			Slab.AddBox(W(4.5f, Layout.BossDoorDepth), FVector(35.f, (Layout.BayWidth() - Pier) * 100.f, 900.f) * 0.5f,
+				BSArenaSpace::YawToUnreal(BSArenaSpace::SideYawGodotDeg(Layout.BossDoorSide)));
+			Slab.Commit(Decor, 0, LoadObject<UMaterialInterface>(nullptr, *KitPath(TEXT("MI_FonderieKit_Acier")), nullptr, LOAD_NoWarn | LOAD_Quiet));
+		}
+	}
+	return true;
 }
 
 void ABSArenaActor::BuildDecor()
@@ -689,8 +815,17 @@ UPointLightComponent* ABSArenaActor::AddPointLight(const FName& Name, const FVec
 	L->SetAttenuationRadius(Spec.RangeM * 100.f);
 	L->SetCastShadows(bShadows);
 	L->SetSourceRadius(bShadows ? Calib.FireSourceRadiusCm : 0.f);
+	if (!bShadows)
+	{
+		// Les appoints sans ombre sortent de l'échantillonnage de MegaLights : ils n'y apportaient que du grain (R06). Par le
+		// nom de la propriété : absente d'une version du moteur, elle laisse simplement le réglage par défaut.
+		if (const FBoolProperty* Allow = FindFProperty<FBoolProperty>(L->GetClass(), TEXT("bAllowMegaLights")))
+		{
+			Allow->SetPropertyValue_InContainer(L, false);
+		}
+	}
 	L->RegisterComponent();
-	Built.Add(L);
+	Keep(L);
 	return L;
 }
 
@@ -750,7 +885,7 @@ bool ABSArenaActor::BuildForgeDoor(const FVector& Sill, const FVector& Court)
 		C->SetRelativeTransform(FTransform(Rot, Sill + Rot.RotateVector(Offset), FVector(Scale)));
 		C->ComponentTags.Add(TEXT("PorteForge"));
 		C->RegisterComponent();
-		Built.Add(C);
+		Keep(C);
 	}
 	return true;
 }
@@ -764,11 +899,13 @@ void ABSArenaActor::BuildLighting()
 	Moon->SetIntensity(Li.MoonEnergy * Calib.MoonLuxPerEnergy);
 	Moon->SetLightColor(Li.MoonColor, true);
 	Moon->LightSourceAngle = BSArenaSpace::MoonShadowAngleForCover(Li.SkyCover);
-	Moon->SetAtmosphereSunLight(true);
+	Moon->SetAtmosphereSunLight(!bKit);   // ciel peint : l'atmosphère du moteur (bleue, vide) est éteinte
 	Moon->SetCastShadows(true);
+	Moon->SpecularScale = bKit ? Calib.MoonSpecularScale : 1.f;
 	Moon->MarkRenderStateDirty();
 
 	// Ciel : lumière capturée en temps réel (Lumen la fait rebondir), sol bas de ciel de Godot
+	SkyAtmosphere->SetVisibility(!bKit);
 	SkyLight->SetIntensity(Li.SkyEnergy * Calib.SkyLightPerEnergy);
 	SkyLight->SetLowerHemisphereColor(Li.SkyGround);
 	SkyLight->bLowerHemisphereIsBlack = false;
@@ -776,13 +913,19 @@ void ABSArenaActor::BuildLighting()
 	// Brume grise de ciel couvert : brouillard bas (`fog_height`) et volumétrique (`vol_fog_*`)
 	Fog->SetFogDensity(Li.FogDensity * Calib.FogDensityScale);
 	Fog->SetFogHeightFalloff(Calib.FogHeightFalloff);
-	Fog->SetVolumetricFog(true);
+	if (bKit)
+	{
+		Fog->SetFogInscatteringColor(Calib.FogColor);
+		Fog->SetFogCutoffDistance(Calib.FogSkyDistanceM * 100.f);
+	}
+	Fog->SetVolumetricFog(!bKit || Calib.bVolumetricFog);
 	Fog->SetVolumetricFogAlbedo(Li.VolFogAlbedo.ToFColor(true));
 	Fog->SetVolumetricFogScatteringDistribution(FMath::Clamp(Li.VolFogAnisotropy, -0.9f, 0.9f));
 	Fog->SetVolumetricFogExtinctionScale(Calib.VolumetricExtinctionScale);
 
 	// Exposition fixe (comme Godot), vignette, halo
 	FPostProcessSettings& S = PostProcess->Settings;
+	S = FPostProcessSettings();
 	S.bOverride_AutoExposureMethod = true;
 	S.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
 	S.bOverride_AutoExposureBias = true;
@@ -792,56 +935,71 @@ void ABSArenaActor::BuildLighting()
 	S.bOverride_VignetteIntensity = true;
 	S.VignetteIntensity = Li.VignetteAlpha * 1.25f;
 	S.bOverride_BloomIntensity = true;
-	S.BloomIntensity = Li.GlowIntensity;
-
-	const float Half = Layout.Half;
-	const int32 Bays = Layout.BayCount();
-	const float Bay = Layout.BayWidth();
-	for (int32 Side = 0; Side < 4; ++Side)
+	S.BloomIntensity = Li.GlowIntensity * Calib.BloomScale;
+	S.bOverride_ColorSaturation = true;
+	S.ColorSaturation = FVector4(1.0, 1.0, 1.0, Calib.GradeSaturation);
+	S.bOverride_ColorContrast = true;
+	S.ColorContrast = FVector4(1.0, 1.0, 1.0, Calib.GradeContrast);
+	if (bKit)
 	{
-		auto W = [&](const FVector& L) { return BSArenaSpace::ToUnreal(BSArenaSpace::SidePointGodot(Side, Half, L)); };
-		// 8 feux de forge : ombres portées (énergie ≥ `physique.min_energy`)
-		for (const float Fx : Layout.ForgeX)
+		// courbe du profil « fonderie » de arena_grade.json (ombres, tons moyens, hautes lumières)
+		const FString GradePath = KitPath(TEXT("MI_FonderieKit_Etalonnage"));
+		if (UMaterialInterface* GradeMaterial = LoadObject<UMaterialInterface>(nullptr, *GradePath, nullptr, LOAD_NoWarn | LOAD_Quiet))
 		{
-			const bool bShadow = Li.bLocalShadows && Li.Brazier.Energy >= Li.LocalShadowMinEnergy;
-			AddPointLight(*FString::Printf(TEXT("Brasero_%d"), Side), W(FVector(Fx, Layout.ForgeLightHeight, Layout.ForgeZ - Layout.ForgeLightForward)),
-				Li.Brazier, Calib.BrazierCdPerEnergy, bShadow);
+			S.AddBlendable(GradeMaterial, 1.f);
 		}
-		// lampes d'alcôve (sans ombre, comme Godot) ; la porte du boss rougeoie à la place de sa lampe
-		for (int32 i = 0; i < Bays; ++i)
+		else
 		{
-			const float X = -Half + Bay * (i + 0.5f);
-			const FVector P = W(FVector(X, Spring + 0.4f - Layout.AlcoveLightDrop, Layout.AlcoveLightZ));
-			const bool bDoor = Layout.BossDoorSide == Side && Layout.BossDoorBay == i;
-			AddPointLight(bDoor ? FName(TEXT("PorteAlcove")) : FName(TEXT("Alcove")), P, bDoor ? Li.Door : Li.Alcove,
-				bDoor ? Calib.DoorCdPerEnergy : Calib.AlcoveCdPerEnergy, false);
-			if (bDoor)
-			{
-				// lueur de la forge qui passe sous les battants et lèche le seuil (`forge_door.gd > _sill`, au repos)
-				FBSArenaLightSpec SillSpec = Li.Door;
-				SillSpec.Energy = Calib.DoorSillEnergy;
-				SillSpec.RangeM = 5.f;
-				AddPointLight(TEXT("PorteSeuil"), W(FVector(X, 0.35f, Layout.BossDoorDepth - 0.7f)), SillSpec, Calib.DoorCdPerEnergy, false);
-			}
-			const bool bFurnace = Layout.FurnaceSide == Side && Layout.FurnaceBay == i;
-			if (!bDoor && !bFurnace && Calib.BayFillCd > 0.f)
-			{
-				// appoint froid devant la machine, bas et sans ombre : le fond de l'arcade garde du modelé au lieu d'un noir pur
-				FBSArenaLightSpec Fill;
-				Fill.Color = Calib.BayFillColor;
-				Fill.Energy = 1.f;
-				Fill.RangeM = Calib.BayFillRangeM;
-				AddPointLight(TEXT("AppointArcade"), W(FVector(X, 2.4f, Alcove - 1.2f)), Fill, Calib.BayFillCd, false);
-			}
-			if (bFurnace)
-			{
-				const bool bShadow = Li.bLocalShadows && Li.Focal.Energy >= Li.LocalShadowMinEnergy;
-				AddPointLight(TEXT("LueurFocale"), W(FVector(X, Layout.FurnaceLightHeight, Layout.FurnaceLightZ)), Li.Focal,
-					Calib.FocalCdPerEnergy, bShadow);
-			}
+			BuildErrors.Add(FString::Printf(TEXT("étalonnage %s absent (lancer unreal/tools/arena/build_fonderie.py)"), *GradePath));
 		}
 	}
 
+	// Lumières locales : places de FBSFonderieKit (devant les machines, sous les lampes modélisées), couleurs et énergies des JSON.
+	// Seuls les feux et le haut-fourneau portent ombre (énergie ≥ `physique.min_energy`), comme Godot.
+	FBSFonderieKit Kit;
+	FBSFonderieKit::Build(Layout, false, Kit);
+	for (const FBSFonderieLight& Lamp : Kit.Lights)
+	{
+		FBSArenaLightSpec Spec = Li.Alcove;
+		float Cd = Calib.AlcoveCdPerEnergy;
+		bool bFire = false;
+		FName LampName = TEXT("Alcove");
+		switch (Lamp.Kind)
+		{
+		case EBSFonderieLight::Brazier:
+			Spec = Li.Brazier; Cd = Calib.BrazierCdPerEnergy; bFire = true; LampName = TEXT("Brasero");
+			break;
+		case EBSFonderieLight::Focal:
+			Spec = Li.Focal; Cd = Calib.FocalCdPerEnergy; bFire = true; LampName = TEXT("LueurFocale");
+			break;
+		case EBSFonderieLight::Door:   // la porte du boss rougeoie à la place de sa lampe
+			Spec = Li.Door; Cd = Calib.DoorCdPerEnergy; LampName = TEXT("PorteAlcove");
+			break;
+		case EBSFonderieLight::DoorSill:   // la forge passe sous les battants et lèche le seuil (`forge_door.gd > _sill`, au repos)
+			Spec = Li.Door; Spec.Energy = Calib.DoorSillEnergy; Spec.RangeM = 5.f; Cd = Calib.DoorCdPerEnergy; LampName = TEXT("PorteSeuil");
+			break;
+		case EBSFonderieLight::CourtFill:   // bande de cour à l'ombre du mur
+			Spec.Color = Calib.BayFillColor; Spec.Energy = 1.f; Spec.RangeM = Calib.CourtFillRangeM; Cd = Calib.CourtFillCd; LampName = TEXT("AppointCour");
+			break;
+		case EBSFonderieLight::BayFill:   // appoint froid devant la machine : du modelé au lieu d'un noir pur
+			Spec.Color = Calib.BayFillColor; Spec.Energy = 1.f; Spec.RangeM = Calib.BayFillRangeM; Cd = Calib.BayFillCd; LampName = TEXT("AppointArcade");
+			break;
+		default:
+			break;
+		}
+		if (Spec.Energy * Cd > 0.f)
+		{
+			if (Lamp.Kind == EBSFonderieLight::Alcove && UsesKit() && Calib.AlcoveColor.A > 0.f)
+			{
+				Spec.Color = Calib.AlcoveColor;
+			}
+			// l'appoint de cour porte ombre : sans lui, personne n'a d'ombre au sol dans la bande privée de lune
+			const bool bShadow = Li.bLocalShadows && (Lamp.Kind == EBSFonderieLight::CourtFill || (bFire && Spec.Energy >= Li.LocalShadowMinEnergy));
+			AddPointLight(LampName, Lamp.Location, Spec, Cd, bShadow);
+		}
+	}
+
+	const float Half = Layout.Half;
 	NavInvoker->SetGenerationRadii((Half + 10.f) * 150.f, (Half + 10.f) * 200.f);
 }
 
@@ -856,8 +1014,9 @@ void ABSArenaActor::BuildMarkers()
 		A->SetArrowColor(Color);
 		A->ArrowSize = 2.f;
 		A->SetHiddenInGame(true);
+		A->SetCanEverAffectNavigation(false);
 		A->RegisterComponent();
-		Built.Add(A);
+		Keep(A);
 	};
 	for (const FVector& G : GetGatePoints())
 	{

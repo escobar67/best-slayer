@@ -5,6 +5,7 @@
 #include "Combat/BSCombatConfig.h"
 #include "Combat/BSDashModel.h"
 #include "Hero/Common/BSHeroHurtHooks.h"
+#include "Hero/Common/BSHeroDuelState.h"
 
 /**
  * Combat du Fantassin en logique pure (GDD Combat F3 à F7, Contrôleur du héros règle 3 et F4, Héros & compétences),
@@ -174,6 +175,10 @@ struct BESTSLAYER_API FBSIncomingHit
 	/** Coup doux (brûlure continue, Coulée du Contremaître) : dégâts seuls, sans recul, interruption, gel, secousse
 	 *  ni invulnérabilité après coup ; jamais une esquive lue (`hero_hurt.gd > on_damage`, `HeroKit.is_read_dodge`). */
 	bool bSoft = false;
+	/** Coup d'un héros adverse déjà jugé par la partie (FBSEnemyHitPacket::bDuel). */
+	bool bDuel = false;
+	float DuelBase = 0.f;
+	int32 DuelStaggerTicks = 0;
 };
 
 /** Le coup vu après les modificateurs (IBSHeroHurtHook). À part de FBSHurtResult, que FBSHeroHurtResult complète déjà. */
@@ -378,6 +383,12 @@ public:
 			|| bUltWindup || HurtTicks > 0 || bDead;
 	}
 	bool IsDead() const { return bDead; }
+	/** Ce que les règles d'un duel ont besoin de savoir ; l'ultime vient de FBSFantassinKit::DescribeDuel. */
+	void DescribeDuel(FBSHeroDuelState& Out) const;
+	/** Retire la protection en cours (réapparition rompue par une attaque, PvP). */
+	void ClearIframes() { HurtTicks = 0; }
+	/** Part des soins reçus (blessure entre héros, PvP) ; 1 = tout. */
+	void SetHealMult(float Value) { HealMult = FMath::Max(Value, 0.f); }
 	/** Ticks d'invulnérabilité restants après un coup reçu (clignotement du corps, `hero_tick.gd`). */
 	int32 HurtIframesLeft() const { return HurtTicks; }
 	/** Coup renforcé par une esquive lue (bonus de dégâts read_dodge.damage_bonus). */
@@ -490,6 +501,7 @@ private:
 	FLunge Lunge;
 	/** Estoc armé : invulnérable tant qu'il reste plus de ticks de ruée que ce nombre ; −1 = non. */
 	int32 LungeInvulnAbove = -1;
+	float HealMult = 1.f;
 
 	bool bCharging = false;
 	/** Le kit a tourné le héros pendant ce tick (lancer) : la course ne l'écrase pas. */

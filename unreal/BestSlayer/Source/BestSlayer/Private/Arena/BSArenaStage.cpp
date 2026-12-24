@@ -80,11 +80,13 @@ FString BSArenaStage::LevelOf(const FString& MapId)
 
 bool BSArenaStage::Describe(AActor* Actor, FBSArenaStage& Out)
 {
+	float FillLux = -1.f;
 	if (const ABSArenaActor* Forge = Cast<ABSArenaActor>(Actor))
 	{
 		Out.MapId = Forge->MapId.ToString();
 		Out.HeroStart = Forge->GetHeroStart();
 		Out.BossDoor = Forge->GetBossDoor();
+		FillLux = Forge->GetCharacterFillLux();
 	}
 	else if (const ABSRadomeArenaActor* Dome = Cast<ABSRadomeArenaActor>(Actor))
 	{
@@ -104,6 +106,7 @@ bool BSArenaStage::Describe(AActor* Actor, FBSArenaStage& Out)
 		return false;
 	}
 	Out.Actor = Actor;
+	Out.CharacterFillLux = FillLux;
 	Out.Center = Actor->GetActorLocation();
 	Out.Center.Z = Out.HeroStart.GetLocation().Z;
 	return true;
@@ -173,9 +176,10 @@ AActor* BSArenaStage::FindOrSpawnBossDoor(UWorld& World, const FBSArenaStage& St
 void BSArenaStage::SpawnCharacterFill(UWorld& World, const FBSArenaStage& Stage)
 {
 	const FBSPresentationData& P = FBSPresentationData::Get();
+	const float FillLux = Stage.ResolveCharacterFillLux(P.CharacterFillLux);
 	// Première lumière directionnelle de l'arène : la lune de La Fonderie, le soleil du Radôme
 	UDirectionalLightComponent* Star = Stage.IsValid() ? Stage.Actor->FindComponentByClass<UDirectionalLightComponent>() : nullptr;
-	if (!Star || P.CharacterFillLux <= 0.f)
+	if (!Star || FillLux <= 0.f)
 	{
 		return;
 	}
@@ -196,7 +200,7 @@ void BSArenaStage::SpawnCharacterFill(UWorld& World, const FBSArenaStage& Stage)
 		L->SetVolumetricScatteringIntensity(0.f);
 		L->SetIndirectLightingIntensity(0.f);
 		L->SetLightingChannels(false, true, false);
-		L->SetIntensity(P.CharacterFillLux);
+		L->SetIntensity(FillLux);
 		L->SetLightColor(FLinearColor(FColor::FromHex(P.CharacterFillColor)), true);
 	}
 	Fill->FinishSpawning(At);

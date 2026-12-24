@@ -21,7 +21,12 @@ struct BESTSLAYER_API FBSArenaStage
 	/** Du seuil de la porte de forge à la place de combat du boss (m) ; 0 : valeur de la fiche de l'arrivée (`exit_m`). */
 	double BossExitM = 0.0;
 
+	/** Contre-lumière des personnages propre à l'arène (lux) ; négatif : valeur commune de presentation.json > character_fill. */
+	float CharacterFillLux = -1.f;
+
 	bool IsValid() const { return Actor.IsValid(); }
+	/** Lux à poser : la valeur de l'arène si elle en donne une, sinon la valeur commune. */
+	float ResolveCharacterFillLux(float CommonLux) const { return CharacterFillLux >= 0.f ? CharacterFillLux : CommonLux; }
 };
 
 namespace BSArenaStage
@@ -42,6 +47,6 @@ namespace BSArenaStage
 	BESTSLAYER_API FBSArenaStage FindOrSpawn(UWorld& World, const FString& WantedMap = FString(), int32 MatchSeed = 0);
 	/** Entrée du boss : l'acteur marqué « PorteBoss » du niveau, sinon un repère posé à la porte de l'arène. */
 	BESTSLAYER_API AActor* FindOrSpawnBossDoor(UWorld& World, const FBSArenaStage& Stage);
-	/** Contre-lumière des personnages, opposée à l'astre de l'arène (presentation.json > character_fill). */
+	/** Contre-lumière des personnages, opposée à l'astre de l'arène (presentation.json > character_fill, lux de l'arène s'il y en a un). */
 	BESTSLAYER_API void SpawnCharacterFill(UWorld& World, const FBSArenaStage& Stage);
 }

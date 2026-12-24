@@ -56,6 +56,8 @@ public:
 	void Leave(float FadeS = 0.25f);
 	/** Retour du héros : seulement les éclats de la protection, sans le trait de lumière (sa mise en scène se voit en entier). */
 	void HideBeam() { bBeam = false; }
+	/** Reteinte tout ce qui luit (retour d'un héros du PvP à la couleur de son équipe). */
+	void Tint(const FLinearColor& InColor);
 	EBSMatchMark GetKind() const { return Kind; }
 
 	virtual void Tick(float DeltaSeconds) override;
@@ -97,6 +99,12 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Model;
 	/** Pose le maillage importé, avant vers +X ; faux s'il n'y en a pas. */
 	bool PutModel();
+	/** Boîtes posées par PutModel (ModelBlocks). */
+	UPROPERTY(Transient) TArray<TObjectPtr<class UBoxComponent>> Blocks;
+	/** Temps avant de chercher les ennemis proches à faire passer à travers les boîtes. */
+	float BlockScanLeft = 0.f;
+	/** Les ennemis et boss proches traversent les boîtes : seuls les héros s'y arrêtent. */
+	void LetEnemiesThrough(float DeltaSeconds);
 
 	EBSMatchMark Kind = EBSMatchMark::Altar;
 	FLinearColor Color = FLinearColor::White;

@@ -249,6 +249,26 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **S-31. Suspendre avec un événement ou un portail ouvert demande confirmation** et nomme ce qui aura disparu (S-22). Godot ne disait rien.
 - **S-32. La forge entre dans la partie suspendue par `UBSProfileSubsystem::OnRunSuspending` et `OnRunResuming`** : le directeur ne dépend pas du dossier Hub/. À brancher par la PR 492.
 
+### Décor de la Fonderie (visuel, aucune règle de jeu changée)
+
+- **F-01. Sol : grandes dalles irrégulières sombres, fissurées, satinées, flaques rares vers les bords (J-12).** Le centre reste sombre, mais n'est plus mat. Les reflets restent sous les télégraphes.
+- **F-02. Machines sans collision propre, toutes derrière le muret.** Les tours d'angle, socles et îlots gardent les collisions de Godot. Un test vérifie que rien ne dépasse à hauteur d'homme.
+- **F-03. Deux machines voisines ne sont jamais du même modèle** ; quatre familles (presse, chaudière, cuves, machine à volant), et des pièces uniques pour casser le rythme : engrenages géants, voûte effondrée, herses, haut-fourneau, porte du boss.
+- **F-04. Lampes des arcades ambre pâle, jamais de barre blanche** : l'ambre franc de Godot jaunissait toutes les voûtes et l'orange doit rester au feu. Chaque lumière a une source visible.
+- **F-08. Un feu ne brûle jamais devant une chaudière** (cuves ou presse à la place) et des bannières gris-bleu marquent la porte du boss : aucune couleur réservée sur les toiles.
+- **F-09. Reflets de la lune réduits à 55 %** (`moon_specular_scale`), et chaque dalle a son dévers et son poli, donc les reflets se cassent d'une dalle à l'autre : pleins et uniformes, ils blanchissaient le sol satiné à contre-jour et noyaient ennemis et télégraphes.
+- **F-10. Une lampe sur quatre environ est morte** (voûtes effondrées et une machine par côté) et les feux n'ont pas la même taille : le rythme des arcades se casse. L'appoint froid évite le noir.
+- **F-11. L'appoint froid de la cour porte ombre**, contre le mur qui cache la lune : sans lui, ni ombre ni jambes lisibles au pied du mur. La contre-lumière des personnages passe de 2 à 7 lux à la Fonderie seulement (`arena_render.json > character_fill_lux`) ; les autres arènes gardent la valeur commune.
+- **F-13. Lune à l'est (75°) dans Unreal, au lieu de 35° dans Godot** (`moon_yaw_deg`) : les ombres tombent de côté et ancrent héros et ennemis quand la caméra regarde le nord ou le sud. Ciel peint, lumière et contre-lumière suivent. Hauteur de la lune inchangée (50°).
+- **F-14. Pierre des murs assombrie d'un quart et patinée** (coulures, mousse) : sous la lune, les arcs clairs attiraient l'œil avant les ennemis.
+- **F-15. Trois feux de forge sur huit couvent sous leurs braises** (sud, est, ouest) : les vasques du jeu restent à leur place, sans flamme ni lumière. Un brasero devant chaque machine faisait vitrine. Haut-fourneau et porte gardent les leurs.
+- **F-16. Gueule du haut-fourneau agrandie d'un tiers et évents de braise sur la cuve** : pièce maîtresse visible depuis le centre. Collisions et données du jeu inchangées.
+- **F-17. Un repère par côté, collé au mur** : cheminée du four au nord, deux cheminées à l'est, tours aux fenêtres éclairées au sud, nef effondrée à l'ouest. Les quatre côtés se ressemblaient.
+- **F-12. Brume de profondeur peinte dans les matières du château** (au-delà de 31 m) : remparts, château et ciel font trois plans, sans épaissir le brouillard de la cour.
+- **F-05. Ciel peint (lune voilée, nuages, lueur basse, château) sur un dôme**, sans atmosphère ni nuages volumétriques du moteur : rendu fixe, moins cher et réglable.
+- **F-06. Les noirs se débouchent par le ciel et un appoint froid**, pas par une exposition plus forte : l'orange reste réservé au feu.
+- **F-07. Sonde de navigation : héros, effets et décor sans collision ne percent plus la navigation**, le héros est garé hors de la cour pendant le contrôle des trajets. Cause probable des 13 trajets refusés, à confirmer sur le PC.
+
 ## 4. Poser une question
 
 Écrire au fil « Trancher le game design de la version Unreal » : ce que fait Godot (fichier et fonction), ce que dit le GDD, ce qui bloque.
@@ -350,3 +370,61 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-40. Onde de choc des boss : le rang de pierres du front est complet, aucun trou de plus de 80 cm.** Tout l'anneau blesse, l'image ne promet pas de passage. Test `BestSlayer.Vfx.Wave.NoFalseGap`.
 - **FX-41. Un balayage dans une foule : un éclat plein, les suivants réduits de moitié.** On garde les ennemis et le sol lisibles.
 - **FX-42. Limite des zones de danger : une braise cassée qui ne s'éteint jamais**, et les creux se referment à l'approche du coup.
+
+## 8. PvP Débordement
+
+Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code dans `PvP/`. Les règles et les chiffres sont ceux de Godot ; seuls les points ci-dessous s'en écartent ou restent provisoires.
+
+- **V-01. Le duel tourne contre des bots, salon et partie dans la même carte.** Adresse : `L_Fonderie?game=/Script/BestSlayer.BSPvpGameMode`. Le jeu en ligne revient au fil réseau.
+- **V-02. Cartes en bande, jamais de pause.** Portage de la bande du multijoueur Godot : en bas de l'écran, sans voile ni souris, le héros continue de courir et de frapper. C, Souris 4 ou LB ouvre puis prend ; molette, flèches ou stick droit changent ; 1, 2, 3 prennent ; R ou croix haut tenue relance ; Échap remet en réserve avec les mêmes cartes. Elle s'ouvre seule 0,8 s après une chute. Les cartes propres au PvP de Godot ne sont pas reprises : ce sont celles du solo.
+- **V-03. Mini-boss envoyé : un Tank Élite plus grand.** Il attend le vrai Fissureur dans cette vague.
+- **V-04. Un monstre ne voit que les héros de sa moitié**, le boss commun les voit tous. Une Brèche ouverte ne laisse passer que les héros.
+- **V-05. Coup de héros sur héros : dégâts jugés par le directeur** (échelle, armure, plafonds, ténacité, garde), puis subis tels quels par le corps de la victime. Un kit décrit son état (`FBSHeroDuelState`), il ne décide rien.
+- **V-06. Fin de partie publiée « Pause », jamais « Victoire » ni « Défaite ».** Sinon la musique et l'écran de fin du solo s'ouvriraient. Accueil, pause et fin automatiques du solo sont éteints pendant le PvP, puis rendus.
+- **V-07. Échap ouvre « Quitter la partie ? » sans arrêter le jeu.** Quitter donne la victoire à l'équipe adverse.
+- **V-08. Une touche prise par un menu du PvP n'arrive pas au héros** : A ne fait pas sauter en confirmant un envoi.
+- **V-09. « Rejouer » garde les mêmes quatre héros**, bots tirés au sort compris, avec une nouvelle graine. « Salon » rend les choix d'origine.
+- **V-10. Pas d'or dans la barre de vie et les envois** (l'or est aux récompenses) ; il ne sert qu'aux meilleures valeurs de l'écran de fin.
+- **V-11. Bot encore tiré au sort : silhouette** faite avec la matière du héros, noircie, liseré à la couleur de son équipe. Révélé au lancement.
+- **V-12. Fanal : la flèche du modèle `prp_fanal.glb` est posée au sol** dans le fichier (visible aussi dans Godot). Unreal la remet en haut de la tour ; le fichier est à corriger.
+- **V-13. XP partagée à 15 m sans regarder l'équipe**, comme la progression du solo. Le mur sépare les moitiés : l'effet est limité à la Brèche ouverte.
+- **V-14. Les protections du solo ne valent rien face à un héros** (`hero_hurt.gd`) : 6 ticks de dash, aucune pendant la percée, ultime borné à 0,4 s, 2 s au retour au jeu, rompues par la première attaque. Aucune invulnérabilité après un coup reçu. Un coup léger ne coupe pas l'attaque.
+- **V-15. Pas repris de Godot en duel :** recharge du Second souffle par vie, et ralentissements d'objets réduits entre héros.
+- **V-16. Lancement impossible (arène, héros ou écran manquant) : retour à l'accueil**, la cause est au journal.
+- **V-17. À reprendre dans `fr.po`, hors du périmètre de ce fil :** « Votre équipe » et « Ton équipe » se côtoient, « Meute envoyé » n'est pas accordé.
+- **V-18. Couleurs d'équipe : bleu et rouge au salon** (choix de Juan David du 19/12), **acier et ambre en partie**, où le rouge reste au danger.
+- **V-19. Le boss commun se lève dans la fosse**, jamais à la porte de la forge. Sa mise en scène ne prend la caméra que des héros qui sont dans la fosse : les autres se battent encore.
+- **V-20. Les effets des trois autres héros se voient et s'entendent**, en retrait : réduits de moitié quand l'écran est chargé, sans secousse ni vibration ni chiffre de dégâts. Les sons « du joueur » (vie basse, mort, ultime prêt) ne viennent que de son héros.
+- **V-21. Musique :** thème propre au salon, puis thème de l'arène dont les couches suivent la pression des deux moitiés, les Brèches, la vie du joueur et la mort subite (règles de `music_service.gd`). Thème du boss commun tant qu'il vit.
+- **V-22. Les touches affichées et lues sont celles des réglages du joueur** (envois, cartes, relance, capacités).
+- **V-23. « Victoire » ou « Défaite » reste seul à l'écran** pendant que le HUD s'efface, jusqu'au bilan.
+- **V-24. Barre de vie des Élites :** visible jusqu'à 48 m, 32 m pour les autres, et jamais à travers le décor.
+- **V-25. Un coup sur un Fanal sonne la pierre** (`wall_slam`) : il n'a pas de son à lui dans Godot.
+- **V-26. Un coup sur le Fanal frappe son mur et projette de la pierre.** L'effet se pose sur la surface touchée, du côté du héros, jamais au cœur de la tour (`IBSHittable::GetStrikePoint`, `IsStone`).
+- **V-27. Les secousses du boss commun se sentent dans la fosse et s'éteignent autour.** Entières à l'intérieur, nulles à une fois et demie son rayon du bord : celui qui défend son Fanal garde une image stable. Le solo ne change pas.
+- **V-28. Barre du boss commun : ivoire, avec son nom au-dessus.** Le rouge du solo se confondait avec la vie du joueur et les dangers. Son annonce ne dit que son arrivée ; la règle est dans la consigne.
+- **V-29. En 4:3, le fil des événements passe sous la jauge adverse** au lieu de la couvrir.
+- **V-30. Une mise à terre se dit et s'entend.** « Vous mettez Sévère à terre » au centre, avec un gong bref et une légère secousse, pour celui qui porte le coup ; les autres lisent une ligne dans le fil. Absent de Godot, comme les phrases.
+- **V-31. Les renforts du boss commun se partagent un sur deux entre les deux moitiés**, annoncés et comptés comme les autres monstres. Ils restent quand le boss se retire. Aucune équipe n'en reçoit plus que l'autre.
+- **V-32. La visée et l'aide à la manette prennent l'adversaire, jamais l'allié ni son propre Fanal** (`IBSHittable::CanReceiveHitFrom`). Le viseur s'allume aussi sur le Fanal adverse quand ses Brèches sont ouvertes. Le solo ne change pas.
+- **V-33. Écran de fin : cadres et jauges aux couleurs des équipes.** L'or est gardé pour les meilleures valeurs et la victoire.
+- **V-34. Le partage du boss n'apparaît qu'au premier coup**, et le chrono comme les pourcentages ont des chiffres de hauteur égale.
+- **V-35. Bots moins mécaniques en duel.** Ils esquivent de côté environ 4 coups annoncés sur 10 (héros adverse ou boss), et frappent un héros par séries de 3 à 6 avant un souffle où ils tournent autour de lui. Contre les monstres, rien ne change. Écart volontaire avec Godot ; réglages dans `FBSPvpBotConfig`, clés `bots.duel` prévues.
+- **V-36. Le brouillard gêne aussi les bots.** Dans leur moitié embrumée, ils frappent deux fois moins souvent et n'esquivent presque plus. Dans Godot, cet envoi ne leur faisait rien : le joueur payait pour rien.
+- **V-37. Un coup annulé se voit.** Dash, ultime ou protection au retour : la même gerbe grise que le coup plafonné. Les éclats du retour durent exactement le temps de la protection.
+- **V-38. Trois phrases de `fr.po` sont corrigées à la lecture** (`BSPvpText::Complete`) : « Votre équipe » partout, « Envoi dans leur moitié : Meute ». Sans effet dès que le fichier sera repris (V-17).
+- **V-39. « Votre Fanal est attaqué »** s'affiche au centre avec le son de danger, au plus toutes les 10 s, quand un héros adverse le frappe. Le bruit du coup ne porte pas jusqu'à la fosse.
+- **V-40. La fin du Débordement joue la musique de victoire ou de défaite**, silence à égalité, et le boss figé se tait. Godot laissait courir la musique de combat.
+- **V-41. Bande de cartes d'un tiers moins haute**, cartes non choisies plus transparentes : le héros et le sol restent visibles pendant le choix, puisque la partie continue.
+- **V-42. Chaque coup sur le Fanal répond.** Au-delà de 3 coups par seconde, les dégâts restent nuls (F-P10), mais la pierre fait une gerbe grise et un choc sourd. Dans Godot, ces coups étaient muets.
+- **V-43. L'ambre adverse brûle vers la braise sur le coffre piégé et l'arrivée du mini-boss**, dont les dalles du sol se soulèvent. L'ambre clair passait pour l'or d'un butin légendaire.
+- **V-44. Rouge de la jauge de pression : seulement pour sa propre moitié.** Quand l'adversaire déborde, sa crémaillère bat dans sa couleur. Godot rougissait les deux.
+- **V-45. Barres, noms et viseur ignorent la partie invisible des murs.** Les murs se voient à 1,4 m mais arrêtent jusqu'à 6 m : dos au mur, tout s'éteignait. L'allié reste repéré à travers le décor.
+- **V-46. Les éclats de retour prennent la couleur de l'équipe** : on sait si le héros protégé est un adversaire.
+- **V-47. Les objets des autres héros ne secouent pas l'écran** et leurs effets passent après ceux du joueur.
+- **V-48. Seules les gemmes d'XP tombent en Débordement.** Le GDD prévoit une forge dans chaque moitié : tant qu'elle n'y est pas, l'or et les matériaux ne servent à rien et brouillent le sol. L'or du cadeau devient une gemme d'XP (0,2 XP par pièce, environ un demi-niveau). À rouvrir avec la forge : `bXpOnly` à faux.
+- **V-49. Les bots voient les gros coups** : estoc chargé, piqués, compétences et ultimes, au départ du geste et non à l'appui. Le viseur suit la même règle.
+- **V-50. Le nom de chaque envoi est écrit sur sa case**, plus seulement celui de la case choisie.
+- **V-51. Salon : cliquer un visage choisit ce héros**, le chevron de gauche recule. Godot avançait d'un cran quel que soit l'endroit cliqué. Lampes, halo et silhouettes du décor passent au bleu et au rouge des panneaux.
+- **V-52. Flèches de danger en encre, rouge pour le boss commun.** Quatre au plus, comme en solo : barre derrière la pointe pour un coup qui se prépare, boule pour un tir. L'orange se lirait comme l'équipe adverse. Un monstre de l'autre moitié ne se signale pas : il ne peut rien au héros.
+- **V-53. Citadelle inversée et Ressac ne tirent que les monstres** (H60) : ni Fanal, ni héros adverse, ni boss, comme `enemy_base.gd`. Le boss commun montre son déséquilibre et son étourdissement sous sa vie, en ivoire puis en blanc.

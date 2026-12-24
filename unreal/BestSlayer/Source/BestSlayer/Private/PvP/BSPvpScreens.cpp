@@ -1,0 +1,1091 @@
+#include "PvP/BSPvpScreens.h"
+
+#include "Audio/BSAudioSubsystem.h"
+#include "BSPvpSlateCanvas.h"
+#include "BestSlayer.h"
+#include "Bosses/BSBossBase.h"
+#include "Components/CapsuleComponent.h"
+#include "Core/BSInputBinder.h"
+#include "Core/BSSettingsSubsystem.h"
+#include "Data/BSGameDataSubsystem.h"
+#include "Enemies/BSEnemyBase.h"
+#include "Enemies/BSEnemyProjectile.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "Hero/Control/BSHeroLensComponent.h"
+#include "Hero/Control/BSHeroViewComponent.h"
+#include "InputCoreTypes.h"
+#include "Match/BSMatchHeroRig.h"
+#include "Match/BSMatchPlayerController.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/Paths.h"
+#include "Progression/BSProgressionSubsystem.h"
+#include "PvP/BSPvpDirector.h"
+#include "PvP/BSPvpFanalActor.h"
+#include "PvP/BSPvpHeroes.h"
+#include "PvP/BSPvpMatchConfig.h"
+#include "UI/BSHudDataLoader.h"
+#include "UI/Menus/BSMenuDataLoader.h"
+#include "UI/Menus/BSMenuTransit.h"
+#include "Vfx/BSVfxWorld.h"
+#include "Waves/BSWaveWorld.h"
+
+namespace BSPvpScreensImpl
+{
+	constexpr float StickOn = 0.55f;
+	constexpr float StickOff = 0.35f;
+	constexpr float FirstRepeatS = 0.38f;
+	constexpr float NextRepeatS = 0.12f;
+	constexpr float FadeS = 0.25f;
+	/** Monstres : hauteur de la barre au-dessus du corps (cm), distance de pleine taille et distance maximale (m). */
+	constexpr float BarLiftCm = 28.f;
+	constexpr float BarNearM = 9.f;
+	constexpr float BarFarM = 32.f;
+	constexpr float BarEliteFarM = 48.f;
+	constexpr float BarWidthPx = 74.f;
+	constexpr float BarEliteK = 1.45f;
+	/** Flèches de danger : au plus quatre (hud_danger.gd), pour ce qui sort de 95 % de l'image. */
+	constexpr int32 MaxThreats = 4;
+	constexpr float ThreatSafe = 0.95f;
+	/** Marge de portée du viseur (m), celle du HUD de la partie solo. */
+	constexpr float AimMarginM = 0.5f;
+	/** Hauteur visible des murs du Débordement : leur collision monte bien plus haut. */
+	constexpr double SeenWallCm = 140.0;
+	const TCHAR* const GuideSection = TEXT("BestSlayer.Profil");
+	const TCHAR* const GuideKey = TEXT("PvpConsignesVues");
+	const TCHAR* const AbilityIds[3] = {TEXT("dash"), TEXT("skill"), TEXT("ult")};
+
+	/** Rangée des chiffres : 0 à 8, −1 sinon. En AZERTY, sans Maj, ces touches portent le nom du signe qu'elles écrivent. */
+	int32 DigitOf(const FKey& Key)
+	{
+		const FKey Plain[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine};
+		const FKey Pad[] = {EKeys::NumPadOne, EKeys::NumPadTwo, EKeys::NumPadThree, EKeys::NumPadFour, EKeys::NumPadFive, EKeys::NumPadSix,
+			EKeys::NumPadSeven, EKeys::NumPadEight, EKeys::NumPadNine};
+		const FKey French[] = {EKeys::Ampersand, EKeys::E_AccentAigu, EKeys::Quote, EKeys::Apostrophe, EKeys::LeftParantheses, EKeys::Hyphen,
+			EKeys::E_AccentGrave, EKeys::Underscore, EKeys::C_Cedille};
+		for (int32 I = 0; I < 9; ++I)
+		{
+			if (Key == Plain[I] || Key == Pad[I] || Key == French[I]) { return I; }
+		}
+		return -1;
+	}
+	/** Ouvre la réserve, puis prend la carte choisie (action `open_offer`). */
+	bool IsOffer(const FKey& Key) { return UBSInputBinder::IsKeyOf(Key, TEXT("open_offer")); }
+	bool IsReroll(const FKey& Key) { return UBSInputBinder::IsKeyOf(Key, TEXT("offer_reroll")); }
+	/** Nom affiché de la touche choisie par le joueur ; Start sans réglages (essai hors du jeu). */
+	FString KeyName(const TCHAR* Action, bool bPad, const TCHAR* Start)
+	{
+		const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get();
+		return Mine ? Mine->KeyLabel(Action, bPad) : FString(Start);
+	}
+	bool IsAccept(const FKey& Key) { return Key == EKeys::Enter || Key == EKeys::Gamepad_FaceButton_Bottom; }
+	bool IsBack(const FKey& Key) { return Key == EKeys::Escape || Key == EKeys::Gamepad_FaceButton_Right; }
+	bool IsLeft(const FKey& Key) { return Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left; }
+	bool IsRight(const FKey& Key) { return Key == EKeys::Right || Key == EKeys::Gamepad_DPad_Right; }
+	bool IsUp(const FKey& Key) { return Key == EKeys::Up || Key == EKeys::Gamepad_DPad_Up; }
+	bool IsDown(const FKey& Key) { return Key == EKeys::Down || Key == EKeys::Gamepad_DPad_Down; }
+}
+
+// --- Données --------------------------------------------------------------------------------------------------------
+
+TSharedRef<FBSPvpScreenData> FBSPvpScreenData::Read()
+{
+	using namespace BSPvpScreensImpl;
+	TSharedRef<FBSPvpScreenData> D = MakeShared<FBSPvpScreenData>();
+	TArray<FString> Errors;
+	const FString Dir = UBSGameDataSubsystem::ResolveDataDirectory();
+	const auto From = [&Dir, &Errors](const TCHAR* File) { return FBSPvpJsonNumbers::FromFile(FPaths::Combine(Dir, File), Errors); };
+	const FBSPvpJsonNumbers HudJson = From(TEXT("hud.json"));
+	const FBSPvpJsonNumbers Foes = From(TEXT("enemies.json"));
+	const FBSPvpMatchConfig Match = BSPvpMatchConfig::Load(From(TEXT("pvp.json")), From(TEXT("arena_waves.json")), Foes);
+	FBSHudDataLoader::Load(Dir, D->Tuning, Errors);
+	D->Options = BSMenuDataLoader::LoadSettings();
+	D->Ally = BSPvpDraw::Hex(Match.AllyColor, D->Ally);
+	D->Enemy = BSPvpDraw::Hex(Match.EnemyColor, D->Enemy);
+	D->Hud = FBSPvpHudConfig::Load(HudJson);
+	D->Vitals = FBSPvpVitalsConfig::Load(HudJson, D->Tuning);
+	D->Vitals.SetFoeBars(BSPvpDraw::Hex(Match.BarFill, D->Vitals.BarFill), BSPvpDraw::Hex(Match.BarTrail, D->Vitals.BarTrail), BSPvpDraw::Hex(Match.BarEmpty, D->Vitals.BarEmpty));
+	D->Lobby = FBSPvpLobbyConfig::Load(HudJson);
+	D->End = FBSPvpEndConfig::Load(HudJson);
+	D->End.Ally = D->Ally;
+	D->End.Enemy = D->Enemy;
+	D->Band = FBSPvpBandConfig::Load(From(TEXT("progression.json")), D->Tuning);
+	for (const FString& Id : BSMenuCatalog::HeroIds())
+	{
+		for (const TCHAR* Ability : AbilityIds) { D->Icons.Add(FBSPvpVitalsConfig::IconOf(HudJson, Id, Ability)); }
+	}
+	for (const FString& Id : Foes.Children(TEXT("elite.affixes")))
+	{
+		FString Label;
+		if (Foes.Text(TEXT("elite.affixes.") + Id + TEXT(".label"), Label)) { D->Affixes.Add({Id, Label}); }
+	}
+	FBSMenuFiles Files;
+	BSMenuDataLoader::LoadFiles(Files, Errors);
+	BSMenuCatalog::Build(Files, BSMenuCatalog::FullGame(TArray<FString>()), D->Catalog, Errors);
+	BSPvpText::Complete(D->Catalog.Texts);
+	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Écrans du PvP : %s"), *Error); }
+	return D;
+}
+
+FString FBSPvpScreenData::HeroName(const FString& HeroId) const
+{
+	const FBSMenuHero* Hero = Catalog.Hero(HeroId);
+	return Hero ? Hero->Name : HeroId;
+}
+
+// --- HUD de la partie -----------------------------------------------------------------------------------------------
+
+void UBSPvpHudWidget::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
+void UBSPvpHudWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuTextures* InTextures, ABSPvpDirector* InDirector)
+{
+	Data = InData;
+	Textures = InTextures;
+	Director = InDirector;
+	TArray<FString> Seen;
+	FString Kept;
+	if (GConfig && GConfig->GetString(BSPvpScreensImpl::GuideSection, BSPvpScreensImpl::GuideKey, Kept, GGameUserSettingsIni)) { Kept.ParseIntoArray(Seen, TEXT(",")); }
+	Hud = MakeUnique<FBSPvpHud>(Data->Hud, Data->Catalog.Texts, Data->Ally, Data->Enemy, Seen);
+	Vitals = MakeUnique<FBSPvpVitals>(Data->Vitals, Data->Catalog.Texts, Data->Ally, Data->Enemy);
+	Vitals->SetComfort(Data->Options.bReduceMotion);
+	Band = MakeUnique<FBSPvpOfferBand>(Data->Band, Data->Catalog.Texts);
+	Band->SetComfort(Data->Options.bReduceMotion);
+}
+
+void UBSPvpHudWidget::NativeDestruct()
+{
+	if (UBSMatchHeroRig* Rig = HurtRig.Get()) { Rig->OnHurt.RemoveAll(this); }
+	if (ABSBossBase* Boss = SeenBoss.Get())
+	{
+		Boss->OnStaggerChanged.RemoveDynamic(this, &UBSPvpHudWidget::HandleStagger);
+		Boss->OnStaggered.RemoveDynamic(this, &UBSPvpHudWidget::HandleStaggered);
+	}
+	Super::NativeDestruct();
+}
+
+bool UBSPvpHudWidget::ArePadKeys() const
+{
+	const ABSMatchPlayerController* Hand = Cast<ABSMatchPlayerController>(GetOwningPlayer());
+	return Hand && Hand->IsOnGamepad();
+}
+
+void UBSPvpHudWidget::ApplyOptions()
+{
+	ABSMatchPlayerController* Hand = Cast<ABSMatchPlayerController>(GetOwningPlayer());
+	APawn* Body = Hand ? Hand->GetPawn() : nullptr;
+	if (!Data.IsValid() || !Body)
+	{
+		return;
+	}
+	const FBSMenuSettings& O = Data->Options;
+	Hand->SetLookOptions(O.MouseSensitivity, O.PadSensitivity, O.bInvertY);
+	if (UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Body))
+	{
+		Rig->SetReduceMotion(O.bReduceMotion);
+		Rig->SetAimAssist(O.bAimAssist);
+	}
+	if (UBSHeroViewComponent* Look = Body->FindComponentByClass<UBSHeroViewComponent>()) { Look->bAimAssist = O.bAimAssist; }
+	if (UBSHeroLensComponent* Lens = Body->FindComponentByClass<UBSHeroLensComponent>()) { Lens->Shots = static_cast<EBSHeroShotChoice>(FMath::Clamp(O.Cinematic, 0, 2)); }
+	ABSVfxWorld::SetPhotosensitive(this, O.bPhotosensitive);
+	bOptionsDue = false;
+}
+
+bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
+{
+	using namespace BSPvpScreensImpl;
+	ABSPvpDirector* D = Director.Get();
+	FBSPvpMatch* Match = D ? D->GetMatch() : nullptr;
+	if (!Hud || !Match || Match->IsFinished())
+	{
+		return false;
+	}
+	if (bQuitAsk)
+	{
+		if (IsLeft(Key) || IsRight(Key)) { bQuitYes = !bQuitYes; return true; }
+		if (IsBack(Key) || Key == EKeys::Gamepad_Special_Right || (IsAccept(Key) && !bQuitYes))
+		{
+			if (!bRepeat) { AskQuit(false); }
+			return true;
+		}
+		if (IsAccept(Key) && !bRepeat) { Leave(); }
+		return IsAccept(Key);
+	}
+	if (IsAccept(Key) && Hud->IsAskedByAlly(*Match))
+	{
+		// Un allié attend l'accord quelques secondes : répond aussi menu fermé (GDD D5)
+		if (!bRepeat) { Hud->SendSelected(*Match); }
+		return true;
+	}
+	if (UBSInputBinder::IsKeyOf(Key, TEXT("pvp_sends")))
+	{
+		if (!bRepeat)
+		{
+			// Le menu et la bande occupent la même place : l'un chasse l'autre
+			CloseBand();
+			Hud->OpenMenu(!Hud->IsMenuOpen());
+		}
+		return true;
+	}
+	if (Band->IsOpen() && TakeBandKey(Key, bRepeat))
+	{
+		return true;
+	}
+	if (IsOffer(Key))
+	{
+		if (!bRepeat) { OpenBand(false); }
+		return true;
+	}
+	if (Hud->IsMenuOpen())
+	{
+		const int32 Digit = DigitOf(Key);
+		if (Digit >= 0) { if (!bRepeat) { Hud->SendIndex(*Match, Digit); } return true; }
+		if (IsLeft(Key)) { Hud->MoveCursor(-1); return true; }
+		if (IsRight(Key)) { Hud->MoveCursor(1); return true; }
+		if (IsUp(Key)) { Hud->CycleAffix(-1); return true; }
+		if (IsDown(Key)) { Hud->CycleAffix(1); return true; }
+		if (IsAccept(Key)) { if (!bRepeat) { Hud->SendSelected(*Match); } return true; }
+		if (IsBack(Key)) { if (!bRepeat) { Hud->OpenMenu(false); } return true; }
+	}
+	if (Key == EKeys::Escape || Key == EKeys::P || Key == EKeys::Gamepad_Special_Right)
+	{
+		if (!bRepeat)
+		{
+			AskQuit(true);
+			Hud->OpenMenu(false);
+		}
+		return true;
+	}
+	return false;
+}
+
+// --- Bande de cartes ------------------------------------------------------------------------------------------------
+
+FBSRunProgression* UBSPvpHudWidget::Offers(int32& OutSlot) const
+{
+	UBSProgressionSubsystem* Progress = GetWorld() ? GetWorld()->GetSubsystem<UBSProgressionSubsystem>() : nullptr;
+	if (!Progress || !Progress->IsRunning())
+	{
+		return nullptr;
+	}
+	OutSlot = Progress->LocalSlot;
+	return Progress->GetRun();
+}
+
+void UBSPvpHudWidget::OpenBand(bool bContinuing)
+{
+	int32 Mine = 0;
+	FBSRunProgression* Run = Offers(Mine);
+	const TArray<int32> Reserve = Run ? Run->Offers().Queue(Mine) : TArray<int32>();
+	FBSPvpBandOffer Next;
+	if (Reserve.Num() == 0 || !ReadOffer)
+	{
+		CloseBand();
+		return;
+	}
+	Run->RefreshOffer(Mine, Reserve[0]); // un objet arrivé au maximum entre-temps laisse sa place
+	if (!ReadOffer(Reserve[0], Next) || Next.Cards.Num() == 0)
+	{
+		CloseBand();
+		return;
+	}
+	Hud->OpenMenu(false);
+	Band->Open(Next, bContinuing);
+	Band->SetWaiting(Reserve.Num() - 1);
+	if (ABSMatchPlayerController* Hand = Cast<ABSMatchPlayerController>(GetOwningPlayer())) { Hand->bStickLookOff = true; }
+}
+
+void UBSPvpHudWidget::CloseBand()
+{
+	Band->Close();
+	if (ABSMatchPlayerController* Hand = Cast<ABSMatchPlayerController>(GetOwningPlayer())) { Hand->bStickLookOff = false; }
+}
+
+bool UBSPvpHudWidget::TakeBandKey(const FKey& Key, bool bRepeat)
+{
+	using namespace BSPvpScreensImpl;
+	const auto Give = [this, bRepeat](EBSPvpBandKey What)
+	{
+		if (!bRepeat) { Band->Press(What); }
+		return true;
+	};
+	if (IsBack(Key))
+	{
+		if (!bRepeat) { CloseBand(); } // plus tard : l'offre garde ses cartes
+		return true;
+	}
+	if (IsOffer(Key) || Key == EKeys::MiddleMouseButton) { return Give(EBSPvpBandKey::Take); }
+	if (IsLeft(Key) || Key == EKeys::MouseScrollUp) { return Give(EBSPvpBandKey::Prev); }
+	if (IsRight(Key) || Key == EKeys::MouseScrollDown) { return Give(EBSPvpBandKey::Next); }
+	if (IsReroll(Key)) { return Give(EBSPvpBandKey::RerollDown); }
+	const int32 Digit = DigitOf(Key);
+	if (Digit >= 0 && Digit < 3) { return Give(static_cast<EBSPvpBandKey>(static_cast<int32>(EBSPvpBandKey::TakeFirst) + Digit)); }
+	return false;
+}
+
+void UBSPvpHudWidget::ReleaseKey(const FKey& Key)
+{
+	if (Band && BSPvpScreensImpl::IsReroll(Key)) { Band->Press(EBSPvpBandKey::RerollUp); }
+}
+
+void UBSPvpHudWidget::TickBand(const FBSPvpFighter& Me, float Dt)
+{
+	int32 Mine = 0;
+	FBSRunProgression* Run = Offers(Mine);
+	const int32 Count = Run ? Run->Offers().OpenCount(Mine) : 0;
+	DownFor = Me.bDown ? DownFor + Dt : 0.f;
+	bDownOpened = bDownOpened && Me.bDown;
+	if (Me.bDown && !bDownOpened && DownFor >= Data->Band.DownOpenS && !bQuitAsk)
+	{
+		// À terre, choisir ne coûte rien : la réserve s'ouvre seule, une fois par chute (règle 4)
+		bDownOpened = true;
+		if (Count > 0 && !Band->IsOpen()) { OpenBand(false); }
+	}
+	if (Band->IsOpen())
+	{
+		const APlayerController* PC = GetOwningPlayer();
+		Band->SetWaiting(FMath::Max(Count - 1, 0));
+		Band->Tick(Dt, PC ? PC->GetInputAnalogKeyState(EKeys::Gamepad_RightX) : 0.f, bQuitAsk);
+		const FBSPvpOfferBand::FAsk Asked = Band->TakeAsk();
+		const int32 Id = Band->GetOffer().Id;
+		if (Asked.Take >= 0 && Run)
+		{
+			const FBSOfferAnswer Answer = Run->Choose(Mine, Id, Asked.Take);
+			if (!Answer.IsOk()) { UE_LOG(LogBestSlayer, Warning, TEXT("PvP : carte %d de l'offre %d refusée (%d)"), Asked.Take, Id, static_cast<int32>(Answer.Refusal)); }
+			OpenBand(true);
+		}
+		else if (Asked.bReroll && Run)
+		{
+			FBSPvpBandOffer Fresh;
+			if (Run->Reroll(Mine, Id) == EBSOfferRefusal::None && ReadOffer && ReadOffer(Id, Fresh)) { Band->Replace(Fresh); }
+			else { Band->DenyReroll(); }
+		}
+	}
+	for (const FString& Id : Band->TakeSounds()) { UBSAudioSubsystem::Cue(this, Id, FVector::ZeroVector, FString(), false, false); }
+}
+
+// --- Question d'abandon ---------------------------------------------------------------------------------------------
+
+void UBSPvpHudWidget::AskQuit(bool bAsk)
+{
+	if (bQuitAsk == bAsk)
+	{
+		return;
+	}
+	bQuitAsk = bAsk;
+	bQuitYes = false;
+	APlayerController* PC = GetOwningPlayer();
+	if (!PC)
+	{
+		return;
+	}
+	PC->bShowMouseCursor = bAsk;
+	if (bAsk)
+	{
+		FInputModeGameAndUI Mode;
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
+		Mode.SetHideCursorDuringCapture(false);
+		PC->SetInputMode(Mode);
+		return;
+	}
+	PC->SetInputMode(FInputModeGameOnly());
+}
+
+void UBSPvpHudWidget::Leave()
+{
+	AskQuit(false);
+	if (ABSPvpDirector* D = Director.Get()) { D->Abandon(); }
+}
+
+bool UBSPvpHudWidget::TakeMouse(const FVector2D& ScreenAt, bool bClick)
+{
+	if (!bQuitAsk)
+	{
+		return false;
+	}
+	const FGeometry& Geo = GetCachedGeometry();
+	const FVector2f Size(Geo.GetLocalSize());
+	const FVector2f At(Geo.AbsoluteToLocal(ScreenAt));
+	const float K = IBSPvpCanvas::Height / FMath::Max(Size.Y, 1.f);
+	for (int32 I = 0; I < 2; ++I)
+	{
+		const FBSMenuRect R = FBSPvpVitals::QuitButton(BaseWidth, I);
+		const float X = At.X * K;
+		const float Y = At.Y * K;
+		if (X < R.X || X > R.Right() || Y < R.Y || Y > R.Bottom()) { continue; }
+		bQuitYes = I == 1;
+		if (!bClick) { break; }
+		if (I == 1) { Leave(); }
+		else { AskQuit(false); }
+		break;
+	}
+	return true; // ni regard ni frappe tant que la question est posée
+}
+
+bool UBSPvpHudWidget::Project(const FVector& World, FBSMenuPoint& Out, float& OutFarM) const
+{
+	const APlayerController* PC = GetOwningPlayer();
+	const APlayerCameraManager* Camera = PC ? PC->PlayerCameraManager.Get() : nullptr;
+	if (!Camera)
+	{
+		return false;
+	}
+	const FVector Local = Camera->GetCameraRotation().UnrotateVector(World - Camera->GetCameraLocation());
+	OutFarM = static_cast<float>(Local.Size()) / 100.f;
+	const float Deep = FMath::Max(static_cast<float>(Local.X), 1.f) * FMath::Tan(FMath::DegreesToRadians(Camera->GetFOVAngle() * 0.5f));
+	Out.X = (0.5f + 0.5f * static_cast<float>(Local.Y) / Deep) * BaseWidth;
+	Out.Y = 0.5f * IBSPvpCanvas::Height - 0.5f * static_cast<float>(Local.Z) / Deep * BaseWidth;
+	return Local.X > 50.0;
+}
+
+bool UBSPvpHudWidget::IsClearTo(const FVector& World, const AActor* Skip) const
+{
+	const APlayerController* PC = GetOwningPlayer();
+	const APlayerCameraManager* Camera = PC ? PC->PlayerCameraManager.Get() : nullptr;
+	if (!Camera)
+	{
+		return false;
+	}
+	FCollisionQueryParams Without;
+	Without.AddIgnoredActor(Skip);
+	Without.AddIgnoredActor(PC->GetPawn());
+	FHitResult Hit;
+	TArray<FHitResult> Hits;
+	GetWorld()->LineTraceMultiByObjectType(Hits, Camera->GetCameraLocation(), World, FCollisionObjectQueryParams(ECC_WorldStatic), Without);
+	for (const FHitResult& Block : Hits)
+	{
+		// Un mur du Débordement arrête les corps jusqu'à 6 m mais se voit à 1,4 m : au-dessus, l'œil passe comme la caméra
+		const UPrimitiveComponent* Part = Block.GetComponent();
+		const bool bUnseen = Part && Part->GetCollisionResponseToChannel(ECC_Camera) == ECR_Ignore
+			&& (Block.bStartPenetrating || Block.ImpactPoint.Z > Director->GetActorLocation().Z + BSPvpScreensImpl::SeenWallCm);
+		if (!bUnseen) { return false; }
+	}
+	for (TActorIterator<ABSPvpFanal> It(GetWorld()); It; ++It)
+	{
+		if (It->ActorLineTraceSingle(Hit, Camera->GetCameraLocation(), World, ECC_WorldDynamic, Without)) { return false; }
+	}
+	return true;
+}
+
+bool UBSPvpHudWidget::IsFoeAimed(const UBSMatchHeroRig& Rig) const
+{
+	const APlayerController* PC = GetOwningPlayer();
+	const APlayerCameraManager* Camera = PC ? PC->PlayerCameraManager.Get() : nullptr;
+	const AActor* Hero = Rig.GetOwner();
+	if (!Camera || !Hero)
+	{
+		return false;
+	}
+	// Même départ que la visée des coups (SolveAim) : à hauteur du héros, jamais derrière le mur où passe la caméra
+	const FVector Lens = Camera->GetCameraLocation();
+	const FVector Axis = Camera->GetCameraRotation().Vector();
+	const FVector From = Lens + Axis * FMath::Max(FVector::DotProduct(Hero->GetActorLocation() - Lens, Axis), 0.0);
+	FCollisionObjectQueryParams Solid;
+	Solid.AddObjectTypesToQuery(ECC_WorldStatic);
+	Solid.AddObjectTypesToQuery(ECC_Pawn);
+	FCollisionQueryParams Without;
+	Without.AddIgnoredActor(Hero);
+	FHitResult Hit;
+	const FVector End = From + Axis * Data->Vitals.Aim.TargetRangeM * 100.f;
+	const bool bHit = GetWorld()->LineTraceSingleByObjectType(Hit, From, End, Solid, Without);
+	const float ReachCm = (Rig.GetReachM() + BSPvpScreensImpl::AimMarginM) * 100.f;
+	// Les murs d'un Fanal ne sont ni du décor fixe ni un corps : ils cachent ce qui est derrière, et seul l'adverse se vise
+	for (TActorIterator<ABSPvpFanal> It(GetWorld()); It; ++It)
+	{
+		FHitResult Wall;
+		if (It->ActorLineTraceSingle(Wall, From, End, ECC_WorldDynamic, Without) && (!bHit || Wall.Distance < Hit.Distance))
+		{
+			return It->CanReceiveHitFrom(*Hero) && FVector::Dist(Hero->GetActorLocation(), Wall.ImpactPoint) <= ReachCm;
+		}
+	}
+	if (!bHit)
+	{
+		return false;
+	}
+	const AActor* Struck = Hit.GetActor();
+	const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Struck);
+	const ABSBossBase* Big = Cast<ABSBossBase>(Struck);
+	const UBSPvpHeroTag* Rival = UBSPvpHeroTag::Of(Struck);
+	const UBSPvpHeroTag* Mine = UBSPvpHeroTag::Of(Hero);
+	const bool bFoe = (Foe && !Foe->IsDead()) || (Big && !Big->IsDead()) || (Rival && Mine && Rival->Team != Mine->Team && Rival->CanBeHit());
+	return bFoe && FVector::Dist(Hero->GetActorLocation(), Hit.ImpactPoint) <= ReachCm;
+}
+
+void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out)
+{
+	const ABSPvpDirector* D = Director.Get();
+	const FBSPvpMatch& Match = *D->GetMatch();
+	const bool bPad = ArePadKeys();
+	Out.bDown = Me.bDown;
+	Out.BackS = Me.bDown ? FMath::Max(Me.BackAt - Match.Clock(), 0.f) : 0.f;
+	if (const UBSMatchHeroRig* Rig = Me.Rig.Get())
+	{
+		Out.Health = Rig->GetHealth();
+		Out.MaxHealth = Rig->GetMaxHealth();
+		const auto Ready = [](float Cooldown) { return Cooldown < 0.f ? -1.f : 1.f - Cooldown; };
+		const int32 Hero = FMath::Max(BSMenuCatalog::HeroIds().Find(Me.HeroId), 0);
+		const auto Icon = [this, Hero](int32 I) { return Data->Icons.IsValidIndex(Hero * 3 + I) ? Data->Icons[Hero * 3 + I] : FString(); };
+		Out.Abilities[0] = FBSPvpAbility{Ready(Rig->GetDashCooldown()), Icon(0), BSPvpScreensImpl::KeyName(TEXT("dash"), bPad, bPad ? TEXT("RB") : TEXT("MAJ")), false};
+		Out.Abilities[1] = FBSPvpAbility{Ready(Rig->GetSkillCooldown()), Icon(1), BSPvpScreensImpl::KeyName(TEXT("skill"), bPad, bPad ? TEXT("LT") : TEXT("CLIC D")), false};
+		Out.Abilities[2] = FBSPvpAbility{Rig->GetUltimate(), Icon(2), BSPvpScreensImpl::KeyName(TEXT("ultimate"), bPad, bPad ? TEXT("Y") : TEXT("E")), true};
+		Out.SinceAttackS = Rig->SinceAttack();
+		Out.bAimed = !Me.bDown && IsFoeAimed(*Rig);
+	}
+	if (const UBSProgressionSubsystem* Progress = GetWorld()->GetSubsystem<UBSProgressionSubsystem>())
+	{
+		const FBSRunProgression* Run = Progress->GetRun();
+		if (const FBSPlayerProgress* P = Run ? Run->Player(Me.Slot) : nullptr)
+		{
+			Out.Level = P->Level;
+			Out.XpShare = FMath::Clamp(static_cast<float>(P->Xp) / static_cast<float>(FMath::Max(Run->XpNeeded(Me.Slot), 1)), 0.f, 1.f);
+		}
+		Out.Offers = Run && !Band->IsOpen() ? Run->Offers().OpenCount(Me.Slot) : 0;
+	}
+	Out.OfferKey = BSPvpScreensImpl::KeyName(TEXT("open_offer"), bPad, bPad ? TEXT("LB") : TEXT("C"));
+	Band->TakeKey = Out.OfferKey;
+	Band->RerollKey = BSPvpScreensImpl::KeyName(TEXT("offer_reroll"), bPad, bPad ? TEXT("CROIX HAUT") : TEXT("R"));
+	if (const ABSBossBase* Boss = SeenBoss.Get(); Boss && !Boss->IsDead())
+	{
+		Out.bBoss = true;
+		Out.BossHealth = Boss->GetHealth();
+		Out.BossMaxHealth = Boss->GetMaxHealth();
+		Out.BossName = Boss->GetBossData().Name;
+	}
+	Out.HurtAgeS = HurtAge;
+	const APlayerController* PC = GetOwningPlayer();
+	if (const APawn* Body = PC ? PC->GetPawn() : nullptr)
+	{
+		const FVector To = HurtFrom - Body->GetActorLocation();
+		if (To.Size2D() > 1.0) { Out.HurtRad = FMath::DegreesToRadians(static_cast<float>(FRotator::NormalizeAxis(To.Rotation().Yaw - PC->GetControlRotation().Yaw))); }
+		else { Out.HurtAgeS = 100.f; }
+	}
+	Out.bQuitAsk = bQuitAsk;
+	Out.bQuitYes = bQuitYes;
+	Out.bPad = bPad;
+	Out.bAim = !Match.IsFinished();
+}
+
+void UBSPvpHudWidget::ReadMonsters(FBSPvpVitalsFrame& Out, float Dt)
+{
+	using namespace BSPvpScreensImpl;
+	const ABSPvpDirector* D = Director.Get();
+	const APawn* Me = GetOwningPlayerPawn();
+	if (!Me)
+	{
+		return;
+	}
+	BarWait -= Dt;
+	const bool bLook = BarWait <= 0.f;
+	if (bLook)
+	{
+		BarWait = Data->Hud.Markers.RefreshS;
+		HiddenBars.Reset();
+	}
+	// Seulement la moitié où se tient le héros : les vies de l'autre côté du mur se liraient à travers lui
+	const double Side = BSWaveWorld::ToArena(Me->GetActorLocation(), D->GetActorLocation()).X;
+	for (const ABSPvpDirector::FBody& B : D->GetBodies())
+	{
+		const ABSEnemyBase* Foe = B.Enemy.Get();
+		const FBSPvpMonster* M = Foe ? D->GetMatch()->FindMonster(B.Id) : nullptr;
+		if (!M || Foe->IsDead() || Foe->GetMaxHealth() <= 0.f || !Foe->CanReceiveHeroHit() || Side * static_cast<double>(BSDebordementRules::Side(M->Zone)) <= 0.0)
+		{
+			continue;
+		}
+		const UCapsuleComponent* Hull = Foe->GetCapsuleComponent();
+		FBSPvpMonsterBar Bar;
+		float FarM = 0.f;
+		const FVector Above = Foe->GetActorLocation() + FVector(0.f, 0.f, Hull->GetScaledCapsuleHalfHeight() + BarLiftCm);
+		if (!Project(Above, Bar.At, FarM) || FarM > (M->Entry.bElite || M->bMiniboss ? BarEliteFarM : BarFarM)) { continue; }
+		if (Bar.At.X < 0.f || Bar.At.X > BaseWidth || Bar.At.Y < 0.f || Bar.At.Y > IBSPvpCanvas::Height) { continue; }
+		if (bLook && !IsClearTo(Above, Foe)) { HiddenBars.Add(B.Id); }
+		if (HiddenBars.Contains(B.Id)) { continue; }
+		Bar.Id = B.Id;
+		Bar.Ratio = FMath::Clamp(Foe->GetHealth() / Foe->GetMaxHealth(), 0.f, 1.f);
+		Bar.bElite = M->Entry.bElite || M->bMiniboss;
+		Bar.WidthPx = BarWidthPx * FMath::Clamp(BarNearM / FMath::Max(FarM, 0.1f), 0.45f, 1.f) * (Bar.bElite ? BarEliteK : 1.f);
+		Bar.bSent = M->bSent;
+		Bar.bSentByAlly = M->bSent && M->Sender == D->LocalTeam();
+		Out.Monsters.Add(Bar);
+	}
+}
+
+void UBSPvpHudWidget::ReadThreats(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out) const
+{
+	const ABSPvpDirector* D = Director.Get();
+	const APlayerController* PC = GetOwningPlayer();
+	const APlayerCameraManager* Camera = PC ? PC->PlayerCameraManager.Get() : nullptr;
+	const AActor* Hero = Me.Body.Get();
+	if (!Hero || !Camera || Me.bDown || D->GetMatch()->IsFinished())
+	{
+		return;
+	}
+	const FVector Here = Hero->GetActorLocation();
+	const FVector Lens = Camera->GetCameraLocation();
+	const FRotator View = Camera->GetCameraRotation();
+	const float TanHalf = FMath::Tan(FMath::DegreesToRadians(Camera->GetFOVAngle() * 0.5f));
+	const auto Look = [&](const FVector& At, FBSMatchThreat::EKind Kind)
+	{
+		FBSMatchThreat T;
+		T.Kind = Kind;
+		T.DistM = static_cast<float>(FVector::Dist(Here, At)) / 100.f;
+		if (T.DistM > BSMatchPlay::ThreatFarM) { return; }
+		T.Way = BSMatchPlay::EdgeWay(View.UnrotateVector(At - Lens), TanHalf, BaseWidth / IBSPvpCanvas::Height, BSPvpScreensImpl::ThreatSafe);
+		if (T.Way.SizeSquared() > 0.5) { Out.Threats.Add(T); }
+	};
+	if (const ABSBossBase* Big = SeenBoss.Get(); Big && !Big->IsDead()) { Look(Big->GetActorLocation(), FBSMatchThreat::EKind::Boss); }
+	// De l'autre côté du mur, un monstre ne peut rien au héros : il ne se signale pas
+	const auto SideOf = [D](const FVector& At) { return BSWaveWorld::ToArena(At, D->GetActorLocation()).X; };
+	const double Mine = SideOf(Here);
+	for (const ABSPvpDirector::FBody& B : D->GetBodies())
+	{
+		const ABSEnemyBase* Foe = B.Enemy.Get();
+		if (Foe && !Foe->IsDead() && Mine * SideOf(Foe->GetActorLocation()) > 0.0)
+		{
+			Look(Foe->GetActorLocation(), Foe->IsWindingUp() ? FBSMatchThreat::EKind::Windup : FBSMatchThreat::EKind::Foe);
+		}
+	}
+	for (TActorIterator<ABSEnemyProjectile> It(GetWorld()); It; ++It)
+	{
+		const FVector At = It->GetActorLocation();
+		if (!It->IsReflected() && Mine * SideOf(At) > 0.0 && FVector::DotProduct(It->GetDirection(), Here - At) > 0.0) { Look(At, FBSMatchThreat::EKind::Shot); }
+	}
+	BSMatchPlay::PickThreats(Out.Threats, BSPvpScreensImpl::MaxThreats);
+}
+
+void UBSPvpHudWidget::ReadPlayers(FBSPvpHudFrame& Out, float Dt)
+{
+	const ABSPvpDirector* D = Director.Get();
+	LookWait -= Dt;
+	const bool bLook = LookWait <= 0.f;
+	if (bLook)
+	{
+		LookWait = Data->Hud.Markers.RefreshS;
+		HiddenSlots.Reset();
+	}
+	for (const FBSPvpFighter& F : D->GetFighters())
+	{
+		FBSPvpHudFrame::FPlayer& P = Out.Players.AddDefaulted_GetRef();
+		P.Slot = F.Slot;
+		P.Name = Data->HeroName(F.HeroId);
+		const ACharacter* Body = F.Body.Get();
+		if (!Body || F.bDown || F.Slot == D->LocalSlot) { continue; }
+		const FVector Feet = Body->GetActorLocation() - FVector(0.f, 0.f, Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		const FVector Tag = Feet + FVector(0.f, 0.f, Data->Hud.Markers.HeightM * 100.f);
+		// Un allié reste repéré à travers le décor, comme dans Godot : seul l'adversaire se cache
+		if (bLook && F.Team != D->LocalTeam() && !IsClearTo(Tag, Body)) { HiddenSlots.Add(F.Slot); }
+		float FarM = 0.f;
+		P.bOnScreen = Project(Tag, P.Screen, FarM) && !HiddenSlots.Contains(F.Slot) && P.Screen.X >= 0.f && P.Screen.X <= BaseWidth && P.Screen.Y <= IBSPvpCanvas::Height;
+	}
+}
+
+void UBSPvpHudWidget::WatchBoss()
+{
+	ABSBossBase* Now = Director->GetBoss();
+	ABSBossBase* Before = SeenBoss.Get();
+	if (Now == Before)
+	{
+		return;
+	}
+	if (Before)
+	{
+		Before->OnStaggerChanged.RemoveDynamic(this, &UBSPvpHudWidget::HandleStagger);
+		Before->OnStaggered.RemoveDynamic(this, &UBSPvpHudWidget::HandleStaggered);
+	}
+	SeenBoss = Now;
+	if (Now)
+	{
+		const FBSBossData Sheet = Now->GetBossData();
+		Vitals->StartBoss(Sheet.PhaseThresholds, Sheet.IntroTime);
+		Now->OnStaggerChanged.AddUniqueDynamic(this, &UBSPvpHudWidget::HandleStagger);
+		Now->OnStaggered.AddUniqueDynamic(this, &UBSPvpHudWidget::HandleStaggered);
+	}
+}
+
+void UBSPvpHudWidget::WatchRig(UBSMatchHeroRig* Rig)
+{
+	if (HurtRig.Get() == Rig)
+	{
+		return;
+	}
+	if (UBSMatchHeroRig* Before = HurtRig.Get()) { Before->OnHurt.RemoveAll(this); }
+	HurtRig = Rig;
+	if (Rig) { Rig->OnHurt.AddUObject(this, &UBSPvpHudWidget::HandleHurt); }
+	bOptionsDue = true;
+}
+
+void UBSPvpHudWidget::HandleHurt(const FVector& From)
+{
+	HurtFrom = From;
+	HurtAge = 0.f;
+}
+
+void UBSPvpHudWidget::HandleStagger(float Value, float Maximum) { Vitals->Boss.SetStagger(Value, Maximum); }
+void UBSPvpHudWidget::HandleStaggered() { Vitals->Boss.SetStunned(); }
+
+void UBSPvpHudWidget::PlaySounds()
+{
+	UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>();
+	for (const FString& Id : Hud->TakeSounds())
+	{
+		if (Audio) { Audio->PlayEvent(Id, FVector::ZeroVector, false); }
+	}
+}
+
+void UBSPvpHudWidget::KeepGuides()
+{
+	const TArray<FString> Fresh = Hud->TakeSeenGuides();
+	if (Fresh.Num() == 0 || !GConfig)
+	{
+		return;
+	}
+	FString Kept;
+	GConfig->GetString(BSPvpScreensImpl::GuideSection, BSPvpScreensImpl::GuideKey, Kept, GGameUserSettingsIni);
+	for (const FString& Flag : Fresh) { Kept += (Kept.IsEmpty() ? FString() : FString(TEXT(","))) + Flag; }
+	GConfig->SetString(BSPvpScreensImpl::GuideSection, BSPvpScreensImpl::GuideKey, *Kept, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	const FVector2f Size(MyGeometry.GetLocalSize());
+	if (Size.Y > 1.f) { BaseWidth = Size.X / Size.Y * IBSPvpCanvas::Height; }
+	ABSPvpDirector* D = Director.Get();
+	const FBSPvpMatch* Match = D ? D->GetMatch() : nullptr;
+	const FBSPvpFighter* Me = Match ? D->Local() : nullptr;
+	// Une image longue ne fait pas sauter une animation
+	const float Dt = FMath::Min(InDeltaTime, 0.05f);
+	const bool bPlaying = Me && !Match->IsFinished();
+	ShownK = FMath::FInterpConstantTo(ShownK, bPlaying && bShown ? 1.f : 0.f, Dt, 1.f / BSPvpScreensImpl::FadeS);
+	VerdictK = FMath::FInterpConstantTo(VerdictK, Me && bShown ? 1.f : 0.f, Dt, 1.f / BSPvpScreensImpl::FadeS);
+	if (!Me)
+	{
+		return;
+	}
+	HurtAge += Dt;
+	WatchRig(Me->Rig.Get());
+	WatchBoss();
+	if (bOptionsDue) { ApplyOptions(); }
+	if (!bPlaying)
+	{
+		AskQuit(false);
+		CloseBand();
+		Hud->OpenMenu(false);
+	}
+	else { TickBand(*Me, Dt); }
+	FBSPvpVitalsFrame Life;
+	ReadVitals(*Me, Life);
+	ReadMonsters(Life, Dt);
+	ReadThreats(*Me, Life);
+	Vitals->Update(Dt, Life);
+	FBSPvpHudFrame Frame;
+	Frame.LocalSlot = D->LocalSlot;
+	ReadPlayers(Frame, Dt);
+	Frame.bPad = ArePadKeys();
+	Frame.MenuKey = BSPvpScreensImpl::KeyName(TEXT("pvp_sends"), Frame.bPad, Frame.bPad ? TEXT("R3") : TEXT("B"));
+	Frame.AffixLabels = Data->Affixes;
+	if (const ABSBossBase* Boss = SeenBoss.Get()) { Frame.BossName = Boss->GetBossData().Name; }
+	Frame.SkillsRect = Vitals->SkillsRect(BaseWidth);
+	Frame.VitalsRect = Vitals->VitalsRect();
+	Hud->BandTop = Band->IsOpen() ? FBSPvpOfferBand::Bounds(BaseWidth).Y : 0.f;
+	Hud->Update(Dt, *Match, D->TakeHudEvents(), Frame);
+	PlaySounds();
+	KeepGuides();
+}
+
+int32 UBSPvpHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	const int32 Base = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
+	if (!Hud || !Vitals || FMath::Max(ShownK, VerdictK) <= 0.01f)
+	{
+		return Base;
+	}
+	FBSPvpSlateCanvas C(OutDrawElements, Base, AllottedGeometry, Textures);
+	if (ShownK > 0.01f)
+	{
+		C.SetMaster(ShownK);
+		Vitals->DrawWorld(C);
+		BSPvpHudView::Draw(C, *Hud);
+		Band->Draw(C, Data->Hud.Pal, ArePadKeys());
+		Vitals->DrawScreen(C);
+		C.Flush();
+	}
+	C.SetMaster(VerdictK);
+	BSPvpHudView::DrawVerdict(C, *Hud);
+	C.Flush();
+	return C.LastLayer();
+}
+
+// --- Écrans pleins --------------------------------------------------------------------------------------------------
+
+void UBSPvpPageWidget::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	SetIsFocusable(true);
+}
+
+bool UBSPvpPageWidget::IsVeiled() const { return UBSMenuTransit::IsHiding(GetWorld()) || UBSMenuTransit::IsLeaving(GetWorld()); }
+
+void UBSPvpPageWidget::PlaySound(const FString& EventId) const
+{
+	UBSAudioSubsystem* Audio = GetWorld() ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	if (Audio && !EventId.IsEmpty()) { Audio->PlayEvent(EventId, FVector::ZeroVector, false); }
+}
+
+void UBSPvpPageWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (!HasPage() || UBSMenuTransit::IsHiding(GetWorld()))
+	{
+		return; // l'entrée de l'écran se joue une fois le voile levé
+	}
+	const float Dt = FMath::Min(InDeltaTime, 0.05f);
+	TickStick(Dt);
+	PageTick(Dt);
+}
+
+int32 UBSPvpPageWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	const int32 Base = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
+	if (!HasPage())
+	{
+		return Base;
+	}
+	FBSPvpSlateCanvas C(OutDrawElements, Base, AllottedGeometry, Textures);
+	PageDraw(C);
+	C.Flush();
+	return C.LastLayer();
+}
+
+FReply UBSPvpPageWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	using namespace BSPvpScreensImpl;
+	if (!HasPage())
+	{
+		return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+	}
+	if (IsVeiled())
+	{
+		return FReply::Handled();
+	}
+	const FKey Key = InKeyEvent.GetKey();
+	PagePad(Key.IsGamepadKey());
+	if (IsUp(Key)) { PageMove(EMove::Up); }
+	else if (IsDown(Key)) { PageMove(EMove::Down); }
+	else if (IsLeft(Key)) { PageMove(EMove::Left); }
+	else if (IsRight(Key)) { PageMove(EMove::Right); }
+	else if (InKeyEvent.IsRepeat()) { return FReply::Handled(); } // seule la navigation se répète
+	else if (IsAccept(Key) || Key == EKeys::SpaceBar) { PageAccept(true, false); }
+	else if (Key == EKeys::Gamepad_Special_Right) { PageAccept(true, true); }
+	else if (IsBack(Key)) { PageCancel(); }
+	else { return Super::NativeOnKeyDown(InGeometry, InKeyEvent); }
+	return FReply::Handled();
+}
+
+FReply UBSPvpPageWidget::NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	const FKey Key = InKeyEvent.GetKey();
+	if (HasPage() && (BSPvpScreensImpl::IsAccept(Key) || Key == EKeys::SpaceBar || Key == EKeys::Gamepad_Special_Right))
+	{
+		PageAccept(false, Key == EKeys::Gamepad_Special_Right);
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyUp(InGeometry, InKeyEvent);
+}
+
+FReply UBSPvpPageWidget::NativeOnAnalogValueChanged(const FGeometry& InGeometry, const FAnalogInputEvent& InAnalogEvent)
+{
+	const FKey Key = InAnalogEvent.GetKey();
+	if (HasPage() && (Key == EKeys::Gamepad_LeftX || Key == EKeys::Gamepad_LeftY))
+	{
+		(Key == EKeys::Gamepad_LeftX ? Stick.X : Stick.Y) = InAnalogEvent.GetAnalogValue();
+		return FReply::Handled();
+	}
+	return Super::NativeOnAnalogValueChanged(InGeometry, InAnalogEvent);
+}
+
+void UBSPvpPageWidget::TickStick(float Dt)
+{
+	using namespace BSPvpScreensImpl;
+	const float Threshold = Stick.Held >= 0 ? StickOff : StickOn;
+	int32 Way = -1;
+	if (FMath::Max(FMath::Abs(Stick.X), FMath::Abs(Stick.Y)) > Threshold)
+	{
+		const bool bVertical = FMath::Abs(Stick.Y) >= FMath::Abs(Stick.X);
+		Way = static_cast<int32>(bVertical ? (Stick.Y > 0.f ? EMove::Up : EMove::Down) : (Stick.X > 0.f ? EMove::Right : EMove::Left));
+	}
+	if (Way < 0)
+	{
+		Stick.Held = -1;
+		return;
+	}
+	Stick.Wait -= Dt;
+	if (Way != Stick.Held || Stick.Wait <= 0.f)
+	{
+		Stick.Wait = Way != Stick.Held ? FirstRepeatS : NextRepeatS;
+		Stick.Held = Way;
+		if (IsVeiled()) { return; }
+		PagePad(true);
+		PageMove(static_cast<EMove>(Way));
+	}
+}
+
+FBSMenuPoint UBSPvpPageWidget::ToBase(const FGeometry& Geo, const FPointerEvent& Event) const
+{
+	const FVector2f Local = Geo.AbsoluteToLocal(Event.GetScreenSpacePosition());
+	const float K = IBSPvpCanvas::Height / FMath::Max(static_cast<float>(Geo.GetLocalSize().Y), 1.f);
+	return FBSMenuPoint{Local.X * K, Local.Y * K};
+}
+
+FReply UBSPvpPageWidget::NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (!HasPage())
+	{
+		return Super::NativeOnMouseMove(InGeometry, InMouseEvent);
+	}
+	if (!InMouseEvent.GetCursorDelta().IsNearlyZero() && !IsVeiled())
+	{
+		PagePad(false);
+		PageHover(FBSPvpMeasureCanvas(InGeometry), ToBase(InGeometry, InMouseEvent));
+	}
+	return FReply::Handled();
+}
+
+FReply UBSPvpPageWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (!HasPage())
+	{
+		return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+	}
+	if (!IsVeiled())
+	{
+		PagePad(false);
+		if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton) { PageClick(FBSPvpMeasureCanvas(InGeometry), ToBase(InGeometry, InMouseEvent), true); }
+	}
+	// Un clic dans le vide ne fait pas perdre le clavier à l'écran
+	SetKeyboardFocus();
+	// Relâcher hors de la fenêtre compte aussi
+	return FReply::Handled().CaptureMouse(TakeWidget());
+}
+
+FReply UBSPvpPageWidget::NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (!HasPage())
+	{
+		return Super::NativeOnMouseButtonUp(InGeometry, InMouseEvent);
+	}
+	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton) { PageClick(FBSPvpMeasureCanvas(InGeometry), ToBase(InGeometry, InMouseEvent), false); }
+	return FReply::Handled().ReleaseMouseCapture();
+}
+
+void UBSPvpPageWidget::NativeOnFocusLost(const FFocusEvent& InFocusEvent)
+{
+	Super::NativeOnFocusLost(InFocusEvent);
+	if (HasPage()) { PageAccept(false, false); }
+}
+
+void UBSPvpPageWidget::NativeOnMouseCaptureLost(const FCaptureLostEvent& CaptureLostEvent)
+{
+	Super::NativeOnMouseCaptureLost(CaptureLostEvent);
+	if (HasPage()) { PageAccept(false, false); }
+}
+
+// --- Salon ----------------------------------------------------------------------------------------------------------
+
+void UBSPvpLobbyWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuTextures* InTextures, const FString& LocalHero, int64 InSeed, const TArray<FString>& Choices)
+{
+	Data = InData;
+	Textures = InTextures;
+	TArray<FBSPvpHeroCard> Cards;
+	for (const FBSMenuHero& Hero : Data->Catalog.Heroes)
+	{
+		FBSPvpHeroCard& Card = Cards.AddDefaulted_GetRef();
+		Card.Id = Hero.Id;
+		Card.Name = Hero.Name;
+		Card.Role = Hero.Role;
+		Card.Art = Hero.Art;
+		Card.Bust = Hero.FaceUv;
+		Card.bPlayable = !Hero.bLocked;
+	}
+	Lobby = MakeUnique<FBSPvpLobby>(Data->Lobby, Data->Catalog.Texts, Cards, LocalHero, InSeed, Choices);
+	Lobby->SetComfort(Data->Options.Cinematic < 2 && !Data->Options.bReduceMotion, Data->Options.bPhotosensitive);
+}
+
+void UBSPvpLobbyWidget::PageTick(float Dt)
+{
+	Lobby->Update(Dt);
+	for (const FString& Id : Lobby->TakeSounds()) { PlaySound(Id); }
+}
+
+void UBSPvpLobbyWidget::PageDraw(IBSPvpCanvas& C) const { Lobby->Draw(C); }
+void UBSPvpLobbyWidget::PageAccept(bool bPressed, bool bStart) { Lobby->Accept(bPressed, bStart); }
+void UBSPvpLobbyWidget::PageCancel() { Lobby->Cancel(); }
+void UBSPvpLobbyWidget::PagePad(bool bPad) { Lobby->SetPad(bPad); }
+void UBSPvpLobbyWidget::PageHover(const IBSPvpCanvas& C, const FBSMenuPoint& P) { Lobby->Hover(Lobby->ItemAt(C, P)); }
+void UBSPvpLobbyWidget::PageClick(const IBSPvpCanvas& C, const FBSMenuPoint& P, bool bPressed) { Lobby->Click(C, P, bPressed); }
+
+void UBSPvpLobbyWidget::PageMove(EMove Way)
+{
+	if (Way == EMove::Up || Way == EMove::Down) { Lobby->MoveFocus(Way == EMove::Up ? -1 : 1); }
+	else { Lobby->Side(Way == EMove::Left ? -1 : 1); }
+}
+
+// --- Fin de partie --------------------------------------------------------------------------------------------------
+
+void UBSPvpEndWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuTextures* InTextures, const ABSPvpDirector& Director)
+{
+	Data = InData;
+	Textures = InTextures;
+	TArray<FBSPvpEndPlayer> Players;
+	for (const FBSPvpFighter& F : Director.GetFighters())
+	{
+		FBSPvpEndPlayer& P = Players.AddDefaulted_GetRef();
+		P.Slot = F.Slot;
+		P.Name = Data->HeroName(F.HeroId);
+		P.bLocal = F.Slot == Director.LocalSlot;
+		P.bBot = F.bBot;
+		P.Values[static_cast<int32>(EBSPvpEndColumn::Kills)] = F.Kills;
+	}
+	Screen = MakeUnique<FBSPvpEndScreen>(Data->End, Data->Catalog.Texts, BSPvpEndModel::Gather(*Director.GetMatch(), Players, Director.LocalSlot));
+}
+
+void UBSPvpEndWidget::PageTick(float Dt)
+{
+	Screen->Update(Dt);
+	PlaySound(Screen->TakeSound());
+}
+
+void UBSPvpEndWidget::PageDraw(IBSPvpCanvas& C) const { Screen->Draw(C); }
+void UBSPvpEndWidget::PageMove(EMove Way) { Screen->Move(Way == EMove::Up || Way == EMove::Left ? -1 : 1); }
+void UBSPvpEndWidget::PagePad(bool bPad) { Screen->SetPad(bPad); }
+void UBSPvpEndWidget::PageHover(const IBSPvpCanvas& C, const FBSMenuPoint& P) { Screen->Hover(Screen->ButtonAt(C, P)); }
+
+void UBSPvpEndWidget::PageAccept(bool bPressed, bool bStart)
+{
+	if (bPressed)
+	{
+		// Encore verrouillé : l'appui compte pour le calme demandé, pas pour un choix
+		if (Screen->IsUnlocked()) { Screen->Confirm(); }
+		Screen->AnyPress();
+	}
+}
+
+void UBSPvpEndWidget::PageCancel()
+{
+	if (Screen->IsUnlocked()) { Screen->Cancel(); }
+	Screen->AnyPress();
+}
+
+void UBSPvpEndWidget::PageClick(const IBSPvpCanvas& C, const FBSMenuPoint& P, bool bPressed)
+{
+	if (!bPressed) { return; }
+	const int32 Button = Screen->ButtonAt(C, P);
+	if (Button >= 0) { Screen->Choose(Button); }
+	Screen->AnyPress();
+}
