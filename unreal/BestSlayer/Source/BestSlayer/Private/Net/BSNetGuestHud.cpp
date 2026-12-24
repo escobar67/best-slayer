@@ -1,5 +1,6 @@
 #include "Net/BSNetGuestHud.h"
 
+#include "../UI/BSHudGuides.h"
 #include "../UI/BSHudPaint.h"
 #include "../UI/Menus/BSMenuSlateCanvas.h"
 #include "BestSlayer.h"
@@ -22,11 +23,13 @@
 #include "Hero/Control/BSHeroViewComponent.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchPlayerController.h"
+#include "Match/BSMatchRules.h"
 #include "Misc/Paths.h"
 #include "Net/BSNetGuestGameMode.h"
 #include "Net/BSNetGuestRunWidget.h"
 #include "Net/BSNetGuestWorld.h"
 #include "Net/BSNetReplicaActors.h"
+#include "Net/BSNetSpace.h"
 #include "Net/BSNetSubsystem.h"
 #include "Presentation/BSBossStage.h"
 #include "Rendering/DrawElements.h"
@@ -130,6 +133,8 @@ void ABSNetGuestHud::ReadTop(bool& bOutBanner, float& OutScale) const
 	bOutBanner = Fight && Fight->IsAnnouncing();
 	OutScale = Fight ? Fight->GetHudScale() : 1.f;
 }
+
+float ABSNetGuestHud::ReadAlpha() const { return Fight ? Fight->RunAlpha() : 1.f; }
 
 void ABSNetGuestHud::SetCombatHudVisible(bool bShow)
 {
@@ -347,7 +352,7 @@ bool UBSNetGuestHudWidget::IsFoeAimed(const UBSMatchHeroRig& Rig) const
 void UBSNetGuestHudWidget::WatchSight(const FBSNetGuestWorld& World, bool bDown, float Dt)
 {
 	const UBSMatchHeroRig* Held = World.GetRig();
-	const bool bAim = Sight.bOn && Held && !World.GetBoard().bEnded && !bDown;
+	const bool bAim = Sight.bOn && UBSSettingsSubsystem::Current().bAimCursor && Held && !World.GetBoard().bEnded && !World.GetBoard().Shop.bOpen && !bDown;
 	SightShown = FMath::FInterpConstantTo(SightShown, bAim ? 1.f : 0.f, Dt, 1.f / FMath::Max(Sight.FadeS, 0.01f));
 	if (!Held) { return; }
 	SightSpread = 1.f - FMath::Clamp((Held->SinceAttack() - Sight.SpreadHoldS) / FMath::Max(Sight.SpreadBackS, 0.01f), 0.f, 1.f);
@@ -854,6 +859,29 @@ int32 UBSNetGuestHudWidget::PaintBossBar(const FGeometry& Geo, FSlateWindowEleme
 	return Foe->IsDead() ? Layer + 7 : PaintStagger(Geo, Out, Layer + 7, S, Y0 + H + 10.f * S);
 }
 
+BSHudGuides::FStyle UBSNetGuestHudWidget::GuideStyle(float S) const
+{
+	return BSHudGuides::FStyle{TitleFont, BodyFont, NumberFont, BasePx, S, HudAlpha(), Clock, bReduceMotion};
+}
+
+int32 UBSNetGuestHudWidget::PaintGuides(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World) const
+{
+	const FBSNetGuestBoard& Now = World.GetBoard();
+	const UBSMatchHeroRig* Held = World.GetRig();
+	if (Now.Shop.bOpen || Now.bEnded || !Held || Held->IsDead()) { return Layer; }
+	TArray<FBSMatchGuide> Guides;
+	for (const FBSNetPlace& P : Now.Places)
+	{
+		if (!P.bSpot) { continue; }
+		FBSMatchGuide Guide;
+		Guide.At = BSNetSpace::ToCm(P.At);
+		Guide.Title = P.Title;
+		Guide.Color = P.Color;
+		Guides.Add(Guide);
+	}
+	return BSHudGuides::Paint(Geo, Out, Layer, GetOwningPlayer(), Guides, GuideStyle(S));
+}
+
 int32 UBSNetGuestHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World, float& OutBottom) const
 {
 	using namespace BSHudPaint;
@@ -866,19 +894,7 @@ int32 UBSNetGuestHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementLi
 	const FSlateFontInfo ClockF = Readable(NumberFont, 24.f, S, BasePx);
 	const FText Time = Say(BSMatchPlay::ClockText(Now.PlayedS));
 	Text(Out, Layer, Geo, FVector2f(Right - Measure(Time, ClockF).X, 28.f * S), Time, ClockF, WithAlpha(Palette::Ivory, 0.9f * A));
-	if (Now.Streak >= 5)
-	{
-		const FText Streak = Say(FString::Printf(TEXT("Série %d"), Now.Streak));
-		const FSlateFontInfo StreakF = Readable(TitleFont, 28.f, S, BasePx);
-		Text(Out, Layer, Geo, FVector2f(Right - Measure(Streak, StreakF).X, 60.f * S), Streak, StreakF, WithAlpha(Palette::Ivory, A));
-		const int32 Bonus = FMath::RoundToInt(BSMatchRules::StreakDamageBonus(Now.Streak) * 100.f);
-		if (Bonus > 0)
-		{
-			const FText More = Say(FString::Printf(TEXT("+%d %% de dégâts"), Bonus));
-			const FSlateFontInfo MoreF = Readable(BodyFont, 18.f, S, BasePx);
-			Text(Out, Layer, Geo, FVector2f(Right - Measure(More, MoreF).X, 98.f * S), More, MoreF, WithAlpha(Palette::Steel, A));
-		}
-	}
+	if (!Now.Shop.bOpen) { BSHudGuides::PaintStreak(Geo, Out, Layer, Now.Streak, Now.StreakS / BSMatchRules::StreakGap, GuideStyle(S)); } // l'étal prend la place de la série
 	if (BossBar.IsRevealed() && Foe.IsValid()) { return PaintBossBar(Geo, Out, Layer, S, OutBottom); }
 
 	const FBSWaveLine& L = Wave.Line();
@@ -888,8 +904,8 @@ int32 UBSNetGuestHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementLi
 	{
 	case EBSWaveLineKind::Prepare: Line = L.Seconds >= 0 ? FString::Printf(TEXT("Prépare-toi : %d"), L.Seconds) : FString(TEXT("Prépare-toi")); break;
 	case EBSWaveLineKind::Wave: Line = FString::Printf(TEXT("Vague %d / %d"), L.Wave, L.Total); break;
-	case EBSWaveLineKind::BreakNext: Line = FString(TEXT("Vague suivante")) + Seconds; break;
-	case EBSWaveLineKind::BreakFinal: Line = FString(TEXT("Boss")) + Seconds; break;
+	case EBSWaveLineKind::BreakNext:
+	case EBSWaveLineKind::BreakFinal: Line = FString(Now.bBossNext || L.Kind == EBSWaveLineKind::BreakFinal ? TEXT("Boss") : TEXT("Vague suivante")) + Seconds; break;
 	default: return Layer;
 	}
 	const FSlateFontInfo LineF = Readable(TitleFont, 30.f, S, BasePx);
@@ -903,7 +919,12 @@ int32 UBSNetGuestHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementLi
 		TextCentered(Out, Layer, Geo, Cx, Under, Left, Readable(BodyFont, 18.f, S, BasePx), WithAlpha(Palette::TextDim, A));
 		OutBottom = Under + 28.f * S;
 	}
-	return Layer + 1;
+	const FBSNetPlace* Timed = Now.Places.FindByPredicate([](const FBSNetPlace& P) { return P.Seconds >= 0.f; });
+	if (Timed)
+	{
+		OutBottom += BSHudGuides::PaintEvent(Geo, Out, Layer, OutBottom, BSMatchPlay::EventLine(Timed->Title, Timed->Seconds), Timed->Seconds <= BSMatchPlay::EventUrgentS, GuideStyle(S));
+	}
+	return Layer + 2;
 }
 
 int32 UBSNetGuestHudWidget::PaintBanners(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World, float Above) const
@@ -1085,14 +1106,11 @@ int32 UBSNetGuestHudWidget::PaintDown(const FGeometry& Geo, FSlateWindowElementL
 	using namespace BSHudPaint;
 	using namespace BSNetGuestHudImpl;
 	const FBSNetMate* Me = World.GetBoard().FindMate(World.GetSetup().MySlot);
-	UBSNetSubsystem* Net = UBSNetSubsystem::Of(this);
-	if (!Me || !Me->bDown || !Net) { return Layer; }
-	const FBSMenuTexts& Words = Net->GetTexts();
+	if (!Me || !Me->bDown) { return Layer; }
 	const bool bHelped = Me->Revive > 0.f;
-	FString Line;
-	if (bHelped) { Line = Words.Get(TEXT("hud.coop_being_revived")).Replace(TEXT("%d %%"), *(FString::FromInt(FMath::FloorToInt(Me->Revive * 100.f)) + TEXT(" %"))); }
-	else if (Me->Seconds >= 0.f) { Line = Words.Get(TEXT("hud.coop_respawn_in")).Replace(TEXT("%.1f"), *FString::Printf(TEXT("%.1f"), Me->Seconds)); }
-	else { Line = Words.Get(TEXT("hud.coop_wait_revive")); }
+	int32 Around = 0;
+	for (const FBSNetMate& Mate : World.GetBoard().Mates) { Around += Mate.Slot != Me->Slot && !Mate.bAway ? 1 : 0; }
+	const FString Line = BSMatchPlay::DownText(Me->Seconds, false, 0, Around, Me->Revive); // la même phrase que chez l'hôte
 	const float Top = Geo.GetLocalSize().Y * 0.42f;
 	Ribbon(Geo, Out, Layer, S, Top, TEXT("K.O."), Line, bHelped ? Palette::HpHigh : Danger(Palette::HpLow), HudAlpha(), 1.f);
 	if (bHelped)
@@ -1119,6 +1137,7 @@ int32 UBSNetGuestHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry&
 	Layer = PaintEdges(AllottedGeometry, OutDrawElements, Layer);
 	Layer = PaintEntry(AllottedGeometry, OutDrawElements, Layer, BasePx);
 	Layer = PaintSight(AllottedGeometry, OutDrawElements, Layer, Px);
+	Layer = PaintGuides(AllottedGeometry, OutDrawElements, Layer, Px, *World);
 	Layer = PaintThreats(AllottedGeometry, OutDrawElements, Layer, Px);
 	Layer = PaintGauges(AllottedGeometry, OutDrawElements, Layer, Held && Held->IsDead());
 	float TopEnd = 0.f;

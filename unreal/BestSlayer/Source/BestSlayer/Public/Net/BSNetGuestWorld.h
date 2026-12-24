@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/StaticMesh.h"
 #include "Hub/BSForgeRemote.h"
 #include "Hero/Common/BSHeroStats.h"
 #include "Items/BSTransformations.h"
@@ -8,8 +9,10 @@
 #include "Net/BSNetForeseen.h"
 #include "Net/BSNetGuestSession.h"
 #include "Net/BSNetHeroDriver.h"
+#include "Net/BSNetPlaces.h"
 #include "Progression/BSMutators.h"
 #include "Progression/BSRunProgression.h"
+#include "UObject/StrongObjectPtr.h"
 #include "Waves/BSWaveDirector.h"
 
 class ABSBossBase;
@@ -18,6 +21,7 @@ class ABSNetTomb;
 class ACharacter;
 class APlayerController;
 class UWorld;
+enum class EBSMatchMark : uint8;
 
 /** Ce que le monde de l'invité demande au jeu autour de lui (cartes, menus, ticket). Rempli par UBSNetSubsystem. */
 class IBSNetGuestHooks
@@ -73,13 +77,21 @@ struct BESTSLAYER_API FBSNetGuestBoard
 	int32 FinalWave = 0;
 	int32 Kills = 0;
 	int32 Streak = 0;
+	/** Secondes qui restent pour prolonger la série. */
+	float StreakS = 0.f;
+	/** Un état de partie est déjà arrivé ; au tout premier, le temps restant de la série n'est pas connu. */
+	bool bStatusSeen = false;
 	/** Secondes avant la suite ; −1 : aucun compte à rebours. */
 	float Countdown = -1.f;
 	bool bFinalBoss = false;
+	/** La pause en cours mène à un boss. */
+	bool bBossNext = false;
 	int32 Alive = 0;
 	float PlayedS = 0.f;
 	TArray<FBSNetMate> Mates;
 	TArray<FBSNetToast> Toasts;
+	/** Lieux à rejoindre et événement en cours, avec leur temps restant. */
+	TArray<FBSNetPlace> Places;
 	/** Cartes à choisir, de la plus ancienne à la plus récente. */
 	TArray<FBSNetOffer> Offers;
 	/** Change à chaque offre reçue, retirée ou relancée. */
@@ -148,7 +160,7 @@ public:
 	/** Entité du réseau et son acteur, dans les deux sens (signaux d'équipe) : nul et 0 si elle n'existe pas ou plus. */
 	AActor* ActorOf(int32 Id) const;
 	int32 IdOf(const AActor* Actor) const;
-	/** Objets que l'équipe peut se montrer : butin, repères, stèles. */
+	/** Objets que l'équipe peut se montrer : butin, autel, marchand, Faille, stèles. */
 	TArray<AActor*> SignalObjects() const;
 	/** Données de cartes et de butin, lues une fois ; nulles si un fichier manque. */
 	const FBSProgressionData* GetProgression();
@@ -268,6 +280,11 @@ private:
 	TArray<FBSTransformationDef> NoteItem(const FBSItemDef& Item);
 	void AddToast(const FBSNetToast& Toast);
 	void PlayWhisper(const FString& Cue) const;
+	/** Son d'équipe envoyé par l'hôte, avec sa secousse. */
+	void PlayTeamSound(const FBSNetEvent& Event) const;
+	/** Son du butin qui part, s'il va au joueur de ce poste. */
+	void PlayPickup(const ABSGroundPickup& Pickup);
+	void LoadMarkModels();
 	void SyncMine();
 	void ResetMine();
 	void FollowReturn(ACharacter& Body);
@@ -290,6 +307,12 @@ private:
 	TArray<TWeakObjectPtr<ABSGroundPickup>> Leaving;
 	FBSNetZoneBoard Zones;
 	FBSNetGuestBoard Board;
+	/** Maillages de l'autel et du marchand, chargés avec l'arène. */
+	TMap<int32, TStrongObjectPtr<UStaticMesh>> MarkModels;
+	/** Rareté → son de prise d'une carte (loot_items.json > pickup_fx). */
+	TMap<FString, FString> TakeSounds;
+	/** Le niveau affiché vient de l'hôte : la prochaine hausse se fête. */
+	bool bLevelSeen = false;
 	/** Offre dont le choix est parti, en attente de la réponse de l'hôte. */
 	int32 AskedOffer = 0;
 	FBSNetCard AskedCard;

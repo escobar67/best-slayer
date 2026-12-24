@@ -59,6 +59,8 @@ public:
 	/** Reteinte tout ce qui luit (retour d'un héros du PvP à la couleur de son équipe). */
 	void Tint(const FLinearColor& InColor);
 	EBSMatchMark GetKind() const { return Kind; }
+	/** Porte ou Faille Instable ouverte ; bOutRift : à la lumière de la Faille. */
+	bool IsOpen(bool& bOutRift) const { bOutRift = bOpenRift; return bOpen; }
 
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -112,6 +114,7 @@ private:
 	float Age = 0.f;
 	float Opening = 0.f;
 	bool bOpen = false;
+	bool bOpenRift = false;
 	bool bBeam = true;
 	float FadeLeft = -1.f;
 	float FadeTime = 0.25f;

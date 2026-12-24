@@ -83,6 +83,8 @@ enum class EBSRunHudAlly : uint8 { Up, Down, Reviving, Away };
 struct FBSRunHudAlly
 {
 	int32 Slot = 0;
+	/** Nom choisi par le joueur ; vide : « J2 · Sévère ». */
+	FString Name;
 	FString Hero;
 	FString Art;
 	FBSMenuRect FaceUv{0.f, 0.f, 1.f, 1.f};

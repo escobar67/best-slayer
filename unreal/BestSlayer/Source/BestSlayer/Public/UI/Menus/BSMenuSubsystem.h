@@ -186,7 +186,7 @@ private:
 	void Pop();
 	/** Écran ouvert de ce genre ; nul sinon. */
 	/** Plus de retour possible : l'écran de reconnexion dit pourquoi, puis ramène à l'accueil. */
-	void EndReconnect(const FString& Why);
+	void EndReconnect(const FBSMenuOnlineNotice& Notice);
 	FBSMenuScreen* Shown(EBSMenuScreenKind Kind) const;
 	/** Ferme un écran où qu'il soit dans la pile. */
 	void Remove(EBSMenuScreenKind Kind);

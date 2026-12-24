@@ -1,6 +1,7 @@
 #include "Net/BSNetSubsystem.h"
 
 #include "Arena/BSArenaStage.h"
+#include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Blueprint/UserWidget.h"
 #include "Engine/Engine.h"
@@ -456,11 +457,21 @@ TArray<FBSMenuOnlineArg> UBSNetSubsystem::ArgsOf(const FBSNetNotice& Notice)
 
 FString UBSNetSubsystem::NameOf(int32 Slot) const
 {
-	for (const FBSNetPlayer& P : KnownPlayers)
-	{
-		if (P.Slot == Slot) { return BSNetName::Shown(P.Name, Slot); }
-	}
-	return BSNetName::Shown(FString(), Slot);
+	return BSNetName::Shown(ChosenNameOf(Slot), Slot);
+}
+
+bool UBSNetSubsystem::IsAway(int32 Slot) const
+{
+	if (HostWorld.IsValid()) { return HostWorld->IsAbsent(Slot); }
+	const FBSNetMate* Mate = GuestWorld.IsValid() ? GuestWorld->GetBoard().FindMate(Slot) : nullptr;
+	return Mate && Mate->bAway;
+}
+
+FString UBSNetSubsystem::ChosenNameOf(int32 Slot) const
+{
+	if (!IsOnline()) { return FString(); }
+	const FBSNetPlayer* Known = KnownPlayers.FindByPredicate([Slot](const FBSNetPlayer& P) { return P.Slot == Slot; });
+	return Known ? Known->Name : FString();
 }
 
 FString UBSNetSubsystem::Phrase(const FBSNetNotice& Notice)
@@ -1042,6 +1053,8 @@ void UBSNetSubsystem::ShowTeamSignal(const FBSNetSignal& Signal)
 	Fresh.AtS = FPlatformTime::Seconds();
 	Fresh.Id = ++SignalSerial;
 	Signals.Add(Fresh);
+	// Celui d'un allié s'entend aussi : il montre souvent ce que ce joueur ne regarde pas
+	if (UWorld* World = PlayWorld(); World && !SignalTuning.Sound.IsEmpty()) { UBSAudioSubsystem::Cue(World, SignalTuning.Sound, FVector::ZeroVector, FString(), false, false); }
 }
 
 AActor* UBSNetSubsystem::ActorOf(int32 EntityId) const

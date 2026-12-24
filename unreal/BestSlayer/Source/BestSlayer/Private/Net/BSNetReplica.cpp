@@ -5,6 +5,9 @@
 
 namespace BSNetReplicaSort
 {
+	/** Vitesse à laquelle le délai d'affichage suit la cadence des instantanés. */
+	constexpr double DelayTicksPerS = 6.0;
+
 	/** Même entité ? Un identifiant peut resservir après 65 535 créations. */
 	bool Same(const FBSNetEvent& Known, const FBSNetEvent& Sent)
 	{
@@ -25,6 +28,7 @@ FBSNetReplica::FBSNetReplica(const FBSNetConfig& InConfig, IBSNetReplicaView& In
 	, View(InView)
 	, bPvp(bInPvp)
 	, Delay((bInPvp ? FBSNetPvpRewind::InterpMs(InConfig, 0) : static_cast<double>(InConfig.InterpDelayMs)) / FBSNetClock::TickMs)
+	, DelayGoal(Delay)
 {
 }
 
@@ -105,7 +109,7 @@ void FBSNetReplica::NotePeriod(int64 Gap)
 	{
 		Shortest = G < Shortest ? G : Shortest;
 	}
-	Delay = FMath::Max(static_cast<double>(Config.PvpInterpDelayMs) / FBSNetClock::TickMs, 2.0 * static_cast<double>(Shortest));
+	DelayGoal = FMath::Max(static_cast<double>(bPvp ? Config.PvpInterpDelayMs : Config.InterpDelayMs) / FBSNetClock::TickMs, 2.0 * static_cast<double>(Shortest));
 }
 
 bool FBSNetReplica::OnSnapshot(const TArray<uint8>& Bytes, int64 NowMs)
@@ -122,7 +126,7 @@ bool FBSNetReplica::OnSnapshot(const TArray<uint8>& Bytes, int64 NowMs)
 		++Counters.Old;
 		return false;
 	}
-	if (bPvp && SnapshotTick >= 0)
+	if (SnapshotTick >= 0)
 	{
 		NotePeriod(Tick - SnapshotTick);
 	}
@@ -411,6 +415,9 @@ void FBSNetReplica::Advance(float DeltaSeconds, int64 NowMs)
 	{
 		return;
 	}
+	// Six ticks par seconde : le temps montré ralentit d'un dixième, sans reculer ni sauter
+	const double Step = BSNetReplicaSort::DelayTicksPerS * static_cast<double>(FMath::Max(DeltaSeconds, 0.f));
+	Delay += FMath::Clamp(DelayGoal - Delay, -Step, Step);
 	const double T = HostClock.RenderTick(NowMs, Delay);
 	FVector Pos = FVector::ZeroVector;
 	double Yaw = 0.0;

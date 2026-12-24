@@ -1507,9 +1507,10 @@ BS_TEST(FBSMenusReconnectTest, "BestSlayer.Menus.Reconnexion")
 	Gone.SetSeconds(30.f);
 	Wait(Gone, 1.f);
 	Gone.Input(EBSMenuInput::Back);
-	Gone.Fail(TEXT("L'hôte a quitté la partie."));
+	Gone.Fail(TEXT("L'hôte a quitté la partie."), true);
 	Wait(Gone, 0.3f);
 	BS_TRUE("raison à l'écran, question fermée", !Gone.GetConfirm().bOpen && ShowsText(Gone, TEXT("L'hôte a quitté")) && PaintFlaws(Gone, "reconnexion_finie").IsEmpty());
+	BS_TRUE("départ de l'hôte : pas une panne", ShowsText(Gone, TEXT("Partie terminée")) && !ShowsText(Gone, TEXT("Connexion perdue")));
 	BS_TRUE("le temps de lire", !Gone.HasEvent(TEXT("home")));
 	Gone.Input(EBSMenuInput::Accept);
 	Wait(Gone, 2.4f);

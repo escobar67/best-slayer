@@ -25,6 +25,15 @@
   Reproduire au cloud : `bash unreal/tools/cloud-tests/run.sh cour`, `python3 unreal/tools/arena/cour/check_cour.py`.
 - 2026-12-24 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **U73** : les deux Cours des Astres se nomment « · jour » et
   « · nuit » partout dans les menus (`UI/Menus/BSMenuCatalog`, heure lue dans `arena_maps.json`). **ATTEND LE PC** : compilation MSVC.
+- 2026-12-24 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **coop Unreal, écarts du contrôle AAA corrigés** (E62 à E68, S38 à S41,
+  U66 à U72, U74, V72, V73 ; brouillon vers `-cloud`). Chez l'invité : flèches, temps restant, sons, portes qui s'ouvrent, nom des alliés au-dessus
+  d'eux, esquive tardive comptée. IPv6 de secours sous Windows. Décisions N-41 à N-48. Dessin des flèches et de la série sorti de `BSMatchHud`
+  vers `UI/BSHudGuides`, commun aux deux HUD. Réglages de la coop : `unreal/BestSlayer/Data/coop.json` (à embarquer avec les autres `Data/`). **Fichiers communs touchés**, neutres en solo : `Match/BSMatch{Director,Heroes,HeroRig,Hud,Marker}`,
+  `Audio/BSAudioSubsystem`, `UI/Hud/BSRunHud{Board,Signals,Widget}`, `UI/Menus/BSMenu{End,Online,Subsystem}`, `Vfx/BSAaaHeroLook`.
+  **Attend le PC** : compilation MSVC ; un hôte Windows avec IPv6 publique, IPv4 et IPv6 joignables en même temps (chercher l'avertissement IPv6 au
+  journal) ; datagramme trop gros reçu sans bloquer la lecture ; noms des alliés lisibles dans les trois arènes ; piqué du Volant chez l'invité.
+  Hors périmètre : `fr.po` (« vous » à l'écran de chute et au bilan, contourné dans le code).
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh net match menus hud` et `bash unreal/tools/cloud-tests/check-engine.sh`.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **PvP, hub et forge, décor de la Fonderie, écrans de coop, effets AAA (suite)
   intégrés** (PR 492, 497, 529 à 534) sur `-cloud`, puis relecture contre MSVC de tout ce qui a changé depuis 240329bd. Corrigé : type incomplet dans
   `BSPvpDirector.h`, module `SignalProcessing`, os lus par `GetSocketTransform`, matières retenues sous le voile des ennemis. `matin.ps1` n'écarte

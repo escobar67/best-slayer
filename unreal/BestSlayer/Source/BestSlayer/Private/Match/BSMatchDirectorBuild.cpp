@@ -152,7 +152,7 @@ void ABSMatchDirector::TickTwins(float Dt)
 		const FVector Feet = FloorAt(Twins[0].At);
 		ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, Feet, static_cast<float>(Twins[0].AISeed % 360), MatchTwinWarnS, false, MatchTwinMarkScale);
 		Say(TEXT("Ils sont deux"), TEXT("Un second boss entre dans l'arène"), MatchThreatColor(1), true);
-		Sound(TEXT("match.group_spawn"), Feet);
+		TeamSound(TEXT("match.group_spawn"), false, Feet, true);
 		return;
 	}
 	TwinIn -= Dt;

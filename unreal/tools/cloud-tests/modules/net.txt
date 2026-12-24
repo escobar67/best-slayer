@@ -33,4 +33,12 @@ Private/Net/BSNetUpnp.cpp
 Private/Net/Tests/BSNetUpnpTest.cpp
 Private/Hero/Common/BSHeroStats.cpp
 Private/Net/BSNetMotion.cpp
+Private/Net/BSNetPlaces.cpp
+Private/Net/BSNetSounds.cpp
+Private/Net/BSNetFairPlay.cpp
+Private/Net/Tests/BSNetGuestViewTest.cpp
 Private/Net/Tests/BSNetMotionTest.cpp
+Private/Hero/Common/BSHeroBody.cpp
+Private/Combat/BSDashModel.cpp
+Private/Combat/BSCombatMath.cpp
+Private/Net/BSNetPlates.cpp

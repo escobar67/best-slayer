@@ -1,5 +1,6 @@
 #include "Match/BSMatchHeroes.h"
 
+#include "Combat/BSEnemyHit.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "Match/BSMatchBody.h"
@@ -23,6 +24,12 @@ namespace
 		Stand->BodyId = Id;
 		return Stand;
 	}
+
+	/** Coup retenu : l'attaquant le compte comme porté (son orbe éclate, son onde est passée), le héros le recevra dans un instant. */
+	bool MatchHoldsHit(const UBSMatchHeroRig* Rig, const FBSEnemyHitPacket& Packet)
+	{
+		return Rig && Rig->HoldHit && Rig->HoldHit(Packet);
+	}
 }
 
 ABSMatchFantassin::ABSMatchFantassin()
@@ -32,6 +39,7 @@ ABSMatchFantassin::ABSMatchFantassin()
 
 float ABSMatchFantassin::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 {
+	if (MatchHoldsHit(Rig, Packet)) { return Packet.Damage; }
 	FBSEnemyHitPacket Scaled = Packet;
 	Scaled.Damage *= Rig && !Packet.bDuel ? Rig->GetFantassinTakenMult() : 1.f;
 	return Super::ReceiveEnemyHit(Scaled);
@@ -44,6 +52,11 @@ ABSMatchSevere::ABSMatchSevere()
 	Stand = MatchHeroStand(*this, TEXT("severe"));
 }
 
+float ABSMatchSevere::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
+{
+	return MatchHoldsHit(Rig, Packet) ? Packet.Damage : Super::ReceiveEnemyHit(Packet);
+}
+
 ABSMatchDemain9::ABSMatchDemain9()
 {
 	Rig = UBSMatchHeroRig::Build(*this, TEXT("demain_9"), true);
@@ -51,11 +64,21 @@ ABSMatchDemain9::ABSMatchDemain9()
 	Stand = MatchHeroStand(*this, TEXT("demain_9"));
 }
 
+float ABSMatchDemain9::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
+{
+	return MatchHoldsHit(Rig, Packet) ? Packet.Damage : Super::ReceiveEnemyHit(Packet);
+}
+
 ABSMatchBreche::ABSMatchBreche()
 {
 	Rig = UBSMatchHeroRig::Build(*this, TEXT("breche"), true);
 	Model = MatchHeroModel(*this, TEXT("breche"));
 	Stand = MatchHeroStand(*this, TEXT("breche"));
+}
+
+float ABSMatchBreche::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
+{
+	return MatchHoldsHit(Rig, Packet) ? Packet.Damage : Super::ReceiveEnemyHit(Packet);
 }
 
 UClass* BSMatchHeroes::ClassFor(const FString& HeroId)
