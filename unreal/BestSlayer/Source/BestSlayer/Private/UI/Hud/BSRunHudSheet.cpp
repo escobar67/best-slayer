@@ -59,15 +59,35 @@ namespace BSRunHudSheetDetail
 		Y += 76.f;
 		BSMenuDraw::Section(C, X, Y, W, TEXT("Ressources"));
 		Y += 36.f;
+		// À quoi sert chaque ressource : dit tant que transformations et mutateurs gardent leur place dessous
+		const FBSMenuTextStyle Uses = BSMenuDraw::Body(18.f, BSMenuTint::Dim);
+		float Need = 0.f;
+		for (const FBSRunHudResource& R : V.Resources)
+		{
+			if (R.Count > 0) { Need += 40.f + 21.f * static_cast<float>(FMath::Min(C.Wrap(R.Usage, Uses, W - 40.f).Num(), 2)); }
+		}
+		for (const TArray<FBSRunHudMutator>* Lines : {&V.Forms, &V.Mutators})
+		{
+			Need += Lines->Num() > 0 ? 62.f : 0.f;
+			for (const FBSRunHudMutator& M : *Lines) { Need += 38.f + 23.f * static_cast<float>(FMath::Clamp(C.Wrap(M.Effect, BSMenuDraw::Body(18.f), W).Num(), 1, 2)); }
+		}
+		const bool bUses = Y + Need <= Bottom - 60.f;
 		bool bPurse = false;
 		for (const FBSRunHudResource& R : V.Resources)
 		{
 			if (R.Count <= 0) { continue; } // une ressource vide prend la place d'un mutateur
 			bPurse = true;
 			Fit(C, R.Icon, {X, Y - 20.f, 26.f, 26.f});
-			C.TextFit(X + 40.f, Y, W - 84.f, R.Label, BSMenuDraw::Body(19.f));
-			C.Text(X + W, Y, BSMenuFormat::GroupDigits(R.Count), BSMenuDraw::Number(20.f).Aligned(EBSMenuAlign::Right));
-			Y += 32.f;
+			// Le plafond se lit à côté du compte ; plein, la suite devient de l'XP : le nombre passe au cuivre
+			const FString Cap = R.Cap > 0 ? FString(TEXT(" / ")) + BSMenuFormat::GroupDigits(R.Cap) : FString();
+			const FBSMenuTextStyle CapStyle = BSMenuDraw::Body(18.f, BSMenuTint::Dim).Aligned(EBSMenuAlign::Right);
+			const FBSMenuTextStyle CountStyle = BSMenuDraw::Number(20.f, R.Cap > 0 && R.Count >= R.Cap ? BSMenuTint::Copper : BSMenuTint::Ink).Aligned(EBSMenuAlign::Right);
+			const FString Count = BSMenuFormat::GroupDigits(R.Count);
+			const float CapW = C.TextWidth(Cap, CapStyle);
+			C.TextFit(X + 40.f, Y, W - 54.f - CapW - C.TextWidth(Count, CountStyle), R.Label, BSMenuDraw::Body(19.f));
+			if (!Cap.IsEmpty()) { C.Text(X + W, Y, Cap, CapStyle); }
+			C.Text(X + W - CapW, Y, Count, CountStyle);
+			Y += bUses && !R.Usage.IsEmpty() ? C.Paragraph(X + 40.f, Y + 22.f, W - 40.f, R.Usage, Uses, 21.f, 2) - Y + 15.f : 32.f;
 		}
 		if (!bPurse)
 		{
@@ -79,16 +99,21 @@ namespace BSRunHudSheetDetail
 		{
 			const TArray<FBSRunHudMutator>& Lines = Pass == 0 ? V.Forms : V.Mutators;
 			Y += 26.f;
-			if (Y > Bottom - 100.f) { break; }
+			if (Y > Bottom - 130.f) { break; }
 			BSMenuDraw::Section(C, X, Y, W, Pass == 0 ? TEXT("Transformations") : TEXT("Mutateurs"));
 			Y += 36.f;
 			if (Lines.Num() == 0) { C.Text(X, Y, FString(TEXT("Aucun")), BSMenuDraw::Body(19.f, BSMenuTint::Dim)); }
 			for (const FBSRunHudMutator& M : Lines)
 			{
-				if (Y > Bottom - 60.f) { break; }
+				if (Y > Bottom - 90.f) { break; }
 				C.TextFit(X, Y, W, M.Name, BSMenuDraw::Strong(20.f, M.Color));
 				Y = C.Paragraph(X, Y + 25.f, W, M.Effect, BSMenuDraw::Body(18.f), 23.f, 2) + 13.f;
 			}
+		}
+		if (V.Rerolls >= 0)
+		{
+			C.Text(X, Bottom - 30.f, FString(TEXT("Relances de cartes")), BSMenuDraw::Body(18.f, BSMenuTint::Dim));
+			C.Text(X + W, Bottom - 30.f, FString::FromInt(V.Rerolls), BSMenuDraw::Number(18.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Right));
 		}
 		if (!V.Seed.IsEmpty())
 		{

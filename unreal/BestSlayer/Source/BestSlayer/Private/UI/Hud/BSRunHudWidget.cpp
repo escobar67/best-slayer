@@ -18,6 +18,8 @@
 #include "Match/BSMatchPlayerController.h"
 #include "Net/BSNetSubsystem.h"
 #include "Progression/BSProgressionSubsystem.h"
+#include "Tutorial/BSTutorialKeys.h"
+#include "Tutorial/BSTutorialModel.h"
 #include "UI/BSOfferScreenWidget.h"
 #include "UI/Hud/BSRunHudFill.h"
 #include "UI/Menus/BSMenuDataLoader.h"
@@ -102,6 +104,17 @@ void UBSRunHudWidget::LoadData()
 		T.SlotsW = L.SlotRight + 3.f * L.SlotPx + 76.f; // trois cases, deux écarts de 26 px et une marge
 	}
 	Board.Configure(T, Catalog.Texts);
+	BSTutorial::SetKeySource([](const FString& Action, bool bPad)
+	{
+		const UBSSettingsSubsystem* Kept = UBSSettingsSubsystem::Get();
+		return Kept != nullptr ? BSTutorialKeys::Label(Kept->GetStore().GetBindings(), Kept->GetKnownLayout(), Action, bPad) : FString();
+	});
+	// Aide des touches des premières parties ; le tutoriel ne compte pas
+	if (BSMenuDataLoader::LoadProfile().Games < Files.Hud.IntOr(TEXT("controls_hint.max_matches"), 3)
+		&& BSFlatJsonLoader::LoadDataFile(TEXT("tutorial.json"), Lessons, Errors))
+	{
+		Board.ShowKeys(Files.Hud.NumberOr(TEXT("controls_hint.show_s"), 25.f), Files.Hud.NumberOr(TEXT("controls_hint.fade_s"), 0.6f), Files.Hud.NumberOr(TEXT("controls_hint.top_px"), 96.f));
+	}
 }
 
 void UBSRunHudWidget::Listen(UBSProgressionSubsystem& Progress)
@@ -327,7 +340,15 @@ void UBSRunHudWidget::FillView(const ABSMatchDirector& D, const ABSMatchPlayerCo
 	View.Resources = BSRunHudFill::Resources(Player->Wallet, Progress.GetData().Wallet, {TEXT("gold")}, false);
 	View.Offers = Progress.PendingCount();
 	View.OfferKey = UBSSettingsSubsystem::Get() != nullptr ? UBSSettingsSubsystem::Get()->KeyLabel(TEXT("open_offer"), PC.IsOnGamepad()) : FString();
-	View.bQuiet = D.GetStall() != nullptr;
+	View.BossOffers = Progress.PendingBossCount();
+	View.Rerolls = Progress.RerollsLeft();
+	View.Keys.Reset();
+	if (Board.KeysShown() > 0.f)
+	{
+		const bool bPad = PC.IsOnGamepad();
+		View.Keys = BSRunHudFill::KeyRows(Lessons, Catalog.Texts, [bPad](const TArray<FString>& Actions) { return BSTutorial::KeyNames(Actions, bPad); });
+	}
+	View.bQuiet = D.GetHudStall() != nullptr;
 	if (const UBSMatchHudWidget* M = Main.Get())
 	{
 		const FBSRunHudGaugeLayout L = M->GaugeLayout();
@@ -366,6 +387,7 @@ void UBSRunHudWidget::FillSheet(const ABSMatchDirector& D, const UBSProgressionS
 	}
 	Sheet.Resources = BSRunHudFill::Resources(Player->Wallet, Progress.GetData().Wallet, TArray<FString>(), true);
 	Sheet.Mutators = BSRunHudFill::Active(Run->Mutators());
+	Sheet.Rerolls = Progress.RerollsLeft();
 	Sheet.Seed = BSMenuSeed::Encode(D.Seed);
 	Sheet.Items = View.Items;
 	if (const FBSHeroStats* Stats = Progress.StatsOf(Progress.LocalSlot))

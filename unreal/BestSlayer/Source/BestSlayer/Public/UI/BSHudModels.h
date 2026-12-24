@@ -32,6 +32,9 @@ struct BESTSLAYER_API FBSHudTuning
 	// hud.json > offer_screen : le HUD s'efface sous les cartes
 	float OfferFadeOutS = 0.15f;
 	float OfferFadeInS = 0.25f;
+	// hud.json > ko_skill_bar : au K.O., les compétences laissent voir le corps du héros
+	float KoFadeOutS = 0.25f;
+	float KoFadeInS = 0.35f;
 	// hud.json : taille et opacité (R8)
 	float HudScaleDefault = 1.f;
 	float HudScaleMin = 0.75f;

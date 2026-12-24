@@ -166,6 +166,7 @@ void FBSMenuHome::BuildMain(TArray<FBSMenuItem>& Out) const
 	Minor(TEXT("court"), T(TEXT("menu.court")));
 	Minor(TEXT("credits"), T(TEXT("menu.credits")));
 	Minor(TEXT("practice"), T(TEXT("menu.practice")), T(TEXT("menu.practice_tag")));
+	if (!Catalog.BugUrl.IsEmpty()) { Minor(TEXT("bug"), T(TEXT("menu.report_bug"))); }
 }
 
 void FBSMenuHome::BuildHero(TArray<FBSMenuItem>& Out) const
@@ -537,6 +538,17 @@ void FBSMenuHome::PaintMain(IBSMenuCanvas& C) const
 				FString::FromInt(Profile.BestLevel)});
 		C.Text(Margin, Foot, Line, BSMenuDraw::Body(18.f, Dim));
 	}
+	if (!Catalog.DataNotice.IsEmpty())
+	{
+		// Rien n'est bloqué : le joueur sait seulement quel fichier est en cause
+		const FBSMenuTextStyle Say = BSMenuDraw::Body(19.f, SteelLight);
+		const float NoticeW = 560.f;
+		const TArray<FString> Rows = C.Wrap(Catalog.DataNotice, Say, NoticeW - 48.f);
+		const FBSMenuRect R{W - 72.f - NoticeW, 72.f, NoticeW, 34.f + 27.f * static_cast<float>(Rows.Num())};
+		C.Box(R, InkGround.WithA(0.82f));
+		C.Box({R.X, R.Y, 3.f, R.H}, Copper);
+		for (int32 I = 0; I < Rows.Num(); ++I) { C.Text(R.X + 26.f, R.Y + 36.f + 27.f * static_cast<float>(I), Rows[I], Say); }
+	}
 }
 
 void FBSMenuHome::PaintArt(IBSMenuCanvas& C) const
@@ -680,9 +692,9 @@ void FBSMenuHome::PaintHints(IBSMenuCanvas& C) const
 	{
 		BSMenuDraw::KeyHintRight(C, X, Y, FString(Env.bPad ? TEXT("Y") : TEXT("Tab")), bCombos ? FString(TEXT("Kit")) : T(TEXT("pause.combos")));
 	}
-	if (Phase == EBSMenuHomePhase::Main && !Profile.Version.IsEmpty())
+	if (Phase == EBSMenuHomePhase::Main && !Catalog.Version.IsEmpty())
 	{
-		C.Text(X, Y, Profile.Version, BSMenuDraw::Body(18.f, Dim.WithA(0.75f)).Aligned(EBSMenuAlign::Right));
+		C.Text(X, Y, Catalog.Version, BSMenuDraw::Body(18.f, Dim.WithA(0.75f)).Aligned(EBSMenuAlign::Right));
 	}
 }
 
@@ -694,7 +706,32 @@ void FBSMenuCredits::Rebuild()
 	Close.Kind = EBSMenuItemKind::Button;
 	Close.Tag = Env.bPad ? TEXT("B") : TEXT("Échap");
 	Close.Rect = {Width - 72.f - 240.f, 70.f, 240.f, 56.f};
-	Page.Set({Close}, TEXT("close"));
+	TArray<FBSMenuItem> Items;
+	if (Catalog.Licenses.Num() > 0)
+	{
+		FBSMenuItem Full;
+		Full.Id = TEXT("licenses");
+		Full.Label = T(bLicenses ? TEXT("credits.engine_hide") : TEXT("credits.engine_show"));
+		Full.Kind = EBSMenuItemKind::Button;
+		Full.Rect = {Close.Rect.X - 16.f - 300.f, 70.f, 300.f, 56.f};
+		Items.Add(Full);
+	}
+	Items.Add(Close);
+	Page.Set(Items, TEXT("close"));
+}
+
+void FBSMenuCredits::OnAccept(const FBSMenuItem& Item)
+{
+	if (Item.Id != FString(TEXT("licenses")))
+	{
+		OnBack();
+		return;
+	}
+	bLicenses = !bLicenses;
+	bGoToLicenses = bLicenses;
+	if (!bLicenses) { Target = FMath::Min(Target, FMath::Max(LicensesAt - 800.f, 0.f)); }
+	Sound(EBSMenuSound::Mode);
+	Rebuild();
 }
 
 void FBSMenuCredits::ScrollBy(float Px)
@@ -719,6 +756,11 @@ void FBSMenuCredits::OnWheel(float Delta)
 
 void FBSMenuCredits::OnTick(float Dt)
 {
+	if (bGoToLicenses && ContentHeight > LicensesAt + 800.f)
+	{
+		bGoToLicenses = false;
+		Target = FMath::Max(LicensesAt - 60.f, 0.f);
+	}
 	Scroll = Env.bReduceMotion ? Target : Scroll + (Target - Scroll) * FMath::Min(Dt * 14.f, 1.f);
 }
 
@@ -760,6 +802,21 @@ void FBSMenuCredits::OnPaint(IBSMenuCanvas& C) const
 			Y += 16.f;
 		}
 		Y += 34.f;
+	}
+	LicensesAt = Y + Scroll - Top;
+	if (bLicenses)
+	{
+		Line(FString(TEXT("Licences des polices, en entier")), BSMenuDraw::Title(40.f), 46.f);
+		for (const FBSMenuCreditEntry& E : Catalog.Licenses)
+		{
+			Line(E.Title, BSMenuDraw::Strong(22.f), 34.f);
+			for (const FString& Paragraph : E.Lines)
+			{
+				Line(Paragraph, BSMenuDraw::Body(18.f, Soft), 25.f);
+				Y += 10.f;
+			}
+			Y += 30.f;
+		}
 	}
 	ContentHeight = Y + Scroll - Top;
 	C.Text(X, 120.f, T(TEXT("credits.title")), BSMenuDraw::Title(64.f));

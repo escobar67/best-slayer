@@ -331,7 +331,42 @@ namespace BSMenuCatalogDetail
 		}
 	}
 
-	void BuildCredits(const FBSFlatJson& J, FBSMenuCatalog& Out)
+	/** Mentions exigées par Epic dans les crédits (EULA d'Unreal Engine, « Proprietary Notices and Attribution »), mot pour mot. */
+	FBSMenuCreditEntry UnrealEntry(int32 Year)
+	{
+		FBSMenuCreditEntry E;
+		E.Title = TEXT("Unreal® Engine");
+		E.Lines.Add(TEXT("Best Slayer uses the Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere."));
+		E.Lines.Add(FString(TEXT("Unreal® Engine, Copyright 1998 – ")) + FString::FromInt(Year) + FString(TEXT(", Epic Games, Inc. All rights reserved.")));
+		return E;
+	}
+
+	void BuildLicenses(const FBSMenuFiles& Files, FBSMenuCatalog& Out)
+	{
+		const int32 N = Files.Credits.ArrayNum(TEXT("license_files"));
+		for (int32 I = 0; I < N && I < Files.LicenseTexts.Num(); ++I)
+		{
+			FBSMenuCreditEntry E;
+			E.Title = Files.Credits.TextOr(Path(FBSFlatJson::Key(TEXT("license_files"), I), TEXT("title")), FString());
+			E.Lines = BSMenuCatalog::Paragraphs(Files.LicenseTexts[I]);
+			if (E.Lines.Num() > 0) { Out.Licenses.Add(E); }
+		}
+	}
+
+	void BuildVersion(const FBSMenuFiles& Files, FBSMenuCatalog& Out)
+	{
+		const FString Version = Files.Alpha.TextOr(TEXT("version"), FString());
+		if (!Version.IsEmpty())
+		{
+			Out.Version = Out.Texts.Format(TEXT("menu.version_label"), {Version, FString::FromInt(Files.Alpha.IntOr(TEXT("build"), 0)), FString::FromInt(Files.DataVersion)});
+		}
+		Out.BugUrl = BSMenuCatalog::BugUrl(Files.Alpha, Files.DataVersion);
+		FString Names;
+		for (const FString& Name : Files.Damaged) { Names = Names.IsEmpty() ? Name : Names + FString(TEXT(", ")) + Name; }
+		if (!Names.IsEmpty()) { Out.DataNotice = Out.Texts.Format(TEXT("menu.data_degraded"), {Names}); }
+	}
+
+	void BuildCredits(const FBSFlatJson& J, int32 Year, FBSMenuCatalog& Out)
 	{
 		const int32 N = J.ArrayNum(TEXT("sections"));
 		for (int32 I = 0; I < N; ++I)
@@ -346,6 +381,12 @@ namespace BSMenuCatalogDetail
 				const FString Row = FBSFlatJson::Key(List, K);
 				FBSMenuCreditEntry E;
 				E.Title = J.TextOr(Path(Row, TEXT("name")), FString());
+				if (E.Title.StartsWith(TEXT("Godot")))
+				{
+					// credits.json est commun aux deux versions du jeu : ici, le moteur est Unreal
+					S.Entries.Add(UnrealEntry(Year));
+					continue;
+				}
 				const FString Author = J.TextOr(Path(Row, TEXT("author")), FString());
 				const FString Role = J.TextOr(Path(Row, TEXT("role")), FString());
 				const FString License = J.TextOr(Path(Row, TEXT("license")), FString());
@@ -475,6 +516,48 @@ FBSMenuAvailability BSMenuCatalog::FullGame(const TArray<FString>& Maps)
 	return A;
 }
 
+FString BSMenuCatalog::BugUrl(const FBSFlatJson& Alpha, int32 DataVersion)
+{
+	const FString Base = Alpha.TextOr(TEXT("bug_report_url"), FString());
+	// L'adresse vient d'un fichier : rien d'autre qu'une page web sûre ne s'ouvre d'ici
+	if (!Base.StartsWith(TEXT("https://"))) { return FString(); }
+	const auto Safe = [](const FString& Text)
+	{
+		return Text.Replace(TEXT("%"), TEXT("%25")).Replace(TEXT(" "), TEXT("%20")).Replace(TEXT("&"), TEXT("%26")).Replace(TEXT("#"), TEXT("%23")).Replace(TEXT("+"), TEXT("%2B")).Replace(TEXT("\""), TEXT("%22"));
+	};
+	const FString Asked = Alpha.TextOr(TEXT("bug_report_version_param"), FString());
+	const FString Id = Alpha.TextOr(TEXT("version"), FString(TEXT("?"))) + FString(TEXT("-b")) + FString::FromInt(Alpha.IntOr(TEXT("build"), 0)) + FString(TEXT("-d")) + FString::FromInt(DataVersion);
+	return Base + FString(Base.Contains(TEXT("?")) ? TEXT("&") : TEXT("?")) + Safe(Asked.IsEmpty() ? FString(TEXT("version")) : Asked) + FString(TEXT("=")) + Safe(Id);
+}
+
+TArray<FString> BSMenuCatalog::Paragraphs(const TArray<FString>& Lines)
+{
+	TArray<FString> Out;
+	FString Now;
+	const auto Close = [&Out, &Now]()
+	{
+		if (!Now.IsEmpty()) { Out.Add(Now); }
+		Now = FString();
+	};
+	for (const FString& Raw : Lines)
+	{
+		FString Line = Raw.Replace(TEXT("\r"), TEXT("")).Replace(TEXT("\t"), TEXT(" "));
+		while (Line.StartsWith(TEXT(" "))) { Line = Line.Mid(1, Line.Len() - 1); }
+		while (Line.EndsWith(TEXT(" "))) { Line = Line.Mid(0, Line.Len() - 1); }
+		if (Line.IsEmpty() || Line.StartsWith(TEXT("-----")))
+		{
+			Close();
+			continue;
+		}
+		Now = Now.IsEmpty() ? Line : Now + FString(TEXT(" ")) + Line;
+		// « PREAMBLE », « DEFINITIONS »… : un titre reste seul sur sa ligne
+		if (Line == FString(TEXT("PREAMBLE")) || Line == FString(TEXT("DEFINITIONS")) || Line == FString(TEXT("PERMISSION & CONDITIONS")) || Line == FString(TEXT("TERMINATION"))
+			|| Line == FString(TEXT("DISCLAIMER"))) { Close(); }
+	}
+	Close();
+	return Out;
+}
+
 bool BSMenuCatalog::Build(const FBSMenuFiles& Files, const FBSMenuAvailability& Available, FBSMenuCatalog& Out, TArray<FString>& Errors)
 {
 	using namespace BSMenuCatalogDetail;
@@ -488,6 +571,8 @@ bool BSMenuCatalog::Build(const FBSMenuFiles& Files, const FBSMenuAvailability& 
 	BuildChoices(Files, Available, Out, Errors);
 	BuildEnd(Files.Hud, Out);
 	BuildMeta(Files.Meta, Available, Out);
-	BuildCredits(Files.Credits, Out);
+	BuildCredits(Files.Credits, Files.Year, Out);
+	BuildLicenses(Files, Out);
+	BuildVersion(Files, Out);
 	return Out.Heroes.Num() > 0 && Out.Texts.Num() > 0;
 }

@@ -24,6 +24,7 @@ Private/UI/Menus/BSMenuPage.cpp
 Private/UI/Menus/BSMenuPause.cpp
 Private/UI/Menus/BSMenuSeed.cpp
 Private/UI/Menus/BSMenuTexts.cpp
+Private/UI/Hud/BSMerchantScreen.cpp
 Private/UI/Hud/BSRunHudBoard.cpp
 Private/UI/Hud/BSRunHudFill.cpp
 Private/UI/Hud/BSRunHudGauges.cpp

@@ -5,6 +5,7 @@
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
+#include "UI/Hud/BSMerchantScreen.h"
 #include "UI/Hud/BSRunHudFill.h"
 #include "UI/Hud/BSRunHudGauges.h"
 #include "UI/Hud/BSRunHudSheet.h"
@@ -258,6 +259,14 @@ namespace BSRunHudTestUtil
 				if (E.Text) { Out.AddText(E.Key, E.Text); } else { Out.AddNumber(E.Key, E.Number); }
 			}
 		}
+		const auto Shared = BSMenuFixture::Files().find(File);
+		if (Out.Entries.Num() == 0 && Shared != BSMenuFixture::Files().end())
+		{
+			for (const BSMenuFixture::FEntry& E : Shared->second)
+			{
+				if (E.Text) { Out.AddText(E.Key, E.Text); } else { Out.AddNumber(E.Key, E.Number); }
+			}
+		}
 #else
 		TArray<FString> LoadErrors;
 		BSFlatJsonLoader::LoadDataFile(FString(ANSI_TO_TCHAR(File)), Out, LoadErrors);
@@ -410,6 +419,23 @@ namespace BSRunHudTestUtil
 		static const TArray<FString> B = {TEXT("lame_aiguisee"), TEXT("lame_aiguisee"), TEXT("puissance_rare"), TEXT("bottes_legeres"), TEXT("oeil_chasseur"), TEXT("frenesie"),
 			TEXT("blade_count_epique"), TEXT("armure_rare"), TEXT("boomerang_jumeau"), TEXT("vitalite_legendaire"), TEXT("recharge_rare")};
 		return B;
+	}
+
+	// Premier défaut d'un écran : image absente, texte non rempli ou hors de l'écran ; vide si tout va bien
+	inline FString Fault(const FRecorder& C, const char* Name)
+	{
+		C.Save(Name);
+		FString Out;
+		if (C.MissingImages.Num() > 0) { Out = FString(TEXT("image absente : ")) + C.MissingImages[0]; }
+		for (const FRecorder::FLine& L : C.Lines)
+		{
+			const bool bRaw = L.Text.Contains(TEXT("{")) || L.Text.Contains(TEXT("%s")) || L.Text.Contains(TEXT("%d"));
+			if (Out.IsEmpty() && (bRaw || L.X < -1.f || L.X + L.W > C.Width() + 1.f)) { Out = FString(TEXT("texte : ")) + L.Text; }
+		}
+#if defined(BS_CLOUD_TESTS)
+		if (!Out.IsEmpty()) { std::printf("  %s : %s\n", Name, *Out); }
+#endif
+		return Out;
 	}
 }
 
@@ -877,22 +903,6 @@ BS_TEST(FBSRunHudSignalsTest, "BestSlayer.Interface.TeamSignals")
 BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 {
 	using namespace BSRunHudTestUtil;
-	// Premier défaut d'un écran : image absente, texte non rempli ou hors de l'écran ; vide si tout va bien
-	const auto Fault = [](FRecorder& C, const char* Name)
-	{
-		C.Save(Name);
-		FString Out;
-		if (C.MissingImages.Num() > 0) { Out = FString(TEXT("image absente : ")) + C.MissingImages[0]; }
-		for (const FRecorder::FLine& L : C.Lines)
-		{
-			const bool bRaw = L.Text.Contains(TEXT("{")) || L.Text.Contains(TEXT("%s")) || L.Text.Contains(TEXT("%d"));
-			if (Out.IsEmpty() && (bRaw || L.X < -1.f || L.X + L.W > C.Width() + 1.f)) { Out = FString(TEXT("texte : ")) + L.Text; }
-		}
-#if defined(BS_CLOUD_TESTS)
-		if (!Out.IsEmpty()) { std::printf("  %s : %s\n", Name, *Out); }
-#endif
-		return Out;
-	};
 	FPlay P(TEXT("fantassin"), Build());
 	for (const float W : {1920.f, 1440.f, 2520.f})
 	{
@@ -901,6 +911,8 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 		B.Configure(FBSRunHudTuning(), World().Menu.Texts);
 		FBSRunHudView V = HudView(P);
 		V.Offers = 2;
+		V.BossOffers = 1;
+		V.Rerolls = 2;
 		V.OfferKey = TEXT("C");
 		for (int32 I = 0; I < 3; ++I)
 		{
@@ -978,6 +990,7 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 		S.Resources = BSRunHudFill::Resources(P.Run.Player(1)->Wallet, World().Data.Wallet, {}, true);
 		S.Stats = P.Rows();
 		S.Seed = TEXT("K7QF-92MD");
+		S.Rerolls = 2;
 		S.Key = TEXT("Tab");
 		for (int32 I = 0; I < 3 && I < World().Data.Mutators.Mutators.Num(); ++I)
 		{
@@ -1009,7 +1022,9 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 			B.Configure(FBSRunHudTuning(), World().Menu.Texts);
 			FBSRunHudView V = HudView(P);
 			V.Offers = 3;
-			V.OfferKey = TEXT("C");
+			V.BossOffers = 2;
+			V.Rerolls = 12;
+			V.OfferKey = TEXT("Souris 4");
 			for (int32 I = 0; I < 90; ++I) { B.Update(V, 1.f / 60.f); }
 			FRecorder Row(W);
 			B.Paint(Row, 1.f, Zoom);
@@ -1112,3 +1127,105 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 }
 
 #endif
+
+BS_TEST(FBSRunHudKeysTest, "BestSlayer.Interface.FirstMatchKeys")
+{
+	using namespace BSRunHudTestUtil;
+	FPlay P(TEXT("fantassin"), {});
+	bool bRemapped = false;
+	const auto KeysOf = [&bRemapped](const TArray<FString>& Actions)
+	{
+		TArray<FString> Out;
+		if (Actions.Contains(TEXT("move_forward"))) { Out.Add(TEXT("ZQSD")); }
+		else if (Actions.Contains(TEXT("dash"))) { Out.Add(bRemapped ? TEXT("Ctrl") : TEXT("Maj")); }
+		else { Out.Add(Actions.Contains(TEXT("jump")) ? TEXT("Espace") : (Actions.Contains(TEXT("attack")) ? TEXT("Clic G") : (Actions.Contains(TEXT("ultimate")) ? TEXT("E") : (Actions.Contains(TEXT("interact")) ? TEXT("F") : TEXT("Clic D"))))); }
+		return Out;
+	};
+	const FBSFlatJson Lessons = Json("tutorial.json");
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		bRemapped = false;
+		FBSRunHudBoard B;
+		B.Configure(FBSRunHudTuning(), World().Menu.Texts);
+		FBSRunHudView V = HudView(P);
+		V.Keys = BSRunHudFill::KeyRows(Lessons, World().Menu.Texts, KeysOf);
+		BS_EQ("sept gestes", V.Keys.Num(), 7);
+		B.Update(V, 0.1f);
+		FRecorder Never(W);
+		B.Paint(Never, 1.f, 1.f);
+		BS_FALSE("quatrième partie : rien", Never.HasText(TEXT("Se déplacer")));
+		B.ShowKeys(25.f, 0.6f, 96.f);
+		B.Update(V, 1.f);
+		FRecorder C(W);
+		B.Paint(C, 1.f, 1.f);
+		BS_TRUE("premières parties : montrée", C.HasText(TEXT("Se déplacer")) && C.HasText(TEXT("Maj")));
+		BS_TRUE("aide lisible", Fault(C, W < 1500.f ? "hub_partie_aide_4_3" : (W > 2000.f ? "hub_partie_aide_21_9" : "hub_partie_aide")).IsEmpty());
+		bRemapped = true;
+		V.Keys = BSRunHudFill::KeyRows(Lessons, World().Menu.Texts, KeysOf);
+		for (int32 I = 0; I < 20; ++I) { B.Update(V, 0.f); }
+		FRecorder Now(W);
+		B.Paint(Now, 1.f, 1.f);
+		BS_TRUE("suit le réglage, et la pause ne la fait pas passer", Now.HasText(TEXT("Ctrl")) && !Now.HasText(TEXT("Maj")));
+		for (int32 I = 0; I < 26; ++I) { B.Update(V, 1.f); }
+		BS_NEAR("partie au bout de 25 s", B.KeysShown(), 0.f, 0.001f);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSRunHudStallTest, "BestSlayer.Interface.MerchantStall")
+{
+	using namespace BSRunHudTestUtil;
+	FBSMerchantView V;
+	V.Gold = 120;
+	const TArray<FString> Ids = {TEXT("lame_aiguisee"), TEXT("vitalite_legendaire"), TEXT("frenesie")};
+	for (int32 I = 0; I < 3; ++I)
+	{
+		const FBSItemDef* D = World().Data.Items.Find(Ids[I]);
+		BS_TRUE("objet connu", D != nullptr);
+		FBSMerchantRow R;
+		R.Name = D->Name;
+		R.Rarity = D->Rarity;
+		R.Description = D->Description;
+		R.Emblem = BSRunHudFill::Item(*D, 1, World().Art).Emblem;
+		R.Price = I == 0 ? 45 : (I == 1 ? 260 : 80);
+		R.Discount = I == 0 ? 0.45 : 0.0;
+		R.Curse = I == 2 ? FString(TEXT("−15 % de points de vie maximum")) : FString();
+		R.Pitch = TEXT("Tombé d'un convoi. Presque pas servi.");
+		V.Rows.Add(R);
+	}
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		FBSMerchantScreen S(World().Menu.Texts, V);
+		S.Resize(W);
+		S.Tick(0.05f);
+		S.Input(EBSMenuInput::Accept);
+		BS_FALSE("la touche qui ouvre n'achète rien", S.HasEvent(TEXT("buy")));
+		for (int32 I = 0; I < 60; ++I) { S.Tick(1.f / 60.f); }
+		FRecorder C(W);
+		S.Paint(C);
+		BS_TRUE("rareté écrite", C.HasText(BSMenuFormat::Upper(BSMenuRarity::Name(V.Rows[0].Rarity))));
+		BS_TRUE("remise écrite", C.HasText(TEXT("−45 %")));
+		BS_TRUE("inconvénient écrit", C.HasText(TEXT("Maudit : ")));
+		BS_TRUE("manque dit", C.HasText(TEXT("Il manque 140 or")));
+		BS_TRUE("étal lisible", Fault(C, W < 1500.f ? "hub_partie_etal_4_3" : (W > 2000.f ? "hub_partie_etal_21_9" : "hub_partie_etal")).IsEmpty());
+		S.Input(EBSMenuInput::Accept);
+		BS_TRUE("achat demandé", S.HasEvent(TEXT("buy")));
+		FBSMerchantView After = V;
+		After.Gold = 75;
+		After.Rows[0].bSold = true;
+		S.SetView(After);
+		S.Answer(FString());
+		FRecorder Sold(W);
+		S.Paint(Sold);
+		BS_TRUE("vendu", Sold.HasText(TEXT("Vendu")) && S.GetStatus() == FString(TEXT("Affaire conclue.")));
+		BS_FALSE("le choix quitte l'article vendu", S.GetPage().FocusId() == FString(TEXT("buy.0")));
+		S.Events.Reset();
+		S.Input(EBSMenuInput::Accept);
+		BS_FALSE("un double appui ne paie pas l'article suivant", S.HasEvent(TEXT("buy")));
+		for (int32 I = 0; I < 30; ++I) { S.Tick(1.f / 60.f); }
+		S.Input(EBSMenuInput::Back);
+		BS_TRUE("sortie", S.HasEvent(TEXT("close")));
+	}
+	BS_TRUE("mot de la coop", BSMerchantWords::RarityAndDiscount(TEXT("super_rare"), 0.45) == FString(TEXT("Super rare  ·  −45 %")));
+	BS_PASS;
+}

@@ -4,7 +4,9 @@
 #include "BestSlayer.h"
 #include "InputCoreTypes.h"
 #include "Match/BSMatchPlayerController.h"
+#include "Engine/World.h"
 #include "Menus/BSMenuSlateCanvas.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 
 void UBSOfferScreenWidget::NativeOnInitialized()
 {
@@ -282,6 +284,15 @@ FReply UBSOfferScreenWidget::NativeOnKeyDown(const FGeometry& InGeometry, const 
 	}
 	const FKey K = InKeyEvent.GetKey();
 	bGamepadLast = K.IsGamepadKey();
+	if (K == EKeys::Escape || K == EKeys::Gamepad_Special_Right)
+	{
+		// Menu pause par-dessus ; à sa fermeture, les mêmes cartes reprennent la main (ABSCombatHud::HoldOfferInput)
+		UBSMenuSubsystem* Menus = GetWorld() != nullptr ? GetWorld()->GetSubsystem<UBSMenuSubsystem>() : nullptr;
+		StickLeftX = 0.f; // stick tenu au moment de la pause : le choix ne défile pas dessous
+		StickRightX = 0.f;
+		if (Menus != nullptr && !InKeyEvent.IsRepeat()) { Menus->OpenPauseOverCards(); }
+		return FReply::Handled();
+	}
 	// Une touche tenue (saut, attaque) ne choisit jamais : elle prolonge le verrou, comme dans levelup_ui.gd
 	// Clavier AZERTY : sans Maj, la rangée des chiffres donne « & », « é » et « " »
 	const bool bFirst = K == EKeys::One || K == EKeys::NumPadOne || K == EKeys::Ampersand;
