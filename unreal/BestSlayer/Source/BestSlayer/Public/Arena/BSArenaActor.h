@@ -60,6 +60,8 @@ struct BESTSLAYER_API FBSArenaRenderCalibration
 	float MoonYawDeg = 1000.f;
 	/** Contre-lumière des personnages dans cette arène (lux) ; négatif : valeur commune de presentation.json > character_fill. */
 	float CharacterFillLux = -1.f;
+	/** Appoint des personnages seuls, dans le sens de la lune (`character_key_lux`, lux) ; 0 = aucun. */
+	float CharacterKeyLux = 0.f;
 	/** Teinte des lampes d'arcade avec le décor modélisé (`alcove_color`) ; alpha 0 = celle de arena_<carte>.json. */
 	FLinearColor AlcoveColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
 	/** Même règle pour les feux (`fire_color` : braseros et haut-fourneau) et la porte du boss (`door_color`). */
@@ -139,6 +141,7 @@ public:
 	bool IsBuilt() const { return bBuilt; }
 	/** Contre-lumière des personnages propre à cette arène (lux) ; négatif : valeur commune. */
 	float GetCharacterFillLux() const { return Calib.CharacterFillLux; }
+	float GetCharacterKeyLux() const { return Calib.CharacterKeyLux; }
 
 	/** Erreurs de la dernière construction (JSON manquant…). */
 	const TArray<FString>& GetBuildErrors() const { return BuildErrors; }

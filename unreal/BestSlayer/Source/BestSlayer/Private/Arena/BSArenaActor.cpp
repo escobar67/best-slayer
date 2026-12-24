@@ -92,6 +92,7 @@ void FBSArenaRenderCalibration::Take(const FJsonObject& Values)
 	Read(TEXT("moon_specular_scale"), Out.MoonSpecularScale);
 	Read(TEXT("moon_yaw_deg"), Out.MoonYawDeg);
 	Read(TEXT("character_fill_lux"), Out.CharacterFillLux);
+	Read(TEXT("character_key_lux"), Out.CharacterKeyLux);
 	FString FillHex;
 	if (Root->TryGetStringField(TEXT("bay_fill_color"), FillHex))
 	{
