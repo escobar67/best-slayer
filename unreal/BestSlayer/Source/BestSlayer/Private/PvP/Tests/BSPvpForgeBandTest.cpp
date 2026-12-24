@@ -220,6 +220,30 @@ BS_TEST(FBSPvpForgeBandPadTest, "BestSlayer.PvP.ForgeManette")
 	Wait(B, 1.f);
 	B.Press(EBSPvpForgeKey::HoldUp);
 	BS_TRUE("une seule fois", B.TakeAsk().IsEmpty() && B.Selected() == 0);
+	// Changer de carte ou de page pendant l'appui : rien ne s'achète
+	for (const EBSPvpForgeKey Way : {EBSPvpForgeKey::Next, EBSPvpForgeKey::NextPage})
+	{
+		B.Press(EBSPvpForgeKey::HoldDown);
+		Wait(B, 0.3f);
+		B.Press(Way);
+		Wait(B, 1.f);
+		BS_TRUE("l'appui visait l'autre carte", B.TakeAsk().IsEmpty());
+		B.Press(EBSPvpForgeKey::HoldUp);
+	}
+	// Appui parti sous le verrou d'ouverture : il attend au lieu de se perdre
+	B.Close();
+	B.Open(R.Build());
+	B.Press(EBSPvpForgeKey::Prev);
+	B.Press(EBSPvpForgeKey::HoldDown);
+	Wait(B, 1.f);
+	BS_TRUE("achat fait après le verrou", !B.TakeAsk().IsEmpty());
+	// Clavier : la touche brève ferme, comme en solo
+	B.Press(EBSPvpForgeKey::HoldUpClose);
+	BS_TRUE("relâcher après l'achat ne ferme pas", B.IsOpen());
+	B.Press(EBSPvpForgeKey::HoldDown);
+	Wait(B, 0.1f);
+	B.Press(EBSPvpForgeKey::HoldUpClose);
+	BS_TRUE("appui bref : fermée, rien d'acheté", !B.IsOpen() && B.TakeAsk().IsEmpty());
 	BS_PASS;
 }
 

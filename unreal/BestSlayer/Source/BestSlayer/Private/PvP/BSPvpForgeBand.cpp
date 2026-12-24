@@ -27,7 +27,7 @@ namespace BSPvpForgeBandImpl
 	constexpr float LeaveS = 0.7f;
 	/** Appui qui ouvre : un second, nerveux, ne doit rien acheter. */
 	constexpr float OpenLockS = 0.45f;
-	/** Manette : tenir la touche ce temps forge ; la relâcher avant passe à la carte suivante. */
+	/** Tenir la touche Interagir ce temps forge. */
 	constexpr float HoldS = 0.35f;
 	constexpr float DeniedS = 0.8f;
 	/** Cartes hors de prix : lisibles, mais en retrait. */
@@ -281,6 +281,7 @@ void FBSPvpForgeBand::Land(int32 OldPage, int32 OldRow)
 	if (Page != OldPage || Row != OldRow)
 	{
 		DeniedLeft = 0.f;
+		HeldS = -1.f; // l'appui visait la carte d'avant
 		Sounds.Add(TEXT("ui.card_hover"));
 	}
 }
@@ -306,10 +307,12 @@ void FBSPvpForgeBand::Press(EBSPvpForgeKey Key)
 		HeldS = 0.f;
 		return;
 	}
-	if (Key == EBSPvpForgeKey::HoldUp)
+	if (Key == EBSPvpForgeKey::HoldUp || Key == EBSPvpForgeKey::HoldUpClose)
 	{
-		if (HeldS >= 0.f) { Cycle(); }
+		const bool bTap = HeldS >= 0.f;
 		HeldS = -1.f;
+		if (bTap && Key == EBSPvpForgeKey::HoldUp) { Cycle(); }
+		else if (bTap) { Close(); }
 		return;
 	}
 	Buy(Key == EBSPvpForgeKey::Buy ? Row : static_cast<int32>(Key) - static_cast<int32>(EBSPvpForgeKey::BuyFirst));
@@ -362,7 +365,7 @@ void FBSPvpForgeBand::Tick(float Dt)
 	LockS = FMath::Max(LockS - Dt, 0.f);
 	BoughtLeft = FMath::Max(BoughtLeft - Dt, 0.f);
 	DeniedLeft = FMath::Max(DeniedLeft - Dt, 0.f);
-	if (HeldS >= 0.f)
+	if (HeldS >= 0.f && LockS <= 0.f)
 	{
 		HeldS += Dt;
 		if (HeldS >= HoldS)
@@ -598,7 +601,7 @@ void FBSPvpForgeBand::DrawCard(IBSPvpCanvas& C, const FBSPvpPalette& Pal, int32 
 	{
 		for (int32 I = 0; I < Now.Max && I < 8; ++I)
 		{
-			C.Rect(FBSMenuRect{Tx + 17.f * static_cast<float>(I), R.Y + 40.f, 12.f, 3.f}, I < Now.Rank ? Pal.Ink.WithA(K) : Pal.Ink.WithA(0.16f));
+			C.Rect(FBSMenuRect{Tx + 17.f * static_cast<float>(I), R.Y + 40.f, 12.f, 3.f}, I < Now.Rank ? Pal.Ink.WithA(K) : Pal.Ink.WithA(0.3f));
 		}
 	}
 	// Description, une fois la carte assez ouverte pour la contenir
@@ -644,8 +647,8 @@ void FBSPvpForgeBand::DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, const 
 	const TArray<FHelp> Helps = {
 		{bPad ? Hand : Texts->Get(TEXT("pvp.band.wheel")), Texts->Get(TEXT("pvp.band.change"))},
 		{Texts->Get(bPad ? TEXT("pvp.forge.pad_pages") : TEXT("pvp.forge.key_pages")), Texts->Get(TEXT("pvp.forge.page"))},
-		{bPad ? BSPvpText::Fill(Texts->Get(TEXT("pvp.forge.held")), {{TEXT("key"), Hand}}) : Hand, Texts->Get(TEXT("pvp.forge.buy"))},
-		{Texts->Get(bPad ? TEXT("end.pad_hub") : TEXT("end.key_hub")), Texts->Get(TEXT("pvp.forge.leave"))}};
+		{BSPvpText::Fill(Texts->Get(TEXT("pvp.forge.held")), {{TEXT("key"), Hand}}), Texts->Get(TEXT("pvp.forge.buy"))},
+		{bPad ? Texts->Get(TEXT("end.pad_hub")) : Hand, Texts->Get(bPad ? TEXT("pvp.forge.dodge") : TEXT("pvp.forge.leave"))}};
 	const float RowH = BSPvpDraw::KeycapHeight(HelpPx) + 5.f;
 	const FBSMenuRect R{At.X, At.Y, PanelW, 2.f * RowH + 11.f};
 	BSPvpDraw::Plate(C, R, 8.f, Pal, 0.8f);

@@ -5,14 +5,14 @@
 #include "PvP/BSPvpCanvas.h"
 
 /** Commandes de la bande de la forge ; toutes les autres touches vont au héros. */
-enum class EBSPvpForgeKey : uint8 { Prev, Next, PrevPage, NextPage, HoldDown, HoldUp, Buy, BuyFirst, BuySecond, BuyThird };
+enum class EBSPvpForgeKey : uint8 { Prev, Next, PrevPage, NextPage, HoldDown, HoldUp, HoldUpClose, Buy, BuyFirst, BuySecond, BuyThird };
 
 /**
  * Forge du Débordement : un étal étroit contre le bord droit, sans voile, sans pause ni souris. Le héros, sa visée et le sol
  * autour de lui restent visibles, et il continue de bouger et de frapper. Trois pages au plus (arme, mutations, enchantement
  * de l'objet le plus rare), trois cartes au plus par page, l'une sous l'autre ; celle qu'on choisit s'ouvre sur sa description.
- * Molette ou haut et bas pour choisir, gauche et droite pour changer de page. À la manette, une seule touche suffit sans quitter
- * les sticks : brève, elle passe à la carte suivante ; tenue, elle forge.
+ * Molette ou haut et bas pour choisir, gauche et droite pour changer de page. La touche Interagir
+ * tenue forge ; brève, elle ferme au clavier (comme en solo) et passe à la carte suivante à la manette, sans quitter les sticks.
  * Elle ne décide rien : TakeAsk dit au HUD quoi demander à FBSPvpForge.
  */
 class BESTSLAYER_API FBSPvpForgeBand
@@ -33,6 +33,8 @@ public:
 
 	/** InTexts doit vivre autant que la bande. AgainS : verrou après une ouverture ou un achat. */
 	FBSPvpForgeBand(const FBSMenuTexts& InTexts, float InAgainS);
+	/** Verrou après un achat, lu dans pvp_forge.json. */
+	void SetAgain(float Seconds) { AgainS = Seconds; }
 	void SetComfort(bool bInReduceMotion) { bReduceMotion = bInReduceMotion; }
 
 	/** S'ouvre là où le joueur en était si quelque chose s'y paie, sinon sur la première page payable. */

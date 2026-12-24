@@ -270,6 +270,7 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 	{
 		if (!bRepeat && EscapeIn <= 0.f)
 		{
+			CloseForge();
 			AskQuit(true);
 			Hud->OpenMenu(false);
 		}
@@ -313,6 +314,7 @@ void UBSPvpHudWidget::OpenForge()
 	}
 	CloseBand();
 	Hud->OpenMenu(false);
+	Smithy->SetAgain(Forges.GetConfig().AgainS);
 	Smithy->Open(Sheet);
 	ForgeStamp = Forges.StampOf(Mine);
 }
@@ -335,14 +337,19 @@ bool UBSPvpHudWidget::TakeForgeKey(const FKey& Key, bool bRepeat)
 		if (!bRepeat) { Smithy->Press(What); }
 		return true;
 	};
+	if (Key == EKeys::Gamepad_Special_Right)
+	{
+		if (!bRepeat) { CloseForge(); } // fermer au calme, sans dépenser l'esquive de B
+		return true;
+	}
 	if (IsBack(Key))
 	{
 		if (!bRepeat) { CloseForge(); }
 		return !IsDash(Key); // une esquive reste une esquive
 	}
 	const bool bHand = UBSInputBinder::IsKeyOf(Key, TEXT("interact"));
-	if (bHand && Key.IsGamepadKey()) { return Give(EBSPvpForgeKey::HoldDown); }
-	if (bHand || Key == EKeys::MiddleMouseButton) { return Give(EBSPvpForgeKey::Buy); }
+	if (bHand) { return Give(EBSPvpForgeKey::HoldDown); }
+	if (Key == EKeys::MiddleMouseButton) { return Give(EBSPvpForgeKey::Buy); }
 	if (IsUp(Key) || Key == EKeys::MouseScrollUp) { return Give(EBSPvpForgeKey::Prev); }
 	if (IsDown(Key) || Key == EKeys::MouseScrollDown) { return Give(EBSPvpForgeKey::Next); }
 	if (IsLeft(Key)) { return Give(EBSPvpForgeKey::PrevPage); }
@@ -472,7 +479,7 @@ bool UBSPvpHudWidget::TakeBandKey(const FKey& Key, bool bRepeat)
 
 void UBSPvpHudWidget::ReleaseKey(const FKey& Key)
 {
-	if (Smithy && Key.IsGamepadKey() && UBSInputBinder::IsKeyOf(Key, TEXT("interact"))) { Smithy->Press(EBSPvpForgeKey::HoldUp); }
+	if (Smithy && Smithy->IsOpen() && UBSInputBinder::IsKeyOf(Key, TEXT("interact"))) { Smithy->Press(Key.IsGamepadKey() ? EBSPvpForgeKey::HoldUp : EBSPvpForgeKey::HoldUpClose); }
 	if (Band && BSPvpScreensImpl::IsReroll(Key)) { Band->Press(EBSPvpBandKey::RerollUp); }
 }
 

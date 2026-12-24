@@ -119,7 +119,8 @@ EBSForgeRefusal FBSPvpForge::Ask(int32 Slot, const FString& Request)
 {
 	FPlace* P = Find(Slot);
 	const FBSPlayerProgress* Player = P ? PlayerOf(Slot) : nullptr;
-	if (!Player)
+	// Seul le serveur vend : ailleurs l'effet serait posé sans que la bourse soit débitée
+	if (!Player || !Progress->GetRun()->Rng.IsAuthority())
 	{
 		return EBSForgeRefusal::Unavailable;
 	}
