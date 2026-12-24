@@ -596,6 +596,8 @@ def main():
     os.makedirs(os.path.dirname(REPORT), exist_ok=True)
     with open(REPORT, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
+    for error in report["errors"]:
+        unreal.log_error("Matériau AAA : " + error)
     unreal.log("Best Slayer : matériaux des effets AAA -> " + REPORT)
 
 
