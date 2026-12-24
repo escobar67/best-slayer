@@ -74,6 +74,9 @@ public:
 	/** Du seuil de la porte de forge à la place de combat (m) ; 0 : pas de porte. */
 	double GetBossExitM() const { return Layout.Door.bPresent ? Layout.Door.SillX - Layout.BossEntry().X : 0.0; }
 
+	/** Contre-lumière des personnages de cette ambiance (lux) ; négatif : valeur commune. */
+	float GetCharacterFillLux() const { return Layout.Look.bDay ? Calib.DayCharacterFillLux : Calib.NightCharacterFillLux; }
+
 	/** Demi-côté jouable (nu intérieur des murs), cm. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Cour")
 	float GetPlayHalfCm() const { return static_cast<float>(Layout.InnerHalf() * 100.0); }

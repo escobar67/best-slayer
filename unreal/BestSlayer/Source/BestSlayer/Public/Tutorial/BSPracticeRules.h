@@ -67,6 +67,8 @@ namespace BSPractice
 	/** Demi-côté (m) où un boss ou un héros peut être posé : à SpawnMarginM du bord des boss ou du sol jouable, le plus court des deux. */
 	inline constexpr float SpawnMarginM = 4.f;
 	BESTSLAYER_API float SpawnEdge(float BossEdgeM, float HalfSizeM);
+	/** Arène sans fiche (l'observatoire) : ni le sol jouable ni le bord des boss ne dépassent GroundHalfM ; 0 : rien ne change. */
+	BESTSLAYER_API void KeepOnGround(float GroundHalfM, float& HalfSizeM, float& BossEdgeM);
 	/** Outil de développement : absent des versions publiées. */
 	BESTSLAYER_API bool Available(bool bShipping);
 }

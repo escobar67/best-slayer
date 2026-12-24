@@ -516,6 +516,21 @@ BS_TEST(FBSMenusTravelTest, "BestSlayer.Menus.Lancement")
 	BS_TRUE("arène ouverte", Maps.Contains(Home.GetLaunch().Map));
 	BS_TRUE("mode du jeu", Home.GetLaunch().Mode == FString(TEXT("complete")));
 
+	// L'accueil propose l'observatoire, comme Godot, sauf dans la partie courte
+	FBSMenuHome CourtHome(Full, Last);
+	CourtHome.Resize(1920.f);
+	BS_TRUE("entrée de l'observatoire", CourtHome.GetPage().Find(TEXT("court")) != nullptr);
+	FBSMenuAvailability Published = BSMenuCatalog::FullGame(Maps);
+	BSMenuCatalog::HideTestEntries(Published);
+	FBSMenuCatalog Store;
+	BS_TRUE("catalogue publié", BSMenuCatalog::Build(LoadFiles(), Published, Store, Errors));
+	FBSMenuHome StoreHome(Store, Last);
+	StoreHome.Resize(1920.f);
+	BS_TRUE("version publiée : ni observatoire ni Entraînement", StoreHome.GetPage().Find(TEXT("court")) == nullptr && StoreHome.GetPage().Find(TEXT("practice")) == nullptr);
+	BS_TRUE("absente de la partie courte", BSMenuCatalog::ShortRun(3).HiddenEntries.Contains(TEXT("court")));
+	BS_TRUE("adresse de l'observatoire", BSMenuTravel::CourtOptions(TEXT("severe"))
+		== FString(TEXT("game=/Script/BestSlayer.BSPracticeGameMode?BSHero=severe?BSMap=astres_morts?BSBoss=astrarique")));
+
 	FBSMenuLaunch L;
 	L.Hero = TEXT("severe");
 	L.Map = TEXT("radome");

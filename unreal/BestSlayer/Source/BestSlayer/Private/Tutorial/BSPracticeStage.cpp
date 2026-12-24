@@ -136,6 +136,7 @@ bool ABSPracticeStage::Begin(ABSTrainingController& InPlayer)
 		UE_LOG(LogBestSlayer, Error, TEXT("Entraînement : %s"), *Error);
 	}
 	BossEdgeM = BSPractice::BossEdge(Maps, Waves, Arena.MapId, HalfSizeM);
+	BSPractice::KeepOnGround(Arena.PlayHalfM, HalfSizeM, BossEdgeM);
 	Overlay = MakeShared<FBSPracticeOverlay>(InPlayer.GetCatalog());
 	ReadHero(*Overlay);
 	FBSTrainingShowTuning& Show = Overlay->Danger.Show;
