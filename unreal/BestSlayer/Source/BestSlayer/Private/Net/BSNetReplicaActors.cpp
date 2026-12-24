@@ -158,7 +158,7 @@ struct FBSNetFoeRun
 		{
 			Foe.BeepLeft = FBSPetardBrain::BeepInterval(Share);
 			++Foe.Beeps;
-			UBSAudioSubsystem::Cue(&Foe, TEXT("enemy.fuse_tick"), Foe.GetActorLocation(), Foe.EnemyId.ToString());
+			UBSAudioSubsystem::Cue(&Foe, FBSAudioRules::FuseCue(Share), Foe.GetActorLocation(), Foe.EnemyId.ToString());
 		}
 	}
 
@@ -605,6 +605,7 @@ struct FBSNetBossRun
 			const float T = FMath::Clamp(Actor.StateS / Actor.FollowUpS, 0.f, 1.f);
 			Actor.SetGlow(FMath::Min(T * BSNetReplicaImpl::BossGlowRamp, 1.f), T);
 		}
+		Actor.LightGroundCalls();
 	}
 
 	template <typename TActor>
@@ -619,6 +620,7 @@ struct FBSNetBossRun
 		}
 		const EBSBossState Before = Actor.State;
 		Actor.FollowUpS = Before == EBSBossState::Active && Wanted == EBSBossState::Active ? Actor.FollowUpWindupS(Actor.CurrentAttack, Attack) : 0.f;
+		if (Actor.FollowUpS > 0.f && WindupS > 0.f) { Actor.FollowUpS = WindupS; }
 		Actor.State = Wanted;
 		Actor.StateS = 0.f;
 		Actor.StateTicks = 0;

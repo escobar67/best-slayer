@@ -60,13 +60,13 @@ void BSNetBossStrikes::Replay(const ABSBossBase& Boss, const FBSNetStrike& Strik
 	const FVector Way = Dirs.Num() > 0 ? Dirs[0] : FVector::ForwardVector;
 	switch (Strike.Kind)
 	{
-	case EBSNetStrike::Impact: ABSVfxWorld::BossImpact(&Boss, Feel, At, A); return;
+	case EBSNetStrike::Impact: ABSVfxWorld::BossImpact(&Boss, Feel, At, A, B); return;
 	case EBSNetStrike::Feel: ABSVfxWorld::BossFeel(&Boss, Feel, At); return;
 	case EBSNetStrike::Furnace: ABSVfxWorld::Furnace(&Boss, Dirs, A, B, C, Strike.Seconds); return;
 	case EBSNetStrike::FurnaceEnd: ABSVfxWorld::FurnaceEnd(&Boss); return;
 	case EBSNetStrike::RamStart: ABSVfxWorld::RamStart(&Boss, Way); return;
 	case EBSNetStrike::RamCrash: ABSVfxWorld::RamCrash(&Boss, At, Way); return;
-	case EBSNetStrike::Press: ABSVfxWorld::PressSlam(&Boss, At, Way, A, B); return;
+	case EBSNetStrike::Press: ABSVfxWorld::PressSlam(&Boss, At, Way, A, B, Feel.IsNone() ? FName(TEXT("press")) : Feel); return;
 	case EBSNetStrike::Sectors: ABSVfxWorld::BossSectors(&Boss, Feel, At, Dirs, A, B); return; // B : largeur en degrés
 	default: return;
 	}

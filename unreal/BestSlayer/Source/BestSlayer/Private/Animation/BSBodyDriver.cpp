@@ -129,6 +129,15 @@ void FBSBodyDriver::SetMood(const FBSFoeMood& Mood, const FVector& Walk)
 	OwnWalk = Mood.bWalks ? FVector(Walk.X, Walk.Y, 0.0) : FVector::ZeroVector;
 }
 
+void FBSBodyDriver::SetFreeFeet(const TArray<FString>& Names)
+{
+	Input.LooseLegs = 0;
+	for (int32 I = 0; Setup.IsValid() && I < Setup->Config.Legs.Num(); ++I)
+	{
+		if (Names.Contains(Setup->Config.Legs[I].Foot)) { Input.LooseLegs |= 1 << I; }
+	}
+}
+
 void FBSBodyDriver::Tick(USkeletalMeshComponent* Mesh, float Dt)
 {
 	const ACharacter* Owner = Mesh ? Cast<ACharacter>(Mesh->GetOwner()) : nullptr;
@@ -137,6 +146,8 @@ void FBSBodyDriver::Tick(USkeletalMeshComponent* Mesh, float Dt)
 	{
 		return;
 	}
+	Input.Kind = Setup->Config.Classify(Clip);
+	if (Input.bStance && Input.Kind == EBSBodyClip::Loco) { Input.Kind = EBSBodyClip::Layered; }
 	const FTransform Now = Mesh->GetComponentTransform();
 	const USceneComponent* Parent = Mesh->GetAttachParent();
 	FTransform Flat = Now;

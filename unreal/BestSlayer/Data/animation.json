@@ -210,7 +210,7 @@
 		}
 	},
 	"strike_glow": {
-		"_doc": "Annonce sur le membre qui frappe (BSStrikeGlow, matériau M_TelegraphOverlay) : par attaque, deux membres au plus, du point a de l'os from au point b de l'os to (m, axes de l'os), rayon r. La lumière monte de a vers b pendant la préparation. default : attaque absente de la liste ; late : deuxième attaque d'un ennemi. Personnage absent : tout le contour s'allume.",
+		"_doc": "Annonce sur le membre qui frappe (BSStrikeGlow, matériau M_TelegraphOverlay) : par attaque, deux membres au plus, du point a de l'os from au point b de l'os to (m, axes de l'os), rayon r. La lumière monte de a vers b pendant la préparation. default : attaque absente de la liste ; late : deuxième attaque d'un ennemi ; les ripostes et les coups qui reviennent (gutters, echo) ont leur membre aussi. Personnage absent : tout le contour s'allume.",
 		"faucheur": {
 			"default": [{"from": "faux", "a": [-0.04, -0.07, 0.11], "b": [-0.75, -0.22, -0.15], "r": 0.2}]
 		},
@@ -240,7 +240,10 @@
 			"hook": [{"from": "chaine_1", "to": "crochet", "a": [0, 0, 0], "b": [-0.13, -0.06, 0.47], "r": 0.26}],
 			"chain": [{"from": "chaine_1", "to": "crochet", "a": [0, 0, 0], "b": [-0.13, -0.06, 0.47], "r": 0.26}],
 			"furnace": [{"from": "Spine", "to": "Spine2", "a": [0, 0, 0], "b": [0, 0, 0], "r": 0.42}],
-			"ram": [{"from": "Spine2", "to": "Head", "a": [0, 0, 0], "b": [0, 0, 0], "r": 0.42}]
+			"ram": [{"from": "Spine2", "to": "Head", "a": [0, 0, 0], "b": [0, 0, 0], "r": 0.42}],
+			"purge": [{"from": "Spine2", "to": "Spine", "a": [0.15, 0, 0], "b": [0.25, 0, 0], "r": 0.42}],
+			"exhaust": [{"from": "Spine1", "to": "Spine2", "a": [-0.3, 0.2, -0.1], "b": [-0.4, 0.22, 0.35], "r": 0.27}, {"from": "Spine1", "to": "Spine2", "a": [-0.3, -0.2, -0.1], "b": [-0.4, -0.22, 0.35], "r": 0.27}],
+			"gutters": [{"from": "LeftLeg", "to": "LeftToeBase", "a": [0, 0, 0], "b": [0, 0, 0.1], "r": 0.28}, {"from": "RightLeg", "to": "RightToeBase", "a": [0, 0, 0], "b": [0, 0, 0.1], "r": 0.28}]
 		},
 		"grand_recycleur": {
 			"default": [{"from": "chest", "a": [0, 0, 0], "b": [0, 0, 0.01], "r": 0.7}],
@@ -249,21 +252,29 @@
 			"cubes": [{"from": "fore_L", "to": "claw_low_L", "a": [0, 0, 0], "b": [-0.11, -0.25, 0.66], "r": 0.24}, {"from": "fore_R", "to": "claw_low_R", "a": [0, 0, 0], "b": [0.11, -0.25, 0.66], "r": 0.24}],
 			"press": [{"from": "press", "a": [0.02, 0.1, -0.01], "b": [-0.01, 0.01, 0.95], "r": 0.35}],
 			"saws": [{"from": "saw_L", "a": [0, 0, 0], "b": [0, 0, 0.01], "r": 0.32}, {"from": "saw_R", "a": [0, 0, 0], "b": [0, 0, 0.01], "r": 0.32}],
-			"magnet": [{"from": "magnet", "a": [0.06, -0.01, 0.33], "b": [-0.01, -0.06, -0.11], "r": 0.2}]
+			"magnet": [{"from": "magnet", "a": [0.06, -0.01, 0.33], "b": [-0.01, -0.06, -0.11], "r": 0.2}],
+			"scrap": [{"from": "chest", "a": [0.35, 0.3, 0.3], "b": [0.65, 0, 1.6], "r": 0.36}, {"from": "chest", "a": [-0.35, 0.3, 0.3], "b": [-0.65, 0, 1.6], "r": 0.36}],
+			"rebuild": [{"from": "shoulder_L", "to": "claw_low_L", "a": [0, 0, 0], "b": [-0.11, -0.25, 0.66], "r": 0.28}, {"from": "shoulder_R", "to": "claw_low_R", "a": [0, 0, 0], "b": [0.11, -0.25, 0.66], "r": 0.28}]
 		},
 		"mere_crachat": {
 			"default": [{"from": "canon", "a": [0, 0.03, 0.16], "b": [-0.03, -0.12, 1.06], "r": 0.14}],
 			"jet": [{"from": "canon", "a": [0, 0.03, 0.16], "b": [-0.03, -0.12, 1.06], "r": 0.14}],
 			"mortar": [{"from": "stack_1", "to": "stack_3", "a": [0, 0, 0], "b": [0, 0, 0.01], "r": 0.35}],
 			"brood": [{"from": "shell", "a": [0, 0, 0], "b": [0, 0, 0.01], "r": 0.75}],
-			"gulp": [{"from": "throat", "to": "jaw", "a": [0, 0, 0], "b": [0, 0, 0], "r": 0.32}]
+			"gulp": [{"from": "throat", "to": "jaw", "a": [0, 0, 0], "b": [0, 0, 0], "r": 0.32}],
+			"pustules": [{"from": "shell", "a": [0.2, 0, 0.6], "b": [0.75, -0.1, 0.15], "r": 0.38}, {"from": "shell", "a": [-0.2, 0, 0.6], "b": [-0.75, -0.1, 0.15], "r": 0.38}],
+			"glands": [{"from": "pelvis", "a": [0.35, -0.5, 0], "b": [0.35, 0, -0.75], "r": 0.35}, {"from": "pelvis", "a": [-0.35, -0.5, 0], "b": [-0.35, 0, -0.75], "r": 0.35}],
+			"pounce": [{"from": "leg_B_L", "to": "foot_B_L", "a": [0, 0, 0], "b": [0, 0, 0.3], "r": 0.32}, {"from": "leg_B_R", "to": "foot_B_R", "a": [0, 0, 0], "b": [0, 0, 0.3], "r": 0.32}]
 		},
 		"astrarique": {
 			"default": [{"from": "core", "a": [0, 0, 0], "b": [0.06, 0.02, 0.62], "r": 0.22}],
 			"dial": [{"from": "core", "a": [0, 0, 0], "b": [0.06, 0.02, 0.62], "r": 0.22}],
 			"orbits": [{"from": "moon_L", "a": [-0.09, 0.01, 0.05], "b": [-0.02, 0.01, -0.05], "r": 0.16}, {"from": "moon_R", "a": [0.1, 0, 0.05], "b": [0.03, 0, -0.05], "r": 0.16}],
 			"pendulum": [{"from": "chain_2", "to": "weight", "a": [0, -0.01, 0.17], "b": [0.01, -0.01, -0.08], "r": 0.28}],
-			"alignment": [{"from": "crown", "a": [0.01, 0.01, 0.19], "b": [0.01, 0.01, 0.52], "r": 0.2}]
+			"alignment": [{"from": "crown", "a": [0.01, 0.01, 0.19], "b": [0.01, 0.01, 0.52], "r": 0.2}],
+			"perigee": [{"from": "moon_F", "a": [0, -0.02, 0.05], "b": [0, -0.02, -0.05], "r": 0.17}, {"from": "moon_B", "a": [0, 0.02, 0.05], "b": [0, 0.02, -0.05], "r": 0.17}],
+			"dark_side": [{"from": "core", "to": "crown", "a": [0, 0, 0], "b": [0.01, 0.01, 0.52], "r": 0.24}],
+			"echo": [{"from": "weight", "to": "chain_2", "a": [0, 0, 0.45], "b": [0, 0, 0.1], "r": 0.26}]
 		}
 	}
 }

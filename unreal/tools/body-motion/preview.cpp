@@ -1,5 +1,5 @@
 // Aperçu hors moteur du corps vivant : fait tourner FBSBodyPose (le code du jeu) sur les vrais squelettes et écrit les poses à
-// rendre, avant et après. Usage : preview <dossier des poses> <réglages aplatis> <cycle aplati> <sortie.json>
+// rendre, avant et après. Usage : preview <dossier des poses> <réglages aplatis> <cycle aplati> <sortie.json> <gestes aplatis> <boss aplatis>
 // Lancé par preview.sh ; rendu par render.py.
 
 #include "body_rig.h"
@@ -36,6 +36,25 @@ namespace
 			std::fprintf(Out, "]");
 		}
 		std::fprintf(Out, "]}");
+	}
+
+	/** Membres allumés pour une attaque : [ax,ay,az,bx,by,bz,rayon] (monde, cm). */
+	std::string LimbsOf(const FBodyRig& Rig, const FBSStrikeGlow& Glow, const char* Attack)
+	{
+		std::string Limbs;
+		const TArray<FBSStrikeLimb>* Found = Glow.Find(FString(Attack));
+		for (int32 I = 0; Found && I < Found->Num(); ++I)
+		{
+			const FBSStrikeLimb& L = (*Found)[I];
+			const FBSPoseBone A = Rig.World().Child(Rig.Model.Skeleton.Global(Rig.Pose, Rig.Model.Skeleton.Find(L.From)));
+			const FBSPoseBone B = Rig.World().Child(Rig.Model.Skeleton.Global(Rig.Pose, Rig.Model.Skeleton.Find(L.To)));
+			const FVector P = A.Pos + A.Rot.Rotate(L.A * Rig.Scale);
+			const FVector Q = B.Pos + B.Rot.Rotate(L.B * Rig.Scale);
+			char Text[200];
+			std::snprintf(Text, sizeof Text, "%s[%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f]", I ? "," : "", P.X, P.Y, P.Z, Q.X, Q.Y, Q.Z, L.RadiusCm * Rig.Scale);
+			Limbs += Text;
+		}
+		return Limbs;
 	}
 
 	struct FScene
@@ -107,7 +126,7 @@ namespace
 
 int main(int Argc, char** Argv)
 {
-	if (Argc < 5) { return 2; }
+	if (Argc < 7) { return 2; }
 	Dir = Argv[1];
 	Json = BodyFlat(Argv[2]);
 	GaitPath = Argv[3];
@@ -141,20 +160,7 @@ int main(int Argc, char** Argv)
 		const double Wind = Rig.Model.Clips["attack_windup"].Length;
 		Rig.Play("attack_windup", false);
 		for (int K = 0; K < 60; ++K) { Rig.Step(Wind * Calls[C].Amount / 60.0, FVector::ZeroVector); }
-		std::string Limbs;
-		if (const TArray<FBSStrikeLimb>* Found = Glow.Find(TEXT("")))
-		{
-			for (const FBSStrikeLimb& L : *Found)
-			{
-				const FBSPoseBone A = Rig.World().Child(Rig.Model.Skeleton.Global(Rig.Pose, Rig.Model.Skeleton.Find(L.From)));
-				const FBSPoseBone B = Rig.World().Child(Rig.Model.Skeleton.Global(Rig.Pose, Rig.Model.Skeleton.Find(L.To)));
-				const FVector P = A.Pos + A.Rot.Rotate(L.A);
-				const FVector Q = B.Pos + B.Rot.Rotate(L.B);
-				char Text[200];
-				std::snprintf(Text, sizeof Text, "%s[%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f]", Limbs.empty() ? "" : ",", P.X, P.Y, P.Z, Q.X, Q.Y, Q.Z, static_cast<double>(L.RadiusCm));
-				Limbs += Text;
-			}
-		}
+		const std::string Limbs = LimbsOf(Rig, Glow, "");
 		for (int Row = 0; Row < 2; ++Row)
 		{
 			const std::string Extra = ",\"glow\":" + std::to_string(Calls[C].Amount) + ",\"limbs\":[" + (Row ? Limbs : "") + "]";
@@ -242,6 +248,30 @@ int main(int Argc, char** Argv)
 			Rig.Step(1.0 / 60.0, States[C].Way * 100.0);
 		}
 		Write(Rig, "11-etats", States[C].File, 0, C, Rig.Pos, {});
+	}
+	// Ripostes des boss, toutes à la même taille : fin de préparation, membre allumé ; puis le coup, 0,3 s après
+	const FBSFlatJson Gestures = BodyFlat(Argv[5]), Bosses = BodyFlat(Argv[6]);
+	const struct { const char* Model; const char* Id; double Scale; const char* Attacks[2]; } Ripostes[] = {
+		{"bos_contremaitre_robot", "contremaitre", 3.15, {"purge", "exhaust"}}, {"bos_mere_crachat_tripo", "mere_crachat", 1.75, {"pustules", "glands"}},
+		{"bos_grand_recycleur_tripo", "grand_recycleur", 2.1, {"scrap", "rebuild"}}, {"bos_astrarique_tripo", "astrarique", 2.4, {"perigee", "dark_side"}}};
+	for (int B = 0; B < 4; ++B)
+	{
+		for (int K = 0; K < 2; ++K)
+		{
+			const char* const Attack = Ripostes[B].Attacks[K];
+			const double Windup = Bosses.NumberOr(FString((std::string(Ripostes[B].Id) + ".attacks." + Attack + ".windup").c_str()), 0.6f);
+			FBodyRiposte R;
+			if (!R.Start(Dir + "/" + Ripostes[B].Model + ".txt", Json, Gestures, Ripostes[B].Id, Attack, Ripostes[B].Scale, Windup)) { std::printf("ÉCHEC %s\n", Attack); continue; }
+			FBSStrikeGlow Glow;
+			FBSStrikeGlow::Load(Json, TEXT("strike_glow"), FString(Ripostes[B].Id), Glow);
+			double T = 0.0;
+			for (int Row = 0; Row < 2; ++Row)
+			{
+				for (const double Until = R.RestS + Windup + (Row ? 0.3 : -0.04); T < Until; T += 1.0 / 60.0) { R.Step(T, 1.0 / 60.0); }
+				const std::string Extra = ",\"zoom\":" + std::to_string(1.0 / Ripostes[B].Scale) + ",\"glow\":" + (Row ? "0" : "1") + ",\"climb\":0.95,\"limbs\":[" + LimbsOf(R.Rig, Glow, Attack) + "]";
+				Write(R.Rig, "12-ripostes", Ripostes[B].Model, B / 2 * 2 + Row, B % 2 * 2 + K, FVector::ZeroVector, {}, Extra.c_str());
+			}
+		}
 	}
 	std::fprintf(Out, "\n]}\n");
 	std::fclose(Out);

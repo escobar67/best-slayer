@@ -209,11 +209,11 @@ def main():
             items = [dict(s, row=0) for s in items if s["row"] == 1]
         cols = max(s["col"] for s in items) + 1
         rows = max(s["row"] for s in items) + 1
-        gap, deep = (3.3 if "mere" in sheet else 2.6 if sheet.startswith("1") and sheet[1].isdigit() else 2.1) * big, (12.6 if sheet.startswith("6") else 9.0 if "recycleur" in sheet else 7.0 if sheet.startswith("10") else 5.6) * big
+        gap, deep = (3.6, 6.4) if sheet.startswith("12") else ((3.3 if "mere" in sheet else 2.6 if sheet.startswith("1") and sheet[1].isdigit() else 2.1) * big, (12.6 if sheet.startswith("6") else 9.0 if "recycleur" in sheet else 7.0 if sheet.startswith("10") else 5.6) * big)
         for s in items:
             # Profil : le corps avance vers la droite de l'image ; coups et socle de trois quarts
             place = Vector(((s["col"] - (cols - 1) / 2) * gap, -s["row"] * deep, 0))
-            turned = sheet.startswith(("4", "5", "6", "10", "11"))
+            turned = sheet.startswith(("4", "5", "6", "10", "11", "12"))
             turn = Matrix.Rotation(math.radians(180 if behind else (90 if s["col"] < 2 else 0) if sheet.startswith("6") else 35 if turned else 90), 4, "Z")
             hold = bpy.data.objects.new("pose", None)
             scene.collection.objects.link(hold)
@@ -234,7 +234,7 @@ def main():
             for o in set(bpy.data.objects) - before:
                 if o.parent is None:
                     o.parent = hold
-            hold.matrix_world = Matrix.Translation(place + Vector((0, 0, s.get("step", 0) * 0.01))) @ turn
+            hold.matrix_world = Matrix.Translation(place + Vector((0, 0, s.get("step", 0) * 0.01))) @ turn @ Matrix.Scale(s.get("zoom", 1.0), 4)
         cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
         scene.collection.objects.link(cam)
         scene.camera = cam
@@ -249,11 +249,13 @@ def main():
         if behind:
             cam.location = aim + Vector((3.2, -20, 5.2))
             cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
+        if sheet.startswith("12"):
+            cam.data.ortho_scale = 14.6
         if sheet.startswith("6"):
             cam.location = aim + Vector((0, -20, 3.5))      # à hauteur d'homme : l'inclinaison se lit
             cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
             cam.data.ortho_scale = 9.0
-        scene.render.resolution_x, scene.render.resolution_y = W, H
+        scene.render.resolution_x, scene.render.resolution_y = W, W if sheet.startswith("12") else H
         scene.render.image_settings.file_format = "JPEG"
         scene.render.image_settings.quality = 88
         scene.render.filepath = os.path.join(dest, sheet + ".jpg")

@@ -50,6 +50,10 @@ public:
 	/** Coup reçu : sens (monde) et force, 1 = léger. */
 	void Strike(const FVector& PushWorld, bool bHeavy);
 	const FString& GetClipName() const { return Clip; }
+	/** Un geste de riposte est posé, parfois sur le clip d'attente : les appuis sont gardés, le regard et le souffle s'effacent comme pour une attaque. */
+	void SetGesturing(bool bIn) { Input.bStance = bIn; }
+	/** Pieds que ce geste lève (noms d'os). */
+	void SetFreeFeet(const TArray<FString>& Names);
 	void SetWeight(float InWeight) { Input.Weight = static_cast<double>(InWeight); }
 	/** Acteur regardé ; nul : la visée du joueur, sinon le héros local. */
 	void SetLookTarget(AActor* Target) { Look = Target; }

@@ -12,6 +12,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
+#include "Match/BSMatchHeroRig.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -74,6 +75,8 @@ void ABSBossBase::BeginPlay()
 	Boss = *Found;
 	Common = GameData->GetData().BossCommon;
 	TelegraphColor = Boss.TelegraphColor;
+	BSBossRiposteRules::ScaleCooldowns(Boss.Attacks, RiposteCooldownMult);
+	BSBossRiposteRules::ScaleRecovery(Boss.Attacks, RecoverMult);
 	Selector = FBSBossAttackSelector(Boss.Attacks, Common.RepeatWeightMult, Common.MaxRepeats);
 	Phases = FBSBossPhases(Boss.PhaseThresholds);
 	Stagger = FBSBossStagger(Common, TeamSize, Common.CoopStaggerPerHero);
@@ -94,6 +97,10 @@ void ABSBossBase::BeginPlay()
 		OverlayInstance->SetScalarParameterValue(TEXT("Intensity"), 0.f);
 		GetMesh()->SetOverlayMaterial(OverlayInstance);
 	}
+	Patience.Load(Common.Contact, PatienceMult);
+	Pincer.WindowS = Boss.GetNumber(TEXT("pincer.window"), 0.f);
+	Pincer.MinAngleDeg = Boss.GetNumber(TEXT("pincer.min_angle_deg"), Pincer.MinAngleDeg);
+	Pincer.CooldownS = Boss.GetNumber(TEXT("pincer.cooldown"), 0.f);
 	FreezeHabits();
 	OnBossSetup();
 	Enter(EBSBossState::Intro);
@@ -137,6 +144,7 @@ void ABSBossBase::AddStaggerAmount(float Amount)
 	{
 		CleanupEffects();
 		ClearZones();
+		DropBarrages();
 		Enter(EBSBossState::Stunned);
 		OnStaggered.Broadcast();
 	}
@@ -166,7 +174,14 @@ void ABSBossBase::StepBoss(float Dt)
 		BP_OnArmorTier(Armor.Tier);
 	}
 	TickPhaseTimer();
+	TickPatience(Dt);
 	BossTick(Dt);
+	TickBarrages(Dt);
+	if (IsDead())
+	{
+		return; // une riposte de héros l'a tué pendant un coup
+	}
+	LightGroundCalls();
 	UpdateShockwaves(Dt);
 	UpdatePhasePush(Dt);
 
@@ -241,14 +256,21 @@ void ABSBossBase::StepBoss(float Dt)
 		const float T = FMath::Clamp(static_cast<float>(StateTicks) / static_cast<float>(FMath::Max(WindupTicks, 1)), 0.f, 1.f);
 		WindupAmount = T;
 		SetGlow(FMath::Min(T * GlowRamp, 1.f), T);
-		WindupTick(T, Dt, ToTarget);
+		if (bRiposte)
+		{
+			Face(RiposteFacing * 100.f, Dt); // la zone est figée : le corps s'aligne sur elle, jamais l'inverse
+		}
+		else
+		{
+			WindupTick(T, Dt, ToTarget);
+		}
 		SetZonesProgress(T);
 		if (StateTicks >= WindupTicks)
 		{
 			SetGlow(0.f);
 			RecoverOverrideTicks = -1;
 			BP_OnRelease(CurrentAttack);
-			if (OnRelease(CurrentAttack))
+			if (bRiposte || OnRelease(CurrentAttack))
 			{
 				Enter(EBSBossState::Active);
 			}
@@ -260,7 +282,14 @@ void ABSBossBase::StepBoss(float Dt)
 		break;
 	}
 	case EBSBossState::Active:
-		Desired = ActiveTick(Dt);
+		if (!bRiposte)
+		{
+			Desired = ActiveTick(Dt);
+		}
+		else if (!Barrages.ContainsByPredicate([](const FBSBossBarrage& B) { return B.bScripted; }))
+		{
+			FinishActive(OnRiposteDone(CurrentAttack));
+		}
 		break;
 	case EBSBossState::Recover:
 	{
@@ -287,11 +316,61 @@ FVector ABSBossBase::IdleMove(const FVector& ToTarget, float DistCm)
 	return ToTarget / FMath::Max(DistCm, 1.f) * MoveSpeedCm;
 }
 
+AActor* ABSBossBase::HuggingHero() const
+{
+	const TArray<AActor*> Heroes = LivingHeroes();
+	TArray<FVector> Places;
+	TArray<float> Radii;
+	for (const AActor* Hero : Heroes)
+	{
+		Places.Add(Hero->GetActorLocation());
+		Radii.Add(HeroRadius(Hero));
+	}
+	const int32 Index = BSBossRiposteRules::NearestWithin(Places, Radii, GetActorLocation(), GetCapsuleComponent()->GetScaledCapsuleRadius() + BSUnits::Meters(Patience.GapM));
+	return Index >= 0 ? Heroes[Index] : nullptr;
+}
+
+bool ABSBossBase::MayRiposte(EBSBossRiposte Kind) const
+{
+	if (Kind == EBSBossRiposte::Contact)
+	{
+		return HuggingHero() != nullptr;
+	}
+	const FVector Here = GetActorLocation();
+	for (const AActor* Hero : LivingHeroes())
+	{
+		const FVector At = Hero->GetActorLocation();
+		if (Kind == EBSBossRiposte::Rear && BSBossRiposteRules::IsBehind(At, Here, Forward(), Patience.RearDeg, BSUnits::Meters(Patience.RearReachM)))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+FName ABSBossBase::PickAttack(float DistM)
+{
+	if (!NextAttack.IsNone())
+	{
+		const FName Forced = NextAttack;
+		NextAttack = NAME_None;
+		if (HasAttack(Forced))
+		{
+			Selector.Record(Forced);
+			return Forced;
+		}
+	}
+	const TArray<FBSBossHabit>* Known = TargetHabits();
+	return BSBossRiposteRules::Pick(Selector, Rng, Phases.Phase, DistM, Boss.Attacks, Patience.IsOut(),
+		[this, DistM](FName Attack) { return CanUseAttack(Attack, DistM); },
+		[this](EBSBossRiposte Kind) { return MayRiposte(Kind); },
+		[this, Known](FName Attack) { return Known ? static_cast<float>(FBSBossAdaptive::WeightMult(*Known, Counters, Attack)) : 1.f; });
+}
+
 void ABSBossBase::ChooseAttack(float DistM)
 {
 	const TArray<FBSBossHabit>* Known = TargetHabits();
-	const FName Id = Selector.Choose(Rng, Phases.Phase, DistM, [this, DistM](FName Attack) { return CanUseAttack(Attack, DistM); },
-		[this, Known](FName Attack) { return Known ? static_cast<float>(FBSBossAdaptive::WeightMult(*Known, Counters, Attack)) : 1.f; });
+	const FName Id = PickAttack(DistM);
 	CurrentAttack = NAME_None;
 	if (Id.IsNone())
 	{
@@ -305,13 +384,180 @@ void ABSBossBase::ChooseAttack(float DistM)
 			if (H.Force > 0.0 && Counters.Of(H.Habit) == Id) { Observer->Announce(Observer->SlotOf(GetTarget()), H.Habit, Boss.Id, Boss.Name); }
 		}
 	}
-	// Choose a déjà enregistré l'attaque dans l'historique du sélecteur.
-	CurrentAttack = Id;
-	AttackCfg = Boss.Attacks.FindChecked(Id);
+	// Le tirage a déjà enregistré l'attaque dans l'historique du sélecteur.
+	StartAttack(Id, Boss.Attacks.FindChecked(Id));
+}
+
+void ABSBossBase::StartAttack(FName Id, const FBSBossAttackData& Cfg)
+{
+	CurrentAttack = StartedAttack = Id;
+	AttackCfg = Cfg;
 	WindupTicks = BSBossRules::TelegraphTicks(AttackCfg.Windup, Common.MinTelegraph);
-	OnWindupStart(Id);
+	const EBSBossRiposte Kind = BSBossRiposteRules::KindOf(AttackCfg);
+	if (Kind != EBSBossRiposte::None)
+	{
+		Patience.Reset();
+	}
+	// Dans le dos, il ne se retourne pas : c'est ce qui rend le dos lisible. Au contact, sa suite part du côté du héros qui le
+	// colle (à plusieurs, ce n'est pas toujours sa cible)
+	const AActor* Hugger = Kind == EBSBossRiposte::Contact ? HuggingHero() : nullptr;
+	const FVector To = Hugger ? BossBaseFlat(Hugger->GetActorLocation() - GetActorLocation()) : TargetOffset();
+	RiposteFacing = Kind == EBSBossRiposte::Contact && To.SizeSquared() > 1.f ? To.GetSafeNormal() : Forward();
+	const TArray<FBSBossStrike> Strikes = Kind == EBSBossRiposte::None ? TArray<FBSBossStrike>()
+		: BSBossRiposteRules::Read(AttackCfg, FeetLocation(), RiposteFacing);
+	bRiposte = Strikes.Num() > 0;
+	if (bRiposte)
+	{
+		ClearZones();
+		Barrages.Add(FBSBossBarrage(Id, Strikes, BSUnits::Ticks(WindupTicks), Common.MinTelegraph, true));
+		OnRiposteStart(Id);
+	}
+	else
+	{
+		OnWindupStart(Id);
+	}
 	BP_OnWindup(Id, BSUnits::Ticks(WindupTicks));
 	Enter(EBSBossState::Windup);
+}
+
+// --- Suites de coups ------------------------------------------------------------------------------------------------
+
+void ABSBossBase::TickPatience(float Dt)
+{
+	Pincer.Tick(Dt);
+	if (Patience.IsOn() && State != EBSBossState::Intro && State != EBSBossState::Transition && State != EBSBossState::Stunned)
+	{
+		Patience.Tick(MayRiposte(EBSBossRiposte::Contact), Dt);
+	}
+}
+
+void ABSBossBase::StartMemory(FName Attack, const TArray<FBSBossStrike>& Strikes)
+{
+	if (Strikes.Num() > 0 && HasAttack(Attack))
+	{
+		Barrages.Add(FBSBossBarrage(Attack, Strikes, 0.f, Common.MinTelegraph, false));
+	}
+}
+
+void ABSBossBase::BreakOpen(float Seconds)
+{
+	CleanupEffects();
+	ClearZones();
+	DropBarrages();
+	SetGlow(0.f);
+	RecoverOverrideTicks = BSBossRules::ToTicks(Seconds);
+	Enter(EBSBossState::Recover);
+}
+
+void ABSBossBase::DropBarrages()
+{
+	Barrages.Reset();
+	Zones.RemoveAll([](const FBSBossZone& Z) { return Z.bOwnClock; });
+}
+
+void ABSBossBase::TickBarrages(float Dt)
+{
+	for (int32 b = 0; b < Barrages.Num(); ++b)
+	{
+		TArray<int32> Shown;
+		TArray<int32> Landed;
+		Barrages[b].Advance(Dt, Shown, Landed);
+		for (const int32 i : Shown)
+		{
+			const FBSBossStrike& S = Barrages[b].Strikes[i];
+			const FName Attack = Barrages[b].Attack;
+			const FBSBossAttackData* Cfg = Boss.Attacks.Find(Attack);
+			const FLinearColor* Own = Cfg ? Cfg->Colors.Find(TEXT("color")) : nullptr;
+			const int32 Id = AddZone(static_cast<EBSBossZoneShape>(S.Shape), S.Center, S.Dir, S.SizeA, S.SizeB, Own ? *Own : TelegraphColor, Attack);
+			Zones.Last().bOwnClock = true;
+			Barrages[b].ZoneIds[i] = Id;
+		}
+		for (int32 i = 0; i < Barrages[b].ZoneIds.Num(); ++i)
+		{
+			const int32 ZoneId = Barrages[b].ZoneIds[i];
+			if (FBSBossZone* Zone = ZoneId > 0 ? Zones.FindByPredicate([ZoneId](const FBSBossZone& Z) { return Z.Id == ZoneId; }) : nullptr)
+			{
+				Zone->Progress = Barrages[b].Progress(i);
+			}
+		}
+		TArray<AActor*> Struck; // deux jets qui se croisent au même instant : un seul coup par héros
+		for (const int32 i : Landed)
+		{
+			LandStrike(Barrages[b], i, i == Landed[0], Struck);
+			// Un coup renvoyé par un héros a pu l'étourdir, changer sa phase ou le tuer : les suites sont déjà coupées
+			if (!Barrages.IsValidIndex(b))
+			{
+				return;
+			}
+		}
+	}
+	Barrages.RemoveAll([](const FBSBossBarrage& B) { return B.IsDone(); });
+}
+
+float ABSBossBase::OptionalNumber(FName Attack, FName Key, float Default) const
+{
+	const FBSBossAttackData* Cfg = Boss.Attacks.Find(Attack);
+	return Cfg ? Cfg->GetNumber(Key, Default) : Default;
+}
+
+FName ABSBossBase::AttackText(FName Attack, FName Key) const
+{
+	const FBSBossAttackData* Cfg = Boss.Attacks.Find(Attack);
+	const FString* Found = Cfg ? Cfg->Strings.Find(Key) : nullptr;
+	return Found && !Found->IsEmpty() ? FName(**Found) : NAME_None;
+}
+
+void ABSBossBase::LandStrike(FBSBossBarrage& Barrage, int32 Index, bool bLoud, TArray<AActor*>& Struck)
+{
+	const FBSBossBarrage Now = Barrage; // copie : les coups peuvent couper les suites
+	const FBSBossStrike& S = Now.Strikes[Index];
+	const int32 ZoneId = Now.ZoneIds[Index];
+	Zones.RemoveAll([ZoneId](const FBSBossZone& Z) { return Z.Id == ZoneId; });
+	const float FloorTop = static_cast<float>(FeetLocation().Z) + DiscHeightCm;
+	const auto Under = [S, FloorTop](const AActor& Hero) { return HeroFeet(&Hero).Z <= FloorTop && S.Hits(Hero.GetActorLocation(), HeroRadius(&Hero)); };
+	const FName Tag = AttackText(Now.Attack, TEXT("tag"));
+	const float Damage = BossDamage(AttackNumber(Now.Attack, TEXT("damage"), 20.f));
+	{
+		const FBSNetFixedZone Zone(Under); // coop : un invité sorti à temps n'est pas blessé
+		const TArray<AActor*> Heroes = LivingHeroes();
+		for (AActor* Hero : Heroes)
+		{
+			if (!Struck.Contains(Hero) && Under(*Hero))
+			{
+				Struck.Add(Hero);
+				HitHero(Hero, Damage, AttackNumber(Now.Attack, TEXT("knockback"), 8.f), GetActorLocation(), true, Tag.IsNone() ? Now.Attack : Tag,
+					AttackText(Now.Attack, TEXT("damage_type")));
+			}
+		}
+	}
+	// Effet à la taille exacte de la zone, rejoué chez les invités (BSNetBossStrikes)
+	const FName Shown = bLoud ? Now.Attack : FName(*(Now.Attack.ToString() + TEXT("_quiet")));
+	if (S.Shape == FBSBossStrike::EShape::Corridor)
+	{
+		ABSVfxWorld::PressSlam(this, S.Center, S.Dir, S.SizeA, S.SizeB, Shown);
+	}
+	else
+	{
+		const float Radius = S.Shape == FBSBossStrike::EShape::Annulus ? S.SizeB : S.SizeA;
+		BP_OnImpact(Shown, S.Center, Radius);
+		ABSVfxWorld::BossImpact(this, Shown, S.Center, Radius, S.Shape == FBSBossStrike::EShape::Annulus ? S.SizeA : 0.f);
+	}
+	if (!IsDead())
+	{
+		OnStrikeLanded(Now, S, bLoud);
+	}
+}
+
+bool ABSBossBase::ChainOn()
+{
+	const FName Wanted = bChains ? AttackText(StartedAttack, TEXT("chain_to")) : NAME_None;
+	const FName Next = Wanted.IsNone() ? NAME_None : BSBossRiposteRules::ChainTo(Boss.Attacks, Wanted, [this](EBSBossRiposte Kind) { return MayRiposte(Kind); });
+	if (Next.IsNone() || !HasAttack(Next) || !HasTarget() || Phases.Phase < FMath::RoundToInt(AttackCfg.GetNumber(TEXT("chain_min_phase"), 1.f)))
+	{
+		return false;
+	}
+	BeginAttack(Next);
+	return true;
 }
 
 void ABSBossBase::FreezeHabits()
@@ -337,12 +583,7 @@ void ABSBossBase::BeginAttack(FName Id)
 		return;
 	}
 	Selector.Record(Id);
-	CurrentAttack = Id;
-	AttackCfg = *Cfg;
-	WindupTicks = BSBossRules::TelegraphTicks(AttackCfg.Windup, Common.MinTelegraph);
-	OnWindupStart(Id);
-	BP_OnWindup(Id, BSUnits::Ticks(WindupTicks));
-	Enter(EBSBossState::Windup);
+	StartAttack(Id, *Cfg);
 }
 
 void ABSBossBase::FinishActive(float RecoverOverrideS)
@@ -353,6 +594,10 @@ void ABSBossBase::FinishActive(float RecoverOverrideS)
 
 void ABSBossBase::EndAttack()
 {
+	if (ChainOn())
+	{
+		return;
+	}
 	Enter(EBSBossState::Recover);
 }
 
@@ -425,6 +670,7 @@ float ABSBossBase::ApplyResolvedHit(float Damage, const FVector& From, FName Tag
 	{
 		CleanupEffects();
 		ClearZones();
+		DropBarrages();
 		Enter(EBSBossState::Stunned);
 		OnStaggered.Broadcast();
 	}
@@ -465,6 +711,15 @@ float ABSBossBase::ApplyResolvedHit(float Damage, const FVector& From, FName Tag
 		}
 	}
 	OnBossHealthChanged.Broadcast(Health, MaxHealth);
+	const bool bBusy = State == EBSBossState::Choose || State == EBSBossState::Reposition || State == EBSBossState::Windup || State == EBSBossState::Active;
+	if (bBusy && ABSEnemyBase::IsHero(Source))
+	{
+		OnHeroHit(Source, Applied, Tag);
+		if (Pincer.Hit(static_cast<int32>(Source->GetUniqueID() & 0x7fffffff), GetActorLocation(), Source->GetActorLocation()))
+		{
+			OnPincer();
+		}
+	}
 	return Applied;
 }
 
@@ -473,6 +728,7 @@ void ABSBossBase::StartPhaseChange()
 	Phases.Advance();
 	CleanupEffects();
 	ClearZones();
+	DropBarrages();
 	Enter(EBSBossState::Transition);
 	Shake(0.8f);
 	PushTicksLeft = BSBossRules::ToTicks(Common.PhaseChange.FindRef(TEXT("push_time")));
@@ -542,6 +798,7 @@ void ABSBossBase::Die(AActor* Killer)
 	Vanquisher = Killer;
 	CleanupEffects();
 	ClearZones();
+	DropBarrages();
 	for (const FShockwave& W : Waves)
 	{
 		if (W.bStarted)
@@ -663,7 +920,8 @@ float ABSBossBase::HitHero(AActor* Hero, float Damage, float KnockbackMS, const 
 	if (IBSHeroDamageable* Damageable = Cast<IBSHeroDamageable>(Hero))
 	{
 		FBSEnemyHitPacket Packet;
-		Packet.Damage = Damage;
+		const UBSMatchHeroRig* Rig = HitCapShare > 0.f && !bSoft ? Hero->FindComponentByClass<UBSMatchHeroRig>() : nullptr;
+		Packet.Damage = Rig ? BSBossRiposteRules::Capped(Damage, Rig->GetMaxHealth(), HitCapShare) : Damage;
 		Packet.Knockback = BSUnits::Meters(KnockbackMS);
 		Packet.From = From;
 		Packet.DamageType = DamageType;
@@ -817,21 +1075,38 @@ void ABSBossBase::SetZonesProgress(float Progress)
 {
 	for (FBSBossZone& Z : Zones)
 	{
-		Z.Progress = FMath::Clamp(Progress, 0.f, 1.f);
+		if (!Z.bOwnClock) { Z.Progress = FMath::Clamp(Progress, 0.f, 1.f); }
 	}
 }
 
 void ABSBossBase::ClearZones()
 {
-	if (!Zones.IsEmpty())
+	if (Zones.RemoveAll([](const FBSBossZone& Z) { return !Z.bOwnClock; }) > 0)
 	{
-		Zones.Reset();
 		BP_OnZonesCleared();
 	}
 }
 
-void ABSBossBase::SetGlow(float Amount, float Progress)
+void ABSBossBase::LightGroundCalls()
 {
+	const bool bOther = State == EBSBossState::Windup || (GlowProgress > 0.f && GlowAttack.IsNone());
+	if (bOther || IsDead())
+	{
+		return; // sa préparation, ou un coup enchaîné, garde la lumière
+	}
+	const FBSBossZone* Lead = nullptr;
+	for (const FBSBossZone& Zone : Zones)
+	{
+		const FBSBossAttackData* Cfg = Boss.Attacks.Find(Zone.Attack);
+		if (Cfg && BSBossRiposteRules::KindOf(*Cfg) != EBSBossRiposte::None && (!Lead || Zone.Progress > Lead->Progress)) { Lead = &Zone; }
+	}
+	if (Lead) { SetGlow(FMath::Min(Lead->Progress * GlowRamp, 1.f), Lead->Progress, Lead->Attack); }
+	else if (!GlowAttack.IsNone()) { SetGlow(0.f); }
+}
+
+void ABSBossBase::SetGlow(float Amount, float Progress, FName For)
+{
+	GlowAttack = Amount > 0.f ? For : NAME_None;
 	GlowProgress = Amount > 0.f ? FMath::Clamp(Progress < 0.f ? Amount : Progress, 0.f, 1.f) : 0.f;
 	if (OverlayInstance)
 	{

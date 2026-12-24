@@ -180,7 +180,8 @@ void UBSOfferScreenWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 		bShownEventSent = true;
 		BP_OnOfferShown(BSOfferMath::RarityRank(BSOfferMath::BestRarity(Queue.GetCards())));
 		UBSAudioSubsystem::Cue(this, TEXT("ui.offer_open"), FVector::ZeroVector, FString(), false, false);
-		if (const int32 Best = BSOfferMath::RarityRank(BSOfferMath::BestRarity(Queue.GetCards())); Best >= 3) { UBSAudioSubsystem::Cue(this, Best >= 4 ? TEXT("ui.rarity_flash_high") : TEXT("ui.rarity_flash"), FVector::ZeroVector, FString(), false, false); }
+		// Quatre rangs qui montent : on sait ce qui vient de tomber sans regarder les couleurs (S12)
+		UBSAudioSubsystem::Cue(this, FBSAudioRules::RarityCue(BSOfferMath::RarityRank(BSOfferMath::BestRarity(Queue.GetCards()))), FVector::ZeroVector, FString(), false, false);
 	}
 	if (Queue.IsUnlocked() && !bUnlockSent)
 	{

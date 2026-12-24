@@ -76,6 +76,7 @@ int32 ABSCrapaudEgg::ReceiveHeroHit(const FBSHitPacket& Packet)
 	{
 		return 0;
 	}
+	LastHitter = Packet.Source;
 	EggHealth -= static_cast<float>(Final);
 	BP_OnHurt(static_cast<float>(Final), GetHealthFraction());
 	if (EggHealth <= 0.f)

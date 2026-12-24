@@ -189,6 +189,9 @@ private:
 	void TickHeroAnimator(ABSHeroCharacter* Hero, float Dt);
 	void TickEnemyAnimator(ABSEnemyBase* Enemy, float Dt);
 	void TickBossAnimator(ABSBossBase* Boss, float Dt);
+	/** Pose les os du geste de riposte en cours par-dessus le clip. */
+	void PoseBossGesture(const ABSBossBase* Boss);
+	bool bGesturePosed = false;
 	void TickModelSpin(float Dt);
 	void FlushHeroAnimator();
 	/** Coup reçu (OnHeroHurtBP) : réaction du héros, sauf esquive, brûlure et super-armure. */

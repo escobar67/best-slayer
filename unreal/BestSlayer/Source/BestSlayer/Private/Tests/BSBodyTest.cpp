@@ -463,11 +463,137 @@ BS_TEST(FBSBodyBossGlowTest, "BestSlayer.Body.AnnonceDesBoss")
 		}
 	}
 	BS_EQ("attaques vérifiées", Count, 20);
+	// Les ripostes et les coups qui reviennent (réglages d'Unreal), et tous les os cités existent
+	const FBSFlatJson Ripostes = BodyFlat(BS_BODY_DIR "ripostes.flat");
+	const struct { const char* Id; const char* File; } Bosses[] = {{"contremaitre", "bos_contremaitre_robot"}, {"mere_crachat", "bos_mere_crachat_tripo"},
+		{"grand_recycleur", "bos_grand_recycleur_tripo"}, {"astrarique", "bos_astrarique_tripo"}};
+	Count = 0;
+	for (const auto& Who : Bosses)
+	{
+		FBSStrikeGlow Glow;
+		FBSStrikeGlow::Load(BodyJson(), TEXT("strike_glow"), FString(Who.Id), Glow);
+		const FString Start = FString(Who.Id) + TEXT(".attacks.");
+		for (const FBSFlatJson::FEntry& Entry : Ripostes.Entries)
+		{
+			if (!Entry.Key.StartsWith(Start) || !Entry.Key.EndsWith(TEXT(".riposte"))) { continue; }
+			const FString Attack = Entry.Key.Mid(Start.Len(), Entry.Key.Len() - Start.Len() - 8);
+			bool bNamed = false;
+			for (const FBSStrikeGlow::FMove& Move : Glow.Moves) { bNamed = bNamed || Move.Attack == Attack; }
+			BS_TRUE(*Attack, bNamed);
+			++Count;
+		}
+		const FBodyRig Rig = BodyRig(Who.File, Who.Id, 1.0);
+		for (const FBSStrikeGlow::FMove& Move : Glow.Moves)
+		{
+			for (const FBSStrikeLimb& Limb : Move.Limbs)
+			{
+				BS_TRUE(*Limb.From, Rig.Model.Skeleton.Find(Limb.From) >= 0);
+				BS_TRUE(*Limb.To, Rig.Model.Skeleton.Find(Limb.To) >= 0);
+			}
+		}
+	}
+	BS_EQ("ripostes vérifiées", Count, 11);
 	// Grappin puis pilon : l'attaque en cours change en pleine action, le membre allumé aussi
 	FBSStrikeGlow Ctm;
 	FBSStrikeGlow::Load(BodyJson(), TEXT("strike_glow"), TEXT("contremaitre"), Ctm);
 	BS_TRUE("le grappin allume la chaîne", (*Ctm.Find(TEXT("hook")))[0].To == TEXT("crochet"));
 	BS_TRUE("le pilon qui suit allume le pilon", (*Ctm.Find(TEXT("pilon")))[0].From == TEXT("RightHand"));
+	BS_PASS;
+}
+
+BS_TEST(FBSBodyRiposteTest, "BestSlayer.Body.GestesDeRiposte")
+{
+	const FBSFlatJson Gestures = BodyFlat(BS_BODY_DIR "gestes.flat");
+	const FBSFlatJson Ripostes = BodyFlat(BS_BODY_DIR "ripostes.flat");
+	const struct { const char* File; const char* Id; double Scale; const char* Attack; const char* Chest; } Cases[] = {
+		{"bos_contremaitre_robot", "contremaitre", 3.15, "purge", "Spine2"}, {"bos_contremaitre_robot", "contremaitre", 3.15, "exhaust", "Spine2"},
+		{"bos_mere_crachat_tripo", "mere_crachat", 1.75, "pustules", "spine"}, {"bos_mere_crachat_tripo", "mere_crachat", 1.75, "glands", "spine"},
+		{"bos_grand_recycleur_tripo", "grand_recycleur", 2.1, "scrap", "chest"}, {"bos_grand_recycleur_tripo", "grand_recycleur", 2.1, "rebuild", "chest"},
+		{"bos_astrarique_tripo", "astrarique", 2.4, "perigee", "core"}, {"bos_astrarique_tripo", "astrarique", 2.4, "dark_side", "core"}};
+	constexpr double Dt = 1.0 / 60.0;
+	for (const auto& C : Cases)
+	{
+		const double Windup = Ripostes.NumberOr(FString((std::string(C.Id) + ".attacks." + C.Attack + ".windup").c_str()), 0.f);
+		BS_TRUE("préparation réglée", Windup > 0.0);
+		FBodyRiposte Clean;
+		BS_TRUE(C.Attack, Clean.Start(std::string(BS_BODY_DIR) + C.File + ".txt", BodyJson(), Gestures, C.Id, C.Attack, C.Scale, Windup));
+		// Sans souffle ni balancement : un corps essoufflé par l'attaque les reprend à un autre moment, le geste n'y est pour rien
+		const auto Quiet = [&C](FBodyRig& Rig)
+		{
+			FBSPoseFrame Frame;
+			Frame.UnitsPerM = 100.0 / C.Scale;
+			Rig.Config.BreathDeg = Rig.Config.SwayM = 0.f;
+			Rig.Body.Bind(Rig.Model.Skeleton, Frame, Rig.Config);
+		};
+		Quiet(Clean.Rig);
+		// Le même coup reçu en plein geste, et à l'arrêt
+		FBodyRiposte Struck = Clean;
+		FBodyRig Calm = BodyRig(C.File, C.Id, C.Scale);
+		Quiet(Calm);
+		FBodyRig Idle = Calm;
+		const double HitAt = Clean.RestS + Windup * 0.5;
+		const auto Shove = [](FBodyRig& Rig) { Rig.In.HitPush = FVector(0.0, -1.0, 0.0); Rig.In.HitPower = 2.4; ++Rig.In.HitSerial; };
+		std::vector<FVector> Home;
+		double Slide = 0.0, Dip = 0.0, Low = 1e9, Lifted = 0.0, Shock = 0.0, Usual = 0.0;
+		bool bHit = false;
+		int32 FreeFeet = 0;
+		for (double T = 0.0; T < Clean.End() + 1.5; T += Dt)
+		{
+			if (T >= HitAt && !bHit) { bHit = true; Shove(Struck.Rig); Shove(Calm); }
+			Clean.Step(T, Dt);
+			Struck.Step(T, Dt);
+			Calm.Play("idle", true);
+			Idle.Play("idle", true);
+			if (T > Clean.End()) { Idle.Time = Clean.Rig.Time; }
+			Calm.Step(Dt, FVector::ZeroVector);
+			Idle.Step(Dt, FVector::ZeroVector);
+			const FBodyRig& Rig = Clean.Rig;
+			const FBSPoseSkeleton& Bones = Rig.Model.Skeleton;
+			if (T >= HitAt && T < Clean.RestS + Windup)
+			{
+				Shock = FMath::Max(Shock, (Struck.Rig.Bone(C.Chest) - Rig.Bone(C.Chest)).Size());
+				Usual = FMath::Max(Usual, (Calm.Bone(C.Chest) - Idle.Bone(C.Chest)).Size());
+			}
+			if (T < Clean.RestS - Dt) { continue; }
+			if (Home.empty()) { for (int32 L = 0; L < Rig.Body.GetLegs().Num(); ++L) { Home.push_back(Rig.Tip(L)); } }
+			for (int32 L = 0; L < Rig.Body.GetLegs().Num(); ++L)
+			{
+				const FVector Off = Rig.Tip(L) - Home[static_cast<size_t>(L)];
+				Dip = FMath::Max(Dip, -Off.Z);
+				if (Clean.Blow.FreeFeet.Contains(Rig.Config.Legs[L].Foot))
+				{
+					++FreeFeet;
+					Lifted = FMath::Max(Lifted, Off.Z);
+					if (T > Clean.End() + 1.2) { BS_TRUE("patte levée puis reposée à sa place", Off.Size() < 6.0); }
+					continue;
+				}
+				Slide = FMath::Max(Slide, Off.Size());
+			}
+			if (std::string(C.Id) == "astrarique")
+			{
+				// Aiguille de la couronne et bas des quatre lunes, dans les axes de leur os
+				const auto Reach = [&](const char* Name, const FVector& At) { Low = FMath::Min(Low, Rig.World().ToParent(Bones.Global(Rig.Pose, Bones.Find(FString(Name))).ToParent(At)).Z); };
+				Reach("crown", FVector(1.0, 1.0, 52.0));
+				for (const char* Moon : {"moon_F", "moon_B", "moon_L", "moon_R"}) { Reach(Moon, FVector(0.0, 0.0, 6.0)); Reach(Moon, FVector(0.0, 0.0, -6.0)); }
+			}
+		}
+		// Retour : la pose d'un corps qui n'a rien fait, au même instant de l'attente
+		double Left = 0.0;
+		for (int32 I = 0; I < Idle.Pose.Num(); ++I)
+		{
+			Left = FMath::Max(Left, (Idle.Model.Skeleton.Global(Idle.Pose, I).Pos - Clean.Rig.Model.Skeleton.Global(Clean.Rig.Pose, I).Pos).Size() * C.Scale);
+		}
+		std::printf("  %s, %s : pieds à %.1f cm de leur place, %.1f cm sous elle ; choc %.0f cm (%.0f à l'arrêt) ; reste %.1f cm au retour", C.Id, C.Attack, Slide, Dip, Shock, Usual, Left);
+		if (FreeFeet > 0) { std::printf(" ; pattes levées de %.0f cm", Lifted); }
+		if (Low < 1e8) { std::printf(" ; plus bas à %.0f cm du sol", Low); }
+		std::printf("\n");
+		BS_TRUE("pieds tenus", Slide < 5.0);
+		BS_TRUE("aucun pied dans le sol", Dip < 10.0);
+		BS_TRUE("le coup se voit une fois, pas deux", Shock > Usual * 0.3 && Shock < Usual * 1.5);
+		BS_TRUE("retour à la pose normale", Left < 2.0);
+		BS_TRUE("la patte levée l'est vraiment", FreeFeet == 0 || Lifted > 40.0);
+		BS_TRUE("rien sous le sol", Low > 0.0);
+	}
 	BS_PASS;
 }
 

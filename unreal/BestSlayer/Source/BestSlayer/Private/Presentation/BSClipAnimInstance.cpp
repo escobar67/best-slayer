@@ -3,6 +3,7 @@
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimationPoseData.h"
 #include "Animation/AnimNodeBase.h"
+#include "Animation/BSBossGesture.h"
 #include "BoneContainer.h"
 #include "BonePose.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -32,6 +33,7 @@ void FBSClipAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSecon
 		FlinchAxis = Player->GetFlinchAxis();
 		FlinchAngle = Player->GetFlinchAngle();
 		Spins = Player->GetSpins();
+		Gesture = Player->GetGesture();
 		Rope = Player->GetRope();
 		if (ArmPairs.Num() != Player->GetArmPairs().Num())
 		{
@@ -208,6 +210,26 @@ namespace
 	}
 }
 
+namespace
+{
+	void PoseGesture(FCompactPose& Pose, const FBSBodyGesture& Gesture)
+	{
+		const FBoneContainer& Bones = Pose.GetBoneContainer();
+		TArray<int32> Parents;
+		for (const FCompactPoseBoneIndex Bone : Pose.ForEachBoneIndex()) { Parents.Add(Bone.IsRootBone() ? -1 : Bones.GetParentBoneIndex(Bone).GetInt()); }
+		TArray<int32> Turned;
+		for (const FName& Name : Gesture.Bones)
+		{
+			const int32 PoseIndex = Bones.GetPoseBoneIndexForBoneName(Name);
+			Turned.Add(PoseIndex == INDEX_NONE ? -1 : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(PoseIndex)).GetInt());
+		}
+		TArray<FBSPoseBone> Locals;
+		FBSBodyRunner::Read(Pose, Locals);
+		BSBossGesturePose::Apply(Parents, Turned, Gesture.Turns, Gesture.Lift, Locals);
+		FBSBodyRunner::Write(Locals, Pose);
+	}
+}
+
 bool FBSClipAnimProxy::Evaluate(FPoseContext& Output)
 {
 	EvaluateClips(Output);
@@ -259,6 +281,10 @@ void FBSClipAnimProxy::EvaluateClips(FPoseContext& Output)
 	{
 		SpinBones(Output.Pose, Spins);
 	}
+	if (Gesture.Bones.Num() > 0)
+	{
+		PoseGesture(Output.Pose, Gesture);
+	}
 }
 
 void FBSClipAnimProxy::EvaluateRope(FPoseContext& Output) const
@@ -290,6 +316,12 @@ void UBSClipAnimInstance::PlayClip(UAnimSequence* Sequence, bool bLoop, float Bl
 	ClipRefs.Add(Sequence);
 	Living.ClipChanged(Sequence->GetName(), BlendS);
 	DropOldest(BSClipRules::PushFade(Fades, BlendS));
+}
+
+void UBSClipAnimInstance::SetGesture(const FBSBodyGesture& InGesture)
+{
+	Gesture = InGesture;
+	Living.SetGesturing(Gesture.Bones.Num() > 0);
 }
 
 void UBSClipAnimInstance::SetRate(float Rate)

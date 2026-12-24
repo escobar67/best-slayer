@@ -367,7 +367,7 @@ void FBSBodyPose::Blend(const FBSBodyInput& In, const FBSBodyGaitTable* Gait, TA
 	}
 	TurnPaws(Locals);
 	Smooth(In, Dt, Locals);
-	AimFeet(In, Used, Locals);
+	AimFeet(In, Dt, Used, Locals);
 }
 
 void FBSBodyPose::Move(const FBSBodyInput& In, double Dt, const FBSBodyGaitTable* Gait)
@@ -564,7 +564,7 @@ void FBSBodyPose::Smooth(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>&
 	}
 }
 
-void FBSBodyPose::AimFeet(const FBSBodyInput& In, const FBSBodyGaitTable* Gait, const TArray<FBSPoseBone>& Locals)
+void FBSBodyPose::AimFeet(const FBSBodyInput& In, double Dt, const FBSBodyGaitTable* Gait, const TArray<FBSPoseBone>& Locals)
 {
 	for (int32 I = 0; I < Legs.Num(); ++I)
 	{
@@ -580,6 +580,26 @@ void FBSBodyPose::AimFeet(const FBSBodyInput& In, const FBSBodyGaitTable* Gait, 
 		Foot.Knee = Shin.Pos - (Skeleton.Global(Locals, Leg.Thigh).Pos + EndPos) * 0.5;
 		const double High = FVector::DotProduct(Tip, Frame.Up);
 		Foot.bContact = In.bGround && In.Kind != EBSBodyClip::Full && High < Config.ContactLegs * Leg.Length;
+		// Geste de riposte : l'appui trouvé en arrivant est gardé jusqu'au bout, puis rendu au clip
+		const bool bLoose = (In.LooseLegs >> I & 1) != 0;
+		const bool bStand = In.bStance && In.bGround && LegWeight <= 0.0 && In.Kind != EBSBodyClip::Full;
+		if (bStand && Foot.Stance <= 0.0 && Foot.bContact)
+		{
+			Foot.StandAt = Foot.Want;
+			Foot.StandRot = Foot.Rot;
+			Foot.StandKnee = Foot.Knee;
+			Foot.Stance = 1.0;
+		}
+		Foot.Stance = bStand && Foot.Stance > 0.0 ? 1.0 : FMath::Max(Foot.Stance - Dt / 0.15, 0.0);
+		Foot.Held = Foot.Held + FMath::Clamp((bLoose ? 0.0 : 1.0) - Foot.Held, -Dt / 0.1, Dt / 0.15);
+		if (Foot.Stance > 0.0)
+		{
+			Foot.Want = Foot.Want + (Foot.StandAt - Foot.Want) * Foot.Stance;
+			Foot.Rot = FBSPoseQuat::Slerp(Foot.Rot, Foot.StandRot, Foot.Stance);
+			Foot.Knee = Foot.Knee + (Foot.StandKnee - Foot.Knee) * Foot.Stance;
+			Foot.bContact = Foot.bContact || bStand;
+		}
+		Foot.bContact = Foot.bContact && !bLoose;
 		if (!Gait || LegWeight <= 0.0)
 		{
 			continue;
@@ -884,26 +904,27 @@ void FBSBodyPose::Solve(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& 
 		const FFoot& Foot = Feet[I];
 		FGoal& Goal = Goals.AddDefaulted_GetRef();
 		const FVector Free = Skeleton.Global(Locals, Leg.ContactBone()).ToParent(Leg.Tip);
-		Goal.Tip = Free + (In.Mesh.ToLocal(FeetWorld[I]) - Free) * FeetWeight;
+		const double Part = FeetWeight * Foot.Held;
+		Goal.Tip = Free + (In.Mesh.ToLocal(FeetWorld[I]) - Free) * Part;
 		const FBSPoseQuat Twist = ToMesh * FBSPoseQuat::AroundAxis(Frame.Up, Foot.YawErr);
 		const FBSPoseBone Now = Skeleton.Global(Locals, Leg.Foot >= 0 ? Leg.Foot : Leg.Shin);
 		Goal.Knee = ToMesh.Rotate(FBSPoseQuat::AroundAxis(Frame.Up, Foot.YawErr * 0.7).Rotate(Foot.Knee + Frame.Forward * (Leg.Length * 0.12)));
 		Goal.Ankle = Goal.Tip;
 		if (Leg.Foot >= 0)
 		{
-			Goal.Rot = FBSPoseQuat::Slerp(Now.Rot, Twist * Foot.Rot, FeetWeight);
+			Goal.Rot = FBSPoseQuat::Slerp(Now.Rot, Twist * Foot.Rot, Part);
 			if (Foot.bContact && In.Ground.IsValidIndex(I) && In.Ground[I].bValid)
 			{
 				// Semelle à plat sur la pente
 				FBSPoseQuat Slope = FBSPoseQuat::Arc(FVector(0.0, 0.0, 1.0), In.Ground[I].Normal.GetSafeNormal());
 				const double Angle = FBSPoseQuat::Angle(FBSPoseQuat(), Slope);
-				const double Part = FeetWeight * (Angle > Config.SlopeDeg * BodyRad ? Config.SlopeDeg * BodyRad / Angle : 1.0);
-				Slope = FBSPoseQuat::Slerp(FBSPoseQuat(), Slope, Part);
+				const double Flat = Part * (Angle > Config.SlopeDeg * BodyRad ? Config.SlopeDeg * BodyRad / Angle : 1.0);
+				Slope = FBSPoseQuat::Slerp(FBSPoseQuat(), Slope, Flat);
 				Goal.Rot = (In.Mesh.Rot.Inverse() * Slope * In.Mesh.Rot * Goal.Rot).Normalized();
 			}
 			Goal.Ankle = Goal.Tip + Goal.Rot.Rotate(Now.Rot.Inverse().Rotate(Now.Pos - Free));
 		}
-		if (Foot.bContact || LegWeight < 0.5)
+		if (Part > 0.5 && (Foot.bContact || LegWeight < 0.5))
 		{
 			// De combien le bassin doit descendre pour que la jambe atteigne ce pied
 			const FVector Hip = Skeleton.Global(Locals, Leg.Thigh).Pos;
@@ -923,6 +944,7 @@ void FBSBodyPose::Solve(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& 
 	{
 		const FBSBodyLeg& Leg = Legs[I];
 		FGoal& Goal = Goals[I];
+		if (Feet[I].Held <= 0.0) { continue; }
 		if (Leg.Foot < 0)
 		{
 			// Sans os de pied, le bout du tibia fait le contact

@@ -165,6 +165,10 @@ struct BESTSLAYER_API FBSBodyInput
 	/** Part voulue de chaque tenue. */
 	float Postures[static_cast<int32>(EBSBodyPosture::Count)] = {};
 	bool bGround = true;
+	/** Geste de riposte en cours : les pieds gardent leurs appuis, quels que soient les pas du clip emprunté. */
+	bool bStance = false;
+	/** Jambes (un bit par rang) que ce geste lève : elles suivent la pose. */
+	int32 LooseLegs = 0;
 	EBSBodyClip Kind = EBSBodyClip::Loco;
 	/** Change à chaque nouveau clip ; durée du fondu demandée. */
 	int32 ClipSerial = 0;
@@ -225,6 +229,11 @@ private:
 		double StepYaw = 0.0;
 		double Lift = 0.0;
 		double Ground = 0.0;
+		/** Appui gardé pendant un geste de riposte, son poids, et part du pied tenue au sol (0 : jambe levée par le geste). */
+		FVector StandAt = FVector::ZeroVector, StandKnee = FVector::ZeroVector;
+		FBSPoseQuat StandRot;
+		double Stance = 0.0;
+		double Held = 1.0;
 	};
 
 	/** Écart d'un os laissé par un changement de clip. */
@@ -295,7 +304,7 @@ private:
 	void Move(const FBSBodyInput& In, double Dt, const FBSBodyGaitTable* Gait);
 	void MixGait(const FBSBodyInput& In, const FBSBodyGaitTable& Gait, TArray<FBSPoseBone>& Locals);
 	void Smooth(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals);
-	void AimFeet(const FBSBodyInput& In, const FBSBodyGaitTable* Gait, const TArray<FBSPoseBone>& Locals);
+	void AimFeet(const FBSBodyInput& In, double Dt, const FBSBodyGaitTable* Gait, const TArray<FBSPoseBone>& Locals);
 	void TurnPaws(TArray<FBSPoseBone>& Locals) const;
 	void StandOnPaws(const TArray<FVector>& Tips, TArray<FBSPoseBone>& Locals) const;
 	void Posture(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals);

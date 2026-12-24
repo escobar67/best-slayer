@@ -483,6 +483,78 @@ BS_TEST(FBSVfxMeltColorTest, "BestSlayer.Vfx.Boss.MeltStaysOrange")
 	BS_PASS;
 }
 
+BS_TEST(FBSVfxBossRingTest, "BestSlayer.Vfx.Boss.CouronneVideAuCentre")
+{
+	// Purge, 2e temps : la bande de 4,2 à 7,4 m frappe, le centre est l'abri. Rien n'y naît, tout le tour se lit
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	const auto Look = [&C](bool bRing, float& Nearest, float& Farthest, int32& Quarters)
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		if (bRing) { BSVfxRecipes::BossRing(S, C, C.SignatureOf(TEXT("contremaitre")), BSVfxTestKit::Zero, 420.f, 740.f); }
+		else { BSVfxRecipes::BossDisc(S, C, C.SignatureOf(TEXT("contremaitre")), BSVfxTestKit::Zero, 740.f, false); }
+		S.BeginFrame();
+		S.Step(1.f / 60.f);
+		Nearest = 1.0e6f;
+		Farthest = 0.f;
+		bool Seen[4] = {};
+		FBSVfxMesh Meshes[3];
+		S.Build(FVector(0.0, 0.0, 2000.0), Meshes[0], Meshes[1], Meshes[2]);
+		for (const FBSVfxMesh& M : Meshes)
+		{
+			for (const FVector& V : M.Vertices)
+			{
+				const float Far = static_cast<float>(FVector(V.X, V.Y, 0.0).Size());
+				Nearest = FMath::Min(Nearest, Far);
+				Farthest = FMath::Max(Farthest, Far);
+				Seen[(V.X > 0.0 ? 1 : 0) + (V.Y > 0.0 ? 2 : 0)] = true;
+			}
+		}
+		for (const FBSVfxLight& L : S.GetLights()) { Nearest = FMath::Min(Nearest, static_cast<float>(FVector(L.At.X, L.At.Y, 0.0).Size())); }
+		Quarters = Seen[0] + Seen[1] + Seen[2] + Seen[3];
+	};
+	float Near = 0.f, Far = 0.f, DiscNear = 0.f, DiscFar = 0.f;
+	int32 Quarters = 0, Unused = 0;
+	Look(true, Near, Far, Quarters);
+	Look(false, DiscNear, DiscFar, Unused);
+#ifdef BS_CLOUD_TESTS
+	std::printf("  effets les plus proches du centre : disque %.0f cm, couronne %.0f cm (bord intérieur 420)\n", DiscNear, Near);
+#endif
+	BS_TRUE("le disque, lui, éclate au centre", DiscNear < 200.f);
+	BS_TRUE("rien dans l'abri", Near > 420.f - 25.f);
+	BS_TRUE("jusqu'au bord dehors", Far > 640.f);
+	BS_EQ("tout autour", Quarters, 4);
+	BS_PASS;
+}
+
+#ifdef BS_CLOUD_TESTS
+BS_TEST(FBSVfxRiposteSoundTest, "BestSlayer.Vfx.Boss.ChaqueRiposteASonSon")
+{
+	FBSVfxSources S;
+	TArray<FString> Errors;
+	FBSVfxConfig C;
+	BSVfxTestData::LoadAll(S);
+	FBSFlatJson Tuned;
+	BS_TRUE("réglages Unreal lus", BSVfxTestData::Load(TEXT("feedback_regle.json"), Tuned));
+	S.Feedback = Tuned;
+	BS_TRUE("Réglages", C.Load(S, Errors, nullptr, EBSColorblindMode::None));
+	const FString Boss(TEXT("contremaitre"));
+	const FString Pilon = C.SoundFor(Boss, FString(TEXT("pilon_stomp")));
+	const TCHAR* Feels[] = {TEXT("purge"), TEXT("exhaust"), TEXT("gutters")};
+	for (int32 i = 0; i < 3; ++i)
+	{
+		const FString Mine = C.SoundFor(Boss, FString(Feels[i]));
+		BS_FALSE("ne sonne pas comme le pilon", Mine.IsEmpty() || Mine == Pilon);
+		for (int32 j = 0; j < i; ++j) { BS_FALSE("ni comme une autre", Mine == C.SoundFor(Boss, FString(Feels[j]))); }
+		BS_TRUE("les coups du même instant se taisent", C.SoundFor(Boss, FString(Feels[i]) + TEXT("_quiet")).IsEmpty());
+	}
+	BS_TRUE("une attaque sans son garde celui du boss", C.SoundFor(Boss, FString(TEXT("inconnue"))) == C.SignatureOf(Boss).Sound);
+	BS_FALSE("Ferraille et Remontage diffèrent", C.SoundFor(FString(TEXT("grand_recycleur")), FString(TEXT("scrap"))) == C.SoundFor(FString(TEXT("grand_recycleur")), FString(TEXT("rebuild"))));
+	BS_FALSE("Pustules et Glandes diffèrent", C.SoundFor(FString(TEXT("mere_crachat")), FString(TEXT("pustules"))) == C.SoundFor(FString(TEXT("mere_crachat")), FString(TEXT("glands"))));
+	BS_PASS;
+}
+#endif
+
 BS_TEST(FBSVfxFoeStonesTest, "BestSlayer.Vfx.Sim.FoeStonesStay")
 {
 	FBSVfxConfig C;

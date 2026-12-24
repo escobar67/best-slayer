@@ -1,0 +1,494 @@
+{
+	"_doc": "Gestes des ripostes de boss : un morceau de clip existant (from → to, en part du clip ; à l'envers si from > to), puis des os tournés par-dessus. turns : vecteur de rotation en degrés [droite, avant, haut] dans le repère du corps (droite + : se penche en avant ; haut + : tourne à droite). La préparation atteint sa pose à l'instant du coup ; settle_s : temps pour prendre la pose suivante ; release_s : temps pour la rendre ; lift_m : corps soulevé (m) ; free_feet : pieds levés, les autres gardent leur appui ; shake : tremblement [degrés, fréquence]. Le son garde le nom de l'attaque.",
+	"release_s": 0.16,
+	"bosses": {
+		"contremaitre": {
+			"windup_purge": {
+				"clip": "windup_hook",
+				"from": 0.3,
+				"to": 0.85,
+				"turns": {
+					"Spine": [
+						-14,
+						0,
+						0
+					],
+					"Spine1": [
+						-18,
+						0,
+						0
+					],
+					"Head": [
+						-15,
+						0,
+						0
+					],
+					"LeftArm": [
+						35,
+						-30,
+						0
+					],
+					"RightArm": [
+						35,
+						30,
+						0
+					]
+				},
+				"_doc": "Torse cambré, bras rejetés, la grille du fourneau en avant."
+			},
+			"attack_purge": {
+				"clip": "spent",
+				"from": 0.1,
+				"to": 0.35,
+				"turns": {
+					"Spine": [
+						10,
+						0,
+						0
+					],
+					"Spine1": [
+						8,
+						0,
+						0
+					]
+				},
+				"settle_s": 0.07,
+				"shake": [
+					1.5,
+					17
+				],
+				"_doc": "Il se vide d'un coup, plié sur sa trappe."
+			},
+			"windup_exhaust": {
+				"clip": "idle",
+				"from": 0.0,
+				"to": 0.25,
+				"turns": {
+					"Spine": [
+						22,
+						0,
+						0
+					],
+					"Spine1": [
+						22,
+						0,
+						0
+					],
+					"Spine2": [
+						15,
+						0,
+						0
+					],
+					"Head": [
+						-35,
+						0,
+						0
+					],
+					"LeftArm": [
+						-60,
+						0,
+						30
+					],
+					"RightArm": [
+						-60,
+						0,
+						-30
+					]
+				},
+				"shake": [
+					1.2,
+					13
+				],
+				"_doc": "Dos rond, bras serrés sur le ventre : les tuyères du dos sont à découvert."
+			},
+			"attack_exhaust": {
+				"clip": "idle",
+				"from": 0.25,
+				"to": 0.45,
+				"turns": {
+					"Spine": [
+						-6,
+						0,
+						0
+					],
+					"Spine1": [
+						-6,
+						0,
+						0
+					],
+					"LeftArm": [
+						25,
+						-25,
+						0
+					],
+					"RightArm": [
+						25,
+						25,
+						0
+					]
+				},
+				"settle_s": 0.09,
+				"shake": [
+					2.5,
+					21
+				],
+				"_doc": "La vapeur part, elle le redresse par saccades."
+			}
+		},
+		"mere_crachat": {
+			"windup_pustules": {
+				"clip": "windup_brood",
+				"from": 0.0,
+				"to": 0.6,
+				"turns": {
+					"head": [
+						22,
+						0,
+						0
+					],
+					"shell": [
+						-10,
+						0,
+						0
+					],
+					"stack_1": [
+						0,
+						-18,
+						0
+					],
+					"stack_3": [
+						0,
+						18,
+						0
+					]
+				},
+				"shake": [
+					1.5,
+					15
+				],
+				"_doc": "Tête rentrée, carapace qui gonfle et tremble."
+			},
+			"attack_pustules": {
+				"clip": "windup_brood",
+				"from": 0.6,
+				"to": 0.2,
+				"turns": {
+					"head": [
+						-10,
+						0,
+						0
+					],
+					"shell": [
+						8,
+						0,
+						0
+					]
+				},
+				"settle_s": 0.1,
+				"shake": [
+					2.5,
+					11
+				]
+			},
+			"windup_glands": {
+				"clip": "windup_gulp",
+				"from": 0.0,
+				"to": 0.5,
+				"turns": {
+					"pelvis": [
+						9,
+						0,
+						0
+					],
+					"leg_B_L": [
+						-9,
+						0,
+						0
+					],
+					"leg_B_R": [
+						-9,
+						0,
+						0
+					],
+					"spine": [
+						17,
+						0,
+						0
+					],
+					"leg_F_L": [
+						-29,
+						26,
+						0
+					],
+					"leg_F_R": [
+						-29,
+						-26,
+						0
+					],
+					"head": [
+						20,
+						0,
+						0
+					],
+					"shell": [
+						38,
+						0,
+						0
+					]
+				},
+				"shake": [
+					1.5,
+					13
+				],
+				"_doc": "Nez au sol, croupe dressée, la carapace ouverte derrière comme un couvercle."
+			},
+			"attack_glands": {
+				"free_feet": ["foot_F_L", "foot_F_R"],
+				"clip": "idle",
+				"from": 0.25,
+				"to": 0.4,
+				"turns": {
+					"spine": [
+						-27,
+						0,
+						0
+					],
+					"head": [
+						-30,
+						0,
+						0
+					],
+					"jaw": [
+						24,
+						0,
+						0
+					],
+					"throat": [
+						-16,
+						0,
+						0
+					],
+					"shell": [
+						-10,
+						0,
+						0
+					]
+				},
+				"settle_s": 0.1,
+				"shake": [
+					3,
+					19
+				],
+				"_doc": "La croupe claque au sol, la gorge se dresse gueule ouverte : tout sort par derrière."
+			}
+		},
+		"grand_recycleur": {
+			"windup_scrap": {
+				"clip": "windup_meltdown",
+				"from": 0.0,
+				"to": 0.45,
+				"turns": {
+					"chest": [
+						24,
+						0,
+						0
+					],
+					"crane": [
+						18,
+						0,
+						0
+					]
+				},
+				"shake": [
+					1.6,
+					16
+				],
+				"_doc": "Il se penche sur sa gueule, les plaques claquent."
+			},
+			"attack_scrap": {
+				"clip": "attack_cubes",
+				"from": 0.0,
+				"to": 0.5,
+				"turns": {
+					"chest": [
+						-10,
+						0,
+						0
+					]
+				},
+				"settle_s": 0.08,
+				"shake": [
+					2,
+					14
+				]
+			},
+			"windup_rebuild": {
+				"clip": "windup_magnet",
+				"from": 0.2,
+				"to": 1.0,
+				"turns": {
+					"shoulder_L": [
+						0,
+						0,
+						-150
+					],
+					"shoulder_R": [
+						0,
+						0,
+						150
+					]
+				},
+				"_doc": "Ses deux bras passent derrière lui : les pinces se referment dans son dos."
+			},
+			"attack_rebuild": {
+				"clip": "windup_magnet",
+				"from": 1.0,
+				"to": 0.7,
+				"turns": {
+					"shoulder_L": [
+						0,
+						0,
+						-118
+					],
+					"shoulder_R": [
+						0,
+						0,
+						118
+					],
+					"chest": [
+						-14,
+						0,
+						0
+					]
+				},
+				"settle_s": 0.07
+			}
+		},
+		"astrarique": {
+			"windup_perigee": {
+				"clip": "windup_orbits",
+				"from": 0.0,
+				"to": 1.0,
+				"turns": {
+					"root": [
+						0,
+						0,
+						-50
+					],
+					"hover": [
+						-14,
+						0,
+						0
+					],
+					"arm_low_L": [
+						0,
+						55,
+						0
+					],
+					"arm_low_R": [
+						0,
+						-55,
+						0
+					],
+					"arm_up_L": [
+						0,
+						60,
+						0
+					],
+					"arm_up_R": [
+						0,
+						-60,
+						0
+					]
+				},
+				"_doc": "Elle se referme et se dresse, plaques levées, ses lunes au plus haut."
+			},
+			"attack_perigee": {
+				"lift_m": 0.7,
+				"release_s": 0.45,
+				"clip": "idle",
+				"from": 0.0,
+				"to": 0.35,
+				"turns": {
+					"root": [
+						0,
+						0,
+						310
+					],
+					"crown": [
+						85,
+						0,
+						0
+					],
+					"hover": [
+						172,
+						0,
+						0
+					]
+				},
+				"settle_s": 0.45,
+				"_doc": "Elle bascule tête en bas et tourne : ses lunes rasent le sol une à une."
+			},
+			"windup_dark_side": {
+				"clip": "idle",
+				"from": 0.0,
+				"to": 0.25,
+				"turns": {
+					"core": [
+						-60,
+						0,
+						0
+					],
+					"ring": [
+						-80,
+						0,
+						0
+					],
+					"arm_up_L": [
+						0,
+						0,
+						-45
+					],
+					"arm_up_R": [
+						0,
+						0,
+						45
+					]
+				},
+				"_doc": "La fleur bascule en arrière : son œil regarde qui se cache dans son dos."
+			},
+			"attack_dark_side": {
+				"clip": "idle",
+				"from": 0.25,
+				"to": 0.4,
+				"turns": {
+					"core": [
+						-78,
+						0,
+						0
+					],
+					"ring": [
+						-100,
+						0,
+						0
+					],
+					"arm_up_L": [
+						0,
+						0,
+						-70
+					],
+					"arm_up_R": [
+						0,
+						0,
+						70
+					]
+				},
+				"settle_s": 0.06,
+				"shake": [
+					1.5,
+					18
+				]
+			}
+		}
+	}
+}

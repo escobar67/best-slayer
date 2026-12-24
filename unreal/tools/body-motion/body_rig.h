@@ -4,6 +4,7 @@
 // en fichier, puis fait tourner FBSBodyPose comme le ferait le proxy d'Unreal. Sert à preview.cpp et aux tests du cloud.
 
 #include "Animation/BSBodyPose.h"
+#include "Animation/BSBossGesture.h"
 #include "Hero/Common/BSFlatJson.h"
 
 #include <cmath>
@@ -109,6 +110,8 @@ struct FBodyRig
 	/** Monde : position des pieds de l'acteur (cm) et lacet (rad) ; 0 = devant vers +Y. */
 	FVector Pos = FVector::ZeroVector;
 	double Yaw = 0.0;
+	/** Geste de riposte (boss) : posé entre le fondu et les pieds tenus, comme dans FBSClipAnimProxy. */
+	const FBSBossGesturePlayer* Gesture = nullptr;
 	TArray<FBSPoseBone> Pose;
 	std::vector<FBodyClip> Fade; // ancien lecteur : fondu croisé
 	TArray<FBSPoseBone> From;
@@ -174,7 +177,13 @@ struct FBodyRig
 		In.Mesh = In.Flat;
 		if (bBody)
 		{
+			In.Kind = Config.Classify(FString(Clip.c_str()));
+			In.bStance = Gesture && Gesture->GetTurns().Num() > 0;
+			if (In.bStance && In.Kind == EBSBodyClip::Loco) { In.Kind = EBSBodyClip::Layered; }
+			In.LooseLegs = 0;
+			for (int32 I = 0; Gesture && I < Config.Legs.Num(); ++I) { In.LooseLegs |= Gesture->GetFreeFeet().Contains(Config.Legs[I].Foot) ? 1 << I : 0; }
 			Body.Blend(In, Gait.IsValid() ? &Gait : nullptr, Pose);
+			if (Gesture) { PoseGesture(); }
 			Body.Plant(In, Pose);
 			return;
 		}
@@ -183,6 +192,19 @@ struct FBodyRig
 		{
 			for (int32 I = 0; I < Pose.Num(); ++I) { Pose[I] = FBSPoseBone::Mix(From[I], Pose[I], FadeT / FadeS); }
 		}
+	}
+
+	void PoseGesture()
+	{
+		const FBSPoseFrame Frame;
+		TArray<int32> Bones;
+		TArray<FVector> Turns;
+		for (const FBSBossTurn& T : Gesture->GetTurns())
+		{
+			Bones.Add(Model.Skeleton.Find(T.Bone.ToString()));
+			Turns.Add((Frame.Right * T.Deg.X + Frame.Forward * T.Deg.Y + Frame.Up * T.Deg.Z) * (3.14159265358979 / 180.0));
+		}
+		BSBossGesturePose::Apply(Model.Skeleton.Parents, Bones, Turns, Frame.Up * (Gesture->GetLiftM() * 100.0 / Scale), Pose);
 	}
 
 	FVector Bone(const char* Name) const { return World().ToParent(Model.Skeleton.Global(Pose, Model.Skeleton.Find(FString(Name))).Pos); }
@@ -225,4 +247,91 @@ struct FBodySlip
 		}
 	}
 	double PerStep() const { return Steps > 0 ? Path / Steps : 0.0; }
+};
+
+/** Une riposte de boss jouée comme FBSBossAnimator : attente, préparation, coup, retour à l'attente. */
+struct FBodyRiposte
+{
+	FBodyRig Rig;
+	FBSBossGesturePlayer Player;
+	FBSBossGesture Wind, Blow;
+	double WindupS = 0.6, ActiveS = 0.9, ReleaseS = 0.16, RestS = 1.0;
+
+	static FBSBossGesture Read(const FBSFlatJson& Json, const FBSPoseSkeleton& Skeleton, const std::string& Boss, const std::string& Key)
+	{
+		const std::string At = "bosses." + Boss + "." + Key + ".";
+		const auto Num = [&Json, &At](const char* Field, float Default) { return Json.NumberOr(FString((At + Field).c_str()), Default); };
+		FBSBossGesture Out;
+		Out.Clip = Json.TextOr(FString((At + "clip").c_str()), FString());
+		Out.From = Num("from", 0.f);
+		Out.To = Num("to", 1.f);
+		Out.SettleS = Num("settle_s", Out.SettleS);
+		Out.ReleaseS = Num("release_s", Out.ReleaseS);
+		Out.LiftM = Num("lift_m", 0.f);
+		Out.ShakeDeg = Num("shake.0", 0.f);
+		Out.ShakeHz = Num("shake.1", 0.f);
+		for (int K = 0; K < 4; ++K)
+		{
+			const FString Foot = Json.TextOr(FString((At + "free_feet." + std::to_string(K)).c_str()), FString());
+			if (!Foot.IsEmpty()) { Out.FreeFeet.Add(Foot); }
+		}
+		for (const FString& Name : Skeleton.Names)
+		{
+			std::string Bone(*Name);
+			if (Bone.rfind("mixamorig_", 0) == 0) { Bone = Bone.substr(10); }
+			FBSBossTurn Turn;
+			Turn.Bone = FName(Bone.c_str());
+			Turn.Deg = FVector(Num(("turns." + Bone + ".0").c_str(), 0.f), Num(("turns." + Bone + ".1").c_str(), 0.f), Num(("turns." + Bone + ".2").c_str(), 0.f));
+			if (Turn.Deg.Size() > 0.0) { Out.Turns.Add(Turn); }
+		}
+		return Out;
+	}
+
+	bool Start(const std::string& PosePath, const FBSFlatJson& Body, const FBSFlatJson& Gestures, const std::string& Boss, const std::string& Attack, double Scale, double InWindupS)
+	{
+		WindupS = InWindupS;
+		ReleaseS = Gestures.NumberOr(TEXT("release_s"), 0.16f);
+		if (!Rig.Start(PosePath, Body, Boss, Scale)) { return false; }
+		Wind = Read(Gestures, Rig.Model.Skeleton, Boss, "windup_" + Attack);
+		Blow = Read(Gestures, Rig.Model.Skeleton, Boss, "attack_" + Attack);
+		Rig.Gesture = &Player;
+		return Wind.IsValid() && Blow.IsValid();
+	}
+
+	double End() const { return RestS + WindupS + ActiveS; }
+
+	void Cut(const FBSBossGesture& G, double Rate)
+	{
+		const std::string Name(*G.Clip);
+		const double Length = Rig.Model.Clips[Name].Length;
+		Rig.Clip.clear();
+		Rig.Play(Name, false, Rate * Length * G.Span(), 0.15);
+		Rig.Time = Length * G.From;
+	}
+
+	/** Un pas ; T = temps depuis le début, avant ce pas. */
+	void Step(double T, double Dt)
+	{
+		Rig.Gesture = &Player;
+		Player.Tick(static_cast<float>(Dt));
+		const auto Now = [T, Dt](double At) { return T <= At + 1e-9 && T + Dt > At + 1e-9; };
+		if (T <= 0.0) { Rig.Play("idle", true); }
+		if (Now(RestS))
+		{
+			Cut(Wind, 1.0 / WindupS);
+			Player.Start(Wind, static_cast<float>(WindupS));
+		}
+		if (Now(RestS + WindupS))
+		{
+			Cut(Blow, 1.0 / Rig.Model.Clips[std::string(*Blow.Clip)].Length);
+			Player.Start(Blow, Blow.SettleS);
+		}
+		if (Now(End()))
+		{
+			Rig.Clip.clear();
+			Rig.Play("idle", true, 1.0, 0.15);
+			Player.Release(static_cast<float>(ReleaseS));
+		}
+		Rig.Step(Dt, FVector::ZeroVector);
+	}
 };
