@@ -5388,3 +5388,9 @@
 - Ajouts Unreal : la dépouille tourne vers le coup en 0,1 s (`death > turn_in_s`) et la bascule en cours fond en 0,12 s (`settle_s`), au lieu de sauter.
 - Tests : `bash unreal/tools/cloud-tests/run.sh corps` (golden écrit par le vrai Godot 4.7.2 via `modules/corps.golden.gd`). Planches Blender : `unreal/tools/body-preview/preview.sh`, images dans `production/qa/evidence/unreal-corps-ennemis-2026-12-24/`.
 - ATTEND LE PC : relancer `setup_materials.py` (nouveau paramètre `RoughnessAdd` des maîtres, sinon la rugosité des variantes est sans effet) ; capture en jeu d'un coup léger, d'un finisher, des quatre morts et d'une vague mêlée vues de la caméra d'épaule.
+
+## 2026-12-24 — Unreal : forge du Débordement, coop et effets réunis (PR 555, 546, 556)
+- Une seule règle de partage du butin : `FBSRunProgression::LootHeroes()`. La coop y met les joueurs de la vague, le Débordement la taille d'équipe, par `ShareLootBy(...)` ; `LootParty` a disparu.
+- `check-engine.sh` refuse une classe exportée qui garde un `TArray<TUniquePtr>` sans interdire sa copie (C2280 chez MSVC).
+- Contrôle AAA : 7/10 pour les trois, plafond sans image d'Unreal. Ouverts : E100 à E103, H64, V97, R76, S46, U105 à U107.
+- ATTEND LE PC : compilation MSVC ; relancer `build_fonderie.py` (sol du Débordement, sinon l'ancien décor sert) ; coop à deux PC, tombes, sons et effets d'un allié.
