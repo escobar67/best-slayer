@@ -82,6 +82,9 @@ GLOW_NITS = 9.0
 EFFECTS = {"flame_nits": 6.5, "spark_nits": 26.0, "steam_albedo": (0.55, 0.57, 0.60), "steam_alpha": 0.42}
 # lune : rayon (degrés), nits du disque, éclaircie dans les nuages autour d'elle ; edge = liseré clair au bord des nuages
 # wind : nuages étirés dans le sens du vent (degrés, facteur) ; erode = part du détail fin qui déchire les bords
-SKY = {"wind_deg": 28.0, "stretch": 1.35, "erode": 0.62, "flatten": 0.38, "scale": 2.1, "warp": 0.7, "relief": 5.5, "lit": 0.85, "edge": 0.46, "moon_deg": 2.4, "moon_nits": 1.15, "moon_clear": 0.45, "gain": 0.52, "soft": 0.24}
+# puff = part des bourrelets (dômes pleins, creux fins) ; rough = poids d'une octave à la suivante ; cut = seuil du couvert ;
+# belly = (début, fin, force) de l'assombrissement des nuages épais : ventres sombres, bords clairs
+SKY = {"wind_deg": 28.0, "stretch": 1.35, "erode": 0.62, "flatten": 0.38, "scale": 1.8, "warp": 0.7, "puff": 0.45, "rough": 0.55, "cut": 0.64, "belly": (0.0, 0.24, 0.9),
+       "relief": 4.5, "lit": 1.8, "edge": 0.16, "moon_deg": 2.4, "moon_nits": 1.15, "moon_clear": 0.45, "gain": 0.58, "soft": 0.8}
 # Brume de profondeur (surfaces seulement) : de `near` à `far` mètres du centre de la cour, plus légère en hauteur ; sépare remparts, château et ciel
 HAZE = {"near": 31.0, "far": 78.0, "top": 0.45, "low_m": 12.0, "high_m": 42.0, "gain": 1.5}

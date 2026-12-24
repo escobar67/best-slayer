@@ -86,7 +86,7 @@ namespace BSFonderieKitTest
 	bool InsideByDesign(const FString& Module)
 	{
 		return FBSFonderieKit::IsEffect(Module) || Module.StartsWith(TEXT("sol")) || Module == TEXT("socle") || Module == TEXT("eboulis") || Module.StartsWith(TEXT("ilot"))
-			|| Module == TEXT("dalle_porte") || Module == TEXT("poche");
+			|| Module == TEXT("dalle_porte") || Module == TEXT("poche") || Module == TEXT("grande_roue");
 	}
 }
 
@@ -124,7 +124,7 @@ void CheckCourt(const FBSArenaLayout& L)
 	const double Half = L.Half * 100.0;
 	FBSFonderieKit Kit;
 	FBSFonderieKit::Build(L, true, Kit);
-	int32 Rubble = 0, Slabs = 0, Ladles = 0;
+	int32 Rubble = 0, Slabs = 0, Ladles = 0, Wheels = 0;
 	for (const FBSFonderiePlacement& P : Kit.Placements)
 	{
 		const FString Module(P.Module);
@@ -171,6 +171,13 @@ void CheckCourt(const FBSArenaLayout& L)
 			Check(Text("poche bien au-dessus des têtes (%.0f cm)", B.Min.Z), B.Min.Z >= 550.0);
 			Check(Text("poche près du mur (%.0f cm dans la cour)", Intrusion(B, Half)), Intrusion(B, Half) <= 480.0);
 		}
+		else if (Module == TEXT("grande_roue"))
+		{
+			++Wheels;
+			Check(Text("grande roue bien au-dessus des têtes (%.0f cm)", B.Min.Z), B.Min.Z >= 440.0);
+			Check(Text("grande roue contre le mur (%.0f cm dans la cour)", Intrusion(B, Half)), Intrusion(B, Half) <= 200.0);
+			Check(Text("grande roue plus haute que la crête (%.0f cm)", B.Max.Z), B.Max.Z >= 1500.0);
+		}
 		else if (Module.StartsWith(TEXT("sol")))
 		{
 			BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("dessus du sol à la hauteur de la collision (%.1f cm)"), B.Max.Z), FMath::Abs(B.Max.Z) <= 2.0);
@@ -183,6 +190,7 @@ void CheckCourt(const FBSArenaLayout& L)
 	// Le Débordement a ses propres portes : aucune dalle de la cour solo
 	BS_EQ("portes au bord de la cour", Outer, L.Half > 30.0 ? 0 : 8);
 	BS_EQ("une poche de coulée, à l'est", Ladles, 1);
+	BS_EQ("une grande roue, au sud", Wheels, 1);
 	BS_TRUE("départ du héros au sud, face à la porte", L.HeroStart.X == 0.0 && L.HeroStart.Y == 9.0);
 	FBSArenaLayout Bare = L;
 	Bare.bGateSlabs = false;
@@ -324,7 +332,7 @@ BS_TEST(FBSFonderieKitLightsTest, "BestSlayer.Arena.Fonderie.EveryLampHasALight"
 	BS_EQ("une lampe par machine", Lit + Dead, Machines);
 	BS_EQ("une lumière par lampe allumée, aucune pour un tube mort", Count[static_cast<int32>(EBSFonderieLight::Alcove)], Lit);
 	BS_TRUE("quelques travées mortes, la plupart éclairées", Dead >= 3 && Dead * 2 < Lit);
-	BS_EQ("un appoint par machine, deux dans une travée morte, un par verrière, aucun dans la brèche, un sur la porte, un sur le haut-fourneau et un sur la poche", Count[static_cast<int32>(EBSFonderieLight::BayFill)], Machines + Dead + Windows + 3);
+	BS_EQ("un appoint par machine, deux dans une travée morte, un par verrière, aucun dans la brèche, un sur la porte, un sur le haut-fourneau, un sur la poche et deux sur la grande roue", Count[static_cast<int32>(EBSFonderieLight::BayFill)], Machines + Dead + Windows + 5);
 	BS_EQ("une lueur de haut-fourneau", Count[static_cast<int32>(EBSFonderieLight::Focal)], 1);
 	BS_EQ("une lueur de porte", Count[static_cast<int32>(EBSFonderieLight::Door)], 1);
 	BS_EQ("lune à l'est : trois appoints, sur le seul mur qui la cache", Count[static_cast<int32>(EBSFonderieLight::CourtFill)], 3);

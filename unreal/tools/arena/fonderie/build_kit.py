@@ -1852,6 +1852,95 @@ def poche(k):
     k.ibeam("Rouille", (-2.3, TOP + 1.55, z), (2.3, TOP + 1.55, z), 0.4, 0.44, 0.05)
 
 
+@module("grande_roue", ground=False)
+def grande_roue(k):
+    """Repère du mur sud : l'ancienne grande roue de la soufflerie, arrêtée, à demi au-dessus de la crête (x = 0 : axe du pilier ; z < 0 : cour ;
+    roue à 5,7 m du sol, sabots à 4,5 m contre le pilier). Neuf mètres de fonte ajourée qui découpent le ciel ; un quart de la denture a sauté, un rayon pend, sa chaîne aussi."""
+    x0, y0, z, r = 0.0, 10.6, -1.05, 4.5
+    c = np.array([x0, y0, z])
+    ray = lambda a: np.array([math.cos(a), math.sin(a), 0.0])
+    gone = lambda a: 0.45 < (a % (2 * math.pi)) < 1.25          # denture arrachée, en haut à droite (vue de la cour : en haut à gauche)
+    # couronne en segments boulonnés, dents trapues, brèche nette
+    seg, teeth = 48, 40
+    for i in range(seg):
+        a, b = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
+        out = r - 0.10 if not gone((a + b) / 2) else r - 0.10 - k.rng.uniform(0.10, 0.34)
+        for mat, ri, ro, zf, zb in (("Fonte", r - 0.80, out, -0.24, 0.24), ("Rouille", r - 0.92, r - 0.70, -0.40, 0.40), ("Acier", r - 0.30, out + 0.02, -0.34, 0.34)):
+            q = [ray(a) * ri, ray(b) * ri, ray(b) * ro, ray(a) * ro]
+            k.hull(mat, [V(*(c + p + [0, 0, zf])) for p in q], [V(*(c + p + [0, 0, zb])) for p in q], 0.015)
+        if i % 2 == 0:
+            k.bolt("Acier", tuple(c + ray((a + b) / 2) * (r - 0.48) + [0, 0, -0.24]), (0, 0, -1), 0.07)
+    for i in range(teeth):
+        a = 2 * math.pi * (i + 0.5) / teeth
+        if gone(a) or i == 17:
+            continue
+        t, n = 0.40, ray(a)
+        s = np.array([-n[1], n[0], 0.0])
+        lo, hi = c + n * (r - 0.14), c + n * (r + 0.38)
+        k.hull("Acier", [V(*(p + s * w + [0, 0, -0.25])) for p, w in ((lo, -t / 2), (lo, t / 2), (hi, t * 0.29), (hi, -t * 0.29))],
+               [V(*(p + s * w + [0, 0, 0.25])) for p, w in ((lo, -t / 2), (lo, t / 2), (hi, t * 0.29), (hi, -t * 0.29))], 0.03)
+    # joints de couronne : éclisses de fer au bout de chaque rayon
+    spokes = 6
+    for i in range(spokes):
+        a = 2 * math.pi * i / spokes + 0.16
+        n = ray(a)
+        s = np.array([-n[1], n[0], 0.0])
+        if i == 1:      # rayon rompu : un moignon au moyeu, l'autre bout pend de la couronne
+            k.beam("Fonte", tuple(c + n * 0.8), tuple(c + n * 1.9 + s * 0.1), 0.42, 0.22, 0.04, tuple(s))
+            k.beam("Fonte", tuple(c + n * (r - 0.75)), tuple(c + n * 3.05 - s * 0.5), 0.34, 0.2, 0.04, tuple(s))
+            continue
+        # rayon galbé en deux nervures qui s'écartent vers la couronne
+        prev = None
+        for q in range(9):
+            t = q / 8
+            rad = 0.85 + (r - 1.55) * t
+            bow = 0.42 * math.sin(math.pi * t)
+            half = 0.26 + 0.32 * t * t
+            pts = [c + n * rad + s * (bow + m * half) for m in (-1, 1)]
+            if prev:
+                for p0, p1 in zip(prev, pts):
+                    k.beam("Rouille", tuple(p0), tuple(p1 + (p1 - p0) * 0.06), 0.20, 0.36, 0.02, (0, 0, 1))
+                k.beam("Fonte", tuple((prev[0] + prev[1]) / 2), tuple((pts[0] + pts[1]) / 2 + (pts[0] - prev[0]) * 0.05), half * 1.7, 0.07, 0.0, (0, 0, 1))
+            prev = pts
+        k.box("Rouille", tuple(c + n * (r - 0.42) + [0, 0, -0.30]), (0.62, 0.95, 0.08), 0.02, (0, 0, math.degrees(a)))
+        for u in (-0.32, 0.32):
+            k.bolt("Acier", tuple(c + n * (r - 0.42) + s * u + [0, 0, -0.34]), (0, 0, -1), 0.075)
+    # moyeu, arbre et chapeau de bronze
+    k.lathe("Fonte", (x0, y0, z - 0.5), (0, 0, 1), [(0.62, 0), (0.95, 0.12), (1.02, 0.3), (1.02, 0.75), (0.8, 1.0)], 32, 0.02)
+    k.bolt_ring("Acier", (x0, y0, z - 0.42), (0, 0, -1), 0.8, 12, 0.07)
+    k.lathe("Bronze", (x0, y0, z - 0.5), (0, 0, -1), [(0.46, 0), (0.46, 0.08), (0.34, 0.2), (0.12, 0.26)], 28)
+    k.cyl("Acier", (x0, y0, z), (x0, y0, 2.4), 0.3, 24, 0.02)
+    # palier scellé dans le pilier et deux jambes de force sur la face du mur
+    k.box("Fonte", (x0, y0, 0.45), (1.5, 1.3, 0.7), 0.06)
+    k.box("Rouille", (x0, y0, FACE - 0.06), (2.6, 2.4, 0.18), 0.03)
+    # chevalet : deux jambes de fer qui descendent du moyeu devant le pilier et se plantent sous la roue dans un collier de fonte qui le serre
+    foot, zf = 4.95, -0.35
+    for s in (-1, 1):
+        k.ibeam("Rouille", (s * 0.34, y0 - 0.2, zf), (s * 0.78, foot, zf), 0.40, 0.42, 0.06, (0, 0, 1))
+        k.box("Fonte", (s * 1.04, foot, PIER_Z - 0.45), (0.22, 0.7, 2.3), 0.03)      # joues du collier le long du pilier
+        for u in (-0.2, 0.2):
+            k.bolt("Rouille", (s * 0.78 + u, foot + 0.22, zf - 0.3), (0, 0, -1), 0.09)
+            k.bolt("Rouille", (s * 0.78 + u, foot - 0.22, zf - 0.3), (0, 0, -1), 0.09)
+        for yy in (-0.95, 0.95):
+            k.bolt("Acier", (s * 1.05, y0 + yy, FACE - 0.15), (0, 0, -1), 0.09)
+    k.box("PierreTaille", (0, foot, zf + 0.35), (2.4, 0.8, 1.3), 0.06)
+    for yy in (6.7, 8.2):
+        k.ibeam("Rouille", (-0.6, yy, zf), (0.6, yy, zf), 0.26, 0.3, 0.05, (0, 0, 1))
+    # pignon d'entraînement en haut à l'opposé de la brèche des dents, scellé dans le mur plein au-dessus de l'arc
+    gx, gy = c[0] - 5.03, c[1] + 2.03
+    gear(k, (gx, gy, z), 0.92, 12, 0.5, 5, 0.12)
+    k.cyl("Acier", (gx, gy, z - 0.45), (gx, gy, 2.0), 0.16, 18)
+    k.box("Fonte", (gx, gy - 0.1, 0.35), (0.8, 0.9, 0.9), 0.05)
+    for s in (-1, 1):
+        k.beam("Rouille", (gx + s * 0.25, gy - 0.3, -0.1), (gx + s * 0.6, gy - 1.35, FACE + 0.1), 0.2, 0.22, 0.015, (0, 0, 1))
+    # chaîne rompue accrochée à la couronne
+    p = c + ray(math.radians(208)) * (r - 0.75) + [0, 0, -0.45]
+    k.beam("Acier", tuple(p + [0, 0.5, 0.1]), tuple(p), 0.12, 0.12, 0.01)
+    for i in range(6):
+        a, b = p - [0, 0.30 * i, 0], p - [0, 0.30 * i + 0.36, 0]
+        k.beam("Acier", tuple(a), tuple(b), 0.07 if i % 2 else 0.20, 0.20 if i % 2 else 0.07, 0.012, (0, 0, 1))
+
+
 @module("dalle_porte", moss=0.3, moss_top=0.1)
 def dalle_porte(k):
     """Dalle gravée d'un point de porte (wave_gate_slab.gd) : rainure de bronze dans l'axe de la déchirure, deux encoches, liseré côté cour (z < 0)."""
