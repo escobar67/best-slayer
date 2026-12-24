@@ -314,6 +314,35 @@ BS_TEST(FBSReflexStepTest, "BestSlayer.Reponse.PasVersLaCible")
 	BS_PASS;
 }
 
+BS_TEST(FBSReflexStepHazardTest, "BestSlayer.Reponse.PasHorsDesZones")
+{
+	const FVector Front(1, 0, 0);
+	const auto Zone = [](double X, double Y, double Radius) { FBSStepHazard Z; Z.Center = FVector(X, Y, 0); Z.Radius = Radius; return Z; };
+	const FVector Zero(0, 0, 0);
+	BS_NEAR("De face : le corps s'arrête au bord", BSHeroStepRule::BeforeHazard(Zero, Front, 3.0, 0.35, Zone(2.0, 0.0, 1.0)), 0.6, 1e-6);
+	BS_NEAR("Elle passe à côté : rien ne change", BSHeroStepRule::BeforeHazard(Zero, Front, 3.0, 0.35, Zone(2.0, 1.5, 1.0)), 3.0, 1e-6);
+	BS_NEAR("Dedans, coup vers le cœur : aucun pas", BSHeroStepRule::BeforeHazard(Zero, Front, 3.0, 0.35, Zone(0.5, 0.0, 1.0)), 0.0, 1e-6);
+	BS_NEAR("Dedans, coup vers la sortie : le pas l'aide", BSHeroStepRule::BeforeHazard(Zero, Front, 3.0, 0.35, Zone(-0.5, 0.0, 1.0)), 3.0, 1e-6);
+	for (const int32 W : {0, 2, 3})
+	{
+		// Un combo entier vers une cible à 3 m, une flaque de 1 m de rayon entre les deux
+		const auto Combo = [W, &Zone](bool bPuddle)
+		{
+			const auto H = Make(W, true);
+			H->AddTarget(FVector(3.0, 0, 0), 0.4f);
+			if (bPuddle) { H->Hazards.Add(Zone(1.6, 0.0, 1.0)); }
+			for (int32 T = 0; T < 150; ++T) { H->Keys.bAttack = T % 9 == 0; H->Step(); }
+			return H->Pos.X;
+		};
+		const double Free = Combo(false);
+		const double Kept = Combo(true);
+		std::printf("  %s : trois coups, flaque dont le bord est à 0,60 m : avance %.2f m sans elle, %.2f m avec (corps au bord : 0,25 m)\n", NameOf(W), Free, Kept);
+		BS_TRUE("Sans zone, le combo irait dedans", Free > 0.6);
+		BS_TRUE("Le corps ne mord jamais sur la flaque", Kept <= 0.25 + 1e-4);
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSReflexEarlyReleaseTest, "BestSlayer.Reponse.ClicTropLong")
 {
 	// Un clic tenu 17 ticks (280 ms), relâché avant le seuil de la charge : le coup sort quand même

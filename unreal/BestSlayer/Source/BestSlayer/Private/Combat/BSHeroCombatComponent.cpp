@@ -225,7 +225,7 @@ void UBSHeroCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 		if (Accumulator >= SimStep)
 		{
 			// Le tick suivant part de là où celui-ci mène vraiment : l'avance prévue s'arrête au mur, elle aussi
-			const FVector Torso = FeetMeters() + FVector(0.0, 0.0, BSHeroStepProbe::Chest);
+			const FVector Torso = FeetMeters() + FVector(0.0, 0.0, BSHeroStepRule::Chest);
 			SubTickOffset = ClipPath(Torso, Torso + SubTickOffset) - Torso;
 		}
 	}

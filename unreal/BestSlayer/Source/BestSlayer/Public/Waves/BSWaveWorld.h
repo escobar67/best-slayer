@@ -52,6 +52,13 @@ private:
 	const FBSWaveTables& Tables;
 };
 
+/** Zone au sol qui blesse (cm) : flaque de l'Incendiaire, éclat de l'Instable, acide du Crapaud. */
+struct FBSWaveHazard
+{
+	FVector Center = FVector::ZeroVector;
+	float RadiusCm = 0.f;
+};
+
 /**
  * Pont entre les vagues pures (BSWaveFlow.h) et le monde Unreal. Le directeur de partie appelle, à chaque pas :
  *   Input.LivingHeroes = BSWaveWorld::LivingHeroes(World, Origin);
@@ -76,7 +83,9 @@ namespace BSWaveWorld
 
 	/** Héros vivants des joueurs, au sol ; OutFacings (facultatif) : le regard de leur caméra, dans le même ordre. */
 	BESTSLAYER_API TArray<FVector2D> LivingHeroes(const UWorld* World, const FVector& Origin, TArray<FVector2D>* OutFacings = nullptr);
-	/** Zones d'affixe encore dangereuses (ABSEliteZone). */
+	/** Zones encore dangereuses, alerte comprise, avec leur vrai rayon. */
+	BESTSLAYER_API TArray<FBSWaveHazard> ListHazards(const UWorld* World);
+	/** Les mêmes, en points de l'arène. */
 	BESTSLAYER_API TArray<FVector2D> CollectHazards(const UWorld* World, const FVector& Origin);
 
 	/** Fin de partie : éteint toutes les zones d'affixe, sans blesser (à appeler avec NotifyMatchOver et à la victoire). */

@@ -8,6 +8,7 @@
 #include "BSTunedJsonFixture.h"
 #include "Combat/BSFantassinKit.h"
 #include "Hero/Breche/BSBrecheKit.h"
+#include "Hero/Common/BSHeroStepRule.h"
 #include "Hero/Demain9/BSDemain9Config.h"
 #include "Hero/Demain9/BSDemain9Kit.h"
 #include "Hero/Severe/BSSevereKit.h"
@@ -99,7 +100,7 @@ namespace BSReflexRig
 	protected:
 		virtual void Advance() = 0;
 
-		/** Même règle que BSHeroStepProbe::Clip : mur, puis sol devant. */
+		/** Comme les composants du jeu : cible devant (ou place donnée par la trame), puis BSHeroStepRule::Clip, la règle du jeu. */
 		template <typename TWorld>
 		float Room(const TWorld& World)
 		{
@@ -108,10 +109,22 @@ namespace BSReflexRig
 			TArray<FVector> Points;
 			TArray<float> Radii;
 			for (const auto& T : World.Targets) { Points.Add(T.Feet); Radii.Add(T.Radius); }
-			const float Free = BSHitGeometry::StepRoom(Pos, FVector(1, 0, 0), Points, Radii, C.StepConeDeg, C.StepSeekM, C.StepGapM);
-			if (Free <= 0.f) { return Free; }
-			const double Open = FMath::Clamp(WallX - 0.35 - Pos.X, 0.0, static_cast<double>(Free));
-			return Pos.X + FMath::Min(Open, 0.6) > HoleX ? 0.f : static_cast<float>(Open);
+			const auto Scenery = [this](const FVector& From, const FVector& To, double& OutPart)
+			{
+				if (To.X == From.X) { return From.X <= HoleX; } // vers le bas : le sol, sauf au-dessus du vide
+				if (To.X < WallX) { return false; }
+				OutPart = FMath::Max((WallX - From.X) / (To.X - From.X), 0.0);
+				return true;
+			};
+			const auto Measure = [&](float Free) { return BSHeroStepRule::Clip(Pos, FVector(1, 0, 0), Free, BodyRadius, Hazards, Scenery); };
+			Asked = Measure(BSHitGeometry::StepRoom(Pos, FVector(1, 0, 0), Points, Radii, C.StepConeDeg, C.StepSeekM, C.StepGapM));
+			if (bSends)
+			{
+				FBSNetInputFrame Frame;
+				Frame.StepRoomM = Asked;
+				Given = static_cast<float>(BSNetInputCodec::AsReceived(Frame).StepRoomM);
+			}
+			return bGiven || bSends ? Measure(Given) : Asked;
 		}
 		void Move(const FVector& V, bool bOwnZ)
 		{

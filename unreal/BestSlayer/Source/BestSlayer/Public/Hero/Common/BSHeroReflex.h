@@ -242,7 +242,6 @@ public:
 		const bool bDue = StepTicks > 0 && (Runner.Phase == FBSAttackRunner::EPhase::Active
 			|| (Runner.Phase == FBSAttackRunner::EPhase::Windup
 				&& Runner.TicksLeft() - Runner.Phases[1] - Runner.Phases[2] < Config.StepLeadTicks));
-		const double Forward = FVector::DotProduct(Velocity, Dir);
 		const double Wanted = FVector::DotProduct(Walk, Dir);
 		if (bDue)
 		{
@@ -295,6 +294,13 @@ private:
 		E.Action = Action;
 		E.Heat = Heat;
 		E.HeatMax = Config.HeatMax;
+		double Forward = FVector::DotProduct(Velocity, Dir);
+		if (Room >= 0.f)
+		{
+			// L'élan propre au coup s'arrête lui aussi à la place mesurée ; la marche, elle, reste au joueur
+			const double Most = FMath::Max(FMath::Max(static_cast<double>(Room) * 60.0, Wanted), 0.0);
+			if (Forward > Most) { Velocity += Dir * (Most - Forward); Forward = Most; }
+		}
 		Events.Add(E);
 	}
 	void GainHeat(int32 Steps)
