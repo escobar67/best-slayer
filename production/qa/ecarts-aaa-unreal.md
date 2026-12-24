@@ -131,6 +131,7 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Tête finale, `3a4e0538` | **7** (musique 6,5) | S48, S49, S51, R81, R82 tenus ; S50 à écouter ; R80, T05, U23 restent ouverts |
 | Tête assemblée, `45dfd5d3` | **6 à 7** | U98 tenu, R05 à prouver sur PC, S08 fait mais mal réglé : S48 à S51 ; R81, R82 mineurs |
 | Armes portées, `afb8ca84` (PR 566) | **7** Sévère, **5** Brèche | Tête af7588ba, Sévère seul : fusion conseillée. Rempart retiré, à reprendre : R83, R84, R85 |
+| Rempart de Brèche, `aa745cad` (PR 568) | **6,5** | R83, R84, R85 tenus ; à fusionner une fois allégé (R86) ; R87, R88 mineurs |
 | Fonderie, `287945f9` (PR 544) | **7** | R48, R49, R50, R52, R53 tenus, fusion conseillée |
 
 **Tour 15, 2026-12-24** (`unreal-aaa-2026-12-24-tour15/`) :
@@ -402,8 +403,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R45](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Coût du matériau du sol jamais mesuré | Fonderie | probable |  | ouvert |
 | [R60](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour de nuit : ennemis presque de la valeur du sol | Cour des Astres | probable |  | partiel : contre-lumière branchée, contraste à juger en jeu (6446d110) |
 | [R65](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour : coût de rendu jamais mesuré, huit braseros avec ombres | Cour des Astres | probable |  | partiel : braseros sans ombre, coût à mesurer sur le PC (6446d110) |
-| [R83](unreal-aaa-2026-12-24-tour16/34-armes-portees-pr566.md) | Le nouveau Rempart perd le volume et la silhouette de la vitrine | Modèles | certain |  | ouvert |
-| [R84](unreal-aaa-2026-12-24-tour16/34-armes-portees-pr566.md) | La doublure ressemble à du carrelage bleu | Modèles | certain |  | ouvert |
+| [R86](unreal-aaa-2026-12-24-tour16/35-rempart-pr568.md) | Le fichier du Rempart pèse 21 Mo | Modèles | certain |  | ouvert |
 | [S50](unreal-aaa-2026-12-24-tour16/33-tete-assemblee-45dfd5d3.md) | Le fond seul sonne comme la piste étouffée | Intégration | probable |  | partiel : part de brillance rendue au calme, à écouter (P61) (3a4e0538) |
 | [T05](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Images de cartes inégales | Interface | certain |  | ouvert |
 | [U18](unreal-aaa-2026-12-22/8-interface.md) | Matières unies | Hub et forge | certain |  | matières branchées et distinctes, à confirmer par une capture Unreal (0e6366ef) |
@@ -557,6 +557,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R76](unreal-aaa-2026-12-24-tour16/26-debordement-hors-ligne.md) | Vapeur et flammes restent allumées autour des Fanaux | PvP | certain |  | revérifié dans le code, à voir en jeu (6b9407b3) |
 | [R77](unreal-aaa-2026-12-24-tour16/30-hub-forge-pr560.md) | 52 fausses alertes « SANS TEXTURE » | Hub et forge | certain |  | revérifié dans le code, à voir en jeu (d5127905) |
 | [R78](unreal-aaa-2026-12-24-tour16/30-hub-forge-pr560.md) | Foyer de la forge pauvre à 2 m | Hub et forge | certain |  | revérifié dans le code, à voir en jeu (d5127905) |
+| [R83](unreal-aaa-2026-12-24-tour16/34-armes-portees-pr566.md) | Le nouveau Rempart perd le volume et la silhouette de la vitrine | Modèles | certain |  | revérifié dans le code, à voir en jeu (aa745cad) |
+| [R84](unreal-aaa-2026-12-24-tour16/34-armes-portees-pr566.md) | La doublure ressemble à du carrelage bleu | Modèles | certain |  | revérifié dans le code, à voir en jeu (aa745cad) |
 | [S04](unreal-aaa-2026-12-22/7-sons.md) | Pas de couche élémentaire | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
 | [S05](unreal-aaa-2026-12-22/7-sons.md) | La Sévère renvoie une orbe en silence | Son | certain |  | revérifié dans le code, à voir en jeu (33417912) |
 | [S06](unreal-aaa-2026-12-22/7-sons.md) | Scie du Recycleur importée sans boucle | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
@@ -679,8 +681,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E108](unreal-aaa-2026-12-24-tour16/32-debordement-en-ligne-pr563.md) | Rembobinage un peu plus large que Godot | Réseau et coop | probable |  | décidé : écart gardé, 150 ms au plus (N-65) (d8315ef2) |
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
 | [R46](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Kit hors LFS et fichiers générés non ignorés par git | Fonderie | certain |  | décidé : pas de LFS, le poids part avec la fusion finale en un seul commit (modèles du hub compris) (26aa987a) |
-| [R80](unreal-aaa-2026-12-24-tour16/30-hub-forge-pr560.md) | L'arme achetée est plus belle que l'arme portée | Modèles | certain |  | partiel : Sévère tenu, Rempart de Brèche repris dans une PR à part (R83 à R85) (af7588ba) |
-| [R85](unreal-aaa-2026-12-24-tour16/34-armes-portees-pr566.md) | La gemme est un aplat violet | Modèles | certain |  | ouvert |
+| [R87](unreal-aaa-2026-12-24-tour16/35-rempart-pr568.md) | Une des gemmes n'a pas de cadre visible | Modèles | certain |  | ouvert |
+| [R88](unreal-aaa-2026-12-24-tour16/35-rempart-pr568.md) | Des bords d'arcade mordent l'arête extérieure | Modèles | certain |  | ouvert |
 | [U51](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Apostrophes droites et courbes mélangées | Hub et forge | certain |  | partiel : reste le Débordement (U110) (5c706152) |
 | [B34](unreal-aaa-2026-12-24-tour16/4-boss.md) | Barre de l'Astrarique fermée trop discrète | Intégration | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
 | [B35](unreal-aaa-2026-12-24-tour16/4-boss.md) | Mort de l'Astrarique : le son de Faille qui se referme manque | Intégration | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
@@ -762,8 +764,10 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R68](unreal-aaa-2026-12-24-tour16/7-arenes.md) | Radôme en solo : départ décalé de 2,5 m | Radôme | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
 | [R74](unreal-aaa-2026-12-24-tour16/15-cour-pr545.md) | Observatoire : socles des tours en boîtes nues | Cour des Astres | certain |  | revérifié dans le code, à voir en jeu (1c2fd908) |
 | [R79](unreal-aaa-2026-12-24-tour16/30-hub-forge-pr560.md) | Cœur de l'étoile de la stèle éteint | Hub et forge | certain |  | revérifié dans le code, à voir en jeu (d5127905) |
+| [R80](unreal-aaa-2026-12-24-tour16/30-hub-forge-pr560.md) | L'arme achetée est plus belle que l'arme portée | Modèles | certain |  | revérifié dans le code, à voir en jeu (aa745cad) |
 | [R81](unreal-aaa-2026-12-24-tour16/33-tete-assemblee-45dfd5d3.md) | L'effet d'écran de l'ultime de Sévère n'est pas préparé | Intégration | certain |  | revérifié dans le code, à voir en jeu (3a4e0538) |
 | [R82](unreal-aaa-2026-12-24-tour16/33-tete-assemblee-45dfd5d3.md) | La préparation peut être cachée par un mur | Intégration | probable |  | revérifié dans le code, à voir en jeu (3a4e0538) |
+| [R85](unreal-aaa-2026-12-24-tour16/34-armes-portees-pr566.md) | La gemme est un aplat violet | Modèles | certain |  | revérifié dans le code, à voir en jeu (aa745cad) |
 | [S11](unreal-aaa-2026-12-22/7-sons.md) | Portail de Faille sans bourdonnement | Son | certain |  | revérifié dans le code, à voir en jeu (e021979f) |
 | [S18](unreal-aaa-2026-12-23/3-sons.md) | La présence des boss monte trop peu quand ils marchent | Son | certain |  | revérifié dans le code, à voir en jeu (33417912) |
 | [S19](unreal-aaa-2026-12-23/3-sons.md) | Le boss gronde et crie encore sur l'écran de défaite | Son | probable |  | revérifié dans le code, à voir en jeu (886bfaeb) |
