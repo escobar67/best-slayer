@@ -219,6 +219,43 @@ void BSEliteRules::Tune(FBSVolantTuning& Brain, const FBSEliteTypeMods& Mods, co
 	EliteScale(Brain.CenterOffset, T.Scale); // volant.gd : center_offset × _visual_scale
 }
 
+void BSEliteRules::Tune(FBSLateTuning& Late, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T)
+{
+	EliteScale(Late.Windup, Mods.WindupMult * PrepMult(Worn, T));
+	EliteScale(Late.HoldS, PrepMult(Worn, T)); // arrêt de l'orbe, annonce des fissures
+	switch (Late.Kind)
+	{
+	case EBSLateKind::LongReap:
+		EliteScale(Late.RangeMax, Mods.TriggerRangeMult);
+		EliteScale(Late.Far, Mods.TriggerRangeMult);
+		EliteScale(Late.Near, T.Scale); // l'abri contre lui grandit avec son corps
+		break;
+	case EBSLateKind::Recall:
+		EliteScale(Late.HalfWidth, T.Scale);
+		break;
+	case EBSLateKind::FourFuses:
+		EliteScale(Late.Far, Mods.RadiusMult);
+		break;
+	case EBSLateKind::Vise:
+	{
+		const float Was = Late.HalfWidth;
+		EliteScale(Late.Far, Mods.LengthMult);
+		EliteScale(Late.HalfWidth, Mods.WidthMult);
+		Late.Gap += Late.HalfWidth - Was;
+		break;
+	}
+	case EBSLateKind::Gust:
+		EliteScale(Late.Far, Mods.HitRadiusMult);
+		break;
+	case EBSLateKind::PearlWire:
+		EliteScale(Late.Far, Mods.RadiusMult);
+		EliteScale(Late.SnapLength, Mods.RadiusMult);
+		break;
+	default:
+		break;
+	}
+}
+
 FBSAttackZone BSEliteRules::EchoZone(const FBSEliteAffixes& A, const FVector& At, double GroundZ, const FVector& Dir)
 {
 	return FBSAttackZone::Strip(FVector(At.X, At.Y, GroundZ) - Dir * (A.EchoLength * 50.0), Dir, 0.f, static_cast<float>(A.EchoLength * 100.0),

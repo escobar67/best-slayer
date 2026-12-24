@@ -183,6 +183,8 @@ namespace BSEliteRules
 	BESTSLAYER_API void Tune(FBSFissureurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
 	BESTSLAYER_API void Tune(FBSSoigneurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
 	BESTSLAYER_API void Tune(FBSVolantTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
+	/** Deuxième attaque : même préparation, même carrure que la première. Le couloir de l'étau garde sa largeur sûre. */
+	BESTSLAYER_API void Tune(FBSLateTuning& Late, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
 
 	/** Rémanent : l'entaille autour de At, posée au sol (GroundZ, cm) même si l'Élite a frappé en volant. */
 	BESTSLAYER_API FBSAttackZone EchoZone(const FBSEliteAffixes& A, const FVector& At, double GroundZ, const FVector& Dir);

@@ -559,6 +559,34 @@ BS_TEST(FBSViseShownTest, "BestSlayer.EnemiesLate.ViseDrawnIsOpened")
 	BS_PASS;
 }
 
+BS_TEST(FBSLateEliteTest, "BestSlayer.EnemiesLate.EliteSecondAttack")
+{
+	FBSEliteTables T;
+	TArray<FString> Errors;
+	BS_TRUE("tables", FBSEliteTables::Build(LT::Json(true), T, Errors));
+	const auto Elite = [&T](const char* Type, const TCHAR* Affix)
+	{
+		FBSLateTuning L = LT::Late(Type);
+		FBSEliteAffixPair Worn;
+		Worn.First = Affix;
+		BSEliteRules::Tune(L, T.ModsOf(Type), Worn, T);
+		return L;
+	};
+	for (const LT::FKind& K : LT::Kinds)
+	{
+		const FBSLateTuning Base = LT::Late(K.Type), Slow = Elite(K.Type, BSEliteRules::Armored), Fast = Elite(K.Type, BSEliteRules::Fast);
+		std::printf("  mesure : %s d'Élite, préparation %.2f -> %.2f s, Rapide %.2f s ; portée %.1f -> %.1f m\n", K.Type, Base.Windup, Slow.Windup, Fast.Windup, Base.Far / 100.f, Slow.Far / 100.f);
+		BS_NEAR("Rapide la prépare 15 % plus vite", Fast.Windup, 0.85f * Slow.Windup, 1e-4);
+		BS_TRUE("jamais sous 0,4 s", Fast.Windup >= 0.4f);
+	}
+	const FBSLateTuning Reap = Elite("faucheur", BSEliteRules::Armored), Vise = Elite("fissureur", BSEliteRules::Armored), Vise0 = LT::Late("fissureur");
+	BS_NEAR("grand Faucheur : même lenteur que son bond", Reap.Windup, 0.75f * 1.4f, 1e-4);
+	BS_TRUE("l'abri contre lui existe encore, hors de son corps", Reap.Near > 1.5f * 100.f && Reap.Near < 0.6f * Reap.Far);
+	BS_NEAR("étau plus large, couloir sûr intact", Vise.Gap - Vise.HalfWidth, Vise0.Gap - Vise0.HalfWidth, 1e-3);
+	BS_TRUE("et plus long", Vise.Far > 1.2f * Vise0.Far);
+	BS_PASS;
+}
+
 BS_TEST(FBSEchoFromAirTest, "BestSlayer.EnemiesLate.EchoOfFlyingElite")
 {
 	FBSEliteTables T;

@@ -96,6 +96,10 @@ void ABSEnemyBase::BeginPlay()
 		Reaction = FBSHitReactionTuning::FromData(Rule);
 		Poise.Begin(FBSPoiseTuning::FromData(Rule, Data.GetNumber(TEXT("poise.max"), 0.f), IsElite()));
 		Late.T = FBSLateTuning::FromData(LateKind, Own);
+		if (const UBSEliteComponent* Elite = FindComponentByClass<UBSEliteComponent>(); Elite && Elite->IsPromoted())
+		{
+			Elite->TuneBrain(Late.T);
+		}
 		FBSStreamDice Dice(Rng);
 		Late.Arm(Wave, Dice);
 	}
