@@ -261,6 +261,9 @@
   **Attend le PC** : compilation, éblouissement réel, lecture en mêlée et sur sol clair, vrai modèle, murs et pentes.
   Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
+- 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 16, comparaison avec Godot**, code contre code, tous les
+  blocs sauf le Débordement. Règles et valeurs presque partout fidèles. Fusions conseillées : PR 544, 546, 547, 548, 549. À
+  reprendre d'abord : E73, E74, E75, E76, B29, E90, E91, E93. Rapports : `production/qa/unreal-aaa-2026-12-24-tour16/`. Rien vu en jeu.
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 15** : Fonderie (PR 539) 6,5 à 7, Cour des Astres Morts
   (PR 522) 7, jour et observatoire 6, coop (PR 541) 6 à 7, effets (PR 540, eea1b265) 7, boss 6,5, Débordement (PR 543) 7, bots 6. Fusions
   conseillées. À reprendre d'abord : E69, U75 (coop), R53 (sol du Débordement). Rien vu en jeu.

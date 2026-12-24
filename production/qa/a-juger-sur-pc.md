@@ -71,6 +71,16 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 |---|---|---|---|
 | P31 | Tutoriel complet avec les quatre héros, clavier et manette | chaque étape se valide à l'endroit indiqué | T01 à T04 |
 | P32 | Entraînement : dix relances de boss, changement de boss en pleine attaque | aucun reste d'effet, aucun corps qui s'enfonce, mémoire stable | B26 |
+| P40 | Entraînement en Fonderie : appeler le Contremaître avec les épaves posées, puis le Grand Recycleur | il sort de sa porte sans être pris dans une épave ; les épaves reprennent leurs places | T11, T12 |
+
+## Rang 6 : suites de la comparaison avec Godot
+
+| N° | À vérifier | Réussi si | Écarts |
+|---|---|---|---|
+| P41 | Traverser une foule et un boss au dash puis en marchant | le héros passe comme dans Godot, jamais coincé | E73 |
+| P42 | Les trois réglages de daltonisme, en arène, face à chaque zone de danger | couleurs changées et lisibles à 15 m | U78 |
+| P43 | Coop à deux : ultime d'un allié, repères d'un allié à 30 m | l'invité voit et entend l'ultime ; repères lisibles | E90, U75, U76 |
+| P44 | Tutoriel : écouter le décor | aucune ambiance de la Fonderie | S42 |
 
 ## Ensuite
 
