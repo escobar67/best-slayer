@@ -23,20 +23,26 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Match/BSMatchAura.h"
+#include "Match/BSMatchDirector.h"
+#include "Match/BSMatchEvents.h"
 #include "Match/BSMatchFx.h"
 #include "Match/BSMatchHeroes.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchMarker.h"
+#include "Match/BSMatchRules.h"
+#include "Misc/Paths.h"
 #include "Net/BSNetBossDangers.h"
 #include "Net/BSNetBossStrikes.h"
 #include "Net/BSNetGuestHud.h"
 #include "Net/BSNetGuestScreens.h"
 #include "Net/BSNetReplicaActors.h"
+#include "Net/BSNetSounds.h"
 #include "Net/BSNetSpace.h"
 #include "Net/BSNetTomb.h"
 #include "Presentation/BSBossStage.h"
 #include "Presentation/BSCombatFx.h"
 #include "Progression/BSGroundPickup.h"
+#include "Progression/BSProgressionSubsystem.h"
 #include "Progression/BSStatTools.h"
 #include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSVfxTypes.h"
@@ -119,6 +125,9 @@ namespace BSNetGuestWorldImpl
 		const FString* Path = Boss ? Boss->Props.Find(TEXT("egg")) : nullptr;
 		return Path ? *Path : FString();
 	}
+
+	/** Un butin commun parti d'aussi loin (cm) n'est pas allé au héros de ce poste. */
+	constexpr double PickupHeardCm = 800.0;
 
 	/** Un repère de vague porte son genre dans sa taille ; un genre inconnu (autre version) ne montre rien. */
 	bool MarkOf(double Coded, EBSMatchMark& Out)
@@ -208,6 +217,9 @@ bool FBSNetGuestWorld::Attach(UWorld& InWorld, ACharacter& Body, const FBSNetSet
 	AskedOffer = 0;
 	AskedForge.Reset();
 	if (UBSForgeSubsystem* Smith = InWorld.GetSubsystem<UBSForgeSubsystem>()) { Smith->SetRemote(this); }
+	// Contour et effets de son héros à sa couleur de joueur, pas à celle de l'hôte
+	if (UBSProgressionSubsystem* Mates = InWorld.GetSubsystem<UBSProgressionSubsystem>()) { Mates->LocalSlot = FMath::Max(Setup.MySlot, 1); }
+	LoadMarkModels();
 	Local.Input = FBSNetInputFrame();
 	Local.Input.Yaw = BSNetSpace::YawToRad(Body.GetActorRotation().Yaw);
 	Predictor = MakeUnique<FBSNetHeroPredictor>(Local, Config);
@@ -268,6 +280,7 @@ void FBSNetGuestWorld::Detach()
 {
 	UWorld* Old = World.Get();
 	if (UBSForgeSubsystem* Smith = Old ? Old->GetSubsystem<UBSForgeSubsystem>() : nullptr) { Smith->SetRemote(nullptr); }
+	if (UBSProgressionSubsystem* Mates = Old ? Old->GetSubsystem<UBSProgressionSubsystem>() : nullptr) { Mates->LocalSlot = 1; }
 	if (bAttached && Old && !Old->bIsTearingDown)
 	{
 		for (const TUniquePtr<FPuppet>& Mate : Puppets) { DropMate(*Mate); }
@@ -350,7 +363,9 @@ TArray<AActor*> FBSNetGuestWorld::SignalObjects() const
 	TArray<AActor*> Out;
 	for (const FCopy& Copy : Copies)
 	{
-		const bool bShows = Copy.Type == EBSNetEvent::Loot || Copy.Type == EBSNetEvent::Marker || Copy.Type == EBSNetEvent::Poi;
+		const ABSMatchMarker* Mark = Copy.Type == EBSNetEvent::Deco ? Cast<ABSMatchMarker>(Copy.Actor.Get()) : nullptr;
+		const bool bPlace = Mark && (Mark->GetKind() == EBSMatchMark::Altar || Mark->GetKind() == EBSMatchMark::Merchant || Mark->GetKind() == EBSMatchMark::Rift);
+		const bool bShows = bPlace || Copy.Type == EBSNetEvent::Loot || Copy.Type == EBSNetEvent::Marker || Copy.Type == EBSNetEvent::Poi;
 		if (bShows && Copy.Actor.IsValid()) { Out.Add(Copy.Actor.Get()); }
 	}
 	return Out;
@@ -384,6 +399,11 @@ const FBSProgressionData* FBSNetGuestWorld::GetProgression()
 		bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("stats.json"), Stats, Errors);
 		bProgressionOk = bOk && Progression.Load(Items, Rules, Currencies, Twists, Stats, Errors);
 		Forms.Load(Items, Errors);
+		const FString Common = Items.TextOr(TEXT("pickup_fx.commun.sound"), FString());
+		for (const TCHAR* Rarity : {TEXT("commun"), TEXT("rare"), TEXT("super_rare"), TEXT("epique"), TEXT("legendaire"), TEXT("unique")})
+		{
+			TakeSounds.Add(Rarity, Items.TextOr(FString(TEXT("pickup_fx.")) + Rarity + TEXT(".sound"), Common));
+		}
 		for (const FString& Error : Errors)
 		{
 			UE_LOG(LogBestSlayer, Error, TEXT("Réseau, cartes de l'invité : %s"), *Error);
@@ -492,6 +512,8 @@ void FBSNetGuestWorld::Present(double Alpha, float DeltaSeconds, int64 NowMs)
 	{
 		if (M.Seconds > 0.f) { M.Seconds = FMath::Max(M.Seconds - DeltaSeconds, 0.f); }
 	}
+	Board.StreakS = FMath::Max(Board.StreakS - DeltaSeconds, 0.f);
+	BSNetPlaces::Elapse(Board.Places, DeltaSeconds);
 	if (Board.Countdown > 0.f) { Board.Countdown = FMath::Max(Board.Countdown - DeltaSeconds, 0.f); }
 	TellFeed();
 }
@@ -587,7 +609,10 @@ void FBSNetGuestWorld::RestartPrediction()
 void FBSNetGuestWorld::OnSlotState(const FBSNetSlotState& State, int32 Groups)
 {
 	if ((Groups & FBSNetSlotState::Motion) != 0) { Local.SetMotion(State.MotionValues); }
+	const int32 Before = Mine.Level;
 	SyncMine();
+	if (bLevelSeen && Mine.Level > Before && !Board.bEnded) { UBSAudioSubsystem::Cue(World.Get(), TEXT("hero.level_up"), FVector::ZeroVector, FString(), false, false); }
+	bLevelSeen = true;
 	if ((Groups & (FBSNetSlotState::Forge | FBSNetSlotState::Wallet)) != 0) { ++ForgeSerial; }
 }
 
@@ -600,6 +625,7 @@ void FBSNetGuestWorld::ResetMine()
 	ShownStats = FBSHeroStats();
 	Mutators = FBSMutatorSet();
 	FormsGained.Reset();
+	bLevelSeen = false;
 	if (Data)
 	{
 		Mine.Wallet = FBSWallet(Data->Wallet);
@@ -889,12 +915,64 @@ void FBSNetGuestWorld::PlayWhisper(const FString& Cue) const
 	if (UBSAudioSubsystem* Audio = W->GetSubsystem<UBSAudioSubsystem>()) { Audio->PlayEvent(Cue, FVector::ZeroVector, false); }
 }
 
+void FBSNetGuestWorld::PlayTeamSound(const FBSNetEvent& Event) const
+{
+	UWorld* W = World.Get();
+	FBSNetSound Heard;
+	if (!W || Board.bEnded || !FBSNetSound::FromEvent(Event, Heard)) { return; }
+	const bool bPlaced = (Heard.Flags & FBSNetSound::Placed) != 0;
+	const FVector At = bPlaced ? BSNetSpace::ToCm(Heard.At) : FVector::ZeroVector;
+	if ((Heard.Flags & FBSNetSound::Event) != 0)
+	{
+		if (UBSAudioSubsystem* Audio = W->GetSubsystem<UBSAudioSubsystem>()) { Audio->PlayEvent(Heard.Name, At, bPlaced); }
+	}
+	else
+	{
+		UBSAudioSubsystem::Cue(W, Heard.Name, At, Heard.Who, (Heard.Flags & FBSNetSound::Boss) != 0, bPlaced);
+	}
+	if (Heard.Shake > 0.f)
+	{
+		if (UBSBossStage* Stage = W->GetSubsystem<UBSBossStage>()) { Stage->AddShake(Heard.Shake); }
+		if (UBSMatchHeroRig* Rig = Local.GetRig()) { Rig->RumbleBy(Heard.Shake); }
+	}
+}
+
+void FBSNetGuestWorld::PlayPickup(const ABSGroundPickup& Pickup)
+{
+	const ACharacter* Hero = Local.GetHero();
+	if (!Hero || Board.bEnded) { return; }
+	if (Pickup.OwnerSlot != Setup.MySlot)
+	{
+		// Butin commun : l'hôte le donne au héros le plus proche
+		if (Local.IsDead()) { return; }
+		const double Mine2 = FVector::DistSquared(Hero->GetActorLocation(), Pickup.GetActorLocation());
+		if (Mine2 > FMath::Square(BSNetGuestWorldImpl::PickupHeardCm)) { return; }
+		for (const TUniquePtr<FPuppet>& Mate : Puppets)
+		{
+			const ACharacter* Body = Mate->Body.Get();
+			if (Body && !Mate->Driver.IsDead() && FVector::DistSquared(Body->GetActorLocation(), Pickup.GetActorLocation()) < Mine2) { return; }
+		}
+	}
+	FString Sound = TEXT("pickup.gem");
+	if (!Pickup.Resource.IsEmpty())
+	{
+		const FBSProgressionData* Data = GetProgression();
+		const FBSResourceDef* Def = Data ? Data->Wallet.Find(Pickup.Resource) : nullptr;
+		if (!Def) { return; }
+		const FBSPickupTuning& Tuning = Data->Wallet.Pickup;
+		Sound = Pickup.Resource == TEXT("gold") ? Tuning.SoundGold : (Def->bRare ? Tuning.SoundRare : Tuning.SoundMaterial);
+	}
+	if (!Sound.IsEmpty()) { UBSAudioSubsystem::Cue(World.Get(), Sound, FVector::ZeroVector, FString(), false, false); }
+}
+
 void FBSNetGuestWorld::TakeCard(const FBSNetCard& Card, bool bQuiet)
 {
 	UBSMatchHeroRig* Rig = Local.GetRig();
 	if (!Rig) { return; }
 	const FBSItemDef Item = ItemOf(Card);
 	Rig->TakeItem(Item);
+	const FString* Sound = bQuiet ? nullptr : TakeSounds.Find(Item.Rarity);
+	if (Sound && !Sound->IsEmpty()) { UBSAudioSubsystem::Cue(World.Get(), *Sound, FVector::ZeroVector, FString(), false, false); }
 	for (const FBSTransformationDef& Form : NoteItem(Item))
 	{
 		Rig->TakeSpecial(Form.Special, Form.Source());
@@ -951,6 +1029,7 @@ void FBSNetGuestWorld::ShowEnd(bool bWon, const FString& Cause)
 	Board.EndAgeS = 0.f;
 	OnShop(FBSNetShop());
 	Board.Offers.Reset();
+	Board.Places.Reset();
 	++Board.OffersStamp;
 	Zones.Reset();
 	Local.Settle();
@@ -1063,6 +1142,25 @@ AActor* FBSNetGuestWorld::MakePickup(UWorld& InWorld, const FBSNetEvent& E)
 	return Pickup;
 }
 
+void FBSNetGuestWorld::LoadMarkModels()
+{
+	// Chargés avec l'arène, pas à l'image où l'événement apparaît ; absents, le repère garde ses formes simples
+	MarkModels.Empty();
+	FBSFlatJson EventJson;
+	FBSFlatJson ModelJson;
+	FBSEventsConfig Events;
+	TArray<FString> Errors;
+	if (!BSFlatJsonLoader::LoadDataFile(TEXT("events.json"), EventJson, Errors) || !Events.Load(EventJson, Errors)) { return; }
+	BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/match_models.json"), ModelJson, Errors);
+	const FBSMatchModels Models = FBSMatchModels::Read(ModelJson);
+	for (const FBSEventDef& Def : Events.Events)
+	{
+		if (Def.Type != EBSMatchEventType::Altar && Def.Type != EBSMatchEventType::Merchant) { continue; }
+		const EBSMatchMark Kind = Def.Type == EBSMatchEventType::Altar ? EBSMatchMark::Altar : EBSMatchMark::Merchant;
+		if (UStaticMesh* Mesh = ABSMatchDirector::LoadMarkModel(Models.ForEvent(Def))) { MarkModels.Add(static_cast<int32>(Kind), TStrongObjectPtr<UStaticMesh>(Mesh)); }
+	}
+}
+
 AActor* FBSNetGuestWorld::MakeProp(UWorld& InWorld, const FBSNetEvent& E)
 {
 	const FString Shape = E.TextAt(1);
@@ -1078,7 +1176,8 @@ AActor* FBSNetGuestWorld::MakeProp(UWorld& InWorld, const FBSNetEvent& E)
 		}
 		const FLinearColor Tint = E.ColorAt(3);
 		const bool bRift = Tint.R > 0.5f && Tint.G < 0.5f && Tint.B > 0.5f;
-		return ABSMatchMarker::Drop(InWorld, Kind, At, YawDeg, static_cast<float>(Size.Z), bRift, static_cast<float>(Size.Y));
+		const TStrongObjectPtr<UStaticMesh>* Model = MarkModels.Find(static_cast<int32>(Kind));
+		return ABSMatchMarker::Drop(InWorld, Kind, At, YawDeg, static_cast<float>(Size.Z), bRift, static_cast<float>(Size.Y), Model ? Model->Get() : nullptr);
 	}
 	if (Shape == TEXT("box"))
 	{
@@ -1216,7 +1315,11 @@ void FBSNetGuestWorld::RemoveReplica(int32 Id, bool bDying)
 		{
 			if (!bDying) { Actor->Destroy(); } // sinon sa mort se joue jusqu'au bout et l'efface
 		}
-		else if (ABSGroundPickup* Pickup = Cast<ABSGroundPickup>(Actor)) { Leaving.Add(Pickup); }
+		else if (ABSGroundPickup* Pickup = Cast<ABSGroundPickup>(Actor))
+		{
+			PlayPickup(*Pickup);
+			Leaving.Add(Pickup);
+		}
 		else if (ABSEliteZone* Zone = Cast<ABSEliteZone>(Actor)) { Zone->Extinguish(); }
 		else if (ABSCrapaudEgg* Egg = Cast<ABSCrapaudEgg>(Actor)) { Egg->Vanish(); }
 		else if (ABSMatchMarker* Mark = Cast<ABSMatchMarker>(Actor)) { Mark->Leave(); }
@@ -1298,6 +1401,16 @@ void FBSNetGuestWorld::MoveProp(const FBSNetPropState& State)
 	AActor* Actor = Copy ? Copy->Actor.Get() : nullptr;
 	if (!Actor)
 	{
+		return;
+	}
+	if (ABSMatchMarker* Mark = Cast<ABSMatchMarker>(Actor))
+	{
+		// Un repère ne bouge pas : seule sa lumière change, portée par l'opacité (BSNetProps::MarkOpen)
+		bool bWasRift = false;
+		const bool bWasOpen = Mark->IsOpen(bWasRift);
+		const bool bOpen = State.Alpha >= 0.f && State.Alpha < 0.5f * (BSNetProps::MarkShut + BSNetProps::MarkOpen);
+		const bool bRift = bOpen && State.Alpha < 0.5f * (BSNetProps::MarkOpen + BSNetProps::MarkOpenRift);
+		if (State.Alpha >= 0.f && (bOpen != bWasOpen || bRift != bWasRift)) { Mark->SetOpen(bOpen, bRift); }
 		return;
 	}
 	if (ABSRecycleurCube* Cube = Cast<ABSRecycleurCube>(Actor))
@@ -1547,9 +1660,17 @@ void FBSNetGuestWorld::MatchEvent(const FBSNetEvent& Event, bool bLive)
 			}
 		}
 		return;
+	case EBSNetEvent::Places:
+		if (!Board.bEnded) { BSNetPlaces::FromEvent(Event, Board.Places); }
+		return;
 	case EBSNetEvent::Match:
 	{
 		const FString Kind = Event.TextAt(0);
+		if (bLive && Kind == TEXT("sound"))
+		{
+			PlayTeamSound(Event);
+			return;
+		}
 		if (!bLive || (Kind != TEXT("announced") && Kind != TEXT("rift_announced") && Kind != TEXT("rift_wave")))
 		{
 			return;
@@ -1593,10 +1714,13 @@ void FBSNetGuestWorld::ApplyStatus(const FBSNetEvent& E)
 	Board.Phase = Next;
 	Board.Wave = S.Wave;
 	Board.FinalWave = S.FinalWave;
+	if (S.Streak != Board.Streak || S.Kills != Board.Kills) { Board.StreakS = S.Streak > 0 && Board.bStatusSeen ? BSMatchRules::StreakGap : 0.f; }
+	Board.bStatusSeen = true;
 	Board.Kills = S.Kills;
 	Board.Streak = S.Streak;
 	Board.Countdown = S.Countdown > 0 ? static_cast<float>(S.Countdown) : -1.f;
 	Board.bFinalBoss = S.bFinalBoss;
+	Board.bBossNext = S.bBossNext;
 	Board.Alive = S.Alive;
 	// La fin de partie arrive avec son bilan (OnEnded) : c'est lui qui l'annonce
 	if (bMoved && Next != EBSMatchPhase::Victory && Next != EBSMatchPhase::Defeat)

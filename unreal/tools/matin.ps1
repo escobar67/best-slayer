@@ -3,7 +3,7 @@
 #   1. compilation  2. tests BestSlayer.*  3. matériaux  4. partie de contrôle jusqu'au boss  5. sonde de l'arène
 # Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\matin.ps1 [-BudgetMinutes 10] [-ProofsDir <dossier>]
 # Retour du PC après une longue absence : ajouter -Retour (sans contrainte de temps). En plus : modèles 3D préparés et
-# réimportés, sons, cartes de la Fonderie et du Radôme refaites, puis une partie complète par héros et par boss.
+# réimportés, sons, cartes de la Fonderie, du Radôme et de la Cour refaites, puis une partie complète par héros et par boss.
 # À lancer dans le worktree du fil d’intégration, sur le commit à vérifier, sans éditeur Unreal ouvert.
 # Compilation rouge : le journal complet et les erreurs triées par fichier (compilation-erreurs.txt) sont poussés sur la branche des
 # preuves, puis le script attend une correction sur -BrancheSuivie, l'avance et recompile en incrémental, -Tours fois au plus (8 avec
@@ -207,11 +207,11 @@ if ($Retour) {
         Write-Host $Resume["modeles"] -ForegroundColor Red
     } else { $Resume["modeles"] = "tous prepares" }
     Copy-Item (Join-Path $Saved "prepare-models.log") $Out -ErrorAction SilentlyContinue
-    $Scripts = @("import_models.py") + $Scripts + @("import_audio.py", "arena\build_fonderie.py", "arena\hub\build_hub.py", "arena\radome\build_radome.py")
+    $Scripts = @("import_models.py") + $Scripts + @("import_audio.py", "arena\build_fonderie.py", "arena\hub\build_hub.py", "arena\radome\build_radome.py", "arena\cour\build_cour.py")
     $ScriptLimit = 3600
 }
 # Rapports d'un passage précédent : effacés, sinon un script planté montrerait l'ancien comme neuf (R29)
-$Rapports = @("materiaux-modeles.json", "play_materials.json", "vfx_materials.json", "aaa_materials.json", "import-modeles.json", "import-audio.json", "arena-build.json", "hub-build.json", "radome-build.json")
+$Rapports = @("materiaux-modeles.json", "play_materials.json", "vfx_materials.json", "aaa_materials.json", "import-modeles.json", "import-audio.json", "arena-build.json", "hub-build.json", "radome-build.json", "cour-build.json")
 foreach ($rapport in $Rapports) { Remove-Item -Force (Join-Path $Saved $rapport) -ErrorAction SilentlyContinue }
 foreach ($script in $Scripts) {
     if ((Left) -lt 90) { break }
@@ -232,6 +232,18 @@ if (Test-Path $matReport) {
     $gris = @((Get-Content $matReport -Raw -Encoding UTF8 | ConvertFrom-Json).errors)
     if ($gris.Count) { $Resume["materiaux"] += " ; SANS TEXTURE : " + ($gris -join " | ") }
 } else { $Resume["materiaux"] += " ; ROUGE : pas de rapport des materiaux, setup_materials.py n'est pas alle au bout" }
+# Décors : un échec de matière ou de module s'affiche ROUGE, jamais comme un succès (R39)
+foreach ($d in @(@("arena-build.json", "fonderie", "arena\build_fonderie.py"), @("radome-build.json", "radome", "arena\radome\build_radome.py"))) {
+    if ($Scripts -notcontains $d[2]) { continue }
+    $rapportDecor = Join-Path $Saved $d[0]
+    if (Test-Path $rapportDecor) {
+        $rates = @((Get-Content $rapportDecor -Raw -Encoding UTF8 | ConvertFrom-Json).errors | Where-Object { $_ })
+        $Resume["decor $($d[1])"] = if ($rates.Count) { "ROUGE, $($rates.Count) erreur(s) : " + (($rates | Select-Object -First 8) -join " | ") } else { "construit sans erreur" }
+    } else { $Resume["decor $($d[1])"] = "ROUGE : pas de rapport, $($d[2]) n'est pas alle au bout" }
+}
+if (-not (Test-Path (Join-Path (Split-Path $Project) "Content\BestSlayer\Arena\Fonderie\Kit\SM_Fonderie_sol.uasset"))) {
+    $Resume["decor fonderie"] = "$($Resume['decor fonderie']) ; ANCIEN DECOR : nouveau decor pas importe, relancer matin.ps1 -Retour".TrimStart(" ;")
+}
 Get-ChildItem $Saved -Include $Rapports -Recurse -Depth 0 -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
 
 # --- 4. Partie de contrôle : captures, mesures, animateurs actifs -------------------------------------------------------
@@ -258,8 +270,8 @@ if ((Left) -gt 60) {
 
 # --- 4 bis. Retour : partie complète, chaque héros puis chaque boss ------------------------------------------------------
 if ($Retour) {
-    # Réglages du joueur (aucun dpcvars) : ce passage doit montrer le jeu tel qu'il s'ouvre. Deux parties au Radôme.
-    $Matchs = @(@("severe", "contremaitre", "fonderie"), @("demain_9", "crapaud", "fonderie"), @("breche", "grand_recycleur", "radome"), @("fantassin", "contremaitre", "radome"), @("fantassin", "crapaud", "fonderie"))
+    # Réglages du joueur (aucun dpcvars) : ce passage doit montrer le jeu tel qu'il s'ouvre. Deux parties au Radôme, deux à la Cour (nuit et jour).
+    $Matchs = @(@("severe", "contremaitre", "fonderie"), @("demain_9", "crapaud", "fonderie"), @("breche", "grand_recycleur", "radome"), @("fantassin", "contremaitre", "radome"), @("fantassin", "crapaud", "fonderie"), @("severe", "contremaitre", "cour"), @("demain_9", "crapaud", "cour_jour"))
     $bilan = @()
     foreach ($m in $Matchs) {
         if ((Left) -lt 120) { break }

@@ -54,7 +54,9 @@ enum class EBSNetEvent : uint8
 	Pvp = 21,
 	/** genre (BSNetEvents::PvpKinds), paramètres. */
 	PvpEvent = 22,
-	Count = 23
+	/** répété : avec un endroit (1) ou non (0), titre, position, couleur, secondes restantes (BSNetPlaces). */
+	Places = 23,
+	Count = 24
 };
 
 /** Manière de mourir. */
@@ -120,6 +122,8 @@ struct BESTSLAYER_API FBSNetStatus
 	/** Secondes avant la suite, arrondies au-dessus ; 0 sans compte à rebours. */
 	int32 Countdown = 0;
 	bool bFinalBoss = false;
+	/** Pause qui mène à un boss : le décompte l'annonce. */
+	bool bBossNext = false;
 	int32 Alive = 0;
 
 	/** Valeurs à donner à FBSNetReplicator::SetStatus. */
@@ -190,8 +194,9 @@ namespace BSNetEvents
 	constexpr int32 BlobMax = 4096;
 	/** Taille maximale d'un impact, d'une zone ou d'un accessoire (m). */
 	constexpr float SizeMax = 200.f;
-	/** Bit « boss final » et rang des portes dans les drapeaux de pause. */
+	/** Bits « boss final » et « boss à venir », et rang des portes dans les drapeaux de pause. */
 	constexpr int32 StatusFinalBoss = 1;
+	constexpr int32 StatusBossNext = 2;
 	constexpr int32 StatusGatesShift = 8;
 
 	/** Ennemis et boss répliqués, l'indice est le genre (0 : aucun). Ajouter en fin de liste seulement. */

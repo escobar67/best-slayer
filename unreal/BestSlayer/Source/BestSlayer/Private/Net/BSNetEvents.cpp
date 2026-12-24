@@ -1,4 +1,5 @@
 #include "Net/BSNetEvents.h"
+#include "Net/BSNetSounds.h"
 #include "Net/BSNetWire.h"
 
 FBSNetValue FBSNetValue::Int(int32 Value) { FBSNetValue O; O.Kind = TEXT('i'); O.I = Value; return O; }
@@ -99,7 +100,8 @@ namespace BSNetEvents
 		// Récompense de la Faille : emplacement, or, rareté minimale (Godot envoyait un dictionnaire libre)
 		constexpr FNamedShape MatchShapes[] = {
 			{ TEXT("announced"), TEXT("ttttf") }, { TEXT("ended"), TEXT("tt") }, { TEXT("rift_announced"), TEXT("tt") },
-			{ TEXT("rift_accepted"), TEXT("i") }, { TEXT("rift_wave"), TEXT("tt") }, { TEXT("rift_reward"), TEXT("iit") } };
+			{ TEXT("rift_accepted"), TEXT("i") }, { TEXT("rift_wave"), TEXT("tt") }, { TEXT("rift_reward"), TEXT("iit") },
+			{ TEXT("sound"), TEXT("ttivf") } };
 		constexpr FNamedShape PvpShapes[] = {
 			{ TEXT("send_launched"), TEXT("tti") }, { TEXT("send_resolved"), TEXT("ttbt") }, { TEXT("curse_changed"), TEXT("ttbt") },
 			{ TEXT("gift_resolved"), TEXT("ttib") }, { TEXT("boss_appeared"), TEXT("ti") }, { TEXT("boss_defeated"), TEXT("tff") },
@@ -311,6 +313,7 @@ namespace BSNetEvents
 		case EBSNetEvent::Frames: return TEXT("kix");
 		case EBSNetEvent::Pvp: return TEXT("x");
 		case EBSNetEvent::PvpEvent: return TEXT("tP");
+		case EBSNetEvent::Places: return TEXT("(ktvcf)");
 		default: return TEXT("");
 		}
 	}
@@ -357,7 +360,12 @@ namespace BSNetEvents
 			return E.TextAt(0) != FString(TEXT("ring"))
 				|| (Matches(E.Fields, 1, TEXT("vfcf")) && Between(E.NumAt(2), 0.f, SizeMax) && Between(E.NumAt(4), 0.f, 5.f));
 		case EBSNetEvent::Match:
-			return MatchShape(E.TextAt(0), Shape) && Matches(E.Fields, 1, Shape);
+			if (!MatchShape(E.TextAt(0), Shape) || !Matches(E.Fields, 1, Shape))
+			{
+				return false;
+			}
+			return !(E.TextAt(0) == FString(TEXT("sound"))) || (BSNetSounds::SafeName(E.TextAt(1), false) && BSNetSounds::SafeName(E.TextAt(2), true)
+				&& E.IntAt(3) >= 0 && E.IntAt(3) <= 7 && Between(E.NumAt(5), 0.f, 1.f));
 		case EBSNetEvent::PvpEvent:
 			if (!PvpShape(E.TextAt(0), Shape) || !Matches(E.Fields, 1, Shape))
 			{
@@ -377,6 +385,15 @@ namespace BSNetEvents
 			for (int32 I = 0; I < E.Fields.Num(); I += 3)
 			{
 				if (E.IntAt(I) < 1 || E.IntAt(I) > 8 || E.IntAt(I + 1) < 0 || E.IntAt(I + 1) > 999 || E.IntAt(I + 2) < 0 || E.IntAt(I + 2) > 99)
+				{
+					return false;
+				}
+			}
+			return true;
+		case EBSNetEvent::Places:
+			for (int32 I = 0; I + 4 < E.Fields.Num(); I += 5)
+			{
+				if (E.IntAt(I) < 0 || E.IntAt(I) > 1 || !Between(E.NumAt(I + 4), -1.f, 3600.f))
 				{
 					return false;
 				}
@@ -593,7 +610,7 @@ TArray<int32> FBSNetStatus::Values() const
 	Out.Add(Kills);
 	Out.Add(Streak);
 	Out.Add(Countdown);
-	Out.Add(bFinalBoss ? BSNetEvents::StatusFinalBoss : 0);
+	Out.Add((bFinalBoss ? BSNetEvents::StatusFinalBoss : 0) | (bBossNext ? BSNetEvents::StatusBossNext : 0));
 	Out.Add(Alive);
 	return Out;
 }
@@ -612,6 +629,7 @@ bool FBSNetStatus::FromEvent(const FBSNetEvent& Event, FBSNetStatus& Out)
 	Out.Streak = Event.IntAt(5);
 	Out.Countdown = Event.IntAt(6);
 	Out.bFinalBoss = (Event.IntAt(7) & BSNetEvents::StatusFinalBoss) != 0;
+	Out.bBossNext = (Event.IntAt(7) & BSNetEvents::StatusBossNext) != 0;
 	Out.Alive = Event.IntAt(8);
 	return true;
 }

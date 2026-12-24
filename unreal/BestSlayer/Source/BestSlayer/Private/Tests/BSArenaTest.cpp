@@ -196,6 +196,11 @@ bool FBSArenaCharacterFillTest::RunTest(const FString& Parameters)
 	FBSArenaRenderCalibration Calib;
 	TestTrue(TEXT("arena_render.json se lit"), FBSArenaRenderCalibration::Load(FBSArenaRenderCalibration::DefaultPath(), Calib, Errors));
 	TestTrue(TEXT("La Fonderie donne sa contre-lumière"), Calib.CharacterFillLux > 0.f);
+	FBSArenaRenderCalibration Old;
+	TestTrue(TEXT("les réglages sans kit se lisent"), FBSArenaRenderCalibration::Load(FBSArenaRenderCalibration::DefaultPath(), Old, Errors, false));
+	TestTrue(TEXT("sans kit : contre-lumière commune"), Old.CharacterFillLux < 0.f);
+	TestEqual(TEXT("sans kit : feux d'avant le décor modélisé"), Old.BrazierCdPerEnergy, 12.f);
+	TestTrue(TEXT("avec le kit : feux plus doux"), Calib.BrazierCdPerEnergy < Old.BrazierCdPerEnergy);
 	Stage.CharacterFillLux = Calib.CharacterFillLux;
 	TestEqual(TEXT("la valeur de l'arène l'emporte"), Stage.ResolveCharacterFillLux(CommonLux), Calib.CharacterFillLux);
 	Stage.CharacterFillLux = 0.f;

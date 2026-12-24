@@ -24,6 +24,8 @@ struct BESTSLAYER_API FBSHeroDuelState
 	bool bActing = false;
 	/** Le kit ignorerait un coup de monstre à cet instant. */
 	bool bSoloInvulnerable = false;
+	/** Même chose par un geste du joueur (dash, percée, ultime), sans compter la protection d'après-coup. */
+	bool bDodging = false;
 	/** Prochain coup renforcé par une esquive lue. */
 	bool bEmpowered = false;
 	/** Garde levée (Brèche) ; elle n'est pas comptée dans IncomingMult. */

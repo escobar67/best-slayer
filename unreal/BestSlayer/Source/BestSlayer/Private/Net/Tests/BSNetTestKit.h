@@ -14,6 +14,7 @@
 #include "BSNetJsonFixture.h"
 #else
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Misc/Paths.h"
 #endif
 
 namespace BSNetTestKit
@@ -34,6 +35,7 @@ namespace BSNetTestKit
 		return true;
 #else
 		TArray<FString> Errors;
+		if (FString(File) == TEXT("coop.json")) { return BSFlatJsonLoader::LoadFile(FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/coop.json")), Out, Errors); }
 		return BSFlatJsonLoader::LoadDataFile(File, Out, Errors);
 #endif
 	}
@@ -42,8 +44,9 @@ namespace BSNetTestKit
 	{
 		FBSNetConfig C;
 		FBSFlatJson Json;
+		FBSFlatJson Coop;
 		TArray<FString> Errors;
-		bOk = LoadJson(TEXT("net.json"), Json) && C.Load(Json, Errors);
+		bOk = LoadJson(TEXT("net.json"), Json) && C.Load(Json, Errors) && LoadJson(TEXT("coop.json"), Coop) && C.LoadCoop(Coop, Errors);
 		return C;
 	}
 	inline const FBSNetConfig& Config()

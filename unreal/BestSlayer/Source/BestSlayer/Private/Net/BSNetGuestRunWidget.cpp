@@ -366,6 +366,7 @@ void UBSNetGuestRunWidget::FillView(FBSNetGuestWorld& World, const ABSNetGuestCo
 		if (M.Slot == World.GetSetup().MySlot) { continue; }
 		FBSRunHudAlly A;
 		A.Slot = M.Slot;
+		if (const UBSNetSubsystem* Net = UBSNetSubsystem::Of(this)) { A.Name = Net->ChosenNameOf(M.Slot); }
 		A.Level = FMath::Max(M.Level, 1);
 		A.Offers = M.Offers;
 		A.Color = BSRunHudFill::Hex(Files.Waves.TextOr(FBSFlatJson::Key(TEXT("revive.marker_colors"), (M.Slot - 1) % 4), TEXT("#eeeae0")));

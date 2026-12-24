@@ -37,7 +37,7 @@ FBSNetUdpSocket::~FBSNetUdpSocket()
 	Close();
 }
 
-bool FBSNetUdpSocket::OpenFamily(const FName& Protocol, int32 Port, FString& OutError)
+bool FBSNetUdpSocket::OpenFamily(const FName& Protocol, int32 Port, FString& OutError, const FInternetAddr* At)
 {
 	ISocketSubsystem* Net = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
 	FSocket* Made = Net ? Net->CreateSocket(FName(TEXT("DGram")), TEXT("BestSlayer"), Protocol) : nullptr;
@@ -50,10 +50,10 @@ bool FBSNetUdpSocket::OpenFamily(const FName& Protocol, int32 Port, FString& Out
 	Made->SetNonBlocking(true);
 	Made->SetReceiveBufferSize(1024 * 1024, Got);
 	Made->SetSendBufferSize(512 * 1024, Got);
-	const TSharedRef<FInternetAddr> Any = Net->CreateInternetAddr(Protocol);
-	Any->SetAnyAddress();
-	Any->SetPort(Port);
-	if (!Made->Bind(*Any))
+	const TSharedRef<FInternetAddr> Mine = At ? At->Clone() : Net->CreateInternetAddr(Protocol);
+	if (!At) { Mine->SetAnyAddress(); }
+	Mine->SetPort(Port);
+	if (!Made->Bind(*Mine))
 	{
 		OutError = Net->GetLastErrorCode() == SE_EADDRINUSE ? TEXT("port_busy") : TEXT("socket");
 		Made->Close();
@@ -63,8 +63,27 @@ bool FBSNetUdpSocket::OpenFamily(const FName& Protocol, int32 Port, FString& Out
 	FFamily Entry;
 	Entry.Socket = Made;
 	Entry.Protocol = Protocol;
+	Entry.bOwnAddress = At != nullptr;
 	Families.Add(Entry);
 	return true;
+}
+
+bool FBSNetUdpSocket::OpenOwnV6(int32 Port, FString& OutError)
+{
+	ISocketSubsystem* Net = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
+	TArray<TSharedPtr<FInternetAddr>> Found;
+	if (!Net || !Net->GetLocalAdapterAddresses(Found)) { return false; }
+	int32 Opened = 0;
+	for (const TSharedPtr<FInternetAddr>& Address : Found)
+	{
+		if (Opened >= OwnV6Max) { break; }
+		if (!Address.IsValid() || Address->GetProtocolType() != FName(FNetworkProtocolTypes::IPv6)) { continue; }
+		// Seulement celles que l'écran du salon donne aux amis : ni boucle locale, ni lien local
+		const TArray<FString> One = {Address->ToString(false)};
+		if (BSNetAddress::Shareable(One).Num() == 0) { continue; }
+		Opened += OpenFamily(FNetworkProtocolTypes::IPv6, Port, OutError, Address.Get()) ? 1 : 0;
+	}
+	return Opened > 0;
 }
 
 bool FBSNetUdpSocket::Open(int32 Port, FString& OutError)
@@ -77,7 +96,9 @@ bool FBSNetUdpSocket::Open(int32 Port, FString& OutError)
 	{
 		return false;
 	}
-	const bool bV6 = OpenFamily(FNetworkProtocolTypes::IPv6, Port, V6Error);
+	bool bV6 = OpenFamily(FNetworkProtocolTypes::IPv6, Port, V6Error);
+	// Unreal ouvre l'IPv6 en double pile : sous Windows, « toutes les adresses » compte aussi celles d'IPv4, déjà prises
+	if (!bV6 && bV4 && Port != 0) { bV6 = OpenOwnV6(Port, V6Error); }
 	if (bV4 != bV6)
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Réseau : port %d ouvert en %s seulement (%s)"), Port, bV4 ? TEXT("IPv4") : TEXT("IPv6"), bV4 ? *V6Error : *OutError);
@@ -214,6 +235,22 @@ void FBSNetUdpSocket::TakeResolved()
 	Resolver.Reset();
 }
 
+void FBSNetUdpSocket::NoteVia(const FString& Key, const FInternetAddr& From, const FFamily& Family)
+{
+	if (!Family.bOwnAddress) { return; } // une seule prise pour cette famille : rien à retenir
+	for (FKnown& Entry : Known)
+	{
+		if (Entry.Key == Key)
+		{
+			Entry.Via = Family.Socket;
+			return; // UsedAt ne bouge qu'à l'envoi : une pluie d'inconnus ne chasse pas les joueurs
+		}
+	}
+	Remember(Key, From.Clone());
+	Known.Last().Via = Family.Socket;
+	Known.Last().UsedAt = 0; // pas encore un joueur : première à partir s'il en vient trop
+}
+
 void FBSNetUdpSocket::SendNow(const FString& Address, const TArray<uint8>& Bytes)
 {
 	const TSharedPtr<FInternetAddr> To = Lookup(Address);
@@ -222,9 +259,11 @@ void FBSNetUdpSocket::SendNow(const FString& Address, const TArray<uint8>& Bytes
 		return; // perdu, comme n'importe quel datagramme : la liaison renvoie
 	}
 	const FName Protocol = To->GetProtocolType();
+	const FKnown* Entry = Known.FindByPredicate([&Address](const FKnown& K) { return K.Key == Address; });
+	const FSocket* Via = Entry ? Entry->Via : nullptr;
 	for (const FFamily& F : Families)
 	{
-		if (F.Protocol != Protocol)
+		if (F.Protocol != Protocol || (Via && F.Socket != Via))
 		{
 			continue;
 		}
@@ -301,11 +340,13 @@ void FBSNetUdpSocket::Poll(FBSNetUdpLink& Link, int64 NowMs)
 			if (!F.Socket->RecvFrom(Buffer.GetData(), Buffer.Num(), Read, *From))
 			{
 				const ESocketErrors Code = Net->GetLastErrorCode();
-				if (Code == SE_ECONNRESET || Code == SE_UDP_ERR_PORT_UNREACH)
+				if (Code == SE_EWOULDBLOCK || Code == SE_NO_ERROR)
 				{
-					continue; // Windows rapporte ici le départ d'un autre joueur : les datagrammes suivants sont bons
+					break; // plus rien à lire
 				}
-				break;
+				// Windows rapporte ici le départ d'un autre joueur ou un datagramme trop gros : les suivants sont bons.
+				// MaxPerPoll borne la boucle si l'erreur persiste
+				continue;
 			}
 			if (Read <= 0)
 			{
@@ -316,6 +357,7 @@ void FBSNetUdpSocket::Poll(FBSNetUdpLink& Link, int64 NowMs)
 			}
 			FString Key = From->ToString(true);
 			if (!AliasKey.IsEmpty() && Key == AliasKey) { Key = AliasName; }
+			NoteVia(Key, *From, F);
 			TArray<uint8> Bytes;
 			Bytes.Append(Buffer.GetData(), Read);
 			if (!Fake.IsOn())

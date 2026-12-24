@@ -35,6 +35,8 @@ public:
 	static constexpr int32 BufferBytes = 2048;
 	/** Adresses gardées en mémoire. */
 	static constexpr int32 CacheMax = 256;
+	/** Prises IPv6 ouvertes une par une au plus (poste à plusieurs adresses). */
+	static constexpr int32 OwnV6Max = 6;
 
 	FBSNetUdpSocket();
 	virtual ~FBSNetUdpSocket() override;
@@ -63,12 +65,16 @@ private:
 	{
 		FSocket* Socket = nullptr;
 		FName Protocol;
+		/** Liée à une adresse précise du poste : ses réponses doivent partir d'elle. */
+		bool bOwnAddress = false;
 	};
 	struct FKnown
 	{
 		FString Key;
 		TSharedPtr<FInternetAddr> Address;
 		uint64 UsedAt = 0;
+		/** Prise par laquelle ce joueur est arrivé, si le poste en a plusieurs de la même famille ; nulle sinon. */
+		FSocket* Via = nullptr;
 	};
 	struct FDelayed
 	{
@@ -78,7 +84,12 @@ private:
 		bool bOut = false;
 	};
 
-	bool OpenFamily(const FName& Protocol, int32 Port, FString& OutError);
+	/** At : adresse précise à lier ; nulle : toutes celles du poste. */
+	bool OpenFamily(const FName& Protocol, int32 Port, FString& OutError, const FInternetAddr* At = nullptr);
+	/** Hôte sous Windows : IPv6 sur chaque adresse à partager, quand « toutes » heurte la prise IPv4. */
+	bool OpenOwnV6(int32 Port, FString& OutError);
+	/** Retient par quelle prise ce joueur parle. */
+	void NoteVia(const FString& Key, const FInternetAddr& From, const FFamily& Family);
 	/** Adresse prête, ou nul si le nom est encore cherché. */
 	TSharedPtr<FInternetAddr> Lookup(const FString& Key);
 	void Remember(const FString& Key, const TSharedPtr<FInternetAddr>& Address);

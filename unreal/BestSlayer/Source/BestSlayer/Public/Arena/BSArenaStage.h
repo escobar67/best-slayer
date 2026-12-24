@@ -18,6 +18,8 @@ struct BESTSLAYER_API FBSArenaStage
 	FVector Center = FVector::ZeroVector;
 	FTransform HeroStart = FTransform::Identity;
 	FTransform BossDoor = FTransform::Identity;
+	/** Du seuil de la porte de forge à la place de combat du boss (m) ; 0 : valeur de la fiche de l'arrivée (`exit_m`). */
+	double BossExitM = 0.0;
 
 	/** Contre-lumière des personnages propre à l'arène (lux) ; négatif : valeur commune de presentation.json > character_fill. */
 	float CharacterFillLux = -1.f;
@@ -29,8 +31,10 @@ struct BESTSLAYER_API FBSArenaStage
 
 namespace BSArenaStage
 {
-	/** Arènes que le jeu sait construire (« fonderie », « radome »). */
+	/** Arènes proposées au joueur, dans l'ordre des menus (« cour », « cour_jour », « radome », « fonderie »). */
 	BESTSLAYER_API const TArray<FString>& Known();
+	/** Vrai si le jeu sait construire cette arène : celles de Known, et l'observatoire (« astres_morts »), hors menus. */
+	BESTSLAYER_API bool CanBuild(const FString& MapId);
 	/** Carte Unreal d'une arène (/Game/BestSlayer/Maps/L_Radome) ; vide si l'arène n'est pas connue. */
 	BESTSLAYER_API FString LevelOf(const FString& MapId);
 	/** Décrit Actor si c'est une arène ; faux sinon. */
@@ -38,8 +42,9 @@ namespace BSArenaStage
 	/**
 	 * L'arène du niveau. WantedMap vide : celle qui est posée, sinon La Fonderie. WantedMap donnée et différente de celle
 	 * du niveau : l'arène posée et sa porte de boss sont retirées, l'arène voulue est construite à l'origine.
+	 * MatchSeed : graine de la partie, dont la Cour des Astres Morts tire son relief.
 	 */
-	BESTSLAYER_API FBSArenaStage FindOrSpawn(UWorld& World, const FString& WantedMap = FString());
+	BESTSLAYER_API FBSArenaStage FindOrSpawn(UWorld& World, const FString& WantedMap = FString(), int32 MatchSeed = 0);
 	/** Entrée du boss : l'acteur marqué « PorteBoss » du niveau, sinon un repère posé à la porte de l'arène. */
 	BESTSLAYER_API AActor* FindOrSpawnBossDoor(UWorld& World, const FBSArenaStage& Stage);
 	/** Contre-lumière des personnages, opposée à l'astre de l'arène (presentation.json > character_fill, lux de l'arène s'il y en a un). */

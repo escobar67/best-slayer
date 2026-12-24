@@ -388,6 +388,15 @@ void FBSNetReplicator::SetTeam(const FBSNetEvent& Team)
 	}
 }
 
+void FBSNetReplicator::SetPlaces(uint32 Tick, const TArray<FBSNetPlace>& Places)
+{
+	PlacesEvent = BSNetPlaces::ToEvent(Places);
+	if (PlaceFeed.Due(Places, Tick))
+	{
+		Push(PlacesEvent);
+	}
+}
+
 void FBSNetReplicator::SetPvp(uint32 Tick, const TArray<uint8>& Bytes, bool bFinished)
 {
 	if (static_cast<int64>(Tick) - PvpTick < PvpPeriod && !bFinished)
@@ -534,6 +543,11 @@ FBSNetBatch FBSNetReplicator::FullImage(uint32 Tick) const
 	if (TeamEvent.Fields.Num() > 0)
 	{
 		Out.Events.Add(TeamEvent);
+	}
+	// Même vide : un joueur qui revient oublie l'autel fermé pendant sa coupure
+	if (PlacesEvent.Type == EBSNetEvent::Places)
+	{
+		Out.Events.Add(PlacesEvent);
 	}
 	if (PvpBytes.Num() > 0)
 	{

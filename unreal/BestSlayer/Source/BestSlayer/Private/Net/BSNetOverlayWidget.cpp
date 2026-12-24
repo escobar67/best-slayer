@@ -2,7 +2,6 @@
 
 #include "../UI/BSHudPaint.h"
 #include "../UI/Menus/BSMenuSlateCanvas.h"
-#include "Audio/BSAudioSubsystem.h"
 #include "Bosses/BSBossBase.h"
 #include "Camera/PlayerCameraManager.h"
 #include "CollisionQueryParams.h"
@@ -17,10 +16,12 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformTime.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchHud.h"
 #include "Match/BSMatchPlay.h"
 #include "Net/BSNetGuestHud.h"
 #include "Net/BSNetSpace.h"
+#include "Net/BSNetPlates.h"
 #include "Net/BSNetSubsystem.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuSubsystem.h"
@@ -37,6 +38,21 @@ namespace BSNetOverlayImpl
 	constexpr double PingBadMs = 200.0;
 	/** Signaux pensés pour une image de 720 px de haut. */
 	constexpr float SignalBase = 720.f;
+	/** Nom d'un allié : au-dessus de sa tête (cm), plein jusqu'à PlateNearCm puis estompé jusqu'à PlateFarCm. */
+	constexpr double PlateUpCm = 42.0;
+	constexpr double PlateNearCm = 1800.0;
+	constexpr double PlateFarCm = 4500.0;
+	constexpr float PlateFarAlpha = 0.6f;
+	/** Sous le viseur il s'efface : on vise un ennemi, pas un ami. Rayon en part de la hauteur d'image. */
+	constexpr float PlateAimShare = 0.07f;
+	constexpr float PlateAimAlpha = 0.45f;
+	constexpr float PlateFadeRate = 6.f;
+	/** Écart de hauteur (px à 1080p) avant que deux noms empilés échangent leur place, et vitesse du glissement. */
+	constexpr float PlateKeepPx = 14.f;
+	constexpr float PlateSlideRate = 12.f;
+	/** Demi-largeur de la barre de boss et des annonces, marge du nom comprise (px à 1080p). */
+	constexpr float TopHalfPx = 460.f;
+	constexpr int32 SlotsMax = 4;
 
 	FText Label(const FString& Text) { return FText::FromString(Text); }
 
@@ -116,14 +132,110 @@ void UBSNetOverlayWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaT
 	Lines.RemoveAll([](const FLine& Line) { return Line.AgeS >= BSNetOverlayImpl::LineLifeS; });
 	const UBSNetSubsystem* N = Net.Get();
 	Marks.Reset();
+	const APlayerController* Viewer = GetOwningPlayer();
+	const ABSMatchHud* HostHud = Viewer ? Cast<ABSMatchHud>(Viewer->GetHUD()) : nullptr;
+	const ABSNetGuestHud* GuestHud = Viewer ? Cast<ABSNetGuestHud>(Viewer->GetHUD()) : nullptr;
+	HudShown = HostHud ? HostHud->ReadAlpha() : GuestHud ? GuestHud->ReadAlpha() : 1.f;
+	if (HostHud) { HostHud->ReadTop(Eye.bBanner, Eye.HudScale); }
+	else if (GuestHud) { GuestHud->ReadTop(Eye.bBanner, Eye.HudScale); }
 	if (N && IsPlaying())
 	{
 		const APlayerController* PC = GetOwningPlayer();
+		PlacePlates(FVector2f(MyGeometry.GetLocalSize()), BSHudPaint::Scale1080(MyGeometry), InDeltaTime);
 		if (PC && UBSInputBinder::WasJustPressed(*PC, TEXT("team_signal"))) { SendSignal(MyGeometry); }
 		PlaceMarks();
 	}
+	else { Plates.Reset(); }
 	const FVector2f Screen(MyGeometry.GetLocalSize());
 	Glide.Update(Marks, Drawing, Eye, Screen.X / FMath::Max(Screen.Y, 1.f) * IBSMenuCanvas::Height, InDeltaTime);
+}
+
+// --- Noms des alliés -----------------------------------------------------------------------------------------------------
+
+void UBSNetOverlayWidget::PlacePlates(const FVector2f& Screen, float S, float Dt)
+{
+	using namespace BSNetOverlayImpl;
+	const UBSNetSubsystem* N = Net.Get();
+	const APlayerController* PC = GetOwningPlayer();
+	const TArray<FPlate> Before = Plates;
+	Plates.Reset();
+	if (!N || !PC || !PC->PlayerCameraManager) { return; }
+	const FVector From = PC->PlayerCameraManager->GetCameraLocation();
+	for (int32 PlayerSlot = 1; PlayerSlot <= SlotsMax; ++PlayerSlot)
+	{
+		const ACharacter* Hero = PlayerSlot != N->GetMySlot() ? N->GetHeroOf(PlayerSlot) : nullptr;
+		const UBSMatchHeroRig* Rig = Hero ? UBSMatchHeroRig::Of(Hero) : nullptr;
+		if (!Rig || Rig->IsDead() || Hero->IsHidden() || N->IsAway(PlayerSlot)) { continue; } // à terre, sa stèle parle pour lui
+		FPlate P;
+		FVector2D Edge;
+		const FVector Head = Hero->GetActorLocation() + FVector(0.0, 0.0, Hero->GetSimpleCollisionHalfHeight() + PlateUpCm);
+		if (!Project(Head, Screen, P.At, Edge)) { continue; }
+		// Sous la barre de boss et les annonces, jamais dessus
+		if (FMath::Abs(P.At.X - Screen.X * 0.5f) < TopHalfPx * S * FMath::Clamp(Eye.HudScale, 0.5f, 1.5f)) { P.At.Y = FMath::Max(P.At.Y, BSRunHudSignals::TopTaken(Eye) * S + 34.f * S); }
+		P.Slot = PlayerSlot;
+		P.Name = N->NameOf(PlayerSlot);
+		P.Health = Rig->GetMaxHealth() > 0.f ? FMath::Clamp(Rig->GetHealth() / Rig->GetMaxHealth(), 0.f, 1.f) : 1.f;
+		const double Far = FVector::Dist(From, Head);
+		float Want = FMath::Lerp(1.f, PlateFarAlpha, static_cast<float>(FMath::Clamp((Far - PlateNearCm) / (PlateFarCm - PlateNearCm), 0.0, 1.0)));
+		if ((P.At - Screen * 0.5f).Size() < Screen.Y * PlateAimShare) { Want = FMath::Min(Want, PlateAimAlpha); }
+		const FPlate* Old = Before.FindByPredicate([PlayerSlot](const FPlate& B) { return B.Slot == PlayerSlot; });
+		P.Lift = Old ? Old->Lift : 0.f;
+		P.Alpha = FMath::FInterpConstantTo(Old ? Old->Alpha : 0.f, Want, Dt, PlateFadeRate);
+		Plates.Add(P);
+	}
+	// Mêlée, relève : un nom qui en toucherait un autre glisse juste au-dessus
+	const FSlateFontInfo F = PlateFont(S);
+	TArray<FBSNetPlateBox> Boxes;
+	for (const FPlate& P : Plates)
+	{
+		const FVector2f Size = BSHudPaint::Measure(Label(P.Name), F);
+		FBSNetPlateBox Box;
+		Box.X = P.At.X;
+		Box.Y = P.At.Y;
+		Box.W = Size.X + 12.f * S;
+		Box.H = Size.Y + 10.f * S;
+		Box.Lift = P.Lift;
+		Boxes.Add(Box);
+	}
+	BSNetPlates::Stack(Boxes, PlateKeepPx * S);
+	for (int32 I = 0; I < Plates.Num(); ++I)
+	{
+		const bool bFresh = Before.FindByPredicate([this, I](const FPlate& B) { return B.Slot == Plates[I].Slot; }) == nullptr;
+		Plates[I].Lift = bFresh ? Boxes[I].Lift : FMath::FInterpTo(Plates[I].Lift, Boxes[I].Lift, Dt, PlateSlideRate);
+	}
+}
+
+FSlateFontInfo UBSNetOverlayWidget::PlateFont(float S) const
+{
+	return BSHudPaint::Readable(NumberFont, 20.f, S * FMath::Clamp(Eye.HudScale, 0.5f, 1.5f), S); // taille du HUD choisie par le joueur
+}
+
+void UBSNetOverlayWidget::PaintPlates(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const
+{
+	using namespace BSHudPaint;
+	const FSlateFontInfo F = PlateFont(S);
+	S *= FMath::Clamp(Eye.HudScale, 0.5f, 1.5f);
+	for (const FPlate& P : Plates)
+	{
+		const float A = P.Alpha * HudShown;
+		if (A <= 0.01f) { continue; }
+		const FText Words = BSNetOverlayImpl::Label(P.Name);
+		const FVector2f Size = Measure(Words, F);
+		const float Low = P.At.Y - P.Lift;
+		const float Top = Low - Size.Y;
+		// Voile fondu sur les côtés : lisible sur le sol clair de la Cour comme sur la nuit du Radôme
+		const float Wide = Size.X + 44.f * S;
+		Gradient(Out, Layer, Geo, FVector2f(P.At.X - Wide * 0.5f, Top), FVector2f(Wide, Size.Y), true,
+			{{0.f, WithAlpha(Palette::Ink, 0.f)}, {0.25f, WithAlpha(Palette::Ink, 0.55f * A)}, {0.75f, WithAlpha(Palette::Ink, 0.55f * A)}, {1.f, WithAlpha(Palette::Ink, 0.f)}});
+		TextCentered(Out, Layer + 1, Geo, P.At.X, Top, Words, F, WithAlpha(SlotColor(P.Slot), A), 2.f * S);
+		if (P.Health < 0.995f)
+		{
+			const FVector2f Bar(64.f * S, 4.f * S);
+			const FVector2f At(P.At.X - Bar.X * 0.5f, Low + 2.f * S);
+			Box(Out, Layer, Geo, At - FVector2f(S, S), Bar + FVector2f(2.f * S, 2.f * S), WithAlpha(Palette::Ink, 0.85f * A));
+			Box(Out, Layer + 1, Geo, At, FVector2f(Bar.X * P.Health, Bar.Y), WithAlpha(P.Health < 0.3f ? Palette::HpLow : (P.Health <= 0.6f ? Palette::HpMid : Palette::HpHigh), A));
+		}
+	}
 }
 
 // --- Signaux d'équipe ----------------------------------------------------------------------------------------------------
@@ -180,10 +292,9 @@ void UBSNetOverlayWidget::SendSignal(const FGeometry& Geo)
 	const FBSNetSignalTuning& T = N->GetSignalTuning();
 	const FVector2D Middle(static_cast<double>(Screen.X) * 0.5, static_cast<double>(Screen.Y) * 0.5);
 	const int32 Picked = BSNetPlay::PickSignal(Middle, static_cast<double>(Screen.Y / BSNetOverlayImpl::SignalBase), Targets, T);
-	bool bSent = false;
 	if (Picked >= 0)
 	{
-		bSent = N->SendTeamSignal(Targets[Picked].Kind, Actors[Picked]->GetActorLocation(), Actors[Picked]);
+		N->SendTeamSignal(Targets[Picked].Kind, Actors[Picked]->GetActorLocation(), Actors[Picked]);
 	}
 	else
 	{
@@ -197,9 +308,8 @@ void UBSNetOverlayWidget::SendSignal(const FGeometry& Geo)
 		if (Hero) { Skip.AddIgnoredActor(Hero); }
 		FHitResult Hit;
 		const bool bGround = World->LineTraceSingleByObjectType(Hit, From, From + Way * RangeCm, Solid, Skip);
-		bSent = N->SendTeamSignal(EBSNetSignal::Rally, bGround ? FVector(Hit.ImpactPoint) : BSNetPlay::GroundOnPlane(From, Way, FloorZ, RangeCm), nullptr);
+		N->SendTeamSignal(EBSNetSignal::Rally, bGround ? FVector(Hit.ImpactPoint) : BSNetPlay::GroundOnPlane(From, Way, FloorZ, RangeCm), nullptr);
 	}
-	if (bSent && !T.Sound.IsEmpty()) { UBSAudioSubsystem::Cue(this, T.Sound, FVector::ZeroVector, FString(), false, false); }
 }
 
 void UBSNetOverlayWidget::PlaceMarks()
@@ -214,8 +324,6 @@ void UBSNetOverlayWidget::PlaceMarks()
 	Eye.PitchDeg = static_cast<float>(FRotator::NormalizeAxis(Look.Pitch));
 	Eye.bBossBar = false;
 	for (TActorIterator<ABSBossBase> It(GetWorld()); It && !Eye.bBossBar; ++It) { Eye.bBossBar = !It->IsDead(); }
-	if (const ABSMatchHud* Host = Cast<ABSMatchHud>(PC->GetHUD())) { Host->ReadTop(Eye.bBanner, Eye.HudScale); }
-	else if (const ABSNetGuestHud* Guest = Cast<ABSNetGuestHud>(PC->GetHUD())) { Guest->ReadTop(Eye.bBanner, Eye.HudScale); }
 	const FBSNetSignalTuning& T = N->GetSignalTuning();
 	const double Now = FPlatformTime::Seconds();
 	for (const FBSNetShownSignal& Shown : N->GetSignals())
@@ -223,6 +331,7 @@ void UBSNetOverlayWidget::PlaceMarks()
 		FBSRunHudSignalMark M;
 		M.Kind = Shown.Signal.Kind == EBSNetSignal::Enemy ? EBSRunHudSignal::Enemy : Shown.Signal.Kind == EBSNetSignal::Object ? EBSRunHudSignal::Object : EBSRunHudSignal::Rally;
 		M.Slot = Shown.Signal.Slot;
+		M.Name = N->ChosenNameOf(M.Slot);
 		M.Id = Shown.Id;
 		M.bMine = M.Slot == N->GetMySlot();
 		M.AgeS = static_cast<float>(Now - Shown.AtS);
@@ -301,10 +410,12 @@ int32 UBSNetOverlayWidget::NativePaint(const FPaintArgs& Args, const FGeometry& 
 	int32 Layer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled) + 1;
 	if (!Net.IsValid()) { return Layer; }
 	const float S = BSHudPaint::Scale1080(AllottedGeometry);
+	PaintPlates(AllottedGeometry, OutDrawElements, Layer, S);
+	Layer += 2;
 	if (Marks.Num() > 0)
 	{
 		FBSMenuSlateCanvas Canvas(OutDrawElements, Layer, AllottedGeometry, Pictures);
-		Glide.Paint(Canvas, Marks, Drawing, BSNetOverlayImpl::Tones().Menu, Eye, 1.f, bReduceMotion);
+		Glide.Paint(Canvas, Marks, Drawing, BSNetOverlayImpl::Tones().Menu, Eye, HudShown, bReduceMotion);
 		Layer = Canvas.LastLayer() + 1;
 	}
 	PaintPing(AllottedGeometry, OutDrawElements, Layer, S);

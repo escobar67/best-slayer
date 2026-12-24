@@ -274,6 +274,9 @@ private:
 	float LineHeightCm = 100.f;
 	float FadeS = 0.35f;
 	float Trail = 0.f;
+	/** Fin de piqué reçue : temps laissé au corps, montré en retard, pour toucher le sol (s) ; < 0 : rien en attente. */
+	float LandIn = -1.f;
+	void Land();
 };
 
 UCLASS(NotBlueprintable)

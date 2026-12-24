@@ -135,6 +135,14 @@ void ABSMatchDirector::Chime(const TCHAR* EventId) const
 	}
 }
 
+void ABSMatchDirector::TeamSound(const TCHAR* Name, bool bEvent, const FVector& At, bool bPlaced, float Shake) const
+{
+	UBSAudioSubsystem* Audio = bEvent ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	if (Audio) { Audio->PlayEvent(Name, bPlaced ? At : FVector::ZeroVector, bPlaced); }
+	else if (!bEvent) { UBSAudioSubsystem::Cue(this, Name, At, FString(), false, bPlaced); }
+	OnTeamSound.Broadcast(FString(Name), bEvent, At, bPlaced, Shake);
+}
+
 void ABSMatchDirector::Refuse(const FString& Code)
 {
 	Say(BSMatchPlay::RefusalText(Code), FString(), MatchSayIvory, false);
@@ -143,7 +151,6 @@ void ABSMatchDirector::Refuse(const FString& Code)
 
 void ABSMatchDirector::SoundEventStart(EBSMatchEventType Type) const
 {
-	UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>();
 	const TCHAR* EventId = nullptr;
 	switch (Type)
 	{
@@ -152,16 +159,24 @@ void ABSMatchDirector::SoundEventStart(EBSMatchEventType Type) const
 	case EBSMatchEventType::Merchant: EventId = TEXT("offer_open"); break;
 	default: break;
 	}
-	if (!Audio || !EventId)
+	if (!EventId)
 	{
-		Sound(TEXT("match.stage_start"), GetActorLocation()); // le gong reste à l'autel et à l'anomalie
+		TeamSound(TEXT("match.stage_start"), false, GetActorLocation(), true); // le gong reste à l'autel et à l'anomalie
 		return;
 	}
 	const bool bPlaced = Type != EBSMatchEventType::Merchant;
-	Audio->PlayEvent(EventId, bPlaced ? FloorAt(Run->GetEvents().PoiPos()) : FVector::ZeroVector, bPlaced);
+	TeamSound(EventId, true, bPlaced ? FloorAt(Run->GetEvents().PoiPos()) : FVector::ZeroVector, bPlaced);
 }
 
 // --- Lancement ------------------------------------------------------------------------------------------------------
+
+UStaticMesh* ABSMatchDirector::LoadMarkModel(const FString& GodotPath)
+{
+	const FString Path = BSAssetPaths::PropMesh(GodotPath);
+	UStaticMesh* Mesh = Path.IsEmpty() ? nullptr : LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Mesh && !Path.IsEmpty()) { UE_LOG(LogBestSlayer, Warning, TEXT("Partie : modèle %s absent (formes simples)"), *Path); }
+	return Mesh;
+}
 
 bool ABSMatchDirector::TryStart()
 {
@@ -218,18 +233,11 @@ bool ABSMatchDirector::TryStart()
 	TArray<FString> ModelErrors;
 	BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/match_models.json"), ModelJson, ModelErrors); // sans lui : formes simples
 	const FBSMatchModels Models = FBSMatchModels::Read(ModelJson);
-	auto LoadModel = [](const FString& GodotPath) -> UStaticMesh*
-	{
-		const FString Path = BSAssetPaths::PropMesh(GodotPath);
-		UStaticMesh* Mesh = Path.IsEmpty() ? nullptr : LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
-		if (!Mesh && !Path.IsEmpty()) { UE_LOG(LogBestSlayer, Warning, TEXT("Partie : modèle %s absent (formes simples)"), *Path); }
-		return Mesh;
-	};
 	for (const FBSEventDef& Def : Run->GetEvents().GetConfig().Events)
 	{
-		if (UStaticMesh* Mesh = LoadModel(Models.ForEvent(Def))) { EventModels.Add(Def.Id, Mesh); }
+		if (UStaticMesh* Mesh = LoadMarkModel(Models.ForEvent(Def))) { EventModels.Add(Def.Id, Mesh); }
 	}
-	ChestModel = LoadModel(Models.BreachChest);
+	ChestModel = LoadMarkModel(Models.BreachChest);
 	TArray<FString> ArtErrors;
 	BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), CardArt, ArtErrors); // sans lui : emblème par défaut
 	WatchHabits(*Found);
@@ -462,7 +470,7 @@ void ABSMatchDirector::PlayFinale()
 	if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(Finale.Trauma); }
 	if (UBSMatchHeroRig* R = Rig.Get()) { R->RumbleBy(Finale.Trauma); }
 	ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Finale, LastKillFeet, 0.f, Finale.BurstS);
-	if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>()) { Audio->PlayEvent(TEXT("wall_slam"), LastKillFeet); }
+	TeamSound(TEXT("wall_slam"), true, LastKillFeet, true, Finale.Trauma);
 }
 
 void ABSMatchDirector::Freeze(float StopMs)
@@ -501,25 +509,24 @@ void ABSMatchDirector::TickBossDeath(float Dt)
 		return;
 	}
 	DeathAge += Dt;
-	UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>();
 	while (CorpseHits.Num() > 0 && DeathAge >= CorpseHits[0].At)
 	{
 		const FCorpseHit Hit = CorpseHits[0];
 		CorpseHits.RemoveAt(0);
-		if (Audio) { Audio->PlayEvent(TEXT("boss_corpse_fall"), CorpseAt); }
+		TeamSound(TEXT("boss_corpse_fall"), true, CorpseAt, true, CorpseShake * Hit.Power);
 		if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(CorpseShake * Hit.Power); }
 		if (UBSMatchHeroRig* R = Rig.Get()) { R->RumbleBy(CorpseShake * Hit.Power); }
 		if (CorpseHits.Num() == 0)
 		{
 			// Le corps est à terre : grondement, puis le carillon de la victoire un instant après
-			if (Audio) { Audio->PlayEvent(TEXT("boss_corpse_rumble"), CorpseAt); }
+			TeamSound(TEXT("boss_corpse_rumble"), true, CorpseAt, true);
 			if (!bQuietDeath) { ChimeAt = DeathAge + ChimeDelayS; }
 		}
 	}
 	if (ChimeAt >= 0.f && DeathAge >= ChimeAt)
 	{
 		ChimeAt = -1.f;
-		Chime(TEXT("boss_victory"));
+		TeamSound(TEXT("boss_victory"), true, FVector::ZeroVector, false);
 	}
 	if (HeldOffers.Num() > 0 && (bFinished || DeathAge >= OfferDelayS))
 	{
@@ -651,7 +658,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 		{
 			bEnraged = true;
 			Say(TEXT("Le boss enrage"), TEXT("Ses coups font de plus en plus mal : finis-le vite"), MatchSayCopper, true);
-			Sound(TEXT("match.stage_start"), B->GetActorLocation());
+			TeamSound(TEXT("match.stage_start"), false, B->GetActorLocation(), true);
 		}
 	}
 	TickMutators(DeltaSeconds);
@@ -925,9 +932,8 @@ void ABSMatchDirector::PlayWaveEvent(const FBSWaveEvent& E)
 			}
 			if (Gate) { Gate->SetOpen(bOpen, E.bRift); }
 			// La herse qui s'ouvre n'a pas le son de l'annonce ; deux au plus, elles s'ouvrent ensemble
-			UBSAudioSubsystem* Audio = bOpen && i < 2 ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
-			if (Audio) { Audio->PlayEvent(TEXT("gate_open"), FloorAt(E.Points[i])); }
-			else if (E.bWithSound && !bOpen && i < 2) { Sound(TEXT("match.gate_announce"), FloorAt(E.Points[i])); }
+			if (bOpen && i < 2) { TeamSound(TEXT("gate_open"), true, FloorAt(E.Points[i]), true); }
+			else if (E.bWithSound && !bOpen && i < 2) { TeamSound(TEXT("match.gate_announce"), false, FloorAt(E.Points[i]), true); }
 		}
 		break;
 	}
@@ -953,7 +959,7 @@ void ABSMatchDirector::PlayWaveEvent(const FBSWaveEvent& E)
 				Order.Entry.bElite ? static_cast<float>(Run->GetFlow().GetTables().MarkerEliteScale) : 1.f);
 			Marks.Add(Entry);
 		}
-		if (E.bWithSound && E.Points.Num() > 0) { Sound(TEXT("match.group_spawn"), FloorAt(E.Points[0])); }
+		if (E.bWithSound && E.Points.Num() > 0) { TeamSound(TEXT("match.group_spawn"), false, FloorAt(E.Points[0]), true); }
 		break;
 	case EBSWaveEventType::GroupsCancelled:
 		for (const int32 Id : E.GroupIds) { DropMarks(Id, 0.4f); }
@@ -1006,12 +1012,12 @@ void ABSMatchDirector::PlayNotices()
 		else if (N.What == TEXT("rift_open"))
 		{
 			Say(N.Label, N.Sub, MatchSayRift, true);
-			Sound(TEXT("rift_open"), FloorAt(Run->GetRift().PortalPos()));
+			TeamSound(TEXT("rift_open"), false, FloorAt(Run->GetRift().PortalPos()), true);
 		}
 		else if (N.What == TEXT("rift_wave"))
 		{
 			Say(N.Label, N.Sub, MatchSayRift, true);
-			Chime(TEXT("faille_dechirure"));
+			TeamSound(TEXT("faille_dechirure"), true, FVector::ZeroVector, false);
 		}
 		else if (N.What == TEXT("rift_accepted"))
 		{
@@ -1348,7 +1354,8 @@ void ABSMatchDirector::RefreshMarks()
 		if (!bPortalTaken)
 		{
 			Say(TEXT("La Faille s'est refermée"), FString(), MatchSayRift, false);
-			if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>()) { Audio->PlayEvent(TEXT("rift_close"), PortalFeet); }
+			OnAllySay.Broadcast(0, TEXT("La Faille s'est refermée"), FString(), MatchSayRift, FString());
+			TeamSound(TEXT("rift_close"), true, PortalFeet, true);
 		}
 	}
 	for (const FBSBreachChest& Chest : Events.Chests())
@@ -1366,6 +1373,11 @@ void ABSMatchDirector::RefreshMarks()
 	}
 }
 
+FLinearColor ABSMatchDirector::GuideColor(EBSMatchEventType Type)
+{
+	return Type == EBSMatchEventType::Breach ? MatchSayRift : (Type == EBSMatchEventType::Altar ? MatchSaySteel : MatchSayGold);
+}
+
 TArray<FBSMatchGuide> ABSMatchDirector::GetGuides() const
 {
 	TArray<FBSMatchGuide> Out;
@@ -1376,7 +1388,7 @@ TArray<FBSMatchGuide> ABSMatchDirector::GetGuides() const
 	const auto Point = [this, &Out](const FVector2D& At, const FLinearColor& Color, const FString& Title = FString())
 	{
 		FBSMatchGuide Guide;
-		Guide.At = FloorAt(At) + FVector(0.f, 0.f, 140.f);
+		Guide.At = GuideSpot(At);
 		Guide.Color = Color;
 		Guide.Title = Title;
 		Out.Add(Guide);
@@ -1395,8 +1407,7 @@ TArray<FBSMatchGuide> ABSMatchDirector::GetGuides() const
 	}
 	else if (Events.HasPoi())
 	{
-		const EBSMatchEventType Type = Events.Active().Type;
-		Point(Events.PoiPos(), Type == EBSMatchEventType::Breach ? MatchSayRift : (Type == EBSMatchEventType::Altar ? MatchSaySteel : MatchSayGold), Events.Active().Label);
+		Point(Events.PoiPos(), GuideColor(Events.Active().Type), Events.Active().Label);
 	}
 	if (Run->GetRift().IsPortalOpen()) { Point(Run->GetRift().PortalPos(), MatchSayRift, Run->GetRift().GetConfig().Label); }
 	return Out;
@@ -1409,9 +1420,8 @@ FString ABSMatchDirector::GetEventLine(bool& bOutUrgent) const
 	{
 		return FString();
 	}
-	constexpr float UrgentS = 10.f;
 	const float Left = Run->GetEvents().TimeLeft();
-	bOutUrgent = Left <= UrgentS;
+	bOutUrgent = Left <= BSMatchPlay::EventUrgentS;
 	return BSMatchPlay::EventLine(Run->GetEvents().Active().Label, Left);
 }
 

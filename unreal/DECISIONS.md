@@ -148,6 +148,45 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-27. PvP : on ne porte que ce qui est dans `main`.** Les Manches de la Faille (PR 455) attendent : Juan David a refusé cette version et la refonte n'est pas validée. La Cape de fumée (PR 452) attend sa fusion.
 - **D-36. Jauge de déséquilibre des boss : l'étiquette du coup passe devant l'énumération du Fantassin.** Comme dans Godot, `bosses.json > stagger > tag_gains` compte pour Brèche, Sévère et Demain-9, et un orbe renvoyé vaut `gain_reflect`. Rien ne change pour les coups du Fantassin.
 
+### Cour des Astres Morts et observatoire (fil de l'arène)
+
+- **A-01. Observatoire hors des menus.** Godot ne le propose pas non plus ; `-BSMap=astres_morts` l'ouvre (D-14 l'utilise).
+- **A-02. Ordre des arènes : Cour, Cour de jour, Radôme, Fonderie.** La Cour est l'arène par défaut de Godot.
+- **A-03. Points de porte de l'observatoire : les huit points intérieurs.** Ceux du bord tombent dans ses murs, plus proches.
+- **A-04. Pas de dalle gravée là où le relief couvre un point de porte.** Le point reste valable.
+- **A-05. Le socle peut tomber sur l'axe Est pour certaines graines, comme dans Godot** : les boss avancent tout droit et peuvent donc croiser un socle.
+- **A-06. Décor enrichi par rapport à Godot** : galeries voûtées, portail et couloir de forge, statues, flèches, châteaux du vide,
+  anneaux de l'observatoire qui tournent lentement. Aucune collision ajoutée : ce qui bloque reste celui de Godot.
+- **A-07. Observatoire ramené du mauve au gris-bleu** (lune, ambiante, brume, nébuleuse) : le violet est réservé à la Faille.
+- **A-08. Murs à l'ombre éclaircis par un appoint sans ombre ni reflet** (nuit et jour) et des lueurs froides au fond des galeries la nuit. Le ciel seul blanchissait le sol mouillé.
+- **A-09. Désaturation progressive du décor au fil de la partie (1 à 0,72 en 25 minutes) : pas portée.** À reprendre pour toutes les arènes à la fois.
+- **A-10. Distance de sortie du boss donnée par l'arène** (`FBSArenaStage::BossExitM`) ; à défaut, `presentation.json > exit_m`.
+- **A-11. Porte de forge à l'échelle 1, pas 0,76.** Les gestes de l'arrivée (coups, battants, éclats) sont réglés à cette taille dans `Presentation/`.
+  La galerie s'y adapte : le plancher haut s'arrête de part et d'autre du portail, la voûte passe sous un caisson.
+- **A-12. Halo du ciel de nuit du côté de l'astre qui éclaire** (sud-est) : ombres et ciel concordent, et la vraie lune s'y voit. Le croissant du nord est une pièce de l'astrolabe, éclairée plus faiblement.
+- **A-13. Soleil de la Cour de jour à 48° au lieu de 32°** : ombres plus courtes, combat plus lisible. Le point noir du profil de jour est foncé pour cette carte seulement.
+- **A-14. Bord des bassins ondulé et margelle disjointe : à l'œil seulement.** La collision reste celle de Godot, à 5 cm près. L'eau est peinte, elle ne ralentit personne.
+- **A-15. Étoffes sans ombre portée** : elles bougent, et forceraient le recalcul des ombres de toute la galerie à chaque image.
+- **A-16. Décor en maillage procédural (environ 600 000 triangles, sans Nanite).** À convertir en Static Mesh Nanite dans l'éditeur, bloc par bloc, sauf « Relief » qui suit la graine. Attend le PC, avec la mesure du temps d'image.
+  À faire AVANT tout réglage de lumière : sans carte de surface Lumen, ce décor ne rebondit pas la lumière comme dans l'aperçu.
+- **A-17. Le boss suit le sol en sortant de la forge.** Sur la Cour, sa sortie fait 15,7 m au lieu de 7,5 : 7 pas au lieu de 4, même foulée, cadence plus vive (7,2 m/s en moyenne au lieu de 5,3, 9,1 au plus vif), 0,6 s de plus.
+  La Fonderie ne change pas.
+  Il combat au pied de la terrasse (x = 23,6 m), plus sur ses marches.
+  Ce qui est posé sur sa sortie est retiré (voir A-22).
+- **A-18. Reflet de l'astre à 20 %.** Entier, il blanchissait le sol face au sud, à contre-jour.
+- **A-19. Galerie sud : ombre portée par un toit bas et un mur invisibles.** L'intérieur reste à l'ombre, la cour n'est assombrie que sur 3 m.
+- **A-20. Anneaux de l'astrolabe sans ombre portée** : ils tournent, et leur ombre tombe dans le vide.
+- **A-21. Ambiante de jour réchauffée** : le ciel bleu peignait toute la pierre à l'ombre. Des lueurs chaudes sous les voûtes tiennent lieu de rebond.
+- **A-22. Sortie du boss toujours libre, place de combat toujours à 23,6 m.** Socle, fût, estrade ou bassin tiré sur son passage (2,55 m de rayon) est retiré : 9 parties sur 200, le reste du relief est celui de Godot.
+- **A-23. Ciel, brume et pierre de la Cour de jour ramenés du mauve au gris**, comme l'observatoire (A-07) : le violet est réservé à la Faille.
+- **A-24. Astrolabe descendu** (6,5 m au lieu de 15 dans la Cour, 6,5 m au lieu de 12 et 4 m plus loin à l'observatoire) : le croissant se voit depuis la caméra de jeu.
+- **A-25. Dessus des obstacles bas éclaircis**, surtout la nuit : on les distingue du sol en se battant.
+- **A-26. Braseros et astrolabe presque sans reflet sur le sol mouillé** : une tache orange ou cyan au sol se lirait comme une attaque.
+- **A-27. Filets des dalles de porte en bronze gris**, plus en doré : l'or est réservé aux récompenses.
+- **A-28. Socles de l'observatoire au dessus sombre et sans rayons** : clairs et rayonnants, ils passaient pour une zone de danger.
+- **A-29. Eau des bassins où l'on voit le fond** : on y marche, ils ne doivent pas ressembler à des trous mortels.
+- **A-30. La « Nuit Néon » assombrit aussi le ciel de la Cour** et ses lumières d'appoint (`BSMatchNight`, repérés par étiquette).
+
 ### Hub et forge
 
 - **HF-1. La forge s'ouvre avec F, en préparation et entre deux vagues, jamais en combat.** Une carte, un pacte ou une porte à portée garde la touche. Pas de réouverture par la même pression.
@@ -220,7 +259,7 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **F-03. Deux machines voisines ne sont jamais du même modèle** ; quatre familles (presse, chaudière, cuves, machine à volant), et des pièces uniques pour casser le rythme : engrenages géants, voûte effondrée, herses, haut-fourneau, porte du boss.
 - **F-04. Lampes des arcades ambre pâle, jamais de barre blanche** : l'ambre franc de Godot jaunissait toutes les voûtes et l'orange doit rester au feu. Chaque lumière a une source visible.
 - **F-08. Un feu ne brûle jamais devant une chaudière** (cuves ou presse à la place) et des bannières gris-bleu marquent la porte du boss : aucune couleur réservée sur les toiles.
-- **F-09. Reflets de la lune réduits à 55 %** (`moon_specular_scale`), et chaque dalle a son dévers et son poli, donc les reflets se cassent d'une dalle à l'autre : pleins et uniformes, ils blanchissaient le sol satiné à contre-jour et noyaient ennemis et télégraphes.
+- **F-09. Reflets directs de la lune presque coupés, à 4 %** (`moon_specular_scale`) : le satiné vient du ciel et des feux, et chaque dalle a son dévers et son poli, donc les reflets se cassent d'une dalle à l'autre : pleins et uniformes, ils blanchissaient le sol satiné à contre-jour et noyaient ennemis et télégraphes.
 - **F-10. Une lampe sur quatre environ est morte** (voûtes effondrées et une machine par côté) et les feux n'ont pas la même taille : le rythme des arcades se casse. L'appoint froid évite le noir.
 - **F-11. L'appoint froid de la cour porte ombre**, contre le mur qui cache la lune : sans lui, ni ombre ni jambes lisibles au pied du mur. La contre-lumière des personnages passe de 2 à 7 lux à la Fonderie seulement (`arena_render.json > character_fill_lux`) ; les autres arènes gardent la valeur commune.
 - **F-13. Lune à l'est (75°) dans Unreal, au lieu de 35° dans Godot** (`moon_yaw_deg`) : les ombres tombent de côté et ancrent héros et ennemis quand la caméra regarde le nord ou le sud. Ciel peint, lumière et contre-lumière suivent. Hauteur de la lune inchangée (50°).
@@ -228,6 +267,13 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **F-15. Trois feux de forge sur huit couvent sous leurs braises** (sud, est, ouest) : les vasques du jeu restent à leur place, sans flamme ni lumière. Un brasero devant chaque machine faisait vitrine. Haut-fourneau et porte gardent les leurs.
 - **F-16. Gueule du haut-fourneau agrandie d'un tiers et évents de braise sur la cuve** : pièce maîtresse visible depuis le centre. Collisions et données du jeu inchangées.
 - **F-17. Un repère par côté, collé au mur** : cheminée du four au nord, deux cheminées à l'est, tours aux fenêtres éclairées au sud, nef effondrée à l'ouest. Les quatre côtés se ressemblaient.
+- **F-18. Porte du boss : un soleil de fer en deux moitiés sur les battants**, fendu par la lueur de la forge, sous un pignon à engrenage. Les moitiés bougent avec les battants. Lueur sourde, sous les télégraphes. Modèle et animation du jeu inchangés.
+- **F-19. Le mur ouest est crevé sur deux travées** (nef en ruine visible derrière) et une grue dépasse du mur est : on devine où l'on regarde sans voir le ciel. Le muret et ses collisions restent entiers.
+- **F-24. Deux verrières gothiques crevées ferment deux arcades du mur sud**, sans machine ni feu : troisième repère à hauteur d'arche, et fond calme derrière les ennemis. Leur contre-lumière passe à 12 lux à la Fonderie. Le vrai pas suivant (un liseré propre à chaque ennemi) touche leurs matières, pas le décor.
+- **F-20. Deux jeux de valeurs de lumière** : l'objet `kit` d'`arena_render.json` ne vaut que si le décor modélisé est importé. Sinon l'ancien décor garde ses réglages d'avant. Une matière manquante est une erreur, dite par `matin.ps1`.
+- **F-21. Feux et porte plus ambre que dans Godot** (`fire_color`, `door_color`) : ils viraient la pierre au saumon et le seuil au rouge, couleur du corps à corps. Tubes des arcades ambrés jusqu'au cœur.
+- **F-22. Coût du sol : pas touché avant une mesure sur le PC.** La formule est écrite dans trois nœuds ; la fusionner ou cuire les fissures sans profileur serait un pari. Seuil : 60 images/s avec une vague sur la RTX 4060.
+- **F-23. Étalonnage laissé neutre exprès** (`grade_curve` 0) : ciel et matières portent déjà la palette, une seconde courbe la doublerait.
 - **F-12. Brume de profondeur peinte dans les matières du château** (au-delà de 31 m) : remparts, château et ciel font trois plans, sans épaissir le brouillard de la cour.
 - **F-05. Ciel peint (lune voilée, nuages, lueur basse, château) sur un dôme**, sans atmosphère ni nuages volumétriques du moteur : rendu fixe, moins cher et réglable.
 - **F-06. Les noirs se débouchent par le ciel et un appoint froid**, pas par une exposition plus forte : l'orange reste réservé au feu.
@@ -487,3 +533,11 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-38. De retour après une coupure, un héros est intouchable un instant** : la même durée qu'après une relève (`arena_waves.json > respawn_invulnerability`).
 - **N-39. Le nom choisi est gardé d'un lancement à l'autre** (`Saved/Net/nom.txt`), sur ce PC seulement.
 - **N-40. Chaque joueur en ligne a sa forge.** L'hôte tient les forges, tire les renforts, encaisse et pose ; l'invité garde le même écran, calculé sur ses propres chiffres. La pause attend celui qui forge ou choisit une carte, dans la limite déjà fixée par les vagues. Une coupure referme l'écran sans rien perdre.
+- **N-41. L'invité voit et entend la même partie que l'hôte.** L'hôte envoie les lieux (autel, marchand, Faille : nom, place, temps restant, ouvert ou fermé) et les sons d'équipe (portes, dernier ennemi, lieux, boss) ; montée de niveau, ramassage et carte se jouent chez celui qui les vit. Flèches, distances et compte à rebours sont dessinés par le même code dans les deux HUD (`UI/BSHudGuides`). Protocole 102 : deux versions différentes du jeu ne se joignent pas.
+- **N-42. L'esquive tardive compte.** Un coup porté à un invité attend chez l'hôte le temps du trajet et de l'affichage (son aller-retour plus cinq ticks environ, davantage si les envois ralentissent), dans la limite de `rewind_max_ms` : s'il esquive ou garde entre-temps, le coup se joue contre ce geste ; s'il saute à temps une onde, une scie ou la chaîne, il est sauf ; s'il se débranche, le coup reste porté. Réglage : `unreal/BestSlayer/Data/coop.json`. Les brûlures continues et le harpon n'attendent pas. Restent jugés chez l'hôte : une zone quittée à temps à l'écran, et l'éclat d'une orbe ou la secousse d'une charge, joués même si l'invité esquive au dernier moment.
+- **N-43. Un seul abri de retour toutes les 15 s** (`coop.json`). Se couper exprès ne rend pas intouchable.
+- **N-44. Le retard d'affichage suit la liaison sans à-coup** : il change de 6 ticks par seconde au plus, jamais d'un bond.
+- **N-45. Le nom d'un allié flotte au-dessus de lui**, à la couleur de sa place ; sa vie n'apparaît que s'il est blessé. Deux noms qui se toucheraient s'empilent. Il s'estompe au loin et sous le viseur, et disparaît quand l'allié est à terre, derrière un menu ou à l'entrée d'un boss. Pas de contour d'équipe : il gênerait la lecture des ennemis.
+- **N-46. Le nom choisi remplace « J2 »** dans la liste d'équipe et sur les signaux ; sans nom, « J2 » reste. Un signal d'allié s'entend chez tous.
+- **N-47. IPv6 sous Windows : parade.** Si la prise « toutes les adresses » est refusée parce qu'IPv4 tient déjà le port, l'hôte lie une prise à chacune de ses adresses IPv6 publiques (6 au plus) et répond à chaque joueur par celle où il est arrivé.
+- **N-48. L'hôte qui quitte termine la partie** : l'écran dit « Partie terminée » ; « Connexion perdue » reste pour les vraies pannes. À terre, un invité lit la même phrase que l'hôte. Le bilan de fin tutoie (`fr.po` vouvoie encore, à corriger côté Godot).

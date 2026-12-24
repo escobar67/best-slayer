@@ -108,6 +108,12 @@ public:
 	TArray<AActor*> SignalObjects() const;
 	ACharacter* GetHeroOf(int32 Slot) const;
 	const FBSNetSignalTuning& GetSignalTuning() const { return SignalTuning; }
+	/** Nom du joueur, même juste après son départ ; « J2 » s'il n'en a pas. */
+	FString NameOf(int32 Slot) const;
+	/** Joueur coupé en pleine partie, dont la place attend. */
+	bool IsAway(int32 Slot) const;
+	/** Nom choisi par ce joueur ; vide s'il n'en a pas, ou hors ligne. */
+	FString ChosenNameOf(int32 Slot) const;
 
 	/** Monde de l'invité ; nul chez l'hôte et hors ligne. Il survit à la session tant que son écran de fin est ouvert. */
 	FBSNetGuestWorld* GetGuestWorld() const { return GuestWorld.Get(); }
@@ -140,8 +146,6 @@ private:
 	void TakeNotices();
 	static TArray<FBSMenuOnlineArg> ArgsOf(const FBSNetNotice& Notice);
 	FString Phrase(const FBSNetNotice& Notice);
-	/** Nom du joueur, même juste après son départ ; « J2 » s'il n'en a pas. */
-	FString NameOf(int32 Slot) const;
 	void OpenDueArena();
 	/** Arène d'invité ouverte sans session (l'hôte est parti pendant le chargement) : retour à l'accueil. */
 	void LeaveOrphanArena();

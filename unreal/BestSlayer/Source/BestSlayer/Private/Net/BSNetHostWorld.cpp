@@ -1,6 +1,7 @@
 #include "Net/BSNetHostWorld.h"
 
 #include "Arena/BSArenaStage.h"
+#include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
 #include "Bosses/BSBossObserver.h"
@@ -9,6 +10,7 @@
 #include "Combat/BSHittable.h"
 #include "Combat/BSHeroCombatComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Data/BSGameDataTypes.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyCues.h"
 #include "Enemies/BSEnemyProjectile.h"
@@ -20,6 +22,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Common/BSHeroDuelState.h"
 #include "Match/BSMatchAura.h"
 #include "Hub/BSForgeSubsystem.h"
 #include "Match/BSMatchDirector.h"
@@ -32,6 +35,7 @@
 #include "Net/BSNetBossStrikes.h"
 #include "Net/BSNetMotion.h"
 #include "Net/BSNetReplicator.h"
+#include "Net/BSNetSounds.h"
 #include "Net/BSNetSpace.h"
 #include "Net/BSNetTomb.h"
 #include "Progression/BSGroundPickup.h"
@@ -66,6 +70,22 @@ namespace BSNetHostWorldImpl
 	const FLinearColor HabitColor = FLinearColor(FColor(200, 145, 90));
 
 	FBSNetEvent Create(EBSNetEvent Type) { return FBSNetEvent(Type).Int(0); }
+
+	/** Hauteur des pieds (cm). */
+	double FeetZ(const ACharacter& Body)
+	{
+		return Body.GetActorLocation().Z - static_cast<double>(Body.GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	}
+
+	/** From : d'où vient le coup, pour la garde. */
+	FBSNetHeroNow HeroNow(const UBSMatchHeroRig& Rig, const ACharacter& Body, const FVector& From)
+	{
+		FBSHeroDuelState State;
+		FBSNetHeroNow Now;
+		Now.bEvading = Rig.DescribeDuel(From, State) && (State.bDodging || State.bGuarding);
+		Now.FeetZ = FeetZ(Body);
+		return Now;
+	}
 
 	FVector FeetNet(const ACharacter& Body)
 	{
@@ -202,6 +222,39 @@ bool FBSNetHostWorld::Attach(UWorld& InWorld, const FBSNetSetup& InSetup)
 		To.Cue = Cue;
 		Whisper(To, Title, Sub, Color, BSNetHostWorldImpl::SmallSayS);
 	});
+	SoundHandle = Found->OnTeamSound.AddLambda([this](const FString& Name, bool bEvent, const FVector& At, bool bPlaced, float Shake)
+	{
+		if (!Session || !Session->World()) { return; }
+		FBSNetSound Heard;
+		Heard.Name = Name;
+		Heard.Flags = (bEvent ? FBSNetSound::Event : 0) | (bPlaced ? FBSNetSound::Placed : 0);
+		if (bPlaced) { Heard.At = BSNetSpace::ToNet(At); }
+		Heard.Shake = FMath::Clamp(Shake, 0.f, 1.f);
+		Session->World()->Push(Heard.ToEvent());
+	});
+	if (UBSAudioSubsystem* Audio = InWorld.GetSubsystem<UBSAudioSubsystem>())
+	{
+		BossCueHandle = Audio->OnBossCue.AddLambda([this](const FString& Name, const FVector& At, const FString& Who)
+		{
+			if (!Session || !Session->World() || !World.IsValid()) { return; }
+			// Un nouvel appel en pleine attaque (charge enchaînée) : l'état du boss ne change pas, sa copie resterait muette
+			bool bAgain = false;
+			if (Name == TEXT("boss.windup"))
+			{
+				for (TActorIterator<ABSBossBase> It(World.Get()); It && !bAgain; ++It)
+				{
+					bAgain = It->BossId.ToString() == Who && It->GetBossState() == EBSBossState::Active;
+				}
+			}
+			if (!bAgain && !BSNetSounds::IsBossAlert(Name)) { return; }
+			FBSNetSound Heard;
+			Heard.Name = Name;
+			Heard.Who = Who;
+			Heard.Flags = FBSNetSound::Placed | FBSNetSound::Boss;
+			Heard.At = BSNetSpace::ToNet(At);
+			Session->World()->Push(Heard.ToEvent());
+		});
+	}
 	if (UBSBossObserver* Habits = UBSBossObserver::Of(Found))
 	{
 		HabitHandle = Habits->OnHabitAnnounced.AddLambda([this](int32 Slot, const FString& BossName, const FString& Line)
@@ -314,6 +367,7 @@ void FBSNetHostWorld::Subscribe(FSeat& Seat)
 	});
 	if (Slot != LocalSlot)
 	{
+		Rig->HoldHit = [this, Slot](const FBSEnemyHitPacket& Packet) { return HoldHit(Slot, Packet); };
 		// Les boss apprennent aussi de ses esquives, comme de celles de l'hôte
 		if (UBSBossObserver* Habits = UBSBossObserver::Of(Seat.Body.Get())) { Habits->RegisterHero(Slot, Seat.Body.Get()); }
 		Seat.DodgeHandle = Rig->OnDodge.AddLambda([this, Slot](const FVector2D& Move)
@@ -339,6 +393,7 @@ void FBSNetHostWorld::Unsubscribe(FSeat& Seat)
 		Rig->OnHit.Remove(Seat.HitHandle);
 		Rig->OnHurt.Remove(Seat.HurtHandle);
 		Rig->OnDodge.Remove(Seat.DodgeHandle);
+		if (Seat.Slot != LocalSlot) { Rig->HoldHit = nullptr; }
 	}
 	if (UBSHeroCombatComponent* Combat = Seat.Body.IsValid() ? Seat.Body->FindComponentByClass<UBSHeroCombatComponent>() : nullptr)
 	{
@@ -360,6 +415,7 @@ void FBSNetHostWorld::Detach(bool bKeepAllies)
 		D->ReadAllies = nullptr;
 		D->OnAllyEvent.Remove(AllyHandle);
 		D->OnAllySay.Remove(SayHandle);
+		D->OnTeamSound.Remove(SoundHandle);
 		D->RigOfAlly = nullptr;
 		D->SlotOfAlly = nullptr;
 	}
@@ -367,6 +423,7 @@ void FBSNetHostWorld::Detach(bool bKeepAllies)
 	if (W)
 	{
 		if (UBSBossObserver* Habits = W->GetSubsystem<UBSBossObserver>()) { Habits->OnHabitAnnounced.Remove(HabitHandle); }
+		if (UBSAudioSubsystem* Audio = W->GetSubsystem<UBSAudioSubsystem>()) { Audio->OnBossCue.Remove(BossCueHandle); }
 		W->RemoveOnActorSpawnedHandler(SpawnHandle);
 		if (UBSProgressionSubsystem* P = W->GetSubsystem<UBSProgressionSubsystem>()) { P->OnItemTaken.Remove(ItemHandle); }
 	}
@@ -489,13 +546,48 @@ TArray<AActor*> FBSNetHostWorld::SignalObjects() const
 	TArray<AActor*> Out;
 	for (const FThing& T : Things)
 	{
-		if (T.Type == EBSNetEvent::Loot && T.Actor.IsValid()) { Out.Add(T.Actor.Get()); }
+		if (T.Actor.IsValid() && (T.Type == EBSNetEvent::Loot || IsPlaceMark(T.Actor.Get()))) { Out.Add(T.Actor.Get()); }
 	}
 	for (const FTomb& T : Tombs)
 	{
 		if (T.Stone.IsValid()) { Out.Add(T.Stone.Get()); }
 	}
 	return Out;
+}
+
+bool FBSNetHostWorld::IsPlaceMark(const AActor* Actor)
+{
+	const ABSMatchMarker* Mark = Cast<ABSMatchMarker>(Actor);
+	return Mark && (Mark->GetKind() == EBSMatchMark::Altar || Mark->GetKind() == EBSMatchMark::Merchant || Mark->GetKind() == EBSMatchMark::Rift);
+}
+
+bool FBSNetHostWorld::HoldHit(int32 Slot, const FBSEnemyHitPacket& Packet)
+{
+	FSeat* S = FindSeat(Slot);
+	const UBSMatchHeroRig* Rig = S ? S->Driver.GetRig() : nullptr;
+	if (!Rig || !Session || !World.IsValid() || !S->Body.IsValid() || S->bAbsent || Packet.Damage <= 0.f || S->Driver.IsDead()
+		|| !BSNetFairPlay::MayHold(Packet.Tag.ToString(), Packet.bSoft, Packet.bDuel))
+	{
+		return false;
+	}
+	const FBSNetConfig& Rules = Session->GetConfig();
+	const double Jump = BSNetFairPlay::CanJumpOver(Packet.Tag.ToString()) ? BSUnits::Meters(Rules.JumpOverM) : 0.0;
+	return S->Grace.Take(Packet, BSNetHostWorldImpl::HeroNow(*Rig, *S->Body.Get(), Packet.From), Packet.From.Z, Jump,
+		BSNetFairPlay::HoldTicks(Session->RttOf(Slot), Session->GetSnapshotHz(), Rules), World->GetTimeSeconds());
+}
+
+void FBSNetHostWorld::LandHeldHits(FSeat& Seat, bool bAll)
+{
+	if (!Seat.Grace.IsWaiting()) { return; }
+	ACharacter* Body = Seat.Body.Get();
+	IBSHeroDamageable* Hurt = Cast<IBSHeroDamageable>(Body);
+	const UBSMatchHeroRig* Rig = Seat.Driver.GetRig();
+	if (!Hurt || !Rig || Seat.Driver.IsDead())
+	{
+		Seat.Grace.Clear();
+		return;
+	}
+	Seat.Grace.Step(BSNetHostWorldImpl::HeroNow(*Rig, *Body, Body->GetActorLocation()), bAll, [Hurt](const FBSEnemyHitPacket& Packet) { Hurt->ReceiveEnemyHit(Packet); });
 }
 
 int32 FBSNetHostWorld::SlotOf(const AActor* Actor) const
@@ -879,6 +971,11 @@ void FBSNetHostWorld::MoveProp(const FThing& Thing)
 		P.bVisible = !Cube->IsBroken();
 		P.Alpha = Cube->GetHealthFraction();
 	}
+	if (const ABSMatchMarker* Mark = Cast<ABSMatchMarker>(Actor))
+	{
+		bool bRift = false;
+		P.Alpha = Mark->IsOpen(bRift) ? (bRift ? BSNetProps::MarkOpenRift : BSNetProps::MarkOpen) : BSNetProps::MarkShut;
+	}
 	Session->World()->MoveProp(P);
 }
 
@@ -925,7 +1022,7 @@ void FBSNetHostWorld::ScanThings(int64 Tick)
 		{
 			R.Refresh(T.Id, Create);
 		}
-		if (T.Type == EBSNetEvent::Deco && !Cast<ABSMatchMarker>(Actor))
+		if (T.Type == EBSNetEvent::Deco)
 		{
 			MoveProp(T);
 		}
@@ -1036,6 +1133,7 @@ FVector FBSNetHostWorld::SafeFeet(int32 Slot) const
 void FBSNetHostWorld::ReturnGuest(FSeat& Seat, const FVector& FeetCm, float ProtectionS, float HealthRatio)
 {
 	Seat.Driver.Respawn(FeetCm, ProtectionS, HealthRatio);
+	if (World.IsValid()) { Seat.Grace.Protect(World->GetTimeSeconds() + ProtectionS); }
 	Seat.bDown = false;
 	Seat.SeenHealth = Seat.Driver.GetRig() ? Seat.Driver.GetRig()->GetHealth() : -1.f;
 	++Seat.Returns;
@@ -1388,7 +1486,9 @@ void FBSNetHostWorld::PublishMatch(int64 Tick)
 	Status.Countdown = FMath::Max(FMath::CeilToInt(static_cast<float>(Flow.GetCountdown())), 0);
 	Status.bFinalBoss = Flow.IsFinalBoss();
 	Status.Alive = D->GetAliveEnemies();
+	Status.bBossNext = Flow.IsBossNext();
 	R.SetStatus(Status.Values());
+	R.SetPlaces(static_cast<uint32>(Tick), ReadPlaces());
 
 	const UBSProgressionSubsystem* P = Progress();
 	const FBSRunProgression* Prog = P ? P->GetRun() : nullptr;
@@ -1414,6 +1514,34 @@ void FBSNetHostWorld::PublishMatch(int64 Tick)
 		}
 	}
 	SeenToastAt = Newest;
+}
+
+TArray<FBSNetPlace> FBSNetHostWorld::ReadPlaces() const
+{
+	TArray<FBSNetPlace> Out;
+	const ABSMatchDirector* D = Director.Get();
+	if (!D || !D->IsRunning() || D->IsOver()) { return Out; }
+	const FBSEventDirector& Events = D->GetRun().GetEvents();
+	const FBSRiftDirector& Rift = D->GetRun().GetRift();
+	if (Events.IsActive())
+	{
+		FBSNetPlace P;
+		P.bSpot = Events.HasPoi();
+		P.Title = Events.Active().Label;
+		if (P.bSpot) { P.At = BSNetSpace::ToNet(D->GuideSpot(Events.PoiPos())); }
+		P.Color = ABSMatchDirector::GuideColor(Events.Active().Type);
+		P.Seconds = FMath::Max(Events.TimeLeft(), 0.f);
+		Out.Add(P);
+	}
+	if (Rift.IsPortalOpen())
+	{
+		FBSNetPlace P;
+		P.Title = Rift.GetConfig().Label;
+		P.At = BSNetSpace::ToNet(D->GuideSpot(Rift.PortalPos()));
+		P.Color = ABSMatchDirector::GuideColor(EBSMatchEventType::Breach);
+		Out.Add(P);
+	}
+	return Out;
 }
 
 // --- IBSNetHostGame ---------------------------------------------------------------------------------------------------
@@ -1475,6 +1603,16 @@ void FBSNetHostWorld::SubmitInput(int32 Slot, const FBSNetHostInputs& Inputs)
 		S->Last.Buttons = 0;
 		S->Driver.Play(S->Last);
 	}
+	LandHeldHits(*S);
+}
+
+bool FBSNetHostWorld::IsAbsent(int32 Slot) const
+{
+	for (const TUniquePtr<FSeat>& S : Seats)
+	{
+		if (S->Slot == Slot) { return S->bAbsent; }
+	}
+	return false;
 }
 
 void FBSNetHostWorld::SetAbsent(int32 Slot, bool bAbsent)
@@ -1484,7 +1622,9 @@ void FBSNetHostWorld::SetAbsent(int32 Slot, bool bAbsent)
 	{
 		return;
 	}
+	if (bAbsent) { LandHeldHits(*S, true); } // un coup déjà porté reste porté
 	S->bAbsent = bAbsent;
+	S->Grace.Clear();
 	S->bChoosing = S->bAtForge = false; // il redira ce qu'il a d'ouvert en revenant
 	S->Last.Move = FVector2D(0.0, 0.0);
 	S->Last.Buttons = S->Last.Held = 0;
@@ -1509,8 +1649,9 @@ void FBSNetHostWorld::SetAbsent(int32 Slot, bool bAbsent)
 	const ABSMatchDirector* D = Director.Get();
 	if (!bAbsent && D && !S->Driver.IsDead())
 	{
-		// Il revoit son héros avant que quoi que ce soit ne puisse le toucher : même abri qu'après une relève
-		S->Driver.Shelter(D->GetRun().GetState().GetConfig().RespawnInvulnerability);
+		// Il revoit son héros avant que quoi que ce soit ne puisse le toucher : même abri qu'après une relève, une fois par période
+		const float ForS = D->GetRun().GetState().GetConfig().RespawnInvulnerability;
+		if (S->Grace.Return(World->GetTimeSeconds(), Session ? Session->GetConfig().ReturnShelterEveryS : 0.0, ForS)) { S->Driver.Shelter(ForS); }
 	}
 }
 
