@@ -178,11 +178,14 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **A-20. Anneaux de l'astrolabe sans ombre portée** : ils tournent, et leur ombre tombe dans le vide.
 - **A-21. Ambiante de jour réchauffée** : le ciel bleu peignait toute la pierre à l'ombre. Des lueurs chaudes sous les voûtes tiennent lieu de rebond.
 - **A-22. Sortie du boss toujours libre.** Un socle ou un fût tiré sur son passage (2,55 m de rayon) est retiré : 4 parties sur 200, le reste du relief est celui de Godot.
-- **A-23. Ciel et brume de la Cour de jour ramenés du mauve au gris-bleu**, comme l'observatoire (A-07) : le violet est réservé à la Faille.
-- **A-24. Astrolabe descendu** (9 m au lieu de 15 dans la Cour, 8,5 m au lieu de 12 et 4 m plus loin à l'observatoire) : le croissant se voit depuis la caméra de jeu.
+- **A-23. Ciel, brume et pierre de la Cour de jour ramenés du mauve au gris**, comme l'observatoire (A-07) : le violet est réservé à la Faille.
+- **A-24. Astrolabe descendu** (6,5 m au lieu de 15 dans la Cour, 6,5 m au lieu de 12 et 4 m plus loin à l'observatoire) : le croissant se voit depuis la caméra de jeu.
 - **A-25. Dessus des obstacles bas éclaircis**, surtout la nuit : on les distingue du sol en se battant.
 - **A-26. Braseros et astrolabe presque sans reflet sur le sol mouillé** : une tache orange ou cyan au sol se lirait comme une attaque.
 - **A-27. Filets des dalles de porte en bronze gris**, plus en doré : l'or est réservé aux récompenses.
+- **A-28. Socles de l'observatoire au dessus sombre et sans rayons** : clairs et rayonnants, ils passaient pour une zone de danger.
+- **A-29. Eau des bassins où l'on voit le fond** : on y marche, ils ne doivent pas ressembler à des trous mortels.
+- **A-30. La « Nuit Néon » assombrit aussi le ciel de la Cour** (`BSMatchNight`, dôme repéré par étiquette).
 
 ### Hub et forge
 

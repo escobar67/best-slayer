@@ -38,8 +38,8 @@ namespace BSCourObservatoryImpl
 		const FCourFrame F = FCourFrame().Moved(P.X, 0, P.Y);
 		M.Lathe(EMat::Milieu, F, {{R, 0.0}, {R, H * 0.22}, {R - 0.06, H * 0.28}, {R - 0.1, H * 0.34}, {R - 0.12, H * 0.72}, {R - 0.02, H * 0.8}, {R, H * 0.86}, {R - 0.01, H * 0.96}, {R - 0.05, H}},
 			12, true, 0.45);
-		// dessus en dallage de la cour, sombre et sans rayons : clair et rayonnant, il passait pour une zone de danger
-		M.Lathe(EMat::Sol, F, {{R - 0.05, H}, {R - 0.3, H}, {0.0, H}}, 12, true, 0.5);
+		// dessus en pierre sombre, sans rayons : clair et rayonnant, il passait pour une zone de danger
+		M.Lathe(EMat::Sombre, F, {{R - 0.05, H}, {R - 0.3, H}, {0.0, H}}, 12, true, 0.5);
 		for (int32 k = 0; k < 12; ++k)   // repères d'heure en bronze, courts : vus de haut, de longs rayons passaient pour une zone de danger
 		{
 			const FCourFrame G = F.Turned(CourTau * k / 12.0);

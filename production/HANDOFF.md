@@ -13,9 +13,9 @@
 ## Fait
 - 2026-12-23 (Claude, fil « Porter l'arène Astres morts et les portes de vagues ») : **Cour des Astres Morts (nuit, jour) et observatoire
   portés en C++ Unreal** (`Arena/Cour/`, `ABSCourArenaActor`) : relief par graine, collisions et points de porte identiques à Godot
-  (cas écrits par Godot), décor enrichi, matières HLSL, choix dans les menus. Choix consignés : `unreal/DECISIONS.md` A-01 à A-27.
+  (cas écrits par Godot), décor enrichi, matières HLSL, choix dans les menus. Choix consignés : `unreal/DECISIONS.md` A-01 à A-30.
   Hors dossier : distance de sortie du boss donnée par l'arène (`Presentation/`, `ExitM`, 0 = valeur de la fiche), accord de l'intégration le 2026-12-23.
-  745/745 tests au cloud, `check-engine.sh` sans erreur. Relecteurs neufs : 6,8, 7, 7,2, puis 7/10 ; remarques corrigées à chaque tour. **Jamais compilé avec MSVC ni vu en jeu** ; images hors moteur : bibliothèque du projet, `unreal/cour/`.
+  794/794 tests au cloud, `check-engine.sh` sans erreur. Relecteurs neufs : 6,8, 7, 7,2, 7, puis 6,8/10 ; remarques corrigées à chaque tour. Corrigé aussi au Radôme : le décor construit ne s'enregistre plus dans la carte (il aurait été en double au chargement). **Jamais compilé avec MSVC ni vu en jeu** ; images hors moteur : bibliothèque du projet, `unreal/cour/`.
   **Attend le PC**, dans l'ordre : `unreal/tools/arena/build_fonderie.py` (pièces de la porte de forge), `unreal/tools/arena/cour/build_cour.py`
   (textures, matières, cartes ; rapport `Saved/cour-build.json`), tests `BestSlayer.Arena.Cour`, conversion du décor en Static Mesh Nanite (sauf « Relief ») AVANT de régler la lumière, puis une partie `-BSMap=cour`,
   `cour_jour` et `astres_morts` : coût (600 000 triangles), exposition, brume, éblouissement du croissant, arrivée des boss.
