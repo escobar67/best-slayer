@@ -71,6 +71,47 @@ TArray<FString> FBSEventsConfig::IdsIn(const FBSFlatJson& Json, const FString& P
 	return Out;
 }
 
+FBSMatchModels FBSMatchModels::Read(const FBSFlatJson& Json)
+{
+	FBSMatchModels Out;
+	const FString Prefix(TEXT("events."));
+	for (const FBSFlatJson::FEntry& E : Json.Entries)
+	{
+		if (E.bIsNumber || E.Text.IsEmpty())
+		{
+			continue;
+		}
+		if (E.Key == TEXT("breach_chest"))
+		{
+			Out.BreachChest = E.Text;
+		}
+		else if (E.Key.StartsWith(Prefix) && !E.Key.Mid(Prefix.Len(), E.Key.Len()).Contains(TEXT(".")))
+		{
+			FEventModel Model;
+			Model.Id = E.Key.Mid(Prefix.Len(), E.Key.Len());
+			Model.Path = E.Text;
+			Out.Events.Add(Model);
+		}
+	}
+	return Out;
+}
+
+FString FBSMatchModels::ForEvent(const FBSEventDef& Def) const
+{
+	if (!Def.Model.IsEmpty())
+	{
+		return Def.Model;
+	}
+	for (const FEventModel& E : Events)
+	{
+		if (E.Id == Def.Id)
+		{
+			return E.Path;
+		}
+	}
+	return FString();
+}
+
 const FBSEventDef* FBSEventsConfig::Find(const FString& Id) const
 {
 	for (const FBSEventDef& E : Events)

@@ -502,7 +502,14 @@ bool FBSMenuOptionsScreen::OnInput(EBSMenuInput In)
 	}
 	if (In == EBSMenuInput::Erase && Keys != nullptr && Cell != nullptr && Cell->Kind == EBSMenuItemKind::Custom)
 	{
-		const bool bDone = Keys->Clear(Cell->Id.Mid(4, 64), Cell->Id.StartsWith(TEXT("pad:")));
+		const bool bPadCell = Cell->Id.StartsWith(TEXT("pad:"));
+		if (const FString Loss = Keys->ClearLoss(Cell->Id.Mid(4, 64), bPadCell); !Loss.IsEmpty())
+		{
+			// Sans elle, la partie ne se joue plus à cet appareil : jamais sur un seul appui
+			Ask(FString(bPadCell ? TEXT("Vider ce bouton ?") : TEXT("Vider cette touche ?")), Loss, FString(TEXT("Vider")), T(TEXT("confirm.cancel")), {FString(TEXT("clear_key")), Cell->Id});
+			return true;
+		}
+		const bool bDone = Keys->Clear(Cell->Id.Mid(4, 64), bPadCell);
 		Sound(bDone ? EBSMenuSound::Accept : EBSMenuSound::Refuse);
 		if (bDone) { Rebuild(); }
 		return true;
@@ -575,6 +582,12 @@ void FBSMenuOptionsScreen::OnConfirmed(const FBSMenuEvent& E)
 	{
 		Settings = FBSMenuSettings();
 		Changed(false);
+		return;
+	}
+	if (E.Id == FString(TEXT("clear_key")))
+	{
+		Keys->Clear(E.Arg.Mid(4, 64), E.Arg.StartsWith(TEXT("pad:")));
+		Rebuild();
 		return;
 	}
 	if (E.Id == FString(TEXT("swap_key")) || E.Id == FString(TEXT("default_keys")))

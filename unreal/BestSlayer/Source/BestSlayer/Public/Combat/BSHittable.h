@@ -21,7 +21,8 @@ struct BESTSLAYER_API FBSHitPacket
 	FVector From = FVector::ZeroVector;
 	FVector Direction = FVector(1, 0, 0);
 	EBSHitTag Tag = EBSHitTag::Combo;
-	bool bCrit = false;
+	/** Critique ; la cible peut le retirer en résolvant le coup (duel du PvP, `combat.gd > hit`) : à relire après ReceiveHeroHit. */
+	mutable bool bCrit = false;
 	float CritDamage = 2.f;
 	/** Multiplicateur de dégâts du héros (stats.json > damage_mult). */
 	float DamageStat = 1.f;
@@ -63,4 +64,16 @@ public:
 
 	/** Faux si la cible ne peut pas être touchée maintenant (mort, apparition). */
 	virtual bool CanReceiveHeroHit() const { return true; }
+
+	/** Même question pour un héros donné : en PvP, ni son équipe ni son propre Fanal ne sont des cibles. */
+	virtual bool CanReceiveHitFrom(const AActor& Attacker) const { return CanReceiveHeroHit(); }
+
+	/**
+	 * Cible plus large qu'une capsule (Fanal du PvP) : point de sa surface face à From (cm), où poser l'impact.
+	 * Faux, sans toucher à OutAt : la présentation le déduit de la capsule.
+	 */
+	virtual bool GetStrikePoint(const FVector& From, FVector& OutAt) const { return false; }
+
+	/** Vrai pour une construction : l'impact donne de la pierre, jamais du sang. */
+	virtual bool IsStone() const { return false; }
 };

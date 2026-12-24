@@ -16,6 +16,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "PvP/BSHeroRoster.h"
 #include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSVfxWorld.h"
 
@@ -429,25 +430,15 @@ void ABSEnemyBase::AcquireTarget()
 	// Partie courte : le héros le plus proche parmi les joueurs (le ciblage par menace F1 viendra avec la coop).
 	AActor* Best = nullptr;
 	float BestDist = TNumericLimits<float>::Max();
-	const int32 Players = UGameplayStatics::GetNumPlayerControllers(this);
-	for (int32 i = 0; i < Players; ++i)
+	BSHeroRoster::ForEach(*this, [&](APawn& Pawn)
 	{
-		APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, i);
-		if (!Pawn)
-		{
-			continue;
-		}
-		if (const IBSHeroDamageable* Hero = Cast<IBSHeroDamageable>(Pawn); Hero && !Hero->IsTargetable())
-		{
-			continue;
-		}
-		const float Dist = FVector::DistSquared(Pawn->GetActorLocation(), GetActorLocation());
+		const float Dist = FVector::DistSquared(Pawn.GetActorLocation(), GetActorLocation());
 		if (Dist < BestDist)
 		{
 			BestDist = Dist;
-			Best = Pawn;
+			Best = &Pawn;
 		}
-	}
+	});
 	Target = Best;
 }
 

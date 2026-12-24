@@ -1,0 +1,315 @@
+"""Aperçu du hub sans Unreal : géométrie des tests cloud, matières de Data/hub_materials.json, rendu Blender (Cycles).
+
+  BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus
+  python hub_preview.py <dossier>/hub_scene.txt <sortie.png> [vue] [heros.glb]      (Python avec bpy : pip install bpy)
+
+Vues : depart, etabli, vestiaire, mannequin, records. L'éclairage approche celui du jeu ; les matières (texture, taille
+du motif, teinte, rugosité, métal) sont exactement les réglages donnés à M_ArenaPBR.
+"""
+import json
+import math
+import os
+import sys
+
+import bpy
+from mathutils import Matrix, Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
+# Mêmes unités que le jeu : lune en lux (puissance du soleil de Blender), lampes en candelas (4π W par candela)
+CD_PER_ENERGY = 14.0
+NAMES = ["Floor", "Pale", "Mid", "Dark", "Cloth", "Iron", "Bronze", "Wood", "Straw", "Slate", "Flame", "Cold", "Far", "Core", "Void"]
+HUB = {"Cloth": "MI_Hub_Drap", "Bronze": "MI_Hub_Bronze", "Wood": "MI_Hub_Bois", "Straw": "MI_Hub_Paille", "Slate": "MI_Hub_Ardoise"}
+PBR = "assets/textures/pbr/"
+# Matières de la Fonderie, telles que build_fonderie.py les règle (valeurs lues dans arena_fonderie.json, arrondies)
+SHARED = {
+    "Floor": {"dossier": PBR + "sol_dalles_chateau", "moyenne": 0.25, "motif_m": 3.0, "desaturation": 0.85, "teinte": "#464c56", "relief": 1.0, "rugosite": [0.7, 0.95], "metal": 0.0, "ao": 1.0},
+    "Pale": {"dossier": PBR + "mur_grand_appareil", "moyenne": 0.3, "motif_m": 3.0, "desaturation": 0.85, "teinte": "#6d7078", "relief": 1.0, "rugosite": [0.7, 0.98], "metal": 0.0, "ao": 1.0},
+    "Dark": {"dossier": PBR + "mur_chateau", "moyenne": 0.25, "motif_m": 3.0, "desaturation": 0.85, "teinte": "#3a3e46", "relief": 1.0, "rugosite": [0.8, 0.95], "metal": 0.0, "ao": 1.0},
+    "Iron": {"dossier": PBR + "porte_fer_forge", "moyenne": 0.2, "motif_m": 1.5, "desaturation": 0.7, "teinte": "#3a3d42", "relief": 1.0, "rugosite": [0.4, 0.75], "metal": 0.9, "ao": 0.0},
+}
+SHARED["Mid"] = SHARED["Pale"]
+# caméra (x, y, z de Godot), cible
+VIEWS = {
+    "depart": ((0.6, 2.35, 10.2), (0.0, 1.5, -8.0)),
+    "etabli": ((7.4, 2.2, -1.6), (11.6, 1.0, -7.2)),
+    "vestiaire": ((-6.6, 2.1, 5.2), (-12.2, 1.2, 2.6)),
+    "mannequin": ((-5.6, 1.9, -1.8), (-9.6, 1.1, -5.6)),
+    "records": ((7.0, 2.1, 5.4), (11.8, 1.3, 2.6)),
+}
+
+
+def to_blender(p):
+    return Vector((p[0], -p[2], p[1]))
+
+
+def linear(h):
+    h = h.lstrip("#")
+    c = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+    return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c)
+
+
+def material(name, spec):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    n, link = mat.node_tree.nodes, mat.node_tree.links.new
+    bsdf = n["Principled BSDF"]
+    if spec is None:
+        # BSMenuHubActor.cpp > Looks : teinte et force de M_Orb (additive, non éclairée) ; 0 = matière mate
+        hexa, force = {"Flame": ("#ff7612", 0.24), "Core": ("#ffbc46", 0.4), "Cold": ("#7ecedc", 1.4), "Far": ("#2c3646", 0.0), "Void": ("#030408", 0.0)}[name]
+        if force > 0:
+            glow, clear, both = n.new("ShaderNodeEmission"), n.new("ShaderNodeBsdfTransparent"), n.new("ShaderNodeAddShader")
+            glow.inputs[0].default_value, glow.inputs[1].default_value = (*linear(hexa), 1), force
+            link(glow.outputs[0], both.inputs[0])
+            link(clear.outputs[0], both.inputs[1])
+            link(both.outputs[0], n["Material Output"].inputs[0])
+        else:
+            bsdf.inputs["Base Color"].default_value = (*linear(hexa), 1)
+            bsdf.inputs["Roughness"].default_value = 0.9
+        return mat
+    folder = os.path.join(REPO, spec["dossier"])
+    uv = n.new("ShaderNodeUVMap")
+    scale = n.new("ShaderNodeMapping")
+    scale.inputs["Scale"].default_value = (1 / spec["motif_m"],) * 3
+    link(uv.outputs[0], scale.inputs[0])
+
+    def image(kind, data):
+        t = n.new("ShaderNodeTexImage")
+        t.image = bpy.data.images.load(os.path.join(folder, kind + ".jpg"))
+        if data:
+            t.image.colorspace_settings.name = "Non-Color"
+        link(scale.outputs[0], t.inputs[0])
+        return t.outputs[0]
+
+    grey = n.new("ShaderNodeVectorMath")
+    grey.operation = "DOT_PRODUCT"
+    albedo = image("albedo", False)
+    link(albedo, grey.inputs[0])
+    grey.inputs[1].default_value = (0.3, 0.59, 0.11)
+    mix = n.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.inputs[0].default_value = spec["desaturation"]
+    link(albedo, mix.inputs[6])
+    link(grey.outputs["Value"], mix.inputs[7])
+    tint = n.new("ShaderNodeVectorMath")
+    tint.operation = "MULTIPLY"
+    link(mix.outputs[2], tint.inputs[0])
+    k = 1 / spec["moyenne"]
+    tint.inputs[1].default_value = tuple(c * k for c in linear(spec["teinte"]))
+    out = tint.outputs[0]
+    if spec["ao"] > 0:
+        shade = n.new("ShaderNodeVectorMath")
+        shade.operation = "MULTIPLY"
+        link(out, shade.inputs[0])
+        link(image("ao", True), shade.inputs[1])
+        out = shade.outputs[0]
+    link(out, bsdf.inputs["Base Color"])
+    rough = n.new("ShaderNodeMapRange")
+    rough.inputs["To Min"].default_value, rough.inputs["To Max"].default_value = spec["rugosite"]
+    link(image("rough", True), rough.inputs[0])
+    link(rough.outputs[0], bsdf.inputs["Roughness"])
+    bsdf.inputs["Metallic"].default_value = spec["metal"]
+    normal = n.new("ShaderNodeNormalMap")
+    normal.inputs["Strength"].default_value = spec["relief"]
+    link(image("normal", True), normal.inputs["Color"])
+    link(normal.outputs[0], bsdf.inputs["Normal"])
+    return mat
+
+
+def planar_uv(p, n):
+    """BSArenaMeshBuilder.cpp > PlanarUV, dans le repère de Godot (Unreal : X = -z, Y = x, Z = y) ; V d'Unreal descend."""
+    ux, uy, uz = -p[2], p[0], p[1]
+    nx, ny, nz = -n[2], n[0], n[1]
+    if abs(nz) >= abs(nx) and abs(nz) >= abs(ny):
+        u, v = uy, -ux
+    elif abs(nx) >= abs(ny):
+        u, v = uy * math.copysign(1, nx), -uz
+    else:
+        u, v = -ux * math.copysign(1, ny), -uz
+    return u, -v
+
+
+def sky(scene, v):
+    """Nuit de FBSHubNightLook : lune, dégradé, nuages, étoiles, lumière du ciel et brume (exposition rendue)."""
+    colors = [tuple(v[3 + 3 * i:6 + 3 * i]) for i in range(9)]
+    moon_c, zenith, horizon, ground, lit, shade, glow, lower, mist = colors
+    aim = to_blender(v[30:33]).normalized()
+    lux, stars, skylight, density, fog_max, exposure = v[33:39]
+    rx, ry = math.radians(v[0]), math.radians(v[1])
+    beam = to_blender((-math.cos(rx) * math.sin(ry), math.sin(rx), -math.cos(rx) * math.cos(ry)))
+    sun = bpy.data.lights.new("lune", "SUN")
+    sun.energy, sun.color, sun.angle = lux, [c ** 2.2 for c in moon_c], math.radians(0.9)
+    moon = bpy.data.objects.new("lune", sun)
+    moon.rotation_euler = beam.to_track_quat("-Z", "Y").to_euler()
+    bpy.context.collection.objects.link(moon)
+    world = bpy.data.worlds.new("ciel")
+    world.use_nodes = True
+    n, link = world.node_tree.nodes, world.node_tree.links.new
+
+    def node(kind, *args, **props):
+        x = n.new("ShaderNode" + kind)
+        for k, value in props.items():
+            setattr(x, k, value)
+        for i, a in enumerate(args):
+            if a is None:
+                continue
+            if hasattr(a, "is_output"):
+                link(a, x.inputs[i])
+            else:
+                x.inputs[i].default_value = a
+        return x.outputs[0]
+
+    def math_(op, *args):
+        return node("Math", *args, operation=op)
+
+    def blend(k, a, b, mode="MIX"):
+        return node("MixRGB", k, a if hasattr(a, "is_output") else (*a, 1), b if hasattr(b, "is_output") else (*b, 1), blend_type=mode)
+
+    ray = n.new("ShaderNodeTexCoord").outputs["Generated"]
+    split = n.new("ShaderNodeSeparateXYZ")
+    link(ray, split.inputs[0])
+    up = split.outputs[2]
+    col = blend(math_("POWER", node("Clamp", up), 0.5), horizon, zenith)
+    flat = math_("DIVIDE", 0.55, math_("ADD", math_("MAXIMUM", up, 0.0), 0.12))
+    plan = n.new("ShaderNodeVectorMath")
+    plan.operation = "SCALE"
+    link(ray, plan.inputs[0])
+    link(flat, plan.inputs["Scale"])
+    cloud = n.new("ShaderNodeTexNoise")
+    cloud.inputs["Scale"].default_value, cloud.inputs["Detail"].default_value = 1.6, 7.0
+    link(plan.outputs[0], cloud.inputs["Vector"])
+    ramp = n.new("ShaderNodeMapRange")
+    ramp.interpolation_type = "SMOOTHSTEP"
+    for i, x in enumerate((None, 0.5, 0.68, 0.0, 0.85)):
+        if x is not None:
+            ramp.inputs[i].default_value = x
+    link(cloud.outputs[0], ramp.inputs[0])
+    cover = math_("MULTIPLY", ramp.outputs[0], node("Clamp", math_("MULTIPLY", up, 9.0)))
+    toward = n.new("ShaderNodeVectorMath")
+    toward.operation = "DOT_PRODUCT"
+    link(ray, toward.inputs[0])
+    toward.inputs[1].default_value = aim
+    near = math_("MAXIMUM", toward.outputs["Value"], 0.0)
+    puff = blend(node("Clamp", math_("MULTIPLY", math_("POWER", near, 5.0), 0.9)), shade, lit)
+    cells = n.new("ShaderNodeTexVoronoi")
+    cells.inputs["Scale"].default_value = 70.0
+    link(ray, cells.inputs["Vector"])
+    hue = n.new("ShaderNodeSeparateColor")
+    link(cells.outputs["Color"], hue.inputs[0])
+    star = math_("MULTIPLY", math_("LESS_THAN", cells.outputs["Distance"], 0.045), math_("GREATER_THAN", hue.outputs[0], 0.8))
+    star = math_("MULTIPLY", star, math_("MULTIPLY", hue.outputs[1], stars))
+    col = blend(math_("MULTIPLY", star, node("Clamp", math_("MULTIPLY", up, 4.0))), col, (0.85, 0.9, 1.0), "ADD")
+    col = blend(cover, col, puff)
+    veil = math_("SUBTRACT", 1.0, math_("MULTIPLY", cover, 0.85))
+    disc = math_("MULTIPLY", math_("POWER", near, 3500.0), 2.4)
+    col = blend(math_("MULTIPLY", math_("ADD", disc, math_("MULTIPLY", math_("POWER", near, 8.0), 0.12)), veil), col, glow, "ADD")
+    col = blend(node("Clamp", math_("MULTIPLY", up, -4.0)), col, ground)
+    # La caméra voit le ciel ; la scène en reçoit la lumière multipliée par la SkyLight
+    path = n.new("ShaderNodeLightPath").outputs["Is Camera Ray"]
+    ambient = blend(node("Clamp", math_("MULTIPLY", up, -8.0)), col, lower)
+    back = n["Background"]
+    link(blend(path, ambient, col), back.inputs[0])
+    link(math_("ADD", math_("MULTIPLY", path, 1.0 - skylight), skylight), back.inputs[1])
+    scene.world = world
+    # Brouillard exponentiel d'Unreal : densité / 1000 par cm
+    for mat in bpy.data.materials:
+        if not mat.use_nodes or mat.name not in NAMES or mat.name in ("Flame", "Core", "Cold"):
+            continue
+        mn, ml = mat.node_tree.nodes, mat.node_tree.links.new
+        out = mn["Material Output"].inputs[0]
+        view, fade, cap, haze, mix = (mn.new("ShaderNode" + k) for k in ("CameraData", "Math", "Math", "Emission", "MixShader"))
+        fade.operation, cap.operation = "POWER", "MINIMUM"
+        fade.inputs[0].default_value = math.exp(-density * 0.1)
+        ml(view.outputs["View Distance"], fade.inputs[1])
+        less = mn.new("ShaderNodeMath")
+        less.operation = "SUBTRACT"
+        less.inputs[0].default_value = 1.0
+        ml(fade.outputs[0], less.inputs[1])
+        ml(less.outputs[0], cap.inputs[0])
+        cap.inputs[1].default_value = fog_max
+        haze.inputs[0].default_value = (*mist, 1)
+        ml(cap.outputs[0], mix.inputs[0])
+        ml(out.links[0].from_socket, mix.inputs[1])
+        ml(haze.outputs[0], mix.inputs[2])
+        ml(mix.outputs[0], out)
+    return exposure
+
+
+def main():
+    source, target = sys.argv[1], sys.argv[2]
+    view = sys.argv[3] if len(sys.argv) > 3 else "depart"
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    with open(os.path.join(REPO, "unreal", "BestSlayer", "Data", "hub_materials.json"), encoding="utf-8") as f:
+        config = json.load(f)
+    faces, night = {}, None
+    for line in open(source, encoding="utf-8"):
+        parts = line.split()
+        v = [float(x) for x in parts[1:]]
+        if parts[0] == "night":
+            night = v
+        elif parts[0] == "f":
+            q = [v[i:i + 3] for i in (1, 4, 7, 10)]
+            faces.setdefault(NAMES[int(v[0])], []).append(q[:3] if q[2] == q[3] else q)
+        else:
+            lamp = bpy.data.lights.new("lampe", "POINT")
+            lamp.color = [c ** 2.2 for c in v[3:6]]
+            lamp.energy = v[6] * CD_PER_ENERGY * 4 * math.pi
+            lamp.use_shadow = False  # BSMenuHubActor.cpp : SetCastShadows(false)
+            lamp.shadow_soft_size = 0.12
+            lamp.cutoff_distance = v[7]
+            lamp.use_custom_distance = True
+            o = bpy.data.objects.new("lampe", lamp)
+            o.location = to_blender(v[:3])
+            bpy.context.collection.objects.link(o)
+    for name, polys in faces.items():
+        verts, index, uvs = [], [], []
+        for poly in polys:
+            a, b, c = (Vector(p) for p in poly[:3])
+            n = (b - a).cross(c - a)
+            index.append(list(range(len(verts), len(verts) + len(poly))))
+            flat = [planar_uv(p, n) for p in poly]
+            if name == "Cloth":
+                flat = [(u, v / 1.5) for u, v in flat]
+            elif name == "Wood":  # BSMenuHubActor.cpp > OrientUV : fil dans la longueur
+                sides = [(flat[i + 1][0] - flat[i][0], flat[i + 1][1] - flat[i][1]) for i in (0, 1)]
+                long = max(sides, key=lambda e: e[0] ** 2 + e[1] ** 2)
+                if abs(long[1]) > abs(long[0]):
+                    flat = [(v, -u) for u, v in flat]
+            verts.extend(to_blender(p) for p in poly)
+            uvs.extend(flat)
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(verts, [], index)
+        layer = mesh.uv_layers.new(name="UVMap")
+        for i, uv in enumerate(uvs):
+            layer.data[i].uv = uv
+        mesh.materials.append(material(name, config[HUB[name]] if name in HUB else SHARED.get(name)))
+        bpy.context.collection.objects.link(bpy.data.objects.new(name, mesh))
+    if len(sys.argv) > 4:
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=sys.argv[4])
+        place = {"depart": (0.0, 0.0, 6.0), "mannequin": (-7.3, 0.0, -4.3)}.get(view, (0.0, 0.0, 6.0))
+        for o in set(bpy.data.objects) - before:
+            if o.parent is None:
+                o.matrix_world = Matrix.Translation(to_blender(place)) @ Matrix.Rotation(math.pi, 4, "Z") @ o.matrix_world
+    scene = bpy.context.scene
+    exposure = sky(scene, night)
+    cam = bpy.data.cameras.new("cam")
+    cam.angle = math.radians(70)
+    eye = bpy.data.objects.new("cam", cam)
+    at, look = VIEWS[view]
+    eye.location = to_blender(at)
+    eye.rotation_euler = (to_blender(look) - eye.location).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.collection.objects.link(eye)
+    scene.camera = eye
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 48
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x, scene.render.resolution_y = 1280, 720
+    # Khronos PBR Neutral garde la teinte des feux, comme la courbe filmique d'Unreal ; AgX les tirait vers le saumon
+    scene.view_settings.view_transform = "Khronos PBR Neutral"
+    scene.view_settings.exposure = exposure
+    scene.render.filepath = os.path.abspath(target)
+    bpy.ops.render.render(write_still=True)
+
+
+main()

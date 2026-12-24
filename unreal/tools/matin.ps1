@@ -170,11 +170,11 @@ if ($Retour) {
         Write-Host $Resume["modeles"] -ForegroundColor Red
     } else { $Resume["modeles"] = "tous prepares" }
     Copy-Item (Join-Path $Saved "prepare-models.log") $Out -ErrorAction SilentlyContinue
-    $Scripts = @("import_models.py") + $Scripts + @("import_audio.py", "arena\build_fonderie.py", "arena\radome\build_radome.py")
+    $Scripts = @("import_models.py") + $Scripts + @("import_audio.py", "arena\build_fonderie.py", "arena\hub\build_hub.py", "arena\radome\build_radome.py")
     $ScriptLimit = 3600
 }
 # Rapports d'un passage précédent : effacés, sinon un script planté montrerait l'ancien comme neuf (R29)
-$Rapports = @("materiaux-modeles.json", "play_materials.json", "vfx_materials.json", "import-modeles.json", "import-audio.json", "arena-build.json", "radome-build.json")
+$Rapports = @("materiaux-modeles.json", "play_materials.json", "vfx_materials.json", "import-modeles.json", "import-audio.json", "arena-build.json", "hub-build.json", "radome-build.json")
 foreach ($rapport in $Rapports) { Remove-Item -Force (Join-Path $Saved $rapport) -ErrorAction SilentlyContinue }
 foreach ($script in $Scripts) {
     if ((Left) -lt 90) { break }

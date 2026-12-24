@@ -20,6 +20,8 @@
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Presentation/BSPresentationData.h"
+#include "PvP/BSHeroRoster.h"
+#include "PvP/BSPvpHeroes.h"
 
 namespace
 {
@@ -35,12 +37,17 @@ namespace
 	enum class EHeroAimHit : uint8 { Ignored, Decor, Target };
 
 	/** Ce que la visée fait d'un acteur sous le viseur : un allié, un mort ou une orbe ennemie ne la dévie pas. */
-	EHeroAimHit HeroAimHitOf(const AActor* Struck, const UPrimitiveComponent* Part)
+	EHeroAimHit HeroAimHitOf(const AActor* Struck, const UPrimitiveComponent* Part, const AActor& Hero)
 	{
 		if (const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Struck)) { return Foe->IsDead() ? EHeroAimHit::Ignored : EHeroAimHit::Target; }
 		if (const ABSBossBase* Boss = Cast<ABSBossBase>(Struck)) { return Boss->IsDead() ? EHeroAimHit::Ignored : EHeroAimHit::Target; }
-		if (Cast<APawn>(Struck) || Cast<ABSEnemyProjectile>(Struck)) { return EHeroAimHit::Ignored; }
-		if (const IBSHittable* Prop = Cast<IBSHittable>(Struck)) { return Prop->CanReceiveHeroHit() ? EHeroAimHit::Target : EHeroAimHit::Ignored; }
+		const IBSHittable* Prop = Cast<IBSHittable>(Struck);
+		const bool bTarget = Prop && Prop->CanReceiveHitFrom(Hero);
+		// Un héros adverse du PvP se vise comme un ennemi
+		if (Cast<APawn>(Struck)) { return bTarget ? EHeroAimHit::Target : EHeroAimHit::Ignored; }
+		if (Cast<ABSEnemyProjectile>(Struck)) { return EHeroAimHit::Ignored; }
+		// Une construction arrête la visée au point touché, sur son mur, qu'elle soit frappable ou non
+		if (Prop) { return Prop->IsStone() ? EHeroAimHit::Decor : (bTarget ? EHeroAimHit::Target : EHeroAimHit::Ignored); }
 		return Part && Part->GetCollisionObjectType() == ECC_WorldStatic ? EHeroAimHit::Decor : EHeroAimHit::Ignored;
 	}
 
@@ -168,7 +175,7 @@ bool UBSHeroViewComponent::SolveAim(float& OutYawDeg, float& OutPitchDeg) const
 	for (const FHitResult& Hit : Hits)
 	{
 		const AActor* Struck = Hit.GetActor();
-		const EHeroAimHit Kind = Hit.bStartPenetrating ? EHeroAimHit::Ignored : HeroAimHitOf(Struck, Hit.GetComponent());
+		const EHeroAimHit Kind = Hit.bStartPenetrating ? EHeroAimHit::Ignored : HeroAimHitOf(Struck, Hit.GetComponent(), *GetOwner());
 		if (Kind == EHeroAimHit::Ignored)
 		{
 			continue;
@@ -198,7 +205,7 @@ void UBSHeroViewComponent::AssistStick(float& YawDeg, float& PitchDeg, float Sti
 		return;
 	}
 	const double Range = static_cast<double>(AimConfig.AssistRangeM) * HeroViewCm;
-	const TArray<FVector> Points = Foes(Range, static_cast<double>(AimConfig.TargetHeightM) * HeroViewCm, true);
+	const TArray<FVector> Points = Foes(Range, static_cast<double>(AimConfig.TargetHeightM) * HeroViewCm, true, true);
 	const float Reach = static_cast<float>(Range + 200.0) + (Arm.IsValid() ? Arm->TargetArmLength : 0.f);
 	const int32 Best = FBSHeroAimRules::Pick(At, Axis, Points, AimConfig.ConeDeg, Reach);
 	if (Best < 0)
@@ -224,7 +231,7 @@ void UBSHeroViewComponent::NotePlacedLook()
 	PitchLeftDeg = 0.f;
 }
 
-TArray<FVector> UBSHeroViewComponent::Foes(double RangeCm, double HeightCm, bool bBosses) const
+TArray<FVector> UBSHeroViewComponent::Foes(double RangeCm, double HeightCm, bool bBosses, bool bRivals) const
 {
 	TArray<FVector> Out;
 	const FVector Hero = HeroFeet(*GetOwner());
@@ -233,15 +240,32 @@ TArray<FVector> UBSHeroViewComponent::Foes(double RangeCm, double HeightCm, bool
 		const FVector Feet = HeroFeet(Foe);
 		if (FVector::DistSquared(Feet, Hero) <= RangeCm * RangeCm) { Out.Add(Feet + FVector(0.0, 0.0, HeightCm)); }
 	};
+	// En PvP, un monstre de l'autre côté du mur ne menace personne ici : ni foule, ni aide à la visée
+	const bool bSplit = UBSPvpHeroTag::Of(GetOwner()) != nullptr;
+	const auto Seen = [this](const AActor& Foe)
+	{
+		bool bSeen = false;
+		BSHeroRoster::ForEach(Foe, [this, &bSeen](APawn& Target) { bSeen |= &Target == GetOwner(); });
+		return bSeen;
+	};
 	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead()) { Note(**It); }
+		if (!It->IsDead() && (!bSplit || Seen(**It))) { Note(**It); }
 	}
 	if (bBosses)
 	{
 		for (TActorIterator<ABSBossBase> It(GetWorld()); It; ++It)
 		{
 			if (!It->IsDead()) { Note(**It); }
+		}
+	}
+	if (bRivals)
+	{
+		for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
+		{
+			if (*It == GetOwner() || Cast<ABSEnemyBase>(*It) || Cast<ABSBossBase>(*It)) { continue; }
+			const IBSHittable* Rival = Cast<IBSHittable>(*It);
+			if (Rival && Rival->CanReceiveHitFrom(*GetOwner())) { Note(**It); }
 		}
 	}
 	return Out;

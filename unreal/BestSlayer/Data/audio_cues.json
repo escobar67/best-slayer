@@ -24,6 +24,7 @@
 		"hero.parry": "@sfx:parry|shield_block",
 		"hero.ult_windup": "@sfx:ult_windup",
 		"hero.ult_release": "@sfx:ult_release",
+		"forge.strike": "boss_grappin_plante + imp_contremaitre + rec_etincelles",
 		"hero.reflect": "reflect",
 		"hero.hurt": "hurt",
 		"hero.read_dodge": "@read_dodge",
@@ -195,7 +196,7 @@
 				"files": ["ue_reflect_1.wav", "ue_reflect_2.wav", "ue_reflect_3.wav"]
 			},
 			"volant_pique": {
-				"_doc": "Piqué du Volant : battement d'ailes qui fend l'air, au lieu du dash du héros (audio.json). Joué quand le Volant sera porté.",
+				"_doc": "Piqué du Volant : battement d'ailes qui fend l'air, au lieu du dash du héros (audio.json).",
 				"pitch_var": 0.05,
 				"volume_db": -9.0,
 				"bus": "Effets",

@@ -47,7 +47,7 @@ public:
 	ABSMatchMarker();
 
 	/** Pose un repère, pieds en Feet. Life > 0 : durée de l'annonce (s), qui règle la montée des éclats. Scale : gabarit (Élite, boss).
-	 *  Model : maillage importé déjà chargé (épave du convoi) ; nul : formes simples. */
+	 *  Model : maillage importé déjà chargé (épave, autel, marchand, coffre) ; nul : formes simples. */
 	static ABSMatchMarker* Drop(UWorld& World, EBSMatchMark Kind, const FVector& Feet, float YawDeg, float Life = 0.f, bool bRift = false, float Scale = 1.f,
 		UStaticMesh* Model = nullptr);
 	/** Porte : ouverte, en violet pour une vague de Faille. Faille Instable : ouverte, sa cassure s'embrase. */
@@ -56,6 +56,8 @@ public:
 	void Leave(float FadeS = 0.25f);
 	/** Retour du héros : seulement les éclats de la protection, sans le trait de lumière (sa mise en scène se voit en entier). */
 	void HideBeam() { bBeam = false; }
+	/** Reteinte tout ce qui luit (retour d'un héros du PvP à la couleur de son équipe). */
+	void Tint(const FLinearColor& InColor);
 	EBSMatchMark GetKind() const { return Kind; }
 
 	virtual void Tick(float DeltaSeconds) override;
@@ -87,14 +89,22 @@ private:
 	/** Pièce qui flotte et tourne (offrande de l'autel). */
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Floating;
 	float FloatZ = 0.f;
+	/** Le flottant est le sceau du pacte (disque dressé) : il oscille moins et tourne debout. */
+	bool FloatingSeal = false;
 	/** Lames de lumière de la porte : jointes, une fente ; écartées, un passage ouvert. */
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Curtain;
 	/** Gabarit demandé. */
 	float SizeK = 1.f;
-	/** Maillage importé qui remplace les formes simples (convoi) ; nul : formes simples. */
+	/** Maillage importé qui remplace les formes sombres (convoi, autel, marchand, coffre) ; nul : formes simples. */
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Model;
 	/** Pose le maillage importé, avant vers +X ; faux s'il n'y en a pas. */
 	bool PutModel();
+	/** Boîtes posées par PutModel (ModelBlocks). */
+	UPROPERTY(Transient) TArray<TObjectPtr<class UBoxComponent>> Blocks;
+	/** Temps avant de chercher les ennemis proches à faire passer à travers les boîtes. */
+	float BlockScanLeft = 0.f;
+	/** Les ennemis et boss proches traversent les boîtes : seuls les héros s'y arrêtent. */
+	void LetEnemiesThrough(float DeltaSeconds);
 
 	EBSMatchMark Kind = EBSMatchMark::Altar;
 	FLinearColor Color = FLinearColor::White;

@@ -1,0 +1,78 @@
+#pragma once
+
+// Forge d'un joueur pendant une partie, SANS moteur : objets et transformations tenus à jour, écran préparé, achats payés
+// sur la bourse de la partie. Porté de la partie « forge » de match_server.gd et de hero_items.gd. Le moteur
+// (UBSForgeSubsystem) donne l'état de la partie et répercute le résultat sur le héros.
+
+#include "CoreMinimal.h"
+#include "Hub/BSForgeSheetModel.h"
+#include "Items/BSHeroInventory.h"
+#include "Items/BSWeaponForge.h"
+#include "UI/Menus/BSMenuTexts.h"
+
+/** Données de la forge, lues une fois ; à garder au moins aussi longtemps que la session. */
+struct BESTSLAYER_API FBSForgeData
+{
+	FBSItemsData Items;
+	FBSWalletConfig Wallet;
+	FBSFlatJson CardArt;
+	FBSMenuTexts Texts;
+};
+
+/** Réponse à une demande d'achat. */
+struct BESTSLAYER_API FBSForgeAnswer
+{
+	bool bOk = false;
+	EBSForgeRefusal Reason = EBSForgeRefusal::Unknown;
+	/** Phrase du pied d'écran : confirmation ou motif du refus. */
+	FString Text;
+	/** À retirer de la bourse de la partie (vide si refus). */
+	TArray<FBSResourceAmount> Paid;
+};
+
+class BESTSLAYER_API FBSForgeSession
+{
+public:
+	/** Data doit vivre plus longtemps que la session. HeroJson : `heroes/<id>.json` aplati. */
+	FBSForgeSession(const FBSForgeData& InData, const FString& InHeroId, const FBSFlatJson& HeroJson, float PickupRadiusM);
+	FBSForgeSession(const FBSForgeSession&) = delete;
+	FBSForgeSession& operator=(const FBSForgeSession&) = delete;
+
+	/**
+	 * Objet pris : la forge le connaît, pour l'enchanter. Ses stats et celles des transformations sont déjà posées par la partie
+	 * (progression, puis FBSMatchLoot) : rien n'est posé ici, sinon tout compterait deux fois.
+	 */
+	void NoteItem(const FBSItemDef& Item);
+	/** Stats recréées (réapparition) : repose transformations et forge sans rien racheter. */
+	void Reattach(FBSHeroStats& Stats);
+	/** Partie reprise : rangs, mutations, renforts et tirages retrouvés, puis posés une seule fois sur le héros. Rien n'est racheté. */
+	void Restore(const FBSForgeSnapshot& Saved, FBSHeroStats& Stats);
+
+	/** Illustrations de tous les bonus, pour les lire avant l'ouverture. */
+	static TArray<FString> EnchantArtFiles();
+
+	/** Écran à montrer. Craft : flux « craft:<emplacement> », tiré une fois par objet puis gardé ; nul : aucun tirage. */
+	FBSForgeSheet Build(const FBSForgeAccess& Access, const FBSHeroStats& Stats, const FBSWallet& Purse, FBSGameRng* Craft);
+	FBSForgeAnswer Buy(const FString& Action, const FBSForgeAccess& Access, FBSHeroStats& Stats, const FBSWallet& Purse);
+	FBSForgeAnswer Enchant(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access, FBSHeroStats& Stats, const FBSWallet& Purse);
+
+	/** Un service au moins est payable avec cette bourse : l'avis entre les vagues le dit. */
+	bool CanAffordSomething(const FBSForgeAccess& Access, const FBSHeroStats& Stats, const FBSWallet& Purse);
+
+	const FBSWeaponForge& GetForge() const { return Forge; }
+	const FBSHeroInventory& GetItems() const { return Items; }
+	const FString& GetHeroId() const { return HeroId; }
+
+private:
+	const FBSForgeData& Data;
+	FString HeroId;
+	FBSForgeStatScales Scales;
+	FBSHeroInventory Items;
+	/** Copie de la bourse de la partie, remise à jour avant chaque lecture : la partie reste seule à dépenser la vraie. */
+	FBSWallet Mirror;
+	FBSWeaponForge Forge;
+
+	TArray<FBSForgeCost> CostRows(const TArray<FBSResourceAmount>& Cost) const;
+	FString RefusalOf(EBSForgeRefusal Reason, const TArray<FBSResourceAmount>& Cost) const;
+	FString EnchantRefusalOf(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access, const FBSHeroStats& Stats) const;
+};

@@ -30,6 +30,14 @@ struct BESTSLAYER_API FBSEnemyHitPacket
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bSoft = false;
 	/** Étiquette de l'attaque (hook, pilon, shockwave, furnace…) : son et réaction côté héros. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) FName Tag;
+	/**
+	 * Coup d'un héros adverse (PvP), déjà jugé par la partie : dégâts définitifs, ni armure ni invulnérabilité du solo, et
+	 * aucune invulnérabilité ensuite. DuelBase = dégâts bruts d'avant l'échelle PvP, DuelStaggerTicks = étourdissement (0 :
+	 * coup léger, sans recul ni interruption).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bDuel = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float DuelBase = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 DuelStaggerTicks = 0;
 	/** Ennemi ou boss qui frappe. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) TWeakObjectPtr<AActor> Source;
 };

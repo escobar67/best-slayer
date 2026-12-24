@@ -7,6 +7,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Combat/BSHeroCombat.h"
 #include "Combat/BSHeroCombatComponent.h"
+#include "Combat/BSHittable.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyCues.h"
@@ -61,6 +62,9 @@ namespace BSAaaHitDetail
 	/** Point touché : sur le corps, du côté du héros, à hauteur de torse. */
 	FVector Contact(const AActor& Target, const FVector& Hero)
 	{
+		FVector Own;
+		const IBSHittable* Hittable = Cast<IBSHittable>(&Target);
+		if (Hittable && Hittable->GetStrikePoint(Hero, Own)) { return Own; }
 		const FVector At = Target.GetActorLocation();
 		return At + (Hero - At).GetSafeNormal2D() * (Target.GetSimpleCollisionRadius() * 0.8) + FVector(0, 0, FMath::Min(Target.GetSimpleCollisionHalfHeight() * 0.15f, 30.f));
 	}
@@ -460,7 +464,7 @@ void ABSAaaWorld::WatchHero(APawn* Pawn)
 		HeroId = TEXT("fantassin");
 		FantassinHandle = Combat->OnCombatEvent.AddUObject(this, &ABSAaaWorld::OnFantassin);
 		FantassinKitHandle = Combat->OnFantassinEvent.AddUObject(this, &ABSAaaWorld::OnFantassinKit);
-		// Toujours ici, volant ou non : UBSMatchHeroRig ne diffuse pas les coups du Fantassin par OnHit
+		// Ses coups d'arme viennent d'ici, avec leur étiquette précise ; OnRigHit ne garde de lui que ceux des objets
 		FantassinHitHandle = Combat->OnHitLanded.AddUObject(this, &ABSAaaWorld::OnFantassinHit);
 	}
 	if (MatchRig)
@@ -582,13 +586,18 @@ void ABSAaaWorld::HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinis
 		return;
 	}
 	const EWeight Weight = bFinisher ? EWeight::Finisher : bCrit ? EWeight::Crit : bHeavy ? EWeight::Heavy : EWeight::Light;
-	const EMatter Matter = MatterOf(IdOf(Target));
+	const IBSHittable* Hittable = Cast<IBSHittable>(Target);
+	const EMatter Matter = Hittable && Hittable->IsStone() ? EMatter::Stone : MatterOf(IdOf(Target));
 	++HitSerial;
 	Vfx->Play(At, 0.5f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Struck(Sim, Cfg, Matter, Weight, At, Along, Tint, HitSerial, bCrit); });
 }
 
 void ABSAaaWorld::OnRigHit(const FBSMatchHit& Hit)
 {
+	if (!Hit.bItem && Fantassin.IsValid())
+	{
+		return; // déjà montré par OnFantassinHit : le même coup passe aussi par UBSMatchHeroRig
+	}
 	const bool bFinisher = Hit.Tag == TEXT("finisher");
 	const bool bHeavy = Hit.Tag == TEXT("dash_attack") || Hit.Tag == TEXT("plunge") || Hit.Tag == TEXT("plunge_stab") || Hit.Tag == TEXT("ultimate");
 	const bool bParried = Parry.Has(Hit.Target.Get(), Clock);

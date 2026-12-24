@@ -1,9 +1,15 @@
 #include "Match/BSMatchMarker.h"
+#include "Match/BSMatchBlocks.h"
 
 #include "BSMatchShapes.h"
+#include "Combat/BSEnemyHit.h"
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
+#include "GameFramework/Character.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Camera/PlayerCameraManager.h"
@@ -13,6 +19,46 @@
 
 namespace
 {
+	/** Un segment lumineux des fissures de la Faille sur le coffre modélisé. */
+	struct FBSRiftCrack
+	{
+		FVector Location;
+		FVector Size;
+		FRotator Rotation;
+		float Glow;
+	};
+
+	/** Fissures du coffre (cm, repère du marqueur) : segments en zigzag qui partent du joint du couvercle (z 57), larges
+	 *  au départ puis effilés et éteints en descendant ; chaque fissure a son propre tracé (pas de miroir). */
+	TArray<FBSRiftCrack> RiftCracks()
+	{
+		TArray<FBSRiftCrack> Cracks;
+		const auto Add = [&Cracks](const FVector& Location, const FVector& Size, const FRotator& Rotation, float Glow)
+		{
+			FBSRiftCrack& Crack = Cracks.AddDefaulted_GetRef();
+			Crack.Location = Location;
+			Crack.Size = Size;
+			Crack.Rotation = Rotation;
+			Crack.Glow = Glow;
+		};
+		// façade (x 31,6) : deux fissures différentes, larges au joint puis effilées, une avec une branche
+		Add(FVector(31.6f, 40.f, 52), FVector(1, 2.4f, 10), FRotator(0, 0, 20), 10.f);
+		Add(FVector(31.6f, 38.f, 43.5f), FVector(1, 1.4f, 9), FRotator(0, 0, -30), 6.f);
+		Add(FVector(31.6f, 40.5f, 36), FVector(1, 0.8f, 7), FRotator(0, 0, 10), 3.f);
+		Add(FVector(31.6f, 35.f, 46), FVector(1, 0.8f, 6), FRotator(0, 0, -60), 4.f);
+		Add(FVector(31.6f, -41.f, 53), FVector(1, 2.2f, 8), FRotator(0, 0, -15), 10.f);
+		Add(FVector(31.6f, -43.f, 46), FVector(1, 1.4f, 8), FRotator(0, 0, 25), 7.f);
+		Add(FVector(31.6f, -41.5f, 39), FVector(1, 1.f, 8), FRotator(0, 0, -20), 4.f);
+		Add(FVector(31.6f, -42.5f, 32.5f), FVector(1, 0.6f, 5), FRotator(0, 0, 30), 2.f);
+		// flancs (y ±48,8) : une fissure courte et une longue
+		Add(FVector(18.f, 48.8f, 52), FVector(2.4f, 1, 10), FRotator(20, 0, 0), 10.f);
+		Add(FVector(16.f, 48.8f, 44), FVector(1.2f, 1, 8), FRotator(-35, 0, 0), 5.f);
+		Add(FVector(-12.f, -48.8f, 53), FVector(2.2f, 1, 8), FRotator(-18, 0, 0), 9.f);
+		Add(FVector(-10.5f, -48.8f, 46), FVector(1.4f, 1, 8), FRotator(22, 0, 0), 6.f);
+		Add(FVector(-12.f, -48.8f, 39), FVector(0.8f, 1, 7), FRotator(-12, 0, 0), 3.f);
+		return Cracks;
+	}
+
 	using MatchForm = BSMatchShapes::EForm;
 	const FLinearColor MatchRift = FLinearColor(FColor(164, 92, 255));  // #a45cff, la Faille
 	const FLinearColor MatchGold = FLinearColor(FColor(255, 201, 60));  // #ffc93c, les récompenses
@@ -97,7 +143,55 @@ bool ABSMatchMarker::PutModel()
 	Mesh->SetupAttachment(Base);
 	Mesh->SetRelativeRotation(FRotator(0.f, MatchModelYawDeg, 0.f));
 	Mesh->RegisterComponent();
+	const BSMatchBlocks::EModel Which = Kind == EBSMatchMark::Altar ? BSMatchBlocks::EModel::Altar
+		: Kind == EBSMatchMark::Merchant ? BSMatchBlocks::EModel::Merchant
+		: Kind == EBSMatchMark::Chest ? BSMatchBlocks::EModel::Chest
+		: Kind == EBSMatchMark::Convoy ? BSMatchBlocks::EModel::Convoy : BSMatchBlocks::EModel::None;
+	for (const FBSMarkerBlock& Block : BSMatchBlocks::Of(Which))
+	{
+		// Héros seuls : pions bloqués, tout le reste ignoré (caméra, coups, projectiles) ; hors navigation
+		UBoxComponent* Box = NewObject<UBoxComponent>(this);
+		Box->SetMobility(EComponentMobility::Movable);
+		Box->SetCollisionObjectType(ECC_WorldDynamic);
+		Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Box->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Box->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+		Box->SetCanEverAffectNavigation(false);
+		Box->SetBoxExtent(Block.Extent);
+		Box->SetupAttachment(Base);
+		Box->SetRelativeLocation(Block.Center);
+		Box->RegisterComponent();
+		Blocks.Add(Box);
+	}
 	return true;
+}
+
+void ABSMatchMarker::LetEnemiesThrough(float DeltaSeconds)
+{
+	BlockScanLeft -= DeltaSeconds;
+	UWorld* World = GetWorld();
+	if (Blocks.Num() == 0 || BlockScanLeft > 0.f || !World)
+	{
+		return;
+	}
+	BlockScanLeft = 0.1f;
+	TArray<FOverlapResult> Overlaps;
+	FCollisionObjectQueryParams Types;
+	Types.AddObjectTypesToQuery(ECC_Pawn);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSMatchMarkerBlocks), false, this);
+	World->OverlapMultiByObjectType(Overlaps, GetActorLocation(), FQuat::Identity, Types, FCollisionShape::MakeSphere(450.f), Params);
+	for (const FOverlapResult& Hit : Overlaps)
+	{
+		ACharacter* Body = Cast<ACharacter>(Hit.GetActor());
+		if (!Body || Cast<IBSHeroDamageable>(Body))
+		{
+			continue;
+		}
+		for (UBoxComponent* Box : Blocks)
+		{
+			Body->GetCapsuleComponent()->IgnoreComponentWhenMoving(Box, true);
+		}
+	}
 }
 
 void ABSMatchMarker::PutBeam(float FromZ)
@@ -152,6 +246,20 @@ void ABSMatchMarker::Build()
 		break;
 	case EBSMatchMark::Chest:
 		Color = MatchGold;
+		// Châsse modélisée (Data/match_models.json) : la lumière d'or fuit par la fente sous le toit et par la serrure
+		if (PutModel())
+		{
+			// joint du couvercle : la Faille fuit en violet ; l'or reste au métal et à la serrure
+			Put(Form(MatchForm::Cube), FVector(0, 0, 58.2f), FVector(64, 98, 2.4f), FRotator::ZeroRotator, MatchRift, 20.f);
+			Put(Form(MatchForm::Cube), FVector(35, 0, 32), FVector(2, 2, 6), FRotator::ZeroRotator, Color, 10.f);
+			// fissures de la Faille : partent du joint du couvercle et descendent en zigzag en s'éteignant
+			for (const FBSRiftCrack& Crack : RiftCracks())
+			{
+				Put(Form(MatchForm::Cube), Crack.Location, Crack.Size, Crack.Rotation, MatchRift, Crack.Glow);
+			}
+			Light->SetRelativeLocation(FVector(40, 0, 90));
+			break;
+		}
 		Put(Form(MatchForm::Cube), FVector(0, 0, 30), FVector(58, 88, 52), FRotator::ZeroRotator, MatchStone, 0.f);
 		Put(Form(MatchForm::Cube), FVector(-4, 0, 62), FVector(56, 90, 14), FRotator(9, 0, 0), MatchStone, 0.f);
 		Put(Form(MatchForm::Cube), FVector(2, 0, 56), FVector(56, 82, 4), FRotator::ZeroRotator, Color, 16.f);
@@ -194,6 +302,18 @@ void ABSMatchMarker::Build()
 		break;
 	case EBSMatchMark::Altar:
 		Color = MatchCold;
+		// Presse à sceller modélisée : filet de la dalle et rainures des montants, offrande entre les mâchoires
+		if (PutModel())
+		{
+			Put(Form(MatchForm::Cube), FVector(43, 0, 110), FVector(2, 134, 3.5f), FRotator::ZeroRotator, Color, 12.f);
+			// sceau du pacte : disque froid à plat, centré sous le plateau de la presse (bas du plateau à 235 cm)
+			FloatZ = 224.f;
+			Floating = Put(Form(MatchForm::Cylinder), FVector(0, 0, FloatZ), FVector(42, 42, 6), FRotator::ZeroRotator, Color, 8.f);
+			FloatingSeal = true;
+			PutBeam();
+			Light->SetRelativeLocation(FVector(60, 0, 200));
+			break;
+		}
 		Put(Form(MatchForm::Cube), FVector(0, 0, 9), FVector(190, 250, 18), FRotator::ZeroRotator, MatchStone, 0.f);
 		Put(Form(MatchForm::Cube), FVector(0, 0, 26), FVector(140, 200, 18), FRotator::ZeroRotator, MatchStone, 0.f);
 		Put(Form(MatchForm::Cube), FVector(0, 0, 68), FVector(62, 110, 72), FRotator::ZeroRotator, MatchStone, 0.f);
@@ -207,6 +327,7 @@ void ABSMatchMarker::Build()
 			Put(Form(MatchForm::Cube), FVector(-5, 104 * Side, 110), FVector(4, 6, 150), FRotator(0, 0, 6 * Side), Color, 9.f);
 		}
 		FloatZ = 176.f;
+		FloatingSeal = false;
 		Floating = Put(Form(MatchForm::Cube), FVector(0, 0, FloatZ), FVector(26, 26, 26), FRotator(45, 0, 35), Color, 18.f);
 		PutBeam();
 		Light->SetRelativeLocation(FVector(50, 0, 180));
@@ -214,6 +335,22 @@ void ABSMatchMarker::Build()
 	case EBSMatchMark::Merchant:
 	{
 		Color = MatchGold;
+		// Colporteur modélisé : flammes des deux lanternes et yeux sous le chapeau
+		if (PutModel())
+		{
+			for (const float Side : {-1.f, 1.f})
+			{
+				Put(Form(MatchForm::Cube), FVector(74, 92 * Side, 205), FVector(12, 12, 18), FRotator::ZeroRotator, Color, 10.f);
+			}
+			for (const float Side : {-1.f, 1.f})
+			{
+				// yeux du colporteur penché sur sa malle (tête avancée au-dessus du comptoir)
+				Put(Form(MatchForm::Sphere), FVector(7.4f, 5.f + 4.5f * Side, 178), FVector(1.5f, 2.5f, 1.2f), FRotator::ZeroRotator, Color, 6.f);
+			}
+			PutBeam();
+			Light->SetRelativeLocation(FVector(80, 5, 200));
+			break;
+		}
 		Put(Form(MatchForm::Cube), FVector(20, 0, 44), FVector(66, 220, 88), FRotator::ZeroRotator, MatchWood, 0.f);
 		Put(Form(MatchForm::Cube), FVector(22, 0, 92), FVector(84, 244, 8), FRotator::ZeroRotator, MatchIron, 0.f);
 		for (const float Side : {-1.f, 1.f})
@@ -346,6 +483,13 @@ void ABSMatchMarker::SetOpen(bool bInOpen, bool bRift)
 	}
 }
 
+void ABSMatchMarker::Tint(const FLinearColor& InColor)
+{
+	Color = InColor;
+	Light->SetLightColor(Color);
+	for (FShade& Shade : Shades) { Shade.Color = Color; }
+}
+
 void ABSMatchMarker::Leave(float FadeS)
 {
 	if (FadeLeft < 0.f)
@@ -359,6 +503,7 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Age += DeltaSeconds;
+	LetEnemiesThrough(DeltaSeconds);
 	float Fade = 1.f;
 	if (FadeLeft >= 0.f)
 	{
@@ -433,7 +578,9 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 		if (Fade < 1.f) { Shine(Fade); }
 		if (Floating)
 		{
-			Floating->SetRelativeLocationAndRotation(FVector(0.f, 0.f, FloatZ + 7.f * FMath::Sin(Age * 1.7f)), FRotator(45.f, Age * 40.f, 35.f));
+			const float Bob = FloatingSeal ? 2.f : 7.f;   // le sceau reste sous le plateau de la presse
+			const FRotator Spin = FloatingSeal ? FRotator(0.f, Age * 40.f, 0.f) : FRotator(45.f, Age * 40.f, 35.f);
+			Floating->SetRelativeLocationAndRotation(FVector(0.f, 0.f, FloatZ + Bob * FMath::Sin(Age * 1.7f)), Spin);
 		}
 		SetActorScale3D(FVector(FMath::Max(Rise * Fade, 0.01f)));
 		Candela = (8.f + 6.f * Pulse + 26.f * Opening) * Fade;

@@ -30,6 +30,8 @@ public:
 	virtual void PlayerTick(float DeltaTime) override;
 	/** Dernière entrée venue d'une manette : le HUD montre ses boutons. */
 	bool IsOnGamepad() const;
+	/** L'écran des cartes est affiché (des cartes gardées en réserve ne comptent pas). */
+	bool IsOfferShown() const { return bOfferShown; }
 	/** Touche du moment pour acheter l'article Index de l'étal. */
 	FString KeyOfBuy(int32 Index) const;
 	ABSMatchDirector* FindDirector() const;
@@ -39,6 +41,8 @@ public:
 	/** Menu de départ : la partie n'a pas commencé. */
 	bool IsAtStart() const { return bStartMenu; }
 	bool IsHalted() const { return bHalted; }
+	/** Le stick droit choisit une carte (bande du PvP) : il ne tourne plus la caméra ; la souris, si. */
+	bool bStickLookOff = false;
 	/** Ordre à confirmer d'un second appui, 3 s au plus. */
 	enum class EConfirm : uint8 { None, Quit, NewGame };
 	EConfirm GetPendingConfirm() const;
@@ -84,6 +88,7 @@ private:
 	void OnAttackHold(const FInputActionValue& Value);
 	/** Écran des cartes ouvert ou fermé : aucune touche tenue ne doit survivre au changement. */
 	UFUNCTION() void HandleOfferOpen(bool bOpen);
+	bool bOfferShown = false;
 	void OnBossBack(const FInputActionValue& Value);
 	void OnArena(const FInputActionValue& Value);
 	void OnPause(const FInputActionValue& Value);

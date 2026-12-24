@@ -167,6 +167,9 @@ public:
 	TArray<FString> EnchantChoices(const FString& ItemId, const FBSHeroInventory& Items, FBSGameRng* Rng);
 	EBSForgeRefusal EnchantRefusal(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access,
 		const FBSHeroInventory& Items) const;
+	/** Refus complet : règles, prix, et effet nul (stat déjà bornée). None = le bouton est actif. */
+	EBSForgeRefusal EnchantBuyRefusal(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access,
+		const FBSHeroInventory& Items, const FBSHeroStats& Stats) const;
 	/** Vérifie, paie et pose le bonus sous « enchant:<objet> ». None = posé. */
 	EBSForgeRefusal BuyEnchant(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access,
 		const FBSHeroInventory& Items, FBSHeroStats& Stats);
@@ -194,6 +197,8 @@ public:
 private:
 	/** « track:<voie> » → voie ; vide pour une mutation. */
 	static bool IsTrack(const FString& Action, FString& OutTrackId);
+	/** Vrai si ces stats changeraient au moins une valeur du héros. */
+	bool Moves(const TArray<FBSItemStat>& ItemStats, const FBSHeroStats& Stats) const;
 	const TArray<FBSItemStat>* StatsOf(const FString& Action, const FString& HeroId) const;
 	const FBSForgeSnapshot::FOffer* FindOffer(const FString& ItemId) const;
 

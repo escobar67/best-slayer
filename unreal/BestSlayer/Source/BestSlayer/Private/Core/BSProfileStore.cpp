@@ -1018,6 +1018,11 @@ bool FBSProfileStore::Count(const FUnkept& Match)
 	Entry.Set("mode", Match.Mode);
 	Entry.Set("damage_dealt", Damage);
 	Entry.Set("data_version", Config.DataVersion);
+	// De quoi rejouer cette partie depuis la stèle : carte, mode et difficulté choisis à l'accueil
+	if (Profile["last_launch"].IsObject())
+	{
+		Entry.Set("launch", Profile["last_launch"]);
+	}
 	FBSSaveValue& Mutators = Entry.EditArray("mutators");
 	for (const std::string& Id : M.Mutators)
 	{

@@ -57,6 +57,22 @@ bool FBSMenuKeyEditor::Clear(const FString& Id, bool bPad)
 	return Store.Clear(BSSaveJson::ToUtf8(Id), bPad ? EBSBindSlot::Gamepad : EBSBindSlot::Keyboard);
 }
 
+FString FBSMenuKeyEditor::ClearLoss(const FString& Id, bool bPad) const
+{
+	const std::string Name = BSSaveJson::ToUtf8(Id);
+	const EBSBindSlot Place = bPad ? EBSBindSlot::Gamepad : EBSBindSlot::Keyboard;
+	const FBSInputActionDef* const Def = BSSettingsModel::FindAction(Name);
+	static const char* const Vital[] = {"attack", "jump", "dash", "move_forward", "move_back", "move_left", "move_right"};
+	bool bVital = false;
+	for (const char* const One : Vital) { bVital = bVital || Name == One; }
+	if (!bVital || Def == nullptr || Store.GetBindings().Get(Name, Place).empty()) { return FString(); }
+	for (const std::string& Extra : BSSettingsModel::EffectiveExtras(Store.GetBindings(), Name))
+	{
+		if (BSSettingsModel::SlotOf(Extra) == Place) { return FString(); } // B fait toujours le dash
+	}
+	return FString(Def->Label) + FString(bPad ? TEXT(" n'aura plus de bouton à la manette.") : TEXT(" n'aura plus de touche au clavier ni à la souris."));
+}
+
 void FBSMenuKeyEditor::Press(const FString& KeyName)
 {
 	const FBSKeyLayout Now = Layout();

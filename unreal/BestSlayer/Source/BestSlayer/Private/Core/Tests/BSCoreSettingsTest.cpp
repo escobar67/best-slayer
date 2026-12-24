@@ -501,9 +501,9 @@ BS_TEST(FBSCoreRebind, "BestSlayer.Core.Touches.Capture")
 	S.Answer(false);
 	// Une action que le jeu ne lit pas encore ne pose pas de question
 	S.Begin("jump", KbSlot);
-	S.Press("B", Fr);
-	BS_TRUE("échange sans bruit", S.GetState() == EState::Done && Store.GetBindings().Get("jump", KbSlot) == "B");
-	BS_FALSE("rien de perdu pour elle", Store.GetBindings().Get("pvp_sends", KbSlot).empty());
+	S.Press("MiddleMouseButton", Fr);
+	BS_TRUE("échange sans bruit", S.GetState() == EState::Done && Store.GetBindings().Get("jump", KbSlot) == "MiddleMouseButton");
+	BS_FALSE("rien de perdu pour elle", Store.GetBindings().Get("team_signal", KbSlot).empty());
 	BS_PASS;
 }
 

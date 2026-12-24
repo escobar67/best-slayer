@@ -385,6 +385,11 @@ TArray<FBSMenuPicked> BSTutorial::SampleCards(const FBSFlatJson& Loot, const FBS
 
 FString BSTutorial::ComboText(const FBSMenuTexts& Texts, const FString& Kind, bool bPad)
 {
+	return ComboTextFor(Texts, Kind, KeyName(TEXT("attack"), bPad));
+}
+
+FString BSTutorial::ComboTextFor(const FBSMenuTexts& Texts, const FString& Kind, const FString& Attack)
+{
 	struct FRow
 	{
 		const TCHAR* Kind;
@@ -410,7 +415,7 @@ FString BSTutorial::ComboText(const FBSMenuTexts& Texts, const FString& Kind, bo
 		if (Kind == FString(Row.Kind))
 		{
 			const FString Action(Row.Action);
-			return Action.IsEmpty() ? Texts.Get(Row.Text) : Texts.Format(Row.Text, {KeyName(Action, bPad)});
+			return Action.IsEmpty() ? Texts.Get(Row.Text) : Texts.Format(Row.Text, {Attack});
 		}
 	}
 	return FString();

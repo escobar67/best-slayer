@@ -14,6 +14,20 @@ namespace BSRunHudSignalsDetail
 	/** Pied d'une hampe ou d'un cadre hors de l'image : trop loin, il ne sert plus. */
 	constexpr float FarOut = 4000.f;
 	constexpr FBSMenuColor DarkInk{0.04f, 0.04f, 0.06f, 1.f};
+	/** Haut de l'écran pris par le HUD (px, taille 1) : marge sûre et barre de boss avec sa jauge ; annonce sous la barre, ou seule. */
+	constexpr float BossDown = 176.f;
+	constexpr float BannerBossDown = 306.f;
+	constexpr float BannerDown = 262.f;
+	constexpr float CenterHalf = 400.f;
+	/** Autour du viseur : la cible visée se voit toujours. */
+	constexpr float AimHalf = 54.f;
+	/** Glissement : 15 px par image à 60 images par seconde, jamais davantage à moins. */
+	constexpr float GlidePxS = 900.f;
+	constexpr float GlidePx = 15.f;
+	constexpr float LeapS = 0.05f;
+	constexpr int32 Sides = 8;
+
+	bool Meets(const FBSMenuRect& A, const FBSMenuRect& B) { return A.X < B.Right() && B.X < A.Right() && A.Y < B.Bottom() && B.Y < A.Bottom(); }
 
 	bool OnScreen(const FVector& Local, float TanHalf, float Width, FBSMenuPoint& Out)
 	{
@@ -56,7 +70,7 @@ namespace BSRunHudSignalsDetail
 	/** Place prise par une marque et sa légende ; largeur du texte estimée, sans canevas. */
 	FBSMenuRect Room(const FBSRunHudSignalSpot& S, const FBSRunHudSignalMark& M, const FBSRunHudSignalTuning& T, float Width)
 	{
-		const float Words = static_cast<float>(BSRunHudSignals::Caption(M, T).Len()) * T.DistanceFontPx * U * 0.44f;
+		const float Words = static_cast<float>(BSRunHudSignals::Caption(M, T).Len() + 3 * S.Mates) * T.DistanceFontPx * U * 0.44f;
 		if (S.bOff)
 		{
 			const float Ring = T.EdgeRadiusPx * U;
@@ -111,21 +125,33 @@ namespace BSRunHudSignalsDetail
 		}
 	}
 
-	/** Légende sur un voile sombre : lisible sur le sol clair comme sur la nuit. */
-	void Label(IBSMenuCanvas& C, float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style)
+	/** Le même ennemi, à l'écran pour les deux. */
+	bool SameEnemy(const FBSRunHudSignalMark& A, const FBSRunHudSignalMark& B)
 	{
-		const float W = C.TextWidth(Text, Style);
+		return A.Kind == EBSRunHudSignal::Enemy && B.Kind == A.Kind && FMath::Abs(A.Anchor.X - B.Anchor.X) + FMath::Abs(A.Anchor.Y - B.Anchor.Y) + FMath::Abs(A.Anchor.Z - B.Anchor.Z) < 5.0;
+	}
+
+	/** Légende sur un voile sombre : lisible sur le sol clair comme sur la nuit. */
+	void Shade(IBSMenuCanvas& C, float X, float BaselineY, float W, const FBSMenuTextStyle& Style)
+	{
 		const FBSMenuColor Veil = DarkInk.WithA(0.62f * Style.Color.A);
 		const FBSMenuColor None = DarkInk.WithA(0.f);
 		C.Gradient({X - 16.f, BaselineY - Style.Px * 0.95f, W + 32.f, Style.Px * 1.3f}, true, {{0.f, None}, {0.14f, Veil}, {0.86f, Veil}, {1.f, None}});
+	}
+
+	void Label(IBSMenuCanvas& C, float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style)
+	{
+		Shade(C, X, BaselineY, C.TextWidth(Text, Style), Style);
 		C.Text(X, BaselineY, Text, Style);
 	}
 
-	void Brackets(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuColor& Tone, const FBSMenuColor& Dark)
+	void Brackets(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuColor& Tone, const FBSMenuColor& Dark, int32 Mine, int32 Shared)
 	{
 		const float Arm = FMath::Min(R.W, R.H) * 0.3f;
 		for (int32 I = 0; I < 4; ++I)
 		{
+			// À deux, chacun ses coins opposés ; à quatre, un coin chacun
+			if (Shared > 1 && I % Shared != Mine) { continue; }
 			const bool bRight = I == 1 || I == 2;
 			const bool bLow = I >= 2;
 			const FBSMenuPoint Tip{bRight ? R.Right() : R.X, bLow ? R.Bottom() : R.Y};
@@ -162,10 +188,30 @@ FString BSRunHudSignals::Caption(const FBSRunHudSignalMark& Mark, const FBSRunHu
 	return Mark.DistM >= Tuning.ShowDistanceFromM ? Who + FString(TEXT(" · ")) + FString::FromInt(FMath::RoundToInt(Mark.DistM)) + FString(TEXT(" m")) : Who;
 }
 
-TArray<FBSRunHudSignalSpot> BSRunHudSignals::Place(const TArray<FBSRunHudSignalMark>& Marks, const FBSRunHudSignalTuning& Tuning, const FBSRunHudSignalEye& Eye, float Width)
+TArray<FBSMenuRect> BSRunHudSignals::KeptClear(const FBSRunHudSignalEye& Eye, float Width)
+{
+	using namespace BSRunHudSignalsDetail;
+	const float Mid = Width * 0.5f;
+	const float High = IBSMenuCanvas::Height * 0.5f;
+	const float K = FMath::Clamp(Eye.HudScale, 0.5f, 1.5f);
+	TArray<FBSMenuRect> Out;
+	Out.Add({Mid - AimHalf, High - AimHalf, 2.f * AimHalf, 2.f * AimHalf});
+	const float Down = Eye.bBanner ? (Eye.bBossBar ? BannerBossDown : BannerDown) : (Eye.bBossBar ? BossDown : 0.f);
+	if (Down > 0.f) { Out.Add({Mid - CenterHalf * K, -100.f, 2.f * CenterHalf * K, Down * K + 100.f}); }
+	return Out;
+}
+
+FBSMenuRect BSRunHudSignals::Footprint(const FBSRunHudSignalSpot& Spot, const FBSRunHudSignalMark& Mark, const FBSRunHudSignalTuning& Tuning, float Width)
+{
+	return BSRunHudSignalsDetail::Room(Spot, Mark, Tuning, Width);
+}
+
+TArray<FBSRunHudSignalSpot> BSRunHudSignals::Place(const TArray<FBSRunHudSignalMark>& Marks, const FBSRunHudSignalTuning& Tuning, const FBSRunHudSignalEye& Eye, float Width,
+	const TArray<FBSRunHudSignalSpot>& Before, const TArray<int32>& BeforeIds)
 {
 	using namespace BSRunHudSignalsDetail;
 	TArray<FBSRunHudSignalSpot> Out;
+	const TArray<FBSMenuRect> Clear = KeptClear(Eye, Width);
 	const float R = Tuning.GlyphPx * U;
 	for (int32 I = 0; I < Marks.Num(); ++I)
 	{
@@ -191,6 +237,25 @@ TArray<FBSRunHudSignalSpot> BSRunHudSignals::Place(const TArray<FBSRunHudSignalM
 			S.At.Y = FMath::Clamp(S.At.Y, 1.7f * R, IBSMenuCanvas::Height - 1.7f * R);
 			S.bFeet = OnScreen(M.Feet, Eye.TanHalf, Width, S.Feet) && FMath::Abs(S.Feet.Y) < FarOut && FMath::Abs(S.Feet.X) < FarOut;
 		}
+		// Même ennemi montré par plusieurs joueurs : une seule marque, tous les noms à côté
+		if (!S.bOff)
+		{
+			for (int32 J = 0; J < Out.Num() && S.Lead < 0; ++J)
+			{
+				if (!Out[J].bOff && Out[J].Lead < 0 && SameEnemy(M, Marks[Out[J].Mark])) { S.Lead = J; }
+			}
+			if (S.Lead >= 0)
+			{
+				const int32 Lead = S.Lead;
+				S = Out[Lead];
+				S.Mark = I;
+				S.Lead = Lead;
+				S.Mates = 0;
+				Out.Add(S);
+				continue;
+			}
+			for (int32 J = I + 1; J < Marks.Num(); ++J) { S.Mates += Tuning.AlphaAt(Marks[J].AgeS) > 0.f && SameEnemy(M, Marks[J]) ? 1 : 0; }
+		}
 		// Marques et légendes ne se recouvrent jamais : la nouvelle s'empile, puis passe à la colonne voisine si l'image manque de place
 		const FBSMenuPoint Start = S.At;
 		const FBSMenuRect First = Room(S, M, Tuning, Width);
@@ -201,18 +266,14 @@ TArray<FBSRunHudSignalSpot> BSRunHudSignals::Place(const TArray<FBSRunHudSignalM
 		const bool bDownFirst = S.bOff && Start.Y < IBSMenuCanvas::Height * 0.45f;
 		const auto Stack = [&](bool bDown)
 		{
-			for (int32 Try = 0; Try <= Out.Num(); ++Try)
+			for (int32 Try = 0; Try <= Out.Num() + Clear.Num(); ++Try)
 			{
 				const FBSMenuRect Mine = Room(S, M, Tuning, Width);
 				float Shift = 0.f;
-				for (const FBSRunHudSignalSpot& Was : Out)
+				for (int32 Other = 0; Other < Out.Num() + Clear.Num() && Shift == 0.f; ++Other)
 				{
-					const FBSMenuRect His = Room(Was, Marks[Was.Mark], Tuning, Width);
-					if (Mine.X < His.Right() && His.X < Mine.Right() && Mine.Y < His.Bottom() && His.Y < Mine.Bottom())
-					{
-						Shift = bDown ? His.Bottom() - Mine.Y + 2.f : His.Y - Mine.Bottom() - 2.f;
-						break;
-					}
+					const FBSMenuRect His = Other < Clear.Num() ? Clear[Other] : Room(Out[Other - Clear.Num()], Marks[Out[Other - Clear.Num()].Mark], Tuning, Width);
+					if (Meets(Mine, His)) { Shift = bDown ? His.Bottom() - Mine.Y + 2.f : His.Y - Mine.Bottom() - 2.f; }
 				}
 				if (Shift == 0.f)
 				{
@@ -223,12 +284,29 @@ TArray<FBSRunHudSignalSpot> BSRunHudSignals::Place(const TArray<FBSRunHudSignalM
 			return false;
 		};
 		bool bPlaced = false;
-		for (int32 Turn = 0; Turn < 8 && !bPlaced; ++Turn)
+		// Côté de l'image précédente d'abord : une marque ne passe pas de l'autre côté sans y être forcée
+		int32 Last = -1;
+		for (int32 B = 0; B < Before.Num() && B < BeforeIds.Num(); ++B)
 		{
-			S.At = FBSMenuPoint{Start.X + Aside * static_cast<float>(Turn / 2), Start.Y};
-			bPlaced = Stack((Turn % 2 == 1) != bDownFirst);
+			if (M.Id != 0 && BeforeIds[B] == M.Id && Before[B].bOff == S.bOff) { Last = Before[B].Side; }
+		}
+		for (int32 Turn = Last >= 0 ? -1 : 0; Turn < Sides && !bPlaced; ++Turn)
+		{
+			S.Side = Turn < 0 ? Last : Turn;
+			S.At = FBSMenuPoint{Start.X + Aside * static_cast<float>(S.Side / 2), Start.Y};
+			bPlaced = Stack((S.Side % 2 == 1) != bDownFirst);
 		}
 		if (!bPlaced) { S.At = Start; }
+		S.Free = Start;
+		FBSMenuPoint Head;
+		S.HeadTop = M.Kind == EBSRunHudSignal::Enemy && !S.bOff && OnScreen(M.Anchor, Eye.TanHalf, Width, Head) ? FMath::Max(Head.Y, 0.f) + 1.6f * R : 0.f;
+		S.FrameTop = S.HeadTop;
+		if (S.bFeet && Clear.Num() > 1)
+		{
+			const float Half = (S.Feet.Y - S.HeadTop) * Tuning.BracketAspect * 0.5f;
+			const FBSMenuRect& Bar = Clear[1];
+			if (S.Feet.X + Half > Bar.X && S.Feet.X - Half < Bar.Right()) { S.FrameTop = FMath::Max(S.FrameTop, Bar.Bottom() + 4.f); }
+		}
 		Out.Add(S);
 	}
 	return Out;
@@ -237,8 +315,13 @@ TArray<FBSRunHudSignalSpot> BSRunHudSignals::Place(const TArray<FBSRunHudSignalM
 void BSRunHudSignals::Paint(IBSMenuCanvas& C, const TArray<FBSRunHudSignalMark>& Marks, const FBSRunHudSignalTuning& Tuning,
 	const TArray<FBSMenuColor>& Colors, const FBSRunHudSignalEye& Eye, float Alpha, bool bReduceMotion)
 {
+	PaintSpots(C, Place(Marks, Tuning, Eye, C.Width()), Marks, Tuning, Colors, Eye, Alpha, bReduceMotion);
+}
+
+void BSRunHudSignals::PaintSpots(IBSMenuCanvas& C, const TArray<FBSRunHudSignalSpot>& Spots, const TArray<FBSRunHudSignalMark>& Marks, const FBSRunHudSignalTuning& Tuning,
+	const TArray<FBSMenuColor>& Colors, const FBSRunHudSignalEye& Eye, float Alpha, bool bReduceMotion)
+{
 	using namespace BSRunHudSignalsDetail;
-	const TArray<FBSRunHudSignalSpot> Spots = Place(Marks, Tuning, Eye, C.Width());
 	for (int32 I = 0; I < Spots.Num(); ++I)
 	{
 		const FBSRunHudSignalSpot& S = Spots[I];
@@ -269,20 +352,20 @@ void BSRunHudSignals::Paint(IBSMenuCanvas& C, const TArray<FBSRunHudSignalMark>&
 		const float R = Tuning.GlyphPx * U * Grow;
 		if (M.Kind == EBSRunHudSignal::Enemy && S.bFeet)
 		{
-			// Le cadre part du haut de la cible, même quand la marque a été repoussée plus haut
-			FBSMenuPoint Head;
-			OnScreen(M.Anchor, Eye.TanHalf, C.Width(), Head);
-			const float H = FMath::Max(S.Feet.Y - FMath::Max(Head.Y, 1.7f * R) - R * 1.6f, 12.f * U);
-			const float W = H * Tuning.BracketAspect;
-			// Même cible montrée par plusieurs joueurs : un cadre par couleur, l'un autour de l'autre
-			float Out = 0.f;
-			for (int32 J = 0; J < I; ++J)
+			// Même cible montrée par plusieurs joueurs : un seul cadre, ses quatre coins partagés entre leurs couleurs
+			int32 Mine = 0;
+			int32 Shared = 0;
+			for (int32 J = 0; J < Spots.Num(); ++J)
 			{
-				const bool bSame = Spots[J].bFeet && FMath::Abs(Spots[J].Feet.X - S.Feet.X) < 3.f && FMath::Abs(Spots[J].Feet.Y - S.Feet.Y) < 3.f;
-				Out += bSame && Marks[Spots[J].Mark].Kind == EBSRunHudSignal::Enemy ? 7.f * U : 0.f;
+				const bool bSame = Spots[J].bFeet && Marks[Spots[J].Mark].Kind == EBSRunHudSignal::Enemy && FMath::Abs(Spots[J].Feet.X - S.Feet.X) < 3.f && FMath::Abs(Spots[J].Feet.Y - S.Feet.Y) < 3.f;
+				Mine += bSame && J < I ? 1 : 0;
+				Shared += bSame ? 1 : 0;
 			}
-			Brackets(C, {S.Feet.X - W * 0.5f - Out, S.Feet.Y - H - Out, W + 2.f * Out, H + 2.f * Out}, Tone, Dark);
+			// Largeur prise sur la cible entière : le cadre raccourci sous la barre de boss garde ses côtés
+			const float Half = FMath::Max(S.Feet.Y - S.HeadTop, 12.f * U) * Tuning.BracketAspect * 0.5f;
+			if (S.Feet.Y - S.FrameTop > 40.f * U) { Brackets(C, {S.Feet.X - Half, S.FrameTop, 2.f * Half, S.Feet.Y - S.FrameTop}, Tone, Dark, Mine, Shared); }
 		}
+		if (S.Lead >= 0) { continue; }
 		if (M.Kind == EBSRunHudSignal::Rally && S.bFeet)
 		{
 			const TArray<FBSMenuPoint> Pole = {S.Feet, Off(S.At, 0.f, 1.2f * R)};
@@ -293,9 +376,83 @@ void BSRunHudSignals::Paint(IBSMenuCanvas& C, const TArray<FBSRunHudSignalMark>&
 		// La hampe du fanion tombe droit sur le point montré
 		Glyph(C, M.Kind, M.Kind == EBSRunHudSignal::Rally ? Off(S.At, 0.55f * R, 0.f) : S.At, R, Tone, Dark);
 		// À droite de la marque, jamais sur la cible ; à gauche quand le bord de l'image est trop près
-		const float Across = C.TextWidth(Text, Words);
+		// Noms de tous ceux qui montrent cet ennemi, chacun à sa couleur : « J1 J2 J4 · 14 m »
+		TArray<FString> Names;
+		TArray<FBSMenuTextStyle> Inks;
+		for (int32 J = I; J < Spots.Num() && S.Mates > 0; ++J)
+		{
+			const FBSRunHudSignalMark& Mate = Marks[Spots[J].Mark];
+			if (J != I && Spots[J].Lead != I) { continue; }
+			const float Seen = Tuning.AlphaAt(Mate.AgeS) * Alpha;
+			Names.Add((Mate.bMine ? FString(TEXT("Toi")) : FString(TEXT("J")) + FString::FromInt(Mate.Slot)) + FString(TEXT(" ")));
+			Inks.Add(BSMenuDraw::Number(Words.Px, (Colors.Num() > 0 && Mate.Slot > 0 ? Colors[(Mate.Slot - 1) % Colors.Num()] : BSMenuTint::Ink).WithA(Seen)));
+		}
+		if (Names.Num() > 0 && M.DistM >= Tuning.ShowDistanceFromM)
+		{
+			Names.Add(FString(TEXT("· ")) + FString::FromInt(FMath::RoundToInt(M.DistM)) + FString(TEXT(" m")));
+			Inks.Add(BSMenuDraw::Number(Words.Px, BSMenuTint::Ink.WithA(A)));
+		}
+		float Across = Names.Num() > 0 ? 0.f : C.TextWidth(Text, Words);
+		for (int32 N = 0; N < Names.Num(); ++N) { Across += C.TextWidth(Names[N], Inks[N]); }
 		const bool bLeft = S.At.X + R * 1.8f + Across > C.Width() - 12.f;
 		const float Beside = R * (M.Kind == EBSRunHudSignal::Rally && !bLeft ? 2.3f : 1.8f);
-		Label(C, bLeft ? S.At.X - Beside - Across : S.At.X + Beside, S.At.Y + 9.f, Text, Words);
+		float X = bLeft ? S.At.X - Beside - Across : S.At.X + Beside;
+		if (Names.Num() == 0) { Label(C, X, S.At.Y + 9.f, Text, Words); }
+		else { Shade(C, X, S.At.Y + 9.f, Across, Words); }
+		for (int32 N = 0; N < Names.Num(); ++N)
+		{
+			C.Text(X, S.At.Y + 9.f, Names[N], Inks[N]);
+			X += C.TextWidth(Names[N], Inks[N]);
+		}
 	}
+}
+
+void FBSRunHudSignalGlide::Update(const TArray<FBSRunHudSignalMark>& Marks, const FBSRunHudSignalTuning& Tuning, const FBSRunHudSignalEye& Eye, float Width, float Dt)
+{
+	using namespace BSRunHudSignalsDetail;
+	Goals = BSRunHudSignals::Place(Marks, Tuning, Eye, Width, Goals, GoalIds);
+	GoalIds.Reset();
+	Shown = Goals;
+	const float Step = FMath::Min(GlidePxS * FMath::Max(Dt, 0.f), GlidePx);
+	const float Fade = FMath::Exp(-FMath::Max(Dt, 0.f) / LeapS);
+	TArray<FTrail> Next;
+	for (FBSRunHudSignalSpot& S : Shown)
+	{
+		FTrail Trail;
+		Trail.Id = Marks[S.Mark].Id;
+		Trail.bOff = S.bOff;
+		const FBSMenuPoint Goal{S.At.X - S.Free.X, S.At.Y - S.Free.Y};
+		Trail.Top = S.FrameTop - S.HeadTop;
+		Trail.Gap = Goal; // nouvelle marque : posée à sa place, elle grossit déjà en arrivant
+		for (const FTrail& Was : Trails)
+		{
+			if (Trail.Id == 0 || Was.Id != Trail.Id) { continue; }
+			Trail.Top = Was.Top + FMath::Clamp(Trail.Top - Was.Top, -Step, Step);
+			const float Dx = Goal.X - Was.Gap.X;
+			const float Dy = Goal.Y - Was.Gap.Y;
+			const float Far = FMath::Sqrt(Dx * Dx + Dy * Dy);
+			const float K = Far > Step ? Step / Far : 1.f;
+			Trail.Gap = FBSMenuPoint{Was.Gap.X + Dx * K, Was.Gap.Y + Dy * K};
+			Trail.Leap = FBSMenuPoint{Was.Leap.X * Fade, Was.Leap.Y * Fade};
+			if (Was.bOff != S.bOff)
+			{
+				// La cible entre dans l'image ou en sort : la marque rejoint sa nouvelle place depuis l'ancienne
+				Trail.Gap = Goal;
+				Trail.Leap = FBSMenuPoint{(Was.Free.X + Was.Gap.X + Was.Leap.X - S.At.X) * Fade, (Was.Free.Y + Was.Gap.Y + Was.Leap.Y - S.At.Y) * Fade};
+			}
+			break;
+		}
+		Trail.Free = S.Free;
+		S.FrameTop = S.HeadTop + Trail.Top;
+		S.At = FBSMenuPoint{S.Free.X + Trail.Gap.X + Trail.Leap.X, S.Free.Y + Trail.Gap.Y + Trail.Leap.Y};
+		GoalIds.Add(Trail.Id);
+		Next.Add(Trail);
+	}
+	Trails = Next;
+}
+
+void FBSRunHudSignalGlide::Paint(IBSMenuCanvas& C, const TArray<FBSRunHudSignalMark>& Marks, const FBSRunHudSignalTuning& Tuning, const TArray<FBSMenuColor>& Colors,
+	const FBSRunHudSignalEye& Eye, float Alpha, bool bReduceMotion) const
+{
+	BSRunHudSignals::PaintSpots(C, Shown, Marks, Tuning, Colors, Eye, Alpha, bReduceMotion);
 }
