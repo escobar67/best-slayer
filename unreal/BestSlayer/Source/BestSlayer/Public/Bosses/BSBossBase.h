@@ -126,9 +126,14 @@ public:
 	/** Boss final de la partie (partie_courte.json > boss_is_final), posé par les vagues : armure à paliers. */
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
 	bool bFinalBoss = false;
+	/** Joueurs de la partie, à poser avant FinishSpawning : PV et seuil de déséquilibre montent avec eux (bosses.json > coop). */
+	int32 TeamSize = 1;
 	/** Minuteur de phase du boss final autorisé par la partie (partie_courte.json > boss_phase_timer). */
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
 	bool bAllowPhaseTimer = false;
+
+	/** Jauge de déséquilibre, de 0 à 1 (coop : montrée aux invités). */
+	float GetStaggerRatio() const { return Stagger.GetThreshold() > 0.f ? FMath::Clamp(Stagger.GetValue() / Stagger.GetThreshold(), 0.f, 1.f) : 0.f; }
 
 	/** Renforts demandés (phase 2) : les vagues les placent au sol, les annoncent et les suivent. Sans abonné, le boss les fait apparaître lui-même. */
 	UPROPERTY(BlueprintAssignable) FBSBossRequestAdds OnRequestAdds;
@@ -146,6 +151,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetHealth() const { return Health; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetMaxHealth() const { return MaxHealth; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") bool IsDead() const { return State == EBSBossState::Dead; }
+	/** Auteur du coup de grâce, connu dès OnBossDied ; nul s'il vit. */
+	AActor* GetVanquisher() const { return Vanquisher.Get(); }
 	/** Attaque en cours (clip d'animation attack_<id> / windup_<id>), None hors attaque. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") FName GetCurrentAttack() const { return CurrentAttack; }
 	/** Avancement de la préparation (0..1). */
@@ -326,6 +333,7 @@ private:
 	void Die(AActor* Killer);
 
 	TWeakObjectPtr<AActor> Target;
+	TWeakObjectPtr<AActor> Vanquisher;
 	TArray<FShockwave> Waves;
 	int32 WindupTicks = 30;
 	int32 RecoverOverrideTicks = -1;

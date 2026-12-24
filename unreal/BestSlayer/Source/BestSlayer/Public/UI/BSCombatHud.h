@@ -30,6 +30,8 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|HUD") UBSCombatHudWidget* GetCombatHud() const { return CombatHud; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|HUD") UBSOfferScreenWidget* GetOfferScreen() const { return OfferScreen; }
+	/** Rend clavier, manette et curseur aux cartes encore ouvertes, quand un menu passé par-dessus se ferme. */
+	void HoldOfferInput();
 
 	/** Montre ou cache le HUD de combat (menus, fin de partie mise en scène) ; l'écran des cartes n'est pas touché. */
 	virtual void SetCombatHudVisible(bool bShow);

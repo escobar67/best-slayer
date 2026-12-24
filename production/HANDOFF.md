@@ -23,6 +23,21 @@
 - 2026-12-23 (Claude, fil « Porter la fin du PvP vers Unreal ») : **« Débordement » ouvert depuis l'accueil Unreal** (V-54), sous « Jouer » :
   `BSMenuHome` (entrée `versus`), `UBSMenuSubsystem::OpenVersus`, retour par `GoHome(FocusId, Notice)`. Test `BestSlayer.Menus.Debordement`
   (clavier, manette, souris, trois largeurs, retour). **Attend le PC** : compilation MSVC, fondu entre l'accueil et le salon.
+- 2026-12-23 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **réseau et coop à 2-4 joueurs portés en C++ Unreal** (`Net/`, PR 520,
+  brouillon vers `claude/project-thread-4xk2a2-cloud`). Liaison UDP fiable, salon, hôte seul décideur, prédiction du héros de l'invité, copies
+  interpolées des ennemis, boss et objets, chutes et relèves, cartes, marchand, autel, portail, départs, reconnexion (60 s), signaux d'équipe,
+  ouverture du port (UPnP), HUD d'invité. Décisions : `unreal/DECISIONS.md` N-01 à N-40.
+  **Fichiers communs touchés**, neutres en solo (`BestSlayer.MatchRun.EquipeEtSolo`, `BestSlayer.Match.PlayTeam`) : `BSMatchDirector` et `BSMatchPlay`
+  (entrées par joueur), `BSBossBase`, `BSBossLogic` et `BSEnemyBase` (PV selon l'équipe, auteur du coup de grâce), `BSMatchGameMode`,
+  `BSEnemySpecials`, `BSGameData*`, `BestSlayer.Build.cs` (`Sockets`, `Networking`), `mini_uht.py` (`Sockets`), faux en-têtes de `check-engine`.
+  `UBSMenuSubsystem::Restart` demande d'abord au réseau (`UBSNetSubsystem::HandleMenuRestart`), qui répond non hors ligne ; « Lancer la partie »
+  aussi (`HandleMenuLaunch`, avant d'effacer la partie suspendue) ; « Suspendre »
+  n'existe pas en équipe (`ABSMatchDirector::IsSuspendable`) ; la partie d'un invité entre dans son profil.
+  Écrans du salon, de la reconnexion et signaux d'équipe reliés (`BSNetMenuView`, `HandleOnlineRequest`, `PublishView`), **entrée ouverte à l'accueil**.
+  Noms, retrait d'un invité, « Rejouer ensemble », protection au retour d'une coupure et **forge des invités** reliés.
+  **ATTEND LE PC** : compilation MSVC, puis une partie à deux machines : `-BSNet=host -BSNetExpect=1` et `-BSNet=join:<adresse>`.
+  Reste : Débordement en ligne (le miroir de `ABSPvpDirector`), dans une PR à part.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh net match match_deroule boss` et `bash unreal/tools/cloud-tests/check-engine.sh`.
 - 2026-12-23 (Claude, fil « Porter la fin du PvP vers Unreal ») : **PvP Débordement complet dans Unreal** (PR 497), à la suite des règles de la PR 483.
   Salon, partie à deux moitiés, Fanaux, Brèches, envois et malédictions, boss commun, duel entre héros, bots, cartes en bande, HUD, bilan, musique
   et sons, dans `PvP/`. Points d'accroche ajoutés hors du dossier : `IBSHittable` (qui peut frapper, où, pierre), `FBSMatchFeedDuel`,
@@ -38,9 +53,7 @@
 - 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **coop en ligne corrigée avant son ouverture** (U34 à U44, E42 à E44,
   C48, C49 du contrôle AAA). Adresse publique masquée, adresse tirée d'un texte collé (`UI/Menus/BSMenuAddress`), noms, retrait d'un joueur,
   pause et fin en ligne, hôte parti en pleine partie, « Reconnecté », signaux hors de la barre de boss et du viseur. Décisions D-37 (révisée),
-  D-43 à D-48. **Reste au fil réseau (PR 520)** : remplir `Name` (joueurs et vue), traiter `online.name` et `online.kick`, donner un `Id` stable à
-  chaque signal, garder un `FBSRunHudSignalGlide` dans le HUD (`Update` puis `Paint`) avec `bBossBar`, `bBanner` et `HudScale` ; « Rejouer
-  ensemble » émet `replay`, que sa branche doit mener au salon ; courte protection du héros au retour de liaison. **ATTEND LE PC** : compilation
+  D-43 à D-48. Relié au réseau dans la PR 520. **ATTEND LE PC** : compilation
   MSVC, AltGr sur AZERTY, pavé à la manette, deux vraies machines.
 - 2026-12-23 (Claude, fil « Améliorer le décor de la Fonderie ») : **décor de la Fonderie refait sous Unreal**
   (`design/art/art-bible.md`, `moodboard/arene-industrielle.png`, `unreal/DECISIONS.md` F-01 à F-17). Kit de 40 modules
@@ -55,8 +68,7 @@
 - 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **coop en ligne, côté écran** : porte (ouvrir, rejoindre), salon
   (héros, puis équipe, réglages et adresses), reconnexion (`UI/Menus/BSMenuOnline`), dessin des signaux (`UI/Hud/BSRunHudSignals`), entrée
   « Coop en ligne » à l'accueil (cachée tant que le réseau n'est pas lié). Décisions D-37 à D-41. Tests `BestSlayer.Menus.Salon*`,
-  `BestSlayer.Interface.TeamSignals`. **Reste au fil réseau** : se lier à `UBSMenuSubsystem::OnOnlineRequest()`, appeler `SetOnlineView` et
-  `SetReconnect`, peindre `BSRunHudSignals::Paint` dans son widget. **ATTEND LE PC** : compilation MSVC (module ApplicationCore), saisie et
+  `BestSlayer.Interface.TeamSignals`. Relié au réseau dans la PR 520. **ATTEND LE PC** : compilation MSVC (module ApplicationCore), saisie et
   collage de l'adresse sur AZERTY, pavé à la manette, deux vraies machines.
 - 2026-12-23 (Claude, fil « Porter les modèles 3D vers Unreal ») : **Autel du Pacte, Marchand Louche et Coffre de la Faille modélisés**
   (demande du contrôle AAA). `unreal/tools/blender/event_props.py` les construit en géométrie procédurale avec les matières CC0

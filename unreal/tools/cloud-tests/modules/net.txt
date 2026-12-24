@@ -1,0 +1,36 @@
+# Module net (BestSlayer.Net.*) : réseau et coop (Net/), portés de src/net/*.gd. Fixture : net.fixture.sh (JSON aplatis).
+# Références Godot : Private/Net/Tests/BSNetGodotGolden.h, généré par unreal/tools/net_golden.gd.
+Private/Hero/Common/BSFlatJson.cpp
+Private/Net/BSNetWire.cpp
+Private/Net/BSNetConfig.cpp
+Private/Net/BSNetSnapshot.cpp
+Private/Net/BSNetInput.cpp
+Private/Net/BSNetPrediction.cpp
+Private/Net/BSNetTime.cpp
+Private/Net/BSNetEvents.cpp
+Private/Net/BSNetProps.cpp
+Private/Net/BSNetPvp.cpp
+Private/Net/BSNetReplicator.cpp
+Private/Net/BSNetReplica.cpp
+Private/Net/BSNetUdpLink.cpp
+Private/Net/BSNetSlots.cpp
+Private/Net/BSNetHandshake.cpp
+Private/Net/BSNetMessages.cpp
+Private/Net/BSNetHostSession.cpp
+Private/Net/BSNetGuestSession.cpp
+Private/Net/BSNetHeroPredictor.cpp
+Private/Net/Tests/BSNetSessionTest.cpp
+Private/Net/Tests/BSNetResumeTest.cpp
+Private/Net/BSNetBreach.cpp
+Private/Net/Tests/BSNetCoreTest.cpp
+Private/Net/BSNetBossFx.cpp
+Private/Net/BSNetForeseen.cpp
+Private/Net/Tests/BSNetBossFxTest.cpp
+Private/Net/BSNetPlay.cpp
+Private/Net/BSNetMenuView.cpp
+Private/Net/Tests/BSNetPlayTest.cpp
+Private/Net/BSNetUpnp.cpp
+Private/Net/Tests/BSNetUpnpTest.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Net/BSNetMotion.cpp
+Private/Net/Tests/BSNetMotionTest.cpp

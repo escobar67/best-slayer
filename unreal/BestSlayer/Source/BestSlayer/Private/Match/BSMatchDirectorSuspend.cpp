@@ -23,8 +23,8 @@ namespace
 bool ABSMatchDirector::IsSuspendable() const
 {
 	const UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get();
-	// En réseau, la partie appartient à plusieurs joueurs
-	return IsRunning() && !bFinished && GetWorld()->GetNetMode() == NM_Standalone && Profile;
+	// En réseau, la partie appartient à plusieurs joueurs ; Net/ a sa propre liaison, le moteur se croit donc seul
+	return IsRunning() && !bFinished && !bTeamPlay && GetWorld()->GetNetMode() == NM_Standalone && Profile;
 }
 
 EBSSuspendBar ABSMatchDirector::SuspendBar() const
@@ -62,10 +62,10 @@ bool ABSMatchDirector::Suspend()
 	P->CollectAll();
 	FBSRunSave Save;
 	Run->FillSave(Save);
-	for (const FString& MinRarity : HeldOffers)
+	for (const FBSMatchHeldOffer& Held : HeldOffers)
 	{
 		FBSRunOfferSave Offer;
-		Offer.MinRarity = MinRarity;
+		Offer.MinRarity = Held.MinRarity; // suspendre n'existe qu'en solo : un seul joueur
 		Save.Offers.Add(Offer);
 	}
 	Save.Offers.Append(KeptOffers);

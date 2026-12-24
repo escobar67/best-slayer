@@ -81,6 +81,7 @@ FString BSMenuOnline::NoticeText(const FBSMenuTexts& Texts, const FBSMenuOnlineN
 		{TEXT("fail.paste"), TEXT("Le presse-papiers ne contient pas d'adresse.")},
 		{TEXT("news.left"), TEXT("{name} est parti.")},
 		{TEXT("notice.kicked"), TEXT("L'hôte t'a retiré du salon.")},
+		{TEXT("notice.launch_dropped"), TEXT("Tous les invités sont partis : départ annulé.")},
 		{TEXT("notice.connection_lost"), TEXT("La liaison avec l'hôte est perdue. Tes gains de cette partie sont gardés.")}};
 	for (const auto& Line : Own)
 	{

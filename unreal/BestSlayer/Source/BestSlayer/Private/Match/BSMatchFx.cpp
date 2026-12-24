@@ -12,6 +12,7 @@
 #include "Match/BSMatchHeroRig.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Net/BSNetForeseen.h"
 #include "Presentation/BSCombatFx.h"
 #include "Presentation/BSPresentationData.h"
 #include "ProceduralMeshComponent.h"
@@ -143,7 +144,7 @@ void ABSMatchFx::ShowHit(const FBSMatchHit& Hit)
 	FVector At = Center + ToHero * (Radius + 12.f);
 	At.Z = FMath::Clamp(Hero->GetActorLocation().Z + 25.0, Center.Z - Half * 0.6, Center.Z + Half * 0.8);
 	const IBSHittable* Hittable = Cast<IBSHittable>(Target);
-	const bool bOwnPoint = Hittable && Hittable->GetStrikePoint(Hero->GetActorLocation(), At);
+	if (Hittable) { Hittable->GetStrikePoint(Hero->GetActorLocation(), At); }
 	const bool bFinisher = Hit.Tag == TEXT("finisher");
 	const bool bHeavy = Hit.bCrit || MatchHeavyTag(Hit.Tag);
 	const FBSImpactTier& Tier = Hit.bArea ? Config.Area
@@ -160,10 +161,33 @@ void ABSMatchFx::ShowHit(const FBSMatchHit& Hit)
 		// Écran chargé : la lumière d'un petit coup baisse la première, jamais celle d'un gros coup
 		Flash(At + ToHero * 15.f, Tier.LightEnergy * ABSVfxWorld::Count(this, bHeavy ? 2 : 4, 0.2f), Color);
 	}
+	if (!FBSNetForeseen::IsGuessing()) { ShowNumber(*Target, Hit.Damage, Hit.bCrit); } // coup deviné par l'invité : l'hôte donnera le chiffre
+}
+
+void ABSMatchFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit)
+{
+	const AActor* Hero = Rig.IsValid() ? Rig->GetOwner() : nullptr;
+	if (!Hero)
+	{
+		return;
+	}
+	float Radius = 40.f;
+	float Half = 90.f;
+	if (const ACharacter* Body = Cast<ACharacter>(&Target))
+	{
+		Radius = Body->GetCapsuleComponent()->GetScaledCapsuleRadius();
+		Half = Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	}
+	const FVector Center = Target.GetActorLocation();
+	const FVector ToHero = (Hero->GetActorLocation() - Center).GetSafeNormal2D();
+	FVector At = Center + ToHero * (Radius + 12.f);
+	At.Z = FMath::Clamp(Hero->GetActorLocation().Z + 25.0, Center.Z - Half * 0.6, Center.Z + Half * 0.8);
+	const IBSHittable* Hittable = Cast<IBSHittable>(&Target);
+	const bool bOwnPoint = Hittable && Hittable->GetStrikePoint(Hero->GetActorLocation(), At);
 	FVector Label = At;
+	// Au-dessus de la tête des petits, à hauteur de regard sur un boss
 	Label.Z = bOwnPoint ? At.Z + 110.0 : FMath::Min(Center.Z + Half + 15.0, At.Z + 110.0);
-	Numbers.Add(static_cast<int32>(Target->GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()),
-		static_cast<float>(Hit.Damage), Hit.bCrit, Label);
+	Numbers.Add(static_cast<int32>(Target.GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()), static_cast<float>(Damage), bCrit, Label);
 }
 
 void ABSMatchFx::ShowSwing(const FVector& Dir, float ReachCm, float HalfAngleDeg, int32 Step)

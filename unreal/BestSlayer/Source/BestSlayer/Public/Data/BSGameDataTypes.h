@@ -233,6 +233,9 @@ struct BESTSLAYER_API FBSBossCommonData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> StaggerTagGains;
 	/** Onde du changement de phase (push_radius m, push_speed m/s, push_time s). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> PhaseChange;
+	/** Coop (`coop`) : PV et seuil de déséquilibre × (1 + part × héros en plus). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float CoopHealthPerHero = 0.75f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float CoopStaggerPerHero = 0.5f;
 };
 
 /** Un boss (`bosses.json > <id>`). */

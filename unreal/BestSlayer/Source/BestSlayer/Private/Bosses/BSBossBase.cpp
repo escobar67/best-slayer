@@ -70,9 +70,8 @@ void ABSBossBase::BeginPlay()
 	TelegraphColor = Boss.TelegraphColor;
 	Selector = FBSBossAttackSelector(Boss.Attacks, Common.RepeatWeightMult, Common.MaxRepeats);
 	Phases = FBSBossPhases(Boss.PhaseThresholds);
-	// Partie courte solo : la jauge et les PV ne montent pas encore avec le nombre de héros (coop plus tard).
-	Stagger = FBSBossStagger(Common, 1, 0.f);
-	MaxHealth = Health = Boss.Health;
+	Stagger = FBSBossStagger(Common, TeamSize, Common.CoopStaggerPerHero);
+	MaxHealth = Health = Boss.Health * BSBossRules::CoopHealthMult(TeamSize, Common.CoopHealthPerHero);
 	// Armure à paliers : boss final seulement (final_only), réglages de bosses.json.
 	Armor.bEnabled = bFinalBoss && Boss.bArmor;
 	Armor.WindowTicks = Boss.ArmorWindowTicks;
@@ -528,6 +527,7 @@ void ABSBossBase::EmitStagger()
 
 void ABSBossBase::Die(AActor* Killer)
 {
+	Vanquisher = Killer;
 	CleanupEffects();
 	ClearZones();
 	for (const FShockwave& W : Waves)
