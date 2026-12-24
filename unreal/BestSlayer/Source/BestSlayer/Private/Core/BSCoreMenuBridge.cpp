@@ -287,6 +287,7 @@ FBSMenuProfile BSCoreMenuBridge::ToMenu(const FBSProfileStore& Store, const std:
 		else if (Store.IsSuspendDamaged()) { Out.SuspendedWhy = TEXT("Fichier abîmé : perdue, comptée en abandon"); }
 	}
 	Out.Last = LaunchFromSave(Store.Get()["last_launch"]);
+	Out.Hearth = Hearth(Store.Get(), Store.HearthData());
 	return Out;
 }
 
@@ -308,6 +309,144 @@ FBSMenuMasteryReport BSCoreMenuBridge::ToMenu(const FBSMetaReport& Report)
 	return Out;
 }
 
+namespace BSCoreMenuBridgeDetail
+{
+	FString Fr(const std::string& Utf8) { return BSSaveJson::FromUtf8(Utf8); }
+
+	FBSMenuHearthPiece ToPiece(const FBSHearthPiece& P, const FBSSaveValue& Data)
+	{
+		FBSMenuHearthPiece Out;
+		Out.Kind = Fr(P.Kind);
+		Out.Target = Fr(P.Target);
+		Out.Name = Fr(P.Name);
+		if (P.Kind == "page") { Out.Text = Fr(Data["pages"][P.Target]["texte"].AsText()); }
+		return Out;
+	}
+
+	/** Couleur d'un ouvrage ; la Trempe n'a pas de genre : acier pâle. */
+	FBSMenuColor WorkColor(const std::string& Genre, const FBSSaveValue& Data)
+	{
+		const FBSSaveValue& All = Data["ouvrages"];
+		for (int32 i = 0; i < All.Num(); ++i)
+		{
+			if (All.At(i)["id"].AsText() == Genre) { return BSMenuHearth::ParseColor(Fr(All.At(i)["couleur"].AsText())); }
+		}
+		return FBSMenuColor::Hex(0xCFE3E6);
+	}
+
+	FString WorkName(const std::string& Genre, const FBSSaveValue& Data)
+	{
+		const FBSSaveValue& All = Data["ouvrages"];
+		for (int32 i = 0; i < All.Num(); ++i)
+		{
+			if (All.At(i)["id"].AsText() == Genre) { return Fr(All.At(i)["ouvrage"].AsText()); }
+		}
+		return FString();
+	}
+
+	/** « un Tireur » → « Un Tireur » : aucun nom de tueur ne commence par une lettre accentuée. */
+	std::string Raised(std::string Text)
+	{
+		if (!Text.empty() && Text[0] >= 'a' && Text[0] <= 'z') { Text[0] = static_cast<char>(Text[0] - 'a' + 'A'); }
+		return Text;
+	}
+}
+
+FBSMenuHearth BSCoreMenuBridge::Hearth(const FBSSaveValue& Profile, const FBSSaveValue& HearthData)
+{
+	using namespace BSCoreMenuBridgeDetail;
+	FBSMenuHearth Out;
+	Out.bOn = BSHearth::IsOn(HearthData);
+	if (!Out.bOn) { return Out; }
+	const FBSSaveValue& Block = Profile["foyer"];
+	Out.Line = Fr(BSHearth::Line(Profile, HearthData));
+	// La Veilleuse brûle de la couleur de la dernière fin : l'or d'une victoire, sinon ce qui a tué
+	const std::string Last = Block["derniere"]["result"].AsText() == "won" ? std::string("or") : BSHearth::GenreOf(Block["derniere"]["killer"].AsText(), HearthData);
+	Out.Flame = Block["derniere"].IsObject() ? WorkColor(Last, HearthData) : FBSMenuColor::Hex(0xE8B07A);
+	for (const FBSHearthWork& W : BSHearth::Works(Profile, HearthData))
+	{
+		FBSMenuHearthWork Work;
+		Work.Genre = Fr(W.Genre);
+		Work.Label = Fr(W.Label);
+		Work.Name = Fr(W.Name);
+		Work.How = Fr(W.How);
+		Work.Color = BSMenuHearth::ParseColor(Fr(W.Color));
+		Work.Lit = W.Lit;
+		Work.Have = W.Have;
+		Work.Cost = W.Cost;
+		Work.bStoked = W.bStoked;
+		Work.bChosen = Block["attise"].AsText() == W.Genre;
+		for (size_t i = 0; i < W.Pieces.size(); ++i)
+		{
+			FBSMenuHearthPiece Piece = ToPiece(W.Pieces[i], HearthData);
+			Piece.bOwned = W.Owned[i];
+			Piece.bWorn = Block["porte"][W.Pieces[i].Kind].AsText() == W.Pieces[i].Target && !W.Pieces[i].Target.empty();
+			if (W.Pieces[i].Kind == "arene" && !W.Owned[i]) { Out.DarkArenas.Add(FBSMenuDarkArena{Piece.Target, Work.Name}); }
+			Work.Pieces.Add(Piece);
+		}
+		Out.Works.Add(Work);
+	}
+	std::vector<int32> Degrees;
+	const std::vector<FBSHearthPiece> Tempers = BSHearth::Tempers(HearthData, Degrees);
+	for (size_t i = 0; i < Tempers.size(); ++i)
+	{
+		FBSMenuHearthPiece Piece = ToPiece(Tempers[i], HearthData);
+		Piece.Degree = Degrees[i];
+		Piece.bOwned = BSHearth::Owns(Tempers[i].Kind, Tempers[i].Target, Profile);
+		Piece.bWorn = Block["porte"][Tempers[i].Kind].AsText() == Tempers[i].Target;
+		Out.Tempers.Add(Piece);
+	}
+	Out.Temper = static_cast<int32>(std::clamp<int64>(Block["trempe"].AsInt(), 0, 99));
+	Out.bWon = BSHearth::HasWon(Profile);
+	const FBSSaveValue& Trophies = HearthData["trophees"];
+	for (int32 i = 0; i < Trophies.Num(); ++i)
+	{
+		const FBSSaveValue& T = Trophies.At(i);
+		Out.Trophies.Add(FBSMenuTrophy{Fr(T["boss"].AsText()), Fr(T["nom"].AsText()), Fr(T["objet"].AsText()), Fr(T["texte"].AsText()), Block["boss"].ContainsText(T["boss"].AsText())});
+	}
+	const std::vector<std::string> Veil = BSHearth::WornColors("voile", Profile, HearthData);
+	Out.bVeil = !Veil.empty();
+	if (Out.bVeil) { Out.Veil = BSMenuHearth::ParseColor(Fr(Veil[0])); }
+	return Out;
+}
+
+FBSMenuMasteryReport BSCoreMenuBridge::ToMenu(const FBSMetaReport& Report, const FBSSaveValue& HearthData)
+{
+	using namespace BSCoreMenuBridgeDetail;
+	FBSMenuMasteryReport Out = ToMenu(Report);
+	const FBSHearthReport& From = Report.Hearth;
+	FBSMenuHearthGain& Gain = Out.Hearth;
+	Gain.bKnown = From.bValid;
+	if (!From.bValid) { return Out; }
+	int32 Boss = 0;
+	for (const FBSHearthEmber& E : From.Embers) { Boss += E.Why == "boss" ? 1 : 0; }
+	bool bSaid = false;
+	for (const FBSHearthEmber& E : From.Embers)
+	{
+		FString Why;
+		if (E.Why == "chute") { Why = Fr(Raised(From.KillerName)) + TEXT(" t'a eu"); }
+		else if (E.Why == "deja_chaud") { Why = FString(TEXT("Encore ")) + Fr(From.KillerName); }
+		else if (E.Why == "victoire") { Why = TEXT("Victoire"); }
+		else if (E.Why == "record") { Why = TEXT("vague record"); }
+		else if (!bSaid) { Why = Boss > 1 ? TEXT("deux boss à terre") : TEXT("un boss à terre"); bSaid = true; }
+		Gain.Embers.Add(FBSMenuHearthEmber{WorkColor(E.Genre, HearthData), Why, WorkName(E.Genre, HearthData)});
+	}
+	for (const FBSHearthPiece& P : From.Lit)
+	{
+		Gain.Lit.Add(ToPiece(P, HearthData));
+		Gain.LitColors.Add(WorkColor(P.Genre, HearthData));
+	}
+	if (From.Next.IsValid())
+	{
+		Gain.Next = ToPiece(From.Next, HearthData);
+		Gain.NextColor = WorkColor(From.Next.Genre, HearthData);
+		Gain.NextHave = From.NextHave;
+		Gain.NextCost = From.NextCost;
+		Gain.NextWork = WorkName(From.Next.Genre, HearthData);
+	}
+	return Out;
+}
+
 FBSSaveValue BSCoreMenuBridge::LaunchToSave(const FBSMenuLaunch& Launch)
 {
 	FBSSaveValue Out = FBSSaveValue::Object();
@@ -315,6 +454,7 @@ FBSSaveValue BSCoreMenuBridge::LaunchToSave(const FBSMenuLaunch& Launch)
 	Out.Set("map", BSSaveJson::ToUtf8(Launch.Map));
 	Out.Set("mode", BSSaveJson::ToUtf8(Launch.Mode));
 	Out.Set("difficulty", BSSaveJson::ToUtf8(Launch.Difficulty));
+	for (const FString& Trial : Launch.Trials) { Out.EditArray("epreuves").Add(FBSSaveValue(BSSaveJson::ToUtf8(Trial))); }
 	return Out;
 }
 
@@ -326,5 +466,6 @@ FBSMenuLaunch BSCoreMenuBridge::LaunchFromSave(const FBSSaveValue& Saved)
 	Out.Map = BSSaveJson::FromUtf8(Saved["map"].AsText());
 	Out.Mode = BSSaveJson::FromUtf8(Saved["mode"].AsText());
 	Out.Difficulty = BSSaveJson::FromUtf8(Saved["difficulty"].AsText());
+	for (int32 i = 0; i < Saved["epreuves"].Num(); ++i) { Out.Trials.Add(BSSaveJson::FromUtf8(Saved["epreuves"].At(i).AsText())); }
 	return Out;
 }

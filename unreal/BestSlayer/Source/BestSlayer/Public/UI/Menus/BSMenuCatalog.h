@@ -66,6 +66,22 @@ struct FBSMenuChoice
 	bool bLocked = false;
 };
 
+/** Épreuve de la Trempe : un malus choisi, qui vaut un ou deux degrés (mutators.json > epreuve). */
+struct FBSMenuTrial
+{
+	FString Id;
+	FString Label;
+	FString Text;
+	int32 Degree = 1;
+};
+
+/** Texte d'une carte (« carte:id ») ou d'un mutateur (« mutateur:id »). */
+struct FBSMenuHearthNote
+{
+	FString Id;
+	FString Text;
+};
+
 struct FBSMenuCreditEntry
 {
 	FString Title;
@@ -142,6 +158,9 @@ struct FBSMenuFiles
 	FBSFlatJson MapArt;
 	FBSFlatJson Waves;
 	FBSFlatJson Meta;
+	/** Cartes et mutateurs : leurs textes au Foyer, et les épreuves de la Trempe. */
+	FBSFlatJson Items;
+	FBSFlatJson Mutators;
 	FBSFlatJson Credits;
 	/** Version du jeu et formulaire des bugs (alpha.json). */
 	FBSFlatJson Alpha;
@@ -198,6 +217,8 @@ struct BESTSLAYER_API FBSMenuCatalog
 	FBSMenuEndTuning End;
 	TArray<FBSMenuTagRule> TagRules;
 	TArray<FBSMenuObjective> Objectives;
+	TArray<FBSMenuTrial> Trials;
+	TArray<FBSMenuHearthNote> HearthNotes;
 	int32 RankMax = 50;
 	float RankBase = 100.f;
 	float RankExponent = 1.5f;
@@ -211,6 +232,8 @@ struct BESTSLAYER_API FBSMenuCatalog
 	/** Points cumulés pour atteindre un rang : base × rang^exposant (meta_model.gd > rank_threshold). */
 	int32 RankThreshold(int32 Rank) const;
 	int32 RankFor(int32 Pm) const;
+	/** Ce que fait une carte ou un mutateur, ou l'ambiance d'une arène ; vide pour le reste. */
+	FString HearthNote(const FString& Kind, const FString& Target) const;
 };
 
 namespace BSMenuCatalog

@@ -775,11 +775,11 @@
   },
   {
    "si": "neuf_boss",
-   "dit": "Une pièce de plus au mur : {boss}. Elle est encore tiède."
+   "dit": "Une pièce de plus sur l'allée : {boss}. Elle est encore tiède."
   },
   {
    "si": "neuf_boss",
-   "dit": "{boss}, tombé pour la première fois. J'ai fait de la place entre deux colonnes."
+   "dit": "{boss}, tombé pour la première fois. Son socle est prêt, entre deux vasques."
   },
   {
    "si": "complet",

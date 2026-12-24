@@ -38,6 +38,10 @@ namespace BSCoreMenuBridge
 	BESTSLAYER_API FBSMenuProfile ToMenu(const FBSProfileStore& Store, const std::function<FString(const std::string&)>& HeroName);
 	/** Bilan de maîtrise de la partie finie, pour l'écran de fin ; bKnown faux si rien n'a été compté (Entraînement). */
 	BESTSLAYER_API FBSMenuMasteryReport ToMenu(const FBSMetaReport& Report);
+	/** Le même, avec les braises et les paliers du Foyer. */
+	BESTSLAYER_API FBSMenuMasteryReport ToMenu(const FBSMetaReport& Report, const FBSSaveValue& HearthData);
+	/** Foyer du profil ; bOn faux si le jeu n'a pas de foyer.json. */
+	BESTSLAYER_API FBSMenuHearth Hearth(const FBSSaveValue& Profile, const FBSSaveValue& HearthData);
 	BESTSLAYER_API FBSSaveValue LaunchToSave(const FBSMenuLaunch& Launch);
 	BESTSLAYER_API FBSMenuLaunch LaunchFromSave(const FBSSaveValue& Saved);
 

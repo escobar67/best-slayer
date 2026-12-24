@@ -648,10 +648,13 @@ void FBSMenuEnd::PaintRight(IBSMenuCanvas& C) const
 	const float ItemH = 100.f;
 	// Colonne posée sur le bas : le haut de l'écran reste à la scène
 	const float BarsH = Rows.Num() > 0 ? 40.f + RowH * static_cast<float>(Rows.Num()) : 0.f;
-	const int32 ShownItems = bDetails ? FMath::Min(Items.Num(), 2) : Items.Num();
+	// Le bandeau du Foyer occupe le bas de la colonne : deux objets au plus au-dessus de lui
+	const bool bHearth = Run.Mastery.Hearth.bKnown;
+	const float Floor = bHearth ? 1028.f - BSMenuHearth::GainH : 926.f;
+	const int32 ShownItems = bDetails ? (bHearth ? 0 : FMath::Min(Items.Num(), 2)) : FMath::Min(Items.Num(), bHearth ? 2 : Items.Num());
 	const float ItemsH = ShownItems > 0 ? 30.f + (ItemH + 10.f) * static_cast<float>(ShownItems) : 0.f;
 	const bool bUnlock = Run.Mastery.Unlocked.Num() > 0;
-	float Y = 926.f - BarsH - (ShownItems > 0 ? ItemsH + 36.f : 0.f);
+	float Y = (bHearth ? Floor - 24.f : Floor) - BarsH - (ShownItems > 0 ? ItemsH + 36.f : 0.f);
 	if (ShownItems > 0)
 	{
 		BSMenuDraw::Section(C, X, Y, RightW, T(TEXT("recap.items_title")));
@@ -697,7 +700,12 @@ void FBSMenuEnd::PaintRight(IBSMenuCanvas& C) const
 			Y += RowH;
 		}
 	}
-	if (bUnlock)
+	if (bHearth)
+	{
+		const float Rise = Step(E.PmAt, E.PmS);
+		BSMenuHearth::PaintGain(C, {X, Floor, RightW, BSMenuHearth::GainH}, Run.Mastery.Hearth, Rise, Env.bReduceMotion ? 0.f : Time);
+	}
+	else if (bUnlock)
 	{
 		FString Names;
 		for (const FString& N : Run.Mastery.Unlocked)

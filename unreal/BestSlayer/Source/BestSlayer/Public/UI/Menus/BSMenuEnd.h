@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "UI/Menus/BSMenuCatalog.h"
+#include "UI/Menus/BSMenuHearth.h"
 #include "UI/Menus/BSMenuPage.h"
 #include "UI/Menus/BSMenuPause.h"
 
@@ -22,6 +23,8 @@ struct FBSMenuMasteryReport
 	TArray<FBSMenuObjective> Done;
 	/** Noms débloqués (« Brèche », titres…). */
 	TArray<FString> Unlocked;
+	/** Braises gagnées et paliers rallumés. */
+	FBSMenuHearthGain Hearth;
 };
 
 /** Résultat d'une partie, rempli par le jeu. Une valeur négative ne s'affiche pas. */
