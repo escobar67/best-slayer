@@ -18,8 +18,8 @@ struct BESTSLAYER_API FBSPvpOutlineLook
 	float RescanS = 0.5f;
 	/** Part du contour gardée quand la Brume couvre la moitié du joueur : elle doit gêner aussi le regard. */
 	float FogShare = 0.25f;
-	/** Trait adverse « #RRGGBB » : plus brûlé que l'ambre du HUD, qui se lit comme de l'or en plein jeu. */
-	FString EnemyTint = TEXT("#D9742B");
+	/** Trait adverse « #RRGGBB » : rose clair, loin du feu, de l'or et du rouge des dangers. */
+	FString EnemyTint = TEXT("#F593AC");
 	/** Clés trouvées dans le fichier : 0 dit que la section manque ou que le fichier n'est pas le bon. */
 	int32 Read = 0;
 

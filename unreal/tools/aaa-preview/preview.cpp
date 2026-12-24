@@ -427,7 +427,7 @@ namespace
 				{
 					const Px& C = Copy[Y * W + X];
 					Img[Y * W + X] = Of(Hlsl::TEAM_LOOK(Hlsl::float3(C.R, C.G, C.B), Seen(X, Y), Seen(X + Fine, Y), Seen(X - Fine, Y), Seen(X, Y + Fine), Seen(X, Y - Fine),
-						Seen(X + Bold, Y), Seen(X - Bold, Y), Seen(X, Y + Bold), Seen(X, Y - Bold), Hlsl::float3(.503f, .631f, .791f), Hlsl::float3(.694f, .175f, .024f), 202.f, 203.f, .6f * S.FogK, .9f * S.FogK, 1.f));
+						Seen(X + Bold, Y), Seen(X - Bold, Y), Seen(X, Y + Bold), Seen(X, Y - Bold), Hlsl::float3(.503f, .631f, .791f), Hlsl::float3(.913f, .292f, .413f), 202.f, 203.f, .6f * S.FogK, .9f * S.FogK, 1.f));
 				}
 			}
 		}
