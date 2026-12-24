@@ -5,16 +5,22 @@
 # Retour du PC après une longue absence : ajouter -Retour (sans contrainte de temps). En plus : modèles 3D préparés et
 # réimportés, sons, cartes de la Fonderie et du Radôme refaites, puis une partie complète par héros et par boss.
 # À lancer dans le worktree du fil d’intégration, sur le commit à vérifier, sans éditeur Unreal ouvert.
-# Compilation rouge : le journal et la liste des erreurs sont poussés, puis le script s'arrête (code 1). Corriger les erreurs
-# et relancer : la compilation est incrémentale. Le repli est la branche claude/project-thread-4xk2a2, déjà verte.
+# Compilation rouge : le journal complet et les erreurs triées par fichier (compilation-erreurs.txt) sont poussés sur la branche des
+# preuves, puis le script attend une correction sur -BrancheSuivie, l'avance et recompile en incrémental, -Tours fois au plus (8 avec
+# -Retour, sinon 1). S'il n'y arrive pas, il repasse sur -BrancheSure et la compile : il reste un jeu lançable (code 1 quand même).
 param(
     [string]$EngineDir = "",
     [double]$BudgetMinutes = 10,
     [string]$ProofsBranch = "claude/project-thread-4xk2a2-preuves",
     [string]$ProofsDir = "",
     [switch]$SkipBuild,
-    [switch]$Retour
+    [switch]$Retour,
+    [int]$Tours = 1,
+    [double]$AttenteMinutes = 45,
+    [string]$BrancheSuivie = "claude/project-thread-4xk2a2-cloud",
+    [string]$BrancheSure = "claude/project-thread-4xk2a2"
 )
+if ($Retour -and -not $PSBoundParameters.ContainsKey("Tours")) { $Tours = 8 }
 if ($Retour -and -not $PSBoundParameters.ContainsKey("BudgetMinutes")) { $BudgetMinutes = 600 }
 $ErrorActionPreference = "Continue"
 $Clock = [System.Diagnostics.Stopwatch]::StartNew()
@@ -94,16 +100,80 @@ function Restore-Aside {
 }
 
 Restore-Aside # reste d'un cycle interrompu
-if (-not $SkipBuild) {
-    $BuildLog = Join-Path $Out "compilation.log"
-    & $Build BestSlayerEditor Win64 Development "-Project=$Project" -WaitMutex 2>&1 | Tee-Object -FilePath $BuildLog
-    $code = $LASTEXITCODE
+
+# Erreurs du journal, les fichiers les plus fautifs d'abord ; une même erreur vue par plusieurs unités ne compte qu'une fois
+function Get-BuildErrors([string]$Log) {
     # cl.exe parle parfois français : « erreur C2065 »
-    $errs = Select-String -Path $BuildLog -Pattern "(error|erreur) [A-Z]*\d+|: (fatal )?error|: erreur|Error:|unresolved external|externe non r" | ForEach-Object { $_.Line.Trim() } | Select-Object -Unique
-    $errs | Set-Content -Encoding UTF8 (Join-Path $Out "compilation-erreurs.txt")
-    $Resume["compilation"] = if ($code -eq 0) { "verte" } else { "ROUGE ($(@($errs).Count) lignes d'erreur)" }
-    Push-Proofs "compilation $($Resume['compilation'])"
-    if ($code -ne 0) { $errs | Select-Object -First 60; exit 1 }
+    $lines = Select-String -Path $Log -Pattern "(error|erreur)( fatale)? [A-Z]+\d+|: (fatal )?error|: erreur|Error:|unresolved external|externe non r" |
+        ForEach-Object { $_.Line.Trim() } | Select-Object -Unique
+    $lines | ForEach-Object {
+        $fichier = "(sans fichier : UHT, edition de liens, outils)"
+        if ($_ -match "([^\\/:*?""<>|\s]+\.(cpp|h|inl|cs))\s*\(\d+") { $fichier = $Matches[1] }
+        [pscustomobject]@{ Fichier = $fichier; Ligne = $_ }
+    } | Group-Object Fichier | Sort-Object -Property @{ Expression = "Count"; Descending = $true }, Name
+}
+
+# Compile une fois et pousse le résultat ; $true si c'est vert
+function Invoke-Compilation([string]$Suffixe) {
+    $log = Join-Path $Out "compilation$Suffixe.log"
+    & $Build BestSlayerEditor Win64 Development "-Project=$Project" -WaitMutex 2>&1 | Tee-Object -FilePath $log | Out-Host
+    $vert = $LASTEXITCODE -eq 0
+    $groupes = @(if (-not $vert) { Get-BuildErrors $log })
+    $total = ($groupes | Measure-Object Count -Sum).Sum
+    $texte = @($groupes | ForEach-Object { "== {0} ({1})" -f $_.Name, $_.Count; $_.Group | ForEach-Object { "   " + $_.Ligne }; "" })
+    $texte | Set-Content -Encoding UTF8 (Join-Path $Out "compilation-erreurs$Suffixe.txt")
+    $script:Bilan = if ($vert) { "verte" } else { "ROUGE ($([int]$total) erreurs, $($groupes.Count) fichiers)" }
+    if (-not $vert) { $texte | Select-Object -First 80 | Out-Host }
+    return $vert
+}
+
+# Attend un commit de plus sur la branche suivie et l'applique ; $false si rien n'arrive à temps ou s'il ne s'applique pas
+function Wait-Correction {
+    $fin = $Clock.Elapsed.TotalSeconds + [math]::Min($AttenteMinutes * 60, (Left))
+    Write-Host "En attente d'une correction sur $BrancheSuivie..." -ForegroundColor Yellow
+    while ($Clock.Elapsed.TotalSeconds -lt $fin) {
+        git -C $Root fetch -q origin $BrancheSuivie
+        if ($LASTEXITCODE -eq 0) {
+            $neuf = (git -C $Root rev-parse FETCH_HEAD)
+            git -C $Root merge-base --is-ancestor $neuf HEAD
+            if ($LASTEXITCODE -ne 0) {
+                git -C $Root merge -q --ff-only $neuf 2>&1 | Out-Host
+                if ($LASTEXITCODE -ne 0) { Write-Host "Correction $neuf refusee par git (fichiers modifies ici ?)" -ForegroundColor Red; return $false }
+                $script:Commit = (git -C $Root rev-parse --short=8 HEAD)
+                $Resume["commit"] = $Commit
+                return $true
+            }
+        }
+        Start-Sleep -Seconds 20
+    }
+    return $false
+}
+
+if (-not $SkipBuild) {
+    $vert = $false
+    for ($tour = 1; $tour -le $Tours; $tour++) {
+        if ($tour -gt 1 -and -not (Wait-Correction)) { break }
+        $vert = Invoke-Compilation $(if ($tour -gt 1) { "-$tour" } else { "" })
+        $Resume["compilation"] = "$Bilan, tour $tour"
+        Push-Proofs "compilation $($Resume['compilation'])"
+        if ($vert) { break }
+    }
+    if (-not $vert) {
+        # Point d'arrêt : le dernier état vert sur ce PC redevient le jeu lançable
+        git -C $Root fetch -q origin $BrancheSure
+        if ($LASTEXITCODE -eq 0) { git -C $Root checkout -q --detach FETCH_HEAD 2>&1 | Out-Host }
+        if ($LASTEXITCODE -ne 0) {
+            $Resume["repli"] = "IMPOSSIBLE : git refuse de passer sur $BrancheSure"
+        } else {
+            $repris = (git -C $Root rev-parse --short=8 HEAD)
+            $null = Invoke-Compilation "-repli"
+            $Resume["repli"] = "$BrancheSure ($repris) : $Bilan"
+        }
+        Push-Proofs "repli $($Resume['repli'])"
+        Write-Host "Repli : $($Resume['repli'])" -ForegroundColor Yellow
+        Write-Host "Pour reprendre la version en cours : git -C `"$Root`" checkout --detach origin/$BrancheSuivie"
+        exit 1
+    }
 }
 
 # --- 2. Tests ---------------------------------------------------------------------------------------------------------
