@@ -220,6 +220,8 @@ BS_TEST(FBSPvpDuelPowerTest, "BestSlayer.PvP.PuissanceDuel")
 	BS_NEAR("somme des bonus", BSPvpDuel::PowerBonus(S), 0.7, 1e-4);
 	BS_NEAR("coup hors cadence", BSPvpDuel::DamageStat(S, TEXT("skill"), false, Cfg), BSPvpCombatRules::PowerFactor(0.7f, 0.f, Cfg), 1e-4);
 	BS_NEAR("combo : la cadence partage le plafond", BSPvpDuel::DamageStat(S, TEXT("combo"), false, Cfg), BSPvpCombatRules::PowerFactor(0.7f, S.Get(TEXT("attack_speed_mult")) - 1.f, Cfg), 1e-4);
+	// 40 d'armure gagnée par Brèche, 0,005 par point : +0,2, comme pvp_hero_combat.gd
+	BS_NEAR("Acier résonant compte en duel", BSPvpDuel::DamageStat(S, TEXT("skill"), false, Cfg, false, 0.2f), BSPvpCombatRules::PowerFactor(0.9f, 0.f, Cfg), 1e-4);
 	BS_NEAR("ultime réduit", BSPvpDuel::DamageStat(S, TEXT("ult"), true, Cfg), BSPvpCombatRules::PowerFactor(0.7f, 0.f, Cfg) * Cfg.UltDamageMult, 1e-4);
 	BS_PASS;
 }

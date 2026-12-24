@@ -16,6 +16,12 @@ Private/PvP/BSFanalRules.cpp
 Private/PvP/BSPvpMatch.cpp
 Private/PvP/BSDebordementLayout.cpp
 Private/PvP/BSPvpCanvas.cpp
+# Feux et vapeur retirés près des Fanaux : vrai décor de la grande cour
+Private/Arena/BSArenaSpace.cpp
+Private/Arena/BSFonderieKit.cpp
+# Touches laissées au héros quand la forge est ouverte
+Private/Core/BSSaveJson.cpp
+Private/Core/BSSettingsModel.cpp
 Private/PvP/BSPvpHud.cpp
 Private/PvP/BSPvpVitals.cpp
 Private/PvP/BSPvpEnd.cpp

@@ -84,6 +84,15 @@ namespace BSPvpScreensImpl
 	constexpr float EscapeGraceS = 0.5f;
 	/** B : touche fixe du dash à la manette (BSMatchPlayerController). */
 	bool IsDash(const FKey& Key) { return Key == EKeys::Gamepad_FaceButton_Right || UBSInputBinder::IsKeyOf(Key, TEXT("dash")); }
+	/** Touche réglée sur un déplacement, un coup ou la caméra. */
+	bool IsHeroKey(const FKey& Key)
+	{
+		for (const TCHAR* Id : BSPvpForgeRules::HeroActions())
+		{
+			if (UBSInputBinder::IsKeyOf(Key, Id)) { return true; }
+		}
+		return false;
+	}
 	bool IsLeft(const FKey& Key) { return Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left; }
 	bool IsRight(const FKey& Key) { return Key == EKeys::Right || Key == EKeys::Gamepad_DPad_Right; }
 	bool IsUp(const FKey& Key) { return Key == EKeys::Up || Key == EKeys::Gamepad_DPad_Up; }
@@ -345,19 +354,19 @@ bool UBSPvpHudWidget::TakeForgeKey(const FKey& Key, bool bRepeat)
 	if (IsBack(Key))
 	{
 		if (!bRepeat) { CloseForge(); }
-		return !IsDash(Key); // une esquive reste une esquive
+		return !IsDash(Key) && !IsHeroKey(Key); // une esquive reste une esquive
 	}
 	// La molette choisit toujours, même réglée sur Interagir : elle ne se relâche jamais, l'appui tenu achèterait seul
 	const bool bWheel = Key == EKeys::MouseScrollUp || Key == EKeys::MouseScrollDown;
 	const bool bHand = !bWheel && UBSInputBinder::IsKeyOf(Key, TEXT("interact"));
 	if (bHand) { return Give(EBSPvpForgeKey::HoldDown); }
-	if (Key == EKeys::MiddleMouseButton) { return Give(EBSPvpForgeKey::Buy); }
+	if (!bWheel && IsHeroKey(Key)) { return false; } // flèches pour marcher, 1 pour une compétence : elles restent au héros
 	if (IsUp(Key) || Key == EKeys::MouseScrollUp) { return Give(EBSPvpForgeKey::Prev); }
 	if (IsDown(Key) || Key == EKeys::MouseScrollDown) { return Give(EBSPvpForgeKey::Next); }
 	if (IsLeft(Key)) { return Give(EBSPvpForgeKey::PrevPage); }
 	if (IsRight(Key)) { return Give(EBSPvpForgeKey::NextPage); }
 	const int32 Digit = DigitOf(Key);
-	if (Digit >= 0 && Digit < 3) { return Give(static_cast<EBSPvpForgeKey>(static_cast<int32>(EBSPvpForgeKey::BuyFirst) + Digit)); }
+	if (Digit >= 0 && Digit < 3) { return Give(static_cast<EBSPvpForgeKey>(static_cast<int32>(EBSPvpForgeKey::PickFirst) + Digit)); }
 	return false;
 }
 
@@ -711,6 +720,7 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 	Band->TakeKey = Out.OfferKey;
 	FBSPvpForge& Forges = Director->Forges();
 	Out.bForge = Forges.IsWorthOpening() && !Band->IsOpen() && !Smithy->IsOpen();
+	Out.bForgeOpen = Smithy->IsOpen();
 	Out.bForgeShut = !Forges.AccessOf(Me.Slot).IsOpen();
 	Out.ForgeKey = BSPvpScreensImpl::KeyName(TEXT("interact"), bPad, bPad ? TEXT("X") : TEXT("F"));
 	Smithy->BuyKey = Out.ForgeKey;

@@ -61,6 +61,13 @@ FString BSPvpForgeRules::NextBuy(const FBSForgeSheet& Sheet)
 	return Best ? Best->Action : FString();
 }
 
+const TArray<const TCHAR*>& BSPvpForgeRules::HeroActions()
+{
+	static const TArray<const TCHAR*> All = {TEXT("move_forward"), TEXT("move_back"), TEXT("move_left"), TEXT("move_right"), TEXT("jump"),
+		TEXT("dash"), TEXT("attack"), TEXT("skill"), TEXT("ultimate"), TEXT("look_left"), TEXT("look_right"), TEXT("look_up"), TEXT("look_down")};
+	return All;
+}
+
 TArray<FBSResourceAmount> BSPvpForgeRules::Useful(const TArray<FBSResourceAmount>& Gains)
 {
 	TArray<FBSResourceAmount> Out;

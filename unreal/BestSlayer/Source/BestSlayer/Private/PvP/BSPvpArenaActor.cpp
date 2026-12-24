@@ -4,6 +4,7 @@
 #include "Arena/BSArenaMeshBuilder.h"
 #include "BestSlayer.h"
 #include "Components/BoxComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
@@ -145,8 +146,7 @@ void ABSPvpArena::BuildCourt()
 
 void ABSPvpArena::CalmFonderie()
 {
-	// Braseros éteints près des Fanaux : leur orange volait le regard à la tour
-	const float Cold = Plan.Look.ForgeColdM * 100.f;
+	// Feux et vapeur éteints près des Fanaux : ils volaient le regard à la tour, ou passaient pour sa fumée
 	for (USceneComponent* Part : Built)
 	{
 		// Soleil de la porte du boss (décor modélisé) : forge éteinte, la fente prend le fer du battant
@@ -165,19 +165,25 @@ void ABSPvpArena::CalmFonderie()
 				if (M && M->GetName().EndsWith(TEXT("_Lueur"))) { Iron->SetMaterial(I, Fonte); }
 			}
 		}
+		if (UInstancedStaticMeshComponent* Set = Cast<UInstancedStaticMeshComponent>(Part))
+		{
+			for (const TCHAR* Module : {TEXT("vapeur"), TEXT("flamme"), TEXT("escarbilles")})
+			{
+				if (!Set->GetName().StartsWith(FString(TEXT("Decor_")) + Module)) { continue; }
+				for (int32 I = Set->GetInstanceCount() - 1; I >= 0; --I)
+				{
+					FTransform At;
+					if (Set->GetInstanceTransform(I, At, false) && Plan.Quiets(Module, At.GetLocation())) { Set->RemoveInstance(I); }
+				}
+			}
+			continue;
+		}
 		UPointLightComponent* Lamp = Cast<UPointLightComponent>(Part);
 		if (!Lamp || !Lamp->GetName().StartsWith(TEXT("Brasero")))
 		{
 			continue;
 		}
-		for (const FBSPvpCollider& C : Plan.Colliders)
-		{
-			if (C.Fanal >= 0 && C.Radius > 0.f && FVector::Dist2D(Lamp->GetRelativeLocation(), BSArenaSpace::ToUnreal(C.Center)) < Cold)
-			{
-				Lamp->SetVisibility(false);
-				break;
-			}
-		}
+		if (Plan.IsNearFanal(Lamp->GetRelativeLocation(), Plan.Look.ForgeColdM)) { Lamp->SetVisibility(false); }
 	}
 }
 

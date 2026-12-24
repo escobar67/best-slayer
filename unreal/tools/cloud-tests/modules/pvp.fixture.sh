@@ -37,6 +37,8 @@ with open(dst, "w", encoding="utf-8") as f:
         f.write("\t}},\n")
     f.write("}; return M; }\n}\n")
 PY
+# Cour et décor de la Fonderie : fixture partagée avec le module fonderie
+bash "$BS_HERE/modules/fonderie.fixture.sh"
 # Vagues, ennemis et cartes : fixture partagée avec le module vagues_elites (BSWaveTestData.h)
 bash "$BS_HERE/modules/vagues_elites.fixture.sh"
 # Textes français, tailles des images et largeurs des polices : fixture partagée avec le module menus

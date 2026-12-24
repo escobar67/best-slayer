@@ -133,6 +133,9 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Ennemi")
 	float AttackCooldownScale = 1.f;
 
+	/** Héros que ses explosions épargnent (Débordement : l'équipe qui l'a envoyé) ; vide : personne. */
+	TFunction<bool(const AActor& Hero)> SparesFromBlast;
+
 	UPROPERTY(BlueprintAssignable) FBSEnemyPhaseChanged OnPhaseChanged;
 	UPROPERTY(BlueprintAssignable) FBSEnemyDied OnDied;
 
@@ -294,7 +297,7 @@ protected:
 	int32 WedgeHeroes(float ReachCm, float HalfAngleDeg, float Damage, float KnockbackMS);
 
 	/**
-	 * Explosion : héros (et ennemis si bHurtEnemies) dans le rayon. Credit = source des coups portés aux ennemis
+	 * Explosion : héros (sauf ceux que SparesFromBlast épargne ; et ennemis si bHurtEnemies) dans le rayon. Credit = source des coups portés aux ennemis
 	 * (un héros : morts créditées à ce héros ; nul : l'ennemi lui-même, morts non créditées). Le décor met à couvert ; la
 	 * montée des dégâts des vagues (DamageScale) ne vaut que pour les héros.
 	 */

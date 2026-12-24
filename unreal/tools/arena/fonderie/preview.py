@@ -67,7 +67,7 @@ VIEWS = {
 }
 
 if DEBORDEMENT:
-    VIEWS = {"depart": ((-25, 2), 90, -10, True), "bord": ((-22, 26), 215, -10, False), "coin": ((-31, -31), 315, -14, False), "sol": ((-33, 12), 200, -28, False)}
+    VIEWS = {"depart": ((-25, 2), 90, -10, True), "bord": ((-22, 26), 215, -10, False), "coin": ((-31, -31), 315, -14, False), "sol": ((-33, 12), 200, -28, False), "fanal": ((-16, 4), 262, -6, False)}
 
 
 def lin(c):
@@ -443,6 +443,11 @@ def build_scene():
     subprocess.run(["bash", os.path.join(HERE, "placements.sh"), js] + ["debordement"] * DEBORDEMENT, check=True)
     with open(js) as f:
         plan = json.load(f)
+    if DEBORDEMENT:   # comme FBSDebordementLayout::Quiets : ni vapeur ni feu près des Fanaux (x de Godot = y d'Unreal)
+        fanal = court["layout"]["fanal_x"] * 100
+        near = {"vapeur": tame["steam_clear_m"], "flamme": tame["forge_cold_m"], "escarbilles": tame["forge_cold_m"], "Brazier": tame["forge_cold_m"]}
+        for part in ("placements", "lights"):
+            plan[part] = [p for p in plan[part] if math.hypot(p[1], abs(p[2]) - fanal) >= near.get(p[0], 0) * 100]
     kit = {o.name.split(".")[0]: o for o in import_glb(glb) if o.type == "MESH"}
     for o in kit.values():
         for i, m in enumerate(o.data.materials):

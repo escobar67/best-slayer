@@ -58,6 +58,8 @@ namespace BSPvpForgeRules
 	BESTSLAYER_API FString WhyClosed(const FBSPvpForgeSeen& Seen, const FBSPvpForgeConfig& Cfg);
 	/** Achat d'un bot : une mutation, sinon un renfort, sinon la voie déjà la plus avancée. Vide : rien à sa portée. */
 	BESTSLAYER_API FString NextBuy(const FBSForgeSheet& Sheet);
+	/** Actions que la forge ouverte laisse au héros, quelle que soit leur touche : déplacement, coups, caméra. */
+	BESTSLAYER_API const TArray<const TCHAR*>& HeroActions();
 	/** Butin qui sert en Débordement : cendre et poussière ne paient rien à la forge, elles encombreraient le sol. */
 	BESTSLAYER_API TArray<FBSResourceAmount> Useful(const TArray<FBSResourceAmount>& Gains);
 }

@@ -305,17 +305,24 @@ void FBSPvpForgeBand::Press(EBSPvpForgeKey Key)
 	if (Key == EBSPvpForgeKey::HoldDown)
 	{
 		HeldS = 0.f;
+		PressedS = 0.f;
 		return;
 	}
 	if (Key == EBSPvpForgeKey::HoldUp || Key == EBSPvpForgeKey::HoldUpClose)
 	{
-		const bool bTap = HeldS >= 0.f;
+		const bool bTap = HeldS >= 0.f && PressedS < BSPvpForgeBandImpl::HoldS;
 		HeldS = -1.f;
 		if (bTap && Key == EBSPvpForgeKey::HoldUp) { Cycle(); }
 		else if (bTap) { Close(); }
 		return;
 	}
-	Buy(Key == EBSPvpForgeKey::Buy ? Row : static_cast<int32>(Key) - static_cast<int32>(EBSPvpForgeKey::BuyFirst));
+	const int32 Pick = static_cast<int32>(Key) - static_cast<int32>(EBSPvpForgeKey::PickFirst);
+	if (Pages[Page].Rows.IsValidIndex(Pick))
+	{
+		const int32 OldRow = Row;
+		Row = Pick;
+		Land(Page, OldRow);
+	}
 }
 
 void FBSPvpForgeBand::Cycle()
@@ -332,19 +339,17 @@ void FBSPvpForgeBand::Cycle()
 	Land(OldPage, OldRow);
 }
 
-void FBSPvpForgeBand::Buy(int32 Index)
+void FBSPvpForgeBand::Buy()
 {
-	HeldS = -1.f; // un achat direct pendant l'appui ne doit pas en entraîner un second
 	if (LockS > 0.f || Pages[Page].bLeaving)
 	{
 		return;
 	}
-	if (!Pages[Page].Rows.IsValidIndex(Index))
+	if (!Pages[Page].Rows.IsValidIndex(Row))
 	{
 		return;
 	}
-	Row = Index;
-	const FBSForgeSheetRow& R = Pages[Page].Rows[Index];
+	const FBSForgeSheetRow& R = Pages[Page].Rows[Row];
 	if (!R.CanBuy())
 	{
 		NoteDenied();
@@ -366,13 +371,14 @@ void FBSPvpForgeBand::Tick(float Dt)
 	LockS = FMath::Max(LockS - Dt, 0.f);
 	BoughtLeft = FMath::Max(BoughtLeft - Dt, 0.f);
 	DeniedLeft = FMath::Max(DeniedLeft - Dt, 0.f);
+	PressedS += Dt;
 	if (HeldS >= 0.f && LockS <= 0.f)
 	{
 		HeldS += Dt;
 		if (HeldS >= HoldS)
 		{
 			HeldS = -1.f;
-			Buy(Row);
+			Buy();
 		}
 	}
 	for (int32 I = 0; I < 3; ++I) { Lift[I] = FMath::Clamp(Lift[I] + (I == Row ? Dt : -Dt) / 0.1f, 0.f, 1.f); }

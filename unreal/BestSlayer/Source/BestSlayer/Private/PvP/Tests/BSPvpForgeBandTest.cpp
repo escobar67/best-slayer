@@ -38,6 +38,14 @@ namespace BSPvpForgeBandUtil
 	{
 		return C.bBadNumber ? FString("sommet") : (!C.Outside().IsEmpty() ? C.Outside() : (!C.RawKey().IsEmpty() ? C.RawKey() : (C.Missing.Num() > 0 ? C.Missing[0] : C.Overlap())));
 	}
+	/** Touche Interagir tenue le temps de forger, puis relâchée. */
+	inline FString Forge(FBSPvpForgeBand& B)
+	{
+		B.Press(EBSPvpForgeKey::HoldDown);
+		Wait(B, 0.45f);
+		B.Press(EBSPvpForgeKey::HoldUpClose);
+		return B.TakeAsk();
+	}
 	/** Même achat que FBSPvpForge::Ask. */
 	inline bool Serve(BSForgeTestUtil::FForgeRun& R, FBSPvpForgeBand& B, const FString& Want)
 	{
@@ -61,17 +69,21 @@ BS_TEST(FBSPvpForgeBandBuyTest, "BestSlayer.PvP.ForgeEnBande")
 	// Act / Assert
 	BS_TRUE("s'ouvre sur ce qui se paie", B.IsOpen() && Row(B).CanBuy());
 	BS_EQ("sans sève, pas de page d'objet", B.GetPages().Num(), 2);
-	B.Press(EBSPvpForgeKey::Buy);
+	B.Press(EBSPvpForgeKey::HoldDown);
+	Wait(B, 0.4f);
 	BS_TRUE("l'appui qui ouvre n'achète pas", B.TakeAsk().IsEmpty());
+	B.Press(EBSPvpForgeKey::PickSecond);
 	Wait(B, 0.5f);
+	BS_TRUE("un chiffre choisit sa carte et n'achète rien", B.Selected() == 1 && B.TakeAsk().IsEmpty());
+	B.Press(EBSPvpForgeKey::PickFirst);
 	const int32 Rank = Row(B).Rank;
 	const FString Id = Row(B).Id;
-	B.Press(EBSPvpForgeKey::Buy);
-	const FString Want = B.TakeAsk();
+	const FString Want = Forge(B);
 	BS_TRUE("demande au format de la forge, une fois", Want.StartsWith(TEXT("track:")) && B.TakeAsk().IsEmpty());
 	BS_TRUE("achat fait", Serve(R, B, Want));
 	BS_TRUE("même carte, un rang de plus", Row(B).Id == Id && Row(B).Rank == Rank + 1);
-	B.Press(EBSPvpForgeKey::Buy);
+	B.Press(EBSPvpForgeKey::HoldDown);
+	Wait(B, 0.2f);
 	BS_TRUE("double appui : un seul achat", B.TakeAsk().IsEmpty());
 	// La molette passe d'une page à l'autre et s'arrête au bout
 	for (int32 I = 0; I < 12; ++I) { B.Press(EBSPvpForgeKey::Next); }
@@ -80,7 +92,7 @@ BS_TEST(FBSPvpForgeBandBuyTest, "BestSlayer.PvP.ForgeEnBande")
 	BS_TRUE("première carte", B.PageIndex() == 0 && B.Selected() == 0);
 	B.Close();
 	B.Press(EBSPvpForgeKey::Next);
-	B.Press(EBSPvpForgeKey::Buy);
+	Forge(B);
 	BS_TRUE("fermée : plus aucune commande", !B.IsOpen() && B.TakeAsk().IsEmpty());
 	BS_PASS;
 }
@@ -96,12 +108,13 @@ BS_TEST(FBSPvpForgeBandDenyTest, "BestSlayer.PvP.ForgeRefus")
 	Wait(B, 0.5f);
 	B.TakeSounds();
 	// Act
-	B.Press(EBSPvpForgeKey::BuySecond);
+	B.Press(EBSPvpForgeKey::PickSecond);
+	const FString Asked = Forge(B);
 	const TArray<FString> Heard = B.TakeSounds();
 	BSPvpRec::FCanvas C;
 	B.Draw(C, FBSPvpHudConfig::Load(BSPvpTestData::Hud()).Pal, false);
 	// Assert
-	BS_TRUE("rien n'est demandé, la carte visée est choisie", B.TakeAsk().IsEmpty() && B.Selected() == 1);
+	BS_TRUE("rien n'est demandé, la carte visée est choisie", Asked.IsEmpty() && B.Selected() == 1);
 	BS_TRUE("un refus s'entend", Heard.Contains(TEXT("ui.refuse")));
 	BS_TRUE("et dit ce qui manque", C.HasText(TEXT("Or manquant : ")));
 	BS_PASS;
@@ -120,8 +133,8 @@ BS_TEST(FBSPvpForgeBandEnchantTest, "BestSlayer.PvP.ForgeRenfort")
 	// Act
 	BS_EQ("arme, mutations, enchantement", B.GetPages().Num(), 3);
 	BS_TRUE("s'ouvre sur l'objet", B.GetPages()[B.PageIndex()].ItemId == TEXT("lame_aiguisee"));
-	B.Press(EBSPvpForgeKey::BuyThird);
-	const FString Want = B.TakeAsk();
+	B.Press(EBSPvpForgeKey::PickThird);
+	const FString Want = Forge(B);
 	// Assert
 	BS_TRUE("objet et renfort dans la demande", Want.StartsWith(TEXT("lame_aiguisee|")));
 	BS_TRUE("enchantement posé : la carte reste le temps de le voir", Serve(R, B, Want) && B.GetPages().Num() == 3 && Row(B).bDone);
@@ -129,9 +142,7 @@ BS_TEST(FBSPvpForgeBandEnchantTest, "BestSlayer.PvP.ForgeRenfort")
 	B.Draw(C, FBSPvpHudConfig::Load(BSPvpTestData::Hud()).Pal, false);
 	BS_TRUE("et le dit", C.HasText(TEXT("Enchantement posé")) && Fault(C).IsEmpty());
 	B.Refresh(R.Build()); // de l'or ramassé pendant l'éclat
-	Wait(B, 0.4f);
-	B.Press(EBSPvpForgeKey::BuyFirst);
-	BS_TRUE("rien ne s'y rachète", B.TakeAsk().IsEmpty() && B.GetPages().Num() == 3);
+	BS_TRUE("rien ne s'y rachète", Forge(B).IsEmpty() && B.GetPages().Num() == 3);
 	Wait(B, 0.5f);
 	BS_TRUE("puis sa page s'en va", B.IsOpen() && B.GetPages().Num() == 2);
 	BS_PASS;
@@ -173,14 +184,15 @@ BS_TEST(FBSPvpForgeBandPagesTest, "BestSlayer.PvP.ForgePages")
 	BS_TRUE("rouvre sur la même page et la même carte", B.GetPages()[B.PageIndex()].ItemId == Item && B.Selected() == Card);
 	// Enchanté : l'objet suivant prend sa place, sans changer de page
 	Wait(B, 0.5f);
-	B.Press(EBSPvpForgeKey::BuyFirst);
-	BS_TRUE("enchantement posé", Serve(R, B, B.TakeAsk()) && Row(B).bDone && B.GetPages().Num() == 3);
+	B.Press(EBSPvpForgeKey::PickFirst);
+	BS_TRUE("enchantement posé", Serve(R, B, Forge(B)) && Row(B).bDone && B.GetPages().Num() == 3);
 	int32 Early = 0;
 	for (int32 I = 0; I < 60; ++I)
 	{
 		// F martelé : rien ne s'achète tant que la nouvelle carte n'a pas été vue
 		if (B.GetPages()[2].ItemId != Item && Early == 0) { Early = I; }
-		if (I % 4 == 0 && (Early == 0 || I - Early < 24)) { B.Press(EBSPvpForgeKey::Buy); }
+		if (I % 4 == 0) { B.Press(I % 8 == 0 ? EBSPvpForgeKey::HoldDown : EBSPvpForgeKey::HoldUp); }
+		if (I % 4 == 2) { B.Press(EBSPvpForgeKey::PickFirst); }
 		BS_TRUE("aucun achat à l'aveugle", B.TakeAsk().IsEmpty());
 		B.Tick(Dt);
 	}
@@ -237,13 +249,12 @@ BS_TEST(FBSPvpForgeBandPadTest, "BestSlayer.PvP.ForgeManette")
 	B.Press(EBSPvpForgeKey::HoldDown);
 	Wait(B, 1.f);
 	BS_TRUE("achat fait après le verrou", !B.TakeAsk().IsEmpty());
-	// Achat direct pendant l'appui : un seul achat
+	// Un chiffre pendant l'appui : il change de carte, l'appui ne vaut plus rien
 	Wait(B, 1.f);
 	B.Press(EBSPvpForgeKey::HoldDown);
-	B.Press(EBSPvpForgeKey::BuySecond);
-	BS_TRUE("achat direct", !B.TakeAsk().IsEmpty());
+	B.Press(B.Selected() == 1 ? EBSPvpForgeKey::PickFirst : EBSPvpForgeKey::PickSecond);
 	Wait(B, 1.5f);
-	BS_TRUE("pas de second achat", B.TakeAsk().IsEmpty());
+	BS_TRUE("rien ne s'achète", B.TakeAsk().IsEmpty());
 	// Clavier : la touche brève ferme, comme en solo
 	B.Press(EBSPvpForgeKey::HoldUpClose);
 	BS_TRUE("relâcher après l'achat ne ferme pas", B.IsOpen());
@@ -369,12 +380,22 @@ BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
 		}
 		FBSPvpVitalsFrame Busy = F;
 		Busy.bForge = false;
+		Busy.bForgeOpen = true;
+		for (const FVector2D& Way : {FVector2D(1.0, 0.0), FVector2D(1.0, -0.45), FVector2D(0.9, 0.6), FVector2D(-1.0, 0.1)})
+		{
+			FBSMatchThreat Danger;
+			Danger.Kind = Way.Y == 0.0 ? FBSMatchThreat::EKind::Windup : FBSMatchThreat::EKind::Shot;
+			Danger.Way = Way.GetSafeNormal();
+			Danger.DistM = 5.f;
+			Busy.Threats.Add(Danger);
+		}
 		Busy.Offers = 0;
 		Busy.Purse.Reset();
 		V.Update(1.f / 60.f, Busy);
 		for (const float W : {1920.f, 1440.f, 2520.f})
 		{
 			BSPvpRec::FCanvas All(W);
+			V.DrawWorld(All);
 			BSPvpHudView::Draw(All, Top);
 			V.DrawScreen(All);
 			B.Draw(All, Top.Cfg.Pal, false);
@@ -382,6 +403,15 @@ BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
 			const FString Clash = Fault(All);
 			if (!Clash.IsEmpty()) { std::printf("        forge en combat @%d : %s\n", static_cast<int>(W), *Clash); }
 			BS_TRUE("la bande ne couvre rien du HUD", Clash.IsEmpty());
+			for (int32 I = 0; I < 64; ++I)
+			{
+				// Le danger reste signalé à gauche du panneau, dans la bonne direction, hors du viseur
+				const FVector2D Way(FMath::Cos(2.0 * PI * I / 64.0), FMath::Sin(2.0 * PI * I / 64.0));
+				const FBSMenuPoint At = FBSPvpVitals::ThreatAt(W, Way, FBSPvpForgeBand::Bounds(W).X);
+				const FVector2D Off(At.X - W * 0.5f, At.Y - 540.f);
+				BS_TRUE("flèche hors du panneau", At.X + 30.f <= FBSPvpForgeBand::Bounds(W).X);
+				BS_TRUE("dans l'axe du danger, hors du viseur", (Off.GetSafeNormal() - Way).Size() < 0.01 && Off.Size() > 230.0);
+			}
 			BS_TRUE("ni les capacités", FBSPvpForgeBand::Bounds(W).Bottom() <= V.SkillsRect(W).Y);
 		}
 		V.Update(1.f / 60.f, F);

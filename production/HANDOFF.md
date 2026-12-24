@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **Débordement, dix écarts du contrôle AAA** (E100 à E102, H64, V97, R76, S46, U105 à U107 ;
+  V-67 à V-70). `ABSEnemyBase::SparesFromBlast` (vide hors PvP) épargne l'équipe de l'envoyeur ; XP divisée par 1,6 à deux au lieu de 2 ; la fosse n'est plus
+  dans la vue des monstres d'une moitié (`BSDebordementRules::Sees`) ; `FBSDebordementLayout::Quiets` dit quels modules retirer près des Fanaux.
+  Tests : `run.sh pvp`. **Attend le PC** : MSVC ; un Pétard envoyé qui explose entre un héros rouge et un bleu ; couleur des repères d'arrivée ; les deux Fanaux sans fumée.
 - 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **forge dans les moitiés du Débordement et sol de l'arène** (V-61 à V-66, V-48 remplacée ;
   U77, V80, R53). Règles pures `BSPvpForgeRules`, places `BSPvpForgeSeat`, forges des quatre combattants `FBSPvpForge` (`ABSPvpDirector::Forges()`), réglages
   `Data/pvp_forge.json`. L'écran est un étal étroit à droite (`BSPvpForgeBand`), héros et HUD visibles. Butin par équipe : `FBSRunProgression::LootParty`,

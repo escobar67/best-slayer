@@ -641,7 +641,8 @@ void ABSEnemyBase::Blast(const FVector& Center, float RadiusCm, float Damage, bo
 				Enemy->ApplyResolvedHit(Resolved, KnockbackMS, Center, true, Credit ? Credit : this);
 			}
 		}
-		else if (!Actor->ActorHasTag(TEXT("Enemy"))) // le boss n'est pas touché par les explosions des siens
+		// Ni le boss, ni l'équipe qui a envoyé ce monstre (Débordement) ne sont touchés
+		else if (!Actor->ActorHasTag(TEXT("Enemy")) && !(SparesFromBlast && SparesFromBlast(*Actor)))
 		{
 			HitHero(Actor, Damage, KnockbackMS, Center, true);
 		}
