@@ -7,6 +7,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
@@ -471,6 +472,13 @@ void UBSRosterPresenter::TickProps()
 			Show->GetWalls(Spread, Drop);
 			Carry = Show->GetBodyOffsetM() * 100.0;
 		}
+		// En course, ils avancent et se penchent avec le buste au lieu de rester derrière lui
+		const UBSClipAnimInstance* Lively = Presenter->Anim();
+		const FBSBodyDriver* Living = Lively && Lively->Body().IsActive() ? &Lively->Body() : nullptr;
+		const double RunCm = Living ? FMath::Clamp(FVector::DotProduct(Living->Input.Velocity, Body->GetActorForwardVector().GetSafeNormal2D()), 0.0, Living->Setup->Config.Gait.RefSpeedMS * 100.0) : 0.0;
+		const bool bRuns = Living && Living->Input.bGround && Living->Input.Kind == EBSBodyClip::Loco && Spread >= 1.f;
+		const float CarryTo = bRuns ? static_cast<float>(RunCm / FMath::Max(Living->Setup->Config.Gait.RefSpeedMS * 100.0, 1.0)) : 0.f;
+		PropCarry = FMath::FInterpTo(PropCarry, CarryTo, Body->GetWorld()->GetDeltaSeconds(), 9.f);
 		const double Feet = Body->GetActorLocation().Z - Body->GetSimpleCollisionHalfHeight();
 		const FVector Ahead = Body->GetActorForwardVector().GetSafeNormal2D();
 		const FVector Right(-Ahead.Y, Ahead.X, 0.0);
@@ -494,7 +502,11 @@ void UBSRosterPresenter::TickProps()
 				Roll = Hand * 77.f * Drop;
 			}
 			if (!bFlying) { At += Carry; }
-			PlaceProp(Side, At, FRotator(0.f, static_cast<float>(Body->GetActorRotation().Yaw) + Spin, Roll), Stature);
+			PropHeld[Side] = FMath::FInterpTo(PropHeld[Side], bFlying ? 0.f : 1.f, Body->GetWorld()->GetDeltaSeconds(), 14.f);
+			const float Lead = Living ? PropCarry * PropHeld[Side] : 0.f;
+			if (Living) { At += Ahead * (Living->Setup->Config.CarryForwardM * 100.0 * Lead); }
+			const float Bow = Living ? -Living->Setup->Config.CarryPitchDeg * Lead : 0.f;
+			PlaceProp(Side, At, FRotator(Bow, static_cast<float>(Body->GetActorRotation().Yaw) + Spin, Roll), Stature);
 		}
 		return;
 	}
