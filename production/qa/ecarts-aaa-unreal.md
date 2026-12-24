@@ -95,6 +95,8 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Lot | Note | Résultat |
 |---|---|---|
 | Effets, `8750e1af` (PR 540) : foule ; héros ; zones ; boss ; objets | **7 ; 7 ; 6 ; 6,5 ; 7** | V74 à V76 tenus ; V77 à corriger AVANT fusion |
+| Cour des Astres Morts, `a8c27233` (PR 522) : jeu ; décor ; lumière ; lisibilité | **7 ; 7 ; 7 ; 7** | première relecture, fusion conseillée ; maximum sans Unreal |
+| Cour de jour ; observatoire ; solidité technique | **6 ; 6 ; 6** | E70, R61, R62, R65 à reprendre |
 
 **Tour 14, 2026-12-24** (`unreal-aaa-2026-12-24-tour14/`) :
 
@@ -337,6 +339,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E64](unreal-aaa-2026-12-24-tour14/1-coop-joueur.md) | Coop, invité : ennemis figés puis qui sautent sur liaison dégradée | Réseau et coop | probable |  | ouvert |
 | [E65](unreal-aaa-2026-12-24-tour14/1-coop-joueur.md) | Coop, invité : autel et marchand en formes simples | Réseau et coop | certain |  | ouvert |
 | [E66](unreal-aaa-2026-12-24-tour14/2-coop-regles.md) | Coop : de gros paquets peuvent bloquer l'hôte sous Windows | Réseau et coop | probable |  | ouvert |
+| [E70](unreal-aaa-2026-12-24-tour15/2-cour.md) | Observatoire et combat contre l'Astrarique absents de l'accueil | Cour des Astres | certain |  | ouvert |
 | [R06](unreal-aaa-2026-12-22/1-rendu.md) | Grain en blocs | Fonderie | certain |  | partiel : réglé, à juger sur PC (aa729757) |
 | [R11](unreal-aaa-2026-12-22/1-rendu.md) | Alcôves éclairées sans source visible | Fonderie | certain |  | partiel : lampes là, mais blanches (R42) (aa729757) |
 | [R20](unreal-aaa-2026-12-22/1-rendu.md) | Jambes du héros perdues dans le sol | Fonderie | probable |  | partiel : bottes encore proches du sol en clarté (aa729757) |
@@ -348,6 +351,10 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R43](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Porte du boss nue | Fonderie | certain |  | ouvert |
 | [R44](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Arcades répétées et nuages flous | Fonderie | certain |  | ouvert |
 | [R45](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Coût du matériau du sol jamais mesuré | Fonderie | probable |  | ouvert |
+| [R60](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour de nuit : ennemis presque de la valeur du sol | Cour des Astres | probable |  | ouvert |
+| [R61](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour de jour : sol en grand aplat gris | Cour des Astres | certain |  | ouvert |
+| [R62](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour : ouest et sud se ressemblent | Cour des Astres | certain |  | ouvert |
+| [R65](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour : coût de rendu jamais mesuré, huit braseros avec ombres | Cour des Astres | probable |  | ouvert |
 | [S14](unreal-aaa-2026-12-22/7-sons.md) | Survoler, choisir et ouvrir les cartes utilisent le même fichier | Son | certain |  | ouvert |
 | [S16](unreal-aaa-2026-12-22/7-sons.md) | Aucune alerte sonore de vie basse | Son | certain |  | ouvert |
 | [S40](unreal-aaa-2026-12-24-tour14/1-coop-joueur.md) | Coop, invité : sons d'alerte propres aux boss absents | Réseau et coop | certain |  | ouvert |
@@ -375,6 +382,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [V72](unreal-aaa-2026-12-24-tour14/1-coop-joueur.md) | Coop, invité : éclat d'atterrissage du Volant avant son corps | Réseau et coop | certain |  | ouvert |
 | [V73](unreal-aaa-2026-12-24-tour14/1-coop-joueur.md) | Coop, invité : portes et portails de vague jamais ouverts | Réseau et coop | certain |  | ouvert |
 | [V78](unreal-aaa-2026-12-24-tour15/1-effets.md) | Embrasement final des zones brûlé en blanc | Effets | certain |  | ouvert |
+| [V79](unreal-aaa-2026-12-24-tour15/2-cour.md) | Zones de danger : réglage de jour de Godot non porté | Effets | probable |  | ouvert |
 | [E09](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Corps en aplat uni et ennemis noyés dans l'ombre | Effets | certain |  | à revoir en jeu |
 | [B04](unreal-aaa-2026-12-22/4-boss.md) | La zone dessinée est plus petite que la zone qui frappe | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [B05](unreal-aaa-2026-12-22/4-boss.md) (= S03) | Pas de présence sonore continue | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
@@ -544,6 +552,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R46](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Kit hors LFS et fichiers générés non ignorés par git | Fonderie | certain |  | ouvert |
 | [R47](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Teintes saumon et rouge orangé près des feux | Fonderie | certain |  | ouvert |
 | [R48](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Textes en retard sur les valeurs | Fonderie | certain |  | ouvert |
+| [R63](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour de jour : croissant éteint | Cour des Astres | certain |  | ouvert |
+| [R64](unreal-aaa-2026-12-24-tour15/2-cour.md) | Observatoire : horizon vide au sud | Cour des Astres | certain |  | ouvert |
 | [S11](unreal-aaa-2026-12-22/7-sons.md) | Portail de Faille sans bourdonnement | Son | certain |  | ouvert |
 | [U49](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Texte moins lisible pendant le déblocage d'une mutation | Hub et forge | certain |  | ouvert |
 | [U50](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Icônes de renfort empruntées ou ambiguës | Hub et forge | certain |  | ouvert |

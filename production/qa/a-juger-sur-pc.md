@@ -63,6 +63,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P36 | Tests `BestSlayer.PvP` complets, puis Ressac et Citadelle inversée près du Fanal | Fanal et héros adverse immobiles, monstres attirés ; flèches vues avant le coup | H60, U60 |
 | P37 | 60 ennemis, Tank au contact, coup final en foule, `stat unit` affiché | les deux côtés du cône du Tank se voient ; temps d'image noté ; aucune pierre ne change d'un coup | V63, V69, V71 |
 | P38 | Coop à deux PC, liaison simulée à 30, 80 et 150 ms, une partie complète côté invité, puis coupure et retour | esquives justes à 80 ms ; repères et sons comme chez l'hôte ; alliés reconnus à 15 m ; aucun PV perdu au retour | U42, E62 à E68, S38 à S41, U66 à U70 |
+| P39 | Cour de nuit, de jour (`-BSMap=cour`, `cour_jour`) et observatoire : une vague face à l'ouest, chaque couleur de zone, sortie du boss par la vraie porte, `stat unit` | faucheur et tireur repérés à 12 m ; zones lisibles à 15 m de jour ; 60 images par seconde avec 60 ennemis | R60 à R65, V79, E70 |
 
 ## Rang 5 : tutoriel et entraînement
 
