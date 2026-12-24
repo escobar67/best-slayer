@@ -93,6 +93,7 @@ public:
 	ABSPetard();
 
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Pétard") float GetBlastRadiusCm() const { return Brain.T.Radius; }
+	virtual float GetFuseLeft() const override { return bFuseLit && !IsDead() ? FMath::Max(WindupDuration - PhaseTime, 0.f) : -1.f; }
 
 	/** Un tic de mèche (son de minuterie, étincelle) ; bFirst = la mèche s'allume. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Pétard") void BP_OnFuseTick(bool bFirst, float Progress);

@@ -168,7 +168,9 @@
 				"near": 0.0,
 				"far": 8.0,
 				"half_angle": 32.0,
-				"ally_push": 19.0
+				"ally_push": 19.0,
+				"ally_fuse_min": 0.4,
+				"ally_settle": 0.25
 			}
 		},
 		"soigneur": {

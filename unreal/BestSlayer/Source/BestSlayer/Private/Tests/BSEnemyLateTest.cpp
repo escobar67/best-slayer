@@ -604,6 +604,23 @@ BS_TEST(FBSEchoFromAirTest, "BestSlayer.EnemiesLate.EchoOfFlyingElite")
 	BS_PASS;
 }
 
+BS_TEST(FBSGustFuseTest, "BestSlayer.EnemiesLate.GustThrowsLitFuses")
+{
+	const FBSLateTuning T = LT::Late("volant");
+	constexpr float Decay = 30.f; // ABSEnemyBase::KnockbackDecayMS2
+	BS_NEAR("mèche éteinte : il reste où il est", BSLateRules::GustPushMS(T, -1.f, Decay), 0.0, 1e-6);
+	BS_NEAR("sur le point d'exploser : il n'est pas lancé", BSLateRules::GustPushMS(T, 0.39f, Decay), 0.0, 1e-6);
+	for (const float Fuse : {0.4f, 0.7f, 1.05f})
+	{
+		float V = BSLateRules::GustPushMS(T, Fuse, Decay), Far = 0.f, S = 0.f;
+		BS_TRUE("allumé, il part", V > 0.f && V <= T.AllyPushMS);
+		for (; V > 0.f; S += LT::Dt) { V = FMath::Max(V - Decay * LT::Dt, 0.f); Far += V * LT::Dt; }
+		std::printf("  mesure : mèche de %.2f s, lancé à %.1f m, arrêté %.2f s avant d'exploser\n", Fuse, Far, Fuse - S);
+		BS_TRUE("arrêté avant d'exploser", Fuse - S >= 0.2f);
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSLateGaitTest, "BestSlayer.EnemiesLate.GaitIsSteady")
 {
 	using EGait = BSEnemyRules::EGait;

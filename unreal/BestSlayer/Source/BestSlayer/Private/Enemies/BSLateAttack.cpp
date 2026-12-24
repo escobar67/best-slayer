@@ -130,6 +130,15 @@ void BSLateRules::ViseAxis(const FBSLateTuning& T, const FVector& Self, const FV
 	OutOrigin = FVector(Hero.X, Hero.Y, Self.Z) - OutDir * static_cast<double>(T.Far * 0.55f);
 }
 
+float BSLateRules::GustPushMS(const FBSLateTuning& T, float FuseLeftS, float DecayMS2)
+{
+	if (FuseLeftS < 0.f || FuseLeftS < T.AllyFuseMin)
+	{
+		return 0.f;
+	}
+	return FMath::Clamp((FuseLeftS - T.AllySettleS) * DecayMS2, 0.f, T.AllyPushMS);
+}
+
 double BSLateRules::GapToSegment(const FVector& P, const FVector& A, const FVector& B)
 {
 	const FVector Ab = BSLateDetail::Level(B - A);

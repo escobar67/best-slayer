@@ -794,18 +794,19 @@ void ABSVolant::PerformLate(const FBSEnemyIntent& Intent)
 	{
 		return;
 	}
-	// Les Pétards pris dans le souffle partent avec : la mèche allumée arrive sur le héros
+	// Les Pétards allumés pris dans le souffle partent avec : la mèche arrive sur le héros
 	const TArray<FBSAttackZone> Zones = LateZones();
 	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
 	{
-		if (It->GetLateKind() != EBSLateKind::FourFuses || It->IsDead())
+		const float PushMS = It->IsDead() ? 0.f : BSLateRules::GustPushMS(Late.T, It->GetFuseLeft(), It->KnockbackDecayMS2);
+		if (PushMS <= 0.f)
 		{
 			continue;
 		}
 		const FVector Feet = It->GetFeet();
 		if (Zones.ContainsByPredicate([&Feet](const FBSAttackZone& Zone) { return Zone.Contains(Feet); }))
 		{
-			It->Shove(FVector(Feet.X - LateOrigin().X, Feet.Y - LateOrigin().Y, 0.0).GetSafeNormal() * BSUnits::Meters(Late.T.AllyPushMS));
+			It->Shove(FVector(Feet.X - LateOrigin().X, Feet.Y - LateOrigin().Y, 0.0).GetSafeNormal() * BSUnits::Meters(PushMS));
 		}
 	}
 }

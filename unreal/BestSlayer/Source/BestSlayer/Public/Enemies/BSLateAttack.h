@@ -105,6 +105,9 @@ struct BESTSLAYER_API FBSLateTuning
 	float RehitS = 0.8f;
 	/** Volant : élan donné aux Pétards allumés (m/s). */
 	float AllyPushMS = 0.f;
+	/** Mèche restante sous laquelle il ne le pousse plus, et temps où le Pétard doit être arrêté avant d'exploser (s). */
+	float AllyFuseMin = 0.f;
+	float AllySettleS = 0.f;
 
 	template <typename FGetter>
 	static FBSLateTuning FromData(EBSLateKind Kind, FGetter&& Get)
@@ -136,6 +139,8 @@ struct BESTSLAYER_API FBSLateTuning
 		T.SnapLength = Get(TEXT("late_attack.snap_length"), 13.f) * 100.f;
 		T.RehitS = Get(TEXT("late_attack.rehit"), 0.8f);
 		T.AllyPushMS = Get(TEXT("late_attack.ally_push"), 0.f);
+		T.AllyFuseMin = Get(TEXT("late_attack.ally_fuse_min"), 0.f);
+		T.AllySettleS = Get(TEXT("late_attack.ally_settle"), 0.f);
 		return T;
 	}
 };
@@ -160,6 +165,12 @@ namespace BSLateRules
 
 	/** Soigneur : l'allié dont le fil passe le plus près du héros ; -1 si aucun n'est à bonne distance. */
 	BESTSLAYER_API int32 WireAlly(const FBSLateTuning& T, const FVector& Self, const FVector& Hero, const TArray<FBSLateAlly>& Allies);
+
+	/**
+	 * Coup d'aile : élan (m/s) donné à un Pétard dont la mèche a encore FuseLeftS ; négatif : pas allumée. DecayMS2 : freinage
+	 * d'un corps poussé. Il s'arrête avant d'exploser : on a le temps de lire où.
+	 */
+	BESTSLAYER_API float GustPushMS(const FBSLateTuning& T, float FuseLeftS, float DecayMS2);
 
 	/** Distance au sol d'un point au segment A-B. */
 	BESTSLAYER_API double GapToSegment(const FVector& P, const FVector& A, const FVector& B);

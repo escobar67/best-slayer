@@ -205,6 +205,9 @@ public:
 	/** Allié au bout du fil du Soigneur, choisi ici ou reçu de l'hôte. */
 	void TieWire(ABSEnemyBase* Ally) { LateAlly = Ally; }
 
+	/** Mèche restante d'un Pétard allumé (s) ; négatif : rien ne brûle. */
+	virtual float GetFuseLeft() const { return -1.f; }
+
 	/** Élan donné par un allié (coup d'aile du Volant), à plat, cm/s : la poussée la plus forte gagne. */
 	void Shove(const FVector& PushCmS);
 
