@@ -52,3 +52,8 @@ aaa 14/14, vfx 24/24, match_effets 5/5, match, breche, severe, demain9 et combat
 
 ## Limites
 Aperçu approché : ni flou lumineux, ni exposition, ni ombres d'Unreal. Pas de fréquence d'images. C07 et l'option photosensible lus dans le code seulement.
+
+## Suite, tête 8379d02c (relue par le fil de contrôle)
+- V61 tenu : onde de la Fonte et four en orange, griffes et pilon rouges ; image des deux ondes regardée.
+- V62 tenu : une pierre du héros n'évince plus une pierre ennemie ; test avec disque, Citadelle et onde de Brèche.
+- Tests vfx 26/26, aaa 14/14. Fusion conseillée ; conflit simple dans `unreal/DECISIONS.md`. Boss remontés à 6,5.
