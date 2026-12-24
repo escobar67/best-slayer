@@ -334,6 +334,7 @@ void FBSPvpForgeBand::Cycle()
 
 void FBSPvpForgeBand::Buy(int32 Index)
 {
+	HeldS = -1.f; // un achat direct pendant l'appui ne doit pas en entraîner un second
 	if (LockS > 0.f || Pages[Page].bLeaving)
 	{
 		return;
@@ -648,7 +649,7 @@ void FBSPvpForgeBand::DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, const 
 		{bPad ? Hand : Texts->Get(TEXT("pvp.band.wheel")), Texts->Get(TEXT("pvp.band.change"))},
 		{Texts->Get(bPad ? TEXT("pvp.forge.pad_pages") : TEXT("pvp.forge.key_pages")), Texts->Get(TEXT("pvp.forge.page"))},
 		{BSPvpText::Fill(Texts->Get(TEXT("pvp.forge.held")), {{TEXT("key"), Hand}}), Texts->Get(TEXT("pvp.forge.buy"))},
-		{bPad ? Texts->Get(TEXT("end.pad_hub")) : Hand, Texts->Get(bPad ? TEXT("pvp.forge.dodge") : TEXT("pvp.forge.leave"))}};
+		{bPad ? Texts->Get(TEXT("pvp.forge.pad_leave")) : Hand, Texts->Get(TEXT("pvp.forge.leave"))}};
 	const float RowH = BSPvpDraw::KeycapHeight(HelpPx) + 5.f;
 	const FBSMenuRect R{At.X, At.Y, PanelW, 2.f * RowH + 11.f};
 	BSPvpDraw::Plate(C, R, 8.f, Pal, 0.8f);

@@ -391,7 +391,7 @@ void BSPvpText::Complete(FBSMenuTexts& Texts)
 		{TEXT("pvp.forge.res_sap"), TEXT("Sève manquante")},
 		{TEXT("pvp.forge.buy"), TEXT("forger")},
 		{TEXT("pvp.forge.leave"), TEXT("fermer")},
-		{TEXT("pvp.forge.dodge"), TEXT("fermer, esquiver")},
+		{TEXT("pvp.forge.pad_leave"), TEXT("START")},
 		{TEXT("pvp.forge.page"), TEXT("page")},
 		{TEXT("pvp.forge.key_pages"), TEXT("← →")},
 		{TEXT("pvp.forge.pad_pages"), TEXT("CROIX ← →")},

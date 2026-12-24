@@ -347,7 +347,9 @@ bool UBSPvpHudWidget::TakeForgeKey(const FKey& Key, bool bRepeat)
 		if (!bRepeat) { CloseForge(); }
 		return !IsDash(Key); // une esquive reste une esquive
 	}
-	const bool bHand = UBSInputBinder::IsKeyOf(Key, TEXT("interact"));
+	// La molette choisit toujours, même réglée sur Interagir : elle ne se relâche jamais, l'appui tenu achèterait seul
+	const bool bWheel = Key == EKeys::MouseScrollUp || Key == EKeys::MouseScrollDown;
+	const bool bHand = !bWheel && UBSInputBinder::IsKeyOf(Key, TEXT("interact"));
 	if (bHand) { return Give(EBSPvpForgeKey::HoldDown); }
 	if (Key == EKeys::MiddleMouseButton) { return Give(EBSPvpForgeKey::Buy); }
 	if (IsUp(Key) || Key == EKeys::MouseScrollUp) { return Give(EBSPvpForgeKey::Prev); }

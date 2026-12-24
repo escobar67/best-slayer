@@ -237,6 +237,13 @@ BS_TEST(FBSPvpForgeBandPadTest, "BestSlayer.PvP.ForgeManette")
 	B.Press(EBSPvpForgeKey::HoldDown);
 	Wait(B, 1.f);
 	BS_TRUE("achat fait après le verrou", !B.TakeAsk().IsEmpty());
+	// Achat direct pendant l'appui : un seul achat
+	Wait(B, 1.f);
+	B.Press(EBSPvpForgeKey::HoldDown);
+	B.Press(EBSPvpForgeKey::BuySecond);
+	BS_TRUE("achat direct", !B.TakeAsk().IsEmpty());
+	Wait(B, 1.5f);
+	BS_TRUE("pas de second achat", B.TakeAsk().IsEmpty());
 	// Clavier : la touche brève ferme, comme en solo
 	B.Press(EBSPvpForgeKey::HoldUpClose);
 	BS_TRUE("relâcher après l'achat ne ferme pas", B.IsOpen());
