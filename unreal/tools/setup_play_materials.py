@@ -310,8 +310,10 @@ float white = 0.22 * saturate(rim * 0.6 + front * 0.4 + body * 0.2 + 0.5 * flash
 white *= lerp(1.0, 0.24, Day);
 light *= lerp(1.0, 0.45, Day);
 // Un bleu clair ressemble à une dalle au soleil : il s'approfondit au lieu de briller (V92)
-float cold = Day * smoothstep(0.35, 0.75, Color.z - Color.x);
-float3 hue = Color * lerp(float3(1.0, 1.0, 1.0), float3(0.35, 0.6, 1.0), cold);
+float cold = Day * smoothstep(0.35, 0.75, Color.z - Color.x) * smoothstep(0.0, 0.2, Color.y - Color.x);
+// Le violet de la Faille perd son vert : il reste loin du bleu (V98)
+float rift = Day * smoothstep(0.0, 0.2, Color.x - Color.y) * smoothstep(0.35, 0.75, Color.z - Color.y);
+float3 hue = Color * lerp(float3(1.0, 1.0, 1.0), float3(0.35, 0.6, 1.0), cold) * lerp(float3(1.0, 1.0, 1.0), float3(1.0, 0.3, 0.8), rift);
 return lerp(hue, float3(1.0, 1.0, 1.0) * max(hue.x, max(hue.y, hue.z)), white) * Glow * light * keep * ground;
 """
 
@@ -324,8 +326,9 @@ return ground * keep * min(cover, 0.85 + 0.03 * Day);
 """
 
 ZONE_PAINT = r"""
-float cold = Day * smoothstep(0.35, 0.75, Color.z - Color.x);
-return Color * lerp(0.05, 0.42, Day) * lerp(float3(1.0, 1.0, 1.0), float3(0.1, 0.3, 0.95), cold);
+float cold = Day * smoothstep(0.35, 0.75, Color.z - Color.x) * smoothstep(0.0, 0.2, Color.y - Color.x);
+float rift = Day * smoothstep(0.0, 0.2, Color.x - Color.y) * smoothstep(0.35, 0.75, Color.z - Color.y);
+return Color * lerp(0.05, 0.42, Day) * lerp(float3(1.0, 1.0, 1.0), float3(0.1, 0.3, 0.95), cold) * lerp(float3(1.0, 1.0, 1.0), float3(1.0, 0.3, 0.8), rift);
 """
 
 
