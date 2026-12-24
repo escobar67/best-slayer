@@ -7,6 +7,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Core/BSInputBinder.h"
+#include "Core/BSProfileSubsystem.h"
 #include "Core/BSSettingsSubsystem.h"
 #include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
@@ -138,8 +139,15 @@ void UBSNetGuestRunWidget::LoadData()
 		const UBSSettingsSubsystem* Kept = UBSSettingsSubsystem::Get();
 		return Kept != nullptr ? BSTutorialKeys::Label(Kept->GetStore().GetBindings(), Kept->GetKnownLayout(), Action, bPad) : FString();
 	});
+	const FBSMenuProfile Known = BSMenuDataLoader::LoadProfile();
+	const UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
+	if (Known.Games < Files.Hud.IntOr(TEXT("first_offers.max_matches"), 0) && Kept != nullptr && !Kept->GetStore().IsGuideSeen("cartes"))
+	{
+		First.Openings = Files.Hud.IntOr(TEXT("first_offers.openings"), 0);
+		First.CalmS = Files.Hud.NumberOr(TEXT("first_offers.calm_s"), First.CalmS);
+	}
 	// Aide des touches des premières parties, comme chez l'hôte
-	if (BSMenuDataLoader::LoadProfile().Games < Files.Hud.IntOr(TEXT("controls_hint.max_matches"), 3)
+	if (Known.Games < Files.Hud.IntOr(TEXT("controls_hint.max_matches"), 3)
 		&& BSFlatJsonLoader::LoadDataFile(TEXT("tutorial.json"), Lessons, Errors))
 	{
 		Board.ShowKeys(Files.Hud.NumberOr(TEXT("controls_hint.show_s"), 25.f), Files.Hud.NumberOr(TEXT("controls_hint.fade_s"), 0.6f), Files.Hud.NumberOr(TEXT("controls_hint.top_px"), 96.f));
@@ -262,11 +270,18 @@ void UBSNetGuestRunWidget::WatchOffers(FBSNetGuestWorld& World, const ABSNetGues
 	else { SeenStamp = Now.OffersStamp; }
 	const int32 Asked = World.GetAskedOffer();
 	const bool bFresh = Now.Offers.ContainsByPredicate([this, Asked](const FBSNetOffer& O) { return O.Id != Asked && !Queued.Contains(O.Id); });
-	if (!bFresh || (Menus && Menus->IsMenuOpen())) { return; }
 	const bool bReserve = Main.IsValid() && Main->WantsOfferReserve();
+	const bool bCalm = (Now.Phase == EBSMatchPhase::Prep || Now.Phase == EBSMatchPhase::Break) && !bDown && !(Menus && Menus->IsMenuOpen());
+	const FBSRunFirstOffers::EBeat Beat = bReserve ? First.Tick(Dt, Waiting, Cards->IsOfferOpen(), bCalm) : FBSRunFirstOffers::EBeat::None;
+	if (Beat == FBSRunFirstOffers::EBeat::Explain)
+	{
+		World.TellPlayer(TEXT("Ta réserve"), BSTutorial::ReservePhrase(PC.IsOnGamepad()));
+		if (UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get()) { Kept->GetStore().MarkGuideSeen("cartes"); }
+	}
+	if (!bFresh || (Menus && Menus->IsMenuOpen())) { return; }
 	const bool bAsked = UBSInputBinder::WasJustPressed(PC, TEXT("open_offer"));
 	const bool bAfterFall = bOpenOwed && (DownFor > BSNetGuestRunImpl::DownBeforeOffersS || !bDown);
-	if (bReserve && !bAsked && !bAfterFall && !Cards->IsOfferOpen()) { return; }
+	if (bReserve && !bAsked && !bAfterFall && Beat != FBSRunFirstOffers::EBeat::Open && !Cards->IsOfferOpen()) { return; }
 	bOpenOwed = false;
 	if (!Cards->IsOfferOpen()) { World.PinOffer(BSNetGuestScreens::NextOffer(Now.Offers, Asked)); }
 	for (int32 I = 0; I < Now.Offers.Num(); ++I)
