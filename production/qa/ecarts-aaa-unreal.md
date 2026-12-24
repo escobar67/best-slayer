@@ -96,6 +96,7 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 |---|---|---|
 | Coop, règles ; solidité ; reconnexion ; solo intact, `fdb9202b` (PR 520) | **7 ; 7 ; 7 ; 7** | U42, E42, E48 tenus, fusion conseillée ; E66 à reprendre |
 | Coop, sensations de l'invité ; ce qu'il voit et entend | **6,5 ; 5,5** | E62, S38, S39 à reprendre |
+| Effets, `cb6d3a06` (PR 537) : foule ; héros ; zones ; boss ; objets | **6,5 ; 6,5 ; 6,5 ; 6,5 ; 7** | V22, V68, V70, V71 tenus, fusion conseillée ; V69, V30 à finir |
 | Coop, HUD et alliés ; accueil et salon | **5,5 ; 7** | U66 à reprendre ; salon plafonné à 7 sans Unreal |
 
 **Tour 13, 2026-12-24** (`unreal-aaa-2026-12-24-tour13/`) :
@@ -225,7 +226,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 
 | N° | Défaut | Fil propriétaire | Certitude | Vérifié | État |
 |---|---|---|---|---|---|
-| [B03](unreal-aaa-2026-12-22/4-boss.md) (= V09) | Les zones au sol restent des cercles plats | Effets | certain | oui | partiel : disque et couronne encore presque pleins juste avant le coup (V30) (08724320) |
+| [B03](unreal-aaa-2026-12-22/4-boss.md) (= V09) | Les zones au sol restent des cercles plats | Effets | certain | oui | partiel : couronne encore perçue pleine (V30) (cb6d3a06) |
 | [R02](unreal-aaa-2026-12-22/1-rendu.md) | Air immobile | Fonderie | certain |  | partiel : cendres et vapeur presque invisibles (aa729757) |
 | [R03](unreal-aaa-2026-12-22/1-rendu.md) | Aucun étalonnage en Fonderie | Fonderie | certain |  | partiel : étalonnage branché, valeurs neutres (aa729757) |
 | [V03](unreal-aaa-2026-12-22/6-effets.md) | La lumière turquoise du coup noie le sol et les corps | Effets | certain |  | partiel : portée réduite, force inchangée (32a9c4a0) |
@@ -359,14 +360,13 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U68](unreal-aaa-2026-12-24-tour14/1-coop-joueur.md) | Coop : pseudos absents de la liste et des signaux en jeu | Réseau et coop | certain |  | ouvert |
 | [U69](unreal-aaa-2026-12-24-tour14/1-coop-joueur.md) | Coop, invité : boss intermédiaire annoncé comme une vague | Réseau et coop | certain |  | ouvert |
 | [U70](unreal-aaa-2026-12-24-tour14/1-coop-joueur.md) | Coop : autel, marchand et portail non signalables | Réseau et coop | certain |  | ouvert |
-| [V22](unreal-aaa-2026-12-22/6-effets.md) | Mort de groupe : écran orange | Effets | certain |  | partiel : amas du coup final, étoiles blanches de Brèche et Demain-9 (08724320) |
 | [V28](unreal-aaa-2026-12-23-tour7/5-effets.md) | Un coup paré montre aussi une blessure | Effets | certain |  | partiel : deux fuites (V37) (5a08bca6) |
-| [V30](unreal-aaa-2026-12-23-tour7/5-effets.md) | Zones de danger aux contours encore circulaires | Effets | certain |  | partiel : disque et couronne encore presque pleins juste avant le coup (08724320) |
-| [V63](unreal-aaa-2026-12-23-tour12/3-effets.md) | Beaucoup plus de triangles pour les pierres, coût jamais mesuré | Effets | certain |  | partiel : onde de boss 6066 à 3594 triangles ; Brèche presque pareil, coût à mesurer sur PC (08724320) |
-| [V68](unreal-aaa-2026-12-24-tour13/2-effets.md) | Effets d'objets devenus du bleu de la foudre | Effets | certain |  | ouvert |
-| [V69](unreal-aaa-2026-12-24-tour13/2-effets.md) | En foule, le coup du Tank disparaît sous les coups du héros | Effets | certain |  | ouvert |
+| [V30](unreal-aaa-2026-12-23-tour7/5-effets.md) | Zones de danger aux contours encore circulaires | Effets | certain |  | partiel : couronne 72 à 71 % allumée, encore perçue pleine (cb6d3a06) |
+| [V63](unreal-aaa-2026-12-23-tour12/3-effets.md) | Beaucoup plus de triangles pour les pierres, coût jamais mesuré | Effets | certain |  | partiel : disque de Brèche 2182 à 2020 triangles, onde de boss remontée à 3930 (cb6d3a06) |
+| [V69](unreal-aaa-2026-12-24-tour13/2-effets.md) | En foule, le coup du Tank disparaît sous les coups du héros | Effets | certain |  | partiel : côtés du cône lisibles sauf derrière des corps ; pic 3330 pixels brûlés pour 2500 visés (cb6d3a06) |
 | [V72](unreal-aaa-2026-12-24-tour14/1-coop-joueur.md) | Coop, invité : éclat d'atterrissage du Volant avant son corps | Réseau et coop | certain |  | ouvert |
 | [V73](unreal-aaa-2026-12-24-tour14/1-coop-joueur.md) | Coop, invité : portes et portails de vague jamais ouverts | Réseau et coop | certain |  | ouvert |
+| [V74](unreal-aaa-2026-12-24-tour14/3-effets.md) | Coop : les effets des alliés ne cèdent pas la place au coup du Tank | Effets | certain |  | ouvert |
 | [E09](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Corps en aplat uni et ennemis noyés dans l'ombre | Effets | certain |  | à revoir en jeu |
 | [B04](unreal-aaa-2026-12-22/4-boss.md) | La zone dessinée est plus petite que la zone qui frappe | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [B05](unreal-aaa-2026-12-22/4-boss.md) (= S03) | Pas de présence sonore continue | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
@@ -508,6 +508,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [V15](unreal-aaa-2026-12-22/6-effets.md) (= E08) | Orbe : boule verte unie et lumière qui inonde le sol | Effets | certain |  | revérifié dans le code, à voir en jeu (366f2ed3) |
 | [V17](unreal-aaa-2026-12-22/6-effets.md) | Plafond de particules sans priorité | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [V21](unreal-aaa-2026-12-22/6-effets.md) | Plafond incomplet | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
+| [V22](unreal-aaa-2026-12-22/6-effets.md) | Mort de groupe : écran orange | Effets | certain |  | revérifié dans le code, à voir en jeu (cb6d3a06) |
 | [V23](unreal-aaa-2026-12-22/6-effets.md) | Second souffle démesuré et doré | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [V27](unreal-aaa-2026-12-23-tour7/5-effets.md) | Étincelles et arcs avancent pendant le gel | Effets | certain |  | revérifié dans le code, à voir en jeu (5a08bca6) |
 | [V33](unreal-aaa-2026-12-23-tour7/5-effets.md) | Chaîne, crochet et aimant trop maigres | Effets | probable |  | revérifié dans le code, à voir en jeu (7e50dad6) |
@@ -518,6 +519,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [V42](unreal-aaa-2026-12-23-tour9/2-effets.md) | Orbe ennemie qui garde la même taille à l'écran de 13 à 7 m | Effets | certain |  | revérifié dans le code, à voir en jeu (366f2ed3) |
 | [V61](unreal-aaa-2026-12-23-tour12/3-effets.md) | Ondes de feu de la Fonte du Recycleur devenues rouges | Effets | certain |  | revérifié dans le code, à voir en jeu (8379d02c) |
 | [V62](unreal-aaa-2026-12-23-tour12/3-effets.md) | Les pierres du Tank s'effacent quand Brèche frappe | Effets | certain |  | revérifié dans le code, à voir en jeu (8379d02c) |
+| [V68](unreal-aaa-2026-12-24-tour13/2-effets.md) | Effets d'objets devenus du bleu de la foudre | Effets | certain |  | revérifié dans le code, à voir en jeu (cb6d3a06) |
 
 ### P3 : détail
 
@@ -544,8 +546,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U73](unreal-aaa-2026-12-24-tour14/1-coop-joueur.md) | Deux cartes portent le même nom, Cour des Astres | Interface | certain |  | ouvert |
 | [U74](unreal-aaa-2026-12-24-tour14/1-coop-joueur.md) | Départ de l'hôte titré Connexion perdue | Réseau et coop | certain |  | ouvert |
 | [V60](unreal-aaa-2026-12-23-tour11/4-pvp.md) | Arrivée du mini-boss envoyé orange comme du feu | PvP | probable |  | ouvert |
-| [V70](unreal-aaa-2026-12-24-tour13/2-effets.md) | Baisse en foule trop forte, appliquée aussi aux ennemis | Effets | certain |  | ouvert |
-| [V71](unreal-aaa-2026-12-24-tour13/2-effets.md) | Pierres allégées qui changent d'un coup | Effets | probable |  | ouvert |
+| [V75](unreal-aaa-2026-12-24-tour14/3-effets.md) | Signaux de charge de Sévère et du Fantassin encore affaiblis | Effets | certain |  | ouvert |
+| [V76](unreal-aaa-2026-12-24-tour14/3-effets.md) | Jet du Fissureur, soin ennemi et Volant baissés comme un coup du héros | Effets | certain |  | ouvert |
 | [C08](unreal-aaa-2026-12-22/2-combat.md) | Renvoi d'orbe plus exigeant | Intégration | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [C14](unreal-aaa-2026-12-22/2-combat.md) | L'image peut entrer dans un mur pendant une secousse | Héros (caméra, entrées) | probable |  | revérifié dans le code, à voir en jeu (0ea4a6a3) |
 | [C15](unreal-aaa-2026-12-22/2-combat.md) | Saut de caméra à la relève | Héros (caméra, entrées) | probable |  | revérifié dans le code, à voir en jeu (0ea4a6a3) |
@@ -635,6 +637,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [V65](unreal-aaa-2026-12-23-tour12/3-effets.md) | Pierres et éclats hors de la zone qui touche | Effets | certain |  | revérifié dans le code, à voir en jeu (08724320) |
 | [V66](unreal-aaa-2026-12-23-tour12/3-effets.md) | Souffle des zones sans l'option photosensible | Effets | probable |  | revérifié dans le code, à voir en jeu (08724320) |
 | [V67](unreal-aaa-2026-12-23-tour12/3-effets.md) | Commentaires et réglages d'effets périmés | Effets | certain |  | revérifié dans le code, à voir en jeu (08724320) |
+| [V70](unreal-aaa-2026-12-24-tour13/2-effets.md) | Baisse en foule trop forte, appliquée aussi aux ennemis | Effets | certain |  | revérifié dans le code, à voir en jeu (cb6d3a06) |
+| [V71](unreal-aaa-2026-12-24-tour13/2-effets.md) | Pierres allégées qui changent d'un coup | Effets | probable |  | revérifié dans le code, à voir en jeu (cb6d3a06) |
 
 ## Notes de vérification
 

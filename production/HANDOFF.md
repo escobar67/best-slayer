@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 14** : coop en ligne (PR 520) règles 7, sensations de
+  l'invité 6,5, ce qu'il voit et entend 5,5, HUD et alliés 5,5 ; effets (PR 537) foule 6,5, objets 7. Fusions conseillées. À reprendre d'abord :
+  E62, S38, S39, U66 (coop), V69 et V74 (effets). Rien vu en jeu.
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 13** : entrée du Débordement à l'accueil 7 (PR 535) ; effets
   (PR 536) : foule 6, le reste 6,5. Fusions conseillées, V68 et V69 à reprendre ensuite. Rien vu en jeu.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 12** : Fonderie (PR 529), modèles (PR 530, puis abed6dbd) et
