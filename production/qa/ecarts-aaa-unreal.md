@@ -125,6 +125,7 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Effets, corrections, `6c73acad` (PR 556) | **7** | V92 à V95 et V69 tenus, fusion conseillée ; V96 : appel chez l’invité à poser par le réseau ; V98, V99 tenus ensuite (`7be0d125`, PR 558) |
 | Écran de l’invité en ligne, `423e821a` (PR 559) | **7** (offres de cartes : **6**) | U85, U87, U88, U92, U93, U99, U101, E96, E98, E103, R75, V96 tenus, fusion conseillée ; U108 ouvert |
 | Hub et forge, `5c706152` (PR 560) | caisse, écran, icônes, vue de jeu **7** ; hub à 2 m et lumières **6** ; compte rendu du matin **5** | E49, E50, U45, U48 à U50, U52, U53 tenus, fusion conseillée ; E104, R77, R78 à corriger d’abord |
+| Débordement, corrections, `6b9407b3` (PR 562) | **7** ; touches et arrivées d’envois **6,5** | les dix écarts tenus (E100 à E102, H64, V97, R76, S46, U105 à U107), fusion conseillée ; U111, H65, U112, E106 tenus ensuite (`bc61bd0b`, PR 564) |
 | Fonderie, `287945f9` (PR 544) | **7** | R48, R49, R50, R52, R53 tenus, fusion conseillée |
 
 **Tour 15, 2026-12-24** (`unreal-aaa-2026-12-24-tour15/`) :
@@ -279,8 +280,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R03](unreal-aaa-2026-12-22/1-rendu.md) | Aucun étalonnage en Fonderie | Fonderie | certain |  | partiel : étalonnage branché, valeurs neutres (aa729757) |
 | [V03](unreal-aaa-2026-12-22/6-effets.md) | La lumière turquoise du coup noie le sol et les corps | Effets | certain |  | partiel : portée réduite, force inchangée (32a9c4a0) |
 | [C17](unreal-aaa-2026-12-22/2-combat.md) | Cape rigide | Héros (caméra, entrées) | certain |  | partiel, cape rigide (bfc5dc1a) |
-| [E100](unreal-aaa-2026-12-24-tour16/26-debordement-hors-ligne.md) | L'explosion d'un monstre envoyé blesse ceux qui l'ont payé | PvP | certain |  | ouvert |
-| [E101](unreal-aaa-2026-12-24-tour16/26-debordement-hors-ligne.md) | En 2 contre 2, chaque gemme donne 20 % d'XP en moins | PvP | certain |  | ouvert |
 | [R04](unreal-aaa-2026-12-22/1-rendu.md) | Pas de lumière rebondie par le décor | Fonderie | probable |  | partiel : réglé, à juger sur PC (aa729757) |
 | [R05](unreal-aaa-2026-12-22/1-rendu.md) | Matériau par défaut à la première attaque du boss | Fonderie | certain |  | ouvert |
 | [R18](unreal-aaa-2026-12-22/1-rendu.md) | Lueurs de rôle absentes | Modèles | certain |  | modèle prêt, attend E20 (d8d5c918) |
@@ -325,6 +324,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [C56](unreal-aaa-2026-12-24-tour16/16-integration-combat.md) | La caméra bute sur les ennemis et s'écrase sur la tête du héros | Intégration | certain |  | revérifié dans le code, à voir en jeu (8239523d) |
 | [E04](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Projection contre le décor absente | Vagues (règle), Effets (rendu) | certain |  | revérifié dans le code, à voir en jeu (c14a2fef) |
 | [E10](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Une Élite n'a pas de barre de vie | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
+| [E100](unreal-aaa-2026-12-24-tour16/26-debordement-hors-ligne.md) | L'explosion d'un monstre envoyé blesse ceux qui l'ont payé | PvP | certain |  | revérifié dans le code, à voir en jeu (6b9407b3) |
+| [E101](unreal-aaa-2026-12-24-tour16/26-debordement-hors-ligne.md) | En 2 contre 2, chaque gemme donne 20 % d'XP en moins | PvP | certain |  | revérifié dans le code, à voir en jeu (6b9407b3) |
 | [E11](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Pas de liseré d'Élite | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [E16](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Pas de forge d'arme en partie | Hub et forge | certain | oui | revérifié dans le code, à voir en jeu (0e6366ef) |
 | [E20](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Le Fissureur n'apparaît jamais en partie | Élites et vagues | certain | oui | revérifié dans le code, à voir en jeu (c14a2fef) |
@@ -388,30 +389,24 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 
 | N° | Défaut | Fil propriétaire | Certitude | Vérifié | État |
 |---|---|---|---|---|---|
-| [E102](unreal-aaa-2026-12-24-tour16/26-debordement-hors-ligne.md) | Les monstres d'une moitié visent les héros descendus dans la fosse | PvP | probable |  | ouvert |
 | [E104](unreal-aaa-2026-12-24-tour16/30-hub-forge-pr560.md) | Alerte des effets effacée du résumé | Hub et forge | certain |  | ouvert |
 | [E31](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Statistiques déjà acquises sous Unreal perdues | Sauvegarde et réglages | certain |  | clos par décision S-28 : anciennes statistiques de test non importées (7b118dec) |
 | [E39](unreal-aaa-2026-12-23-tour9/1-reprise.md) | Plantage après une reprise : la partie est perdue | Sauvegarde et réglages | certain |  | accepté : même règle que Godot, une copie de vague permettrait de rejouer un échec en tuant le jeu (7b118dec) |
 | [E66](unreal-aaa-2026-12-24-tour14/2-coop-regles.md) | Coop : de gros paquets peuvent bloquer l'hôte sous Windows | Réseau et coop | probable |  | partiel : fait dans le code, à démontrer sous Windows (4231c867) |
-| [H64](unreal-aaa-2026-12-24-tour16/26-debordement-hors-ligne.md) | Brèche perd « Acier résonant » contre un héros | PvP | certain |  | ouvert |
 | [R06](unreal-aaa-2026-12-22/1-rendu.md) | Grain en blocs | Fonderie | certain |  | partiel : réglé, à juger sur PC (aa729757) |
 | [R20](unreal-aaa-2026-12-22/1-rendu.md) | Jambes du héros perdues dans le sol | Fonderie | probable |  | partiel : bottes encore proches du sol en clarté (aa729757) |
 | [R45](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Coût du matériau du sol jamais mesuré | Fonderie | probable |  | ouvert |
 | [R60](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour de nuit : ennemis presque de la valeur du sol | Cour des Astres | probable |  | partiel : contre-lumière branchée, contraste à juger en jeu (6446d110) |
 | [R65](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour : coût de rendu jamais mesuré, huit braseros avec ombres | Cour des Astres | probable |  | partiel : braseros sans ombre, coût à mesurer sur le PC (6446d110) |
-| [R76](unreal-aaa-2026-12-24-tour16/26-debordement-hors-ligne.md) | Vapeur et flammes restent allumées autour des Fanaux | PvP | certain |  | ouvert |
 | [R77](unreal-aaa-2026-12-24-tour16/30-hub-forge-pr560.md) | 52 fausses alertes « SANS TEXTURE » | Hub et forge | certain |  | ouvert |
 | [R78](unreal-aaa-2026-12-24-tour16/30-hub-forge-pr560.md) | Foyer de la forge pauvre à 2 m | Hub et forge | certain |  | ouvert |
 | [T05](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Images de cartes inégales | Interface | certain |  | ouvert |
-| [U105](unreal-aaa-2026-12-24-tour16/25-debordement-forge-pr555.md) | Flèches de danger cachées par la forge | PvP | certain |  | ouvert |
-| [U106](unreal-aaa-2026-12-24-tour16/25-debordement-forge-pr555.md) | Clic molette : achat immédiat, jamais annoncé | PvP | certain |  | ouvert |
 | [U18](unreal-aaa-2026-12-22/8-interface.md) | Matières unies | Hub et forge | certain |  | matières branchées et distinctes, à confirmer par une capture Unreal (0e6366ef) |
 | [U23](unreal-aaa-2026-12-23-tour5/3-interface.md) | Des objets différents partagent le même emblème, dont tous les Uniques | Interface | certain |  | ouvert, attend des images peintes (be1c2425) |
 | [U46](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Accessoires et flammes du hub trop simples de près | Hub et forge | certain |  | partiel : reste le foyer (R78) (5c706152) |
 | [U47](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | 23 lampes sans ombre dans le hub, lumière plate | Hub et forge | probable |  | partiel : trois lampes à ombres, coût et fuites à voir sur le PC (5c706152) |
 | [V30](unreal-aaa-2026-12-23-tour7/5-effets.md) | Zones de danger aux contours encore circulaires | Effets | certain |  | partiel : contours complets assumés (FX-112), à juger en jeu (6dd1d793) |
 | [V63](unreal-aaa-2026-12-23-tour12/3-effets.md) | Beaucoup plus de triangles pour les pierres, coût jamais mesuré | Effets | certain |  | partiel : onde de boss 2486 triangles, coût en ms à mesurer sur le PC (6dd1d793) |
-| [V97](unreal-aaa-2026-12-24-tour16/26-debordement-hors-ligne.md) | L'arrivée d'un envoi ne porte pas la couleur de l'envoyeur | PvP | certain |  | ouvert |
 | [E09](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Corps en aplat uni et ennemis noyés dans l'ombre | Effets | certain |  | à revoir en jeu |
 | [B04](unreal-aaa-2026-12-22/4-boss.md) | La zone dessinée est plus petite que la zone qui frappe | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [B05](unreal-aaa-2026-12-22/4-boss.md) (= S03) | Pas de présence sonore continue | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
@@ -464,6 +459,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E05](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Résistances et faiblesses par type ignorées | Élites et vagues | certain |  | revérifié dans le code, à voir en jeu (402fba7a) |
 | [E06](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Ennemis arrêtés par les obstacles bas | Élites et vagues | probable |  | revérifié dans le code, à voir en jeu (c14a2fef) |
 | [E07](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Parade du Tank doublée | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
+| [E102](unreal-aaa-2026-12-24-tour16/26-debordement-hors-ligne.md) | Les monstres d'une moitié visent les héros descendus dans la fosse | PvP | probable |  | revérifié dans le code, à voir en jeu (6b9407b3) |
 | [E12](unreal-aaa-2026-12-22/5-ennemis-partie.md) | L'étiquette d'affixe passe derrière le décor et les autres ennemis | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [E18](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Aucun objet Unique dans les offres | Déroulé de partie | certain |  | revérifié dans le code, à voir en jeu (ca919721) |
 | [E19](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Autel, Marchand, convoi, Faille Instable et coffres faits de cubes, cônes et sphères | Effets | certain |  | revérifié dans le code, à voir en jeu (26bf5ec5) |
@@ -520,6 +516,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [H43](unreal-aaa-2026-12-23-tour4/2-demain9.md) | Vue de dos, l'héroïne cache l'étoile qui dit « touché » | Demain-9 | probable |  | revérifié dans le code, à voir en jeu (39f5b1b3) |
 | [H62](unreal-aaa-2026-12-24-tour16/2-roster.md) | Brèche : quatre coups comptent en trop pour les objets « tous les N ennemis touchés » | Intégration | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
 | [H63](unreal-aaa-2026-12-24-tour16/6-objets.md) | Brèche : relancer pendant la garde ne compte pas comme une compétence lancée | Intégration | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
+| [H64](unreal-aaa-2026-12-24-tour16/26-debordement-hors-ligne.md) | Brèche perd « Acier résonant » contre un héros | PvP | certain |  | revérifié dans le code, à voir en jeu (6b9407b3) |
 | [R09](unreal-aaa-2026-12-22/1-rendu.md) | Cylindres creux et à facettes | Fonderie | certain |  | revérifié dans le code, à voir en jeu (aa729757) |
 | [R10](unreal-aaa-2026-12-22/1-rendu.md) | Sol uniforme | Fonderie | certain |  | revérifié dans le code, à voir en jeu (aa729757) |
 | [R11](unreal-aaa-2026-12-22/1-rendu.md) | Alcôves éclairées sans source visible | Fonderie | certain |  | revérifié dans le code, à voir en jeu (a8bcbaf6) |
@@ -551,6 +548,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R72](unreal-aaa-2026-12-24-tour16/13-coop-godot.md) | Nuit Néon : l'invité joue en plein jour | Réseau et coop | certain |  | revérifié dans le code, à voir en jeu (c88091d4) |
 | [R73](unreal-aaa-2026-12-24-tour16/15-cour-pr545.md) | Cour de jour : les plages usées se lisent comme des ombres | Cour des Astres | certain |  | revérifié dans le code, à voir en jeu (1c2fd908) |
 | [R75](unreal-aaa-2026-12-24-tour16/19-corps-ennemis-pr552.md) | Chez l'invité en ligne, la foule reste un groupe de clones et recule moitié moins | Modèles | certain |  | revérifié dans le code, à voir en jeu (423e821a) |
+| [R76](unreal-aaa-2026-12-24-tour16/26-debordement-hors-ligne.md) | Vapeur et flammes restent allumées autour des Fanaux | PvP | certain |  | revérifié dans le code, à voir en jeu (6b9407b3) |
 | [S04](unreal-aaa-2026-12-22/7-sons.md) | Pas de couche élémentaire | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
 | [S05](unreal-aaa-2026-12-22/7-sons.md) | La Sévère renvoie une orbe en silence | Son | certain |  | revérifié dans le code, à voir en jeu (33417912) |
 | [S06](unreal-aaa-2026-12-22/7-sons.md) | Scie du Recycleur importée sans boucle | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
@@ -580,7 +578,10 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U02](unreal-aaa-2026-12-22/8-interface.md) | Bannières d'événement trop petites | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [U06](unreal-aaa-2026-12-22/8-interface.md) | Détail redondant et écran déséquilibré | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [U101](unreal-aaa-2026-12-24-tour16/18-interface-pr550.md) | Étal de l'invité en ligne : rareté, remise et mot « Maudit » absents | Réseau et coop | certain |  | revérifié dans le code, à voir en jeu (423e821a) |
+| [U105](unreal-aaa-2026-12-24-tour16/25-debordement-forge-pr555.md) | Flèches de danger cachées par la forge | PvP | certain |  | revérifié dans le code, à voir en jeu (6b9407b3) |
+| [U106](unreal-aaa-2026-12-24-tour16/25-debordement-forge-pr555.md) | Clic molette : achat immédiat, jamais annoncé | PvP | certain |  | revérifié dans le code, à voir en jeu (6b9407b3) |
 | [U11](unreal-aaa-2026-12-22/8-interface.md) | Curseur « Voix » sans effet | Sauvegarde et réglages | certain |  | revérifié dans le code, à voir en jeu (a4ce9772) |
+| [U111](unreal-aaa-2026-12-24-tour16/31-debordement-pr562.md) | Interagir réglé sur la molette : plus aucun achat au clavier | PvP | certain |  | revérifié dans le code, à voir en jeu (bc61bd0b) |
 | [U12](unreal-aaa-2026-12-22/8-interface.md) | Aides clavier quand on ouvre un menu à la manette | Sauvegarde et réglages | certain |  | revérifié dans le code, à voir en jeu (7b118dec) |
 | [U13](unreal-aaa-2026-12-22/8-interface.md) | Choix du héros serré en 4:3 | Déroulé de partie | certain |  | revérifié dans le code, à voir en jeu (ca919721) |
 | [U17](unreal-aaa-2026-12-22/8-interface.md) | Le héros choisi n'apparaît pas | Hub et forge | certain |  | revérifié dans le code, à voir en jeu (0e6366ef) |
@@ -655,6 +656,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [V85](unreal-aaa-2026-12-24-tour16/6-objets.md) | Montée de niveau sans effet autour du héros | Effets | certain |  | revérifié dans le code, à voir en jeu (6dd1d793) |
 | [V89](unreal-aaa-2026-12-24-tour16/10-coop.md) | L'impact d'un allié s'affiche avant son geste chez l'invité | Réseau et coop | certain |  | revérifié dans le code, à voir en jeu (c88091d4) |
 | [V92](unreal-aaa-2026-12-24-tour16/23-effets-pr551.md) | De jour, une zone bleue se fond dans le sol bleuté | Effets | probable |  | revérifié dans le code, à voir en jeu (6c73acad) |
+| [V97](unreal-aaa-2026-12-24-tour16/26-debordement-hors-ligne.md) | L'arrivée d'un envoi ne porte pas la couleur de l'envoyeur | PvP | certain |  | revérifié dans le code, à voir en jeu (6b9407b3) |
 
 ### P3 : détail
 
@@ -662,11 +664,9 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 |---|---|---|---|---|---|
 | [E105](unreal-aaa-2026-12-24-tour16/30-hub-forge-pr560.md) | Candélabres et rondache traversables | Hub et forge | certain |  | ouvert |
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
-| [R46](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Kit hors LFS et fichiers générés non ignorés par git | Fonderie | certain |  | partiel : dossiers ignorés, kit toujours hors LFS (règle hors de unreal/) (a8bcbaf6) |
+| [R46](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Kit hors LFS et fichiers générés non ignorés par git | Fonderie | certain |  | décidé : pas de LFS, le poids part avec la fusion finale en un seul commit (modèles du hub compris) (26aa987a) |
 | [R79](unreal-aaa-2026-12-24-tour16/30-hub-forge-pr560.md) | Cœur de l'étoile de la stèle éteint | Hub et forge | certain |  | ouvert |
 | [R80](unreal-aaa-2026-12-24-tour16/30-hub-forge-pr560.md) | L'arme achetée est plus belle que l'arme portée | Modèles | certain |  | ouvert |
-| [S46](unreal-aaa-2026-12-24-tour16/26-debordement-hors-ligne.md) | Le cadeau ouvert joue d'autres sons | PvP | certain |  | ouvert |
-| [U107](unreal-aaa-2026-12-24-tour16/25-debordement-forge-pr555.md) | Touches du héros confisquées par la forge | PvP | certain |  | ouvert |
 | [U108](unreal-aaa-2026-12-24-tour16/29-coop-invite-pr559.md) | Titre faux sur les cartes après un choix refusé | Réseau et coop | certain |  | ouvert |
 | [U109](unreal-aaa-2026-12-24-tour16/30-hub-forge-pr560.md) | Le nom du guide disparaît quand on s'en approche | Hub et forge | certain |  | ouvert |
 | [U110](unreal-aaa-2026-12-24-tour16/30-hub-forge-pr560.md) | Apostrophe droite dans la forge du Débordement | PvP | probable |  | ouvert |
@@ -694,6 +694,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [C54](unreal-aaa-2026-12-24-tour16/3-fantassin.md) | Sortie de percée qui dépend des bonus de vitesse | Intégration | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
 | [C55](unreal-aaa-2026-12-24-tour16/3-fantassin.md) | Dash sans direction pendant un demi-tour | Intégration | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
 | [E103](unreal-aaa-2026-12-24-tour16/27-coop-pr546.md) | Recul des ennemis trop faible sous les coups de Sévère et de Brèche alliés | Réseau et coop | certain |  | revérifié dans le code, à voir en jeu (423e821a) |
+| [E106](unreal-aaa-2026-12-24-tour16/31-debordement-pr562.md) | Un monstre sorti par le côté n'est jamais ramené | PvP | probable |  | revérifié dans le code, à voir en jeu (bc61bd0b) |
 | [E22](unreal-aaa-2026-12-23-tour3/5-partie.md) | Son d'arrivée du héros perdu sous le voile | Déroulé de partie | probable |  | revérifié dans le code, à voir en jeu (67419382) |
 | [E23](unreal-aaa-2026-12-23-tour3/5-partie.md) | Partie courte : Rejouer sans voile | Intégration | certain |  | revérifié dans le code, à voir en jeu (0ea4a6a3) |
 | [E28](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Nom de l'Élite Volant caché par ses ailes | Élites et vagues | probable |  | revérifié dans le code, à voir en jeu (402fba7a) |
@@ -734,6 +735,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [H44](unreal-aaa-2026-12-23-tour4/2-demain9.md) | Éclats de l'écho au bout du trajet, pas sur la cible | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (39f5b1b3) |
 | [H45](unreal-aaa-2026-12-23-tour4/2-demain9.md) | La lance de l'Élan couvre l'ennemi au contact | Demain-9 | probable |  | revérifié dans le code, à voir en jeu (39f5b1b3) |
 | [H61](unreal-aaa-2026-12-23-tour11/4-pvp.md) | Coup sans effet sur un héros à plus de 14 m | PvP | probable |  | revérifié dans le code, à voir en jeu (d641e8c0) |
+| [H65](unreal-aaa-2026-12-24-tour16/31-debordement-pr562.md) | Un bouclier d'objet remplit quand même l'ultime | PvP | certain |  | revérifié dans le code, à voir en jeu (bc61bd0b) |
 | [R12](unreal-aaa-2026-12-22/1-rendu.md) | Lointain et piliers simplifiés | Fonderie | certain |  | revérifié dans le code, à voir en jeu (aa729757) |
 | [R21](unreal-aaa-2026-12-22/1-rendu.md) | Facettes visibles de près sur Tireur et Tank | Modèles | certain |  | revérifié dans le code, à voir en jeu (d8d5c918) |
 | [R32](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Contrôle automatique du liseré trop optimiste | Modèles | certain |  | revérifié, contrôle relancé (0e09c2ef) |
@@ -763,6 +765,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [S36](unreal-aaa-2026-12-23-tour8/1-sons.md) | Mort du Soigneur, prise 2 écrêtée | Son | certain |  | revérifié dans le code, à voir en jeu (2678c834) |
 | [S37](unreal-aaa-2026-12-23-tour8/1-sons.md) | Le soin passe devant des annonces d'attaque | Son | probable |  | revérifié dans le code, à voir en jeu (2678c834) |
 | [S44](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Impacts plafonnés à trois par image | Intégration | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
+| [S46](unreal-aaa-2026-12-24-tour16/26-debordement-hors-ligne.md) | Le cadeau ouvert joue d'autres sons | PvP | certain |  | revérifié dans le code, à voir en jeu (6b9407b3) |
 | [T06](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Deux modes portent le même nom | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (32cdb996) |
 | [T07](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Phrase maladroite sur la Faille | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
 | [T09](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Refuser sonne comme choisir un héros | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
@@ -775,6 +778,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U102](unreal-aaa-2026-12-24-tour16/18-interface-pr550.md) | Fiche : l'usage des ressources disparaît en bloc en fin de partie, en 16:9 aussi | Interface | certain |  | revérifié dans le code, à voir en jeu (42e8011c) |
 | [U103](unreal-aaa-2026-12-24-tour16/18-interface-pr550.md) | Repère de porte posé sur le fil des objets ramassés | Interface | certain |  | revérifié dans le code, à voir en jeu (42e8011c) |
 | [U104](unreal-aaa-2026-12-24-tour16/18-interface-pr550.md) | Carte visée de l'étal délavée | Interface | certain |  | revérifié dans le code, à voir en jeu (42e8011c) |
+| [U107](unreal-aaa-2026-12-24-tour16/25-debordement-forge-pr555.md) | Touches du héros confisquées par la forge | PvP | certain |  | revérifié dans le code, à voir en jeu (6b9407b3) |
+| [U112](unreal-aaa-2026-12-24-tour16/31-debordement-pr562.md) | Entrée réglée sur le héros commande un envoi | PvP | certain |  | revérifié dans le code, à voir en jeu (bc61bd0b) |
 | [U14](unreal-aaa-2026-12-22/8-interface.md) | Options peu engageantes | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [U26](unreal-aaa-2026-12-23-tour5/3-interface.md) | 4:3 avec HUD à 125 % : les objets couvrent la case Dash | Interface | certain |  | revérifié dans le code, à voir en jeu (be1c2425) |
 | [U27](unreal-aaa-2026-12-23-tour5/3-interface.md) | HUD à 75 % : textes trop petits | Interface | certain |  | revérifié dans le code, à voir en jeu (be1c2425) |
