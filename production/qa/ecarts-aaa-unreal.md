@@ -97,6 +97,8 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Ennemis, Élites, mutateurs, `6183ff77` | **partielle** | cerveaux, durées, vagues, affixes et mutateurs conformes ; E73 à E85, dont quatre P1 (contact, cible, couvert, explosion du Pétard) |
 | Sévère, Demain-9, Brèche, `6183ff77` | **fidèle** | aucune règle de kit fausse ; H62, C50 |
 | Fantassin, combat, caméra, commandes, `6183ff77` | **fidèle, sauf C51 et C52** | U78 (daltonisme sans effet dans l'arène) d'abord ; C50 à C55, V81 à V83 |
+| Boss et mise en scène, `6183ff77` | **fidèle en solo** | B29 (cible en coop) d'abord ; B30 à B36 ; B31 et B32 tranchés : comme Godot |
+| Vagues, événements, déroulé, `6183ff77` | **fidèle** | E86, V84, E87, E88 |
 | Fonderie, `287945f9` (PR 544) | **7** | R48, R49, R50, R52, R53 tenus, fusion conseillée |
 
 **Tour 15, 2026-12-24** (`unreal-aaa-2026-12-24-tour15/`) :
@@ -250,6 +252,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R02](unreal-aaa-2026-12-22/1-rendu.md) | Air immobile | Fonderie | certain |  | partiel : cendres et vapeur presque invisibles (aa729757) |
 | [R03](unreal-aaa-2026-12-22/1-rendu.md) | Aucun étalonnage en Fonderie | Fonderie | certain |  | partiel : étalonnage branché, valeurs neutres (aa729757) |
 | [V03](unreal-aaa-2026-12-22/6-effets.md) | La lumière turquoise du coup noie le sol et les corps | Effets | certain |  | partiel : portée réduite, force inchangée (32a9c4a0) |
+| [B29](unreal-aaa-2026-12-24-tour16/4-boss.md) | En coop, le boss ne change jamais de cible | Intégration | certain |  | ouvert |
 | [C17](unreal-aaa-2026-12-22/2-combat.md) | Cape rigide | Héros (caméra, entrées) | certain |  | partiel, cape rigide (bfc5dc1a) |
 | [E42](unreal-aaa-2026-12-23-tour10/1-coop.md) | Pause et fin de partie ignorent la partie en ligne (dès que la PR 520 l'ouvre) | Interface | certain |  | partiel : bouton prêt, relance côté réseau (PR 520) (f06c3b22) |
 | [E69](unreal-aaa-2026-12-24-tour15/1-effets.md) | Coop : les coups des alliés n'ont aucun effet visuel | Réseau et coop | certain |  | ouvert |
@@ -352,6 +355,10 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 
 | N° | Défaut | Fil propriétaire | Certitude | Vérifié | État |
 |---|---|---|---|---|---|
+| [B30](unreal-aaa-2026-12-24-tour16/4-boss.md) | Astrarique : un disque plein recouvre le Cadran, et la secousse compte deux fois | Effets | certain |  | ouvert |
+| [B31](unreal-aaa-2026-12-24-tour16/4-boss.md) | Double Boss : le second arrive plus tard et sans entrée | Intégration | certain |  | ouvert |
+| [B32](unreal-aaa-2026-12-24-tour16/4-boss.md) | Le Grappin s'arrête sur le décor | Intégration | certain |  | ouvert |
+| [B33](unreal-aaa-2026-12-24-tour16/4-boss.md) | Chute du boss sans vague de poussière ni gerbe dorée | Intégration | probable |  | ouvert |
 | [C50](unreal-aaa-2026-12-24-tour16/2-roster.md) | Manette : la vibration ne suit pas la force du coup | Intégration | certain |  | ouvert |
 | [C51](unreal-aaa-2026-12-24-tour16/3-fantassin.md) | Percée, Estoc, plongée et Lame montante renvoient les orbes | Intégration | certain |  | ouvert |
 | [C52](unreal-aaa-2026-12-24-tour16/3-fantassin.md) | L'onde de l'Estoc plongeant traverse les murs | Intégration | certain |  | ouvert |
@@ -365,6 +372,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E79](unreal-aaa-2026-12-24-tour16/1-ennemis.md) | Un Pétard à la mèche allumée ne peut plus être étourdi | Intégration | certain |  | ouvert |
 | [E80](unreal-aaa-2026-12-24-tour16/1-ennemis.md) | Les Élites sont aspirées comme des ennemis normaux | Intégration | certain |  | ouvert |
 | [E81](unreal-aaa-2026-12-24-tour16/1-ennemis.md) | Cône du Tank plus étroit que dans Godot | Intégration | certain |  | ouvert |
+| [E86](unreal-aaa-2026-12-24-tour16/5-deroule.md) | XP du deuxième boss de mi-parcours non doublée | Intégration | certain |  | ouvert |
 | [H62](unreal-aaa-2026-12-24-tour16/2-roster.md) | Brèche : quatre coups comptent en trop pour les objets « tous les N ennemis touchés » | Intégration | certain |  | ouvert |
 | [R06](unreal-aaa-2026-12-22/1-rendu.md) | Grain en blocs | Fonderie | certain |  | partiel : réglé, à juger sur PC (aa729757) |
 | [R11](unreal-aaa-2026-12-22/1-rendu.md) | Alcôves éclairées sans source visible | Fonderie | certain |  | partiel : lampes là, mais blanches (R42) (aa729757) |
@@ -397,6 +405,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [V79](unreal-aaa-2026-12-24-tour15/2-cour.md) | Zones de danger : réglage de jour de Godot non porté | Effets | probable |  | ouvert |
 | [V81](unreal-aaa-2026-12-24-tour16/3-fantassin.md) | Fantassin : les dégâts de ses objets n'ont pas de chiffre | Effets | certain |  | ouvert |
 | [V82](unreal-aaa-2026-12-24-tour16/3-fantassin.md) | Chiffres de dégâts sans couleur de type ni gris « réduit » | Effets | certain |  | ouvert |
+| [V84](unreal-aaa-2026-12-24-tour16/5-deroule.md) | La marque d'arrivée ne dit plus quel ennemi vient | Effets | certain |  | ouvert |
 | [E09](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Corps en aplat uni et ennemis noyés dans l'ombre | Effets | certain |  | à revoir en jeu |
 | [B04](unreal-aaa-2026-12-22/4-boss.md) | La zone dessinée est plus petite que la zone qui frappe | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [B05](unreal-aaa-2026-12-22/4-boss.md) (= S03) | Pas de présence sonore continue | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
@@ -577,6 +586,9 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 
 | N° | Défaut | Fil propriétaire | Certitude | Vérifié | État |
 |---|---|---|---|---|---|
+| [B34](unreal-aaa-2026-12-24-tour16/4-boss.md) | Barre de l'Astrarique fermée trop discrète | Intégration | certain |  | ouvert |
+| [B35](unreal-aaa-2026-12-24-tour16/4-boss.md) | Mort de l'Astrarique : le son de Faille qui se referme manque | Intégration | certain |  | ouvert |
+| [B36](unreal-aaa-2026-12-24-tour16/4-boss.md) | Zones des boss sans limite de hauteur | Intégration | probable |  | ouvert |
 | [C53](unreal-aaa-2026-12-24-tour16/3-fantassin.md) | La caméra de combat de boss recule dès l'entrée du boss | Intégration | probable |  | ouvert |
 | [C54](unreal-aaa-2026-12-24-tour16/3-fantassin.md) | Sortie de percée qui dépend des bonus de vitesse | Intégration | certain |  | ouvert |
 | [C55](unreal-aaa-2026-12-24-tour16/3-fantassin.md) | Dash sans direction pendant un demi-tour | Intégration | certain |  | ouvert |
@@ -587,6 +599,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E83](unreal-aaa-2026-12-24-tour16/1-ennemis.md) | Une lumière par orbe, sans plafond | Intégration | certain |  | ouvert |
 | [E84](unreal-aaa-2026-12-24-tour16/1-ennemis.md) | Le bond du Faucheur frappe plusieurs héros | Intégration | certain |  | ouvert |
 | [E85](unreal-aaa-2026-12-24-tour16/1-ennemis.md) | Les morts sans héros ne comptent plus | Intégration | certain |  | ouvert |
+| [E87](unreal-aaa-2026-12-24-tour16/5-deroule.md) | Retour possible dans l'acide de Mère-Crachat | Intégration | certain |  | ouvert |
+| [E88](unreal-aaa-2026-12-24-tour16/5-deroule.md) | Marchand : or perdu sur un objet déjà au maximum | Intégration | certain |  | ouvert |
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
 | [R46](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Kit hors LFS et fichiers générés non ignorés par git | Fonderie | certain |  | partiel : dossiers ignorés, kit toujours hors LFS (règle hors de unreal/) (a8bcbaf6) |
 | [R47](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Teintes saumon et rouge orangé près des feux | Fonderie | certain |  | partiel : seuil corrigé, pilier près des vasques encore saumon (a8bcbaf6) |
