@@ -44,11 +44,11 @@ ABSPvpLobbyStage::ABSPvpLobbyStage()
 
 ABSPvpLobbyStage::~ABSPvpLobbyStage() = default;
 
-USpotLightComponent* ABSPvpLobbyStage::AddSpot(const FBSPvpLobbySpot& Spot, const FLinearColor& Color, bool bShadows)
+USpotLightComponent* ABSPvpLobbyStage::AddSpot(AActor& Holder, const FVector& Origin, const FBSPvpLobbySpot& Spot, const FLinearColor& Color, bool bShadows)
 {
-	USpotLightComponent* Lamp = NewObject<USpotLightComponent>(this);
+	USpotLightComponent* Lamp = NewObject<USpotLightComponent>(&Holder);
 	Lamp->SetMobility(EComponentMobility::Movable);
-	Lamp->SetupAttachment(Center);
+	Lamp->SetupAttachment(Holder.GetRootComponent());
 	Lamp->SetIntensityUnits(ELightUnits::Candelas);
 	Lamp->SetIntensity(0.f);
 	Lamp->SetLightColor(Color, true);
@@ -58,8 +58,7 @@ USpotLightComponent* ABSPvpLobbyStage::AddSpot(const FBSPvpLobbySpot& Spot, cons
 	Lamp->SetCastShadows(bShadows);
 	Lamp->SetSourceRadius(10.f);
 	Lamp->RegisterComponent();
-	const FVector At = GetActorLocation();
-	Lamp->SetWorldLocationAndRotation(At + Spot.From, (Spot.To - Spot.From).Rotation());
+	Lamp->SetWorldLocationAndRotation(Origin + Spot.From, (Spot.To - Spot.From).Rotation());
 	return Lamp;
 }
 
@@ -119,8 +118,8 @@ void ABSPvpLobbyStage::Build(ABSPvpArena* InArena, bool bMotion)
 	for (int32 Slot = 1; Slot <= 4; ++Slot)
 	{
 		const bool bMine = FBSPvpLobbyShow::IsMine(Slot);
-		FocusLamps[Slot - 1] = AddSpot(Show->FocusSpot(Slot), FMath::Lerp(bMine ? Ally : Enemy, FLinearColor::White, BSPvpLobbyStageImpl::FocusWhite), true);
-		if (bMine) { AddSpot(Show->RimSpot(Slot), Enemy, false)->SetIntensity(Show->Cfg.RimLight * CdPerEnergy); }
+		FocusLamps[Slot - 1] = AddSpot(*this, Middle, Show->FocusSpot(Slot), FMath::Lerp(bMine ? Ally : Enemy, FLinearColor::White, BSPvpLobbyStageImpl::FocusWhite), true);
+		if (bMine) { AddSpot(*this, Middle, Show->RimSpot(Slot), Enemy, false)->SetIntensity(Show->Cfg.RimLight * CdPerEnergy); }
 	}
 	ACameraActor* Lens = World->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform(Middle), Params);
 	Camera = Lens;
@@ -147,6 +146,26 @@ void ABSPvpLobbyStage::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+ACharacter* ABSPvpLobbyStage::PoseHero(AActor& Holder, const FString& HeroId, const FVector& Feet, const FVector& Facing)
+{
+	UClass* Class = BSPvpHeroes::ClassFor(HeroId);
+	if (!Class)
+	{
+		return nullptr;
+	}
+	const float Half = CastChecked<ACharacter>(Class->GetDefaultObject())->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
+	FActorSpawnParameters Params;
+	Params.Owner = &Holder;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACharacter* Body = Holder.GetWorld()->SpawnActor<ACharacter>(Class, Feet + FVector(0.f, 0.f, Half), Facing.Rotation(), Params);
+	if (Body)
+	{
+		Body->GetCharacterMovement()->DisableMovement();
+		if (UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Body)) { Rig->SetInputLocked(true); }
+	}
+	return Body;
+}
+
 void ABSPvpLobbyStage::ShowHero(int32 Slot, const FString& HeroId)
 {
 	FPose& Pose = Poses[Slot - 1];
@@ -158,24 +177,11 @@ void ABSPvpLobbyStage::ShowHero(int32 Slot, const FString& HeroId)
 	if (ACharacter* Old = Pose.Body.Get()) { Old->Destroy(); }
 	Pose = FPose();
 	Pose.HeroId = HeroId;
-	UClass* Class = BSPvpHeroes::ClassFor(HeroId);
-	if (!Class)
-	{
-		return;
-	}
-	const float Half = CastChecked<ACharacter>(Class->GetDefaultObject())->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
-	FActorSpawnParameters Params;
-	Params.Owner = this;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	const FVector At = GetActorLocation() + Show->Feet(Slot) + FVector(0.f, 0.f, Half);
-	ACharacter* Body = GetWorld()->SpawnActor<ACharacter>(Class, At, Show->Facing(Slot).Rotation(), Params);
+	ACharacter* Body = PoseHero(*this, HeroId, GetActorLocation() + Show->Feet(Slot), Show->Facing(Slot));
 	if (!Body)
 	{
 		return;
 	}
-	// Il pose : ni chute, ni commandes
-	Body->GetCharacterMovement()->DisableMovement();
-	if (UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Body)) { Rig->SetInputLocked(true); }
 	Pose.Body = Body;
 	if (!bFirst) { Show->NoteSwap(Slot); }
 }

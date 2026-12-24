@@ -2,6 +2,7 @@
 # Planches d'aperçu des effets AAA, sans moteur :
 #   bash unreal/tools/aaa-preview/preview.sh <dossier de sortie> [filtre] [effets par planche]
 # Les formules des matériaux sont celles de setup_aaa_materials.py et setup_play_materials.py, compilées telles quelles.
+# BS_LINES=1080 BS_FULL=1 : pleine définition, pour juger l'épaisseur d'un trait.
 # Rendu logiciel approché (pas une capture Unreal) : juge formes, tailles, couleurs et rythme avant le PC.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -20,7 +21,7 @@ for path in glob.glob(os.path.join(sys.argv[1], "*.png")):
     with open(os.path.join(sys.argv[2], os.path.basename(path)[:-4] + ".rgba"), "wb") as f:
         f.write(Image.open(path).convert("RGBA").tobytes())
 PY
-g++ -std=c++20 -O2 -DBS_CLOUD_TESTS -I"$BS_HERE/shim" -I"$BS_SRC/Public" -I"$BS_SRC/Private/Tests" -I"$BS_OUT" -I"$HERE" -o "$BS_OUT/preview" "$HERE/preview.cpp" \
+g++ -std=c++20 -O2 -DBS_LINES="${BS_LINES:-540}" -DBS_CLOUD_TESTS -I"$BS_HERE/shim" -I"$BS_SRC/Public" -I"$BS_SRC/Private/Tests" -I"$BS_OUT" -I"$HERE" -o "$BS_OUT/preview" "$HERE/preview.cpp" \
 	"$BS_SRC"/Private/Hero/Common/BSFlatJson.cpp "$BS_SRC"/Private/UI/BSHudModels.cpp "$BS_SRC"/Private/Vfx/BSVfx{Types,Sim,Config,Recipes,Feedback}.cpp \
 	"$BS_SRC"/Private/Bosses/BS{Crapaud,Recycleur}Logic.cpp "$BS_SRC"/Private/Vfx/BSAaa{Flip,Air,Laser,Hit,Extra,Hero,Zone}.cpp
 N="$(nproc)"

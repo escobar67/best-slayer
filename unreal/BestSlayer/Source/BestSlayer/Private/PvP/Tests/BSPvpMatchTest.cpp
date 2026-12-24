@@ -75,10 +75,13 @@ BS_TEST(FBSPvpMatchBreachTest, "BestSlayer.PvP.PartieBreche")
 	BS_NEAR("jamais sur son propre Fanal", W.Match.HitFanal(EBSPvpTeam::Bleu, 2), 0.0, 0.0);
 	W.Heroes[1].bAlive = true;
 	W.Heroes[1].Health = 12.f;
+	W.Heroes[0].At = FVector2D(-20.0, 6.0);
+	W.Heroes[1].At = FVector2D(27.0, -10.0); // à plus de 40 m l'un de l'autre : le duel vaut à toute portée (H61)
 	W.Run(Dt);
 	const FBSPvpDuelOutcome Out = W.Match.HitHero(2, Hit);
 	BS_TRUE("duel : le coup passe, réduit", Out.Damage > 0.f && Out.Damage < 40.f);
 	BS_TRUE("bilan borné par les PV restants", W.Match.Stats().Player(1).HeroDamage <= 12);
+	W.Heroes[0].At = FVector2D(27.0, 6.0);
 	W.Match.OnHeroKilled(2, 1);
 	BS_EQ("KO compté", W.Match.Stats().Player(1).Kos, 1);
 	W.Flush();

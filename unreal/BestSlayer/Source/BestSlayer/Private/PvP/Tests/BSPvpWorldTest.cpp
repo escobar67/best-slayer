@@ -79,7 +79,7 @@ namespace BSPvpWorldTest
 		}
 		Hero->Badge->Team = EBSPvpTeam::Rouge;
 		Rival->Badge->Team = EBSPvpTeam::Bleu;
-		Rival->Badge->bDuelNear = true;
+		Rival->Badge->bDuelOpen = true;
 		FBSDebordementLayout Plan;
 		FBSPvpCollider Drum;
 		Drum.Center = FVector(0.0, 2.0, -5.0); // repère de Godot (m)

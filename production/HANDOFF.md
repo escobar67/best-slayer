@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **lisibilité du Débordement et écran de fin en scène** (V-55 à V-60 ; écarts U62, U64,
+  U65, E60, H61, V60). Contour d'équipe (`BSPvpTeamOutline`, matériau `M_AaaTeamOutline` de `setup_aaa_materials.py`), auteur réel des mises à terre,
+  duel à toute portée, vouvoiement, flèche du Fanal attaqué, arrivée du mini-boss à la couleur de l'envoyeur, scène de fin (`BSPvpEndShow` pur, `BSPvpEndStage`,
+  `Data/pvp_fin.json`). Tests : `run.sh pvp` (dont `FinDecor`, `DuelAuteur`). Aperçus : `tools/pvp-preview/preview.sh <dossier> fin_`. **Attend le
+  PC** : MSVC, compilation du matériau, luminosité et couleur réelles du contour (et sa part sous la Brume),
+  exposition des lumières de fin, gestes de victoire et de chute des quatre héros, sens de leur chute. Reste : forge dans les moitiés, réseau.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **Cour des Astres Morts intégrée** (PR 522) sur `-cloud`. Corrigé à la fusion : l'invité
   en ligne et la partie reprise bâtissent la Cour avec la graine de la partie (même relief que l'hôte, ou qu'avant la suspension) ; une relance garde
   l'observatoire ; broche de `DepthFade` essayée sous ses deux noms dans `build_cour.py`. Relu contre MSVC, rien compilé.
@@ -241,6 +247,23 @@
   **Attend le PC** : compilation, éblouissement réel, lecture en mêlée et sur sol clair, vrai modèle, murs et pentes.
   Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
+- 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 15** : Fonderie (PR 539) 6,5 à 7, Cour des Astres Morts
+  (PR 522) 7, jour et observatoire 6, coop (PR 541) 6 à 7, effets (PR 540, eea1b265) 7, boss 6,5, Débordement (PR 543) 7, bots 6. Fusions
+  conseillées. À reprendre d'abord : E69, U75 (coop), R53 (sol du Débordement). Rien vu en jeu.
+- 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 14** : coop en ligne (PR 520) règles 7, sensations de
+  l'invité 6,5, ce qu'il voit et entend 5,5, HUD et alliés 5,5 ; effets (PR 537) foule 6,5, objets 7. Fusions conseillées. À reprendre d'abord :
+  E62, S38, S39, U66 (coop), V69 et V74 (effets). Rien vu en jeu.
+- 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 13** : entrée du Débordement à l'accueil 7 (PR 535) ; effets
+  (PR 536) : foule 6, le reste 6,5. Fusions conseillées, V68 et V69 à reprendre ensuite. Rien vu en jeu.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 12** : Fonderie (PR 529), modèles (PR 530, puis abed6dbd) et
+  PvP (PR 497) tenus, fusion conseillée ; effets (PR 531, 8379d02c) de 5,5 à 6,5, fusion conseillée.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 11** : autel 7, coffre 6,5, Marchand 6 (PR 530) ; forge 7,
+  enchantement 6,5, hub 6 (PR 492) ; Fonderie : décor 7, lumière et lisibilité 6 (PR 529, R36 et R37 avant fusion) ; PvP 6 à 7 (PR 497, H60 avant
+  fusion) ; coop reprise 6,5 à 7 (PR 532, fusion conseillée). Rien vu en jeu.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 10** : écrans de coop en ligne (PR 528) entre 5,5 et 6,5 ;
+  U34, U35, E42, E43 à corriger avant que la PR 520 ouvre la coop.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 9** : PR 525 tenue avec sa suite 527 (reprise de partie,
+  sauvegarde, réglages 7 ; reste E38, forge) ; PR 526 à 366f2ed3 : Faille de partie 7, boss 6,5, V40 tenu, fusion conseillée.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 8** : cônes des Tanks et Tempête tenus (7) ; sons de la PR 518 :
   boss 7, ennemis 6,5, interface 7 ; tutoriel 6,5, entraînement 7, morts de boss 7 ; effets repris (PR 523) de 6 à 6,5, le Fantassin a ses
   nouveaux impacts en partie. Rien écouté ni vu en jeu.

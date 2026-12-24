@@ -15,6 +15,7 @@
 			},
 			"game_height_m": 1.86,
 			"required_clips": [
+				"posture__idle_moulinet",
 				"ual__Sword_Idle",
 				"run",
 				"ual__Jog_Fwd_Loop",

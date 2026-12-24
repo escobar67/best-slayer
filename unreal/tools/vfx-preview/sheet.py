@@ -7,8 +7,9 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw
 
-W, H = 960, 540
-CELL = (480, 270)
+H = int(os.environ.get("BS_LINES", 540))
+W = H * 16 // 9
+CELL = (W, H) if os.environ.get("BS_FULL") else (480, 270)  # BS_FULL=1 : taille entière, pour juger un trait fin
 
 
 def blur(a, r):

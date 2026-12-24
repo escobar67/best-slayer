@@ -36,11 +36,13 @@
 #include "PvP/BSHeroRoster.h"
 #include "PvP/BSPvpArenaActor.h"
 #include "PvP/BSPvpEffects.h"
+#include "PvP/BSPvpEnd.h"
 #include "PvP/BSPvpFanalActor.h"
 #include "PvP/BSPvpFighterEcho.h"
 #include "PvP/BSPvpGiftActor.h"
 #include "PvP/BSPvpHeroes.h"
 #include "PvP/BSPvpJsonNumbers.h"
+#include "PvP/BSPvpTeamOutline.h"
 #include "Vfx/BSVfxWorld.h"
 #include "UI/Menus/BSMenuTransit.h"
 #include "Waves/BSMatchFeed.h"
@@ -52,11 +54,7 @@ namespace BSPvpDirectorImpl
 	constexpr double MaxFrameS = 0.25;
 	/** Héros jamais prêts : la partie renonce au lieu d'attendre sans fin. */
 	constexpr float SeatPatienceS = 8.f;
-	/** Un K.O. revient au dernier adversaire qui a touché la victime à l'instant. */
-	constexpr float KoCreditS = 0.25f;
 	constexpr float KoShake = 0.35f;
-	/** Portée à laquelle un adversaire devient une cible pour l'aide à la visée (cm). */
-	constexpr float DuelNearCm = 1400.f;
 	/** Lumière de la fosse (centre_boss.gd > _light) : hauteur, portée (cm), montée et descente (s). */
 	constexpr float SpotHeight = 1800.f;
 	constexpr float SpotRange = 2600.f;
@@ -68,8 +66,6 @@ namespace BSPvpDirectorImpl
 	constexpr double LostBelowCm = 800.0;
 	/** Souffle du cadeau, au-dessus du sol (cm). */
 	constexpr double BlastUpCm = 40.0;
-	constexpr float EndSlow = 0.3f;
-	constexpr double EndSlowS = 1.5;
 	const TCHAR* const HeavySource = TEXT("pvp_curse_heavy");
 
 	FBSPvpJsonNumbers Read(const TCHAR* File, TArray<FString>& Errors)
@@ -94,6 +90,7 @@ ABSPvpDirector::ABSPvpDirector()
 	PitSpot->SetIntensity(0.f);
 	PitSpot->SetAttenuationRadius(BSPvpDirectorImpl::SpotRange);
 	PitSpot->SetVisibility(false);
+	Outline = CreateDefaultSubobject<UBSPvpTeamOutline>(TEXT("ContourEquipe"));
 }
 
 ABSPvpDirector::~ABSPvpDirector() = default;
@@ -324,6 +321,11 @@ bool ABSPvpDirector::TryStart()
 		});
 	}
 	for (FBSPvpFighter& F : Fighters) { WireFighter(F); }
+	Outline->Prepare(TeamColor(LocalTeam()));
+	for (const FBSPvpFighter& F : Fighters)
+	{
+		if (F.Slot != LocalSlot && F.Body.IsValid()) { Outline->Follow(*F.Body, F.Team == LocalTeam()); }
+	}
 	// Un seul héros est celui du joueur : ses sons, sa vie dans la musique. Les autres s'entendent depuis leur place
 	const FBSPvpFighter* Mine = Local();
 	UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>();
@@ -460,6 +462,11 @@ void ABSPvpDirector::Tick(float DeltaSeconds)
 	PitSpot->SetVisibility(SpotNow > 0.f);
 	PitSpot->SetIntensity(SpotNow * Setup.Match.CentreSpotEnergy * ABSPvpEffects::CandelasPerEnergy());
 	SinkBoss(DeltaSeconds);
+	for (const FBSPvpFighter& F : Fighters)
+	{
+		if (F.Body.IsValid()) { Outline->SetDown(*F.Body, F.bDown); }
+	}
+	Outline->Step(DeltaSeconds, bFogged);
 	Publish();
 }
 
@@ -584,7 +591,7 @@ void ABSPvpDirector::WatchDeaths()
 		F.bDown = true;
 		if (F.Badge.IsValid()) { F.Badge->Fall(); }
 		F.BackAt = Match->Clock() + Match->RespawnSeconds(F.Slot);
-		Match->OnHeroKilled(F.Slot, F.Badge.IsValid() ? F.Badge->LastFoe(BSPvpDirectorImpl::KoCreditS) : 0);
+		Match->OnHeroKilled(F.Slot, F.Badge.IsValid() ? F.Badge->KilledBy() : 0);
 		if (Run) { Run->SetAlive(F.Slot, false); }
 	}
 }
@@ -613,13 +620,7 @@ void ABSPvpDirector::SyncDuels()
 	{
 		UBSPvpHeroTag* Tag = F.Badge.Get();
 		if (!Tag || !F.Body.IsValid()) { continue; }
-		bool bNear = false;
-		for (const FBSPvpFighter& O : Fighters)
-		{
-			bNear |= bOpen && O.Team != F.Team && !O.bDown && O.Body.IsValid()
-				&& FVector::Dist2D(O.Body->GetActorLocation(), F.Body->GetActorLocation()) < BSPvpDirectorImpl::DuelNearCm;
-		}
-		Tag->bDuelNear = bNear && !F.bDown;
+		Tag->bDuelOpen = bOpen && !F.bDown;
 		Tag->Watch(Match->GetTick());
 	}
 }
@@ -740,7 +741,7 @@ void ABSPvpDirector::Play(const FBSPvpEvent& E)
 		if (UBSBossStage* Stage = World.GetSubsystem<UBSBossStage>()) { Stage->AddShake(0.6f); }
 		break;
 	case EBSPvpEventType::MinibossIncoming:
-		if (ABSPvpEffects* Fx = ABSPvpEffects::Ensure(World)) { Fx->PlayArrival(FloorAt(E.At), TeamColor(E.Team), E.Amount); }
+		if (ABSPvpEffects* Fx = ABSPvpEffects::Ensure(World)) { Fx->PlayArrival(FloorAt(E.At), TeamColor(E.Team), E.Team == LocalTeam(), E.Amount); }
 		SoundAt(TEXT("pvp_miniboss_warn"), FloorAt(E.At));
 		break;
 	case EBSPvpEventType::CurseChanged:
@@ -922,6 +923,7 @@ void ABSPvpDirector::SetCurse(EBSPvpTeam Team, const FString& Kind, bool bOn)
 	}
 	else if (Kind == TEXT("curse_fog") && Team == LocalTeam())
 	{
+		bFogged = bOn;
 		if (ABSPvpEffects* Fx = ABSPvpEffects::Ensure(*GetWorld())) { Fx->SetFog(bOn); }
 	}
 }
@@ -1096,18 +1098,46 @@ void ABSPvpDirector::Finish(const FBSPvpEvent& E)
 	const EBSPvpTeam Lost = E.Winner == EBSPvpWinner::Rouge ? EBSPvpTeam::Bleu : (E.Winner == EBSPvpWinner::Bleu ? EBSPvpTeam::Rouge : LocalTeam());
 	for (FBSPvpFighter& F : Fighters)
 	{
-		if (F.Badge.IsValid()) { F.Badge->bDuelNear = false; }
+		if (F.Badge.IsValid()) { F.Badge->bDuelOpen = false; }
 		UBSMatchHeroRig* Rig = F.Rig.Get();
 		if (!Rig) { continue; }
 		Rig->SetMove(FVector::ZeroVector);
 		Rig->SetInputLocked(true);
 		if (F.Slot == LocalSlot && E.Text == TEXT("fanal")) { Rig->StartEndShot(Fanals[BSPvpTeams::Index(Lost)].Get()); }
 	}
-	UGameplayStatics::SetGlobalTimeDilation(this, BSPvpDirectorImpl::EndSlow);
-	SlowUntil = GetWorld()->GetRealTimeSeconds() + BSPvpDirectorImpl::EndSlowS;
+	UGameplayStatics::SetGlobalTimeDilation(this, BSPvpEndModel::SlowK);
+	SlowUntil = GetWorld()->GetRealTimeSeconds() + static_cast<double>(BSPvpEndModel::SlowS);
 	if (UBSProgressionSubsystem* P = Progress.Get()) { P->EndRun(); }
 	UE_LOG(LogBestSlayer, Log, TEXT("PvP : partie finie (%s), vainqueur %d, %.0f s, Fanaux %.0f %% et %.0f %%"), *E.Text, static_cast<int32>(E.Winner), Match->Clock(),
 		Match->FanalRatio(EBSPvpTeam::Rouge) * 100.f, Match->FanalRatio(EBSPvpTeam::Bleu) * 100.f);
+}
+
+void ABSPvpDirector::ClearCourt()
+{
+	if (!bEnded)
+	{
+		return;
+	}
+	Outline->Clear();
+	for (const EBSPvpTeam Team : {EBSPvpTeam::Rouge, EBSPvpTeam::Bleu})
+	{
+		SetCurse(Team, TEXT("curse_heavy"), false);
+		SetCurse(Team, TEXT("curse_fog"), false);
+	}
+	if (ABSPvpEffects* Fx = ABSPvpEffects::Ensure(*GetWorld())) { Fx->ClearMoments(); }
+	const auto Hide = [](AActor* Who) { if (Who) { Who->SetActorHiddenInGame(true); } };
+	for (const FBSPvpFighter& F : Fighters)
+	{
+		Hide(F.Body.Get());
+		if (F.Badge.IsValid()) { Hide(F.Badge->GuardMark.Get()); } // attaché au corps, mais un acteur à part
+	}
+	for (TActorIterator<ABSGroundPickup> It(GetWorld()); It; ++It) { Hide(*It); }
+	for (const FBody& B : Bodies) { Hide(B.Enemy.Get()); }
+	for (const TWeakObjectPtr<ABSPvpGift>& Box : Gifts) { Hide(Box.Get()); }
+	Hide(Boss.Get());
+	Hide(Leaving.Get());
+	PitSpot->SetVisibility(false);
+	SpotNow = 0.f;
 }
 
 void ABSPvpDirector::Publish()
