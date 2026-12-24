@@ -74,6 +74,8 @@ public:
 
 	// --- Boss : à appeler à côté des événements BP_* du même nom (positions et longueurs en cm) ---
 	static void BossImpact(const ABSBossBase* Boss, FName Feel, const FVector& Center, float RadiusCm);
+	/** Quartiers qui frappent ensemble (cadran de l'Astrarique), un par axe : rien hors d'eux, un seul son et une seule secousse. */
+	static void BossSectors(const ABSBossBase* Boss, FName Feel, const FVector& Center, const TArray<FVector>& Dirs, float RadiusCm, float WidthDeg);
 	/** Ressenti d'un choc de boss sans disque (`boss_impact_fx.gd > _feel`) : son, secousse et recul du héros. */
 	static void BossFeel(const ABSBossBase* Boss, FName Feel, const FVector& At);
 	static void Shockwave(const ABSBossBase* Boss, int32 WaveId, const FVector& Center, float R0Cm, float R1Cm, float DurS, float WidthCm, float CrestCm, FName Feel = NAME_None);
@@ -121,6 +123,11 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+	/** Lit les réglages dans les couleurs du mode choisi par le joueur. */
+	void LoadConfig(TArray<FString>& OutErrors);
+	/** Mode daltonien changé dans les options : palette, réglages et zones vivantes suivent aussitôt. */
+	void FollowColorMode();
+
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> GlowMesh;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> DustMesh;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> SolidMesh;
@@ -142,6 +149,10 @@ private:
 	};
 
 	FBSVfxConfig Config;
+	/** Réglages lus au départ, gardés pour refaire Config quand l'option daltonienne change. */
+	FBSVfxSources Sources;
+	FBSDangerPalette Palette;
+	EBSColorblindMode ShownMode = EBSColorblindMode::None;
 	FBSVfxSim Sim;
 	FBSVfxReadability Readability;
 	FBSVfxFlashGate FlashGate;

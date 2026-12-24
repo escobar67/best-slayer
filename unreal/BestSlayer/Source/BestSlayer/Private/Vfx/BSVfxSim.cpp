@@ -585,6 +585,18 @@ void FBSVfxSim::StopZone(int32 Id)
 	}
 }
 
+void FBSVfxSim::Repaint(const FBSVfxZoneKind& Old, const FBSVfxZoneKind& New)
+{
+	for (FBSVfxZone& Z : Zones)
+	{
+		// Même nombre de couches : la dette d'émission de chacune reste valable
+		if (BSVfxMath::Same(Z.Kind.Color, Old.Color) && BSVfxMath::Same(Z.Kind.Hot, Old.Hot) && Z.Kind.Layers.Num() == New.Layers.Num())
+		{
+			Z.Kind = New;
+		}
+	}
+}
+
 void FBSVfxSim::SetAnchor(int32 Id, const FVector& At, const FLinearColor& Color)
 {
 	FVector Old;

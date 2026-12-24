@@ -437,6 +437,12 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-96. Dalles d'onde plus légères** : gravats, rang de traîne et pierres de moins de 35 cm n'ont jamais de cassure. Onde de boss au pic : 3268 triangles, puis 3028.
 - **FX-97. Un quartier éteint porte quand même la couleur du danger.** Il frappe autant que les autres : un voile teinté le couvre pendant toute l'annonce, sinon on y voit une allée sûre. Précise FX-95. Scènes d'aperçu `avant_le_coup`.
 - **FX-98. Au dernier instant, une zone gagne en couleur, jamais en blanc** : la lumière de la surface plafonne pendant la montée finale. Sur la couronne et le disque d'aperçu, aucun pixel brûlé à 97 % de l'annonce.
+- **FX-99. Une couleur de danger se traduit à l'affichage, une seule fois** (U78, `BSVfxDanger`). Le jeu et le réseau gardent la couleur d'origine ; l'option daltonienne change donc tout en pleine partie, zones déjà posées comprises. L'orbe en vol suit aussi la palette, alors que Godot la laisse verte ; le laser de la Mère-Crachat reste vert, comme dans Godot (sa zone au sol, elle, change).
+- **FX-100. La détonation de l'Astrarique éclate quartier par quartier** (B30), à la taille exacte des quartiers qui frappent. Une seule secousse, ressentie depuis le boss. Pendule et alignement n'ont plus de disque : leurs propres tracés montrent déjà où ils frappent.
+- **FX-101. La marque d'arrivée dit le genre d'attaque** (V84) : tirs vert acide, explosions orange, soin nacre, corps à corps rouge, comme Godot. Une vague de Faille arrive toute en violet. Rouge par défaut.
+- **FX-102. Le chiffre prend la couleur du type, gris quand la cible réduit le coup** (V82, `feedback.json > numbers`). La part gardée se calcule sur la résistance, l'armure et le bouclier de la cible, pas sur les PV retirés : un coup de grâce n'est donc jamais gris à tort.
+- **FX-103. Les dégâts des objets ont leur chiffre** (V81), chez l'hôte comme chez l'invité, jamais en double.
+- **FX-104. Le corps du héros touché s'éclaire brièvement** (V83), par la présentation et sous la limite photosensible commune ; la brûlure pulse au rythme lent de cette limite.
 
 ## 8. PvP Débordement
 

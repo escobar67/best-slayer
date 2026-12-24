@@ -96,4 +96,22 @@ BS_TEST(FBSDamageNumbersTest, "BestSlayer.Presentation.DamageNumbersMergeAndCap"
 	BS_PASS;
 }
 
+BS_TEST(FBSDamageNumberColorTest, "BestSlayer.Presentation.DamageNumberColors")
+{
+	FBSDamageNumbers N;
+	const FBSDamageNumberConfig& C = N.Cfg;
+	const auto Same = [](const FLinearColor& A, const FLinearColor& B) { return A.R == B.R && A.G == B.G && A.B == B.B; };
+	// Valeurs d'enemies.json : Tank de face (résistance 0,25, armure 40, bouclier 0,8), Pétard contre le feu (0,5)
+	BS_TRUE("Bouclier du Tank : gris", Same(C.ColorOf(TEXT("physique"), C.KeptShare(TEXT("physique"), 0.25f, 40.f, 0.8f)), C.Reduced));
+	BS_TRUE("Tank de dos : blanc", Same(C.ColorOf(TEXT("physique"), C.KeptShare(TEXT("physique"), 0.25f, 40.f, 0.f)), C.Color));
+	BS_TRUE("Tank Blindé de dos : gris", Same(C.ColorOf(TEXT("physique"), C.KeptShare(TEXT("physique"), 0.25f, 90.f, 0.f)), C.Reduced));
+	BS_TRUE("La moitié tout juste n'est pas grise", Same(C.ColorOf(TEXT("feu"), C.KeptShare(TEXT("feu"), 0.5f, 0.f, 0.f)), C.Fire));
+	BS_TRUE("La foudre ignore l'armure", Same(C.ColorOf(TEXT("foudre"), C.KeptShare(TEXT("foudre"), 0.f, 500.f, 0.f)), C.Lightning));
+	BS_TRUE("Faille", Same(C.ColorOf(TEXT("faille"), 1.f), C.Rift));
+	N.Add(1, 1.f, 10.f, false, FVector(0, 0, 0), C.Color);
+	N.Add(1, 1.1f, 10.f, false, FVector(0, 0, 0), C.Lightning);
+	BS_TRUE("Coup ajouté : la couleur du dernier", Same(N.GetItems()[0].Color, C.Lightning));
+	BS_PASS;
+}
+
 #endif

@@ -669,6 +669,10 @@ int main(int Argc, char** Argv)
 		{"mort_fumee", {.4f, 1.2f, 2.4f, 3.4f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
 			const int32 Beat = static_cast<int32>(T / .2f);
 			if (Beat != static_cast<int32>((T - 1.f / 60.f) / .2f)) { BSRemains::Puff(S, C, ScrapCfg, TEXT("smoke.2"), FVector(900, 0, 200), T / 9.f); if (T > 1.5f) { BSRemains::Veil(S, C, ScrapCfg, FVector(900, 0, 0), Beat); } } }, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},
+		{"astral_cadran", {.05f, .15f, .4f, .8f}, [&](FBSVfxSim& S) { for (int I = 0; I < 2; ++I) { const float A = FMath::DegreesToRadians(180.f * static_cast<float>(I) + 270.f);
+			BossSector(S, C, C.SignatureFor(TEXT("astrarique"), TEXT("dial")), FVector(700, 0, 0), FVector(FMath::Cos(A), FMath::Sin(A), 0), 1400.f, 90.f); } }, {}},
+		{"astral_cadran_phase2", {.05f, .15f, .4f, .8f}, [&](FBSVfxSim& S) { for (int I = 0; I < 3; ++I) { const float A = FMath::DegreesToRadians(120.f * static_cast<float>(I) + 240.f);
+			BossSector(S, C, C.SignatureFor(TEXT("astrarique"), TEXT("dial")), FVector(700, 0, 0), FVector(FMath::Cos(A), FMath::Sin(A), 0), 1400.f, 60.f); } }, {}},
 		{"astral_ligne", {.05f, .12f, .4f, .8f}, [&](FBSVfxSim& S) { AstralLine(S, C, FVector(250, 200, 0), FVector(1, -.25, 0).GetSafeNormal(), 1400.f, 1.f); }, {}},
 		{"astral_rayon", {.1f, .25f, .4f, .6f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) { static int N = 0; if (T < .5f && std::fmod(T, .07f) < 1.f / 60.f) { AstralBeam(S, C, FVector(900, -600, 110), FVector(-.3, 1, 0).GetSafeNormal(), 1500.f, 110.f, ++N); } }},
 		{"astral_laser", {.05f, .12f, .4f, .8f}, [&](FBSVfxSim& S) { AstralLine(S, C, FVector(900, 0, 0), FVector(-.3, 1, 0).GetSafeNormal(), 900.f, 1.5f); }, {}},

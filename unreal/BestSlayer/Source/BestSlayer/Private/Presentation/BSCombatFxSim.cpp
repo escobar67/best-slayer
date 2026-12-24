@@ -1,5 +1,6 @@
 #include "Presentation/BSCombatFxSim.h"
 
+#include "Combat/BSCombatMath.h"
 namespace BSCombatFxDetail
 {
 	FLinearColor Fade(const FLinearColor& C, float A)
@@ -258,7 +259,22 @@ void FBSFxMesh::Pad(int32 Capacity, const FVector& At)
 	}
 }
 
-int32 FBSDamageNumbers::Add(int32 TargetId, float NowS, float Amount, bool bCrit, const FVector& At)
+FLinearColor FBSDamageNumberConfig::ColorOf(FName Type, float Kept) const
+{
+	if (Kept < ReducedRatio)
+	{
+		return Reduced;
+	}
+	return Type == TEXT("feu") ? Fire : (Type == TEXT("foudre") ? Lightning : (Type == TEXT("faille") ? Rift : Color));
+}
+
+float FBSDamageNumberConfig::KeptShare(FName Type, float Resistance, float Armor, float ShieldReduction)
+{
+	const bool bPhysical = Type.IsNone() || Type == TEXT("physique");
+	return BSCombatMath::ResolveDamageExact(1.f, 1.f, false, 1.f, Resistance, Armor, bPhysical) * (1.f - ShieldReduction);
+}
+
+int32 FBSDamageNumbers::Add(int32 TargetId, float NowS, float Amount, bool bCrit, const FVector& At, const FLinearColor& Color)
 {
 	for (FBSDamageNumber& N : Items)
 	{
@@ -270,6 +286,7 @@ int32 FBSDamageNumbers::Add(int32 TargetId, float NowS, float Amount, bool bCrit
 			N.LastS = NowS;
 			N.bCrit = N.bCrit || bCrit;
 			N.At = At;
+			N.Color = Color;
 			return FMath::RoundToInt(N.Total);
 		}
 	}
@@ -296,6 +313,7 @@ int32 FBSDamageNumbers::Add(int32 TargetId, float NowS, float Amount, bool bCrit
 	N.FirstS = N.LastS = NowS;
 	N.bCrit = bCrit;
 	N.At = At;
+	N.Color = Color;
 	// Un chiffre sur deux de chaque côté : deux cibles voisines ne se recouvrent pas
 	N.Side = Born++ % 2 == 0 ? 1.f : -1.f;
 	Items.Add(N);
