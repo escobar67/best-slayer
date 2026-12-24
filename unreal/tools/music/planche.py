@@ -95,7 +95,7 @@ def main():
     entry[int(hold * RATE):int(hold * RATE) + len(theme)] += theme[:len(entry) - int(hold * RATE)]
     scene("APRÈS, arrivée du Contremaître : motif, puis thème", edges(entry))
     scene("APRÈS, Contremaître, tour 2 : la batterie s'arrête, la forge mène", climb(boss, 18 * bar + 1, 7, [(0, (1, 1, 1))]), 1.0)
-    scene("APRÈS, Contremaître, tour 3 : fin du pont, tout repart", climb(boss, 45 * bar, 10, [(0, (1, 1, 1))]), 1.0)
+    scene("APRÈS, Contremaître, tour 3 : le pont respire, puis la mêlée le remplit", climb(boss, 39 * bar, 12, [(0, SCORE["boss_first"]), (6.3, (1, 1, 1))]), 1.0)
     scene("APRÈS, ultime prêt", edges(sfx("ue_mus_ultime_0")), -2.0)
     scene("APRÈS, victoire", read(AUDIO / "music/bs_victoire.ogg"), 1.0)
     scene("APRÈS, défaite (début)", edges(read(AUDIO / "music/bs_defaite.ogg")[:int(6 * RATE)], b=1.0), 1.0)

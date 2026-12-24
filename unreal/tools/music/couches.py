@@ -25,25 +25,27 @@ FULL_LUFS = -14.0
 
 # bpm = pulsation lente (4 par mesure) mesurée ; start = premier temps (s) ; bars = longueur de la boucle en mesures de 4 ;
 # passes = tours écrits à la suite (variations) ; base_drums = part de batterie gardée sous la pause (l'aigu en dépend) ; air = aigu ajouté aux tenues ;
-# tail = queue du morceau gardée par-dessus la reprise (s).
+# couture = mesures de fondu de timbre au raccord (sewn) ; tail = queue du morceau gardée par-dessus la reprise (s).
 THEMES = {
-    "arena":                {"bpm": 80.0, "start": 0.0, "bars": 36, "tonic": 0, "style": "nef", "roll": 0.007},
+    "arena":                {"bpm": 80.0, "start": 0.0, "bars": 36, "tonic": 0, "style": "nef", "roll": 0.007, "couture": 2},
     "arena_cour_b":         {"bpm": 70.23, "start": 0.0, "bars": 20, "tonic": 2, "style": "nef", "tail": 1.6, "free": True},
     "arena_fonderie_a":     {"bpm": 95.0, "start": 0.0, "bars": 32, "tonic": 0, "style": "forge"},
-    "arena_fonderie_b":     {"bpm": 85.0, "start": 0.0, "bars": 38, "tonic": 9, "style": "forge", "roll": 0.048, "base_drums": 0.55, "air": 0.4},
-    "arena_radome_a":       {"bpm": 90.0, "start": 0.366, "bars": 86, "tonic": 4, "style": "verre", "tail": 0.45, "roll": -0.014},
-    "arena_radome_b":       {"bpm": 80.0, "start": 36.0, "bars": 36, "tonic": 0, "style": "verre", "tail": 1.8},
+    "arena_fonderie_b":     {"bpm": 85.0, "start": 0.0, "bars": 38, "tonic": 9, "style": "forge", "roll": 0.048, "base_drums": 0.55, "air": 0.4, "couture": 2},
+    "arena_radome_a":       {"bpm": 90.0, "start": 0.366, "bars": 86, "tonic": 4, "style": "verre", "tail": 0.45, "roll": -0.014, "couture": 2},
+    "arena_radome_b":       {"bpm": 80.0, "start": 36.0, "bars": 36, "tonic": 0, "style": "verre", "tail": 1.8, "couture": 2},
     "boss_astrarique":      {"bpm": 94.0, "start": 0.036, "bars": 32, "tonic": 1, "style": "horloge", "tail": 1.7, "passes": 2},
     "boss_contremaitre":    {"bpm": 113.0, "start": 0.0, "bars": 20, "tonic": 4, "style": "forge", "passes": 3},
     "boss_grand_recycleur": {"bpm": 84.0, "start": 0.037, "bars": 40, "tonic": 11, "style": "broyeur", "tail": 0.015, "roll": 0.0205, "passes": 2, "base_drums": 0.40},
-    "boss_mere_crachat":    {"bpm": 87.5, "start": 0.0, "bars": 45, "tonic": 0, "style": "gorge", "base_drums": 0.40},
+    "boss_mere_crachat":    {"bpm": 87.5, "start": 0.0, "bars": 45, "tonic": 0, "style": "gorge", "base_drums": 0.40, "couture": 2},
 }
 
 
 # Moments d'un thème à plusieurs tours : (mesure de départ, scène), sur la durée totale. Sans entrée : « plein » partout.
 #   plein  tout joue            sec    ni voix ni croches d'archets : la piste et l'enclume
 #   forge  la batterie de la piste s'arrête, la forge mène, archets en doubles croches
-#   pont   la piste recule loin derrière un tapis d'orgue et de cloches ; deux enclumes par mesure, puis la pression remonte
+#   pont   la piste recule derrière un tapis d'orgue et de cloches ; deux enclumes par mesure, puis la pression remonte.
+#          Ce qui se retire passe dans la couche 2 (la relève) : le jeu la monte avec la phase et la mêlée, donc au plus fort du
+#          combat le pont n'existe plus, sans saut de lecture
 #   serre  tout joue, archets en doubles croches, voix pleines
 SCENES = {
     "boss_contremaitre": ((0, "sec"), (4, "plein"), (20, "forge"), (32, "serre"), (40, "pont"), (48, "serre")),
@@ -86,6 +88,47 @@ def loop_of(track, theme):
 def rolled(loop, theme):
     """roll (s, mesuré) : la première frappe de la piste tombe à l'instant zéro du fichier, donc sur la barre du jeu."""
     return np.roll(loop, -int(round(theme.get("roll", 0.0) * RATE)), axis=0)
+
+
+def tinted(parts, theme, most=8.0):
+    """couture (mesures) : le timbre des dernières mesures glisse vers celui des premières, et l'inverse, à mi-chemin sur la
+    reprise. Le même filtre pour toutes les parties, réglé sur leur somme : le raccord est un fondu de couleur, pas une marche."""
+    bars, loop = theme["couture"], sum(parts)
+    size, hop = 4096, 1024
+    span = int(bars * 240.0 / theme["bpm"] * RATE)
+    look = int(1.0 * RATE)
+    f = np.fft.rfftfreq(size, 1 / RATE)
+    def color(x):
+        power = np.mean([np.abs(np.fft.rfft(x[k:k + size].mean(1) * np.hanning(size))) ** 2 for k in range(0, len(x) - size, hop)], axis=0)
+        centres = np.geomspace(40, 14000, 20)
+        bands = [10 * np.log10(power[(f >= c / 1.2) & (f < c * 1.2)].mean() + 1e-9) for c in centres]
+        return np.interp(np.log(np.maximum(f, 20)), np.log(centres), uniform_filter1d(np.array(bands), 3))
+    gap = np.clip(color(loop[:look]) - color(loop[-look:]), -2 * most, 2 * most) / 2     # ce que la reprise change, bande par bande (dB)
+    window = np.sqrt(np.hanning(size + 1)[:size])[:, None]
+    result = []
+    for part in parts:
+        out = part.copy()
+        for begin, slope, sign in ((len(loop) - span, lambda t: t, 1.0), (0, lambda t: 1 - t, -1.0)):
+            piece = np.concatenate([np.zeros((size, 2)), part[begin:begin + span], np.zeros((size, 2))])
+            done = np.zeros_like(piece)
+            for k in range(0, len(piece) - size, hop):
+                t = np.clip((k - size / 2) / span, 0, 1)
+                gain = 10 ** (sign * gap * slope(t) ** 1.5 / 20)
+                done[k:k + size] += np.fft.irfft(np.fft.rfft(piece[k:k + size] * window, axis=0) * gain[:, None], size, axis=0) * window / 2
+            out[begin:begin + span] = done[size:size + span]
+        result.append(out.astype(np.float32))
+    return result
+
+
+def sewn(loop, theme):
+    """La piste d'origine, teintée au raccord ; sa fin résonne par-dessus son début."""
+    if not theme.get("couture"):
+        return loop
+    out, look = tinted([loop], theme)[0], RATE
+    last = np.concatenate([out[-look:] * np.linspace(0, 1, look)[:, None] ** 2, np.zeros((int(2.4 * RATE), 2))]).astype(np.float32)
+    ring = reverb(last, 0.5, 2.4, 0.5)[look:look + int(2.4 * RATE)]
+    out[:len(ring)] += ring
+    return out.astype(np.float32)
 
 
 def level_ride(track, bar, amount=0.5, most=4.5):
@@ -182,7 +225,8 @@ def lag_of(a, b, rate, most=0.07):
 
 
 def local_drift(track, theme, count):
-    """Écart (s) de la piste à la grille, par phrases de 4 mesures : une intro jouée plus libre garde sa forge avec elle."""
+    """Écart (s) de la piste à la grille, par phrases de 4 mesures : une phrase jouée plus libre garde sa forge
+    avec elle. Sans attaque franche (nappe d'intro, ressemblance sous 0,15) il n'y a rien à suivre : la grille reste."""
     strength, rate = attacks(track)
     bar, out = 240.0 / theme["bpm"], np.zeros(count)
     comb = np.zeros(len(strength))
@@ -191,7 +235,7 @@ def local_drift(track, theme, count):
     for first in range(0, theme["bars"], 4):
         i, j = int(first * bar * rate), int(min(first + 4, theme["bars"]) * bar * rate)
         lag, alike = lag_of(strength[i:j], comb[i:j], rate)
-        if alike >= 0.075 and 0.004 < abs(lag) < 0.055:
+        if alike >= 0.15 and 0.004 < abs(lag) < 0.055:
             out[first * 4:(first + 4) * 4] = -lag
     out[-1] = 0.0
     return out
@@ -302,6 +346,7 @@ class Partition:
         rng = np.random.default_rng(theme["seed"])
         self.forge = Frappes(count, rng)                # couche 1
         self.archets = Frappes(count, rng)
+        self.releve = Frappes(count, rng)               # la forge que le pont retire, rendue par la couche 2
         self.voix = Piste(count=count, loop=True)       # couche 2
         self.tapis = Piste(count=count, loop=True)      # sous le pont, dans la couche 0 : la pause ne tombe pas dans le vide
         self.quotes = []
@@ -353,7 +398,8 @@ def write_forge(p, bars, dense, scenes):
             if left <= 2:       # la pression remonte : timbale de plus en plus serrée
                 for s in range(0, 16, 4 if left == 2 else 2):
                     p.forge.pose(timbale(motif.accorde(p.root(base + s), 40), s, left == 1), p.at(base + s), -16 + s * 0.4 + 3 * (left == 1))
-            continue
+            scene = "serre"
+        forge, archets = (p.releve, p.releve) if scenes[bar] == "pont" else (p.forge, p.archets)
         led = 3.0 if scene == "forge" else 0.0     # sans batterie, la forge porte le rythme
         # Enclumes : le rythme du motif, sur les notes de l'accord
         for i, (step, n) in enumerate(STEPS):
@@ -362,31 +408,31 @@ def write_forge(p, bars, dense, scenes):
             s = base + step % 16
             note = nearest(p.allowed(s), motif.accorde(p.tonic, 67) + n, 60, 84)
             if note is not None and style != "gorge":
-                p.forge.pose(enclume(note, 0.7, 2 if i in (0, 3) else 1, bar + i), p.at(s), metal + led - (0 if i in (0, 3) else 3), 0.35 * (-1) ** i)
+                forge.pose(enclume(note, 0.7, 2 if i in (0, 3) else 1, bar + i), p.at(s), metal + led - (0 if i in (0, 3) else 3), 0.35 * (-1) ** i)
         # Coups graves : seulement là où la piste frappe déjà, ou sur la barre
         for s in range(base, base + 16, 2):
             force = p.struck(s)
             if s % 16 == 0 or force > 0.62 or (led and s % 8 in (0, 6)):
-                p.forge.pose(coup("caisse", s // 2, 0.85), p.at(s), led - 9 + 3 * min(force, 1.0) - (0 if s % 16 == 0 else 3))
+                forge.pose(coup("caisse", s // 2, 0.85), p.at(s), led - 9 + 3 * min(force, 1.0) - (0 if s % 16 == 0 else 3))
         # Machines : tambours de frein et cliquets, une couleur par style
         if style in ("forge", "broyeur"):
             for s, v in ((3, -8), (10, -5), (14, -9)) if d < 0.5 else ((2, -9), (3, -7), (7, -9), (10, -4), (11, -9), (14, -7)):
-                p.forge.pose(coup("tambour" if v > -6 else "tambour_doux", s + bar, 0.8 if s % 3 else 1.0, 0.7), p.at(base + s), v - 6 + led, 0.5 if s % 2 else -0.4)
+                forge.pose(coup("tambour" if v > -6 else "tambour_doux", s + bar, 0.8 if s % 3 else 1.0, 0.7), p.at(base + s), v - 6 + led, 0.5 if s % 2 else -0.4)
         if style in ("broyeur", "horloge") or (style == "forge" and d >= 0.5):
             for s in range(0, 16, 4 if style == "horloge" else 2):
-                p.forge.pose(coup("cliquet", s + bar, 1.3 if s % 8 else 1.1, 0.12), p.at(base + s + (2 if style == "horloge" else 1)), -19 + 2 * (s % 8 == 0), 0.6 * (-1) ** (s // 2))
+                forge.pose(coup("cliquet", s + bar, 1.3 if s % 8 else 1.1, 0.12), p.at(base + s + (2 if style == "horloge" else 1)), -19 + 2 * (s % 8 == 0), 0.6 * (-1) ** (s // 2))
         if style == "gorge":
             for s, v in ((0, -4), (3, -9), (6, -6), (10, -5), (12, -8), (13, -11)):
-                p.forge.pose(coup("bois", s, 0.7, 0.8), p.at(base + s), v - 4, 0.4 * (-1) ** s)
+                forge.pose(coup("bois", s, 0.7, 0.8), p.at(base + s), v - 4, 0.4 * (-1) ** s)
                 if v > -7:
-                    p.forge.pose(coup("tom", s + bar, 0.75, 1.0), p.at(base + s), v - 3, -0.3 * (-1) ** s)
+                    forge.pose(coup("tom", s + bar, 0.75, 1.0), p.at(base + s), v - 3, -0.3 * (-1) ** s)
         if style in ("nef", "verre") and d >= 0.5:
             for s in (0, 6, 12):
-                p.forge.pose(coup("etouffe", s + bar, 0.8, 0.8), p.at(base + s), -9, 0.3)
+                forge.pose(coup("etouffe", s + bar, 0.8, 0.8), p.at(base + s), -9, 0.3)
         if bar % 8 == 7:   # relance avant une nouvelle phrase
-            p.forge.pose(coup("montee", 0, 1.0, 1.6), p.at(base + 15) + (p.at(base + 15) - p.at(base + 14)) - 1.45, -15)
+            forge.pose(coup("montee", 0, 1.0, 1.6), p.at(base + 15) + (p.at(base + 15) - p.at(base + 14)) - 1.45, -15)
             for k in range(4):
-                p.forge.pose(timbale(motif.accorde(p.root(base + 15), 40), k, k > 1), p.at(base + 12 + k), -14 + 2 * k)
+                forge.pose(timbale(motif.accorde(p.root(base + 15), 40), k, k > 1), p.at(base + 12 + k), -14 + 2 * k)
         # Archets graves : la fondamentale en croches, accent toutes les trois (la boiterie du marteau)
         fast = scene in ("forge", "serre")
         for s in range(0, 16, 1 if fast else 2):
@@ -396,9 +442,9 @@ def write_forge(p, bars, dense, scenes):
                 continue
             root = motif.accorde(p.root(base + s), 38)
             strong = s in (0, 6, 12)
-            p.archets.pose(archet(root, s // 2 + bar, strong), p.at(base + s), -7 if strong else -11, -0.15)
+            archets.pose(archet(root, s // 2 + bar, strong), p.at(base + s), -7 if strong else -11, -0.15)
             if strong and d >= 0.5:
-                p.archets.pose(archet(root + 12, s // 2, True), p.at(base + s), -11, 0.2)
+                archets.pose(archet(root + 12, s // 2, True), p.at(base + s), -11, 0.2)
 
 
 def write_voices(p, bars, dense, scenes):
@@ -559,7 +605,7 @@ def gate(scenes, bar, count, levels, fade):
 
 def compose(track, theme):
     """(trois couches, partition). Les couches ont la même durée : passes × boucle."""
-    loop = rolled(loop_of(track, theme), theme)
+    loop = sewn(rolled(loop_of(track, theme), theme), theme)
     bar = 4 * 60.0 / theme["bpm"]
     loop = level_ride(loop, bar)
     tenues, coups = separate(loop)
@@ -580,17 +626,23 @@ def compose(track, theme):
     # Dernier réglage : l'attaque des prises a sa propre lenteur, on la mesure sur le rendu et on la rattrape
     late, _ = lag_of(attacks(loop)[0], attacks(p.forge.samples[:size])[0], RATE / 48)
     if abs(late) < 0.03:
-        for part in (p.forge, p.archets):
+        for part in (p.forge, p.archets, p.releve):
             part.samples = np.roll(part.samples, -int(round(late * RATE)), axis=0)
     if "air" in theme:       # piste sombre : sans sa batterie, il lui faut un peu d'aigu pour rester claire à la pause
         tenues = tenues + theme["air"] * band(tenues, low=2500)
     tenues, coups = np.tile(tenues, (passes, 1)), np.tile(coups, (passes, 1))
-    tenues = tenues * gate(scenes, bar, len(tenues), {"pont": 0.16}, 0.25)
-    coups = coups * gate(scenes, bar, len(coups), {"pont": 0.0, "forge": 0.0}, 0.03)
+    held = tenues * gate(scenes, bar, len(tenues), {"pont": 0.3}, 0.25)
+    hits = coups * gate(scenes, bar, len(coups), {"pont": 0.0, "forge": 0.0}, 0.03)
+    releve = (tenues - held) + coups * gate(scenes, bar, len(coups), {k: 0.0 for k in ("plein", "sec", "forge", "serre")}, 0.03)
+    tenues, coups = held, hits
     full = loudness(loop)
     def at_level(samples, relative):
         return samples * 10 ** ((full + relative - loudness(samples)) / 20)
-    forge = reverb(peak_limit(at_level(p.forge.samples, -7.0), -3.0, circular=True), 0.16, 1.6, 0.8, circular=True)
+    # Même gain pour la forge et sa relève : elles sont la même main
+    level = 10 ** ((full - 7.0 - loudness(p.forge.samples)) / 20)
+    forge = reverb(peak_limit(p.forge.samples * level, -3.0, circular=True), 0.16, 1.6, 0.8, circular=True)
+    if np.abs(p.releve.samples).max() > 0:
+        releve = releve + reverb(peak_limit(p.releve.samples * level, -4.0, circular=True), 0.16, 1.6, 0.8, circular=True)
     archets = reverb(at_level(p.archets.samples, -10.0), 0.12, 1.4, 0.7, circular=True)
     voix = reverb(at_level(p.voix.samples, -6.5), 0.3, 2.6, 0.65, circular=True)
     kept = theme.get("base_drums", DRUMS_IN_BASE)
@@ -600,7 +652,9 @@ def compose(track, theme):
         active = bed[inside[:, 0] > 0.99]
         bed = bed * 10 ** ((full - 5.0 - loudness(active)) / 20)
         tenues = tenues + bed
-    layers = [tenues + kept * coups, (1 - kept) * coups + forge + archets, voix]
+    layers = [tenues + kept * coups, (1 - kept) * coups + forge + archets, voix + releve]
+    if theme.get("couture"):       # les notes ajoutées ont leur propre couleur : le mélange entier passe aussi au raccord
+        layers = tinted(layers, theme)
     # Même gain pour les trois : le mélange plein tient sous 0 dB à FULL_LUFS
     total = sum(layers)
     gain = 10 ** ((FULL_LUFS - loudness(total)) / 20)

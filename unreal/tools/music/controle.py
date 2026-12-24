@@ -5,7 +5,8 @@
 Par thème : durée en mesures entières ; raccord de boucle dans la dynamique du morceau, sans clic ; écart de sonie de la pause au
 plus fort (6 LU au moins) ; aigu gardé à la pause ; crête du mélange ; notes ajoutées déjà présentes dans la piste ; forge isolée
 à 8 ms au plus de la piste d'origine, en tout et par phrase ; pas de demi-ton tenu entre deux voix ajoutées, ni dans la partition
-(partitions.json, écrite par construire.py) ni dans le son ; tours d'un même thème différents.
+(partitions.json, écrite par construire.py) ni dans le son ; tours d'un même thème différents ; pas de marche de timbre au raccord ;
+pont en retrait en première phase, plein en dernière.
 Motifs : les notes attendues dominent à l'instant attendu.
 
 Lancer : python3 unreal/tools/music/controle.py [thème…] [--json sortie.json]      (numpy, scipy, soundfile, ffmpeg)
@@ -74,7 +75,7 @@ def foreign_share(track, layer, beats):
 def source_of(name):
     """La piste d'origine, coupée et calée comme le rendu : (boucle, parties tenues, coups)."""
     theme = couches.THEMES[name]
-    loop = couches.rolled(couches.loop_of(read(ROOT / "assets/audio/music" / (name + ".ogg")), theme), theme)
+    loop = couches.sewn(couches.rolled(couches.loop_of(read(ROOT / "assets/audio/music" / (name + ".ogg")), theme), theme), theme)
     return (loop, *couches.separate(couches.level_ride(loop, 240.0 / theme["bpm"])))
 
 
@@ -115,6 +116,33 @@ def rubs_heard(layer, beats):
     table, _ = salience(layer, beats)
     strong = table >= 0.45
     return float((strong & np.roll(strong, 1, axis=1)).any(1).mean())
+
+
+def color_step(samples, bar):
+    """(écart moyen de spectre entre la seconde d'avant et celle d'après la reprise, 90e centile des autres barres), en dB sur 12 bandes."""
+    f = np.fft.rfftfreq(8192, 1 / RATE)
+    edges = np.searchsorted(f, np.geomspace(60, 12000, 13))
+    def color(first):
+        x = samples[np.arange(first, first + RATE) % len(samples)].mean(1)
+        power = sum(np.abs(np.fft.rfft(x[k:k + 8192] * np.hanning(8192))) ** 2 for k in range(0, RATE - 8192, 4096))
+        return 10 * np.log10(np.array([power[a:b].sum() for a, b in zip(edges[:-1], edges[1:])]) + 1e-9)
+    marks = [int(k * bar * RATE) for k in range(int(round(len(samples) / RATE / bar)))]
+    steps = [float(np.abs(color(m) - color(m - RATE)).mean()) for m in marks]
+    return [round(steps[0], 1), round(float(np.percentile(steps[1:], 90)), 1)]
+
+
+def bridge_db(mix, name, theme):
+    """Niveau moyen du pont par rapport au reste du thème, en première phase et en dernière."""
+    scenes = couches.scenes_of(name, theme["bars"] * theme.get("passes", 1))
+    if "pont" not in scenes:
+        return {}
+    out, size = {}, 240.0 / theme["bpm"] * RATE
+    for label, gains in (("première phase", SCORE["boss_first"]), ("dernière phase", (1, 1, 1))):
+        samples = mix(gains)
+        power = np.array([(samples[int(k * size):int((k + 1) * size)] ** 2).mean() for k in range(len(scenes))])
+        inside = np.array([k == "pont" for k in scenes])
+        out[label] = round(float(10 * np.log10(power[inside].mean() / power[~inside].mean())), 1)
+    return out
 
 
 def alike(samples, theme):
@@ -162,17 +190,20 @@ def theme_report(name):
     every = np.arange(theme["bars"] * theme.get("passes", 1) * 4 + 1) * 60.0 / theme["bpm"]
     heard = rubs_heard(layers[2], every)
     written = rubs(PARTITIONS[name], len(full) / RATE) if name in PARTITIONS else 1.0
-    turns = alike(full, theme)
+    turns = alike(mix(SCORE["boss_first"]), theme)      # en phase 1 ; au plus fort, la relève remplit le pont
+    step = color_step(full, 240.0 / tempo)
+    bridges = bridge_db(mix, name, theme)
     out = {"duree_s": round(len(full) / RATE, 2), "mesures": round(bars, 3), "bpm": tempo, "trou_s": hole, "creux_dB": round(dip, 1),
            "creux_pause_dB": round(pause_dip, 1), "clic": round(click, 2), "sonie": states, "montee_LU": round(states["plein"] - states["pause"], 1),
            "aigu_pause_dB": round(sheen, 1), "crete": round(float(np.abs(full).max()), 3), "notes_etrangeres": round(foreign, 3),
            "decalage_ms": round(lag, 1), "pire_phrase_ms": round(worst, 1),
-           "demi_tons_ecrits": round(written, 3), "demi_tons_entendus": round(heard, 3), "tours_semblables": turns}
+           "demi_tons_ecrits": round(written, 3), "demi_tons_entendus": round(heard, 3), "tours_semblables": turns, "marche_de_timbre_dB": step, "pont_dB": bridges}
     rules = ((abs(bars - round(bars)) < 0.002, "durée hors mesure"), (hole == 0 and pause_hole == 0, "trou au raccord"),
              (dip > -10, "creux au raccord"), (click < 1.5, "clic au raccord"), (out["montee_LU"] >= 6.0, "montée sous 6 LU"),
              (sheen > -3.0, "pause ternie"), (out["crete"] <= 1.0, "écrêtage"), (foreign < 0.2, "notes étrangères"),
              (abs(lag) <= 8 and abs(worst) <= 8, "forge décalée"),
-             (written < 0.02 and heard < 0.1, "demi-tons entre voix"), (max(turns, default=0) < 0.8, "tours trop semblables"))
+             (written < 0.02 and heard < 0.1, "demi-tons entre voix"), (max(turns, default=0) < 0.8, "tours trop semblables"),
+             (step[0] <= max(step[1], 4.0), "timbre qui saute au raccord"), (bridges.get("dernière phase", 0) > -1.5, "pont creux au plus fort"))
     out["errors"] = [text for ok, text in rules if not ok]
     return out
 
