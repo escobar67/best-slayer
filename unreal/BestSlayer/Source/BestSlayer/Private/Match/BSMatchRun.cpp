@@ -294,13 +294,21 @@ void FBSMatchRun::OrderBoss(bool bFinal, int32 MidIndex)
 	}
 	FBSMatchBossOrder Order;
 	Order.bFinal = bFinal;
+	const FBSMatchConfig& Rules = State.GetConfig();
 	if (bFinal)
 	{
 		Order.Id = FinalBoss;
+		const float* Health = Rules.Mode.FinalBossHealth.Find(FinalBoss);
+		const float* Damage = Rules.Mode.FinalBossDamageMult.Find(FinalBoss);
+		Order.Health = Health ? *Health : 0.f;
+		Order.DamageMult = Damage ? *Damage : 1.f;
 	}
 	else
 	{
-		const FBSMidBossPick Pick = BSMatchRules::MidBossSlot(MidIndex, State.GetConfig().Mode, UsedMidBosses, *BossRng);
+		// Le boss final de la partie ne se montre jamais avant sa vague
+		FBSMatchModeRules MidRules = Rules.Mode;
+		MidRules.MidBossPool.RemoveAll([this](const FString& Id) { return Id == FinalBoss; });
+		const FBSMidBossPick Pick = BSMatchRules::MidBossSlot(MidIndex, MidRules, UsedMidBosses, *BossRng);
 		UsedMidBosses.Add(Pick.Id);
 		Order.Id = Pick.Id;
 		Order.Health = Pick.Health;
@@ -316,7 +324,10 @@ void FBSMatchRun::OrderBoss(bool bFinal, int32 MidIndex)
 	const FString SeedKey = FString(TEXT("boss_ai")) + FString::FromInt(bFinal ? 99 : MidIndex);
 	const auto SeedOf = [this](const FString& Key) { return static_cast<int32>(FBSRngStreams::DeriveSeed(Choice.Seed, Key) & 0x7fffffffULL); };
 	Order.AISeed = SeedOf(SeedKey);
-	Order.HealthMult = BossHealthMult;
+	Order.HealthMult = BossHealthMult * Rules.BossHealthMult;
+	Order.DamageMult *= Rules.BossDamageMult;
+	Order.PatienceMult = Rules.BossPatienceMult;
+	Order.bChains = Rules.bBossChains;
 	bFinalBossUp = bFinal;
 	BossesUp = BossCount;
 	State.NoteBossSpawned();

@@ -107,6 +107,9 @@ struct BESTSLAYER_API FBSMatchBossOrder
 	/** Jumeau d'un combat à plusieurs boss : il entre avec le premier, mais sans la porte ni la caméra. */
 	bool bTwin = false;
 	float DamageMult = 1.f;
+	/** Difficulté : patience au contact et enchaînements (BSBossRiposte). */
+	float PatienceMult = 1.f;
+	bool bChains = false;
 	/** XP × cette valeur : rang du boss de mi-parcours (1, 2…), 1 pour le boss final. */
 	int32 XpScale = 1;
 	/** Point au sol (repère Godot, m), si le boss n'arrive pas par une porte. */

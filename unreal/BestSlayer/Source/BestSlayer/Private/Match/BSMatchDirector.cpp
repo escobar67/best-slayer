@@ -1110,6 +1110,8 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 	}
 	if (Order.bTwin) { Spawned->Tags.Add(UBSBossStage::TwinTag); } // il sort de terre : la porte et la caméra restent au premier
 	Spawned->bFinalBoss = Order.bFinal;
+	Spawned->PatienceMult = Order.PatienceMult;
+	Spawned->bChains = Order.bChains;
 	Spawned->TeamSize = TeamSize();
 	Spawned->bAllowPhaseTimer = false; // éteint aussi en partie complète : choix de Juan David (unreal/DECISIONS.md, D-01)
 	if (UBSMatchBody* Stand = Spawned->FindComponentByClass<UBSMatchBody>())
@@ -1137,6 +1139,14 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 		if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, Feet, Look.Rotation().Yaw + 35.f, 0.f, false, MatchBossMarkScale)) { Mark->Leave(1.4f); }
 	}
 	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NotifyBoss(Spawned); } // cri d'arrivée compris
+	// À plusieurs : ce que l'équipe peut faire ensemble contre lui, dit à tous
+	const FString Hint = Spawned->TeamSize > 1 && !Order.bTwin ? BossJson.TextOr(Order.Id + TEXT(".coop_hint.text"), FString()) : FString();
+	if (!Hint.IsEmpty())
+	{
+		const FString HintTitle = BossJson.TextOr(Order.Id + TEXT(".coop_hint.title"), TEXT("À plusieurs"));
+		Say(HintTitle, Hint, MatchSayGold, false);
+		OnAllySay.Broadcast(0, HintTitle, Hint, MatchSayGold, FString());
+	}
 }
 
 void ABSMatchDirector::HandleBossDied()

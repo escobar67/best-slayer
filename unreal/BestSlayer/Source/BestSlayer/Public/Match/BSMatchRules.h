@@ -34,6 +34,13 @@ struct BESTSLAYER_API FBSMatchModeRules
 	TArray<FString> MidBossPool;
 	TArray<float> MidBossHealth;
 	TArray<float> MidBossDamageMult;
+	/** Tirage du boss final propre au mode ; vide = bosses.json > final_boss_pool. */
+	TArray<FString> FinalBossPool;
+	/** Boss final : PV et dégâts propres à ce créneau, par boss ; absent = les siens. */
+	TMap<FString, float> FinalBossHealth;
+	TMap<FString, float> FinalBossDamageMult;
+	/** Part des PV d'un créneau de mi-parcours que prend ce boss (l'Astrarique se protège par sa garde) ; absent = 1. */
+	TMap<FString, float> MidBossHealthShare;
 	float EnrageStart = 0.f;
 	float EnragePerMinute = 0.f;
 	float EnrageMax = 1.f;
@@ -58,6 +65,11 @@ struct BESTSLAYER_API FBSMatchConfig
 {
 	FBSMatchModeRules Mode;
 	FString Difficulty;
+	/** Boss selon la difficulté : PV, dégâts, patience au contact, enchaînements (`difficulties.<id>.boss_*`). */
+	float BossHealthMult = 1.f;
+	float BossDamageMult = 1.f;
+	float BossPatienceMult = 1.f;
+	bool bBossChains = false;
 	/** Vies de réserve en solo (`difficulties.<id>.respawns`). */
 	int32 SoloRespawns = 0;
 	float RespawnDelay = 0.f;
