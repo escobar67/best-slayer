@@ -209,7 +209,6 @@ BS_TEST(FBSNumberGrowTest, "BestSlayer.Presentation.DamageNumbersKeepApart")
 			}
 		}
 	}
-	printf("info chiffres recouverts : %d sur %d, plus grand pas %.1f px\n", Hidden, Seen, Fastest);
 	BS_TRUE("Moins de 3 % de chiffres recouverts d'un quart", Hidden * 100 < Seen * 3);
 	BS_TRUE("Aucun saut : un chiffre glisse", Fastest < 14.0);
 	BS_PASS;
