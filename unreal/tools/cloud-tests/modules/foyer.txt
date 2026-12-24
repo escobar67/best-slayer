@@ -1,4 +1,4 @@
-# Module foyer (BestSlayer.Foyer.*) : braises, paliers, verrous, Trempe, paroles de la Veilleuse, 100 parties simulées.
+# Module foyer (BestSlayer.Foyer.*) : braises, paliers, verrous, Banc d'épreuve, paroles de la Veilleuse, 100 parties simulées.
 # Fixture : foyer.fixture.sh (données réglées, reglages/ compris ; Data/foyer.json brut). BS_FOYER_DUMP=<fichier> : rythme en CSV.
 Private/Hero/Common/BSFlatJson.cpp
 Private/Hero/Common/BSHeroStats.cpp

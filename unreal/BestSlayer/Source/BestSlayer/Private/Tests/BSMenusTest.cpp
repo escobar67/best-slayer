@@ -2936,7 +2936,7 @@ namespace BSMenusHearthUtil
 			Run.Set("wave", bWon ? 8 : 2 + I % 5);
 			Run.Set("killer", bWon ? "" : Foes[I % 7]);
 			Run.Set("bosses", bWon || I % 6 == 5 ? Fallen[(I / 6) % 3] : "");
-			Run.Set("trempe", bWon ? I / 12 : 0);
+			Run.Set("banc", bWon ? I / 12 : 0);
 			const FBSHearthReport R = BSHearth::Apply(Out, Run, Data());
 			if (Last != nullptr) { Last->Hearth = R; }
 		}
@@ -2960,7 +2960,7 @@ BS_TEST(FBSMenusHearthTest, "BestSlayer.Menus.Foyer")
 	using namespace BSMenusHearthUtil;
 	struct FCase { const char* Name; int32 Games; int32 Wins; const TCHAR* Focus; };
 	const FCase Cases[] = {{"foyer_neuf", 0, 0, TEXT("work:1")}, {"foyer_14_parties", 14, 0, TEXT("brick:0:0")}, {"foyer_page", 60, 9, TEXT("brick:0:3")}, {"foyer_trophee", 60, 9, TEXT("brick:6:8")},
-		{"foyer_lueur", 60, 9, TEXT("brick:1:3")}, {"foyer_ouvrage", 60, 9, TEXT("work:4")}, {"foyer_trempe", 60, 9, TEXT("work:6")}};
+		{"foyer_lueur", 60, 9, TEXT("brick:1:3")}, {"foyer_ouvrage", 60, 9, TEXT("work:4")}, {"foyer_banc", 60, 9, TEXT("work:6")}};
 	for (const FCase& One : Cases)
 	{
 		for (const float W : {1440.f, 1920.f, 2520.f})
@@ -3005,7 +3005,7 @@ BS_TEST(FBSMenusHearthTest, "BestSlayer.Menus.Foyer")
 	BS_TRUE("le pied d'un conduit s'attise", Press(TEXT("work:4")) == FString(TEXT("stoke=faille")));
 	BS_TRUE("une lueur ouverte se porte", Press(TEXT("brick:1:3")) == FString(TEXT("wear=lueur:vert_de_gris")));
 	BS_TRUE("une carte n'a rien à valider", Press(TEXT("brick:0:0")).IsEmpty());
-	BS_TRUE("la Trempe ne s'attise pas", Press(TEXT("work:6")).IsEmpty());
+	BS_TRUE("le Banc d'épreuve ne s'attise pas", Press(TEXT("work:6")).IsEmpty());
 	Hover(Use, TEXT("brick:0:3"));
 	Wait(Use, 0.4f);
 	BS_TRUE("la page ouverte se lit", ShowsText(Use, TEXT("Trente-deux")));
@@ -3155,7 +3155,7 @@ BS_TEST(FBSMenusHearthHubTest, "BestSlayer.Menus.Foyer.Parvis")
 	BS_PASS;
 }
 
-BS_TEST(FBSMenusTemperTest, "BestSlayer.Menus.Foyer.TrempeEtArenes")
+BS_TEST(FBSMenusBenchTest, "BestSlayer.Menus.Foyer.BancEtArenes")
 {
 	using namespace BSMenusTestUtil;
 	using namespace BSMenusHearthUtil;
@@ -3167,7 +3167,7 @@ BS_TEST(FBSMenusTemperTest, "BestSlayer.Menus.Foyer.TrempeEtArenes")
 	Wait(New, 1.f);
 	BS_TRUE("arène éteinte : la dernière choisie retombe sur une arène ouverte", New.GetLaunch().Map != FString(TEXT("radome")) && !New.GetLaunch().Map.IsEmpty());
 	BS_TRUE("et l'écran dit qui la rallume", ShowsText(New, TEXT("La Bobine la rallume")));
-	BS_FALSE("pas de Trempe avant la première victoire", New.GetPage().Find(TEXT("temper"))->bEnabled);
+	BS_FALSE("pas de Banc d'épreuve avant la première victoire", New.GetPage().Find(TEXT("bench"))->bEnabled);
 	BS_TRUE("réglages lisibles", PaintFlaws(New, "reglages_foyer_neuf").IsEmpty());
 	P.bTeam = true;
 	FBSMenuHome Team(Full(), P, EBSMenuHomePhase::Setup);
@@ -3187,19 +3187,19 @@ BS_TEST(FBSMenusTemperTest, "BestSlayer.Menus.Foyer.TrempeEtArenes")
 			Home.Input(EBSMenuInput::Accept);
 		};
 		BS_TRUE("réglages lisibles", PaintFlaws(Home, W < 1500.f ? "reglages_foyer_4_3" : (W > 2000.f ? "reglages_foyer_21_9" : "reglages_foyer"), W).IsEmpty());
-		Press(TEXT("temper"));
-		BS_TRUE("la Trempe s'ouvre", Home.GetPhase() == EBSMenuHomePhase::Temper);
+		Press(TEXT("bench"));
+		BS_TRUE("le Banc d'épreuve s'ouvre", Home.GetPhase() == EBSMenuHomePhase::Bench);
 		Press(TEXT("trial:t_boss_de_fer"));
 		Press(TEXT("trial:t_hate"));
 		Press(TEXT("trial:t_peau_nue"));
 		Press(TEXT("trial:t_acier_epais"));
 		Press(TEXT("trial:t_acier_epais"));
 		Wait(Home, 0.6f);
-		BS_TRUE("trois épreuves, cinq degrés", Home.GetLaunch().Trials.Num() == 3);
-		BS_TRUE("Trempe lisible", PaintFlaws(Home, W < 1500.f ? "trempe_4_3" : (W > 2000.f ? "trempe_21_9" : "trempe"), W).IsEmpty());
+		BS_TRUE("trois épreuves, cinq poinçons", Home.GetLaunch().Trials.Num() == 3);
+		BS_TRUE("Banc d'épreuve lisible", PaintFlaws(Home, W < 1500.f ? "banc_4_3" : (W > 2000.f ? "banc_21_9" : "banc"), W).IsEmpty());
 		Home.Input(EBSMenuInput::Back);
 		Wait(Home, 0.6f);
-		BS_TRUE("Retour revient aux réglages, sur la Trempe", Home.GetPhase() == EBSMenuHomePhase::Setup && Home.GetPage().FocusId() == FString(TEXT("temper")) && ShowsText(Home, TEXT("Trempe, degré 5")));
+		BS_TRUE("Retour revient aux réglages, sur le Banc d'épreuve", Home.GetPhase() == EBSMenuHomePhase::Setup && Home.GetPage().FocusId() == FString(TEXT("bench")) && ShowsText(Home, TEXT("5 poinçons en jeu")));
 		BS_TRUE("la partie part avec ses épreuves", BSMenuTravel::Options(Home.GetLaunch()).Contains(TEXT("?BSEpreuves=t_boss_de_fer,t_hate,t_peau_nue")));
 		BS_FALSE("une reprise ne les répète pas", BSMenuTravel::ResumeOptions(Home.GetLaunch()).Contains(TEXT("BSEpreuves")));
 		const FBSMenuLaunch Kept = BSCoreMenuBridge::LaunchFromSave(BSCoreMenuBridge::LaunchToSave(Home.GetLaunch()));

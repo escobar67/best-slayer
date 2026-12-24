@@ -6,7 +6,7 @@
 /** Palier d'un ouvrage du Foyer : une chose qui s'ouvre ou se rallume. */
 struct FBSHearthPiece
 {
-	/** Genre de l'ouvrage (« lame »…) ; vide pour un palier de la Trempe. */
+	/** Genre de l'ouvrage (« lame »…) ; vide pour un palier du Banc d'épreuve. */
 	std::string Genre;
 	/** Rang dans l'ouvrage, de 0. */
 	int32 Index = -1;
@@ -78,7 +78,7 @@ namespace BSHearth
 	/** Bloc du profil complété ; un profil qui a déjà joué garde tout ce qu'il avait (cartes, mutateurs et arènes d'avant). */
 	BESTSLAYER_API FBSSaveValue Block(const FBSSaveValue& Profile, const FBSSaveValue& Cfg);
 	/**
-	 * Compte une partie finie dans le profil. Run : result, wave, killer (type de l'ennemi), bosses (« a,b »), trempe.
+	 * Compte une partie finie dans le profil. Run : result, wave, killer (type de l'ennemi), bosses (« a,b »), banc.
 	 * killer « duel » : partie PvP, hors du Foyer.
 	 */
 	BESTSLAYER_API FBSHearthReport Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, const FBSSaveValue& Cfg);
@@ -88,12 +88,12 @@ namespace BSHearth
 	/** Genre chauffé par ce tueur ; un inconnu compte comme le décor. */
 	BESTSLAYER_API std::string GenreOf(const std::string& Killer, const FBSSaveValue& Cfg);
 	BESTSLAYER_API std::vector<FBSHearthWork> Works(const FBSSaveValue& Profile, const FBSSaveValue& Cfg);
-	/** Paliers de la Trempe, du plus bas degré au plus haut ; Out : degré de chacun. */
-	BESTSLAYER_API std::vector<FBSHearthPiece> Tempers(const FBSSaveValue& Cfg, std::vector<int32>& OutDegrees);
+	/** Paliers du Banc d'épreuve, du plus petit nombre de poinçons au plus grand ; Out : combien en demande chacun. */
+	BESTSLAYER_API std::vector<FBSHearthPiece> BenchSteps(const FBSSaveValue& Cfg, std::vector<int32>& OutStamps);
 	/** Cartes, mutateurs… de ce genre pas encore ouverts : à retirer des tirages. Vide si le Foyer est éteint. */
 	BESTSLAYER_API std::vector<std::string> Locked(const std::string& Kind, const FBSSaveValue& Profile, const FBSSaveValue& Cfg);
 	BESTSLAYER_API bool Owns(const std::string& Kind, const std::string& Target, const FBSSaveValue& Profile);
-	/** Le joueur a déjà gagné une partie : la Trempe lui est ouverte. */
+	/** Le joueur a déjà gagné une partie : le Banc d'épreuve lui est ouvert. */
 	BESTSLAYER_API bool HasWon(const FBSSaveValue& Profile);
 
 	/** Attise un ouvrage ; genre inconnu ou déjà attisé : revient à « le plus froid ». */

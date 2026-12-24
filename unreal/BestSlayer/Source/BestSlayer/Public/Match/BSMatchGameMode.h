@@ -15,7 +15,7 @@ class ABSMatchDirector;
  * Héros : fantassin, severe, demain_9, breche. Boss final : contremaitre, crapaud, recycleur, astrarique (sinon celui du mode).
  * Sans -BSHero, le menu de départ propose les héros et les boss.
  * Mode : tranche ou complete. Aussi : -BSMap=radome, -BSDifficulty=normal. Tout est accepté dans l'adresse (?BSHero=severe).
- * -BSEpreuves=t_hate,t_peau_nue ajoute des épreuves de la Trempe au tirage.
+ * -BSEpreuves=t_hate,t_peau_nue ajoute des épreuves du Banc d'épreuve au tirage.
  * -BSMutators=double_boss,nuit_neon impose les mutateurs de la partie (off : aucun) ; sinon la graine les tire au sort.
  * Avec -BSAutoPlay, ABSMatchPilot joue la partie, prend les captures et écrit le rapport.
  */

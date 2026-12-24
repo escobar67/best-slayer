@@ -270,7 +270,7 @@ double FBSMutatorSet::HookSum(const FString& Name) const
 	return Out;
 }
 
-int32 FBSMutatorSet::Trempe() const
+int32 FBSMutatorSet::Stamps() const
 {
 	int32 Out = 0;
 	for (const FBSMutatorDef& M : Defs) { Out += M.Epreuve; }

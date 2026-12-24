@@ -15,8 +15,8 @@ namespace BSMenuHearthDetail
 	constexpr float BrickH = 42.f;
 	constexpr float Hearthstone = 852.f;
 	constexpr float FootH = 84.f;
-	/** Conduit de la Trempe : ses paliers en bas, les pièces des boss au-dessus. */
-	constexpr int32 TemperColumn = 6;
+	/** Conduit du Banc d'épreuve : ses paliers en bas, les pièces des boss au-dessus. */
+	constexpr int32 BenchColumn = 6;
 	constexpr int32 TrophyRow = 8;
 
 	/** Trait en pixels, points donnés en fractions de Size autour de Center. */
@@ -253,7 +253,7 @@ const FBSMenuHearthPiece* FBSMenuHearthScreen::PieceAt(const FSpot& Spot) const
 {
 	using namespace BSMenuHearthDetail;
 	if (Spot.Row < 0) { return nullptr; }
-	if (Spot.Column == TemperColumn) { return State.Tempers.IsValidIndex(Spot.Row) ? &State.Tempers[Spot.Row] : nullptr; }
+	if (Spot.Column == BenchColumn) { return State.Bench.IsValidIndex(Spot.Row) ? &State.Bench[Spot.Row] : nullptr; }
 	return State.Works.IsValidIndex(Spot.Column) && State.Works[Spot.Column].Pieces.IsValidIndex(Spot.Row) ? &State.Works[Spot.Column].Pieces[Spot.Row] : nullptr;
 }
 
@@ -270,12 +270,12 @@ void FBSMenuHearthScreen::Rebuild()
 		All.Add(It);
 	};
 	FString Hot = TEXT("work:0");
-	for (int32 Col = 0; Col <= TemperColumn; ++Col)
+	for (int32 Col = 0; Col <= BenchColumn; ++Col)
 	{
-		const int32 Bricks = Col < TemperColumn ? (State.Works.IsValidIndex(Col) ? FMath::Min(State.Works[Col].Pieces.Num(), Rows) : 0) : FMath::Min(State.Tempers.Num(), TrophyRow);
+		const int32 Bricks = Col < BenchColumn ? (State.Works.IsValidIndex(Col) ? FMath::Min(State.Works[Col].Pieces.Num(), Rows) : 0) : FMath::Min(State.Bench.Num(), TrophyRow);
 		const FString Head = FString(TEXT("brick:")) + FString::FromInt(Col) + FString(TEXT(":"));
 		for (int32 Row = 0; Row < Bricks; ++Row) { Add(Head + FString::FromInt(Row), BrickRect(Col, Row)); }
-		if (Col == TemperColumn)
+		if (Col == BenchColumn)
 		{
 			for (int32 I = 0; I < FMath::Min(State.Trophies.Num(), Rows - TrophyRow); ++I) { Add(Head + FString::FromInt(TrophyRow + I), BrickRect(Col, TrophyRow + I)); }
 		}
@@ -318,13 +318,13 @@ void FBSMenuHearthScreen::PaintBrick(IBSMenuCanvas& C, const FBSMenuItem& It, co
 {
 	using namespace BSMenuHearthDetail;
 	const FBSMenuRect& R = It.Rect;
-	const bool bTemper = Spot.Column == TemperColumn;
-	const bool bTrophy = bTemper && Spot.Row >= TrophyRow;
+	const bool bBench = Spot.Column == BenchColumn;
+	const bool bTrophy = bBench && Spot.Row >= TrophyRow;
 	const FBSMenuHearthPiece* P = bTrophy ? nullptr : PieceAt(Spot);
 	const bool bOwned = bTrophy ? State.Trophies[Spot.Row - TrophyRow].bOwned : (P != nullptr && P->bOwned);
-	const FBSMenuColor Tint = bTrophy ? Gold : (bTemper ? SteelLight : State.Works[Spot.Column].Color);
+	const FBSMenuColor Tint = bTrophy ? Gold : (bBench ? SteelLight : State.Works[Spot.Column].Color);
 	const FString Kind = bTrophy ? FString(TEXT("boss")) : P->Kind;
-	const TArray<FBSMenuHearthPiece>& Row = bTemper ? State.Tempers : State.Works[Spot.Column].Pieces;
+	const TArray<FBSMenuHearthPiece>& Row = bBench ? State.Bench : State.Works[Spot.Column].Pieces;
 	int32 Next = 0;
 	while (Next < Row.Num() && Row[Next].bOwned) { ++Next; }
 	const bool bNext = !bTrophy && Next == Spot.Row;
@@ -338,13 +338,13 @@ void FBSMenuHearthScreen::PaintBrick(IBSMenuCanvas& C, const FBSMenuItem& It, co
 		C.Box({R.X, R.Y, R.W, 2.f}, Tint.WithA(0.18f + 0.75f * Heat));
 	}
 	C.Frame(R, 1.f, (bNext ? Tint : Steel).WithA(bNext ? 0.55f : (bOwned ? 0.2f : 0.1f)));
-	const bool bEmbers = bNext && !bTemper && State.Works[Spot.Column].Cost > 0;
+	const bool bEmbers = bNext && !bBench && State.Works[Spot.Column].Cost > 0;
 	const bool bNarrow = R.W < 130.f; // écran 4:3 : le compte et la flamme prennent toute la brique
 	const float SignX = bEmbers ? R.X + 24.f : Mid.X;
 	const FBSMenuColor Mark = bOwned ? FBSMenuColor{0.5f + 0.5f * Tint.R, 0.5f + 0.5f * Tint.G, 0.5f + 0.5f * Tint.B, 1.f} : (bNext ? Soft : Dim.WithA(0.34f));
-	if (bTemper && !bTrophy)
+	if (bBench && !bTrophy)
 	{
-		C.Text(SignX - 18.f, R.Y + 28.f, FString::FromInt(P->Degree), BSMenuDraw::Number(20.f, Mark).Aligned(EBSMenuAlign::Center));
+		C.Text(SignX - 18.f, R.Y + 28.f, FString::FromInt(P->Stamps), BSMenuDraw::Number(20.f, Mark).Aligned(EBSMenuAlign::Center));
 		BSMenuHearth::PaintSign(C, Kind, {SignX + 14.f, Mid.Y}, 22.f, Mark);
 	}
 	else if (!bEmbers || !bNarrow)
@@ -416,11 +416,11 @@ void FBSMenuHearthScreen::PaintSheet(IBSMenuCanvas& C) const
 	}
 	else if (Spot.Row < 0)
 	{
-		Head(FString(TEXT("Épreuves")), FString(TEXT("La Trempe")));
-		Say(State.bWon ? TEXT("À la Porte, choisis tes épreuves : chacune vaut un ou deux degrés. Gagner compte, essayer non.") : TEXT("Elle s'ouvre avec ta première victoire."), Soft);
-		if (State.bWon) { Say(State.Temper > 0 ? FString(TEXT("Ton plus haut degré gagné : ")) + FString::FromInt(State.Temper) + FString(TEXT(" sur 12.")) : FString(TEXT("Aucun degré gagné pour l'instant.")), Dim); }
+		Head(FString(TEXT("À la Porte")), FString(TEXT("Le Banc d'épreuve")));
+		Say(State.bWon ? TEXT("À la Porte, choisis ce qui te rendra la partie plus dure. Gagne quand même, et la forge te frappe un poinçon ou deux par épreuve.") : TEXT("Il s'ouvre avec ta première victoire."), Soft);
+		if (State.bWon) { Say(State.Stamps > 0 ? FString(TEXT("Le plus de poinçons en une partie : ")) + FString::FromInt(State.Stamps) + FString(TEXT(" sur 12.")) : FString(TEXT("Aucun poinçon pour l'instant.")), Dim); }
 	}
-	else if (Spot.Column == TemperColumn && Spot.Row >= TrophyRow)
+	else if (Spot.Column == BenchColumn && Spot.Row >= TrophyRow)
 	{
 		const FBSMenuTrophy& Won = State.Trophies[Spot.Row - TrophyRow];
 		Head(Won.bOwned ? Won.Name : FString(TEXT("Socle vide")), Won.bOwned ? Won.Object : Won.Name);
@@ -429,7 +429,7 @@ void FBSMenuHearthScreen::PaintSheet(IBSMenuCanvas& C) const
 	else if (const FBSMenuHearthPiece* P = PieceAt(Spot))
 	{
 		int32 Before = 0;
-		const TArray<FBSMenuHearthPiece>& Row = W != nullptr ? W->Pieces : State.Tempers;
+		const TArray<FBSMenuHearthPiece>& Row = W != nullptr ? W->Pieces : State.Bench;
 		for (int32 I = 0; I < Spot.Row; ++I) { Before += Row[I].bOwned ? 0 : 1; }
 		const bool bNamed = P->bOwned || Before == 0;
 		Head(BSMenuHearth::KindName(P->Kind), bNamed ? P->Name : FString(TEXT("Encore froid")));
@@ -439,7 +439,7 @@ void FBSMenuHearthScreen::PaintSheet(IBSMenuCanvas& C) const
 			Say(BSMenuHearth::KindUse(P->Kind), Dim);
 			if (P->Kind == FString(TEXT("lueur")) || P->Kind == FString(TEXT("voile"))) { Action = P->bWorn ? TEXT("Retirer") : TEXT("Porter"); }
 		}
-		else if (P->Degree > 0) { Say(FString(TEXT("Gagne une partie au degré ")) + FString::FromInt(P->Degree) + FString(TEXT(" de Trempe, ou plus haut.")), Soft); }
+		else if (P->Stamps > 0) { Say(FString(TEXT("Gagne une partie avec ")) + Count(P->Stamps, TEXT(" poinçon"), TEXT(" poinçons")) + FString(TEXT(" en jeu, ou plus.")), Soft); }
 		else if (bNamed && W != nullptr)
 		{
 			if (P->Kind != FString(TEXT("page"))) { Say(Catalog.HearthNote(P->Kind, P->Target), Soft); }
@@ -489,16 +489,16 @@ void FBSMenuHearthScreen::OnPaint(IBSMenuCanvas& C) const
 		C.Box(R, FBSMenuColor{0.022f, 0.024f, 0.03f, 0.9f});
 		if (W != nullptr && W->bStoked) { C.Gradient(R, false, {{0.f, Tint.WithA(0.34f)}, {1.f, Tint.WithA(0.04f)}}); }
 		C.Box({R.X, R.Y, R.W, 3.f}, Tint.WithA(W == nullptr || W->Lit > 0 || W->Have > 0 ? 0.95f : 0.3f));
-		const FString Full = W != nullptr ? W->Name : FString(TEXT("La Trempe"));
+		const FString Full = W != nullptr ? W->Name : FString(TEXT("Le Banc d'épreuve"));
 		const FBSMenuTextStyle Name = BSMenuDraw::Title(24.f, It.Glow > 0.5f ? Ink : Soft).Aligned(EBSMenuAlign::Center);
-		C.Text(R.X + R.W * 0.5f, R.Y + 38.f, !bShort ? Full : (W != nullptr ? W->Label : FString(TEXT("Trempe"))), Name);
-		const FString Under = W == nullptr ? (State.bWon ? FString(TEXT("degré ")) + FString::FromInt(State.Temper) : FString(TEXT("fermée")))
+		C.Text(R.X + R.W * 0.5f, R.Y + 38.f, !bShort ? Full : (W != nullptr ? W->Label : FString(TEXT("Banc"))), Name);
+		const FString Under = W == nullptr ? (State.bWon ? Count(State.Stamps, TEXT(" poinçon"), TEXT(" poinçons")) : FString(TEXT("fermé")))
 			: FString::FromInt(W->Lit) + FString(TEXT(" / ")) + FString::FromInt(W->Pieces.Num());
 		C.Text(R.X + R.W * 0.5f, R.Y + 67.f, Under, BSMenuDraw::Number(19.f, Dim).Aligned(EBSMenuAlign::Center));
 		if (It.Glow > 0.01f) { C.Frame(R.Grow(2.f), 2.f, SteelLight.WithA(0.95f * It.Glow)); }
 	}
 	// Les flammes par-dessus les briques : chacune se tient sur la dernière ouverte
-	for (int32 Col = 0; Col < State.Works.Num() && Col < TemperColumn; ++Col)
+	for (int32 Col = 0; Col < State.Works.Num() && Col < BenchColumn; ++Col)
 	{
 		const FBSMenuHearthWork& W = State.Works[Col];
 		if (W.Lit <= 0 && W.Have <= 0) { continue; }

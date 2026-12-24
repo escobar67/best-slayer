@@ -547,7 +547,7 @@
     "#6fa6e8"
    ]
   },
-  "douze_degres": {
+  "douze_poincons": {
    "couleurs": [
     "#e3b65c",
     "#8a63d2",
@@ -621,61 +621,68 @@
    "titre": "Ce que garde la Veilleuse",
    "texte": "Elle n'a pas été allumée, elle a été oubliée. Tout le reste s'est éteint d'un coup, et cette flamme-là, au fond du foyer, était trop petite pour qu'on y pense. Elle le prend plutôt bien."
   },
-  "trempe": {
-   "titre": "De la trempe",
-   "texte": "Un acier qu'on ne chauffe jamais reste mou. Un acier qu'on chauffe trop casse. Entre les deux, il y a un bac d'eau froide et quelqu'un qui décide. Ici, c'est toi, et l'eau est froide."
+  "banc": {
+   "titre": "Le banc d'épreuve",
+   "texte": "Avant de laisser partir une lame, la forge lui infligeait pire que la guerre. Celles qui tenaient recevaient un poinçon, frappé à froid près de la garde. Les autres devenaient des charnières. Toi, tu n'es pas à vendre, mais le marteau est resté sur l'établi."
   }
  },
- "trempe": [
+ "banc": [
   {
-   "degre": 1,
    "type": "page",
-   "cible": "trempe",
-   "nom": "De la trempe"
+   "cible": "banc",
+   "nom": "Le banc d'épreuve",
+   "poincons": 1
   },
   {
-   "degre": 2,
    "type": "titre",
-   "cible": "titre_trempe",
-   "nom": "Trempe au clair"
+   "cible": "titre_poinconne",
+   "nom": "Poinçonné",
+   "poincons": 2
   },
   {
-   "degre": 3,
    "type": "lueur",
    "cible": "acier_blanc",
-   "nom": "Acier blanc"
+   "nom": "Acier blanc",
+   "poincons": 3
   },
   {
-   "degre": 4,
    "type": "titre",
    "cible": "titre_sans_gants",
-   "nom": "Sans les gants"
+   "nom": "Sans les gants",
+   "poincons": 4
   },
   {
-   "degre": 6,
    "type": "voile",
    "cible": "acier",
-   "nom": "Voile d'acier"
+   "nom": "Voile d'acier",
+   "poincons": 6
   },
   {
-   "degre": 8,
    "type": "lueur",
    "cible": "double_foyer",
-   "nom": "Double foyer"
+   "nom": "Double foyer",
+   "poincons": 8
   },
   {
-   "degre": 10,
    "type": "titre",
-   "cible": "titre_froid",
-   "nom": "Plus froid que l'eau"
+   "cible": "titre_hors_tolerance",
+   "nom": "Hors tolérance",
+   "poincons": 10
   },
   {
-   "degre": 12,
    "type": "lueur",
-   "cible": "douze_degres",
-   "nom": "Douze degrés"
+   "cible": "douze_poincons",
+   "nom": "Douze poinçons",
+   "poincons": 12
   }
  ],
+ "_doc_anciens_noms": "Paliers renommés : un profil qui les a déjà les garde sous leur nouveau nom.",
+ "anciens_noms": {
+  "page:trempe": "page:banc",
+  "titre:titre_trempe": "titre:titre_poinconne",
+  "titre:titre_froid": "titre:titre_hors_tolerance",
+  "lueur:douze_degres": "lueur:douze_poincons"
+ },
  "trophees": [
   {
    "boss": "mere_crachat",
@@ -736,14 +743,14 @@
   },
   {
    "si": "premiere_victoire",
-   "dit": "Tu as gagné. La Couronne prend feu pour de bon, et la Trempe t'attend, au choix de l'arène."
+   "dit": "Tu as gagné. La Couronne prend feu pour de bon, et le Banc d'épreuve t'attend, au choix de l'arène."
   },
   {
-   "si": "trempe",
-   "dit": "Gagné, et avec la Trempe en plus. L'eau du bac bout encore."
+   "si": "banc",
+   "dit": "Gagné, et sur le Banc d'épreuve. J'entends encore le marteau du poinçon."
   },
   {
-   "si": "trempe",
+   "si": "banc",
    "dit": "Tu t'es rendu la tâche pénible exprès, et ça a marché. Je ne sais pas si je dois féliciter ou m'inquiéter."
   },
   {

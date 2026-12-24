@@ -1,5 +1,5 @@
 {
- "_doc": "Mutateurs propres à Unreal : 10 de plus au tirage (le Foyer les ouvre un par un, voir Data/foyer.json), et les épreuves de la Trempe (poids 0, `epreuve` : degré), choisies par le joueur. Crochets des vagues lus par BSMatchTwist ; enemy_xp_mult garde la même expérience totale quand le nombre d'ennemis change.",
+ "_doc": "Mutateurs propres à Unreal : 10 de plus au tirage (le Foyer les ouvre un par un, voir Data/foyer.json), et les épreuves du Banc d'épreuve (poids 0, `epreuve` : poinçons), choisies par le joueur. Crochets des vagues lus par BSMatchTwist ; enemy_xp_mult garde la même expérience totale quand le nombre d'ennemis change.",
  "_nouveau": [
   "mutators.maree",
   "mutators.poids_lourds",

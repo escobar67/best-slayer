@@ -143,7 +143,7 @@ void UBSCoreWorldLink::Sample()
 		{
 			Last.Mutators.push_back(BSSaveJson::ToUtf8(Def.Id));
 		}
-		Last.Trempe = Run->Mutators().Trempe();
+		Last.Stamps = Run->Mutators().Stamps();
 	}
 	Last.Killer = BSSaveJson::ToUtf8(Match->GetStriker());
 	Last.Bosses.clear();

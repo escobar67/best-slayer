@@ -66,13 +66,13 @@ struct FBSMenuChoice
 	bool bLocked = false;
 };
 
-/** Épreuve de la Trempe : un malus choisi, qui vaut un ou deux degrés (mutators.json > epreuve). */
+/** Épreuve du Banc d'épreuve : un malus choisi, qui vaut un ou deux poinçons (mutators.json > epreuve). */
 struct FBSMenuTrial
 {
 	FString Id;
 	FString Label;
 	FString Text;
-	int32 Degree = 1;
+	int32 Stamps = 1;
 };
 
 /** Texte d'une carte (« carte:id ») ou d'un mutateur (« mutateur:id »). */
@@ -158,7 +158,7 @@ struct FBSMenuFiles
 	FBSFlatJson MapArt;
 	FBSFlatJson Waves;
 	FBSFlatJson Meta;
-	/** Cartes et mutateurs : leurs textes au Foyer, et les épreuves de la Trempe. */
+	/** Cartes et mutateurs : leurs textes au Foyer, et les épreuves du Banc d'épreuve. */
 	FBSFlatJson Items;
 	FBSFlatJson Mutators;
 	FBSFlatJson Credits;

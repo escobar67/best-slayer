@@ -82,7 +82,7 @@ FBSMenuHome::FBSMenuHome(const FBSMenuCatalog& InCatalog, const FBSMenuProfile& 
 	Launch.Trials.Reset();
 	for (const FBSMenuTrial& Trial : Catalog.Trials)
 	{
-		if (CanTemper() && Kept.Contains(Trial.Id)) { Launch.Trials.Add(Trial.Id); }
+		if (CanBench() && Kept.Contains(Trial.Id)) { Launch.Trials.Add(Trial.Id); }
 	}
 }
 
@@ -93,10 +93,10 @@ FString FBSMenuHome::WhyClosed(const FBSMenuChoice& Map) const
 	return Work.IsEmpty() ? Work : FString(TEXT("Éteinte. ")) + Work + FString(TEXT(" la rallume, au Foyer."));
 }
 
-int32 FBSMenuHome::TemperDegree() const
+int32 FBSMenuHome::StampCount() const
 {
 	int32 Sum = 0;
-	for (const FBSMenuTrial& Trial : Catalog.Trials) { Sum += Launch.Trials.Contains(Trial.Id) ? Trial.Degree : 0; }
+	for (const FBSMenuTrial& Trial : Catalog.Trials) { Sum += Launch.Trials.Contains(Trial.Id) ? Trial.Stamps : 0; }
 	return Sum;
 }
 
@@ -114,9 +114,9 @@ void FBSMenuHome::Rebuild()
 		BuildHero(Items);
 		Default = FString(TEXT("hero:")) + CurrentHero().Id;
 	}
-	else if (Phase == EBSMenuHomePhase::Temper)
+	else if (Phase == EBSMenuHomePhase::Bench)
 	{
-		BuildTemper(Items);
+		BuildBench(Items);
 		Default = Items[0].Id;
 	}
 	else
@@ -250,10 +250,10 @@ void FBSMenuHome::BuildSetup(TArray<FBSMenuItem>& Out) const
 	Out.Add(Seed);
 	if (Profile.Hearth.bOn)
 	{
-		const int32 Degree = TemperDegree();
-		FBSMenuItem Trial = Make(TEXT("temper"), Degree > 0 ? FString(TEXT("Trempe, degré ")) + FString::FromInt(Degree) : FString(TEXT("Sans épreuve")), EBSMenuItemKind::Button,
+		const int32 Stamps = StampCount();
+		FBSMenuItem Trial = Make(TEXT("bench"), Stamps > 0 ? FString::FromInt(Stamps) + FString(Stamps > 1 ? TEXT(" poinçons en jeu") : TEXT(" poinçon en jeu")) : FString(TEXT("Sans épreuve")), EBSMenuItemKind::Button,
 			{X + TileW + Gap, 868.f, TileW, 50.f});
-		Trial.bEnabled = CanTemper();
+		Trial.bEnabled = CanBench();
 		if (!Trial.bEnabled) { Trial.Label = Profile.bTeam ? TEXT("En solo seulement") : TEXT("Après ta première victoire"); }
 		Out.Add(Trial);
 	}
@@ -261,7 +261,7 @@ void FBSMenuHome::BuildSetup(TArray<FBSMenuItem>& Out) const
 	Out.Add(Go2);
 }
 
-void FBSMenuHome::BuildTemper(TArray<FBSMenuItem>& Out) const
+void FBSMenuHome::BuildBench(TArray<FBSMenuItem>& Out) const
 {
 	using namespace BSMenuHomeDetail;
 	const float W = BSMenuHeroStage::SetupWidth(Width);
@@ -273,33 +273,33 @@ void FBSMenuHome::BuildTemper(TArray<FBSMenuItem>& Out) const
 		It.bOn = Launch.Trials.Contains(Catalog.Trials[I].Id);
 		Out.Add(It);
 	}
-	Out.Add(Make(TEXT("temper.done"), FString(TEXT("Garder ces épreuves")), EBSMenuItemKind::Primary, {X, 948.f, W, 68.f}));
+	Out.Add(Make(TEXT("bench.done"), FString(TEXT("Garder ces épreuves")), EBSMenuItemKind::Primary, {X, 948.f, W, 68.f}));
 }
 
-void FBSMenuHome::PaintTemper(IBSMenuCanvas& C) const
+void FBSMenuHome::PaintBench(IBSMenuCanvas& C) const
 {
 	using namespace BSMenuHomeDetail;
 	const float A = BSMenuDraw::Ease(PhaseT, 0.f, 0.26f);
 	BSMenuHeroStage::PaintName(C, CurrentHero());
 	const FBSMenuLayer Layer(C, A, 40.f * (1.f - A));
-	const FBSMenuItem* Done = Page.Find(TEXT("temper.done"));
+	const FBSMenuItem* Done = Page.Find(TEXT("bench.done"));
 	if (Done == nullptr) { return; }
 	const float X = Done->Rect.X;
 	const float W = Done->Rect.W;
-	const int32 Degree = TemperDegree();
-	C.Text(X, 118.f, FString(TEXT("La Trempe")), BSMenuDraw::Title(52.f));
-	C.Text(X + W, 122.f, FString::FromInt(Degree), BSMenuDraw::Number(64.f, Degree > 0 ? SteelLight : Dim).Aligned(EBSMenuAlign::Right));
-	C.Text(X + W, 152.f, FString(Degree > 1 ? TEXT("degrés") : TEXT("degré")), BSMenuDraw::Body(19.f, Dim).Aligned(EBSMenuAlign::Right));
+	const int32 Stamps = StampCount();
+	C.Text(X, 118.f, FString(TEXT("Le Banc d'épreuve")), BSMenuDraw::Title(52.f));
+	C.Text(X + W, 122.f, FString::FromInt(Stamps), BSMenuDraw::Number(64.f, Stamps > 0 ? SteelLight : Dim).Aligned(EBSMenuAlign::Right));
+	C.Text(X + W, 152.f, FString(Stamps > 1 ? TEXT("poinçons") : TEXT("poinçon")), BSMenuDraw::Body(19.f, Dim).Aligned(EBSMenuAlign::Right));
 	C.TextFit(X, 162.f, W - 120.f, FString(TEXT("Coche ce que tu acceptes de subir. Tout se cumule.")), BSMenuDraw::Body(21.f, Soft));
 	// Le prochain palier que ce choix ferait gagner, sinon celui d'après
 	const FBSMenuHearthPiece* Aim = nullptr;
-	for (const FBSMenuHearthPiece& P : Profile.Hearth.Tempers) { if (Aim == nullptr && !P.bOwned) { Aim = &P; } }
-	FString Say = TEXT("Tous les paliers de Trempe sont à toi. Reste l'orgueil.");
+	for (const FBSMenuHearthPiece& P : Profile.Hearth.Bench) { if (Aim == nullptr && !P.bOwned) { Aim = &P; } }
+	FString Say = TEXT("Le Banc n'a plus rien à te donner. Reste l'orgueil.");
 	if (Aim != nullptr)
 	{
-		Say = Degree >= Aim->Degree ? FString(TEXT("Gagne ainsi et tu ouvres : ")) + Aim->Name : FString(TEXT("Degré ")) + FString::FromInt(Aim->Degree) + FString(TEXT(" : ")) + Aim->Name;
+		Say = Stamps >= Aim->Stamps ? FString(TEXT("Gagne ainsi et tu ouvres : ")) + Aim->Name : FString(TEXT("À ")) + FString::FromInt(Aim->Stamps) + FString(Aim->Stamps > 1 ? TEXT(" poinçons : ") : TEXT(" poinçon : ")) + Aim->Name;
 	}
-	C.TextFit(X, 212.f, W, Say, BSMenuDraw::Strong(21.f, Aim != nullptr && Degree >= Aim->Degree ? GoldLight : Dim));
+	C.TextFit(X, 212.f, W, Say, BSMenuDraw::Strong(21.f, Aim != nullptr && Stamps >= Aim->Stamps ? GoldLight : Dim));
 	for (int32 I = 0; I < Page.Items.Num(); ++I)
 	{
 		const FBSMenuItem& It = Page.Items[I];
@@ -313,8 +313,8 @@ void FBSMenuHome::PaintTemper(IBSMenuCanvas& C) const
 			C.Box({R.X, R.Y, 3.f, R.H}, SteelLight);
 		}
 		C.Frame(R, 1.f, (It.Glow > 0.5f ? SteelLight : Steel).WithA(0.18f + 0.6f * It.Glow));
-		// Un cran par degré, plein quand l'épreuve est prise
-		for (int32 D = 0; D < Trial.Degree; ++D)
+		// Un cran par poinçon, plein quand l'épreuve est prise
+		for (int32 D = 0; D < Trial.Stamps; ++D)
 		{
 			const FBSMenuRect Notch{R.X + 26.f + 16.f * static_cast<float>(D), R.Y + 22.f, 9.f, 30.f};
 			if (It.bOn) { C.Box(Notch, SteelLight); }
@@ -328,11 +328,11 @@ void FBSMenuHome::PaintTemper(IBSMenuCanvas& C) const
 void FBSMenuHome::Go(EBSMenuHomePhase Next)
 {
 	EndTyping();
-	const bool bFromTemper = Phase == EBSMenuHomePhase::Temper;
+	const bool bFromBench = Phase == EBSMenuHomePhase::Bench;
 	Phase = Next;
 	PhaseT = Env.bReduceMotion ? 10.f : 0.f;
 	bCombos = false;
-	const FString Return = Next == EBSMenuHomePhase::Main ? FString(TEXT("play")) : (Phase == EBSMenuHomePhase::Setup && bFromTemper ? FString(TEXT("temper")) : FString());
+	const FString Return = Next == EBSMenuHomePhase::Main ? FString(TEXT("play")) : (Phase == EBSMenuHomePhase::Setup && bFromBench ? FString(TEXT("bench")) : FString());
 	Page.Items.Reset();
 	Page.Focus = -1;
 	Rebuild();
@@ -359,7 +359,7 @@ void FBSMenuHome::OnTick(float Dt)
 {
 	PhaseT += Dt;
 	HeroT = FMath::Min(HeroT + Dt / BSMenuHomeDetail::CrossS, 1.f);
-	const float Goal = Phase == EBSMenuHomePhase::Setup || Phase == EBSMenuHomePhase::Temper ? 1.f : 0.f;
+	const float Goal = Phase == EBSMenuHomePhase::Setup || Phase == EBSMenuHomePhase::Bench ? 1.f : 0.f;
 	const float Step = Env.bReduceMotion || Phase == EBSMenuHomePhase::Main ? 1.f : Dt / BSMenuHomeDetail::SlideS;
 	Slide = Slide < Goal ? FMath::Min(Slide + Step, Goal) : FMath::Max(Slide - Step, Goal);
 	if (LaunchT >= 0.f)
@@ -505,12 +505,12 @@ void FBSMenuHome::OnAccept(const FBSMenuItem& Item)
 		Sound(EBSMenuSound::Mode);
 		Rebuild();
 	}
-	else if (Is(Id, TEXT("temper")))
+	else if (Is(Id, TEXT("bench")))
 	{
 		Sound(EBSMenuSound::Accept);
-		Go(EBSMenuHomePhase::Temper);
+		Go(EBSMenuHomePhase::Bench);
 	}
-	else if (Is(Id, TEXT("temper.done")))
+	else if (Is(Id, TEXT("bench.done")))
 	{
 		Sound(EBSMenuSound::Accept);
 		Go(EBSMenuHomePhase::Setup);
@@ -577,7 +577,7 @@ void FBSMenuHome::OnBack()
 		return;
 	}
 	Sound(EBSMenuSound::Back);
-	if (Phase == EBSMenuHomePhase::Temper)
+	if (Phase == EBSMenuHomePhase::Bench)
 	{
 		Go(EBSMenuHomePhase::Setup);
 		return;
@@ -613,9 +613,9 @@ void FBSMenuHome::OnPaint(IBSMenuCanvas& C) const
 		{
 			PaintHero(C);
 		}
-		else if (Phase == EBSMenuHomePhase::Temper)
+		else if (Phase == EBSMenuHomePhase::Bench)
 		{
-			PaintTemper(C);
+			PaintBench(C);
 		}
 		else
 		{
@@ -741,7 +741,7 @@ void FBSMenuHome::PaintSetup(IBSMenuCanvas& C) const
 	BSMenuDraw::Section(C, X, 168.f, W, T(TEXT("menu.map")));
 	BSMenuDraw::Section(C, X, 560.f, W, T(TEXT("menu.mode")));
 	BSMenuDraw::Section(C, X, 686.f, W, T(TEXT("menu.difficulty")));
-	if (const FBSMenuItem* Trial = Page.Find(TEXT("temper"))) { BSMenuDraw::Section(C, Trial->Rect.X, 854.f, Trial->Rect.W, FString(TEXT("Trempe"))); }
+	if (const FBSMenuItem* Trial = Page.Find(TEXT("bench"))) { BSMenuDraw::Section(C, Trial->Rect.X, 854.f, Trial->Rect.W, FString(TEXT("Banc d'épreuve"))); }
 	BSMenuDraw::Section(C, X, 854.f, Page.Find(TEXT("seed")) != nullptr ? Page.Find(TEXT("seed"))->Rect.W : W, bSeedOk ? T(TEXT("menu.seed")) : FString(TEXT("Code incomplet ou mal recopié")));
 	// La phrase entière de la difficulté regardée, sinon de la difficulté choisie
 	FString Shown = Launch.Difficulty;

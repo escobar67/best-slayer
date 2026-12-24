@@ -468,7 +468,7 @@ BS_TEST(FBSMatchRunDefeat, "BestSlayer.MatchRun.Defaite")
 	BS_PASS;
 }
 
-BS_TEST(FBSMatchRunTwist, "BestSlayer.MatchRun.Trempe")
+BS_TEST(FBSMatchRunTwist, "BestSlayer.MatchRun.Epreuves")
 {
 	// Une seule vie et presque aucune pause : la règle se sent dans la partie entière, pas seulement dans ses tables
 	const auto UntilOver = [](const FBSMatchTwist& Twist, int32& OutDeaths)

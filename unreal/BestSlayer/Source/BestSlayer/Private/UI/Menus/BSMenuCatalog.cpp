@@ -423,7 +423,7 @@ namespace BSMenuCatalogDetail
 		}
 	}
 
-	/** Textes des cartes et des mutateurs, et épreuves de la Trempe dans l'ordre du fichier. */
+	/** Textes des cartes et des mutateurs, et épreuves du Banc d'épreuve dans l'ordre du fichier. */
 	void BuildHearth(const FBSMenuFiles& Files, FBSMenuCatalog& Out)
 	{
 		const int32 N = Files.Items.ArrayNum(TEXT("items"));
@@ -437,8 +437,8 @@ namespace BSMenuCatalogDetail
 			const FString Row = FString(TEXT("mutators.")) + Id;
 			const FString Text = Files.Mutators.TextOr(Path(Row, TEXT("desc")), FString());
 			Out.HearthNotes.Add(FBSMenuHearthNote{FString(TEXT("mutateur:")) + Id, Text});
-			const int32 Degree = Files.Mutators.IntOr(Path(Row, TEXT("epreuve")), 0);
-			if (Degree > 0) { Out.Trials.Add(FBSMenuTrial{Id, Files.Mutators.TextOr(Path(Row, TEXT("label")), Id), Text, Degree}); }
+			const int32 Stamps = Files.Mutators.IntOr(Path(Row, TEXT("epreuve")), 0);
+			if (Stamps > 0) { Out.Trials.Add(FBSMenuTrial{Id, Files.Mutators.TextOr(Path(Row, TEXT("label")), Id), Text, Stamps}); }
 		}
 	}
 }

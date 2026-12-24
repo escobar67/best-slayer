@@ -113,8 +113,8 @@ void ABSMatchDirector::TickMutators(float Dt)
 		return;
 	}
 	// banner_seconds couvre l'annonce entière, comme le bandeau de Godot : à plusieurs, chacun prend sa part
-	const int32 Degree = P->Mutators().Trempe();
-	int32 Lines = Degree > 0 ? 1 : 0;
+	const int32 Stamps = P->Mutators().Stamps();
+	int32 Lines = Stamps > 0 ? 1 : 0;
 	FString Trials;
 	for (const FBSMutatorDef& M : P->Mutators().Active())
 	{
@@ -123,7 +123,7 @@ void ABSMatchDirector::TickMutators(float Dt)
 	}
 	const double Share = static_cast<double>(P->GetData().Mutators.BannerSeconds) / static_cast<double>(FMath::Max(Lines, 1));
 	// Les épreuves, choisies par le joueur, tiennent en une seule annonce
-	if (Degree > 0) { Say(FString::Printf(TEXT("Trempe, degré %d"), Degree), Trials, MatchThreatColor(2), true, FMath::Max(Share, FBSMatchToast::BigLifeS)); }
+	if (Stamps > 0) { Say(FString(TEXT("Banc d'épreuve  ·  ")) + FBSMutatorSet::StampText(Stamps), Trials, MatchThreatColor(2), true, FMath::Max(Share, FBSMatchToast::BigLifeS)); }
 	for (const FBSMutatorDef& M : P->Mutators().Active())
 	{
 		if (M.Epreuve > 0) { continue; }

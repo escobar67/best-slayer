@@ -19,8 +19,8 @@ struct FBSMenuHearthPiece
 	bool bOwned = false;
 	/** Lueur ou voile porté. */
 	bool bWorn = false;
-	/** Degré de Trempe à gagner ; 0 : palier d'un ouvrage. */
-	int32 Degree = 0;
+	/** Poinçons à gagner ; 0 : palier d'un ouvrage. */
+	int32 Stamps = 0;
 };
 
 struct FBSMenuHearthWork
@@ -67,9 +67,9 @@ struct FBSMenuHearth
 	FString Line;
 	FBSMenuColor Flame;
 	TArray<FBSMenuHearthWork> Works;
-	TArray<FBSMenuHearthPiece> Tempers;
-	/** Plus haut degré de Trempe gagné ; bWon : une victoire au moins, la Trempe est ouverte. */
-	int32 Temper = 0;
+	TArray<FBSMenuHearthPiece> Bench;
+	/** Plus grand nombre de poinçons gagnés ; bWon : une victoire au moins, le Banc d'épreuve est ouvert. */
+	int32 Stamps = 0;
 	bool bWon = false;
 	TArray<FBSMenuTrophy> Trophies;
 	TArray<FBSMenuDarkArena> DarkArenas;
@@ -140,7 +140,7 @@ namespace BSMenuHearth
 
 /**
  * Le Foyer : sept conduits de forge côte à côte. Chaque palier ouvert est une brique chaude, la flamme se tient sur la dernière :
- * la hauteur des conduits raconte comment le joueur a fini ses parties. Septième conduit : la Trempe, et les pièces des boss.
+ * la hauteur des conduits raconte comment le joueur a fini ses parties. Septième conduit : le Banc d'épreuve, et les pièces des boss.
  * Événements : « stoke » (Arg : genre), « wear » (Arg : « lueur:id » ou « voile:id »), « close ».
  */
 class BESTSLAYER_API FBSMenuHearthScreen : public FBSMenuScreen

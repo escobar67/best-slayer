@@ -49,8 +49,8 @@ struct BESTSLAYER_API FBSMatchMeasures
 	std::string Killer;
 	/** Boss vaincus, séparés par des virgules. */
 	std::string Bosses;
-	/** Degré de Trempe joué. */
-	int32 Trempe = 0;
+	/** Poinçons mis en jeu. */
+	int32 Stamps = 0;
 
 	/** Mesures lues par les objectifs de maîtrise, sans le résultat. */
 	FBSSaveValue ToRun() const;

@@ -30,7 +30,7 @@ struct BESTSLAYER_API FBSMutatorDef
 	double Weight = 0.0;
 	/** Menace, de −2 (aide) à +2 (danger). */
 	int32 Threat = 0;
-	/** Degré de Trempe (`epreuve`) ; 0 : mutateur ordinaire. */
+	/** Poinçons du Banc d'épreuve (`epreuve`) ; 0 : mutateur ordinaire. */
 	int32 Epreuve = 0;
 	FString Scope;
 	TArray<FString> Incompatible;
@@ -63,7 +63,7 @@ public:
 	bool CanAdd(const TArray<FString>& Chosen, const FString& Candidate) const;
 	/** Tirage d'une partie dans le flux « mutators », sans les verrouillés (Foyer) ; moins de mutateurs si aucun candidat ne convient. */
 	TArray<FString> Draw(const FString& Mode, FBSGameRng& Rng, const TArray<FString>& Locked = TArray<FString>()) const;
-	/** Épreuves de la Trempe parmi ces identifiants (« t_hate,t_peau_nue »), sans doublon ; le reste est ignoré. */
+	/** Épreuves du Banc d'épreuve parmi ces identifiants (« t_hate,t_peau_nue »), sans doublon ; le reste est ignoré. */
 	TArray<FString> Trials(const FString& Ids) const;
 
 private:
@@ -96,8 +96,10 @@ public:
 	/** Crochets de même nom multipliés (1 sans aucun), ou additionnés (0 sans aucun). */
 	double HookProduct(const FString& Name) const;
 	double HookSum(const FString& Name) const;
-	/** Degré de Trempe de la partie : somme de ses épreuves. */
-	int32 Trempe() const;
+	/** Poinçons mis en jeu dans la partie : somme de ses épreuves. */
+	int32 Stamps() const;
+	/** « 1 poinçon », « 5 poinçons ». */
+	static FString StampText(int32 Stamps) { return FString::FromInt(Stamps) + FString(Stamps > 1 ? TEXT(" poinçons") : TEXT(" poinçon")); }
 
 	/** Pose les modificateurs de ce camp sous « mutator:<id> » ; rejouable sans doubler. Renvoie le nombre posé. */
 	int32 ApplyTo(FBSHeroStats& Stats, EBSMutatorSide Side) const;

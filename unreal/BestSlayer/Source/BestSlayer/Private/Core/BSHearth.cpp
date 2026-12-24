@@ -110,6 +110,29 @@ namespace BSHearthDetail
 		Out.Lit.push_back(P);
 	}
 
+	/** Paliers renommés depuis : le joueur les garde sous leur nouveau nom, et porte encore ce qu'il portait. */
+	void Renamed(FBSSaveValue& Hearth, const FBSSaveValue& Cfg)
+	{
+		if (Hearth["trempe"].IsNumber() && !Hearth.Has("banc")) { Hearth.Set("banc", Whole(Hearth["trempe"])); }
+		const FBSSaveValue& Names = Cfg["anciens_noms"];
+		FBSSaveValue Kept = FBSSaveValue::Array();
+		bool bMoved = false;
+		for (int32 I = 0; I < Hearth["ouvert"].Num(); ++I)
+		{
+			const std::string Id = Hearth["ouvert"].At(I).AsText();
+			bMoved |= Names.Has(Id);
+			const std::string Now = Names.Has(Id) ? Names[Id].AsText() : Id;
+			if (!Kept.ContainsText(Now)) { Kept.Add(FBSSaveValue(Now)); }
+		}
+		if (!bMoved) { return; }
+		Hearth.Set("ouvert", Kept);
+		for (const char* Kind : {"lueur", "voile"})
+		{
+			const std::string Worn = std::string(Kind) + ":" + Hearth["porte"][Kind].AsText();
+			if (Names.Has(Worn)) { Hearth.Edit("porte").Set(Kind, Names[Worn].AsText().substr(std::string(Kind).size() + 1)); }
+		}
+	}
+
 	std::vector<std::string> Split(const std::string& Text)
 	{
 		std::vector<std::string> Out;
@@ -149,7 +172,7 @@ namespace BSHearthDetail
 		if (Result == "won")
 		{
 			if (L["premiere"].AsBool()) { Out.insert(Out.begin(), "premiere_victoire"); }
-			if (Whole(L["trempe"]) > 0) { Out.push_back("trempe"); }
+			if (Whole(L["banc"]) > 0) { Out.push_back("banc"); }
 		}
 		if (L["complet"].AsBool()) { Out.push_back("complet"); }
 		if (!L["neuf"].AsText().empty()) { Out.push_back("neuf_boss"); }
@@ -224,9 +247,10 @@ FBSSaveValue BSHearth::Block(const FBSSaveValue& Profile, const FBSSaveValue& Cf
 	FBSSaveValue Hearth = Profile[Key];
 	const bool bNew = !Hearth.IsObject();
 	if (bNew) { Hearth = FBSSaveValue::Object(); }
+	Renamed(Hearth, Cfg);
 	for (const char* Name : {"braises", "payes", "derniere", "porte"}) { Hearth.Edit(Name); }
 	for (const char* Name : {"ouvert", "boss", "dites"}) { Hearth.EditArray(Name); }
-	for (const char* Name : {"parties", "victoires", "vague_max", "trempe", "defaites", "serie_tueur"})
+	for (const char* Name : {"parties", "victoires", "vague_max", "banc", "defaites", "serie_tueur"})
 	{
 		if (!Hearth[Name].IsNumber()) { Hearth.Set(Name, 0); }
 	}
@@ -277,7 +301,7 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 	Last.Set("wave", Wave);
 	Last.Set("bosses", Run["bosses"].AsText());
 	Last.Set("killer", bWon ? std::string() : Killer);
-	Last.Set("trempe", bWon ? Whole(Run["trempe"]) : 0);
+	Last.Set("banc", bWon ? Whole(Run["banc"]) : 0);
 	for (const std::string& Id : Bosses)
 	{
 		// Trophée : gardé même si la partie est quittée ensuite
@@ -336,14 +360,14 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 	bool bComplete = false;
 	for (const FBSHearthPiece& P : Out.Lit) { bComplete |= !NextIn(P.Genre, Hearth, Cfg).IsValid(); }
 	Last.Set("complet", bComplete);
-	if (bWon && Whole(Run["trempe"]) > Whole(Hearth["trempe"]))
+	if (bWon && Whole(Run["banc"]) > Whole(Hearth["banc"]))
 	{
-		Hearth.Set("trempe", Whole(Run["trempe"]));
-		std::vector<int32> Degrees;
-		const std::vector<FBSHearthPiece> Steps = Tempers(Cfg, Degrees);
+		Hearth.Set("banc", Whole(Run["banc"]));
+		std::vector<int32> Needs;
+		const std::vector<FBSHearthPiece> Steps = BenchSteps(Cfg, Needs);
 		for (size_t I = 0; I < Steps.size(); ++I)
 		{
-			if (Degrees[I] <= Whole(Hearth["trempe"]) && !Hearth["ouvert"].ContainsText(Steps[I].Id()))
+			if (Needs[I] <= Whole(Hearth["banc"]) && !Hearth["ouvert"].ContainsText(Steps[I].Id()))
 			{
 				Open(Profile, Hearth, Steps[I]);
 				Out.Lit.push_back(Steps[I]);
@@ -407,14 +431,14 @@ std::vector<FBSHearthWork> BSHearth::Works(const FBSSaveValue& Profile, const FB
 	return Out;
 }
 
-std::vector<FBSHearthPiece> BSHearth::Tempers(const FBSSaveValue& Cfg, std::vector<int32>& OutDegrees)
+std::vector<FBSHearthPiece> BSHearth::BenchSteps(const FBSSaveValue& Cfg, std::vector<int32>& OutStamps)
 {
 	std::vector<FBSHearthPiece> Out;
-	OutDegrees.clear();
-	for (int32 I = 0; I < Cfg["trempe"].Num(); ++I)
+	OutStamps.clear();
+	for (int32 I = 0; I < Cfg["banc"].Num(); ++I)
 	{
-		Out.push_back(BSHearthDetail::PieceAt(Cfg["trempe"], I, std::string()));
-		OutDegrees.push_back(BSHearthDetail::Whole(Cfg["trempe"].At(I)["degre"]));
+		Out.push_back(BSHearthDetail::PieceAt(Cfg["banc"], I, std::string()));
+		OutStamps.push_back(BSHearthDetail::Whole(Cfg["banc"].At(I)["poincons"]));
 	}
 	return Out;
 }

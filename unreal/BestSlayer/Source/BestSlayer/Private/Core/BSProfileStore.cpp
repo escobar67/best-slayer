@@ -57,7 +57,7 @@ namespace BSProfileStoreDetail
 		}
 		Out.Set("killer", M.Killer);
 		Out.Set("boss_ids", M.Bosses);
-		Out.Set("trempe", M.Trempe);
+		Out.Set("banc", M.Stamps);
 		return Out;
 	}
 
@@ -82,7 +82,7 @@ namespace BSProfileStoreDetail
 		}
 		M.Killer = V["killer"].AsText();
 		M.Bosses = V["boss_ids"].AsText();
-		M.Trempe = Int(V["trempe"]);
+		M.Stamps = Int(V["banc"]);
 		return M;
 	}
 
@@ -167,7 +167,7 @@ FBSSaveValue FBSMatchMeasures::ToRun() const
 	Run.Set("respawns_used", RespawnsUsed);
 	if (!Killer.empty()) { Run.Set("killer", Killer); }
 	if (!Bosses.empty()) { Run.Set("bosses", Bosses); }
-	if (Trempe > 0) { Run.Set("trempe", Trempe); }
+	if (Stamps > 0) { Run.Set("banc", Stamps); }
 	return Run;
 }
 
@@ -189,7 +189,7 @@ void FBSProfileConfig::SetHearth(const FBSSaveValue& InHearth)
 	};
 	const FBSSaveValue& Works = Hearth["ouvrages"];
 	for (int32 I = 0; I < Works.Num(); ++I) { AddTitles(Works.At(I)["paliers"], "Foyer : " + Works.At(I)["ouvrage"].AsText()); }
-	AddTitles(Hearth["trempe"], "Foyer : la Trempe");
+	AddTitles(Hearth["banc"], "Foyer : le Banc d'épreuve");
 }
 
 // --- Fonctions pures ---------------------------------------------------------------------------------------------------

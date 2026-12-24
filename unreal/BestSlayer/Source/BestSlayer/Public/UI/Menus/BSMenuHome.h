@@ -16,7 +16,7 @@ struct FBSMenuLaunch
 	FString SeedText;
 	/** Graine lue (0 : au hasard). */
 	int64 Seed = 0;
-	/** Épreuves de la Trempe choisies (mutateurs `epreuve`), en solo seulement. */
+	/** Épreuves du Banc d'épreuve choisies (mutateurs `epreuve`), en solo seulement. */
 	TArray<FString> Trials;
 };
 
@@ -71,11 +71,11 @@ struct FBSMenuProfile
 	bool CanResume() const { return !Suspended.IsEmpty() && SuspendedWhy.IsEmpty(); }
 	FBSMenuLaunch Last;
 	FBSMenuHearth Hearth;
-	/** Partie de groupe en préparation : tout le contenu est ouvert, la Trempe attend une partie solo. */
+	/** Partie de groupe en préparation : tout le contenu est ouvert, le Banc d'épreuve attend une partie solo. */
 	bool bTeam = false;
 };
 
-enum class EBSMenuHomePhase : uint8 { Main, Hero, Setup, Temper };
+enum class EBSMenuHomePhase : uint8 { Main, Hero, Setup, Bench };
 
 /**
  * Accueil (main_menu.gd) : entrées principales, puis choix du héros en pied, puis réglages de la partie.
@@ -142,11 +142,11 @@ private:
 	void PaintMain(IBSMenuCanvas& C) const;
 	void PaintHero(IBSMenuCanvas& C) const;
 	void PaintSetup(IBSMenuCanvas& C) const;
-	void BuildTemper(TArray<FBSMenuItem>& Out) const;
-	void PaintTemper(IBSMenuCanvas& C) const;
-	/** Degré des épreuves choisies. */
-	int32 TemperDegree() const;
-	bool CanTemper() const { return Profile.Hearth.bOn && Profile.Hearth.bWon && !Profile.bTeam && Catalog.Trials.Num() > 0; }
+	void BuildBench(TArray<FBSMenuItem>& Out) const;
+	void PaintBench(IBSMenuCanvas& C) const;
+	/** Poinçons des épreuves choisies. */
+	int32 StampCount() const;
+	bool CanBench() const { return Profile.Hearth.bOn && Profile.Hearth.bWon && !Profile.bTeam && Catalog.Trials.Num() > 0; }
 	/** Pourquoi cette arène ne s'ouvre pas ; vide : elle s'ouvre. */
 	FString WhyClosed(const FBSMenuChoice& Map) const;
 	void PaintArt(IBSMenuCanvas& C) const;

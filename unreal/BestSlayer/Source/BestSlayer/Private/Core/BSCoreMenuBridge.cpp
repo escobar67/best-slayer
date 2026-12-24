@@ -329,7 +329,7 @@ namespace BSCoreMenuBridgeDetail
 		return Out;
 	}
 
-	/** Couleur d'un ouvrage ; la Trempe n'a pas de genre : acier pâle. */
+	/** Couleur d'un ouvrage ; le Banc d'épreuve n'a pas de genre : acier pâle. */
 	FBSMenuColor WorkColor(const std::string& Genre, const FBSSaveValue& Data)
 	{
 		const FBSSaveValue& All = Data["ouvrages"];
@@ -392,17 +392,17 @@ FBSMenuHearth BSCoreMenuBridge::Hearth(const FBSSaveValue& Profile, const FBSSav
 		}
 		Out.Works.Add(Work);
 	}
-	std::vector<int32> Degrees;
-	const std::vector<FBSHearthPiece> Tempers = BSHearth::Tempers(HearthData, Degrees);
-	for (size_t i = 0; i < Tempers.size(); ++i)
+	std::vector<int32> Needs;
+	const std::vector<FBSHearthPiece> Proofs = BSHearth::BenchSteps(HearthData, Needs);
+	for (size_t i = 0; i < Proofs.size(); ++i)
 	{
-		FBSMenuHearthPiece Piece = ToPiece(Tempers[i], HearthData);
-		Piece.Degree = Degrees[i];
-		Piece.bOwned = BSHearth::Owns(Tempers[i].Kind, Tempers[i].Target, Profile);
-		Piece.bWorn = Block["porte"][Tempers[i].Kind].AsText() == Tempers[i].Target;
-		Out.Tempers.Add(Piece);
+		FBSMenuHearthPiece Piece = ToPiece(Proofs[i], HearthData);
+		Piece.Stamps = Needs[i];
+		Piece.bOwned = BSHearth::Owns(Proofs[i].Kind, Proofs[i].Target, Profile);
+		Piece.bWorn = Block["porte"][Proofs[i].Kind].AsText() == Proofs[i].Target;
+		Out.Bench.Add(Piece);
 	}
-	Out.Temper = static_cast<int32>(std::clamp<int64>(Block["trempe"].AsInt(), 0, 99));
+	Out.Stamps = static_cast<int32>(std::clamp<int64>(Block["banc"].AsInt(), 0, 99));
 	Out.bWon = BSHearth::HasWon(Profile);
 	const FBSSaveValue& Trophies = HearthData["trophees"];
 	for (int32 i = 0; i < Trophies.Num(); ++i)

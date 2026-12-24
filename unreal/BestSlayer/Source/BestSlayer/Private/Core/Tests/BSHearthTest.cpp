@@ -178,7 +178,7 @@ BS_TEST(FBSHearthRhythm, "BestSlayer.Foyer.RythmeSur100Parties")
 	const std::vector<FStep> B = Simulate(EStyle::Learner, 100, Learn);
 	const std::vector<FStep> C = Simulate(EStyle::Champion, 100, Champ);
 	const int32 All = 72;
-	std::printf("  Paliers ouverts   partie 5  10  20  50  100  (sur %d + 8 de Trempe)\n", All);
+	std::printf("  Paliers ouverts   partie 5  10  20  50  100  (sur %d + 8 au Banc d'épreuve)\n", All);
 	const auto Row = [](const char* Name, const std::vector<FStep>& S) { std::printf("  %-17s %8d %3d %3d %3d %4d   plus longue attente : %d puis %d\n", Name, S[4].Total, S[9].Total, S[19].Total, S[49].Total, S[99].Total, Emptiest(S, 0, 20), Emptiest(S, 20, 100)); };
 	Row("même mort", A);
 	Row("débutant qui progresse", B);
@@ -258,7 +258,7 @@ BS_TEST(FBSHearthOld, "BestSlayer.Foyer.AncienProfilNePerdRien")
 	const std::vector<std::string> Muts = BSHearth::Locked("mutateur", Store.Get(), Store.HearthData());
 	BS_TRUE("anciens mutateurs gardés", std::find(Muts.begin(), Muts.end(), "nuit_neon") == Muts.end() && std::find(Muts.begin(), Muts.end(), "double_boss") == Muts.end());
 	BS_TRUE("les nouveaux restent à ouvrir", Muts.size() >= 8);
-	BS_TRUE("ses victoires comptent : Trempe ouverte", BSHearth::HasWon(Store.Get()));
+	BS_TRUE("ses victoires comptent : Banc d'épreuve ouvert", BSHearth::HasWon(Store.Get()));
 	BS_EQ("trois victoires, trois braises d'or", static_cast<int32>(Store.Get()["foyer"]["payes"]["or"].AsInt()), 3);
 	int32 Left = 0;
 	for (const FBSHearthWork& W : BSHearth::Works(Store.Get(), Store.HearthData())) { Left += W.Total - W.Lit; }
@@ -358,7 +358,7 @@ BS_TEST(FBSHearthWear, "BestSlayer.Foyer.ApparencesEtTitres")
 	BS_PASS;
 }
 
-BS_TEST(FBSHearthTemper, "BestSlayer.Foyer.Trempe")
+BS_TEST(FBSHearthBench, "BestSlayer.Foyer.BancDEpreuve")
 {
 	const FBSMutatorCatalog& Muts = GameData().Mutators;
 	int32 Most = 0;
@@ -375,28 +375,28 @@ BS_TEST(FBSHearthTemper, "BestSlayer.Foyer.Trempe")
 	}
 	BS_EQ("15 mutateurs au tirage", Ordinary, 15);
 	BS_EQ("8 épreuves", Trials, 8);
-	BS_EQ("12 degrés", Most, 12);
+	BS_EQ("12 poinçons", Most, 12);
 	BS_EQ("texte de l'adresse relu", Muts.Trials(Every).Num(), 8);
 	BS_EQ("ni doublon, ni mutateur ordinaire", Muts.Trials(TEXT("t_hate,double_boss,t_hate,rien,")).Num(), 1);
 	const FBSMutatorSet Set(Muts, Muts.Trials(TEXT("t_hate,t_sans_repit")));
-	BS_EQ("degré", Set.Trempe(), 3);
+	BS_EQ("poinçons", Set.Stamps(), 3);
 
 	FPlayer P;
 	FBSMatchMeasures M = Lost("", 8, "contremaitre");
-	M.Trempe = 3;
-	BS_TRUE("perdue, rien", P.Play(EBSMatchResult::Lost, M).bValid && P.Hearth()["trempe"].AsInt() == 0);
+	M.Stamps = 3;
+	BS_TRUE("perdue, rien", P.Play(EBSMatchResult::Lost, M).bValid && P.Hearth()["banc"].AsInt() == 0);
 	const FBSHearthReport R = P.Play(EBSMatchResult::Won, M);
 	int32 Steps = 0;
 	for (const FBSHearthPiece& X : R.Lit) { Steps += X.Genre.empty() ? 1 : 0; }
-	BS_EQ("degré 3 : trois récompenses d'un coup", Steps, 3);
-	M.Trempe = 2;
+	BS_EQ("3 poinçons : trois récompenses d'un coup", Steps, 3);
+	M.Stamps = 2;
 	P.Play(EBSMatchResult::Won, M);
-	BS_EQ("le meilleur degré reste", static_cast<int32>(P.Hearth()["trempe"].AsInt()), 3);
-	M.Trempe = 12;
+	BS_EQ("le meilleur score reste", static_cast<int32>(P.Hearth()["banc"].AsInt()), 3);
+	M.Stamps = 12;
 	P.Play(EBSMatchResult::Won, M);
-	std::vector<int32> Degrees;
-	const std::vector<FBSHearthPiece> All = BSHearth::Tempers(P.Store.HearthData(), Degrees);
-	BS_TRUE("degré 12 : tout est gagné", All.size() == 8 && std::all_of(All.begin(), All.end(), [&P](const FBSHearthPiece& X) { return BSHearth::Owns(X.Kind, X.Target, P.Store.Get()); }));
+	std::vector<int32> Needs;
+	const std::vector<FBSHearthPiece> All = BSHearth::BenchSteps(P.Store.HearthData(), Needs);
+	BS_TRUE("12 poinçons : tout est gagné", All.size() == 8 && std::all_of(All.begin(), All.end(), [&P](const FBSHearthPiece& X) { return BSHearth::Owns(X.Kind, X.Target, P.Store.Get()); }));
 	BS_PASS;
 }
 
