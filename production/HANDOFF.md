@@ -18,6 +18,7 @@
   **Attend le PC** : MSVC, touche Interagir tenue à la fermeture de l'étal, pause sur les cartes à la manette. **Avant toute diffusion** : relire la page
   actuelle de l'EULA d'Unreal (mentions prises dans les PDF officiels d'Epic, la page web n'a pas pu être lue) et joindre les notices tierces du dossier
   `Engine/Source/ThirdParty/Licenses`. Reste : l'invité en ligne (`BSNetGuestHud.cpp`) n'a ni temps de vague, ni portes, ni aide des touches ; U23 et T05 (images).
+- 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **mort des boss** sur `-cloud` (B33, B35) : poussière à chaque choc, vague au sol au dernier, gerbe dorée avec le carillon, Faille qui se referme pour l'Astrarique ; partie, Entraînement et invité de la coop (`ABSVfxWorld::BossCorpse`). PR 547, 548 et 549 fusionnées. À voir sur PC : force de la poussière à la mort du Contremaître.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **écarts avec Godot corrigés** sur `-cloud` (E73 à E89, B29, B31, B32, B34, B36,
   C50 à C55, H62, H63, S43, S44, U79, R68 ; choix G-01 à G-10 de `unreal/DECISIONS.md`). Nouveau : `Enemies/BSTargetSelector` (cible par menace, ennemis,
   Élites et boss), `Enemies/BSSeparation` (file au lieu de poussée). Tests : `run.sh ennemis match hud items breche`. Reste : B33 et B35 (poussière et éclat
@@ -268,6 +269,9 @@
   **Attend le PC** : compilation, éblouissement réel, lecture en mêlée et sur sol clair, vrai modèle, murs et pentes.
   Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
+- 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 16, comparaison avec Godot**, code contre code, tous les
+  blocs sauf le Débordement. Règles et valeurs presque partout fidèles. Fusions conseillées : PR 544, 546, 547, 548, 549. À
+  reprendre d'abord : E73, E74, E75, E76, B29, E90, E91, E93. Rapports : `production/qa/unreal-aaa-2026-12-24-tour16/`. Rien vu en jeu.
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 15** : Fonderie (PR 539) 6,5 à 7, Cour des Astres Morts
   (PR 522) 7, jour et observatoire 6, coop (PR 541) 6 à 7, effets (PR 540, eea1b265) 7, boss 6,5, Débordement (PR 543) 7, bots 6. Fusions
   conseillées. À reprendre d'abord : E69, U75 (coop), R53 (sol du Débordement). Rien vu en jeu.

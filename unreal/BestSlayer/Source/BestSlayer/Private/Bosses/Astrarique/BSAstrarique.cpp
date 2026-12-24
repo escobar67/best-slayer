@@ -83,9 +83,9 @@ void ABSAstrarique::Tick(float DeltaSeconds)
 			bShattered = true;
 			AstralVisuals->Shatter();
 			OnShattered();
-			if (!AstralData.ShatterSound.IsEmpty())
+			for (const FString& Sound : {AstralData.ShatterSound, AstralData.ShatterSound2})
 			{
-				AstralCue(AstralData.ShatterSound, GetActorLocation());
+				if (!Sound.IsEmpty()) { AstralCue(Sound, GetActorLocation()); }
 			}
 			Shake(Boss.GetNumber(TEXT("model.shatter.shake"), 0.9f));
 		}
