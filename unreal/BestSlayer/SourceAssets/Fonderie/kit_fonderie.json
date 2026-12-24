@@ -608,6 +608,28 @@
     ]
    ]
   },
+  "sol_debordement": {
+   "materials": [
+    "JointCour",
+    "Tole",
+    "DalleCour",
+    "Vide",
+    "Rouille",
+    "Fonte"
+   ],
+   "box": [
+    [
+     -48.0,
+     -0.18,
+     -48.0
+    ],
+    [
+     48.0,
+     0.007,
+     48.0
+    ]
+   ]
+  },
   "chateau_donjon": {
    "materials": [
     "PierreLointaine",

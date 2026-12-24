@@ -671,6 +671,7 @@ void UBSMatchHeroRig::NoteHurt(bool bLanded, bool bReadDodge, const AActor* Sour
 	if (bSounds) { PlaySound(TEXT("hero.hurt"), GetOwner()->GetActorLocation()); }
 	RumbleBy(Trauma);
 	OnHurt.Broadcast(Source ? Source->GetActorLocation() : From);
+	OnStruck.Broadcast(Source ? Source->GetActorLocation() : From);
 }
 
 void UBSMatchHeroRig::HandleHurt(const FBSHeroHurtInfo& Hurt)
@@ -681,6 +682,7 @@ void UBSMatchHeroRig::HandleHurt(const FBSHeroHurtInfo& Hurt)
 void UBSMatchHeroRig::HandleBrecheHurt(const FBSBrecheHurtInfo& Hurt)
 {
 	NoteHurt(Hurt.bLanded && !Hurt.bSoft && !Hurt.bAbsorbed && !Hurt.bEvaded, Hurt.bReadDodge, Hurt.Source.Get(), Hurt.From, Hurt.Trauma);
+	if (Hurt.bAbsorbed && !Hurt.bSoft && !Hurt.bEvaded) { OnStruck.Broadcast(Hurt.Source.Get() ? Hurt.Source.Get()->GetActorLocation() : Hurt.From); }
 }
 
 // --- Partie ---------------------------------------------------------------------------------------------------------

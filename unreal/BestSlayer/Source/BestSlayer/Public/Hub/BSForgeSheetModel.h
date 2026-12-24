@@ -133,6 +133,8 @@ struct BESTSLAYER_API FBSForgeSheetItem
 	FString Id;
 	FString Name;
 	FString RarityLabel;
+	/** Place dans l'ordre des raretés, la plus commune à 0. */
+	int32 RarityRank = 0;
 	/** Couleur de rareté « #rrggbb ». */
 	FString RarityColor;
 	FString Emblem;

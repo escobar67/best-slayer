@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **forge dans les moitiés du Débordement et sol de l'arène** (V-61 à V-66, V-48 remplacée ;
+  U77, V80, R53). Règles pures `BSPvpForgeRules`, places `BSPvpForgeSeat`, forges des quatre combattants `FBSPvpForge` (`ABSPvpDirector::Forges()`), réglages
+  `Data/pvp_forge.json`. L'écran est un étal étroit à droite (`BSPvpForgeBand`), héros et HUD visibles. Butin par équipe : `FBSRunProgression::LootParty`,
+  `UBSProgressionSubsystem::DropLoot` ; prime de vague : `ABSPvpDirector::EndWave`. Sol : module `sol_debordement` du kit de la Fonderie (`FBSFonderieKit::FloorOf`),
+  matières `DalleCour` et `JointCour`. Tests : `run.sh pvp menus hub_forge progression fonderie`. Aperçu du sol : `tools/arena/fonderie/preview.py <dossier> --debordement`.
+  **Attend le PC** : MSVC ; relancer `unreal/tools/arena/build_fonderie.py` (sans lui, tout le Débordement retombe sur l'ancien décor) ; étal en plein combat
+  (souris, manette), rythme de l'or. Reste : l'invité en ligne lit `StateOf`, `AccessOf`, `StampOf` et demande par `Ask` (fil réseau).
 - 2026-12-24 (Claude, fil « Améliorer le décor de la Fonderie ») : **Fonderie sous Unreal, écarts avec Godot** (R66, R67, R44, R47, tubes morts) :
   départ du héros à 9 m au sud (`FBSArenaLayout::HeroStart`), dalles gravées aux 8 portes du bord (`dalle_porte`), poche de coulée géante à l'est
   (`poche`), feux plus ambre (`fire_color`), tubes éteints en verre noirci. Décisions F-26 à F-28. **Attend le PC** : compilation MSVC, import du kit
@@ -58,7 +65,7 @@
   duel à toute portée, vouvoiement, flèche du Fanal attaqué, arrivée du mini-boss à la couleur de l'envoyeur, scène de fin (`BSPvpEndShow` pur, `BSPvpEndStage`,
   `Data/pvp_fin.json`). Tests : `run.sh pvp` (dont `FinDecor`, `DuelAuteur`). Aperçus : `tools/pvp-preview/preview.sh <dossier> fin_`. **Attend le
   PC** : MSVC, compilation du matériau, luminosité et couleur réelles du contour (et sa part sous la Brume),
-  exposition des lumières de fin, gestes de victoire et de chute des quatre héros, sens de leur chute. Reste : forge dans les moitiés, réseau.
+  exposition des lumières de fin, gestes de victoire et de chute des quatre héros, sens de leur chute. Reste : réseau.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **Cour des Astres Morts intégrée** (PR 522) sur `-cloud`. Corrigé à la fusion : l'invité
   en ligne et la partie reprise bâtissent la Cour avec la graine de la partie (même relief que l'hôte, ou qu'avant la suspension) ; une relance garde
   l'observatoire ; broche de `DepthFade` essayée sous ses deux noms dans `build_cour.py`. Relu contre MSVC, rien compilé.

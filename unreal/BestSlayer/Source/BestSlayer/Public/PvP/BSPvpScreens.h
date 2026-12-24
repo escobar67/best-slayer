@@ -8,6 +8,7 @@
 #include "PvP/BSPvpHud.h"
 #include "PvP/BSPvpJsonNumbers.h"
 #include "PvP/BSPvpLobby.h"
+#include "PvP/BSPvpForgeBand.h"
 #include "PvP/BSPvpOfferBand.h"
 #include "PvP/BSPvpStick.h"
 #include "PvP/BSPvpVitals.h"
@@ -83,6 +84,16 @@ private:
 	bool ArePadKeys() const;
 	/** Règles d'offres de la partie et poste du joueur ; nullptr hors partie. */
 	class FBSRunProgression* Offers(int32& OutSlot) const;
+	/** Ouvre la forge, ou dit pourquoi elle reste fermée. */
+	void OpenForge();
+	void CloseForge();
+	/** Touche de la forge ouverte ; faux : elle va au héros. */
+	bool TakeForgeKey(const FKey& Key, bool bRepeat);
+	void TickForge(float Dt);
+	/** Raison d'un refus, même si une autre est encore affichée. */
+	void SayRefusal(const FString& Key);
+	/** Bande de cartes ouverte : le stick droit choisit au lieu de regarder. */
+	void HoldStick(bool bHeld);
 	/** Première offre de la réserve dans la bande ; vide : la bande se ferme. */
 	void OpenBand(bool bContinuing);
 	void CloseBand();
@@ -109,6 +120,7 @@ private:
 	TUniquePtr<FBSPvpHud> Hud;
 	TUniquePtr<FBSPvpVitals> Vitals;
 	TUniquePtr<FBSPvpOfferBand> Band;
+	TUniquePtr<FBSPvpForgeBand> Smithy;
 	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Textures;
 	TWeakObjectPtr<ABSPvpDirector> Director;
 	TWeakObjectPtr<ABSBossBase> SeenBoss;
@@ -129,6 +141,16 @@ private:
 	bool bOptionsDue = true;
 	/** Temps à terre ; la réserve s'ouvre une fois par chute. */
 	float DownFor = 0.f;
+	/** Ce que la forge montrait (FBSPvpForge::StampOf) ; −1 : à refaire. */
+	int32 ForgeStamp = -1;
+	/** Dernier relevé des images à lire d'avance. */
+	int32 ArtStamp = -1;
+	float ArtIn = 0.f;
+	/** Bande ou forge fermée à l'instant : Échap ne pose pas la question d'abandon en plein combat. */
+	float EscapeIn = 0.f;
+	/** Un achat était à portée à l'image d'avant ; temps avant que le son puisse le redire. */
+	bool bWasWorth = false;
+	float ChimeIn = 0.f;
 	bool bDownOpened = false;
 	bool bQuitAsk = false;
 	bool bQuitYes = false;

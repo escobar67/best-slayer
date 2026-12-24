@@ -162,6 +162,19 @@ void FBSPvpVitals::Update(float Dt, const FBSPvpVitalsFrame& InFrame)
 		}
 		K.Now = New;
 	}
+	ForgeAge = InFrame.bForge ? ForgeAge + Dt : 0.f;
+	// Par ressource et non par place : la sève s'intercale dès la première goutte. Une bourse qui reparaît ne clignote pas
+	TArray<float> Flash;
+	for (const FBSPvpPurse& Now : InFrame.Purse)
+	{
+		float K = !Frame.Purse.IsEmpty() && Now.Held > 0 ? 1.f : 0.f;   // ressource toute neuve
+		for (int32 I = 0; I < Frame.Purse.Num(); ++I)
+		{
+			if (Frame.Purse[I].Icon == Now.Icon) { K = Now.Held > Frame.Purse[I].Held ? 1.f : FMath::Max((PurseFlash.IsValidIndex(I) ? PurseFlash[I] : 0.f) - Dt / 0.5f, 0.f); }
+		}
+		Flash.Add(K);
+	}
+	PurseFlash = Flash;
 	TArray<FMonster> Next;
 	for (const FBSPvpMonsterBar& B : InFrame.Monsters)
 	{
@@ -285,25 +298,51 @@ void FBSPvpVitals::DrawHealth(IBSPvpCanvas& C) const
 	if (LevelFlash > 0.f) { C.Rect(Xp.Grow(2.f), White(0.35f * LevelFlash)); }
 	const FString Rank = BSPvpText::Fill(Texts->Get(TEXT("hud.ally.level")), {{TEXT("level"), FString::FromInt(Frame.Level)}});
 	C.Text(Left, Top - 28.f, Rank, Tech, 20.f, BSPvpDraw::Mix(Cfg.Pal.Ink, White(1.f), LevelFlash), EBSMenuAlign::Right, T.VitalsWidthPx - 6.f);
-	if (Frame.Offers <= 0)
+	// Bourse : entre la vie et le niveau, ce qu'il faut pour la forge
+	float Px = Left + 178.f;
+	for (int32 I = 0; I < Frame.Purse.Num(); ++I)
 	{
-		return;
+		const FString Held = FString::FromInt(Frame.Purse[I].Held);
+		const float Lit = PurseFlash.IsValidIndex(I) ? PurseFlash[I] : 0.f;
+		C.Image(Frame.Purse[I].Icon, FBSMenuRect{Px, Top - 28.f, 22.f, 22.f});
+		C.Text(Px + 26.f, Top - 28.f, Held, Number, 20.f, BSPvpDraw::Mix(Cfg.Pal.Ink.WithA(0.85f), White(1.f), Lit));
+		if (Lit > 0.f) { C.Rect(FBSMenuRect{Px, Top - 5.f, 24.f + C.TextWidth(Held, Number, 20.f), 2.f}, White(0.8f * Lit)); }
+		Px += 40.f + C.TextWidth(Held, Number, 20.f);
 	}
-	// Cartes en réserve : elles s'ouvrent quand le joueur le veut (aucune pause en duel) ; un losange par carte
-	const float Beat = bReduceMotion ? 0.5f : 0.5f + 0.5f * FMath::Sin(TimeS * 2.f * PI * 0.8f);
 	const float Y = Top + FrameH + 23.f;
-	const int32 Shown = FMath::Min(Frame.Offers, 5);
 	float X = Left + 18.f;
-	for (int32 I = 0; I < Shown; ++I)
+	if (Frame.Offers > 0)
 	{
-		Diamond(C, FBSMenuPoint{X, Y + 14.f}, 9.f, Steel.WithA(0.25f + 0.25f * Beat));
-		Diamond(C, FBSMenuPoint{X, Y + 14.f}, 6.f, Cfg.Pal.Ink);
-		X += 21.f;
+		// Cartes en réserve : elles s'ouvrent quand le joueur le veut (aucune pause en duel) ; un losange par carte
+		const float Beat = bReduceMotion ? 0.5f : 0.5f + 0.5f * FMath::Sin(TimeS * 2.f * PI * 0.8f);
+		const int32 Shown = FMath::Min(Frame.Offers, 5);
+		for (int32 I = 0; I < Shown; ++I)
+		{
+			Diamond(C, FBSMenuPoint{X, Y + 14.f}, 9.f, Steel.WithA(0.25f + 0.25f * Beat));
+			Diamond(C, FBSMenuPoint{X, Y + 14.f}, 6.f, Cfg.Pal.Ink);
+			X += 21.f;
+		}
+		const FString Label = Texts->Get(Frame.Offers > 1 ? TEXT("pvp.vitals.offers") : TEXT("pvp.vitals.offer"));
+		const FString Said = FString::FromInt(Frame.Offers) + TEXT(" ") + Label;
+		C.Text(X + 2.f, Y + 1.f, Said, Tech, 20.f, Cfg.Pal.Ink);
+		X += 14.f + C.TextWidth(Said, Tech, 20.f);
+		X += BSPvpDraw::Keycap(C, X, Y + 1.f, Frame.OfferKey, 18.f, Cfg.Pal, 1.f, &Steel) + 28.f;
 	}
-	const FString Label = Texts->Get(Frame.Offers > 1 ? TEXT("pvp.vitals.offers") : TEXT("pvp.vitals.offer"));
-	const FString Said = FString::FromInt(Frame.Offers) + TEXT(" ") + Label;
-	C.Text(X + 2.f, Y + 1.f, Said, Tech, 20.f, Cfg.Pal.Ink);
-	BSPvpDraw::Keycap(C, X + 14.f + C.TextWidth(Said, Tech, 20.f), Y + 1.f, Frame.OfferKey, 18.f, Cfg.Pal, 1.f, &Steel);
+	if (Frame.bForge)
+	{
+		// De quoi payer, et on est chez soi : la touche suffit. Grisée tant que le dernier coup est trop frais
+		const float Fresh = bReduceMotion ? 0.f : FMath::Clamp(1.f - ForgeAge / 0.6f, 0.f, 1.f);
+		const float A = Frame.bForgeShut ? 0.4f : 1.f;
+		const FString Said = Texts->Get(TEXT("pvp.vitals.forge"));
+		const float Sw = C.TextWidth(Said, Tech, 20.f);
+		C.Text(X - 8.f, Y + 1.f, Said, Tech, 20.f, Cfg.Pal.Ink.WithA(A));
+		const float Kw = BSPvpDraw::Keycap(C, X + 4.f + Sw, Y + 1.f, Frame.ForgeKey, 18.f, Cfg.Pal, A, Frame.bForgeShut ? nullptr : &Steel);
+		if (Fresh > 0.f && !Frame.bForgeShut)
+		{
+			const FBSMenuRect F = FBSMenuRect{X + 4.f + Sw, Y + 1.f, Kw, BSPvpDraw::KeycapHeight(18.f)}.Grow(10.f * (1.f - Fresh));
+			C.Outline(TArray<FBSMenuPoint>{FBSMenuPoint{F.X, F.Y}, FBSMenuPoint{F.Right(), F.Y}, FBSMenuPoint{F.Right(), F.Bottom()}, FBSMenuPoint{F.X, F.Bottom()}}, 2.f, Steel.WithA(Fresh));
+		}
+	}
 }
 
 void FBSPvpVitals::DrawAbility(IBSPvpCanvas& C, int32 Index) const

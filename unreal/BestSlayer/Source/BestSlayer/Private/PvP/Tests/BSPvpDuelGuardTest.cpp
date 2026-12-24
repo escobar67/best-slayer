@@ -9,6 +9,7 @@
 #include "Hero/Common/BSHeroBody.h"
 #include "Hero/Common/BSUltimateGauge.h"
 #include "PvP/BSPvpDuelGuard.h"
+#include "Vfx/BSVfxTypes.h"
 
 namespace BSPvpDuelGuardUtil
 {
@@ -81,7 +82,8 @@ BS_TEST(FBSPvpOutlineLookTest, "BestSlayer.PvP.ContourReglages")
 	const FBSPvpOutlineLook Look = FBSPvpOutlineLook::Load(BSPvpTestData::Outline());
 	BS_EQ("toutes les clés trouvées", Look.Read, FBSPvpOutlineLook::Keys);
 	BS_TRUE("étiquettes distinctes", Look.AllyStencil != Look.EnemyStencil && Look.AllyStencil > 0);
-	BS_TRUE("trait adverse plus sombre que l'ambre du HUD", Look.EnemyTint == TEXT("#D9742B"));
+	const FLinearColor Foe = BSVfxMath::HexToLinear(Look.EnemyTint, FLinearColor::Black);
+	BS_TRUE("trait adverse clair et peu saturé : ni feu, ni or, ni rouge de danger", Foe.B > 0.4f * Foe.R && Foe.G > 0.25f * Foe.R && Foe.R > 0.7f);
 	BS_TRUE("la Brume l'efface presque", Look.FogShare > 0.f && Look.FogShare < 0.4f);
 	BS_EQ("mauvais fichier : zéro clé", FBSPvpOutlineLook::Load(BSPvpTestData::Pvp()).Read, 0);
 	BS_PASS;
