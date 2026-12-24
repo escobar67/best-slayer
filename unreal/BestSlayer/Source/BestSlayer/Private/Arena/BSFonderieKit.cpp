@@ -73,7 +73,7 @@ const TArray<const TCHAR*>& FBSFonderieKit::Modules()
 		TEXT("cheminee"), TEXT("ciel"), TEXT("banniere"), TEXT("engrenages"),
 		TEXT("effondrement"), TEXT("herse"), TEXT("lampe_eteinte"), TEXT("seuil"),
 		TEXT("vantail_g"), TEXT("vantail_d"), TEXT("portail"), TEXT("breche_g"), TEXT("breche_d"), TEXT("pilier_brise"), TEXT("fond_brise"), TEXT("grue"), TEXT("verriere"),
-		TEXT("poche"), TEXT("dalle_porte")};
+		TEXT("poche"), TEXT("dalle_porte"), TEXT("grande_roue")};
 	return Names;
 }
 
@@ -244,6 +244,14 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 					// est : poche de coulée géante pendue devant le pilier du milieu, à hauteur d'arche ; visible même caméra baissée
 					Put(TEXT("poche"), W(X, 0, 0), Yaw, One);
 					Light(EBSFonderieLight::BayFill, W(X + 1.6, 6.0, -5.2));   // mur à contre-lune : sans appoint, l'étrier et la cuve s'y fondent
+					continue;
+				}
+				if (Side == 0 && i * 2 == Bays)
+				{
+					// sud : grande roue arrêtée, à demi au-dessus de la crête ; ce mur est sombre, elle se lit en silhouette sur le ciel
+					Put(TEXT("grande_roue"), W(X, 0, 0), Yaw, One);
+					Light(EBSFonderieLight::BayFill, W(X - 2.4, 7.4, -3.6));   // jambes et bas de la couronne
+					Light(EBSFonderieLight::BayFill, W(X + 2.4, 12.6, -3.6));   // haut de la couronne : un liseré froid sur le ciel
 					continue;
 				}
 				// une grosse conduite sur un pilier sur trois, jamais contre la porte du boss ni le haut-fourneau

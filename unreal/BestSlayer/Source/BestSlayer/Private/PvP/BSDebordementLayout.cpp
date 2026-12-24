@@ -1,5 +1,6 @@
 #include "PvP/BSDebordementLayout.h"
 
+#include "Arena/BSArenaLayout.h"
 #include "PvP/BSPvpConfig.h"
 
 namespace BSDebordementLayoutImpl
@@ -466,6 +467,7 @@ FBSDebordementLayout FBSDebordementLayout::Build(const IBSPvpNumbers& Arena, con
 	K.AlcoveMult = Tame.F(TEXT("alcove_mult"), 1.f);
 	K.ForgeMult = Tame.F(TEXT("forge_mult"), 1.f);
 	K.ForgeColdM = Tame.F(TEXT("forge_cold_m"), 0.f);
+	K.SteamClearM = Tame.F(TEXT("steam_clear_m"), 0.f);
 	K.DoorColor = Tame.S(TEXT("door_color"), TEXT("#6A5A4A"));
 	K.DoorMult = Tame.F(TEXT("door_mult"), 1.f);
 
@@ -531,6 +533,22 @@ FBSDebordementLayout FBSDebordementLayout::Build(const IBSPvpNumbers& Arena, con
 	B.Ramparts(BayCount);
 	B.Yard(Root.At(TEXT("yard")));
 	return Out;
+}
+
+bool FBSDebordementLayout::IsNearFanal(const FVector& AtCm, float RadiusM) const
+{
+	for (const FBSPvpCollider& C : Colliders)
+	{
+		const FVector Off = AtCm - BSArenaSpace::ToUnreal(C.Center);
+		if (C.Fanal >= 0 && C.Radius > 0.f && FVector2D(Off.X, Off.Y).Size() < RadiusM * 100.f) { return true; }
+	}
+	return false;
+}
+
+bool FBSDebordementLayout::Quiets(const FString& Module, const FVector& AtCm) const
+{
+	if (Module == TEXT("vapeur")) { return IsNearFanal(AtCm, Look.SteamClearM); }
+	return (Module == TEXT("flamme") || Module == TEXT("escarbilles")) && IsNearFanal(AtCm, Look.ForgeColdM);
 }
 
 float FBSDebordementLayout::Clearance(const FVector2D& P, bool bOpen) const

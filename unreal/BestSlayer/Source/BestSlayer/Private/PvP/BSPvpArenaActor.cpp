@@ -4,6 +4,7 @@
 #include "Arena/BSArenaMeshBuilder.h"
 #include "BestSlayer.h"
 #include "Components/BoxComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
@@ -34,6 +35,20 @@ namespace BSPvpArenaImpl
 	{
 		double Value = 0.0;
 		return From.Number(Key, Value) ? static_cast<float>(Value) : Default;
+	}
+
+	/** Remplace la matière du kit de la Fonderie finissant par From par sa sœur To, rangée au même endroit ; garde la
+	 *  première si l'autre n'a pas été construite. */
+	void SwapMatter(UStaticMeshComponent& Mesh, const TCHAR* From, const TCHAR* To)
+	{
+		for (int32 I = 0; I < Mesh.GetNumMaterials(); ++I)
+		{
+			UMaterialInterface* M = Mesh.GetMaterial(I);
+			if (!M || !M->GetName().EndsWith(From)) { continue; }
+			const FString Path = M->GetPathName().Replace(From, To);
+			if (UMaterialInterface* Calm = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet)) { Mesh.SetMaterial(I, Calm); }
+			else { UE_LOG(LogBestSlayer, Warning, TEXT("Débordement : matière %s absente, l'ancienne reste (lancer unreal/tools/arena/build_fonderie.py)"), *Path); }
+		}
 	}
 }
 
@@ -145,9 +160,9 @@ void ABSPvpArena::BuildCourt()
 
 void ABSPvpArena::CalmFonderie()
 {
-	// Braseros éteints près des Fanaux : leur orange volait le regard à la tour
-	const float Cold = Plan.Look.ForgeColdM * 100.f;
-	for (USceneComponent* Part : Built)
+	// Feux et vapeur éteints près des Fanaux : ils volaient le regard à la tour, ou passaient pour sa fumée
+	const TArray<TObjectPtr<USceneComponent>> Decors = Built; // figé : un foyer éteint s'ajoute à Built en route
+	for (USceneComponent* Part : Decors)
 	{
 		// Soleil de la porte du boss (décor modélisé) : forge éteinte, la fente prend le fer du battant
 		UStaticMeshComponent* Iron = Cast<UStaticMeshComponent>(Part);
@@ -165,20 +180,67 @@ void ABSPvpArena::CalmFonderie()
 				if (M && M->GetName().EndsWith(TEXT("_Lueur"))) { Iron->SetMaterial(I, Fonte); }
 			}
 		}
+		if (UInstancedStaticMeshComponent* Set = Cast<UInstancedStaticMeshComponent>(Part))
+		{
+			for (const TCHAR* Module : {TEXT("vapeur"), TEXT("flamme"), TEXT("escarbilles")})
+			{
+				if (!Set->GetName().StartsWith(FString(TEXT("Decor_")) + Module)) { continue; }
+				for (int32 I = Set->GetInstanceCount() - 1; I >= 0; --I)
+				{
+					FTransform At;
+					if (Set->GetInstanceTransform(I, At, false) && Plan.Quiets(Module, At.GetLocation())) { Set->RemoveInstance(I); }
+				}
+			}
+			// Néons sourds et gris chaud dans toute la cour : leur ambre était celui de l'adversaire (`neon_mult`, `neon_color`)
+			BSPvpArenaImpl::SwapMatter(*Set, TEXT("_Tube"), TEXT("_TubeCalme"));
+			CoolForges(*Set);
+			continue;
+		}
 		UPointLightComponent* Lamp = Cast<UPointLightComponent>(Part);
 		if (!Lamp || !Lamp->GetName().StartsWith(TEXT("Brasero")))
 		{
 			continue;
 		}
-		for (const FBSPvpCollider& C : Plan.Colliders)
-		{
-			if (C.Fanal >= 0 && C.Radius > 0.f && FVector::Dist2D(Lamp->GetRelativeLocation(), BSArenaSpace::ToUnreal(C.Center)) < Cold)
-			{
-				Lamp->SetVisibility(false);
-				break;
-			}
-		}
+		if (Plan.IsNearFanal(Lamp->GetRelativeLocation(), Plan.Look.ForgeColdM)) { Lamp->SetVisibility(false); }
 	}
+}
+
+void ABSPvpArena::CoolForges(UInstancedStaticMeshComponent& Set)
+{
+	// Fours et vasques proches d'un Fanal : même modèle, charbon froid à la place de la braise. Une matière vaut pour
+	// toutes les copies d'un module : celles à éteindre passent dans un module jumeau
+	bool bHot = false;
+	for (int32 I = 0; I < Set.GetNumMaterials(); ++I)
+	{
+		const UMaterialInterface* M = Set.GetMaterial(I);
+		bHot |= M && (M->GetName().EndsWith(TEXT("_Gueule")) || M->GetName().EndsWith(TEXT("_Braise")) || M->GetName().EndsWith(TEXT("_Coulee")));
+	}
+	TArray<FTransform> Cold;
+	for (int32 I = bHot ? Set.GetInstanceCount() - 1 : -1; I >= 0; --I)
+	{
+		FTransform At;
+		if (!Set.GetInstanceTransform(I, At, false) || !Plan.IsNearFanal(At.GetLocation(), Plan.Look.ForgeColdM)) { continue; }
+		Cold.Add(At);
+		Set.RemoveInstance(I);
+	}
+	if (Cold.Num() == 0)
+	{
+		return;
+	}
+	UInstancedStaticMeshComponent* Twin = NewObject<UInstancedStaticMeshComponent>(this,
+		MakeUniqueObjectName(this, UInstancedStaticMeshComponent::StaticClass(), TEXT("Froid")));
+	Twin->CreationMethod = EComponentCreationMethod::UserConstructionScript;
+	Twin->SetupAttachment(Root);
+	Twin->SetMobility(EComponentMobility::Movable);
+	Twin->SetStaticMesh(Set.GetStaticMesh());
+	Twin->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Twin->SetCanEverAffectNavigation(false);
+	Twin->SetCastShadow(Set.CastShadow);
+	Built.Add(Twin);
+	Twin->RegisterComponent();
+	for (int32 I = 0; I < Set.GetNumMaterials(); ++I) { Twin->SetMaterial(I, Set.GetMaterial(I)); }
+	for (const TCHAR* Hot : {TEXT("_Gueule"), TEXT("_Braise"), TEXT("_Coulee")}) { BSPvpArenaImpl::SwapMatter(*Twin, Hot, TEXT("_Charbon")); }
+	Twin->AddInstances(Cold, false, false);
 }
 
 void ABSPvpArena::CalmFloor(const IBSPvpNumbers& Court, const IBSPvpNumbers& Forge)

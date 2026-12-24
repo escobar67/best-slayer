@@ -21,11 +21,12 @@ namespace BSCombatMath
 	/** Part du recul encaissée au plus par la résistance au recul. */
 	constexpr float KnockbackResistMax = 0.8f;
 
-	/** F1 : dégât final arrondi (au moins 1) ; 0 si la base est 0. */
-	BESTSLAYER_API int32 ResolveDamage(float Base, float DamageStat, bool bCrit, float CritDamage, float Resistance, float Armor, bool bPhysical);
+	/** F1 : dégât final arrondi (au moins 1) ; 0 si la base est 0. Calcul en double, comme Godot (float 64 bits) : en 32 bits,
+	 *  12,5 × 1,8 donnait 22,4999 → 22 au lieu de 23 (cas Godot de BSCombatGolden). */
+	BESTSLAYER_API int32 ResolveDamage(double Base, double DamageStat, bool bCrit, double CritDamage, double Resistance, double Armor, bool bPhysical);
 
 	/** F1 sans arrondi ni minimum. */
-	BESTSLAYER_API float ResolveDamageExact(float Base, float DamageStat, bool bCrit, float CritDamage, float Resistance, float Armor, bool bPhysical);
+	BESTSLAYER_API float ResolveDamageExact(double Base, double DamageStat, bool bCrit, double CritDamage, double Resistance, double Armor, bool bPhysical);
 
 	/** F3 : durée d'une phase d'attaque en ticks = max(1, arrondi(base / vitesse d'attaque)), vitesse ≥ 0,3. */
 	BESTSLAYER_API int32 PhaseTicks(int32 BaseTicks, float AttackSpeed);

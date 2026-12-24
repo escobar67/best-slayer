@@ -86,6 +86,8 @@ struct BESTSLAYER_API FBSPvpArenaLook
 	float ForgeMult = 1.f;
 	/** Feux de forge éteints à moins de cette distance d'un Fanal (m). */
 	float ForgeColdM = 0.f;
+	/** Vapeur coupée à moins de cette distance d'un Fanal (m) : elle ressemblait à la fumée d'une tour blessée. */
+	float SteamClearM = 0.f;
 	FString DoorColor = TEXT("#6A5A4A");
 	float DoorMult = 1.f;
 	FString PitFireColor = TEXT("#E8782A");
@@ -131,6 +133,11 @@ struct BESTSLAYER_API FBSDebordementLayout
 
 	/** `arena_debordement.json` → arène complète. BayCount : travées par côté du décor de la Fonderie. */
 	static FBSDebordementLayout Build(const IBSPvpNumbers& Arena, const FBSDebordementConfig& Deb, int32 BayCount);
+
+	/** Module du décor de la Fonderie à retirer là : vapeur, flamme ou escarbilles trop près d'un Fanal. AtCm : place dans l'arène (cm). */
+	bool Quiets(const FString& Module, const FVector& AtCm) const;
+	/** AtCm est à moins de RadiusM d'un Fanal, au sol. */
+	bool IsNearFanal(const FVector& AtCm, float RadiusM) const;
 
 	/** Distance libre au plus proche obstacle (m, négative dedans) ; bOpen : Brèches ouvertes, pour un héros. */
 	float Clearance(const FVector2D& P, bool bOpen) const;

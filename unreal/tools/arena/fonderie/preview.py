@@ -67,7 +67,8 @@ VIEWS = {
 }
 
 if DEBORDEMENT:
-    VIEWS = {"depart": ((-25, 2), 90, -10, True), "bord": ((-22, 26), 215, -10, False), "coin": ((-31, -31), 315, -14, False), "sol": ((-33, 12), 200, -28, False)}
+    VIEWS = {"depart": ((-25, 2), 90, -10, True), "bord": ((-22, 26), 215, -10, False), "coin": ((-31, -31), 315, -14, False), "sol": ((-33, 12), 200, -28, False), "fanal": ((-16, 4), 262, -6, False),
+             "envois": ((-16, 4), 262, -10, False)}
 
 
 def lin(c):
@@ -319,7 +320,7 @@ def material(name):
     elif name in ("Dalle", "Joint", "DalleCour", "JointCour"):
         floor(name.startswith("Joint"))
     elif name in look.EMISSIVES:
-        h, nits = look.EMISSIVES[name]
+        h, nits = look.court_emissives(court)["TubeCalme" if name == "Tube" else name] if DEBORDEMENT else look.EMISSIVES[name]
         emit(rgb(h), nits)
     elif name == "Gueule":
         fu = F["furnace"]
@@ -392,7 +393,15 @@ def sky_image(w=4096, h=2048):
         hh = lambda a, b: fr(np.sin((i[..., 0] + a) * 41.37 + (i[..., 1] + b) * 289.13) * 16743.17)
         return (hh(0, 0) * (1 - f[..., 0]) + hh(1, 0) * f[..., 0]) * (1 - f[..., 1]) + (hh(0, 1) * (1 - f[..., 0]) + hh(1, 1) * f[..., 0]) * f[..., 1]
 
-    fbm = lambda p: nz(p) * .46 + nz(p * 2.03 + 1.7) * .25 + nz(p * 4.07 + 3.1) * .14 + nz(p * 8.11 + 5.3) * .09 + nz(p * 16.3 + 7.9) * .06
+    def fbm(p):
+        """Nuages : bruit et bourrelets (|2 b - 1| : creux fins, dômes pleins), chaque octave tournée pour ne pas voir la grille."""
+        s, a = 0.0, .5
+        for _ in range(6):
+            b = nz(p)
+            s = s + a * (b * (1 - look.SKY["puff"]) + np.abs(b * 2 - 1) * look.SKY["puff"])
+            p = np.stack((p[..., 0] * 1.62 - p[..., 1] * 1.21, p[..., 0] * 1.21 + p[..., 1] * 1.62), -1) + 3.7
+            a *= look.SKY["rough"]
+        return s
 
     def ss(a, b, x):
         t = np.clip((x - a) / (b - a), 0, 1)
@@ -408,15 +417,17 @@ def sky_image(w=4096, h=2048):
     warp = np.stack((nz(cuv * .9 + 4.0), nz(cuv * .9 + 9.0)), -1) - .5
     cuv = cuv + warp * look.SKY["warp"]
     n, n2 = fbm(cuv), fbm(cuv * 2.3 + 11)
-    thr = 1 - sk["cover"]
-    c = ss(thr * .75, thr * .75 + sk["cover_softness"] * look.SKY["soft"], n * (1.1 - er) + n2 * er)
+    thr = look.SKY["cut"] - sk["cover"] * .3
+    body = n * (1.1 - er) + n2 * er
+    c = ss(thr, thr + sk["cover_softness"] * look.SKY["soft"], body)
     toward = np.maximum(d @ sun, 0)
     c = c * (1 - look.SKY["moon_clear"] * ss(math.cos(math.radians(15)), math.cos(math.radians(3)), toward + (n - .5) * .03))
     # relief : différence de densité vers le soleil (ventres sombres, crêtes claires)
     s2 = np.array([sun[0], sun[2]]) / math.hypot(sun[0], sun[2]) * .22
     s2 = np.array([(s2[0] * wc + s2[1] * ws) / st, s2[1] * wc - s2[0] * ws])
     relief = np.clip((n - fbm(cuv + s2)) * look.SKY["relief"] + .5, 0, 1)
-    lit = ss(.25, .8, relief * .65 + n2 * .45) * look.SKY["lit"] + toward ** 4 * .4
+    belly = ss(thr + look.SKY["belly"][0], thr + look.SKY["belly"][1], body)   # nuage épais : ventre sombre
+    lit = (.15 + .85 * relief) * (1 - look.SKY["belly"][2] * belly) * look.SKY["lit"] + toward ** 4 * .4
     col = mix(col, mix(C["cloud_dark"], C["cloud_lit"], np.clip(lit, 0, 1)), c * ss(-.01, .12, alt)) * look.SKY["gain"]
     col = col + C["sun_glow"] * (sk["sun_strength"] * (toward ** 420 * 1.1 + toward ** 24 * .8 + toward ** 5 * .25) * (1 - c * .5) * ss(-.01, .12, alt))[..., None]
     # liseré : bords minces des nuages traversés par la lune ; disque voilé, mers sombres
@@ -470,6 +481,11 @@ def build_scene():
     subprocess.run(["bash", os.path.join(HERE, "placements.sh"), js] + ["debordement"] * DEBORDEMENT, check=True)
     with open(js) as f:
         plan = json.load(f)
+    if DEBORDEMENT:   # comme FBSDebordementLayout::Quiets : ni vapeur ni feu près des Fanaux (x de Godot = y d'Unreal)
+        fanal = court["layout"]["fanal_x"] * 100
+        near = {"vapeur": tame["steam_clear_m"], "flamme": tame["forge_cold_m"], "escarbilles": tame["forge_cold_m"], "Brazier": tame["forge_cold_m"]}
+        for part in ("placements", "lights"):
+            plan[part] = [p for p in plan[part] if math.hypot(p[1], abs(p[2]) - fanal) >= near.get(p[0], 0) * 100]
     kit = {o.name.split(".")[0]: o for o in import_glb(glb) if o.type == "MESH"}
     for o in kit.values():
         for i, m in enumerate(o.data.materials):
@@ -477,7 +493,7 @@ def build_scene():
                 o.data.materials[i] = material(m.name.split(".")[0])
         o.hide_render = True
     rng = random.Random(7)
-    grains = []
+    grains, froid = [], []
     for name, x, y, z, yaw, sx, sy, sz in plan["placements"]:
         M = Matrix.Translation((x / 100, -y / 100, z / 100)) @ Matrix.Rotation(-math.radians(yaw), 4, "Z") @ Matrix.Diagonal((sx, sy, sz, 1))
         if name == "ciel":
@@ -486,10 +502,17 @@ def build_scene():
             grains.append((name, M))
             continue
         o = bpy.data.objects.new("P_" + name, kit[name].data)
+        if DEBORDEMENT and math.hypot(x, abs(y) - fanal) < tame["forge_cold_m"] * 100:   # comme ABSPvpArena::CoolForges
+            for i, m in enumerate(kit[name].data.materials):
+                if m.name in ("F_Gueule", "F_Braise", "F_Coulee"):
+                    froid.append((o, i))
         o.matrix_world = M
         sc.collection.objects.link(o)
         if name.startswith(("chateau", "cheminee")) or name in ("flamme", "vapeur"):
             o.visible_shadow = False
+    for o, i in froid:
+        o.material_slots[i].link = "OBJECT"
+        o.material_slots[i].material = material("Charbon")
     # porte du boss : modèle du jeu, Y du maillage vers la cour
     d = ARENA["boss_door"]
     x = -ARENA["half"] + 8 * (d["bay"] + 0.5)
@@ -674,6 +697,41 @@ def place_grains(sc, grains, eye, view, right):
         sc.collection.objects.link(o)
 
 
+def marks(sc, hero, yaw, shown):
+    """Repères d'arrivée (BSMatchMarker.cpp > Spawn, Crest) : Pétard de vague, Meute adverse, envoi allié, juste avant la sortie."""
+    for o in [o for o in bpy.data.objects if o.get("repere")]:
+        bpy.data.objects.remove(o)
+    if not shown:
+        return
+    pal = dict(load("assets", "data", "pvp.json")["modes"]["debordement"]["colors"], petard="#FF8C1A")   # BSVfxDanger::Arrival
+    a = math.radians(yaw)
+
+    def cone(at, size, z, up, color, glow, disc=False, lean=(0, 0)):
+        bpy.ops.mesh.primitive_cone_add(vertices=32, radius1=0.5, radius2=0.5 if disc else 0, depth=1)
+        o = bpy.context.object
+        o["repere"] = True
+        o.scale = [v / 100 for v in size]
+        o.rotation_euler = (math.radians(lean[0]) + (0 if up else math.pi), math.radians(lean[1]), 0)
+        o.location = (-at[1], -at[0], z / 100)
+        m = bpy.data.materials.new("Repere")
+        m.use_nodes = True
+        S.tree = m.node_tree
+        S.tree.nodes.clear()
+        emit(rgb(color), glow * 0.42)
+        o.data.materials.append(m)
+
+    for d, s, color, sign in ((9, -5.0, pal["petard"], None), (9, 0.6, pal["enemy"], "adverse"), (11, 1.6, pal["enemy"], "adverse"), (10.5, -0.8, pal["enemy"], "adverse"), (12.5, 0.4, pal["enemy"], "adverse"), (9, 5.6, pal["ally"], "allie")):
+        at = (hero[0] + math.sin(a) * d + math.cos(a) * s, hero[1] - math.cos(a) * d + math.sin(a) * s)
+        for dx, dy, size, z, k, lean in ((0, 0, (26, 26, 150), 75, 9, (4, -5)), (24, 26, (17, 17, 92), 46, 7, (-9, 11)), (-22, -24, (15, 15, 70), 35, 7, (10, -14))):
+            cone((at[0] + dx / 100, at[1] + dy / 100), size, z, True, color, k * 1.4, lean=lean)
+        if sign == "adverse":
+            cone(at, (58, 58, 46), 263, True, color, 2.6)
+            cone(at, (58, 58, 46), 217, False, color, 2.6)
+        elif sign:
+            cone(at, (56, 56, 34), 261, True, color, 2.6, True)
+            cone(at, (56, 56, 50), 219, False, color, 2.6)
+
+
 def actors(sc, hero, yaw, foes):
     """Héros et ennemis du jeu, à l'échelle : lisibilité des silhouettes et des pieds sur le sol."""
     for o in [o for o in bpy.data.objects if o.get("figurant")]:
@@ -836,6 +894,7 @@ def main():
         co.rotation_mode = "QUATERNION"
         co.rotation_quaternion = fwd.to_track_quat("-Z", "Y")
         actors(sc, hero, yaw, foes and not SANS_ENNEMIS)
+        marks(sc, hero, yaw, name == "envois")
         place_grains(sc, grains, eye, fwd, right)
         exr = os.path.join(tempfile.mkdtemp(), "v.exr")
         sc.render.filepath = exr

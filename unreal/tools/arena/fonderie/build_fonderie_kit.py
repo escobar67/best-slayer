@@ -450,7 +450,9 @@ def unlit(name, blend=None, two_sided=False):
 
 
 def build_emissives(arena, render, noise):
-    for slot, (hexa, nits) in look.EMISSIVES.items():
+    with open(COURT, encoding="utf-8") as f:
+        court = json.load(f)
+    for slot, (hexa, nits) in look.court_emissives(court).items():
         m = unlit("M_FonderieKit_" + slot)
         m.out(m.custom("lumiere", "return {} * {};".format(f3(hexa), num(nits)), F3), MP.MP_EMISSIVE_COLOR)
         instance(slot, m.done())
@@ -625,7 +627,17 @@ struct FFonderieCiel
     }}
     float fbm(float2 p)
     {{
-        return nz(p) * 0.46 + nz(p * 2.03 + 1.7) * 0.25 + nz(p * 4.07 + 3.1) * 0.14 + nz(p * 8.11 + 5.3) * 0.09 + nz(p * 16.3 + 7.9) * 0.06;
+        // bruit et bourrelets (|2 b - 1| : creux fins, dômes pleins), chaque octave tournée pour ne pas voir la grille
+        float s = 0.0;
+        float a = 0.5;
+        for (int o = 0; o < 6; ++o)
+        {{
+            float b = nz(p);
+            s += a * lerp(b, abs(b * 2.0 - 1.0), {puff});
+            p = float2(p.x * 1.62 - p.y * 1.21, p.x * 1.21 + p.y * 1.62) + 3.7;
+            a *= {rough};
+        }}
+        return s;
     }}
 }};
 FFonderieCiel ciel;
@@ -641,11 +653,13 @@ q = float2(dot(q, float2({wc}, {ws})) / {stretch}, dot(q, float2(-{ws}, {wc})));
 q += (float2(ciel.nz(q * 0.9 + 4.0), ciel.nz(q * 0.9 + 9.0)) - 0.5) * {warp};
 float n = ciel.fbm(q);
 float n2 = ciel.fbm(q * 2.3 + 11.0);
-float c = smoothstep({thr}, {thr} + {soft}, n * (1.1 - {erode}) + n2 * {erode});
+float body = n * (1.1 - {erode}) + n2 * {erode};
+float c = smoothstep({thr}, {thr} + {soft}, body);
 float toward = max(dot(d, Sun), 0.0);
 c *= 1.0 - {clear} * smoothstep(0.96593, 0.99863, toward + (n - 0.5) * 0.03);
 float relief = saturate((n - ciel.fbm(q + float2(({sx} * {wc} + {sz} * {ws}) / {stretch}, {sz} * {wc} - {sx} * {ws}))) * {relief} + 0.5);
-float lit = saturate(smoothstep(0.25, 0.8, relief * 0.65 + n2 * 0.45) * {lit} + pow(toward, 4.0) * 0.4);
+float belly = smoothstep({thr} + {belly0}, {thr} + {belly1}, body);   // nuage épais : ventre sombre
+float lit = saturate((0.15 + 0.85 * relief) * (1.0 - {belly2} * belly) * {lit} + pow(toward, 4.0) * 0.4);
 col = lerp(col, lerp({dark}, {bright}, lit), c * veil) * {gain};
 col += {glow} * {strength} * (pow(toward, 420.0) * 1.1 + pow(toward, 24.0) * 0.8 + pow(toward, 5.0) * 0.25) * (1.0 - c * 0.5) * veil;
 // liseré : bords minces des nuages traversés par la lune ; disque voilé, mers sombres
@@ -663,7 +677,8 @@ float clear = exp2(-{dens} * exp2(-{fall} * 3.0) * h);
 return max(lerp({fog}, col, clear), 0.0) * Nuit;
 """.format(sun=f3(sun), horizon=f3(sk["horizon"]), zenith=f3(sk["zenith"]), ground=f3(sk["ground"]), flatten=num(S["flatten"]),
            wc=num(math.cos(math.radians(S["wind_deg"]))), ws=num(math.sin(math.radians(S["wind_deg"]))), stretch=num(S["stretch"]), erode=num(S["erode"]),
-           scale=num(sk["cloud_scale"] * S["scale"]), offset=num(sk["cloud_offset"]), warp=num(S["warp"]), thr=num((1 - sk["cover"]) * 0.75),
+           scale=num(sk["cloud_scale"] * S["scale"]), offset=num(sk["cloud_offset"]), warp=num(S["warp"]), thr=num(S["cut"] - sk["cover"] * 0.3), puff=num(S["puff"]), rough=num(S["rough"]),
+           belly0=num(S["belly"][0]), belly1=num(S["belly"][1]), belly2=num(S["belly"][2]),
            gain=num(S["gain"]), soft=num(sk["cover_softness"] * S["soft"]), sx=num(sun[0] / flat * 0.22), sz=num(sun[2] / flat * 0.22), relief=num(S["relief"]), lit=num(S["lit"]),
            dark=f3(sk["cloud_dark"]), bright=f3(sk["cloud_lit"]), glow=f3(sk["sun_glow"]), strength=num(sk["sun_strength"]), clear=num(S["moon_clear"]), edge=num(S["edge"]), moon_sin=num(math.sin(math.radians(S["moon_deg"]))),
            moon=f3(tuple(c * S["moon_nits"] for c in rgb(light["moon_color"]))),

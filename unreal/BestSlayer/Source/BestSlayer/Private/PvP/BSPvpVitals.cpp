@@ -1,5 +1,7 @@
 #include "PvP/BSPvpVitals.h"
 
+#include "PvP/BSPvpForgeBand.h"
+
 namespace BSPvpVitalsImpl
 {
 	constexpr float ViewH = IBSPvpCanvas::Height;
@@ -502,11 +504,13 @@ void FBSPvpVitals::DrawHurt(IBSPvpCanvas& C) const
 	C.Arc(Mid, 210.f, At - Half, At + Half, 5.f, Cfg.Pal.Alert.WithA(A));
 }
 
-FBSMenuPoint FBSPvpVitals::ThreatAt(float W, const FVector2D& Way)
+FBSMenuPoint FBSPvpVitals::ThreatAt(float W, const FVector2D& Way, float RightX)
 {
 	const float X = static_cast<float>(Way.X);
 	const float Y = static_cast<float>(Way.Y);
-	const float Reach = FMath::Min(W * 0.32f / FMath::Max(FMath::Abs(X), 0.001f), BSPvpVitalsImpl::ViewH * 0.24f / FMath::Max(FMath::Abs(Y), 0.001f));
+	constexpr float ClearPx = 34.f; // demi-flèche et son contour, à leur plus fort
+	const float Side = X > 0.f && RightX > 0.f ? FMath::Min(W * 0.32f, RightX - ClearPx - W * 0.5f) : W * 0.32f;
+	const float Reach = FMath::Min(Side / FMath::Max(FMath::Abs(X), 0.001f), BSPvpVitalsImpl::ViewH * 0.24f / FMath::Max(FMath::Abs(Y), 0.001f));
 	return FBSMenuPoint{W * 0.5f + X * Reach, BSPvpVitalsImpl::ViewH * 0.5f + Y * Reach};
 }
 
@@ -527,7 +531,7 @@ void FBSPvpVitals::DrawThreats(IBSPvpCanvas& C) const
 		const float A = bNow ? FMath::Max(Near, 0.75f) : 0.6f * Near;
 		const float Beat = bWindup && !bReduceMotion ? 1.f + 0.18f * FMath::Abs(FMath::Sin(TimeS * 9.f)) : 1.f;
 		const float K = Beat * (bBoss ? 1.5f : (bNow ? 1.2f : 0.85f));
-		const FBSMenuPoint At = ThreatAt(C.Width(), T.Way);
+		const FBSMenuPoint At = ThreatAt(C.Width(), T.Way, Frame.bForgeOpen ? FBSPvpForgeBand::Bounds(C.Width()).X : 0.f);
 		const float Dx = static_cast<float>(T.Way.X);
 		const float Dy = static_cast<float>(T.Way.Y);
 		const auto Spot = [&](float Along, float Aside) { return FBSMenuPoint{At.X + (Dx * Along - Dy * Aside) * K, At.Y + (Dy * Along + Dx * Aside) * K}; };

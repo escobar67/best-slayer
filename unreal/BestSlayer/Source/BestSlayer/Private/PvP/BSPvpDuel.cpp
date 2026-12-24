@@ -103,8 +103,8 @@ bool BSPvpDuel::IsCadenced(const FString& Tag)
 	return Tag == TEXT("combo") || Tag == TEXT("finisher");
 }
 
-float BSPvpDuel::DamageStat(const FBSHeroStats& Stats, const FString& Tag, bool bUltimate, const FBSPvpCombatConfig& Cfg, bool bEmpowered)
+float BSPvpDuel::DamageStat(const FBSHeroStats& Stats, const FString& Tag, bool bUltimate, const FBSPvpCombatConfig& Cfg, bool bEmpowered, float ArmorBonus)
 {
 	const float BCad = IsCadenced(Tag) ? Stats.GetOr(TEXT("attack_speed_mult"), 1.f) - 1.f : 0.f;
-	return BSPvpCombatRules::PowerFactor(PowerBonus(Stats), BCad, Cfg) * BSPvpCombatRules::ExecutionFactor(bEmpowered, bUltimate, Cfg);
+	return BSPvpCombatRules::PowerFactor(PowerBonus(Stats) + ArmorBonus, BCad, Cfg) * BSPvpCombatRules::ExecutionFactor(bEmpowered, bUltimate, Cfg);
 }

@@ -81,6 +81,8 @@ struct BESTSLAYER_API FBSPvpVitalsFrame
 	/** Viseur montré ; ennemi visé et à portée ; secondes depuis la dernière attaque. */
 	bool bAim = true;
 	bool bAimed = false;
+	/** Forge ouverte : les flèches de danger s'arrêtent avant son panneau. */
+	bool bForgeOpen = false;
 	float SinceAttackS = 100.f;
 	/** Sens du dernier coup reçu (rad, 0 devant, horaire) et son âge (s). */
 	float HurtRad = 0.f;
@@ -151,8 +153,8 @@ public:
 	FBSMenuRect SkillsRect(float W) const;
 	/** Réponse à la question d'abandon, pour la souris : 0 « Non », 1 « Oui ». */
 	static FBSMenuRect QuitButton(float W, int32 Index);
-	/** Centre d'une flèche de danger : sur un ovale autour du héros, hors des jauges et du menu d'envois. */
-	static FBSMenuPoint ThreatAt(float W, const FVector2D& Way);
+	/** Centre d'une flèche de danger : sur un ovale autour du héros, hors des jauges et du menu d'envois. RightX > 0 : bord gauche de la forge ouverte, elle reste devant. */
+	static FBSMenuPoint ThreatAt(float W, const FVector2D& Way, float RightX = 0.f);
 	/** Une vie se montre une fois le monstre touché, toujours pour une Élite, jamais à zéro (`combat_hud_model.gd`). */
 	static bool IsBarShown(float Ratio, bool bTouched, bool bElite) { return Ratio > 0.f && (bElite || bTouched); }
 

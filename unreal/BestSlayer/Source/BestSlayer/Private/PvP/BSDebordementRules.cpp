@@ -25,6 +25,16 @@ EBSPvpZone BSDebordementRules::ZoneOf(const FVector2D& Ground, const FBSDebordem
 	return Ground.X < 0.0 ? EBSPvpZone::Rouge : EBSPvpZone::Bleu;
 }
 
+bool BSDebordementRules::Sees(EBSPvpTeam Half, const FVector2D& Ground, const FBSDebordementConfig& Cfg)
+{
+	return ZoneOf(Ground, Cfg) == (Half == EBSPvpTeam::Rouge ? EBSPvpZone::Rouge : EBSPvpZone::Bleu);
+}
+
+bool BSDebordementRules::SparedByBlast(bool bSent, EBSPvpTeam Sender, EBSPvpTeam Hero)
+{
+	return bSent && Sender == Hero;
+}
+
 FVector2D BSDebordementRules::Mirror(const FVector2D& Ground)
 {
 	return FVector2D(-Ground.X, Ground.Y);

@@ -132,4 +132,51 @@ bool FBSPvpWorldUndertowPullTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+namespace BSPvpWorldTest
+{
+	/** Ouvre au test l'explosion, réservée aux ennemis ; jamais créée. */
+	struct FBlastKey : public ABSEnemyBase
+	{
+		using ABSEnemyBase::Blast;
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSPvpWorldBlastTest, "BestSlayer.PvP.World.ExplosionEpargneEnvoyeur",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FBSPvpWorldBlastTest::RunTest(const FString& Parameters)
+{
+	BSPvpWorldTest::FScopedDuel Duel;
+	if (!Duel.World)
+	{
+		AddError(TEXT("Monde de test absent"));
+		return false;
+	}
+	// Un Pétard entre un héros rouge et un héros bleu, à égale distance
+	ABSPvpFantassin* Red = Duel.Add<ABSPvpFantassin>(FVector(0.0, 150.0, 100.0));
+	ABSPvpFantassin* Blue = Duel.Add<ABSPvpFantassin>(FVector(0.0, -150.0, 100.0));
+	ABSPetard* Bomb = Duel.Add<ABSPetard>(FVector(0.0, 0.0, 100.0));
+	if (!Red || !Blue || !Bomb)
+	{
+		AddError(TEXT("Acteurs de test absents"));
+		return false;
+	}
+	Red->Badge->Team = EBSPvpTeam::Rouge;
+	Blue->Badge->Team = EBSPvpTeam::Bleu;
+	const auto Burst = [&]()
+	{
+		Red->Combat->ResetCombat();
+		Blue->Combat->ResetCombat();
+		(Bomb->*(&BSPvpWorldTest::FBlastKey::Blast))(Bomb->GetActorLocation(), 400.f, 10.f, false, 0.f, nullptr);
+	};
+	BSPvpHeroes::SpareSender(*Bomb, EBSPvpTeam::Rouge);
+	Burst();
+	TestEqual(TEXT("Envoyé par Rouge : Rouge garde ses PV"), Red->Combat->GetHealth(), Red->Combat->GetMaxHealth());
+	TestTrue(TEXT("Bleu est blessé"), Blue->Combat->GetHealth() < Blue->Combat->GetMaxHealth());
+	Bomb->SparesFromBlast = nullptr;
+	Burst();
+	TestTrue(TEXT("Monstre de vague : les deux sont blessés"),
+		Red->Combat->GetHealth() < Red->Combat->GetMaxHealth() && Blue->Combat->GetHealth() < Blue->Combat->GetMaxHealth());
+	return true;
+}
+
 #endif

@@ -89,6 +89,10 @@ namespace BSDebordementRules
 	BESTSLAYER_API float Side(EBSPvpTeam Team);
 	/** Zone d'un point au sol (x, z). */
 	BESTSLAYER_API EBSPvpZone ZoneOf(const FVector2D& Ground, const FBSDebordementConfig& Cfg);
+	/** Un monstre de la moitié Half voit-il un héros à ce point ? La fosse n'est à personne (enemy_base.gd > _in_my_zone). */
+	BESTSLAYER_API bool Sees(EBSPvpTeam Half, const FVector2D& Ground, const FBSDebordementConfig& Cfg);
+	/** L'explosion d'un monstre envoyé par Sender épargne-t-elle un héros de l'équipe Hero ? (enemy_base.gd > blast) */
+	BESTSLAYER_API bool SparedByBlast(bool bSent, EBSPvpTeam Sender, EBSPvpTeam Hero);
 	/** Symétrique par rapport au mur (x → −x). */
 	BESTSLAYER_API FVector2D Mirror(const FVector2D& Ground);
 	/**

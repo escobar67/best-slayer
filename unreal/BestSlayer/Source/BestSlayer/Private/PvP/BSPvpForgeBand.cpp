@@ -305,17 +305,24 @@ void FBSPvpForgeBand::Press(EBSPvpForgeKey Key)
 	if (Key == EBSPvpForgeKey::HoldDown)
 	{
 		HeldS = 0.f;
+		PressedS = 0.f;
 		return;
 	}
 	if (Key == EBSPvpForgeKey::HoldUp || Key == EBSPvpForgeKey::HoldUpClose)
 	{
-		const bool bTap = HeldS >= 0.f;
+		const bool bTap = HeldS >= 0.f && PressedS < BSPvpForgeBandImpl::HoldS;
 		HeldS = -1.f;
 		if (bTap && Key == EBSPvpForgeKey::HoldUp) { Cycle(); }
 		else if (bTap) { Close(); }
 		return;
 	}
-	Buy(Key == EBSPvpForgeKey::Buy ? Row : static_cast<int32>(Key) - static_cast<int32>(EBSPvpForgeKey::BuyFirst));
+	const int32 Pick = static_cast<int32>(Key) - static_cast<int32>(EBSPvpForgeKey::PickFirst);
+	if (Pages[Page].Rows.IsValidIndex(Pick))
+	{
+		const int32 OldRow = Row;
+		Row = Pick;
+		Land(Page, OldRow);
+	}
 }
 
 void FBSPvpForgeBand::Cycle()
@@ -332,19 +339,17 @@ void FBSPvpForgeBand::Cycle()
 	Land(OldPage, OldRow);
 }
 
-void FBSPvpForgeBand::Buy(int32 Index)
+void FBSPvpForgeBand::Buy()
 {
-	HeldS = -1.f; // un achat direct pendant l'appui ne doit pas en entraîner un second
 	if (LockS > 0.f || Pages[Page].bLeaving)
 	{
 		return;
 	}
-	if (!Pages[Page].Rows.IsValidIndex(Index))
+	if (!Pages[Page].Rows.IsValidIndex(Row))
 	{
 		return;
 	}
-	Row = Index;
-	const FBSForgeSheetRow& R = Pages[Page].Rows[Index];
+	const FBSForgeSheetRow& R = Pages[Page].Rows[Row];
 	if (!R.CanBuy())
 	{
 		NoteDenied();
@@ -366,13 +371,14 @@ void FBSPvpForgeBand::Tick(float Dt)
 	LockS = FMath::Max(LockS - Dt, 0.f);
 	BoughtLeft = FMath::Max(BoughtLeft - Dt, 0.f);
 	DeniedLeft = FMath::Max(DeniedLeft - Dt, 0.f);
+	PressedS += Dt;
 	if (HeldS >= 0.f && LockS <= 0.f)
 	{
 		HeldS += Dt;
 		if (HeldS >= HoldS)
 		{
 			HeldS = -1.f;
-			Buy(Row);
+			Buy();
 		}
 	}
 	for (int32 I = 0; I < 3; ++I) { Lift[I] = FMath::Clamp(Lift[I] + (I == Row ? Dt : -Dt) / 0.1f, 0.f, 1.f); }
@@ -558,11 +564,11 @@ void FBSPvpForgeBand::DrawCard(IBSPvpCanvas& C, const FBSPvpPalette& Pal, int32 
 	const float Tx = R.X + PadPx + ArtPx + 14.f;
 	const float Tw = R.Right() - PadPx - Tx;
 	float KeyW = 0.f;
-	if (!bPad && Now.Kind != EBSForgeRowKind::Locked)
+	if (!bPad && Index < 3 && bPickKeys[Index] && Now.Kind != EBSForgeRowKind::Locked)
 	{
 		const FString Digit = FString::FromInt(Index + 1);
 		KeyW = BSPvpDraw::KeycapWidth(C, Digit, SmallPx);
-		BSPvpDraw::Keycap(C, R.Right() - PadPx - KeyW, R.Y + 10.f, Digit, SmallPx, Pal, bPay ? K : 0.45f);
+		BSPvpDraw::Keycap(C, R.Right() - PadPx - KeyW, R.Y + 10.f, Digit, SmallPx, Pal, K); // elle choisit, elle n'achète pas
 		KeyW += 10.f;
 	}
 	const bool bLocked = Now.Kind == EBSForgeRowKind::Locked;
@@ -642,24 +648,32 @@ void FBSPvpForgeBand::DrawDetail(IBSPvpCanvas& C, const FBSPvpPalette& Pal, cons
 void FBSPvpForgeBand::DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, const FBSMenuPoint& At, bool bPad) const
 {
 	using namespace BSPvpForgeBandImpl;
-	struct FHelp { FString Key; FString Words; };
+	struct FHelp { FString Key; FString Words; bool bBuy = false; };
 	const FBSForgeSheetRow* Now = Current();
 	const FString Hand = BuyKey.IsEmpty() ? FString(bPad ? TEXT("X") : TEXT("F")) : BuyKey;
-	const TArray<FHelp> Helps = {
-		{bPad ? Hand : Texts->Get(TEXT("pvp.band.wheel")), Texts->Get(TEXT("pvp.band.change"))},
-		{Texts->Get(bPad ? TEXT("pvp.forge.pad_pages") : TEXT("pvp.forge.key_pages")), Texts->Get(TEXT("pvp.forge.page"))},
-		{BSPvpText::Fill(Texts->Get(TEXT("pvp.forge.held")), {{TEXT("key"), Hand}}), Texts->Get(TEXT("pvp.forge.buy"))},
-		{bPad ? Texts->Get(TEXT("pvp.forge.pad_leave")) : Hand, Texts->Get(TEXT("pvp.forge.leave"))}};
+	// Flèches réglées sur le héros : la molette seule passe d'une page à l'autre, et l'aide le dit
+	const bool bPages = bPageKeys;
+	TArray<FHelp> Helps;
+	const bool bDigits = !bPad && bPages && bPickKeys[0] && bPickKeys[1] && bPickKeys[2];
+	Helps.Add({bPad ? Hand : Texts->Get(bDigits ? TEXT("pvp.forge.wheel_digits") : TEXT("pvp.band.wheel")), Texts->Get(bPages ? TEXT("pvp.forge.pick") : TEXT("pvp.forge.pick_all"))});
+	// « TENU forger » reste dans la colonne large, même sans l'aide des pages : sa touche peut avoir un nom long
+	const FHelp Leave{bPad ? Texts->Get(TEXT("pvp.forge.pad_leave")) : Hand, Texts->Get(TEXT("pvp.forge.leave"))};
+	if (!bPages) { Helps.Add(Leave); }
+	if (bPages) { Helps.Add({Texts->Get(bPad ? TEXT("pvp.forge.pad_pages") : TEXT("pvp.forge.key_pages")), Texts->Get(TEXT("pvp.forge.page"))}); }
+	Helps.Add({BSPvpText::Fill(Texts->Get(TEXT("pvp.forge.held")), {{TEXT("key"), Hand}}), Texts->Get(TEXT("pvp.forge.buy")), true});
+	if (bPages) { Helps.Add(Leave); }
 	const float RowH = BSPvpDraw::KeycapHeight(HelpPx) + 5.f;
 	const FBSMenuRect R{At.X, At.Y, PanelW, 2.f * RowH + 11.f};
 	BSPvpDraw::Plate(C, R, 8.f, Pal, 0.8f);
-	const float Half = (PanelW - 2.f * PadPx) * 0.5f;
+	const float Wide = PanelW - 2.f * PadPx;
+	const float First = Wide * 0.6f; // « MOLETTE, 1 2 3 » demande plus de place que les pages
 	for (int32 I = 0; I < Helps.Num(); ++I)
 	{
-		const float A = I == 2 && (!Now || !Now->CanBuy()) ? 0.45f : 1.f;
-		const float X = R.X + PadPx + Half * static_cast<float>(I % 2);
+		const float A = Helps[I].bBuy && (!Now || !Now->CanBuy()) ? 0.45f : 1.f;
+		const float X = R.X + PadPx + First * static_cast<float>(I % 2);
+		const float Room = I % 2 == 0 ? First : Wide - First;
 		const float Y = R.Y + 8.f + RowH * static_cast<float>(I / 2);
 		const float Kw = BSPvpDraw::Keycap(C, X, Y, Helps[I].Key, HelpPx, Pal, A);
-		C.Text(X + Kw + 8.f, Y + 2.f, BSPvpDraw::Fit(C, Tech, Helps[I].Words, HelpPx, Half - Kw - 12.f), Tech, HelpPx, Pal.Ink.WithA(A));
+		C.Text(X + Kw + 8.f, Y + 2.f, BSPvpDraw::Fit(C, Tech, Helps[I].Words, HelpPx, Room - Kw - 12.f), Tech, HelpPx, Pal.Ink.WithA(A));
 	}
 }
