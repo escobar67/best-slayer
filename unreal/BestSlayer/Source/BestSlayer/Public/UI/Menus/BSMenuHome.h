@@ -42,8 +42,6 @@ struct FBSMenuProfile
 	FString SuspendedWhy;
 	bool CanResume() const { return !Suspended.IsEmpty() && SuspendedWhy.IsEmpty(); }
 	FBSMenuLaunch Last;
-	/** « Alpha 0.1 · build 12 ». */
-	FString Version;
 };
 
 enum class EBSMenuHomePhase : uint8 { Main, Hero, Setup };
@@ -51,7 +49,7 @@ enum class EBSMenuHomePhase : uint8 { Main, Hero, Setup };
 /**
  * Accueil (main_menu.gd) : entrées principales, puis choix du héros en pied, puis réglages de la partie.
  * Événements : « launch » (lire GetLaunch), « resume », « versus » (salon du Débordement), « tutorial », « hub », « court », « credits », « practice »,
- * « options », « quit » ; au vestiaire du hub, « wear_hero » (Arg : le héros à porter).
+ * « options », « bug », « quit » ; au vestiaire du hub, « wear_hero » (Arg : le héros à porter).
  */
 class BESTSLAYER_API FBSMenuHome : public FBSMenuScreen
 {
@@ -124,11 +122,12 @@ class BESTSLAYER_API FBSMenuCredits : public FBSMenuScreen
 public:
 	explicit FBSMenuCredits(const FBSMenuCatalog& InCatalog) : FBSMenuScreen(InCatalog.Texts), Catalog(InCatalog) {}
 	float GetScroll() const { return Scroll; }
+	bool ShowsLicenses() const { return bLicenses; }
 
 protected:
 	virtual void Rebuild() override;
 	virtual void OnTick(float Dt) override;
-	virtual void OnAccept(const FBSMenuItem&) override { OnBack(); }
+	virtual void OnAccept(const FBSMenuItem& Item) override;
 	virtual void OnBack() override { Sound(EBSMenuSound::Back); Emit(TEXT("close")); }
 	virtual bool OnInput(EBSMenuInput In) override;
 	virtual void OnWheel(float Delta) override;
@@ -140,5 +139,10 @@ private:
 	float Target = 0.f;
 	/** Hauteur du contenu, mesurée au dessin (dépend de la police). */
 	mutable float ContentHeight = 0.f;
+	/** Où commencent les licences entières, défilement nul. */
+	mutable float LicensesAt = 0.f;
+	bool bLicenses = false;
+	/** Les licences viennent de s'ouvrir : y descendre dès que leur place est mesurée. */
+	bool bGoToLicenses = false;
 	void ScrollBy(float Px);
 };

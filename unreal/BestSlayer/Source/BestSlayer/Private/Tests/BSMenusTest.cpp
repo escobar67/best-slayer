@@ -244,6 +244,16 @@ namespace BSMenusTestUtil
 		Fill(F.Waves, "arena_waves.json");
 		Fill(F.Meta, "meta.json");
 		Fill(F.Credits, "credits.json");
+		Fill(F.Alpha, "alpha.json");
+		FBSFlatJson Manifest;
+		Fill(Manifest, "data_manifest.json");
+		F.DataVersion = Manifest.IntOr(TEXT("data_version"), 0);
+		for (const std::vector<const char*>& Text : BSMenuFixture::Licenses())
+		{
+			TArray<FString> Lines;
+			for (const char* Line : Text) { Lines.Add(FString(Line)); }
+			F.LicenseTexts.Add(Lines);
+		}
 		for (const FString& Id : BSMenuCatalog::HeroIds())
 		{
 			FBSFlatJson J;
@@ -303,7 +313,6 @@ namespace BSMenusTestUtil
 		P.RecentRuns[1].SeedText = BSMenuSeed::Encode(2342);
 		P.Last.Hero = TEXT("fantassin");
 		P.Last.Map = TEXT("fonderie");
-		P.Version = TEXT("Alpha 0.3");
 		return P;
 	}
 
@@ -1537,6 +1546,66 @@ BS_TEST(FBSMenusReconnectTest, "BestSlayer.Menus.Reconnexion")
 	BS_PASS;
 }
 
+BS_TEST(FBSMenusReportTest, "BestSlayer.Menus.SignalerUnBug")
+{
+	using namespace BSMenusTestUtil;
+	FBSFlatJson Alpha;
+	Alpha.AddText(TEXT("version"), TEXT("0.2.0"));
+	Alpha.AddNumber(TEXT("build"), 4.f);
+	Alpha.AddText(TEXT("bug_report_version_param"), TEXT("entry.1 a"));
+	BS_TRUE("sans adresse, rien", BSMenuCatalog::BugUrl(Alpha, 9).IsEmpty());
+	for (const TCHAR* Bad : {TEXT("file:///c:/x.exe"), TEXT("http://exemple.fr"), TEXT("calc.exe")})
+	{
+		FBSFlatJson Wrong = Alpha;
+		Wrong.AddText(TEXT("bug_report_url"), Bad);
+		BS_TRUE("page web sûre seulement", BSMenuCatalog::BugUrl(Wrong, 9).IsEmpty());
+	}
+	FBSFlatJson Good = Alpha;
+	Good.AddText(TEXT("bug_report_url"), TEXT("https://exemple.fr/f"));
+	BS_TRUE("version en paramètre", BSMenuCatalog::BugUrl(Good, 9) == FString(TEXT("https://exemple.fr/f?entry.1%20a=0.2.0-b4-d9")));
+	FBSFlatJson More = Alpha;
+	More.AddText(TEXT("bug_report_url"), TEXT("https://exemple.fr/f?a=1"));
+	BS_TRUE("ajoutée aux autres paramètres", BSMenuCatalog::BugUrl(More, 9) == FString(TEXT("https://exemple.fr/f?a=1&entry.1%20a=0.2.0-b4-d9")));
+
+	const auto PressReport = [](FBSMenuScreen& S)
+	{
+		const FBSMenuItem* It = S.GetPage().Find(TEXT("bug"));
+		if (It == nullptr) { return false; }
+		S.PointerDown(FBSMenuPoint{It->Rect.X + 10.f, It->Rect.Y + 10.f});
+		return S.HasEvent(TEXT("bug"));
+	};
+	FBSMenuHome Home(Slice(), Profile());
+	Home.Resize(1920.f);
+	Wait(Home, 1.f);
+	BS_TRUE("bouton à l'accueil", PressReport(Home));
+	FBSMenuPause Pause(Slice(), Run());
+	Pause.Resize(1920.f);
+	Wait(Pause, 1.f);
+	BS_TRUE("bouton en pause", PressReport(Pause));
+	// Sans adresse, le bouton n'existe pas ; un fichier abîmé est nommé à l'accueil, qui s'ouvre quand même
+	FBSMenuFiles Broken = LoadFiles();
+	Broken.Alpha = FBSFlatJson();
+	Broken.Meta = FBSFlatJson();
+	Broken.Damaged = {TEXT("meta.json"), TEXT("alpha.json")};
+	FBSMenuCatalog Hurt;
+	TArray<FString> Errors;
+	BS_TRUE("catalogue debout", BSMenuCatalog::Build(Broken, BSMenuCatalog::ShortRun(), Hurt, Errors));
+	BS_TRUE("fichiers nommés", Hurt.DataNotice.Contains(TEXT("meta.json, alpha.json")));
+	BS_TRUE("rien quand tout va bien", Slice().DataNotice.IsEmpty() && !Slice().Version.IsEmpty() && !Slice().BugUrl.IsEmpty());
+	for (const float W : {1440.f, 1920.f})
+	{
+		FBSMenuHome Warned(Hurt, Profile());
+		Warned.Resize(W);
+		Wait(Warned, 2.f);
+		BS_TRUE("pas de bouton", Warned.GetPage().Find(TEXT("bug")) == nullptr);
+		BS_TRUE("avis lisible", PaintFlaws(Warned, W < 1500.f ? "accueil_abime_4_3" : "accueil_abime", W).IsEmpty());
+	}
+	FBSMenuPause Quiet(Hurt, Run());
+	Quiet.Resize(1920.f);
+	BS_TRUE("ni en pause", Quiet.GetPage().Find(TEXT("bug")) == nullptr);
+	BS_PASS;
+}
+
 BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 {
 	using namespace BSMenusTestUtil;
@@ -1566,6 +1635,15 @@ BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 		Wait(Pause, 1.f);
 		const FBSMenuItem* Item = Pause.GetPage().Find(TEXT("suspend"));
 		BS_TRUE("ligne présente", Item != nullptr && Item->bEnabled == bNow);
+		{
+			// La dernière entrée ne touche pas « Cette partie », et tout tient au-dessus du bas de l'écran
+			FRecorder Low;
+			Pause.Paint(Low);
+			const FBSMenuItem* Last = Pause.GetPage().Find(TEXT("quit"));
+			float Title = 0.f;
+			for (const FRecorder::FLine& L : Low.Lines) { if (L.Text.Contains(TEXT("CETTE PARTIE"))) { Title = L.Y; } }
+			BS_TRUE("bloc de la partie sous le menu", Last != nullptr && Title > Last->Rect.Bottom() + 20.f && Title < 830.f);
+		}
 		BS_TRUE("pause avec suspension lisible", PaintFlaws(Pause, bNow ? "pause_suspendre" : "pause_suspendre_plus_tard").IsEmpty());
 		if (!bNow) { continue; }
 		Held.SuspendLoss = TEXT("La reprise ne rendra pas « Marchand Louche » ni « Portail de la Faille ». Ta partie, elle, est gardée.");
@@ -1993,6 +2071,57 @@ BS_TEST(FBSMenusCreditsTest, "BestSlayer.Menus.Credits")
 	S.Resize(1920.f);
 	Wait(S, 0.5f);
 	BS_TRUE("crédits lisibles", PaintFlaws(S, "credits").IsEmpty());
+	{
+		// Le moteur de cette version : mentions d'Epic mot pour mot, plus un mot de Godot ; FreeType reste cité
+		bool bNotice = false;
+		bool bYear = false;
+		bool bFreeType = false;
+		for (const FBSMenuCreditSection& Part : Slice().Credits)
+		{
+			for (const FBSMenuCreditEntry& E : Part.Entries)
+			{
+				bFreeType = bFreeType || E.Title == FString(TEXT("FreeType"));
+				BS_FALSE("aucun crédit Godot", E.Title.Contains(TEXT("Godot")));
+				for (const FString& L : E.Lines)
+				{
+					BS_FALSE("aucune mention Godot", L.Contains(TEXT("Godot")));
+					bNotice = bNotice || L == FString(TEXT("Best Slayer uses the Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere."));
+					bYear = bYear || L == FString(TEXT("Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved."));
+				}
+			}
+		}
+		BS_TRUE("mentions d'Epic", bNotice && bYear && bFreeType);
+		BS_EQ("trois licences de polices", Slice().Licenses.Num(), 3);
+		for (const FBSMenuCreditEntry& E : Slice().Licenses)
+		{
+			bool bEnd = false;
+			for (const FString& L : E.Lines) { bEnd = bEnd || L.Contains(TEXT("OTHER DEALINGS IN THE FONT SOFTWARE")); }
+			BS_TRUE("texte entier, jusqu'à la dernière clause", E.Lines.Num() > 15 && bEnd);
+		}
+	}
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		FBSMenuCredits L(Slice());
+		L.Resize(W);
+		Wait(L, 0.3f);
+		(void)PaintFlaws(L, "credits_mesure", W);
+		L.Input(EBSMenuInput::Left);
+		BS_TRUE("bouton des licences", L.GetPage().FocusId() == FString(TEXT("licenses")));
+		L.Input(EBSMenuInput::Accept);
+		BS_TRUE("licences ouvertes", L.ShowsLicenses() && !L.HasEvent(TEXT("close")));
+		for (int32 I = 0; I < 90; ++I)
+		{
+			FRecorder Dry(W);
+			L.Paint(Dry);
+			L.Tick(1.f / 60.f);
+		}
+		FRecorder Seen(W);
+		L.Paint(Seen);
+		BS_TRUE("l'écran descend aux licences", Seen.HasText(TEXT("Licences des polices")));
+		BS_TRUE("licences lisibles", PaintFlaws(L, W < 1500.f ? "credits_licences_4_3" : (W > 2000.f ? "credits_licences_21_9" : "credits_licences"), W).IsEmpty());
+		L.Input(EBSMenuInput::Accept);
+		BS_FALSE("repliées", L.ShowsLicenses());
+	}
 	S.Input(EBSMenuInput::Down);
 	Wait(S, 0.5f);
 	BS_TRUE("défile", S.GetScroll() > 0.f);

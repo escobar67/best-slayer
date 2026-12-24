@@ -160,6 +160,16 @@ namespace BSMatchPlay
 	BESTSLAYER_API double AnnounceAt(double Now, double LastAt, double LifeS);
 	/** Temps de partie : 754 → « 12:34 ». */
 	BESTSLAYER_API FString ClockText(double Seconds);
+	/** Temps restant d'une vague : « reste 0:42 », arrondi à la seconde du dessus ; vide si Seconds est négatif. */
+	BESTSLAYER_API FString WaveLeftText(double Seconds);
+	/** « Vague 3 / 20  ·  HORDE ! » ; Special vide : vague ordinaire. */
+	BESTSLAYER_API FString WaveText(int32 Wave, int32 Total, const FString& Special);
+	/**
+	 * Porte de vague hors de l'image : sa place au bord, en part de l'écran (0 à 1), et sa direction dans l'image. Ellipse du
+	 * bord, hors des bandes du haut et du bas ; une porte derrière le héros va dans le coin du demi-tour le plus court.
+	 * Ahead, Right : vers la porte, au sol, dans le repère de la caméra. Aspect : largeur sur hauteur.
+	 */
+	BESTSLAYER_API FVector2D GateEdge(double Ahead, double Right, float Aspect, FVector2D& OutWay);
 	/** Motif d'une défaite, pour le joueur (`no_lives`, `team_wiped`, `time`, `abandoned`, `boss_missing`). */
 	BESTSLAYER_API FString ReasonText(const FString& Reason);
 }

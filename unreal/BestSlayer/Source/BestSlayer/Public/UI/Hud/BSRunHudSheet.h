@@ -36,6 +36,8 @@ struct FBSRunHudSheetView
 	TArray<FBSRunHudMutator> Forms;
 	/** Graine de la partie, à partager ; vide : cachée. */
 	FString Seed;
+	/** Relances de cartes restantes ; −1 : cachées. */
+	int32 Rerolls = -1;
 	/** Augments et objets, triés du plus rare au plus courant. */
 	TArray<FBSRunHudItem> Items;
 	TArray<FBSRunHudStatRow> Stats;

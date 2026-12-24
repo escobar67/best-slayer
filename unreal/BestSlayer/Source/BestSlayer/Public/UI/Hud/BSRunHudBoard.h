@@ -62,7 +62,17 @@ struct FBSRunHudResource
 	FString Icon;
 	FString Label;
 	int32 Count = 0;
+	/** Plafond du portefeuille et à quoi elle sert (fiche seulement). */
+	int32 Cap = 0;
+	FString Usage;
 	FBSMenuColor Color;
+};
+
+/** Une ligne de l'aide des touches : « Dash », « Maj ». */
+struct FBSRunHudKeyRow
+{
+	FString Label;
+	TArray<FString> Keys;
 };
 
 /** Un objet ou un augment porté. */
@@ -125,6 +135,11 @@ struct FBSRunHudView
 	/** Offres en réserve et touche pour les ouvrir. */
 	int32 Offers = 0;
 	FString OfferKey;
+	/** Parmi elles, récompenses de boss ; et relances qu'il reste au joueur (−1 : inconnu). */
+	int32 BossOffers = 0;
+	int32 Rerolls = -1;
+	/** Aide des touches, d'après les réglages du joueur ; montrée tant que ShowKeys court. */
+	TArray<FBSRunHudKeyRow> Keys;
 	TArray<FBSRunHudAlly> Allies;
 	TArray<FBSRunHudFoe> Foes;
 	/** Rien ne se superpose au bas gauche : étal du marchand ouvert, héros à terre… */
@@ -175,6 +190,10 @@ public:
 	/** Niveau et part d'XP affichés (la barre rattrape la vraie valeur). */
 	int32 ShownLevel() const { return FMath::FloorToInt(Shown + 1.0e-4f); }
 	float ShownXp() const { return FMath::Clamp(Shown - static_cast<float>(ShownLevel()), 0.f, 1.f); }
+	/** Aide des touches des premières parties (hud.json > controls_hint) : S secondes de jeu, puis un fondu. */
+	void ShowKeys(float S, float FadeS, float Top);
+	/** Opacité de l'aide des touches. */
+	float KeysShown() const { return FMath::Clamp(KeysLeft / FMath::Max(KeysFadeS, 0.01f), 0.f, 1.f); }
 	int32 FeedCount() const { return Feed.Num(); }
 	/** Opacité de la rangée d'objets portés. */
 	float ItemsShown() const { return ItemsAlpha; }
@@ -188,7 +207,9 @@ private:
 	void PaintItems(IBSMenuCanvas& C) const;
 	void PaintOffer(IBSMenuCanvas& C, float X, float BaselineY) const;
 	void PaintFeed(IBSMenuCanvas& C) const;
-	void PaintAllies(IBSMenuCanvas& C) const;
+	/** Coéquipiers ; renvoie le bas de leur pile. */
+	float PaintAllies(IBSMenuCanvas& C) const;
+	void PaintKeys(IBSMenuCanvas& C, float Y) const;
 	float SinceCount(const FString& Id) const;
 
 	FBSRunHudTuning Tuning;
@@ -204,6 +225,9 @@ private:
 	float ItemsHold = 0.f;
 	float ItemsAlpha = 1.f;
 	int32 OverflowXp = 0;
+	float KeysLeft = 0.f;
+	float KeysFadeS = 0.6f;
+	float KeysTop = 96.f;
 	TArray<FFeed> Feed;
 	TArray<FCounter> Counters;
 	TArray<FCounter> ItemCounts;

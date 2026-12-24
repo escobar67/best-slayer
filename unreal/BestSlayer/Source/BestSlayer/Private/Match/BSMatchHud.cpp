@@ -34,6 +34,7 @@
 #include "UI/BSOfferScreenWidget.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuOptions.h"
+#include "UI/Hud/BSMerchantScreen.h"
 #include "UI/Hud/BSRunHudWidget.h"
 #include "UI/Menus/BSMenuWidget.h"
 #include "../UI/BSHudGuides.h"
@@ -305,7 +306,7 @@ bool UBSMatchHudWidget::IsFoeAimed(const UBSMatchHeroRig& Rig) const
 
 void UBSMatchHudWidget::WatchAim(const ABSMatchDirector& D, const UBSMatchHeroRig* Rig, float Dt)
 {
-	const bool bShow = Aim.bOn && UBSSettingsSubsystem::Current().bAimCursor && Rig && !D.IsOver() && !D.IsHeroDown() && !D.GetStall();
+	const bool bShow = Aim.bOn && UBSSettingsSubsystem::Current().bAimCursor && Rig && !D.IsOver() && !D.IsHeroDown() && !D.GetHudStall();
 	AimShown = FMath::FInterpConstantTo(AimShown, bShow ? 1.f : 0.f, Dt, 1.f / FMath::Max(Aim.FadeS, 0.01f));
 	if (!Rig)
 	{
@@ -544,6 +545,8 @@ void UBSMatchHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 	constexpr float ShownFadeS = 0.25f;
 	const bool bWanted = bShown && !(D->IsOver() && ABSMatchGameMode::MenusInCharge(this));
 	ShownK = FMath::FInterpConstantTo(ShownK, bWanted ? 1.f : 0.f, InDeltaTime, 1.f / ShownFadeS);
+	const bool bUp = !D->IsHeroDown();
+	SkillsK = FMath::FInterpConstantTo(SkillsK, bUp ? 1.f : 0.f, LiveDt, 1.f / FMath::Max(bUp ? Tuning.KoFadeInS : Tuning.KoFadeOutS, 0.01f));
 	const FBSWaveFlow& Flow = D->GetRun().GetFlow();
 	Wave.Update(PhaseOf(*D), Flow.GetWave(), Flow.GetFinalWave(), static_cast<float>(Flow.GetCountdown()), GameDt);
 	EndAge = D->IsOver() ? EndAge + InDeltaTime : 0.f;
@@ -644,7 +647,7 @@ int32 UBSMatchHudWidget::PaintAim(const FGeometry& Geo, FSlateWindowElementList&
 
 int32 UBSMatchHudWidget::PaintGuides(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D) const
 {
-	return D.GetStall() ? Layer : BSHudGuides::Paint(Geo, Out, Layer, GetOwningPlayer(), D.GetGuides(), GuideStyle(S));
+	return D.GetHudStall() ? Layer : BSHudGuides::Paint(Geo, Out, Layer, GetOwningPlayer(), D.GetGuides(), GuideStyle(S));
 }
 
 BSHudGuides::FStyle UBSMatchHudWidget::GuideStyle(float S) const
@@ -747,6 +750,7 @@ int32 UBSMatchHudWidget::PaintVitals(const FGeometry& Geo, FSlateWindowElementLi
 
 int32 UBSMatchHudWidget::PaintSlots(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer) const
 {
+	if (SkillsK <= 0.005f) { return Layer; } // à terre, rien ne cache le corps
 	const ABSMatchDirector* Match = Director();
 	const bool bDown = Match && Match->IsHeroDown();
 	TArray<FBSRunHudSlot> Row;
@@ -771,7 +775,7 @@ int32 UBSMatchHudWidget::PaintSlots(const FGeometry& Geo, FSlateWindowElementLis
 		Row.Add(S);
 	}
 	FBSMenuSlateCanvas Canvas(Out, Layer, Geo, Pictures);
-	BSRunHudGauges::PaintSlots(Canvas, GaugeLayout(), Row, bDown ? FBSRunHudCrescents() : Crescents, HudAlpha() * (bDown ? 0.35f : 1.f), HudScale);
+	BSRunHudGauges::PaintSlots(Canvas, GaugeLayout(), Row, Crescents, HudAlpha() * FMath::Sin(SkillsK * UE_HALF_PI), HudScale);
 	return Canvas.LastLayer();
 }
 
@@ -785,12 +789,21 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 
 	// Temps de partie et série, en haut à droite
 	const FSlateFontInfo ClockF = Readable(NumberFont, 24.f, S, BasePx);
-	const FText Time = MatchText(BSMatchPlay::ClockText(State.Clock()));
+	const FBSWaveFlow& Flow = D.GetRun().GetFlow();
+	const FBSWaveSpecial* Marked = Flow.GetStage() == EBSWaveStage::Wave && !Flow.IsRiftWave() && !Flow.GetSpecial().IsEmpty() ? Flow.GetTables().FindSpecial(Flow.GetSpecial()) : nullptr;
+	const FString Special = Marked ? Marked->Label : FString();
+	const FString Remain = BSMatchPlay::WaveLeftText(Flow.GetWaveLeft());
+	const bool bBossUp = BossBar.IsRevealed() && Boss.IsValid();
+	// La barre d'un boss prend la place de la ligne de vague : ce que la vague dit encore passe devant l'horloge
+	FString Clocked = BSMatchPlay::ClockText(State.Clock());
+	if (bBossUp && !Remain.IsEmpty()) { Clocked = Remain + TEXT("   ·   ") + Clocked; }
+	if (bBossUp && !Special.IsEmpty()) { Clocked = Special + TEXT("   ·   ") + Clocked; }
+	const FText Time = MatchText(Clocked);
 	const float Right = Screen.X - 40.f * S;
 	Text(Out, Layer, Geo, FVector2f(Right - Measure(Time, ClockF).X, 28.f * S), Time, ClockF, WithAlpha(Palette::Ivory, 0.9f * A));
-	if (!D.GetStall()) { BSHudGuides::PaintStreak(Geo, Out, Layer, State.GetStreak(), State.StreakLeft(), GuideStyle(S)); } // l'étal prend la place de la série
+	if (!D.GetHudStall()) { BSHudGuides::PaintStreak(Geo, Out, Layer, State.GetStreak(), State.StreakLeft(), GuideStyle(S)); } // l'étal prend la place de la série
 
-	if (BossBar.IsRevealed() && Boss.IsValid())
+	if (bBossUp)
 	{
 		// Se remplit sous les yeux du joueur, pendant que le reste du HUD est encore effacé
 		const float BarA = Fade.Alpha() * HudOpacity * ShownK;
@@ -852,7 +865,7 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 	switch (L.Kind)
 	{
 	case EBSWaveLineKind::Prepare: Line = L.Seconds >= 0 ? FString::Printf(TEXT("Prépare-toi : %d"), L.Seconds) : FString(TEXT("Prépare-toi")); break;
-	case EBSWaveLineKind::Wave: Line = FString::Printf(TEXT("Vague %d / %d"), L.Wave, L.Total); break;
+	case EBSWaveLineKind::Wave: Line = BSMatchPlay::WaveText(L.Wave, L.Total, Special); break;
 	case EBSWaveLineKind::BreakNext:
 	case EBSWaveLineKind::BreakFinal: Line = (D.GetRun().GetFlow().IsBossNext() ? TEXT("Boss") : TEXT("Vague suivante")) + Seconds; break;
 	default: return Layer;
@@ -866,7 +879,9 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 	const FString Event = D.GetEventLine(bUrgent);
 	if (L.Kind == EBSWaveLineKind::Wave)
 	{
-		const FText Left = MatchText(FString::FromInt(D.GetAliveEnemies()) + FString(D.GetAliveEnemies() > 1 ? TEXT(" ennemis") : TEXT(" ennemi")));
+		FString Counts = FString::FromInt(D.GetAliveEnemies()) + FString(D.GetAliveEnemies() > 1 ? TEXT(" ennemis") : TEXT(" ennemi"));
+		if (!Remain.IsEmpty()) { Counts += FString(TEXT("  ·  ")) + Remain; }
+		const FText Left = MatchText(Counts);
 		TextCentered(Out, Layer, Geo, Cx, Under, Left, Readable(BodyFont, 18.f, S, BasePx), WithAlpha(Palette::TextDim, A));
 		Under += 28.f * S;
 	}
@@ -993,7 +1008,7 @@ int32 UBSMatchHudWidget::PaintStall(const FGeometry& Geo, FSlateWindowElementLis
 	const FVector2f Screen(Geo.GetLocalSize());
 	const float W = 420.f * S;
 	const float Gap = 12.f * S;
-	const float H = 176.f * S;
+	const float H = 196.f * S;
 	const float X = Screen.X - W - 40.f * S;
 	const float HeadH = 98.f * S;
 	const float Total = HeadH + static_cast<float>(Stall.Entries.Num()) * (H + Gap);
@@ -1026,10 +1041,12 @@ int32 UBSMatchHudWidget::PaintStall(const FGeometry& Geo, FSlateWindowElementLis
 		const float Mid = X + W * 0.5f;
 		const float Room = W - 28.f * S;
 		WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 8.f * S, Room, E.Item.Name, Readable(TitleFont, 25.f, S, BasePx), Tone, 1.1f, 1);
+		// Rareté et remise en mots : jamais la couleur seule
+		WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 39.f * S, Room, BSMerchantWords::RarityAndDiscount(E.Item.Rarity, E.Discount), LineF, Tone, 1.1f, 1);
 		// Ce que l'objet fait, puis son prix caché, annoncé avant l'achat ; violet de la Faille, le rouge reste aux coups
 		const bool bCursed = !E.Curse.IsEmpty();
-		WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 42.f * S, Room, E.Item.Description, LineF, WithAlpha(Palette::Ivory, 0.9f * Dim * A), 1.1f, bCursed ? 2 : 3);
-		if (bCursed) { WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 96.f * S, Room, E.Curse, LineF, WithAlpha(MatchCurse, Dim * A), 1.1f, 1); }
+		WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 64.f * S, Room, E.Item.Description, LineF, WithAlpha(Palette::Ivory, 0.9f * Dim * A), 1.1f, bCursed ? 2 : 3);
+		if (bCursed) { WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 114.f * S, Room, FString(TEXT("Maudit : ")) + E.Curse, LineF, WithAlpha(MatchCurse, Dim * A), 1.1f, 1); }
 		FString Price = TEXT("Vendu");
 		if (!E.bSold)
 		{
@@ -1055,7 +1072,7 @@ int32 UBSMatchHudWidget::PaintPrompt(const FGeometry& Geo, FSlateWindowElementLi
 	const float Cx = Screen.X * 0.5f;
 	const FSlateFontInfo F = Readable(BodyFont, 22.f, S, BasePx);
 	const FSlateFontInfo KeyF = Readable(NumberFont, 20.f, S, BasePx);
-	if (const FBSMerchantStall* Stall = D.GetStall())
+	if (const FBSMerchantStall* Stall = D.GetHudStall())
 	{
 		return PaintStall(Geo, Out, Layer, S, D, *Stall);
 	}

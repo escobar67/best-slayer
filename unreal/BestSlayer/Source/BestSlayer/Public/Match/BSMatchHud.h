@@ -180,6 +180,8 @@ private:
 	/** Demandé par les menus ou la mise en scène de fin, et part encore visible (0 à 1). */
 	bool bShown = true;
 	float ShownK = 1.f;
+	/** Compétences visibles : 0 pendant le K.O. du héros. */
+	float SkillsK = 1.f;
 	TWeakObjectPtr<ABSBossBase> Boss;
 	TWeakObjectPtr<UBSOfferScreenWidget> Offer;
 	TWeakObjectPtr<UBSMatchHeroRig> HurtRig;

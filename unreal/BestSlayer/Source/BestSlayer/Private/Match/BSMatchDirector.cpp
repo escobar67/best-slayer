@@ -33,6 +33,7 @@
 #include "Match/BSMatchPlay.h"
 #include "Presentation/BSBossStage.h"
 #include "Progression/BSProgressionSubsystem.h"
+#include "UI/Hud/BSMerchantStage.h"
 #include "UI/Hud/BSRunHudStats.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 #include "UI/Menus/BSMenuTransit.h"
@@ -1393,6 +1394,18 @@ TArray<FBSMatchGuide> ABSMatchDirector::GetGuides() const
 		Guide.Title = Title;
 		Out.Add(Guide);
 	};
+	for (const FMarkEntry& M : Marks)
+	{
+		const ABSMatchMarker* Gate = M.Group == MatchGateGroup ? M.Mark.Get() : nullptr;
+		if (!Gate) { continue; }
+		bool bRift = false;
+		FBSMatchGuide Guide;
+		Guide.At = Gate->GetActorLocation() + FVector(0.0, 0.0, 200.0); // milieu de l'arche
+		Guide.bGate = true;
+		Guide.bAnnounced = !Gate->IsOpen(bRift);
+		Guide.Color = bRift ? MatchSayRift : MatchSaySteel;
+		Out.Add(Guide);
+	}
 	const FBSEventDirector& Events = Run->GetEvents();
 	if (Events.IsBreachOpen() && Events.Chests().Num() > 0)
 	{
@@ -1482,6 +1495,9 @@ const FBSMerchantStall* ABSMatchDirector::GetStall() const
 
 void ABSMatchDirector::PressInteract()
 {
+	// Touche encore tenue après avoir fermé l'étal : elle ne le rouvre pas
+	if (const UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>(); Menus && Menus->IsHeldSinceClose(TEXT("interact"))) { return; }
+	if (BSMerchantStage::Open(*this)) { return; }
 	// Rien à faire ici même : la touche appelle le Forgeron
 	if (UBSForgeSubsystem* Forge = GetWorld()->GetSubsystem<UBSForgeSubsystem>(); Forge && !IsInteractTaken() && Forge->TryOpen())
 	{

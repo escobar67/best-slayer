@@ -249,6 +249,33 @@ FString BSMatchPlay::ClockText(double Seconds)
 	return FString::FromInt(S / 60) + FString(S % 60 < 10 ? TEXT(":0") : TEXT(":")) + Rest;
 }
 
+FString BSMatchPlay::WaveLeftText(double Seconds)
+{
+	return Seconds < 0.0 ? FString() : FString(TEXT("reste ")) + ClockText(FMath::CeilToInt(static_cast<float>(Seconds)));
+}
+
+FString BSMatchPlay::WaveText(int32 Wave, int32 Total, const FString& Special)
+{
+	const FString Base = FString(TEXT("Vague ")) + FString::FromInt(Wave) + TEXT(" / ") + FString::FromInt(Total);
+	return Special.IsEmpty() ? Base : Base + TEXT("  ·  ") + Special;
+}
+
+FVector2D BSMatchPlay::GateEdge(double Ahead, double Right, float Aspect, FVector2D& OutWay)
+{
+	// hud_gates.gd > radar_arrow, mesures à 720 p ramenées à la hauteur de l'écran
+	constexpr double Margin = 82.0 / 720.0;
+	constexpr double TopBand = 110.0 / 720.0;
+	constexpr double BottomBand = 200.0 / 720.0;
+	constexpr double Behind = 0.6;
+	const double Long = FMath::Sqrt(Ahead * Ahead + Right * Right);
+	OutWay = Long < 0.001 ? FVector2D(0.0, 1.0) : FVector2D(Right / Long, -Ahead / Long);
+	const double Side = Margin / static_cast<double>(FMath::Max(Aspect, 0.1f));
+	FVector2D At(0.5 + OutWay.X * (0.5 - Side), 0.5 + OutWay.Y * (0.5 - Margin));
+	if (OutWay.Y > Behind) { At.X = OutWay.X < -0.05 ? Side : 1.0 - Side; }
+	At.Y = FMath::Clamp(At.Y, TopBand, 1.0 - BottomBand);
+	return At;
+}
+
 FString BSMatchPlay::ReasonText(const FString& Reason)
 {
 	if (Reason == TEXT("no_lives")) { return TEXT("Plus aucune vie"); }

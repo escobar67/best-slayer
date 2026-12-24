@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **treize manques de l'interface face à Godot** (écarts U84 à U96 ; D-49 à D-54).
+  Pause par-dessus les cartes, étal du marchand en écran (`UI/Hud/BSMerchantScreen`, `BSMerchantStage`), temps restant et nom de la vague, portes au bord
+  de l'écran, aide des touches aux trois premières parties, relances et offres de boss, plafond et usage des ressources, barre de compétences effacée au K.O.,
+  crédits Unreal et licences de polices, « Signaler un bug », données abîmées nommées. Tests : `run.sh menus interface hud match`.
+  **Attend le PC** : MSVC, touche Interagir tenue à la fermeture de l'étal, pause sur les cartes à la manette. **Avant toute diffusion** : relire la page
+  actuelle de l'EULA d'Unreal (mentions prises dans les PDF officiels d'Epic, la page web n'a pas pu être lue) et joindre les notices tierces du dossier
+  `Engine/Source/ThirdParty/Licenses`. Reste : l'invité en ligne (`BSNetGuestHud.cpp`) n'a ni temps de vague, ni portes, ni aide des touches ; U23 et T05 (images).
 - 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **lisibilité du Débordement et écran de fin en scène** (V-55 à V-60 ; écarts U62, U64,
   U65, E60, H61, V60). Contour d'équipe (`BSPvpTeamOutline`, matériau `M_AaaTeamOutline` de `setup_aaa_materials.py`), auteur réel des mises à terre,
   duel à toute portée, vouvoiement, flèche du Fanal attaqué, arrivée du mini-boss à la couleur de l'envoyeur, scène de fin (`BSPvpEndShow` pur, `BSPvpEndStage`,
