@@ -133,6 +133,76 @@
 					"license": "CC0 1.0",
 					"url": "opengameart.org/content/cathedral-in-the-forest-ambient-loop",
 					"role": "Hub et tutoriel"
+				},
+				{
+					"name": "Determined Pursuit, QaziJamJam",
+					"author": "emmama",
+					"license": "CC0 1.0",
+					"url": "opengameart.org/content/determined-pursuit-epic-orchestra-loop",
+					"role": "Cour des Astres, Radôme 12"
+				},
+				{
+					"name": "Call to Battle",
+					"author": "Eldritch Grim",
+					"license": "CC0 1.0",
+					"url": "opengameart.org/content/call-to-battle",
+					"role": "Cour des Astres"
+				},
+				{
+					"name": "The Final Battle",
+					"author": "skrjablin",
+					"license": "CC0 1.0",
+					"url": "opengameart.org/content/the-final-battle",
+					"role": "Radôme 12"
+				},
+				{
+					"name": "Heavy Battle 1",
+					"author": "MintoDog",
+					"license": "CC0 1.0",
+					"url": "opengameart.org/content/heavy-battle-1",
+					"role": "La Fonderie"
+				},
+				{
+					"name": "KOHLE UND STAHL KEMISCHER KRIEGSPRODUKTION",
+					"author": "Spring Spring",
+					"license": "CC0 1.0",
+					"url": "opengameart.org/content/kohle-und-stahl-kemischer-kriegsproduktion",
+					"role": "La Fonderie"
+				},
+				{
+					"name": "Boss Battle #9, Fall of Nightmares",
+					"author": "nene ; voix : Helena Kesti, Matias Lindgren",
+					"license": "CC0 1.0",
+					"url": "opengameart.org/content/fall-of-nightmares-epic-orchestral",
+					"role": "Le Contremaître, l'Astrarique"
+				},
+				{
+					"name": "Boss Battle Theme",
+					"author": "CleytonRX",
+					"license": "CC0 1.0",
+					"url": "opengameart.org/content/boss-battle-theme",
+					"role": "Le Grand Recycleur"
+				},
+				{
+					"name": "Epic Boss Battle",
+					"author": "Juhani Junkala",
+					"license": "CC0 1.0",
+					"url": "opengameart.org/content/boss-battle-music",
+					"role": "La Mère-Crachat"
+				},
+				{
+					"name": "Medieval: Victory Theme, Defeat Theme",
+					"author": "RandomMind",
+					"license": "CC0 1.0",
+					"url": "opengameart.org/content/medieval-victory-theme",
+					"role": "Fin de partie"
+				},
+				{
+					"name": "Versilian Community Sample Library, VSCO 2 CE",
+					"author": "Versilian Studios et contributeurs",
+					"license": "CC0 1.0",
+					"url": "github.com/sgossner",
+					"role": "Version Unreal : instruments du motif et des couches de combat"
 				}
 			]
 		},
