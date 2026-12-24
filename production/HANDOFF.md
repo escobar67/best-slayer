@@ -25,6 +25,9 @@
   en solo : `Match/BSMatch{Director,HeroRig,Night,Run}`, `Waves/BSWaveFlow` (lecture), `Progression/BS{RunProgression,ProgressionSubsystem}`, `Core/BS{CoreWorldLink,ProfileStore,ProfileSubsystem}`, `Items/BS{ItemEffects,ItemFeed,ItemHurtHook,HeroItemsComponent}`.
   **Attend le PC** : compilation MSVC, vraie partie à deux avec `-BSMutators=nuit_neon`, écran de fin et points gagnés des deux côtés.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh net net_allies net_carriere net_garde core match_deroule progression` et `check-engine.sh`.
+- 2026-12-24 (Claude, fil « Améliorer le décor de la Fonderie ») : **mur sud et ciel de la Fonderie sous Unreal** (R44, décisions F-29 et F-30) :
+  module `grande_roue` (`build_kit.py`, posé par `FBSFonderieKit`), nuages de `M_FonderieKit_Ciel` refaits, aperçu avec le Fantassin actuel (`preview.py`).
+  Sur le PC : `powershell -ExecutionPolicy Bypass -File unreal\tools\arena\validate-fonderie.ps1` (réimporte le kit et les matières). Jamais vu dans Unreal ; coût du ciel (6 octaves) à mesurer avec R45.
 - 2026-12-24 (Claude, fil « Améliorer le décor de la Fonderie ») : **Fonderie sous Unreal, écarts avec Godot** (R66, R67, R44, R47, tubes morts) :
   départ du héros à 9 m au sud (`FBSArenaLayout::HeroStart`), dalles gravées aux 8 portes du bord (`dalle_porte`), poche de coulée géante à l'est
   (`poche`), feux plus ambre (`fire_color`), tubes éteints en verre noirci. Décisions F-26 à F-28. **Attend le PC** : compilation MSVC, import du kit
