@@ -211,10 +211,41 @@ FString BSRunHudFormat::Named(const FString& Template, const TArray<FString>& Pa
 
 // --- Emblèmes -------------------------------------------------------------------------------------------------------
 
+namespace BSRunHudArtDetail
+{
+	FString Path(const FString& Key) { return FString(TEXT("cards/emblem_")) + Key + FString(TEXT(".png")); }
+}
+
+TArray<FString> BSRunHudArt::AllEmblems(const FBSFlatJson& CardArt, const FBSFlatJson* Loot)
+{
+	TArray<FString> Out;
+	const auto Put = [&Out](const FString& Key) 
+	{
+		const FString File = BSRunHudArtDetail::Path(Key);
+		if (!Out.Contains(File)) { Out.Add(File); }
+	};
+	Put(CardArt.TextOr(TEXT("fallback"), TEXT("defaut")));
+	Put(CardArt.TextOr(TEXT("unique"), TEXT("unique")));
+	const TArray<FString> Kits = CardArt.Texts(TEXT("hero_kits"));
+	for (const FBSFlatJson::FEntry& Entry : CardArt.Entries)
+	{
+		if (Entry.bIsNumber) { continue; }
+		const bool bHero = Entry.Key.StartsWith(TEXT("heroes."));
+		if (bHero) { for (const FString& Piece : Kits) { Put(Entry.Text + FString(TEXT("_")) + Piece); } }
+		if (bHero || Entry.Key.StartsWith(TEXT("families.")) || Entry.Key.StartsWith(TEXT("items."))) { Put(Entry.Text); }
+	}
+	for (int32 I = 0; Loot && I < Loot->Entries.Num(); ++I)
+	{
+		const FBSFlatJson::FEntry& Entry = Loot->Entries[I];
+		if (!Entry.bIsNumber && Entry.Key.StartsWith(TEXT("items.")) && Entry.Key.EndsWith(TEXT(".emblem"))) { Out.Add(Entry.Text); }
+	}
+	return Out;
+}
+
 FString BSRunHudArt::Emblem(const FBSFlatJson& CardArt, const FBSItemDef& Item)
 {
-	const auto Path = [](const FString& Key) { return FString(TEXT("cards/emblem_")) + Key + FString(TEXT(".png")); };
 	if (!Item.Emblem.IsEmpty()) { return Item.Emblem; }
+	using BSRunHudArtDetail::Path;
 	if (Item.IsUnique()) { return Path(CardArt.TextOr(TEXT("unique"), TEXT("unique"))); }
 	FString Key;
 	if (CardArt.Text(FString(TEXT("items.")) + Item.Id, Key)) { return Path(Key); }

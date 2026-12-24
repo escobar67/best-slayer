@@ -101,6 +101,7 @@ void FBSNetHeroDriver::Release()
 	if (Hero.IsValid() && bDrives)
 	{
 		Settle();
+		GiveStepRoom(false, -1.0);
 		if (Kit.IsValid()) { Kit->SetComponentTickEnabled(true); }
 		if (Move.IsValid()) { Move->SetComponentTickEnabled(true); }
 	}
@@ -260,6 +261,7 @@ void FBSNetHeroDriver::Play(const FBSNetInputFrame& Frame, FBSNetPredictedStep* 
 		R->PressUltimate();
 	}
 	GaugeHold.Step();
+	GiveStepRoom(true, Frame.StepRoomM);
 
 	Spot.Before = Body->GetActorLocation();
 	const FVector FeetBefore = FeetCm();
@@ -315,6 +317,9 @@ void FBSNetHeroDriver::Play(const FBSNetInputFrame& Frame, FBSNetPredictedStep* 
 		Out->DashCd = DashTicksLeft();
 		Out->SkillCd = SkillTicksLeft();
 		Out->Lock = 0;
+		const FBSHeroReflex* Warm = Reflex();
+		Out->Heat = Warm ? Warm->GetHeat() : 0;
+		Out->HeatSpills = HeatSpills();
 		Out->UltWindup = -1;
 	}
 }
@@ -354,6 +359,14 @@ FBSNetInputFrame FBSNetHeroDriver::ReadInput(uint32 Tick)
 {
 	FBSNetInputFrame Frame = Input;
 	Frame.Tick = Tick;
+	if (IsReady())
+	{
+		// Mesuré à la place exacte et avec la visée de ce tick : les deux postes joueront ce pas-là
+		Settle();
+		const double Aim = Frame.bHasAim ? Frame.AimYaw : Frame.Yaw;
+		Rig->SetAim(static_cast<float>(BSNetSpace::YawToDeg(Aim)), static_cast<float>(BSNetSpace::PitchToDeg(Frame.bHasAim ? Frame.AimPitch : 0.0)));
+		Frame.StepRoomM = AskStepRoom((Frame.Buttons & FBSNetInputFrame::Attack) != 0);
+	}
 	// Deux pas dans le même tick : un appui ne part qu'une fois
 	Input.Buttons = 0;
 	return Frame;
@@ -538,6 +551,51 @@ void FBSNetHeroDriver::ShiftDash(int32 Ticks)
 	}
 }
 
+FBSHeroReflex* FBSNetHeroDriver::Reflex() const
+{
+	if (FBSHeroBody* B = RosterBody()) { return &B->Reflex; }
+	FBSHeroCombat* C = Combat();
+	return C ? &C->GetReflex() : nullptr;
+}
+
+void FBSNetHeroDriver::ShiftHeat(int32 Steps)
+{
+	if (FBSHeroReflex* R = Reflex()) { R->ShiftHeat(Steps); }
+}
+
+int32 FBSNetHeroDriver::HeatMax() const
+{
+	const FBSHeroReflex* R = Reflex();
+	return R ? R->Config.HeatMax : 0;
+}
+
+int32 FBSNetHeroDriver::HeatSpills() const
+{
+	const FBSHeroReflex* R = Reflex();
+	return R ? R->HeatSpills() : 0;
+}
+
+double FBSNetHeroDriver::AskStepRoom(bool bPressed) const
+{
+	if (const UBSDemain9KitComponent* D = Demain9.Get()) { return D->AskStepRoom(bPressed); }
+	if (const UBSBrecheComponent* B = Breche.Get()) { return B->AskStepRoom(bPressed); }
+	const UBSHeroCombatComponent* F = Severe.IsValid() ? nullptr : Fantassin.Get();
+	return F ? F->AskStepRoom(bPressed) : -1.0; // la Sévère se bat de loin : pas de pas imposé
+}
+
+void FBSNetHeroDriver::GiveStepRoom(bool bHeld, double RoomM)
+{
+	const auto Give = [bHeld, RoomM](auto* K)
+	{
+		if (!K) { return; }
+		if (bHeld) { K->GiveStepRoom(static_cast<float>(RoomM)); }
+		else { K->ForgetStepRoom(); }
+	};
+	Give(Demain9.Get());
+	Give(Breche.Get());
+	Give(Fantassin.Get());
+}
+
 void FBSNetHeroDriver::ShiftSkill(int32 Ticks)
 {
 	const float Seconds = static_cast<float>(Ticks) / 60.f;
@@ -582,6 +640,8 @@ void FBSNetHeroDriver::ReadAck(FBSNetAck& Out) const
 	Out.DashCd = DashTicksLeft();
 	Out.SkillCd = SkillTicksLeft();
 	Out.Lock = 0;
+	const FBSHeroReflex* Warm = Reflex();
+	Out.Heat = Warm ? Warm->GetHeat() : 0;
 	Out.UltWindup = -1;
 }
 

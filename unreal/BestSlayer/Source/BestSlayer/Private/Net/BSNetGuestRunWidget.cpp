@@ -8,11 +8,13 @@
 #include "Components/TextRenderComponent.h"
 #include "Core/BSInputBinder.h"
 #include "Core/BSSettingsSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/Elites/BSEliteComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hub/BSForgeSubsystem.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Net/BSNetGuestGameMode.h"
 #include "Net/BSNetGuestHud.h"
@@ -105,12 +107,18 @@ void UBSNetGuestRunWidget::LoadData()
 	TArray<FString> Errors;
 	BSMenuDataLoader::LoadFiles(Files, Errors);
 	BSMenuCatalog::Build(Files, FBSMenuAvailability(), Catalog, Errors);
-	BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), CardArt, Errors);
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), CardArt, Errors);
 	FBSFlatJson Loot;
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("loot_items.json"), Loot, Errors)) { Forms.Load(Loot, Errors); }
 	FBSFlatJson Rules;
 	BSFlatJsonLoader::LoadDataFile(TEXT("progression.json"), Rules, Errors);
 	for (const FString& E : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("HUD de l'invité : %s"), *E); }
+	if (Textures)
+	{
+		// Cartes, fiche et tableau des joueurs s'ouvrent en plein combat : leurs images se lisent dès maintenant, hors du fil de jeu
+		Textures->LoadAhead(BSRunHudArt::AllEmblems(CardArt, &Loot));
+		for (const auto& Known : Catalog.Heroes) { Textures->LoadAhead(Known.Art); }
+	}
 	FBSRunHudTuning T;
 	T.FeedMax = Files.Hud.IntOr(TEXT("pickup_feed.max_lines"), T.FeedMax);
 	T.FeedLifeS = Files.Hud.NumberOr(TEXT("pickup_feed.life_s"), T.FeedLifeS);
@@ -299,7 +307,9 @@ void UBSNetGuestRunWidget::DescribeBuild(FBSMenuRun& Out)
 	const FBSPlayerProgress* Mine = Data ? &World->GetMine() : nullptr;
 	if (!Mine || !Mine->Stats) { return; }
 	const TArray<FBSRunHudStatRow> Rows = BookOf(*World).Rows(*Mine->Stats, BSRunHudFill::Sources(Mine->Picked, World->GetMutators(), Forms), Mine->Specials.Count(TEXT("twin_boomerang")));
-	BSRunHudFill::Pause(Out, Rows, BSRunHudFill::Gained(*Mine->Stats, Data->Stats, Forms), BSRunHudFill::Active(World->GetMutators()));
+	TArray<FBSRunHudMutator> Built = BSRunHudFill::Gained(*Mine->Stats, Data->Stats, Forms);
+	BSRunHudFill::AddForge(Built, UBSForgeSubsystem::NotesIn(GetWorld()));
+	BSRunHudFill::Pause(Out, Rows, Built, BSRunHudFill::Active(World->GetMutators()));
 }
 
 void UBSNetGuestRunWidget::FillFoes(const FBSNetGuestWorld& World, const ABSNetGuestController& PC)
@@ -446,6 +456,7 @@ void UBSNetGuestRunWidget::FillSheet(FBSNetGuestWorld& World, const ABSNetGuestC
 	{
 		Sheet.Resources = BSRunHudFill::Resources(Mine.Wallet, Data->Wallet, TArray<FString>(), true);
 		Sheet.Forms = BSRunHudFill::Gained(*Mine.Stats, Data->Stats, Forms);
+		BSRunHudFill::AddForge(Sheet.Forms, UBSForgeSubsystem::NotesIn(GetWorld()));
 		Sheet.Stats = BookOf(World).Rows(*Mine.Stats, BSRunHudFill::Sources(Mine.Picked, World.GetMutators(), Forms), Mine.Specials.Count(TEXT("twin_boomerang")));
 	}
 }

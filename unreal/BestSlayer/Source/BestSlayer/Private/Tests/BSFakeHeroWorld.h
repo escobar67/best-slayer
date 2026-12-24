@@ -7,7 +7,9 @@
 #include "Combat/BSHitGeometry.h"
 #include "Hero/Common/BSHeroWorld.h"
 
-class FBSFakeHeroWorld : public IBSHeroWorld
+/** TBase : IBSHeroWorld, ou un monde plus large (celui de Brèche). */
+template <typename TBase>
+class TBSFakeHeroWorld : public TBase
 {
 public:
 	struct FTarget
@@ -212,3 +214,5 @@ private:
 		for (const FEntry& E : Found) { Out.Add(E.Id); }
 	}
 };
+
+using FBSFakeHeroWorld = TBSFakeHeroWorld<IBSHeroWorld>;

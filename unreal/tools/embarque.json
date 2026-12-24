@@ -1,0 +1,52 @@
+{
+	"_doc": "Ce qui part avec le jeu empaqueté. Lu par embarquer.py (copie et manifeste), check_embarque.py (contrôle au cloud) et livrer.ps1. Règle : tout fichier que le jeu lit tel quel passe par BSGamePaths (Asset → assets/, Project → unreal/BestSlayer/) et tombe dans un groupe ci-dessous.",
+	"dossier": "Embarque",
+	"fichiers": [
+		{ "racine": "assets", "motifs": ["data/**/*.json"], "vital": true, "pour": "équilibrage, vagues, héros, boss" },
+		{ "racine": "assets", "motifs": ["i18n/fr.po"], "vital": true, "pour": "textes" },
+		{ "racine": "assets", "motifs": ["ui/**/*.png", "ui/**/*.jpg", "ui/**/*.json"], "pour": "images et listes des écrans" },
+		{ "racine": "assets", "motifs": ["models/pvp/prp_fanal.glb"], "pour": "Fanal du Débordement, lu tel quel" },
+		{ "racine": "projet", "motifs": ["Data/*.json"], "vital": true, "pour": "présentation, effets, sons" },
+		{ "racine": "projet", "motifs": ["Data/reglages/**/*.json"], "vital": true, "peut_etre_vide": true, "pour": "réglages propres à Unreal" },
+		{ "racine": "projet", "motifs": ["Data/forge/*.png"], "pour": "planches de la forge" },
+		{ "racine": "projet", "motifs": ["Data/cards/*.png"], "pour": "images des cartes propres à Unreal" },
+		{ "racine": "projet", "motifs": ["Fonts/*.ttf"], "pour": "polices du jeu" },
+		{ "racine": "projet", "motifs": ["SourceArt/**/*.clips.json"], "sur_pc": true, "pour": "instants de coup et boucles des clips" },
+		{ "racine": "assets", "motifs": ["ui/fonts/*-OFL.txt", "ui/fonts/CREDITS.md", "audio/CREDITS.md", "vfx/CREDITS.md", "vfx/**/LICENSE.txt", "animations/CREDITS-*.md", "textures/pbr/LICENCES.md"], "pour": "licences et crédits" },
+		{ "racine": "projet", "motifs": ["Fonts/*-OFL.txt", "Data/hub_textures/LICENCES.md"], "pour": "licences et crédits" }
+	],
+	"jamais": ["*.import", "*/_local/*", "*.ico"],
+	"cuits": ["/Game/BestSlayer", "/Engine/BasicShapes", "/Engine/EngineMaterials"],
+	"_cuits": "Repris à l'identique par DefaultGame.ini > DirectoriesToAlwaysCook : un asset chargé par son nom n'est cuit que si son dossier est là.",
+	"cartes": ["/Game/BestSlayer/Maps/L_Fonderie", "/Game/BestSlayer/Maps/L_Radome", "/Game/BestSlayer/Maps/L_Cour", "/Game/BestSlayer/Maps/L_CourJour", "/Game/BestSlayer/Maps/L_AstresMorts"],
+	"lecteurs": {
+		"_doc": "Seuls fichiers du jeu qui ouvrent eux-mêmes un fichier. Un nouveau nom ici = vérifier d'où vient son chemin.",
+		"Private/Presentation/BSPresentationData.cpp": "BSGamePaths::Project",
+		"Private/Presentation/BSCombatFxConfig.cpp": "dossier des données",
+		"Private/Net/BSNetFiles.cpp": "dossier des données, puis Saved/",
+		"Private/Arena/BSArenaActor.cpp": "BSGamePaths::Project",
+		"Private/UI/Menus/BSMenuDataLoader.cpp": "BSGamePaths::Asset",
+		"Private/UI/Menus/BSMenuWidget.cpp": "BSGamePaths::UiImage",
+		"Private/UI/BSCombatHudWidget.cpp": "dossier donné par ABSCombatHud (ui/v3)",
+		"Private/UI/BSHudPaint.cpp": "BSGamePaths::Project (Fonts/)",
+		"Private/Core/BSCoreMenuBridgeEngine.cpp": "dossier des données",
+		"Private/Core/BSProfileSubsystem.cpp": "dossier des données",
+		"Private/Core/BSSaveDiskEngine.cpp": "disque des sauvegardes",
+		"Public/Core/BSSaveDiskEngine.h": "disque des sauvegardes",
+		"Private/Core/BSSettingsStore.cpp": "disque des sauvegardes",
+		"Private/Hub/BSForgeSubsystem.cpp": "BSGamePaths::Asset",
+		"Private/Data/BSGameDataLoader.cpp": "chemin donné par l'appelant",
+		"Private/Data/BSBundleGuard.cpp": "manifeste embarqué",
+		"Private/PvP/BSPvpFanalActor.cpp": "BSGamePaths::Asset"
+	},
+	"chemins_calcules": {
+		"_doc": "Arguments de BSGamePaths qui ne sont pas un texte fixe → motif qu'ils atteignent. Le motif doit être embarqué.",
+		"SidecarRelativePath": "projet:SourceArt/**/*.clips.json",
+		"FBSPvpOutlineLook::File": "projet:Data/*.json",
+		"FString(TEXT(\"Fonts/\")) + File": "projet:Fonts/*.ttf",
+		"Named.Replace(TEXT(\"res://assets/\"), TEXT(\"\"))": "assets:ui/fonts/*-OFL.txt",
+		"Path": "assets:ui/**/*.png",
+		"Relative.RightChop(Outside.Len())": "projet:Data/forge/*.png",
+		"FString(TEXT(\"ui/\")) + Relative": "assets:ui/**/*.png"
+	}
+}

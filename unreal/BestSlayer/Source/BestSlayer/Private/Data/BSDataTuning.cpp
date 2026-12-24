@@ -1,6 +1,7 @@
 #include "Data/BSDataTuning.h"
 
 #include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "Misc/CommandLine.h"
@@ -9,7 +10,7 @@
 
 FString BSDataTuning::Directory()
 {
-	return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Data/reglages"));
+	return BSGamePaths::Project(TEXT("Data/reglages"));
 }
 
 FString BSDataTuning::FileFor(const FString& DataPath)

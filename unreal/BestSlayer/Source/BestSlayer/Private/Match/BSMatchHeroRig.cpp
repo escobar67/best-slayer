@@ -26,6 +26,7 @@
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Hero/Control/BSHeroLensComponent.h"
+#include "Hero/Common/BSHeroReflexLink.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Items/BSHeroItemsComponent.h"
@@ -94,6 +95,7 @@ void UBSMatchHeroRig::BeginPlay()
 	Fantassin = Hero->FindComponentByClass<UBSHeroCombatComponent>();
 	if (UBSSevereKitComponent* K = Severe.Get()) 
 	{
+		K->OnHeroReflex.AddUObject(this, &UBSMatchHeroRig::HandleReflex);
 		K->OnRosterHitBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleRosterHit);
 		K->OnHitFeedbackBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleHitFeedback);
 		K->OnSevereEventBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleSevereEvent);
@@ -101,6 +103,7 @@ void UBSMatchHeroRig::BeginPlay()
 	}
 	if (UBSDemain9KitComponent* K = Demain9.Get()) 
 	{
+		K->OnHeroReflex.AddUObject(this, &UBSMatchHeroRig::HandleReflex);
 		K->OnDemain9HitBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleDemain9Hit);
 		K->OnHitFeedbackBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleHitFeedback);
 		K->OnDemain9EventBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleDemain9Event);
@@ -108,6 +111,7 @@ void UBSMatchHeroRig::BeginPlay()
 	}
 	if (UBSBrecheComponent* K = Breche.Get()) 
 	{
+		K->OnHeroReflex.AddUObject(this, &UBSMatchHeroRig::HandleReflex);
 		K->OnHitLanded.AddUObject(this, &UBSMatchHeroRig::HandleBrecheHit);
 		K->OnHitFeedbackBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleHitFeedback);
 		K->OnBrecheEvent.AddUObject(this, &UBSMatchHeroRig::HandleBrecheEvent);
@@ -115,6 +119,7 @@ void UBSMatchHeroRig::BeginPlay()
 	}
 	if (UBSHeroCombatComponent* K = Fantassin.Get()) 
 	{
+		K->OnHeroReflex.AddUObject(this, &UBSMatchHeroRig::HandleReflex);
 		K->OnHitLanded.AddUObject(this, &UBSMatchHeroRig::HandleFantassinHit);
 		K->OnCombatEvent.AddUObject(this, &UBSMatchHeroRig::HandleFantassinEvent);
 		K->OnHitFeedbackBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleHitFeedback);
@@ -609,6 +614,22 @@ void UBSMatchHeroRig::PlaySound(FName Event, const FVector& At) const
 		const UBSAudioSubsystem::FAside Low(this, AsideDb);
 		UBSAudioSubsystem::Cue(this, Event.ToString(), At, HeroId.ToString());
 	}
+}
+
+void UBSMatchHeroRig::HandleReflex(const FBSHeroReflexEvent& Event)
+{
+	const FString Cue = BSHeroReflexCue(Event);
+	if (Cue.IsEmpty())
+	{
+		return;
+	}
+	PlaySound(FName(*Cue), GetOwner()->GetActorLocation());
+	if (Event.Kind == EBSHeroReflexKind::HeatLost)
+	{
+		ABSAaaWorld::CoolWeapon(GetOwner());
+		return;
+	}
+	ABSAaaWorld::Rebound(GetOwner(), Event.Ratio(), Event.Kind == EBSHeroReflexKind::Temper);
 }
 
 void UBSMatchHeroRig::NoteDodge()
@@ -1198,6 +1219,8 @@ void UBSMatchHeroRig::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	LastMaxHealth = MaxHealth;
 	ApplyFantassinStats();
 	WatchUltimate();
+	const FBSHeroReflex* Warm = IsDead() || !GetOwner() ? nullptr : BSHeroReflexLink::Of(*GetOwner());
+	ABSAaaWorld::SetWeaponHeat(GetOwner(), Warm ? Warm->HeatRatio() : 0.f);
 	TickEndShot();
 	TickDownShot(DeltaTime);
 	if (bOwnsCamera)

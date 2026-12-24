@@ -558,6 +558,7 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 			Sub = Sub + FString(TEXT("  ·  "));
 		}
 		if (Run.bOnline) { C.Text(Left, 184.f, FString(TEXT("La partie continue pendant ce temps.")), BSMenuDraw::Strong(22.f, SteelLight)); }
+		else if (!Run.Away.IsEmpty()) { C.Text(Left, 184.f, Run.Away, BSMenuDraw::Strong(22.f, SteelLight)); }
 		else { C.Text(Left, 184.f, Sub + BSMenuFormat::Clock(Run.Time), BSMenuDraw::Body(22.f)); }
 		BSMenuDraw::Rule(C, Left, 208.f, MenuW, Steel.WithA(0.45f));
 		if (const FBSMenuItem* Combos = bCombos && Page.FocusId() != FString(TEXT("combos")) ? Page.Find(TEXT("combos")) : nullptr)

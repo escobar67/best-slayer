@@ -205,6 +205,8 @@ private:
 		EBSNetEvent Type = EBSNetEvent::None;
 		int64 BornTick = 0;
 		bool bReflected = false;
+		/** Orbe de garde : arrêtée, puis repartie ailleurs ; chaque changement est renvoyé. */
+		bool bHeld = false;
 	};
 	struct FTomb
 	{
@@ -329,6 +331,14 @@ private:
 	FDelegateHandle GainHandle;
 	/** Fissures annoncées depuis le dernier relevé (BSEnemyCues) : axe et taille que leur acteur garde pour lui. */
 	TArray<TPair<TWeakObjectPtr<ABSEnemyBase>, FBSNetFissure>> Cracks;
+	/** Moments d'ennemis à envoyer au prochain relevé, quand leurs identifiants sont connus. */
+	struct FFoeMark
+	{
+		TWeakObjectPtr<ABSEnemyBase> Enemy;
+		TWeakObjectPtr<ABSEnemyBase> Other;
+		FBSNetFoeMark Mark;
+	};
+	TArray<FFoeMark> Marks;
 	FDelegateHandle CueHandle;
 	FDelegateHandle StrikeHandle;
 	FBSNetZoneFeed Zones;

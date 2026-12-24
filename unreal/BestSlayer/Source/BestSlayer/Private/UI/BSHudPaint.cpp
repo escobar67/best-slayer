@@ -1,5 +1,6 @@
 #include "BSHudPaint.h"
 
+#include "Data/BSGamePaths.h"
 #include "UI/Menus/BSMenuTexts.h"
 #include "UI/BSHudModels.h"
 
@@ -330,7 +331,7 @@ float BSHudPaint::WrappedCentered(FSlateWindowElementList& Out, int32 Layer, con
 FSlateFontInfo BSHudPaint::GameFont(const TCHAR* File, float SizePx, FName EngineFallback)
 {
 	// Polices du jeu figées aux graisses de src/core/ui_fonts.gd (unreal/tools/make_hud_fonts.py, licences OFL à côté)
-	const FString Path = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("Fonts"), File));
+	const FString Path = BSGamePaths::Project(FString(TEXT("Fonts/")) + File);
 	if (FPaths::FileExists(Path))
 	{
 		// Police composite autonome (le constructeur FSlateFontInfo(chemin, taille) est obsolète en 5.9), une par

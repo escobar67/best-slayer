@@ -238,9 +238,10 @@ void ABSTrainingController::LockHero(bool bLocked) const
 	}
 }
 
-void ABSTrainingController::OpenPause()
+void ABSTrainingController::OpenPause(const FString& Away)
 {
 	FBSMenuRun Run;
+	Run.Away = Away;
 	Run.bTraining = true;
 	Run.bHub = false;
 	if (const UBSMatchHeroRig* R = UBSMatchHeroRig::Of(GetPawn()))

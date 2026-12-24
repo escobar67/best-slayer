@@ -107,6 +107,8 @@ public:
 	TArray<FString> LocalGifts() const;
 	/** Mutations, braises et dettes de ce poste, pour la fiche du héros et la pause. */
 	TArray<FBSForgeNote> LocalNotes() const;
+	/** Les mêmes, ici ou chez l'hôte ; vide sans forge. */
+	static TArray<FBSForgeNote> NotesIn(const UWorld* World);
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;

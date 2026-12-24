@@ -124,7 +124,7 @@ namespace BSMenuDrawDetail
 		else
 		{
 			const float Mid = Track.X + Track.W * 0.5f;
-			C.Text(Mid, Base, It.Value, Value);
+			C.TextFit(Mid, Base, Track.W - 36.f, It.Value, Value);
 			const FBSMenuTextStyle Arrow = BSMenuDraw::Strong(26.f, (G > 0.5f ? SteelLight : Soft).WithA((0.8f + 0.2f * G) * On)).Aligned(EBSMenuAlign::Center);
 			C.Text(Track.X + 10.f, Base + 1.f, FString(TEXT("‹")), Arrow);
 			C.Text(Track.Right() - 10.f, Base + 1.f, FString(TEXT("›")), Arrow);
@@ -284,8 +284,10 @@ void BSMenuDraw::Pips(IBSMenuCanvas& C, float X, float BaselineY, int32 Filled, 
 
 FBSMenuRect BSMenuDraw::SliderTrack(const FBSMenuRect& Row)
 {
-	const float Left = Row.X + Row.W * 0.52f;
-	return FBSMenuRect{Left, Row.Y, Row.Right() - 110.f - Left, Row.H};
+	// Demi-colonne : moins de marge, sinon le choix ne tiendrait plus entre ses flèches
+	const bool bNarrow = Row.W < 700.f;
+	const float Left = Row.X + Row.W * (bNarrow ? 0.46f : 0.52f);
+	return FBSMenuRect{Left, Row.Y, Row.Right() - (bNarrow ? 92.f : 110.f) - Left, Row.H};
 }
 
 void BSMenuDraw::Item(IBSMenuCanvas& C, const FBSMenuItem& It, bool, float Time)

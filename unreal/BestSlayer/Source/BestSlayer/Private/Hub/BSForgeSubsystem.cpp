@@ -1,5 +1,6 @@
 #include "Hub/BSForgeSubsystem.h"
 
+#include "Data/BSGamePaths.h"
 #include "Hub/BSForgeRemote.h"
 
 #include "Hero/Control/BSHeroEntranceComponent.h"
@@ -14,7 +15,6 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/BackgroundBlur.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Data/BSGameDataSubsystem.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
@@ -197,14 +197,13 @@ bool UBSForgeSubsystem::LoadForgeData()
 	FBSFlatJson ForgeJson;
 	FBSFlatJson StatsJson;
 	FBSFlatJson Currencies;
-	const FString Assets = FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."));
 	bool bOk = BSFlatJsonLoader::LoadDataFile(TEXT("loot_items.json"), Loot, Errors);
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("forge.json"), ForgeJson, Errors);
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("stats.json"), StatsJson, Errors);
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("currencies.json"), Currencies, Errors);
-	bOk &= BSFlatJsonLoader::LoadFile(FPaths::Combine(Assets, TEXT("ui"), TEXT("cards"), TEXT("card_art.json")), Data.CardArt, Errors);
+	bOk &= BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), Data.CardArt, Errors);
 	FString Po;
-	const FString PoPath = FPaths::Combine(Assets, TEXT("i18n"), TEXT("fr.po"));
+	const FString PoPath = BSGamePaths::Asset(TEXT("i18n/fr.po"));
 	if (FFileHelper::LoadFileToString(Po, *PoPath))
 	{
 		Data.Texts.ParsePo(Po);
@@ -338,6 +337,12 @@ TArray<FString> UBSForgeSubsystem::LocalGifts() const
 TArray<FBSForgeNote> UBSForgeSubsystem::LocalNotes() const
 {
 	return Forged.IsValid() ? Forged->GetForge().Notes() : TArray<FBSForgeNote>();
+}
+
+TArray<FBSForgeNote> UBSForgeSubsystem::NotesIn(const UWorld* World)
+{
+	const UBSForgeSubsystem* Smith = World ? World->GetSubsystem<UBSForgeSubsystem>() : nullptr;
+	return Smith ? Smith->LocalNotes() : TArray<FBSForgeNote>();
 }
 
 void UBSForgeSubsystem::HandleItem(int32 TakenSlot, const FBSItemDef& Item)

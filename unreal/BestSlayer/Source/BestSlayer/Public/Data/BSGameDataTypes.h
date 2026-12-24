@@ -216,6 +216,16 @@ struct BESTSLAYER_API FBSEnemyAIData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float WallSlamMaxNormalZ = 0.5f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float WallSlamStun = 1.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float WallSlamEliteStun = 0.5f;
+	/** Sursaut et jauge de rupture (`ai > hit_reaction`, `ai > poise`), sous « groupe.clé » ; vide : les ennemis n'encaissent pas. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Reactions;
+	/** Étiquettes des coups finaux des héros (`ai > hit_reaction > heavy_tags`). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<FName> FinalHitTags;
+
+	float GetReaction(FName Key, float Default = 0.f) const
+	{
+		const float* Found = Reactions.Find(Key);
+		return Found ? *Found : Default;
+	}
 };
 
 /** Une attaque de boss (`bosses.json > <id> > attacks > <attaque>`). Durées en s, distances en m. */
