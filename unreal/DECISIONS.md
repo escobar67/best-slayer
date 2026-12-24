@@ -456,6 +456,14 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-102. Le chiffre prend la couleur du type, gris quand la cible réduit le coup** (V82, `feedback.json > numbers`). La part gardée se calcule sur la résistance, l'armure et le bouclier de la cible, pas sur les PV retirés : un coup de grâce n'est donc jamais gris à tort.
 - **FX-103. Les dégâts des objets ont leur chiffre** (V81), chez l'hôte comme chez l'invité, jamais en double.
 - **FX-104. Le corps du héros touché s'éclaire brièvement** (V83), par la présentation et sous la limite photosensible commune ; la brûlure pulse au rythme lent de cette limite.
+- **FX-105. La montée de niveau se voit sur le héros** (V85) : colonne de jets cyan et souffles bas irréguliers jusqu'à 3 m. L'onde de Godot n'est pas reprise en cercle (règle : aucun cercle plat au sol), et le côté caméra reste dégagé pour ne pas cacher le héros.
+- **FX-106. Les chiffres de dégâts se placent comme dans Godot** (V86, `hero_readability`) : ils s'écartent les uns des autres et du héros, fusionnent plus longtemps en pleine mêlée, et un chiffre fusionné garde sa hauteur.
+- **FX-107. Les effets vitaux ne comptent plus dans le budget** (V87), comme Godot : priorité 0 ou 1 toujours jouée et jamais comptée.
+- **FX-108. La mort d'un Élite est 1,6 fois plus large** (V88, `death_burst.elite_mult`) et ne se fond jamais avec une autre mort.
+- **FX-109. Les faces cachées des pierres ne sont plus envoyées** (V63) : un quart de triangles en moins sur l'onde et le disque des boss, image inchangée. Les débris en vol gardent toutes leurs faces.
+- **FX-110. Sous le coup d'un Tank, les effets du héros gardent 20 % de leur lumière** (V69, avant 30 %) : un quart de pixels brûlés en moins dans la foule.
+- **FX-111. Au soleil, une zone se dit par son pigment** (V79, profil « day » de `feedback.json`) : sol teinté plus dense, lumière et blanc réduits. Cour de jour et Radôme, comme `telegraph_profile` dans Godot ; Fonderie et Cour de nuit inchangées. Les valeurs du matériau sont réglées à l'œil sur l'aperçu, pas recopiées.
+- **FX-112. La couronne reste lue comme une couronne** (V30) : c'est la forme exacte qui frappe. Des baies décalées sur le bord intérieur ont été essayées, sans gain mesurable à l'image floutée, donc retirées. À juger en jeu.
 
 ## 8. PvP Débordement
 

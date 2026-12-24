@@ -481,6 +481,8 @@ public:
 	void Clear();
 
 	/** Glow : additif ; Dust : bouffées triées de loin en près ; Solid : pierre et métal éclairés. */
+	/** Dessine aussi les faces de pierre cachées (mesures des tests). */
+	bool bShowBacks = false;
 	void Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid) const { Build(Camera, Glow, Dust, Solid, nullptr); }
 	/** Marks, s'il est donné, reçoit les marques d'Emprise à part : leur matière passe devant les corps. */
 	void Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid, FBSVfxMesh* Marks) const;

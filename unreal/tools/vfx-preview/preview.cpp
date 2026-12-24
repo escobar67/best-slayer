@@ -140,7 +140,7 @@ namespace
 				if (Mode == Solid)
 				{
 					const Px L = Lit(P, N, Co);
-					if (Cover > 0.6f) { Dp = Dz; }
+					if (Cover > 0.2f) { Dp = Dz; }
 					O.R += (L.R - O.R) * Cover; O.G += (L.G - O.G) * Cover; O.B += (L.B - O.B) * Cover;
 				}
 				else if (Mode == Glow)

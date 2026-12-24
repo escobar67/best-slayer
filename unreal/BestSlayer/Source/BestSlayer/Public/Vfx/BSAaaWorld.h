@@ -7,6 +7,7 @@
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Vfx/BSAaaAir.h"
+#include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSAaaFlip.h"
 #include "Vfx/BSAaaHit.h"
 #include "Vfx/BSAaaLaser.h"
@@ -89,6 +90,8 @@ public:
 	static void WallSlam(const AActor* Enemy, const FVector& Point, const FVector& Normal, float SpeedMS, float TopCm = 0.f);
 	static void Toad(const ABSCrapaud* Boss, EBSAaaToad Moment, const FVector& At, float RadiusCm = 0.f, bool bFirst = false, float SoundDelayS = 0.f);
 	/** Onde d'air nommée de vfx_aaa.json > shock ; HitRadiusCm : rayon du coup. */
+	/** Niveau gagné par ce héros : colonne et souffle cyan à ses pieds. Appelé par l'invité, qui reçoit son niveau de l'hôte. */
+	static void LevelUp(const AActor* Hero);
 	static void Shock(const UObject* Context, const TCHAR* Name, const FVector& At, float HitRadiusCm = 0.f, float DelayS = 0.f);
 	/** Ferraille du Grand Recycleur détruite : le modèle disparaît, ses morceaux partent, avec le bruit du métal. */
 	static void ScrapBreak(const AActor* Scrap, UMeshComponent* Shown, float SizeCm);
@@ -155,6 +158,9 @@ private:
 	FBSAaaHitConfig HitConfig;
 	FBSVfxFlashGate Gate;
 	FBSVfxSheet SlamSheet, Pickup;
+	FBSAaaLevelUpLook LevelLook;
+	/** Ampleur d'une mort d'Élite (feedback.json > death_burst > elite_mult). */
+	float EliteDeath = 1.6f;
 	FBSAaaView View;
 	/** Tangente du demi-champ vertical de la caméra. */
 	float TanHalf = 0.6f;
@@ -254,7 +260,7 @@ private:
 	TWeakObjectPtr<UBSSevereKitComponent> Severe;
 	TWeakObjectPtr<UBSDemain9KitComponent> Demain;
 	TWeakObjectPtr<UBSBrecheComponent> Breche;
-	FDelegateHandle SpawnHandle, HitHandle, FantassinHandle, FantassinHitHandle, FantassinKitHandle, BrecheHandle, ItemHandle;
+	FDelegateHandle SpawnHandle, HitHandle, FantassinHandle, FantassinHitHandle, FantassinKitHandle, BrecheHandle, ItemHandle, LevelHandle;
 	FLinearColor HeroColor = FLinearColor::White;
 	FName HeroId;
 	int32 HitsHeard = 0;
@@ -281,6 +287,7 @@ private:
 	UFUNCTION() void OnSevere(const FBSSevereEventInfo& Event);
 	UFUNCTION() void OnDemain(const FBSDemain9EventInfo& Event);
 	void OnItem(int32 Slot, const FBSItemDef& Item);
+	void OnLevel(int32 Slot, int32 Level);
 
 	// --- Orbes ---
 	struct FOrb { TWeakObjectPtr<ABSEnemyProjectile> Actor; int32 Key = 0; };

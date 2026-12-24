@@ -162,6 +162,8 @@ struct BESTSLAYER_API FBSRadomeLook
 	TArray<FBSRadomeMotes> Atmosphere;
 	/** Étalonnage de l'heure (`arena_grade.json > profiles`). */
 	FString GradeProfile;
+	/** Zones de danger au profil du jour (`telegraph_profile` du profil d'étalonnage). */
+	bool bDayZones = false;
 	FBSRadomeRgb FogColor;
 	float FogDensity = 0.0012f;
 	FBSRadomeRgb VolFogAlbedo;

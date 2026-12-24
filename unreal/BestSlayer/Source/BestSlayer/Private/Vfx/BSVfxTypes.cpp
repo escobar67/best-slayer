@@ -260,7 +260,7 @@ float FBSVfxFoeBlow::Left(const TArray<FBSVfxFoeBlow>& Blows, const FVector& P)
 		const float When = BSVfxMath::SmoothStep(-0.01f, 0.04f, B.Age) * (1.f - BSVfxMath::SmoothStep(0.4f, LifeS, B.Age));
 		Most = FMath::Max(Most, Near * When);
 	}
-	return 1.f - 0.7f * Most;
+	return 1.f - 0.8f * Most;
 }
 
 float FBSVfxShare::Take(const FVector& At)

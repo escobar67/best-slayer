@@ -40,7 +40,7 @@ struct BESTSLAYER_API FBSVfxFoeBlow
 	FVector At = FVector::ZeroVector;
 	float ReachCm = 0.f;
 	float Age = 0.f;
-	/** Part de lumière laissée au héros en P : 1 loin, 0,3 au cœur du coup. */
+	/** Part de lumière laissée au héros en P : 1 loin, 0,2 au cœur du coup. */
 	static float Left(const TArray<FBSVfxFoeBlow>& Blows, const FVector& P);
 };
 

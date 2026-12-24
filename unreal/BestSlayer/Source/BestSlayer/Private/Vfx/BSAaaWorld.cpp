@@ -243,6 +243,8 @@ void ABSAaaWorld::BeginPlay()
 	Punch.Load(SevereData, LoadErrors);
 	Laser.Config.Load(Bosses, LoadErrors);
 	HitConfig.Load(Feedback, EnemyData, LoadErrors);
+	LevelLook.Load(Aaa, LoadErrors);
+	EliteDeath = Feedback.NumberOr(TEXT("death_burst.elite_mult"), EliteDeath);
 	Gate.Load(Feedback, LoadErrors);
 	SlamSheet.Take(Feedback, TEXT("wall_slam"), TEXT("wall_slam"));
 	HeroLook->Load(Feedback, Aaa, LoadErrors);
