@@ -5410,3 +5410,12 @@
 - `check-engine.sh` refuse une classe exportée qui garde un `TArray<TUniquePtr>` sans interdire sa copie (C2280 chez MSVC).
 - Contrôle AAA : 7/10 pour les trois, plafond sans image d'Unreal. Ouverts : E100 à E103, H64, V97, R76, S46, U105 à U107.
 - ATTEND LE PC : compilation MSVC ; relancer `build_fonderie.py` (sol du Débordement, sinon l'ancien décor sert) ; coop à deux PC, tombes, sons et effets d'un allié.
+## 2026-12-24 (nuit) — Unreal : combat, héros, visée, événements et boss adaptatif comparés à Godot (claude/nuit-1224-combat-golden → claude/project-thread-4xk2a2-cloud) [Fait, non fusionnée, JAMAIS compilée sur PC]
+
+Même méthode que la PR 498 : le jeu Godot calcule sur les vrais JSON, le C++ doit retrouver les mêmes nombres.
+- Générateur : `unreal/tools/cloud-tests/modules/combat_golden.golden.gd`, lancé par `godot --headless --path . unreal/tools/cloud-tests/modules/combat_golden.tscn` ; écrit `Private/Tests/Golden/BSCombatGolden.h` (963 cas).
+- Couvert : combat_math (dégâts F1, chaîne, durées d'attaque, recul, interruption, micro-pause), stat_formulas (armure, PV effectifs, dégâts attendus, PV max), jauge d'ultime des 4 héros (gains, tags, dégâts subis, consommer, remettre), visée (angles, direction, aide manette : choix de cible, ralenti, attraction, erreur), événements (fenêtres, autel, marchand, convoi, faille, 60 tirages par graine), boss adaptatifs (habitudes, oubli, profils, poids du Contremaître).
+- Tests `BestSlayer.CombatGolden.*` (4) ; cloud : `bash unreal/tools/cloud-tests/run.sh combat_golden`.
+- **Vrai écart trouvé et corrigé** : `BSCombatMath::ResolveDamage` calculait en float 32 bits ; aux arrondis pile sur ,5 il donnait 1 de moins que Godot (12,5 × crit 1,8 = 22 au lieu de 23 ; 7 × 0,75 × armure 50 = 3 au lieu de 4). Calcul et paramètres passés en double (appelants inchangés, float → double implicite). Seule modification hors fichiers neufs, avec `FMath::RoundToDouble` ajouté au faux CoreMinimal du cloud (fonction réelle d'UE).
+- Vérifié : combat_golden 4/4 ; test vu en échec avec 3 valeurs falsifiées (1/4) puis restauré ; tous les modules cloud 848/848 ; check-engine 465 .cpp à 0 erreur.
+- Reste sur PC : compiler (MSVC), lancer `Automation RunTests BestSlayer.CombatGolden`.
