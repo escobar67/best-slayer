@@ -6,6 +6,7 @@
 
 #include "Enemies/BSEnemyFx.h"
 #include "Enemies/BSEnemySpecialBrains.h"
+#include "Enemies/BSLateAttack.h"
 #include "BSEnemyTestData.h"
 
 namespace
@@ -222,6 +223,53 @@ int main(int Argc, char** Argv)
 				DrawBody(TimeS < .85f ? Rear : K < 1.f ? Diving : Down, FlyFrom + (Feet - FlyFrom) * K);
 			}},
 	};
+	// Deuxièmes attaques, rupture et affixes (filtre « tard ») : valeurs de Data/reglages si la fixture les a écrites
+	const auto LateOf = [](const char* Type, EBSLateKind Kind) { return FBSLateTuning::FromData(Kind, [Type](const TCHAR* Key, float Default) { return BSEnemyTestData::Number(Type, Key, Default); }); };
+	const FLinearColor Orange(1.f, .27f, .02f), Pearl(.8f, 1.f, .92f), Green(.15f, 1.f, .08f), Violet(.26f, .05f, 1.f);
+	const auto AddZones = [&](const char* Name, const FBSLateTuning& T, const FVector& At, const FVector& Dir, float ReachCm, const std::vector<float>& Body3, const FLinearColor& Tint) {
+		const TArray<FBSAttackZone> Zones = BSLateRules::Zones(T, At, Dir, ReachCm);
+		const float W = T.Windup;
+		Shots.push_back({Name, {.2f * W, .6f * W, .95f * W, W + .12f},
+			[&, Zones, T, W, Tint](FBSVfxSim& S, float Now, float Dt) { if (Once(Now, Dt, W)) { BSEnemyFx::ZoneBurst(S, C, Zones, FBSFloorPatch(), T.Kind, Tint); } },
+			[&, Zones, T, W, Tint](FBSVfxMesh& G, FBSVfxMesh&) {
+				const bool bWire = T.Kind == EBSLateKind::PearlWire;
+				if (TimeS >= W && !bWire) { return; }
+				for (const FBSAttackZone& Z : Zones) { BSEnemyFx::AttackZone(G, Z, FBSFloorPatch(), std::min(TimeS / W, 1.f), T.Kind, View0(), Tint); }
+				if (bWire) { BSEnemyFx::Bond(G, Zones[0].Origin + FVector(0, 0, 85), Zones[0].Origin + Zones[0].Dir * Zones[0].FarCm + FVector(0, 0, 85), BSEnemyFx::EBond::Brace, View0(), Tint); }
+			},
+			[&, At, Dir, ReachCm] { DrawBody(Body3, At); if (ReachCm > 0.f) { DrawBody(Reaper, At + Dir * ReachCm); } }});
+	};
+	AddZones("tard_fauche", LateOf("faucheur", EBSLateKind::LongReap), FVector(300, 0, 0), To, 0.f, Reaper, Red);
+	AddZones("tard_rappel", LateOf("tank", EBSLateKind::Recall), FVector(560, 60, 0), FVector(-1, -.1, 0).GetSafeNormal(), 0.f, Tank, Red);
+	AddZones("tard_meches", LateOf("petard", EBSLateKind::FourFuses), FVector(330, 40, 0), FVector(-1, -.35, 0).GetSafeNormal(), 0.f, Reaper, Orange);
+	AddZones("tard_coup_aile", LateOf("volant", EBSLateKind::Gust), FVector(620, 0, 0), To, 0.f, Rear, Red);
+	AddZones("tard_fil", LateOf("soigneur", EBSLateKind::PearlWire), FVector(480, -330, 0), FVector(-.35, 1, 0).GetSafeNormal(), 640.f, Healer.empty() ? Reaper : Healer, Pearl);
+	{
+		FBSLateTuning Cut;
+		Cut.Kind = EBSLateKind::FourFuses;
+		const FBSAttackZone Z = FBSAttackZone::Strip(FVector(520, 60, 0), FVector(-1, -.1, 0), 0.f, 500.f, 70.f);
+		Shots.push_back({"tard_entaille", {.2f, .55f, .86f, 1.f}, [&, Z](FBSVfxSim& S, float T, float Dt) {
+			TArray<FBSAttackZone> One;
+			One.Add(Z);
+			if (Once(T, Dt, .9f)) { BSEnemyFx::ZoneBurst(S, C, One, FBSFloorPatch(), EBSLateKind::None, Violet); } },
+			[&, Z](FBSVfxMesh& G, FBSVfxMesh&) { if (TimeS < .9f) { BSEnemyFx::AttackZone(G, Z, FBSFloorPatch(), TimeS / .9f, EBSLateKind::None, View0(), Violet); } },
+			[&] { DrawBody(Reaper, FVector(600, 70, 0)); }});
+	}
+	Shots.push_back({"tard_plaques", {.3f, .62f, 1.2f, 1.86f}, [&](FBSVfxSim& S, float T, float Dt) {
+			for (int I = 1; I <= 4; ++I) { if (Once(T, Dt, .45f * static_cast<float>(I))) { BSEnemyFx::PlateBurst(S, C, FVector(240, 0, 260), I == 4); } } },
+		[&](FBSVfxMesh& G, FBSVfxMesh& D) { const int Lost = std::min(static_cast<int>(TimeS / .45f), 4); BSEnemyFx::PoisePlates(G, D, FVector(240, 0, 260), Lost, TimeS - .45f * static_cast<float>(Lost), 1.2f, View0()); },
+		[&] { DrawBody(Tank, FVector(240, 0, 0)); }});
+	const FVector Hub[4] = {FVector(420, -300, 0), FVector(520, 120, 0), FVector(180, -190, 0), FVector(300, 330, 0)}, Up(0, 0, 85);
+	const FLinearColor SwapTint(.11f, .62f, .51f), LeechTint(.8f, .34f, .4f), BraceTint(.55f, .6f, .43f);
+	Shots.push_back({"tard_liens", {.2f, .5f, .8f, 1.1f}, [&](FBSVfxSim& S, float T, float Dt) { if (Once(T, Dt, 1.f)) { BSEnemyFx::SwapBurst(S, C, Hub[0] + Up, Hub[1] + Up, SwapTint); } },
+		[&](FBSVfxMesh& G, FBSVfxMesh&) {
+			BSEnemyFx::Bond(G, Hub[0] + Up, Hub[1] + Up, BSEnemyFx::EBond::Swap, View0(), SwapTint);
+			BSEnemyFx::Bond(G, Hub[0] + Up, Hub[2] + Up, BSEnemyFx::EBond::Leech, View0(), LeechTint);
+			BSEnemyFx::Bond(G, Hub[1] + Up, Hub[3] + Up, BSEnemyFx::EBond::Brace, View0(), BraceTint); },
+		[&] { for (const FVector& P : Hub) { DrawBody(Reaper, P); } }});
+	Shots.push_back({"tard_garde", {.1f, .45f, .8f, .88f}, {},
+		[&](FBSVfxMesh& G, FBSVfxMesh&) { BSEnemyFx::DiveLine(G, FVector(430, 90, 100), FVector(-400, -80, 100), std::min(TimeS / .9f, 1.f), View0(), Green, DiveLook); },
+		[&] { DrawBody(Reaper, FVector(700, -200, 0)); }});
 	for (size_t I = 0; I < Shots.size(); ++I)
 	{
 		const Shot& Sh = Shots[I];
