@@ -46,13 +46,10 @@ bool FBSNetUdpSocket::OpenFamily(const FName& Protocol, int32 Port, FString& Out
 		OutError = TEXT("socket");
 		return false;
 	}
-	const bool bV6 = Protocol == FName(FNetworkProtocolTypes::IPv6);
 	int32 Got = 0;
 	Made->SetNonBlocking(true);
 	Made->SetReceiveBufferSize(1024 * 1024, Got);
 	Made->SetSendBufferSize(512 * 1024, Got);
-	// Chaque famille a sa prise : celle d'IPv6 ne doit pas prendre le port d'IPv4
-	if (bV6) { Made->SetIPv6Only(true); }
 	const TSharedRef<FInternetAddr> Any = Net->CreateInternetAddr(Protocol);
 	Any->SetAnyAddress();
 	Any->SetPort(Port);
@@ -81,6 +78,10 @@ bool FBSNetUdpSocket::Open(int32 Port, FString& OutError)
 		return false;
 	}
 	const bool bV6 = OpenFamily(FNetworkProtocolTypes::IPv6, Port, V6Error);
+	if (bV4 != bV6)
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Réseau : port %d ouvert en %s seulement (%s)"), Port, bV4 ? TEXT("IPv4") : TEXT("IPv6"), bV4 ? *V6Error : *OutError);
+	}
 	if (bV4 || bV6)
 	{
 		OutError.Reset();
@@ -170,7 +171,7 @@ TSharedPtr<FInternetAddr> FBSNetUdpSocket::Lookup(const FString& Key)
 		TSharedPtr<FInternetAddr> Best;
 		for (const FAddressInfoResultData& Data : Result.Results)
 		{
-			const bool bV4 = Data.AddressProtocol == FName(FNetworkProtocolTypes::IPv4);
+			const bool bV4 = Data.AddressProtocolName == FName(FNetworkProtocolTypes::IPv4);
 			if (!Best.IsValid() || bV4)
 			{
 				Best = Data.Address;

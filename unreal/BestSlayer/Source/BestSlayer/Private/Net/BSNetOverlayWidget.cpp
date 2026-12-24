@@ -197,7 +197,7 @@ void UBSNetOverlayWidget::SendSignal(const FGeometry& Geo)
 		if (Hero) { Skip.AddIgnoredActor(Hero); }
 		FHitResult Hit;
 		const bool bGround = World->LineTraceSingleByObjectType(Hit, From, From + Way * RangeCm, Solid, Skip);
-		bSent = N->SendTeamSignal(EBSNetSignal::Rally, bGround ? Hit.ImpactPoint : BSNetPlay::GroundOnPlane(From, Way, FloorZ, RangeCm), nullptr);
+		bSent = N->SendTeamSignal(EBSNetSignal::Rally, bGround ? FVector(Hit.ImpactPoint) : BSNetPlay::GroundOnPlane(From, Way, FloorZ, RangeCm), nullptr);
 	}
 	if (bSent && !T.Sound.IsEmpty()) { UBSAudioSubsystem::Cue(this, T.Sound, FVector::ZeroVector, FString(), false, false); }
 }
