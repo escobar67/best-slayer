@@ -255,14 +255,27 @@ BS_TEST(FBSFonderieKitLightsTest, "BestSlayer.Arena.Fonderie.EveryLampHasALight"
 	BS_EQ("une lumière par flamme, aucune pour un feu couvert", Count[static_cast<int32>(EBSFonderieLight::Brazier)], Flames);
 	BS_TRUE("au moins la moitié des feux brûlent", Flames * 2 >= Forges && Flames < Forges);
 	BS_EQ("deux verrières au sud", Windows, 2);
+	// Débordement : cour de 80 m, le sol doit aller jusqu'aux murs
+	FBSArenaLayout Yard = L;
+	Yard.Half = 40.f;
+	FBSFonderieKit YardKit;
+	FBSFonderieKit::Build(Yard, false, YardKit);
+	for (const FBSFonderiePlacement& P : YardKit.Placements)
+	{
+		if (FString(P.Module) != TEXT("sol")) { continue; }
+		for (const BSFonderieFixture::FKitModule& M : BSFonderieFixture::KitModules)
+		{
+			if (FString(M.Name) == TEXT("sol")) { BS_TRUE("sol jusqu'aux murs d'une cour de 80 m", M.Max[0] * P.Scale.X >= Yard.Half && M.Max[2] * P.Scale.Y >= Yard.Half); }
+		}
+	}
 	const int32 Machines = 4 * L.BayCount() - 2 - Breach - Windows;   // sans la porte du boss, le haut-fourneau, la brèche ni les verrières
 	BS_EQ("une lampe par machine", Lit + Dead, Machines);
 	BS_EQ("une lumière par lampe allumée, aucune pour un tube mort", Count[static_cast<int32>(EBSFonderieLight::Alcove)], Lit);
 	BS_TRUE("quelques travées mortes, la plupart éclairées", Dead >= 3 && Dead * 2 < Lit);
-	BS_EQ("un appoint par machine, deux dans une travée morte, un par travée de la brèche ou verrière, un sur la porte et un sur le haut-fourneau", Count[static_cast<int32>(EBSFonderieLight::BayFill)], Machines + Dead + Breach + Windows + 2);
+	BS_EQ("un appoint par machine, deux dans une travée morte, un par verrière, aucun dans la brèche, un sur la porte et un sur le haut-fourneau", Count[static_cast<int32>(EBSFonderieLight::BayFill)], Machines + Dead + Windows + 2);
 	BS_EQ("une lueur de haut-fourneau", Count[static_cast<int32>(EBSFonderieLight::Focal)], 1);
 	BS_EQ("une lueur de porte", Count[static_cast<int32>(EBSFonderieLight::Door)], 1);
-	BS_TRUE("bande à l'ombre des murs éclairée", Count[static_cast<int32>(EBSFonderieLight::CourtFill)] >= 3);
+	BS_EQ("lune à l'est : trois appoints, sur le seul mur qui la cache", Count[static_cast<int32>(EBSFonderieLight::CourtFill)], 3);
 	BS_EQ("un seuil de porte", Count[static_cast<int32>(EBSFonderieLight::DoorSill)], 1);
 
 	TArray<FBSFonderieLight> Old;

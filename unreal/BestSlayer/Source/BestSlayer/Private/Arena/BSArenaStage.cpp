@@ -80,13 +80,14 @@ FString BSArenaStage::LevelOf(const FString& MapId)
 
 bool BSArenaStage::Describe(AActor* Actor, FBSArenaStage& Out)
 {
-	float FillLux = -1.f;
+	float FillLux = -1.f, KeyLux = 0.f;
 	if (const ABSArenaActor* Forge = Cast<ABSArenaActor>(Actor))
 	{
 		Out.MapId = Forge->MapId.ToString();
 		Out.HeroStart = Forge->GetHeroStart();
 		Out.BossDoor = Forge->GetBossDoor();
 		FillLux = Forge->GetCharacterFillLux();
+		KeyLux = Forge->GetCharacterKeyLux();
 	}
 	else if (const ABSRadomeArenaActor* Dome = Cast<ABSRadomeArenaActor>(Actor))
 	{
@@ -107,6 +108,7 @@ bool BSArenaStage::Describe(AActor* Actor, FBSArenaStage& Out)
 	}
 	Out.Actor = Actor;
 	Out.CharacterFillLux = FillLux;
+	Out.CharacterKeyLux = KeyLux;
 	Out.Center = Actor->GetActorLocation();
 	Out.Center.Z = Out.HeroStart.GetLocation().Z;
 	return true;
@@ -179,29 +181,40 @@ void BSArenaStage::SpawnCharacterFill(UWorld& World, const FBSArenaStage& Stage)
 	const float FillLux = Stage.ResolveCharacterFillLux(P.CharacterFillLux);
 	// Première lumière directionnelle de l'arène : la lune de La Fonderie, le soleil du Radôme
 	UDirectionalLightComponent* Star = Stage.IsValid() ? Stage.Actor->FindComponentByClass<UDirectionalLightComponent>() : nullptr;
-	if (!Star || FillLux <= 0.f)
+	if (!Star || (FillLux <= 0.f && Stage.CharacterKeyLux <= 0.f))
 	{
 		return;
 	}
 	// Une seule lumière directionnelle sert au brouillard et aux translucides : l'astre (sinon message du moteur à l'écran)
 	Star->ForwardShadingPriority = 1;
 	Star->MarkRenderStateDirty();
-	const FTransform At(FRotator(P.CharacterFillPitchDeg, Star->GetComponentRotation().Yaw + 180.f, 0.f));
-	ADirectionalLight* Fill = World.SpawnActorDeferred<ADirectionalLight>(ADirectionalLight::StaticClass(), At);
-	if (!Fill)
+	// Contre-lumière à l'opposé de l'astre, puis appoint dans son sens : dos à l'astre, la caméra voyait des ennemis éteints
+	const auto Spawn = [&World, &P](float Yaw, float Lux)
 	{
-		return;
-	}
-	if (UDirectionalLightComponent* L = Cast<UDirectionalLightComponent>(Fill->GetLightComponent()))
-	{
-		L->SetMobility(EComponentMobility::Movable);
-		L->SetAtmosphereSunLight(false); // l'astre de l'arène reste le seul du ciel
-		L->SetCastShadows(false);
-		L->SetVolumetricScatteringIntensity(0.f);
-		L->SetIndirectLightingIntensity(0.f);
-		L->SetLightingChannels(false, true, false);
-		L->SetIntensity(FillLux);
-		L->SetLightColor(FLinearColor(FColor::FromHex(P.CharacterFillColor)), true);
-	}
-	Fill->FinishSpawning(At);
+		if (Lux <= 0.f)
+		{
+			return;
+		}
+		const FTransform At(FRotator(P.CharacterFillPitchDeg, Yaw, 0.f));
+		ADirectionalLight* Fill = World.SpawnActorDeferred<ADirectionalLight>(ADirectionalLight::StaticClass(), At);
+		if (!Fill)
+		{
+			return;
+		}
+		if (UDirectionalLightComponent* L = Cast<UDirectionalLightComponent>(Fill->GetLightComponent()))
+		{
+			L->SetMobility(EComponentMobility::Movable);
+			L->SetAtmosphereSunLight(false); // l'astre de l'arène reste le seul du ciel
+			L->SetCastShadows(false);
+			L->SetVolumetricScatteringIntensity(0.f);
+			L->SetIndirectLightingIntensity(0.f);
+			L->SetLightingChannels(false, true, false);
+			L->SetIntensity(Lux);
+			L->SetLightColor(FLinearColor(FColor::FromHex(P.CharacterFillColor)), true);
+		}
+		Fill->FinishSpawning(At);
+	};
+	const float StarYaw = Star->GetComponentRotation().Yaw;
+	Spawn(StarYaw + 180.f, FillLux);
+	Spawn(StarYaw, Stage.CharacterKeyLux);
 }

@@ -74,7 +74,9 @@
 		"_moon_yaw": "Azimut de la lune avec le décor modélisé (Godot : 35). 75 = presque plein est : les ombres tombent de côté, visibles quand la caméra regarde le nord ou le sud (relecture du 2026-12-23).",
 		"moon_yaw_deg": 75.0,
 		"_character_fill": "Contre-lumière des personnages dans cette arène seulement (lux) : remplace presentation.json > character_fill.lux, commun à toutes. Clé absente ou négative = valeur commune.",
-		"character_fill_lux": 12.0,
+		"character_fill_lux": 9.0,
+		"_character_key": "Appoint des personnages seuls, dans le sens de la lune : dos à elle (vers l'ouest), Tank et Faucheur avaient la valeur du fond.",
+		"character_key_lux": 5.0,
 		"_kit_note": "Valeurs réglées le 2026-12-23 sur l'aperçu du décor modélisé (tools/arena/fonderie/preview.py), pas encore vues dans le moteur."
 	}
 }

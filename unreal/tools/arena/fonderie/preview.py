@@ -42,6 +42,7 @@ GRADE = load("assets", "data", "arena_grade.json")["profiles"]["fonderie"]
 LIGHT = ARENA["lighting_peint"]
 LIGHT["moon_rotation_deg"][1] = RENDER.get("moon_yaw_deg", LIGHT["moon_rotation_deg"][1])
 
+SANS_ENNEMIS = "--sans-ennemis" in sys.argv   # contrôle : masque des ennemis (contraste avec le fond)
 SANS_REFLETS = "--sans-reflets" in sys.argv   # contrôle : l'écart avec et sans reflets des lampes doit rester faible
 
 # vue : position du héros (x, z de Godot), lacet du regard (degrés, 0 = nord, 90 = est), tangage, figurants
@@ -545,6 +546,14 @@ def lights(sc, plan):
     CAST = bpy.data.collections.new("Figurants")
     q.light_linking.receiver_collection = CAST
     sc.collection.objects.link(q)
+    # appoint dans le sens de la lune (character_key_lux), personnages seuls
+    key = fill.copy()
+    key.energy = RENDER.get("character_key_lux", 0.0)
+    q2 = bpy.data.objects.new("PersonnagesFace", key)
+    q2.rotation_mode = "QUATERNION"
+    q2.rotation_quaternion = (-flat * math.cos(pitch) + Vector((0, 0, math.sin(pitch)))).to_track_quat("-Z", "Y")
+    q2.light_linking.receiver_collection = CAST
+    sc.collection.objects.link(q2)
 
 
 def world(sc):
@@ -751,6 +760,7 @@ def main():
     ap.add_argument("--ech", type=int, default=48)
     ap.add_argument("--blend")
     ap.add_argument("--sans-reflets", action="store_true", help="sans les reflets des lampes (contrôle R40)")
+    ap.add_argument("--sans-ennemis", action="store_true", help="sans les ennemis (mesure de leur contraste avec le fond)")
     a = ap.parse_args()
     sc, grains, _ = build_scene()
     w, h = (int(v) for v in a.taille.split("x"))
@@ -778,7 +788,7 @@ def main():
         co.location = eye
         co.rotation_mode = "QUATERNION"
         co.rotation_quaternion = fwd.to_track_quat("-Z", "Y")
-        actors(sc, hero, yaw, foes)
+        actors(sc, hero, yaw, foes and not SANS_ENNEMIS)
         place_grains(sc, grains, eye, fwd, right)
         exr = os.path.join(tempfile.mkdtemp(), "v.exr")
         sc.render.filepath = exr

@@ -23,6 +23,8 @@ struct BESTSLAYER_API FBSArenaStage
 
 	/** Contre-lumière des personnages propre à l'arène (lux) ; négatif : valeur commune de presentation.json > character_fill. */
 	float CharacterFillLux = -1.f;
+	/** Appoint des personnages dans le sens de l\'astre (lux) ; 0 = aucun. */
+	float CharacterKeyLux = 0.f;
 
 	bool IsValid() const { return Actor.IsValid(); }
 	/** Lux à poser : la valeur de l'arène si elle en donne une, sinon la valeur commune. */

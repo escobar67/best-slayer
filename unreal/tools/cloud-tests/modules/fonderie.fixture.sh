@@ -36,7 +36,7 @@ for k, s in (("FurnaceWidth", "width"), ("FurnaceHeight", "height"), ("FurnaceLi
 i("BossDoorSide", d["side"]); i("BossDoorBay", d["bay"]); n("BossDoorDepth", d["z"])
 n("AlcoveLightZ", al["light_z"]); n("AlcoveLightDrop", al["light_drop"])
 rot = list(a["lighting_peint"]["moon_rotation_deg"])
-rot[1] = load("unreal", "BestSlayer", "Data", "arena_render.json").get("moon_yaw_deg", rot[1])   # comme ABSArenaActor::BuildFrom
+rot[1] = load("unreal", "BestSlayer", "Data", "arena_render.json")["kit"]["moon_yaw_deg"]   # valeur du décor modélisé, comme ABSArenaActor::BuildFrom
 L.append("\tL.Lighting.MoonRotationDeg = FVector({}, {}, {});".format(*rot))
 L += ["\treturn L;", "}", "struct FKitModule { const TCHAR* Name; float Min[3]; float Max[3]; };", "/** Modules du GLB et leur boîte (x, y, z du module, m). */", "inline const FKitModule KitModules[] = {"]
 for name, m in kit["modules"].items():
