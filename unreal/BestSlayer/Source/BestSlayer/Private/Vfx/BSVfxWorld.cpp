@@ -741,6 +741,44 @@ void ABSVfxWorld::PetardExplode(const AActor* Petard, const FVector& At, float R
 	}
 }
 
+void ABSVfxWorld::BossCorpse(const UObject* Context, const FString& Sound, const FVector& At, float Power)
+{
+	const bool bFall = Sound == TEXT("boss_corpse_fall");
+	const bool bLast = Sound == TEXT("boss_corpse_rumble");
+	const bool bReward = Sound == TEXT("boss_victory");
+	ABSVfxWorld* W = bFall || bLast || bReward ? Find(Context) : nullptr;
+	if (!W || (bReward && !W->bCorpse))
+	{
+		return;
+	}
+	if (bReward)
+	{
+		W->bCorpse = false;
+		if (W->Begin(W->CorpseFeet, static_cast<float>(W->CorpseFeet.Z), 1, 1.f))
+		{
+			BSVfxRecipes::CorpseReward(W->Sim, W->Config, W->CorpseFeet, W->CorpseScale);
+		}
+		return;
+	}
+	W->CorpseFeet = W->FloorUnder(At);
+	W->bCorpse = true;
+	double Near = FMath::Square(800.0);
+	for (TActorIterator<ABSBossBase> It(W->GetWorld()); It; ++It)
+	{
+		const double Away = FVector::DistSquared2D(It->GetActorLocation(), At);
+		if (It->IsDead() && Away < Near)
+		{
+			Near = Away;
+			W->CorpseScale = It->GetBossData().ModelScale;
+		}
+	}
+	if (W->Begin(W->CorpseFeet, static_cast<float>(W->CorpseFeet.Z), 1, 1.f))
+	{
+		// Le grondement suit le dernier choc, dont la poussière est déjà levée : seule la vague s'ajoute
+		BSVfxRecipes::CorpseFall(W->Sim, W->Config, W->CorpseFeet, bLast ? 0.f : FMath::Max(Power, 0.05f), W->CorpseScale, bLast);
+	}
+}
+
 void ABSVfxWorld::TankSlam(const AActor* Tank, float ReachCm, float HalfAngleDeg)
 {
 	ABSVfxWorld* W = Find(Tank);

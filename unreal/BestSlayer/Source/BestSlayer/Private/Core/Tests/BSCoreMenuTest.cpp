@@ -2,6 +2,7 @@
 #include "BSCoreTestData.h"
 #include "Core/BSCoreMenuBridge.h"
 #include "Core/BSSettingsStore.h"
+#include <algorithm>
 
 // Passage entre les écrans des menus et la sauvegarde.
 
@@ -90,10 +91,11 @@ BS_TEST(FBSCoreMenuCommandsTest, "BestSlayer.Core.Menus.PageDesCommandes")
 {
 	FBSBindings Keys = BSSettingsModel::DefaultBindings();
 	TArray<BSCoreMenuBridge::FCommandLine> Page = BSCoreMenuBridge::Commands(Keys, FBSKeyLayout::Azerty());
-	BS_EQ("lignes", Page.Num(), 12);
-	BS_TRUE("étal", Page[10].Keys == FString(TEXT("1  2  3")) && Page[10].Pad == FString(TEXT("Croix ←  Croix ↑  Croix →")));
-	BS_TRUE("pause", Page[11].Keys == FString(TEXT("Échap, P")) && Page[11].Pad == FString(TEXT("Start")));
+	BS_EQ("lignes", Page.Num(), 13);
+	BS_TRUE("étal", Page[11].Keys == FString(TEXT("1  2  3")) && Page[11].Pad == FString(TEXT("Croix ←  Croix ↑  Croix →")));
+	BS_TRUE("pause", Page[12].Keys == FString(TEXT("Échap, P")) && Page[12].Pad == FString(TEXT("Start")));
 	BS_TRUE("bouton de souris des cartes", Page[8].Keys == FString(TEXT("C, Souris 4")) && Page[8].Id == "open_offer");
+	BS_TRUE("signal", Page[10].Keys == FString(TEXT("Clic molette, G")) && Page[10].Id == "team_signal");
 	BS_TRUE("dash à deux boutons", Page[6].Pad == FString(TEXT("RB, B")));
 	BS_TRUE("déplacement", Page[0].Keys == FString(TEXT("Z Q S D")) && Page[0].Pad == FString(TEXT("Stick gauche")));
 	BS_TRUE("caméra", Page[1].Keys == FString(TEXT("Souris")) && Page[1].Pad == FString(TEXT("Stick droit")));
@@ -106,8 +108,8 @@ BS_TEST(FBSCoreMenuCommandsTest, "BestSlayer.Core.Menus.PageDesCommandes")
 	BSSettingsModel::Assign(Keys, "dash", "P");
 	BSSettingsModel::Assign(Keys, "skill", "Ampersand");
 	Page = BSCoreMenuBridge::Commands(Keys, FBSKeyLayout::Azerty());
-	BS_TRUE("P prise par le dash", Page[11].Keys == FString(TEXT("Échap")));
-	BS_TRUE("1 prise par la compétence", Page[10].Keys == FString(TEXT("Pavé 1  2  3")));
+	BS_TRUE("P prise par le dash", Page[12].Keys == FString(TEXT("Échap")));
+	BS_TRUE("1 prise par la compétence", Page[11].Keys == FString(TEXT("Pavé 1  2  3")));
 	BS_PASS;
 }
 
@@ -117,6 +119,7 @@ BS_TEST(FBSCoreMenuProfileTest, "BestSlayer.Core.Menus.Profil")
 	FBSMemoryDisk Disk;
 	FBSProfileStore Store(Disk, SaveConfig());
 	Store.Load();
+	BS_EQ("profil neuf : déjà ses objectifs", BSCoreMenuBridge::ToMenu(Store, &NameOfHero).Objectives.Num(), 3);
 	BS_EQ("profil neuf : aucune ligne", BSCoreMenuBridge::ToMenu(Store, &NameOfHero).Recent.Num(), 0);
 	const EBSMatchResult Results[] = {EBSMatchResult::Lost, EBSMatchResult::Lost, EBSMatchResult::Won, EBSMatchResult::Lost, EBSMatchResult::Won, EBSMatchResult::Abandoned};
 	for (const EBSMatchResult Result : Results)
@@ -146,11 +149,71 @@ BS_TEST(FBSCoreMenuProfileTest, "BestSlayer.Core.Menus.Profil")
 	Store.RememberLaunch(BSCoreMenuBridge::LaunchToSave(Launch));
 	Disk.Now += 1000;
 	Store.BeginMatch(42, "arena_solo_complete", "fantassin");
-	Store.RecordMatch(EBSMatchResult::Won, Measures("fantassin", 724.0));
+	FBSMatchMeasures Clean = Measures("fantassin", 724.0);
+	Clean.RespawnsUsed = 0; // « Sans filet »
+	Store.RecordMatch(EBSMatchResult::Won, Clean);
 	const FBSMenuLaunch Past = BSCoreMenuBridge::ToMenu(Store, &NameOfHero).RecentRuns[0];
 	BS_TRUE("héros joué", Past.Hero == FString(TEXT("fantassin")));
 	BS_TRUE("carte et difficulté", Past.Map == Launch.Map && Past.Difficulty == Launch.Difficulty);
 	BS_TRUE("graine", !Past.SeedText.IsEmpty());
+	// Records : objectifs en cours, tableau par héros, date et niveau, titre qui survit à la relance
+	const FBSMenuProfile Now = BSCoreMenuBridge::ToMenu(Store, &NameOfHero);
+	const FBSSaveValue& Active = Store.Get()["meta"]["active"];
+	BS_TRUE("autant d'objectifs que le profil", Active.Num() > 0 && Now.Objectives.Num() == Active.Num());
+	for (int32 i = 0; i < Active.Num(); ++i)
+	{
+		BS_TRUE("objectif en cours", Now.Objectives[i].Id == BSSaveJson::FromUtf8(Active.At(i).AsText()) && !Now.Objectives[i].Label.IsEmpty() && Now.Objectives[i].Pm > 0);
+	}
+	BS_TRUE("une ligne par héros joué", Now.Heroes.Num() == 1 && Now.Heroes[0].Games == 7 && Now.Heroes[0].Victories == 3 && Now.Heroes[0].Name == FString(TEXT("Fantassin")));
+	BS_TRUE("dégâts et temps de jeu", Now.Damage == Store.Summary().DamageDealt && Now.Played > 7.0 * 700.0);
+	BS_TRUE("date et niveau", Now.RecentInfo.Num() == Now.Recent.Num() && Now.RecentInfo[0].Contains(TEXT("/")) && Now.RecentInfo[0].Contains(TEXT("niv. ")));
+	BS_TRUE("un titre gagné, pas encore porté", Now.bHasTitles && Now.Title.IsEmpty() && Now.Unlocks.Num() > 0);
+	Store.EquipNextTitle();
+	const FString Worn = BSCoreMenuBridge::ToMenu(Store, &NameOfHero).Title;
+	Store.Close();
+	FBSProfileStore Later(Disk, SaveConfig());
+	Later.Load();
+	BS_TRUE("titre porté après relance", !Worn.IsEmpty() && BSCoreMenuBridge::ToMenu(Later, &NameOfHero).Title == Worn);
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreMenuGoalsTest, "BestSlayer.Core.Menus.ObjectifRemplace")
+{
+	using namespace BSCoreMenuTestHelp;
+	FBSMemoryDisk Disk;
+	FBSProfileStore Store(Disk, SaveConfig());
+	Store.Load();
+	const auto Shown = [&Store](const std::string& Id)
+	{
+		for (const FBSMenuObjective& Goal : BSCoreMenuBridge::ToMenu(Store, &NameOfHero).Objectives) { if (Goal.Id == BSSaveJson::FromUtf8(Id)) { return true; } }
+		return false;
+	};
+	// Une victoire large, avec chaque héros : l'une d'elles accomplit un objectif en cours
+	bool bDone = false;
+	for (const char* Hero : {"fantassin", "severe", "breche", "demain_9"})
+	{
+		std::vector<std::string> Before;
+		for (const FBSMetaObjective& Goal : BSMetaModel::ActiveObjectives(Store.Get(), Store.MetaData())) { Before.push_back(Goal.Id); }
+		for (const std::string& Id : Before) { BS_TRUE("affiché avant", Shown(Id)); }
+		FBSMatchMeasures Big = Measures(Hero, 500.0);
+		Big.Kills = 400;
+		Big.MaxStreak = 60;
+		Big.Level = 20;
+		Big.Wave = 20;
+		Big.RespawnsUsed = 0;
+		Disk.Now += 1000;
+		Store.BeginMatch(42, "arena_solo_complete", Hero);
+		Store.RecordMatch(EBSMatchResult::Won, Big);
+		for (const FBSMetaObjective& Goal : Store.GetLastReport().Accomplished)
+		{
+			bDone = true;
+			BS_TRUE("il était en cours", std::find(Before.begin(), Before.end(), Goal.Id) != Before.end());
+			BS_FALSE("accompli : plus affiché", Shown(Goal.Id));
+		}
+		BS_EQ("toujours trois objectifs", BSCoreMenuBridge::ToMenu(Store, &NameOfHero).Objectives.Num(), 3);
+		if (bDone) { break; }
+	}
+	BS_TRUE("un objectif accompli", bDone);
 	BS_PASS;
 }
 

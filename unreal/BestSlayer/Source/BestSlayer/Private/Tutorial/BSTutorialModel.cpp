@@ -270,6 +270,21 @@ FBSMenuColor BSTutorial::LessonColor(EBSTutorialLesson Lesson)
 	return BSMenuTint::SteelLight;
 }
 
+FString FBSTutorialMoves::Read(const FString& Tag, bool bReturnCut, int32 Dummy, float Now)
+{
+	const bool bSameSwing = Struck.Num() > 0 && Tag == LastTag && Now - LastAt <= SameSwingS && !Struck.Contains(Dummy);
+	if (!bSameSwing)
+	{
+		const TArray<FString> Links = Moves.Read(Tag, bReturnCut, Now);
+		LastTag = Tag;
+		LastName = Links.Num() > 0 ? Links[0] : Tag; // le rappel de lame, lu en premier, l'emporte
+		LastAt = Now;
+		Struck.Reset();
+	}
+	Struck.Add(Dummy);
+	return LastName;
+}
+
 TArray<FString> BSTutorial::EventsOfHit(const FString& Tag)
 {
 	TArray<FString> Out;

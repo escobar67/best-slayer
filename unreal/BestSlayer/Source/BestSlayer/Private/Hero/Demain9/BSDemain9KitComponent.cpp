@@ -34,8 +34,6 @@ namespace
 	constexpr double D9WallGap = 0.08;
 	constexpr double D9FloorUp = 0.5;
 	constexpr double D9FloorDown = 6.0;
-	/** Un ennemi qui colle le héros ne le laisse pas traversable plus longtemps que ça (ticks). */
-	constexpr int32 D9PassThroughMaxWait = 30;
 
 	/**
 	 * Premier décor touché (m). Comme Godot, ignore la forme qui contient déjà le départ : sinon un héros collé à un
@@ -199,6 +197,12 @@ void UBSDemain9KitComponent::ApplyConfig(const FBSDemain9Config& InConfig)
 	Kick.OutS = Presentation.KickOutS;
 	bConfigured = true;
 
+	// Le héros ne bute que sur le décor, jamais sur un combattant (Godot : masque du décor seul). Les coups cherchent par
+	// type d'objet : cette réponse ne les change pas
+	if (Character.IsValid() && Character->GetCapsuleComponent())
+	{
+		Character->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	}
 	UCharacterMovementComponent* Cmc = Character.IsValid() ? Character->GetCharacterMovement() : nullptr;
 	if (!Cmc)
 	{
@@ -349,7 +353,6 @@ void UBSDemain9KitComponent::StepSimulation()
 		Kit.NotifyInterrupted();
 	}
 
-	SetPassThrough(Kit.IsDashing() || Kit.IsLunging() || Kit.IsDiving() || Kit.IsCasting());
 	if (TickMove.bTeleport)
 	{
 		// Fin de l'ultime : retour au point d'incantation sans collision (Godot `global_position =`)
@@ -912,53 +915,6 @@ int32 UBSDemain9KitComponent::BlockProjectilesInBox(const FVector& OriginFeet, c
 	return 0; // Bastion de Brèche : sans objet pour Demain-9
 }
 
-bool UBSDemain9KitComponent::OverlapsTarget() const
-{
-	const UCapsuleComponent* Capsule = Character.IsValid() ? Character->GetCapsuleComponent() : nullptr;
-	if (!Capsule)
-	{
-		return false;
-	}
-	const FVector Feet = FeetMeters();
-	const float HeroRadius = Capsule->GetScaledCapsuleRadius() / static_cast<float>(D9Cm);
-	const double HeroHeight = 2.0 * Capsule->GetScaledCapsuleHalfHeight() / D9Cm;
-	TArray<FCandidate> Near;
-	Gather(Feet, HeroRadius, false, Near);
-	for (const FCandidate& T : Near)
-	{
-		const double Reach = HeroRadius + T.Radius;
-		if ((T.Feet - Feet).SizeSquared2D() < Reach * Reach && T.Feet.Z < Feet.Z + HeroHeight && T.Feet.Z + T.Height > Feet.Z)
-		{
-			return true;
-		}
-	}
-	return false;
-}
-
-void UBSDemain9KitComponent::SetPassThrough(bool bPass, bool bForce)
-{
-	UCapsuleComponent* Capsule = Character.IsValid() ? Character->GetCapsuleComponent() : nullptr;
-	if (bPass)
-	{
-		PassThroughWait = 0;
-	}
-	if (!Capsule || bPass == bPassThrough)
-	{
-		return;
-	}
-	if (!bPass && !bForce && PassThroughWait < D9PassThroughMaxWait && OverlapsTarget())
-	{
-		++PassThroughWait; // redevenir solide dans un ennemi éjecterait le héros : on attend d'en être sorti
-		return;
-	}
-	if (bPass)
-	{
-		PawnResponseAtRest = Capsule->GetCollisionResponseToChannel(ECC_Pawn);
-	}
-	bPassThrough = bPass;
-	Capsule->SetCollisionResponseToChannel(ECC_Pawn, bPass ? ECR_Ignore : PawnResponseAtRest.GetValue());
-}
-
 FVector UBSDemain9KitComponent::MoveHero(const FVector& Delta)
 {
 	AActor* Owner = GetOwner();
@@ -969,7 +925,6 @@ FVector UBSDemain9KitComponent::MoveHero(const FVector& Delta)
 	// Pas avec collisions. L'avance des sous-ticks précédents (SubTickOffset) reste à faire par CharacterMovement :
 	// elle compte dans le point rendu au kit, mais pas dans ce déplacement (sinon elle serait faite deux fois).
 	// Les murs arrêtent le pas, pas les ennemis : l'Aller-retour les traverse (Godot : le héros ne heurte que le décor).
-	SetPassThrough(true);
 	Owner->SetActorLocation(Owner->GetActorLocation() + Delta * D9Cm, true);
 	return FeetMeters() + SubTickOffset;
 }
@@ -1038,6 +993,7 @@ float UBSDemain9KitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Info.Health = GetHealth();
 		Info.MaxHealth = GetMaxHealth();
 		Info.Source = Source;
+		Info.Trauma = R.Trauma;
 		OnHeroHurtBP.Broadcast(Info);
 	}
 	// Après l'armure même si un bouclier a tout pris : l'orbe s'arrête et le crochet accroche, comme dans Godot
@@ -1053,7 +1009,6 @@ void UBSDemain9KitComponent::ResetKit()
 	bDeathAnnounced = false;
 	bSentAverage = false;
 	DashFov = 0.f;
-	SetPassThrough(false, true);
 	Kit.Reset();
 	++ResetCount;
 	const TArray<FBSDemain9EventData> StopEvents = Kit.GetEvents();

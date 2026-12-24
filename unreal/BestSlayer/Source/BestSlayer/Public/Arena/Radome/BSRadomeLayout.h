@@ -196,6 +196,8 @@ struct BESTSLAYER_API FBSRadomeLayout
 	/** Éclats au pied de chaque îlot (`islands > debris`). */
 	int32 IslandDebris = 6;
 	TArray<FVector2D> HeroSpawns;
+	/** Départ du premier héros, dans l'axe du dôme (radome_arena.tscn > PlayerSpawn). */
+	FVector2D SoloSpawn = FVector2D(0.0, 9.0);
 	TArray<FVector2D> EnemySpawns;
 	/** Portes des vagues (`arena_maps.json`). */
 	TArray<FVector2D> GatePoints;

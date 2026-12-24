@@ -524,8 +524,7 @@ TArray<FTransform> ABSRadomeArenaActor::GetHeroStarts() const
 
 FTransform ABSRadomeArenaActor::GetHeroStart() const
 {
-	const TArray<FTransform> Starts = GetHeroStarts();
-	return Starts.IsEmpty() ? GetActorTransform() : Starts[0];
+	return OnGround(Layout.SoloSpawn, Layout.SoloSpawn + FVector2D(0.0, -1.0));
 }
 
 TArray<FVector> ABSRadomeArenaActor::GetEnemySpawns() const

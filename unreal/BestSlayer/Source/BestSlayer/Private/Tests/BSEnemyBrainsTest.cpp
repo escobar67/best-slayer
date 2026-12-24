@@ -9,6 +9,7 @@
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
 #include "BSEnemyTestData.h"
+#include "Combat/BSHitGeometry.h"
 #include "Enemies/BSEnemyBrains.h"
 #include "Enemies/BSEnemyRules.h"
 
@@ -329,16 +330,21 @@ BS_TEST(FBSTankSlamTest, "BestSlayer.Enemies.Tank.TurnLockThenConeSlam")
 BS_TEST(FBSTankConeTest, "BestSlayer.Enemies.Tank.ConeReachAndAngle")
 {
 	const FBSTankTuning T = FBSTankTuning::FromData(BSEnemyTestData::FGetter{TEXT("tank")});
-	const float Reach = T.SlamReach();
+	const float Reach = T.SlamReach() / 100.f;
 	const float Half = FMath::DegreesToRadians(T.SlamHalfAngle);
-	const FVector Fwd(1, 0, 0);
-	const auto At = [](float Dist, float AngleRad) { return FVector(Dist * FMath::Cos(AngleRad), Dist * FMath::Sin(AngleRad), 0.0); };
-	BS_TRUE("Devant, à portée", BSEnemyRules::InWedge(Fwd, At(Reach - 10.f, 0.f), Reach, T.SlamHalfAngle));
-	BS_TRUE("Bord du cône (−2°)", BSEnemyRules::InWedge(Fwd, At(Reach * 0.5f, Half - 0.035f), Reach, T.SlamHalfAngle));
-	BS_FALSE("Hors du cône (+2°)", BSEnemyRules::InWedge(Fwd, At(Reach * 0.5f, Half + 0.035f), Reach, T.SlamHalfAngle));
-	BS_FALSE("Trop loin (+10 cm)", BSEnemyRules::InWedge(Fwd, At(Reach + 10.f, 0.f), Reach, T.SlamHalfAngle));
-	BS_FALSE("Dans le dos", BSEnemyRules::InWedge(Fwd, At(100.f, PI), Reach, T.SlamHalfAngle));
-	BS_TRUE("Hauteur ignorée", BSEnemyRules::InWedge(Fwd, FVector(100, 0, 400), Reach, T.SlamHalfAngle));
+	const float Radius = 0.4f;
+	const auto Hit = [&](float Dist, float AngleRad, float Up)
+	{
+		const FVector Feet(Dist * FMath::Cos(AngleRad), Dist * FMath::Sin(AngleRad), Up);
+		return BSHitGeometry::WedgeHits(FVector(0, 0, 0), FVector(1, 0, 0), Reach, T.SlamHalfAngle, BSEnemyRules::WedgeMinZM, BSEnemyRules::WedgeMaxZM, Feet, Radius, 1.8f);
+	};
+	BS_TRUE("Devant, à portée", Hit(Reach - 0.1f, 0.f, 0.f));
+	BS_TRUE("Le corps dépasse dans la zone", Hit(Reach + Radius - 0.1f, 0.f, 0.f));
+	BS_FALSE("Trop loin pour le corps", Hit(Reach + Radius + 0.1f, 0.f, 0.f));
+	BS_TRUE("Bord du cône", Hit(Reach * 0.5f, Half - 0.035f, 0.f));
+	BS_FALSE("Bien hors du cône", Hit(Reach * 0.8f, Half + 0.6f, 0.f));
+	BS_FALSE("Dans le dos", Hit(1.5f, PI, 0.f));
+	BS_FALSE("Sauté par-dessus", Hit(1.f, 0.f, BSEnemyRules::WedgeMaxZM + 0.1f));
 	BS_PASS;
 }
 

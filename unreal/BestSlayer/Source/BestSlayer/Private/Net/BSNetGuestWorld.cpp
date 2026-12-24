@@ -934,6 +934,7 @@ void FBSNetGuestWorld::PlayTeamSound(const FBSNetEvent& Event) const
 	{
 		UBSAudioSubsystem::Cue(W, Heard.Name, At, Heard.Who, (Heard.Flags & FBSNetSound::Boss) != 0, bPlaced);
 	}
+	ABSVfxWorld::BossCorpse(W, Heard.Name, At, FMath::Min(Heard.Shake, 1.f)); // chute d'un boss : même poussière et même gerbe que chez l'hôte
 	if (Heard.Shake > 0.f)
 	{
 		if (UBSBossStage* Stage = W->GetSubsystem<UBSBossStage>()) { Stage->AddShake(Heard.Shake); }

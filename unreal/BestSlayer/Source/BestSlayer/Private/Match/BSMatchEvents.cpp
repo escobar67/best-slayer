@@ -724,12 +724,13 @@ FString FBSEventDirector::Buy(const FBSEventHero& Hero, int32 Index)
 	{
 		return Refusal;
 	}
-	if (!Ports->Spend(Hero.Slot, Cost))
+	// Donné avant de payer : un objet que le joueur ne peut plus porter ne lui prend pas son or
+	if (!Ports->GiveItem(Hero.Slot, Entry.Item))
 	{
-		return TEXT("Paiement refusé");
+		return TEXT("Tu en portes déjà le maximum");
 	}
+	Ports->Spend(Hero.Slot, Cost);
 	Entry.bSold = true;
-	Ports->GiveItem(Hero.Slot, Entry.Item);
 	FBSEventNotice& N = Notify(TEXT("bought"));
 	N.Slot = Hero.Slot;
 	N.Gold = Entry.Price;

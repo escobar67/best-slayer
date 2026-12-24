@@ -48,8 +48,8 @@ namespace BSPracticeStageDetail
 	/** Distance d'apparition d'un boss sans porte, et d'une relance (m). */
 	constexpr float BossFarM = 13.f;
 	constexpr float ReturnFarM = 9.f;
-	/** Demi-côté du sol de combat des boss (m), le même pour les deux cartes. */
-	constexpr float ArenaHalfM = 30.f;
+	/** Graine des morceaux du Grand Recycleur : deux séances donnent les mêmes places. */
+	constexpr uint64 ScrapSeed = 1;
 	/** Dépouille : elle s'enfonce, puis disparaît (s) ; mêmes temps qu'un boss de mi-parcours. */
 	constexpr float SinkFromS = 4.4f;
 	constexpr float SinkToS = 6.f;
@@ -124,7 +124,18 @@ bool ABSPracticeStage::Begin(ABSTrainingController& InPlayer)
 	if (BSWaveWorld::LoadTables(Choice, Tables))
 	{
 		Ground = MakeUnique<FBSWaveWorldGround>(GetWorld(), GetActorLocation(), Tables);
+		HalfSizeM = static_cast<float>(Tables.ArenaHalfSize);
 	}
+	FBSFlatJson Maps;
+	FBSFlatJson Waves;
+	TArray<FString> EdgeErrors;
+	BSFlatJsonLoader::LoadDataFile(TEXT("arena_maps.json"), Maps, EdgeErrors);
+	BSFlatJsonLoader::LoadDataFile(TEXT("arena_waves.json"), Waves, EdgeErrors);
+	for (const FString& Error : EdgeErrors)
+	{
+		UE_LOG(LogBestSlayer, Error, TEXT("Entraînement : %s"), *Error);
+	}
+	BossEdgeM = BSPractice::BossEdge(Maps, Waves, Arena.MapId, HalfSizeM);
 	Overlay = MakeShared<FBSPracticeOverlay>(InPlayer.GetCatalog());
 	ReadHero(*Overlay);
 	FBSTrainingShowTuning& Show = Overlay->Danger.Show;
@@ -162,6 +173,7 @@ bool ABSPracticeStage::TryStart()
 		return false;
 	}
 	bStarted = true;
+	PlaceScraps();
 	UBSProgressionSubsystem* P = GetWorld()->GetSubsystem<UBSProgressionSubsystem>();
 	// Graine fixe : deux essais donnent les mêmes cartes
 	if (P != nullptr && P->BeginRun(1, TEXT("tranche")) && P->RegisterHero(BSPracticeStageDetail::HeroSlot, Hero(), Rig->HeroId.ToString()))
@@ -219,18 +231,30 @@ FVector ABSPracticeStage::FloorAt(const FVector2D& Point) const
 	return Ground.IsValid() && Ground->FindFloor(Point, Feet) ? Feet : BSWaveWorld::ToWorld(Point, GetActorLocation());
 }
 
-FVector ABSPracticeStage::FreePoint(float DistM, const TArray<FVector2D>& Avoid, float AvoidM, bool bAway) const
+FVector ABSPracticeStage::FreePoint(float DistM, const TArray<FVector2D>& Avoid, float AvoidM, bool bAway, float BossBodyM) const
 {
 	const FVector2D Me = BSWaveWorld::ToArena(HeroFeet(), GetActorLocation());
 	const float ViewDeg = Player.IsValid() ? static_cast<float>(Player->GetControlRotation().Yaw) : 0.f;
 	FVector2D Ahead = BSWaveWorld::ToArena(HeroFeet() + FRotator(0.f, ViewDeg, 0.f).Vector() * 100.0, GetActorLocation()) - Me;
-	constexpr float Edge = BSPracticeStageDetail::ArenaHalfM - 8.f;
+	const float Edge = BSPractice::SpawnEdge(BossBodyM > 0.f ? BossEdgeM : HalfSizeM, HalfSizeM);
 	if (bAway && Avoid.Num() > 0 && FVector2D::Distance(Me, Avoid[0]) > 0.1) { Ahead = (Me - Avoid[0]).GetSafeNormal(); }
 	const auto Clear = [&Avoid, AvoidM](const FVector2D& At)
 	{
 		for (const FVector2D& Point : Avoid)
 		{
 			if (FVector2D::Distance(At, Point) < AvoidM) { return false; }
+		}
+		return true;
+	};
+	const auto Fits = [this, BossBodyM](const FVector2D& At)
+	{
+		if (!Ground.IsValid()) { return true; }
+		if (!Ground->IsFree(At)) { return false; }
+		// IsFree ne contrôle que le gabarit d'un ennemi : le tour d'un boss se vérifie en huit points
+		for (int32 Side = 0; BossBodyM > 0.f && Side < 8; ++Side)
+		{
+			const float Round = FMath::DegreesToRadians(static_cast<float>(Side) * 45.f);
+			if (!Ground->IsFree(At + FVector2D(FMath::Cos(Round), FMath::Sin(Round)) * static_cast<double>(BossBodyM))) { return false; }
 		}
 		return true;
 	};
@@ -241,7 +265,7 @@ FVector ABSPracticeStage::FreePoint(float DistM, const TArray<FVector2D>& Avoid,
 		const float Far = Try < 12 ? DistM : DistM * 0.65f;
 		const FVector2D Way(Ahead.X * FMath::Cos(Turn) - Ahead.Y * FMath::Sin(Turn), Ahead.X * FMath::Sin(Turn) + Ahead.Y * FMath::Cos(Turn));
 		const FVector2D At = Me + Way * Far;
-		if (FMath::Abs(At.X) < Edge && FMath::Abs(At.Y) < Edge && Clear(At) && (!Ground.IsValid() || Ground->IsFree(At)))
+		if (FMath::Abs(At.X) < Edge && FMath::Abs(At.Y) < Edge && Clear(At) && Fits(At))
 		{
 			return FloorAt(At);
 		}
@@ -249,6 +273,25 @@ FVector ABSPracticeStage::FreePoint(float DistM, const TArray<FVector2D>& Avoid,
 	// Encombré de partout : le centre, ou le quart de l'arène opposé à ce qu'on évite
 	const FVector2D Far = Clear(FVector2D::ZeroVector) ? FVector2D::ZeroVector : Avoid[0].GetSafeNormal() * -static_cast<double>(FMath::Max(AvoidM, Edge * 0.5f));
 	return FloorAt(Far.IsNearlyZero() && !Clear(Far) ? FVector2D(static_cast<double>(Edge) * 0.5, 0.0) : Far);
+}
+
+void ABSPracticeStage::PlaceScraps(bool bMoveHero)
+{
+	UWorld* World = GetWorld();
+	if (ABSRecyclerScraps::Find(*World) != nullptr)
+	{
+		return;
+	}
+	ACharacter* Me = Hero();
+	const auto IsHeroFree = [this]() { return Ground.IsValid() && Ground->IsFree(BSWaveWorld::ToArena(HeroFeet(), GetActorLocation())); };
+	const bool bWasFree = bMoveHero && Me != nullptr && IsHeroFree();
+	ABSRecyclerScraps::Ensure(*World, BSPracticeStageDetail::ScrapSeed, GetActorLocation(), HalfSizeM);
+	if (bWasFree && !IsHeroFree())
+	{
+		// Une épave est tombée sur lui : il est reposé à côté, jamais pris dedans
+		const FVector Beside = FreePoint(BSPracticeStageDetail::AddClearM);
+		Me->SetActorLocation(Beside + FVector(0.0, 0.0, Me->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0), false, nullptr, ETeleportType::TeleportPhysics);
+	}
 }
 
 // --- Boss ----------------------------------------------------------------------------------------------------------
@@ -263,7 +306,7 @@ void ABSPracticeStage::ClearFoes()
 	Sweep<ABSCrapaudEgg>(World);
 	Sweep<ABSRecycleurCube>(World);
 	Sweep<ABSRecycleurSaw>(World);
-	Sweep<ABSRecyclerScraps>(World); // reposées avec le prochain Grand Recycleur
+	// Les épaves restent : un Grand Recycleur renvoyé rend les siennes, comme à sa mort (UBSBossStage)
 	BSWaveWorld::ClearHazards(World);
 	Boss.Reset();
 	Corpse.Reset();
@@ -334,13 +377,22 @@ void ABSPracticeStage::Summon(const FString& InBossId)
 		return;
 	}
 	Dismiss();
+	if (const ABSRecyclerScraps* Held = ABSRecyclerScraps::Find(*GetWorld()); Held != nullptr && (!Held->IsSolid() || Held->IsActorTickEnabled()))
+	{
+		// Un Recycleur les tient encore, ou elles volent (leur tick ne tourne qu'en vol) : elles reprennent leurs places d'un
+		// coup, au lieu de retomber sur le boss appelé
+		Sweep<ABSRecyclerScraps>(GetWorld());
+	}
+	// Le Grand Recycleur reprend aussitôt ses morceaux : le héros n'a pas à être décalé
+	PlaceScraps(InBossId != TEXT("grand_recycleur")); // avant de chercher la place du boss : il n'apparaît pas dans une épave
 	// La porte défoncée par le Contremaître précédent se referme : son entrée se rejoue en entier
 	if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->RepairDoor(); }
+	const ABSBossBase* Default = CastChecked<ABSBossBase>(Class->GetDefaultObject());
+	const float BodyM = Default->GetCapsuleComponent()->GetUnscaledCapsuleRadius() * 0.01f;
 	const bool bDoor = InBossId == TEXT("contremaitre") && Door.IsValid();
-	const FVector Feet = bDoor ? FloorAt(BSWaveWorld::ToArena(Door->GetActorLocation(), GetActorLocation())) : FreePoint(BossFarM, {BSWaveWorld::ToArena(HeroFeet(), GetActorLocation())}, 6.f);
+	const FVector Feet = bDoor ? FloorAt(BSWaveWorld::ToArena(Door->GetActorLocation(), GetActorLocation())) : FreePoint(BossFarM, {BSWaveWorld::ToArena(HeroFeet(), GetActorLocation())}, 6.f, false, BodyM);
 	const FVector Look = (HeroFeet() - Feet).GetSafeNormal2D();
 	const float YawDeg = static_cast<float>(Look.Rotation().Yaw);
-	const ABSBossBase* Default = CastChecked<ABSBossBase>(Class->GetDefaultObject());
 	const FTransform Xf(FRotator(0.f, YawDeg, 0.f), Feet + FVector(0.0, 0.0, Default->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() + 2.0));
 	ABSBossBase* Spawned = GetWorld()->SpawnActorDeferred<ABSBossBase>(Class, Xf, this, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 	if (Spawned == nullptr)
@@ -350,7 +402,7 @@ void ABSPracticeStage::Summon(const FString& InBossId)
 	// Une graine par appel : les enchaînements changent d'un essai à l'autre, dans le même ordre à chaque lancement
 	Spawned->AISeed = NextSeed++;
 	Spawned->ArenaCenter = GetActorLocation();
-	Spawned->ArenaHalfSizeM = ArenaHalfM;
+	Spawned->ArenaHalfSizeM = BossEdgeM;
 	Spawned->bFinalBoss = false;
 	Spawned->bAllowPhaseTimer = false;
 	const UGameInstance* Game = GetGameInstance();
@@ -423,7 +475,7 @@ void ABSPracticeStage::HandleAdds(ABSBossBase* Caller, FName Type, const TArray<
 	const FVector2D Me = BSWaveWorld::ToArena(HeroFeet(), GetActorLocation());
 	for (const FVector& Point : Points)
 	{
-		FVector2D At = BSPractice::AddPoint(BSWaveWorld::ToArena(Point, GetActorLocation()), Me, AddClearM, ArenaHalfM - 2.f);
+		FVector2D At = BSPractice::AddPoint(BSWaveWorld::ToArena(Point, GetActorLocation()), Me, AddClearM, BossEdgeM - 2.f);
 		TArray<FVector2D> Taken;
 		for (const FAdd& Before : Adds) { Taken.Add(Before.Order.At); }
 		const bool bTaken = Taken.ContainsByPredicate([&At](const FVector2D& Other) { return FVector2D::Distance(At, Other) < AddApartM; });
@@ -497,17 +549,20 @@ void ABSPracticeStage::WatchFall(float Dt)
 		const float Power = Falls[0].Power;
 		Falls.RemoveAt(0);
 		PlayAt(TEXT("boss_corpse_fall"), FallAt);
+		ABSVfxWorld::BossCorpse(this, TEXT("boss_corpse_fall"), FallAt, Power);
 		if (UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>()) { Shaker->AddShake(FallShake * Power); }
 		if (UBSMatchHeroRig* Rig = HeroRig()) { Rig->RumbleBy(FallShake * Power); }
 		if (Falls.Num() == 0)
 		{
 			PlayAt(TEXT("boss_corpse_rumble"), FallAt);
+			ABSVfxWorld::BossCorpse(this, TEXT("boss_corpse_rumble"), FallAt);
 			ChimeAt = DeathAge + ChimeDelayS;
 		}
 	}
 	if (ChimeAt >= 0.f && DeathAge >= ChimeAt)
 	{
 		PlayCue(TEXT("boss_victory"));
+		ABSVfxWorld::BossCorpse(this, TEXT("boss_victory"), FallAt);
 		DeathAge = ChimeAt = -1.f;
 	}
 }
@@ -527,7 +582,7 @@ void ABSPracticeStage::WatchBoss()
 		return;
 	}
 	const FVector Gap = Body->GetActorLocation() - GetActorLocation();
-	if (Gap.Z < -800.0 || Gap.Size2D() > (BSPracticeStageDetail::ArenaHalfM + 15.f) * 150.0)
+	if (Gap.Z < -800.0 || Gap.Size2D() > (BossEdgeM + 15.f) * 150.0)
 	{
 		const FVector Feet = FloorAt(FVector2D::ZeroVector);
 		Body->SetActorLocation(Feet + FVector(0.0, 0.0, Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0), false, nullptr, ETeleportType::TeleportPhysics);

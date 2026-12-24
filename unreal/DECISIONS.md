@@ -200,7 +200,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **HF-10. La touche Interagir du joueur ferme la forge avant tout raccourci de menu**, sauf flèches, Entrée, Échap et leurs pareils à la manette.
 - **HF-11. L'atelier se range seul 5 s après le dernier objectif** ; le guide propose aussi « Arrêter l'entraînement ». Ses consignes citent les touches réglées.
 - **HF-12. Allée de six vasques et filets de bronze** du départ à la Porte, qui s'ouvre sur une nuit étoilée : la cour vide manquait d'un axe.
-- **HF-13. Panneau « Maîtrise » détaillé non porté** : la méta-progression n'existe pas encore sous Unreal ; la stèle en garde le résumé.
+- **HF-13. Le panneau « Maîtrise » de Godot est dans la stèle des Records** (onglet Progression) : objectifs en cours du profil, titre porté et son bouton, trois derniers déblocages. L'onglet Statistiques garde les totaux et le tableau par héros ; ses défaites ne comptent pas les abandons, affichés à part.
 - **HF-14. Prix hors de portée écrits en rouille sur la ligne** (icône et montant manquant), pour ne plus ouvrir chaque fiche.
 - **HF-15. Feux du hub vivants** : langues et braises redessinées à chaque image, foyer de forge près de l'établi. Pas de crépitement : aucun son de feu dans le jeu.
 - **HF-16. Le hub joue l'ambiance de la Cour des Astres**, quelle que soit l'arène chargée dessous.
@@ -334,6 +334,9 @@ Décidé par le fil « Porter le tutoriel et l'entraînement » (2026-12-23), co
 - **T-28. Le troisième coup lancé vers un mannequin à moins de 8 m finit l'étape « combo »**, qu'il touche ou non, pour les quatre héros, une fois « Frapper un mannequin » validé. Dos tourné, il ne compte pas. Le finisher de Sévère s'écarte et rate la cible de près (portée gardée, D-03) : l'étape restait bloquée, et la zone rouge derrière elle.
 - **T-29. La leçon des cartes suit le réglage « niveaux en réserve »** : touche à presser (C, LB ou celle du joueur) s'il est allumé, pause s'il est éteint.
 - **T-30. Quelques textes propres à Unreal** (`BSTutorial::Phrase`) : « Tutoriel · héros », « Tutoriel terminé ! », récompense de la Faille, « dégâts/s · 5 s ». `fr.po`, commun avec Godot, ne change pas.
+- **T-31. Les épaves du Recycleur restent toute la séance d'entraînement** (T12), comme dans Godot, aux mêmes places à chaque séance (graine fixe, comme les cartes). Le renvoyer les fait retomber autour de lui, comme à sa mort. Si un boss est appelé avant la fin de cette retombée, elles reprennent d'un coup leurs places de départ : elles ne tombent pas sur lui. Un héros pris dans une épave qu'on pose est décalé à côté.
+- **T-32. À l'Entraînement, rien n'est posé à moins de 4 m du bord** : un boss, à 18,5 m du centre au plus en Fonderie, 16 m au Radôme, 23 m dans la Cour ; un héros relancé, 18,5, 24,5 et 23 m. Le Contremaître, lui, arrive par sa porte.
+- **T-33. Un coup qui touche plusieurs mannequins du tutoriel porte partout le même nom** d'enchaînement (T13).
 
 ## 7. Effets visuels (`Vfx/BSAaa*`)
 
@@ -569,3 +572,18 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-46. Le nom choisi remplace « J2 »** dans la liste d'équipe et sur les signaux ; sans nom, « J2 » reste. Un signal d'allié s'entend chez tous.
 - **N-47. IPv6 sous Windows : parade.** Si la prise « toutes les adresses » est refusée parce qu'IPv4 tient déjà le port, l'hôte lie une prise à chacune de ses adresses IPv6 publiques (6 au plus) et répond à chaque joueur par celle où il est arrivé.
 - **N-48. L'hôte qui quitte termine la partie** : l'écran dit « Partie terminée » ; « Connexion perdue » reste pour les vraies pannes. À terre, un invité lit la même phrase que l'hôte. Le bilan de fin tutoie (`fr.po` vouvoie encore, à corriger côté Godot).
+
+## 10. Alignement final sur Godot
+
+Tranché le 2026-12-24 par le fil « Réécrire Best Slayer sous Unreal », à partir de la comparaison du contrôle AAA (E73 à E89, B29 à B36, C50 à C55, H62, H63).
+
+- **G-01. Les héros traversent les ennemis, pas les cubes du Grand Recycleur** (E73).
+- **G-02. Un boss change de cible comme un ennemi** (B29) : distance, coups récents, dégâts, garde de Brèche. Jamais pendant une préparation ou un coup.
+- **G-03. Un mur arrête toute zone de dégâts** (E75, C52), ondes et sauts de boss compris. Seules passent les attaques listées dans `area_cover.exempt_tags`.
+- **G-04. Le crochet du Contremaître traverse le décor** (B32), comme dans Godot : il frappe tout le couloir annoncé.
+- **G-05. Les deux boss d'un Double Boss entrent ensemble** (B31). Le second sort de terre ; la porte et la caméra restent au premier.
+- **G-06. Un objet déjà au maximum ne s'achète pas** (E88) : refus, or gardé.
+- **G-07. La manette vibre de la force de la secousse**, une fois par coup et non par cible (C50). Règle étendue aux quatre héros.
+- **G-08. L'XP d'un ennemi est arrondie avant le multiplicateur d'Élite** (E82), comme Godot.
+- **G-09. Fin de vague par un allié : 40 % de la secousse, sans arrêt sur image** (E89).
+- **G-10. L'Astrarique fermée le dit dans sa barre de vie** (B34) : voile violet, hachures, « PROTÉGÉE · DÉGÂTS ×0,1 », puis « OUVERTE ! FRAPPE ». Le mot sous la jauge de déséquilibre disparaît.

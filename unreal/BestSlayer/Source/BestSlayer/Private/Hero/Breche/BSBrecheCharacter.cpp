@@ -18,6 +18,11 @@ bool ABSBrecheCharacter::IsTargetable() const
 	return Breche && Breche->IsConfigured() && !Breche->IsDead();
 }
 
+bool ABSBrecheCharacter::IsHoldingGuard() const
+{
+	return Breche && Breche->IsGuarding();
+}
+
 float ABSBrecheCharacter::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
 {
 	FBSEnemyHitPacket Packet;

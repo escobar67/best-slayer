@@ -367,6 +367,10 @@ void UBSHeroItemsComponent::HandleBrecheEvent(const FBSBrecheEventInfo& Info)
 	{
 		bRempartFinisher = Info.Step == 2;
 	}
+	else if (Info.Kind == EBSBrecheEventKind::SkillThrow && Info.Step == 0)
+	{
+		if (IsReady()) { Feed->NoteSkillRecast(); } // relancé à la main : compte comme une compétence (`hero_skill.gd`), pas en fin de garde
+	}
 	else if (Info.Kind == EBSBrecheEventKind::AttackCancelled)
 	{
 		bRempartFinisher = false;

@@ -64,7 +64,8 @@ public:
 	virtual void OpenRewardOffer(int32 Slot, const FString& MinRarity) = 0;
 	/** Objets de l'étal, tirés dans Rng (rareté minimale, jamais d'Unique). */
 	virtual TArray<FBSItemDef> DrawMerchantItems(int32 Slot, const FString& MinRarity, int32 Count, FBSGameRng& Rng) = 0;
-	virtual void GiveItem(int32 Slot, const FBSItemDef& Item) = 0;
+	/** Faux si le joueur ne peut plus porter cet objet (maximum atteint). */
+	virtual bool GiveItem(int32 Slot, const FBSItemDef& Item) = 0;
 	/** Ennemis achetés avec BudgetMult × le budget de la vague Wave (WaveComposer.compose, flux Rng). */
 	virtual TArray<FBSAmbushEntry> ComposeDanger(int32 Wave, float BudgetMult, FBSGameRng& Rng) = 0;
 	/** Gains de la source « chest », tirés pour ce joueur (non crédités). */

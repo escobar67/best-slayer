@@ -148,10 +148,11 @@ namespace BSVfxTestKit
 		case 86: FantassinMarkSet(S, C, Zero, P, 3); FantassinCracks(S, C, P, 40.f, 180.f, FVector(-400, 100, 200), 3, 3, 7); return true;
 		case 87: { const FLinearColor Teal(0.2f, 1.f, 0.8f); for (const TCHAR* Kind : {TEXT("slam"), TEXT("rift"), TEXT("echo"), TEXT("rise"), TEXT("embers"), TEXT("fall"), TEXT("dust")}) { HeroStage(S, C, Kind, Zero, Fwd, Teal, true); } return true; }
 		case 88: AstralLine(S, C, Zero, Fwd, 1400.f, 1.5f); return true;
+		case 89: CorpseFall(S, C, Zero, 0.6f, 2.f, false); CorpseFall(S, C, Zero, 0.f, 2.f, true); CorpseReward(S, C, Zero, 2.f); return true;
 		default: return false;
 		}
 	}
-	const int32 RecipeCount = 89;
+	const int32 RecipeCount = 90;
 }
 
 BS_TEST(FBSVfxMarksLayerTest, "BestSlayer.Vfx.Fantassin.MarksHaveTheirOwnLayer")
@@ -358,6 +359,29 @@ BS_TEST(FBSVfxAllTest, "BestSlayer.Vfx.Recipes.AllLiveAndDie")
 		for (const FString& K : Sheet->Missing) { std::printf("    clé absente : %s\n", std::string(*K).c_str()); }
 #endif
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxCorpseTest, "BestSlayer.Vfx.Boss.CorpseDustThenGold")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	FBSVfxSim Weak = BSVfxTestKit::Sim(C);
+	BSVfxRecipes::CorpseFall(Weak, C, BSVfxTestKit::Zero, 0.4f, 2.f, false);
+	const int32 Puffs = Weak.Count(EBSVfxPart::Dust);
+	BS_TRUE("Chaque choc lève de la poussière et des éclats", Puffs >= 8 && Weak.Count(EBSVfxPart::Chunk) >= 10);
+	FBSVfxSim Last = BSVfxTestKit::Sim(C);
+	BSVfxRecipes::CorpseFall(Last, C, BSVfxTestKit::Zero, 0.f, 2.f, true);
+	BS_TRUE("Le dernier lance la vague", Last.Count(EBSVfxPart::Dust) > 3 * Puffs);
+	BS_EQ("Aucune onde de danger", Last.GetWaves().Num(), 0);
+	BS_EQ("Aucune marque au sol", Last.GetCraters().Num(), 0);
+	BS_EQ("La poussière n'a pas de lumière", Last.GetLights().Num(), 0);
+	BSVfxTestKit::Run(Last, 3.f);
+	BS_TRUE("Tout retombe", Last.IsEmpty());
+	FBSVfxSim Gold = BSVfxTestKit::Sim(C);
+	BSVfxRecipes::CorpseReward(Gold, C, BSVfxTestKit::Zero, 2.f);
+	BS_TRUE("Gerbe dorée", Gold.Count(EBSVfxPart::Ember) >= 15 && Gold.Count(EBSVfxPart::Flare) == 1);
+	BS_TRUE("De l'or, pas du feu", C.Corpse.Reward.G > 0.5f && C.Corpse.Reward.R > C.Corpse.Reward.G);
 	BS_PASS;
 }
 
