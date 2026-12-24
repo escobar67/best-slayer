@@ -8,4 +8,4 @@ Diffs `159d77cd` et `8239523d` lus en entier, planche `mort-boss.png` regardée.
 - **V91 tenu** : la vague est continue et inégale, l'or se détache de la poussière, étoile brève.
 - **R75 partiel** : variantes et recul entier chez l'invité. L'identifiant d'aspect (`LookId`) n'est pas encore envoyé : hôte et invité ne voient pas le même aspect.
 
-Verdicts attendus par l'intégration : PR 553 (Fonderie, `720433a8`), **fusion conseillée** (`20-fonderie-pr553.md`). PR 551 (effets, `6dd1d793`) : relecture en cours. Sons de `e84a6506` : S45 à corriger (`21-sons-manquants.md`).
+Verdicts attendus par l'intégration : PR 553 (Fonderie, `720433a8`), **fusion conseillée** (`20-fonderie-pr553.md`). PR 551 (effets, `6dd1d793`) : **fusion conseillée** (`23-effets-pr551.md`). Sons de `e84a6506` : S45 à corriger (`21-sons-manquants.md`).

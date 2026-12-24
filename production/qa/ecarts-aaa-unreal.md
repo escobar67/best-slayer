@@ -116,6 +116,7 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Fonderie, `720433a8` (PR 553) | **7** | R66, R67, R47 tenus, fusion conseillée ; R44 partiel |
 | Corps des ennemis, `45e1d7cd` (PR 552) | **7** | R69, R70, R71 tenus, fusion conseillée ; R75 : chez l’invité, tous pris pour des Élites |
 | Sons manquants, `a4ce9772` | **7** | S14, S16, U11 tenus ; S11 partiel (S45 : la boucle de la Faille peut rester) |
+| Effets, `6dd1d793` (PR 551) | **7**, zones 6,5 | V85 à V88 tenus, fusion conseillée ; V63, V69, V79, V30 partiels ; V92 à V96 |
 | Fonderie, `287945f9` (PR 544) | **7** | R48, R49, R50, R52, R53 tenus, fusion conseillée |
 
 **Tour 15, 2026-12-24** (`unreal-aaa-2026-12-24-tour15/`) :
@@ -413,12 +414,12 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U87](unreal-aaa-2026-12-24-tour16/8-interface.md) | Temps restant de la vague et nom de la vague spéciale jamais affichés | Interface | certain |  | partiel : reste U100 et l’invité (fc763026) |
 | [U88](unreal-aaa-2026-12-24-tour16/8-interface.md) | Portes de la vague suivante sans repère hors écran | Interface | certain |  | partiel : tenu en solo et chez l’hôte, manque chez l’invité (fc763026) |
 | [V28](unreal-aaa-2026-12-23-tour7/5-effets.md) | Un coup paré montre aussi une blessure | Effets | certain |  | partiel : deux fuites (V37) (5a08bca6) |
-| [V30](unreal-aaa-2026-12-23-tour7/5-effets.md) | Zones de danger aux contours encore circulaires | Effets | certain |  | partiel : ni plein ni plat, couronne encore très remplie juste avant le coup (8750e1af) |
-| [V63](unreal-aaa-2026-12-23-tour12/3-effets.md) | Beaucoup plus de triangles pour les pierres, coût jamais mesuré | Effets | certain |  | partiel : onde de boss 3714 triangles, disque de Brèche 1932 (8750e1af) |
-| [V69](unreal-aaa-2026-12-24-tour13/2-effets.md) | En foule, le coup du Tank disparaît sous les coups du héros | Effets | certain |  | partiel : 1019 pixels brûlés dans la scène de référence, 2924 pour 2500 visés dans la seconde (8750e1af) |
-| [V79](unreal-aaa-2026-12-24-tour15/2-cour.md) | Zones de danger : réglage de jour de Godot non porté | Effets | probable |  | ouvert |
-| [V85](unreal-aaa-2026-12-24-tour16/6-objets.md) | Montée de niveau sans effet autour du héros | Effets | certain |  | ouvert |
+| [V30](unreal-aaa-2026-12-23-tour7/5-effets.md) | Zones de danger aux contours encore circulaires | Effets | certain |  | partiel : contours complets assumés (FX-112), à juger en jeu (6dd1d793) |
+| [V63](unreal-aaa-2026-12-23-tour12/3-effets.md) | Beaucoup plus de triangles pour les pierres, coût jamais mesuré | Effets | certain |  | partiel : onde de boss 2486 triangles, coût en ms à mesurer sur le PC (6dd1d793) |
+| [V69](unreal-aaa-2026-12-24-tour13/2-effets.md) | En foule, le coup du Tank disparaît sous les coups du héros | Effets | certain |  | partiel : pic à 2666 pixels brûlés pour 2500 visés, 2 images (6dd1d793) |
+| [V79](unreal-aaa-2026-12-24-tour15/2-cour.md) | Zones de danger : réglage de jour de Godot non porté | Effets | probable |  | partiel : reste V92 (bleu) (6dd1d793) |
 | [V89](unreal-aaa-2026-12-24-tour16/10-coop.md) | L'impact d'un allié s'affiche avant son geste chez l'invité | Réseau et coop | certain |  | ouvert |
+| [V92](unreal-aaa-2026-12-24-tour16/23-effets-pr551.md) | De jour, une zone bleue se fond dans le sol bleuté | Effets | probable |  | ouvert |
 | [E09](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Corps en aplat uni et ennemis noyés dans l'ombre | Effets | certain |  | à revoir en jeu |
 | [B04](unreal-aaa-2026-12-22/4-boss.md) | La zone dessinée est plus petite que la zone qui frappe | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [B05](unreal-aaa-2026-12-22/4-boss.md) (= S03) | Pas de présence sonore continue | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
@@ -634,6 +635,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [V81](unreal-aaa-2026-12-24-tour16/3-fantassin.md) | Fantassin : les dégâts de ses objets n'ont pas de chiffre | Effets | certain |  | revérifié dans le code, à voir en jeu (1a80db8c) |
 | [V82](unreal-aaa-2026-12-24-tour16/3-fantassin.md) | Chiffres de dégâts sans couleur de type ni gris « réduit » | Effets | certain |  | revérifié dans le code, à voir en jeu (1a80db8c) |
 | [V84](unreal-aaa-2026-12-24-tour16/5-deroule.md) | La marque d'arrivée ne dit plus quel ennemi vient | Effets | certain |  | revérifié dans le code, à voir en jeu (1a80db8c) |
+| [V85](unreal-aaa-2026-12-24-tour16/6-objets.md) | Montée de niveau sans effet autour du héros | Effets | certain |  | revérifié dans le code, à voir en jeu (6dd1d793) |
 
 ### P3 : détail
 
@@ -666,10 +668,11 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U98](unreal-aaa-2026-12-24-tour16/14-records-pr549.md) | La barre de Maîtrise ne correspond pas à son chiffre | Sauvegarde et réglages | certain |  | ouvert |
 | [U99](unreal-aaa-2026-12-24-tour16/17-integration-boss-partie.md) | Réserve d'offres de l'invité : le niveau passe avant le boss, et le titre peut mentir | Réseau et coop | certain |  | ouvert |
 | [V80](unreal-aaa-2026-12-24-tour15/5-pvp.md) | Débordement : restes d'attaque du Contremaître à l'écran de fin | PvP | probable |  | ouvert |
-| [V86](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Chiffres de dégâts posés sur le héros et entre eux | Effets | certain |  | ouvert |
-| [V87](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Effets secondaires réduits plus tôt | Effets | certain |  | ouvert |
-| [V88](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Mort d'Élite sans ampleur propre | Effets | certain |  | ouvert |
 | [V90](unreal-aaa-2026-12-24-tour16/10-coop.md) | Les effets d'objets d'un allié manquent chez l'invité | Réseau et coop | certain |  | ouvert |
+| [V93](unreal-aaa-2026-12-24-tour16/23-effets-pr551.md) | Un chiffre qui grossit recouvre son voisin | Effets | certain |  | ouvert |
+| [V94](unreal-aaa-2026-12-24-tour16/23-effets-pr551.md) | Le tri des effets en surcharge ne se déclenche presque plus | Effets | probable |  | ouvert |
+| [V95](unreal-aaa-2026-12-24-tour16/23-effets-pr551.md) | Plusieurs niveaux d'un coup : le même effet empilé brûle en blanc | Effets | certain |  | ouvert |
+| [V96](unreal-aaa-2026-12-24-tour16/23-effets-pr551.md) | En coop, l'invité ne voit pas ses alliés monter de niveau | Effets | certain |  | ouvert |
 | [B34](unreal-aaa-2026-12-24-tour16/4-boss.md) | Barre de l'Astrarique fermée trop discrète | Intégration | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
 | [B35](unreal-aaa-2026-12-24-tour16/4-boss.md) | Mort de l'Astrarique : le son de Faille qui se referme manque | Intégration | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
 | [B36](unreal-aaa-2026-12-24-tour16/4-boss.md) | Zones des boss sans limite de hauteur | Intégration | probable |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
@@ -800,6 +803,9 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [V75](unreal-aaa-2026-12-24-tour14/3-effets.md) | Signaux de charge de Sévère et du Fantassin encore affaiblis | Effets | certain |  | revérifié dans le code, à voir en jeu (8750e1af) |
 | [V76](unreal-aaa-2026-12-24-tour14/3-effets.md) | Jet du Fissureur, soin ennemi et Volant baissés comme un coup du héros | Effets | certain |  | revérifié dans le code, à voir en jeu (8750e1af) |
 | [V83](unreal-aaa-2026-12-24-tour16/3-fantassin.md) | Le corps du héros ne s'éclaire plus quand il est touché | Effets | certain |  | revérifié dans le code, à voir en jeu (1a80db8c) |
+| [V86](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Chiffres de dégâts posés sur le héros et entre eux | Effets | certain |  | revérifié dans le code, à voir en jeu (6dd1d793) |
+| [V87](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Effets secondaires réduits plus tôt | Effets | certain |  | revérifié dans le code, à voir en jeu (6dd1d793) |
+| [V88](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Mort d'Élite sans ampleur propre | Effets | certain |  | revérifié dans le code, à voir en jeu (6dd1d793) |
 | [V91](unreal-aaa-2026-12-24-tour16/17-integration-boss-partie.md) | Mort de boss : vague en taches et or trop mince | Effets | probable |  | revérifié dans le code, à voir en jeu (8239523d) |
 
 ## Notes de vérification
