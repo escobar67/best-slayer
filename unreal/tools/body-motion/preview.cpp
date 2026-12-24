@@ -123,7 +123,11 @@ int main(int Argc, char** Argv)
 		[](double T) { return FVector(0.0, T < 1.0 ? 7.0 : 2.45, 0.0); }, {0.05, 0.16, 0.28, 0.46, 0.6}});
 	// Le Faucheur recule : l'ancien lecteur jouait sa marche avant
 	Run({"3-faucheur-recul", "enm_faucheur_tripo_rig", "faucheur", 1.0, "", 1.0, Loop("move", 1.0), Forward(-2.6), {0.0, 0.1, 0.2, 0.3, 0.4}});
-	Run({"7-contremaitre-marche", "bos_contremaitre_robot", "contremaitre", 3.15, "", 2.0, Loop("move", 1.0), Forward(2.8), {0.0, 0.2, 0.4, 0.6, 0.8}});
+	// Mêmes images que la planche 1, vues d'au-dessus de l'épaule comme en jeu (render.py place la caméra)
+	Run({"1b-breche-camera", "breche", "breche", 1.075, "course", 1.2, Loop("Walk_Loop", 1.65), Forward(5.9), {0.0, 0.16, 0.32}});
+	Run({"7-mere-crachat", "bos_mere_crachat_tripo", "mere_crachat", 1.75, "", 2.0, Loop("move", 1.0), Forward(2.4), {0.05, 0.3, 0.55}});
+	Run({"8-recycleur-lent", "bos_grand_recycleur_tripo", "grand_recycleur", 2.1, "", 2.0, Loop("move", 0.5), Forward(0.8), {0.0, 0.4, 0.8, 1.2, 1.6}});
+	Run({"9-contremaitre-marche", "bos_contremaitre_robot", "contremaitre", 3.15, "", 2.0, Loop("move", 1.0), Forward(2.8), {0.0, 0.2, 0.4, 0.6, 0.8}});
 
 	// Annonce : tout le contour (avant), puis le membre qui frappe ; la lumière monte vers la pointe
 	const struct { const char* Model; const char* Id; double Amount; } Calls[] = {{"enm_faucheur_tripo_rig", "faucheur", 0.35}, {"enm_faucheur_tripo_rig", "faucheur", 0.95},
@@ -171,8 +175,8 @@ int main(int Argc, char** Argv)
 		for (int K = 0; K < 90; ++K) { Rig.Play("ual__Sword_Idle", true); Rig.Step(1.0 / 60.0, FVector::ZeroVector); }
 		Write(Rig, "5-socle", "fantassin", 0, Mode, Rig.Pos, {}, ",\"step\":24");
 	}
-	// Coups : de face léger, de face fort, de côté fort ; rangée du haut avant le coup, rangée du bas 0,08 s après
-	const struct { FVector Push; double Power; } Hits[] = {{FVector(0, -1, 0), 1.0}, {FVector(0, -1, 0), 2.1}, {FVector(1, 0, 0), 2.1}};
+	// Coups au plus fort de leur effet : de face léger, de face fort, de côté fort ; rangée du haut avant le coup
+	const struct { FVector Push; double Power; } Hits[] = {{FVector(0, -1, 0), 1.0}, {FVector(0, -1, 0), 2.4}, {FVector(1, 0, 0), 2.4}};
 	for (int H = 0; H < 3; ++H)
 	{
 		FBodyRig Rig;
@@ -182,8 +186,14 @@ int main(int Argc, char** Argv)
 		Rig.In.HitPush = Hits[H].Push;
 		Rig.In.HitPower = Hits[H].Power;
 		++Rig.In.HitSerial;
-		for (int K = 0; K < 5; ++K) { Rig.Step(1.0 / 60.0, FVector::ZeroVector); }
-		Write(Rig, "6-coups", "enm_faucheur_tripo_rig", 1, H, Rig.Pos, {});
+		FBodyRig Peak = Rig;
+		const FVector Was = Rig.Bone("Neck");
+		for (int K = 0; K < 20; ++K)
+		{
+			Rig.Step(1.0 / 60.0, FVector::ZeroVector);
+			if ((Rig.Bone("Neck") - Was).Size() > (Peak.Bone("Neck") - Was).Size()) { Peak = Rig; }
+		}
+		Write(Peak, "6-coups", "enm_faucheur_tripo_rig", 1, H, Peak.Pos, {});
 	}
 	std::fprintf(Out, "\n]}\n");
 	std::fclose(Out);

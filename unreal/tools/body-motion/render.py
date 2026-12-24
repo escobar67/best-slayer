@@ -95,7 +95,7 @@ def body(glb, bones, rest, place):
             walk(pb)
 
 
-def announce(objects, amount, limbs):
+def announce(objects, amount, climb, limbs):
     """La formule de M_TelegraphOverlay (LIMB_LIGHT), membre calculé par sommet, contour par le matériau."""
     def step(a, b, x):
         t = min(max((x - a) / (b - a), 0.0), 1.0)
@@ -112,7 +112,7 @@ def announce(objects, amount, limbs):
                 s, e, r = Vector((a[0], -a[1], a[2])) * 0.01, Vector((a[3], -a[4], a[5])) * 0.01, a[6] * 0.01
                 t = min(max((p - s).dot(e - s) / max((e - s).length_squared, 1e-7), 0.0), 1.0)
                 n = 1 - step(0.8, 1.35, (p - s - (e - s) * t).length / r)
-                best = max(best, n * (0.25 + 0.75 * (1 - step(amount * 1.25 - 0.25, amount * 1.25, t))))
+                best = max(best, n * (0.2 + 0.8 * (1 - step(climb * 1.25 - 0.25, climb * 1.25, t))))
             near.append(best)
         posed.to_mesh_clear()
         if len(near) != len(o.data.vertices):
@@ -141,11 +141,33 @@ def announce(objects, amount, limbs):
             here.attribute_name = "limb"
             light = math_of("ADD", rim, 0.04)
             if limbs:
-                light = math_of("ADD", math_of("MULTIPLY", rim, 0.1), math_of("MULTIPLY", here.outputs["Fac"], math_of("ADD", math_of("MULTIPLY", rim, 0.9), 0.05)))
+                soft = t.nodes.new("ShaderNodeMapRange")    # l'arête seule : les pans de biais gardent leur matière
+                soft.interpolation_type = "SMOOTHSTEP"
+                soft.inputs["From Min"].default_value, soft.inputs["From Max"].default_value = 0.15, 0.6
+                t.links.new(rim, soft.inputs["Value"])
+                edge = soft.outputs["Result"]
+                light = math_of("ADD", math_of("MULTIPLY", rim, 0.1), math_of("MULTIPLY", here.outputs["Fac"], math_of("ADD", math_of("MULTIPLY", math_of("MULTIPLY", rim, edge), 0.95), 0.012)))
             t.links.new(math_of("MULTIPLY", light, 4.0 * amount), emit.inputs["Strength"])
             t.links.new(skin, add.inputs[0])
             t.links.new(emit.outputs[0], add.inputs[1])
             t.links.new(add.outputs[0], end.inputs["Surface"])
+
+
+def remparts(glb):
+    """Les remparts de Brèche au repos : place, taille et ouverture de FBSBrecheKit (WallRestSide, WallRestBack, WallHeight, WallRestOpenRad)."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=glb)
+    for o in [o for o in bpy.data.objects if o not in before]:
+        if o.type != "MESH":
+            continue
+        side = 1.0 if "RempartL" in o.name else -1.0       # sa gauche est à +X, elle regarde −Y
+        o.parent = None
+        o.rotation_mode = "XYZ"
+        o.rotation_euler = (0, 0, math.pi - side * 0.08)
+        o.scale = (1.075,) * 3
+        o.location = (side * 0.69 * 1.075, 0.18 * 1.075, 1.31 * 1.075)
+    for o in [o for o in bpy.data.objects if o not in before and o.type != "MESH"]:
+        bpy.data.objects.remove(o)
 
 
 def trail(points, place, width):
@@ -182,22 +204,27 @@ def main():
         if only and not any(sheet.startswith(o) for o in only):
             continue
         scene = reset()
-        big = 3.15 if "contremaitre" in sheet else 1.0
+        big = next((v for k, v in (("contremaitre", 3.15), ("mere", 1.75), ("recycleur", 1.9)) if k in sheet), 1.0)
+        behind = "camera" in sheet
+        if behind:                                          # corps vivant seul, vu de derrière et d'un peu plus haut
+            items = [dict(s, row=0) for s in items if s["row"] == 1]
         cols = max(s["col"] for s in items) + 1
         rows = max(s["row"] for s in items) + 1
-        gap, deep = 2.1 * big, 5.6 * big
+        gap, deep = (3.3 if "mere" in sheet else 2.1) * big, (12.6 if sheet.startswith("6") else 9.0 if "recycleur" in sheet else 5.6) * big
         for s in items:
             # Profil : le corps avance vers la droite de l'image ; coups et socle de trois quarts
             place = Vector(((s["col"] - (cols - 1) / 2) * gap, -s["row"] * deep, 0))
             turned = sheet.startswith(("4", "5", "6"))
-            turn = Matrix.Rotation(math.radians((90 if s["col"] < 2 else 0) if sheet.startswith("6") else 35 if turned else 90), 4, "Z")
+            turn = Matrix.Rotation(math.radians(180 if behind else (90 if s["col"] < 2 else 0) if sheet.startswith("6") else 35 if turned else 90), 4, "Z")
             hold = bpy.data.objects.new("pose", None)
             scene.collection.objects.link(hold)
             before = set(bpy.data.objects)
             rest = rest_of(os.path.join(os.path.dirname(sys.argv[1]), "pose", s["model"] + ".txt"))
             body(os.path.join(models, s["model"] + ".glb"), s["bones"], rest, Vector((0, 0, 0)))
+            if s["model"] == "breche":
+                remparts(os.path.join(models, "wpn_remparts_breche.glb"))
             if "glow" in s:
-                announce(set(bpy.data.objects) - before, s["glow"], s["limbs"])
+                announce(set(bpy.data.objects) - before, s["glow"], s.get("climb", s["glow"]), s["limbs"])
             for m in s["marks"]:
                 kept = [p for p in m if abs(p[1]) < gap * 48]
                 if kept:
@@ -217,9 +244,16 @@ def main():
         cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
         cam.data.type = "ORTHO"
         cam.data.clip_end = 400
-        cam.data.ortho_scale = max(cols * gap + 0.6 * big, (rows * deep * 0.45 + 2.0 * big) * W / H)
+        cam.data.ortho_scale = max(cols * gap + 0.6 * big, (rows * deep * 0.45 + (1.0 if "mere" in sheet else 2.0) * big) * W / H)
         if rows == 1:
-            cam.data.ortho_scale = 4.6
+            cam.data.ortho_scale = 6.4 if behind else 4.6
+        if behind:
+            cam.location = aim + Vector((3.2, -20, 5.2))
+            cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
+        if sheet.startswith("6"):
+            cam.location = aim + Vector((0, -20, 3.5))      # à hauteur d'homme : l'inclinaison se lit
+            cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
+            cam.data.ortho_scale = 9.0
         scene.render.resolution_x, scene.render.resolution_y = W, H
         scene.render.image_settings.file_format = "JPEG"
         scene.render.image_settings.quality = 88
