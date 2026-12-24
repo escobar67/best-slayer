@@ -18,6 +18,9 @@
   matières `DalleCour` et `JointCour`. Tests : `run.sh pvp menus hub_forge progression fonderie`. Aperçu du sol : `tools/arena/fonderie/preview.py <dossier> --debordement`.
   **Attend le PC** : MSVC ; relancer `unreal/tools/arena/build_fonderie.py` (sans lui, tout le Débordement retombe sur l'ancien décor) ; étal en plein combat
   (souris, manette), rythme de l'or. Reste : l'invité en ligne lit `StateOf`, `AccessOf`, `StampOf` et demande par `Ask` (fil réseau).
+- 2026-12-24 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **HUD de l'invité au niveau de la PR 550** (U85, U87, U88, U92, U93, plus relances, offres de
+  boss, jauge du convoi et flèche du coffre, absentes aussi). Protocole 106, décision N-59. Hors de `Net/` : une lecture ajoutée, `ABSMatchMarker::IsLeaving`.
+  **Attend le PC** : lire ces lignes à deux, vague spéciale, convoi, Faille Instable ouverte, étal, héros à terre. Reproduire : `run.sh net` et `check-engine.sh`.
 - 2026-12-24 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **coop Unreal, suite du contrôle AAA et comparaison à Godot** (E90 à E94,
   V89, V90, R72 ; PR 546). Chez l'invité : ultimes, coups et objets des alliés joués au bon moment, Nuit Néon, partie comptée dans son profil
   (`Net/BSNetCareer`) ; l'hôte compte la sienne de la même façon, hors statistiques solo. Offre de boss séparée des autels, convois et Failles, brûlure sans effet sur

@@ -1788,6 +1788,10 @@ void FBSNetGuestWorld::ApplyStatus(const FBSNetEvent& E)
 	Board.bFinalBoss = S.bFinalBoss;
 	Board.bBossNext = S.bBossNext;
 	Board.Alive = S.Alive;
+	Board.WaveLeft = S.WaveLeft;
+	Board.Special = S.Special;
+	Board.Escort = S.Escort;
+	Board.bEscorted = S.bEscorted;
 	// La fin de partie arrive avec son bilan (OnEnded) : c'est lui qui l'annonce
 	if (bMoved && Next != EBSMatchPhase::Victory && Next != EBSMatchPhase::Defeat)
 	{

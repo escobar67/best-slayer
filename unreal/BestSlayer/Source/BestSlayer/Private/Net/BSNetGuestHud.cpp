@@ -21,7 +21,9 @@
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Control/BSHeroLensComponent.h"
 #include "Hero/Control/BSHeroViewComponent.h"
+#include "Match/BSMatchDirector.h"
 #include "Match/BSMatchHeroRig.h"
+#include "Match/BSMatchMarker.h"
 #include "Match/BSMatchPlayerController.h"
 #include "Match/BSMatchRules.h"
 #include "Misc/Paths.h"
@@ -36,6 +38,7 @@
 #include "UI/BSCombatHudWidget.h"
 #include "UI/BSHudDataLoader.h"
 #include "UI/BSOfferScreenWidget.h"
+#include "UI/Hud/BSMerchantScreen.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuOptions.h"
 #include "UI/Menus/BSMenuWidget.h"
@@ -527,6 +530,7 @@ void UBSNetGuestHudWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 	}
 	const UBSMatchHeroRig* Held = World->GetRig();
 	const bool bDown = Held && Held->IsDead();
+	SkillsK = FMath::FInterpConstantTo(SkillsK, bDown ? 0.f : 1.f, InDeltaTime, 1.f / FMath::Max(bDown ? Tuning.KoFadeOutS : Tuning.KoFadeInS, 0.01f));
 	WatchSight(*World, bDown, InDeltaTime);
 	WatchThreats(*World, bDown);
 	if (!Held) { return; }
@@ -797,7 +801,8 @@ int32 UBSNetGuestHudWidget::PaintGauges(const FGeometry& Geo, FSlateWindowElemen
 	}
 	FBSMenuSlateCanvas Canvas(Out, Layer, Geo, Pictures);
 	BSRunHudGauges::PaintVitals(Canvas, GaugeLayout(), V, HudAlpha(), HudScale);
-	BSRunHudGauges::PaintSlots(Canvas, GaugeLayout(), Row, bDown ? FBSRunHudCrescents() : Crescents, HudAlpha() * (bDown ? 0.35f : 1.f), HudScale);
+	if (SkillsK <= 0.005f) { return Canvas.LastLayer(); } // à terre, rien ne cache le corps
+	BSRunHudGauges::PaintSlots(Canvas, GaugeLayout(), Row, Crescents, HudAlpha() * FMath::Sin(SkillsK * UE_HALF_PI), HudScale);
 	return Canvas.LastLayer();
 }
 
@@ -874,9 +879,36 @@ int32 UBSNetGuestHudWidget::PaintGuides(const FGeometry& Geo, FSlateWindowElemen
 	const UBSMatchHeroRig* Held = World.GetRig();
 	if (Now.Shop.bOpen || Now.bEnded || !Held || Held->IsDead()) { return Layer; }
 	TArray<FBSMatchGuide> Guides;
+	const FVector Here = Held->GetOwner()->GetActorLocation();
+	const ABSMatchMarker* Chest = nullptr;
+	for (TActorIterator<ABSMatchMarker> It(GetWorld()); It; ++It)
+	{
+		if (It->IsLeaving()) { continue; }
+		if (It->GetKind() == EBSMatchMark::Chest)
+		{
+			// Un seul coffre à la fois, le plus proche
+			if (!Chest || FVector::DistSquared2D(It->GetActorLocation(), Here) < FVector::DistSquared2D(Chest->GetActorLocation(), Here)) { Chest = *It; }
+			continue;
+		}
+		if (It->GetKind() != EBSMatchMark::Gate) { continue; }
+		bool bRift = false;
+		FBSMatchGuide Guide;
+		Guide.At = It->GetActorLocation() + FVector(0.0, 0.0, 200.0); // milieu de l'arche
+		Guide.bGate = true;
+		Guide.bAnnounced = !It->IsOpen(bRift);
+		Guide.Color = bRift ? ABSMatchDirector::GuideColor(EBSMatchEventType::Breach) : ABSMatchDirector::GuideColor(EBSMatchEventType::Altar);
+		Guides.Add(Guide);
+	}
+	if (Chest)
+	{
+		FBSMatchGuide Guide;
+		Guide.At = Chest->GetActorLocation() + FVector(0.0, 0.0, 140.0);
+		Guide.Color = ABSMatchDirector::GuideColor(EBSMatchEventType::Merchant);
+		Guides.Add(Guide);
+	}
 	for (const FBSNetPlace& P : Now.Places)
 	{
-		if (!P.bSpot) { continue; }
+		if (!P.bSpot || (Chest && P.Seconds >= 0.f)) { continue; } // Faille Instable ouverte : ses coffres prennent la flèche
 		FBSMatchGuide Guide;
 		Guide.At = BSNetSpace::ToCm(P.At);
 		Guide.Title = P.Title;
@@ -896,10 +928,16 @@ int32 UBSNetGuestHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementLi
 	const float Cx = Screen.X * 0.5f;
 	const float Right = Screen.X - 40.f * S;
 	const FSlateFontInfo ClockF = Readable(NumberFont, 24.f, S, BasePx);
-	const FText Time = Say(BSMatchPlay::ClockText(Now.PlayedS));
+	const FString Remain = BSMatchPlay::WaveLeftText(Now.WaveLeft);
+	const bool bBossUp = BossBar.IsRevealed() && Foe.IsValid();
+	// La barre d'un boss prend la place de la ligne de vague : ce que la vague dit encore passe devant l'horloge
+	FString Clocked = BSMatchPlay::ClockText(Now.PlayedS);
+	if (bBossUp && !Remain.IsEmpty()) { Clocked = Remain + TEXT("   ·   ") + Clocked; }
+	if (bBossUp && !Now.Special.IsEmpty()) { Clocked = Now.Special + TEXT("   ·   ") + Clocked; }
+	const FText Time = Say(Clocked);
 	Text(Out, Layer, Geo, FVector2f(Right - Measure(Time, ClockF).X, 28.f * S), Time, ClockF, WithAlpha(Palette::Ivory, 0.9f * A));
 	if (!Now.Shop.bOpen) { BSHudGuides::PaintStreak(Geo, Out, Layer, Now.Streak, Now.StreakS / BSMatchRules::StreakGap, GuideStyle(S)); } // l'étal prend la place de la série
-	if (BossBar.IsRevealed() && Foe.IsValid()) { return PaintBossBar(Geo, Out, Layer, S, OutBottom); }
+	if (bBossUp) { return PaintBossBar(Geo, Out, Layer, S, OutBottom); }
 
 	const FBSWaveLine& L = Wave.Line();
 	const FString Seconds = L.Seconds >= 0 ? FString::Printf(TEXT(" dans %d s"), L.Seconds) : FString();
@@ -907,7 +945,7 @@ int32 UBSNetGuestHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementLi
 	switch (L.Kind)
 	{
 	case EBSWaveLineKind::Prepare: Line = L.Seconds >= 0 ? FString::Printf(TEXT("Prépare-toi : %d"), L.Seconds) : FString(TEXT("Prépare-toi")); break;
-	case EBSWaveLineKind::Wave: Line = FString::Printf(TEXT("Vague %d / %d"), L.Wave, L.Total); break;
+	case EBSWaveLineKind::Wave: Line = BSMatchPlay::WaveText(L.Wave, L.Total, Now.Special); break;
 	case EBSWaveLineKind::BreakNext:
 	case EBSWaveLineKind::BreakFinal: Line = FString(Now.bBossNext || L.Kind == EBSWaveLineKind::BreakFinal ? TEXT("Boss") : TEXT("Vague suivante")) + Seconds; break;
 	default: return Layer;
@@ -919,8 +957,9 @@ int32 UBSNetGuestHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementLi
 	OutBottom = Under;
 	if (L.Kind == EBSWaveLineKind::Wave)
 	{
-		const FText Left = Say(FString::FromInt(Now.Alive) + FString(Now.Alive > 1 ? TEXT(" ennemis") : TEXT(" ennemi")));
-		TextCentered(Out, Layer, Geo, Cx, Under, Left, Readable(BodyFont, 18.f, S, BasePx), WithAlpha(Palette::TextDim, A));
+		FString Counts = FString::FromInt(Now.Alive) + FString(Now.Alive > 1 ? TEXT(" ennemis") : TEXT(" ennemi"));
+		if (!Remain.IsEmpty()) { Counts += FString(TEXT("  ·  ")) + Remain; }
+		TextCentered(Out, Layer, Geo, Cx, Under, Say(Counts), Readable(BodyFont, 18.f, S, BasePx), WithAlpha(Palette::TextDim, A));
 		OutBottom = Under + 28.f * S;
 	}
 	const FBSNetPlace* Timed = Now.Places.FindByPredicate([](const FBSNetPlace& P) { return P.Seconds >= 0.f; });
@@ -928,7 +967,25 @@ int32 UBSNetGuestHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementLi
 	{
 		OutBottom += BSHudGuides::PaintEvent(Geo, Out, Layer, OutBottom, BSMatchPlay::EventLine(Timed->Title, Timed->Seconds), Timed->Seconds <= BSMatchPlay::EventUrgentS, GuideStyle(S));
 	}
+	if (Now.Escort >= 0) { OutBottom = PaintEscort(Geo, Out, Layer, S, OutBottom, World); }
 	return Layer + 2;
+}
+
+float UBSNetGuestHudWidget::PaintEscort(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top, const FBSNetGuestWorld& World) const
+{
+	using namespace BSHudPaint;
+	using namespace BSNetGuestHudImpl;
+	// Trajet du convoi : la jauge monte tant qu'un joueur reste près, sinon le HUD le rappelle
+	const FBSNetGuestBoard& Now = World.GetBoard();
+	const float A = HudAlpha();
+	const float Cx = Geo.GetLocalSize().X * 0.5f;
+	const float Wide = 260.f * S;
+	const FLinearColor Tone = Now.bEscorted ? Palette::Gold : Palette::TextDim;
+	Box(Out, Layer, Geo, FVector2f(Cx - Wide * 0.5f - 2.f * S, Top - 2.f * S), FVector2f(Wide + 4.f * S, 10.f * S), WithAlpha(Palette::Ink, 0.78f * A));
+	Box(Out, Layer + 1, Geo, FVector2f(Cx - Wide * 0.5f, Top), FVector2f(Wide * static_cast<float>(Now.Escort) / 100.f, 6.f * S), WithAlpha(Tone, A));
+	const FString Words = Now.bEscorted ? FString::Printf(TEXT("Escorte : %d %%"), Now.Escort) : FString(TEXT("Convoi arrêté : reste près de lui pour l'escorter"));
+	TextCentered(Out, Layer + 1, Geo, Cx, Top + 12.f * S, Say(Words), Readable(BodyFont, 18.f, S, BasePx), WithAlpha(Now.bEscorted ? Palette::Ivory : Palette::TextDim, A), 2.f * S);
+	return Top + 42.f * S;
 }
 
 int32 UBSNetGuestHudWidget::PaintBanners(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World, float Above) const
@@ -1048,9 +1105,11 @@ int32 UBSNetGuestHudWidget::PaintStall(const FGeometry& Geo, FSlateWindowElement
 		const float Mid = X + W * 0.5f;
 		const float Room = W - 28.f * S;
 		WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 8.f * S, Room, Item.Name, Readable(TitleFont, 25.f, S, BasePx), Tone, 1.1f, 1);
+		// Rareté et remise en mots : jamais la couleur seule
+		WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 39.f * S, Room, BSMerchantWords::RarityAndDiscount(Item.Rarity, E.Discount / 100.0), LineF, Tone, 1.1f, 1);
 		const bool bCursed = !E.Curse.IsEmpty();
-		WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 42.f * S, Room, Item.Description, LineF, WithAlpha(Palette::Ivory, 0.9f * Dim * A), 1.1f, bCursed ? 2 : 3);
-		if (bCursed) { WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 96.f * S, Room, E.Curse, LineF, WithAlpha(Curse, Dim * A), 1.1f, 1); }
+		WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 64.f * S, Room, Item.Description, LineF, WithAlpha(Palette::Ivory, 0.9f * Dim * A), 1.1f, bCursed ? 2 : 3);
+		if (bCursed) { WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 114.f * S, Room, FString(TEXT("Maudit : ")) + E.Curse, LineF, WithAlpha(Curse, Dim * A), 1.1f, 1); }
 		FString Price = TEXT("Vendu");
 		if (!E.bSold)
 		{

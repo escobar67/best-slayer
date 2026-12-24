@@ -57,6 +57,8 @@ private:
 	FBSMenuFiles Files;
 	FBSMenuCatalog Catalog;
 	FBSFlatJson CardArt;
+	/** Touches enseignées (tutorial.json), pour l'aide des premières parties. */
+	FBSFlatJson Lessons;
 	FBSTransformations Forms;
 	FBSRunHudStatBook Book;
 	FBSRunHudBoard Board;

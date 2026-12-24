@@ -252,6 +252,8 @@ struct BESTSLAYER_API FBSNetShop
 		/** Malédiction (Marchand Louche) et boniment ; vides sans. */
 		FString Curse;
 		FString Pitch;
+		/** Remise, en %. */
+		int32 Discount = 0;
 	};
 	static constexpr int32 StockMax = 8;
 	/** Au contact d'un étal ouvert. */

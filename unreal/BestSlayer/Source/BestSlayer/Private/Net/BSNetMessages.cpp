@@ -742,6 +742,7 @@ void FBSNetShop::Write(FBSNetWriter& W) const
 		W.Bool(Stock[I].bSold);
 		W.Text(Stock[I].Curse);
 		W.Text(Stock[I].Pitch);
+		W.U8(FMath::Clamp(Stock[I].Discount, 0, 100));
 	}
 }
 
@@ -755,7 +756,7 @@ bool FBSNetShop::operator==(const FBSNetShop& O) const
 	{
 		const FItem& A = Stock[I];
 		const FItem& B = O.Stock[I];
-		if (A.Card.Id != B.Card.Id || A.Price != B.Price || A.bSold != B.bSold || A.Curse != B.Curse || A.Pitch != B.Pitch)
+		if (A.Card.Id != B.Card.Id || A.Price != B.Price || A.bSold != B.bSold || A.Curse != B.Curse || A.Pitch != B.Pitch || A.Discount != B.Discount)
 		{
 			return false;
 		}
@@ -783,6 +784,7 @@ bool FBSNetShop::Read(FBSNetReader& R)
 		Item.bSold = R.Bool();
 		Item.Curse = R.Text(255);
 		Item.Pitch = R.Text(255);
+		Item.Discount = FMath::Min(R.U8(), 100);
 		Stock.Add(Item);
 	}
 	return R.Done();

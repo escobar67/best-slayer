@@ -110,7 +110,7 @@ struct BESTSLAYER_API FBSNetEvent
 	FLinearColor ColorAt(int32 I) const { return Fields.IsValidIndex(I) ? Fields[I].C : FLinearColor(0.f, 0.f, 0.f, 0.f); }
 };
 
-/** État de la partie tel qu'il voyage (EBSNetEvent::Status) : ces huit valeurs, après le tick. */
+/** État de la partie tel qu'il voyage (EBSNetEvent::Status) : ces dix valeurs, après le tick, puis Special. */
 struct BESTSLAYER_API FBSNetStatus
 {
 	/** EBSMatchPhase. */
@@ -125,7 +125,16 @@ struct BESTSLAYER_API FBSNetStatus
 	/** Pause qui mène à un boss : le décompte l'annonce. */
 	bool bBossNext = false;
 	int32 Alive = 0;
+	/** Secondes avant la fin de la vague, arrondies au-dessus ; −1 : elle ne finit pas à l'horloge. */
+	int32 WaveLeft = -1;
+	/** Trajet du convoi escorté, en % ; −1 : aucun. */
+	int32 Escort = -1;
+	/** Quelqu'un est assez près : le convoi avance. */
+	bool bEscorted = false;
+	/** Nom de la vague spéciale en cours ; vide sinon. Voyage à part des valeurs. */
+	FString Special;
 
+	static constexpr int32 ValueCount = 10;
 	/** Valeurs à donner à FBSNetReplicator::SetStatus. */
 	TArray<int32> Values() const;
 	/** Faux si l'événement n'est pas un état de partie complet. */

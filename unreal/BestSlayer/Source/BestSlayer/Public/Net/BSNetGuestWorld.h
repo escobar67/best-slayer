@@ -89,6 +89,13 @@ struct BESTSLAYER_API FBSNetGuestBoard
 	/** La pause en cours mène à un boss. */
 	bool bBossNext = false;
 	int32 Alive = 0;
+	/** Secondes avant la fin de la vague ; −1 : elle ne finit pas à l'horloge. */
+	int32 WaveLeft = -1;
+	/** Nom de la vague spéciale en cours ; vide sinon. */
+	FString Special;
+	/** Trajet du convoi escorté, en % ; −1 : aucun. */
+	int32 Escort = -1;
+	bool bEscorted = false;
 	float PlayedS = 0.f;
 	TArray<FBSNetMate> Mates;
 	TArray<FBSNetToast> Toasts;

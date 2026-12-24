@@ -1354,6 +1354,7 @@ FBSNetShop FBSNetHostWorld::ReadShop(int32 Slot)
 		Item.bSold = Entry.bSold;
 		Item.Curse = Entry.Curse;
 		Item.Pitch = Entry.Pitch;
+		Item.Discount = FMath::RoundToInt(static_cast<float>(Entry.Discount * 100.0));
 		Out.Stock.Add(Item);
 	}
 	return Out;
@@ -1506,7 +1507,15 @@ void FBSNetHostWorld::PublishMatch(int64 Tick)
 	Status.bFinalBoss = Flow.IsFinalBoss();
 	Status.Alive = D->GetAliveEnemies();
 	Status.bBossNext = Flow.IsBossNext();
-	R.SetStatus(Status.Values());
+	const double Left = Flow.GetWaveLeft();
+	Status.WaveLeft = Left < 0.0 ? -1 : FMath::CeilToInt(static_cast<float>(Left));
+	if (Flow.GetStage() == EBSWaveStage::Wave && !Flow.IsRiftWave() && !Flow.GetSpecial().IsEmpty())
+	{
+		if (const FBSWaveSpecial* Marked = Flow.GetTables().FindSpecial(Flow.GetSpecial())) { Status.Special = Marked->Label; }
+	}
+	float Trip = 0.f;
+	if (D->GetEscort(Trip, Status.bEscorted)) { Status.Escort = FMath::Clamp(FMath::FloorToInt(Trip * 100.f), 0, 100); }
+	R.SetStatus(Status.Values(), Status.Special);
 	R.SetPlaces(static_cast<uint32>(Tick), ReadPlaces());
 
 	const UBSProgressionSubsystem* P = Progress();

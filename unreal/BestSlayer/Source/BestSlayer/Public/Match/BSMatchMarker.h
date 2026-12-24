@@ -54,6 +54,8 @@ public:
 	void SetOpen(bool bInOpen, bool bRift);
 	/** Le repère s'efface en FadeS puis se détruit. */
 	void Leave(float FadeS = 0.25f);
+	/** Déjà en train de s'effacer : plus rien à y montrer. */
+	bool IsLeaving() const { return FadeLeft >= 0.f; }
 	/** Retour du héros : seulement les éclats de la protection, sans le trait de lumière (sa mise en scène se voit en entier). */
 	void HideBeam() { bBeam = false; }
 	/** Reteinte tout ce qui luit (retour d'un héros du PvP à la couleur de son équipe). */

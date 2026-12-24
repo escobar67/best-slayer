@@ -178,8 +178,10 @@ BS_TEST(FBSNetBossNextTest, "BestSlayer.Net.BossNextTrip")
 		FBSNetEvent E(EBSNetEvent::Status);
 		E.Int(9);
 		for (const int32 V : S.Values()) { E.Int(V); }
+		E.Text(S.Special);
 		FBSNetStatus Out;
 		BS_TRUE("lu", FBSNetStatus::FromEvent(E, Out));
+		BS_TRUE("sans horloge ni convoi", Out.WaveLeft == -1 && Out.Escort == -1 && !Out.bEscorted);
 		BS_TRUE("chacun son bit", Out.bFinalBoss == S.bFinalBoss && Out.bBossNext == S.bBossNext);
 	}
 	BS_PASS;

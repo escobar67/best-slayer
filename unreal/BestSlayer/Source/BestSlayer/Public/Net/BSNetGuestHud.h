@@ -129,6 +129,8 @@ private:
 	/** Polices, taille et opacité de ce HUD, pour les dessins communs (UI/BSHudGuides.h). */
 	BSHudGuides::FStyle GuideStyle(float S) const;
 	int32 PaintTop(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World, float& OutBottom) const;
+	/** Jauge du convoi et ce qu'elle demande ; rend le bas du dessin. */
+	float PaintEscort(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top, const FBSNetGuestWorld& World) const;
 	int32 PaintBossBar(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float& OutBottom) const;
 	int32 PaintStagger(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top) const;
 	int32 PaintBanners(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World, float Above) const;
@@ -178,6 +180,8 @@ private:
 	bool bReduceMotion = false;
 	bool bPhotosensitive = false;
 	float ShownK = 1.f;
+	/** Barre des compétences : 1 montrée, 0 effacée (à terre). */
+	float SkillsK = 1.f;
 	float Covered = 0.f;
 	float HudScale = 1.f;
 	float HudOpacity = 1.f;

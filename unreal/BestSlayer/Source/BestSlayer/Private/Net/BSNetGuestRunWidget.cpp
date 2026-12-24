@@ -17,6 +17,8 @@
 #include "Net/BSNetGuestHud.h"
 #include "Net/BSNetGuestWorld.h"
 #include "Net/BSNetSubsystem.h"
+#include "Tutorial/BSTutorialKeys.h"
+#include "Tutorial/BSTutorialModel.h"
 #include "UI/BSOfferScreenWidget.h"
 #include "UI/Hud/BSRunHudFill.h"
 #include "UI/Menus/BSMenuDataLoader.h"
@@ -150,6 +152,17 @@ void UBSNetGuestRunWidget::LoadData()
 		T.SlotsW = L.SlotRight + 3.f * L.SlotPx + 76.f;
 	}
 	Board.Configure(T, Catalog.Texts);
+	BSTutorial::SetKeySource([](const FString& Action, bool bPad)
+	{
+		const UBSSettingsSubsystem* Kept = UBSSettingsSubsystem::Get();
+		return Kept != nullptr ? BSTutorialKeys::Label(Kept->GetStore().GetBindings(), Kept->GetKnownLayout(), Action, bPad) : FString();
+	});
+	// Aide des touches des premières parties, comme chez l'hôte
+	if (BSMenuDataLoader::LoadProfile().Games < Files.Hud.IntOr(TEXT("controls_hint.max_matches"), 3)
+		&& BSFlatJsonLoader::LoadDataFile(TEXT("tutorial.json"), Lessons, Errors))
+	{
+		Board.ShowKeys(Files.Hud.NumberOr(TEXT("controls_hint.show_s"), 25.f), Files.Hud.NumberOr(TEXT("controls_hint.fade_s"), 0.6f), Files.Hud.NumberOr(TEXT("controls_hint.top_px"), 96.f));
+	}
 }
 
 const FBSRunHudStatBook& UBSNetGuestRunWidget::BookOf(FBSNetGuestWorld& World)
@@ -354,6 +367,16 @@ void UBSNetGuestRunWidget::FillView(FBSNetGuestWorld& World, const ABSNetGuestCo
 	if (Data) { View.Resources = BSRunHudFill::Resources(Mine.Wallet, Data->Wallet, {TEXT("gold")}, false); }
 	View.Offers = Now.Offers.Num() - (World.IsAsking() ? 1 : 0);
 	View.OfferKey = BSNetGuestRunImpl::KeyOf(TEXT("open_offer"), PC.IsOnGamepad());
+	View.BossOffers = 0;
+	for (int32 I = World.IsAsking() ? 1 : 0; I < Now.Offers.Num(); ++I) { View.BossOffers += Now.Offers[I].bBoss ? 1 : 0; }
+	View.Rerolls = State ? State->RerollsLeft : -1;
+	View.Keys.Reset();
+	if (Board.KeysShown() > 0.f)
+	{
+		const bool bPad = PC.IsOnGamepad();
+		View.Keys = BSRunHudFill::KeyRows(Lessons, Catalog.Texts, [bPad](const TArray<FString>& Actions) { return BSTutorial::KeyNames(Actions, bPad); });
+	}
+	View.bQuiet = Now.Shop.bOpen;
 	if (const UBSNetGuestHudWidget* M = Main.Get())
 	{
 		const FBSRunHudGaugeLayout L = M->GaugeLayout();

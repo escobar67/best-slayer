@@ -300,7 +300,7 @@ namespace BSNetEvents
 		case EBSNetEvent::Loot: return TEXT("nvtii");
 		case EBSNetEvent::Hero: return TEXT("kkp");
 		case EBSNetEvent::Boss: return TEXT("nktf");
-		case EBSNetEvent::Status: return TEXT("iiiiiiiii");
+		case EBSNetEvent::Status: return TEXT("iiiiiiiiiiit");
 		case EBSNetEvent::Deco: return TEXT("ntvcvfbf");
 		case EBSNetEvent::DecoMoves: return TEXT("x");
 		case EBSNetEvent::Hazard: return TEXT("nvfffbcfft");
@@ -613,12 +613,14 @@ TArray<int32> FBSNetStatus::Values() const
 	Out.Add(Countdown);
 	Out.Add((bFinalBoss ? BSNetEvents::StatusFinalBoss : 0) | (bBossNext ? BSNetEvents::StatusBossNext : 0));
 	Out.Add(Alive);
+	Out.Add(WaveLeft);
+	Out.Add(Escort < 0 ? -1 : FMath::Min(Escort, 100) * 2 + (bEscorted ? 1 : 0));
 	return Out;
 }
 
 bool FBSNetStatus::FromEvent(const FBSNetEvent& Event, FBSNetStatus& Out)
 {
-	if (Event.Type != EBSNetEvent::Status || Event.Fields.Num() < 9)
+	if (Event.Type != EBSNetEvent::Status || Event.Fields.Num() < ValueCount + 2)
 	{
 		return false;
 	}
@@ -632,5 +634,10 @@ bool FBSNetStatus::FromEvent(const FBSNetEvent& Event, FBSNetStatus& Out)
 	Out.bFinalBoss = (Event.IntAt(7) & BSNetEvents::StatusFinalBoss) != 0;
 	Out.bBossNext = (Event.IntAt(7) & BSNetEvents::StatusBossNext) != 0;
 	Out.Alive = Event.IntAt(8);
+	Out.WaveLeft = FMath::Clamp(Event.IntAt(9), -1, 36000);
+	const int32 Trip = FMath::Clamp(Event.IntAt(10), -1, 201);
+	Out.Escort = Trip < 0 ? -1 : Trip / 2;
+	Out.bEscorted = Trip >= 0 && Trip % 2 == 1;
+	Out.Special = Event.TextAt(11);
 	return true;
 }
