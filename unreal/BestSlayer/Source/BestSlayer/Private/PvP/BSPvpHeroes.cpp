@@ -1,5 +1,7 @@
 #include "PvP/BSPvpHeroes.h"
 
+#include "Enemies/BSEnemyBase.h"
+
 #include "Combat/BSCombatMath.h"
 #include "Combat/BSEnemyHit.h"
 #include "Engine/World.h"
@@ -177,6 +179,15 @@ ABSPvpFantassin::ABSPvpFantassin() { Badge = BSPvpHeroesImpl::BadgeOf(*this); }
 ABSPvpSevere::ABSPvpSevere() { Badge = BSPvpHeroesImpl::BadgeOf(*this); }
 ABSPvpDemain9::ABSPvpDemain9() { Badge = BSPvpHeroesImpl::BadgeOf(*this); }
 ABSPvpBreche::ABSPvpBreche() { Badge = BSPvpHeroesImpl::BadgeOf(*this); }
+
+void BSPvpHeroes::SpareSender(ABSEnemyBase& Enemy, EBSPvpTeam Sender)
+{
+	Enemy.SparesFromBlast = [Sender](const AActor& Actor)
+	{
+		const UBSPvpHeroTag* Tag = UBSPvpHeroTag::Of(&Actor);
+		return Tag && BSDebordementRules::SparedByBlast(true, Sender, Tag->Team);
+	};
+}
 
 UClass* BSPvpHeroes::ClassFor(const FString& HeroId)
 {

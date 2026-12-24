@@ -98,6 +98,15 @@ BS_TEST(FBSPvpMirrorFoldsSymmetricTest, "BestSlayer.PvP.MirrorFoldsSymmetric")
 	BS_NEAR("x en miroir", Red.X, -Blue.X, 1e-5);
 	BS_NEAR("z identique", Red.Y, Blue.Y, 1e-5);
 	BS_TRUE("rouge dans sa moitié", BSDebordementRules::ZoneOf(Red, Deb) == EBSPvpZone::Rouge);
+	// Fosse : aucun monstre de moitié n'y vise, d'un côté ni de l'autre
+	const FVector2D InPit(3.0, 0.0);
+	BS_FALSE("fosse hors de vue des monstres bleus", BSDebordementRules::Sees(EBSPvpTeam::Bleu, InPit, Deb));
+	BS_FALSE("ni des rouges", BSDebordementRules::Sees(EBSPvpTeam::Rouge, FVector2D(-3.0, 0.0), Deb));
+	BS_TRUE("chacun voit sa moitié", BSDebordementRules::Sees(EBSPvpTeam::Rouge, Red, Deb) && BSDebordementRules::Sees(EBSPvpTeam::Bleu, Blue, Deb)
+		&& !BSDebordementRules::Sees(EBSPvpTeam::Rouge, Blue, Deb));
+	BS_TRUE("un Pétard envoyé par Rouge épargne Rouge", BSDebordementRules::SparedByBlast(true, EBSPvpTeam::Rouge, EBSPvpTeam::Rouge));
+	BS_FALSE("pas Bleu", BSDebordementRules::SparedByBlast(true, EBSPvpTeam::Rouge, EBSPvpTeam::Bleu));
+	BS_FALSE("un monstre de vague n'épargne personne", BSDebordementRules::SparedByBlast(false, EBSPvpTeam::Rouge, EBSPvpTeam::Rouge));
 	BS_TRUE("bleu dans sa moitié", BSDebordementRules::ZoneOf(Blue, Deb) == EBSPvpZone::Bleu);
 	BS_PASS;
 }

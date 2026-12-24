@@ -8,6 +8,13 @@
 #include "BSPvpTestData.h"
 #include "PvP/BSDebordementLayout.h"
 
+#if defined(BS_CLOUD_TESTS)
+#include "Arena/BSFonderieKit.h"
+#include "BSFonderieFixture.h"
+#include "BSPvpMatchUtil.h"
+#include "Waves/BSWaveSchedule.h"
+#endif
+
 BS_TEST(FBSDebordementLayoutTest, "BestSlayer.PvP.Arene")
 {
 	const FBSDebordementConfig Deb = BSPvpTestData::Debordement();
@@ -80,5 +87,49 @@ BS_TEST(FBSPvpGateAnimTest, "BestSlayer.PvP.Herses")
 	BS_NEAR("plus de rideau", A.Curtain(Look), 0.0, 0.0);
 	BS_PASS;
 }
+
+#if defined(BS_CLOUD_TESTS)
+
+BS_TEST(FBSPvpCalmTest, "BestSlayer.PvP.FeuxPresDesFanaux")
+{
+	// Vrai décor de la grande cour : ce que l'acteur retire autour des Fanaux
+	const FBSDebordementLayout L = FBSDebordementLayout::Build(BSPvpTestData::Arena(), BSPvpTestData::Debordement(), 6);
+	BS_NEAR("rayon sans vapeur lu dans les données", L.Look.SteamClearM, 48.0, 0.001);
+	FBSFonderieKit Kit;
+	FBSFonderieKit::Build(BSFonderieFixture::MakeCourt(), true, Kit);
+	int32 Cut[2] = {0, 0};
+	int32 Left[2] = {0, 0};
+	for (const FBSFonderiePlacement& P : Kit.Placements)
+	{
+		const FString Module(P.Module);
+		const int32 Which = Module == TEXT("vapeur") ? 0 : (Module == TEXT("flamme") ? 1 : -1);
+		const bool bQuiet = L.Quiets(Module, P.Location);
+		if (Which < 0)
+		{
+			BS_TRUE("le reste du décor ne bouge pas", !bQuiet || Module == TEXT("escarbilles"));
+			continue;
+		}
+		++(bQuiet ? Cut : Left)[Which];
+		for (const double Side : {-1.0, 1.0})
+		{
+			const FVector Off = P.Location - BSArenaSpace::ToUnreal(FVector(31.8 * Side, 0, 0));
+			const double Dist = FVector2D(Off.X, Off.Y).Size() / 100.0;
+			BS_TRUE("rien ne brûle ni ne fume près d'un Fanal", bQuiet || Dist >= (Which == 0 ? 48.0 : 34.0));
+		}
+	}
+	std::printf("        vapeur : %d coupées, %d gardées ; flammes : %d coupées, %d gardées\n", Cut[0], Left[0], Cut[1], Left[1]);
+	BS_TRUE("la vapeur se coupe", Cut[0] > 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpXpScaleTest, "BestSlayer.PvP.XpParEquipe")
+{
+	const FBSWaveTables& Waves = BSPvpMatchUtil::Setup(700.f).Waves;
+	BS_NEAR("seul", BSWaveSchedule::XpScale(1.0, 1, Waves), 1.0, 1e-6);
+	BS_NEAR("à deux, 1 / 1,6", BSWaveSchedule::XpScale(1.0, 2, Waves), 0.625, 1e-6);
+	BS_PASS;
+}
+
+#endif
 
 #endif

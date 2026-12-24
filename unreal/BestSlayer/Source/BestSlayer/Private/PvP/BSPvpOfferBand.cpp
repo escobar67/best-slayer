@@ -252,7 +252,8 @@ void FBSPvpOfferBand::DrawCard(IBSPvpCanvas& C, const FBSPvpPalette& Pal, int32 
 	{
 		C.Rect(FBSMenuRect{R.X + PadPx + 17.f * static_cast<float>(I), R.Y + 37.f, 12.f, 3.f}, I < Rank ? Rarity : Pal.Ink.WithA(0.14f));
 	}
-	if (!bPad) { BSPvpDraw::Keycap(C, R.Right() - PadPx - BSPvpDraw::KeycapWidth(C, FString::FromInt(Index + 1), SmallPx), R.Y + 12.f, FString::FromInt(Index + 1), SmallPx, Pal, K); }
+	const bool bDigit = !bPad && Index < 3 && bPickKeys[Index];
+	if (bDigit) { BSPvpDraw::Keycap(C, R.Right() - PadPx - BSPvpDraw::KeycapWidth(C, FString::FromInt(Index + 1), SmallPx), R.Y + 12.f, FString::FromInt(Index + 1), SmallPx, Pal, K); }
 
 	const FBSMenuRect Art = BSPvpDraw::Bezel(C, FBSMenuRect{R.X + PadPx, R.Y + 50.f, ArtPx, ArtPx}, 1.f);
 	const FString Emblem = Offer.Extras.IsValidIndex(Index) ? Offer.Extras[Index].Emblem : FString();
@@ -269,7 +270,7 @@ void FBSPvpOfferBand::DrawCard(IBSPvpCanvas& C, const FBSPvpPalette& Pal, int32 
 		Y += Row;
 	}
 	const FString Owned = Card.Owned <= 0 ? Texts->Get(TEXT("pvp.band.new")) : BSPvpText::Fill(Texts->Get(TEXT("pvp.band.owned")), {{TEXT("n"), FString::FromInt(Card.Owned)}});
-	const float KeyW = bPad ? 0.f : BSPvpDraw::KeycapWidth(C, FString::FromInt(Index + 1), SmallPx) + 10.f;
+	const float KeyW = !bDigit ? 0.f : BSPvpDraw::KeycapWidth(C, FString::FromInt(Index + 1), SmallPx) + 10.f;
 	C.Text(R.X + PadPx, R.Y + 13.f, Owned, Tech, SmallPx, (Card.Owned <= 0 ? Steel : Pal.Ink).WithA(0.9f * K), EBSMenuAlign::Right, R.W - 2.f * PadPx - KeyW);
 	if (Offer.Extras.IsValidIndex(Index) && !Offer.Extras[Index].Progress.IsEmpty())
 	{

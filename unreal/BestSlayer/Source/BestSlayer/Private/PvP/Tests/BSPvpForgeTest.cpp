@@ -9,6 +9,7 @@
 #include "../../Hub/Tests/BSForgeTestData.h"
 #include "PvP/BSPvpForgeSeat.h"
 #include "BSPvpMatchUtil.h"
+#include "Core/BSSettingsModel.h"
 #ifdef BS_CLOUD_TESTS
 #include "BSPvpJsonFixture.h"
 #endif
@@ -298,6 +299,52 @@ BS_TEST(FBSPvpForgePayTest, "BestSlayer.PvP.Forge.PrimeDeVague")
 	BS_FALSE("nettoyée en retard : pas deux fois", Pay.Close(EBSPvpTeam::Rouge, 2));
 	const TArray<FBSResourceAmount> Kept = BSPvpForgeRules::Useful({{TEXT("gold"), 5}, {TEXT("ash"), 2}, {TEXT("sap"), 1}, {TEXT("dust"), 3}});
 	BS_TRUE("cendre et poussière ne tombent pas", Kept.Num() == 2 && Kept[0].Id == TEXT("gold") && Kept[1].Id == TEXT("sap"));
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpForgeKeysTest, "BestSlayer.PvP.ForgeTouchesDuHeros")
+{
+	// Toute action de déplacement, de combat ou de caméra des réglages est laissée au héros, et rien d'autre
+	const TArray<const TCHAR*>& Ours = BSPvpForgeRules::HeroActions();
+	int32 Known = 0;
+	for (const FBSInputActionDef& A : BSSettingsModel::Actions())
+	{
+		const std::string Id = A.Id;
+		const bool bHero = FString(A.Group) == TEXT("Déplacement") || FString(A.Group) == TEXT("Combat") || Id.rfind("look_", 0) == 0;
+		bool bListed = false;
+		for (const TCHAR* Mine : Ours) { bListed = bListed || BSSaveJson::ToUtf8(Mine) == Id; }
+		if (bHero != bListed) { std::printf("        action %s\n", A.Id); }
+		BS_EQ("action du héros", bListed, bHero);
+		Known += bListed ? 1 : 0;
+		// Touches de départ : la forge garde ses flèches, ses chiffres et sa croix
+		for (const char* Key : {A.Keyboard, A.Gamepad})
+		{
+			const std::string K = Key;
+			BS_FALSE("la forge garde ses touches de départ", bHero && (K == "Left" || K == "Right" || K == "Up" || K == "Down" || K == "One" || K == "Two" || K == "Three" || K.rfind("Gamepad_DPad", 0) == 0));
+		}
+	}
+	BS_EQ("aucun identifiant perdu", Known, Ours.Num());
+	// Les vrais réglages, tels que le jeu les lit : départ, puis un gaucher aux flèches qui frappe avec « & » (AZERTY)
+	FBSBindings B = BSSettingsModel::DefaultBindings();
+	const auto Free = [&B](const char* Key) { return !BSPvpForgeRules::IsHeroKey(Key, BSSettingsModel::Resolve(B, FBSKeyLayout())); };
+	for (const char* Key : {"Left", "Right", "Up", "Down", "One", "Two", "Three", "Four", "Nine", "MiddleMouseButton", "Gamepad_DPad_Left", "Gamepad_DPad_Right"})
+	{
+		if (!Free(Key)) { std::printf("        touche %s\n", Key); }
+		BS_TRUE("au départ, la forge garde sa touche", Free(Key));
+	}
+	BS_FALSE("un déplacement de départ est au héros", Free("W"));
+	B.Keys["move_left"].Of(EBSBindSlot::Keyboard) = "Left";
+	B.Keys["move_right"].Of(EBSBindSlot::Keyboard) = "Right";
+	B.Keys["move_forward"].Of(EBSBindSlot::Keyboard) = "Up";
+	B.Keys["move_back"].Of(EBSBindSlot::Keyboard) = "Down";
+	B.Keys["skill"].Of(EBSBindSlot::Keyboard) = "Ampersand";
+	B.Keys["ultimate"].Of(EBSBindSlot::Gamepad) = "Gamepad_DPad_Left";
+	for (const char* Key : {"Left", "Right", "Up", "Down", "One", "Ampersand", "Gamepad_DPad_Left"})
+	{
+		if (Free(Key)) { std::printf("        touche %s\n", Key); }
+		BS_FALSE("réglée sur le héros, elle lui reste", Free(Key));
+	}
+	BS_TRUE("les autres restent à la forge", Free("Two") && Free("Gamepad_DPad_Right"));
 	BS_PASS;
 }
 

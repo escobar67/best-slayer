@@ -80,6 +80,9 @@ namespace
 	constexpr int32 MatchBreachSlit = 3;
 	/** Corps simples et trait de la Faille, posés en premier et remplacés par la déchirure dessinée. */
 	constexpr int32 MatchRiftBodies = 4;
+	/** Signe d'équipe au-dessus d'un envoi : hauteur (cm), plus haut que l'éclat et qu'un héros, et force. */
+	constexpr float MatchCrestZ = 240.f;
+	constexpr float MatchCrestGlow = 2.6f; // sous le blanc : la teinte de l'équipe reste franche
 	const FLinearColor MatchRiftCore(0.92f, 0.84f, 1.f);
 	/** Les GLB importés regardent +Y d'Unreal (timon de l'épave vers +Z glTF) : même correction que presentation.json >
 	 *  mesh_yaw_deg, pour que l'avant du repère soit +X. Repère glTF, pas un réglage de jeu. */
@@ -496,6 +499,27 @@ void ABSMatchMarker::Tint(const FLinearColor& InColor)
 	for (FShade& Shade : Shades) { Shade.Color = Color; }
 }
 
+void ABSMatchMarker::Crest(bool bFoe)
+{
+	const auto Part = [this](MatchForm Form, float High, const FVector& Size, bool bDown)
+	{
+		// Pointe en bas : un demi-tour, la forme de révolution se lit pareil de tous les côtés
+		UStaticMeshComponent* Mesh = Put(static_cast<int32>(Form), FVector(0, 0, High), Size, FRotator(bDown ? 180.f : 0.f, 0, 0), Color, MatchCrestGlow);
+		CrestParts.Add({Mesh, High, Size});
+	};
+	if (bFoe)
+	{
+		Part(MatchForm::Cone, MatchCrestZ + 23.f, FVector(58, 58, 46), false);
+		Part(MatchForm::Cone, MatchCrestZ - 23.f, FVector(58, 58, 46), true);
+	}
+	else
+	{
+		Part(MatchForm::Cylinder, MatchCrestZ + 21.f, FVector(56, 56, 34), false);
+		Part(MatchForm::Cone, MatchCrestZ - 21.f, FVector(56, 56, 50), true);
+	}
+	Tick(0.f);
+}
+
 void ABSMatchMarker::Announce(const FString& TypeId)
 {
 	AnnounceTint(BSVfxDanger::Arrival(TypeId));
@@ -545,6 +569,16 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 		const float K = Life > 0.f ? FMath::Clamp(Age / Life, 0.f, 1.f) : 1.f;
 		SetActorScale3D(FVector(FMath::Lerp(1.35f, 1.f, Fade), FMath::Lerp(1.35f, 1.f, Fade), FMath::Max((0.12f + 0.88f * K) * Fade, 0.01f)) * SizeK);
 		Shine((0.45f + 1.8f * K * K) * Fade);
+		// Le signe d'équipe est lisible dès la première image : il ne monte pas avec les éclats, il s'efface avec eux
+		const float Tall = FMath::Max(static_cast<float>(GetActorScale3D().Z), 0.001f) / SizeK;
+		for (int32 I = 0; I < CrestParts.Num(); ++I)
+		{
+			UStaticMeshComponent* Mesh = CrestParts[I].Mesh.Get();
+			if (!Mesh) { continue; }
+			Mesh->SetRelativeLocation(FVector(0.f, 0.f, CrestParts[I].High / Tall));
+			BSMatchShapes::Resize(Mesh, FVector(CrestParts[I].Size.X, CrestParts[I].Size.Y, CrestParts[I].Size.Z / Tall) * Fade);
+		}
+		if (CrestParts.Num() > 0) { Shine(Fade, Glowing.Num() - CrestParts.Num()); }
 		Candela = (2.f + 12.f * K) * Fade;
 		break;
 	}

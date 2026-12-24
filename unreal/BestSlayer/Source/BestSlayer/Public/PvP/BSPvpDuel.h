@@ -84,5 +84,5 @@ namespace BSPvpDuel
 	/** Coup dont la cadence suit la vitesse d'attaque : les coups du combo seulement. */
 	BESTSLAYER_API bool IsCadenced(const FString& Tag);
 	/** Stat de dégâts d'un coup entre héros : remplace celle du paquet. */
-	BESTSLAYER_API float DamageStat(const FBSHeroStats& Stats, const FString& Tag, bool bUltimate, const FBSPvpCombatConfig& Cfg, bool bEmpowered = false);
+	BESTSLAYER_API float DamageStat(const FBSHeroStats& Stats, const FString& Tag, bool bUltimate, const FBSPvpCombatConfig& Cfg, bool bEmpowered = false, float ArmorBonus = 0.f);
 }

@@ -19,6 +19,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Kismet/GameplayStatics.h"
 #include "Hero/Control/BSHeroControlSeat.h"
@@ -49,6 +50,7 @@
 #include "Vfx/BSVfxWorld.h"
 #include "UI/Menus/BSMenuTransit.h"
 #include "Waves/BSMatchFeed.h"
+#include "Waves/BSWaveSchedule.h"
 #include "Waves/BSWaveWorld.h"
 
 namespace BSPvpDirectorImpl
@@ -365,15 +367,14 @@ bool ABSPvpDirector::TryStart()
 	{
 		const ABSPvpDirector* Me = Weak.Get();
 		if (!Me) { return; }
-		// Un monstre ne voit que les héros de sa moitié ; le boss commun les voit tous
+		// Un monstre ne voit que les héros de sa moitié, fosse exclue ; le boss commun les voit tous
 		const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(&Seeker);
 		const FBSPvpMonster* M = Enemy ? Me->MonsterOf(*Enemy) : nullptr;
 		for (const FBSPvpFighter& F : Me->Fighters)
 		{
 			ACharacter* Body = F.Body.Get();
 			if (!Body || F.bDown) { continue; }
-			const float Side = BSDebordementRules::Side(M ? M->Zone : EBSPvpTeam::Rouge);
-			if (!M || Me->GroundOf(*Body).X * static_cast<double>(Side) > 0.0) { Out.Add(Body); }
+			if (!M || BSDebordementRules::Sees(M->Zone, Me->GroundOf(*Body), Me->Setup.Debordement)) { Out.Add(Body); }
 		}
 	});
 	UE_LOG(LogBestSlayer, Log, TEXT("PvP : Débordement lancé, %d combattants, graine %lld"), Fighters.Num(), Seed);
@@ -657,7 +658,11 @@ float ABSPvpDirector::WeighDuel(const FBSHitPacket& Packet, int32 AttackerSlot, 
 {
 	const FBSHeroStats* Stats = Progress.IsValid() ? Progress->StatsOf(AttackerSlot) : nullptr;
 	const FString Tag = Packet.TagName.IsNone() ? FString(BSHeroTags::Name(Packet.Tag)) : Packet.TagName.ToString();
-	const float Power = Stats ? BSPvpDuel::DamageStat(*Stats, Tag, bUltimate, Setup.Combat, bEmpowered) : Packet.DamageStat;
+	// « Acier résonant » : l'armure gagnée par Brèche compte aussi contre un héros
+	const FBSPvpFighter* From = FindFighter(AttackerSlot);
+	const UBSBrecheComponent* Breche = From && From->Body.IsValid() ? From->Body->FindComponentByClass<UBSBrecheComponent>() : nullptr;
+	const float Armor = Breche ? Breche->GetKit().ArmorPowerBonus() : 0.f;
+	const float Power = Stats ? BSPvpDuel::DamageStat(*Stats, Tag, bUltimate, Setup.Combat, bEmpowered, Armor) : Packet.DamageStat;
 	const bool bCrit = Packet.bCrit && (!Stats || CritRolls.FRand() < BSPvpCombatRules::CritKeepChance(Stats->GetOr(TEXT("crit_chance"), 0.f), Setup.Combat));
 	Packet.bCrit = bCrit; // un critique retiré ne s'affiche ni ne s'entend
 	return BSCombatMath::ResolveDamageExact(Packet.BaseDamage, Power, bCrit, BSPvpDuel::CritDamage(Packet.CritDamage, Setup.Match), 0.f, 0.f, Packet.bPhysical);
@@ -829,11 +834,21 @@ void ABSPvpDirector::Play(const FBSPvpEvent& E)
 		break;
 	case EBSPvpEventType::MonsterAnnounced:
 	{
+		if (E.Monster.bNoPool) { break; } // la colonne du mini-boss l'annonce déjà
 		FMark Mark;
 		Mark.Id = E.Monster.Id;
 		Mark.Mark = ABSMatchMarker::Drop(World, EBSMatchMark::Spawn, FloorAt(E.Monster.At), static_cast<float>(E.Monster.AISeed % 360), E.Monster.MarkerS, false,
 			E.Monster.Entry.bElite ? static_cast<float>(Tables.MarkerEliteScale) : 1.f);
-		if (Mark.Mark.IsValid()) { Mark.Mark->Announce(E.Monster.Entry.TypeId); }
+		if (Mark.Mark.IsValid())
+		{
+			Mark.Mark->Announce(E.Monster.Entry.TypeId);
+			if (E.Monster.bSent)
+			{
+				// Renfort : au signe et à la couleur de qui l'envoie (l'ambre adverse seul se confond avec l'orange d'un Pétard)
+				Mark.Mark->Crest(E.Monster.Sender != LocalTeam());
+				Mark.Mark->Tint(TeamColor(E.Monster.Sender));
+			}
+		}
 		Marks.Add(Mark);
 		break;
 	}
@@ -874,7 +889,12 @@ void ABSPvpDirector::Play(const FBSPvpEvent& E)
 		DropGift(E);
 		break;
 	case EBSPvpEventType::GiftOpened:
-		SoundAt(E.Count > 0 ? TEXT("gate_announce") : TEXT("item_gain"), FloorAt(E.At));
+		// Les Pétards s'annoncent par leurs repères et leur mèche ; seul l'or sonne
+		if (E.Count <= 0 && Progress.IsValid())
+		{
+			const FString& Gold = Progress->GetData().Wallet.Pickup.SoundGold;
+			if (!Gold.IsEmpty()) { SoundAt(*Gold, FloorAt(E.At)); }
+		}
 		break;
 	case EBSPvpEventType::GiftExploded:
 		BlastGift(E);
@@ -940,7 +960,7 @@ void ABSPvpDirector::SpawnMonster(const FBSPvpMonster& M)
 	TArray<FVector2D> Seen;
 	for (const FBSPvpFighter& F : Fighters)
 	{
-		if (!F.bDown && F.Body.IsValid() && GroundOf(*F.Body).X * static_cast<double>(BSDebordementRules::Side(M.Zone)) > 0.0) { Seen.Add(GroundOf(*F.Body)); }
+		if (!F.bDown && F.Body.IsValid() && BSDebordementRules::Sees(M.Zone, GroundOf(*F.Body), Setup.Debordement)) { Seen.Add(GroundOf(*F.Body)); }
 	}
 	FBSWaveOrder Order;
 	Order.Entry = M.Entry;
@@ -951,7 +971,7 @@ void ABSPvpDirector::SpawnMonster(const FBSPvpMonster& M)
 	Order.DamageScale = M.DamageScale;
 	Order.AISeed = M.AISeed;
 	const float Tier = Progress.IsValid() ? Progress->GetData().Xp.ValueTier(Match->Clock() / 60.f) : 1.f;
-	Order.XpScale = static_cast<double>(Tier) / FMath::Max(Match->TeamCount(M.Zone), 1);
+	Order.XpScale = BSWaveSchedule::XpScale(Tier, FMath::Max(Match->TeamCount(M.Zone), 1), Tables);
 	ABSEnemyBase* Enemy = BSWaveWorld::SpawnOrder(GetWorld(), Order, GetActorLocation(), *Ground, Seen, this);
 	if (!Enemy)
 	{
@@ -963,6 +983,7 @@ void ABSPvpDirector::SpawnMonster(const FBSPvpMonster& M)
 	Body.Enemy = Enemy;
 	Bodies.Add(Body);
 	Enemy->OnDied.AddUniqueDynamic(this, &ABSPvpDirector::HandleEnemyDied);
+	if (M.bSent) { BSPvpHeroes::SpareSender(*Enemy, M.Sender); }
 	if (!FMath::IsNearlyEqual(M.VisualScale, 1.f)) { Enemy->SetActorScale3D(Enemy->GetActorScale3D() * M.VisualScale); }
 	if (M.bMiniboss) { SoundAt(TEXT("pvp_miniboss_emerge"), Enemy->GetActorLocation()); }
 }

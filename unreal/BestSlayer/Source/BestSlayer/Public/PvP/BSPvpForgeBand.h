@@ -5,7 +5,7 @@
 #include "PvP/BSPvpCanvas.h"
 
 /** Commandes de la bande de la forge ; toutes les autres touches vont au héros. */
-enum class EBSPvpForgeKey : uint8 { Prev, Next, PrevPage, NextPage, HoldDown, HoldUp, HoldUpClose, Buy, BuyFirst, BuySecond, BuyThird };
+enum class EBSPvpForgeKey : uint8 { Prev, Next, PrevPage, NextPage, HoldDown, HoldUp, HoldUpClose, PickFirst, PickSecond, PickThird };
 
 /**
  * Forge du Débordement : un étal étroit contre le bord droit, sans voile, sans pause ni souris. Le héros, sa visée et le sol
@@ -13,6 +13,7 @@ enum class EBSPvpForgeKey : uint8 { Prev, Next, PrevPage, NextPage, HoldDown, Ho
  * de l'objet le plus rare), trois cartes au plus par page, l'une sous l'autre ; celle qu'on choisit s'ouvre sur sa description.
  * Molette ou haut et bas pour choisir, gauche et droite pour changer de page. La touche Interagir
  * tenue forge ; brève, elle ferme au clavier (comme en solo) et passe à la carte suivante à la manette, sans quitter les sticks.
+ * Rien d'autre n'achète : un chiffre ne fait que choisir sa carte.
  * Elle ne décide rien : TakeAsk dit au HUD quoi demander à FBSPvpForge.
  */
 class BESTSLAYER_API FBSPvpForgeBand
@@ -67,12 +68,15 @@ public:
 
 	/** Touche affichée (réglages du joueur) ; vide : celle de départ. */
 	FString BuyKey;
+	/** Touches restées à la forge ; fausses quand le joueur les a réglées sur son héros : l'aide ne les montre plus. */
+	bool bPageKeys = true;
+	bool bPickKeys[3] = {true, true, true};
 
 private:
 	void Build(const FBSForgeSheet& Sheet);
 	void Move(int32 Step);
 	void Cycle();
-	void Buy(int32 Index);
+	void Buy();
 	void Turn(int32 Step);
 	void Land(int32 OldPage, int32 OldRow);
 	void DropLeaving();
@@ -118,6 +122,8 @@ private:
 	float LockS = 0.f;
 	/** Touche unique de la manette : temps tenu ; −1 : relâchée. */
 	float HeldS = -1.f;
+	/** Durée vraie de l'appui, verrou compris : un appui long sous le verrou n'est pas un appui bref. */
+	float PressedS = 0.f;
 	float Shown = 0.f;
 	float SinceCards = 0.f;
 	float Lift[3] = {0.f, 0.f, 0.f};
