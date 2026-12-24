@@ -403,7 +403,7 @@ void UBSProgressionSubsystem::WatchEnemy(ABSEnemyBase* Enemy)
 	const FBSEnemyData* Type = GameData ? GameData->FindEnemy(Enemy->EnemyId) : nullptr;
 	const double Base = Type ? static_cast<double>(Type->GetNumber(TEXT("xp"), 1.f)) : 1.0;
 	const double Tier = static_cast<double>(Data.Xp.ValueTier(static_cast<float>(PlayedS / 60.0)));
-	const double Team = 1.0 + Data.CoopScalePerPlayer * static_cast<double>(FMath::Max(Run->PlayerCount(), 1) - 1);
+	const double Team = 1.0 + Data.CoopScalePerPlayer * static_cast<double>(FMath::Max(Run->LootHeroes(), 1) - 1);
 	FBSKillLoot Loot;
 	Loot.Xp = BSProgressionNum::Round(Base * Tier / Team);
 	EnemyLoot.Add(Enemy, Loot);
@@ -532,6 +532,11 @@ void UBSProgressionSubsystem::DropForKill(const FVector& Feet, const FBSKillLoot
 	{
 		SpawnLoot(Feet, H.Slot, Run->RollDrops(H.Slot, Loot.bElite ? TEXT("elite") : TEXT("normal"), Wave, Loot.Affix), false);
 	}
+}
+
+void UBSProgressionSubsystem::DropLoot(const FVector& Feet, int32 Slot, const TArray<FBSResourceAmount>& Gains)
+{
+	if (IsRunning()) { SpawnLoot(Feet, Slot, Gains, false); }
 }
 
 void UBSProgressionSubsystem::DropXp(const FVector& Feet, int32 Xp)

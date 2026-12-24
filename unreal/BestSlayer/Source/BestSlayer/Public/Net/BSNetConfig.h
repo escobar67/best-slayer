@@ -45,13 +45,18 @@ struct BESTSLAYER_API FBSNetConfig
 	int32 InterpDelayMs = 0;
 	float ReplicaSnapM = 0.f;
 	int32 RewindMaxMs = 0;
-	// Réglages propres à Unreal (Data/coop.json), pour l'hôte
+	// Réglages propres à Unreal (Data/coop.json)
 	/** Une esquive lancée au moins ce temps avant l'impact vu à l'écran compte toujours. */
 	float LateDodgeMs = 50.f;
 	/** Un nouvel abri de retour ne se donne qu'après ce temps (s). */
 	float ReturnShelterEveryS = 15.f;
+	/** Plafond de l'attente d'un coup porté à une Brèche, dont la garde se juge au moment près. */
+	float GuardHoldMaxMs = 355.f;
 	/** Hauteur (m) à partir de laquelle une onde, une scie ou la chaîne passe sous le héros. */
 	float JumpOverM = 0.6f;
+	/** Force des effets d'un allié (0 à 1) et recul de ses sons (dB, négatif), chez l'hôte comme chez l'invité. */
+	float AllyFxShare = 0.6f;
+	float AllySoundDb = -6.f;
 	/** Bornes de quantification des positions (m, repère du protocole). */
 	FVector BoundsMin = FVector(-64.0, -16.0, -64.0);
 	FVector BoundsMax = FVector(64.0, 48.0, 64.0);

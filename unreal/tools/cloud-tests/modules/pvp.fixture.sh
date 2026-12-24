@@ -27,7 +27,7 @@ with open(dst, "w", encoding="utf-8") as f:
     f.write("// Généré par modules/pvp.fixture.sh depuis assets/data : ne pas modifier.\n#pragma once\n#include <map>\n#include <string>\n#include <vector>\n")
     f.write("namespace BSPvpJsonFixture {\nstruct FEntry { const char* Key; double Number; const char* Text; };\n")
     f.write("inline const std::map<std::string, std::vector<FEntry>>& Files() { static const std::map<std::string, std::vector<FEntry>> M = {\n")
-    for name in files + ["pvp_fin.json", "vfx_aaa.json"]:
+    for name in files + ["pvp_fin.json", "pvp_forge.json", "vfx_aaa.json"]:
         out = []
         base = root if name in files else os.path.join(root, "../../unreal/BestSlayer/Data")  # réglages propres à Unreal
         flat("", json.load(open(os.path.join(base, name), encoding="utf-8")), out)
@@ -41,6 +41,8 @@ PY
 bash "$BS_HERE/modules/vagues_elites.fixture.sh"
 # Textes français, tailles des images et largeurs des polices : fixture partagée avec le module menus
 bash "$BS_HERE/modules/menus.fixture.sh"
+# Objets, forge et illustrations des cartes : fixture partagée avec le module hub_forge
+bash "$BS_HERE/modules/hub_forge.fixture.sh"
 # Modèle du Fanal lu tel quel par BSPvpModel
 printf '#pragma once\nnamespace BSPvpFanalPath { inline const char* Glb = "%s"; }\n' "$BS_REPO/assets/models/pvp/prp_fanal.glb" > "$BS_OUT/BSPvpFanalPath.h"
 # Gestes de fin : le clip demandé (alias compris) est-il dans la liste contrôlée à l'import (models.json > required_clips) ?

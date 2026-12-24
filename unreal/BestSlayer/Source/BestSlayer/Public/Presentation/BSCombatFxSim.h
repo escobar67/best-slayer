@@ -176,6 +176,9 @@ struct BESTSLAYER_API FBSDamageNumber
 	/** Écart choisi à la naissance (px pour 1080 px de haut). */
 	FVector2D Offset = FVector2D(0.0, 0.0);
 	bool bPlaced = false;
+	/** Écart visé après un coup ajouté, et la place réservée (largeur et hauteur, px) qui l'a fait choisir. */
+	FVector2D Goal = FVector2D(0.0, 0.0);
+	FVector2D Kept = FVector2D(0.0, 0.0);
 	/** Transparence du moment au-dessus du héros. */
 	float Veil = 0.f;
 };
@@ -203,10 +206,11 @@ struct BESTSLAYER_API FBSScreenBox
 	static FBSScreenBox Label(const FVector2D& Center, float SizePx, int32 Letters);
 };
 
-/** Placement des chiffres (`number_layout.gd`) : première place libre d'une liste fixe, sinon la moins recouverte. */
+/** Placement des chiffres (`number_layout.gd`) : mêmes places, choisies au moindre recouvrement et du côté de sa cible (Neighbours : les autres). */
 namespace BSNumberLayout
 {
-	BESTSLAYER_API FVector2D Place(const FBSScreenBox& Label, const TArray<FBSScreenBox>& Occupied, float GapPx, float RisePx, float MaxUpPx, float MaxSidePx);
+	BESTSLAYER_API FVector2D Place(const FBSScreenBox& Label, const TArray<FBSScreenBox>& Occupied, float GapPx, float RisePx, float MaxUpPx, float MaxSidePx,
+		const TArray<FVector2D>& Neighbours = TArray<FVector2D>());
 }
 
 /** Vue d'un chiffre à l'écran, fournie par le moteur (px pour 1080 px de haut). */
@@ -233,6 +237,8 @@ public:
 	bool bBusy = false;
 	FBSDamageNumberLook Look(const FBSDamageNumber& N, float NowS) const;
 	const TArray<FBSDamageNumber>& GetItems() const { return Items; }
+	/** Chiffres nés depuis le début : un coup ajouté à un chiffre ne le change pas. */
+	int32 GetBorn() const { return Born; }
 
 private:
 	TArray<FBSDamageNumber> Items;

@@ -46,6 +46,8 @@ struct BESTSLAYER_API FBSFonderieKit
 
 	/** Tous les modules que Build peut poser (nœuds de kit_fonderie.glb, StaticMesh SM_Fonderie_<module>). */
 	static const TArray<const TCHAR*>& Modules();
+	/** Dallage de la cour : « sol » (48 m) ou « sol_debordement » (80 m, PvP), chacun avec ses matières. */
+	static const TCHAR* FloorOf(const FBSArenaLayout& Layout);
 	/** Travée effondrée du mur ouest (deux de suite : la brèche) : ni machine, ni lampe, ni voûte. */
 	static bool IsBreach(const FBSArenaLayout& Layout, int32 Side, int32 Bay);
 	/** Ferrures attachées à un battant de la porte du boss (« PorteBattantG » ou « PorteBattantD »), vide pour le reste. */

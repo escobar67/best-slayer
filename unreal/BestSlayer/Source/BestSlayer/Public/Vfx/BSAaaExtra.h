@@ -21,6 +21,8 @@ struct BESTSLAYER_API FBSAaaLevelUpLook
 	int32 Embers = 16;
 
 	bool Load(const FBSFlatJson& Aaa, TArray<FString>& OutErrors);
+	/** Le même pour plusieurs niveaux d'un coup (plus ample, pas plus blanc) ou pour un allié (plus bas, plus doux). */
+	FBSAaaLevelUpLook For(int32 Levels, bool bAlly) const;
 };
 
 /**

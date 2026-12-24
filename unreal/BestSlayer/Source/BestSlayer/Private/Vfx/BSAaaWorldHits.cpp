@@ -249,7 +249,7 @@ void ABSAaaWorld::Strike(AActor* Target, const FLinearColor& Color, bool bCrit, 
 	}
 }
 
-void ABSAaaWorld::EnemyHit(ABSEnemyBase* Enemy, const FVector&, float Applied, bool bReduced)
+void ABSAaaWorld::EnemyHit(ABSEnemyBase* Enemy, const FVector&, float Applied, bool bReduced, const AActor* By)
 {
 	ABSAaaWorld* W = Find(Enemy);
 	if (W && Applied > 0.f && !bReduced && !Enemy->IsDead())
@@ -258,7 +258,8 @@ void ABSAaaWorld::EnemyHit(ABSEnemyBase* Enemy, const FVector&, float Applied, b
 		FBody* Body = W->BodyOf(Enemy);
 		if (Body && W->Clock - Body->SoftAt < SoftEveryS) { return; }
 		if (Body) { Body->SoftAt = W->Clock; }
-		W->Strike(Enemy, W->HeroColor, false, false);
+		const UBSMatchHeroRig* Other = By && By != W->HeroPawn.Get() ? UBSMatchHeroRig::Of(By) : nullptr;
+		W->Strike(Enemy, Other ? BSAaaRecipes::HeroColor(W->Feedback, Other->HeroId.ToString(), W->HeroColor) : W->HeroColor, false, false);
 	}
 }
 
@@ -633,7 +634,8 @@ void ABSAaaWorld::HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinis
 		if (Vfx.IsValid())
 		{
 			const int32 Serial = HitSerial;
-			Vfx->Play(At, 0.4f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::ElementHit(Sim, Cfg, Element, At, Along, Own, Serial); }, 3);
+			// Durée 0 : l'élément suit la densité du moment, sans être compté une deuxième fois après l'éclat
+			Vfx->Play(At, 0.f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::ElementHit(Sim, Cfg, Element, At, Along, Own, Serial); }, 3);
 		}
 	}
 	if (!Vfx.IsValid())
@@ -644,7 +646,7 @@ void ABSAaaWorld::HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinis
 	const IBSHittable* Hittable = Cast<IBSHittable>(Target);
 	const EMatter Matter = Hittable && Hittable->IsStone() ? EMatter::Stone : MatterOf(IdOf(Target));
 	++HitSerial;
-	Vfx->Play(At, 0.5f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Struck(Sim, Cfg, Matter, Weight, At, Along, Tint, HitSerial, bCrit); });
+	Vfx->PlayHit(At, bBig, bArea, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Struck(Sim, Cfg, Matter, Weight, At, Along, Tint, HitSerial, bCrit); });
 }
 
 void ABSAaaWorld::OnRigHit(const FBSMatchHit& Hit)
@@ -661,7 +663,7 @@ void ABSAaaWorld::OnRigHit(const FBSMatchHit& Hit)
 	{
 		// Croissant de Sévère (`roster_kit.gd > crescent_hit`) : langue de feu dans le sens du coup, plus haute au final
 		const FVector At = BSAaaHitDetail::Contact(*Hit.Target, HeroPawn->GetActorLocation());
-		Vfx->Play(At, 0.4f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSVfxRecipes::SevereHit(Sim, Cfg, At, Hit.Direction, bFinisher); }, bFinisher ? 1 : 3);
+		Vfx->Play(At, 0.f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSVfxRecipes::SevereHit(Sim, Cfg, At, Hit.Direction, bFinisher); }, bFinisher ? 1 : 3);
 	}
 }
 
@@ -917,21 +919,48 @@ void ABSAaaWorld::OnItem(int32 Slot, const FBSItemDef& Item)
 void ABSAaaWorld::OnLevel(int32 Slot, int32)
 {
 	const UBSProgressionSubsystem* Run = GetWorld()->GetSubsystem<UBSProgressionSubsystem>();
-	if (Run && !Run->IsReplaying()) { LevelUp(Run->HeroOf(Slot)); }
-}
-
-void ABSAaaWorld::LevelUp(const AActor* Hero)
-{
-	ABSAaaWorld* W = Find(Hero);
-	if (!W || !W->Vfx.IsValid())
+	const AActor* Hero = Run && !Run->IsReplaying() ? Run->HeroOf(Slot) : nullptr;
+	if (!Hero)
 	{
 		return;
 	}
+	// Un signal par niveau : ceux de la même image font un seul effet, joué au prochain Tick
+	for (FNewLevels& L : NewLevels)
+	{
+		if (L.Hero.Get() == Hero)
+		{
+			++L.Count;
+			return;
+		}
+	}
+	FNewLevels& L = NewLevels.AddDefaulted_GetRef();
+	L.Hero = Hero;
+	L.Count = 1;
+}
+
+void ABSAaaWorld::StepLevels()
+{
+	for (const FNewLevels& L : NewLevels)
+	{
+		if (const AActor* Hero = L.Hero.Get()) { LevelUp(Hero, L.Count); }
+	}
+	NewLevels.Reset();
+}
+
+void ABSAaaWorld::LevelUp(const AActor* Hero, int32 Levels)
+{
+	ABSAaaWorld* W = Find(Hero);
+	if (!W || !W->Vfx.IsValid() || Levels <= 0)
+	{
+		return;
+	}
+	const bool bAlly = Hero != W->HeroPawn.Get();
+	const FBSAaaLevelUpLook Look = W->LevelLook.For(Levels, bAlly);
 	const FVector Feet = Hero->GetActorLocation() - FVector(0, 0, Hero->GetSimpleCollisionHalfHeight());
 	const APlayerController* PC = Hero->GetWorld()->GetFirstPlayerController();
 	const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : Feet - Hero->GetActorForwardVector() * 500.0;
-	W->Vfx->Play(Feet, W->LevelLook.Seconds, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::LevelUp(Sim, Cfg, Feet, W->LevelLook, Eye); });
-	W->Air.Play(TEXT("level_up"), Feet, 0.f, W->DustUnder());
+	W->Vfx->Play(Feet, Look.Seconds, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::LevelUp(Sim, Cfg, Feet, Look, Eye); }, bAlly ? 3 : 1);
+	if (!bAlly) { W->Air.Play(TEXT("level_up"), Feet, 0.f, W->DustUnder()); }
 }
 
 // --- Orbes ----------------------------------------------------------------------------------------------------------

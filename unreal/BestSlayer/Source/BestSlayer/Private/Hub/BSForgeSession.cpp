@@ -196,13 +196,16 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 		Item.Count = Owned.Count;
 		Item.bEnchanted = !Owned.EnchantId.IsEmpty();
 		if (const FBSItemDef* Def = Items.Owned(Owned.Id)) { Item.Emblem = BSForgeSheetModel::ItemEmblem(Data.CardArt, *Def); }
+		int32 Rank = 0;
 		for (const FBSRarityDef& Rarity : Data.Items.Catalog.Rarities)
 		{
 			if (Rarity.Id == Owned.Rarity)
 			{
+				Item.RarityRank = Rank;
 				Item.RarityLabel = Rarity.Label;
 				Item.RarityColor = Rarity.Color;
 			}
+			++Rank;
 		}
 		TArray<FString> Choices;
 		if (Item.bEnchanted) { Choices.Add(Owned.EnchantId); }

@@ -121,7 +121,16 @@ ABSVfxWorld* ABSVfxWorld::Ensure(UWorld& InWorld)
 	return Find(&InWorld);
 }
 
-void ABSVfxWorld::Accompany(UWorld& InWorld, APawn& Body)
+ABSVfxWorld* ABSVfxWorld::FindFor(const AActor& Body)
+{
+	for (TActorIterator<ABSVfxWorld> It(Body.GetWorld()); It; ++It)
+	{
+		if (It->bCompanion && It->bReady && It->CompanionOf.Get() == &Body) { return *It; }
+	}
+	return Find(&Body);
+}
+
+void ABSVfxWorld::Accompany(UWorld& InWorld, APawn& Body, float Share)
 {
 	ABSVfxWorld* Main = Find(&InWorld);
 	if (!Main || Main->Follows(&Body))
@@ -133,6 +142,7 @@ void ABSVfxWorld::Accompany(UWorld& InWorld, APawn& Body)
 	{
 		Extra->bCompanion = true;
 		Extra->CompanionOf = &Body;
+		Extra->CompanionShare = FMath::Clamp(Share, 0.f, 1.f);
 		Extra->Leader = Main;
 		Extra->FinishSpawning(FTransform::Identity);
 	}
@@ -142,6 +152,15 @@ void ABSVfxWorld::Play(const FVector& At, float DurationS, TFunctionRef<void(FBS
 {
 	const FVector Ground = FloorUnder(At);
 	if (Begin(At, static_cast<float>(Ground.Z), Priority, DurationS))
+	{
+		Emit(Sim, Config);
+	}
+}
+
+void ABSVfxWorld::PlayHit(const FVector& At, bool bHeavy, bool bArea, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit)
+{
+	FBSVfxReadability& Shared = Leader.IsValid() ? Leader->Readability : Readability;
+	if (Open(At, static_cast<float>(FloorUnder(At).Z), Shared.RegisterHit(GetWorld()->GetTimeSeconds(), bHeavy, bArea)))
 	{
 		Emit(Sim, Config);
 	}
@@ -550,6 +569,11 @@ bool ABSVfxWorld::Begin(const FVector& At, float GroundZ, int32 Priority, float 
 {
 	FBSVfxReadability& Shared = Leader.IsValid() ? Leader->Readability : Readability;
 	const float Scale = Shared.Register(bCompanion ? FMath::Max(Priority, CompanionPriority) : Priority, GetWorld()->GetTimeSeconds(), DurationS);
+	return Open(At, GroundZ, Scale);
+}
+
+bool ABSVfxWorld::Open(const FVector& At, float GroundZ, float Scale)
+{
 	if (Scale <= 0.f)
 	{
 		return false;
@@ -1589,6 +1613,11 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	if (bCompanion && !CompanionOf.IsValid())
+	{
+		Destroy(); // l'allié est parti pour de bon
+		return;
+	}
 	FollowColorMode();
 	BindHero();
 	Readability.Update(GetWorld()->GetTimeSeconds());
@@ -1613,15 +1642,15 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	{
 		Overlay.Value(Camera, GlowBuffer, DustBuffer);
 	}
-	PushMesh(GlowMesh, GlowBuffer, GlowTier);
-	PushMesh(DustMesh, DustBuffer, DustTier);
+	PushMesh(GlowMesh, GlowBuffer, GlowTier, CompanionShare);
+	PushMesh(DustMesh, DustBuffer, DustTier, CompanionShare);
 	PushMesh(SolidMesh, SolidBuffer, SolidTier);
-	PushMesh(MarkMesh, MarkBuffer, MarkTier);
+	PushMesh(MarkMesh, MarkBuffer, MarkTier, CompanionShare);
 	PushLights();
 	PushCraters();
 }
 
-void ABSVfxWorld::PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, int32& Tier) const
+void ABSVfxWorld::PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, int32& Tier, float Share) const
 {
 	const bool bEmpty = Buffer.Vertices.Num() == 0;
 	Mesh->SetVisibility(!bEmpty);
@@ -1640,7 +1669,9 @@ void ABSVfxWorld::PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, i
 	ShapeUV.Reserve(Tier);
 	for (int32 I = 0; I < Buffer.Vertices.Num(); ++I)
 	{
-		Colors.Add(Buffer.Colors[I].ToFColor(false)); // linéaire : le matériau lit la couleur de sommet telle quelle
+		FLinearColor Tone = Buffer.Colors[I];
+		Tone.A *= Share;
+		Colors.Add(Tone.ToFColor(false)); // linéaire : le matériau lit la couleur de sommet telle quelle
 		// Graine resserrée (10 → 2 par cran) : un UV en demi-précision garde ainsi le détail de V. Le matériau lit V / 2.
 		const FVector2D& UV = Buffer.UVs[I];
 		const double Cell = UV.Y < 0.0 ? 0.0 : FMath::Max(FMath::FloorToDouble(UV.Y / 10.0), 0.0);
@@ -1680,7 +1711,7 @@ void ABSVfxWorld::PushLights()
 			Lamp->SetWorldLocation(Wanted[I].At);
 			Lamp->SetLightColor(Wanted[I].Color);
 			Lamp->SetAttenuationRadius(Wanted[I].RangeCm);
-			Lamp->SetIntensity(Wanted[I].Now() * Config.CandelaPerEnergy);
+			Lamp->SetIntensity(Wanted[I].Now() * Config.CandelaPerEnergy * CompanionShare);
 		}
 	}
 }

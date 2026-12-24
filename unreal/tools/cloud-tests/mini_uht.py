@@ -148,6 +148,15 @@ for path in sorted(src.rglob("*.h")):
 					err(path, line, f"{t.name}::{p.group(2)} : UHT refuse deux UFUNCTION du même nom")
 				extra[(t.name, p.group(2))] = ("virtual" in p.group(1), access)
 				t.funcs[p.group(2)] = (ret, split_args(decl[p.end():a - 1]), spec, line, "const" in decl[a:])
+# Classe exportée (dllexport) : MSVC écrit sa copie même si personne ne s'en sert ; un conteneur de TUniquePtr la rend impossible (C2280)
+for path, text in raw.items():
+	clean = strip(text)
+	for m in re.finditer(r"^[ \t]*(?:class|struct)\s+[A-Z_]+_API\s+(\w+)[^;{(]*\{", clean, flags=re.M):
+		body, name = clean[m.end() - 1:close(clean, m.end() - 1, "{", "}")], m.group(1)
+		held = re.search(r"\b(TArray|TMap|TSet|vector)\s*<[^;()]*\b(TUniquePtr|unique_ptr)\b", body)
+		if held and "GENERATED_BODY" not in body and not re.search(rf"\b{name}\s*\(\s*const\s+{name}\s*&\s*\w*\s*\)\s*=\s*delete", body):
+			err(path, clean.count("\n", 0, m.start(1)) + 1, f"{name} : classe exportée qui contient des TUniquePtr en conteneur, copie à interdire (= delete)")
+
 delegates = {}
 for path, text in raw.items():
 	for m in re.finditer(r"\bDECLARE_DYNAMIC_(?:MULTICAST_)?(?:SPARSE_)?DELEGATE(?:_\w+)?\s*\(([^;]*)\)\s*;", strip(text)):

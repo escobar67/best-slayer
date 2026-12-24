@@ -10,6 +10,7 @@
 #include "Net/BSNetGuestSession.h"
 #include "Net/BSNetHeroDriver.h"
 #include "Net/BSNetPlaces.h"
+#include "Net/BSNetCareer.h"
 #include "Progression/BSMutators.h"
 #include "Progression/BSRunProgression.h"
 #include "UObject/StrongObjectPtr.h"
@@ -22,6 +23,7 @@ class ACharacter;
 class APlayerController;
 class UWorld;
 enum class EBSMatchMark : uint8;
+struct FBSMatchHit;
 
 /** Ce que le monde de l'invité demande au jeu autour de lui (cartes, menus, ticket). Rempli par UBSNetSubsystem. */
 class IBSNetGuestHooks
@@ -201,6 +203,9 @@ public:
 	virtual void OnEnded(const FBSNetEnded& Ended) override;
 	virtual void StoreTicket(const FBSNetTicket* Ticket) override;
 	virtual void SettleLost(const FBSNetRun& Run) override;
+	/** Le jeu se ferme pendant une partie : le joueur l'abandonne, comme en solo. */
+	void AbandonRun() { CountRun(EBSMatchResult::Abandoned, FBSNetRun()); }
+	bool IsRunCounting() const { return Career.IsOpen(); }
 
 	// --- IBSForgeRemote ---
 	virtual const FBSPlayerProgress* ForgePlayer() const override { return bAttached && Board.bRunning ? &Mine : nullptr; }
@@ -239,13 +244,13 @@ private:
 		TWeakObjectPtr<APlayerController> Holder;
 		FBSNetHeroDriver Driver;
 		FVector Pos = FVector::ZeroVector;
-		FVector Vel = FVector::ZeroVector;
 		double Yaw = 0.0;
 		bool bPlaced = false;
-		/** Gestes reçus de l'hôte, joués au prochain tick. */
-		int32 Buttons = 0;
 		/** Transformations déjà montrées sur lui : une image du monde les répète. */
 		TArray<FString> Forms;
+		/** Objets déjà portés par sa copie, dans l'ordre de l'hôte. */
+		int32 Items = 0;
+		float Paces[FBSNetSlotState::MotionStats] = { 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f };
 	};
 	struct FCopy
 	{
@@ -254,6 +259,8 @@ private:
 		TWeakObjectPtr<AActor> Actor;
 		/** Butin seulement : valeur en XP d'une gemme. */
 		int32 Value = 0;
+		/** Ennemi seulement : le dernier coup montré venait d'un effet d'objet. */
+		bool bLastByItem = false;
 	};
 
 	bool SeatMate(UWorld& InWorld, const FBSNetPlayer& Player, const ACharacter& Beside);
@@ -269,6 +276,8 @@ private:
 	void ApplyBossState(const FBSNetEvent& E);
 	void ApplyFx(const FBSNetEvent& E);
 	void ApplyDowns(const FBSNetEvent& E);
+	/** Coup jugé par l'hôte, vu du héros qui l'a donné. */
+	static FBSMatchHit HitOf(const ACharacter& Hero, AActor& Target, const FBSNetHit& Hit);
 	void PlayOwnHit(AActor& Target, const FBSNetHit& Hit);
 	/** Chiffre d'un coup déjà vu porter. */
 	void ShowOwnNumber(const AActor& Target, const FBSNetHit& Hit) const;
@@ -290,6 +299,12 @@ private:
 	void FollowReturn(ACharacter& Body);
 	void TellFeed();
 	void ShowEnd(bool bWon, const FString& Cause);
+	/** Compte la partie dans le profil du joueur, une seule fois, avant l'écran de fin. */
+	/** Ouvre cette partie dans le profil ; sans effet si elle l'est déjà. */
+	void OpenRun(const FBSNetSetup& Match);
+	void CountRun(EBSMatchResult Result, const FBSNetRun& Run);
+	/** Mutateur « Nuit Néon » : la même nuit que chez l'hôte. */
+	void FallNight();
 
 	IBSNetGuestHooks& Hooks;
 	const FBSNetConfig& Config;
@@ -326,6 +341,12 @@ private:
 	/** Copie des stats du héros, pour les cartes et la fiche ; les dégâts restent à l'hôte. */
 	FBSHeroStats ShownStats;
 	FBSMutatorSet Mutators;
+	/** La partie dans le profil ; reste ouverte tant que le jeu tourne et qu'elle n'est pas finie. */
+	FBSNetCareer Career;
+	/** Temps avant la nuit (s) ; négatif : rien à faire. */
+	float NightInS = -1.f;
+	/** Même attente pour le carillon des mutateurs. */
+	float ChimeInS = -1.f;
 	FBSTransformations Forms;
 	TArray<FString> FormsGained;
 	/** Coups vus porter, en attente de l'hôte. */

@@ -204,6 +204,10 @@ public:
 	float Absorb(float Damage);
 	/** Le coup serait mortel et la cape est prête : le héros survit (vrai = ne retirer aucun PV, coup terminé). */
 	bool TrySecondWind(float Damage);
+	/** La Cape du Dernier Souffle se déclenche, sans condition : le poste qui décide des morts l'a dit. */
+	void Breathe();
+	/** Déclenchements de la cape depuis la création. */
+	int32 GetBreaths() const { return Breaths; }
 	/** Après la perte de PV. */
 	void OnDamageTaken(const FBSItemHurt& Hurt);
 
@@ -241,4 +245,5 @@ private:
 	const FBSItemEffectsConfig* Config;
 	const FBSItemSpecials* Specials;
 	FBSItemEffectsState State;
+	int32 Breaths = 0;
 };

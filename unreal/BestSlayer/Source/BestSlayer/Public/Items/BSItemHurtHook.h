@@ -18,7 +18,7 @@ public:
 	explicit FBSItemHurtHook(FBSItemEffects& InEffects) : Effects(&InEffects) {}
 
 	virtual float ModifyHeroHurt(const FBSHeroHurtView& Hurt) override { return Effects->Absorb(Hurt.Damage); }
-	virtual bool PreventHeroDeath(const FBSHeroHurtView& Hurt) override { return Effects->TrySecondWind(Hurt.Damage); }
+	virtual bool PreventHeroDeath(const FBSHeroHurtView& Hurt) override { return !bToldDeaths && Effects->TrySecondWind(Hurt.Damage); }
 	virtual void OnHeroHurt(const FBSHeroHurtView& Hurt) override
 	{
 		FBSItemHurt Out;
@@ -30,6 +30,9 @@ public:
 		Out.bSoft = Hurt.bSoft;
 		Effects->OnDamageTaken(Out);
 	}
+
+	/** Héros dont un autre poste tient la vie : la cape ne le sauve jamais d'elle-même (FBSItemEffects::Breathe). */
+	bool bToldDeaths = false;
 
 private:
 	FBSItemEffects* Effects;

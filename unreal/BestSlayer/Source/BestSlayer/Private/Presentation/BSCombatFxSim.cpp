@@ -366,34 +366,61 @@ FBSScreenBox FBSScreenBox::Label(const FVector2D& Center, float SizePx, int32 Le
 	return {Center.X - Wide * 0.5, Center.Y - Tall * 0.5, Wide, Tall};
 }
 
-FVector2D BSNumberLayout::Place(const FBSScreenBox& Label, const TArray<FBSScreenBox>& Occupied, float GapPx, float RisePx, float MaxUpPx, float MaxSidePx)
+namespace
+{
+	/** Prix d'un chiffre plus proche d'une autre cible que de la sienne, en part de sa surface recouverte. */
+	constexpr double StrayCost = 0.2;
+}
+
+FVector2D BSNumberLayout::Place(const FBSScreenBox& Label, const TArray<FBSScreenBox>& Occupied, float GapPx, float RisePx, float MaxUpPx, float MaxSidePx,
+	const TArray<FVector2D>& Neighbours)
 {
 	// En largeurs et hauteurs du chiffre : sur place, au-dessus, en quinconce, plus haut
 	static const double Slots[][2] = {{0, 0}, {0, -1}, {-0.75, -0.5}, {0.75, -0.5}, {-1.1, 0}, {1.1, 0}, {-0.75, -1.5}, {0.75, -1.5}, {0, -2}, {-1.5, -1},
-		{1.5, -1}, {-2.2, 0}, {2.2, 0}, {0, -3}, {-1.5, -2.5}, {1.5, -2.5}, {-2.2, -2}, {2.2, -2}, {0, -4}};
+		{1.5, -1}, {-2.2, 0}, {2.2, 0}, {0, -3}, {-1.5, -2.5}, {1.5, -2.5}, {-2.2, -2}, {2.2, -2}, {0, -4},
+		{-0.4, 0}, {0.4, 0}, {-0.4, -0.7}, {0.4, -0.7}, {0, -0.5}, {0, -1.4}, {0, 0.6}, {-0.6, 0.6}, {0.6, 0.6}};
+	// Peu couvert, du côté de sa propre cible, et près d'elle : un chiffre lu sur le voisin coûte autant qu'un cinquième de recouvrement (V99)
+	const double Area = FMath::Max(Label.W * (Label.H + RisePx), 1.0);
+	const FVector2D Own(Label.X + Label.W * 0.5, Label.Y + Label.H * 0.5);
+	const double Reach = FMath::Max(MaxSidePx, MaxUpPx);
 	FVector2D Best(0.0, 0.0);
-	double BestCover = -1.0;
+	double BestCost = -1.0;
 	for (const double* Slot : Slots)
 	{
-		const FVector2D Off(Slot[0] * Label.W, Slot[1] * Label.H);
-		if (-Off.Y > MaxUpPx || FMath::Abs(Off.X) > MaxSidePx)
+		// Un grand chiffre s'écarte jusqu'à la limite au lieu de renoncer à cette place
+		FVector2D Off(FMath::Clamp(Slot[0] * Label.W, -static_cast<double>(MaxSidePx), static_cast<double>(MaxSidePx)),
+			FMath::Max(Slot[1] * Label.H, -static_cast<double>(MaxUpPx)));
+		double Far = Off.Size();
+		if (Far > Reach)
 		{
-			continue;
+			Off = Off * (Reach / Far);
+			Far = Reach;
 		}
 		const FBSScreenBox Moved = FBSScreenBox{Label.X + Off.X, Label.Y + Off.Y, Label.W, Label.H}.Swept(RisePx).Grown(GapPx * 0.5);
 		double Cover = 0.0;
 		for (const FBSScreenBox& O : Occupied) { Cover += Moved.Overlap(O); }
-		if (Cover <= 0.0)
+		double Cost = Cover / Area + 0.0015 * Far;
+		for (const FVector2D& N : Neighbours)
 		{
-			return Off;
+			if ((Own + Off - N).Size() < Far)
+			{
+				Cost += StrayCost;
+				break;
+			}
 		}
-		if (BestCover < 0.0 || Cover < BestCover)
+		if (BestCost < 0.0 || Cost < BestCost)
 		{
-			BestCover = Cover;
+			BestCost = Cost;
 			Best = Off;
 		}
 	}
 	return Best;
+}
+
+namespace
+{
+	/** Vitesse d'un chiffre qui change de place (px par seconde, pour 1080 px de haut). */
+	constexpr double SlidePxS = 600.0;
 }
 
 void FBSDamageNumbers::Arrange(float NowS, float Dt, float Scale, const TArray<FBSNumberView>& Views, const FBSScreenBox& Hero)
@@ -402,12 +429,21 @@ void FBSDamageNumbers::Arrange(float NowS, float Dt, float Scale, const TArray<F
 	{
 		return;
 	}
+	// Place réservée : trois chiffres et deux coups ajoutés, pour qu'un total qui grossit ne morde pas sur son voisin
 	const auto Letters = [](const FBSDamageNumber& N) { return FString::FromInt(FMath::RoundToInt(N.Total)).Len() + (N.bCrit ? 2 : 0); };
-	const auto Shown = [&](int32 I, float SizePx, float RiseCm)
+	const auto Shown = [&](int32 I, const FVector2D& Offset, float SizePx, float RiseCm, int32 Least)
 	{
-		const FVector2D At = Views[I].Anchor + Items[I].Offset;
-		return FBSScreenBox::Label(FVector2D(At.X, At.Y - RiseCm * Views[I].PxPerCm), SizePx, Letters(Items[I]));
+		const FVector2D At = Views[I].Anchor + Offset;
+		return FBSScreenBox::Label(FVector2D(At.X, At.Y - RiseCm * Views[I].PxPerCm), SizePx, FMath::Max(Letters(Items[I]), Least));
 	};
+	const auto Roomy = [&](const FBSDamageNumber& N, float SizePx)
+	{
+		const float Most = FMath::Min(1.f + Cfg.GrowPerHit * 2.f, Cfg.GrowMax);
+		const float Now = FMath::Min(1.f + Cfg.GrowPerHit * static_cast<float>(N.Hits - 1), Cfg.GrowMax);
+		const float Room = SizePx * FMath::Max(Most / FMath::Max(Now, 0.01f), 1.f);
+		return Cfg.MaxHeightPx > 0.f ? FMath::Min(Room, FMath::Max(Cfg.MaxHeightPx * Scale, SizePx)) : Room;
+	};
+	constexpr int32 KeptLetters = 3;
 	for (int32 I = 0; I < Items.Num(); ++I)
 	{
 		FBSDamageNumber& N = Items[I];
@@ -416,9 +452,12 @@ void FBSDamageNumbers::Arrange(float NowS, float Dt, float Scale, const TArray<F
 			continue;
 		}
 		const FBSDamageNumberLook L = Look(N, NowS);
-		if (!N.bPlaced)
+		const float Size = L.SizePx * Scale;
+		const FBSScreenBox Mine = Shown(I, FVector2D(0.0, 0.0), Size, 0.f, 0);
+		if (!N.bPlaced || Mine.W > N.Kept.X + 0.5 || Mine.H > N.Kept.Y + 0.5)
 		{
 			TArray<FBSScreenBox> Taken;
+			TArray<FVector2D> Near;
 			if (Hero.HasArea()) { Taken.Add(Hero.Grown(Cfg.HeroMarginPx)); }
 			for (int32 K = 0; K < Items.Num(); ++K)
 			{
@@ -426,11 +465,20 @@ void FBSDamageNumbers::Arrange(float NowS, float Dt, float Scale, const TArray<F
 				const FBSDamageNumberLook Other = Look(Items[K], NowS);
 				if (Other.Alpha < 0.15f) { continue; }
 				const float LeftCm = Items[K].HeldRiseCm >= 0.f ? 0.f : FMath::Max(Cfg.RiseM * 100.f - Other.RiseCm, 0.f);
-				Taken.Add(Shown(K, Other.SizePx * Scale, Other.RiseCm).Swept(LeftCm * Views[K].PxPerCm));
+				Near.Add(Views[K].Anchor);
+				Taken.Add(Shown(K, Items[K].Goal, Roomy(Items[K], Other.SizePx * Scale), Other.RiseCm, KeptLetters).Swept(LeftCm * Views[K].PxPerCm));
 			}
-			N.Offset = BSNumberLayout::Place(Shown(I, L.SizePx * Scale, 0.f), Taken, Cfg.GapPx, Cfg.RiseM * 100.f * Views[I].PxPerCm, Cfg.MaxUpPx, Cfg.MaxSidePx);
+			const float UpCm = N.HeldRiseCm >= 0.f ? N.HeldRiseCm : 0.f;
+			const FBSScreenBox Room = Shown(I, FVector2D(0.0, 0.0), Roomy(N, Size), UpCm, KeptLetters);
+			N.Goal = BSNumberLayout::Place(Room, Taken, Cfg.GapPx, N.HeldRiseCm >= 0.f ? 0.f : Cfg.RiseM * 100.f * Views[I].PxPerCm, Cfg.MaxUpPx, Cfg.MaxSidePx, Near);
+			N.Kept = FVector2D(Room.W, Room.H);
+			if (!N.bPlaced) { N.Offset = N.Goal; }
 		}
-		const float Want = Hero.HasArea() && Shown(I, L.SizePx * Scale, L.RiseCm).Overlap(Hero) > 0.0 ? Cfg.OverHero : 0.f;
+		// Un total devenu trop large glisse vers sa nouvelle place, sans saut
+		const FVector2D Left = N.Goal - N.Offset;
+		const double Far = Left.Size(), Go = SlidePxS * Dt;
+		N.Offset = Far <= Go ? N.Goal : N.Offset + Left * (Go / Far);
+		const float Want = Hero.HasArea() && Shown(I, N.Offset, Size, L.RiseCm, 0).Overlap(Hero) > 0.0 ? Cfg.OverHero : 0.f;
 		// Né sur le héros : transparent tout de suite ; ensuite en fondu
 		const float Step = Cfg.OverHeroFadePerS * Dt;
 		N.Veil = N.bPlaced ? FMath::Clamp(Want, N.Veil - Step, N.Veil + Step) : Want;

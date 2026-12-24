@@ -35,6 +35,10 @@ bool FBSVfxReadability::Load(const FBSFlatJson& Feedback, TArray<FString>& OutEr
 	Need(Feedback, TEXT("readability.reduce_above"), ReduceAbove, OutErrors);
 	Need(Feedback, TEXT("readability.cut_above"), CutAbove, OutErrors);
 	Need(Feedback, TEXT("readability.recover_below"), RecoverBelow, OutErrors);
+	Need(Feedback, TEXT("impact.light.life_s"), HitLightS, OutErrors);
+	Need(Feedback, TEXT("impact.heavy.life_s"), HitHeavyS, OutErrors);
+	Need(Feedback, TEXT("impact.area.life_s"), HitAreaS, OutErrors);
+	Need(Feedback, TEXT("slash.life_s"), HitSlashS, OutErrors);
 	return OutErrors.Num() == Before;
 }
 
@@ -98,6 +102,13 @@ float FBSVfxReadability::Register(int32 Priority, double NowS, float DurationS)
 		A.Weight = (Priority <= 2 ? Weight2 : Priority == 3 ? Weight3 : Weight4) * Scale;
 		Active.Add(A);
 	}
+	return Scale;
+}
+
+float FBSVfxReadability::RegisterHit(double NowS, bool bHeavy, bool bArea)
+{
+	const float Scale = Register(3, NowS, bArea ? HitAreaS : bHeavy ? HitHeavyS : HitLightS);
+	if (!bArea) { Register(3, NowS, HitSlashS); }
 	return Scale;
 }
 

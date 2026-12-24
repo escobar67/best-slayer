@@ -85,7 +85,7 @@ namespace BSFonderieKitTest
 	/** Posé dans la cour : sol, socles, îlots, éboulis (cotes vérifiées à part), ciel et particules (sans matière). */
 	bool InsideByDesign(const FString& Module)
 	{
-		return FBSFonderieKit::IsEffect(Module) || Module == TEXT("sol") || Module == TEXT("socle") || Module == TEXT("eboulis") || Module.StartsWith(TEXT("ilot"))
+		return FBSFonderieKit::IsEffect(Module) || Module.StartsWith(TEXT("sol")) || Module == TEXT("socle") || Module == TEXT("eboulis") || Module.StartsWith(TEXT("ilot"))
 			|| Module == TEXT("dalle_porte") || Module == TEXT("poche");
 	}
 }
@@ -104,20 +104,23 @@ BS_TEST(FBSFonderieKitFilesTest, "BestSlayer.Arena.Fonderie.KitMatchesGame")
 		BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("%s est chargé par l'acteur"), M.Name),
 			BSFonderieKitTest::Any(FBSFonderieKit::Modules(), [&M](const TCHAR* Name) { return FString(Name) == M.Name; }));
 	}
-	FBSFonderieKit Kit;
+	FBSFonderieKit Kit, Wide;
 	FBSFonderieKit::Build(L, true, Kit);
+	FBSFonderieKit::Build(BSFonderieFixture::MakeCourt(), true, Wide);
 	for (const TCHAR* Module : FBSFonderieKit::Modules())
 	{
+		const auto Same = [Module](const FBSFonderiePlacement& P) { return FString(P.Module) == Module; };
 		BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("%s est posé au moins une fois"), Module),
-			BSFonderieKitTest::Any(Kit.Placements, [Module](const FBSFonderiePlacement& P) { return FString(P.Module) == Module; }));
+			BSFonderieKitTest::Any(Kit.Placements, Same) || BSFonderieKitTest::Any(Wide.Placements, Same));
 	}
 	BS_PASS;
 }
 
-BS_TEST(FBSFonderieKitCourtTest, "BestSlayer.Arena.Fonderie.CourtStaysClear")
+namespace BSFonderieKitTest
 {
-	using namespace BSFonderieKitTest;
-	const FBSArenaLayout L = BSFonderieFixture::MakeLayout();
+/** Cour dégagée, sol et obstacles à leur place : pour la cour du jeu et pour celle du PvP. */
+void CheckCourt(const FBSArenaLayout& L)
+{
 	const double Half = L.Half * 100.0;
 	FBSFonderieKit Kit;
 	FBSFonderieKit::Build(L, true, Kit);
@@ -168,7 +171,7 @@ BS_TEST(FBSFonderieKitCourtTest, "BestSlayer.Arena.Fonderie.CourtStaysClear")
 			Check(Text("poche bien au-dessus des têtes (%.0f cm)", B.Min.Z), B.Min.Z >= 550.0);
 			Check(Text("poche près du mur (%.0f cm dans la cour)", Intrusion(B, Half)), Intrusion(B, Half) <= 480.0);
 		}
-		else if (Module == TEXT("sol"))
+		else if (Module.StartsWith(TEXT("sol")))
 		{
 			BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("dessus du sol à la hauteur de la collision (%.1f cm)"), B.Max.Z), FMath::Abs(B.Max.Z) <= 2.0);
 		}
@@ -177,7 +180,8 @@ BS_TEST(FBSFonderieKitCourtTest, "BestSlayer.Arena.Fonderie.CourtStaysClear")
 	int32 Outer = 0;
 	for (const FVector2D& G : L.GatePoints) { Outer += G.Size() >= L.SlabMinRadius ? 1 : 0; }
 	BS_EQ("une dalle par porte du bord", Slabs, Outer);
-	BS_EQ("huit portes au bord de la cour", Outer, 8);
+	// Le Débordement a ses propres portes : aucune dalle de la cour solo
+	BS_EQ("portes au bord de la cour", Outer, L.Half > 30.0 ? 0 : 8);
 	BS_EQ("une poche de coulée, à l'est", Ladles, 1);
 	BS_TRUE("départ du héros au sud, face à la porte", L.HeroStart.X == 0.0 && L.HeroStart.Y == 9.0);
 	FBSArenaLayout Bare = L;
@@ -209,8 +213,42 @@ BS_TEST(FBSFonderieKitCourtTest, "BestSlayer.Arena.Fonderie.CourtStaysClear")
 	}
 	for (const FBSArenaIsland& I : L.Islands)
 	{
-		Matches(*(FString(TEXT("ilot_")) + I.Kind), BSArenaSpace::GroundToUnreal(I.Pos), FMath::Max(I.Size.X, I.Size.Z) * 50.0, I.Size.Y * 100.0);
+		Matches(I.Kind == TEXT("futs") ? TEXT("ilot_caisses") : *(FString(TEXT("ilot_")) + I.Kind), BSArenaSpace::GroundToUnreal(I.Pos), FMath::Max(I.Size.X, I.Size.Z) * 50.0, I.Size.Y * 100.0);
 	}
+
+	// Dallage et cendres jusqu'aux murs (contrôle R53 : 48 m de dalles pour une cour de 80 m en PvP)
+	int32 Floors = 0;
+	FPosed Ash;
+	for (const FBSFonderiePlacement& P : Kit.Placements)
+	{
+		const FString Module(P.Module);
+		if (!Module.StartsWith(TEXT("sol")) && Module != TEXT("cendres")) { continue; }
+		const FPosed B = Pose(P, *Find(Module));
+		if (Module == TEXT("cendres"))
+		{
+			Ash.Min = FVector(FMath::Min(Ash.Min.X, B.Min.X), FMath::Min(Ash.Min.Y, B.Min.Y), 0);
+			Ash.Max = FVector(FMath::Max(Ash.Max.X, B.Max.X), FMath::Max(Ash.Max.Y, B.Max.Y), 0);
+			continue;
+		}
+		++Floors;
+		// fond sombre sous les arcades : 8 m de plus que la cour, jamais au-delà
+		Check(Text("%s : %.0f cm pour une cour de %.0f", *Module, B.Max.X, Half), FMath::Abs(B.Max.X - Half - 800.0) <= 10.0 && FMath::Abs(B.Min.X + Half + 800.0) <= 10.0
+			&& FMath::Abs(B.Max.Y - Half - 800.0) <= 10.0 && FMath::Abs(B.Min.Y + Half + 800.0) <= 10.0);
+	}
+	Check(std::string("un seul sol"), Floors == 1);
+	Check(Text("cendres jusqu'aux murs (%.0f cm)", Ash.Max.X), FMath::Min(FMath::Min(Ash.Max.X, Ash.Max.Y), FMath::Min(-Ash.Min.X, -Ash.Min.Y)) >= Half);
+}
+}
+
+BS_TEST(FBSFonderieKitCourtTest, "BestSlayer.Arena.Fonderie.CourtStaysClear")
+{
+	BSFonderieKitTest::CheckCourt(BSFonderieFixture::MakeLayout());
+	BS_PASS;
+}
+
+BS_TEST(FBSFonderieKitPvpCourtTest, "BestSlayer.Arena.Fonderie.PvpCourtIsCovered")
+{
+	BSFonderieKitTest::CheckCourt(BSFonderieFixture::MakeCourt());
 	BS_PASS;
 }
 
@@ -282,19 +320,6 @@ BS_TEST(FBSFonderieKitLightsTest, "BestSlayer.Arena.Fonderie.EveryLampHasALight"
 	BS_EQ("une lumière par flamme, aucune pour un feu couvert", Count[static_cast<int32>(EBSFonderieLight::Brazier)], Flames);
 	BS_TRUE("au moins la moitié des feux brûlent", Flames * 2 >= Forges && Flames < Forges);
 	BS_EQ("deux verrières au sud", Windows, 2);
-	// Débordement : cour de 80 m, le sol doit aller jusqu'aux murs
-	FBSArenaLayout Yard = L;
-	Yard.Half = 40.f;
-	FBSFonderieKit YardKit;
-	FBSFonderieKit::Build(Yard, false, YardKit);
-	for (const FBSFonderiePlacement& P : YardKit.Placements)
-	{
-		if (FString(P.Module) != TEXT("sol")) { continue; }
-		for (const BSFonderieFixture::FKitModule& M : BSFonderieFixture::KitModules)
-		{
-			if (FString(M.Name) == TEXT("sol")) { BS_TRUE("sol jusqu'aux murs d'une cour de 80 m", M.Max[0] * P.Scale.X >= Yard.Half && M.Max[2] * P.Scale.Y >= Yard.Half); }
-		}
-	}
 	const int32 Machines = 4 * L.BayCount() - 2 - Breach - Windows;   // sans la porte du boss, le haut-fourneau, la brèche ni les verrières
 	BS_EQ("une lampe par machine", Lit + Dead, Machines);
 	BS_EQ("une lumière par lampe allumée, aucune pour un tube mort", Count[static_cast<int32>(EBSFonderieLight::Alcove)], Lit);

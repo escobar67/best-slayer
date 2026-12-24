@@ -3,7 +3,7 @@ mêmes lumières en unités physiques, même exposition, même brouillard et mê
 depuis la caméra de jeu.
 
   pip install bpy numpy pillow scipy OpenEXR
-  python3 preview.py <dossier> [vue ...] [--taille 960x540] [--ech 48]
+  python3 preview.py <dossier> [vue ...] [--taille 960x540] [--ech 48] [--debordement]
 
 Ce que l'aperçu ne prouve pas : Lumen (rebonds approchés), MegaLights, VSM, le bruit temporel et les performances. À voir sur le PC.
 """
@@ -42,6 +42,18 @@ GRADE = load("assets", "data", "arena_grade.json")["profiles"]["fonderie"]
 LIGHT = ARENA["lighting_peint"]
 LIGHT["moon_rotation_deg"][1] = RENDER.get("moon_yaw_deg", LIGHT["moon_rotation_deg"][1])
 
+DEBORDEMENT = "--debordement" in sys.argv
+if DEBORDEMENT:   # comme ABSPvpArena::BuildCourt : cour, îlots et décor calmé
+    court = load("assets", "data", "arena_debordement.json")
+    tame = court["decor_tame"]
+    ARENA.update({k: court[k] for k in ("half", "wall", "plinths", "islands", "floor")})
+    LIGHT["brazier_energy"] *= tame["forge_mult"]
+    ARENA["alcoves"]["light_energy"] *= tame["alcove_mult"]
+    ARENA["boss_door"]["light_energy"] *= tame["door_mult"]
+    fill = tame["arch_fill"]
+    RENDER.update(alcove_color=tame["alcove_color"], door_color=tame["door_color"], door_sill_energy=RENDER["door_sill_energy"] * tame["door_mult"],
+                  bay_fill_color=fill["color"], bay_fill_cd=fill["energy"] * RENDER["alcove_cd_per_energy"], bay_fill_range_m=fill["range_m"])
+
 SANS_ENNEMIS = "--sans-ennemis" in sys.argv   # contrôle : masque des ennemis (contraste avec le fond)
 SANS_REFLETS = "--sans-reflets" in sys.argv   # contrôle : l'écart avec et sans reflets des lampes doit rester faible
 
@@ -53,6 +65,9 @@ VIEWS = {
     "depart": ((0, 9), 0, -10, True), "dalle": ((-12.2, -13.4), -52, -26, False),
     "forge": ((-9.5, -18), -35, -8, False), "presse": ((18.5, -4), 90, -2, False), "ciel": ((0, 14), 20, 4, False), "sol": ((-15, 12), 215, -28, False), "lune": ((-10, -4), 105, 19, False),
 }
+
+if DEBORDEMENT:
+    VIEWS = {"depart": ((-25, 2), 90, -10, True), "bord": ((-22, 26), 215, -10, False), "coin": ((-31, -31), 315, -14, False), "sol": ((-33, 12), 200, -28, False)}
 
 
 def lin(c):
@@ -217,7 +232,7 @@ def surface(m):
 
 
 def floor(joint):
-    f = look.FLOOR
+    f = look.court_floor(ARENA) if DEBORDEMENT else look.FLOOR
     mean, _ = look.TEXTURES[f["tex"]]
     ao, sharp, clean, tone = masks()
     pos = S(S.node("ShaderNodeNewGeometry").outputs["Position"])
@@ -228,7 +243,7 @@ def floor(joint):
     grey = lum(d)
     d = cmix(vec(grey, grey, grey), d, f["sat"])
     macro = noise(flat, 0.16, 4.0)
-    c = cscale(cmul(d, f["albedo"]), (1.0 - f["tone"] + 2 * f["tone"] * tone) * (0.55 + 0.9 * macro))
+    c = cscale(cmul(d, f["albedo"]), (1.0 - f["tone"] + 2 * f["tone"] * tone) * (0.55 + 0.9 * macro) * (1.0 + f["drift"] * 2.0 * (noise(vec(px + 200.0, py + 200.0), 0.047, 4.0) - 0.5)))
     # fissures : cellules déformées, sur une partie des dalles seulement
     warp = noise(flat, 1.3, 4.0) - 0.5
     cell = S(S.node("ShaderNodeTexVoronoi", {"Vector": vec(px + warp * 0.9, py + warp * 0.7), "Scale": f["crack_scale"]}, feature="DISTANCE_TO_EDGE").outputs[0])
@@ -244,7 +259,7 @@ def floor(joint):
     c = cscale(c, 1.0 - crack * (1.0 - f["crack_dark"]))
     # mousse des bords, suie autour des îlots et des feux
     edge = S.math("MAXIMUM", S.math("ABSOLUTE", px), S.math("ABSOLUTE", py))
-    c = cmix(c, f["moss"], step(0.52, 0.7, spot * 0.5 + noise(flat, 0.45, 3.0) * 0.6) * step(17.0, 23.5, edge) * 0.8)
+    c = cmix(c, f["moss"], step(0.52, 0.7, spot * 0.5 + noise(flat, 0.45, 3.0) * 0.6) * step(f["moss_from"], f["moss_to"], edge) * 0.8)
     soot = 0.0
     spots = [(i["pos"], max(i["size"][0], i["size"][2]) * 0.5) for i in ARENA["islands"]["items"]]
     for (gx, gz), r in spots:
@@ -252,7 +267,7 @@ def floor(joint):
         soot = S.math("MAXIMUM", soot, 1.0 - step(r * 0.7, r + 2.0, dist + (macro - 0.5) * 2.0))
     c = cmix(c, f["soot"], soot * 0.62 * (0.5 + 0.5 * spot))
     if joint:
-        c = cmix(f["joint"], cscale(f["moss"], 0.8), step(0.45, 0.7, noise(flat, 0.6, 3.0)) * step(8.0, 23.0, edge))
+        c = cmix(f["joint"], cscale(f["moss"], 0.8), step(0.45, 0.7, noise(flat, 0.6, 3.0)) * step(f["joint_moss_from"], f["joint_moss_to"], edge))
     # humidité : film satiné par plaques ; flaques rares, seulement vers les bords
     ring = step(f["puddle_from"], f["puddle_to"], edge)
     wet = step(0.38, 0.60, noise(flat, 0.21, 4.0, 0.6)) * f["wet_amount"] * (f["wet_centre"] + (1.0 - f["wet_centre"]) * ring)
@@ -301,8 +316,8 @@ def material(name):
     u, v, _ = split(uvs(0)) if name not in look.SURFACES else (0, 0, 0)
     if name in look.SURFACES:
         surface(look.SURFACES[name])
-    elif name in ("Dalle", "Joint"):
-        floor(name == "Joint")
+    elif name in ("Dalle", "Joint", "DalleCour", "JointCour"):
+        floor(name.startswith("Joint"))
     elif name in look.EMISSIVES:
         h, nits = look.EMISSIVES[name]
         emit(rgb(h), nits)
@@ -418,6 +433,33 @@ def import_glb(path):
     return [o for o in bpy.data.objects if o not in before]
 
 
+# Le Fantassin du jeu (Tripo, épée, lames), exporté par la même commande que pour Unreal ; chr_fantassin_anim.glb est l'ancien modèle.
+HERO_GLB = os.path.expanduser("~/.cache/best-slayer/chr_fantassin_tripo_jeu.glb")
+HERO_CLIP = "ual__Sword_Idle"
+
+
+def hero_glb():
+    if not os.path.exists(HERO_GLB):
+        raise SystemExit("Fantassin du jeu absent. Après « godot --headless --path . --import » :\n"
+                         "  godot --headless --path . -s unreal/tools/export_fantassin_glb.gd -- " + HERO_GLB)
+    return HERO_GLB
+
+
+def pose(objects, clip):
+    """Fige l'armature sur la première image d'un clip du GLB (sinon : pose de repos, bras écartés)."""
+    action = next((x for x in bpy.data.actions if x.name.startswith(clip)), None)
+    rig = next((o for o in objects if o.type == "ARMATURE"), None)
+    if not action or not rig:
+        raise SystemExit("clip {} absent du modèle du héros".format(clip))
+    data = rig.animation_data_create()
+    for track in list(data.nla_tracks):
+        data.nla_tracks.remove(track)
+    data.action = action
+    if len(action.slots):
+        data.action_slot = action.slots[0]
+    bpy.context.scene.frame_set(int(action.frame_range[0]))
+
+
 def build_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
@@ -425,7 +467,7 @@ def build_scene():
     glb, js = os.path.join(tmp, "kit.glb"), os.path.join(tmp, "p.json")
     with open(glb, "wb") as f:
         f.write(gzip.open(KIT).read())
-    subprocess.run(["bash", os.path.join(HERE, "placements.sh"), js], check=True)
+    subprocess.run(["bash", os.path.join(HERE, "placements.sh"), js] + ["debordement"] * DEBORDEMENT, check=True)
     with open(js) as f:
         plan = json.load(f)
     kit = {o.name.split(".")[0]: o for o in import_glb(glb) if o.type == "MESH"}
@@ -641,6 +683,8 @@ def actors(sc, hero, yaw, foes):
         got = [o for o in bpy.data.objects if o.get("figurant") == key]
         if not got:
             got = import_glb(path)
+            if key == "hero":
+                pose(got, HERO_CLIP)
             for o in got:
                 o["figurant"] = key
                 if o.type == "MESH":
@@ -661,7 +705,7 @@ def actors(sc, hero, yaw, foes):
         for o in roots:
             o.matrix_world = T @ o.matrix_world
     mod = os.path.join(REPO, "assets", "models")
-    put(os.path.join(mod, "characters", "chr_fantassin_anim.glb"), 1.75, hero, yaw, "hero")
+    put(hero_glb(), 1.86, hero, yaw, "hero")
     if foes:
         a = math.radians(yaw)
         f, r = (math.sin(a), -math.cos(a)), (math.cos(a), math.sin(a))
@@ -760,6 +804,7 @@ def main():
     ap.add_argument("--taille", default="960x540")
     ap.add_argument("--ech", type=int, default=48)
     ap.add_argument("--blend")
+    ap.add_argument("--debordement", action="store_true", help="grande cour du PvP (sans son mobilier : mur central, Fanaux, bannières)")
     ap.add_argument("--sans-reflets", action="store_true", help="sans les reflets des lampes (contrôle R40)")
     ap.add_argument("--sans-ennemis", action="store_true", help="sans les ennemis (mesure de leur contraste avec le fond)")
     a = ap.parse_args()
@@ -774,7 +819,8 @@ def main():
     c.use_light_tree = True
     sc.render.resolution_x, sc.render.resolution_y = w, h
     sc.render.use_persistent_data = True
-    sc.render.image_settings.media_type = "MULTI_LAYER_IMAGE"
+    if hasattr(sc.render.image_settings, "media_type"):   # Blender 5
+        sc.render.image_settings.media_type = "MULTI_LAYER_IMAGE"
     sc.render.image_settings.file_format = "OPEN_EXR_MULTILAYER"
     sc.view_layers[0].use_pass_z = True
     cam = bpy.data.cameras.new("cam")

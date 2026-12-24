@@ -424,6 +424,30 @@ BS_TEST(FBSProgressionUniqueLimitTest, "BestSlayer.Progression.UniqueLimitPerMat
 	BS_PASS;
 }
 
+BS_TEST(FBSProgressionLootShareTest, "BestSlayer.Progression.LootSharedByWavePlayers")
+{
+	using namespace BSProgressionTestUtil;
+	const FBSProgressionData D = Data();
+	// Or de 200 ennemis pour le joueur 1 ; Share : joueurs de la vague en cours (−1 : non précisé)
+	const auto Gold = [&D](int32 Players, int32 Share)
+	{
+		FBSRunProgression Run(D);
+		Run.Begin(9, TEXT("complete"));
+		for (int32 Slot = 1; Slot <= Players; ++Slot) { Run.AddPlayer(Slot, TEXT("severe")); }
+		if (Share >= 0) { Run.ShareLootBy(Share); }
+		int32 Sum = 0;
+		for (int32 I = 0; I < 200; ++I) { Sum += BSResources::Get(Run.RollDrops(1, TEXT("normal"), 5), TEXT("gold")); }
+		return Sum;
+	};
+	const int32 Solo = Gold(1, -1);
+	BSP_TRUE(Gold(2, -1) < Solo);
+	BSP_EQ(Gold(2, 2), Gold(2, -1));
+	BSP_EQ(Gold(2, 1), Solo);          // l'autre est coupé : la vague est passée à un joueur, l'or aussi
+	BSP_EQ(Gold(2, 0), Gold(2, -1));   // avant la première vague
+	BSP_EQ(Gold(1, 4), Solo);
+	BS_PASS;
+}
+
 BS_TEST(FBSProgressionLedgerTest, "BestSlayer.Progression.LedgerAcceptsOnce")
 {
 	using namespace BSProgressionTestUtil;
@@ -730,6 +754,28 @@ BS_TEST(FBSProgressionEconomyTest, "BestSlayer.Progression.RunEconomy")
 	Run.End();
 	BSP_FALSE(Run.Spend(1, {Res(TEXT("gold"), 1)}, &Why));
 	BSP_TRUE(Why == TEXT("La partie est terminée"));
+	BS_PASS;
+}
+
+BS_TEST(FBSProgressionLootPartyTest, "BestSlayer.Progression.LootSharedByTeam")
+{
+	using namespace BSProgressionTestUtil;
+	// Débordement : quatre combattants, mais un ennemi ne paie que les deux de sa moitié
+	const auto Rolled = [](int32 Players, int32 Party)
+	{
+		FBSRunProgression Run(Data());
+		Run.Begin(5, TEXT("debordement"));
+		for (int32 Slot = 1; Slot <= Players; ++Slot) { Run.AddPlayer(Slot, TEXT("fantassin")); }
+		Run.ShareLootBy(Party);
+		int32 Sum = 0;
+		for (int32 I = 0; I < 200; ++I)
+		{
+			for (const FBSResourceAmount& R : Run.RollDrops(1, TEXT("normal"), 3)) { Sum += R.Amount; }
+		}
+		return Sum;
+	};
+	BSP_EQ(Rolled(4, 2), Rolled(2, 0));
+	BSP_TRUE(Rolled(4, 2) > Rolled(4, 0));
 	BS_PASS;
 }
 

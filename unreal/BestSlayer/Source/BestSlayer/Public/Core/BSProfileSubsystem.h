@@ -39,6 +39,9 @@ public:
 	FBSProfileStore& GetStore() { return *Store; }
 	const FBSProfileStore& GetStore() const { return *Store; }
 
+	/** Écriture en plein combat : un fichier tenu par un autre programme n'est pas attendu, l'image ne se fige pas. */
+	void DuringPlay(TFunctionRef<void(FBSProfileStore&)> Work);
+
 	/** Partie finie : compte, puis prévient l'écran de fin (OnMatchRecorded). */
 	void RecordMatch(EBSMatchResult Result, const FBSMatchMeasures& Measures);
 

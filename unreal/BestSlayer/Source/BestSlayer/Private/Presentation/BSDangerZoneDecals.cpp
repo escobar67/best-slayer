@@ -99,7 +99,7 @@ void UBSDangerZoneDecals::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		Mark.Progress = Zone.Progress;
 		Mark.Seed = Zone.EdgeSeed;
 		BSAaaZoneDecal::Apply(*Decal, Mid, Mark, DepthCm * 0.5f, GetWorld()->GetTimeSeconds());
-		ABSAaaWorld::FeedZone(Boss, Zone.Id, Mark);
+		if (!Boss->IsHidden()) { ABSAaaWorld::FeedZone(Boss, Zone.Id, Mark); }
 	}
 	for (auto It = Shown.CreateIterator(); It; ++It)
 	{

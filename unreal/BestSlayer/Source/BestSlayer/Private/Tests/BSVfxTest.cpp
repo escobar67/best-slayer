@@ -1444,6 +1444,27 @@ BS_TEST(FBSVfxPriorityTest, "BestSlayer.Vfx.Feedback.VitalHorsBudget")
 	BS_PASS;
 }
 
+BS_TEST(FBSVfxHitLoadTest, "BestSlayer.Vfx.Feedback.ChargeDesCoups")
+{
+	// V94 : quinze coups par seconde sur cinq cibles, comme `feedback_service.gd` (éclat, entaille, et un chiffre par cible toutes les 0,6 s)
+	FBSFlatJson J;
+	TArray<FString> E;
+	FBSVfxReadability R;
+	BS_TRUE("Réglages", BSVfxTestData::Load(TEXT("feedback.json"), J) && R.Load(J, E));
+	R.RegisterHit(0.0, true, false);
+	BS_NEAR("Un coup lourd pèse deux", R.LoadAt(0.0), 2.f, 1e-6);
+	BS_NEAR("L'entaille part avant l'éclat", R.LoadAt(0.135), 1.f, 1e-6);
+	R.Reset();
+	R.RegisterHit(0.0, false, true);
+	BS_NEAR("Un coup de zone n'a pas d'entaille", R.LoadAt(0.0), 1.f, 1e-6);
+	R.Reset();
+	// Soixante ennemis fauchés d'un coup : l'ambiance se coupe, les coups suivants tombent à moitié
+	for (int32 I = 0; I < 60; ++I) { R.RegisterHit(1.0, true, false); }
+	BS_EQ("Surcharge atteinte", R.Update(1.0), 2);
+	BS_NEAR("Coup réduit de moitié", R.RegisterHit(1.0, true, false), 0.5f, 1e-6);
+	BS_PASS;
+}
+
 BS_TEST(FBSVfxFlashTest, "BestSlayer.Vfx.Feedback.FlashGate")
 {
 	FBSFlatJson J;

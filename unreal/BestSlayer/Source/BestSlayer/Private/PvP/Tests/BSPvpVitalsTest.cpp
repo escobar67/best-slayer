@@ -109,6 +109,21 @@ BS_TEST(FBSPvpVitalsPlayTest, "BestSlayer.PvP.CombatAffichage")
 	Run(0.1f);
 	BS_TRUE("la traînée garde l'ancienne vie", V.Monsters[0].Trail > 0.55f);
 	BS_TRUE("combat : tout tient", BSPvpVitalsUtil::Fits(V, Hud, "combat"));
+	// Forge : sa touche suit les cartes en réserve, ou prend leur place
+	BSPvpRec::FCanvas Poor;
+	V.DrawScreen(Poor);
+	BS_FALSE("rien à payer : pas de forge", Poor.HasText(TEXT("Forge")));
+	F.bForge = true;
+	Run(0.05f);
+	BSPvpRec::FCanvas Rich;
+	V.DrawScreen(Rich);
+	BS_TRUE("la forge et sa touche", Rich.HasText(TEXT("Forge")) && Rich.HasText(TEXT("F")));
+	BS_TRUE("cartes et forge : tout tient", BSPvpVitalsUtil::Fits(V, Hud, "combat_forge"));
+	F.Offers = 0;
+	Run(0.05f);
+	BS_TRUE("forge seule : tout tient", BSPvpVitalsUtil::Fits(V, Hud, "combat_forge_seule"));
+	F.Offers = 2;
+	F.bForge = false;
 	// Dangers hors de l'image : une flèche chacun, sous toutes les largeurs, sans toucher la vie ni les capacités
 	const auto Threat = [](FBSMatchThreat::EKind Kind, double X, double Y, float DistM)
 	{

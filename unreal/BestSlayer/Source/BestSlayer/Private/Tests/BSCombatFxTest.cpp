@@ -152,6 +152,75 @@ BS_TEST(FBSNumberLayoutTest, "BestSlayer.Presentation.DamageNumberLayout")
 	BS_PASS;
 }
 
+BS_TEST(FBSNumberGrowTest, "BestSlayer.Presentation.DamageNumbersKeepApart")
+{
+	// Mêlée serrée (V93) : cinq cibles dans 400 px, trois vagues de coups, 400 tirages ; des totaux grossissent, d'autres deviennent critiques
+	const FBSScreenBox Hero = {900.0, 500.0, 90.0, 200.0};
+	uint32 State = 12345u;
+	const auto Rand = [&State] { State = State * 1664525u + 1013904223u; return static_cast<float>(State >> 8) / 16777216.f; };
+	int32 Seen = 0, Hidden = 0, Astray = 0;
+	double Farthest = 0.0;
+	double Fastest = 0.0;
+	for (int32 Draw = 0; Draw < 400; ++Draw)
+	{
+		FBSDamageNumbers N;
+		TArray<FVector2D> At;
+		for (int32 I = 0; I < 5; ++I) { At.Add(FVector2D(745.0 + 400.0 * Rand(), 440.0 + 60.0 * Rand())); }
+		for (int32 Frame = 0; Frame < 72; ++Frame)
+		{
+			const float Now = static_cast<float>(Frame) / 60.f;
+			N.Prune(Now);
+			if (Frame % 15 == 0 && Frame < 45)
+			{
+				for (int32 I = 0; I < 5; ++I)
+				{
+					if (Rand() < 0.8f) { N.Add(I, Now, 18.f + 70.f * Rand(), Rand() < 0.2f, FVector(0, 0, 0)); }
+				}
+			}
+			TArray<FBSNumberView> Views;
+			TArray<FVector2D> Was;
+			for (const FBSDamageNumber& D : N.GetItems())
+			{
+				FBSNumberView V;
+				V.bVisible = true;
+				V.Anchor = At[D.TargetId];
+				V.PxPerCm = 0.6f;
+				Views.Add(V);
+				Was.Add(D.Offset);
+			}
+			TArray<int32> Old;
+			for (const FBSDamageNumber& D : N.GetItems()) { Old.Add(D.bPlaced ? 1 : 0); }
+			N.Arrange(Now, 1.f / 60.f, 1.f, Views, Hero);
+			TArray<FBSScreenBox> Boxes;
+			for (int32 I = 0; I < N.GetItems().Num(); ++I)
+			{
+				const FBSDamageNumber& D = N.GetItems()[I];
+				const FBSDamageNumberLook L = N.Look(D, Now);
+				if (Old[I] == 1) { Fastest = FMath::Max(Fastest, (D.Offset - Was[I]).Size()); }
+				if (L.Alpha < 0.3f) { continue; }
+				const FVector2D C = Views[I].Anchor + D.Offset;
+				Farthest = FMath::Max(Farthest, D.Offset.Size());
+				bool bOther = false;
+				for (int32 K = 0; K < 5; ++K) { bOther = bOther || (C - At[K]).Size() < D.Offset.Size() - 0.01; }
+				Astray += bOther ? 1 : 0;
+				Boxes.Add(FBSScreenBox::Label(FVector2D(C.X, C.Y - L.RiseCm * 0.6f), L.SizePx, FString::FromInt(FMath::RoundToInt(D.Total)).Len()));
+			}
+			for (int32 I = 0; I < Boxes.Num(); ++I)
+			{
+				double Cover = 0.0;
+				for (int32 K = 0; K < Boxes.Num(); ++K) { Cover = K == I ? Cover : FMath::Max(Cover, Boxes[I].Overlap(Boxes[K])); }
+				++Seen;
+				Hidden += Cover > 0.25 * Boxes[I].W * Boxes[I].H ? 1 : 0;
+			}
+		}
+	}
+	BS_TRUE("Jamais à plus de 90 px de sa cible", Farthest < 90.5);
+	BS_TRUE("Moins de 15 % de chiffres plus proches d'une autre cible", Astray * 100 < Seen * 15);
+	BS_TRUE("Moins de 3 % de chiffres recouverts d'un quart", Hidden * 100 < Seen * 3);
+	BS_TRUE("Aucun saut : un chiffre glisse", Fastest < 14.0);
+	BS_PASS;
+}
+
 BS_TEST(FBSNumberBusyTest, "BestSlayer.Presentation.DamageNumbersWhenBusy")
 {
 	FBSDamageNumbers N;

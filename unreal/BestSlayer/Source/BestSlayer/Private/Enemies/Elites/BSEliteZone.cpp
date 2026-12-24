@@ -11,6 +11,7 @@
 #include "GameFramework/Pawn.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Net/BSNetFixedZone.h"
 #include "Presentation/BSPresentationData.h"
 #include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSAaaZoneDecal.h"
@@ -191,6 +192,7 @@ void ABSEliteZone::HurtHeroes(double Amount)
 	Packet.Tag = TEXT("hazard");
 	Packet.Source = SourceActor;
 
+	const FBSNetFixedZone Zone(Center, RadiusCm);
 	TSet<AActor*> Done;
 	for (const FOverlapResult& Overlap : Overlaps)
 	{

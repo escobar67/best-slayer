@@ -85,6 +85,7 @@ public:
 	const FBSWeaponForge& GetForge() const { return Forge; }
 	const FBSHeroInventory& GetItems() const { return Items; }
 	const FString& GetHeroId() const { return HeroId; }
+	const FBSForgeData& GetData() const { return Data; }
 
 private:
 	const FBSForgeData& Data;
