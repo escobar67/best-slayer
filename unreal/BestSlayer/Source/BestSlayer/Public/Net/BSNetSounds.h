@@ -20,7 +20,7 @@ struct BESTSLAYER_API FBSNetSound
 
 	/** Événement de partie « sound ». */
 	FBSNetEvent ToEvent() const;
-	static bool FromEvent(const FBSNetEvent& Event, FBSNetSound& Out);
+	static bool FromEvent(const FBSNetEvent& Sent, FBSNetSound& Out);
 };
 
 namespace BSNetSounds

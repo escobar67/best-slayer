@@ -5,17 +5,17 @@ FBSNetEvent FBSNetSound::ToEvent() const
 	return FBSNetEvent(EBSNetEvent::Match).Text(TEXT("sound")).Text(Name).Text(Who).Int(Flags).Vec(At).Num(Shake);
 }
 
-bool FBSNetSound::FromEvent(const FBSNetEvent& Event, FBSNetSound& Out)
+bool FBSNetSound::FromEvent(const FBSNetEvent& Sent, FBSNetSound& Out)
 {
-	if (Event.Type != EBSNetEvent::Match || !(Event.TextAt(0) == FString(TEXT("sound"))) || !BSNetEvents::Valid(Event))
+	if (Sent.Type != EBSNetEvent::Match || !(Sent.TextAt(0) == FString(TEXT("sound"))) || !BSNetEvents::Valid(Sent))
 	{
 		return false;
 	}
-	Out.Name = Event.TextAt(1);
-	Out.Who = Event.TextAt(2);
-	Out.Flags = Event.IntAt(3);
-	Out.At = Event.VecAt(4);
-	Out.Shake = Event.NumAt(5);
+	Out.Name = Sent.TextAt(1);
+	Out.Who = Sent.TextAt(2);
+	Out.Flags = Sent.IntAt(3);
+	Out.At = Sent.VecAt(4);
+	Out.Shake = Sent.NumAt(5);
 	return true;
 }
 
