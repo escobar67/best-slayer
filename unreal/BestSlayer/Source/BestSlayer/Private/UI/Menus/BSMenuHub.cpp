@@ -239,10 +239,6 @@ float BSMenuHub::LiftToClear(const FBSMenuRect& R, const TArray<FBSMenuRect>& Ot
 TArray<int32> BSMenuHub::NamesToShow(const TArray<FBSMenuHubLabel>& Labels, bool bTraining)
 {
 	TArray<int32> Out;
-	if (bTraining)
-	{
-		return Out;
-	}
 	int32 Inside = -1;
 	int32 Target = -1;
 	int32 Closest = -1;
@@ -260,11 +256,13 @@ TArray<int32> BSMenuHub::NamesToShow(const TArray<FBSMenuHubLabel>& Labels, bool
 	}
 	if (Target >= 0 && Labels[Target].Distance <= TargetNearM)
 	{
-		Out.Add(Target);
+		// À l'entraînement, plus rien ne passe devant la cible : ses dégâts se lisent dans l'atelier
+		if (!bTraining) { Out.Add(Target); }
 		return Out;
 	}
 	for (int32 I = 0; I < Labels.Num(); ++I)
 	{
+		if (bTraining && I == Target) { continue; }
 		if (I == Closest || Labels[I].Distance >= FarNameM) { Out.Add(I); }
 	}
 	// Les plus proches se posent d'abord : un nom qui en toucherait un autre laisse sa place
@@ -317,7 +315,7 @@ void FBSMenuHubOverlay::Settle(float Dt)
 	{
 		FPresence* Mine = nullptr;
 		for (FPresence& P : Presences) { if (P.Text == Labels[I].Text) { Mine = &P; } }
-		const bool bOn = Wanted.Contains(I);
+		const bool bOn = Wanted.Contains(I) && !Crowded.Contains(Labels[I].Text);
 		if (Mine == nullptr)
 		{
 			FPresence Made;
@@ -354,6 +352,7 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 	const FString KeyName = InteractKey;
 	const FBSMenuRect Panel = Workshop.IsOpen() ? WorkshopRect(C) : FBSMenuRect{};
 	TArray<FBSMenuRect> Placed;
+	Crowded.Reset();
 	// Les noms voulus d'abord ; ceux qui s'effacent ensuite, sans prendre la place des autres
 	TArray<int32> Order = BSMenuHub::NamesToShow(Labels, Workshop.IsOpen());
 	const int32 NumWanted = Order.Num();
@@ -365,7 +364,8 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 	{
 		const FBSMenuHubLabel& L = Labels[Order[Rank]];
 		const float Seen = Share(L, Rank < NumWanted);
-		if (Seen <= 0.f)
+		const bool bWanted = Rank < NumWanted;
+		if (Seen <= 0.f && !bWanted)
 		{
 			continue;
 		}
@@ -385,10 +385,19 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 		FBSMenuRect R{Mid.X - W * 0.5f, Mid.Y - H * 0.5f, W, H};
 		if (BSMenuHub::LiftToClear(R, Placed, BSMenuHub::LabelGapPx) > 0.f || (Workshop.IsOpen() && R.Right() > Panel.X && R.Y < Panel.Bottom() && Panel.Y < R.Bottom()))
 		{
+			// Sans Settle (premier rendu), pas de fondu en cours : le nom de trop n'est simplement pas dessiné
+			Crowded.Add(L.Text);
+			if (Presences.IsEmpty()) { continue; }
+		}
+		else if (bWanted)
+		{
+			Placed.Add(R);
+		}
+		if (Seen <= 0.f)
+		{
 			continue;
 		}
-		Placed.Add(R);
-		const float Far = FMath::Clamp(1.25f - L.Distance * 0.045f, 0.62f, 1.f);
+		const float Far = FMath::Clamp(1.25f - L.Distance * 0.045f, 0.8f, 1.f);
 		const FBSMenuLayer Layer(C, Seen * (L.bInside ? 1.f : Far));
 		C.Box(R, InkGround.WithA(L.bInside ? 0.86f : 0.6f));
 		C.Box({R.X, R.Bottom() - 2.f, R.W, 2.f}, L.Tint.WithA(L.bInside ? 1.f : 0.55f));

@@ -3,8 +3,9 @@
 
     python3 unreal/tools/enchant_icons.py [planche.jpg]
 
-Part des icônes peintes du jeu (assets/ui) : teintes changées, et une paire « critique » montée sur le même anneau de fer
-(l'œil violet : plus fréquents ; l'éclat orange : plus forts). Écrit unreal/BestSlayer/Data/forge/enchant_<id>.png, 256 px.
+Les dégâts et la vitesse sont modelés (render_enchant_icons.py) ; les autres partent des icônes peintes du jeu (assets/ui),
+teintes changées, et une paire « critique » montée sur le même anneau de fer (l'œil violet : plus fréquents ; l'éclat
+orange : plus forts). Écrit unreal/BestSlayer/Data/forge/enchant_<id>.png, 256 px.
 Le rouge reste au corps à corps, l'or aux récompenses. Demande numpy et Pillow.
 """
 import os
@@ -183,17 +184,48 @@ def blast():
     return over(core, im)
 
 
-STEEL = ((0.05, 0.07, 0.10), (0.62, 0.72, 0.84), (1.0, 1.0, 0.98))
+def modeled(name):
+    """Image de render_enchant_icons.py."""
+    im = np.asarray(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons", name + ".png")).convert("RGBA").resize((BIG, BIG), Image.LANCZOS)).astype(np.float32) / 255
+    return im.copy()
+
+
+def star_edge():
+    """Lame dont le fil accroche une étoile : éclat à quatre branches près de la pointe, halo froid."""
+    im = modeled("fil_astre")
+    halo = blur(im[..., 3].astype(np.float32), 22)[..., None] * np.array([0.10, 0.17, 0.30], np.float32)
+    x, y, _, _ = polar(centre=(0.735, 0.235))
+    a, b = (x + y) * 0.7071, (x - y) * 0.7071
+    ray = lambda u, v, reach, thin: np.exp(-np.abs(u) / reach) * np.exp(-(v / (thin * np.exp(-np.abs(u) / reach) + 1e-3)) ** 2)
+    glint = ray(x, y, 0.085, 0.011) + ray(y, x, 0.105, 0.011) + 0.45 * ray(a, b, 0.035, 0.008) + 0.45 * ray(b, a, 0.035, 0.008)
+    glint += 1.1 * np.exp(-(x * x + y * y) / 0.020 ** 2) + 0.35 * np.exp(-(x * x + y * y) / 0.075 ** 2)
+    return add_light(im, (halo + glint[..., None] * np.array([0.86, 0.94, 1.0])).astype(np.float32))
+
+
+def quicksilver():
+    """Grève ailée lancée vers la gauche : filets d'argent derrière elle."""
+    im = modeled("vif_argent")
+    x, y, _, _ = polar()
+    trail = np.zeros_like(x)
+    for at, start, reach, thin, power in ((0.33, 0.12, 0.34, 0.009, 1.0), (0.26, 0.17, 0.30, 0.005, 0.8), (0.185, 0.21, 0.26, 0.006, 0.7), (0.385, 0.02, 0.42, 0.005, 0.7)):
+        u = (x - start) / reach
+        curve = at - 0.05 * np.clip(u, 0, 1) ** 1.6
+        body = np.clip(u / 0.12, 0, 1) * np.clip(1 - u, 0, 1) ** 1.4
+        trail += power * body * np.exp(-((y - curve) / thin) ** 2) + 0.22 * power * body * np.exp(-((y - curve) / (thin * 4)) ** 2)
+    trail *= 1 - 0.9 * im[..., 3]
+    halo = blur(im[..., 3].astype(np.float32), 20)[..., None] * np.array([0.13, 0.15, 0.18], np.float32)
+    return add_light(im, (halo + trail[..., None] * np.array([0.80, 0.88, 0.98])).astype(np.float32))
+
+
 BLUE = ((0.01, 0.03, 0.14), (0.12, 0.42, 1.0), (0.86, 0.95, 1.0))
 CYAN = ((0.0, 0.07, 0.10), (0.05, 0.68, 0.82), (0.88, 1.0, 1.0))
 SAP = ((0.0, 0.09, 0.07), (0.05, 0.72, 0.50), (0.86, 1.0, 0.93))
-SILVER = ((0.07, 0.08, 0.10), (0.60, 0.64, 0.70), (1.0, 1.0, 1.0))
 RUST = ((0.10, 0.05, 0.02), (0.60, 0.33, 0.16), (1.0, 0.88, 0.72))
 
 ICONS = {
-    "fil_astre": lambda: recolor(load("cards/emblem_puissance.png"), STEEL, sat=(0.22, 0.45), gain=1.35),
+    "fil_astre": star_edge,
     "foudre": lambda: recolor(load("cards/emblem_cadence.png"), BLUE, sat=(0.24, 0.42), gain=1.05, pale=0.75),
-    "vif_argent": lambda: recolor(load("v3/forge_demain_9_echo.png"), SILVER, sat=(0.05, 0.2), gain=0.8, hue=(0.77, 0.13))[:, ::-1],
+    "vif_argent": quicksilver,
     "oeil_faille": eye,
     "braise": blast,
     "acier_rouille": lambda: recolor(load("cards/emblem_armure.png"), RUST, sat=(0.3, 0.5), gain=1.0),

@@ -2087,7 +2087,7 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 		O.Labels.Add(L);
 	}
 	FBSMenuHubLabel Dummy;
-	Dummy.Text = TEXT("Mannequin");
+	Dummy.Text = TEXT("MANNEQUIN");
 	Dummy.Sub = TEXT("312  ·  Finisher  ·  118 dégâts/s");
 	Dummy.bTarget = true;
 	Dummy.bInFront = true;
@@ -2104,12 +2104,58 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 	for (const int32 I : Roam) { BS_TRUE("les autres de loin", I == 1 || O.Labels[I].Distance >= BSMenuHub::FarNameM); }
 	FRecorder R;
 	O.Paint(R);
-	R.Save("hub_etiquettes");
 	BS_TRUE("étiquettes lisibles", Flaws(R).IsEmpty());
+	// À l'arrivée, vues par la vraie caméra du parvis (hub_preview.py > depart) : chaque nom se pose sur sa station
+	{
+		FBSMenuHubOverlay Arrival(Slice());
+		Arrival.Time = 12.f;
+		const auto Seen = [](float X, float Y, float Z, FBSMenuHubLabel& L)
+		{
+			const FVector Eye(0.6f, 2.35f, 10.2f);
+			const FVector To = FVector(0.0f, 1.5f, -8.0f) - Eye;
+			const float Flat = FMath::Sqrt(static_cast<float>(To.X * To.X + To.Z * To.Z));
+			const float Long = FMath::Sqrt(static_cast<float>(To.X * To.X + To.Y * To.Y + To.Z * To.Z));
+			const FVector D = FVector(X, Y, Z) - Eye;
+			const FVector Side(-To.Z / Flat, 0.f, To.X / Flat);
+			const float Deep = static_cast<float>(D.X * To.X + D.Y * To.Y + D.Z * To.Z) / Long;
+			const float Right = static_cast<float>(D.X * Side.X + D.Z * Side.Z);
+			const float Up = (static_cast<float>(D.Y) - Deep * static_cast<float>(To.Y) / Long) * Long / Flat;
+			const float Px = 960.f / 0.7002f;
+			L.bInFront = Deep > 0.1f;
+			L.Anchor = {960.f + Px * Right / Deep, 540.f - Px * Up / Deep};
+			L.Distance = FMath::Sqrt(X * X + (Z - 6.f) * (Z - 6.f));
+		};
+		for (const FBSMenuStation& St : List)
+		{
+			FBSMenuHubLabel L;
+			L.Text = St.Title;
+			L.Tint = St.Color;
+			Seen(St.X, BSMenuHub::LabelHeight, St.Z, L);
+			Arrival.Labels.Add(L);
+		}
+		FBSMenuHubLabel L;
+		L.Text = TEXT("MANNEQUIN");
+		L.bTarget = true;
+		Seen(BSMenuHub::DummyX, BSMenuHub::DummyLabelHeight, BSMenuHub::DummyZ, L);
+		Arrival.Labels.Add(L);
+		FRecorder Wide;
+		Arrival.Paint(Wide);
+		Wide.Save("hub_etiquettes");
+		BS_TRUE("étiquettes de l'arrivée lisibles", Flaws(Wide).IsEmpty());
+		BS_TRUE("la porte est nommée", Wide.Lines.Num() > 0);
+	}
 	// Au mannequin : son nom seul, puis plus rien dès que l'atelier s'ouvre
 	O.Labels.Last().Distance = 3.f;
 	BS_TRUE("mannequin seul nommé", BSMenuHub::NamesToShow(O.Labels, false).Num() == 1 && BSMenuHub::NamesToShow(O.Labels, false)[0] == O.Labels.Num() - 1);
-	BS_EQ("rien pendant l'atelier", BSMenuHub::NamesToShow(O.Labels, true).Num(), 0);
+	BS_EQ("rien devant la cible pendant l'atelier", BSMenuHub::NamesToShow(O.Labels, true).Num(), 0);
+	// Parti faire un tour, atelier encore ouvert : les stations gardent leur nom et leur touche
+	O.Labels.Last().Distance = 14.f;
+	O.Labels[1].bInside = true;
+	BS_TRUE("station nommée, atelier ouvert", BSMenuHub::NamesToShow(O.Labels, true).Num() == 1 && BSMenuHub::NamesToShow(O.Labels, true)[0] == 1);
+	O.Labels[1].bInside = false;
+	BS_TRUE("la plus proche nommée, atelier ouvert", BSMenuHub::NamesToShow(O.Labels, true).Contains(1));
+	BS_FALSE("jamais le mannequin, atelier ouvert", BSMenuHub::NamesToShow(O.Labels, true).Contains(O.Labels.Num() - 1));
+	O.Labels.Last().Distance = 3.f;
 	O.Workshop.Start(TEXT("fantassin"));
 	O.Workshop.Hit(TEXT("finisher"), 1.f);
 	O.Workshop.Hit(TEXT("dash"), 2.9f);
@@ -2137,6 +2183,32 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 	FRecorder Gone;
 	O.Paint(Gone);
 	BS_TRUE("effacement progressif", Half.Lines.Num() > Gone.Lines.Num());
+	// Deux noms qui se touchent : le plus lointain s'efface aussi en douceur, puis ne revient pas en clignotant
+	FBSMenuHubOverlay Pair(Slice());
+	Pair.Time = 20.f;
+	for (int32 I = 0; I < 2; ++I)
+	{
+		FBSMenuHubLabel L;
+		L.Text = I == 0 ? TEXT("Établi") : TEXT("Records");
+		L.bInFront = true;
+		L.Distance = 10.f + 2.f * static_cast<float>(I);
+		L.Anchor = {600.f + 700.f * static_cast<float>(I), 500.f};
+		Pair.Labels.Add(L);
+	}
+	const auto Drawn = [&Pair](float Dt)
+	{
+		Pair.Settle(Dt);
+		FRecorder Now;
+		Pair.Paint(Now);
+		return Now.Lines.Num();
+	};
+	const int32 Both = Drawn(1.f);
+	Pair.Labels[1].Anchor = Pair.Labels[0].Anchor;
+	Drawn(0.016f);
+	BS_EQ("encore visible à mi-fondu", Drawn(0.09f), Both);
+	const int32 One = Drawn(1.f);
+	BS_TRUE("le nom de trop est parti", One < Both);
+	BS_EQ("et ne clignote pas", Drawn(0.016f), One);
 	BS_PASS;
 }
 

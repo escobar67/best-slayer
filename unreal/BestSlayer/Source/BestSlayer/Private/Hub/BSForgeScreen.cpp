@@ -441,7 +441,8 @@ void FBSForgeScreen::PaintHeader(IBSMenuCanvas& C, const FLayout& L) const
 	}
 
 	// Onglets
-	const FString Names[2] = {T(TEXT("forge.tab_weapon")), Texts.Format(TEXT("forge.tab_items"), {FString::FromInt(Sheet.Sap)})};
+	const FString Sap = FString::FromInt(Sheet.Sap);
+	const FString Names[2] = {T(TEXT("forge.tab_weapon")), Texts.Format(TEXT("forge.tab_items"), {Sap})};
 	const TCHAR* Ids[2] = {TEXT("tab:weapon"), TEXT("tab:items")};
 	float End = L.Left;
 	for (int32 I = 0; I < 2; ++I)
@@ -451,8 +452,20 @@ void FBSForgeScreen::PaintHeader(IBSMenuCanvas& C, const FLayout& L) const
 		const bool bOn = (I == 1) == bItems;
 		const float TX = Item->Rect.X + 8.f;
 		const FBSMenuTextStyle Style = Title(30.f, Ink.WithA(bOn ? 1.f : 0.5f + 0.35f * Item->Glow));
-		const float TW = C.TextWidth(Names[I], Style);
-		C.Text(TX, 212.f, Names[I], Style);
+		// Les chiffres anciens de la police de titre feraient lire « o sève » : à partir du nombre, police de texte
+		int32 Cut = 0;
+		while (Cut < Names[I].Len() && (I == 0 || !(Names[I].Mid(Cut, Sap.Len()) == Sap))) { ++Cut; }
+		const FString Head = Names[I].Mid(0, Cut);
+		const FString Tail = Names[I].Mid(Cut, Names[I].Len() - Cut);
+		const float HeadW = C.TextWidth(Head, Style);
+		C.Text(TX, 212.f, Head, Style);
+		float TW = HeadW;
+		if (!Tail.IsEmpty())
+		{
+			const FBSMenuTextStyle Count2 = Body(23.f, Ink.WithA(bOn ? 1.f : 0.5f + 0.35f * Item->Glow));
+			C.Text(TX + HeadW, 212.f, Tail, Count2);
+			TW += C.TextWidth(Tail, Count2);
+		}
 		if (bOn) { C.Box({TX, 226.f, TW, 3.f}, Gold); }
 		End = TX + TW;
 	}
@@ -657,10 +670,10 @@ void FBSForgeScreen::PaintWeapon(IBSMenuCanvas& C, const FLayout& L) const
 	C.Glow({MidX - 96.f, Floor - 5.f, 192.f, 14.f}, 24.f, Ember.WithA(0.6f * Pulse + 0.4f * Hot));
 	C.Glow({MidX - 60.f, Floor - 1.f, 120.f, 5.f}, 9.f, Mix(Ember, HotWhite, 0.45f + 0.5f * Hot).WithA(0.75f * Pulse + 0.25f * Hot));
 	const float Float = Env.bReduceMotion ? 0.f : 5.f * FMath::Sin(Time * 0.9f);
-	// Le coup de marteau : l'arme s'enfonce, rebondit et rougit, puis refroidit
+	// Le coup de marteau : l'arme s'enfonce et rebondit ; la chaleur se pose par-dessus (teinter une lame bleue la verdirait)
 	const float Struck = Time - StrikeAt;
 	const float Jolt = Env.bReduceMotion || Struck < 0.f || Struck > StrikeS ? 0.f : 20.f * FMath::Exp(-7.f * Struck) * FMath::Cos(Struck * 26.f);
-	const FBSMenuColor Metal = Mix(FBSMenuColor{}, FBSMenuColor{1.f, 0.58f, 0.3f, 1.f}, Hot);
+	const FBSMenuColor Metal{};
 	if (Sheet.HeroId == TEXT("demain_9"))
 	{
 		// Demain-9 frappe avec ses chaussures : illustration peinte du jeu
@@ -688,6 +701,11 @@ void FBSForgeScreen::PaintWeapon(IBSMenuCanvas& C, const FLayout& L) const
 				C.Image(Path, R, {static_cast<float>(I % SheetCols) * Uw, static_cast<float>(I / SheetCols) * Uh, Uw, Uh}, Metal.WithA(K == 0 ? 1.f : Part));
 			}
 		}
+	}
+	if (Hot > 0.f)
+	{
+		C.Glow({MidX - 14.f, L.Show.Y + 210.f + Jolt, 28.f, 250.f}, 54.f, Ember.WithA(0.42f * Hot));
+		C.Glow({MidX - 22.f, L.Show.Y + 400.f + Jolt, 44.f, 70.f}, 34.f, Mix(Ember, HotWhite, 0.55f).WithA(0.5f * Hot * Hot));
 	}
 	PaintSparks(C, MidX, Floor);
 	C.Text(MidX, 846.f, Sheet.Weapon, Title(30.f, Ink).Aligned(EBSMenuAlign::Center));

@@ -878,8 +878,54 @@ def build_vasque():
     return B
 
 
+def burnt_log(B, a, b, r, seed):
+    """Quartier de bûche à demi consumé : section fendue, peau en écailles de charbon, braise au fond des gerçures."""
+    import numpy as np
+    rng = np.random.default_rng(seed)
+    a, b = Vector(a), Vector(b)
+    axis = (b - a).normalized()
+    side = axis.cross(Vector((0, 0, 1))).normalized()
+    top = side.cross(axis)
+    length = (b - a).length
+    n, m = int(length / 0.0075), 44
+    s, w = np.meshgrid(np.linspace(0, 1, n), np.arange(m) * 2 * math.pi / m, indexing="ij")
+    # Dos rond, deux faces fendues à plat ; la pièce s'amincit là où le feu a mangé
+    split = rng.uniform(0, 6.28)
+    base = np.minimum(1.0, 0.70 / np.maximum(0.30, np.cos((w - split + math.pi) % (2 * math.pi) - math.pi)))
+    base = np.minimum(base, 0.62 / np.maximum(0.30, np.cos((w - split - 1.75 + math.pi) % (2 * math.pi) - math.pi)))
+    eaten = 1 - 0.24 * np.exp(-((s - rng.uniform(0.5, 0.8)) / 0.16) ** 2) + 0.05 * np.sin(9 * s + seed)
+    taper = np.clip(np.minimum(s, 1 - s) / 0.05, 0.0, 1.0) ** 0.35
+    # Écailles : cellules un peu allongées dans le fil ; l'écart entre les deux plus proches creuse la gerçure
+    u, v = s * length, w * r
+    seeds = np.stack([rng.uniform(0, length, int(length * r * 6.28 / 0.0011)), rng.uniform(0, 6.28 * r, int(length * r * 6.28 / 0.0011))], 1)
+    round_ = 2 * math.pi * r
+    d = np.sort(np.stack([np.hypot((u - x) * 0.72, (v - y + round_ / 2) % round_ - round_ / 2) for x, y in seeds]), 0)
+    gap = np.clip((d[1] - d[0]) / 0.010, 0, 1)
+    rad = r * base * eaten * taper * (1 - 0.20 * (1 - gap) ** 1.5) + 0.0016 * rng.standard_normal(s.shape)
+    bow = 0.010 * np.sin(3.1 * s + seed)
+    pos = [[a + axis * float(u[i, k]) + side * float(math.cos(w[i, k]) * rad[i, k] + bow[i, k]) + top * float(math.sin(w[i, k]) * rad[i, k]) for k in range(m)] for i in range(n)]
+    under_ = np.sin(w) < 0.15
+    hot = (gap < 0.42) & (under_ | (eaten < 0.86)) & (s > 0.08) & (s < 0.92)
+    for kind, want in (("h_charbon", False), ("glow", True)):
+        bm = bmesh.new()
+        made = {}
+        def vert(i, k):
+            k %= m
+            if (i, k) not in made:
+                made[(i, k)] = bm.verts.new(pos[i][k])
+            return made[(i, k)]
+        for i in range(n - 1):
+            for k in range(m):
+                if bool(hot[i, k]) == want:
+                    bm.faces.new((vert(i, k), vert(i, k + 1), vert(i + 1, k + 1), vert(i + 1, k)))
+        if not want:
+            bm.faces.new([vert(0, k) for k in reversed(range(m))])
+            bm.faces.new([vert(n - 1, k) for k in range(m)])
+        B.add_bm(bm, kind, "root", 0.0, recalc=False, smooth=True)
+
+
 def build_foyer():
-    """Lit du feu de forge : grille basse, charbon en dôme qui rougeoie par le dessous, bûches prises dedans. Feu à 0,11 m."""
+    """Lit du feu de forge : grille basse, charbon en dôme qui rougeoie par le dessous, bûches en écailles, gerçures rouges. Feu à 0,11 m."""
     B = HubProp("foyer", (1.0, 0.50, 0.16))
     B.tex = 1024
     for y in (-0.41, 0.41):
@@ -894,14 +940,13 @@ def build_foyer():
         rod(B, [(-0.66 + 0.11 * i, -0.40, 0.045), (-0.66 + 0.11 * i, 0.40, 0.045)], 0.010, sides=8, res=1)
     lathe(B, (0, 0, 0.0), [(0.62, 0.035), (0.55, 0.065), (0.34, 0.098), (0.12, 0.112), (0.002, 0.115)], "glow", sides=48, depth=0.56, wobble=0.06, seed=6)
     rnd = random.Random(31)
-    for i in range(150):
+    for i in range(125):
         a, q = rnd.uniform(0, 6.28), rnd.random() ** 0.5
-        forge.rock(B, rnd.uniform(0.026, 0.060), (math.cos(a) * 0.66 * q, math.sin(a) * 0.37 * q, 0.125 - 0.085 * q ** 2.2), "root", seed=100 + i, kind="h_charbon", detail=1, rough=0.45,
+        forge.rock(B, rnd.uniform(0.030, 0.066), (math.cos(a) * 0.66 * q, math.sin(a) * 0.37 * q, 0.125 - 0.085 * q ** 2.2), "root", seed=100 + i, kind="h_charbon", detail=2, rough=0.55,
                    scale=(1, rnd.uniform(0.7, 1.1), rnd.uniform(0.5, 0.85)))
-    for x0, y0, x1, y1, r, z in ((-0.44, -0.20, 0.30, 0.10, 0.058, 0.17), (0.46, -0.16, -0.20, 0.14, 0.052, 0.19), (-0.30, 0.22, 0.42, 0.20, 0.050, 0.15)):
-        a, b = Vector((x0, y0, z - 0.02)), Vector((x1, y1, z + 0.03))
-        n = 7
-        loft(B, [a.lerp(b, k / n) + Vector((0, 0.008 * math.sin(k * 2.1), 0.006 * math.cos(k * 1.7))) for k in range(n + 1)], [r * (0.86 + 0.14 * math.sin(1.3 * k + x0 * 9)) for k in range(n + 1)], "h_charbon", "root", sides=14, res=2)
+    burnt_log(B, (-0.47, -0.19, 0.135), (0.30, 0.09, 0.205), 0.062, 3)
+    burnt_log(B, (0.50, -0.15, 0.140), (-0.16, 0.13, 0.260), 0.055, 8)
+    burnt_log(B, (-0.34, 0.24, 0.135), (0.40, 0.21, 0.180), 0.052, 13)
     return B
 
 
@@ -1146,8 +1191,8 @@ def make_static(path):
             if "stele" in m["name"]:   # cœur de l'étoile : lueur froide des Astres
                 m["emissiveFactor"], m["extensions"] = [0.16, 0.42, 0.50], {}
                 continue
-            m["emissiveFactor"] = [1.0, 0.13, 0.008]
-            m["extensions"] = {"KHR_materials_emissive_strength": {"emissiveStrength": 1.5 if bed else 2.2}}
+            m["emissiveFactor"] = [1.0, 0.25, 0.010]
+            m["extensions"] = {"KHR_materials_emissive_strength": {"emissiveStrength": 0.95 if bed else 1.0}}
             m["emissiveTexture"] = {"index": put_image(glb, ember_png(), key + "_braise")}
             # UV refaites à plat, en mètres : 1 carreau de braise = 45 cm (18 cm sur le fer)
             tile = 0.45 if bed else 0.18

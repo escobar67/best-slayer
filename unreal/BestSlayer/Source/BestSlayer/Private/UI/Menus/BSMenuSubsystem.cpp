@@ -1574,7 +1574,7 @@ void UBSMenuSubsystem::TickHub()
 		Overlay->Labels.Add(Label);
 	}
 	FBSMenuHubLabel Target;
-	Target.Text = TEXT("Mannequin");
+	Target.Text = TEXT("MANNEQUIN");
 	Target.bTarget = true;
 	Target.Sub = Meter.Line(Overlay->Time);
 	Project(Target, BSMenuHub::DummyX, BSMenuHub::DummyLabelHeight, BSMenuHub::DummyZ);

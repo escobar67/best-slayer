@@ -977,7 +977,8 @@ namespace BSMenuHubLayoutDetail
 		K.Box(W, {1.02f, 0.14f, 1.02f}, H + FVector(0, 5.1f, -0.05f), EMat::Mid);
 		const FVector Grate = H + FVector(0, 0.97f, 0.06f);
 		K.Prop(TEXT("hub_foyer"), W, Grate, 0.f, [&](FKit& Q) { Q.Box(W, {1.5f, 0.1f, 0.9f}, Grate + FVector(0, 0.05f, 0), EMat::Iron); });
-		K.Fires.Add({Grate + FVector(0, 0.1f, -0.02f), 0.42f, 0.85f});
+		// Pointe de la flamme à 1 m du lit au plus : elle meurt sous le linteau de la hotte, jamais tranchée par lui
+		K.Fires.Add({Grate + FVector(0, 0.1f, -0.02f), 0.42f, 0.58f});
 		K.Warm(H + FVector(0, 1.7f, 1.3f), 4.5f, 8.f);
 		// Bac de trempe cerclé, charbon et lingots : l'outillage du forgeron au pied du feu
 		const FVector Tub = H + FVector(-1.95f, 0, 0.35f);

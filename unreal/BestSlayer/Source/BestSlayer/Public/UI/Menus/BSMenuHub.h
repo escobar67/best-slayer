@@ -157,6 +157,8 @@ private:
 	/** Présence de chaque nom (0 à 1), par texte ; vide tant que Settle n'a pas servi. */
 	struct FPresence { FString Text; float Share = 0.f; };
 	TArray<FPresence> Presences;
+	/** Noms qui en toucheraient un autre à la dernière image : ils s'effacent en douceur au lieu de sauter. */
+	mutable TArray<FString> Crowded;
 	float Share(const FBSMenuHubLabel& Label, bool bWanted) const;
 	/** Dégâts mesurés, à lire dans l'atelier quand le mannequin n'a plus d'étiquette. */
 	FString TargetLine() const;
