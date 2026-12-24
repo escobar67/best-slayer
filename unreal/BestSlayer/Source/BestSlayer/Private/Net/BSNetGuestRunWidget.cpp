@@ -112,7 +112,7 @@ void UBSNetGuestRunWidget::Setup(UBSNetGuestHudWidget* InMain, UBSOfferScreenWid
 			const UBSNetGuestRunWidget* W = Self.Get();
 			FBSNetGuestWorld* World = W ? W->Guest() : nullptr;
 			const FBSNetSlotState* State = World ? World->GetSlotState() : nullptr;
-			if (!State || State->RerollsLeft <= 0 || World->IsAsking()) { return false; }
+			if (!State || RerollsFor(*World) <= 0 || World->IsAsking()) { return false; }
 			World->AskReroll(); // les nouvelles cartes arrivent avec la réponse de l'hôte
 			return true;
 		};
@@ -189,8 +189,12 @@ void UBSNetGuestRunWidget::HandleOpen(bool bOpen)
 {
 	if (bOpen) { return; }
 	const bool bTell = ShownOffer.Close();
-	if (FBSNetGuestWorld* World = Guest(); World && bTell) { World->TellOfferShown(false); }
-	Queued = 0;
+	if (FBSNetGuestWorld* World = Guest())
+	{
+		if (bTell) { World->TellOfferShown(false); }
+		World->PinOffer(0);
+	}
+	Queued.Reset();
 	bCardsWanted = false;
 	Shown.Reset();
 	if (ABSNetGuestController* PC = Cast<ABSNetGuestController>(GetOwningPlayer())) { PC->ResumeGuestKeys(); }
@@ -198,7 +202,7 @@ void UBSNetGuestRunWidget::HandleOpen(bool bOpen)
 
 void UBSNetGuestRunWidget::HandleChosen(const FString& CardId, int32 Index)
 {
-	Queued = FMath::Max(Queued - 1, 0);
+	Queued.Remove(ShownOffer.GetId()); // refusée, elle reviendra
 	FBSNetGuestWorld* World = Guest();
 	// L'offre de tête a pu changer depuis l'affichage : ne jamais prendre une carte que le joueur n'a pas vue
 	const TArray<FBSNetOffer>* Offers = World ? &World->GetBoard().Offers : nullptr;
@@ -206,6 +210,7 @@ void UBSNetGuestRunWidget::HandleChosen(const FString& CardId, int32 Index)
 	{
 		World->ChooseCard(Index);
 	}
+	if (World) { World->PinOffer(BSNetGuestScreens::NextOffer(*Offers, World->GetAskedOffer())); }
 	ShownOffer.Clear();
 }
 
@@ -248,7 +253,7 @@ void UBSNetGuestRunWidget::WatchOffers(FBSNetGuestWorld& World, const ABSNetGues
 		{
 			// L'hôte répond au choix précédent avant de montrer le suivant ; plus rien à montrer : la main revient au jeu
 			if (Waiting > 0 && !World.IsAsking()) { ShowCards(World); }
-			else if (Now.Offers.Num() == 0) { Queued = 0; bCardsWanted = false; Cards->SkipOffer(); }
+			else if (Now.Offers.Num() == 0) { Queued.Reset(); bCardsWanted = false; Cards->SkipOffer(); }
 		}
 		else if (ShownOffer.GetId() != 0 && SeenStamp != Now.OffersStamp)
 		{
@@ -265,19 +270,31 @@ void UBSNetGuestRunWidget::WatchOffers(FBSNetGuestWorld& World, const ABSNetGues
 		SeenStamp = Now.OffersStamp;
 	}
 	else { SeenStamp = Now.OffersStamp; }
-	if (Waiting <= Queued || (Menus && Menus->IsMenuOpen())) { return; }
+	const int32 Asked = World.GetAskedOffer();
+	const bool bFresh = Now.Offers.ContainsByPredicate([this, Asked](const FBSNetOffer& O) { return O.Id != Asked && !Queued.Contains(O.Id); });
+	if (!bFresh || (Menus && Menus->IsMenuOpen())) { return; }
 	const bool bReserve = Main.IsValid() && Main->WantsOfferReserve();
 	const bool bAsked = UBSInputBinder::WasJustPressed(PC, TEXT("open_offer"));
 	const bool bAfterFall = bOpenOwed && (DownFor > BSNetGuestRunImpl::DownBeforeOffersS || !bDown);
 	if (bReserve && !bAsked && !bAfterFall && !Cards->IsOfferOpen()) { return; }
 	bOpenOwed = false;
-	const int32 First = Now.Offers.Num() - Waiting + Queued;
-	for (int32 I = First; I < Now.Offers.Num(); ++I)
+	if (!Cards->IsOfferOpen()) { World.PinOffer(BSNetGuestScreens::NextOffer(Now.Offers, Asked)); }
+	for (int32 I = 0; I < Now.Offers.Num(); ++I)
 	{
-		++Queued;
-		if (Now.Offers[I].bBoss) { Cards->EnqueueBossOffer(); }
-		else { Cards->EnqueueLevelOffer(Now.Offers[I].Level); }
+		const FBSNetOffer& O = Now.Offers[I];
+		if (O.Id == Asked || Queued.Contains(O.Id)) { continue; }
+		Queued.Add(O.Id);
+		if (O.bBoss) { Cards->EnqueueBossOffer(); }
+		else { Cards->EnqueueLevelOffer(O.Level); }
 	}
+}
+
+int32 UBSNetGuestRunWidget::RerollsFor(const FBSNetGuestWorld& World)
+{
+	const FBSNetSlotState* State = World.GetSlotState();
+	const TArray<FBSNetOffer>& Offers = World.GetBoard().Offers;
+	if (!State) { return 0; }
+	return Offers.Num() > 0 && Offers[0].bBoss ? State->BossRerolls : State->RerollsLeft; // les bonus ne relancent pas un boss
 }
 
 void UBSNetGuestRunWidget::DescribeCards(TArray<FBSRunOfferExtra>& Out, int32& OutRerolls)
@@ -285,7 +302,7 @@ void UBSNetGuestRunWidget::DescribeCards(TArray<FBSRunOfferExtra>& Out, int32& O
 	FBSNetGuestWorld* World = Guest();
 	const FBSProgressionData* Data = World ? World->GetProgression() : nullptr;
 	if (!Data) { return; }
-	if (const FBSNetSlotState* State = World->GetSlotState()) { OutRerolls = State->RerollsLeft; }
+	if (World->GetSlotState()) { OutRerolls = RerollsFor(*World); }
 	const FBSRunHudStatBook& Now = BookOf(*World);
 	for (const FBSItemDef& Def : Shown) { Out.Add(BSRunHudFill::Extra(World->GetMine(), Def, CardArt, Now, Data->Stats, Forms, World->GetMine().Stats)); }
 }
@@ -373,6 +390,7 @@ void UBSNetGuestRunWidget::FillView(FBSNetGuestWorld& World, const ABSNetGuestCo
 	if (Now.OverflowXp > SeenOverflow) { Board.PushOverflow(Now.OverflowXp - SeenOverflow); }
 	SeenOverflow = Now.OverflowXp;
 	View.Keys.Reset();
+	if (Now.bResumed) { Board.ShowKeys(0.f, 0.f, 0.f); } // revenu en plein combat : il connaît ses touches
 	if (Board.KeysShown() > 0.f)
 	{
 		const bool bPad = PC.IsOnGamepad();

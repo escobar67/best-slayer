@@ -320,7 +320,7 @@ BS_TEST(FBSNetAllyImpactTest, "BestSlayer.NetAlly.ImpactWithGesture")
 			{
 				FLine Line(Rtt);
 				FBSNetEvent Birth(EBSNetEvent::Enemy);
-				Birth.Int(0).Int(1).Vec(FVector(3.0, 0.0, 0.0)).Num(50.0).Flag(false).Text(TEXT("a")).Text(TEXT("b")).Num(1.0);
+				Birth.Int(0).Int(1).Vec(FVector(3.0, 0.0, 0.0)).Num(50.0).Flag(false).Text(TEXT("a")).Text(TEXT("b")).Num(1.0).Int(7);
 				const int32 Foe = Line.Host.Announce(Birth);
 				BS_TRUE("monstre annoncé", Foe > 0);
 				const int32 Pressed = PressAt + Phase;

@@ -215,7 +215,9 @@ struct BESTSLAYER_API FBSNetSlotState
 	int32 HeroLevel = 0;
 	bool bEconomy = false;
 	TArray<FBSNetAmount> Purse;
+	/** Relances d'une offre de niveau, bonus compris, puis d'une offre de boss, sans eux. */
 	int32 RerollsLeft = 0;
+	int32 BossRerolls = 0;
 	/** La forge est ouverte pour lui, et ce qu'il y a déjà fait : rangs, mutations, renforts, propositions tirées. */
 	bool bForgeOpen = false;
 	FBSForgeSnapshot Forged;

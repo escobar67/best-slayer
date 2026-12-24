@@ -45,4 +45,26 @@ namespace BSNetGuestScreens
 	{
 		return Session.GetState() == EBSNetState::Running && !Session.IsReconnecting();
 	}
+
+	/**
+	 * Range une offre reçue comme l'écran les montre (FBSOfferQueue) : les récompenses de boss devant les niveaux, derrière
+	 * celle dont le choix est parti (Asked) et celle à l'écran (Pinned).
+	 */
+	inline void PutOffer(TArray<FBSNetOffer>& Offers, const FBSNetOffer& Fresh, int32 Asked, int32 Pinned)
+	{
+		int32 At = Offers.Num();
+		if (Fresh.bBoss)
+		{
+			At = 0;
+			while (At < Offers.Num() && (Offers[At].bBoss || Offers[At].Id == Asked || Offers[At].Id == Pinned)) { ++At; }
+		}
+		Offers.Insert(Fresh, At);
+	}
+
+	/** Première offre dont le choix n'est pas déjà parti ; 0 : aucune. */
+	inline int32 NextOffer(const TArray<FBSNetOffer>& Offers, int32 Asked)
+	{
+		for (const FBSNetOffer& O : Offers) { if (O.Id != Asked) { return O.Id; } }
+		return 0;
+	}
 }

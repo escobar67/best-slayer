@@ -154,6 +154,32 @@ BS_TEST(FBSNetRefusalTest, "BestSlayer.Net.Refusals")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetSmoothAllyTest, "BestSlayer.Net.SmoothAlly")
+{
+	// Un seul tirage ne dit rien : quelques trames perdues de suite, et le pire saut double. Douze tirages, et leur moyenne
+	constexpr int32 Draws = 12;
+	double Sum = 0.0;
+	double Worst = 0.0;
+	for (int32 I = 0; I < Draws; ++I)
+	{
+		BSNetTestKit::FTable T;
+		T.Net.Dice = BSNetTestKit::FRandom(97531u + 7919u * static_cast<uint32>(I));
+		T.Net.LossPct = 5;
+		T.Net.DelayMs = 25;
+		T.Net.JitterMs = 20;
+		T.Net.DupPct = 3;
+		BS_TRUE("en partie", T.Play(3));
+		T.A.Hands.Move = FVector2D(1.0, 0.0);
+		for (int32 N = 0; N < 40; ++N) { T.Spawn(); }
+		T.Run(6.0);
+		Sum += T.B.Game.WorstStep;
+		Worst = FMath::Max(Worst, T.B.Game.WorstStep);
+	}
+	BS_TRUE("d'ordinaire sans à-coup", Sum / Draws < 0.4);
+	BS_TRUE("jamais de téléportation", Worst < 0.9);
+	BS_PASS;
+}
+
 BS_TEST(FBSNetMatchTest, "BestSlayer.Net.Match")
 {
 	BSNetTestKit::FTable T;
@@ -176,7 +202,6 @@ BS_TEST(FBSNetMatchTest, "BestSlayer.Net.Match")
 	const BSNetTestKit::FHostGame::FHeroNow* Hero = T.Host.Game.Hero(2);
 	BS_TRUE("le héros de A avance chez l'hôte", Hero != nullptr && Hero->Pos.X > 25.0);
 	BS_NEAR("B le voit au même endroit, un peu en retard", T.B.Game.HeroPos[2].X, Hero->Pos.X, 2.5);
-	BS_TRUE("sans à-coup", T.B.Game.WorstStep < 0.45);
 	BS_TRUE("gestes rejoués chez B", T.B.Game.PuppetFrames > 250);
 	BS_TRUE("accusés reçus", T.A.Game.Acks > 60);
 	BS_TRUE("empreintes comparées", T.A.World.Counters.HashOk > 2);

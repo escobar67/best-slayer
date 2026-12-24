@@ -551,7 +551,7 @@ Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code d
 Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la coop vers Unreal ». Référence : `src/net`, ADR-0015 et ADR-0016.
 
 - **N-01. Liaison UDP maison** (`FBSNetUdpLink`, port 24680), pas la réplication d'Unreal ni ENet. Chaque joueur garde son propre monde, la liaison survit aux chargements et tout se teste sans moteur. Pas de chiffrement, comme dans Godot. Un relais Steam ou EOS pourra remplacer la prise derrière `IBSNetTransport`.
-- **N-02. Protocole 104.** Le jeu Unreal et le jeu Godot (protocoles 1 à 6) ne se parlent pas. Contenu différent : connexion refusée, avec la phrase qui dit pourquoi.
+- **N-02. Protocole du jeu Unreal : 106.** Il monte à chaque changement de message. Le jeu Unreal et le jeu Godot (protocoles 1 à 6) ne se parlent pas. Contenu différent : connexion refusée, avec la phrase qui dit pourquoi.
 - **N-03. L'hôte décide de tout.** Un invité n'envoie que ses commandes et ses choix. Emplacement, dégâts et gains lui viennent de l'hôte.
 - **N-04. Le héros d'un invité joue son vrai kit chez lui**, sans attendre l'hôte. Position, PV et jauge suivent l'hôte ; enchaînement et préparation de l'ultime ne sont pas corrigés : ses gestes touchent aussi chez lui (N-34), l'enchaînement reste donc d'accord.
 - **N-05. Pas de pause, de gel ni de ralenti** tant qu'un invité est là. L'hôte resté seul retrouve la pause.
@@ -610,6 +610,9 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-58. L'hôte seul décide qu'une Cape du Dernier Souffle sauve un héros.** L'invité montre le sauvetage (1 PV, onde, invulnérabilité) quand l'hôte l'annonce, pour lui comme pour ses alliés.
 - **N-59. L'invité lit la même partie que l'hôte** : temps restant et nom de la vague, portes et coffres hors de l'écran, trajet du convoi, rareté et remise de l'étal, relances, offres de boss, touches des trois premières parties. La vague et le convoi viennent de l'hôte (protocole 106) ; portes et coffres se lisent sur ses propres repères. L'aide des touches suit le nombre de parties de son profil à lui.
 - **N-60. L'invité qui relance le jeu retrouve l'horloge de l'équipe**, et son entrée ne se joue pas en plein combat. L'XP d'une bourse pleine lui est dite. Les vies ne s'affichent qu'en solo : à plusieurs, relèves et retours n'en consomment pas.
+- **N-61. En ligne, le dernier coup d'une vague ne fige que son auteur.** Le temps est commun : personne ne l'arrête. Celui qui a vidé la vague sent la secousse entière, le recul de caméra et sa pose tenue 0,15 s (`feedback.json > last_kill`), les autres 40 % de la secousse. Chaque poste le juge pour son joueur.
+- **N-62. Une récompense de boss passe devant les niveaux chez l'invité aussi**, sans jamais remplacer l'offre qu'il lit. Une relance offerte par un bonus n'y sert pas, comme en solo.
+- **N-63. Un ennemi a la même apparence chez tous** : l'hôte annonce sa variante (teinte, carrure). Il recule autant sous les coups lourds de Sévère et de Brèche vus de loin que chez l'hôte.
 
 ## 10. Alignement final sur Godot
 

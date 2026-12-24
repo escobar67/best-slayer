@@ -5,6 +5,7 @@
 #include "Hub/BSForgeRemote.h"
 #include "Hero/Common/BSHeroStats.h"
 #include "Items/BSTransformations.h"
+#include "Match/BSMatchDirector.h"
 #include "Net/BSNetBossFx.h"
 #include "Net/BSNetForeseen.h"
 #include "Net/BSNetGuestSession.h"
@@ -192,6 +193,10 @@ public:
 	void ChooseCard(int32 Index);
 	void AskReroll();
 	void TellOfferShown(bool bShown);
+	/** Offre que l'écran montre ou va montrer (0 : aucune) : une récompense de boss qui arrive se range derrière elle. */
+	void PinOffer(int32 Id) { PinnedOffer = Id; }
+	/** Offre dont le choix attend la réponse de l'hôte ; 0 : aucune. */
+	int32 GetAskedOffer() const { return AskedOffer; }
 	/** Achète la carte Index de l'étal ouvert ; l'objet arrive quand l'hôte l'a donné. */
 	void AskBuy(int32 Index);
 	/** [Interagir] avec ce que montre l'invite. Faux si rien n'est à portée. */
@@ -302,6 +307,8 @@ private:
 	void PlayWhisper(const FString& Cue) const;
 	/** Son d'équipe envoyé par l'hôte, avec sa secousse. */
 	void PlayTeamSound(const FBSNetEvent& Event) const;
+	/** Le dernier coup d'une vague, senti ici : bMine, il est de ce joueur. */
+	void PunchFinale(bool bMine, const FVector& Feet) const;
 	/** Son du butin qui part, s'il va au joueur de ce poste. */
 	void PlayPickup(const ABSGroundPickup& Pickup);
 	void LoadMarkModels();
@@ -341,6 +348,8 @@ private:
 	bool bLevelSeen = false;
 	/** Offre dont le choix est parti, en attente de la réponse de l'hôte. */
 	int32 AskedOffer = 0;
+	int32 PinnedOffer = 0;
+	ABSMatchDirector::FFinale Finale;
 	FBSNetCard AskedCard;
 	/** Achat de forge parti, en attente de la réponse ; vide sinon. */
 	FString AskedForge;

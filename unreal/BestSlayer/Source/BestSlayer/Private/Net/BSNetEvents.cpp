@@ -292,7 +292,7 @@ namespace BSNetEvents
 	{
 		switch (Type)
 		{
-		case EBSNetEvent::Enemy: return TEXT("nkvfbttf");
+		case EBSNetEvent::Enemy: return TEXT("nkvfbttfi");
 		case EBSNetEvent::Gone: return TEXT("n");
 		case EBSNetEvent::Kill: return TEXT("iik");
 		case EBSNetEvent::Shot: return TEXT("nvvfftfb");
@@ -300,7 +300,7 @@ namespace BSNetEvents
 		case EBSNetEvent::Loot: return TEXT("nvtii");
 		case EBSNetEvent::Hero: return TEXT("kkp");
 		case EBSNetEvent::Boss: return TEXT("nktf");
-		case EBSNetEvent::Status: return TEXT("iiiiiiiiiiit");
+		case EBSNetEvent::Status: return TEXT("iiiiiiiiiiiit");
 		case EBSNetEvent::Deco: return TEXT("ntvcvfbf");
 		case EBSNetEvent::DecoMoves: return TEXT("x");
 		case EBSNetEvent::Hazard: return TEXT("nvfffbcfft");
@@ -366,7 +366,7 @@ namespace BSNetEvents
 				return false;
 			}
 			return !(E.TextAt(0) == FString(TEXT("sound"))) || (BSNetSounds::SafeName(E.TextAt(1), false) && BSNetSounds::SafeName(E.TextAt(2), true)
-				&& E.IntAt(3) >= 0 && E.IntAt(3) <= 7 && Between(E.NumAt(5), 0.f, 1.f));
+				&& E.IntAt(3) >= 0 && E.IntAt(3) <= 15 && Between(E.NumAt(5), 0.f, 1.f));
 		case EBSNetEvent::PvpEvent:
 			if (!PvpShape(E.TextAt(0), Shape) || !Matches(E.Fields, 1, Shape))
 			{
@@ -511,9 +511,9 @@ namespace BSNetEvents
 	{
 		W.U16(FMath::Clamp(FMath::Abs(Hit.Target), 0, 65535));
 		W.U16(FMath::Clamp(Hit.Amount, 0, 65535));
-		// Quatre bits de type, quatre de geste : 0 (combo) garde les octets de Godot
+		// Trois bits de type (huit au plus), un de coup lourd, quatre de geste : 0 (combo) garde les octets de Godot
 		W.U8((Hit.DamageType >= 0 && Hit.DamageType < DamageTypes().Num() ? Hit.DamageType : 0)
-			| (Hit.Tag > 0 && Hit.Tag < HitTags().Num() ? Hit.Tag << 4 : 0));
+			| ((Hit.Flags & FBSNetHit::Heavy) != 0 ? 8 : 0) | (Hit.Tag > 0 && Hit.Tag < HitTags().Num() ? Hit.Tag << 4 : 0));
 		const int32 Who = Hit.Attacker >= 1 && Hit.Attacker <= 7 ? Hit.Attacker << 5 : 0;
 		W.U8((Hit.Flags & 15) | (Hit.Target < 0 ? FBSNetHit::TargetHero : 0) | Who);
 		W.VecQ(Hit.Origin, Lo, Hi);
@@ -525,11 +525,11 @@ namespace BSNetEvents
 		const int32 Target = R.U16();
 		Hit.Amount = R.U16();
 		const int32 Nature = R.U8();
-		Hit.DamageType = FMath::Min(Nature & 15, DamageTypes().Num() - 1);
+		Hit.DamageType = FMath::Min(Nature & 7, DamageTypes().Num() - 1);
 		Hit.Tag = Nature >> 4 < HitTags().Num() ? Nature >> 4 : 0;
 		const int32 Flags = R.U8();
 		Hit.Target = (Flags & FBSNetHit::TargetHero) != 0 ? -Target : Target;
-		Hit.Flags = Flags & 15;
+		Hit.Flags = (Flags & 15) | ((Nature & 8) != 0 ? FBSNetHit::Heavy : 0);
 		Hit.Attacker = Flags >> 5;
 		Hit.Origin = R.VecQ(Lo, Hi);
 		return Hit;
@@ -615,6 +615,7 @@ TArray<int32> FBSNetStatus::Values() const
 	Out.Add(Alive);
 	Out.Add(WaveLeft);
 	Out.Add(Escort < 0 ? -1 : FMath::Min(Escort, 100) * 2 + (bEscorted ? 1 : 0));
+	Out.Add(Clock);
 	return Out;
 }
 
@@ -638,6 +639,7 @@ bool FBSNetStatus::FromEvent(const FBSNetEvent& Event, FBSNetStatus& Out)
 	const int32 Trip = FMath::Clamp(Event.IntAt(10), -1, 201);
 	Out.Escort = Trip < 0 ? -1 : Trip / 2;
 	Out.bEscorted = Trip >= 0 && Trip % 2 == 1;
-	Out.Special = Event.TextAt(11);
+	Out.Clock = FMath::Clamp(Event.IntAt(11), 0, 360000);
+	Out.Special = Event.TextAt(12);
 	return true;
 }

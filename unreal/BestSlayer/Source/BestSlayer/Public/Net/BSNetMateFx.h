@@ -20,7 +20,9 @@ namespace BSNetMateFx
 	/** Une fois tous les héros posés : la musique et les sons de blessure restent ceux du joueur de ce poste. */
 	BESTSLAYER_API void KeepEars(ACharacter& Mine);
 	/** Invité : rejoue un coup que l'hôte a jugé, par les annonces du kit de ce héros. Rien ne blesse. */
-	BESTSLAYER_API void Landed(ACharacter& Hero, UBSMatchHeroRig& Rig, const FBSMatchHit& Hit);
+	BESTSLAYER_API void Landed(ACharacter& Hero, UBSMatchHeroRig& Rig, const FBSMatchHit& Hit, bool bHeavy = false);
 	/** Invité : un allié vient d'être blessé par un coup franc. */
+	/** Dernier coup d'une vague : la pose du héros tient StopMs. Le temps, commun à tous, ne s'arrête jamais. */
+	BESTSLAYER_API void HoldPose(ACharacter& Hero, float StopMs);
 	BESTSLAYER_API void Hurt(ACharacter& Ally, const UBSMatchHeroRig& Rig);
 }

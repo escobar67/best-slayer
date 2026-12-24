@@ -579,7 +579,7 @@ int32 FBSNetSlotState::Changed(const FBSNetSlotState& B) const
 	int32 Out = 0;
 	Out |= Xp != B.Xp || XpNeeded != B.XpNeeded || HeroLevel != B.HeroLevel ? static_cast<int32>(Level) : 0;
 	Out |= bEconomy != B.bEconomy || !BSNetMessagesImpl::SameList(Purse, B.Purse) ? static_cast<int32>(Wallet) : 0;
-	Out |= RerollsLeft != B.RerollsLeft ? static_cast<int32>(Rerolls) : 0;
+	Out |= RerollsLeft != B.RerollsLeft || BossRerolls != B.BossRerolls ? static_cast<int32>(Rerolls) : 0;
 	Out |= bForgeOpen != B.bForgeOpen || !BSNetMessagesImpl::SameForge(Forged, B.Forged) ? static_cast<int32>(Forge) : 0;
 	Out |= PactCount != B.PactCount ? static_cast<int32>(Pacts) : 0;
 	Out |= bMotion ? static_cast<int32>(Motion) : 0;
@@ -610,6 +610,7 @@ void FBSNetSlotState::Write(FBSNetWriter& W, int32 Groups) const
 	if ((Groups & Rerolls) != 0)
 	{
 		W.I32(RerollsLeft);
+		W.I32(BossRerolls);
 	}
 	if ((Groups & Forge) != 0)
 	{
@@ -663,6 +664,7 @@ void FBSNetSlotState::Read(FBSNetReader& R, int32& OutGroups)
 	if ((OutGroups & Rerolls) != 0)
 	{
 		Next.RerollsLeft = FMath::Max(R.I32(), 0);
+		Next.BossRerolls = FMath::Max(R.I32(), 0);
 	}
 	if ((OutGroups & Forge) != 0)
 	{

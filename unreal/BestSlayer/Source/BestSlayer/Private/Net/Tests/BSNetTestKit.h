@@ -681,7 +681,7 @@ namespace BSNetTestKit
 		int32 Spawn()
 		{
 			FBSNetEvent E(EBSNetEvent::Enemy);
-			E.Int(0).Int(1).Vec(FVector(2.0, 0.0, 2.0)).Num(100.0).Flag(false).Text(FString()).Text(FString()).Num(1.0);
+			E.Int(0).Int(1).Vec(FVector(2.0, 0.0, 2.0)).Num(100.0).Flag(false).Text(FString()).Text(FString()).Num(1.0).Int(0);
 			const int32 Id = Host.Session.World()->Announce(E);
 			Host.Game.Enemies.Add(Id);
 			return Id;

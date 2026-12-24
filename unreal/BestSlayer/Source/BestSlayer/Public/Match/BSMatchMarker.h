@@ -67,7 +67,7 @@ public:
 	/** Teinte d'origine de l'ennemi annoncé, avant l'option daltonienne ; c'est elle qui part sur le réseau. */
 	const FLinearColor& GetArrival() const { return Arrival; }
 	EBSMatchMark GetKind() const { return Kind; }
-	/** Porte ou Faille Instable ouverte ; bOutRift : à la lumière de la Faille. */
+	/** Porte ou Faille Instable ouverte ; bOutRift : à la lumière de la Faille, même encore fermée. */
 	bool IsOpen(bool& bOutRift) const { bOutRift = bOpenRift; return bOpen; }
 
 	virtual void Tick(float DeltaSeconds) override;

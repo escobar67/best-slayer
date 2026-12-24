@@ -111,6 +111,17 @@ public:
 	/** Son que toute l'équipe entend (portes, Faille, autel, dernier coup, chute d'un boss), avec sa secousse ; bEvent : nom d'audio.json. */
 	DECLARE_MULTICAST_DELEGATE_FiveParams(FOnTeamSound, const FString& /*Name*/, bool /*bEvent*/, const FVector& /*At*/, bool /*bPlaced*/, float /*Shake*/);
 	FOnTeamSound OnTeamSound;
+	/** Le coup de Slot a vidé la vague : à lui l'éclat entier, une part de la secousse aux autres. Son compris. */
+	DECLARE_MULTICAST_DELEGATE_TwoParams(FOnWaveFinale, int32 /*Slot*/, const FVector& /*Feet*/);
+	FOnWaveFinale OnWaveFinale;
+	/** Réglages de ce dernier coup (feedback.json > last_kill). */
+	struct FFinale
+	{
+		bool bOn = true;
+		float WindowS = 0.35f, StopMs = 150.f, Trauma = 0.75f, BurstS = 0.5f, AllyShare = 0.4f, KickM = 0.09f;
+		void Read(const FBSFlatJson& Feel);
+	};
+	const FFinale& GetFinale() const { return Finale; }
 	/** Boss vaincu : chaque joueur présent a reçu son offre ; à qui tient les absents de garder la leur. */
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnBossReward, const FString& /*MinRarity*/);
 	FOnBossReward OnBossReward;
@@ -317,11 +328,6 @@ private:
 	bool bFinished = false;
 	/** Dernier événement posé : son type ne se lit plus une fois retiré. */
 	EBSMatchEventType LastEvent = EBSMatchEventType::None;
-	struct FFinale
-	{
-		bool bOn = true;
-		float WindowS = 0.35f, StopMs = 150.f, Trauma = 0.75f, BurstS = 0.5f, AllyShare = 0.4f, KickM = 0.09f;
-	};
 	FFinale Finale;
 	/** Un temps fort de boss (feedback.json > boss_show) : gel (ms) et secousse. */
 	struct FBossBeat
