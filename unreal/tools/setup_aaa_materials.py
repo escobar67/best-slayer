@@ -13,6 +13,7 @@
    - M_AaaHitRim : liseré d'un coup, d'un bouclier ou d'une élite (surcouche).
    - M_AaaAura : aura de l'arme (surcouche).
    - M_AaaHeroOutline : contour du héros et silhouette à travers ce qui le cache (post-traitement).
+   - M_AaaTeamOutline : contour d'équipe des autres héros du Débordement (allié fin, adversaire épais), jamais à travers un mur.
    - M_AaaFade : copie de M_BS_Personnage qui s'efface en trame, pour l'ennemi passé devant le héros.
 Les formules (constantes HLSL en majuscules) sont compilées telles quelles par l'aperçu cloud (unreal/tools/aaa-preview) :
 jamais de sélection à plusieurs lettres (.xy, .rgb), seulement .x .y .z .w et les constructeurs.
@@ -201,6 +202,23 @@ float outline = (1.0 - at) * ring * OutlineAlpha;
 float veil = hidden * (FillAlpha + RimAlpha * pow(saturate(gap * 0.25), 1.0 / max(RimPower * 0.5, 0.5)));
 float a = saturate(max(outline, veil));
 return lerp(Image, Color * Energy, a);
+"""
+
+# Étiquette d'un point, seulement si le corps qui la porte est devant le décor : un héros caché n'a pas de contour
+TEAM_SEEN = r"""
+return Tag * step(Own, Scene + Bias);
+"""
+
+# Contour d'équipe : allié en trait fin, adversaire deux fois plus épais (lisible sans la couleur). Il se pose sur le
+# décor et les monstres, jamais sur un héros, sauf l'adversaire sur un allié.
+TEAM_LOOK = r"""
+float foeRing = max(max(max(step(abs(A0 - Foe), 0.5), step(abs(A1 - Foe), 0.5)), max(step(abs(A2 - Foe), 0.5), step(abs(A3 - Foe), 0.5))),
+    max(max(step(abs(B0 - Foe), 0.5), step(abs(B1 - Foe), 0.5)), max(step(abs(B2 - Foe), 0.5), step(abs(B3 - Foe), 0.5))));
+float allyRing = max(max(step(abs(A0 - Ally), 0.5), step(abs(A1 - Ally), 0.5)), max(step(abs(A2 - Ally), 0.5), step(abs(A3 - Ally), 0.5)));
+float bare = step(C0, 0.5);
+float foe = foeRing * max(bare, step(abs(C0 - Ally), 0.5)) * FoeAlpha;
+float mate = allyRing * bare * AllyAlpha;
+return lerp(lerp(Image, AllyColor * Energy, mate), FoeColor * Energy, foe);
 """
 
 # Trame ordonnée 4 × 4, tournée à chaque image : l'anticrénelage temporel la fond en transparence
@@ -521,6 +539,34 @@ def hero_outline():
     finish(mat)
 
 
+def team_outline():
+    """Un seul matériau pour les deux équipes : deux instances d'un même maître se fondraient en une dans le post-traitement."""
+    mat, screen = screen_material("M_AaaTeamOutline")
+    ids = unreal.SceneTextureId
+    image = scene_texture(mat, ids.PPI_POST_PROCESS_INPUT0, None, -1600, -600)
+    bias = scalar(mat, "Bias", 12.0, -1700, -400)
+
+    def seen(uv, y):
+        return custom(mat, "Contour d'équipe : visible", TEAM_SEEN, [
+            ("Tag", part(mat, scene_texture(mat, ids.PPI_CUSTOM_STENCIL, uv, -1600, y), "r", -1300, y), ""),
+            ("Own", part(mat, scene_texture(mat, ids.PPI_CUSTOM_DEPTH, uv, -1600, y + 120), "r", -1300, y + 120), ""),
+            ("Scene", part(mat, scene_texture(mat, ids.PPI_SCENE_DEPTH, uv, -1600, y + 240), "r", -1300, y + 240), ""),
+            ("Bias", bias, "")], F1, -1000, y)
+
+    inputs = [("Image", part3(mat, image, -1300, -600), ""), ("C0", seen(None, -200), "")]
+    for ring, pixels in (("A", 1.5), ("B", 3.2)):
+        for i, (dx, dy) in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
+            y = 300 + 400 * (i + (4 if ring == "B" else 0))
+            uv = custom(mat, "Contour d'équipe : voisin", "return Screen + float2({}, {}) * (Size.y / 1080.0) / max(Size.x, 1.0) * float2(1.0, Size.x / max(Size.y, 1.0));"
+                        .format(dx * pixels, dy * pixels), [("Screen", screen, ""), ("Size", image, "Size")], F2, -1900, y)
+            inputs.append((ring + str(i), seen(uv, y), ""))
+    em = custom(mat, "Contour d'équipe", TEAM_LOOK, inputs
+                + [("AllyColor", vector(mat, "AllyColor", (0.5, 0.63, 0.79, 1.0), -700, 900), ""), ("FoeColor", vector(mat, "FoeColor", (0.8, 0.36, 0.1, 1.0), -700, 1050), "")]
+                + scalars(mat, [("Ally", 202.0), ("Foe", 203.0), ("AllyAlpha", 0.6), ("FoeAlpha", 0.9), ("Energy", 1.0)], -700, 1200), F3, -300, 0)
+    link(em, "", MP.MP_EMISSIVE_COLOR, "M_AaaTeamOutline")
+    finish(mat)
+
+
 def part3(mat, source, x, y):
     e = expr(mat, unreal.MaterialExpressionComponentMask, x, y)
     for c in "rgba":
@@ -588,7 +634,7 @@ def main():
     for folder in (ROOT, SHEETS):
         if not eal.does_directory_exist(folder):
             eal.make_directory(folder)
-    for step in (import_sheets, flip_add, flip_mix, beam, air, punch, hit_rim, aura, hero_outline, fade):
+    for step in (import_sheets, flip_add, flip_mix, beam, air, punch, hit_rim, aura, hero_outline, team_outline, fade):
         try:
             step()
         except Exception as exc:  # noqa: BLE001 — le rapport garde l'erreur, les autres se font quand même

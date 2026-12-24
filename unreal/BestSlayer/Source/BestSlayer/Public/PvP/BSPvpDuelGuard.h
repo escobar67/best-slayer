@@ -35,3 +35,18 @@ private:
 	int32 SpawnUntil = 0;
 	bool bWasCasting = false;
 };
+
+/**
+ * Auteur d'une mise à terre (`debordement_director.gd > _on_hero_died`) : seul le coup de héros qui a pris les derniers PV
+ * compte. Un monstre qui achève un héros déjà blessé par l'adversaire ne lui rapporte rien.
+ */
+struct BESTSLAYER_API FBSPvpKoCredit
+{
+	/** Emplacement de l'auteur ; 0 : personne. */
+	int32 Slot = 0;
+
+	/** Un coup du héros FoeSlot vient d'être subi. */
+	void Struck(int32 FoeSlot, float Before, float After) { Slot = Before > 0.f && After <= 0.f ? FoeSlot : 0; }
+	/** Nouvelle vie. */
+	void Forget() { Slot = 0; }
+};

@@ -19,6 +19,7 @@ class FBSWaveWorldGround;
 class UBSMatchHeroRig;
 class UBSProgressionSubsystem;
 class UBSPvpHeroTag;
+class UBSPvpTeamOutline;
 class USpotLightComponent;
 struct FBSHitPacket;
 struct FBSMatchHit;
@@ -150,6 +151,7 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|PvP") TObjectPtr<USceneComponent> Center;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|PvP") TObjectPtr<USpotLightComponent> PitSpot;
+	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|PvP") TObjectPtr<UBSPvpTeamOutline> Outline;
 
 	TUniquePtr<FBSPvpMatch> Match;
 	TUniquePtr<FBSWaveWorldGround> Ground;

@@ -34,6 +34,7 @@ namespace
 
 	std::vector<Px> Img, Copy;
 	std::vector<float> Depth, Own;
+	std::vector<float> AllyOwn, FoeOwn;
 	FBSAaaView View;
 	float Focal = 500.f, TimeS = 0.f;
 	std::vector<FBSVfxLight> Lights;
@@ -252,7 +253,7 @@ namespace
 		std::vector<FBSAaaZoneMark> Zones;
 		std::function<void(FBSVfxMesh&, FBSVfxMesh&)> Extra; // lumière, volumes
 		std::function<void()> Actors;
-		bool bHero = true, bLens = false, bBeam = false;
+		bool bHero = true, bLens = false, bBeam = false, bTeams = false;
 		FLinearColor HeroColor;
 	};
 
@@ -261,6 +262,8 @@ namespace
 		Img.assign(W * H, Px{});
 		Depth.assign(W * H, 1.0e6f);
 		Own.assign(W * H, 1.0e9f);
+		AllyOwn.assign(W * H, 1.0e9f);
+		FoeOwn.assign(W * H, 1.0e9f);
 		Lights.clear();
 		TArray<FBSVfxLight> Held;
 		S.Sim.ZoneLights(Held);
@@ -398,6 +401,26 @@ namespace
 					const Px& C = Copy[I];
 					Img[I] = Of(Hlsl::LENS_LOOK(Hlsl::float3(C.R, C.G, C.B), Depth[I], Own[I], Id(X, Y), Id(X + 1, Y), Id(X - 1, Y), Id(X, Y + 1), Id(X, Y - 1),
 						Id(X + 2, Y), Id(X - 2, Y), Id(X, Y + 2), Id(X, Y - 2), F3(S.HeroColor), 201.f, .35f, .04f, .45f, 3.f, 12.f, 1.f));
+				}
+			}
+		}
+		if (S.bTeams)
+		{
+			// Débordement : allié en acier fin, adversaire en ambre épais, coupé par ce qui passe devant
+			Copy = Img;
+			const auto Seen = [](int X, int Y) {
+				if (X < 0 || Y < 0 || X >= W || Y >= H) { return 0.f; }
+				const int J = Y * W + X;
+				const bool bFoe = FoeOwn[J] < AllyOwn[J];
+				return Hlsl::TEAM_SEEN(std::min(AllyOwn[J], FoeOwn[J]) < 1.0e8f ? (bFoe ? 203.f : 202.f) : 0.f, std::min(AllyOwn[J], FoeOwn[J]), Depth[J], 12.f);
+			};
+			for (int Y = 0; Y < H; ++Y)
+			{
+				for (int X = 0; X < W; ++X)
+				{
+					const Px& C = Copy[Y * W + X];
+					Img[Y * W + X] = Of(Hlsl::TEAM_LOOK(Hlsl::float3(C.R, C.G, C.B), Seen(X, Y), Seen(X + 1, Y), Seen(X - 1, Y), Seen(X, Y + 1), Seen(X, Y - 1),
+						Seen(X + 2, Y), Seen(X - 2, Y), Seen(X, Y + 2), Seen(X, Y - 2), Hlsl::float3(.503f, .631f, .791f), Hlsl::float3(.807f, .361f, .102f), 202.f, 203.f, .6f, .9f, 1.f));
 				}
 			}
 		}
@@ -602,6 +625,15 @@ int main(int Argc, char** Argv)
 				Body(Guard, {{0, 0}, {3.5f, 1}, {4.5f, 60}, {3, 105}, {0, 120}}, FLinearColor(.25f, .27f, .3f), [&](const FVector& P, float Facing) {
 					const float Go = T * Aura.GlintSpeed; return Of(Hlsl::AURA_LOOK(F3(P - View.At), F3(Guard - View.At), F3(Axis), F3(Aura.Color), F3(Aura.Core), T, Facing, Aura.Speed, Aura.Density, Aura.Energy, Aura.Glint, Aura.GlintWidthCm,
 						Aura.Now(), 16.f, 120.f, std::max(Aura.MaskFromCm, 0.f), std::max(Aura.MaskToCm, 1.f), Aura.GlintFromCm + (Aura.GlintToCm - Aura.GlintFromCm) * (Go - std::floor(Go)))); }, &Own, Axis); }; }, FVector(-380, 70, 230), FVector(60, 0, 110)},
+		{"equipes_debordement", {.03f, .06f, .1f, .13f}, [&](FScene& S, float) {
+			S.bTeams = true;
+			S.Actors = [&] {
+				const FLinearColor Cloth(.10f, .11f, .13f);
+				for (int I = 0; I < 30; ++I) { const FVector Q(420 + 190 * (I / 6), -620 + 230 * (I % 6) + 70 * (I / 6 % 2), 0); Body(Q, EnemyShape, Flesh); }
+				Box(FVector(560, -330, 0), 40, 130, 0, 120, FLinearColor(.07f, .068f, .065f));
+				Body(FVector(330, -210, 0), HeroShape, Cloth, {}, &AllyOwn);
+				Body(FVector(520, 150, 0), HeroShape, Cloth, {}, &FoeOwn);
+				Body(FVector(690, -330, 0), HeroShape, Cloth, {}, &FoeOwn); }; }, FVector(-430, 60, 260), FVector(300, 0, 90)},
 	};
 	const int Shard = Argc > 3 ? std::atoi(Argv[3]) : 0, ShardCount = Argc > 4 ? std::atoi(Argv[4]) : 1;
 	for (int Index = 0; Index < (int)Shots.size(); ++Index)

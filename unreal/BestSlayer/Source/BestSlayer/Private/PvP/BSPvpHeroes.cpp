@@ -40,7 +40,7 @@ bool UBSPvpHeroTag::CanBeHitBy(const AActor& Attacker) const
 bool UBSPvpHeroTag::CanBeHit() const
 {
 	const UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(GetOwner());
-	return bDuelNear && Rig && Rig->IsReady() && !Rig->IsDead();
+	return bDuelOpen && Rig && Rig->IsReady() && !Rig->IsDead();
 }
 
 void UBSPvpHeroTag::Watch(int32 InTick)
@@ -60,16 +60,11 @@ void UBSPvpHeroTag::Watch(int32 InTick)
 	Rig->SetDuelRules(Rules.UltMonsterMult, Rules.DashCooldownFloorMult, Guard.HealShare(Tick, Rules));
 }
 
-int32 UBSPvpHeroTag::LastFoe(float WindowS) const
-{
-	return FoeSlot > 0 && GetWorld()->GetTimeSeconds() - FoeAt <= static_cast<double>(WindowS) ? FoeSlot : 0;
-}
-
 void UBSPvpHeroTag::Forget()
 {
 	Residue = 0.f;
 	ResidueBase = 0.f;
-	FoeSlot = 0;
+	Credit.Forget();
 	Guard.Respawn(Tick, Rules);
 }
 
@@ -137,14 +132,11 @@ int32 UBSPvpHeroTag::Take(const FBSHitPacket& Packet)
 		return 0;
 	}
 	const FBSPvpDuelOutcome Outcome = OnDuel.Execute(Slot, Hit);
-	const double Now = GetWorld()->GetTimeSeconds();
 	if (Outcome.bCapped) { ShowDenied(Blow.From); }
 	if (Outcome.Damage <= 0.f)
 	{
 		return 0;
 	}
-	FoeSlot = Foe->Slot;
-	FoeAt = Now;
 	Guard.Struck(Tick, Rules);
 	// Jauges d'ultime : un point par part de PV max, des deux côtés ; son kit ne compte pas la touche une seconde fois
 	const float MaxHealth = Mine->GetMaxHealth();
@@ -169,6 +161,7 @@ int32 UBSPvpHeroTag::Take(const FBSHitPacket& Packet)
 		ResidueBase = 0.f;
 		const float Before = Mine->GetHealth();
 		Body->ReceiveEnemyHit(Blow);
+		Credit.Struck(Foe->Slot, Before, Mine->GetHealth());
 		if (Whole >= Before && Mine->GetHealth() > 0.f && Mine->GetHealth() < Before) { Guard.Spared(Tick, Rules); }
 	}
 	if (!Outcome.bInterrupt && Outcome.KnockbackMS > 0.f)

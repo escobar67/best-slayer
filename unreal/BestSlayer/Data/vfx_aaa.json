@@ -72,5 +72,15 @@
 		"stencil": 201,
 		"bias_m": 0.12,
 		"energy": 1.0
+	},
+	"team_outline": {
+		"_doc": "Contour des autres héros du Débordement (couleurs : pvp.json). Allié en trait fin, adversaire en trait épais : lisible sans la couleur. Jamais à travers un mur.",
+		"ally_stencil": 202,
+		"enemy_stencil": 203,
+		"ally_alpha": 0.6,
+		"enemy_alpha": 0.9,
+		"bias_m": 0.12,
+		"energy": 1.0,
+		"rescan_s": 0.5
 	}
 }

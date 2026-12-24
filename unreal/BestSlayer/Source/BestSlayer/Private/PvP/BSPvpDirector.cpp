@@ -41,6 +41,7 @@
 #include "PvP/BSPvpGiftActor.h"
 #include "PvP/BSPvpHeroes.h"
 #include "PvP/BSPvpJsonNumbers.h"
+#include "PvP/BSPvpTeamOutline.h"
 #include "Vfx/BSVfxWorld.h"
 #include "UI/Menus/BSMenuTransit.h"
 #include "Waves/BSMatchFeed.h"
@@ -52,11 +53,7 @@ namespace BSPvpDirectorImpl
 	constexpr double MaxFrameS = 0.25;
 	/** Héros jamais prêts : la partie renonce au lieu d'attendre sans fin. */
 	constexpr float SeatPatienceS = 8.f;
-	/** Un K.O. revient au dernier adversaire qui a touché la victime à l'instant. */
-	constexpr float KoCreditS = 0.25f;
 	constexpr float KoShake = 0.35f;
-	/** Portée à laquelle un adversaire devient une cible pour l'aide à la visée (cm). */
-	constexpr float DuelNearCm = 1400.f;
 	/** Lumière de la fosse (centre_boss.gd > _light) : hauteur, portée (cm), montée et descente (s). */
 	constexpr float SpotHeight = 1800.f;
 	constexpr float SpotRange = 2600.f;
@@ -94,6 +91,7 @@ ABSPvpDirector::ABSPvpDirector()
 	PitSpot->SetIntensity(0.f);
 	PitSpot->SetAttenuationRadius(BSPvpDirectorImpl::SpotRange);
 	PitSpot->SetVisibility(false);
+	Outline = CreateDefaultSubobject<UBSPvpTeamOutline>(TEXT("ContourEquipe"));
 }
 
 ABSPvpDirector::~ABSPvpDirector() = default;
@@ -324,6 +322,11 @@ bool ABSPvpDirector::TryStart()
 		});
 	}
 	for (FBSPvpFighter& F : Fighters) { WireFighter(F); }
+	Outline->Prepare(TeamColor(LocalTeam()), TeamColor(BSPvpTeams::At(1 - BSPvpTeams::Index(LocalTeam()))));
+	for (const FBSPvpFighter& F : Fighters)
+	{
+		if (F.Slot != LocalSlot && F.Body.IsValid()) { Outline->Follow(*F.Body, F.Team == LocalTeam()); }
+	}
 	// Un seul héros est celui du joueur : ses sons, sa vie dans la musique. Les autres s'entendent depuis leur place
 	const FBSPvpFighter* Mine = Local();
 	UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>();
@@ -460,6 +463,7 @@ void ABSPvpDirector::Tick(float DeltaSeconds)
 	PitSpot->SetVisibility(SpotNow > 0.f);
 	PitSpot->SetIntensity(SpotNow * Setup.Match.CentreSpotEnergy * ABSPvpEffects::CandelasPerEnergy());
 	SinkBoss(DeltaSeconds);
+	Outline->Step(DeltaSeconds);
 	Publish();
 }
 
@@ -584,7 +588,7 @@ void ABSPvpDirector::WatchDeaths()
 		F.bDown = true;
 		if (F.Badge.IsValid()) { F.Badge->Fall(); }
 		F.BackAt = Match->Clock() + Match->RespawnSeconds(F.Slot);
-		Match->OnHeroKilled(F.Slot, F.Badge.IsValid() ? F.Badge->LastFoe(BSPvpDirectorImpl::KoCreditS) : 0);
+		Match->OnHeroKilled(F.Slot, F.Badge.IsValid() ? F.Badge->KilledBy() : 0);
 		if (Run) { Run->SetAlive(F.Slot, false); }
 	}
 }
@@ -613,13 +617,7 @@ void ABSPvpDirector::SyncDuels()
 	{
 		UBSPvpHeroTag* Tag = F.Badge.Get();
 		if (!Tag || !F.Body.IsValid()) { continue; }
-		bool bNear = false;
-		for (const FBSPvpFighter& O : Fighters)
-		{
-			bNear |= bOpen && O.Team != F.Team && !O.bDown && O.Body.IsValid()
-				&& FVector::Dist2D(O.Body->GetActorLocation(), F.Body->GetActorLocation()) < BSPvpDirectorImpl::DuelNearCm;
-		}
-		Tag->bDuelNear = bNear && !F.bDown;
+		Tag->bDuelOpen = bOpen && !F.bDown;
 		Tag->Watch(Match->GetTick());
 	}
 }
@@ -1096,7 +1094,7 @@ void ABSPvpDirector::Finish(const FBSPvpEvent& E)
 	const EBSPvpTeam Lost = E.Winner == EBSPvpWinner::Rouge ? EBSPvpTeam::Bleu : (E.Winner == EBSPvpWinner::Bleu ? EBSPvpTeam::Rouge : LocalTeam());
 	for (FBSPvpFighter& F : Fighters)
 	{
-		if (F.Badge.IsValid()) { F.Badge->bDuelNear = false; }
+		if (F.Badge.IsValid()) { F.Badge->bDuelOpen = false; }
 		UBSMatchHeroRig* Rig = F.Rig.Get();
 		if (!Rig) { continue; }
 		Rig->SetMove(FVector::ZeroVector);
