@@ -29,6 +29,31 @@ void FBSBossAnimConfig::Set(const FString& Key, const FBSAnimClip& Clip)
 	E.Clip = Clip;
 }
 
+bool FBSBossAnimConfig::SetGesture(const FString& Key, const FBSAnimClip& Clip, const FBSBossGesture& Gesture)
+{
+	if (!Clip.IsValid() || !Gesture.IsValid())
+	{
+		return false;
+	}
+	FBSAnimClip Once = Clip;
+	Once.bLoop = false; // un morceau de clip ne boucle pas
+	Set(Key, Once);
+	for (FBSBossClipEntry& E : Clips)
+	{
+		if (E.Key == Key) { E.Gesture = Gesture; }
+	}
+	return true;
+}
+
+const FBSBossGesture* FBSBossAnimConfig::FindGesture(const FString& Key) const
+{
+	for (const FBSBossClipEntry& E : Clips)
+	{
+		if (E.Key == Key && E.Gesture.IsValid()) { return &E.Gesture; }
+	}
+	return nullptr;
+}
+
 FBSBossAnimator::FBSBossAnimator(const FBSBossAnimConfig& InConfig, float InHealth)
 	: Config(InConfig), LastHealth(InHealth)
 {
@@ -55,7 +80,7 @@ TArray<FBSBossAnimCue> FBSBossAnimator::ConsumeCues()
 	return Out;
 }
 
-bool FBSBossAnimator::Play(const FString& Key, float InRate, bool bRestart, FBSClipCommand& Out)
+bool FBSBossAnimator::Play(const FString& Key, float InRate, bool bRestart, FBSClipCommand& Out, float RiseS)
 {
 	const FBSAnimClip* Clip = Config.Find(Key);
 	if (!Clip)
@@ -75,6 +100,17 @@ bool FBSBossAnimator::Play(const FString& Key, float InRate, bool bRestart, FBSC
 	}
 	Out.bRestart = true;
 	Current = Key;
+	if (const FBSBossGesture* Gesture = Config.FindGesture(Key))
+	{
+		// Le morceau dure ce que durerait le clip entier : la préparation finit toujours à l'instant du coup
+		Out.Start = Clip->Length * Gesture->From;
+		Out.Rate = InRate * Gesture->Span();
+		Gestures.Start(*Gesture, RiseS > 0.f ? RiseS : Gesture->SettleS);
+	}
+	else
+	{
+		Gestures.Release(Config.GestureReleaseS);
+	}
 	if (Key != FString("move") && Key != FString("idle"))
 	{
 		FBSBossAnimCue Cue;
@@ -99,6 +135,7 @@ void FBSBossAnimator::OnSpawn()
 void FBSBossAnimator::OnStagingEnded()
 {
 	Current = FString();
+	Gestures.Release(Config.GestureReleaseS);
 }
 
 void FBSBossAnimator::OnDeath()
@@ -134,6 +171,7 @@ void FBSBossAnimator::Steps(float Dt)
 
 bool FBSBossAnimator::Tick(const FBSBossAnimInput& In, FBSClipCommand& Out)
 {
+	Gestures.Tick(In.Dt);
 	if (bDead)
 	{
 		return false;
@@ -164,7 +202,7 @@ bool FBSBossAnimator::Tick(const FBSBossAnimInput& In, FBSClipCommand& Out)
 	const FBSAnimClip* Playing = Config.Find(Current);
 	const bool bLooping = Playing && Playing->bLoop;
 	const bool bPlaying = !In.bClipFinished || !Pending.IsEmpty();
-	const bool bDone = !bPlaying || (In.State == BSClipRules::BossRecover && bLooping);
+	const bool bDone = !bPlaying || (In.State == BSClipRules::BossRecover && (bLooping || Config.FindGesture(Current)));
 	// Clip imposé par le script du boss, joué en ForcedClipS
 	if (!In.ForcedClip.IsEmpty())
 	{
@@ -188,7 +226,7 @@ bool FBSBossAnimator::Tick(const FBSBossAnimInput& In, FBSClipCommand& Out)
 		// La pose maximale tombe à la fin de la préparation, quelle que soit sa durée (phase, données)
 		if (bChanged || Want != Current)
 		{
-			return Play(Want, WantClip->Length / FMath::Max(In.WindupS, 0.2f), true, Out);
+			return Play(Want, WantClip->Length / FMath::Max(In.WindupS, 0.2f), true, Out, FMath::Max(In.WindupS, 0.2f));
 		}
 		return false;
 	}
