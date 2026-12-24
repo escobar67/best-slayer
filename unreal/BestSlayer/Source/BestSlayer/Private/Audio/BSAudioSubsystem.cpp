@@ -20,6 +20,7 @@
 #include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/BSMatchGameMode.h"
+#include "Match/BSMatchHeroRig.h"
 #include "Misc/PackageName.h"
 #include "Sound/ReverbEffect.h"
 #include "Tutorial/BSTutorialStage.h"
@@ -425,8 +426,9 @@ void UBSAudioSubsystem::HandleHeroHurt(const FBSHeroHurtInfo& Hurt)
 	}
 	else if (!Hurt.bEvaded && !Hurt.bSoft && Hurt.bLanded)
 	{
-		// Un coup doux (brûlure) n'a que l'éclair, sans son (`hero_hurt.gd`)
-		PlayCueInternal(FBSAudioRules::HurtCue(Config, Share), true, At, HeroId, false);
+		// Un coup doux (brûlure) n'a que l'éclair, sans son (`hero_hurt.gd`) ; chez un invité, le message du coup a le son
+		const UBSMatchHeroRig* Told = UBSMatchHeroRig::Of(Hero.Get());
+		if (Told == nullptr || !Told->bHurtSoundElsewhere) { PlayCueInternal(FBSAudioRules::HurtCue(Config, Share), true, At, HeroId, false); }
 	}
 	if (Hurt.bDied)
 	{

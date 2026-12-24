@@ -4,6 +4,7 @@
 #include "Audio/BSAudioRules.h"
 #include "Audio/BSWorldSoundRules.h"
 #include "BSAudioTestData.h"
+#include "Net/BSNetHurtTale.h"
 #include "BSTestMacros.h"
 
 #include <cmath>
@@ -657,3 +658,18 @@ BS_TEST(FBSWorldSoundLowLifeTest, "BestSlayer.Audio.Mixage.MusiqueEtouffeeAVieBa
 }
 
 #endif
+BS_TEST(FBSWorldSoundGuestHurtTest, "BestSlayer.Audio.Danger.InviteEntendLaVraieBlessure")
+{
+	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
+	struct FWsWound { float MaxHp, Lost; const TCHAR* Cue; };
+	for (const FWsWound& W : {FWsWound{100.f, 5.f, TEXT("hero.hurt_light")}, FWsWound{100.f, 15.f, TEXT("hero.hurt")},
+		FWsWound{100.f, 30.f, TEXT("hero.hurt_heavy")}, FWsWound{160.f, 30.f, TEXT("hero.hurt")}, FWsWound{160.f, 40.f, TEXT("hero.hurt_heavy")}})
+	{
+		const int32 Sent = FBSNetHurtTeller::LossOf(W.MaxHp, W.MaxHp - W.Lost);
+		const FString Guest = FBSAudioRules::HurtCue(Cfg, FBSNetHurtTeller::ShareOf(Sent, W.MaxHp));
+		BS_TRUE("l'invité entend la taille du coup (avant : petite s'il étourdit, moyenne sinon)", Guest == FString(W.Cue));
+		BS_TRUE("la même que chez l'hôte", Guest == FString(FBSAudioRules::HurtCue(Cfg, W.Lost / W.MaxHp)));
+	}
+	BS_TRUE("PV inconnus : moyenne", FString(FBSAudioRules::HurtCue(Cfg, FBSNetHurtTeller::ShareOf(20, 0.f))) == FString(TEXT("hero.hurt")));
+	BS_PASS;
+}

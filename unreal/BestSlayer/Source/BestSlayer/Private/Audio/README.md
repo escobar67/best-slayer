@@ -149,7 +149,10 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - Voix sans mots (S1) : `voix_<héros>_<moment>`, une seule bouche par héros (`mouth`) : la douleur coupe l'effort, jamais
   l'inverse. `voices > on` : false les éteint toutes ; la mort s'entend quand même (`mort_corps_<héros>`, bus Effets). Un
   seul acteur par héros : fiches dans `voices > casting`, tenues par `check_sounds.py`. Souffles : 10 à 15 par minute.
-- Compétence prête (S10) : un grain, muet si la recharge est courte (`ready > min_s`) ou si le joueur enchaîne (`quiet_s`).
+- Compétence prête (S10) : un grain. Il ne se perd jamais : plus bas (`ready > soft_db`) si le joueur enchaîne (`quiet_s`) ou
+  s'il vient de sonner (`gap_s`). `min_s` reste sous la plus courte recharge de `assets/data/heroes/*.json` (test).
+- Blessure : trois tailles selon la vie vraiment perdue. En coop, l'hôte l'envoie : `UBSMatchHeroRig::SoundHurt` (moi) et
+  `BSNetMateFx::Hurt` (l'allié). Le coup rejoué chez l'invité ne sonne pas lui-même (`bHurtSoundElsewhere`).
 - Attaque de boss (S7) : `bos_<boss>_windup_<attaque>` + courte signature `telegraph_court_<boss>`. **Attaque sans geste
   dédié : le jeu joue la longue annonce `telegraph_<boss>`** ; rien à déclarer. Un ennemi nouveau frappe avec `ennemi_frappe`
   (`enemy_strikes > *`). `check_sounds.py` liste les attaques qui attendent leur son.

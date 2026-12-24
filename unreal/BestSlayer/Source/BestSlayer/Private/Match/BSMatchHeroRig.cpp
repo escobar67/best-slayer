@@ -711,22 +711,26 @@ void UBSMatchHeroRig::NoteHurt(bool bLanded, bool bReadDodge, const AActor* Sour
 	}
 	StruckAt = GetWorld() ? GetWorld()->GetTimeSeconds() : StruckAt;
 	bLastStaggered = bStaggered;
-	if (bSounds)
+	if (bSounds && !bHurtSoundElsewhere)
 	{
 		// LastHealth date de l'image d'avant : l'écart est la part de vie que ce coup prend
-		const UBSAudioSubsystem* Audio = GetWorld() ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
 		const float Share = LastHealth >= 0.f && GetMaxHealth() > 0.f ? FMath::Max(LastHealth - GetHealth(), 0.f) / GetMaxHealth() : -1.f;
-		PlaySound(Audio ? FName(FBSAudioRules::HurtCue(Audio->GetConfig(), Share)) : FName(TEXT("hero.hurt")), GetOwner()->GetActorLocation());
+		SoundHurt(Share);
 	}
 	RumbleBy(Trauma);
 	OnHurt.Broadcast(Source ? Source->GetActorLocation() : From);
 	OnStruck.Broadcast(Source ? Source->GetActorLocation() : From);
 }
 
+void UBSMatchHeroRig::SoundHurt(float Share) const
+{
+	const UBSAudioSubsystem* Audio = GetWorld() ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	PlaySound(Audio ? FName(FBSAudioRules::HurtCue(Audio->GetConfig(), Share)) : FName(TEXT("hero.hurt")), GetOwner()->GetActorLocation());
+}
+
 void UBSMatchHeroRig::TellHurt(const FVector& From, bool bRumble)
 {
 	StruckAt = GetWorld() ? GetWorld()->GetTimeSeconds() : StruckAt;
-	PlaySound(TEXT("hero.hurt"), GetOwner()->GetActorLocation());
 	if (bRumble) { RumbleBy(FeedbackJson.NumberOr(TEXT("shake.hurt"), 0.f) * FBSHeroCombat::SuperArmorTraumaFactor); }
 	OnHurt.Broadcast(From);
 	OnStruck.Broadcast(From);
