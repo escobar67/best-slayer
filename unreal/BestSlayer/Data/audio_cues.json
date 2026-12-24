@@ -29,6 +29,11 @@
 		"hero.reflect": "reflect",
 		"hero.hurt": "hurt",
 		"hero.read_dodge": "@read_dodge",
+		"hero.rebound_first": "rebond_1",
+		"hero.rebound": "rebond_2",
+		"hero.rebound_full": "rebond_3",
+		"hero.temper": "trempe",
+		"hero.heat_lost": "chaleur_perdue",
 		"hero.arrival": "hero_arrival",
 		"hero.level_up": "level_up",
 		"hero.crit": "crit",
@@ -269,7 +274,15 @@
 				"bus": "Effets",
 				"priority": 2,
 				"files": ["ue_volant_impact_1.wav"]
-			}
+			},
+			"rebond_1": {
+				"_doc": "Frappe au rebond : acier forgé, une note par cran de chaleur (ré, sol, la) ; hauteur fixe, l'oreille compte. trempe : marteau puis vapeur.",
+				"pitch_var": 0.0, "min_interval_s": 0.05, "volume_db": -9.0, "bus": "Effets", "priority": 2, "files": ["ue_rebond_1.wav"]
+			},
+			"rebond_2": {"pitch_var": 0.0, "min_interval_s": 0.05, "volume_db": -9.0, "bus": "Effets", "priority": 2, "files": ["ue_rebond_2.wav"]},
+			"rebond_3": {"pitch_var": 0.0, "min_interval_s": 0.05, "volume_db": -8.0, "bus": "Effets", "priority": 2, "files": ["ue_rebond_3.wav"]},
+			"trempe": {"pitch_var": 0.03, "volume_db": -6.0, "bus": "Effets", "priority": 1, "files": ["ue_trempe_1.wav"]},
+			"chaleur_perdue": {"pitch_var": 0.03, "min_interval_s": 0.5, "volume_db": -11.0, "bus": "Effets", "priority": 3, "files": ["ue_chaleur_perdue_1.wav"]}
 		},
 		"enemy_vocals": {
 			"soigneur": "enemy_soigneur_voc",

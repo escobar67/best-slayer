@@ -1,0 +1,28 @@
+{
+  "_doc": "input : une seule mémoire d'appui pour les cinq gestes. rebound : fenêtre du clic juste après l'impact (ticks), crans de chaleur (gagnés si le coup touche). aim.step : pas d'attaque vers la cible.",
+  "_nouveau": [
+    "input.memory_ticks",
+    "input.early_release_attack",
+    "rebound",
+    "aim.step"
+  ],
+  "input": {
+    "memory_ticks": 11,
+    "early_release_attack": true
+  },
+  "rebound": {
+    "from_ticks": 2,
+    "to_ticks": 9,
+    "heat_max": 3,
+    "heat_ticks": 90,
+    "read_dodge_heat": 1
+  },
+  "aim": {
+    "step": {
+      "lead_ticks": 3,
+      "cone_deg": 35.0,
+      "seek_m": 4.5,
+      "gap_m": 0.9
+    }
+  }
+}

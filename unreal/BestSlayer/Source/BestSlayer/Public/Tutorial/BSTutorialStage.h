@@ -5,6 +5,7 @@
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Tutorial/BSTrainingStage.h"
+#include "Tutorial/BSReboundCoach.h"
 #include "Tutorial/BSTutorialModel.h"
 #include "Tutorial/BSTutorialScreens.h"
 #include "BSTutorialStage.generated.h"
@@ -89,6 +90,7 @@ private:
 	FBSTutorialMoves Links;
 	/** Fantassin : technique dont la touche ouvrira la suite. */
 	FString Opening;
+	FBSReboundCoach Coach;
 	/** Panneau de la Faille ouvert : l'étape se valide à sa fermeture, pour que la réussite se voie. */
 	bool bRiftPanel = false;
 	bool bCardTaken = false;

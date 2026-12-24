@@ -16,6 +16,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/HUD.h"
 #include "Hero/Breche/BSBrecheComponent.h"
+#include "Hero/Common/BSHeroReflexLink.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/BSMatchFx.h"
@@ -389,6 +390,7 @@ void ABSTutorialStage::BindCombos()
 	{
 		return;
 	}
+	BSHeroReflexLink::Listen(*Body, this, [this](const FBSHeroReflexEvent& Event) { ShowCombo(Coach.Hear(Event)); });
 	if (UBSHeroCombatComponent* Fantassin = Body->FindComponentByClass<UBSHeroCombatComponent>())
 	{
 		FantassinMoves = Fantassin->OnCombatEvent.AddWeakLambda(this, [this](const FBSCombatEventData& Event)
@@ -461,6 +463,7 @@ void ABSTutorialStage::WatchHero(float Dt)
 		Body->GetCharacterMovement()->StopMovementImmediately();
 		Body->SetActorLocation(Place->GetHeroStart().GetLocation() + FVector(0.0, 0.0, 10.0), false, nullptr, ETeleportType::TeleportPhysics);
 	}
+	if (const FBSHeroReflex* Reflex = BSHeroReflexLink::Of(*Body)) { ShowCombo(Coach.Watch(*Reflex)); }
 	const FVector Feet = HeroFeet();
 	const bool bFalling = Body->GetCharacterMovement()->IsFalling();
 	const float Dash = Rig->GetDashCooldown();

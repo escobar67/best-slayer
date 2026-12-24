@@ -1092,6 +1092,35 @@ FLinearColor BSAaaRecipes::HeroColor(const FBSFlatJson& Feedback, const FString&
 	return BSVfxMath::HexToLinear(Feedback.TextOr(HeroColorKey(HeroId), FString()), Fallback);
 }
 
+void BSAaaRecipes::Rebound(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Along, const FLinearColor& Color, float Heat, bool bTemper)
+{
+	using namespace BSAaaExtraDetail;
+	const FVector F = BSVfxMath::Flat(Along);
+	const float Hot = FMath::Clamp(Heat, 0.f, 1.f);
+	const FLinearColor Metal = BSVfxMath::Mix(Color, FLinearColor(1.f, 1.f, 1.f), 0.25f + 0.35f * Hot);
+	// Clic juste : une gerbe brève qui monte avec la chaleur. Trempe : elle part vers l'avant, avec la lame
+	Sim.Burst(Cfg.Bursts.Sparks, bTemper ? Some(26, 1.7f, 1.4f, 1.2f) : Some(5 + FMath::RoundToInt(9.f * Hot), 0.8f + 0.4f * Hot, 1.f, 0.8f),
+		At, (F * (bTemper ? 1.0 : 0.25) + Up * (bTemper ? 0.35 : 1.0)).GetSafeNormal(), Metal);
+	Flash(Sim, At, Metal, bTemper ? 2.2f : 0.5f + 0.6f * Hot, bTemper ? 320.f : 150.f, bTemper ? 0.18f : 0.1f);
+}
+
+void BSAaaRecipes::HotWeapon(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Travel, const FLinearColor& Color, int32 Serial)
+{
+	using namespace BSAaaExtraDetail;
+	const FLinearColor Metal = BSVfxMath::Mix(Color, FLinearColor(1.f, 1.f, 1.f), 0.55f);
+	// Gouttes de métal qui tombent derrière la lame, et une braise qui monte une fois sur deux
+	const FVector Trail = (Travel * -0.004 - Up).GetSafeNormal();
+	Sim.Burst(Cfg.Bursts.Sparks, Some(2, 0.22f, 0.9f, 1.1f, 9.f), At, Trail, Metal);
+	if (Serial % 2 == 0) { Sim.Burst(Cfg.Bursts.Embers, Some(2, 0.5f, 1.1f, 0.6f, 12.f), At, Up, Metal); }
+}
+
+void BSAaaRecipes::CoolWeapon(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At)
+{
+	using namespace BSAaaExtraDetail;
+	Sim.Burst(Cfg.Bursts.Smoke, Some(4, 0.8f, 0.36f, 0.6f, 9.f, 0.9f), At + Up * 10.0, Up, FLinearColor(0.2f, 0.205f, 0.215f));
+	Sim.Burst(Cfg.Bursts.Scrap, Some(6, 0.35f, 1.f, 0.7f, 8.f), At, Up, Cfg.Metal);
+}
+
 void BSAaaRecipes::ReadDodge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Along)
 {
 	using namespace BSAaaExtraDetail;

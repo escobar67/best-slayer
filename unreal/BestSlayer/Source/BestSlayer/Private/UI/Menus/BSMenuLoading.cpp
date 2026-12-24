@@ -204,10 +204,9 @@ void FBSMenuPassage::Paint(IBSMenuCanvas& C, const FBSMenuTexts& Texts, double N
 	if (TipNo > 0)
 	{
 		const FBSMenuLayer TipLayer(C, TipAlpha);
-		const FString No = FString::FromInt(TipNo);
 		const float TipW = FMath::Min(ColW, Right - X - 260.f);
-		const float Next = C.Paragraph(X, 904.f, TipW, Texts.Get(FString(TEXT("loading.tip.")) + No), BSMenuDraw::Body(23.f, Ink), 31.f, 4);
-		if (Next < 1040.f) { C.TextFit(X, Next + 6.f, TipW, Texts.Get(FString(TEXT("loading.quip.")) + No), BSMenuDraw::Body(20.f, Dim)); }
+		const float Next = C.Paragraph(X, 904.f, TipW, BSMenuLoading::TipLine(Texts, TEXT("tip"), TipNo), BSMenuDraw::Body(23.f, Ink), 31.f, 4);
+		if (Next < 1040.f) { C.TextFit(X, Next + 6.f, TipW, BSMenuLoading::TipLine(Texts, TEXT("quip"), TipNo), BSMenuDraw::Body(20.f, Dim)); }
 	}
 }
 
@@ -237,6 +236,16 @@ FBSMenuLoadCard BSMenuLoading::ForLaunch(const FBSMenuCatalog& Catalog, const FB
 	return Out;
 }
 
+FString BSMenuLoading::TipLine(const FBSMenuTexts& Texts, const TCHAR* Kind, int32 No)
+{
+	if (No == ReboundTip)
+	{
+		return FString(Kind) == TEXT("tip") ? TEXT("Frappe au rebond : un seul clic juste après l'impact chauffe ton arme.")
+			: TEXT("Marteler, c'est pour les forgerons pressés.");
+	}
+	return Texts.Get(FString(TEXT("loading.")) + Kind + TEXT(".") + FString::FromInt(No));
+}
+
 int32 BSMenuLoading::QuickTip(const FBSMenuTexts& Texts, int32 TipCount, int32 Roll)
 {
 	const int32 Count = FMath::Max(TipCount, 1);
@@ -245,7 +254,7 @@ int32 BSMenuLoading::QuickTip(const FBSMenuTexts& Texts, int32 TipCount, int32 R
 	for (int32 Turn = 0; Turn < Count; ++Turn)
 	{
 		const int32 No = (Roll + Turn) % Count + 1;
-		const int32 Len = Texts.Get(FString(TEXT("loading.tip.")) + FString::FromInt(No)).Len();
+		const int32 Len = TipLine(Texts, TEXT("tip"), No).Len();
 		if (Len <= BSMenuLoadingDetail::QuickTipChars) { return No; }
 		if (Len < BestLen)
 		{

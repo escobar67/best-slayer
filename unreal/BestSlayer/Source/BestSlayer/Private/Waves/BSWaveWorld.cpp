@@ -217,9 +217,9 @@ TArray<FVector2D> BSWaveWorld::LivingHeroes(const UWorld* World, const FVector& 
 	return Out;
 }
 
-TArray<FVector2D> BSWaveWorld::CollectHazards(const UWorld* World, const FVector& Origin)
+TArray<FBSWaveHazard> BSWaveWorld::ListHazards(const UWorld* World)
 {
-	TArray<FVector2D> Out;
+	TArray<FBSWaveHazard> Out;
 	if (!World)
 	{
 		return Out;
@@ -228,15 +228,29 @@ TArray<FVector2D> BSWaveWorld::CollectHazards(const UWorld* World, const FVector
 	{
 		if (It->IsDangerous())
 		{
-			Out.Add(ToArena(It->GetActorLocation(), Origin));
+			FBSWaveHazard& Zone = Out.AddDefaulted_GetRef();
+			Zone.Center = It->GetActorLocation();
+			Zone.RadiusCm = It->GetRadiusCm();
 		}
 	}
 	for (TActorIterator<ABSCrapaud> It(World); It; ++It)
 	{
 		for (const FBSCrapaudGroundMark& Puddle : It->GetPuddles())
 		{
-			Out.Add(ToArena(Puddle.Center, Origin));
+			FBSWaveHazard& Zone = Out.AddDefaulted_GetRef();
+			Zone.Center = Puddle.Center;
+			Zone.RadiusCm = Puddle.RadiusCm;
 		}
+	}
+	return Out;
+}
+
+TArray<FVector2D> BSWaveWorld::CollectHazards(const UWorld* World, const FVector& Origin)
+{
+	TArray<FVector2D> Out;
+	for (const FBSWaveHazard& Zone : ListHazards(World))
+	{
+		Out.Add(ToArena(Zone.Center, Origin));
 	}
 	return Out;
 }

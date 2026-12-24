@@ -881,6 +881,12 @@ BS_TEST(FBSMenusPassageTest, "BestSlayer.Menus.Passage")
 		if (!Quick.Contains(No)) { Quick.Add(No); }
 	}
 	BS_TRUE("plusieurs astuces courtes", Quick.Num() >= 2);
+	// La Frappe au rebond s'explique au chargement, en un coup d'œil, et aucune astuce n'affiche sa clé
+	BS_EQ("astuce du rebond, tirée dès que le réglage d'Unreal l'ajoute", BSMenuLoading::QuickTip(Full().Texts, BSMenuLoading::ReboundTip, BSMenuLoading::ReboundTip - 1), BSMenuLoading::ReboundTip);
+	for (int32 No = 1; No <= BSMenuLoading::ReboundTip; ++No)
+	{
+		BS_FALSE("texte, pas une clé", BSMenuLoading::TipLine(Full().Texts, TEXT("tip"), No).StartsWith(TEXT("loading.")) || BSMenuLoading::TipLine(Full().Texts, TEXT("quip"), No).StartsWith(TEXT("loading.")));
+	}
 
 	FBSMenuLaunch Launch;
 	Launch.Map = Full().DefaultMap;
