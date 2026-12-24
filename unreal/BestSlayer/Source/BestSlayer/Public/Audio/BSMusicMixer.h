@@ -36,6 +36,8 @@ struct BESTSLAYER_API FBSMusicThemeState
 	/** Durée d'une boucle (s) ; ≤ 0 = inconnue (l'horloge tourne sans fin). */
 	float DurationS = 0.f;
 	bool bLoop = true;
+	/** Vient de partir de son premier temps : monte en `enter_fade_s` jusqu'à sa cible. */
+	bool bEntering = false;
 };
 
 class BESTSLAYER_API FBSMusicMixer
@@ -59,6 +61,13 @@ public:
 
 	/** Cible demandée (thème "" = silence). Démarre le thème s'il est arrêté (`_ensure_theme` / `_start_if_stopped`). */
 	void Request(const FBSMusicConfig& Cfg, const FString& Theme, const float Layers[3]);
+	/** Moment fort (FBSMusicScenes), à redire à chaque image : bNow n'attend pas la barre, FadeS > 0 remplace tous les fondus. */
+	void SetMoment(bool bNow, float FadeS)
+	{
+		bComeBack = bComeBack || (MomentFadeS > 0.f && FadeS <= 0.f);
+		bMomentNow = bNow;
+		MomentFadeS = FadeS;
+	}
 	const FString& RequestedTheme() const { return CurrentTheme; }
 	const FString& AppliedTheme() const { return AppliedThemeName; }
 
@@ -91,6 +100,10 @@ private:
 	FString AppliedThemeName;
 	float AppliedLayers[3] = {0.f, 0.f, 0.f};
 	float BarWait = -1.f;
+	bool bMomentNow = false;
+	float MomentFadeS = -1.f;
+	/** Le moment fort est passé : les couches reviennent d'un coup, sur la barre. */
+	bool bComeBack = false;
 	TArray<int32> StartList;
 	TArray<int32> StopList;
 };

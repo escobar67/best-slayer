@@ -10,8 +10,9 @@ C'est le chemin que lit UBSAudioSubsystem (BSAssetPaths : res://assets/audio/<do
 assets/audio/music/_local/ (musiques privées, non versionnées) est ignoré.
 Sons propres à Unreal : unreal/BestSlayer/Audio/sfx/ue_*.wav (unreal/tools/derive_sounds.sh) → /Game/BestSlayer/Audio/sfx/ ;
 leurs événements sont dans unreal/BestSlayer/Data/audio_cues.json > audio_overlay (même format qu'audio.json, prioritaires).
-Couches d'intensité de la musique : unreal/BestSlayer/Audio/music/<thème>_{0,1,2}.ogg (unreal/tools/derive_music_layers.py)
-→ /Game/BestSlayer/Audio/music/ ; le jeu les préfère à la piste unique.
+Musique propre à Unreal (unreal/tools/music/construire.py) : couches unreal/BestSlayer/Audio/music/<thème>_{0,1,2}.ogg, préférées
+à la piste unique, et fins de partie bs_*.ogg (audio_cues.json > audio_overlay > music_score > end_themes, sans boucle)
+→ /Game/BestSlayer/Audio/music/ ; motifs courts Audio/sfx/ue_mus_*.ogg → /Game/BestSlayer/Audio/sfx/.
 
 Priorité moteur : celle de l'événement (P1 → 4 … P4 → 1 ; musique 5), pour que le moteur coupe d'abord les P4.
 Boucles : la musique boucle sauf les pistes de fin (audio.json > music.end_themes) ; un son boucle si son événement d'audio.json
@@ -76,7 +77,8 @@ def referenced_files():
                 for lp in b.get("loops", []) if isinstance(lp, dict)}
     events = dict(data.get("events", {}))
     with open(CUES_JSON, encoding="utf-8") as handle:
-        events.update(json.load(handle).get("audio_overlay", {}).get("events", {}))   # même règle que le jeu : l'overlay remplace
+        overlay = json.load(handle).get("audio_overlay", {})
+    events.update(overlay.get("events", {}))   # même règle que le jeu : l'overlay remplace
     names, looping, priority, presence_files = set(), set(), {}, set()
     for event_id, event in events.items():
         if event_id.startswith("_") or not isinstance(event, dict):
@@ -92,7 +94,7 @@ def referenced_files():
             priority[os.path.splitext(file_name)[0]] = max(priority.get(os.path.splitext(file_name)[0], 0.0), engine_priority)
             if loops:
                 looping.add(os.path.splitext(file_name)[0])
-    end_themes = {v for v in data.get("music", {}).get("end_themes", {}).values() if v}
+    end_themes = {v for music in (data.get("music", {}), overlay.get("music_score", {})) for v in music.get("end_themes", {}).values() if v}
     return names, looping, end_themes, priority, presence_files
 
 

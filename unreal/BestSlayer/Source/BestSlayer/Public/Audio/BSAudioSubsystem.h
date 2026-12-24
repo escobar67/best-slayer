@@ -4,6 +4,7 @@
 #include "Audio/BSAudioRules.h"
 #include "Audio/BSAudioTypes.h"
 #include "Audio/BSMusicMixer.h"
+#include "Audio/BSMusicScenes.h"
 #include "Audio/BSVoiceModel.h"
 #include "Combat/BSHeroCombatComponent.h"
 #include "Enemies/BSEnemyRules.h"
@@ -97,6 +98,9 @@ public:
 	/** Déclencheur depuis un Blueprint (« Play Sound Cue »). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son", meta = (DisplayName = "Play Sound Cue"))
 	void PlayCue(const FString& CueName, FVector Location, const FString& Who, bool bBoss, bool bSpatial = true);
+
+	/** Le motif « ultime prêt », dans le ton de la musique entendue, sur la prochaine croche ; Fallback sans partition. */
+	void UltimateReady(const FString& Fallback);
 
 	/** Volume d'un bus voulu par le joueur (0..1 ; Musique, Effets, Ambiance, Voix, Interface). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son")
@@ -204,6 +208,10 @@ private:
 	FString ReadDodgeSound = TEXT("esquive_lue");
 	FBSVoiceModel Voices;
 	FBSMusicMixer Mixer;
+	FBSMusicScenes Scenes;
+	/** Motif court qui attend la prochaine croche. */
+	FString PendingSting;
+	float PendingStingS = 0.f;
 	FRandomStream Cosmetic;
 	TArray<FString> ResolvedScratch;
 	/** Recul des sons en cours de lancement (dB, FAside). */

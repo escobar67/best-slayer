@@ -1049,6 +1049,8 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 	const FBSMusicConfig& M = Config.Music;
 	const UBSMatchFeed* F = Feed.Get();
 	FString Theme;
+	FBSMusicMoment Moment;
+	Moment.bPaused = GetWorld() != nullptr && GetWorld()->IsPaused();
 	float Layers[3] = {0.f, 0.f, 0.f};
 	if (F == nullptr || !F->IsLive())
 	{
@@ -1059,7 +1061,7 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 		{
 			// Salon PvP (`music_service.gd`) : son thème propre, sinon celui de l'accueil
 			Theme = Wanted;
-			Layers[0] = 1.f;
+			Layers[0] = Layers[1] = Layers[2] = 1.f;
 		}
 		else
 		{
@@ -1097,6 +1099,13 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 		Theme = FBSMusicModel::Targets(M, Boss ? EBSMusicPhase::Boss : EBSMusicPhase::Wave, Intensity, Boss ? Boss->BossId.ToString() : FString(), bHeroDead,
 			MapId, F->GetWave()).Theme;
 		FBSMusicModel::PvpLayers(M, Intensity, Boss != nullptr, bHeroDead, Layers);
+		if (Boss != nullptr)
+		{
+			Moment.BossId = Boss->BossId.ToString();
+			int32 PhaseCount = 1;
+			FBSMusicModel::BossPhaseOf(Boss->GetHealth() / FMath::Max(Boss->GetMaxHealth(), 1.f), Boss->GetBossData().PhaseThresholds,
+				Moment.BossPhase, PhaseCount);
+		}
 	}
 	else
 	{
@@ -1173,14 +1182,54 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 				FBSMusicModel::BossPhaseOf(Boss->GetHealth() / FMath::Max(Boss->GetMaxHealth(), 1.f), Data.PhaseThresholds,
 					BossPhase, PhaseCount);
 				FBSMusicModel::BossLayers(M, Clock - BossSeenAt < Data.IntroTime, BossPhase, PhaseCount, bHeroDead, Layers);
+				Moment.BossId = Boss->BossId.ToString();
+				Moment.BossPhase = BossPhase;
 			}
 		}
 	}
-	EnsureTheme(Theme);
-	const FString Playable = Mixer.PlayableTheme(Theme);
+	Moment.bOver = F != nullptr && (F->IsOver() || (F->HasDuel() && F->GetDuel().bOver));
+	const FBSMusicScene Scene = Scenes.Tick(M, Moment, Dt);
+	if (!Scene.Sting.IsEmpty())
+	{
+		PlayResolved(Scene.Sting, false, FVector::ZeroVector);
+	}
+	EnsureTheme(Theme);   // chargé pendant le motif : pas d'à-coup à son premier temps
+	const FString Playable = Scene.bHold ? FString() : Mixer.PlayableTheme(Theme);
+	const bool bLayered = M.Score.bOn && Mixer.ModeOf(Playable) == EBSMusicMode::Layers;
+	if (bLayered && (Scene.bBreak || Moment.bPaused))
+	{
+		// Pause des cartes et nouvelle phase : la forge s'arrête, le morceau reste clair (plus de passe-bas, S50)
+		for (int32 L = 0; L < FBSMusicModel::LayerCount; ++L)
+		{
+			Layers[L] = FMath::Min(Layers[L], M.Score.Break[L]);
+		}
+	}
+	Mixer.SetMoment(Scene.bNow, Scene.FadeS);
 	Mixer.Request(M, Playable, Layers);
+	if (!PendingSting.IsEmpty() && (PendingStingS -= Dt) <= 0.f)
+	{
+		PlayResolved(PendingSting, false, FVector::ZeroVector);
+		PendingSting.Reset();
+	}
 	Mixer.Tick(M, Dt, Voices.DuckDb(NowMs(), Config.DuckDb), FBSAudioRules::BusTrimDb(Config, TEXT("Musique")));
 	ApplyMusicCommands();
+}
+
+void UBSAudioSubsystem::UltimateReady(const FString& Fallback)
+{
+	const FBSMusicConfig& M = Config.Music;
+	const FString Sting = FBSMusicScenes::UltimateSting(M, Mixer.AppliedTheme());
+	if (Sting.IsEmpty() || Config.FindEvent(Sting) == nullptr)
+	{
+		PlayResolved(Fallback, false, FVector::ZeroVector);
+		return;
+	}
+	float Bpm = 0.f;
+	int32 Beats = 0;
+	FBSMusicModel::TempoOf(M, Mixer.AppliedTheme(), Bpm, Beats);
+	const int32 Index = Mixer.Find(Mixer.AppliedTheme());
+	PendingSting = Sting;
+	PendingStingS = Index >= 0 ? FBSMusicModel::SecondsToNextBar(Mixer.Theme(Index).PositionS, Bpm * 2.f, 1) : 0.f;
 }
 
 void UBSAudioSubsystem::ApplyMusicCommands()
@@ -1208,7 +1257,8 @@ void UBSAudioSubsystem::ApplyMusicCommands()
 		}
 		if (bPauseChanged)
 		{
-			Comp->SetLowPassFilterEnabled(bPaused);
+			// Une piste en couches se vide de sa batterie en pause ; seules les pistes uniques sont étouffées comme dans Godot
+			Comp->SetLowPassFilterEnabled(bPaused && !(Config.Music.Score.bOn && Mixer.Theme(Theme).Mode == EBSMusicMode::Layers));
 		}
 		const float Db = Mixer.LayerDb(Theme, MusicCompLayer[I]);
 		Comp->SetVolumeMultiplier(Db <= FBSMusicMixer::SilentDb ? 0.f : BSAudioMath::DbToLinear(Db) * Bus);

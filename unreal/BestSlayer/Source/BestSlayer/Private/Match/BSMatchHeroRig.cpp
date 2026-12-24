@@ -544,7 +544,7 @@ void UBSMatchHeroRig::WatchUltimate()
 	{
 		// Pleine : la manette et l'oreille le disent, l'œil reste au combat
 		Rumble(TEXT("crit"));
-		if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>()) { Audio->PlayEvent(TEXT("rarity_flash"), FVector::ZeroVector, false); }
+		if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>()) { Audio->UltimateReady(TEXT("rarity_flash")); }
 	}
 	// Celui du Fantassin vibre déjà avec sa secousse, au moment où il part
 	if (!Fantassin.IsValid() && SeenUltimate >= 1.f && Now >= 0.f && Now < 0.5f && !IsDead()) { Rumble(TEXT("ultimate")); }

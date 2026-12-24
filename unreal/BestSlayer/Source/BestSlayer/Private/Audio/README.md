@@ -95,7 +95,7 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - S10, S17 : sons manquants signalés une fois au journal (`ReportMissingSounds`), puis chaque nouveau manque.
 - S12 : compresseur (−12 dB, 3:1) et limiteur (−0,3 dB) sur la sortie, comme `default_bus_layout.tres`.
 - S15 : refus du menu → `ui.refuse` (son propre depuis le contrôle n° 3, voir plus bas).
-- Non faits : S07 (kit du Fantassin pas encore en partie), S08 (fait le 2026-12-24 : `unreal/tools/derive_music_layers.py` sépare chaque thème CC0 en trois couches, `Audio/music/<thème>_{0,1,2}.ogg`).
+- Non faits : S07 (kit du Fantassin pas encore en partie). S08 : voir « Musique propre à Unreal ».
 - Faits le 2026-12-24 : S11 (`UBSAudioSubsystem::Hum`, boucle `portal_hum` collée au repère de la Faille, chez l'invité et au
   tutoriel aussi), S14 (`ue_card_hover_*`, `ue_offer_open_1` ; choisir garde `card_pick_1.wav`), S16 (`low_health`, battement
   propre à Unreal, rythme de `FBSAudioRules::LowHealthBeat`). À écouter sur le PC.
@@ -139,6 +139,24 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - Renvoi : `reflect` remplacé par 3 prises (`ue_reflect_*`) avec variation de hauteur, pour les rafales de renvois.
 - S34 : voix et mort du Soigneur remontées dans le médium. S35 : relance demandée pendant le verrou des cartes → refus.
   S36 : plus aucun fichier écrêté. S37 : soin sous les annonces d'attaque.
+
+## Musique propre à Unreal (audit du 2026-12-24 : S3, S4, S18)
+
+- **Fichiers** : `unreal/BestSlayer/Audio/music/<thème>_{0,1,2}.ogg`, faits par `unreal/tools/music/construire.py` (instruments :
+  `banc.py` ; motif et formes courtes : `motif.py` ; boucles et couches : `couches.py`). Contrôle : `controle.py`, à relancer après
+  chaque rendu. Crédits : `unreal/BestSlayer/Audio/music/CREDITS.md`.
+- **Couches** : 0 = le morceau sans ses coups, aigu compris ; 1 = sa batterie, plus enclumes, tambours de frein, cliquets et archets
+  graves ; 2 = orgue à vapeur, cordes, cuivres, et le motif là où l'harmonie l'accepte. Une note ajoutée est toujours une note que la
+  piste joue déjà à cet instant. Les trois ensemble : -14 LUFS pour tous les thèmes, crête sous 0 dB.
+- **Boucles** : le fichier part sur un premier temps et dure un nombre entier de mesures ; toute la piste boucle (pas de point de
+  boucle à régler dans l'éditeur). La queue du morceau résonne par-dessus la reprise.
+- **Réglages** : `audio_cues.json > audio_overlay > music_score` (couches par moment, tempo, tonique, gains, durée des motifs).
+- **Moments** (`FBSMusicScenes`, sans moteur) : arrivée d'un boss = musique coupée, motif `mus_boss_<id>` seul, puis son thème sur
+  son premier temps ; nouvelle phase = batterie coupée sous `mus_phase_<id>`, retour sur la barre ; pause des cartes = la batterie
+  s'arrête et le morceau reste clair (plus de passe-bas) ; fin de partie = coupe nette, `bs_victoire`, `bs_defaite` ou `bs_egalite`.
+- **Ultime prêt** : `UBSAudioSubsystem::UltimateReady` joue `mus_ultime_<tonique>` dans le ton du thème, sur la croche suivante.
+- **Ajouter un thème** : la piste dans `assets/audio/music` ou `Audio/music`, une ligne dans `couches.py > THEMES`, puis tempo et
+  tonique dans `music_score`. Un nouveau boss : aussi `motif.py > BOSS`, `boss_hold_s` et ses deux événements.
 
 ## Reste à faire (hors de ce dossier)
 

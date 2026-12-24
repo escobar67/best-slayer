@@ -94,8 +94,8 @@ struct BESTSLAYER_API FBSTempo
 
 /**
  * Couches des thèmes séparés (`audio_cues.json > audio_overlay > music_score`). Godot joue des pistes entières : ses seuils
- * n'avaient jamais été entendus. Ici la batterie et la brillance montent en continu avec le combat, à partir d'un plancher
- * de vague plus vif que la pause : pas de couche qui clignote autour d'un seuil.
+ * n'avaient jamais été entendus. Ici les trois couches (fond, batterie et forge, voix) montent en continu avec le combat, à
+ * partir d'un plancher de vague plus vif que la pause : pas de couche qui clignote autour d'un seuil.
  */
 struct BESTSLAYER_API FBSMusicScore
 {
@@ -109,6 +109,20 @@ struct BESTSLAYER_API FBSMusicScore
 	float BossFirst[3] = {1.f, 1.f, 0.f};
 	/** « Foule pleine » : le plus d'ennemis vus à la fois dans la partie, jamais moins que ce nombre. */
 	int32 CrowdFloor = 8;
+	/** Intensité où le fond est plein (≤ 0 : le fond reste à Wave[0]). */
+	float BaseFullAt = 0.f;
+	/** Menus et hub, quand leur thème a des couches. */
+	float Menu[3] = {0.8f, 0.f, 0.f};
+	/** Un thème qui part de son premier temps monte en EnterFadeS : son attaque s'entend. ≤ 0 : layer_fade_s. */
+	float EnterFadeS = 0.f;
+	/** Coupures des moments forts (FBSMusicScenes) ; ≤ 0 : moments éteints. */
+	float CutFadeS = 0.f;
+	/** Durée du motif d'arrivée joué seul, par boss. */
+	FBSFloatTable BossHoldS;
+	/** Batterie coupée sous le motif d'une nouvelle phase. */
+	float PhaseBreakS = 0.f;
+	/** Tonique de chaque thème (0 = do … 11 = si) : les motifs courts sonnent dans son ton. */
+	FBSFloatTable Tonic;
 };
 
 /** Réglages de la musique (`audio.json > music`, défauts = `music_model.gd > DEFAULTS`). */

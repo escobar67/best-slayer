@@ -56,6 +56,10 @@ void FBSMusicModel::LayersFor(const FBSMusicConfig& Cfg, float I, float Out[3])
 	{
 		const FBSMusicScore& Score = Cfg.Score;
 		Out[0] = Score.Wave[0];
+		if (Score.BaseFullAt > 0.f)
+		{
+			Out[0] += (1.f - Score.Wave[0]) * FMath::Clamp(I / Score.BaseFullAt, 0.f, 1.f);
+		}
 		for (int32 L = 1; L < LayerCount; ++L)
 		{
 			const float Share = FMath::Clamp(I / FMath::Max(Score.FullAt[L - 1], 0.01f), 0.f, 1.f);
@@ -119,7 +123,7 @@ FBSMusicTarget FBSMusicModel::Targets(const FBSMusicConfig& Cfg, EBSMusicPhase P
 	{
 	case EBSMusicPhase::Menu:
 		T.Theme = HubTheme();
-		Copy3(Cfg.MenuLayers, T.Layers);
+		Copy3(Cfg.Score.bOn ? Cfg.Score.Menu : Cfg.MenuLayers, T.Layers);
 		return T;
 	case EBSMusicPhase::Prep:
 		T.Layers[0] = 1.f;

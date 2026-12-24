@@ -4,6 +4,7 @@
 #include "Audio/BSAudioRules.h"
 #include "Audio/BSMusicMixer.h"
 #include "Audio/BSMusicModel.h"
+#include "Audio/BSMusicScenes.h"
 #include "Audio/BSVoiceModel.h"
 #include "BSAudioTestData.h"
 #include "BSTestMacros.h"
@@ -429,7 +430,7 @@ BS_TEST(FBSMusicThemesTest, "BestSlayer.Audio.Musique.ThemesDeLaFonderieEtDuBoss
 	BS_EQ("final, propre (le repli est le même)", Local.Num(), 2);
 	BS_TRUE("combat_final d'abord", Local.Num() > 0 && Local[0] == FString(TEXT("combat_final")));
 	BS_TRUE("victoire", FBSMusicModel::EndThemeFor(M, 1) == M.EndVictory);
-	BS_TRUE("égalité : silence", FBSMusicModel::EndThemeFor(M, 2, true).IsEmpty());
+	BS_TRUE("égalité : son propre thème (S18), plus de silence", FBSMusicModel::EndThemeFor(M, 2, true) == FString(TEXT("bs_egalite")));
 	BS_PASS;
 }
 
@@ -493,6 +494,137 @@ BS_TEST(FBSMusicTempoTest, "BestSlayer.Audio.Musique.CalageSurLaMesure")
 	BS_FALSE("arena ne joue plus", Mix.Theme(Arena).bPlaying);
 	BS_NEAR("boss au plein", Mix.Theme(Boss).Vol[0], 1.f, 1e-4);
 	BS_NEAR("piste unique : couche 0 seule", Mix.LayerDb(Boss, 1), FBSMusicMixer::SilentDb, 1e-6);
+	BS_PASS;
+}
+
+namespace BSMusicTestKit
+{
+	/** Trois thèmes à couches, la vague en cours sur l'arène, tout au plein. */
+	void Start(const FBSMusicConfig& M, FBSMusicMixer& Mix)
+	{
+		Mix.AddTheme(TEXT("arena"), EBSMusicMode::Layers, 108.f, true);
+		Mix.AddTheme(TEXT("boss_contremaitre"), EBSMusicMode::Layers, 127.f, true);
+		const float Full[3] = {1.f, 1.f, 1.f};
+		Mix.Request(M, TEXT("arena"), Full);
+		for (int32 K = 0; K < 500; ++K) { Mix.Tick(M, 1.f / 60.f, 0.f, 0.f); }
+		Mix.ClearCommands();
+	}
+
+	/** Une image comme UBSAudioSubsystem::TickMusic. */
+	FBSMusicScene Step(const FBSMusicConfig& M, FBSMusicMixer& Mix, FBSMusicScenes& Scenes, const FBSMusicMoment& Moment,
+		const TCHAR* Theme, float Drums = 1.f)
+	{
+		const FBSMusicScene Scene = Scenes.Tick(M, Moment, 1.f / 60.f);
+		const float Down = Scene.bBreak || Moment.bPaused ? M.Score.Break[1] : 1.f;
+		const float L[3] = {1.f, FMath::Min(Drums, Down), 1.f};
+		Mix.SetMoment(Scene.bNow, Scene.FadeS);
+		Mix.Request(M, Scene.bHold ? FString() : FString(Theme), L);
+		Mix.Tick(M, 1.f / 60.f, 0.f, 0.f);
+		return Scene;
+	}
+}
+
+// S18 : l'arrivée d'un boss coupe la vague net, son motif joue seul, puis son thème attaque sur son premier temps
+BS_TEST(FBSMusicBossEntryTest, "BestSlayer.Audio.Musique.LeBossArriveSurSonMotif")
+{
+	const FBSMusicConfig& M = BSAudioTestData::Config().Music;
+	FBSMusicMixer Mix;
+	FBSMusicScenes Scenes;
+	BSMusicTestKit::Start(M, Mix);
+	FBSMusicMoment Now;
+	BSMusicTestKit::Step(M, Mix, Scenes, Now, TEXT("arena"));
+	Now.BossId = TEXT("contremaitre");
+	const FBSMusicScene First = BSMusicTestKit::Step(M, Mix, Scenes, Now, TEXT("boss_contremaitre"));
+	BS_TRUE("motif du boss dès son apparition", First.Sting == FString(TEXT("mus_boss_contremaitre")) && First.bHold);
+	float ArenaGoneAt = -1.f, BossFullAt = -1.f;
+	int32 Stings = 0;
+	for (int32 K = 1; K < 400; ++K)
+	{
+		Stings += BSMusicTestKit::Step(M, Mix, Scenes, Now, TEXT("boss_contremaitre")).Sting.IsEmpty() ? 0 : 1;
+		const float At = static_cast<float>(K) / 60.f;
+		if (ArenaGoneAt < 0.f && Mix.Theme(Mix.Find(TEXT("arena"))).Vol[0] <= 0.001f) { ArenaGoneAt = At; }
+		if (BossFullAt < 0.f && Mix.Theme(Mix.Find(TEXT("boss_contremaitre"))).Vol[0] >= 0.999f) { BossFullAt = At; }
+	}
+	const float Hold = M.Score.BossHoldS.Get(TEXT("contremaitre"));
+	BS_TRUE("la vague se tait en moins de 0,3 s (3 s de barre puis 2 s de fondu avant)", ArenaGoneAt > 0.f && ArenaGoneAt < 0.3f);
+	BS_NEAR("le thème du boss est là à la fin du motif, sans fondu d'entrée", BossFullAt, Hold, 0.1f);
+	BS_EQ("motif joué une seule fois", Stings, 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSMusicPhaseBreakTest, "BestSlayer.Audio.Musique.NouvellePhaseEtPauseRetombentSurLaBarre")
+{
+	const FBSMusicConfig& M = BSAudioTestData::Config().Music;
+	FBSMusicMixer Mix;
+	FBSMusicScenes Scenes;
+	BSMusicTestKit::Start(M, Mix);
+	FBSMusicMoment Now;
+	Now.BossId = TEXT("contremaitre");
+	for (int32 K = 0; K < 600; ++K) { BSMusicTestKit::Step(M, Mix, Scenes, Now, TEXT("boss_contremaitre")); }
+	const FBSMusicThemeState& Boss = Mix.Theme(Mix.Find(TEXT("boss_contremaitre")));
+	BS_NEAR("batterie pleine au combat", Boss.Vol[1], 1.f, 1e-3);
+	const float Bar = 4.f * 60.f / 113.f;
+	const auto CutThenBack = [&](int32 HeldFrames)
+	{
+		float Low = 1.f, BackAt = -1.f, LastPos = 0.f;
+		for (int32 K = 0; K < 400; ++K)
+		{
+			if (K == HeldFrames) { Now.bPaused = false; }
+			BSMusicTestKit::Step(M, Mix, Scenes, Now, TEXT("boss_contremaitre"));
+			Low = FMath::Min(Low, Boss.Vol[1]);
+			if (BackAt < 0.f && K > 60 && Boss.Vol[1] > 0.3f && Low < 0.1f) { BackAt = Boss.PositionS; LastPos = std::fmod(BackAt, Bar); }
+		}
+		BS_TRUE("la batterie se tait", Low < 0.01f);
+		BS_TRUE("elle revient d'un coup sur la barre (moins de 0,06 s après)", BackAt > 0.f && (LastPos < 0.06f || Bar - LastPos < 0.02f));
+	};
+	Now.BossPhase = 2;
+	CutThenBack(-1);       // nouvelle phase
+	Now.bPaused = true;
+	CutThenBack(90);       // pause des cartes
+	// Soin du boss puis nouvelle descente : pas de motif rejoué pour une phase déjà vue
+	Now.BossPhase = 1;
+	BS_TRUE("retour en arrière muet", Scenes.Tick(M, Now, 0.016f).Sting.IsEmpty());
+	Now.BossPhase = 2;
+	BS_TRUE("phase déjà vue muette", Scenes.Tick(M, Now, 0.016f).Sting.IsEmpty());
+	Now.BossPhase = 3;
+	BS_TRUE("phase 3 : motif", Scenes.Tick(M, Now, 0.016f).Sting == FString(TEXT("mus_phase_contremaitre")));
+	Now.bOver = true;
+	Now.BossPhase = 4;
+	const FBSMusicScene End = Scenes.Tick(M, Now, 0.016f);
+	BS_TRUE("fin de partie : tout de suite, sans motif de phase", End.bNow && End.Sting.IsEmpty() && !End.bBreak);
+	BS_PASS;
+}
+
+// Chaque thème de combat a son tempo et son ton ; sans partition, rien ne change
+BS_TEST(FBSMusicTonicTest, "BestSlayer.Audio.Musique.TempoEtTonDeChaqueTheme")
+{
+	const FBSAudioConfig& C = BSAudioTestData::Config();
+	const FBSMusicConfig& M = C.Music;
+	TArray<FString> Themes;
+	for (const TArray<FString>& List : M.ArenaThemes.Values) { for (const FString& Theme : List) { Themes.Add(Theme); } }
+	for (const TCHAR* Id : {TEXT("contremaitre"), TEXT("grand_recycleur"), TEXT("mere_crachat"), TEXT("astrarique")})
+	{
+		Themes.Add(FBSMusicModel::BossTheme(Id));
+		BS_TRUE("motif d'arrivée livré", C.FindEvent(FString(TEXT("mus_boss_")) + Id) != nullptr);
+		BS_TRUE("motif de phase livré", C.FindEvent(FString(TEXT("mus_phase_")) + Id) != nullptr);
+		BS_TRUE("durée du motif connue", M.Score.BossHoldS.Get(Id) > 2.f);
+	}
+	for (const FString& Theme : Themes)
+	{
+		float Bpm = 0.f;
+		int32 Beats = 0;
+		FBSMusicModel::TempoOf(M, Theme, Bpm, Beats);
+		BS_TRUE("tempo mesuré (8 thèmes sur 10 n'en avaient pas)", Bpm > 60.f && Beats == 4);
+		BS_TRUE("ultime prêt : un motif dans le ton", C.FindEvent(FBSMusicScenes::UltimateSting(M, Theme)) != nullptr);
+	}
+	FBSMusicConfig Off = M;
+	Off.Score = FBSMusicScore();
+	FBSMusicScenes Scenes;
+	FBSMusicMoment Now;
+	Now.BossId = TEXT("contremaitre");
+	Now.bPaused = true;
+	const FBSMusicScene None = Scenes.Tick(Off, Now, 0.016f);
+	BS_TRUE("éteint sans partition", None.Sting.IsEmpty() && !None.bNow && !None.bHold && FBSMusicScenes::UltimateSting(Off, TEXT("arena")).IsEmpty());
 	BS_PASS;
 }
 
