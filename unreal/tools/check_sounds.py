@@ -32,6 +32,10 @@ STEP_MAX, STEP_MIN = -24.0, -40.0   # un pas se sent, il ne se remarque pas
 BOSS_APART_MIN = 0.16      # deux préparations d'un même boss ne se confondent pas (0 = même son)
 SEAM_MAX = 0.10            # saut au raccord d'une boucle
 TWIN_MAX = 0.75            # deux prises d'un événement : corrélation d'onde maximale, tous décalages compris (1 = même son)
+BEAT_MAX = 0.12            # temps fort d'un geste de boss : écart maximal entre ses prises (s)
+VOICE_SPAN = 5             # demi-tons : une prise de voix ne s'éloigne pas plus de la hauteur de son héros
+VOICE_TWIN = 0.6           # corrélation d'onde entre deux moments d'un même héros : au-delà, c'est la même prise
+VOICE_APART = 3            # demi-tons entre deux héros de tessiture voisine
 PEAK_MAX = 0.99            # crête du fichier décodé
 
 fails, rows, cache = [], [], {}
@@ -132,6 +136,24 @@ def pitch_of(x):
 
 def music_level():
     """Musique d'arène la plus forte, au-dessus de 200 Hz, bus compris (LUFS intégré)."""
+def beat(x):
+    """Instant du plus fort (s) : début de la fenêtre de 100 ms la plus forte, pondérée K."""
+    c = np.cumsum(np.pad(D.K(x), (0, D.n(0.1))) ** 2)
+    return float(np.argmax(c[D.n(0.1):] - c[: -D.n(0.1)])) / D.SR
+
+
+def beat_gap(x, y):
+    """Écart entre les temps forts de deux prises : le plus fort de l'une doit tomber sur un temps presque aussi fort de l'autre."""
+    def loud(z):
+        c = np.cumsum(np.pad(D.K(z), (0, D.n(0.1))) ** 2)
+        return c[D.n(0.1):] - c[: -D.n(0.1)]
+    a, b = loud(x), loud(y)
+    def far(p, q):
+        strong = np.nonzero(q >= q.max() * 0.8)[0]
+        return np.abs(strong - np.argmax(p)).min() / D.SR
+    return float(max(far(a, b), far(b, a)))
+
+
     out = []
     for p in glob.glob(os.path.join(D.ROOT, "assets", "audio", "music", "arena*.ogg")):
         x = D.K(D.hp(D.read(p), 200))
@@ -163,6 +185,10 @@ for event in sorted(events):
     rows.append(f"{event:36s} prises les plus proches {alike[0]:.2f}")
     need(alike[0] <= TWIN_MAX, f"{event} : {alike[1]} et {alike[2]} sont le même son ({alike[0]:.2f})")
 
+    if event.startswith("bos_"):
+        late = max(beat_gap(measure(p)["x"], measure(q)["x"]) for p, q in itertools.combinations(group, 2))
+        rows.append(f"{event:36s} écart de temps fort {late:.2f} s")
+        need(late <= BEAT_MAX, f"{event} : le temps fort change de place d'une prise à l'autre ({late:.2f} s)")
 # --- Distribution : un acteur par héros, dans sa tessiture ------------------------------------------------------------------
 for hero, card in over["voices"]["casting"].items():
     voice, *lines = D.CAST[hero]

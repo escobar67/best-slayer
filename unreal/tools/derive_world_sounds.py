@@ -73,9 +73,12 @@ def head(x, thr=-38.0):
     return y
 
 
+STEADY = False   # vrai : la seconde prise garde ses matières (le temps fort du geste en dépend), hauteurs et départs seuls bougent
+
+
 def other(key):
     """Autre prise de la même matière (enclume_1 -> enclume_4) ; la même si elle est seule ou si sa note fait le geste."""
-    if key.startswith(("cloche_", "cristal_", "sirene_", "gong_", "ressort_", "rugit_")):
+    if key.startswith(("cloche_", "cristal_", "sirene_", "gong_", "ressort_", "rugit_")) or STEADY:
         return key
     if key in ("explosion_a", "explosion_b"):
         return "explosion_b" if key.endswith("a") else "explosion_a"
@@ -276,15 +279,15 @@ def maxf(x, k):
     return maximum_filter1d(x, 2 * k + 1)
 
 
-def alt(make):
+def alt(make, steady=False):
     """Le même geste rejoué : prise i > 0 = autres matières, autre hauteur, autres départs. Le rythme, lui, reste."""
     def full(i):
-        global ALT
-        ALT = i
+        global ALT, STEADY
+        ALT, STEADY = i, steady
         try:
             return make(i)
         finally:
-            ALT = 0
+            ALT, STEADY = 0, False
     return full
 
 
@@ -571,11 +574,14 @@ def base(name, gain):
 
 def boss(name, level, d, make, takes=2, wet=-19, old=None, old_gain=-17):
     def full(i):
+SAME_STUFF = {"astrarique_attack_orbits", "astrarique_attack_pendulum", "astrarique_windup_dial", "contremaitre_attack_chain", "contremaitre_windup_chain", "contremaitre_windup_hook", "contremaitre_windup_leap", "contremaitre_windup_ram", "grand_recycleur_attack_claws", "grand_recycleur_attack_cubes", "grand_recycleur_attack_meltdown", "grand_recycleur_windup_meltdown"}
+
+
         x = make(i)
         if old:
             x = M((x, 0, 0), base(old, old_gain))
         return room(fade(x[:n(d)], 0, 0.05), 0.7, wet, 4500, seed=11 + i) if d else room(x, 1.0, wet, 4500, seed=11 + i)
-    add("bos_" + name, level, alt(full), takes)
+    add("bos_" + name, level, alt(full, name in SAME_STUFF), takes)
 
 
 CT = "contremaitre_"
@@ -588,7 +594,7 @@ boss(CT + "windup_chain", -11, 0.8, lambda i: M((seq(["bambou_20", "bambou_15"],
 boss(CT + "windup_furnace", -11, 0.9, lambda i: M((S("allumage", 1.0, .3, .5), 0, 0), (swell(bp(fit(S("feu_04", .8), .85), 200, 6000), 1.5), .05, 3),
     (swell(lp(fit(S("machine_08", .8), .85), 900), 2), .05, -2), (dec(S("tole_05", .7), .15), 0, -2)), old="bos_contremaitre_windup_furnace_1")
 boss(CT + "windup_ram", -11, 1.0, lambda i: M(*[p for k, t in enumerate([0, .36, .62, .8, .92]) for p in
-    ((dec(S("vapeur_{}".format(1 + k % 3), .8 + .06 * k), .22), t, -4 + k), (dec(S("metalsourd_01", .7 + .07 * k), .2), t, -1 + .5 * k))]))
+    ((dec(S("vapeur_{}".format(1 + k % 3), .8 + .06 * k), .22), t, (-4, -4, -8, -3, 2)[k]), (dec(S("metalsourd_01", .7 + .07 * k), .2), t, (-3, -2, -2, -1, 3)[k]))]))
 boss(CT + "windup_leap", -11, 0.9, lambda i: M((sweep(S("ressort_1", .9), 1.0, .5)[:n(.6)], 0, 0), (bp(S("grince_2", .7), 300, 4000), .05, -3),
     (dec(S("ressort_7", .8), .2), .58, 1), (dec(S("fonte_16", .9), .2), 0, -5), d=.78))
 boss(CT + "attack_hook", -10, None, lambda i: M((S("bambou_16", .8), 0, 0), (S("chaine_03", .9 * pick(VAR, i)), .04, 0), (dec(S("enclume_4", .8), .5), .16, 0)), old="bos_contremaitre_attack_hook_1")
@@ -629,7 +635,7 @@ boss(GR + "windup_press", -11, 0.9, lambda i: M((S("vapeur_2", .6, 0, .7), 0, 2)
 boss(GR + "windup_cubes", -11, 0.9, lambda i: M((S("froisse_1", .8, 0, .8), 0, 1), (seq(["tole_02", "tole_04", "tole_01"], [0, .24, .48, .7], [0, 0, 0, 1], [.8, .7, .6, .5], .25, 200), 0, 1)), old="bos_grand_recycleur_windup_cubes_1")
 boss(GR + "windup_saws", -11, 0.7, lambda i: M((bp(sweep(fit(S("scie"), 1.2), .7, 2.2)[:n(.68)], 300, 8000), 0, 1), (dec(S("tinte_3", .8), .15), 0, 0)), old="bos_grand_recycleur_windup_saws_1")
 boss(GR + "windup_magnet", -11, 0.8, lambda i: M((bp(sweep(fit(S("bourdon_elec"), 1.2), .5, 1.6)[:n(.78)], 120, 5000), 0, 1), (swell(hp(fit(S("pieces_4", 1.0), .75), 1500), 1.5), .03, -3), (dec(S("aimant", .9), .3), 0, 0)), old="bos_grand_recycleur_windup_magnet_1")
-boss(GR + "windup_meltdown", -11, 1.0, lambda i: M(*[(fade(bp(S("sirene_1", r, 0, .22), 250, 4000), .003, .03), t, g) for t, r, g in ((0, .7, 0), (.25, .52, 0), (.5, .7, 1), (.75, .52, 2))],
+boss(GR + "windup_meltdown", -11, 1.0, lambda i: M(*[(fade(bp(S("sirene_1", r, 0, .22), 250, 4000), .003, .03), t, g) for t, r, g in ((0, .7, 0), (.25, .52, 0), (.5, .7, 1), (.75, .52, 4.5))],
     (swell(S("vapeur_5", .7, 0, .9), 1.5), .05, 0)), old="bos_grand_recycleur_windup_meltdown_1")
 boss(GR + "attack_claws", -10, None, lambda i: M((S("lame_03", .7 * pick(VAR, i)), 0, 0), (S("metaltombe_2", .8), .06, 0), (S("bambou_16", .8), 0, 0)), old="bos_grand_recycleur_attack_claws_1")
 boss(GR + "attack_press", -9, None, lambda i: M((sat(S("metalclaque", .7 * pick(VAR, i)), 6), 0, 0), (dec(S("fonte_33", .7), 1.0), 0, 0), (dec(S("explosion_a", .9), .5), 0, 0), (S("vapeur_3", .7), .15, -6)), old="bos_grand_recycleur_attack_press_1")
