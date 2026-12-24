@@ -24,6 +24,9 @@
   Reproduire sans PC : `bash unreal/tools/cloud-tests/run.sh pvp` ; écrans : `BS_PVP_DUMP=<dossier>` puis `unreal/tools/pvp_previews.py` ;
   formes : `unreal/tools/pvp-preview/preview.sh <dossier>`.
   Reste : réseau, forge dans les moitiés, sons provisoires, flèche mal placée dans `prp_fanal.glb`.
+  Reste : entrée PvP dans l'accueil, réseau, forge dans les moitiés, sons provisoires, flèche mal placée dans `prp_fanal.glb`.
+- 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **fin de U40** : note de la porte de la coop à 22 px ; en 21:9, le héros
+  se tient au milieu de la place libre au salon et à la préparation de partie (`UI/Menus/BSMenuHeroStage`). **ATTEND LE PC** : compilation MSVC.
 - 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **coop en ligne corrigée avant son ouverture** (U34 à U44, E42 à E44,
   C48, C49 du contrôle AAA). Adresse publique masquée, adresse tirée d'un texte collé (`UI/Menus/BSMenuAddress`), noms, retrait d'un joueur,
   pause et fin en ligne, hôte parti en pleine partie, « Reconnecté », signaux hors de la barre de boss et du viseur. Décisions D-37 (révisée),

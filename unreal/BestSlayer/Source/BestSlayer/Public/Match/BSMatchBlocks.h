@@ -1,4 +1,4 @@
-// Boîtes pleines des modèles d'événement (autel, marchand, coffre), sans moteur : testables hors Unreal.
+// Boîtes pleines des modèles d'événement (autel, marchand, coffre, épave du convoi), sans moteur : testables hors Unreal.
 
 #pragma once
 
@@ -20,6 +20,7 @@ namespace BSMatchBlocks
 		Altar,
 		Merchant,
 		Chest,
+		Convoy,
 	};
 
 	/** Boîtes pleines du modèle ; vide pour None. Elles arrêtent les héros seuls (BSMatchMarker) : caméra, coups,
