@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
+#include "Animation/BSBodyDriver.h"
 #include "Presentation/BSClipRules.h"
 #include "BSClipAnimInstance.generated.h"
 
@@ -52,10 +53,15 @@ struct FBSClipAnimProxy : public FAnimInstanceProxy
 	FBSBoneRope Rope;
 	/** Os de bras → os d'en face, parents d'abord. */
 	TArray<TPair<FName, FName>> ArmPairs;
+	/** Corps vivant : jambes, pieds, regard, choc, souffle (BSBodyPose). Éteint ou non relié : fondu enchaîné d'origine. */
+	FBSBodyRunner Living;
 
 protected:
 	virtual void PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds) override;
 	virtual bool Evaluate(FPoseContext& Output) override;
+	/** Pose avant les pieds : clips (et allure), penché du coup, pièces tournantes. */
+	void EvaluateClips(FPoseContext& Output);
+	void EvaluateRope(FPoseContext& Output) const;
 };
 
 /**
@@ -102,6 +108,10 @@ public:
 	void SetSpins(const TArray<FBSBoneSpin>& InSpins) { Spins = InSpins; }
 	const TArray<FBSBoneSpin>& GetSpins() const { return Spins; }
 
+	/** Corps vivant de ce personnage ; à régler une fois par le présentateur. */
+	FBSBodyDriver& Body() { return Living; }
+	const FBSBodyDriver& Body() const { return Living; }
+
 	/** Chaîne couchée par la physique, à la place du clip ; vide : aucune. */
 	void SetRope(const FBSBoneRope& InRope) { Rope = InRope; }
 	const FBSBoneRope& GetRope() const { return Rope; }
@@ -128,8 +138,9 @@ private:
 	TArray<FBSBoneSpin> Spins;
 	FBSBoneRope Rope;
 	TArray<TPair<FName, FName>> ArmPairs;
+	FBSBodyDriver Living;
 
 	/** Lâche les Count clips les plus anciens. */
 	void DropOldest(int32 Count);
-	static void Advance(FBSClipPlayback& Clip, float Dt);
+	void Advance(FBSClipPlayback& Clip, float Dt) const;
 };

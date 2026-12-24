@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Animation/BSBodyDriver.h"
 #include "Animation/BSBossAnimator.h"
 #include "Animation/BSEnemyAnimator.h"
 #include "Animation/BSHeroAnimator.h"
@@ -77,6 +78,12 @@ public:
 	 */
 	void NotifyStruck(const FVector& PushWorld, bool bHeavy, bool bArea = false, const FString& Tag = FString());
 
+	/**
+	 * Corps vivant (Animation/BSBodyDriver) : coup encaissé par la colonne, dans le sens PushWorld, à la place du penché de tout
+	 * le buste. Coup lourd ou final : plus fort. Vrai si le corps vivant l'a pris.
+	 */
+	bool StrikeBody(const FVector& PushWorld, bool bHeavy);
+
 	/** Clip du modèle par son nom d'asset : durée, impact et boucle ; invalide s'il manque. */
 	FBSAnimClip ResolveClip(const FString& Asset);
 	void ApplyClipCommand(const FBSClipCommand& Command);
@@ -113,6 +120,15 @@ private:
 	bool bHasModel = false;
 	/** Mode daltonien déjà porté par la surbrillance d'annonce (EBSColorblindMode). */
 	int32 OverlayMode = 0;
+	/** Relie les jambes, les pieds et le regard de ce personnage (animation.json > body_motion), et le membre qu'il allume. */
+	void SeatBody();
+	TSharedPtr<const FBSBodySetup> LivingSetup;
+	/** Os du modèle pour chaque bout des membres de l'attaque GlowMove : deux par membre. */
+	TArray<FName> GlowBones;
+	FString GlowMove;
+	bool bGlowKnown = false;
+	/** Pendant une annonce, donne au matériau la place du membre qui va frapper. */
+	void LightLimb();
 	/** Surbrillance d'annonce dans les couleurs du joueur, même quand l'option change en pleine partie. */
 	void TintOverlay();
 	bool bClipsHeld = false;

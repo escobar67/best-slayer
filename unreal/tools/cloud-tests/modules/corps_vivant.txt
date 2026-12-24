@@ -1,0 +1,8 @@
+# Module corps_vivant (BestSlayer.Body.*) : jambes, pieds, couches, choc et annonce sur le membre, avec les vrais squelettes
+# des GLB du dépôt. Banc commun avec l'aperçu : unreal/tools/body-motion/body_rig.h.
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Control/BSHeroPoseMath.cpp
+Private/Animation/BSBodyGait.cpp
+Private/Animation/BSBodyPose.cpp
+Private/Animation/BSStrikeGlow.cpp
+Private/Tests/BSBodyTest.cpp

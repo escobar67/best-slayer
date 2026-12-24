@@ -1,0 +1,316 @@
+#include "BSTestMacros.h"
+
+// Corps vivant (V4, V6, V15, G3, G11, G13) : la logique du jeu sur les vrais squelettes du dépôt. Cloud seulement : le banc lit
+// des fichiers que la fixture extrait des GLB.
+#if defined(BS_CLOUD_TESTS)
+
+#include "Animation/BSStrikeGlow.h"
+#include "BSBodyFixture.h"
+
+#include <cstdio>
+
+namespace
+{
+	const FBSFlatJson& BodyJson()
+	{
+		static const FBSFlatJson Json = BodyFlat(BS_BODY_DIR "animation.flat");
+		return Json;
+	}
+
+	FBodyRig BodyRig(const char* File, const char* Id, double Scale, bool bBody = true, const char* Gait = "")
+	{
+		FBodyRig Rig;
+		if (!Rig.Start(std::string(BS_BODY_DIR) + File + ".txt", BodyJson(), Id, Scale, Gait)) { BSCloud::Fail("banc", Id); }
+		Rig.bBody = bBody;
+		return Rig;
+	}
+
+	struct FWalk
+	{
+		double Slip = 0.0, StepsPerS = 0.0;
+	};
+
+	/** 2 s de mise en route puis 3 s mesurées, à vitesse constante (m/s, + = devant). */
+	FWalk BodyWalk(FBodyRig& Rig, const char* Clip, double Rate, double Speed, double Fps)
+	{
+		const FVector V(0.0, Speed * 100.0, 0.0);
+		Rig.Play(Clip, true, Rate);
+		double Floor = 1e9;
+		for (int K = 0; K < 240; ++K)
+		{
+			Rig.Step(1.0 / 120.0, V);
+			for (int32 L = 0; K > 120 && L < Rig.Body.GetLegs().Num(); ++L) { Floor = FMath::Min(Floor, Rig.Tip(L).Z); }
+		}
+		FBodySlip Slip;
+		Slip.Low = 3.0 * Rig.Scale;
+		for (int K = 0; K < static_cast<int>(3.0 * Fps); ++K)
+		{
+			Rig.Step(1.0 / Fps, V);
+			Slip.Add(Rig, Floor);
+		}
+		return {Slip.PerStep(), Slip.Steps / 3.0};
+	}
+
+	FBSPoseQuat BodyRot(const FBodyRig& Rig, const char* Bone)
+	{
+		return Rig.Model.Skeleton.Global(Rig.Pose, Rig.Model.Skeleton.Find(FString(Bone))).Rot;
+	}
+
+	constexpr double BodyDeg = 57.29577951;
+}
+
+BS_TEST(FBSBodyFeetHoldTest, "BestSlayer.Body.PiedsTenus")
+{
+	const struct { const char* File; const char* Id; double Scale, Speed; } Bodies[] = {
+		{"enm_faucheur_tripo_rig", "faucheur", 1.0, 4.0}, {"enm_tank_tripo_rig", "tank", 1.0, 2.8}, {"bos_contremaitre_robot", "contremaitre", 3.15, 2.8}};
+	for (const auto& B : Bodies)
+	{
+		FBodyRig Old = BodyRig(B.File, B.Id, B.Scale, false);
+		const double Before = BodyWalk(Old, "move", 1.0, B.Speed, 60.0).Slip;
+		for (const double Fps : {30.0, 60.0, 144.0})
+		{
+			FBodyRig Rig = BodyRig(B.File, B.Id, B.Scale);
+			const double After = BodyWalk(Rig, "move", 1.0, B.Speed, Fps).Slip;
+			std::printf("  %s, %3.0f images/s : glissement par appui %.1f cm avant, %.1f cm après\n", B.Id, Fps, Before, After);
+			BS_TRUE("le pied glisse au moins huit fois moins", After < Before / 8.0);
+			BS_TRUE("moins de 11 cm, lever et poser compris", After < 11.0);
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBodyStanceTest, "BestSlayer.Body.AppuiFixe")
+{
+	// En plein appui, le pied reste où il s'est posé, même en virage
+	FBodyRig Rig = BodyRig("enm_faucheur_tripo_rig", "faucheur", 1.0);
+	Rig.Play("move", true);
+	double Worst = 0.0;
+	TArray<FVector> Last;
+	TArray<uint8> Held;
+	Last.AddDefaulted(); Last.AddDefaulted();
+	Held.Add(0); Held.Add(0);
+	for (int K = 0; K < 240; ++K)
+	{
+		Rig.Yaw += K > 60 ? 0.012 : 0.0;
+		Rig.Step(1.0 / 60.0, FBSPoseQuat::AroundAxis(FVector(0.0, 0.0, 1.0), Rig.Yaw).Rotate(FVector(0.0, 380.0, 0.0)));
+		for (int32 L = 0; L < 2; ++L)
+		{
+			const bool bHeld = Rig.Body.IsStance(L);
+			const FVector Now = Rig.Tip(L);
+			// Tant qu'il porte ; en fin d'appui la pointe se déroule et quitte le sol
+			if (K > 60 && bHeld && Held[L] == 2 && Now.Z < 1.0) { Worst = FMath::Max(Worst, FVector2D(Now.X - Last[L].X, Now.Y - Last[L].Y).Size()); }
+			Held[L] = bHeld ? static_cast<uint8>(FMath::Min(Held[L] + 1, 2)) : 0;
+			Last[L] = Now;
+		}
+	}
+	std::printf("  virage à 41°/s : %.2f cm au plus par image tant que le pied porte\n", Worst);
+	BS_TRUE("pied fixe en virage", Worst < 0.7);
+	BS_PASS;
+}
+
+BS_TEST(FBSBodyBrecheTest, "BestSlayer.Body.BrecheCourseLourde")
+{
+	const char* Gait = BS_BODY_DIR "course.flat";
+	// Le GLB du dépôt est 2,09 fois plus petit que son export pour le jeu (bassin à 52,7 contre 110,1 cm)
+	FBodyRig Base = BodyRig("chr_breche_tripo", "breche", 1.075 * 2.09, true, Gait);
+	Base.Model.Clips["Walk_Loop"].Frames.Add(Base.Model.Skeleton.Rest); // le GLB du dépôt n'a pas de clips : seule l'allure compte
+	FBodyRig Fast = Base;
+	const FWalk Slow = BodyWalk(Base, "Walk_Loop", 1.0, 5.9, 60.0);
+	const FWalk Quick = BodyWalk(Fast, "Walk_Loop", 1.0, 5.9 * 1.4, 60.0);
+	const FBSBodyStride& A = Base.Body.GetStride();
+	const FBSBodyStride& B = Fast.Body.GetStride();
+	// Avant : une marche accélérée à 165 %, le clip ne savait pas aller plus vite
+	std::printf("  5,9 m/s : cycle %.2f s, glissement %.1f cm ; +40 %% : cycle %.2f s, glissement %.1f cm\n", A.CycleS, Slow.Slip, B.CycleS, Quick.Slip);
+	BS_TRUE("cadence lourde : moins de 3,5 appuis par seconde", 2.0 / A.CycleS < 3.5);
+	BS_TRUE("le bonus accélère la cadence", B.CycleS < A.CycleS);
+	BS_TRUE("mais de moins de 40 % : le reste vient de la foulée et du vol", A.CycleS / B.CycleS < 1.4);
+	BS_NEAR("à l'appui, le pied recule à la vitesse vraie", A.StrideM / (A.Duty * A.CycleS), 5.9, 0.1);
+	BS_NEAR("avec le bonus aussi", B.StrideM / (B.Duty * B.CycleS), 5.9 * 1.4, 0.15);
+	BS_TRUE("pas de glisse", Slow.Slip < 10.0 && Quick.Slip < 12.0);
+	BS_PASS;
+}
+
+BS_TEST(FBSBodyBackwardTest, "BestSlayer.Body.Recul")
+{
+	// Un corps qui recule lève le pied vers l'arrière ; l'ancien lecteur le lançait vers l'avant
+	for (const bool bBody : {false, true})
+	{
+		FBodyRig Rig = BodyRig("bos_contremaitre_robot", "contremaitre", 3.15, bBody);
+		Rig.Play("move", true);
+		double Along = 0.0;
+		for (int K = 0; K < 180; ++K)
+		{
+			const FVector A = Rig.Pose.Num() > 0 ? Rig.Tip(0) - Rig.Pos : FVector::ZeroVector;
+			Rig.Step(1.0 / 60.0, FVector(0.0, -260.0, 0.0));
+			const FVector B = Rig.Tip(0) - Rig.Pos;
+			// Sens du pied quand il est haut : l'aire de sa boucle dans le plan de marche, signée
+			if (K > 60) { Along += (B.Y - A.Y) * (A.Z + B.Z) * 0.5; }
+		}
+		std::printf("  recul, corps vivant %d : boucle du pied %.0f cm² (+ = lancé vers l'avant)\n", bBody ? 1 : 0, Along);
+		BS_TRUE("sens du pas", bBody ? Along < -500.0 : Along > 500.0);
+	}
+	BS_TRUE("aller-retour au bord du côté : pas de clignotement", BSBodyMath::Backward(false, 95.0 / BodyDeg) == false && BSBodyMath::Backward(true, 85.0 / BodyDeg) == true);
+	BS_PASS;
+}
+
+BS_TEST(FBSBodyLayerTest, "BestSlayer.Body.CoucheDuCoup")
+{
+	// En marchant : jambes à l'allure, buste au geste. Planté : le corps entier au geste.
+	FBodyRig Walk = BodyRig("enm_faucheur_tripo_rig", "faucheur", 1.0);
+	FBodyRig Stand = Walk;
+	FBodyRig Clip = BodyRig("enm_faucheur_tripo_rig", "faucheur", 1.0, false);
+	for (FBodyRig* Rig : {&Walk, &Stand, &Clip}) { Rig->Play("move", true); }
+	for (int K = 0; K < 60; ++K) { Walk.Step(1.0 / 60.0, FVector(0.0, 300.0, 0.0)); Stand.Step(1.0 / 60.0, FVector::ZeroVector); Clip.Step(1.0 / 60.0, FVector::ZeroVector); }
+	for (FBodyRig* Rig : {&Walk, &Stand, &Clip}) { Rig->Play("attack_windup", false); }
+	double WalkLegs = 0.0, Chest = 0.0, StandLegs = 0.0;
+	for (int K = 0; K < 30; ++K)
+	{
+		Walk.Step(1.0 / 60.0, FVector(0.0, 300.0, 0.0));
+		Stand.Step(1.0 / 60.0, FVector::ZeroVector);
+		Clip.Step(1.0 / 60.0, FVector::ZeroVector);
+		if (K < 20) { continue; } // fondus finis
+		Chest = FMath::Max(Chest, FBSPoseQuat::Angle(BodyRot(Walk, "Spine2"), BodyRot(Clip, "Spine2")) * BodyDeg);
+		WalkLegs = FMath::Max(WalkLegs, FBSPoseQuat::Angle(BodyRot(Walk, "LeftUpLeg"), BodyRot(Clip, "LeftUpLeg")) * BodyDeg);
+		StandLegs = FMath::Max(StandLegs, FBSPoseQuat::Angle(BodyRot(Stand, "LeftUpLeg"), BodyRot(Clip, "LeftUpLeg")) * BodyDeg);
+	}
+	std::printf("  écart au clip : buste %.1f° et cuisse %.1f° en marchant, cuisse %.1f° planté\n", Chest, WalkLegs, StandLegs);
+	BS_TRUE("le buste garde le geste", Chest < 8.0);
+	BS_TRUE("les jambes marchent", WalkLegs > 15.0);
+	BS_TRUE("planté, les jambes sont au clip", StandLegs < 14.0);
+	BS_PASS;
+}
+
+BS_TEST(FBSBodyFallbackTest, "BestSlayer.Body.Repli")
+{
+	FBSBodyConfig C;
+	BS_FALSE("personnage sans profil : ancien lecteur", FBSBodyConfig::Load(BodyJson(), TEXT("body_motion"), TEXT("inconnu"), C));
+	BS_FALSE("section absente : ancien lecteur", FBSBodyConfig::Load(FBSFlatJson(), TEXT("body_motion"), TEXT("faucheur"), C));
+	BS_TRUE("faucheur", FBSBodyConfig::Load(BodyJson(), TEXT("body_motion"), TEXT("faucheur"), C));
+	BS_TRUE("état ajouté depuis : geste du buste", C.Classify(TEXT("windup_nouvelle_attaque")) == EBSBodyClip::Layered);
+	BS_TRUE("course", C.Classify(TEXT("Sprint_Loop")) == EBSBodyClip::Loco);
+	BS_TRUE("mort : corps entier", C.Classify(TEXT("death")) == EBSBodyClip::Full);
+	BS_TRUE("coup de ruée : corps entier", C.Classify(TEXT("kit__dash_attack")) == EBSBodyClip::Full);
+
+	FBodyRig Rig = BodyRig("enm_faucheur_tripo_rig", "faucheur", 1.0);
+	FBSBodyConfig Broken = C;
+	Broken.Legs[0].Shin = TEXT("os_absent");
+	FBSBodyPose Body;
+	FBSPoseFrame Frame;
+	Frame.UnitsPerM = 100.0;
+	BS_FALSE("os absent : ancien lecteur", Body.Bind(Rig.Model.Skeleton, Frame, Broken));
+
+	// Dépouille couchée : les pieds suivent le corps au lieu de rester au sol
+	Rig.Play("idle", true);
+	for (int K = 0; K < 30; ++K) { Rig.Step(1.0 / 60.0, FVector::ZeroVector); }
+	Rig.Play("death", false);
+	for (int K = 0; K < 40; ++K) { Rig.Step(1.0 / 60.0, FVector::ZeroVector); }
+	FBodyRig Clip = BodyRig("enm_faucheur_tripo_rig", "faucheur", 1.0, false);
+	Clip.Play("death", false);
+	for (int K = 0; K < 40; ++K) { Clip.Step(1.0 / 60.0, FVector::ZeroVector); }
+	BS_NEAR("mort : le pied est celui du clip", (Rig.Tip(0) - Clip.Tip(0)).Size(), 0.0, 1.0);
+	BS_PASS;
+}
+
+BS_TEST(FBSBodyInertiaTest, "BestSlayer.Body.Inertie")
+{
+	// Changement de clip : la première image reste à côté de la précédente, puis le geste arrive au clip
+	FBodyRig Rig = BodyRig("enm_faucheur_tripo_rig", "faucheur", 1.0);
+	Rig.Play("idle", true);
+	for (int K = 0; K < 60; ++K) { Rig.Step(1.0 / 60.0, FVector::ZeroVector); }
+	const FBSPoseQuat Before = BodyRot(Rig, "RightHand");
+	FBodyRig Cut = BodyRig("enm_faucheur_tripo_rig", "faucheur", 1.0, false);
+	Cut.Play("attack", false, 1.0, 0.0);
+	Cut.Step(1.0 / 60.0, FVector::ZeroVector);
+	Rig.Play("attack", false, 1.0, 0.06);
+	Rig.Step(1.0 / 60.0, FVector::ZeroVector);
+	const double Jump = FBSPoseQuat::Angle(Before, BodyRot(Cut, "RightHand")) * BodyDeg;
+	const double First = FBSPoseQuat::Angle(Before, BodyRot(Rig, "RightHand")) * BodyDeg;
+	for (int K = 0; K < 12; ++K) { Rig.Step(1.0 / 60.0, FVector::ZeroVector); Cut.Step(1.0 / 60.0, FVector::ZeroVector); }
+	const double Late = FBSPoseQuat::Angle(BodyRot(Cut, "RightHand"), BodyRot(Rig, "RightHand")) * BodyDeg;
+	std::printf("  main : %.0f° de saut sans fondu, %.1f° à la première image, %.1f° du clip 0,2 s après\n", Jump, First, Late);
+	BS_TRUE("pas de saut", First < FMath::Max(Jump * 0.3, 6.0));
+	BS_TRUE("le geste est rendu", Late < 6.0);
+	BS_PASS;
+}
+
+BS_TEST(FBSBodyGroundTest, "BestSlayer.Body.Socle")
+{
+	FBodyRig Rig = BodyRig("enm_faucheur_tripo_rig", "faucheur", 1.0);
+	Rig.Play("idle", true);
+	for (int K = 0; K < 90; ++K) { Rig.Step(1.0 / 60.0, FVector::ZeroVector); }
+	const FVector A = Rig.Tip(0), B = Rig.Tip(1);
+	const double Hips = Rig.Bone("Hips").Z;
+	Rig.In.Ground.AddDefaulted();
+	Rig.In.Ground.AddDefaulted();
+	Rig.In.Ground[0].bValid = Rig.In.Ground[1].bValid = true;
+	Rig.In.Ground[0].HeightCm = -18.0; // un pied au bord d'un socle
+	for (int K = 0; K < 90; ++K) { Rig.Step(1.0 / 60.0, FVector::ZeroVector); }
+	std::printf("  pied dans le vide : descend de %.1f cm (18 voulus), bassin de %.1f cm, autre pied %.1f cm\n", A.Z - Rig.Tip(0).Z, Hips - Rig.Bone("Hips").Z, (Rig.Tip(1) - B).Size());
+	BS_NEAR("le pied va chercher le sol", A.Z - Rig.Tip(0).Z, 18.0, 2.0);
+	BS_TRUE("le bassin compense", Hips - Rig.Bone("Hips").Z > 3.0);
+	BS_NEAR("l'autre pied ne bouge pas", (Rig.Tip(1) - B).Size(), 0.0, 1.5);
+	BS_PASS;
+}
+
+BS_TEST(FBSBodyHitTest, "BestSlayer.Body.ChocOriente")
+{
+	const auto Knock = [](const FVector& Push, double Power, double& OutEnd)
+	{
+		FBodyRig Rig = BodyRig("enm_faucheur_tripo_rig", "faucheur", 1.0);
+		FBodyRig Calm = Rig;
+		for (FBodyRig* R : {&Rig, &Calm}) { R->Play("idle", true); for (int K = 0; K < 60; ++K) { R->Step(1.0 / 60.0, FVector::ZeroVector); } }
+		Rig.In.HitPush = Push;
+		Rig.In.HitPower = Power;
+		++Rig.In.HitSerial;
+		FVector Best = FVector::ZeroVector;
+		for (int K = 0; K < 48; ++K)
+		{
+			Rig.Step(1.0 / 60.0, FVector::ZeroVector);
+			Calm.Step(1.0 / 60.0, FVector::ZeroVector);
+			const FVector D = Rig.Bone("Neck") - Calm.Bone("Neck");
+			if (D.Size() > Best.Size()) { Best = D; }
+			OutEnd = D.Size();
+		}
+		return Best;
+	};
+	double End = 0.0;
+	const FVector Front = Knock(FVector(0.0, -1.0, 0.0), 1.0, End);
+	const FVector Final = Knock(FVector(0.0, -1.0, 0.0), 2.1, End);
+	const FVector Side = Knock(FVector(1.0, 0.0, 0.0), 1.0, End);
+	std::printf("  cou : coup de face %.1f cm en arrière, coup final %.1f cm, coup de côté %.1f cm de côté ; reste %.1f cm\n", -Front.Y, -Final.Y, Side.X, End);
+	BS_TRUE("de face : en arrière", Front.Y < -4.0 && std::fabs(Front.X) < std::fabs(Front.Y) * 0.6);
+	BS_TRUE("de côté : de côté", Side.X > 4.0 && std::fabs(Side.Y) < Side.X * 0.6);
+	BS_TRUE("coup final plus fort", Final.Size() > Front.Size() * 1.6);
+	BS_TRUE("le corps revient", End < 1.5);
+	BS_PASS;
+}
+
+BS_TEST(FBSBodyGlowTest, "BestSlayer.Body.MembreQuiFrappe")
+{
+	FBSStrikeGlow Glow;
+	BS_TRUE("faucheur", FBSStrikeGlow::Load(BodyJson(), TEXT("strike_glow"), TEXT("faucheur"), Glow));
+	BS_TRUE("attaque ajoutée depuis : le membre par défaut", Glow.Find(TEXT("deuxieme_attaque")) != nullptr);
+	FBSStrikeGlow Boss;
+	BS_TRUE("contremaître", FBSStrikeGlow::Load(BodyJson(), TEXT("strike_glow"), TEXT("contremaitre"), Boss));
+	BS_TRUE("le crochet et la charge n'allument pas le même membre", (*Boss.Find(TEXT("hook")))[0].To != (*Boss.Find(TEXT("ram")))[0].To);
+	FBSStrikeGlow None;
+	BS_FALSE("personnage sans membre : tout le contour", FBSStrikeGlow::Load(BodyJson(), TEXT("strike_glow"), TEXT("inconnu"), None));
+
+	FBodyRig Rig = BodyRig("enm_faucheur_tripo_rig", "faucheur", 1.0);
+	Rig.Play("attack_windup", false);
+	for (int K = 0; K < 30; ++K) { Rig.Step(1.0 / 60.0, FVector::ZeroVector); }
+	const FBSStrikeLimb& Limb = (*Glow.Find(TEXT("")))[0];
+	const auto Joint = [&Rig](const FString& Name) { return Rig.Model.Skeleton.Global(Rig.Pose, Rig.Model.Skeleton.Find(Name)); };
+	const FBSPoseBone Root = Joint(Limb.From), Tip = Joint(Limb.To);
+	const FVector A = Root.Pos + Root.Rot.Rotate(Limb.A), B = Tip.Pos + Tip.Rot.Rotate(Limb.B);
+	const FVector Chest = Joint(TEXT("Hips")).Pos;
+	const auto At = [&](const FVector& P, double Rim, double Amount) { return BSStrikeGlowMath::Light(P, A, B, Limb.RadiusCm, Rim, Amount); };
+	std::printf("  fin d'annonce, contour du bassin : %.2f avant, %.2f après ; pointe de la faux : %.2f\n", BSStrikeGlowMath::OldLight(0.6, 1.0), At(Chest, 0.6, 1.0), At(B, 0.6, 1.0));
+	BS_TRUE("le corps redevient lisible", At(Chest, 0.6, 1.0) < BSStrikeGlowMath::OldLight(0.6, 1.0) * 0.15);
+	BS_TRUE("l'arme brille au moins autant qu'avant", At(B, 0.6, 1.0) >= BSStrikeGlowMath::OldLight(0.6, 1.0));
+	BS_TRUE("la lumière monte : la base d'abord", At(A, 0.6, 0.4) > At(B, 0.6, 0.4) * 1.8);
+	BS_TRUE("de face, pas d'aplat", At(B, 0.0, 1.0) < 0.4);
+	BS_PASS;
+}
+
+#endif

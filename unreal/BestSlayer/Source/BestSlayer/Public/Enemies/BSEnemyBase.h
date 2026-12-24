@@ -156,6 +156,8 @@ public:
 	/** Clip à lancer maintenant, vide si rien ne change ; bOutLoop : en boucle ; bOutHold : l'animateur commun ne choisit plus les clips. Vivant seulement. */
 	virtual FString StepBodyClip(bool bFinished, bool& bOutHold, bool& bOutLoop) { return FString(); }
 	/** Avancement du télégraphe en cours (0..1), pour l'animation et les VFX. */
+	/** Qui il vise, pour le regard ; nul chez un invité. */
+	AActor* GetLookTarget() const { return Target.Get(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetTelegraphAmount() const { return TelegraphAmount; }
 	/** Durée tirée de la préparation en cours (s). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetWindupDuration() const { return WindupDuration; }

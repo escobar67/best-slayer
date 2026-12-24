@@ -275,6 +275,7 @@ void UBSRosterPresenter::Hurt(AActor* Attacker, const FVector& PushWorld, float 
 	if (Animator)
 	{
 		Animator->OnHurt(PushWorld, KnockbackMS);
+		if (UBSModelPresenter* Model = Presenter.Get()) { Model->StrikeBody(PushWorld, KnockbackMS >= Animator->GetConfig().HeavyKnockback); }
 		Flush();
 	}
 }
@@ -377,7 +378,7 @@ void UBSRosterPresenter::Advance(float Dt)
 		FVector Axis = FVector::ZeroVector;
 		float Angle = 0.f;
 		const FBSRosterAnimConfig& Config = Animator->GetConfig();
-		const bool bLean = Animator->GetFlinch().AxisAngle(Body->GetActorForwardVector(), FVector::UpVector, Config.FlinchDeg,
+		const bool bLean = !Instance->Body().IsActive() && Animator->GetFlinch().AxisAngle(Body->GetActorForwardVector(), FVector::UpVector, Config.FlinchDeg,
 			FMath::Max(Config.FlinchRiseS, 0.001f), FMath::Max(Config.FlinchDecayS, 0.001f), Config.SideShare, Axis, Angle);
 		Instance->SetFlinch(bLean ? SkMesh->GetComponentTransform().InverseTransformVectorNoScale(Axis) : FVector::ZeroVector, bLean ? Angle : 0.f);
 	}

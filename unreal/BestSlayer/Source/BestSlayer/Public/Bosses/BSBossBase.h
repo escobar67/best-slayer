@@ -155,6 +155,8 @@ public:
 	/** Auteur du coup de grâce, connu dès OnBossDied ; nul s'il vit. */
 	AActor* GetVanquisher() const { return Vanquisher.Get(); }
 	/** Attaque en cours (clip d'animation attack_<id> / windup_<id>), None hors attaque. */
+	/** Qui il vise, pour le regard ; nul chez un invité. */
+	AActor* GetLookTarget() const { return Target.Get(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") FName GetCurrentAttack() const { return CurrentAttack; }
 	/** Avancement de la préparation (0..1). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetWindupAmount() const { return WindupAmount; }
