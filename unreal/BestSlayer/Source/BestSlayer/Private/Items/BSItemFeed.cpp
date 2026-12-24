@@ -27,7 +27,8 @@ FBSItemFeedRules FBSItemFeedRules::ForHero(const FString& HeroId)
 	else if (HeroId == TEXT("breche"))
 	{
 		R.bEachByDefault = true;
-		R.Excluded = {TEXT("remparts"), TEXT("remparts_charges"), TEXT("citadelle"), TEXT("unique_guard_burst")};
+		R.Excluded = {TEXT("remparts"), TEXT("remparts_charges"), TEXT("citadelle"), TEXT("unique_guard_burst"),
+			TEXT("poussee"), TEXT("plunge"), TEXT("faille_ligne"), TEXT("ancre_rempart")};
 	}
 	return R;
 }

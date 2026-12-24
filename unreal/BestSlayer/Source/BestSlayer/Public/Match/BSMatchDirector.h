@@ -202,7 +202,7 @@ public:
 	virtual void OpenRewardOffer(int32 Slot, const FString& MinRarity) override;
 	virtual void NoteBossReward(const FString& MinRarity) override { OnBossReward.Broadcast(MinRarity); }
 	virtual TArray<FBSItemDef> DrawMerchantItems(int32 Slot, const FString& MinRarity, int32 Count, FBSGameRng& Rng) override;
-	virtual void GiveItem(int32 Slot, const FBSItemDef& Item) override;
+	virtual bool GiveItem(int32 Slot, const FBSItemDef& Item) override;
 	virtual TArray<FBSResourceAmount> RollChest(int32 Wave, int32 Slot) override;
 	virtual void RewardWave(int32 Wave) override;
 	virtual void RewardMidBoss(int32 Wave) override;
@@ -257,7 +257,6 @@ private:
 	/** Peut encore agir : partie en cours, héros debout. */
 	bool CanAct(int32 Slot) const;
 	/** Jumeau du Double Boss : attend que le premier ait fini son entrée, s'annonce, puis surgit. */
-	void TickTwins(float Dt);
 	/** Le boss que le HUD montre suit les coups du joueur. */
 	void FollowBoss();
 	/** Objet pris : stats, effets, puis transformations atteintes et leur mise en scène. */
@@ -316,7 +315,7 @@ private:
 	struct FFinale
 	{
 		bool bOn = true;
-		float WindowS = 0.35f, StopMs = 150.f, Trauma = 0.75f, BurstS = 0.5f;
+		float WindowS = 0.35f, StopMs = 150.f, Trauma = 0.75f, BurstS = 0.5f, AllyShare = 0.4f, KickM = 0.09f;
 	};
 	FFinale Finale;
 	/** Un temps fort de boss (feedback.json > boss_show) : gel (ms) et secousse. */
@@ -346,6 +345,7 @@ private:
 	TArray<FBSMatchHeldOffer> HeldOffers;
 	double LastKillAt = -1.0;
 	FVector LastKillFeet = FVector::ZeroVector;
+	int32 LastKillSlot = 0;
 	bool bEnraged = false;
 	/** Heure réelle (s) de la fin du ralenti qui suit le dernier coup d'une vague ou de la partie. */
 	double SlowUntil = -1.0;
@@ -375,9 +375,6 @@ private:
 		double HitAt = -100.0;
 	};
 	TArray<FBossSeen> BossSeen;
-	TArray<FBSMatchBossOrder> Twins;
-	/** Compte à rebours de l'arrivée annoncée du jumeau ; négatif : pas encore annoncée. */
-	float TwinIn = -1.f;
 	/** Boss qui n'est pas le dernier : il tombe sans carillon de victoire. */
 	bool bQuietDeath = false;
 	FBSMatchLoot Loot;
@@ -394,6 +391,8 @@ private:
 	/** Un boss vivant est attendu : s'il disparaît ou tombe, la partie ne doit pas rester bloquée. */
 	bool bBossUp = false;
 	float BossOrderDamage = 1.f;
+	/** Rang du boss de mi-parcours : multiplie son XP. */
+	int32 BossXpScale = 1;
 	TWeakObjectPtr<ABSBossBase> Corpse;
 	/** Portail de la Faille à l'écran, et accepté : ignoré, il se referme avec un son et un mot. */
 	bool bPortalUp = false;

@@ -305,6 +305,7 @@ void FBSMatchRun::OrderBoss(bool bFinal, int32 MidIndex)
 		Order.Id = Pick.Id;
 		Order.Health = Pick.Health;
 		Order.DamageMult = Pick.DamageMult;
+		Order.XpScale = MidIndex + 1;
 	}
 	// Jamais d'événement ni de Faille pendant un boss (GDD Événements R4)
 	Events.Clear(TEXT("boss"));

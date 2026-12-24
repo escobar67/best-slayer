@@ -263,6 +263,40 @@ void ABSAaaWorld::EnemyHit(ABSEnemyBase* Enemy, const FVector&, float Applied, b
 	}
 }
 
+void ABSAaaWorld::OnHeroHurt(const FBSHeroHurtInfo& Hurt)
+{
+	if (Hurt.bLanded && !Hurt.bEvaded) { HurtFlash(Hurt.bSoft); }
+}
+
+void ABSAaaWorld::OnBrecheHurt(const FBSBrecheHurtInfo& Hurt)
+{
+	if (Hurt.bLanded && !Hurt.bEvaded && !Hurt.bAbsorbed) { HurtFlash(Hurt.bSoft); }
+}
+
+void ABSAaaWorld::HeroHurt(const AActor* Hero, bool bBurn)
+{
+	ABSAaaWorld* W = Find(Hero);
+	if (W && Hero && W->HeroPawn.Get() == Hero) { W->HurtFlash(bBurn); }
+}
+
+void ABSAaaWorld::HurtFlash(bool bBurn)
+{
+	FBody* Body = BodyOf(HeroPawn.Get());
+	if (!Body || (bBurn && Clock - Body->SoftAt < SoftEveryS))
+	{
+		return; // une brûlure continue bat à sa cadence, elle n'allume pas le corps en permanence
+	}
+	const double NowS = GetWorld()->GetTimeSeconds();
+	FBSVfxFlashGate& Shared = Vfx.IsValid() ? Vfx->GetFlashGate() : Gate;
+	const float Mix = Shared.Request(NowS); // mode photosensible : même plafond d'éclats par seconde que les coups portés
+	if (Mix <= 0.f)
+	{
+		return;
+	}
+	if (bBurn) { Body->SoftAt = Clock; }
+	Body->Flash = FBSAaaFlash::Hurt(HitConfig, bBurn, Mix);
+}
+
 void ABSAaaWorld::ShieldBlock(const AActor* Tank, const FVector& From)
 {
 	ABSAaaWorld* W = Find(Tank);
@@ -277,10 +311,10 @@ void ABSAaaWorld::ShieldBlock(const AActor* Tank, const FVector& From)
 	W->Vfx->Play(Face, 0.4f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::ShieldBlock(Sim, Cfg, Face, Out); });
 }
 
-bool ABSAaaWorld::WasBlocked(const AActor* Target)
+bool ABSAaaWorld::WasBlocked(const AActor* Target, float WithinS)
 {
 	const ABSAaaWorld* W = Find(Target);
-	return W && W->Parry.Has(Target, W->Clock);
+	return W && (W->Parry.Has(Target, W->Clock) || (WithinS > 0.f && W->Parry.Lately(Target, W->Clock, WithinS)));
 }
 
 float ABSAaaWorld::HeroStature(const ACharacter* Hero)
@@ -440,18 +474,21 @@ void ABSAaaWorld::WatchHero(APawn* Pawn)
 		Severe = SevereKit;
 		HeroId = TEXT("severe");
 		SevereKit->OnSevereEventBP.AddUniqueDynamic(this, &ABSAaaWorld::OnSevere);
+		SevereKit->OnHeroHurtBP.AddUniqueDynamic(this, &ABSAaaWorld::OnHeroHurt);
 	}
 	if (UBSDemain9KitComponent* DemainKit = Pawn->FindComponentByClass<UBSDemain9KitComponent>())
 	{
 		Demain = DemainKit;
 		HeroId = TEXT("demain_9");
 		DemainKit->OnDemain9EventBP.AddUniqueDynamic(this, &ABSAaaWorld::OnDemain);
+		DemainKit->OnHeroHurtBP.AddUniqueDynamic(this, &ABSAaaWorld::OnHeroHurt);
 	}
 	if (UBSBrecheComponent* BrecheKit = Pawn->FindComponentByClass<UBSBrecheComponent>())
 	{
 		Breche = BrecheKit;
 		HeroId = TEXT("breche");
 		BrecheHandle = BrecheKit->OnBrecheEvent.AddUObject(this, &ABSAaaWorld::OnBreche);
+		BrecheKit->OnHeroHurtBP.AddUniqueDynamic(this, &ABSAaaWorld::OnBrecheHurt);
 	}
 	if (UBSHeroEntranceComponent* Show = Pawn->FindComponentByClass<UBSHeroEntranceComponent>())
 	{
@@ -467,6 +504,7 @@ void ABSAaaWorld::WatchHero(APawn* Pawn)
 		FantassinKitHandle = Combat->OnFantassinEvent.AddUObject(this, &ABSAaaWorld::OnFantassinKit);
 		// Ses coups d'arme viennent d'ici, avec leur étiquette précise ; OnRigHit ne garde de lui que ceux des objets
 		FantassinHitHandle = Combat->OnHitLanded.AddUObject(this, &ABSAaaWorld::OnFantassinHit);
+		Combat->OnHeroHurtBP.AddUniqueDynamic(this, &ABSAaaWorld::OnHeroHurt);
 	}
 	if (MatchRig)
 	{
@@ -491,10 +529,23 @@ void ABSAaaWorld::UnbindHero()
 		Combat->OnCombatEvent.Remove(FantassinHandle);
 		Combat->OnFantassinEvent.Remove(FantassinKitHandle);
 		Combat->OnHitLanded.Remove(FantassinHitHandle);
+		Combat->OnHeroHurtBP.RemoveDynamic(this, &ABSAaaWorld::OnHeroHurt);
 	}
-	if (UBSSevereKitComponent* SevereKit = Severe.Get()) { SevereKit->OnSevereEventBP.RemoveDynamic(this, &ABSAaaWorld::OnSevere); }
-	if (UBSDemain9KitComponent* DemainKit = Demain.Get()) { DemainKit->OnDemain9EventBP.RemoveDynamic(this, &ABSAaaWorld::OnDemain); }
-	if (UBSBrecheComponent* BrecheKit = Breche.Get()) { BrecheKit->OnBrecheEvent.Remove(BrecheHandle); }
+	if (UBSSevereKitComponent* SevereKit = Severe.Get())
+	{
+		SevereKit->OnSevereEventBP.RemoveDynamic(this, &ABSAaaWorld::OnSevere);
+		SevereKit->OnHeroHurtBP.RemoveDynamic(this, &ABSAaaWorld::OnHeroHurt);
+	}
+	if (UBSDemain9KitComponent* DemainKit = Demain.Get())
+	{
+		DemainKit->OnDemain9EventBP.RemoveDynamic(this, &ABSAaaWorld::OnDemain);
+		DemainKit->OnHeroHurtBP.RemoveDynamic(this, &ABSAaaWorld::OnHeroHurt);
+	}
+	if (UBSBrecheComponent* BrecheKit = Breche.Get())
+	{
+		BrecheKit->OnBrecheEvent.Remove(BrecheHandle);
+		BrecheKit->OnHeroHurtBP.RemoveDynamic(this, &ABSAaaWorld::OnBrecheHurt);
+	}
 	if (UBSHeroEntranceComponent* Show = Staging.Get()) { Show->OnFx.Remove(StagingHandle); }
 	Staging.Reset();
 	if (UBSMatchHeroRig* MatchRig = Rig.Get()) { MatchRig->OnHit.Remove(HitHandle); }

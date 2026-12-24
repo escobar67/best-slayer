@@ -81,6 +81,10 @@ struct BESTSLAYER_API FBSHudTuning
 	float BossMarkerBurstS = 0.7f;
 	float BossLowRatio = 0.25f;
 	float BossLowPulseHz = 2.2f;
+	/** Boss fermé (Astrarique) : écart des hachures (px), fondu du voile (s), éclat « OUVERTE ! » (s). */
+	float BossGuardHatchPx = 9.f;
+	float BossGuardFadeS = 0.2f;
+	float BossGuardOpenS = 0.9f;
 	// hud.json > forged_hud : emplacement de capacité (dash) en bas à droite
 	float AbilityPx = 82.f;
 	float AbilityRightPx = 70.f;
@@ -231,6 +235,14 @@ public:
 	void SetStunned();
 	float StaggerRatio() const { return StunShown ? 1.f : FMath::Clamp(StaggerValue / FMath::Max(StaggerMax, 0.001f), 0.f, 1.f); }
 	bool IsStunned() const { return StunShown; }
+	/** Garde du boss, à donner avant chaque Update : fermé, il n'encaisse que ClosedMult des dégâts. Faux pour les autres. */
+	void SetGuard(bool bClosed, float ClosedMult) { bGuardClosed = bClosed; GuardMult = ClosedMult; }
+	/** Voile de garde, 0 (ouvert) → 1 (fermé). */
+	float Guard() const { return GuardShown; }
+	/** Éclat d'ouverture, 1 → 0 sur BossGuardOpenS. */
+	float OpenFlash() const { return Tuning.BossGuardOpenS > 0.f ? OpenLeft / Tuning.BossGuardOpenS : 0.f; }
+	/** Texte dans la barre : « PROTÉGÉE · DÉGÂTS ×0,1 », « OUVERTE ! FRAPPE », ou rien. */
+	FString GuardLabel() const;
 	int32 Phase() const { return PhaseNum; }
 	/** Ancres des marques de phase, de droite à gauche (0..1). */
 	const TArray<float>& Anchors() const { return MarkerAnchors; }
@@ -266,6 +278,10 @@ private:
 	float StaggerValue = 0.f;
 	float StaggerMax = 1.f;
 	bool StunShown = false;
+	bool bGuardClosed = false;
+	float GuardMult = 1.f;
+	float GuardShown = 0.f;
+	float OpenLeft = 0.f;
 };
 
 /** Temps d'une partie vus par le HUD (miroir de EBSMatchPhase, pour que la logique pure n'inclue pas le moteur). */

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/BSHeroCombatComponent.h"
 #include "GameFramework/Actor.h"
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
@@ -75,8 +76,10 @@ public:
 	static void EnemyHit(ABSEnemyBase* Enemy, const FVector& From, float Applied, bool bReduced, const AActor* By = nullptr);
 	/** Coup paré par le bouclier d'un Tank. */
 	static void ShieldBlock(const AActor* Tank, const FVector& From);
-	/** Vrai si Target vient de parer à cette image : aucun autre effet ne doit montrer une blessure. */
-	static bool WasBlocked(const AActor* Target);
+	/** Vrai si Target vient de parer à cette image (ou depuis moins de WithinS) : aucun autre effet ne doit montrer une blessure. */
+	static bool WasBlocked(const AActor* Target, float WithinS = 0.f);
+	/** Coup reçu annoncé par l'hôte : l'invité ne calcule pas ses propres blessures. */
+	static void HeroHurt(const AActor* Hero, bool bBurn);
 	/** Échelle de repos du modèle d'un héros, sans son écrasement du moment : ce qu'il porte se règle sur elle. */
 	static float HeroStature(const ACharacter* Hero);
 	/** Suit ce héros : ses coups, ses gestes. Appelé seul pour le héros du joueur local. */
@@ -272,6 +275,10 @@ private:
 	void OnFantassin(const FBSCombatEventData& Event);
 	void OnFantassinKit(const FBSFantassinEventData& Event);
 	void OnBreche(const FBSBrecheEventInfo& Event);
+	/** Corps du héros local touché (`hero_hurt.gd > _flash`) : rouge pour un coup, orange pour une brûlure. */
+	UFUNCTION() void OnHeroHurt(const FBSHeroHurtInfo& Hurt);
+	UFUNCTION() void OnBrecheHurt(const FBSBrecheHurtInfo& Hurt);
+	void HurtFlash(bool bBurn);
 	UFUNCTION() void OnSevere(const FBSSevereEventInfo& Event);
 	UFUNCTION() void OnDemain(const FBSDemain9EventInfo& Event);
 	void OnItem(int32 Slot, const FBSItemDef& Item);

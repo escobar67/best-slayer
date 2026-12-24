@@ -601,7 +601,7 @@ BS_TEST(FBSItemFeedMelee, "BestSlayer.Items.Feed.MeleeAndRanged")
 		Feed.NoteHit(Foe, At, TEXT("remparts"), 10, false);
 		Feed.NoteHit(Foe, At, TEXT("citadelle"), 10, false);
 		Feed.Advance(Still);
-		BS_EQ("Brèche : bélier et poussée comptent, compétence et ultime non", A.Effects.GetState().ChainHits, 2);
+		BS_EQ("Brèche : le bélier compte ; poussée, compétence et ultime non", A.Effects.GetState().ChainHits, 1);
 	}
 	A.Effects.Reset();
 	{

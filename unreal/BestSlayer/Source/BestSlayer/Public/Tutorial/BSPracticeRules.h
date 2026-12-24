@@ -5,6 +5,7 @@
 // les objets, sous la source « practice », et se retirent d'un coup.
 
 #include "CoreMinimal.h"
+#include "Hero/Common/BSFlatJson.h"
 
 /** Un modificateur de triche (couche « mult »). */
 struct FBSPracticeMod
@@ -58,6 +59,16 @@ namespace BSPractice
 	BESTSLAYER_API int32 XpToNextLevel(int32 Xp, int32 Needed);
 	/** Place d'un renfort : la place voulue, écartée à ClearM m du héros et tenue à EdgeM m du centre ; contre un mur, de l'autre côté. */
 	BESTSLAYER_API FVector2D AddPoint(const FVector2D& Wanted, const FVector2D& Hero, float ClearM, float EdgeM);
+	/**
+	 * Demi-côté du sol de combat des boss (m), comme en partie (wave_manager.gd > boss_arena_edge) : celui de la carte
+	 * (arena_maps.json), sinon celui des vagues, sinon HalfSizeM + 3.
+	 */
+	BESTSLAYER_API float BossEdge(const FBSFlatJson& Maps, const FBSFlatJson& Waves, const FString& MapId, float HalfSizeM);
+	/** Demi-côté (m) où un boss ou un héros peut être posé : à SpawnMarginM du bord des boss ou du sol jouable, le plus court des deux. */
+	inline constexpr float SpawnMarginM = 4.f;
+	BESTSLAYER_API float SpawnEdge(float BossEdgeM, float HalfSizeM);
+	/** Arène sans fiche (l'observatoire) : ni le sol jouable ni le bord des boss ne dépassent GroundHalfM ; 0 : rien ne change. */
+	BESTSLAYER_API void KeepOnGround(float GroundHalfM, float& HalfSizeM, float& BossEdgeM);
 	/** Outil de développement : absent des versions publiées. */
 	BESTSLAYER_API bool Available(bool bShipping);
 }

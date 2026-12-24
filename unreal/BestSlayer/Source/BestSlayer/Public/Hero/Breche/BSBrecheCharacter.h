@@ -27,6 +27,7 @@ public:
 	// IBSHeroDamageable
 	virtual float ReceiveEnemyHit(const FBSEnemyHitPacket& Packet) override;
 	virtual bool IsTargetable() const override;
+	virtual bool IsHoldingGuard() const override;
 
 	/** Repli : un dégât générique (ApplyDamage) passe par la même règle qu'un coup d'ennemi. */
 	virtual float TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;

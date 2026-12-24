@@ -6,6 +6,8 @@
 #include "Enemies/BSEnemyBrains.h"
 #include "Enemies/BSEnemyFx.h"
 #include "Enemies/BSEnemyRules.h"
+#include "Enemies/BSSeparation.h"
+#include "Enemies/BSTargetSelector.h"
 #include "GameFramework/Character.h"
 #include "BSEnemyBase.generated.h"
 
@@ -38,6 +40,15 @@ namespace BSEnemyWorld
 	 */
 	BESTSLAYER_API bool DecorBlocks(const UWorld* World, const FVector& From, const FVector& To, const AActor* Ignore, FHitResult* OutHit = nullptr,
 		ECollisionChannel Channel = ECC_Visibility);
+
+	/**
+	 * Le décor fixe met-il la cible à couvert d'un coup de zone (`area_cover.gd`) ? Origin : centre du coup au sol ;
+	 * Feet : pieds de la cible (cm). Tag : étiquette de l'attaque, certaines passent le couvert.
+	 */
+	BESTSLAYER_API bool CoveredFromArea(const UWorld* World, const FBSAreaCoverData& Cover, FName Tag, const FVector& Origin, const FVector& Feet);
+
+	/** Héros vivants que Seeker peut viser, pour le choix de cible (distance au sol en m). */
+	BESTSLAYER_API void GatherTargets(const AActor& Seeker, TArray<AActor*>& OutHeroes, TArray<FBSTargetCandidate>& OutCandidates);
 }
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSEnemyPhaseChanged, ABSEnemyBase*, Enemy, EBSEnemyPhase, NewPhase);
@@ -61,7 +72,7 @@ public:
 
 	/** Coup du héros (combat du Fantassin) : F1 avec l'armure de enemies.json, puis ApplyResolvedHit. */
 	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
-	virtual bool CanReceiveHeroHit() const override { return !IsDead() && Phase != EBSEnemyPhase::Spawn && !IsInvulnerableNow(); }
+	virtual bool CanReceiveHeroHit() const override { return !IsDead() && !IsInvulnerableNow(); }
 
 	/** Prépare une attaque (télégraphe en cours) : `enemy_base.gd > is_winding_up` (Contre-temps de Demain-9). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi")
@@ -149,10 +160,13 @@ public:
 	 */
 	float ApplyResolvedHit(float Damage, float KnockbackMS, const FVector& From, bool bArea, AActor* Source);
 
-	/** Étourdit (s) : interrompt tout, prolongé par un nouvel étourdissement (sauf si CanBeStunned est faux). */
+	/** Résistance au recul (0..1), Élite comprise. */
+	float GetKnockbackResist() const { return Data.KnockbackResist; }
+
+	/** Étourdit (s) : interrompt tout, prolongé par un nouvel étourdissement. */
 	void Stun(float Seconds);
 
-	/** Faux quand un étourdissement ne doit pas couper l'ennemi (mèche allumée du Pétard : petard.gd > can_wall_stun). */
+	/** Faux quand le choc contre un mur ne doit pas l'étourdir (mèche allumée du Pétard : petard.gd > can_wall_stun). */
 	virtual bool CanBeStunned() const { return true; }
 
 	/** Hors d'atteinte à cet instant (Fissureur sous terre) : ni coup, ni explosion, ni soin. */
@@ -183,6 +197,9 @@ public:
 
 	/** Le déplacement bute sur quelque chose : contact gardé pour le pas d'IA suivant. */
 	virtual void MoveBlockedBy(const FHitResult& Impact) override;
+
+	/** Valeurs de ce type d'ennemi (résistances, armure) : couleur des chiffres de dégâts. */
+	const FBSEnemyData& GetStats() const { return Data; }
 
 	/** Pas d'IA fixe (1/60 s) ; public pour les tests. */
 	void StepAI(float Dt);
@@ -266,15 +283,16 @@ protected:
 	/** Avant du corps (au sol). */
 	FVector Forward() const;
 
-	/** Touche les héros dans une capsule balayée From → To (bond). Renvoie le nombre touché. */
+	/** Touche le premier héros atteint dans une capsule balayée From → To (bond). Renvoie 1 si le coup a porté. */
 	int32 SweepHeroes(const FVector& From, const FVector& To, float RadiusCm, float Damage, float KnockbackMS);
 
-	/** Touche les héros dans un cône au sol (coup du Tank). */
+	/** Touche les héros dont le corps entre dans un cône au sol, de −0,4 à 2,2 m autour de ses pieds (coup du Tank). */
 	int32 WedgeHeroes(float ReachCm, float HalfAngleDeg, float Damage, float KnockbackMS);
 
 	/**
 	 * Explosion : héros (et ennemis si bHurtEnemies) dans le rayon. Credit = source des coups portés aux ennemis
-	 * (un héros : morts créditées à ce héros ; nul : l'ennemi lui-même, morts non créditées).
+	 * (un héros : morts créditées à ce héros ; nul : l'ennemi lui-même, morts non créditées). Le décor met à couvert ; la
+	 * montée des dégâts des vagues (DamageScale) ne vaut que pour les héros.
 	 */
 	void Blast(const FVector& Center, float RadiusCm, float Damage, bool bHurtEnemies, float KnockbackMS, AActor* Credit = nullptr);
 
@@ -366,7 +384,10 @@ private:
 	void CheckOutOfArena(float Dt);
 
 	void AcquireTarget();
-	FVector Separation() const;
+	FVector Separate(const FVector& Desired);
+	FBSTargetSelector TargetPicker;
+	FBSSeparation Crowd;
+	bool bCrowdKnown = false;
 	void ApplyDesiredVelocity(const FVector& Desired, float Dt);
 
 	void ApplySwell();

@@ -66,6 +66,30 @@ namespace
 		}
 	}
 
+	/** Objet `targeting` posé par-dessus Out ; une clé absente garde la valeur d'avant. */
+	void ReadTargeting(const TSharedPtr<FJsonObject>& Parent, FBSTargetingData& Out)
+	{
+		const TSharedPtr<FJsonObject>* Found = nullptr;
+		if (!Parent.IsValid() || !Parent->TryGetObjectField(TEXT("targeting"), Found) || !Found)
+		{
+			return;
+		}
+		ReadOptionalNumber(*Found, TEXT("threat_bonus"), Out.ThreatBonus);
+		ReadOptionalNumber(*Found, TEXT("threat_window"), Out.ThreatWindow);
+		ReadOptionalNumber(*Found, TEXT("switch_margin"), Out.SwitchMargin);
+		ReadOptionalNumber(*Found, TEXT("switch_cooldown"), Out.SwitchCooldown);
+		ReadOptionalNumber(*Found, TEXT("guard_threat_bonus"), Out.GuardThreatBonus);
+		ReadOptionalNumber(*Found, TEXT("guard_radius"), Out.GuardRadius);
+		ReadOptionalNumber(*Found, TEXT("damage_threat_bonus"), Out.DamageThreatBonus);
+		ReadOptionalNumber(*Found, TEXT("damage_half_life"), Out.DamageHalfLife);
+		TArray<FString> Locks;
+		if ((*Found)->TryGetStringArrayField(TEXT("lock_states"), Locks))
+		{
+			Out.bLockWindup = Locks.Contains(TEXT("WINDUP"));
+			Out.bLockActive = Locks.Contains(TEXT("ACTIVE"));
+		}
+	}
+
 	template <typename T>
 	bool ReadNumberArray(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, TArray<T>& Out, const FString& Where, TArray<FString>& Errors)
 	{
@@ -400,9 +424,34 @@ bool FBSGameDataLoader::ParseEnemyAI(const TSharedPtr<FJsonObject>& EnemiesJson,
 	ReadOptionalNumber(AI, TEXT("gravity_multiplier"), Out.GravityMultiplier);
 	ReadOptionalNumber(AI, TEXT("separation_distance"), Out.SeparationDistance);
 	ReadOptionalNumber(AI, TEXT("separation_gain"), Out.SeparationGain);
+	ReadOptionalNumber(AI, TEXT("separation_lookahead"), Out.SeparationLookahead);
 	if (!AI.IsValid())
 	{
 		return false;
+	}
+	ReadTargeting(AI, Out.Targeting);
+	Out.EliteTargeting = Out.Targeting;
+	const TSharedPtr<FJsonObject>* Elite = nullptr;
+	if (EnemiesJson->TryGetObjectField(TEXT("elite"), Elite) && Elite)
+	{
+		ReadTargeting(*Elite, Out.EliteTargeting);
+	}
+	const TSharedPtr<FJsonObject>* Cover = nullptr;
+	if (AI->TryGetObjectField(TEXT("area_cover"), Cover) && Cover)
+	{
+		ReadOptionalBool(*Cover, TEXT("enabled"), Out.AreaCover.bEnabled);
+		ReadOptionalNumber(*Cover, TEXT("origin_lift_m"), Out.AreaCover.OriginLift);
+		ReadOptionalNumber(*Cover, TEXT("target_lift_m"), Out.AreaCover.TargetLift);
+		ReadOptionalNumber(*Cover, TEXT("min_distance_m"), Out.AreaCover.MinDistance);
+		TArray<FString> ExemptNames;
+		if ((*Cover)->TryGetStringArrayField(TEXT("exempt_tags"), ExemptNames))
+		{
+			Out.AreaCover.ExemptTags.Reset();
+			for (const FString& ExemptName : ExemptNames)
+			{
+				Out.AreaCover.ExemptTags.Add(FName(*ExemptName));
+			}
+		}
 	}
 	ReadOptionalNumber(AI, TEXT("out_of_arena_y"), Out.OutOfArenaY);
 	ReadOptionalNumber(AI, TEXT("out_of_arena_delay"), Out.OutOfArenaDelay);
@@ -629,6 +678,13 @@ bool FBSGameDataLoader::ParseFeedback(const TSharedPtr<FJsonObject>& Json, FBSFe
 			}
 		}
 	}
+	const TSharedPtr<FJsonObject>* Readability = nullptr;
+	if (Json.IsValid() && Json->TryGetObjectField(TEXT("readability"), Readability) && Readability)
+	{
+		float Lights = static_cast<float>(Out.OrbLightsMax);
+		ReadOptionalNumber(*Readability, TEXT("projectile_lights_max"), Lights);
+		Out.OrbLightsMax = FMath::RoundToInt(Lights);
+	}
 	const TSharedPtr<FJsonObject> Telegraph = GetJsonObject(Json, TEXT("telegraph"), TEXT("feedback.json"), OutErrors);
 	const TSharedPtr<FJsonObject> Colors = GetJsonObject(Telegraph, TEXT("colors"), TEXT("feedback.json > telegraph"), OutErrors);
 	if (Colors.IsValid())
@@ -697,6 +753,11 @@ bool FBSGameDataLoader::LoadAll(const FString& DataDir, FBSGameData& OutData, TA
 	if (const TSharedPtr<FJsonObject> BossesJson = ReadJsonFile(DataDir / TEXT("bosses.json"), OutErrors))
 	{
 		ParseBossCommon(BossesJson, OutData.BossCommon, OutErrors);
+		// Un boss vise comme les ennemis (enemies.json, lu avant), avec ses réglages par-dessus
+		OutData.BossCommon.Targeting = OutData.EnemyAI.Targeting;
+		ReadTargeting(BossesJson, OutData.BossCommon.Targeting);
+		OutData.BossCommon.DecisionInterval = OutData.EnemyAI.DecisionInterval;
+		OutData.BossCommon.AreaCover = OutData.EnemyAI.AreaCover;
 		for (const FName& BossId : SliceBosses())
 		{
 			const TSharedPtr<FJsonObject> Boss = GetJsonObject(BossesJson, *BossId.ToString(), TEXT("bosses.json"), OutErrors);

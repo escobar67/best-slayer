@@ -27,6 +27,9 @@ bool FBSAaaHitConfig::Load(const FBSFlatJson& Feedback, const FBSFlatJson& Enemi
 	DecayS = Num(Feedback, TEXT("flash.decay_ms")) / 1000.f;
 	CritTime = Num(Feedback, TEXT("flash.crit_time_mult"));
 	Peak = Hex(TEXT("flash.peak_color"));
+	Hurt = Hex(TEXT("flash.hero_hurt"));
+	Burn = BSVfxMath::ToLinear(FBSRgb{1.f, 0.5f, 0.1f}); // `hero_hurt.gd > on_damage`, coup doux
+	HurtS = Num(Feedback, TEXT("flash.enemy_s"));
 	const auto RimNum = [&](const TCHAR* Key) { return Num(Feedback, *(FString(TEXT("rim")) + Key)); };
 	TimeMult = RimNum(TEXT(".hit_time_mult"));
 	Strength = RimNum(TEXT(".hit_strength"));
@@ -56,6 +59,18 @@ FBSAaaFlash FBSAaaFlash::Hit(const FBSAaaHitConfig& Config, const FLinearColor& 
 	F.Emission = bRimOnly ? 0.f : (bCrit ? Config.CritEmission : Config.Emission) * Mix;
 	F.Tail = BSVfxMath::Mix(AttackColor, Config.Hit, Config.Tint);
 	F.Peak = bPeak ? Config.Peak : F.Tail;
+	return F;
+}
+
+FBSAaaFlash FBSAaaFlash::Hurt(const FBSAaaHitConfig& Config, bool bBurn, float Mix)
+{
+	FBSAaaFlash F;
+	F.Age = 0.f;
+	F.HoldS = Config.HoldS;
+	F.DecayS = FMath::Max(Config.HurtS - Config.HoldS, 0.01f);
+	F.Strength = Config.CritStrength * Mix;
+	F.Emission = FBSAaaHitConfig::HurtBody * Mix;
+	F.Peak = F.Tail = bBurn ? Config.Burn : Config.Hurt;
 	return F;
 }
 

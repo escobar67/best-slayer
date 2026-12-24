@@ -147,6 +147,11 @@ bool FBSCombatFxConfig::Load(const FString& DataDirectory, FBSCombatFxConfig& Ou
 	Read(Sub(NumbersJson, TEXT("crit_pop")), TEXT("s"), N.CritPopS);
 	ReadColor(Sub(NumbersJson, TEXT("colors")), TEXT("physique"), N.Color);
 	ReadColor(Sub(NumbersJson, TEXT("colors")), TEXT("crit"), N.CritColor);
+	ReadColor(Sub(NumbersJson, TEXT("colors")), TEXT("feu"), N.Fire);
+	ReadColor(Sub(NumbersJson, TEXT("colors")), TEXT("foudre"), N.Lightning);
+	ReadColor(Sub(NumbersJson, TEXT("colors")), TEXT("faille"), N.Rift);
+	ReadColor(Sub(NumbersJson, TEXT("colors")), TEXT("reduced"), N.Reduced);
+	Read(NumbersJson, TEXT("reduced_ratio"), N.ReducedRatio);
 
 	// Traînées de lame du Fantassin : heroes/fantassin.json > vfx (`fantassin_fx.gd > slash`)
 	const TSharedPtr<FJsonObject> Vfx = Sub(ReadRoot(DataDirectory / TEXT("heroes/fantassin.json")), TEXT("vfx"));

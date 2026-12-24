@@ -21,6 +21,7 @@ public:
 	virtual void ImageStarts() {}
 	/** Entité que l'image ne connaît plus : effacée sans effet de disparition, elle est partie pendant la coupure. */
 	virtual void ForgetReplica(int32 Id) = 0;
+	/** Killer : emplacement du joueur qui l'a tuée ; 0 : aucun. */
 	virtual void KillReplica(int32 Id, int32 Killer, EBSNetKill How) = 0;
 	/** Position et cap au tick d'affichage ; Vel nulle après un saut (pas de course d'animation). */
 	virtual void PlaceReplica(int32 Id, const FVector& Pos, double Yaw, const FVector& Vel) = 0;
@@ -116,7 +117,7 @@ private:
 		int64 Tick = 0;
 		FBSNetHeroState State;
 	};
-	/** Coup ou mort dus à un autre joueur, en attente de l'heure d'affichage. */
+	/** Coup, mort ou sauvetage par la cape d'un autre joueur, en attente de l'heure d'affichage. */
 	struct FLate
 	{
 		int64 Tick = 0;
@@ -125,6 +126,8 @@ private:
 		int32 Id = 0;
 		FBSNetHit Hit;
 		int32 Killer = 0;
+		/** Emplacement du héros que sa cape sauve ; 0 : un coup ou une mort. */
+		int32 Saved = 0;
 		EBSNetKill How = EBSNetKill::Hit;
 	};
 	struct FHero

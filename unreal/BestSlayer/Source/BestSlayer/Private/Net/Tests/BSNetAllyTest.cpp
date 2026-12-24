@@ -175,6 +175,8 @@ namespace BSNetAllyImpl
 		int32 PressSeen = -1;
 		TArray<int32> HitsSeen;
 		int32 KillSeen = -1;
+		int32 KillerSeen = 0;
+		int32 BreathSeen = -1;
 		int32 GoneSeen = -1;
 		float LastHp = -1.f;
 
@@ -193,7 +195,8 @@ namespace BSNetAllyImpl
 			Follow.Step();
 		}
 		virtual void ShowHit(const FBSNetHit& Hit) override { HitsSeen.Add(Tick); }
-		virtual void KillReplica(int32 Id, int32 Killer, EBSNetKill How) override { KillSeen = Tick; }
+		virtual void KillReplica(int32 Id, int32 Killer, EBSNetKill How) override { KillSeen = Tick; KillerSeen = Killer; }
+		virtual void HeroAct(int32 HeroSlot, EBSNetHeroAct Act, const FBSNetValue& Arg) override { if (Act == EBSNetHeroAct::Breath) { BreathSeen = Tick; } }
 		virtual void RemoveReplica(int32 Id, bool bDying) override { GoneSeen = Tick; }
 	};
 
@@ -334,6 +337,7 @@ BS_TEST(FBSNetAllyImpactTest, "BestSlayer.NetAlly.ImpactWithGesture")
 						Hit.Attacker = bMine ? Me : Ally;
 						Hit.Amount = 50;
 						Line.Host.AddHit(Hit);
+						if (!bMine) { Line.Host.Push(FBSNetEvent(EBSNetEvent::Hero).Int(Ally).Int(static_cast<int32>(EBSNetHeroAct::Breath)).Int(0)); }
 						Line.Host.Kill(Foe, bMine ? -Me : -Ally, EBSNetKill::Hit);
 					}
 					if (Tick == Strike + 3) { Line.Host.Remove(Foe); }
@@ -352,6 +356,8 @@ BS_TEST(FBSNetAllyImpactTest, "BestSlayer.NetAlly.ImpactWithGesture")
 				const FScreen& Eyes = Line.Eyes;
 				BS_EQ("un seul coup vu", Eyes.HitsSeen.Num(), 1);
 				BS_TRUE("mort puis retrait", Eyes.KillSeen >= Eyes.HitsSeen[0] && Eyes.GoneSeen >= Eyes.KillSeen);
+				BS_EQ("le tueur est nommé par sa place", Eyes.KillerSeen, bMine ? Me : Ally);
+				if (!bMine) { BS_EQ("sa cape le sauve à la même image que le coup", Eyes.BreathSeen, Eyes.HitsSeen[0]); }
 				if (bMine)
 				{
 					BS_TRUE("mes coups n'attendent que le trajet", Eyes.HitsSeen[0] <= Strike + Line.Trip + 3);

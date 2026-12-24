@@ -106,6 +106,7 @@ BS_TEST(FBSMatchPlayTeamTest, "BestSlayer.Match.PlayTeam")
 BS_TEST(FBSMatchPlayTextsTest, "BestSlayer.Match.PlayTexts")
 {
 	BS_EQ("XP d'une Élite tardive", BSMatchPlay::KillXp(2.0, 8, 1.5), 24);
+	BS_EQ("arrondie avant l'Élite, comme dans Godot", BSMatchPlay::KillXp(1.0, 8, 1.5), 16);
 	BS_EQ("jamais zéro", BSMatchPlay::KillXp(0.0, 1, 1.0), 1);
 	BS_TRUE("temps", BSMatchPlay::ClockText(754.9) == FString(TEXT("12:34")));
 	BS_TRUE("secondes entamées comptées", BSMatchPlay::EventLine(TEXT("Convoi"), 23.2f) == FString(TEXT("Convoi  ·  24 s")));

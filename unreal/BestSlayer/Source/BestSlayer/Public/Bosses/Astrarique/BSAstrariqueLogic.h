@@ -26,6 +26,8 @@ namespace BSAstrariqueMath
 	BESTSLAYER_API bool InDialStage(int32 Index, int32 Stage);
 	/** Cadran : vrai si P est dans un quartier de l'étape Stage. */
 	BESTSLAYER_API bool DialHits(const FVector& P, const FVector& Center, float Start, int32 Sectors, float Radius, int32 Stage);
+	/** Axes (bissectrices) des quartiers qui frappent au temps Stage. */
+	BESTSLAYER_API TArray<FVector> DialDirs(float Start, int32 Sectors, int32 Stage);
 	/** Bord cassé (visuel) : part du rayon montrée à la plaque Plate, entre 1 − MaxInset et 1, stable d'une image à l'autre. */
 	BESTSLAYER_API float BrokenEdge(int32 Plate, float MaxInset);
 	/** Hachage visuel 0..1 d'un entier (hors du hasard de jeu). */

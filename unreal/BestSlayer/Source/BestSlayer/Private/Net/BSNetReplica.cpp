@@ -364,13 +364,13 @@ void FBSNetReplica::Apply(const FBSNetEvent& E, uint32 Tick, bool bLive)
 					Wait.Tick = Tick;
 					Wait.bKill = true;
 					Wait.Id = Victim->Id;
-					Wait.Killer = E.IntAt(1);
+					Wait.Killer = -E.IntAt(1);
 					Wait.How = static_cast<EBSNetKill>(E.IntAt(2));
 					Late.Add(Wait);
 					return;
 				}
 				ShowLate(0.0, Victim->Id);
-				View.KillReplica(Victim->Id, E.IntAt(1), static_cast<EBSNetKill>(E.IntAt(2)));
+				View.KillReplica(Victim->Id, FMath::Max(-E.IntAt(1), 0), static_cast<EBSNetKill>(E.IntAt(2)));
 			}
 		}
 		return;
@@ -413,6 +413,15 @@ void FBSNetReplica::Apply(const FBSNetEvent& E, uint32 Tick, bool bLive)
 			return;
 		}
 		const FHero* H = FindHero(Slot);
+		if (Act == EBSNetHeroAct::Breath && IsLate(Slot))
+		{
+			// Avec sa vie qui tombe à 1, pas avant
+			FLate Wait;
+			Wait.Tick = Tick;
+			Wait.Saved = Slot;
+			Late.Add(Wait);
+			return;
+		}
 		if (H && (Act == EBSNetHeroAct::Transform || Act == EBSNetHeroAct::Item || Act == EBSNetHeroAct::Pace || Act == EBSNetHeroAct::Breath || (Slot != PredictedSlot && !H->bPuppet)))
 		{
 			View.HeroAct(Slot, Act, E.Fields[2]);
@@ -471,6 +480,11 @@ void FBSNetReplica::ShowLate(double T, int32 OnlyId)
 			}
 			const FLate Due = Late[I];
 			Late.RemoveAt(I);
+			if (Due.Saved > 0)
+			{
+				View.HeroAct(Due.Saved, EBSNetHeroAct::Breath, FBSNetValue());
+				continue;
+			}
 			if (!Due.bKill)
 			{
 				View.ShowHit(Due.Hit);

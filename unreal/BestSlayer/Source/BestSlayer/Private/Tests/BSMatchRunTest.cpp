@@ -81,7 +81,7 @@ namespace
 		{
 			return Progress->RollStock(Slot, Rng, Count, MinRarity);
 		}
-		virtual void GiveItem(int32 Slot, const FBSItemDef& Item) override { Progress->GiveItem(Slot, Item); }
+		virtual bool GiveItem(int32 Slot, const FBSItemDef& Item) override { return Progress->GiveItem(Slot, Item); }
 		virtual TArray<FBSResourceAmount> RollChest(int32 Wave, int32 Slot) override { return Progress->RollDrops(Slot, TEXT("chest"), Wave); }
 		virtual void RewardWave(int32 Wave) override
 		{
@@ -316,6 +316,8 @@ BS_TEST(FBSMatchRunTwins, "BestSlayer.MatchRun.DoubleBoss")
 		BS_TRUE("le jumeau suit le premier", !First.bTwin && Twin.bTwin && First.Id == Twin.Id && First.bFinal == Twin.bFinal);
 		BS_NEAR("PV réduits du premier", First.HealthMult, 0.6f, 0.0001f);
 		BS_NEAR("mêmes réglages", Twin.Health * Twin.HealthMult, First.Health * First.HealthMult, 0.001f);
+		BS_EQ("XP au rang du boss", First.XpScale, First.bFinal ? 1 : i / 2 + 1);
+		BS_EQ("la même pour le jumeau", Twin.XpScale, First.XpScale);
 		BS_TRUE("ils ne pensent pas pareil", First.AISeed != Twin.AISeed);
 		BS_TRUE("ils ne naissent pas au même endroit", (First.At - Twin.At).Size() > 0.5);
 	}

@@ -166,7 +166,6 @@ protected:
 	virtual float KitDamageStat() const override { return Kit.DamageStat(); }
 	virtual float KitCritChance() const override { return Kit.CritChance(); }
 	virtual float KitCritDamage() const override { return Kit.CritDamage(); }
-	virtual bool KitPassesThrough() const override { return IsDashing() || Kit.IsLunging(); }
 	virtual float KitFastestSpeed() const override;
 
 private:

@@ -65,7 +65,8 @@ public:
 	/** Offre d'objets d'au moins MinRarity (vide : tirage normal). */
 	virtual void OpenRewardOffer(int32 Slot, const FString& MinRarity) = 0;
 	virtual TArray<FBSItemDef> DrawMerchantItems(int32 Slot, const FString& MinRarity, int32 Count, FBSGameRng& Rng) = 0;
-	virtual void GiveItem(int32 Slot, const FBSItemDef& Item) = 0;
+	/** Faux si le joueur ne peut plus porter cet objet (maximum atteint). */
+	virtual bool GiveItem(int32 Slot, const FBSItemDef& Item) = 0;
 	virtual TArray<FBSResourceAmount> RollChest(int32 Wave, int32 Slot) = 0;
 	/** Fin de vague du mode « tranche » : prime des vagues courtes (`currencies.json > sources.short_wave`). */
 	virtual void RewardWave(int32 Wave) = 0;
@@ -103,9 +104,11 @@ struct BESTSLAYER_API FBSMatchBossOrder
 	float Health = 0.f;
 	/** Multiplie ses PV, ceux du créneau comme les siens (mutateur Double Boss). */
 	float HealthMult = 1.f;
-	/** Jumeau d'un combat à plusieurs boss : sans entrée par la porte ni carte-titre. */
+	/** Jumeau d'un combat à plusieurs boss : il entre avec le premier, mais sans la porte ni la caméra. */
 	bool bTwin = false;
 	float DamageMult = 1.f;
+	/** XP × cette valeur : rang du boss de mi-parcours (1, 2…), 1 pour le boss final. */
+	int32 XpScale = 1;
 	/** Point au sol (repère Godot, m), si le boss n'arrive pas par une porte. */
 	FVector2D At = FVector2D(0.0, 0.0);
 	int32 AISeed = 0;
@@ -221,7 +224,7 @@ private:
 	{
 		return Host->DrawMerchantItems(Slot, MinRarity, Count, InRng);
 	}
-	virtual void GiveItem(int32 Slot, const FBSItemDef& Item) override { Host->GiveItem(Slot, Item); }
+	virtual bool GiveItem(int32 Slot, const FBSItemDef& Item) override { return Host->GiveItem(Slot, Item); }
 	virtual TArray<FBSAmbushEntry> ComposeDanger(int32 Wave, float BudgetMult, FBSGameRng& InRng) override;
 	virtual TArray<FBSResourceAmount> RollChest(int32 Wave, int32 Slot) override { return Host->RollChest(Wave, Slot); }
 	virtual void SpawnAmbush(const TArray<FBSAmbushEntry>& Entries, const TArray<FVector2D>& Positions) override;

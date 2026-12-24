@@ -4,6 +4,7 @@
 #include "BestSlayer.h"
 #include "Combat/BSCombatMath.h"
 #include "Combat/BSEnemyHit.h"
+#include "Combat/BSHitGeometry.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
@@ -31,6 +32,9 @@ namespace
 
 	/** Contacts gardés entre deux pas d'IA : un angle en donne deux ou trois. */
 	constexpr int32 EnemyBaseMaxContacts = 4;
+
+	/** Marge de recherche du cône du Tank (cm) : le corps d'un héros dépasse de sa position. */
+	constexpr float WedgeSearchMarginCm = 250.f;
 
 	FVector EnemyBaseFlat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }
 }
@@ -237,9 +241,10 @@ void ABSEnemyBase::StepAI(float Dt)
 		Desired = HasTarget() ? Think(Dt) : NoTarget(Dt);
 		break;
 	}
+	Desired = Separate(Desired);
 	if (Phase == EBSEnemyPhase::Move)
 	{
-		Desired = SkirtObstacles(Desired + Separation());
+		Desired = SkirtObstacles(Desired);
 	}
 	else
 	{
@@ -428,47 +433,68 @@ bool ABSEnemyBase::IsDecisionTick() const
 
 void ABSEnemyBase::AcquireTarget()
 {
-	// Partie courte : le héros le plus proche parmi les joueurs (le ciblage par menace F1 viendra avec la coop).
-	AActor* Best = nullptr;
-	float BestDist = TNumericLimits<float>::Max();
-	BSHeroRoster::ForEach(*this, [&](APawn& Pawn)
-	{
-		const float Dist = FVector::DistSquared(Pawn.GetActorLocation(), GetActorLocation());
-		if (Dist < BestDist)
-		{
-			BestDist = Dist;
-			Best = &Pawn;
-		}
-	});
-	Target = Best;
+	TArray<AActor*> Heroes;
+	TArray<FBSTargetCandidate> Candidates;
+	BSEnemyWorld::GatherTargets(*this, Heroes, Candidates);
+	TargetPicker.Cfg = AI.Targeting;
+	const int64 Chosen = TargetPicker.Pick(Candidates, AIClock());
+	const int32 Index = Candidates.IndexOfByPredicate([Chosen](const FBSTargetCandidate& Candidate) { return Candidate.Key == Chosen; });
+	Target = Index == INDEX_NONE ? nullptr : Heroes[Index];
 }
 
-FVector ABSEnemyBase::Separation() const
+void BSEnemyWorld::GatherTargets(const AActor& Seeker, TArray<AActor*>& OutHeroes, TArray<FBSTargetCandidate>& OutCandidates)
 {
-	// Ressort entre ennemis trop proches (enemies.json > ai > separation_distance, separation_gain).
-	const float MinDist = BSUnits::Meters(AI.SeparationDistance);
-	if (MinDist <= 0.f)
+	OutHeroes.Reset();
+	OutCandidates.Reset();
+	BSHeroRoster::ForEach(Seeker, [&](APawn& Pawn)
 	{
-		return FVector::ZeroVector;
-	}
-	FVector Push = FVector::ZeroVector;
-	const FVector Here = GetActorLocation();
-	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
+		const IBSHeroDamageable* Hero = Cast<IBSHeroDamageable>(&Pawn);
+		FBSTargetCandidate& Candidate = OutCandidates.AddDefaulted_GetRef();
+		Candidate.Key = Pawn.GetUniqueID();
+		Candidate.Slot = OutHeroes.Num();
+		Candidate.DistanceM = EnemyBaseFlat(Pawn.GetActorLocation() - Seeker.GetActorLocation()).Size() / BSUnits::CmPerMeter;
+		Candidate.bGuarding = Hero && Hero->IsHoldingGuard();
+		OutHeroes.Add(&Pawn);
+	});
+}
+
+bool BSEnemyWorld::CoveredFromArea(const UWorld* World, const FBSAreaCoverData& Cover, FName Tag, const FVector& Origin, const FVector& Feet)
+{
+	if (!World || !Cover.bEnabled || Cover.ExemptTags.Contains(Tag))
 	{
-		const ABSEnemyBase* Other = *It;
-		if (Other == this || Other->IsDead() || Other->IsFlying() != IsFlying())
-		{
-			continue;
-		}
-		const FVector Away = EnemyBaseFlat(Here - Other->GetActorLocation());
-		const float Dist = Away.Size();
-		if (Dist < MinDist && Dist > KINDA_SMALL_NUMBER)
-		{
-			Push += Away / Dist * (MinDist - Dist) / MinDist;
-		}
+		return false;
 	}
-	// Gain en 1/s × distance de séparation : même ordre de grandeur que separate.gd.
-	return Push * AI.SeparationGain * MinDist / 10.f;
+	const FVector From = Origin + FVector(0.0, 0.0, BSUnits::Meters(Cover.OriginLift));
+	const FVector To = Feet + FVector(0.0, 0.0, BSUnits::Meters(Cover.TargetLift));
+	if (FVector::Dist2D(From, To) < BSUnits::Meters(Cover.MinDistance))
+	{
+		return false;
+	}
+	FHitResult Hit;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSAreaCover), false);
+	return World->LineTraceSingleByObjectType(Hit, From, To, FCollisionObjectQueryParams(ECC_WorldStatic), Params) && !Hit.bStartPenetrating;
+}
+
+FVector ABSEnemyBase::Separate(const FVector& Desired)
+{
+	if (IsFlying() && Phase == EBSEnemyPhase::Active)
+	{
+		return Desired; // le piqué suit l'axe annoncé
+	}
+	if (IsDecisionTick() || !bCrowdKnown)
+	{
+		TArray<FVector> Neighbours;
+		for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
+		{
+			if (*It != this && !It->IsDead() && It->IsFlying() == IsFlying())
+			{
+				Neighbours.Add(It->GetActorLocation());
+			}
+		}
+		Crowd.Sense(GetActorLocation(), Neighbours, BSUnits::Meters(AI.SeparationDistance), AI.SeparationLookahead);
+		bCrowdKnown = true;
+	}
+	return Crowd.Apply(Desired, AI.SeparationGain);
 }
 
 void ABSEnemyBase::ApplyDesiredVelocity(const FVector& Desired, float Dt)
@@ -531,7 +557,6 @@ int32 ABSEnemyBase::SweepHeroes(const FVector& From, const FVector& To, float Ra
 	GetWorld()->SweepMultiByObjectType(Hits, From + Lift, To + Lift, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
 		FCollisionShape::MakeSphere(RadiusCm), Params);
 	TSet<AActor*> Done;
-	int32 Count = 0;
 	for (const FHitResult& Hit : Hits)
 	{
 		AActor* Actor = Hit.GetActor();
@@ -541,11 +566,11 @@ int32 ABSEnemyBase::SweepHeroes(const FVector& From, const FVector& To, float Ra
 			Done.Add(Actor);
 			if (HitHero(Actor, Damage, KnockbackMS, GetActorLocation(), false) > 0.f)
 			{
-				++Count;
+				return 1; // un bond ne frappe qu'un héros ; un coup esquivé laisse sa chance au suivant
 			}
 		}
 	}
-	return Count;
+	return 0;
 }
 
 int32 ABSEnemyBase::WedgeHeroes(float ReachCm, float HalfAngleDeg, float Damage, float KnockbackMS)
@@ -553,8 +578,10 @@ int32 ABSEnemyBase::WedgeHeroes(float ReachCm, float HalfAngleDeg, float Damage,
 	TArray<FOverlapResult> Overlaps;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSEnemyWedge), false, this);
 	const FVector Center = GetActorLocation();
+	// Recherche large (le corps d'un héros au bord du cône compte), puis chaque héros est jugé sur la forme exacte
 	GetWorld()->OverlapMultiByObjectType(Overlaps, Center, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
-		FCollisionShape::MakeSphere(ReachCm), Params);
+		FCollisionShape::MakeSphere(ReachCm + WedgeSearchMarginCm), Params);
+	const FVector FeetM = GetFeet() / BSUnits::CmPerMeter;
 	const FVector Fwd = Forward();
 	TSet<AActor*> Done;
 	int32 Count = 0;
@@ -566,7 +593,12 @@ int32 ABSEnemyBase::WedgeHeroes(float ReachCm, float HalfAngleDeg, float Damage,
 			continue;
 		}
 		Done.Add(Actor);
-		if (BSEnemyRules::InWedge(Fwd, Actor->GetActorLocation() - Center, ReachCm, HalfAngleDeg))
+		float HeroRadiusCm = 0.f;
+		float HeroHalfCm = 0.f;
+		Actor->GetSimpleCollisionCylinder(HeroRadiusCm, HeroHalfCm);
+		const FVector HeroFeetM = (Actor->GetActorLocation() - FVector(0.0, 0.0, HeroHalfCm)) / BSUnits::CmPerMeter;
+		if (BSHitGeometry::WedgeHits(FeetM, Fwd, ReachCm / BSUnits::CmPerMeter, HalfAngleDeg, BSEnemyRules::WedgeMinZM, BSEnemyRules::WedgeMaxZM, HeroFeetM,
+			HeroRadiusCm / BSUnits::CmPerMeter, 2.f * HeroHalfCm / BSUnits::CmPerMeter))
 		{
 			Count += HitHero(Actor, Damage, KnockbackMS, Center, false) > 0.f ? 1 : 0;
 		}
@@ -580,6 +612,7 @@ void ABSEnemyBase::Blast(const FVector& Center, float RadiusCm, float Damage, bo
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSEnemyBlast), false, this);
 	GetWorld()->OverlapMultiByObjectType(Overlaps, Center, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
 		FCollisionShape::MakeSphere(RadiusCm), Params);
+	const FVector Ground = Center - FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 	TSet<AActor*> Done;
 	for (const FOverlapResult& Overlap : Overlaps)
 	{
@@ -589,13 +622,20 @@ void ABSEnemyBase::Blast(const FVector& Center, float RadiusCm, float Damage, bo
 			continue;
 		}
 		Done.Add(Actor);
+		float BodyRadiusCm = 0.f;
+		float BodyHalfCm = 0.f;
+		Actor->GetSimpleCollisionCylinder(BodyRadiusCm, BodyHalfCm);
+		if (BSEnemyWorld::CoveredFromArea(GetWorld(), AI.AreaCover, NAME_None, Ground, Actor->GetActorLocation() - FVector(0.0, 0.0, BodyHalfCm)))
+		{
+			continue;
+		}
 		if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Actor))
 		{
 			if (bHurtEnemies && !Enemy->IsDead() && !Enemy->IsInvulnerableNow())
 			{
 				// Godot passe par Combat.hit : la résistance de la victime compte, son armure seulement si le coup est physique (F1)
 				const bool bPhysical = Data.DamageType.IsNone() || Data.DamageType == TEXT("physique");
-				const float Resolved = static_cast<float>(BSCombatMath::ResolveDamage(Damage, 1.f, false, 2.f,
+				const float Resolved = static_cast<float>(BSCombatMath::ResolveDamage(Damage / FMath::Max(DamageScale, 0.01f), 1.f, false, 2.f,
 					Enemy->Data.GetResistance(Data.DamageType), Enemy->Data.Armor, bPhysical));
 				Enemy->ApplyResolvedHit(Resolved, KnockbackMS, Center, true, Credit ? Credit : this);
 			}
@@ -624,13 +664,18 @@ int32 ABSEnemyBase::ReceiveHeroHit(const FBSHitPacket& Packet)
 
 float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVector& From, bool bArea, AActor* Source)
 {
-	if (IsDead() || Phase == EBSEnemyPhase::Spawn || IsInvulnerableNow())
+	if (IsDead() || IsInvulnerableNow())
 	{
 		return 0.f;
 	}
 	const float Incoming = IncomingMultiplier(From, bArea); // lu une fois : un coup paré ne sonne qu'une fois (E07)
 	const float Applied = FMath::Min(Damage * Incoming, Health);
 	Health -= Applied;
+	if (IsHero(Source))
+	{
+		TargetPicker.Cfg = AI.Targeting;
+		TargetPicker.RecordHit(Source->GetUniqueID(), AIClock(), Damage * Incoming);
+	}
 
 	const float KR = Data.KnockbackResist;
 	const FVector Away = EnemyBaseFlat(GetActorLocation() - From).GetSafeNormal();
@@ -684,10 +729,6 @@ bool ABSEnemyBase::InterruptWindup(AActor* Source)
 
 void ABSEnemyBase::Stun(float Seconds)
 {
-	if (!CanBeStunned())
-	{
-		return;
-	}
 	if (IsDead() || Seconds <= 0.f)
 	{
 		return;

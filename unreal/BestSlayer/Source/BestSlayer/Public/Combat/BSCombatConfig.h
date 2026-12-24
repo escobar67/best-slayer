@@ -92,6 +92,8 @@ struct BESTSLAYER_API FBSCombatConfig
 
 	// --- heroes/<id>.json > stats ---
 	float MoveSpeed = 0.f;
+	/** Vitesse sans aucun bonus : la sortie de percée ne glisse pas plus loin avec des bottes (`hero_rush.gd`). 0 : MoveSpeed. */
+	float BaseMoveSpeed = 0.f;
 	float DashCooldown = 0.f;
 
 	// --- hero_controller.json ---

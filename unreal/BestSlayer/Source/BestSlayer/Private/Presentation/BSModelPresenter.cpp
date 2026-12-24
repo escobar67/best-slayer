@@ -18,12 +18,14 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Hero/BSHeroCharacter.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Presentation/BSBladePresenter.h"
 #include "Presentation/BSClipAnimInstance.h"
 #include "Presentation/BSClipRules.h"
 #include "Presentation/BSPresentationData.h"
 #include "Presentation/BSRosterPresenter.h"
+#include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxWorld.h"
 
 static_assert(static_cast<int32>(EBSEnemyPhase::Dead) == BSClipRules::EnemyDead, "BSClipRules::EEnemyPhase doit suivre EBSEnemyPhase");
@@ -357,9 +359,47 @@ void UBSModelPresenter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+void UBSModelPresenter::TintOverlay()
+{
+	const int32 Mode = static_cast<int32>(BSVfxDanger::Mode());
+	if (Mode == OverlayMode)
+	{
+		return;
+	}
+	const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(GetOwner());
+	const ABSBossBase* Boss = Cast<ABSBossBase>(GetOwner());
+	const UBSGameDataSubsystem* Data = PresenterGameData(this);
+	const FLinearColor* Raw = nullptr;
+	const UMaterialInterface* Parent = nullptr;
+	if (Data && Enemy)
+	{
+		Raw = Data->GetData().Feedback.TelegraphColors.Find(Enemy->EnemyId);
+		Parent = Enemy->TelegraphOverlay;
+	}
+	else if (Data && Boss)
+	{
+		const FBSBossData* Found = Data->FindBoss(Boss->BossId);
+		Raw = Found ? &Found->TelegraphColor : nullptr;
+		Parent = Boss->TelegraphOverlay;
+	}
+	if (!Raw || !Parent)
+	{
+		OverlayMode = Mode; // héros, ou corps sans annonce : rien à teinter
+		return;
+	}
+	const ACharacter* Character = Cast<ACharacter>(GetOwner());
+	UMaterialInstanceDynamic* Worn = Character ? Cast<UMaterialInstanceDynamic>(Character->GetMesh()->GetOverlayMaterial()) : nullptr;
+	if (Worn && Worn->Parent == Parent) // le liseré d'un coup peut occuper la place : on réessaie à l'image suivante
+	{
+		Worn->SetVectorParameterValue(TEXT("Color"), BSVfxDanger::Seen(*Raw));
+		OverlayMode = Mode;
+	}
+}
+
 void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	TintOverlay();
 	if (!Anim())
 	{
 		return;

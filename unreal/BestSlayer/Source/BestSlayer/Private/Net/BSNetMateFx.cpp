@@ -18,7 +18,6 @@ void BSNetMateFx::Follow(ACharacter& Ally, UBSMatchHeroRig& Rig, const FBSNetCon
 	UWorld* World = Ally.GetWorld();
 	if (!World) { return; }
 	Rig.SetAside(Rules.AllySoundDb);
-	Rig.FollowToldDeaths();
 	ABSVfxWorld::Accompany(*World, Ally, Rules.AllyFxShare);
 	UBSPvpFighterEcho::Attach(Ally, Rig);
 }

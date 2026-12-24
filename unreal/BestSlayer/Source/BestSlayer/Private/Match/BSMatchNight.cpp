@@ -22,6 +22,7 @@
 #include "MaterialTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
+#include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace
@@ -278,7 +279,7 @@ void ABSMatchNight::TickLamps(float Dt)
 		const float Warn = Boss ? Boss->GetWindupAmount() : (Enemy ? Enemy->GetTelegraphAmount() : 0.f);
 		const float Big = Boss ? 2.f : 1.f;
 		Lamps[i]->SetWorldLocation(F->Actor->GetActorLocation() + FVector(0.f, 0.f, MatchNightFoeZ - 90.f));
-		Lamps[i]->SetLightColor(GlowOf(*F->Actor));
+		Lamps[i]->SetLightColor(BSVfxDanger::Seen(GlowOf(*F->Actor)));
 		Lamps[i]->SetAttenuationRadius(Tuning.EnemyGlowRangeCm * Big);
 		Lamps[i]->SetIntensity(Tuning.EnemyGlow(Warn) * CandelaPerEnergy * L.Level * K * Big);
 	}

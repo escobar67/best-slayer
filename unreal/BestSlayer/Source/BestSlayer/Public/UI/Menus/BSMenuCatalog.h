@@ -201,6 +201,8 @@ namespace BSMenuCatalog
 	BESTSLAYER_API bool Build(const FBSMenuFiles& Files, const FBSMenuAvailability& Available, FBSMenuCatalog& Out, TArray<FString>& Errors);
 	/** Contenu réellement jouable dans Unreal aujourd'hui : le Fantassin sur La Fonderie, FinalWave vagues puis le boss. */
 	BESTSLAYER_API FBSMenuAvailability ShortRun(int32 FinalWave = 3);
+	/** Version publiée : ni Entraînement, ni duel d'essai de l'observatoire, qui passe par lui. */
+	BESTSLAYER_API void HideTestEntries(FBSMenuAvailability& Open);
 	/** Partie complète : les quatre héros, les deux modes solo, et les arènes que le jeu Unreal sait construire. */
 	BESTSLAYER_API FBSMenuAvailability FullGame(const TArray<FString>& Maps);
 	/** Indice d'un choix (0 s'il manque). */

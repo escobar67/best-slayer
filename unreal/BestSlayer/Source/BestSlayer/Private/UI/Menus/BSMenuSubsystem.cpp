@@ -221,7 +221,7 @@ bool UBSMenuSubsystem::EnsureReady()
 		const UBSMatchFeed* Feed = LiveFeed();
 		const int32 FinalWave = Feed != nullptr && Feed->GetFinalWave() > 0 ? Feed->GetFinalWave() : 3;
 		FBSMenuAvailability Open = IsFullGame() ? BSMenuCatalog::FullGame(BSArenaStage::Known()) : BSMenuCatalog::ShortRun(FinalWave);
-		if (!BSPractice::Available(UE_BUILD_SHIPPING != 0)) { Open.HiddenEntries.AddUnique(TEXT("practice")); }
+		if (!BSPractice::Available(UE_BUILD_SHIPPING != 0)) { BSMenuCatalog::HideTestEntries(Open); }
 		if (!OnOnlineRequest().IsBound()) { Open.HiddenEntries.AddUnique(TEXT("online")); }
 		bCatalogOk = bFiles && BSMenuCatalog::Build(Files, Open, Catalog, Errors);
 		for (const FString& Error : Errors)
@@ -818,7 +818,11 @@ void UBSMenuSubsystem::Open(EBSMenuScreenKind Kind)
 		break;
 	}
 	case EBSMenuScreenKind::Credits: Push(Kind, MakeShared<FBSMenuCredits>(Catalog)); break;
-	case EBSMenuScreenKind::Records: Push(Kind, MakeShared<FBSMenuRecords>(Catalog, Profile)); break;
+	case EBSMenuScreenKind::Records:
+		// Relu à chaque ouverture : une partie a pu accomplir un objectif ou gagner un titre depuis
+		Profile = BSMenuDataLoader::LoadProfile();
+		Push(Kind, MakeShared<FBSMenuRecords>(Catalog, Profile));
+		break;
 	case EBSMenuScreenKind::Guide: Push(Kind, MakeShared<FBSMenuGuide>(Catalog, HeroId(), Overlay.IsValid() && Overlay->Workshop.IsOpen())); break;
 	case EBSMenuScreenKind::Online: OpenOnline(); break;
 	case EBSMenuScreenKind::Reconnect: SetReconnect(true, 30.f); break;
@@ -1055,6 +1059,10 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 	{
 		OpenTraining(Id == TEXT("practice"));
 	}
+	else if (Id == TEXT("court"))
+	{
+		OpenCourt();
+	}
 	else if (Id == TEXT("versus"))
 	{
 		OpenVersus();
@@ -1087,6 +1095,16 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 	else if (Id == TEXT("replay_run"))
 	{
 		ReplayRun(FCString::Atoi(*Event.Arg));
+	}
+	else if (Id == TEXT("next_title"))
+	{
+		UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
+		if (Kept != nullptr && Kind == EBSMenuScreenKind::Records && Stack.Num() > 0)
+		{
+			Kept->GetStore().EquipNextTitle();
+			Profile = BSMenuDataLoader::LoadProfile();
+			static_cast<FBSMenuRecords&>(*Stack.Last().Screen).SetProfile(Profile);
+		}
 	}
 	else if (Id == TEXT("copy_seed"))
 	{
@@ -1348,6 +1366,16 @@ void UBSMenuSubsystem::OpenTraining(bool bPractice)
 	}
 	Leave(BSMenuLoading::ForPlace(Catalog.Texts.Get(bPractice ? TEXT("menu.practice") : TEXT("menu.tutorial"))),
 		UGameplayStatics::GetCurrentLevelName(GetWorld(), true), Options);
+}
+
+void UBSMenuSubsystem::OpenCourt()
+{
+	BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
+	Session.bFullGame = true;
+	Session.bSkipHome = true;
+	const FString Level = BSArenaStage::LevelOf(TEXT("astres_morts"));
+	Leave(BSMenuLoading::ForPlace(Catalog.Texts.Get(TEXT("menu.court"))),
+		FPackageName::DoesPackageExist(Level) ? Level : UGameplayStatics::GetCurrentLevelName(GetWorld(), true), BSMenuTravel::CourtOptions(Profile.Last.Hero));
 }
 
 void UBSMenuSubsystem::OpenVersus()

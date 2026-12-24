@@ -285,6 +285,25 @@ BS_TEST(FBSAstrariqueDialTest, "BestSlayer.Bosses.Astrarique.DialBlastsLitQuarte
 	BS_PASS;
 }
 
+BS_TEST(FBSAstrariqueDialDirsTest, "BestSlayer.Bosses.Astrarique.DialBurstsOnlyWhereItHits")
+{
+	const FVector Center(100.f, -40.f, 0.f);
+	for (const int32 Sectors : {4, 6})
+	{
+		for (int32 Stage = 0; Stage < 2; ++Stage)
+		{
+			const TArray<FVector> Dirs = BSAstrariqueMath::DialDirs(0.7f, Sectors, Stage);
+			BS_EQ("Un quartier sur deux", Dirs.Num(), Sectors / 2);
+			for (const FVector& Dir : Dirs)
+			{
+				BS_TRUE("L'axe d'une détonation frappe", BSAstrariqueMath::DialHits(Center + Dir * 700.f, Center, 0.7f, Sectors, 1400.f, Stage));
+				BS_FALSE("Jamais dans un quartier sûr", BSAstrariqueMath::DialHits(Center + Dir * 700.f, Center, 0.7f, Sectors, 1400.f, 1 - Stage));
+			}
+		}
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSAstrariqueTraumaTest, "BestSlayer.Bosses.Astrarique.ShakeFallsWithDistance")
 {
 	BS_NEAR("Au centre", BSAstrariqueMath::FeltTrauma(0.6f, 30.f, 0.f, 0.15f), 0.6, 1e-5);
