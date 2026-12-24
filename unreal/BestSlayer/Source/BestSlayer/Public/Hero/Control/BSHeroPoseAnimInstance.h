@@ -3,6 +3,7 @@
 #include "BonePose.h"
 #include "CoreMinimal.h"
 #include "Hero/Control/BSHeroCape.h"
+#include "Hero/Control/BSHeroCloth.h"
 #include "Hero/Control/BSHeroEntranceRules.h"
 #include "Presentation/BSClipAnimInstance.h"
 #include "Templates/SharedPointer.h"
@@ -13,6 +14,9 @@ struct FBSHeroPoseSetup
 {
 	FBSHeroEntranceConfig Entrance;
 	FBSHeroCapeConfig Cape;
+	/** Étoffe complète (Data/etoffes.json) et vent de l'arène ; sans ses os dans le modèle, Cape prend le relais. */
+	FBSHeroClothConfig Cloth;
+	FBSClothWind Wind;
 	/** Clips des mises en scène ; gardés en vie par UBSHeroPoseAnimInstance::EntranceClips. */
 	TMap<FString, const UAnimSequence*> Clips;
 	/** Bras gauche tenu sous la cape (Fantassin). */
@@ -69,6 +73,9 @@ private:
 	FBSPoseFrame HeroFrame;
 	FBSHeroSequencePose SequencePose;
 	FBSHeroCape Cape;
+	FBSHeroCloth Cloth;
+	/** Le geste en cours fait claquer l'étoffe (coup final, dash offensif, ultime). */
+	bool bWhip = false;
 	FBSHeroCapeArm CapeArm;
 	int32 SeenSerial = 0;
 	/** Dernière pose de séquence montrée, et pose dont part le fondu de la suivante (vide : les clips du jeu). */

@@ -1,0 +1,186 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Hero/Common/BSFlatJson.h"
+#include "Hero/Control/BSHeroPoseMath.h"
+
+/** Capsule du corps qui repousse l'étoffe : du haut de Bone à To (squelette au repos). Mètres. */
+struct BESTSLAYER_API FBSClothCollider
+{
+	FString Bone, To;
+	float RadiusM = 0.08f;
+};
+
+/** Une chaîne d'os d'étoffe : ses os de haut en bas, et ses points au repos (gauche, derrière, haut ; mètres). */
+struct BESTSLAYER_API FBSClothChain
+{
+	TArray<FString> Bones;
+	TArray<FVector> Points;
+};
+
+/** Nappe : chaînes voisines deux à deux, tissu tendu entre elles. */
+struct BESTSLAYER_API FBSClothSheet
+{
+	TArray<FBSClothChain> Chains;
+	/** La dernière chaîne est voisine de la première : l'étoffe fait le tour. */
+	bool bClosed = false;
+	/** Rappel vers la coupe d'origine, par os (1/s²). */
+	TArray<float> Stiffness;
+	/** Écart toléré entre deux chaînes voisines, en part de leur écart au repos. */
+	float SpreadMin = 0.6f;
+	float SpreadMax = 1.06f;
+};
+
+/** Vent de l'arène (`Data/etoffes.json > wind > <carte>`, sinon « default »). */
+struct BESTSLAYER_API FBSClothWind
+{
+	FVector Dir = FVector(1.0, 0.0, 0.0);
+	float SpeedMs = 0.f;
+	float GustMs = 0.f;
+	float GustS = 4.f;
+	float UpdraftMs = 0.f;
+
+	void Load(const FBSFlatJson& File, const FString& MapId);
+	/** Vent (m/s) à l'instant TimeS : une rafale est une montée franche puis une longue retombée, jamais un va-et-vient. */
+	FVector At(double TimeS, double Phase) const;
+};
+
+/** Étoffes d'un héros (`Data/etoffes.json > heroes > <id>`). */
+struct BESTSLAYER_API FBSHeroClothConfig
+{
+	bool bEnabled = false;
+	TArray<FBSClothSheet> Sheets;
+	TArray<FBSClothCollider> Colliders;
+	/** Clips dont la fin du geste fait claquer l'étoffe. */
+	TArray<FString> WhipClips;
+	float Gravity = 9.8f;
+	float Damping = 2.f;
+	float Drag = 1.f;
+	float Lift = 1.f;
+	float Ripple = 0.5f;
+	float Inertia = 0.5f;
+	float Billow = 1.f;
+	float Whip = 1.f;
+	float EchoS = 0.f;
+	float HemWeight = 1.f;
+	float ThicknessM = 0.02f;
+	float MaxSwingDeg = 100.f;
+	float TeleportM = 2.5f;
+
+	void Load(const FBSFlatJson& File, const FString& HeroId);
+	/** Tous les os que le modèle doit avoir. */
+	TArray<FString> BoneNames() const;
+};
+
+/**
+ * Étoffe vivante des héros : nappes de chaînes d'os tenues au corps par le haut, simulées dans le monde, en mètres. Pas
+ * fixe de 1/120 s (même geste à 30 et à 144 images/s) ; longueurs exactes, écart borné entre chaînes voisines, corps et
+ * sol infranchissables. Présentation seulement : ne lit ni n'écrit rien du jeu.
+ */
+class BESTSLAYER_API FBSHeroCloth
+{
+public:
+	/** Faux si l'étoffe est coupée ou si le modèle n'a pas tous ses os (MissingBones les nomme). */
+	bool Setup(const FBSPoseSkeleton& InSkeleton, const FBSPoseFrame& InFrame, const FBSHeroClothConfig& InConfig, float InPhase);
+	bool IsActive() const { return Chains.Num() > 0; }
+	const TArray<FString>& MissingBones() const { return Missing; }
+	/**
+	 * Avance l'étoffe et écrit la rotation de ses os dans Locals. World : modèle → monde (mètres). bWhip : un coup qui
+	 * claque est en cours.
+	 */
+	void Tick(float Dt, const FBSPoseBone& World, const FBSClothWind& Wind, bool bWhip, TArray<FBSPoseBone>& Locals);
+	/** Repart de la pose animée (réapparition, changement de modèle). */
+	void Reset() { bStarted = false; }
+	/** Points simulés (monde, mètres), chaîne après chaîne, attaches comprises. */
+	TArray<FVector> Points() const;
+	/** Plus grande pénétration d'un point dans le corps au dernier pas (m), pour les tests. */
+	double DeepestM() const;
+
+	static constexpr double StepS = 1.0 / 120.0;
+
+private:
+	struct FJoint
+	{
+		int32 Bone = -1;
+		/** Direction au repos (repère de l'os) et longueur (m) jusqu'au point suivant. */
+		FVector Along = FVector::ZeroVector;
+		double LengthM = 0.0;
+		double Stiffness = 0.0;
+	};
+	struct FChain
+	{
+		int32 Sheet = 0;
+		int32 Parent = -1;
+		/** Premier point ; la chaîne en a Joints.Num() + 1. */
+		int32 First = 0;
+		TArray<FJoint> Joints;
+		/** Attache au début et à la fin de l'image (repère centré sur le héros). */
+		FVector AnchorA = FVector::ZeroVector;
+		FVector AnchorB = FVector::ZeroVector;
+		FBSPoseQuat TurnA;
+		FBSPoseQuat TurnB;
+		FVector AnchorVel = FVector::ZeroVector;
+	};
+	/** Deux points voisins de chaînes voisines. */
+	struct FLink
+	{
+		int32 A = 0;
+		int32 B = 0;
+		double MinM = 0.0;
+		double MaxM = 0.0;
+		/** Tient la largeur entre deux chaînes non voisines : pas de tissu direct entre elles. */
+		bool bWide = false;
+	};
+	struct FCapsule
+	{
+		int32 Bone = -1;
+		FVector A = FVector::ZeroVector;
+		FVector B = FVector::ZeroVector;
+		double RadiusM = 0.0;
+		FVector StartA = FVector::ZeroVector;
+		FVector StartB = FVector::ZeroVector;
+		FVector EndA = FVector::ZeroVector;
+		FVector EndB = FVector::ZeroVector;
+		FVector NowA = FVector::ZeroVector;
+		FVector NowB = FVector::ZeroVector;
+	};
+
+	void Place(const FBSPoseBone& World, const TArray<FBSPoseBone>& Locals);
+	void Start(const TArray<FBSPoseBone>& Locals);
+	void Step(double U, const FBSClothWind& Wind, bool bWhip);
+	void Constrain(const TArray<FBSPoseQuat>& Turns);
+	/** Déplacement qui sort P du corps ; nul s'il est dehors. */
+	FVector PushOut(const FVector& P, int32 I, int32 J) const;
+	FVector NormalAt(const FChain& Chain, int32 J) const;
+	void Write(double Blend, const FBSPoseBone& World, TArray<FBSPoseBone>& Locals) const;
+
+	FBSPoseSkeleton Skeleton;
+	FBSPoseFrame Frame;
+	FBSHeroClothConfig Config;
+	TArray<FChain> Chains;
+	TArray<FLink> Links;
+	TArray<FCapsule> Capsules;
+	/** Rayon de chaque capsule pour chaque point (points x capsules). */
+	TArray<double> Clear;
+	TArray<FString> Missing;
+	/** Points : position, position d'avant, vitesse (repère centré sur le héros, axes du monde). */
+	TArray<FVector> X;
+	TArray<FVector> Old;
+	TArray<FVector> V;
+	/** Voisins de chaque point sur les chaînes d'à côté (−1 : bord). */
+	TArray<int32> SideA;
+	TArray<int32> SideB;
+	/** Vitesse du corps, une valeur par pas : l'étoffe la ressent EchoS plus tard. */
+	TArray<FVector> BodyVel;
+	int32 VelHead = 0;
+	FVector Felt = FVector::ZeroVector;
+	FVector Eased = FVector::ZeroVector;
+	FVector FrameVel = FVector::ZeroVector;
+	FVector LastPos = FVector::ZeroVector;
+	double FloorZ = 0.0;
+	double DebtS = 0.0;
+	double TimeS = 0.0;
+	double WaveTurns = 0.0;
+	double Phase = 0.0;
+	bool bStarted = false;
+};

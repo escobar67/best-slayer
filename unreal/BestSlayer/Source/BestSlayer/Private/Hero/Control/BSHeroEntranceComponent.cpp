@@ -1,14 +1,17 @@
 #include "Hero/Control/BSHeroEntranceComponent.h"
 
 #include "Animation/AnimSequence.h"
+#include "Arena/BSArenaStage.h"
 #include "BestSlayer.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Control/BSHeroPoseAnimInstance.h"
 #include "Match/BSMatchHeroRig.h"
+#include "Misc/Paths.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Presentation/BSPresentationData.h"
 
@@ -24,6 +27,42 @@ namespace
 	constexpr double HeroShowBuriedM = -0.05;
 	/** Le corps s'éloigne de sa capsule (chute, glissade) : ses limites d'affichage suivent. */
 	constexpr float HeroShowBoundsScale = 6.f;
+
+	/** Arène posée dans le niveau ; vide au hub et dans les cartes d'essai. */
+	FString HeroArenaId(UWorld* World)
+	{
+		for (TActorIterator<AActor> It(World); It; ++It)
+		{
+			FBSArenaStage Stage;
+			if (BSArenaStage::Describe(*It, Stage)) { return Stage.MapId; }
+		}
+		return FString();
+	}
+
+	/** Étoffe et vent, valeurs d'Unreal seulement (Data/etoffes.json) ; fichier ou héros absent : rien ne change. */
+	void LoadHeroCloth(const FString& Hero, const USkeletalMeshComponent& Mesh, FBSHeroPoseSetup& Out)
+	{
+		FBSFlatJson File;
+		TArray<FString> Errors;
+		const FString Path = FPaths::ProjectDir() / TEXT("Data/etoffes.json");
+		if (!FPaths::FileExists(Path)) { return; }
+		if (!BSFlatJsonLoader::LoadFile(Path, File, Errors))
+		{
+			for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Error, TEXT("%s"), *Error); }
+			return;
+		}
+		Out.Cloth.Load(File, Hero);
+		Out.Wind.Load(File, HeroArenaId(Mesh.GetWorld()));
+		int32 Lost = 0;
+		for (const FString& Bone : Out.Cloth.BoneNames())
+		{
+			if (Mesh.GetBoneIndex(FName(*Bone)) == INDEX_NONE) { ++Lost; }
+		}
+		if (Out.Cloth.bEnabled && Lost > 0)
+		{
+			UE_LOG(LogBestSlayer, Warning, TEXT("Étoffe de %s : %d os absents du modèle, elle reste raide. Relancer prepare-models.ps1 puis import_models.py."), *Hero, Lost);
+		}
+	}
 
 	/** Clip du modèle, tel quel ou issu de la banque ou du kit ; les données disent « idle » pour l'attente du modèle. */
 	UAnimSequence* FindHeroShowClip(const FBSModelEntry& Model, const FString& Name)
@@ -122,6 +161,7 @@ void UBSHeroEntranceComponent::SeatAnimation(const FBSFlatJson& HeroJson)
 	Built->Entrance = Config;
 	Built->Cape.Load(HeroJson);
 	Built->bCapeArm = Built->Cape.bEnabled;
+	LoadHeroCloth(HeroId.ToString(), *Mesh, *Built);
 	// Décalage des rafales propre à chaque héros : deux capes voisines ne battent pas ensemble
 	Built->GustPhase = static_cast<float>(GetOwner()->GetUniqueID() % 64) * 0.1f;
 	TArray<UAnimSequence*> Used;

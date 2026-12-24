@@ -42,6 +42,8 @@ void FBSHeroPoseProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSecon
 		{
 			MeshToWorld = Mesh->GetComponentTransform();
 		}
+		const UAnimSequence* Playing = Hero->GetCurrentClip();
+		bWhip = HeroSetup.IsValid() && Playing && HeroSetup->Cloth.WhipClips.Contains(Playing->GetName());
 	}
 }
 
@@ -73,7 +75,11 @@ void FBSHeroPoseProxy::Rebuild(const FCompactPose& Pose)
 	SequencePose.Reset(HeroBones, HeroFrame);
 	CapeArm = FBSHeroCapeArm();
 	CapeArm.Bind(HeroBones);
-	Cape.Setup(HeroBones, HeroFrame, HeroSetup->Cape, HeroSetup->GustPhase);
+	Cape = FBSHeroCape();
+	if (!Cloth.Setup(HeroBones, HeroFrame, HeroSetup->Cloth, HeroSetup->GustPhase))
+	{
+		Cape.Setup(HeroBones, HeroFrame, HeroSetup->Cape, HeroSetup->GustPhase);
+	}
 	Shown.Reset();
 	Origin.Reset();
 }
@@ -171,6 +177,14 @@ bool FBSHeroPoseProxy::Evaluate(FPoseContext& Output)
 		World.Pos = World.Pos * 0.01;
 		World.Scale *= 0.01;
 		Cape.Tick(StepS, World, Locals);
+	}
+	// En tout dernier : l'étoffe suit et contourne le corps tel qu'il sera affiché
+	if (Cloth.IsActive())
+	{
+		FBSPoseBone World = HeroPoseBoneOf(MeshToWorld);
+		World.Pos = World.Pos * 0.01;
+		World.Scale *= 0.01;
+		Cloth.Tick(StepS, World, HeroSetup->Wind, bWhip, Locals);
 	}
 	for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
 	{
