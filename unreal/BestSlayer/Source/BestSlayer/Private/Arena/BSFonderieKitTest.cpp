@@ -85,7 +85,7 @@ namespace BSFonderieKitTest
 	/** Posé dans la cour : sol, socles, îlots, éboulis (cotes vérifiées à part), ciel et particules (sans matière). */
 	bool InsideByDesign(const FString& Module)
 	{
-		return FBSFonderieKit::IsEffect(Module) || Module == TEXT("sol") || Module == TEXT("socle") || Module == TEXT("eboulis") || Module.StartsWith(TEXT("ilot"));
+		return FBSFonderieKit::IsEffect(Module) || Module.StartsWith(TEXT("sol")) || Module == TEXT("socle") || Module == TEXT("eboulis") || Module.StartsWith(TEXT("ilot"));
 	}
 }
 
@@ -103,20 +103,23 @@ BS_TEST(FBSFonderieKitFilesTest, "BestSlayer.Arena.Fonderie.KitMatchesGame")
 		BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("%s est chargé par l'acteur"), M.Name),
 			BSFonderieKitTest::Any(FBSFonderieKit::Modules(), [&M](const TCHAR* Name) { return FString(Name) == M.Name; }));
 	}
-	FBSFonderieKit Kit;
+	FBSFonderieKit Kit, Wide;
 	FBSFonderieKit::Build(L, true, Kit);
+	FBSFonderieKit::Build(BSFonderieFixture::MakeCourt(), true, Wide);
 	for (const TCHAR* Module : FBSFonderieKit::Modules())
 	{
+		const auto Same = [Module](const FBSFonderiePlacement& P) { return FString(P.Module) == Module; };
 		BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("%s est posé au moins une fois"), Module),
-			BSFonderieKitTest::Any(Kit.Placements, [Module](const FBSFonderiePlacement& P) { return FString(P.Module) == Module; }));
+			BSFonderieKitTest::Any(Kit.Placements, Same) || BSFonderieKitTest::Any(Wide.Placements, Same));
 	}
 	BS_PASS;
 }
 
-BS_TEST(FBSFonderieKitCourtTest, "BestSlayer.Arena.Fonderie.CourtStaysClear")
+namespace BSFonderieKitTest
 {
-	using namespace BSFonderieKitTest;
-	const FBSArenaLayout L = BSFonderieFixture::MakeLayout();
+/** Cour dégagée, sol et obstacles à leur place : pour la cour du jeu et pour celle du PvP. */
+void CheckCourt(const FBSArenaLayout& L)
+{
 	const double Half = L.Half * 100.0;
 	FBSFonderieKit Kit;
 	FBSFonderieKit::Build(L, true, Kit);
@@ -152,7 +155,7 @@ BS_TEST(FBSFonderieKitCourtTest, "BestSlayer.Arena.Fonderie.CourtStaysClear")
 			BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("éboulis bas (%.0f cm)"), B.Max.Z), B.Max.Z <= 35.0);
 			BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("éboulis collé au muret (%.0f cm)"), Intrusion(B, Half)), Intrusion(B, Half) <= 95.0);
 		}
-		else if (Module == TEXT("sol"))
+		else if (Module.StartsWith(TEXT("sol")))
 		{
 			BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("dessus du sol à la hauteur de la collision (%.1f cm)"), B.Max.Z), FMath::Abs(B.Max.Z) <= 2.0);
 		}
@@ -182,8 +185,42 @@ BS_TEST(FBSFonderieKitCourtTest, "BestSlayer.Arena.Fonderie.CourtStaysClear")
 	}
 	for (const FBSArenaIsland& I : L.Islands)
 	{
-		Matches(*(FString(TEXT("ilot_")) + I.Kind), BSArenaSpace::GroundToUnreal(I.Pos), FMath::Max(I.Size.X, I.Size.Z) * 50.0, I.Size.Y * 100.0);
+		Matches(I.Kind == TEXT("futs") ? TEXT("ilot_caisses") : *(FString(TEXT("ilot_")) + I.Kind), BSArenaSpace::GroundToUnreal(I.Pos), FMath::Max(I.Size.X, I.Size.Z) * 50.0, I.Size.Y * 100.0);
 	}
+
+	// Dallage et cendres jusqu'aux murs (contrôle R53 : 48 m de dalles pour une cour de 80 m en PvP)
+	int32 Floors = 0;
+	FPosed Ash;
+	for (const FBSFonderiePlacement& P : Kit.Placements)
+	{
+		const FString Module(P.Module);
+		if (!Module.StartsWith(TEXT("sol")) && Module != TEXT("cendres")) { continue; }
+		const FPosed B = Pose(P, *Find(Module));
+		if (Module == TEXT("cendres"))
+		{
+			Ash.Min = FVector(FMath::Min(Ash.Min.X, B.Min.X), FMath::Min(Ash.Min.Y, B.Min.Y), 0);
+			Ash.Max = FVector(FMath::Max(Ash.Max.X, B.Max.X), FMath::Max(Ash.Max.Y, B.Max.Y), 0);
+			continue;
+		}
+		++Floors;
+		// fond sombre sous les arcades : 8 m de plus que la cour, jamais au-delà
+		Check(Text("%s : %.0f cm pour une cour de %.0f", *Module, B.Max.X, Half), FMath::Abs(B.Max.X - Half - 800.0) <= 10.0 && FMath::Abs(B.Min.X + Half + 800.0) <= 10.0
+			&& FMath::Abs(B.Max.Y - Half - 800.0) <= 10.0 && FMath::Abs(B.Min.Y + Half + 800.0) <= 10.0);
+	}
+	Check(std::string("un seul sol"), Floors == 1);
+	Check(Text("cendres jusqu'aux murs (%.0f cm)", Ash.Max.X), FMath::Min(FMath::Min(Ash.Max.X, Ash.Max.Y), FMath::Min(-Ash.Min.X, -Ash.Min.Y)) >= Half);
+}
+}
+
+BS_TEST(FBSFonderieKitCourtTest, "BestSlayer.Arena.Fonderie.CourtStaysClear")
+{
+	BSFonderieKitTest::CheckCourt(BSFonderieFixture::MakeLayout());
+	BS_PASS;
+}
+
+BS_TEST(FBSFonderieKitPvpCourtTest, "BestSlayer.Arena.Fonderie.PvpCourtIsCovered")
+{
+	BSFonderieKitTest::CheckCourt(BSFonderieFixture::MakeCourt());
 	BS_PASS;
 }
 

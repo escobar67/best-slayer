@@ -19,10 +19,12 @@ def n(k, v):
 def i(k, v):
     L.append("\tL.{} = {};".format(k, int(v)))
 n("Half", a["half"]); n("WallHeight", a["wall"]["height"]); n("WallThickness", a["wall"]["thickness"])
-for p in a["plinths"]:
-    L.append("\t{{ FBSArenaPlinth P; P.Pos = FVector2D({}, {}); P.Radius = {!r}f; P.Height = {!r}f; L.Plinths.Add(P); }}".format(*p["pos"], float(p["radius"]), float(p["height"])))
-for p in a["islands"]["items"]:
-    L.append('\t{{ FBSArenaIsland I; I.Kind = TEXT("{}"); I.Pos = FVector2D({}, {}); I.RotDeg = {!r}f; I.Size = FVector({}, {}, {}); L.Islands.Add(I); }}'.format(p["kind"], *p["pos"], float(p["rot_deg"]), *p["size"]))
+def props(a):
+    for p in a["plinths"]:
+        L.append("\t{{ FBSArenaPlinth P; P.Pos = FVector2D({}, {}); P.Radius = {!r}f; P.Height = {!r}f; L.Plinths.Add(P); }}".format(*p["pos"], float(p["radius"]), float(p["height"])))
+    for p in a["islands"]["items"]:
+        L.append('\t{{ FBSArenaIsland I; I.Kind = TEXT("{}"); I.Pos = FVector2D({}, {}); I.RotDeg = {!r}f; I.Size = FVector({}, {}, {}); L.Islands.Add(I); }}'.format(p["kind"], *p["pos"], float(p["rot_deg"]), *p["size"]))
+props(a)
 for x in f["x"]:
     L.append("\tL.ForgeX.Add({!r}f);".format(float(x)))
 for g in gates:
@@ -38,6 +40,12 @@ n("AlcoveLightZ", al["light_z"]); n("AlcoveLightDrop", al["light_drop"])
 rot = list(a["lighting_peint"]["moon_rotation_deg"])
 rot[1] = load("unreal", "BestSlayer", "Data", "arena_render.json").get("moon_yaw_deg", rot[1])   # comme ABSArenaActor::BuildFrom
 L.append("\tL.Lighting.MoonRotationDeg = FVector({}, {}, {});".format(*rot))
+L += ["\treturn L;", "}"]
+# grande cour du PvP : mêmes clés remplacées que ABSPvpArena::BuildCourt
+c = load("assets", "data", "arena_debordement.json")
+L += ["inline FBSArenaLayout MakeCourt() {", "\tFBSArenaLayout L = MakeLayout(); L.Plinths.Reset(); L.Islands.Reset(); L.GatePoints.Reset();"]
+n("Half", c["half"]); n("WallHeight", c["wall"]["height"]); n("WallThickness", c["wall"]["thickness"])
+props(c)
 L += ["\treturn L;", "}", "struct FKitModule { const TCHAR* Name; float Min[3]; float Max[3]; };", "/** Modules du GLB et leur boîte (x, y, z du module, m). */", "inline const FKitModule KitModules[] = {"]
 for name, m in kit["modules"].items():
     L.append('\t{{TEXT("{}"), {{{}}}, {{{}}}}},'.format(name, *(", ".join("{!r}f".format(float(v)) for v in b) for b in m["box"])))

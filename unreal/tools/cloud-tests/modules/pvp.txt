@@ -71,3 +71,22 @@ Private/PvP/Tests/BSPvpFxTest.cpp
 Private/PvP/Tests/BSPvpVitalsTest.cpp
 Private/PvP/Tests/BSPvpDuelGuardTest.cpp
 Private/PvP/Tests/BSPvpOfferBandTest.cpp
+Private/PvP/Tests/BSPvpForgeTest.cpp
+Private/PvP/Tests/BSPvpForgeBandTest.cpp
+# Forge du Débordement : règles de la forge solo
+Private/Progression/BSItemCatalog.cpp
+Private/Progression/BSWallet.cpp
+Private/Items/BSItemStatMap.cpp
+Private/Items/BSItemBudget.cpp
+Private/Items/BSUniqueGenerator.cpp
+Private/Items/BSTransformations.cpp
+Private/Items/BSEnchantments.cpp
+Private/Items/BSHeroInventory.cpp
+Private/Items/BSWeaponForge.cpp
+Private/Items/BSItemEffects.cpp
+Private/Items/BSItemsData.cpp
+Private/Hub/BSForgeSheetModel.cpp
+Private/Hub/BSForgeSession.cpp
+Private/PvP/BSPvpForgeRules.cpp
+Private/PvP/BSPvpForgeSeat.cpp
+Private/PvP/BSPvpForgeBand.cpp

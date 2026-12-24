@@ -27,7 +27,8 @@ public:
 		TArray<FBSTransformationDef> Forms;
 	};
 
-	FBSPvpForgeSeat(int32 InSlot, bool bInAuto, TUniquePtr<FBSForgeSession> InSession, const FBSPvpForgeConfig& InCfg);
+	/** InSession doit vivre autant que lui. */
+	FBSPvpForgeSeat(int32 InSlot, bool bInAuto, FBSForgeSession& InSession, const FBSPvpForgeConfig& InCfg);
 
 	/** Objets pris, bourse et stats recréées depuis le dernier appel. */
 	FNews Follow(const FHand& Hand);
@@ -45,7 +46,7 @@ public:
 	FBSForgeAccess Access() const { return BSPvpForgeRules::Access(Seen, Cfg); }
 	FString WhyClosed() const { return BSPvpForgeRules::WhyClosed(Seen, Cfg); }
 
-	const FBSForgeSnapshot& State() const { return Session->GetForge().Snapshot(); }
+	const FBSForgeSnapshot& State() const { return Session.GetForge().Snapshot(); }
 	/** Change à chaque fois que l'écran est à refaire. */
 	int32 Stamp() const { return Stamped; }
 	const int32 Slot;
@@ -53,7 +54,7 @@ public:
 
 private:
 	const FBSPvpForgeConfig Cfg;
-	TUniquePtr<FBSForgeSession> Session;
+	FBSForgeSession& Session;
 	FBSPvpForgeSeen Seen;
 	const FBSHeroStats* Stats = nullptr;
 	int32 Noted = -1;

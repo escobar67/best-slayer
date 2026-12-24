@@ -51,7 +51,7 @@ namespace
 	/** Matières du sol des deux arènes : motif lu dans la position, une dalle soulevée garde le dessin du sol d'où elle sort. */
 	const TCHAR* const SpecialsFloorSkins[] = {TEXT("MI_Fonderie_Sol"), TEXT("MI_Radome_Piste")};
 	/** Sol modélisé de La Fonderie : ses UV sont propres à chaque dalle, les éclats portent sa pierre projetée. */
-	const TCHAR* const SpecialsKitFloor = TEXT("MI_FonderieKit_Dalle");
+	const TCHAR* const SpecialsKitFloors[] = {TEXT("MI_FonderieKit_Dalle"), TEXT("MI_FonderieKit_DalleCour")};
 	const TCHAR* const SpecialsKitSlab = TEXT("/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_DalleLevee.MI_FonderieKit_DalleLevee");
 	/** Pierre unie des effets, si l'arène n'a pas de matière connue. */
 	const TCHAR* const SpecialsSlabFallback = TEXT("/Game/BestSlayer/Materials/Vfx/M_VfxSolid.M_VfxSolid");
@@ -285,7 +285,7 @@ void ABSFissureur::DressSlabs()
 			for (int32 i = 0; !Skin && i < Piece->GetNumMaterials(); ++i)
 			{
 				const UMaterialInterface* Found = Piece->GetMaterial(i);
-				if (Found && Found->GetName() == SpecialsKitFloor)
+				if (Found && (Found->GetName() == SpecialsKitFloors[0] || Found->GetName() == SpecialsKitFloors[1]))
 				{
 					Skin = LoadObject<UMaterialInterface>(nullptr, SpecialsKitSlab, nullptr, LOAD_NoWarn | LOAD_Quiet);
 					Frame = Piece->GetComponentTransform();

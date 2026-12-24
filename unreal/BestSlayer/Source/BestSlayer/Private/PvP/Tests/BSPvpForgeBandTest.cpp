@@ -1,0 +1,288 @@
+// Forge du Débordement en bande (GDD multijoueur-pvp, point 8) : pages, touches, refus, dessin, repères du HUD.
+// Aperçus : BS_PVP_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh pvp
+
+#include "../../Tests/BSTestMacros.h"
+
+#if defined(BS_CLOUD_TESTS)
+
+#include "../../Hub/Tests/BSForgeTestData.h"
+#include "BSPvpMatchUtil.h"
+#include "BSPvpRecorder.h"
+#include "BSPvpTestData.h"
+#include "PvP/BSPvpForgeBand.h"
+#include "PvP/BSPvpForgeRules.h"
+#include "PvP/BSPvpHud.h"
+#include "PvP/BSPvpVitals.h"
+
+namespace BSPvpForgeBandUtil
+{
+	constexpr float Dt = 1.f / 60.f;
+
+	/** Un joueur chez lui, au calme. */
+	struct FRun : BSForgeTestUtil::FForgeRun
+	{
+		explicit FRun(const TCHAR* Hero = TEXT("fantassin")) : BSForgeTestUtil::FForgeRun(Hero)
+		{
+			FBSPvpForgeSeen Seen;
+			Seen.bRunning = true;
+			Access = BSPvpForgeRules::Access(Seen, FBSPvpForgeConfig());
+		}
+	};
+	inline FBSPvpForgeBand Band() { return FBSPvpForgeBand(FBSHudTuning(), BSPvpRec::Texts(), 0.3f); }
+	inline void Wait(FBSPvpForgeBand& B, float Seconds)
+	{
+		for (int32 I = 0; I < FMath::RoundToInt(Seconds / Dt); ++I) { B.Tick(Dt, 0.f, false); }
+	}
+	inline const FBSForgeSheetRow& Row(const FBSPvpForgeBand& B) { return B.GetPages()[B.PageIndex()].Rows[B.Selected()]; }
+	inline FString Fault(const BSPvpRec::FCanvas& C)
+	{
+		return C.bBadNumber ? FString("sommet") : (!C.Outside().IsEmpty() ? C.Outside() : (!C.RawKey().IsEmpty() ? C.RawKey() : (C.Missing.Num() > 0 ? C.Missing[0] : C.Overlap())));
+	}
+	/** Même achat que FBSPvpForge::Ask. */
+	inline bool Serve(BSForgeTestUtil::FForgeRun& R, FBSPvpForgeBand& B, const FString& Want)
+	{
+		const FBSForgeAnswer A = R.Session.Ask(Want, R.Access, R.Stats, R.Purse);
+		if (!A.bOk || !R.Purse.Spend(A.Paid)) { return false; }
+		B.NoteBought();
+		B.Refresh(R.Build());
+		return true;
+	}
+}
+
+BS_TEST(FBSPvpForgeBandBuyTest, "BestSlayer.PvP.ForgeEnBande")
+{
+	using namespace BSPvpForgeBandUtil;
+	// Arrange
+	FRun R;
+	R.Give(5000, 60, 60, 0);
+	R.Take(TEXT("lame_aiguisee"));
+	FBSPvpForgeBand B = Band();
+	B.Open(R.Build());
+	// Act / Assert
+	BS_TRUE("s'ouvre sur ce qui se paie", B.IsOpen() && Row(B).CanBuy());
+	BS_EQ("sans sève, pas de page d'objet", B.GetPages().Num(), 2);
+	B.Press(EBSPvpForgeKey::Buy);
+	BS_TRUE("l'appui qui ouvre n'achète pas", B.TakeAsk().IsEmpty());
+	Wait(B, 0.4f);
+	const int32 Rank = Row(B).Rank;
+	const FString Id = Row(B).Id;
+	B.Press(EBSPvpForgeKey::Buy);
+	const FString Want = B.TakeAsk();
+	BS_TRUE("demande au format de la forge, une fois", Want.StartsWith(TEXT("track:")) && B.TakeAsk().IsEmpty());
+	BS_TRUE("achat fait", Serve(R, B, Want));
+	BS_TRUE("même carte, un rang de plus", Row(B).Id == Id && Row(B).Rank == Rank + 1);
+	B.Press(EBSPvpForgeKey::Buy);
+	BS_TRUE("double appui : un seul achat", B.TakeAsk().IsEmpty());
+	// La molette passe d'une page à l'autre et s'arrête au bout
+	for (int32 I = 0; I < 12; ++I) { B.Press(EBSPvpForgeKey::Next); }
+	BS_EQ("dernière page", B.PageIndex(), B.GetPages().Num() - 1);
+	for (int32 I = 0; I < 12; ++I) { B.Press(EBSPvpForgeKey::Prev); }
+	BS_TRUE("première carte", B.PageIndex() == 0 && B.Selected() == 0);
+	B.Close();
+	B.Press(EBSPvpForgeKey::Next);
+	B.Press(EBSPvpForgeKey::Buy);
+	BS_TRUE("fermée : plus aucune commande", !B.IsOpen() && B.TakeAsk().IsEmpty());
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpForgeBandDenyTest, "BestSlayer.PvP.ForgeRefus")
+{
+	using namespace BSPvpForgeBandUtil;
+	// Arrange : pas de quoi payer
+	FRun R;
+	R.Give(3, 0, 0, 0);
+	FBSPvpForgeBand B = Band();
+	B.Open(R.Build());
+	Wait(B, 0.5f);
+	B.TakeSounds();
+	// Act
+	B.Press(EBSPvpForgeKey::BuySecond);
+	const TArray<FString> Heard = B.TakeSounds();
+	BSPvpRec::FCanvas C;
+	B.Draw(C, FBSPvpHudConfig::Load(BSPvpTestData::Hud()).Pal, false);
+	// Assert
+	BS_TRUE("rien n'est demandé, la carte visée est choisie", B.TakeAsk().IsEmpty() && B.Selected() == 1);
+	BS_TRUE("un refus s'entend", Heard.Contains(TEXT("ui.refuse")));
+	BS_TRUE("et dit ce qui manque, en vouvoyant", C.HasText(TEXT("Il manque")) && !C.HasText(TEXT("Il te")));
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpForgeBandEnchantTest, "BestSlayer.PvP.ForgeRenfort")
+{
+	using namespace BSPvpForgeBandUtil;
+	// Arrange : de la sève et deux objets
+	FRun R;
+	R.Give(0, 0, 0, 9);
+	R.Take(TEXT("lame_aiguisee"));
+	FBSPvpForgeBand B = Band();
+	B.Open(R.Build());
+	Wait(B, 0.5f);
+	// Act
+	BS_EQ("une page par objet à renforcer", B.GetPages().Num(), 3);
+	BS_TRUE("s'ouvre sur l'objet", B.GetPages()[B.PageIndex()].ItemId == TEXT("lame_aiguisee"));
+	B.Press(EBSPvpForgeKey::BuyThird);
+	const FString Want = B.TakeAsk();
+	// Assert
+	BS_TRUE("objet et renfort dans la demande", Want.StartsWith(TEXT("lame_aiguisee|")));
+	BS_TRUE("renfort posé, sa page s'en va", Serve(R, B, Want) && B.IsOpen() && B.GetPages().Num() == 2);
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpForgeBandDrawTest, "BestSlayer.PvP.ForgeAffichage")
+{
+	using namespace BSPvpForgeBandUtil;
+	// Arrange
+	const FBSPvpHudConfig Look = FBSPvpHudConfig::Load(BSPvpTestData::Hud());
+	for (const TCHAR* Hero : {TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")})
+	{
+		FRun R(Hero);
+		for (int32 Stage = 0; Stage < 3; ++Stage)
+		{
+			// Début de partie, forge en cours avec des objets, tout au bout
+			if (Stage == 0) { R.Give(240, 6, 1, 0); }
+			else
+			{
+				R.Give(90000, 900, 900, 9);
+				R.Take(Stage == 1 ? TEXT("lame_aiguisee") : TEXT("coeur_de_fer"));
+				for (int32 I = 0; I < (Stage == 1 ? 5 : 60); ++I)
+				{
+					const FString Want = BSPvpForgeRules::NextBuy(R.Build());
+					if (Want.IsEmpty()) { break; }
+					const FBSForgeAnswer A = R.Session.Ask(Want, R.Access, R.Stats, R.Purse);
+					if (A.bOk) { R.Purse.Spend(A.Paid); }
+				}
+				R.Take(Stage == 1 ? TEXT("bottes_legeres") : TEXT("lame_aiguisee"));
+				R.Give(1450, 14, 3, 2);
+			}
+			FBSPvpForgeBand B = Band();
+			B.Open(R.Build());
+			Wait(B, 1.f);
+			for (int32 Page = 0; Page < B.GetPages().Num(); ++Page)
+			{
+				while (B.PageIndex() < Page) { B.Press(EBSPvpForgeKey::Next); }
+				while (B.PageIndex() > Page) { B.Press(EBSPvpForgeKey::Prev); }
+				for (int32 I = 0; I < B.GetPages()[Page].Rows.Num(); ++I)
+				{
+					while (B.Selected() > I) { B.Press(EBSPvpForgeKey::Prev); }
+					while (B.Selected() < I) { B.Press(EBSPvpForgeKey::Next); }
+					Wait(B, 0.5f);
+					for (const float W : {1920.f, 1440.f, 2520.f})
+					{
+						// Act
+						BSPvpRec::FCanvas C(W);
+						B.Draw(C, Look.Pal, I % 2 == 1);
+						if (FString(Hero) == TEXT("fantassin") && I == FMath::Min(1, B.GetPages()[Page].Rows.Num() - 1))
+						{
+							char Name[64];
+							std::snprintf(Name, sizeof(Name), "forge_%d_%d%s", Stage, Page, W == 1920.f ? "" : (W < 1920.f ? "_4x3" : "_21x9"));
+							C.Save(Name);
+						}
+						// Assert
+						const FString Bad = Fault(C);
+						if (!Bad.IsEmpty()) { std::printf("        forge %s %d.%d.%d @%d : %s\n", Hero, Stage, Page, I, static_cast<int>(W), *Bad); }
+						BS_TRUE("rien hors cadre ni superposé", Bad.IsEmpty());
+					}
+				}
+			}
+		}
+	}
+	for (const float W : {1920.f, 1440.f, 2520.f})
+	{
+		BS_TRUE("bande sous le combat", FBSPvpForgeBand::Bounds(W).Y > 640.f && FBSPvpForgeBand::Bounds(W).X >= 0.f);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
+{
+	// Arrange
+	FBSPvpVitals V(FBSPvpVitalsConfig::Load(BSPvpTestData::Hud(), FBSHudTuning()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A));
+	FBSPvpVitalsFrame F;
+	F.Health = 1086.f;
+	F.MaxHealth = 1120.f;
+	F.Level = 27;
+	F.Offers = 2;
+	F.bForge = true;
+	F.Purse = {{TEXT("astral/res_or.png"), 12450}, {TEXT("astral/res_ferrite.png"), 104}, {TEXT("astral/res_os.png"), 38}, {TEXT("astral/res_seve.png"), 12}};
+	V.Update(1.f / 60.f, F);
+	const auto Alpha = [&V]
+	{
+		BSPvpRec::FCanvas C;
+		V.DrawScreen(C);
+		for (const BSPvpRec::FTextBox& B : C.Boxes) { if (B.Text == TEXT("Forge")) { return B.Alpha; } }
+		return 0.f;
+	};
+	// Act / Assert : bourse lisible à côté de la vie, repère en gris sous les coups
+	BSPvpRec::FCanvas C;
+	V.DrawScreen(C);
+	C.Save("forge_bourse");
+	BS_TRUE("les quatre ressources", C.HasText(TEXT("12450")) && C.HasText(TEXT("104")) && C.HasText(TEXT("38")) && C.HasText(TEXT("12")));
+	const FString Bad = BSPvpForgeBandUtil::Fault(C);
+	if (!Bad.IsEmpty()) { std::printf("        bourse : %s\n", *Bad); }
+	BS_TRUE("rien de superposé", Bad.IsEmpty());
+	const float Lit = Alpha();
+	// Tout ensemble : bande ouverte en plein combat, aux trois formats
+	{
+		using namespace BSPvpForgeBandUtil;
+		FRun R;
+		R.Give(1450, 14, 3, 2);
+		R.Take(TEXT("lame_aiguisee"));
+		FBSPvpForgeBand B = Band();
+		B.Open(R.Build());
+		Wait(B, 1.f);
+		BSPvpMatchUtil::FWorld Fight(BSPvpMatchUtil::Setup(700.f));
+		FBSPvpHud Top(FBSPvpHudConfig::Load(BSPvpTestData::Hud()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
+		Top.BandTop = FBSPvpForgeBand::Bounds(1920.f).Y;
+		for (int32 I = 0; I < 120; ++I)
+		{
+			Fight.Match.SetHeroes(Fight.Heroes);
+			Fight.Match.Step(BSPvpMatchUtil::Dt, Fight.Ground, TArray<FVector2D>());
+			if (I == 60) { Top.Feed.Push(TEXT("refusal"), Top.Tr(TEXT("pvp.forge.hurt"))); }
+			Top.Update(BSPvpMatchUtil::Dt, Fight.Match, Fight.Match.TakeEvents(), FBSPvpHudFrame());
+		}
+		FBSPvpVitalsFrame Busy = F;
+		Busy.bForge = false;
+		Busy.Offers = 0;
+		V.Update(1.f / 60.f, Busy);
+		for (const float W : {1920.f, 1440.f, 2520.f})
+		{
+			BSPvpRec::FCanvas All(W);
+			BSPvpHudView::Draw(All, Top);
+			V.DrawScreen(All);
+			B.Draw(All, Top.Cfg.Pal, false);
+			All.Save(W == 1920.f ? "forge_combat" : (W < 1920.f ? "forge_combat_4x3" : "forge_combat_21x9"));
+			const FString Clash = Fault(All);
+			if (!Clash.IsEmpty()) { std::printf("        forge en combat @%d : %s\n", static_cast<int>(W), *Clash); }
+			BS_TRUE("la bande ne couvre rien du HUD", Clash.IsEmpty());
+		}
+		V.Update(1.f / 60.f, F);
+	}
+	F.bForgeShut = true;
+	V.Update(1.f / 60.f, F);
+	BS_TRUE("frappé : le repère grise au lieu de disparaître", Alpha() < 0.5f * Lit && Alpha() > 0.2f);
+	// La consigne de première partie attend qu'un achat soit à portée, puis nomme la touche du joueur
+	BSPvpMatchUtil::FWorld World(BSPvpMatchUtil::Setup(700.f));
+	FBSPvpHud Hud(FBSPvpHudConfig::Load(BSPvpTestData::Hud()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
+	FBSPvpHudFrame Seen;
+	Seen.ForgeKey = TEXT("G");
+	World.Match.SetHeroes(World.Heroes);
+	bool bEarly = false;
+	bool bTold = false;
+	for (int32 I = 0; I < 60 * 60; ++I)
+	{
+		World.Match.SetHeroes(World.Heroes);
+		World.Match.Step(BSPvpMatchUtil::Dt, World.Ground, TArray<FVector2D>());
+		Seen.bForge = I > 30 * 60;
+		Hud.Update(BSPvpMatchUtil::Dt, World.Match, World.Match.TakeEvents(), Seen);
+		if (I % 20 != 0) { continue; }
+		BSPvpRec::FCanvas G;
+		BSPvpHudView::Draw(G, Hud);
+		const bool bHere = G.HasText(TEXT("lâchent de l'or"));
+		bEarly |= bHere && !Seen.bForge;
+		bTold |= bHere;
+	}
+	BS_TRUE("dite une fois l'achat à portée, pas avant", bTold && !bEarly);
+	BS_PASS;
+}
+
+#endif

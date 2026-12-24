@@ -27,6 +27,7 @@ REPO = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 OUT_DIR = os.path.join(REPO, "unreal", "BestSlayer", "SourceAssets", "Fonderie")
 GAME_PROPS = os.path.join(REPO, "assets", "models", "environment", "fonderie")
 ARENA = json.load(open(os.path.join(REPO, "assets", "data", "arena_fonderie.json"), encoding="utf-8"))
+COURT = json.load(open(os.path.join(REPO, "assets", "data", "arena_debordement.json"), encoding="utf-8"))   # même cour, agrandie pour le PvP
 
 _h = open(os.path.join(REPO, "unreal", "BestSlayer", "Source", "BestSlayer", "Public", "Arena", "BSArenaLayout.h"), encoding="utf-8").read()
 _h = _h[_h.index("namespace BSArenaDecor"):]
@@ -1029,12 +1030,28 @@ GRATES = [(-14.0, 9.0, 4.0, 1.6, True), (14.5, 8.0, 4.0, 1.6, False), (15.0, -3.
           (0.0, 16.5, 4.8, 1.6, True), (-15.0, -17.0, 4.0, 1.6, True), (16.0, -17.5, 4.0, 1.6, True), (-13.0, 18.5, 4.0, 1.6, True), (14.0, 18.5, 4.0, 1.6, True)]
 
 
+# cour du PvP : grilles seulement dans l'anneau du bord (floor.inlay_clear_half), en miroir, loin des Fanaux et des rails
+COURT_GRATES = [(s * x, z, lx, lz, lx > lz) for s in (-1, 1) for x, z, lx, lz in
+                ((35.5, 9.0, 1.6, 4.0), (35.5, -9.0, 1.6, 4.0), (8.5, 36.0, 4.0, 1.6), (8.5, -36.0, 4.0, 1.6), (31.0, 35.5, 4.0, 1.6), (33.0, -35.0, 4.0, 1.6))]
+
+
 @module("sol", moss=0.0, ground=False, ao_dist=0.25, rays=10)
 def sol(k):
-    """Dallage de la cour : grandes dalles posées une à une (référence), joints creux, grilles de caniveau. x, z de la cour ; dessus à y ≤ 0."""
-    lim = HALF + 0.05
-    k.box("Joint", (0, -0.13, 0), (2 * (HALF + 8), 0.1, 2 * (HALF + 8)), 0.0, fixed=2)
-    rects = [(x - lx / 2 - 0.02, z - lz / 2 - 0.02, x + lx / 2 + 0.02, z + lz / 2 + 0.02) for x, z, lx, lz, _ in GRATES]
+    """Dallage de la cour."""
+    paving(k, HALF, 13.5, GRATES, "Dalle", "Joint")
+
+
+@module("sol_debordement", moss=0.0, ground=False, ao_dist=0.25, rays=10)
+def sol_debordement(k):
+    """Dallage de la grande cour du PvP : mêmes dalles, posées jusqu'à ses murs."""
+    paving(k, COURT["half"], COURT["floor"]["inlay_clear_half"], COURT_GRATES, "DalleCour", "JointCour")
+
+
+def paving(k, half, clear, grates, stone, gap):
+    """Grandes dalles posées une à une (référence), joints creux, grilles de caniveau. x, z de la cour ; dessus à y ≤ 0. clear : pierre seule en deçà."""
+    lim = half + 0.05
+    k.box(gap, (0, -0.13, 0), (2 * (half + 8), 0.1, 2 * (half + 8)), 0.0, fixed=2)
+    rects = [(x - lx / 2 - 0.02, z - lz / 2 - 0.02, x + lx / 2 + 0.02, z + lz / 2 + 0.02) for x, z, lx, lz, _ in grates]
 
     def slab(x0, z0, x1, z1):
         """Dalle, découpée autour des grilles."""
@@ -1061,7 +1078,7 @@ def sol(k):
             pts[i:i + 1] = two
             ts[i:i + 1] = [ts[i] - 0.004, ts[i] - 0.004]
         far = max(abs(x0 + x1), abs(z0 + z1)) / 2
-        plate = far > 13.5 and min(x1 - x0, z1 - z0) > 0.9 and k.rng.random() < 0.07
+        plate = far > clear and min(x1 - x0, z1 - z0) > 0.9 and k.rng.random() < 0.07
         if plate:   # tôle rivetée qui remplace une dalle, en bordure seulement (centre de pierre, mat)
             cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
             k.box("Tole", (cx, -0.03, cz), (x1 - x0 - 0.02, 0.05, z1 - z0 - 0.02), 0.008)
@@ -1069,7 +1086,7 @@ def sol(k):
                 for sz in (-1, 0, 1):
                     k.bolt("Tole", (cx + sx * ((x1 - x0) / 2 - 0.09), -0.008, cz + sz * ((z1 - z0) / 2 - 0.09)), (0, 1, 0), 0.022, False)
             return
-        k.hull("Dalle", [V(x, -0.09, z) for x, z in pts], [V(x, sink + t, z) for (x, z), t in zip(pts, ts)], 0.013)
+        k.hull(stone, [V(x, -0.09, z) for x, z in pts], [V(x, sink + t, z) for (x, z), t in zip(pts, ts)], 0.013)
 
     # rangs de hauteurs inégales, joints décalés, quelques dalles doubles : même dessin que la référence
     z = -lim
@@ -1093,7 +1110,7 @@ def sol(k):
         z = z1
         row += 1
     # grilles : cadre, traverses, barreaux au-dessus d'une fosse
-    for gx, gz, lx, lz, _ in GRATES:
+    for gx, gz, lx, lz, _ in grates:
         k.box("Vide", (gx, -0.075, gz), (lx, 0.005, lz), 0.0)
         for s in (-1, 1):
             k.box("Rouille", (gx + s * (lx / 2 - 0.05), -0.03, gz), (0.1, 0.052, lz), 0.008)

@@ -50,6 +50,7 @@ private:
 	struct FPlace
 	{
 		TWeakObjectPtr<UBSMatchHeroRig> Rig;
+		TUniquePtr<FBSForgeSession> Session;
 		TUniquePtr<FBSPvpForgeSeat> Seat;
 	};
 

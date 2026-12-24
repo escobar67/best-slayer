@@ -52,11 +52,11 @@ namespace BSPvpForgeBandImpl
 	int32 FirstPayable(const TArray<FBSForgeSheetRow>& Rows)
 	{
 		for (int32 I = 0; I < Rows.Num(); ++I) { if (Rows[I].CanBuy()) { return I; } }
-		return INDEX_NONE;
+		return -1;
 	}
 }
 
-bool FBSPvpForgeBand::FPage::CanBuy() const { return BSPvpForgeBandImpl::FirstPayable(Rows) != INDEX_NONE; }
+bool FBSPvpForgeBand::FPage::CanBuy() const { return BSPvpForgeBandImpl::FirstPayable(Rows) != -1; }
 
 FBSPvpForgeBand::FBSPvpForgeBand(const FBSHudTuning& InTuning, const FBSMenuTexts& InTexts, float InAgainS)
 	: Texts(&InTexts), Tuning(InTuning), AgainS(InAgainS)
@@ -99,7 +99,7 @@ void FBSPvpForgeBand::Open(const FBSForgeSheet& Sheet)
 		return;
 	}
 	bOpen = true;
-	Ask.Reset();
+	Ask = FString();
 	Page = 0;
 	for (int32 I = 0; I < Pages.Num(); ++I)
 	{
@@ -124,12 +124,17 @@ void FBSPvpForgeBand::Refresh(const FBSForgeSheet& Sheet)
 	const FString Item = Pages[Page].ItemId;
 	const FString Title = Pages[Page].Title;
 	Build(Sheet);
-	const int32 Same = Pages.IndexOfByPredicate([&](const FPage& P) { return P.ItemId == Item && P.Title == Title; });
-	if (Same == INDEX_NONE)
+	int32 Same = -1;
+	int32 Next = -1;
+	for (int32 I = 0; I < Pages.Num(); ++I)
+	{
+		if (Pages[I].ItemId == Item && Pages[I].Title == Title) { Same = I; }
+		if (Next < 0 && Pages[I].CanBuy()) { Next = I; }
+	}
+	if (Same == -1)
 	{
 		// L'objet vient d'être renforcé, sa page s'en va : la suivante qui se paie prend la place
-		const int32 Next = Pages.IndexOfByPredicate([](const FPage& P) { return P.CanBuy(); });
-		Page = FMath::Clamp(Next == INDEX_NONE ? Page : Next, 0, FMath::Max(Pages.Num() - 1, 0));
+		Page = FMath::Clamp(Next == -1 ? Page : Next, 0, FMath::Max(Pages.Num() - 1, 0));
 		BoughtLeft = 0.f;
 		SinceCards = 0.f;
 	}
@@ -139,7 +144,7 @@ void FBSPvpForgeBand::Refresh(const FBSForgeSheet& Sheet)
 		Close();
 		return;
 	}
-	Row = Same == INDEX_NONE ? FMath::Max(BSPvpForgeBandImpl::FirstPayable(Pages[Page].Rows), 0) : FMath::Clamp(Row, 0, Pages[Page].Rows.Num() - 1);
+	Row = Same == -1 ? FMath::Max(BSPvpForgeBandImpl::FirstPayable(Pages[Page].Rows), 0) : FMath::Clamp(Row, 0, Pages[Page].Rows.Num() - 1);
 }
 
 const FBSForgeSheetRow* FBSPvpForgeBand::Current() const
@@ -230,7 +235,7 @@ void FBSPvpForgeBand::Tick(float Dt, float Stick, bool bBlocked)
 FString FBSPvpForgeBand::TakeAsk()
 {
 	const FString Out = Ask;
-	Ask.Reset();
+	Ask = FString();
 	return Out;
 }
 
@@ -258,7 +263,7 @@ TArray<FString> FBSPvpForgeBand::TakeSounds()
 TArray<FString> FBSPvpForgeBand::ArtOf(const FBSForgeSheet& Sheet)
 {
 	TArray<FString> Out;
-	const auto Put = [&Out](const FString& Art) { if (!Art.IsEmpty()) { Out.AddUnique(Art); } };
+	const auto Put = [&Out](const FString& Art) { if (!Art.IsEmpty() && !Out.Contains(Art)) { Out.Add(Art); } };
 	for (const FBSForgeSheetRow& R : Sheet.Rows) { Put(R.Art); }
 	for (const FBSForgeSheetItem& Item : Sheet.Items)
 	{
@@ -399,7 +404,7 @@ void FBSPvpForgeBand::DrawCard(IBSPvpCanvas& C, const FBSPvpPalette& Pal, int32 
 	// Pied : le prix, ou ce qui manque quand on insiste
 	const float Foot = R.Bottom() - 32.f;
 	const FString Why = WhyNot(Now);
-	if (!Why.IsEmpty() && (bDenied || Now.Cost.IsEmpty()))
+	if (!Why.IsEmpty() && (bDenied || Now.bBarred || Now.Cost.IsEmpty()))
 	{
 		C.Text(R.X + PadPx, Foot, BSPvpDraw::Fit(C, Tech, Why, SmallPx, R.W - 2.f * PadPx), Tech, SmallPx, bDenied ? Worse : Pal.Ink.WithA(0.75f));
 	}

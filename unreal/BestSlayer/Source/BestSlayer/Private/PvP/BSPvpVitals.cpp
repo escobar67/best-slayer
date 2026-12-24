@@ -163,7 +163,7 @@ void FBSPvpVitals::Update(float Dt, const FBSPvpVitalsFrame& InFrame)
 		K.Now = New;
 	}
 	ForgeAge = InFrame.bForge ? ForgeAge + Dt : 0.f;
-	PurseFlash.SetNumZeroed(InFrame.Purse.Num());
+	while (PurseFlash.Num() < InFrame.Purse.Num()) { PurseFlash.Add(0.f); }
 	for (int32 I = 0; I < InFrame.Purse.Num(); ++I)
 	{
 		const bool bMore = Frame.Purse.IsValidIndex(I) && InFrame.Purse[I].Held > Frame.Purse[I].Held;

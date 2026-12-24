@@ -23,6 +23,7 @@ if HERE not in sys.path:
 import fonderie_look as look   # noqa: E402
 
 REPO = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
+COURT = os.path.join(REPO, "assets", "data", "arena_debordement.json")   # grande cour du PvP : même décor, autre sol
 SOURCES = os.path.join(REPO, "unreal", "BestSlayer", "SourceAssets", "Fonderie")
 PBR = os.path.join(REPO, "assets", "textures", "pbr")
 ROOT = "/Game/BestSlayer/Arena/Fonderie/Kit"
@@ -344,9 +345,8 @@ FFonderieFissure fissure;
 """
 
 
-def floor_code(arena):
+def floor_code(arena, f=look.FLOOR):
     """Dalles sombres, usées, fissurées, un peu humides ; flaques rares près des bords (même calcul que preview.floor)."""
-    f = look.FLOOR
     mean, _ = look.TEXTURES[f["tex"]]
     soot = "\n".join("soot = max(soot, 1.0 - smoothstep({}, {}, length(p - float2({}, {})) + (macro - 0.5) * 2.0));".format(
         num(r * 0.7), num(r + 2.0), num(-z), num(x))
@@ -379,14 +379,14 @@ if (tone > {crack_from})
 col = lerp(col, {wear} * grey, worn * smoothstep(0.35, 0.6, spot) * {edge_wear});
 col = lerp(col, {wear} * grey, chip * {chip_gain});
 col *= 1.0 - crack * {crack_dark};
-col = lerp(col, {moss}, smoothstep(0.52, 0.7, spot * 0.5 + FN_N3(p * 0.45 + 1.9) * 0.6) * smoothstep(17.0, 23.5, edge) * 0.8);
+col = lerp(col, {moss}, smoothstep(0.52, 0.7, spot * 0.5 + FN_N3(p * 0.45 + 1.9) * 0.6) * smoothstep({moss_from}, {moss_to}, edge) * 0.8);
 // suie au pied des îlots
 float soot = 0.0;
 {soot}
 col = lerp(col, {soot_color}, soot * 0.62 * (0.5 + 0.5 * spot));
 if (Joint > 0.5)
 {{
-    col = lerp({joint}, {moss} * 0.8, smoothstep(0.45, 0.7, FN_N3(p * 0.6 + 6.1)) * smoothstep(8.0, 23.0, edge));
+    col = lerp({joint}, {moss} * 0.8, smoothstep(0.45, 0.7, FN_N3(p * 0.6 + 6.1)) * smoothstep({joint_moss_from}, {joint_moss_to}, edge));
 }}
 float ring = smoothstep({puddle_from}, {puddle_to}, edge);
 float wet = smoothstep(0.38, 0.60, FN_N1(p * 0.21 + 4.3)) * {wet_amount} * lerp({wet_centre}, 1.0, ring);
@@ -402,21 +402,25 @@ rough = saturate(lerp(rough, {puddle_rough}, pud) + (crack + chip) * 0.25 + worn
            crack_from=num(1.0 - f["crack_share"]), crack_scale=num(f["crack_scale"]), crack_dark=num(1.0 - f["crack_dark"]), chip_gain=num(f["chip"]), edge_wear=num(f["edge_wear"]), gloss=num(f["slab_gloss"]),
            wear=f3(f["wear"]), moss=f3(f["moss"]), soot=soot, soot_color=f3(f["soot"]), joint=f3(f["joint"]),
            wet_centre=num(f["wet_centre"]), wear_rough=num(f["wear_rough"]), wet_amount=num(f["wet_amount"]), puddle_from=num(f["puddle_from"]), puddle_to=num(f["puddle_to"]), wet_dark=num(f["wet_dark"]),
-           r0=num(f["rough"][0]), r1=num(f["rough"][1]), rough_wet=num(f["rough_wet"]), puddle_rough=num(f["puddle_rough"]))
+           r0=num(f["rough"][0]), r1=num(f["rough"][1]), rough_wet=num(f["rough_wet"]), puddle_rough=num(f["puddle_rough"]),
+           **{k: num(f[k]) for k in ("moss_from", "moss_to", "joint_moss_from", "joint_moss_to")})
 
 
 def build_floor(arena, noise):
     t = photo(look.FLOOR["tex"])
     code = floor_code(arena)
-    for slot, joint in (("Dalle", 0.0), ("Joint", 1.0)):
+    with open(COURT, encoding="utf-8") as f:
+        court = json.load(f)
+    wide = floor_code(court, look.court_floor(court))
+    for slot, joint, code_ in (("Dalle", 0.0, code), ("Joint", 1.0, code), ("DalleCour", 0.0, wide), ("JointCour", 1.0, wide)):
         m = Mat("M_FonderieKit_" + slot)
         m.uv("Uv0").uv("Uv1", 1).uv("Uv2", 2).arena_position().tex("Bruit", noise, LINEAR)
         m.tex("Albedo", t["albedo"], COLOR).tex("Normale", t["normal"], NORMAL).tex("Rugosite", t["rough"], GREY).scalar("Joint", joint)
-        m.out(m.custom("couleur", code + "return max(col, 0.0);", F3), MP.MP_BASE_COLOR)
-        m.out(m.custom("normale", code + "float2 n = (Texture2DSample(Normale, NormaleSampler, uv).xy * 2.0 - 1.0) * {} * (1.0 - pud);\n"
+        m.out(m.custom("couleur", code_ + "return max(col, 0.0);", F3), MP.MP_BASE_COLOR)
+        m.out(m.custom("normale", code_ + "float2 n = (Texture2DSample(Normale, NormaleSampler, uv).xy * 2.0 - 1.0) * {} * (1.0 - pud);\n"
                        "n += (lip + (own.xy - 0.5) * 2.0 * {}) * (1.0 - pud);\n"
                        "return normalize(float3(n, 1.0));".format(num(look.FLOOR["normal"]), num(look.FLOOR["slab_tilt"])), F3), MP.MP_NORMAL)
-        m.out(m.custom("rugosite", code + "return rough;", F1), MP.MP_ROUGHNESS)
+        m.out(m.custom("rugosite", code_ + "return rough;", F1), MP.MP_ROUGHNESS)
         instance(slot, m.done())
     # dalles arrachées par le Fissureur (BSEnemySpecials.cpp > DressSlabs) : même pierre, projetée depuis la position dans
     # l'arène, puisque ces éclats n'ont ni les UV ni les masques du sol posé

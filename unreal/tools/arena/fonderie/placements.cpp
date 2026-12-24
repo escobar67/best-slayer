@@ -4,10 +4,10 @@
 #include "Arena/BSFonderieKit.h"
 #include "BSFonderieFixture.h"
 
-int main()
+int main(int Count, char**)
 {
 	FBSFonderieKit Kit;
-	FBSFonderieKit::Build(BSFonderieFixture::MakeLayout(), true, Kit);
+	FBSFonderieKit::Build(Count > 1 ? BSFonderieFixture::MakeCourt() : BSFonderieFixture::MakeLayout(), true, Kit);   // un argument : cour du PvP
 	std::printf("{\"placements\":[");
 	for (int32 i = 0; i < Kit.Placements.Num(); ++i)
 	{

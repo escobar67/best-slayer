@@ -36,7 +36,8 @@ void FBSPvpForge::Seat(int32 Slot, const FString& HeroId, UBSMatchHeroRig& Rig, 
 	}
 	TUniquePtr<FPlace> P = MakeUnique<FPlace>();
 	P->Rig = &Rig;
-	P->Seat = MakeUnique<FBSPvpForgeSeat>(Slot, bAuto, MoveTemp(Made), Cfg);
+	P->Session = MoveTemp(Made);
+	P->Seat = MakeUnique<FBSPvpForgeSeat>(Slot, bAuto, *P->Session, Cfg);
 	Places.Add(MoveTemp(P));
 }
 

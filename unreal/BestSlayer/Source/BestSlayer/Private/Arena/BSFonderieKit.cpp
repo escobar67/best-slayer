@@ -11,6 +11,24 @@ namespace BSFonderieKitImpl
 	constexpr float LampY = 6.6f;
 	constexpr float LampZ = 2.75f;
 
+	/** Demi-côté (m) de la cour pour laquelle « sol » et « cendres » sont modélisés ; au-delà, le sol de la grande cour. */
+	constexpr float YardHalf = 24.f;
+
+	/** Îlot modélisé, cotes (m) de la collision pour laquelle il l'est, et ce qui dépasse au-dessus (m) : posé à la taille de celle du jeu. */
+	struct FIslandModel
+	{
+		const TCHAR* Module;
+		FVector Size;
+		double Over;
+	};
+	FIslandModel IslandOf(const FString& Kind)
+	{
+		if (Kind == TEXT("lingots")) { return {TEXT("ilot_lingots"), FVector(3.0, 0.8, 2.0), 0.0}; }
+		if (Kind == TEXT("creuset")) { return {TEXT("ilot_creuset"), FVector(2.6, 0.9, 2.2), 0.12}; }
+		if (Kind == TEXT("poutrelles")) { return {TEXT("ilot_poutrelles"), FVector(4.0, 0.5, 1.6), 0.07}; }
+		return {TEXT("ilot_caisses"), FVector(2.4, 1.0, 2.4), 0.12};
+	}
+
 	/** Un élément de la forteresse, dans le repère d'un côté (m). */
 	struct FFarPiece
 	{
@@ -51,11 +69,16 @@ const TArray<const TCHAR*>& FBSFonderieKit::Modules()
 		TEXT("lampe_droite"), TEXT("lampe_pendante"), TEXT("presse"), TEXT("chaudiere"), TEXT("cuves"), TEXT("machine_volant"),
 		TEXT("haut_fourneau"), TEXT("gueule"), TEXT("coulee"), TEXT("forge"), TEXT("flamme"), TEXT("vapeur"), TEXT("conduite"),
 		TEXT("eboulis"), TEXT("socle"), TEXT("ilot_lingots"), TEXT("ilot_creuset"), TEXT("ilot_caisses"), TEXT("ilot_poutrelles"),
-		TEXT("sol"), TEXT("cendres"), TEXT("escarbilles"), TEXT("chateau_donjon"), TEXT("chateau_ruine"), TEXT("chateau_tours"),
+		TEXT("sol"), TEXT("sol_debordement"), TEXT("cendres"), TEXT("escarbilles"), TEXT("chateau_donjon"), TEXT("chateau_ruine"), TEXT("chateau_tours"),
 		TEXT("cheminee"), TEXT("ciel"), TEXT("banniere"), TEXT("engrenages"),
 		TEXT("effondrement"), TEXT("herse"), TEXT("lampe_eteinte"), TEXT("seuil"),
 		TEXT("vantail_g"), TEXT("vantail_d"), TEXT("portail"), TEXT("breche_g"), TEXT("breche_d"), TEXT("pilier_brise"), TEXT("fond_brise"), TEXT("grue"), TEXT("verriere")};
 	return Names;
+}
+
+const TCHAR* FBSFonderieKit::FloorOf(const FBSArenaLayout& Layout)
+{
+	return Layout.Half > BSFonderieKitImpl::YardHalf + 0.5f ? TEXT("sol_debordement") : TEXT("sol");
 }
 
 const TCHAR* FBSFonderieKit::MachineOf(int32 Side, int32 Bay)
@@ -157,9 +180,15 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 	// repère de la cour : x de Godot → Y d'Unreal
 	const float CourtYaw = YawAlong(BSArenaSpace::ToUnreal(FVector(1, 0, 0)));
 
-	Put(TEXT("sol"), FVector(0, 0, 0), CourtYaw, One);
+	const bool bWide = Half > YardHalf + 0.5f;
+	Put(FloorOf(Layout), FVector(0, 0, 0), CourtYaw, One);
 	Put(TEXT("ciel"), FVector(0, 0, 0), CourtYaw, FVector(1, 1, 1) * 900.0);
-	Put(TEXT("cendres"), FVector(0, 0, 0), CourtYaw, One);
+	// la nappe de cendres couvre 52 m : quatre, tournées, pour la grande cour
+	for (int32 k = 0; k < (bWide ? 4 : 1); ++k)
+	{
+		const double Away = bWide ? Half * 50.0 : 0.0;
+		Put(TEXT("cendres"), FVector(k < 2 ? Away : -Away, k % 2 == 0 ? Away : -Away, 0), CourtYaw + 90.f * k, One);
+	}
 
 	for (const FBSArenaPlinth& P : Layout.Plinths)
 	{
@@ -169,9 +198,8 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 	for (const FBSArenaIsland& I : Layout.Islands)
 	{
 		const float Yaw = CourtYaw + BSArenaSpace::YawToUnreal(I.RotDeg);
-		const TCHAR* Module = I.Kind == TEXT("lingots") ? TEXT("ilot_lingots")
-			: (I.Kind == TEXT("creuset") ? TEXT("ilot_creuset") : (I.Kind == TEXT("poutrelles") ? TEXT("ilot_poutrelles") : TEXT("ilot_caisses")));
-		Put(Module, BSArenaSpace::GroundToUnreal(I.Pos), Yaw, One);
+		const FIslandModel Model = IslandOf(I.Kind);
+		Put(Model.Module, BSArenaSpace::GroundToUnreal(I.Pos), Yaw, FVector(I.Size.X / Model.Size.X, I.Size.Z / Model.Size.Z, (I.Size.Y + Model.Over) / (Model.Size.Y + Model.Over)));
 	}
 
 	for (int32 Side = 0; Side < 4; ++Side)
@@ -296,9 +324,10 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 		const FVector Outward = W(0, 0, 1) - W(0, 0, 0);
 		if (MoonWay.X * Outward.X + MoonWay.Y * Outward.Y < -20.0)
 		{
-			for (int32 k = -1; k <= 1; ++k)
+			const int32 Each = bWide ? 2 : 1;   // même pas entre deux appoints, quelle que soit la cour
+			for (int32 k = -Each; k <= Each; ++k)
 			{
-				Light(EBSFonderieLight::CourtFill, W(k * Half * 0.62f + 2.5, 6.0, -4.0));
+				Light(EBSFonderieLight::CourtFill, W(k * Half * 0.62f / Each + 2.5, 6.0, -4.0));
 			}
 		}
 		for (const float Fx : Layout.ForgeX)

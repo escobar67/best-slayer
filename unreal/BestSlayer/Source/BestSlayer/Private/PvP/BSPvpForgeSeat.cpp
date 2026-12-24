@@ -11,8 +11,8 @@ namespace BSPvpForgeSeatImpl
 	}
 }
 
-FBSPvpForgeSeat::FBSPvpForgeSeat(int32 InSlot, bool bInAuto, TUniquePtr<FBSForgeSession> InSession, const FBSPvpForgeConfig& InCfg)
-	: Slot(InSlot), bAuto(bInAuto), Cfg(InCfg), Session(MoveTemp(InSession))
+FBSPvpForgeSeat::FBSPvpForgeSeat(int32 InSlot, bool bInAuto, FBSForgeSession& InSession, const FBSPvpForgeConfig& InCfg)
+	: Slot(InSlot), bAuto(bInAuto), Cfg(InCfg), Session(InSession)
 {
 	BotIn = Cfg.BotEveryS * (1.f + 0.25f * static_cast<float>(Slot)); // jamais tous au même pas
 }
@@ -26,7 +26,7 @@ void FBSPvpForgeSeat::See(const FBSPvpForgeSeen& Now)
 
 FBSForgeSheet FBSPvpForgeSeat::Look(const FHand& Hand)
 {
-	return Session->Build(Access(), Hand.Stats, Hand.Purse, Hand.Craft);
+	return Session.Build(Access(), Hand.Stats, Hand.Purse, Hand.Craft);
 }
 
 FBSPvpForgeSeat::FNews FBSPvpForgeSeat::Follow(const FHand& Hand)
@@ -35,11 +35,11 @@ FBSPvpForgeSeat::FNews FBSPvpForgeSeat::Follow(const FHand& Hand)
 	if (Noted != Hand.Picked.Num())
 	{
 		Noted = Hand.Picked.Num();
-		Session->NoteAll(Hand.Picked);
-		const TArray<FString>& All = Session->GetItems().Transformations();
+		Session.NoteAll(Hand.Picked);
+		const TArray<FString>& All = Session.GetItems().Transformations();
 		for (; Formed < All.Num(); ++Formed)
 		{
-			if (const FBSTransformationDef* Def = Session->GetData().Items.Transformations.Find(All[Formed])) { Out.Forms.Add(*Def); }
+			if (const FBSTransformationDef* Def = Session.GetData().Items.Transformations.Find(All[Formed])) { Out.Forms.Add(*Def); }
 			Out.bStats = true;
 		}
 		Look(Hand); // les renforts proposés pour un objet neuf se tirent une fois, ici
@@ -52,7 +52,7 @@ FBSPvpForgeSeat::FNews FBSPvpForgeSeat::Follow(const FHand& Hand)
 		Stats = &Hand.Stats;
 		++Stamped;
 	}
-	if (Out.bStats) { Session->Reattach(Hand.Stats); }
+	if (Out.bStats) { Session.Reattach(Hand.Stats); }
 	const uint64 Now = BSPvpForgeSeatImpl::Mark(Hand.Purse);
 	if (PurseMark != Now)
 	{
@@ -64,7 +64,7 @@ FBSPvpForgeSeat::FNews FBSPvpForgeSeat::Follow(const FHand& Hand)
 
 FBSForgeAnswer FBSPvpForgeSeat::Ask(const FString& Request, const FHand& Hand)
 {
-	const FBSForgeAnswer Answer = Session->Ask(Request, Access(), Hand.Stats, Hand.Purse);
+	const FBSForgeAnswer Answer = Session.Ask(Request, Access(), Hand.Stats, Hand.Purse);
 	if (Answer.bOk) { ++Stamped; }
 	return Answer;
 }
@@ -85,5 +85,5 @@ bool FBSPvpForgeSeat::HasOffer(const FHand& Hand)
 	FBSPvpForgeSeen Calm = Seen;
 	Calm.SinceHurtS = Cfg.CalmS;
 	const FBSForgeAccess Then = BSPvpForgeRules::Access(Calm, Cfg);
-	return Then.IsOpen() && Session->CanAffordSomething(Then, Hand.Stats, Hand.Purse);
+	return Then.IsOpen() && Session.CanAffordSomething(Then, Hand.Stats, Hand.Purse);
 }

@@ -35,7 +35,7 @@ public:
 	void Open(const FBSForgeSheet& Sheet);
 	/** Mêmes page et carte, valeurs neuves (achat fait, or ramassé). */
 	void Refresh(const FBSForgeSheet& Sheet);
-	void Close() { bOpen = false; Ask.Reset(); }
+	void Close() { bOpen = false; Ask = FString(); }
 	bool IsOpen() const { return bOpen; }
 
 	void Press(EBSPvpForgeKey Key);

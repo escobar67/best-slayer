@@ -57,7 +57,16 @@ FLOOR = {
     "crack_scale": 0.42, "crack_share": 0.62, "crack_dark": 0.22, "chip": 0.8,   # chip : arêtes ébréchées le long des fissures
     "slab_tilt": 0.034, "slab_gloss": 0.26,   # chaque dalle a son dévers et son poli : les reflets se cassent d'une dalle à l'autre
     "wear": (0.056, 0.060, 0.066), "joint": (0.012, 0.013, 0.014), "moss": (0.020, 0.029, 0.011), "soot": (0.007, 0.007, 0.008),
+    "moss_from": 17.0, "moss_to": 23.5, "joint_moss_from": 8.0, "joint_moss_to": 23.0,
 }
+
+
+def court_floor(court):
+    """Sol de la grande cour du PvP : même pierre, centre de chaque moitié mat ; eau et mousse repoussées vers les murs (arena_debordement.json > floor)."""
+    f, half = court["floor"], court["half"]
+    return dict(FLOOR, wet_centre=0.0, wet_amount=FLOOR["wet_amount"] * f["wet_amount"], puddle_rough=f["puddle_rough"], puddle_from=f["wet_inner"], puddle_to=f["wet_outer"],
+                moss_from=half - 7.0, moss_to=half - 0.5, joint_moss_from=half - 16.0, joint_moss_to=half - 1.0)
+
 
 # Émissifs (nits à l'exposition du jeu ; image = nits × 2^exposure_ev100, 1 = blanc avant la courbe du film)
 # Tube : ambre jusqu'au cœur, jamais une barre blanche (art bible § 6). GLOW_NITS : forge vue

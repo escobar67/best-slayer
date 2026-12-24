@@ -112,22 +112,30 @@ void ABSPvpArena::BuildCourt()
 	Court.Lighting.Alcove.Energy *= Look.AlcoveMult;
 	Court.Lighting.Door.Color = ABSPvpEffects::Tint(Look.DoorColor);
 	Court.Lighting.Door.Energy *= Look.DoorMult;
-	FBSArenaRenderCalibration Light;
+	// Deux étalonnages, comme ABSArenaActor : décor modélisé, et ancien décor tant que le kit n'est pas importé. Les teintes
+	// du kit passent avant celles du JSON : elles aussi sont calmées, sinon la porte orange volait le regard aux Fanaux
+	FBSArenaRenderCalibration Light, Fallback;
 	FBSArenaRenderCalibration::Load(FBSArenaRenderCalibration::DefaultPath(), Light, Errors);
-	Light.DoorSillEnergy *= Look.DoorMult;
-	FString FillColor;
-	if (Yard.Text(TEXT("decor_tame.arch_fill.color"), FillColor))
+	FBSArenaRenderCalibration::Load(FBSArenaRenderCalibration::DefaultPath(), Fallback, Errors, false);
+	for (FBSArenaRenderCalibration* Calm : {&Light, &Fallback})
 	{
-		Light.BayFillColor = ABSPvpEffects::Tint(FillColor);
-		Light.BayFillCd = Num(Yard, TEXT("decor_tame.arch_fill.energy"), 0.f) * Light.AlcoveCdPerEnergy;
-		Light.BayFillRangeM = Num(Yard, TEXT("decor_tame.arch_fill.range_m"), Light.BayFillRangeM);
+		Calm->DoorSillEnergy *= Look.DoorMult;
+		Calm->DoorColor = ABSPvpEffects::Tint(Look.DoorColor);
+		Calm->AlcoveColor = ABSPvpEffects::Tint(Look.AlcoveColor);
+		FString FillColor;
+		if (Yard.Text(TEXT("decor_tame.arch_fill.color"), FillColor))
+		{
+			Calm->BayFillColor = ABSPvpEffects::Tint(FillColor);
+			Calm->BayFillCd = Num(Yard, TEXT("decor_tame.arch_fill.energy"), 0.f) * Calm->AlcoveCdPerEnergy;
+			Calm->BayFillRangeM = Num(Yard, TEXT("decor_tame.arch_fill.range_m"), Calm->BayFillRangeM);
+		}
 	}
 
 	Portcullis.Reset();
 	Barriers.Reset();
 	GateLamps.Reset();
 	PitLamps.Reset();
-	BuildFrom(Court, &Light);
+	BuildFrom(Court, &Light, &Fallback);
 	CalmFonderie();
 	CalmFloor(Yard, Read(TEXT("arena_fonderie.json"), Errors));
 	BuildFurniture();
@@ -161,6 +169,7 @@ void ABSPvpArena::CalmFloor(const IBSPvpNumbers& Court, const IBSPvpNumbers& For
 	using namespace BSPvpArenaImpl;
 	// Centre de chaque moitié mat : eau et contraste repoussés vers les murs (clés `floor` de l'arène PvP). La matière
 	// garde les réglages propres à Unreal : seules les valeurs que l'arène change sont corrigées, en rapport.
+	// Ancien décor seulement : le sol modélisé de la grande cour porte déjà les siens (fonderie_look.py > court_floor).
 	for (int32 I = 0; Decor && I < Decor->GetNumMaterials(); ++I)
 	{
 		UMaterialInterface* Base = Decor->GetMaterial(I);
