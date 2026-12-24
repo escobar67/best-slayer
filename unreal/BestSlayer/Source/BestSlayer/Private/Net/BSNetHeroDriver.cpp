@@ -319,6 +319,7 @@ void FBSNetHeroDriver::Play(const FBSNetInputFrame& Frame, FBSNetPredictedStep* 
 		Out->Lock = 0;
 		const FBSHeroReflex* Warm = Reflex();
 		Out->Heat = Warm ? Warm->GetHeat() : 0;
+		Out->HeatSpills = HeatSpills();
 		Out->UltWindup = -1;
 	}
 }
@@ -560,6 +561,18 @@ FBSHeroReflex* FBSNetHeroDriver::Reflex() const
 void FBSNetHeroDriver::ShiftHeat(int32 Steps)
 {
 	if (FBSHeroReflex* R = Reflex()) { R->ShiftHeat(Steps); }
+}
+
+int32 FBSNetHeroDriver::HeatMax() const
+{
+	const FBSHeroReflex* R = Reflex();
+	return R ? R->Config.HeatMax : 0;
+}
+
+int32 FBSNetHeroDriver::HeatSpills() const
+{
+	const FBSHeroReflex* R = Reflex();
+	return R ? R->HeatSpills() : 0;
 }
 
 double FBSNetHeroDriver::AskStepRoom(bool bPressed) const

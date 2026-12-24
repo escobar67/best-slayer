@@ -22,4 +22,6 @@ Private/Hero/Breche/BSBrecheConfig.cpp
 Private/Hero/Breche/BSBrecheKit.cpp
 Private/Net/BSNetWire.cpp
 Private/Net/BSNetInput.cpp
+Private/Net/BSNetPrediction.cpp
+Private/Net/BSNetHeroPredictor.cpp
 Private/Tests/BSHeroReflexTest.cpp

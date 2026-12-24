@@ -8,6 +8,8 @@
 
 #include "BSHeroReflexRig.h"
 #include "Combat/BSFrameMotion.h"
+#include "Net/BSNetConfig.h"
+#include "Net/BSNetHeroPredictor.h"
 
 using namespace BSReflexRig;
 
@@ -34,6 +36,48 @@ namespace BSReflexTestUtil
 		};
 		return All;
 	}
+
+	/** Le vrai kit, tenu par le prédicteur de l'invité. */
+	struct FPredicted : IBSNetPredictedHero
+	{
+		explicit FPredicted(FHero& In) : H(In) {}
+		FHero& H;
+		int32 Hands = 0;
+		static void Play(FHero& On, int32 Buttons)
+		{
+			On.Keys.bAttack = (Buttons & FBSNetInputFrame::Attack) != 0;
+			On.Step();
+			On.Pos = FVector(0, 0, On.Pos.Z);
+		}
+		virtual FBSNetInputFrame ReadInput(uint32) override { FBSNetInputFrame F; F.Buttons = Hands; Hands = 0; return F; }
+		virtual void StepOnce(const FBSNetInputFrame& Frame, FBSNetPredictedStep& Out) override
+		{
+			Play(H, Frame.Buttons);
+			Out.Heat = H.Reflex().GetHeat();
+			Out.HeatSpills = H.Reflex().HeatSpills();
+		}
+		virtual FVector Position() const override { return FVector::ZeroVector; }
+		virtual void SetPosition(const FVector&) override {}
+		virtual void SetVelocity(const FVector&) override {}
+		virtual void ReadMotion(double&, double&, double&) const override {}
+		virtual bool IsDead() const override { return false; }
+		virtual void SetStagger(int32) override {}
+		virtual void StopDive() override {}
+		virtual int32 ComboCount() const override { return 0; }
+		virtual int32 Combo() const override { return -1; }
+		virtual void SetCombo(int32) override {}
+		virtual bool IsAttacking() const override { return H.IsAttacking(); }
+		virtual void ShiftDash(int32) override {}
+		virtual void ShiftSkill(int32) override {}
+		virtual void ShiftLock(int32) override {}
+		virtual void ShiftHeat(int32 Steps) override { H.Reflex().ShiftHeat(Steps); }
+		virtual int32 HeatMax() const override { return H.Reflex().Config.HeatMax; }
+		virtual int32 HeatSpills() const override { return H.Reflex().HeatSpills(); }
+		virtual void SetStrikeConnected(bool) override {}
+		virtual int32 UltWindup() const override { return -1; }
+		virtual void BeginUlt(int32) override {}
+		virtual void CancelUlt() override {}
+	};
 
 	/** Distance de combat : Sévère se bat au bout de ses croissants, les autres au contact. */
 	inline double RangeOf(int32 Which) { return Which == 1 ? 6.0 : 2.4; }
@@ -547,6 +591,65 @@ BS_TEST(FBSReflexEmptyAirTest, "BestSlayer.Reponse.LeVideNeChauffePas")
 	BS_TRUE("Arme pleine", R.IsHot());
 	R.ShiftHeat(-9);
 	BS_EQ("Plancher", R.GetHeat(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSReflexGuestHeatTest, "BestSlayer.Reponse.ChaleurDeLInvite")
+{
+	// 30 s au rythme parfait ; l'invité voit la cible 0,4 m plus près, ses coups touchent donc avant ceux de l'hôte
+	constexpr int32 Delay = 6;
+	for (int32 W = 0; W < HeroCount; ++W)
+	{
+		const auto Guest = Make(W, true);
+		const auto Host = Make(W, true);
+		Host->AddTarget(FVector(RangeOf(W), 0, 0), 0.4f);
+		Guest->AddTarget(FVector(RangeOf(W) - 0.4, 0, 0), 0.4f);
+		FBSNetConfig Net;
+		Net.DeadzoneM = 1.f;
+		Net.BufferTarget = 2;
+		FPredicted Body(*Guest);
+		FBSNetHeroPredictor Predictor(Body, Net);
+		TArray<FBSNetInputFrame> Wire;
+		TArray<FBSNetAck> Back;
+		int32 Apart = 0;
+		int32 Empty = 0;
+		for (int32 T = 0; T < 1800; ++T)
+		{
+			if (Back.Num() > Delay) { Predictor.QueueAck(Back[0]); Back.RemoveAt(0); }
+			const int32 Since = Guest->Reflex().TicksSinceStrike();
+			if (Since == 4 || (!Guest->IsAttacking() && ++Empty % 20 == 1)) { Body.Hands = FBSNetInputFrame::Attack; }
+			for (const FBSNetInputFrame& F : Predictor.Tick()) { Wire.Add(F); }
+			if (Wire.Num() <= Delay) { continue; }
+			FPredicted::Play(*Host, Wire[0].Buttons);
+			FBSNetAck A;
+			A.Tick = Wire[0].Tick;
+			A.Depth = 2;
+			A.Flags = FBSNetAck::Floor;
+			A.Combo = -1;
+			A.Heat = Host->Reflex().GetHeat();
+			if (const FBSNetPredictedStep* Then = Predictor.Core().StepAt(A.Tick)) { Apart += Then->Heat != A.Heat ? 1 : 0; }
+			Back.Add(A);
+			Wire.RemoveAt(0);
+		}
+		std::printf("  %s : Trempes %d chez l'invité, %d chez l'hôte ; pertes annoncées %d et %d ; ticks en écart %d sur 1800\n", NameOf(W),
+			Guest->CountSaid(EBSHeroReflexKind::Temper), Host->CountSaid(EBSHeroReflexKind::Temper),
+			Guest->CountSaid(EBSHeroReflexKind::HeatLost), Host->CountSaid(EBSHeroReflexKind::HeatLost), Apart);
+		BS_EQ("Rythme parfait : aucune perte annoncée chez l'invité", Guest->CountSaid(EBSHeroReflexKind::HeatLost), 0);
+		BS_EQ("Ni chez l'hôte", Host->CountSaid(EBSHeroReflexKind::HeatLost), 0);
+		BS_TRUE("Les Trempes suivent celles de l'hôte", Host->CountSaid(EBSHeroReflexKind::Temper) >= 5
+			&& FMath::Abs(Guest->CountSaid(EBSHeroReflexKind::Temper) - Host->CountSaid(EBSHeroReflexKind::Temper)) <= 1);
+	}
+	// Marteler : un cran pris par hasard se perd sans un mot
+	FBSHeroReflex R;
+	R.Config.ReboundTo = 9;
+	R.Config.HeatMax = 3;
+	R.Config.HeatTicks = 90;
+	for (const int32 Steps : {1, 2})
+	{
+		R.ShiftHeat(Steps);
+		R.Interrupted(true);
+		BS_EQ("Annoncée à partir de deux crans", R.TakeEvents().Num(), Steps - 1);
+	}
 	BS_PASS;
 }
 

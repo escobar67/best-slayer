@@ -134,6 +134,8 @@ public:
 	virtual void ShiftSkill(int32 Ticks) override;
 	virtual void ShiftLock(int32 Ticks) override {}
 	virtual void ShiftHeat(int32 Steps) override;
+	virtual int32 HeatMax() const override;
+	virtual int32 HeatSpills() const override;
 	virtual void SetStrikeConnected(bool bConnected) override {}
 	virtual int32 UltWindup() const override { return -1; }
 	virtual void BeginUlt(int32 TicksLeft) override {}

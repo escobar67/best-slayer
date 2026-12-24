@@ -337,6 +337,12 @@ BS_TEST(FBSTutorialCardsTest, "BestSlayer.Tutorial.Cartes")
 		BS_EQ("un rappel tous les six coups", Hints, 3);
 		FBSHeroReflexEvent Told;
 		Told.HeatMax = 3;
+		Told.Kind = EBSHeroReflexKind::Rebound;
+		Told.Heat = 2;
+		Coach.Hear(Told);
+		Hints = 0;
+		Swings(18);
+		BS_EQ("deux clics justes au hasard : le rappel reste", Hints, 3);
 		for (const EBSHeroReflexKind Kind : {EBSHeroReflexKind::Rebound, EBSHeroReflexKind::Temper, EBSHeroReflexKind::HeatLost})
 		{
 			Told.Kind = Kind;

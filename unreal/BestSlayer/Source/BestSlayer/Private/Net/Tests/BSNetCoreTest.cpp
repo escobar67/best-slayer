@@ -371,8 +371,11 @@ namespace BSNetCoreTestTools
 			Reflex.BeginTick(false, true);
 			FHero::StepOnce(Frame, Out);
 			Out.Heat = Reflex.GetHeat();
+			Out.HeatSpills = Reflex.HeatSpills();
 		}
 		virtual void ShiftHeat(int32 Steps) override { Reflex.ShiftHeat(Steps); }
+		virtual int32 HeatMax() const override { return Reflex.Config.HeatMax; }
+		virtual int32 HeatSpills() const override { return Reflex.HeatSpills(); }
 	};
 
 	/** Une liaison nue de chaque côté, pour compter ce qui arrive. */
@@ -646,7 +649,7 @@ BS_TEST(FBSNetHeatTest, "BestSlayer.Net.ChaleurDansLAccuse")
 			Back.Add(A.Encode());
 			Wire.RemoveAt(0);
 		}
-		for (const FBSHeroReflexEvent& E : Mine.Reflex.TakeEvents()) { Gains += E.Kind == EBSHeroReflexKind::Rebound ? 1 : 0; }
+		for (const FBSHeroReflexEvent& E : Mine.Reflex.TakeEvents()) { Gains += E.Kind == EBSHeroReflexKind::PressReplayed ? 0 : 1; }
 		Highest = FMath::Max(Highest, Mine.Reflex.GetHeat());
 		if (T >= 60 && AgreedAt < 0 && Mine.Reflex.GetHeat() == 1) { AgreedAt = T; }
 		Apart += Mine.Reflex.GetHeat() != Theirs.Reflex.GetHeat() ? 1 : 0;
@@ -654,7 +657,7 @@ BS_TEST(FBSNetHeatTest, "BestSlayer.Net.ChaleurDansLAccuse")
 	std::printf("  Esquive lue chez l'hôte : l'invité a son cran %d ticks plus tard (jamais avant), postes en désaccord %d ticks sur 260\n", AgreedAt - 60, Apart);
 	BS_TRUE("L'invité reçoit son cran", AgreedAt >= 60 && AgreedAt - 60 <= Delay + 2);
 	BS_EQ("Une seule fois, pas à chaque accusé", Highest, 1);
-	BS_EQ("Et l'entend une fois", Gains, 1);
+	BS_EQ("Sans annonce : seule la lueur change", Gains, 0);
 	BS_EQ("Puis l'arme refroidit des deux côtés", Mine.Reflex.GetHeat() + Theirs.Reflex.GetHeat(), 0);
 	FBSNetAck Cold;
 	BS_EQ("Arme froide : l'accusé garde sa taille", Cold.Encode().Num(), FBSNetAck::Bytes);

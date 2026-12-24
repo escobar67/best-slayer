@@ -89,7 +89,7 @@ const FBSNetPredictedStep* FBSNetPrediction::StepAt(uint32 Tick) const
 	return nullptr;
 }
 
-void FBSNetPrediction::ShiftDiscrete(uint32 Tick, int32 ComboDelta, int32 ComboLen, int32 DashDelta, int32 SkillDelta, int32 LockDelta, int32 HeatDelta)
+void FBSNetPrediction::ShiftDiscrete(uint32 Tick, int32 ComboDelta, int32 ComboLen, int32 DashDelta, int32 SkillDelta, int32 LockDelta, int32 HeatDelta, int32 HeatMax)
 {
 	for (FBSNetPredictedStep& S : History)
 	{
@@ -104,7 +104,7 @@ void FBSNetPrediction::ShiftDiscrete(uint32 Tick, int32 ComboDelta, int32 ComboL
 		S.DashCd = FMath::Max(S.DashCd + DashDelta, 0);
 		S.SkillCd = FMath::Max(S.SkillCd + SkillDelta, 0);
 		S.Lock = FMath::Max(S.Lock + LockDelta, 0);
-		S.Heat = FMath::Max(S.Heat + HeatDelta, 0);
+		if (HeatDelta != 0) { S.Heat = FMath::Clamp(S.Heat + HeatDelta, 0, HeatMax); }
 	}
 }
 

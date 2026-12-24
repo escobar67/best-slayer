@@ -18,9 +18,12 @@ public:
 		switch (Event.Kind)
 		{
 		case EBSHeroReflexKind::Rebound:
-			bFound = true;
+			// Un clic juste peut être un hasard : la règle est trouvée à pleine chaleur
+			bFound = bFound || Event.Ratio() >= 1.f;
 			return Event.Ratio() >= 1.f ? TEXT("rebound_full") : TEXT("rebound");
-		case EBSHeroReflexKind::Temper: return TEXT("rebound_temper");
+		case EBSHeroReflexKind::Temper:
+			bFound = true;
+			return TEXT("rebound_temper");
 		case EBSHeroReflexKind::HeatLost: return TEXT("rebound_lost");
 		default: return FString();
 		}

@@ -81,7 +81,7 @@ enum class EBSHeroReflexKind : uint8
 	Rebound,
 	/** Finisher à chaleur pleine : la Trempe frappe, la chaleur est dépensée. */
 	Temper,
-	/** Clic martelé, coup reçu ou arme refroidie : la chaleur est perdue. */
+	/** Clic martelé, coup reçu ou arme refroidie : au moins deux crans sont perdus. */
 	HeatLost,
 };
 
@@ -220,6 +220,7 @@ public:
 		SwingFactor = bTemper ? 1.f + Config.TemperBonus : bSwingFinisher ? 1.f : 1.f + Config.HeatBonus * static_cast<float>(Heat);
 		if (!bTemper) { return; }
 		Heat = HeatLeft = 0;
+		++Spills;
 		Say(EBSHeroReflexKind::Temper);
 	}
 	/** Le coup numéro InSwing a touché, au contact ou plus tard avec son tir. Frapper dans le vide ne chauffe pas l'arme. */
@@ -248,15 +249,16 @@ public:
 		Clicks[Swing % ClickSlots].bGood = true;
 		return true;
 	}
-	/** Coop : la chaleur de l'hôte fait foi, l'invité se décale de l'écart (esquive lue, coup vu par un seul poste). */
+	/** Coop : la chaleur de l'hôte fait foi, l'invité se décale de l'écart (esquive lue, coup vu par un seul poste). Muet : seule la lueur de l'arme change. */
 	void ShiftHeat(int32 Steps)
 	{
 		const int32 Was = Heat;
 		Heat = FMath::Clamp(Heat + Steps, 0, FMath::Max(Config.HeatMax, 0));
 		if (Heat == Was) { return; }
 		HeatLeft = Heat > 0 ? Config.HeatTicks : 0;
-		Say(Heat > Was ? EBSHeroReflexKind::Rebound : EBSHeroReflexKind::HeatLost);
 	}
+	/** Fois où l'arme s'est vidée ici (Trempe, rythme cassé, coup reçu, froid) : un accusé d'avant ne dit plus rien de la chaleur. */
+	int32 HeatSpills() const { return Spills; }
 	void ReadDodged()
 	{
 		if (Config.HasRebound() && Config.ReadDodgeHeat > 0) { GainHeat(Config.ReadDodgeHeat); }
@@ -340,6 +342,9 @@ private:
 	/** Le joueur qui recule franchement garde la main (m/s contre l'axe du coup). */
 	static constexpr double StepAwaySpeed = 1.0;
 
+	/** Perte annoncée à partir de ces crans : pour un seul, gagné souvent par hasard, l'arme refroidit en silence. */
+	static constexpr int32 LossToldFrom = 2;
+
 	/** Un clic juste paie quand son coup a touché ET que le coup suivant est parti, dans n'importe quel ordre (un croissant touche tard). */
 	struct FClick
 	{
@@ -383,14 +388,17 @@ private:
 	{
 		HeatLeft = 0;
 		if (Heat <= 0) { return; }
+		const bool bTell = Heat >= LossToldFrom;
 		Heat = 0;
-		Say(EBSHeroReflexKind::HeatLost);
+		++Spills;
+		if (bTell) { Say(EBSHeroReflexKind::HeatLost); }
 	}
 
 	EBSHeroAction Held = EBSHeroAction::None;
 	int32 HeldTicks = 0;
 	int32 Heat = 0;
 	int32 HeatLeft = 0;
+	int32 Spills = 0;
 	float SwingFactor = 1.f;
 	/** Ticks depuis l'impact du coup en cours ; −1 avant l'impact. */
 	int32 SinceStrike = -1;

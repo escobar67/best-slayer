@@ -57,6 +57,8 @@ struct BESTSLAYER_API FBSNetPredictedStep
 	int32 SkillCd = 0;
 	int32 Lock = 0;
 	int32 Heat = 0;
+	/** Fois où l'arme s'était vidée à ce tick (FBSHeroReflex::HeatSpills). */
+	int32 HeatSpills = 0;
 	/** Préparation de l'ultime (−1 : aucune, −2 : recalé, ne plus comparer). */
 	int32 UltWindup = -1;
 };
@@ -143,7 +145,7 @@ public:
 	/** Pas noté au tick (nul : inconnu), pour comparer combo et recharges à l'hôte. */
 	const FBSNetPredictedStep* StepAt(uint32 Tick) const;
 	/** Après un recalage au tick : décale tout ce qui a été noté depuis, pour ne pas recaler deux fois. */
-	void ShiftDiscrete(uint32 Tick, int32 ComboDelta, int32 ComboLen, int32 DashDelta, int32 SkillDelta, int32 LockDelta, int32 HeatDelta = 0);
+	void ShiftDiscrete(uint32 Tick, int32 ComboDelta, int32 ComboLen, int32 DashDelta, int32 SkillDelta, int32 LockDelta, int32 HeatDelta = 0, int32 HeatMax = 0);
 	/** Après un ultime recalé : l'historique depuis ce tick ne le compare plus. */
 	void MarkUlt(uint32 Tick);
 	/** Règle Dilation d'après la profondeur du tampon chez l'hôte. */

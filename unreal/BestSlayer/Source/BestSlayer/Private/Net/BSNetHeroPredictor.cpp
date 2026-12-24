@@ -136,14 +136,15 @@ void FBSNetHeroPredictor::ResyncDiscrete(const FBSNetAck& Ack)
 		}
 		Hero.ShiftLock(LockDelta);
 	}
-	const int32 HeatDelta = Ack.Heat - Then.Heat;
+	// Vidée ici depuis ce tick (Trempe, rythme cassé) : l'écart portait sur une chaleur déjà dépensée
+	const int32 HeatDelta = Hero.HeatSpills() == Then.HeatSpills ? Ack.Heat - Then.Heat : 0;
 	if (HeatDelta != 0)
 	{
 		Hero.ShiftHeat(HeatDelta);
 	}
 	if (ComboDelta != 0 || DashDelta != 0 || SkillDelta != 0 || LockDelta != 0 || HeatDelta != 0)
 	{
-		Prediction.ShiftDiscrete(Ack.Tick, ComboDelta, Count, DashDelta, SkillDelta, LockDelta, HeatDelta);
+		Prediction.ShiftDiscrete(Ack.Tick, ComboDelta, Count, DashDelta, SkillDelta, LockDelta, HeatDelta, Hero.HeatMax());
 	}
 	if (Ack.UltWindup >= 0 && Then.UltWindup == -1 && Hero.UltWindup() < 0 && !Hero.IsDead())
 	{
