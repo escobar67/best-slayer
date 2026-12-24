@@ -31,6 +31,8 @@ HEAL_HP_MIN = -20.0        # le soin du Soigneur se remarque ; il ne passe jamai
 STEP_MAX, STEP_MIN = -24.0, -40.0   # un pas se sent, il ne se remarque pas
 BOSS_APART_MIN = 0.16      # deux préparations d'un même boss ne se confondent pas (0 = même son)
 SEAM_MAX = 0.10            # saut au raccord d'une boucle
+TWIN_MAX = 0.75            # deux prises d'un événement : corrélation d'onde maximale, tous décalages compris (1 = même son)
+PEAK_MAX = 0.99            # crête du fichier décodé
 
 fails, rows, cache = [], [], {}
 
@@ -107,6 +109,27 @@ def fingerprint(x):
     return ((d - d.mean()) / (d.std() + 1e-9)).ravel()
 
 
+def twin(a, b):
+    """Corrélation d'onde la plus forte entre deux prises, au meilleur décalage : deux fois le même son donne 1."""
+    a, b = D.hp(a, 150), D.hp(b, 150)
+    return float(np.abs(signal.fftconvolve(a, b[::-1])).max() / np.sqrt((a * a).sum() * (b * b).sum() + 1e-12))
+
+
+def pitch_of(x):
+    """Hauteur médiane d'une voix (Hz) : autocorrélation normalisée, tranches de 40 ms assez fortes et assez justes."""
+    x, size, out = D.lp(D.hp(x, 70), 1500), D.n(0.04), []
+    top = np.sqrt(np.convolve(x * x, np.ones(size) / size, "same")).max()
+    for k in range(0, len(x) - 2 * size, D.n(0.01)):
+        w = x[k: k + size]
+        if np.sqrt(np.mean(w * w)) < 0.25 * top:
+            continue
+        lags = np.arange(D.SR // 900, D.SR // 70)
+        c = np.array([np.dot(w, x[k + q: k + q + size]) / np.sqrt(np.dot(w, w) * np.dot(x[k + q: k + q + size], x[k + q: k + q + size]) + 1e-12) for q in lags])
+        if c.max() > 0.6:
+            out.append(D.SR / lags[np.argmax(c > 0.9 * c.max())])   # la période la plus courte : pas d'octave en dessous
+    return float(np.median(out)) if out else 0.0
+
+
 def music_level():
     """Musique d'arène la plus forte, au-dessus de 200 Hz, bus compris (LUFS intégré)."""
     out = []
@@ -125,6 +148,36 @@ for event in events:
         need(path_of(f), f"{event} : fichier absent ({f})")
 orphans = sorted(os.path.basename(p) for p in glob.glob(os.path.join(DIRS[1], "ue_*")) if os.path.basename(p) not in cited)
 need(not orphans, f"sons sans événement : {orphans[:8]}")
+
+# --- Prises : crête, et vraies variantes ----------------------------------------------------------------------------------
+for f in sorted(f for f in cited if f.startswith("ue_") and path_of(f)):
+    crest = np.abs(measure(f)["x"]).max()
+    need(crest <= PEAK_MAX, f"{f} : crête à {crest:.3f}")
+seen = set()
+for event in sorted(events):
+    group = tuple(f for f in files_of(event) if f.startswith("ue_") and path_of(f))
+    if len(group) < 2 or group in seen:
+        continue
+    seen.add(group)
+    alike = max((twin(measure(p)["x"], measure(q)["x"]), p, q) for p, q in itertools.combinations(group, 2))
+    rows.append(f"{event:36s} prises les plus proches {alike[0]:.2f}")
+    need(alike[0] <= TWIN_MAX, f"{event} : {alike[1]} et {alike[2]} sont le même son ({alike[0]:.2f})")
+
+# --- Distribution : un acteur par héros, dans sa tessiture ------------------------------------------------------------------
+for hero, card in over["voices"]["casting"].items():
+    voice, *lines = D.CAST[hero]
+    names = [k if isinstance(k, str) else k[0] for part in lines for k in (part if isinstance(part, list) else [part])]
+    need(all(k.startswith(card["source"]) for k in names), f"{hero} : plus d'un acteur ({sorted(set(names))})")
+    need(card.get("gender") and card.get("timbre"), f"{hero} : fiche de voix incomplète")
+    low, high = card["f0_hz"]
+    pitches = {m: [pitch_of(measure(f)["x"]) for f in files_of(f"voix_{hero}_{m}")] for m in ("effort", "douleur", "douleur_forte", "ultime", "mort")}
+    rows.append(f"voix de {hero} : " + ", ".join(f"{m} {np.round(v).astype(int).tolist()}" for m, v in pitches.items()))
+    every = [f0 for values in pitches.values() for f0 in values if f0]
+    middle = float(np.median(every))
+    need(low <= middle <= high, f"{hero} : voix à {middle:.0f} Hz, hors de sa fiche ({low} à {high})")
+    need(all(middle / 2 <= f0 <= middle * 2 for f0 in every), f"{hero} : une prise à plus d'une octave de sa voix ({np.round(every).astype(int).tolist()})")
+    gap = abs(12 * np.log2(np.median(pitches["effort"]) / np.median(pitches["douleur"])))
+    need(gap <= 5, f"{hero} : l'effort et la douleur ne sont pas la même bouche ({gap:.0f} demi-tons)")
 
 # --- Annonces : percer, tout de suite, au-dessus de la musique (S6, S7, S8) -----------------------------------------------
 bosses = tuned("bosses.json")
