@@ -65,6 +65,8 @@ private:
 	void BuildFurniture();
 	void BuildWalls();
 	void CalmFonderie();
+	/** Éteint les foyers (four, vasque, coulée) d'un module à moins de `forge_cold_m` d'un Fanal. */
+	void CoolForges(class UInstancedStaticMeshComponent& Set);
 	void CalmFloor(const IBSPvpNumbers& Court, const IBSPvpNumbers& Forge);
 	UMaterialInterface* Matter(EBSPvpMat Mat);
 	UProceduralMeshComponent* NewMesh(const TCHAR* Name);

@@ -842,7 +842,12 @@ void ABSPvpDirector::Play(const FBSPvpEvent& E)
 		if (Mark.Mark.IsValid())
 		{
 			Mark.Mark->Announce(E.Monster.Entry.TypeId);
-			if (E.Monster.bSent) { Mark.Mark->Tint(TeamColor(E.Monster.Sender)); } // renfort : à la couleur de qui l'envoie
+			if (E.Monster.bSent)
+			{
+				// Renfort : au signe et à la couleur de qui l'envoie (l'ambre adverse seul se confond avec l'orange d'un Pétard)
+				Mark.Mark->Crest(E.Monster.Sender != LocalTeam());
+				Mark.Mark->Tint(TeamColor(E.Monster.Sender));
+			}
 		}
 		Marks.Add(Mark);
 		break;
@@ -978,15 +983,7 @@ void ABSPvpDirector::SpawnMonster(const FBSPvpMonster& M)
 	Body.Enemy = Enemy;
 	Bodies.Add(Body);
 	Enemy->OnDied.AddUniqueDynamic(this, &ABSPvpDirector::HandleEnemyDied);
-	if (M.bSent)
-	{
-		// L'explosion d'un envoi épargne l'équipe qui l'a payé (GDD D5)
-		Enemy->SparesFromBlast = [Sender = M.Sender](const AActor& Actor)
-		{
-			const UBSPvpHeroTag* Tag = UBSPvpHeroTag::Of(&Actor);
-			return Tag && BSDebordementRules::SparedByBlast(true, Sender, Tag->Team);
-		};
-	}
+	if (M.bSent) { BSPvpHeroes::SpareSender(*Enemy, M.Sender); }
 	if (!FMath::IsNearlyEqual(M.VisualScale, 1.f)) { Enemy->SetActorScale3D(Enemy->GetActorScale3D() * M.VisualScale); }
 	if (M.bMiniboss) { SoundAt(TEXT("pvp_miniboss_emerge"), Enemy->GetActorLocation()); }
 }

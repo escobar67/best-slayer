@@ -82,6 +82,8 @@ public:
 
 	/** Touches affichées (réglages du joueur) ; vides : celles de départ. */
 	FString TakeKey, RerollKey;
+	/** 1, 2, 3 prennent leur carte ; faux si le joueur a réglé ce chiffre sur son héros. */
+	bool bPickKeys[3] = {true, true, true};
 
 	const FBSPvpBandConfig Cfg;
 

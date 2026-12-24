@@ -62,6 +62,9 @@ public:
 	void Announce(const FString& TypeId);
 	/** Même chose avec la teinte d'origine reçue de l'hôte. */
 	void AnnounceTint(const FLinearColor& Raw);
+	/** Ennemi envoyé par une équipe : son signe flotte au-dessus des éclats, écu plein (allié) ou losange (adverse), pour
+	 *  se reconnaître sans la couleur. Avant Tint. */
+	void Crest(bool bFoe);
 	/** Teinte d'origine de l'ennemi annoncé, avant l'option daltonienne ; c'est elle qui part sur le réseau. */
 	const FLinearColor& GetArrival() const { return Arrival; }
 	EBSMatchMark GetKind() const { return Kind; }
@@ -101,6 +104,14 @@ private:
 	bool FloatingSeal = false;
 	/** Lames de lumière de la porte : jointes, une fente ; écartées, un passage ouvert. */
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Curtain;
+	/** Pièces du signe d'équipe : hauteur (cm) et taille gardées, quelle que soit la montée des éclats. */
+	struct FCrestPart
+	{
+		TWeakObjectPtr<UStaticMeshComponent> Mesh;
+		float High = 0.f;
+		FVector Size = FVector::ZeroVector;
+	};
+	TArray<FCrestPart> CrestParts;
 	/** Gabarit demandé. */
 	float SizeK = 1.f;
 	/** Maillage importé qui remplace les formes sombres (convoi, autel, marchand, coffre) ; nul : formes simples. */

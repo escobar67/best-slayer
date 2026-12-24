@@ -68,6 +68,9 @@ public:
 
 	/** Touche affichée (réglages du joueur) ; vide : celle de départ. */
 	FString BuyKey;
+	/** Touches restées à la forge ; fausses quand le joueur les a réglées sur son héros : l'aide ne les montre plus. */
+	bool bPageKeys = true;
+	bool bPickKeys[3] = {true, true, true};
 
 private:
 	void Build(const FBSForgeSheet& Sheet);

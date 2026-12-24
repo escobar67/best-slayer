@@ -450,7 +450,9 @@ def unlit(name, blend=None, two_sided=False):
 
 
 def build_emissives(arena, render, noise):
-    for slot, (hexa, nits) in look.EMISSIVES.items():
+    with open(COURT, encoding="utf-8") as f:
+        court = json.load(f)
+    for slot, (hexa, nits) in look.court_emissives(court).items():
         m = unlit("M_FonderieKit_" + slot)
         m.out(m.custom("lumiere", "return {} * {};".format(f3(hexa), num(nits)), F3), MP.MP_EMISSIVE_COLOR)
         instance(slot, m.done())

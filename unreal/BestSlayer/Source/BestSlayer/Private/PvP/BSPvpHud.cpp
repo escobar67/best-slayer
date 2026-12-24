@@ -1404,7 +1404,7 @@ namespace BSPvpHudViewImpl
 			constexpr float Step = 30.f;
 			FString Label;
 			for (int32 I = 0; I < Affixes.Num(); ++I) { if (Affixes[I] == H.Affix) { Label = Cell.AffixLabels[I]; } }
-			const FString Key = H.Tr(TEXT("pvp.key.affix"));
+			const FString Key = H.Tr(H.bAffixKeys ? TEXT("pvp.key.affix") : TEXT("pvp.key.affix_wheel"));
 			const float Kw = BSPvpDraw::KeycapWidth(C, Key, M.TagPx);
 			const float Block = Kw + 14.f + Step * static_cast<float>(Affixes.Num()) + C.TextWidth(Label, Tech, M.TagPx);
 			float Ax = Right - Block;

@@ -78,6 +78,13 @@ def court_floor(court):
 EMISSIVES = {"Tube": ("#F0963C", 1.7), "Fenetre": ("#D9A066", 0.75), "Vitre": ("#93A0B2", 0.19), "VitreMi": ("#7E8A9B", 0.125), "VitreSale": ("#66707E", 0.07)}
 GLOW_NITS = 9.0
 
+
+def court_emissives(court):
+    """Émissifs du kit, plus les néons calmés de la cour du PvP (arena_debordement.json > decor_tame) : leur ambre se
+    confondait avec la couleur de l'adversaire. BSPvpArenaActor.cpp les pose à la place de Tube."""
+    tame = court["decor_tame"]
+    return dict(EMISSIVES, TubeCalme=(tame["neon_color"], EMISSIVES["Tube"][1] * tame["neon_mult"]))
+
 # Effets animés (nits et opacités) et ciel couvert (compléments à arena_fonderie.json > sky)
 EFFECTS = {"flame_nits": 6.5, "spark_nits": 26.0, "steam_albedo": (0.55, 0.57, 0.60), "steam_alpha": 0.42}
 # lune : rayon (degrés), nits du disque, éclaircie dans les nuages autour d'elle ; edge = liseré clair au bord des nuages

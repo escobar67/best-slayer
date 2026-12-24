@@ -266,12 +266,16 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 	}
 	if (Hud->IsMenuOpen())
 	{
-		const int32 Digit = DigitOf(Key);
+		if (Key == EKeys::MouseScrollUp || Key == EKeys::MouseScrollDown) { Hud->MoveCursor(Key == EKeys::MouseScrollUp ? -1 : 1); return true; }
+		if (Key == EKeys::MiddleMouseButton) { if (!bRepeat) { Hud->CycleAffix(1); } return true; }
+		// Les flèches et chiffres réglés sur le héros lui restent ; la molette et son clic les remplacent dans le menu
+		const bool bMine = !IsHeroKey(Key);
+		const int32 Digit = bMine ? DigitOf(Key) : -1;
 		if (Digit >= 0) { if (!bRepeat) { Hud->SendIndex(*Match, Digit); } return true; }
-		if (IsLeft(Key)) { Hud->MoveCursor(-1); return true; }
-		if (IsRight(Key)) { Hud->MoveCursor(1); return true; }
-		if (IsUp(Key)) { Hud->CycleAffix(-1); return true; }
-		if (IsDown(Key)) { Hud->CycleAffix(1); return true; }
+		if (bMine && IsLeft(Key)) { Hud->MoveCursor(-1); return true; }
+		if (bMine && IsRight(Key)) { Hud->MoveCursor(1); return true; }
+		if (bMine && IsUp(Key)) { Hud->CycleAffix(-1); return true; }
+		if (bMine && IsDown(Key)) { Hud->CycleAffix(1); return true; }
 		if (IsAccept(Key)) { if (!bRepeat) { Hud->SendSelected(*Match); } return true; }
 		if (IsBack(Key)) { if (!bRepeat) { Hud->OpenMenu(false); } return !IsDash(Key); }
 	}
@@ -480,6 +484,8 @@ bool UBSPvpHudWidget::TakeBandKey(const FKey& Key, bool bRepeat)
 		return !IsDash(Key);
 	}
 	if (IsOffer(Key) || Key == EKeys::MiddleMouseButton) { return Give(EBSPvpBandKey::Take); }
+	const bool bWheel = Key == EKeys::MouseScrollUp || Key == EKeys::MouseScrollDown;
+	if (!bWheel && !IsReroll(Key) && IsHeroKey(Key)) { return false; } // flèches pour marcher : elles restent au héros, la molette choisit
 	if (IsLeft(Key) || Key == EKeys::MouseScrollUp) { return Give(EBSPvpBandKey::Prev); }
 	if (IsRight(Key) || Key == EKeys::MouseScrollDown) { return Give(EBSPvpBandKey::Next); }
 	if (IsReroll(Key)) { return Give(EBSPvpBandKey::RerollDown); }
@@ -724,6 +730,10 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 	Out.bForgeShut = !Forges.AccessOf(Me.Slot).IsOpen();
 	Out.ForgeKey = BSPvpScreensImpl::KeyName(TEXT("interact"), bPad, bPad ? TEXT("X") : TEXT("F"));
 	Smithy->BuyKey = Out.ForgeKey;
+	Smithy->bPageKeys = !BSPvpScreensImpl::IsHeroKey(EKeys::Left) && !BSPvpScreensImpl::IsHeroKey(EKeys::Right);
+	Hud->bAffixKeys = bPad || (!BSPvpScreensImpl::IsHeroKey(EKeys::Up) && !BSPvpScreensImpl::IsHeroKey(EKeys::Down));
+	const FKey Digits[3] = {EKeys::One, EKeys::Two, EKeys::Three};
+	for (int32 I = 0; I < 3; ++I) { Smithy->bPickKeys[I] = Band->bPickKeys[I] = !BSPvpScreensImpl::IsHeroKey(Digits[I]); }
 	Band->RerollKey = BSPvpScreensImpl::KeyName(TEXT("offer_reroll"), bPad, bPad ? TEXT("CROIX HAUT") : TEXT("R"));
 	if (const ABSBossBase* Boss = SeenBoss.Get(); Boss && !Boss->IsDead())
 	{

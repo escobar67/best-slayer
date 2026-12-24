@@ -414,6 +414,15 @@ BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
 			}
 			BS_TRUE("ni les capacités", FBSPvpForgeBand::Bounds(W).Bottom() <= V.SkillsRect(W).Y);
 		}
+		// Joueur qui marche aux flèches et frappe avec 1 : l'aide ne montre plus ces touches
+		B.bPageKeys = false;
+		B.bPickKeys[0] = false;
+		BSPvpRec::FCanvas Lent(1920.f);
+		V.DrawWorld(Lent);
+		BSPvpHudView::Draw(Lent, Top);
+		V.DrawScreen(Lent);
+		B.Draw(Lent, Top.Cfg.Pal, false);
+		Lent.Save("forge_fleches");
 		V.Update(1.f / 60.f, F);
 	}
 	F.bForgeShut = true;

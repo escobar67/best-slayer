@@ -11,6 +11,7 @@
 
 DECLARE_DELEGATE_RetVal_TwoParams(FBSPvpDuelOutcome, FBSOnPvpDuel, int32 /*Victime*/, const FBSPvpDuelHit&);
 
+class ABSEnemyBase;
 class ABSMatchMarker;
 
 /**
@@ -121,4 +122,6 @@ namespace BSPvpHeroes
 {
 	/** Classe PvP d'un héros du jeu ; nullptr si l'identifiant est inconnu. */
 	BESTSLAYER_API UClass* ClassFor(const FString& HeroId);
+	/** L'explosion d'un envoi épargne l'équipe qui l'a payé (GDD D5). */
+	BESTSLAYER_API void SpareSender(ABSEnemyBase& Enemy, EBSPvpTeam Sender);
 }
