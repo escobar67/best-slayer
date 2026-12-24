@@ -112,6 +112,7 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Ennemis et combat, `bbbc8a78` : ennemis ; caméra et collisions ; boss | **7 ; 5,5 ; 6,5** | E73 à E85, H62, C50 à C55 tenus sauf E73 et E75 partiels : C56 avant tout (la caméra bute sur les ennemis), puis B37, B38 |
 | Boss, déroulé, objets, sons, `bbbc8a78` ; mort des boss (image) ; parité de l’invité | **7 ; 6 ; 6** | 13 écarts tenus ; B31, E89, U79 partiels, seulement chez l’invité : E97, E98, U99 |
 | Interface, `fc763026` (PR 550) : accueil et pause ; étal et fiche ; HUD de vague | **7 ; 6,5 ; 6** | U84, U86, U89, U90, U91, U95, U96 tenus, fusion conseillée ; reste l’invité en ligne et U102 |
+| Fonderie, mur sud et ciel, `50c31746` (PR 561) | **7** | R44 tenu, fusion conseillée ; coût du ciel à mesurer avec R45 |
 | Interface, `42e8011c` (PR 554) | **7** | U94, U97, U100, U102 à U104 tenus, fusion conseillée |
 | Tête d’intégration, `8239523d` | **7** | C56, B37, B38, V91 tenus ; R75 partiel |
 | Fonderie, `720433a8` (PR 553) | **7** | R66, R67, R47 tenus, fusion conseillée ; R44 partiel |
@@ -395,7 +396,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [H64](unreal-aaa-2026-12-24-tour16/26-debordement-hors-ligne.md) | Brèche perd « Acier résonant » contre un héros | PvP | certain |  | ouvert |
 | [R06](unreal-aaa-2026-12-22/1-rendu.md) | Grain en blocs | Fonderie | certain |  | partiel : réglé, à juger sur PC (aa729757) |
 | [R20](unreal-aaa-2026-12-22/1-rendu.md) | Jambes du héros perdues dans le sol | Fonderie | probable |  | partiel : bottes encore proches du sol en clarté (aa729757) |
-| [R44](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Arcades répétées et nuages flous | Fonderie | certain |  | partiel : est reconnaissable, sud peu marquant et nuages mous (720433a8) |
 | [R45](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Coût du matériau du sol jamais mesuré | Fonderie | probable |  | ouvert |
 | [R60](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour de nuit : ennemis presque de la valeur du sol | Cour des Astres | probable |  | partiel : contre-lumière branchée, contraste à juger en jeu (6446d110) |
 | [R65](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour : coût de rendu jamais mesuré, huit braseros avec ombres | Cour des Astres | probable |  | partiel : braseros sans ombre, coût à mesurer sur le PC (6446d110) |
@@ -539,6 +539,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R41](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Face à la lune, Tank et Faucheur se confondent avec le sol | Fonderie | certain |  | revérifié dans le code, à voir en jeu (a8bcbaf6) |
 | [R42](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Tubes blancs, refusés par la charte | Fonderie | certain |  | revérifié dans le code, à voir en jeu (a8bcbaf6) |
 | [R43](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Porte du boss nue | Fonderie | certain |  | revérifié dans le code, à voir en jeu (a8bcbaf6) |
+| [R44](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Arcades répétées et nuages flous | Fonderie | certain |  | revérifié dans le code, à voir en jeu (50c31746) |
 | [R49](unreal-aaa-2026-12-24-tour15/4-fonderie.md) | Fonderie : aperçus avec trois lampes que le jeu n'a pas | Fonderie | certain |  | revérifié dans le code, à voir en jeu (287945f9) |
 | [R50](unreal-aaa-2026-12-24-tour15/4-fonderie.md) | Fonderie, vers l'ouest : Tank et Faucheur se confondent avec le fond | Fonderie | certain |  | revérifié dans le code, à voir en jeu (287945f9) |
 | [R61](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour de jour : sol en grand aplat gris | Cour des Astres | certain |  | revérifié dans le code, à voir en jeu (1c2fd908) |
