@@ -38,7 +38,13 @@ enum class EBSCueRule : uint8
 	Vocal,
 	Death,
 	Shot,
-	ReadDodge
+	ReadDodge,
+	/** @voice:<Arg> : `voix_<Who>_<Arg>`, si les voix de héros sont allumées. */
+	Voice,
+	/** @who:<Arg> : `<Arg>_<Who>`. */
+	Who,
+	/** @strike : frappe du type d'ennemi (`enemy_strikes`). */
+	Strike
 };
 
 /** Un terme d'un déclencheur : un événement, ou une règle (@sfx:<Arg>|<Fallback>, @telegraph…). */
@@ -75,6 +81,8 @@ struct BESTSLAYER_API FBSCueContext
 	/** Type d'ennemi, id du boss ou du héros ("" : aucun). */
 	FString Who;
 	bool bBoss = false;
+	/** Attaque que prépare le boss (« hook », « pilon »…) ; "" : inconnue. */
+	FString Attack;
 	/** Sons d'attaque du héros (`heroes/<id>.json > sfx`) ; nullptr : aucun. */
 	const FBSStringTable* HeroSfx = nullptr;
 	/** `hero_controller.json > read_dodge > sound`. */
@@ -98,8 +106,20 @@ struct BESTSLAYER_API FBSAudioRules
 	static FString VocalEvent(const FBSAudioConfig& Cfg, const FString& EnemyId);
 	/** Préparation d'un type d'ennemi (`enemy_telegraphs`), sinon « telegraph ». */
 	static FString TelegraphEvent(const FBSAudioConfig& Cfg, const FString& EnemyId);
-	/** Préparation propre à un boss (`boss_telegraphs`), sinon « telegraph ». */
-	static FString BossTelegraphEvent(const FBSAudioConfig& Cfg, const FString& BossId);
+	/**
+	 * Préparation propre à un boss (`boss_telegraphs`), sinon « telegraph ». Quand le geste Attack a son propre son
+	 * (`bos_<boss>_windup_<attaque>`), l'annonce commune se réduit à `telegraph_court_<boss>` et lui laisse la place ; une
+	 * attaque nouvelle, encore sans son, garde l'annonce entière.
+	 */
+	static FString BossTelegraphEvent(const FBSAudioConfig& Cfg, const FString& BossId, const FString& Attack = FString());
+	/** Frappe d'un type d'ennemi (`enemy_strikes`) ; "" : il a déjà la sienne ; type inconnu : « * ». */
+	static FString StrikeEvent(const FBSAudioConfig& Cfg, const FString& EnemyId);
+	/** Tic de mèche selon sa part brûlée (0..1) : trois paliers, de plus en plus aigus. */
+	static const TCHAR* FuseCue(float Progress);
+	/** Déclencheur d'un coup reçu : Share = part de la vie perdue ; négative : inconnue, taille moyenne. */
+	static const TCHAR* HurtCue(const FBSAudioConfig& Cfg, float Share);
+	/** Déclencheur d'une rareté (rang 0 commun … 5 unique) : quatre sons qui montent. */
+	static const TCHAR* RarityCue(int32 Rank);
 	/** Voix d'un boss (`boss_vocals`) ; "" sans. */
 	static FString BossVocalEvent(const FBSAudioConfig& Cfg, const FString& BossId);
 	/** Tir d'un ennemi à distance (`enemy_shots`) ; "" sans. */

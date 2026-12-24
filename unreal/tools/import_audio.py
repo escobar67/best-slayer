@@ -8,7 +8,7 @@ Source unique : assets/audio/ du dépôt Godot (rien n'est copié dans le dépô
 - assets/audio/music/<nom>.<wav|ogg|mp3> → /Game/BestSlayer/Audio/music/<nom>
 C'est le chemin que lit UBSAudioSubsystem (BSAssetPaths : res://assets/audio/<dossier>/<nom>.<ext>).
 assets/audio/music/_local/ (musiques privées, non versionnées) est ignoré.
-Sons propres à Unreal : unreal/BestSlayer/Audio/sfx/ue_*.wav (unreal/tools/derive_sounds.sh) → /Game/BestSlayer/Audio/sfx/ ;
+Sons propres à Unreal : unreal/BestSlayer/Audio/sfx/ue_*.wav (unreal/tools/derive_sounds.sh) et ue_*.ogg (derive_world_sounds.py) → /Game/BestSlayer/Audio/sfx/ ;
 leurs événements sont dans unreal/BestSlayer/Data/audio_cues.json > audio_overlay (même format qu'audio.json, prioritaires).
 Couches d'intensité de la musique : unreal/BestSlayer/Audio/music/<thème>_{0,1,2}.ogg (unreal/tools/derive_music_layers.py)
 → /Game/BestSlayer/Audio/music/ ; le jeu les préfère à la piste unique.

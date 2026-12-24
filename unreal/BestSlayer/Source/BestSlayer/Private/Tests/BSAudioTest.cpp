@@ -191,7 +191,7 @@ BS_TEST(FBSAudioTablesTest, "BestSlayer.Audio.Choix.ParTypeEtParBoss")
 	FBSAudioRules::ImpactLayers(Cfg, EBSImpactTarget::Hero, TEXT("fantassin"), false, false, 12, Layers);
 	BS_EQ("héros touché : rien", Layers.Num(), 0);
 	BS_TRUE("feu", FBSAudioRules::DamageTypeEvent(Cfg, TEXT("feu")) == FString(TEXT("impact_feu")));
-	BS_TRUE("la foudre attend son son", FBSAudioRules::DamageTypeEvent(Cfg, TEXT("foudre")).IsEmpty());
+	BS_TRUE("foudre (S12)", FBSAudioRules::DamageTypeEvent(Cfg, TEXT("foudre")) == FString(TEXT("impact_foudre")) && Cfg.HasEvent(TEXT("impact_foudre")));
 	BS_TRUE("ambiance de La Fonderie déclarée", Cfg.HasEvent(BSAudioTestData::FonderieAmbience()));
 	BS_TRUE("esquive lue déclarée", Cfg.HasEvent(BSAudioTestData::ReadDodgeSound()));
 	BS_PASS;
@@ -317,7 +317,8 @@ BS_TEST(FBSAudioCuesTest, "BestSlayer.Audio.Choix.DeclencheursAudioCues")
 		Any.Who = Cue.StartsWith(TEXT("enemy.")) ? FString(TEXT("tireur")) : (Any.bBoss ? FString(TEXT("contremaitre")) : FString(TEXT("fantassin")));
 		FBSAudioRules::ResolveCue(Cfg, Cues, Cue, Any, Out);
 		const bool bOptional = Cue == FString(TEXT("hero.ult_windup")) || Cue == FString(TEXT("hero.ult_release"))
-			|| Cue == FString(TEXT("hero.blade_throw")) || Cue == FString(TEXT("hero.blade_catch"));
+			|| Cue == FString(TEXT("hero.blade_throw")) || Cue == FString(TEXT("hero.blade_catch"))
+			|| Cue == FString(TEXT("enemy.strike"));   // le Tireur frappe par son tir (enemy.shot)
 		BS_TRUE("le déclencheur joue un son", bOptional || Out.Num() > 0);
 	}
 	BS_PASS;

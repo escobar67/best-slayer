@@ -106,6 +106,109 @@ namespace
 		}
 	}
 
+	/** Sections propres à Unreal, éteintes tant que leur clé manque (audio_cues.json > audio_overlay). */
+	void ParseWorldSound(const TSharedPtr<FJsonObject>& Overlay, FBSAudioConfig& Out)
+	{
+		if (const TSharedPtr<FJsonObject> V = ObjOf(Overlay, TEXT("voices")))
+		{
+			Out.HeroVoices.bOn = BoolOr(V, TEXT("on"), false);
+			Out.HeroVoices.EffortEvery = FMath::Max(FMath::RoundToInt(NumOr(V, TEXT("effort_every"), 3.f)), 1);
+			Out.HeroVoices.ChainS = NumOr(V, TEXT("chain_s"), 1.3f);
+		}
+		if (const TSharedPtr<FJsonObject> H = ObjOf(Overlay, TEXT("hurt_levels")))
+		{
+			Out.Hurt.bOn = true;
+			Out.Hurt.Light = NumOr(H, TEXT("light"), Out.Hurt.Light);
+			Out.Hurt.Heavy = NumOr(H, TEXT("heavy"), Out.Hurt.Heavy);
+		}
+		if (const TSharedPtr<FJsonObject> N = ObjOf(Overlay, TEXT("near_miss")))
+		{
+			Out.NearMiss.bOn = true;
+			Out.NearMiss.ReachM = NumOr(N, TEXT("reach_m"), Out.NearMiss.ReachM);
+			Out.NearMiss.WindowS = NumOr(N, TEXT("window_s"), Out.NearMiss.WindowS);
+			Out.NearMiss.ShotM = NumOr(N, TEXT("shot_m"), Out.NearMiss.ShotM);
+			Out.NearMiss.Types.Reset();
+			Strings(N->TryGetField(TEXT("types")), Out.NearMiss.Types);
+		}
+		if (const TSharedPtr<FJsonObject> P = ObjOf(Overlay, TEXT("music_push")))
+		{
+			FBSMusicPushRules& R = Out.MusicPush;
+			R.bOn = true;
+			R.P1Db = NumOr(P, TEXT("p1_db"), R.P1Db);
+			R.P2Db = NumOr(P, TEXT("p2_db"), R.P2Db);
+			R.AttackMs = NumOr(P, TEXT("attack_ms"), R.AttackMs);
+			R.HoldMs = NumOr(P, TEXT("hold_ms"), R.HoldMs);
+			R.ReleaseMs = NumOr(P, TEXT("release_ms"), R.ReleaseMs);
+			FloatTable(ObjOf(P, TEXT("events")), R.Events);
+		}
+		if (const TSharedPtr<FJsonObject> D = ObjOf(Overlay, TEXT("master")))
+		{
+			Out.Master.CompThresholdDb = NumOr(D, TEXT("threshold_db"), Out.Master.CompThresholdDb);
+			Out.Master.CompRatio = NumOr(D, TEXT("ratio"), Out.Master.CompRatio);
+			Out.Master.CompAttackMs = NumOr(D, TEXT("attack_ms"), Out.Master.CompAttackMs);
+			Out.Master.CompReleaseMs = NumOr(D, TEXT("release_ms"), Out.Master.CompReleaseMs);
+		}
+		if (const TSharedPtr<FJsonObject> B = ObjOf(Overlay, TEXT("bodies")))
+		{
+			Out.Bodies = FBSBodyRules();
+			Out.Bodies.bOn = true;
+			Out.Bodies.HardLandMs = NumOr(B, TEXT("hard_land_ms"), Out.Bodies.HardLandMs);
+			Out.Bodies.DashMs = NumOr(B, TEXT("dash_ms"), Out.Bodies.DashMs);
+			StringTable(ObjOf(B, TEXT("floors")), Out.Bodies.Floors);
+			if (const TSharedPtr<FJsonObject> All = ObjOf(B, TEXT("walkers")))
+			{
+				for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : All->Values)
+				{
+					const TSharedPtr<FJsonObject>* W = nullptr;
+					if (!Pair.Value.IsValid() || !Pair.Value->TryGetObject(W) || W == nullptr) { continue; }
+					FBSWalkerDef& Def = Out.Bodies.Walkers.AddDefaulted_GetRef();
+					Def.Id = Pair.Key;
+					Def.Weight = StrOr(*W, TEXT("weight"), FString());
+					Def.StrideM = FMath::Max(NumOr(*W, TEXT("stride_m"), Def.StrideM), 0.3f);
+					Def.Gear = StrOr(*W, TEXT("gear"), FString());
+					Def.Rustle = StrOr(*W, TEXT("rustle"), FString());
+					Def.Jump = StrOr(*W, TEXT("jump"), FString());
+					Def.Land = StrOr(*W, TEXT("land"), FString());
+					Def.LandHard = StrOr(*W, TEXT("land_hard"), FString());
+				}
+			}
+		}
+		if (const TSharedPtr<FJsonObject> P = ObjOf(Overlay, TEXT("places")))
+		{
+			Out.Places = FBSPlaces();
+			Out.Places.FloorDb = NumOr(P, TEXT("floor_db"), -80.f);
+			Out.Places.CalmLiftDb = NumOr(P, TEXT("calm_lift_db"), 0.f);
+			Out.Places.CalmMusicDb = NumOr(P, TEXT("calm_music_db"), 0.f);
+			Out.Places.LiftS = FMath::Max(NumOr(P, TEXT("lift_s"), 2.5f), 0.1f);
+			if (const TSharedPtr<FJsonObject> Maps = ObjOf(P, TEXT("maps")))
+			{
+				for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Maps->Values)
+				{
+					const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+					if (!Pair.Value.IsValid() || !Pair.Value->TryGetArray(List) || List == nullptr) { continue; }
+					Out.Places.Maps.Add(Pair.Key);
+					TArray<FBSPlacePoint>& Points = Out.Places.Points.AddDefaulted_GetRef();
+					for (const TSharedPtr<FJsonValue>& Value : *List)
+					{
+						const TSharedPtr<FJsonObject>* One = nullptr;
+						if (!Value.IsValid() || !Value->TryGetObject(One) || One == nullptr) { continue; }
+						FBSPlacePoint& Point = Points.AddDefaulted_GetRef();
+						Point.Event = StrOr(*One, TEXT("event"), FString());
+						float At[3] = {0.f, 0.f, 0.f};
+						Floats3(*One, TEXT("at"), At);
+						Point.At = FVector(At[0], At[1], At[2]);
+						const TArray<TSharedPtr<FJsonValue>>* Every = nullptr;
+						if ((*One)->TryGetArrayField(TEXT("every_s"), Every) && Every != nullptr && Every->Num() >= 2)
+						{
+							Point.MinS = static_cast<float>((*Every)[0]->AsNumber());
+							Point.MaxS = static_cast<float>((*Every)[1]->AsNumber());
+						}
+					}
+				}
+			}
+		}
+	}
+
 	void ParseEvent(const FString& Id, const TSharedPtr<FJsonObject>& Ev, FBSSoundEventDef& Out)
 	{
 		Out.Id = Id;
@@ -136,6 +239,7 @@ namespace
 		Out.bUi = BoolOr(Ev, TEXT("ui"), false);
 		Out.bLoop = BoolOr(Ev, TEXT("loop"), true);
 		Out.bLocalOnly = BoolOr(Ev, TEXT("local_only"), false);
+		Out.Mouth = StrOr(Ev, TEXT("mouth"), FString());
 		// Le type d'abord : TryGetBoolField accepte aussi une chaîne et lit « boss » comme faux
 		const TSharedPtr<FJsonValue> Duck = Ev->TryGetField(TEXT("duck"));
 		if (Duck.IsValid() && Duck->Type == EJson::Boolean)
@@ -420,6 +524,9 @@ void FBSAudioDataLoader::ApplyOverlay(const TSharedPtr<FJsonObject>& Overlay, FB
 	StringTable(ObjOf(Overlay, TEXT("enemy_vocals")), Out.EnemyVocals);
 	StringTable(ObjOf(Overlay, TEXT("enemy_deaths")), Out.EnemyDeaths);
 	ListTable(ObjOf(Overlay, TEXT("enemy_impacts")), Out.EnemyImpacts);
+	StringTable(ObjOf(Overlay, TEXT("damage_types")), Out.DamageTypes);
+	StringTable(ObjOf(Overlay, TEXT("enemy_strikes")), Out.EnemyStrikes);
+	ParseWorldSound(Overlay, Out);
 	if (const TSharedPtr<FJsonObject> Json = ObjOf(Overlay, TEXT("music_score")))
 	{
 		FBSMusicScore& Score = Out.Music.Score;
@@ -471,6 +578,9 @@ bool FBSAudioDataLoader::ParseCues(const TSharedPtr<FJsonObject>& Json, FBSCueTa
 				T.Arg = Key;
 				T.Fallback = Fallback;
 			}
+			else if (Part.StartsWith(TEXT("@voice:"))) { T.Rule = EBSCueRule::Voice; T.Arg = Part.RightChop(7); }
+			else if (Part.StartsWith(TEXT("@who:"))) { T.Rule = EBSCueRule::Who; T.Arg = Part.RightChop(5); }
+			else if (Part == TEXT("@strike")) { T.Rule = EBSCueRule::Strike; }
 			else if (Part == TEXT("@telegraph")) { T.Rule = EBSCueRule::Telegraph; }
 			else if (Part == TEXT("@telegraph_only")) { T.Rule = EBSCueRule::TelegraphOnly; }
 			else if (Part == TEXT("@vocal")) { T.Rule = EBSCueRule::Vocal; }
