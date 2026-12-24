@@ -76,6 +76,9 @@ private:
 	/** Le héros est tombé avec des offres en réserve : elles s'ouvriront dès que possible. */
 	bool bOpenOwed = false;
 	float BaseWidth = 1920.f;
+	/** Taille du héros pour les barres qui l'évitent (feedback.json > hero_readability.hero). */
+	float HeroTallM = 1.9f;
+	float HeroWideM = 0.9f;
 	bool bLive = false;
 	TWeakObjectPtr<UBSMatchHudWidget> Main;
 	TWeakObjectPtr<UBSOfferScreenWidget> Offer;

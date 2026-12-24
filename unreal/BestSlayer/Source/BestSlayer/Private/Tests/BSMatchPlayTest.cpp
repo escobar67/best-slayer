@@ -169,6 +169,31 @@ BS_TEST(FBSMatchPlayGateEdgeTest, "BestSlayer.Match.PlayGateEdge")
 	BS_PASS;
 }
 
+BS_TEST(FBSMatchPlayAboveFeedTest, "BestSlayer.Match.PlayGateAboveFeed")
+{
+	const FVector2D Min(54.0, 716.0);
+	const FVector2D Max(574.0, 782.0);
+	const FVector2D Moved = BSMatchPlay::AboveFeed(FVector2D(123.0, 780.0), 66.0, Min, Max);
+	BS_NEAR("remontée au-dessus du fil", Moved.Y + 66.0, 716.0, 1e-6);
+	BS_NEAR("sans changer de côté", Moved.X, 123.0, 1e-6);
+	BS_NEAR("à droite, rien ne bouge", BSMatchPlay::AboveFeed(FVector2D(1797.0, 780.0), 66.0, Min, Max).Y, 780.0, 1e-6);
+	BS_NEAR("sans objet ramassé, rien ne bouge", BSMatchPlay::AboveFeed(FVector2D(123.0, 780.0), 66.0, FVector2D(0.0, 0.0), FVector2D(0.0, 0.0)).Y, 780.0, 1e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSMatchPlayApartTest, "BestSlayer.Match.PlayGatesApart")
+{
+	TArray<FVector2D> Placed;
+	for (int32 I = 0; I < 4; ++I) { Placed.Add(BSMatchPlay::ApartFrom(FVector2D(123.0 + 8.0 * I, 780.0), 51.0, Placed, 90.0)); }
+	for (int32 I = 0; I < 4; ++I)
+	{
+		for (int32 J = 0; J < I; ++J) { BS_TRUE("quatre portes derrière, aucune sur l'autre", (Placed[I] - Placed[J]).Size() >= 101.9); }
+	}
+	BS_NEAR("la première ne bouge pas", Placed[0].Y, 780.0, 1e-6);
+	BS_NEAR("une porte loin des autres non plus", BSMatchPlay::ApartFrom(FVector2D(1797.0, 780.0), 51.0, Placed, 90.0).Y, 780.0, 1e-6);
+	BS_PASS;
+}
+
 BS_TEST(FBSMatchPlayThreatTest, "BestSlayer.Match.PlayThreats")
 {
 	const auto Threat = [](FBSMatchThreat::EKind Kind, double X, double Y, float Far)

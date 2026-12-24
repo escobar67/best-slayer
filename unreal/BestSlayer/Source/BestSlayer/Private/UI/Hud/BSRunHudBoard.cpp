@@ -12,6 +12,17 @@ namespace BSRunHudBoardDetail
 	constexpr float ItemSide = 44.f;
 	constexpr int32 MaxItems = 7;
 	constexpr float FeedRow = 66.f;
+
+	float FeedTextW(float ScreenW) { return FMath::Clamp(ScreenW * 0.25f - 68.f, 260.f, 430.f); }
+
+	/** Barre d'un ennemi, dessinée au-dessus du point donné. */
+	FBSMenuRect FoeBar(const FBSRunHudFoe& F)
+	{
+		const float K = FMath::Clamp(F.Near, 0.45f, 1.f);
+		const float W = F.bElite ? 132.f * FMath::Max(K, 0.7f) : FMath::Max(96.f * K, 80.f);
+		const float H = F.bElite ? 9.f : FMath::Max(8.f * K, 7.f);
+		return FBSMenuRect{F.X - W * 0.5f, F.Y - H, W, H};
+	}
 	/** Vie au-dessus de 60 % : le vert de la fiche et de la pause. */
 	constexpr FBSMenuColor Fit60{0.62f, 0.86f, 0.58f, 1.f};
 
@@ -171,6 +182,17 @@ void FBSRunHudBoard::Update(const FBSRunHudView& InView, float Dt)
 		Mine->Hold -= Dt;
 		if (Mine->Hold <= 0.f) { Mine->Shown -= FMath::Max((Mine->Shown - F.Health) * 9.f, 0.25f) * Dt; }
 		Mine->Shown = FMath::Max(Mine->Shown, F.Health);
+		// Une barre posée sur le héros s'efface presque : il se lit d'abord
+		FBSMenuRect Bar = BSRunHudBoardDetail::FoeBar(F);
+		if (F.bElite && !F.Title.IsEmpty())
+		{
+			// Ses affixes, écrits au-dessus, débordent souvent de la barre
+			const float Tw = FMath::Max(11.f * static_cast<float>(F.Title.Len()) + 20.f, Bar.W);
+			Bar = FBSMenuRect{F.X - Tw * 0.5f, Bar.Y - 27.f, Tw, Bar.H + 27.f};
+		}
+		const FBSMenuRect Me = InView.Hero.Grow(Tuning.HeroMarginPx);
+		const bool bOver = InView.Hero.W > 0.f && Bar.X < Me.Right() && Bar.Right() > Me.X && Bar.Y < Me.Bottom() && Bar.Bottom() > Me.Y;
+		Mine->Veil = bOver ? FMath::Max(Mine->Veil - Tuning.FoeFadePerS * Dt, Tuning.FoeFaded) : FMath::Min(Mine->Veil + Tuning.FoeFadePerS * Dt, 1.f);
 	}
 	for (int32 I = Trails.Num() - 1; I >= 0; --I)
 	{
@@ -200,6 +222,15 @@ void FBSRunHudBoard::PushOverflow(int32 Xp)
 	// Plusieurs débordements d'affilée se cumulent en une ligne
 	OverflowXp = OverflowAge < Tuning.OverflowS ? OverflowXp + Xp : Xp;
 	OverflowAge = 0.f;
+}
+
+float FBSRunHudBoard::FoeVeil(uint32 Key) const
+{
+	for (const FTrail& T : Trails)
+	{
+		if (T.Key == Key) { return T.Veil; }
+	}
+	return 1.f;
 }
 
 float FBSRunHudBoard::SinceCount(const FString& Id) const
@@ -375,13 +406,24 @@ void FBSRunHudBoard::PaintOffer(IBSMenuCanvas& C, float X, float Base) const
 	if (KeyW > 0.f) { BSMenuDraw::Key(C, X + 28.f + C.TextWidth(Label, Style) + 12.f, Base - 0.5f, View.OfferKey); }
 }
 
+FBSMenuRect FBSRunHudBoard::FeedBox(float ScreenW, float Zoom) const
+{
+	using namespace BSRunHudBoardDetail;
+	const int32 Lines = View.bQuiet ? 0 : (View.bFight ? FMath::Min(Feed.Num(), 1) : Feed.Num());
+	if (Lines == 0) { return FBSMenuRect{}; }
+	const float K = FMath::Max(Zoom, 0.1f);
+	const float Low = IBSMenuCanvas::Height * (1.f - K);
+	const float Tall = FeedRow * static_cast<float>(Lines);
+	return FBSMenuRect{(Tuning.Left - 4.f) * K, Low + (Tuning.BarTop - 178.f - Tall) * K, (FeedTextW(ScreenW / K) + 90.f) * K, Tall * K};
+}
+
 void FBSRunHudBoard::PaintFeed(IBSMenuCanvas& C) const
 {
 	using namespace BSRunHudBoardDetail;
 	// Au-dessus des messages de la partie : le plus récent en bas, les anciens montent
 	float Bottom = Tuning.BarTop - 178.f;
 	// Jamais jusqu'au héros : un quart de l'écran, un seul effet court ; la fiche dit tout
-	const float TextW = FMath::Clamp(C.Width() * 0.25f - 68.f, 260.f, 430.f);
+	const float TextW = FeedTextW(C.Width());
 	// En plein combat, le dernier gain seul
 	for (int32 I = 0; I < Feed.Num() && (I < 1 || !View.bFight); ++I)
 	{
@@ -515,10 +557,8 @@ void FBSRunHudBoard::PaintFoes(IBSMenuCanvas& C, float Alpha) const
 			{
 				if (T.Key == F.Key) { Mine = &T; }
 			}
-			const float K = FMath::Clamp(F.Near, 0.45f, 1.f);
-			const float W = F.bElite ? 132.f * FMath::Max(K, 0.7f) : FMath::Max(96.f * K, 80.f);
-			const float H = F.bElite ? 9.f : FMath::Max(8.f * K, 7.f);
-			const FBSMenuRect R{F.X - W * 0.5f, F.Y - H, W, H};
+			const FBSMenuRect R = FoeBar(F);
+			const FBSMenuLayer Clear(C, Mine ? Mine->Veil : 1.f); // presque effacée quand elle couvre le héros
 			C.Box(R.Grow(4.f), Ink.WithA(0.55f)); // détachée d'un décor orangé ou d'un sol clair
 			C.Box(R.Grow(2.f), Ink.WithA(0.92f));
 			if (!F.bElite) { C.Frame(R.Grow(2.f), 1.f, BoardWhite.WithA(0.24f)); } // la part perdue se voit aussi dans le noir

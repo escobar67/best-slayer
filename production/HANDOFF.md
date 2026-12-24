@@ -43,7 +43,8 @@
   crédits Unreal et licences de polices, « Signaler un bug », données abîmées nommées. Tests : `run.sh menus interface hud match`.
   **Attend le PC** : MSVC, touche Interagir tenue à la fermeture de l'étal, pause sur les cartes à la manette. **Avant toute diffusion** : relire la page
   actuelle de l'EULA d'Unreal (mentions prises dans les PDF officiels d'Epic, la page web n'a pas pu être lue) et joindre les notices tierces du dossier
-  `Engine/Source/ThirdParty/Licenses`. Reste : l'invité en ligne (`BSNetGuestHud.cpp`) n'a ni temps de vague, ni portes, ni aide des touches ; U23 et T05 (images).
+  `Engine/Source/ThirdParty/Licenses`. Suite (U97, U100, U102 à U104 ; D-55) : vague de Faille nommée, usage des ressources toujours écrit, barres d'ennemis
+  effacées sur le héros, portes au-dessus des objets ramassés, carte visée de l'étal nette. Reste : l'invité en ligne (`BSNetGuestHud.cpp`) n'a ni temps de vague, ni portes, ni aide des touches ; U23 et T05 (images).
 - 2026-12-24 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **Records et signal d'équipe** (quatre écarts avec Godot). La stèle montre les
   objectifs en cours du profil, le titre porté (qui se change), les déblocages, puis dans un second onglet tous les totaux et le tableau par héros ;
   date et niveau dans l'historique ; le signal d'équipe a sa ligne dans Commandes. HF-13 réécrite. **Attend le PC** : compilation MSVC ; accomplir un
