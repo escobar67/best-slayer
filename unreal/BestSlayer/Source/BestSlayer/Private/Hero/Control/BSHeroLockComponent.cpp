@@ -194,7 +194,8 @@ void UBSHeroLockComponent::Drive(APlayerController& Player, const FVector2D& Sti
 void UBSHeroLockComponent::Announce(FBSHeroLock::EEvent Event)
 {
 	const FVector At = GetOwner()->GetActorLocation();
-	if (Event == FBSHeroLock::EEvent::Took || Event == FBSHeroLock::EEvent::Switched) { UBSAudioSubsystem::Cue(this, FString(TEXT("ui.card_hover")), At); }
+	if (Event == FBSHeroLock::EEvent::Took) { UBSAudioSubsystem::Cue(this, FString(TEXT("ui.lock_take")), At); }
+	else if (Event == FBSHeroLock::EEvent::Switched) { UBSAudioSubsystem::Cue(this, FString(TEXT("ui.lock_switch")), At); }
 }
 
 bool UBSHeroLockComponent::AimPoint(const FVector& From, const FVector& Axis, FVector& OutAt) const
