@@ -388,6 +388,8 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-94. Signal du héros et effet ennemi gardent toute leur force, flammes, lames et traits compris** : charges, Fissureur, Soigneur, Volant. Complète FX-88. Test `BestSlayer.Vfx.Sim.SignalsAndFoesKeepTheirForce`.
 - **FX-95. Avant le coup, à peu près un quartier de dalle sur deux s'allume ; le coup en lève d'autres.** Remplace la montée de FX-90. La limite exacte ne change pas.
 - **FX-96. Dalles d'onde plus légères** : gravats, rang de traîne et pierres de moins de 35 cm n'ont jamais de cassure. Onde de boss au pic : 3268 triangles, puis 3028.
+- **FX-97. Un quartier éteint porte quand même la couleur du danger.** Il frappe autant que les autres : un voile teinté le couvre pendant toute l'annonce, sinon on y voit une allée sûre. Précise FX-95. Scènes d'aperçu `avant_le_coup`.
+- **FX-98. Au dernier instant, une zone gagne en couleur, jamais en blanc** : la lumière de la surface plafonne pendant la montée finale. Sur la couronne et le disque d'aperçu, aucun pixel brûlé à 97 % de l'annonce.
 
 ## 8. PvP Débordement
 
