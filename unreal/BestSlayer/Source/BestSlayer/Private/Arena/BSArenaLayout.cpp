@@ -145,7 +145,28 @@ bool FBSArenaLayoutLoader::Load(const FString& DataDir, FName MapId, FBSArenaLay
 	{
 		return false;
 	}
-	return Parse(Arena, Entry, MapId, Out, OutErrors);
+	if (!Parse(Arena, Entry, MapId, Out, OutErrors))
+	{
+		return false;
+	}
+	// Dalles des portes : réglage commun des vagues, remplacé par celui de la carte s'il existe (comme wave_manager.gd)
+	const TSharedPtr<FJsonObject> Waves = ReadJson(DataDir / TEXT("arena_waves.json"), OutErrors);
+	const TSharedPtr<FJsonObject>* Overrides = nullptr;
+	Entry->TryGetObjectField(TEXT("arena_overrides"), Overrides);
+	for (const TSharedPtr<FJsonObject>& Source : {Waves, Overrides ? *Overrides : TSharedPtr<FJsonObject>()})
+	{
+		const TSharedPtr<FJsonObject>* Slabs = nullptr;
+		if (Source.IsValid() && Source->TryGetObjectField(TEXT("gate_slabs"), Slabs))
+		{
+			(*Slabs)->TryGetBoolField(TEXT("enabled"), Out.bGateSlabs);
+			double Radius = Out.SlabMinRadius;
+			if ((*Slabs)->TryGetNumberField(TEXT("min_radius"), Radius))
+			{
+				Out.SlabMinRadius = static_cast<float>(Radius);
+			}
+		}
+	}
+	return Waves.IsValid();
 }
 
 bool FBSArenaLayoutLoader::Parse(const TSharedPtr<FJsonObject>& Arena, const TSharedPtr<FJsonObject>& MapEntry, FName MapId,

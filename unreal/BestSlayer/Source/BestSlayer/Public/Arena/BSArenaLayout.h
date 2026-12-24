@@ -102,8 +102,11 @@ struct BESTSLAYER_API FBSArenaLayout
 	FBSArenaIslandRules IslandRules;
 	/** Points d'apparition des vagues (x, z de Godot, m). */
 	TArray<FVector2D> GatePoints;
-	/** Départ du héros (x, z de Godot, m) : le centre de la cour. */
-	FVector2D HeroStart = FVector2D::ZeroVector;
+	/** Départ du héros (x, z de Godot, m) : 9 m au sud, face à la porte de forge (`fonderie_arena.tscn > Player`). */
+	FVector2D HeroStart = FVector2D(0, 9);
+	/** Dalles gravées des points de porte du bord (`gate_slabs`) : posées à partir de ce rayon (m). Leurs cotes sont dans le modèle. */
+	bool bGateSlabs = false;
+	float SlabMinRadius = 18.f;
 	/** Feux de forge : abscisses le long de chaque côté (m) et recul derrière la face du muret (m). */
 	TArray<float> ForgeX;
 	float ForgeZ = 0.f;

@@ -96,7 +96,7 @@ struct BESTSLAYER_API FBSArenaRenderCalibration
  *
  * - Collisions (identiques à Godot) : sol, muret invisible tout autour (face intérieure à `half`), 2 socles
  *   sautables, 4 îlots bas. Seules ces formes comptent pour la navigation (le décor n'a pas de collision).
- * - Points d'apparition : `gate_points` (vagues), départ du héros (centre), porte du boss.
+ * - Points d'apparition : `gate_points` (vagues), départ du héros (9 m au sud), porte du boss.
  * - Décor : modules Blender (arcades, machines, haut-fourneau, sol, forteresse, ciel) posés par FBSFonderieKit ; tant
  *   qu'ils ne sont pas importés, décor procédural de repli et erreur de construction.
  * - Éclairage : lune couverte, ciel, brouillard bas et volumétrique, feux et haut-fourneau qui portent ombre,
