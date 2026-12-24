@@ -50,26 +50,33 @@ def sheet(name, cell, draw):
 
 
 # périodes en y et tours par boucle : les petites couches montent plus vite que les grandes
-SWAY, BIG, MID, FINE = noise(3, 64, 4), noise(5, 64, 6), noise(7, 64, 10), noise(11, 64, 20)
+SWAY, MID, FINE = noise(3, 64, 4), noise(7, 64, 10), noise(11, 64, 20)
+
+
+# Langues du brasier : place au pied, hauteur, demi-largeur, tours par boucle de la hauteur, phase
+TONGUES = ((-0.50, 0.46, 0.20, 3, 0.0), (-0.24, 0.70, 0.25, 2, 1.9), (0.03, 0.80, 0.30, 1, 3.1), (0.29, 0.66, 0.25, 2, 5.0), (0.52, 0.44, 0.19, 3, 2.4))
 
 
 def fire(x, y, t):
-    """Brasier : langues qui naissent sur toute la largeur, se rejoignent et se détachent en pointe."""
+    """Brasier : cinq langues qui montent et retombent chacune à son rythme, toujours en pointe, déchirées par l'air qui monte."""
+    a = 2 * np.pi * t
     lift = y ** 0.85
-    px = x + 0.50 * lift * SWAY(x * 0.8 + 9, y * 1.6 - 4 * t) + 0.26 * lift * MID(x * 2.2 + 3, y * 3.4 - 10 * t)
-    big = BIG(px * 3.4 + 20, y * 2.0 - 6 * t)
-    mid = MID(px * 6.5 + 20, y * 3.4 - 10 * t)
-    fine = FINE(px * 12.0 + 20, y * 7.0 - 20 * t)
-    # Hauteur propre à chaque colonne : trois ou quatre langues, la plus haute au milieu
-    crest = 0.66 - 0.80 * np.abs(px) ** 1.8 + 0.72 * big + 0.34 * mid + 0.14 * fine
-    width = (0.80 - 0.34 * y + 0.26 * big + 0.10 * mid) * (0.66 + 0.34 * smooth(0.02, 0.34, y))   # pied resserré sur les charbons
-    body = (crest - y * 0.86) * 2.3
-    side = (width - np.abs(px)) * 2.2
-    foot = (y - 0.02 - 0.24 * px * px - 0.16 * mid - 0.06 * big) * 2.1   # assise ronde : le lit de braises vu de trois quarts
-    depth = np.minimum(np.minimum(body, side), foot)
-    mass = smooth(0.0, 0.50, depth)
-    core = smooth(0.20, 1.20, np.minimum(body, side * 1.2) + 0.9 * mid + 0.4 * fine - 0.60 * y) * smooth(0.05, 0.9, foot)
-    return core, np.clip(0.4 + 0.6 * depth, 0, 1), mass * (0.72 + 0.28 * smooth(-0.3, 0.3, mid))
+    px = x + 0.46 * lift * SWAY(x * 0.5 + 9, y * 1.5 - 4 * t) + 0.30 * lift * MID(x * 1.8 + 3, y * 2.8 - 10 * t) + 0.10 * lift * FINE(x * 4 + 5, y * 6.0 - 20 * t)
+    mid, fine = MID(px * 5.0 + 20, y * 3.0 - 10 * t), FINE(px * 10.0 + 20, y * 6.0 - 20 * t)
+    depth = np.full_like(x, -1.0)
+    for at, high, wide, turns, phase in TONGUES:
+        top = high * (1 + 0.20 * np.sin(turns * a + phase) + 0.10 * np.sin((2 * turns + 1) * a + 2 * phase)) + 0.10 * mid
+        s = np.clip(y / top, 0, 1)
+        # Goutte : ventre au quart, flancs creux, pointe effilée ; le pied se penche vers le milieu du lit
+        belly = wide * (0.78 + 0.9 * s) * (1 - s) ** 1.15
+        d = (belly - np.abs(px - at * (1 - 0.30 * lift))) * 4.2
+        depth = np.log(np.exp(7 * depth) + np.exp(7 * np.where(s < 1, d, -1.0))) / 7
+    depth = depth + 0.34 * mid * smooth(0.1, 0.6, y) + 0.22 * fine * lift
+    foot = (y - 0.02 - 0.22 * x * x - 0.10 * mid) * 2.4   # assise ronde : le lit de braises vu de trois quarts
+    body = np.minimum(depth, foot)
+    mass = smooth(0.0, 0.34, body)
+    core = smooth(0.06, 0.88, depth + 0.35 * mid + 0.20 * fine - 0.18 * y) * smooth(0.05, 0.55, foot)
+    return core, np.clip(0.4 + 0.6 * body, 0, 1), mass * (0.80 + 0.20 * smooth(-0.3, 0.3, mid))
 
 
 def candle(x, y, t):

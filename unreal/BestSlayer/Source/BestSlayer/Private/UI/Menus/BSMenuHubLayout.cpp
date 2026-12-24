@@ -362,7 +362,7 @@ namespace BSMenuHubLayoutDetail
 				L.R = 1.f;
 				L.G = 0.82f; // bougie, pas sodium : plus orange, l'acier passait pour de l'or et le bois pour du saumon
 				L.B = 0.64f;
-				L.Energy = Energy;
+				L.Energy = 0.82f * Energy; // plus claire que l'ancienne teinte orange : même force à l'œil
 				L.Range = Range;
 				L.bFlicker = true;
 				L.bShadow = bShadow;
