@@ -369,7 +369,7 @@ void ABSCombatFx::HandleHitLanded(AActor* Target, const FBSHitPacket& Packet, in
 	// Paré : le bouclier répond seul (FX-09). Matière et planche d'ABSAaaWorld remplacent les étincelles simples.
 	if (Sim.bFlares && !ABSAaaWorld::WasBlocked(Target)) { Sim.AddImpact(Config, Tier, bHeavy && !Packet.bArea, At, Packet.Direction, Config.HeroColor); }
 	// Écran chargé : la lumière d'un petit coup baisse la première, jamais celle d'un gros coup
-	if (!ABSAaaWorld::WasBlocked(Target)) { Flash(At + ToHero * 15.f, Tier.LightEnergy * ABSVfxWorld::Count(this, bHeavy ? 2 : 4, 0.2f), Config.HeroColor); }
+	if (!ABSAaaWorld::WasBlocked(Target)) { Flash(At + ToHero * 15.f, Tier.LightEnergy * ABSVfxWorld::Count(this, bHeavy ? 2 : 4, 0.f), Config.HeroColor); }
 	if (!FBSNetForeseen::IsGuessing()) { ShowNumber(*Target, FinalDamage, Packet.bCrit, Packet.DamageType); } // coup deviné par l'invité : l'hôte donnera le chiffre
 }
 
@@ -412,8 +412,10 @@ void ABSCombatFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit, FNa
 	// Au-dessus de la tête des petits, à hauteur de regard sur un boss
 	Label.Z = bOwnPoint ? At.Z + 110.0 : FMath::Min(Center.Z + Half + 15.0, At.Z + 110.0);
 	Numbers.bBusy = ABSVfxWorld::IsCrowded(this);
+	const int32 Before = Numbers.GetBorn();
 	Numbers.Add(static_cast<int32>(Target.GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()), static_cast<float>(Damage), bCrit, Label,
 		Numbers.Cfg.ColorOf(Type, KeptShare(Target, Type, BlockedWithinS)));
+	if (Numbers.GetBorn() != Before) { ABSVfxWorld::Count(this, 3, bCrit ? Numbers.Cfg.CritLifeS : Numbers.Cfg.LifeS); } // un chiffre de plus à l'écran, comme Godot
 }
 
 void ABSCombatFx::HandleHeroHurt(const FBSHeroHurtInfo& Hurt)

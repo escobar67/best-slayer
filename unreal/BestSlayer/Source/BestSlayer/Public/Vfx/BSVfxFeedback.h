@@ -13,11 +13,15 @@ class BESTSLAYER_API FBSVfxReadability
 {
 public:
 	float Weight2 = 2.f, Weight3 = 1.f, Weight4 = 0.5f;
+	/** Durées comptées pour un coup (feedback.json > impact, slash). */
+	float HitLightS = 0.1f, HitHeavyS = 0.14f, HitAreaS = 0.12f, HitSlashS = 0.13f;
 	float ReduceAbove = 60.f, CutAbove = 90.f, RecoverBelow = 50.f;
 
 	bool Load(const FBSFlatJson& Feedback, TArray<FString>& OutErrors);
 	/** Déclare un effet qui vivra DurationS ; rend son échelle : 1, 0,5 ou 0 (ne pas l'afficher). */
 	float Register(int32 Priority, double NowS, float DurationS);
+	/** Coup du héros (`feedback_service.gd > _impact`, `_slash`) : éclat, et entaille hors coup de zone, en priorité 3. Rend l'échelle de l'éclat. */
+	float RegisterHit(double NowS, bool bHeavy, bool bArea);
 	int32 Update(double NowS);
 	float ScaleFor(int32 Priority) const;
 	float LoadAt(double NowS) const;

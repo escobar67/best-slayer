@@ -530,7 +530,8 @@ void BSAaaRecipes::SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVect
 	B.HalfDeg = HalfDeg;
 	B.TiltDeg = TiltDeg;
 	B.Side = Side;
-	B.Ramp.Core = BSVfxMath::Mix(Color, White, 0.75f);
+	// Danger annoncé sous la mêlée : la lame garde sa force et sa couleur, son cœur blanchit moins (V69)
+	B.Ramp.Core = BSVfxMath::Mix(Color, White, 0.75f - 0.4f * Sim.GetBladeCalm());
 	B.Ramp.Body = Color;
 	B.Ramp.Deep = BSVfxMath::Mix(Color, Black, 0.6f);
 	B.Sweep = 0.38f;
@@ -571,7 +572,7 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 	const int32 W = static_cast<int32>(Weight);
 	const bool bBig = Weight != EWeight::Light;
 	FBSVfxRamp R;
-	R.Core = BSVfxMath::Mix(Color, FLinearColor(1.f, 1.f, 1.f), 0.7f);
+	R.Core = BSVfxMath::Mix(Color, FLinearColor(1.f, 1.f, 1.f), 0.7f - 0.35f * Sim.GetBladeCalm());
 	R.Body = Color;
 	R.Deep = BSVfxMath::Mix(Color, FLinearColor(0.f, 0.f, 0.f), 0.7f);
 	R.Dust = R.Deep;
@@ -1042,6 +1043,19 @@ void BSAaaRecipes::LevelUp(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVecto
 	Sim.Burst(Cfg.Bursts.Smoke, Some(5, 1.1f, 0.7f, 0.8f, Look.RadiusCm, 0.45f), Feet + Up * 12.0, Up, BSVfxMath::Mix(Cfg.Stone, Look.Color, 0.15f));
 	Sim.Burst(Cfg.Bursts.Embers, Some(Look.Embers, 1.3f, 1.1f, 1.f, Look.RadiusCm), Feet + Up * 30.0, Up, Look.Color);
 	Flash(Sim, Feet + Up * 120.0, Look.Color, Look.LightEnergy, Look.LightRangeCm, Look.Seconds);
+}
+
+FBSAaaLevelUpLook FBSAaaLevelUpLook::For(int32 Levels, bool bAlly) const
+{
+	FBSAaaLevelUpLook L = *this;
+	const float More = 0.12f * static_cast<float>(FMath::Clamp(Levels - 1, 0, 3));
+	L.HeightCm *= (1.f + More) * (bAlly ? 0.7f : 1.f);
+	L.WaveCm *= bAlly ? 0.7f : 1.f; // le souffle garde ses 3 m : la portée ne dit pas le nombre de niveaux
+	L.Seconds *= 1.f + More;
+	L.Embers = FMath::RoundToInt(static_cast<float>(Embers) * (1.f + 3.f * More) * (bAlly ? 0.5f : 1.f));
+	L.Energy *= bAlly ? 0.55f : 1.f;
+	L.LightEnergy *= bAlly ? 0.4f : 1.f;
+	return L;
 }
 
 bool FBSAaaLevelUpLook::Load(const FBSFlatJson& Aaa, TArray<FString>& OutErrors)

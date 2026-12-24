@@ -147,6 +147,15 @@ void ABSVfxWorld::Play(const FVector& At, float DurationS, TFunctionRef<void(FBS
 	}
 }
 
+void ABSVfxWorld::PlayHit(const FVector& At, bool bHeavy, bool bArea, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit)
+{
+	FBSVfxReadability& Shared = Leader.IsValid() ? Leader->Readability : Readability;
+	if (Open(At, static_cast<float>(FloorUnder(At).Z), Shared.RegisterHit(GetWorld()->GetTimeSeconds(), bHeavy, bArea)))
+	{
+		Emit(Sim, Config);
+	}
+}
+
 void ABSVfxWorld::Sustain(float GroundZ, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Feed)
 {
 	Sim.Density = 1.f;
@@ -550,6 +559,11 @@ bool ABSVfxWorld::Begin(const FVector& At, float GroundZ, int32 Priority, float 
 {
 	FBSVfxReadability& Shared = Leader.IsValid() ? Leader->Readability : Readability;
 	const float Scale = Shared.Register(bCompanion ? FMath::Max(Priority, CompanionPriority) : Priority, GetWorld()->GetTimeSeconds(), DurationS);
+	return Open(At, GroundZ, Scale);
+}
+
+bool ABSVfxWorld::Open(const FVector& At, float GroundZ, float Scale)
+{
 	if (Scale <= 0.f)
 	{
 		return false;

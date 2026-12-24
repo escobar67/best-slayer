@@ -65,6 +65,8 @@ public:
 	static bool IsCrowded(const UObject* Context);
 	/** Joue une recette à At : Emit reçoit la simulation et ses réglages. Priority : 1 vital (défaut, jamais réduit) … 4 ambiance. */
 	void Play(const FVector& At, float DurationS, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit, int32 Priority = 1);
+	/** Coup ordinaire du héros : compté comme dans Godot (éclat et entaille en priorité 3), donc réduit en pleine surcharge. */
+	void PlayHit(const FVector& At, bool bHeavy, bool bArea, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit);
 	/** Nourrit un effet continu (laser, flaques, crachats en vol) ; à appeler à chaque image, avant le tick de cet acteur. */
 	void Sustain(float GroundZ, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Feed);
 	/** Décor de lumière redessiné à chaque image (Faille, fond de forge) dans les couches Glow et Dust. Draw vide : retiré. */
@@ -233,6 +235,7 @@ private:
 
 	/** Prépare la simulation pour un effet : sol, densité (budget de lisibilité, distance). Faux = ne rien montrer. */
 	bool Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS);
+	bool Open(const FVector& At, float GroundZ, float Scale);
 	void Felt(const FVector& At, float Trauma, float KickM, bool bBossFloor = false);
 	FVector FloorUnder(const FVector& At) const;
 	/** Garde et pointe de l'épée du Fantassin (cm, monde). */
