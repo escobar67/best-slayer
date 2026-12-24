@@ -146,12 +146,18 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
   `banc.py` ; motif et formes courtes : `motif.py` ; boucles et couches : `couches.py`). Contrôle : `controle.py`, à relancer après
   chaque rendu. Crédits : `unreal/BestSlayer/Audio/music/CREDITS.md`.
 - **Couches** : 0 = le morceau sans ses coups, aigu compris ; 1 = sa batterie, plus enclumes, tambours de frein, cliquets et archets
-  graves ; 2 = orgue à vapeur, cordes, cuivres, et le motif là où l'harmonie l'accepte. Une note ajoutée est toujours une note que la
-  piste joue déjà à cet instant. Les trois ensemble : -14 LUFS pour tous les thèmes, crête sous 0 dB.
+  graves ; 2 = orgue à vapeur, cordes, cuivres, et le motif là où l'harmonie l'accepte. La couche 2 porte aussi la
+  relève : ce que le pont d'un boss retire. Les trois ensemble : -14 LUFS pour tous les thèmes, crête sous 0 dB.
 - **Boucles** : le fichier part sur un premier temps et dure un nombre entier de mesures ; toute la piste boucle (pas de point de
   boucle à régler dans l'éditeur). La queue du morceau résonne par-dessus la reprise.
 - **Tours** : un thème à plusieurs tours change de scène (`couches.py > SCENES`) : forge sans batterie, pont, archets serrés.
-- **Accords** : `chords_of` ôte les harmoniques puis choisit une triade ; aucune voix ajoutée n'en frotte une autre d'un demi-ton.
+  Le pont suit le combat : en première phase il respire ; quand la couche 2 monte (dernière phase, ou mêlée autour du boss,
+  `boss_melee`), la relève le remplit. Rien ne saute dans la lecture, le calage tient.
+- **Fin** : une piste sans boucle joue une fois ; elle ne repart que si un autre thème est passé entre-temps (`bDone`).
+- **Les baisses ne s'ajoutent pas** : filtre de vie basse fermé, une annonce ne creuse plus que `push_share` ; au calme, les couches
+  `prep` / `break` suffisent (`calm_music_db` ne vaut que pour une piste seule) ; en pause, un thème en couches ne prend pas de
+  passe-bas ; les motifs ne creusent rien. Mesure d'une minute de boss : `python3 unreal/tools/music/minute_boss.py`.
+- **Accords** : `chords_of` ôte les harmoniques puis choisit une triade par demi-mesure ; aucune voix ajoutée n'en frotte une autre d'un demi-ton.
   Les notes écrites sont dans `partitions.json`, relues par le contrôle.
 - **Horloge** : `FBSMusicClock` lit le temps réel du monde ; l'arrêt sur image et le ralenti ne touchent pas la musique.
 - **Réglages** : `audio_cues.json > audio_overlay > music_score` (couches par moment, tempo, tonique, gains, durée des motifs).
