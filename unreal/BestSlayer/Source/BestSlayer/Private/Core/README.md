@@ -52,7 +52,7 @@ Session.Tick(DeltaTime);                                      // 8 s sans touche
 Session.GetMessage();
 ```
 
-Une action pas encore portée (tableau de bord, offres en réserve, signal, envois PvP) a `bWired` à `false` dans
+Une action pas encore portée (choix d'une carte sans quitter le combat) a `bWired` à `false` dans
 `BSSettingsModel::Actions` : invisible pour le joueur, sa place reste gardée. À passer à `true` avec son écran.
 
 Les menus eux-mêmes gardent des touches fixes : un joueur ne peut pas s'enfermer dehors. Échap, F11 et Start ne se remappent pas.

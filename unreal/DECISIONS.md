@@ -200,7 +200,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **HF-10. La touche Interagir du joueur ferme la forge avant tout raccourci de menu**, sauf flèches, Entrée, Échap et leurs pareils à la manette.
 - **HF-11. L'atelier se range seul 5 s après le dernier objectif** ; le guide propose aussi « Arrêter l'entraînement ». Ses consignes citent les touches réglées.
 - **HF-12. Allée de six vasques et filets de bronze** du départ à la Porte, qui s'ouvre sur une nuit étoilée : la cour vide manquait d'un axe.
-- **HF-13. Panneau « Maîtrise » détaillé non porté** : la méta-progression n'existe pas encore sous Unreal ; la stèle en garde le résumé.
+- **HF-13. Le panneau « Maîtrise » de Godot est dans la stèle des Records** (onglet Progression) : objectifs en cours du profil, titre porté et son bouton, trois derniers déblocages. L'onglet Statistiques garde les totaux et le tableau par héros ; ses défaites ne comptent pas les abandons, affichés à part.
 - **HF-14. Prix hors de portée écrits en rouille sur la ligne** (icône et montant manquant), pour ne plus ouvrir chaque fiche.
 - **HF-15. Feux du hub vivants** : langues et braises redessinées à chaque image, foyer de forge près de l'établi. Pas de crépitement : aucun son de feu dans le jeu.
 - **HF-16. Le hub joue l'ambiance de la Cour des Astres**, quelle que soit l'arène chargée dessous.

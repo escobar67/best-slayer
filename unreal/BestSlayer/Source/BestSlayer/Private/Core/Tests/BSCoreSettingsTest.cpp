@@ -5,6 +5,7 @@
 #include "Core/BSSettingsStore.h"
 
 #include <limits>
+#include <algorithm>
 
 // Réglages et touches : mêmes cas que tests/unit/settings, puis ce que Unreal demande en plus (dispositions, sticks).
 
@@ -499,11 +500,15 @@ BS_TEST(FBSCoreRebind, "BestSlayer.Core.Touches.Capture")
 	S.Press("F", Fr);
 	BS_TRUE("perte annoncée", S.GetState() == EState::AskSwap && S.GetMessage().Contains(FString(TEXT("Plus aucune touche pour : Interagir"))));
 	S.Answer(false);
-	// Une action que le jeu ne lit pas encore ne pose pas de question
+	// Le signal d'équipe a sa ligne : sa touche ne part pas sans question, et se change
 	S.Begin("jump", KbSlot);
 	S.Press("MiddleMouseButton", Fr);
-	BS_TRUE("échange sans bruit", S.GetState() == EState::Done && Store.GetBindings().Get("jump", KbSlot) == "MiddleMouseButton");
-	BS_FALSE("rien de perdu pour elle", Store.GetBindings().Get("team_signal", KbSlot).empty());
+	BS_TRUE("signal annoncé", S.GetState() == EState::AskSwap && S.GetMessage().Contains(FString(TEXT("Signal"))));
+	S.Answer(false);
+	S.Begin("team_signal", KbSlot);
+	S.Press("T", Fr);
+	const std::vector<FBSMappedKey> Heard = BSSettingsModel::Resolve(Store.GetBindings(), Fr);
+	BS_TRUE("signal remappé", S.GetState() == EState::Done && std::any_of(Heard.begin(), Heard.end(), [](const FBSMappedKey& Line) { return Line.Action == "team_signal" && Line.Key == "T"; }));
 	BS_PASS;
 }
 
