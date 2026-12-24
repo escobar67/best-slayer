@@ -1,6 +1,6 @@
 {
-  "_doc": "Écran de chargement : la 10e astuce, propre à Unreal, explique la Frappe au rebond (BSMenuLoading::TipLine).",
+  "_doc": "Écran de chargement : deux astuces propres à Unreal, la 10e sur la Frappe au rebond et la 11e sur le verrouillage de cible (BSMenuLoading::TipLine).",
   "loading_screen": {
-    "tip_count": 10
+    "tip_count": 11
   }
 }

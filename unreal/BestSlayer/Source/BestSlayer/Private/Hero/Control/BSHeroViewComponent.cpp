@@ -17,6 +17,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Control/BSHeroLensComponent.h"
+#include "Hero/Control/BSHeroLockComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Presentation/BSPresentationData.h"
@@ -162,6 +163,18 @@ bool UBSHeroViewComponent::SolveAim(float& OutYawDeg, float& OutPitchDeg) const
 		return false;
 	}
 	const FVector Chest = HeroFeet(*GetOwner()) + FVector(0.0, 0.0, static_cast<double>(AimConfig.OriginHeightM) * HeroViewCm);
+	// Cible verrouillée : le regard la rejoint en douceur, les coups n'attendent pas
+	if (const UBSHeroLockComponent* Lock = GetOwner()->FindComponentByClass<UBSHeroLockComponent>())
+	{
+		FVector Held;
+		if (Lock->AimPoint(At, Axis, Held))
+		{
+			const FBSAimAngles OnFoe = FBSHeroAimRules::AimFrom(Chest, Held, Axis, HeroFoeNearestCm);
+			OutYawDeg = OnFoe.YawDeg;
+			OutPitchDeg = OnFoe.PitchDeg;
+			return true;
+		}
+	}
 	// Le rayon part à la hauteur du héros : un ennemi entre la caméra et son dos ne retourne pas la visée
 	const FVector From = At + Axis * FMath::Max(FVector::DotProduct(Chest - At, Axis), 0.0);
 	FVector Point = At + Axis * (static_cast<double>(AimConfig.MaxRangeM) * HeroViewCm);
@@ -234,11 +247,17 @@ void UBSHeroViewComponent::NotePlacedLook()
 TArray<FVector> UBSHeroViewComponent::Foes(double RangeCm, double HeightCm, bool bBosses, bool bRivals) const
 {
 	TArray<FVector> Out;
+	for (const ACharacter* Foe : FoeBodies(RangeCm, bBosses, bRivals)) { Out.Add(HeroFeet(*Foe) + FVector(0.0, 0.0, HeightCm)); }
+	return Out;
+}
+
+TArray<ACharacter*> UBSHeroViewComponent::FoeBodies(double RangeCm, bool bBosses, bool bRivals) const
+{
+	TArray<ACharacter*> Out;
 	const FVector Hero = HeroFeet(*GetOwner());
-	const auto Note = [&Out, &Hero, RangeCm, HeightCm](const ACharacter& Foe)
+	const auto Note = [&Out, &Hero, RangeCm](ACharacter& Foe)
 	{
-		const FVector Feet = HeroFeet(Foe);
-		if (FVector::DistSquared(Feet, Hero) <= RangeCm * RangeCm) { Out.Add(Feet + FVector(0.0, 0.0, HeightCm)); }
+		if (FVector::DistSquared(HeroFeet(Foe), Hero) <= RangeCm * RangeCm) { Out.Add(&Foe); }
 	};
 	// En PvP, un monstre de l'autre côté du mur ne menace personne ici : ni foule, ni aide à la visée
 	const bool bSplit = UBSPvpHeroTag::Of(GetOwner()) != nullptr;

@@ -991,7 +991,7 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	Frame.LocalSlot = D->LocalSlot;
 	ReadPlayers(Frame, Dt);
 	Frame.bPad = ArePadKeys();
-	Frame.MenuKey = BSPvpScreensImpl::KeyName(TEXT("pvp_sends"), Frame.bPad, Frame.bPad ? TEXT("R3") : TEXT("B"));
+	Frame.MenuKey = BSPvpScreensImpl::KeyName(TEXT("pvp_sends"), Frame.bPad, Frame.bPad ? TEXT("L3") : TEXT("B"));
 	if (const std::string Send = BSPvpForgeRules::AcceptKey(BSPvpScreensImpl::MappedKeys()); !Frame.bPad && Send != "Enter") { Frame.SendKey = BSSettingsModel::LabelOf(Send); }
 	Frame.AffixLabels = Data->Affixes;
 	if (const ABSBossBase* Boss = SeenBoss.Get()) { Frame.BossName = Boss->GetBossData().Name; }

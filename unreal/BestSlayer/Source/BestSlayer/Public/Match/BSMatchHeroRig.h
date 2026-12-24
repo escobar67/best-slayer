@@ -169,6 +169,7 @@ public:
 	void RumbleBy(float Trauma);
 	/** Plan de fin de partie : la caméra tourne lentement autour du héros, tournée d'abord vers Focus s'il existe. */
 	void StartEndShot(AActor* Focus);
+	bool IsEndShot() const { return bEndShot; }
 	/** Tangage de départ de la caméra (degrés). */
 	float GetStartPitchDeg() const { return CameraData.PitchDeg; }
 

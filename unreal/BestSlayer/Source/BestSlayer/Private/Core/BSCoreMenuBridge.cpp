@@ -34,6 +34,9 @@ namespace BSCoreMenuBridgeDetail
 		Link(M.PadSensitivity, G.PadSensitivity);
 		Link(M.bInvertY, G.bInvertY);
 		Link(M.bAimAssist, G.bAimAssist);
+		Link(M.LockMode, G.LockMode);
+		Link(M.bLockNext, G.bLockNext);
+		Link(M.bBossFraming, G.bBossFraming);
 		Link(M.bOfferReserve, G.bOfferReserve);
 		Link(M.bAimCursor, G.bAimCursor);
 		Link(M.bHitstop, G.bHitstop);
@@ -226,7 +229,7 @@ TArray<BSCoreMenuBridge::FCommandLine> BSCoreMenuBridge::Commands(const FBSBindi
 		}
 		return Text.IsEmpty() ? BSSettingsModel::LabelOf(std::string(), Layout) : Text;
 	};
-	for (const char* Id : {"attack", "skill", "ultimate", "jump", "dash", "interact", "open_offer", "sheet", "team_signal"})
+	for (const char* Id : {"attack", "skill", "ultimate", "jump", "dash", "interact", "open_offer", "sheet", "team_signal", "lock_target"})
 	{
 		Out.Add(FCommandLine{FString(BSSettingsModel::FindAction(Id)->Label), Label(Id, EBSBindSlot::Keyboard), Label(Id, EBSBindSlot::Gamepad), Id});
 	}

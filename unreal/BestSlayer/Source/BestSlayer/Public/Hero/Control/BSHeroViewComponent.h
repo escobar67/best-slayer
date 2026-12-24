@@ -8,6 +8,7 @@
 #include "BSHeroViewComponent.generated.h"
 
 class UCameraComponent;
+class ACharacter;
 class USpringArmComponent;
 struct FBSSevereEventInfo;
 
@@ -42,6 +43,9 @@ public:
 	void NotePlacedLook();
 	/** Rotation demandée au stick (degrés de cette image) : freinée sur une cible et collée à elle. Stick : 0 à 1. */
 	void AssistStick(float& YawDeg, float& PitchDeg, float Stick, float Dt) const;
+
+	/** Ennemis, boss et (en PvP) héros adverses vivants à moins de RangeCm du héros ; jamais ceux d'un autre côté du mur. */
+	TArray<ACharacter*> FoeBodies(double RangeCm, bool bBosses, bool bRivals) const;
 
 	/** Part de foule en cours (0 à 1) et décalage d'épaule (cm). */
 	float GetCrowdWeight() const { return Crowd.Weight; }

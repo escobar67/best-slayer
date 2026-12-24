@@ -7,14 +7,181 @@ namespace
 	{
 		return FMath::RadiansToDegrees(FMath::Atan2(HeightM, FMath::Max(DistanceM, 0.1f)));
 	}
+
+	float FramingEdgeDeg(float Screen, float VerticalFovDeg)
+	{
+		return FMath::RadiansToDegrees(FMath::Atan(Screen * FMath::Tan(FMath::DegreesToRadians(VerticalFovDeg * 0.5f))));
+	}
+
+	/** Objectif, vu des pieds du héros : recul (m, vers l'arrière) et hauteur. */
+	void FramingLens(const FBSBossFraming::FScene& Scene, const FBSBossFraming::FShot& Shot, float& OutBackM, float& OutHeightM)
+	{
+		const float Arm = FMath::Min(Scene.ArmM + Shot.ExtraArmM, Scene.FreeArmM);
+		const float P = FMath::DegreesToRadians(Scene.PitchDeg);
+		OutBackM = Arm * FMath::Cos(P) - Shot.DropM * FMath::Sin(P);
+		OutHeightM = Scene.PivotHeightM - Arm * FMath::Sin(P) - Shot.DropM * FMath::Cos(P);
+	}
+
+	/** Part de A à B parcourue par V, bornée. */
+	float FramingRamp(float V, float A, float B)
+	{
+		return FMath::Clamp((V - A) / FMath::Max(B - A, 0.001f), 0.f, 1.f);
+	}
+
+	/** Efforts essayés par dichotomie : 1/4096 de précision, invisible. */
+	constexpr int32 FramingSteps = 12;
+	constexpr float FramingPeakSlackM = 0.1f;
 }
 
 float FBSBossFraming::TiltDeg(const FView& View) const
 {
-	const float HalfTan = FMath::Tan(FMath::DegreesToRadians(View.VerticalFovDeg * 0.5f));
-	const float TopOffDeg = FMath::RadiansToDegrees(FMath::Atan(TopScreen * HalfTan));
-	const float HeroOffDeg = FMath::RadiansToDegrees(FMath::Atan(HeroScreen * HalfTan));
+	const float TopOffDeg = FramingEdgeDeg(TopScreen, View.VerticalFovDeg);
+	const float HeroOffDeg = FramingEdgeDeg(HeroScreen, View.VerticalFovDeg);
 	const float Wanted = FramingElevationDeg(View.BossTopM - View.CameraHeightM, View.BossDistanceM) - TopOffDeg - View.PitchDeg;
 	const float Allowed = FramingElevationDeg(HeroKeepM - View.CameraHeightM, View.HeroDistanceM) + HeroOffDeg - View.PitchDeg;
 	return FMath::Clamp(FMath::Min(Wanted, Allowed), 0.f, MaxTiltDeg);
+}
+
+bool FBSBossFraming::Project(const FScene& Scene, const FShot& Shot, const FPoint& Point, FVector2D& OutScreen)
+{
+	float Back = 0.f;
+	float Height = 0.f;
+	FramingLens(Scene, Shot, Back, Height);
+	const float Q = FMath::DegreesToRadians(Scene.PitchDeg + Shot.TiltDeg);
+	const float X = Point.AheadM + Back;
+	const float Z = Point.HeightM - Height;
+	const float Depth = X * FMath::Cos(Q) + Z * FMath::Sin(Q);
+	if (Depth < 0.1f) { return false; }
+	const float Half = FMath::Tan(FMath::DegreesToRadians((Scene.VerticalFovDeg + Shot.FovAddDeg) * 0.5f));
+	OutScreen.X = static_cast<double>((Point.SideM - Scene.ShoulderM) / (Depth * Half * Scene.Aspect));
+	OutScreen.Y = static_cast<double>((Z * FMath::Cos(Q) - X * FMath::Sin(Q)) / (Depth * Half));
+	return true;
+}
+
+bool FBSBossFraming::Try(const FScene& Scene, float Effort, FShot& Out) const
+{
+	// Dans l'ordre : reculer, descendre l'objectif, puis seulement élargir le champ (qui déforme)
+	Out.Effort = Effort;
+	Out.ExtraArmM = ExtraArmM * FramingRamp(Effort, 0.f, 0.5f);
+	const float Widest = FMath::Clamp(FovCeilingDeg - Scene.VerticalFovDeg, 0.f, FovAddDeg);
+	Out.FovAddDeg = Widest * FramingRamp(Effort, 0.5f, 1.f);
+	Out.DropM = 0.f;
+	Out.TiltDeg = 0.f;
+	float Back = 0.f;
+	float Height = 0.f;
+	FramingLens(Scene, Out, Back, Height);
+	Out.DropM = FMath::Min(DropM * FramingRamp(Effort, 0.3f, 0.8f), FMath::Max(Height - FloorM, 0.f));
+	FramingLens(Scene, Out, Back, Height);
+
+	const float Fov = Scene.VerticalFovDeg + Out.FovAddDeg;
+	float Lowest = -180.f; // regard le plus bas qui garde encore le sommet du boss
+	for (const FPoint& P : Scene.Points)
+	{
+		Lowest = FMath::Max(Lowest, FramingElevationDeg(P.HeightM - Height, P.AheadM + Back) - FramingEdgeDeg(TopScreen, Fov));
+	}
+	const float Highest = FramingElevationDeg(HeroKeepM - Height, Back) + FramingEdgeDeg(HeroScreen, Fov);
+	bool bFits = Lowest <= Highest;
+	float Look = FMath::Max(Lowest, Scene.PitchDeg);
+	if (!bFits)
+	{
+		// Le héros garde au moins la poitrine et la tête : le sommet du boss cède le reste
+		const float Last = FramingElevationDeg(HeroLastKeepM - Height, Back) + FramingEdgeDeg(0.97f, Fov);
+		Look = FMath::Max(FMath::Min(Lowest, FMath::Max(Highest, Last)), Scene.PitchDeg);
+	}
+	Out.TiltDeg = FMath::Clamp(Look - Scene.PitchDeg, 0.f, MaxTiltDeg);
+	for (int32 I = 0; bFits && I < Scene.Points.Num(); ++I)
+	{
+		FVector2D At = FVector2D::ZeroVector;
+		bFits = Project(Scene, Out, Scene.Points[I], At) && FMath::Abs(At.X) <= static_cast<double>(SideScreen);
+	}
+	return bFits;
+}
+
+FBSBossFraming::FShot FBSBossFraming::Solve(const FScene& Scene) const
+{
+	FShot Out;
+	if (Scene.Points.Num() == 0) { return Out; }
+	if (!Try(Scene, 0.f, Out))
+	{
+		float Low = 0.f;
+		float High = 1.f;
+		for (int32 I = 0; I < FramingSteps; ++I)
+		{
+			const float Middle = (Low + High) * 0.5f;
+			(Try(Scene, Middle, Out) ? High : Low) = Middle;
+		}
+		Try(Scene, High, Out);
+	}
+	// Le joueur baisse les yeux vers le sol : le cadrage lui rend une part de l'image au lieu de la retenir
+	const float Lowered = FMath::Max(RestPitchDeg - LookFreeDeg - Scene.PitchDeg, 0.f);
+	Out.TiltDeg = FMath::Max(Out.TiltDeg - Lowered * LookShare, 0.f);
+	// Boss sur le côté ou dans le dos : la caméra redevient celle du jeu
+	const float Share = 1.f - FramingRamp(FMath::Abs(Scene.AsideDeg), AsideNearDeg, AsideFarDeg);
+	const float Soft = Share * Share * (3.f - 2.f * Share);
+	Out.ExtraArmM *= Soft;
+	Out.DropM *= Soft;
+	Out.TiltDeg *= Soft;
+	Out.FovAddDeg *= Soft;
+	Out.Effort *= Soft;
+	return Out;
+}
+
+void FBSCalmSpring::Step(float Target, float K, float MaxSpeed, float Dt)
+{
+	if (Dt <= 0.f || K <= 0.f) { return; }
+	const float Off = Value - Target;
+	const float Push = Speed + K * Off;
+	const float Fade = FMath::Exp(-K * Dt);
+	const float Next = Target + (Off + Push * Dt) * Fade;
+	const float NextSpeed = (Speed - Push * K * Dt) * Fade;
+	const float Reach = MaxSpeed * Dt;
+	if (FMath::Abs(Next - Value) > Reach)
+	{
+		Speed = Next > Value ? MaxSpeed : -MaxSpeed;
+		Value += Next > Value ? Reach : -Reach;
+		return;
+	}
+	Value = Next;
+	Speed = NextSpeed;
+}
+
+void FBSHeldPeak::Step(float Seen, float HoldS, float FallPerS, float Dt)
+{
+	// À quelques centimètres du sommet, il y est revenu : un balancement régulier ne relâche jamais la tenue
+	if (Seen >= Value - FramingPeakSlackM)
+	{
+		Value = FMath::Max(Value, Seen);
+		BelowS = 0.f;
+		return;
+	}
+	BelowS += Dt;
+	if (BelowS > HoldS) { Value = FMath::Max(Value - FallPerS * FMath::Min(Dt, BelowS - HoldS), Seen); }
+}
+
+void FBSBossLens::Step(const FBSBossFraming& Rules, const FPace& Pace, const FBSBossFraming::FScene* Scene, float Dt)
+{
+	FBSBossFraming::FShot Want;
+	if (Scene)
+	{
+		FBSBossFraming::FScene Held = *Scene;
+		if (Peaks.Num() != Held.Points.Num())
+		{
+			Peaks.Reset();
+			for (int32 I = 0; I < Held.Points.Num(); ++I) { Peaks.Add(FBSHeldPeak()); }
+		}
+		for (int32 I = 0; I < Held.Points.Num(); ++I)
+		{
+			Peaks[I].Step(Held.Points[I].HeightM, Pace.HoldS, Pace.FallMS, Dt);
+			Held.Points[I].HeightM = Peaks[I].Value;
+		}
+		Want = Rules.Solve(Held);
+	}
+	else
+	{
+		Forget();
+	}
+	Arm.Step(Want.ExtraArmM, Pace.K, Pace.MaxArmMS, Dt);
+	Drop.Step(Want.DropM, Pace.K, Pace.MaxArmMS, Dt);
+	Tilt.Step(Want.TiltDeg, Pace.K, Pace.MaxTiltDegS, Dt);
+	Fov.Step(Want.FovAddDeg, Pace.K, Pace.MaxFovDegS, Dt);
 }
