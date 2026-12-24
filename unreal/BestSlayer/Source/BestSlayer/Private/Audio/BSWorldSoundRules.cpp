@@ -22,8 +22,8 @@ namespace BSWorldSoundImpl
 	/** Il est passé : il s'éloigne d'autant (m), depuis autant (s), et vole toujours. */
 	constexpr float PassedM = 0.35f;
 	constexpr float PassedS = 0.05f;
-	/** Mémoire du budget de la musique (s), et part que les coups ordinaires (P2 et moins) peuvent en prendre. */
-	constexpr float BudgetS = 2.f;
+	/** Part du budget de la musique que les coups ordinaires (P2 et moins) peuvent prendre ; part libre, sans usure. */
+	constexpr float FreeShare = 0.5f;
 	constexpr float SecondShare = 0.5f;
 
 	/** Part tirée dans [0, 1[ sans hasard de jeu : même suite pour tous. */
@@ -222,8 +222,8 @@ float FBSMusicPush::Tick(const FBSMusicPushRules& Rules, float Dt)
 	float Share = 1.f;
 	if (Rules.BudgetDbS > 0.f)
 	{
-		// Le premier tiers est libre : une annonce seule a son creux entier ; ensuite chaque dB·s coûte
-		const float Free = Rules.BudgetDbS / 3.f;
+		// La première moitié est libre : une annonce seule a son creux entier ; ensuite chaque dB·s coûte
+		const float Free = Rules.BudgetDbS * BSWorldSoundImpl::FreeShare;
 		Share = FMath::Clamp(1.f - (SpentDbS - Free) / Rules.BudgetDbS, 0.f, 1.f);
 	}
 	const float Goal = HoldS > 0.f ? WantDb * Share : 0.f;
@@ -232,7 +232,7 @@ float FBSMusicPush::Tick(const FBSMusicPushRules& Rules, float Dt)
 	const float Depth = FMath::Max(-FMath::Min(Rules.P1Db, WantDb) * (bDown ? 1.f : FMath::Max(Share, 0.2f)), 0.1f);
 	const float Step = Depth * Dt * 1000.f / FMath::Max(bDown ? Rules.AttackMs : Rules.ReleaseMs, 1.f);
 	NowDb = bDown ? FMath::Max(NowDb - Step, Goal) : FMath::Min(NowDb + Step, Goal);
-	SpentDbS = FMath::Max(SpentDbS + (-NowDb - SpentDbS / BSWorldSoundImpl::BudgetS) * Dt, 0.f);
+	SpentDbS = FMath::Max(SpentDbS + (-NowDb - SpentDbS / FMath::Max(Rules.BudgetS, 0.1f)) * Dt, 0.f);
 	return NowDb;
 }
 

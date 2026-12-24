@@ -164,7 +164,9 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - Mixage (S14) : la musique s'écarte devant P1 et P2 par une enveloppe (`music_push`), pas par la chaîne latérale du
   moteur : `FSubmixEffectDynamicsProcessorSettings` sait le faire, mais il faut un asset de submix pour la musique, qu'on
   ne peut pas créer sans l'éditeur. Compresseur général calmé (`master`) : −6 dB, 2:1.
-  `budget_db_s` : une annonce seule a ses 6 dB, une mêlée ne prend que 1,6 dB de moyenne. Vie basse (S19) : `low_life_filter`.
+  `budget_db_s` : une annonce seule a ses 6 dB, un combat de boss ne prend qu'environ 0,7 dB de moyenne (calcul). Les coups de
+  boss ne creusent plus rien : leur annonce l'a déjà fait. L'ancien `DuckDb` du modèle ne sert que si `music_push` est éteint.
+  Vie basse (S19) : `low_life_filter`.
 - Contrôle : `python3 unreal/tools/check_sounds.py --mesures`. Refaire les sons : `derive_world_sounds.py`.
 
 ## Reste à faire (hors de ce dossier)

@@ -143,7 +143,7 @@ if isinstance(ov.get("near_miss"), dict):
 if isinstance(ov.get("music_push"), dict):
     v = ov["music_push"]
     L.append("\tC.MusicPush.bOn = true;")
-    for k, name, d in [("p1_db","P1Db",-6),("p2_db","P2Db",-4),("attack_ms","AttackMs",30),("hold_ms","HoldMs",120),("release_ms","ReleaseMs",240),("budget_db_s","BudgetDbS",0)]: L.append(f"\tC.MusicPush.{name} = {f(num(v,k,d))};")
+    for k, name, d in [("p1_db","P1Db",-6),("p2_db","P2Db",-4),("attack_ms","AttackMs",30),("hold_ms","HoldMs",120),("release_ms","ReleaseMs",240),("budget_db_s","BudgetDbS",0),("budget_s","BudgetS",4)]: L.append(f"\tC.MusicPush.{name} = {f(num(v,k,d))};")
     table(v.get("events"), "MusicPush.Events", "num")
 if isinstance(ov.get("master"), dict):
     for k, name in [("threshold_db","CompThresholdDb"),("ratio","CompRatio"),("attack_ms","CompAttackMs"),("release_ms","CompReleaseMs")]:

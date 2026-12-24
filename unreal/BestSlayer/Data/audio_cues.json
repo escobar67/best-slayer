@@ -492,14 +492,15 @@
 			"shot_m": 1.6
 		},
 		"music_push": {
-			"_doc": "S14 : la musique s'écarte devant les coups (enveloppe sur son volume, sans dépendre d'une chaîne latérale du moteur). Creux en dB par priorité, ou par événement. budget_db_s : ce que la mêlée peut lui prendre (dB x s, oubliés en 2 s) ; une annonce seule a son creux entier, une pluie d'annonces laisse la musique monter.",
+			"_doc": "S14 : la musique s'écarte devant les coups (enveloppe sur son volume, sans dépendre d'une chaîne latérale du moteur). Creux en dB par priorité, ou par événement. budget_db_s : ce que la mêlée peut lui prendre (dB x s, oubliés en budget_s) ; il éteint l'ancien ducking de -4 dB sans rampe. La frappe d'un boss n'écarte rien : son annonce l'a déjà fait ; une annonce seule a son creux entier, une pluie d'annonces laisse la musique monter.",
 			"p1_db": -6.0,
 			"p2_db": -4.0,
 			"attack_ms": 30,
 			"hold_ms": 120,
-			"release_ms": 450,
-			"budget_db_s": 3.0,
-			"events": {"fantassin_impact": 0.0, "severe_impact": 0.0, "demain_impact": 0.0, "breche_impact": 0.0, "fantassin_finisher": -3.0, "severe_finisher": -3.0, "demain_finisher": -3.0, "breche_finisher": -3.0, "crit": 0.0, "hurt_light": 0.0, "low_health": 0.0, "pret_ultime_fantassin": 0.0, "pret_ultime_severe": 0.0, "pret_ultime_demain_9": 0.0, "pret_ultime_breche": 0.0, "frolement": 0.0, "wave_start": 0.0, "coop_revive": 0.0, "stage_start": 0.0, "gate_announce": 0.0}
+			"release_ms": 350,
+			"budget_db_s": 2.0,
+			"budget_s": 4.0,
+			"events": {"bos_contremaitre_attack_hook": 0.0, "bos_contremaitre_attack_pilon": 0.0, "bos_contremaitre_attack_chain": 0.0, "bos_contremaitre_attack_furnace": 0.0, "bos_contremaitre_attack_ram": 0.0, "bos_contremaitre_attack_leap": 0.0, "bos_mere_crachat_attack_mortar": 0.0, "bos_mere_crachat_attack_brood": 0.0, "bos_mere_crachat_attack_gulp": 0.0, "bos_astrarique_attack_orbits": 0.0, "bos_astrarique_attack_pendulum": 0.0, "bos_astrarique_attack_alignment": 0.0, "bos_astrarique_attack_dial": 0.0, "bos_grand_recycleur_attack_claws": 0.0, "bos_grand_recycleur_attack_press": 0.0, "bos_grand_recycleur_attack_cubes": 0.0, "bos_grand_recycleur_attack_saws": 0.0, "bos_grand_recycleur_attack_magnet": 0.0, "bos_grand_recycleur_attack_meltdown": 0.0, "bos_mere_crachat_attack_jet": 0.0, "boss_impact_contremaitre": 0.0, "boss_impact_grand_recycleur": 0.0, "boss_impact_mere_crachat": 0.0, "boss_impact_astrarique": 0.0, "fantassin_impact": 0.0, "severe_impact": 0.0, "demain_impact": 0.0, "breche_impact": 0.0, "fantassin_finisher": -3.0, "severe_finisher": -3.0, "demain_finisher": -3.0, "breche_finisher": -3.0, "crit": 0.0, "hurt_light": 0.0, "low_health": 0.0, "pret_ultime_fantassin": 0.0, "pret_ultime_severe": 0.0, "pret_ultime_demain_9": 0.0, "pret_ultime_breche": 0.0, "frolement": 0.0, "wave_start": 0.0, "coop_revive": 0.0, "stage_start": 0.0, "gate_announce": 0.0}
 		},
 		"master": {"_doc": "S14 : le compresseur général ne retient que les crêtes ; Godot garde -12 dB, 3:1.", "threshold_db": -6.0, "ratio": 2.0, "attack_ms": 8.0, "release_ms": 160.0},
 		"bodies": {

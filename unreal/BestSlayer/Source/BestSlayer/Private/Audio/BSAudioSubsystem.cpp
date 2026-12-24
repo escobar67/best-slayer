@@ -1223,7 +1223,7 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 	EnsureTheme(Theme);
 	const FString Playable = Mixer.PlayableTheme(Theme);
 	Mixer.Request(M, Playable, Layers);
-	const float DuckNow = Voices.DuckDb(NowMs(), Config.DuckDb);
+	const float DuckNow = FBSWorldSoundRules::DuckDb(Config.MusicPush, Voices.DuckDb(NowMs(), Config.DuckDb));
 	Mixer.Tick(M, Dt, DuckNow, FBSAudioRules::BusTrimDb(Config, TEXT("Musique")));
 	// Au calme, elle laisse aussi la place au lieu ; pas au hub, où elle est déjà basse
 	MusicDipDb = FBSWorldSoundRules::MusicDipDb(MusicPush.Tick(Config.MusicPush, Dt), DuckNow) + (bMenuWorld ? 0.f : Calm * Config.Places.CalmMusicDb);

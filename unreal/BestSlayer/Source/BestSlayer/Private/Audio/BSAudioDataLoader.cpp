@@ -152,6 +152,7 @@ namespace
 			R.HoldMs = NumOr(P, TEXT("hold_ms"), R.HoldMs);
 			R.ReleaseMs = NumOr(P, TEXT("release_ms"), R.ReleaseMs);
 			R.BudgetDbS = NumOr(P, TEXT("budget_db_s"), R.BudgetDbS);
+			R.BudgetS = FMath::Max(NumOr(P, TEXT("budget_s"), R.BudgetS), 0.1f);
 			FloatTable(ObjOf(P, TEXT("events")), R.Events);
 		}
 		if (const TSharedPtr<FJsonObject> D = ObjOf(Overlay, TEXT("master")))

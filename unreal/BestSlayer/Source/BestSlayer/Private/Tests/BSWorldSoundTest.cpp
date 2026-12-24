@@ -674,6 +674,58 @@ BS_TEST(FBSWorldSoundLowLifeTest, "BestSlayer.Audio.Mixage.MusiqueEtouffeeAVieBa
 	BS_PASS;
 }
 
+BS_TEST(FBSWorldSoundBossPushTest, "BestSlayer.Audio.Mixage.LaMusiquePorteLeBoss")
+{
+	using namespace BSWorldSoundTestImpl;
+	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
+	const FBSMusicPushRules& R = Cfg.MusicPush;
+	BS_NEAR("l'ancien ducking sans rampe ne s'ajoute plus", FBSWorldSoundRules::DuckDb(R, -4.f), 0.f, 0.001f);
+	BS_NEAR("sans music_push : comme Godot", FBSWorldSoundRules::DuckDb(FBSMusicPushRules(), -4.f), -4.f, 0.001f);
+	const TCHAR* Moves[] = {TEXT("hook"), TEXT("pilon"), TEXT("chain"), TEXT("furnace"), TEXT("ram"), TEXT("leap")};
+	struct FWsPace { float GapS, WindupS; };
+	for (const FWsPace& Pace : {FWsPace{2.5f, 0.9f}, FWsPace{1.8f, 0.7f}, FWsPace{1.5f, 0.6f}})
+	{
+		// Une minute de Contremaître : annonce courte, geste, frappe, impact, avec les priorités des vraies données
+		FBSMusicPush P;
+		float Sum = 0.f, Turn = 0.f;
+		int32 Seen = 0, Low = 0, Swings = 0, Move = 0;
+		bool bRising = false, bStruck = true;
+		float Start = 0.f;
+		auto Feed = [&P, &Cfg, &R](const FString& Id)
+		{
+			if (const FBSSoundEventDef* Ev = Cfg.FindEvent(Id)) { P.Feed(R, Id, Ev->Priority, 0.f); }
+		};
+		for (float T = 0.f; T < 60.f; T += WsDt)
+		{
+			const FString Name = Moves[Move % 6];
+			if (bStruck && T >= Start)
+			{
+				Feed(TEXT("telegraph_court_contremaitre"));
+				Feed(FString(TEXT("bos_contremaitre_windup_")) + Name);
+				bStruck = false;
+			}
+			if (!bStruck && T >= Start + Pace.WindupS)
+			{
+				Feed(FString(TEXT("bos_contremaitre_attack_")) + Name);
+				Feed(TEXT("boss_impact_contremaitre"));
+				bStruck = true;
+				Start += Pace.GapS;
+				++Move;
+			}
+			const float Db = P.Tick(R, WsDt);
+			Sum += Db;
+			++Seen;
+			Low += Db < -1.f;
+			if (bRising ? Db < Turn - 1.f : Db > Turn + 1.f) { bRising = !bRising; Turn = Db; ++Swings; }
+			Turn = bRising ? FMath::Max(Turn, Db) : FMath::Min(Turn, Db);
+		}
+		BS_TRUE("creux moyen de 1 dB au plus", Sum / static_cast<float>(Seen) >= -1.f);
+		BS_TRUE("creusée moins d'un tiers du temps (avant : 52 à 80 %)", Low * 3 < Seen);
+		BS_TRUE("un souffle par annonce au plus, jamais à la frappe", Swings <= 2 * Move + 2);
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSWorldSoundGuestHurtTest, "BestSlayer.Audio.Danger.InviteEntendLaVraieBlessure")
 {
 	const FBSAudioConfig& Cfg = BSAudioTestData::Config();

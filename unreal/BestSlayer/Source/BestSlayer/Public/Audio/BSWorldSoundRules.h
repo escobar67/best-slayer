@@ -145,7 +145,7 @@ private:
 	float NowDb = 0.f;
 	float WantDb = 0.f;
 	float HoldS = 0.f;
-	/** Creux récent (dB·s), oublié en 2 s. */
+	/** Creux récent (dB·s), oublié en BudgetS. */
 	float SpentDbS = 0.f;
 };
 
@@ -159,6 +159,8 @@ struct BESTSLAYER_API FBSWorldSoundRules
 	static FString StepEvent(const FBSBodyRules& Rules, const FString& MapId, const FBSWalkerDef& Walker);
 	/** Attente avant l'événement rare N du point Index (s) : hachage dans [MinS, MaxS], sans hasard de jeu. */
 	static float RareDelay(const FBSPlacePoint& Point, int32 Index, int32 N);
+	/** Ancien ducking des télégraphes (−4 dB sans rampe, tout le son) : éteint dès que l'enveloppe et son budget font ce travail. */
+	static float DuckDb(const FBSMusicPushRules& Push, float ModelDb) { return Push.bOn ? 0.f : ModelDb; }
 	/** Creux de la musique : le plus profond des deux, jamais leur somme. DuckDb : ducking des télégraphes de boss. */
 	static float MusicDipDb(float PushDb, float DuckDb) { return FMath::Min(PushDb, DuckDb) - DuckDb; }
 	/** Deux sons d'une même bouche : le nouveau la prend s'il compte autant ou plus (P1 le plus fort). */

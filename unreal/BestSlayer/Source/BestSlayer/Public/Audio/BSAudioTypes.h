@@ -272,8 +272,9 @@ struct BESTSLAYER_API FBSMusicPushRules
 	float AttackMs = 30.f;
 	float HoldMs = 120.f;
 	float ReleaseMs = 240.f;
-	/** Creux que la mêlée peut coûter à la musique (dB·s, oubliés en 2 s) ; 0 : sans limite. */
+	/** Creux que les combats peuvent coûter à la musique (dB·s, oubliés en BudgetS secondes) ; 0 : sans limite. */
 	float BudgetDbS = 0.f;
+	float BudgetS = 4.f;
 	FBSFloatTable Events;
 };
 
