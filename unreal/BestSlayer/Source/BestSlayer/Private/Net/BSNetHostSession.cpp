@@ -255,6 +255,7 @@ bool FBSNetHostSession::Start(int32 Seed)
 	{
 		Setup.Seed = static_cast<int32>(Random.Next() & 0x7FFFFFFFu);
 	}
+	Setup.RunKey = static_cast<int32>(Random.Next() & 0x7FFFFFFFu);
 	Setup.Options = Table.Options;
 	Setup.Players = Table.Players;
 	Setup.MySlot = FBSNetSlots::HostSlot;

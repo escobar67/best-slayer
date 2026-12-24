@@ -193,6 +193,8 @@ public:
 	const FBSWaveTables& GetTables() const { return Tables; }
 	EBSWaveStage GetStage() const { return Stage; }
 	int32 GetWave() const { return Wave; }
+	/** Joueurs présents quand la vague en cours a été composée. */
+	int32 GetWaveHeroes() const { return WaveHeroes; }
 	int32 GetFinalWave() const { return Tables.Mode.FinalWave; }
 	const FString& GetSpecial() const { return Special; }
 	bool IsRiftWave() const { return bRift; }

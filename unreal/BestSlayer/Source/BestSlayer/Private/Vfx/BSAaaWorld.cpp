@@ -433,6 +433,7 @@ void ABSAaaWorld::Tick(float DeltaSeconds)
 			LateSounds.RemoveAt(I);
 		}
 	}
+	StepLevels();
 	StepToad(DeltaSeconds);
 	StepForeman(DeltaSeconds);
 	StepRecycler(DeltaSeconds);

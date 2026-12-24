@@ -214,7 +214,7 @@ void UBSMatchBody::DrawKit()
 	{
 		// Le monde d'effets montre déjà les flammes du Sceau, des éclats et des croissants : ces formes ne servent qu'en son absence
 		const ABSVfxWorld* Effects = ABSVfxWorld::Find(this);
-		const bool bRealFire = Effects && Effects->ShowsFire();
+		const bool bRealFire = Effects && Effects->ShowsFire() && Effects->Follows(Body); // un héros que personne ne suit garde ces formes
 		TArray<FBSSevereCrescentView> Crescents;
 		Severe->GetCrescents(Crescents);
 		for (const FBSSevereCrescentView& C : Crescents)

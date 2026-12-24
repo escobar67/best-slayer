@@ -382,7 +382,7 @@ void ABSMatchDirector::ReadHero(FBSMatchWorldInput& World)
 	const int32 Lost = R->TakeHealthLost();
 	if (Lost > 0)
 	{
-		Run->NoteHeroHurt(MatchSlot, Lost, false);
+		Run->NoteHeroHurt(MatchSlot, Lost, !R->WasStruck());
 		Facts.Taken += Lost;
 	}
 	if (!Hero.bAlive && !bHeroDown)
@@ -398,9 +398,9 @@ void ABSMatchDirector::NoteAllyDown(int32 Slot, const FVector2D& Pos)
 	if (IsRunning() && Slot != MatchSlot) { Run->NoteHeroDied(Slot, Pos); }
 }
 
-void ABSMatchDirector::NoteAllyHurt(int32 Slot, int32 Damage)
+void ABSMatchDirector::NoteAllyHurt(int32 Slot, int32 Damage, bool bSoft)
 {
-	if (IsRunning() && Slot != MatchSlot) { Run->NoteHeroHurt(Slot, Damage, false); }
+	if (IsRunning() && Slot != MatchSlot) { Run->NoteHeroHurt(Slot, Damage, bSoft); }
 }
 
 void ABSMatchDirector::NoteAllySeated(int32 Slot, float MaxHealth)
@@ -636,6 +636,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 			}
 		}
 		Run->Tick(World);
+		if (FBSRunProgression* Economy = Progress.IsValid() ? Progress->GetRun() : nullptr) { Economy->ShareLootBy(Run->GetFlow().GetWaveHeroes()); }
 		if (UBSBossObserver* Observer = UBSBossObserver::Of(this)) { Observer->Advance(FBSMatchRun::StepSeconds); }
 		PlayMatchEvents();
 		PlayWaveEvents();

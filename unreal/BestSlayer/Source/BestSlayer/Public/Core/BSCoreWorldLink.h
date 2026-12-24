@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/BSProfileStore.h"
+#include "Net/BSNetCareer.h"
 #include "Engine/TimerHandle.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "Waves/BSWaveDirector.h"
@@ -37,6 +38,10 @@ private:
 	bool bLive = false;
 	/** Le boss final est tombé, même si sa chute se joue encore. */
 	bool bWon = false;
+	/** Partie en ligne hébergée ici : comptée comme chez les invités, sans statistique ni historique solo. Vide en solo. */
+	FString OnlineId;
+	FBSNetCareer Career;
+	FBSNetRun OnlineRun;
 	FTimerHandle SampleTimer;
 	FDelegateHandle ClosingHandle;
 

@@ -591,7 +591,14 @@ bool FBSItemEffects::TrySecondWind(float Damage)
 	{
 		return false;
 	}
+	Breathe();
+	return true;
+}
+
+void FBSItemEffects::Breathe()
+{
 	const auto& C = Config->LastBreath;
+	++Breaths;
 	Host->SurviveAtOneHealth(C.Invuln);
 	State.RiposteEndTick = Host->ItemTick() + C.RiposteTicks;
 	State.RiposteHealed = 0.f;
@@ -605,7 +612,6 @@ bool FBSItemEffects::TrySecondWind(float Damage)
 	{
 		Strike(Id, TEXT("second_souffle"), C.Burst.Damage, C.Burst.Knockback, Feet, true);
 	}
-	return true;
 }
 
 void FBSItemEffects::OnDamageTaken(const FBSItemHurt& Hurt)

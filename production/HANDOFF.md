@@ -18,6 +18,13 @@
   matières `DalleCour` et `JointCour`. Tests : `run.sh pvp menus hub_forge progression fonderie`. Aperçu du sol : `tools/arena/fonderie/preview.py <dossier> --debordement`.
   **Attend le PC** : MSVC ; relancer `unreal/tools/arena/build_fonderie.py` (sans lui, tout le Débordement retombe sur l'ancien décor) ; étal en plein combat
   (souris, manette), rythme de l'or. Reste : l'invité en ligne lit `StateOf`, `AccessOf`, `StampOf` et demande par `Ask` (fil réseau).
+- 2026-12-24 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **coop Unreal, suite du contrôle AAA et comparaison à Godot** (E90 à E94,
+  V89, V90, R72 ; PR 546). Chez l'invité : ultimes, coups et objets des alliés joués au bon moment, Nuit Néon, partie comptée dans son profil
+  (`Net/BSNetCareer`) ; l'hôte compte la sienne de la même façon, hors statistiques solo. Offre de boss séparée des autels, convois et Failles, brûlure sans effet sur
+  la relève, butin divisé entre les joueurs de la vague. Décisions N-25 et HF-13 corrigées, N-53 à N-58. Protocole 105. **Fichiers communs touchés**, neutres
+  en solo : `Match/BSMatch{Director,HeroRig,Night,Run}`, `Waves/BSWaveFlow` (lecture), `Progression/BS{RunProgression,ProgressionSubsystem}`, `Core/BS{CoreWorldLink,ProfileStore,ProfileSubsystem}`, `Items/BS{ItemEffects,ItemFeed,ItemHurtHook,HeroItemsComponent}`.
+  **Attend le PC** : compilation MSVC, vraie partie à deux avec `-BSMutators=nuit_neon`, écran de fin et points gagnés des deux côtés.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh net net_allies net_carriere net_garde core match_deroule progression` et `check-engine.sh`.
 - 2026-12-24 (Claude, fil « Améliorer le décor de la Fonderie ») : **Fonderie sous Unreal, écarts avec Godot** (R66, R67, R44, R47, tubes morts) :
   départ du héros à 9 m au sud (`FBSArenaLayout::HeroStart`), dalles gravées aux 8 portes du bord (`dalle_porte`), poche de coulée géante à l'est
   (`poche`), feux plus ambre (`fire_color`), tubes éteints en verre noirci. Décisions F-26 à F-28. **Attend le PC** : compilation MSVC, import du kit
@@ -80,11 +87,14 @@
   Reproduire au cloud : `bash unreal/tools/cloud-tests/run.sh cour`, `python3 unreal/tools/arena/cour/check_cour.py`.
 - 2026-12-24 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **U73** : les deux Cours des Astres se nomment « · jour » et
   « · nuit » partout dans les menus (`UI/Menus/BSMenuCatalog`, heure lue dans `arena_maps.json`). **ATTEND LE PC** : compilation MSVC.
-- 2026-12-24 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **coop Unreal, écarts du contrôle AAA corrigés** (E62 à E68, S38 à S41,
-  U66 à U72, U74, V72, V73 ; brouillon vers `-cloud`). Chez l'invité : flèches, temps restant, sons, portes qui s'ouvrent, nom des alliés au-dessus
-  d'eux, esquive tardive comptée. IPv6 de secours sous Windows. Décisions N-41 à N-48. Dessin des flèches et de la série sorti de `BSMatchHud`
+- 2026-12-24 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **coop Unreal, écarts du contrôle AAA corrigés** (E62 à E72, S38 à S41,
+  U66 à U72, U74 à U76, V72, V73 ; brouillon vers `-cloud`). Chez l'invité : flèches, temps restant, sons, portes qui s'ouvrent, nom des alliés au-dessus
+  d'eux, esquive tardive comptée. IPv6 de secours sous Windows. Coups des alliés visibles et sonores
+  (`Net/BSNetMateFx`). Allié à terre : faisceau, nom, flèche. Zones fixes
+  (`Net/BSNetFixedZone`, une ligne autour de chaque coup de zone des boss et ennemis) et garde parfaite jugées sur ce que voit l'invité ; module de test
+  `net_garde`. Décisions N-41 à N-52. À voir sur PC : faisceau sur le sol clair de la Cour, allié à terre retrouvé à 30 m dos tourné, quatre ultimes à 60 images/s. Dessin des flèches et de la série sorti de `BSMatchHud`
   vers `UI/BSHudGuides`, commun aux deux HUD. Réglages de la coop : `unreal/BestSlayer/Data/coop.json` (à embarquer avec les autres `Data/`). **Fichiers communs touchés**, neutres en solo : `Match/BSMatch{Director,Heroes,HeroRig,Hud,Marker}`,
-  `Audio/BSAudioSubsystem`, `UI/Hud/BSRunHud{Board,Signals,Widget}`, `UI/Menus/BSMenu{End,Online,Subsystem}`, `Vfx/BSAaaHeroLook`.
+  `Audio/BSAudioSubsystem`, `UI/Hud/BSRunHud{Board,Signals,Widget}`, `UI/Menus/BSMenu{End,Online,Subsystem}`, `Vfx/BSAaaHeroLook`, `Vfx/BSVfxWorld` (un compagnon s'en va avec son héros).
   **Attend le PC** : compilation MSVC ; un hôte Windows avec IPv6 publique, IPv4 et IPv6 joignables en même temps (chercher l'avertissement IPv6 au
   journal) ; datagramme trop gros reçu sans bloquer la lecture ; noms des alliés lisibles dans les trois arènes ; piqué du Volant chez l'invité.
   Hors périmètre : `fr.po` (« vous » à l'écran de chute et au bilan, contourné dans le code).
@@ -203,7 +213,7 @@
   acteur `ABSAaaWorld`) : planches animées, déformation de l'air, laser et bile de la Mère-Crachat, crochet et cœur ouvert du
   Recycleur, zones de danger, coups et morts par matière, choc au mur, silhouette du héros derrière un obstacle, contour, auras,
   coup de lentille d'ultime, arrivées des héros. Réglages : `unreal/BestSlayer/Data/vfx_aaa.json`. Matériaux :
-  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-112 : `unreal/DECISIONS.md`, section 7.
+  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-118 : `unreal/DECISIONS.md`, section 7.
   Relecteurs neufs : 6, 6,5, 6,7, 6, 7, 7,1, puis quatre fois 7,4/10 (plafond des aperçus hors moteur), remarques corrigées après chaque tour ; retours du contrôle qualité (V04 à V39) repris.
   Faille de partie (E19) : vraie déchirure violette (`Vfx/BSAaaRift`) à la place des deux sphères.
   **Jamais compilé avec MSVC ni vu en jeu.** **Attend le PC** : sens des décalques de zone, mode de réfraction, place du

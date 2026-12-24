@@ -54,6 +54,7 @@ bool FBSProgressionData::Load(const FBSFlatJson& LootItems, const FBSFlatJson& P
 void FBSRunProgression::Begin(uint64 Seed, const FString& Mode)
 {
 	Players.Reset();
+	LootShare = 0;
 	Ledger.Reset();
 	Rerolls.Reset(Data->Offers.RerollsPerGame);
 	Rng.BeginMatch(Seed);
@@ -483,6 +484,6 @@ TArray<FBSResourceAmount> FBSRunProgression::RollDrops(int32 Slot, const FString
 	C.Wave = Wave;
 	C.Affix = Affix;
 	C.Luck = P->Stats ? BSProgressionNum::Exact(P->Stats->Get(TEXT("luck"))) : 0.0;
-	C.Divisor = Data->Drops.Divisor(Source, LootParty > 0 ? LootParty : Players.Num(), Data->CoopScalePerPlayer);
+	C.Divisor = Data->Drops.Divisor(Source, LootHeroes(), Data->CoopScalePerPlayer);
 	return Data->Drops.Roll(Source, C, Stream);
 }

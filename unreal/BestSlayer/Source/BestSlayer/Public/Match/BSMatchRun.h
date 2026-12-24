@@ -72,6 +72,8 @@ public:
 	virtual void RewardWave(int32 Wave) = 0;
 	/** Butin d'un boss de mi-parcours ; l'offre épique passe par OpenRewardOffer. */
 	virtual void RewardMidBoss(int32 Wave) = 0;
+	/** Chaque joueur présent vient de recevoir l'offre d'un boss vaincu (jamais celle d'un autel, d'un convoi ou d'une Faille). */
+	virtual void NoteBossReward(const FString& MinRarity) {}
 	/** Vague finie ou boss vaincu : le butin au sol vient aux héros. */
 	virtual void CollectLoot() = 0;
 };

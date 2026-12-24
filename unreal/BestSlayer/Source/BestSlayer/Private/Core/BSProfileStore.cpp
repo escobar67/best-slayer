@@ -1331,19 +1331,16 @@ void FBSProfileStore::ResumeMulti(const std::string& Id)
 	BeginMulti(Id);
 }
 
-void FBSProfileStore::NoteMulti(const FBSSaveValue& Run)
+bool FBSProfileStore::NoteMulti(const FBSSaveValue& Run)
 {
 	if (MultiId.empty() || bReadOnly)
 	{
-		return;
+		return true;
 	}
 	FBSSaveValue Note = FBSSaveValue::Object();
 	Note.Set("match_id", MultiId);
 	Note.Set("run", BoundRun(CleanRun(Run), Config.RunLimits));
-	if (!BSSaveFile::WriteAtomic(Disk, BSProfileStoreDetail::MultiFile, BSSaveJson::Write(Note)))
-	{
-		Fail(TEXT("Impossible de noter la progression de la partie en réseau"));
-	}
+	return BSSaveFile::WriteAtomic(Disk, BSProfileStoreDetail::MultiFile, BSSaveJson::Write(Note));
 }
 
 FBSMetaReport FBSProfileStore::RecordMulti(EBSMatchResult Result, const FBSSaveValue& Run)
