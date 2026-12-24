@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Porter le tutoriel et l'entraînement vers Unreal ») : **quatre écarts de la comparaison finale avec Godot** (T11, S42, T12,
+  T13 ; brouillon vers `-cloud`). Entraînement : bord des boss lu dans la carte (24 m Fonderie, 20 m Radôme, 30 m Cour), épaves du Recycleur posées
+  dès l'ouverture et gardées après « vider ». Tutoriel : ni ambiance ni écho de l'arène chargée dessous (`Audio/BSAudioSubsystem`, demandé par le
+  contrôle qualité), enchaînements nommés sur les mannequins comme au hub. Décisions T-31 à T-33. Tests : `run.sh tutoriel`. **Attend le PC** :
+  compilation MSVC ; épaves visibles à l'ouverture, retombée après « vider » ; silence d'arène au tutoriel ; noms sur les mannequins.
 - 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **lisibilité du Débordement et écran de fin en scène** (V-55 à V-60 ; écarts U62, U64,
   U65, E60, H61, V60). Contour d'équipe (`BSPvpTeamOutline`, matériau `M_AaaTeamOutline` de `setup_aaa_materials.py`), auteur réel des mises à terre,
   duel à toute portée, vouvoiement, flèche du Fanal attaqué, arrivée du mini-boss à la couleur de l'envoyeur, scène de fin (`BSPvpEndShow` pur, `BSPvpEndStage`,

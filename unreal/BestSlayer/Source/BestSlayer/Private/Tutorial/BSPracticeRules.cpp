@@ -78,6 +78,18 @@ int32 BSPractice::XpToNextLevel(int32 Xp, int32 Needed)
 	return FMath::Max(Needed - Xp, 1);
 }
 
+float BSPractice::BossEdge(const FBSFlatJson& Maps, const FBSFlatJson& Waves, const FString& MapId, float HalfSizeM)
+{
+	const FString Key(TEXT("boss_arena_edge"));
+	const FString OfMap = FBSFlatJson::Key(FBSFlatJson::Key(FBSFlatJson::Key(FString(TEXT("maps")), MapId), FString(TEXT("arena_overrides"))), Key);
+	return Maps.NumberOr(OfMap, Waves.NumberOr(Key, HalfSizeM + 3.f));
+}
+
+float BSPractice::SpawnEdge(float BossEdgeM, float HalfSizeM)
+{
+	return FMath::Max(FMath::Min(BossEdgeM, HalfSizeM) - SpawnMarginM, 0.f);
+}
+
 bool BSPractice::Available(bool bShipping)
 {
 	return !bShipping;

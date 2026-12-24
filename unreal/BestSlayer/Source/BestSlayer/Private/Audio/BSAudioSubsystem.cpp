@@ -21,6 +21,7 @@
 #include "Match/BSMatchGameMode.h"
 #include "Misc/PackageName.h"
 #include "Sound/ReverbEffect.h"
+#include "Tutorial/BSTutorialStage.h"
 #include "UI/Menus/BSMenuHubActor.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
@@ -152,7 +153,9 @@ void UBSAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	}
 	bool bArenaFound = false;
 	// S27 : le hub recharge la carte de la Fonderie comme décor ; ni son ambiance d'arène ni sa réverbération au menu
-	bMenuWorld = InWorld.GetAuthGameMode() != nullptr && InWorld.GetAuthGameMode()->IsA<ABSMenuHubGameMode>();
+	// S42 : le tutoriel se joue dans le même hub, posé sur la même carte
+	const AGameModeBase* Mode = InWorld.GetAuthGameMode();
+	bMenuWorld = Mode != nullptr && (Mode->IsA<ABSMenuHubGameMode>() || Mode->IsA<ABSTutorialGameMode>());
 	for (TActorIterator<AActor> It(&InWorld); It; ++It)
 	{
 		BindActor(*It);
