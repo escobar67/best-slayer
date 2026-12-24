@@ -102,6 +102,7 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Objets, cartes, or, forge, `6183ff77` | **fidèle** | 90 objets branchés ; H63, V85, U79 |
 | Arènes, hub, tutoriel, entraînement, `6183ff77` | **fidèle** | T11, R66, S42, puis R67, R68, T12, T13 |
 | Interface, sauvegarde, réglages, `6183ff77` | **fidèle dans l’ensemble** | U80 (faux objectifs) d’abord ; U86, U87, U88, U89, U96 ; onze autres petits manques |
+| Son, musique, présence des effets, `6183ff77` | **son fidèle ; effets presque complets** | R69, R70, R71 (morts, recul et variantes des ennemis) d’abord ; S43, S44, E89, V86 à V88, U97 |
 | Fonderie, `287945f9` (PR 544) | **7** | R48, R49, R50, R52, R53 tenus, fusion conseillée |
 
 **Tour 15, 2026-12-24** (`unreal-aaa-2026-12-24-tour15/`) :
@@ -390,9 +391,13 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R62](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour : ouest et sud se ressemblent | Cour des Astres | certain |  | ouvert |
 | [R65](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour : coût de rendu jamais mesuré, huit braseros avec ombres | Cour des Astres | probable |  | ouvert |
 | [R66](unreal-aaa-2026-12-24-tour16/7-arenes.md) | Fonderie : le héros commence au centre de la cour | Fonderie | certain |  | ouvert |
+| [R69](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Les ennemis meurent tous de la même façon | Modèles | certain |  | ouvert |
+| [R70](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Ennemis touchés sans bascule ni recul | Modèles | certain |  | ouvert |
+| [R71](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Foule de clones | Modèles | certain |  | ouvert |
 | [S14](unreal-aaa-2026-12-22/7-sons.md) | Survoler, choisir et ouvrir les cartes utilisent le même fichier | Son | certain |  | ouvert |
 | [S16](unreal-aaa-2026-12-22/7-sons.md) | Aucune alerte sonore de vie basse | Son | certain |  | ouvert |
 | [S42](unreal-aaa-2026-12-24-tour16/7-arenes.md) | Le tutoriel joue l'ambiance et l'écho de l'arène chargée dessous | Tutoriel et entraînement | certain |  | ouvert |
+| [S43](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Relève d'un allié muette | Intégration | certain |  | ouvert |
 | [T05](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Images de cartes inégales | Interface | certain |  | ouvert |
 | [T11](unreal-aaa-2026-12-24-tour16/7-arenes.md) | Entraînement : les boss croient l'arène large de 30 m sur toutes les cartes | Tutoriel et entraînement | certain |  | ouvert |
 | [U11](unreal-aaa-2026-12-22/8-interface.md) | Curseur « Voix » sans effet | Sauvegarde et réglages | certain |  | ouvert |
@@ -620,6 +625,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E85](unreal-aaa-2026-12-24-tour16/1-ennemis.md) | Les morts sans héros ne comptent plus | Intégration | certain |  | ouvert |
 | [E87](unreal-aaa-2026-12-24-tour16/5-deroule.md) | Retour possible dans l'acide de Mère-Crachat | Intégration | certain |  | ouvert |
 | [E88](unreal-aaa-2026-12-24-tour16/5-deroule.md) | Marchand : or perdu sur un objet déjà au maximum | Intégration | certain |  | ouvert |
+| [E89](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Fin de vague par un allié ressentie comme la sienne | Intégration | certain |  | ouvert |
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
 | [R46](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Kit hors LFS et fichiers générés non ignorés par git | Fonderie | certain |  | partiel : dossiers ignorés, kit toujours hors LFS (règle hors de unreal/) (a8bcbaf6) |
 | [R47](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Teintes saumon et rouge orangé près des feux | Fonderie | certain |  | partiel : seuil corrigé, pilier près des vasques encore saumon (a8bcbaf6) |
@@ -629,6 +635,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R67](unreal-aaa-2026-12-24-tour16/7-arenes.md) | Fonderie : pas de dalle gravée aux points de porte | Fonderie | certain |  | ouvert |
 | [R68](unreal-aaa-2026-12-24-tour16/7-arenes.md) | Radôme en solo : départ décalé de 2,5 m | Radôme | certain |  | ouvert |
 | [S11](unreal-aaa-2026-12-22/7-sons.md) | Portail de Faille sans bourdonnement | Son | certain |  | ouvert |
+| [S44](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Impacts plafonnés à trois par image | Intégration | certain |  | ouvert |
 | [T12](unreal-aaa-2026-12-24-tour16/7-arenes.md) | Entraînement : les épaves du Recycleur ne sont pas là dès le début | Tutoriel et entraînement | certain |  | ouvert |
 | [T13](unreal-aaa-2026-12-24-tour16/7-arenes.md) | Tutoriel : le mannequin ne nomme pas les enchaînements | Tutoriel et entraînement | certain |  | ouvert |
 | [U49](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Texte moins lisible pendant le déblocage d'une mutation | Hub et forge | certain |  | ouvert |
@@ -643,8 +650,12 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U93](unreal-aaa-2026-12-24-tour16/8-interface.md) | Étal : remise et rareté non écrites | Interface | certain |  | ouvert |
 | [U94](unreal-aaa-2026-12-24-tour16/8-interface.md) | Fiche du héros : plafond et usage des ressources absents | Interface | certain |  | ouvert |
 | [U95](unreal-aaa-2026-12-24-tour16/8-interface.md) | Données d'équilibrage abîmées : pas d'avis à l'accueil | Interface | probable |  | ouvert |
+| [U97](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Barres de vie ennemies par-dessus le héros | Interface | certain |  | ouvert |
 | [V80](unreal-aaa-2026-12-24-tour15/5-pvp.md) | Débordement : restes d'attaque du Contremaître à l'écran de fin | PvP | probable |  | ouvert |
 | [V83](unreal-aaa-2026-12-24-tour16/3-fantassin.md) | Le corps du héros ne s'éclaire plus quand il est touché | Effets | certain |  | ouvert |
+| [V86](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Chiffres de dégâts posés sur le héros et entre eux | Effets | certain |  | ouvert |
+| [V87](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Effets secondaires réduits plus tôt | Effets | certain |  | ouvert |
+| [V88](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Mort d'Élite sans ampleur propre | Effets | certain |  | ouvert |
 | [C08](unreal-aaa-2026-12-22/2-combat.md) | Renvoi d'orbe plus exigeant | Intégration | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [C14](unreal-aaa-2026-12-22/2-combat.md) | L'image peut entrer dans un mur pendant une secousse | Héros (caméra, entrées) | probable |  | revérifié dans le code, à voir en jeu (0ea4a6a3) |
 | [C15](unreal-aaa-2026-12-22/2-combat.md) | Saut de caméra à la relève | Héros (caméra, entrées) | probable |  | revérifié dans le code, à voir en jeu (0ea4a6a3) |
