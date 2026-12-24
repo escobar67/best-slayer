@@ -78,7 +78,10 @@ bool FBSMenuPassage::Tick(double Now)
 		return false;
 	case EStage::Settle:
 	{
-		++Frames;
+		// Les images laissées au nouveau monde se comptent quand tout est là : ce sont elles qui préparent les matières
+		Frames = bHeld ? 0 : Frames + 1;
+		// Arrivé avant que l'écran de chargement n'apparaisse : il ne sert plus, le passage reste un fondu
+		if (!bHeld && Now < CardAt) { CardAt = -1.0; }
 		const bool bRead = CardAt < 0.0 || Now >= CardAt + static_cast<double>(Tuning.MinShowS);
 		if ((Frames >= Tuning.SettleFrames && bRead) || Now - StartAt > static_cast<double>(Tuning.MaxShowS))
 		{
@@ -103,8 +106,7 @@ void FBSMenuPassage::Arrive(double Now)
 	Stage = EStage::Settle;
 	Frames = 0;
 	StageT = 0.f;
-	// Arrivé avant que l'écran de chargement n'apparaisse : il ne sert plus, le passage reste un fondu
-	if (Now < CardAt) { CardAt = -1.0; }
+	if (!bHeld && Now < CardAt) { CardAt = -1.0; }
 }
 
 float FBSMenuPassage::Veil(double Now) const
@@ -170,7 +172,8 @@ void FBSMenuPassage::Paint(IBSMenuCanvas& C, const FBSMenuTexts& Texts, double N
 	C.TextFit(X, 772.f, Right - X, Card.Title, BSMenuDraw::Title(92.f), 52.f);
 	C.TextFit(X, 818.f, Right - X, Card.Sub, BSMenuDraw::Body(23.f, Soft));
 
-	// Le moteur ne dit pas où il en est pendant qu'il bloque : une lumière parcourt la ligne, aucun faux pourcentage
+	// Carte en cours d'ouverture : le moteur ne dit pas où il en est, une lumière parcourt la ligne, aucun faux pourcentage.
+	// Ensuite l'avancement est compté (UBSRunPreload) : la ligne se remplit pour de vrai
 	const float LineY = 858.f;
 	C.Box({X, LineY, Right - X, 2.f}, Steel.WithA(0.2f));
 	const bool bReady = Stage == EStage::Reveal;
@@ -180,6 +183,7 @@ void FBSMenuPassage::Paint(IBSMenuCanvas& C, const FBSMenuTexts& Texts, double N
 	}
 	else
 	{
+		if (Stage == EStage::Settle && LoadShare >= 0.f) { C.Box({X, LineY, (Right - X) * FMath::Clamp(LoadShare, 0.f, 1.f), 2.f}, SteelLight.WithA(0.75f)); }
 		const double Turns = static_cast<double>(Age) / BSMenuLoadingDetail::SweepS;
 		const float U = BSMenuLoadingDetail::Smooth(static_cast<float>(Turns - static_cast<double>(static_cast<int64>(Turns))));
 		const float Len = (Right - X) * 0.28f;

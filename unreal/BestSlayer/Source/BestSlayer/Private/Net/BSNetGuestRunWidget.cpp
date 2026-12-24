@@ -112,6 +112,12 @@ void UBSNetGuestRunWidget::LoadData()
 	FBSFlatJson Rules;
 	BSFlatJsonLoader::LoadDataFile(TEXT("progression.json"), Rules, Errors);
 	for (const FString& E : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("HUD de l'invité : %s"), *E); }
+	if (Textures)
+	{
+		// Cartes, fiche et tableau des joueurs s'ouvrent en plein combat : leurs images se lisent dès maintenant, hors du fil de jeu
+		Textures->LoadAhead(BSRunHudArt::AllEmblems(CardArt));
+		for (const auto& Known : Catalog.Heroes) { Textures->LoadAhead(Known.Art); }
+	}
 	FBSRunHudTuning T;
 	T.FeedMax = Files.Hud.IntOr(TEXT("pickup_feed.max_lines"), T.FeedMax);
 	T.FeedLifeS = Files.Hud.NumberOr(TEXT("pickup_feed.life_s"), T.FeedLifeS);

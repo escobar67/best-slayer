@@ -238,13 +238,12 @@ bool UBSMenuSubsystem::EnsureReady()
 	}
 	if (Widget == nullptr)
 	{
-		Textures = NewObject<UBSMenuTextures>(this);
 		Widget = CreateWidget<UBSMenuWidget>(PC, UBSMenuWidget::StaticClass());
 		if (Widget == nullptr)
 		{
 			return false;
 		}
-		Widget->Setup(Textures);
+		Widget->Setup(Pictures());
 		Widget->SetScreen(nullptr);
 		Widget->AddToViewport(BSMenuSubsystemDetail::WidgetZ);
 	}
@@ -651,6 +650,18 @@ bool UBSMenuSubsystem::OpenGuest(const TSharedPtr<FBSMenuScreen>& Screen, TFunct
 	Push(EBSMenuScreenKind::Guest, Screen);
 	Stack.Last().Handler = MoveTemp(Handler);
 	return true;
+}
+
+UBSMenuTextures* UBSMenuSubsystem::Pictures()
+{
+	if (Textures == nullptr) { Textures = NewObject<UBSMenuTextures>(this); }
+	return Textures;
+}
+
+UBSMenuTextures* UBSMenuSubsystem::PicturesFor(AActor& Owner)
+{
+	UBSMenuSubsystem* Menus = Owner.GetWorld() != nullptr ? Owner.GetWorld()->GetSubsystem<UBSMenuSubsystem>() : nullptr;
+	return Menus != nullptr ? Menus->Pictures() : NewObject<UBSMenuTextures>(&Owner);
 }
 
 void UBSMenuSubsystem::Preload(const FString& Image)

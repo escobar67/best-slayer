@@ -20,14 +20,22 @@ public:
 	const FSlateBrush* Find(const FString& Path);
 	/** Lit et décode l'image hors du fil de jeu, pour un écran qui va s'ouvrir. Sans effet si elle est connue ou en route. */
 	void LoadAhead(const FString& Path);
+	void LoadAhead(const TArray<FString>& Paths);
+	/** Images encore attendues par LoadAhead. */
+	int32 AheadLeft() const { return OnTheWay.Num() + Ahead.Num(); }
 	/** Même image réduite à SmallPx : un emblème de 384 px dessiné à 44 px grésillerait, faute de mipmaps. */
 	const FSlateBrush* FindSmall(const FString& Path);
 	static constexpr int32 SmallPx = 112;
+	/** Images lues à la fois hors du fil de jeu : une liste entière n'arrive pas en une seule image d'écran. */
+	static constexpr int32 AheadAtOnce = 3;
 
 private:
 	UPROPERTY(Transient) TMap<FString, TObjectPtr<UTexture2D>> Loaded;
 	TMap<FString, TSharedPtr<FSlateBrush>> Brushes;
 	TArray<FString> OnTheWay;
+	/** Demandées, pas encore commencées. */
+	TArray<FString> Ahead;
+	void PumpAhead();
 	const FSlateBrush* Keep(const FString& Name, UTexture2D* Texture, const FString& File);
 };
 

@@ -15,7 +15,9 @@ public class BestSlayer : ModuleRules
 			// HUD de combat et écran des cartes (UI/, dessinés en C++ dans NativePaint)
 			"UMG", "Slate", "SlateCore",
 			// Emblèmes réduits au chargement (FImage::ResizeTo)
-			"ImageCore"
+			"ImageCore",
+			// Liste des assets importés, pour le préchargement d'une partie (Loading/)
+			"AssetRegistry"
 		});
 
 		// Réseau (Net/) : prise UDP et adresses

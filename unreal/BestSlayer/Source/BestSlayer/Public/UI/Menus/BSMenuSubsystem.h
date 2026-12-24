@@ -76,6 +76,10 @@ public:
 	void CloseGuest() { Remove(EBSMenuScreenKind::Guest); }
 	/** Lit une image d'écran à l'avance (chemin relatif à assets/ui) : l'écran s'ouvre sans à-coup. */
 	void Preload(const FString& Image);
+	/** Images d'assets/ui du monde, partagées par le HUD, les cartes et les menus : chacune n'est lue qu'une fois. */
+	UBSMenuTextures* Pictures();
+	/** Les mêmes, ou une réserve à part si ce monde n'a pas de menus. */
+	static UBSMenuTextures* PicturesFor(AActor& Owner);
 	void RunCommand(const FString& Name);
 
 	/** Partie choisie à l'accueil (héros, carte, mode, difficulté, graine) ; survit au rechargement de la carte. */

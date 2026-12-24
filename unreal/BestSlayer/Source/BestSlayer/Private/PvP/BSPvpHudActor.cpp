@@ -12,6 +12,7 @@
 #include "UI/BSCombatHudWidget.h"
 #include "UI/Hud/BSRunHudFill.h"
 #include "UI/Menus/BSMenuDataLoader.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 #include "UI/Menus/BSMenuWidget.h"
 
 namespace BSPvpHudActorImpl
@@ -37,7 +38,7 @@ void ABSPvpHud::BeginPlay()
 	// Le HUD de la partie solo n'est pas créé : celui du PvP le remplace
 	ABSCombatHud::BeginPlay();
 	if (UBSCombatHudWidget* Old = GetCombatHud()) { Old->RemoveFromParent(); }
-	Images = NewObject<UBSMenuTextures>(this);
+	Images = UBSMenuSubsystem::PicturesFor(*this);
 	LoadCardTexts();
 }
 
@@ -51,6 +52,7 @@ void ABSPvpHud::LoadCardTexts()
 	BSMenuDataLoader::LoadFiles(Files, Errors);
 	HeroSheets = Files.Heroes;
 	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Cartes du PvP : %s"), *Error); }
+	Images->LoadAhead(BSRunHudArt::AllEmblems(CardArt)); // la première offre s'ouvre avec ses images
 }
 
 bool ABSPvpHud::ReadOffer(int32 OfferId, FBSPvpBandOffer& Out)

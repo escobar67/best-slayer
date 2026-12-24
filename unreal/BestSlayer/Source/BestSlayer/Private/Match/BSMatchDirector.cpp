@@ -25,6 +25,7 @@
 #include "Hero/Control/BSHeroLensComponent.h"
 #include "Hub/BSForgeSubsystem.h"
 #include "Kismet/GameplayStatics.h"
+#include "Loading/BSRunPreload.h"
 #include "Match/BSMatchBody.h"
 #include "Match/BSMatchBosses.h"
 #include "Match/BSMatchGameMode.h"
@@ -581,7 +582,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 		if (bFailed && bResume) { LeaveFailedResume(); }
 		return;
 	}
-	if (UBSMenuTransit::IsHiding(GetWorld()))
+	if (UBSMenuTransit::IsHiding(GetWorld()) || UBSRunPreload::IsHolding(this))
 	{
 		return; // écran de chargement : la première vague et l'annonce des mutateurs attendent d'être vues
 	}

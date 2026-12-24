@@ -36,7 +36,7 @@ public:
 };
 class UField : public UObject { public: static UClass* StaticClass(); }; class UStruct : public UField { public: bool IsChildOf(const UStruct*) const; template <typename T> bool IsChildOf() const; class UFunction* FindFunctionByNameShim(FName) const; static UClass* StaticClass(); }; class UScriptStruct : public UStruct {}; class UEnum : public UField { public: FString GetNameStringByValue(int64) const; int32 NumEnums() const; FText GetDisplayNameTextByValue(int64) const; };
 class UClass : public UStruct { public: bool ImplementsInterface(const UClass*) const; UObject* GetDefaultObject(bool = true) const; template <typename T> T* GetDefaultObject() const; UClass* GetSuperClass() const; class UFunction* FindFunctionByName(FName) const; bool HasAnyClassFlags(uint32) const; static UClass* StaticClass(); };
-class UPackage : public UObject { public: static UClass* StaticClass(); }; class UInterface : public UObject { public: static UClass* StaticClass(); }; class UFunction : public UStruct {};
+class UPackage : public UObject { public: static UClass* StaticClass(); bool IsFullyLoaded() const; }; class UInterface : public UObject { public: static UClass* StaticClass(); }; class UFunction : public UStruct {};
 class FObjectInitializer { public: static const FObjectInitializer& Get(); template <typename T> const FObjectInitializer& SetDefaultSubobjectClass(FName) const; const FObjectInitializer& DoNotCreateDefaultSubobject(FName) const; };
 template <typename T> concept CShimUObject = std::is_base_of_v<UObject, T>;
 template <typename T> class TObjectPtr
