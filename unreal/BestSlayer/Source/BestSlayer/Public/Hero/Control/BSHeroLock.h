@@ -28,22 +28,36 @@ struct BESTSLAYER_API FBSHeroLockConfig
 	float RivalDegS = 130.f;
 	float NearM = 2.5f;
 	float NearShare = 0.4f;
-	/** Tangage : bornes, et celui d'un boss géant, que son cadrage relève ensuite. */
+	/** Cible qui tourne autour du joueur : part de sa vitesse suivie d'avance, et vivacité de cette avance (1/s). */
+	float FollowShare = 0.75f;
+	float FollowK = 18.f;
+	/** Tangage : bornes. Boss géant : BigPitchDeg au contact (BigNearM), où son cadrage relève l'image ; vers son corps, BigFarPitchDeg au plus, dès BigFarM. */
 	float PitchMinDeg = -26.f;
 	float PitchMaxDeg = 16.f;
 	float BigPitchDeg = -9.f;
+	float BigFarPitchDeg = 4.f;
+	float BigNearM = 4.f;
+	float BigFarM = 10.f;
 	float BigHeightM = 4.f;
 	/** Écart vertical laissé au joueur, et vitesse à laquelle il s'efface (1/s). */
 	float LeanDeg = 12.f;
 	float LeanK = 1.2f;
-	/** Changement de cible : coup de souris (degrés de regard), coup de stick, délai entre deux ; geste long : lâcher. */
+	/** Changement de cible : coup de souris (degrés de regard), coup de stick, délai entre deux. */
 	float SwipeDeg = 11.f;
 	float SwipeK = 5.f;
+	/** Main au repos : sous PauseDegS pendant PauseS. Un geste ne sert qu'une fois ; il faut ce repos avant le suivant. */
+	float PauseDegS = 30.f;
+	float PauseS = 0.1f;
+	/** Lâcher à la souris : deux grands gestes distincts du même côté, sans voisine, à moins de ReleaseAgainS l'un de l'autre. */
 	float ReleaseDeg = 26.f;
+	float ReleaseAgainS = 0.9f;
 	float StickOn = 0.7f;
 	float StickOff = 0.35f;
 	float StickReleaseS = 0.7f;
 	float SwitchS = 0.22f;
+	/** Personne à fixer : la caméra revient derrière le héros (vivacité 1/s, degrés/s au plus). */
+	float HomeK = 7.f;
+	float HomeDegS = 200.f;
 	/** Tir et coups : ils visent la cible si elle est à moins de cet angle du centre (jamais contre un joueur). */
 	float AimDeg = 14.f;
 	/** Part gardée des secousses de caméra pendant le verrouillage. */
@@ -71,6 +85,8 @@ struct FBSLockView
 	float YawDeg = 0.f;
 	float PitchDeg = 0.f;
 	float ShoulderCm = 0.f;
+	/** Où regarde le héros. */
+	float FacingDeg = 0.f;
 	bool bCalm = false;
 };
 
@@ -92,13 +108,13 @@ struct FBSLockHands
  * entre, le regard sort. Même mouvement à 30, 60 et 144 images/s.
  *
  *   Lock.Step(Config, Mode, bNext, Hands, View, Foes, Dt);
- *   if (Lock.IsOn()) { SetControlRotation(Lock.GetPitch(), Lock.GetYaw()); }
+ *   if (Lock.IsTurning()) { SetControlRotation(Lock.GetPitch(), Lock.GetYaw()); }
  */
 class BESTSLAYER_API FBSHeroLock
 {
 public:
 	/** Ce qui vient de se passer, pour le son et le repère. */
-	enum class EEvent : uint8 { None, Took, Switched, Lost, Refused };
+	enum class EEvent : uint8 { None, Took, Switched, Lost, Homing };
 
 	/** Mode : 0 appuyer, 1 tenir, 2 jamais. bNext : la suivante est prise à la mort de la cible. */
 	EEvent Step(const FBSHeroLockConfig& C, int32 Mode, bool bNext, const FBSLockHands& Hands, const FBSLockView& View, const TArray<FBSLockFoe>& Foes, float Dt);
@@ -107,6 +123,10 @@ public:
 	/** Une cible est tenue. */
 	bool IsOn() const { return Target != 0; }
 	int32 GetTarget() const { return Target; }
+	/** Personne à fixer : la caméra revient derrière le héros. Un geste du joueur l'arrête. */
+	bool IsHoming() const { return bHoming; }
+	/** GetYaw et GetPitch sont à appliquer. */
+	bool IsTurning() const { return IsOn() || bHoming; }
 	/** La cible vient de tomber et la suivante arrive : le regard ne bouge pas. */
 	bool IsWaiting() const { return WaitS > 0.f; }
 	float GetYaw() const { return Yaw; }
@@ -125,7 +145,11 @@ private:
 	void Take(int32 Id, const FBSLockView& View);
 	/** Gestes pendant le verrouillage : change de cible ou lâche. */
 	EEvent Gesture(const FBSHeroLockConfig& C, const FBSLockHands& Hands, const FBSLockView& View, const TArray<FBSLockFoe>& Foes, int32 At, float Dt);
+	/** Un nouveau geste de souris, et un seul : son sens, sinon 0. Le reste de ce geste ne compte plus. */
+	int32 MouseWay(const FBSHeroLockConfig& C, float YawDeg, float Dt);
 	void Turn(const FBSHeroLockConfig& C, const FBSLockView& View, const FBSLockFoe& Foe, float Dt);
+	/** Retour derrière le héros. */
+	void Home(const FBSHeroLockConfig& C, const FBSLockHands& Hands, const FBSLockView& View, float Dt);
 
 	int32 Target = 0;
 	float Yaw = 0.f;
@@ -134,11 +158,23 @@ private:
 	float HiddenS = 0.f;
 	float WaitS = 0.f;
 	float SwitchLeftS = 0.f;
+	/** Geste de souris : cumul, prêt à compter, repos de la main ; grand geste resté sans voisine (sens et temps restant). */
 	float Swipe = 0.f;
-	float StickS = 0.f;
+	bool bMouseReady = true;
+	float MouseRestS = 0.f;
+	int32 AskedWay = 0;
+	float AskedS = 0.f;
+	/** Stick : revenu au centre depuis la prise ; poussé sans voisine depuis ce temps, −1 si cette poussée ne compte pas. */
 	bool bStickReady = true;
+	float StickS = -1.f;
+	bool bHoming = false;
+	float HomeYaw = 0.f;
 	float Lean = 0.f;
 	/** Écarts au regard voulu, ramenés à zéro sans rebond. */
 	FBSCalmSpring YawOff;
 	FBSCalmSpring PitchOff;
+	/** Vitesse propre de la cible autour du joueur (degrés/s), lissée, et le regard voulu juste avant. */
+	float Follow = 0.f;
+	float LastWant = 0.f;
+	bool bHasWant = false;
 };

@@ -26,6 +26,8 @@ namespace
 	constexpr float LockFlatFromM = 5.f;
 	/** Prise qui se referme et se relâche (1/s). */
 	constexpr float LockGripS = 8.f;
+	/** Au-delà (degrés/s), la cible n'a pas tourné : elle a sauté ou le joueur l'a traversée. */
+	constexpr float LockJumpDegS = 600.f;
 }
 
 void FBSHeroLockConfig::Load(const FBSFlatJson& Json, TArray<FString>& OutErrors)
@@ -36,6 +38,9 @@ void FBSHeroLockConfig::Load(const FBSFlatJson& Json, TArray<FString>& OutErrors
 		{TEXT("lock.next_delay_s"), &NextDelayS}, {TEXT("lock.next_cone_deg"), &NextConeDeg}, {TEXT("lock.distance_weight"), &DistanceWeight},
 		{TEXT("lock.big_bonus"), &BigBonus}, {TEXT("lock.turn_k"), &TurnK}, {TEXT("lock.max_deg_s"), &MaxDegS}, {TEXT("lock.calm_deg_s"), &CalmDegS},
 		{TEXT("lock.rival_deg_s"), &RivalDegS}, {TEXT("lock.near_m"), &NearM}, {TEXT("lock.near_share"), &NearShare},
+		{TEXT("lock.follow_share"), &FollowShare}, {TEXT("lock.follow_k"), &FollowK}, {TEXT("lock.big_far_pitch_deg"), &BigFarPitchDeg},
+		{TEXT("lock.big_near_m"), &BigNearM}, {TEXT("lock.big_far_m"), &BigFarM}, {TEXT("lock.pause_deg_s"), &PauseDegS}, {TEXT("lock.pause_s"), &PauseS},
+		{TEXT("lock.release_again_s"), &ReleaseAgainS}, {TEXT("lock.home_k"), &HomeK}, {TEXT("lock.home_deg_s"), &HomeDegS},
 		{TEXT("lock.pitch_min_deg"), &PitchMinDeg}, {TEXT("lock.pitch_max_deg"), &PitchMaxDeg}, {TEXT("lock.big_pitch_deg"), &BigPitchDeg},
 		{TEXT("lock.big_height_m"), &BigHeightM}, {TEXT("lock.lean_deg"), &LeanDeg}, {TEXT("lock.lean_k"), &LeanK}, {TEXT("lock.swipe_deg"), &SwipeDeg},
 		{TEXT("lock.swipe_k"), &SwipeK}, {TEXT("lock.release_deg"), &ReleaseDeg}, {TEXT("lock.stick_on"), &StickOn}, {TEXT("lock.stick_off"), &StickOff},
@@ -96,12 +101,13 @@ void FBSHeroLock::LookAt(const FBSHeroLockConfig& C, const FBSLockView& View, co
 	const float Away = FMath::Max(static_cast<float>(LockFlatCm(View, Foe.At)), 1.f);
 	const float Side = FMath::Clamp(View.ShoulderCm / Away, -LockShoulderMaxSin, LockShoulderMaxSin);
 	OutYawDeg = LockYawTo(View, Foe.At) - FMath::RadiansToDegrees(FMath::Asin(Side));
+	const float Up = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(Foe.At.Z - View.Pivot.Z), Away));
 	if (Foe.HeightM >= C.BigHeightM)
 	{
-		OutPitchDeg = C.BigPitchDeg;
+		const float Far = FMath::Clamp((Away / 100.f - C.BigNearM) / FMath::Max(C.BigFarM - C.BigNearM, 0.1f), 0.f, 1.f);
+		OutPitchDeg = C.BigPitchDeg + (FMath::Clamp(Up, C.BigPitchDeg, C.BigFarPitchDeg) - C.BigPitchDeg) * Far * Far * (3.f - 2.f * Far);
 		return;
 	}
-	const float Up = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(Foe.At.Z - View.Pivot.Z), Away));
 	const float Share = FMath::Clamp(Away / 100.f / LockFlatFromM, 0.f, 1.f);
 	OutPitchDeg = FMath::Clamp(LockRestPitchDeg + (Up - LockRestPitchDeg) * Share, C.PitchMinDeg, C.PitchMaxDeg);
 }
@@ -120,49 +126,88 @@ void FBSHeroLock::Take(int32 Id, const FBSLockView& View)
 	Grip = 0.f;
 	HiddenS = 0.f;
 	WaitS = 0.f;
+	bHoming = false;
+	bHasWant = false;
+	Follow = 0.f;
+	// Le geste en cours a servi, ou n'était pas pour le verrouillage : la main se repose avant de compter à nouveau
 	Swipe = 0.f;
+	bMouseReady = false;
+	MouseRestS = 0.f;
+	AskedWay = 0;
+	bStickReady = false;
+	StickS = -1.f;
 }
 
 void FBSHeroLock::Release()
 {
 	Target = 0;
+	bHoming = false;
 	WaitS = 0.f;
 	Grip = 0.f;
 	HiddenS = 0.f;
 	Swipe = 0.f;
-	StickS = 0.f;
+	StickS = -1.f;
 	Lean = 0.f;
+}
+
+int32 FBSHeroLock::MouseWay(const FBSHeroLockConfig& C, float YawDeg, float Dt)
+{
+	MouseRestS = FMath::Abs(YawDeg) > C.PauseDegS * Dt ? 0.f : MouseRestS + Dt;
+	AskedS -= Dt;
+	if (AskedS <= 0.f) { AskedWay = 0; }
+	if (!bMouseReady)
+	{
+		bMouseReady = MouseRestS >= C.PauseS - 1e-4f;
+		return 0;
+	}
+	Swipe = Swipe * FMath::Exp(-C.SwipeK * Dt) + YawDeg;
+	return FMath::Abs(Swipe) < C.SwipeDeg ? 0 : (Swipe > 0.f ? 1 : -1);
 }
 
 FBSHeroLock::EEvent FBSHeroLock::Gesture(const FBSHeroLockConfig& C, const FBSLockHands& Hands, const FBSLockView& View, const TArray<FBSLockFoe>& Foes, int32 At, float Dt)
 {
 	SwitchLeftS = FMath::Max(SwitchLeftS - Dt, 0.f);
-	Swipe = Swipe * FMath::Exp(-C.SwipeK * Dt) + static_cast<float>(Hands.Mouse.X);
+	const int32 Flick = MouseWay(C, static_cast<float>(Hands.Mouse.X), Dt);
 	const float StickX = static_cast<float>(Hands.Stick.X);
-	const bool bPushed = FMath::Abs(StickX) >= C.StickOn;
-	int32 Way = Hands.Step;
-	if (Way == 0 && FMath::Abs(Swipe) >= C.SwipeDeg) { Way = Swipe > 0.f ? 1 : -1; }
-	if (Way == 0 && bPushed && bStickReady) { Way = StickX > 0.f ? 1 : -1; }
-	if (bPushed) { bStickReady = false; }
-	else if (FMath::Abs(StickX) <= C.StickOff) { bStickReady = true; }
-	StickS = bPushed ? StickS + Dt : 0.f;
+	int32 Push = 0;
+	if (FMath::Abs(StickX) >= C.StickOn)
+	{
+		if (bStickReady)
+		{
+			Push = StickX > 0.f ? 1 : -1;
+			StickS = 0.f;
+			bStickReady = false;
+		}
+		else if (StickS >= 0.f) { StickS += Dt; }
+	}
+	else if (FMath::Abs(StickX) <= C.StickOff)
+	{
+		bStickReady = true;
+		StickS = -1.f;
+	}
+	const int32 Way = Hands.Step != 0 ? Hands.Step : (Flick != 0 ? Flick : Push);
 	if (Way != 0 && SwitchLeftS <= 0.f)
 	{
 		if (const int32 Next = Beside(C, View, Foes, At, Way); Next >= 0)
 		{
 			Take(Foes[Next].Id, View);
 			SwitchLeftS = C.SwitchS;
-			StickS = 0.f;
 			return EEvent::Switched;
 		}
 	}
-	// Personne de ce côté et le joueur insiste : c'est lui qui tient la caméra
-	if (FMath::Abs(Swipe) >= C.ReleaseDeg || StickS >= C.StickReleaseS)
+	// Personne de ce côté et le joueur insiste, par un second grand geste ou un stick tenu : il reprend la caméra
+	bool bInsists = StickS >= C.StickReleaseS;
+	if (Flick != 0 && FMath::Abs(Swipe) >= C.ReleaseDeg)
 	{
-		Release();
-		return EEvent::Lost;
+		bInsists = bInsists || AskedWay == Flick;
+		AskedWay = Flick;
+		AskedS = C.ReleaseAgainS;
+		Swipe = 0.f;
+		bMouseReady = false;
 	}
-	return EEvent::None;
+	if (!bInsists) { return EEvent::None; }
+	Release();
+	return EEvent::Lost;
 }
 
 void FBSHeroLock::Turn(const FBSHeroLockConfig& C, const FBSLockView& View, const FBSLockFoe& Foe, float Dt)
@@ -172,13 +217,36 @@ void FBSHeroLock::Turn(const FBSHeroLockConfig& C, const FBSLockView& View, cons
 	LookAt(C, View, Foe, WantYaw, WantPitch);
 	WantPitch = FMath::Clamp(WantPitch + Lean, C.PitchMinDeg - C.LeanDeg, C.PitchMaxDeg + C.LeanDeg);
 	const float Near = FMath::Clamp(LockAwayM(View, Foe) / FMath::Max(C.NearM, 0.1f), C.NearShare, 1.f);
-	const float Fastest = FMath::Min(View.bCalm ? C.CalmDegS : C.MaxDegS, Foe.bRival ? C.RivalDegS : C.MaxDegS) * Near;
-	YawOff.Value = static_cast<float>(FMath::UnwindDegrees(View.YawDeg - WantYaw));
+	const float Limit = FMath::Min(View.bCalm ? C.CalmDegS : C.MaxDegS, Foe.bRival ? C.RivalDegS : C.MaxDegS);
+	const float Rate = bHasWant && Dt > 0.f ? static_cast<float>(FMath::UnwindDegrees(WantYaw - LastWant)) / Dt : 0.f;
+	Follow += ((FMath::Abs(Rate) > LockJumpDegS ? 0.f : Rate * C.FollowShare) - Follow) * (1.f - FMath::Exp(-C.FollowK * Dt));
+	LastWant = WantYaw;
+	bHasWant = true;
+	YawOff.Value = static_cast<float>(FMath::UnwindDegrees(View.YawDeg + Follow * Dt - WantYaw));
 	PitchOff.Value = View.PitchDeg - WantPitch;
+	const float Fastest = Limit * Near;
 	YawOff.Step(0.f, C.TurnK, Fastest, Dt);
 	PitchOff.Step(0.f, C.TurnK, Fastest * 0.5f, Dt);
-	Yaw = static_cast<float>(FMath::UnwindDegrees(WantYaw + YawOff.Value));
+	const float Moved = static_cast<float>(FMath::UnwindDegrees(WantYaw + YawOff.Value - View.YawDeg));
+	Yaw = static_cast<float>(FMath::UnwindDegrees(View.YawDeg + FMath::Clamp(Moved, -Limit * Dt, Limit * Dt)));
 	Pitch = WantPitch + PitchOff.Value;
+}
+
+void FBSHeroLock::Home(const FBSHeroLockConfig& C, const FBSLockHands& Hands, const FBSLockView& View, float Dt)
+{
+	const float Fastest = FMath::Min(C.HomeDegS, View.bCalm ? C.CalmDegS : C.HomeDegS);
+	const bool bHand = Hands.Stick.Size() > static_cast<double>(C.StickOff) || Hands.Mouse.Size() > static_cast<double>(C.PauseDegS * Dt);
+	YawOff.Value = static_cast<float>(FMath::UnwindDegrees(View.YawDeg - HomeYaw));
+	PitchOff.Value = View.PitchDeg - LockRestPitchDeg;
+	if (bHand || (FMath::Abs(YawOff.Value) < 0.3f && FMath::Abs(PitchOff.Value) < 0.3f))
+	{
+		bHoming = false;
+		return;
+	}
+	YawOff.Step(0.f, C.HomeK, Fastest, Dt);
+	PitchOff.Step(0.f, C.HomeK, Fastest * 0.5f, Dt);
+	Yaw = static_cast<float>(FMath::UnwindDegrees(HomeYaw + YawOff.Value));
+	Pitch = LockRestPitchDeg + PitchOff.Value;
 }
 
 FBSHeroLock::EEvent FBSHeroLock::Step(const FBSHeroLockConfig& C, int32 Mode, bool bNext, const FBSLockHands& Hands, const FBSLockView& View,
@@ -192,12 +260,23 @@ FBSHeroLock::EEvent FBSHeroLock::Step(const FBSHeroLockConfig& C, int32 Mode, bo
 	}
 	if (!bHadOne)
 	{
-		if (!Hands.bPressed) { return EEvent::None; }
+		if (!Hands.bPressed)
+		{
+			if (bHoming) { Home(C, Hands, View, Dt); }
+			return EEvent::None;
+		}
 		const int32 First = Best(C, View, Foes, C.ConeDeg);
-		if (First < 0) { return EEvent::Refused; }
+		if (First < 0)
+		{
+			// Le cap du héros à l'appui : il tourne avec la caméra quand il court, le suivre ne finirait jamais
+			bHoming = true;
+			HomeYaw = View.FacingDeg;
+			YawOff.Speed = 0.f;
+			PitchOff.Speed = 0.f;
+			Home(C, Hands, View, Dt);
+			return EEvent::Homing;
+		}
 		Take(Foes[First].Id, View);
-		// Le geste en cours au moment de la prise n'est pas un changement de cible
-		bStickReady = FMath::Abs(static_cast<float>(Hands.Stick.X)) <= C.StickOff;
 		SwitchLeftS = C.SwitchS;
 		Turn(C, View, Foes[First], Dt);
 		return EEvent::Took;

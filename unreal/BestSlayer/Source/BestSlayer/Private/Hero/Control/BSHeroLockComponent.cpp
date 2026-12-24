@@ -81,9 +81,9 @@ void UBSHeroLockComponent::Release()
 
 bool UBSHeroLockComponent::TakeLook(float YawDeg, float PitchDeg)
 {
-	if (!Lock.IsOn()) { return false; }
+	if (!Lock.IsTurning()) { return false; }
 	Mouse += FVector2D(static_cast<double>(YawDeg), static_cast<double>(PitchDeg));
-	return true;
+	return Lock.IsOn();
 }
 
 TArray<AActor*> UBSHeroLockComponent::Reachable() const
@@ -158,7 +158,7 @@ void UBSHeroLockComponent::Drive(APlayerController& Player, const FVector2D& Sti
 		Hands.Mouse = Mouse + FVector2D(0.0, Stick.Y * static_cast<double>(UpSign * DegS * Dt));
 	}
 	Mouse = FVector2D::ZeroVector;
-	if (!Lock.IsOn() && !Lock.IsWaiting() && !Hands.bPressed) { return; }
+	if (!Lock.IsTurning() && !Lock.IsWaiting() && !Hands.bPressed) { return; }
 
 	const FRotator Look = Player.GetControlRotation().GetNormalized();
 	FBSLockView View;
@@ -166,10 +166,11 @@ void UBSHeroLockComponent::Drive(APlayerController& Player, const FVector2D& Sti
 	View.YawDeg = static_cast<float>(Look.Yaw);
 	View.PitchDeg = static_cast<float>(Look.Pitch);
 	View.ShoulderCm = static_cast<float>(Boom->SocketOffset.Y);
+	View.FacingDeg = static_cast<float>(Hero->GetActorRotation().Yaw);
 	View.bCalm = Mine.bReduceMotion;
 	// Depuis la tête du héros, pas depuis l'objectif : un pilier dans son dos ne cache pas sa cible
 	const bool bAll = !Lock.IsOn() || Hands.Step != 0 || !Hands.Mouse.IsNearlyZero() || !Stick.IsNearlyZero();
-	Gather(View.Pivot, bAll);
+	Gather(View.Pivot, bAll && !(Lock.IsHoming() && !Hands.bPressed));
 	const FBSHeroLock::EEvent Event = Lock.Step(Config, Mine.LockMode, Mine.bLockNext, Hands, View, Foes, Dt);
 	const FBSLockFoe* Now = Foes.FindByPredicate([this](const FBSLockFoe& One) { return One.Id == Lock.GetTarget(); });
 	if (Event == FBSHeroLock::EEvent::Took || Event == FBSHeroLock::EEvent::Switched)
@@ -185,11 +186,8 @@ void UBSHeroLockComponent::Drive(APlayerController& Player, const FVector2D& Sti
 	AgeS += Dt;
 	bRival = Now && Now->bRival;
 	Announce(Event);
-	if (!Lock.IsOn())
-	{
-		Held = nullptr;
-		return;
-	}
+	if (!Lock.IsOn()) { Held = nullptr; }
+	if (!Lock.IsTurning()) { return; }
 	Player.SetControlRotation(FRotator(static_cast<double>(Lock.GetPitch()), static_cast<double>(Lock.GetYaw()), 0.0));
 }
 
@@ -197,7 +195,6 @@ void UBSHeroLockComponent::Announce(FBSHeroLock::EEvent Event)
 {
 	const FVector At = GetOwner()->GetActorLocation();
 	if (Event == FBSHeroLock::EEvent::Took || Event == FBSHeroLock::EEvent::Switched) { UBSAudioSubsystem::Cue(this, FString(TEXT("ui.card_hover")), At); }
-	else if (Event == FBSHeroLock::EEvent::Refused) { UBSAudioSubsystem::Cue(this, FString(TEXT("ui.refuse")), At); }
 }
 
 bool UBSHeroLockComponent::AimPoint(const FVector& From, const FVector& Axis, FVector& OutAt) const
@@ -216,7 +213,7 @@ bool UBSHeroLockComponent::GetMark(FVector& OutAt, float& OutHalfCm, float& OutA
 	if (!Foe || !Lock.IsOn() || !Player || Player->GetViewTarget() != Hero || UBSBossStage::HoldsView(GetWorld())) { return false; }
 	OutHalfCm = LockHalfCm(*Foe);
 	// Sur un géant, la pince monte au torse : au milieu, elle se perdait entre les jambes
-	OutAt = LockPoint(*Foe) + FVector(0.0, 0.0, OutHalfCm > 150.f ? static_cast<double>(OutHalfCm) * 0.3 : 0.0);
+	OutAt = LockPoint(*Foe) + FVector(0.0, 0.0, OutHalfCm > 150.f ? static_cast<double>(OutHalfCm) * 0.5 : 0.0);
 	OutAgeS = AgeS;
 	OutGrip = Lock.GetGrip();
 	return true;

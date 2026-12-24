@@ -57,7 +57,9 @@ namespace
 		FBSHeroLock::EEvent Tick(float Dt)
 		{
 			Last = Lock.Step(C, Mode, bNext, Hands, View, Foes, Dt);
-			if (Lock.IsOn())
+			// Sans prise, la souris tourne la caméra comme d'habitude
+			if (!Lock.IsOn()) { View.YawDeg += static_cast<float>(Hands.Mouse.X); }
+			if (Lock.IsTurning())
 			{
 				Fastest = FMath::Max(Fastest, static_cast<float>(FMath::Abs(FMath::UnwindDegrees(Lock.GetYaw() - View.YawDeg))) / Dt);
 				FastestTilt = FMath::Max(FastestTilt, FMath::Abs(Lock.GetPitch() - View.PitchDeg) / Dt);
@@ -91,7 +93,7 @@ BS_TEST(FBSHeroLockTakeTest, "BestSlayer.Camera.Cible.Prise")
 	int32 Errors = -1;
 	BS_TRUE("réglages complets", LockRules(&Errors).bOn && Errors == 0);
 	FLockScene S;
-	BS_TRUE("personne : refus, rien ne bouge", S.Press() == ELock::Refused && !S.Lock.IsOn() && S.View.YawDeg == 0.f);
+	BS_TRUE("personne : pas de prise", S.Press() == ELock::Homing && !S.Lock.IsOn());
 	S.Foes = {LockFoe(1, 30.f, 5.f), LockFoe(2, 4.f, 14.f), LockFoe(3, 170.f, 2.f)};
 	S.Wait(1.f);
 	BS_TRUE("jamais imposé : sans appui, aucune prise", !S.Lock.IsOn());
@@ -104,7 +106,7 @@ BS_TEST(FBSHeroLockTakeTest, "BestSlayer.Camera.Cible.Prise")
 	BS_EQ("pas à travers un mur", S.Lock.GetTarget(), 1);
 	S.Lock.Release();
 	S.Foes = {LockFoe(1, 0.f, 40.f)};
-	BS_TRUE("trop loin", S.Press() == ELock::Refused);
+	BS_TRUE("trop loin", S.Press() == ELock::Homing && !S.Lock.IsOn());
 	// Boss au milieu de ses renforts : un peu plus de l'axe, il gagne
 	S.Foes = {LockFoe(1, 3.f, 8.f), LockFoe(2, 8.f, 8.f)};
 	S.Foes[1].bBig = true;
@@ -175,12 +177,120 @@ BS_TEST(FBSHeroLockSwitchTest, "BestSlayer.Camera.Cible.Changer")
 	S.Hands.Stick = FVector2D(1.0, 0.0);
 	S.Wait(1.f);
 	BS_TRUE("stick tenu : lâchée", !S.Lock.IsOn());
-	S.Hands.Stick = FVector2D::ZeroVector;
-	S.View.YawDeg = 0.f;
-	S.Press();
-	S.Wait(0.4f);
-	for (int32 I = 0; I < 12; ++I) { S.Hands.Mouse.X = 4.0; S.Tick(1.f / 60.f); }
-	BS_TRUE("grand geste de souris : lâchée", !S.Lock.IsOn());
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroLockFlickTest, "BestSlayer.Camera.Cible.Gestes")
+{
+	for (const int32 Fps : {30, 60, 144})
+	{
+		const float Dt = 1.f / Fps;
+		const auto Flick = [Fps, Dt](FLockScene& S, float Deg, float Seconds)
+		{
+			const int32 Frames = FMath::Max(FMath::RoundToInt(Seconds * Fps), 1);
+			for (int32 I = 0; I < Frames; ++I)
+			{
+				// Départ et fin plus doux que le milieu, comme une vraie main
+				const float A = static_cast<float>(I) / Frames, B = static_cast<float>(I + 1) / Frames;
+				S.Hands.Mouse.X = static_cast<double>(Deg * (B * B * (3.f - 2.f * B) - A * A * (3.f - 2.f * A)));
+				S.Tick(Dt);
+			}
+		};
+		for (const float Deg : {30.f, 45.f, 60.f, 75.f, 90.f})
+		{
+			for (const float Seconds : {0.08f, 0.12f, 0.18f, 0.25f, 0.4f})
+			{
+				FLockScene One;
+				One.Foes = {LockFoe(1, 0.f, 8.f)};
+				One.Press(Dt);
+				One.Wait(0.4f, Fps);
+				Flick(One, Deg, Seconds);
+				One.Wait(0.3f, Fps);
+				BS_TRUE("une seule cible : un geste, même grand, ne la lâche pas", One.Lock.GetTarget() == 1);
+				Flick(One, -Deg, Seconds);
+				One.Wait(0.3f, Fps);
+				BS_TRUE("ni un aller et retour", One.Lock.GetTarget() == 1);
+				One.Wait(1.f, Fps);
+				Flick(One, Deg, Seconds);
+				One.Wait(0.2f, Fps);
+				Flick(One, Deg, Seconds);
+				BS_TRUE("deux grands gestes de suite du même côté : lâchée", !One.Lock.IsOn() || Deg < 40.f || (Deg < 60.f && Seconds > 0.3f));
+
+				FLockScene Many;
+				Many.Foes = {LockFoe(1, 0.f, 8.f), LockFoe(2, 20.f, 8.f), LockFoe(3, 40.f, 8.f), LockFoe(4, 60.f, 8.f), LockFoe(5, -20.f, 8.f)};
+				Many.Press(Dt);
+				Many.Wait(0.4f, Fps);
+				Flick(Many, Deg, Seconds);
+				Many.Wait(0.4f, Fps);
+				BS_EQ("cinq cibles : la voisine, une seule, et gardée", Many.Lock.GetTarget(), 2);
+				Flick(Many, -Deg, Seconds);
+				Many.Wait(0.4f, Fps);
+				BS_EQ("puis retour", Many.Lock.GetTarget(), 1);
+				Kept += One.Lock.IsOn() ? 0 : 1;
+				Moved += Many.Lock.GetTarget() == 1 ? 1 : 0;
+			}
+		}
+		for (const float DegS : {90.f, 180.f, 300.f})
+		{
+			// La main tournait déjà à l'appui, et continue une demi-seconde
+			FLockScene S;
+			S.Foes = {LockFoe(1, 10.f, 8.f), LockFoe(2, 35.f, 8.f)};
+			S.Press(Dt);
+			const int32 First = S.Lock.GetTarget();
+			for (int32 I = 0; I < Fps / 2; ++I) { S.Hands.Mouse.X = static_cast<double>(DegS * Dt); S.Tick(Dt); }
+			BS_EQ("appui en pleine rotation : la prise tient", S.Lock.GetTarget(), First);
+			FLockScene P;
+			P.Foes = {LockFoe(1, 10.f, 8.f)};
+			P.Hands.Stick = FVector2D(1.0, 0.0);
+			P.Press(Dt);
+			P.Wait(3.f, Fps);
+			BS_EQ("stick déjà tenu à l'appui : la prise tient", P.Lock.GetTarget(), 1);
+			P.Hands.Stick = FVector2D::ZeroVector;
+			P.Wait(0.1f, Fps);
+			P.Hands.Stick = FVector2D(1.0, 0.0);
+			P.Wait(0.5f, Fps);
+			BS_TRUE("nouvelle poussée courte : elle tient encore", P.Lock.IsOn());
+			P.Wait(0.3f, Fps);
+			BS_TRUE("nouvelle poussée tenue : lâchée", !P.Lock.IsOn());
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroLockHomeTest, "BestSlayer.Camera.Cible.Recentrer")
+{
+	float Mid[3] = {};
+	int32 Which = 0;
+	for (const int32 Fps : {30, 60, 144})
+	{
+		const float Dt = 1.f / Fps;
+		FLockScene S;
+		S.View.YawDeg = 150.f;
+		S.View.PitchDeg = -35.f;
+		S.View.FacingDeg = -170.f;
+		BS_TRUE("sans cible : la caméra part derrière le héros", S.Press(Dt) == ELock::Homing && S.Lock.IsHoming());
+		S.Wait(0.2f, Fps);
+		Mid[Which++] = S.View.YawDeg;
+		S.Wait(1.2f, Fps);
+		BS_TRUE("arrivée, par le plus court, puis rendue", FMath::Abs(FMath::UnwindDegrees(S.View.YawDeg + 170.0)) < 0.5 && FMath::Abs(S.View.PitchDeg + 10.f) < 0.5f && !S.Lock.IsTurning());
+		BS_TRUE("vitesse bornée", S.Fastest <= S.C.HomeDegS + 0.5f);
+		FLockScene Calm;
+		Calm.View.bCalm = true;
+		Calm.View.FacingDeg = 179.f;
+		Calm.Press(Dt);
+		Calm.Wait(1.f, Fps);
+		BS_TRUE("animations réduites : plus lent", Calm.Fastest <= Calm.C.CalmDegS + 0.5f);
+		FLockScene Hand;
+		Hand.View.FacingDeg = 120.f;
+		Hand.Press(Dt);
+		Hand.Wait(0.1f, Fps);
+		Hand.Hands.Mouse.X = -200.0 * static_cast<double>(Dt);
+		Hand.Tick(Dt);
+		const float Where = Hand.View.YawDeg;
+		Hand.Wait(0.5f, Fps);
+		BS_TRUE("la main reprend la caméra", !Hand.Lock.IsTurning() && Hand.View.YawDeg == Where);
+	}
+	BS_TRUE("même mouvement à toute cadence", FMath::Abs(FMath::UnwindDegrees(Mid[0] - Mid[2])) < 4.0);
 	BS_PASS;
 }
 
@@ -320,7 +430,46 @@ BS_TEST(FBSHeroLockMotionTest, "BestSlayer.Camera.Cible.MouvementDuRegard")
 		Up.Wait(5.f, Fps);
 		BS_NEAR("et revient", Up.View.PitchDeg, Level, 0.2);
 
-		// Boss géant : tangage fixe, son cadrage fait le reste
+		// Tour serré du héros autour de sa cible : 2 m, 6,5 m/s
+		FLockScene Tight;
+		Tight.Foes = {LockFoe(1, 0.f, 2.f)};
+		Tight.Press(Dt);
+		Tight.Wait(0.5f, Fps);
+		const float TurnDegS = FMath::RadiansToDegrees(6.5f / 2.f);
+		float Late = 0.f;
+		for (int32 I = 0; I < 2 * Fps; ++I)
+		{
+			Tight.Foes[0] = LockFoe(1, TurnDegS * static_cast<float>(I) * Dt, 2.f);
+			Tight.Tick(Dt);
+			Late = FMath::Max(Late, Tight.Miss(0));
+		}
+		BS_TRUE("tour serré : la cible reste à l'image", Late < 20.f);
+		const FBSLockFoe Stopped = Tight.Foes[0];
+		float Past = 0.f;
+		for (int32 I = 0; I < Fps; ++I)
+		{
+			Tight.Tick(Dt);
+			float Y = 0.f, P = 0.f;
+			FBSHeroLock::LookAt(Tight.C, Tight.View, Stopped, Y, P);
+			Past = FMath::Max(Past, static_cast<float>(FMath::UnwindDegrees(Tight.View.YawDeg - Y)));
+		}
+		BS_TRUE("arrêt net : pas de grand dépassement", Past < 3.f);
+		BS_TRUE("toujours sous la vitesse au plus", Tight.Fastest <= Tight.C.MaxDegS + 0.5f);
+		std::printf("  tour serre a %d images/s : retard %.1f deg, depassement a l'arret %.1f deg\n", Fps, static_cast<double>(Late), static_cast<double>(Past));
+
+		// Boss géant : tangage fixe au contact, son cadrage fait le reste ; plus loin, l'axe reste sur le corps
+		for (const float Away : {5.f, 7.f, 10.f, 14.f, 18.f, 25.f})
+		{
+			FLockScene Axis;
+			Axis.Foes = {LockFoe(1, 0.f, Away, 4.9f)};
+			Axis.Foes[0].HeightM = 9.4f;
+			Axis.Press(Dt);
+			Axis.Wait(1.5f, Fps);
+			const float Lens = 1.6f - 5.f * FMath::Sin(FMath::DegreesToRadians(Axis.View.PitchDeg));
+			const float Hits = Lens + (Away + 5.f) * FMath::Tan(FMath::DegreesToRadians(Axis.View.PitchDeg));
+			if (Fps == 60) { std::printf("  boss a %.0f m : tangage %.1f deg, axe a %.1f m du sol\n", static_cast<double>(Away), static_cast<double>(Axis.View.PitchDeg), static_cast<double>(Hits)); }
+			BS_TRUE("boss : l'axe touche son corps, pas le sol", Hits > 0.6f && Hits < 6.f);
+		}
 		FLockScene Big;
 		Big.Foes = {LockFoe(1, 0.f, 4.f, 4.7f)};
 		Big.Foes[0].HeightM = 9.4f;
