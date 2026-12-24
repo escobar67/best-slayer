@@ -36,6 +36,7 @@
 #include "UI/Menus/BSMenuOptions.h"
 #include "UI/Hud/BSRunHudWidget.h"
 #include "UI/Menus/BSMenuWidget.h"
+#include "../UI/BSHudGuides.h"
 #include "../UI/BSHudPaint.h"
 #include "../UI/Menus/BSMenuSlateCanvas.h"
 
@@ -109,6 +110,8 @@ void ABSMatchHud::ReadTop(bool& bOutBanner, float& OutScale) const
 	bOutBanner = MatchHud && MatchHud->IsAnnouncing();
 	OutScale = MatchHud ? MatchHud->GetHudScale() : 1.f;
 }
+
+float ABSMatchHud::ReadAlpha() const { return MatchHud ? MatchHud->RunAlpha() : 1.f; }
 
 void ABSMatchHud::SetCombatHudVisible(bool bShow)
 {
@@ -457,25 +460,7 @@ void UBSMatchHudWidget::TickBossShow(const ABSBossBase* Now, float Dt, float Liv
 
 bool UBSMatchHudWidget::AimAt(const FVector& World, float Aspect, float Safe, FVector2D& OutWay, FVector2f* OutSpot) const
 {
-	const APlayerController* PC = GetOwningPlayer();
-	OutWay = FVector2D(0.0, 0.0);
-	if (!PC || !PC->PlayerCameraManager)
-	{
-		return false;
-	}
-	const FVector Local = PC->PlayerCameraManager->GetCameraRotation().UnrotateVector(World - PC->PlayerCameraManager->GetCameraLocation());
-	const float TanHalf = FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle() * 0.5f));
-	OutWay = BSMatchPlay::EdgeWay(Local, TanHalf, Aspect, Safe);
-	if (OutWay.SizeSquared() > 0.5)
-	{
-		return true;
-	}
-	if (OutSpot)
-	{
-		const float Deep = static_cast<float>(FMath::Max(Local.X, 1.0)) * TanHalf;
-		*OutSpot = FVector2f(0.5f + 0.5f * static_cast<float>(Local.Y) / Deep, 0.5f - 0.5f * static_cast<float>(Local.Z) * Aspect / Deep);
-	}
-	return false;
+	return BSHudGuides::AimAt(GetOwningPlayer(), World, Aspect, Safe, OutWay, OutSpot);
 }
 
 void UBSMatchHudWidget::WatchThreats(const ABSMatchDirector& D)
@@ -659,56 +644,12 @@ int32 UBSMatchHudWidget::PaintAim(const FGeometry& Geo, FSlateWindowElementList&
 
 int32 UBSMatchHudWidget::PaintGuides(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D) const
 {
-	using namespace BSHudPaint;
-	const APlayerController* PC = GetOwningPlayer();
-	const float A = 0.9f * HudAlpha();
-	if (!PC || !PC->PlayerCameraManager || D.GetStall() || A <= 0.01f)
-	{
-		return Layer;
-	}
-	const FVector2f Screen(Geo.GetLocalSize());
-	const FVector From = PC->PlayerCameraManager->GetCameraLocation();
-	const float Aspect = Screen.X / FMath::Max(Screen.Y, 1.f);
-	const FSlateFontInfo F = Readable(NumberFont, 18.f, S, BasePx);
-	const FSlateFontInfo TitleF = Readable(TitleFont, 26.f, S, BasePx);
-	constexpr float Safe = 0.86f;
-	for (const FBSMatchGuide& G : D.GetGuides())
-	{
-		FVector2D Way;
-		if (!AimAt(G.At, Aspect, Safe, Way))
-		{
-			// À l'écran : son nom au-dessus de lui, jamais caché par le décor
-			FVector2f Spot;
-			FVector2D Unused;
-			if (!G.Title.IsEmpty() && !AimAt(G.At + FVector(0.f, 0.f, 250.f), Aspect, 1.f, Unused, &Spot))
-			{
-				TextCentered(Out, Layer + 1, Geo, Spot.X * Screen.X, FMath::Max(Spot.Y * Screen.Y, 285.f * S), MatchText(G.Title), TitleF, WithAlpha(G.Color, A), 2.f * S);
-			}
-			continue;
-		}
-		const FVector2f Dir(static_cast<float>(Way.X), static_cast<float>(Way.Y));
-		const FVector2f Side(-Dir.Y, Dir.X);
-		// Sur un cadre qui laisse libres la vie, les capacités et la ligne de vague
-		const float Reach = FMath::Min(Screen.X * 0.42f / FMath::Max(FMath::Abs(Dir.X), 0.001f), Screen.Y * 0.3f / FMath::Max(FMath::Abs(Dir.Y), 0.001f));
-		const FVector2f At = Screen * 0.5f + Dir * Reach;
-		const float Beat = bReduceMotion ? 0.f : 3.f * FMath::Sin(Clock * 4.f);
-		const FVector2f Tip = At + Dir * (17.f + Beat) * S;
-		const FVector2f Tail = At - Dir * (7.f - Beat) * S;
-		const TArray<FVector2f> Head = {Tip, Tail + Side * 15.f * S, At + Dir * Beat * S, Tail - Side * 15.f * S};
-		// Pointe creuse : deux moitiés convexes, liseré d'encre dessous
-		TArray<FVector2f> Rim = Head;
-		Rim.Add(Head[0]);
-		Lines(Out, Layer, Geo, Rim, 5.f * S, WithAlpha(Palette::Ink, 0.75f * A));
-		const FLinearColor Tone = WithAlpha(G.Color, A);
-		ConvexFill(Out, Layer + 1, Geo, {Head[0], Head[1], Head[2]}, {Tone, Tone, Tone});
-		ConvexFill(Out, Layer + 1, Geo, {Head[0], Head[2], Head[3]}, {Tone, Tone, Tone});
-		const APawn* Pawn = PC->GetPawn();
-		const FText Far = MatchText(FString::Printf(TEXT("%d m"), FMath::RoundToInt(static_cast<float>(FVector::Dist2D(Pawn ? Pawn->GetActorLocation() : From, G.At)) / 100.f)));
-		const FVector2f Size = Measure(Far, F);
-		const FVector2f Spot = At - Dir * (30.f * S + FMath::Abs(Dir.X) * Size.X * 0.5f);
-		TextCentered(Out, Layer + 1, Geo, Spot.X, Spot.Y - Size.Y * 0.5f, Far, F, WithAlpha(Palette::Ivory, A));
-	}
-	return Layer + 2;
+	return D.GetStall() ? Layer : BSHudGuides::Paint(Geo, Out, Layer, GetOwningPlayer(), D.GetGuides(), GuideStyle(S));
+}
+
+BSHudGuides::FStyle UBSMatchHudWidget::GuideStyle(float S) const
+{
+	return BSHudGuides::FStyle{TitleFont, BodyFont, NumberFont, BasePx, S, HudAlpha(), Clock, bReduceMotion};
 }
 
 int32 UBSMatchHudWidget::PaintThreats(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const
@@ -847,23 +788,7 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 	const FText Time = MatchText(BSMatchPlay::ClockText(State.Clock()));
 	const float Right = Screen.X - 40.f * S;
 	Text(Out, Layer, Geo, FVector2f(Right - Measure(Time, ClockF).X, 28.f * S), Time, ClockF, WithAlpha(Palette::Ivory, 0.9f * A));
-	if (State.GetStreak() >= 5 && !D.GetStall()) // l'étal prend la place de la série
-	{
-		// Ivoire : l'or reste aux récompenses. Dessous, le bonus et le temps qui reste pour la prolonger
-		const FText Streak = MatchText(FString::Printf(TEXT("Série %d"), State.GetStreak()));
-		const FSlateFontInfo StreakF = Readable(TitleFont, 28.f, S, BasePx);
-		Text(Out, Layer, Geo, FVector2f(Right - Measure(Streak, StreakF).X, 60.f * S), Streak, StreakF, WithAlpha(Palette::Ivory, A));
-		const float Wide = 130.f * S;
-		Box(Out, Layer, Geo, FVector2f(Right - Wide, 100.f * S), FVector2f(Wide, 4.f * S), WithAlpha(Palette::Ink, 0.78f * A));
-		Box(Out, Layer + 1, Geo, FVector2f(Right - Wide * State.StreakLeft(), 100.f * S), FVector2f(Wide * State.StreakLeft(), 4.f * S), WithAlpha(Palette::Ivory, A));
-		const int32 Bonus = FMath::RoundToInt(BSMatchRules::StreakDamageBonus(State.GetStreak()) * 100.f);
-		if (Bonus > 0)
-		{
-			const FText More = MatchText(FString::Printf(TEXT("+%d %% de dégâts"), Bonus));
-			const FSlateFontInfo MoreF = Readable(BodyFont, 18.f, S, BasePx);
-			Text(Out, Layer, Geo, FVector2f(Right - Measure(More, MoreF).X, 108.f * S), More, MoreF, WithAlpha(Palette::Steel, A));
-		}
-	}
+	if (!D.GetStall()) { BSHudGuides::PaintStreak(Geo, Out, Layer, State.GetStreak(), State.StreakLeft(), GuideStyle(S)); } // l'étal prend la place de la série
 
 	if (BossBar.IsRevealed() && Boss.IsValid())
 	{
@@ -945,14 +870,7 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 		TextCentered(Out, Layer, Geo, Cx, Under, Left, Readable(BodyFont, 18.f, S, BasePx), WithAlpha(Palette::TextDim, A));
 		Under += 28.f * S;
 	}
-	if (!Event.IsEmpty())
-	{
-		// Dix dernières secondes en blanc qui bat, sauf mouvements réduits
-		const float Beat = bUrgent && !bReduceMotion ? 0.65f + 0.35f * FMath::Abs(FMath::Sin(Clock * PI)) : 1.f;
-		TextCentered(Out, Layer, Geo, Cx, Under, MatchText(Event), Readable(BodyFont, 21.f, S, BasePx),
-			WithAlpha(bUrgent ? FLinearColor::White : Palette::Steel, Beat * A), 2.f * S);
-		Under += 32.f * S;
-	}
+	if (!Event.IsEmpty()) { Under += BSHudGuides::PaintEvent(Geo, Out, Layer, Under, Event, bUrgent, GuideStyle(S)); }
 	OutBottom = Under;
 	float Share = 0.f;
 	bool bNear = false;

@@ -823,7 +823,7 @@ def main():
     try:
         import build_fonderie_kit
         grade = json.load(open(os.path.join(DATA, "arena_grade.json"), encoding="utf-8"))["profiles"]["fonderie"]
-        kit = build_fonderie_kit.build(arena, render, grade)
+        kit = build_fonderie_kit.build(arena, {**render, **render["kit"]}, grade)
         report["errors"] += kit["errors"]
         report["kit"] = {k: v for k, v in kit.items() if k != "errors"}
     except Exception as error:

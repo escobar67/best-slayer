@@ -1196,6 +1196,7 @@ void FBSHeroCombat::DescribeDuel(FBSHeroDuelState& Out) const
 	Out.bLungeGuard = StrikeTicksLeft > 0 && LungeInvulnAbove >= 0 && StrikeTicksLeft > LungeInvulnAbove;
 	Out.bActing |= bAttacking || StrikeTicksLeft > 0 || bPlunging;
 	Out.bSoloInvulnerable = IsInvulnerable();
+	Out.bDodging = Dash.IsDashing() || Out.bDashStrike || Out.bLungeGuard || bUltWindup;
 	Out.bEmpowered = IsEmpowered();
 	Out.Armor = Config.Armor;
 	Out.HurtStaggerTicks = Config.HurtStaggerTicks;

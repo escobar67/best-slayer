@@ -2,10 +2,11 @@
 # Fixture du module net : BSNetJsonFixture.h, les JSON lus par le réseau aplatis comme FBSFlatJson (même règle que
 # heros_commun.fixture.sh). Variables fournies par run.sh : BS_HERE, BS_SRC, BS_OUT, BS_REPO.
 set -euo pipefail
-python3 - "$BS_REPO/assets/data" "$BS_OUT/BSNetJsonFixture.h" <<'PY'
+python3 - "$BS_REPO/assets/data" "$BS_OUT/BSNetJsonFixture.h" "$BS_REPO/unreal/BestSlayer/Data" <<'PY'
 import json, os, sys
 root, dst = sys.argv[1], sys.argv[2]
-files = ["net.json", "arena_maps.json", "arena_waves.json", "hud.json"]
+files = ["net.json", "arena_maps.json", "arena_waves.json", "hud.json", "coop.json"]
+own = {"coop.json": sys.argv[3]}  # réglages propres à Unreal
 def flat(prefix, v, out):
     if isinstance(v, dict):
         for k, x in v.items():
@@ -28,7 +29,7 @@ with open(dst, "w", encoding="utf-8") as f:
     f.write("inline const std::map<std::string, std::vector<FEntry>>& Files() { static const std::map<std::string, std::vector<FEntry>> M = {\n")
     for name in files:
         out = []
-        flat("", json.load(open(os.path.join(root, name), encoding="utf-8")), out)
+        flat("", json.load(open(os.path.join(own.get(name, root), name), encoding="utf-8")), out)
         f.write(f"\t{{{c(name)}, {{\n")
         for k, n, t in out:
             f.write(f"\t\t{{{c(k)}, {n!r}f, {c(t) if t is not None else 'nullptr'}}},\n")

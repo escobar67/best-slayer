@@ -39,7 +39,7 @@ FString FBSArenaRenderCalibration::DefaultPath()
 	return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Data/arena_render.json"));
 }
 
-bool FBSArenaRenderCalibration::Load(const FString& Path, FBSArenaRenderCalibration& Out, TArray<FString>& OutErrors)
+bool FBSArenaRenderCalibration::Load(const FString& Path, FBSArenaRenderCalibration& Out, TArray<FString>& OutErrors, bool bKitValues)
 {
 	FString Text;
 	TSharedPtr<FJsonObject> Root;
@@ -49,7 +49,20 @@ bool FBSArenaRenderCalibration::Load(const FString& Path, FBSArenaRenderCalibrat
 		OutErrors.Add(FString::Printf(TEXT("Calibration du rendu illisible : %s (valeurs par défaut)"), *Path));
 		return false;
 	}
-	auto Read = [&Root](const TCHAR* Key, float& Value)
+	Out.Take(*Root);
+	const TSharedPtr<FJsonObject>* Kit = nullptr;
+	if (bKitValues && Root->TryGetObjectField(TEXT("kit"), Kit) && Kit)
+	{
+		Out.Take(**Kit);
+	}
+	return true;
+}
+
+void FBSArenaRenderCalibration::Take(const FJsonObject& Values)
+{
+	FBSArenaRenderCalibration& Out = *this;
+	const FJsonObject* Root = &Values;
+	auto Read = [Root](const TCHAR* Key, float& Value)
 	{
 		double D = 0.0;
 		if (Root->TryGetNumberField(Key, D))
@@ -84,11 +97,17 @@ bool FBSArenaRenderCalibration::Load(const FString& Path, FBSArenaRenderCalibrat
 	{
 		Out.BayFillColor = FLinearColor::FromSRGBColor(FColor::FromHex(FillHex));
 	}
-	FString LampHex;
-	if (Root->TryGetStringField(TEXT("alcove_color"), LampHex))
+	const auto ReadTint = [&Root](const TCHAR* Key, FLinearColor& Tint)
 	{
-		Out.AlcoveColor = FLinearColor::FromSRGBColor(FColor::FromHex(LampHex));
-	}
+		FString Hex;
+		if (Root->TryGetStringField(Key, Hex))
+		{
+			Tint = FLinearColor::FromSRGBColor(FColor::FromHex(Hex));
+		}
+	};
+	ReadTint(TEXT("alcove_color"), Out.AlcoveColor);
+	ReadTint(TEXT("fire_color"), Out.FireColor);
+	ReadTint(TEXT("door_color"), Out.DoorColor);
 	double Towers = 0.0;
 	if (Root->TryGetNumberField(TEXT("backdrop_towers"), Towers))
 	{
@@ -104,7 +123,6 @@ bool FBSArenaRenderCalibration::Load(const FString& Path, FBSArenaRenderCalibrat
 	{
 		Out.FogColor = FLinearColor::FromSRGBColor(FColor::FromHex(FogHex));
 	}
-	return true;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -214,12 +232,14 @@ void ABSArenaActor::Rebuild()
 		bBuilt = false;
 		return;
 	}
-	FBSArenaRenderCalibration Calibration;
-	FBSArenaRenderCalibration::Load(FBSArenaRenderCalibration::DefaultPath(), Calibration, BuildErrors);
-	BuildFrom(Loaded, &Calibration);
+	FBSArenaRenderCalibration WithKit, Fallback;
+	FBSArenaRenderCalibration::Load(FBSArenaRenderCalibration::DefaultPath(), WithKit, BuildErrors);
+	TArray<FString> Same;   // même fichier : ses erreurs sont déjà notées
+	FBSArenaRenderCalibration::Load(FBSArenaRenderCalibration::DefaultPath(), Fallback, Same, false);
+	BuildFrom(Loaded, &WithKit, &Fallback);
 }
 
-void ABSArenaActor::BuildFrom(const FBSArenaLayout& InLayout, const FBSArenaRenderCalibration* Calibration)
+void ABSArenaActor::BuildFrom(const FBSArenaLayout& InLayout, const FBSArenaRenderCalibration* Calibration, const FBSArenaRenderCalibration* Fallback)
 {
 	Layout = InLayout;
 	Calib = Calibration ? *Calibration : FBSArenaRenderCalibration();
@@ -232,6 +252,10 @@ void ABSArenaActor::BuildFrom(const FBSArenaLayout& InLayout, const FBSArenaRend
 	}
 	if (!bKit)
 	{
+		if (Fallback)
+		{
+			Calib = *Fallback;   // l'ancien décor garde ses réglages d'avant le kit
+		}
 		BuildDecor();
 	}
 	BuildLighting();
@@ -336,6 +360,7 @@ bool ABSArenaActor::BuildKit()
 {
 	TMap<FString, UStaticMesh*> Meshes;
 	FString Missing;
+	TArray<FString> Bare;
 	for (const TCHAR* Module : FBSFonderieKit::Modules())
 	{
 		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *KitPath(FString(TEXT("SM_Fonderie_")) + Module), nullptr, LOAD_NoWarn | LOAD_Quiet);
@@ -345,6 +370,19 @@ bool ABSArenaActor::BuildKit()
 			continue;
 		}
 		Meshes.Add(Module, Mesh);
+		for (int32 i = 0; i < Mesh->GetStaticMaterials().Num(); ++i)
+		{
+			const UMaterialInterface* Skin = Mesh->GetMaterial(i);
+			if (!Skin || !Skin->GetName().StartsWith(TEXT("MI_FonderieKit_")))
+			{
+				Bare.AddUnique(FString::Printf(TEXT("%s (%s)"), Module, *Mesh->GetStaticMaterials()[i].MaterialSlotName.ToString()));
+			}
+		}
+	}
+	if (Bare.Num() > 0)
+	{
+		// le décor reste posé, mais une matière manquante ne passe pas pour un succès (R39)
+		BuildErrors.Add(FString::Printf(TEXT("matières de décor absentes : %s (voir Saved/arena-build.json)"), *FString::Join(Bare, TEXT(", "))));
 	}
 	if (!Missing.IsEmpty())
 	{
@@ -362,6 +400,10 @@ bool ABSArenaActor::BuildKit()
 	for (const TPair<FString, TArray<FTransform>>& Pair : Instances)
 	{
 		const FString& Module = Pair.Key;
+		if (!FBSFonderieKit::DoorLeafOf(Module).IsEmpty())
+		{
+			continue;   // posé après la porte, sur son battant
+		}
 		UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this,
 			MakeUniqueObjectName(this, UInstancedStaticMeshComponent::StaticClass(), FName(*(FString(TEXT("Decor_")) + Module))));
 		const bool bEffect = FBSFonderieKit::IsEffect(Module);
@@ -396,6 +438,32 @@ bool ABSArenaActor::BuildKit()
 			Slab.AddBox(W(4.5f, Layout.BossDoorDepth), FVector(35.f, (Layout.BayWidth() - Pier) * 100.f, 900.f) * 0.5f,
 				BSArenaSpace::YawToUnreal(BSArenaSpace::SideYawGodotDeg(Layout.BossDoorSide)));
 			Slab.Commit(Decor, 0, LoadObject<UMaterialInterface>(nullptr, *KitPath(TEXT("MI_FonderieKit_Acier")), nullptr, LOAD_NoWarn | LOAD_Quiet));
+		}
+		// Demi-soleils de fer : enfants des battants, ils bombent, s'ouvrent et tombent avec eux (UBSBossStage::TickDoor)
+		for (const TPair<FString, TArray<FTransform>>& Pair : Instances)
+		{
+			const FString Leaf = FBSFonderieKit::DoorLeafOf(Pair.Key);
+			if (Leaf.IsEmpty())
+			{
+				continue;
+			}
+			USceneComponent* Holder = Root;
+			for (const TObjectPtr<USceneComponent>& C : Built)
+			{
+				if (C && C->GetName().StartsWith(Leaf)) { Holder = C; }
+			}
+			UStaticMeshComponent* Iron = NewObject<UStaticMeshComponent>(this,
+				MakeUniqueObjectName(this, UStaticMeshComponent::StaticClass(), FName(*(FString(TEXT("Decor_")) + Pair.Key))));
+			Iron->CreationMethod = EComponentCreationMethod::UserConstructionScript;
+			Iron->SetupAttachment(Holder);
+			Iron->SetMobility(EComponentMobility::Movable);
+			Iron->SetStaticMesh(Meshes[Pair.Key]);
+			Iron->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Iron->SetCanEverAffectNavigation(false);
+			// place dans le repère de l'arène, ramenée dans celui du battant (au repos)
+			Iron->SetRelativeTransform(Holder == Root ? Pair.Value[0] : Pair.Value[0].GetRelativeTransform(Holder->GetRelativeTransform()));
+			Keep(Iron);
+			Iron->RegisterComponent();
 		}
 	}
 	return true;
@@ -815,7 +883,11 @@ UPointLightComponent* ABSArenaActor::AddPointLight(const FName& Name, const FVec
 	L->SetAttenuationRadius(Spec.RangeM * 100.f);
 	L->SetCastShadows(bShadows);
 	L->SetSourceRadius(bShadows ? Calib.FireSourceRadiusCm : 0.f);
-	if (!bShadows)
+	if (bKit)
+	{
+		L->SpecularScale = Spec.Specular;
+	}
+	if (!bShadows && bKit)
 	{
 		// Les appoints sans ombre sortent de l'échantillonnage de MegaLights : ils n'y apportaient que du grain (R06). Par le
 		// nom de la propriété : absente d'une version du moteur, elle laisse simplement le réglage par défaut.
@@ -954,10 +1026,17 @@ void ABSArenaActor::BuildLighting()
 		}
 	}
 
-	// Lumières locales : places de FBSFonderieKit (devant les machines, sous les lampes modélisées), couleurs et énergies des JSON.
+	// Lumières locales : places de FBSFonderieKit (sous les lampes modélisées ; sans kit, celles de l'ancien décor), couleurs et énergies des JSON.
 	// Seuls les feux et le haut-fourneau portent ombre (énergie ≥ `physique.min_energy`), comme Godot.
 	FBSFonderieKit Kit;
-	FBSFonderieKit::Build(Layout, false, Kit);
+	if (bKit)
+	{
+		FBSFonderieKit::Build(Layout, false, Kit);
+	}
+	else
+	{
+		FBSFonderieKit::FallbackLights(Layout, Kit.Lights);
+	}
 	for (const FBSFonderieLight& Lamp : Kit.Lights)
 	{
 		FBSArenaLightSpec Spec = Li.Alcove;
@@ -979,19 +1058,22 @@ void ABSArenaActor::BuildLighting()
 			Spec = Li.Door; Spec.Energy = Calib.DoorSillEnergy; Spec.RangeM = 5.f; Cd = Calib.DoorCdPerEnergy; LampName = TEXT("PorteSeuil");
 			break;
 		case EBSFonderieLight::CourtFill:   // bande de cour à l'ombre du mur
-			Spec.Color = Calib.BayFillColor; Spec.Energy = 1.f; Spec.RangeM = Calib.CourtFillRangeM; Cd = Calib.CourtFillCd; LampName = TEXT("AppointCour");
+			Spec.Color = Calib.BayFillColor; Spec.Energy = 1.f; Spec.RangeM = Calib.CourtFillRangeM; Spec.Specular = 0.f; Cd = Calib.CourtFillCd; LampName = TEXT("AppointCour");
 			break;
 		case EBSFonderieLight::BayFill:   // appoint froid devant la machine : du modelé au lieu d'un noir pur
-			Spec.Color = Calib.BayFillColor; Spec.Energy = 1.f; Spec.RangeM = Calib.BayFillRangeM; Cd = Calib.BayFillCd; LampName = TEXT("AppointArcade");
+			Spec.Color = Calib.BayFillColor; Spec.Energy = 1.f; Spec.RangeM = Calib.BayFillRangeM; Spec.Specular = 0.f; Cd = Calib.BayFillCd; LampName = TEXT("AppointArcade");
 			break;
 		default:
 			break;
 		}
 		if (Spec.Energy * Cd > 0.f)
 		{
-			if (Lamp.Kind == EBSFonderieLight::Alcove && UsesKit() && Calib.AlcoveColor.A > 0.f)
+			const bool bDoor = Lamp.Kind == EBSFonderieLight::Door || Lamp.Kind == EBSFonderieLight::DoorSill;
+			const FLinearColor Tint = bFire ? Calib.FireColor : bDoor ? Calib.DoorColor
+				: Lamp.Kind == EBSFonderieLight::Alcove ? Calib.AlcoveColor : FLinearColor(0.f, 0.f, 0.f, 0.f);
+			if (UsesKit() && Tint.A > 0.f)
 			{
-				Spec.Color = Calib.AlcoveColor;
+				Spec.Color = Tint;
 			}
 			// l'appoint de cour porte ombre : sans lui, personne n'a d'ombre au sol dans la bande privée de lune
 			const bool bShadow = Li.bLocalShadows && (Lamp.Kind == EBSFonderieLight::CourtFill || (bFire && Spec.Energy >= Li.LocalShadowMinEnergy));

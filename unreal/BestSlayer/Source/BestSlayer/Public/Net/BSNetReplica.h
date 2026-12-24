@@ -132,7 +132,9 @@ private:
 	const FBSNetConfig& Config;
 	IBSNetReplicaView& View;
 	bool bPvp;
+	/** Délai d'affichage (ticks) et celui qu'il rejoint en douceur : une foule qui saute d'un pas se verrait. */
 	double Delay;
+	double DelayGoal;
 	FBSNetClock HostClock;
 	TArray<FEntity> Entities;
 	TArray<FHero> Heroes;

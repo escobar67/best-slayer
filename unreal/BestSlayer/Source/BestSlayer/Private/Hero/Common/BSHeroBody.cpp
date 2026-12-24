@@ -294,6 +294,7 @@ void FBSHeroBody::DescribeDuel(FBSHeroDuelState& Out) const
 	Out.DashAgeTicks = Dash.IsDashing() ? Dash.DurationTicks - Dash.TicksLeft : -1;
 	Out.bActing |= SkillTicksLeft > 0;
 	Out.bSoloInvulnerable |= IsInvulnerable();
+	Out.bDodging |= Dash.IsDashing();
 	Out.bEmpowered = IsEmpowered();
 	Out.Armor = Config.Armor;
 	Out.HurtStaggerTicks = Config.HurtStaggerTicks;

@@ -17,6 +17,8 @@ class UBSMenuTextures;
 class UBSNetGuestHudWidget;
 class UBSNetGuestRunWidget;
 
+namespace BSHudGuides { struct FStyle; }
+
 /**
  * HUD d'un invité : mêmes dessins, mêmes réglages et même écran des cartes que la partie seule, nourris par ce que l'hôte
  * envoie (FBSNetGuestBoard). Le jeu ne se fige jamais pendant un choix de cartes : les autres continuent.
@@ -31,6 +33,8 @@ public:
 	virtual void SetCombatHudVisible(bool bShow) override;
 	/** Haut de l'écran, pour les marques d'équipe : une annonce s'y lit, et taille du HUD. */
 	void ReadTop(bool& bOutBanner, float& OutScale) const;
+	/** Opacité du HUD de combat : nulle derrière un menu et pendant l'entrée d'un boss. */
+	float ReadAlpha() const;
 
 protected:
 	virtual void BeginPlay() override;
@@ -120,6 +124,10 @@ private:
 	int32 PaintThreats(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
 	int32 PaintEntry(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
 	int32 PaintGauges(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, bool bDown) const;
+	/** Flèches, noms et distances des lieux à rejoindre. */
+	int32 PaintGuides(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World) const;
+	/** Polices, taille et opacité de ce HUD, pour les dessins communs (UI/BSHudGuides.h). */
+	BSHudGuides::FStyle GuideStyle(float S) const;
 	int32 PaintTop(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World, float& OutBottom) const;
 	int32 PaintBossBar(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float& OutBottom) const;
 	int32 PaintStagger(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top) const;

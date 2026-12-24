@@ -208,9 +208,11 @@ float scorch = inside * (1.0 - smoothstep(0.05, 0.35 + 0.7 * torn, edge)) * smoo
 // Le sol éclate en éventail depuis le point d'impact : des quartiers de dalle de force inégale, donc ni disque plein ni anneau
 float shatter = (1.0 - corridor) * (1.0 - slick);
 float2 fan = way * 1.9 + p * 0.22 + s * 1.3;
-float quarter = lerp(1.0, lerp(0.16 + 0.84 * smoothstep(0.42, 0.50, N.Plate(fan)), 1.0, 0.22 * smoothstep(0.70, 0.98, Progress)), shatter);
-float seam = shatter * (1.0 - smoothstep(0.015, 0.05 + 0.10 * torn, N.Crack(fan))) * smoothstep(0.25, 0.9, r) * inside;
+// Avant le coup, un quartier sur deux seulement prend feu ; le coup en lève d'autres : le changement se voit d'un seul regard
 float live = step(0.999, Progress);
+float raised = lerp(0.56, 0.38, live);
+float quarter = lerp(1.0, 0.08 + 0.92 * smoothstep(raised, raised + 0.08, N.Plate(fan)), shatter);
+float seam = shatter * (1.0 - smoothstep(0.015, 0.05 + 0.10 * torn, N.Crack(fan))) * smoothstep(0.25, 0.9, r) * inside;
 float grain = smoothstep(0.24, 0.76, N.Fbm(p * 0.9 + s * 2.3));
 float fill = 0.0;
 float front = 0.0;
@@ -235,6 +237,8 @@ else
 fill = max(fill, gnaw * live) * quarter;
 // La montée finale vit dans les quartiers levés seulement : les autres restent sombres, la forme n'est jamais pleine
 float lift = lerp(1.0, quarter * quarter, 1.0 - live);
+// Un quartier éteint frappe autant que les autres : la couleur du danger le couvre, jamais une allée qui paraîtrait sûre
+float asleep = (1.0 - quarter) * inside * smoothstep(0.05, 0.5, Progress);
 halo *= quarter;
 brink *= 0.35 + 0.65 * quarter;
 brink *= 1.0 - 0.6 * open * (1.0 - corridor);
@@ -291,19 +295,23 @@ float ground = smoothstep(0.5, 0.8, abs(facing.z) / max(length(facing), 0.000001
 
 ZONE_LIGHT = ZONE_SHAPE + r"""
 float light = 0.006 * inside + 0.024 * fill * smoothstep(0.25, 0.75, N.Fbm(p * 0.7 + s * 1.9)) + 0.26 * body + 1.4 * rim + 0.20 * halo + 0.55 * front + 0.22 * chevron
-    + 0.01 * live * gnaw + Pulse * (0.035 * gnaw * lift + 0.30 * body * lift + 1.2 * rim + 0.25 * halo) + 0.8 * ember + 0.42 * flash + 0.85 * shore + 0.55 * brink;
+    + 0.01 * live * gnaw + Pulse * (0.035 * gnaw * lift + 0.30 * body * lift + 1.2 * rim + 0.25 * halo) + 0.8 * ember + 0.42 * flash + 0.85 * shore + 0.55 * brink
+    + 0.022 * asleep;
 // Bientôt, puis maintenant : la surface retient son souffle juste avant le coup (le bord reste allumé), puis s'embrase d'un seul bloc
 float hush = smoothstep(0.76, 0.84, Progress) * (1.0 - smoothstep(0.88, 0.93, Progress));
 float surge = smoothstep(0.90, 0.96, Progress) * (1.0 - live);
 light = light * (1.0 - 0.62 * hush * Breath) + 0.5 * hush * Breath * brink + surge * Breath * (0.10 * fill + 0.45 * body * lift + 0.6 * brink);
+// Au dernier instant, la surface gagne en étendue et en couleur : la lumière plafonne au lieu de brûler en blanc
+float crest = 0.50 + 0.40 * saturate(brink + rim);
+light = lerp(light, crest * (1.0 - exp(-light / crest)), surge);
 // Le cœur blanchit un peu : vif, sans aplat
-float white = 0.22 * saturate(rim * 0.6 + front * 0.4 + body * 0.2 + 0.5 * flash + 0.5 * surge * Breath * body);
+float white = 0.22 * saturate(rim * 0.6 + front * 0.4 + body * 0.2 + 0.5 * flash) * (1.0 - 0.7 * surge);
 return lerp(Color, float3(1.0, 1.0, 1.0) * max(Color.x, max(Color.y, Color.z)), white) * Glow * light * keep * ground;
 """
 
 ZONE_COVER = ZONE_SHAPE + r"""
 float cover = (0.05 + 0.16 * open) * inside + 0.12 * gnaw + 0.30 * fill + 0.40 * scorch + 0.20 * body + 0.55 * rim + 0.10 * halo + 0.25 * front + 0.12 * chevron
-    + 0.06 * live * gnaw + 0.05 * Pulse * gnaw + 0.35 * ember + 0.25 * flash + 0.45 * shore + 0.40 * brink + 0.34 * bile * inside;
+    + 0.06 * live * gnaw + 0.05 * Pulse * gnaw + 0.35 * ember + 0.25 * flash + 0.45 * shore + 0.40 * brink + 0.34 * bile * inside + 0.22 * asleep;
 return ground * keep * min(cover, 0.85);
 """
 

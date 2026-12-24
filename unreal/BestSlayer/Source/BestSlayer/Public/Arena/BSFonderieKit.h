@@ -41,8 +41,15 @@ struct BESTSLAYER_API FBSFonderieKit
 	/** Construit les poses et les lumières. bBackdrop : forteresse au loin. */
 	static void Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFonderieKit& Out);
 
+	/** Lumières de l'ancien décor, tant que le kit n'est pas importé : mêmes places qu'avant lui (`fonderie_decor.gd`). */
+	static void FallbackLights(const FBSArenaLayout& Layout, TArray<FBSFonderieLight>& Out);
+
 	/** Tous les modules que Build peut poser (nœuds de kit_fonderie.glb, StaticMesh SM_Fonderie_<module>). */
 	static const TArray<const TCHAR*>& Modules();
+	/** Travée effondrée du mur ouest (deux de suite : la brèche) : ni machine, ni lampe, ni voûte. */
+	static bool IsBreach(const FBSArenaLayout& Layout, int32 Side, int32 Bay);
+	/** Ferrures attachées à un battant de la porte du boss (« PorteBattantG » ou « PorteBattantD »), vide pour le reste. */
+	static FString DoorLeafOf(const FString& Module);
 	/** Machine d'une travée : jamais deux pareilles côte à côte, ni face à face. */
 	static const TCHAR* MachineOf(int32 Side, int32 Bay);
 	/** Faux pour le ciel, les flammes, la vapeur, les particules et la forteresse (hors de portée des ombres). */

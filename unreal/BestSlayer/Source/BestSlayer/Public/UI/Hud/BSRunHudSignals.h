@@ -43,6 +43,8 @@ struct FBSRunHudSignalMark
 {
 	/** Joueur qui l'a posé (1 à 4). */
 	int32 Slot = 1;
+	/** Nom choisi par ce joueur ; vide : « J2 ». */
+	FString Name;
 	/** Numéro du signal, unique et gardé toute sa vie : sa marque glisse d'une image à l'autre au lieu de sauter. */
 	int32 Id = 0;
 	/** Signal posé par le joueur de cet écran : « Toi » au lieu de « J2 ». */
@@ -83,8 +85,9 @@ struct FBSRunHudSignalSpot
 	float FrameTop = 0.f;
 	/** Même ennemi déjà montré par un autre joueur : place (dans la liste) de la marque commune, qui porte tous les noms ; -1 : la sienne. */
 	int32 Lead = -1;
-	/** Joueurs ajoutés à cette marque commune. */
+	/** Joueurs ajoutés à cette marque commune, et longueur de leurs noms. */
 	int32 Mates = 0;
+	int32 MateLetters = 0;
 	/** Pied de la cible à l'écran ; bFeet faux : hors de vue. */
 	FBSMenuPoint Feet;
 	bool bFeet = false;
@@ -112,6 +115,10 @@ namespace BSRunHudSignals
 	/** Même dessin à des places déjà choisies (FBSRunHudSignalGlide). */
 	BESTSLAYER_API void PaintSpots(IBSMenuCanvas& C, const TArray<FBSRunHudSignalSpot>& Spots, const TArray<FBSRunHudSignalMark>& Marks, const FBSRunHudSignalTuning& Tuning,
 		const TArray<FBSMenuColor>& Colors, const FBSRunHudSignalEye& Eye, float Alpha, bool bReduceMotion);
+	/** Bas de la zone que le HUD occupe en haut au centre (base 1080) : barre de boss, annonce ; 0 sinon. */
+	BESTSLAYER_API float TopTaken(const FBSRunHudSignalEye& Eye);
+	/** « Toi », le nom du joueur, ou « J2 ». */
+	BESTSLAYER_API FString Who(const FBSRunHudSignalMark& Mark);
 	/** « J2 · 14 m », ou « J2 » tout près. */
 	BESTSLAYER_API FString Caption(const FBSRunHudSignalMark& Mark, const FBSRunHudSignalTuning& Tuning);
 }

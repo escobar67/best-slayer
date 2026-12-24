@@ -22,6 +22,7 @@ class USpringArmComponent;
 struct FBSBrecheHitInfo;
 struct FBSCombatEventData;
 struct FBSDemain9HitInfo;
+struct FBSEnemyHitPacket;
 struct FBSHeroDuelState;
 struct FBSHitPacket;
 struct FBSItemDef;
@@ -188,6 +189,10 @@ public:
 	FBSMatchVitals GetVitals() const;
 	/** Partie reprise, une fois stats, objets et pactes reposés : ni soin ni perte de PV n'est compté. */
 	void RestoreVitals(const FBSMatchVitals& Kept);
+
+	// --- Coop en ligne (hôte) ----------------------------------------------------------------------------------------
+	/** Pose par l'hôte sur le héros d'un invité : vrai si ce coup attend son esquive, partie avec le retard du réseau. Vide ailleurs. */
+	TFunction<bool(const FBSEnemyHitPacket&)> HoldHit;
 
 	// --- Duel entre héros (PvP) --------------------------------------------------------------------------------------
 	/** Ce que fait le héros, pour les règles d'un duel ; FromCm : d'où vient le coup. Faux tant qu'aucun kit n'est prêt. */

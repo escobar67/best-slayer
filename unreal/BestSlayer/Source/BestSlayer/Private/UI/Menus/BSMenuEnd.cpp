@@ -684,7 +684,7 @@ void FBSMenuEnd::PaintRight(IBSMenuCanvas& C) const
 	const FBSMenuColor HeroTint = H != nullptr ? H->Color : Steel;
 	if (Rows.Num() > 0)
 	{
-		BSMenuDraw::Section(C, X, Y, RightW, T(TEXT("recap.sources_title")));
+		BSMenuDraw::Section(C, X, Y, RightW, T(TEXT("recap.sources_title")).Replace(TEXT("vos dégâts"), TEXT("tes dégâts"))); // fr.po vouvoie encore, le jeu tutoie
 		Y += 38.f;
 		const float B = Step(E.BarsAt, E.BarsS);
 		for (const FBSMenuSource& S : Rows)

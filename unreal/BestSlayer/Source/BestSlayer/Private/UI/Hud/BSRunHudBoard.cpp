@@ -386,7 +386,7 @@ void FBSRunHudBoard::PaintAllies(IBSMenuCanvas& C) const
 		C.Box({Face.X - 6.f, Face.Y, 4.f, Face.H}, A.Color);
 		C.Frame(Face, 1.f, A.Color.WithA(0.7f));
 		const float Tx = Face.Right() + 14.f;
-		C.TextFit(Tx, Y + 18.f, 170.f, BSRunHudFormat::Named(Texts.Get(TEXT("hud.ally.name")), {FString(TEXT("slot")), FString::FromInt(A.Slot), FString(TEXT("hero")), A.Hero}), BSMenuDraw::Strong(19.f, A.Color));
+		C.TextFit(Tx, Y + 18.f, 170.f, A.Name.IsEmpty() ? BSRunHudFormat::Named(Texts.Get(TEXT("hud.ally.name")), {FString(TEXT("slot")), FString::FromInt(A.Slot), FString(TEXT("hero")), A.Hero}) : A.Name, BSMenuDraw::Strong(19.f, A.Color));
 		const float Rx = Tx + 236.f;
 		if (A.State != EBSRunHudAlly::Away)
 		{

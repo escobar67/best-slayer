@@ -603,6 +603,7 @@ namespace BSEnemyFx
 
 	void DigBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float Strength, const FLinearColor& Hot)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const FVector P = At + UpAxis * 25.0;
 		const FLinearColor Dirt(0.055f, 0.04f, 0.03f), Haze(0.05f, 0.042f, 0.036f);
 		Sim.Burst(Open(Cfg.Bursts.Debris, 50.f), Emit(12.f * Strength, 1.f, 1.2f * Strength, 1.f, 60.f), P, UpAxis, Dirt);
@@ -619,6 +620,7 @@ namespace BSEnemyFx
 
 	void TunnelTrail(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FLinearColor& Hot)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const FVector P = At + UpAxis * 10.0;
 		Sim.Burst(Open(Cfg.Bursts.Debris, 40.f), Emit(8.f, 0.75f, 1.5f, 0.9f, 45.f), P, UpAxis, FLinearColor(0.055f, 0.04f, 0.03f));
 		Sim.Burst(Open(Cfg.Bursts.Smoke, 60.f), Emit(2.f, 0.6f, 1.2f, 0.9f, 30.f, 0.7f), P, UpAxis, FLinearColor(0.05f, 0.042f, 0.036f));
@@ -627,6 +629,7 @@ namespace BSEnemyFx
 
 	void FissureCrust(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSFissure& Zone, const FBSFloorPatch& Floor, float Along)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		// Aux deux bords du couloir : la poussière dit la largeur, les dalles la montrent
 		const FVector Side(-Zone.Dir.Y, Zone.Dir.X, 0.0);
 		for (int32 S = -1; S <= 1; S += 2)
@@ -639,6 +642,7 @@ namespace BSEnemyFx
 
 	void FissureErupt(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSFissure& Zone, const FBSFloorPatch& Floor, const FFissureLook& Look)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const int32 Vents = FMath::Clamp(FMath::RoundToInt(Zone.LengthCm / 65.f), 4, 10);
 		const FVector Side(-Zone.Dir.Y, Zone.Dir.X, 0.0);
 		for (int32 I = 0; I < Vents; ++I)
@@ -675,6 +679,7 @@ namespace BSEnemyFx
 
 	void FissureEmber(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSFissure& Zone, const FBSFloorPatch& Floor, int32 Seed, int32 Beat, const FFissureLook& Look)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const float Heat = HeatOf(Zone);
 		const float Reach = FBSFissure::Reach(Zone.Age - Zone.Telegraph, Zone.Rush, Zone.LengthCm);
 		if (Heat <= 0.04f || Reach <= 0.f)
@@ -750,6 +755,7 @@ namespace BSEnemyFx
 
 	void HealBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, bool bLantern, const FLinearColor& Color)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		Sim.Burst(Cfg.Bursts.Embers, Emit(bLantern ? 12.f : 18.f, 1.1f, 1.2f, 1.2f, bLantern ? 10.f : 40.f), At, UpAxis, Color);
 		Sim.Burst(Cfg.Bursts.Flare, Emit(1.f, 1.f, bLantern ? 1.5f : 1.1f), At, UpAxis, Color);
 		Lamp(Sim, At, Color, bLantern ? 3.f : 1.6f, bLantern ? 650.f : 320.f, 0.45f);
@@ -828,11 +834,13 @@ namespace BSEnemyFx
 
 	void DiveStart(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		Sim.Burst(Open(Cfg.Bursts.Smoke, 55.f), Emit(5.f, 1.1f, 0.9f, 0.6f, 60.f, 0.45f), At, Dir * -1.0, FLinearColor(0.09f, 0.08f, 0.08f));
 	}
 
 	void DiveLand(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, const FLinearColor& Color, float Strength)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const FVector P = At + UpAxis * 12.0;
 		const FVector Out = BSVfxMath::Flat(Dir) + UpAxis * 0.8;
 		Sim.Burst(Open(Cfg.Bursts.Smoke, 80.f), Emit(9.f * Strength, 1.5f, 1.1f, 1.f, 50.f, 0.75f), P, UpAxis * 0.5 + BSVfxMath::Flat(Dir) * 0.5, FLinearColor(0.07f, 0.062f, 0.055f));

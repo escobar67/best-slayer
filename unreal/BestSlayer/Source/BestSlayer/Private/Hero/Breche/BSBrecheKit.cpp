@@ -1737,6 +1737,7 @@ void FBSBrecheKit::DescribeDuel(const FVector& From, const FVector& HeroPosition
 {
 	Out.bActing = bAttacking || UltWindupLeft >= 0 || bPlunging;
 	Out.bSoloInvulnerable = UltWindupLeft >= 0 || KitInvulnTicks > 0;
+	Out.bDodging = Out.bSoloInvulnerable;
 	Body.DescribeDuel(Out);
 	Out.UltWindupS = Config.UltWindup;
 	Out.UltInvulnS = Config.UltInvulnerability;

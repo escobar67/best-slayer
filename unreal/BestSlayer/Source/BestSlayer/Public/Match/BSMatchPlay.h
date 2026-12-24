@@ -115,6 +115,8 @@ namespace BSMatchPlay
 	/** Noms affichés ; boss vide : « Boss du mode ». */
 	BESTSLAYER_API FString HeroName(const FString& Id);
 	BESTSLAYER_API FString BossLabel(const FString& Id);
+	/** Un événement de la partie presse dans ses dernières secondes. */
+	constexpr float EventUrgentS = 10.f;
 	/** Refus d'une interaction, pour le joueur (codes `already_open`, `floor`…) ; une phrase déjà lisible reste telle quelle. */
 	BESTSLAYER_API FString RefusalText(const FString& Code);
 	/**

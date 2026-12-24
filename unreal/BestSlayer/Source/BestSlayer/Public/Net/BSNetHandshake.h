@@ -9,7 +9,7 @@ class FBSNetWriter;
 struct BESTSLAYER_API FBSNetBuild
 {
 	/** Version de ce protocole. Les versions 1 à 6 sont celles du jeu Godot : les deux jeux ne se parlent pas. */
-	static constexpr int32 ProtocolVersion = 101;
+	static constexpr int32 ProtocolVersion = 102;
 
 	int32 Protocol = ProtocolVersion;
 	/** Version et empreinte des JSON de assets/data, version de l'arène, version du jeu. */

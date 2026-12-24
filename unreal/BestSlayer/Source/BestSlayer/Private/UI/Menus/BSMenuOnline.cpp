@@ -1558,9 +1558,10 @@ FString FBSMenuReconnect::Stakes() const
 	return Place + FString(TEXT(" Si tu quittes, tes gains de cette partie restent acquis."));
 }
 
-void FBSMenuReconnect::Fail(const FString& Why)
+void FBSMenuReconnect::Fail(const FString& Why, bool bInHostLeft)
 {
 	if (HasEnded()) { return; }
+	bHostLeft = bInHostLeft;
 	// Départ déjà demandé par le joueur : rien à lui apprendre, il part tout de suite
 	EndedT = LeavingS > 0.f ? BSMenuOnlineDetail::ReasonS : 0.f;
 	Reason = LeavingS > 0.f ? FString(TEXT("Retour à l'accueil…")) : Why;
@@ -1647,7 +1648,7 @@ void FBSMenuReconnect::OnPaint(IBSMenuCanvas& C) const
 		Band(384.f - 4.f * static_cast<float>(I), 4.f, Share * Share);
 		Band(692.f + 4.f * static_cast<float>(I), 4.f, Share * Share);
 	}
-	C.Text(Mid, 452.f, FString(TEXT("Connexion perdue")), BSMenuDraw::Title(60.f).Aligned(EBSMenuAlign::Center));
+	C.Text(Mid, 452.f, FString(bHostLeft ? TEXT("Partie terminée") : TEXT("Connexion perdue")), BSMenuDraw::Title(60.f).Aligned(EBSMenuAlign::Center));
 	const int32 Left = ShownSeconds();
 	if (HasEnded())
 	{

@@ -511,6 +511,8 @@ public:
 	bool bSignal = false;
 	/** Un ennemi vient de frapper là : la lumière du héros s'y efface une demi-seconde. */
 	void NoteFoeBlow(const FVector& At, float ReachCm);
+	/** Effets d'un allié : mêmes coups ennemis que le monde meneur, à redonner avant chaque Build. */
+	void FollowFoeBlows(const TArray<FBSVfxFoeBlow>& Blows) { FoeBlows = Blows; }
 	const TArray<FBSVfxFoeBlow>& GetFoeBlows() const { return FoeBlows; }
 	/** Part de lumière d'un impact du héros en At (plusieurs cibles touchées ensemble). */
 	float TakeShare(const FVector& At) { return HitShare.Take(At); }

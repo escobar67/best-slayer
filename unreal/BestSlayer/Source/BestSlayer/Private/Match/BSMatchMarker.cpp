@@ -475,6 +475,7 @@ void ABSMatchMarker::Shine(float K, int32 First, int32 Count)
 void ABSMatchMarker::SetOpen(bool bInOpen, bool bRift)
 {
 	bOpen = bInOpen;
+	bOpenRift = bRift;
 	Color = bRift ? MatchRift : MatchCold;
 	Light->SetLightColor(Color);
 	if (Kind == EBSMatchMark::Gate)

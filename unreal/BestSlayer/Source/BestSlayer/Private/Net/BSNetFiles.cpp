@@ -38,11 +38,18 @@ bool BSNetFiles::Load(FBSNetConfig& OutConfig, FBSNetCatalog& OutCatalog, TArray
 	FBSFlatJson MapsJson;
 	FBSFlatJson Waves;
 	FBSFlatJson Hud;
+	FBSFlatJson Coop;
 	const bool bRead = BSFlatJsonLoader::LoadDataFile(TEXT("net.json"), Net, OutErrors)
 		&& BSFlatJsonLoader::LoadDataFile(TEXT("arena_maps.json"), MapsJson, OutErrors)
 		&& BSFlatJsonLoader::LoadDataFile(TEXT("arena_waves.json"), Waves, OutErrors)
 		&& BSFlatJsonLoader::LoadDataFile(TEXT("hud.json"), Hud, OutErrors);
-	return bRead && OutConfig.Load(Net, OutErrors) && OutCatalog.Load(MapsJson, Waves, Hud, OutErrors);
+	// Fichier absent (jeu empaqueté sans Data/) : les valeurs par défaut suffisent, la partie en ligne reste possible
+	TArray<FString> CoopErrors;
+	if (!BSFlatJsonLoader::LoadFile(FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/coop.json")), Coop, CoopErrors))
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Data/coop.json illisible : réglages de coop par défaut"));
+	}
+	return bRead && OutConfig.Load(Net, OutErrors) && OutConfig.LoadCoop(Coop, OutErrors) && OutCatalog.Load(MapsJson, Waves, Hud, OutErrors);
 }
 
 bool BSNetFiles::LoadBuild(FBSNetBuild& Out, TArray<FString>& OutErrors)

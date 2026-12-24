@@ -91,3 +91,13 @@ bool FBSNetConfig::Load(const FBSFlatJson& Json, TArray<FString>& Errors)
 	Check(SmoothKeep >= 0.f && SmoothKeep < 1.f, TEXT("prediction_smooth_keep : 0 à 1 attendu"));
 	return Errors.Num() == Before;
 }
+
+bool FBSNetConfig::LoadCoop(const FBSFlatJson& Json, TArray<FString>& Errors)
+{
+	const int32 Before = Errors.Num();
+	LateDodgeMs = Json.NumberOr(TEXT("late_dodge_ms"), LateDodgeMs);
+	ReturnShelterEveryS = Json.NumberOr(TEXT("return_shelter_every_s"), ReturnShelterEveryS);
+	JumpOverM = Json.NumberOr(TEXT("jump_over_m"), JumpOverM);
+	if (LateDodgeMs < 0.f || ReturnShelterEveryS < 0.f || JumpOverM <= 0.f) { Errors.Add(FString(TEXT("coop.json > valeurs positives attendues"))); }
+	return Errors.Num() == Before;
+}

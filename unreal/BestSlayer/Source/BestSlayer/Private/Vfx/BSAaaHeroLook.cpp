@@ -92,13 +92,17 @@ void UBSAaaHeroLook::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+int32 UBSAaaHeroLook::PlayerSlot() const
+{
+	const UBSProgressionSubsystem* Run = GetWorld()->GetSubsystem<UBSProgressionSubsystem>();
+	return Run ? FMath::Max(Run->LocalSlot, 1) : 1;
+}
+
 FLinearColor UBSAaaHeroLook::PlayerColor() const
 {
 	// arena_waves.json > revive.marker_colors : la même couleur que son repère de coop
 	static const TCHAR* const Colors[] = {TEXT("#eeeae0"), TEXT("#9fd8bf"), TEXT("#8a9fc2"), TEXT("#eda99c")};
-	const UBSProgressionSubsystem* Run = GetWorld()->GetSubsystem<UBSProgressionSubsystem>();
-	const int32 Slot = Run ? FMath::Max(Run->LocalSlot, 1) : 1;
-	return BSVfxMath::HexToLinear(Colors[(Slot - 1) % 4], FLinearColor(0.85f, 0.82f, 0.74f));
+	return BSVfxMath::HexToLinear(Colors[(PlayerSlot() - 1) % 4], FLinearColor(0.85f, 0.82f, 0.74f));
 }
 
 void UBSAaaHeroLook::Dress(APawn& Pawn, FName HeroId)
@@ -119,6 +123,7 @@ void UBSAaaHeroLook::Dress(APawn& Pawn, FName HeroId)
 	if (LensMaterial)
 	{
 		LensMaterial->SetVectorParameterValue(TEXT("Color"), PlayerColor());
+		ShownSlot = PlayerSlot();
 	}
 	if (bAura)
 	{
@@ -232,6 +237,11 @@ void UBSAaaHeroLook::Step(APawn* Pawn, FName HeroId, const FBSAaaView& View, flo
 	if (Shown.Get() != Pawn || ShownId != HeroId)
 	{
 		Dress(*Pawn, HeroId);
+	}
+	if (LensMaterial && ShownSlot != PlayerSlot())
+	{
+		LensMaterial->SetVectorParameterValue(TEXT("Color"), PlayerColor());
+		ShownSlot = PlayerSlot();
 	}
 	RescanIn -= Dt;
 	if (RescanIn <= 0.f)

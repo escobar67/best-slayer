@@ -50,6 +50,8 @@ struct BESTSLAYER_API FBSArenaLightSpec
 	FLinearColor Color = FLinearColor::White;
 	float Energy = 0.f;
 	float RangeM = 0.f;
+	/** Part des reflets (`light_specular`) : 1 = physique, 0 = lumière d'appoint sans reflet. */
+	float Specular = 1.f;
 };
 
 /** Éclairage de base (`lighting_peint`, `alcoves`, `sky`). Valeurs de Godot, converties par l'acteur d'arène. */

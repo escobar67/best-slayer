@@ -594,6 +594,7 @@ void FBSDemain9Kit::DescribeDuel(const FVector& /*From*/, const FVector& /*HeroP
 {
 	Out.bActing = bAttacking || StrikeTicksLeft > 0 || UltWindupTicks >= 0 || bDiving;
 	Out.bSoloInvulnerable = IsInvulnerable() || PostUltIframes > 0;
+	Out.bDodging = (StrikeTicksLeft > 0 && Special == ESpecial::Dash) || UltWindupTicks >= 0 || PostUltIframes > 0;
 	Body.DescribeDuel(Out);
 	Out.bDashStrike = StrikeTicksLeft > 0 && Special == ESpecial::Dash;
 	Out.UltWindupS = Config.UltWindup;
