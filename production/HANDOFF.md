@@ -17,6 +17,18 @@
   `Data/pvp_fin.json`). Tests : `run.sh pvp` (dont `FinDecor`, `DuelAuteur`). Aperçus : `tools/pvp-preview/preview.sh <dossier> fin_`. **Attend le
   PC** : MSVC, compilation du matériau, luminosité et couleur réelles du contour (et sa part sous la Brume),
   exposition des lumières de fin, gestes de victoire et de chute des quatre héros, sens de leur chute. Reste : forge dans les moitiés, réseau.
+- 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **Cour des Astres Morts intégrée** (PR 522) sur `-cloud`. Corrigé à la fusion : l'invité
+  en ligne et la partie reprise bâtissent la Cour avec la graine de la partie (même relief que l'hôte, ou qu'avant la suspension) ; une relance garde
+  l'observatoire ; broche de `DepthFade` essayée sous ses deux noms dans `build_cour.py`. Relu contre MSVC, rien compilé.
+- 2026-12-23 (Claude, fil « Porter l'arène Astres morts et les portes de vagues ») : **Cour des Astres Morts (nuit, jour) et observatoire
+  portés en C++ Unreal** (`Arena/Cour/`, `ABSCourArenaActor`) : relief par graine, collisions et points de porte identiques à Godot
+  (cas écrits par Godot), décor enrichi, matières HLSL, choix dans les menus. Choix consignés : `unreal/DECISIONS.md` A-01 à A-30.
+  Hors dossier : distance de sortie du boss donnée par l'arène (`Presentation/`, `ExitM`, 0 = valeur de la fiche), accord de l'intégration le 2026-12-23.
+  857/857 tests au cloud, `check-engine.sh` sans erreur. Relecteurs neufs : 6,8, 7, 7,2, 7, 6,8, puis 7/10 (au-delà de 8 : il faut le PC) ; remarques corrigées à chaque tour. Corrigé aussi au Radôme : le décor construit ne s'enregistre plus dans la carte (il aurait été en double au chargement). **Jamais compilé avec MSVC ni vu en jeu** ; images hors moteur : bibliothèque du projet, `unreal/cour/`.
+  **Attend le PC**, dans l'ordre : `unreal/tools/arena/build_fonderie.py` (pièces de la porte de forge), `unreal/tools/arena/cour/build_cour.py`
+  (textures, matières, cartes ; rapport `Saved/cour-build.json`), tests `BestSlayer.Arena.Cour`, conversion du décor en Static Mesh Nanite (sauf « Relief ») AVANT de régler la lumière, puis une partie `-BSMap=cour`,
+  `cour_jour` et `astres_morts` : coût (600 000 triangles), exposition, brume, éblouissement du croissant, arrivée des boss.
+  Reproduire au cloud : `bash unreal/tools/cloud-tests/run.sh cour`, `python3 unreal/tools/arena/cour/check_cour.py`.
 - 2026-12-24 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **U73** : les deux Cours des Astres se nomment « · jour » et
   « · nuit » partout dans les menus (`UI/Menus/BSMenuCatalog`, heure lue dans `arena_maps.json`). **ATTEND LE PC** : compilation MSVC.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **PvP, hub et forge, décor de la Fonderie, écrans de coop, effets AAA (suite)

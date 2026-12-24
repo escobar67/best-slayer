@@ -43,7 +43,9 @@ private:
 	struct FFog { TWeakObjectPtr<UExponentialHeightFogComponent> Fog; float Density = 0.f; FLinearColor Color; FLinearColor Albedo; };
 	struct FEye { TWeakObjectPtr<UPostProcessComponent> Volume; float Day = 0.f; };
 	struct FPaint { FName Name; FLinearColor Day; };
+	struct FRebound { TWeakObjectPtr<UPointLightComponent> Light; float Day = 0.f; };
 	TArray<FSun> Suns;
+	TArray<FRebound> Rebounds;
 	TArray<FSky> Skies;
 	TArray<FFog> Fogs;
 	TArray<FEye> Eyes;

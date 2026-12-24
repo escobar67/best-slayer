@@ -148,6 +148,45 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-27. PvP : on ne porte que ce qui est dans `main`.** Les Manches de la Faille (PR 455) attendent : Juan David a refusé cette version et la refonte n'est pas validée. La Cape de fumée (PR 452) attend sa fusion.
 - **D-36. Jauge de déséquilibre des boss : l'étiquette du coup passe devant l'énumération du Fantassin.** Comme dans Godot, `bosses.json > stagger > tag_gains` compte pour Brèche, Sévère et Demain-9, et un orbe renvoyé vaut `gain_reflect`. Rien ne change pour les coups du Fantassin.
 
+### Cour des Astres Morts et observatoire (fil de l'arène)
+
+- **A-01. Observatoire hors des menus.** Godot ne le propose pas non plus ; `-BSMap=astres_morts` l'ouvre (D-14 l'utilise).
+- **A-02. Ordre des arènes : Cour, Cour de jour, Radôme, Fonderie.** La Cour est l'arène par défaut de Godot.
+- **A-03. Points de porte de l'observatoire : les huit points intérieurs.** Ceux du bord tombent dans ses murs, plus proches.
+- **A-04. Pas de dalle gravée là où le relief couvre un point de porte.** Le point reste valable.
+- **A-05. Le socle peut tomber sur l'axe Est pour certaines graines, comme dans Godot** : les boss avancent tout droit et peuvent donc croiser un socle.
+- **A-06. Décor enrichi par rapport à Godot** : galeries voûtées, portail et couloir de forge, statues, flèches, châteaux du vide,
+  anneaux de l'observatoire qui tournent lentement. Aucune collision ajoutée : ce qui bloque reste celui de Godot.
+- **A-07. Observatoire ramené du mauve au gris-bleu** (lune, ambiante, brume, nébuleuse) : le violet est réservé à la Faille.
+- **A-08. Murs à l'ombre éclaircis par un appoint sans ombre ni reflet** (nuit et jour) et des lueurs froides au fond des galeries la nuit. Le ciel seul blanchissait le sol mouillé.
+- **A-09. Désaturation progressive du décor au fil de la partie (1 à 0,72 en 25 minutes) : pas portée.** À reprendre pour toutes les arènes à la fois.
+- **A-10. Distance de sortie du boss donnée par l'arène** (`FBSArenaStage::BossExitM`) ; à défaut, `presentation.json > exit_m`.
+- **A-11. Porte de forge à l'échelle 1, pas 0,76.** Les gestes de l'arrivée (coups, battants, éclats) sont réglés à cette taille dans `Presentation/`.
+  La galerie s'y adapte : le plancher haut s'arrête de part et d'autre du portail, la voûte passe sous un caisson.
+- **A-12. Halo du ciel de nuit du côté de l'astre qui éclaire** (sud-est) : ombres et ciel concordent, et la vraie lune s'y voit. Le croissant du nord est une pièce de l'astrolabe, éclairée plus faiblement.
+- **A-13. Soleil de la Cour de jour à 48° au lieu de 32°** : ombres plus courtes, combat plus lisible. Le point noir du profil de jour est foncé pour cette carte seulement.
+- **A-14. Bord des bassins ondulé et margelle disjointe : à l'œil seulement.** La collision reste celle de Godot, à 5 cm près. L'eau est peinte, elle ne ralentit personne.
+- **A-15. Étoffes sans ombre portée** : elles bougent, et forceraient le recalcul des ombres de toute la galerie à chaque image.
+- **A-16. Décor en maillage procédural (environ 600 000 triangles, sans Nanite).** À convertir en Static Mesh Nanite dans l'éditeur, bloc par bloc, sauf « Relief » qui suit la graine. Attend le PC, avec la mesure du temps d'image.
+  À faire AVANT tout réglage de lumière : sans carte de surface Lumen, ce décor ne rebondit pas la lumière comme dans l'aperçu.
+- **A-17. Le boss suit le sol en sortant de la forge.** Sur la Cour, sa sortie fait 15,7 m au lieu de 7,5 : 7 pas au lieu de 4, même foulée, cadence plus vive (7,2 m/s en moyenne au lieu de 5,3, 9,1 au plus vif), 0,6 s de plus.
+  La Fonderie ne change pas.
+  Il combat au pied de la terrasse (x = 23,6 m), plus sur ses marches.
+  Ce qui est posé sur sa sortie est retiré (voir A-22).
+- **A-18. Reflet de l'astre à 20 %.** Entier, il blanchissait le sol face au sud, à contre-jour.
+- **A-19. Galerie sud : ombre portée par un toit bas et un mur invisibles.** L'intérieur reste à l'ombre, la cour n'est assombrie que sur 3 m.
+- **A-20. Anneaux de l'astrolabe sans ombre portée** : ils tournent, et leur ombre tombe dans le vide.
+- **A-21. Ambiante de jour réchauffée** : le ciel bleu peignait toute la pierre à l'ombre. Des lueurs chaudes sous les voûtes tiennent lieu de rebond.
+- **A-22. Sortie du boss toujours libre, place de combat toujours à 23,6 m.** Socle, fût, estrade ou bassin tiré sur son passage (2,55 m de rayon) est retiré : 9 parties sur 200, le reste du relief est celui de Godot.
+- **A-23. Ciel, brume et pierre de la Cour de jour ramenés du mauve au gris**, comme l'observatoire (A-07) : le violet est réservé à la Faille.
+- **A-24. Astrolabe descendu** (6,5 m au lieu de 15 dans la Cour, 6,5 m au lieu de 12 et 4 m plus loin à l'observatoire) : le croissant se voit depuis la caméra de jeu.
+- **A-25. Dessus des obstacles bas éclaircis**, surtout la nuit : on les distingue du sol en se battant.
+- **A-26. Braseros et astrolabe presque sans reflet sur le sol mouillé** : une tache orange ou cyan au sol se lirait comme une attaque.
+- **A-27. Filets des dalles de porte en bronze gris**, plus en doré : l'or est réservé aux récompenses.
+- **A-28. Socles de l'observatoire au dessus sombre et sans rayons** : clairs et rayonnants, ils passaient pour une zone de danger.
+- **A-29. Eau des bassins où l'on voit le fond** : on y marche, ils ne doivent pas ressembler à des trous mortels.
+- **A-30. La « Nuit Néon » assombrit aussi le ciel de la Cour** et ses lumières d'appoint (`BSMatchNight`, repérés par étiquette).
+
 ### Hub et forge
 
 - **HF-1. La forge s'ouvre avec F, en préparation et entre deux vagues, jamais en combat.** Une carte, un pacte ou une porte à portée garde la touche. Pas de réouverture par la même pression.

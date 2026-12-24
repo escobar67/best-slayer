@@ -81,7 +81,7 @@ void ABSNetGuestGameMode::StartPlay()
 	AGameModeBase::StartPlay();
 	UWorld* World = GetWorld();
 	if (!World) { return; }
-	Arena = BSArenaStage::FindOrSpawn(*World, UGameplayStatics::ParseOption(OptionsString, TEXT("BSMap")));
+	Arena = BSArenaStage::FindOrSpawn(*World, UGameplayStatics::ParseOption(OptionsString, TEXT("BSMap")), GetMatchSeed()); // même relief que l'hôte
 	APlayerController* Player = World->GetFirstPlayerController();
 	ACharacter* Hero = Player ? Cast<ACharacter>(Player->GetPawn()) : nullptr;
 	if (Hero && Arena.IsValid())

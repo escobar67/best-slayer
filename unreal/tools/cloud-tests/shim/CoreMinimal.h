@@ -156,6 +156,8 @@ struct FVector2D
 	double SizeSquared() const { return X * X + Y * Y; }
 	FVector2D GetSafeNormal() const { const double S = Size(); return S < 1e-8 ? FVector2D() : FVector2D(X / S, Y / S); }
 	FVector2D operator-(const FVector2D& O) const { return {X - O.X, Y - O.Y}; }
+	FVector2D operator+(const FVector2D& O) const { return {X + O.X, Y + O.Y}; }
+	FVector2D operator/(double S) const { return {X / S, Y / S}; }
 	static double DotProduct(const FVector2D& A, const FVector2D& B) { return A.X * B.X + A.Y * B.Y; }
 };
 inline const FVector2D FVector2D::ZeroVector = FVector2D();
@@ -171,6 +173,7 @@ public:
 	void AddDefaulted(int32 N = 1) { V.resize(V.size() + N); }
 	[[nodiscard]] T& AddDefaulted_GetRef() { V.emplace_back(); return V.back(); }
 	void Reset() { V.clear(); }
+	void Reserve(int32 N) { V.reserve(static_cast<size_t>(N)); }
 	void Empty() { V.clear(); }
 	void Insert(const T& X, int32 I) { V.insert(V.begin() + I, X); }
 	void RemoveAt(int32 I, int32 Count = 1) { V.erase(V.begin() + I, V.begin() + I + Count); }
