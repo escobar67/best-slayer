@@ -50,7 +50,7 @@ enum class EBSMenuHomePhase : uint8 { Main, Hero, Setup };
 
 /**
  * Accueil (main_menu.gd) : entrées principales, puis choix du héros en pied, puis réglages de la partie.
- * Événements : « launch » (lire GetLaunch), « resume », « tutorial », « hub », « court », « credits », « practice »,
+ * Événements : « launch » (lire GetLaunch), « resume », « versus » (salon du Débordement), « tutorial », « hub », « court », « credits », « practice »,
  * « options », « quit » ; au vestiaire du hub, « wear_hero » (Arg : le héros à porter).
  */
 class BESTSLAYER_API FBSMenuHome : public FBSMenuScreen
@@ -62,6 +62,8 @@ public:
 	bool bWardrobe = false;
 	/** « Rejouer » d'une partie passée : héros, arène et mode viennent du profil, la graine d'ici. */
 	void PresetSeed(const FString& Code) { Launch.SeedText = Code; }
+	/** Entrée qui reçoit le focus à l'ouverture : celle par où le joueur était parti. À appeler avant Resize ; inconnue, elle est ignorée. */
+	void StartOn(const FString& Id) { StartId = Id; }
 
 	EBSMenuHomePhase GetPhase() const { return Phase; }
 	const FBSMenuLaunch& GetLaunch() const { return Launch; }
@@ -90,6 +92,7 @@ private:
 	float PhaseT = 0.f;
 	/** 0 : héros au centre (choix) ; 1 : héros à gauche (réglages). */
 	float Slide = 0.f;
+	FString StartId;
 	int32 HeroIndex = 0;
 	int32 LastHeroIndex = -1;
 	float HeroT = 1.f;
