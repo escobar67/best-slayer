@@ -129,6 +129,7 @@ bool FBSBodyConfig::Load(const FBSFlatJson& Json, const FString& Prefix, const F
 	Num(TEXT("lift_min_legs"), G.LiftMinLegs);
 	Num(TEXT("bob_mult"), G.BobMult);
 	Num(TEXT("width_mult"), G.WidthMult);
+	Num(TEXT("tilt_mult"), G.TiltMult);
 	float Flag = 0.f;
 	Num(TEXT("hover"), Flag);
 	G.bHover = Flag > 0.5f;
@@ -372,6 +373,12 @@ void FBSBodyPose::MixGait(const FBSBodyInput& In, const FBSBodyGaitTable& Gait, 
 	{
 		return;
 	}
+	if (Config.Gait.TiltMult != 1.f)
+	{
+		const double Kept = Config.Gait.TiltMult;
+		Walk[Pelvis].Rot = FBSPoseQuat::Slerp(Skeleton.Rest[Pelvis].Rot, Walk[Pelvis].Rot, Kept);
+		for (const int32 Bone : SpineBones) { Walk[Bone].Rot = FBSPoseQuat::Slerp(Skeleton.Rest[Bone].Rot, Walk[Bone].Rot, Kept); }
+	}
 	// Rebond du bassin mis à l'échelle autour de sa hauteur moyenne
 	if (Config.Gait.BobMult != 1.f)
 	{
@@ -524,11 +531,12 @@ void FBSBodyPose::AimFeet(const FBSBodyInput& In, const FBSBodyGaitTable* Gait, 
 		const FVector Center = Hips.Rotate(Frame.Right * Side + Frame.Forward * Leg.Home) + Path.Rotate(Frame.Forward) * ((bBackward ? -1.0 : 1.0) * G.CenterLegs * Leg.Length);
 		const FVector Walk = Center + Path.Rotate(Frame.Forward) * Reach + Frame.Up * Rise;
 		const FBSPoseQuat Step = FBSPoseQuat::AroundAxis(Frame.Up, Fold * 0.8);
-		const double W = LegWeight;
+		// Les pieds passent à l'allure avant le reste : à mi-poids, un pied posé ne flotte pas entre le sol et celui du clip
+		const double W = BSBodyMath::Smooth01(LegWeight * 2.0);
 		Foot.Want = Foot.Want + (Walk - Foot.Want) * W;
 		Foot.Rot = FBSPoseQuat::Slerp(Foot.Rot, Step * Gait->FootAt(I, Now.Clip), W);
 		Foot.Knee = Foot.Knee + (Step.Rotate(Gait->KneeAt(I, Now.Clip)) - Foot.Knee) * W;
-		if (W > 0.5) { Foot.bContact = Now.bStance; }
+		if (LegWeight > 0.25) { Foot.bContact = Now.bStance; }
 	}
 }
 

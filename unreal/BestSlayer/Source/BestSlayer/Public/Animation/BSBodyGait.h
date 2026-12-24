@@ -49,6 +49,8 @@ struct BESTSLAYER_API FBSBodyGaitConfig
 	/** Rebond du bassin × celui du clip ; écart des pieds × celui du clip. */
 	float BobMult = 1.f;
 	float WidthMult = 1.f;
+	/** Cabrage et roulis du bassin et de la colonne × ceux du clip : un corps qui bondit dans son clip garde ses pattes au sol. */
+	float TiltMult = 1.f;
 	/** Corps qui flotte : jambes du clip telles quelles, à sa vitesse. */
 	bool bHover = false;
 };

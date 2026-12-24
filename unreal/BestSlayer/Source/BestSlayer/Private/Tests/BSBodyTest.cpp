@@ -62,7 +62,8 @@ namespace
 BS_TEST(FBSBodyFeetHoldTest, "BestSlayer.Body.PiedsTenus")
 {
 	const struct { const char* File; const char* Id; double Scale, Speed; } Bodies[] = {
-		{"enm_faucheur_tripo_rig", "faucheur", 1.0, 4.0}, {"enm_tank_tripo_rig", "tank", 1.0, 2.8}, {"bos_contremaitre_robot", "contremaitre", 3.15, 2.8}};
+		{"enm_faucheur_tripo_rig", "faucheur", 1.0, 4.0}, {"enm_tank_tripo_rig", "tank", 1.0, 2.8}, {"bos_contremaitre_robot", "contremaitre", 3.15, 2.8},
+		{"bos_mere_crachat_tripo", "mere_crachat", 1.75, 2.4}, {"bos_grand_recycleur_tripo", "grand_recycleur", 2.1, 1.6}};
 	for (const auto& B : Bodies)
 	{
 		FBodyRig Old = BodyRig(B.File, B.Id, B.Scale, false);
@@ -74,6 +75,37 @@ BS_TEST(FBSBodyFeetHoldTest, "BestSlayer.Body.PiedsTenus")
 			std::printf("  %s, %3.0f images/s : glissement par appui %.1f cm avant, %.1f cm après\n", B.Id, Fps, Before, After);
 			BS_TRUE("le pied glisse au moins huit fois moins", After < Before / 8.0);
 			BS_TRUE("moins de 11 cm, lever et poser compris", After < 11.0);
+		}
+	}
+	// Un pied qui porte touche le sol, à toutes les allures : la mère marchait à 33 cm du sol, le recycleur lent à 25
+	for (const auto& B : Bodies)
+	{
+		for (const double Part : {1.0, 0.5, -0.6})
+		{
+			FBodyRig Rig = BodyRig(B.File, B.Id, B.Scale);
+			Rig.Play("move", true);
+			const FVector V(0.0, B.Speed * Part * 100.0, 0.0);
+			double High = 0.0, Path = 0.0;
+			int Steps = 0;
+			std::vector<FVector> Last(static_cast<size_t>(Rig.Body.GetLegs().Num()));
+			std::vector<bool> Held(Last.size(), false);
+			for (int K = 0; K < 360; ++K)
+			{
+				Rig.Step(1.0 / 60.0, V);
+				for (size_t L = 0; L < Last.size(); ++L)
+				{
+					const bool bNow = Rig.Body.IsStance(static_cast<int32>(L));
+					const FVector T = Rig.Tip(static_cast<int32>(L));
+					if (K > 120 && bNow) { High = FMath::Max(High, T.Z); Steps += Held[L] ? 0 : 1; }
+					if (K > 120 && bNow && Held[L]) { Path += FVector2D(T.X - Last[L].X, T.Y - Last[L].Y).Size(); }
+					Held[L] = bNow;
+					Last[L] = T;
+				}
+			}
+			const double LegCm = Rig.Body.GetLegs()[0].Length * B.Scale;
+			std::printf("  %s à %+.1f m/s : pied qui porte à %.1f cm du sol au plus, glisse de %.1f cm\n", B.Id, B.Speed * Part, High, Path / FMath::Max(Steps, 1));
+			BS_TRUE("un pied qui porte ne flotte pas", High < LegCm * 0.05);
+			BS_TRUE("ni ne glisse", Path / FMath::Max(Steps, 1) < 4.0);
 		}
 	}
 	BS_PASS;
