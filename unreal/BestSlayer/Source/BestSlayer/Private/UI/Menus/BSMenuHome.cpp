@@ -193,7 +193,7 @@ void FBSMenuHome::BuildSetup(TArray<FBSMenuItem>& Out) const
 		FBSMenuItem It = Make(TEXT(""), M.Label, EBSMenuItemKind::Custom,
 			{X + (TileW + Gap) * static_cast<float>(I % 2), 186.f + (TileH + Gap) * static_cast<float>(I / 2), TileW, TileH});
 		It.Id = FString(TEXT("map:")) + M.Id;
-		It.Note = FString(TEXT("Bientôt disponible")) + (M.Tag.IsEmpty() ? FString() : FString(TEXT("  ·  ")) + M.Tag);
+		It.Note = FString(TEXT("Bientôt disponible")) + (M.Tag.IsEmpty() || M.Label.EndsWith(M.Tag) ? FString() : FString(TEXT("  ·  ")) + M.Tag);
 		It.bEnabled = !M.bLocked;
 		It.bOn = M.Id == Launch.Map;
 		Out.Add(It);
