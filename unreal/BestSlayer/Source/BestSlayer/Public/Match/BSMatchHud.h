@@ -60,6 +60,8 @@ public:
 	/** Opacité à suivre par le HUD de progression ; 0 derrière un menu et en fin de partie. */
 	float RunAlpha() const;
 	float GetHudScale() const { return HudScale; }
+	/** Objets ramassés à l'écran (base 1080), que les repères de porte évitent ; largeur nulle : aucun. */
+	void SetFeedBox(const FBSMenuRect& Box) { FeedBox = Box; }
 	bool IsAnnouncing() const { return Wave.Banner().Kind != EBSBannerKind::None; }
 	/** Place de la vie et des capacités (hud.json), et confort choisi par le joueur. */
 	FBSRunHudGaugeLayout GaugeLayout() const;
@@ -207,6 +209,7 @@ private:
 	float AgainS = 0.f;
 	float AgainShare = 0.f;
 	FBSRunHudCrescents Crescents;
+	FBSMenuRect FeedBox;
 	float Covered = 0.f;
 	bool bOfferReserve = true;
 	FString IconHero;

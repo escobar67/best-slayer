@@ -196,6 +196,8 @@ public:
 	int32 GetFinalWave() const { return Tables.Mode.FinalWave; }
 	const FString& GetSpecial() const { return Special; }
 	bool IsRiftWave() const { return bRift; }
+	/** Nom de la vague en cours (Faille, vague spéciale) ; vide hors vague ou pour une vague ordinaire. */
+	FString GetWaveName(const FString& RiftLabel) const;
 	bool IsFinalBoss() const { return bFinalStarted && Stage == EBSWaveStage::Boss; }
 	double GetStageSeconds() const { return StageSeconds; }
 	/** Secondes avant la fin de la vague ; −1 hors d'une vague, et pendant la dernière, que seul le nettoyage termine. */

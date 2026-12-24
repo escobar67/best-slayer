@@ -170,6 +170,11 @@ namespace BSMatchPlay
 	 * Ahead, Right : vers la porte, au sol, dans le repère de la caméra. Aspect : largeur sur hauteur.
 	 */
 	BESTSLAYER_API FVector2D GateEdge(double Ahead, double Right, float Aspect, FVector2D& OutWay);
+	/**
+	 * Place d'un repère rond (centre At, rayon Radius) qui ne couvre pas les objets ramassés : au-dessus d'eux s'il les touchait.
+	 * Mêmes unités partout ; Max.X nul : aucun objet à l'écran.
+	 */
+	BESTSLAYER_API FVector2D AboveFeed(const FVector2D& At, double Radius, const FVector2D& Min, const FVector2D& Max);
 	/** Motif d'une défaite, pour le joueur (`no_lives`, `team_wiped`, `time`, `abandoned`, `boss_missing`). */
 	BESTSLAYER_API FString ReasonText(const FString& Reason);
 }

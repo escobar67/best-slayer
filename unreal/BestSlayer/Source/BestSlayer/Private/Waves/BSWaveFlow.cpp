@@ -92,6 +92,14 @@ double FBSWaveFlow::GetWaveLeft() const
 	return Stage == EBSWaveStage::Wave && Wave < Tables.Mode.FinalWave ? FMath::Max(Tables.WaveDuration - StageSeconds, 0.0) : -1.0;
 }
 
+FString FBSWaveFlow::GetWaveName(const FString& RiftLabel) const
+{
+	if (Stage != EBSWaveStage::Wave) { return FString(); }
+	if (bRift) { return RiftLabel; }
+	const FBSWaveSpecial* Marked = Special.IsEmpty() ? nullptr : Tables.FindSpecial(Special);
+	return Marked != nullptr ? Marked->Label : FString();
+}
+
 double FBSWaveFlow::GetCountdown() const
 {
 	return Stage == EBSWaveStage::Prep || Stage == EBSWaveStage::Break ? Countdown : -1.0;

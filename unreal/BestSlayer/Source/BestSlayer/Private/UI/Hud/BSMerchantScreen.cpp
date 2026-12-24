@@ -122,6 +122,8 @@ void FBSMerchantScreen::PaintRow(IBSMenuCanvas& C, const FBSMenuItem& Item, cons
 	const FBSMenuColor Tone = BSMenuRarity::Color(Row.Rarity);
 	const float Cx = R.X + R.W * 0.5f;
 	C.Glow(R, 28.f, FBSMenuColor{0.f, 0.f, 0.f, 0.5f});
+	// Lueur du choix sous le fond : la carte lue garde son contraste
+	if (Item.Glow > 0.f) { C.Glow(R, 18.f, BSMenuTint::Steel.WithA(0.3f * Item.Glow)); }
 	C.Box(R, StallNight.WithA(0.96f));
 	// Emblème : même image que sur les cartes, dans son cadre, comme sur la fiche
 	const FBSMenuRect Art{R.X + (R.W - ArtH) * 0.5f, R.Y + 26.f, ArtH, ArtH};
@@ -166,7 +168,6 @@ void FBSMerchantScreen::PaintRow(IBSMenuCanvas& C, const FBSMenuItem& Item, cons
 	if (Item.Glow > 0.f)
 	{
 		C.Frame(R, 2.f, BSMenuTint::Steel.WithA(Item.Glow));
-		C.Glow(R, 18.f, BSMenuTint::Steel.WithA(0.16f * Item.Glow));
 	}
 	if (Item.Press > 0.f && !Env.bPhotosensitive) { C.Box(R, StallWhite.WithA(0.1f * Item.Press)); }
 }

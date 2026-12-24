@@ -333,6 +333,8 @@ BS_TEST(FBSWaveFlowRiftTest, "BestSlayer.WavesFull.FlowRift")
 	BS_TRUE("vague de Faille", Rift.RunTo(EBSWaveStage::Wave));
 	Rift.In.bRiftAccepted = false; // lu au début seulement
 	BS_TRUE("Faille", Rift.Flow.IsRiftWave() && !Plain.Flow.IsRiftWave());
+	BS_TRUE("nommée pendant toute la vague", Rift.Flow.GetWaveName(TEXT("VAGUE DE FAILLE")) == FString(TEXT("VAGUE DE FAILLE")));
+	BS_TRUE("vague ordinaire sans nom", !Plain.Flow.GetSpecial().IsEmpty() || Plain.Flow.GetWaveName(TEXT("VAGUE DE FAILLE")).IsEmpty());
 	BS_TRUE("plus d'ennemis", Rift.Flow.GetQueuedCount() > Plain.Flow.GetQueuedCount());
 	BS_EQ("portes de Faille", Rift.Flow.GetOpenGates().Num(), BSWaveGates::Count(1, 1, T, true));
 	Rift.Run(2.0);

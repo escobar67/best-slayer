@@ -1012,6 +1012,24 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 		FRecorder C3(W);
 		BSRunHudSheet::Paint(C3, S, 1.f, false);
 		BS_TRUE("écran propre", Fault(C3, bMain ? "hub_partie_fiche" : (W < 1900.f ? "hub_partie_fiche_4_3" : "hub_partie_fiche_21_9")).IsEmpty());
+		// Bourse pleine de six ressources : chaque usage reste écrit, comme dans Godot
+		for (FBSRunHudResource& R : S.Resources) { R.Count = FMath::Max(R.Count, 7); }
+		S.Resources[0].Count = 9999;
+		TArray<FBSRunHudMutator> Two;
+		Two.Add(S.Mutators[0]);
+		Two.Add(S.Mutators[1]);
+		S.Mutators = Two;
+		BS_EQ("six ressources", S.Resources.Num(), 6);
+		FRecorder Full(W);
+		BSRunHudSheet::Paint(Full, S, 1.f, false);
+		BS_TRUE("fiche pleine propre", Fault(Full, bMain ? "hub_partie_fiche_pleine" : (W < 1900.f ? "hub_partie_fiche_pleine_4_3" : "hub_partie_fiche_pleine_21_9")).IsEmpty());
+		for (const TCHAR* Word : {TEXT("Boutiques"), TEXT("forge."), TEXT("Forge :"), TEXT("Fusion d'objets."), TEXT("Enchantements"), TEXT("Mutations"), TEXT("Événements"), TEXT("Transformations"), TEXT("Mutateurs")})
+		{
+			bool bSeen = false;
+			for (const FRecorder::FLine& L : Full.Lines) { bSeen = bSeen || L.Text.Contains(Word) || L.Text.Contains(BSMenuFormat::Upper(Word)); }
+			BS_TRUE("usage et notes tous écrits", bSeen);
+		}
+		BS_TRUE("les deux mutateurs", Full.HasText(Two[0].Name) && Full.HasText(Two[1].Name) && Full.HasText(S.Forms[0].Name));
 	}
 	// La rangée d'objets et le repère des offres s'arrêtent avant les capacités, à toute largeur et toute taille de HUD
 	for (const float W : {1440.f, 1920.f, 2520.f})
@@ -1227,5 +1245,54 @@ BS_TEST(FBSRunHudStallTest, "BestSlayer.Interface.MerchantStall")
 		BS_TRUE("sortie", S.HasEvent(TEXT("close")));
 	}
 	BS_TRUE("mot de la coop", BSMerchantWords::RarityAndDiscount(TEXT("super_rare"), 0.45) == FString(TEXT("Super rare  ·  −45 %")));
+	BS_PASS;
+}
+
+BS_TEST(FBSRunHudFoeOverHeroTest, "BestSlayer.Interface.FoeBarClearsHero")
+{
+	using namespace BSRunHudTestUtil;
+	FPlay P(TEXT("fantassin"), {});
+	FBSRunHudBoard B;
+	B.Configure(FBSRunHudTuning(), World().Menu.Texts);
+	FBSRunHudView V = HudView(P);
+	V.Hero = FBSMenuRect{900.f, 500.f, 120.f, 250.f};
+	FBSRunHudFoe F;
+	F.Key = 1;
+	F.X = 960.f;
+	F.Y = 560.f;
+	F.Health = 0.5f;
+	V.Foes.Add(F);
+	F.Key = 2;
+	F.X = 1400.f;
+	V.Foes.Add(F);
+	for (int32 I = 0; I < 30; ++I) { B.Update(V, 1.f / 60.f); }
+	BS_NEAR("la barre sur le héros s'efface", B.FoeVeil(1), 0.1f, 0.001f);
+	BS_NEAR("les autres restent pleines", B.FoeVeil(2), 1.f, 0.001f);
+	V.Foes[0].X = 1200.f;
+	B.Update(V, 1.f / 60.f);
+	BS_TRUE("retour en fondu", B.FoeVeil(1) > 0.1f && B.FoeVeil(1) < 0.5f);
+	for (int32 I = 0; I < 30; ++I) { B.Update(V, 1.f / 60.f); }
+	BS_NEAR("puis pleine", B.FoeVeil(1), 1.f, 0.001f);
+	V.Foes[0].X = 960.f;
+	V.Hero = FBSMenuRect{};
+	for (int32 I = 0; I < 30; ++I) { B.Update(V, 1.f / 60.f); }
+	BS_NEAR("héros à terre : rien ne s'efface", B.FoeVeil(1), 1.f, 0.001f);
+
+	// Place du fil d'objets : celle où il se dessine, à toute taille de HUD
+	BS_NEAR("aucun objet", B.FeedBox(1920.f, 1.f).W, 0.f, 0.001f);
+	B.PushItem(BSRunHudFill::Item(*World().Data.Items.Find(TEXT("frenesie")), 1, World().Art));
+	for (const float Zoom : {0.75f, 1.f, 1.25f})
+	{
+		for (int32 I = 0; I < 5; ++I) { B.Update(V, 1.f / 60.f); }
+		const FBSMenuRect Box = B.FeedBox(1920.f, Zoom);
+		FRecorder C(1920.f);
+		B.Paint(C, 1.f, Zoom);
+		bool bInside = false;
+		for (const FRecorder::FLine& L : C.Lines)
+		{
+			if (L.Text == World().Data.Items.Find(TEXT("frenesie"))->Name) { bInside = L.Y > Box.Y && L.Y < Box.Bottom() && L.X < Box.Right(); }
+		}
+		BS_TRUE("le nom est dans la zone", bInside);
+	}
 	BS_PASS;
 }

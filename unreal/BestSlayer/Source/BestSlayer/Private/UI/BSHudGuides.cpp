@@ -27,13 +27,15 @@ namespace BSHudGuidesImpl
 		const FVector Flat = FRotator(0.f, PC.PlayerCameraManager->GetCameraRotation().Yaw, 0.f).UnrotateVector(To);
 		FVector2D Way;
 		const FVector2D Share = BSMatchPlay::GateEdge(Flat.X, Flat.Y, Screen.X / FMath::Max(Screen.Y, 1.f), Way);
-		const FVector2f At(static_cast<float>(Share.X) * Screen.X, static_cast<float>(Share.Y) * Screen.Y);
 		const FVector2f Dir(static_cast<float>(Way.X), static_cast<float>(Way.Y));
 		const FVector2f Side(-Dir.Y, Dir.X);
 		// 1,5 battement par seconde pendant l'annonce, fixe une fois ouverte
 		const float Pulse = G.bAnnounced && !Look.bReduceMotion ? 0.5f + 0.5f * FMath::Sin(Look.Clock * 2.f * PI * 1.5f) : 0.f;
 		const float U = Look.S * 1.5f;
 		const float R = 28.f * U * (1.f + 0.08f * Pulse);
+		// Rayon le plus large du battement et sa pointe : le repère ne tremble pas au bord du fil
+		const FVector2D Spot = BSMatchPlay::AboveFeed(FVector2D(Share.X * Screen.X, Share.Y * Screen.Y), 44.0 * U, Look.FeedMin, Look.FeedMax);
+		const FVector2f At(static_cast<float>(Spot.X), static_cast<float>(Spot.Y));
 		const FLinearColor Tone = WithAlpha(G.Color, (G.bAnnounced ? 0.75f + 0.25f * Pulse : 0.7f) * Look.Alpha);
 		TArray<FVector2f> Disc;
 		TArray<FVector2f> Ring;

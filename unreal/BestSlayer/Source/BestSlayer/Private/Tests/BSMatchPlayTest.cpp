@@ -169,6 +169,18 @@ BS_TEST(FBSMatchPlayGateEdgeTest, "BestSlayer.Match.PlayGateEdge")
 	BS_PASS;
 }
 
+BS_TEST(FBSMatchPlayAboveFeedTest, "BestSlayer.Match.PlayGateAboveFeed")
+{
+	const FVector2D Min(54.0, 716.0);
+	const FVector2D Max(574.0, 782.0);
+	const FVector2D Moved = BSMatchPlay::AboveFeed(FVector2D(123.0, 780.0), 66.0, Min, Max);
+	BS_NEAR("remontée au-dessus du fil", Moved.Y + 66.0, 716.0, 1e-6);
+	BS_NEAR("sans changer de côté", Moved.X, 123.0, 1e-6);
+	BS_NEAR("à droite, rien ne bouge", BSMatchPlay::AboveFeed(FVector2D(1797.0, 780.0), 66.0, Min, Max).Y, 780.0, 1e-6);
+	BS_NEAR("sans objet ramassé, rien ne bouge", BSMatchPlay::AboveFeed(FVector2D(123.0, 780.0), 66.0, FVector2D(0.0, 0.0), FVector2D(0.0, 0.0)).Y, 780.0, 1e-6);
+	BS_PASS;
+}
+
 BS_TEST(FBSMatchPlayThreatTest, "BestSlayer.Match.PlayThreats")
 {
 	const auto Threat = [](FBSMatchThreat::EKind Kind, double X, double Y, float Far)

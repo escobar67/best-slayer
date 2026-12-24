@@ -139,11 +139,12 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-47. Le nom en ligne est facultatif**, 24 caractères au plus. Sans nom : J1 à J4.
 - **D-48. Un ennemi montré par plusieurs joueurs garde une seule marque**, avec tous les noms, et un seul cadre dont les coins se partagent leurs couleurs. Rien ne se pose sur la barre de boss, une annonce ou le viseur ; les marques glissent de 15 px par image au plus.
 - **D-49. En solo, l'étal du marchand s'ouvre en écran, partie en pause**, avec la touche Interagir, comme dans Godot. À plusieurs, rien ne s'arrête : l'étal reste dans le HUD. Après un achat, 0,35 s sans nouvel achat possible : un double appui ne paie pas l'article suivant.
-- **D-50. Le temps restant de la vague s'affiche à côté du temps de partie**, sauf entre deux vagues et à la dernière, qui ne finit pas à l'horloge. Une vague spéciale est nommée.
+- **D-50. Le temps restant de la vague s'affiche sous la ligne de vague** (devant l'horloge quand une barre de boss prend sa place), sauf entre deux vagues et à la dernière, qui ne finit pas à l'horloge. Une vague spéciale ou de Faille est nommée jusqu'à sa fin.
 - **D-51. Les crédits citent Unreal, plus Godot.** Les deux mentions d'Epic sont dans le code (`BSMenuCatalog.cpp`), en anglais et mot pour mot ; `assets/ui/credits.json` reste celui de Godot. Les trois licences de polices se lisent en entier.
 - **D-52. Un fichier de données abîmé ne ferme plus l'accueil** : il est nommé en haut à droite. Le contrôle se fait une fois par lancement.
 - **D-53. « Signaler un bug » n'ouvre qu'une adresse https** ; sans adresse, le bouton n'existe pas, à l'accueil comme en pause.
-- **D-54. L'usage des ressources cède sa place** aux transformations et aux mutateurs quand la fiche est pleine ; le plafond reste.
+- **D-54. L'usage de chaque ressource reste écrit sur la fiche.** Quand la colonne du héros est pleine, les mutateurs, puis les transformations, passent sous la défense. L'usage ne se tait, l'or d'abord, que si tout est plein.
+- **D-55. Une barre d'ennemi qui couvre le héros s'efface à 10 %**, valeurs de `feedback.json > hero_readability.bars`. Une porte signalée au bord de l'écran remonte au-dessus des objets ramassés.
 
 ### Partie, son et PvP
 

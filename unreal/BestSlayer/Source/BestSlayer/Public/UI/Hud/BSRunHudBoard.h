@@ -142,6 +142,8 @@ struct FBSRunHudView
 	TArray<FBSRunHudKeyRow> Keys;
 	TArray<FBSRunHudAlly> Allies;
 	TArray<FBSRunHudFoe> Foes;
+	/** Héros à l'écran (base 1080) ; largeur nulle : à terre ou hors champ. */
+	FBSMenuRect Hero;
 	/** Rien ne se superpose au bas gauche : étal du marchand ouvert, héros à terre… */
 	bool bQuiet = false;
 	/** Des ennemis sont en vie : la rangée d'objets s'efface, elle revient au calme ou à chaque gain. */
@@ -168,6 +170,10 @@ struct FBSRunHudTuning
 	/** Objets portés : secondes à l'écran après un gain ou le dernier ennemi, puis en combat ils s'effacent. */
 	float ItemsHoldS = 4.f;
 	float ItemsFadeS = 0.35f;
+	/** feedback.json > hero_readability.bars : barres d'ennemis qui couvrent le héros. */
+	float HeroMarginPx = 24.f;
+	float FoeFaded = 0.1f;
+	float FoeFadePerS = 8.f;
 };
 
 /** État animé du HUD de progression. */
@@ -195,13 +201,17 @@ public:
 	/** Opacité de l'aide des touches. */
 	float KeysShown() const { return FMath::Clamp(KeysLeft / FMath::Max(KeysFadeS, 0.01f), 0.f, 1.f); }
 	int32 FeedCount() const { return Feed.Num(); }
+	/** Place des objets ramassés à l'écran (base 1080), pour que rien ne s'y pose ; largeur nulle : aucun. */
+	FBSMenuRect FeedBox(float ScreenW, float Zoom) const;
+	/** Opacité de la barre d'un ennemi : elle s'efface quand elle couvre le héros. */
+	float FoeVeil(uint32 Key) const;
 	/** Opacité de la rangée d'objets portés. */
 	float ItemsShown() const { return ItemsAlpha; }
 
 private:
 	struct FFeed { FBSRunHudItem Item; float Age = 0.f; };
 	struct FCounter { FString Id; int32 Count = 0; float Since = 100.f; };
-	struct FTrail { uint32 Key = 0; float Shown = 1.f; float Hold = 0.f; float Since = 100.f; float Last = 1.f; bool bSeen = false; };
+	struct FTrail { uint32 Key = 0; float Shown = 1.f; float Hold = 0.f; float Since = 100.f; float Last = 1.f; float Veil = 1.f; bool bSeen = false; };
 
 	void PaintProgress(IBSMenuCanvas& C) const;
 	void PaintItems(IBSMenuCanvas& C) const;
