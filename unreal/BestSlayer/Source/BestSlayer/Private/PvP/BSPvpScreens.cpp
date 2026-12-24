@@ -838,6 +838,13 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		ForgeWarnIn = Data->Hud.FanalAlertS;
 		GetWorld()->GetSubsystem<UBSForgeSubsystem>()->Warn(Hud->Tr(TEXT("pvp.msg.fanal_hit")));
 	}
+	const bool bForging = IsForging();
+	if (bWasForging && !bForging)
+	{
+		const FString Why = D->Forges().WhyShut();
+		if (!Why.IsEmpty()) { Hud->Feed.Push(TEXT("refusal"), Hud->Tr(Why)); }
+	}
+	bWasForging = bForging;
 	Hud->Update(Dt, *Match, News, Frame);
 	PlaySounds();
 	KeepGuides();

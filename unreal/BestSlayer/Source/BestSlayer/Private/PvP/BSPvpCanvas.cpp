@@ -371,7 +371,7 @@ void BSPvpText::Complete(FBSMenuTexts& Texts)
 		{TEXT("pvp.vitals.offers"), TEXT("cartes à choisir")},
 		{TEXT("pvp.msg.fanal_hit"), TEXT("Votre Fanal est attaqué")},
 		{TEXT("pvp.quit.running"), TEXT("La partie continue pendant ce choix.")},
-		{TEXT("pvp.vitals.forge"), TEXT("forge")},
+		{TEXT("pvp.vitals.forge"), TEXT("Forge")},
 		{TEXT("pvp.forge.away"), TEXT("La forge ne s'ouvre que dans votre moitié")},
 		{TEXT("pvp.forge.hurt"), TEXT("Forge fermée sous les coups : mettez-vous à l'abri")},
 		{TEXT("pvp.quit.stay"), TEXT("continuer")},

@@ -46,6 +46,8 @@ public:
 	bool IsWorthOpening() const { return bWorth; }
 	/** Clé de la phrase à montrer après un refus d'ouvrir ; vide sinon. Lue une fois. */
 	FString TakeWord();
+	/** Clé de la phrase qui dit pourquoi l'écran du joueur vient d'être refermé ; vide s'il l'a fermé lui-même. */
+	FString WhyShut() const;
 
 	// --- Écran du joueur de ce poste ---
 	virtual const FBSPlayerProgress* ForgePlayer() const override { return PlayerOf(LocalSlot); }

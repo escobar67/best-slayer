@@ -733,6 +733,28 @@ BS_TEST(FBSProgressionEconomyTest, "BestSlayer.Progression.RunEconomy")
 	BS_PASS;
 }
 
+BS_TEST(FBSProgressionLootPartyTest, "BestSlayer.Progression.LootSharedByTeam")
+{
+	using namespace BSProgressionTestUtil;
+	// Débordement : quatre combattants, mais un ennemi ne paie que les deux de sa moitié
+	const auto Rolled = [](int32 Players, int32 Party)
+	{
+		FBSRunProgression Run(Data());
+		Run.Begin(5, TEXT("debordement"));
+		for (int32 Slot = 1; Slot <= Players; ++Slot) { Run.AddPlayer(Slot, TEXT("fantassin")); }
+		Run.LootParty = Party;
+		int32 Sum = 0;
+		for (int32 I = 0; I < 200; ++I)
+		{
+			for (const FBSResourceAmount& R : Run.RollDrops(1, TEXT("normal"), 3)) { Sum += R.Amount; }
+		}
+		return Sum;
+	};
+	BSP_EQ(Rolled(4, 2), Rolled(2, 0));
+	BSP_TRUE(Rolled(4, 2) > Rolled(4, 0));
+	BS_PASS;
+}
+
 BS_TEST(FBSProgressionPreviewTest, "BestSlayer.Progression.CardPreview")
 {
 	using namespace BSProgressionTestUtil;

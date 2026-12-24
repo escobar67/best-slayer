@@ -135,6 +135,8 @@ private:
 	float DownFor = 0.f;
 	/** Avant la prochaine alerte du Fanal sur l'écran de la forge. */
 	float ForgeWarnIn = 0.f;
+	/** L'écran du Forgeron était ouvert à l'image d'avant : refermé par un coup, il dit pourquoi. */
+	bool bWasForging = false;
 	bool bDownOpened = false;
 	bool bQuitAsk = false;
 	bool bQuitYes = false;

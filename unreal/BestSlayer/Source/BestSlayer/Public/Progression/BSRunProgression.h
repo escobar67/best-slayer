@@ -171,9 +171,9 @@ public:
 	/** Crédite ; le surplus au plafond devient de l'XP. */
 	FBSGrantResult Grant(int32 Slot, const TArray<FBSResourceAmount>& Gains);
 	bool Spend(int32 Slot, const TArray<FBSResourceAmount>& Costs, FString* OutReason = nullptr);
-	/** Butin d'une source pour ce joueur, sans le créditer (flux « drops » du joueur). */
 	/** Joueurs qui se partagent le butin d'un même ennemi ; 0 : tous (coop). Le Débordement donne la taille d'une équipe. */
 	int32 LootParty = 0;
+	/** Butin d'une source pour ce joueur, sans le créditer (flux « drops » du joueur). */
 	TArray<FBSResourceAmount> RollDrops(int32 Slot, const FString& Source, int32 Wave, const FString& Affix = FString());
 
 private:

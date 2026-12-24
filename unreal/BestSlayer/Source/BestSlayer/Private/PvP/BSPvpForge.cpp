@@ -229,8 +229,13 @@ bool FBSPvpForge::AskForge(const FString& Request)
 void FBSPvpForge::SayForge(const FString& Text)
 {
 	// « Entre les vagues » serait faux ici : le HUD dit la vraie raison
+	Word = WhyShut();
+}
+
+FString FBSPvpForge::WhyShut() const
+{
 	const FSeat* Mine = Find(LocalSlot);
-	Word = Mine ? BSPvpForgeRules::WhyClosed(Mine->Seen, Cfg) : FString();
+	return Mine ? BSPvpForgeRules::WhyClosed(Mine->Seen, Cfg) : FString();
 }
 
 FString FBSPvpForge::TakeWord()

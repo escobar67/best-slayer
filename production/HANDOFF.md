@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **forge dans les moitiés du Débordement** (V-61 à V-63, V-48 remplacée). Règles pures
+  `BSPvpForgeRules`, forges des quatre combattants `FBSPvpForge` (`ABSPvpDirector::Forges()`), réglages `Data/pvp_forge.json`. L'écran est celui du solo, ouvert
+  en temps réel (`UBSMenuSubsystem::OpenGuest(..., bLive)`). Butin par équipe : `FBSRunProgression::LootParty`, `UBSProgressionSubsystem::DropLoot`.
+  Tests : `run.sh pvp menus hub_forge progression`. **Attend le PC** : MSVC, ouverture en plein combat (souris, curseur rendu, héros immobile), rythme de l'or.
+  Reste : l'invité en ligne lit `StateOf`, `AccessOf`, `StampOf` et demande par `Ask` (fil réseau).
 - 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **lisibilité du Débordement et écran de fin en scène** (V-55 à V-60 ; écarts U62, U64,
   U65, E60, H61, V60). Contour d'équipe (`BSPvpTeamOutline`, matériau `M_AaaTeamOutline` de `setup_aaa_materials.py`), auteur réel des mises à terre,
   duel à toute portée, vouvoiement, flèche du Fanal attaqué, arrivée du mini-boss à la couleur de l'envoyeur, scène de fin (`BSPvpEndShow` pur, `BSPvpEndStage`,
