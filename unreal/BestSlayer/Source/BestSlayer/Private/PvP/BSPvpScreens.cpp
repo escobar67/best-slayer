@@ -70,6 +70,9 @@ namespace BSPvpScreensImpl
 		}
 		return -1;
 	}
+	/** Durée d'un clic de stick volontaire (s). */
+	constexpr float SendsHoldS = 0.3f;
+	bool IsStickClick(const FKey& Key) { return Key == EKeys::Gamepad_LeftThumbstick || Key == EKeys::Gamepad_RightThumbstick; }
 	/** Ouvre la réserve, puis prend la carte choisie (action `open_offer`). */
 	bool IsOffer(const FKey& Key) { return UBSInputBinder::IsKeyOf(Key, TEXT("open_offer")); }
 	bool IsReroll(const FKey& Key) { return UBSInputBinder::IsKeyOf(Key, TEXT("offer_reroll")); }
@@ -254,7 +257,12 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 	}
 	if (UBSInputBinder::IsKeyOf(Key, TEXT("pvp_sends")))
 	{
-		if (!bRepeat)
+		// Un clic de stick part tout seul en plein combat : pour ouvrir, il se tient ; pour fermer, un appui suffit
+		if (BSPvpScreensImpl::IsStickClick(Key) && !Hud->IsMenuOpen())
+		{
+			if (!bRepeat) { SendsHeldS = 0.f; }
+		}
+		else if (!bRepeat)
 		{
 			// Le menu et la bande occupent la même place : l'un chasse l'autre
 			CloseBand();
@@ -499,6 +507,7 @@ bool UBSPvpHudWidget::TakeBandKey(const FKey& Key, bool bRepeat)
 void UBSPvpHudWidget::ReleaseKey(const FKey& Key)
 {
 	if (Smithy && Smithy->IsOpen() && UBSInputBinder::IsKeyOf(Key, TEXT("interact"))) { Smithy->Press(Key.IsGamepadKey() ? EBSPvpForgeKey::HoldUp : EBSPvpForgeKey::HoldUpClose); }
+	if (BSPvpScreensImpl::IsStickClick(Key)) { SendsHeldS = -1.f; }
 	if (Band && BSPvpScreensImpl::IsReroll(Key)) { Band->Press(EBSPvpBandKey::RerollUp); }
 }
 
@@ -976,10 +985,18 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		AskQuit(false);
 		CloseBand();
 		CloseForge();
+		SendsHeldS = -1.f;
 		Hud->OpenMenu(false);
 	}
 	else
 	{
+		if (SendsHeldS >= 0.f && (SendsHeldS += InDeltaTime) >= BSPvpScreensImpl::SendsHoldS)
+		{
+			SendsHeldS = -1.f;
+			CloseBand();
+			CloseForge();
+			Hud->OpenMenu(true);
+		}
 		TickBand(*Me, Dt);
 		TickForge(Dt);
 	}
@@ -993,6 +1010,7 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	ReadPlayers(Frame, Dt);
 	Frame.bPad = ArePadKeys();
 	Frame.MenuKey = BSPvpScreensImpl::KeyName(TEXT("pvp_sends"), Frame.bPad, Frame.bPad ? TEXT("L3") : TEXT("B"));
+	if (Frame.bPad && (Frame.MenuKey == TEXT("L3") || Frame.MenuKey == TEXT("R3"))) { Frame.MenuKey = Hud->TrF(TEXT("pvp.forge.held"), {{TEXT("key"), Frame.MenuKey}}); }
 	if (const std::string Send = BSPvpForgeRules::AcceptKey(BSPvpScreensImpl::MappedKeys()); !Frame.bPad && Send != "Enter") { Frame.SendKey = BSSettingsModel::LabelOf(Send); }
 	Frame.AffixLabels = Data->Affixes;
 	if (const ABSBossBase* Boss = SeenBoss.Get()) { Frame.BossName = Boss->GetBossData().Name; }
