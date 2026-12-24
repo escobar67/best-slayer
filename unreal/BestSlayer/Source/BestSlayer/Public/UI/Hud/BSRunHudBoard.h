@@ -62,7 +62,17 @@ struct FBSRunHudResource
 	FString Icon;
 	FString Label;
 	int32 Count = 0;
+	/** Plafond du portefeuille et à quoi elle sert (fiche seulement). */
+	int32 Cap = 0;
+	FString Usage;
 	FBSMenuColor Color;
+};
+
+/** Une ligne de l'aide des touches : « Dash », « Maj ». */
+struct FBSRunHudKeyRow
+{
+	FString Label;
+	TArray<FString> Keys;
 };
 
 /** Un objet ou un augment porté. */
@@ -125,8 +135,15 @@ struct FBSRunHudView
 	/** Offres en réserve et touche pour les ouvrir. */
 	int32 Offers = 0;
 	FString OfferKey;
+	/** Parmi elles, récompenses de boss ; et relances qu'il reste au joueur (−1 : inconnu). */
+	int32 BossOffers = 0;
+	int32 Rerolls = -1;
+	/** Aide des touches, d'après les réglages du joueur ; montrée tant que ShowKeys court. */
+	TArray<FBSRunHudKeyRow> Keys;
 	TArray<FBSRunHudAlly> Allies;
 	TArray<FBSRunHudFoe> Foes;
+	/** Héros à l'écran (base 1080) ; largeur nulle : à terre ou hors champ. */
+	FBSMenuRect Hero;
 	/** Rien ne se superpose au bas gauche : étal du marchand ouvert, héros à terre… */
 	bool bQuiet = false;
 	/** Des ennemis sont en vie : la rangée d'objets s'efface, elle revient au calme ou à chaque gain. */
@@ -153,6 +170,10 @@ struct FBSRunHudTuning
 	/** Objets portés : secondes à l'écran après un gain ou le dernier ennemi, puis en combat ils s'effacent. */
 	float ItemsHoldS = 4.f;
 	float ItemsFadeS = 0.35f;
+	/** feedback.json > hero_readability.bars : barres d'ennemis qui couvrent le héros. */
+	float HeroMarginPx = 24.f;
+	float FoeFaded = 0.1f;
+	float FoeFadePerS = 8.f;
 };
 
 /** État animé du HUD de progression. */
@@ -175,20 +196,30 @@ public:
 	/** Niveau et part d'XP affichés (la barre rattrape la vraie valeur). */
 	int32 ShownLevel() const { return FMath::FloorToInt(Shown + 1.0e-4f); }
 	float ShownXp() const { return FMath::Clamp(Shown - static_cast<float>(ShownLevel()), 0.f, 1.f); }
+	/** Aide des touches des premières parties (hud.json > controls_hint) : S secondes de jeu, puis un fondu. */
+	void ShowKeys(float S, float FadeS, float Top);
+	/** Opacité de l'aide des touches. */
+	float KeysShown() const { return FMath::Clamp(KeysLeft / FMath::Max(KeysFadeS, 0.01f), 0.f, 1.f); }
 	int32 FeedCount() const { return Feed.Num(); }
+	/** Place des objets ramassés à l'écran (base 1080), pour que rien ne s'y pose ; largeur nulle : aucun. */
+	FBSMenuRect FeedBox(float ScreenW, float Zoom) const;
+	/** Opacité de la barre d'un ennemi : elle s'efface quand elle couvre le héros. */
+	float FoeVeil(uint32 Key) const;
 	/** Opacité de la rangée d'objets portés. */
 	float ItemsShown() const { return ItemsAlpha; }
 
 private:
 	struct FFeed { FBSRunHudItem Item; float Age = 0.f; };
 	struct FCounter { FString Id; int32 Count = 0; float Since = 100.f; };
-	struct FTrail { uint32 Key = 0; float Shown = 1.f; float Hold = 0.f; float Since = 100.f; float Last = 1.f; bool bSeen = false; };
+	struct FTrail { uint32 Key = 0; float Shown = 1.f; float Hold = 0.f; float Since = 100.f; float Last = 1.f; float Veil = 1.f; bool bSeen = false; };
 
 	void PaintProgress(IBSMenuCanvas& C) const;
 	void PaintItems(IBSMenuCanvas& C) const;
 	void PaintOffer(IBSMenuCanvas& C, float X, float BaselineY) const;
 	void PaintFeed(IBSMenuCanvas& C) const;
-	void PaintAllies(IBSMenuCanvas& C) const;
+	/** Coéquipiers ; renvoie le bas de leur pile. */
+	float PaintAllies(IBSMenuCanvas& C) const;
+	void PaintKeys(IBSMenuCanvas& C, float Y) const;
 	float SinceCount(const FString& Id) const;
 
 	FBSRunHudTuning Tuning;
@@ -204,6 +235,9 @@ private:
 	float ItemsHold = 0.f;
 	float ItemsAlpha = 1.f;
 	int32 OverflowXp = 0;
+	float KeysLeft = 0.f;
+	float KeysFadeS = 0.6f;
+	float KeysTop = 96.f;
 	TArray<FFeed> Feed;
 	TArray<FCounter> Counters;
 	TArray<FCounter> ItemCounts;

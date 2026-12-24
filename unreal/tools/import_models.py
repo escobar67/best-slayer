@@ -520,7 +520,7 @@ def main():
             continue
         # Un modèle en échec n'arrête pas les suivants : l'erreur est nommée dans le rapport (contrôle AAA R29).
         try:
-            import_one(model, source, destination, entry)
+            import_one(model, source, destination, entry, report["errors"])
         except Exception as error:  # noqa: BLE001 — nommé dans le rapport, l'import continue
             entry["error"] = "import en échec : {}".format(error)
             entry["verdict"] = "erreur"
@@ -536,13 +536,15 @@ def main():
         unreal.log_error("Best Slayer : import en échec pour " + ", ".join(e.split(" :")[0] for e in report["errors"]))
 
 
-def import_one(model, source, destination, entry):
-    """Importe un modèle, LOD, contrôles ; remplit entry (rapport)."""
+def import_one(model, source, destination, entry, errors):
+    """Importe un modèle, LOD, contrôles ; remplit entry (rapport). errors : ce qui a manqué sans arrêter l'import."""
     import_glb(source, destination, model)
     entry["renommages"] = tidy_names(model, destination)
     entry["lods"] = make_lods(destination, int(model.get("lods", LOD_COUNT)))
     if model.get("nanite"):
         entry["nanite"] = make_nanite(destination)
+        if isinstance(entry["nanite"], str):
+            errors.append("{} : Nanite, {}".format(model["id"], entry["nanite"]))
     for path in unreal.EditorAssetLibrary.list_assets(destination, recursive=True, include_folder=False):
         asset = unreal.load_asset(str(path))
         if asset:

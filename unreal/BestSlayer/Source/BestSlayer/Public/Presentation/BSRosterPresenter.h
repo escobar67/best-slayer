@@ -58,7 +58,7 @@ private:
 	void Swing(int32 Step, bool bPause, const TArray<int32>& Phases);
 	void Flush();
 	void Hurt(AActor* Attacker, const FVector& PushWorld, float KnockbackMS);
-	void Struck(AActor* Target, const FVector& Direction, bool bHeavy) const;
+	void Struck(AActor* Target, const FVector& Direction, bool bHeavy, bool bArea, FName Tag) const;
 	void LoadProps(FName ModelId);
 	UStaticMeshComponent* AddProp(const FString& Path);
 	void PlaceProp(int32 Index, const FVector& Center, const FRotator& Facing, float Scale);

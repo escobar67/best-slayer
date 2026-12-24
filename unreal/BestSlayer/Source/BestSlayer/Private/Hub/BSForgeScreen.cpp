@@ -636,24 +636,36 @@ void FBSForgeScreen::PaintSparks(IBSMenuCanvas& C, float X, float Y) const
 	{
 		return;
 	}
-	// Gerbe de forgeron : lancée vers le haut et les côtés, elle retombe ; chaque étincelle laisse un trait qui s'éteint
-	for (int32 I = 0; I < 44; ++I)
+	// Gerbe de forgeron : lancée vers le haut et les côtés, elle retombe ; chaque étincelle est un trait couché sur sa course,
+	// long quand elle file, court quand elle ralentit, plus vif à la tête
+	for (int32 I = 0; I < 64; ++I)
 	{
-		const float Life = 0.35f + 0.55f * Scatter(I, 1);
+		const float Life = 0.30f + 0.60f * Scatter(I, 1);
 		if (Age > Life) { continue; }
 		const float Way = Scatter(I, 2) * 2.f - 1.f;
-		const float Vx = Way * 520.f;
-		const float Vy = -(240.f + 620.f * Scatter(I, 3)) * (1.f - 0.45f * FMath::Abs(Way));
+		const float Vx = Way * 760.f;
+		const float Vy = -(300.f + 980.f * Scatter(I, 3)) * (1.f - 0.45f * FMath::Abs(Way));
 		const float K = Age / Life;
-		const float Size = 1.6f + 1.6f * Scatter(I, 4);
+		const float Size = 1.0f + 1.1f * Scatter(I, 4);
 		const FBSMenuColor Tint = K < 0.35f ? Mix(HotWhite, Ember, K / 0.35f) : Ember;
-		for (int32 Trail = 0; Trail < 6; ++Trail)
+		auto Where = [=](float At) { return FBSMenuPoint{X + Vx * At, Y + Vy * At + 1150.f * At * At}; };
+		// Aiguille : renflée derrière la tête, effilée jusqu'au bout de la traîne ; un cœur clair, plus court, par-dessus
+		auto Needle = [&](float Back, float Half, const FBSMenuColor& Color)
 		{
-			const float At = Age - 0.007f * static_cast<float>(Trail);
-			if (At < 0.f) { break; }
-			const float Fade = 1.f - static_cast<float>(Trail) / 6.f;
-			C.Box({X + Vx * At, Y + Vy * At + 780.f * At * At, Size * (0.5f + 0.5f * Fade), Size}, Tint.WithA((1.f - K * K) * Fade));
-		}
+			const FBSMenuPoint Head = Where(Age);
+			const FBSMenuPoint Tail = Where(FMath::Max(Age - Back, 0.f));
+			const float Dx = Head.X - Tail.X;
+			const float Dy = Head.Y - Tail.Y;
+			const float Long = FMath::Sqrt(Dx * Dx + Dy * Dy);
+			if (Long < 1.f) { return; }
+			const float Nx = -Dy / Long * Half;
+			const float Ny = Dx / Long * Half;
+			const FBSMenuPoint Belly{Head.X - Dx * 0.18f, Head.Y - Dy * 0.18f};
+			C.Poly({Head, {Belly.X + Nx, Belly.Y + Ny}, Tail, {Belly.X - Nx, Belly.Y - Ny}}, Color);
+		};
+		const float Seen = 1.f - K * K;
+		Needle(0.060f, Size, Tint.WithA(0.85f * Seen));
+		Needle(0.026f, Size * 0.55f, HotWhite.WithA(Seen * (1.f - 0.6f * K)));
 	}
 }
 
@@ -686,7 +698,9 @@ void FBSForgeScreen::PaintWeapon(IBSMenuCanvas& C, const FLayout& L) const
 		const float Turn = Env.bReduceMotion ? 0.5f : 0.5f + 0.5f * FMath::Sin(Time * 3.14159f / SwayS);
 		const float At = Turn * static_cast<float>(Frames - 1);
 		const int32 First = FMath::Min(FMath::FloorToInt(At), Frames - 1);
-		const float Part = At - static_cast<float>(First);
+		// Fondu bref au milieu : deux poses à moitié mêlées dédoublent le contour
+		const float Mid = FMath::Clamp((At - static_cast<float>(First) - 0.3f) / 0.4f, 0.f, 1.f);
+		const float Part = Mid * Mid * (3.f - 2.f * Mid);
 		const float H = 520.f;
 		const float W = H * 340.f / 480.f;
 		const FBSMenuRect R{MidX - W * 0.5f, L.Show.Y + 6.f + Float + Jolt, W, H};

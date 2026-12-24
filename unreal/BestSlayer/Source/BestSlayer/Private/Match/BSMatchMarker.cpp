@@ -1,6 +1,7 @@
 #include "Match/BSMatchMarker.h"
 #include "Match/BSMatchBlocks.h"
 
+#include "Audio/BSAudioSubsystem.h"
 #include "BSMatchShapes.h"
 #include "Combat/BSEnemyHit.h"
 #include "Components/BoxComponent.h"
@@ -14,6 +15,7 @@
 #include "Engine/World.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
+#include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSAaaRift.h"
 #include "Vfx/BSVfxWorld.h"
 
@@ -113,7 +115,10 @@ ABSMatchMarker* ABSMatchMarker::Drop(UWorld& World, EBSMatchMark InKind, const F
 	Mark->Model = InModel;
 	Mark->FinishSpawning(Xf);
 	Mark->Color = bRift ? MatchRift : MatchCold;
+	Mark->bRiftBorn = bRift;
 	Mark->Build();
+	if (InKind == EBSMatchMark::Spawn) { Mark->Announce(FString()); }
+	if (InKind == EBSMatchMark::Rift) { UBSAudioSubsystem::Hum(Mark, TEXT("portal_hum")); }
 	return Mark;
 }
 
@@ -267,7 +272,7 @@ void ABSMatchMarker::Build()
 		Light->SetRelativeLocation(FVector(20, 0, 90));
 		break;
 	case EBSMatchMark::Spawn:
-		// Acier froid ; violet pour une vague de Faille seulement (couleur posée par Drop)
+		// Couleur du genre d'attaque (Announce) ; violet pour une vague de Faille seulement
 		// Trois éclats inégaux : hauteur réglée par Tick selon le temps qui reste
 		Put(Form(MatchForm::Cone), FVector(0, 0, 75), FVector(26, 26, 150), FRotator(4, 0, -5), Color, 9.f);
 		Put(Form(MatchForm::Cone), FVector(24, 26, 46), FVector(17, 17, 92), FRotator(-9, 0, 11), Color, 7.f);
@@ -491,12 +496,25 @@ void ABSMatchMarker::Tint(const FLinearColor& InColor)
 	for (FShade& Shade : Shades) { Shade.Color = Color; }
 }
 
+void ABSMatchMarker::Announce(const FString& TypeId)
+{
+	AnnounceTint(BSVfxDanger::Arrival(TypeId));
+}
+
+void ABSMatchMarker::AnnounceTint(const FLinearColor& Raw)
+{
+	Arrival = Raw;
+	if (!bRiftBorn) { Tint(BSVfxDanger::Seen(Raw)); }
+}
+
 void ABSMatchMarker::Leave(float FadeS)
 {
 	if (FadeLeft < 0.f)
 	{
 		FadeTime = FMath::Max(FadeS, 0.01f);
 		FadeLeft = FadeTime;
+		// Le bourdonnement s'éteint avec l'image, un peu avant : le repère emporte sa boucle en partant
+		UBSAudioSubsystem::EndHum(this, FadeTime * 0.85f);
 	}
 }
 

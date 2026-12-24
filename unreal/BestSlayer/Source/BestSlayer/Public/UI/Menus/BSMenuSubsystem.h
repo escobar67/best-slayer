@@ -57,10 +57,14 @@ public:
 
 	void OpenHome(EBSMenuHomePhase Phase = EBSMenuHomePhase::Main);
 	void OpenPause();
+	/** Échap ou Start devant les cartes : la pause passe par-dessus, elles restent telles quelles dessous. */
+	void OpenPauseOverCards();
 	void OpenEnd(bool bWon, const FString& Cause = FString());
 	void Open(EBSMenuScreenKind Kind);
 	void CloseAll();
 	bool IsMenuOpen() const { return Stack.Num() > 0; }
+	/** La touche de cette action vient de fermer un écran et reste tenue : sa répétition n'est pas un nouvel appui. */
+	bool IsHeldSinceClose(const TCHAR* Action) const;
 	/** Curseur que le dernier menu rendra en se fermant ; l'écran des cartes le corrige s'il s'ouvre ou se ferme dessous. */
 	bool GetCursorBefore() const { return bCursorBefore; }
 	void SetCursorBefore(bool bShown) { bCursorBefore = bShown; }
@@ -206,6 +210,8 @@ private:
 	void GoToHub();
 	void OpenTraining(bool bPractice);
 	void OpenVersus();
+	/** « Cour des Astres Morts » : duel d'essai contre l'Astrarique dans l'observatoire. */
+	void OpenCourt();
 	void SayHomeNotice();
 	float StageEnd();
 	void TickHub();

@@ -401,6 +401,16 @@ float r = length(G.xz);
 // usure large : passages polis et plaques sombres, hors du centre où l'on se bat
 float worn = smoothstep(0.32, 0.68, 0.6 * Texture2DSample(Mac, MacSampler, G.zx / 29.0 + float2(0.61, 0.17)).r + 0.4 * m_mid);
 col *= lerp(1.0, lerp(0.66, 1.16, worn), Patch * smoothstep(5.0, 14.0, r));
+// de jour, le sol couvre la moitié de l'image : grandes plages délavées ou encrassées, dalles changées, poussière claire
+float sweep_a = Texture2DSample(Mac, MacSampler, G.xz / 47.0 + float2(0.21, 0.83)).r;
+float sweep_b = Texture2DSample(Mac, MacSampler, G.zx / 17.0 + float2(0.47, 0.09)).b;
+float chip = 0.9 * (height - 0.5) - 0.25 * joint + 0.7 * (rd.fbm(float3(G.x * 0.9, 2.0, G.z * 0.9)) - 0.5);   // le bord suit les dalles et s'effrite : jamais une tache ronde
+float plage = smoothstep(0.2, 0.8, 0.6 * sweep_a + 0.4 * sweep_b + chip);
+float drain = rd.fbm(float3(G.x * 0.10 + G.z * 0.07, 5.0, G.z * 0.55 - G.x * 0.38));   // coulées de pluie en biais
+// la teinte porte l'écart, pas la valeur : une plage sombre se lirait comme une ombre portée et cacherait celle des combattants
+float3 aged = lerp(float3(0.83, 0.90, 0.86), float3(1.18, 1.09, 0.95), plage);
+col *= lerp(float3(1.0, 1.0, 1.0), aged * lerp(0.90, 1.05, smoothstep(0.38, 0.56, drain + 0.25 * chip)), Vary);
+col = lerp(col, DUST_C * Tint * (0.75 + 0.5 * m_mid), Vary * 0.5 * smoothstep(0.5, 1.0, plage) * smoothstep(0.35, 0.75, sweep_b + chip) * (1.0 - 0.5 * joint));
 float edge = smoothstep(DustEdge, DustEdge + 8.0, max(abs(G.x), abs(G.z)));
 col = lerp(col, DUST_C * Tint * (0.6 + 0.4 * m_mid) * 0.5, edge * 0.35 * smoothstep(0.3, 0.7, m_mid));
 // humidité : film diffus et flaques dans les creux des dalles, loin du centre ; fond des bassins
@@ -512,7 +522,8 @@ BODY_WINDOW = """
 float id = rd.noise(floor(G * 0.35) * 7.1);
 float beat = 1.0 + 0.12 * sin(TimeS * (2.0 + 3.0 * id) + id * 40.0) * step(0.55, id);
 float3 col = float3(0.03, 0.02, 0.015);
-emit = Glow * Gain * lerp(0.45, 1.2, id) * beat;
+float rose = step(shade, 0.1);   // vitrail de la rosace : une valeur par verre, teinte de lune éteinte et non de feu
+emit = lerp(Glow * lerp(0.45, 1.2, id) * beat, float3(0.60, 0.64, 0.70), rose) * Gain * saturate(shade * 2.0);
 float tex_r = 0.6;
 float metal = 0.0;
 float3 tilt = float3(0.0, 0.0, 0.0);
@@ -886,7 +897,7 @@ def build_materials(arena, waves, grade, render):
                     {"Tile": st["tile_m"], "Value": st["stone_value"], "AoStrength": st["ao_strength"], "JointLevel": st["joint_level"], "JointDark": st["joint_dark"],
                      "JointRough": st["joint_rough"], "WearLevel": st["wear_level"], "WearPolish": st["wear_polish"], "Relief": st["normal_strength"],
                      "Wet": 0.55, "WetRough": 0.22, "WetCenter": wet["center"], "WetInner": wet["inner"], "WetOuter": wet["outer"],
-                     "CenterDark": 0.82, "CenterRadius": 16.0, "DustEdge": 22.0, "Patch": 0.25},
+                     "CenterDark": 0.82, "CenterRadius": 16.0, "DustEdge": 22.0, "Patch": 0.25, "Vary": 0.0},
                     {"Tint": (0.82, 0.83, 0.85)}, {"A": "SolA", "Nm": "SolN", "R": "SolR", "O": "SolO", "Hm": "SolH", "Mac": "Bruit"})
     metal = surface("M_Cour_Metal", BODY_METAL, {"Rough": 0.5, "Metal": 0.75, "Wear": 0.5, "GlowGain": 0.0},
                     {"Tint": (0.32, 0.25, 0.17), "Patina": (0.24, 0.29, 0.27), "Glow": (1.0, 0.65, 0.35)}, glow=True)
@@ -915,7 +926,7 @@ def build_materials(arena, waves, grade, render):
         def make(name, parent, scalars=None, vectors=None, keep_sat=True):
             make_instance("{}_{}".format(place, name), parent, dict(sat, **(scalars or {})) if keep_sat else scalars, vectors)
 
-        make("Sol", floor, {"Value": st["stone_value"] * (1.0 if lit else 1.45), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.8}, {"Tint": look["floor_tint"]})
+        make("Sol", floor, {"Value": st["stone_value"] * (1.0 if lit else 1.45), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.35, "Vary": 0.0 if lit else 1.0}, {"Tint": look["floor_tint"]})
         pale, mid = look["stone_pale_tint"], look["stone_mid_tint"]
         edge = 1.7 if lit else 0.2
         if not lit:   # les teintes de Godot tirent sur le mauve
@@ -937,7 +948,7 @@ def build_materials(arena, waves, grade, render):
         make("Lointain", far, {"MistGain": 0.18 if lit else 0.6}, {"Tint": look["far"], "Mist": look["fog"]})
         make("Braise", furnace)
         make("Fenetre", window, {"Gain": {"Nuit": 2.2, "Jour": 0.35, "Obs": 1.3}[place]})
-        make("Lune", moon, {"Gain": 0.4 if lit else 0.0}, None if lit else {"Tint": (0.42, 0.43, 0.44)})
+        make("Lune", moon, {"Gain": 0.4 if lit else 0.1}, None if lit else {"Tint": (0.8, 0.8, 0.78)})
         for name, parent in sprites.items():
             make(name, parent, keep_sat=False)
         make("Brume", mist, {"Density": 0.75 if lit else 0.6},

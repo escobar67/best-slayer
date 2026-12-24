@@ -167,8 +167,8 @@ private:
 };
 
 /**
- * Tableau des records : maîtrise, totaux, objectifs, dernières parties. Événements : « replay_run » et « copy_seed »
- * (Arg : rang de la ligne), « close ».
+ * Tableau des records, en deux onglets : progression (maîtrise, titre, objectifs en cours, dernières parties) et statistiques
+ * (totaux, tableau par héros). Événements : « replay_run » et « copy_seed » (Arg : rang de la ligne), « next_title », « close ».
  */
 class BESTSLAYER_API FBSMenuRecords : public FBSMenuScreen
 {
@@ -178,9 +178,13 @@ public:
 	/** « Copié » s'affiche ce temps, puis redevient « Copier ». */
 	static constexpr float CopiedS = 1.5f;
 	FBSMenuRecords(const FBSMenuCatalog& InCatalog, const FBSMenuProfile& InProfile) : FBSMenuScreen(InCatalog.Texts), Catalog(InCatalog), Profile(InProfile) {}
+	/** Profil changé pendant que l'écran est ouvert (titre porté) : focus et onglet restent. */
+	void SetProfile(const FBSMenuProfile& Fresh) { Profile = Fresh; Rebuild(); }
+	int32 GetTab() const { return Tab; }
 
 protected:
 	virtual void Rebuild() override;
+	virtual bool OnInput(EBSMenuInput In) override;
 	virtual void OnTick(float Dt) override;
 	virtual void OnAccept(const FBSMenuItem& Item) override;
 	virtual void OnBack() override { Sound(EBSMenuSound::Back); Emit(TEXT("close")); }
@@ -189,6 +193,11 @@ protected:
 private:
 	const FBSMenuCatalog& Catalog;
 	FBSMenuProfile Profile;
+	/** 0 : progression ; 1 : statistiques. */
+	int32 Tab = 0;
+	void SetTab(int32 Next);
+	void PaintProgress(IBSMenuCanvas& C, const FBSMenuRect& R) const;
+	void PaintFigures(IBSMenuCanvas& C, const FBSMenuRect& R) const;
 	/** Ligne dont la graine vient d'être copiée. */
 	int32 Copied = -1;
 	float CopiedAt = 0.f;

@@ -142,6 +142,145 @@ namespace
 			}
 		}
 	}
+
+	/** sRGB « #RRGGBB » → couleur 0..1 (Color(str) de Godot) ; blanc si illisible. */
+	FLinearColor AnimHexColor(const FString& Hex)
+	{
+		FString H = Hex;
+		H.RemoveFromStart(TEXT("#"));
+		if (H.Len() != 6)
+		{
+			return FLinearColor::White;
+		}
+		auto Byte = [&H](int32 At)
+		{
+			int32 V = 0;
+			for (int32 I = At; I < At + 2; ++I)
+			{
+				const TCHAR C = H[I];
+				const int32 D = (C >= '0' && C <= '9') ? C - '0' : ((C >= 'a' && C <= 'f') ? C - 'a' + 10 : ((C >= 'A' && C <= 'F') ? C - 'A' + 10 : 0));
+				V = V * 16 + D;
+			}
+			return static_cast<float>(V) / 255.f;
+		};
+		return FLinearColor(Byte(0), Byte(2), Byte(4), 1.f);
+	}
+
+	/** feedback.json > hit_react, hit_common > recoil, crowd_variety > death, death_styles, looks (type EnemyId). */
+	void AnimReadBody(const TSharedPtr<FJsonObject>& Feedback, FName EnemyId, FBSEnemyBodyConfig& B)
+	{
+		if (const TSharedPtr<FJsonObject> R = AnimJsonChild(Feedback, TEXT("hit_react")))
+		{
+			B.Hit.bReact = true;
+			AnimJsonNum(R, TEXT("light"), B.Hit.ReactLight);
+			AnimJsonNum(R, TEXT("heavy"), B.Hit.ReactHeavy);
+			AnimJsonNum(R, TEXT("area"), B.Hit.ReactArea);
+			AnimJsonNum(R, TEXT("in_s"), B.Hit.ReactInS);
+			AnimJsonNum(R, TEXT("back_s"), B.Hit.ReactBackS);
+		}
+		if (const TSharedPtr<FJsonObject> R = AnimJsonChild(AnimJsonChild(Feedback, TEXT("hit_common")), TEXT("recoil")))
+		{
+			B.Hit.bRecoil = true;
+			AnimJsonNum(R, TEXT("light"), B.Hit.RecoilLight);
+			AnimJsonNum(R, TEXT("heavy"), B.Hit.RecoilHeavy);
+			AnimJsonNum(R, TEXT("area"), B.Hit.RecoilArea);
+			AnimJsonNum(R, TEXT("lift"), B.Hit.RecoilLift);
+			AnimJsonNum(R, TEXT("elite_mult"), B.Hit.RecoilEliteMult);
+			AnimJsonNum(R, TEXT("max_m"), B.Hit.RecoilMaxM);
+			AnimJsonNum(R, TEXT("in_s"), B.Hit.RecoilInS);
+			AnimJsonNum(R, TEXT("back_s"), B.Hit.RecoilBackS);
+		}
+		if (const TSharedPtr<FJsonObject> Impact = AnimJsonChild(Feedback, TEXT("impact")))
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Tags = nullptr;
+			if (Impact->TryGetArrayField(TEXT("heavy_tags"), Tags))
+			{
+				for (const TSharedPtr<FJsonValue>& Tag : *Tags)
+				{
+					B.Hit.HeavyTags.Add(Tag->AsString());
+				}
+			}
+		}
+		const TSharedPtr<FJsonObject> Crowd = AnimJsonChild(Feedback, TEXT("crowd_variety"));
+		bool bCrowd = false;
+		AnimJsonBool(Crowd, TEXT("enabled"), bCrowd);
+		if (!bCrowd)
+		{
+			return; // crowd_variety.gd > config : rien sans enabled
+		}
+		if (const TSharedPtr<FJsonObject> D = AnimJsonChild(Crowd, TEXT("death")))
+		{
+			FBSDeathConfig& C = B.Death;
+			C.bPlan = D->Values.Num() > 0;
+			AnimJsonNum(D, TEXT("yaw_jitter_deg"), C.YawJitterDeg);
+			AnimJsonNum(D, TEXT("slide_m"), C.SlideM);
+			AnimJsonNum(D, TEXT("slide_heavy_m"), C.SlideHeavyM);
+			AnimJsonNum(D, TEXT("slide_s"), C.SlideS);
+			AnimJsonNum(D, TEXT("tip_min_deg"), C.TipMinDeg);
+			AnimJsonNum(D, TEXT("tip_max_deg"), C.TipMaxDeg);
+			AnimJsonNum(D, TEXT("heavy_tip_mult"), C.HeavyTipMult);
+			AnimJsonNum(D, TEXT("turn_in_s"), C.TurnInS);
+			AnimJsonNum(D, TEXT("settle_s"), C.SettleS);
+		}
+		if (const TSharedPtr<FJsonObject> S = AnimJsonChild(Crowd, TEXT("death_styles")))
+		{
+			FBSDeathConfig& C = B.Death;
+			C.bStyles = S->Values.Num() > 0;
+			AnimJsonBool(S, TEXT("enabled"), C.bStyles);
+			const TSharedPtr<FJsonObject> Heavy = AnimJsonChild(S, TEXT("heavy"));
+			const TSharedPtr<FJsonObject> Normal = AnimJsonChild(S, TEXT("normal"));
+			const TSharedPtr<FJsonObject> Styles = AnimJsonChild(S, TEXT("styles"));
+			for (int32 I = 0; I < static_cast<int32>(EBSDeathStyle::Count); ++I)
+			{
+				const FString Key(ANSI_TO_TCHAR(BSEnemyBodyFx::StyleKey(static_cast<EBSDeathStyle>(I))));
+				AnimJsonNum(Heavy, *Key, C.HeavyWeights[I]);
+				AnimJsonNum(Normal, *Key, C.NormalWeights[I]);
+				if (C.HeavyWeights[I] < 0.f && Heavy.IsValid() && Heavy->HasField(Key)) { C.HeavyWeights[I] = 0.f; }
+				if (C.NormalWeights[I] < 0.f && Normal.IsValid() && Normal->HasField(Key)) { C.NormalWeights[I] = 0.f; }
+				const TSharedPtr<FJsonObject> P = AnimJsonChild(Styles, *Key);
+				FBSDeathStyleParams& Out = C.Styles[I];
+				AnimJsonNum(P, TEXT("tip_mult"), Out.TipMult);
+				AnimJsonNum(P, TEXT("slide_mult"), Out.SlideMult);
+				AnimJsonNum(P, TEXT("time_mult"), Out.TimeMult);
+				AnimJsonNum(P, TEXT("spin_deg"), Out.SpinDeg);
+				AnimJsonNum(P, TEXT("lift_m"), Out.LiftM);
+				AnimJsonNum(P, TEXT("hold_s"), Out.HoldS);
+				AnimJsonNum(P, TEXT("clip_slow"), Out.ClipSlow);
+				AnimJsonNum(P, TEXT("shake_m"), Out.ShakeM);
+				AnimJsonNum(P, TEXT("shake_hz"), Out.ShakeHz);
+			}
+		}
+		if (const TSharedPtr<FJsonObject> L = AnimJsonChild(Crowd, TEXT("looks")))
+		{
+			FBSLooksConfig& C = B.Looks;
+			C.bEnabled = true;
+			AnimJsonBool(L, TEXT("enabled"), C.bEnabled);
+			AnimJsonNum(L, TEXT("size_jitter"), C.SizeJitter);
+			const TSharedPtr<FJsonObject> Types = AnimJsonChild(L, TEXT("types"));
+			const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+			if (Types.IsValid() && Types->TryGetArrayField(*EnemyId.ToString(), List) && List)
+			{
+				for (const TSharedPtr<FJsonValue>& Item : *List)
+				{
+					const TSharedPtr<FJsonObject>* Obj = nullptr;
+					if (!Item.IsValid() || !Item->TryGetObject(Obj) || !Obj)
+					{
+						continue;
+					}
+					FBSLookVariant& V = C.Variants.AddDefaulted_GetRef();
+					(*Obj)->TryGetStringField(TEXT("id"), V.Name);
+					FString Hex;
+					if ((*Obj)->TryGetStringField(TEXT("tint"), Hex))
+					{
+						V.Tint = AnimHexColor(Hex);
+					}
+					AnimJsonNum(*Obj, TEXT("bright"), V.Bright);
+					AnimJsonNum(*Obj, TEXT("roughness_add"), V.RoughnessAdd);
+					AnimJsonRange(*Obj, TEXT("build"), V.Wide, V.Tall);
+				}
+			}
+		}
+	}
 }
 
 FString BSAnimationData::DefaultPath()
@@ -377,7 +516,9 @@ bool BSAnimationData::LoadEnemy(const FString& AnimPath, const FString& DataDir,
 		}
 		Out.Clips[I] = AnimResolve(Resolver, Asset, Anim == EBSEnemyAnim::Idle || Anim == EBSEnemyAnim::Move);
 	}
-	AnimReadFeedback(FBSGameDataLoader::ReadJsonFile(DataDir / TEXT("feedback.json"), OutErrors), EnemyId, Out.Variety, Out.Weight);
+	const TSharedPtr<FJsonObject> Feedback = FBSGameDataLoader::ReadJsonFile(DataDir / TEXT("feedback.json"), OutErrors);
+	AnimReadFeedback(Feedback, EnemyId, Out.Variety, Out.Weight);
+	AnimReadBody(Feedback, EnemyId, Out.Body);
 	return OutErrors.Num() == ErrorsBefore;
 }
 

@@ -152,6 +152,7 @@ FBSCombatConfig BSMatchPlay::TuneFantassin(const FBSCombatConfig& Base, const FB
 	Out.AttackSpeed = Stats.GetOr(TEXT("attack_speed_mult"), Base.AttackSpeed);
 	Out.SwordReachMult = Stats.GetOr(TEXT("sword_reach_mult"), Base.SwordReachMult);
 	Out.KnockbackResist = Stats.GetOr(TEXT("knockback_resist"), Base.KnockbackResist);
+	Out.BaseMoveSpeed = Base.MoveSpeed;
 	Out.MoveSpeed = Base.MoveSpeed * Stats.GetOr(TEXT("move_speed_mult"), 1.f);
 	Out.DashCooldown = Base.DashCooldown * FMath::Max(Stats.GetOr(TEXT("dash_cooldown_mult"), 1.f), Base.DashCooldownMultFloor);
 	Out.DashSpeed = Base.DashSpeed * Stats.GetOr(TEXT("dash_speed_mult"), 1.f);
@@ -179,7 +180,8 @@ FBSFantassinStats BSMatchPlay::FantassinKitStats(const FBSHeroStats& Stats)
 
 int32 BSMatchPlay::KillXp(double TypeXp, int32 XpMult, double XpScale)
 {
-	return FMath::Max(FMath::RoundToInt(static_cast<float>(TypeXp * FMath::Max(XpMult, 1) * XpScale)), 1);
+	// L'arrondi vient avant l'Élite (enemy_base.gd : xp_value, puis _make_elite)
+	return FMath::Max(FMath::RoundToInt(static_cast<float>(TypeXp * XpScale)), 1) * FMath::Max(XpMult, 1);
 }
 
 FVector2D BSMatchPlay::EdgeWay(const FVector& Local, float TanHalfWidth, float Aspect, float Safe)
@@ -247,6 +249,56 @@ FString BSMatchPlay::ClockText(double Seconds)
 	const int32 S = FMath::Max(static_cast<int32>(Seconds), 0);
 	const FString Rest = FString::FromInt(S % 60);
 	return FString::FromInt(S / 60) + FString(S % 60 < 10 ? TEXT(":0") : TEXT(":")) + Rest;
+}
+
+FString BSMatchPlay::WaveLeftText(double Seconds)
+{
+	return Seconds < 0.0 ? FString() : FString(TEXT("reste ")) + ClockText(FMath::CeilToInt(static_cast<float>(Seconds)));
+}
+
+FString BSMatchPlay::WaveText(int32 Wave, int32 Total, const FString& Special)
+{
+	const FString Base = FString(TEXT("Vague ")) + FString::FromInt(Wave) + TEXT(" / ") + FString::FromInt(Total);
+	return Special.IsEmpty() ? Base : Base + TEXT("  ·  ") + Special;
+}
+
+FVector2D BSMatchPlay::GateEdge(double Ahead, double Right, float Aspect, FVector2D& OutWay)
+{
+	// hud_gates.gd > radar_arrow, mesures à 720 p ramenées à la hauteur de l'écran
+	constexpr double Margin = 82.0 / 720.0;
+	constexpr double TopBand = 110.0 / 720.0;
+	constexpr double BottomBand = 200.0 / 720.0;
+	constexpr double Behind = 0.6;
+	const double Long = FMath::Sqrt(Ahead * Ahead + Right * Right);
+	OutWay = Long < 0.001 ? FVector2D(0.0, 1.0) : FVector2D(Right / Long, -Ahead / Long);
+	const double Side = Margin / static_cast<double>(FMath::Max(Aspect, 0.1f));
+	FVector2D At(0.5 + OutWay.X * (0.5 - Side), 0.5 + OutWay.Y * (0.5 - Margin));
+	if (OutWay.Y > Behind) { At.X = OutWay.X < -0.05 ? Side : 1.0 - Side; }
+	At.Y = FMath::Clamp(At.Y, TopBand, 1.0 - BottomBand);
+	return At;
+}
+
+FVector2D BSMatchPlay::AboveFeed(const FVector2D& At, double Radius, const FVector2D& Min, const FVector2D& Max)
+{
+	const bool bTouch = Max.X > Min.X && At.X - Radius < Max.X && At.X + Radius > Min.X && At.Y - Radius < Max.Y && At.Y + Radius > Min.Y;
+	return bTouch ? FVector2D(At.X, Min.Y - Radius) : At;
+}
+
+FVector2D BSMatchPlay::ApartFrom(const FVector2D& At, double Radius, const TArray<FVector2D>& Placed, double Top)
+{
+	FVector2D Out = At;
+	for (int32 Pass = 0; Pass < Placed.Num(); ++Pass)
+	{
+		bool bMoved = false;
+		for (const FVector2D& P : Placed)
+		{
+			if ((Out - P).Size() >= 2.0 * Radius - 0.01 || P.Y - 2.0 * Radius < Top) { continue; }
+			Out.Y = P.Y - 2.0 * Radius;
+			bMoved = true;
+		}
+		if (!bMoved) { break; }
+	}
+	return Out;
 }
 
 FString BSMatchPlay::ReasonText(const FString& Reason)

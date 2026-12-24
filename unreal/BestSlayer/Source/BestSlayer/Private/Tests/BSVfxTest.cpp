@@ -3,6 +3,7 @@
 #include "BSTestMacros.h"
 #include "BSVfxTestData.h"
 #include "Items/BSItemCueFx.h"
+#include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxFeedback.h"
 #include "Vfx/BSDemainFx.h"
 #include "Vfx/BSVfxRecipes.h"
@@ -147,10 +148,11 @@ namespace BSVfxTestKit
 		case 86: FantassinMarkSet(S, C, Zero, P, 3); FantassinCracks(S, C, P, 40.f, 180.f, FVector(-400, 100, 200), 3, 3, 7); return true;
 		case 87: { const FLinearColor Teal(0.2f, 1.f, 0.8f); for (const TCHAR* Kind : {TEXT("slam"), TEXT("rift"), TEXT("echo"), TEXT("rise"), TEXT("embers"), TEXT("fall"), TEXT("dust")}) { HeroStage(S, C, Kind, Zero, Fwd, Teal, true); } return true; }
 		case 88: AstralLine(S, C, Zero, Fwd, 1400.f, 1.5f); return true;
+		case 89: CorpseFall(S, C, Zero, 0.6f, 2.f, false); CorpseFall(S, C, Zero, 0.f, 2.f, true); CorpseReward(S, C, Zero, 2.f); return true;
 		default: return false;
 		}
 	}
-	const int32 RecipeCount = 89;
+	const int32 RecipeCount = 90;
 }
 
 BS_TEST(FBSVfxMarksLayerTest, "BestSlayer.Vfx.Fantassin.MarksHaveTheirOwnLayer")
@@ -357,6 +359,29 @@ BS_TEST(FBSVfxAllTest, "BestSlayer.Vfx.Recipes.AllLiveAndDie")
 		for (const FString& K : Sheet->Missing) { std::printf("    clé absente : %s\n", std::string(*K).c_str()); }
 #endif
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxCorpseTest, "BestSlayer.Vfx.Boss.CorpseDustThenGold")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	FBSVfxSim Weak = BSVfxTestKit::Sim(C);
+	BSVfxRecipes::CorpseFall(Weak, C, BSVfxTestKit::Zero, 0.4f, 2.f, false);
+	const int32 Puffs = Weak.Count(EBSVfxPart::Dust);
+	BS_TRUE("Chaque choc lève de la poussière et des éclats", Puffs >= 8 && Weak.Count(EBSVfxPart::Chunk) >= 10);
+	FBSVfxSim Last = BSVfxTestKit::Sim(C);
+	BSVfxRecipes::CorpseFall(Last, C, BSVfxTestKit::Zero, 0.f, 2.f, true);
+	BS_TRUE("Le dernier lance la vague", Last.Count(EBSVfxPart::Dust) > 3 * Puffs);
+	BS_EQ("Aucune onde de danger", Last.GetWaves().Num(), 0);
+	BS_EQ("Aucune marque au sol", Last.GetCraters().Num(), 0);
+	BS_EQ("La poussière n'a pas de lumière", Last.GetLights().Num(), 0);
+	BSVfxTestKit::Run(Last, 3.f);
+	BS_TRUE("Tout retombe", Last.IsEmpty());
+	FBSVfxSim Gold = BSVfxTestKit::Sim(C);
+	BSVfxRecipes::CorpseReward(Gold, C, BSVfxTestKit::Zero, 2.f);
+	BS_TRUE("Gerbe dorée", Gold.Count(EBSVfxPart::Ember) >= 15 && Gold.Count(EBSVfxPart::Flare) == 1);
+	BS_TRUE("De l'or, pas du feu", C.Corpse.Reward.G > 0.5f && C.Corpse.Reward.R > C.Corpse.Reward.G);
 	BS_PASS;
 }
 
@@ -827,6 +852,7 @@ BS_TEST(FBSVfxFarStonesTest, "BestSlayer.Vfx.Sim.FarStonesAreLight")
 	const auto Look = [&](const FVector& Born, const FVector& Eye, double& Top)
 	{
 		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		S.bShowBacks = true;
 		FBSVfxMesh Glow, Dust, Solid;
 		S.Build(Born, Glow, Dust, Solid);
 		BSVfxRecipes::BrecheWave(S, C, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 500.f, 0.35f, 1.f);
@@ -844,6 +870,19 @@ BS_TEST(FBSVfxFarStonesTest, "BestSlayer.Vfx.Sim.FarStonesAreLight")
 	// V71 : la caméra qui avance ou recule ne change jamais une pierre déjà née
 	BS_EQ("Née près, vue de loin : inchangée", Look(NearEye, FarEye, Same), Near);
 	BS_EQ("Née loin, vue de près : inchangée", Look(FarEye, NearEye, Same), Far);
+	// Les faces qui tournent le dos à la caméra ne coûtent plus rien
+	FBSVfxSim Wave = BSVfxTestKit::Sim(C);
+	Wave.StartWave(BSVfxRecipes::MakeWave(C, C.SignatureOf(TEXT("contremaitre")), 7, BSVfxTestKit::Zero, 100.f, 1100.f, 1.f, 160.f, 50.f));
+	Wave.Step(0.6f);
+	const auto Cost = [&](bool bAll)
+	{
+		FBSVfxMesh Glow, Dust, Solid;
+		Wave.bShowBacks = bAll;
+		Wave.Build(FVector(-600, 0, 400), Glow, Dust, Solid);
+		return static_cast<float>(Solid.Triangles.Num() / 3);
+	};
+	const float All = Cost(true), Seen = Cost(false);
+	BS_TRUE("Onde de boss : un quart de triangles en moins", All > 900.f && Seen < All * 0.77f && Seen > All * 0.35f);
 	BS_PASS;
 }
 
@@ -856,7 +895,7 @@ BS_TEST(FBSVfxFoeBlowTest, "BestSlayer.Vfx.Sim.FoeBlowStaysOnTop")
 	BSVfxRecipes::TankSlam(S, C, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 260.f, 40.f);
 	S.Step(0.1f);
 	BS_EQ("Le coup est noté", S.GetFoeBlows().Num(), 1);
-	BS_NEAR("Au cœur du coup", FBSVfxFoeBlow::Left(S.GetFoeBlows(), FVector(130, 0, 100)), 0.3f, 0.01f);
+	BS_NEAR("Au cœur du coup", FBSVfxFoeBlow::Left(S.GetFoeBlows(), FVector(130, 0, 100)), 0.2f, 0.01f);
 	BS_NEAR("Loin du coup", FBSVfxFoeBlow::Left(S.GetFoeBlows(), FVector(900, 0, 100)), 1.f, 0.001f);
 	int32 Foes = 0;
 	for (const FBSVfxSpear& One : S.GetSpears()) { Foes += One.bFoe ? 1 : 0; }
@@ -897,7 +936,7 @@ BS_TEST(FBSVfxSignalTest, "BestSlayer.Vfx.Sim.SignalsAndFoesKeepTheirForce")
 	};
 	const float Full = Light(EMark::Hero, false);
 	BS_TRUE("De la lumière à mesurer", Full > 1.f);
-	BS_NEAR("Allié : 30 %", Light(EMark::Hero, true) / Full, 0.3f, 0.03f);
+	BS_NEAR("Allié : 20 %", Light(EMark::Hero, true) / Full, 0.2f, 0.03f);
 	BS_NEAR("Signal : entier", Light(EMark::Signal, true) / Full, 1.f, 0.001f);
 	BS_NEAR("Ennemi : entier", Light(EMark::Foe, true) / Full, 1.f, 0.001f);
 	BS_PASS;
@@ -1390,18 +1429,18 @@ BS_TEST(FBSVfxReadabilityTest, "BestSlayer.Vfx.Feedback.Readability")
 	BS_PASS;
 }
 
-BS_TEST(FBSVfxPriorityTest, "BestSlayer.Vfx.Feedback.VitalCompte")
+BS_TEST(FBSVfxPriorityTest, "BestSlayer.Vfx.Feedback.VitalHorsBudget")
 {
 	FBSFlatJson J;
 	TArray<FString> E;
 	FBSVfxReadability R;
 	BS_TRUE("Réglages", BSVfxTestData::Load(TEXT("feedback.json"), J) && R.Load(J, E));
-	for (int32 I = 0; I < 60; ++I)
+	for (int32 I = 0; I < 100; ++I)
 	{
 		BS_NEAR("Un effet vital sort toujours plein", R.Register(1, 0.0, 1.f), 1.f, 1e-6);
 	}
-	BS_EQ("Il compte pourtant dans la charge", R.Update(0.0), 2);
-	BS_NEAR("L'ambiance se tait la première", R.ScaleFor(4), 0.f, 1e-6);
+	BS_EQ("Cent effets vitaux ne chargent rien", R.Update(0.0), 0);
+	BS_NEAR("L'ambiance reste entière", R.ScaleFor(4), 1.f, 1e-6);
 	BS_PASS;
 }
 
@@ -1444,5 +1483,96 @@ BS_TEST(FBSVfxHapticsTest, "BestSlayer.Vfx.Feedback.Haptics")
 	BS_TRUE("Première impulsion jouée", H.Request(0.0, 0.8f, 1.f).IsPlayed());
 	BS_FALSE("Une plus faible est couverte", H.Request(0.02, 0.3f, 1.f).IsPlayed());
 	BS_TRUE("Une plus forte prend la place", H.Request(0.03, 1.f, 1.f).IsPlayed());
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxDangerTest, "BestSlayer.Vfx.Danger.ColorblindInArena")
+{
+	const auto Hex = [](const TCHAR* Text) { return BSVfxMath::HexToLinear(Text, FLinearColor(0.f, 0.f, 0.f)); };
+	const auto Near = [](const FLinearColor& A, const FLinearColor& B)
+	{
+		return FMath::Abs(A.R - B.R) < 0.01f && FMath::Abs(A.G - B.G) < 0.01f && FMath::Abs(A.B - B.B) < 0.01f;
+	};
+	FBSVfxSources Src;
+	TArray<FString> Errors;
+	BS_TRUE("Données", BSVfxTestData::LoadAll(Src));
+	FBSDangerPalette Palette;
+	BS_TRUE("Palette lue", BSVfxDanger::ReadPalette(Src.Feedback, Palette, Errors) && Errors.Num() == 0);
+	const FLinearColor Melee = Hex(TEXT("#E0331F")), Ranged = Hex(TEXT("#6CFF4F")), Bone = Hex(TEXT("#D8CFC0"));
+	const FLinearColor Puddle(0.11f, 0.34f, 0.03f, 0.8f);
+
+	BSVfxDanger::Set(Palette, EBSColorblindMode::None);
+	BS_TRUE("Sans option : rien ne change", BSVfxMath::Same(BSVfxDanger::Seen(Melee), Melee) && BSVfxMath::Same(BSVfxDanger::SeenZone(Puddle), Puddle));
+	BSVfxDanger::Set(Palette, EBSColorblindMode::Deuteranopia);
+	BS_TRUE("Corps à corps", Near(BSVfxDanger::Seen(Melee), Hex(TEXT("#FFC20A"))));
+	BS_TRUE("Tir", Near(BSVfxDanger::Seen(Ranged), Hex(TEXT("#3E7CFF"))));
+	BS_TRUE("Une couleur hors danger reste", BSVfxMath::Same(BSVfxDanger::Seen(Bone), Bone));
+	const FLinearColor Acid = BSVfxDanger::SeenZone(Puddle);
+	BS_TRUE("La flaque sombre devient bleue, à la même force", Acid.B > Acid.G && Acid.B > Acid.R && FMath::Abs(Acid.B - 0.34f) < 0.02f);
+	BS_NEAR("Opacité gardée", Acid.A, 0.8, 0.001);
+
+	// Option changée en pleine partie : la flaque déjà au sol prend l'aspect des nouveaux réglages
+	FBSVfxConfig Before, After;
+	Before.Load(Src, Errors);
+	After.Load(Src, Errors, &Palette, EBSColorblindMode::Deuteranopia);
+	FBSVfxSim Live = BSVfxTestKit::Sim(Before);
+	FBSVfxZone Pool;
+	Pool.Id = 7;
+	Pool.Kind = Before.Acid;
+	Pool.Duration = 5.f;
+	Live.StartZone(Pool);
+	Live.Repaint(Before.Fire, After.Fire);
+	BS_TRUE("Une autre nature ne la touche pas", BSVfxMath::Same(Live.GetZones()[0].Kind.Color, Before.Acid.Color));
+	Live.Repaint(Before.Acid, After.Acid);
+	BS_TRUE("Zone vivante repeinte", BSVfxMath::Same(Live.GetZones()[0].Kind.Color, After.Acid.Color) && !BSVfxMath::Same(After.Acid.Color, Before.Acid.Color));
+
+	// Marques d'arrivée : quatre genres, distincts avec et sans l'option
+	for (int32 M = 0; M < 4; ++M)
+	{
+		BSVfxDanger::Set(Palette, static_cast<EBSColorblindMode>(M));
+		const FLinearColor Marks[4] = {BSVfxDanger::Seen(BSVfxDanger::Arrival(TEXT("faucheur"))), BSVfxDanger::Seen(BSVfxDanger::Arrival(TEXT("tireur"))),
+			BSVfxDanger::Seen(BSVfxDanger::Arrival(TEXT("petard"))), BSVfxDanger::Seen(BSVfxDanger::Arrival(TEXT("soigneur")))};
+		for (int32 A = 0; A < 4; ++A)
+		{
+			for (int32 B = A + 1; B < 4; ++B)
+			{
+				const float Far = FMath::Abs(Marks[A].R - Marks[B].R) + FMath::Abs(Marks[A].G - Marks[B].G) + FMath::Abs(Marks[A].B - Marks[B].B);
+				BS_TRUE("Deux marques ne se confondent pas", Far > 0.2f);
+			}
+		}
+	}
+	BS_TRUE("Fissureur comme Pétard", BSVfxMath::Same(BSVfxDanger::Arrival(TEXT("fissureur")), BSVfxDanger::Arrival(TEXT("petard"))));
+	BSVfxDanger::Set(FBSDangerPalette(), EBSColorblindMode::None);
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxDialBurstTest, "BestSlayer.Vfx.Boss.DialLeavesSafeQuarters")
+{
+	// B30 : cadran de l'Astrarique, 14 m ; quartiers de 90° (phase 1) puis de 60°, un sur deux frappe
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	for (const int32 Quarters : {4, 6})
+	{
+		const float Width = 360.f / static_cast<float>(Quarters);
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		for (int32 I = 0; I < Quarters; I += 2)
+		{
+			const float Axis = FMath::DegreesToRadians(Width * (static_cast<float>(I) + 0.5f));
+			BSVfxRecipes::BossSector(S, C, C.SignatureFor(TEXT("astrarique"), TEXT("dial")), BSVfxTestKit::Zero, FVector(FMath::Cos(Axis), FMath::Sin(Axis), 0.0), 1400.f, Width);
+		}
+		int32 Struck = 0;
+		const auto Check = [&](const FVector& P, double SlackCm)
+		{
+			const double R = FMath::Sqrt(P.X * P.X + P.Y * P.Y);
+			if (R < 150.0) { return true; }
+			const double A = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(P.Y, P.X)) + 720.0, 2.0 * Width);
+			++Struck;
+			const double Out = A <= Width ? 0.0 : FMath::Min(A - Width, 2.0 * Width - A);
+			return R * FMath::Sin(FMath::DegreesToRadians(FMath::Min(Out, 90.0))) <= SlackCm;
+		};
+		for (const FBSVfxSpike& X : S.GetSpikes()) { BS_TRUE("Aucune pierre dans un quartier sûr", Check(X.Base, 20.0)); }
+		for (const FBSVfxLight& L : S.GetLights()) { BS_TRUE("Aucune lumière au cœur d'un quartier sûr", Check(L.At, 20.0)); }
+		BS_TRUE("Les quartiers qui frappent éclatent", Struck > 60);
+	}
 	BS_PASS;
 }

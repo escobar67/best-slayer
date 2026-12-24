@@ -1181,10 +1181,12 @@ void BSMenuHubLayout::BuildTongues(const TArray<FBSMenuHubFire>& Fires, const TA
 	using namespace BSMenuHubLayoutDetail;
 	using ESheet = FBSMenuHubTongue::ESheet;
 	auto Wrap = [](float V) { return V - 64.f * static_cast<float>(FMath::FloorToInt(V / 64.f)); };
-	auto Put = [&Out](ESheet Sheet, const FVector& Foot, float High, float Wide, float Frame, float Energy, float Alpha)
+	int32 Source = 0;
+	auto Put = [&Out, &Source](ESheet Sheet, const FVector& Foot, float High, float Wide, float Frame, float Energy, float Alpha)
 	{
 		FBSMenuHubTongue T;
 		T.Sheet = Sheet;
+		T.Source = Source;
 		T.Foot = Foot;
 		T.High = High;
 		T.Wide = Wide;
@@ -1196,6 +1198,7 @@ void BSMenuHubLayout::BuildTongues(const TArray<FBSMenuHubFire>& Fires, const TA
 	for (int32 N = 0; N < Fires.Num(); ++N)
 	{
 		const FBSMenuHubFire& Fire = Fires[N];
+		Source = N;
 		// Le bas de la planche s'efface sur un dixième : le pied descend d'autant, sous les charbons, et la flamme en sort
 		// Deux nappes décalées en profondeur et dans le temps : le feu a de l'épaisseur quand on tourne autour
 		for (int32 I = 0; I < 2; ++I)
@@ -1203,21 +1206,39 @@ void BSMenuHubLayout::BuildTongues(const TArray<FBSMenuHubFire>& Fires, const TA
 			const float Tall = Fire.H * (I == 0 ? 1.4f : 1.65f) * (1.f + 0.05f * FMath::Sin(Clock * 3.1f + 2.f * static_cast<float>(N + I)));
 			const FVector Foot = Fire.At + FVector(0.18f * Fire.R, 0, 0.24f * Fire.R) * (I == 0 ? 1.f : -1.f) - FVector(0, Tall * 0.13f, 0);
 			Put(ESheet::Fire, Foot, Tall, Fire.R * (I == 0 ? 2.7f : 2.3f), Wrap(Clock * (25.f + 5.f * Chance(N, 32 + I)) + 64.f * Chance(N, 34 + I) + 31.f * static_cast<float>(I)),
-				I == 0 ? 1.f : 0.5f, 1.f);
+				I == 0 ? 1.f : 0.7f, 1.f);
 		}
-		// Flammèches basses et larges, au ras des braises
-		const float Low = Fire.H * 0.62f;
-		Put(ESheet::Fire, Fire.At - FVector(0, Low * 0.16f, 0), Low, Fire.R * 2.5f, Wrap(Clock * 34.f + 64.f * Chance(N, 36)), 0.42f, 1.f);
-// Étincelles : la gerbe naît dans le feu et reste sur lui
+		// Étincelles : la gerbe naît dans le feu et reste sur lui
 		const float Spray = Fire.H * 2.3f * Fire.Spark;
-		Put(ESheet::Embers, Fire.At + FVector(0, Fire.H * 0.15f, 0), Spray, Spray * 0.5f, Wrap(Clock * 24.f + 64.f * Chance(N, 37)), 3.4f, 1.f);
+		Put(ESheet::Embers, Fire.At + FVector(0, Fire.H * 0.15f, 0), Spray, Spray * 0.5f, Wrap(Clock * 24.f + 64.f * Chance(N, 37)), 2.4f, 1.f);
 	}
 	for (int32 N = 0; N < Wicks.Num(); ++N)
 	{
+		Source = Fires.Num() + N;
 		const float Breath = 1.f + 0.07f * FMath::Sin(Clock * (2.3f + 1.7f * Chance(N, 38)) + 6.f * Chance(N, 39));
 		const FVector Foot = Wicks[N] - FVector(0, 0.012f, 0);
-		Put(ESheet::Candle, Foot, 0.17f * Breath, 0.2f, Wrap(Clock * (15.f + 6.f * Chance(N, 40)) + 64.f * Chance(N, 41)), 3.f, 1.f);
+		Put(ESheet::Candle, Foot, 0.17f * Breath, 0.2f, Wrap(Clock * (15.f + 6.f * Chance(N, 40)) + 64.f * Chance(N, 41)), 4.f, 1.f);
 	}
+}
+
+TArray<int32> BSMenuHubLayout::GroupFlames(const TArray<FBSMenuHubFire>& Fires, const TArray<FVector>& Wicks)
+{
+	constexpr double Reach = 1.0; // un chandelier tient dedans
+	TArray<int32> Out;
+	for (int32 I = 0; I < Fires.Num(); ++I) { Out.Add(I); }
+	TArray<FVector> Heads;
+	for (const FVector& Wick : Wicks)
+	{
+		int32 Near = 0;
+		for (; Near < Heads.Num(); ++Near)
+		{
+			const FVector D = Wick - Heads[Near];
+			if (D.X * D.X + D.Y * D.Y + D.Z * D.Z < Reach * Reach) { break; }
+		}
+		if (Near == Heads.Num()) { Heads.Add(Wick); }
+		Out.Add(Fires.Num() + Near);
+	}
+	return Out;
 }
 
 void BSMenuHubLayout::SortTongues(TArray<FBSMenuHubTongue>& Tongues, const FVector& Eye)

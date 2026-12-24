@@ -120,6 +120,8 @@ struct BESTSLAYER_API FBSHeroHurtInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float Knockback = 0.f;
 	/** Le coup a porté, même si un bouclier a tout absorbé (Taken = 0) : éclair et son « hurt » jouent quand même. */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bLanded = false;
+	/** Force de la secousse demandée par ce coup : la manette vibre pareil (moitié moins en plein combo). */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float Trauma = 0.f;
 };
 
 /** Lame en vol, pour l'affichage (cm, monde). */

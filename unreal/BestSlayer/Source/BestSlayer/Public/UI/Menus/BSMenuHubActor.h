@@ -102,16 +102,18 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> Decor;
 	/** Voile de la Porte de l'Arène, qui respire lentement. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> Veil;
-	/** Flammes et braises des vasques et du foyer, redessinées à chaque image. */
+	/** Repli en volumes simples : flammes et braises des vasques et du foyer, redessinées à chaque image. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> Fires;
 	TArray<FBSMenuHubFire> Hearths;
 	void TickFires();
 	/** Décor en maillages importés (contacts et distances pour Lumen) ; faux s'ils manquent ou datent d'un autre plan. */
 	bool RaiseDecor(const TArray<FBSMenuHubFace>& Faces);
-	/** Flammes peintes : une section par planche ; faux si une matière ou une texture manque. */
+	/** Flammes peintes : un composant par groupe (BSMenuHubLayout::GroupFlames), une section par planche ; faux si une matière ou une texture manque. */
 	bool RaiseTongues();
 	void TickTongues();
 	TArray<FVector> Wicks;
+	UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> Groups;
+	TArray<int32> GroupOf;
 	bool bTongues = false;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> VeilGlow;
 	UPROPERTY(Transient) TObjectPtr<ABSMenuHubDummy> Dummy;

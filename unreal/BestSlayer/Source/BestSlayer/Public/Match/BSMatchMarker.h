@@ -58,6 +58,12 @@ public:
 	void HideBeam() { bBeam = false; }
 	/** Reteinte tout ce qui luit (retour d'un héros du PvP à la couleur de son équipe). */
 	void Tint(const FLinearColor& InColor);
+	/** Ennemi annoncé : teinte de son genre d'attaque, sauf dans une vague de Faille, toute violette. Sans appel : rouge. */
+	void Announce(const FString& TypeId);
+	/** Même chose avec la teinte d'origine reçue de l'hôte. */
+	void AnnounceTint(const FLinearColor& Raw);
+	/** Teinte d'origine de l'ennemi annoncé, avant l'option daltonienne ; c'est elle qui part sur le réseau. */
+	const FLinearColor& GetArrival() const { return Arrival; }
 	EBSMatchMark GetKind() const { return Kind; }
 	/** Porte ou Faille Instable ouverte ; bOutRift : à la lumière de la Faille. */
 	bool IsOpen(bool& bOutRift) const { bOutRift = bOpenRift; return bOpen; }
@@ -110,6 +116,8 @@ private:
 
 	EBSMatchMark Kind = EBSMatchMark::Altar;
 	FLinearColor Color = FLinearColor::White;
+	FLinearColor Arrival = FLinearColor::White;
+	bool bRiftBorn = false;
 	float Life = 0.f;
 	float Age = 0.f;
 	float Opening = 0.f;

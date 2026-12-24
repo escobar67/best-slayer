@@ -49,40 +49,60 @@ def sheet(name, cell, draw):
     Image.fromarray((np.clip(big, 0, 1) * 255 + 0.5).astype(np.uint8)).save(OUT / (name + ".png"), optimize=True)
 
 
-# périodes en y et tours par boucle : les petites couches montent plus vite que les grandes
-SWAY, MID, FINE = noise(3, 64, 4), noise(7, 64, 10), noise(11, 64, 20)
+# Tourbillons du brasier, puis souffle et hachures du lit : périodes et tours entiers par boucle
+SWAY, MID, FINE = noise(3, 64, 8), noise(7, 64, 24), noise(11, 64, 48)
+GUST, LICK = noise(21, 64, 8), noise(23, 64, 20)
 
 
-# Langues du brasier : place au pied, hauteur, demi-largeur, tours par boucle de la hauteur, phase
-TONGUES = ((-0.50, 0.46, 0.20, 3, 0.0), (-0.24, 0.70, 0.25, 2, 1.9), (0.03, 0.80, 0.30, 1, 3.1), (0.29, 0.66, 0.25, 2, 5.0), (0.52, 0.44, 0.19, 3, 2.4))
+def lick(x, y, t, seed):
+    """Chaque point remonte le courant (montée qui accélère, air aspiré au milieu, tourbillons portés vers le haut) jusqu'au
+    lit de braises ; il brûle si le gaz parti de là, à ce moment, vit encore. C'est ce trajet qui étire les langues, les
+    fourche et détache leurs pointes. x de −0,5 à 0,5 ; renvoie ce qu'il reste de vie (1 au lit, 0 au bord de la flamme)."""
+    slow, fast, pull, dt, e = 2.0, 6.5, 0.25, 0.0075, 0.004
+    px, py, now = x.copy(), y.copy(), t
+    age, born, when, live = np.full_like(x, 9.0), x.copy(), np.full_like(x, t), np.ones(x.shape, bool)
+
+    def bed(at):
+        return 0.045 + 0.5 * at * at
+
+    def swirl(at, up, then):
+        return smooth(0.0, 0.45, up) * (0.14 * SWAY(at * 2.6 + 9 + seed, up * 1.7 - 4 * then) + 0.07 * MID(at * 6 + 3 + seed, up * 4 - 16 * then)
+                                        + 0.02 * FINE(at * 14 + 5 + seed, up * 9 - 40 * then))
+
+    for step in range(36):
+        rise = slow + (fast - slow) * np.sqrt(np.clip(py, 0, 1.2))
+        here = swirl(px, py, now)
+        side = (swirl(px, py + e, now) - here) / e * rise * 0.55 - pull * px * (fast - slow) * 0.5 / np.sqrt(np.clip(py, 0.03, 2))
+        lift = rise - (swirl(px + e, py, now) - here) / e * rise * 0.55
+        nx, ny = px - dt * side, py - dt * lift
+        hit = live & (ny <= bed(nx))
+        part = np.clip((py - bed(nx)) / np.maximum(py - ny, 1e-6), 0, 1)
+        age[hit], born[hit], when[hit] = ((step + part) * dt)[hit], (px + (nx - px) * part)[hit], (now - part * dt)[hit]
+        live &= ~hit
+        px, py, now = np.where(live, nx, px), np.where(live, ny, py), now - dt
+    under = y < bed(x)
+    age[under], born[under], when[under] = 0, x[under], t
+    span = (0.100 * smooth(0.38, 0.0, np.abs(born)) + 0.030) * (1 + 1.25 * GUST(born * 8 + seed, when * 8 + 3) + 0.85 * LICK(born * 17 + seed, when * 20))
+    left = 1 - age / np.maximum(span, 0.01)
+    return np.minimum(left, (0.36 - np.abs(born) + 0.06 * LICK(born * 11 + 4, when * 20)) * 5)
 
 
 def fire(x, y, t):
-    """Brasier : cinq langues qui montent et retombent chacune à son rythme, toujours en pointe, déchirées par l'air qui monte."""
-    a = 2 * np.pi * t
-    lift = y ** 0.85
-    px = x + 0.46 * lift * SWAY(x * 0.5 + 9, y * 1.5 - 4 * t) + 0.30 * lift * MID(x * 1.8 + 3, y * 2.8 - 10 * t) + 0.10 * lift * FINE(x * 4 + 5, y * 6.0 - 20 * t)
-    mid, fine = MID(px * 5.0 + 20, y * 3.0 - 10 * t), FINE(px * 10.0 + 20, y * 6.0 - 20 * t)
-    depth = np.full_like(x, -1.0)
-    for at, high, wide, turns, phase in TONGUES:
-        top = high * (1 + 0.20 * np.sin(turns * a + phase) + 0.10 * np.sin((2 * turns + 1) * a + 2 * phase)) + 0.10 * mid
-        s = np.clip(y / top, 0, 1)
-        # Goutte : ventre au quart, flancs creux, pointe effilée ; le pied se penche vers le milieu du lit
-        belly = wide * (0.78 + 0.9 * s) * (1 - s) ** 1.15
-        d = (belly - np.abs(px - at * (1 - 0.30 * lift))) * 4.2
-        depth = np.log(np.exp(7 * depth) + np.exp(7 * np.where(s < 1, d, -1.0))) / 7
-    depth = depth + 0.34 * mid * smooth(0.1, 0.6, y) + 0.22 * fine * lift
-    foot = (y - 0.02 - 0.22 * x * x - 0.10 * mid) * 2.4   # assise ronde : le lit de braises vu de trois quarts
-    body = np.minimum(depth, foot)
-    mass = smooth(0.0, 0.34, body)
-    core = smooth(0.06, 0.88, depth + 0.35 * mid + 0.20 * fine - 0.18 * y) * smooth(0.05, 0.55, foot)
-    return core, np.clip(0.4 + 0.6 * body, 0, 1), mass * (0.80 + 0.20 * smooth(-0.3, 0.3, mid))
+    """Brasier : une nappe vive devant, une seconde plus sombre derrière, qui se voit dans les creux."""
+    front, back = lick(x * 0.5, y, t, 0.0), lick(x * 0.5, y, t, 17.3)
+    foot = smooth(0.0, 0.16, y - 0.10 * x * x - 0.7 * x ** 4)   # coins arrondis ; le pied est presque transparent : les braises se voient au travers
+    mass = (1 - (1 - smooth(0, 0.20, front)) * (1 - 0.75 * smooth(0, 0.30, back))) * (0.25 + 0.75 * foot)
+    heat = np.maximum(smooth(0.02, 1.05, np.clip(front, 0, 1)), 0.55 * smooth(0.02, 1.0, np.clip(back, 0, 1))) * (0.45 + 0.55 * foot)
+    return heat, np.ones_like(x), mass
+
+
+WICK = noise(3, 64, 4)
 
 
 def candle(x, y, t):
     """Bougie : goutte effilée, base bleutée presque éteinte autour de la mèche, pointe qui ondule à peine."""
     a = 2 * np.pi * t
-    px = x - y ** 1.8 * (0.10 * np.sin(a) + 0.05 * np.sin(3 * a + 1.0) + 0.05 * SWAY(3 + 0 * x, y * 1.2 - 4 * t))
+    px = x - y ** 1.8 * (0.10 * np.sin(a) + 0.05 * np.sin(3 * a + 1.0) + 0.05 * WICK(3 + 0 * x, y * 1.2 - 4 * t))
     top = 0.90 + 0.035 * np.sin(2 * a + 0.6)
     s = np.clip(y / top, 0, 1)
     width = 0.36 * np.clip(s, 1e-4, 1) ** 0.42 * np.clip(1 - s, 0, 1) ** 0.72 * 1.25

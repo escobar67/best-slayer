@@ -165,17 +165,48 @@ def eye(tint=((0.10, 0.02, 0.22), (0.52, 0.16, 0.95), (0.95, 0.82, 1.0)), rim=(0
 
 
 def burning_eye():
-    """L'œil du critique, chargé à bloc : le même que « plus fréquents », embrasé, et le feu qui fait sauter l'anneau."""
-    im = eye(((0.20, 0.03, 0.0), (1.0, 0.36, 0.03), (1.0, 0.92, 0.62)), (0.62, 0.20, 0.03), (0.85, 0.28, 0.03))
-    _, _, r, ang = polar()
-    # Gerbes qui sortent sous l'anneau : la charge du jeu, son centre effacé derrière l'œil
-    burst = load("v3/forge_severe_braise.png")
-    burst[..., 3] *= smooth(r, 0.26, 0.33)
-    t = np.abs((ang + 0.80 + np.pi) % (2 * np.pi) - np.pi)
-    jag = 0.10 * noise(r.shape, 18, 21)
-    im[..., 3] *= 1 - smooth(t + jag, 0.40, 0.30) * smooth(r, 0.30, 0.32)
-    hot = smooth(t + jag, 0.62, 0.36)[..., None] * smooth(r, 0.27, 0.33)[..., None] * np.array([0.95, 0.36, 0.06]) * im[..., 3:] * 0.8
-    return over(add_light(im, hot.astype(np.float32)), burst)
+    """L'œil du critique porté à l'éclatement : « plus fréquents » est un anneau entier et violet, « plus forts » un anneau
+    qui saute en quatre quartiers, le feu dans les brèches. La forme les sépare, pas seulement la couleur."""
+    whole = eye(((0.20, 0.03, 0.0), (1.0, 0.36, 0.03), (1.0, 0.92, 0.62)), (0.62, 0.20, 0.03), (0.85, 0.28, 0.03))
+    # Un peu réduit d'abord : les quartiers ont la place de sauter sans sortir de la case
+    room = 0.86
+    whole[..., :3] *= whole[..., 3:]
+    n = round(BIG * room)
+    small = np.stack([np.asarray(Image.fromarray(whole[..., k].astype(np.float32)).resize((n, n), Image.LANCZOS)) for k in range(4)], -1)
+    whole, at = np.zeros_like(whole), (BIG - n) // 2
+    whole[at:at + n, at:at + n] = np.clip(small, 0, 1)
+    whole[..., :3] = np.clip(whole[..., :3] / np.maximum(whole[..., 3:], 1e-4), 0, 1)
+    x, y, r, ang = polar()
+    r = r / room
+    jag = 0.09 * (noise(r.shape, 34, 21) - 0.5) + 0.05 * (noise(r.shape, 12, 22) - 0.5)
+    core = whole.copy()
+    core[..., 3] *= smooth(r + 0.35 * jag, 0.300, 0.288)   # l'œil et ses paupières restent d'un bloc
+    out = np.zeros_like(whole)
+    for k, (turn, away) in enumerate(((7, 0.060), (-9, 0.050), (6, 0.056), (-7, 0.062))):
+        mid = -2.25 + k * np.pi / 2
+        gap = np.abs((ang - mid + np.pi) % (2 * np.pi) - np.pi) + jag * 1.6
+        part = whole.copy()
+        cut = smooth(gap, 0.70, 0.66)
+        part[..., 3] *= cut * smooth(r + 0.3 * jag, 0.292, 0.304)
+        ember = smooth(gap, 0.50, 0.68) + 0.7 * smooth(r, 0.335, 0.300)   # tranche chauffée
+        part = add_light(part, (ember[..., None] * part[..., 3:] * np.array([1.0, 0.38, 0.06]) * 0.9).astype(np.float32))
+        part = turned(part, turn, (0.5 + 0.38 * np.cos(mid), 0.5 + 0.38 * np.sin(mid)))
+        dx, dy = int(round(away * np.cos(mid) * BIG)), int(round(away * np.sin(mid) * BIG))
+        out = over(np.roll(part, (dy, dx), (0, 1)), out)
+    # Feu qui sort par les quatre brèches, en pointes
+    rays, tip = np.zeros_like(r), np.zeros_like(r)
+    for k in range(4):
+        mid = -2.25 + np.pi / 4 + k * np.pi / 2
+        for lean, reach, wide in ((0.0, 0.54, 0.17), (-0.15, 0.45, 0.13), (0.14, 0.47, 0.13)):
+            span = np.clip((reach - r) / (reach - 0.27), 0, 1)
+            sway = 0.10 * np.sin(r * 26 + k * 1.7 + lean * 20) * (1 - span)
+            t = np.abs((ang - mid - lean + sway + np.pi) % (2 * np.pi) - np.pi)
+            one = smooth(t / (wide * span ** 0.8 + 1e-3), 1.0, 0.15) * smooth(r, 0.25, 0.29) * (span > 0)
+            tip = np.where(one > rays, span * one, tip)
+            rays = np.maximum(rays, one)
+    k = smooth(tip, 0.0, 0.85)[..., None]
+    fire = np.concatenate([np.array([0.80, 0.13, 0.01]) * (1 - k) + np.array([1.0, 0.66, 0.22]) * k, smooth(rays, 0.02, 0.6)[..., None]], -1).astype(np.float32)
+    return over(core, over(out, fire))
 
 
 def modeled(name):

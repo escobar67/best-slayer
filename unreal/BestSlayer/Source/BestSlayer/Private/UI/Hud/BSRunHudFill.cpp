@@ -90,9 +90,26 @@ TArray<FBSRunHudResource> BSRunHudFill::Resources(const FBSWallet& Wallet, const
 		R.Id = Def.Id;
 		R.Label = Def.Label;
 		R.Count = Count;
+		R.Cap = Def.Cap;
+		R.Usage = Def.Usage;
 		R.Color = Hex(Def.Color);
 		if (!Def.Icon.IsEmpty()) { R.Icon = FString(TEXT("astral/")) + Def.Icon + TEXT(".png"); }
 		Out.Add(R);
+	}
+	return Out;
+}
+
+TArray<FBSRunHudKeyRow> BSRunHudFill::KeyRows(const FBSFlatJson& Tutorial, const FBSMenuTexts& Texts, const TFunction<TArray<FString>(const TArray<FString>&)>& KeysOf)
+{
+	TArray<FBSRunHudKeyRow> Out;
+	const int32 N = Tutorial.ArrayNum(TEXT("keys"));
+	for (int32 I = 0; I < N; ++I)
+	{
+		const FString Row = FBSFlatJson::Key(TEXT("keys"), I);
+		FBSRunHudKeyRow K;
+		K.Label = Texts.Get(Tutorial.TextOr(FBSFlatJson::Key(Row, FString(TEXT("label"))), FString()));
+		K.Keys = KeysOf(Tutorial.Texts(FBSFlatJson::Key(Row, FString(TEXT("actions")))));
+		if (K.Keys.Num() > 0) { Out.Add(K); }
 	}
 	return Out;
 }

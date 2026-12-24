@@ -27,6 +27,8 @@ namespace BSHudPaint
 		const FLinearColor Trail = FLinearColor(FColor(143, 134, 118));    // Color(0.56, 0.525, 0.463)
 		/** Barre du boss (hud.json > boss_bar). */
 		const FLinearColor BossFill = FLinearColor(FColor(196, 32, 26));     // #C4201A
+		const FLinearColor BossGuard = FLinearColor(FColor(164, 92, 255));   // #A45CFF, violet de la Faille
+		const FLinearColor BossGuardVeil = FLinearColor(FColor(74, 44, 114)); // #4A2C72
 		const FLinearColor BossFillTop = FLinearColor(FColor(255, 90, 60));  // #FF5A3C
 		const FLinearColor BossTrail = FLinearColor(FColor(244, 230, 200));  // #F4E6C8
 		const FLinearColor BossBack = FLinearColor(FColor(18, 12, 14));      // #120C0E
@@ -63,6 +65,16 @@ namespace BSHudPaint
 	TArray<FVector2f> ClipX(const TArray<FVector2f>& Poly, float MinX, float MaxX);
 	/** Forme de la barre de boss (hud_boss_bar.gd > _shape) : bande à pointes, Inset px vers l'intérieur. */
 	TArray<FVector2f> BossShape(float X0, float Y0, float W, float H, float Inset);
+
+	/**
+	 * Garde d'un boss « fermé » par-dessus sa barre (hud_boss_bar.gd > _draw_guard_hatch, _draw_guard_label) : vie voilée
+	 * de violet et hachurée, cadre violet, puis éclat à l'ouverture. deux couches.
+	 */
+	void BossGuard(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float X0, float Y0, float W, float H, float Inset,
+		float S, const FBSBossBarModel& Bar, float HatchPx, float Alpha);
+	/** Texte de la garde dans une pastille sombre au milieu de la barre ; à poser après les marques de phase (deux couches). */
+	void BossGuardLabel(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float X0, float Y0, float W, float H,
+		float S, const FBSBossBarModel& Bar, const FSlateFontInfo& Font, float Alpha);
 
 	/** Taille d'un texte dans une police. */
 	FVector2f Measure(const FText& Text, const FSlateFontInfo& Font);

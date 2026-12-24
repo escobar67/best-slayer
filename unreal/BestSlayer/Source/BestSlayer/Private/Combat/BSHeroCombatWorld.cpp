@@ -327,15 +327,11 @@ void UBSHeroCombatComponent::PullToward(uint64 Id, const FVector& Center, float 
 	{
 		return;
 	}
-	const UGameInstance* Game = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
-	const UBSGameDataSubsystem* GameData = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
-	const FBSEnemyData* EnemyData = GameData ? GameData->FindEnemy(Enemy->EnemyId) : nullptr;
-	const float Resist = EnemyData ? EnemyData->KnockbackResist : 0.f;
 	KitPulls.RemoveAll([Id](const FKitPull& Existing) { return Existing.Id == Id; });
 	FKitPull& Pull = KitPulls.AddDefaulted_GetRef();
 	Pull.Id = Id;
 	Pull.Direction = Flat.GetSafeNormal();
-	Pull.Speed = Strength * (1.f - FMath::Clamp(Resist, 0.f, 1.f));
+	Pull.Speed = Strength * (1.f - FMath::Clamp(Enemy->GetKnockbackResist(), 0.f, 1.f));
 }
 
 void UBSHeroCombatComponent::StepKitPulls()

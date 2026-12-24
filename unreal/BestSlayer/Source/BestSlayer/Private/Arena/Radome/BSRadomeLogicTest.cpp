@@ -127,6 +127,7 @@ BS_TEST(FBSRadomeDuskLookTest, "BestSlayer.Arena.Radome.DuskOverridesDay")
 	BS_NEAR("soleil de look_dusk", L.SunEnergy, F.Arena.NumberOr(TEXT("look_dusk.sun_energy"), 0.f), 1e-5);
 	BS_NEAR("clé absente de look_dusk : celle de look_aaa", L.SsaoIntensity, F.Arena.NumberOr(TEXT("look_aaa.ssao_intensity"), 0.f), 1e-5);
 	BS_TRUE("profil d'étalonnage du crépuscule", L.GradeProfile == F.Arena.TextOr(TEXT("grade_profile_dusk"), TEXT("")));
+	BS_TRUE("zones de danger au profil du jour, comme Godot", L.bDayZones);
 	BS_TRUE("saturation sous le plafond du profil", L.Saturation <= F.Grade.NumberOr(FString(TEXT("profiles.")) + L.GradeProfile + TEXT(".saturation_cap"), 0.f) + 1e-6f);
 	BS_TRUE("soleil chaud", L.SunColor.R > L.SunColor.B);
 	BS_TRUE("contre-jour froid", L.RimColor.B > L.RimColor.R);
@@ -200,6 +201,7 @@ BS_TEST(FBSRadomeSpawnRulesTest, "BestSlayer.Arena.Radome.SpawnRules")
 {
 	const FBSRadomeLayout& L = BSRadomeLogicTest::Real().Layout;
 	BS_EQ("quatre départs", L.HeroSpawns.Num(), 4);
+	BS_TRUE("départ dans l'axe du dôme dégagé", L.IsOpen(L.SoloSpawn, 1.5, true));
 	for (int32 i = 0; i < L.HeroSpawns.Num(); ++i)
 	{
 		BS_TRUE("départ dégagé", L.IsOpen(L.HeroSpawns[i], 1.5, true));

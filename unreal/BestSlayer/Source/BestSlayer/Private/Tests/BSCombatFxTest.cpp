@@ -96,4 +96,77 @@ BS_TEST(FBSDamageNumbersTest, "BestSlayer.Presentation.DamageNumbersMergeAndCap"
 	BS_PASS;
 }
 
+BS_TEST(FBSDamageNumberColorTest, "BestSlayer.Presentation.DamageNumberColors")
+{
+	FBSDamageNumbers N;
+	const FBSDamageNumberConfig& C = N.Cfg;
+	const auto Same = [](const FLinearColor& A, const FLinearColor& B) { return A.R == B.R && A.G == B.G && A.B == B.B; };
+	// Valeurs d'enemies.json : Tank de face (résistance 0,25, armure 40, bouclier 0,8), Pétard contre le feu (0,5)
+	BS_TRUE("Bouclier du Tank : gris", Same(C.ColorOf(TEXT("physique"), C.KeptShare(TEXT("physique"), 0.25f, 40.f, 0.8f)), C.Reduced));
+	BS_TRUE("Tank de dos : blanc", Same(C.ColorOf(TEXT("physique"), C.KeptShare(TEXT("physique"), 0.25f, 40.f, 0.f)), C.Color));
+	BS_TRUE("Tank Blindé de dos : gris", Same(C.ColorOf(TEXT("physique"), C.KeptShare(TEXT("physique"), 0.25f, 90.f, 0.f)), C.Reduced));
+	BS_TRUE("La moitié tout juste n'est pas grise", Same(C.ColorOf(TEXT("feu"), C.KeptShare(TEXT("feu"), 0.5f, 0.f, 0.f)), C.Fire));
+	BS_TRUE("La foudre ignore l'armure", Same(C.ColorOf(TEXT("foudre"), C.KeptShare(TEXT("foudre"), 0.f, 500.f, 0.f)), C.Lightning));
+	BS_TRUE("Faille", Same(C.ColorOf(TEXT("faille"), 1.f), C.Rift));
+	N.Add(1, 1.f, 10.f, false, FVector(0, 0, 0), C.Color);
+	N.Add(1, 1.1f, 10.f, false, FVector(0, 0, 0), C.Lightning);
+	BS_TRUE("Coup ajouté : la couleur du dernier", Same(N.GetItems()[0].Color, C.Lightning));
+	BS_PASS;
+}
+
+BS_TEST(FBSNumberLayoutTest, "BestSlayer.Presentation.DamageNumberLayout")
+{
+	FBSDamageNumbers N;
+	// Cinq ennemis serrés, touchés à la même image, à droite du héros ; 0,6 px par cm
+	const FBSScreenBox Hero = {900.0, 500.0, 90.0, 200.0};
+	TArray<FBSNumberView> Views;
+	for (int32 I = 0; I < 5; ++I)
+	{
+		N.Add(I, 1.f, 25.f, false, FVector(0, 0, 0));
+		FBSNumberView V;
+		V.bVisible = true;
+		V.Anchor = FVector2D(1010.0 + 45.0 * I, 480.0);
+		V.PxPerCm = 0.6f;
+		Views.Add(V);
+	}
+	N.Arrange(1.f, 0.016f, 1.f, Views, Hero);
+	const auto Box = [&](int32 I)
+	{
+		const FBSDamageNumber& D = N.GetItems()[I];
+		return FBSScreenBox::Label(Views[I].Anchor + D.Offset, N.Look(D, 1.f).SizePx, 2);
+	};
+	int32 Over = 0;
+	for (int32 I = 0; I < 5; ++I)
+	{
+		BS_TRUE("Aucun chiffre sur le héros", Box(I).Overlap(Hero) <= 0.0 && N.GetItems()[I].Veil == 0.f);
+		BS_TRUE("Près de sa cible", FMath::Abs(N.GetItems()[I].Offset.X) <= N.Cfg.MaxSidePx && -N.GetItems()[I].Offset.Y <= N.Cfg.MaxUpPx);
+		for (int32 K = 0; K < I; ++K) { Over += Box(I).Overlap(Box(K)) > 0.0 ? 1 : 0; }
+	}
+	BS_EQ("Aucun recouvrement entre voisins", Over, 0);
+	// Le héros dashe sous un chiffre : il s'efface en fondu, puis revient
+	const FBSScreenBox Under = {Box(0).X - 10.0, Box(0).Y - 60.0, 200.0, 200.0};
+	N.Arrange(1.02f, 0.02f, 1.f, Views, Under);
+	BS_NEAR("Fondu en route", N.GetItems()[0].Veil, 0.2f, 1e-4);
+	N.Arrange(1.12f, 0.1f, 1.f, Views, Under);
+	BS_NEAR("Presque transparent", N.GetItems()[0].Veil, N.Cfg.OverHero, 1e-4);
+	BS_PASS;
+}
+
+BS_TEST(FBSNumberBusyTest, "BestSlayer.Presentation.DamageNumbersWhenBusy")
+{
+	FBSDamageNumbers N;
+	N.Cfg.StackMergeS = 0.f;
+	N.Add(1, 1.f, 10.f, false, FVector(0, 0, 0));
+	N.Add(1, 1.4f, 10.f, false, FVector(0, 0, 0));
+	BS_EQ("Au calme, 0,4 s sépare deux chiffres", N.GetItems().Num(), 2);
+	FBSDamageNumbers B;
+	B.Cfg.StackMergeS = 0.f;
+	B.bBusy = true;
+	B.Add(1, 1.f, 10.f, false, FVector(0, 0, 0));
+	const float Rise = B.Look(B.GetItems()[0], 1.4f).RiseCm;
+	BS_EQ("En surcharge, ils s'additionnent", B.Add(1, 1.4f, 10.f, false, FVector(0, 0, 0)), 20);
+	BS_NEAR("Il grossit sans retomber", B.Look(B.GetItems()[0], 1.5f).RiseCm, Rise, 1e-3);
+	BS_PASS;
+}
+
 #endif

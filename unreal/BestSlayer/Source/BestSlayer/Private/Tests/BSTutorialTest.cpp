@@ -491,6 +491,54 @@ BS_TEST(FBSPracticeRulesTest, "BestSlayer.Practice.Regles")
 	BS_PASS;
 }
 
+// T11 : le boss s'entraîne sur le sol de sa carte, pas sur 30 m partout
+BS_TEST(FBSPracticeEdgeTest, "BestSlayer.Practice.BordDesBoss")
+{
+	using namespace BSTutorialTestUtil;
+	const FBSFlatJson Maps = Data(TEXT("arena_maps.json"));
+	const FBSFlatJson Waves = Data(TEXT("arena_waves.json"));
+	const float Base = Waves.NumberOr(TEXT("arena_half_size"), 0.f);
+	BS_NEAR("Fonderie", BSPractice::BossEdge(Maps, Waves, TEXT("fonderie"), 22.5f), 24.f, 1e-3f);
+	BS_NEAR("Radôme", BSPractice::BossEdge(Maps, Waves, TEXT("radome"), 28.5f), 20.f, 1e-3f);
+	BS_NEAR("Cour, de nuit", BSPractice::BossEdge(Maps, Waves, TEXT("cour"), Base), 30.f, 1e-3f);
+	BS_NEAR("Cour, de jour", BSPractice::BossEdge(Maps, Waves, TEXT("cour_jour"), Base), 30.f, 1e-3f);
+	BS_NEAR("carte inconnue : sol jouable et 3 m", BSPractice::BossEdge(FBSFlatJson(), FBSFlatJson(), TEXT("ailleurs"), 10.f), 13.f, 1e-3f);
+	{
+		float Half = 27.f, Edge = 30.f;
+		BSPractice::KeepOnGround(24.f, Half, Edge);
+		BS_NEAR("observatoire : rien hors du sol", Half, 24.f, 1e-3f);
+		BS_NEAR("observatoire : boss sur le sol", Edge, 24.f, 1e-3f);
+		Half = 27.f; Edge = 30.f;
+		BSPractice::KeepOnGround(0.f, Half, Edge);
+		BS_NEAR("Cour : bord des boss gardé", Edge, 30.f, 1e-3f);
+	}
+	BS_NEAR("posé dans la Fonderie, loin du muret", BSPractice::SpawnEdge(24.f, 22.5f), 18.5f, 1e-3f);
+	BS_NEAR("posé dans le Radôme, sous le bord des boss", BSPractice::SpawnEdge(20.f, 28.5f), 16.f, 1e-3f);
+	BS_PASS;
+}
+
+// T13 : même coup, même nom qu'au hub (training_dummy.gd > _move_name)
+BS_TEST(FBSTutorialMovesTest, "BestSlayer.Tutorial.NomDesEnchainements")
+{
+	using namespace BSTutorialTestUtil;
+	const auto Said = [](FBSTutorialMoves& M, const TCHAR* Tag, bool bReturnCut, int32 Dummy, float Now)
+	{
+		return BSMenuHub::MoveName(Catalog().Texts, M.Read(Tag, bReturnCut, Dummy, Now));
+	};
+	FBSTutorialMoves M;
+	BS_TRUE("percée seule", Said(M, TEXT("dash_attack"), false, 0, 1.f) == FString(TEXT("Percée")));
+	BS_TRUE("coup après la percée", Said(M, TEXT("combo"), false, 0, 1.5f) == FString(TEXT("Reprise de percée")));
+	BS_TRUE("deuxième mannequin du même coup", Said(M, TEXT("combo"), false, 1, 1.52f) == FString(TEXT("Reprise de percée")));
+	BS_TRUE("coup suivant", Said(M, TEXT("finisher"), false, 0, 2.f) == FString(TEXT("Finisher")));
+	BS_TRUE("plongée", Said(M, TEXT("plunge"), false, 0, 5.f) == FString(TEXT("Plongée")));
+	BS_TRUE("finisher après la plongée", Said(M, TEXT("finisher"), false, 0, 5.6f) == FString(TEXT("Finisher de plongée")));
+	Said(M, TEXT("plunge"), false, 0, 8.f);
+	BS_TRUE("trop tard", Said(M, TEXT("finisher"), false, 0, 9.5f) == FString(TEXT("Finisher")));
+	BS_TRUE("lame rappelée, percée", Said(M, TEXT("dash_attack"), true, 0, 12.f) == FString(TEXT("Percée de rappel")));
+	BS_TRUE("lame rappelée, l'emporte sur la reprise", Said(M, TEXT("combo"), true, 0, 12.4f) == FString(TEXT("Tranche de rappel")));
+	BS_PASS;
+}
+
 BS_TEST(FBSPracticeScreensTest, "BestSlayer.Practice.Ecrans")
 {
 	using namespace BSTutorialTestUtil;

@@ -245,6 +245,16 @@ namespace BSMenusTestUtil
 		Fill(F.Waves, "arena_waves.json");
 		Fill(F.Meta, "meta.json");
 		Fill(F.Credits, "credits.json");
+		Fill(F.Alpha, "alpha.json");
+		FBSFlatJson Manifest;
+		Fill(Manifest, "data_manifest.json");
+		F.DataVersion = Manifest.IntOr(TEXT("data_version"), 0);
+		for (const std::vector<const char*>& Text : BSMenuFixture::Licenses())
+		{
+			TArray<FString> Lines;
+			for (const char* Line : Text) { Lines.Add(FString(Line)); }
+			F.LicenseTexts.Add(Lines);
+		}
 		for (const FString& Id : BSMenuCatalog::HeroIds())
 		{
 			FBSFlatJson J;
@@ -296,7 +306,15 @@ namespace BSMenusTestUtil
 		P.BestLevel = 14;
 		P.BestTime = 724.f;
 		P.Pm = 610;
-		P.Recent = {TEXT("Victoire  ·  Le Fantassin  ·  12:04"), TEXT("Défaite  ·  Le Fantassin  ·  08:41"), TEXT("Victoire  ·  Le Fantassin  ·  13:20")};
+		P.Recent = {TEXT("Victoire  ·  Le Fantassin Consumé  ·  12:04"), TEXT("Défaite  ·  Le Fantassin Consumé  ·  08:41"), TEXT("Victoire  ·  Le Fantassin Consumé  ·  13:20")};
+		P.RecentInfo = {TEXT("23/12/2026  ·  niv. 14"), TEXT("22/12/2026  ·  niv. 9"), TEXT("20/12/2026  ·  niv. 13")};
+		P.Damage = 1284310;
+		P.Played = 14520.0;
+		P.Title = TEXT("Recrue de la Cour");
+		P.bHasTitles = true;
+		P.Unlocks = {TEXT("titre «\u00A0Sans filet\u00A0»"), TEXT("héros Demain-9"), TEXT("titre «\u00A0Recrue de la Cour\u00A0»")};
+		P.Objectives = {{TEXT("win_fantassin"), TEXT("Gagner avec le Fantassin"), 40}, {TEXT("streak_30"), TEXT("Enchaîner une série de 30 éliminations"), 25}, {TEXT("boss_fast"), TEXT("Vaincre un boss en moins de 60 s"), 30}};
+		P.Heroes = {{TEXT("Le Fantassin Consumé"), 14, 6, 724.f, 14}, {TEXT("Brèche"), 5, 2, 801.f, 12}, {TEXT("Demain-9"), 3, 1, 955.f, 11}, {TEXT("Sévère"), 1, 0, 0.f, 6}};
 		P.RecentRuns.Add(FBSMenuLaunch());
 		P.RecentRuns.Add(FBSMenuLaunch());
 		P.RecentRuns[0].SeedText = BSMenuSeed::Encode(481516);
@@ -304,7 +322,6 @@ namespace BSMenusTestUtil
 		P.RecentRuns[1].SeedText = BSMenuSeed::Encode(2342);
 		P.Last.Hero = TEXT("fantassin");
 		P.Last.Map = TEXT("fonderie");
-		P.Version = TEXT("Alpha 0.3");
 		return P;
 	}
 
@@ -511,6 +528,21 @@ BS_TEST(FBSMenusTravelTest, "BestSlayer.Menus.Lancement")
 	BS_TRUE("dernier héros gardé", Home.GetLaunch().Hero == FString(TEXT("severe")));
 	BS_TRUE("arène ouverte", Maps.Contains(Home.GetLaunch().Map));
 	BS_TRUE("mode du jeu", Home.GetLaunch().Mode == FString(TEXT("complete")));
+
+	// L'accueil propose l'observatoire, comme Godot, sauf dans la partie courte
+	FBSMenuHome CourtHome(Full, Last);
+	CourtHome.Resize(1920.f);
+	BS_TRUE("entrée de l'observatoire", CourtHome.GetPage().Find(TEXT("court")) != nullptr);
+	FBSMenuAvailability Published = BSMenuCatalog::FullGame(Maps);
+	BSMenuCatalog::HideTestEntries(Published);
+	FBSMenuCatalog Store;
+	BS_TRUE("catalogue publié", BSMenuCatalog::Build(LoadFiles(), Published, Store, Errors));
+	FBSMenuHome StoreHome(Store, Last);
+	StoreHome.Resize(1920.f);
+	BS_TRUE("version publiée : ni observatoire ni Entraînement", StoreHome.GetPage().Find(TEXT("court")) == nullptr && StoreHome.GetPage().Find(TEXT("practice")) == nullptr);
+	BS_TRUE("absente de la partie courte", BSMenuCatalog::ShortRun(3).HiddenEntries.Contains(TEXT("court")));
+	BS_TRUE("adresse de l'observatoire", BSMenuTravel::CourtOptions(TEXT("severe"))
+		== FString(TEXT("game=/Script/BestSlayer.BSPracticeGameMode?BSHero=severe?BSMap=astres_morts?BSBoss=astrarique")));
 
 	FBSMenuLaunch L;
 	L.Hero = TEXT("severe");
@@ -1541,6 +1573,66 @@ BS_TEST(FBSMenusReconnectTest, "BestSlayer.Menus.Reconnexion")
 	BS_PASS;
 }
 
+BS_TEST(FBSMenusReportTest, "BestSlayer.Menus.SignalerUnBug")
+{
+	using namespace BSMenusTestUtil;
+	FBSFlatJson Alpha;
+	Alpha.AddText(TEXT("version"), TEXT("0.2.0"));
+	Alpha.AddNumber(TEXT("build"), 4.f);
+	Alpha.AddText(TEXT("bug_report_version_param"), TEXT("entry.1 a"));
+	BS_TRUE("sans adresse, rien", BSMenuCatalog::BugUrl(Alpha, 9).IsEmpty());
+	for (const TCHAR* Bad : {TEXT("file:///c:/x.exe"), TEXT("http://exemple.fr"), TEXT("calc.exe")})
+	{
+		FBSFlatJson Wrong = Alpha;
+		Wrong.AddText(TEXT("bug_report_url"), Bad);
+		BS_TRUE("page web sûre seulement", BSMenuCatalog::BugUrl(Wrong, 9).IsEmpty());
+	}
+	FBSFlatJson Good = Alpha;
+	Good.AddText(TEXT("bug_report_url"), TEXT("https://exemple.fr/f"));
+	BS_TRUE("version en paramètre", BSMenuCatalog::BugUrl(Good, 9) == FString(TEXT("https://exemple.fr/f?entry.1%20a=0.2.0-b4-d9")));
+	FBSFlatJson More = Alpha;
+	More.AddText(TEXT("bug_report_url"), TEXT("https://exemple.fr/f?a=1"));
+	BS_TRUE("ajoutée aux autres paramètres", BSMenuCatalog::BugUrl(More, 9) == FString(TEXT("https://exemple.fr/f?a=1&entry.1%20a=0.2.0-b4-d9")));
+
+	const auto PressReport = [](FBSMenuScreen& S)
+	{
+		const FBSMenuItem* It = S.GetPage().Find(TEXT("bug"));
+		if (It == nullptr) { return false; }
+		S.PointerDown(FBSMenuPoint{It->Rect.X + 10.f, It->Rect.Y + 10.f});
+		return S.HasEvent(TEXT("bug"));
+	};
+	FBSMenuHome Home(Slice(), Profile());
+	Home.Resize(1920.f);
+	Wait(Home, 1.f);
+	BS_TRUE("bouton à l'accueil", PressReport(Home));
+	FBSMenuPause Pause(Slice(), Run());
+	Pause.Resize(1920.f);
+	Wait(Pause, 1.f);
+	BS_TRUE("bouton en pause", PressReport(Pause));
+	// Sans adresse, le bouton n'existe pas ; un fichier abîmé est nommé à l'accueil, qui s'ouvre quand même
+	FBSMenuFiles Broken = LoadFiles();
+	Broken.Alpha = FBSFlatJson();
+	Broken.Meta = FBSFlatJson();
+	Broken.Damaged = {TEXT("meta.json"), TEXT("alpha.json")};
+	FBSMenuCatalog Hurt;
+	TArray<FString> Errors;
+	BS_TRUE("catalogue debout", BSMenuCatalog::Build(Broken, BSMenuCatalog::ShortRun(), Hurt, Errors));
+	BS_TRUE("fichiers nommés", Hurt.DataNotice.Contains(TEXT("meta.json, alpha.json")));
+	BS_TRUE("rien quand tout va bien", Slice().DataNotice.IsEmpty() && !Slice().Version.IsEmpty() && !Slice().BugUrl.IsEmpty());
+	for (const float W : {1440.f, 1920.f})
+	{
+		FBSMenuHome Warned(Hurt, Profile());
+		Warned.Resize(W);
+		Wait(Warned, 2.f);
+		BS_TRUE("pas de bouton", Warned.GetPage().Find(TEXT("bug")) == nullptr);
+		BS_TRUE("avis lisible", PaintFlaws(Warned, W < 1500.f ? "accueil_abime_4_3" : "accueil_abime", W).IsEmpty());
+	}
+	FBSMenuPause Quiet(Hurt, Run());
+	Quiet.Resize(1920.f);
+	BS_TRUE("ni en pause", Quiet.GetPage().Find(TEXT("bug")) == nullptr);
+	BS_PASS;
+}
+
 BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 {
 	using namespace BSMenusTestUtil;
@@ -1570,6 +1662,15 @@ BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 		Wait(Pause, 1.f);
 		const FBSMenuItem* Item = Pause.GetPage().Find(TEXT("suspend"));
 		BS_TRUE("ligne présente", Item != nullptr && Item->bEnabled == bNow);
+		{
+			// La dernière entrée ne touche pas « Cette partie », et tout tient au-dessus du bas de l'écran
+			FRecorder Low;
+			Pause.Paint(Low);
+			const FBSMenuItem* Last = Pause.GetPage().Find(TEXT("quit"));
+			float Title = 0.f;
+			for (const FRecorder::FLine& L : Low.Lines) { if (L.Text.Contains(TEXT("CETTE PARTIE"))) { Title = L.Y; } }
+			BS_TRUE("bloc de la partie sous le menu", Last != nullptr && Title > Last->Rect.Bottom() + 20.f && Title < 830.f);
+		}
 		BS_TRUE("pause avec suspension lisible", PaintFlaws(Pause, bNow ? "pause_suspendre" : "pause_suspendre_plus_tard").IsEmpty());
 		if (!bNow) { continue; }
 		Held.SuspendLoss = TEXT("La reprise ne rendra pas « Marchand Louche » ni « Portail de la Faille ». Ta partie, elle, est gardée.");
@@ -1997,6 +2098,57 @@ BS_TEST(FBSMenusCreditsTest, "BestSlayer.Menus.Credits")
 	S.Resize(1920.f);
 	Wait(S, 0.5f);
 	BS_TRUE("crédits lisibles", PaintFlaws(S, "credits").IsEmpty());
+	{
+		// Le moteur de cette version : mentions d'Epic mot pour mot, plus un mot de Godot ; FreeType reste cité
+		bool bNotice = false;
+		bool bYear = false;
+		bool bFreeType = false;
+		for (const FBSMenuCreditSection& Part : Slice().Credits)
+		{
+			for (const FBSMenuCreditEntry& E : Part.Entries)
+			{
+				bFreeType = bFreeType || E.Title == FString(TEXT("FreeType"));
+				BS_FALSE("aucun crédit Godot", E.Title.Contains(TEXT("Godot")));
+				for (const FString& L : E.Lines)
+				{
+					BS_FALSE("aucune mention Godot", L.Contains(TEXT("Godot")));
+					bNotice = bNotice || L == FString(TEXT("Best Slayer uses the Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere."));
+					bYear = bYear || L == FString(TEXT("Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved."));
+				}
+			}
+		}
+		BS_TRUE("mentions d'Epic", bNotice && bYear && bFreeType);
+		BS_EQ("trois licences de polices", Slice().Licenses.Num(), 3);
+		for (const FBSMenuCreditEntry& E : Slice().Licenses)
+		{
+			bool bEnd = false;
+			for (const FString& L : E.Lines) { bEnd = bEnd || L.Contains(TEXT("OTHER DEALINGS IN THE FONT SOFTWARE")); }
+			BS_TRUE("texte entier, jusqu'à la dernière clause", E.Lines.Num() > 15 && bEnd);
+		}
+	}
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		FBSMenuCredits L(Slice());
+		L.Resize(W);
+		Wait(L, 0.3f);
+		(void)PaintFlaws(L, "credits_mesure", W);
+		L.Input(EBSMenuInput::Left);
+		BS_TRUE("bouton des licences", L.GetPage().FocusId() == FString(TEXT("licenses")));
+		L.Input(EBSMenuInput::Accept);
+		BS_TRUE("licences ouvertes", L.ShowsLicenses() && !L.HasEvent(TEXT("close")));
+		for (int32 I = 0; I < 90; ++I)
+		{
+			FRecorder Dry(W);
+			L.Paint(Dry);
+			L.Tick(1.f / 60.f);
+		}
+		FRecorder Seen(W);
+		L.Paint(Seen);
+		BS_TRUE("l'écran descend aux licences", Seen.HasText(TEXT("Licences des polices")));
+		BS_TRUE("licences lisibles", PaintFlaws(L, W < 1500.f ? "credits_licences_4_3" : (W > 2000.f ? "credits_licences_21_9" : "credits_licences"), W).IsEmpty());
+		L.Input(EBSMenuInput::Accept);
+		BS_FALSE("repliées", L.ShowsLicenses());
+	}
 	S.Input(EBSMenuInput::Down);
 	Wait(S, 0.5f);
 	BS_TRUE("défile", S.GetScroll() > 0.f);
@@ -2047,6 +2199,38 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 	Records.Resize(1920.f);
 	Wait(Records, 1.5f);
 	BS_TRUE("records lisibles", PaintFlaws(Records, "hub_records").IsEmpty());
+	{
+		FBSMenuRecords Book(Slice(), Profile());
+		Book.Resize(1920.f);
+		Wait(Book, 1.f);
+		{
+			FRecorder Seen(1920.f);
+			Book.Paint(Seen);
+			BS_TRUE("objectifs du profil, pas les premiers du jeu", Seen.HasText(TEXT("Gagner avec le Fantassin")) && !Seen.HasText(TEXT("Remporter une partie")));
+			BS_TRUE("date et titre", Seen.HasText(TEXT("23/12/2026")) && Seen.HasText(TEXT("Recrue de la Cour")));
+		}
+		const FBSMenuRect Swap = Book.GetPage().Find(TEXT("next_title"))->Rect;
+		Book.PointerDown({Swap.X + 5.f, Swap.Y + 5.f});
+		BS_TRUE("changement de titre demandé", Book.HasEvent(TEXT("next_title")));
+		FBSMenuProfile Bare = Profile();
+		Bare.Title = FString();
+		Book.SetProfile(Bare);
+		BS_TRUE("focus gardé", Book.GetPage().FocusId() == FString(TEXT("next_title")));
+		Book.Input(EBSMenuInput::NextTab);
+		Wait(Book, 1.f);
+		BS_TRUE("statistiques lisibles", Book.GetTab() == 1 && PaintFlaws(Book, "hub_records_stats").IsEmpty());
+		FRecorder Figures(1920.f);
+		Book.Paint(Figures);
+		BS_TRUE("chiffres du profil", Figures.HasText(TEXT("Abandons")) && Figures.HasText(TEXT("Taux de victoire")) && Figures.HasText(TEXT("Sévère")));
+		FBSMenuProfile Fresh;
+		Fresh.Objectives = Profile().Objectives; // la première partie a déjà ses objectifs
+		FBSMenuRecords Empty(Slice(), Fresh);
+		Empty.Resize(1920.f);
+		Wait(Empty, 1.f);
+		BS_TRUE("profil neuf lisible", PaintFlaws(Empty, "hub_records_neuf").IsEmpty() && Empty.GetPage().Find(TEXT("next_title")) == nullptr);
+		Empty.Input(EBSMenuInput::PrevTab);
+		BS_TRUE("statistiques vides lisibles", PaintFlaws(Empty, "hub_records_stats_neuf").IsEmpty());
+	}
 	// Historique : la graine se copie ou se rejoue ; une ancienne ligne sans graine n'a pas de bouton
 	BS_TRUE("ligne sans graine", Records.GetPage().Find(TEXT("replay:2")) == nullptr);
 	const FBSMenuRect Copy = Records.GetPage().Find(TEXT("copy:1"))->Rect;
@@ -2322,6 +2506,19 @@ BS_TEST(FBSMenusHubTonguesTest, "BestSlayer.Menus.Hub.FlammesPeintes")
 		BS_EQ("du plus loin au plus près", Wrong, 0);
 		BS_EQ("aucune flamme perdue", Order.Num(), First.Num());
 	}
+	const TArray<int32> Group = BSMenuHubLayout::GroupFlames(D.Fires, D.Wicks);
+	BS_EQ("chaque feu et chaque mèche a son groupe", Group.Num(), D.Fires.Num() + D.Wicks.Num());
+	int32 Shared = 0;
+	int32 NumGroups = 0;
+	for (int32 I = 0; I < Group.Num(); ++I)
+	{
+		Shared += I < D.Fires.Num() ? (Group[I] == I ? 0 : 1) : (Group[I] < D.Fires.Num() ? 1 : 0);
+		NumGroups = FMath::Max(NumGroups, Group[I] + 1);
+	}
+	BS_EQ("un feu ne partage jamais le sien", Shared, 0);
+	BS_TRUE("les mèches voisines vont ensemble", NumGroups > D.Fires.Num() && NumGroups < Group.Num());
+	for (const FBSMenuHubTongue& T : First) { Shared += T.Source < 0 || T.Source >= Group.Num() ? 1 : 0; }
+	BS_EQ("chaque flamme sait d'où elle vient", Shared, 0);
 	BS_PASS;
 }
 

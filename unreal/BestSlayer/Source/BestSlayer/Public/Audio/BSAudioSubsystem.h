@@ -82,6 +82,14 @@ public:
 	/** L'onde de choc de ce ressenti fait-elle son fracas à son départ (`shockwave_feels_with_sound`, ondes de Fonte) ? */
 	static bool ShockwaveSounds(const UObject* WorldContext, FName Feel);
 
+	/**
+	 * Boucle collée à un lieu (bourdonnement d'une Faille, `rift_director.gd > play_portal_hum`) : on la situe dos tourné.
+	 * Elle monte en 0,3 s, se fige avec la pause et s'éteint quand Source disparaît, est cachée, ou que la partie finit.
+	 */
+	static void Hum(AActor* Source, const FString& EventId);
+	/** Éteint la boucle de Source en FadeS (une demi-seconde au plus) : à appeler avant que Source ne parte. */
+	static void EndHum(const AActor* Source, float FadeS = 0.5f);
+
 	/** Joue l'événement d'audio.json EventId (Blueprint : « Play Sound Event »). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son", meta = (DisplayName = "Play Sound Event"))
 	void PlayEvent(const FString& EventId, FVector Location, bool bSpatial = true);
@@ -269,13 +277,30 @@ private:
 	};
 	TArray<FPresence> Presences;
 
+	/** Boucle d'un lieu (Hum). */
+	struct FHum
+	{
+		TWeakObjectPtr<AActor> Source;
+		TWeakObjectPtr<UAudioComponent> Comp;
+		FVector At = FVector::ZeroVector;
+		float VolumeDb = 0.f;
+		float Fade = 0.f;
+		float FallS = 0.5f;
+		bool bEnding = false;
+	};
+	TArray<FHum> Hums;
+	void TickHums(float Dt);
+	/** Temps avant le prochain battement de vie basse. */
+	float HeartLeftS = 0.f;
+	void TickHeart(float Dt);
+
 	/** Compresseur puis limiteur sur la sortie (`default_bus_layout.tres`, bus Master). */
 	UPROPERTY() TObjectPtr<USoundEffectSubmixPreset> MasterCompressor;
 	UPROPERTY() TObjectPtr<USoundEffectSubmixPreset> MasterLimiter;
 	/** Réverbération de la carte (`arena_maps.json > reverb`) ; carte jouée. */
 	UPROPERTY() TObjectPtr<UReverbEffect> ArenaReverb;
 	FString ReverbMapId;
-	/** Monde du menu (ABSMenuHubGameMode) : décor de la Fonderie sans son ambiance ni sa réverbération (S27). */
+	/** Monde du hub (ABSMenuHubGameMode, ABSTutorialGameMode) : ni ambiance ni réverbération de la carte chargée dessous (S27, S42). */
 	bool bMenuWorld = false;
 	/** Monde de la partie complète : l'accueil s'y affiche avant que le directeur ne publie (S33). */
 	bool bAwaitMatch = false;

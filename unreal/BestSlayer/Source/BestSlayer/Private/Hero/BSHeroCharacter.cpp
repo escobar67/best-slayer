@@ -1,11 +1,14 @@
 #include "Hero/BSHeroCharacter.h"
 
+#include "Components/CapsuleComponent.h"
 #include "Combat/BSHeroCombatComponent.h"
 
 ABSHeroCharacter::ABSHeroCharacter()
 {
 	Combat = CreateDefaultSubobject<UBSHeroCombatComponent>(TEXT("Combat"));
 	Tags.Add(TEXT("Hero"));
+	// La caméra de jeu ne bute que sur le décor (player.tscn : bras limité au monde) : jamais sur un combattant
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 }
 
 float ABSHeroCharacter::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)

@@ -13,6 +13,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Enemies/Elites/BSEliteZone.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "Engine/HitResult.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -31,6 +32,7 @@
 #include "Presentation/BSPresentationData.h"
 #include "ProceduralMeshComponent.h"
 #include "Vfx/BSAaaWorld.h"
+#include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxRecipes.h"
 
 namespace BSVfxActor
@@ -184,6 +186,34 @@ UMaterialInstanceDynamic* ABSVfxWorld::Dress(UProceduralMeshComponent* Mesh, con
 	return Mid;
 }
 
+void ABSVfxWorld::LoadConfig(TArray<FString>& OutErrors)
+{
+	ShownMode = static_cast<EBSColorblindMode>(FMath::Clamp(UBSSettingsSubsystem::Current().Colorblind, 0, 3));
+	BSVfxDanger::Set(Palette, ShownMode);
+	FBSVfxConfig Fresh;
+	Fresh.Load(Sources, OutErrors, &Palette, ShownMode);
+	if (bCompanion)
+	{
+		Fresh.Budget.Lights = FMath::Min(Fresh.Budget.Lights, CompanionLights);
+		Fresh.Budget.Craters = 0;
+	}
+	Config = MoveTemp(Fresh);
+}
+
+void ABSVfxWorld::FollowColorMode()
+{
+	if (static_cast<int32>(ShownMode) == FMath::Clamp(UBSSettingsSubsystem::Current().Colorblind, 0, 3))
+	{
+		return;
+	}
+	const FBSVfxZoneKind Fire = Config.Fire, Lightning = Config.Lightning, Acid = Config.Acid;
+	TArray<FString> Known; // déjà dites au journal à l'ouverture
+	LoadConfig(Known);
+	Sim.Repaint(Fire, Config.Fire);
+	Sim.Repaint(Lightning, Config.Lightning);
+	Sim.Repaint(Acid, Config.Acid);
+}
+
 void ABSVfxWorld::BeginPlay()
 {
 	Super::BeginPlay();
@@ -194,7 +224,7 @@ void ABSVfxWorld::BeginPlay()
 	}
 	SetActorTransform(FTransform::Identity); // les sommets sont en coordonnées du monde
 
-	FBSVfxSources Src;
+	FBSVfxSources& Src = Sources;
 	TArray<FString> LoadErrors;
 	BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Src.Feedback, LoadErrors);
 	BSFlatJsonLoader::LoadDataFile(TEXT("heroes/fantassin.json"), Src.Fantassin, LoadErrors);
@@ -202,17 +232,13 @@ void ABSVfxWorld::BeginPlay()
 	BSFlatJsonLoader::LoadDataFile(TEXT("heroes/demain_9.json"), Src.Demain9, LoadErrors);
 	BSFlatJsonLoader::LoadDataFile(TEXT("heroes/breche.json"), Src.Breche, LoadErrors);
 	BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/vfx.json"), Src.Vfx, LoadErrors);
-	Config.Load(Src, LoadErrors);
+	BSVfxDanger::ReadPalette(Src.Feedback, Palette, LoadErrors);
+	LoadConfig(LoadErrors);
 	Readability.Load(Src.Feedback, LoadErrors);
 	FlashGate.Load(Src.Feedback, LoadErrors);
 	for (const FString& Error : LoadErrors)
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Effets : %s"), *Error);
-	}
-	if (bCompanion)
-	{
-		Config.Budget.Lights = FMath::Min(Config.Budget.Lights, CompanionLights);
-		Config.Budget.Craters = 0;
 	}
 	Sim.Budget = Config.Budget;
 	// Une seule limite de flashs pour l'écran, quel que soit le nombre de héros
@@ -514,6 +540,12 @@ float ABSVfxWorld::Count(const UObject* Context, int32 Priority, float DurationS
 	return W ? W->Readability.Register(Priority, W->GetWorld()->GetTimeSeconds(), DurationS) : 1.f;
 }
 
+bool ABSVfxWorld::IsCrowded(const UObject* Context)
+{
+	const ABSVfxWorld* W = Find(Context);
+	return W && W->Readability.GetLevel() >= 2;
+}
+
 bool ABSVfxWorld::Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS)
 {
 	FBSVfxReadability& Shared = Leader.IsValid() ? Leader->Readability : Readability;
@@ -577,6 +609,30 @@ void ABSVfxWorld::BossImpact(const ABSBossBase* Boss, FName Feel, const FVector&
 	{
 		BSVfxRecipes::BossDisc(W->Sim, W->Config, W->Config.SignatureFor(Id, Feel.ToString()), Ground, RadiusCm, Attack && Attack->bCrater);
 		ABSAaaWorld::Shock(Boss, TEXT("boss"), Ground, RadiusCm);
+	}
+	BossFeel(Boss, Feel, Ground);
+}
+
+void ABSVfxWorld::BossSectors(const ABSBossBase* Boss, FName Feel, const FVector& Center, const TArray<FVector>& Dirs, float RadiusCm, float WidthDeg)
+{
+	const BSNetBossStrikes::FTell Tell(BSNetBossStrikes::FStrike{Boss, EBSNetStrike::Sectors, Feel, Center, RadiusCm, WidthDeg, 0.f, 0.f, Dirs}); // coop : l'invité rejoue ce coup
+	ABSVfxWorld* W = Find(Boss);
+	if (!W || RadiusCm <= 0.f || Dirs.Num() == 0)
+	{
+		return;
+	}
+	const FVector Ground = W->FloorUnder(Center);
+	if (W->Begin(Ground, static_cast<float>(Ground.Z), 1, 1.f))
+	{
+		const FBSVfxSignature& Look = W->Config.SignatureFor(Boss->BossId.ToString(), Feel.ToString());
+		// Le souffle d'air tient dans le quartier : rayon inscrit entre ses deux bords
+		const float Heart = RadiusCm * 0.62f;
+		const float Air = FMath::Min(Heart * FMath::Sin(FMath::DegreesToRadians(FMath::Min(WidthDeg, 180.f) * 0.5f)), RadiusCm - Heart);
+		for (const FVector& Dir : Dirs)
+		{
+			BSVfxRecipes::BossSector(W->Sim, W->Config, Look, Ground, Dir, RadiusCm, WidthDeg);
+			ABSAaaWorld::Shock(Boss, TEXT("boss"), Ground + Dir * Heart, Air);
+		}
 	}
 	BossFeel(Boss, Feel, Ground);
 }
@@ -682,6 +738,44 @@ void ABSVfxWorld::PetardExplode(const AActor* Petard, const FVector& At, float R
 	if (W->HeroPawn.IsValid())
 	{
 		W->Felt(At, W->Config.PetardShake.At(static_cast<float>(FVector::Dist2D(W->HeroPawn->GetActorLocation(), At) / BSVfxActor::CmPerMeter)), 0.f);
+	}
+}
+
+void ABSVfxWorld::BossCorpse(const UObject* Context, const FString& Sound, const FVector& At, float Power)
+{
+	const bool bFall = Sound == TEXT("boss_corpse_fall");
+	const bool bLast = Sound == TEXT("boss_corpse_rumble");
+	const bool bReward = Sound == TEXT("boss_victory");
+	ABSVfxWorld* W = bFall || bLast || bReward ? Find(Context) : nullptr;
+	if (!W || (bReward && !W->bCorpse))
+	{
+		return;
+	}
+	if (bReward)
+	{
+		W->bCorpse = false;
+		if (W->Begin(W->CorpseFeet, static_cast<float>(W->CorpseFeet.Z), 1, 1.f))
+		{
+			BSVfxRecipes::CorpseReward(W->Sim, W->Config, W->CorpseFeet, W->CorpseScale);
+		}
+		return;
+	}
+	W->CorpseFeet = W->FloorUnder(At);
+	W->bCorpse = true;
+	double Near = FMath::Square(800.0);
+	for (TActorIterator<ABSBossBase> It(W->GetWorld()); It; ++It)
+	{
+		const double Away = FVector::DistSquared2D(It->GetActorLocation(), At);
+		if (It->IsDead() && Away < Near)
+		{
+			Near = Away;
+			W->CorpseScale = It->GetBossData().ModelScale;
+		}
+	}
+	if (W->Begin(W->CorpseFeet, static_cast<float>(W->CorpseFeet.Z), 1, 1.f))
+	{
+		// Le grondement suit le dernier choc, dont la poussière est déjà levée : seule la vague s'ajoute
+		BSVfxRecipes::CorpseFall(W->Sim, W->Config, W->CorpseFeet, bLast ? 0.f : FMath::Max(Power, 0.05f), W->CorpseScale, bLast);
 	}
 }
 
@@ -1495,6 +1589,7 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	FollowColorMode();
 	BindHero();
 	Readability.Update(GetWorld()->GetTimeSeconds());
 	Sim.BeginFrame();

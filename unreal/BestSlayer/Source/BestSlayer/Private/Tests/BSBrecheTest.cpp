@@ -349,6 +349,7 @@ BS_TEST(FBSBrecheGuardTest, "BestSlayer.Breche.Guard.ParryStockAndThrow")
 	S.Step();
 	BS_FALSE("Le 2e appui lance la garde", S.Kit.IsGuarding());
 	BS_TRUE("Riposte de faille (relance juste après le coup)", S.Last(EBSBrecheEvent::SkillThrow)->bFlag);
+	BS_EQ("Relancé par le joueur", S.Last(EBSBrecheEvent::SkillThrow)->Step, 0);
 	S.Run(30);
 	BS_EQ("Les deux remparts traversants touchent chacun", S.World.Get(Enemy).Damages.Num(), 2);
 	BS_TRUE("Étiquette lue par la jauge des boss", S.World.Get(Enemy).Tags[0] == FString(TEXT("remparts_charges")));
@@ -370,6 +371,7 @@ BS_TEST(FBSBrecheGuardExpiryTest, "BestSlayer.Breche.Guard.AutoThrowAndBlocksCli
 	BS_FALSE("Le clic est bloqué en garde", S.Kit.IsAttacking());
 	S.Run(FMath::CeilToInt(S.Config.GuardTime * 60.f) + 30);
 	BS_EQ("Lancer automatique à expiration", S.Count(EBSBrecheEvent::SkillThrow), 1);
+	BS_EQ("Pas une compétence lancée", S.Last(EBSBrecheEvent::SkillThrow)->Step, -1);
 	BS_EQ("Volée sans riposte : une touche partagée", S.World.Get(Enemy).Damages.Num(), 1);
 	BS_TRUE("Recharge de la compétence en cours", !S.Kit.GetBody().SkillReady());
 	BS_PASS;

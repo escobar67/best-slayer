@@ -51,6 +51,8 @@ struct FBSMenuHubTongue
 	enum class ESheet : uint8 { Fire, Candle, Embers, Count };
 
 	ESheet Sheet = ESheet::Fire;
+	/** Rang de son feu, ou nombre de feux + rang de sa mèche. */
+	int32 Source = 0;
 	/** Milieu du bord bas, hauteur et largeur (m). */
 	FVector Foot = FVector(0, 0, 0);
 	float High = 0.2f;
@@ -107,6 +109,11 @@ namespace BSMenuHubLayout
 	BESTSLAYER_API void BuildFires(const TArray<FBSMenuHubFire>& Fires, float Clock, TArray<FBSMenuHubFace>& Faces);
 	/** Les mêmes feux et les mèches en flammes peintes, douces au bord ; même nombre et même ordre à chaque instant. */
 	BESTSLAYER_API void BuildTongues(const TArray<FBSMenuHubFire>& Fires, const TArray<FVector>& Wicks, float Clock, TArray<FBSMenuHubTongue>& Out);
+	/**
+	 * Groupe de chaque Source : un par feu, puis un par bouquet de mèches voisines. Le moteur ne trie les flammes qu'entre
+	 * composants : un composant par groupe laisse une vasque cacher les bougies qui sont derrière elle, et l'inverse.
+	 */
+	BESTSLAYER_API TArray<int32> GroupFlames(const TArray<FBSMenuHubFire>& Fires, const TArray<FVector>& Wicks);
 	/** Du plus loin au plus près de l'œil (même repère que Foot) : les flammes couvrent ce qu'elles cachent, l'ordre se voit. */
 	BESTSLAYER_API void SortTongues(TArray<FBSMenuHubTongue>& Tongues, const FVector& Eye);
 	/** Modèle du mannequin (à défaut : BuildDummy). */

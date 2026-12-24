@@ -12,6 +12,7 @@
 #include "Enemies/BSEnemyFx.h"
 #include "Enemies/BSEnemyRules.h"
 #include "Enemies/BSEnemySpecialBrains.h"
+#include "Enemies/BSSeparation.h"
 
 namespace BSEnemySpecialsTest
 {
@@ -346,7 +347,8 @@ BS_TEST(FBSEnemySkirtTest, "BestSlayer.Enemies.Rules.TenReapersSkirtObstacles")
 		{"fût de colonne", 0, 0, 55}, {"barrière du Radôme", 130, 50, 0}, {"barrière en travers", 50, 130, 0}};
 	const double Speed = BSEnemyTestData::Number(TEXT("faucheur"), TEXT("speed"), 0.f) * 100.0;
 	const double Apart = BSEnemyTestData::Root(TEXT("separation_distance"), 0.f) * 100.0;
-	const double Gain = BSEnemyTestData::Root(TEXT("separation_gain"), 0.f) * Apart / 10.0;
+	const double Gain = BSEnemyTestData::Root(TEXT("separation_gain"), 0.f);
+	const double Lookahead = BSEnemyTestData::Root(TEXT("separation_lookahead"), 1.f);
 	constexpr int32 Count = 10;
 	constexpr double Radius = 45.0;
 	for (const BST::FObstacle& O : Obstacles)
@@ -372,12 +374,14 @@ BS_TEST(FBSEnemySkirtTest, "BestSlayer.Enemies.Rules.TenReapersSkirtObstacles")
 			{
 				if (bThere[i]) { continue; }
 				FVector Want = (Hero - Pos[i]).GetSafeNormal2D() * Speed;
+				TArray<FVector> Others;
 				for (int32 j = 0; j < Count; ++j)
 				{
-					const FVector Away = Pos[i] - Pos[j];
-					const double D = FVector(Away.X, Away.Y, 0.0).Size();
-					if (j != i && !bThere[j] && D < Apart && D > 0.01) { Want += Away / D * ((Apart - D) / Apart * Gain); }
+					if (j != i && !bThere[j]) { Others.Add(Pos[j]); }
 				}
+				FBSSeparation Crowd;
+				Crowd.Sense(Pos[i], Others, Apart, Lookahead);
+				Want = Crowd.Apply(Want, Gain);
 				if (bContact[i]) { Skirt[i].Touch(Want, Normal[i], Pos[i]); }
 				const FVector Next = Skirt[i].Step(Want);
 				Pos[i] += FVector(Next.X, Next.Y, 0) * BST::Dt;

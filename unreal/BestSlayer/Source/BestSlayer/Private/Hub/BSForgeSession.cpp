@@ -271,7 +271,15 @@ FBSForgeAnswer FBSForgeSession::Ask(const FString& Request, const FBSForgeAccess
 	Mirror.Restore(Before);
 	Reason = bEnchant ? Forge.BuyEnchant(Item, Bonus, Access, Items, Stats) : Forge.Buy(Request, Access, HeroId, Stats);
 	FBSForgeAnswer Out = Told(Request, Reason);
-	Out.Paid = Price;
+	if (Out.bOk)
+	{
+		Out.Paid = Price;
+	}
+	else
+	{
+		Till.GiveBack(Price);
+		Out.bGivenBack = true;
+	}
 	return Out;
 }
 

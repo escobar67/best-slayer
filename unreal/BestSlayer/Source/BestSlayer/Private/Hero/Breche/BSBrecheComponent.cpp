@@ -683,6 +683,14 @@ void UBSBrecheComponent::ApplyFeedback(const FBSHitFeedback& Fb, const TArray<TW
 	{
 		Kick.Kick(static_cast<float>(NowSeconds()), Fb.KickM, KickScreenDir(Kit.GetKickDir()));
 	}
+	if (Fb.Trauma > 0.f)
+	{
+		FBSHitFeedbackInfo Info;
+		Info.HitstopMs = Fb.HitstopMs;
+		Info.Trauma = Fb.Trauma;
+		Info.KickCm = Fb.KickM * 100.f;
+		OnHitFeedbackBP.Broadcast(Info);
+	}
 }
 
 FVector2D UBSBrecheComponent::KickScreenDir(const FVector& WorldDir) const
@@ -983,6 +991,7 @@ float UBSBrecheComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Info.Health = Kit.GetBody().GetHealth();
 		Info.MaxHealth = Kit.GetBody().GetMaxHealth();
 		Info.Source = Packet.Source.Get();
+		Info.Trauma = R.Trauma;
 		OnHeroHurtBP.Broadcast(Info);
 	}
 	ApplyDeferredChanges();
@@ -1321,16 +1330,12 @@ void UBSBrecheComponent::PullToward(uint64 Id, const FVector& Center, float Stre
 	{
 		return;
 	}
-	const UGameInstance* Game = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
-	const UBSGameDataSubsystem* GameData = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
-	const FBSEnemyData* EnemyData = GameData ? GameData->FindEnemy(Enemy->EnemyId) : nullptr;
-	const float Resist = EnemyData ? EnemyData->KnockbackResist : 0.f;
 	Pulls.RemoveAll([Id](const FPull& Existing) { return Existing.Id == Id; });
 	FPull Pull;
 	Pull.Actor = Enemy;
 	Pull.Id = Id;
 	Pull.Direction = Flat.GetSafeNormal();
-	Pull.Speed = Strength * (1.f - FMath::Clamp(Resist, 0.f, 1.f));
+	Pull.Speed = Strength * (1.f - FMath::Clamp(Enemy->GetKnockbackResist(), 0.f, 1.f));
 	Pulls.Add(Pull);
 }
 

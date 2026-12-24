@@ -346,6 +346,65 @@ FSlateFontInfo BSHudPaint::GameFont(const TCHAR* File, float SizePx, FName Engin
 	return FCoreStyle::GetDefaultFontStyle(EngineFallback, FMath::RoundToInt(SizePx * 0.75f));
 }
 
+void BSHudPaint::BossGuard(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float X0, float Y0, float W, float H, float Inset,
+	float S, const FBSBossBarModel& Bar, float HatchPx, float Alpha)
+{
+	const float Shut = Bar.Guard();
+	const float Open = Bar.OpenFlash();
+	const float Left = X0 + Inset;
+	const float Right = Left + (W - 2.f * Inset) * Bar.Shown();
+	if ((Shut <= 0.f && Open <= 0.f) || Right - Left < 0.5f)
+	{
+		return;
+	}
+	const TArray<FVector2f> Life = ClipX(BossShape(X0, Y0, W, H, Inset), Left, Right);
+	TArray<FLinearColor> Tint;
+	if (Shut > 0.f)
+	{
+		Tint.Init(WithAlpha(Palette::BossGuardVeil, 0.8f * Shut * Alpha), Life.Num());
+		ConvexFill(Out, Layer, Geo, Life, Tint);
+		// Hachures obliques : la protection se lit aussi sans distinguer les couleurs
+		const FLinearColor Hatch = WithAlpha(FMath::Lerp(Palette::BossGuard, FLinearColor::White, 0.35f), 0.55f * Shut * Alpha);
+		const float Lean = H - 2.f * Inset;
+		for (float X = Left + H * 0.5f; X < Right - 1.f; X += FMath::Max(HatchPx, 3.f) * S)
+		{
+			const float Run = FMath::Min(Lean, Right - 1.f - X);
+			const float Bottom = Y0 + H - Inset - 1.f;
+			Lines(Out, Layer + 1, Geo, {FVector2f(X, Bottom), FVector2f(X + Run, Bottom - (Lean - 2.f) * Run / Lean)}, FMath::Max(2.f * S, 1.f), Hatch);
+		}
+		TArray<FVector2f> Rim = BossShape(X0, Y0, W, H, 0.f);
+		const FVector2f First = Rim[0];
+		Rim.Add(First);
+		Lines(Out, Layer + 1, Geo, Rim, FMath::Max(2.5f * S, 1.f), WithAlpha(Palette::BossGuard, Shut * Alpha));
+	}
+	if (Open > 0.f)
+	{
+		Tint.Init(FLinearColor(1.f, 0.92f, 1.f, 0.45f * Open * Open * Alpha), Life.Num());
+		ConvexFill(Out, Layer + 1, Geo, Life, Tint);
+	}
+}
+
+void BSHudPaint::BossGuardLabel(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float X0, float Y0, float W, float H,
+	float S, const FBSBossBarModel& Bar, const FSlateFontInfo& Font, float Alpha)
+{
+	const FString Said = Bar.GuardLabel();
+	if (Said.IsEmpty())
+	{
+		return;
+	}
+	const float Open = Bar.OpenFlash();
+	const FLinearColor Color = Open > 0.f ? FLinearColor(1.f, 0.94f, 1.f, FMath::Min(Open * 2.7f, 1.f) * Alpha)
+		: WithAlpha(FMath::Lerp(Palette::BossGuard, FLinearColor::White, 0.45f), Bar.Guard() * Alpha);
+	const FText Shown = FText::FromString(Said);
+	const FVector2f Size = Measure(Shown, Font);
+	// Pastille sombre : lisible par-dessus les hachures et la marque de phase du milieu
+	const FVector2f Pill(Size.X + 22.f * S, FMath::Max(H - 4.f * S, Size.Y));
+	const FVector2f At(X0 + (W - Pill.X) * 0.5f, Y0 + (H - Pill.Y) * 0.5f);
+	Box(Out, Layer, Geo, At, Pill, FLinearColor(0.04f, 0.02f, 0.07f, 0.95f * Color.A));
+	Frame(Out, Layer, Geo, At, Pill, FMath::Max(1.f, S), WithAlpha(Color, 0.6f));
+	TextCentered(Out, Layer + 1, Geo, X0 + W * 0.5f, Y0 + (H - Size.Y) * 0.5f, Shown, Font, Color, S);
+}
+
 FSlateFontInfo BSHudPaint::Sized(const FSlateFontInfo& Font, float SizePx)
 {
 	FSlateFontInfo F = Font;

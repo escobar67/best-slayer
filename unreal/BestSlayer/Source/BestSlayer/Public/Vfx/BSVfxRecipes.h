@@ -39,6 +39,11 @@ namespace BSVfxRecipes
 	/** Zone qui dure (jusqu'à StopZone si DurationS < 0). */
 	BESTSLAYER_API FBSVfxZone MakeZone(const FBSVfxZoneKind& Kind, int32 Id, const FVector& Center, float RadiusCm, float DurationS);
 
+	/** Choc de la dépouille au sol (`boss_model.gd > _death_impact`) ; bLast : le corps est à terre, la poussière court au sol. Aucun danger. */
+	BESTSLAYER_API void CorpseFall(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float Power, float BodyScale, bool bLast);
+	/** Gerbe dorée qui accompagne le carillon de la victoire. */
+	BESTSLAYER_API void CorpseReward(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float BodyScale);
+
 	// --- Ennemis ---
 
 	BESTSLAYER_API void PetardExplosion(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float FloorZ, float RadiusCm);

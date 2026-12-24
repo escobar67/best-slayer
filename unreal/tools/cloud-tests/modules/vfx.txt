@@ -5,6 +5,7 @@ Private/UI/BSHudModels.cpp
 Private/Vfx/BSVfxTypes.cpp
 Private/Vfx/BSVfxSim.cpp
 Private/Vfx/BSVfxConfig.cpp
+Private/Vfx/BSVfxDanger.cpp
 Private/Vfx/BSVfxRecipes.cpp
 Private/Vfx/BSDemainFx.cpp
 Private/Vfx/BSVfxFeedback.cpp

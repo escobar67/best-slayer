@@ -345,7 +345,10 @@ void ABSTutorialStage::HandleStruck(int32 Damage, const FString& Tag, int32 Inde
 	}
 	FTarget& Target = Targets[Index];
 	Target.LastAt = Overlay->Time;
-	Target.Meter.Hit(Overlay->Time, Damage, BSMenuHub::MoveName(PC->GetCatalog().Texts, Tag));
+	const APawn* Body = PC->GetPawn();
+	const UBSHeroCombatComponent* Fantassin = Body != nullptr ? Body->FindComponentByClass<UBSHeroCombatComponent>() : nullptr;
+	const FString Named = Fantassin != nullptr ? Links.Read(Tag, Fantassin->GetCombat().IsReturnCutActive(), Index, Overlay->Time) : Tag;
+	Target.Meter.Hit(Overlay->Time, Damage, BSMenuHub::MoveName(PC->GetCatalog().Texts, Named));
 	for (const FString& EventId : BSTutorial::EventsOfHit(Tag))
 	{
 		Record(EventId);

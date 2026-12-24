@@ -100,8 +100,9 @@ return col * (Fade.y * Gain * dens * Alpha * Soft);
 # Feu posé : bord orange sombre, corps à la teinte, cœur jaune chaud. Couvre ce qu'il cache : du feu seulement additif
 # vire au rose devant une pierre claire.
 FLIP_FIRE = FLIP_LOOK + r"""
-float3 fire = lerp(Tint * float3(0.62, 0.52, 0.30), Tint * float3(1.0, 1.4, 1.0), smoothstep(0.0, 0.42, heat));
-fire = lerp(fire, float3(1.0, 0.62, 0.17), smoothstep(0.36, 0.95, heat) * Look.y);
+// Presque pas de bleu et une lumière mesurée : trop fort, le rendu de l'écran décolore l'orange en saumon
+float3 fire = lerp(Tint * float3(0.55, 0.42, 0.10), Tint * float3(0.95, 1.30, 0.30), smoothstep(0.0, 0.50, heat));
+fire = lerp(fire, float3(1.25, 0.72, 0.10), smoothstep(0.45, 1.0, heat) * Look.y);
 return fire * (Fade.y * Gain * dens * Alpha * Soft);
 """
 FLIP_FIRE_COVER = FLIP_LOOK + r"""
@@ -435,7 +436,7 @@ def flip_fire():
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ALPHA_COMPOSITE)   # lumière + fond × (1 − couverture)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     mat.set_editor_property("two_sided", True)
-    ins, _ = sheet_inputs(mat, scalars(mat, [("Gain", 1.5)]) + [("Soft", soft_edge(mat, 12.0, -1150, 800), "")])
+    ins, _ = sheet_inputs(mat, scalars(mat, [("Gain", 0.95)]) + [("Soft", soft_edge(mat, 12.0, -1150, 800), "")])
     link(custom(mat, "Feu posé : lumière", FLIP_FIRE, ins, F3, -600, 0), "", MP.MP_EMISSIVE_COLOR, "M_AaaFlipFire > lumière")
     link(custom(mat, "Feu posé : couverture", FLIP_FIRE_COVER, ins, F1, -600, 200), "", MP.MP_OPACITY, "M_AaaFlipFire > couverture")
     finish(mat)

@@ -1,11 +1,14 @@
 #include "Hero/Demain9/BSDemain9Character.h"
 
+#include "Components/CapsuleComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 
 ABSDemain9Character::ABSDemain9Character()
 {
 	Kit = CreateDefaultSubobject<UBSDemain9KitComponent>(TEXT("Kit"));
 	Tags.Add(TEXT("Hero"));
+	// La caméra de jeu ne bute que sur le décor (player.tscn : bras limité au monde) : jamais sur un combattant
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 }
 
 float ABSDemain9Character::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)

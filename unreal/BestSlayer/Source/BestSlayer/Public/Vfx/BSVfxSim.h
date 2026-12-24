@@ -438,6 +438,8 @@ public:
 	/** Pulsation : gerbe des couches « on_burst » et sursaut de lumière. */
 	void KickZone(int32 Id);
 	void StopZone(int32 Id);
+	/** Les zones vivantes de la nature Old prennent l'aspect New (option daltonienne changée en pleine partie). */
+	void Repaint(const FBSVfxZoneKind& Old, const FBSVfxZoneKind& New);
 	/** Éteint en 0,1 s les marques d'alerte de cette zone, ou les flammes de ce groupe. */
 	void EndOmen(int32 Id);
 	void SetAnchor(int32 Id, const FVector& At, const FLinearColor& Color);
@@ -479,6 +481,8 @@ public:
 	void Clear();
 
 	/** Glow : additif ; Dust : bouffées triées de loin en près ; Solid : pierre et métal éclairés. */
+	/** Dessine aussi les faces de pierre cachées (mesures des tests). */
+	bool bShowBacks = false;
 	void Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid) const { Build(Camera, Glow, Dust, Solid, nullptr); }
 	/** Marks, s'il est donné, reçoit les marques d'Emprise à part : leur matière passe devant les corps. */
 	void Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid, FBSVfxMesh* Marks) const;

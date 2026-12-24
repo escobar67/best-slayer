@@ -27,6 +27,8 @@ public:
 	virtual const FBSWallet& Held() const = 0;
 	/** Retire ce prix ; faux : rien n'est retiré, et l'achat n'a pas lieu. */
 	virtual bool Pay(const TArray<FBSResourceAmount>& Price) = 0;
+	/** Rend un prix payé. */
+	virtual void GiveBack(const TArray<FBSResourceAmount>& Price) = 0;
 };
 
 /** Réponse à une demande d'achat. */
@@ -38,6 +40,8 @@ struct BESTSLAYER_API FBSForgeAnswer
 	FString Text;
 	/** Déjà retiré de la bourse (vide si refus). */
 	TArray<FBSResourceAmount> Paid;
+	/** Refusé après paiement, donc remboursé : ne doit jamais arriver, à signaler. */
+	bool bGivenBack = false;
 };
 
 class BESTSLAYER_API FBSForgeSession

@@ -95,9 +95,10 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - S10, S17 : sons manquants signalés une fois au journal (`ReportMissingSounds`), puis chaque nouveau manque.
 - S12 : compresseur (−12 dB, 3:1) et limiteur (−0,3 dB) sur la sortie, comme `default_bus_layout.tres`.
 - S15 : refus du menu → `ui.refuse` (son propre depuis le contrôle n° 3, voir plus bas).
-- Non faits : S07 (kit du Fantassin pas encore en partie), S08 (musique en couches : il faut des pistes CC0),
-  S11 (pas de directeur de failles dans Unreal), S14 (les cartes partagent `card_pick_1.wav` aussi dans Godot),
-  S16 (aucun son de battement public).
+- Non faits : S07 (kit du Fantassin pas encore en partie), S08 (musique en couches : il faut des pistes CC0).
+- Faits le 2026-12-24 : S11 (`UBSAudioSubsystem::Hum`, boucle `portal_hum` collée au repère de la Faille, chez l'invité et au
+  tutoriel aussi), S14 (`ue_card_hover_*`, `ue_offer_open_1` ; choisir garde `card_pick_1.wav`), S16 (`low_health`, battement
+  propre à Unreal, rythme de `FBSAudioRules::LowHealthBeat`). À écouter sur le PC.
 
 ## Contrôle AAA n° 3 du 2026-12-23 (`/mnt/project-files/unreal/controle-aaa-tour2/17-sons.md`)
 
@@ -123,7 +124,7 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - S24 : 2e charge du Contremaître → `boss.windup`. S19 : les scies du Recycleur se taisent à la fin de la partie.
 - S25 : les secousses des boss prennent le maximum de l'image (plus d'addition). S22 : la mort du boss en mode
   « son seul » a son propre verrou (`bSoundDeathPlayed`).
-- S27 : au menu (`ABSMenuHubGameMode`), ni ambiance ni réverbération de la Fonderie.
+- S27, S42 : au menu (`ABSMenuHubGameMode`) et au tutoriel (`ABSTutorialGameMode`), ni ambiance ni réverbération de la carte.
 - S28 : le son de renvoi est joué par chaque orbe, à sa place (`ABSEnemyProjectile::ReceiveHeroHit`, `projectile.gd:169`) ;
   plus de son groupé aux pieds du héros (Fantassin, Demain-9, Sévère).
 

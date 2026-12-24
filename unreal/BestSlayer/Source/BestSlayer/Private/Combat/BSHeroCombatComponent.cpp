@@ -151,6 +151,12 @@ void UBSHeroCombatComponent::ApplyConfig(const FBSCombatConfig& InConfig)
 	Kick.OutS = Config.KickOutS;
 	bConfigured = true;
 
+	// Le héros ne bute que sur le décor, jamais sur un combattant (Godot : masque du décor seul). Les coups cherchent par
+	// type d'objet : cette réponse ne les change pas
+	if (Character.IsValid() && Character->GetCapsuleComponent())
+	{
+		Character->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	}
 	if (bConfigureCharacterMovement && Character.IsValid())
 	{
 		if (UCharacterMovementComponent* Cmc = Character->GetCharacterMovement())
@@ -252,6 +258,7 @@ void UBSHeroCombatComponent::StepSimulation()
 	In.SwingYawDeg = (In.bAttackPressed || Combat.IsAttacking()) ? AssistedAimYaw() : AimYaw;
 	In.bHasSwingYaw = true;
 	In.AimPitchDeg = AimPitch;
+	In.BodyDir = GetOwner()->GetActorForwardVector().GetSafeNormal2D();
 	In.Position = FeetMeters() + SubTickOffset;
 	TickFeet = In.Position; // les coups de ce tick partent d'ici (avant le déplacement, comme Godot)
 
@@ -527,7 +534,8 @@ void UBSHeroCombatComponent::HandleCombatEvent(const FBSCombatEventData& Event)
 	auto TryHit = [&](const FCandidate& C, const FBSHitSpec& Spec, const FVector& From)
 	{
 		AActor* A = C.Actor.Get();
-		if (!A || !Combat.RegisterTarget(static_cast<uint64>(A->GetUniqueID())))
+		// Percée, plongée et Lame montante ne cherchent que des ennemis : seuls l'épée du combo et la lame lancée renvoient
+		if (!A || A->ActorHasTag(EnemyProjectileTag) || !Combat.RegisterTarget(static_cast<uint64>(A->GetUniqueID())))
 		{
 			return;
 		}
@@ -543,15 +551,6 @@ void UBSHeroCombatComponent::HandleCombatEvent(const FBSCombatEventData& Event)
 				Kit.OnMeleeLanded(static_cast<uint64>(A->GetUniqueID()), Spec.Tag, Combat, *this);
 			}
 		}
-		else if (A->ActorHasTag(EnemyProjectileTag))
-		{
-			// L'orbe absorbe le coup (0 dégât) ; elle ne se laisse plus frapper une fois renvoyée
-			const IBSHittable* Orb = Cast<IBSHittable>(A);
-			if (Orb && !Orb->CanReceiveHeroHit())
-			{
-				++Group->Reflected;
-			}
-		}
 	};
 
 	switch (Event.Type)
@@ -561,11 +560,6 @@ void UBSHeroCombatComponent::HandleCombatEvent(const FBSCombatEventData& Event)
 		const FBSHitSpec Spec = Combat.CurrentHit();
 		for (const FCandidate& C : GatherCandidates(Feet, Event.Reach))
 		{
-			const AActor* Seen = C.Actor.Get();
-			if (Seen && Seen->ActorHasTag(EnemyProjectileTag))
-			{
-				continue; // orbes : ReflectOrbs, sur tout l'arc du coup
-			}
 			const bool bTouch = Event.bDisc
 				? BSHitGeometry::DiscHits(Feet, Event.Reach, FBSHeroCombat::DiscHeight, C.Feet, C.Radius, C.Height)
 				: BSHitGeometry::PitchedWedgeHits(Feet, Event.Dir, Event.Reach, Event.HalfAngleDeg,
@@ -655,6 +649,14 @@ FBSKitHitResult UBSHeroCombatComponent::ApplyMelee(const FCandidate& Target, con
 	if (!A)
 	{
 		return Result;
+	}
+	if (Spec.bArea)
+	{
+		// L'onde s'arrête sur le décor (`combat.gd > AreaCover`) ; la pointe de la lame, elle, est un coup direct
+		FBSKitHit Wave;
+		Wave.From = FromMeters;
+		Wave.Tag = BSHeroTags::Name(Spec.Tag);
+		if (!HasClearShot(*A, Target.Feet, Wave)) { return Result; }
 	}
 	const bool bRolledCrit = Spec.bCanCrit && Config.CritChance > 0.f && CritStream.FRand() < Config.CritChance;
 	const bool bEmpowered = Combat.IsEmpowered();
@@ -861,6 +863,7 @@ float UBSHeroCombatComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Info.MaxHealth = Combat.GetMaxHealth();
 		Info.Source = Source;
 		Info.Knockback = R.Knockback;
+		Info.Trauma = Hook.bLanded ? R.Trauma : 0.f;
 		OnHeroHurtBP.Broadcast(Info);
 	}
 	// Après l'armure même si un bouclier a tout pris : l'orbe s'arrête et le crochet accroche, comme dans Godot

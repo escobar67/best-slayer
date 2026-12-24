@@ -12,6 +12,7 @@ namespace BSVfxMath
 	/** « #RRGGBB » en sRGB 0..1 ; faux si le texte n'est pas une couleur. */
 	BESTSLAYER_API bool ParseHex(const FString& Hex, FBSRgb& Out);
 	/** sRGB → linéaire (même courbe que `FLinearColor(FColor)`). */
+	inline bool Same(const FLinearColor& A, const FLinearColor& B) { return A.R == B.R && A.G == B.G && A.B == B.B && A.A == B.A; }
 	BESTSLAYER_API FLinearColor ToLinear(const FBSRgb& C);
 	BESTSLAYER_API FLinearColor HexToLinear(const FString& Hex, const FLinearColor& Fallback);
 
@@ -39,7 +40,7 @@ struct BESTSLAYER_API FBSVfxFoeBlow
 	FVector At = FVector::ZeroVector;
 	float ReachCm = 0.f;
 	float Age = 0.f;
-	/** Part de lumière laissée au héros en P : 1 loin, 0,3 au cœur du coup. */
+	/** Part de lumière laissée au héros en P : 1 loin, 0,2 au cœur du coup. */
 	static float Left(const TArray<FBSVfxFoeBlow>& Blows, const FVector& P);
 };
 

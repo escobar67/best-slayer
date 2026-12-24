@@ -24,6 +24,7 @@
 #include "Misc/Paths.h"
 #include "NavigationInvokerComponent.h"
 #include "ProceduralMeshComponent.h"
+#include "Vfx/BSAaaZoneDecal.h"
 
 namespace BSCourActorImpl
 {
@@ -147,6 +148,7 @@ void ABSCourArenaActor::BeginPlay()
 	{
 		Rebuild();
 	}
+	BSAaaZoneDecal::SetDay(GetWorld(), bBuilt && Layout.Look.bDay);
 	for (const FString& Error : BuildErrors)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("Cour des Astres Morts : %s"), *Error);
@@ -555,7 +557,7 @@ void ABSCourArenaActor::BuildLighting(const FBSCourDecor& Source, bool bPaintedS
 		P->SetIntensity(Cd);
 		P->SetLightColor(CourLinear(Tint), true);
 		P->SetAttenuationRadius(Range);
-		P->SetCastShadows(Li.Kind == EBSCourLight::Brazier);   // sans ombre, un brasero éclaire à travers sa colonne ; les autres sont trop faibles pour se trahir
+		P->SetCastShadows(Li.Kind == EBSCourLight::Brazier && Calib.bBrazierShadows);
 		P->SpecularScale = Specular;
 		if (Li.Kind == EBSCourLight::Gallery)
 		{

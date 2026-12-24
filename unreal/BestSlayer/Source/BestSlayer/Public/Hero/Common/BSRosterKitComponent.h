@@ -260,8 +260,6 @@ protected:
 	virtual float KitDamageStat() const { return 1.f; }
 	virtual float KitCritChance() const { return 0.f; }
 	virtual float KitCritDamage() const { return 2.f; }
-	/** Le héros traverse les ennemis en ce moment (dash, ruée), jamais les murs. */
-	virtual bool KitPassesThrough() const { return IsDashing(); }
 	/** Plus grande vitesse imposée par le kit (m/s) : plafond du personnage. */
 	virtual float KitFastestSpeed() const { return 30.f; }
 
@@ -356,7 +354,6 @@ private:
 	void FreezeActor(AActor* Actor, bool bShakeTarget, const FVector& ShakeDir);
 	/** Rend tous les corps figés à leur place (réapparition, fin de partie). */
 	void ReleaseFrozen();
-	void SetPassThrough(bool bPass);
 	void UpdateBlink();
 	FVector2D KickScreenDir(const FVector& WorldDir) const;
 	double NowSeconds() const;
@@ -391,8 +388,6 @@ private:
 	FRandomStream KitStream;
 	TWeakObjectPtr<ACharacter> Character;
 	bool bConfigured = false;
-	bool bPassThrough = false;
-	TEnumAsByte<ECollisionResponse> PawnResponseAtRest = ECR_Block;
 	bool bDeathAnnounced = false;
 	bool bBlinkHidden = false;
 	float DashFov = 0.f;

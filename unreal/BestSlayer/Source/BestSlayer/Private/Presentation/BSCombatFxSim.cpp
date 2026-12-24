@@ -1,5 +1,6 @@
 #include "Presentation/BSCombatFxSim.h"
 
+#include "Combat/BSCombatMath.h"
 namespace BSCombatFxDetail
 {
 	FLinearColor Fade(const FLinearColor& C, float A)
@@ -258,18 +259,35 @@ void FBSFxMesh::Pad(int32 Capacity, const FVector& At)
 	}
 }
 
-int32 FBSDamageNumbers::Add(int32 TargetId, float NowS, float Amount, bool bCrit, const FVector& At)
+FLinearColor FBSDamageNumberConfig::ColorOf(FName Type, float Kept) const
+{
+	if (Kept < ReducedRatio)
+	{
+		return Reduced;
+	}
+	return Type == TEXT("feu") ? Fire : (Type == TEXT("foudre") ? Lightning : (Type == TEXT("faille") ? Rift : Color));
+}
+
+float FBSDamageNumberConfig::KeptShare(FName Type, float Resistance, float Armor, float ShieldReduction)
+{
+	const bool bPhysical = Type.IsNone() || Type == TEXT("physique");
+	return BSCombatMath::ResolveDamageExact(1.f, 1.f, false, 1.f, Resistance, Armor, bPhysical) * (1.f - ShieldReduction);
+}
+
+int32 FBSDamageNumbers::Add(int32 TargetId, float NowS, float Amount, bool bCrit, const FVector& At, const FLinearColor& Color)
 {
 	for (FBSDamageNumber& N : Items)
 	{
-		const bool bOpen = NowS - N.LastS < Cfg.MergeWindowS || NowS - N.FirstS < Cfg.StackMergeS;
+		const bool bOpen = NowS - N.LastS < (bBusy ? Cfg.MergeWindowBusyS : Cfg.MergeWindowS) || NowS - N.FirstS < Cfg.StackMergeS;
 		if (N.TargetId == TargetId && bOpen && (Cfg.MergeMaxS <= 0.f || NowS - N.FirstS < Cfg.MergeMaxS))
 		{
+			N.HeldRiseCm = Look(N, NowS).RiseCm; // il grossit sur place au lieu de repartir du bas
 			N.Total += Amount;
 			++N.Hits;
 			N.LastS = NowS;
 			N.bCrit = N.bCrit || bCrit;
 			N.At = At;
+			N.Color = Color;
 			return FMath::RoundToInt(N.Total);
 		}
 	}
@@ -296,6 +314,7 @@ int32 FBSDamageNumbers::Add(int32 TargetId, float NowS, float Amount, bool bCrit
 	N.FirstS = N.LastS = NowS;
 	N.bCrit = bCrit;
 	N.At = At;
+	N.Color = Color;
 	// Un chiffre sur deux de chaque côté : deux cibles voisines ne se recouvrent pas
 	N.Side = Born++ % 2 == 0 ? 1.f : -1.f;
 	Items.Add(N);
@@ -320,7 +339,101 @@ FBSDamageNumberLook FBSDamageNumbers::Look(const FBSDamageNumber& N, float NowS)
 	const float From = N.bCrit ? Cfg.CritPopFrom : 1.f + (Cfg.CritPopFrom - 1.f) * 0.4f;
 	const float P = Cfg.CritPopS > 0.f ? FMath::Clamp((NowS - N.LastS) / Cfg.CritPopS, 0.f, 1.f) : 1.f;
 	L.Pop = 1.f + (From - 1.f) * FMath::Square(1.f - P);
-	L.RiseCm = Cfg.RiseM * 100.f * (1.f - FMath::Square(1.f - T));
+	L.RiseCm = N.HeldRiseCm >= 0.f ? N.HeldRiseCm : Cfg.RiseM * 100.f * (1.f - FMath::Square(1.f - T));
 	L.Alpha = FMath::Clamp((1.f - T) / 0.35f, 0.f, 1.f);
 	return L;
+}
+
+// --- Placement des chiffres -----------------------------------------------------------------------------------------
+
+double FBSScreenBox::Overlap(const FBSScreenBox& O) const
+{
+	const double Wide = FMath::Min(X + W, O.X + O.W) - FMath::Max(X, O.X);
+	const double Tall = FMath::Min(Y + H, O.Y + O.H) - FMath::Max(Y, O.Y);
+	return Wide > 0.0 && Tall > 0.0 ? Wide * Tall : 0.0;
+}
+
+FBSScreenBox FBSScreenBox::Swept(double RisePx) const
+{
+	const double Up = FMath::Max(RisePx, 0.0);
+	return {X, Y - Up, W, H + Up};
+}
+
+FBSScreenBox FBSScreenBox::Label(const FVector2D& Center, float SizePx, int32 Letters)
+{
+	const double Tall = SizePx;
+	const double Wide = Tall * 0.6 * static_cast<double>(FMath::Max(Letters, 1));
+	return {Center.X - Wide * 0.5, Center.Y - Tall * 0.5, Wide, Tall};
+}
+
+FVector2D BSNumberLayout::Place(const FBSScreenBox& Label, const TArray<FBSScreenBox>& Occupied, float GapPx, float RisePx, float MaxUpPx, float MaxSidePx)
+{
+	// En largeurs et hauteurs du chiffre : sur place, au-dessus, en quinconce, plus haut
+	static const double Slots[][2] = {{0, 0}, {0, -1}, {-0.75, -0.5}, {0.75, -0.5}, {-1.1, 0}, {1.1, 0}, {-0.75, -1.5}, {0.75, -1.5}, {0, -2}, {-1.5, -1},
+		{1.5, -1}, {-2.2, 0}, {2.2, 0}, {0, -3}, {-1.5, -2.5}, {1.5, -2.5}, {-2.2, -2}, {2.2, -2}, {0, -4}};
+	FVector2D Best(0.0, 0.0);
+	double BestCover = -1.0;
+	for (const double* Slot : Slots)
+	{
+		const FVector2D Off(Slot[0] * Label.W, Slot[1] * Label.H);
+		if (-Off.Y > MaxUpPx || FMath::Abs(Off.X) > MaxSidePx)
+		{
+			continue;
+		}
+		const FBSScreenBox Moved = FBSScreenBox{Label.X + Off.X, Label.Y + Off.Y, Label.W, Label.H}.Swept(RisePx).Grown(GapPx * 0.5);
+		double Cover = 0.0;
+		for (const FBSScreenBox& O : Occupied) { Cover += Moved.Overlap(O); }
+		if (Cover <= 0.0)
+		{
+			return Off;
+		}
+		if (BestCover < 0.0 || Cover < BestCover)
+		{
+			BestCover = Cover;
+			Best = Off;
+		}
+	}
+	return Best;
+}
+
+void FBSDamageNumbers::Arrange(float NowS, float Dt, float Scale, const TArray<FBSNumberView>& Views, const FBSScreenBox& Hero)
+{
+	if (!Cfg.bLayout || Views.Num() != Items.Num())
+	{
+		return;
+	}
+	const auto Letters = [](const FBSDamageNumber& N) { return FString::FromInt(FMath::RoundToInt(N.Total)).Len() + (N.bCrit ? 2 : 0); };
+	const auto Shown = [&](int32 I, float SizePx, float RiseCm)
+	{
+		const FVector2D At = Views[I].Anchor + Items[I].Offset;
+		return FBSScreenBox::Label(FVector2D(At.X, At.Y - RiseCm * Views[I].PxPerCm), SizePx, Letters(Items[I]));
+	};
+	for (int32 I = 0; I < Items.Num(); ++I)
+	{
+		FBSDamageNumber& N = Items[I];
+		if (!Views[I].bVisible)
+		{
+			continue;
+		}
+		const FBSDamageNumberLook L = Look(N, NowS);
+		if (!N.bPlaced)
+		{
+			TArray<FBSScreenBox> Taken;
+			if (Hero.HasArea()) { Taken.Add(Hero.Grown(Cfg.HeroMarginPx)); }
+			for (int32 K = 0; K < Items.Num(); ++K)
+			{
+				if (K == I || !Items[K].bPlaced || !Views[K].bVisible) { continue; }
+				const FBSDamageNumberLook Other = Look(Items[K], NowS);
+				if (Other.Alpha < 0.15f) { continue; }
+				const float LeftCm = Items[K].HeldRiseCm >= 0.f ? 0.f : FMath::Max(Cfg.RiseM * 100.f - Other.RiseCm, 0.f);
+				Taken.Add(Shown(K, Other.SizePx * Scale, Other.RiseCm).Swept(LeftCm * Views[K].PxPerCm));
+			}
+			N.Offset = BSNumberLayout::Place(Shown(I, L.SizePx * Scale, 0.f), Taken, Cfg.GapPx, Cfg.RiseM * 100.f * Views[I].PxPerCm, Cfg.MaxUpPx, Cfg.MaxSidePx);
+		}
+		const float Want = Hero.HasArea() && Shown(I, L.SizePx * Scale, L.RiseCm).Overlap(Hero) > 0.0 ? Cfg.OverHero : 0.f;
+		// Né sur le héros : transparent tout de suite ; ensuite en fondu
+		const float Step = Cfg.OverHeroFadePerS * Dt;
+		N.Veil = N.bPlaced ? FMath::Clamp(Want, N.Veil - Step, N.Veil + Step) : Want;
+		N.bPlaced = true;
+	}
 }

@@ -11,6 +11,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Enemies/BSEnemyBase.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -30,6 +31,8 @@ namespace
 	 * À déplacer dans les données le jour où bosses.json la porte (les JSON du jeu Godot ne sont pas modifiés ici).
 	 */
 	constexpr float ShockwaveKnockbackMS = 9.f;
+	/** Hauteur d'une zone au sol (hit_query.gd > disc) : un héros plus haut n'est pas touché. */
+	constexpr float DiscHeightCm = 240.f;
 
 	FVector BossBaseFlat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }
 }
@@ -50,6 +53,8 @@ ABSBossBase::ABSBossBase()
 	Move->bUseRVOAvoidance = false;
 	Move->MaxWalkSpeed = 5000.f; // la vitesse vient de l'IA (RequestDirectMove)
 	bUseControllerRotationYaw = false;
+	// La caméra de jeu ne bute que sur le décor (player.tscn : bras limité au monde) : jamais sur un combattant
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 }
 
 void ABSBossBase::BeginPlay()
@@ -146,7 +151,8 @@ void ABSBossBase::StepBoss(float Dt)
 	bStepHeroesValid = false;
 	++StateTicks;
 	Selector.Tick();
-	if (!HasTarget())
+	++TicksLived;
+	if (!HasTarget() || (!IsTargetLocked() && BSEnemyRules::IsDecisionTick(TicksLived, Common.DecisionInterval)))
 	{
 		AcquireTarget();
 	}
@@ -427,6 +433,11 @@ float ABSBossBase::ApplyResolvedHit(float Damage, const FVector& From, FName Tag
 	const float NextT = Phases.NextThresholdHP(MaxHealth);
 	const float Applied = Phases.ClampDamage(Health, MaxHealth, Damage);
 	Health -= Applied;
+	if (ABSEnemyBase::IsHero(Source))
+	{
+		TargetPicker.Cfg = Common.Targeting;
+		TargetPicker.RecordHit(Source->GetUniqueID(), BossClock(), Damage);
+	}
 	if (Armor.Record(Applied, MaxHealth))
 	{
 		BP_OnArmorTier(Armor.Tier);
@@ -553,18 +564,18 @@ void ABSBossBase::Die(AActor* Killer)
 
 void ABSBossBase::AcquireTarget()
 {
-	AActor* Best = nullptr;
-	float BestDist = TNumericLimits<float>::Max();
-	for (AActor* Hero : LivingHeroes())
-	{
-		const float D = FVector::DistSquared(Hero->GetActorLocation(), GetActorLocation());
-		if (D < BestDist)
-		{
-			BestDist = D;
-			Best = Hero;
-		}
-	}
-	Target = Best;
+	TArray<AActor*> Heroes;
+	TArray<FBSTargetCandidate> Candidates;
+	BSEnemyWorld::GatherTargets(*this, Heroes, Candidates);
+	TargetPicker.Cfg = Common.Targeting;
+	const int64 Chosen = TargetPicker.Pick(Candidates, BossClock());
+	const int32 Index = Candidates.IndexOfByPredicate([Chosen](const FBSTargetCandidate& Candidate) { return Candidate.Key == Chosen; });
+	Target = Index == INDEX_NONE ? nullptr : Heroes[Index];
+}
+
+bool ABSBossBase::IsTargetLocked() const
+{
+	return (Common.Targeting.bLockWindup && State == EBSBossState::Windup) || (Common.Targeting.bLockActive && State == EBSBossState::Active);
 }
 
 TArray<AActor*> ABSBossBase::LivingHeroes() const
@@ -644,6 +655,10 @@ float ABSBossBase::HitHero(AActor* Hero, float Damage, float KnockbackMS, const 
 	{
 		return 0.f;
 	}
+	if (bArea && !bSoft && BSEnemyWorld::CoveredFromArea(GetWorld(), Common.AreaCover, Tag, From, HeroFeet(Hero)))
+	{
+		return 0.f; // à l'abri derrière le décor
+	}
 	if (IBSHeroDamageable* Damageable = Cast<IBSHeroDamageable>(Hero))
 	{
 		FBSEnemyHitPacket Packet;
@@ -672,7 +687,7 @@ TArray<AActor*> ABSBossBase::HeroesInDisc(const FVector& Center, float RadiusCm)
 	TArray<AActor*> Out;
 	for (AActor* Hero : LivingHeroes())
 	{
-		if (FVector::Dist2D(Hero->GetActorLocation(), Center) <= RadiusCm + HeroRadius(Hero))
+		if (FVector::Dist2D(Hero->GetActorLocation(), Center) <= RadiusCm + HeroRadius(Hero) && HeroFeet(Hero).Z <= Center.Z + DiscHeightCm)
 		{
 			Out.Add(Hero);
 		}
@@ -680,11 +695,11 @@ TArray<AActor*> ABSBossBase::HeroesInDisc(const FVector& Center, float RadiusCm)
 	return Out;
 }
 
-void ABSBossBase::GroundImpact(const FVector& Center, float RadiusCm, float Damage, float KnockbackMS, FName Feel)
+void ABSBossBase::GroundImpact(const FVector& Center, float RadiusCm, float Damage, float KnockbackMS, FName Tag, FName Feel)
 {
 	for (AActor* Hero : HeroesInDisc(Center, RadiusCm))
 	{
-		HitHero(Hero, Damage, KnockbackMS, Center, true, Feel);
+		HitHero(Hero, Damage, KnockbackMS, Center, true, Tag);
 	}
 	// Impact à la taille EXACTE de la zone qui frappe (audit des ondes 2026-12-13 P0-1).
 	BP_OnImpact(Feel, Center, RadiusCm);

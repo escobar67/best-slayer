@@ -179,6 +179,16 @@ namespace BSForgeTestUtil
 			Put(FString());
 #endif
 		}
+		virtual void DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C) override
+		{
+#if defined(BS_CLOUD_TESTS)
+			std::string S;
+			for (const FBSMenuPoint& P : Points) { S += (S.empty() ? "[" : ",[") + N(P.X) + "," + N(P.Y) + "]"; }
+			Put("\"k\":\"poly\",\"p\":[" + S + "],\"c\":" + C4(C));
+#else
+			Put(FString());
+#endif
+		}
 
 	private:
 		float ScreenW;

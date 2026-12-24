@@ -556,10 +556,26 @@ bool ABSMenuHubActor::RaiseTongues()
 		Looks.Add(Look);
 	}
 	bTongues = true;
-	TickTongues();
-	for (int32 I = 0; I < Looks.Num(); ++I)
+	GroupOf = BSMenuHubLayout::GroupFlames(Hearths, Wicks);
+	for (const int32 Group : GroupOf)
 	{
-		Fires->SetMaterial(I, Looks[I]);
+		while (Groups.Num() <= Group)
+		{
+			UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(this);
+			Mesh->SetupAttachment(Decor);
+			Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Mesh->SetCastShadow(false);
+			Mesh->RegisterComponent();
+			Groups.Add(Mesh);
+		}
+	}
+	TickTongues();
+	for (UProceduralMeshComponent* Mesh : Groups)
+	{
+		for (int32 I = 0; I < FMath::Min(Looks.Num(), Mesh->GetNumSections()); ++I)
+		{
+			Mesh->SetMaterial(I, Looks[I]);
+		}
 	}
 	return true;
 }
@@ -577,7 +593,9 @@ void ABSMenuHubActor::TickTongues()
 	BSMenuHubLayout::BuildTongues(Hearths, Wicks, Clock, Burning);
 	const FVector Local = (Eye - GetActorLocation()) * 0.01;
 	BSMenuHubLayout::SortTongues(Burning, FVector(Local.Y, Local.Z, -Local.X)); // inverse de BSArenaSpace::ToUnreal
-	FBSAaaQuads Quads[static_cast<int32>(FBSMenuHubTongue::ESheet::Count)];
+	constexpr int32 NumSheets = static_cast<int32>(FBSMenuHubTongue::ESheet::Count);
+	TArray<FBSAaaQuads> Quads;
+	Quads.SetNum(Groups.Num() * NumSheets);
 	for (const FBSMenuHubTongue& T : Burning)
 	{
 		// Debout, tournée vers l'œil autour de la verticale : une flamme ne se couche pas quand on la regarde d'en haut
@@ -589,28 +607,29 @@ void ABSMenuHubActor::TickTongues()
 		FBSAaaQuads::FCorner Data;
 		Data.Color = FLinearColor(BSMenuHubActorDetail::FireTint.R, BSMenuHubActorDetail::FireTint.G, BSMenuHubActorDetail::FireTint.B, T.Alpha);
 		Data.Frame = FVector2D(T.Frame, 0.0);
-		Data.Look = T.Sheet == FBSMenuHubTongue::ESheet::Embers ? FVector2D(0.45, 0.12) : FVector2D(0.92, 0.95); // braises : froid, blanc ; feu : couverture, cœur
+		Data.Look = T.Sheet == FBSMenuHubTongue::ESheet::Embers ? FVector2D(0.45, 0.0) : FVector2D(0.92, 0.95); // braises : froid, sans blanc ; feu : couverture, cœur
 		Data.Fade = FVector2D(0.0, T.Energy);
-		Quads[static_cast<int32>(T.Sheet)].Quad(Low + Up - Side, Low + Up + Side, Low + Side, Low - Side, Data);
+		Quads[GroupOf[T.Source] * NumSheets + static_cast<int32>(T.Sheet)].Quad(Low + Up - Side, Low + Up + Side, Low + Side, Low - Side, Data);
 	}
 	const TArray<FVector> NoNormals;
 	const TArray<FProcMeshTangent> NoTangents;
-	const bool bCreate = Fires->GetNumSections() == 0;
-	for (int32 I = 0; I < static_cast<int32>(FBSMenuHubTongue::ESheet::Count); ++I)
+	for (int32 N = 0; N < Quads.Num(); ++N)
 	{
-		const FBSAaaQuads& Q = Quads[I];
+		const FBSAaaQuads& Q = Quads[N];
+		UProceduralMeshComponent* Mesh = Groups[N / NumSheets];
+		const int32 I = N % NumSheets;
 		if (Q.Vertices.Num() == 0)
 		{
 			continue;
 		}
 		// Même nombre à chaque image (vérifié dans les tests)
-		if (bCreate)
+		if (Mesh->GetNumSections() <= I)
 		{
-			Fires->CreateMeshSection_LinearColor(I, Q.Vertices, Q.Triangles, NoNormals, Q.UV0, Q.UV1, Q.UV2, Q.UV3, Q.Colors, NoTangents, false, false);
+			Mesh->CreateMeshSection_LinearColor(I, Q.Vertices, Q.Triangles, NoNormals, Q.UV0, Q.UV1, Q.UV2, Q.UV3, Q.Colors, NoTangents, false, false);
 		}
 		else
 		{
-			Fires->UpdateMeshSection_LinearColor(I, Q.Vertices, NoNormals, Q.UV0, Q.UV1, Q.UV2, Q.UV3, Q.Colors, NoTangents, false);
+			Mesh->UpdateMeshSection_LinearColor(I, Q.Vertices, NoNormals, Q.UV0, Q.UV1, Q.UV2, Q.UV3, Q.Colors, NoTangents, false);
 		}
 	}
 }

@@ -262,6 +262,40 @@ void ABSAaaWorld::EnemyHit(ABSEnemyBase* Enemy, const FVector&, float Applied, b
 	}
 }
 
+void ABSAaaWorld::OnHeroHurt(const FBSHeroHurtInfo& Hurt)
+{
+	if (Hurt.bLanded && !Hurt.bEvaded) { HurtFlash(Hurt.bSoft); }
+}
+
+void ABSAaaWorld::OnBrecheHurt(const FBSBrecheHurtInfo& Hurt)
+{
+	if (Hurt.bLanded && !Hurt.bEvaded && !Hurt.bAbsorbed) { HurtFlash(Hurt.bSoft); }
+}
+
+void ABSAaaWorld::HeroHurt(const AActor* Hero, bool bBurn)
+{
+	ABSAaaWorld* W = Find(Hero);
+	if (W && Hero && W->HeroPawn.Get() == Hero) { W->HurtFlash(bBurn); }
+}
+
+void ABSAaaWorld::HurtFlash(bool bBurn)
+{
+	FBody* Body = BodyOf(HeroPawn.Get());
+	if (!Body || (bBurn && Clock - Body->SoftAt < SoftEveryS))
+	{
+		return; // une brûlure continue bat à sa cadence, elle n'allume pas le corps en permanence
+	}
+	const double NowS = GetWorld()->GetTimeSeconds();
+	FBSVfxFlashGate& Shared = Vfx.IsValid() ? Vfx->GetFlashGate() : Gate;
+	const float Mix = Shared.Request(NowS); // mode photosensible : même plafond d'éclats par seconde que les coups portés
+	if (Mix <= 0.f)
+	{
+		return;
+	}
+	if (bBurn) { Body->SoftAt = Clock; }
+	Body->Flash = FBSAaaFlash::Hurt(HitConfig, bBurn, Mix);
+}
+
 void ABSAaaWorld::ShieldBlock(const AActor* Tank, const FVector& From)
 {
 	ABSAaaWorld* W = Find(Tank);
@@ -276,10 +310,10 @@ void ABSAaaWorld::ShieldBlock(const AActor* Tank, const FVector& From)
 	W->Vfx->Play(Face, 0.4f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::ShieldBlock(Sim, Cfg, Face, Out); });
 }
 
-bool ABSAaaWorld::WasBlocked(const AActor* Target)
+bool ABSAaaWorld::WasBlocked(const AActor* Target, float WithinS)
 {
 	const ABSAaaWorld* W = Find(Target);
-	return W && W->Parry.Has(Target, W->Clock);
+	return W && (W->Parry.Has(Target, W->Clock) || (WithinS > 0.f && W->Parry.Lately(Target, W->Clock, WithinS)));
 }
 
 float ABSAaaWorld::HeroStature(const ACharacter* Hero)
@@ -329,19 +363,21 @@ void ABSAaaWorld::HandleEnemyDied(ABSEnemyBase* Enemy, bool)
 	}
 	const float SizeM = Enemy->GetSimpleCollisionHalfHeight() * 2.f * 0.01f;
 	const FVector At = Enemy->GetActorLocation();
+	const bool bElite = Enemy->IsElite();
+	const float Wide = bElite ? EliteDeath : 1.f;
 	if (Vfx.IsValid())
 	{
 		++HitSerial;
 		const int32 Serial = HitSerial;
 		const BSAaaHitDetail::EMatter Matter = BSAaaHitDetail::MatterOf(Enemy->EnemyId);
 		const FVector Push = HeroPawn.IsValid() ? (At - HeroPawn->GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector;
-		Vfx->Play(At, 0.8f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Death(Sim, Cfg, Matter, At, SizeM, HeroColor, Serial, Push); }, 3);
+		Vfx->Play(At, 0.8f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Death(Sim, Cfg, Matter, At, SizeM, HeroColor, Serial, Push, Wide); }, 3);
 	}
-	const bool bMerged = Clock - LastDeathS < BSAaaHitDetail::MergeDeathS && FVector::Dist(At, LastDeathAt) < BSAaaHitDetail::MergeDeathCm;
+	const bool bMerged = !bElite && Clock - LastDeathS < BSAaaHitDetail::MergeDeathS && FVector::Dist(At, LastDeathAt) < BSAaaHitDetail::MergeDeathCm;
 	if (!bMerged)
 	{
 		// Une mort par grappe : les suivantes gardent leur dissolution, sans empiler les gerbes
-		PlayFlip(TEXT("death"), At, FVector(0, 0, 1), BSAaaRecipes::DeathTone(BSAaaHitDetail::MatterOf(Enemy->EnemyId), HeroColor), 1.f, FMath::Clamp(SizeM * 0.55f, 0.7f, 1.6f));
+		PlayFlip(TEXT("death"), At, FVector(0, 0, 1), BSAaaRecipes::DeathTone(BSAaaHitDetail::MatterOf(Enemy->EnemyId), HeroColor), 1.f, FMath::Clamp(SizeM * 0.55f, 0.7f, 1.6f) * Wide);
 		LastDeathS = Clock;
 		LastDeathAt = At;
 		DeathsMerged = 0;
@@ -439,18 +475,21 @@ void ABSAaaWorld::WatchHero(APawn* Pawn)
 		Severe = SevereKit;
 		HeroId = TEXT("severe");
 		SevereKit->OnSevereEventBP.AddUniqueDynamic(this, &ABSAaaWorld::OnSevere);
+		SevereKit->OnHeroHurtBP.AddUniqueDynamic(this, &ABSAaaWorld::OnHeroHurt);
 	}
 	if (UBSDemain9KitComponent* DemainKit = Pawn->FindComponentByClass<UBSDemain9KitComponent>())
 	{
 		Demain = DemainKit;
 		HeroId = TEXT("demain_9");
 		DemainKit->OnDemain9EventBP.AddUniqueDynamic(this, &ABSAaaWorld::OnDemain);
+		DemainKit->OnHeroHurtBP.AddUniqueDynamic(this, &ABSAaaWorld::OnHeroHurt);
 	}
 	if (UBSBrecheComponent* BrecheKit = Pawn->FindComponentByClass<UBSBrecheComponent>())
 	{
 		Breche = BrecheKit;
 		HeroId = TEXT("breche");
 		BrecheHandle = BrecheKit->OnBrecheEvent.AddUObject(this, &ABSAaaWorld::OnBreche);
+		BrecheKit->OnHeroHurtBP.AddUniqueDynamic(this, &ABSAaaWorld::OnBrecheHurt);
 	}
 	if (UBSHeroEntranceComponent* Show = Pawn->FindComponentByClass<UBSHeroEntranceComponent>())
 	{
@@ -466,6 +505,7 @@ void ABSAaaWorld::WatchHero(APawn* Pawn)
 		FantassinKitHandle = Combat->OnFantassinEvent.AddUObject(this, &ABSAaaWorld::OnFantassinKit);
 		// Ses coups d'arme viennent d'ici, avec leur étiquette précise ; OnRigHit ne garde de lui que ceux des objets
 		FantassinHitHandle = Combat->OnHitLanded.AddUObject(this, &ABSAaaWorld::OnFantassinHit);
+		Combat->OnHeroHurtBP.AddUniqueDynamic(this, &ABSAaaWorld::OnHeroHurt);
 	}
 	if (MatchRig)
 	{
@@ -475,6 +515,7 @@ void ABSAaaWorld::WatchHero(APawn* Pawn)
 	if (UBSProgressionSubsystem* Run = GetWorld()->GetSubsystem<UBSProgressionSubsystem>())
 	{
 		ItemHandle = Run->OnItemTaken.AddUObject(this, &ABSAaaWorld::OnItem);
+		LevelHandle = Run->OnLeveledUp.AddUObject(this, &ABSAaaWorld::OnLevel);
 	}
 	HeroColor = BSAaaRecipes::HeroColor(Feedback, HeroId.ToString(), FLinearColor(0.9f, 0.9f, 0.95f));
 	if (Feedback.TextOr(BSAaaRecipes::HeroColorKey(HeroId.ToString()), FString()).IsEmpty())
@@ -490,16 +531,30 @@ void ABSAaaWorld::UnbindHero()
 		Combat->OnCombatEvent.Remove(FantassinHandle);
 		Combat->OnFantassinEvent.Remove(FantassinKitHandle);
 		Combat->OnHitLanded.Remove(FantassinHitHandle);
+		Combat->OnHeroHurtBP.RemoveDynamic(this, &ABSAaaWorld::OnHeroHurt);
 	}
-	if (UBSSevereKitComponent* SevereKit = Severe.Get()) { SevereKit->OnSevereEventBP.RemoveDynamic(this, &ABSAaaWorld::OnSevere); }
-	if (UBSDemain9KitComponent* DemainKit = Demain.Get()) { DemainKit->OnDemain9EventBP.RemoveDynamic(this, &ABSAaaWorld::OnDemain); }
-	if (UBSBrecheComponent* BrecheKit = Breche.Get()) { BrecheKit->OnBrecheEvent.Remove(BrecheHandle); }
+	if (UBSSevereKitComponent* SevereKit = Severe.Get())
+	{
+		SevereKit->OnSevereEventBP.RemoveDynamic(this, &ABSAaaWorld::OnSevere);
+		SevereKit->OnHeroHurtBP.RemoveDynamic(this, &ABSAaaWorld::OnHeroHurt);
+	}
+	if (UBSDemain9KitComponent* DemainKit = Demain.Get())
+	{
+		DemainKit->OnDemain9EventBP.RemoveDynamic(this, &ABSAaaWorld::OnDemain);
+		DemainKit->OnHeroHurtBP.RemoveDynamic(this, &ABSAaaWorld::OnHeroHurt);
+	}
+	if (UBSBrecheComponent* BrecheKit = Breche.Get())
+	{
+		BrecheKit->OnBrecheEvent.Remove(BrecheHandle);
+		BrecheKit->OnHeroHurtBP.RemoveDynamic(this, &ABSAaaWorld::OnBrecheHurt);
+	}
 	if (UBSHeroEntranceComponent* Show = Staging.Get()) { Show->OnFx.Remove(StagingHandle); }
 	Staging.Reset();
 	if (UBSMatchHeroRig* MatchRig = Rig.Get()) { MatchRig->OnHit.Remove(HitHandle); }
 	if (UBSProgressionSubsystem* Run = GetWorld() ? GetWorld()->GetSubsystem<UBSProgressionSubsystem>() : nullptr)
 	{
 		Run->OnItemTaken.Remove(ItemHandle);
+		Run->OnLeveledUp.Remove(LevelHandle);
 	}
 	Punch.Cancel();
 	if (const ACharacter* Hero = Cast<ACharacter>(HeroPawn.Get()))
@@ -857,6 +912,26 @@ void ABSAaaWorld::OnItem(int32 Slot, const FBSItemDef& Item)
 		BSAaaRecipes::ItemPickup(Sim, Cfg, Feet, Tint, PillarM, Seconds, Aaa.IntOr(TEXT("pickup.embers"), 14), Aaa.NumberOr(TEXT("pickup.light_energy"), 2.4f),
 			Aaa.NumberOr(TEXT("pickup.light_range"), 3.5f) * BSVfxMath::CmPerM, Aaa.NumberOr(TEXT("pickup.pillar_width"), 0.34f) * BSVfxMath::CmPerM);
 	});
+}
+
+void ABSAaaWorld::OnLevel(int32 Slot, int32)
+{
+	const UBSProgressionSubsystem* Run = GetWorld()->GetSubsystem<UBSProgressionSubsystem>();
+	if (Run && !Run->IsReplaying()) { LevelUp(Run->HeroOf(Slot)); }
+}
+
+void ABSAaaWorld::LevelUp(const AActor* Hero)
+{
+	ABSAaaWorld* W = Find(Hero);
+	if (!W || !W->Vfx.IsValid())
+	{
+		return;
+	}
+	const FVector Feet = Hero->GetActorLocation() - FVector(0, 0, Hero->GetSimpleCollisionHalfHeight());
+	const APlayerController* PC = Hero->GetWorld()->GetFirstPlayerController();
+	const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : Feet - Hero->GetActorForwardVector() * 500.0;
+	W->Vfx->Play(Feet, W->LevelLook.Seconds, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::LevelUp(Sim, Cfg, Feet, W->LevelLook, Eye); });
+	W->Air.Play(TEXT("level_up"), Feet, 0.f, W->DustUnder());
 }
 
 // --- Orbes ----------------------------------------------------------------------------------------------------------

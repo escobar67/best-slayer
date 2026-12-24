@@ -75,6 +75,10 @@ namespace BSForgeTestUtil
 		explicit FTestTill(FBSWallet& In) : Purse(In) {}
 		virtual const FBSWallet& Held() const override { return Purse; }
 		virtual bool Pay(const TArray<FBSResourceAmount>& Price) override { return !bRefuse && Purse.Spend(Price); }
+		virtual void GiveBack(const TArray<FBSResourceAmount>& Price) override
+		{
+			for (const FBSResourceAmount& One : Price) { Purse.SetAmount(One.Id, Purse.Amount(One.Id) + One.Amount); }
+		}
 	};
 
 	/** Un joueur entre deux vagues. */

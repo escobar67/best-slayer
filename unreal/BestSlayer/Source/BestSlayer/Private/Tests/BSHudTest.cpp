@@ -320,7 +320,28 @@ BS_TEST(FBSOfferStickTest, "BestSlayer.Hud.Offer.StickStepsAndRepeats")
 	BS_PASS;
 }
 
-#endif
+
+BS_TEST(FBSBossBarGuardTest, "BestSlayer.Hud.Boss.GuardVeilsThenFlashesOpen")
+{
+	FBSBossBarModel M;
+	M.Configure(FBSHudTuning());
+	M.Start({0.5f}, 0.f);
+	M.SetGuard(true, 0.1f);
+	M.Update(100.f, 100.f, 0.1f);
+	BS_NEAR("voile à mi-fondu", M.Guard(), 0.5f, 1.0e-4f);
+	M.Update(100.f, 100.f, 0.2f);
+	BS_NEAR("fermée", M.Guard(), 1.f, 1.0e-4f);
+	BS_TRUE("part des dégâts à la française", M.GuardLabel() == FString(TEXT("PROTÉGÉE · DÉGÂTS ×0,1")));
+	M.SetGuard(false, 0.1f);
+	M.Update(100.f, 100.f, 0.2f);
+	BS_NEAR("voile levé", M.Guard(), 0.f, 1.0e-4f);
+	BS_NEAR("éclat plein", M.OpenFlash(), 1.f, 1.0e-4f);
+	BS_TRUE("dit de frapper", M.GuardLabel() == FString(TEXT("OUVERTE ! FRAPPE")));
+	M.Update(100.f, 100.f, 1.f);
+	BS_NEAR("éclat fini", M.OpenFlash(), 0.f, 1.0e-4f);
+	BS_TRUE("plus de texte", M.GuardLabel().IsEmpty());
+	BS_PASS;
+}
 
 BS_TEST(FBSBossBarTest, "BestSlayer.Hud.Boss.BarFillsTrailsAndPhases")
 {
@@ -403,3 +424,5 @@ BS_TEST(FBSDangerPaletteTest, "BestSlayer.Hud.Colorblind.AdaptsDangerColorsOnly"
 	BS_EQ("Rôle du vert acide", P.RoleOf(FBSRgb{108.f / 255.f, 1.f, 79.f / 255.f}), 1);
 	BS_PASS;
 }
+
+#endif

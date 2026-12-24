@@ -17,6 +17,63 @@ namespace BSHudGuidesImpl
 	constexpr int32 StreakShown = 5;
 
 	FText Label(const FString& Words) { return FText::FromString(Words); }
+
+	/** Porte hors de l'image (hud_gates.gd) : pastille à l'arche et chevron vers elle, une autre forme que les flèches de danger. */
+	void PaintGate(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, const APlayerController& PC, const FBSMatchGuide& G, const BSHudGuides::FStyle& Look, TArray<FVector2D>& Placed)
+	{
+		using namespace BSHudPaint;
+		const FVector2f Screen(Geo.GetLocalSize());
+		const FVector To = G.At - PC.PlayerCameraManager->GetCameraLocation();
+		const FVector Flat = FRotator(0.f, PC.PlayerCameraManager->GetCameraRotation().Yaw, 0.f).UnrotateVector(To);
+		FVector2D Way;
+		const FVector2D Share = BSMatchPlay::GateEdge(Flat.X, Flat.Y, Screen.X / FMath::Max(Screen.Y, 1.f), Way);
+		const FVector2f Dir(static_cast<float>(Way.X), static_cast<float>(Way.Y));
+		const FVector2f Side(-Dir.Y, Dir.X);
+		// 1,5 battement par seconde pendant l'annonce, fixe une fois ouverte
+		const float Pulse = G.bAnnounced && !Look.bReduceMotion ? 0.5f + 0.5f * FMath::Sin(Look.Clock * 2.f * PI * 1.5f) : 0.f;
+		const float U = Look.S * 1.5f;
+		const float R = 28.f * U * (1.f + 0.08f * Pulse);
+		// Rayon le plus large du battement et sa pointe : le repère ne tremble pas au bord du fil
+		const FVector2D Rest(Share.X * Screen.X, Share.Y * Screen.Y);
+		const FVector2D Clear = BSMatchPlay::AboveFeed(Rest, 44.0 * U, Look.FeedMin, Look.FeedMax);
+		const FVector2D Spot = BSMatchPlay::ApartFrom(Rest + (Clear - Rest) * static_cast<double>(Look.FeedK), 34.0 * U, Placed, 60.0 * U);
+		Placed.Add(Spot);
+		const FVector2f At(static_cast<float>(Spot.X), static_cast<float>(Spot.Y));
+		const FLinearColor Tone = WithAlpha(G.Color, (G.bAnnounced ? 0.75f + 0.25f * Pulse : 0.7f) * Look.Alpha);
+		TArray<FVector2f> Disc;
+		TArray<FVector2f> Ring;
+		TArray<FVector2f> Rim;
+		constexpr int32 Parts = 40;
+		for (int32 I = 0; I <= Parts; ++I)
+		{
+			const float T = 2.f * PI * static_cast<float>(I) / static_cast<float>(Parts);
+			const FVector2f Round(FMath::Cos(T), FMath::Sin(T));
+			if (I < Parts) { Disc.Add(At + Round * R); }
+			Ring.Add(At + Round * R);
+			Rim.Add(At + Round * (R + 2.5f * U));
+		}
+		TArray<FLinearColor> Shade;
+		Shade.Init(WithAlpha(Palette::Ink, 0.62f * Look.Alpha), Disc.Num());
+		ConvexFill(Out, Layer, Geo, Disc, Shade);
+		Lines(Out, Layer, Geo, Rim, FMath::Max(U, 1.f), WithAlpha(FLinearColor::White, 0.3f * Look.Alpha));
+		Lines(Out, Layer + 1, Geo, Ring, 2.f * U, Tone);
+		const float W = 28.f * U * 0.42f;
+		const float H = 28.f * U * 0.5f;
+		const FVector2f Base = At + FVector2f(0.f, H * 0.85f);
+		TArray<FVector2f> Arch = {Base + FVector2f(-W, 0.f), Base + FVector2f(-W, -H)};
+		for (int32 I = 1; I < 12; ++I)
+		{
+			const float T = PI + PI * static_cast<float>(I) / 12.f;
+			Arch.Add(Base + FVector2f(FMath::Cos(T) * W, FMath::Sin(T) * W - H));
+		}
+		Arch.Add(Base + FVector2f(W, -H));
+		Arch.Add(Base + FVector2f(W, 0.f));
+		Lines(Out, Layer + 1, Geo, Arch, 3.f * U, Tone);
+		const FVector2f Tip = At + Dir * 44.f * U;
+		const TArray<FVector2f> Head = {Tip - Dir * 11.5f * U + Side * 9.5f * U, Tip, Tip - Dir * 11.5f * U - Side * 9.5f * U};
+		Lines(Out, Layer, Geo, Head, 8.f * U, WithAlpha(Palette::Ink, 0.62f * Look.Alpha));
+		Lines(Out, Layer + 1, Geo, Head, 4.f * U, Tone);
+	}
 }
 
 bool BSHudGuides::AimAt(const APlayerController* PC, const FVector& World, float Aspect, float Safe, FVector2D& OutWay, FVector2f* OutSpot)
@@ -57,9 +114,15 @@ int32 BSHudGuides::Paint(const FGeometry& Geo, FSlateWindowElementList& Out, int
 	const FVector From = Pawn ? Pawn->GetActorLocation() : PC->PlayerCameraManager->GetCameraLocation();
 	const FSlateFontInfo F = Readable(Look.Number, 18.f, S, Look.BasePx);
 	const FSlateFontInfo TitleF = Readable(Look.Title, 26.f, S, Look.BasePx);
+	TArray<FVector2D> Gates; // portes derrière le héros : l'une au-dessus de l'autre, jamais empilées
 	for (const FBSMatchGuide& G : Guides)
 	{
 		FVector2D Way;
+		if (G.bGate)
+		{
+			if (AimAt(PC, G.At, Aspect, 1.f, Way)) { PaintGate(Geo, Out, Layer, *PC, G, Look, Gates); }
+			continue;
+		}
 		if (!AimAt(PC, G.At, Aspect, Safe, Way))
 		{
 			// À l'écran : son nom au-dessus de lui, jamais caché par le décor

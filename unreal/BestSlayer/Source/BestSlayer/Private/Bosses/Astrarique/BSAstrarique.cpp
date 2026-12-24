@@ -83,9 +83,9 @@ void ABSAstrarique::Tick(float DeltaSeconds)
 			bShattered = true;
 			AstralVisuals->Shatter();
 			OnShattered();
-			if (!AstralData.ShatterSound.IsEmpty())
+			for (const FString& Sound : {AstralData.ShatterSound, AstralData.ShatterSound2})
 			{
-				AstralCue(AstralData.ShatterSound, GetActorLocation());
+				if (!Sound.IsEmpty()) { AstralCue(Sound, GetActorLocation()); }
 			}
 			Shake(Boss.GetNumber(TEXT("model.shatter.shake"), 0.9f));
 		}
@@ -105,28 +105,9 @@ void ABSAstrarique::AstralCue(const FString& EventName, const FVector& At) const
 
 void ABSAstrarique::StrikeFeel(FName Attack, const FVector& At, float RadiusCm)
 {
+	// Son, secousse et recul seulement (`boss_impact_fx.gd > feel`) : le trait du coup est dessiné par AstralVisuals
 	BP_OnImpact(Attack, At, RadiusCm);
-	ABSVfxWorld::BossImpact(this, Attack, At, RadiusCm);
-	const FBSAstrariqueImpact* Impact = AstralData.Impacts.Find(Attack);
-	if (!Impact)
-	{
-		return;
-	}
-	if (!Impact->Sound.IsEmpty())
-	{
-		AstralCue(Impact->Sound, At);
-	}
-	// Secousse selon la distance du héros le plus proche du choc (solo : le héros local).
-	float NearestCm = -1.f;
-	for (const AActor* Hero : LivingHeroes())
-	{
-		const float D = static_cast<float>(FVector::Dist2D(Hero->GetActorLocation(), At));
-		NearestCm = NearestCm < 0.f ? D : FMath::Min(NearestCm, D);
-	}
-	if (NearestCm >= 0.f)
-	{
-		Shake(BSAstrariqueMath::FeltTrauma(Impact->Trauma, Impact->RadiusM, NearestCm / BSUnits::CmPerMeter, AstralData.ImpactMinShare));
-	}
+	ABSVfxWorld::BossFeel(this, Attack, At);
 }
 
 // --- À chaque pas ---------------------------------------------------------------------------------------------------
@@ -516,8 +497,10 @@ void ABSAstrarique::DetonateDial(int32 Stage)
 	}
 	AstralVisuals->DialBlast(Stage);
 	BP_OnDialBlast(Stage, AttackCenter, DialStart, DialSectors, RadiusCm);
-	// Un seul son et une seule secousse par détonation, quel que soit le nombre de quartiers.
-	StrikeFeel(AstraDial, AttackCenter, RadiusCm);
+	// Seuls les quartiers qui frappent détonent : le couloir sûr reste lisible. Un seul son et une seule secousse.
+	BP_OnImpact(AstraDial, AttackCenter, RadiusCm);
+	ABSVfxWorld::BossSectors(this, AstraDial, AttackCenter, BSAstrariqueMath::DialDirs(DialStart, DialSectors, Stage), RadiusCm,
+		360.f / static_cast<float>(DialSectors));
 }
 
 void ABSAstrarique::CleanupEffects()

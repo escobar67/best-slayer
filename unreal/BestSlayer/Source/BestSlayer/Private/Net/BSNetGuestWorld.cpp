@@ -611,7 +611,11 @@ void FBSNetGuestWorld::OnSlotState(const FBSNetSlotState& State, int32 Groups)
 	if ((Groups & FBSNetSlotState::Motion) != 0) { Local.SetMotion(State.MotionValues); }
 	const int32 Before = Mine.Level;
 	SyncMine();
-	if (bLevelSeen && Mine.Level > Before && !Board.bEnded) { UBSAudioSubsystem::Cue(World.Get(), TEXT("hero.level_up"), FVector::ZeroVector, FString(), false, false); }
+	if (bLevelSeen && Mine.Level > Before && !Board.bEnded)
+	{
+		UBSAudioSubsystem::Cue(World.Get(), TEXT("hero.level_up"), FVector::ZeroVector, FString(), false, false);
+		ABSAaaWorld::LevelUp(Local.GetHero());
+	}
 	bLevelSeen = true;
 	if ((Groups & (FBSNetSlotState::Forge | FBSNetSlotState::Wallet)) != 0) { ++ForgeSerial; }
 }
@@ -930,6 +934,7 @@ void FBSNetGuestWorld::PlayTeamSound(const FBSNetEvent& Event) const
 	{
 		UBSAudioSubsystem::Cue(W, Heard.Name, At, Heard.Who, (Heard.Flags & FBSNetSound::Boss) != 0, bPlaced);
 	}
+	ABSVfxWorld::BossCorpse(W, Heard.Name, At, FMath::Min(Heard.Shake, 1.f)); // chute d'un boss : même poussière et même gerbe que chez l'hôte
 	if (Heard.Shake > 0.f)
 	{
 		if (UBSBossStage* Stage = W->GetSubsystem<UBSBossStage>()) { Stage->AddShake(Heard.Shake); }
@@ -1177,7 +1182,9 @@ AActor* FBSNetGuestWorld::MakeProp(UWorld& InWorld, const FBSNetEvent& E)
 		const FLinearColor Tint = E.ColorAt(3);
 		const bool bRift = Tint.R > 0.5f && Tint.G < 0.5f && Tint.B > 0.5f;
 		const TStrongObjectPtr<UStaticMesh>* Model = MarkModels.Find(static_cast<int32>(Kind));
-		return ABSMatchMarker::Drop(InWorld, Kind, At, YawDeg, static_cast<float>(Size.Z), bRift, static_cast<float>(Size.Y), Model ? Model->Get() : nullptr);
+		ABSMatchMarker* Mark = ABSMatchMarker::Drop(InWorld, Kind, At, YawDeg, static_cast<float>(Size.Z), bRift, static_cast<float>(Size.Y), Model ? Model->Get() : nullptr);
+		if (Mark && Kind == EBSMatchMark::Spawn) { Mark->AnnounceTint(Tint); }
+		return Mark;
 	}
 	if (Shape == TEXT("box"))
 	{
@@ -1539,6 +1546,7 @@ void FBSNetGuestWorld::ShowHit(const FBSNetHit& Hit)
 {
 	if ((Hit.Flags & FBSNetHit::TargetHero) != 0)
 	{
+		if (-Hit.Target == Setup.MySlot && Hit.Amount > 0) { ABSAaaWorld::HeroHurt(Local.GetHero(), (Hit.Flags & FBSNetHit::Soft) != 0); }
 		if (-Hit.Target == Setup.MySlot && (Hit.Flags & FBSNetHit::Soft) == 0)
 		{
 			Board.HurtFrom = BSNetSpace::ToCm(Hit.Origin);
@@ -1616,7 +1624,6 @@ void FBSNetGuestWorld::PlayOwnHit(AActor& Target, const FBSNetHit& Hit)
 	Landed.Direction = Way;
 	Landed.bItem = bItem;
 	Rig->Land(Landed);
-	if (Hero->FindComponentByClass<UBSHeroCombatComponent>()) { ShowOwnNumber(Target, Hit); } // ABSCombatFx n'écoute pas ses objets
 }
 
 void FBSNetGuestWorld::ShowOwnNumber(const AActor& Target, const FBSNetHit& Hit) const
@@ -1628,12 +1635,15 @@ void FBSNetGuestWorld::ShowOwnNumber(const AActor& Target, const FBSNetHit& Hit)
 		return;
 	}
 	const bool bCrit = (Hit.Flags & FBSNetHit::Crit) != 0;
+	const TArray<FString>& Types = BSNetEvents::DamageTypes();
+	const FName Type(Types.IsValidIndex(Hit.DamageType) ? *Types[Hit.DamageType] : TEXT("physique"));
+	constexpr float ParrySeenS = 0.4f; // le bouclier a répondu au contact, la confirmation arrive après
 	if (Hero->FindComponentByClass<UBSHeroCombatComponent>())
 	{
-		for (TActorIterator<ABSCombatFx> It(W); It; ++It) { It->ShowNumber(Target, Hit.Amount, bCrit); return; }
+		for (TActorIterator<ABSCombatFx> It(W); It; ++It) { It->ShowNumber(Target, Hit.Amount, bCrit, Type, ParrySeenS); return; }
 		return;
 	}
-	for (TActorIterator<ABSMatchFx> It(W); It; ++It) { It->ShowNumber(Target, Hit.Amount, bCrit); return; }
+	for (TActorIterator<ABSMatchFx> It(W); It; ++It) { It->ShowNumber(Target, Hit.Amount, bCrit, Type, ParrySeenS); return; }
 }
 
 double FBSNetGuestWorld::NowS() const

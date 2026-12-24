@@ -516,7 +516,7 @@ void FBSBrecheKit::TickInner(const FBSBrecheTickInput& In)
 		{
 			if (Stock > 0.f && Config.bAutoThrow)
 			{
-				ThrowGuard(AimFlat(In));
+				ThrowGuard(AimFlat(In), false);
 			}
 			else
 			{
@@ -1072,7 +1072,7 @@ void FBSBrecheKit::TrySkill(const FBSBrecheTickInput& In)
 	CancelCharge();
 	if (bRecast)
 	{
-		ThrowGuard(AimFlat(In));
+		ThrowGuard(AimFlat(In), true);
 		WallSwing = 1.f;
 		return;
 	}
@@ -1102,7 +1102,7 @@ void FBSBrecheKit::CloseGuard()
 	Emit(EBSBrecheEvent::GuardClose).Dir = FacingDir;
 }
 
-void FBSBrecheKit::ThrowGuard(const FVector& Dir)
+void FBSBrecheKit::ThrowGuard(const FVector& Dir, bool bRecast)
 {
 	CloseGuard();
 	FImpact Impact;
@@ -1122,6 +1122,7 @@ void FBSBrecheKit::ThrowGuard(const FVector& Dir)
 	const FVector ThrowDir = BrecheFlatDir(Dir, FacingDir);
 	FBSBrecheEventData& E = Emit(EBSBrecheEvent::SkillThrow);
 	E.bFlag = bRiposte;
+	E.Step = bRecast ? 0 : -1;
 	E.Ratio = Stock;
 	E.Dir = ThrowDir;
 	LaunchRemparts(ThrowDir, Config.SkillRange, 3, Impact);

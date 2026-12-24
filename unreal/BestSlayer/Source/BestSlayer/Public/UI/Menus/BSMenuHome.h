@@ -17,6 +17,17 @@ struct FBSMenuLaunch
 	int64 Seed = 0;
 };
 
+/** Ligne du tableau par héros (Records). */
+struct FBSMenuHeroRecord
+{
+	FString Name;
+	int32 Games = 0;
+	int32 Victories = 0;
+	/** Secondes ; 0 : aucune victoire. */
+	float BestTime = 0.f;
+	int32 BestLevel = 0;
+};
+
 /** Ce que l'accueil sait du joueur (profil, dernière partie choisie). */
 struct FBSMenuProfile
 {
@@ -29,8 +40,22 @@ struct FBSMenuProfile
 	/** Secondes ; 0 : aucun record. */
 	float BestTime = 0.f;
 	int32 Pm = 0;
+	int64 Damage = 0;
+	/** Temps de jeu (s). */
+	double Played = 0.0;
+	/** Héros joués, du plus au moins joué. */
+	TArray<FBSMenuHeroRecord> Heroes;
+	/** Objectifs de maîtrise en cours : les seuls qui rapportent. */
+	TArray<FBSMenuObjective> Objectives;
+	/** Titre porté (vide : aucun), et s'il y en a au moins un à porter. */
+	FString Title;
+	bool bHasTitles = false;
+	/** « titre « Recrue de la Cour » », le plus récent d'abord. */
+	TArray<FString> Unlocks;
 	/** Derniers résultats, le plus récent d'abord (« Victoire  ·  Fantassin  ·  12:04 »). */
 	TArray<FString> Recent;
+	/** Date et niveau de chaque ligne de Recent (« 23/12/2026  ·  niv. 14 »). */
+	TArray<FString> RecentInfo;
 	/** Partie de chaque ligne de Recent, pour la rejouer à l'identique ; SeedText vide : graine inconnue (ancienne ligne). */
 	TArray<FBSMenuLaunch> RecentRuns;
 	/** Partie suspendue à reprendre (vide : aucune). */
@@ -42,8 +67,6 @@ struct FBSMenuProfile
 	FString SuspendedWhy;
 	bool CanResume() const { return !Suspended.IsEmpty() && SuspendedWhy.IsEmpty(); }
 	FBSMenuLaunch Last;
-	/** « Alpha 0.1 · build 12 ». */
-	FString Version;
 };
 
 enum class EBSMenuHomePhase : uint8 { Main, Hero, Setup };
@@ -51,7 +74,7 @@ enum class EBSMenuHomePhase : uint8 { Main, Hero, Setup };
 /**
  * Accueil (main_menu.gd) : entrées principales, puis choix du héros en pied, puis réglages de la partie.
  * Événements : « launch » (lire GetLaunch), « resume », « versus » (salon du Débordement), « tutorial », « hub », « court », « credits », « practice »,
- * « options », « quit » ; au vestiaire du hub, « wear_hero » (Arg : le héros à porter).
+ * « options », « bug », « quit » ; au vestiaire du hub, « wear_hero » (Arg : le héros à porter).
  */
 class BESTSLAYER_API FBSMenuHome : public FBSMenuScreen
 {
@@ -124,11 +147,12 @@ class BESTSLAYER_API FBSMenuCredits : public FBSMenuScreen
 public:
 	explicit FBSMenuCredits(const FBSMenuCatalog& InCatalog) : FBSMenuScreen(InCatalog.Texts), Catalog(InCatalog) {}
 	float GetScroll() const { return Scroll; }
+	bool ShowsLicenses() const { return bLicenses; }
 
 protected:
 	virtual void Rebuild() override;
 	virtual void OnTick(float Dt) override;
-	virtual void OnAccept(const FBSMenuItem&) override { OnBack(); }
+	virtual void OnAccept(const FBSMenuItem& Item) override;
 	virtual void OnBack() override { Sound(EBSMenuSound::Back); Emit(TEXT("close")); }
 	virtual bool OnInput(EBSMenuInput In) override;
 	virtual void OnWheel(float Delta) override;
@@ -140,5 +164,10 @@ private:
 	float Target = 0.f;
 	/** Hauteur du contenu, mesurée au dessin (dépend de la police). */
 	mutable float ContentHeight = 0.f;
+	/** Où commencent les licences entières, défilement nul. */
+	mutable float LicensesAt = 0.f;
+	bool bLicenses = false;
+	/** Les licences viennent de s'ouvrir : y descendre dès que leur place est mesurée. */
+	bool bGoToLicenses = false;
 	void ScrollBy(float Px);
 };

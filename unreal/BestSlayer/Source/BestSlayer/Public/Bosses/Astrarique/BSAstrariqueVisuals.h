@@ -62,6 +62,9 @@ private:
 	void PlaceRod(UStaticMeshComponent* Rod, const FVector& From, const FVector& To, float RadiusCm) const;
 	void Strobe(const FVector& At, float Candelas);
 
+	/** Annonces dans les couleurs du joueur, même quand l'option daltonienne change en plein combat. */
+	void TintOmens();
+	int32 OmenMode = 0;
 	void TickShell(float Dt);
 	void TickMoons(float Dt);
 	void TickWeight(float Dt);

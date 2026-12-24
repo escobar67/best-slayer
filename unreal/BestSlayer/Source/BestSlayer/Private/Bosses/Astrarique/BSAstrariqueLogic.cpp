@@ -76,6 +76,20 @@ bool BSAstrariqueMath::InDialStage(int32 Index, int32 Stage)
 	return (Index % 2 == 0) == (Stage == 0);
 }
 
+TArray<FVector> BSAstrariqueMath::DialDirs(float Start, int32 Sectors, int32 Stage)
+{
+	const float Width = AstraTwoPi / static_cast<float>(FMath::Max(Sectors, 1));
+	TArray<FVector> Out;
+	for (int32 i = 0; i < Sectors; ++i)
+	{
+		if (InDialStage(i, Stage))
+		{
+			Out.Add(DirFromAngle(Start + Width * (static_cast<float>(i) + 0.5f)));
+		}
+	}
+	return Out;
+}
+
 bool BSAstrariqueMath::DialHits(const FVector& P, const FVector& Center, float Start, int32 Sectors, float Radius, int32 Stage)
 {
 	const float Width = AstraTwoPi / static_cast<float>(FMath::Max(Sectors, 1));

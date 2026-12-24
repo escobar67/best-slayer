@@ -71,6 +71,7 @@ namespace BSForgeSubsystemDetail
 }
 
 const FBSWallet& FBSRunForgeTill::Held() const { return Run.Player(Seat)->Wallet; }
+void FBSRunForgeTill::GiveBack(const TArray<FBSResourceAmount>& Price) { Run.Grant(Seat, Price); }
 bool FBSRunForgeTill::Pay(const TArray<FBSResourceAmount>& Price) { return Run.Spend(Seat, Price); }
 
 // --- Widgets -----------------------------------------------------------------------------------------------------------
@@ -467,7 +468,7 @@ void UBSForgeSubsystem::HandleEvent(const FBSMenuEvent& Event)
 	}
 	FBSRunForgeTill Till(*R, Slot());
 	const FBSForgeAnswer Answer = Forge->Ask(Request, Access(), *Player->Stats, Till);
-	ensureMsgf(Answer.bOk || Answer.Paid.IsEmpty(), TEXT("Forge : « %s » payé mais refusé ensuite"), *Request);
+	if (Answer.bGivenBack) { UE_LOG(LogBestSlayer, Error, TEXT("Forge : « %s » payé puis refusé, prix rendu"), *Request); }
 	if (Answer.bOk) { SyncHero(); }
 	ShowAnswer(*Forge, Request, Answer);
 }

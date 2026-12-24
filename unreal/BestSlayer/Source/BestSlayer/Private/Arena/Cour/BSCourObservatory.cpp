@@ -122,6 +122,39 @@ namespace BSCourObservatoryImpl
 		}
 	}
 
+	/** Corps bas au flanc d'une tour lointaine : deux travées en gradins, créneaux, toits en croupe et tourelle au bout. */
+	void ObsWing(FCourBuilder& M, const FCourFrame& Foot, double From, double Width, double Top, double Depth)
+	{
+		constexpr EMat Far = EMat::Lointain;
+		const double Bay = Width * 0.5;
+		for (int32 k = 0; k < 2; ++k)
+		{
+			const FCourFrame F = Foot.Moved(From + Bay * (k + 0.5), 0, 0);
+			const double H = Top * (k == 0 ? 1.0 : 0.76), D = Depth * (k == 0 ? 1.0 : 0.86);
+			M.Box(Far, F, FVector(0, H * 0.5, 0), FVector(Bay, H, D), 0.4);
+			M.Box(Far, F, FVector(0, H - 0.1, 0), FVector(Bay + 0.24, 0.3, D + 0.36), 0.55);
+			for (int32 m = 0; m < 4; ++m)
+			{
+				for (const double Face : {-0.5, 0.5})   // la cour voit l'une ou l'autre face selon l'horizon
+				{
+					M.Box(Far, F, FVector(((m + 0.5) / 4.0 - 0.5) * Bay, H + 0.32, D * Face), FVector(Bay * 0.13, 0.55, 0.34), 0.5);
+				}
+			}
+			// toit en croupe : le faîte est plus court que l'égout, la silhouette n'a plus d'angle droit
+			const double Ew = Bay * 0.47, Ed = D * 0.42, Rw = Bay * 0.16, Rise = H + D * 0.85;
+			const FVector A = F.At(-Ew, H, Ed), B = F.At(Ew, H, Ed), C = F.At(Ew, H, -Ed), E = F.At(-Ew, H, -Ed);
+			const FVector R0 = F.At(-Rw, Rise, 0), R1 = F.At(Rw, Rise, 0);
+			M.Quad(Far, A, B, R1, R0, F.Y * 0.5 + F.Z, 0.35);
+			M.Quad(Far, C, E, R0, R1, F.Y * 0.5 - F.Z, 0.35);
+			M.Tri(Far, B, C, R1, F.Y * 0.5 + F.X, 0.35);
+			M.Tri(Far, E, A, R0, F.Y * 0.5 - F.X, 0.35);
+		}
+		const FCourFrame T = Foot.Moved(From + Width, 0, 0);
+		const double Th = Top * 0.98, W = Depth * 0.34;
+		M.Lathe(Far, T, {{W * 1.3, 0.0}, {W, Th * 0.3}, {W * 0.94, Th * 0.88}, {W * 1.25, Th * 0.93}, {W * 1.25, Th}}, 12, false, 0.45);
+		M.Spire(Far, T.Moved(0, Th, 0), W * 1.1, W * 4.2, 12, 0, 0.35);
+	}
+
 	void ObsHorizon(FCourBuilder& M)
 	{
 		for (const double Side : {-1.0, 1.0})
@@ -134,7 +167,7 @@ namespace BSCourObservatoryImpl
 					{1.5, H + 4.0}, {1.95, H + 4.4}, {1.95, H + 5.2}}, 14, false, 0.4);
 				Crown(M, F, 1.95, H + 5.2, 0.55, 8);
 				M.Spire(EMat::Lointain, F.Moved(0, H + 5.2, 0), 1.55, 6.0, 12, 0, 0.35);
-				M.Box(EMat::Lointain, F, FVector(2.4, (H + 6.0) * 0.35, 0), FVector(4.4, (H + 6.0) * 0.7, 2.6), 0.4);
+				ObsWing(M, F, 0.2, 4.4, (H + 6.0) * 0.7, 2.6);
 				if ((i + (Side > 0 ? 1 : 0)) % 2 == 0)   // une tour sur deux est habitée : une lancette au fond de son embrasure
 				{
 					const FCourFrame Win = F.Moved(0.2, H + 2.0, 1.5);
@@ -152,6 +185,19 @@ namespace BSCourObservatoryImpl
 		Island(M, FVector(-46, 2, -92), 9.0, 2, true);
 		Island(M, FVector(52, 8, -108), 11.0, 4, true);
 		Island(M, FVector(8, -10, -130), 10.0, 1, true);
+		// au sud, Godot n'a que le ciel : une île habitée hors axe, deux plus loin, et des flèches qui sortent de la brume
+		Island(M, FVector(27, 1, 84), 12.0, 5, true);
+		Island(M, FVector(-34, 6, 104), 11.0, 3, true);
+		Island(M, FVector(-6, -6, 140), 13.0, 7, true);
+		for (int32 i = 0; i < 7; ++i)
+		{
+			const double H = 13.0 + ((i * 5) % 9);
+			const FCourFrame F = FCourFrame().Moved(-62.0 + i * 20.0 + 5.0 * CourHash(i * 1.9), -9.0, 66.0 + 14.0 * CourHash(i * 3.7));
+			M.Lathe(EMat::Lointain, F, {{2.9, 0.0}, {2.0, 6.0}, {1.8, H}, {2.3, H + 0.5}, {2.3, H + 1.4}}, 14, false, 0.4);
+			Crown(M, F, 2.3, H + 1.4, 0.6, 8);
+			M.Spire(EMat::Lointain, F.Moved(0, H + 1.4, 0), 1.85, 7.0, 12, 0, 0.35);
+			ObsWing(M, F, 0.6, 8.0, H * 0.6, 2.8);
+		}
 	}
 
 	void ObsArmillary(FBSCourDecor& Out)

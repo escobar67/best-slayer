@@ -142,8 +142,8 @@ def planar_uv(p, n):
 
 TONGUE_SHEETS = ["unreal/BestSlayer/Data/hub_textures/flammes/hub_fire", "unreal/BestSlayer/Data/hub_textures/flammes/hub_candle", "unreal/BestSlayer/Data/hub_textures/flammes/hub_ember"]
 FIRE_TINT = (1.0, 0.27, 0.035)   # BSMenuHubActor.cpp > FireTint
-LOOK_COLD, LOOK_WHITE, GAIN = 0.45, 0.12, 1.5   # braises : M_AaaFlipAdd
-COVER, CORE = 0.92, 0.95   # feu : M_AaaFlipFire
+LOOK_COLD, LOOK_WHITE, GAIN = 0.45, 0.0, 1.5   # braises : M_AaaFlipAdd
+COVER, CORE, FIRE_GAIN = 0.92, 0.95, 0.95   # feu : M_AaaFlipFire
 PLACED = {"depart": (0.0, 0.0, 6.0), "mannequin": (-7.3, 0.0, -4.3)}
 
 
@@ -233,12 +233,12 @@ def tongue_material(sheet, frame, energy, alpha):
             base = m("ADD", c * LOOK_COLD, m("MULTIPLY", warm, c * (1 - LOOK_COLD)))
             link(m("ADD", m("MULTIPLY", base, m("SUBTRACT", 1.0, white)), white), color.inputs[i])
         else:   # FLIP_FIRE
-            low, c, core = c * (0.62, 0.52, 0.30)[i], c * (1.0, 1.4, 1.0)[i], m("MULTIPLY", step(0.36, 0.95, heat), CORE)
-            base = m("ADD", low, m("MULTIPLY", step(0.0, 0.42, heat), c - low))
-            link(m("ADD", m("MULTIPLY", base, m("SUBTRACT", 1.0, core)), m("MULTIPLY", core, (1.0, 0.62, 0.17)[i])), color.inputs[i])
+            low, c, core = c * (0.55, 0.42, 0.10)[i], c * (0.95, 1.30, 0.30)[i], m("MULTIPLY", step(0.45, 1.0, heat), CORE)
+            base = m("ADD", low, m("MULTIPLY", step(0.0, 0.50, heat), c - low))
+            link(m("ADD", m("MULTIPLY", base, m("SUBTRACT", 1.0, core)), m("MULTIPLY", core, (1.25, 0.72, 0.10)[i])), color.inputs[i])
     glow, clear, both = n.new("ShaderNodeEmission"), n.new("ShaderNodeBsdfTransparent"), n.new("ShaderNodeAddShader")
     link(color.outputs[0], glow.inputs[0])
-    link(m("MULTIPLY", dens, energy * GAIN * alpha), glow.inputs[1])
+    link(m("MULTIPLY", dens, energy * (GAIN if sheet == 2 else FIRE_GAIN) * alpha), glow.inputs[1])
     link(glow.outputs[0], both.inputs[0])
     link(clear.outputs[0], both.inputs[1])
     if sheet != 2:

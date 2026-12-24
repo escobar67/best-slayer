@@ -52,6 +52,8 @@ struct BESTSLAYER_API FBSCombatTickInput
 	/** Tangage visé (degrés, positif = vers le haut) : les coups au corps à corps s'inclinent vers le viseur. */
 	float AimPitchDeg = 0.f;
 	bool bGrounded = true;
+	/** Où regarde le corps affiché, qui tourne avec un léger retard : dash sans direction. Nul : le lacet du modèle pur. */
+	FVector BodyDir = FVector(0, 0, 0);
 	/** Position des pieds (m). */
 	FVector Position = FVector(0, 0, 0);
 	/** Vitesse actuelle (m/s), celle que le mouvement du personnage a réellement gardée. */

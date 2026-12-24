@@ -9,6 +9,8 @@
 #include "BSCombatFx.generated.h"
 
 class ABSBossBase;
+class UBSMatchHeroRig;
+struct FBSMatchHit;
 class ABSEnemyBase;
 class ABSHeroCharacter;
 class UDecalComponent;
@@ -23,10 +25,11 @@ class BESTSLAYER_API UBSDamageNumbersWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	const FBSDamageNumbers* Numbers = nullptr;
+	FBSDamageNumbers* Numbers = nullptr;
 
 protected:
 	virtual void NativeOnInitialized() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
 		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 
@@ -48,8 +51,11 @@ public:
 	ABSCombatFx();
 
 	virtual void Tick(float DeltaSeconds) override;
-	/** Chiffre seul, sans impact : l'hôte confirme un coup que l'invité a déjà vu porter. */
-	void ShowNumber(const AActor& Target, int32 Damage, bool bCrit);
+	/** Chiffre seul, sans impact : l'hôte confirme un coup que l'invité a déjà vu porter. Type : couleur ; gris si la cible
+	 *  réduit fortement. BlockedWithinS : une parade vue depuis moins longtemps compte encore (délai de l'hôte). */
+	void ShowNumber(const AActor& Target, int32 Damage, bool bCrit, FName Type, float BlockedWithinS = 0.f);
+	/** Part des dégâts que la cible laisse passer : résistance, armure, bouclier qui vient de parer. */
+	static float KeptShare(const AActor& Target, FName Type, float BlockedWithinS = 0.f);
 
 protected:
 	virtual void BeginPlay() override;
@@ -75,6 +81,9 @@ private:
 	FDelegateHandle EventHandle;
 	FDelegateHandle HitHandle;
 	FDelegateHandle SpawnHandle;
+	/** Volant du héros : ses objets frappent par lui, pas par son combat. */
+	TWeakObjectPtr<UBSMatchHeroRig> Rig;
+	FDelegateHandle ItemHandle;
 	float WarmLeftS = 5.f;
 	bool bDrawn = false;
 
@@ -83,6 +92,7 @@ private:
 	void WatchActor(AActor* Actor);
 	void HandleCombatEvent(const FBSCombatEventData& Event);
 	void HandleHitLanded(AActor* Target, const FBSHitPacket& Packet, int32 FinalDamage);
+	void HandleItemHit(const FBSMatchHit& Hit);
 	UFUNCTION() void HandleHeroHurt(const FBSHeroHurtInfo& Hurt);
 	UFUNCTION() void HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero);
 	UFUNCTION() void HandleBossDied();

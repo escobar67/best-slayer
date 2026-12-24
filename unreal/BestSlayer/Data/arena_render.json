@@ -52,7 +52,7 @@
 		"_alcove_color": "Teinte des lampes d'arcade : ambre pâle (celle du JSON de Godot, #E8A25A, jaunissait toutes les voûtes ; l'orange franc reste au feu).",
 		"alcove_color": "#F0C391",
 		"_fire_color": "Teinte des lumières de feu (braseros, haut-fourneau) et de la porte du boss : plus ambre que celles de Godot (#FF8A3A, #FF7A2A, #FF6A1A), qui viraient la pierre au saumon et le seuil au rouge du corps à corps.",
-		"fire_color": "#FF9C48",
+		"fire_color": "#FFA854",
 		"door_color": "#FF8A2E",
 		"door_cd_per_energy": 12.0,
 		"sky_light_per_energy": 6.0,
@@ -74,7 +74,9 @@
 		"_moon_yaw": "Azimut de la lune avec le décor modélisé (Godot : 35). 75 = presque plein est : les ombres tombent de côté, visibles quand la caméra regarde le nord ou le sud (relecture du 2026-12-23).",
 		"moon_yaw_deg": 75.0,
 		"_character_fill": "Contre-lumière des personnages dans cette arène seulement (lux) : remplace presentation.json > character_fill.lux, commun à toutes. Clé absente ou négative = valeur commune.",
-		"character_fill_lux": 12.0,
+		"character_fill_lux": 9.0,
+		"_character_key": "Appoint des personnages seuls, dans le sens de la lune : dos à elle (vers l'ouest), Tank et Faucheur avaient la valeur du fond.",
+		"character_key_lux": 5.0,
 		"_kit_note": "Valeurs réglées le 2026-12-23 sur l'aperçu du décor modélisé (tools/arena/fonderie/preview.py), pas encore vues dans le moteur."
 	}
 }

@@ -5,6 +5,7 @@
 #include "Combat/BSHittable.h"
 #include "CoreMinimal.h"
 #include "Data/BSGameDataTypes.h"
+#include "Enemies/BSTargetSelector.h"
 #include "GameFramework/Character.h"
 #include "BSBossBase.generated.h"
 
@@ -243,8 +244,9 @@ protected:
 	float HitHero(AActor* Hero, float Damage, float KnockbackMS, const FVector& From, bool bArea, FName Tag, FName DamageType = NAME_None, bool bSoft = false);
 	/** Héros dans le disque au sol (cm), rayon du héros compris. */
 	TArray<AActor*> HeroesInDisc(const FVector& Center, float RadiusCm) const;
-	/** Coup au sol en disque : touche, puis BP_OnImpact (feel = son, secousse et VFX de l'attaque). */
-	void GroundImpact(const FVector& Center, float RadiusCm, float Damage, float KnockbackMS, FName Feel);
+	/** Coup au sol en disque : touche, puis BP_OnImpact. Tag = étiquette du coup (couvert, relances), Feel = son, secousse
+	 *  et VFX de l'attaque : deux noms distincts, comme `_impact` de contremaitre.gd. */
+	void GroundImpact(const FVector& Center, float RadiusCm, float Damage, float KnockbackMS, FName Tag, FName Feel);
 	/** Onde de choc en anneau à sauter (m, s), qui part de Center après DelayS. */
 	void SpawnShockwave(const FVector& Center, float R0M, float R1M, float DurS, float WidthM, float Damage, float JumpM, FName Feel, float DelayS = 0.f);
 	/** Demande une secousse aux caméras des héros. */
@@ -325,6 +327,10 @@ private:
 	void UpdateShockwaves(float Dt);
 	void UpdatePhasePush(float Dt);
 	void AcquireTarget();
+	/** Combat commencé : horloge des menaces (s, pas fixes). */
+	double BossClock() const { return static_cast<double>(TicksLived) / BSBossRules::TicksPerSecond; }
+	/** Attaque engagée : la cible ne change plus (`bosses.json > targeting.lock_states`). */
+	bool IsTargetLocked() const;
 	void EmitStagger();
 	void TickPhaseTimer();
 	void FreezeHabits();
@@ -333,6 +339,8 @@ private:
 	void Die(AActor* Killer);
 
 	TWeakObjectPtr<AActor> Target;
+	FBSTargetSelector TargetPicker;
+	int32 TicksLived = 0;
 	TWeakObjectPtr<AActor> Vanquisher;
 	TArray<FShockwave> Waves;
 	int32 WindupTicks = 30;

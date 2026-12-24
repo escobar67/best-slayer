@@ -76,13 +76,6 @@ float BSEnemyRules::ShieldMultiplier(const FVector& Forward, const FVector& ToSo
 	return AngleDeg <= HalfAngleDeg ? 1.f - Reduction : 1.f;
 }
 
-bool BSEnemyRules::InWedge(const FVector& Forward, const FVector& ToTarget, float Reach, float HalfAngleDeg)
-{
-	const FVector F = FVector(Forward.X, Forward.Y, 0.f).GetSafeNormal();
-	const FVector T(ToTarget.X, ToTarget.Y, 0.f);
-	return T.Size() <= Reach && FVector::DotProduct(T.GetSafeNormal(), F) >= FMath::Cos(FMath::DegreesToRadians(HalfAngleDeg));
-}
-
 BSEnemyRules::EBlastCredit BSEnemyRules::BlastCredit(bool bKillerValid, bool bKilledDuringFuse, bool bPusherValid, float PushedAt, float Now, float Window)
 {
 	if (bKilledDuringFuse && bKillerValid)

@@ -65,6 +65,7 @@ struct BESTSLAYER_API FBSRunForgeTill : IBSForgeTill
 	FBSRunForgeTill(FBSRunProgression& InRun, int32 InSeat) : Run(InRun), Seat(InSeat) {}
 	virtual const FBSWallet& Held() const override;
 	virtual bool Pay(const TArray<FBSResourceAmount>& Price) override;
+	virtual void GiveBack(const TArray<FBSResourceAmount>& Price) override;
 };
 
 /**

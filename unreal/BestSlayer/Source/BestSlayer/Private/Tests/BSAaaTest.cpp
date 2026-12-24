@@ -301,6 +301,10 @@ BS_TEST(FBSAaaHitTest, "BestSlayer.Aaa.Coups.EclatEtEcrasement")
 	BS_TRUE("Éteint avant 0,3 s", !F.IsAlive() && F.Now() == 0.f);
 	const FBSAaaFlash Soft = FBSAaaFlash::Hit(C, Blue, false, 0.3f, false, true);
 	BS_TRUE("Photosensible : ni pic ni corps éclairé", Soft.HoldS == 0.f && Soft.Emission == 0.f && Soft.Strength < 0.7f);
+	const FBSAaaFlash Hurt = FBSAaaFlash::Hurt(C, false, 1.f), Burn = FBSAaaFlash::Hurt(C, true, 0.45f);
+	BS_TRUE("Héros touché : rouge dès la première image, jamais blanc", Hurt.Color().R > 5.f * Hurt.Color().G && Hurt.Emission > 0.3f);
+	BS_TRUE("Brûlure : orange, plus douce", Burn.Color().G > 2.f * Hurt.Color().G && Burn.Strength < Hurt.Strength * 0.5f);
+	BS_NEAR("Durée du jeu Godot", Hurt.HoldS + Hurt.DecayS, 0.15, 0.001);
 	FBSAaaSquash S;
 	S.Hit(C.SquashHeavy, C.SquashInS, C.SquashBackS);
 	S.Age = C.SquashInS;
@@ -445,6 +449,47 @@ BS_TEST(FBSAaaHeroLightTest, "BestSlayer.Aaa.Heros.LumieresEtAura")
 	BS_PASS;
 }
 
+BS_TEST(FBSAaaLevelUpTest, "BestSlayer.Aaa.MonteeDeNiveau")
+{
+	FAll D;
+	TArray<FString> E;
+	FBSAaaLevelUpLook Look;
+	BS_TRUE("Réglages", Look.Load(D.Aaa, E));
+	FBSVfxSim Sim;
+	Sim.Budget = D.Vfx.Budget;
+	BSAaaRecipes::LevelUp(Sim, D.Vfx, FVector(0, 0, 0), Look, FVector(-500, 0, 250));
+	float Tall = 0.f, Near = 1e6f;
+	for (const FBSVfxSpear& S : Sim.GetSpears())
+	{
+		Tall = FMath::Max(Tall, S.LengthCm);
+		Near = FMath::Min(Near, static_cast<float>(S.From.Size()));
+		BS_TRUE("Rien entre la caméra et le héros", S.From.X > -55.0);
+	}
+	BS_NEAR("Colonne de 6 m", Tall, 600.f, 0.5);
+	BS_TRUE("Elle entoure le héros sans le couvrir", Near > 55.f);
+	BS_TRUE("Souffle au sol", Sim.GetWisps().Num() > 8);
+	for (const FBSVfxWisp& W : Sim.GetWisps()) { BS_TRUE("Le souffle s'arrête à 3 m", W.To.Size() <= 302.0 && W.To.Size() > 170.0); }
+	BS_PASS;
+}
+
+BS_TEST(FBSAaaEliteDeathTest, "BestSlayer.Aaa.MortElite")
+{
+	using BSAaaRecipes::EMatter;
+	FAll D;
+	const auto Spread = [&](float Wide)
+	{
+		FBSVfxSim Sim;
+		Sim.Budget = D.Vfx.Budget;
+		BSAaaRecipes::Death(Sim, D.Vfx, EMatter::Flesh, FVector(0, 0, 95), 1.9f, FLinearColor(0.f, 0.8f, 0.7f), 1, FVector(1, 0, 0), Wide);
+		float Far = 0.f;
+		for (const FBSVfxWisp& W : Sim.GetWisps()) { Far = FMath::Max(Far, static_cast<float>(FMath::Abs(W.To.X))); }
+		return Far;
+	};
+	const float Plain = Spread(1.f), Elite = Spread(D.Feedback.NumberOr(TEXT("death_burst.elite_mult"), 0.f));
+	BS_TRUE("Une Élite éclate au moins 1,5 fois plus loin", Plain > 50.f && Elite > Plain * 1.5f);
+	BS_PASS;
+}
+
 BS_TEST(FBSAaaRecipesTest, "BestSlayer.Aaa.Recettes")
 {
 	FAll D;
@@ -565,6 +610,7 @@ BS_TEST(FBSAaaHitRulesTest, "BestSlayer.Aaa.Coups.Regles")
 	Parry.Note(&B, 4.f);
 	BS_TRUE("Deux Tanks bloquent ensemble", Parry.Has(&A, 4.f) && Parry.Has(&B, 4.f));
 	BS_TRUE("Un voisin n'a rien bloqué", !Parry.Has(&Other, 4.f) && !Parry.Has(nullptr, 4.f));
+	BS_TRUE("Parade d'il y a 0,3 s encore connue, puis oubliée", Parry.Lately(&B, 4.3f, 0.4f) && !Parry.Lately(&B, 4.5f, 0.4f));
 	Parry.Note(&A, 4.016f);
 	BS_TRUE("L'image suivante repart de zéro", Parry.Has(&A, 4.016f) && !Parry.Has(&B, 4.016f));
 	// L'orbe reste lisible de loin sans grossir à bout portant

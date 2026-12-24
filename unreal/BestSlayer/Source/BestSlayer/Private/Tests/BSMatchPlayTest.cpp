@@ -106,6 +106,7 @@ BS_TEST(FBSMatchPlayTeamTest, "BestSlayer.Match.PlayTeam")
 BS_TEST(FBSMatchPlayTextsTest, "BestSlayer.Match.PlayTexts")
 {
 	BS_EQ("XP d'une Élite tardive", BSMatchPlay::KillXp(2.0, 8, 1.5), 24);
+	BS_EQ("arrondie avant l'Élite, comme dans Godot", BSMatchPlay::KillXp(1.0, 8, 1.5), 16);
 	BS_EQ("jamais zéro", BSMatchPlay::KillXp(0.0, 1, 1.0), 1);
 	BS_TRUE("temps", BSMatchPlay::ClockText(754.9) == FString(TEXT("12:34")));
 	BS_TRUE("secondes entamées comptées", BSMatchPlay::EventLine(TEXT("Convoi"), 23.2f) == FString(TEXT("Convoi  ·  24 s")));
@@ -131,6 +132,65 @@ BS_TEST(FBSMatchPlayGuideTest, "BestSlayer.Match.PlayGuides")
 	BS_NEAR("rien à l'écran : annonce immédiate", BSMatchPlay::AnnounceAt(50.0, 10.0, 3.6), 50.0, 1e-9);
 	BS_NEAR("deux annonces ensemble : l'une après l'autre", BSMatchPlay::AnnounceAt(50.0, 50.0, 3.6), 53.6, 1e-9);
 	BS_NEAR("jamais plus de deux annonces d'attente", BSMatchPlay::AnnounceAt(50.0, 90.0, 3.6), 57.2, 1e-9);
+	BS_PASS;
+}
+
+BS_TEST(FBSMatchPlayWaveLineTest, "BestSlayer.Match.PlayWaveLine")
+{
+	BS_TRUE("rien entre deux vagues ni à la dernière", BSMatchPlay::WaveLeftText(-1.0).IsEmpty());
+	BS_TRUE("quarante-deux secondes", BSMatchPlay::WaveLeftText(41.2) == FString(TEXT("reste 0:42")));
+	BS_TRUE("jamais zéro avant la fin", BSMatchPlay::WaveLeftText(0.3) == FString(TEXT("reste 0:01")));
+	BS_TRUE("fini", BSMatchPlay::WaveLeftText(0.0) == FString(TEXT("reste 0:00")));
+	BS_TRUE("vague ordinaire", BSMatchPlay::WaveText(3, 20, FString()) == FString(TEXT("Vague 3 / 20")));
+	BS_TRUE("vague spéciale nommée", BSMatchPlay::WaveText(3, 20, TEXT("HORDE !")) == FString(TEXT("Vague 3 / 20  ·  HORDE !")));
+	BS_PASS;
+}
+
+BS_TEST(FBSMatchPlayGateEdgeTest, "BestSlayer.Match.PlayGateEdge")
+{
+	for (const float Aspect : {4.f / 3.f, 16.f / 9.f, 21.f / 9.f})
+	{
+		// Tout le tour du héros : le repère reste dans l'image, hors du bandeau du haut et des jauges du bas
+		for (int32 Deg = 0; Deg < 360; Deg += 5)
+		{
+			const double Angle = FMath::DegreesToRadians(static_cast<double>(Deg));
+			FVector2D Way;
+			const FVector2D At = BSMatchPlay::GateEdge(FMath::Cos(Angle) * 900.0, FMath::Sin(Angle) * 900.0, Aspect, Way);
+			BS_TRUE("dans l'image", At.X > 0.02 && At.X < 0.98 && At.Y >= 110.0 / 720.0 - 1e-6 && At.Y <= 1.0 - 200.0 / 720.0 + 1e-6);
+			BS_NEAR("direction unitaire", Way.Size(), 1.0, 1e-6);
+		}
+		FVector2D Way;
+		BS_TRUE("à droite", BSMatchPlay::GateEdge(0.0, 900.0, Aspect, Way).X > 0.85 && Way.X > 0.99);
+		BS_TRUE("à gauche", BSMatchPlay::GateEdge(0.0, -900.0, Aspect, Way).X < 0.15 && Way.X < -0.99);
+		BS_TRUE("derrière à droite : coin droit", BSMatchPlay::GateEdge(-900.0, 100.0, Aspect, Way).X > 0.85);
+		BS_TRUE("derrière à gauche : coin gauche", BSMatchPlay::GateEdge(-900.0, -100.0, Aspect, Way).X < 0.15);
+		BS_NEAR("sur la porte : une direction quand même", (BSMatchPlay::GateEdge(0.0, 0.0, Aspect, Way), Way.Size()), 1.0, 1e-6);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSMatchPlayAboveFeedTest, "BestSlayer.Match.PlayGateAboveFeed")
+{
+	const FVector2D Min(54.0, 716.0);
+	const FVector2D Max(574.0, 782.0);
+	const FVector2D Moved = BSMatchPlay::AboveFeed(FVector2D(123.0, 780.0), 66.0, Min, Max);
+	BS_NEAR("remontée au-dessus du fil", Moved.Y + 66.0, 716.0, 1e-6);
+	BS_NEAR("sans changer de côté", Moved.X, 123.0, 1e-6);
+	BS_NEAR("à droite, rien ne bouge", BSMatchPlay::AboveFeed(FVector2D(1797.0, 780.0), 66.0, Min, Max).Y, 780.0, 1e-6);
+	BS_NEAR("sans objet ramassé, rien ne bouge", BSMatchPlay::AboveFeed(FVector2D(123.0, 780.0), 66.0, FVector2D(0.0, 0.0), FVector2D(0.0, 0.0)).Y, 780.0, 1e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSMatchPlayApartTest, "BestSlayer.Match.PlayGatesApart")
+{
+	TArray<FVector2D> Placed;
+	for (int32 I = 0; I < 4; ++I) { Placed.Add(BSMatchPlay::ApartFrom(FVector2D(123.0 + 8.0 * I, 780.0), 51.0, Placed, 90.0)); }
+	for (int32 I = 0; I < 4; ++I)
+	{
+		for (int32 J = 0; J < I; ++J) { BS_TRUE("quatre portes derrière, aucune sur l'autre", (Placed[I] - Placed[J]).Size() >= 101.9); }
+	}
+	BS_NEAR("la première ne bouge pas", Placed[0].Y, 780.0, 1e-6);
+	BS_NEAR("une porte loin des autres non plus", BSMatchPlay::ApartFrom(FVector2D(1797.0, 780.0), 51.0, Placed, 90.0).Y, 780.0, 1e-6);
 	BS_PASS;
 }
 

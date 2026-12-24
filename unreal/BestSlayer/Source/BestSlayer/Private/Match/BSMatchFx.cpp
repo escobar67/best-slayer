@@ -161,10 +161,10 @@ void ABSMatchFx::ShowHit(const FBSMatchHit& Hit)
 		// Écran chargé : la lumière d'un petit coup baisse la première, jamais celle d'un gros coup
 		Flash(At + ToHero * 15.f, Tier.LightEnergy * ABSVfxWorld::Count(this, bHeavy ? 2 : 4, 0.2f), Color);
 	}
-	if (!FBSNetForeseen::IsGuessing()) { ShowNumber(*Target, Hit.Damage, Hit.bCrit); } // coup deviné par l'invité : l'hôte donnera le chiffre
+	if (!FBSNetForeseen::IsGuessing()) { ShowNumber(*Target, Hit.Damage, Hit.bCrit, Hit.DamageType); } // coup deviné par l'invité : l'hôte donnera le chiffre
 }
 
-void ABSMatchFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit)
+void ABSMatchFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit, FName Type, float BlockedWithinS)
 {
 	const AActor* Hero = Rig.IsValid() ? Rig->GetOwner() : nullptr;
 	if (!Hero)
@@ -187,7 +187,9 @@ void ABSMatchFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit)
 	FVector Label = At;
 	// Au-dessus de la tête des petits, à hauteur de regard sur un boss
 	Label.Z = bOwnPoint ? At.Z + 110.0 : FMath::Min(Center.Z + Half + 15.0, At.Z + 110.0);
-	Numbers.Add(static_cast<int32>(Target.GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()), static_cast<float>(Damage), bCrit, Label);
+	Numbers.bBusy = ABSVfxWorld::IsCrowded(this);
+	Numbers.Add(static_cast<int32>(Target.GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()), static_cast<float>(Damage), bCrit, Label,
+		Numbers.Cfg.ColorOf(Type, ABSCombatFx::KeptShare(Target, Type, BlockedWithinS)));
 }
 
 void ABSMatchFx::ShowSwing(const FVector& Dir, float ReachCm, float HalfAngleDeg, int32 Step)

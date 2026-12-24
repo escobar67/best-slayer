@@ -27,6 +27,10 @@ for x in f["x"]:
     L.append("\tL.ForgeX.Add({!r}f);".format(float(x)))
 for g in gates:
     L.append("\tL.GatePoints.Add(FVector2D({}, {}));".format(*g))
+slabs = dict(load("assets", "data", "arena_waves.json")["gate_slabs"])
+slabs.update(load("assets", "data", "arena_maps.json")["maps"]["fonderie"]["arena_overrides"].get("gate_slabs", {}))
+L.append("\tL.bGateSlabs = {};".format("true" if slabs["enabled"] else "false"))
+n("SlabMinRadius", slabs["min_radius"])
 for k, s in (("ForgeZ", "z"), ("ForgeBaseHeight", "base_height"), ("ForgeLightHeight", "light_height"), ("ForgeLightForward", "light_forward")):
     n(k, f[s])
 i("FurnaceSide", fu["side"]); i("FurnaceBay", fu["bay"])
@@ -36,7 +40,7 @@ for k, s in (("FurnaceWidth", "width"), ("FurnaceHeight", "height"), ("FurnaceLi
 i("BossDoorSide", d["side"]); i("BossDoorBay", d["bay"]); n("BossDoorDepth", d["z"])
 n("AlcoveLightZ", al["light_z"]); n("AlcoveLightDrop", al["light_drop"])
 rot = list(a["lighting_peint"]["moon_rotation_deg"])
-rot[1] = load("unreal", "BestSlayer", "Data", "arena_render.json").get("moon_yaw_deg", rot[1])   # comme ABSArenaActor::BuildFrom
+rot[1] = load("unreal", "BestSlayer", "Data", "arena_render.json")["kit"]["moon_yaw_deg"]   # valeur du décor modélisé, comme ABSArenaActor::BuildFrom
 L.append("\tL.Lighting.MoonRotationDeg = FVector({}, {}, {});".format(*rot))
 L += ["\treturn L;", "}", "struct FKitModule { const TCHAR* Name; float Min[3]; float Max[3]; };", "/** Modules du GLB et leur boîte (x, y, z du module, m). */", "inline const FKitModule KitModules[] = {"]
 for name, m in kit["modules"].items():

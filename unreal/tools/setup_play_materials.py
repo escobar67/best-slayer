@@ -306,13 +306,22 @@ float crest = 0.50 + 0.40 * saturate(brink + rim);
 light = lerp(light, crest * (1.0 - exp(-light / crest)), surge);
 // Le cœur blanchit un peu : vif, sans aplat
 float white = 0.22 * saturate(rim * 0.6 + front * 0.4 + body * 0.2 + 0.5 * flash) * (1.0 - 0.7 * surge);
+// Au soleil (feedback.json > telegraph.decal.profiles.day) : moins de lumière et de blanc, c'est le pigment qui dit la couleur
+white *= lerp(1.0, 0.24, Day);
+light *= lerp(1.0, 0.45, Day);
 return lerp(Color, float3(1.0, 1.0, 1.0) * max(Color.x, max(Color.y, Color.z)), white) * Glow * light * keep * ground;
 """
 
 ZONE_COVER = ZONE_SHAPE + r"""
 float cover = (0.05 + 0.16 * open) * inside + 0.12 * gnaw + 0.30 * fill + 0.40 * scorch + 0.20 * body + 0.55 * rim + 0.10 * halo + 0.25 * front + 0.12 * chevron
     + 0.06 * live * gnaw + 0.05 * Pulse * gnaw + 0.35 * ember + 0.25 * flash + 0.45 * shore + 0.40 * brink + 0.34 * bile * inside + 0.22 * asleep;
-return ground * keep * min(cover, 0.85);
+// Au soleil, la lumière seule se perd : la matière se teinte, plus dense là où le coup est monté, jamais un aplat égal
+cover += Day * ((0.20 + 0.18 * torn) * inside + 0.16 * fill + 0.10 * asleep + 0.12 * brink);
+return ground * keep * min(cover, 0.85 + 0.03 * Day);
+"""
+
+ZONE_PAINT = r"""
+return Color * lerp(0.05, 0.42, Day);
 """
 
 
@@ -332,11 +341,11 @@ def danger_zone():
     optional(where, "world_position_shader_offset", lambda: unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
     ins = [("Where", where, ""), ("UV", uv, ""), ("Size", size, ""), ("T", time, "")]
     for i, (name, value) in enumerate((("Progress", 0.0), ("Seed", 0.0), ("Shape", 0.0), ("Pad", 0.3), ("Pattern", 0.0),
-                                       ("Release", 0.0), ("Pulse", 0.0), ("Flash", 1.6), ("Breath", 1.0))):
+                                       ("Release", 0.0), ("Pulse", 0.0), ("Flash", 1.6), ("Breath", 1.0), ("Day", 0.0))):
         ins.append((name, scalar(mat, name, value, -1200, 350 + 100 * i), ""))
     em = custom(mat, "Zone : lumière", ZONE_LIGHT, ins + [("Color", color, ""), ("Glow", glow, "")], F3, -700, 100)
     op = custom(mat, "Zone : opacité", ZONE_COVER, ins, F1, -700, 400)
-    base = custom(mat, "Zone : sol assombri", "return Color * 0.05;", [("Color", color, "")], F3, -700, -100)
+    base = custom(mat, "Zone : pigment du sol", ZONE_PAINT, [("Color", color, ""), ins[-1]], F3, -700, -100)
     mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     mel.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
     mel.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)

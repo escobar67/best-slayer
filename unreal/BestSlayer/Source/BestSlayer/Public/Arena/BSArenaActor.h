@@ -60,6 +60,8 @@ struct BESTSLAYER_API FBSArenaRenderCalibration
 	float MoonYawDeg = 1000.f;
 	/** Contre-lumière des personnages dans cette arène (lux) ; négatif : valeur commune de presentation.json > character_fill. */
 	float CharacterFillLux = -1.f;
+	/** Appoint des personnages seuls, dans le sens de la lune (`character_key_lux`, lux) ; 0 = aucun. */
+	float CharacterKeyLux = 0.f;
 	/** Teinte des lampes d'arcade avec le décor modélisé (`alcove_color`) ; alpha 0 = celle de arena_<carte>.json. */
 	FLinearColor AlcoveColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
 	/** Même règle pour les feux (`fire_color` : braseros et haut-fourneau) et la porte du boss (`door_color`). */
@@ -94,7 +96,7 @@ struct BESTSLAYER_API FBSArenaRenderCalibration
  *
  * - Collisions (identiques à Godot) : sol, muret invisible tout autour (face intérieure à `half`), 2 socles
  *   sautables, 4 îlots bas. Seules ces formes comptent pour la navigation (le décor n'a pas de collision).
- * - Points d'apparition : `gate_points` (vagues), départ du héros (centre), porte du boss.
+ * - Points d'apparition : `gate_points` (vagues), départ du héros (9 m au sud), porte du boss.
  * - Décor : modules Blender (arcades, machines, haut-fourneau, sol, forteresse, ciel) posés par FBSFonderieKit ; tant
  *   qu'ils ne sont pas importés, décor procédural de repli et erreur de construction.
  * - Éclairage : lune couverte, ciel, brouillard bas et volumétrique, feux et haut-fourneau qui portent ombre,
@@ -139,6 +141,7 @@ public:
 	bool IsBuilt() const { return bBuilt; }
 	/** Contre-lumière des personnages propre à cette arène (lux) ; négatif : valeur commune. */
 	float GetCharacterFillLux() const { return Calib.CharacterFillLux; }
+	float GetCharacterKeyLux() const { return Calib.CharacterKeyLux; }
 
 	/** Erreurs de la dernière construction (JSON manquant…). */
 	const TArray<FString>& GetBuildErrors() const { return BuildErrors; }

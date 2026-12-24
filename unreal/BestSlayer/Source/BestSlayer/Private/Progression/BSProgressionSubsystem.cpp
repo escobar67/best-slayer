@@ -808,6 +808,19 @@ void UBSProgressionSubsystem::SetOfferReserve(bool bOn)
 
 void UBSProgressionSubsystem::ReleaseHeld()
 {
+	// Une récompense de boss mise de côté s'ouvre avant les niveaux (`levelup_model.gd`) ; ce qui est à l'écran reste devant
+	TArray<FQueuedOffer> Ordered;
+	const auto Take = [this, &Ordered](bool bHeld, bool bBoss)
+	{
+		for (const FQueuedOffer& O : Queued)
+		{
+			if (O.bHeld == bHeld && (!bHeld || (O.Kind == EBSOfferKind::Boss) == bBoss)) { Ordered.Add(O); }
+		}
+	};
+	Take(false, false);
+	Take(true, true);
+	Take(true, false);
+	Queued = MoveTemp(Ordered);
 	for (FQueuedOffer& O : Queued) { O.bHeld = false; }
 	SendQueued();
 }
@@ -818,6 +831,15 @@ int32 UBSProgressionSubsystem::PendingCount() const
 	for (const FQueuedOffer& O : Queued) { Count += O.bHeld ? 1 : 0; }
 	return Count;
 }
+
+int32 UBSProgressionSubsystem::PendingBossCount() const
+{
+	int32 Count = 0;
+	for (const FQueuedOffer& O : Queued) { Count += O.bHeld && O.Kind == EBSOfferKind::Boss ? 1 : 0; }
+	return Count;
+}
+
+int32 UBSProgressionSubsystem::RerollsLeft() const { return IsRunning() ? Run->RerollsLeft(LocalSlot, true) : -1; }
 
 void UBSProgressionSubsystem::FindScreen()
 {

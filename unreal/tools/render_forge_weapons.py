@@ -29,7 +29,7 @@ MODELS = ROOT / "assets/models/weapons"
 OUT = ROOT / "unreal/BestSlayer/Data/forge"
 COLS, ROWS, W, H = 6, 4, 510, 720
 OVER = 2   # rendu deux fois plus grand puis réduit : contour lisse en 1440p
-SWAY = 20.0
+SWAY = {"fantassin": 20.0, "severe": 9.0}   # l'éclat, large et bosselé, se dédouble entre deux poses trop écartées
 PREVIEW = os.environ.get("BS_WEAPON_PREVIEW", "")   # « 0,12,23 » : ces images seules, dans /tmp, sans écrire la planche
 # héros : fichier, pièce gardée (vide : toutes), angle de départ, inclinaison, demi-hauteur cadrée, gain des lumières
 WEAPONS = {
@@ -269,7 +269,7 @@ def render(hero, tmp):
 	scene.view_settings.look = "AgX - Medium High Contrast"
 	n = COLS * ROWS
 	for i in ([int(k) for k in PREVIEW.split(",")] if PREVIEW else range(n)):
-		yaw = start - SWAY + 2 * SWAY * i / (n - 1)
+		yaw = start - SWAY[hero] + 2 * SWAY[hero] * i / (n - 1)
 		pose = mathutils.Matrix.Rotation(math.radians(roll), 4, "Y") @ mathutils.Matrix.Rotation(math.radians(yaw), 4, "Z") @ fit
 		for o, base in roots:
 			o.matrix_world = pose @ base

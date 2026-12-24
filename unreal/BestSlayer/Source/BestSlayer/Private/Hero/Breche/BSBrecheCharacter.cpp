@@ -1,11 +1,14 @@
 #include "Hero/Breche/BSBrecheCharacter.h"
 
+#include "Components/CapsuleComponent.h"
 #include "Hero/Breche/BSBrecheComponent.h"
 
 ABSBrecheCharacter::ABSBrecheCharacter()
 {
 	Breche = CreateDefaultSubobject<UBSBrecheComponent>(TEXT("Breche"));
 	Tags.Add(TEXT("Hero"));
+	// La caméra de jeu ne bute que sur le décor (player.tscn : bras limité au monde) : jamais sur un combattant
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 }
 
 float ABSBrecheCharacter::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
@@ -16,6 +19,11 @@ float ABSBrecheCharacter::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 bool ABSBrecheCharacter::IsTargetable() const
 {
 	return Breche && Breche->IsConfigured() && !Breche->IsDead();
+}
+
+bool ABSBrecheCharacter::IsHoldingGuard() const
+{
+	return Breche && Breche->IsGuarding();
 }
 
 float ABSBrecheCharacter::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent, AController* EventInstigator, AActor* DamageCauser)

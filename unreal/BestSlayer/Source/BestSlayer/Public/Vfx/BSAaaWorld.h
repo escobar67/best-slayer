@@ -1,11 +1,13 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/BSHeroCombatComponent.h"
 #include "GameFramework/Actor.h"
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Vfx/BSAaaAir.h"
+#include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSAaaFlip.h"
 #include "Vfx/BSAaaHit.h"
 #include "Vfx/BSAaaLaser.h"
@@ -74,8 +76,10 @@ public:
 	static void EnemyHit(ABSEnemyBase* Enemy, const FVector& From, float Applied, bool bReduced);
 	/** Coup paré par le bouclier d'un Tank. */
 	static void ShieldBlock(const AActor* Tank, const FVector& From);
-	/** Vrai si Target vient de parer à cette image : aucun autre effet ne doit montrer une blessure. */
-	static bool WasBlocked(const AActor* Target);
+	/** Vrai si Target vient de parer à cette image (ou depuis moins de WithinS) : aucun autre effet ne doit montrer une blessure. */
+	static bool WasBlocked(const AActor* Target, float WithinS = 0.f);
+	/** Coup reçu annoncé par l'hôte : l'invité ne calcule pas ses propres blessures. */
+	static void HeroHurt(const AActor* Hero, bool bBurn);
 	/** Échelle de repos du modèle d'un héros, sans son écrasement du moment : ce qu'il porte se règle sur elle. */
 	static float HeroStature(const ACharacter* Hero);
 	/** Suit ce héros : ses coups, ses gestes. Appelé seul pour le héros du joueur local. */
@@ -86,6 +90,8 @@ public:
 	static void WallSlam(const AActor* Enemy, const FVector& Point, const FVector& Normal, float SpeedMS, float TopCm = 0.f);
 	static void Toad(const ABSCrapaud* Boss, EBSAaaToad Moment, const FVector& At, float RadiusCm = 0.f, bool bFirst = false, float SoundDelayS = 0.f);
 	/** Onde d'air nommée de vfx_aaa.json > shock ; HitRadiusCm : rayon du coup. */
+	/** Niveau gagné par ce héros : colonne et souffle cyan à ses pieds. Appelé par l'invité, qui reçoit son niveau de l'hôte. */
+	static void LevelUp(const AActor* Hero);
 	static void Shock(const UObject* Context, const TCHAR* Name, const FVector& At, float HitRadiusCm = 0.f, float DelayS = 0.f);
 	/** Ferraille du Grand Recycleur détruite : le modèle disparaît, ses morceaux partent, avec le bruit du métal. */
 	static void ScrapBreak(const AActor* Scrap, UMeshComponent* Shown, float SizeCm);
@@ -152,6 +158,9 @@ private:
 	FBSAaaHitConfig HitConfig;
 	FBSVfxFlashGate Gate;
 	FBSVfxSheet SlamSheet, Pickup;
+	FBSAaaLevelUpLook LevelLook;
+	/** Ampleur d'une mort d'Élite (feedback.json > death_burst > elite_mult). */
+	float EliteDeath = 1.6f;
 	FBSAaaView View;
 	/** Tangente du demi-champ vertical de la caméra. */
 	float TanHalf = 0.6f;
@@ -251,7 +260,7 @@ private:
 	TWeakObjectPtr<UBSSevereKitComponent> Severe;
 	TWeakObjectPtr<UBSDemain9KitComponent> Demain;
 	TWeakObjectPtr<UBSBrecheComponent> Breche;
-	FDelegateHandle SpawnHandle, HitHandle, FantassinHandle, FantassinHitHandle, FantassinKitHandle, BrecheHandle, ItemHandle;
+	FDelegateHandle SpawnHandle, HitHandle, FantassinHandle, FantassinHitHandle, FantassinKitHandle, BrecheHandle, ItemHandle, LevelHandle;
 	FLinearColor HeroColor = FLinearColor::White;
 	FName HeroId;
 	int32 HitsHeard = 0;
@@ -271,9 +280,14 @@ private:
 	void OnFantassin(const FBSCombatEventData& Event);
 	void OnFantassinKit(const FBSFantassinEventData& Event);
 	void OnBreche(const FBSBrecheEventInfo& Event);
+	/** Corps du héros local touché (`hero_hurt.gd > _flash`) : rouge pour un coup, orange pour une brûlure. */
+	UFUNCTION() void OnHeroHurt(const FBSHeroHurtInfo& Hurt);
+	UFUNCTION() void OnBrecheHurt(const FBSBrecheHurtInfo& Hurt);
+	void HurtFlash(bool bBurn);
 	UFUNCTION() void OnSevere(const FBSSevereEventInfo& Event);
 	UFUNCTION() void OnDemain(const FBSDemain9EventInfo& Event);
 	void OnItem(int32 Slot, const FBSItemDef& Item);
+	void OnLevel(int32 Slot, int32 Level);
 
 	// --- Orbes ---
 	struct FOrb { TWeakObjectPtr<ABSEnemyProjectile> Actor; int32 Key = 0; };

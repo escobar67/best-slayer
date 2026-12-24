@@ -10,6 +10,7 @@
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/Elites/BSEliteComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/Character.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "InputCoreTypes.h"
 #include "Match/BSMatchDirector.h"
@@ -18,6 +19,8 @@
 #include "Match/BSMatchPlayerController.h"
 #include "Net/BSNetSubsystem.h"
 #include "Progression/BSProgressionSubsystem.h"
+#include "Tutorial/BSTutorialKeys.h"
+#include "Tutorial/BSTutorialModel.h"
 #include "UI/BSOfferScreenWidget.h"
 #include "UI/Hud/BSRunHudFill.h"
 #include "UI/Menus/BSMenuDataLoader.h"
@@ -85,12 +88,20 @@ void UBSRunHudWidget::LoadData()
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("loot_items.json"), Loot, Errors)) { Forms.Load(Loot, Errors); }
 	FBSFlatJson Rules;
 	BSFlatJsonLoader::LoadDataFile(TEXT("progression.json"), Rules, Errors);
+	FBSFlatJson Feel;
+	BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feel, Errors);
 	for (const FString& E : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("HUD de progression : %s"), *E); }
 
 	FBSRunHudTuning T;
 	T.FeedMax = Files.Hud.IntOr(TEXT("pickup_feed.max_lines"), T.FeedMax);
 	T.FeedLifeS = Files.Hud.NumberOr(TEXT("pickup_feed.life_s"), T.FeedLifeS);
 	T.FeedFadeS = Files.Hud.NumberOr(TEXT("pickup_feed.fade_s"), T.FeedFadeS);
+	const bool bClear = Feel.BoolOr(TEXT("hero_readability.enabled"), true);
+	T.HeroMarginPx = Feel.NumberOr(TEXT("hero_readability.bars.hero_margin_px"), T.HeroMarginPx);
+	T.FoeFaded = bClear ? Feel.NumberOr(TEXT("hero_readability.bars.faded_alpha"), T.FoeFaded) : 1.f;
+	T.FoeFadePerS = Feel.NumberOr(TEXT("hero_readability.bars.fade_per_s"), T.FoeFadePerS);
+	HeroTallM = Feel.NumberOr(TEXT("hero_readability.hero.height_m"), HeroTallM);
+	HeroWideM = Feel.NumberOr(TEXT("hero_readability.hero.width_m"), HeroWideM);
 	T.InsistFrom = Rules.IntOr(TEXT("offer_band.insistent_from"), T.InsistFrom);
 	T.InsistEveryS = Rules.NumberOr(TEXT("offer_band.insistent_pulse_every"), T.InsistEveryS);
 	if (const UBSMatchHudWidget* M = Main.Get())
@@ -102,6 +113,17 @@ void UBSRunHudWidget::LoadData()
 		T.SlotsW = L.SlotRight + 3.f * L.SlotPx + 76.f; // trois cases, deux écarts de 26 px et une marge
 	}
 	Board.Configure(T, Catalog.Texts);
+	BSTutorial::SetKeySource([](const FString& Action, bool bPad)
+	{
+		const UBSSettingsSubsystem* Kept = UBSSettingsSubsystem::Get();
+		return Kept != nullptr ? BSTutorialKeys::Label(Kept->GetStore().GetBindings(), Kept->GetKnownLayout(), Action, bPad) : FString();
+	});
+	// Aide des touches des premières parties ; le tutoriel ne compte pas
+	if (BSMenuDataLoader::LoadProfile().Games < Files.Hud.IntOr(TEXT("controls_hint.max_matches"), 3)
+		&& BSFlatJsonLoader::LoadDataFile(TEXT("tutorial.json"), Lessons, Errors))
+	{
+		Board.ShowKeys(Files.Hud.NumberOr(TEXT("controls_hint.show_s"), 25.f), Files.Hud.NumberOr(TEXT("controls_hint.fade_s"), 0.6f), Files.Hud.NumberOr(TEXT("controls_hint.top_px"), 96.f));
+	}
 }
 
 void UBSRunHudWidget::Listen(UBSProgressionSubsystem& Progress)
@@ -245,6 +267,7 @@ void UBSRunHudWidget::FillFoes(const ABSMatchDirector& D, const ABSMatchPlayerCo
 {
 	using namespace BSRunHudWidgetDetail;
 	View.Foes.Reset();
+	View.Hero = FBSMenuRect{};
 	View.bFight = false;
 	for (const TWeakObjectPtr<ABSEnemyBase>& Weak : D.GetEnemies())
 	{
@@ -260,6 +283,18 @@ void UBSRunHudWidget::FillFoes(const ABSMatchDirector& D, const ABSMatchPlayerCo
 	const FRotator Look = Camera->GetCameraRotation();
 	const float TanHalf = FMath::Tan(FMath::DegreesToRadians(Camera->GetFOVAngle() * 0.5f));
 	const float Aspect = BaseWidth / IBSMenuCanvas::Height;
+	if (const ACharacter* Me = Cast<ACharacter>(PC.GetPawn()); Me && !D.IsHeroDown())
+	{
+		// Des pieds à la tête, à la profondeur du héros (hero_readability.gd > hero_screen_rect)
+		const FVector Mid = Look.UnrotateVector(Me->GetActorLocation() + FVector(0.f, 0.f, HeroTallM * 50.f - Me->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()) - From);
+		if (Mid.X > 50.0)
+		{
+			const float PerCm = BaseWidth * 0.5f / (static_cast<float>(Mid.X) * TanHalf);
+			const float HeroW = HeroWideM * 100.f * PerCm;
+			const float HeroH = HeroTallM * 100.f * PerCm;
+			View.Hero = FBSMenuRect{BaseWidth * 0.5f + static_cast<float>(Mid.Y) * PerCm - HeroW * 0.5f, IBSMenuCanvas::Height * 0.5f - static_cast<float>(Mid.Z) * PerCm - HeroH * 0.5f, HeroW, HeroH};
+		}
+	}
 	for (const TWeakObjectPtr<ABSEnemyBase>& Weak : D.GetEnemies())
 	{
 		const ABSEnemyBase* Foe = Weak.Get();
@@ -327,7 +362,15 @@ void UBSRunHudWidget::FillView(const ABSMatchDirector& D, const ABSMatchPlayerCo
 	View.Resources = BSRunHudFill::Resources(Player->Wallet, Progress.GetData().Wallet, {TEXT("gold")}, false);
 	View.Offers = Progress.PendingCount();
 	View.OfferKey = UBSSettingsSubsystem::Get() != nullptr ? UBSSettingsSubsystem::Get()->KeyLabel(TEXT("open_offer"), PC.IsOnGamepad()) : FString();
-	View.bQuiet = D.GetStall() != nullptr;
+	View.BossOffers = Progress.PendingBossCount();
+	View.Rerolls = Progress.RerollsLeft();
+	View.Keys.Reset();
+	if (Board.KeysShown() > 0.f)
+	{
+		const bool bPad = PC.IsOnGamepad();
+		View.Keys = BSRunHudFill::KeyRows(Lessons, Catalog.Texts, [bPad](const TArray<FString>& Actions) { return BSTutorial::KeyNames(Actions, bPad); });
+	}
+	View.bQuiet = D.GetHudStall() != nullptr;
 	if (const UBSMatchHudWidget* M = Main.Get())
 	{
 		const FBSRunHudGaugeLayout L = M->GaugeLayout();
@@ -366,6 +409,7 @@ void UBSRunHudWidget::FillSheet(const ABSMatchDirector& D, const UBSProgressionS
 	}
 	Sheet.Resources = BSRunHudFill::Resources(Player->Wallet, Progress.GetData().Wallet, TArray<FString>(), true);
 	Sheet.Mutators = BSRunHudFill::Active(Run->Mutators());
+	Sheet.Rerolls = Progress.RerollsLeft();
 	Sheet.Seed = BSMenuSeed::Encode(D.Seed);
 	Sheet.Items = View.Items;
 	if (const FBSHeroStats* Stats = Progress.StatsOf(Progress.LocalSlot))
@@ -396,6 +440,7 @@ void UBSRunHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	WatchReserve(*D, *PC, *Progress, bPaused ? 0.f : InDeltaTime);
 	FillView(*D, *PC, *Progress);
 	Board.Update(View, bPaused ? 0.f : InDeltaTime);
+	M->SetFeedBox(Board.FeedBox(BaseWidth, M->GetHudScale()));
 
 	const bool bHeld = UBSInputBinder::IsDown(*PC, TEXT("sheet"));
 	const bool bSheet = bHeld && !bPaused && !D->IsOver() && !(Offer.IsValid() && Offer->IsOfferOpen());

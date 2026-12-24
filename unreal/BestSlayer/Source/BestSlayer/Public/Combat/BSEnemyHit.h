@@ -59,4 +59,7 @@ public:
 
 	/** Faux si le héros est mort : les ennemis ne le visent plus. */
 	virtual bool IsTargetable() const = 0;
+
+	/** Tient sa garde (Brèche) : il provoque les monstres proches, qui le visent en priorité. */
+	virtual bool IsHoldingGuard() const { return false; }
 };

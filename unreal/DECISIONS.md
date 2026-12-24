@@ -138,6 +138,13 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-46. L'hôte peut retirer un joueur du salon**, après confirmation. L'adresse ne change pas : le joueur peut revenir. Pas de liste noire.
 - **D-47. Le nom en ligne est facultatif**, 24 caractères au plus. Sans nom : J1 à J4.
 - **D-48. Un ennemi montré par plusieurs joueurs garde une seule marque**, avec tous les noms, et un seul cadre dont les coins se partagent leurs couleurs. Rien ne se pose sur la barre de boss, une annonce ou le viseur ; les marques glissent de 15 px par image au plus.
+- **D-49. En solo, l'étal du marchand s'ouvre en écran, partie en pause**, avec la touche Interagir, comme dans Godot. À plusieurs, rien ne s'arrête : l'étal reste dans le HUD. Après un achat, 0,35 s sans nouvel achat possible : un double appui ne paie pas l'article suivant.
+- **D-50. Le temps restant de la vague s'affiche sous la ligne de vague** (devant l'horloge quand une barre de boss prend sa place), sauf entre deux vagues et à la dernière, qui ne finit pas à l'horloge. Une vague spéciale ou de Faille est nommée jusqu'à sa fin.
+- **D-51. Les crédits citent Unreal, plus Godot.** Les deux mentions d'Epic sont dans le code (`BSMenuCatalog.cpp`), en anglais et mot pour mot ; `assets/ui/credits.json` reste celui de Godot. Les trois licences de polices se lisent en entier.
+- **D-52. Un fichier de données abîmé ne ferme plus l'accueil** : il est nommé en haut à droite. Le contrôle se fait une fois par lancement.
+- **D-53. « Signaler un bug » n'ouvre qu'une adresse https** ; sans adresse, le bouton n'existe pas, à l'accueil comme en pause.
+- **D-54. L'usage de chaque ressource reste écrit sur la fiche.** Quand la colonne du héros est pleine, les mutateurs, puis les transformations, passent sous la défense. La liste « Sans bonus » de la défense cède ensuite sa place ; l'usage ne se tait, l'or d'abord, que si tout est plein.
+- **D-55. Une barre d'ennemi qui couvre le héros s'efface à 10 %**, valeurs de `feedback.json > hero_readability.bars`. Une porte signalée au bord de l'écran remonte au-dessus des objets ramassés.
 
 ### Partie, son et PvP
 
@@ -150,7 +157,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 
 ### Cour des Astres Morts et observatoire (fil de l'arène)
 
-- **A-01. Observatoire hors des menus.** Godot ne le propose pas non plus ; `-BSMap=astres_morts` l'ouvre (D-14 l'utilise).
+- **A-01. Observatoire : une entrée de l'accueil, pas une arène de partie.** Comme dans Godot (`main_menu.gd`, « Cour des Astres Morts »), elle ouvre l'observatoire et l'Astrarique, sans vagues, par le mode Entraînement. Écart voulu avec Godot, qui la garde aussi une fois exporté : elle est absente de la version publiée, car c'est un duel d'essai sans vagues ni récompenses. `-BSMap=astres_morts` marche toujours. (Corrigé le 24/12 : la première version disait à tort que Godot ne le proposait pas.)
 - **A-02. Ordre des arènes : Cour, Cour de jour, Radôme, Fonderie.** La Cour est l'arène par défaut de Godot.
 - **A-03. Points de porte de l'observatoire : les huit points intérieurs.** Ceux du bord tombent dans ses murs, plus proches.
 - **A-04. Pas de dalle gravée là où le relief couvre un point de porte.** Le point reste valable.
@@ -186,6 +193,10 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **A-28. Socles de l'observatoire au dessus sombre et sans rayons** : clairs et rayonnants, ils passaient pour une zone de danger.
 - **A-29. Eau des bassins où l'on voit le fond** : on y marche, ils ne doivent pas ressembler à des trous mortels.
 - **A-30. La « Nuit Néon » assombrit aussi le ciel de la Cour** et ses lumières d'appoint (`BSMatchNight`, repérés par étiquette).
+- **A-31. Un grand repère par côté de la Cour** : rosace à l'ouest, astronome colossal au sud, astrolabe au nord, porte de forge à l'est. Tentures propres à chaque façade : festons à l'ouest, bannières au sud, les deux à l'est. Décor seul, aucune collision.
+- **A-32. Braseros sans ombre portée**, comme Godot (`brazier_shadows` dans `arena_render_cour.json`).
+- **A-33. Contre-lumière des personnages à 7 lux la nuit** dans la Cour et l'observatoire (2 en commun, 12 à la Fonderie, dont le sol est plus noir) ; de jour, valeur commune. À juger en jeu.
+- **A-34. Sol de jour : grandes plages usées et coulées de pluie**, dont le bord suit les dalles. Jamais de tache ronde, qui passerait pour une zone de danger.
 
 ### Hub et forge
 
@@ -200,7 +211,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **HF-10. La touche Interagir du joueur ferme la forge avant tout raccourci de menu**, sauf flèches, Entrée, Échap et leurs pareils à la manette.
 - **HF-11. L'atelier se range seul 5 s après le dernier objectif** ; le guide propose aussi « Arrêter l'entraînement ». Ses consignes citent les touches réglées.
 - **HF-12. Allée de six vasques et filets de bronze** du départ à la Porte, qui s'ouvre sur une nuit étoilée : la cour vide manquait d'un axe.
-- **HF-13. Panneau « Maîtrise » détaillé non porté** : la méta-progression n'existe pas encore sous Unreal ; la stèle en garde le résumé.
+- **HF-13. Le panneau « Maîtrise » de Godot est dans la stèle des Records** (onglet Progression) : objectifs en cours du profil, titre porté et son bouton, trois derniers déblocages. L'onglet Statistiques garde les totaux et le tableau par héros ; ses défaites ne comptent pas les abandons, affichés à part.
 - **HF-14. Prix hors de portée écrits en rouille sur la ligne** (icône et montant manquant), pour ne plus ouvrir chaque fiche.
 - **HF-15. Feux du hub vivants** : langues et braises redessinées à chaque image, foyer de forge près de l'établi. Pas de crépitement : aucun son de feu dans le jeu.
 - **HF-16. Le hub joue l'ambiance de la Cour des Astres**, quelle que soit l'arène chargée dessous.
@@ -215,10 +226,10 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **HF-25. La forge se referme seule dès qu'elle n'est plus permise** (vague lancée, héros à terre, partie finie). En coop, la vague attend celui qui forge (N-40).
 - **HF-26. Étiquettes du hub** : seule la station à portée affiche son nom et sa touche ; les autres se taisent de près et se croisent sans se chevaucher, en fondu. Atelier ouvert, plus rien ne passe devant le mannequin, mais toute station rejointe garde son nom et sa touche.
 - **HF-27. Forge à plusieurs** : chaque joueur a sa forge et son or, l'hôte juge et encaisse. Branchement en ligne et attente de la vague : voir N-40.
-- **HF-28. La forge encaisse avant de monter le rang** : un refus de paiement ne donne jamais rien. La console `bs.Forge` n'existe pas dans la version livrée.
-- **HF-29. Chaque bonus d'objet a son icône** ; « dégâts » (lame à l'étoile), « cadence » (trois coups d'affilée) et « vitesse » (grève ailée) sont modelées pour lui, « recharge » est le cadran qui se remplit, les deux « critiques » partagent un œil, violet (plus fréquents) ou embrasé (plus forts), et tous les textes prennent l'apostrophe typographique à l'affichage.
+- **HF-28. La forge encaisse avant de monter le rang** : un refus de paiement ne donne jamais rien, et un achat refusé après paiement serait remboursé et signalé. La console `bs.Forge` n'existe pas dans la version livrée.
+- **HF-29. Chaque bonus d'objet a son icône** ; « dégâts » (lame à l'étoile), « cadence » (trois coups d'affilée) et « vitesse » (grève ailée) sont modelées pour lui, « recharge » est le cadran qui se remplit, les deux « critiques » partagent un œil : anneau entier et violet (plus fréquents), anneau qui éclate en feu (plus forts), et tous les textes prennent l'apostrophe typographique à l'affichage.
 - **HF-30. Vingt meubles modelés pour le hub** (`unreal/tools/blender/hub_props.py`), faits pour être vus à deux mètres. Les anciens volumes simples restent le repli si un modèle manque. Nanite est demandé à l'import pour tous, sauf le mannequin (sa surcouche d'éclair).
-- **HF-31. Flammes du hub peintes** : planches animées dressées face à la caméra, au lieu de 4 500 triangles recalculés à chaque image. Brasier et bougie ont leurs propres planches (`unreal/tools/hub_flames.py`), qui bouclent sans saut. Leur matière couvre ce qu'elle cache (`M_AaaFlipFire`) : seulement additif, le feu virait au rose devant une dalle claire. Elles se peignent donc de la plus lointaine à la plus proche. Les étincelles ont leur planche (`hub_ember`), en points fins, et une gerbe plus basse sous la hotte. Les lampes ont la teinte d'une bougie, plus claire : l'acier et le bois gardent leur couleur. Les lampes perdent un tiers de leur force : la nuit reste une nuit.
+- **HF-31. Flammes du hub peintes** : planches animées dressées face à la caméra, au lieu de 4 500 triangles recalculés à chaque image. Brasier et bougie ont leurs propres planches (`unreal/tools/hub_flames.py`), qui bouclent sans saut. Leur matière couvre ce qu'elle cache (`M_AaaFlipFire`) : seulement additif, le feu virait au rose devant une dalle claire. Chaque feu et chaque bouquet de bougies a son composant : le moteur les trie par distance. Le brasier est calculé (`hub_flames.py`) : chaque point remonte un courant d'air chaud jusqu'au lit de braises, d'où des langues qui s'étirent, se fourchent et se détachent, en boucle exacte. Sa lumière reste mesurée et presque sans bleu : trop forte, l'écran la décolore en saumon. Les étincelles ont leur planche (`hub_ember`), en points fins, et une gerbe plus basse sous la hotte. Les lampes ont la teinte d'une bougie, plus claire : l'acier et le bois gardent leur couleur. Les lampes perdent un tiers de leur force : la nuit reste une nuit.
 - **HF-32. Le mannequin s'éclaire à l'impact** par une lampe brève posée du côté frappé, et par une surcouche légère (trop forte, elle voilait le métal) ; la lampe touche aussi la natte et le héros. « Flashs réduits » divise les deux par plus de trois. La paille vole du côté frappé.
 - **HF-33. Trois lampes à ombres dans le hub** (forge, vestiaire, entraînement), pas une de plus ; les autres n'en portent pas.
 - **HF-34. Décor du hub en maillage importé** (`unreal/tools/hub_decor.py`), tiré du même plan C++. Un test échoue si le plan change sans que le maillage soit refait ; le jeu revient alors au décor procédural.
@@ -271,7 +282,7 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **F-08. Un feu ne brûle jamais devant une chaudière** (cuves ou presse à la place) et des bannières gris-bleu marquent la porte du boss : aucune couleur réservée sur les toiles.
 - **F-09. Reflets directs de la lune presque coupés, à 4 %** (`moon_specular_scale`) : le satiné vient du ciel et des feux, et chaque dalle a son dévers et son poli, donc les reflets se cassent d'une dalle à l'autre : pleins et uniformes, ils blanchissaient le sol satiné à contre-jour et noyaient ennemis et télégraphes.
 - **F-10. Une lampe sur quatre environ est morte** (voûtes effondrées et une machine par côté) et les feux n'ont pas la même taille : le rythme des arcades se casse. L'appoint froid évite le noir.
-- **F-11. L'appoint froid de la cour porte ombre**, contre le mur qui cache la lune : sans lui, ni ombre ni jambes lisibles au pied du mur. La contre-lumière des personnages passe de 2 à 7 lux à la Fonderie seulement (`arena_render.json > character_fill_lux`) ; les autres arènes gardent la valeur commune.
+- **F-11. L'appoint froid de la cour porte ombre**, contre le mur qui cache la lune : sans lui, ni ombre ni jambes lisibles au pied du mur. La contre-lumière des personnages passe de 2 à 9 lux à la Fonderie seulement (`arena_render.json > character_fill_lux`) ; les autres arènes gardent la valeur commune.
 - **F-13. Lune à l'est (75°) dans Unreal, au lieu de 35° dans Godot** (`moon_yaw_deg`) : les ombres tombent de côté et ancrent héros et ennemis quand la caméra regarde le nord ou le sud. Ciel peint, lumière et contre-lumière suivent. Hauteur de la lune inchangée (50°).
 - **F-14. Pierre des murs assombrie d'un quart et patinée** (coulures, mousse) : sous la lune, les arcs clairs attiraient l'œil avant les ennemis.
 - **F-15. Trois feux de forge sur huit couvent sous leurs braises** (sud, est, ouest) : les vasques du jeu restent à leur place, sans flamme ni lumière. Un brasero devant chaque machine faisait vitrine. Haut-fourneau et porte gardent les leurs.
@@ -279,7 +290,11 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **F-17. Un repère par côté, collé au mur** : cheminée du four au nord, deux cheminées à l'est, tours aux fenêtres éclairées au sud, nef effondrée à l'ouest. Les quatre côtés se ressemblaient.
 - **F-18. Porte du boss : un soleil de fer en deux moitiés sur les battants**, fendu par la lueur de la forge, sous un pignon à engrenage. Les moitiés bougent avec les battants. Lueur sourde, sous les télégraphes. Modèle et animation du jeu inchangés.
 - **F-19. Le mur ouest est crevé sur deux travées** (nef en ruine visible derrière) et une grue dépasse du mur est : on devine où l'on regarde sans voir le ciel. Le muret et ses collisions restent entiers.
-- **F-24. Deux verrières gothiques crevées ferment deux arcades du mur sud**, sans machine ni feu : troisième repère à hauteur d'arche, et fond calme derrière les ennemis. Leur contre-lumière passe à 12 lux à la Fonderie. Le vrai pas suivant (un liseré propre à chaque ennemi) touche leurs matières, pas le décor.
+- **F-24. Deux verrières gothiques crevées ferment deux arcades du mur sud**, sans machine ni feu : troisième repère à hauteur d'arche, et fond calme derrière les ennemis. Un appoint de 5 lux dans le sens de la lune (`character_key_lux`), réservé aux personnages, les détache quand la caméra regarde l'ouest ; la brèche est en pierre plus sombre qu'eux.
+- **F-25. En Débordement, le sol modélisé s'agrandit avec la cour (80 m) et la porte du boss est éteinte** : la teinte calmée de `decor_tame` prime, et sans décor modélisé l'ancien garde ses lumières.
+- **F-26. Le héros commence 9 m au sud, face à la porte de forge**, comme dans Godot (R66). Le Débordement garde ses départs d'équipe.
+- **F-27. Huit dalles gravées marquent les points de porte du bord** (`arena_waves.json > gate_slabs`, R67) : pierre à peine plus claire que le sol, incrustations de bronze, moins de 10 cm, sans collision. Seulement avec le décor modélisé. Quatre grilles du sol déplacées pour ne pas être recouvertes.
+- **F-28. Repère de l'est : une poche de coulée géante**, basculée vers la cour devant le pilier du milieu, à plus de 5,5 m du sol, sans collision. Ses fentes sont ambre fixe : ni le rouge du corps à corps, ni la braise animée de la porte du boss.
 - **F-20. Deux jeux de valeurs de lumière** : l'objet `kit` d'`arena_render.json` ne vaut que si le décor modélisé est importé. Sinon l'ancien décor garde ses réglages d'avant. Une matière manquante est une erreur, dite par `matin.ps1`.
 - **F-21. Feux et porte plus ambre que dans Godot** (`fire_color`, `door_color`) : ils viraient la pierre au saumon et le seuil au rouge, couleur du corps à corps. Tubes des arcades ambrés jusqu'au cœur.
 - **F-22. Coût du sol : pas touché avant une mesure sur le PC.** La formule est écrite dans trois nœuds ; la fusionner ou cuire les fissures sans profileur serait un pari. Seuil : 60 images/s avec une vague sur la RTX 4060.
@@ -343,6 +358,9 @@ Décidé par le fil « Porter le tutoriel et l'entraînement » (2026-12-23), co
 - **T-28. Le troisième coup lancé vers un mannequin à moins de 8 m finit l'étape « combo »**, qu'il touche ou non, pour les quatre héros, une fois « Frapper un mannequin » validé. Dos tourné, il ne compte pas. Le finisher de Sévère s'écarte et rate la cible de près (portée gardée, D-03) : l'étape restait bloquée, et la zone rouge derrière elle.
 - **T-29. La leçon des cartes suit le réglage « niveaux en réserve »** : touche à presser (C, LB ou celle du joueur) s'il est allumé, pause s'il est éteint.
 - **T-30. Quelques textes propres à Unreal** (`BSTutorial::Phrase`) : « Tutoriel · héros », « Tutoriel terminé ! », récompense de la Faille, « dégâts/s · 5 s ». `fr.po`, commun avec Godot, ne change pas.
+- **T-31. Les épaves du Recycleur restent toute la séance d'entraînement** (T12), comme dans Godot, aux mêmes places à chaque séance (graine fixe, comme les cartes). Le renvoyer les fait retomber autour de lui, comme à sa mort. Si un boss est appelé avant la fin de cette retombée, elles reprennent d'un coup leurs places de départ : elles ne tombent pas sur lui. Un héros pris dans une épave qu'on pose est décalé à côté.
+- **T-32. À l'Entraînement, rien n'est posé à moins de 4 m du bord** : un boss, à 18,5 m du centre au plus en Fonderie, 16 m au Radôme, 23 m dans la Cour ; un héros relancé, 18,5, 24,5 et 23 m. Le Contremaître, lui, arrive par sa porte.
+- **T-33. Un coup qui touche plusieurs mannequins du tutoriel porte partout le même nom** d'enchaînement (T13).
 
 ## 7. Effets visuels (`Vfx/BSAaa*`)
 
@@ -446,6 +464,20 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-96. Dalles d'onde plus légères** : gravats, rang de traîne et pierres de moins de 35 cm n'ont jamais de cassure. Onde de boss au pic : 3268 triangles, puis 3028.
 - **FX-97. Un quartier éteint porte quand même la couleur du danger.** Il frappe autant que les autres : un voile teinté le couvre pendant toute l'annonce, sinon on y voit une allée sûre. Précise FX-95. Scènes d'aperçu `avant_le_coup`.
 - **FX-98. Au dernier instant, une zone gagne en couleur, jamais en blanc** : la lumière de la surface plafonne pendant la montée finale. Sur la couronne et le disque d'aperçu, aucun pixel brûlé à 97 % de l'annonce.
+- **FX-99. Une couleur de danger se traduit à l'affichage, une seule fois** (U78, `BSVfxDanger`). Le jeu et le réseau gardent la couleur d'origine ; l'option daltonienne change donc tout en pleine partie, zones déjà posées comprises. L'orbe en vol suit aussi la palette, alors que Godot la laisse verte ; le laser de la Mère-Crachat reste vert, comme dans Godot (sa zone au sol, elle, change).
+- **FX-100. La détonation de l'Astrarique éclate quartier par quartier** (B30), à la taille exacte des quartiers qui frappent. Une seule secousse, ressentie depuis le boss. Pendule et alignement n'ont plus de disque : leurs propres tracés montrent déjà où ils frappent.
+- **FX-101. La marque d'arrivée dit le genre d'attaque** (V84) : tirs vert acide, explosions orange, soin nacre, corps à corps rouge, comme Godot. Une vague de Faille arrive toute en violet. Rouge par défaut.
+- **FX-102. Le chiffre prend la couleur du type, gris quand la cible réduit le coup** (V82, `feedback.json > numbers`). La part gardée se calcule sur la résistance, l'armure et le bouclier de la cible, pas sur les PV retirés : un coup de grâce n'est donc jamais gris à tort.
+- **FX-103. Les dégâts des objets ont leur chiffre** (V81), chez l'hôte comme chez l'invité, jamais en double.
+- **FX-104. Le corps du héros touché s'éclaire brièvement** (V83), par la présentation et sous la limite photosensible commune ; la brûlure pulse au rythme lent de cette limite.
+- **FX-105. La montée de niveau se voit sur le héros** (V85) : colonne de jets cyan et souffles bas irréguliers jusqu'à 3 m. L'onde de Godot n'est pas reprise en cercle (règle : aucun cercle plat au sol), et le côté caméra reste dégagé pour ne pas cacher le héros.
+- **FX-106. Les chiffres de dégâts se placent comme dans Godot** (V86, `hero_readability`) : ils s'écartent les uns des autres et du héros, fusionnent plus longtemps en pleine mêlée, et un chiffre fusionné garde sa hauteur.
+- **FX-107. Les effets vitaux ne comptent plus dans le budget** (V87), comme Godot : priorité 0 ou 1 toujours jouée et jamais comptée.
+- **FX-108. La mort d'un Élite est 1,6 fois plus large** (V88, `death_burst.elite_mult`) et ne se fond jamais avec une autre mort.
+- **FX-109. Les faces cachées des pierres ne sont plus envoyées** (V63) : un quart de triangles en moins sur l'onde et le disque des boss, image inchangée. Les débris en vol gardent toutes leurs faces.
+- **FX-110. Sous le coup d'un Tank, les effets du héros gardent 20 % de leur lumière** (V69, avant 30 %) : un quart de pixels brûlés en moins dans la foule.
+- **FX-111. Au soleil, une zone se dit par son pigment** (V79, profil « day » de `feedback.json`) : sol teinté plus dense, lumière et blanc réduits. Cour de jour et Radôme, comme `telegraph_profile` dans Godot ; Fonderie et Cour de nuit inchangées. Les valeurs du matériau sont réglées à l'œil sur l'aperçu, pas recopiées.
+- **FX-112. La couronne reste lue comme une couronne** (V30) : c'est la forme exacte qui frappe. Des baies décalées sur le bord intérieur ont été essayées, sans gain mesurable à l'image floutée, donc retirées. À juger en jeu.
 
 ## 8. PvP Débordement
 
@@ -564,3 +596,18 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-46. Le nom choisi remplace « J2 »** dans la liste d'équipe et sur les signaux ; sans nom, « J2 » reste. Un signal d'allié s'entend chez tous.
 - **N-47. IPv6 sous Windows : parade.** Si la prise « toutes les adresses » est refusée parce qu'IPv4 tient déjà le port, l'hôte lie une prise à chacune de ses adresses IPv6 publiques (6 au plus) et répond à chaque joueur par celle où il est arrivé.
 - **N-48. L'hôte qui quitte termine la partie** : l'écran dit « Partie terminée » ; « Connexion perdue » reste pour les vraies pannes. À terre, un invité lit la même phrase que l'hôte. Le bilan de fin tutoie (`fr.po` vouvoie encore, à corriger côté Godot).
+
+## 10. Alignement final sur Godot
+
+Tranché le 2026-12-24 par le fil « Réécrire Best Slayer sous Unreal », à partir de la comparaison du contrôle AAA (E73 à E89, B29 à B36, C50 à C55, H62, H63).
+
+- **G-01. Les héros traversent les ennemis, pas les cubes du Grand Recycleur** (E73).
+- **G-02. Un boss change de cible comme un ennemi** (B29) : distance, coups récents, dégâts, garde de Brèche. Jamais pendant une préparation ou un coup.
+- **G-03. Un mur arrête toute zone de dégâts** (E75, C52), ondes de choc comprises. Seules passent les attaques listées dans `area_cover.exempt_tags` : le pilon du Contremaître et sa chute en font partie, comme dans Godot (B37).
+- **G-04. Le crochet du Contremaître traverse le décor** (B32), comme dans Godot : il frappe tout le couloir annoncé.
+- **G-05. Les deux boss d'un Double Boss entrent ensemble** (B31). Le second sort de terre ; la porte et la caméra restent au premier.
+- **G-06. Un objet déjà au maximum ne s'achète pas** (E88) : refus, or gardé.
+- **G-07. La manette vibre de la force de la secousse**, une fois par coup et non par cible (C50). Règle étendue aux quatre héros.
+- **G-08. L'XP d'un ennemi est arrondie avant le multiplicateur d'Élite** (E82), comme Godot.
+- **G-09. Fin de vague par un allié : 40 % de la secousse, sans arrêt sur image** (E89).
+- **G-10. L'Astrarique fermée le dit dans sa barre de vie** (B34) : voile violet, hachures, « PROTÉGÉE · DÉGÂTS ×0,1 », puis « OUVERTE ! FRAPPE ». Le mot sous la jauge de déséquilibre disparaît.
