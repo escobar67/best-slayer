@@ -195,6 +195,11 @@ public:
 	// --- Entrées ---
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Demain-9")
 	void PressAttack() { bPendingAttack = true; }
+	/** Place devant pour le pas imposé (m, négative sans cible), mesurée ici : l'invité l'envoie dans sa trame. */
+	float AskStepRoom(bool bPressed) const { return bPressed || Kit.WantsSwingAim() ? StepRoomMeters(false) : -1.f; }
+	/** Héros tenu par le réseau : la place vient de la trame de son joueur ; ce poste la réduit encore, il ne l'agrandit pas. */
+	void GiveStepRoom(float RoomM) { bStepGiven = true; GivenStepRoom = RoomM; }
+	void ForgetStepRoom() { bStepGiven = false; }
 	/** Clic gardé enfoncé (charge de l'Élan) : à tenir à jour à chaque image. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Demain-9")
 	void SetAttackHeld(bool bHeld) { bAttackHeldInput = bHeld; }
@@ -416,8 +421,10 @@ private:
 	void PublishEvents(const TArray<FBSDemain9EventData>& List);
 	FVector FeetMeters() const;
 	float AssistedAimYaw() const;
-	/** Place libre pour le pas d'attaque (m), murs et vide compris ; négative = pas de cible. */
-	float StepRoomMeters() const;
+	/** Place libre pour le pas d'attaque (m), murs, vide et zones compris ; négative = pas de cible. bGiven : celle de la trame, si le réseau tient ce héros. */
+	float StepRoomMeters(bool bGiven) const;
+	bool bStepGiven = false;
+	float GivenStepRoom = -1.f;
 	FBSDemain9EventInfo ToInfo(const FBSDemain9EventData& E) const;
 	FName SoundFor(const FBSDemain9EventData& E) const;
 	void PlayFeedback(const FBSDemain9Feedback& Fb);

@@ -343,6 +343,56 @@ BS_TEST(FBSReflexStepHazardTest, "BestSlayer.Reponse.PasHorsDesZones")
 	BS_PASS;
 }
 
+BS_TEST(FBSReflexStepCoopTest, "BestSlayer.Reponse.PasEgalChezLHote")
+{
+	// La cible approche à 3,5 m/s ; l'invité la voit 200 ms en arrière, l'hôte la voit au présent
+	constexpr int32 Late = 12;
+	for (const int32 W : {0, 2, 3})
+	{
+		double Worst[2] = {0.0, 0.0};
+		for (const bool bFrame : {false, true})
+		{
+			for (double Start = 1.8; Start < 5.0; Start += 0.1)
+			{
+				const auto Guest = Make(W, true);
+				const auto Host = Make(W, true);
+				Guest->bSends = Host->bGiven = bFrame;
+				const uint64 Seen = Guest->AddTarget(FVector(Start, 0, 0), 0.4f);
+				const uint64 Real = Host->AddTarget(FVector(Start, 0, 0), 0.4f);
+				for (int32 T = 0; T < 80; ++T)
+				{
+					Guest->MoveTarget(Seen, FMath::Max(Start - 3.5 * FMath::Max(T - Late, 0) / 60.0, 1.0));
+					Host->MoveTarget(Real, FMath::Max(Start - 3.5 * T / 60.0, 1.0));
+					Guest->Keys.bAttack = Host->Keys.bAttack = T % 9 == 0;
+					Guest->Step();
+					Host->Given = Guest->Given;
+					Host->Step();
+					Worst[bFrame] = FMath::Max(Worst[bFrame], FMath::Abs(Guest->Pos.X - Host->Pos.X));
+				}
+			}
+		}
+		std::printf("  %s : écart invité / hôte pendant un combo : %.2f m avant, %.4f m après\n", NameOf(W), Worst[0], Worst[1]);
+		BS_TRUE("Avant, les deux postes ne faisaient pas le même pas", Worst[0] > 0.1);
+		BS_NEAR("La place voyage dans la trame : même pas", Worst[1], 0.0, 1e-6);
+	}
+	// L'hôte garde la main : une place gonflée ne traverse ni mur, ni zone, et ne fait pas un pas plus long
+	const auto Lie = [](double Wall, bool bPuddle)
+	{
+		const auto H = Make(0, true);
+		H->WallX = Wall;
+		if (bPuddle) { FBSStepHazard Z; Z.Center = FVector(1.6, 0, 0); Z.Radius = 1.0; H->Hazards.Add(Z); }
+		H->bGiven = true;
+		H->Given = 5.f;
+		H->Keys.bAttack = true;
+		H->Run(40);
+		return H->Pos.X;
+	};
+	BS_TRUE("Place inventée : le pas garde sa longueur", Lie(1e9, false) <= 0.6);
+	BS_TRUE("Place inventée : le mur arrête", Lie(0.5, false) <= 0.151);
+	BS_TRUE("Place inventée : la flaque arrête", Lie(1e9, true) <= 0.25);
+	BS_PASS;
+}
+
 BS_TEST(FBSReflexEarlyReleaseTest, "BestSlayer.Reponse.ClicTropLong")
 {
 	// Un clic tenu 17 ticks (280 ms), relâché avant le seuil de la charge : le coup sort quand même

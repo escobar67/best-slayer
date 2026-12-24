@@ -20,4 +20,6 @@ Private/Hero/Severe/BSSevereCrescents.cpp
 Private/Hero/Severe/BSSevereKit.cpp
 Private/Hero/Breche/BSBrecheConfig.cpp
 Private/Hero/Breche/BSBrecheKit.cpp
+Private/Net/BSNetWire.cpp
+Private/Net/BSNetInput.cpp
 Private/Tests/BSHeroReflexTest.cpp

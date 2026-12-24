@@ -329,7 +329,7 @@ void UBSDemain9KitComponent::StepSimulation()
 	// L'aimant (requête physique) ne sert qu'aux ticks où un coup du combo peut partir : clic ou coup en cours
 	In.SwingYawDeg = bAims ? AssistedAimYaw() : AimYaw;
 	In.bHasSwingYaw = true;
-	In.StepRoomM = bAims ? StepRoomMeters() : -1.f;
+	In.StepRoomM = bAims ? StepRoomMeters(true) : -1.f;
 	In.AimPitchDeg = AimPitch;
 	In.Position = FeetMeters() + SubTickOffset;
 	In.bGrounded = Cmc ? Cmc->IsMovingOnGround() : true;
@@ -578,7 +578,7 @@ float UBSDemain9KitComponent::AssistedAimYaw() const
 		KitConfig.MeleeSnapRangeM);
 }
 
-float UBSDemain9KitComponent::StepRoomMeters() const
+float UBSDemain9KitComponent::StepRoomMeters(bool bGiven) const
 {
 	const FBSHeroReflexConfig& Rule = Kit.GetBody().Reflex.Config;
 	const UCharacterMovementComponent* Mover = Character.IsValid() ? Character->GetCharacterMovement() : nullptr;
@@ -587,10 +587,11 @@ float UBSDemain9KitComponent::StepRoomMeters() const
 		return -1.f;
 	}
 	const FVector Feet = FeetMeters() + SubTickOffset;
+	const bool bFromFrame = bGiven && bStepGiven;
 	TArray<FVector> Points;
 	TArray<float> Radii;
 	TArray<FCandidate> Near;
-	Gather(Feet, Rule.StepSeekM, false, Near);
+	if (!bFromFrame) { Gather(Feet, Rule.StepSeekM, false, Near); }
 	for (const FCandidate& C : Near)
 	{
 		Points.Add(C.Feet);
@@ -599,7 +600,7 @@ float UBSDemain9KitComponent::StepRoomMeters() const
 	const FVector Dir = Kit.IsAttacking() ? Kit.AttackDir() : BSHitGeometry::DirFromYaw(AssistedAimYaw());
 	const UCapsuleComponent* Body = Character.IsValid() ? Character->GetCapsuleComponent() : nullptr;
 	return BSHeroStepProbe::Clip(GetWorld(), GetOwner(), Feet, Dir,
-		BSHitGeometry::StepRoom(Feet, Dir, Points, Radii, Rule.StepConeDeg, Rule.StepSeekM, Rule.StepGapM),
+		bFromFrame ? GivenStepRoom : BSHitGeometry::StepRoom(Feet, Dir, Points, Radii, Rule.StepConeDeg, Rule.StepSeekM, Rule.StepGapM),
 		Body ? static_cast<float>(Body->GetScaledCapsuleRadius() / D9Cm) : 0.4f);
 }
 

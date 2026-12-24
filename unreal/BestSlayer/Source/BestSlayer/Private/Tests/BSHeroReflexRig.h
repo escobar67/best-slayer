@@ -12,6 +12,7 @@
 #include "Hero/Demain9/BSDemain9Config.h"
 #include "Hero/Demain9/BSDemain9Kit.h"
 #include "Hero/Severe/BSSevereKit.h"
+#include "Net/BSNetInput.h"
 #include <memory>
 
 namespace BSReflexRig
@@ -58,6 +59,14 @@ namespace BSReflexRig
 		bool bGrounded = true;
 		double WallX = 1e9;
 		double HoleX = 1e9;
+		static constexpr float BodyRadius = 0.35f;
+		TArray<FBSStepHazard> Hazards;
+		/** Place mesurée par ce poste à ce tick, et celle que la trame de l'autre lui impose. */
+		float Asked = -1.f;
+		bool bGiven = false;
+		float Given = -1.f;
+		/** Poste invité : il joue la place telle que sa trame la porte (arrondie), celle que l'hôte recevra. */
+		bool bSends = false;
 		int32 Tick = 0;
 		/** Arrêts demandés à ce tick (ms), et annonces des réflexes depuis le début. */
 		TArray<int32> Freezes;
@@ -78,6 +87,7 @@ namespace BSReflexRig
 		/** Coup d'un ennemi posé devant ; vrai s'il a fait mal. */
 		virtual bool Hurt(float Damage) = 0;
 		virtual uint64 AddTarget(const FVector& At, float Radius) = 0;
+		virtual void MoveTarget(uint64 Target, double X) = 0;
 		virtual double Dealt() const = 0;
 		virtual int32 HitsTagged(const char* Tag) const = 0;
 
@@ -208,6 +218,7 @@ namespace BSReflexRig
 		virtual bool Hurt(float Damage) override { return Combat.ReceiveHit(Blow(Pos, Damage)).Taken > 0; }
 		virtual uint64 AddTarget(const FVector& At, float Radius) override { const uint64 T = World.AddTarget(At, 1e9f); World.Find(T)->Radius = Radius; return T; }
 		virtual double Dealt() const override { return SumOf(World); }
+		virtual void MoveTarget(uint64 Target, double X) override { World.Find(Target)->Feet.X = X; }
 		virtual int32 HitsTagged(const char* Tag) const override { return World.CountTag(Tag); }
 
 	protected:
@@ -277,6 +288,7 @@ namespace BSReflexRig
 		virtual bool Hurt(float Damage) override { return Kit.ReceiveHit(Blow(Pos, Damage)).Taken > 0; }
 		virtual uint64 AddTarget(const FVector& At, float Radius) override { const uint64 T = World.AddTarget(At, 1e9f); World.Find(T)->Radius = Radius; return T; }
 		virtual double Dealt() const override { return SumOf(World); }
+		virtual void MoveTarget(uint64 Target, double X) override { World.Find(Target)->Feet.X = X; }
 		virtual int32 HitsTagged(const char* Tag) const override { return World.CountTag(Tag); }
 	};
 

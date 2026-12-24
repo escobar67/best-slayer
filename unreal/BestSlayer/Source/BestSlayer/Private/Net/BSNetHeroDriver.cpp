@@ -101,6 +101,7 @@ void FBSNetHeroDriver::Release()
 	if (Hero.IsValid() && bDrives)
 	{
 		Settle();
+		GiveStepRoom(false, -1.0);
 		if (Kit.IsValid()) { Kit->SetComponentTickEnabled(true); }
 		if (Move.IsValid()) { Move->SetComponentTickEnabled(true); }
 	}
@@ -260,6 +261,7 @@ void FBSNetHeroDriver::Play(const FBSNetInputFrame& Frame, FBSNetPredictedStep* 
 		R->PressUltimate();
 	}
 	GaugeHold.Step();
+	GiveStepRoom(true, Frame.StepRoomM);
 
 	Spot.Before = Body->GetActorLocation();
 	const FVector FeetBefore = FeetCm();
@@ -356,6 +358,14 @@ FBSNetInputFrame FBSNetHeroDriver::ReadInput(uint32 Tick)
 	Frame.Tick = Tick;
 	// Deux pas dans le même tick : un appui ne part qu'une fois
 	Input.Buttons = 0;
+	if (IsReady())
+	{
+		// Mesuré à la place exacte et avec la visée de ce tick : les deux postes joueront ce pas-là
+		Settle();
+		const double Aim = Frame.bHasAim ? Frame.AimYaw : Frame.Yaw;
+		Rig->SetAim(static_cast<float>(BSNetSpace::YawToDeg(Aim)), static_cast<float>(BSNetSpace::PitchToDeg(Frame.bHasAim ? Frame.AimPitch : 0.0)));
+		Frame.StepRoomM = AskStepRoom((Frame.Buttons & FBSNetInputFrame::Attack) != 0);
+	}
 	return Frame;
 }
 

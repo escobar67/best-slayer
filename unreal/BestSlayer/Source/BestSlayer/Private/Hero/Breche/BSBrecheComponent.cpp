@@ -437,7 +437,7 @@ void UBSBrecheComponent::StepSimulation()
 	const bool bAims = In.bAttackPressed || Kit.WantsSwingAim();
 	In.SwingYawDeg = bAims ? AssistedAimYaw() : AimYaw;
 	In.bHasSwingYaw = true;
-	In.StepRoomM = bAims ? StepRoomMeters() : -1.f;
+	In.StepRoomM = bAims ? StepRoomMeters(true) : -1.f;
 	In.AimPitchDeg = AimPitch;
 	In.BodyDir = GetOwner()->GetActorForwardVector().GetSafeNormal2D();
 	In.bHasBodyDir = !In.BodyDir.IsNearlyZero();
@@ -657,7 +657,7 @@ float UBSBrecheComponent::AssistedAimYaw() const
 	return BSHitGeometry::MeleeSnapYaw(Feet, AimYaw, BSHitGeometry::AimAssistPoints(Candidates), MeleeSnapDeg, MeleeSnapRangeM);
 }
 
-float UBSBrecheComponent::StepRoomMeters() const
+float UBSBrecheComponent::StepRoomMeters(bool bGiven) const
 {
 	const FBSHeroReflexConfig& Rule = Kit.GetBody().Reflex.Config;
 	const UCharacterMovementComponent* Mover = Character.IsValid() ? Character->GetCharacterMovement() : nullptr;
@@ -666,10 +666,11 @@ float UBSBrecheComponent::StepRoomMeters() const
 		return -1.f;
 	}
 	const FVector Feet = FeetMeters() + SubTickOffset;
+	const bool bFromFrame = bGiven && bStepGiven;
 	TArray<FVector> Points;
 	TArray<float> Radii;
 	TArray<FCandidate> Found;
-	Gather(Feet, Rule.StepSeekM, Found);
+	if (!bFromFrame) { Gather(Feet, Rule.StepSeekM, Found); }
 	for (const FCandidate& C : Found)
 	{
 		const AActor* A = C.Actor.Get();
@@ -682,7 +683,7 @@ float UBSBrecheComponent::StepRoomMeters() const
 	const FVector Dir = Kit.IsAttacking() ? Kit.AttackDir() : BSHitGeometry::DirFromYaw(AssistedAimYaw());
 	const UCapsuleComponent* Body = Character.IsValid() ? Character->GetCapsuleComponent() : nullptr;
 	return BSHeroStepProbe::Clip(GetWorld(), GetOwner(), Feet, Dir,
-		BSHitGeometry::StepRoom(Feet, Dir, Points, Radii, Rule.StepConeDeg, Rule.StepSeekM, Rule.StepGapM),
+		bFromFrame ? GivenStepRoom : BSHitGeometry::StepRoom(Feet, Dir, Points, Radii, Rule.StepConeDeg, Rule.StepSeekM, Rule.StepGapM),
 		Body ? static_cast<float>(Body->GetScaledCapsuleRadius() / BrecheCm) : 0.4f);
 }
 

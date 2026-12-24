@@ -219,6 +219,11 @@ public:
 	// --- Entrées ---
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
 	void PressAttack() { bPendingAttack = true; }
+	/** Place devant pour le pas imposé (m, négative sans cible), mesurée ici : l'invité l'envoie dans sa trame. */
+	float AskStepRoom(bool bPressed) const { return bPressed || Combat.WantsSwingAim() ? StepRoomMeters(false) : -1.f; }
+	/** Héros tenu par le réseau : la place vient de la trame de son joueur ; ce poste la réduit encore, il ne l'agrandit pas. */
+	void GiveStepRoom(float RoomM) { bStepGiven = true; GivenStepRoom = RoomM; }
+	void ForgetStepRoom() { bStepGiven = false; }
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
 	void PressDash() { bPendingDash = true; }
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
@@ -436,8 +441,10 @@ private:
 	FVector FeetMeters() const;
 	TArray<FCandidate> GatherCandidates(const FVector& CenterMeters, float RadiusMeters) const;
 	float AssistedAimYaw() const;
-	/** Place libre pour le pas d'attaque (m), murs et vide compris ; négative = pas de cible. */
-	float StepRoomMeters() const;
+	/** Place libre pour le pas d'attaque (m), murs, vide et zones compris ; négative = pas de cible. bGiven : celle de la trame, si le réseau tient ce héros. */
+	float StepRoomMeters(bool bGiven) const;
+	bool bStepGiven = false;
+	float GivenStepRoom = -1.f;
 	void HandleCombatEvent(const FBSCombatEventData& Event);
 	/** Coup d'épée en cours : renvoie les orbes de tout son arc (`hero_attack.gd > deal_hits`). */
 	void ReflectOrbs();

@@ -272,7 +272,7 @@ void UBSHeroCombatComponent::StepSimulation()
 	// L'aimant (requête physique) ne sert qu'aux ticks où un coup du combo peut partir : clic ou coup en cours
 	In.SwingYawDeg = bAims ? AssistedAimYaw() : AimYaw;
 	In.bHasSwingYaw = true;
-	In.StepRoomM = bAims ? StepRoomMeters() : -1.f;
+	In.StepRoomM = bAims ? StepRoomMeters(true) : -1.f;
 	In.AimPitchDeg = AimPitch;
 	In.BodyDir = GetOwner()->GetActorForwardVector().GetSafeNormal2D();
 	In.Position = FeetMeters() + SubTickOffset;
@@ -462,7 +462,7 @@ float UBSHeroCombatComponent::AssistedAimYaw() const
 	return BSHitGeometry::MeleeSnapYaw(Feet, AimYaw, BSHitGeometry::AimAssistPoints(Candidates), Config.MeleeSnapDeg, Config.MeleeSnapRangeM);
 }
 
-float UBSHeroCombatComponent::StepRoomMeters() const
+float UBSHeroCombatComponent::StepRoomMeters(bool bGiven) const
 {
 	const FBSHeroReflexConfig& Rule = Combat.GetReflex().Config;
 	const UCharacterMovementComponent* Mover = Character.IsValid() ? Character->GetCharacterMovement() : nullptr;
@@ -471,9 +471,10 @@ float UBSHeroCombatComponent::StepRoomMeters() const
 		return -1.f;
 	}
 	const FVector Feet = FeetMeters() + SubTickOffset;
+	const bool bFromFrame = bGiven && bStepGiven;
 	TArray<FVector> Points;
 	TArray<float> Radii;
-	for (const FCandidate& C : GatherCandidates(Feet, Rule.StepSeekM))
+	for (const FCandidate& C : bFromFrame ? TArray<FCandidate>() : GatherCandidates(Feet, Rule.StepSeekM))
 	{
 		const AActor* A = C.Actor.Get();
 		if (A && !A->ActorHasTag(EnemyProjectileTag))
@@ -485,7 +486,7 @@ float UBSHeroCombatComponent::StepRoomMeters() const
 	const FVector Dir = Combat.IsAttacking() ? Combat.AttackDir() : BSHitGeometry::DirFromYaw(AssistedAimYaw());
 	const UCapsuleComponent* Body = Character.IsValid() ? Character->GetCapsuleComponent() : nullptr;
 	return BSHeroStepProbe::Clip(GetWorld(), GetOwner(), Feet, Dir,
-		BSHitGeometry::StepRoom(Feet, Dir, Points, Radii, Rule.StepConeDeg, Rule.StepSeekM, Rule.StepGapM),
+		bFromFrame ? GivenStepRoom : BSHitGeometry::StepRoom(Feet, Dir, Points, Radii, Rule.StepConeDeg, Rule.StepSeekM, Rule.StepGapM),
 		Body ? static_cast<float>(Body->GetScaledCapsuleRadius() / Cm) : 0.4f);
 }
 
