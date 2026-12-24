@@ -257,6 +257,7 @@ void ABSPvpEffects::ClearMoments()
 		if (UPointLightComponent* Lamp = M.Lamp.Get()) { Lamp->DestroyComponent(); }
 	}
 	Moments.Reset();
+	FogLevel = bFog ? FogLevel : 0.f; // la Brume retirée ne met pas sa seconde à se lever
 }
 
 void ABSPvpEffects::Tick(float DeltaSeconds)

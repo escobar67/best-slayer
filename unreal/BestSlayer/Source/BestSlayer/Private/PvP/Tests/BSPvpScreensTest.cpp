@@ -102,6 +102,31 @@ namespace BSPvpScreensUtil
 	}
 }
 
+BS_TEST(FBSPvpStickTest, "BestSlayer.PvP.StickTenu")
+{
+	using EStep = FBSPvpStick::EStep;
+	constexpr float Dt = 1.f / 60.f;
+	FBSPvpStick S;
+	const auto Count = [&](float Seconds, EStep What)
+	{
+		int32 N = 0;
+		for (float T = 0.f; T < Seconds; T += Dt) { N += S.Step(Dt) == What ? 1 : 0; }
+		return N;
+	};
+	BS_TRUE("première image, valeur pas encore reçue", S.Step(Dt) == EStep::None);
+	S.Y = 1.f;
+	BS_EQ("il courait encore : rien, même trois secondes", Count(3.f, EStep::Press) + Count(1.f, EStep::Repeat), 0);
+	S.Y = 0.f;
+	Count(0.2f, EStep::Press);
+	S.X = 1.f;
+	BS_TRUE("relâché puis poussé : un appui", S.Step(Dt) == EStep::Press && S.Way() == FBSPvpStick::Right);
+	BS_EQ("tenu : des répétitions, jamais un second appui", Count(1.f, EStep::Press), 0);
+	BS_TRUE("la navigation se répète", Count(0.5f, EStep::Repeat) >= 3);
+	S.X = -1.f;
+	BS_TRUE("retourné d'un coup : un nouvel appui", S.Step(Dt) == EStep::Press && S.Way() == FBSPvpStick::Left);
+	BS_PASS;
+}
+
 BS_TEST(FBSPvpEndModelTest, "BestSlayer.PvP.FinBilan")
 {
 	using namespace BSPvpEndModel;
@@ -228,31 +253,6 @@ BS_TEST(FBSPvpEndScreenTest, "BestSlayer.PvP.FinEcran")
 
 #ifdef BS_CLOUD_TESTS
 /** Geste des vainqueurs : le clip de chaque héros existe dans son modèle (un nom faux ne se verrait qu'en jeu). */
-BS_TEST(FBSPvpStickTest, "BestSlayer.PvP.StickTenu")
-{
-	using EStep = FBSPvpStick::EStep;
-	constexpr float Dt = 1.f / 60.f;
-	FBSPvpStick S;
-	const auto Count = [&](float Seconds, EStep What)
-	{
-		int32 N = 0;
-		for (float T = 0.f; T < Seconds; T += Dt) { N += S.Step(Dt) == What ? 1 : 0; }
-		return N;
-	};
-	BS_TRUE("première image, valeur pas encore reçue", S.Step(Dt) == EStep::None);
-	S.Y = 1.f;
-	BS_EQ("il courait encore : rien, même trois secondes", Count(3.f, EStep::Press) + Count(1.f, EStep::Repeat), 0);
-	S.Y = 0.f;
-	Count(0.2f, EStep::Press);
-	S.X = 1.f;
-	BS_TRUE("relâché puis poussé : un appui", S.Step(Dt) == EStep::Press && S.Way() == FBSPvpStick::Right);
-	BS_EQ("tenu : des répétitions, jamais un second appui", Count(1.f, EStep::Press), 0);
-	BS_TRUE("la navigation se répète", Count(0.5f, EStep::Repeat) >= 3);
-	S.X = -1.f;
-	BS_TRUE("retourné d'un coup : un nouvel appui", S.Step(Dt) == EStep::Press && S.Way() == FBSPvpStick::Left);
-	BS_PASS;
-}
-
 BS_TEST(FBSPvpEndGestureTest, "BestSlayer.PvP.FinGestes")
 {
 	for (const BSPvpGestures::FRow& Row : BSPvpGestures::Rows)

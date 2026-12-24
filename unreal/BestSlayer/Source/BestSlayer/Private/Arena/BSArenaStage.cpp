@@ -1,6 +1,7 @@
 #include "Arena/BSArenaStage.h"
 
 #include "Arena/BSArenaActor.h"
+#include "Arena/Cour/BSCourArenaActor.h"
 #include "Arena/Radome/BSRadomeArenaActor.h"
 #include "BestSlayer.h"
 #include "Components/DirectionalLightComponent.h"
@@ -15,14 +16,30 @@ namespace
 	const TCHAR* const StageDoorTag = TEXT("PorteBoss");
 	const TCHAR* const StageFonderie = TEXT("fonderie");
 	const TCHAR* const StageRadome = TEXT("radome");
+	const TCHAR* const StageCour = TEXT("cour");
+	const TCHAR* const StageCourJour = TEXT("cour_jour");
+	const TCHAR* const StageAstres = TEXT("astres_morts");
 
-	AActor* SpawnStageArena(UWorld& World, const FString& MapId)
+	AActor* SpawnStageArena(UWorld& World, const FString& MapId, int32 MatchSeed)
 	{
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		if (MapId == StageRadome)
 		{
 			return World.SpawnActor<ABSRadomeArenaActor>(ABSRadomeArenaActor::StaticClass(), FTransform::Identity, Params);
+		}
+		if (MapId == StageCour || MapId == StageCourJour || MapId == StageAstres)
+		{
+			// carte et graine connues avant la construction : un seul décor bâti
+			ABSCourArenaActor* Court = World.SpawnActorDeferred<ABSCourArenaActor>(ABSCourArenaActor::StaticClass(), FTransform::Identity, nullptr,
+				nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+			if (Court)
+			{
+				Court->MapId = FName(*MapId);
+				Court->MatchSeed = MatchSeed;
+				Court->FinishSpawning(FTransform::Identity);
+			}
+			return Court;
 		}
 		return World.SpawnActor<ABSArenaActor>(ABSArenaActor::StaticClass(), FTransform::Identity, Params);
 	}
@@ -42,14 +59,22 @@ namespace
 
 const TArray<FString>& BSArenaStage::Known()
 {
-	static const TArray<FString> Ids = {FString(StageFonderie), FString(StageRadome)};
+	static const TArray<FString> Ids = {FString(StageCour), FString(StageCourJour), FString(StageRadome), FString(StageFonderie)};
 	return Ids;
+}
+
+bool BSArenaStage::CanBuild(const FString& MapId)
+{
+	return Known().Contains(MapId) || MapId == StageAstres;
 }
 
 FString BSArenaStage::LevelOf(const FString& MapId)
 {
 	if (MapId == StageFonderie) { return FString(TEXT("/Game/BestSlayer/Maps/L_Fonderie")); }
 	if (MapId == StageRadome) { return FString(TEXT("/Game/BestSlayer/Maps/L_Radome")); }
+	if (MapId == StageCour) { return FString(TEXT("/Game/BestSlayer/Maps/L_Cour")); }
+	if (MapId == StageCourJour) { return FString(TEXT("/Game/BestSlayer/Maps/L_CourJour")); }
+	if (MapId == StageAstres) { return FString(TEXT("/Game/BestSlayer/Maps/L_AstresMorts")); }
 	return FString();
 }
 
@@ -69,6 +94,13 @@ bool BSArenaStage::Describe(AActor* Actor, FBSArenaStage& Out)
 		Out.HeroStart = Dome->GetHeroStart();
 		Out.BossDoor = Dome->GetBossDoor();
 	}
+	else if (const ABSCourArenaActor* Court = Cast<ABSCourArenaActor>(Actor))
+	{
+		Out.MapId = Court->MapId.ToString();
+		Out.HeroStart = Court->GetHeroStart();
+		Out.BossDoor = Court->GetBossDoor();
+		Out.BossExitM = Court->GetBossExitM();
+	}
 	else
 	{
 		return false;
@@ -80,10 +112,10 @@ bool BSArenaStage::Describe(AActor* Actor, FBSArenaStage& Out)
 	return true;
 }
 
-FBSArenaStage BSArenaStage::FindOrSpawn(UWorld& World, const FString& WantedMap)
+FBSArenaStage BSArenaStage::FindOrSpawn(UWorld& World, const FString& WantedMap, int32 MatchSeed)
 {
 	FString Wanted = WantedMap;
-	if (!Wanted.IsEmpty() && !Known().Contains(Wanted))
+	if (!Wanted.IsEmpty() && !CanBuild(Wanted))
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Arène « %s » pas encore dans Unreal : celle du niveau est gardée"), *Wanted);
 		Wanted.Reset();
@@ -98,6 +130,11 @@ FBSArenaStage BSArenaStage::FindOrSpawn(UWorld& World, const FString& WantedMap)
 	}
 	if (Stage.IsValid() && (Wanted.IsEmpty() || Wanted == Stage.MapId))
 	{
+		if (ABSCourArenaActor* Court = Cast<ABSCourArenaActor>(Stage.Actor.Get()))
+		{
+			Court->SetMatchSeed(MatchSeed);
+			Describe(Court, Stage);   // le relief a pu changer sous les points de jeu
+		}
 		return Stage;
 	}
 	if (Stage.IsValid())
@@ -112,7 +149,7 @@ FBSArenaStage BSArenaStage::FindOrSpawn(UWorld& World, const FString& WantedMap)
 	}
 	const FString MapId = Wanted.IsEmpty() ? FString(StageFonderie) : Wanted;
 	UE_LOG(LogBestSlayer, Log, TEXT("Arène « %s » posée à l'origine du niveau"), *MapId);
-	Describe(SpawnStageArena(World, MapId), Stage);
+	Describe(SpawnStageArena(World, MapId, MatchSeed), Stage);
 	return Stage;
 }
 

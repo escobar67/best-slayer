@@ -295,6 +295,9 @@ FString BSMatchPlay::ArenaName(const FString& Id)
 {
 	if (Id == TEXT("fonderie")) { return TEXT("La Fonderie"); }
 	if (Id == TEXT("radome")) { return TEXT("Le Radôme 12"); }
+	if (Id == TEXT("cour")) { return TEXT("La Cour des Astres Morts"); }
+	if (Id == TEXT("cour_jour")) { return TEXT("La Cour des Astres Morts, de jour"); }
+	if (Id == TEXT("astres_morts")) { return TEXT("L'Observatoire des Astres Morts"); }
 	return Id;
 }
 

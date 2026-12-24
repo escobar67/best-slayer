@@ -493,6 +493,11 @@ BS_TEST(FBSMenusTravelTest, "BestSlayer.Menus.Lancement")
 	}
 	BS_FALSE("Radôme ouvert", Full.Map(TEXT("radome"))->bLocked);
 	BS_TRUE("Cour verrouillée", Full.Map(TEXT("cour"))->bLocked);
+	FBSMenuCatalog WithCour;
+	const TArray<FString> CourMaps = {FString(TEXT("cour")), FString(TEXT("cour_jour")), FString(TEXT("fonderie"))};
+	BS_TRUE("catalogue avec la Cour", BSMenuCatalog::Build(LoadFiles(), BSMenuCatalog::FullGame(CourMaps), WithCour, Errors));
+	BS_FALSE("Cour ouverte", WithCour.Map(TEXT("cour"))->bLocked);
+	BS_FALSE("Cour de jour ouverte", WithCour.Map(TEXT("cour_jour"))->bLocked);
 	// L'accueil retombe sur une arène ouverte et un mode de la partie complète, même après une partie courte
 	FBSMenuProfile Last;
 	Last.Last.Hero = TEXT("severe");

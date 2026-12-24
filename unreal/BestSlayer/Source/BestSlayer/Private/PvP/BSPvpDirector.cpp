@@ -1173,12 +1173,12 @@ void ABSPvpDirector::ClearCourt()
 		return;
 	}
 	Outline->Clear();
-	if (ABSPvpEffects* Fx = ABSPvpEffects::Ensure(*GetWorld())) { Fx->ClearMoments(); }
 	for (const EBSPvpTeam Team : {EBSPvpTeam::Rouge, EBSPvpTeam::Bleu})
 	{
 		SetCurse(Team, TEXT("curse_heavy"), false);
 		SetCurse(Team, TEXT("curse_fog"), false);
 	}
+	if (ABSPvpEffects* Fx = ABSPvpEffects::Ensure(*GetWorld())) { Fx->ClearMoments(); }
 	const auto Hide = [](AActor* Who) { if (Who) { Who->SetActorHiddenInGame(true); } };
 	for (const FBSPvpFighter& F : Fighters)
 	{

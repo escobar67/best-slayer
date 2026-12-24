@@ -46,6 +46,10 @@ public:
 	/** Recharge la carte avec les choix en cours. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Partie") void BSMatchRestart();
 
+protected:
+	/** Graine de la partie, lue dans l'adresse ; celle de la sauvegarde pour une partie reprise. */
+	int32 GetMatchSeed() const { return MatchSeed; }
+
 private:
 	/** Choix lu dans l'adresse de la carte, sinon dans la ligne de commande. */
 	static FString ReadChoice(const FString& Options, const TCHAR* Key);
