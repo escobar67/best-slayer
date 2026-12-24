@@ -195,6 +195,54 @@ int main(int Argc, char** Argv)
 		}
 		Write(Peak, "6-coups", "enm_faucheur_tripo_rig", 1, H, Peak.Pos, {});
 	}
+	// Deuxième attaque : en haut la préparation ordinaire, en bas celle de la deuxième, à 60 % de l'annonce ; puis le coup
+	const char* const Kinds[] = {"faucheur", "tank", "fissureur", "tireur", "petard", "soigneur", "volant"};
+	for (int C = 0; C < 7; ++C)
+	{
+		const std::string File = std::string("enm_") + Kinds[C] + (C < 5 ? "_tripo_rig" : "_jeu");
+		for (int Row = 0; Row < 3; ++Row)
+		{
+			FBodyRig Rig;
+			if (!Rig.Start(Dir + "/" + File + ".txt", Json, Kinds[C], 1.0)) { std::printf("ÉCHEC %s\n", Kinds[C]); continue; }
+			Rig.Play("idle", true);
+			for (int K = 0; K < 30; ++K) { Rig.Step(1.0 / 60.0, FVector::ZeroVector); }
+			FBSFoeMood Mood;
+			Mood.bLate = Row > 0;
+			Mood.bWindup = true;
+			if (Row == 0) { Rig.Play("attack_windup", false, Rig.Model.Clips["attack_windup"].Length / 0.85); }
+			for (int K = 0; K < 31; ++K) { Mood.Telegraph = static_cast<float>(K / 51.0); Mood.Shares(Rig.In.Postures); Rig.Step(1.0 / 60.0, FVector::ZeroVector); }
+			if (Row == 2)
+			{
+				Mood.bWindup = false;
+				Mood.bActive = true;
+				Mood.Shares(Rig.In.Postures);
+				if (Rig.Config.LateStrikeClip == TEXT("attack")) { Rig.Play("attack", false); }
+				for (int K = 0; K < 9; ++K) { Rig.Step(1.0 / 60.0, FVector::ZeroVector); }
+			}
+			Write(Rig, "10-secondes", File.c_str(), Row, C, Rig.Pos, {});
+		}
+	}
+	// États : Tireur immobile, qui recule, de côté ; Tank entier, deux plaques perdues, rompu ; Faucheur qui sursaute
+	const struct { const char* File; const char* Id; FVector Way; int Plates; bool bBroken, bFlinch; } States[] = {
+		{"enm_tireur_tripo_rig", "tireur", FVector(0, 0, 0), 0, false, false}, {"enm_tireur_tripo_rig", "tireur", FVector(0, -1.9, 0), 0, false, false}, {"enm_tireur_tripo_rig", "tireur", FVector(1.9, 0, 0), 0, false, false},
+		{"enm_tank_tripo_rig", "tank", FVector(0, 0, 0), 0, false, false}, {"enm_tank_tripo_rig", "tank", FVector(0, 0, 0), 3, false, false}, {"enm_tank_tripo_rig", "tank", FVector(0, 0, 0), 4, true, false},
+		{"enm_faucheur_tripo_rig", "faucheur", FVector(0, 0, 0), 0, false, true}};
+	for (int C = 0; C < 7; ++C)
+	{
+		FBodyRig Rig;
+		if (!Rig.Start(Dir + "/" + States[C].File + ".txt", Json, States[C].Id, 1.0)) { continue; }
+		Rig.Play(States[C].Way.Size() > 0.0 ? "move" : "idle", true);
+		FBSFoeMood Mood;
+		Mood.LostPlates = States[C].Plates;
+		Mood.bBroken = States[C].bBroken;
+		for (int K = 0; K < 70; ++K)
+		{
+			Mood.bFlinch = States[C].bFlinch && K > 60;
+			Mood.Shares(Rig.In.Postures);
+			Rig.Step(1.0 / 60.0, States[C].Way * 100.0);
+		}
+		Write(Rig, "11-etats", States[C].File, 0, C, Rig.Pos, {});
+	}
 	std::fprintf(Out, "\n]}\n");
 	std::fclose(Out);
 	return 0;

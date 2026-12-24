@@ -54,6 +54,8 @@ public:
 	/** Acteur regardé ; nul : la visée du joueur, sinon le héros local. */
 	void SetLookTarget(AActor* Target) { Look = Target; }
 
+	/** Ennemi : sa marche voulue (monde, cm/s), sans la poussée d'un coup, et son état du moment. */
+	void SetMood(const FBSFoeMood& Mood, const FVector& Walk);
 	void Tick(USkeletalMeshComponent* Mesh, float Dt);
 	/** Sens de lecture d'un cycle sans jambes articulées : −1 quand le corps recule. */
 	float GetClipSign() const { return bReverse ? -1.f : 1.f; }
@@ -70,6 +72,9 @@ private:
 	TWeakObjectPtr<AActor> Look;
 	FString Clip;
 	bool bReverse = false;
+	/** Marche donnée par SetMood ; sinon celle de l'acteur. */
+	bool bWalkKnown = false;
+	FVector OwnWalk = FVector::ZeroVector;
 	bool bRefused = false;
 	float ProbeIn = 0.f;
 

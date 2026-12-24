@@ -59,7 +59,7 @@
 		"clips": ["idle", "move", "intro", "phase", "hit", "stunned", "death", "recover", "windup", "attack"]
 	},
 	"body_motion": {
-		"_doc": "Corps vivant (BSBodyPose) : par-dessus le clip choisi par l'animateur, jambes à la vitesse et à la direction réelles, buste qui garde son geste, pieds tenus au sol, bassin qui compense, regard, choc orienté, souffle. enabled false, profil absent ou os manquant : ancien lecteur. Console : bs.Anim.Body 0. Longueurs *_legs en longueurs de jambe (cuisse + tibia). Un clip dont le nom contient un mot de full_body garde le corps entier, un mot de locomotion est mené par l'allure, tout autre clip est un geste du buste.",
+		"_doc": "Corps vivant (BSBodyPose) : par-dessus le clip choisi par l'animateur, jambes à la vitesse et à la direction réelles, buste qui garde son geste, pieds tenus au sol, bassin qui compense, regard, choc orienté, souffle. enabled false, profil absent ou os manquant : ancien lecteur. Console : bs.Anim.Body 0. Longueurs *_legs en longueurs de jambe (cuisse + tibia). Un clip dont le nom contient un mot de full_body garde le corps entier, un mot de locomotion est mené par l'allure, tout autre clip est un geste du buste. postures (BSBodyMood) : tenue par-dessus le clip, par os [penché en avant, tourné à droite, basculé à droite] en degrés, shift_m = bassin [droite, avant, haut] ; flinch sursaut, broken garde rompue, worn plaques perdues, late_windup et late_strike deuxième attaque, jouée sur late_windup_clip et late_strike_clip.",
 		"enabled": true,
 		"defaults": {
 			"pelvis": "Hips",
@@ -92,37 +92,100 @@
 				"_doc": "Course lourde : un seul corps mène deux remparts. Appui long, cadence basse qui monte peu, talon qui racle, bassin qui s'enfonce ; le bonus de vitesse allonge la foulée au lieu de mouliner.",
 				"gait_clip": "Walk_Loop", "gait_data": "course_lourde", "locomotion": ["Walk_Loop", "Idle", "run_start", "run_stop"],
 				"ref_speed_ms": 5.9, "cycle_s": 0.64, "cadence_exp": 0.3, "stride_legs": 1.24, "duty_min": 0.28, "lift_mult": 0.8, "bob_mult": 0.45, "width_mult": 1.15,
-				"in_s": 0.12, "out_s": 0.22, "brake_dip_m": 0.09, "step_s": 0.21, "step_lift_legs": 0.06, "hit_deg": 3.5, "hit_omega": 13, "breath_deg": 1.6, "breath_hz": 0.21, "sway_hz": 0.08
+				"in_s": 0.12, "out_s": 0.22, "brake_dip_m": 0.09, "step_s": 0.21, "step_lift_legs": 0.06, "hit_deg": 3.5, "hit_omega": 13, "breath_deg": 1.6, "breath_hz": 0.21, "sway_hz": 0.08, "carry_forward_m": 0.18, "carry_pitch_deg": 7
 			},
 			"severe": {
 				"_doc": "Elle flotte : pas de pas ni de pieds au sol. Regard, choc et souffle seulement.",
 				"hover": true, "gait_clip": "", "hit_deg": 7, "hit_omega": 11, "breath_hz": 0.22, "sway_m": 0.03, "brake_dip_m": 0
 			},
-			"faucheur": {"gait_clip": "move", "ref_speed_ms": 4.0, "cycle_s": 0.62, "stride_legs": 1.05, "center_legs": -0.05, "lean_gain": 0.45, "lean_max_deg": 14},
+			"faucheur": {"gait_clip": "move", "ref_speed_ms": 4.0, "cycle_s": 0.62, "stride_legs": 1.05, "center_legs": -0.05, "lean_gain": 0.45, "lean_max_deg": 14,
+				"late_windup_clip": "idle", "late_strike_clip": "attack",
+				"postures": {
+					"flinch": {"turn": [{"bone": "Spine", "deg": [-10, 0, 0]}, {"bone": "Head", "deg": [16, 0, 0]}, {"bone": "LeftArm", "deg": [-45, 0, 0]}], "shift_m": [0, -0.04, -0.05], "in_s": 0.05, "out_s": 0.14},
+					"broken": {"turn": [{"bone": "Spine", "deg": [22, 0, 8]}, {"bone": "Spine2", "deg": [14, 0, 0]}, {"bone": "Neck", "deg": [24, 0, 0]}], "shift_m": [0, 0, -0.16], "in_s": 0.12, "out_s": 0.3},
+					"worn": {"turn": [{"bone": "Spine", "deg": [14, 0, 6]}, {"bone": "Neck", "deg": [10, 0, 0]}], "shift_m": [0, 0, -0.06], "in_s": 0.2, "out_s": 0.4},
+					"late_windup": {"turn": [{"bone": "Spine", "deg": [10, 10, 12]}, {"bone": "Spine1", "deg": [6, 8, 10]}, {"bone": "Spine2", "deg": [0, 8, 8]}, {"bone": "Head", "deg": [-10, -24, -26]}, {"bone": "faux", "deg": [0, -12, -8]}, {"bone": "LeftArm", "deg": [-50, 0, 30]}], "shift_m": [0.1, -0.04, -0.27], "in_s": 0.1, "out_s": 0.2},
+					"late_strike": {"turn": [{"bone": "Spine", "deg": [0, -14, 0]}, {"bone": "Spine1", "deg": [0, -14, 0]}, {"bone": "Head", "deg": [0, 18, 0]}], "shift_m": [-0.03, 0.04, -0.08], "in_s": 0.06, "out_s": 0.35}
+				}
+			},
 			"tank": {
 				"pelvis": "hips", "legs": [["thigh_L", "shin_L"], ["thigh_R", "shin_R"]], "spine": ["torso"], "spine_keep": [1.0],
 				"look_bones": ["torso", "head"], "look_share": [0.15, 0.85], "look_yaw_deg": 40, "hit_bones": ["torso", "head"], "hit_share": [1.0, 0.0], "breath_bones": ["torso"], "breath_share": [1.0],
 				"gait_clip": "move", "ref_speed_ms": 2.8, "cycle_s": 0.86, "cadence_exp": 0.35, "stride_legs": 0.95, "center_legs": 0.0, "lift_min_legs": 0.12, "duty": 0.62, "duty_min": 0.3,
-				"lean_gain": 0.3, "lean_max_deg": 7, "hit_deg": 4, "hit_omega": 12, "step_s": 0.24, "brake_dip_m": 0.07, "breath_hz": 0.18, "sway_m": 0.02
+				"lean_gain": 0.3, "lean_max_deg": 7, "hit_deg": 4, "hit_omega": 12, "step_s": 0.24, "brake_dip_m": 0.07, "breath_hz": 0.18, "sway_m": 0.02,
+				"late_windup_clip": "idle", "late_strike_clip": "idle",
+				"postures": {
+					"flinch": {"turn": [{"bone": "torso", "deg": [-8, 0, 0]}], "shift_m": [0, -0.05, -0.04], "in_s": 0.06, "out_s": 0.18},
+					"broken": {"turn": [{"bone": "torso", "deg": [30, 0, -6]}, {"bone": "head", "deg": [26, 0, 0]}, {"bone": "shield", "deg": [0, -35, 40]}, {"bone": "arm_R", "deg": [24, 0, -14]}], "shift_m": [0, 0, -0.2], "in_s": 0.14, "out_s": 0.35},
+					"worn": {"turn": [{"bone": "torso", "deg": [16, 0, -5]}, {"bone": "head", "deg": [10, 0, 0]}, {"bone": "shield", "deg": [0, -10, 14]}], "shift_m": [0, 0, -0.08], "in_s": 0.2, "out_s": 0.4},
+					"late_windup": {"turn": [{"bone": "torso", "deg": [26, 25, 0]}, {"bone": "head", "deg": [-22, -20, 0]}, {"bone": "shield", "deg": [-62, 20, 0]}, {"bone": "arm_R", "deg": [45, 0, -20]}], "shift_m": [0, 0.12, -0.2], "in_s": 0.1, "out_s": 0.12},
+					"late_strike": {"turn": [{"bone": "torso", "deg": [-20, -25, 0]}, {"bone": "head", "deg": [14, 15, 0]}, {"bone": "shield", "deg": [-20, 30, 0]}, {"bone": "arm_R", "deg": [-40, 0, 0]}], "shift_m": [0, -0.18, -0.12], "in_s": 0.07, "out_s": 0.35}
+				}
 			},
 			"fissureur": {
 				"pelvis": "body", "legs": [["thigh_L", "shin_L"], ["thigh_R", "shin_R"]], "spine": ["chest"], "spine_keep": [1.0],
 				"look_bones": ["chest", "head"], "look_share": [0.2, 0.8], "look_yaw_deg": 45, "hit_bones": ["chest", "head"], "hit_share": [0.8, 0.0], "breath_bones": ["chest"], "breath_share": [1.0],
 				"gait_clip": "move", "ref_speed_ms": 2.4, "cycle_s": 0.6, "cadence_exp": 0.5, "stride_legs": 1.0, "center_legs": 0.0, "lift_min_legs": 0.18, "duty": 0.62, "duty_min": 0.3,
-				"lean_gain": 0.3, "lean_max_deg": 7, "step_s": 0.16, "sway_m": 0.01
+				"lean_gain": 0.3, "lean_max_deg": 7, "step_s": 0.16, "sway_m": 0.01,
+				"late_windup_clip": "idle", "late_strike_clip": "idle",
+				"postures": {
+					"flinch": {"turn": [{"bone": "body", "deg": [-8, 0, 0]}, {"bone": "head", "deg": [14, 0, 0]}], "shift_m": [0, -0.05, -0.04], "in_s": 0.05, "out_s": 0.14},
+					"broken": {"turn": [{"bone": "body", "deg": [10, 0, 8]}, {"bone": "head", "deg": [24, 0, 0]}, {"bone": "arm_L", "deg": [0, 0, 22]}, {"bone": "arm_R", "deg": [0, 0, -22]}], "shift_m": [0, 0, -0.14], "in_s": 0.12, "out_s": 0.3},
+					"worn": {"turn": [{"bone": "body", "deg": [6, 0, 5]}, {"bone": "head", "deg": [12, 0, 0]}], "shift_m": [0, 0, -0.06], "in_s": 0.2, "out_s": 0.4},
+					"late_windup": {"turn": [{"bone": "body", "deg": [-24, 0, 0]}, {"bone": "head", "deg": [16, 0, 0]}, {"bone": "arm_L", "deg": [-20, 0, 95]}, {"bone": "arm_R", "deg": [-20, 0, -95]}], "shift_m": [0, -0.05, 0.06], "in_s": 0.08, "out_s": 0.1},
+					"late_strike": {"turn": [{"bone": "body", "deg": [16, 0, 0]}, {"bone": "head", "deg": [-22, 0, 0]}, {"bone": "arm_L", "deg": [-12, 0, 24]}, {"bone": "arm_R", "deg": [-12, 0, -24]}], "shift_m": [0, 0.05, -0.16], "in_s": 0.06, "out_s": 0.5}
+				}
 			},
 			"tireur": {
-				"_doc": "Six pattes d'un seul os : pas de genou à plier. Clip joué à l'envers quand il recule.",
-				"pelvis": "body", "no_legs": true, "look_bones": ["body"], "look_share": [0.25], "look_yaw_deg": 40, "hit_bones": ["body"], "hit_share": [1.0], "breath_bones": ["lip"], "breath_share": [2.0], "hit_deg": 6
+				"_doc": "Six pattes d'un seul os : pas de genou à plier. paws : la foulée du clip est tournée vers le vrai déplacement (recul, pas de côté) et les bouts restent au sol.",
+				"pelvis": "body", "no_legs": true, "look_bones": ["body"], "look_share": [0.25], "look_yaw_deg": 40, "hit_bones": ["body"], "hit_share": [1.0], "breath_bones": ["lip"], "breath_share": [2.0], "hit_deg": 6,
+				"late_windup_clip": "idle", "late_strike_clip": "idle",
+				"travel_deg": 8,
+				"paws": [{"bone": "leg_FL", "home": [-0.65, 0.75]}, {"bone": "leg_FR", "home": [0.63, 0.76]}, {"bone": "leg_ML", "home": [-0.67, 0.15]}, {"bone": "leg_MR", "home": [0.67, 0.15]}, {"bone": "leg_BL", "home": [-0.6, -0.86]}, {"bone": "leg_BR", "home": [0.6, -0.85]}],
+				"postures": {
+					"flinch": {"turn": [{"bone": "body", "deg": [-12, 0, 0]}], "shift_m": [0, -0.06, -0.08], "in_s": 0.05, "out_s": 0.14},
+					"broken": {"turn": [{"bone": "body", "deg": [20, 0, 10]}], "shift_m": [0, 0, -0.2], "in_s": 0.12, "out_s": 0.3},
+					"worn": {"turn": [{"bone": "body", "deg": [10, 0, 5]}], "shift_m": [0, 0, -0.08], "in_s": 0.2, "out_s": 0.4},
+					"late_windup": {"turn": [{"bone": "body", "deg": [-38, 0, 0]}, {"bone": "lip", "deg": [-18, 0, 0]}], "shift_m": [0, -0.1, -0.12], "in_s": 0.1, "out_s": 0.1},
+					"late_strike": {"turn": [{"bone": "body", "deg": [14, 0, 0]}], "shift_m": [0, -0.16, -0.06], "in_s": 0.05, "out_s": 0.4}
+				}
 			},
 			"petard": {
-				"pelvis": "body", "no_legs": true, "look_bones": ["body"], "look_share": [0.3], "hit_bones": ["body"], "hit_share": [1.0], "breath_bones": ["body"], "breath_share": [1.0], "breath_hz": 0.9, "hit_deg": 11
+				"pelvis": "body", "no_legs": true, "look_bones": ["body"], "look_share": [0.3], "hit_bones": ["body"], "hit_share": [1.0], "breath_bones": ["body"], "breath_share": [1.0], "breath_hz": 0.9, "hit_deg": 11,
+				"late_windup_clip": "idle", "late_strike_clip": "idle",
+				"travel_deg": 7,
+				"paws": [{"bone": "leg_L", "home": [-0.14, 0.02]}, {"bone": "leg_R", "home": [0.13, 0.02]}],
+				"postures": {
+					"flinch": {"turn": [{"bone": "body", "deg": [-16, 0, 0]}], "shift_m": [0, -0.04, -0.03], "in_s": 0.05, "out_s": 0.12},
+					"broken": {"turn": [{"bone": "body", "deg": [22, 0, 12]}, {"bone": "arm_L", "deg": [0, 0, 20]}, {"bone": "arm_R", "deg": [0, 0, -20]}], "shift_m": [0, 0, -0.04], "in_s": 0.12, "out_s": 0.3},
+					"worn": {"turn": [{"bone": "body", "deg": [10, 0, 6]}], "shift_m": [0, 0, 0], "in_s": 0.2, "out_s": 0.4},
+					"late_windup": {"turn": [{"bone": "body", "deg": [46, 0, 0]}, {"bone": "arm_L", "deg": [30, 0, -20]}, {"bone": "arm_R", "deg": [30, 0, 20]}], "shift_m": [0, -0.05, 0.02], "in_s": 0.08, "out_s": 0.1, "shake_deg": 5},
+					"late_strike": {"turn": [{"bone": "body", "deg": [-14, 0, 0]}, {"bone": "arm_L", "deg": [0, 0, 30]}, {"bone": "arm_R", "deg": [0, 0, -30]}], "shift_m": [0, 0, 0.1], "in_s": 0.03, "out_s": 0.1}
+				}
 			},
 			"soigneur": {
-				"pelvis": "hips", "no_legs": true, "spine": ["chest"], "spine_keep": [1.0], "look_bones": ["chest", "head"], "look_share": [0.25, 0.75], "hit_bones": ["chest", "head"], "hit_share": [1.0, 0.0], "breath_bones": ["chest"], "breath_share": [1.0]
+				"pelvis": "hips", "no_legs": true, "spine": ["chest"], "spine_keep": [1.0], "look_bones": ["chest", "head"], "look_share": [0.25, 0.75], "hit_bones": ["chest", "head"], "hit_share": [1.0, 0.0], "breath_bones": ["chest"], "breath_share": [1.0],
+				"late_windup_clip": "idle", "late_strike_clip": "idle",
+				"travel_deg": 5,
+				"postures": {
+					"flinch": {"turn": [{"bone": "chest", "deg": [-12, 0, 0]}, {"bone": "head", "deg": [16, 0, 0]}], "shift_m": [0, -0.05, -0.03], "in_s": 0.05, "out_s": 0.14},
+					"broken": {"turn": [{"bone": "chest", "deg": [26, 0, 8]}, {"bone": "head", "deg": [26, 0, 0]}], "shift_m": [0, 0, -0.1], "in_s": 0.12, "out_s": 0.3},
+					"worn": {"turn": [{"bone": "chest", "deg": [14, 0, 5]}, {"bone": "head", "deg": [10, 0, 0]}], "shift_m": [0, 0, -0.04], "in_s": 0.2, "out_s": 0.4},
+					"late_windup": {"turn": [{"bone": "chest", "deg": [-4, -20, -10]}, {"bone": "head", "deg": [0, 16, 8]}, {"bone": "arm_r", "deg": [-30, 0, 0]}, {"bone": "Staff", "deg": [30, 0, 80]}, {"bone": "arm_l", "deg": [0, 0, 60]}], "shift_m": [-0.03, -0.05, -0.04], "in_s": 0.12, "out_s": 0.12},
+					"late_strike": {"turn": [{"bone": "chest", "deg": [12, 14, 0]}, {"bone": "head", "deg": [-8, -8, 0]}, {"bone": "arm_r", "deg": [-55, 0, 0]}, {"bone": "Staff", "deg": [112, 0, 0]}, {"bone": "arm_l", "deg": [35, 0, 30]}], "shift_m": [0, 0.06, -0.03], "in_s": 0.1, "out_s": 0.4}
+				}
 			},
 			"volant": {
-				"pelvis": "Frame", "no_legs": true, "look_bones": ["Head"], "look_share": [0.8], "hit_bones": ["Frame"], "hit_share": [1.0], "breath_bones": ["Tail"], "breath_share": [2.0], "hit_deg": 12, "hit_omega": 12
+				"pelvis": "Frame", "no_legs": true, "look_bones": ["Head"], "look_share": [0.8], "hit_bones": ["Frame"], "hit_share": [1.0], "breath_bones": ["Tail"], "breath_share": [2.0], "hit_deg": 12, "hit_omega": 12,
+				"late_windup_clip": "idle", "late_strike_clip": "idle",
+				"travel_deg": 14,
+				"postures": {
+					"flinch": {"turn": [{"bone": "Frame", "deg": [-18, 0, 0]}], "shift_m": [0, -0.08, 0.04], "in_s": 0.05, "out_s": 0.14},
+					"broken": {"turn": [{"bone": "Frame", "deg": [26, 0, 14]}], "shift_m": [0, 0, -0.15], "in_s": 0.12, "out_s": 0.3},
+					"worn": {"turn": [{"bone": "Frame", "deg": [12, 0, 8]}], "shift_m": [0, 0, -0.05], "in_s": 0.2, "out_s": 0.4},
+					"late_windup": {"turn": [{"bone": "Frame", "deg": [-42, 0, 0]}, {"bone": "Head", "deg": [34, 0, 0]}, {"bone": "WingL", "deg": [0, 40, 0]}, {"bone": "WingR", "deg": [0, -40, 0]}], "shift_m": [0, -0.15, 0.1], "in_s": 0.12, "out_s": 0.08},
+					"late_strike": {"turn": [{"bone": "Frame", "deg": [-20, 0, 0]}, {"bone": "Head", "deg": [16, 0, 0]}, {"bone": "WingL", "deg": [0, -55, 0]}, {"bone": "WingR", "deg": [0, 55, 0]}], "shift_m": [0, 0.1, 0.05], "in_s": 0.07, "out_s": 0.35}
+				}
 			},
 			"contremaitre": {
 				"gait_clip": "move", "ref_speed_ms": 2.8, "cycle_s": 1.3, "cadence_exp": 0.4, "stride_legs": 0.75, "center_legs": -0.05, "duty": 0.62, "duty_min": 0.35, "lift_min_legs": 0.1,
@@ -147,7 +210,7 @@
 		}
 	},
 	"strike_glow": {
-		"_doc": "Annonce sur le membre qui frappe (BSStrikeGlow, matériau M_TelegraphOverlay) : par attaque, deux membres au plus, du point a de l'os from au point b de l'os to (m, axes de l'os), rayon r. La lumière monte de a vers b pendant la préparation. default : attaque absente de la liste. Personnage absent : tout le contour s'allume.",
+		"_doc": "Annonce sur le membre qui frappe (BSStrikeGlow, matériau M_TelegraphOverlay) : par attaque, deux membres au plus, du point a de l'os from au point b de l'os to (m, axes de l'os), rayon r. La lumière monte de a vers b pendant la préparation. default : attaque absente de la liste ; late : deuxième attaque d'un ennemi. Personnage absent : tout le contour s'allume.",
 		"faucheur": {
 			"default": [{"from": "faux", "a": [-0.04, -0.07, 0.11], "b": [-0.75, -0.22, -0.15], "r": 0.2}]
 		},
@@ -167,7 +230,8 @@
 			"default": [{"from": "Lantern", "a": [0, 0, -0.15], "b": [0, 0, 0.15], "r": 0.13}]
 		},
 		"volant": {
-			"default": [{"from": "LegL", "a": [0.02, -0.22, -0.2], "b": [0.04, 0.15, -0.18], "r": 0.15}, {"from": "LegR", "a": [-0.02, -0.22, -0.2], "b": [-0.04, 0.15, -0.18], "r": 0.15}]
+			"default": [{"from": "LegL", "a": [0.02, -0.22, -0.2], "b": [0.04, 0.15, -0.18], "r": 0.15}, {"from": "LegR", "a": [-0.02, -0.22, -0.2], "b": [-0.04, 0.15, -0.18], "r": 0.15}],
+			"late": [{"from": "WingL", "to": "WingTipL", "a": [0, 0, 0], "b": [0, 0, 0], "r": 0.3}, {"from": "WingR", "to": "WingTipR", "a": [0, 0, 0], "b": [0, 0, 0], "r": 0.3}]
 		},
 		"contremaitre": {
 			"default": [{"from": "RightHand", "a": [0.21, 0.19, 0], "b": [-0.59, -0.19, 0.1], "r": 0.36}],

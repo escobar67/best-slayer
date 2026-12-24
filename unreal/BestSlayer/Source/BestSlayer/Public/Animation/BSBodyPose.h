@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Animation/BSBodyGait.h"
+#include "Animation/BSBodyMood.h"
 
 class FBSFlatJson;
 
@@ -30,6 +31,20 @@ struct BESTSLAYER_API FBSBodyShares
 	TArray<float> Share;
 };
 
+/** Tenue par-dessus le clip : chaque os tourne autour de son attache, axes du corps. */
+struct BESTSLAYER_API FBSBodyPostureConfig
+{
+	TArray<FString> Bones;
+	/** Par os : penché en avant, tourné à droite, basculé à droite (degrés). */
+	TArray<FVector> TurnDeg;
+	/** Bassin : droite, avant, haut (m). */
+	FVector ShiftM = FVector::ZeroVector;
+	/** Montée et retour (s) ; tremblement du bassin (degrés). */
+	float InS = 0.08f;
+	float OutS = 0.2f;
+	float ShakeDeg = 0.f;
+};
+
 /** Réglages d'un personnage : `animation.json > body_motion > defaults`, puis `profiles > <id>` par-dessus. */
 struct BESTSLAYER_API FBSBodyConfig
 {
@@ -40,6 +55,24 @@ struct BESTSLAYER_API FBSBodyConfig
 
 	bool bEnabled = false;
 	TArray<FLegNames> Legs;
+	/** Pattes d'un seul os : le balancement du clip est tourné vers le vrai déplacement et les bouts restent au sol. */
+	struct FPaw
+	{
+		FString Bone;
+		/** Appui au repos : droite et avant (m). */
+		FVector2D HomeM = FVector2D(0.0, 0.0);
+	};
+	TArray<FPaw> Paws;
+	/** Dans l'ordre de EBSBodyPosture ; sans os ni décalage : rien. */
+	TArray<FBSBodyPostureConfig> Postures;
+	/** Clip joué sous la tenue de la deuxième attaque, à la place de attack_windup et attack ; vide : inchangé. */
+	FString LateWindupClip;
+	FString LateStrikeClip;
+	/** Penché vers le déplacement d'un corps sans genoux (degrés à 3 m/s). */
+	float TravelDeg = 0.f;
+	/** Accessoires qui flottent à ses côtés, à pleine course : avancée (m) et penché (degrés). */
+	float CarryForwardM = 0.f;
+	float CarryPitchDeg = 0.f;
 	FString Pelvis;
 	/** Colonne : part du clip gardée par chaque os quand les jambes sont à l'allure. */
 	FBSBodyShares Spine;
@@ -127,8 +160,10 @@ struct BESTSLAYER_API FBSBodyInput
 	/** Corps debout (lacet seul, pieds de l'acteur) et maillage tel qu'il est posé (penché, recul) → monde, en cm. */
 	FBSPoseBone Flat;
 	FBSPoseBone Mesh;
-	/** Vitesse de l'acteur (monde, cm/s). */
+	/** Vitesse de l'acteur (monde, cm/s) ; pour un ennemi, sa marche seule, sans la poussée d'un coup. */
 	FVector Velocity = FVector::ZeroVector;
+	/** Part voulue de chaque tenue. */
+	float Postures[static_cast<int32>(EBSBodyPosture::Count)] = {};
 	bool bGround = true;
 	EBSBodyClip Kind = EBSBodyClip::Loco;
 	/** Change à chaque nouveau clip ; durée du fondu demandée. */
@@ -167,6 +202,7 @@ public:
 	/** Poids des jambes à l'allure, 0..1. */
 	double GetLegWeight() const { return LegWeight; }
 	bool IsStance(int32 Leg) const { return Feet.IsValidIndex(Leg) && Feet[Leg].bContact; }
+	double GetPosture(EBSBodyPosture Which) const { return PostureNow[static_cast<int32>(Which)]; }
 	const FBSBodyStride& GetStride() const { return Stride; }
 	void Reset();
 
@@ -210,6 +246,19 @@ private:
 	TArray<uint8> LowerBody;
 	TArray<int32> SpineBones, LookBones, HitBones, BreathBones;
 
+	struct FPaw
+	{
+		int32 Bone = -1;
+		/** Bout de la patte dans l'os, et son appui au repos. */
+		FVector Tip = FVector::ZeroVector;
+		FVector Home = FVector::ZeroVector;
+	};
+	TArray<FPaw> Paws;
+	/** Os de chaque tenue, dans l'ordre de ses réglages (−1 : absent de ce corps). */
+	TArray<TArray<int32>> PostureBones;
+	double PostureNow[static_cast<int32>(EBSBodyPosture::Count)] = {};
+	double ShakeS = 0.0;
+
 	bool bStarted = false;
 	FVector2D Vel = FVector2D(0.0, 0.0); // droite, avant (m/s)
 	FVector2D Accel = FVector2D(0.0, 0.0);
@@ -247,6 +296,9 @@ private:
 	void MixGait(const FBSBodyInput& In, const FBSBodyGaitTable& Gait, TArray<FBSPoseBone>& Locals);
 	void Smooth(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals);
 	void AimFeet(const FBSBodyInput& In, const FBSBodyGaitTable* Gait, const TArray<FBSPoseBone>& Locals);
+	void TurnPaws(TArray<FBSPoseBone>& Locals) const;
+	void StandOnPaws(const TArray<FVector>& Tips, TArray<FBSPoseBone>& Locals) const;
+	void Posture(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals);
 	void Upper(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals);
 	void HoldFeet(const FBSBodyInput& In, double Dt);
 	void Solve(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals);

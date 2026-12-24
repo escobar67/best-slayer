@@ -117,6 +117,39 @@ bool FBSBodyConfig::Load(const FBSFlatJson& Json, const FString& Prefix, const F
 	Out.GaitClip = Word(TEXT("gait_clip"));
 	Out.GaitData = Word(TEXT("gait_data"));
 
+	const FString PawKey = FBSFlatJson::Key(Own, TEXT("paws"));
+	for (int32 I = 0; I < Json.ArrayNum(PawKey); ++I)
+	{
+		const FString One = FBSFlatJson::Key(PawKey, I);
+		const TArray<float> Home = Json.Numbers(FBSFlatJson::Key(One, TEXT("home")));
+		FPaw& Paw = Out.Paws.AddDefaulted_GetRef();
+		Paw.Bone = Json.TextOr(FBSFlatJson::Key(One, TEXT("bone")), FString());
+		if (Home.Num() == 2) { Paw.HomeM = FVector2D(Home[0], Home[1]); }
+	}
+	for (int32 I = 0; I < static_cast<int32>(EBSBodyPosture::Count); ++I)
+	{
+		FBSBodyPostureConfig& Held = Out.Postures.AddDefaulted_GetRef();
+		const FString At = FBSFlatJson::Key(FBSFlatJson::Key(Own, TEXT("postures")), FString(FBSFoeMood::Key(static_cast<EBSBodyPosture>(I))));
+		const FString Turns = FBSFlatJson::Key(At, TEXT("turn"));
+		for (int32 K = 0; K < Json.ArrayNum(Turns); ++K)
+		{
+			const TArray<float> N = Json.Numbers(FBSFlatJson::Key(FBSFlatJson::Key(Turns, K), TEXT("deg")));
+			if (N.Num() != 3) { continue; }
+			Held.Bones.Add(Json.TextOr(FBSFlatJson::Key(FBSFlatJson::Key(Turns, K), TEXT("bone")), FString()));
+			Held.TurnDeg.Add(FVector(N[0], N[1], N[2]));
+		}
+		const TArray<float> Shift = Json.Numbers(FBSFlatJson::Key(At, TEXT("shift_m")));
+		if (Shift.Num() == 3) { Held.ShiftM = FVector(Shift[0], Shift[1], Shift[2]); }
+		Held.InS = Json.NumberOr(FBSFlatJson::Key(At, TEXT("in_s")), Held.InS);
+		Held.OutS = Json.NumberOr(FBSFlatJson::Key(At, TEXT("out_s")), Held.OutS);
+		Held.ShakeDeg = Json.NumberOr(FBSFlatJson::Key(At, TEXT("shake_deg")), 0.f);
+	}
+	Out.LateWindupClip = Word(TEXT("late_windup_clip"));
+	Out.LateStrikeClip = Word(TEXT("late_strike_clip"));
+	Num(TEXT("travel_deg"), Out.TravelDeg);
+	Num(TEXT("carry_forward_m"), Out.CarryForwardM);
+	Num(TEXT("carry_pitch_deg"), Out.CarryPitchDeg);
+
 	FBSBodyGaitConfig& G = Out.Gait;
 	Num(TEXT("cycle_s"), G.CycleS);
 	Num(TEXT("ref_speed_ms"), G.RefSpeedMS);
@@ -202,6 +235,8 @@ bool FBSBodyPose::Bind(const FBSPoseSkeleton& InSkeleton, const FBSPoseFrame& In
 	Feet.Reset();
 	FeetWorld.Reset();
 	LowerBody.Reset();
+	Paws.Reset();
+	PostureBones.Reset();
 	Prev.Reset();
 	PrevPrev.Reset();
 	Gaps.Reset();
@@ -235,6 +270,20 @@ bool FBSBodyPose::Bind(const FBSPoseSkeleton& InSkeleton, const FBSPoseFrame& In
 		Legs.Add(Leg);
 		Feet.AddDefaulted();
 		FeetWorld.Add(FVector::ZeroVector);
+	}
+	for (const FBSBodyConfig::FPaw& Named : Config.Paws)
+	{
+		FPaw Paw;
+		Paw.Bone = Skeleton.Find(Named.Bone);
+		if (Paw.Bone < 0) { return false; }
+		Paw.Home = (Frame.Right * Named.HomeM.X + Frame.Forward * Named.HomeM.Y) * Frame.UnitsPerM;
+		Paw.Tip = Skeleton.Global(Skeleton.Rest, Paw.Bone).ToLocal(Paw.Home);
+		Paws.Add(Paw);
+	}
+	for (const FBSBodyPostureConfig& Held : Config.Postures)
+	{
+		TArray<int32>& Bones = PostureBones.AddDefaulted_GetRef();
+		for (const FString& Name : Held.Bones) { Bones.Add(Skeleton.Find(Name)); } // absent : cette part de la tenue manque, le corps vit
 	}
 	for (int32 I = 0; I < Skeleton.Num(); ++I)
 	{
@@ -316,6 +365,7 @@ void FBSBodyPose::Blend(const FBSBodyInput& In, const FBSBodyGaitTable* Gait, TA
 	{
 		MixGait(In, *Used, Locals);
 	}
+	TurnPaws(Locals);
 	Smooth(In, Dt, Locals);
 	AimFeet(In, Used, Locals);
 }
@@ -424,6 +474,38 @@ void FBSBodyPose::MixGait(const FBSBodyInput& In, const FBSBodyGaitTable& Gait, 
 			Turn(Locals, SpineBones[I], FBSPoseQuat::AroundAxis(Frame.Up, -Open * (Part - Given)));
 			Given = Part;
 		}
+	}
+}
+
+void FBSBodyPose::TurnPaws(TArray<FBSPoseBone>& Locals) const
+{
+	const double Part = BSBodyMath::Smooth01(Vel.Size() / 0.6);
+	if (Paws.Num() == 0 || Part <= 0.0) { return; }
+	// Le clip avance tout droit : sa foulée à plat est tournée vers le vrai déplacement, la levée reste celle du clip
+	const FBSPoseQuat Way = FBSPoseQuat::AroundAxis(Frame.Up, std::atan2(Vel.X, Vel.Y));
+	TArray<FVector> Tips;
+	for (const FPaw& Paw : Paws)
+	{
+		const FVector Tip = Skeleton.Global(Locals, Paw.Bone).ToParent(Paw.Tip);
+		const FVector Off = Tip - Paw.Home;
+		const FVector Flat = Off - Frame.Up * FVector::DotProduct(Off, Frame.Up);
+		Tips.Add(Tip + (Way.Rotate(Flat) - Flat) * Part);
+	}
+	StandOnPaws(Tips, Locals);
+}
+
+void FBSBodyPose::StandOnPaws(const TArray<FVector>& Tips, TArray<FBSPoseBone>& Locals) const
+{
+	for (int32 I = 0; I < Paws.Num(); ++I)
+	{
+		const int32 Bone = Paws[I].Bone;
+		const FBSPoseBone Now = Skeleton.Global(Locals, Bone);
+		const FVector From = Now.ToParent(Paws[I].Tip) - Now.Pos;
+		Turn(Locals, Bone, FBSPoseQuat::Arc(From.GetSafeNormal(), (Tips[I] - Now.Pos).GetSafeNormal()));
+		// Sans genou, le reste de l'écart glisse sous la carapace
+		const FVector Left = Tips[I] - Skeleton.Global(Locals, Bone).ToParent(Paws[I].Tip);
+		const double Most = 0.2 * Frame.UnitsPerM;
+		Shift(Locals, Bone, Left * FMath::Min(1.0, Most / FMath::Max(Left.Size(), 1e-6)));
 	}
 }
 
@@ -549,10 +631,51 @@ void FBSBodyPose::Plant(const FBSBodyInput& In, TArray<FBSPoseBone>& Locals)
 		return;
 	}
 	const double Dt = FMath::Clamp(In.Dt, 0.0, BodyMaxStepS);
+	TArray<FVector> Tips;
+	const bool bPaws = In.bGround && In.Kind != EBSBodyClip::Full;
+	for (int32 I = 0; bPaws && I < Paws.Num(); ++I) { Tips.Add(Skeleton.Global(Locals, Paws[I].Bone).ToParent(Paws[I].Tip)); }
+	Posture(In, Dt, Locals);
 	Upper(In, Dt, Locals);
+	if (bPaws) { StandOnPaws(Tips, Locals); } // le corps bascule, les pattes restent où elles sont
 	HoldFeet(In, Dt);
 	Solve(In, Dt, Locals);
 	LastYaw = YawOf(In.Flat);
+}
+
+void FBSBodyPose::Posture(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals)
+{
+	const double Alive = In.Kind == EBSBodyClip::Full ? 0.0 : In.Weight;
+	const auto Tilt = [this](const FVector& Deg)
+	{
+		// Penché en avant, tourné à droite, basculé à droite
+		return FBSPoseQuat::AroundAxis(Frame.Up, Deg.Y * BodyRad) * FBSPoseQuat::AroundAxis(Frame.Right, Deg.X * BodyRad) * FBSPoseQuat::AroundAxis(Frame.Forward * -1.0, Deg.Z * BodyRad);
+	};
+	ShakeS = ShakeS + Dt;
+	for (int32 P = 0; P < Config.Postures.Num(); ++P)
+	{
+		const FBSBodyPostureConfig& Held = Config.Postures[P];
+		const double To = FMath::Clamp(static_cast<double>(In.Postures[P]), 0.0, 1.0);
+		const double Pace = Dt / FMath::Max(static_cast<double>(To > PostureNow[P] ? Held.InS : Held.OutS), 0.01);
+		PostureNow[P] = PostureNow[P] + FMath::Clamp(To - PostureNow[P], -Pace, Pace);
+		const double Part = BSBodyMath::Smooth01(PostureNow[P]) * Alive;
+		if (Part <= 1e-4) { continue; }
+		Shift(Locals, Pelvis, (Frame.Right * Held.ShiftM.X + Frame.Forward * Held.ShiftM.Y + Frame.Up * Held.ShiftM.Z) * (Frame.UnitsPerM * Part));
+		for (int32 I = 0; I < PostureBones[P].Num(); ++I)
+		{
+			if (PostureBones[P][I] >= 0) { Turn(Locals, PostureBones[P][I], Tilt(Held.TurnDeg[I] * Part)); }
+		}
+		if (Held.ShakeDeg > 0.f)
+		{
+			const double Big = Held.ShakeDeg * Part * Part;
+			Turn(Locals, Pelvis, Tilt(FVector(std::sin(ShakeS * 71.0) * 0.5, std::sin(ShakeS * 57.0 + In.Seed), std::sin(ShakeS * 83.0)) * Big));
+		}
+	}
+	if (Config.TravelDeg > 0.f && Alive > 0.0)
+	{
+		const double Speed = Vel.Size();
+		const double Lean = Config.TravelDeg * FMath::Min(Speed / 3.0, 1.2) / FMath::Max(Speed, 1e-3) * Alive;
+		Turn(Locals, Pelvis, Tilt(FVector(Vel.Y * Lean, 0.0, Vel.X * Lean)));
+	}
 }
 
 void FBSBodyPose::Upper(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals)

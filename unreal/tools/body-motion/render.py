@@ -153,7 +153,7 @@ def announce(objects, amount, climb, limbs):
             t.links.new(add.outputs[0], end.inputs["Surface"])
 
 
-def remparts(glb):
+def remparts(glb, run):
     """Les remparts de Brèche au repos : place, taille et ouverture de FBSBrecheKit (WallRestSide, WallRestBack, WallHeight, WallRestOpenRad)."""
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=glb)
@@ -162,10 +162,9 @@ def remparts(glb):
             continue
         side = 1.0 if "RempartL" in o.name else -1.0       # sa gauche est à +X, elle regarde −Y
         o.parent = None
-        o.rotation_mode = "XYZ"
-        o.rotation_euler = (0, 0, math.pi - side * 0.08)
-        o.scale = (1.075,) * 3
-        o.location = (side * 0.69 * 1.075, 0.18 * 1.075, 1.31 * 1.075)
+        # En course : avancés de 18 cm et penchés de 7° (animation.json > breche > carry_*)
+        o.matrix_world = Matrix.Translation((side * 0.69 * 1.075, 0.18 * 1.075 - 0.18 * run, 1.31 * 1.075)) @ Matrix.Rotation(math.radians(7 * run), 4, "X") \
+            @ Matrix.Rotation(math.pi - side * 0.08, 4, "Z") @ Matrix.Scale(1.075, 4)
     for o in [o for o in bpy.data.objects if o not in before and o.type != "MESH"]:
         bpy.data.objects.remove(o)
 
@@ -210,11 +209,11 @@ def main():
             items = [dict(s, row=0) for s in items if s["row"] == 1]
         cols = max(s["col"] for s in items) + 1
         rows = max(s["row"] for s in items) + 1
-        gap, deep = (3.3 if "mere" in sheet else 2.1) * big, (12.6 if sheet.startswith("6") else 9.0 if "recycleur" in sheet else 5.6) * big
+        gap, deep = (3.3 if "mere" in sheet else 2.6 if sheet.startswith("1") and sheet[1].isdigit() else 2.1) * big, (12.6 if sheet.startswith("6") else 9.0 if "recycleur" in sheet else 7.0 if sheet.startswith("10") else 5.6) * big
         for s in items:
             # Profil : le corps avance vers la droite de l'image ; coups et socle de trois quarts
             place = Vector(((s["col"] - (cols - 1) / 2) * gap, -s["row"] * deep, 0))
-            turned = sheet.startswith(("4", "5", "6"))
+            turned = sheet.startswith(("4", "5", "6", "10", "11"))
             turn = Matrix.Rotation(math.radians(180 if behind else (90 if s["col"] < 2 else 0) if sheet.startswith("6") else 35 if turned else 90), 4, "Z")
             hold = bpy.data.objects.new("pose", None)
             scene.collection.objects.link(hold)
@@ -222,7 +221,7 @@ def main():
             rest = rest_of(os.path.join(os.path.dirname(sys.argv[1]), "pose", s["model"] + ".txt"))
             body(os.path.join(models, s["model"] + ".glb"), s["bones"], rest, Vector((0, 0, 0)))
             if s["model"] == "breche":
-                remparts(os.path.join(models, "wpn_remparts_breche.glb"))
+                remparts(os.path.join(models, "wpn_remparts_breche.glb"), 1 if behind or s["row"] else 0)
             if "glow" in s:
                 announce(set(bpy.data.objects) - before, s["glow"], s.get("climb", s["glow"]), s["limbs"])
             for m in s["marks"]:
@@ -245,7 +244,7 @@ def main():
         cam.data.type = "ORTHO"
         cam.data.clip_end = 400
         cam.data.ortho_scale = max(cols * gap + 0.6 * big, (rows * deep * 0.45 + (1.0 if "mere" in sheet else 2.0) * big) * W / H)
-        if rows == 1:
+        if rows == 1 and cols < 6:
             cam.data.ortho_scale = 6.4 if behind else 4.6
         if behind:
             cam.location = aim + Vector((3.2, -20, 5.2))

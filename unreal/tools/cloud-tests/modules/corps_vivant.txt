@@ -3,6 +3,7 @@
 Private/Hero/Common/BSFlatJson.cpp
 Private/Hero/Control/BSHeroPoseMath.cpp
 Private/Animation/BSBodyGait.cpp
+Private/Animation/BSBodyMood.cpp
 Private/Animation/BSBodyPose.cpp
 Private/Animation/BSStrikeGlow.cpp
 Private/Tests/BSBodyTest.cpp

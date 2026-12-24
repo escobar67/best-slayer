@@ -194,6 +194,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") EBSEnemyGait GetGait() const { return static_cast<EBSEnemyGait>(Gait); }
 	/** Marche en travers (X, vers la droite) et vers l'avant (Y), en part de sa vitesse, bornée à 1 : mélange de clips. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") FVector2D GetMoveAxes() const;
+	/** La même marche en vitesse réelle (cm/s, monde), non bornée : les pieds suivent aussi une ruée. */
+	FVector GetWalkVelocity() const { return GetVelocity() - KnockbackVelocity; }
 
 	/** Prépare, porte ou finit sa deuxième attaque (BSLateAttack.h). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsLateAttacking() const { return bLateNow; }

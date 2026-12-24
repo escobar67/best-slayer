@@ -237,6 +237,12 @@ BS_TEST(FBSBodyBrecheTest, "BestSlayer.Body.BrecheCourseLourde")
 		}
 	}
 	std::printf("  bras : coudes et mains à %.1f cm de l'axe au plus (rempart à 45), main à %.1f cm de la hanche au moins\n", Wide, Tight);
+	// Les remparts avancent avec le buste : même avance que lui au milieu de leur hauteur
+	double Lead = 0.0;
+	for (int K = 0; K < 60; ++K) { Base.Step(1.0 / 60.0, FVector(0.0, 590.0, 0.0)); Lead += (Base.Bone("mixamorig_Spine2").Y - Base.Pos.Y) / 60.0; }
+	Lead -= Base.Model.Skeleton.Global(Base.Model.Skeleton.Rest, Base.Model.Skeleton.Find(TEXT("mixamorig_Spine2"))).Pos.Y * Base.Scale;
+	std::printf("  buste avancé de %.1f cm en course, remparts de %.1f cm, penchés de %.0f°\n", Lead, Base.Config.CarryForwardM * 100.0, Base.Config.CarryPitchDeg);
+	BS_TRUE("les remparts suivent le buste", std::fabs(Lead - Base.Config.CarryForwardM * 100.0) < 8.0);
 	BS_TRUE("les bras passent entre les remparts", Wide < 39.0);
 	BS_TRUE("et au-dessus des cuisses", Tight > 18.0);
 	BS_PASS;
@@ -462,6 +468,147 @@ BS_TEST(FBSBodyBossGlowTest, "BestSlayer.Body.AnnonceDesBoss")
 	FBSStrikeGlow::Load(BodyJson(), TEXT("strike_glow"), TEXT("contremaitre"), Ctm);
 	BS_TRUE("le grappin allume la chaîne", (*Ctm.Find(TEXT("hook")))[0].To == TEXT("crochet"));
 	BS_TRUE("le pilon qui suit allume le pilon", (*Ctm.Find(TEXT("pilon")))[0].From == TEXT("RightHand"));
+	BS_PASS;
+}
+
+BS_TEST(FBSBodyMoodTest, "BestSlayer.Body.TenuesDesEnnemis")
+{
+	constexpr int32 Many = static_cast<int32>(EBSBodyPosture::Count);
+	float Share[Many];
+	const auto Of = [&Share](EBSBodyPosture P) { return Share[static_cast<int32>(P)]; };
+	FBSFoeMood Mood;
+	Mood.Shares(Share);
+	for (const float S : Share) { BS_NEAR("au calme, aucune tenue", S, 0.f, 1e-6f); }
+	Mood.LostPlates = 2;
+	Mood.Shares(Share);
+	BS_NEAR("deux plaques sur quatre", Of(EBSBodyPosture::Worn), 0.5f, 1e-6f);
+	Mood.bBroken = true;
+	Mood.LostPlates = 4;
+	Mood.Shares(Share);
+	BS_TRUE("rompu remplace l'usure", Of(EBSBodyPosture::Broken) == 1.f && Of(EBSBodyPosture::Worn) == 0.f);
+	Mood = FBSFoeMood();
+	Mood.bWindup = true;
+	Mood.Telegraph = 0.6f;
+	Mood.Shares(Share);
+	BS_NEAR("attaque ordinaire : le clip seul", Of(EBSBodyPosture::LateWindup), 0.f, 1e-6f);
+	Mood.bLate = true;
+	Mood.Shares(Share);
+	BS_TRUE("deuxième attaque lisible bien avant le coup", Of(EBSBodyPosture::LateWindup) > 0.9f);
+
+	// Les vrais corps : à 60 % de l'annonce, la deuxième préparation ne ressemble ni à l'ordinaire ni au repos
+	const struct { const char* File; const char* Id; std::vector<const char*> Bones; } Foes[] = {
+		{"enm_faucheur_tripo_rig", "faucheur", {"Head", "RightHand", "LeftHand"}}, {"enm_tank_tripo_rig", "tank", {"shield", "head", "forearm_R"}},
+		{"enm_fissureur_tripo_rig", "fissureur", {"forearm_L", "forearm_R", "head"}}, {"enm_tireur_tripo_rig", "tireur", {"lip", "valve"}}, {"enm_petard_tripo_rig", "petard", {"fuse", "arm_L"}}};
+	for (const auto& F : Foes)
+	{
+		FBodyRig Rigs[3]; // repos, ordinaire, deuxième
+		for (int R = 0; R < 3; ++R)
+		{
+			Rigs[R] = BodyRig(F.File, F.Id, 1.0);
+			BS_FALSE("clip de fond de la deuxième attaque", Rigs[R].Config.LateWindupClip.IsEmpty() || Rigs[R].Config.LateStrikeClip.IsEmpty());
+			BS_EQ("une tenue par état", Rigs[R].Config.Postures.Num(), Many);
+			for (const FBSBodyPostureConfig& Held : Rigs[R].Config.Postures)
+			{
+				BS_TRUE("tenue réglée", Held.Bones.Num() > 0);
+				for (const FString& Name : Held.Bones) { BS_TRUE(*Name, Rigs[R].Model.Skeleton.Find(Name) >= 0); }
+			}
+			Rigs[R].Play("idle", true);
+			for (int K = 0; K < 30; ++K) { Rigs[R].Step(1.0 / 60.0, FVector::ZeroVector); }
+			if (R == 1) { Rigs[R].Play("attack_windup", false, Rigs[R].Model.Clips["attack_windup"].Length / 0.85); }
+			for (int K = 0; K < 31; ++K)
+			{
+				FBSFoeMood Now;
+				Now.bLate = R == 2;
+				Now.bWindup = R > 0;
+				Now.Telegraph = static_cast<float>(K / 51.0);
+				Now.Shares(Rigs[R].In.Postures);
+				Rigs[R].Step(1.0 / 60.0, FVector::ZeroVector);
+			}
+		}
+		double FromRest = 0.0, FromUsual = 0.0;
+		for (const char* Bone : F.Bones)
+		{
+			FromRest = FMath::Max(FromRest, (Rigs[2].Bone(Bone) - Rigs[0].Bone(Bone)).Size());
+			FromUsual = FMath::Max(FromUsual, (Rigs[2].Bone(Bone) - Rigs[1].Bone(Bone)).Size());
+		}
+		std::printf("  %s, deuxième attaque à 60 %% : %.0f cm du repos, %.0f cm de la préparation ordinaire\n", F.Id, FromRest, FromUsual);
+		BS_TRUE("elle se voit", FromRest > 18.0);
+		BS_TRUE("et ne se confond pas", FromUsual > 18.0);
+	}
+
+	// Tank rompu : la tête tombe, les pieds ne bougent pas, puis il se redresse
+	FBodyRig Tank = BodyRig("enm_tank_tripo_rig", "tank", 1.0);
+	Tank.Play("idle", true);
+	for (int K = 0; K < 60; ++K) { Tank.Step(1.0 / 60.0, FVector::ZeroVector); }
+	const double Head = Tank.Bone("head").Z;
+	const FVector Foot = Tank.Tip(0);
+	Mood = FBSFoeMood();
+	Mood.bBroken = true;
+	Mood.Shares(Tank.In.Postures);
+	double Slip = 0.0;
+	for (int K = 0; K < 60; ++K) { Tank.Step(1.0 / 60.0, FVector::ZeroVector); Slip = FMath::Max(Slip, (Tank.Tip(0) - Foot).Size()); }
+	std::printf("  tank rompu : tête %.0f cm plus bas, pied à %.1f cm au plus de sa place\n", Head - Tank.Bone("head").Z, Slip);
+	BS_TRUE("tête basse", Head - Tank.Bone("head").Z > 20.0);
+	BS_TRUE("pieds tenus", Slip < 3.0);
+	FBSFoeMood().Shares(Tank.In.Postures);
+	for (int K = 0; K < 60; ++K) { Tank.Step(1.0 / 60.0, FVector::ZeroVector); }
+	BS_TRUE("il se redresse", std::fabs(Head - Tank.Bone("head").Z) < 4.0);
+	BS_PASS;
+}
+
+BS_TEST(FBSBodyPawsTest, "BestSlayer.Body.PattesDuTireur")
+{
+	// Six pattes d'un os : la foulée va dans le sens du déplacement, l'appui recule quand le corps avance
+	for (const FVector& Way : {FVector(0, 1.9, 0), FVector(0, -1.9, 0), FVector(1.9, 0, 0), FVector(-1.9, 0, 0)})
+	{
+		FBodyRig Rig = BodyRig("enm_tireur_tripo_rig", "tireur", 1.0);
+		BS_EQ("six pattes", Rig.Config.Paws.Num(), 6);
+		Rig.Play("move", true);
+		const auto TipOf = [&Rig](int32 I)
+		{
+			const int32 Bone = Rig.Model.Skeleton.Find(Rig.Config.Paws[I].Bone);
+			const FVector Home(-Rig.Config.Paws[I].HomeM.X * 100.0, Rig.Config.Paws[I].HomeM.Y * 100.0, 0.0);
+			return Rig.Model.Skeleton.Global(Rig.Pose, Bone).ToParent(Rig.Model.Skeleton.Global(Rig.Model.Skeleton.Rest, Bone).ToLocal(Home));
+		};
+		double Along = 0.0, Across = 0.0, Held = 0.0;
+		std::vector<FVector> Last(6);
+		for (int K = 0; K < 120; ++K)
+		{
+			Rig.Step(1.0 / 60.0, Way * 100.0);
+			for (int32 I = 0; I < 6; ++I)
+			{
+				const FVector T = TipOf(I);
+				if (K > 40)
+				{
+					const FVector D = T - Last[static_cast<size_t>(I)];
+					const FVector Dir = Way.GetSafeNormal();
+					const double Go = FVector::DotProduct(D, Dir);
+					Along += std::fabs(Go);
+					Across += (FVector(D.X, D.Y, 0.0) - Dir * Go).Size();
+					if (T.Z < 4.0 && Last[static_cast<size_t>(I)].Z < 4.0) { Held += Go; }
+				}
+				Last[static_cast<size_t>(I)] = T;
+			}
+		}
+		std::printf("  tireur vers (%+.1f, %+.1f) : balancement %.0f %% dans le sens de la marche, appui %+.0f cm\n", Way.X, Way.Y, 100.0 * Along / (Along + Across), Held);
+		BS_TRUE("la foulée suit la marche", Along > Across * 1.5);
+		BS_TRUE("l'appui recule sous le corps", Held < 0.0);
+	}
+
+	// Un corps qui se cabre garde ses pattes au sol
+	FBodyRig Rig = BodyRig("enm_tireur_tripo_rig", "tireur", 1.0);
+	Rig.Play("idle", true);
+	Rig.In.Postures[static_cast<int32>(EBSBodyPosture::LateWindup)] = 1.f;
+	for (int K = 0; K < 60; ++K) { Rig.Step(1.0 / 60.0, FVector::ZeroVector); }
+	double High = 0.0;
+	for (int32 I = 0; I < 6; ++I)
+	{
+		const int32 Bone = Rig.Model.Skeleton.Find(Rig.Config.Paws[I].Bone);
+		const FVector Home(-Rig.Config.Paws[I].HomeM.X * 100.0, Rig.Config.Paws[I].HomeM.Y * 100.0, 0.0);
+		High = FMath::Max(High, std::fabs(Rig.Model.Skeleton.Global(Rig.Pose, Bone).ToParent(Rig.Model.Skeleton.Global(Rig.Model.Skeleton.Rest, Bone).ToLocal(Home)).Z));
+	}
+	std::printf("  tireur cabré : pattes à %.1f cm du sol au plus\n", High);
+	BS_TRUE("pattes au sol", High < 5.0);
 	BS_PASS;
 }
 

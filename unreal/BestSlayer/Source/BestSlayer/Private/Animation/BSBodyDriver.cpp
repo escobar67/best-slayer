@@ -122,6 +122,13 @@ void FBSBodyDriver::Strike(const FVector& PushWorld, bool bHeavy)
 	Input.HitPower = bHeavy ? static_cast<double>(Setup->Config.HitHeavy) : 1.0;
 }
 
+void FBSBodyDriver::SetMood(const FBSFoeMood& Mood, const FVector& Walk)
+{
+	Mood.Shares(Input.Postures);
+	bWalkKnown = true;
+	OwnWalk = Mood.bWalks ? FVector(Walk.X, Walk.Y, 0.0) : FVector::ZeroVector;
+}
+
 void FBSBodyDriver::Tick(USkeletalMeshComponent* Mesh, float Dt)
 {
 	const ACharacter* Owner = Mesh ? Cast<ACharacter>(Mesh->GetOwner()) : nullptr;
@@ -142,7 +149,7 @@ void FBSBodyDriver::Tick(USkeletalMeshComponent* Mesh, float Dt)
 	}
 	Input.Flat = FBSBodyRunner::ToBone(Flat);
 	Input.Mesh = FBSBodyRunner::ToBone(Now);
-	Input.Velocity = FVector(Owner->GetVelocity().X, Owner->GetVelocity().Y, 0.0);
+	Input.Velocity = bWalkKnown ? OwnWalk : FVector(Owner->GetVelocity().X, Owner->GetVelocity().Y, 0.0);
 	Input.Seed = static_cast<double>(Owner->GetUniqueID() % 997);
 	const UCharacterMovementComponent* Move = Owner->GetCharacterMovement();
 	const double Reach = BodyDetachedCm * FMath::Max(Now.GetScale3D().Z, 1.0);
@@ -150,7 +157,7 @@ void FBSBodyDriver::Tick(USkeletalMeshComponent* Mesh, float Dt)
 
 	const FVector Local = Flat.InverseTransformVectorNoScale(Input.Velocity);
 	const bool bMoving = Input.Kind == EBSBodyClip::Loco && Local.Size() > 40.0;
-	bReverse = bMoving && Setup->Config.Legs.Num() == 0 && !Setup->Config.Gait.bHover && BSBodyMath::Backward(bReverse, FMath::Atan2(-Local.X, Local.Y));
+	bReverse = bMoving && Setup->Config.Legs.Num() == 0 && Setup->Config.Paws.Num() == 0 && !Setup->Config.Gait.bHover && BSBodyMath::Backward(bReverse, FMath::Atan2(-Local.X, Local.Y));
 
 	Aim(*Owner);
 	ProbeIn -= Dt;

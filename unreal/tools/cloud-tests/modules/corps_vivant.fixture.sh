@@ -6,6 +6,7 @@ mkdir -p "$dest"
 pose() { python3 "$tools/glb_poses.py" "$BS_REPO/assets/models/$1/$2.glb" "$dest/$2.txt" "${3:--}"; }
 pose enemies enm_faucheur_tripo_rig
 pose enemies enm_tank_tripo_rig
+for m in fissureur tireur petard; do pose enemies "enm_${m}_tripo_rig"; done
 pose bosses bos_contremaitre_robot idle,move
 pose bosses bos_mere_crachat_tripo idle,move
 pose bosses bos_grand_recycleur_tripo idle,move

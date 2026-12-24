@@ -440,7 +440,7 @@ void UBSModelPresenter::LightLimb()
 	{
 		return; // le liseré d'un coup occupe la place
 	}
-	const FString Move = Boss ? Boss->GetCurrentAttack().ToString() : FString();
+	const FString Move = Boss ? Boss->GetCurrentAttack().ToString() : Enemy->IsLateAttacking() ? FString(TEXT("late")) : FString();
 	const TArray<FBSStrikeLimb>* Limbs = LivingSetup->Glow.Find(Move);
 	if (!bGlowKnown || Move != GlowMove)
 	{
@@ -488,7 +488,22 @@ void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	{
 		return;
 	}
-	if (const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(GetOwner())) { Anim()->Body().SetLookTarget(Foe->GetLookTarget()); }
+	if (const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(GetOwner()))
+	{
+		Anim()->Body().SetLookTarget(Foe->GetLookTarget());
+		const EBSEnemyPhase Now = Foe->GetPhase();
+		FBSFoeMood Mood;
+		Mood.bFlinch = Foe->IsFlinching();
+		Mood.bBroken = Foe->IsPoiseBroken();
+		// Chez l'invité, la poussée est mêlée à la vitesse reçue : pendant un sursaut, il ne marche pas
+		Mood.bWalks = !Mood.bFlinch && Now != EBSEnemyPhase::Stunned && Now != EBSEnemyPhase::Dead;
+		Mood.LostPlates = Foe->GetLostPlates();
+		Mood.bLate = Foe->IsLateAttacking();
+		Mood.bWindup = Now == EBSEnemyPhase::Windup;
+		Mood.bActive = Now == EBSEnemyPhase::Active;
+		Mood.Telegraph = Foe->GetTelegraphAmount();
+		Anim()->Body().SetMood(Mood, Foe->GetWalkVelocity());
+	}
 	else if (const ABSBossBase* Chief = Cast<ABSBossBase>(GetOwner())) { Anim()->Body().SetLookTarget(Chief->GetLookTarget()); }
 	LightLimb();
 	if (Roster)
@@ -1000,11 +1015,21 @@ void UBSModelPresenter::ApplyClipCommand(const FBSClipCommand& Command)
 {
 	UBSClipAnimInstance* Instance = Anim();
 	UAnimSequence* Sequence = Clip(Command.Clip);
+	// Deuxième attaque : un clip de fond, le geste vient de la tenue (animation.json > postures)
+	const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(GetOwner());
+	UAnimSequence* Under = nullptr;
+	if (Instance && Foe && Foe->IsLateAttacking() && LivingSetup.IsValid() && Instance->Body().IsActive())
+	{
+		const bool bWinding = Command.Clip == TEXT("attack_windup");
+		const FString& Late = bWinding ? LivingSetup->Config.LateWindupClip : LivingSetup->Config.LateStrikeClip;
+		Under = !Late.IsEmpty() && (bWinding || Command.Clip == TEXT("attack")) ? Clip(Late) : nullptr;
+	}
 	if (!Instance || !Sequence)
 	{
 		return;
 	}
-	Instance->PlayClip(Sequence, Command.bLoop, Command.Blend, Command.Rate, Command.Start, Command.bRestart);
+	if (Under) { Instance->PlayClip(Under, true, Command.Blend, 1.f, 0.f, false); }
+	else { Instance->PlayClip(Sequence, Command.bLoop, Command.Blend, Command.Rate, Command.Start, Command.bRestart); }
 	Instance->Body().Named(Command.Clip);
 	const FBSModelEntry* Entry = FBSPresentationData::Get().FindModel(ModelId);
 	Instance->SetMirrorArms(Entry && !Command.Clip.IsEmpty() && Command.Clip == Entry->Roster.MirrorArmsClip);
