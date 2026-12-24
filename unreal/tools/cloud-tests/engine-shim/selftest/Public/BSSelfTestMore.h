@@ -33,3 +33,7 @@ public:
 private:
 	UFUNCTION(BlueprintImplementableEvent) void Cachee();   // ATTENDU: privé
 };
+class BESTSLAYER_API FBSSelfPlaces   // ATTENDU: copie à interdire
+{
+	TArray<TUniquePtr<int32>> Places;
+};
