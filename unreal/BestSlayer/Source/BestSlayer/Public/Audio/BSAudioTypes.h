@@ -226,10 +226,12 @@ struct BESTSLAYER_API FBSReadyRules
 {
 	/** Une recharge plus courte ne s'annonce pas (s). */
 	float MinS = 0.f;
-	/** Le joueur enchaîne : on attend qu'il n'ait plus frappé depuis tant (s)… */
+	/** Dernier coup plus récent que ça : le joueur enchaîne, on le dit plus bas (s). */
 	float QuietS = 0.f;
-	/** … et passé ce délai la nouvelle est vieille : on se tait. */
-	float ForgetS = 3.f;
+	/** Dite à pleine voix il y a moins que ça : on le redit plus bas (s). */
+	float GapS = 0.f;
+	/** Ce que « plus bas » veut dire (dB). */
+	float SoftDb = -8.f;
 };
 
 /** Musique étouffée quand la vie est basse (`low_life_filter`) ; Hz 0 : éteint. */

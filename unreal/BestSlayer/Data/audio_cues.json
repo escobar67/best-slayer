@@ -413,7 +413,7 @@
 			"voc_grand_recycleur": {"pitch_var": 0.06, "volume_db": -8.0, "bus": "Effets", "priority": 2, "files": ["voc_grand_recycleur_1.ogg", "voc_grand_recycleur_2.ogg", "voc_grand_recycleur_3.ogg"]},
 			"voc_mere_crachat": {"pitch_var": 0.06, "volume_db": -8.0, "bus": "Effets", "priority": 2, "files": ["voc_mere_crachat_1.ogg", "voc_mere_crachat_2.ogg", "voc_mere_crachat_3.ogg", "voc_mere_crachat_4.ogg"]},
 			"voc_astrarique": {"pitch_var": 0.06, "volume_db": -8.0, "bus": "Effets", "priority": 2, "files": ["voc_astrarique_1.ogg", "voc_astrarique_2.ogg", "voc_astrarique_3.ogg"]},
-			"_158": "S10 : prêt. Une fois par charge, pour ton héros seulement ; la compétence en un grain de sa matière, sans note ni creux dans la musique (ready : recharge longue, joueur au répit) ; l'ultime en accord.",
+			"_158": "S10 : prêt. Une fois par charge, pour ton héros seulement ; la compétence en un grain de sa matière, sans note ni creux dans la musique (ready : plus bas en plein enchaînement) ; l'ultime en accord.",
 			"pret_competence_fantassin": {"volume_db": -3, "bus": "Interface", "priority": 3, "pitch_var": 0.05, "min_interval_s": 1.0, "ui": true, "files": ["ue_pret_competence_fantassin_1.ogg", "ue_pret_competence_fantassin_2.ogg", "ue_pret_competence_fantassin_3.ogg"]},
 			"pret_ultime_fantassin": {"volume_db": 2, "bus": "Interface", "priority": 2, "pitch_var": 0.0, "ui": true, "files": ["ue_pret_ultime_fantassin_1.ogg"]},
 			"pret_competence_severe": {"volume_db": -3, "bus": "Interface", "priority": 3, "pitch_var": 0.05, "min_interval_s": 1.0, "ui": true, "files": ["ue_pret_competence_severe_1.ogg", "ue_pret_competence_severe_2.ogg", "ue_pret_competence_severe_3.ogg"]},
@@ -481,7 +481,7 @@
 				"breche": {"gender": "homme", "timbre": "une montagne : poitrine grave, lente, éraillée", "source": "peine", "f0_hz": [100, 180]}
 			}
 		},
-		"ready": {"_doc": "Compétence prête : muette si la recharge a duré moins de min_s, ou tant que le joueur enchaîne (dernier coup à moins de quiet_s) ; après forget_s d'attente, la nouvelle est vieille.", "min_s": 4.0, "quiet_s": 1.0, "forget_s": 3.0},
+		"ready": {"_doc": "Compétence prête : toujours dite, sauf recharge réduite sous min_s. À pleine voix au répit ; soft_db plus bas si le dernier coup date de moins de quiet_s, ou si elle a été dite à pleine voix il y a moins de gap_s.", "min_s": 2.0, "quiet_s": 1.0, "gap_s": 6.0, "soft_db": -8.0},
 		"low_life_filter": {"_doc": "S19 : sous music > low_health_ratio, la musique s'étouffe à hz en ramp_s ; le cœur et les coups restent nets.", "hz": 1400.0, "ramp_s": 0.5},
 		"hurt_levels": {"_doc": "Part de la vie perdue d'un coup : sous light, petit ; à partir de heavy, grave.", "light": 0.07, "heavy": 0.2},
 		"near_miss": {

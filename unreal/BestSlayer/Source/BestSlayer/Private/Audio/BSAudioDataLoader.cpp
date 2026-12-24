@@ -120,7 +120,8 @@ namespace
 		{
 			Out.Ready.MinS = NumOr(R, TEXT("min_s"), 0.f);
 			Out.Ready.QuietS = NumOr(R, TEXT("quiet_s"), 0.f);
-			Out.Ready.ForgetS = NumOr(R, TEXT("forget_s"), Out.Ready.ForgetS);
+			Out.Ready.GapS = NumOr(R, TEXT("gap_s"), 0.f);
+			Out.Ready.SoftDb = NumOr(R, TEXT("soft_db"), Out.Ready.SoftDb);
 		}
 		if (const TSharedPtr<FJsonObject> L = ObjOf(Overlay, TEXT("low_life_filter")))
 		{

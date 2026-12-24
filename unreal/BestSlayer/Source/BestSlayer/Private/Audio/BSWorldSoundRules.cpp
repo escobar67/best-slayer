@@ -137,13 +137,13 @@ bool FBSEffortCounter::Tick(float SinceAttackS, float Dt, const FBSHeroVoiceRule
 	return true;
 }
 
-bool FBSReadyWatch::Tick(float LeftShare, float SinceAttackS, float Dt, const FBSReadyRules& Rules)
+EBSReadyTell FBSReadyWatch::Tick(float LeftShare, float SinceAttackS, float Dt, const FBSReadyRules& Rules)
 {
+	SinceFullS += Dt;
 	if (LeftShare < 0.f)
 	{
 		bSpent = false;
-		WaitS = -1.f;
-		return false;
+		return EBSReadyTell::None;
 	}
 	if (LeftShare > 0.05f && !bSpent)
 	{
@@ -151,21 +151,12 @@ bool FBSReadyWatch::Tick(float LeftShare, float SinceAttackS, float Dt, const FB
 		SpentS = 0.f;
 	}
 	SpentS += Dt;
-	if (LeftShare > 0.f)
-	{
-		WaitS = LeftShare > 0.05f ? -1.f : WaitS;   // resservie avant d'avoir été dite
-		return false;
-	}
-	if (bSpent)
-	{
-		bSpent = false;
-		WaitS = SpentS >= Rules.MinS ? 0.f : -1.f;
-	}
-	if (WaitS < 0.f) { return false; }
-	const bool bTell = SinceAttackS >= Rules.QuietS;
-	WaitS += Dt;
-	if (bTell || WaitS > Rules.ForgetS) { WaitS = -1.f; }
-	return bTell;
+	if (!bSpent || LeftShare > 0.f) { return EBSReadyTell::None; }
+	bSpent = false;
+	if (SpentS < Rules.MinS) { return EBSReadyTell::None; }
+	if (SinceAttackS < Rules.QuietS || SinceFullS < Rules.GapS) { return EBSReadyTell::Soft; }
+	SinceFullS = 0.f;
+	return EBSReadyTell::Full;
 }
 
 void FBSMissWatch::Strike(float DistanceM, float ToHeroDot, const FBSNearMissRules& Rules)

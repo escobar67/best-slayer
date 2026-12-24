@@ -477,31 +477,48 @@ BS_TEST(FBSWorldSoundReadyTest, "BestSlayer.Audio.Danger.PretUneFoisParCharge")
 {
 	using namespace BSWorldSoundTestImpl;
 	const FBSReadyRules& Ready = BSAudioTestData::Config().Ready;
-	auto Told = [&Ready](float RechargeS, float FightS, int32 Uses)
+	struct FWsTold { int32 Full = 0, Soft = 0; };
+	auto Told = [&Ready](float RechargeS, float LullS, bool bFights, int32 Uses)
 	{
-		// Recharge de RechargeS, le joueur frappe toutes les 0,4 s pendant les FightS premières secondes qui la suivent
+		// Uses recharges de RechargeS, relancées LullS après « prêt » ; bFights : un coup toutes les 0,4 s, sans arrêt
 		FBSReadyWatch W;
-		int32 N = 0;
+		FWsTold N;
 		float Since = 100.f;
-		for (float T = 0.f; T < 1.f; T += WsDt) { N += W.Tick(0.f, 100.f, WsDt, Ready) ? 1 : 0; }
+		auto Step = [&](float Left)
+		{
+			Since = bFights && Since >= 0.4f ? 0.f : Since + WsDt;
+			const EBSReadyTell Tell = W.Tick(Left, Since, WsDt, Ready);
+			N.Full += Tell == EBSReadyTell::Full;
+			N.Soft += Tell == EBSReadyTell::Soft;
+		};
+		for (float T = 0.f; T < 1.f; T += WsDt) { Step(0.f); }
 		for (int32 Use = 0; Use < Uses; ++Use)
 		{
-			for (float T = 0.f; T < RechargeS + 8.f; T += WsDt)
-			{
-				Since += WsDt;
-				if (T < RechargeS + FightS && Since > 0.4f) { Since = 0.f; }
-				N += W.Tick(FMath::Max(1.f - T / RechargeS, 0.f), Since, WsDt, Ready) ? 1 : 0;
-			}
+			for (float T = 0.f; T < RechargeS; T += WsDt) { Step(1.f - T / RechargeS); }
+			for (float T = 0.f; T < LullS; T += WsDt) { Step(0.f); }
 		}
 		return N;
 	};
-	BS_EQ("prête dès l'arrivée : silence", Told(6.f, 0.f, 0), 0);
-	BS_EQ("trois longues recharges au calme : trois sons", Told(6.f, 0.f, 3), 3);
-	BS_EQ("recharge de 2 s : muette", Told(2.f, 0.f, 5), 0);
-	BS_EQ("en plein enchaînement, un répit juste après : un son, au répit", Told(6.f, 1.5f, 1), 1);
-	BS_EQ("le joueur ne lâche pas : la nouvelle s'oublie", Told(6.f, 6.f, 3), 0);
+	const FWsTold Idle = Told(3.f, 0.f, false, 0);
+	BS_TRUE("prête dès l'arrivée : silence", Idle.Full + Idle.Soft == 0);
+	const FBSFloatTable Real = BSAudioTestData::SkillCooldowns();
+	for (const TCHAR* H : {TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")})
+	{
+		const float S = Real.Get(H, 0.f);
+		BS_TRUE("vraie recharge lue", S > 1.f && S < 20.f);
+		const FWsTold Calm = Told(S, 8.f, false, 3);
+		BS_TRUE("vraie recharge, au répit : dite à chaque fois (avant : jamais, sauf Brèche)", Calm.Full == 3 && Calm.Soft == 0);
+		const FWsTold Fight = Told(S, 0.2f, true, 10);
+		BS_TRUE("en plein enchaînement : dite, mais plus bas", Fight.Full == 0 && Fight.Soft == 10);
+		const int32 Uses = FMath::RoundToInt(60.f / (S + 0.2f));
+		const FWsTold Minute = Told(S, 0.2f, false, Uses);
+		BS_TRUE("relancée sans arrêt une minute : 10 fois au plus à pleine voix, aucune perdue", Minute.Full <= 10 && Minute.Full + Minute.Soft == Uses);
+	}
+	BS_TRUE("plus bas s'entend plus bas", Ready.SoftDb <= -6.f);
+	const FWsTold Short = Told(1.4f, 3.f, false, 5);
+	BS_TRUE("recharge réduite à 1,4 s : muette", Short.Full + Short.Soft == 0);
 	FBSReadyWatch None;
-	BS_FALSE("pas de compétence : rien", None.Tick(-1.f, 100.f, WsDt, Ready));
+	BS_TRUE("pas de compétence : rien", None.Tick(-1.f, 100.f, WsDt, Ready) == EBSReadyTell::None);
 	for (const TCHAR* H : {TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")})
 	{
 		const FBSSoundEventDef* Grain = BSAudioTestData::Config().FindEvent(FString(TEXT("pret_competence_")) + H);
@@ -657,7 +674,6 @@ BS_TEST(FBSWorldSoundLowLifeTest, "BestSlayer.Audio.Mixage.MusiqueEtouffeeAVieBa
 	BS_PASS;
 }
 
-#endif
 BS_TEST(FBSWorldSoundGuestHurtTest, "BestSlayer.Audio.Danger.InviteEntendLaVraieBlessure")
 {
 	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
@@ -673,3 +689,5 @@ BS_TEST(FBSWorldSoundGuestHurtTest, "BestSlayer.Audio.Danger.InviteEntendLaVraie
 	BS_TRUE("PV inconnus : moyenne", FString(FBSAudioRules::HurtCue(Cfg, FBSNetHurtTeller::ShareOf(20, 0.f))) == FString(TEXT("hero.hurt")));
 	BS_PASS;
 }
+
+#endif

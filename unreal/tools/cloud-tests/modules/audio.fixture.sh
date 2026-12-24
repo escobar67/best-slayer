@@ -129,7 +129,7 @@ if isinstance(ov.get("voices"), dict):
     L.append(f"\tC.HeroVoices.bOn = {str(v.get('on') is True).lower()}; C.HeroVoices.ChainS = {f(num(v,'chain_s',1.3))}; C.HeroVoices.EffortMinS = {f(num(v,'effort_min_s',3.2))}; C.HeroVoices.EffortMaxS = {f(num(v,'effort_max_s',6.4))};")
 if isinstance(ov.get("ready"), dict):
     v = ov["ready"]
-    L.append(f"\tC.Ready.MinS = {f(num(v,'min_s',0))}; C.Ready.QuietS = {f(num(v,'quiet_s',0))}; C.Ready.ForgetS = {f(num(v,'forget_s',3))};")
+    L.append(f"\tC.Ready.MinS = {f(num(v,'min_s',0))}; C.Ready.QuietS = {f(num(v,'quiet_s',0))}; C.Ready.GapS = {f(num(v,'gap_s',0))}; C.Ready.SoftDb = {f(num(v,'soft_db',-8))};")
 if isinstance(ov.get("low_life_filter"), dict):
     v = ov["low_life_filter"]
     L.append(f"\tC.LowLife.Hz = {f(num(v,'hz',0))}; C.LowLife.RampS = {f(max(num(v,'ramp_s',0.5),0.05))};")
@@ -174,6 +174,10 @@ with open(dst, "w", encoding="utf-8") as out:
     out.write("// Généré par modules/audio.fixture.sh depuis assets/data/ : ne pas modifier.\n#pragma once\n#include \"Audio/BSAudioRules.h\"\n")
     out.write("namespace BSAudioJsonFixture {\ninline void Fill(FBSAudioConfig& C) {\n\tC = FBSAudioConfig();\n" + "\n".join(L) + "\n}\n")
     out.write("inline void FantassinSfx(FBSStringTable& T) {\n" + "\n".join(H) + "\n}\n")
+    out.write("inline void SkillCooldowns(FBSFloatTable& T) {\n")
+    for who in ("fantassin", "severe", "demain_9", "breche"):
+        out.write(f"\tT.Set({s(who)}, {f(json.load(open(os.path.join(data, 'heroes', who + '.json'), encoding='utf-8'))['skill']['cooldown'])});\n")
+    out.write("}\n")
     out.write("inline void Cues(FBSCueTable& C) {\n\tC = FBSCueTable();\n" + "\n".join(CU) + "\n}\n")
     out.write(f"inline FString FonderieAmbience() {{ return {s(amb)}; }}\ninline FString ReadDodgeSound() {{ return {s(rd)}; }}\n}}\n")
 PY

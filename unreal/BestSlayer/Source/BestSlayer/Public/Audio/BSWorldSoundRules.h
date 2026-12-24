@@ -73,20 +73,21 @@ private:
 	int32 Drawn = 0;
 };
 
+enum class EBSReadyTell : uint8 { None, Soft, Full };
+
 /**
- * Une jauge qui se remplit : vrai une seule fois, quand elle devient pleine après avoir été entamée. Une recharge trop
- * courte se tait ; en plein enchaînement, la nouvelle attend le premier répit, puis s'oublie.
+ * Une jauge qui se remplit : le dit une seule fois, quand elle devient pleine après avoir été entamée. Toujours dit, pour
+ * qu'on puisse s'y fier : à pleine voix au répit, plus bas en plein enchaînement ou juste après l'avoir déjà dit.
  */
 struct BESTSLAYER_API FBSReadyWatch
 {
 	/** LeftShare : part de recharge restante (1 vient de partir, 0 prêt, négatif : pas de capacité). */
-	bool Tick(float LeftShare, float SinceAttackS, float Dt, const FBSReadyRules& Rules);
+	EBSReadyTell Tick(float LeftShare, float SinceAttackS, float Dt, const FBSReadyRules& Rules);
 
 private:
 	bool bSpent = false;
 	float SpentS = 0.f;
-	/** Attend un répit depuis tant (s) ; négatif : rien à dire. */
-	float WaitS = -1.f;
+	float SinceFullS = 1000.f;
 };
 
 /**

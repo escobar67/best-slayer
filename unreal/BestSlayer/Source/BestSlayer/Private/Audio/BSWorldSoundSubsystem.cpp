@@ -194,11 +194,15 @@ void UBSWorldSoundSubsystem::TickHero(UBSAudioSubsystem& Audio, FHeardBody& Body
 	const float Gauge = Rig->GetUltimate();
 	const bool bUltimate = Body.Ultimate >= 1.f && Gauge >= 0.f && Gauge < 0.5f;
 	Body.Ultimate = Gauge;
-	const bool bReady = Body.Skill.Tick(Rig->GetSkillCooldown(), Rig->SinceAttack(), Dt, Audio.GetConfig().Ready);
+	const EBSReadyTell Ready = Body.Skill.Tick(Rig->GetSkillCooldown(), Rig->SinceAttack(), Dt, Audio.GetConfig().Ready);
 	if (bDead) { return; }
 	if (bUltimate) { Audio.PlayCue(TEXT("hero.ultimate_voice"), At, Body.Id, false); }
 	else if (bBreath) { Audio.PlayCue(TEXT("hero.effort"), At, Body.Id, false); }
-	if (bReady && Body.Who.Get() == MyHero()) { Audio.PlayCue(TEXT("hero.skill_ready"), At, Body.Id, false, false); }
+	if (Ready != EBSReadyTell::None && Body.Who.Get() == MyHero())
+	{
+		const UBSAudioSubsystem::FAside Softly(&Audio, Ready == EBSReadyTell::Soft ? Audio.GetConfig().Ready.SoftDb : Rig->GetAsideDb());
+		Audio.PlayCue(TEXT("hero.skill_ready"), At, Body.Id, false, false);
+	}
 }
 
 void UBSWorldSoundSubsystem::NoteStrike(const ABSEnemyBase& Enemy)
