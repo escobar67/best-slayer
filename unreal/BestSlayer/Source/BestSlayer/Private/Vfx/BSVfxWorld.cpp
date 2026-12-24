@@ -1498,6 +1498,11 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	Sim.SetBladeCalm(FMath::FInterpTo(Sim.GetBladeCalm(), ABSAaaWorld::DangerNear(this), DeltaSeconds, 12.f));
 	Sim.Step(DeltaSeconds);
 
+	if (const ABSVfxWorld* Main = Leader.Get())
+	{
+		Sim.FollowFoeBlows(Main->Sim.GetFoeBlows()); // le coup du Tank n'est noté que chez le meneur
+	}
+
 	FVector Camera;
 	Eye(Camera);
 	Sim.Build(Camera, GlowBuffer, DustBuffer, SolidBuffer, &MarkBuffer);

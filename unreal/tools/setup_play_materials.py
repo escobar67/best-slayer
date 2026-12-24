@@ -208,9 +208,11 @@ float scorch = inside * (1.0 - smoothstep(0.05, 0.35 + 0.7 * torn, edge)) * smoo
 // Le sol éclate en éventail depuis le point d'impact : des quartiers de dalle de force inégale, donc ni disque plein ni anneau
 float shatter = (1.0 - corridor) * (1.0 - slick);
 float2 fan = way * 1.9 + p * 0.22 + s * 1.3;
-float quarter = lerp(1.0, lerp(0.16 + 0.84 * smoothstep(0.42, 0.50, N.Plate(fan)), 1.0, 0.22 * smoothstep(0.70, 0.98, Progress)), shatter);
-float seam = shatter * (1.0 - smoothstep(0.015, 0.05 + 0.10 * torn, N.Crack(fan))) * smoothstep(0.25, 0.9, r) * inside;
+// Avant le coup, un quartier sur deux seulement prend feu ; le coup en lève d'autres : le changement se voit d'un seul regard
 float live = step(0.999, Progress);
+float raised = lerp(0.56, 0.38, live);
+float quarter = lerp(1.0, 0.08 + 0.92 * smoothstep(raised, raised + 0.08, N.Plate(fan)), shatter);
+float seam = shatter * (1.0 - smoothstep(0.015, 0.05 + 0.10 * torn, N.Crack(fan))) * smoothstep(0.25, 0.9, r) * inside;
 float grain = smoothstep(0.24, 0.76, N.Fbm(p * 0.9 + s * 2.3));
 float fill = 0.0;
 float front = 0.0;

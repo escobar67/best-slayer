@@ -383,6 +383,11 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-89. Une pierre garde toute sa vie le détail choisi à sa naissance** : la caméra qui avance ne la change plus. Précise FX-78.
 - **FX-90. Avant le coup, la montée finale ne remplit que les quartiers déjà levés** ; le bord, lui, monte partout. Précise FX-81.
 - **FX-91. Plus d'étoile blanche sur l'onde de Brèche, l'ultime et les éclats de temps de Demain-9** : leur teinte de héros, en plus petit. Onde de Brèche côté caméra : deux fois moins de pierres.
+- **FX-92. Serrées, les flammes gardent la couleur du feu.** Près d'un danger ou d'un coup de Tank, le cœur des flammes, traits, lames et planches du héros se teinte au lieu de seulement baisser ; l'onde de Sévère a un cœur moins clair partout. Scène `foule_coup` : 3330 pixels brûlés au pic, puis 1023 au plus aux quatre instants rendus. `sheet.py` affiche désormais ce compte.
+- **FX-93. En coop, les effets d'un allié cèdent aussi devant le Tank** : son monde relit à chaque image les coups notés par le meneur (`FollowFoeBlows`).
+- **FX-94. Signal du héros et effet ennemi gardent toute leur force, flammes, lames et traits compris** : charges, Fissureur, Soigneur, Volant. Complète FX-88. Test `BestSlayer.Vfx.Sim.SignalsAndFoesKeepTheirForce`.
+- **FX-95. Avant le coup, à peu près un quartier de dalle sur deux s'allume ; le coup en lève d'autres.** Remplace la montée de FX-90. La limite exacte ne change pas.
+- **FX-96. Dalles d'onde plus légères** : gravats, rang de traîne et pierres de moins de 35 cm n'ont jamais de cassure. Onde de boss au pic : 3268 triangles, puis 3028.
 
 ## 8. PvP Débordement
 
