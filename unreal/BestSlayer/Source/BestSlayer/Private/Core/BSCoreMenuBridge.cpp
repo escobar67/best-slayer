@@ -76,6 +76,52 @@ namespace BSCoreMenuBridgeDetail
 
 	const TCHAR* Dot = TEXT("  ·  ");
 
+	/** « 2026-12-23T19:04:00 » → « 23/12/2026 » ; vide si la date manque. */
+	FString Day(const std::string& Iso)
+	{
+		return Iso.size() < 10 ? FString() : BSSaveJson::FromUtf8(Iso.substr(8, 2) + "/" + Iso.substr(5, 2) + "/" + Iso.substr(0, 4));
+	}
+
+	/** Maîtrise des Records : objectifs en cours, titre, déblocages récents (hub_view de meta_ui_model.gd). */
+	void AddMastery(FBSMenuProfile& Out, const FBSProfileStore& Store)
+	{
+		constexpr int32 UnlocksShown = 3;
+		for (const FBSMetaObjective& Goal : BSMetaModel::ActiveObjectives(Store.Get(), Store.MetaData()))
+		{
+			if (!Goal.Id.empty()) { Out.Objectives.Add(FBSMenuObjective{BSSaveJson::FromUtf8(Goal.Id), BSSaveJson::FromUtf8(Goal.Label), Goal.Pm}); }
+		}
+		Out.bHasTitles = Store.Get()["titles"].Num() > 0;
+		Out.Title = BSSaveJson::FromUtf8(BSMetaModel::UnlockEntry(Store.Get()["meta"]["title"].AsText(), Store.MetaData())["name"].AsText());
+		const FBSSaveValue& Recent = Store.Get()["meta"]["recent"];
+		for (int32 i = 0; i < FMath::Min(Recent.Num(), UnlocksShown); ++i)
+		{
+			const FString Name = BSSaveJson::FromUtf8(Recent.At(i)["name"].AsText(Recent.At(i)["id"].AsText()));
+			if (!Name.IsEmpty()) { Out.Unlocks.Add(Recent.At(i)["kind"].AsText() == "hero" ? FString(TEXT("héros ")) + Name : FString(TEXT("titre «\u00A0")) + Name + TEXT("\u00A0»")); }
+		}
+	}
+
+	/** Héros joués, du plus au moins joué, puis par identifiant (hero_records_lines de launch_model.gd). */
+	void AddHeroes(FBSMenuProfile& Out, const FBSSaveValue& Played, const std::function<FString(const std::string&)>& HeroName)
+	{
+		std::vector<std::pair<int64, std::string>> Order;
+		for (int32 i = 0; i < Played.Num(); ++i)
+		{
+			if (Played.At(i)["played"].AsInt() > 0) { Order.emplace_back(-Played.At(i)["played"].AsInt(), Played.KeyAt(i)); }
+		}
+		std::sort(Order.begin(), Order.end());
+		for (const std::pair<int64, std::string>& One : Order)
+		{
+			const FBSSaveValue& H = Played[One.second];
+			FBSMenuHeroRecord Row;
+			Row.Name = HeroName(One.second);
+			Row.Games = static_cast<int32>(-One.first);
+			Row.Victories = static_cast<int32>(H["won"].AsInt());
+			Row.BestTime = static_cast<float>(H["best_time"].AsDouble());
+			Row.BestLevel = static_cast<int32>(H["best_level"].AsInt());
+			Out.Heroes.Add(Row);
+		}
+	}
+
 	/** Quatre sens en une étiquette : « Z Q S D », ou le nom du stick quand ils y sont tous. */
 	FString Four(const FBSBindings& Keys, const FBSKeyLayout& Layout, EBSBindSlot Slot, const char* const (&Ids)[4], const char* Axis)
 	{
@@ -174,7 +220,7 @@ TArray<BSCoreMenuBridge::FCommandLine> BSCoreMenuBridge::Commands(const FBSBindi
 		}
 		return Text.IsEmpty() ? BSSettingsModel::LabelOf(std::string(), Layout) : Text;
 	};
-	for (const char* Id : {"attack", "skill", "ultimate", "jump", "dash", "interact", "open_offer", "sheet"})
+	for (const char* Id : {"attack", "skill", "ultimate", "jump", "dash", "interact", "open_offer", "sheet", "team_signal"})
 	{
 		Out.Add(FCommandLine{FString(BSSettingsModel::FindAction(Id)->Label), Label(Id, EBSBindSlot::Keyboard), Label(Id, EBSBindSlot::Gamepad), Id});
 	}
@@ -205,12 +251,18 @@ FBSMenuProfile BSCoreMenuBridge::ToMenu(const FBSProfileStore& Store, const std:
 	Out.BestLevel = Sum.BestLevel;
 	Out.BestTime = static_cast<float>(Sum.BestTime);
 	Out.Pm = Sum.Pm;
+	Out.Damage = Sum.DamageDealt;
+	Out.Played = Sum.TimePlayed;
+	AddHeroes(Out, Store.Get()["hero_stats"], HeroName);
+	AddMastery(Out, Store);
 	const FBSSaveValue& History = Store.Get()["history"];
 	for (int32 i = 0; i < FMath::Min(History.Num(), RecentLines); ++i)
 	{
 		const FBSSaveValue& Entry = History.At(i);
 		Out.Recent.Add(FString(Outcome(Entry["result"].AsText())) + FString(Dot) + HeroName(Entry["hero"].AsText()) + FString(Dot)
 			+ Clock(Entry["duration"].AsDouble()));
+		const FString When = Day(Entry["date"].AsText());
+		Out.RecentInfo.Add(When + (When.IsEmpty() ? TEXT("") : Dot) + TEXT("niv. ") + FString::FromInt(static_cast<int32>(Entry["level"].AsInt())));
 		// Une partie d'avant (ou du jeu Godot, au hasard différent) n'a pas de quoi être rejouée : pas de graine affichée
 		FBSMenuLaunch Past;
 		if (Entry["launch"].IsObject())

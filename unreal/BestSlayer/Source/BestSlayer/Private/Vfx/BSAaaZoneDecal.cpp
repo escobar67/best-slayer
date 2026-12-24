@@ -3,6 +3,7 @@
 #include "Components/DecalComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Vfx/BSAaaWorld.h"
+#include "Vfx/BSVfxDanger.h"
 
 void BSAaaZoneDecal::Apply(UDecalComponent& Decal, UMaterialInstanceDynamic* Material, const FBSAaaZoneMark& Mark, float HalfDepthCm, float TimeS)
 {
@@ -21,7 +22,7 @@ void BSAaaZoneDecal::Apply(UDecalComponent& Decal, UMaterialInstanceDynamic* Mat
 	}
 	const bool bCalm = ABSAaaWorld::IsPhotosensitive(&Decal);
 	constexpr float MeterPerCm = 0.01f;
-	Material->SetVectorParameterValue(TEXT("Color"), Mark.Color);
+	Material->SetVectorParameterValue(TEXT("Color"), BSVfxDanger::SeenZone(Mark.Color));
 	Material->SetVectorParameterValue(TEXT("Size"), FLinearColor(Mark.HalfAlong * MeterPerCm, Mark.HalfAcross * MeterPerCm, Mark.InnerCm * MeterPerCm, 0.f));
 	Material->SetScalarParameterValue(TEXT("Pad"), BSAaaZone::PadCm * MeterPerCm);
 	Material->SetScalarParameterValue(TEXT("Shape"), static_cast<float>(Mark.Shape));

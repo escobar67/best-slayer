@@ -16,13 +16,13 @@ void FBSBossCamera::Update(const UWorld* World, const FVector& HeroLocation, flo
 	float WantTilt = 0.f;
 	if (Data.bBossFight && World && Camera)
 	{
-		// Le plus proche encore debout : avec deux boss, la caméra ne cadre jamais un corps
+		// Le plus proche encore debout et déjà entré : avec deux boss, la caméra ne cadre jamais un corps
 		const ABSBossBase* Framed = nullptr;
 		double Nearest = static_cast<double>(Data.BossFightRangeM) * 100.0;
 		for (TActorIterator<ABSBossBase> It(World); It; ++It)
 		{
 			const double Away = FVector::Dist(It->GetActorLocation(), HeroLocation);
-			if (!It->IsDead() && Away <= Nearest)
+			if (!It->IsDead() && It->GetBossState() != EBSBossState::Intro && Away <= Nearest)
 			{
 				Framed = *It;
 				Nearest = Away;

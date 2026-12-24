@@ -133,7 +133,12 @@ namespace
 			}
 			return Out;
 		}
-		virtual void GiveItem(int32 Slot, const FBSItemDef& Item) override { Given.Add(Item.Id); }
+		bool bFull = false;
+		virtual bool GiveItem(int32 Slot, const FBSItemDef& Item) override
+		{
+			if (!bFull) { Given.Add(Item.Id); }
+			return !bFull;
+		}
 		virtual TArray<FBSAmbushEntry> ComposeDanger(int32 Wave, float BudgetMult, FBSGameRng& Rng) override
 		{
 			DangerWave = Wave;
@@ -554,6 +559,10 @@ BS_TEST(FBSMatchMerchantTest, "BestSlayer.Match.Events.Merchant")
 	BS_TRUE("remise", Stall->Entries[0].Discount >= 0.3 && Stall->Entries[0].Discount < 0.6 && Price > 0);
 	BS_TRUE("sans or", T.Events.Buy(T.Heroes[0], 0) == TEXT("Pas assez d'or"));
 	T.Ports.Gold = Price;
+	T.Ports.bFull = true;
+	BS_TRUE("objet au maximum : refusé", T.Events.Buy(T.Heroes[0], 0) == TEXT("Tu en portes déjà le maximum"));
+	BS_EQ("et l'or reste", T.Ports.Gold, Price);
+	T.Ports.bFull = false;
 	BS_TRUE("acheté", T.Events.Buy(T.Heroes[0], 0).IsEmpty());
 	BS_EQ("payé", T.Ports.Gold, 0);
 	BS_TRUE("reçu", T.Ports.Given.Contains(TEXT("objet_0")));

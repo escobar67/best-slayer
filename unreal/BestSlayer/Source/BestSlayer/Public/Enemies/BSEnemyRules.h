@@ -24,6 +24,10 @@ struct FBSEnemyData;
 
 namespace BSEnemyRules
 {
+	/** Bande du cône du Tank autour de ses pieds (hit_query.gd > wedge_transform, m). */
+	inline constexpr float WedgeMinZM = -0.4f;
+	inline constexpr float WedgeMaxZM = 2.2f;
+
 	constexpr int32 TicksPerSecond = 60;
 
 	/**
@@ -61,12 +65,6 @@ namespace BSEnemyRules
 	 * et la direction vers la source ≤ HalfAngleDeg), hors dégât de zone et bouclier levé ; sinon 1.
 	 */
 	BESTSLAYER_API float ShieldMultiplier(const FVector& Forward, const FVector& ToSource, bool bIsArea, bool bLowered, float HalfAngleDeg, float Reduction);
-
-	/**
-	 * Cône au sol (coup du Tank) : la cible est à moins de Reach (cm) et dans ±HalfAngleDeg autour de l'avant.
-	 * La hauteur est ignorée ; une cible exactement au centre n'est pas dans le cône (pas de direction).
-	 */
-	BESTSLAYER_API bool InWedge(const FVector& Forward, const FVector& ToTarget, float Reach, float HalfAngleDeg);
 
 	/** Qui est crédité des victimes d'une explosion de Pétard (enemy_rules.gd > blast_credit). */
 	enum class EBlastCredit : uint8 { None, Killer, Pusher };

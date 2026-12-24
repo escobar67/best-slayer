@@ -16,3 +16,7 @@ Private/Tests/BSEnemyRulesTest.cpp
 Private/Tests/BSEnemyBrainsTest.cpp
 Private/Tests/BSEnemyWindupTest.cpp
 Private/Tests/BSEnemySpecialsTest.cpp
+Private/Enemies/BSTargetSelector.cpp
+Private/Enemies/BSSeparation.cpp
+Private/Combat/BSHitGeometry.cpp
+Private/Tests/BSEnemyTargetingTest.cpp

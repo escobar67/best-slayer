@@ -305,7 +305,15 @@ namespace BSMenusTestUtil
 		P.BestLevel = 14;
 		P.BestTime = 724.f;
 		P.Pm = 610;
-		P.Recent = {TEXT("Victoire  ·  Le Fantassin  ·  12:04"), TEXT("Défaite  ·  Le Fantassin  ·  08:41"), TEXT("Victoire  ·  Le Fantassin  ·  13:20")};
+		P.Recent = {TEXT("Victoire  ·  Le Fantassin Consumé  ·  12:04"), TEXT("Défaite  ·  Le Fantassin Consumé  ·  08:41"), TEXT("Victoire  ·  Le Fantassin Consumé  ·  13:20")};
+		P.RecentInfo = {TEXT("23/12/2026  ·  niv. 14"), TEXT("22/12/2026  ·  niv. 9"), TEXT("20/12/2026  ·  niv. 13")};
+		P.Damage = 1284310;
+		P.Played = 14520.0;
+		P.Title = TEXT("Recrue de la Cour");
+		P.bHasTitles = true;
+		P.Unlocks = {TEXT("titre «\u00A0Sans filet\u00A0»"), TEXT("héros Demain-9"), TEXT("titre «\u00A0Recrue de la Cour\u00A0»")};
+		P.Objectives = {{TEXT("win_fantassin"), TEXT("Gagner avec le Fantassin"), 40}, {TEXT("streak_30"), TEXT("Enchaîner une série de 30 éliminations"), 25}, {TEXT("boss_fast"), TEXT("Vaincre un boss en moins de 60 s"), 30}};
+		P.Heroes = {{TEXT("Le Fantassin Consumé"), 14, 6, 724.f, 14}, {TEXT("Brèche"), 5, 2, 801.f, 12}, {TEXT("Demain-9"), 3, 1, 955.f, 11}, {TEXT("Sévère"), 1, 0, 0.f, 6}};
 		P.RecentRuns.Add(FBSMenuLaunch());
 		P.RecentRuns.Add(FBSMenuLaunch());
 		P.RecentRuns[0].SeedText = BSMenuSeed::Encode(481516);
@@ -2172,6 +2180,38 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 	Records.Resize(1920.f);
 	Wait(Records, 1.5f);
 	BS_TRUE("records lisibles", PaintFlaws(Records, "hub_records").IsEmpty());
+	{
+		FBSMenuRecords Book(Slice(), Profile());
+		Book.Resize(1920.f);
+		Wait(Book, 1.f);
+		{
+			FRecorder Seen(1920.f);
+			Book.Paint(Seen);
+			BS_TRUE("objectifs du profil, pas les premiers du jeu", Seen.HasText(TEXT("Gagner avec le Fantassin")) && !Seen.HasText(TEXT("Remporter une partie")));
+			BS_TRUE("date et titre", Seen.HasText(TEXT("23/12/2026")) && Seen.HasText(TEXT("Recrue de la Cour")));
+		}
+		const FBSMenuRect Swap = Book.GetPage().Find(TEXT("next_title"))->Rect;
+		Book.PointerDown({Swap.X + 5.f, Swap.Y + 5.f});
+		BS_TRUE("changement de titre demandé", Book.HasEvent(TEXT("next_title")));
+		FBSMenuProfile Bare = Profile();
+		Bare.Title = FString();
+		Book.SetProfile(Bare);
+		BS_TRUE("focus gardé", Book.GetPage().FocusId() == FString(TEXT("next_title")));
+		Book.Input(EBSMenuInput::NextTab);
+		Wait(Book, 1.f);
+		BS_TRUE("statistiques lisibles", Book.GetTab() == 1 && PaintFlaws(Book, "hub_records_stats").IsEmpty());
+		FRecorder Figures(1920.f);
+		Book.Paint(Figures);
+		BS_TRUE("chiffres du profil", Figures.HasText(TEXT("Abandons")) && Figures.HasText(TEXT("Taux de victoire")) && Figures.HasText(TEXT("Sévère")));
+		FBSMenuProfile Fresh;
+		Fresh.Objectives = Profile().Objectives; // la première partie a déjà ses objectifs
+		FBSMenuRecords Empty(Slice(), Fresh);
+		Empty.Resize(1920.f);
+		Wait(Empty, 1.f);
+		BS_TRUE("profil neuf lisible", PaintFlaws(Empty, "hub_records_neuf").IsEmpty() && Empty.GetPage().Find(TEXT("next_title")) == nullptr);
+		Empty.Input(EBSMenuInput::PrevTab);
+		BS_TRUE("statistiques vides lisibles", PaintFlaws(Empty, "hub_records_stats_neuf").IsEmpty());
+	}
 	// Historique : la graine se copie ou se rejoue ; une ancienne ligne sans graine n'a pas de bouton
 	BS_TRUE("ligne sans graine", Records.GetPage().Find(TEXT("replay:2")) == nullptr);
 	const FBSMenuRect Copy = Records.GetPage().Find(TEXT("copy:1"))->Rect;

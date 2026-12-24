@@ -158,6 +158,9 @@ bool FBSHudDataLoader::Parse(const TSharedPtr<FJsonObject>& Hud, const TSharedPt
 	Boss.Num(TEXT("marker_burst_s"), Out.BossMarkerBurstS);
 	Boss.Num(TEXT("low_ratio"), Out.BossLowRatio);
 	Boss.Num(TEXT("low_pulse_hz"), Out.BossLowPulseHz);
+	Boss.Num(TEXT("guard_hatch_px"), Out.BossGuardHatchPx);
+	Boss.Num(TEXT("guard_fade_s"), Out.BossGuardFadeS);
+	Boss.Num(TEXT("guard_open_flash_s"), Out.BossGuardOpenS);
 
 	FHudReader Stagger = H.Child(TEXT("boss_stagger"));
 	Stagger.Num(TEXT("width_px"), Out.StaggerWidthPx);

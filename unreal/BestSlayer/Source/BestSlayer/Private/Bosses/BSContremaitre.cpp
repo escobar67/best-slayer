@@ -341,16 +341,8 @@ void ABSContremaitre::TickHook(float Dt)
 		const float Range = CtmM(AttackNumber(CtmHook, TEXT("range"), 14.f));
 		const FVector Before = HookFrom + HookDir * HookDist;
 		HookDist = FMath::Min(HookDist + CtmM(AttackNumber(CtmHook, TEXT("speed"), 30.f)) * Dt, Range);
-		FVector After = HookFrom + HookDir * HookDist;
-		// Le crochet se plante dans le décor qu'il rencontre : un pilier ou une caisse protège du grappin.
-		FHitResult Wall;
-		FCollisionQueryParams WallParams(SCENE_QUERY_STAT(BSHookWall), false, this);
-		const bool bWall = GetWorld()->LineTraceSingleByObjectType(Wall, Before, After, FCollisionObjectQueryParams(ECC_WorldStatic), WallParams);
-		if (bWall)
-		{
-			After = Wall.ImpactPoint;
-			HookDist = FVector::Dist(HookFrom, After);
-		}
+		// Le crochet traverse le décor (contremaitre.gd) : il frappe tout le couloir annoncé, derrière un pilier aussi
+		const FVector After = HookFrom + HookDir * HookDist;
 		HookPoint = After;
 		const float HalfW = CtmM(AttackNumber(CtmHook, TEXT("width"), 1.4f)) * 0.5f;
 		for (AActor* Hero : LivingHeroes())
@@ -365,7 +357,7 @@ void ABSContremaitre::TickHook(float Dt)
 				return;
 			}
 		}
-		if (bWall || HookDist >= Range)
+		if (HookDist >= Range)
 		{
 			SetHookStep(EBSHookStep::Anchored); // clang sec du crochet planté (son dans le Blueprint)
 		}

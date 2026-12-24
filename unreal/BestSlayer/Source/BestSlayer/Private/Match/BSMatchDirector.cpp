@@ -249,6 +249,8 @@ bool ABSMatchDirector::TryStart()
 		Finale.WindowS = Feel.NumberOr(TEXT("last_kill.window_s"), Finale.WindowS);
 		Finale.StopMs = Feel.NumberOr(TEXT("last_kill.hitstop_ms"), Finale.StopMs);
 		Finale.Trauma = Feel.NumberOr(TEXT("last_kill.trauma"), Finale.Trauma);
+		Finale.AllyShare = Feel.NumberOr(TEXT("last_kill.ally_share"), Finale.AllyShare);
+		Finale.KickM = Feel.NumberOr(TEXT("shake.kick.finisher_m"), Finale.KickM);
 		Finale.BurstS = Feel.NumberOr(TEXT("last_kill.ground_s"), Finale.BurstS);
 		const auto Beat = [&Feel](const TCHAR* Moment, FBossBeat& Out)
 		{
@@ -438,7 +440,7 @@ void ABSMatchDirector::ReadEnemies(FBSMatchWorldInput& World)
 {
 	// Recompté à chaque pas : un groupe sorti au pas d'avant doit déjà retenir la vague
 	const int32 Wave = Run->GetFlow().GetWave();
-	World.AliveTotal = Twins.Num();
+	World.AliveTotal = 0;
 	for (const TWeakObjectPtr<ABSBossBase>& B : Bosses) { World.AliveTotal += B.IsValid() && !B->IsDead() ? 1 : 0; }
 	World.AliveInWave = 0;
 	for (int32 i = Enemies.Num() - 1; i >= 0; --i)
@@ -467,11 +469,18 @@ void ABSMatchDirector::PlayFinale()
 		return;
 	}
 	LastKillAt = -1.0;
-	Freeze(Finale.StopMs);
-	if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(Finale.Trauma); }
-	if (UBSMatchHeroRig* R = Rig.Get()) { R->RumbleBy(Finale.Trauma); }
+	// Vidée par un allié : une part de la secousse, ni arrêt sur image ni coup de caméra (`feedback_service.gd > wave_finale`)
+	const bool bMine = LastKillSlot == MatchSlot;
+	const float Trauma = Finale.Trauma * (bMine ? 1.f : Finale.AllyShare);
+	if (bMine) { Freeze(Finale.StopMs); }
+	if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>())
+	{
+		Stage->AddShake(Trauma);
+		if (bMine) { Stage->AddKick(Finale.KickM, LastKillFeet); }
+	}
+	if (UBSMatchHeroRig* R = Rig.Get()) { R->RumbleBy(Trauma); }
 	ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Finale, LastKillFeet, 0.f, Finale.BurstS);
-	TeamSound(TEXT("wall_slam"), true, LastKillFeet, true, Finale.Trauma);
+	TeamSound(TEXT("wall_slam"), true, LastKillFeet, true, Finale.Trauma * (bMine ? Finale.AllyShare : 1.f)); // l'inverse, vu des alliés
 }
 
 void ABSMatchDirector::Freeze(float StopMs)
@@ -664,7 +673,6 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	}
 	TickMutators(DeltaSeconds);
 	TickResume(DeltaSeconds);
-	TickTwins(DeltaSeconds);
 	WatchBoss();
 	FollowBoss();
 	RefreshMarks();
@@ -754,7 +762,7 @@ void ABSMatchDirector::WatchBoss()
 		{
 			Bosses.RemoveAt(i);
 			BossSeen.RemoveAt(i);
-			bBossUp = Bosses.Num() > 0 || Twins.Num() > 0;
+			bBossUp = Bosses.Num() > 0;
 			if (!Boss.IsValid() && Bosses.Num() > 0) { Boss = Bosses[0]; }
 			UE_LOG(LogBestSlayer, Error, TEXT("Partie : un boss a disparu sans être vaincu"));
 			Run->NoteBossMissing();
@@ -829,6 +837,7 @@ void ABSMatchDirector::PlayMatchEvents()
 {
 	for (const FBSMatchEvent& E : Run->TakeMatchEvents())
 	{
+		if (E.Kind == EBSMatchEventKind::HeroRevived) { TeamSound(TEXT("coop_revive"), true, FloorAt(E.Pos), true); }
 		if (E.Kind == EBSMatchEventKind::HeroDown || E.Kind == EBSMatchEventKind::HeroRespawn || E.Kind == EBSMatchEventKind::HeroRevived)
 		{
 			if (E.Slot != MatchSlot)
@@ -891,8 +900,8 @@ void ABSMatchDirector::PlayWaveEvents()
 	for (const FBSMatchBossOrder& Order : Run->TakeBossOrders())
 	{
 		if (bFinished) { continue; }
-		if (Order.bTwin) { Twins.Add(Order); }
-		else { SpawnBoss(Order); }
+		SpawnBoss(Order);
+		if (Order.bTwin) { Say(TEXT("Ils sont deux"), TEXT("Un second boss entre dans l'arène"), MatchSayCopper, true); }
 	}
 }
 
@@ -958,6 +967,7 @@ void ABSMatchDirector::PlayWaveEvent(const FBSWaveEvent& E)
 			Entry.Group = E.GroupId;
 			Entry.Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, FloorAt(Order.At), static_cast<float>(Order.AISeed % 360), static_cast<float>(E.MarkerSeconds), Run->GetFlow().IsRiftWave(),
 				Order.Entry.bElite ? static_cast<float>(Run->GetFlow().GetTables().MarkerEliteScale) : 1.f);
+			if (Entry.Mark.IsValid()) { Entry.Mark->Announce(Order.Entry.TypeId); }
 			Marks.Add(Entry);
 		}
 		if (E.bWithSound && E.Points.Num() > 0) { TeamSound(TEXT("match.group_spawn"), false, FloorAt(E.Points[0]), true); }
@@ -1089,7 +1099,7 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 	{
 		Spawned->IntroTimeOverride = Data->GetData().Slice.BossIntroTime; // entrée par la porte de forge, comme la partie courte
 	}
-	if (Order.bTwin) { Spawned->IntroTimeOverride = 0.f; }
+	if (Order.bTwin) { Spawned->Tags.Add(UBSBossStage::TwinTag); } // il sort de terre : la porte et la caméra restent au premier
 	Spawned->bFinalBoss = Order.bFinal;
 	Spawned->TeamSize = TeamSize();
 	Spawned->bAllowPhaseTimer = false; // éteint aussi en partie complète : choix de Juan David (unreal/DECISIONS.md, D-01)
@@ -1108,17 +1118,11 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 	BossSeen.Add(FBossSeen());
 	bBossUp = true;
 	BossId = Order.Id;
+	BossXpScale = Order.XpScale;
 	Spawned->FinishSpawning(Xf);
-	if (Order.bTwin)
-	{
-		// Pas d'entrée : la mise en scène (caméra, porte, carte-titre) reste au premier. Le Recycleur et l'Astrarique
-		// rallongent une entrée trop courte à leur naissance : elle est remise à zéro, et passée tout de suite.
-		Spawned->IntroTimeOverride = 0.f;
-		Spawned->StepBoss(static_cast<float>(FBSMatchRun::StepSeconds));
-	}
 	OnBossSpawned.Broadcast(Spawned);
 	const FString Arrival = BossJson.TextOr(Order.Id + TEXT(".arrival.style"), FString());
-	if (Order.bTwin || Arrival.IsEmpty() || !UBSBossStage::IsStagingOn())
+	if (Arrival.IsEmpty() || !UBSBossStage::IsStagingOn())
 	{
 		// UBSBossStage met en scène la porte, le saut, la Faille et la sortie de terre ; sans mise en scène, le boss perce l'arène dans une gerbe d'éclats
 		if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, Feet, Look.Rotation().Yaw + 35.f, 0.f, false, MatchBossMarkScale)) { Mark->Leave(1.4f); }
@@ -1139,7 +1143,7 @@ void ABSMatchDirector::HandleBossDied()
 		Boss = Bosses[At];
 		Bosses.RemoveAt(At);
 		BossSeen.RemoveAt(At);
-		bBossUp = Bosses.Num() > 0 || Twins.Num() > 0;
+		bBossUp = Bosses.Num() > 0;
 		bQuietDeath = bBossUp;
 		CorpseHits.Reset();
 		ChimeAt = -1.f;
@@ -1161,7 +1165,7 @@ void ABSMatchDirector::HandleBossDied()
 		if (bQuietDeath)
 		{
 			Run->NoteBossKilled(Winner);
-			if (UBSProgressionSubsystem* Purse = Progress.Get()) { Purse->DropXp(CorpseAt, BossJson.IntOr(BossId + TEXT(".xp"), 0)); }
+			if (UBSProgressionSubsystem* Purse = Progress.Get()) { Purse->DropXp(CorpseAt, BossJson.IntOr(BossId + TEXT(".xp"), 0) * BossXpScale); }
 			if (Corpse.IsValid()) { Corpse->Destroy(); }
 			Corpse = Boss;
 			if (Bosses.Num() > 0) { Boss = Bosses[0]; }
@@ -1215,7 +1219,12 @@ void ABSMatchDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 		Run->NoteEnemyKilled(Winner);
 		LastKillAt = GetWorld()->GetTimeSeconds();
 		LastKillFeet = Feet;
+		LastKillSlot = Winner;
 		HealOnKill(Winner);
+	}
+	else if (Enemy->GetHealth() <= 0.f)
+	{
+		Run->NoteEnemyKilled(0); // tué par un Pétard sans héros derrière : l'équipe le compte, personne n'en a le mérite
 	}
 	const UBSWaveSpawnInfo* Info = UBSWaveSpawnInfo::Of(Enemy);
 	UBSProgressionSubsystem* P = Progress.Get();
@@ -1255,7 +1264,6 @@ void ABSMatchDirector::Finish()
 	{
 		if (Up.IsValid() && !Up->IsDead()) { Up->CustomTimeDilation = 0.f; }
 	}
-	Twins.Reset();
 	BSWaveWorld::ClearHazards(GetWorld());
 	if (UBSMatchHeroRig* R = Rig.Get())
 	{
@@ -1583,9 +1591,10 @@ TArray<FBSItemDef> ABSMatchDirector::DrawMerchantItems(int32 Slot, const FString
 	return P ? P->RollStock(Slot, Rng, Count, MinRarity) : TArray<FBSItemDef>();
 }
 
-void ABSMatchDirector::GiveItem(int32 Slot, const FBSItemDef& Item)
+bool ABSMatchDirector::GiveItem(int32 Slot, const FBSItemDef& Item)
 {
-	if (FBSRunProgression* P = Progress.IsValid() ? Progress->GetRun() : nullptr) { P->GiveItem(Slot, Item); }
+	FBSRunProgression* P = Progress.IsValid() ? Progress->GetRun() : nullptr;
+	return P && P->GiveItem(Slot, Item);
 }
 
 TArray<FBSResourceAmount> ABSMatchDirector::RollChest(int32 Wave, int32 Slot)
@@ -1605,7 +1614,7 @@ void ABSMatchDirector::RewardMidBoss(int32 Wave)
 	if (P && Boss.IsValid())
 	{
 		const FVector Feet = Boss->GetActorLocation() - FVector(0.f, 0.f, Boss->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
-		P->DropForBoss(Feet, BossJson.IntOr(BossId + TEXT(".xp"), 0), Wave);
+		P->DropForBoss(Feet, BossJson.IntOr(BossId + TEXT(".xp"), 0) * BossXpScale, Wave);
 	}
 }
 

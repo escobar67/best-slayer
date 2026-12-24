@@ -9,6 +9,7 @@
 #include "Enemies/BSEnemyFx.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Vfx/BSAaaWorld.h"
+#include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxWorld.h"
 
 // Valeurs : enemies.json > types > <id>, lues par les FromData des cerveaux (BSEnemyBrains.h) ; les valeurs par défaut
@@ -140,7 +141,7 @@ void ABSTank::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow,
 			Announce(**It);
 		}
 	}
-	BSEnemyFx::SlamCone(Glow, ConeFloor, Feet, Forward(), SlamReachCm(), GetSlamHalfAngleDeg(), GetSlamProgress(), AIClock(), TelegraphColor, EnergyRef,
+	BSEnemyFx::SlamCone(Glow, ConeFloor, Feet, Forward(), SlamReachCm(), GetSlamHalfAngleDeg(), GetSlamProgress(), AIClock(), BSVfxDanger::Seen(TelegraphColor), EnergyRef,
 		BSEnemyFx::ShareCones(Cones, 0));
 }
 

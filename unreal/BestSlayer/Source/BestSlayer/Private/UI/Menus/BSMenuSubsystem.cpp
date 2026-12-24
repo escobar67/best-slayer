@@ -832,7 +832,11 @@ void UBSMenuSubsystem::Open(EBSMenuScreenKind Kind)
 		break;
 	}
 	case EBSMenuScreenKind::Credits: Push(Kind, MakeShared<FBSMenuCredits>(Catalog)); break;
-	case EBSMenuScreenKind::Records: Push(Kind, MakeShared<FBSMenuRecords>(Catalog, Profile)); break;
+	case EBSMenuScreenKind::Records:
+		// Relu à chaque ouverture : une partie a pu accomplir un objectif ou gagner un titre depuis
+		Profile = BSMenuDataLoader::LoadProfile();
+		Push(Kind, MakeShared<FBSMenuRecords>(Catalog, Profile));
+		break;
 	case EBSMenuScreenKind::Guide: Push(Kind, MakeShared<FBSMenuGuide>(Catalog, HeroId(), Overlay.IsValid() && Overlay->Workshop.IsOpen())); break;
 	case EBSMenuScreenKind::Online: OpenOnline(); break;
 	case EBSMenuScreenKind::Reconnect: SetReconnect(true, 30.f); break;
@@ -1108,6 +1112,16 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 	else if (Id == TEXT("replay_run"))
 	{
 		ReplayRun(FCString::Atoi(*Event.Arg));
+	}
+	else if (Id == TEXT("next_title"))
+	{
+		UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
+		if (Kept != nullptr && Kind == EBSMenuScreenKind::Records && Stack.Num() > 0)
+		{
+			Kept->GetStore().EquipNextTitle();
+			Profile = BSMenuDataLoader::LoadProfile();
+			static_cast<FBSMenuRecords&>(*Stack.Last().Screen).SetProfile(Profile);
+		}
 	}
 	else if (Id == TEXT("copy_seed"))
 	{

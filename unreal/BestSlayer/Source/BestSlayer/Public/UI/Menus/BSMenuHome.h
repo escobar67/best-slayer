@@ -17,6 +17,17 @@ struct FBSMenuLaunch
 	int64 Seed = 0;
 };
 
+/** Ligne du tableau par héros (Records). */
+struct FBSMenuHeroRecord
+{
+	FString Name;
+	int32 Games = 0;
+	int32 Victories = 0;
+	/** Secondes ; 0 : aucune victoire. */
+	float BestTime = 0.f;
+	int32 BestLevel = 0;
+};
+
 /** Ce que l'accueil sait du joueur (profil, dernière partie choisie). */
 struct FBSMenuProfile
 {
@@ -29,8 +40,22 @@ struct FBSMenuProfile
 	/** Secondes ; 0 : aucun record. */
 	float BestTime = 0.f;
 	int32 Pm = 0;
+	int64 Damage = 0;
+	/** Temps de jeu (s). */
+	double Played = 0.0;
+	/** Héros joués, du plus au moins joué. */
+	TArray<FBSMenuHeroRecord> Heroes;
+	/** Objectifs de maîtrise en cours : les seuls qui rapportent. */
+	TArray<FBSMenuObjective> Objectives;
+	/** Titre porté (vide : aucun), et s'il y en a au moins un à porter. */
+	FString Title;
+	bool bHasTitles = false;
+	/** « titre « Recrue de la Cour » », le plus récent d'abord. */
+	TArray<FString> Unlocks;
 	/** Derniers résultats, le plus récent d'abord (« Victoire  ·  Fantassin  ·  12:04 »). */
 	TArray<FString> Recent;
+	/** Date et niveau de chaque ligne de Recent (« 23/12/2026  ·  niv. 14 »). */
+	TArray<FString> RecentInfo;
 	/** Partie de chaque ligne de Recent, pour la rejouer à l'identique ; SeedText vide : graine inconnue (ancienne ligne). */
 	TArray<FBSMenuLaunch> RecentRuns;
 	/** Partie suspendue à reprendre (vide : aucune). */

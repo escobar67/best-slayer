@@ -18,9 +18,6 @@
 namespace
 {
 	constexpr int32 MatchBuildSlot = 1;
-	/** Annonce au sol du jumeau avant qu'il surgisse (s). */
-	constexpr float MatchTwinWarnS = 1.2f;
-	constexpr float MatchTwinMarkScale = 3.6f;
 	/** La barre passe à l'autre boss quand le joueur ne touche plus celui qu'elle montre depuis ce temps (s). */
 	constexpr double MatchBossHoldS = 2.0;
 	constexpr float MatchGainShake = 0.5f;
@@ -134,39 +131,6 @@ void ABSMatchDirector::HealOnKill(int32 Slot)
 }
 
 // --- Double Boss ----------------------------------------------------------------------------------------------------
-
-void ABSMatchDirector::TickTwins(float Dt)
-{
-	if (Twins.Num() == 0 || bFinished)
-	{
-		return;
-	}
-	if (TwinIn < 0.f)
-	{
-		// L'entrée du premier garde la scène pour elle
-		if (Boss.IsValid() && Boss->GetBossState() == EBSBossState::Intro)
-		{
-			return;
-		}
-		TwinIn = MatchTwinWarnS;
-		const FVector Feet = FloorAt(Twins[0].At);
-		ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, Feet, static_cast<float>(Twins[0].AISeed % 360), MatchTwinWarnS, false, MatchTwinMarkScale);
-		Say(TEXT("Ils sont deux"), TEXT("Un second boss entre dans l'arène"), MatchThreatColor(1), true);
-		TeamSound(TEXT("match.group_spawn"), false, Feet, true);
-		return;
-	}
-	TwinIn -= Dt;
-	if (TwinIn > 0.f)
-	{
-		return;
-	}
-	TwinIn = -1.f;
-	const FBSMatchBossOrder Order = Twins[0];
-	Twins.RemoveAt(0);
-	SpawnBoss(Order);
-	if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(RevealBeat.Shake * 0.7f); }
-	if (UBSMatchHeroRig* R = Rig.Get()) { R->RumbleBy(RevealBeat.Shake * 0.7f); }
-}
 
 void ABSMatchDirector::FollowBoss()
 {

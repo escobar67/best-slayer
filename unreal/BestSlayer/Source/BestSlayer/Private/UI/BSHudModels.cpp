@@ -273,6 +273,32 @@ void FBSBossBarModel::Start(const TArray<float>& Thresholds, float IntroS, float
 	HoldLeft = 0.f;
 	SinceHit = 1.0e9f;
 	PhaseNum = 1;
+	bGuardClosed = false;
+	GuardShown = 0.f;
+	OpenLeft = 0.f;
+}
+
+FString FBSBossBarModel::GuardLabel() const
+{
+	if (OpenLeft > 0.f)
+	{
+		return TEXT("OUVERTE ! FRAPPE");
+	}
+	if (GuardShown <= 0.01f)
+	{
+		return FString();
+	}
+	// Écrit à la française, sans zéro en trop : 0,1
+	const int32 Hundredths = FMath::RoundToInt(FMath::Clamp(GuardMult, 0.f, 1.f) * 100.f);
+	FString Label = TEXT("PROTÉGÉE · DÉGÂTS ×");
+	Label += FString::FromInt(Hundredths / 100);
+	if (Hundredths % 100 != 0)
+	{
+		Label += TEXT(",");
+		Label += FString::FromInt(Hundredths % 100 / 10);
+		if (Hundredths % 10 != 0) { Label += FString::FromInt(Hundredths % 10); }
+	}
+	return Label;
 }
 
 void FBSBossBarModel::Update(float Current, float Max, float Dt)
@@ -289,6 +315,13 @@ void FBSBossBarModel::Update(float Current, float Max, float Dt)
 	}
 	HealthRatio = R;
 	SinceHit += Dt;
+	OpenLeft = FMath::Max(OpenLeft - Dt, 0.f);
+	if (GuardShown > 0.5f && !bGuardClosed)
+	{
+		OpenLeft = Tuning.BossGuardOpenS; // il s'ouvre : la barre éclate, c'est le moment de frapper
+	}
+	const float GuardStep = Tuning.BossGuardFadeS > 0.f ? Dt / Tuning.BossGuardFadeS : 1.f;
+	GuardShown = FMath::Clamp(GuardShown + (bGuardClosed ? GuardStep : -GuardStep), 0.f, 1.f);
 	for (float& Age : BurstAge)
 	{
 		Age += Dt;
