@@ -1003,7 +1003,7 @@ bool FBSBrecheKit::HitOnce(uint64 Id, int32 Registry, const FImpact& Impact, con
 		|| Impact.Tag == TEXT("plunge") || Impact.Tag == TEXT("faille_ligne");
 	if (bStruck || bFirst)
 	{
-		ImpactFeel(Impact.Tag == TEXT("citadelle") ? EFeel::Ultimate : (bHeavy ? EFeel::Heavy : EFeel::Hit), Id);
+		ImpactFeel(Impact.Tag == TEXT("citadelle") ? EFeel::Ultimate : Impact.bTemper ? EFeel::Temper : (bHeavy ? EFeel::Heavy : EFeel::Hit), Id);
 	}
 	if (bStruck)
 	{
@@ -1028,6 +1028,12 @@ void FBSBrecheKit::ImpactFeel(EFeel Kind, uint64 Id)
 	{
 		Ms = Config.HitstopUltimateMs;
 		Shake = Config.ShakeUltimate;
+		Kick = Config.KickFinisherM;
+	}
+	else if (Kind == EFeel::Temper)
+	{
+		Ms = Config.HitstopTemperMs;
+		Shake = Config.ShakeTemper;
 		Kick = Config.KickFinisherM;
 	}
 	else if (Kind == EFeel::Heavy)

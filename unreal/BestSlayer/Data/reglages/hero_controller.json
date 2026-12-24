@@ -1,5 +1,5 @@
 {
-  "_doc": "input : une seule mémoire d'appui pour les cinq gestes. rebound : fenêtre du clic juste après l'impact (ticks), crans de chaleur. aim.step : pas d'attaque vers la cible.",
+  "_doc": "input : une seule mémoire d'appui pour les cinq gestes. rebound : fenêtre du clic juste après l'impact (ticks), crans de chaleur (gagnés si le coup touche). aim.step : pas d'attaque vers la cible.",
   "_nouveau": [
     "input.memory_ticks",
     "input.early_release_attack",

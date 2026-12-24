@@ -931,8 +931,8 @@ void FBSDemain9Kit::DealHits(int32 K, int32 N, IBSHeroWorld& World)
 		// Paliers de force de frappe : finisher > critique > coup
 		if (bFinisher)
 		{
-			Feedback.Stop(Config.HitstopFinisherMs);
-			Feedback.Shake(Config.ShakeFinisher);
+			Feedback.Stop(Body.Reflex.IsTempered() ? Config.HitstopTemperMs : Config.HitstopFinisherMs);
+			Feedback.Shake(Body.Reflex.IsTempered() ? Config.ShakeTemper : Config.ShakeFinisher);
 			if (HitCount > 0) { Feedback.Kick(Config.KickFinisherM, AttackDirection); }
 		}
 		else if (bAnyCrit)
@@ -1901,7 +1901,7 @@ void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 	if (bMarkedHit)
 	{
 		// Le retour qui récolte une marque pèse comme un coup lourd (unreal/DECISIONS.md, D-07) ; Godot n'y met rien
-		Feedback.Stop(bMarkedCrit ? Config.HitstopCritMs : Config.HitstopHeavyMs);
+		Feedback.Stop(bMarkedCrit ? Config.HitstopHeavyCritMs : Config.HitstopHeavyMs);
 		Feedback.Shake(Config.ShakeFinisher);
 		Feedback.Kick(Config.KickFinisherM, FacingDir);
 		RefundDashCooldown(Stat(TEXT("runner_dash_refund"), 0.f));

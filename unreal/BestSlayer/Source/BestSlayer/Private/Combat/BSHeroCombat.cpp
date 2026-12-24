@@ -730,8 +730,8 @@ FBSHitFeedback FBSHeroCombat::ReportHits(EBSHitSource Source, int32 Count, bool 
 	Reflex.SwingTouched(Reflex.CurrentSwing());
 	if (IsFinisher())
 	{
-		Fb.HitstopMs = Config.HitstopFinisherMs;
-		Fb.Trauma = Config.ShakeFinisher;
+		Fb.HitstopMs = Reflex.IsTempered() ? Config.HitstopTemperMs : Config.HitstopFinisherMs;
+		Fb.Trauma = Reflex.IsTempered() ? Config.ShakeTemper : Config.ShakeFinisher;
 		Fb.KickM = Config.KickFinisherM;
 	}
 	else if (bAnyCrit)

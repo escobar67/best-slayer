@@ -124,6 +124,9 @@ struct BESTSLAYER_API FBSCombatConfig
 	int32 HitstopHeavyMs = 0;
 	int32 HitstopCritMs = 0;
 	int32 HitstopFinisherMs = 0;
+	/** Trempe (finisher à chaleur pleine) ; sans réglage, celui du finisher. */
+	int32 HitstopTemperMs = 0;
+	float ShakeTemper = 0.f;
 	/** Critique d'un coup lourd (percée, Estoc) ; sans réglage, celui des critiques. */
 	int32 HitstopHeavyCritMs = 0;
 	FBSImpactTuning Impact;

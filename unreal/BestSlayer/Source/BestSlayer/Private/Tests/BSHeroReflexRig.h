@@ -196,6 +196,7 @@ namespace BSReflexRig
 			C.HitstopCritMs = Feedback.IntOr("hitstop_ms.crit", 0);
 			C.HitstopHeavyCritMs = Feedback.IntOr("hitstop_ms.heavy_crit", C.HitstopCritMs);
 			C.HitstopFinisherMs = Feedback.IntOr("hitstop_ms.finisher", 0);
+			C.HitstopTemperMs = Feedback.IntOr("hitstop_ms.temper", C.HitstopFinisherMs);
 			C.Reflex.Read([&](const TCHAR* Path, float D) { return Controller.NumberOr(Path, D); }, [&](const TCHAR* Path, float D) { return Hero.NumberOr(Path, D); });
 			Combat.Configure(C);
 			FBSFantassinConfig K;

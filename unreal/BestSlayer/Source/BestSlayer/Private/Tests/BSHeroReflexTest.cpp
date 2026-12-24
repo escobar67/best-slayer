@@ -446,7 +446,7 @@ BS_TEST(FBSReflexDashStrikeTest, "BestSlayer.Reponse.PerceeEngagee")
 		std::printf("  %s : percée protégée %d / %d ticks avant, %d / %d après, %d / %d après une esquive lue\n", NameOf(W),
 			Safe[0], Long[0], Safe[1], Long[1], Safe[2], Long[2]);
 		BS_EQ("Avant : intouchable tout du long", Safe[0], Long[0]);
-		BS_TRUE("Après : le départ reste sûr, la fin s'expose", Safe[1] >= 3 && Safe[1] <= Long[1] / 2);
+		BS_TRUE("Après : le départ reste sûr, la fin s'expose", Safe[1] == 4 && Safe[1] <= Long[1] / 2);
 		BS_EQ("L'esquive lue garde la percée entière", Safe[2], Long[2]);
 	}
 	BS_PASS;
@@ -547,6 +547,47 @@ BS_TEST(FBSReflexEmptyAirTest, "BestSlayer.Reponse.LeVideNeChauffePas")
 	BS_TRUE("Arme pleine", R.IsHot());
 	R.ShiftHeat(-9);
 	BS_EQ("Plancher", R.GetHeat(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSReflexTemperWeightTest, "BestSlayer.Reponse.LaTrempePeseLePlus")
+{
+	for (int32 W = 0; W < HeroCount; ++W)
+	{
+		const auto H = Make(W, true);
+		H->AddTarget(FVector(RangeOf(W), 0, 0), 0.9f);
+		int32 Plain = 0;
+		int32 Hot = 0;
+		bool bHotSwing = false;
+		int32 Tagged = 0;
+		// D'abord marteler (finishers ordinaires), puis jouer au rythme (Trempes)
+		for (int32 T = 0; T < 900; ++T)
+		{
+			const int32 Since = H->Reflex().TicksSinceStrike();
+			H->Keys.bAttack = T < 400 ? T % 7 == 0 : Since == 4 || (!H->IsAttacking() && T % 30 == 0);
+			H->Step();
+			H->Pos.X = 0.0;
+			if (H->CountSaid(EBSHeroReflexKind::Temper) > Tagged) { ++Tagged; bHotSwing = true; }
+			for (const int32 Ms : H->Freezes)
+			{
+				if (bHotSwing) { Hot = FMath::Max(Hot, Ms); } else { Plain = FMath::Max(Plain, Ms); }
+			}
+			if (!H->IsAttacking()) { bHotSwing = false; }
+		}
+		const float Shake = H->Feedback.NumberOr("shake.temper", 0.f);
+		std::printf("  %s : arrêt demandé, finisher %d ms, Trempe %d ms ; secousse de la Trempe %.2f\n", NameOf(W), Plain, Hot, Shake);
+		BS_TRUE("La Trempe est sortie", Tagged >= 2);
+		BS_TRUE("Elle fige plus longtemps que tout le reste du combo", Hot >= Plain + 20);
+		BS_TRUE("Et secoue plus fort qu'un finisher", Shake > H->Feedback.NumberOr("shake.finisher", H->Feedback.NumberOr("shake.heavy", 1.f)));
+	}
+	// Elle doit aussi passer le plafond des arrêts, entière
+	const FBSFlatJson F = File("feedback.json", true);
+	FBSImpactTuning Impact;
+	Impact.Read([&](const TCHAR* Path, float D) { return F.NumberOr(Path, D); });
+	FBSHitstopModel Stop(160);
+	Stop.Tiers = Impact.Tiers;
+	for (int64 T = 0; T < 600; T += 100) { Stop.Request(T, F.IntOr("hitstop_ms.hit", 0)); }
+	BS_EQ("La Trempe passe en entier derrière trois coups légers", Stop.Request(700, F.IntOr("hitstop_ms.temper", 0)), F.IntOr("hitstop_ms.temper", 0));
 	BS_PASS;
 }
 

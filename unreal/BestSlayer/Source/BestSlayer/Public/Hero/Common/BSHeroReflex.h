@@ -304,7 +304,7 @@ public:
 	/** Percée, vue après son tick : les DashStrikeGuardTicks premiers sont protégés, toute la ruée si elle suit une esquive lue. */
 	bool GuardsDashStrike(int32 TicksLeft, int32 TicksTotal, bool bReadDodged) const
 	{
-		return TicksLeft > 0 && (Config.DashStrikeGuardTicks < 0 || bReadDodged || TicksTotal - TicksLeft < Config.DashStrikeGuardTicks);
+		return TicksLeft > 0 && (Config.DashStrikeGuardTicks < 0 || bReadDodged || TicksTotal - TicksLeft <= Config.DashStrikeGuardTicks);
 	}
 
 	/** Annonces depuis le dernier appel, dans l'ordre. */

@@ -411,7 +411,7 @@ private:
 		FVector Center = FVector(0, 0, 0);
 		FVector Dir = FVector(1, 0, 0);
 	};
-	enum class EFeel : uint8 { Hit, Heavy, Ultimate };
+	enum class EFeel : uint8 { Hit, Heavy, Temper, Ultimate };
 
 	void ResetNow(bool bKeepTickEvents);
 	void TickInner(const FBSBrecheTickInput& In);

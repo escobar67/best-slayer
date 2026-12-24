@@ -252,7 +252,7 @@ void FBSSevereKit::Feel(uint64 Target, const FString& Kind, bool bCrit)
 		ShakeKey = TEXT("finisher");
 		Kick = TEXT("finisher");
 	}
-	else if (Tier == TEXT("ultimate"))
+	else if (Tier == TEXT("ultimate") || Tier == TEXT("temper"))
 	{
 		Kick = TEXT("finisher");
 	}
@@ -652,7 +652,7 @@ void FBSSevereKit::OnCrescentHit(uint64 Enemy, int32 Step, const FVector& Origin
 		{
 			Detonate(EnemyFeet, false, false, 1.f, TEXT("detonation_braise"));
 		}
-		Feel(Enemy, Step == 2 ? TEXT("heavy") : TEXT("projectile"), R.bCrit);
+		Feel(Enemy, Step != 2 ? TEXT("projectile") : bCrescentTemper ? TEXT("temper") : TEXT("heavy"), R.bCrit);
 		Sound(Config.Sounds.Impact, EnemyFeet);
 	}
 }

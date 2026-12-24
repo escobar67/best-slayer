@@ -2,6 +2,8 @@
   "_doc": "Gel court pour le coup léger, plein pour le coup fort. hitstop_tiers : dès strong_from_ms le gel dure toujours en entier ; budgets par seconde.",
   "_nouveau": [
     "hitstop_ms.heavy_crit",
+    "hitstop_ms.temper",
+    "shake.temper",
     "hitstop_tiers",
     "hitstop_freeze.punch_m",
     "shake.along"
@@ -13,7 +15,8 @@
     "heavy": 100,
     "heavy_crit": 120,
     "finisher": 115,
-    "ultimate": 130
+    "temper": 140,
+    "ultimate": 150
   },
   "hitstop_tiers": {
     "strong_from_ms": 80,
@@ -24,6 +27,7 @@
     "punch_m": 0.07
   },
   "shake": {
-    "along": 0.7
+    "along": 0.7,
+    "temper": 0.75
   }
 }

@@ -324,11 +324,13 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		bOk &= Ms.bOk;
 		F.Int(TEXT("hitstop_budget_ms_per_s"), Out.HitstopBudgetMsPerS);
 		Out.HitstopHeavyCritMs = FMath::RoundToInt(F.Tuned(TEXT("hitstop_ms.heavy_crit"), static_cast<float>(Out.HitstopCritMs)));
+		Out.HitstopTemperMs = FMath::RoundToInt(F.Tuned(TEXT("hitstop_ms.temper"), static_cast<float>(Out.HitstopFinisherMs)));
 		Out.Impact.Read([&F](const TCHAR* Path, float Default) { return F.Tuned(Path, Default); });
 		FCombatJsonReader Sh = F.Child(TEXT("shake"));
 		Sh.Num(TEXT("hit"), Out.ShakeHit);
 		Sh.Num(TEXT("crit"), Out.ShakeCrit);
 		Sh.Num(TEXT("finisher"), Out.ShakeFinisher);
+		Out.ShakeTemper = F.Tuned(TEXT("shake.temper"), Out.ShakeFinisher);
 		Sh.Num(TEXT("hurt"), Out.ShakeHurt);
 		FCombatJsonReader K = Sh.Child(TEXT("kick"));
 		K.Num(TEXT("light_m"), Out.KickLightM);
