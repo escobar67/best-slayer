@@ -1,0 +1,499 @@
+// « Le héros répond toujours, et le coup fort se sent » : les quatre héros avec les réglages d'Unreal (Data/reglages),
+// comparés aux données du jeu Godot. Cloud seulement : sur le PC, les tests tournent sans ces réglages.
+// Cloud : bash unreal/tools/cloud-tests/run.sh heros_reponse
+
+#include "BSTestMacros.h"
+
+#if defined(BS_CLOUD_TESTS)
+
+#include "BSHeroReflexRig.h"
+#include "Combat/BSFrameMotion.h"
+
+using namespace BSReflexRig;
+
+namespace BSReflexTestUtil
+{
+	using FAct = void (*)(FHero&);
+	using FSeen = bool (*)(const FHero&);
+
+	struct FGesture
+	{
+		const char* Name;
+		FAct Press;
+		FSeen Done;
+	};
+
+	inline const FGesture* Gestures()
+	{
+		static const FGesture All[5] = {
+			{"clic", [](FHero& H) { H.Keys.bAttack = true; }, [](const FHero& H) { return H.IsAttacking(); }},
+			{"compétence", [](FHero& H) { H.Keys.bSkill = true; }, [](const FHero& H) { return H.SkillSpent(); }},
+			{"ultime", [](FHero& H) { H.Keys.bUlt = true; }, [](const FHero& H) { return H.UltStarted(); }},
+			{"dash", [](FHero& H) { H.Keys.bDash = true; }, [](const FHero& H) { return H.IsDashing(); }},
+			{"saut", [](FHero& H) { H.Keys.bJump = true; }, [](const FHero& H) { return H.Vel.Z > 1.0; }},
+		};
+		return All;
+	}
+
+	/** Distance de combat : Sévère se bat au bout de ses croissants, les autres au contact. */
+	inline double RangeOf(int32 Which) { return Which == 1 ? 6.0 : 2.4; }
+
+	/** Étourdit le héros, attend qu'il reste Left ticks, appuie : le geste sort-il dès la fin ? */
+	inline bool AnswersAfterStagger(int32 Which, bool bTuned, int32 Gesture, int32 Left)
+	{
+		// Durée exacte de l'étourdissement, mesurée sur un héros témoin
+		int32 Length = 0;
+		{
+			const auto Probe = Make(Which, bTuned);
+			Probe->Run(5);
+			Probe->Hurt(20.f);
+			while (Probe->IsStaggered() && Length < 60) { Probe->Step(); ++Length; }
+		}
+		const auto H = Make(Which, bTuned);
+		H->FillUlt();
+		H->Run(5);
+		H->Hurt(20.f);
+		H->Run(Length - Left);
+		const FGesture& G = Gestures()[Gesture];
+		G.Press(*H);
+		for (int32 I = 0; I < Left + 3; ++I)
+		{
+			H->Step();
+			if (G.Done(*H)) { return true; }
+		}
+		return false;
+	}
+
+	/** Hasard fixe : mêmes appuis à chaque exécution. */
+	struct FDice
+	{
+		uint32 State;
+		int32 Next(int32 Low, int32 High)
+		{
+			State = State * 1664525u + 1013904223u;
+			return Low + static_cast<int32>((State >> 16) % static_cast<uint32>(High - Low + 1));
+		}
+	};
+
+	enum class EPlay { Mash, Rhythm, Lazy };
+
+	/** Dégâts par seconde contre une grosse cible immobile. bSkills : compétence dès qu'elle revient. */
+	inline double Dps(int32 Which, bool bTuned, EPlay Play, bool bSkills, uint32 Seed)
+	{
+		const auto H = Make(Which, bTuned);
+		H->AddTarget(FVector(RangeOf(Which), 0, 0), 0.9f);
+		FDice Dice{Seed};
+		int32 NextMash = 0;
+		int32 Due = 0;
+		int32 LastStrike = -1;
+		constexpr int32 Ticks = 60 * 90;
+		for (int32 T = 0; T < Ticks; ++T)
+		{
+			if (Play == EPlay::Mash)
+			{
+				if (T >= NextMash) { H->Keys.bAttack = true; NextMash = T + Dice.Next(6, 9); }
+			}
+			else
+			{
+				const int32 Since = H->Reflex().TicksSinceStrike();
+				// Humain : vise le milieu de la fenêtre, à ± 4 ticks près (67 ms), plus souvent proche que loin
+				if (Since == 0 && LastStrike != 0) { Due = T + (Play == EPlay::Rhythm ? 5 : 11) + (Dice.Next(-4, 4) + Dice.Next(-4, 4)) / 2; }
+				LastStrike = Since;
+				if (T == Due || (!H->IsAttacking() && T > Due + 20)) { H->Keys.bAttack = true; Due = FMath::Max(Due, T); }
+			}
+			if (bSkills && T % 30 == 0) { H->Keys.bSkill = true; }
+			H->Step();
+			H->Pos = FVector(0, 0, H->Pos.Z); // la cible recule d'autant : portée égale pour tous
+		}
+		return H->Dealt() * 60.0 / Ticks;
+	}
+	inline double MeanDps(int32 Which, bool bTuned, EPlay Play, bool bSkills = false)
+	{
+		return (Dps(Which, bTuned, Play, bSkills, 11) + Dps(Which, bTuned, Play, bSkills, 227) + Dps(Which, bTuned, Play, bSkills, 9001)) / 3.0;
+	}
+	inline const char* NameOf(int32 Which) { static const char* N[4] = {"Fantassin", "Sévère", "Demain-9", "Brèche"}; return N[Which]; }
+}
+
+using namespace BSReflexTestUtil;
+
+BS_TEST(FBSReflexStaggerTest, "BestSlayer.Reponse.AppuiPendantEtourdi")
+{
+	int32 Before = 0;
+	int32 After = 0;
+	for (int32 H = 0; H < HeroCount; ++H)
+	{
+		for (int32 G = 0; G < 5; ++G)
+		{
+			for (const int32 Left : {2, 6, 10})
+			{
+				Before += AnswersAfterStagger(H, false, G, Left) ? 1 : 0;
+				const bool bNow = AnswersAfterStagger(H, true, G, Left);
+				After += bNow ? 1 : 0;
+				if (!bNow) { std::printf("  sans réponse : %s, %s, %d ticks avant la fin\n", NameOf(H), Gestures()[G].Name, Left); }
+			}
+		}
+	}
+	std::printf("  Appuis pendant l'étourdissement qui répondent : %d / 60 avant, %d / 60 après\n", Before, After);
+	BS_EQ("Quatre héros, cinq gestes : tout répond", After, 60);
+	BS_TRUE("Le jeu de base en perdait", Before < 40);
+	BS_PASS;
+}
+
+BS_TEST(FBSReflexLastWinsTest, "BestSlayer.Reponse.DernierAppuiGagne")
+{
+	for (int32 W = 0; W < HeroCount; ++W)
+	{
+		const auto H = Make(W, true);
+		H->Run(5);
+		H->Hurt(20.f);
+		H->Run(8);
+		H->Keys.bAttack = true;
+		H->Step();
+		H->Keys.bJump = true;
+		H->Step();
+		bool bAttacked = false;
+		bool bJumped = false;
+		for (int32 I = 0; I < 14; ++I) { H->Step(); bAttacked |= H->IsAttacking(); bJumped |= H->Vel.Z > 1.0; }
+		BS_TRUE("Le saut, dernier appui, sort", bJumped);
+		BS_FALSE("Le clic d'avant est oublié", bAttacked);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSReflexCooldownTest, "BestSlayer.Reponse.DashEnFinDeRecharge")
+{
+	for (int32 W = 0; W < HeroCount; ++W)
+	{
+		for (const bool bEarly : {false, true})
+		{
+			const auto H = Make(W, true);
+			H->Keys.bDash = true;
+			H->Step();
+			BS_TRUE("Premier dash", H->IsDashing());
+			while (H->IsDashing() || H->DashCooldown() > (bEarly ? 25 : 9)) { H->Step(); }
+			H->Keys.bDash = true;
+			H->Step();
+			int32 Wait = 0;
+			while (!H->IsDashing() && Wait < 40) { H->Step(); ++Wait; }
+			if (bEarly) { BS_EQ("Appui bien trop tôt : pas de dash surprise", Wait, 40); }
+			else { BS_TRUE("Appui 9 ticks trop tôt : le dash part dès la recharge", Wait <= 10); }
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSReflexFinisherFreezeTest, "BestSlayer.Reponse.LeFinisherFigeToujours")
+{
+	for (int32 W = 0; W < HeroCount; ++W)
+	{
+		double Worst[2] = {1e9, 1e9};
+		double LightOverHeavy[2] = {0, 0};
+		for (const bool bTuned : {false, true})
+		{
+			const auto H = Make(W, bTuned);
+			H->AddTarget(FVector(RangeOf(W), 0, 0), 0.9f);
+			FBSHitstopModel Stop(H->Feedback.IntOr("hitstop_budget_ms_per_s", 160));
+			FBSImpactTuning Impact;
+			Impact.Read([&](const TCHAR* Path, float D) { return H->Feedback.NumberOr(Path, D); });
+			Stop.Tiers = Impact.Tiers;
+			const int32 Full = H->Feedback.IntOr("hitstop_ms.finisher", 0);
+			double Light = 0.0;
+			int32 Finishers = 0;
+			int32 Seen = 0;
+			for (int32 T = 0; T < 60 * 8; ++T)
+			{
+				if (T % 7 == 0) { H->Keys.bAttack = true; }
+				H->Step();
+				H->Pos = FVector(0, 0, 0);
+				const int64 Now = static_cast<int64>(T) * 1000 / 60;
+				const int32 Tagged = H->HitsTagged("finisher");
+				for (const int32 Ms : H->Freezes)
+				{
+					const int32 Got = Stop.Request(Now, Ms);
+					if (Tagged > Seen) { Worst[bTuned] = FMath::Min(Worst[bTuned], static_cast<double>(Stop.EndMs - Now)); ++Finishers; }
+					else { Light = FMath::Max(Light, static_cast<double>(Got)); }
+				}
+				Seen = Tagged;
+			}
+			LightOverHeavy[bTuned] = Light / Full;
+			BS_TRUE("Le combo boucle", Finishers >= 4);
+		}
+		std::printf("  %s : pire gel de finisher %.0f ms avant, %.0f ms après ; coup léger = %.0f %% du finisher avant, %.0f %% après\n",
+			NameOf(W), Worst[0], Worst[1], LightOverHeavy[0] * 100, LightOverHeavy[1] * 100);
+		BS_TRUE("Après : jamais raboté", Worst[1] >= 99.0);
+		BS_TRUE("Après : plus long que le pire d'avant", Worst[1] > Worst[0]);
+		BS_TRUE("Après : le coup léger pèse moins du tiers", LightOverHeavy[1] < 0.34);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSReflexBudgetTest, "BestSlayer.Reponse.BudgetDuGel")
+{
+	const FBSFlatJson F = File("feedback.json", true);
+	FBSImpactTuning Impact;
+	Impact.Read([&](const TCHAR* Path, float D) { return F.NumberOr(Path, D); });
+	FBSHitstopModel Stop(160);
+	Stop.Tiers = Impact.Tiers;
+	// Nuée : un coup léger tous les 50 ms pendant 1 s, puis un ultime
+	int32 Light = 0;
+	for (int64 T = 0; T < 1000; T += 50) { Light += Stop.Request(T, F.IntOr("hitstop_ms.hit", 0)); }
+	BS_TRUE("Coups légers plafonnés", Light <= Impact.Tiers.LightPerSMs);
+	BS_EQ("L'ultime passe en entier derrière une nuée de coups", Stop.Request(1000, F.IntOr("hitstop_ms.ultimate", 0)), F.IntOr("hitstop_ms.ultimate", 0));
+	// Pire cas : coups forts à la chaîne, jamais plus que le total par seconde
+	FBSHitstopModel Worst(160);
+	Worst.Tiers = Impact.Tiers;
+	int32 Sum = 0;
+	for (int64 T = 0; T < 1000; T += 150) { Sum += Worst.Request(T, F.IntOr("hitstop_ms.finisher", 0)); }
+	BS_TRUE("Anti-saccade : le total par seconde tient", Sum <= Impact.Tiers.TotalPerSMs);
+	std::printf("  Gel par seconde : nuée légère %d ms, coups forts à la chaîne %d ms\n", Light, Sum);
+	BS_PASS;
+}
+
+BS_TEST(FBSReflexShockShapeTest, "BestSlayer.Reponse.FormeDuChoc")
+{
+	const FBSFlatJson F = File("feedback.json", true);
+	FBSImpactTuning Impact;
+	Impact.Read([&](const TCHAR* Path, float D) { return F.NumberOr(Path, D); });
+	const float M = F.NumberOr("hitstop_freeze.shake_m", 0.f);
+	const float Hz = F.NumberOr("hitstop_freeze.shake_hz", 0.f);
+	const double First = BSHitstopReturn::Recoil(3.0, 0.0, Impact.PunchM, M, Hz);
+	BS_NEAR("La cible part tout de suite, à fond, loin de la lame", First, Impact.PunchM, 1e-6);
+	double Late = 0.0;
+	for (double T = 0.1; T < 0.13; T += 0.002) { Late = FMath::Max(Late, FMath::Abs(BSHitstopReturn::Recoil(3.0, T, Impact.PunchM, M, Hz))); }
+	BS_TRUE("Puis elle se calme avant la reprise", Late < First * 0.15);
+	BS_NEAR("Sans réglage : le tremblement d'avant", BSHitstopReturn::Recoil(0.01, 5.0, 0.f, M, Hz), FMath::Sin(0.01 * 2.0 * 3.14159265358979 * Hz) * M, 1e-6);
+	double Along = 0.0, Across = 0.0, AlongOld = 0.0, AcrossOld = 0.0;
+	FBSShakeModel S;
+	S.Axis = FVector2D(1, 0);
+	for (int32 I = 0; I < 200; ++I)
+	{
+		const float T = 0.013f * static_cast<float>(I);
+		S.Trauma = 0.6f;
+		S.Along = Impact.Along;
+		const FVector New = S.Offset(T, 1.f);
+		S.Along = 0.f;
+		const FVector Old = S.Offset(T, 1.f);
+		Along += FMath::Abs(New.X); Across += FMath::Abs(New.Y);
+		AlongOld += FMath::Abs(Old.X); AcrossOld += FMath::Abs(Old.Y);
+	}
+	std::printf("  Secousse dans l'axe / en travers : %.1f avant, %.1f après\n", AlongOld / AcrossOld, Along / Across);
+	BS_TRUE("La secousse suit le coup", Along / Across > 2.5);
+	BS_NEAR("Sans gagner en force dans l'axe", Along, AlongOld, AlongOld * 0.02);
+	BS_PASS;
+}
+
+BS_TEST(FBSReflexStepTest, "BestSlayer.Reponse.PasVersLaCible")
+{
+	for (const int32 W : {0, 2, 3})
+	{
+		const auto Swing = [W](bool bTuned, double TargetX, double Wall, double Hole)
+		{
+			const auto H = Make(W, bTuned);
+			if (TargetX > 0) { H->AddTarget(FVector(TargetX, 0, 0), 0.4f); }
+			H->WallX = Wall;
+			H->HoleX = Hole;
+			H->Keys.bAttack = true;
+			H->Step();
+			int32 Guard = 0;
+			while (H->IsAttacking() && ++Guard < 80) { H->Step(); }
+			const double At = H->Pos.X;
+			H->Run(20);
+			BS_TRUE("Le pas s'arrête net, sans glisse", H->Pos.X - At < 0.05);
+			return H->Pos.X;
+		};
+		constexpr double Far = 1e9;
+		const double Before = Swing(false, 3.0, Far, Far);
+		const double After = Swing(true, 3.0, Far, Far);
+		std::printf("  %s : coup léger vers une cible à 3 m, avance %.2f m avant, %.2f m après\n", NameOf(W), Before, After);
+		BS_TRUE("Le coup porte le corps vers la cible", After > Before + 0.2);
+		BS_NEAR("Sans cible : neutre", Swing(true, 0.0, Far, Far), Swing(false, 0.0, Far, Far), 1e-3);
+		BS_TRUE("Contre la cible, 0,8 m restent entre elle et lui", Swing(true, 1.4, Far, Far) <= 0.2);
+		BS_TRUE("S'arrête au mur", Swing(true, 3.0, 0.5, Far) <= 0.151);
+		BS_TRUE("Pas dans le vide", Swing(true, 3.0, Far, 0.3) <= Before + 1e-3);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSReflexEarlyReleaseTest, "BestSlayer.Reponse.ClicTropLong")
+{
+	// Un clic tenu 17 ticks (280 ms), relâché avant le seuil de la charge : le coup sort quand même
+	for (int32 W = 0; W < HeroCount; ++W)
+	{
+		int32 Best[2] = {0, 0};
+		for (const bool bTuned : {false, true})
+		{
+			for (int32 Hold = 10; Hold < 34; ++Hold)
+			{
+				const auto H = Make(W, bTuned);
+				H->AddTarget(FVector(1.8, 0, 0), 0.5f);
+				H->Keys.bAttack = true;
+				H->bHeld = true;
+				H->Run(Hold);
+				H->bHeld = false;
+				const int32 Hits = H->HitsTagged("combo") + H->HitsTagged("finisher");
+				const bool bWas = H->IsAttacking();
+				H->Run(3);
+				Best[bTuned] += !bWas && H->IsAttacking() && !H->IsLunging() && Hits > 0 ? 1 : 0;
+			}
+		}
+		std::printf("  %s : durées de clic trop long qui donnent le coup suivant : %d avant, %d après\n", NameOf(W), Best[0], Best[1]);
+		BS_EQ("Avant : rien ne sortait", Best[0], 0);
+		BS_TRUE("Après : le combo continue", Best[1] >= 1);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSReflexDashStrikeTest, "BestSlayer.Reponse.PerceeEngagee")
+{
+	for (const int32 W : {0, 1, 2})
+	{
+		int32 Safe[3] = {0, 0, 0};
+		int32 Long[3] = {0, 0, 0};
+		for (int32 Case = 0; Case < 3; ++Case) // 0 avant, 1 après, 2 après avec esquive lue
+		{
+			const auto H = Make(W, Case > 0);
+			H->Keys.bDash = true;
+			H->Step();
+			H->Run(3);
+			if (Case == 2) { H->Hurt(10.f); }
+			H->Keys.bAttack = true;
+			H->Step();
+			for (int32 I = 0; I < 30; ++I)
+			{
+				if (H->IsLunging()) { ++Long[Case]; Safe[Case] += H->IsInvulnerable() ? 1 : 0; }
+				H->Step();
+			}
+		}
+		std::printf("  %s : percée protégée %d / %d ticks avant, %d / %d après, %d / %d après une esquive lue\n", NameOf(W),
+			Safe[0], Long[0], Safe[1], Long[1], Safe[2], Long[2]);
+		BS_EQ("Avant : intouchable tout du long", Safe[0], Long[0]);
+		BS_TRUE("Après : le départ reste sûr, la fin s'expose", Safe[1] >= 3 && Safe[1] <= Long[1] / 2);
+		BS_EQ("L'esquive lue garde la percée entière", Safe[2], Long[2]);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSReflexReboundRulesTest, "BestSlayer.Reponse.FrappeAuRebond")
+{
+	for (int32 W = 0; W < HeroCount; ++W)
+	{
+		const auto H = Make(W, true);
+		H->AddTarget(FVector(RangeOf(W), 0, 0), 0.9f);
+		const auto ClickAt = [&H](int32 After)
+		{
+			int32 Guard = 0;
+			while (H->Reflex().TicksSinceStrike() != After && ++Guard < 90) { H->Step(); H->Pos.X = 0.0; }
+			H->Keys.bAttack = true;
+			H->Step();
+		};
+		const int32 Max = H->Reflex().Config.HeatMax;
+		H->Keys.bAttack = true;
+		H->Step();
+		int32 Guard = 0;
+		// Un clic juste par coup : la chaleur monte, puis le finisher à chaleur pleine est une Trempe
+		while (H->CountSaid(EBSHeroReflexKind::Temper) == 0 && ++Guard < 12) { ClickAt(4); }
+		BS_EQ("Trois clics justes d'affilée donnent la Trempe", H->CountSaid(EBSHeroReflexKind::Temper), 1);
+		BS_TRUE("Elle arrive vite", H->CountSaid(EBSHeroReflexKind::Rebound) <= Max + 3);
+		BS_EQ("Et ne coûte aucune chaleur en route", H->CountSaid(EBSHeroReflexKind::HeatLost), 0);
+		// Marteler la perd
+		ClickAt(4);
+		ClickAt(4);
+		BS_TRUE("De nouveau chaud", H->Reflex().GetHeat() > 0);
+		H->Keys.bAttack = true;
+		H->Step();
+		H->Keys.bAttack = true;
+		H->Step();
+		BS_EQ("Marteler le clic refroidit l'arme", H->Reflex().GetHeat(), 0);
+		// Se faire toucher aussi
+		H->Run(120);
+		H->Keys.bAttack = true;
+		H->Step();
+		ClickAt(4);
+		BS_TRUE("Chaud avant le coup reçu", H->Reflex().GetHeat() > 0);
+		H->Hurt(20.f);
+		BS_EQ("Un coup reçu la fait perdre", H->Reflex().GetHeat(), 0);
+	}
+	const auto Old = Make(0, false);
+	Old->AddTarget(FVector(2.4, 0, 0), 0.9f);
+	for (int32 I = 0; I < 200; ++I) { Old->Keys.bAttack = I % 9 == 0; Old->Step(); }
+	BS_EQ("Sans réglage : aucune annonce", Old->Said.Num(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSReflexMasteryTest, "BestSlayer.Reponse.MaitrisePayee")
+{
+	double Base[4], Mash[4], Expert[4], Lazy[4], SkillOld[4], SkillNew[4];
+	for (int32 W = 0; W < HeroCount; ++W)
+	{
+		Base[W] = MeanDps(W, false, EPlay::Mash);
+		Mash[W] = MeanDps(W, true, EPlay::Mash);
+		Lazy[W] = MeanDps(W, true, EPlay::Lazy);
+		Expert[W] = MeanDps(W, true, EPlay::Rhythm);
+		SkillOld[W] = MeanDps(W, false, EPlay::Mash, true);
+		SkillNew[W] = MeanDps(W, true, EPlay::Mash, true);
+		std::printf("  %-10s martelé %.1f avant → %.1f ; sans rythme %.1f ; au rythme %.1f (+%.0f %%) ; avec compétence %.1f → %.1f\n", NameOf(W),
+			Base[W], Mash[W], Lazy[W], Expert[W], (Expert[W] / Mash[W] - 1.0) * 100, SkillOld[W], SkillNew[W]);
+	}
+	std::printf("  Demain-9 / Brèche : +%.0f %% avant, +%.0f %% après (combo) ; +%.0f %% → +%.0f %% (avec compétence)\n", (Base[2] / Base[3] - 1) * 100,
+		(Mash[2] / Mash[3] - 1) * 100, (SkillOld[2] / SkillOld[3] - 1) * 100, (SkillNew[2] / SkillNew[3] - 1) * 100);
+	for (int32 W = 0; W < HeroCount; ++W)
+	{
+		const double Gain = Expert[W] / Mash[W] - 1.0;
+		BS_TRUE("Le rythme paie de 25 à 40 %", Gain >= 0.25 && Gain <= 0.40);
+		BS_TRUE("Ne pas jouer au rythme ne punit pas", Lazy[W] >= Mash[W] * 0.85);
+	}
+	BS_TRUE("L'écart Demain-9 / Brèche passe sous 30 %", Mash[2] / Mash[3] < 1.30);
+	BS_PASS;
+}
+
+BS_TEST(FBSReflexFrameMotionTest, "BestSlayer.Reponse.MemeDistanceA30A60A144")
+{
+	// Percée du Fantassin suivie d'un coup, déplacée comme par le moteur : une fois par image
+	const auto Travel = [](double Fps, bool bMean)
+	{
+		FFantassin H(true);
+		FBSFrameMotion Motion;
+		double X = 0.0;
+		double Bank = 0.0;
+		FVector Engine(0, 0, 0);
+		H.MoveDir = FVector(1, 0, 0);
+		int32 Ticks = 0;
+		for (int32 Frame = 0; Frame < static_cast<int32>(Fps * 1.2); ++Frame)
+		{
+			Bank += 1.0 / Fps;
+			Motion.BeginFrame();
+			while (Bank >= 1.0 / 60.0 - 1e-9)
+			{
+				H.Vel = bMean ? Motion.Resume(Engine, 0.01) : Engine;
+				if (Ticks == 6) { H.Keys.bDash = true; }
+				if (Ticks == 11) { H.Keys.bAttack = true; }
+				if (Ticks == 34) { H.Keys.bAttack = true; }
+				H.Step();
+				++Ticks;
+				Engine = H.Vel;
+				Motion.AddTick(Engine);
+				Bank -= 1.0 / 60.0;
+			}
+			if (bMean) { Engine = Motion.EndFrame(Engine); }
+			X += Engine.X / Fps;
+		}
+		return X;
+	};
+	const double At60 = Travel(60, true);
+	const double At30 = Travel(30, true);
+	const double At144 = Travel(144, true);
+	const double Old30 = Travel(30, false);
+	std::printf("  Distance : 60 images/s %.2f m ; 30 images/s %.2f m avant, %.2f m après ; 144 images/s %.2f m\n", At60, Old30, At30, At144);
+	BS_TRUE("30 images/s : comme à 60, à 2 % près", FMath::Abs(At30 - At60) < At60 * 0.02);
+	BS_TRUE("144 images/s : comme à 60, à 2 % près", FMath::Abs(At144 - At60) < At60 * 0.02);
+	BS_TRUE("Avant, 30 images/s s'écartait davantage", FMath::Abs(Old30 - At60) > FMath::Abs(At30 - At60));
+	FBSFrameMotion Wall;
+	Wall.BeginFrame();
+	Wall.AddTick(FVector(10, 0, 0));
+	Wall.AddTick(FVector(20, 0, 0));
+	BS_NEAR("Moyenne de l'image", Wall.EndFrame(FVector(20, 0, 3)).X, 15.0, 1e-9);
+	BS_NEAR("Un mur a freiné le héros : le combat repart de là", Wall.Resume(FVector(0, 0, 3), 1.0).X, 0.0, 1e-9);
+	BS_PASS;
+}
+
+#endif

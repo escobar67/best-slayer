@@ -1,0 +1,381 @@
+#pragma once
+
+// Banc commun aux quatre héros : les mêmes appuis, le même monde, les données du jeu ou celles réglées pour Unreal.
+
+#include "BSCombatTestUtil.h"
+#include "BSFakeHeroWorld.h"
+#include "BSHeroTestData.h"
+#include "BSTunedJsonFixture.h"
+#include "Combat/BSFantassinKit.h"
+#include "Hero/Breche/BSBrecheKit.h"
+#include "Hero/Demain9/BSDemain9Config.h"
+#include "Hero/Demain9/BSDemain9Kit.h"
+#include "Hero/Severe/BSSevereKit.h"
+#include <memory>
+
+namespace BSReflexRig
+{
+	inline FBSFlatJson File(const char* Name, bool bTuned)
+	{
+		FBSFlatJson Out;
+		if (bTuned)
+		{
+			for (const auto& E : BSTunedJsonFixture::Files().at(Name))
+			{
+				if (E.Text) { Out.AddText(E.Key, E.Text); } else { Out.AddNumber(E.Key, E.Number); }
+			}
+			return Out;
+		}
+		BSHeroTestData::Load(Name, Out);
+		return Out;
+	}
+
+	struct FKeys
+	{
+		bool bAttack = false;
+		bool bDash = false;
+		bool bJump = false;
+		bool bSkill = false;
+		bool bUlt = false;
+	};
+
+	/** Un héros sur sol plat, face à +X. Mur en WallX et bord du vide en HoleX, facultatifs. */
+	class FHero
+	{
+	public:
+		explicit FHero(const char* InId, bool bInTuned) : Id(InId), bTuned(bInTuned), Feedback(File("feedback.json", bInTuned)) {}
+		virtual ~FHero() {}
+
+		const char* Id;
+		bool bTuned;
+		FBSFlatJson Feedback;
+		FKeys Keys;
+		bool bHeld = false;
+		FVector MoveDir = FVector(0, 0, 0);
+		FVector Pos = FVector(0, 0, 0);
+		FVector Vel = FVector(0, 0, 0);
+		bool bGrounded = true;
+		double WallX = 1e9;
+		double HoleX = 1e9;
+		int32 Tick = 0;
+		/** Arrêts demandés à ce tick (ms), et annonces des réflexes depuis le début. */
+		TArray<int32> Freezes;
+		TArray<FBSHeroReflexEvent> Said;
+
+		virtual FBSHeroReflex& Reflex() = 0;
+		virtual bool IsAttacking() const = 0;
+		virtual bool IsDashing() const = 0;
+		virtual bool IsLunging() const = 0;
+		virtual bool IsInvulnerable() const = 0;
+		virtual bool IsStaggered() const = 0;
+		virtual bool IsFinisher() const = 0;
+		virtual bool SkillSpent() const = 0;
+		virtual bool UltStarted() const = 0;
+		virtual void FillUlt() = 0;
+		virtual int32 DashCooldown() const = 0;
+		virtual int32 Combo() const = 0;
+		/** Coup d'un ennemi posé devant ; vrai s'il a fait mal. */
+		virtual bool Hurt(float Damage) = 0;
+		virtual uint64 AddTarget(const FVector& At, float Radius) = 0;
+		virtual double Dealt() const = 0;
+		virtual int32 HitsTagged(const char* Tag) const = 0;
+
+		void Step()
+		{
+			Freezes.Reset();
+			Advance();
+			for (const FBSHeroReflexEvent& E : Reflex().TakeEvents()) { Said.Add(E); }
+			Keys = FKeys();
+			++Tick;
+		}
+		void Run(int32 N) { for (int32 I = 0; I < N; ++I) { Step(); } }
+		int32 CountSaid(EBSHeroReflexKind Kind) const
+		{
+			int32 N = 0;
+			for (const FBSHeroReflexEvent& E : Said) { N += E.Kind == Kind ? 1 : 0; }
+			return N;
+		}
+
+	protected:
+		virtual void Advance() = 0;
+
+		/** Même règle que BSHeroStepProbe::Clip : mur, puis sol devant. */
+		template <typename TWorld>
+		float Room(const TWorld& World)
+		{
+			const FBSHeroReflexConfig& C = Reflex().Config;
+			if (!C.HasStep() || !bGrounded) { return -1.f; }
+			TArray<FVector> Points;
+			TArray<float> Radii;
+			for (const auto& T : World.Targets) { Points.Add(T.Feet); Radii.Add(T.Radius); }
+			const float Free = BSHitGeometry::StepRoom(Pos, FVector(1, 0, 0), Points, Radii, C.StepConeDeg, C.StepSeekM, C.StepGapM);
+			if (Free <= 0.f) { return Free; }
+			const double Open = FMath::Clamp(WallX - 0.35 - Pos.X, 0.0, static_cast<double>(Free));
+			return Pos.X + FMath::Min(Open, 0.6) > HoleX ? 0.f : static_cast<float>(Open);
+		}
+		void Move(const FVector& V, bool bOwnZ)
+		{
+			Vel = V;
+			if (!bOwnZ) { Vel.Z = bGrounded ? 0.0 : Vel.Z - 9.8 * 2.2 / 60.0; }
+			Pos = Pos + Vel * (1.0 / 60.0);
+			Pos.X = FMath::Min(Pos.X, WallX - 0.35);
+			bGrounded = Pos.Z <= 0.0 && Vel.Z <= 0.0;
+			if (bGrounded) { Pos.Z = 0.0; Vel.Z = 0.0; }
+		}
+		template <typename TIn>
+		void Fill(TIn& In)
+		{
+			In.bAttackPressed = Keys.bAttack;
+			In.bAttackHeld = bHeld;
+			In.bDashPressed = Keys.bDash;
+			In.bJumpPressed = Keys.bJump;
+			In.MoveDir = MoveDir;
+			In.bGrounded = bGrounded;
+			In.Position = Pos;
+			In.Velocity = Vel;
+		}
+		template <typename TWorld>
+		static double SumOf(const TWorld& World)
+		{
+			double Sum = 0.0;
+			for (const auto& L : World.Log) { Sum += L.Hit.Damage; }
+			return Sum;
+		}
+		static FBSHeroIncomingHit Blow(const FVector& At, float Damage)
+		{
+			FBSHeroIncomingHit H;
+			H.Damage = Damage;
+			H.Knockback = 0.f;
+			H.From = At + FVector(1, 0, 0);
+			H.HeroPosition = At;
+			H.bInterrupts = true;
+			H.SourceId = 1;
+			return H;
+		}
+	};
+
+	class FFantassin : public FHero
+	{
+	public:
+		FBSHeroCombat Combat;
+		FBSFantassinKit Kit;
+		FBSFakeHeroWorld World;
+		TSet<uint64> Struck;
+
+		explicit FFantassin(bool bInTuned) : FHero("fantassin", bInTuned)
+		{
+			FBSCombatConfig C = BSCombatTestUtil::FantassinConfig();
+			const FBSFlatJson Hero = File("heroes/fantassin.json", bTuned);
+			const FBSFlatJson Controller = File("hero_controller.json", bTuned);
+			for (int32 I = 0; I < 3; ++I) { C.ComboDamage[I] = Hero.NumberOr(FString("attack.combo_damage.") + std::to_string(I).c_str(), 0.f); }
+			C.HitstopHitMs = Feedback.IntOr("hitstop_ms.hit", 0);
+			C.HitstopHeavyMs = Feedback.IntOr("hitstop_ms.heavy", 0);
+			C.HitstopCritMs = Feedback.IntOr("hitstop_ms.crit", 0);
+			C.HitstopHeavyCritMs = Feedback.IntOr("hitstop_ms.heavy_crit", C.HitstopCritMs);
+			C.HitstopFinisherMs = Feedback.IntOr("hitstop_ms.finisher", 0);
+			C.Reflex.Read([&](const TCHAR* Path, float D) { return Controller.NumberOr(Path, D); }, [&](const TCHAR* Path, float D) { return Hero.NumberOr(Path, D); });
+			Combat.Configure(C);
+			FBSFantassinConfig K;
+			TArray<FString> Errors;
+			FBSFantassinConfig::Load(Hero, Feedback, File("loot_items.json", bTuned), K, Errors);
+			Kit.Configure(K);
+		}
+		virtual FBSHeroReflex& Reflex() override { return Combat.GetReflex(); }
+		virtual bool IsAttacking() const override { return Combat.IsAttacking(); }
+		virtual bool IsDashing() const override { return Combat.IsDashing(); }
+		virtual bool IsLunging() const override { return Combat.IsLunging(); }
+		virtual bool IsInvulnerable() const override { return Combat.IsInvulnerable(); }
+		virtual bool IsStaggered() const override { return Combat.IsStaggered(); }
+		virtual bool IsFinisher() const override { return Combat.IsFinisher(); }
+		virtual bool SkillSpent() const override { return bThrown; }
+		virtual bool UltStarted() const override { return Combat.IsUltimateWindingUp(); }
+		virtual void FillUlt() override { Kit.GetGauge().SetCharge(Kit.GetConfig().ChargeMax); }
+		virtual int32 DashCooldown() const override { return Combat.GetDash().CooldownTicksLeft; }
+		virtual int32 Combo() const override { return Combat.ComboStep(); }
+		virtual bool Hurt(float Damage) override { return Combat.ReceiveHit(Blow(Pos, Damage)).Taken > 0; }
+		virtual uint64 AddTarget(const FVector& At, float Radius) override { const uint64 T = World.AddTarget(At, 1e9f); World.Find(T)->Radius = Radius; return T; }
+		virtual double Dealt() const override { return SumOf(World); }
+		virtual int32 HitsTagged(const char* Tag) const override { return World.CountTag(Tag); }
+
+	protected:
+		bool bThrown = false;
+
+		virtual void Advance() override
+		{
+			FBSCombatTickInput In;
+			Fill(In);
+			In.StepRoomM = Room(World);
+			const FVector From = Pos;
+			Kit.PreTick(Pos, Combat, World);
+			Combat.BeginTick(In);
+			Kit.Act(In, Keys.bSkill, Keys.bUlt, Combat, World);
+			Combat.EndTick(In);
+			for (const FBSCombatEventData& E : Combat.GetEvents()) { Strike(E, From); }
+			Kit.TickBlades(Pos, Combat, World);
+			for (const FBSFantassinEventData& E : Kit.GetEvents()) { bThrown |= E.Type == EBSFantassinEvent::BladeThrow; }
+			Kit.ClearEvents();
+			Move(Combat.GetMove().Velocity, Combat.GetMove().bOverrideZ);
+		}
+		void Strike(const FBSCombatEventData& E, const FVector& From)
+		{
+			if (E.Type == EBSCombatEvent::SwingStart || E.Type == EBSCombatEvent::LungeStart) { Struck.Reset(); }
+			const bool bSwing = E.Type == EBSCombatEvent::SwingActive;
+			if (!bSwing && E.Type != EBSCombatEvent::LungeSweep) { return; }
+			const FBSHitSpec Spec = Combat.CurrentHit();
+			TArray<uint64> Now;
+			for (const auto& T : World.Targets)
+			{
+				const bool bTouch = bSwing
+					? (E.bDisc ? BSHitGeometry::DiscHits(From, E.Reach, 2.4f, T.Feet, T.Radius, T.Height)
+						: BSHitGeometry::WedgeHits(From, E.Dir, E.Reach, E.HalfAngleDeg, -0.4f, 2.2f, T.Feet, T.Radius, T.Height))
+					: BSHitGeometry::SweepHits(E.From, E.To, E.Reach, T.Feet, T.Radius, T.Height);
+				if (!bTouch || Struck.Contains(T.Id)) { continue; }
+				Struck.Add(T.Id);
+				Now.Add(T.Id);
+				FBSKitHit Hit;
+				Hit.Damage = Spec.Damage * Combat.EmpoweredDamageFactor();
+				Hit.Tag = Spec.Tag == EBSHitTag::Finisher ? TEXT("finisher") : bSwing ? TEXT("combo") : TEXT("dash");
+				World.ApplyHit(T.Id, Hit);
+			}
+			if (Now.Num() > 0)
+			{
+				Freezes.Add(Combat.ReportHits(bSwing ? EBSHitSource::Swing : EBSHitSource::Lunge, Now.Num(), false).HitstopMs);
+				for (const uint64 T : Now) { Kit.OnMeleeLanded(T, Spec.Tag, Combat, World); }
+			}
+		}
+	};
+
+	/** Trois héros du roster : même corps, donc mêmes lectures. */
+	template <typename TKit, typename TWorld>
+	class TRoster : public FHero
+	{
+	public:
+		TKit Kit;
+		TWorld World;
+
+		using FHero::FHero;
+		virtual FBSHeroReflex& Reflex() override { return Kit.GetBody().Reflex; }
+		virtual bool IsAttacking() const override { return Kit.IsAttacking(); }
+		virtual bool IsDashing() const override { return Kit.GetBody().IsDashing(); }
+		virtual bool IsStaggered() const override { return Kit.GetBody().IsStaggered(); }
+		virtual bool SkillSpent() const override { return Kit.GetBody().SkillCooldownRatio() > 0.f; }
+		virtual int32 DashCooldown() const override { return Kit.GetBody().GetDash().CooldownTicksLeft; }
+		virtual void FillUlt() override { Kit.GetGauge().SetCharge(100000.f); }
+		virtual bool Hurt(float Damage) override { return Kit.ReceiveHit(Blow(Pos, Damage)).Taken > 0; }
+		virtual uint64 AddTarget(const FVector& At, float Radius) override { const uint64 T = World.AddTarget(At, 1e9f); World.Find(T)->Radius = Radius; return T; }
+		virtual double Dealt() const override { return SumOf(World); }
+		virtual int32 HitsTagged(const char* Tag) const override { return World.CountTag(Tag); }
+	};
+
+	class FDemain9 : public TRoster<FBSDemain9Kit, FBSFakeHeroWorld>
+	{
+	public:
+		explicit FDemain9(bool bInTuned) : TRoster("demain_9", bInTuned)
+		{
+			FBSDemain9Config C;
+			TArray<FString> Errors;
+			Kit.Stats.LoadCatalog(File("stats.json", bTuned));
+			FBSDemain9Config::Load(File("heroes/demain_9.json", bTuned), File("hero_controller.json", bTuned), Feedback, File("loot_items.json", bTuned), C, Errors);
+			Kit.Configure(C);
+		}
+		virtual bool IsLunging() const override { return Kit.IsLunging(); }
+		virtual bool IsInvulnerable() const override { return Kit.IsInvulnerable(); }
+		virtual bool IsFinisher() const override { return Kit.IsFinisher(); }
+		virtual bool UltStarted() const override { return Kit.IsUltimateWindup(); }
+		virtual int32 Combo() const override { return Kit.ComboStep(); }
+
+	protected:
+		virtual void Advance() override
+		{
+			FBSDemain9Input In;
+			Fill(In);
+			In.bSkillPressed = Keys.bSkill;
+			In.bUltimatePressed = Keys.bUlt;
+			In.StepRoomM = Room(World);
+			Kit.Tick(In, World);
+			if (Kit.GetFeedback().HitstopMs > 0) { Freezes.Add(Kit.GetFeedback().HitstopMs); }
+			const FBSDemain9Move& M = Kit.GetMove();
+			if (M.bTeleport) { Pos = M.TeleportTo; }
+			Move(M.Velocity, M.bOverrideZ);
+		}
+	};
+
+	class FSevere : public TRoster<FBSSevereKit, FBSFakeHeroWorld>
+	{
+	public:
+		explicit FSevere(bool bInTuned) : TRoster("severe", bInTuned)
+		{
+			FBSSevereConfig C;
+			FBSHeroStats Catalog;
+			TArray<FString> Errors;
+			const FBSFlatJson StatsJson = File("stats.json", bTuned);
+			Catalog.LoadCatalog(StatsJson);
+			FBSSevereConfig::Load(File("heroes/severe.json", bTuned), File("hero_controller.json", bTuned), Feedback, StatsJson, File("loot_items.json", bTuned), C, Errors);
+			Kit.Configure(C, Catalog);
+		}
+		virtual bool IsLunging() const override { return Kit.IsLunging(); }
+		virtual bool IsInvulnerable() const override { return Kit.IsInvulnerable(); }
+		virtual bool IsFinisher() const override { return Kit.IsAttacking() && Kit.ComboStep() == 2; }
+		virtual bool UltStarted() const override { return Kit.IsUltimateWindup(); }
+		virtual int32 Combo() const override { return Kit.ComboStep(); }
+
+	protected:
+		virtual void Advance() override
+		{
+			FBSSevereTickInput In;
+			Fill(In);
+			In.bSkillPressed = Keys.bSkill;
+			In.bUltimatePressed = Keys.bUlt;
+			Kit.Tick(In, World);
+			for (const FBSSevereEventData& E : Kit.GetEvents())
+			{
+				if (E.Type == EBSSevereEvent::Feel) { Freezes.Add(Feedback.IntOr(FString("hitstop_ms.") + E.Name, 0)); }
+			}
+			Kit.ClearEvents();
+			Move(Kit.GetMove().Velocity, true);
+		}
+	};
+
+	class FBreche : public TRoster<FBSBrecheKit, TBSFakeHeroWorld<IBSBrecheWorld>>
+	{
+	public:
+		explicit FBreche(bool bInTuned) : TRoster("breche", bInTuned)
+		{
+			FBSBrecheConfig C;
+			TArray<FString> Errors;
+			FBSBrecheConfig::Parse(File("heroes/breche.json", bTuned), File("hero_controller.json", bTuned), Feedback, File("loot_items.json", bTuned), C, Errors);
+			Kit.Configure(C, File("stats.json", bTuned), &World);
+		}
+		virtual bool IsLunging() const override { return false; } // sa ruée est un bélier : pas de percée
+		virtual bool IsInvulnerable() const override { return Kit.GetBody().IsInvulnerable(); }
+		virtual bool IsFinisher() const override { return Kit.IsAttacking() && Kit.ComboStep() == 2; }
+		virtual bool UltStarted() const override { return Kit.IsCastingUltimate(); }
+		virtual int32 Combo() const override { return Kit.ComboStep(); }
+
+	protected:
+		virtual void Advance() override
+		{
+			FBSBrecheTickInput In;
+			Fill(In);
+			In.bSkillPressed = Keys.bSkill;
+			In.bUltimatePressed = Keys.bUlt;
+			In.StepRoomM = Room(World);
+			Kit.Tick(In);
+			if (Kit.GetFeedback().HitstopMs > 0) { Freezes.Add(Kit.GetFeedback().HitstopMs); }
+			Move(Kit.GetMove().Velocity, Kit.GetMove().bOverrideZ);
+		}
+	};
+
+	constexpr int32 HeroCount = 4;
+	/** 0 Fantassin, 1 Sévère, 2 Demain-9, 3 Brèche. */
+	inline std::unique_ptr<FHero> Make(int32 Which, bool bTuned)
+	{
+		switch (Which)
+		{
+		case 0: return std::make_unique<FFantassin>(bTuned);
+		case 1: return std::make_unique<FSevere>(bTuned);
+		case 2: return std::make_unique<FDemain9>(bTuned);
+		default: return std::make_unique<FBreche>(bTuned);
+		}
+	}
+}
