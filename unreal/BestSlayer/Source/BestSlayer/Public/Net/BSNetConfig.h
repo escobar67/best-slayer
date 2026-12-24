@@ -45,6 +45,13 @@ struct BESTSLAYER_API FBSNetConfig
 	int32 InterpDelayMs = 0;
 	float ReplicaSnapM = 0.f;
 	int32 RewindMaxMs = 0;
+	// Réglages propres à Unreal (Data/coop.json), pour l'hôte
+	/** Une esquive lancée au moins ce temps avant l'impact vu à l'écran compte toujours. */
+	float LateDodgeMs = 50.f;
+	/** Un nouvel abri de retour ne se donne qu'après ce temps (s). */
+	float ReturnShelterEveryS = 15.f;
+	/** Hauteur (m) à partir de laquelle une onde, une scie ou la chaîne passe sous le héros. */
+	float JumpOverM = 0.6f;
 	/** Bornes de quantification des positions (m, repère du protocole). */
 	FVector BoundsMin = FVector(-64.0, -16.0, -64.0);
 	FVector BoundsMax = FVector(64.0, 48.0, 64.0);
@@ -85,6 +92,8 @@ struct BESTSLAYER_API FBSNetConfig
 
 	/** Lit net.json aplati ; chaque clé absente ou valeur impossible est nommée dans Errors. Vrai si rien ne manque. */
 	bool Load(const FBSFlatJson& Json, TArray<FString>& Errors);
+	/** Data/coop.json : clé absente, valeur ci-dessus gardée. */
+	bool LoadCoop(const FBSFlatJson& Json, TArray<FString>& Errors);
 	/** Secondes en ticks de l'hôte (arrondi au plus proche). */
 	static int32 Ticks(float Seconds);
 };

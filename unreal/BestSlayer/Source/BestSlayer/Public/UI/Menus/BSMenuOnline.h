@@ -256,8 +256,8 @@ public:
 	/** Secondes laissées par l'hôte avant d'abandonner la place. */
 	void SetSeconds(float NewSeconds);
 	int32 ShownSeconds() const { return FMath::Max(FMath::CeilToInt(Seconds - 0.001f), 0); }
-	/** Plus de retour possible : la phrase s'affiche un instant, puis l'écran ramène à l'accueil. */
-	void Fail(const FString& Why);
+	/** Plus de retour possible : la phrase s'affiche un instant, puis l'écran ramène à l'accueil. bInHostLeft : l'hôte a quitté, ce n'est pas une panne. */
+	void Fail(const FString& Why, bool bInHostLeft = false);
 	bool HasEnded() const { return EndedT >= 0.f; }
 
 protected:
@@ -280,6 +280,8 @@ private:
 	/** ≥ 0 : la partie est perdue pour ce joueur, depuis ce temps. */
 	float EndedT = -1.f;
 	bool bSentHome = false;
+	/** L'hôte est parti de lui-même : rien n'est « perdu », la partie est finie. */
+	bool bHostLeft = false;
 	FString Reason;
 	FString Stakes() const;
 };

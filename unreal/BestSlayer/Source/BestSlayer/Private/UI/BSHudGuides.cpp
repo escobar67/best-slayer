@@ -1,0 +1,134 @@
+#include "BSHudGuides.h"
+
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "Match/BSMatchPlay.h"
+#include "Match/BSMatchRules.h"
+
+namespace BSHudGuidesImpl
+{
+	/** Cadre où un lieu compte comme visible (part de l'image). */
+	constexpr float Safe = 0.86f;
+	/** Le nom flotte au-dessus du lieu (cm), jamais sur la ligne de vague (px). */
+	constexpr float NameUpCm = 250.f;
+	constexpr float NameTopPx = 285.f;
+	/** Série : montrée à partir de ce compte. */
+	constexpr int32 StreakShown = 5;
+
+	FText Label(const FString& Words) { return FText::FromString(Words); }
+}
+
+bool BSHudGuides::AimAt(const APlayerController* PC, const FVector& World, float Aspect, float Safe, FVector2D& OutWay, FVector2f* OutSpot)
+{
+	OutWay = FVector2D(0.0, 0.0);
+	if (!PC || !PC->PlayerCameraManager)
+	{
+		return false;
+	}
+	const FVector Local = PC->PlayerCameraManager->GetCameraRotation().UnrotateVector(World - PC->PlayerCameraManager->GetCameraLocation());
+	const float TanHalf = FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle() * 0.5f));
+	OutWay = BSMatchPlay::EdgeWay(Local, TanHalf, Aspect, Safe);
+	if (OutWay.SizeSquared() > 0.5)
+	{
+		return true;
+	}
+	if (OutSpot)
+	{
+		const float Deep = static_cast<float>(FMath::Max(Local.X, 1.0)) * TanHalf;
+		*OutSpot = FVector2f(0.5f + 0.5f * static_cast<float>(Local.Y) / Deep, 0.5f - 0.5f * static_cast<float>(Local.Z) * Aspect / Deep);
+	}
+	return false;
+}
+
+int32 BSHudGuides::Paint(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, const APlayerController* PC, const TArray<FBSMatchGuide>& Guides, const FStyle& Look)
+{
+	using namespace BSHudPaint;
+	using namespace BSHudGuidesImpl;
+	const float A = 0.9f * Look.Alpha;
+	const float S = Look.S;
+	if (!PC || !PC->PlayerCameraManager || A <= 0.01f || Guides.Num() == 0)
+	{
+		return Layer;
+	}
+	const FVector2f Screen(Geo.GetLocalSize());
+	const float Aspect = Screen.X / FMath::Max(Screen.Y, 1.f);
+	const APawn* Pawn = PC->GetPawn();
+	const FVector From = Pawn ? Pawn->GetActorLocation() : PC->PlayerCameraManager->GetCameraLocation();
+	const FSlateFontInfo F = Readable(Look.Number, 18.f, S, Look.BasePx);
+	const FSlateFontInfo TitleF = Readable(Look.Title, 26.f, S, Look.BasePx);
+	for (const FBSMatchGuide& G : Guides)
+	{
+		FVector2D Way;
+		if (!AimAt(PC, G.At, Aspect, Safe, Way))
+		{
+			// À l'écran : son nom au-dessus de lui, jamais caché par le décor
+			FVector2f Spot;
+			FVector2D Unused;
+			if (!G.Title.IsEmpty() && !AimAt(PC, G.At + FVector(0.f, 0.f, NameUpCm), Aspect, 1.f, Unused, &Spot))
+			{
+				TextCentered(Out, Layer + 1, Geo, Spot.X * Screen.X, FMath::Max(Spot.Y * Screen.Y, NameTopPx * S), Label(G.Title), TitleF, WithAlpha(G.Color, A), 2.f * S);
+			}
+			continue;
+		}
+		const FVector2f Dir(static_cast<float>(Way.X), static_cast<float>(Way.Y));
+		const FVector2f Side(-Dir.Y, Dir.X);
+		// Sur un cadre qui laisse libres la vie, les capacités et la ligne de vague
+		const float Reach = FMath::Min(Screen.X * 0.42f / FMath::Max(FMath::Abs(Dir.X), 0.001f), Screen.Y * 0.3f / FMath::Max(FMath::Abs(Dir.Y), 0.001f));
+		const FVector2f At = Screen * 0.5f + Dir * Reach;
+		const float Beat = Look.bReduceMotion ? 0.f : 3.f * FMath::Sin(Look.Clock * 4.f);
+		const FVector2f Tip = At + Dir * (17.f + Beat) * S;
+		const FVector2f Tail = At - Dir * (7.f - Beat) * S;
+		const TArray<FVector2f> Head = {Tip, Tail + Side * 15.f * S, At + Dir * Beat * S, Tail - Side * 15.f * S};
+		// Pointe creuse : deux moitiés convexes, liseré d'encre dessous
+		TArray<FVector2f> Rim = Head;
+		Rim.Add(Head[0]);
+		Lines(Out, Layer, Geo, Rim, 5.f * S, WithAlpha(Palette::Ink, 0.75f * A));
+		const FLinearColor Tone = WithAlpha(G.Color, A);
+		ConvexFill(Out, Layer + 1, Geo, {Head[0], Head[1], Head[2]}, {Tone, Tone, Tone});
+		ConvexFill(Out, Layer + 1, Geo, {Head[0], Head[2], Head[3]}, {Tone, Tone, Tone});
+		const FText Far = Label(FString::Printf(TEXT("%d m"), FMath::RoundToInt(static_cast<float>(FVector::Dist2D(From, G.At)) / 100.f)));
+		const FVector2f Size = Measure(Far, F);
+		const FVector2f Spot = At - Dir * (30.f * S + FMath::Abs(Dir.X) * Size.X * 0.5f);
+		TextCentered(Out, Layer + 1, Geo, Spot.X, Spot.Y - Size.Y * 0.5f, Far, F, WithAlpha(Palette::Ivory, A));
+	}
+	return Layer + 2;
+}
+
+float BSHudGuides::PaintEvent(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& Line, bool bUrgent, const FStyle& Look)
+{
+	using namespace BSHudPaint;
+	// Dix dernières secondes en blanc qui bat, sauf mouvements réduits
+	const float Beat = bUrgent && !Look.bReduceMotion ? 0.65f + 0.35f * FMath::Abs(FMath::Sin(Look.Clock * PI)) : 1.f;
+	TextCentered(Out, Layer, Geo, Geo.GetLocalSize().X * 0.5f, Top, BSHudGuidesImpl::Label(Line), Readable(Look.Body, 21.f, Look.S, Look.BasePx),
+		WithAlpha(bUrgent ? FLinearColor::White : Palette::Steel, Beat * Look.Alpha), 2.f * Look.S);
+	return 32.f * Look.S;
+}
+
+void BSHudGuides::PaintStreak(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, int32 Streak, float Left, const FStyle& Look)
+{
+	using namespace BSHudPaint;
+	using namespace BSHudGuidesImpl;
+	if (Streak < StreakShown)
+	{
+		return;
+	}
+	const float S = Look.S;
+	const float A = Look.Alpha;
+	const float Right = Geo.GetLocalSize().X - 40.f * S;
+	// Ivoire : l'or reste aux récompenses. Dessous, le bonus et le temps qui reste pour la prolonger
+	const FText Words = Label(FString::Printf(TEXT("Série %d"), Streak));
+	const FSlateFontInfo StreakF = Readable(Look.Title, 28.f, S, Look.BasePx);
+	Text(Out, Layer, Geo, FVector2f(Right - Measure(Words, StreakF).X, 60.f * S), Words, StreakF, WithAlpha(Palette::Ivory, A));
+	const float Wide = 130.f * S;
+	const float Full = Wide * FMath::Clamp(Left, 0.f, 1.f);
+	Box(Out, Layer, Geo, FVector2f(Right - Wide, 100.f * S), FVector2f(Wide, 4.f * S), WithAlpha(Palette::Ink, 0.78f * A));
+	Box(Out, Layer + 1, Geo, FVector2f(Right - Full, 100.f * S), FVector2f(Full, 4.f * S), WithAlpha(Palette::Ivory, A));
+	const int32 Bonus = FMath::RoundToInt(BSMatchRules::StreakDamageBonus(Streak) * 100.f);
+	if (Bonus > 0)
+	{
+		const FText More = Label(FString::Printf(TEXT("+%d %% de dégâts"), Bonus));
+		const FSlateFontInfo MoreF = Readable(Look.Body, 18.f, S, Look.BasePx);
+		Text(Out, Layer, Geo, FVector2f(Right - Measure(More, MoreF).X, 108.f * S), More, MoreF, WithAlpha(Palette::Steel, A));
+	}
+}

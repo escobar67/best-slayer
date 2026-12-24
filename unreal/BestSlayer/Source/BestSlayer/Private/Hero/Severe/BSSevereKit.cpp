@@ -1563,6 +1563,7 @@ void FBSSevereKit::DescribeDuel(const FVector& /*From*/, const FVector& /*HeroPo
 {
 	Out.bActing = bAttacking || StrikeTicksLeft > 0 || UltWindupTicks >= 0 || AirCastLeft > 0;
 	Out.bSoloInvulnerable = IsInvulnerable();
+	Out.bDodging = StrikeTicksLeft > 0 || UltWindupTicks >= 0;
 	Body.DescribeDuel(Out);
 	Out.bDashStrike = StrikeTicksLeft > 0;
 	Out.UltWindupS = Config.UltWindup;

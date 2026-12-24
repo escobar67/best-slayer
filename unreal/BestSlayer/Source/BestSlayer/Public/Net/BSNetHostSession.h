@@ -125,6 +125,7 @@ public:
 	/** Lance la partie ; Seed 0 : tirée au sort. Faux hors du salon. */
 	bool Start(int32 Seed = 0);
 	const FBSNetLobby& GetLobby() const { return Lobby; }
+	const FBSNetConfig& GetConfig() const { return Config; }
 
 	// --- Partie -------------------------------------------------------------------------------------------------------
 	/** L'arène de l'hôte est chargée et sa partie prête : tout le monde part. */

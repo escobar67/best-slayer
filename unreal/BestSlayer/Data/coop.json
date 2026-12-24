@@ -1,0 +1,9 @@
+{
+	"_doc": "Réglages de la coop en ligne propres à Unreal (decisions N-42 et N-43 de unreal/DECISIONS.md). Le reste du réseau vient de assets/data/net.json, partagé avec Godot. Seul l'hôte s'en sert.",
+	"_doc_late_dodge_ms": "Une esquive lancée au moins ce temps avant l'impact vu à l'écran de l'invité compte toujours, dans la limite de net.json > rewind_max_ms. Plus petit : plus tolérant, mais le coup tombe plus tard.",
+	"late_dodge_ms": 50,
+	"_doc_jump_over_m": "Un invité qui saute à temps par-dessus une onde, une scie ou la chaîne est sauf dès cette hauteur : la même que bosses.json > jump_height.",
+	"jump_over_m": 0.6,
+	"_doc_return_shelter_every_s": "Un joueur revenu d'une coupure est intouchable un instant, une seule fois par période : se couper exprès ne protège pas.",
+	"return_shelter_every_s": 15
+}

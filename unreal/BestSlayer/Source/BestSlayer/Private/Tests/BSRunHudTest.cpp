@@ -632,6 +632,9 @@ BS_TEST(FBSRunHudSignalsTest, "BestSlayer.Interface.TeamSignals")
 	FBSRunHudSignalMark M;
 	M.Slot = 2;
 	M.DistM = 7.4f;
+	M.Name = FString(TEXT("Léa"));
+	BS_TRUE("nom choisi, comme dans le salon", BSRunHudSignals::Caption(M, T).StartsWith(FString(TEXT("Léa"))));
+	M.Name = FString();
 	BS_TRUE("tout près : le joueur seul", BSRunHudSignals::Caption(M, T) == FString(TEXT("J2")));
 	M.DistM = 14.2f;
 	BS_TRUE("plus loin : la distance", BSRunHudSignals::Caption(M, T) == FString(TEXT("J2 · 14 m")));

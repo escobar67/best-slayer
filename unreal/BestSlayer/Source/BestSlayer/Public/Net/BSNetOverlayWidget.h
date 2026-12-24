@@ -12,7 +12,7 @@ class UBSNetSubsystem;
 
 /**
  * Ce que le jeu en ligne ajoute à l'écran pendant une partie, chez l'hôte comme chez l'invité (hud_signals.gd) : signaux
- * d'équipe, allées et venues des joueurs, qualité de la liaison. Le salon et la reconnexion sont des menus
+ * d'équipe, nom des alliés au-dessus d'eux, allées et venues des joueurs, qualité de la liaison. Le salon et la reconnexion sont des menus
  * (UI/Menus/BSMenuOnline). Créé et retiré par UBSNetSubsystem.
  */
 UCLASS()
@@ -44,7 +44,23 @@ private:
 	};
 	/** Le jeu répond : ni menu, ni voile de chargement, ni partie figée. */
 	bool IsPlaying() const;
+	/** Nom d'un allié au-dessus de son héros, à sa couleur ; sa vie dessous quand il est blessé. */
+	struct FPlate
+	{
+		int32 Slot = 0;
+		FString Name;
+		FVector2f At = FVector2f(0.f, 0.f);
+		float Alpha = 1.f;
+		/** Part de vie ; ≥ 1 : pas de barre. */
+		float Health = 1.f;
+		/** Remontée en cours (px), pour ne pas toucher le nom d'un autre. */
+		float Lift = 0.f;
+	};
 	void SendSignal(const FGeometry& Geo);
+	/** S : échelle 1080p de l'écran. */
+	void PlacePlates(const FVector2f& Screen, float S, float Dt);
+	FSlateFontInfo PlateFont(float S) const;
+	void PaintPlates(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
 	void PlaceMarks();
 	/** Point du monde à l'écran (px locaux) ; faux s'il est derrière la caméra ou hors du cadre. OutWay : direction du bord. */
 	bool Project(const FVector& World, const FVector2f& Screen, FVector2f& OutSpot, FVector2D& OutWay) const;
@@ -54,6 +70,9 @@ private:
 	TWeakObjectPtr<UBSNetSubsystem> Net;
 	TArray<FLine> Lines;
 	TArray<FBSRunHudSignalMark> Marks;
+	TArray<FPlate> Plates;
+	/** Opacité du HUD de combat, suivie par les noms et les signaux. */
+	float HudShown = 1.f;
 	FBSRunHudSignalEye Eye;
 	FBSRunHudSignalGlide Glide;
 	FBSRunHudSignalTuning Drawing;

@@ -33,6 +33,8 @@ class BESTSLAYER_API ABSMatchSevere : public ABSSevereCharacter
 	GENERATED_BODY()
 public:
 	ABSMatchSevere();
+	/** Coop : un coup peut attendre l'esquive d'un joueur distant (UBSMatchHeroRig::HoldHit). */
+	virtual float ReceiveEnemyHit(const FBSEnemyHitPacket& Packet) override;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Partie") TObjectPtr<UBSMatchHeroRig> Rig;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSModelPresenter> Model;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSMatchBody> Stand;
@@ -44,6 +46,8 @@ class BESTSLAYER_API ABSMatchDemain9 : public ABSDemain9Character
 	GENERATED_BODY()
 public:
 	ABSMatchDemain9();
+	/** Coop : un coup peut attendre l'esquive d'un joueur distant (UBSMatchHeroRig::HoldHit). */
+	virtual float ReceiveEnemyHit(const FBSEnemyHitPacket& Packet) override;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Partie") TObjectPtr<UBSMatchHeroRig> Rig;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSModelPresenter> Model;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSMatchBody> Stand;
@@ -55,6 +59,8 @@ class BESTSLAYER_API ABSMatchBreche : public ABSBrecheCharacter
 	GENERATED_BODY()
 public:
 	ABSMatchBreche();
+	/** Coop : un coup peut attendre l'esquive d'un joueur distant (UBSMatchHeroRig::HoldHit). */
+	virtual float ReceiveEnemyHit(const FBSEnemyHitPacket& Packet) override;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Partie") TObjectPtr<UBSMatchHeroRig> Rig;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSModelPresenter> Model;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSMatchBody> Stand;

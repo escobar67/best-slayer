@@ -105,6 +105,11 @@ public:
 	/** Petit message pour un allié (achat, coffre, pacte), ou pour tous (Slot 0) ; Cue : son, vide sans. À qui les tient de le montrer. */
 	DECLARE_MULTICAST_DELEGATE_FiveParams(FOnAllySay, int32 /*Slot*/, const FString& /*Title*/, const FString& /*Sub*/, const FLinearColor&, const FString& /*Cue*/);
 	FOnAllySay OnAllySay;
+	/** Son que toute l'équipe entend (portes, Faille, autel, dernier coup, chute d'un boss), avec sa secousse ; bEvent : nom d'audio.json. */
+	DECLARE_MULTICAST_DELEGATE_FiveParams(FOnTeamSound, const FString& /*Name*/, bool /*bEvent*/, const FVector& /*At*/, bool /*bPlaced*/, float /*Shake*/);
+	FOnTeamSound OnTeamSound;
+	/** Maillage importé d'un repère d'après son chemin Godot ; nul s'il manque : formes simples. */
+	static UStaticMesh* LoadMarkModel(const FString& GodotPath);
 	/** Ce qu'un joueur a au contact, et ses demandes ; mêmes règles pour tous. Refus : code ou phrase, vide si c'est fait. */
 	FString PromptOf(int32 Slot, bool& bOutActs) const;
 	const FBSMerchantStall* StallOf(int32 Slot) const;
@@ -160,6 +165,9 @@ public:
 	const FBSMerchantStall* GetStall() const;
 	/** Lieux de la partie à montrer au bord de l'écran. */
 	TArray<FBSMatchGuide> GetGuides() const;
+	/** Hauteur visée par la flèche d'un lieu (cm), et sa couleur selon l'événement (Faille : Breach). */
+	FVector GuideSpot(const FVector2D& Point) const { return FloorAt(Point) + FVector(0.f, 0.f, 140.f); }
+	static FLinearColor GuideColor(EBSMatchEventType Type);
 	/** Événement en cours et secondes restantes ; vide sans événement. */
 	FString GetEventLine(bool& bOutUrgent) const;
 	/** Le boss se dévoile : gel court, et secousse si son arrivée n'est pas déjà mise en scène. Appelé par le HUD avec sa carte-titre. */
@@ -270,6 +278,8 @@ private:
 	void SayNow(const FString& Title, const FString& Sub, const FLinearColor& Color);
 	/** Son d'interface de la partie, sans place dans l'arène. */
 	void Chime(const TCHAR* EventId) const;
+	/** Joue un son de la partie et le dit aux alliés (OnTeamSound). */
+	void TeamSound(const TCHAR* Name, bool bEvent, const FVector& At, bool bPlaced, float Shake = 0.f) const;
 	void Refuse(const FString& Code);
 	/** Son d'un événement qui commence, propre à son type. */
 	void SoundEventStart(EBSMatchEventType Type) const;

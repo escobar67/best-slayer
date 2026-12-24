@@ -1,14 +1,17 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/BSEnemyHit.h"
 #include "Hub/BSForgeSession.h"
 #include "Items/BSTransformations.h"
 #include "Match/BSMatchLoot.h"
 #include "Match/BSMatchState.h"
 #include "Net/BSNetBossFx.h"
 #include "Net/BSNetConfig.h"
+#include "Net/BSNetFairPlay.h"
 #include "Net/BSNetHeroDriver.h"
 #include "Net/BSNetHostSession.h"
+#include "Net/BSNetPlaces.h"
 
 class ABSNetTomb;
 class ABSBossBase;
@@ -72,6 +75,8 @@ public:
 	TArray<AActor*> SignalObjects() const;
 	/** Héros d'un joueur (l'hôte compris), pour l'affichage. */
 	ACharacter* GetHeroOf(int32 Slot) const;
+	/** Ce joueur est coupé ; sa place l'attend. */
+	bool IsAbsent(int32 Slot) const;
 
 	/** Relève le monde avant EndTick. Faux si la partie est finie : la session l'a annoncé et le monde est quitté. */
 	bool Scan(int64 Tick);
@@ -149,6 +154,8 @@ private:
 		FDelegateHandle FantassinHandle;
 		FDelegateHandle HurtHandle;
 		FDelegateHandle DodgeHandle;
+		/** Coups qui attendent l'esquive de cet invité, partie avec le retard du réseau. */
+		TBSNetForgiveness<FBSEnemyHitPacket> Grace;
 		// Gestes de l'hôte, reconnus à leurs effets
 		float SeenAttackAge = 1000.f;
 		float SeenSkillCd = 0.f;
@@ -235,6 +242,17 @@ private:
 	/** Annonce destinée aux invités : à un seul (To.Slot), ou à tous. */
 	void Whisper(const FBSNetWhisper& To, const FString& Title, const FString& Sub, const FLinearColor& Color, float LifeS);
 	void PublishMatch(int64 Tick);
+	/** Lieux à rejoindre et événement en cours, avec leur décompte : ce que l'écran de l'hôte montre. */
+	TArray<FBSNetPlace> ReadPlaces() const;
+	/** Vrai si ce coup attend l'esquive de l'invité (UBSMatchHeroRig::HoldHit). */
+	bool HoldHit(int32 Slot, const FBSEnemyHitPacket& Packet);
+	/**
+	 * Un tick de plus pour les coups retenus : ceux qui échoient, ou que son esquive vient de couvrir, se jouent. bAll : tout
+	 * de suite, sans attendre (le joueur se coupe).
+	 */
+	void LandHeldHits(FSeat& Seat, bool bAll = false);
+	/** Repère d'un lieu que l'équipe peut se montrer : autel, marchand, Faille. */
+	static bool IsPlaceMark(const AActor* Actor);
 	/** Événement de création d'un objet ; faux s'il ne se réplique pas, ou pas encore (bLater). */
 	bool Describe(const FThing& Thing, int64 Tick, FBSNetEvent& Out, bool& bLater) const;
 	void MoveProp(const FThing& Thing);
@@ -272,6 +290,8 @@ private:
 	/** Alliés relevés ou revenus, décidés par la partie. */
 	FDelegateHandle AllyHandle;
 	FDelegateHandle SayHandle;
+	FDelegateHandle SoundHandle;
+	FDelegateHandle BossCueHandle;
 	/** Répliques des boss sur les habitudes d'esquive des invités. */
 	FDelegateHandle HabitHandle;
 	/** Dernière offre de boss du joueur 1 vérifiée chez les invités. */

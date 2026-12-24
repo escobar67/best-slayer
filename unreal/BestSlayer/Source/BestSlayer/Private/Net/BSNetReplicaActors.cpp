@@ -32,6 +32,9 @@ namespace BSNetReplicaImpl
 	/** Cadence de la terre soulevée, extinction du soin (BSEnemySpecials.cpp) et cosinus du cône où un Volant vise. */
 	constexpr float HealFadeS = 0.35f;
 	constexpr double AimCone = 0.7;
+	/** Volant : attente du corps au bout d'un piqué (s), et vitesse (cm/s) sous laquelle il a touché le sol. */
+	constexpr float LandWaitS = 0.2f;
+	constexpr double LandedSpeedCm = 100.0;
 
 	FLinearColor ColorOf(const FBSEnemyData& D, const TCHAR* Key, const FLinearColor& Default)
 	{
@@ -450,15 +453,28 @@ void ABSNetVolant::EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After)
 	}
 	else if (After == EBSEnemyPhase::Recover && Before == EBSEnemyPhase::Active)
 	{
-		const FVector Feet = GetFeet();
-		const FVector Along = Forward();
-		if (Vfx) { Vfx->Play(Feet, 4.f, [this, &Feet, &Along](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::DiveLand(Sim, Cfg, Feet, Along, TelegraphColor); }); }
-		UBSAudioSubsystem::Cue(this, TEXT("volant.land"), Feet, EnemyId.ToString());
+		LandIn = BSNetReplicaImpl::LandWaitS; // l'état arrive avant l'image de l'impact : l'éclat attend le corps
 	}
+}
+
+void ABSNetVolant::Land()
+{
+	LandIn = -1.f;
+	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
+	const FVector Feet = GetFeet();
+	const FVector Along = Forward();
+	if (Vfx) { Vfx->Play(Feet, 4.f, [this, &Feet, &Along](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::DiveLand(Sim, Cfg, Feet, Along, TelegraphColor); }); }
+	UBSAudioSubsystem::Cue(this, TEXT("volant.land"), Feet, EnemyId.ToString());
 }
 
 void ABSNetVolant::StepShow(float Dt)
 {
+	if (LandIn >= 0.f)
+	{
+		LandIn -= Dt;
+		if (Phase != EBSEnemyPhase::Recover) { LandIn = -1.f; } // mort ou relancé entre-temps
+		else if (LandIn <= 0.f || GetVelocity().Size() < BSNetReplicaImpl::LandedSpeedCm) { Land(); }
+	}
 	if (Phase == EBSEnemyPhase::Windup && PhaseTime < WindupDuration - Brain.T.AimLock)
 	{
 		AimFeet = PickAim(); // la visée se fige juste avant le piqué

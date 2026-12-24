@@ -66,6 +66,8 @@ private:
 	TArray<TWeakObjectPtr<UMeshComponent>> Worn;
 	TWeakObjectPtr<APawn> Shown;
 	FName ShownId;
+	/** Joueur dont le contour porte la couleur ; un invité apprend le sien après son héros. */
+	int32 ShownSlot = 0;
 	int32 Stencil = 201;
 	int32 WornMeshes = 0;
 	bool bAura = false;
@@ -80,5 +82,6 @@ private:
 	void StepVeils(const APawn& Pawn, const FBSAaaView& View, float TanHalf, float Dt);
 	void Wear(FVeil& Veil) const;
 	static void Restore(FVeil& Veil);
+	int32 PlayerSlot() const;
 	FLinearColor PlayerColor() const;
 };
