@@ -126,8 +126,8 @@ def import_all():
         else:
             asset.set_editor_property("looping", name in looping)
             asset.set_editor_property("priority", priority.get(name, 1.0))
-            if name in presence_files:
-                # Boucle de présence lancée à 0 puis montée en fondu : jamais virtualisée (garde son décalage de départ)
+            if name in presence_files or name in looping:
+                # Boucle lancée à 0 puis montée en fondu (présence de boss, lieu_*, fond) : sans ça le moteur la coupe
                 asset.set_editor_property("virtualization_mode", unreal.VirtualizationMode.PLAY_WHEN_SILENT)
         unreal.EditorAssetLibrary.save_loaded_asset(asset)
         report["imported"].append({"asset": object_path, "duration_s": round(asset.get_editor_property("duration"), 3)})
