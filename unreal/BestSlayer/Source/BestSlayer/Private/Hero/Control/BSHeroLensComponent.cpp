@@ -20,6 +20,7 @@
 #include "Hero/Control/BSHeroCameraRules.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Hero/Control/BSHeroLensGuard.h"
+#include "Hero/Control/BSHeroLockComponent.h"
 #include "Hero/Control/BSHeroViewComponent.h"
 #include "Presentation/BSBossStage.h"
 #include "Presentation/BSPresentationData.h"
@@ -28,6 +29,8 @@
 namespace
 {
 	constexpr double HeroLensCm = 100.0;
+	/** Loin de tout : aucun corps n'y est caché. */
+	const FVector HeroLensNowhere(0.0, 0.0, -1.0e7);
 	/** Part de la sonde du bras gardée devant l'objectif quand la secousse le déplace. */
 	constexpr float HeroLensClearPart = 0.6f;
 	/** Réouverture de la secousse après un mur (1/s) ; elle se referme d'un coup. */
@@ -108,6 +111,7 @@ void UBSHeroLensComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (UBSHeroEntranceComponent* Show = Entrance.Get()) { Show->OnPhase.Remove(PhaseHandle); }
 	RemoveGuard();
+	ClearBodies(HeroLensNowhere); // tout rendre
 	GiveBack();
 	if (ACameraActor* Shot = ShotCamera.Get()) { Shot->Destroy(); }
 	Super::EndPlay(EndPlayReason);
@@ -282,10 +286,64 @@ FVector UBSHeroLensComponent::KeepClear(const FVector& Wanted, float Dt)
 		return Wanted;
 	}
 	const FVector Rest = Arm->GetSocketLocation(USpringArmComponent::SocketName);
-	const FVector Way = Wanted - Rest;
+	const UBSHeroLockComponent* Lock = GetOwner()->FindComponentByClass<UBSHeroLockComponent>();
+	LensShake = FMath::FInterpTo(LensShake, Lock ? Lock->ShakeShare() : 1.f, Dt, HeroLensOpenK);
+	const FVector Way = (Wanted - Rest) * static_cast<double>(LensShake);
 	const float Allowed = Way.Size() < 0.01 ? 1.f : ClearPart(Rest, Way);
 	LensPart = Allowed < LensPart ? Allowed : FMath::FInterpTo(LensPart, Allowed, Dt, HeroLensOpenK);
 	return Rest + Way * static_cast<double>(LensPart);
+}
+
+void UBSHeroLensComponent::ShowBody(const TWeakObjectPtr<ACharacter>& Body)
+{
+	if (const TArray<TWeakObjectPtr<UPrimitiveComponent>>* Parts = HiddenBodies.Find(Body))
+	{
+		for (const TWeakObjectPtr<UPrimitiveComponent>& Part : *Parts)
+		{
+			if (UPrimitiveComponent* Shown = Part.Get())
+			{
+				Shown->SetHiddenInGame(false);
+				Shown->SetCastHiddenShadow(false);
+			}
+		}
+	}
+	HiddenBodies.Remove(Body);
+}
+
+void UBSHeroLensComponent::ClearBodies(const FVector& LensAt)
+{
+	const double Margin = static_cast<double>(FBSPresentationData::Get().CameraBodyMarginM) * HeroLensCm;
+	// Distance de l'objectif à la surface de la capsule ; négative : dedans
+	const auto Gap = [&LensAt](const ACharacter& Body)
+	{
+		const UCapsuleComponent* Shape = Body.GetCapsuleComponent();
+		const double Radius = static_cast<double>(Shape->GetScaledCapsuleRadius());
+		const double Straight = FMath::Max(static_cast<double>(Shape->GetScaledCapsuleHalfHeight()) - Radius, 0.0);
+		const FVector Off = LensAt - Shape->GetComponentLocation();
+		return FVector(Off.X, Off.Y, FMath::Max(FMath::Abs(Off.Z) - Straight, 0.0)).Size() - Radius;
+	};
+	TArray<TWeakObjectPtr<ACharacter>> Before;
+	HiddenBodies.GetKeys(Before);
+	for (const TWeakObjectPtr<ACharacter>& Body : Before)
+	{
+		// Rendu un peu plus loin que caché : pas de clignotement à la limite
+		if (!Body.IsValid() || Margin <= 0.0 || Gap(*Body) > Margin + 25.0) { ShowBody(Body); }
+	}
+	if (Margin <= 0.0 || !GetWorld()) { return; }
+	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
+	{
+		ACharacter* Body = *It;
+		if (Body == GetOwner() || HiddenBodies.Contains(Body) || Gap(*Body) > Margin) { continue; }
+		TArray<TWeakObjectPtr<UPrimitiveComponent>> Parts;
+		Body->ForEachComponent<UPrimitiveComponent>(false, [&Parts](UPrimitiveComponent* Part)
+		{
+			if (Part->bHiddenInGame || !Part->IsVisible()) { return; }
+			Part->SetCastHiddenShadow(true);
+			Part->SetHiddenInGame(true);
+			Parts.Add(Part);
+		});
+		HiddenBodies.Add(Body, Parts);
+	}
 }
 
 void UBSHeroLensComponent::SeatGuard(APlayerController& Player)
@@ -320,6 +378,9 @@ void UBSHeroLensComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 		return;
 	}
 	SeatGuard(*Player);
+	// Un plan filme son sujet de près : rien ne s'y cache
+	const bool bGameView = Player->PlayerCameraManager && Player->GetViewTarget() == GetOwner() && !UBSBossStage::HoldsView(GetWorld());
+	ClearBodies(bGameView ? Player->PlayerCameraManager->GetCameraLocation() : HeroLensNowhere);
 	TickShot(DeltaTime, *Player);
 	if (MayTakeView(*Player))
 	{
