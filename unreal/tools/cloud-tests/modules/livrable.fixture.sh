@@ -37,6 +37,7 @@ heroes = [(k, m) for k, m in show.items() if m["path"].startswith("characters/")
 with open(dst, "w", encoding="utf-8") as f:
     f.write("// Généré par modules/livrable.fixture.sh : ne pas modifier.\n#pragma once\nnamespace BSLivrableFixture {\nstruct FEntry { const char* Key; float Number; const char* Text; };\nstruct FNamed { const char* Name; const char* Where; };\n")
     table(f, "Preload", load("unreal/BestSlayer/Data/prechargement.json"))
+    table(f, "Machine", load("unreal/BestSlayer/Data/profils_machine.json"))
     table(f, "CardArt", load("assets/ui/cards/card_art.json"))
     f.write("inline const char* const Arenas[] = {" + ", ".join(c(k) for k in load("assets/data/arena_maps.json")["maps"] if not k.startswith("_")) + "};\n")
     f.write("inline const FNamed HeroFolders[] = {\n")

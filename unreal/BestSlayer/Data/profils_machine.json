@@ -1,0 +1,18 @@
+{
+	"_doc": "Réglages d'image choisis d'après le PC (Core/BSMachineProfile). Au premier lancement le jeu passe le banc d'essai d'Unreal : 100 vaut une carte « bonne » pour Epic, dont les propres seuils sont 18, 42 et 115. Du plus léger au plus lourd ; le plus lourd dont l'indice est atteint l'emporte. À recaler sur le PC avec play_report.json, jamais au jugé.",
+	"profils": [
+		{ "id": "leger", "indice": 0, "qualite": 0, "rayons": false, "finesse": 0.7, "lignes": 1080 },
+		{ "id": "moyen", "indice": 55, "qualite": 1, "rayons": false, "finesse": 0.85, "lignes": 1080 },
+		{ "id": "soixante", "indice": 130, "qualite": 2, "rayons": false, "finesse": 1.0, "lignes": 1080 },
+		{ "id": "riche", "indice": 260, "qualite": 3, "rayons": true, "finesse": 1.0, "lignes": 1080 },
+		{ "id": "grand", "indice": 420, "qualite": 3, "rayons": true, "finesse": 1.0, "lignes": 1440 }
+	],
+	"_soixante": "Profil « 60 images/s » : jamais de rayons matériels, ni plus que ces valeurs, même sur une grosse carte.",
+	"soixante": { "qualite_max": 2, "lignes_max": 1080 },
+	"_processeur_faible": "Sous cet indice, ombres et effets tombent d'un cran : ce sont eux qui pèsent sur le processeur.",
+	"processeur_faible": 60,
+	"gardien": {
+		"_doc": "Baisse discrète de la finesse de la 3D quand la cadence chute (Core/BSFrameGuard). Les textes restent nets.",
+		"depassement": 1.12, "mesure_s": 1.5, "pas": 0.08, "plancher": 0.6, "repos_s": 1.0, "remontee_s": 12, "gain_min": 0.03, "pause_processeur_s": 60
+	}
+}

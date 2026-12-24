@@ -18,3 +18,6 @@ Private/Enemies/BSCrowdGrid.cpp
 Private/Enemies/BSSeparation.cpp
 Private/Presentation/BSFarCrowd.cpp
 Private/Tests/BSCrowdGridTest.cpp
+Private/Core/BSFrameGuard.cpp
+Private/Core/BSMachineProfile.cpp
+Private/Tests/BSMachineTest.cpp

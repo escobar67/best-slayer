@@ -74,6 +74,29 @@ bool BSCoreMenuBridge::ReadOldSettings(FBSGameSettings& InOut)
 
 FBSMenuSettings BSCoreMenuBridge::LoadSettings() { return BSMenuOptions::Clamp(ToMenu(UBSSettingsSubsystem::Current())); }
 
+FBSMenuMachine BSCoreMenuBridge::MachineFor(const UBSSettingsSubsystem& Owner)
+{
+	const FBSMachineReading Reading = Owner.GetMachine();
+	const FBSMachineRules Rules = Owner.GetMachineRules();
+	FBSMenuMachine Out;
+	Out.WindowLines = BSMachine::WindowLines(Reading.ScreenLines);
+	Out.bRays = Reading.bRays;
+	if (Reading.Gpu >= 0.f)
+	{
+		Out.Bench = FString::Printf(TEXT("Carte : %d. Processeur : %d. Un\u00A0bon\u00A0PC\u00A0fait\u00A0100."), FMath::RoundToInt(Reading.Gpu), FMath::RoundToInt(Reading.Cpu));
+	}
+	if (Rules.Tiers.Num() > 0)
+	{
+		Out.ForProfile = [Rules, Reading](const FBSMenuSettings& Old, int32 Profile)
+		{
+			FBSGameSettings S = FromMenu(Old, UBSSettingsSubsystem::Current());
+			Rules.Apply(S, Profile, Reading);
+			return ToMenu(S);
+		};
+	}
+	return Out;
+}
+
 TArray<BSCoreMenuBridge::FCommandLine> BSCoreMenuBridge::LoadCommands()
 {
 	const UBSSettingsSubsystem* Active = UBSSettingsSubsystem::Get();

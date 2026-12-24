@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Containers/Ticker.h"
+#include "Core/BSFrameGuard.h"
+#include "Core/BSMachineProfile.h"
 #include "Core/BSSaveDiskEngine.h"
 #include "Core/BSSettingsStore.h"
 #include "Subsystems/GameInstanceSubsystem.h"
@@ -79,7 +81,30 @@ public:
 	/** Part des volumes du joueur que l'on entend, de 0 (muet) à 1 : le voile entre deux cartes baisse le son. */
 	void SetSoundShare(const UWorld& World, float Share);
 
+	// --- Image selon le PC ------------------------------------------------------------------------------------------------
+	/** Ce PC : banc d'essai gardé dans settings.json, écran, rayons. */
+	FBSMachineReading GetMachine() const;
+	/** Règles de Data/profils_machine.json ; sans palier si le fichier manque. */
+	const FBSMachineRules& GetMachineRules() const { return MachineRules; }
+	/** Passe le banc d'essai d'Unreal (l'image se fige quelques secondes), le garde et pose le profil « Ce PC ». */
+	void MeasureMachine();
+	/** Part de finesse laissée par le gardien de cadence (1 : rien n'est retenu). */
+	float GetFrameShare() const { return FrameGuard.GetShare(); }
+
 private:
+	FBSMachineRules MachineRules;
+	FBSFrameGuard FrameGuard;
+	/** Cette partie a montré que la qualité posée par la mesure est trop haute : un cran de moins à la prochaine carte. */
+	bool bTooHeavy = false;
+	double LastFrameAt = 0.0;
+	FTSTicker::FDelegateHandle GuardTicker;
+	bool HandleGuard(float DeltaTime);
+	/** Une image de jeu devant le joueur : ni menu, ni voile, ni fenêtre en arrière-plan. */
+	bool IsPlayFrame() const;
+	/** Échelle des réglages, retenue par le gardien : posée sans refaire toute la qualité. */
+	void ApplyShare() const;
+	static int32 CardId();
+
 	float SoundShare = 1.f;
 	TUniquePtr<FBSEngineDisk> Disk;
 	TUniquePtr<FBSSettingsStore> Store;
@@ -88,6 +113,8 @@ private:
 	bool bWindowBound = false;
 	bool bApplying = false;
 	double AppliedScale = 0.0;
+	/** Hauteur de fenêtre choisie par le joueur et posée ; 0 : celle du jeu. */
+	int32 AppliedLines = 0;
 	FTSTicker::FDelegateHandle WriteTicker;
 	FTSTicker::FDelegateHandle LayoutTicker;
 	FBSKeyLayout KnownLayout;

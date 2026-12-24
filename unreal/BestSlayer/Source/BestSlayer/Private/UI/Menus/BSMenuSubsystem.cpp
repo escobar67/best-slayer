@@ -871,6 +871,7 @@ void UBSMenuSubsystem::Push(EBSMenuScreenKind Kind, const TSharedPtr<FBSMenuScre
 	const FBSKeyLayout Letters = BSKeyboardLayout::Current();
 	Screen->Env.PrevTabKey = BSSaveJson::FromUtf8(Letters.ToShown("Q"));
 	Screen->Env.NextTabKey = BSSaveJson::FromUtf8(Letters.ToShown("E"));
+			Screen->SetMachine(BSCoreMenuBridge::MachineFor(*Mine));
 	FEntry Entry;
 	Entry.Kind = Kind;
 	Entry.Screen = Screen;
@@ -1068,6 +1069,18 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 		if (UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get()) { Kept->AbandonSuspend(); }
 		// Accueil ouvert au lancement, avant la première vague : la partie attend déjà derrière, il suffit de la libérer
 		// (la partie courte seulement : la partie complète se recharge avec le héros et la carte choisis)
+	else if (Id == TEXT("measure"))
+	{
+		UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get();
+		if (Mine != nullptr && Stack.Num() > 0 && Stack.Last().Kind == EBSMenuScreenKind::Options)
+		{
+			Mine->MeasureMachine();
+			Settings = BSCoreMenuBridge::LoadSettings();
+			FBSMenuOptionsScreen& Screen = static_cast<FBSMenuOptionsScreen&>(*Stack.Last().Screen);
+			Screen.SetMachine(BSCoreMenuBridge::MachineFor(*Mine));
+			Screen.SetSettings(Settings);
+		}
+	}
 		const UBSMatchFeed* Feed = LiveFeed();
 		const bool bFresh = !IsFullGame() && Feed != nullptr && Feed->GetPhase() == EBSMatchPhase::Prep && RunTime < 0.5f && !Hub.IsValid();
 		if (bFresh)
