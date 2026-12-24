@@ -14,7 +14,8 @@
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **PvP, hub et forge, décor de la Fonderie, écrans de coop, effets AAA (suite)
   intégrés** (PR 492, 497, 529 à 534) sur `-cloud`, puis relecture contre MSVC de tout ce qui a changé depuis 240329bd. Corrigé : type incomplet dans
   `BSPvpDirector.h`, module `SignalProcessing`, os lus par `GetSocketTransform`, matières retenues sous le voile des ennemis. `matin.ps1` n'écarte
-  plus de dossiers (ils dépendent tous les uns des autres) : compilation rouge = liste d'erreurs poussée et arrêt ; les erreurs des matériaux AAA
+  plus de dossiers (ils dépendent tous les uns des autres) : compilation rouge = journal et erreurs triées par fichier poussés sur la branche des
+  preuves, attente d'une correction sur `-cloud`, recompilation incrémentale (8 tours avec `-Retour`), puis repli compilé sur `4xk2a2` ; les erreurs des matériaux AAA
   sont comptées et affichées. **Attend le PC** : si `ConsoleActive` manque (`BSPvpPlayerController.cpp`), lire `ConsoleState != NAME_None` ;
   si `MaterialTypes.h` manque (`BSMatchNight.cpp`), inclure `Materials/MaterialInterface.h`. Reproduire : `run.sh` et `check-engine.sh`.
 - 2026-12-23 (Claude, fil « Porter la fin du PvP vers Unreal ») : **« Débordement » ouvert depuis l'accueil Unreal** (V-54), sous « Jouer » :
