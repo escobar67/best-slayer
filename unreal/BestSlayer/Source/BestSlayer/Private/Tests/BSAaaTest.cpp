@@ -356,6 +356,25 @@ BS_TEST(FBSAaaHeroGestureTest, "BestSlayer.Aaa.Heros.CouleurEsquiveGel")
 	BS_PASS;
 }
 
+BS_TEST(FBSAaaReboundTest, "BestSlayer.Aaa.Heros.FrappeAuRebond")
+{
+	FAll D;
+	const FLinearColor Own = BSAaaRecipes::HeroColor(D.Feedback, FString(TEXT("fantassin")), FLinearColor(0.f, 0.f, 0.f));
+	const FVector Tip(85, 0, 110);
+	const auto Sparks = [&](float Heat, bool bTemper)
+	{
+		FBSVfxSim Sim;
+		BSAaaRecipes::Rebound(Sim, D.Vfx, Tip, FVector(1, 0, 0), Own, Heat, bTemper);
+		return Sim.Count(EBSVfxPart::Spark);
+	};
+	const int32 First = Sparks(1.f / 3.f, false);
+	const int32 Full = Sparks(1.f, false);
+	BS_TRUE("Le premier clic juste se voit", First > 0);
+	BS_TRUE("La gerbe monte avec la chaleur", Full > First);
+	BS_TRUE("La Trempe se voit bien plus qu'un clic juste", Sparks(0.f, true) >= Full * 3 / 2);
+	BS_PASS;
+}
+
 BS_TEST(FBSAaaAirTest, "BestSlayer.Aaa.Air.OndesEtEcran")
 {
 	FAll D;

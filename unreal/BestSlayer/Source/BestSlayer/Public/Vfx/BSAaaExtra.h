@@ -107,6 +107,12 @@ namespace BSAaaRecipes
 	/** Esquive au dernier moment : deux gerbes dorées en travers de la course, jamais un cercle au sol. */
 	BESTSLAYER_API void ReadDodge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Along);
 
+	/**
+	 * Frappe au rebond : le métal chauffe au bout de la lame. Heat (0 à 1) = chaleur de l'arme ; bTemper = la Trempe, qui
+	 * vide tout d'un coup. Étincelles à la couleur du héros, blanches au cœur : ni l'or des esquives, ni l'orange du feu.
+	 */
+	BESTSLAYER_API void Rebound(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Along, const FLinearColor& Color, float Heat, bool bTemper);
+
 	// --- Objets ---
 	/** Objet ramassé : colonne à la couleur de la rareté, braises et lumière (loot_items.json > pickup_fx). */
 	BESTSLAYER_API void ItemPickup(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color, float PillarM, float Seconds, int32 Embers, float LightEnergy, float LightRangeCm, float WidthCm);

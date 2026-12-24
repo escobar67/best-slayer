@@ -1092,6 +1092,18 @@ FLinearColor BSAaaRecipes::HeroColor(const FBSFlatJson& Feedback, const FString&
 	return BSVfxMath::HexToLinear(Feedback.TextOr(HeroColorKey(HeroId), FString()), Fallback);
 }
 
+void BSAaaRecipes::Rebound(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Along, const FLinearColor& Color, float Heat, bool bTemper)
+{
+	using namespace BSAaaExtraDetail;
+	const FVector F = BSVfxMath::Flat(Along);
+	const float Hot = FMath::Clamp(Heat, 0.f, 1.f);
+	const FLinearColor Metal = BSVfxMath::Mix(Color, FLinearColor(1.f, 1.f, 1.f), 0.25f + 0.35f * Hot);
+	// Clic juste : une gerbe brève qui monte avec la chaleur. Trempe : elle part vers l'avant, avec la lame
+	Sim.Burst(Cfg.Bursts.Sparks, bTemper ? Some(26, 1.7f, 1.4f, 1.2f) : Some(5 + FMath::RoundToInt(9.f * Hot), 0.8f + 0.4f * Hot, 1.f, 0.8f),
+		At, (F * (bTemper ? 1.0 : 0.25) + Up * (bTemper ? 0.35 : 1.0)).GetSafeNormal(), Metal);
+	Flash(Sim, At, Metal, bTemper ? 2.2f : 0.5f + 0.6f * Hot, bTemper ? 320.f : 150.f, bTemper ? 0.18f : 0.1f);
+}
+
 void BSAaaRecipes::ReadDodge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Along)
 {
 	using namespace BSAaaExtraDetail;

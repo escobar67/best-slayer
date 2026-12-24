@@ -29,6 +29,8 @@
 		"hero.reflect": "reflect",
 		"hero.hurt": "hurt",
 		"hero.read_dodge": "@read_dodge",
+		"hero.rebound": "blade_catch",
+		"hero.temper": "reflect+crit",
 		"hero.arrival": "hero_arrival",
 		"hero.level_up": "level_up",
 		"hero.crit": "crit",

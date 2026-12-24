@@ -681,6 +681,18 @@ void ABSAaaWorld::ReadDodge(const AActor* Hero)
 	W->Vfx->Play(Chest, 0.4f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::ReadDodge(Sim, Cfg, Chest, Along); });
 }
 
+void ABSAaaWorld::Rebound(const AActor* Hero, float Heat, bool bTemper)
+{
+	ABSAaaWorld* W = Find(Hero);
+	if (!W || !W->Vfx.IsValid() || !Hero || Hero != W->HeroPawn.Get())
+	{
+		return;
+	}
+	const FVector Along = Hero->GetActorForwardVector();
+	const FVector Tip = Hero->GetActorLocation() + Along * 85.0 + FVector(0, 0, 15);
+	W->Vfx->Play(Tip, 0.3f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Rebound(Sim, Cfg, Tip, Along, W->HeroColor, Heat, bTemper); }, bTemper ? 1 : 3);
+}
+
 void ABSAaaWorld::SquashHero(float Wide, float Tall)
 {
 	HeroSquash = FVector(Wide, Wide, Tall);
