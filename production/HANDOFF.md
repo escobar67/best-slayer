@@ -20,6 +20,10 @@
   dès l'ouverture et gardées après « vider ». Tutoriel : ni ambiance ni écho de l'arène chargée dessous (`Audio/BSAudioSubsystem`, demandé par le
   contrôle qualité), enchaînements nommés sur les mannequins comme au hub. Décisions T-31 à T-33. Tests : `run.sh tutoriel`. **Attend le PC** :
   compilation MSVC ; épaves visibles à l'ouverture, retombée après « vider » ; silence d'arène au tutoriel ; noms sur les mannequins.
+- 2026-12-24 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **Records et signal d'équipe** (quatre écarts avec Godot). La stèle montre les
+  objectifs en cours du profil, le titre porté (qui se change), les déblocages, puis dans un second onglet tous les totaux et le tableau par héros ;
+  date et niveau dans l'historique ; le signal d'équipe a sa ligne dans Commandes. HF-13 réécrite. **Attend le PC** : compilation MSVC ; accomplir un
+  objectif puis rouvrir Records ; changer de titre puis relancer ; remapper le signal en coop. Reproduire : `bash unreal/tools/cloud-tests/run.sh core menus`.
 - 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **lisibilité du Débordement et écran de fin en scène** (V-55 à V-60 ; écarts U62, U64,
   U65, E60, H61, V60). Contour d'équipe (`BSPvpTeamOutline`, matériau `M_AaaTeamOutline` de `setup_aaa_materials.py`), auteur réel des mises à terre,
   duel à toute portée, vouvoiement, flèche du Fanal attaqué, arrivée du mini-boss à la couleur de l'envoyeur, scène de fin (`BSPvpEndShow` pur, `BSPvpEndStage`,
