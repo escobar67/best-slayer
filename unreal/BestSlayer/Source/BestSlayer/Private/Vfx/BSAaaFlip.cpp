@@ -539,8 +539,9 @@ void FBSAaaFlip::Emit(const FParticle& P, const FBSAaaView& View, const FVector*
 	Data.Color = BSVfxMath::WithAlpha(P.Color, FMath::Min(A, 1.f));
 	const float Frame = (T * Sheet.Loops - static_cast<float>(FMath::FloorToInt(T * Sheet.Loops))) * 63.f;
 	Data.Frame = FVector2D(Frame, P.UnderEnergy * (1.f - BSVfxMath::SmoothStep(0.f, FMath::Max(P.UnderUntil, 0.01f), T)));
-	Data.Look = FVector2D(P.Cold, P.CoreWhite);
-	Data.Fade = FVector2D(FMath::Lerp(P.Erode0, P.Erode1, BSVfxMath::SmoothStep(0.2f, 1.f, T)), P.Energy * (P.bYields ? FBSVfxFoeBlow::Left(FoeBlows, P.Pos) : 1.f));
+	const float Left = P.bYields ? FBSVfxFoeBlow::Left(FoeBlows, P.Pos) : 1.f;
+	Data.Look = FVector2D(P.Cold, P.CoreWhite * Left);
+	Data.Fade = FVector2D(FMath::Lerp(P.Erode0, P.Erode1, BSVfxMath::SmoothStep(0.2f, 1.f, T)), P.Energy * Left);
 	Out.Quad(P.Pos - X + Y, P.Pos + X + Y, P.Pos + X - Y, P.Pos - X - Y, Data);
 }
 

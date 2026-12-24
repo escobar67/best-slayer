@@ -866,6 +866,43 @@ BS_TEST(FBSVfxFoeBlowTest, "BestSlayer.Vfx.Sim.FoeBlowStaysOnTop")
 	BS_PASS;
 }
 
+BS_TEST(FBSVfxSignalTest, "BestSlayer.Vfx.Sim.SignalsAndFoesKeepTheirForce")
+{
+	// V75 et V74 : sous le coup du Tank, une flamme de signal ou d'ennemi garde toute sa lumière, celle d'un allié baisse
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	FBSVfxSim Main = BSVfxTestKit::Sim(C);
+	Main.NoteFoeBlow(BSVfxTestKit::Zero, 200.f);
+	Main.Step(0.1f);
+	enum class EMark : uint8 { Hero, Signal, Foe };
+	const auto Light = [&](EMark Mark, bool bBlow)
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		FBSVfxTongue T;
+		T.Ramp = C.SevereRamp;
+		FBSVfxBlade B;
+		B.Center = FVector(0, 0, 100);
+		B.Ramp = C.SevereRamp;
+		const auto Put = [&] { S.Add(T); S.Hold(B); };
+		if (Mark == EMark::Signal) { const FBSVfxSignal Signal(S); Put(); }
+		else if (Mark == EMark::Foe) { const FBSVfxFoeStones Foe(S); Put(); }
+		else { Put(); }
+		S.Step(0.1f);
+		if (bBlow) { S.FollowFoeBlows(Main.GetFoeBlows()); } // le chemin d'un allié en coop
+		FBSVfxMesh Glow, Dust, Solid;
+		S.Build(FVector(-600, 0, 300), Glow, Dust, Solid);
+		float Sum = 0.f;
+		for (const FLinearColor& One : Glow.Colors) { Sum += One.A; }
+		return Sum;
+	};
+	const float Full = Light(EMark::Hero, false);
+	BS_TRUE("De la lumière à mesurer", Full > 1.f);
+	BS_NEAR("Allié : 30 %", Light(EMark::Hero, true) / Full, 0.3f, 0.03f);
+	BS_NEAR("Signal : entier", Light(EMark::Signal, true) / Full, 1.f, 0.001f);
+	BS_NEAR("Ennemi : entier", Light(EMark::Foe, true) / Full, 1.f, 0.001f);
+	BS_PASS;
+}
+
 BS_TEST(FBSVfxShareTest, "BestSlayer.Vfx.Sim.CloseHitsShareLight")
 {
 	FBSVfxShare One;

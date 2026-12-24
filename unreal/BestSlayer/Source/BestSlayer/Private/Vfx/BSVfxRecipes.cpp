@@ -2083,7 +2083,8 @@ namespace BSVfxRecipes
 	void SevereWave(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Ground, const FVector& Dir, float ReachCm, float HalfAngleDeg, float WaveS, bool bEcho)
 	{
 		const FBSVfxSheet& S = Cfg.Severe;
-		const FBSVfxRamp& R = Cfg.SevereRamp;
+		FBSVfxRamp R = Cfg.SevereRamp;
+		R.Core = Mix(R.Core, R.Body, 0.5f); // un mur de flammes se superpose : des cœurs clairs y feraient un aplat blanc
 		const FVector F = Flat(Dir);
 		const float Force = bEcho ? 0.7f : 1.f;
 		Sim.FloorZ = static_cast<float>(Ground.Z);

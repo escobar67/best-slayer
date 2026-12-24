@@ -512,6 +512,8 @@ int main(int Argc, char** Argv)
 		{"zone_disque_rouge", {.3f, .72f, .88f, 1.f}, [&](FScene& S, float T) { Life(S, T, 0, FVector(350, 0, 0), 350, 350, 0, Red, 37); }},
 		{"zone_disque_10m", {.3f, .72f, .88f, 1.f}, [&](FScene& S, float T) { Life(S, T, 0, FVector(1000, 0, 0), 300, 300, 0, FLinearColor(1.f, .35f, .04f), 911); }},
 		{"zone_couloir_vert", {.25f, .6f, .88f, 1.f}, [&](FScene& S, float T) { Life(S, T, 1, FVector(500, 0, 0), 700, BeamCfg.HalfWidthCm(), 0, Green, 500); }},
+		{"zone_couronne_avant_le_coup", {.792f, .828f, .873f, .93f}, [&](FScene& S, float T) { Life(S, T, 2, FVector(550, 0, 0), 900, 900, 400, FLinearColor(1.f, .45f, .04f), 37); }, FVector(-390, 110, 250), FVector(300, 110, 90), 51.f},
+		{"zone_disque_avant_le_coup", {.792f, .828f, .873f, .93f}, [&](FScene& S, float T) { Life(S, T, 0, FVector(60, 0, 0), 350, 350, 0, Red, 270); }, FVector(-390, 110, 250), FVector(300, 110, 90), 51.f},
 		{"zone_couronne_violet", {.3f, .72f, .88f, 1.f}, [&](FScene& S, float T) { Life(S, T, 2, FVector(600, 0, 0), 600, 600, 300, Violet, 222); }, HighEye, HighAim},
 		{"zone_flaque_acide", {.2f, .9f, 1.68f, 2.0f}, [&](FScene& S, float T) {
 			S.Zones.clear(); FBSAaaZoneMark Z = Zone(0, FVector(330, 60, 0), 170, 170, 0, FLinearColor(.11f, .34f, .03f), .95f, std::clamp((T - 1.7f) / .7f, 0.f, 1.f), 74); Z.Flash = 0; Z.bPersistent = true; S.Zones.push_back(Z);
@@ -568,7 +570,7 @@ int main(int Argc, char** Argv)
 			}
 			if (std::fabs(T - .64f) <= Dt * .5f) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Metal, Spots[0] + FVector(0, 0, 95), 1.9f, Teal, 3); S.Flip.Play(TEXT("death"), Spots[0] + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Metal, Teal), 1.f, 1.05f); }
 			S.Zones.clear(); S.Zones.push_back(Zone(0, FVector(420, 60, 0), 260, 260, 0, Red, std::min(T / .95f, 1.f), 0, 37)); }},
-		{"foule_coup_du_tank", {.36f, .42f, .5f, .7f}, [&](FScene& S, float T) {
+		{"foule_coup_du_tank", {.36f, .4f, .45f, .5f}, [&](FScene& S, float T) {
 			// V69 : quatorze ennemis, trois héros, un boss, quatre annonces, cinq objets, deux morts ; le Tank frappe à 0,3 s sous le coup final
 			S.Sim.SetBladeCalm(1.f);
 			static const FVector Spots[14] = {{250, 20, 0}, {200, -130, 0}, {230, 180, 0}, {380, -60, 0}, {410, 150, 0}, {430, -230, 0}, {620, 30, 0}, {650, -180, 0}, {680, 250, 0}, {860, 60, 0}, {900, -330, 0}, {760, 420, 0}, {1050, 200, 0}, {1080, -120, 0}};
