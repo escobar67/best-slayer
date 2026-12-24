@@ -13,7 +13,7 @@ Fait, sans rien demander :
  3. crée les instances lues par ABSArenaActor (/Game/BestSlayer/Arena/Fonderie/MI_Fonderie_*), réglées d'après
     assets/data/arena_fonderie.json (teintes, tailles de motif, rugosité) et unreal/BestSlayer/Data/arena_render.json ;
  4. importe le décor modélisé et ses matières (fonderie/build_fonderie_kit.py) : /Game/BestSlayer/Arena/Fonderie/Kit ;
- 5. crée (ou refait) la carte /Game/BestSlayer/Maps/L_Fonderie : l'arène (ABSArenaActor) + un PlayerStart au centre.
+ 5. crée (ou refait) la carte /Game/BestSlayer/Maps/L_Fonderie : l'arène (ABSArenaActor) + un PlayerStart au départ du héros (9 m au sud).
 Rapport : BestSlayer/Saved/arena-build.json
 """
 import json
@@ -779,7 +779,7 @@ def build_map(arena_data):
         les.new_level(MAP_PATH)
     arena = eas.spawn_actor_from_class(unreal.BSArenaActor, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
     arena.set_actor_label("Fonderie")
-    start = eas.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(0, 0, 100), unreal.Rotator(0, 0, 0))
+    start = eas.spawn_actor_from_class(unreal.PlayerStart, arena.get_hero_start().translation + unreal.Vector(0, 0, 100), unreal.Rotator(0, 0, 0))   # 9 m au sud, face au nord
     start.set_actor_label("DepartHeros")
     # le repère de départ ne doit pas percer la navigation (sonde rouge : 13 trajets vers le centre refusés)
     for shape in start.get_components_by_class(unreal.PrimitiveComponent):

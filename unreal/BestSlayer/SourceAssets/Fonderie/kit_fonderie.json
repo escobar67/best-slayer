@@ -226,7 +226,7 @@
   "lampe_eteinte": {
    "materials": [
     "Acier",
-    "Cadran",
+    "TubeMort",
     "Rouille",
     "Fonte"
    ],
@@ -965,6 +965,47 @@
      10.43,
      19.039,
      2.74
+    ]
+   ]
+  },
+  "poche": {
+   "materials": [
+    "Fonte",
+    "Brique",
+    "Rouille",
+    "Acier",
+    "Tube",
+    "Charbon"
+   ],
+   "box": [
+    [
+     -2.55,
+     6.084,
+     -4.533
+    ],
+    [
+     2.834,
+     14.27,
+     2.6
+    ]
+   ]
+  },
+  "dalle_porte": {
+   "materials": [
+    "PierreBreche",
+    "Vide",
+    "Bronze"
+   ],
+   "box": [
+    [
+     -1.6,
+     -0.053,
+     -0.803
+    ],
+    [
+     1.601,
+     0.055,
+     0.802
     ]
    ]
   },
