@@ -145,18 +145,18 @@ void ABSPvpEffects::SetLayer(const UObject* Holder, FDraw Draw)
 	}
 }
 
-void ABSPvpEffects::PlayArrival(const FVector& Feet, const FLinearColor& Color, float DelayS)
+void ABSPvpEffects::PlayArrival(const FVector& Feet, const FLinearColor& Color, bool bAlly, float DelayS)
 {
 	FMoment& M = Moments.AddDefaulted_GetRef();
 	M.Life = DelayS + BSPvpEffectsImpl::RiftFadeS;
-	M.Draw = [Feet, Color, DelayS](const FVector& Eye, float Now, FBSVfxMesh& S, FBSVfxMesh& G, FBSVfxMesh& D)
+	M.Draw = [Feet, Color, bAlly, DelayS](const FVector& Eye, float Now, FBSVfxMesh& S, FBSVfxMesh& G, FBSVfxMesh& D)
 	{
-		BSPvpFx::Rift(S, G, D, Eye, Feet, Color, Now, DelayS, BSPvpEffectsImpl::RiftFadeS);
+		BSPvpFx::Rift(S, G, D, Eye, Feet, Color, bAlly, Now, DelayS, BSPvpEffectsImpl::RiftFadeS);
 	};
-	UPointLightComponent* Lamp = AddLamp(*this, BSPvpFx::Burnt(Color), 9.f);
+	UPointLightComponent* Lamp = AddLamp(*this, Color, 9.f);
 	Lamp->SetWorldLocation(Feet + FVector(0.f, 0.f, 140.f));
 	M.Lamp = Lamp;
-	M.Energy = [DelayS](float Age) { return BSPvpFx::RiftLight(Age, DelayS, BSPvpEffectsImpl::RiftFadeS); };
+	M.Energy = [DelayS](float Age) { return 0.4f * BSPvpFx::RiftLight(Age, DelayS, BSPvpEffectsImpl::RiftFadeS); }; // la déchirure n'éclaire pas, elle accroche
 }
 
 void ABSPvpEffects::PlayDust(const FVector& Feet, float RadiusCm, float LifeS)
@@ -250,6 +250,16 @@ void ABSPvpEffects::DrawYokes(const FVector& Eye, float Dt)
 	}
 }
 
+void ABSPvpEffects::ClearMoments()
+{
+	for (const FMoment& M : Moments)
+	{
+		if (UPointLightComponent* Lamp = M.Lamp.Get()) { Lamp->DestroyComponent(); }
+	}
+	Moments.Reset();
+	FogLevel = bFog ? FogLevel : 0.f; // la Brume retirée ne met pas sa seconde à se lever
+}
+
 void ABSPvpEffects::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -268,6 +278,9 @@ void ABSPvpEffects::Tick(float DeltaSeconds)
 	for (FLayer& Layer : Layers)
 	{
 		Layer.Age += DeltaSeconds;
+		// Porteur caché : sa couche l'est aussi (cadeau oublié dans la cour à l'écran de fin)
+		const AActor* Wearer = Cast<AActor>(Layer.Owner.Get());
+		if (Wearer && Wearer->IsHidden()) { continue; }
 		Layer.Draw(Eye, Layer.Age, Solid, Shine, Dust);
 	}
 	for (int32 I = Moments.Num() - 1; I >= 0; --I)

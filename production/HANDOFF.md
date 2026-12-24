@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **lisibilité du Débordement et écran de fin en scène** (V-55 à V-60 ; écarts U62, U64,
+  U65, E60, H61, V60). Contour d'équipe (`BSPvpTeamOutline`, matériau `M_AaaTeamOutline` de `setup_aaa_materials.py`), auteur réel des mises à terre,
+  duel à toute portée, vouvoiement, flèche du Fanal attaqué, arrivée du mini-boss à la couleur de l'envoyeur, scène de fin (`BSPvpEndShow` pur, `BSPvpEndStage`,
+  `Data/pvp_fin.json`). Tests : `run.sh pvp` (dont `FinDecor`, `DuelAuteur`). Aperçus : `tools/pvp-preview/preview.sh <dossier> fin_`. **Attend le
+  PC** : MSVC, compilation du matériau, luminosité et couleur réelles du contour (et sa part sous la Brume),
+  exposition des lumières de fin, gestes de victoire et de chute des quatre héros, sens de leur chute. Reste : forge dans les moitiés, réseau.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **Cour des Astres Morts intégrée** (PR 522) sur `-cloud`. Corrigé à la fusion : l'invité
   en ligne et la partie reprise bâtissent la Cour avec la graine de la partie (même relief que l'hôte, ou qu'avant la suspension) ; une relance garde
   l'observatoire ; broche de `DepthFade` essayée sous ses deux noms dans `build_cour.py`. Relu contre MSVC, rien compilé.

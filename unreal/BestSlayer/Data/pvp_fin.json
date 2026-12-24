@@ -1,0 +1,21 @@
+{
+	"_doc": "Écran de fin du Débordement (FBSPvpEndShow, ABSPvpEndStage) : la caméra se pose dans ma moitié, face à mon Fanal. Victoire : mes deux héros debout, face à nous, Fanal allumé derrière eux. Défaite : Fanal éteint, les deux adversaires le regardent, de dos, les miens à terre devant eux. Égalité : les quatre face à face.",
+	"_px": "Décalages à droite du centre, en px de la base 1080p, à la profondeur donnée : la même image en 4:3, 16:9 et 21:9.",
+	"_table": "table_delay_s : durée de la scène nue ; table_pitch_deg et table_fov : inclinaison et focale quand le tableau est là, les héros entiers au-dessus de lui, la tour jusqu'à la flèche. title_delay_s : le titre et les noms attendent ; clip_gap_s : le second geste de victoire après le premier.",
+	"camera": {"fanal_m": 28.0, "angle_deg": -36.0, "eye_m": 0.42, "fov": 46.0, "pitch_deg": 8.0, "table_fov": 57.0, "table_pitch_deg": -0.7, "table_delay_s": 2.2, "table_move_s": 0.9, "fanal_px": 190.0, "push_m": 0.5, "push_s": 9.0},
+	"clip_gap_s": 0.45,
+	"title_delay_s": 0.6,
+	"light": {"in_s": 0.9, "key_white": 0.6, "flame": "#FFE6C4", "moon": "#8A9BB4"},
+	"won": {
+		"key": 5.0, "rim": 9.0, "wash": 5.0, "saturation": 1.05, "shade": 0.0, "vignette": 0.45, "clip_s": 0.7,
+		"places": [{"px": -65.0, "m": 6.3, "turn_deg": 16.0}, {"px": 450.0, "m": 6.6, "turn_deg": -16.0}]
+	},
+	"lost": {
+		"key": 0.5, "rim": 11.0, "wash": 1.2, "saturation": 0.55, "shade": 0.35, "vignette": 0.85, "clip_s": 1.6,
+		"places": [{"px": 85.0, "m": 9.6, "turn_deg": 160.0}, {"px": 345.0, "m": 9.8, "turn_deg": -160.0}, {"px": 110.0, "m": 7.2, "turn_deg": -82.0, "down": true}, {"px": 330.0, "m": 7.4, "turn_deg": 82.0, "down": true}]
+	},
+	"draw": {
+		"key": 1.5, "rim": 9.0, "wash": 1.0, "saturation": 0.75, "shade": 0.25, "vignette": 0.7, "clip_s": -1.0,
+		"places": [{"px": -110.0, "m": 6.6, "turn_deg": -78.0}, {"px": 65.0, "m": 7.4, "turn_deg": -74.0}, {"px": 560.0, "m": 6.6, "turn_deg": 78.0}, {"px": 385.0, "m": 7.4, "turn_deg": 74.0}]
+	}
+}

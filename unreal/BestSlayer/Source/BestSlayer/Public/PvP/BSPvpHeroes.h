@@ -30,8 +30,8 @@ public:
 	int32 Slot = 0;
 	EBSPvpTeam Team = EBSPvpTeam::Rouge;
 	bool bBot = false;
-	/** Brèches ouvertes et adversaire proche : le directeur le tient à jour. */
-	bool bDuelNear = false;
+	/** Brèches ouvertes : les coups entre héros comptent, à toute portée. Le directeur le tient à jour. */
+	bool bDuelOpen = false;
 	FBSOnPvpDuel OnDuel;
 	/** Dégâts d'un coup de l'emplacement donné aux règles du duel (bonus rabotés, critique plafonné, coup renforcé par une esquive lue) ; vide : ceux du paquet. */
 	TFunction<float(const FBSHitPacket& Packet, int32 AttackerSlot, bool bUltimate, bool bEmpowered)> Weigh;
@@ -48,8 +48,8 @@ public:
 	bool CanBeHit() const;
 	/** Vrai si Attacker est un héros de l'autre équipe et qu'un coup peut compter. */
 	bool CanBeHitBy(const AActor& Attacker) const;
-	/** Emplacement du dernier héros adverse qui l'a blessé il y a moins de WindowS ; 0 : personne. */
-	int32 LastFoe(float WindowS) const;
+	/** Emplacement du héros adverse dont le coup l'a mis à terre ; 0 : monstre, boss ou chute. */
+	int32 KilledBy() const { return Credit.Slot; }
 	/** Nouvelle vie : le passé est oublié, il est protégé jusqu'à sa première attaque. */
 	void Forget();
 	/** Il tombe : une part de sa jauge d'ultime est perdue. */
@@ -65,8 +65,7 @@ private:
 	float ResidueBase = 0.f;
 	FBSPvpDuelGuard Guard;
 	int32 Tick = 0;
-	int32 FoeSlot = 0;
-	double FoeAt = -1000.0;
+	FBSPvpKoCredit Credit;
 	double CappedAt = -1000.0;
 };
 

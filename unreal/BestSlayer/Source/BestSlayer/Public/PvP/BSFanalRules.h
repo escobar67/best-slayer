@@ -66,6 +66,8 @@ public:
 	/** Coup d'un héros adverse. */
 	void Hit() { Jolt = 1.f; }
 	void Collapse() { bCollapsed = true; }
+	/** Écran de fin : flamme à pleine hauteur, ou soufflée, quels que soient ses PV ; la tour garde son usure. */
+	void SetVigil(bool bLit) { Vigil = bLit ? 1 : 0; }
 	const FBSFanalPose& Tick(float Dt);
 	const FBSFanalPose& GetPose() const { return Pose; }
 
@@ -79,4 +81,8 @@ private:
 	float CollapseT = 0.f;
 	int32 Notch = 0;
 	bool bCollapsed = false;
+	/** −1 : selon les PV. */
+	int32 Vigil = -1;
+	/** Flamme soufflée (0 à 1). */
+	float DouseT = 0.f;
 };

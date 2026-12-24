@@ -379,6 +379,17 @@ void BSPvpText::Complete(FBSMenuTexts& Texts)
 	}
 	// Accord et vouvoiement : seulement si la faute est encore là (DECISIONS V-17)
 	const TCHAR* const Fixed[][3] = {
+		{TEXT("pvp.msg.overflow"), TEXT("NOTRE MOITIÉ DÉBORDE"), TEXT("VOTRE MOITIÉ DÉBORDE")},
+		{TEXT("pvp.msg.overflow_sub"), TEXT("{n} monstres de trop : notre Fanal perd des PV"), TEXT("{n} monstres de trop : votre Fanal perd des PV")},
+		{TEXT("pvp.msg.overflow_sub_one"), TEXT("1 monstre de trop : notre Fanal perd des PV"), TEXT("1 monstre de trop : votre Fanal perd des PV")},
+		{TEXT("pvp.msg.overflow_line"), TEXT("Notre moitié déborde : notre Fanal perd des PV"), TEXT("Votre moitié déborde : votre Fanal perd des PV")},
+		{TEXT("pvp.msg.breach_closed"), TEXT("Brèches fermées : retour dans notre moitié"), TEXT("Brèches fermées : retour dans votre moitié")},
+		{TEXT("pvp.msg.gift_in"), TEXT("Un cadeau de leur part est arrivé dans notre moitié"), TEXT("Un cadeau de leur part est arrivé dans votre moitié")},
+		{TEXT("pvp.msg.send_in"), TEXT("Ils nous envoient : {send} ×{n}"), TEXT("Ils vous envoient : {send} ×{n}")},
+		{TEXT("pvp.msg.champion_in"), TEXT("Ils nous envoient : {send} ({affix})"), TEXT("Ils vous envoient : {send} ({affix})")},
+		{TEXT("pvp.msg.cursed"), TEXT("Ils nous maudissent : {curse}"), TEXT("Ils vous maudissent : {curse}")},
+		{TEXT("pvp.msg.defeat_sub"), TEXT("Notre Fanal est tombé"), TEXT("Votre Fanal est tombé")},
+		{TEXT("pvp.hud.my_fanal"), TEXT("NOTRE FANAL"), TEXT("VOTRE FANAL")},
 		{TEXT("pvp.lobby.team_mine"), TEXT("Ton équipe"), TEXT("Votre équipe")},
 		{TEXT("pvp.msg.send_out"), TEXT("{send} envoyé dans leur moitié"), TEXT("Envoi dans leur moitié : {send}")},
 		{TEXT("pvp.msg.gift_gold"), TEXT("Cadeau : +{n} or"), TEXT("Cadeau : de l'expérience")},
