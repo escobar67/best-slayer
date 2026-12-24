@@ -443,7 +443,9 @@ void FBSNetHostWorld::NoteStruck(FSeat& Seat, const FVector& From)
 {
 	const UBSMatchHeroRig* Rig = Seat.Driver.GetRig();
 	Seat.HurtFrom = From;
-	Seat.Hurt.Strike(Rig && Rig->WasStaggered());
+	const bool bStaggered = Rig && Rig->WasStaggered();
+	Seat.Hurt.Strike(bStaggered);
+	if (bStaggered) { Seat.Driver.RestartStagger(); }
 }
 
 void FBSNetHostWorld::Unsubscribe(FSeat& Seat)
@@ -1154,7 +1156,7 @@ void FBSNetHostWorld::ScanHeroes(int64 Tick)
 			if (Director.IsValid()) { Director->NoteAllyHurt(S->Slot, Lost, !S->Hurt.WasStruck()); }
 		}
 		S->SeenHealth = Health;
-		S->Hurt.EndTick(S->Driver.HurtGuardTicks(), S->Driver.IsDizzy());
+		S->Hurt.EndTick();
 		// Sa Cape du Dernier Souffle vient de le sauver : ce poste seul en décide, les autres la montrent
 		const int32 Breaths = Rig->GetBreaths();
 		if (Breaths > S->Breaths) { PushHero(S->Slot, EBSNetHeroAct::Breath, FString()); }
@@ -1734,6 +1736,7 @@ void FBSNetHostWorld::SubmitInput(int32 Slot, const FBSNetHostInputs& Inputs)
 		S->Last.Buttons = 0;
 		PlayPast(*S, S->Last);
 	}
+	if (Inputs.Frames.Num() > 0 || !Inputs.bHold) { S->Hurt.Publish(); } // avant les coups retenus : eux se racontent au tick suivant
 	LandHeldHits(*S);
 }
 
@@ -1879,6 +1882,7 @@ bool FBSNetHostWorld::ReadAck(int32 Slot, FBSNetAck& Out)
 		return false;
 	}
 	S->Driver.ReadAck(Out);
+	Out.SetHitSerial(S->Hurt.GetSerial());
 	return true;
 }
 

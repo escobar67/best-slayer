@@ -5,9 +5,12 @@
 /** Accusé de l'hôte pour le héros prédit d'un invité (38 octets) : l'état du héros après le dernier tick d'entrée appliqué. */
 struct BESTSLAYER_API FBSNetAck
 {
-	/** Drapeaux : au sol, à terre, percée qui a touché. */
-	enum : int32 { Floor = 1, DeadHero = 2, Connected = 4 };
+	/** Drapeaux : au sol, à terre, percée qui a touché, protégé par le dernier coup reçu. */
+	enum : int32 { Floor = 1, DeadHero = 2, Connected = 4, Shielded = 8 };
 	static constexpr int32 Bytes = 38;
+	/** Bits hauts des drapeaux : numéro du dernier étourdissement (FBSNetHurtTeller). */
+	static constexpr int32 HitShift = 4;
+	static constexpr int32 HitCount = 16;
 
 	uint32 Tick = 0;
 	FVector Pos = FVector::ZeroVector;
@@ -26,6 +29,9 @@ struct BESTSLAYER_API FBSNetAck
 	int32 SkillCd = 0;
 	int32 Lock = 0;
 	int32 UltWindup = -1;
+
+	int32 HitSerial() const { return (Flags >> HitShift) % HitCount; }
+	void SetHitSerial(int32 Serial) { Flags |= (Serial % HitCount) << HitShift; }
 
 	TArray<uint8> Encode() const;
 	/** Faux si la taille est fausse ou une valeur n'est pas finie. */

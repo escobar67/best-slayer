@@ -158,13 +158,6 @@ bool FBSNetHeroDriver::IsHurt() const
 	return C && C->HurtIframesLeft() > 0;
 }
 
-int32 FBSNetHeroDriver::HurtGuardTicks() const
-{
-	if (const FBSHeroBody* B = RosterBody()) { return B->GetConfig().HurtIframesTicks; }
-	const FBSHeroCombat* C = Combat();
-	return C ? C->GetConfig().HurtIframesTicks : 0;
-}
-
 bool FBSNetHeroDriver::IsDashingNow() const
 {
 	if (const FBSHeroBody* B = RosterBody()) { return B->IsDashing(); }
@@ -267,7 +260,6 @@ void FBSNetHeroDriver::Play(const FBSNetInputFrame& Frame, FBSNetPredictedStep* 
 		R->PressUltimate();
 	}
 	GaugeHold.Step();
-	Echo.Step();
 
 	Spot.Before = Body->GetActorLocation();
 	const FVector FeetBefore = FeetCm();
@@ -341,7 +333,6 @@ void FBSNetHeroDriver::Respawn(const FVector& FeetAt, float ProtectionS, float H
 	StaggerLeft = 0;
 	bWasStaggered = false;
 	bStaggerPending = false;
-	Echo.Reset();
 }
 
 void FBSNetHeroDriver::Rest()
@@ -429,14 +420,15 @@ void FBSNetHeroDriver::SetStagger(int32 Ticks)
 	bPlaysStagger = false;
 }
 
-void FBSNetHeroDriver::HearStagger(int32 Ticks, bool bSpent)
+void FBSNetHeroDriver::HearStagger(const FBSNetAck& Ack, bool bSpent)
 {
-	const bool bNew = Echo.Hear(Ticks > 0, HurtGuardTicks()) && !IsDead();
-	bPlaysStagger = bNew && !bSpent && !IsHurt();
+	const bool bNew = Echo.Hear(Ack.Tick, Ack.HitSerial()) && !IsDead();
+	bShielded = (Ack.Flags & FBSNetAck::Shielded) != 0;
+	bPlaysStagger = bNew && !bSpent && (!bShielded || !IsHurt());
 	if (!bNew || bPlaysStagger || !Rig.IsValid()) { return; }
 	const UCharacterMovementComponent* Cmc = Move.Get();
 	const FVector Push = Cmc ? FVector(Cmc->Velocity.X, Cmc->Velocity.Y, 0.0) : FVector::ZeroVector;
-	Rig->TellHurt(FeetCm() - Push.GetSafeNormal() * BSNetSpace::CmPerM);
+	Rig->TellHurt(FeetCm() - Push.GetSafeNormal() * BSNetSpace::CmPerM, true);
 }
 
 void FBSNetHeroDriver::TakeHostHit(float Damage, bool bSoft, const FVector& Push)
@@ -451,6 +443,10 @@ void FBSNetHeroDriver::TakeHostHit(float Damage, bool bSoft, const FVector& Push
 	// Un type non physique ignore l'armure : l'hôte l'a déjà comptée
 	Packet.DamageType = FName(TEXT("faille"));
 	Packet.bSoft = bSoft;
+	// Un coup entre héros ne protège pas du suivant : ni clignotement, ni second étourdissement refusé
+	Packet.bDuel = !bSoft && !bShielded;
+	if (const FBSHeroBody* B = RosterBody()) { Packet.DuelStaggerTicks = B->GetConfig().HurtStaggerTicks; }
+	else if (const FBSHeroCombat* C = Combat()) { Packet.DuelStaggerTicks = C->GetConfig().HurtStaggerTicks; }
 	const FVector Flat(Push.X, Push.Y, 0.0);
 	Packet.Knockback = static_cast<float>(Flat.Size());
 	Packet.From = FeetCm() - Flat.GetSafeNormal() * BSNetSpace::CmPerM;
@@ -581,7 +577,7 @@ void FBSNetHeroDriver::ReadAck(FBSNetAck& Out) const
 	Out.Pos = Position();
 	Out.Vel = Cmc ? BSNetSpace::ToNet(Cmc->Velocity) : FVector::ZeroVector;
 	Out.Stagger = StaggerLeft;
-	Out.Flags = (Cmc && Cmc->IsMovingOnGround() ? FBSNetAck::Floor : 0) | (IsDead() ? FBSNetAck::DeadHero : 0);
+	Out.Flags = (Cmc && Cmc->IsMovingOnGround() ? FBSNetAck::Floor : 0) | (IsDead() ? FBSNetAck::DeadHero : 0) | (IsHurt() ? FBSNetAck::Shielded : 0);
 	Out.Combo = -1;
 	Out.DashCd = DashTicksLeft();
 	Out.SkillCd = SkillTicksLeft();
