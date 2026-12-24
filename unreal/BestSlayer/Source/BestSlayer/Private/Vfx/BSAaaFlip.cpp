@@ -275,6 +275,7 @@ bool FBSAaaFlipConfig::Load(const FBSFlatJson& Feedback, const FBSFlatJson& Aaa,
 	OrbCore = ReadLayer(Core, *this, Root.Str(TEXT("orb.sheet"), TEXT("")));
 	const FBlock Trail{Feedback, TEXT("flipbooks.orb.trail."), OutErrors};
 	OrbTrail = ReadLayer(Trail, *this, Root.Str(TEXT("orb.trail_sheet"), TEXT("")));
+	if (Sheets.IsEmpty()) { bEnabled = false; } // feedback.json absent : les effets citent des planches qui n'existent pas
 	return OutErrors.Num() == Before;
 }
 

@@ -15,11 +15,21 @@
   portés en C++ Unreal** (`Arena/Cour/`, `ABSCourArenaActor`) : relief par graine, collisions et points de porte identiques à Godot
   (cas écrits par Godot), décor enrichi, matières HLSL, choix dans les menus. Choix consignés : `unreal/DECISIONS.md` A-01 à A-30.
   Hors dossier : distance de sortie du boss donnée par l'arène (`Presentation/`, `ExitM`, 0 = valeur de la fiche), accord de l'intégration le 2026-12-23.
-  794/794 tests au cloud, `check-engine.sh` sans erreur. Relecteurs neufs : 6,8, 7, 7,2, 7, puis 6,8/10 ; remarques corrigées à chaque tour. Corrigé aussi au Radôme : le décor construit ne s'enregistre plus dans la carte (il aurait été en double au chargement). **Jamais compilé avec MSVC ni vu en jeu** ; images hors moteur : bibliothèque du projet, `unreal/cour/`.
+  794/794 tests au cloud, `check-engine.sh` sans erreur. Relecteurs neufs : 6,8, 7, 7,2, 7, 6,8, puis 7/10 (au-delà de 8 : il faut le PC) ; remarques corrigées à chaque tour. Corrigé aussi au Radôme : le décor construit ne s'enregistre plus dans la carte (il aurait été en double au chargement). **Jamais compilé avec MSVC ni vu en jeu** ; images hors moteur : bibliothèque du projet, `unreal/cour/`.
   **Attend le PC**, dans l'ordre : `unreal/tools/arena/build_fonderie.py` (pièces de la porte de forge), `unreal/tools/arena/cour/build_cour.py`
   (textures, matières, cartes ; rapport `Saved/cour-build.json`), tests `BestSlayer.Arena.Cour`, conversion du décor en Static Mesh Nanite (sauf « Relief ») AVANT de régler la lumière, puis une partie `-BSMap=cour`,
   `cour_jour` et `astres_morts` : coût (600 000 triangles), exposition, brume, éblouissement du croissant, arrivée des boss.
   Reproduire au cloud : `bash unreal/tools/cloud-tests/run.sh cour`, `python3 unreal/tools/arena/cour/check_cour.py`.
+- 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **PvP, hub et forge, décor de la Fonderie, écrans de coop, effets AAA (suite)
+  intégrés** (PR 492, 497, 529 à 534) sur `-cloud`, puis relecture contre MSVC de tout ce qui a changé depuis 240329bd. Corrigé : type incomplet dans
+  `BSPvpDirector.h`, module `SignalProcessing`, os lus par `GetSocketTransform`, matières retenues sous le voile des ennemis. `matin.ps1` n'écarte
+  plus de dossiers (ils dépendent tous les uns des autres) : compilation rouge = journal et erreurs triées par fichier poussés sur la branche des
+  preuves, attente d'une correction sur `-cloud`, recompilation incrémentale (8 tours avec `-Retour`), puis repli compilé sur `4xk2a2` ; les erreurs des matériaux AAA
+  sont comptées et affichées. **Attend le PC** : si `ConsoleActive` manque (`BSPvpPlayerController.cpp`), lire `ConsoleState != NAME_None` ;
+  si `MaterialTypes.h` manque (`BSMatchNight.cpp`), inclure `Materials/MaterialInterface.h`. Reproduire : `run.sh` et `check-engine.sh`.
+- 2026-12-23 (Claude, fil « Porter la fin du PvP vers Unreal ») : **« Débordement » ouvert depuis l'accueil Unreal** (V-54), sous « Jouer » :
+  `BSMenuHome` (entrée `versus`), `UBSMenuSubsystem::OpenVersus`, retour par `GoHome(FocusId, Notice)`. Test `BestSlayer.Menus.Debordement`
+  (clavier, manette, souris, trois largeurs, retour). **Attend le PC** : compilation MSVC, fondu entre l'accueil et le salon.
 - 2026-12-23 (Claude, fil « Porter la fin du PvP vers Unreal ») : **PvP Débordement complet dans Unreal** (PR 497), à la suite des règles de la PR 483.
   Salon, partie à deux moitiés, Fanaux, Brèches, envois et malédictions, boss commun, duel entre héros, bots, cartes en bande, HUD, bilan, musique
   et sons, dans `PvP/`. Points d'accroche ajoutés hors du dossier : `IBSHittable` (qui peut frapper, où, pierre), `FBSMatchFeedDuel`,
@@ -29,7 +39,7 @@
   héros, la caméra du boss dans la fosse, les cartes au stick droit en plein combat, le mixage à quatre héros, l'ambre adverse à côté de l'or.
   Reproduire sans PC : `bash unreal/tools/cloud-tests/run.sh pvp` ; écrans : `BS_PVP_DUMP=<dossier>` puis `unreal/tools/pvp_previews.py` ;
   formes : `unreal/tools/pvp-preview/preview.sh <dossier>`.
-  Reste : entrée PvP dans l'accueil, réseau, forge dans les moitiés, sons provisoires, flèche mal placée dans `prp_fanal.glb`.
+  Reste : réseau, forge dans les moitiés, sons provisoires, flèche mal placée dans `prp_fanal.glb`.
 - 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **fin de U40** : note de la porte de la coop à 22 px ; en 21:9, le héros
   se tient au milieu de la place libre au salon et à la préparation de partie (`UI/Menus/BSMenuHeroStage`). **ATTEND LE PC** : compilation MSVC.
 - 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **coop en ligne corrigée avant son ouverture** (U34 à U44, E42 à E44,
@@ -107,8 +117,8 @@
   acteur `ABSAaaWorld`) : planches animées, déformation de l'air, laser et bile de la Mère-Crachat, crochet et cœur ouvert du
   Recycleur, zones de danger, coups et morts par matière, choc au mur, silhouette du héros derrière un obstacle, contour, auras,
   coup de lentille d'ultime, arrivées des héros. Réglages : `unreal/BestSlayer/Data/vfx_aaa.json`. Matériaux :
-  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-42 : `unreal/DECISIONS.md`, section 7.
-  Relecteurs neufs : 6, 6,5, 6,7, 6 puis 7/10, remarques corrigées après chaque tour ; retours du contrôle qualité (V04 à V39) repris.
+  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-84 : `unreal/DECISIONS.md`, section 7.
+  Relecteurs neufs : 6, 6,5, 6,7, 6, 7, 7,1, puis quatre fois 7,4/10 (plafond des aperçus hors moteur), remarques corrigées après chaque tour ; retours du contrôle qualité (V04 à V39) repris.
   Faille de partie (E19) : vraie déchirure violette (`Vfx/BSAaaRift`) à la place des deux sphères.
   **Jamais compilé avec MSVC ni vu en jeu.** **Attend le PC** : sens des décalques de zone, mode de réfraction, place du
   coup de lentille dans la chaîne d'image, intensité des lueurs, coût avec 60 ennemis.

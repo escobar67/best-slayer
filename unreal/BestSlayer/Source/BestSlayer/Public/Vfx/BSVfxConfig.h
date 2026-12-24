@@ -104,6 +104,8 @@ struct BESTSLAYER_API FBSVfxConfig
 
 	/** Matière d'un boss ; « forge » si l'id est inconnu. */
 	const FBSVfxSignature& SignatureOf(const FString& BossId) const;
+	/** Matière d'une attaque : la fonte garde son orange de feu, tout le reste prend la matière du boss (`grand_recycleur.gd` : "fonte"). */
+	const FBSVfxSignature& SignatureFor(const FString& BossId, const FString& Feel) const;
 	const FBSVfxSignature* SignatureNamed(const FString& Name) const;
 	/** Attaque « boss.feel » ; nul si le ressenti n'est pas dans la table (l'impact se joue sans secousse). */
 	const FBSVfxBossAttack* AttackOf(const FString& BossId, const FString& Feel) const;

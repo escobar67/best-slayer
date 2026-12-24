@@ -639,6 +639,83 @@ BS_TEST(FBSMenusHomeTest, "BestSlayer.Menus.Accueil")
 	BS_PASS;
 }
 
+BS_TEST(FBSMenusVersusTest, "BestSlayer.Menus.Debordement")
+{
+	using namespace BSMenusTestUtil;
+	const FString Versus(TEXT("versus"));
+	const FString Rule = Full().T(TEXT("menu.debordement_hint"));
+	const auto Says = [&Rule](const FBSMenuHome& Home, float W)
+	{
+		FRecorder Drawn(W);
+		Home.Paint(Drawn);
+		for (const FRecorder::FLine& L : Drawn.Lines)
+		{
+			if (L.Text == Rule) { return true; }
+		}
+		return false;
+	};
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		// Clavier et manette : juste sous « Lancer une partie », au même rang ; la règle se lit avant d'entrer
+		for (const bool bPad : {false, true})
+		{
+			FBSMenuHome Home(Full(), Profile());
+			Home.Env.bPad = bPad;
+			Home.Resize(W);
+			Wait(Home, 2.f);
+			const FBSMenuItem* Row = Home.GetPage().Find(Versus);
+			BS_TRUE("entrée présente", Row != nullptr);
+			BS_TRUE("rang d'une entrée principale", Row->Kind == EBSMenuItemKind::Entry && Row->Rect.H == Home.GetPage().Find(TEXT("play"))->Rect.H);
+			BS_FALSE("règle tue ailleurs", Says(Home, W));
+			Home.Input(EBSMenuInput::Down);
+			BS_TRUE("un cran sous Lancer", Home.GetPage().FocusId() == Versus);
+			Wait(Home, 0.5f);
+			BS_TRUE("règle dite", Says(Home, W));
+			BS_TRUE("écran lisible", PaintFlaws(Home, W < 1500.f ? "accueil_debordement_4_3" : (W > 2000.f ? "accueil_debordement_21_9" : (bPad ? "accueil_debordement_manette" : "accueil_debordement")), W).IsEmpty());
+			Home.Input(EBSMenuInput::Accept);
+			BS_TRUE("salon demandé, une fois", Home.Events.Num() == 1 && Home.HasEvent(Versus));
+			BS_TRUE("sans choix de héros solo", Home.GetPhase() == EBSMenuHomePhase::Main);
+			Home.Input(EBSMenuInput::Up);
+			BS_TRUE("retour sur Lancer", Home.GetPage().FocusId() == FString(TEXT("play")));
+		}
+		// Souris : survol puis clic
+		FBSMenuHome Mouse(Full(), Profile());
+		Mouse.Resize(W);
+		Wait(Mouse, 2.f);
+		Mouse.PointerMove({4.f, 4.f});
+		const FBSMenuRect R = Mouse.GetPage().Find(Versus)->Rect;
+		const FBSMenuPoint Middle{R.X + R.W * 0.5f, R.Y + R.H * 0.5f};
+		Mouse.PointerMove(Middle);
+		BS_TRUE("survol", Mouse.GetPage().FocusId() == Versus && Says(Mouse, W));
+		Mouse.PointerDown(Middle);
+		BS_TRUE("clic", Mouse.Events.Num() == 1 && Mouse.HasEvent(Versus));
+	}
+	// Retour du salon : le focus est là où le joueur l'avait laissé, même avec une partie suspendue ou un premier profil
+	FBSMenuProfile Kept = Profile();
+	Kept.Suspended = TEXT("Le Fantassin Consumé  ·  niveau 14  ·  vague 12");
+	Kept.SuspendedMap = TEXT("fonderie");
+	Kept.SuspendedDifficulty = TEXT("difficile");
+	for (const FBSMenuProfile& P : {Profile(), Kept, FBSMenuProfile()})
+	{
+		FBSMenuHome Back(Full(), P);
+		Back.StartOn(Versus);
+		Back.Resize(1920.f);
+		BS_TRUE("retour sur le Débordement", Back.GetPage().FocusId() == Versus);
+		Wait(Back, 2.f);
+		BS_TRUE("toutes les entrées tiennent", PaintFlaws(Back, P.Suspended.IsEmpty() ? "accueil_debordement_retour" : "accueil_debordement_reprise").IsEmpty());
+		Back.Input(EBSMenuInput::Up);
+		Back.Resize(1440.f);
+		BS_FALSE("le focus de retour ne sert qu'une fois", Back.GetPage().FocusId() == Versus);
+	}
+	// Partie courte : pas d'entrée, et un focus demandé qui n'existe pas est ignoré
+	FBSMenuHome Short(Slice(), Profile());
+	Short.StartOn(Versus);
+	Short.Resize(1920.f);
+	BS_TRUE("cachée dans la partie courte", Short.GetPage().Find(Versus) == nullptr && Short.GetPage().FocusId() == FString(TEXT("play")));
+	BS_TRUE("adresse du mode", BSMenuTravel::VersusOptions() == FString(TEXT("game=/Script/BestSlayer.BSPvpGameMode")));
+	BS_PASS;
+}
+
 BS_TEST(FBSMenusHeroesTest, "BestSlayer.Menus.Roster")
 {
 	using namespace BSMenusTestUtil;
@@ -834,6 +911,7 @@ BS_TEST(FBSMenusOnlineTest, "BestSlayer.Menus.CoopEnLigne")
 	Way.Resize(1920.f);
 	BS_TRUE("entrée de l'accueil", Way.GetPage().Find(TEXT("online")) != nullptr);
 	Way.Input(EBSMenuInput::Down);
+	Way.Input(EBSMenuInput::Down); // après le Débordement
 	Way.Input(EBSMenuInput::Accept);
 	BS_TRUE("porte demandée", Way.HasEvent(TEXT("online")));
 	FBSMenuHome Alone(Slice(), Profile());

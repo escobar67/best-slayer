@@ -373,6 +373,48 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-40. Onde de choc des boss : le rang de pierres du front est complet, aucun trou de plus de 80 cm.** Tout l'anneau blesse, l'image ne promet pas de passage. Test `BestSlayer.Vfx.Wave.NoFalseGap`.
 - **FX-41. Un balayage dans une foule : un éclat plein, les suivants réduits de moitié.** On garde les ennemis et le sol lisibles.
 - **FX-42. Limite des zones de danger : une braise cassée qui ne s'éteint jamais**, et les creux se referment à l'approche du coup.
+- **FX-43. La lame du héros ne s'efface qu'à moins de 2,2 m du danger, mesuré à sa vraie forme** (disque, couloir, couronne, cône du Tank). À 3 m d'un couloir elle reste pleine. Test `BestSlayer.Aaa.Coups.Regles`.
+- **FX-44. Les coups physiques des boss sont rouges** (masse, pince, bélier, onde, mur). L'orange reste au feu : coulée du four, fonte. La Faille reste violette, la bile verte. Écart avec Godot, où la forge et la ferraille étincellent en orange. Test `BestSlayer.Vfx.Boss.PhysicalBlowsAreRed`.
+- **FX-45. Brèche frappe avec de la pierre.** Balayage, bélier, lancer et Citadelle : des dalles se dressent dans l'ordre du geste, l'améthyste n'est que l'arête. Plus de nappe crème lisse.
+- **FX-46. Objets : plus d'ivoire presque blanc.** Soin et second souffle en jade, compétence prête en bronze, garde brisée en bleu acier. Une mort en foule lance des éclats de fer, plus de gouttes. Un objet frappe en acier, éclat et lumière compris.
+- **FX-47. Disques et couronnes de danger : le sol éclate en éventail**, par quartiers de force inégale qui se remplissent à l'approche du coup. La limite qui blesse ne change pas.
+- **FX-48. Coulée du four : la nappe dessinée couvre toute la largeur qui brûle** et ne déborde que vers l'extérieur.
+- **FX-49. Le corps accompagne les ultimes de Sévère et de Demain-9** (il se tend à la préparation, s'écrase au lâcher).
+- **FX-50. Impacts élémentaires : feu, foudre et Faille à la même taille** (`vfx_aaa.json > flip.effects`).
+- **FX-51. L'onde de Brèche est un mur de dalles qui avance** (`BrecheWave`). Plus aucun croissant : trois rangs de pierre, une arête d'améthyste une dalle sur deux.
+- **FX-52. Le coup du Tank se lit par ses deux côtés** (`BossSector`, employé par lui seul). Dalles serrées de la pointe au bout, flammèches tirées depuis la pointe, rien ne vole hors du secteur.
+- **FX-53. Aucun bout coupé droit.** Lances et traînées finissent en pointe des deux côtés ; le laser s'éteint avant l'impact et sa boule s'étale au-dessus du sol. Gaine large du laser à 36 % (65 % avant), largeur qui frappe inchangée.
+- **FX-54. Un ennemi de chair éclate en gros morceaux rouge sombre** emportés par le dernier coup, qui retombent. Plus de gouttes ni de filets clairs.
+- **FX-55. L'ultime de Demain-9 a deux temps** : une aiguille géante tombe du ciel, puis le sol se lève en rayons jusqu'au bord exact ; l'aiguille reste en éclats suspendus.
+- **FX-56. Objets : l'acier remplace l'ambre** pour Résonance, Frappe armée et recharge. L'or reste aux récompenses.
+- **FX-57. Une zone retient son souffle puis s'embrase** (`ZONE_LIGHT`). Surface assombrie de 76 à 90 % de l'annonce, bord toujours allumé, puis pleine lumière jusqu'au coup.
+- **FX-58. Coups élémentaires en volume** (`BSAaaRecipes::ElementHit`) : langues de feu, traits de foudre brisés, cristaux de Faille ; la planche animée n'en est plus que la lueur.
+- **FX-59. Aimant du Grand Recycleur : limaille d'acier** qui file vers le noyau et rougit en arrivant, à la place des rubans.
+- **FX-60. Tous les blocs sont brisés** (`Block`). Flancs cassés à mi-hauteur, coins déplacés par la graine, facettes inégales, pied sombre au contact du sol. La hauteur des pierres d'onde ne change pas.
+- **FX-61. Chair touchée : rouge sombre derrière la cible**, l'entaille seule garde la couleur du héros ; un coup lourd est deux fois plus long qu'un léger.
+- **FX-62. Brèche sans croissant flottant** : proue du Bélier, départ du rempart et appui du Bond sont en pierre, l'améthyste vit sur la tranche.
+- **FX-63. Moulinets ouverts côté œil** : le second tour du Fantassin passe de 356 à 224 degrés, la Danse des lames de trois lames à deux.
+- **FX-64. Éventail de Sévère : des langues séparées**, plus ouvertes que les éclats qui frappent, et un départ de tir orienté vers la cible.
+- **FX-65. Onde de boss : rang de front épaule contre épaule, braise continue au pied.** Les dalles se recouvrent, la hauteur à sauter ne change pas.
+- **FX-66. Quatre silhouettes de pierre** (fût, dalle de champ, fourche, aiguille), toutes enfoncées dans le sol.
+- **FX-67. Tempête du Fantassin : vide autour du héros.** Lances et souffle partent à 1,5 m du corps, éclair et étincelles réduits ; les lames s'effacent à moins de 7,6 m de l'œil.
+- **FX-68. Laser : cœur étroit déjà teinté d'acide**, filaments à longue ondulation, lissés près du héros. La largeur qui frappe ne change pas.
+- **FX-69. Plus de croissant d'améthyste sur les remparts de Brèche ni au-dessus de Sévère.** L'améthyste est portée par les dalles, la Vague part en langues de feu.
+- **FX-70. Limaille de l'aimant en acier opaque** (`MagnetLines`, maillage plein) ; seule la tranche rougit en arrivant.
+- **FX-71. Atterrissage piqué : la dalle éclate depuis la lame**, pierres plus hautes vers le bord ; les éclats clairs restent sur le rayon qui touche.
+- **FX-72. Coup du Tank : les deux côtés restent rouges tant que la pierre est debout**, dalles basses au centre, moins de gravats.
+- **FX-73. Brèche : le sol suit le coup.** Balayage, coup porté et Citadelle lèvent des dalles depuis la dalle ; l'arête de charge est brisée en quatre éclats. Plus aucun croissant lisse.
+- **FX-74. Tempête du Fantassin : moitié moins de lances, un seul souffle, brume réduite de 60 %.** Les ennemis touchés restent visibles.
+- **FX-75. Demain-9 : le talon du coup final reste au-dessus du sol, les aiguilles du piqué sont plantées** et fendent la pierre.
+- **FX-76. La Fonte du Recycleur et le four du Contremaître restent orange** (`SignatureFor`, matière « fonte » comme Godot). Griffes, pilon, masse et pinces restent rouges. Précise FX-44. Test `BestSlayer.Vfx.Boss.MeltStaysOrange`.
+- **FX-77. Une pierre du héros n'efface jamais une pierre ennemie.** Budget plein, on retire d'abord celle du héros la plus proche de sa fin. Test `BestSlayer.Vfx.Sim.FoeStonesStay`.
+- **FX-78. Pierres allégées au loin** (`SeenSmall`). Vue à plus de treize fois sa taille, une pierre garde ses coins et sa hauteur mais perd sa cassure : 10 triangles au lieu de 18. Au pic, depuis la caméra de jeu : onde de boss 4770 puis 2650, disque de boss 1260 puis 724, disque de Brèche 2358 puis 1838. Aucune mesure en ms avant le PC. Test `BestSlayer.Vfx.Sim.FarStonesAreLight`.
+- **FX-79. Objets : acier bleui, plus d'étoile blanche.** Couleurs plus sombres, cœur sans blanc ; en foule, un objet n'a plus d'éclair. Les étincelles de tout le jeu naissent à la couleur du coup (moitié moins de blanc).
+- **FX-80. Danger annoncé près du héros : éclairs et poussière des coups baissent de 40 %**, comme les lames (`BladeCalm`). La zone et les corps passent devant.
+- **FX-81. Au moment du coup, la zone reste cassée** : quartiers et baies ne se referment plus. Précise FX-57. La limite exacte ne change pas.
+- **FX-82. Aucune pierre du Tank, de l'onde de Brèche ni de l'ultime de Demain-9 à plus de 15 cm de la forme qui frappe, pointe comprise** (`FBSVfxKeepIn`). Précise FX-55. Test `BestSlayer.Vfx.Zone.StonesStayInside`.
+- **FX-83. Option photosensible : le souffle des zones garde un quart de son amplitude** (paramètre `Breath` de `M_DangerZone`).
+- **FX-84. Limaille de l'aimant presque noire**, tranche rouge dans le dernier cinquième de la course seulement. Précise FX-70.
 
 ## 8. PvP Débordement
 
@@ -431,3 +473,4 @@ Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code d
 - **V-51. Salon : cliquer un visage choisit ce héros**, le chevron de gauche recule. Godot avançait d'un cran quel que soit l'endroit cliqué. Lampes, halo et silhouettes du décor passent au bleu et au rouge des panneaux.
 - **V-52. Flèches de danger en encre, rouge pour le boss commun.** Quatre au plus, comme en solo : barre derrière la pointe pour un coup qui se prépare, boule pour un tir. L'orange se lirait comme l'équipe adverse. Un monstre de l'autre moitié ne se signale pas : il ne peut rien au héros.
 - **V-53. Citadelle inversée et Ressac ne tirent que les monstres** (H60) : ni Fanal, ni héros adverse, ni boss, comme `enemy_base.gd`. Le boss commun montre son déséquilibre et son étourdissement sous sa vie, en ivoire puis en blanc.
+- **V-54. « Débordement » juste sous « Jouer », comme dans l'accueil Godot.** Quitter le salon ou le bilan ramène l'accueil avec cette ligne choisie ; un démarrage raté le dit en une phrase au lieu de laisser un écran vide. La version courte ne montre pas l'entrée. Les héros choisis au salon restent jusqu'à la fermeture du jeu. La règle se lit sous la liste (à droite si une partie est suspendue), avec une ligne de plus que Godot : allié et adversaires sont des bots pour l'instant.

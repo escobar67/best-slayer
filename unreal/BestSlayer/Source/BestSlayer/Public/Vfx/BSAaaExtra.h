@@ -32,13 +32,13 @@ namespace BSAaaRecipes
 	// --- Contremaître ---
 	/** Chaîne de From à To (couche Solid) : maillons alternés, ventre SagCm au milieu. */
 	BESTSLAYER_API void Chain(FBSVfxMesh& Solid, const FVector& From, const FVector& To, float SagCm, float LinkCm);
-	/** Crochet à trois dents au bout de la chaîne, tourné vers Dir. */
 	/** Arête chaude le long de la chaîne lancée : elle se lit de loin sur un sol gris. Heat 0..1. */
 	BESTSLAYER_API void ChainHeat(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& From, const FVector& To, float SagCm, float TimeS, float Heat, float EnergyRef, bool bCalm = false);
 	/** Tête de la chaîne : fer chauffé à blanc sur ses arêtes, halo rouge. Dir nul : masse à pointes, sinon crochet. */
 	BESTSLAYER_API void HeadHeat(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& At, const FVector& Dir, float SizeCm, float SpinDeg, float Heat, float EnergyRef);
 	/** Couleur des coups d'objet : acier froid, loin des quatre héros et des dangers. */
 	inline FLinearColor ItemSteel() { return FLinearColor(0.42f, 0.47f, 0.54f); }
+	/** Crochet à trois dents au bout de la chaîne, tourné vers Dir. */
 	BESTSLAYER_API void Hook(FBSVfxMesh& Solid, const FVector& At, const FVector& Dir, float SizeCm);
 	/** Masse du moulinet au bout de la chaîne. */
 	BESTSLAYER_API void Weight(FBSVfxMesh& Solid, const FVector& At, float SizeCm, float SpinDeg);
@@ -46,8 +46,8 @@ namespace BSAaaRecipes
 	// --- Grand Recycleur ---
 	/** Ferraille détruite : tôles, boulons, étincelles et poussière à la place du modèle, qui disparaît au même instant. */
 	BESTSLAYER_API void ScrapBreak(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float SizeCm);
-	/** Aimant : lignes de force courbes, de chaque cube vers le noyau (couche Glow). */
-	BESTSLAYER_API void MagnetLines(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& Core, const FVector& Cube, float TimeS, float EnergyRef);
+	/** Aimant : lignes de force courbes, de chaque cube vers le noyau : copeaux d'acier opaques (Solid), dont la tranche rougeoie en arrivant (Glow). */
+	BESTSLAYER_API void MagnetLines(FBSVfxMesh& Glow, FBSVfxMesh& Solid, const FBSAaaView& View, const FVector& Core, const FVector& Cube, float TimeS, float EnergyRef);
 	/** Fonte : le noyau crache des braises et de la fumée. À appeler toutes les EveryS. */
 	BESTSLAYER_API void MeltHeat(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Core, const FVector& Facing, float BodyCm);
 	/** Évacuation après la Fonte : jets de vapeur sur les côtés, braises au cœur ouvert (fenêtre de punition). */
@@ -68,6 +68,8 @@ namespace BSAaaRecipes
 	enum class EWeight : uint8 { Light, Heavy, Crit, Finisher };
 	/** Coup porté : entaille à la taille du coup, puis gerbe de limaille (métal), giclée sombre (chair) ou blocs et poussière (pierre). */
 	BESTSLAYER_API void Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, EWeight Weight, const FVector& At, const FVector& Along, const FLinearColor& Color, int32 Serial, bool bCrit = false);
+	/** Corps en volume d'un coup élémentaire (la planche animée n'en est que la lueur) : feu en langues, foudre en traits brisés, Faille en cristaux. */
+	BESTSLAYER_API void ElementHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Element, const FVector& At, const FVector& Along, const FLinearColor& Color, int32 Serial);
 	/** Mort : le corps se défait selon sa matière, son énergie remonte. SizeM : hauteur du corps. */
 	BESTSLAYER_API void Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, const FVector& At, float SizeM, const FLinearColor& Color, int32 Serial, const FVector& Push = FVector::ZeroVector);
 	/** Choc d'un ennemi projeté contre le décor (feedback.json > wall_slam). Normal sort du mur ; SpeedMS = vitesse du recul. */

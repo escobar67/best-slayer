@@ -70,6 +70,30 @@ bool FBSAaaZoneMark::Covers(const FVector& Point) const
 	return R <= HalfAlong && (Shape != 2 || R >= InnerCm);
 }
 
+float FBSAaaZoneMark::Gap(const FVector& Point) const
+{
+	const FVector Rel(Point.X - Center.X, Point.Y - Center.Y, 0.0);
+	if (Shape == 1)
+	{
+		const FVector D = BSVfxMath::Flat(Dir);
+		const double Along = FMath::Max(FMath::Abs(FVector::DotProduct(Rel, D)) - HalfAlong, 0.0);
+		const double Across = FMath::Max(FMath::Abs(Rel.X * D.Y - Rel.Y * D.X) - HalfAcross, 0.0);
+		return static_cast<float>(FMath::Sqrt(Along * Along + Across * Across));
+	}
+	const float R = static_cast<float>(Rel.Size());
+	return FMath::Max(FMath::Max(R - HalfAlong, Shape == 2 ? InnerCm - R : 0.f), 0.f);
+}
+
+float BSAaaZone::ConeGap(const FVector& Feet, const FVector& Fwd, float ReachCm, float HalfDeg, const FVector& Point)
+{
+	return BSVfxMath::ConeGap(Feet, Fwd, ReachCm, HalfDeg, Point);
+}
+
+float BSAaaZone::Presence(float GapCm)
+{
+	return FMath::Clamp((220.f - GapCm) / 120.f, 0.f, 1.f);
+}
+
 int32 BSAaaZone::PatternOf(const FLinearColor& Color)
 {
 	const float Max = FMath::Max(Color.R, FMath::Max(Color.G, Color.B));

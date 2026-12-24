@@ -150,11 +150,87 @@ namespace BSVfxRecipesDetail
 	{
 		FBSVfxRamp Hot;
 		Hot.Core = Look.Flash;
-		Hot.Body = Mix(Look.Ember, FLinearColor(1.f, 0.10f, 0.03f), 0.55f);
+		Hot.Body = Look.Ember.R > 0.7f && Look.Ember.B < Look.Ember.G ? Mix(Look.Ember, FLinearColor(1.f, 0.10f, 0.03f), 0.55f) : Look.Ember;
 		Hot.Deep = Mix(Hot.Body, FLinearColor(0.f, 0.f, 0.f), 0.7f);
 		Hot.Dust = Look.Dust;
 		const float H = Hash(Seed, 111);
 		Tongue(Sim, Hot, At, SizeCm / CmPerM * FMath::Lerp(0.55f, 1.25f, H * H), SizeCm / CmPerM * FMath::Lerp(0.42f, 0.62f, Hash(Seed, 112)), FMath::Lerp(0.2f, 0.34f, Hash(Seed, 113)), 2.6f, Out * 0.5, 0.03f * Hash(Seed, 114));
+	}
+
+	/** Le tranchant des remparts de Brèche : améthyste, cœur ivoire ; la matière du coup est la pierre, pas une nappe. */
+	FBSVfxRamp RampartEdge(const FBSVfxConfig& Cfg)
+	{
+		FBSVfxRamp R = Cfg.BrecheRamp;
+		R.Core = Mix(Cfg.BrecheRamp.Body, Cfg.Gem, 0.35f);
+		R.Body = Cfg.Gem;
+		R.Deep = Mix(Cfg.Gem, FLinearColor(0.f, 0.f, 0.f), 0.6f);
+		return R;
+	}
+
+	FLinearColor RampartStone(const FBSVfxConfig& Cfg, int32 Seed) { return Mix(Mix(Cfg.BrecheRamp.Dust, Cfg.BrecheRamp.Body, 0.1f + 0.3f * Hash(Seed, 166)), Cfg.Stone, 0.5f); } // ivoire sali par la pierre du sol
+
+	/** Arête lumineuse posée sur la face avant d'une dalle : elle naît du sol, suit son inclinaison et finit en pointe. */
+	void RampartGlint(FBSVfxSim& Sim, const FBSVfxRamp& Edge, const FBSVfxSpike& Wall, const FVector& Out)
+	{
+		FBSVfxSpear Lit;
+		Lit.From = Wall.Base + Out * static_cast<double>(Wall.WidthCm * 0.22f);
+		Lit.Dir = Wall.Dir;
+		Lit.LengthCm = Wall.HeightCm * 1.12f;
+		Lit.WidthCm = FMath::Clamp(Wall.WidthCm * 0.22f, 7.f, 18.f);
+		Lit.Life = Wall.Rise + Wall.Hold + 0.12f;
+		Lit.Sweep = 0.3f;
+		Lit.Energy = 2.1f;
+		Lit.DelayS = Wall.DelayS;
+		Lit.Ramp = Edge;
+		Sim.Add(Lit);
+	}
+
+	/** Dalles qui se dressent le long du croissant B, dans l'ordre où il passe (même repère que FBSVfxSim::BuildBlade). */
+	void RampartArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxBlade& B, int32 Count, float HeightCm, float HoldS, int32 Seed)
+	{
+		const FVector F = B.Dir.GetSafeNormal();
+		const FVector Ref = FMath::Abs(F.Z) > 0.95 ? FVector(1, 0, 0) : UpZ;
+		const FVector Lat0 = FVector::CrossProduct(Ref, F).GetSafeNormal();
+		const float Tilt = FMath::DegreesToRadians(B.TiltDeg);
+		const FVector Lat = Lat0 * FMath::Cos(Tilt) + FVector::CrossProduct(F, Lat0) * FMath::Sin(Tilt);
+		const float Way = B.Side >= 0.f ? 1.f : -1.f;
+		for (int32 I = 0; I < Count; ++I)
+		{
+			const int32 Pick = Seed * 13 + I;
+			const float T = (static_cast<float>(I) + 0.5f + 0.5f * (Hash(Pick, 167) - 0.5f)) / static_cast<float>(Count);
+			const float A = FMath::DegreesToRadians(FMath::Lerp(-B.HalfDeg, B.HalfDeg, T)) * Way;
+			const FVector Out = F * FMath::Cos(A) + Lat * FMath::Sin(A);
+			const FVector Along = (Lat * FMath::Cos(A) - F * FMath::Sin(A)) * Way;
+			const float Big = FMath::Sin(PI * FMath::Clamp(T, 0.08f, 0.92f)); // les plus grosses au milieu du geste
+			FBSVfxSpike P;
+			P.HeightCm = HeightCm * FMath::Lerp(0.55f, 1.25f, Hash(Pick, 168)) * (0.45f + 0.55f * Big);
+			P.WidthCm = P.HeightCm * FMath::Lerp(0.5f, 0.85f, Hash(Pick, 169));
+			P.Dir = (Along * 0.9 + Out * static_cast<double>(FMath::Lerp(0.1f, 0.7f, Hash(Pick, 170))) + UpZ * static_cast<double>(0.5f * (Hash(Pick, 171) - 0.35f))).GetSafeNormal();
+			P.Base = B.Center + Out * static_cast<double>(B.R0 - B.WidthCm * FMath::Lerp(0.6f, 1.3f, Hash(Pick, 172))) - P.Dir * static_cast<double>(P.HeightCm * 0.4f);
+			P.Rise = 0.035f;
+			P.Hold = HoldS;
+			P.Fall = 0.16f;
+			P.DelayS = B.DelayS + B.Life * B.Sweep * T;
+			P.bSolid = true;
+			P.Color = RampartStone(Cfg, Pick);
+			P.Seed = Pick;
+			Sim.Add(P);
+			if (I % 2 == 0) { RampartGlint(Sim, B.Ramp, P, Out); } // l'améthyste vit sur la tranche, une dalle sur deux
+		}
+	}
+
+	/** Coup de masse, de pince ou de pied : le corps à corps est rouge. Seule une matière en fusion garde l'orange du feu. */
+	FBSVfxSignature StruckLook(const FBSVfxSignature& Raw)
+	{
+		FBSVfxSignature Look = Raw;
+		if (Raw.Molten > 0.f || Raw.Ember.R < 0.7f || Raw.Ember.B > Raw.Ember.G)
+		{
+			return Look; // fonte, Faille et bile disent déjà leur nature
+		}
+		Look.Ember = FLinearColor(1.f, 0.045f, 0.02f);
+		Look.Flash = FLinearColor(1.f, 0.24f, 0.17f);
+		Look.Light = FLinearColor(1.f, 0.16f, 0.09f);
+		return Look;
 	}
 
 	/** Trois ou quatre gros blocs qui se soulèvent lourdement et une colonne de poussière haute : le poids d'un boss. */
@@ -247,6 +323,7 @@ namespace BSVfxRecipes
 
 	void AstralBeam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Dir, float LengthCm, float HalfWidthCm, int32 Serial)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const FBSVfxSignature& Look = Cfg.SignatureOf(TEXT("astrarique"));
 		FBSVfxRamp R;
 		R.Core = Look.Flash;
@@ -283,6 +360,7 @@ namespace BSVfxRecipes
 
 	void AstralLine(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Dir, float LengthCm, float Power)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const FBSVfxSignature& Look = Cfg.SignatureOf(TEXT("astrarique"));
 		Sim.FloorZ = static_cast<float>(From.Z);
 		const FVector Side = FVector::CrossProduct(UpZ, Dir);
@@ -326,8 +404,10 @@ namespace BSVfxRecipes
 		}
 	}
 
-	void BossDisc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Center, float RadiusCm, bool bCrater)
+	void BossDisc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Matter, const FVector& Center, float RadiusCm, bool bCrater)
 	{
+		const FBSVfxFoeStones Foe(Sim);
+		const FBSVfxSignature Look = StruckLook(Matter);
 		const float R = RadiusCm / CmPerM;
 		const FBSVfxBossTuning& T = Cfg.Boss;
 		Sim.FloorZ = static_cast<float>(Center.Z);
@@ -388,8 +468,10 @@ namespace BSVfxRecipes
 		}
 	}
 
-	void BossSector(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Center, const FVector& Dir, float RadiusCm, float WidthDeg)
+	void BossSector(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Matter, const FVector& Center, const FVector& Dir, float RadiusCm, float WidthDeg)
 	{
+		const FBSVfxFoeStones Foe(Sim);
+		const FBSVfxSignature Look = StruckLook(Matter);
 		const FVector F = Flat(Dir);
 		const float R = RadiusCm / CmPerM;
 		const float Step = Cfg.Boss.SectorStepM;
@@ -397,8 +479,9 @@ namespace BSVfxRecipes
 		const FBSVfxBurst& Bit = Bits(Cfg, Look);
 		auto Spot = [&](const FVector& At, const FVector& Out)
 		{
-			Sim.Burst(Bit, Emit(6.f, 0.8f, 1.2f, 1.4f), At + UpZ * 10.0, Out * 0.5 + UpZ, Look.DebrisColor);
-			Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 0.7f, 0.42f, 0.65f, 0.45f), At + UpZ * 15.0, Out + UpZ * 0.4, Look.Dust);
+			// Les éclats retombent vers la pointe : rien ne vole hors du secteur qui frappe
+			Sim.Burst(Bit, Emit(4.f, 0.6f, 1.1f, 1.f), At + UpZ * 10.0, Out * -0.7 + UpZ, Look.DebrisColor);
+			Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 0.5f, 0.36f, 0.55f, 0.35f), At + UpZ * 15.0, Out * -0.3 + UpZ * 0.4, Look.Dust);
 		};
 		const int32 Edge = FMath::Max(FMath::CeilToInt(R / Step), 2);
 		for (int32 S = -1; S <= 1; S += 2)
@@ -417,13 +500,38 @@ namespace BSVfxRecipes
 		}
 		// Le contour exact se lit en dalles serrées : les deux côtés, puis l'arc du bout
 		const float RimH = FMath::Min(18.f + RadiusCm * 0.09f, 48.f);
-		const int32 Rays = FMath::Clamp(FMath::CeilToInt(R / 0.8f), 3, 6);
+		const int32 Rays = FMath::Clamp(FMath::CeilToInt(R / 0.42f), 5, 14);
 		for (int32 S = -1; S <= 1; S += 2)
 		{
+			// Deux arêtes continues, de la pointe au bout : dalles épaule contre épaule, de plus en plus hautes. Le secteur se lit d'abord par elles
 			const FVector D = Yaw(F, WidthDeg * 0.5f * static_cast<float>(S));
+			const FVector In = Yaw(D, -90.f * static_cast<float>(S));
 			for (int32 I = 0; I < Rays; ++I)
 			{
-				Slab(Sim, Look, Center + D * (RadiusCm * (static_cast<float>(I) + 0.7f) / static_cast<float>(Rays)), Yaw(D, 90.f * static_cast<float>(S)), RimH * FMath::Lerp(0.6f, 1.f, Hash(I, 41 + S)), I * 2 + S + 20);
+				const float Far = (static_cast<float>(I) + 0.6f) / static_cast<float>(Rays);
+				FBSVfxSpike Wall;
+				Wall.HeightCm = RimH * FMath::Lerp(1.25f, 2.3f, Far) * FMath::Lerp(0.8f, 1.2f, Hash(I, 41 + S)) * Look.HeightMult;
+				Wall.WidthCm = FMath::Max(RadiusCm / static_cast<float>(Rays) * 1.25f, Wall.HeightCm * 0.6f);
+				Wall.Base = Center + D * static_cast<double>(RadiusCm * Far * 0.97f) + In * static_cast<double>(Wall.WidthCm * 0.3f);
+				Wall.Dir = (UpZ + In * -0.28 + D * 0.3).GetSafeNormal();
+				Wall.Rise = 0.05f;
+				Wall.Hold = 0.4f;
+				Wall.Fall = 0.4f;
+				Wall.DelayS = 0.05f * Far; // la déchirure court de la pointe vers le bout
+				Wall.bSolid = true;
+				Wall.Color = Mix(Look.Stone, Look.Rim, 0.2f + 0.3f * Hash(I, 45 + S));
+				Wall.Seed = I * 2 + S + 20;
+				Sim.Add(Wall);
+			}
+			FBSVfxRamp Seam;
+			Seam.Core = Look.Flash;
+			Seam.Body = Look.Ember;
+			Seam.Deep = Seam.Dust = Mix(Look.Ember, FLinearColor(0.f, 0.f, 0.f), 0.7f);
+			// Trois traits qui se recouvrent, au ras de l'arête : le côté reste rouge tant que la pierre est debout
+			for (int32 I = 0; I < 3; ++I)
+			{
+				const float From = 0.04f + 0.29f * static_cast<float>(I);
+				Spear(Sim, Seam, Center + D * static_cast<double>(RadiusCm * From) + In * -8.0 + UpZ * static_cast<double>(9.f + RimH * 0.28f * static_cast<float>(I)), D, RadiusCm * 0.38f, 0.3f + 0.08f * static_cast<float>(I), 0.55f + 0.08f * static_cast<float>(I), 2.8f, 0.16f, 0.02f * static_cast<float>(I));
 			}
 		}
 		const int32 Front = FMath::Clamp(FMath::CeilToInt(R * FMath::DegreesToRadians(WidthDeg) / 0.8f), 4, 12);
@@ -438,7 +546,7 @@ namespace BSVfxRecipes
 		{
 			const FVector D = Yaw(F, WidthDeg * 0.9f * ((static_cast<float>(I) + 0.7f * Hash(I, 5)) / static_cast<float>(Slabs) - 0.5f));
 			const float Far = FMath::Lerp(0.4f, 0.92f, Hash(I + 3, 6));
-			Slab(Sim, Look, Center + D * (RadiusCm * Far), D, FMath::Min(20.f + RadiusCm * 0.13f, 70.f) * (0.5f + 0.6f * Far), I);
+			Slab(Sim, Look, Center + D * (RadiusCm * Far), D, FMath::Min(20.f + RadiusCm * 0.13f, 70.f) * (0.3f + 0.3f * Far), I); // basses au centre : les deux côtés dominent
 		}
 		// Le milieu n'est pas vide : pierre fendue sous le coup, poussière rasante chassée vers le bord
 		const int32 Cracks = FMath::Clamp(FMath::RoundToInt(R * WidthDeg / 150.f), 1, 3);
@@ -453,12 +561,19 @@ namespace BSVfxRecipes
 			}
 		}
 		const FVector Heart = Center + F * (RadiusCm * 0.62f);
-		Heave(Sim, Cfg, Look, Heart, RadiusCm * 0.6f);
+		Heave(Sim, Cfg, Look, Heart, RadiusCm * 0.2f); // les gros blocs retombent dans le secteur
 		const int32 Hots = FMath::Clamp(FMath::RoundToInt(R * R * WidthDeg / 200.f), 6, 20);
 		for (int32 I = 0; I < Hots; ++I)
 		{
 			const FVector D = Yaw(F, WidthDeg * 0.94f * (Wrap(static_cast<float>(I) * 0.618f, 1.f) - 0.5f));
-			HotSpot(Sim, Look, Center + D * (RadiusCm * 0.95f * FMath::Sqrt((static_cast<float>(I) + 1.f) / static_cast<float>(Hots + 1))), D, FMath::Clamp(RadiusCm * 0.22f, 42.f, 90.f), I + 5);
+			// Flammèches couchées, tirées depuis la pointe : le regard remonte à celui qui frappe
+			const float Far = 0.86f * FMath::Sqrt((static_cast<float>(I) + 1.f) / static_cast<float>(Hots + 1));
+			if (I % 2 == 0) { HotSpot(Sim, Look, Center + D * static_cast<double>(RadiusCm * Far), D * 2.2, FMath::Clamp(RadiusCm * 0.17f, 34.f, 70.f), I + 5); continue; }
+			FBSVfxRamp Drag;
+			Drag.Core = Look.Flash;
+			Drag.Body = Look.Ember;
+			Drag.Deep = Drag.Dust = Mix(Look.Ember, FLinearColor(0.f, 0.f, 0.f), 0.7f);
+			Spear(Sim, Drag, Center + D * static_cast<double>(RadiusCm * Far * 0.45f) + UpZ * 16.0, (D + UpZ * 0.06).GetSafeNormal(), RadiusCm * Far * 0.5f, 0.16f, 0.24f + 0.08f * Hash(I, 48), 1.9f, 0.3f, 0.02f * Hash(I, 49));
 		}
 		Sim.Burst(Cfg.Bursts.Embers, Emit(FMath::Clamp(3.f * R, 6.f, 16.f), 1.3f, 1.f, 1.f, FMath::Clamp(Look.EmberEnergy / 3.5f, 0.2f, 1.f), RadiusCm * 0.35f), Heart + UpZ * 20.0, UpZ, Look.Ember);
 		if (Look.Sparks > 0.f)
@@ -469,8 +584,10 @@ namespace BSVfxRecipes
 		Light(Sim, Heart + UpZ * 80.0, Look.Light, Look.LightEnergy, FMath::Max(RadiusCm * 0.6f, 50.f) * Cfg.Boss.LightRangeShare + 200.f, 0.03f + Cfg.Boss.LightS, 0.03f);
 	}
 
-	void BossRect(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Start, const FVector& Dir, float LengthCm, float WidthCm)
+	void BossRect(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Matter, const FVector& Start, const FVector& Dir, float LengthCm, float WidthCm)
 	{
+		const FBSVfxFoeStones Foe(Sim);
+		const FBSVfxSignature Look = StruckLook(Matter);
 		const FVector F = Flat(Dir);
 		const FVector Side = Yaw(F, 90.f);
 		Sim.FloorZ = static_cast<float>(Start.Z);
@@ -526,8 +643,10 @@ namespace BSVfxRecipes
 		Light(Sim, Mid + UpZ * 100.0, Look.Light, Look.LightEnergy, FMath::Max(WidthCm, LengthCm * 0.5f) * Cfg.Boss.LightRangeShare + 200.f, 0.03f + Cfg.Boss.LightS, 0.03f);
 	}
 
-	void WallCrash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Point, const FVector& Normal, float FloorZ)
+	void WallCrash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Matter, const FVector& Point, const FVector& Normal, float FloorZ)
 	{
+		const FBSVfxFoeStones Foe(Sim);
+		const FBSVfxSignature Look = StruckLook(Matter);
 		const FBSVfxSheet& W = Cfg.WallCrash;
 		const FVector Out = Flat(Normal);
 		const float H = Cfg.Boss.WallHeightM * CmPerM;
@@ -561,7 +680,7 @@ namespace BSVfxRecipes
 		W.Dur = FMath::Max(DurS, 0.01f);
 		W.WidthCm = WidthCm;
 		W.CrestCm = CrestCm;
-		W.Look = Look;
+		W.Look = StruckLook(Look);
 		W.FadeOutS = Cfg.Boss.WaveFadeOutS;
 		// Godot tient « amount » particules vivantes : débit = quantité / durée de vie moyenne
 		W.DebrisPerS = Cfg.Boss.WaveDebris / 0.62f;
@@ -570,8 +689,10 @@ namespace BSVfxRecipes
 		return W;
 	}
 
-	void RamStart(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Feet, const FVector& Dir, float BodyCm)
+	void RamStart(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Matter, const FVector& Feet, const FVector& Dir, float BodyCm)
 	{
+		const FBSVfxFoeStones Foe(Sim);
+		const FBSVfxSignature Look = StruckLook(Matter);
 		const FBSVfxSheet& R = Cfg.RamStart;
 		const FVector F = Flat(Dir);
 		const FVector Side = Yaw(F, 90.f);
@@ -609,6 +730,7 @@ namespace BSVfxRecipes
 	void FurnaceLane(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, int32 Id, const FVector& Feet, const FVector& Dir, float StartCm,
 		float LengthCm, float WidthCm, float FlowS)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const FVector F = Flat(Dir);
 		FBSVfxZone Z;
 		Z.Id = Id;
@@ -656,6 +778,7 @@ namespace BSVfxRecipes
 
 	void PetardExplosion(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float FloorZ, float RadiusCm)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		const FBSVfxSheet& P = Cfg.Petard;
 		const float K = FMath::Clamp(RadiusCm / CmPerM / FMath::Max(P.N(TEXT("ref_radius"), 3.f), 0.1f), P.N(TEXT("scale.0"), 0.4f), P.N(TEXT("scale.1"), 2.5f));
 		FBSVfxRamp Ramp;
@@ -704,6 +827,8 @@ namespace BSVfxRecipes
 
 	void TankSlam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm, float HalfAngleDeg)
 	{
+		const FBSVfxFoeStones Foe(Sim);
+		const FBSVfxKeepIn Keep(Sim, Feet, Dir, ReachCm, HalfAngleDeg);
 		const FBSVfxSheet& T = Cfg.TankSlam;
 		const FBSVfxSignature* Look = Cfg.SignatureNamed(T.S(TEXT("signature")));
 		// Même teinte que la signature, mais des pierres au lieu d'un mur de fumée : le secteur reste lisible derrière le héros
@@ -715,7 +840,7 @@ namespace BSVfxRecipes
 		const FVector Hit = Feet + Flat(Dir) * (ReachCm * 0.6f) + UpZ * 10.0;
 		Sim.Burst(Cfg.Bursts.Rock, Emit(T.N(TEXT("rock"))), Hit, UpZ + Flat(Dir) * 0.4, Cfg.Stone);
 		Sim.Burst(Cfg.Bursts.Sparks, Emit(T.N(TEXT("sparks")), 0.8f), Hit, UpZ, T.Color(TEXT("spark_color")));
-		Rubble(Sim, Cfg, Iron, Feet + Flat(Dir) * (ReachCm * 0.55f), ReachCm * 0.5f, 0.9f);
+		Rubble(Sim, Cfg, Iron, Feet + Flat(Dir) * (ReachCm * 0.55f), ReachCm * 0.42f, 0.5f);
 		// Le poids : un éclat rouge de corps à corps et une bouffée rasante
 		Flare(Sim, Cfg, Hit + UpZ * 35.0, T.Color(TEXT("light_color")), T.N(TEXT("flare")));
 		Sim.Burst(Cfg.Bursts.Smoke, Emit(T.N(TEXT("dust")), 0.9f, 0.4f, 0.55f, 0.45f, ReachCm * 0.3f), Hit, Flat(Dir) + UpZ * 0.1, Iron.Dust);
@@ -858,7 +983,7 @@ namespace BSVfxRecipes
 		Sim.FloorZ = static_cast<float>(Feet.Z);
 		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("moulinet.dust")), 1.f, 0.6f, 0.8f, 0.9f, RadiusCm * 0.6f), Feet + UpZ * 15.0, UpZ, S.Color(TEXT("dust.tint")));
 		// Second tour, en retard et en sens inverse, au-dessus du premier (celui d'ABSCombatFx)
-		FBSVfxBlade B = BladeFrom(S, TEXT("slash_aaa.spin"), Cfg.FantassinRamp, Feet + UpZ * (S.N(TEXT("moulinet.second_height")) * CmPerM), FVector(1, 0, 0), RadiusCm * 0.92f / CmPerM, 178.f);
+		FBSVfxBlade B = BladeFrom(S, TEXT("slash_aaa.spin"), Cfg.FantassinRamp, Feet + UpZ * (S.N(TEXT("moulinet.second_height")) * CmPerM), FVector(1, 0, 0), RadiusCm * 0.92f / CmPerM, 112.f); // ouvert côté œil : jamais un anneau
 		B.Side = -1.f;
 		B.TiltDeg = -S.N(TEXT("moulinet.tilt_deg")) * 1.6f;
 		B.DelayS = S.N(TEXT("moulinet.second_delay_s"));
@@ -881,6 +1006,25 @@ namespace BSVfxRecipes
 		Sim.Burst(Cfg.Bursts.Smoke, Emit(6.f, 1.2f, 0.7f, 0.9f, 0.9f, RadiusCm * 0.6f), Tip + UpZ * 15.0, UpZ, S.Color(TEXT("dust.tint")));
 		Sim.Burst(Cfg.Bursts.Debris, Emit(8.f), Tip + UpZ * 10.0, UpZ, Cfg.Stone);
 		OutwardShards(Sim, R, Feet, RadiusCm, 10, 45.f, 95.f, 2.2f); // le rayon qui touche
+		// La dalle éclate depuis la lame : pierres de plus en plus hautes vers le bord, qui relient le centre aux éclats du rayon
+		for (int32 I = 0; I < 10; ++I)
+		{
+			const float Far = FMath::Lerp(0.22f, 0.84f, Hash(I, 86));
+			const FVector D = Yaw(FVector(1, 0, 0), 36.f * (static_cast<float>(I) + 0.8f * Hash(I, 87)));
+			FBSVfxSpike P;
+			P.Base = Feet + D * static_cast<double>(RadiusCm * Far);
+			P.Dir = (D * 0.9 + UpZ).GetSafeNormal();
+			P.HeightCm = FMath::Lerp(18.f, 52.f, Far) * FMath::Lerp(0.7f, 1.2f, Hash(I, 88));
+			P.WidthCm = P.HeightCm * 0.95f;
+			P.Rise = 0.05f;
+			P.Hold = 0.24f;
+			P.Fall = 0.3f;
+			P.DelayS = 0.05f * Far;
+			P.bSolid = true;
+			P.Color = Cfg.Stone;
+			P.Seed = I;
+			Sim.Add(P);
+		}
 		// L'énergie de la lame plantée remonte en geyser le long de l'acier
 		Spear(Sim, R, Tip + UpZ * 5.0, UpZ, S.N(TEXT("plunge_aaa.geyser_height")) * CmPerM * 1.5f, S.N(TEXT("plunge_aaa.width")) * 1.1f, S.N(TEXT("plunge_aaa.life_s")), S.N(TEXT("plunge_aaa.energy")) * 1.6f,
 			S.N(TEXT("plunge_aaa.sweep_part")));
@@ -940,7 +1084,7 @@ namespace BSVfxRecipes
 		B.Dir = (UpZ * 0.75 + Right * 0.55 + F * 0.35).GetSafeNormal();
 		const FVector Face = F * 0.9 - Right * 0.35; // vers où regarde le plan du croissant
 		B.TiltDeg = RollOnto(B.Dir, (Face - B.Dir * FVector::DotProduct(Face, B.Dir)).GetSafeNormal());
-		B.WidthCm *= 0.7f;
+		B.WidthCm *= 0.42f; // une lame, pas une faucille
 		B.Energy *= 0.55f; // passe devant lui : la teinte se lit, pas un aplat blanc
 		B.Side = 1.f;
 		Sim.Add(B);
@@ -1143,9 +1287,9 @@ namespace BSVfxRecipes
 		// Même envergure que la croix de lames du dos (1,2 m)
 		for (int32 I = 0; I < 2; ++I)
 		{
-			FBSVfxBlade B = Sabre(Cfg.FantassinRamp, At, Axis, SpinRad + 0.5f * PI * static_cast<float>(I), 62.f * Scale, 24.f * Scale, 9.f * Scale, Cfg.Fantassin.N(TEXT("boomerang.energy")) * Power);
+			FBSVfxBlade B = Sabre(Cfg.FantassinRamp, At, Axis, SpinRad + 0.5f * PI * static_cast<float>(I), 62.f * Scale, 17.f * Scale, 9.f * Scale, Cfg.Fantassin.N(TEXT("boomerang.energy")) * Power);
 			B.Seed = I;
-			B.NearCm = 420.f; // lames parties vers la caméra : elles s'effacent avant de barrer l'image
+			B.NearCm = 760.f; // lames parties vers la caméra : elles s'effacent avant de barrer l'image
 			Sim.Hold(B);
 		}
 	}
@@ -1347,22 +1491,22 @@ namespace BSVfxRecipes
 		const FVector Chest = Feet + UpZ * 110.0;
 		const float Star = S.N(TEXT("ultimate.star_radius")) * CmPerM;
 		Sim.FloorZ = static_cast<float>(Floor.Z); // le héros est en l'air : la pierre, elle, reste au sol
-		Flare(Sim, Cfg, Chest, R.Body, S.N(TEXT("ultimate.flare_size")) * 0.6f);
+		Flare(Sim, Cfg, Chest, R.Body, S.N(TEXT("ultimate.flare_size")) * 0.36f); // le blanc ne tient qu'une image ou deux
 		// Une lance dans l'axe de quelques lames : la Tempête a du corps en hauteur, pas seulement au sol
-		const int32 Lances = FMath::Min(Count, S.I(TEXT("ultimate.lances_max")));
+		const int32 Lances = FMath::Max(FMath::Min(Count, S.I(TEXT("ultimate.lances_max"))) / 2, 1);
 		for (int32 I = 0; I < Lances; ++I)
 		{
 			const FVector D = Yaw(FVector(1, 0, 0), 360.f * static_cast<float>(FMath::RoundToInt(static_cast<float>(I * Count) / static_cast<float>(Lances))) / static_cast<float>(FMath::Max(Count, 1)));
-			Spear(Sim, R, Feet + UpZ * 100.0 + D * 80.0, D, S.N(TEXT("ultimate.lance_length")) * CmPerM, 0.26f, 0.36f, 1.f, 0.22f, 0.f, 420.f);
+			Spear(Sim, R, Feet + UpZ * 100.0 + D * 150.0, D, S.N(TEXT("ultimate.lance_length")) * CmPerM, 0.26f, 0.36f, 1.f, 0.22f, 0.f, 420.f);
 		}
 		// Le souffle : lames d'air courtes et inégales qui s'écartent à trois hauteurs, jamais un anneau
-		for (int32 I = 0; I < 3; ++I)
+		for (int32 I = 0; I < 1; ++I)
 		{
 			FBSVfxBlade B;
 			B.Ramp = R;
 			B.Center = Feet + UpZ * (78.0 + 42.0 * static_cast<double>(I));
 			B.Dir = Yaw(FVector(1, 0, 0), 120.f * static_cast<float>(I) + 25.f);
-			B.R0 = 90.f;
+			B.R0 = 170.f; // le vide autour du corps : le héros reste lisible au milieu
 			B.R1 = S.N(TEXT("ultimate.shock_radius")) * CmPerM * (0.62f + 0.14f * static_cast<float>(I));
 			B.HalfDeg = 34.f - 5.f * static_cast<float>(I);
 			B.WidthCm = 55.f;
@@ -1370,7 +1514,7 @@ namespace BSVfxRecipes
 			B.Side = 0.f;
 			B.TiltDeg = 22.f - 21.f * static_cast<float>(I);
 			B.Life = 0.38f;
-			B.Energy = 0.7f;
+			B.Energy = 0.34f;
 			B.DelayS = 0.03f * static_cast<float>(I);
 			B.NearCm = 420.f; // le souffle passe la caméra sans blanchir l'image
 			Sim.Add(B);
@@ -1391,15 +1535,15 @@ namespace BSVfxRecipes
 			P.Color = Cfg.Stone;
 			Sim.Add(P);
 		}
-		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("ultimate.dust")), 1.3f, 0.9f, 0.9f, 0.9f, S.N(TEXT("ultimate.dust_radius")) * CmPerM), Floor + UpZ * 15.0, UpZ, S.Color(TEXT("dust.tint")));
+		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("ultimate.dust")) * 0.4f, 1.3f, 0.9f, 0.9f, 0.9f, S.N(TEXT("ultimate.dust_radius")) * CmPerM), Floor + UpZ * 15.0, UpZ, S.Color(TEXT("dust.tint")));
 		Sim.Burst(Cfg.Bursts.Debris, Emit(S.N(TEXT("ultimate.debris")), 1.f, 1.f, 1.f, 1.f, Star * 0.4f), Floor + UpZ * 10.0, UpZ, Cfg.Stone);
 		// Les étincelles partent avec les lames, vers le dehors : en gerbe serrée, elles blanchissaient la tête du héros
 		for (int32 I = 0; I < 6; ++I)
 		{
 			const FVector D = Yaw(FVector(1, 0, 0), 60.f * static_cast<float>(I) + 22.f);
-			Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("ultimate.sparks")) / 6.f, 1.3f), Chest + D * 70.0, (D + UpZ * 0.35).GetSafeNormal(), Mix(R.Core, R.Body, 0.75f));
+			Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("ultimate.sparks")) / 10.f, 1.3f), Chest + D * 150.0, (D + UpZ * 0.35).GetSafeNormal(), Mix(R.Core, R.Body, 0.75f));
 		}
-		Sim.Burst(Cfg.Bursts.Embers, Emit(20.f, 2.f, 1.3f, 1.f, 1.f, 60.f), Chest, UpZ, R.Body);
+		Sim.Burst(Cfg.Bursts.Embers, Emit(12.f, 2.f, 1.3f, 1.f, 1.f, 130.f), Chest, UpZ, R.Body);
 		Light(Sim, Feet + UpZ * 150.0, R.Body, S.N(TEXT("ultimate.light_energy")), 900.f, 0.35f);
 	}
 
@@ -1521,6 +1665,7 @@ namespace BSVfxRecipes
 
 	void ZoneStrike(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxZoneKind& Kind, const FVector& Center, float RadiusCm)
 	{
+		const FBSVfxFoeStones Foe(Sim);
 		Sim.FloorZ = static_cast<float>(Center.Z);
 		FBSVfxRamp R;
 		R.Core = Kind.Hot;
@@ -1755,13 +1900,15 @@ namespace BSVfxRecipes
 		const FVector End = Origin + F * (S.N(TEXT("aaa.fan.radius")) * CmPerM * FMath::Lerp(0.8f, 1.f, Ratio));
 		const FVector Path = End - Hand;
 		const FVector Axis = Path.GetSafeNormal();
-		const int32 N = FMath::Clamp(Count * 2 - 1, 3, 15);
+		const int32 N = FMath::Clamp(Count, 3, 7); // des langues séparées : l'éventail se lit de dos
 		for (int32 I = 0; I < N; ++I)
 		{
 			const float A = N > 1 ? SpreadDeg * (static_cast<float>(I) / static_cast<float>(N - 1) - 0.5f) : 0.f;
-			const FVector D = (Yaw(F, A) + UpZ * Axis.Z).GetSafeNormal();
-			const float Big = I % 2 == 0 ? 1.7f : 1.1f;
-			Tongue(Sim, R, Hand + D * (Charge.N(TEXT("launch_flame_ahead")) * CmPerM), FMath::Lerp(0.8f, 1.2f, Ratio) * Big * Charge.N(TEXT("launch_flame_height")), 0.15f * Big, 0.2f + 0.12f * Hash(I, 57), 1.7f, D * 2.4, 0.045f * FMath::Abs(A) / FMath::Max(SpreadDeg * 0.5f, 1.f));
+			// La flamme s'ouvre plus large que les éclats et se dresse au centre : une main de feu
+			const float Off = N > 1 ? 2.f * static_cast<float>(I) / static_cast<float>(N - 1) - 1.f : 0.f;
+			const FVector D = (Yaw(F, A * 1.9f) + UpZ * static_cast<double>(Axis.Z + 0.35f * (1.f - Off * Off))).GetSafeNormal();
+			const float Big = I % 2 == 0 ? 2.2f : 1.6f;
+			Tongue(Sim, R, Hand + D * (Charge.N(TEXT("launch_flame_ahead")) * CmPerM), FMath::Lerp(0.8f, 1.2f, Ratio) * Big * Charge.N(TEXT("launch_flame_height")), 0.085f * Big, 0.2f + 0.12f * Hash(I, 57), 1.15f, D * 2.4 + Yaw(F, 90.f) * static_cast<double>(1.1f * Off), 0.045f * FMath::Abs(A) / FMath::Max(SpreadDeg * 0.5f, 1.f));
 			// La gerbe s'éteint en braises qui filent plus loin : elle avance, elle ne s'arrête pas net
 			Sim.Burst(Cfg.Bursts.Embers, Emit(2.f, 1.4f, 1.f, 0.9f, 1.f, 12.f, 0.1f), Hand + D * (Path.Size() * 0.6), D, R.Body);
 		}
@@ -1857,7 +2004,12 @@ namespace BSVfxRecipes
 	{
 		const FBSVfxSheet& S = Cfg.SevereCharge;
 		const FVector F = Flat(Dir);
-		Flare(Sim, Cfg, Hand, Cfg.SevereRamp.Core, S.N(TEXT("launch_flare")));
+		// Le départ tire vers la cible : deux traits de feu et un éclat court, pas une boule blanche
+		Flare(Sim, Cfg, Hand, Mix(Cfg.SevereRamp.Core, Cfg.SevereRamp.Body, 0.5f), S.N(TEXT("launch_flare")) * 0.55f);
+		for (int32 I = 0; I < 2; ++I)
+		{
+			Spear(Sim, Cfg.SevereRamp, Hand + F * 15.0, (Yaw(F, I == 0 ? -7.f : 7.f) + UpZ * (I == 0 ? 0.05 : -0.04)).GetSafeNormal(), I == 0 ? 190.f : 130.f, 0.16f, 0.16f, 1.8f, 0.25f);
+		}
 		Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("launch_sparks")), S.N(TEXT("launch_speed"))), Hand, F, Cfg.SevereRamp.Core);
 	}
 
@@ -1914,15 +2066,11 @@ namespace BSVfxRecipes
 		const FVector F = Flat(Dir);
 		const float Force = bEcho ? 0.7f : 1.f;
 		Sim.FloorZ = static_cast<float>(Ground.Z);
-		for (int32 K = -1; K <= 1; K += 2)
+		// Le départ est déjà du feu : une gerbe couchée vers l'avant, aucun croissant lisse au-dessus de la tête
+		for (int32 I = 0; I < 5; ++I)
 		{
-			FBSVfxBlade B = BladeFrom(S, TEXT("aaa.release"), R, Ground + UpZ * (S.N(TEXT("aaa.release.height")) * CmPerM) + F * 40.0, F, S.N(TEXT("aaa.release.radius")), HalfAngleDeg);
-			B.Side = static_cast<float>(K);
-			B.TiltDeg = S.N(TEXT("aaa.release.tilt_deg")) * static_cast<float>(K);
-			B.Energy *= Force * 1.3f;
-			B.TravelCm = ReachCm * 0.25f;
-			B.TravelS = B.Life;
-			Sim.Add(B);
+			const FVector D = Yaw(F, HalfAngleDeg * (static_cast<float>(I) / 2.f - 1.f));
+			Tongue(Sim, R, Ground + D * 90.0 + UpZ * 20.0, 1.1f * Force, 0.16f, 0.2f + 0.08f * Hash(I, 58), 1.6f * Force, D * 2.0, 0.f, 0, SevereWaveMark);
 		}
 		// Front de flammes tous les « front_step » mètres jusqu'à la portée exacte
 		const int32 Rows = FMath::Clamp(FMath::CeilToInt(ReachCm / CmPerM / FMath::Max(S.N(TEXT("ultimate.front_step")), 0.5f)), 2, 8);
@@ -1947,7 +2095,7 @@ namespace BSVfxRecipes
 				Light(Sim, Ground + F * At + UpZ * 90.0, R.Body, S.N(TEXT("aaa.release.light_energy")) * Force, 700.f, 0.3f, 0.04f, Delay);
 			}
 		}
-		Flare(Sim, Cfg, Ground + UpZ * 160.0, R.Core, S.N(TEXT("aaa.release.flare_size")) * Force);
+		Flare(Sim, Cfg, Ground + UpZ * 110.0, R.Body, 0.5f * S.N(TEXT("aaa.release.flare_size")) * Force);
 	}
 
 	void SevereCrescent(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At, const FVector& Heading, float Size, bool bFlying, bool bBurning, float TimeS)
@@ -2018,22 +2166,42 @@ namespace BSVfxRecipes
 			{
 				continue;
 			}
+			// Un pan de rempart balayé : des dalles se dressent l'une après l'autre, un fil d'améthyste sur leur tranche
 			const float Side = static_cast<float>(K);
-			FBSVfxBlade B = BladeFrom(S, TEXT("aaa.arc"), Cfg.BrecheRamp, Feet + UpZ * (S.N(TEXT("aaa.arc.height")) * CmPerM), Yaw(F, Side * S.N(TEXT("aaa.arc.yaw_deg"))),
+			FBSVfxBlade B = BladeFrom(S, TEXT("aaa.arc"), RampartEdge(Cfg), Feet + UpZ * (S.N(TEXT("aaa.arc.height")) * CmPerM), Yaw(F, Side * S.N(TEXT("aaa.arc.yaw_deg"))),
 				S.N(TEXT("aaa.arc.radius")) * (bBoth ? 1.15f : 1.f), S.N(TEXT("aaa.arc.half_deg")));
 			B.Side = -Side;
 			B.TiltDeg = Side * S.N(TEXT("aaa.arc.tilt_deg"));
-			B.Energy *= 0.42f; // l'ivoire garde sa teinte au lieu de brûler en blanc
-			Sim.Add(B);
-			// Le rempart pèse : un second pan plus bas et décalé, et des éclats de pierre arrachés dans le sens du coup
-			FBSVfxBlade Low = B;
-			Low.Center = B.Center - UpZ * 34.0;
-			Low.R0 = Low.R1 = B.R0 * 0.84f;
-			Low.HalfDeg = B.HalfDeg * 0.55f;
-			Low.Energy = B.Energy * 0.6f;
-			Low.DelayS = 0.035f;
-			Low.Seed = B.Seed + 3;
-			Sim.Add(Low);
+			B.WidthCm *= 0.42f;
+			B.ThickCm *= 0.5f;
+			RampartArc(Sim, Cfg, B, bBoth ? 10 : 8, bBoth ? 84.f : 74.f, 0.06f, 17 * Step + K);
+			// Le sol suit le balayage : la pierre du coup vient de la dalle, elle ne flotte pas
+			const int32 Roots = bBoth ? 6 : 5;
+			for (int32 I = 0; I < Roots; ++I)
+			{
+				const float T = (static_cast<float>(I) + 0.4f + 0.4f * Hash(I + Step, 196)) / static_cast<float>(Roots);
+				const FVector Out = Yaw(F, Side * FMath::Lerp(74.f, -12.f, T));
+				FBSVfxSpike Root;
+				Root.Base = Feet + Out * static_cast<double>(FMath::Lerp(135.f, 190.f, Hash(I + Step, 197)));
+				Root.Dir = (UpZ + Yaw(Out, -Side * 90.f) * 0.75 + Out * 0.2).GetSafeNormal();
+				Root.HeightCm = FMath::Lerp(52.f, 118.f, T) * FMath::Lerp(0.8f, 1.15f, Hash(I + Step, 198)); // le coup prend du poids en finissant
+				Root.WidthCm = Root.HeightCm * 0.75f;
+				Root.Rise = 0.04f;
+				Root.Hold = 0.08f;
+				Root.Fall = 0.18f;
+				Root.DelayS = 0.09f * T;
+				Root.bSolid = true;
+				Root.Color = RampartStone(Cfg, I + 5 * Step);
+				Root.Seed = I + 9 * Step + K + 1;
+				Sim.Add(Root);
+				if (I >= Roots - 2) { RampartGlint(Sim, B.Ramp, Root, Out); }
+			}
+			// L'élan : trois bouffées couchées dans le sens du balayage, en retard sur la pierre
+			for (int32 I = 0; I < 3; ++I)
+			{
+				const FVector Out = Yaw(F, Side * FMath::Lerp(62.f, -8.f, static_cast<float>(I) * 0.5f));
+				Sim.Burst(Cfg.Bursts.Smoke, Emit(2.f, 2.6f, 0.42f, 0.5f, 0.7f, 12.f, 0.02f + 0.035f * static_cast<float>(I)), Feet + UpZ * 85.0 + Out * 150.0, Yaw(Out, -Side * 80.f) + UpZ * 0.1, Cfg.BrecheRamp.Dust);
+			}
 			Sim.Burst(Cfg.Bursts.Debris, Emit(7.f, 1.1f, 1.f, 1.f, 1.f, 25.f, 0.05f), Feet + UpZ * 90.0 + Yaw(F, Side * 25.f) * 120.0, Yaw(F, -Side * 55.f) + UpZ * 0.35, Cfg.BrecheRamp.Dust);
 		}
 		Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("aaa.arc.sparks")), 1.f, 1.f, 1.f, 1.f, 0.f, 0.07f), Feet + UpZ * 115.0 + F * 130.0, F, Cfg.BrecheRamp.Body);
@@ -2048,7 +2216,7 @@ namespace BSVfxRecipes
 		Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("aaa.rempart.launch_sparks")), 0.8f), At, F + UpZ * 0.2, Cfg.BrecheRamp.Body);
 		Flare(Sim, Cfg, At, Mix(Cfg.Gem, Cfg.BrecheRamp.Core, 0.5f), S.N(TEXT("aaa.rempart.launch_flare")) * K);
 		FBSVfxBlade B;
-		B.Ramp = Cfg.BrecheRamp;
+		B.Ramp = RampartEdge(Cfg);
 		B.R0 = B.R1 = S.N(TEXT("aaa.rempart.bow_radius")) * CmPerM * K;
 		B.HalfDeg = S.N(TEXT("aaa.rempart.bow_half_deg"));
 		B.WidthCm = S.N(TEXT("aaa.rempart.bow_width")) * CmPerM * K;
@@ -2061,7 +2229,10 @@ namespace BSVfxRecipes
 		B.TravelCm = 260.f;
 		B.TravelS = B.Life;
 		B.Energy = S.N(TEXT("aaa.rempart.bow_energy")) * 1.1f;
-		Sim.Add(B);
+		B.WidthCm *= 0.5f;
+		B.ThickCm *= 0.6f;
+		// La courbe ne sert que de gabarit : la proue est en pierre, aucun croissant ne flotte devant
+		RampartArc(Sim, Cfg, B, 7, 66.f, 0.08f, bSkill ? 91 : 92);
 	}
 
 	void BrecheRempart(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At)
@@ -2078,37 +2249,37 @@ namespace BSVfxRecipes
 		const float P = FMath::Clamp(Power, 0.f, 1.f);
 		const float Half = HalfDeg > 0.f ? HalfDeg : S.N(TEXT("aaa.wave.spread_deg"));
 		Sim.FloorZ = static_cast<float>(Center.Z);
-		FBSVfxBlade B;
-		B.Ramp = R;
-		B.Ramp.Core = Mix(R.Core, R.Dust, 0.35f);
-		B.Ramp.Body = Mix(R.Dust, Cfg.Gem, 0.3f); // tranche de pierre, pas un blanc lisse
-		B.Ramp.Deep = Mix(R.Deep, Cfg.Gem, 0.65f); // liseré d'améthyste
-		B.Center = Center + UpZ * (S.N(TEXT("aaa.wave.height")) * CmPerM * FMath::Lerp(0.9f, 1.2f, P));
-		B.Dir = F;
-		B.R0 = FMath::Min(S.N(TEXT("aaa.wave.start_radius")) * CmPerM, RadiusCm * 0.5f);
-		B.R1 = RadiusCm;
-		B.HalfDeg = FMath::Min(Half, 150.f); // toujours une ouverture : jamais un anneau fermé
-		B.WidthCm = S.N(TEXT("aaa.wave.width")) * CmPerM * FMath::Lerp(0.8f, 1.3f, P) * FMath::Lerp(0.2f, 1.f, Soft);
-		B.ThickCm = S.N(TEXT("aaa.wave.thickness")) * CmPerM * FMath::Lerp(0.8f, 1.3f, P);
-		B.Side = 0.f;
-		B.Life = DurS + S.N(TEXT("aaa.wave.linger_s"));
-		B.Energy = S.N(TEXT("aaa.wave.energy")) * 0.95f * Soft;
-		// Lèvre blanche très mince sur les blocs : front brisé en trois crêtes courtes, à des distances et des hauteurs différentes : jamais deux anneaux qui se suivent
-		for (int32 N : {1, 0, 2})
+		const FBSVfxKeepIn Keep(Sim, Center, F, RadiusCm, Half < 80.f ? Half : 180.f);
+		const float Spread = FMath::Min(Half, 150.f); // toujours une ouverture : jamais un anneau fermé
+		// Le front est un mur de dalles qui se relève trois fois en s'éloignant. La lumière n'existe que sur leur tranche : aucune nappe, aucun croissant
+		for (int32 Row = 0; Row < 3; ++Row)
 		{
-			if (Soft < 1.f && N != 1) { continue; }
-			const int32 I = N;
-			FBSVfxBlade Crest = B;
-			Crest.HalfDeg = B.HalfDeg * FMath::Lerp(0.24f, 0.33f, Hash(I + FMath::RoundToInt(RadiusCm), 83));
-			Crest.Dir = Yaw(F, B.HalfDeg * (0.62f * static_cast<float>(I - 1) + 0.14f * (Hash(I, 84) - 0.5f)));
-			Crest.R1 = RadiusCm * (I == 1 ? 1.f : I == 0 ? 0.7f : 0.86f); // jamais sur un même cercle
-			Crest.WidthCm = B.WidthCm * (I == 1 ? 0.24f : 0.16f);
-			Crest.ThickCm = B.ThickCm * 0.35f;
-			Crest.Center = B.Center - UpZ * (I == 1 ? 0.0 : 18.0);
-			Crest.TiltDeg = 11.f * static_cast<float>(I - 1);
-			Crest.Energy = B.Energy * (I == 1 ? 0.75f : 0.55f);
-			Crest.DelayS = 0.025f * static_cast<float>(I == 1 ? 0 : I + 1);
-			Sim.Add(Crest);
+			const float K = Row == 0 ? 0.42f : Row == 1 ? 0.7f : 0.95f;
+			const float Ring = RadiusCm * K;
+			const int32 Count = FMath::Clamp(FMath::RoundToInt(2.f * FMath::DegreesToRadians(Spread) * Ring / 78.f), 3, 16);
+			for (int32 I = 0; I < Count; ++I)
+			{
+				const int32 Pick = Row * 31 + I + FMath::RoundToInt(RadiusCm);
+				if (Row < 2 && Hash(Pick, 85) < 0.3f) { continue; } // rangs brisés
+				const FVector D = Yaw(F, FMath::Lerp(-Spread, Spread, (static_cast<float>(I) + 0.5f + 0.5f * (Hash(Pick, 86) - 0.5f)) / static_cast<float>(Count)));
+				FBSVfxSpike Wall;
+				Wall.Base = Center + D * static_cast<double>(Ring - RadiusCm * 0.05f * Hash(Pick, 87));
+				Wall.Dir = (UpZ + D * static_cast<double>(FMath::Lerp(0.35f, 0.8f, Hash(Pick, 88)))).GetSafeNormal(); // penchées vers l'avant, comme poussées
+				Wall.HeightCm = S.N(TEXT("wave.spike_height")) * CmPerM * FMath::Lerp(0.42f, 0.85f, K) * FMath::Lerp(0.6f, 1.15f, Hash(Pick, 89)) * FMath::Lerp(0.7f, 1.1f, P) * Soft;
+				Wall.WidthCm = Wall.HeightCm * FMath::Lerp(0.6f, 0.95f, Hash(Pick, 82));
+				Wall.Rise = 0.05f;
+				Wall.Hold = S.N(TEXT("wave.hold_s")) * (0.3f + 0.35f * K);
+				Wall.Fall = 0.2f;
+				Wall.DelayS = DurS * (1.f - FMath::Pow(1.f - K, 1.f / 3.f)) + 0.02f * Hash(Pick, 81);
+				Wall.bSolid = true;
+				Wall.Color = RampartStone(Cfg, Pick);
+				Wall.Seed = Pick;
+				Sim.Fit(Wall);
+				Sim.Add(Wall);
+				if (Soft < 1.f || I % 2 != 0) { continue; }
+				// L'arête d'améthyste monte le long de la dalle et la dépasse d'une pointe
+				RampartGlint(Sim, RampartEdge(Cfg), Wall, D);
+			}
 		}
 		// Éclats de pierre et d'améthyste qui se lèvent au passage du front, plus hauts vers le bord
 		const float R1M = RadiusCm / CmPerM;
@@ -2117,7 +2288,7 @@ namespace BSVfxRecipes
 		for (int32 I = 0; I < Spikes; ++I)
 		{
 			const float K = FMath::Sqrt((static_cast<float>(I) + 0.7f) / static_cast<float>(Spikes));
-			const FVector D = Yaw(F, FMath::Lerp(-B.HalfDeg, B.HalfDeg, Hash(Seed + I, 1)));
+			const FVector D = Yaw(F, FMath::Lerp(-Spread, Spread, Hash(Seed + I, 1)));
 			FBSVfxSpike K1;
 			K1.Base = Center + D * (RadiusCm * K * 0.95f);
 			K1.Dir = (UpZ + D * 0.45).GetSafeNormal();
@@ -2127,7 +2298,7 @@ namespace BSVfxRecipes
 			K1.Hold = S.N(TEXT("wave.hold_s")) * 0.6f;
 			K1.Fall = 0.2f;
 			K1.DelayS = DurS * (1.f - FMath::Pow(1.f - K, 1.f / 3.f));
-			K1.bSolid = I % 4 != 0; // la pierre fait la vague ; une pointe sur quatre en améthyste, la marque de Brèche
+			K1.bSolid = I % 4 != 0; // une pointe sur quatre en améthyste, la marque de Brèche
 			K1.Color = K1.bSolid ? R.Dust : Cfg.Gem;
 			K1.Energy = 2.2f;
 			Sim.Add(K1);
@@ -2156,20 +2327,28 @@ namespace BSVfxRecipes
 		Light(Sim, At, R.Body, S.N(TEXT("aaa.hit.light_energy")) * M, 300.f, 0.12f);
 		if (!bHeavy)
 		{
-			// Petite vague vers l'avant ; la grande onde d'un coup lourd a son propre événement
-			FBSVfxBlade B;
-			B.Ramp = R;
-			B.Center = Feet + UpZ * 60.0;
-			B.Dir = F;
-			B.R0 = S.N(TEXT("aaa.hit.wave_r0")) * CmPerM;
-			B.R1 = S.N(TEXT("aaa.hit.wave_radius")) * CmPerM;
-			B.HalfDeg = S.N(TEXT("aaa.hit.wave_half_deg"));
-			B.WidthCm = S.N(TEXT("aaa.wave.width")) * CmPerM * 0.9f;
-			B.ThickCm = S.N(TEXT("aaa.wave.thickness")) * CmPerM * 0.9f;
-			B.Side = 0.f;
-			B.Life = S.N(TEXT("aaa.hit.wave_life_s"));
-			B.Energy = S.N(TEXT("aaa.wave.energy")) * 1.4f;
-			Sim.Add(B);
+			// La force passe dans le sol : dalles qui se lèvent vers l'avant, de plus en plus hautes ; la grande onde d'un coup lourd a son propre événement
+			const FBSVfxRamp Gem = RampartEdge(Cfg);
+			const float Near = S.N(TEXT("aaa.hit.wave_r0")) * CmPerM, Far = S.N(TEXT("aaa.hit.wave_radius")) * CmPerM, Half = S.N(TEXT("aaa.hit.wave_half_deg"));
+			for (int32 I = 0; I < 6; ++I)
+			{
+				const float T = (static_cast<float>(I) + Hash(I, 201)) / 6.f;
+				const FVector D = Yaw(F, Half * 0.9f * (Hash(I, 202) * 2.f - 1.f));
+				FBSVfxSpike P;
+				P.Base = Feet + D * static_cast<double>(FMath::Lerp(Near, Far, T) * 0.92f);
+				P.Dir = (UpZ + D * 0.8).GetSafeNormal();
+				P.HeightCm = FMath::Lerp(30.f, 64.f, T);
+				P.WidthCm = P.HeightCm * FMath::Lerp(0.6f, 0.95f, Hash(I, 203));
+				P.Rise = 0.04f;
+				P.Hold = 0.09f;
+				P.Fall = 0.18f;
+				P.DelayS = 0.06f * T;
+				P.bSolid = true;
+				P.Color = RampartStone(Cfg, I + 60);
+				P.Seed = I + 11;
+				Sim.Add(P);
+				if (I % 3 == 2) { RampartGlint(Sim, Gem, P, D); }
+			}
 		}
 	}
 
@@ -2201,34 +2380,34 @@ namespace BSVfxRecipes
 	{
 		const FBSVfxSheet& S = Cfg.Breche;
 		const FVector F = Flat(Dir);
+		const FVector Side = Yaw(F, 90.f);
 		Sim.FloorZ = static_cast<float>(Feet.Z);
-		FBSVfxBlade B;
-		B.Ramp = Cfg.BrecheRamp;
-		B.R0 = B.R1 = S.N(TEXT("aaa.ram.head_radius")) * CmPerM;
-		B.HalfDeg = 75.f;
-		B.WidthCm = S.N(TEXT("aaa.ram.head_width")) * CmPerM;
-		B.ThickCm = S.N(TEXT("aaa.ram.head_thickness")) * CmPerM;
-		B.Center = Feet + UpZ * 100.0 + F * (S.N(TEXT("aaa.ram.head_ahead")) * CmPerM - B.R0 * 0.4f);
-		B.Dir = F;
-		B.TiltDeg = S.N(TEXT("aaa.ram.head_roll_deg"));
-		B.Side = 0.f;
-		B.Life = S.N(TEXT("aaa.ram.head_life_s"));
-		B.Energy = S.N(TEXT("aaa.ram.energy")) * 0.75f;
-		B.TravelCm = 380.f;
-		B.TravelS = B.Life;
-		// Proue en trois pans disjoints : une muraille qui avance
-		for (int32 I = -1; I <= 1; ++I)
+		const float RamS = S.N(TEXT("aaa.ram.head_life_s"));
+		// Son passage laboure le sol : des dalles se couchent des deux côtés, de plus en plus hautes vers l'avant
+		const int32 Rows = 7;
+		for (int32 I = 0; I < Rows; ++I)
 		{
-			FBSVfxBlade Pan = B;
-			Pan.Dir = Yaw(F, 58.f * static_cast<float>(I));
-			Pan.HalfDeg = I == 0 ? 36.f : 26.f;
-			Pan.R0 = Pan.R1 = B.R0 * (I == 0 ? 1.1f : 0.95f);
-			Pan.WidthCm = B.WidthCm * (I == 0 ? 1.25f : 1.f);
-			Pan.DelayS = I == 0 ? 0.f : 0.03f;
-			Pan.Energy = B.Energy * (I == 0 ? 0.75f : 0.5f);
-			Pan.Center = B.Center;
-			Pan.Seed = I + 5;
-			Sim.Add(Pan);
+			const float K = static_cast<float>(I) / static_cast<float>(Rows - 1);
+			for (int32 Bank = -1; Bank <= 1; Bank += 2)
+			{
+				const int32 Seed = I * 2 + (Bank + 1) / 2;
+				const FVector Out = Side * static_cast<double>(Bank);
+				FBSVfxSpike P;
+				P.Base = Feet + F * static_cast<double>(30.f + 330.f * K + 26.f * (Hash(Seed, 161) - 0.5f)) + Out * static_cast<double>(FMath::Lerp(44.f, 66.f, Hash(Seed, 162)));
+				P.Dir = (UpZ + Out * static_cast<double>(FMath::Lerp(0.5f, 1.1f, Hash(Seed, 163))) + F * 0.45).GetSafeNormal();
+				P.HeightCm = FMath::Lerp(34.f, 88.f, K) * FMath::Lerp(0.7f, 1.2f, Hash(Seed, 164));
+				P.WidthCm = P.HeightCm * FMath::Lerp(0.6f, 0.9f, Hash(Seed, 165));
+				P.Rise = 0.05f;
+				P.Hold = 0.12f;
+				P.Fall = 0.25f;
+				P.DelayS = RamS * 0.75f * K;
+				P.bSolid = true;
+				P.Color = RampartStone(Cfg, Seed);
+				P.Seed = Seed;
+				Sim.Add(P);
+				if (I >= 1) { RampartGlint(Sim, RampartEdge(Cfg), P, Out); } // l'améthyste vit sur la tranche des dalles
+			}
+			Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 0.7f, 0.7f, 0.8f, 0.6f, 30.f, RamS * 0.75f * K), Feet + F * static_cast<double>(330.f * K) + UpZ * 14.0, UpZ * 0.3 - F, Cfg.BrecheRamp.Dust);
 		}
 		Sim.Burst(Cfg.Bursts.Rock, Emit(6.f, 0.9f, 1.2f, 1.f, 1.f, 50.f), Feet + UpZ * 12.0, UpZ * 0.8 - F, Cfg.BrecheRamp.Dust);
 		Sim.Burst(Cfg.Bursts.Debris, Emit(S.N(TEXT("aaa.ram.debris")), 0.8f), Feet + UpZ * 15.0, UpZ - F, Cfg.BrecheRamp.Dust);
@@ -2242,22 +2421,24 @@ namespace BSVfxRecipes
 		const FBSVfxRamp& R = Cfg.BrecheRamp;
 		const FVector F = Flat(Dir);
 		Sim.FloorZ = static_cast<float>(Ground.Z);
-		FBSVfxBlade B;
-		B.Ramp = R;
-		B.Ramp.Core = Mix(R.Body, R.Dust, 0.35f);
-		B.Ramp.Body = R.Dust;
-		B.Ramp.Deep = Mix(R.Deep, Cfg.Gem, 0.5f);
-		B.Center = Ground + UpZ * (S.N(TEXT("leap_height")) * CmPerM);
-		B.Dir = F;
-		B.R1 = Cfg.Breche.N(TEXT("aaa.leap_radius")) * CmPerM;
-		B.R0 = B.R1 * 0.3f;
-		B.HalfDeg = S.N(TEXT("leap_half_deg"));
-		B.WidthCm = S.N(TEXT("leap_width")) * CmPerM;
-		B.ThickCm = S.N(TEXT("leap_thickness")) * CmPerM;
-		B.Side = 0.f;
-		B.Life = S.N(TEXT("leap_life_s"));
-		B.Energy = S.N(TEXT("leap_energy"));
-		Sim.Add(B);
+		// L'appui casse le sol derrière lui : cinq dalles basses, couchées à l'opposé du saut
+		for (int32 I = 0; I < 5; ++I)
+		{
+			const FVector Out = Yaw(F, 180.f + 34.f * (static_cast<float>(I) - 2.f));
+			FBSVfxSpike P;
+			P.Base = Ground + Out * static_cast<double>(FMath::Lerp(28.f, 52.f, Hash(I, 173)));
+			P.Dir = (Out + UpZ * 0.8).GetSafeNormal();
+			P.HeightCm = FMath::Lerp(24.f, 44.f, Hash(I, 174));
+			P.WidthCm = P.HeightCm * 0.9f;
+			P.Rise = 0.04f;
+			P.Hold = 0.08f;
+			P.Fall = 0.18f;
+			P.bSolid = true;
+			P.Color = RampartStone(Cfg, I);
+			P.Seed = I;
+			Sim.Add(P);
+			if (I % 2 == 0) { RampartGlint(Sim, RampartEdge(Cfg), P, Out); }
+		}
 		Sim.Burst(Cfg.Bursts.Debris, Emit(S.N(TEXT("leap_stones")), 0.45f), Ground + UpZ * 12.0, UpZ - F * 0.35, R.Dust);
 		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("leap_dust")), 0.6f, S.N(TEXT("leap_dust_size")), 0.6f, 0.7f, 45.f), Ground + UpZ * 12.0, UpZ * 0.6 - F * 0.2, R.Dust);
 	}
@@ -2287,8 +2468,20 @@ namespace BSVfxRecipes
 		B.WidthCm = S.N(TEXT("edge_width")) * CmPerM * FMath::Lerp(bFull ? S.N(TEXT("edge_full_width")) : 1.f, S.N(TEXT("edge_pop_width")), Pop);
 		B.ThickCm = S.N(TEXT("edge_thickness")) * CmPerM;
 		B.Energy = FMath::Lerp(S.N(TEXT("edge_energy.0")), S.N(TEXT("edge_energy.1")), FMath::Clamp(Ratio, 0.f, 1.f)) + S.N(TEXT("edge_pop")) * Pop;
-		B.Seed = 20 + Side;
-		Sim.Hold(B);
+		// Arête brisée : quatre éclats décalés le long du bord, jamais un croissant lisse
+		const float Whole = B.HalfDeg;
+		const FVector Heart = B.Center;
+		for (int32 I = 0; I < 4; ++I)
+		{
+			const float Seat = Whole * (0.5f * static_cast<float>(I) - 0.75f + 0.12f * (Hash(I + Side, 191) - 0.5f));
+			const float Rad = FMath::DegreesToRadians(Seat);
+			const FVector Ray = Out * FMath::Cos(Rad) + UpZ * FMath::Sin(Rad);
+			B.Dir = (Ray + UpZ * static_cast<double>(0.35f * (Hash(I + Side, 192) - 0.5f))).GetSafeNormal();
+			B.HalfDeg = Whole * FMath::Lerp(0.18f, 0.3f, Hash(I + Side, 193));
+			B.Center = Heart + Ray * static_cast<double>(B.R1) - B.Dir * static_cast<double>(B.R1) + Out * static_cast<double>(9.f * (Hash(I + Side, 194) - 0.5f));
+			B.Seed = 20 + Side + 10 * I;
+			Sim.Hold(B);
+		}
 	}
 
 	void BrecheChargeReady(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Wall)
@@ -2393,8 +2586,8 @@ namespace BSVfxRecipes
 			B.Center = Center;
 			B.Dir = (UpZ * static_cast<double>(static_cast<float>(K) * FMath::Cos(A)) + Wide * static_cast<double>(FMath::Sin(A))).GetSafeNormal();
 			B.R0 = B.R1 = S.N(TEXT("aaa.guard.shield_radius")) * CmPerM * (Id % 3 == 1 ? 1.12f : 0.96f + 0.06f * Hash(Id, 162));
-			B.HalfDeg = Id % 3 == 1 ? 30.f : 24.f;
-			B.WidthCm = S.N(TEXT("aaa.guard.shield_width")) * CmPerM * (Id % 3 == 1 ? 2.6f : 2.1f);
+			B.HalfDeg = Id % 3 == 1 ? 17.f : 23.f; // clef de voûte étroite : un écu, jamais un chapeau
+			B.WidthCm = S.N(TEXT("aaa.guard.shield_width")) * CmPerM * (Id % 3 == 1 ? 2.f : 1.8f);
 			B.ThickCm = S.N(TEXT("aaa.guard.shield_thickness")) * CmPerM;
 			B.Energy = S.N(TEXT("aaa.guard.energy")) * FMath::Lerp(0.4f, 0.85f, FMath::Clamp(Ratio, 0.f, 1.f)); // épaisse et teintée, jamais blanche
 			// Plan du croissant perpendiculaire au regard : roulis de l'angle de la face
@@ -2424,7 +2617,7 @@ namespace BSVfxRecipes
 		const FBSVfxSheet& S = Cfg.Breche;
 		const FVector F = Flat(Dir);
 		const float Total = Seconds + S.N(TEXT("aaa.citadel.orbit_linger_s"));
-		// Deux arcs pleins qui se resserrent en tournant, en relais : quatre poses fondues, jamais un tour fermé
+		// Deux pans de rempart qui se resserrent en tournant, en relais : dalles et tranchant d'améthyste, jamais un tour fermé
 		const int32 Beats = 4;
 		for (int32 I = 0; I < Beats; ++I)
 		{
@@ -2433,18 +2626,37 @@ namespace BSVfxRecipes
 			for (int32 Arm = 0; Arm < 2; ++Arm)
 			{
 				FBSVfxBlade B;
-				B.Ramp = Cfg.BrecheRamp;
+				B.Ramp = RampartEdge(Cfg);
 				B.Center = Feet + UpZ * (S.N(TEXT("aaa.citadel.orbit_height")) * CmPerM * (0.7f + 0.6f * K));
 				B.Dir = Yaw(F, 90.f + 180.f * static_cast<float>(Arm) + 360.f * S.N(TEXT("aaa.citadel.orbit_turns")) * K);
 				B.R0 = B.R1 = S.N(TEXT("aaa.citadel.orbit_radius")) * CmPerM * Close;
 				B.HalfDeg = S.N(TEXT("aaa.citadel.orbit_half_deg"));
-				B.WidthCm = S.N(TEXT("aaa.citadel.orbit_width")) * CmPerM;
-				B.ThickCm = S.N(TEXT("aaa.citadel.orbit_thickness")) * CmPerM;
-				B.Energy = S.N(TEXT("aaa.citadel.energy")) * (1.6f + K);
+				B.WidthCm = S.N(TEXT("aaa.citadel.orbit_width")) * CmPerM * 0.5f;
+				B.ThickCm = S.N(TEXT("aaa.citadel.orbit_thickness")) * CmPerM * 0.5f;
+				B.Energy = S.N(TEXT("aaa.citadel.energy")) * (1.1f + 0.6f * K);
 				B.Life = Total / static_cast<float>(Beats) * 1.8f;
 				B.Sweep = 0.45f;
 				B.DelayS = Total * K;
-				Sim.Add(B);
+				RampartArc(Sim, Cfg, B, 6, FMath::Lerp(54.f, 86.f, K), 0.1f, I * 2 + Arm);
+				// Le rempart monte du sol sous chaque pan : plaques jointives, de plus en plus hautes
+				for (int32 J = 0; J < 4; ++J)
+				{
+					const FVector Out = Yaw(B.Dir, B.HalfDeg * (0.5f * static_cast<float>(J) - 0.75f));
+					FBSVfxSpike Wall;
+					Wall.Base = Feet + Out * static_cast<double>(B.R0 * 1.05f);
+					Wall.Dir = (UpZ + Out * 0.12).GetSafeNormal();
+					Wall.HeightCm = FMath::Lerp(55.f, 125.f, K) * FMath::Lerp(0.8f, 1.15f, Hash(I * 8 + Arm * 4 + J, 199));
+					Wall.WidthCm = FMath::Max(B.R0 * FMath::DegreesToRadians(B.HalfDeg) * 0.75f, 30.f);
+					Wall.Rise = 0.06f;
+					Wall.Hold = B.Life * 0.55f;
+					Wall.Fall = 0.2f;
+					Wall.DelayS = B.DelayS + 0.015f * static_cast<float>(J);
+					Wall.bSolid = true;
+					Wall.Color = RampartStone(Cfg, I * 8 + J);
+					Wall.Seed = I * 8 + Arm * 4 + J;
+					Sim.Add(Wall);
+					if (J == 1) { RampartGlint(Sim, B.Ramp, Wall, Out); }
+				}
 			}
 		}
 		Sim.Burst(Cfg.Bursts.Embers, Emit(10.f, 1.f, 1.f, 1.f, 1.f, 120.f), Feet + UpZ * 40.0, UpZ, Cfg.Gem);
@@ -2487,7 +2699,7 @@ namespace BSVfxRecipes
 		const float K = bFinisher ? S.N(TEXT("aaa.kick.finisher_scale")) : 1.f;
 		FBSVfxBlade B;
 		B.Ramp = R;
-		B.Center = Feet + UpZ * (S.N(FString(TEXT("aaa.kick.height.")) + I) * CmPerM) - F * 25.0;
+		B.Center = Feet + UpZ * (S.N(FString(TEXT("aaa.kick.height.")) + I) * CmPerM) - F * 25.0 + UpZ * (bFinisher ? 45.0 : 0.0); // le talon de la lame reste au-dessus du sol
 		B.Dir = F;
 		B.R0 = B.R1 = S.N(TEXT("aaa.kick.radius")) * CmPerM * K;
 		B.HalfDeg = S.N(TEXT("aaa.kick.half_deg")) * K;
@@ -2564,7 +2776,23 @@ namespace BSVfxRecipes
 			S.Base = At + D * (RadiusCm * (0.22f + 0.08f * static_cast<float>(I % 2)));
 			S.Dir = (UpZ + D * 0.3).GetSafeNormal();
 			S.HeightCm = RadiusCm * (0.55f + 0.22f * static_cast<float>(I % 3));
-			S.WidthCm = 22.f;
+			S.Base = S.Base - S.Dir * 24.0; // plantée dans le sol, pas posée dessus
+			S.WidthCm = 20.f;
+			if (bOnGround)
+			{
+				FBSVfxSpike Lip;
+				Lip.Base = At + D * static_cast<double>(RadiusCm * (0.3f + 0.08f * static_cast<float>(I % 2)));
+				Lip.Dir = (UpZ + D * 0.9).GetSafeNormal();
+				Lip.HeightCm = FMath::Lerp(24.f, 46.f, Hash(I, 195));
+				Lip.WidthCm = Lip.HeightCm * 1.1f;
+				Lip.Rise = 0.05f;
+				Lip.Hold = 0.28f;
+				Lip.Fall = 0.3f;
+				Lip.bSolid = true;
+				Lip.Color = Cfg.Stone;
+				Lip.Seed = I + 3;
+				Sim.Add(Lip);
+			}
 			S.Rise = 0.08f;
 			S.Hold = 0.13f + 0.03f * static_cast<float>(I % 3);
 			S.Fall = 0.13f;
@@ -2598,14 +2826,65 @@ namespace BSVfxRecipes
 	void DemainUltimate(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float RadiusCm)
 	{
 		const float R = RadiusCm > 0.f ? RadiusCm : 400.f;
-		DemainDive(Sim, Cfg, Feet, FMath::Min(R * 0.6f, 320.f), true);
-		for (int32 I = 0; I < 8; ++I)
+		const FBSVfxRamp& Ramp = Cfg.DemainRamp;
+		const float Full = Cfg.Demain9.N(TEXT("aaa.volume_energy"));
+		Sim.FloorZ = static_cast<float>(Feet.Z);
+		const FBSVfxKeepIn Keep(Sim, Feet, FVector(1, 0, 0), R, 180.f);
+		// Premier temps : une seule aiguille immense tombe du ciel, l'heure exacte
+		Spear(Sim, Ramp, Feet + UpZ * 760.0, UpZ * -1.0, 745.f, 0.62f, 0.26f, Full * 1.6f, 0.22f);
+		Flare(Sim, Cfg, Feet + UpZ * 60.0, Ramp.Core, 2.4f);
+		Light(Sim, Feet + UpZ * 130.0, Ramp.Body, 4.f, R * 2.f, 0.16f);
+		// Deuxième temps : l'instant casse. Le sol se soulève en rayons jusqu'au bord exact, de plus en plus haut
+		constexpr float Beat = 0.13f;
+		const float Turn = 40.f * Hash(FMath::RoundToInt(static_cast<float>(Feet.X + Feet.Y)), 7);
+		for (int32 I = 0; I < 7; ++I)
 		{
-			const FVector D = Yaw(FVector(1, 0, 0), 45.f * (static_cast<float>(I) + 0.6f * Hash(I, 4)));
-			DemainLance(Sim, Cfg, Feet + D * (R * 0.15f) + UpZ * FMath::Lerp(50.f, 150.f, Hash(I, 5)), D, R * FMath::Lerp(0.6f, 0.95f, Hash(I, 6)), 0.12f, 0.3f, 1.1f, 0.02f * static_cast<float>(I % 3));
+			const FVector D = Yaw(FVector(1, 0, 0), Turn + 360.f / 7.f * (static_cast<float>(I) + 0.45f * Hash(I, 4)));
+			for (int32 K = 0; K < 4; ++K)
+			{
+				const int32 Pick = I * 5 + K;
+				const float Far = 0.3f + 0.22f * static_cast<float>(K);
+				FBSVfxSpike Slate;
+				Slate.Base = Feet + Yaw(D, 9.f * (Hash(Pick, 8) - 0.5f)) * static_cast<double>(R * Far);
+				Slate.Dir = (UpZ + D * static_cast<double>(0.35f + 0.5f * Far)).GetSafeNormal();
+				Slate.HeightCm = FMath::Min(R * 0.3f, 130.f) * (0.35f + 0.75f * Far) * FMath::Lerp(0.75f, 1.2f, Hash(Pick, 9));
+				Slate.WidthCm = Slate.HeightCm * 0.55f;
+				Slate.Rise = 0.05f;
+				Slate.Hold = 0.22f + 0.12f * Hash(Pick, 10);
+				Slate.Fall = 0.3f;
+				Slate.DelayS = Beat + 0.025f * static_cast<float>(K);
+				Slate.bSolid = true;
+				Slate.Color = Mix(Cfg.Stone, Ramp.Body, 0.25f + 0.2f * Hash(Pick, 11));
+				Slate.Seed = Pick;
+				Sim.Fit(Slate);
+				Sim.Add(Slate);
+				if (K == 3) { RampartGlint(Sim, Ramp, Slate, D); }
+			}
+			if (I % 2 == 0) { DemainLance(Sim, Cfg, Feet + D * static_cast<double>(R * 0.12f) + UpZ * static_cast<double>(FMath::Lerp(35.f, 110.f, Hash(I, 5))), D, R * 0.86f, 0.14f, 0.26f, 1.f, Beat); }
 		}
-		Flare(Sim, Cfg, Feet + UpZ * 110.0, Cfg.DemainRamp.Core, 3.f);
-		Light(Sim, Feet + UpZ * 130.0, Cfg.DemainRamp.Body, 4.f, R * 2.f, 0.35f);
+		// Trace : l'aiguille reste en éclats suspendus à la verticale, puis lâche
+		for (int32 I = 0; I < 7; ++I)
+		{
+			FBSVfxSpear Left;
+			const float H = Hash(I, 12);
+			Left.From = Feet + UpZ * static_cast<double>(60.f + 78.f * static_cast<float>(I)) + Yaw(FVector(1, 0, 0), 137.f * static_cast<float>(I)) * static_cast<double>(16.f + 26.f * H);
+			Left.Dir = (UpZ + Yaw(FVector(1, 0, 0), 137.f * static_cast<float>(I)) * static_cast<double>(0.15f + 0.4f * H)).GetSafeNormal();
+			Left.LengthCm = 46.f + 40.f * H;
+			Left.WidthCm = 13.f;
+			Left.Life = 0.36f + 0.24f * H;
+			Left.Sweep = 0.08f;
+			Left.Energy = Full * 0.8f;
+			Left.DelayS = Beat + 0.05f;
+			Left.Ramp = Ramp;
+			Sim.Add(Left);
+		}
+		Sim.TimeShards(Feet + UpZ * 90.0, 16, 6.f, 0.5f, Ramp.Body);
+		FBSVfxEmit Dust = Emit(6.f, 1.6f, 0.75f, 0.9f, 0.55f, R * 0.4f);
+		Dust.DelayS = Beat;
+		Sim.Burst(Cfg.Bursts.Smoke, Dust, Feet + UpZ * 15.0, UpZ * 0.3, Ramp.Dust);
+		FBSVfxEmit Chips = Emit(14.f, 1.2f, 1.1f, 1.f, 1.f, R * 0.35f);
+		Chips.DelayS = Beat;
+		Sim.Burst(Cfg.Bursts.Debris, Chips, Feet + UpZ * 12.0, UpZ, Cfg.Stone);
 	}
 
 	namespace
@@ -2635,35 +2914,37 @@ namespace BSVfxRecipes
 		// En foule, chaque éclat baisse d'un ton et n'éclaire plus le sol : les ennemis restent lisibles dessous
 		const bool bCrowd = Density < 0.7f;
 		const float Energy = S.N(TEXT("burst.energy")) * (bCrowd ? 0.5f : 1.f);
-		// Gouttes lancées en cloche : elles retombent au rayon qui frappe. Aucun croissant : cette forme est celle des lames
-		const int32 Crests = Density < 0.7f ? 0 : S.I(TEXT("burst.crests"));
-		for (int32 I = 0; I < Crests; ++I)
+		// Éclats de fer : le corps vole en morceaux, plantés un instant jusqu'au rayon qui frappe. Aucune goutte, aucun croissant
+		const int32 Shards = bCrowd ? 2 : S.I(TEXT("burst.shards"));
+		for (int32 I = 0; I < Shards; ++I)
 		{
-			const FVector D = Yaw(FVector(1, 0, 0), Turn + 360.f * (static_cast<float>(I) + 0.55f * Hash(I, 22)) / static_cast<float>(FMath::Max(Crests, 1)));
-			FBSVfxWisp Drop;
-			Drop.From = Center + D * static_cast<double>(RadiusCm * 0.12f) + UpZ * 80.0;
-			Drop.To = Center + D * static_cast<double>(RadiusCm * FMath::Lerp(0.72f, 0.98f, Hash(I, 23))) + UpZ * 8.0;
-			Drop.Lift = D * static_cast<double>(RadiusCm * 0.15f) + UpZ * static_cast<double>(S.N(TEXT("burst.crest_height")) * CmPerM * FMath::Lerp(0.6f, 1.8f, Hash(I, 21)));
-			Drop.Life = S.N(TEXT("burst.crest_s")) * FMath::Lerp(1.f, 1.5f, Hash(I, 122));
-			Drop.Tail = 0.38f;
-			Drop.RadiusCm = S.N(TEXT("burst.crest_width")) * 14.f * FMath::Lerp(0.7f, 1.4f, Hash(I, 123));
-			Drop.Energy = Energy * 1.5f;
-			Drop.DelayS = 0.03f * Hash(I, 124);
-			Drop.bFree = true;
-			Drop.Ramp = R;
-			Sim.Add(Drop);
+			const FVector D = Yaw(FVector(1, 0, 0), Turn + 360.f * (static_cast<float>(I) + 0.6f * Hash(I, 22)) / static_cast<float>(FMath::Max(Shards, 1)));
+			const float Far = I % 3 == 2 ? FMath::Lerp(0.35f, 0.6f, Hash(I, 23)) : FMath::Lerp(0.8f, 0.96f, Hash(I, 23));
+			FBSVfxSpike P;
+			P.HeightCm = S.N(TEXT("burst.shard_height")) * CmPerM * FMath::Lerp(0.5f, 1.2f, Hash(I, 24)) * (bCrowd ? 0.75f : 1.f);
+			P.WidthCm = P.HeightCm * FMath::Lerp(0.22f, 0.42f, Hash(I, 25));
+			P.Base = Center + D * static_cast<double>(RadiusCm * Far - P.HeightCm * 0.4f);
+			P.Dir = (UpZ + D * static_cast<double>(FMath::Lerp(0.6f, 1.3f, Hash(I, 21)))).GetSafeNormal();
+			P.Rise = 0.05f;
+			P.Hold = 0.09f;
+			P.Fall = 0.2f;
+			P.DelayS = 0.05f * Far;
+			P.bSolid = true;
+			P.Color = Mix(Color, Cfg.Metal, 0.35f + 0.45f * Hash(I, 26));
+			P.Seed = I + FMath::RoundToInt(Turn);
+			Sim.Add(P);
 		}
-		// Lames dressées, du centre vers le bord : la zone se lit en hauteur depuis la caméra
-		const int32 Slabs = FMath::Clamp(FMath::RoundToInt((4.f + M * S.N(TEXT("burst.slabs_per_m"))) * Density), bCrowd ? 2 : 4, bCrowd ? 3 : 10);
-		for (int32 I = 0; I < Slabs; ++I)
+		// Le souffle qui les lance : quelques entailles droites, du cœur vers le bord
+		const int32 Cuts = bCrowd ? 2 : FMath::Clamp(FMath::RoundToInt(2.f + M), 4, 7);
+		for (int32 I = 0; I < Cuts; ++I)
 		{
-			const float Out = I == 0 ? 0.f : FMath::Lerp(0.35f, 0.88f, Hash(I, 24));
-			const FVector D = Yaw(FVector(1, 0, 0), Turn + 137.5f * static_cast<float>(I));
-			const float Tall = S.N(TEXT("burst.slab_height")) * (I == 0 ? 1.2f + 0.2f * M : FMath::Lerp(0.6f, 1.1f, Hash(I, 25)));
-			Tongue(Sim, R, Center + D * (RadiusCm * Out), Tall, Tall * 0.17f, S.N(TEXT("burst.slab_s")), Energy, D * (0.55f * Out), 0.07f * Out);
+			const FVector D = (Yaw(FVector(1, 0, 0), Turn + 40.f + 137.5f * static_cast<float>(I)) + UpZ * static_cast<double>(FMath::Lerp(0.05f, 0.5f, Hash(I, 27)))).GetSafeNormal();
+			Spear(Sim, R, Center + UpZ * 60.0 + D * 25.0, D, RadiusCm * FMath::Lerp(0.55f, 0.85f, Hash(I, 28)), 0.16f, S.N(TEXT("burst.slab_s")) * 0.75f, Energy * 1.2f, 0.3f);
 		}
-		Flare(Sim, Cfg, Center + UpZ * 55.0, R.Core, (S.N(TEXT("burst.flare")) + 0.15f * M) * (bCrowd ? 0.5f : 1.f));
-		Sim.Burst(Cfg.Bursts.Sparks, Emit((S.N(TEXT("burst.sparks")) + 3.f * M) * Density), Center + UpZ * 25.0, UpZ, Mix(Color, R.Core, 0.5f));
+		// En foule, aucun éclair : une dizaine d'étoiles blanches cachait les corps qui tombent
+		if (!bCrowd) { Flare(Sim, Cfg, Center + UpZ * 55.0, Color, S.N(TEXT("burst.flare")) + 0.1f * M); }
+		// Semées sur la moitié du rayon et ternies : nées au même point, elles faisaient une étoile blanche
+		Sim.Burst(Cfg.Bursts.Sparks, Emit((S.N(TEXT("burst.sparks")) + 3.f * M) * Density * (bCrowd ? 0.4f : 1.f), 0.9f, 0.8f, 1.f, 0.3f, RadiusCm * 0.5f), Center + UpZ * 25.0, UpZ, Mix(Color, R.Deep, 0.35f));
 		Sim.Burst(Cfg.Bursts.Debris, Emit(S.N(TEXT("burst.debris"))), Center + UpZ * 10.0, UpZ, Cfg.Stone);
 		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("burst.smoke")), 1.f, 0.6f, 0.8f, 0.55f, RadiusCm * 0.4f), Center + UpZ * 15.0, UpZ, Cfg.Soot);
 		if (!bCrowd) { Light(Sim, Center + UpZ * 80.0, Color, S.N(TEXT("burst.light")), RadiusCm * 1.5f, 0.18f); }
@@ -2739,7 +3020,7 @@ namespace BSVfxRecipes
 			const float Off = (I == 0 ? 0.f : (I % 2 == 0 ? 1.f : -1.f) * (I < 3 ? 0.5f : 0.95f)) * HalfCm;
 			const float Start = Dist * 0.09f * static_cast<float>((I + 1) / 2);
 			Spear(Sim, R, From + F * static_cast<double>(Start) + Side * static_cast<double>(Off) + UpZ * static_cast<double>(16.f * (Hash(I, 97) - 0.5f)), F, Dist - Start,
-				Width * (I == 0 ? 1.f : 0.6f), Life, Energy * (I == 0 ? 1.f : 0.6f), 0.5f, 0.025f * static_cast<float>(I));
+				Width * (I == 0 ? 1.7f : 1.f), Life, Energy * (I == 0 ? 1.f : 0.7f), 0.5f, 0.025f * static_cast<float>(I));
 		}
 		Sim.Burst(Cfg.Bursts.Sparks, Emit(5.f, 0.8f), To, F * -0.6 + UpZ, Mix(Color, R.Core, 0.4f));
 	}
@@ -2821,7 +3102,7 @@ namespace BSVfxRecipes
 			const FVector D = (Yaw(Flat(Way), 38.f * static_cast<float>(I)) + UpZ * 0.45).GetSafeNormal();
 			Spear(Sim, R, To, D, 70.f, S.N(TEXT("shard.width")) * 0.7f, 0.2f, S.N(TEXT("shard.energy")) * 0.8f, 0.3f, Life * 0.4f);
 		}
-		Sim.Burst(Cfg.Bursts.Sparks, Emit(6.f, 0.8f), To, F * -1.0 + UpZ * 0.6, Mix(Color, R.Core, 0.5f));
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(5.f, 0.8f, 0.8f, 1.f, 0.35f, 30.f), To, F * -1.0 + UpZ * 0.6, Color);
 	}
 
 	void ItemWhirl(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, const FLinearColor& Color)
@@ -2829,22 +3110,23 @@ namespace BSVfxRecipes
 		const FBSVfxSheet& S = Cfg.Items;
 		const FBSVfxRamp R = ItemRamp(S, Color, TEXT("whirl"));
 		const float Turn = ItemTurn(Center);
-		// Trois lames qui tournent autour du héros, penchées et à trois hauteurs, chacune sur son tiers
-		for (int32 I = 0; I < 3; ++I)
+		// Deux lames opposées, très penchées et à deux hauteurs : une croix qui tourne, jamais un cercle
+		for (int32 I = 0; I < 2; ++I)
 		{
 			const float K = static_cast<float>(I);
 			FBSVfxBlade B;
 			B.Ramp = R;
-			B.Center = Center + UpZ * static_cast<double>(70.f + 38.f * K);
-			B.Dir = Yaw(FVector(1, 0, 0), Turn + 125.f * K);
+			B.Center = Center + UpZ * static_cast<double>(64.f + 84.f * K);
+			B.Dir = Yaw(FVector(1, 0, 0), Turn + 172.f * K);
 			B.R0 = RadiusCm * 0.55f;
 			B.R1 = RadiusCm * FMath::Lerp(1.f, 0.82f, K * 0.5f);
-			B.HalfDeg = S.N(TEXT("whirl.half_deg"));
+			B.HalfDeg = S.N(TEXT("whirl.half_deg")) * 0.72f;
 			B.WidthCm = S.N(TEXT("whirl.width")) * CmPerM;
 			B.ThickCm = B.WidthCm * 0.35f;
 			B.Side = 1.f;
 			B.Sweep = 0.55f;
-			B.TiltDeg = I == 1 ? -20.f : 16.f;
+			B.TiltDeg = I == 1 ? -30.f : 24.f;
+			B.NearCm = 280.f;
 			B.Life = S.N(TEXT("whirl.life_s"));
 			B.Energy = S.N(TEXT("whirl.energy"));
 			B.DelayS = 0.05f * K;
@@ -2931,8 +3213,8 @@ namespace BSVfxRecipes
 			const FVector D = (Yaw(FVector(0, 1, 0), 25.f * (Hash(I, 70) - 0.5f) + 0.1f * Turn) * static_cast<double>(Sign) + UpZ * -0.75).GetSafeNormal();
 			Spear(Sim, R, Heart - D * static_cast<double>(RadiusCm * 0.95f), D, RadiusCm * 1.9f, S.N(TEXT("cross.width")), S.N(TEXT("cross.life_s")), S.N(TEXT("cross.energy")), 0.35f, 0.07f * static_cast<float>(I));
 		}
-		Flare(Sim, Cfg, Heart, R.Core, S.N(TEXT("cross.flare")));
-		Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("cross.sparks")), 1.2f), Heart, UpZ, Mix(Color, R.Core, 0.5f));
+		Flare(Sim, Cfg, Heart, Color, S.N(TEXT("cross.flare")));
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("cross.sparks")) * 0.7f, 1.2f, 0.8f, 1.f, 0.35f, RadiusCm * 0.4f), Heart, UpZ, Color);
 		Light(Sim, Heart, Color, S.N(TEXT("cross.light")), RadiusCm * 2.f, 0.22f);
 	}
 
@@ -3116,7 +3398,7 @@ namespace BSVfxRecipes
 			const FVector D = (Yaw(FVector(1, 0, 0), Turn + 360.f * static_cast<float>(I) / static_cast<float>(FMath::Max(N, 1))) + UpZ * static_cast<double>(FMath::Lerp(-0.35f, 0.8f, Hash(I, 41)))).GetSafeNormal();
 			Spear(Sim, R, Chest + D * static_cast<double>(Reach), D * -1.0, Reach * 0.9f, S.N(TEXT("ready.width")), S.N(TEXT("ready.life_s")), S.N(TEXT("ready.energy")), 0.45f, 0.015f * static_cast<float>(I));
 		}
-		Sim.Burst(Cfg.Bursts.Flare, Emit(1.f, 1.f, S.N(TEXT("ready.flare")), 1.3f, 1.f, 0.f, S.N(TEXT("ready.life_s")) * 0.6f), Chest, UpZ, Mix(Color, R.Core, 0.3f));
+		Sim.Burst(Cfg.Bursts.Flare, Emit(1.f, 1.f, S.N(TEXT("ready.flare")), 1.3f, 1.f, 0.f, S.N(TEXT("ready.life_s")) * 0.6f), Chest, UpZ, Color);
 		Light(Sim, Chest, Color, S.N(TEXT("ready.light")), 320.f, 0.3f, 0.12f);
 	}
 

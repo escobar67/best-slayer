@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/StrongObjectPtr.h"
 #include "Vfx/BSAaaHero.h"
 #include "Vfx/BSVfxTypes.h"
 #include "BSAaaHeroLook.generated.h"
@@ -9,7 +11,6 @@
 class ABSEnemyBase;
 class APawn;
 class UMaterialInstanceDynamic;
-class UMaterialInterface;
 class UMeshComponent;
 class UPointLightComponent;
 class UPostProcessComponent;
@@ -52,7 +53,7 @@ private:
 	struct FVeil
 	{
 		TWeakObjectPtr<ABSEnemyBase> Enemy;
-		TArray<TWeakObjectPtr<UMaterialInterface>> Originals;
+		TArray<TStrongObjectPtr<UMaterialInterface>> Originals; // retenue : une matière dynamique n'a plus d'autre porteur sous le voile
 		TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Skins;
 		float Now = 0.f;
 	};

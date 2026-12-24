@@ -31,4 +31,5 @@ void BSAaaZoneDecal::Apply(UDecalComponent& Decal, UMaterialInstanceDynamic* Mat
 	Material->SetScalarParameterValue(TEXT("Pulse"), Mark.Release > 0.f || Mark.bPersistent ? 0.f : BSAaaZone::Pulse(Mark.Progress, TimeS, bCalm));
 	Material->SetScalarParameterValue(TEXT("Release"), Mark.Release);
 	Material->SetScalarParameterValue(TEXT("Flash"), bCalm ? FMath::Min(Mark.Flash, 0.4f) : Mark.Flash);
+	Material->SetScalarParameterValue(TEXT("Breath"), bCalm ? 0.25f : 1.f); // souffle retenu puis embrasement : à peine sensibles
 }
