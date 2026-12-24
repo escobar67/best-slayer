@@ -90,6 +90,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P51 | Débordement : boss du centre avec monstres vivants dans une moitié, puis une Meute adverse à côté d'une vague, puis chaque Fanal de près | les monstres ne suivent pas un héros dans la fosse ; l'envoi adverse se reconnaît au sol ; ni vapeur ni flamme autour d'un Fanal sain | E102, V97, R76 |
 | P52 | Coop à deux, avec le mutateur Nuit Néon et un allié Sévère : coups et objets d'un allié, fin de partie, profil de l'invité, une coupure puis un retour | un coup, un effet, un son ; même nuit chez les deux ; or et progrès de l'invité comptés une seule fois | V89, V90, R72, E93, E94 |
 | P53 | Après `setup_play_materials.py` : zones de foudre et de Faille côte à côte dans la Cour de jour ; mêlée contre cinq ennemis serrés | bleu et violet distingués aussitôt ; chaque chiffre se rattache à sa cible | V92, V93, V98, V99 |
+| P54 | Cour de jour, de haut et à hauteur de héros | ombre du héros nette ; le sol se lit comme un plein jour, sans paraître uni ni terne | R61, R73 |
 
 ## Ensuite
 
