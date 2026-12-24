@@ -106,6 +106,7 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Coop, `5a40b65c` (PR 546) : invité, sensations ; effets des alliés ; repères ; règles | **7 ; 6,5 ; 7 ; 7** | U75, U76, E71, E72 tenus, fusion conseillée ; E69 partiel : E90 avant tout, puis V89 |
 | Effets, `1a80db8c` (PR 547) | **7** | U78, B30, V81 à V84 tenus, fusion conseillée |
 | Tutoriel et Entraînement, `9539df88` (PR 548) | **7** | T11, S42, T12, T13 tenus, fusion conseillée |
+| Coop et réseau contre Godot, `5a40b65c` | **6,5** | presque tout fidèle ; E93 (profil de l’invité jamais crédité) et E91 (cartes épiques gratuites) avant tout, puis E92, R72, E94 |
 | Fonderie, `287945f9` (PR 544) | **7** | R48, R49, R50, R52, R53 tenus, fusion conseillée |
 
 **Tour 15, 2026-12-24** (`unreal-aaa-2026-12-24-tour15/`) :
@@ -268,6 +269,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E75](unreal-aaa-2026-12-24-tour16/1-ennemis.md) | L'explosion du Pétard traverse les murs | Intégration | certain |  | ouvert |
 | [E76](unreal-aaa-2026-12-24-tour16/1-ennemis.md) | L'explosion du Pétard sur les ennemis grandit avec les vagues | Intégration | certain |  | ouvert |
 | [E90](unreal-aaa-2026-12-24-tour16/10-coop.md) | L'ultime d'un allié ne se joue jamais sur l'écran d'un invité | Réseau et coop | certain |  | ouvert |
+| [E91](unreal-aaa-2026-12-24-tour16/13-coop-godot.md) | Les cartes épiques de l'hôte sont offertes à chaque invité | Réseau et coop | certain |  | ouvert |
+| [E93](unreal-aaa-2026-12-24-tour16/13-coop-godot.md) | L'invité ne gagne rien dans son profil | Réseau et coop | certain |  | ouvert |
 | [R04](unreal-aaa-2026-12-22/1-rendu.md) | Pas de lumière rebondie par le décor | Fonderie | probable |  | partiel : réglé, à juger sur PC (aa729757) |
 | [R05](unreal-aaa-2026-12-22/1-rendu.md) | Matériau par défaut à la première attaque du boss | Fonderie | certain |  | ouvert |
 | [R18](unreal-aaa-2026-12-22/1-rendu.md) | Lueurs de rôle absentes | Modèles | certain |  | modèle prêt, attend E20 (d8d5c918) |
@@ -380,6 +383,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E80](unreal-aaa-2026-12-24-tour16/1-ennemis.md) | Les Élites sont aspirées comme des ennemis normaux | Intégration | certain |  | ouvert |
 | [E81](unreal-aaa-2026-12-24-tour16/1-ennemis.md) | Cône du Tank plus étroit que dans Godot | Intégration | certain |  | ouvert |
 | [E86](unreal-aaa-2026-12-24-tour16/5-deroule.md) | XP du deuxième boss de mi-parcours non doublée | Intégration | certain |  | ouvert |
+| [E92](unreal-aaa-2026-12-24-tour16/13-coop-godot.md) | Une brûlure bloque la relève d'un allié | Réseau et coop | certain |  | ouvert |
 | [H62](unreal-aaa-2026-12-24-tour16/2-roster.md) | Brèche : quatre coups comptent en trop pour les objets « tous les N ennemis touchés » | Intégration | certain |  | ouvert |
 | [H63](unreal-aaa-2026-12-24-tour16/6-objets.md) | Brèche : relancer pendant la garde ne compte pas comme une compétence lancée | Intégration | certain |  | ouvert |
 | [R06](unreal-aaa-2026-12-22/1-rendu.md) | Grain en blocs | Fonderie | certain |  | partiel : réglé, à juger sur PC (aa729757) |
@@ -396,6 +400,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R69](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Les ennemis meurent tous de la même façon | Modèles | certain |  | ouvert |
 | [R70](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Ennemis touchés sans bascule ni recul | Modèles | certain |  | ouvert |
 | [R71](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Foule de clones | Modèles | certain |  | ouvert |
+| [R72](unreal-aaa-2026-12-24-tour16/13-coop-godot.md) | Nuit Néon : l'invité joue en plein jour | Réseau et coop | certain |  | ouvert |
 | [S14](unreal-aaa-2026-12-22/7-sons.md) | Survoler, choisir et ouvrir les cartes utilisent le même fichier | Son | certain |  | ouvert |
 | [S16](unreal-aaa-2026-12-22/7-sons.md) | Aucune alerte sonore de vie basse | Son | certain |  | ouvert |
 | [S43](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Relève d'un allié muette | Intégration | certain |  | ouvert |
@@ -630,6 +635,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E87](unreal-aaa-2026-12-24-tour16/5-deroule.md) | Retour possible dans l'acide de Mère-Crachat | Intégration | certain |  | ouvert |
 | [E88](unreal-aaa-2026-12-24-tour16/5-deroule.md) | Marchand : or perdu sur un objet déjà au maximum | Intégration | certain |  | ouvert |
 | [E89](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Fin de vague par un allié ressentie comme la sienne | Intégration | certain |  | ouvert |
+| [E94](unreal-aaa-2026-12-24-tour16/13-coop-godot.md) | Moins d'or pendant l'absence d'un joueur | Réseau et coop | certain |  | ouvert |
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
 | [R46](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Kit hors LFS et fichiers générés non ignorés par git | Fonderie | certain |  | partiel : dossiers ignorés, kit toujours hors LFS (règle hors de unreal/) (a8bcbaf6) |
 | [R47](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Teintes saumon et rouge orangé près des feux | Fonderie | certain |  | partiel : seuil corrigé, pilier près des vasques encore saumon (a8bcbaf6) |
