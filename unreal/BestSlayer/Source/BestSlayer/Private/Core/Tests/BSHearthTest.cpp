@@ -29,12 +29,15 @@ namespace BSHearthTests
 		FBSMemoryDisk Disk;
 		FBSProfileStore Store;
 		int32 Match = 0;
+		bool bSameSeed = false;
 		explicit FPlayer(const FBSProfileConfig& C = Config()) : Store(Disk, C) { Store.Load(); }
 		const FBSHearthReport& Play(EBSMatchResult Result, const FBSMatchMeasures& M)
 		{
 			++Match;
 			Store.BeginMatch(Match, "arena_solo_complete", M.Hero);
-			Store.RecordMatch(Result, M);
+			FBSMatchMeasures Own = M;
+			if (!bSameSeed) { Own.Seed = Match; }
+			Store.RecordMatch(Result, Own);
 			return Store.GetLastReport().Hearth;
 		}
 		const FBSSaveValue& Hearth() const { return Store.Get()["foyer"]; }
@@ -66,7 +69,14 @@ namespace BSHearthTests
 	/** Façons de jouer simulées ; suite fixe, sans hasard d'une exécution à l'autre. */
 	enum class EStyle : uint8 { SameDeath, Learner, Champion };
 
-	struct FStep { int32 Embers = 0; int32 Lit = 0; int32 Total = 0; };
+	struct FStep { int32 Embers = 0; int32 Lit = 0; int32 Total = 0; int32 Candles = 0; };
+
+	int32 Sum(const FBSHearthReport& R)
+	{
+		int32 Out = 0;
+		for (const FBSHearthEmber& E : R.Embers) { Out += E.Count; }
+		return Out;
+	}
 
 	std::vector<FStep> Simulate(EStyle Style, int32 Matches, std::vector<std::string>& OutLines)
 	{
@@ -77,25 +87,24 @@ namespace BSHearthTests
 		const char* const Foes[] = {"faucheur", "faucheur", "tireur", "faucheur", "tank", "petard", "tireur", "volant", "fissureur", "petard"};
 		for (int32 I = 0; I < Matches; ++I)
 		{
-			FBSMatchMeasures M = Lost("faucheur", 2 + I / 25);
-			bool bWon = false;
+			FBSMatchMeasures M = Lost("faucheur", 4 + I / 25);
+			// Débutant : dix tranches rapides pour apprendre, puis une partie complète sur deux
+			const bool bLong = Style == EStyle::Champion || (I >= 10 && I % 2 == 1);
+			const int32 End = bLong ? 20 : 8;
+			bool bWon = Style == EStyle::Champion;
 			if (Style == EStyle::Learner)
 			{
-				// Gagne 3 % de ses parties au début, 35 % à la centième ; atteint un boss de mieux en mieux
-				const int32 Skill = FMath::Min(3 + I / 3, 35);
-				bWon = Roll() < Skill;
+				bWon = Roll() < (bLong ? FMath::Clamp((I - 20) / 3, 0, 25) : FMath::Min(3 + I / 3, 35));
 				M.Killer = Foes[Roll() / 10];
-				M.Wave = FMath::Clamp(1 + I / 8 + Roll() / 30, 1, 8);
-				if (Roll() < 15 + I / 2) { M.Bosses = "mere_crachat"; M.Killer = Roll() < 30 ? "contremaitre" : M.Killer; }
+				M.Wave = FMath::Clamp(2 + (bLong ? I / 6 + Roll() / 20 : I / 8 + Roll() / 30), 2, End);
 			}
-			if (Style == EStyle::Champion || bWon)
-			{
-				bWon = true;
-				M.Wave = 8;
-				M.Bosses = "mere_crachat,contremaitre";
-			}
+			if (bWon) { M.Wave = End; }
+			M.Bosses.clear();
+			if (bLong && M.Wave > 8) { M.Bosses = "mere_crachat"; }
+			if (bLong && M.Wave > 16) { M.Bosses += ",contremaitre"; }
+			if (bWon) { M.Bosses += (M.Bosses.empty() ? "" : ",") + std::string("grand_recycleur"); }
 			const FBSHearthReport& R = P.Play(bWon ? EBSMatchResult::Won : EBSMatchResult::Lost, M);
-			Out.push_back(FStep{static_cast<int32>(R.Embers.size()), static_cast<int32>(R.Lit.size()), P.Opened()});
+			Out.push_back(FStep{Sum(R), static_cast<int32>(R.Lit.size()), P.Opened(), R.Candles});
 			OutLines.push_back(P.Line());
 		}
 		return Out;
@@ -107,7 +116,7 @@ namespace BSHearthTests
 		int32 Dry = 0;
 		for (size_t I = From; I < FMath::Min(To, S.size()); ++I)
 		{
-			Dry = S[I].Lit > 0 ? 0 : Dry + 1;
+			Dry = S[I].Lit > 0 || S[I].Candles > 0 ? 0 : Dry + 1;
 			Longest = FMath::Max(Longest, Dry);
 		}
 		return Longest;
@@ -129,7 +138,7 @@ BS_TEST(FBSHearthColors, "BestSlayer.Foyer.BraiseDeCeQuiTeTue")
 	FPlayer P;
 	const FBSHearthReport R = P.Play(EBSMatchResult::Lost, Lost("tireur"));
 	BS_TRUE("une défaite rapporte", R.bValid && !R.Embers.empty() && R.Embers[0].Genre == "trait" && R.Embers[0].Why == "chute");
-	BS_TRUE("elle ouvre déjà quelque chose", !R.Lit.empty() && R.Lit[0].Id() == "mutateur:maree");
+	BS_TRUE("elle ouvre déjà quelque chose", !R.Lit.empty() && R.Lit[0].Genre == "trait");
 	BS_TRUE("le prochain palier est annoncé", R.Next.IsValid() && R.NextCost > R.NextHave);
 	BS_TRUE("le tueur a un nom", R.KillerName == "un Tireur");
 	const FBSHearthReport Won = P.Play(EBSMatchResult::Won, Lost("tireur"));
@@ -137,15 +146,69 @@ BS_TEST(FBSHearthColors, "BestSlayer.Foyer.BraiseDeCeQuiTeTue")
 	BS_PASS;
 }
 
-BS_TEST(FBSHearthRushed, "BestSlayer.Foyer.MourirExpresNePaiePas")
+BS_TEST(FBSHearthRushed, "BestSlayer.Foyer.UneVraiePartieLEmporte")
 {
+	// Braises d'une façon de jouer répétée 60 fois, une fois passées les premières parties offertes
+	const auto PerMatch = [](bool bWon, int32 Wave, const char* Bosses)
+	{
+		FPlayer P;
+		for (int32 I = 0; I < 12; ++I) { P.Play(EBSMatchResult::Lost, Lost("tireur", Wave)); }
+		int32 Embers = 0;
+		for (int32 I = 0; I < 60; ++I) { Embers += Sum(P.Play(bWon ? EBSMatchResult::Won : EBSMatchResult::Lost, Lost(I % 2 ? "tireur" : "tank", Wave, Bosses))); }
+		return static_cast<double>(Embers) / 60.0;
+	};
+	double Fall[21] = {};
+	for (int32 W = 1; W <= 20; ++W) { Fall[W] = PerMatch(false, W, W > 16 ? "mere_crachat,contremaitre" : (W > 8 ? "mere_crachat" : "")); }
+	const double Short = PerMatch(true, 8, "contremaitre");
+	const double Long = PerMatch(true, 20, "mere_crachat,contremaitre,astrarique");
+	std::printf("  braises par partie : chute vague 2 %.2f, 3 %.2f, 5 %.2f, 9 %.2f, 15 %.2f ; tranche gagnée %.2f ; complète gagnée %.2f\n", Fall[2], Fall[3], Fall[5], Fall[9], Fall[15], Short, Long);
+	BS_TRUE("tomber en vague 1 ou 2, en boucle, ne rapporte rien", Fall[1] == 0.0 && Fall[2] == 0.0);
+	// Du joueur qui rase une vague en 10 s à celui qui y passe 2 minutes ; boss de 30 s à 5 minutes ; mort immédiate dans la dernière vague
+	double Best = 0.0;
+	for (const double Clear : {10.0, 20.0, 40.0, 65.0, 120.0})
+	{
+		for (const double Boss : {30.0, 90.0, 180.0, 300.0})
+		{
+			const auto Minutes = [Clear, Boss](int32 Waves, int32 Bosses) { return (5.0 + (Clear + 8.0) * Waves + Boss * Bosses) / 60.0; };
+			const double Real = Long / Minutes(20, 3);
+			BS_TRUE("complète au moins aussi rentable qu'une tranche", Real > Short / Minutes(8, 1));
+			for (int32 W = 1; W <= 20; ++W)
+			{
+				const double Rate = Fall[W] / Minutes(W - 1, W > 16 ? 2 : (W > 8 ? 1 : 0));
+				Best = FMath::Max(Best, Rate / Real);
+				BS_TRUE("mourir exprès, à n'importe quelle vague, rapporte moins à la minute", Rate < Real);
+			}
+		}
+	}
+	std::printf("  au mieux, mourir exprès rapporte %.0f %% d'une vraie partie, à la minute\n", Best * 100.0);
+	std::printf("  joueur moyen (vague 40 s, boss 90 s) : complète %.2f braise/min, tranche %.2f, chute vague 3 %.2f\n", Long / ((5.0 + 48.0 * 20 + 270.0) / 60.0), Short / ((5.0 + 48.0 * 8 + 90.0) / 60.0), Fall[3] / ((5.0 + 48.0 * 2) / 60.0));
+
 	FPlayer P;
-	int32 Embers = 0;
-	for (int32 I = 0; I < 30; ++I) { Embers += static_cast<int32>(P.Play(EBSMatchResult::Lost, Lost("tireur", 1)).Embers.size()); }
-	std::printf("  30 morts à la première vague : %d braises\n", Embers);
-	BS_TRUE("les premières chutes d'un débutant paient, la boucle non", Embers >= 3 && Embers <= 4);
-	const FBSHearthReport Back = P.Play(EBSMatchResult::Lost, Lost("tireur", 2));
-	BS_TRUE("une vague passée suffit à reprendre", !Back.bRushed && !Back.Embers.empty());
+	int32 First = 0;
+	for (int32 I = 0; I < 20; ++I) { First += Sum(P.Play(EBSMatchResult::Lost, Lost("tireur", 2))); }
+	std::printf("  20 morts en vague 2 depuis un profil neuf : %d braises, %d paliers\n", First, P.Opened());
+	BS_TRUE("les huit premières chutes d'un débutant paient, puis plus rien", First <= 9 && P.Opened() <= 9);
+	const FBSHearthReport Cold = P.Play(EBSMatchResult::Lost, Lost("tireur", 2));
+	std::printf("  puis l'écran demande de tenir %d vagues\n", Cold.WavesShort);
+	BS_TRUE("et l'écran sait combien de vagues tenir", Cold.Embers.empty() && Cold.WavesShort == 4);
+	BS_TRUE("tenir ce nombre de vagues suffit", !P.Play(EBSMatchResult::Lost, Lost("tireur", 1 + Cold.WavesShort)).Embers.empty());
+	BS_PASS;
+}
+
+BS_TEST(FBSHearthReplay, "BestSlayer.Foyer.GraineRejoueePaieMoitie")
+{
+	const FBSMatchMeasures M = Lost("", 20, "mere_crachat,contremaitre,astrarique");
+	FPlayer P;
+	P.Play(EBSMatchResult::Won, M);
+	const int32 Fresh = Sum(P.Play(EBSMatchResult::Won, M));
+	P.bSameSeed = true;
+	FBSMatchMeasures Known = M;
+	Known.Seed = 2;
+	const FBSHearthReport Again = P.Play(EBSMatchResult::Won, Known);
+	std::printf("  partie complète gagnée : %d braises, la même graine rejouée : %d\n", Fresh, Sum(Again));
+	BS_TRUE("dit au joueur, et moitié moins au plus", Again.bReplayed && Sum(Again) * 2 <= Fresh + 1 && Sum(Again) > 0);
+	Known.Seed = 77;
+	BS_FALSE("une graine tapée à la main mais neuve paie plein", P.Play(EBSMatchResult::Won, Known).bReplayed);
 	BS_PASS;
 }
 
@@ -153,29 +216,46 @@ BS_TEST(FBSHearthMerit, "BestSlayer.Foyer.MeriteEtOuvrageAttise")
 {
 	FPlayer P;
 	P.Store.StokeHearth("faille");
-	const FBSHearthReport A = P.Play(EBSMatchResult::Lost, Lost("faucheur", 5, "mere_crachat"));
-	BS_EQ("chute, boss et record", static_cast<int32>(A.Embers.size()), 3);
-	BS_TRUE("le mérite va à l'ouvrage attisé", A.Embers[1].Genre == "faille" && A.Embers[1].Why == "boss" && A.Embers[2].Genre == "faille" && A.Embers[2].Why == "record");
+	const FBSHearthReport A = P.Play(EBSMatchResult::Lost, Lost("faucheur", 8, "mere_crachat"));
+	BS_EQ("chute, chemin, deux pour le boss, record", Sum(A), 5);
+	bool bRest = true;
+	for (size_t I = 1; I < A.Embers.size(); ++I) { bRest = bRest && A.Embers[I].Genre == "faille"; }
+	BS_TRUE("la chute chauffe son ouvrage, le reste va à l'ouvrage attisé", A.Embers[0].Genre == "lame" && A.Embers[0].Why == "chute" && bRest && A.Embers.size() == 4);
 	const FBSHearthReport B = P.Play(EBSMatchResult::Lost, Lost("faucheur", 4));
 	BS_TRUE("même mort de suite : l'ouvrage attisé reçoit la braise", B.Embers.size() == 1 && B.Embers[0].Genre == "faille" && B.Embers[0].Why == "deja_chaud");
 	const FBSHearthReport C = P.Play(EBSMatchResult::Lost, Lost("faucheur", 4));
 	BS_TRUE("puis de nouveau celui de sa couleur", C.Embers[0].Genre == "lame" && C.Embers[0].Why == "chute");
-	const FBSHearthReport D = P.Play(EBSMatchResult::Won, Lost("faucheur", 8, "mere_crachat,contremaitre,astrarique"));
-	BS_EQ("jamais plus de trois braises", static_cast<int32>(D.Embers.size()), 3);
+	const FBSHearthReport D = P.Play(EBSMatchResult::Won, Lost("faucheur", 20, "mere_crachat,contremaitre,astrarique"));
+	BS_TRUE("partie complète gagnée : quatre braises d'or", D.Embers[0].Genre == "or" && D.Embers[0].Count == 4);
 	BS_EQ("trophées gardés", P.Hearth()["boss"].Num(), 3);
 	P.Store.StokeHearth("faille");
-	BS_TRUE("attiser deux fois revient au plus froid", P.Hearth()["attise"].AsText().empty());
+	BS_TRUE("attiser deux fois laisse faire", P.Hearth()["attise"].AsText().empty());
 	const int32 Before = P.Hearth()["parties"].AsInt() + P.Opened();
 	const FBSHearthReport Quit = P.Play(EBSMatchResult::Abandoned, Lost("faucheur", 8));
 	BS_TRUE("un abandon ne rapporte rien", !Quit.bValid && Quit.Embers.empty() && Before == P.Hearth()["parties"].AsInt() + P.Opened());
 	BS_PASS;
 }
 
+BS_TEST(FBSHearthCrownRule, "BestSlayer.Foyer.SeulesLesVictoiresChauffentLaCouronne")
+{
+	FPlayer P;
+	P.Store.StokeHearth("or");
+	BS_TRUE("elle ne s'attise pas", P.Hearth()["attise"].AsText().empty());
+	int32 Gold = 0;
+	const auto Count = [&Gold](const FBSHearthReport& R) { for (const FBSHearthEmber& E : R.Embers) { Gold += E.Genre == "or" ? E.Count : 0; } };
+	for (int32 I = 0; I < 120; ++I) { Count(P.Play(EBSMatchResult::Lost, Lost(I % 3 ? "tireur" : "tank", 3 + I % 17, "mere_crachat,contremaitre"))); }
+	BS_EQ("120 défaites avec boss et records : pas une braise d'or, même tout le reste fini", Gold, 0);
+	BS_TRUE("les cinq autres sont finis", BSHearth::Crown(P.Store.Get(), P.Store.HearthData()).bOpen);
+	Count(P.Play(EBSMatchResult::Won, Lost("", 8, "contremaitre")));
+	BS_EQ("une victoire, une braise", Gold, 1);
+	BS_PASS;
+}
+
 BS_TEST(FBSHearthRhythm, "BestSlayer.Foyer.RythmeSur100Parties")
 {
 	std::vector<std::string> Same, Learn, Champ;
-	const std::vector<FStep> A = Simulate(EStyle::SameDeath, 100, Same);
-	const std::vector<FStep> B = Simulate(EStyle::Learner, 100, Learn);
+	const std::vector<FStep> A = Simulate(EStyle::SameDeath, 160, Same);
+	const std::vector<FStep> B = Simulate(EStyle::Learner, 160, Learn);
 	const std::vector<FStep> C = Simulate(EStyle::Champion, 100, Champ);
 	const int32 All = 72;
 	std::printf("  Paliers ouverts   partie 5  10  20  50  100  (sur %d + 8 au Banc d'épreuve)\n", All);
@@ -183,6 +263,9 @@ BS_TEST(FBSHearthRhythm, "BestSlayer.Foyer.RythmeSur100Parties")
 	Row("même mort", A);
 	Row("débutant qui progresse", B);
 	Row("gagne tout", C);
+	int32 Wax = 0;
+	for (const FStep& X : B) { Wax += X.Candles; }
+	std::printf("  débutant, 160 parties : %d paliers, %d bougies\n", B.back().Total, Wax);
 #ifdef BS_CLOUD_TESTS
 	if (const char* Path = std::getenv("BS_FOYER_DUMP"))
 	{
@@ -194,15 +277,37 @@ BS_TEST(FBSHearthRhythm, "BestSlayer.Foyer.RythmeSur100Parties")
 		}
 	}
 #endif
-	for (const std::vector<FStep>* S : {&A, &B, &C})
-	{
-		BS_TRUE("chaque partie finie rapporte", std::all_of(S->begin(), S->end(), [All](const FStep& X) { return X.Embers > 0 || X.Total >= All; }));
-	}
-	BS_TRUE("mourir toujours pareil : au moins 15 déblocages en 20 parties", A[19].Total >= 15);
+	BS_TRUE("vague 4, toujours la même mort : au moins 10 déblocages en 20 parties", A[19].Total >= 10);
 	BS_TRUE("débutant : 17 à 26 en 20 parties", B[19].Total >= 17 && B[19].Total <= 26);
 	BS_TRUE("jamais plus de 2 parties sans rien ouvrir au début", Emptiest(B, 0, 20) <= 2);
-	BS_TRUE("après 100 parties, il reste au moins 8 paliers", B[99].Total <= All - 8);
-	BS_TRUE("même en gagnant tout, 75 parties au moins", C[74].Total < All);
+	BS_TRUE("ni plus de 5 ensuite, jusqu'au dernier palier", Emptiest(B, 20, 100) <= 5);
+	BS_TRUE("après 100 parties, il reste au moins 2 paliers, et les bougies", B[99].Total <= All - 2);
+	BS_TRUE("même en gagnant tout, 15 parties complètes (plus de sept heures) au moins", C[14].Total < All);
+	BS_PASS;
+}
+
+BS_TEST(FBSHearthCandles, "BestSlayer.Foyer.BougiesDeLaCouronne")
+{
+	FPlayer P;
+	BS_TRUE("fermées tant qu'un ouvrage attend", !BSHearth::Crown(P.Store.Get(), P.Store.HearthData()).bOpen);
+	const FBSMatchMeasures M = Lost("", 20, "mere_crachat,contremaitre,astrarique");
+	int32 Matches = 0;
+	int32 Nights = 0;
+	FBSHearthReport R;
+	while (Nights == 0 && Matches < 200)
+	{
+		R = P.Play(EBSMatchResult::Won, M);
+		Nights += R.bNight ? 1 : 0;
+		++Matches;
+	}
+	const FBSHearthCrown Full = BSHearth::Crown(P.Store.Get(), P.Store.HearthData());
+	std::printf("  tout rallumé et vingt-quatre bougies : %d parties complètes gagnées\n", Matches);
+	BS_TRUE("les vingt-quatre brûlent ensemble", Full.bOpen && Full.Total == 24 && Full.Nights == 1 && Matches < 60);
+	const int32 Opened = P.Opened();
+	const FBSHearthReport Next = P.Play(EBSMatchResult::Lost, Lost("tireur", 14, "mere_crachat"));
+	const FBSHearthCrown Again = BSHearth::Crown(P.Store.Get(), P.Store.HearthData());
+	BS_TRUE("la nuit suivante recommence, signée par la partie", Next.Candles > 0 && !Again.Lit.empty() && Again.Lit.size() < 24 && Again.Lit.back().Killer == "un Tireur" && Again.Lit.back().Wave == 14);
+	BS_TRUE("aucune puissance : rien d'autre ne s'ouvre", P.Opened() == Opened);
 	BS_PASS;
 }
 
@@ -210,6 +315,7 @@ BS_TEST(FBSHearthVoice, "BestSlayer.Foyer.LaVeilleuseNeRadotePas")
 {
 	std::vector<std::string> Lines;
 	Simulate(EStyle::Learner, 100, Lines);
+	Lines.resize(100);
 	for (size_t I = 0; I < Lines.size(); ++I)
 	{
 		BS_TRUE("une phrase", !Lines[I].empty() && Lines[I].find('{') == std::string::npos);
@@ -235,13 +341,13 @@ BS_TEST(FBSHearthOld, "BestSlayer.Foyer.AncienProfilNePerdRien")
 {
 	FBSMemoryDisk Disk;
 	{
-		// Profil d'avant le Foyer : 12 parties, 3 victoires
+		// Profil d'avant le Foyer : 12 parties, 9 victoires
 		FBSProfileStore Old(Disk, BSCoreTestData::SaveConfig());
 		Old.Load();
 		for (int32 I = 0; I < 12; ++I)
 		{
 			Old.BeginMatch(I + 1, "arena_solo_complete", "severe");
-			Old.RecordMatch(I < 3 ? EBSMatchResult::Won : EBSMatchResult::Lost, BSCoreTestData::Measures("severe"));
+			Old.RecordMatch(I < 9 ? EBSMatchResult::Won : EBSMatchResult::Lost, BSCoreTestData::Measures("severe"));
 		}
 		BS_TRUE("pas de Foyer dans l'ancien profil", !Old.Get().Has("foyer"));
 		Old.Close();
@@ -253,13 +359,30 @@ BS_TEST(FBSHearthOld, "BestSlayer.Foyer.AncienProfilNePerdRien")
 	{
 		BS_TRUE("rien d'autre ne bouge", BSCoreTestData::Sorted(Before[Name]) == BSCoreTestData::Sorted(Store.Get()[Name]) || std::string(Name) == "titles");
 	}
+	for (int32 I = 0; I < Before["titles"].Num(); ++I) { BS_TRUE("ses titres restent", Store.Get()["titles"].ContainsText(Before["titles"].At(I).AsText())); }
+	const auto TitlesReady = [](const FBSProfileStore& S)
+	{
+		int32 Kept = 0;
+		for (int32 I = 0; I < S.Get()["foyer"]["ouvert"].Num(); ++I)
+		{
+			const std::string Id = S.Get()["foyer"]["ouvert"].At(I).AsText();
+			if (Id.compare(0, 6, "titre:") != 0) { continue; }
+			if (!S.Get()["titles"].ContainsText(Id.substr(6))) { return -1; }
+			++Kept;
+		}
+		return Kept;
+	};
+	BS_TRUE("les titres ouverts par ses victoires passées se portent", TitlesReady(Store) > 0);
+	Store.EquipTitle("titre_debout");
+	BS_TRUE("titre repris porté", Store.Summary().Title == "titre_debout");
+	Store.EquipTitle("");
 	BS_TRUE("aucune carte verrouillée", BSHearth::Locked("carte", Store.Get(), Store.HearthData()).empty());
 	BS_TRUE("aucune arène verrouillée", BSHearth::Locked("arene", Store.Get(), Store.HearthData()).empty());
 	const std::vector<std::string> Muts = BSHearth::Locked("mutateur", Store.Get(), Store.HearthData());
 	BS_TRUE("anciens mutateurs gardés", std::find(Muts.begin(), Muts.end(), "nuit_neon") == Muts.end() && std::find(Muts.begin(), Muts.end(), "double_boss") == Muts.end());
 	BS_TRUE("les nouveaux restent à ouvrir", Muts.size() >= 8);
 	BS_TRUE("ses victoires comptent : Banc d'épreuve ouvert", BSHearth::HasWon(Store.Get()));
-	BS_EQ("trois victoires, trois braises d'or", static_cast<int32>(Store.Get()["foyer"]["payes"]["or"].AsInt()), 3);
+	BS_TRUE("ses victoires ont chauffé la Couronne", Store.Get()["foyer"]["payes"]["or"].AsInt() >= 3);
 	int32 Left = 0;
 	for (const FBSHearthWork& W : BSHearth::Works(Store.Get(), Store.HearthData())) { Left += W.Total - W.Lit; }
 	std::printf("  ancien profil : %d paliers encore à ouvrir\n", Left);
@@ -271,6 +394,18 @@ BS_TEST(FBSHearthOld, "BestSlayer.Foyer.AncienProfilNePerdRien")
 	FBSProfileStore Next(Disk, Config());
 	Next.Load();
 	BS_TRUE("la reprise n'est faite qu'une fois", BSCoreTestData::Sorted(Next.Get()["foyer"]) == Block);
+	Next.Close();
+
+	// Profil déjà repris par la première version, qui perdait le titre : il revient au lancement suivant
+	FBSSaveValue Broken = Next.Get();
+	Broken.Set("titles", Before["titles"]);
+	BS_FALSE("titre perdu", Broken["titles"].ContainsText("titre_debout"));
+	BSHearth::Settle(Broken, Next.HearthData());
+	BS_TRUE("titre rendu", Broken["titles"].ContainsText("titre_debout"));
+	// Paliers renommés depuis : gardés sous leur nouveau nom
+	Broken.Edit("foyer").EditArray("ouvert").Add(FBSSaveValue("titre:titre_trempe"));
+	BSHearth::Settle(Broken, Next.HearthData());
+	BS_TRUE("ancien nom traduit", Broken["titles"].ContainsText("titre_poinconne") && BSHearth::Owns("titre", "titre_poinconne", Broken) && !BSHearth::Owns("titre", "titre_trempe", Broken));
 	BS_PASS;
 }
 

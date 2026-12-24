@@ -5,6 +5,10 @@
 namespace BSHearthDetail
 {
 	const char* const Key = "foyer";
+	const char* const Candle = "bougie";
+
+	/** Bloc du profil, complété sans toucher au profil. */
+	FBSSaveValue Block(const FBSSaveValue& Profile, const FBSSaveValue& Cfg);
 
 	int32 Whole(const FBSSaveValue& V, int32 Fallback = 0)
 	{
@@ -49,15 +53,10 @@ namespace BSHearthDetail
 		return FBSHearthPiece();
 	}
 
-	/** Braises reçues par un ouvrage, tous paliers payés compris : le plus petit nombre est le plus froid. */
-	int32 Heat(const std::string& Genre, const FBSSaveValue& Hearth, const FBSSaveValue& Cfg)
-	{
-		int32 Sum = Whole(Hearth["braises"][Genre]);
-		for (int32 I = 0; I < Whole(Hearth["payes"][Genre]); ++I) { Sum += BSHearth::Cost(I, Cfg); }
-		return Sum;
-	}
+	bool WinsOnly(const std::string& Genre, const FBSSaveValue& Cfg) { return WorkOf(Genre, Cfg)["victoires_seules"].AsBool(); }
 
-	std::string Coldest(const FBSSaveValue& Hearth, const FBSSaveValue& Cfg)
+	/** Ouvrage à qui il manque le moins de braises pour son prochain palier, hors ceux que seule une victoire chauffe. */
+	std::string Nearest(const FBSSaveValue& Hearth, const FBSSaveValue& Cfg)
 	{
 		std::string Out;
 		int32 Least = 0;
@@ -65,49 +64,100 @@ namespace BSHearthDetail
 		for (int32 I = 0; I < All.Num(); ++I)
 		{
 			const std::string Genre = All.At(I)["id"].AsText();
-			const int32 H = Heat(Genre, Hearth, Cfg);
-			if (NextIn(Genre, Hearth, Cfg).IsValid() && (Out.empty() || H < Least))
+			const int32 Miss = BSHearth::Cost(Genre, Whole(Hearth["payes"][Genre]), Cfg) - Whole(Hearth["braises"][Genre]);
+			if (!WinsOnly(Genre, Cfg) && NextIn(Genre, Hearth, Cfg).IsValid() && (Out.empty() || Miss < Least))
 			{
 				Out = Genre;
-				Least = H;
+				Least = Miss;
 			}
 		}
 		return Out;
 	}
 
-	/** Ouvrage que le joueur attise ; terminé ou non choisi : le plus froid. */
+	/** Ouvrage que le joueur attise ; terminé ou non choisi : le plus proche ; vide : tous sont terminés. */
 	std::string Stoked(const FBSSaveValue& Hearth, const FBSSaveValue& Cfg)
 	{
 		const std::string Wanted = Hearth["attise"].AsText();
-		return !Wanted.empty() && NextIn(Wanted, Hearth, Cfg).IsValid() ? Wanted : Coldest(Hearth, Cfg);
+		return !Wanted.empty() && !WinsOnly(Wanted, Cfg) && NextIn(Wanted, Hearth, Cfg).IsValid() ? Wanted : Nearest(Hearth, Cfg);
 	}
 
-	/** Ouvre un palier : titre rangé avec les autres titres, première lueur et premier voile portés d'office. */
-	void Open(FBSSaveValue& Profile, FBSSaveValue& Hearth, const FBSHearthPiece& P)
+	/** Ouvre un palier : première lueur et premier voile portés d'office. Settle range les titres. */
+	void Open(FBSSaveValue& Hearth, const FBSHearthPiece& P)
 	{
 		Hearth.EditArray("ouvert").Add(FBSSaveValue(P.Id()));
-		if (P.Kind == "titre" && !Profile["titles"].ContainsText(P.Target)) { Profile.EditArray("titles").Add(FBSSaveValue(P.Target)); }
 		if ((P.Kind == "lueur" || P.Kind == "voile") && !Hearth["porte"].Has(P.Kind)) { Hearth.Edit("porte").Set(P.Kind, P.Target); }
 	}
 
-	void Drop(FBSSaveValue& Profile, FBSSaveValue& Hearth, std::string Genre, const char* Why, const FBSSaveValue& Cfg, FBSHearthReport& Out)
+	/** Une braise de trop allume la Couronne : chaque bougie garde la partie qui l'a allumée. */
+	void Wax(FBSSaveValue& Hearth, const FBSSaveValue& Cfg, FBSHearthReport& Out)
 	{
-		// Un ouvrage terminé laisse passer la braise vers l'ouvrage attisé
-		if (!NextIn(Genre, Hearth, Cfg).IsValid()) { Genre = Stoked(Hearth, Cfg); }
-		if (Genre.empty()) { return; }
-		Out.Embers.push_back(FBSHearthEmber{Genre, Why});
-		const int32 Paid = Whole(Hearth["payes"][Genre]);
-		const int32 Have = Whole(Hearth["braises"][Genre]) + 1;
-		if (Have < BSHearth::Cost(Paid, Cfg))
+		const int32 Total = Whole(Cfg["bougies"]["nombre"]);
+		const int32 Have = Whole(Hearth["cire"]) + 1;
+		if (Have < Whole(Cfg["bougies"]["prix"], 1))
 		{
-			Hearth.Edit("braises").Set(Genre, Have);
+			Hearth.Set("cire", Have);
 			return;
 		}
-		Hearth.Edit("braises").Set(Genre, 0);
-		Hearth.Edit("payes").Set(Genre, Paid + 1);
-		const FBSHearthPiece P = NextIn(Genre, Hearth, Cfg);
-		Open(Profile, Hearth, P);
-		Out.Lit.push_back(P);
+		Hearth.Set("cire", 0);
+		// Les vingt-quatre d'hier ont brûlé toute la nuit : la première de la suivante les remplace
+		if (Hearth["bougies"].Num() >= Total) { Hearth.Set("bougies", FBSSaveValue::Array()); }
+		const FBSSaveValue& L = Hearth["derniere"];
+		FBSSaveValue Sign = FBSSaveValue::Object();
+		Sign.Set("heros", L["heros"].AsText());
+		Sign.Set("tueur", L["killer"].AsText());
+		Sign.Set("gagne", L["result"].AsText() == "won");
+		Sign.Set("vague", Whole(L["wave"]));
+		Hearth.EditArray("bougies").Add(Sign);
+		++Out.Candles;
+		if (Hearth["bougies"].Num() >= Total)
+		{
+			Hearth.Set("nuits", Whole(Hearth["nuits"]) + 1);
+			Out.bNight = true;
+		}
+	}
+
+	/** Pose Count braises. Un ouvrage terminé les laisse passer vers l'ouvrage attisé, puis vers les bougies. */
+	void Give(FBSSaveValue& Hearth, const std::string& Wanted, const char* Why, int32 Count, const FBSSaveValue& Cfg, FBSHearthReport& Out)
+	{
+		for (int32 N = 0; N < Count; ++N)
+		{
+			std::string Genre = !Wanted.empty() && NextIn(Wanted, Hearth, Cfg).IsValid() ? Wanted : Stoked(Hearth, Cfg);
+			if (Genre.empty())
+			{
+				if (Whole(Cfg["bougies"]["nombre"]) <= 0) { return; }
+				Genre = Candle;
+			}
+			FBSHearthEmber* Same = nullptr;
+			for (FBSHearthEmber& E : Out.Embers) { if (E.Genre == Genre && E.Why == Why) { Same = &E; } }
+			if (Same) { ++Same->Count; }
+			else { Out.Embers.push_back(FBSHearthEmber{Genre, Why, 1}); }
+			if (Genre == Candle)
+			{
+				Wax(Hearth, Cfg, Out);
+				continue;
+			}
+			const int32 Paid = Whole(Hearth["payes"][Genre]);
+			const int32 Have = Whole(Hearth["braises"][Genre]) + 1;
+			if (Have < BSHearth::Cost(Genre, Paid, Cfg))
+			{
+				Hearth.Edit("braises").Set(Genre, Have);
+				continue;
+			}
+			Hearth.Edit("braises").Set(Genre, 0);
+			Hearth.Edit("payes").Set(Genre, Paid + 1);
+			const FBSHearthPiece P = NextIn(Genre, Hearth, Cfg);
+			Open(Hearth, P);
+			Out.Lit.push_back(P);
+		}
+	}
+
+	/** Braises d'or d'une victoire : une partie longue en vaut plus qu'une courte. */
+	int32 Gold(int32 Wave, const FBSSaveValue& Cfg)
+	{
+		int32 Out = 1;
+		const FBSSaveValue& Steps = Cfg["or_victoire"];
+		for (int32 I = 0; I < Steps.Num(); ++I) { if (Wave >= Whole(Steps.At(I)["vague"])) { Out = Whole(Steps.At(I)["braises"], 1); } }
+		return Out;
 	}
 
 	/** Paliers renommés depuis : le joueur les garde sous leur nouveau nom, et porte encore ce qu'il portait. */
@@ -168,6 +218,7 @@ namespace BSHearthDetail
 		std::vector<std::string> Out;
 		if (Result.empty()) { return {"premier"}; }
 		if (Result == "abandoned") { return {"abandon"}; }
+		if (L["nuit"].AsBool()) { Out.push_back("nuit"); }
 		Out.push_back("partie_" + std::to_string(Whole(Hearth["parties"])));
 		if (Result == "won")
 		{
@@ -185,6 +236,8 @@ namespace BSHearthDetail
 		// Un sujet sur deux parties : la même mort ne monopolise pas la parole
 		const bool bTurn = Whole(Hearth["parties"]) % 2 == 0;
 		std::vector<std::string> Often;
+		if (L["froide"].AsBool()) { Often.push_back("sans_braise"); }
+		if (Whole(L["bougies"]) > 0) { Often.push_back("bougie"); }
 		Often.push_back("mort." + Killer);
 		if (L["record"].AsBool() && Wave > Whole(Cfg["tot"])) { Often.push_back("record"); }
 		if (Wave >= Whole(Cfg["loin"], 7)) { Often.push_back("loin"); }
@@ -229,11 +282,26 @@ namespace BSHearthDetail
 
 bool BSHearth::IsOn(const FBSSaveValue& Cfg) { return Cfg["ouvrages"].Num() > 0; }
 
-int32 BSHearth::Cost(int32 Paid, const FBSSaveValue& Cfg)
+int32 BSHearth::Cost(const std::string& Genre, int32 Paid, const FBSSaveValue& Cfg)
 {
-	const FBSSaveValue& Costs = Cfg["couts"];
+	const FBSSaveValue& Own = BSHearthDetail::WorkOf(Genre, Cfg)["couts"];
+	const FBSSaveValue& Costs = Own.Num() > 0 ? Own : Cfg["couts"];
 	return Costs.Num() == 0 ? 1 : std::max(BSHearthDetail::Whole(Costs.At(std::clamp(Paid, 0, Costs.Num() - 1)), 1), 1);
 }
+
+int32 BSHearth::Path(int32 Waves, const FBSSaveValue& Cfg)
+{
+	const FBSSaveValue& Way = Cfg["chemin"];
+	const int32 Late = BSHearthDetail::Whole(Way["tard"], 8);
+	int32 Sum = 0;
+	for (int32 W = BSHearthDetail::Whole(Way["sans"]) + 1; W <= std::min(Waves, 999); ++W)
+	{
+		Sum += BSHearthDetail::Whole(W > Late ? Way["points_tard"] : Way["points"], 1);
+	}
+	return Sum;
+}
+
+int32 BSHearth::PathPerEmber(const FBSSaveValue& Cfg) { return std::max(BSHearthDetail::Whole(Cfg["chemin"]["par_braise"], 1), 1); }
 
 std::string BSHearth::GenreOf(const std::string& Killer, const FBSSaveValue& Cfg)
 {
@@ -241,16 +309,15 @@ std::string BSHearth::GenreOf(const std::string& Killer, const FBSSaveValue& Cfg
 	return All[All.Has(Killer) ? Killer : std::string()]["genre"].AsText();
 }
 
-FBSSaveValue BSHearth::Block(const FBSSaveValue& Profile, const FBSSaveValue& Cfg)
+FBSSaveValue BSHearthDetail::Block(const FBSSaveValue& Profile, const FBSSaveValue& Cfg)
 {
-	using namespace BSHearthDetail;
 	FBSSaveValue Hearth = Profile[Key];
 	const bool bNew = !Hearth.IsObject();
 	if (bNew) { Hearth = FBSSaveValue::Object(); }
 	Renamed(Hearth, Cfg);
 	for (const char* Name : {"braises", "payes", "derniere", "porte"}) { Hearth.Edit(Name); }
-	for (const char* Name : {"ouvert", "boss", "dites"}) { Hearth.EditArray(Name); }
-	for (const char* Name : {"parties", "victoires", "vague_max", "banc", "defaites", "serie_tueur"})
+	for (const char* Name : {"ouvert", "boss", "dites", "graines", "bougies"}) { Hearth.EditArray(Name); }
+	for (const char* Name : {"parties", "victoires", "vague_max", "banc", "defaites", "serie_tueur", "chemin", "cire", "nuits"})
 	{
 		if (!Hearth[Name].IsNumber()) { Hearth.Set(Name, 0); }
 	}
@@ -260,7 +327,7 @@ FBSSaveValue BSHearth::Block(const FBSSaveValue& Profile, const FBSSaveValue& Cf
 	}
 	const FBSSaveValue& Stats = Profile["stats"];
 	const bool bPlayed = Stats["played"].AsInt() > 0 || Profile["meta"]["pm"].AsInt() > 0 || !Profile["last_multi_match_id"].AsText().empty();
-	if (!bNew || !bPlayed || !IsOn(Cfg)) { return Hearth; }
+	if (!bNew || !bPlayed || !BSHearth::IsOn(Cfg)) { return Hearth; }
 
 	// Joueur d'avant le Foyer : ce qu'il avait reste à lui, ses victoires passées chauffent déjà la Couronne
 	const FBSSaveValue& All = Cfg["ouvrages"];
@@ -278,10 +345,24 @@ FBSSaveValue BSHearth::Block(const FBSSaveValue& Profile, const FBSSaveValue& Cf
 	}
 	const int32 Won = Whole(Stats["won"]);
 	Hearth.Set("victoires", Won);
-	FBSSaveValue Copy = Profile;
 	FBSHearthReport Past;
-	for (int32 I = 0; I < std::min(Won, Whole(Cfg["or_repris"])); ++I) { Drop(Copy, Hearth, "or", "victoire", Cfg, Past); }
+	Give(Hearth, "or", "victoire", std::min(Won, Whole(Cfg["or_repris"])), Cfg, Past);
 	return Hearth;
+}
+
+void BSHearth::Settle(FBSSaveValue& Profile, const FBSSaveValue& Cfg)
+{
+	if (!IsOn(Cfg)) { return; }
+	const FBSSaveValue Hearth = BSHearthDetail::Block(Profile, Cfg);
+	const std::string Title = "titre:";
+	for (int32 I = 0; I < Hearth["ouvert"].Num(); ++I)
+	{
+		const std::string Id = Hearth["ouvert"].At(I).AsText();
+		if (Id.compare(0, Title.size(), Title) != 0) { continue; }
+		const std::string Name = Id.substr(Title.size());
+		if (!Profile["titles"].ContainsText(Name)) { Profile.EditArray("titles").Add(FBSSaveValue(Name)); }
+	}
+	Profile.Set(BSHearthDetail::Key, Hearth);
 }
 
 FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, const FBSSaveValue& Cfg)
@@ -290,7 +371,8 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 	FBSHearthReport Out;
 	const std::string Killer = Run["killer"].AsText();
 	if (!IsOn(Cfg) || Killer == "duel") { return Out; }
-	FBSSaveValue Hearth = Block(Profile, Cfg);
+	Settle(Profile, Cfg);
+	FBSSaveValue Hearth = Profile[Key];
 	const std::string Result = Run["result"].AsText();
 	const bool bWon = Result == "won";
 	const int32 Wave = Whole(Run["wave"]);
@@ -299,6 +381,7 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 	FBSSaveValue Last = FBSSaveValue::Object();
 	Last.Set("result", Result);
 	Last.Set("wave", Wave);
+	Last.Set("heros", Run["hero"].AsText());
 	Last.Set("bosses", Run["bosses"].AsText());
 	Last.Set("killer", bWon ? std::string() : Killer);
 	Last.Set("banc", bWon ? Whole(Run["banc"]) : 0);
@@ -324,9 +407,22 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 	const bool bRecord = Wave > Whole(Hearth["vague_max"]);
 	if (bRecord) { Hearth.Set("vague_max", Wave); }
 	Last.Set("record", bRecord);
-	const int32 Rushed = !bWon && Wave <= 1 && !bRecord ? Whole(Hearth["expediees"]) + 1 : 0;
-	Hearth.Set("expediees", Rushed);
-	Out.bRushed = Cfg.Has("max_expediees") && Rushed > Whole(Cfg["max_expediees"]);
+
+	// Graine déjà jouée : le joueur connaît la partie d'avance, elle paie moitié moins
+	const FBSSaveValue Seed = FBSSaveValue(Run["seed"].AsInt());
+	for (int32 I = 0; I < Hearth["graines"].Num(); ++I) { Out.bReplayed |= Seed.AsInt() != 0 && Hearth["graines"].At(I).AsInt() == Seed.AsInt(); }
+	if (!Out.bReplayed && Seed.AsInt() != 0) { Hearth.EditArray("graines").Add(Seed); }
+	while (Hearth["graines"].Num() > Whole(Cfg["graines_gardees"], 50)) { Hearth.EditArray("graines").RemoveAt(0); }
+	const int32 Share = Out.bReplayed ? 2 : 1;
+
+	// Chemin : les vagues terminées. Celle où l'on tombe ne compte pas ; ce qui reste sert à la partie suivante
+	const int32 Per = PathPerEmber(Cfg);
+	const int32 Way = Whole(Hearth["chemin"]) + Path(bWon ? Wave : Wave - 1, Cfg) / Share;
+	int32 Walked = Way / Per;
+	Hearth.Set("chemin", Way % Per);
+	// Les toutes premières chutes prennent toujours : un débutant voit la forge répondre
+	if (!bWon && Walked == 0 && Whole(Hearth["parties"]) <= Whole(Cfg["premieres_parties"])) { Walked = 1; }
+	Hearth.Set("derniere", Last);
 
 	if (bWon)
 	{
@@ -336,7 +432,8 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 		Hearth.Set("serie_tueur", 0);
 		Hearth.Set("tueur", "");
 		Hearth.Set("chaud", "");
-		Drop(Profile, Hearth, "or", "victoire", Cfg, Out);
+		Give(Hearth, "or", "victoire", (Gold(Wave, Cfg) + Share - 1) / Share, Cfg, Out);
+		Give(Hearth, "", "chemin", Walked, Cfg, Out);
 	}
 	else
 	{
@@ -345,17 +442,28 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 		Hearth.Set("serie_tueur", !Killer.empty() && Hearth["tueur"].AsText() == Killer ? Whole(Hearth["serie_tueur"]) + 1 : 1);
 		Hearth.Set("tueur", Killer);
 		const std::string Genre = GenreOf(Killer, Cfg);
-		const bool bHot = Hearth["chaud"].AsText() == Genre;
-		// Une fois sur deux seulement : celui qui tombe toujours pareil voit aussi les autres ouvrages se rallumer
-		Hearth.Set("chaud", bHot ? std::string() : Genre);
-		// Mourir exprès dès la première vague, en boucle, ne rallume rien : les premières fois seulement
-		if (!Out.bRushed) { Drop(Profile, Hearth, bHot ? Stoked(Hearth, Cfg) : Genre, bHot ? "deja_chaud" : "chute", Cfg, Out); }
+		if (Walked > 0)
+		{
+			const bool bHot = Hearth["chaud"].AsText() == Genre;
+			// Une fois sur deux seulement : celui qui tombe toujours pareil voit aussi les autres ouvrages se rallumer
+			Hearth.Set("chaud", bHot ? std::string() : Genre);
+			Give(Hearth, bHot ? std::string() : Genre, bHot ? "deja_chaud" : "chute", 1, Cfg, Out);
+			Give(Hearth, "", "chemin", Walked - 1, Cfg, Out);
+		}
 	}
-	const int32 Most = std::max(Whole(Cfg["max_par_partie"], 3), 1);
-	const auto HasRoom = [&Out, Most]() { return static_cast<int32>(Out.Embers.size()) < Most; };
-	const int32 ByBoss = std::min(static_cast<int32>(Bosses.size()), Whole(Cfg["max_boss"], 2));
-	for (int32 I = 0; I < ByBoss && HasRoom(); ++I) { Drop(Profile, Hearth, Stoked(Hearth, Cfg), "boss", Cfg, Out); }
-	if (bRecord && HasRoom()) { Drop(Profile, Hearth, Stoked(Hearth, Cfg), "record", Cfg, Out); }
+	if (!Out.bReplayed)
+	{
+		Give(Hearth, "", "boss", std::min(static_cast<int32>(Bosses.size()), Whole(Cfg["max_boss"], 3)) * Whole(Cfg["braises_par_boss"], 1), Cfg, Out);
+		Give(Hearth, "", "record", bRecord ? 1 : 0, Cfg, Out);
+	}
+	if (Out.Embers.empty())
+	{
+		Out.WavesShort = 1;
+		while (Out.WavesShort < 99 && Whole(Hearth["chemin"]) + Path(Out.WavesShort, Cfg) < Per) { ++Out.WavesShort; }
+	}
+	Last.Set("froide", Out.Embers.empty());
+	Last.Set("bougies", Out.Candles);
+	Last.Set("nuit", Out.bNight);
 
 	bool bComplete = false;
 	for (const FBSHearthPiece& P : Out.Lit) { bComplete |= !NextIn(P.Genre, Hearth, Cfg).IsValid(); }
@@ -369,7 +477,7 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 		{
 			if (Needs[I] <= Whole(Hearth["banc"]) && !Hearth["ouvert"].ContainsText(Steps[I].Id()))
 			{
-				Open(Profile, Hearth, Steps[I]);
+				Open(Hearth, Steps[I]);
 				Out.Lit.push_back(Steps[I]);
 			}
 		}
@@ -382,7 +490,7 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 		const std::string Genre = Cfg["ouvrages"].At(W)["id"].AsText();
 		const FBSHearthPiece P = NextIn(Genre, Hearth, Cfg);
 		const int32 Have = Whole(Hearth["braises"][Genre]);
-		const int32 Price = Cost(Whole(Hearth["payes"][Genre]), Cfg);
+		const int32 Price = Cost(Genre, Whole(Hearth["payes"][Genre]), Cfg);
 		if (!P.IsValid()) { continue; }
 		// À manque égal, l'ouvrage attisé passe devant : c'est celui que le joueur choisit
 		const int32 Miss = (Price - Have) * 2 - (Genre == Stoked(Hearth, Cfg) ? 1 : 0);
@@ -397,6 +505,27 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 	Hearth.Set("derniere", Last);
 	Speak(Hearth, Cfg);
 	Profile.Set(Key, Hearth);
+	Settle(Profile, Cfg); // les titres ouverts rejoignent ceux du joueur
+	return Out;
+}
+
+FBSHearthCrown BSHearth::Crown(const FBSSaveValue& Profile, const FBSSaveValue& Cfg)
+{
+	using namespace BSHearthDetail;
+	FBSHearthCrown Out;
+	const FBSSaveValue& Hearth = Profile[Key];
+	const FBSSaveValue& List = Hearth["bougies"];
+	Out.Total = Whole(Cfg["bougies"]["nombre"]);
+	Out.Cost = Whole(Cfg["bougies"]["prix"], 1);
+	Out.Have = Whole(Hearth["cire"]);
+	Out.Nights = Whole(Hearth["nuits"]);
+	const FBSSaveValue& Foes = Cfg["tueurs"];
+	for (int32 I = 0; I < List.Num(); ++I)
+	{
+		const std::string Killer = List.At(I)["tueur"].AsText();
+		Out.Lit.push_back(FBSHearthCandle{List.At(I)["heros"].AsText(), List.At(I)["gagne"].AsBool() ? std::string() : Foes[Foes.Has(Killer) ? Killer : std::string()]["nom"].AsText(), Whole(List.At(I)["vague"])});
+	}
+	Out.bOpen = Out.Total > 0 && (Out.Nights > 0 || Out.Have > 0 || !Out.Lit.empty() || Stoked(Hearth, Cfg).empty());
 	return Out;
 }
 
@@ -424,7 +553,8 @@ std::vector<FBSHearthWork> BSHearth::Works(const FBSSaveValue& Profile, const FB
 			Work.Lit += Work.Owned.back() ? 1 : 0;
 		}
 		Work.Have = Whole(Hearth["braises"][Work.Genre]);
-		Work.Cost = Work.Lit < Work.Total ? Cost(Whole(Hearth["payes"][Work.Genre]), Cfg) : 0;
+		Work.bWinsOnly = WinsOnly(Work.Genre, Cfg);
+		Work.Cost = Work.Lit < Work.Total ? Cost(Work.Genre, Whole(Hearth["payes"][Work.Genre]), Cfg) : 0;
 		Work.bStoked = Work.Genre == Hot;
 		Out.push_back(Work);
 	}
@@ -471,9 +601,10 @@ bool BSHearth::HasWon(const FBSSaveValue& Profile)
 
 void BSHearth::Stoke(FBSSaveValue& Profile, const std::string& Genre, const FBSSaveValue& Cfg)
 {
-	FBSSaveValue Hearth = Block(Profile, Cfg);
+	Settle(Profile, Cfg);
+	FBSSaveValue Hearth = Profile[BSHearthDetail::Key];
 	const bool bKnown = BSHearthDetail::WorkOf(Genre, Cfg).IsObject();
-	Hearth.Set("attise", bKnown && Hearth["attise"].AsText() != Genre ? Genre : std::string());
+	Hearth.Set("attise", bKnown && !BSHearthDetail::WinsOnly(Genre, Cfg) && Hearth["attise"].AsText() != Genre ? Genre : std::string());
 	Profile.Set(BSHearthDetail::Key, Hearth);
 }
 

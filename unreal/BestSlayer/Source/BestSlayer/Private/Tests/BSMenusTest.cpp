@@ -2925,7 +2925,7 @@ namespace BSMenusHearthUtil
 	inline FBSSaveValue Played(int32 Games, int32 Wins, FBSMetaReport* Last = nullptr)
 	{
 		FBSSaveValue Out = FBSSaveValue::Object();
-		Out.Set("foyer", BSHearth::Block(Out, Data()));
+		BSHearth::Settle(Out, Data());
 		const char* const Foes[] = {"tireur", "faucheur", "petard", "faucheur", "tank", "tireur", "fissureur"};
 		const char* const Fallen[] = {"mere_crachat", "contremaitre", "grand_recycleur", "astrarique"};
 		for (int32 I = 0; I < Games; ++I)

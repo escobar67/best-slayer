@@ -544,7 +544,7 @@ void FBSProfileStore::Complete()
 	if (BSHearth::IsOn(Config.Hearth))
 	{
 		// Bloc inconnu de Godot, qui le garde tel quel
-		Profile.Set("foyer", BSHearth::Block(Profile, Config.Hearth));
+		BSHearth::Settle(Profile, Config.Hearth);
 	}
 }
 
@@ -1051,6 +1051,7 @@ bool FBSProfileStore::Count(const FUnkept& Match)
 	}
 	FBSSaveValue Run = M.ToRun();
 	Run.Set("result", BSMetaModel::ResultId(Result));
+	Run.Set("seed", M.Seed);
 	LastReport = BSMetaModel::ApplyMatch(Profile, Run, Config.Meta);
 	LastReport.Hearth = BSHearth::Apply(Profile, Run, Config.Hearth);
 

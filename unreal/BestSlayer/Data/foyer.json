@@ -1,23 +1,47 @@
 {
  "_doc": "Le Foyer (propre à Unreal, sans équivalent Godot) : ce qui met fin à une partie donne une braise de sa couleur et chauffe un ouvrage du hub. Règles : BSHearth.h. Fichier absent : tout est éteint, rien n'est verrouillé. Aucune puissance ici : cartes, mutateurs et arènes élargissent le choix, le reste se voit ou se lit.",
- "_doc_couts": "Prix en braises du n-ième palier payé dans un même ouvrage ; un palier déjà possédé (ancien profil) ne compte pas.",
+ "_doc_couts": "Prix en braises du n-ième palier payé dans un même ouvrage (la Couronne a les siens) ; un palier déjà possédé (ancien profil) ne compte pas.",
  "couts": [
   1,
   1,
   1,
-  2,
+  1,
   2,
   3,
-  3,
-  4,
-  5,
   5,
   6,
-  7
+  8,
+  10,
+  12,
+  14
  ],
- "max_par_partie": 3,
- "max_expediees": 2,
- "max_boss": 2,
+ "_doc_chemin": "Vagues terminées : les `sans` premières ne comptent pas, puis `points` chacune, `points_tard` après la vague `tard`. `par_braise` points font une braise, le reste attend la partie suivante. Une partie complète gagnée doit rester le plus rentable à la minute (test BestSlayer.Foyer.UneVraiePartieLEmporte).",
+ "chemin": {
+  "sans": 1,
+  "points": 1,
+  "tard": 8,
+  "points_tard": 2,
+  "par_braise": 3
+ },
+ "premieres_parties": 8,
+ "or_victoire": [
+  {
+   "vague": 1,
+   "braises": 1
+  },
+  {
+   "vague": 16,
+   "braises": 4
+  }
+ ],
+ "braises_par_boss": 2,
+ "max_boss": 3,
+ "graines_gardees": 50,
+ "_doc_bougies": "Tout est rallumé : `prix` braises allument une bougie de la Couronne, signée par la partie ; à la dernière, une nuit est passée et on recommence. Aucune puissance.",
+ "bougies": {
+  "nombre": 24,
+  "prix": 4
+ },
  "or_repris": 5,
  "mutateurs_anciens": [
   "nuit_neon",
@@ -436,6 +460,21 @@
      "cible": "storm_undertow",
      "nom": "Ressac d’acier"
     }
+   ],
+   "victoires_seules": true,
+   "couts": [
+    1,
+    1,
+    2,
+    2,
+    2,
+    3,
+    3,
+    3,
+    4,
+    4,
+    4,
+    5
    ]
   }
  ],
@@ -1052,6 +1091,34 @@
   {
    "si": "general",
    "dit": "Chaque chute éclaire un peu. Tu es en train de devenir très lumineux."
+  },
+  {
+   "si": "sans_braise",
+   "dit": "Trop court, la braise n'a pas pris. Je la garde au chaud, elle comptera la prochaine fois."
+  },
+  {
+   "si": "sans_braise",
+   "dit": "La forge a senti un courant d'air, pas plus. Tiens une vague ou deux de mieux."
+  },
+  {
+   "si": "sans_braise",
+   "dit": "Pas de braise. Le bois mouillé non plus ne prend pas du premier coup."
+  },
+  {
+   "si": "bougie",
+   "dit": "Une bougie de plus sur la Couronne. Elle porte ton nom, et le nom de ce qui t'a eu."
+  },
+  {
+   "si": "bougie",
+   "dit": "La Couronne a pris une flamme. À vingt-quatre, il se passe quelque chose. Je crois."
+  },
+  {
+   "si": "nuit",
+   "dit": "Vingt-quatre bougies, et dehors un trait gris sur les toits. Ça n'a pas duré. Mais je l'ai vu."
+  },
+  {
+   "si": "nuit",
+   "dit": "Une nuit entière, veillée jusqu'au bout. On souffle tout et on recommence, c'est comme ça qu'on fait venir le jour."
   }
  ]
 }
