@@ -1019,6 +1019,372 @@
 				"key": "carte cuite par unreal/tools/blender/event_props.py (matières CC0 de la Fonderie) : matériaux du GLB tels quels"
 			},
 			"tag": "CoffreFaille"
+		},
+		{
+			"id": "hub_enclume",
+			"path": "props/hub_enclume",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"hub_enclume"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Enclume, billot et barre rougie : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubEnclume"
+		},
+		{
+			"id": "hub_etabli",
+			"path": "props/hub_etabli",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"hub_etabli"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Établi, outils et meule : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubEtabli"
+		},
+		{
+			"id": "hub_ratelier",
+			"path": "props/hub_ratelier",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"hub_ratelier"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Râtelier de lames : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubRatelier"
+		},
+		{
+			"id": "hub_mannequin",
+			"path": "props/hub_mannequin",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"hub_mannequin"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Mannequin d'entraînement (ABSMenuHubDummy) : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubMannequin"
+		},
+		{
+			"id": "hub_quintaine",
+			"path": "props/hub_quintaine",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"hub_quintaine"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Quintaine : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubQuintaine"
+		},
+		{
+			"id": "hub_cible",
+			"path": "props/hub_cible",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"hub_cible"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Cible de paille : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubCible"
+		},
+		{
+			"id": "hub_armure",
+			"path": "props/hub_armure",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"hub_armure"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Armure du vestiaire : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubArmure"
+		},
+		{
+			"id": "hub_bouclier",
+			"path": "props/hub_bouclier",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"hub_bouclier"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Rondache : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubBouclier",
+			"pivot_bottom_m": -0.58
+		},
+		{
+			"id": "hub_stele",
+			"path": "props/hub_stele",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"hub_stele"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Stèle des records : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubStele"
+		},
+		{
+			"id": "hub_candelabre",
+			"path": "props/hub_candelabre",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"hub_candelabre"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Candélabre à cinq bougies : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubCandelabre"
+		},
+		{
+			"id": "hub_bougie",
+			"path": "props/hub_bougie",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"hub_bougie"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Bougeoir : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubBougie"
+		},
+		{
+			"id": "hub_lanterne",
+			"path": "props/hub_lanterne",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"hub_lanterne"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Lanterne pendue : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubLanterne",
+			"pivot_bottom_m": -0.55
+		},
+		{
+			"id": "hub_lanterne_pied",
+			"path": "props/hub_lanterne_pied",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"hub_lanterne_pied"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Lanterne sur potence : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubLanternePied"
+		},
+		{
+			"id": "hub_trempe",
+			"path": "props/hub_trempe",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"hub_trempe"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Bac de trempe : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubTrempe"
+		},
+		{
+			"id": "hub_charbon",
+			"path": "props/hub_charbon",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"hub_charbon"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Tas de charbon : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubCharbon"
+		},
+		{
+			"id": "hub_vasque",
+			"path": "props/hub_vasque",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"hub_vasque"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Vasque de l'allée : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubVasque"
+		},
+		{
+			"id": "hub_decor",
+			"path": "props/hub_decor",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"hub_allee",
+				"hub_est_nord",
+				"hub_est_sud",
+				"hub_lointain",
+				"hub_ouest_nord",
+				"hub_ouest_sud",
+				"hub_porte",
+				"hub_sol"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Décor du hub écrit par unreal/tools/hub_decor.py : repère du hub, échelle 1",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "emplacements HubMat_NN : BSMenuHubActor.cpp pose les matières"
+			},
+			"tag": "HubDecor"
 		}
 	]
 }

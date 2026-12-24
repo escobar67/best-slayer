@@ -7,6 +7,11 @@
 Chaque planche (Data/forge/weapon_<héros>.png) montre l'arme du jeu qui pivote doucement : COLS × ROWS images, de −SWAY à
 +SWAY degrés. BSForgeScreen.cpp les joue en aller-retour en fondant deux images voisines. Demain-9 garde son image peinte
 (assets/ui/v3/weapon_demain_9.png) : ses talons ne sont pas une pièce à part. À relancer si une arme change.
+
+Vue en grand, l'arme demande plus que le modèle tenu en main (contrôle AAA U48) :
+- Fantassin : l'épée réellement portée en jeu, dans sa source non réduite (9 662 triangles) et ses textures 2048.
+- Sévère : l'éclat du jeu compte 126 triangles. Même arc, mêmes braises, mais taillé comme une vraie lame d'obsidienne :
+  des centaines d'enlèvements en coquille, arêtes nettes entre eux, tranchant dentelé, lave dans les fissures.
 """
 import math
 import pathlib
@@ -15,6 +20,7 @@ import tempfile
 
 import bpy
 import mathutils
+import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MODELS = ROOT / "assets/models/weapons"
@@ -23,8 +29,8 @@ COLS, ROWS, W, H = 6, 4, 510, 720
 SWAY = 20.0
 # héros : fichier, pièce gardée (vide : toutes), angle de départ, inclinaison, demi-hauteur cadrée, gain des lumières
 WEAPONS = {
-	"fantassin": ("wpn_epee_fantassin.glb", "", 200.0, 10.0, 1.09, 1.0),
-	"severe": ("wpn_croissant_severe.glb", "0", 25.0, 14.0, 1.2, 1.25),
+	"fantassin": ("source/wpn_epee_fantassin_tripo_raw.glb", "", 200.0, 10.0, 1.09, 0.8),
+	"severe": ("", "", 0.0, 14.0, 1.2, 1.0),
 	"breche": ("wpn_remparts_breche.glb", "RempartL", 45.0, 4.0, 1.42, 0.5),
 }
 
@@ -38,53 +44,186 @@ def light(scene, loc, color, energy, size):
 	scene.collection.objects.link(ob)
 
 
-def bronze_guard(ob):
-	"""Garde et pommeau de l'épée : quelques pixels étirés dans l'atlas du jeu, illisibles en grand. Bronze patiné à la place."""
-	mat = bpy.data.materials.new("bronze")
+def sword_look(ob):
+	"""Textures de l'épée en jeu (tools/art/epee_fantassin_tripo.py) : la source Tripo ne porte que la couleur de base."""
+	mat = bpy.data.materials.new("epee")
 	mat.use_nodes = True
 	n, link = mat.node_tree.nodes, mat.node_tree.links.new
 	bsdf = n["Principled BSDF"]
-	where, scale = n.new("ShaderNodeTexCoord"), n.new("ShaderNodeMapping")
-	scale.inputs["Scale"].default_value = (4.0, 4.0, 4.0)
-	link(where.outputs["Object"], scale.inputs[0])
 
-	def image(kind):
+	def image(kind, data):
 		t = n.new("ShaderNodeTexImage")
-		t.image = bpy.data.images.load(str(ROOT / "assets/textures/pbr/cuivre_patine" / (kind + ".jpg")))
-		t.projection, t.projection_blend = "BOX", 0.25
-		if kind != "albedo":
+		t.image = bpy.data.images.load(str(MODELS / f"wpn_epee_fantassin_tripo_{kind}.webp"))
+		t.interpolation = "Cubic"
+		if data:
 			t.image.colorspace_settings.name = "Non-Color"
-		link(scale.outputs[0], t.inputs[0])
 		return t.outputs[0]
 
-	warm = n.new("ShaderNodeMix")
-	warm.data_type, warm.blend_type = "RGBA", "MULTIPLY"
-	warm.inputs[0].default_value = 1.0
-	link(image("albedo"), warm.inputs[6])
-	warm.inputs[7].default_value = (1.15, 1.2, 0.95, 1)
-	link(warm.outputs[2], bsdf.inputs["Base Color"])
-	link(image("rough"), bsdf.inputs["Roughness"])
-	bsdf.inputs["Metallic"].default_value = 0.9
-	round_edges = n.new("ShaderNodeBevel")
-	round_edges.inputs["Radius"].default_value = 0.004
+	albedo = image("albedo", False)
+	link(albedo, bsdf.inputs["Base Color"])
+	link(image("emission", False), bsdf.inputs["Emission Color"])
+	bsdf.inputs["Emission Strength"].default_value = 1.6
+	split = n.new("ShaderNodeSeparateColor")
+	link(image("orm", True), split.inputs[0])
+	link(split.outputs[1], bsdf.inputs["Roughness"])
+	link(split.outputs[2], bsdf.inputs["Metallic"])
+	# Grain du métal et du cuir tiré de la couleur, arêtes adoucies
+	soft = n.new("ShaderNodeBevel")
+	soft.inputs["Radius"].default_value = 0.0025
 	bump = n.new("ShaderNodeBump")
-	bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.25, 0.004
-	link(round_edges.outputs[0], bump.inputs["Normal"])
-	link(image("rough"), bump.inputs["Height"])
+	bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.35, 0.002
+	link(soft.outputs[0], bump.inputs["Normal"])
+	link(albedo, bump.inputs["Height"])
 	link(bump.outputs[0], bsdf.inputs["Normal"])
+	ob.data.materials.clear()
 	ob.data.materials.append(mat)
-	uv = ob.data.uv_layers.active.data
-	for p in ob.data.polygons:
-		u = sum(uv[i].uv.x for i in p.loop_indices) / len(p.loop_indices)
-		v = sum(uv[i].uv.y for i in p.loop_indices) / len(p.loop_indices)
-		if u > 0.55 and v < 0.35:  # les deux pavés de métal de l'atlas, sous le cuir de la poignée
-			p.material_index = len(ob.data.materials) - 1
+	ob.data.polygons.foreach_set("use_smooth", [True] * len(ob.data.polygons))
+
+
+def obsidian_shard():
+	"""Éclat de Sévère : l'arc de croissants_severe.py, débité en enlèvements conchoïdaux (Voronoï en coquilles)."""
+	rng = np.random.default_rng(11)
+	n, m = 900, 260
+	s = np.linspace(0.0, 1.0, n)[:, None]
+	angle = np.radians(15 + 150 * s)
+	swell = np.sin(np.pi * s ** 0.72)
+	wide = 0.40 * np.clip(swell, 0, 1) ** 0.8 + 0.006
+	thick = 0.13 * np.clip(swell, 0, 1) ** 0.6 + 0.004
+	outer = 1.0 - 0.16 * np.abs(2 * s - 1) ** 2.2
+	# Section : tranchant à l'extérieur, joues bombées, dos épais à l'intérieur
+	key = np.array([(0.0, 0.0), (0.10, 0.30), (0.32, 0.78), (0.72, 1.0), (0.94, 0.72), (1.0, 0.0), (0.94, -0.72), (0.72, -1.0), (0.32, -0.78), (0.10, -0.30), (0.0, 0.0)])
+	step = np.concatenate([[0], np.cumsum(np.hypot(*(np.diff(key, axis=0) * (1, 0.35)).T))])
+	t = np.linspace(0, step[-1], m, endpoint=False)
+	across, face = np.interp(t, step, key[:, 0])[None], np.interp(t, step, key[:, 1])[None]
+	radius = outer - across * wide
+	p = np.stack([radius * np.cos(angle), face * thick, radius * np.sin(angle)], -1)
+
+	def normals(q):
+		du = np.gradient(q, axis=0)
+		dv = np.roll(q, -1, 1) - np.roll(q, 1, 1)
+		k = np.cross(dv, du)
+		return k / (np.linalg.norm(k, axis=-1, keepdims=True) + 1e-12)
+
+	def scoops(q, count, size, depth, stretch):
+		"""Coquilles : le fond de chaque cellule est creusé, l'arête entre deux voisines reste vive."""
+		seeds = p.reshape(-1, 3)[rng.integers(0, n * m, count)] + rng.normal(0, 0.01, (count, 3))
+		r = np.linalg.norm(q[..., [0, 2]], axis=-1)
+		sr = np.linalg.norm(seeds[:, [0, 2]], axis=-1)
+		a, sa = np.arctan2(q[..., 2], q[..., 0]), np.arctan2(seeds[:, 2], seeds[:, 0])
+		best = np.full(q.shape[:2], 9.0)
+		for i in range(count):   # l'éclat part du tranchant et file vers le dos : cellules allongées en travers de l'arc
+			d = ((a - sa[i]) * r / size) ** 2 + ((r - sr[i]) / (size * stretch)) ** 2 + ((q[..., 1] - seeds[i, 1]) / size) ** 2
+			best = np.minimum(best, d)
+		return depth * (np.clip(best, 0, 1.4) - 0.7)
+
+	envelope = np.clip(thick / 0.10, 0.05, 1.0)
+	p = p + normals(p) * (scoops(p, 190, 0.105, 0.020, 1.9) * envelope)[..., None]
+	p = p + normals(p) * (scoops(p, 1100, 0.040, 0.0045, 1.5) * envelope)[..., None]
+	# Tranchant ébréché : petites morsures irrégulières
+	bite = np.zeros((n, 1))
+	for at, w, d in zip(rng.uniform(0.03, 0.97, 70), rng.uniform(0.004, 0.013, 70), rng.uniform(0.004, 0.020, 70)):
+		bite = np.maximum(bite, d * np.clip(1 - ((s - at) / w) ** 2, 0, 1))
+	pull = bite * np.clip(1 - across / 0.12, 0, 1)
+	p[..., 0] -= pull * np.cos(angle)
+	p[..., 2] -= pull * np.sin(angle)
+	index = np.arange(n * m).reshape(n, m)
+	quads = np.stack([index[:-1], np.roll(index, -1, 1)[:-1], np.roll(index, -1, 1)[1:], index[1:]], -1).reshape(-1, 4)
+	mesh = bpy.data.meshes.new("eclat")
+	mesh.from_pydata(p.reshape(-1, 3).tolist(), [], quads.tolist() + [index[0][::-1].tolist(), index[-1].tolist()])
+	mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
+	mesh.set_sharp_from_angle(angle=math.radians(24))
+	ob = bpy.data.objects.new("Eclat", mesh)
+	bpy.context.scene.collection.objects.link(ob)
+
+	mat = bpy.data.materials.new("obsidienne")
+	mat.use_nodes = True
+	nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
+	bsdf = nodes["Principled BSDF"]
+	where = nodes.new("ShaderNodeTexCoord").outputs["Object"]
+
+	def node(kind, **values):
+		x = nodes.new("ShaderNode" + kind)
+		for k, v in values.items():
+			if k in x.bl_rna.properties:
+				setattr(x, k, v)
+			else:
+				x.inputs[k].default_value = v
+		return x
+
+	def ramp(value, lo, hi, out_lo=0.0, out_hi=1.0):
+		x = node("MapRange", interpolation_type="SMOOTHSTEP")
+		link(value, x.inputs[0])
+		for i, v in enumerate((lo, hi, out_lo, out_hi)):
+			x.inputs[i + 1].default_value = v
+		return x.outputs[0]
+
+	def times(a, b, op="MULTIPLY"):
+		x = node("Math", operation=op)
+		for i, v in enumerate((a, b)):
+			if hasattr(v, "is_output"):
+				link(v, x.inputs[i])
+			else:
+				x.inputs[i].default_value = v
+		return x.outputs[0]
+
+	# Fissures : bords de cellules tordus par un bruit, une grande maille et une fine ; la lave n'affleure que par zones
+	warp = node("TexNoise", Scale=5.0, Detail=5.0)
+	link(where, warp.inputs["Vector"])
+	bend = node("VectorMath", operation="MULTIPLY_ADD")
+	link(warp.outputs["Color"], bend.inputs[0])
+	bend.inputs[1].default_value = (0.22, 0.22, 0.22)
+	link(where, bend.inputs[2])
+
+	def crack(scale, width):
+		v = node("TexVoronoi", feature="DISTANCE_TO_EDGE", Scale=scale)
+		link(bend.outputs[0], v.inputs["Vector"])
+		return v.outputs["Distance"], width
+
+	big, w1 = crack(3.1, 0.021)
+	fine, w2 = crack(8.5, 0.020)
+	zone = node("TexNoise", Scale=2.3, Detail=2.0)
+	link(where, zone.inputs["Vector"])
+	alive = ramp(zone.outputs[0], 0.40, 0.62)
+	hot = times(ramp(big, 0.0, w1, 1.0, 0.0), times(alive, 1.0, "MULTIPLY"))
+	thin = times(ramp(fine, 0.0, w2, 0.65, 0.0), times(alive, alive))
+	core = times(hot, thin, "MAXIMUM")
+	halo = times(times(ramp(big, 0.0, 0.14, 1.0, 0.0), alive), 0.07)
+	heat = times(times(times(core, core), 6.5), halo, "ADD")
+	color = node("ValToRGB")
+	color.color_ramp.elements[0].color, color.color_ramp.elements[0].position = (0.75, 0.035, 0.004, 1), 0.0
+	color.color_ramp.elements[1].color, color.color_ramp.elements[1].position = (1.0, 0.46, 0.12, 1), 1.0
+	mid = color.color_ramp.elements.new(0.45)
+	mid.color = (1.0, 0.13, 0.015, 1)
+	link(core, color.inputs[0])
+	link(color.outputs[0], bsdf.inputs["Emission Color"])
+	link(heat, bsdf.inputs["Emission Strength"])
+	bsdf.inputs["Base Color"].default_value = (0.020, 0.018, 0.021, 1)
+	bsdf.inputs["IOR"].default_value = 1.5
+	bsdf.inputs["Coat Weight"].default_value = 0.6
+	bsdf.inputs["Coat Roughness"].default_value = 0.08
+	grain = node("TexNoise", Scale=26.0, Detail=6.0)
+	link(where, grain.inputs["Vector"])
+	link(ramp(grain.outputs[0], 0.35, 0.7, 0.16, 0.42), bsdf.inputs["Roughness"])
+	# Ondes de choc concentriques de la cassure, et la fissure en creux
+	wave = node("TexNoise", Scale=60.0, Detail=2.0)
+	link(where, wave.inputs["Vector"])
+	depth = times(times(wave.outputs[0], 0.12), times(ramp(big, 0.0, 0.05, 1.0, 0.0), -1.0), "ADD")
+	bump = node("Bump", Strength=0.5, Distance=0.010)
+	link(depth, bump.inputs["Height"])
+	link(bump.outputs[0], bsdf.inputs["Normal"])
+	mesh.materials.append(mat)
+	# Même pose que l'éclat du jeu dans l'ancienne planche : ouverture à droite, pointes en haut et en bas
+	ob.matrix_world = mathutils.Matrix.Rotation(math.radians(-90), 4, "Y")
+	return ob
 
 
 def render(hero, tmp):
 	name, keep, start, roll, half, gain = WEAPONS[hero]
 	bpy.ops.wm.read_factory_settings(use_empty=True)
-	bpy.ops.import_scene.gltf(filepath=str(MODELS / name))
+	if hero == "severe":
+		obsidian_shard()
+	else:
+		bpy.ops.import_scene.gltf(filepath=str(MODELS / name))
 	scene = bpy.context.scene
 	bpy.context.view_layer.update()
 	meshes = [o for o in scene.objects if o.type == "MESH"]
@@ -93,13 +232,15 @@ def render(hero, tmp):
 	for o in meshes:
 		o.hide_render = o not in kept
 	if hero == "fantassin":
-		bronze_guard(kept[0])
+		sword_look(kept[0])
 	pts = [o.matrix_world @ v.co for o in kept for v in o.data.vertices]
 	lo = mathutils.Vector([min(p[i] for p in pts) for i in range(3)])
 	hi = mathutils.Vector([max(p[i] for p in pts) for i in range(3)])
 	size, center = hi - lo, (lo + hi) / 2
 	axis = max(range(3), key=lambda i: size[i])
 	up = [mathutils.Matrix.Rotation(-math.pi / 2, 4, "Y"), mathutils.Matrix.Rotation(math.pi / 2, 4, "X"), mathutils.Matrix.Identity(4)][axis]
+	if hero == "fantassin":   # la source Tripo a la pointe en bas
+		up = mathutils.Matrix.Rotation(math.pi, 4, "Y") @ up
 	fit = up @ mathutils.Matrix.Scale(2 / size[axis], 4) @ mathutils.Matrix.Translation(-center)
 	roots = [(o, o.matrix_world.copy()) for o in scene.objects if o.parent is None]
 	light(scene, (2.2, -2.6, 2.4), (1, .84, .64), 230 * gain, 1.2)
@@ -119,7 +260,8 @@ def render(hero, tmp):
 	r = scene.render
 	r.resolution_x, r.resolution_y, r.film_transparent, r.engine = W, H, True, "CYCLES"
 	r.image_settings.file_format, r.image_settings.color_mode = "PNG", "RGBA"
-	scene.cycles.samples, scene.cycles.use_denoising, scene.cycles.seed = 32, True, 7
+	scene.cycles.samples, scene.cycles.use_denoising, scene.cycles.seed = 40, True, 7
+	r.use_persistent_data = True
 	scene.view_settings.view_transform = "AgX"
 	scene.view_settings.look = "AgX - Medium High Contrast"
 	n = COLS * ROWS
@@ -135,7 +277,6 @@ def render(hero, tmp):
 
 def sheet(frames, path):
 	"""Assemble les images en une planche avec les pixels de Blender (aucune dépendance de plus)."""
-	import numpy as np
 	big = np.zeros((ROWS * H, COLS * W, 4), dtype=np.float32)
 	for i, f in enumerate(frames):
 		im = bpy.data.images.load(f)

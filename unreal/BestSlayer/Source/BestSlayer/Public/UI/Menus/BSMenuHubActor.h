@@ -12,6 +12,8 @@ class UCapsuleComponent;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class UProceduralMeshComponent;
+class UStaticMeshComponent;
+class USceneComponent;
 
 DECLARE_MULTICAST_DELEGATE_TwoParams(FBSMenuDummyHit, int32 /*Damage*/, const FString& /*Tag*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSMenuDummyPractice, FBSHubPractice::EBeat);
@@ -37,7 +39,15 @@ protected:
 
 private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCapsuleComponent> Capsule;
-	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> Body;
+	/** Pied du mannequin : tout ce qui penche y est attaché. */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Body;
+	/** Volumes simples, tant que le modèle n'est pas importé. */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> Simple;
+	/** Coque claire, un centimètre au-dessus du corps simple : une surcouche ne se dessine pas sur un maillage procédural. */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> Shell;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Model;
+	/** Le coup éclaire aussi la natte et le héros. */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> FlashLight;
 	/** Balancement au coup (degrés), amorti. */
 	float Swing = 0.f;
 	float SwingAge = 10.f;
@@ -76,6 +86,8 @@ public:
 
 	/** Maillage d'une liste de faces : une section par matière. */
 	static void BuildMesh(UProceduralMeshComponent* Mesh, const TArray<FBSMenuHubFace>& Faces);
+	/** Meuble importé de hub_props.py, attaché à Parent ; nul s'il manque (models.json, import_models.py). */
+	static UStaticMeshComponent* PutProp(AActor& Host, USceneComponent* Parent, const TCHAR* Model, const FVector& AtCm, float GodotYaw, float LeanDeg = 0.f);
 
 protected:
 	virtual void BeginPlay() override;
@@ -94,6 +106,13 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> Fires;
 	TArray<FBSMenuHubFire> Hearths;
 	void TickFires();
+	/** Décor en maillages importés (contacts et distances pour Lumen) ; faux s'ils manquent ou datent d'un autre plan. */
+	bool RaiseDecor(const TArray<FBSMenuHubFace>& Faces);
+	/** Flammes peintes : une section par planche ; faux si une matière ou une texture manque. */
+	bool RaiseTongues();
+	void TickTongues();
+	TArray<FVector> Wicks;
+	bool bTongues = false;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> VeilGlow;
 	UPROPERTY(Transient) TObjectPtr<ABSMenuHubDummy> Dummy;
 	TArray<FFlame> Flames;

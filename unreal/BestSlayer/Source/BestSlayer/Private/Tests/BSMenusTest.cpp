@@ -13,6 +13,7 @@
 #include "UI/Menus/BSMenuHub.h"
 #include "Hub/BSHubNightLook.h"
 #include "UI/Menus/BSMenuHubLayout.h"
+#include "UI/Menus/BSMenuHubParts.h"
 #include "UI/Menus/BSMenuLoading.h"
 #include "UI/Menus/BSMenuOnline.h"
 #include "UI/Menus/BSMenuOptions.h"
@@ -1857,6 +1858,28 @@ BS_TEST(FBSMenusHubFiresTest, "BestSlayer.Menus.Hub.FeuxVivants")
 	BS_PASS;
 }
 
+BS_TEST(FBSMenusHubTonguesTest, "BestSlayer.Menus.Hub.FlammesPeintes")
+{
+	const FBSMenuHubDecor D = BSMenuHubLayout::Build();
+	BS_TRUE("bougies et lanternes allumées", D.Wicks.Num() > 20);
+	TArray<FBSMenuHubTongue> First;
+	BSMenuHubLayout::BuildTongues(D.Fires, D.Wicks, 0.f, First);
+	for (const float Clock : {0.4f, 7.3f, 612.9f})
+	{
+		TArray<FBSMenuHubTongue> Next;
+		BSMenuHubLayout::BuildTongues(D.Fires, D.Wicks, Clock, Next);
+		BS_EQ("même nombre de flammes", Next.Num(), First.Num());
+		int32 Wrong = 0;
+		for (int32 I = 0; I < Next.Num(); ++I)
+		{
+			const FBSMenuHubTongue& T = Next[I];
+			Wrong += T.Sheet == First[I].Sheet && T.Frame >= 0.f && T.Frame <= 64.f && T.Alpha >= 0.f && T.Alpha <= 1.f && T.High > 0.05f && T.High < 2.6f ? 0 : 1;
+		}
+		BS_EQ("même planche, image et opacité dans les bornes", Wrong, 0);
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSMenusHubWorkshopKeysTest, "BestSlayer.Menus.Hub.AtelierTouchesEtFin")
 {
 	const FString Mill(TEXT("le Moulinet (clic, clic, pause, clic)"));
@@ -1897,9 +1920,6 @@ static void SaveHubScene(const FBSMenuHubDecor& D)
 	{
 		return;
 	}
-	TArray<FBSMenuHubFace> Dummy;
-	TArray<FBSMenuHubFace> Target;
-	BSMenuHubLayout::BuildDummy(Dummy, Target);
 	auto Put = [F](const TArray<FBSMenuHubFace>& Faces, const FVector& At)
 	{
 		for (const FBSMenuHubFace& Face : Faces)
@@ -1913,15 +1933,23 @@ static void SaveHubScene(const FBSMenuHubDecor& D)
 		}
 	};
 	Put(D.Faces, FVector(0, 0, 0));
-	TArray<FBSMenuHubFace> Burning;
-	BSMenuHubLayout::BuildFires(D.Fires, 3.1f, Burning);
-	Put(Burning, FVector(0, 0, 0));
-	Put(Dummy, FVector(BSMenuHub::DummyX, 0, BSMenuHub::DummyZ));
-	Put(Target, FVector(BSMenuHub::DummyX, 0, BSMenuHub::DummyZ));
+	for (const FBSMenuHubProp& P : D.Props)
+	{
+		std::fprintf(F, "p %s %.4f %.4f %.4f %.3f %.3f\n", P.Model, P.At.X, P.At.Y, P.At.Z, static_cast<double>(P.Yaw), static_cast<double>(P.Lean));
+	}
+	std::fprintf(F, "p %s %.4f 0 %.4f 0 0\n", BSMenuHubLayout::DummyModel, static_cast<double>(BSMenuHub::DummyX), static_cast<double>(BSMenuHub::DummyZ));
+	TArray<FBSMenuHubTongue> Burning;
+	BSMenuHubLayout::BuildTongues(D.Fires, D.Wicks, 3.1f, Burning);
+	for (const FBSMenuHubTongue& T : Burning)
+	{
+		std::fprintf(F, "t %d %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f\n", static_cast<int>(T.Sheet), T.Foot.X, T.Foot.Y, T.Foot.Z, static_cast<double>(T.High), static_cast<double>(T.Wide),
+			static_cast<double>(T.Frame), static_cast<double>(T.Energy), static_cast<double>(T.Alpha));
+	}
+	std::fprintf(F, "stamp %d %u\n", D.Faces.Num(), BSMenuHubLayout::Stamp(D.Faces));
 	for (const FBSMenuHubLight& L : D.Lights)
 	{
-		std::fprintf(F, "l %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f\n", L.At.X, L.At.Y, L.At.Z, static_cast<double>(L.R), static_cast<double>(L.G),
-			static_cast<double>(L.B), static_cast<double>(L.Energy), static_cast<double>(L.Range));
+		std::fprintf(F, "l %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %d\n", L.At.X, L.At.Y, L.At.Z, static_cast<double>(L.R), static_cast<double>(L.G),
+			static_cast<double>(L.B), static_cast<double>(L.Energy), static_cast<double>(L.Range), L.bShadow ? 1 : 0);
 	}
 	const FBSHubNightLook N;
 	std::fprintf(F, "night %.3f %.3f %.3f", N.MoonRotationDeg.X, N.MoonRotationDeg.Y, N.MoonRotationDeg.Z);
@@ -1944,7 +1972,13 @@ BS_TEST(FBSMenusHubLayoutTest, "BestSlayer.Menus.Parvis")
 #ifdef BS_CLOUD_TESTS
 	SaveHubScene(D);
 #endif
-	BS_TRUE("décor construit", D.Faces.Num() > 5000);
+	BS_TRUE("décor construit", D.Faces.Num() > 2000);
+	BS_EQ("hub_decor.glb à jour (sinon : unreal/tools/hub_decor.py)", D.Faces.Num(), BSMenuHubParts::Faces);
+	BS_TRUE("hub_decor.glb : même empreinte", BSMenuHubLayout::Stamp(D.Faces) == BSMenuHubParts::Stamp);
+	int32 Shadows = 0;
+	for (const FBSMenuHubLight& L : D.Lights) { Shadows += L.bShadow ? 1 : 0; }
+	BS_EQ("trois lampes portent des ombres", Shadows, 3);
+	for (const FBSMenuHubProp& P : D.Props) { BS_TRUE("chaque meuble a sa version simple", P.Model != nullptr && P.Spare.Num() > 0); }
 	BS_TRUE("lumières comptées", D.Lights.Num() >= 8 && D.Lights.Num() <= 24);
 	// Aucune face dégénérée (rouge à la construction du maillage) et rien d'invisible
 	int32 Flat = 0;

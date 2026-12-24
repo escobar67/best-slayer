@@ -31,6 +31,8 @@ struct FBSMenuHubLight
 	float Range = 6.f;
 	/** Flamme : l'intensité vacille. */
 	bool bFlicker = false;
+	/** Lampe maîtresse d'une station : elle porte des ombres. Trois au plus, chacune coûte à l'image. */
+	bool bShadow = false;
 };
 
 /** Feu vivant : pied des flammes, rayon du foyer, hauteur de la plus haute langue (m). */
@@ -39,6 +41,36 @@ struct FBSMenuHubFire
 	FVector At = FVector(0, 0, 0);
 	float R = 0.3f;
 	float H = 0.6f;
+};
+
+/** Flamme peinte (planche animée 8 × 8) debout face à la caméra : le moteur et l'aperçu en font un quadrilatère. */
+struct FBSMenuHubTongue
+{
+	enum class ESheet : uint8 { Lick, Tongue, Embers, Count };
+
+	ESheet Sheet = ESheet::Lick;
+	/** Milieu du bord bas, hauteur et largeur (m). */
+	FVector Foot = FVector(0, 0, 0);
+	float High = 0.2f;
+	float Wide = 0.2f;
+	/** Image de la planche (0 à 64, la partie fractionnaire fond vers la suivante). */
+	float Frame = 0.f;
+	float Energy = 1.f;
+	float Alpha = 1.f;
+};
+
+/** Meuble modelé (unreal/tools/blender/hub_props.py), pied à l'origine, face à +z quand Yaw = 0. */
+struct FBSMenuHubProp
+{
+	/** Nom du modèle : /Game/BestSlayer/Models/props/<Model>. */
+	const TCHAR* Model = nullptr;
+	FVector At = FVector(0, 0, 0);
+	/** Tour autour de la verticale (degrés, sens de Godot : +90 tourne la face de +z vers +x). */
+	float Yaw = 0.f;
+	/** Inclinaison vers l'arrière (degrés). */
+	float Lean = 0.f;
+	/** Volumes simples dessinés tant que le modèle n'est pas importé. */
+	TArray<FBSMenuHubFace> Spare;
 };
 
 struct FBSMenuHubBlock
@@ -55,6 +87,9 @@ struct FBSMenuHubDecor
 	TArray<FBSMenuHubLight> Lights;
 	TArray<FBSMenuHubBlock> Blocks;
 	TArray<FBSMenuHubFire> Fires;
+	/** Mèches allumées : bougies et lanternes. */
+	TArray<FVector> Wicks;
+	TArray<FBSMenuHubProp> Props;
 	/** Centre et rayon du voile du portail. */
 	FVector PortalCenter = FVector(0, 0, 0);
 	float PortalRadius = 0.f;
@@ -68,6 +103,12 @@ namespace BSMenuHubLayout
 	BESTSLAYER_API FBSMenuHubDecor Build();
 	/** Langues de feu et braises à l'instant Clock (s) : toujours le même nombre de faces, dans le même ordre. */
 	BESTSLAYER_API void BuildFires(const TArray<FBSMenuHubFire>& Fires, float Clock, TArray<FBSMenuHubFace>& Faces);
+	/** Les mêmes feux et les mèches en flammes peintes, douces au bord ; même nombre et même ordre à chaque instant. */
+	BESTSLAYER_API void BuildTongues(const TArray<FBSMenuHubFire>& Fires, const TArray<FVector>& Wicks, float Clock, TArray<FBSMenuHubTongue>& Out);
+	/** Modèle du mannequin (à défaut : BuildDummy). */
+	inline constexpr const TCHAR* DummyModel = TEXT("hub_mannequin");
+	/** Empreinte des faces du décor, au millimètre : dit si le maillage importé (hub_decor.glb) est à jour. */
+	BESTSLAYER_API uint32 Stamp(const TArray<FBSMenuHubFace>& Faces);
 	/** Mannequin d'entraînement, pied à l'origine, face au sud (+z) ; la cible est à part pour l'éclat au coup. */
 	BESTSLAYER_API void BuildDummy(TArray<FBSMenuHubFace>& Body, TArray<FBSMenuHubFace>& Target);
 }

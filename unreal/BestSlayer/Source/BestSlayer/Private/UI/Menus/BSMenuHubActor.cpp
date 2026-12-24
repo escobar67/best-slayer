@@ -9,6 +9,11 @@
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Data/BSAssetPaths.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/HUD.h"
@@ -25,10 +30,12 @@
 #include "Presentation/BSCombatFx.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuHub.h"
+#include "UI/Menus/BSMenuHubParts.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Hub/BSHubNight.h"
 #include "Hub/BSHubWaveFx.h"
+#include "Vfx/BSAaaFlip.h"
 #include "Vfx/BSAaaWorld.h"
 
 namespace BSMenuHubActorDetail
@@ -110,24 +117,55 @@ ABSMenuHubDummy::ABSMenuHubDummy()
 	Capsule->SetCollisionProfileName(TEXT("Pawn"));
 	Capsule->SetCanEverAffectNavigation(false);
 	SetRootComponent(Capsule);
-	Body = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Mannequin"));
+	Body = CreateDefaultSubobject<USceneComponent>(TEXT("Mannequin"));
 	Body->SetupAttachment(Capsule);
 	Body->SetRelativeLocation(FVector(0.0, 0.0, -95.0));
-	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Simple = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Volumes"));
+	Simple->SetupAttachment(Body);
+	Simple->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Shell = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Coque"));
+	Shell->SetupAttachment(Body);
+	Shell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Shell->SetCastShadow(false);
+	Shell->SetVisibility(false);
+	FlashLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("Eclair"));
+	FlashLight->SetupAttachment(Capsule);
+	FlashLight->SetRelativeLocation(FVector(-75.0, 0.0, 45.0)); // devant la cible, côté héros
+	FlashLight->SetIntensityUnits(ELightUnits::Candelas);
+	FlashLight->SetIntensity(0.f);
+	FlashLight->SetAttenuationRadius(420.f);
+	FlashLight->SetLightColor(FLinearColor(1.f, 0.86f, 0.6f));
+	FlashLight->SetCastShadows(false);
 }
 
 void ABSMenuHubDummy::BeginPlay()
 {
 	Super::BeginPlay();
-	TArray<FBSMenuHubFace> Faces;
-	TArray<FBSMenuHubFace> Target;
-	BSMenuHubLayout::BuildDummy(Faces, Target);
-	Faces.Append(Target);
-	ABSMenuHubActor::BuildMesh(Body, Faces);
+	Model = ABSMenuHubActor::PutProp(*this, Body, BSMenuHubLayout::DummyModel, FVector::ZeroVector, 0.f);
 	if (UMaterialInterface* Glow = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/BestSlayer/Materials/Play/M_Orb.M_Orb"), nullptr, LOAD_NoWarn | LOAD_Quiet))
 	{
 		FlashGlow = UMaterialInstanceDynamic::Create(Glow, this);
 		FlashGlow->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.91f, 0.62f));
+	}
+	if (Model == nullptr)
+	{
+		TArray<FBSMenuHubFace> Faces;
+		TArray<FBSMenuHubFace> Target;
+		BSMenuHubLayout::BuildDummy(Faces, Target);
+		Faces.Append(Target);
+		ABSMenuHubActor::BuildMesh(Simple, Faces);
+		// Coque : chaque face avance d'un centimètre le long de sa normale, toutes dans la matière de l'éclair
+		for (FBSMenuHubFace& Face : Faces)
+		{
+			const FVector Out = FVector::CrossProduct(Face.B - Face.A, Face.C - Face.A).GetSafeNormal() * 0.01;
+			Face.A += Out;
+			Face.B += Out;
+			Face.C += Out;
+			Face.D += Out;
+			Face.Mat = EBSMenuHubMat::Core;
+		}
+		ABSMenuHubActor::BuildMesh(Shell, Faces);
+		Shell->SetMaterial(static_cast<int32>(EBSMenuHubMat::Core), FlashGlow);
 	}
 }
 
@@ -170,16 +208,33 @@ int32 ABSMenuHubDummy::ReceiveHeroHit(const FBSHitPacket& Packet)
 void ABSMenuHubDummy::TickFlash(float DeltaSeconds)
 {
 	constexpr float FlashS = 0.12f;
+	constexpr float FlashCd = 26.f;
 	FlashAge += DeltaSeconds;
-	const bool bOn = FlashAge < FlashS && FlashGlow != nullptr;
+	const bool bOn = FlashAge < FlashS;
 	if (bOn)
 	{
-		FlashGlow->SetScalarParameterValue(TEXT("Intensity"), (bCalmFlash ? 0.25f : 0.9f) * (1.f - FlashAge / FlashS));
+		const float Share = (bCalmFlash ? 0.28f : 1.f) * (1.f - FlashAge / FlashS);
+		FlashLight->SetIntensity(FlashCd * Share);
+		if (FlashGlow != nullptr)
+		{
+			FlashGlow->SetScalarParameterValue(TEXT("Intensity"), 0.9f * Share);
+		}
 	}
 	if (bOn != bFlashOn)
 	{
 		bFlashOn = bOn;
-		Body->SetOverlayMaterial(bOn ? FlashGlow.Get() : nullptr);
+		if (!bOn)
+		{
+			FlashLight->SetIntensity(0.f);
+		}
+		if (Model != nullptr)
+		{
+			Model->SetOverlayMaterial(bOn ? FlashGlow.Get() : nullptr);
+		}
+		else
+		{
+			Shell->SetVisibility(bOn && FlashGlow != nullptr);
+		}
 	}
 }
 
@@ -372,11 +427,201 @@ void ABSMenuHubActor::BuildMesh(UProceduralMeshComponent* Mesh, const TArray<FBS
 	}
 }
 
+namespace BSMenuHubActorDetail
+{
+	/** glTF (x, y, z) arrive dans Unreal en (x, z, y) ; le hub range Godot en (−z, x, y) : un quart de tour. */
+	constexpr float ImportYaw = 90.f;
+	/** M_AaaFlipAdd lit sa couleur en linéaire : l'orange du feu, réservé au feu. */
+	const FLinearColor FireTint(1.f, 0.36f, 0.07f);
+
+	UStaticMeshComponent* PutMesh(AActor& Host, USceneComponent* Parent, UStaticMesh* Mesh, const FVector& AtCm, const FQuat& Turn)
+	{
+		UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(&Host);
+		Piece->SetMobility(EComponentMobility::Movable); // l'acteur naît en jeu
+		Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Piece->SetCanEverAffectNavigation(false);
+		Piece->SetStaticMesh(Mesh);
+		Piece->SetupAttachment(Parent);
+		Piece->SetRelativeLocation(AtCm);
+		Piece->SetRelativeRotation(Turn);
+		Piece->RegisterComponent();
+		return Piece;
+	}
+
+	/** Matière du hub portée par un emplacement importé (« HubMat_07 ») ; Count si le nom ne dit rien. */
+	EBSMenuHubMat MatOfSlot(const FName& Slot)
+	{
+		const FString Name = Slot.ToString();
+		const int32 At = Name.Find(TEXT("HubMat_"));
+		const int32 Rank = At == INDEX_NONE ? -1 : FCString::Atoi(*Name.Mid(At + 7, 2));
+		return Rank >= 0 && Rank < static_cast<int32>(EBSMenuHubMat::Count) ? static_cast<EBSMenuHubMat>(Rank) : EBSMenuHubMat::Count;
+	}
+}
+
+UStaticMeshComponent* ABSMenuHubActor::PutProp(AActor& Host, USceneComponent* Parent, const TCHAR* Model, const FVector& AtCm, float GodotYaw, float LeanDeg)
+{
+	const FString Path = BSAssetPaths::PropMesh(FString(TEXT("res://assets/models/props/")) + Model + TEXT(".glb"));
+	UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (Mesh == nullptr)
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Hub : %s absent, volumes simples à sa place (matin.ps1 l'importe)"), *Path);
+		return nullptr;
+	}
+	const FQuat Yaw(FVector::UpVector, FMath::DegreesToRadians(BSMenuHubActorDetail::ImportYaw - GodotYaw));
+	return BSMenuHubActorDetail::PutMesh(Host, Parent, Mesh, AtCm, Yaw * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(LeanDeg)));
+}
+
+bool ABSMenuHubActor::RaiseDecor(const TArray<FBSMenuHubFace>& Faces)
+{
+	using namespace BSMenuHubActorDetail;
+	// Le nombre suffit en jeu ; l'empreinte complète est comparée par les tests (un autre compilateur arrondit autrement)
+	if (Faces.Num() != BSMenuHubParts::Faces)
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Hub : hub_decor.glb date d'un autre plan (%d faces au lieu de %d), décor procédural"), BSMenuHubParts::Faces, Faces.Num());
+		return false;
+	}
+	TArray<UStaticMesh*> Meshes;
+	for (const TCHAR* Part : BSMenuHubParts::Names)
+	{
+		const FString Path = FString::Printf(TEXT("/Game/BestSlayer/Models/props/hub_decor/SM_%s.SM_%s"), Part, Part);
+		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (Mesh == nullptr)
+		{
+			UE_LOG(LogBestSlayer, Warning, TEXT("Hub : %s absent, décor procédural (matin.ps1 l'importe)"), *Path);
+			return false;
+		}
+		for (const FStaticMaterial& Slot : Mesh->GetStaticMaterials())
+		{
+			if (MatOfSlot(Slot.MaterialSlotName) == EBSMenuHubMat::Count)
+			{
+				UE_LOG(LogBestSlayer, Warning, TEXT("Hub : %s, emplacement « %s » inconnu, décor procédural"), Part, *Slot.MaterialSlotName.ToString());
+				return false;
+			}
+		}
+		Meshes.Add(Mesh);
+	}
+	TArray<UMaterialInterface*> Mats;
+	Mats.SetNumZeroed(static_cast<int32>(EBSMenuHubMat::Count));
+	for (UStaticMesh* Mesh : Meshes)
+	{
+		UStaticMeshComponent* Piece = PutMesh(*this, Decor, Mesh, FVector::ZeroVector, FQuat(FVector::UpVector, FMath::DegreesToRadians(ImportYaw)));
+		for (int32 I = 0; I < Mesh->GetStaticMaterials().Num(); ++I)
+		{
+			const EBSMenuHubMat Mat = MatOfSlot(Mesh->GetStaticMaterials()[I].MaterialSlotName);
+			UMaterialInterface*& Shared = Mats[static_cast<int32>(Mat)];
+			if (Shared == nullptr)
+			{
+				Shared = Material(this, Mat);
+			}
+			Piece->SetMaterial(I, Shared);
+		}
+	}
+	return true;
+}
+
+bool ABSMenuHubActor::RaiseTongues()
+{
+	UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/BestSlayer/Materials/Vfx/M_AaaFlipAdd.M_AaaFlipAdd"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (Parent == nullptr)
+	{
+		return false;
+	}
+	const TCHAR* const Sheets[] = {TEXT("flame_lick"), TEXT("flame_tongue"), TEXT("ember_cluster")};
+	static_assert(UE_ARRAY_COUNT(Sheets) == static_cast<int32>(FBSMenuHubTongue::ESheet::Count), "Une planche par sorte de flamme");
+	TArray<UMaterialInstanceDynamic*> Looks;
+	for (const TCHAR* Sheet : Sheets)
+	{
+		UTexture2D* Texture = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/BestSlayer/Vfx/Flipbooks/T_Flip_%s.T_Flip_%s"), Sheet, Sheet), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		UMaterialInstanceDynamic* Look = Texture != nullptr ? UMaterialInstanceDynamic::Create(Parent, this) : nullptr;
+		if (Look == nullptr)
+		{
+			return false;
+		}
+		Look->SetTextureParameterValue(TEXT("Sheet"), Texture);
+		Looks.Add(Look);
+	}
+	bTongues = true;
+	TickTongues();
+	for (int32 I = 0; I < Looks.Num(); ++I)
+	{
+		Fires->SetMaterial(I, Looks[I]);
+	}
+	return true;
+}
+
+void ABSMenuHubActor::TickTongues()
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	FVector Eye = GetActorLocation();
+	FRotator Aim = FRotator::ZeroRotator;
+	if (PC != nullptr)
+	{
+		PC->GetPlayerViewPoint(Eye, Aim);
+	}
+	TArray<FBSMenuHubTongue> Burning;
+	BSMenuHubLayout::BuildTongues(Hearths, Wicks, Clock, Burning);
+	FBSAaaQuads Quads[static_cast<int32>(FBSMenuHubTongue::ESheet::Count)];
+	for (const FBSMenuHubTongue& T : Burning)
+	{
+		// Debout, tournée vers l'œil autour de la verticale : une flamme ne se couche pas quand on la regarde d'en haut
+		const FVector Foot = BSArenaSpace::ToUnreal(T.Foot);
+		const FVector To = (Eye - GetActorLocation() - Foot).GetSafeNormal2D();
+		const FVector Side = FVector(-To.Y, To.X, 0.0) * (T.Wide * 50.0);
+		const FVector Low = Foot - FVector(0.0, 0.0, T.High * 6.0); // le pied de la flamme peinte est à 6 % du bord
+		const FVector Up(0.0, 0.0, T.High * 100.0);
+		FBSAaaQuads::FCorner Data;
+		Data.Color = FLinearColor(BSMenuHubActorDetail::FireTint.R, BSMenuHubActorDetail::FireTint.G, BSMenuHubActorDetail::FireTint.B, T.Alpha);
+		Data.Frame = FVector2D(T.Frame, 0.0);
+		Data.Look = FVector2D(0.45, 0.35);
+		Data.Fade = FVector2D(0.0, T.Energy);
+		Quads[static_cast<int32>(T.Sheet)].Quad(Low + Up - Side, Low + Up + Side, Low + Side, Low - Side, Data);
+	}
+	const TArray<FVector> NoNormals;
+	const TArray<FProcMeshTangent> NoTangents;
+	const bool bCreate = Fires->GetNumSections() == 0;
+	for (int32 I = 0; I < static_cast<int32>(FBSMenuHubTongue::ESheet::Count); ++I)
+	{
+		const FBSAaaQuads& Q = Quads[I];
+		if (Q.Vertices.Num() == 0)
+		{
+			continue;
+		}
+		// Même nombre à chaque image (vérifié dans les tests)
+		if (bCreate)
+		{
+			Fires->CreateMeshSection_LinearColor(I, Q.Vertices, Q.Triangles, NoNormals, Q.UV0, Q.UV1, Q.UV2, Q.UV3, Q.Colors, NoTangents, false, false);
+		}
+		else
+		{
+			Fires->UpdateMeshSection_LinearColor(I, Q.Vertices, NoNormals, Q.UV0, Q.UV1, Q.UV2, Q.UV3, Q.Colors, NoTangents, false);
+		}
+	}
+}
+
 void ABSMenuHubActor::BeginPlay()
 {
 	Super::BeginPlay();
 	const FBSMenuHubDecor Plan = BSMenuHubLayout::Build();
-	BuildMesh(Decor, Plan.Faces);
+	if (!RaiseDecor(Plan.Faces))
+	{
+		BuildMesh(Decor, Plan.Faces);
+	}
+	TArray<FBSMenuHubFace> Spare;
+	for (const FBSMenuHubProp& Prop : Plan.Props)
+	{
+		if (PutProp(*this, Decor, Prop.Model, BSArenaSpace::ToUnreal(Prop.At), Prop.Yaw, Prop.Lean) == nullptr)
+		{
+			Spare.Append(Prop.Spare);
+		}
+	}
+	if (Spare.Num() > 0)
+	{
+		UProceduralMeshComponent* Rough = NewObject<UProceduralMeshComponent>(this);
+		Rough->SetupAttachment(Decor);
+		Rough->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Rough->RegisterComponent();
+		BuildMesh(Rough, Spare);
+	}
 	// Voile : disque vertical face au parvis. Sans la matière lumineuse du jeu, un disque opaque boucherait la porte
 	VeilGlow = Cast<UMaterialInstanceDynamic>(BSMenuHubActorDetail::Material(Veil, EBSMenuHubMat::Cold));
 	if (VeilGlow != nullptr && Plan.PortalRadius > 0.f)
@@ -395,9 +640,13 @@ void ABSMenuHubActor::BeginPlay()
 		Disc.Commit(Veil, 0, VeilGlow);
 	}
 	Hearths = Plan.Fires;
-	TArray<FBSMenuHubFace> Burning;
-	BSMenuHubLayout::BuildFires(Hearths, 0.f, Burning);
-	BuildMesh(Fires, Burning);
+	Wicks = Plan.Wicks;
+	if (!RaiseTongues())
+	{
+		TArray<FBSMenuHubFace> Burning;
+		BSMenuHubLayout::BuildFires(Hearths, 0.f, Burning);
+		BuildMesh(Fires, Burning);
+	}
 	auto AddBlock = [this](const FVector& Center, const FVector& Size, bool bWall)
 	{
 		UBoxComponent* Box = NewObject<UBoxComponent>(this);
@@ -429,7 +678,8 @@ void ABSMenuHubActor::BeginPlay()
 		Lamp->SetIntensity(Spec.Energy * BSMenuHubActorDetail::CdPerEnergy);
 		Lamp->SetLightColor(FLinearColor(FColor(static_cast<uint8>(Spec.R * 255.f), static_cast<uint8>(Spec.G * 255.f), static_cast<uint8>(Spec.B * 255.f))), true);
 		Lamp->SetAttenuationRadius(Spec.Range * 100.f);
-		Lamp->SetCastShadows(false);
+		Lamp->SetCastShadows(Spec.bShadow);
+		Lamp->SetSourceRadius(Spec.bShadow ? 5.f : 0.f); // pénombre douce au pied des meubles
 		Lamp->RegisterComponent();
 		if (Spec.bFlicker)
 		{
@@ -468,7 +718,14 @@ void ABSMenuHubActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Clock += DeltaSeconds;
-	TickFires();
+	if (bTongues)
+	{
+		TickTongues();
+	}
+	else
+	{
+		TickFires();
+	}
 	if (VeilGlow != nullptr)
 	{
 		VeilGlow->SetScalarParameterValue(TEXT("Intensity"), 0.5f + 0.1f * FMath::Sin(Clock * 0.9f));
