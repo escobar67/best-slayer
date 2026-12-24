@@ -34,10 +34,6 @@
 
 namespace BSPvpScreensImpl
 {
-	constexpr float StickOn = 0.55f;
-	constexpr float StickOff = 0.35f;
-	constexpr float FirstRepeatS = 0.38f;
-	constexpr float NextRepeatS = 0.12f;
 	constexpr float FadeS = 0.25f;
 	/** Monstres : hauteur de la barre au-dessus du corps (cm), distance de pleine taille et distance maximale (m). */
 	constexpr float BarLiftCm = 28.f;
@@ -800,6 +796,7 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		Frame.bFanalWay = Way.Size2D() > 1.0;
 		Frame.FanalRad = FMath::DegreesToRadians(static_cast<float>(FRotator::NormalizeAxis(Way.Rotation().Yaw - Viewer->PlayerCameraManager->GetCameraRotation().Yaw)));
 	}
+	Hud->bReduceMotion = Data->Options.bReduceMotion;
 	Hud->BandTop = Band->IsOpen() ? FBSPvpOfferBand::Bounds(BaseWidth).Y : 0.f;
 	Hud->Update(Dt, *Match, D->TakeHudEvents(), Frame);
 	PlaySounds();
@@ -885,10 +882,10 @@ FReply UBSPvpPageWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 	}
 	const FKey Key = InKeyEvent.GetKey();
 	PagePad(Key.IsGamepadKey());
-	if (IsUp(Key)) { PageMove(EMove::Up); }
-	else if (IsDown(Key)) { PageMove(EMove::Down); }
-	else if (IsLeft(Key)) { PageMove(EMove::Left); }
-	else if (IsRight(Key)) { PageMove(EMove::Right); }
+	if (IsUp(Key)) { PageMove(EMove::Up, InKeyEvent.IsRepeat()); }
+	else if (IsDown(Key)) { PageMove(EMove::Down, InKeyEvent.IsRepeat()); }
+	else if (IsLeft(Key)) { PageMove(EMove::Left, InKeyEvent.IsRepeat()); }
+	else if (IsRight(Key)) { PageMove(EMove::Right, InKeyEvent.IsRepeat()); }
 	else if (InKeyEvent.IsRepeat()) { return FReply::Handled(); } // seule la navigation se répète
 	else if (IsAccept(Key) || Key == EKeys::SpaceBar) { PageAccept(true, false); }
 	else if (Key == EKeys::Gamepad_Special_Right) { PageAccept(true, true); }
@@ -921,28 +918,11 @@ FReply UBSPvpPageWidget::NativeOnAnalogValueChanged(const FGeometry& InGeometry,
 
 void UBSPvpPageWidget::TickStick(float Dt)
 {
-	using namespace BSPvpScreensImpl;
-	const float Threshold = Stick.Held >= 0 ? StickOff : StickOn;
-	int32 Way = -1;
-	if (FMath::Max(FMath::Abs(Stick.X), FMath::Abs(Stick.Y)) > Threshold)
-	{
-		const bool bVertical = FMath::Abs(Stick.Y) >= FMath::Abs(Stick.X);
-		Way = static_cast<int32>(bVertical ? (Stick.Y > 0.f ? EMove::Up : EMove::Down) : (Stick.X > 0.f ? EMove::Right : EMove::Left));
-	}
-	if (Way < 0)
-	{
-		Stick.Held = -1;
-		return;
-	}
-	Stick.Wait -= Dt;
-	if (Way != Stick.Held || Stick.Wait <= 0.f)
-	{
-		Stick.Wait = Way != Stick.Held ? FirstRepeatS : NextRepeatS;
-		Stick.Held = Way;
-		if (IsVeiled()) { return; }
-		PagePad(true);
-		PageMove(static_cast<EMove>(Way));
-	}
+	static_assert(static_cast<int32>(EMove::Up) == FBSPvpStick::Up && static_cast<int32>(EMove::Right) == FBSPvpStick::Right, "mêmes directions");
+	const FBSPvpStick::EStep Did = Stick.Step(Dt);
+	if (Did == FBSPvpStick::EStep::None || IsVeiled()) { return; }
+	PagePad(true);
+	PageMove(static_cast<EMove>(Stick.Way()), Did == FBSPvpStick::EStep::Repeat);
 }
 
 FBSMenuPoint UBSPvpPageWidget::ToBase(const FGeometry& Geo, const FPointerEvent& Event) const
@@ -1039,7 +1019,7 @@ void UBSPvpLobbyWidget::PagePad(bool bPad) { Lobby->SetPad(bPad); }
 void UBSPvpLobbyWidget::PageHover(const IBSPvpCanvas& C, const FBSMenuPoint& P) { Lobby->Hover(Lobby->ItemAt(C, P)); }
 void UBSPvpLobbyWidget::PageClick(const IBSPvpCanvas& C, const FBSMenuPoint& P, bool bPressed) { Lobby->Click(C, P, bPressed); }
 
-void UBSPvpLobbyWidget::PageMove(EMove Way)
+void UBSPvpLobbyWidget::PageMove(EMove Way, bool bRepeat)
 {
 	if (Way == EMove::Up || Way == EMove::Down) { Lobby->MoveFocus(Way == EMove::Up ? -1 : 1); }
 	else { Lobby->Side(Way == EMove::Left ? -1 : 1); }
@@ -1086,8 +1066,9 @@ void UBSPvpEndWidget::PageTick(float Dt)
 }
 
 void UBSPvpEndWidget::PageDraw(IBSPvpCanvas& C) const { Screen->Draw(C); }
-void UBSPvpEndWidget::PageMove(EMove Way)
+void UBSPvpEndWidget::PageMove(EMove Way, bool bRepeat)
 {
+	if (bRepeat) { return; } // trois boutons : une direction tenue ne presse ni le tableau ni le choix
 	Screen->Move(Way == EMove::Up || Way == EMove::Left ? -1 : 1);
 	Screen->AnyPress();
 }

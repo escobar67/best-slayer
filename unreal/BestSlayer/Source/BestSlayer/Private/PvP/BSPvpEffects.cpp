@@ -250,6 +250,15 @@ void ABSPvpEffects::DrawYokes(const FVector& Eye, float Dt)
 	}
 }
 
+void ABSPvpEffects::ClearMoments()
+{
+	for (const FMoment& M : Moments)
+	{
+		if (UPointLightComponent* Lamp = M.Lamp.Get()) { Lamp->DestroyComponent(); }
+	}
+	Moments.Reset();
+}
+
 void ABSPvpEffects::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -268,6 +277,9 @@ void ABSPvpEffects::Tick(float DeltaSeconds)
 	for (FLayer& Layer : Layers)
 	{
 		Layer.Age += DeltaSeconds;
+		// Porteur caché : sa couche l'est aussi (cadeau oublié dans la cour à l'écran de fin)
+		const AActor* Wearer = Cast<AActor>(Layer.Owner.Get());
+		if (Wearer && Wearer->IsHidden()) { continue; }
 		Layer.Draw(Eye, Layer.Age, Solid, Shine, Dust);
 	}
 	for (int32 I = Moments.Num() - 1; I >= 0; --I)

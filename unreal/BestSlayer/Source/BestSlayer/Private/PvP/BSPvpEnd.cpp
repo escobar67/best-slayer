@@ -339,7 +339,7 @@ void FBSPvpEndScreen::DrawBackdrop(IBSPvpCanvas& C, const FPlaces& P) const
 {
 	using namespace BSPvpEndImpl;
 	const float W = C.Width();
-	constexpr float Fade = 70.f;
+	constexpr float Fade = 24.f; // sous les pieds des héros, jamais sur leurs jambes
 	if (!bStaged)
 	{
 		C.Rect(FBSMenuRect{0.f, 0.f, W, IBSPvpCanvas::Height}, IronDark.WithA(Cfg.VeilAlpha));

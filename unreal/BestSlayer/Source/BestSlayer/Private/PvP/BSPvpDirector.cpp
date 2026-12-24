@@ -462,6 +462,10 @@ void ABSPvpDirector::Tick(float DeltaSeconds)
 	PitSpot->SetVisibility(SpotNow > 0.f);
 	PitSpot->SetIntensity(SpotNow * Setup.Match.CentreSpotEnergy * ABSPvpEffects::CandelasPerEnergy());
 	SinkBoss(DeltaSeconds);
+	for (const FBSPvpFighter& F : Fighters)
+	{
+		if (F.Body.IsValid()) { Outline->SetDown(*F.Body, F.bDown); }
+	}
 	Outline->Step(DeltaSeconds, bFogged);
 	Publish();
 }
@@ -1115,6 +1119,7 @@ void ABSPvpDirector::ClearCourt()
 		return;
 	}
 	Outline->Clear();
+	if (ABSPvpEffects* Fx = ABSPvpEffects::Ensure(*GetWorld())) { Fx->ClearMoments(); }
 	for (const EBSPvpTeam Team : {EBSPvpTeam::Rouge, EBSPvpTeam::Bleu})
 	{
 		SetCurse(Team, TEXT("curse_heavy"), false);

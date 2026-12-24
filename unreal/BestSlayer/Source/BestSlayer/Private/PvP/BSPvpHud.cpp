@@ -1247,7 +1247,7 @@ namespace BSPvpHudViewImpl
 		const float Lead = bAlert ? 30.f : 0.f;
 		// Où aller : une flèche au bout de la ligne, tournée vers son Fanal tant qu'elle reste à l'écran
 		const bool bWay = H.bFanalWay && (E.Kind == TEXT("fanal_hit") || E.Kind == TEXT("overflow"));
-		const float Tail = bWay ? 46.f : 0.f;
+		const float Tail = bWay ? 58.f : 0.f;
 		const float Tw = C.TextWidth(E.Title, Font, Z.TitlePx);
 		const FBSMenuRect Plate{R.X + R.W * 0.5f - Tw * 0.5f - 26.f - Lead, R.Y, Tw + 52.f + Lead + Tail, R.H};
 		BSPvpDraw::Plate(C, Plate, 8.f, Pal, 0.9f * A);
@@ -1255,9 +1255,11 @@ namespace BSPvpHudViewImpl
 		{
 			const float S = FMath::Sin(H.FanalRad);
 			const float K = FMath::Cos(H.FanalRad);
-			const FBSMenuPoint Mid{Plate.Right() - 36.f, R.Y + R.H * 0.5f};
-			const auto Spot = [&](float Along, float Aside) { return FBSMenuPoint{Mid.X + S * Along + K * Aside, Mid.Y - K * Along + S * Aside}; };
-			const TArray<FBSMenuPoint> Head{Spot(16.f, 0.f), Spot(-15.f, 8.f), Spot(-8.f, 0.f), Spot(-15.f, -8.f)};
+			// Elle arrive plus grande et se pose : le coin de l'œil la prend pour un ordre, pas pour un ornement
+			const float Big = 1.f + (H.bReduceMotion ? 0.f : 0.45f * FMath::Square(1.f - FMath::Clamp(E.Age / 0.35f, 0.f, 1.f)));
+			const FBSMenuPoint Mid{Plate.Right() - 40.f, R.Y + R.H * 0.5f};
+			const auto Spot = [&](float Along, float Aside) { return FBSMenuPoint{Mid.X + Big * (S * Along + K * Aside), Mid.Y + Big * (S * Aside - K * Along)}; };
+			const TArray<FBSMenuPoint> Head{Spot(21.f, 0.f), Spot(-19.f, 14.f), Spot(-10.f, 0.f), Spot(-19.f, -14.f)};
 			C.Outline(Head, 4.f, FBSMenuColor{0.f, 0.f, 0.f, 0.7f * A});
 			C.Fill(Head, H.Ally.WithA(A));
 		}

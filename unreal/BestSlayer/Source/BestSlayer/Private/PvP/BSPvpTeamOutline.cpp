@@ -73,6 +73,20 @@ void UBSPvpTeamOutline::Follow(AActor& Hero, bool bAlly)
 	RescanIn = 0.f;
 }
 
+void UBSPvpTeamOutline::SetDown(const AActor& Hero, bool bDown)
+{
+	FWorn* W = Heroes.FindByPredicate([&Hero](const FWorn& X) { return X.Hero.Get() == &Hero; });
+	if (!W || W->bDown == bDown)
+	{
+		return;
+	}
+	W->bDown = bDown;
+	for (const TWeakObjectPtr<UMeshComponent>& Mesh : W->Meshes)
+	{
+		if (Mesh.IsValid()) { Mesh->SetRenderCustomDepth(!bDown); }
+	}
+}
+
 void UBSPvpTeamOutline::Fade(float NewShare)
 {
 	Share = NewShare;
@@ -104,7 +118,7 @@ void UBSPvpTeamOutline::Step(float Dt, bool bFog)
 		{
 			// Corps et armes seulement : un effet accroché au héros ne se cerne pas
 			if (W.Meshes.Contains(Mesh) || (!Mesh->IsA<USkeletalMeshComponent>() && !Mesh->IsA<UStaticMeshComponent>())) { continue; }
-			Mesh->SetRenderCustomDepth(true);
+			Mesh->SetRenderCustomDepth(!W.bDown);
 			Mesh->SetCustomDepthStencilValue(W.Stencil);
 			W.Meshes.Add(Mesh);
 		}

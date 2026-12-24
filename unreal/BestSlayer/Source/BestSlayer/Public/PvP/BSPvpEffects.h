@@ -50,6 +50,9 @@ public:
 	/** Étincelles grises d'un coup plafonné (pvp.json > combat > capped_feedback). */
 	void PlayCapped(const FVector& At, const FVector& Away);
 
+	/** Partie finie : failles, souffles et étincelles en cours s'arrêtent net, lampes comprises. */
+	void ClearMoments();
+
 	/** Malédiction de lourdeur sur Hero : joug et lingots traînés, à la couleur de l'envoyeur. */
 	void SetYoke(AActor* Hero, bool bOn, const FLinearColor& Color);
 	/** Malédiction de brume sur la vue du joueur de cette machine. */

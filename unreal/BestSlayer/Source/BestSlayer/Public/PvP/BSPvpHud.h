@@ -300,6 +300,8 @@ public:
 	FBSMenuColor Ally;
 	FBSMenuColor Enemy;
 	FBSPvpFeed Feed;
+	/** « Mouvements réduits » : la flèche se pose sans grandir. */
+	bool bReduceMotion = false;
 	/** Direction de son Fanal, recopiée de la vue : flèche des alertes qui le concernent. */
 	bool bFanalWay = false;
 	float FanalRad = 0.f;
