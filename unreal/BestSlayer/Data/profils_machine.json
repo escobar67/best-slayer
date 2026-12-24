@@ -1,11 +1,12 @@
 {
-	"_doc": "Réglages d'image choisis d'après le PC (Core/BSMachineProfile). Au premier lancement le jeu passe le banc d'essai d'Unreal : 100 vaut une carte « bonne » pour Epic, dont les propres seuils sont 18, 42 et 115. Du plus léger au plus lourd ; le plus lourd dont l'indice est atteint l'emporte. À recaler sur le PC avec play_report.json, jamais au jugé.",
+	"_doc": "Réglages d'image choisis d'après le PC (Core/BSMachineProfile). Au premier lancement le jeu passe le banc d'essai d'Unreal. Du plus léger au plus lourd ; le plus lourd dont l'indice est atteint l'emporte. À recaler sur le PC avec play_report.json, jamais au jugé.",
+	"_mesures": "Indices relevés par des développeurs (forum d'Epic, fil 2577452, forums.unrealengine.com/t/gpu-benchmark-synthbenchmark-gives-different-gpuperfindex-values-in-5-5/2577452) : RTX 3070 595 sous Unreal 5.4 et 475 sous 5.5 ; RX 6800 XT 875 puis 575, et 450 une fois empaqueté. Depuis 5.5 la mesure varie d'un lancement à l'autre (UE-290402). D'où des seuils choisis pour qu'une carte mal notée tombe un cran trop bas plutôt qu'un cran trop haut : une RTX 3070 joue sans rayons matériels, l'écran des options lui laisse les allumer. Les seuils d'Epic (18, 42, 115) datent de cartes bien plus anciennes. Aucune mesure publiée sous 200 : ces deux paliers-là sont estimés.",
 	"profils": [
 		{ "id": "leger", "indice": 0, "qualite": 0, "rayons": false, "finesse": 0.7, "lignes": 1080 },
-		{ "id": "moyen", "indice": 55, "qualite": 1, "rayons": false, "finesse": 0.85, "lignes": 1080 },
-		{ "id": "soixante", "indice": 130, "qualite": 2, "rayons": false, "finesse": 1.0, "lignes": 1080 },
-		{ "id": "riche", "indice": 260, "qualite": 3, "rayons": true, "finesse": 1.0, "lignes": 1080 },
-		{ "id": "grand", "indice": 420, "qualite": 3, "rayons": true, "finesse": 1.0, "lignes": 1440 }
+		{ "id": "moyen", "indice": 90, "qualite": 1, "rayons": false, "finesse": 0.85, "lignes": 1080 },
+		{ "id": "soixante", "indice": 200, "qualite": 2, "rayons": false, "finesse": 1.0, "lignes": 1080 },
+		{ "id": "riche", "indice": 480, "qualite": 3, "rayons": true, "finesse": 1.0, "lignes": 1080 },
+		{ "id": "grand", "indice": 750, "qualite": 3, "rayons": true, "finesse": 1.0, "lignes": 1440 }
 	],
 	"_soixante": "Profil « 60 images/s » : jamais de rayons matériels, ni plus que ces valeurs, même sur une grosse carte.",
 	"soixante": { "qualite_max": 2, "lignes_max": 1080 },

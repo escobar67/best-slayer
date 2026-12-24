@@ -62,18 +62,23 @@ BS_TEST(FBSMachineTierTest, "BestSlayer.Livrable.Machine.Tiers")
 	Rules.Apply(S, EBSImageProfile::Machine, Pc(20.f, 1080, false));
 	BS_TRUE("vieux portable : qualité basse, finesse réduite, aucun rayon", S.Quality == 0 && S.RenderScale < 0.8 && !S.bHardwareRays);
 	BS_NEAR("le champ de vision du joueur ne bouge pas", static_cast<float>(S.Fov), 95.f, 1e-4f);
-	Rules.Apply(S, EBSImageProfile::Machine, Pc(300.f, 1080, true));
-	BS_TRUE("carte forte : tout, rayons compris", S.Quality == 3 && S.bHardwareRays);
-	Rules.Apply(S, EBSImageProfile::Machine, Pc(300.f, 1080, false));
+	// Indices relevés sur de vraies cartes (source dans profils_machine.json)
+	Rules.Apply(S, EBSImageProfile::Machine, Pc(475.f, 1440, true));
+	BS_TRUE("RTX 3070 (475) : belle image à 60, sans rayons matériels", S.Quality == 2 && !S.bHardwareRays && S.RenderScale > 0.99 && S.RenderLines == 1080);
+	Rules.Apply(S, EBSImageProfile::Machine, Pc(450.f, 1440, true));
+	BS_TRUE("RX 6800 XT mal notée (450) : un cran trop bas, jamais trop haut", S.Quality == 2 && !S.bHardwareRays);
+	Rules.Apply(S, EBSImageProfile::Machine, Pc(595.f, 2160, true));
+	BS_TRUE("RTX 3070 bien notée (595) : rayons, mais pas 1440 lignes", S.Quality == 3 && S.bHardwareRays && S.RenderLines == 1080);
+	Rules.Apply(S, EBSImageProfile::Machine, Pc(595.f, 1080, false));
 	BS_FALSE("carte forte sans rayons matériels : jamais demandés", S.bHardwareRays);
 	Rules.Apply(S, EBSImageProfile::Machine, Pc(500.f, 2160, true));
 	BS_EQ("grosse carte, écran 4K : 3D en 1440 lignes puis agrandie", S.RenderLines, 1440);
 	Rules.Apply(S, EBSImageProfile::Machine, Pc(-1.f, 1080, true));
 	BS_TRUE("banc d'essai raté : valeur sûre, sans rayons", S.Quality == 2 && !S.bHardwareRays);
-	Rules.Apply(S, EBSImageProfile::Machine, Pc(300.f, 1080, true, 30.f));
+	Rules.Apply(S, EBSImageProfile::Machine, Pc(475.f, 1080, true, 30.f));
 	BS_TRUE("processeur faible : ombres et effets un cran plus bas", S.Shadows == 1 && S.Effects == 1);
 
-	for (const float Gpu : {10.f, 60.f, 150.f, 300.f, 900.f})
+	for (const float Gpu : {10.f, 100.f, 300.f, 475.f, 595.f, 875.f})
 	{
 		FBSGameSettings Sixty;
 		FBSGameSettings Auto;
@@ -81,7 +86,7 @@ BS_TEST(FBSMachineTierTest, "BestSlayer.Livrable.Machine.Tiers")
 		Rules.Apply(Auto, EBSImageProfile::Machine, Pc(Gpu, 2160, true));
 		BS_TRUE("60 images/s : jamais de rayons matériels, jamais plus lourd que la machine", !Sixty.bHardwareRays && Sixty.Quality <= Auto.Quality && Sixty.RenderLines <= 1080);
 	}
-	Rules.Apply(S, EBSImageProfile::Beauty, Pc(150.f, 1440, true));
+	Rules.Apply(S, EBSImageProfile::Beauty, Pc(300.f, 1440, true));
 	BS_TRUE("beauté : le joueur le demande, il l'a", S.Quality == 3 && S.bHardwareRays && S.RenderLines == 1440);
 	const FBSGameSettings Mine = S;
 	Rules.Apply(S, EBSImageProfile::Custom, Pc(10.f, 1080, false));

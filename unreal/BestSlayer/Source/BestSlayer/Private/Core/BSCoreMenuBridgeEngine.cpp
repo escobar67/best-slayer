@@ -83,7 +83,7 @@ FBSMenuMachine BSCoreMenuBridge::MachineFor(const UBSSettingsSubsystem& Owner)
 	Out.bRays = Reading.bRays;
 	if (Reading.Gpu >= 0.f)
 	{
-		Out.Bench = FString::Printf(TEXT("Carte : %d. Processeur : %d. Un\u00A0bon\u00A0PC\u00A0fait\u00A0100."), FMath::RoundToInt(Reading.Gpu), FMath::RoundToInt(Reading.Cpu));
+		Out.Bench = FString::Printf(TEXT("Carte : %d. Processeur : %d. Une\u00A0RTX\u00A03070\u00A0fait\u00A0environ\u00A0500."), FMath::RoundToInt(Reading.Gpu), FMath::RoundToInt(Reading.Cpu));
 	}
 	if (Rules.Tiers.Num() > 0)
 	{

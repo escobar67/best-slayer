@@ -7,7 +7,7 @@
 /** Ce que l'on sait du PC du joueur. */
 struct FBSMachineReading
 {
-	/** Indices du banc d'essai d'Unreal (100 : bonne carte pour Epic) ; négatif : pas mesuré. */
+	/** Indices du banc d'essai d'Unreal (une RTX 3070 : 475 à 595) ; négatif : pas mesuré. */
 	float Gpu = -1.f;
 	float Cpu = -1.f;
 	/** Hauteur de l'écran (px) ; 0 : inconnue. */

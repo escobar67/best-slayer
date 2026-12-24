@@ -2013,7 +2013,7 @@ BS_TEST(FBSMenusVideoTest, "BestSlayer.Menus.Video")
 		FBSMenuOptionsScreen S(Slice().Texts, FBSMenuSettings(), true, !bMain);
 		FBSMenuMachine Pc;
 		Pc.WindowLines = {0, 720, 900, 1080};
-		Pc.Bench = TEXT("Carte : 312. Processeur : 184. Un\u00A0bon\u00A0PC\u00A0fait\u00A0100.");
+		Pc.Bench = TEXT("Carte : 312. Processeur : 184. Une\u00A0RTX\u00A03070\u00A0fait\u00A0environ\u00A0500.");
 		Pc.ForProfile = [](const FBSMenuSettings& Old, int32 Profile)
 		{
 			FBSMenuSettings New = Old;
