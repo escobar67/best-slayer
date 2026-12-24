@@ -273,6 +273,7 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 		Num(A, TEXT("extend_m_s"), Out.CameraArm.ExtendMS);
 		Num(A, TEXT("hold_s"), Out.CameraArm.HoldS);
 		Num(A, TEXT("body_margin_m"), Out.CameraBodyMarginM);
+		Num(A, TEXT("boss_flesh_m"), Out.CameraBossFleshM);
 	}
 	if (const TSharedPtr<FJsonObject> F = Child(Root, TEXT("character_fill")))
 	{

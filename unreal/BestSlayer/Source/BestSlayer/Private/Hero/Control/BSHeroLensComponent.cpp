@@ -1,6 +1,7 @@
 #include "Hero/Control/BSHeroLensComponent.h"
 
 #include "BestSlayer.h"
+#include "Bosses/BSBossBase.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -8,6 +9,8 @@
 #include "CollisionShape.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PostProcessComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/HitResult.h"
 #include "Engine/LocalPlayer.h"
@@ -22,6 +25,7 @@
 #include "Hero/Control/BSHeroLensGuard.h"
 #include "Hero/Control/BSHeroLockComponent.h"
 #include "Hero/Control/BSHeroViewComponent.h"
+#include "Match/BSMatchHeroRig.h"
 #include "Presentation/BSBossStage.h"
 #include "Presentation/BSPresentationData.h"
 #include "PvP/BSPvpHeroes.h"
@@ -29,8 +33,10 @@
 namespace
 {
 	constexpr double HeroLensCm = 100.0;
-	/** Loin de tout : aucun corps n'y est caché. */
-	const FVector HeroLensNowhere(0.0, 0.0, -1.0e7);
+	/** Corps caché : rendu quand l'objectif s'en éloigne de plus que cela (cm). */
+	constexpr float HeroLensBackCm = 25.f;
+	/** Arme d'un allié, cachée avec lui si elle est à moins de cela (cm) ; lancée, elle reste visible. */
+	constexpr double HeroLensWeaponCm = 200.0;
 	/** Part de la sonde du bras gardée devant l'objectif quand la secousse le déplace. */
 	constexpr float HeroLensClearPart = 0.6f;
 	/** Réouverture de la secousse après un mur (1/s) ; elle se referme d'un coup. */
@@ -40,6 +46,37 @@ namespace
 	{
 		const double Half = static_cast<double>(Hero.GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 		return (Hero.GetActorLocation() - FVector(0.0, 0.0, Half)) * (1.0 / HeroLensCm);
+	}
+
+	/** De l'objectif à la capsule d'un corps (cm) ; négatif : dedans. */
+	float HeroLensCapsuleCm(const ACharacter& Body, const FVector& LensAt)
+	{
+		const UCapsuleComponent* Shape = Body.GetCapsuleComponent();
+		const double Radius = static_cast<double>(Shape->GetScaledCapsuleRadius());
+		const double Straight = FMath::Max(static_cast<double>(Shape->GetScaledCapsuleHalfHeight()) - Radius, 0.0);
+		const FVector Off = LensAt - Shape->GetComponentLocation();
+		return static_cast<float>(FVector(Off.X, Off.Y, FMath::Max(FMath::Abs(Off.Z) - Straight, 0.0)).Size() - Radius);
+	}
+
+	/**
+	 * De l'objectif à un corps (cm). La capsule d'un boss est bien plus large que lui par endroits : là, le long de ses os, à
+	 * l'épaisseur de sa chair près. Il ne disparaît que si l'objectif entre vraiment dans son métal.
+	 */
+	float HeroLensGapCm(const ACharacter& Body, const FVector& LensAt)
+	{
+		const USkeletalMeshComponent* Mesh = Body.GetMesh();
+		const float Flesh = FBSPresentationData::Get().CameraBossFleshM * 100.f;
+		if (!Cast<ABSBossBase>(&Body) || !Mesh || Flesh <= 0.f) { return HeroLensCapsuleCm(Body, LensAt); }
+		if (FVector::Dist(LensAt, Mesh->Bounds.Origin) > Mesh->Bounds.SphereRadius + Flesh) { return Mesh->Bounds.SphereRadius; }
+		float Nearest = Mesh->Bounds.SphereRadius;
+		for (int32 I = 0; I < Mesh->GetNumBones(); ++I)
+		{
+			const FName Bone = Mesh->GetBoneName(I);
+			const FName Parent = Mesh->GetParentBone(Bone);
+			const FVector At = Mesh->GetBoneLocation(Bone);
+			Nearest = FMath::Min(Nearest, static_cast<float>(FMath::PointDistToSegment(LensAt, At, Parent.IsNone() ? At : Mesh->GetBoneLocation(Parent))));
+		}
+		return Nearest - Flesh;
 	}
 }
 
@@ -111,7 +148,7 @@ void UBSHeroLensComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (UBSHeroEntranceComponent* Show = Entrance.Get()) { Show->OnPhase.Remove(PhaseHandle); }
 	RemoveGuard();
-	ClearBodies(HeroLensNowhere); // tout rendre
+	ClearBodies(nullptr, FVector::ZeroVector); // tout rendre
 	GiveBack();
 	if (ACameraActor* Shot = ShotCamera.Get()) { Shot->Destroy(); }
 	Super::EndPlay(EndPlayReason);
@@ -294,55 +331,34 @@ FVector UBSHeroLensComponent::KeepClear(const FVector& Wanted, float Dt)
 	return Rest + Way * static_cast<double>(LensPart);
 }
 
-void UBSHeroLensComponent::ShowBody(const TWeakObjectPtr<ACharacter>& Body)
+void UBSHeroLensComponent::ClearBodies(APlayerController* Player, const FVector& LensAt)
 {
-	if (const TArray<TWeakObjectPtr<UPrimitiveComponent>>* Parts = HiddenBodies.Find(Body))
+	if (APlayerController* Before = HiddenFor.Get())
 	{
-		for (const TWeakObjectPtr<UPrimitiveComponent>& Part : *Parts)
-		{
-			if (UPrimitiveComponent* Shown = Part.Get())
-			{
-				Shown->SetHiddenInGame(false);
-				Shown->SetCastHiddenShadow(false);
-			}
-		}
+		for (const TWeakObjectPtr<UPrimitiveComponent>& Part : HiddenParts) { Before->HiddenPrimitiveComponents.RemoveSwap(Part); }
 	}
-	HiddenBodies.Remove(Body);
-}
-
-void UBSHeroLensComponent::ClearBodies(const FVector& LensAt)
-{
-	const double Margin = static_cast<double>(FBSPresentationData::Get().CameraBodyMarginM) * HeroLensCm;
-	// Distance de l'objectif à la surface de la capsule ; négative : dedans
-	const auto Gap = [&LensAt](const ACharacter& Body)
-	{
-		const UCapsuleComponent* Shape = Body.GetCapsuleComponent();
-		const double Radius = static_cast<double>(Shape->GetScaledCapsuleRadius());
-		const double Straight = FMath::Max(static_cast<double>(Shape->GetScaledCapsuleHalfHeight()) - Radius, 0.0);
-		const FVector Off = LensAt - Shape->GetComponentLocation();
-		return FVector(Off.X, Off.Y, FMath::Max(FMath::Abs(Off.Z) - Straight, 0.0)).Size() - Radius;
-	};
-	TArray<TWeakObjectPtr<ACharacter>> Before;
-	HiddenBodies.GetKeys(Before);
-	for (const TWeakObjectPtr<ACharacter>& Body : Before)
-	{
-		// Rendu un peu plus loin que caché : pas de clignotement à la limite
-		if (!Body.IsValid() || Margin <= 0.0 || Gap(*Body) > Margin + 25.0) { ShowBody(Body); }
-	}
-	if (Margin <= 0.0 || !GetWorld()) { return; }
+	HiddenParts.Reset();
+	HiddenFor = Player;
+	const TSet<TWeakObjectPtr<ACharacter>> Were = MoveTemp(HiddenBodies);
+	HiddenBodies.Reset();
+	const float Margin = FBSPresentationData::Get().CameraBodyMarginM * 100.f;
+	if (!Player || Margin <= 0.f || !GetWorld()) { return; }
 	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
 	{
 		ACharacter* Body = *It;
-		if (Body == GetOwner() || HiddenBodies.Contains(Body) || Gap(*Body) > Margin) { continue; }
-		TArray<TWeakObjectPtr<UPrimitiveComponent>> Parts;
-		Body->ForEachComponent<UPrimitiveComponent>(false, [&Parts](UPrimitiveComponent* Part)
+		// Rendu un peu plus loin que caché : pas de clignotement à la limite
+		if (Body == GetOwner() || HeroLensGapCm(*Body, LensAt) > Margin + (Were.Contains(Body) ? HeroLensBackCm : 0.f)) { continue; }
+		HiddenBodies.Add(Body);
+		const bool bHero = UBSMatchHeroRig::Of(Body) != nullptr;
+		Body->ForEachComponent<UMeshComponent>(false, [this, Body, bHero, Player](UMeshComponent* Part)
 		{
-			if (Part->bHiddenInGame || !Part->IsVisible()) { return; }
-			Part->SetCastHiddenShadow(true);
-			Part->SetHiddenInGame(true);
-			Parts.Add(Part);
+			const bool bWorn = Part == Body->GetMesh() || Part->IsAttachedTo(Body->GetMesh());
+			// L'arme d'un héros est posée à part ; un effet ne porte pas d'ombre
+			const bool bWeapon = bHero && Part->CastShadow && Part->IsA<UStaticMeshComponent>() && FVector::Dist(Part->Bounds.Origin, Body->GetActorLocation()) < HeroLensWeaponCm;
+			if (!bWorn && !bWeapon) { return; }
+			Player->HiddenPrimitiveComponents.Add(Part);
+			HiddenParts.Add(Part);
 		});
-		HiddenBodies.Add(Body, Parts);
 	}
 }
 
@@ -380,7 +396,7 @@ void UBSHeroLensComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 	SeatGuard(*Player);
 	// Un plan filme son sujet de près : rien ne s'y cache
 	const bool bGameView = Player->PlayerCameraManager && Player->GetViewTarget() == GetOwner() && !UBSBossStage::HoldsView(GetWorld());
-	ClearBodies(bGameView ? Player->PlayerCameraManager->GetCameraLocation() : HeroLensNowhere);
+	ClearBodies(bGameView ? Player : nullptr, bGameView ? Player->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector);
 	TickShot(DeltaTime, *Player);
 	if (MayTakeView(*Player))
 	{

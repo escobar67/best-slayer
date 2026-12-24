@@ -111,6 +111,8 @@ struct BESTSLAYER_API FBSPresentationData
 	FBSArmEase::FConfig CameraArm;
 	/** Corps traversé par l'objectif : caché au joueur sous cette marge (m) ; 0 : jamais. */
 	float CameraBodyMarginM = 0.f;
+	/** Boss : épaisseur (m) de son corps autour de ses os ; 0 : sa capsule. */
+	float CameraBossFleshM = 0.f;
 
 	/** Distance caméra → pivot (m) sous laquelle le héros n'est plus dessiné pour son joueur ; 0 = jamais. */
 	float HeroHideDistanceM = 0.f;

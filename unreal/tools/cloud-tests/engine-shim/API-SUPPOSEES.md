@@ -9,7 +9,8 @@ Aucune compilation MSVC n'a encore confirmé ces noms. En cas d'erreur sur le PC
 Lot « caméra » (24/12/2026) :
 
 - `GameFramework/SpringArmComponent.h` : BlendLocations, virtuelle protégée redéfinie (BSHeroArmComponent.h) ; signature `(const FVector& DesiredArmLocation, const FVector& TraceHitLocation, bool bHitSomething, float DeltaTime)`, sans const (Epic l'a retiré à la demande du forum 275523)
-- `Components/PrimitiveComponent.h` : SetCastHiddenShadow, SetHiddenInGame, bHiddenInGame (BSHeroLensComponent.cpp)
+- `GameFramework/PlayerController.h` : HiddenPrimitiveComponents, `TArray<TWeakObjectPtr<UPrimitiveComponent>>` public (BSHeroLensComponent.cpp ; docs Epic 4.27 et 5.x)
+- `Components/SkinnedMeshComponent.h` : GetParentBone(FName), rend None à la racine ; `Components/SceneComponent.h` : IsAttachedTo (BSHeroLensComponent.cpp)
 
 Lot « livrable » (24/12/2026), les plus neuves d'abord :
 

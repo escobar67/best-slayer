@@ -419,7 +419,7 @@
 		}
 	},
 	"camera_arm": {
-		"_doc": "Propre à Unreal : bras de caméra contre les murs, sans saut. whiskers moustaches de chaque côté, tous les step_deg degrés, sentent un pilier avant qu'il ne passe derrière le héros ; un mur continu qui ne coupe pas l'axe ne raccourcit rien. shorten_*, extend_* : vivacité (1/s) et vitesse au plus (m/s) pour raccourcir et rallonger, après hold_s libres. body_margin_m : un corps (ennemi, allié, boss) qui touche presque l'objectif disparaît de cette vue, son ombre reste.",
+		"_doc": "Propre à Unreal : bras de caméra contre les murs, sans saut. whiskers moustaches de chaque côté, tous les step_deg degrés, sentent un pilier avant qu'il ne passe derrière le héros ; un mur continu qui ne coupe pas l'axe ne raccourcit rien. shorten_*, extend_* : vivacité (1/s) et vitesse au plus (m/s) pour raccourcir et rallonger, après hold_s libres. body_margin_m : un corps (ennemi, allié, boss) qui touche presque l'objectif disparaît de cette vue, son ombre et ses effets restent ; boss_flesh_m : épaisseur d'un boss autour de ses os (80 % de sa surface est à moins de 1,1 m d'un os), il ne disparaît que si l'objectif y entre.",
 		"whiskers": 4,
 		"step_deg": 14.0,
 		"shorten_k": 22.0,
@@ -427,7 +427,8 @@
 		"extend_k": 5.0,
 		"extend_m_s": 5.0,
 		"hold_s": 0.2,
-		"body_margin_m": 0.35
+		"body_margin_m": 0.35,
+		"boss_flesh_m": 1.0
 	},
 	"character_fill": {
 		"_doc": "Contre-lumière de nuit pour les personnages seulement (canal d'éclairage 1) : fixe, sans ombre, opposée à la lune ; elle ne suit ni la caméra ni le héros et n'éclaire pas le décor. Sans elle, héros et boss vus à contre-jour sont des silhouettes noires (captures du 2026-12-21). lux 0 = coupée.",
