@@ -109,10 +109,19 @@ Règles :
   os les maillages seulement accrochés (épée dans la main, lames dans le dos) : sans cela Interchange 5.9 sortait
   les lames en StaticMesh à part, absentes du héros. Le contrôle `un_seul_maillage` échoue s'il reste un StaticMesh.
 - **Contrôles** (`Saved\import-modeles.json`) : échelle et pivot jugés sur la boîte du SkeletalMesh **Unreal**,
-  triangles et côté de texture contre l'art-bible § 8 (héros 25 k / 2048 px, ennemi 10 k / 1024 px, boss 50 k),
+  triangles et côté de texture contre l'art-bible § 8 (héros 25 k / 2048 px, boss 50 k ; ennemi 24 k / 2048 px, propre à Unreal),
   3 LOD générés par Unreal (`models.json > lods` : 1 pour les ennemis Tripo et les héros, que la réduction dégradait
   de près ; coût de 60 ennemis en maillage plein à mesurer sur PC). Un modèle en échec est nommé dans le rapport,
   l'import continue.
+- **Maillages denses** (`models.json > dense` : Tank, Pétard, Tireur, Faucheur, Fissureur) : 15 à 22 000 triangles au lieu de 6 000, tirés des
+  modèles d'origine par `tools/matieres/maillages_denses.py` (au cloud) dans `tools/dense/`, posés dans le GLB par `glb_dense_mesh.py`. Même
+  squelette, mêmes UV, mêmes clips ; le GLB du jeu Godot ne change pas.
+- **Matière de près** (`Data/matieres.json`) : chaque corps a une planche de détail par matière (métal, peinture, tissu, chair), répétée à sa
+  taille réelle et collée à la pose de repos, un masque (`tools/matieres/masques/`), des arêtes usées, des filets, une poudre. Calcul :
+  `tools/matieres/matiere.hlsl` ; nœuds : `tools/matiere_noeuds.py` ; un modèle sans entrée garde son rendu. Régler : éditer `matieres.json`,
+  `python tools/matieres/accorder.py`, puis `setup_materials.py`. Voir sans Unreal : `tools/matieres/apercu.py`.
+- **Finition commune** (`matieres.json > familles`) : bornes de rugosité, métal, luminance, saturation, les mêmes pour héros, ennemis, boss et
+  décors. `tools/check_matieres.py` (module cloud `modeles`) refuse une matière ou une surface de décor hors de sa famille.
 - **Relief** (Tank, Pétard, Tireur : couleur seule dans le jeu) : normales et rugosité cuites une fois par
   `tools/bake_relief.py` (Blender/bpy, réglages `models.json > relief`) dans `tools/relief/`, ajoutées au GLB par
   `prepare-models.ps1` (`glb_add_relief.py`). Recuire après un changement de réglage ou de texture.
