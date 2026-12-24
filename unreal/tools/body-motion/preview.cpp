@@ -1,0 +1,191 @@
+// Aperçu hors moteur du corps vivant : fait tourner FBSBodyPose (le code du jeu) sur les vrais squelettes et écrit les poses à
+// rendre, avant et après. Usage : preview <dossier des poses> <réglages aplatis> <cycle aplati> <sortie.json>
+// Lancé par preview.sh ; rendu par render.py.
+
+#include "body_rig.h"
+
+#include "Animation/BSStrikeGlow.h"
+
+#include <cstdio>
+#include <functional>
+
+namespace
+{
+	std::string Dir, GaitPath;
+	FBSFlatJson Json;
+	FILE* Out = nullptr;
+	bool bFirstShot = true;
+
+	/** Une pose à l'écran : globales de chaque os (monde, cm, échelle comprise). */
+	void Write(const FBodyRig& Rig, const char* Sheet, const char* Model, int Row, int Col, const FVector& Shift, const std::vector<std::vector<FVector>>& Marks, const char* Extra = "")
+	{
+		std::fprintf(Out, "%s\n{\"sheet\":\"%s\",\"model\":\"%s\",\"row\":%d,\"col\":%d%s,\"bones\":{", bFirstShot ? "" : ",", Sheet, Model, Row, Col, Extra);
+		bFirstShot = false;
+		const FBSPoseBone W = Rig.World();
+		for (int32 I = 0; I < Rig.Model.Skeleton.Num(); ++I)
+		{
+			const FBSPoseBone B = W.Child(Rig.Model.Skeleton.Global(Rig.Pose, I));
+			const FVector P = B.Pos - Shift;
+			std::fprintf(Out, "%s\"%s\":[%.3f,%.3f,%.3f,%.6f,%.6f,%.6f,%.6f,%.5f]", I ? "," : "", *Rig.Model.Skeleton.Names[I], P.X, P.Y, P.Z, B.Rot.X, B.Rot.Y, B.Rot.Z, B.Rot.W, B.Scale);
+		}
+		std::fprintf(Out, "},\"marks\":[");
+		for (size_t M = 0; M < Marks.size(); ++M)
+		{
+			std::fprintf(Out, "%s[", M ? "," : "");
+			for (size_t K = 0; K < Marks[M].size(); ++K) { std::fprintf(Out, "%s[%.2f,%.2f]", K ? "," : "", Marks[M][K].X - Shift.X, Marks[M][K].Y - Shift.Y); }
+			std::fprintf(Out, "]");
+		}
+		std::fprintf(Out, "]}");
+	}
+
+	struct FScene
+	{
+		const char* Sheet;
+		const char* Model;
+		const char* Id;
+		double Scale;
+		const char* Gait;
+		double Warm;                                                  // s avant la première image
+		std::function<void(FBodyRig&, double)> Drive;                 // choix du clip selon le temps
+		std::function<FVector(double)> Velocity;                      // m/s, monde
+		std::vector<double> Shots;                                    // s, après Warm
+	};
+
+	/** Joue la scène deux fois (ancien lecteur, corps vivant) et note le glissement des pieds. */
+	void Run(const FScene& S)
+	{
+		for (int Mode = 0; Mode < 2; ++Mode)
+		{
+			FBodyRig Rig;
+			if (!Rig.Start(Dir + "/" + S.Model + ".txt", Json, S.Id, S.Scale, *S.Gait ? GaitPath : "")) { std::printf("ÉCHEC %s\n", S.Id); return; }
+			Rig.bBody = Mode == 1;
+			const double Dt = 1.0 / 60.0;
+			const double End = S.Warm + S.Shots.back() + Dt;
+			FBodySlip Slip;
+			Slip.Low = 3.0 * S.Scale;
+			// Sol du corps : le plus bas qu'atteint un pied (l'ancien lecteur ne pose pas toujours à zéro)
+			double Floor = 1e9;
+			{
+				FBodyRig Probe = Rig;
+				for (double T = 0.0; T < End; T += Dt)
+				{
+					S.Drive(Probe, T);
+					Probe.Step(Dt, S.Velocity(T) * 100.0);
+					for (int32 L = 0; L < Probe.Body.GetLegs().Num(); ++L) { Floor = T > S.Warm * 0.5 ? FMath::Min(Floor, Probe.Tip(L).Z) : Floor; }
+				}
+			}
+			std::vector<std::vector<FVector>> Marks;
+			size_t Next = 0;
+			std::vector<bool> Down(static_cast<size_t>(Rig.Body.GetLegs().Num()), false);
+			std::vector<int> Open(Down.size(), -1);
+			for (double T = 0.0; T < End; T += Dt)
+			{
+				S.Drive(Rig, T);
+				Rig.Step(Dt, S.Velocity(T) * 100.0);
+				if (T >= S.Warm * 0.8) { Slip.Add(Rig, Floor); }
+				for (size_t L = 0; L < Down.size(); ++L)
+				{
+					const FVector P = Rig.Tip(static_cast<int32>(L));
+					const bool bLow = P.Z < Floor + Slip.Low;
+					if (bLow && !Down[L]) { Marks.push_back({}); Open[L] = static_cast<int>(Marks.size()) - 1; }
+					if (bLow) { Marks[static_cast<size_t>(Open[L])].push_back(P); }
+					Down[L] = bLow;
+				}
+				if (Next < S.Shots.size() && T >= S.Warm + S.Shots[Next] - 1e-6)
+				{
+					// Les traces des 0,7 dernières secondes suffisent
+					std::vector<std::vector<FVector>> Recent;
+					for (const auto& M : Marks) { if (!M.empty() && (M.back() - Rig.Pos).Size() < 420.0 * S.Scale) { Recent.push_back(M); } }
+					Write(Rig, S.Sheet, S.Model, Mode, static_cast<int>(Next), Rig.Pos, Recent);
+					++Next;
+				}
+			}
+			std::printf("%-26s %-12s %s  glissement par appui %6.1f cm, pire %6.1f cm\n", S.Sheet, S.Id, Mode ? "après" : "avant", Slip.PerStep(), Slip.Worst);
+		}
+	}
+}
+
+int main(int Argc, char** Argv)
+{
+	if (Argc < 5) { return 2; }
+	Dir = Argv[1];
+	Json = BodyFlat(Argv[2]);
+	GaitPath = Argv[3];
+	Out = std::fopen(Argv[4], "w");
+	std::fprintf(Out, "{\"shots\":[");
+	const auto Forward = [](double V) { return [V](double) { return FVector(0.0, V, 0.0); }; };
+	const auto Loop = [](const char* Clip, double Rate) { return [Clip, Rate](FBodyRig& R, double) { R.Play(Clip, true, Rate); }; };
+
+	Run({"1-breche-course", "breche", "breche", 1.075, "course", 1.2, Loop("Walk_Loop", 1.65), Forward(5.9), {0.0, 0.08, 0.16, 0.24, 0.32}});
+	// Combo du Fantassin en avançant (35 % de sa course), lancé en pleine course
+	Run({"2-fantassin-combo", "fantassin", "fantassin", 1.088, "", 1.0,
+		[](FBodyRig& R, double T) { if (T < 1.0) { R.Play("run", true); } else if (T < 1.4) { R.Play("kit__combo_1", false, 1.0, 0.06); } else { R.Play("kit__combo_2", false, 1.0, 0.06); } },
+		[](double T) { return FVector(0.0, T < 1.0 ? 7.0 : 2.45, 0.0); }, {0.05, 0.16, 0.28, 0.46, 0.6}});
+	// Le Faucheur recule : l'ancien lecteur jouait sa marche avant
+	Run({"3-faucheur-recul", "enm_faucheur_tripo_rig", "faucheur", 1.0, "", 1.0, Loop("move", 1.0), Forward(-2.6), {0.0, 0.1, 0.2, 0.3, 0.4}});
+	Run({"7-contremaitre-marche", "bos_contremaitre_robot", "contremaitre", 3.15, "", 2.0, Loop("move", 1.0), Forward(2.8), {0.0, 0.2, 0.4, 0.6, 0.8}});
+
+	// Annonce : tout le contour (avant), puis le membre qui frappe ; la lumière monte vers la pointe
+	const struct { const char* Model; const char* Id; double Amount; } Calls[] = {{"enm_faucheur_tripo_rig", "faucheur", 0.35}, {"enm_faucheur_tripo_rig", "faucheur", 0.95},
+		{"enm_tank_tripo_rig", "tank", 0.95}, {"enm_fissureur_tripo_rig", "fissureur", 0.95}, {"enm_petard_tripo_rig", "petard", 0.95}};
+	for (int C = 0; C < 5; ++C)
+	{
+		FBodyRig Rig;
+		if (!Rig.Start(Dir + "/" + Calls[C].Model + ".txt", Json, Calls[C].Id, 1.0)) { std::printf("ÉCHEC %s\n", Calls[C].Id); continue; }
+		FBSStrikeGlow Glow;
+		FBSStrikeGlow::Load(Json, TEXT("strike_glow"), FString(Calls[C].Id), Glow);
+		const double Wind = Rig.Model.Clips["attack_windup"].Length;
+		Rig.Play("attack_windup", false);
+		for (int K = 0; K < 60; ++K) { Rig.Step(Wind * Calls[C].Amount / 60.0, FVector::ZeroVector); }
+		std::string Limbs;
+		if (const TArray<FBSStrikeLimb>* Found = Glow.Find(TEXT("")))
+		{
+			for (const FBSStrikeLimb& L : *Found)
+			{
+				const FBSPoseBone A = Rig.World().Child(Rig.Model.Skeleton.Global(Rig.Pose, Rig.Model.Skeleton.Find(L.From)));
+				const FBSPoseBone B = Rig.World().Child(Rig.Model.Skeleton.Global(Rig.Pose, Rig.Model.Skeleton.Find(L.To)));
+				const FVector P = A.Pos + A.Rot.Rotate(L.A);
+				const FVector Q = B.Pos + B.Rot.Rotate(L.B);
+				char Text[200];
+				std::snprintf(Text, sizeof Text, "%s[%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f]", Limbs.empty() ? "" : ",", P.X, P.Y, P.Z, Q.X, Q.Y, Q.Z, static_cast<double>(L.RadiusCm));
+				Limbs += Text;
+			}
+		}
+		for (int Row = 0; Row < 2; ++Row)
+		{
+			const std::string Extra = ",\"glow\":" + std::to_string(Calls[C].Amount) + ",\"limbs\":[" + (Row ? Limbs : "") + "]";
+			Write(Rig, "4-annonce", Calls[C].Model, Row, C, Rig.Pos, {}, Extra.c_str());
+		}
+	}
+
+	// Socle de 24 cm sous le pied droit, pente de 14° sous le gauche ; corps à l'arrêt
+	for (int Mode = 0; Mode < 2; ++Mode)
+	{
+		FBodyRig Rig;
+		Rig.Start(Dir + "/fantassin.txt", Json, "fantassin", 1.088);
+		Rig.bBody = Mode == 1;
+		Rig.In.Ground.AddDefaulted();
+		Rig.In.Ground.AddDefaulted();
+		Rig.In.Ground[0].bValid = Rig.In.Ground[1].bValid = true;
+		Rig.In.Ground[0].HeightCm = -24.0;
+		for (int K = 0; K < 90; ++K) { Rig.Play("ual__Sword_Idle", true); Rig.Step(1.0 / 60.0, FVector::ZeroVector); }
+		Write(Rig, "5-socle", "fantassin", 0, Mode, Rig.Pos, {}, ",\"step\":24");
+	}
+	// Coups : de face léger, de face fort, de côté fort ; rangée du haut avant le coup, rangée du bas 0,08 s après
+	const struct { FVector Push; double Power; } Hits[] = {{FVector(0, -1, 0), 1.0}, {FVector(0, -1, 0), 2.1}, {FVector(1, 0, 0), 2.1}};
+	for (int H = 0; H < 3; ++H)
+	{
+		FBodyRig Rig;
+		Rig.Start(Dir + "/enm_faucheur_tripo_rig.txt", Json, "faucheur", 1.0);
+		for (int K = 0; K < 60; ++K) { Rig.Play("idle", true); Rig.Step(1.0 / 60.0, FVector::ZeroVector); }
+		Write(Rig, "6-coups", "enm_faucheur_tripo_rig", 0, H, Rig.Pos, {});
+		Rig.In.HitPush = Hits[H].Push;
+		Rig.In.HitPower = Hits[H].Power;
+		++Rig.In.HitSerial;
+		for (int K = 0; K < 5; ++K) { Rig.Step(1.0 / 60.0, FVector::ZeroVector); }
+		Write(Rig, "6-coups", "enm_faucheur_tripo_rig", 1, H, Rig.Pos, {});
+	}
+	std::fprintf(Out, "\n]}\n");
+	std::fclose(Out);
+	return 0;
+}
