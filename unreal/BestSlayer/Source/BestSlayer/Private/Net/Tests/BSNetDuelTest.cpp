@@ -1,0 +1,296 @@
+// Débordement en ligne : une partie entière chez l'hôte, suivie par un invité à travers les vrais octets du réseau.
+
+#include "../../Tests/BSTestMacros.h"
+
+#if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
+
+#include "../../PvP/Tests/BSPvpMatchUtil.h"
+#include "Net/BSNetPvpMirror.h"
+#include "Net/BSNetWire.h"
+
+namespace BSNetDuelTests
+{
+	using namespace BSPvpMatchUtil;
+
+	/** Un hôte, un invité, et entre les deux Delay ticks de trajet et d'affichage. */
+	struct FOnline
+	{
+		FWorld Host;
+		FBSPvpMatch Guest;
+		int32 Delay;
+		int64 Tick = 0;
+		TArray<uint8> Key;
+		struct FMail { int64 At = 0; TArray<uint8> State; TArray<FBSNetEvent> Facts; };
+		TArray<FMail> Mails;
+		TArray<FBSPvpEvent> Heard;
+		TArray<int64> HeardAt;
+		TArray<int64> HostBreach;
+		TArray<int64> GuestBreach;
+		int32 Sent = 0;
+		int32 Largest = 0;
+		int32 Bad = 0;
+		int32 Read = 0;
+
+		explicit FOnline(const FBSPvpMatchSetup& Setup, int32 InDelay = 9) : Host(Setup), Guest(Setup), Delay(InDelay) {}
+
+		/** Un tick de l'hôte, puis ce que l'invité affiche à cet instant. */
+		void Step()
+		{
+			++Tick;
+			const bool bOpen = Host.Match.Breach().bOpen;
+			Host.Run(Dt);
+			Host.Flush(); // une partie décidée ne joue plus de tick, mais raconte sa fin
+			if (Host.Match.Breach().bOpen != bOpen) { HostBreach.Add(Tick); }
+			FMail Mail;
+			Mail.At = Tick + Delay;
+			for (int32 I = Read; I < Host.Log.Num(); ++I)
+			{
+				if (!FBSPvpMatch::IsTold(Host.Log[I].Type)) { continue; }
+				const FBSNetEvent Fact = BSNetPvpMirror::Fact(Host.Log[I]);
+				if (!BSNetEvents::Valid(Fact)) { ++Bad; }
+				Mail.Facts.Add(Fact);
+			}
+			Read = Host.Log.Num();
+			if (Tick % 6 == 0 || Host.Match.IsFinished())
+			{
+				const FBSPvpMirrorState Now = Host.Match.ReadMirror(Tick);
+				const TArray<uint8> Fresh = BSNetPvpMirror::KeyOf(Now);
+				bool bSame = Fresh.Num() == Key.Num();
+				for (int32 I = 0; bSame && I < Key.Num(); ++I) { bSame = Fresh[I] == Key[I]; }
+				if (!bSame)
+				{
+					Key = Fresh;
+					Mail.State = BSNetPvpMirror::Encode(Now);
+					Largest = FMath::Max(Largest, Mail.State.Num());
+					++Sent;
+				}
+			}
+			Mails.Add(Mail);
+			while (Mails.Num() > 0 && Mails[0].At <= Tick)
+			{
+				if (Mails[0].State.Num() > 0)
+				{
+					FBSPvpMirrorState Told;
+					if (BSNetPvpMirror::Decode(Mails[0].State, Told)) { Guest.FollowMirror(Told); }
+					else { ++Bad; }
+				}
+				for (const FBSNetEvent& Fact : Mails[0].Facts)
+				{
+					FBSPvpEvent E;
+					if (BSNetPvpMirror::ReadFact(Fact, E)) { Guest.HearFact(E); }
+					else { ++Bad; }
+				}
+				Mails.RemoveAt(0);
+			}
+			if (!Guest.IsMirror()) { return; }
+			Guest.SetHeroes(Host.Heroes);
+			Guest.GlideTo(static_cast<double>(Tick - Delay));
+			for (const FBSPvpEvent& E : Guest.TakeEvents())
+			{
+				Heard.Add(E);
+				HeardAt.Add(Tick);
+				if (E.Type == EBSPvpEventType::BreachesChanged && (GuestBreach.Num() % 2 == 0) == E.bOn) { GuestBreach.Add(Tick); }
+			}
+		}
+		void Run(float Seconds)
+		{
+			for (int32 I = 0; I < FMath::RoundToInt(Seconds * 60.f); ++I) { Step(); }
+		}
+		int32 HeardCount(EBSPvpEventType Type) const
+		{
+			int32 N = 0;
+			for (const FBSPvpEvent& E : Heard) { N += E.Type == Type ? 1 : 0; }
+			return N;
+		}
+	};
+}
+
+BS_TEST(FBSNetDuelFollow, "BestSlayer.NetDuel.GuestSeesTheMatch")
+{
+	using namespace BSNetDuelTests;
+	FOnline Net(Setup(100.f));
+	for (int32 I = 0; I < 120; ++I)
+	{
+		Net.Run(1.f);
+		Net.Host.Clear(EBSPvpTeam::Rouge, 1);
+		if (I % 2 == 0) { Net.Host.Clear(EBSPvpTeam::Bleu, 2); }
+		if (I == 40) { Net.Host.Match.RequestSend(EBSPvpTeam::Rouge, TEXT("pack"), FString(), 1); }
+		if (I == 60) { Net.Host.Match.RequestSend(EBSPvpTeam::Rouge, TEXT("curse_fog"), FString(), 1); }
+		if (I == 90) { Net.Host.Match.RequestSend(EBSPvpTeam::Rouge, TEXT("gift"), FString(), 1); }
+	}
+	// Le temps que le dernier état arrive
+	Net.Run(0.5f);
+	const FBSPvpMatch& Host = Net.Host.Match;
+	const FBSPvpMatch& Guest = Net.Guest;
+	BS_EQ("aucun paquet refusé", Net.Bad, 0);
+	BS_TRUE("paquets petits", Net.Largest < 500);
+	BS_NEAR("horloge en retard de l'affichage seulement", Host.Clock() - Guest.Clock(), Net.Delay / 60.0, 0.002);
+	for (int32 I = 0; I < 2; ++I)
+	{
+		const EBSPvpTeam Team = BSPvpTeams::At(I);
+		BS_NEAR("Fanal", Guest.FanalHealth(Team), Host.FanalHealth(Team), 1.f);
+		BS_EQ("vague", Guest.WaveOf(Team), Host.WaveOf(Team));
+		BS_NEAR("Rancune", Guest.RancuneOf(Team), Host.RancuneOf(Team), 3.f);
+		const TArray<FBSPvpMenuEntry> Mine = Host.Menu(Team);
+		const TArray<FBSPvpMenuEntry> Theirs = Guest.Menu(Team);
+		BS_EQ("menu", Theirs.Num(), Mine.Num());
+		for (int32 K = 0; K < Mine.Num(); ++K)
+		{
+			BS_TRUE("même envoi", Mine[K].Kind == Theirs[K].Kind);
+			BS_EQ("même prix", Theirs[K].Price, Mine[K].Price);
+			BS_EQ("mêmes monstres", Theirs[K].Units, Mine[K].Units);
+			BS_NEAR("même recharge", Theirs[K].CooldownLeft, Mine[K].CooldownLeft, 0.25f);
+		}
+	}
+	BS_EQ("deux bascules de Brèche", Net.HostBreach.Num(), 2);
+	BS_EQ("vues aussi chez l'invité", Net.GuestBreach.Num(), 2);
+	for (int32 I = 0; I < 2; ++I)
+	{
+		BS_TRUE("au tick près, une fois le retard d'affichage retiré", FMath::Abs(static_cast<float>(Net.GuestBreach[I] - Net.HostBreach[I] - Net.Delay)) <= 1.f);
+	}
+	const EBSPvpEventType Told[] = { EBSPvpEventType::WaveStarted, EBSPvpEventType::SendLaunched, EBSPvpEventType::CurseChanged, EBSPvpEventType::GiftDropped,
+		EBSPvpEventType::MonsterAnnounced };
+	for (const EBSPvpEventType Type : Told)
+	{
+		BS_TRUE("il s'est passé quelque chose", Net.Host.Count(Type) > 0);
+		BS_TRUE("entendu une fois chacun", Net.HeardCount(Type) >= Net.Host.Count(Type) - 3 && Net.HeardCount(Type) <= Net.Host.Count(Type));
+	}
+	BS_EQ("l'arrivée d'un monstre n'est pas racontée deux fois", Net.HeardCount(EBSPvpEventType::MonsterArrived), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSNetDuelMiniboss, "BestSlayer.NetDuel.MinibossKeepsItsColumn")
+{
+	// Le mini-boss arrive dans sa colonne : ni l'hôte ni l'invité ne posent de repère de monstre par-dessus
+	FBSPvpEvent Said;
+	Said.Type = EBSPvpEventType::MonsterAnnounced;
+	Said.Monster.Id = 7;
+	Said.Monster.Sender = EBSPvpTeam::Bleu;
+	for (const bool bMini : { true, false })
+	{
+		Said.Monster.bSent = true;
+		Said.Monster.bMiniboss = bMini;
+		Said.Monster.bNoPool = bMini;
+		FBSPvpEvent Heard;
+		BS_TRUE("annonce relue", BSNetPvpMirror::ReadFact(BSNetPvpMirror::Fact(Said), Heard));
+		BS_TRUE("colonne seule pour le mini-boss", Heard.Monster.bNoPool == bMini && Heard.Monster.bMiniboss == bMini);
+		BS_TRUE("signe de l'envoyeur", Heard.Monster.bSent && Heard.Monster.Sender == EBSPvpTeam::Bleu);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSNetDuelBoss, "BestSlayer.NetDuel.GuestSeesTheBoss")
+{
+	using namespace BSNetDuelTests;
+	FOnline Net(Setup(689.f));
+	Net.Run(2.f);
+	BS_TRUE("boss au centre chez les deux", Net.Host.Match.IsBossAlive() && Net.Guest.IsBossAlive());
+	BS_NEAR("même barre", Net.Guest.BossMaxHealth(), Net.Host.Match.BossMaxHealth(), 1.f);
+	Net.Guest.OnBossKilled();
+	BS_TRUE("l'invité ne le tue pas", Net.Guest.IsBossAlive());
+	Net.Host.Match.OnBossDamaged(EBSPvpTeam::Bleu, Net.Host.Match.BossMaxHealth());
+	Net.Host.Match.OnBossKilled();
+	Net.Run(0.5f);
+	BS_FALSE("mort chez l'invité aussi", Net.Guest.IsBossAlive());
+	BS_EQ("arrivée annoncée une fois", Net.HeardCount(EBSPvpEventType::BossSpawned), 1);
+	BS_EQ("victoire annoncée une fois", Net.HeardCount(EBSPvpEventType::BossDefeated), 1);
+	BS_EQ("l'offre passe par l'écran de choix", Net.HeardCount(EBSPvpEventType::BossOffer), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSNetDuelQuiet, "BestSlayer.NetDuel.GuestDecidesNothing")
+{
+	using namespace BSNetDuelTests;
+	FOnline Net(Setup(152.f));
+	Net.Run(6.f);
+	BS_TRUE("Brèches ouvertes", Net.Guest.Breach().bOpen);
+	const float Fanal = Net.Guest.FanalHealth(EBSPvpTeam::Bleu);
+	Net.Host.Heroes[0].At = FVector2D(27.0, 6.0);
+	BS_NEAR("son coup sur le Fanal attend l'hôte", Net.Guest.HitFanal(EBSPvpTeam::Bleu, 1), 0.0, 0.0);
+	FBSPvpDuelHit Hit;
+	Hit.AttackerSlot = 1;
+	Hit.PveDamage = 40.f;
+	Hit.Tag = TEXT("combo");
+	BS_TRUE("son coup sur un héros aussi", Net.Guest.HitHero(2, Hit).bCapped);
+	Net.Guest.Abandon(EBSPvpTeam::Rouge);
+	Net.Guest.OnHeroKilled(2, 1);
+	BS_FALSE("il ne finit pas la partie", Net.Guest.IsFinished());
+	BS_NEAR("rien n'a bougé", Net.Guest.FanalHealth(EBSPvpTeam::Bleu), Fanal, 0.0);
+	BS_EQ("ni K.O. compté", Net.Guest.Stats().Player(1).Kos, 0);
+
+	Net.Guest.RequestSend(EBSPvpTeam::Rouge, TEXT("pack"), TEXT("x"), 1);
+	Net.Guest.ConfirmSend(EBSPvpTeam::Rouge, 1);
+	const TArray<FBSPvpAsk> Asks = Net.Guest.TakeAsks();
+	BS_EQ("deux demandes pour l'hôte", Asks.Num(), 2);
+	BS_TRUE("un envoi, puis un accord", Asks[0].Kind == TEXT("pack") && Asks[0].Affix == TEXT("x") && Asks[1].Kind.IsEmpty());
+	BS_EQ("prises une fois", Net.Guest.TakeAsks().Num(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSNetDuelDoor, "BestSlayer.NetDuel.BreachOpensForThePredictedHero")
+{
+	using namespace BSNetDuelTests;
+	// Le héros prédit vit en avance sur l'image : son mur doit s'ouvrir au tick de l'hôte, pas à celui de l'écran
+	FOnline Net(Setup(145.f), 20);
+	int64 Open = 0;
+	for (int32 I = 0; I < 60 * 8 && Open == 0; ++I)
+	{
+		Net.Step();
+		const int64 Now = Net.Tick;
+		if (Net.Guest.IsMirror())
+		{
+			BS_TRUE("même porte au même tick", Net.Guest.BreachOpenAt(static_cast<double>(Now)) == Net.Host.Match.Breach().bOpen);
+		}
+		if (Net.Host.Match.Breach().bOpen) { Open = Now; }
+	}
+	BS_TRUE("les Brèches se sont ouvertes", Open > 0);
+	BS_FALSE("l'écran, lui, attend son heure", Net.Guest.Breach().bOpen);
+	BS_PASS;
+}
+
+BS_TEST(FBSNetDuelEnd, "BestSlayer.NetDuel.EndAndLateReturn")
+{
+	using namespace BSNetDuelTests;
+	FOnline Net(Setup(200.f));
+	Net.Run(30.f);
+
+	// Un joueur revenu en cours de partie reçoit l'état seul : tout est en place, sans fausse nouvelle
+	FBSPvpMatch Back(Setup(200.f));
+	FBSPvpMirrorState Image;
+	BS_TRUE("image relue", BSNetPvpMirror::Decode(BSNetPvpMirror::Encode(Net.Host.Match.ReadMirror(Net.Tick)), Image));
+	Back.FollowMirror(Image);
+	Back.GlideTo(static_cast<double>(Net.Tick));
+	BS_EQ("aucun évènement rejoué", Back.TakeEvents().Num(), 0);
+	BS_TRUE("Brèches telles qu'elles sont", Back.Breach().bOpen == Net.Host.Match.Breach().bOpen);
+	BS_NEAR("horloge", Back.Clock(), Net.Host.Match.Clock(), 0.002);
+
+	Net.Host.Match.OnHeroKilled(2, 1);
+	Net.Run(0.5f);
+	Net.Host.Match.Abandon(EBSPvpTeam::Bleu);
+	Net.Run(0.5f);
+	BS_TRUE("fin reçue", Net.Guest.IsFinished() && Net.Guest.GetWinner() == EBSPvpWinner::Rouge && Net.Guest.GetEndReason() == TEXT("abandoned"));
+	BS_EQ("annoncée une fois", Net.HeardCount(EBSPvpEventType::Decided), 1);
+	BS_EQ("bilan du joueur", Net.Guest.Stats().Player(1).Kos, 1);
+	BS_EQ("chutes", Net.Guest.Stats().Player(2).Deaths, 1);
+
+	// Le bilan final porte les éliminations de l'hôte : un joueur revenu ne les a pas toutes vues
+	FBSPvpMirrorState Final = Net.Host.Match.ReadMirror(Net.Tick);
+	BS_TRUE("partie finie dans l'état", Final.bFinished);
+	for (int32 I = 0; I < 4; ++I) { Final.Kills[I] = 10 * I + 3; }
+	FBSPvpMirrorState Read;
+	BS_TRUE("bilan relu", BSNetPvpMirror::Decode(BSNetPvpMirror::Encode(Final), Read));
+	for (int32 I = 0; I < 4; ++I) { BS_EQ("éliminations", Read.Kills[I], 10 * I + 3); }
+
+	TArray<uint8> Broken = BSNetPvpMirror::Encode(Net.Host.Match.ReadMirror(Net.Tick));
+	Broken.Add(0);
+	BS_FALSE("octet de trop refusé", BSNetPvpMirror::Decode(Broken, Image));
+	for (int32 Cut = 1; Cut < Broken.Num() - 1; Cut += 7)
+	{
+		TArray<uint8> Short;
+		for (int32 I = 0; I < Cut; ++I) { Short.Add(Broken[I]); }
+		BS_FALSE("paquet coupé refusé", BSNetPvpMirror::Decode(Short, Image));
+	}
+	BS_PASS;
+}
+
+#endif

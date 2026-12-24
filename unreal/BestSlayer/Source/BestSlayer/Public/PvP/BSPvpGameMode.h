@@ -17,6 +17,8 @@ class ABSPvpLobbyStage;
  * BSPvpSeats=fantassin,breche,severe,demain_9 : sans salon (« random » accepté pour un bot) ; BSPvpLobby=… : salon rouvert sur
  * ces choix ; BSSeed=7 ; BSPvpClock=145 : horloge de départ (s). Avec -BSAutoPlay, un bot mène aussi le héros du joueur, le
  * résultat va au journal et le jeu se ferme.
+ * BSPvpHumans=1,3 et BSPvpSlot=3 : emplacements tenus par des joueurs et celui d'ici ; posées par la partie en ligne, avec
+ * les quatre BSPvpSeats (ABSNetPvpHostGameMode, ABSNetPvpGuestGameMode).
  */
 UCLASS()
 class BESTSLAYER_API ABSPvpGameMode : public AGameModeBase
@@ -36,6 +38,13 @@ public:
 
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	/** Directeur posé pour la partie. */
+	virtual TSubclassOf<ABSPvpDirector> LeadClass() const;
+	/** Le héros du joueur est conduit par ses touches, pas par la prédiction du réseau. */
+	virtual bool DrivesHero() const { return true; }
+	/** Choix du joueur à l'écran de fin, ou sortie forcée (bToHome). Vrai : quelqu'un d'autre s'en charge. */
+	virtual bool TakeLeave(bool bToHome) { return false; }
 
 private:
 	bool PlaceArena();
@@ -62,6 +71,8 @@ private:
 	bool bLeaving = false;
 	/** Lancement impossible : retour à l'accueil au prochain pas. */
 	bool bBroken = false;
+	FString Humans;
+	int32 HumanSlot = 0;
 	bool bAuto = false;
 	/** Valeur de bs.Menu.Auto à rendre ; −1 : pas touchée. */
 	int32 MenusBefore = -1;

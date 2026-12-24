@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **Débordement en ligne** (protocole 107, décisions N-64 à N-72, U108). Hôte : `Net/BSNetHostDuel.cpp`
+  sous `ABSNetPvpHostGameMode`. Invité : `ABSNetPvpGuestGameMode`, `ABSNetPvpGuestDirector`, `BSNetGuestDuel.cpp`, comptoir des cartes et de la forge `FBSNetPvpDesk`.
+  Règles suivies : `PvP/BSPvpMirror` et `Net/BSNetPvpMirror`. **Fichiers communs touchés**, neutres hors ligne : `PvP/BSPvpDirector` (témoin, relève, attente, membres
+  protégés), `PvP/BSPvpGameMode` (`BSPvpHumans`, `BSPvpSlot`), `PvP/BSPvpKeyTaker.h` (sorti du contrôleur), `PvP/BSPvpDesk.h` (le HUD lit le comptoir),
+  `PvP/BSPvpHeroes`, `UI/BSOfferModels` (`Retitle`), `UI/Menus/BSMenu{Catalog,Online,Loading}` (mode au salon).
+  **Attend le PC** : MSVC ; vraie partie à deux postes, à 0, 80 et 150 ms (`-BSNetLag=`), coupure (`-BSNetCut=20:8`), bilan des deux côtés.
+  Reproduire : `<jeu> -BSNet=host -BSNetExpect=1 -BSMode=debordement` et `<jeu> -BSNet=join:127.0.0.1` ; au cloud, `run.sh pvp net net_debordement menus hud` et `check-engine.sh`.
 - 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **Débordement, dix écarts du contrôle AAA** (E100 à E102, H64, V97, R76, S46, U105 à U107 ;
   V-67 à V-70). `ABSEnemyBase::SparesFromBlast` (vide hors PvP) épargne l'équipe de l'envoyeur ; XP divisée par 1,6 à deux au lieu de 2 ; la fosse n'est plus
   dans la vue des monstres d'une moitié (`BSDebordementRules::Sees`) ; `FBSDebordementLayout::Quiets` dit quels modules retirer près des Fanaux.

@@ -19,8 +19,10 @@
 
 class ABSBossBase;
 class ABSGroundPickup;
+class ABSNetPvpGuestDirector;
 class ABSNetTomb;
 class ACharacter;
+class FBSNetPvpDesk;
 class APlayerController;
 class UWorld;
 enum class EBSMatchMark : uint8;
@@ -41,6 +43,8 @@ public:
 	virtual void KeepTicket(const FBSNetTicket* Ticket) = 0;
 	/** Signal d'équipe d'un joueur, à montrer. */
 	virtual void ShowTeamSignal(const FBSNetSignal& Signal) = 0;
+	/** Le joueur quitte un Débordement depuis son HUD : même départ que « Quitter » du menu pause. */
+	virtual void LeaveGuestMatch() = 0;
 };
 
 /** Un coéquipier (ou le joueur lui-même), vu par le HUD de l'invité. */
@@ -190,8 +194,15 @@ public:
 	bool IsAsking() const { return AskedOffer != 0; }
 
 	/** Prend une carte de la première offre, ou la relance. */
-	void ChooseCard(int32 Index);
-	void AskReroll();
+	void ChooseCard(int32 Index) { ChooseFrom(FirstOffer(), Index); }
+	void AskReroll() { RerollFrom(FirstOffer()); }
+	/** Même demande pour une offre précise ; faux si elle n'est pas partie. */
+	bool ChooseFrom(int32 OfferId, int32 Index);
+	bool RerollFrom(int32 OfferId);
+	/** En partie, et liaison présente : la forge se ferme pendant une coupure. */
+	bool IsForgeReachable() const;
+	/** Partie de Débordement suivie ; nulle dans les autres modes. */
+	ABSNetPvpGuestDirector* GetDuel() const { return Duel.Get(); }
 	void TellOfferShown(bool bShown);
 	/** Offre que l'écran montre ou va montrer (0 : aucune) : une récompense de boss qui arrive se range derrière elle. */
 	void PinOffer(int32 Id) { PinnedOffer = Id; }
@@ -278,6 +289,18 @@ private:
 		/** Ennemi seulement : le dernier coup montré venait d'un effet d'objet. */
 		bool bLastByItem = false;
 	};
+
+	int32 FirstOffer() const { return Board.Offers.Num() > 0 ? Board.Offers[0].Id : 0; }
+	// --- Débordement (BSNetGuestDuel.cpp) ---
+	/** Donne les quatre héros au directeur de l'arène ; faux s'il n'y en a pas. */
+	bool SeatDuel(UWorld& InWorld, ACharacter& Body);
+	void LeaveDuel();
+	void StepDuel(float DeltaSeconds);
+	void DuelEvent(const FBSNetEvent& E, bool bLive);
+	void ShowDuelHit(const FBSNetHit& Hit);
+	/** Première fois que ce héros prend cette transformation : ses objets et l'hôte l'annoncent tous deux. */
+	bool IsNewForm(int32 Slot, const FString& Id);
+	bool DuelWon(const FBSNetEnded& Ended) const;
 
 	bool SeatMate(UWorld& InWorld, const FBSNetPlayer& Player, const ACharacter& Beside);
 	void DropMate(FPuppet& Mate);
@@ -371,4 +394,9 @@ private:
 	TArray<FString> FormsGained;
 	/** Coups vus porter, en attente de l'hôte. */
 	FBSNetForeseen Foreseen;
+	TWeakObjectPtr<ABSNetPvpGuestDirector> Duel;
+	/** Comptoir du HUD du Débordement ; nul dans les autres modes. */
+	TUniquePtr<FBSNetPvpDesk> Counter;
+	/** « emplacement|transformation » déjà montrées. */
+	TArray<FString> DuelForms;
 };

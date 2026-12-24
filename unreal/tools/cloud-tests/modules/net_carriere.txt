@@ -26,7 +26,6 @@ Private/Net/BSNetMessages.cpp
 Private/Net/BSNetHostSession.cpp
 Private/Net/BSNetGuestSession.cpp
 Private/Net/BSNetHeroPredictor.cpp
-Private/Net/BSNetBreach.cpp
 Private/Net/BSNetBossFx.cpp
 Private/Net/BSNetForeseen.cpp
 Private/Net/BSNetPlay.cpp

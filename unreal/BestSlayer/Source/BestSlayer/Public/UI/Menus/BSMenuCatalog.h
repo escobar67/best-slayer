@@ -179,6 +179,8 @@ struct BESTSLAYER_API FBSMenuCatalog
 	TArray<FBSMenuChoice> Maps;
 	TArray<FBSMenuChoice> Modes;
 	TArray<FBSMenuChoice> Difficulties;
+	/** Débordement au salon en ligne : son mode, sa difficulté et sa carte, fixes. Absent des listes de l'accueil. */
+	FBSMenuChoice Versus, VersusLevel, VersusMap;
 	/** Couleur de J1 à J4 en coop (arena_waves.json > revive.marker_colors). */
 	TArray<FBSMenuColor> PlayerColors;
 	FString DefaultMap;

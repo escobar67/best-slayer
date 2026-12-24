@@ -21,6 +21,8 @@ struct BESTSLAYER_API FBSPvpDuelHit
 	/** Recul demandé (m/s) et étourdissement PvE du héros (ticks). */
 	float KnockbackMS = 0.f;
 	int32 BaseStaggerTicks = 0;
+	/** Joueur distant : la Brèche était encore ouverte sur son écran quand il a frappé, même si elle vient de se fermer ici. */
+	bool bSeenOpen = false;
 };
 
 /** Ce que la victime subit vraiment. */

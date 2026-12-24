@@ -12,11 +12,13 @@
 #include "Net/BSNetHeroDriver.h"
 #include "Net/BSNetHostSession.h"
 #include "Net/BSNetPlaces.h"
+#include "PvP/BSPvpWitness.h"
 
 class ABSNetTomb;
 class ABSBossBase;
 class ABSEnemyBase;
 class ABSMatchDirector;
+class ABSPvpDirector;
 class ACharacter;
 class APlayerController;
 class UBSMatchHeroRig;
@@ -26,6 +28,7 @@ struct FBSEnemyCue;
 struct FBSItemDef;
 struct FBSMatchHit;
 struct FBSMatchWorldInput;
+struct FBSPvpFighter;
 
 /** Ce que le monde de l'hôte demande au jeu autour de lui (cartes, menus). Rempli par UBSNetSubsystem. */
 class IBSNetHostHooks
@@ -41,6 +44,9 @@ public:
 };
 
 /**
+ * Au Débordement, le directeur PvP garde ses quatre héros : cette classe prête les siens aux invités et raconte la partie
+ * (BSNetHostDuel.cpp).
+ *
  * Monde de l'hôte (portage de host_world.gd et de coop_match.gd). L'hôte joue sa partie normale, avec le directeur, les
  * ennemis et les objets du jeu ; cette classe y assoit les héros des invités, leur fait jouer leurs trames, et raconte ce
  * qu'elle voit au réplicateur. Elle n'impose rien aux systèmes du jeu : elle s'abonne, lit et appelle leurs entrées
@@ -49,7 +55,7 @@ public:
  * Un tick : session.BeginTick fait jouer les invités (SubmitInput), le monde avance, Scan relève les changements, puis
  * session.EndTick les envoie.
  */
-class BESTSLAYER_API FBSNetHostWorld : public IBSNetHostGame
+class BESTSLAYER_API FBSNetHostWorld : public IBSNetHostGame, private IBSPvpWitness
 {
 public:
 	/** Emplacement du joueur de l'hôte. */
@@ -91,7 +97,6 @@ public:
 	virtual TArray<FString> Mutators() const override;
 	virtual void SubmitInput(int32 Slot, const FBSNetHostInputs& Inputs) override;
 	virtual void SetAbsent(int32 Slot, bool bAbsent) override;
-	virtual bool ReliefFrame(int32 Slot, FBSNetInputFrame& Out) override { return false; }
 	virtual void LeaveMatch(int32 Slot) override;
 	virtual void ReadWorld(TArray<FBSNetHeroState>& Heroes, TArray<FBSNetEntityState>& Entities) override;
 	virtual bool ReadAck(int32 Slot, FBSNetAck& Out) override;
@@ -108,7 +113,7 @@ public:
 	virtual FString BuyAtForge(int32 Slot, const FString& Request) override;
 	virtual void SetScreenOpen(int32 Slot, bool bForge, bool bOpen) override;
 	virtual FString PressInteract(int32 Slot) override;
-	virtual FString SendPvp(int32 Slot, const FString& Kind, const FString& Affix) override { return FString(TEXT("unknown")); }
+	virtual FString SendPvp(int32 Slot, const FString& Kind, const FString& Affix) override;
 	virtual void ShowSignal(const FBSNetSignal& Signal) override;
 
 	/** Carte envoyée à un invité d'après l'objet du jeu. */
@@ -123,6 +128,8 @@ private:
 		TWeakObjectPtr<ACharacter> Body;
 		TWeakObjectPtr<APlayerController> Holder;
 		FBSNetHeroDriver Driver;
+		/** Joué par une machine distante ; au Débordement, faux pour un bot. */
+		bool bRemote = false;
 		/** Dernière trame jouée : elle se répète, sans ses appuis, quand la suivante manque. */
 		FBSNetInputFrame Last;
 		bool bAbsent = false;
@@ -170,6 +177,8 @@ private:
 		TWeakObjectPtr<ABSEnemyBase> Enemy;
 		int32 LastHitter = 0;
 		bool bDead = false;
+		/** Débordement : ce que l'invité doit savoir de ce monstre de la partie (« foe »). */
+		FBSNetEvent Known;
 	};
 	struct FBoss
 	{
@@ -206,7 +215,32 @@ private:
 	const FSeat* FindSeat(int32 Slot) const;
 	UBSProgressionSubsystem* Progress() const;
 	void LoadLoot();
+	/** Coop : le directeur de la partie, ses crochets et les héros des invités ; faux s'il n'a pas commencé. */
+	bool JoinMatch(UWorld& InWorld);
 	bool SeatGuest(UWorld& InWorld, const FBSNetPlayer& Player);
+	/** Voix des boss, annonces, apparitions, coups des boss : communs aux deux modes. */
+	void ListenWorld(UWorld& InWorld);
+	void ListenLoot();
+
+	// --- Débordement (BSNetHostDuel.cpp) ---
+	bool JoinDuel(UWorld& InWorld);
+	void SeatFighter(const FBSPvpFighter& Fighter);
+	/** Le joueur distant tient ce héros (vrai) ou le rend au directeur (faux). */
+	bool HoldFighter(FSeat& Seat, bool bHold);
+	void RelieveSeat(FSeat& Seat, bool bAbsent);
+	/** Fin des liens avec le directeur ; bOver : la partie est décidée, personne ne reprend les héros. */
+	void QuitDuel(bool bOver, bool bAlive);
+	void ScanDuel(int64 Tick);
+	bool EndDuel();
+	/** Trame d'un invité, ses adversaires remis où il les voyait (FBSNetPvpRewind). */
+	void PlayPast(FSeat& Seat, const FBSNetInputFrame& Frame);
+	/** Monstre de la partie que ce corps incarne, dit aux invités. */
+	FBSNetEvent DescribeFoe(int32 Id, const ABSEnemyBase& Enemy) const;
+	virtual void PvpPlayed(const FBSPvpEvent& E) override;
+	virtual void PvpForged(int32 Slot, bool bGreat) override;
+	virtual void PvpFormed(int32 Slot, const FBSTransformationDef& Form) override;
+	virtual void PvpPlaced(int32 Slot, float GuardS) override;
+
 	void Subscribe(FSeat& Seat);
 	void Unsubscribe(FSeat& Seat);
 	void HandleSpawned(AActor* Actor);
@@ -228,8 +262,8 @@ private:
 	void ScanBosses(int64 Tick);
 	void ScanThings(int64 Tick);
 	void ScanHeroes(int64 Tick);
-	/** Commandes de l'hôte à ce tick, envoyées comme celles d'un invité : son héros fait les mêmes gestes chez tous. */
-	void NoteHostFrame(UBSMatchHeroRig& Rig);
+	/** Commandes de l'hôte ou d'un bot à ce tick, envoyées comme celles d'un invité : son héros fait les mêmes gestes chez tous. */
+	void NoteHostFrame(int32 Slot, UBSMatchHeroRig& Rig);
 	/** Invités, pour la partie de l'hôte : vagues, boss, événements et chutes les comptent. */
 	void ListGuests(FBSMatchWorldInput& Out) const;
 	/** Invités tombés, stèles et comptes à rebours ; les règles sont celles de la partie (FBSMatchState, coop). */
@@ -270,6 +304,8 @@ private:
 	FBSNetHostSession* Session = nullptr;
 	TWeakObjectPtr<UWorld> World;
 	TWeakObjectPtr<ABSMatchDirector> Director;
+	/** Débordement : le directeur suivi ; Director est alors nul. */
+	TWeakObjectPtr<ABSPvpDirector> Duel;
 	FBSNetSetup Setup;
 	bool bAttached = false;
 	bool bDropsTold = false;

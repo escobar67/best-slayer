@@ -629,6 +629,15 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-61. En ligne, le dernier coup d'une vague ne fige que son auteur.** Le temps est commun : personne ne l'arrête. Celui qui a vidé la vague sent la secousse entière, le recul de caméra et sa pose tenue 0,15 s (`feedback.json > last_kill`), les autres 40 % de la secousse. Chaque poste le juge pour son joueur.
 - **N-62. Une récompense de boss passe devant les niveaux chez l'invité aussi**, sans jamais remplacer l'offre qu'il lit. Une relance offerte par un bonus n'y sert pas, comme en solo.
 - **N-63. Un ennemi a la même apparence chez tous** : l'hôte annonce sa variante (teinte, carrure). Il recule autant sous les coups lourds de Sévère et de Brèche, et sous les coups renforcés du Fantassin, vus de loin que chez l'hôte.
+- **N-64. Débordement en ligne : la partie est celle de l'hôte, l'invité la suit.** Il reçoit l'état (Fanaux, Brèches, vagues, Rancune), les faits et les monstres ; son directeur garde l'image, le son, le HUD et la fin, sans aucune règle. Son horloge vise le tick où l'hôte jouera sa trame : une Brèche s'ouvre pour lui quand elle s'ouvrira pour son coup.
+- **N-65. Un coup d'invité sur un héros adverse est jugé là où il le voyait** : aller-retour, retard d'affichage et deux ticks, 150 ms au plus, fenêtre de duel comprise. Tous les coups immédiats de sa trame, pas ceux des projectiles. Hôte, bots et monstres jouent au présent.
+- **N-66. Un joueur coupé est remplacé par un bot, et rien ne le protège.** Il retrouve son héros en l'état ; ni abri ni invulnérabilité, au contraire de la coop. Parti pour de bon, le bot garde sa place, ses cartes, sa forge et ses envois.
+- **N-67. Personne ne bouge tant qu'un joueur charge.** L'horloge du Débordement attend ; en coop, la partie part sans attendre.
+- **N-68. Ce que montre un joueur reste dans son camp.** Signaux, noms et flèches ne vont qu'à l'allié, et l'hôte ne transmet pas les signaux adverses. Écart voulu avec Godot, qui les envoie à tous.
+- **N-69. Au salon, J1 et J3 affrontent J2 et J4**, rangés par camp, bots aux places libres. Deux amis seuls sont donc adversaires, comme dans Godot. À revoir : choisir son camp.
+- **N-70. Difficulté et carte du Débordement vont avec le mode** : dites au salon, pas proposées.
+- **N-71. L'hôte qui abandonne donne la victoire au camp d'en face** ; l'invité qui quitte laisse un bot. Au bilan, « Rejouer » et « Salon » ramènent au salon du groupe, « Menu » quitte la session.
+- **N-72. Le titre d'une offre suit les cartes montrées** (U108) : après un refus, il ne dit plus « boss » au-dessus de cartes de niveau.
 
 ## 10. Alignement final sur Godot
 

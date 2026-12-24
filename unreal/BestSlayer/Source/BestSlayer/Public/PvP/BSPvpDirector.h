@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "PvP/BSDebordementLayout.h"
 #include "PvP/BSPvpBotPilot.h"
+#include "PvP/BSPvpDesk.h"
 #include "PvP/BSPvpForge.h"
 #include "PvP/BSPvpLobby.h"
 #include "PvP/BSPvpMatch.h"
@@ -17,6 +18,7 @@ class ABSPvpArena;
 class ABSPvpFanal;
 class ABSPvpGift;
 class ACharacter;
+class IBSPvpWitness;
 class UBSMatchHeroRig;
 class UBSProgressionSubsystem;
 class UBSPvpHeroTag;
@@ -32,6 +34,10 @@ struct BESTSLAYER_API FBSPvpFighter
 	EBSPvpTeam Team = EBSPvpTeam::Rouge;
 	FString HeroId;
 	bool bBot = true;
+	/** Son joueur est coupé et peut revenir : un bot tient le héros, sans choisir ses cartes ni dépenser son or. */
+	bool bRelief = false;
+	/** Mené par un bot, pour de bon ou en attendant. */
+	bool IsDriven() const { return bBot || bRelief; }
 	TWeakObjectPtr<ACharacter> Body;
 	TWeakObjectPtr<UBSMatchHeroRig> Rig;
 	TWeakObjectPtr<UBSPvpHeroTag> Badge;
@@ -98,6 +104,8 @@ public:
 	const TArray<FBody>& GetBodies() const { return Bodies; }
 	/** Forges des combattants (écran du joueur, poste distant). */
 	FBSPvpForge& Forges() { return Smiths; }
+	/** Cartes, bourse et forge du joueur de ce poste : tout ce que le HUD demande passe par là. */
+	virtual IBSPvpDesk& Desk();
 
 	/** Couleur relative au joueur de cette machine. */
 	FLinearColor TeamColor(EBSPvpTeam Team) const;
@@ -107,7 +115,17 @@ public:
 	float GetCollapseS() const { return Setup.Match.FanalLook.CollapseS; }
 
 	/** Le joueur quitte : l'équipe adverse gagne. */
-	void Abandon();
+	virtual void Abandon();
+
+	/** Partie en ligne : prévenu de tout ce qui se joue ici. À retirer avant de mourir. */
+	IBSPvpWitness* Witness = nullptr;
+	/** Joueur distant coupé (vrai) ou revenu (faux). */
+	void SetRelief(int32 Slot, bool bOn);
+	/** Joueur distant parti pour de bon : un bot prend sa place, cartes, forge et envois compris. */
+	void SetBot(int32 Slot);
+
+	/** Partie en ligne : tant que quelqu'un charge, l'horloge attend et personne ne bouge. */
+	void SetHold(bool bOn) { bHold = bOn; }
 
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -115,7 +133,10 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-private:
+	/** Joue ce que la partie vient de dire, puis le raconte au HUD et au témoin. */
+	void PlayAll(const TArray<FBSPvpEvent>& Events);
+	/** Une équipe sans aucun joueur laisse son économie à l'IA d'envoi. */
+	bool HasPlayer(int32 Team) const;
 	struct FMark
 	{
 		int32 Id = 0;
@@ -123,10 +144,10 @@ private:
 	};
 
 	bool LoadRules();
-	void SeatFighters();
-	bool TryStart();
+	virtual void SeatFighters();
+	virtual bool TryStart();
 	void WireFighter(FBSPvpFighter& F);
-	void Step(float Dt);
+	virtual void Step(float Dt);
 	void ReadHeroes();
 	void ReadMonsters();
 	void ReadBoss();
@@ -143,7 +164,7 @@ private:
 	void EndWave(EBSPvpTeam Team, int32 Wave);
 	/** Butin de Source pour chaque combattant de Team ; Feet : au sol pour un joueur, nul : droit dans la bourse. */
 	void PayLoot(EBSPvpTeam Team, const FString& Source, int32 Wave, const FString& Affix = FString(), const FVector* Feet = nullptr);
-	void Play(const FBSPvpEvent& E);
+	virtual void Play(const FBSPvpEvent& E);
 	void SpawnMonster(const FBSPvpMonster& M);
 	void DropGift(const FBSPvpEvent& E);
 	void BlastGift(const FBSPvpEvent& E);
@@ -190,6 +211,8 @@ private:
 	TWeakObjectPtr<UBSProgressionSubsystem> Progress;
 	TArray<FBSPvpEvent> HudEvents;
 	FBSPvpForge Smiths;
+	/** Créé au premier appel de Desk ; se sert de Smiths, donc déclaré après. */
+	TUniquePtr<IBSPvpDesk> Counter;
 	FBSPvpWavePay WavePay;
 	TArray<FBSTransformationDef> Forms;
 	FRandomStream CritRolls;
@@ -207,4 +230,6 @@ private:
 	double SlowUntil = -1.0;
 	bool bEnded = false;
 	bool bRulesRead = false;
+	bool bHold = false;
+	bool bHeld = false;
 };

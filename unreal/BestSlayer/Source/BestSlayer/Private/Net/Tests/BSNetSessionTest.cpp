@@ -199,6 +199,7 @@ BS_TEST(FBSNetMatchTest, "BestSlayer.Net.Match")
 	BS_EQ("entités chez A", T.A.World.Count(), 40);
 	BS_EQ("entités chez B", T.B.World.Count(), 40);
 	BS_EQ("annoncées en direct", T.C.Game.LiveSpawns, 40);
+	BS_EQ("même teinte et même carrure que chez l'hôte", T.C.Game.LookSeen, BSNetTestKit::FTable::LookSent);
 	const BSNetTestKit::FHostGame::FHeroNow* Hero = T.Host.Game.Hero(2);
 	BS_TRUE("le héros de A avance chez l'hôte", Hero != nullptr && Hero->Pos.X > 25.0);
 	BS_NEAR("B le voit au même endroit, un peu en retard", T.B.Game.HeroPos[2].X, Hero->Pos.X, 2.5);
@@ -434,6 +435,7 @@ BS_TEST(FBSNetColdResumeTest, "BestSlayer.Net.ColdResume")
 	BS_TRUE("son héros", T.C.Game.LastGo.bResume && T.C.Game.LastGo.Hero.Health > 63.f);
 	BS_NEAR("l'horloge de l'équipe", T.C.Game.LastGo.Hero.PlayedS, 721.f, 0.01f);
 	BS_EQ("le monde, sans rejouer les apparitions", T.C.Game.QuietSpawns, 1);
+	BS_EQ("arrivé après l'ennemi : même teinte", T.C.Game.LookSeen, BSNetTestKit::FTable::LookSent);
 	BS_FALSE("présent chez l'hôte", T.Host.Game.Hero(2)->bAbsent);
 	BS_PASS;
 }
@@ -508,11 +510,20 @@ BS_TEST(FBSNetPvpSessionTest, "BestSlayer.Net.PvpSession")
 	BS_NEAR("aller-retour mesuré par l'hôte", T.Host.Session.RttOf(2), 100.0, 25.0);
 	BS_TRUE("recul accordé", T.Host.Session.Rewind() != nullptr && T.Host.Session.Rewind()->TicksOf(2) > 3);
 	BS_TRUE("avance connue de l'invité", T.A.Game.Slot.LeadTicks != FBSNetSlotState::NoLead);
-	const double X = T.Host.Game.Hero(2)->Pos.X;
+	// Un point montré ne sort pas de l'équipe : l'hôte est Rouge, l'invité (2) Bleu
+	FBSNetRequest S;
+	S.Kind = FBSNetRequest::EKind::Signal;
+	S.Sig.Pos = FVector(3.0, 0.0, 1.0);
+	T.A.Session.Request(S);
+	S.Sig.Slot = FBSNetSlots::HostSlot;
+	T.Host.Session.SendSignal(S.Sig);
+	T.Run(0.3);
+	BS_EQ("l'hôte ne voit pas le signal adverse", T.Host.Game.Signals.Num(), 0);
+	BS_EQ("l'invité non plus", T.A.Game.Signals.Num(), 0);
 	T.A.bOn = false;
 	T.Run(20.0);
-	BS_FALSE("pas d'invulnérabilité au Débordement", T.Host.Game.Hero(2)->bAbsent);
-	BS_TRUE("un bot tient la place", T.Host.Game.Hero(2)->Pos.X > X + 5.0);
+	BS_TRUE("la partie sait qu'un bot doit tenir la place", T.Host.Game.Hero(2)->bAbsent);
+	BS_EQ("place gardée", T.Host.Game.Heroes.Num(), 4);
 	BS_EQ("ses coups au présent", T.Host.Session.Rewind()->TicksOf(2), 0);
 	BS_PASS;
 }

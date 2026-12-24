@@ -120,6 +120,8 @@ namespace BSNetPlay
 	 * partie solo suspendue.
 	 */
 	BESTSLAYER_API EBSNetMenuAct OnLaunch(EBSNetState State);
+	/** Options de carte du Débordement en ligne : les quatre héros par emplacement, qui est un joueur, la place d'ici. */
+	BESTSLAYER_API FString DuelOptions(const FBSNetSetup& Setup, bool bHost);
 	/**
 	 * Cible désignée par le centre de l'écran : l'ennemi le plus proche du centre, sinon un objet, sinon rien (−1) : c'est
 	 * alors un ralliement au sol. À écart égal (à 8 px près), le plus proche en mètres. K : hauteur de l'écran / 720.

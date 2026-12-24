@@ -7,7 +7,6 @@ const Snap := preload("res://src/net/snapshot_codec.gd")
 const Inputs := preload("res://src/net/input_channel.gd")
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 const Prediction := preload("res://src/net/prediction.gd")
-const Pvp := preload("res://src/net/pvp_state_codec.gd")
 const Rewind := preload("res://src/net/pvp_rewind.gd")
 const Interp := preload("res://src/net/interpolation_buffer.gd")
 const Clock := preload("res://src/net/net_clock.gd")
@@ -25,7 +24,6 @@ func _init() -> void:
 	_snapshots()
 	_inputs()
 	_acks()
-	_pvp()
 	_predictions()
 	_time()
 	var f := FileAccess.open(OUT, FileAccess.WRITE)
@@ -98,38 +96,6 @@ func _acks() -> void:
 		_add("Ack", a, Array(Prediction.encode_ack(a[0], p, v, a[7], a[8], a[9], a[10], a[11], a[12], a[13], a[14], a[15])))
 
 
-func _pvp() -> void:
-	for c in 8:
-		var s: Dictionary = Pvp.blank()
-		s.clock = _r(0, 2000); s.wave = c; s.threshold = _r(0, 60); s.sudden = c % 2 == 0; s.finished = c % 3 == 0
-		s.breach_open = c % 4 == 1; s.breach_warn = c % 4 == 2; s.breach_index = c - 1; s.breach_left = _r(0, 60); s.next_boss = c % 4 - 1
-		var input: Array = [s.clock, s.wave, s.threshold, int(s.sudden), int(s.finished), int(s.breach_open), int(s.breach_warn), s.breach_index, s.breach_left, s.next_boss]
-		for team: String in Pvp.TEAMS:
-			var fog := _r(0, 12) if c % 2 == 1 else -1.0
-			var heavy := _r(0, 12) if c % 3 == 1 else -1.0
-			var curses := {}
-			if fog >= 0.0:
-				curses["curse_fog"] = fog
-			if heavy >= 0.0:
-				curses["curse_heavy"] = heavy
-			var menu: Array = []
-			var codes: Array = []
-			for i in 6:
-				codes.append(rng.randi_range(0, 7))
-				menu.append(Pvp.REASONS[codes[i]])
-			s.teams[team] = {"hp": _r(0, 1200), "hp_max": 1200.0, "alive": _r(0, 60), "rancune": _r(0, 5000), "curses": curses, "menu": menu}
-			input.append_array([s.teams[team].hp, 1200.0, s.teams[team].alive, s.teams[team].rancune, fog, heavy])
-			input.append_array(codes)
-		s.boss = {"alive": c > 3, "hp": _r(0, 11000), "hp_max": 11400.0, "damage": {"rouge": _r(0, 9000), "bleu": _r(0, 9000)}}
-		s.winner = ["", "rouge", "bleu"][c % 3]
-		s.reason = Pvp.END_REASONS[c % 4]
-		input.append_array([int(s.boss.alive), s.boss.hp, 11400.0, s.boss.damage.rouge, s.boss.damage.bleu, c % 3, c % 4])
-		var bytes: PackedByteArray = Pvp.encode(s)
-		_add("Pvp", input, Array(bytes))
-		_add("PvpKey", Array(bytes), Array(Pvp.change_key(bytes)))
-
-
-## Rejeu libre (sans décor) : 40 pas notés, puis 12 accusés, dont écarts, reculs, blocages et élans verticaux.
 func _predictions() -> void:
 	for c in 24:
 		var pr: RefCounted = Prediction.new()

@@ -53,11 +53,8 @@ FBSMenuOnlineView BSNetMenuView::Build(const FBSNetMenuFacts& Facts)
 	View.Notice = Facts.Notice;
 	if (Facts.Catalog)
 	{
-		// Le Débordement n'est pas encore jouable en ligne : il n'est pas proposé
-		for (const FString& Mode : Facts.Catalog->Modes)
-		{
-			if (!(Mode == FBSNetCatalog::Pvp())) { View.Modes.Add(Mode); }
-		}
+		View.Modes = Facts.Catalog->Modes;
+		// La carte du Débordement va avec son mode : l'écran la montre sans la proposer
 		for (const FString& Map : Facts.Catalog->Maps)
 		{
 			if (!(Map == FBSNetCatalog::Pvp())) { View.Maps.Add(Map); }

@@ -33,10 +33,14 @@ public:
 	bool bBot = false;
 	/** Brèches ouvertes : les coups entre héros comptent, à toute portée. Le directeur le tient à jour. */
 	bool bDuelOpen = false;
+	/** Le coup en cours est celui d'un joueur distant, jugé dans la Brèche qu'il voyait (FBSNetHostWorld::PlayPast). */
+	bool bSeenOpen = false;
 	FBSOnPvpDuel OnDuel;
 	/** Dégâts d'un coup de l'emplacement donné aux règles du duel (bonus rabotés, critique plafonné, coup renforcé par une esquive lue) ; vide : ceux du paquet. */
 	TFunction<float(const FBSHitPacket& Packet, int32 AttackerSlot, bool bUltimate, bool bEmpowered)> Weigh;
 
+	/** Partie menée ailleurs : ce que vaut un coup ici (0 : rien de montré), sans dégâts ; l'hôte juge. Vide : partie jouée ici. */
+	TFunction<int32(const FBSHitPacket&)> Mirror;
 	/** Règles du duel, posées par le directeur. */
 	FBSPvpCombatConfig Rules;
 	/** Éclats de la protection au retour : ils s'éteignent avec elle. */

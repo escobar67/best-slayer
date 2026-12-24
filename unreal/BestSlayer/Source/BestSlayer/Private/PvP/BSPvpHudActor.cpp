@@ -4,7 +4,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
-#include "Progression/BSProgressionSubsystem.h"
+#include "Progression/BSRunProgression.h"
 #include "PvP/BSPvpDirector.h"
 #include "PvP/BSPvpEndStage.h"
 #include "PvP/BSPvpScreens.h"
@@ -54,27 +54,27 @@ void ABSPvpHud::LoadCardTexts()
 
 bool ABSPvpHud::ReadOffer(int32 OfferId, FBSPvpBandOffer& Out)
 {
-	const UBSProgressionSubsystem* P = GetWorld()->GetSubsystem<UBSProgressionSubsystem>();
-	const FBSRunProgression* Run = P ? P->GetRun() : nullptr;
-	const FBSPlayerProgress* Me = Run ? Run->Player(P->LocalSlot) : nullptr;
-	const FBSLootOffer* Offer = Me ? Run->Offers().Find(OfferId) : nullptr;
-	if (!Offer || Offer->bResolved)
+	IBSPvpDesk* Desk = Director.IsValid() ? &Director->Desk() : nullptr;
+	const FBSPlayerProgress* Me = Desk ? Desk->Player() : nullptr;
+	const FBSProgressionData* Rules = Desk ? Desk->Data() : nullptr;
+	FBSPvpDeskOffer Offer;
+	if (!Me || !Rules || !Desk->ReadOffer(OfferId, Offer))
 	{
 		return false;
 	}
 	const int32 At = BSMenuCatalog::HeroIds().Find(Me->HeroId);
 	if (Book.HeroId() != Me->HeroId && HeroSheets.IsValidIndex(At))
 	{
-		Book.Load(Me->HeroId, HeroSheets[At], P->GetData().Stats, P->GetData().Xp.PickupRadiusM, EnsureData()->Catalog.Texts);
+		Book.Load(Me->HeroId, HeroSheets[At], Rules->Stats, Rules->Xp.PickupRadiusM, EnsureData()->Catalog.Texts);
 	}
 	Out.Id = OfferId;
-	Out.bBoss = Offer->bBoss;
-	Out.Level = Offer->Level;
-	Out.Rerolls = Run->RerollsLeft(P->LocalSlot, !Offer->bBoss);
-	Out.Cards = Run->Cards(OfferId);
-	for (const FBSItemDef& Def : Offer->Cards)
+	Out.bBoss = Offer.bBoss;
+	Out.Level = Offer.Level;
+	Out.Rerolls = Offer.Rerolls;
+	Out.Cards = Offer.Cards;
+	for (const FBSItemDef& Def : Offer.Items)
 	{
-		Out.Extras.Add(BSRunHudFill::Extra(*Me, Def, CardArt, Book, P->GetData().Stats, Forms, P->StatsOf(P->LocalSlot)));
+		Out.Extras.Add(BSRunHudFill::Extra(*Me, Def, CardArt, Book, Rules->Stats, Forms, Me->Stats));
 	}
 	return true;
 }

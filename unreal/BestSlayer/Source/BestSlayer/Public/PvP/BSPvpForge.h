@@ -25,6 +25,8 @@ public:
 	void Close();
 	/** bAuto : un bot, qui achète seul. */
 	void Seat(int32 Slot, const FString& HeroId, UBSMatchHeroRig& Rig, bool bAuto);
+	/** Son joueur est parti pour de bon : il achète désormais seul. */
+	void SetAuto(int32 Slot);
 	void See(int32 Slot, const FBSPvpForgeSeen& Seen);
 	/** Ce combattant vient de prendre un coup. */
 	void NoteHurt(int32 Slot);

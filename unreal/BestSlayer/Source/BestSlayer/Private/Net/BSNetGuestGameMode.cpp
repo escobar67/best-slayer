@@ -269,7 +269,7 @@ void ABSNetGuestController::FillFrame(float DeltaTime)
 	bCouldPlay = bMay;
 	const APawn* Hero = GetPawn();
 	const UBSHeroViewComponent* Eye = Hero ? Hero->FindComponentByClass<UBSHeroViewComponent>() : nullptr;
-	if (bMay && !GuestTurn.IsNearlyZero())
+	if (bMay && !bStickLookOff && !GuestTurn.IsNearlyZero())
 	{
 		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS) * StickSpeed;
 		float YawDeg = static_cast<float>(GuestTurn.X) * DegS * DeltaTime;
@@ -359,7 +359,7 @@ void ABSNetGuestController::OnGuestInteract(const FInputActionValue& Value)
 	UBSNetSubsystem* Net = UBSNetSubsystem::Of(this);
 	FBSNetGuestWorld* Guest = Net ? Net->GetGuestWorld() : nullptr;
 	// Rien à faire ici même : la touche appelle le Forgeron
-	UBSForgeSubsystem* Smith = GetWorld()->GetSubsystem<UBSForgeSubsystem>();
+	UBSForgeSubsystem* Smith = OpensForge() ? GetWorld()->GetSubsystem<UBSForgeSubsystem>() : nullptr;
 	if (Guest && Smith && !Guest->IsInteractTaken() && Smith->TryOpen()) { return; }
 	Pressed |= FBSNetInputFrame::Interact;
 	if (Guest) { Guest->AskInteract(); } // autel, coffres et portail : l'hôte décide

@@ -50,7 +50,8 @@ public:
 	/** Change à chaque fois que l'écran est à refaire. */
 	int32 Stamp() const { return Stamped; }
 	const int32 Slot;
-	const bool bAuto;
+	/** Un bot l'occupe : il achète seul. */
+	bool bAuto;
 
 private:
 	const FBSPvpForgeConfig Cfg;

@@ -58,7 +58,6 @@ bool FBSNetConfig::Load(const FBSFlatJson& Json, TArray<FString>& Errors)
 	PvpRewindMaxMs = R.Int(TEXT("pvp_rewind_max_ms"));
 	PvpStateHz = R.Int(TEXT("pvp_state_hz"));
 	PvpPingMs = R.Int(TEXT("pvp_ping_ms"));
-	PvpBreachNoticeTicks = R.Int(TEXT("pvp_breach_notice_ticks"));
 	PvpBotHeroes = Json.Texts(TEXT("pvp_bot_heroes"));
 	PredictionHeroes = Json.Texts(TEXT("prediction_heroes"));
 	DeadzoneM = R.Num(TEXT("prediction_deadzone_m"));

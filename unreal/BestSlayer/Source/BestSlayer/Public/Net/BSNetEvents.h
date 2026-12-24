@@ -50,9 +50,9 @@ enum class EBSNetEvent : uint8
 	Team = 19,
 	/** emplacement, tick de la dernière trame, paquet d'entrées. */
 	Frames = 20,
-	/** état du Débordement (BSNetPvpCodec). */
+	/** état du Débordement (BSNetPvpMirror). */
 	Pvp = 21,
-	/** genre (BSNetEvents::PvpKinds), paramètres. */
+	/** genre (fact, forge, form), paramètres. */
 	PvpEvent = 22,
 	/** répété : avec un endroit (1) ou non (0), titre, position, couleur, secondes restantes (BSNetPlaces). */
 	Places = 23,

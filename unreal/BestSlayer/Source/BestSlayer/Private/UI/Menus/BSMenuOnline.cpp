@@ -34,6 +34,8 @@ namespace BSMenuOnlineDetail
 	constexpr float FieldY = 540.f;
 	constexpr float JoinY = 612.f;
 	const TCHAR* const RowIds[3] = {TEXT("mode"), TEXT("difficulty"), TEXT("map")};
+	/** Hauteur laissée au mot « contre » entre les deux camps du Débordement. */
+	constexpr float VersusGap = 42.f;
 	const TCHAR* const RowNames[3] = {TEXT("le mode"), TEXT("la difficulté"), TEXT("la carte")};
 	/** Liaison lente à partir de là (ms). */
 	constexpr int32 SlowPing = 120;
@@ -333,6 +335,11 @@ TArray<const FBSMenuChoice*> FBSMenuOnline::Offered(const FString& Row) const
 	const TArray<FBSMenuChoice>& All = bMap ? Catalog.Maps : (bMode ? Catalog.Modes : Catalog.Difficulties);
 	const TArray<FString> Allowed = bMap ? View.Maps : (bMode ? View.Modes : TArray<FString>());
 	TArray<const FBSMenuChoice*> Out;
+	if (!bMode && IsVersus())
+	{
+		Out.Add(Chosen(Row)); // imposées par le mode
+		return Out;
+	}
 	for (const FBSMenuChoice& C : All)
 	{
 		if (!C.bLocked && (Allowed.Num() == 0 || Allowed.Contains(C.Id)))
@@ -340,14 +347,18 @@ TArray<const FBSMenuChoice*> FBSMenuOnline::Offered(const FString& Row) const
 			Out.Add(&C);
 		}
 	}
+	if (bMode && View.Modes.Contains(Catalog.Versus.Id)) { Out.Add(&Catalog.Versus); }
 	return Out;
 }
+
+bool FBSMenuOnline::IsVersus() const { return !View.Mode.IsEmpty() && View.Mode == Catalog.Versus.Id; }
 
 const FBSMenuChoice* FBSMenuOnline::Chosen(const FString& Row) const
 {
 	const bool bMap = Row == FString(TEXT("map"));
 	const bool bMode = Row == FString(TEXT("mode"));
 	const TArray<FBSMenuChoice>& All = bMap ? Catalog.Maps : (bMode ? Catalog.Modes : Catalog.Difficulties);
+	if (IsVersus()) { return bMap ? &Catalog.VersusMap : (bMode ? &Catalog.Versus : &Catalog.VersusLevel); }
 	const FString& Id = bMap ? View.Map : (bMode ? View.Mode : View.Difficulty);
 	for (const FBSMenuChoice& C : All)
 	{
@@ -500,8 +511,14 @@ void FBSMenuOnline::BuildTeam(TArray<FBSMenuItem>& Out) const
 		Out.Add(Make(TEXT("unready"), FString(IsWaiting(TEXT("unready")) ? TEXT("L'hôte est prévenu…") : TEXT("Changer de héros")), EBSMenuItemKind::Button, {X, 948.f, W, 62.f}));
 		return;
 	}
-	for (const FBSMenuOnlinePlayer& P : View.Players)
+	TArray<const FBSMenuOnlinePlayer*> Seated; // de haut en bas, comme à l'écran
+	for (const int32 Rest : {1, 0})
 	{
+		for (const FBSMenuOnlinePlayer& P : View.Players) { if (IsVersus() ? P.Slot % 2 == Rest : Rest == 1) { Seated.Add(&P); } }
+	}
+	for (const FBSMenuOnlinePlayer* Who : Seated)
+	{
+		const FBSMenuOnlinePlayer& P = *Who;
 		// Ligne d'un joueur : l'hôte peut le retirer
 		if (P.Slot == View.MySlot || P.Slot > View.MaxPlayers || KickSlots.Contains(P.Slot)) { continue; }
 		FBSMenuItem Line = Make(TEXT(""), FString(), EBSMenuItemKind::Custom, SlotRect(P.Slot));
@@ -511,6 +528,7 @@ void FBSMenuOnline::BuildTeam(TArray<FBSMenuItem>& Out) const
 	const TArray<FString> Rows = {FString(TEXT("mode")), FString(TEXT("difficulty")), FString(TEXT("map"))};
 	for (int32 I = 0; I < Rows.Num(); ++I)
 	{
+		if (I > 0 && IsVersus()) { break; } // la difficulté et la carte vont avec le mode : dites, pas proposées
 		FBSMenuItem Row = Make(*Rows[I], T(FString(TEXT("menu.")) + Rows[I]), EBSMenuItemKind::Option, {X, 566.f + 50.f * static_cast<float>(I), W, 48.f});
 		const FBSMenuChoice* Now = Chosen(Rows[I]);
 		Row.Value = Now != nullptr ? Now->Label : FString();
@@ -1293,6 +1311,13 @@ FBSMenuRect FBSMenuOnline::SlotRect(int32 Slot) const
 {
 	constexpr float Gap = 8.f;
 	const float W = BSMenuHeroStage::SetupWidth(Width);
+	if (IsVersus())
+	{
+		// Chacun à côté de son allié : J1 et J3, « contre », J2 et J4
+		const int32 Row = Slot > 4 ? Slot - 1 : (Slot % 2 != 0 ? Slot / 2 : 1 + Slot / 2);
+		constexpr float H = (366.f - 2.f * Gap - BSMenuOnlineDetail::VersusGap) / 4.f;
+		return {Width - 72.f - W, 144.f + (H + Gap) * static_cast<float>(Row) + (Row > 1 ? BSMenuOnlineDetail::VersusGap - Gap : 0.f), W, H};
+	}
 	const float RowH = (366.f - Gap * static_cast<float>(View.MaxPlayers - 1)) / static_cast<float>(FMath::Max(View.MaxPlayers, 4));
 	return {Width - 72.f - W, 144.f + (RowH + Gap) * static_cast<float>(Slot - 1), W, RowH};
 }
@@ -1308,7 +1333,7 @@ void FBSMenuOnline::PaintSlot(IBSMenuCanvas& C, const FBSMenuRect& R, int32 Slot
 		C.Box(R, InkGround.WithA(0.4f));
 		C.Frame(R, 1.f, Steel.WithA(0.12f));
 		C.Text(R.X + 24.f, Mid + 7.f, SlotTag(Slot), BSMenuDraw::Number(22.f, Dim.WithA(0.7f)));
-		C.Text(R.X + R.H + 24.f, Mid + 7.f, FString(TEXT("Place libre")), BSMenuDraw::Body(22.f, Dim));
+		C.Text(R.X + R.H + 24.f, Mid + 7.f, FString(IsVersus() ? TEXT("Place libre, tenue par un bot") : TEXT("Place libre")), BSMenuDraw::Body(22.f, Dim));
 		return;
 	}
 	const bool bLocked = P->bReady || Slot == 1 || View.Stage == EBSMenuOnlineStage::Loading; // lancé : plus personne ne choisit
@@ -1429,7 +1454,7 @@ void FBSMenuOnline::PaintTeam(IBSMenuCanvas& C) const
 	const FBSMenuLayer Layer(C, A, 40.f * (1.f - A));
 	const float W = BSMenuHeroStage::SetupWidth(C.Width());
 	const float X = C.Width() - 72.f - W;
-	C.Text(X, 118.f, FString(TEXT("L'équipe")), BSMenuDraw::Title(52.f));
+	C.Text(X, 118.f, FString(IsVersus() ? TEXT("Les deux camps") : TEXT("L'équipe")), BSMenuDraw::Title(52.f));
 	FString Count = FString::FromInt(View.Players.Num()) + FString(TEXT(" / ")) + FString::FromInt(View.MaxPlayers);
 	C.Text(X + W, 116.f, Count, BSMenuDraw::Number(28.f, Soft).Aligned(EBSMenuAlign::Right));
 	if (View.bHost && !IsAlone() && View.Notice.Key == FString(TEXT("status.back_in_lobby")))
@@ -1446,9 +1471,10 @@ void FBSMenuOnline::PaintTeam(IBSMenuCanvas& C) const
 	{
 		PaintSlot(C, SlotRect(Slot), Slot);
 	}
+	if (IsVersus()) { BSMenuDraw::Section(C, X, SlotRect(2).Y - 14.f, W, FString(TEXT("Contre"))); }
 	BSMenuDraw::Section(C, X, 550.f, W, FString(TEXT("La partie")));
 	const TArray<FString> Rows = {FString(TEXT("mode")), FString(TEXT("difficulty")), FString(TEXT("map"))};
-	FString Row = TEXT("map");
+	FString Row = IsVersus() ? TEXT("mode") : TEXT("map"); // au Débordement, qui joue avec qui passe d'abord
 	for (int32 I = 0; I < Rows.Num(); ++I)
 	{
 		if (Page.FocusId() == Rows[I]) { Row = Rows[I]; }

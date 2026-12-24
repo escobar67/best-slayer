@@ -256,7 +256,6 @@ namespace BSNetTestKit
 			}
 		}
 		virtual void SetAbsent(int32 Slot, bool bAbsent) override { if (FHeroNow* H = Hero(Slot)) { H->bAbsent = bAbsent; } }
-		virtual bool ReliefFrame(int32 Slot, FBSNetInputFrame& Out) override { Out.Move = FVector2D(1.0, 0.0); return true; }
 		virtual void LeaveMatch(int32 Slot) override
 		{
 			++Left;
@@ -452,6 +451,7 @@ namespace BSNetTestKit
 		virtual void SpawnReplica(int32 Id, const FBSNetEvent& Create, bool bLive) override
 		{
 			Alive.Add(Id);
+			LookSeen = Create.IntAt(8); // le champ que lit FBSNetGuestWorld::MakeFoe
 			LiveSpawns += bLive ? 1 : 0;
 			QuietSpawns += bLive ? 0 : 1;
 		}
@@ -474,6 +474,7 @@ namespace BSNetTestKit
 		virtual void HeroAct(int32 HeroSlot, EBSNetHeroAct Act, const FBSNetValue& Arg) override { if (Act == EBSNetHeroAct::Overflow) { OverflowXp += Arg.I; } }
 		virtual void HeroLeft(int32 HeroSlot) override {}
 		virtual void ShowHit(const FBSNetHit& Hit) override {}
+		int32 LookSeen = 0;
 		FBSNetStatus Status;
 		/** Attaque de boss annoncée, et sa durée. */
 		FString BossAttack;
@@ -678,10 +679,12 @@ namespace BSNetTestKit
 				return true;
 			}, 20.0);
 		}
+		/** Teinte et carrure tirées par l'hôte pour le prochain ennemi (ABSEnemyBase::LookId). */
+		static constexpr int32 LookSent = -170411;
 		int32 Spawn()
 		{
 			FBSNetEvent E(EBSNetEvent::Enemy);
-			E.Int(0).Int(1).Vec(FVector(2.0, 0.0, 2.0)).Num(100.0).Flag(false).Text(FString()).Text(FString()).Num(1.0).Int(0);
+			E.Int(0).Int(1).Vec(FVector(2.0, 0.0, 2.0)).Num(100.0).Flag(false).Text(FString()).Text(FString()).Num(1.0).Int(LookSent);
 			const int32 Id = Host.Session.World()->Announce(E);
 			Host.Game.Enemies.Add(Id);
 			return Id;

@@ -20,7 +20,7 @@
 #include "Match/BSMatchPlayerController.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Paths.h"
-#include "Progression/BSProgressionSubsystem.h"
+#include "Progression/BSRunProgression.h"
 #include "PvP/BSPvpDirector.h"
 #include "PvP/BSPvpEndStage.h"
 #include "PvP/BSPvpFanalActor.h"
@@ -173,7 +173,7 @@ void UBSPvpHudWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuT
 	Vitals->SetComfort(Data->Options.bReduceMotion);
 	Band = MakeUnique<FBSPvpOfferBand>(Data->Band, Data->Catalog.Texts);
 	Band->SetComfort(Data->Options.bReduceMotion);
-	Smithy = MakeUnique<FBSPvpForgeBand>(Data->Catalog.Texts, InDirector ? InDirector->Forges().GetConfig().AgainS : 0.3f);
+	Smithy = MakeUnique<FBSPvpForgeBand>(Data->Catalog.Texts, InDirector ? InDirector->Desk().ForgeConfig().AgainS : 0.3f);
 	Smithy->SetComfort(Data->Options.bReduceMotion);
 }
 
@@ -314,11 +314,10 @@ void UBSPvpHudWidget::SayRefusal(const FString& Key)
 
 void UBSPvpHudWidget::OpenForge()
 {
-	FBSPvpForge& Forges = Director->Forges();
-	const int32 Mine = Director->LocalSlot;
-	if (!Forges.AccessOf(Mine).IsOpen())
+	IBSPvpDesk& Desk = Director->Desk();
+	if (!Desk.ForgeAccess().IsOpen())
 	{
-		const FString Why = Forges.WhyShut(Mine);
+		const FString Why = Desk.WhyForgeShut();
 		if (!Why.IsEmpty())
 		{
 			SayRefusal(Why);
@@ -327,16 +326,16 @@ void UBSPvpHudWidget::OpenForge()
 		return;
 	}
 	FBSForgeSheet Sheet;
-	if (!Forges.SheetOf(Mine, Sheet))
+	if (!Desk.ForgeSheet(Sheet))
 	{
 		SayRefusal(TEXT("pvp.forge.nothing"));
 		return;
 	}
 	CloseBand();
 	Hud->OpenMenu(false);
-	Smithy->SetAgain(Forges.GetConfig().AgainS);
+	Smithy->SetAgain(Desk.ForgeConfig().AgainS);
 	Smithy->Open(Sheet);
-	ForgeStamp = Forges.StampOf(Mine);
+	ForgeStamp = Desk.ForgeStamp();
 }
 
 void UBSPvpHudWidget::CloseForge()
@@ -383,34 +382,41 @@ bool UBSPvpHudWidget::TakeForgeKey(const FKey& Key, bool bRepeat)
 
 void UBSPvpHudWidget::TickForge(float Dt)
 {
-	FBSPvpForge& Forges = Director->Forges();
-	const int32 Mine = Director->LocalSlot;
-	const FBSPvpForgeConfig& Cfg = Forges.GetConfig();
+	IBSPvpDesk& Desk = Director->Desk();
+	const FBSPvpForgeConfig& Cfg = Desk.ForgeConfig();
 	// Un achat vient de passer à portée : un son discret, jamais en rafale quand le héros passe d'une moitié à l'autre
 	ChimeIn -= Dt;
 	EscapeIn = FMath::Max(EscapeIn - Dt, 0.f);
-	const bool bWorth = Forges.IsWorthOpening();
+	const bool bWorth = Desk.IsForgeWorthOpening();
 	if (bWorth && !bWasWorth && ChimeIn <= 0.f)
 	{
 		ChimeIn = Cfg.ChimeEveryS;
 		UBSAudioSubsystem::Cue(this, TEXT("forge.ready"), FVector::ZeroVector, FString(), false, false);
 	}
 	bWasWorth = bWorth;
-	const int32 Stamp = Forges.StampOf(Mine);
+	const int32 Stamp = Desk.ForgeStamp();
 	FBSForgeSheet Sheet;
 	ArtIn -= Dt;
-	if (ArtIn <= 0.f && ArtStamp != Stamp && Textures && Forges.SheetOf(Mine, Sheet))
+	if (ArtIn <= 0.f && ArtStamp != Stamp && Textures && Desk.ForgeSheet(Sheet))
 	{
 		// Les images se lisent avant l'ouverture, même sans rien pouvoir payer ; une fiche par seconde au plus, quand l'or pleut
 		ArtStamp = Stamp;
 		ArtIn = 1.f;
 		for (const FString& Art : FBSPvpForgeBand::ArtOf(Sheet)) { Textures->LoadAhead(Art); }
 	}
+	const auto Settle = [this](EBSPvpAnswer Answer)
+	{
+		bBuyWaits = Answer == EBSPvpAnswer::Waiting;
+		if (!Smithy->IsOpen()) { return; }
+		if (Answer == EBSPvpAnswer::Done) { Smithy->NoteBought(); }
+		else if (Answer == EBSPvpAnswer::Denied) { Smithy->NoteDenied(); }
+	};
+	if (const EBSPvpAnswer Back = Desk.TakeBuyAnswer(); Back != EBSPvpAnswer::None) { Settle(Back); }
 	if (Smithy->IsOpen())
 	{
-		if (!Forges.AccessOf(Mine).IsOpen())
+		if (!Desk.ForgeAccess().IsOpen())
 		{
-			const FString Why = Forges.WhyShut(Mine);
+			const FString Why = Desk.WhyForgeShut();
 			if (!Why.IsEmpty()) { SayRefusal(Why); }
 			CloseForge();
 		}
@@ -418,14 +424,10 @@ void UBSPvpHudWidget::TickForge(float Dt)
 		{
 			Smithy->Tick(Dt);
 			const FString Want = Smithy->TakeAsk();
-			if (!Want.IsEmpty())
+			if (!Want.IsEmpty() && !bBuyWaits) { Settle(Desk.Buy(Want)); }
+			if (ForgeStamp != Desk.ForgeStamp() && Desk.ForgeSheet(Sheet))
 			{
-				if (Forges.Ask(Mine, Want) == EBSForgeRefusal::None) { Smithy->NoteBought(); }
-				else { Smithy->NoteDenied(); }
-			}
-			if (ForgeStamp != Forges.StampOf(Mine) && Forges.SheetOf(Mine, Sheet))
-			{
-				ForgeStamp = Forges.StampOf(Mine);
+				ForgeStamp = Desk.ForgeStamp();
 				Smithy->Refresh(Sheet);
 			}
 		}
@@ -435,30 +437,12 @@ void UBSPvpHudWidget::TickForge(float Dt)
 
 // --- Bande de cartes ------------------------------------------------------------------------------------------------
 
-FBSRunProgression* UBSPvpHudWidget::Offers(int32& OutSlot) const
-{
-	UBSProgressionSubsystem* Progress = GetWorld() ? GetWorld()->GetSubsystem<UBSProgressionSubsystem>() : nullptr;
-	if (!Progress || !Progress->IsRunning())
-	{
-		return nullptr;
-	}
-	OutSlot = Progress->LocalSlot;
-	return Progress->GetRun();
-}
-
 void UBSPvpHudWidget::OpenBand(bool bContinuing)
 {
-	int32 Mine = 0;
-	FBSRunProgression* Run = Offers(Mine);
-	const TArray<int32> Reserve = Run ? Run->Offers().Queue(Mine) : TArray<int32>();
+	IBSPvpDesk& Desk = Director->Desk();
+	const int32 First = Desk.NextOffer();
 	FBSPvpBandOffer Next;
-	if (Reserve.Num() == 0 || !ReadOffer)
-	{
-		CloseBand();
-		return;
-	}
-	Run->RefreshOffer(Mine, Reserve[0]); // un objet arrivé au maximum entre-temps laisse sa place
-	if (!ReadOffer(Reserve[0], Next) || Next.Cards.Num() == 0)
+	if (First == 0 || !ReadOffer || !ReadOffer(First, Next) || Next.Cards.Num() == 0)
 	{
 		CloseBand();
 		return;
@@ -466,7 +450,7 @@ void UBSPvpHudWidget::OpenBand(bool bContinuing)
 	Hud->OpenMenu(false);
 	CloseForge();
 	Band->Open(Next, bContinuing);
-	Band->SetWaiting(Reserve.Num() - 1);
+	Band->SetWaiting(FMath::Max(Desk.OfferCount() - 1, 0));
 	HoldStick(true);
 }
 
@@ -509,9 +493,8 @@ void UBSPvpHudWidget::ReleaseKey(const FKey& Key)
 
 void UBSPvpHudWidget::TickBand(const FBSPvpFighter& Me, float Dt)
 {
-	int32 Mine = 0;
-	FBSRunProgression* Run = Offers(Mine);
-	const int32 Count = Run ? Run->Offers().OpenCount(Mine) : 0;
+	IBSPvpDesk& Desk = Director->Desk();
+	const int32 Count = Desk.OfferCount();
 	DownFor = Me.bDown ? DownFor + Dt : 0.f;
 	bDownOpened = bDownOpened && Me.bDown;
 	if (Me.bDown && !bDownOpened && DownFor >= Data->Band.DownOpenS && !bQuitAsk)
@@ -520,27 +503,38 @@ void UBSPvpHudWidget::TickBand(const FBSPvpFighter& Me, float Dt)
 		bDownOpened = true;
 		if (Count > 0 && !Band->IsOpen()) { OpenBand(false); }
 	}
+	if (AskedOffer != 0)
+	{
+		if (const EBSPvpAnswer Back = Desk.TakeOfferAnswer(); Back != EBSPvpAnswer::None) { SettleOffer(Back); }
+	}
+	else if (Band->IsOpen() && !Desk.HasOffer(Band->GetOffer().Id)) { OpenBand(true); } // reprise d'une liaison : elle a pu partir entre-temps
 	if (Band->IsOpen())
 	{
 		const APlayerController* PC = GetOwningPlayer();
 		Band->SetWaiting(FMath::Max(Count - 1, 0));
-		Band->Tick(Dt, PC ? PC->GetInputAnalogKeyState(EKeys::Gamepad_RightX) : 0.f, bQuitAsk);
+		Band->Tick(Dt, PC ? PC->GetInputAnalogKeyState(EKeys::Gamepad_RightX) : 0.f, bQuitAsk || AskedOffer != 0);
 		const FBSPvpOfferBand::FAsk Asked = Band->TakeAsk();
 		const int32 Id = Band->GetOffer().Id;
-		if (Asked.Take >= 0 && Run)
+		if (AskedOffer == 0 && (Asked.Take >= 0 || Asked.bReroll))
 		{
-			const FBSOfferAnswer Answer = Run->Choose(Mine, Id, Asked.Take);
-			if (!Answer.IsOk()) { UE_LOG(LogBestSlayer, Warning, TEXT("PvP : carte %d de l'offre %d refusée (%d)"), Asked.Take, Id, static_cast<int32>(Answer.Refusal)); }
-			OpenBand(true);
-		}
-		else if (Asked.bReroll && Run)
-		{
-			FBSPvpBandOffer Fresh;
-			if (Run->Reroll(Mine, Id) == EBSOfferRefusal::None && ReadOffer && ReadOffer(Id, Fresh)) { Band->Replace(Fresh); }
-			else { Band->DenyReroll(); }
+			AskedOffer = Id;
+			bAskedReroll = Asked.Take < 0;
+			SettleOffer(bAskedReroll ? Desk.Reroll(Id) : Desk.Choose(Id, Asked.Take));
 		}
 	}
 	for (const FString& Id : Band->TakeSounds()) { UBSAudioSubsystem::Cue(this, Id, FVector::ZeroVector, FString(), false, false); }
+}
+
+void UBSPvpHudWidget::SettleOffer(EBSPvpAnswer Answer)
+{
+	if (Answer == EBSPvpAnswer::Waiting) { return; }
+	const int32 Id = AskedOffer;
+	AskedOffer = 0;
+	if (!Band->IsOpen() || Band->GetOffer().Id != Id) { return; } // refermée ou passée à la suite pendant l'attente
+	FBSPvpBandOffer Fresh;
+	if (!bAskedReroll) { OpenBand(true); }
+	else if (Answer == EBSPvpAnswer::Done && ReadOffer && ReadOffer(Id, Fresh)) { Band->Replace(Fresh); }
+	else { Band->DenyReroll(); }
 }
 
 // --- Question d'abandon ---------------------------------------------------------------------------------------------
@@ -710,31 +704,24 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 		Out.SinceAttackS = Rig->SinceAttack();
 		Out.bAimed = !Me.bDown && IsFoeAimed(*Rig);
 	}
-	if (const UBSProgressionSubsystem* Progress = GetWorld()->GetSubsystem<UBSProgressionSubsystem>())
+	IBSPvpDesk& Desk = Director->Desk();
+	if (const FBSPlayerProgress* P = Desk.Player())
 	{
-		const FBSRunProgression* Run = Progress->GetRun();
-		if (const FBSPlayerProgress* P = Run ? Run->Player(Me.Slot) : nullptr)
+		Out.Level = P->Level;
+		Out.XpShare = FMath::Clamp(static_cast<float>(P->Xp) / static_cast<float>(FMath::Max(Desk.XpNeeded(), 1)), 0.f, 1.f);
+		for (const auto& Kind : BSPvpScreensImpl::PurseKinds)
 		{
-			Out.Level = P->Level;
-			Out.XpShare = FMath::Clamp(static_cast<float>(P->Xp) / static_cast<float>(FMath::Max(Run->XpNeeded(Me.Slot), 1)), 0.f, 1.f);
+			if (Smithy->IsOpen()) { break; }   // la bande porte déjà la bourse
+			const int32 Held = P->Wallet.Amount(Kind[0]);
+			if (Held > 0 || FCString::Strcmp(Kind[0], TEXT("sap")) != 0) { Out.Purse.Add(FBSPvpPurse{Kind[1], Held}); }
 		}
-		if (const FBSPlayerProgress* P = Run ? Run->Player(Me.Slot) : nullptr)
-		{
-			for (const auto& Kind : BSPvpScreensImpl::PurseKinds)
-			{
-				if (Smithy->IsOpen()) { break; }   // la bande porte déjà la bourse
-				const int32 Held = P->Wallet.Amount(Kind[0]);
-				if (Held > 0 || FCString::Strcmp(Kind[0], TEXT("sap")) != 0) { Out.Purse.Add(FBSPvpPurse{Kind[1], Held}); }
-			}
-		}
-		Out.Offers = Run && !Band->IsOpen() ? Run->Offers().OpenCount(Me.Slot) : 0;
 	}
+	Out.Offers = Band->IsOpen() ? 0 : Desk.OfferCount();
 	Out.OfferKey = BSPvpScreensImpl::KeyName(TEXT("open_offer"), bPad, bPad ? TEXT("LB") : TEXT("C"));
 	Band->TakeKey = Out.OfferKey;
-	FBSPvpForge& Forges = Director->Forges();
-	Out.bForge = Forges.IsWorthOpening() && !Band->IsOpen() && !Smithy->IsOpen();
+	Out.bForge = Desk.IsForgeWorthOpening() && !Band->IsOpen() && !Smithy->IsOpen();
 	Out.bForgeOpen = Smithy->IsOpen();
-	Out.bForgeShut = !Forges.AccessOf(Me.Slot).IsOpen();
+	Out.bForgeShut = !Desk.ForgeAccess().IsOpen();
 	Out.ForgeKey = BSPvpScreensImpl::KeyName(TEXT("interact"), bPad, bPad ? TEXT("X") : TEXT("F"));
 	Smithy->BuyKey = Out.ForgeKey;
 	Smithy->bPageKeys = !BSPvpScreensImpl::IsHeroKey(bPad ? EKeys::Gamepad_DPad_Left : EKeys::Left) && !BSPvpScreensImpl::IsHeroKey(bPad ? EKeys::Gamepad_DPad_Right : EKeys::Right);

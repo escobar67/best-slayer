@@ -1,6 +1,7 @@
 #include "Net/BSNetGuestRunWidget.h"
 
 #include "../UI/Menus/BSMenuSlateCanvas.h"
+#include "BSNetOfferCards.h"
 #include "BestSlayer.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
@@ -36,33 +37,6 @@ namespace BSNetGuestRunImpl
 	constexpr float DownBeforeOffersS = 0.8f;
 	constexpr float SheetFadeS = 0.12f;
 	constexpr float SheetRefreshS = 0.2f;
-
-	void Cut(const FString& Text, TCHAR Sep, TArray<FString>& Out)
-	{
-		const TCHAR* Chars = *Text;
-		int32 From = 0;
-		for (int32 I = 0; I <= Text.Len(); ++I)
-		{
-			if (I < Text.Len() && Chars[I] != Sep) { continue; }
-			if (I > From) { Out.Add(Text.Mid(From, I - From)); }
-			From = I + 1;
-		}
-	}
-
-	FBSOfferCard CardOf(const FBSItemDef& Item, const FBSPlayerProgress& Mine)
-	{
-		FBSOfferCard C;
-		C.Id = Item.Id;
-		C.Name = Item.Name;
-		C.Rarity = static_cast<EBSRarity>(FMath::Max(Item.RarityRank(), 0));
-		Cut(Item.Description, TEXT('\n'), C.EffectLines);
-		for (const FBSItemStat& Line : Item.Stats) { Cut(Line.Key, TEXT('_'), C.Tokens); }
-		Cut(Item.Special, TEXT('_'), C.Tokens);
-		C.KitPiece = Item.Kit;
-		C.bHeroAugment = !Item.Hero.IsEmpty();
-		C.Owned = Mine.Inventory.Count(Item.Id);
-		return C;
-	}
 
 	FBSMenuColor Tint(const FLinearColor& C)
 	{
@@ -184,7 +158,13 @@ void UBSNetGuestRunWidget::HandleCardsNeeded(EBSOfferKind Kind, int32 Level)
 	bCardsWanted = true;
 	ShownOffer.Clear();
 	// L'écran vient d'ouvrir ce rang : plus rien ne passe devant. Avant, un boss passe devant, dans sa file comme ici
-	if (FBSNetGuestWorld* World = Guest()) { World->PinOffer(BSNetGuestScreens::NextOffer(World->GetBoard().Offers, World->GetAskedOffer())); }
+	FBSNetGuestWorld* World = Guest();
+	if (!World) { return; }
+	const int32 Next = BSNetGuestScreens::NextOffer(World->GetBoard().Offers, World->GetAskedOffer());
+	World->PinOffer(Next);
+	// Une carte refusée revient en fin de file ici, mais en tête chez l'hôte : le titre suit l'offre montrée, pas la file
+	const FBSNetOffer* Shows = World->GetBoard().Offers.FindByPredicate([Next](const FBSNetOffer& O) { return O.Id == Next; });
+	if (Shows && Offer.IsValid()) { Offer->Retitle(Shows->bBoss, Shows->Level); }
 }
 
 void UBSNetGuestRunWidget::HandleOpen(bool bOpen)
@@ -226,8 +206,9 @@ void UBSNetGuestRunWidget::ShowCards(FBSNetGuestWorld& World)
 	for (const FBSNetCard& Card : First.Cards)
 	{
 		Shown.Add(World.ItemOf(Card));
-		Cards.Add(BSNetGuestRunImpl::CardOf(Shown.Last(), World.GetMine()));
+		Cards.Add(BSNetOfferCards::CardOf(Shown.Last(), World.GetMine()));
 	}
+	Offer->Retitle(First.bBoss, First.Level);
 	Offer->SetCards(Cards);
 	if (bNew) { World.TellOfferShown(true); }
 }

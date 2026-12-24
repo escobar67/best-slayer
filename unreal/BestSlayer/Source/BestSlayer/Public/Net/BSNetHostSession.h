@@ -53,11 +53,9 @@ public:
 	virtual TArray<FString> Mutators() const = 0;
 	/** Gestes d'un invité pour ce tick (0 à 2 trames ; bHold : le héros attend sur place). */
 	virtual void SubmitInput(int32 Slot, const FBSNetHostInputs& Inputs) = 0;
-	/** Coop : héros coupé, immobile et invulnérable pendant le délai de grâce. */
+	/** Joueur coupé, pendant le délai de grâce. Coop : son héros est immobile et invulnérable ; Débordement : un bot le mène. */
 	virtual void SetAbsent(int32 Slot, bool bAbsent) = 0;
-	/** Débordement : trame du bot qui tient la place d'un joueur coupé ; faux sans bot. */
-	virtual bool ReliefFrame(int32 Slot, FBSNetInputFrame& Out) = 0;
-	/** Le joueur ne reviendra pas : son héros quitte la partie. */
+	/** Le joueur ne reviendra pas. Coop : son héros quitte la partie ; Débordement : un bot garde sa place. */
 	virtual void LeaveMatch(int32 Slot) = 0;
 
 	/** Relève le monde pour cet instantané ; les changements d'entités sont déjà passés par le réplicateur. */
@@ -248,6 +246,8 @@ private:
 	void SendSlotStates(int64 Tick);
 	void SendMarks();
 	void BroadcastSignal(const FBSNetSignal& Signal);
+	/** Ces deux joueurs se montrent des points : la même équipe. */
+	bool ShareSignals(int32 A, int32 B) const;
 	void ClearMatch();
 
 	IBSNetTransport& Link;

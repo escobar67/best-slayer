@@ -29,6 +29,8 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Cartes") void EnqueueLevelOffer(int32 Level);
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Cartes") void EnqueueBossOffer();
+	/** Titre de l'offre ouverte, quand celle montrée n'est pas celle de la file (invité en ligne). */
+	void Retitle(bool bBoss, int32 Level) { Queue.Retitle(bBoss ? EBSOfferKind::Boss : EBSOfferKind::Level, Level); }
 	/** Cartes de l'offre ouverte (ignoré si aucune offre n'est ouverte). */
 	void SetCards(const TArray<FBSOfferCard>& Cards);
 	/** Fin de partie pendant une offre : tout est abandonné, l'écran se ferme sans choix. */

@@ -6,6 +6,7 @@
 #include "PvP/BSPvpBotPilot.h"
 #include "PvP/BSPvpDuel.h"
 #include "PvP/BSPvpMatchState.h"
+#include "PvP/BSPvpMirror.h"
 #include "PvP/BSPvpWavePacer.h"
 
 /** Un héros de la partie, relevé par l'acteur à chaque pas. */
@@ -196,38 +197,6 @@ struct BESTSLAYER_API FBSPvpMatchSetup
 	float ClockOffsetS = 0.f;
 };
 
-/** Aperçu d'une partie pour le réseau (champs de `pvp_state_codec.gd`) : valeurs simples, sans pointeur. */
-struct BESTSLAYER_API FBSPvpNetState
-{
-	struct FTeam
-	{
-		float FanalHp = 0.f;
-		float FanalMax = 0.f;
-		float WeightedAlive = 0.f;
-		float Rancune = 0.f;
-		int32 Wave = 0;
-		TArray<FBSPvpCurse> Curses;
-		TArray<EBSPvpRefusal> Menu;
-	};
-	float Clock = 0.f;
-	int32 Wave = 0;
-	float Threshold = 0.f;
-	bool bSudden = false;
-	bool bFinished = false;
-	bool bBreachOpen = false;
-	bool bBreachWarn = false;
-	int32 BreachIndex = -1;
-	float BreachLeft = 0.f;
-	int32 NextBoss = -1;
-	FTeam Teams[2];
-	bool bBossAlive = false;
-	float BossHp = 0.f;
-	float BossMaxHp = 0.f;
-	float BossDamage[2] = {0.f, 0.f};
-	EBSPvpWinner Winner = EBSPvpWinner::Nul;
-	FString Reason;
-};
-
 /**
  * Une partie de Débordement, en logique pure (portage de `debordement_director.gd`, `centre_boss.gd` et des règles de
  * `fanal.gd` et `poisoned_gift.gd` ; GDD multijoueur-pvp.md D2, D3, D5). Serveur seul. L'acteur relève les héros, appelle
@@ -318,8 +287,28 @@ public:
 	FVector2D RespawnPoint(int32 Slot) const;
 	bool IsDefended(EBSPvpTeam Team) const;
 	int32 TeamCount(EBSPvpTeam Team) const;
-	FBSPvpNetState NetState() const;
 	const FBSPvpMatchSetup& GetSetup() const { return Setup; }
+
+	// Partie en ligne (BSPvpMirror.cpp)
+	/** Hôte : l'état à montrer aux invités, au tick Tick. */
+	FBSPvpMirrorState ReadMirror(int64 Tick) const;
+	/** Cet évènement se raconte aux invités ; les autres se lisent dans l'état, les monstres et les héros. */
+	static bool IsTold(EBSPvpEventType Type);
+	/** Invité : suit la partie de l'hôte. Dès le premier appel, plus aucune règle ne se joue ici. */
+	void FollowMirror(const FBSPvpMirrorState& Told);
+	/** Invité : amène l'horloge au tick affiché ; annonce lui-même les Brèches. */
+	void GlideTo(double Tick);
+	/** Les Brèches sont-elles ouvertes à ce tick de l'hôte ? Sert au héros prédit, en avance sur ce qui est affiché. */
+	bool BreachOpenAt(double Tick) const;
+	/** Invité : évènement raconté par l'hôte, rendu par TakeEvents. */
+	void HearFact(const FBSPvpEvent& Fact);
+	/** Invité : monstres vus, pour les flèches et les noms. */
+	void ShowMonsters(const TArray<FBSPvpMonster>& Seen);
+	/** Invité : demandes d'envoi à porter à l'hôte. */
+	TArray<FBSPvpAsk> TakeAsks();
+	bool IsMirror() const { return bMirror; }
+	/** Un joueur parti laisse sa place à un bot, ou la reprend : l'IA d'envoi suit. */
+	void SetAutoSend(EBSPvpTeam Team, bool bAuto) { Setup.bAutoSend[BSPvpTeams::Index(Team)] = bAuto; }
 
 	/** Photographie pour les pilotes des bots ; identifiants : monstre = Id, héros = HeroIdBase + emplacement. */
 	FBSPvpSensed Sense(const FVector2D& BossAt, float BossRadiusM) const;
@@ -432,4 +421,14 @@ private:
 	EBSPvpWinner BossLast = EBSPvpWinner::Nul;
 	TArray<int32> BossSlots;
 	int32 AddsCalled = 0;
+
+	static constexpr int32 TickHz = 60;
+	double MirrorClockAt(double Tick) const;
+	bool bMirror = false;
+	bool bGlided = false;
+	int64 MirrorTick = 0;
+	double MirrorClock = 0.0;
+	float MirrorWeight[2] = {0.f, 0.f};
+	TArray<FBSPvpMirrorState::FLine> MirrorMenu[2];
+	TArray<FBSPvpAsk> Asks;
 };

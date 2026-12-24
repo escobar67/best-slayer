@@ -85,6 +85,8 @@ void ABSPvpGameMode::InitGame(const FString& MapName, const FString& Options, FS
 	if (Heroes.Contains(Hero)) { LocalHero = Hero; }
 	if (bAuto && Playing.Num() == 0) { Playing = {LocalHero, BSPvpLobbyModel::Random(), BSPvpLobbyModel::Random(), BSPvpLobbyModel::Random()}; }
 	bDirect = Playing.Num() == 4;
+	Humans = UGameplayStatics::ParseOption(Options, TEXT("BSPvpHumans"));
+	HumanSlot = FCString::Atoi(*UGameplayStatics::ParseOption(Options, TEXT("BSPvpSlot")));
 	MatchSeed = FCString::Atoi(*Choice(Options, TEXT("BSSeed")));
 	if (MatchSeed == 0) { MatchSeed = static_cast<int64>(GetTypeHash(FDateTime::Now().GetTicks()) & 0x7fffffff) | 1; }
 	ClockOffset = FMath::Max(FCString::Atof(*Choice(Options, TEXT("BSPvpClock"))), 0.f);
@@ -143,8 +145,19 @@ void ABSPvpGameMode::StartPlay()
 	if (!Vfx || Vfx->GetInt() != 0) { World->SpawnActor<ABSVfxWorld>(ABSVfxWorld::StaticClass(), FTransform::Identity); }
 	World->SpawnActor<ABSCombatFx>(ABSCombatFx::StaticClass(), FTransform::Identity);
 	World->SpawnActor<ABSMatchFx>(ABSMatchFx::StaticClass(), FTransform::Identity);
-	if (bDirect) { BeginMatch(BSPvpLobbyModel::Resolve(Playing, MatchSeed, BSMenuCatalog::HeroIds())); }
-	else { OpenLobby(); }
+	if (!bDirect)
+	{
+		OpenLobby();
+		return;
+	}
+	TArray<FBSPvpSeat> Seats = BSPvpLobbyModel::Resolve(Playing, MatchSeed, BSMenuCatalog::HeroIds());
+	if (!Humans.IsEmpty() && !BSPvpLobbyModel::Hold(Seats, Humans, HumanSlot))
+	{
+		UE_LOG(LogBestSlayer, Error, TEXT("PvP : emplacements « %s » (ici %d) illisibles"), *Humans, HumanSlot);
+		bBroken = true;
+		return;
+	}
+	BeginMatch(Seats);
 }
 
 void ABSPvpGameMode::OpenLobby()
@@ -166,7 +179,7 @@ void ABSPvpGameMode::OpenLobby()
 void ABSPvpGameMode::BeginMatch(const TArray<FBSPvpSeat>& Seats)
 {
 	UWorld* World = GetWorld();
-	ABSPvpPlayerController* Player = Cast<ABSPvpPlayerController>(World->GetFirstPlayerController());
+	ABSMatchPlayerController* Player = Cast<ABSMatchPlayerController>(World->GetFirstPlayerController());
 	if (!Player)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("PvP : aucun joueur pour la partie"));
@@ -197,9 +210,9 @@ void ABSPvpGameMode::BeginMatch(const TArray<FBSPvpSeat>& Seats)
 		bBroken = true;
 		return;
 	}
-	Player->SetPiloted(bAuto);
+	if (DrivesHero()) { Player->SetPiloted(bAuto); }
 	Player->SetViewTarget(Hero);
-	ABSPvpDirector* Lead = World->SpawnActorDeferred<ABSPvpDirector>(ABSPvpDirector::StaticClass(), FTransform(Stage.Center), this, nullptr,
+	ABSPvpDirector* Lead = World->SpawnActorDeferred<ABSPvpDirector>(LeadClass(), FTransform(Stage.Center), this, nullptr,
 		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!Lead)
 	{
@@ -211,7 +224,7 @@ void ABSPvpGameMode::BeginMatch(const TArray<FBSPvpSeat>& Seats)
 	Lead->Seed = MatchSeed;
 	Lead->Arena = Cast<ABSPvpArena>(Stage.Actor.Get());
 	Lead->LocalSlot = LocalSlot;
-	Lead->bAutoLocal = bAuto;
+	Lead->bAutoLocal = bAuto && DrivesHero();
 	Lead->ClockOffsetS = ClockOffset;
 	Lead->FinishSpawning(FTransform(Stage.Center));
 	Director = Lead;
@@ -222,6 +235,8 @@ void ABSPvpGameMode::BeginMatch(const TArray<FBSPvpSeat>& Seats)
 	if (ABSPvpHud* Hud = Screens()) { Hud->OpenMatch(*Lead); }
 	UE_LOG(LogBestSlayer, Log, TEXT("PvP : %s, graine %lld"), *BSPvpLobbyModel::Join(Playing), MatchSeed);
 }
+
+TSubclassOf<ABSPvpDirector> ABSPvpGameMode::LeadClass() const { return ABSPvpDirector::StaticClass(); }
 
 void ABSPvpGameMode::WatchLobby()
 {
@@ -269,6 +284,7 @@ void ABSPvpGameMode::WatchEnd()
 void ABSPvpGameMode::Again(bool bKeepSeats)
 {
 	bLeaving = true;
+	if (TakeLeave(false)) { return; }
 	FString Url = BSMenuTravel::VersusOptions() + TEXT("?BSPvpLobby=") + BSPvpLobbyModel::Join(Choices);
 	if (bKeepSeats) { Url += TEXT("?BSPvpSeats=") + BSPvpLobbyModel::Join(Playing); }
 	const FString Level = UGameplayStatics::GetCurrentLevelName(this, true);
@@ -286,6 +302,7 @@ void ABSPvpGameMode::Again(bool bKeepSeats)
 void ABSPvpGameMode::GoHome()
 {
 	bLeaving = true;
+	if (TakeLeave(true)) { return; }
 	if (Choices.Num() == 4) { BSPvpGameModeImpl::LastChoices() = Choices; }
 	const bool bFailed = bBroken || (Director && !Director->GetFailure().IsEmpty());
 	if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>())

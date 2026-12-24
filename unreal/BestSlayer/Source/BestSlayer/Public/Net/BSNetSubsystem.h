@@ -114,6 +114,8 @@ public:
 	const FBSNetSignalTuning& GetSignalTuning() const { return SignalTuning; }
 	/** Nom du joueur, même juste après son départ ; « J2 » s'il n'en a pas. */
 	FString NameOf(int32 Slot) const;
+	/** Ce joueur est dans mon équipe : tous en coop, l'autre emplacement de mon camp au Débordement. */
+	bool IsMate(int32 Slot) const;
 	/** Joueur coupé en pleine partie, dont la place attend. */
 	bool IsAway(int32 Slot) const;
 	/** Nom choisi par ce joueur ; vide s'il n'en a pas, ou hors ligne. */
@@ -137,6 +139,8 @@ public:
 	virtual void GuestSessionOver(bool bPlayed) override;
 	virtual void KeepTicket(const FBSNetTicket* Ticket) override;
 	virtual void ShowTeamSignal(const FBSNetSignal& Signal) override;
+	/** Débordement quitté par le joueur : fait à la prochaine image, la partie est encore en train de parler. */
+	virtual void LeaveGuestMatch() override { bQuitDue = true; }
 
 private:
 	bool EnsureData();
@@ -222,6 +226,7 @@ private:
 
 	/** Arène à ouvrir dès qu'aucun autre départ n'est en cours. */
 	bool bArenaDue = false;
+	bool bQuitDue = false;
 	/** Le départ de l'accueil vers l'arène est le nôtre, pas un autre choix du joueur. */
 	bool bTravels = false;
 	FBSNetSetup DueSetup;

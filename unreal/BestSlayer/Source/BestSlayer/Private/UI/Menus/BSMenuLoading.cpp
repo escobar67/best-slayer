@@ -210,7 +210,8 @@ void FBSMenuPassage::Paint(IBSMenuCanvas& C, const FBSMenuTexts& Texts, double N
 FBSMenuLoadCard BSMenuLoading::ForLaunch(const FBSMenuCatalog& Catalog, const FBSMenuLaunch& Launch, const FString& HeroId)
 {
 	FBSMenuLoadCard Out;
-	const FBSMenuChoice* Map = Catalog.Map(Launch.Map.IsEmpty() ? Catalog.DefaultMap : Launch.Map);
+	const bool bVersus = !Launch.Mode.IsEmpty() && Launch.Mode == Catalog.Versus.Id;
+	const FBSMenuChoice* Map = bVersus ? &Catalog.VersusMap : Catalog.Map(Launch.Map.IsEmpty() ? Catalog.DefaultMap : Launch.Map);
 	Out.Art = Map && !Map->Art.IsEmpty() ? Map->Art : FString(TEXT("astral/bg_accueil.jpg"));
 	Out.Title = Map ? Map->Label : FString(TEXT("Best Slayer"));
 	const auto Add = [&Out](const FString& Part)
@@ -227,8 +228,8 @@ FBSMenuLoadCard BSMenuLoading::ForLaunch(const FBSMenuCatalog& Catalog, const FB
 	};
 	const FBSMenuHero* Hero = Catalog.Hero(HeroId);
 	Add(Hero ? Hero->Name : FString());
-	Add(LabelOf(Catalog.Modes, Launch.Mode));
-	Add(LabelOf(Catalog.Difficulties, Launch.Difficulty));
+	Add(bVersus ? Catalog.Versus.Label : LabelOf(Catalog.Modes, Launch.Mode));
+	if (!bVersus) { Add(LabelOf(Catalog.Difficulties, Launch.Difficulty)); }
 	return Out;
 }
 

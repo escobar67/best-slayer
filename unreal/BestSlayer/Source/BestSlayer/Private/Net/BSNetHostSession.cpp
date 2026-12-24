@@ -1,5 +1,6 @@
 #include "Net/BSNetHostSession.h"
 #include "Net/BSNetWire.h"
+#include "PvP/BSPvpMatchState.h"
 
 namespace BSNetHostImpl
 {
@@ -368,10 +369,7 @@ void FBSNetHostSession::OnPeerDisconnected(int32 Peer, EBSNetBye Why)
 			G->Marks.Reset();
 		}
 		PvpRewind.Forget(Slot);   // au Débordement, un bot tient sa place : ses coups sont jugés au présent
-		if (!Setup.Options.IsPvp())
-		{
-			Game.SetAbsent(Slot, true);
-		}
+		Game.SetAbsent(Slot, true);
 		Game.SetScreenOpen(Slot, false, false);
 		Game.SetScreenOpen(Slot, true, false);
 		Note(FBSNetNotice::EKind::PlayerCut, Slot, FString(TEXT("disconnected")));
@@ -471,10 +469,7 @@ void FBSNetHostSession::SendImage(int32 Slot)
 void FBSNetHostSession::ResumeGuest(int32 Slot, bool bCold)
 {
 	NewGuest(Slot).bReady = true;
-	if (!Setup.Options.IsPvp())
-	{
-		Game.SetAbsent(Slot, false);
-	}
+	Game.SetAbsent(Slot, false);
 	Link.SetLoading(Slots.PeerOf(Slot), false);
 	SendImage(Slot);
 	if (!bCold)
@@ -556,7 +551,6 @@ void FBSNetHostSession::BeginTick(int64 Tick)
 		return;
 	}
 	MatchTick = Tick;
-	const bool bPvp = Setup.Options.IsPvp();
 	BSNetHostInputRules::FTuning Tuning;
 	Tuning.JitterTicks = Config.PredictionJitterTicks;
 	Tuning.CatchupAbove = Config.CatchupAbove;
@@ -568,10 +562,6 @@ void FBSNetHostSession::BeginTick(int64 Tick)
 		{
 			FBSNetHostInputs Idle;
 			Idle.Frames.Add(FBSNetInputFrame());
-			if (bPvp)
-			{
-				Game.ReliefFrame(G.Slot, Idle.Frames[0]);
-			}
 			Game.SubmitInput(G.Slot, Idle);
 			continue;
 		}
@@ -823,11 +813,17 @@ void FBSNetHostSession::BroadcastSignal(const FBSNetSignal& Signal)
 	Signal.Write(W);
 	for (const int32 Slot : Slots.Guests())
 	{
-		if (Slot != Signal.Slot)
+		if (Slot != Signal.Slot && ShareSignals(Slot, Signal.Slot))
 		{
 			SendTo(Slot, W);
 		}
 	}
+}
+
+bool FBSNetHostSession::ShareSignals(int32 A, int32 B) const
+{
+	// Au Débordement, montrer un point à son allié ne doit rien apprendre à l'adversaire
+	return !Setup.Options.IsPvp() || BSPvpTeams::ForSlot(A) == BSPvpTeams::ForSlot(B);
 }
 
 void FBSNetHostSession::SendSignal(const FBSNetSignal& Signal)
@@ -927,7 +923,7 @@ void FBSNetHostSession::OnRequest(int32 Slot, const FBSNetRequest& R)
 		G->SignalMs = Now;
 		FBSNetSignal Theirs = R.Sig;
 		Theirs.Slot = Slot;   // jamais celui du message
-		Game.ShowSignal(Theirs);
+		if (ShareSignals(FBSNetSlots::HostSlot, Slot)) { Game.ShowSignal(Theirs); }
 		BroadcastSignal(Theirs);
 		break;
 	}

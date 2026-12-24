@@ -48,6 +48,27 @@ BS_TEST(FBSNetLaunchTest, "BestSlayer.Net.LaunchOptions")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetDuelOptionsTest, "BestSlayer.Net.DuelOptions")
+{
+	FBSNetSetup S;
+	S.Seed = 7;
+	S.MySlot = 3;
+	const TCHAR* const Heroes[4] = {TEXT("severe"), TEXT("breche"), TEXT("fantassin"), TEXT("demain_9")};
+	for (const int32 Slot : {3, 1, 4, 2})
+	{
+		FBSNetPlayer P;
+		P.Slot = Slot;
+		P.HeroId = Heroes[Slot - 1];
+		P.bBot = Slot == 2 || Slot == 4;
+		S.Players.Add(P);
+	}
+	BS_TRUE("invité", BSNetPlay::DuelOptions(S, false)
+		== FString(TEXT("game=/Script/BestSlayer.BSNetPvpGuestGameMode?BSPvpSeats=severe,breche,fantassin,demain_9?BSPvpHumans=1,3?BSPvpSlot=3?BSSeed=7")));
+	S.MySlot = 1;
+	BS_TRUE("hôte", BSNetPlay::DuelOptions(S, true).StartsWith(TEXT("game=/Script/BestSlayer.BSNetPvpHostGameMode?")));
+	BS_PASS;
+}
+
 BS_TEST(FBSNetSignalPickTest, "BestSlayer.Net.TeamSignal")
 {
 	FBSFlatJson Hud;
@@ -134,7 +155,7 @@ BS_TEST(FBSNetMenuViewTest, "BestSlayer.Net.MenuView")
 	BS_TRUE("mon nom reproposé", BSNetMenuView::Build(Facts).Name == Facts.Name);
 	BS_TRUE("hors ligne", BSNetMenuView::Build(Facts).Stage == EBSMenuOnlineStage::Offline);
 	BS_TRUE("dernière adresse proposée", BSNetMenuView::Build(Facts).Address == Facts.Address);
-	BS_TRUE("Débordement pas proposé", !BSNetMenuView::Build(Facts).Modes.Contains(FBSNetCatalog::Pvp()) && BSNetMenuView::Build(Facts).Modes.Num() >= 2);
+	BS_TRUE("Débordement proposé, sa carte seulement avec lui", BSNetMenuView::Build(Facts).Modes.Contains(FBSNetCatalog::Pvp()) && !BSNetMenuView::Build(Facts).Maps.Contains(FBSNetCatalog::Pvp()));
 	Facts.State = EBSNetState::Joining;
 	BS_TRUE("connexion", BSNetMenuView::Build(Facts).Stage == EBSMenuOnlineStage::Joining);
 

@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Input/Events.h"
+#include "PvP/BSPvpDesk.h"
 #include "PvP/BSPvpEnd.h"
 #include "PvP/BSPvpHud.h"
 #include "PvP/BSPvpJsonNumbers.h"
@@ -82,8 +83,6 @@ private:
 	bool IsClearTo(const FVector& World, const AActor* Skip) const;
 	bool IsFoeAimed(const UBSMatchHeroRig& Rig) const;
 	bool ArePadKeys() const;
-	/** Règles d'offres de la partie et poste du joueur ; nullptr hors partie. */
-	class FBSRunProgression* Offers(int32& OutSlot) const;
 	/** Ouvre la forge, ou dit pourquoi elle reste fermée. */
 	void OpenForge();
 	void CloseForge();
@@ -100,6 +99,8 @@ private:
 	/** Touche de la bande ouverte ; faux : elle va au héros. */
 	bool TakeBandKey(const FKey& Key, bool bRepeat);
 	void TickBand(const FBSPvpFighter& Me, float Dt);
+	/** Suite d'une carte prise ou d'une relance, tout de suite ou quand l'hôte a répondu. */
+	void SettleOffer(EBSPvpAnswer Answer);
 	/** Question d'abandon : curseur montré, souris retirée au héros. */
 	void AskQuit(bool bAsk);
 	void Leave();
@@ -152,6 +153,11 @@ private:
 	bool bWasWorth = false;
 	float ChimeIn = 0.f;
 	bool bDownOpened = false;
+	/** Offre dont le choix ou la relance attend l'hôte ; 0 : aucune. La bande n'accepte rien d'autre d'ici là. */
+	int32 AskedOffer = 0;
+	bool bAskedReroll = false;
+	/** Un achat attend l'hôte. */
+	bool bBuyWaits = false;
 	bool bQuitAsk = false;
 	bool bQuitYes = false;
 };

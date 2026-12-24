@@ -71,6 +71,11 @@ FBSPvpForgeSeat::FHand FBSPvpForge::HandOf(int32 Slot, const FBSPlayerProgress& 
 	return FBSPvpForgeSeat::FHand{Player.Picked, *Player.Stats, Player.Wallet, Progress->GetRun()->Rng.Stream(TEXT("craft"), Slot)};
 }
 
+void FBSPvpForge::SetAuto(int32 Slot)
+{
+	if (FPlace* P = Find(Slot)) { P->Seat->bAuto = true; }
+}
+
 void FBSPvpForge::See(int32 Slot, const FBSPvpForgeSeen& Seen)
 {
 	if (FPlace* P = Find(Slot)) { P->Seat->See(Seen); }

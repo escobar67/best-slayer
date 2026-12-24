@@ -204,7 +204,8 @@ void UBSNetOverlayWidget::PlacePlates(const FVector2f& Screen, float S, float Dt
 	const bool bUp = Mine && !Mine->IsDead();
 	for (int32 PlayerSlot = 1; PlayerSlot <= SlotsMax; ++PlayerSlot)
 	{
-		const ACharacter* Hero = PlayerSlot != N->GetMySlot() ? N->GetHeroOf(PlayerSlot) : nullptr;
+		// Au Débordement, ni nom ni flèche sur un adversaire : on saurait où il est à travers les murs
+		const ACharacter* Hero = PlayerSlot != N->GetMySlot() && N->IsMate(PlayerSlot) ? N->GetHeroOf(PlayerSlot) : nullptr;
 		const UBSMatchHeroRig* Rig = Hero ? UBSMatchHeroRig::Of(Hero) : nullptr;
 		const bool bDown = Rig && Rig->IsDead();
 		if (!Rig || (Hero->IsHidden() && !bDown) || N->IsAway(PlayerSlot)) { continue; }

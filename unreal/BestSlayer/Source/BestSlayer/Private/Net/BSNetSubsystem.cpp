@@ -23,6 +23,8 @@
 #include "Misc/Parse.h"
 #include "Net/BSNetGuestGameMode.h"
 #include "Net/BSNetOverlayWidget.h"
+#include "Net/BSNetPvpGameMode.h"
+#include "PvP/BSPvpMatchState.h"
 #include "Net/BSNetSpace.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuHubActor.h"
@@ -293,13 +295,12 @@ bool UBSNetSubsystem::SetReady(bool bReady)
 
 bool UBSNetSubsystem::SetOptions(const FBSNetOptions& Options)
 {
-	// Débordement : ses règles sont portées, pas encore son arène ni ses acteurs. Refusé ici, jamais lancé à moitié
-	return !Options.IsPvp() && HostSession.IsValid() && HostSession->SetOptions(Options);
+	return HostSession.IsValid() && HostSession->SetOptions(Options);
 }
 
 bool UBSNetSubsystem::StartMatch(int32 Seed)
 {
-	if (!HostSession.IsValid() || HostSession->GetLobby().Options.IsPvp() || !HostSession->GetLobby().AllReady())
+	if (!HostSession.IsValid() || !HostSession->GetLobby().AllReady())
 	{
 		return false;
 	}
@@ -398,6 +399,11 @@ bool UBSNetSubsystem::Step(float DeltaTime)
 	if (bStartDue) { StartWhenReady(); }
 	PublishView(); // avant tout changement de carte : la carte suivante sait qu'une partie en ligne l'ouvre
 	OpenDueArena();
+	if (bQuitDue)
+	{
+		bQuitDue = false;
+		HandleMenuRestart(true);
+	}
 	LeaveOrphanArena();
 	if (bAfterMatch) { LeaveAtHub(); }
 	if (HomeAtS > 0.0 && FPlatformTime::Seconds() >= HomeAtS)
@@ -617,6 +623,10 @@ void UBSNetSubsystem::ShowOverlay()
 	if (!Fresh) { return; }
 	Fresh->Setup(this);
 	Fresh->AddToViewport(BSNetSubsystemImpl::MatchZ);
+	if (HostSession.IsValid() && GetState() == EBSNetState::Loading && HostSession->GetSetup().Options.IsPvp())
+	{
+		Fresh->Say(TEXT("La partie commence dès que tout le monde a chargé."), 0); // au Débordement, personne ne bouge avant
+	}
 	Overlay = Fresh;
 }
 
@@ -652,15 +662,18 @@ void UBSNetSubsystem::OpenDueArena()
 	Next.Map = DueSetup.Options.Map;
 	Next.Difficulty = DueSetup.Options.Difficulty;
 	Next.Seed = DueSetup.Seed;
-	FString Options = BSMatchPlay::LaunchOptions(Next);
-	if (IsHost()) { Options += TEXT("?BSTeam=coop"); }
+	const bool bDuel = DueSetup.Options.IsPvp();
+	FString Options = bDuel ? BSNetPlay::DuelOptions(DueSetup, IsHost()) : BSMatchPlay::LaunchOptions(Next);
+	if (bDuel) {} // ses options disent tout
+	else if (IsHost()) { Options += TEXT("?BSTeam=coop"); }
 	else { Options.ReplaceInline(TEXT("BSMatchGameMode"), TEXT("BSNetGuestGameMode")); }
 	Options += FString::Printf(TEXT("?BSNetMatch=%d"), ++MatchSerial);
 	Signals.Reset();
 	Clock.Reset();
 	bTickOpen = false;
 
-	const FString Wanted = BSArenaStage::LevelOf(Next.Map);
+	// Le Débordement pose sa propre cour, sous le ciel et les lampes de La Fonderie (UBSMenuSubsystem::OpenVersus)
+	const FString Wanted = BSArenaStage::LevelOf(bDuel ? FString(TEXT("fonderie")) : Next.Map);
 	const FString Level = !Wanted.IsEmpty() && FPackageName::DoesPackageExist(Wanted) ? Wanted : UGameplayStatics::GetCurrentLevelName(World, true);
 	if (UBSMenuSubsystem* Menus = World->GetSubsystem<UBSMenuSubsystem>())
 	{
@@ -694,7 +707,7 @@ void UBSNetSubsystem::LeaveOrphanArena()
 {
 	const UWorld* World = PlayWorld();
 	const AGameModeBase* Mode = World ? World->GetAuthGameMode() : nullptr;
-	if (!Mode || !Mode->IsA<ABSNetGuestGameMode>() || IsOnline() || (GuestWorld.IsValid() && GuestWorld->IsAttached())) { return; }
+	if (!Mode || !(Mode->IsA<ABSNetGuestGameMode>() || Mode->IsA<ABSNetPvpGuestGameMode>()) || IsOnline() || (GuestWorld.IsValid() && GuestWorld->IsAttached())) { return; }
 	if (UBSMenuTransit::IsLeaving(World)) { return; } // déjà en route : l'accueil ne se recharge pas deux fois
 	bHomeDue = true;
 }
@@ -1049,6 +1062,12 @@ void UBSNetSubsystem::LeaveAtHub()
 	if (!Mode || IsMatchWorld(World)) { return; }
 	bAfterMatch = false;
 	if (Mode->IsA<ABSMenuHubGameMode>() && IsOnline() && !IsOnlineMatch()) { Leave(); }
+}
+
+bool UBSNetSubsystem::IsMate(int32 Slot) const
+{
+	const FBSNetLobby* Table = GetLobby();
+	return !Table || !Table->Options.IsPvp() || BSPvpTeams::ForSlot(Slot) == BSPvpTeams::ForSlot(GetMySlot());
 }
 
 bool UBSNetSubsystem::SendTeamSignal(EBSNetSignal Kind, const FVector& WorldPos, const AActor* Target)

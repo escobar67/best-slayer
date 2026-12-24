@@ -358,6 +358,23 @@ BS_TEST(FBSPvpEndShowTest, "BestSlayer.PvP.FinDecor")
 	BS_PASS;
 }
 
+BS_TEST(FBSPvpLobbyHoldTest, "BestSlayer.PvP.EmplacementsEnLigne")
+{
+	using namespace BSPvpLobbyModel;
+	const TArray<FString> Ids{TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")};
+	TArray<FBSPvpSeat> Seats = Resolve(Ids, 5, Ids);
+	for (const TCHAR* Bad : {TEXT(""), TEXT("1;3"), TEXT("1,1,3"), TEXT("1,5"), TEXT("1,2")})
+	{
+		BS_FALSE("refusé", Hold(Seats, Bad, 3));
+	}
+	BS_TRUE("rien touché par un refus", Seats[0].bLocal && !Seats[0].bBot && Seats[2].bBot);
+	BS_TRUE("deux joueurs, moi en 3", Hold(Seats, TEXT("1,3"), 3));
+	BS_TRUE("l'hôte n'est ni un bot ni moi", !Seats[0].bLocal && !Seats[0].bBot);
+	BS_TRUE("moi", Seats[2].bLocal && !Seats[2].bBot);
+	BS_TRUE("bots", Seats[1].bBot && Seats[3].bBot && !Seats[1].bLocal && !Seats[3].bLocal);
+	BS_PASS;
+}
+
 BS_TEST(FBSPvpLobbyModelTest, "BestSlayer.PvP.SalonRegles")
 {
 	using namespace BSPvpLobbyModel;

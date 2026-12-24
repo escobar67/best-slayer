@@ -1259,6 +1259,31 @@ BS_TEST(FBSMenusLobbyOrderTest, "BestSlayer.Menus.SalonDesordre")
 	BS_PASS;
 }
 
+BS_TEST(FBSMenusLobbyVersusTest, "BestSlayer.Menus.SalonDebordement")
+{
+	using namespace BSMenusTestUtil;
+	FBSMenuOnlineView V = Lobby(true, 3);
+	V.Modes.Add(TEXT("debordement"));
+	FBSMenuOnline Host(Full(), V);
+	Host.Resize(1920.f);
+	Wait(Host, 1.f);
+	Host.Input(EBSMenuInput::Accept);
+	BS_TRUE("étape équipe", Host.IsOnTeam());
+	BS_FALSE("les places restent libres en coop", ShowsText(Host, TEXT("Place libre, tenue par un bot")));
+	V.Mode = TEXT("debordement");
+	V.Map = TEXT("debordement");
+	Host.SetView(V);
+	Wait(Host, 0.8f);
+	BS_TRUE("mode, difficulté et carte nommés", ShowsText(Host, *Full().Versus.Label) && ShowsText(Host, *Full().VersusLevel.Label) && ShowsText(Host, *Full().VersusMap.Label));
+	BS_TRUE("bots annoncés", ShowsText(Host, TEXT("Place libre, tenue par un bot")));
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		Host.Resize(W);
+		BS_TRUE("salon propre", PaintFlaws(Host, W < 1500.f ? "duel_salon_4_3" : (W > 2000.f ? "duel_salon_21_9" : "duel_salon"), W).IsEmpty());
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSMenusLobbyTest, "BestSlayer.Menus.Salon")
 {
 	using namespace BSMenusTestUtil;

@@ -3,7 +3,6 @@
 #include "../../Tests/BSTestMacros.h"
 #include "BSNetTestKit.h"
 #include "BSNetGodotGolden.h"
-#include "Net/BSNetBreach.h"
 #include "Net/BSNetHeroPredictor.h"
 #include "Net/BSNetPvp.h"
 #include "Net/BSNetSpace.h"
@@ -124,53 +123,6 @@ namespace BSNetCoreTestTools
 		return Diff(A.Encode(), C.Out);
 	}
 
-	int32 Pvp(const BSNetGodotGolden::FCase& C)
-	{
-		FCursor R(C.In);
-		FBSNetPvpState S;
-		S.Clock = R.N();
-		S.Wave = R.I();
-		S.Threshold = R.N();
-		S.bSudden = R.I() != 0;
-		S.bFinished = R.I() != 0;
-		S.bBreachOpen = R.I() != 0;
-		S.bBreachWarn = R.I() != 0;
-		S.BreachIndex = R.I();
-		S.BreachLeft = R.N();
-		S.NextBoss = R.I();
-		for (FBSNetPvpTeam& T : S.Teams)
-		{
-			T.Hp = R.N();
-			T.HpMax = R.N();
-			T.Alive = R.N();
-			T.Rancune = R.N();
-			T.CurseLeft[0] = R.N();
-			T.CurseLeft[1] = R.N();
-			for (int32 I = 0; I < 6; ++I)
-			{
-				T.Menu.Add(R.I());
-			}
-		}
-		S.bBossAlive = R.I() != 0;
-		S.BossHp = R.N();
-		S.BossHpMax = R.N();
-		S.BossDamage[0] = R.N();
-		S.BossDamage[1] = R.N();
-		S.Winner = R.I();
-		S.EndReason = R.I();
-		return Diff(BSNetPvpCodec::Encode(S), C.Out);
-	}
-
-	int32 PvpKey(const BSNetGodotGolden::FCase& C)
-	{
-		TArray<uint8> Bytes;
-		for (const double B : C.In)
-		{
-			Bytes.Add(static_cast<uint8>(static_cast<int32>(B)));
-		}
-		return Diff(BSNetPvpCodec::ChangeKey(Bytes), C.Out);
-	}
-
 	/** Valeurs hors tolérance (Godot calcule les vecteurs en 32 bits, ici en 64). */
 	int32 Reconcile(const BSNetGodotGolden::FCase& C)
 	{
@@ -281,8 +233,6 @@ namespace BSNetCoreTestTools
 		if (Kind == FString(TEXT("Snapshot"))) { return Snapshot(C); }
 		if (Kind == FString(TEXT("Input"))) { return Input(C); }
 		if (Kind == FString(TEXT("Ack"))) { return Ack(C); }
-		if (Kind == FString(TEXT("Pvp"))) { return Pvp(C); }
-		if (Kind == FString(TEXT("PvpKey"))) { return PvpKey(C); }
 		if (Kind == FString(TEXT("Reconcile"))) { return Reconcile(C); }
 		if (Kind == FString(TEXT("Interp"))) { return Interp(C); }
 		if (Kind == FString(TEXT("Rate"))) { return Rate(C); }
@@ -455,7 +405,7 @@ BS_TEST(FBSNetGodotGoldenTest, "BestSlayer.Net.GodotGolden")
 #endif
 		}
 	}
-	BS_TRUE("références présentes", BSNetGodotGolden::Cases().Num() > 100);
+	BS_TRUE("références présentes", BSNetGodotGolden::Cases().Num() >= 80);
 	BS_EQ("cas différents de Godot", Bad, 0);
 	BS_PASS;
 }
@@ -634,56 +584,6 @@ BS_TEST(FBSNetHeroPredictorTest, "BestSlayer.Net.HeroPredictor")
 	BS_TRUE("contact prédit", FBSNetHeroPredictor::Contact(Origin, FVector(4.0, 0.0, 0.0), 0.8, FVector(3.0, -0.9, 0.5), Origin, Cfg));
 	BS_FALSE("trop loin", FBSNetHeroPredictor::Contact(Origin, FVector(4.0, 0.0, 0.0), 0.8, FVector(3.0, -0.9, 3.0), Origin, Cfg));
 	BS_TRUE("ennemi qui arrive", FBSNetHeroPredictor::Contact(Origin, FVector(4.0, 0.0, 0.0), 0.8, FVector(3.0, -0.9, 2.0), FVector(0.0, 0.0, -6.0), Cfg));
-	BS_PASS;
-}
-
-BS_TEST(FBSNetBreachTest, "BestSlayer.Net.Breach")
-{
-	const FBSNetConfig& Cfg = BSNetTestKit::Config();
-	const int32 Notice = Cfg.PvpBreachNoticeTicks;
-	FBSNetBreachNotice Host(Cfg);
-	FBSNetBreachPlan Guest;
-	// Horaire : annonce au tick 200, ouverture au 320, fermeture au 500 ; le directeur bascule en fin de tick
-	const auto At = [](int64 Tick)
-	{
-		FBSNetBreachState S;
-		S.bWarn = Tick >= 200 && Tick < 320;
-		S.bOpen = Tick >= 320 && Tick < 500;
-		return S;
-	};
-	int32 Notices = 0;
-	int32 Late = 0;
-	FBSNetBreachState Shown;
-	for (int64 Tick = 1; Tick <= 700; ++Tick)
-	{
-		if (Tick % 3 == 0)
-		{
-			for (const FBSNetBreachChange& C : Host.Watch(Tick, [&At, Tick](int32 Ahead) { return At(Tick + Ahead); }))
-			{
-				++Notices;
-				Late += C.Due < Tick ? 1 : 0;
-				Guest.Add(C);
-			}
-		}
-		if (Tick > 1 && At(Tick) != At(Tick - 1))
-		{
-			FBSNetBreachChange Extra;
-			BS_FALSE("changement déjà annoncé", Host.Unannounced(Tick, At(Tick), Extra));
-		}
-		Guest.Advance(static_cast<double>(Tick), Shown);
-		if (Tick > 3)
-		{
-			BS_TRUE("même état chez l'invité au pas des héros", Shown == At(Tick - 1));
-		}
-	}
-	BS_EQ("état présent puis trois changements", Notices, 4);
-	BS_EQ("jamais en retard", Late, 0);
-	BS_TRUE("préavis raisonnable", Notice >= 6);
-	FBSNetBreachChange Surprise;
-	FBSNetBreachState Open;
-	Open.bOpen = true;
-	BS_TRUE("changement hors horaire envoyé", Host.Unannounced(701, Open, Surprise));
-	BS_EQ("daté du tick suivant", Surprise.Due, static_cast<int64>(702));
 	BS_PASS;
 }
 

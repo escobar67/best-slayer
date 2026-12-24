@@ -46,12 +46,14 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupInputComponent() override;
+	/** Ni menu, ni cartes, ni voile : les gestes comptent. */
+	virtual bool MayPlay() const;
+	/** « Interagir » sans rien à portée ouvre l'écran du Forgeron. */
+	virtual bool OpensForge() const { return true; }
 
 private:
 	void BuildGuestInput();
 	void ReadLookOptions();
-	/** Ni menu, ni cartes, ni voile, ni arrivée en cours : les gestes comptent. */
-	bool MayPlay() const;
 	void TurnLook(float YawDeg, float PitchDeg);
 	void Press(int32 Button, uint32 Gate, bool bSkips);
 	void StartArrival();

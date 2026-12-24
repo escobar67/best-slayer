@@ -34,6 +34,7 @@ public:
 	virtual void ShowDeath(bool bFuse, bool bByHero) = 0;
 	/** Fissure annoncée par l'hôte ; seul le Fissureur en ouvre. */
 	virtual void ShowFissure(const FBSNetFissure& Crack) {}
+	bool IsElite() const { return bElite; }
 
 	/** Acteur de ce type (les sept ennemis du jeu) ; nullptr s'il est inconnu. */
 	static UClass* ClassFor(const FString& EnemyId);

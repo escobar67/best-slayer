@@ -96,7 +96,7 @@ int32 UBSPvpHeroTag::Take(const FBSHitPacket& Packet)
 	IBSHeroDamageable* Body = Cast<IBSHeroDamageable>(Hero);
 	UBSMatchHeroRig* Mine = UBSMatchHeroRig::Of(Hero);
 	UBSMatchHeroRig* Theirs = UBSMatchHeroRig::Of(Attacker);
-	if (!Foe || !Body || !Mine || !Theirs || Foe->Team == Team || !CanBeHit() || !OnDuel.IsBound())
+	if (!Foe || !Body || !Mine || !Theirs || Foe->Team == Team || !CanBeHit() || (!OnDuel.IsBound() && !Mirror))
 	{
 		return 0;
 	}
@@ -124,15 +124,17 @@ int32 UBSPvpHeroTag::Take(const FBSHitPacket& Packet)
 	Hit.PveDamage = BSCombatMath::ResolveDamageExact(Raw * Taken, 1.f, false, 1.f, 0.f, State.Armor, Packet.bPhysical);
 	Hit.KnockbackMS = Packet.Knockback;
 	Hit.BaseStaggerTicks = State.HurtStaggerTicks;
+	Hit.bSeenOpen = bSeenOpen;
 	Blow.Tag = FName(*Hit.Tag);
 	if (Guard.Blocks(State, Tick, Rules))
 	{
 		// Son kit voit passer le coup pour l'esquive lue, seulement s'il l'ignore lui aussi
 		Blow.Damage = Hit.PveDamage;
-		if (State.bSoloInvulnerable) { Body->ReceiveEnemyHit(Blow); }
+		if (State.bSoloInvulnerable && !Mirror) { Body->ReceiveEnemyHit(Blow); }
 		ShowDenied(Blow.From);
 		return 0;
 	}
+	if (Mirror) { return Mirror(Packet); }
 	const FBSPvpDuelOutcome Outcome = OnDuel.Execute(Slot, Hit);
 	if (Outcome.bCapped) { ShowDenied(Blow.From); }
 	if (Outcome.Damage <= 0.f)

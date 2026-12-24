@@ -21,7 +21,6 @@ Private/Net/BSNetGuestSession.cpp
 Private/Net/BSNetHeroPredictor.cpp
 Private/Net/Tests/BSNetSessionTest.cpp
 Private/Net/Tests/BSNetResumeTest.cpp
-Private/Net/BSNetBreach.cpp
 Private/Net/Tests/BSNetCoreTest.cpp
 Private/Net/BSNetBossFx.cpp
 Private/Net/BSNetForeseen.cpp

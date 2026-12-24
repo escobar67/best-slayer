@@ -44,7 +44,9 @@
 #include "PvP/BSPvpGiftActor.h"
 #include "PvP/BSPvpHeroes.h"
 #include "PvP/BSPvpJsonNumbers.h"
+#include "PvP/BSPvpOwnDesk.h"
 #include "PvP/BSPvpTeamOutline.h"
+#include "PvP/BSPvpWitness.h"
 #include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxTypes.h"
 #include "Vfx/BSVfxWorld.h"
@@ -127,6 +129,12 @@ TArray<FBSPvpEvent> ABSPvpDirector::TakeHudEvents()
 	TArray<FBSPvpEvent> Out = MoveTemp(HudEvents);
 	HudEvents.Reset();
 	return Out;
+}
+
+IBSPvpDesk& ABSPvpDirector::Desk()
+{
+	if (!Counter.IsValid()) { Counter = MakeUnique<FBSPvpOwnDesk>(*GetWorld(), Smiths, LocalSlot); }
+	return *Counter;
 }
 
 FVector ABSPvpDirector::FloorAt(const FVector2D& Point) const
@@ -303,10 +311,7 @@ bool ABSPvpDirector::TryStart()
 	}
 	for (int32 I = 0; I < 2; ++I)
 	{
-		// Une équipe de bots seuls laisse son économie à l'IA d'envoi
-		bool bHuman = false;
-		for (const FBSPvpFighter& F : Fighters) { bHuman |= BSPvpTeams::Index(F.Team) == I && !F.bBot && !(bAutoLocal && F.Slot == LocalSlot); }
-		Setup.bAutoSend[I] = !bHuman;
+		Setup.bAutoSend[I] = !HasPlayer(I);
 	}
 	Match = MakeUnique<FBSPvpMatch>(Setup);
 	Progress = GetWorld()->GetSubsystem<UBSProgressionSubsystem>();
@@ -462,6 +467,15 @@ void ABSPvpDirector::Tick(float DeltaSeconds)
 		}
 		return;
 	}
+	if (bHold || bHeld)
+	{
+		for (const FBSPvpFighter& F : Fighters)
+		{
+			if (F.Rig.IsValid() && !F.bDown) { F.Rig->SetInputLocked(bHold); }
+		}
+		bHeld = bHold;
+		if (bHold) { return; }
+	}
 	Backlog = FMath::Min(Backlog + static_cast<double>(DeltaSeconds), MaxFrameS);
 	while (Backlog >= StepS)
 	{
@@ -511,12 +525,7 @@ void ABSPvpDirector::Step(float Dt)
 	TouchGifts();
 	const TArray<FVector2D> Hazards = BSWaveWorld::CollectHazards(GetWorld(), GetActorLocation());
 	Match->Step(Dt, *Ground, Hazards);
-	const TArray<FBSPvpEvent> Events = Match->TakeEvents();
-	for (const FBSPvpEvent& E : Events)
-	{
-		Play(E);
-		HudEvents.Add(E);
-	}
+	PlayAll(Match->TakeEvents());
 	if (bEnded)
 	{
 		return;
@@ -529,6 +538,50 @@ void ABSPvpDirector::Step(float Dt)
 	TickForge(Dt);
 	DriveBots();
 	if (++Steps % 30 == 0) { PickBotCards(); }
+}
+
+void ABSPvpDirector::PlayAll(const TArray<FBSPvpEvent>& Events)
+{
+	for (const FBSPvpEvent& E : Events)
+	{
+		Play(E);
+		HudEvents.Add(E);
+		if (Witness) { Witness->PvpPlayed(E); }
+	}
+}
+
+bool ABSPvpDirector::HasPlayer(int32 Team) const
+{
+	return Fighters.ContainsByPredicate([this, Team](const FBSPvpFighter& F)
+	{
+		return BSPvpTeams::Index(F.Team) == Team && !F.bBot && !(bAutoLocal && F.Slot == LocalSlot);
+	});
+}
+
+void ABSPvpDirector::SetRelief(int32 Slot, bool bOn)
+{
+	FBSPvpFighter* F = Fighter(Slot);
+	if (!F || F->bBot || F->bRelief == bOn) { return; }
+	F->bRelief = bOn;
+	F->Pilot = FBSPvpBotPilot();
+	if (UBSMatchHeroRig* Rig = F->Rig.Get(); Rig && !bEnded)
+	{
+		// Le dernier geste de celui qui rend la main ne reste pas tenu
+		Rig->SetMove(FVector::ZeroVector);
+		Rig->SetAttackHeld(false);
+	}
+}
+
+void ABSPvpDirector::SetBot(int32 Slot)
+{
+	FBSPvpFighter* F = Fighter(Slot);
+	if (!F || F->bBot || Slot == LocalSlot) { return; }
+	SetRelief(Slot, true);
+	F->bRelief = false;
+	F->bBot = true;
+	if (F->Badge.IsValid()) { F->Badge->bBot = true; }
+	Smiths.SetAuto(Slot);
+	if (Match) { Match->SetAutoSend(F->Team, !HasPlayer(BSPvpTeams::Index(F->Team))); }
 }
 
 void ABSPvpDirector::ReadHeroes()
@@ -546,7 +599,7 @@ void ABSPvpDirector::ReadHeroes()
 		H.Team = F.Team;
 		H.At = GroundOf(*Body);
 		H.bAlive = !F.bDown && !Rig->IsDead();
-		H.bBot = F.bBot;
+		H.bBot = F.IsDriven();
 		H.Level = Sheet ? static_cast<float>(Sheet->Level) : 1.f;
 		H.Health = Rig->GetHealth();
 		H.MaxHealth = Rig->GetMaxHealth();
@@ -678,7 +731,7 @@ void ABSPvpDirector::DriveBots()
 	for (FBSPvpSensedHero& H : World.Heroes)
 	{
 		const FBSPvpFighter* F = FindFighter(H.Slot);
-		if (F && F->bBot) { H.TargetId = F->Pilot.GetTargetId(); }
+		if (F && F->IsDriven()) { H.TargetId = F->Pilot.GetTargetId(); }
 		const UBSMatchHeroRig* Hand = F ? F->Rig.Get() : nullptr;
 		H.bStriking = Hand && Hand->SinceAttack() < Setup.Match.Bots.DodgeSeeS;
 	}
@@ -688,7 +741,7 @@ void ABSPvpDirector::DriveBots()
 	{
 		UBSMatchHeroRig* Rig = F.Rig.Get();
 		const bool bAuto = bAutoLocal && F.Slot == LocalSlot;
-		if (!Rig || (!F.bBot && !bAuto)) { continue; }
+		if (!Rig || (!F.IsDriven() && !bAuto)) { continue; }
 		const FBSPvpBotFrame Do = F.Pilot.NextFrame(F.Slot, World, F.Kit, Paths, Setup.Debordement, Setup.Match.Bots);
 		if (F.bDown)
 		{
@@ -742,6 +795,7 @@ void ABSPvpDirector::TakeForm(int32 Slot, const FBSTransformationDef& Form)
 		return;
 	}
 	F->Rig->TakeSpecial(Form.Special, Form.Source());
+	if (Witness) { Witness->PvpFormed(Slot, Form); }
 	UBSMatchAuraComponent::Gain(*F->Body, BSVfxMath::HexToLinear(Form.Color, FLinearColor(0.7f, 0.8f, 0.9f)), Form.Scale);
 	if (Slot != LocalSlot)
 	{
@@ -773,6 +827,7 @@ void ABSPvpDirector::ShowForged(int32 Slot, bool bGreat)
 			if (bGreat) { BSVfxRecipes::ItemPulse(Sim, Cfg, Feet, ForgedColor()); }
 		});
 	}
+	if (Witness) { Witness->PvpForged(Slot, bGreat); }
 	if (Slot == LocalSlot && F->Rig.IsValid()) { F->Rig->RumbleBy(bGreat ? ForgedGreatRumble : ForgedRumble); }
 }
 
@@ -810,7 +865,7 @@ void ABSPvpDirector::PayLoot(EBSPvpTeam Team, const FString& Source, int32 Wave,
 		if (F.Team != Team) { continue; }
 		const TArray<FBSResourceAmount> Gains = BSPvpForgeRules::Useful(Run->RollDrops(F.Slot, Source, Wave, Affix));
 		// Un joueur voit et ramasse le sien ; un bot n'irait pas le chercher
-		if (Feet && !F.bBot) { P->DropLoot(*Feet, F.Slot, Gains); }
+		if (Feet && !F.IsDriven()) { P->DropLoot(*Feet, F.Slot, Gains); }
 		else { Run->Grant(F.Slot, Gains); }
 	}
 }
@@ -1190,6 +1245,7 @@ void ABSPvpDirector::ReturnHome(FBSPvpFighter& F, const FVector2D& At, float Gua
 		if (GuardS > 0.f && F.Badge.IsValid()) { F.Badge->GuardMark = Mark; }
 	}
 	UBSAudioSubsystem::Cue(this, TEXT("hero.arrival"), Feet, F.HeroId);
+	if (Witness) { Witness->PvpPlaced(F.Slot, GuardS); }
 }
 
 void ABSPvpDirector::Revive(FBSPvpFighter& F)
@@ -1219,11 +1275,7 @@ void ABSPvpDirector::Abandon()
 		return;
 	}
 	Match->Abandon(LocalTeam());
-	for (const FBSPvpEvent& E : Match->TakeEvents())
-	{
-		Play(E);
-		HudEvents.Add(E);
-	}
+	PlayAll(Match->TakeEvents());
 }
 
 void ABSPvpDirector::Finish(const FBSPvpEvent& E)

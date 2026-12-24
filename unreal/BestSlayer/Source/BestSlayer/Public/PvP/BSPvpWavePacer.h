@@ -78,6 +78,8 @@ public:
 	void Step(float Dt, const FBSPvpPacerInput& In, FBSPvpPacerOutput& Out);
 
 	int32 Wave(EBSPvpTeam Zone) const;
+	/** Invité : vague reçue de l'hôte. */
+	void Show(EBSPvpTeam Zone, int32 InWave) { Zones[Zone == EBSPvpTeam::Rouge ? 0 : 1].Wave = InWave; }
 	/** Vague la plus avancée : boss commun, statistiques. */
 	int32 MaxWave() const;
 	/** File vide et plus rien d'annoncé pour la vague en cours. */

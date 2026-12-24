@@ -1,5 +1,9 @@
 #include "Net/BSNetGuestWorld.h"
 
+#include "Net/BSNetPvpDesk.h"
+#include "Net/BSNetPvpGuestDirector.h"
+#include "PvP/BSPvpHeroes.h"
+
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
@@ -228,10 +232,12 @@ bool FBSNetGuestWorld::Attach(UWorld& InWorld, ACharacter& Body, const FBSNetSet
 	AskedOffer = 0;
 	PinnedOffer = 0;
 	AskedForge.Reset();
-	if (UBSForgeSubsystem* Smith = InWorld.GetSubsystem<UBSForgeSubsystem>()) { Smith->SetRemote(this); }
+	UBSForgeSubsystem* Smith = Setup.Options.IsPvp() ? nullptr : InWorld.GetSubsystem<UBSForgeSubsystem>(); // au Débordement, la forge est dans la bande du HUD
+	if (Smith) { Smith->SetRemote(this); }
 	// Contour et effets de son héros à sa couleur de joueur, pas à celle de l'hôte
 	if (UBSProgressionSubsystem* Mates = InWorld.GetSubsystem<UBSProgressionSubsystem>()) { Mates->LocalSlot = FMath::Max(Setup.MySlot, 1); }
 	LoadMarkModels();
+	if (Setup.Options.IsPvp() && !SeatDuel(InWorld, Body)) { UE_LOG(LogBestSlayer, Error, TEXT("Réseau : Débordement ouvert sans son directeur")); }
 	Local.Input = FBSNetInputFrame();
 	Local.Input.Yaw = BSNetSpace::YawToRad(Body.GetActorRotation().Yaw);
 	Predictor = MakeUnique<FBSNetHeroPredictor>(Local, Config);
@@ -243,7 +249,8 @@ bool FBSNetGuestWorld::Attach(UWorld& InWorld, ACharacter& Body, const FBSNetSet
 
 bool FBSNetGuestWorld::SeatMate(UWorld& InWorld, const FBSNetPlayer& Player, const ACharacter& Beside)
 {
-	UClass* Class = BSMatchHeroes::ClassFor(Player.HeroId);
+	const bool bDuel = Setup.Options.IsPvp();
+	UClass* Class = bDuel ? BSPvpHeroes::ClassFor(Player.HeroId) : BSMatchHeroes::ClassFor(Player.HeroId);
 	if (!Class)
 	{
 		return false;
@@ -279,7 +286,8 @@ bool FBSNetGuestWorld::SeatMate(UWorld& InWorld, const FBSNetPlayer& Player, con
 	Body->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
 	if (UBSMatchHeroRig* Rig = Mate->Driver.GetRig())
 	{
-		BSNetMateFx::Follow(*Body, *Rig, Config);
+		// Un adversaire garde ses effets entiers : le directeur du Débordement les pose
+		if (!bDuel || BSPvpTeams::ForSlot(Player.Slot) == BSPvpTeams::ForSlot(Setup.MySlot)) { BSNetMateFx::Follow(*Body, *Rig, Config); }
 		Rig->FollowToldDeaths(); // ici seulement : l'hôte, lui, décide si la cape de ses invités les sauve
 	}
 	Puppets.Add(MoveTemp(Mate));
@@ -296,6 +304,7 @@ void FBSNetGuestWorld::DropMate(FPuppet& Mate)
 void FBSNetGuestWorld::Detach()
 {
 	UWorld* Old = World.Get();
+	LeaveDuel();
 	if (UBSForgeSubsystem* Smith = Old ? Old->GetSubsystem<UBSForgeSubsystem>() : nullptr) { Smith->SetRemote(nullptr); }
 	if (UBSProgressionSubsystem* Mates = Old ? Old->GetSubsystem<UBSProgressionSubsystem>() : nullptr) { Mates->LocalSlot = 1; }
 	if (bAttached && Old && !Old->bIsTearingDown)
@@ -513,6 +522,7 @@ void FBSNetGuestWorld::Present(double Alpha, float DeltaSeconds, int64 NowMs)
 	{
 		if (M.Seconds > 0.f) { M.Seconds = FMath::Max(M.Seconds - DeltaSeconds, 0.f); }
 	}
+	StepDuel(DeltaSeconds);
 	Board.StreakS = FMath::Max(Board.StreakS - DeltaSeconds, 0.f);
 	BSNetPlaces::Elapse(Board.Places, DeltaSeconds);
 	if (Board.Countdown > 0.f) { Board.Countdown = FMath::Max(Board.Countdown - DeltaSeconds, 0.f); }
@@ -523,7 +533,8 @@ void FBSNetGuestWorld::TellFeed()
 {
 	UBSMatchFeed* Feed = UBSMatchFeed::Of(World.Get());
 	const UBSMatchHeroRig* Rig = Local.GetRig();
-	if (!Feed || !Rig || !Board.bRunning || Board.bEnded)
+	// Au Débordement, son directeur tient déjà le fil des menus, du son et des vagues (Publish)
+	if (!Feed || !Rig || Setup.Options.IsPvp() || !Board.bRunning || Board.bEnded)
 	{
 		return;
 	}
@@ -584,6 +595,7 @@ void FBSNetGuestWorld::BeginMatch(const FBSNetGo& Go)
 	}
 	Board.bRunning = true;
 	Board.bResumed = Go.bResume;
+	if (Duel.IsValid()) { Duel->bResumed = Go.bResume; }
 	if (const FBSProgressionData* Data = GetProgression())
 	{
 		Mutators = FBSMutatorSet(Data->Mutators, Go.Mutators);
@@ -601,7 +613,8 @@ void FBSNetGuestWorld::BeginMatch(const FBSNetGo& Go)
 		Board.PlayedS = Go.Hero.PlayedS;
 	}
 	if (Predictor) { Predictor->Restart(); }
-	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(World.Get())) { Feed->SetPhase(EBSMatchPhase::Prep, 0); }
+	UBSMatchFeed* Feed = Setup.Options.IsPvp() ? nullptr : UBSMatchFeed::Of(World.Get());
+	if (Feed) { Feed->SetPhase(EBSMatchPhase::Prep, 0); }
 }
 
 void FBSNetGuestWorld::OnAck(const FBSNetAck& Ack)
@@ -730,34 +743,38 @@ void FBSNetGuestWorld::OnOffer(const FBSNetOffer& Offer)
 	if (Offer.Cards.Num() > 0) { BSNetGuestScreens::PutOffer(Board.Offers, Offer, AskedOffer, PinnedOffer); }
 }
 
-void FBSNetGuestWorld::ChooseCard(int32 Index)
+bool FBSNetGuestWorld::ChooseFrom(int32 OfferId, int32 Index)
 {
-	if (!Session || Board.Offers.Num() == 0 || !Board.Offers[0].Cards.IsValidIndex(Index) || AskedOffer == Board.Offers[0].Id)
+	const FBSNetOffer* Offer = Board.Offers.FindByPredicate([OfferId](const FBSNetOffer& O) { return O.Id == OfferId; });
+	if (!Session || !Offer || !Offer->Cards.IsValidIndex(Index) || AskedOffer == OfferId)
 	{
-		return;
+		return false;
 	}
-	const FBSNetOffer& Offer = Board.Offers[0];
-	AskedOffer = Offer.Id;
-	AskedCard = Offer.Cards[Index];
+	AskedOffer = Offer->Id;
+	AskedCard = Offer->Cards[Index];
 	FBSNetRequest Ask;
 	Ask.Kind = FBSNetRequest::EKind::OfferChoice;
-	Ask.Id = Offer.Id;
+	Ask.Id = Offer->Id;
 	Ask.Index = Index;
 	Ask.Text = AskedCard.Id; // l'hôte refuse si l'offre a changé entre-temps
 	Session->Request(Ask);
+	return true;
 }
 
-void FBSNetGuestWorld::AskReroll()
+bool FBSNetGuestWorld::RerollFrom(int32 OfferId)
 {
-	if (!Session || Board.Offers.Num() == 0 || AskedOffer != 0)
+	if (!Session || OfferId == 0 || AskedOffer != 0)
 	{
-		return;
+		return false;
 	}
 	FBSNetRequest Ask;
 	Ask.Kind = FBSNetRequest::EKind::Reroll;
-	Ask.Id = Board.Offers[0].Id;
+	Ask.Id = OfferId;
 	Session->Request(Ask);
+	return true;
 }
+
+bool FBSNetGuestWorld::IsForgeReachable() const { return Session && BSNetGuestScreens::ForgeReachable(*Session); }
 
 void FBSNetGuestWorld::TellOfferShown(bool bShown)
 {
@@ -870,12 +887,19 @@ void FBSNetGuestWorld::OnItems(const TArray<FBSNetCard>& Items, bool bFresh)
 		AskedOffer = 0;
 		AskedForge.Reset();
 		Board.Refusal.Reset();
+		if (Counter) { Counter->Forget(); }
 	}
 }
 
 void FBSNetGuestWorld::OnAnswer(const FBSNetAnswer& Answer)
 {
-	if (Answer.Kind == FBSNetRequest::EKind::ForgeBuy)
+	if (Counter)
+	{
+		// La bande du Débordement dit elle-même oui ou non ; un envoi refusé arrive comme message d'équipe
+		if (Answer.Kind == FBSNetRequest::EKind::ForgeBuy) { AskedForge.Reset(); }
+		Counter->Hear(Answer);
+	}
+	else if (Answer.Kind == FBSNetRequest::EKind::ForgeBuy)
 	{
 		// L'écran du Forgeron dit lui-même oui ou non
 		const FString Request = AskedForge;
@@ -885,7 +909,7 @@ void FBSNetGuestWorld::OnAnswer(const FBSNetAnswer& Answer)
 		if (Smith) { Smith->TakeAnswer(Request, static_cast<EBSForgeRefusal>(Code)); }
 		return;
 	}
-	if (!Answer.IsOk())
+	if (!Answer.IsOk() && !Counter)
 	{
 		// « stale » au marchand : c'est l'étal qui a changé, pas ses cartes
 		const bool bStall = Answer.Kind == FBSNetRequest::EKind::MerchantBuy && Answer.Reason == TEXT("stale");
@@ -1010,6 +1034,11 @@ void FBSNetGuestWorld::TakeCard(const FBSNetCard& Card, bool bQuiet)
 	if (Sound && !Sound->IsEmpty()) { UBSAudioSubsystem::Cue(World.Get(), *Sound, FVector::ZeroVector, FString(), false, false); }
 	for (const FBSTransformationDef& Form : NoteItem(Item))
 	{
+		if (Duel.IsValid())
+		{
+			if (IsNewForm(Setup.MySlot, Form.Id)) { Duel->HearForm(Setup.MySlot, Form, bQuiet); }
+			continue;
+		}
 		Rig->TakeSpecial(Form.Special, Form.Source());
 		const FLinearColor Color = BSVfxMath::HexToLinear(Form.Color, FLinearColor(0.7f, 0.8f, 0.9f));
 		if (ACharacter* Hero = Local.GetHero()) { UBSMatchAuraComponent::Gain(*Hero, Color, Form.Scale); }
@@ -1039,8 +1068,9 @@ void FBSNetGuestWorld::OnEnded(const FBSNetEnded& Ended)
 	Board.Result = Ended;
 	// Revenu après un redémarrage, il chargeait encore : la partie finie est la sienne quand même
 	if (Session && !Career.IsOpen()) { OpenRun(Session->GetSetup()); }
-	CountRun(Ended.Result == FBSNetEnded::EResult::Won ? EBSMatchResult::Won : EBSMatchResult::Lost, Ended.Run); // une partie arrêtée par l'hôte garde ses gains
-	ShowEnd(Ended.Result == FBSNetEnded::EResult::Won, Ended.Reason);
+	const bool bWon = Setup.Options.IsPvp() ? DuelWon(Ended) : Ended.Result == FBSNetEnded::EResult::Won;
+	CountRun(bWon ? EBSMatchResult::Won : EBSMatchResult::Lost, Ended.Run); // une partie arrêtée par l'hôte garde ses gains
+	ShowEnd(bWon, Ended.Reason);
 }
 
 void FBSNetGuestWorld::OpenRun(const FBSNetSetup& Match)
@@ -1107,6 +1137,13 @@ void FBSNetGuestWorld::ShowEnd(bool bWon, const FString& Cause)
 		Rig->SetMove(FVector::ZeroVector);
 		Rig->AbandonCharge();
 	}
+	if (Duel.IsValid() && Board.Result.Result != FBSNetEnded::EResult::Abandoned)
+	{
+		// Écran, musique et ralenti de fin sont ceux du Débordement
+		Duel->Conclude(static_cast<EBSPvpWinner>(FMath::Clamp(Board.Result.PvpWinner, 0, 2)), Board.Result.PvpReason);
+		return;
+	}
+	if (Duel.IsValid()) { Duel->Freeze(); }
 	UBSMatchFeed* Feed = UBSMatchFeed::Of(World.Get());
 	if (!Feed)
 	{
@@ -1361,6 +1398,10 @@ void FBSNetGuestWorld::SpawnReplica(int32 Id, const FBSNetEvent& Create, bool bL
 		Copies.Add(Fresh);
 		Known = &Copies.Last();
 	}
+	if (Duel.IsValid())
+	{
+		if (ABSBossBase* Big = Cast<ABSBossBase>(Known->Actor.Get())) { Duel->HearBoss(Big); }
+	}
 	if (ABSNetTomb* Tomb = Cast<ABSNetTomb>(Known->Actor.Get())) { Tomb->SetProgress(Create.NumAt(4), Create.FlagAt(5)); }
 }
 
@@ -1382,7 +1423,7 @@ void FBSNetGuestWorld::RemoveReplica(int32 Id, bool bDying)
 		{
 			Zones.Forget(Id);
 			if (Big->Dangers) { Big->Dangers->Show(Zones.All(), Id, 0.f); }
-			if (!bDying) { Actor->Destroy(); }
+			if (!bDying && !(Duel.IsValid() && Duel->KeepsLeaving(*Actor))) { Actor->Destroy(); }
 		}
 		else if (FBSNetFoe::Of(Actor))
 		{
@@ -1428,6 +1469,7 @@ void FBSNetGuestWorld::KillReplica(int32 Id, int32 Killer, EBSNetKill How)
 	const FCopy* Copy = FindCopy(Id);
 	AActor* Actor = Copy ? Copy->Actor.Get() : nullptr;
 	const FPuppet* Mate = FindMate(Killer);
+	if (Duel.IsValid() && FBSNetFoe::Of(Actor)) { Duel->NoteKill(Killer); }
 	const UBSMatchHeroRig* Rig = Killer == Setup.MySlot ? Local.GetRig() : Mate ? Mate->Driver.GetRig() : nullptr;
 	if (UBSHeroItemsComponent* Items = Rig && Actor ? Rig->GetItems() : nullptr) { Items->HearKill(*Actor, Copy->bLastByItem); }
 	if (FBSNetReplicaBoss* Big = FBSNetReplicaBoss::Of(Actor))
@@ -1446,7 +1488,7 @@ void FBSNetGuestWorld::PlaceReplica(int32 Id, const FVector& Pos, double Yaw, co
 {
 	const FCopy* Copy = FindCopy(Id);
 	ACharacter* Body = Copy ? Cast<ACharacter>(Copy->Actor.Get()) : nullptr;
-	if (!Body)
+	if (!Body || (Duel.IsValid() && Duel->KeepsLeaving(*Body)))
 	{
 		return;
 	}
@@ -1572,7 +1614,7 @@ void FBSNetGuestWorld::HeroAct(int32 Slot, EBSNetHeroAct Act, const FBSNetValue&
 		else if (const FBSItemDef* Item = Data ? Data->Items.Find(Id) : nullptr) { Rig->TakeItem(*Item); }
 		return;
 	}
-	if (Act != EBSNetHeroAct::Transform) { return; } // ses gestes arrivent par ses commandes (PuppetFrame)
+	if (Act != EBSNetHeroAct::Transform || Duel.IsValid()) { return; } // ses gestes arrivent par ses commandes (PuppetFrame) ; au Débordement, DuelEvent
 	const FBSTransformationDef* Form = GetProgression() ? Forms.Find(Arg.T) : nullptr;
 	ACharacter* Body = Mate->Body.Get();
 	if (!Form || !Body || Mate->Forms.Contains(Arg.T)) { return; }
@@ -1606,7 +1648,7 @@ void FBSNetGuestWorld::UpdateHero(const FBSNetHeroState& State)
 	if (bWasDead && !Driver->IsDead())
 	{
 		if (bMine && Predictor) { Predictor->Restart(); }
-		if (ACharacter* Body = Driver->GetHero()) { FollowReturn(*Body); }
+		if (ACharacter* Body = Duel.IsValid() ? nullptr : Driver->GetHero()) { FollowReturn(*Body); }
 		if (UBSMatchFeed* Feed = bMine ? UBSMatchFeed::Of(World.Get()) : nullptr) { Feed->NotifyHeroReturn(); }
 	}
 	FBSNetMate& M = Board.Mate(State.Slot);
@@ -1638,6 +1680,12 @@ void FBSNetGuestWorld::ShowHit(const FBSNetHit& Hit)
 {
 	if ((Hit.Flags & FBSNetHit::TargetHero) != 0)
 	{
+		if (Duel.IsValid() && Hit.Attacker > 0)
+		{
+			ShowDuelHit(Hit);
+			return;
+		}
+		if (Counter && -Hit.Target == Setup.MySlot && Hit.Amount > 0) { Counter->NoteHurt(); }
 		if (-Hit.Target == Setup.MySlot && Hit.Amount > 0) { ABSAaaWorld::HeroHurt(Local.GetHero(), (Hit.Flags & FBSNetHit::Soft) != 0); }
 		if (-Hit.Target == Setup.MySlot && (Hit.Flags & FBSNetHit::Soft) == 0)
 		{
@@ -1748,6 +1796,8 @@ void FBSNetGuestWorld::MatchEvent(const FBSNetEvent& Event, bool bLive)
 	case EBSNetEvent::Boss: ApplyBossState(Event); return;
 	case EBSNetEvent::Fx: ApplyFx(Event); return;
 	case EBSNetEvent::Downs: ApplyDowns(Event); return;
+	case EBSNetEvent::Pvp:
+	case EBSNetEvent::PvpEvent: DuelEvent(Event, bLive); return;
 	case EBSNetEvent::Team:
 		for (int32 I = 0; I + 2 < Event.Fields.Num(); I += 3)
 		{

@@ -72,7 +72,6 @@ struct BESTSLAYER_API FBSNetConfig
 	int32 PvpRewindMaxMs = 0;
 	int32 PvpStateHz = 0;
 	int32 PvpPingMs = 0;
-	int32 PvpBreachNoticeTicks = 0;
 	TArray<FString> PvpBotHeroes;
 	// Prédiction
 	TArray<FString> PredictionHeroes;

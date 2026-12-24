@@ -103,10 +103,11 @@ namespace BSNetEvents
 			{ TEXT("announced"), TEXT("ttttf") }, { TEXT("ended"), TEXT("tt") }, { TEXT("rift_announced"), TEXT("tt") },
 			{ TEXT("rift_accepted"), TEXT("i") }, { TEXT("rift_wave"), TEXT("tt") }, { TEXT("rift_reward"), TEXT("iit") },
 			{ TEXT("sound"), TEXT("ttivf") } };
+		// « fact » : BSNetPvpMirror::Fact ; forge (emplacement, grand) et form (emplacement, transformation) : gerbe et lueur que tous voient ;
+		// foe : l'entité du réseau est ce monstre de la partie (moitié bleue, envoyé, miniboss, taille) ; home : héros ramené chez lui, protégé tant de secondes
 		constexpr FNamedShape PvpShapes[] = {
-			{ TEXT("send_launched"), TEXT("tti") }, { TEXT("send_resolved"), TEXT("ttbt") }, { TEXT("curse_changed"), TEXT("ttbt") },
-			{ TEXT("gift_resolved"), TEXT("ttib") }, { TEXT("boss_appeared"), TEXT("ti") }, { TEXT("boss_defeated"), TEXT("tff") },
-			{ TEXT("boss_withdrew"), TEXT("") }, { TEXT("breach"), TEXT("bbi") } };
+			{ TEXT("fact"), TEXT("iiiiifffvtt") }, { TEXT("forge"), TEXT("ib") }, { TEXT("form"), TEXT("it") },
+			{ TEXT("foe"), TEXT("iibbbf") }, { TEXT("home"), TEXT("if") } };
 
 		template <typename TShapes>
 		bool FindShape(const TShapes& Shapes, const FString& Kind, FString& Out)
@@ -408,7 +409,7 @@ namespace BSNetEvents
 		case EBSNetEvent::DecoMoves:
 			return E.Fields[0].X.Num() % 28 == 0;
 		case EBSNetEvent::Pvp:
-			return E.Fields[0].X.Num() <= 128;
+			return E.Fields[0].X.Num() <= 1024;
 		default:
 			return true;
 		}

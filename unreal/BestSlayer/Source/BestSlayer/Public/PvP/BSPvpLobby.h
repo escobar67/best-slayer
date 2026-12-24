@@ -45,6 +45,11 @@ namespace BSPvpLobbyModel
 	BESTSLAYER_API FString Join(const TArray<FString>& Choices);
 	/** Relit Join ; vide si le compte n'est pas de quatre ou si un héros est inconnu. */
 	BESTSLAYER_API TArray<FString> Read(const FString& Text, const TArray<FString>& Heroes);
+	/**
+	 * Partie en ligne : People, emplacements tenus par des joueurs (« 1,3 ») ; Mine, celui de cette machine. Les autres sont à
+	 * des bots. Faux, sans rien toucher, si People est illisible ou si Mine n'y est pas.
+	 */
+	BESTSLAYER_API bool Hold(TArray<FBSPvpSeat>& Seats, const FString& People, int32 Mine);
 	/** Tirage stable d'une machine à l'autre. */
 	BESTSLAYER_API int32 Pick(int64 Seed, int32 Slot, int32 Count);
 }

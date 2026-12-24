@@ -84,8 +84,10 @@ public:
 	void SetTeam(const FBSNetEvent& Team);
 	/** Lieux à rejoindre et leur temps restant, à chaque tick : la liste part quand elle change (FBSNetPlaceFeed). */
 	void SetPlaces(uint32 Tick, const TArray<FBSNetPlace>& Places);
-	/** État du Débordement (BSNetPvpCodec), PvpStateHz fois par seconde au plus et seulement s'il change. */
-	void SetPvp(uint32 Tick, const TArray<uint8>& Bytes, bool bFinished);
+	/** État du Débordement (BSNetPvpMirror), PvpStateHz fois par seconde au plus et seulement si Key change. */
+	void SetPvp(uint32 Tick, const TArray<uint8>& Bytes, const TArray<uint8>& Key, bool bFinished);
+	/** Faux : trop tôt pour un nouvel état, inutile de le préparer. */
+	bool IsPvpDue(uint32 Tick) const { return static_cast<int64>(Tick) - PvpTick >= PvpPeriod; }
 
 	/** Lot et instantané du tick. Bosses d'abord : jamais coupés. Vide les listes en attente. */
 	FBSNetFrameOut Build(uint32 Tick, const TArray<FBSNetHeroState>& Heroes, const TArray<FBSNetEntityState>& Entities);

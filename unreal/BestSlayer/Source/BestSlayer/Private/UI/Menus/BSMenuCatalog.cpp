@@ -181,6 +181,9 @@ namespace BSMenuCatalogDetail
 			}
 			Out.Maps.Insert(C, At);
 		}
+		Out.VersusMap.Id = TEXT("debordement");
+		Out.VersusMap.Label = Out.T(Files.Maps.TextOr(TEXT("maps.debordement.label_key"), TEXT("map.debordement")));
+		Out.VersusMap.Sub = TEXT("Deux moitiés, un mur bas, un Fanal par camp."); // la phrase de fr.po ne tient pas sur la ligne du salon
 		// Même lieu à deux heures : l'heure entre dans le nom, partout où la carte se nomme
 		TArray<FString> Twins;
 		for (int32 I = 0; I < Out.Maps.Num(); ++I)
@@ -235,6 +238,11 @@ namespace BSMenuCatalogDetail
 		{
 			Out.Modes.Add(Extra);
 		}
+		Out.Versus.Id = TEXT("debordement");
+		Out.Versus.Label = Out.T(TEXT("menu.debordement"));
+		Out.Versus.Sub = TEXT("2 contre 2. Un bot tient chaque place libre.");
+		Out.VersusLevel.Label = TEXT("La même pour tous");
+		Out.VersusLevel.Sub = TEXT("Les deux camps affrontent les mêmes vagues.");
 		// Le mode PvP « debordement » a sa propre entrée : seuls les modes solo sont proposés ici (launch_model.gd > MODES)
 		const TArray<FString> SoloModes = {FString(TEXT("complete")), FString(TEXT("tranche"))};
 		for (const FString& Id : SoloModes)

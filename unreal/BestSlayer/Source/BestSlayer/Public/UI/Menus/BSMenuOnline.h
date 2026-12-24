@@ -229,6 +229,8 @@ private:
 	FString Setup() const;
 	TArray<const FBSMenuChoice*> Offered(const FString& Row) const;
 	const FBSMenuChoice* Chosen(const FString& Row) const;
+	/** Débordement choisi : difficulté et carte vont avec. */
+	bool IsVersus() const;
 	FBSMenuColor SlotColor(int32 Slot) const;
 
 	void BuildDoor(TArray<FBSMenuItem>& Out) const;

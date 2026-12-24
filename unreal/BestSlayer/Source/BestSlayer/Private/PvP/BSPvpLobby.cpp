@@ -70,6 +70,31 @@ TArray<FString> BSPvpLobbyModel::Read(const FString& Text, const TArray<FString>
 	return Out.Num() == 4 ? Out : TArray<FString>();
 }
 
+bool BSPvpLobbyModel::Hold(TArray<FBSPvpSeat>& Seats, const FString& People, int32 Mine)
+{
+	TArray<int32> Held;
+	for (int32 I = 0; I < People.Len(); ++I)
+	{
+		const FString One = People.Mid(I, 1);
+		if (I % 2 == 1)
+		{
+			if (One != TEXT(",")) { return false; }
+			continue;
+		}
+		int32 Slot = 0;
+		for (int32 N = 1; N <= 4; ++N) { if (One == FString::FromInt(N)) { Slot = N; } }
+		if (Slot == 0 || Held.Contains(Slot)) { return false; }
+		Held.Add(Slot);
+	}
+	if (!Held.Contains(Mine)) { return false; }
+	for (FBSPvpSeat& Seat : Seats)
+	{
+		Seat.bLocal = Seat.Slot == Mine;
+		Seat.bBot = !Held.Contains(Seat.Slot);
+	}
+	return true;
+}
+
 int32 BSPvpLobbyModel::Pick(int64 Seed, int32 Slot, int32 Count)
 {
 	// Même mélange que Godot : entiers de 64 bits, produit qui déborde sans erreur

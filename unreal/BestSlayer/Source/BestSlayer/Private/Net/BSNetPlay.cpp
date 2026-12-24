@@ -223,6 +223,22 @@ EBSNetMenuAct BSNetPlay::OnRestart(EBSNetState State, bool bArena, bool bGuest, 
 	return bArena ? EBSNetMenuAct::Table : EBSNetMenuAct::Solo;
 }
 
+FString BSNetPlay::DuelOptions(const FBSNetSetup& Setup, bool bHost)
+{
+	FString Seats;
+	FString Humans;
+	for (int32 Slot = 1; Slot <= 4; ++Slot)
+	{
+		const FBSNetPlayer* Who = nullptr;
+		for (const FBSNetPlayer& P : Setup.Players) { if (P.Slot == Slot) { Who = &P; } }
+		Seats += FString(Slot > 1 ? TEXT(",") : TEXT("")) + (Who ? Who->HeroId : FString(TEXT("random")));
+		if (Who && !Who->bBot) { Humans += FString(Humans.IsEmpty() ? TEXT("") : TEXT(",")) + FString::FromInt(Slot); }
+	}
+	return FString(TEXT("game=/Script/BestSlayer.")) + (bHost ? TEXT("BSNetPvpHostGameMode") : TEXT("BSNetPvpGuestGameMode"))
+		+ TEXT("?BSPvpSeats=") + Seats + TEXT("?BSPvpHumans=") + Humans + TEXT("?BSPvpSlot=") + FString::FromInt(Setup.MySlot)
+		+ TEXT("?BSSeed=") + FString::FromInt(Setup.Seed);
+}
+
 EBSNetMenuAct BSNetPlay::OnLaunch(EBSNetState State)
 {
 	switch (State)

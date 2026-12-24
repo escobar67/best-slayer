@@ -265,6 +265,23 @@ BS_TEST(FBSOfferLatchTest, "BestSlayer.Hud.Offer.UnlockIsLatched")
 	BS_PASS;
 }
 
+BS_TEST(FBSOfferRetitleTest, "BestSlayer.Hud.Offer.TitleFollowsTheCards")
+{
+	// Refus de l'hôte avec deux offres : la file a rouvert « boss » au-dessus des cartes de niveau (U108)
+	FBSOfferQueue Q;
+	Q.Configure(FBSHudTuning());
+	Q.Retitle(EBSOfferKind::Boss, 0);
+	BS_FALSE("rien d'ouvert, rien à nommer", Q.IsOpen());
+	Q.Enqueue(EBSOfferKind::Level, 4);
+	Q.Enqueue(EBSOfferKind::Boss);
+	BS_TRUE("ouverte", Q.OpenNext() && Q.CurrentKind() == EBSOfferKind::Boss);
+	Q.Retitle(EBSOfferKind::Level, 4);
+	BS_TRUE("le titre dit les cartes montrées", Q.CurrentKind() == EBSOfferKind::Level && Q.CurrentLevel() == 4);
+	BS_EQ("la file n'a pas bougé", Q.PendingCount(), 1);
+	BS_EQ("ni le rang", Q.BatchIndex(), 1);
+	BS_PASS;
+}
+
 BS_TEST(FBSOfferQueueTest, "BestSlayer.Hud.Offer.QueueSelectionAndChoice")
 {
 	FBSOfferQueue Q;

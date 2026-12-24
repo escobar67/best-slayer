@@ -81,6 +81,13 @@ public:
 	bool IsOpen() const { return bOpen; }
 	/** Ouvre la suivante ; faux si la file est vide. */
 	bool OpenNext();
+	/** L'offre ouverte est en fait celle-ci : le titre suit, la file ne bouge pas. */
+	void Retitle(EBSOfferKind Kind, int32 Level)
+	{
+		if (!bOpen) { return; }
+		Current.Kind = Kind;
+		Current.Level = Level;
+	}
 	/** Cartes reçues pour l'offre ouverte (la sélection reste dans les bornes). */
 	void SetCards(const TArray<FBSOfferCard>& InCards);
 	/** Abandonne l'offre ouverte ; les suivantes restent dans la file. */

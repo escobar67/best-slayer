@@ -118,6 +118,7 @@ float FBSPvpMatch::ThresholdNow() const
 
 float FBSPvpMatch::WeightedAlive(EBSPvpTeam Zone) const
 {
+	if (bMirror) { return MirrorWeight[BSPvpTeams::Index(Zone)]; }
 	float Sum = 0.f;
 	for (const FBSPvpMonster& M : Alive)
 	{
@@ -232,7 +233,7 @@ bool FBSPvpMatch::IsDueling() const
 
 void FBSPvpMatch::Step(float Dt, const IBSWaveGround& Ground, const TArray<FVector2D>& Hazards)
 {
-	if (bFinished)
+	if (bFinished || bMirror)
 	{
 		return;
 	}
@@ -494,7 +495,7 @@ void FBSPvpMatch::Abandon(EBSPvpTeam Team)
 
 void FBSPvpMatch::Finish(EBSPvpWinner InWinner, const FString& Reason)
 {
-	if (bFinished)
+	if (bFinished || bMirror)
 	{
 		return;
 	}
@@ -562,7 +563,7 @@ void FBSPvpMatch::ReleaseNative(const FBSPvpMonster& Monster, float Value)
 bool FBSPvpMatch::OnMonsterKilled(int32 Id, int32 KillerSlot, EBSPvpTeam* OutZone)
 {
 	const FBSPvpMonster* Found = FindMonster(Id);
-	if (!Found)
+	if (!Found || bMirror)
 	{
 		return false;
 	}
@@ -588,7 +589,7 @@ bool FBSPvpMatch::OnMonsterKilled(int32 Id, int32 KillerSlot, EBSPvpTeam* OutZon
 void FBSPvpMatch::OnMonsterGone(int32 Id)
 {
 	const FBSPvpMonster* Found = FindMonster(Id);
-	if (!Found)
+	if (!Found || bMirror)
 	{
 		return;
 	}
@@ -607,7 +608,7 @@ void FBSPvpMatch::OnMonsterGone(int32 Id)
 void FBSPvpMatch::OnHeroKilled(int32 VictimSlot, int32 KillerSlot)
 {
 	const FBSPvpHero* Victim = FindHero(VictimSlot);
-	if (bFinished || !Victim)
+	if (bFinished || bMirror || !Victim)
 	{
 		return;
 	}
@@ -641,7 +642,7 @@ float FBSPvpMatch::HitFanal(EBSPvpTeam Team, int32 AttackerSlot)
 	const int32 I = BSPvpTeams::Index(Team);
 	const FBSPvpHero* Attacker = FindHero(AttackerSlot);
 	const float T = Clock();
-	if (bFinished || !Breaches.bOpen || !Attacker || Attacker->Team == Team || Fanals[I].FellAt >= 0.f
+	if (bFinished || bMirror || !Breaches.bOpen || !Attacker || Attacker->Team == Team || Fanals[I].FellAt >= 0.f
 		|| !HitLimiters[I].Admit(AttackerSlot, T, Setup.Match.FanalHitsPerS))
 	{
 		return 0.f;
@@ -664,7 +665,7 @@ FBSPvpDuelOutcome FBSPvpMatch::HitHero(int32 VictimSlot, const FBSPvpDuelHit& Hi
 {
 	const FBSPvpHero* Victim = FindHero(VictimSlot);
 	const FBSPvpHero* Attacker = FindHero(Hit.AttackerSlot);
-	if (bFinished || !Victim || !Attacker || !Victim->bAlive || !BSPvpDuel::IsDuel(Breaches.bOpen, Attacker->Team, Victim->Team))
+	if (bFinished || bMirror || !Victim || !Attacker || !Victim->bAlive || !BSPvpDuel::IsDuel(Breaches.bOpen || Hit.bSeenOpen, Attacker->Team, Victim->Team))
 	{
 		FBSPvpDuelOutcome None;
 		None.bCapped = true;
@@ -692,8 +693,10 @@ TArray<FBSPvpMenuEntry> FBSPvpMatch::Menu(EBSPvpTeam Team) const
 	const EBSPvpTeam Foe = BSDebordementRules::Other(Team);
 	const int32 W = PriceWave(Team);
 	const int32 Free = Room(Foe);
+	int32 At = -1;
 	for (const FString& Kind : Setup.Match.Menu)
 	{
+		++At;
 		FBSPvpMenuEntry E;
 		E.Kind = Kind;
 		E.Nature = BSDebordementSends::SendNature(Kind, Setup.Debordement);
@@ -711,6 +714,14 @@ TArray<FBSPvpMenuEntry> FBSPvpMatch::Menu(EBSPvpTeam Team) const
 		else if (E.CooldownLeft > 0.f) { E.Reason = EBSPvpRefusal::Cooldown; }
 		else if (Pending(Team).bActive) { E.Reason = EBSPvpRefusal::Pending; }
 		else { E.Reason = State.SendRefusal(Team, Kind, Clock(), W, Free); }
+		if (bMirror)
+		{
+			// Le motif et la recharge viennent de l'hôte : lui seul connaît les plafonds
+			const TArray<FBSPvpMirrorState::FLine>& Told = MirrorMenu[BSPvpTeams::Index(Team)];
+			E.Reason = Told.IsValidIndex(At) ? Told[At].Reason : EBSPvpRefusal::Unknown;
+			E.CooldownLeft = Told.IsValidIndex(At) ? FMath::Max(Told[At].ReadyAt - Clock(), 0.f) : 0.f;
+			if (E.Reason == EBSPvpRefusal::Cooldown && E.CooldownLeft <= 0.f) { E.Reason = EBSPvpRefusal::None; }
+		}
 		E.bOk = E.Reason == EBSPvpRefusal::None;
 		E.bConfirm = BSDebordementSends::SendNeedsConfirm(static_cast<float>(E.Price), TeamCount(Team), Setup.Debordement);
 		E.Affixes = BSDebordementSends::SendAffixes(Kind, Setup.Debordement);
@@ -732,11 +743,21 @@ FBSPvpSendResult FBSPvpMatch::Refuse(EBSPvpTeam Team, const FString& Kind, EBSPv
 
 FBSPvpSendResult FBSPvpMatch::RequestSend(EBSPvpTeam Team, const FString& Kind, const FString& Affix, int32 BySlot)
 {
+	if (bMirror)
+	{
+		Asks.Add({Kind, Affix});
+		return FBSPvpSendResult(); // la réponse arrive avec l'état et les évènements de l'hôte
+	}
 	return Request(Team, Kind, Affix, BySlot, false);
 }
 
 FBSPvpSendResult FBSPvpMatch::ConfirmSend(EBSPvpTeam Team, int32 BySlot)
 {
+	if (bMirror)
+	{
+		Asks.Add(FBSPvpAsk());
+		return FBSPvpSendResult();
+	}
 	FBSPvpPending& P = Pendings[BSPvpTeams::Index(Team)];
 	FBSPvpSendResult R;
 	const FBSPvpHero* By = FindHero(BySlot);
@@ -1045,7 +1066,7 @@ bool FBSPvpMatch::OpenGift(int32 GiftId, int32 Slot)
 		if (GiftList[k].Id == GiftId) { Index = k; }
 	}
 	const FBSPvpHero* Hero = FindHero(Slot);
-	if (bFinished || Index < 0 || !Hero || !Hero->bAlive || Hero->Team != GiftList[Index].Target)
+	if (bFinished || bMirror || Index < 0 || !Hero || !Hero->bAlive || Hero->Team != GiftList[Index].Target)
 	{
 		return false;
 	}
@@ -1139,7 +1160,7 @@ void FBSPvpMatch::OpenBoss(int32 Slot)
 
 void FBSPvpMatch::OnBossDamaged(EBSPvpTeam Team, float Amount)
 {
-	if (bBoss && Amount > 0.f)
+	if (bBoss && !bMirror && Amount > 0.f)
 	{
 		BossDealt[BSPvpTeams::Index(Team)] += Amount;
 		BossLast = BSPvpMatchImpl::WinnerFor(Team);
@@ -1191,7 +1212,7 @@ void FBSPvpMatch::AddBossAdds(const FString& TypeId, const TArray<FVector2D>& Po
 
 void FBSPvpMatch::OnBossKilled()
 {
-	if (!bBoss || bFinished)
+	if (!bBoss || bFinished || bMirror)
 	{
 		return;
 	}
@@ -1266,38 +1287,4 @@ FBSPvpSensed FBSPvpMatch::Sense(const FVector2D& BossAt, float BossRadiusM) cons
 	Out.BossAt = BossAt;
 	Out.BossRadiusM = BossRadiusM;
 	return Out;
-}
-
-FBSPvpNetState FBSPvpMatch::NetState() const
-{
-	FBSPvpNetState N;
-	N.Clock = Clock();
-	N.Wave = Pacer.MaxWave();
-	N.Threshold = ThresholdNow();
-	N.bSudden = bSudden;
-	N.bFinished = bFinished;
-	N.bBreachOpen = Breaches.bOpen;
-	N.bBreachWarn = Breaches.bWarn;
-	N.BreachIndex = Breaches.Index;
-	N.BreachLeft = BreachSecondsLeft();
-	N.NextBoss = NextBreachBoss();
-	for (int32 I = 0; I < 2; ++I)
-	{
-		const EBSPvpTeam Team = BSPvpTeams::At(I);
-		FBSPvpNetState::FTeam& Row = N.Teams[I];
-		Row.FanalHp = FanalHealth(Team);
-		Row.FanalMax = Setup.Debordement.FanalHealth;
-		Row.WeightedAlive = WeightedAlive(Team);
-		Row.Rancune = State.GetRancune(Team);
-		Row.Wave = Pacer.Wave(Team);
-		Row.Curses = CurseLists[I];
-		for (const FBSPvpMenuEntry& M : Menu(Team)) { Row.Menu.Add(M.Reason); }
-		N.BossDamage[I] = BossDealt[I];
-	}
-	N.bBossAlive = bBoss;
-	N.BossHp = bBoss ? BossHp : 0.f;
-	N.BossMaxHp = bBoss ? BossMax : 0.f;
-	N.Winner = Winner;
-	N.Reason = EndReason;
-	return N;
 }

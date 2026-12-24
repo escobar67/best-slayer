@@ -398,14 +398,13 @@ void FBSNetReplicator::SetPlaces(uint32 Tick, const TArray<FBSNetPlace>& Places)
 	}
 }
 
-void FBSNetReplicator::SetPvp(uint32 Tick, const TArray<uint8>& Bytes, bool bFinished)
+void FBSNetReplicator::SetPvp(uint32 Tick, const TArray<uint8>& Bytes, const TArray<uint8>& Key, bool bFinished)
 {
-	if (static_cast<int64>(Tick) - PvpTick < PvpPeriod && !bFinished)
+	if (!IsPvpDue(Tick) && !bFinished)
 	{
 		return;
 	}
 	PvpTick = Tick;
-	const TArray<uint8> Key = BSNetPvpCodec::ChangeKey(Bytes);
 	if (!BSNetReplicatorKeys::SameBytes(Key, PvpKey))
 	{
 		PvpKey = Key;

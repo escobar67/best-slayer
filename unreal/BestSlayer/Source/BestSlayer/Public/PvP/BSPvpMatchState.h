@@ -90,6 +90,8 @@ public:
 	float GetRancune(EBSPvpTeam Team) const { return static_cast<float>(Rancune[BSPvpTeams::Index(Team)]); }
 	int32 GetSentAlive(EBSPvpTeam Target) const { return SentAlive[BSPvpTeams::Index(Target)]; }
 	int32 GetTier(EBSPvpTeam Team) const { return Tier[BSPvpTeams::Index(Team)]; }
+	/** Invité : valeurs reçues de l'hôte. */
+	void Show(EBSPvpTeam Team, float InRancune, int32 InTier) { Rancune[BSPvpTeams::Index(Team)] = InRancune; Tier[BSPvpTeams::Index(Team)] = InTier; }
 
 private:
 	struct FTimed
@@ -144,6 +146,9 @@ public:
 	FBSPvpPlayerSummary Player(int32 Slot) const;
 	const FBSPvpTeamSummary& Team(EBSPvpTeam InTeam) const { return Teams[BSPvpTeams::Index(InTeam)]; }
 	bool IsBlank() const;
+	/** Invité : bilan reçu de l'hôte. */
+	void ShowTeam(EBSPvpTeam InTeam, const FBSPvpTeamSummary& Told) { Teams[BSPvpTeams::Index(InTeam)] = Told; }
+	void ShowPlayer(const FBSPvpPlayerSummary& Told) { Entry(Told.Slot) = Told; }
 
 private:
 	FBSPvpPlayerSummary& Entry(int32 Slot);
