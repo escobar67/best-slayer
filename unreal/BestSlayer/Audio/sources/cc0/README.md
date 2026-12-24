@@ -45,8 +45,8 @@ une couche de la banque du jeu (`assets/audio/CREDITS.md`).
 | `oga_fiole_*` (4) | Vehicle | https://opengameart.org/content/fantasy-accessory-sfx-library |
 | `oga_pasfz_*` (12) | qubodup | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone |
 | `oga_nocturne_cri` | Nocturnal_Vanguard | https://opengameart.org/content/female-exasperated-yell |
-| `oga_nocturne_*` (7) | Nocturnal_Vanguard | https://opengameart.org/content/female-hurt-grunts-groans |
-| `oga_femme3_*` (9) | cicifyre | https://opengameart.org/content/female-rpg-voice-starter-pack |
+| `oga_nocturne_*` (6) | Nocturnal_Vanguard | https://opengameart.org/content/female-hurt-grunts-groans |
+| `oga_femme3_*` (10) | cicifyre | https://opengameart.org/content/female-rpg-voice-starter-pack |
 | `oga_feuhub` | PagDev | https://opengameart.org/content/fireplace-sound-loop |
 | `oga_allumage` | qubodup | https://opengameart.org/content/flare-ignition |
 | `oga_generateur` | YCbCr | https://opengameart.org/content/generator-loop |
@@ -58,7 +58,7 @@ une couche de la banque du jeu (`assets/audio/CREDITS.md`).
 | `oga_pasmetal_*` (6) | Thimras | https://opengameart.org/content/metal-footsteps-on-concrete |
 | `oga_tinte_*` (2) | BMacZero | https://opengameart.org/content/metal-impact-sounds |
 | `oga_boule_chute`, `oga_rocher_roule` | themightyglider | https://opengameart.org/content/moving-boulder |
-| `oga_peine_*` (5) | EmoPreben | https://opengameart.org/content/pain-sounds-by-emopreben |
+| `oga_peine_*` (6) | EmoPreben | https://opengameart.org/content/pain-sounds-by-emopreben |
 | `oga_vent_astral` | aquinn | https://opengameart.org/content/space-winds |
 | `oga_vapeur_*` (5) | bart | https://opengameart.org/content/steam-release-sounds |
 | `oga_bambou_*` (11) | qubodup | https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes |

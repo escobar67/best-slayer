@@ -121,21 +121,21 @@ def twin(a, b):
 
 def pitch_of(x):
     """Hauteur médiane d'une voix (Hz) : autocorrélation normalisée, tranches de 40 ms assez fortes et assez justes."""
-    x, size, out = D.lp(D.hp(x, 70), 1500), D.n(0.04), []
+    x, size, out = D.lp(D.hp(x, 70), 1800), D.n(0.04), []
     top = np.sqrt(np.convolve(x * x, np.ones(size) / size, "same")).max()
     for k in range(0, len(x) - 2 * size, D.n(0.01)):
         w = x[k: k + size]
         if np.sqrt(np.mean(w * w)) < 0.25 * top:
             continue
-        lags = np.arange(D.SR // 900, D.SR // 70)
+        lags = np.arange(D.SR // 1500, D.SR // 70)
         c = np.array([np.dot(w, x[k + q: k + q + size]) / np.sqrt(np.dot(w, w) * np.dot(x[k + q: k + q + size], x[k + q: k + q + size]) + 1e-12) for q in lags])
-        if c.max() > 0.6:
-            out.append(D.SR / lags[np.argmax(c > 0.9 * c.max())])   # la période la plus courte : pas d'octave en dessous
+        tops = np.nonzero((c[1:-1] >= c[:-2]) & (c[1:-1] >= c[2:]))[0] + 1   # de vrais sommets : le bord du souffle n'en est pas un
+        tops = tops[c[tops] > max(0.6, 0.9 * c[tops].max())] if len(tops) else tops
+        if len(tops):
+            out.append(D.SR / lags[tops[0]])   # la période la plus courte : pas d'octave en dessous
     return float(np.median(out)) if out else 0.0
 
 
-def music_level():
-    """Musique d'arène la plus forte, au-dessus de 200 Hz, bus compris (LUFS intégré)."""
 def beat(x):
     """Instant du plus fort (s) : début de la fenêtre de 100 ms la plus forte, pondérée K."""
     c = np.cumsum(np.pad(D.K(x), (0, D.n(0.1))) ** 2)
@@ -154,6 +154,8 @@ def beat_gap(x, y):
     return float(max(far(a, b), far(b, a)))
 
 
+def music_level():
+    """Musique d'arène la plus forte, au-dessus de 200 Hz, bus compris (LUFS intégré)."""
     out = []
     for p in glob.glob(os.path.join(D.ROOT, "assets", "audio", "music", "arena*.ogg")):
         x = D.K(D.hp(D.read(p), 200))
@@ -183,13 +185,14 @@ for event in sorted(events):
     seen.add(group)
     alike = max((twin(measure(p)["x"], measure(q)["x"]), p, q) for p, q in itertools.combinations(group, 2))
     rows.append(f"{event:36s} prises les plus proches {alike[0]:.2f}")
-    need(alike[0] <= TWIN_MAX, f"{event} : {alike[1]} et {alike[2]} sont le même son ({alike[0]:.2f})")
-
     if event.startswith("bos_"):
         late = max(beat_gap(measure(p)["x"], measure(q)["x"]) for p, q in itertools.combinations(group, 2))
         rows.append(f"{event:36s} écart de temps fort {late:.2f} s")
         need(late <= BEAT_MAX, f"{event} : le temps fort change de place d'une prise à l'autre ({late:.2f} s)")
+    need(alike[0] <= TWIN_MAX, f"{event} : {alike[1]} et {alike[2]} sont le même son ({alike[0]:.2f})")
+
 # --- Distribution : un acteur par héros, dans sa tessiture ------------------------------------------------------------------
+middles = {}
 for hero, card in over["voices"]["casting"].items():
     voice, *lines = D.CAST[hero]
     names = [k if isinstance(k, str) else k[0] for part in lines for k in (part if isinstance(part, list) else [part])]
@@ -201,9 +204,24 @@ for hero, card in over["voices"]["casting"].items():
     every = [f0 for values in pitches.values() for f0 in values if f0]
     middle = float(np.median(every))
     need(low <= middle <= high, f"{hero} : voix à {middle:.0f} Hz, hors de sa fiche ({low} à {high})")
-    need(all(middle / 2 <= f0 <= middle * 2 for f0 in every), f"{hero} : une prise à plus d'une octave de sa voix ({np.round(every).astype(int).tolist()})")
-    gap = abs(12 * np.log2(np.median(pitches["effort"]) / np.median(pitches["douleur"])))
-    need(gap <= 5, f"{hero} : l'effort et la douleur ne sont pas la même bouche ({gap:.0f} demi-tons)")
+    for moment, values in pitches.items():
+        for f0 in values:
+            off = 12 * np.log2(f0 / middle) if f0 else 0.0
+            need(abs(off) <= VOICE_SPAN, f"{hero} > {moment} : {f0:.0f} Hz, à {off:+.0f} demi-tons de sa voix ({middle:.0f} Hz)")
+    middles[hero] = middle
+    used = {}
+    groups = {"effort": lines[0], "douleur": lines[1] + lines[2], "mort": [lines[3]], "ultime": [lines[4]]}
+    for moment, part in groups.items():
+        for k in {k if isinstance(k, str) else k[0] for k in part}:
+            need(k not in used, f"{hero} : la prise {k} sert à {used.get(k)} et à {moment}")
+            used[k] = moment
+    clips = [(m, f) for m in pitches for f in files_of(f"voix_{hero}_{m}")]
+    for (m, f), (q, g) in itertools.combinations(clips, 2):
+        same = twin(measure(f)["x"], measure(g)["x"]) if m != q else 0.0
+        need(same <= VOICE_TWIN, f"{hero} : {f} et {g} viennent de la même prise ({same:.2f})")
+ranks = sorted(middles.items(), key=lambda kv: kv[1])
+for (a, f0), (b, f1) in zip(ranks, ranks[1:]):
+    need(12 * np.log2(f1 / f0) >= VOICE_APART, f"{a} ({f0:.0f} Hz) et {b} ({f1:.0f} Hz) se confondent")
 
 # --- Annonces : percer, tout de suite, au-dessus de la musique (S6, S7, S8) -----------------------------------------------
 bosses = tuned("bosses.json")

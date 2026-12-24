@@ -410,13 +410,13 @@ def V(key, r):
     return fade(S(name, r * rel, a, d), 0.008 if a else 0.0, 0.07)
 
 
-def voice_fantassin(key, r=0.92):
+def voice_fantassin(key, r=0.86):
     """Soldat fatigué : voix proche, un peu éraillée, et sa lame qui répond à peine."""
     x = sat(hp(V(key, r), 90), 5)
     return M((x, 0, 0), (hp(signal.fftconvolve(x, dec(S("tinte_2", 0.8), 0.25)[:n(0.2)])[:len(x) + n(0.2)] * 0.02, 1500), 0.0, -9))
 
 
-def voice_severe(key, r=0.88):
+def voice_severe(key, r=0.92):
     """Voix grave et posée ; un éclat d'obsidienne naît derrière elle et lui survit."""
     x = hp(V(key, r), 110)
     e = lp(np.abs(x), 14)
@@ -427,7 +427,7 @@ def voice_severe(key, r=0.88):
         i = n(t)
         m = min(len(s), len(shard) - i)
         shard[i:i + m] += s[:m] * db(-4 * k)
-    return M((room(x, 0.7, -17, 4000), 0, 0), (shard, 0.0, -16), (lp(V(key, r * 0.5), 500), 0, -15))
+    return M((room(x, 0.7, -17, 4000), 0, 0), (shard, 0.0, -16), (fade(lp(V(key, r * 0.5), 500)[:len(x)], 0, 0.08), 0, -15))
 
 
 def voice_demain(key, r=1.0):
@@ -448,18 +448,20 @@ def voice_breche(key, r=0.85):
 
 
 # Une actrice ou un acteur par héros, jamais deux ; genre et tessiture dans audio_cues.json > voices > casting (check_sounds.py).
+# Une prise ne sert qu'à un moment : ni l'effort, ni la douleur, ni la mort ne se répètent l'un l'autre.
 CAST = {
-    "fantassin": (voice_fantassin, ["aventurier_attack0", "aventurier_attack2", "aventurier_attack4", "aventurier_attack8", "aventurier_attackbig3"],
-        ["aventurier_hurt3", "aventurier_hurt4", "aventurier_hurt6"], ["aventurier_hurt0"], "aventurier_death1", "aventurier_attackbig4"),
-    # Sévère : femme mûre, grave, tenue (cicifyre, type 3)
-    "severe": (voice_severe, ["femme3_attack1", "femme3_jump1", "femme3_jump2", "femme3_jump3", "femme3_attack2"],
-        ["femme3_damaged1", "femme3_damaged2", ("femme3_damaged3", 0, .26, 1.04)], ["femme3_damaged3"], ("femme3_damaged1", 0, .5, .94), "femme3_attack3"),
+    # Fantassin : homme jeune, voix de poitrine (pack « Male Adventurer »), les prises les plus basses
+    "fantassin": (voice_fantassin, ["aventurier_attack1", ("aventurier_attack5", 0, None, 1.22), "aventurier_jump0", "aventurier_jump1", "aventurier_attack8"],
+        ["aventurier_hurt5", "aventurier_hurt7", ("aventurier_hurt3", 0, .3, .85)], ["aventurier_hurt1"], ("aventurier_death0", 0, 1.35, .82), "aventurier_attackbig4"),
+    # Sévère : femme mûre, grave, tenue (cicifyre, type 3) ; elle meurt dans un soupir qui descend
+    "severe": (voice_severe, ["femme3_attack1", "femme3_jump1", "femme3_jump2", "femme3_jump3", ("femme3_attack2", 0, .33, .95)],
+        ["femme3_damaged1", ("femme3_damaged2", 0, .36, .92)], ["femme3_damaged3"], ("femme3_healed1", 0, .6, .95), ("femme3_attack3", 0, .4, .84)),
     # Demain-9 : femme jeune, voix de gorge claire et cassante (Nocturnal_Vanguard) ; l'effort n'en garde que l'attaque
-    "demain_9": (voice_demain, ["nocturne_3", ("nocturne_1", 0, .24, 1.04), ("nocturne_6", 0, .22, 1.0), ("nocturne_7", 0, .24, 1.06), ("nocturne_5", 0, .22, 1.1)],
-        [("nocturne_2", 0, .42, .82), ("nocturne_5", 0, .5, 1.0), ("nocturne_1", 0, .5, 1.0)], ["nocturne_6"], "nocturne_4", ("nocturne_cri", 0, .55, .86)),
+    "demain_9": (voice_demain, [("nocturne_3", 0, .46, .85), ("nocturne_7", 0, .24, 1.06), ("nocturne_5", 0, .22, 1.12), ("nocturne_7", .3, .24, 1.1)],
+        [("nocturne_1", 0, .3, 1.0), ("nocturne_1", .28, .44, 1.12)], [("nocturne_6", 0, .62, 1.12)], "nocturne_4", ("nocturne_cri", .42, .6, .95)),
     # Brèche : homme, une montagne ; une seule poitrine du souffle au cri (EmoPreben)
-    "breche": (voice_breche, [("peine_3", 0, .26, 1.0), ("peine_5", 0, .24, .95), ("peine_1", 0, .25, 1.05), ("peine_5", .2, .26, 1.05), ("peine_3", .28, .28, 1.0)],
-        ["peine_5", "peine_1", "peine_3"], [("peine_4", 0, .62, .92)], ("peine_6", 0, .8, .8), ("peine_3", 0, .7, .9)),
+    "breche": (voice_breche, [("peine_3", 0, .26, 1.0), ("peine_3", .28, .28, 1.0), ("peine_3", .14, .24, .9), ("peine_3", .4, .26, 1.12)],
+        ["peine_5", ("peine_1", 0, None, 1.22)], [("peine_4", 0, .62, .85)], ("peine_6", 0, .8, .8), ("peine_2", 0, .57, .55)),
 }
 for who, (voice, efforts, pains, big, dying, ult) in CAST.items():
     add("voix_{}_effort".format(who), -17, lambda i, v=voice, k=efforts: v(k[i]), len(efforts))
@@ -572,11 +574,11 @@ def base(name, gain):
     return (hp(lp(G(name), 9000), 150), 0, gain)
 
 
-def boss(name, level, d, make, takes=2, wet=-19, old=None, old_gain=-17):
-    def full(i):
 SAME_STUFF = {"astrarique_attack_orbits", "astrarique_attack_pendulum", "astrarique_windup_dial", "contremaitre_attack_chain", "contremaitre_windup_chain", "contremaitre_windup_hook", "contremaitre_windup_leap", "contremaitre_windup_ram", "grand_recycleur_attack_claws", "grand_recycleur_attack_cubes", "grand_recycleur_attack_meltdown", "grand_recycleur_windup_meltdown"}
 
 
+def boss(name, level, d, make, takes=2, wet=-19, old=None, old_gain=-17):
+    def full(i):
         x = make(i)
         if old:
             x = M((x, 0, 0), base(old, old_gain))
