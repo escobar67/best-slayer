@@ -126,6 +126,9 @@ private:
 	FBSNetBuild Build;
 	EBSNetState State = EBSNetState::Offline;
 	EPhase Phase = EPhase::None;
+	/** Dernier état dit des écrans qui font attendre la pause entre deux vagues. */
+	FBSNetRequest OfferScreen;
+	FBSNetRequest ForgeScreen;
 	FBSNetLobby Lobby;
 	FBSNetSetup Setup;
 	FBSNetReplica* World = nullptr;

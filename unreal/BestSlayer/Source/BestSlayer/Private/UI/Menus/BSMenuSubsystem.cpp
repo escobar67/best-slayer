@@ -909,6 +909,8 @@ void UBSMenuSubsystem::GiveInputBack()
 		}
 		if (ABSMatchPlayerController* MatchPC = Cast<ABSMatchPlayerController>(PC)) { MatchPC->ResumeKeys(); }
 		else if (ABSPlayerController* ShortPC = Cast<ABSPlayerController>(PC)) { ShortPC->ResumeKeys(); }
+		// Des cartes étaient ouvertes dessous (liaison coupée pendant un choix) : elles reprennent la main
+		if (ABSCombatHud* Hud = Cast<ABSCombatHud>(PC->GetHUD())) { Hud->HoldOfferInput(); }
 	}
 	if (bPausedByMenu)
 	{

@@ -75,6 +75,20 @@ void ABSCombatHud::EndPlay(const EEndPlayReason::Type Reason)
 	Super::EndPlay(Reason);
 }
 
+void ABSCombatHud::HoldOfferInput()
+{
+	APlayerController* PC = GetOwningPlayerController();
+	if (PC == nullptr || OfferScreen == nullptr || !OfferScreen->IsOfferOpen())
+	{
+		return;
+	}
+	PC->bShowMouseCursor = true;
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(OfferScreen->TakeWidget());
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
+	PC->SetInputMode(Mode);
+}
+
 void ABSCombatHud::HandleOfferOpenChanged(bool bOpen)
 {
 	APlayerController* PC = GetOwningPlayerController();
@@ -86,11 +100,7 @@ void ABSCombatHud::HandleOfferOpenChanged(bool bOpen)
 	{
 		bCursorBefore = PC->bShowMouseCursor;
 		bPausedBefore = UGameplayStatics::IsGamePaused(this);
-		PC->bShowMouseCursor = true;
-		FInputModeUIOnly Mode;
-		Mode.SetWidgetToFocus(OfferScreen->TakeWidget());
-		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
-		PC->SetInputMode(Mode);
+		HoldOfferInput();
 		if (bPauseDuringOffer && !bPausedBefore)
 		{
 			UGameplayStatics::SetGamePaused(this, true);

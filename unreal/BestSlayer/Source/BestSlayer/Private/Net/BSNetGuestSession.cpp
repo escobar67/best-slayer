@@ -397,6 +397,7 @@ void FBSNetGuestSession::OnGo(FBSNetReader& R)
 	World->SetHeroes(Go.Slots, Config.PredictionHeroes.Contains(HeroChoice) ? MySlot : -1);   // un invité renvoyé n'a pas de héros
 	Link.SetLoading(IBSNetTransport::HostPeer, false);
 	State = EBSNetState::Running;
+	OfferScreen = ForgeScreen = FBSNetRequest();
 	Game.BeginMatch(Go);
 	if (Go.bResume)
 	{
@@ -439,6 +440,8 @@ void FBSNetGuestSession::OnImage(const TArray<uint8>& Batch)
 		Phase = EPhase::None;
 		Sender.Reset();
 		Game.RestartPrediction();
+		if (OfferScreen.bOn) { Request(FBSNetRequest(OfferScreen)); }
+		if (ForgeScreen.bOn) { Request(FBSNetRequest(ForgeScreen)); }
 		Note(FBSNetNotice::EKind::Resumed);
 	}
 }
@@ -458,6 +461,9 @@ void FBSNetGuestSession::SubmitFrame(const FBSNetInputFrame& Frame)
 
 void FBSNetGuestSession::Request(const FBSNetRequest& R)
 {
+	// Un écran ouvert se retient même coupé : l'hôte l'oublie à la coupure, il est redit au retour
+	if (R.Kind == FBSNetRequest::EKind::OfferShown) { OfferScreen = R; }
+	if (R.Kind == FBSNetRequest::EKind::ForgeShown) { ForgeScreen = R; }
 	if (State != EBSNetState::Running || Phase != EPhase::None)
 	{
 		return;

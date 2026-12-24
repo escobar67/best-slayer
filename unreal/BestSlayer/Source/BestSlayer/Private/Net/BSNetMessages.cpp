@@ -486,30 +486,35 @@ namespace BSNetMessagesImpl
 	constexpr int32 ForgeChoicesMax = 8;
 	constexpr int32 ForgeRankMax = 99;
 
+	/** Borné comme à la lecture : une liste trop longue ferait refuser tout l'état du joueur. */
+	template <typename ItemType, typename WriteType>
+	void WriteList(FBSNetWriter& W, const TArray<ItemType>& List, int32 Max, const WriteType& WriteOne)
+	{
+		const int32 Num = FMath::Min(List.Num(), Max);
+		W.U16(Num);
+		for (int32 I = 0; I < Num; ++I) { WriteOne(List[I]); }
+	}
+
 	void WriteForge(FBSNetWriter& W, const FBSForgeSnapshot& F)
 	{
-		W.U16(F.Tracks.Num());
-		for (const FBSForgeSnapshot::FTrack& T : F.Tracks)
+		const auto Word = [&W](const FString& Text) { W.Text(Text); };
+		WriteList(W, F.Tracks, ForgeListMax, [&W](const FBSForgeSnapshot::FTrack& T)
 		{
 			W.Text(T.Id);
 			W.U8(T.Rank);
-		}
-		W.U16(F.Mutations.Num());
-		for (const FString& M : F.Mutations) { W.Text(M); }
-		W.U16(F.Enchants.Num());
-		for (const FBSForgeSnapshot::FEnchant& E : F.Enchants)
+		});
+		WriteList(W, F.Mutations, ForgeListMax, Word);
+		WriteList(W, F.Enchants, ForgeListMax, [&W](const FBSForgeSnapshot::FEnchant& E)
 		{
 			W.Text(E.ItemId);
 			W.Text(E.EnchantId);
 			W.Text(E.Rarity);
-		}
-		W.U16(F.Offers.Num());
-		for (const FBSForgeSnapshot::FOffer& O : F.Offers)
+		});
+		WriteList(W, F.Offers, ForgeListMax, [&W, &Word](const FBSForgeSnapshot::FOffer& O)
 		{
 			W.Text(O.ItemId);
-			W.U16(O.Choices.Num());
-			for (const FString& C : O.Choices) { W.Text(C); }
-		}
+			WriteList(W, O.Choices, ForgeChoicesMax, Word);
+		});
 	}
 
 	void ReadForge(FBSNetReader& R, FBSForgeSnapshot& Out)

@@ -314,6 +314,36 @@ BS_TEST(FBSNetHotResumeTest, "BestSlayer.Net.HotResume")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetScreenResumeTest, "BestSlayer.Net.ResumeWithOpenScreen")
+{
+	// La pause entre deux vagues attend celui qui choisit ou forge : une coupure ne doit pas le faire oublier
+	BSNetTestKit::FTable T;
+	BS_TRUE("partie", T.Play(2));
+	FBSNetRequest Cards;
+	Cards.Kind = FBSNetRequest::EKind::OfferShown;
+	Cards.Id = 7;
+	Cards.bOn = true;
+	T.A.Session.Request(Cards);
+	FBSNetRequest Forge;
+	Forge.Kind = FBSNetRequest::EKind::ForgeShown;
+	Forge.bOn = true;
+	T.A.Session.Request(Forge);
+	T.Run(0.3);
+	BS_TRUE("l'hôte l'attend", T.Host.Game.Hero(2)->bScreen && T.Host.Game.Hero(2)->bForge);
+
+	T.Net.Unplugged = T.A.Port.Address;
+	T.Run(18.0);
+	BS_TRUE("absent : il ne retient personne", !T.Host.Game.Hero(2)->bScreen && !T.Host.Game.Hero(2)->bForge);
+	Forge.bOn = false;
+	T.A.Session.Request(Forge);   // la coupure ferme sa forge, pas ses cartes
+	T.Net.Unplugged = FString();
+	BS_TRUE("reprise", T.Until([&T]() { return !T.A.Session.IsReconnecting(); }, 20.0));
+	T.Run(0.3);
+	BS_TRUE("ses cartes retiennent de nouveau la vague", T.Host.Game.Hero(2)->bScreen);
+	BS_FALSE("sa forge est fermée", T.Host.Game.Hero(2)->bForge);
+	BS_PASS;
+}
+
 BS_TEST(FBSNetColdResumeTest, "BestSlayer.Net.ColdResume")
 {
 	BSNetTestKit::FTable T;

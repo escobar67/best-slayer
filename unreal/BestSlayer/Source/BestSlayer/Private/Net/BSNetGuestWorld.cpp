@@ -718,13 +718,13 @@ void FBSNetGuestWorld::AskReroll()
 
 void FBSNetGuestWorld::TellOfferShown(bool bShown)
 {
-	if (!Session || Board.Offers.Num() == 0)
+	if (!Session || (bShown && Board.Offers.Num() == 0))
 	{
 		return;
 	}
 	FBSNetRequest Tell;
 	Tell.Kind = FBSNetRequest::EKind::OfferShown;
-	Tell.Id = Board.Offers[0].Id;
+	Tell.Id = Board.Offers.Num() > 0 ? Board.Offers[0].Id : 0;
 	Tell.bOn = bShown;
 	Session->Request(Tell);
 }
@@ -768,7 +768,7 @@ FBSForgeAccess FBSNetGuestWorld::ForgeAccess() const
 	const FBSNetSlotState* State = GetSlotState();
 	FBSForgeAccess A;
 	A.bSolo = false;
-	A.bForgeInMatch = bAttached && Board.bRunning && State && Session->GetState() == EBSNetState::Running;
+	A.bForgeInMatch = bAttached && Board.bRunning && State && Session->GetState() == EBSNetState::Running && !Session->IsReconnecting();
 	A.bMatchOver = Board.bEnded;
 	A.bBetweenWaves = State && State->bForgeOpen;
 	A.bHeroAlive = Local.GetRig() && !Local.IsDead();
