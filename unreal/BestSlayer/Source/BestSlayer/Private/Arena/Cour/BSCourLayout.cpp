@@ -440,30 +440,25 @@ int32 FBSCourLayout::ClearBossWay()
 	{
 		return 0;
 	}
-	// le boss sort droit devant lui : on retire le peu qui se trouve sous son corps, de la terrasse à sa place de combat
-	constexpr double Body = 2.55;
-	const double From = Rules.TerraceInner + Rules.TerraceSteps * Rules.TerraceTread;
-	auto Blocks = [this, From](const FBSCourFeature& F)
-	{
-		if (F.Kind != EBSCourFeature::Plinth && F.Kind != EBSCourFeature::Stump)
-		{
-			return false;
-		}
-		for (double X = From; X > Door.FightX - 0.1; X -= 0.1)
-		{
-			const FVector2D P(X, Door.AlongM);
-			const double Gap = F.Kind == EBSCourFeature::Plinth ? FBSRadomeLayout::FootprintDistance(P, F.Pos, F.Rot, F.Size) : (P - F.Pos).Size() - F.Radius;
-			if (Gap < Body)
-			{
-				return true;
-			}
-		}
-		return false;
-	};
+	// le boss sort droit devant lui et combat toujours à la même place : on retire le peu de relief qui se trouve sous son corps
+	constexpr double Body = 2.55, StepM = 0.1;
+	FBSCourLayout Alone = *this;
 	int32 Removed = 0;
 	for (int32 i = Features.Num() - 1; i >= 0; --i)
 	{
-		if (Blocks(Features[i]))
+		if (Features[i].Kind == EBSCourFeature::Terrace)
+		{
+			continue;
+		}
+		Alone.Features.Reset();
+		Alone.Features.Add(Features[i]);
+		bool bBlocks = false;
+		for (double X = Rules.TerraceInner; !bBlocks && X > Door.FightX - StepM; X -= StepM)
+		{
+			const FVector2D P(FMath::Max(X, Door.FightX), Door.AlongM);
+			bBlocks = !Alone.IsOpen(P, Body) || !Alone.CanStand(P, Body);
+		}
+		if (bBlocks)
 		{
 			Features.RemoveAt(i);
 			++Removed;

@@ -110,6 +110,7 @@ ABSCourArenaActor::ABSCourArenaActor()
 	Rim->SetMobility(EComponentMobility::Movable);
 	Fill = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Appoint"));
 	Fill->SetupAttachment(Root);
+	Fill->ComponentTags.Add(TEXT("NuitNeon"));   // baisse avec l'astre (BSMatchNight) : sinon il deviendrait la lumière principale
 	Fill->SetMobility(EComponentMobility::Movable);
 	Fill->SetVisibility(false);
 	HeroLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("LumiereHeros"));
@@ -556,6 +557,10 @@ void ABSCourArenaActor::BuildLighting(const FBSCourDecor& Source, bool bPaintedS
 		P->SetAttenuationRadius(Range);
 		P->SetCastShadows(Li.Kind == EBSCourLight::Brazier);   // sans ombre, un brasero éclaire à travers sa colonne ; les autres sont trop faibles pour se trahir
 		P->SpecularScale = Specular;
+		if (Li.Kind == EBSCourLight::Gallery)
+		{
+			P->ComponentTags.Add(TEXT("NuitNeon"));
+		}
 		P->SourceRadius = Li.Kind == EBSCourLight::Focal ? 120.f : (Li.Kind == EBSCourLight::Gallery ? 60.f : 14.f);
 		Adopt(P);
 		if (Li.Kind == EBSCourLight::Brazier)

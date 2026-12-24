@@ -130,12 +130,12 @@ BS_TEST(FBSBossArrivalDoorTest, "BestSlayer.Presentation.BossArrival.Door")
 	BS_TRUE("fini à sa place", (A.Pose(90.f).Feet - Place().Spot).Size() < 1.0);
 	BS_TRUE("carte avant la fin", A.RevealS() < Intro);
 
-	// Cour des Astres Morts : 12,4 m de sortie, terrasse à 80 cm jusqu'à 11,4 m, puis sa marche en pente
+	// Cour des Astres Morts : 15,7 m de sortie, terrasse à 80 cm jusqu'à 12 m, ses marches, puis la cour
 	FBSArrivalPlace Long = Place();
 	Long.Sill.Z = 80.0;
-	Long.Spot = FVector(0, 1240, 0);
-	Long.Path = {FVector2D(0, 80), FVector2D(1140, 80), FVector2D(1200, 0), FVector2D(1240, 0)};
-	Long.WalkScale = 15.4f / 10.5f;
+	Long.Spot = FVector(0, 1570, 0);
+	Long.Path = {FVector2D(0, 80), FVector2D(1200, 80), FVector2D(1310, 0), FVector2D(1570, 0)};
+	Long.WalkScale = (15.7f + 3.f) / (7.5f + 3.f);
 	A.Setup(Cfg, Intro, Long, false);
 	double Sunk = 0.0, Fastest = 0.0;
 	FRun Walk;
@@ -144,14 +144,15 @@ BS_TEST(FBSBossArrivalDoorTest, "BestSlayer.Presentation.BossArrival.Door")
 	{
 		A.Step(ArrivalFrame, Walk.Events);
 		const FVector Now = A.Pose(90.f).Feet;
-		if (Now.Y < 1140.0) { Sunk = FMath::Max(Sunk, 80.0 - Now.Z); }
-		Fastest = FMath::Max(Fastest, (Now - Was).Size());
+		if (Now.Y < 1200.0) { Sunk = FMath::Max(Sunk, 80.0 - Now.Z); }
+		if (Was.Y > 0.0) { Fastest = FMath::Max(Fastest, (Now - Was).Size()); }   // dehors : avant, il jaillit à travers la porte
 		Was = Now;
 	}
 	BS_TRUE("les pieds restent sur la terrasse", Sunk < 0.5);
 	BS_TRUE("il finit à sa place", (Was - Long.Spot).Size() < 1.0);
-	BS_EQ("plus de pas sur une plus longue sortie", Walk.Sounds(TEXT("bos_contremaitre_step")), 6);
-	BS_TRUE("sans téléportation", Fastest < 60.0);
+	BS_EQ("plus de pas sur une plus longue sortie", Walk.Sounds(TEXT("bos_contremaitre_step")), 7);
+	BS_TRUE("sans téléportation, moins de 15 m/s au plus vif", Fastest < 25.0);
+	std::printf("sortie longue : %.1f m/s au plus vif\n", Fastest * 0.6);
 	TArray<FVector2D> Path;
 	BSBossArrival::AddPathPoint(Path, 0.0, 80.0);
 	BSBossArrival::AddPathPoint(Path, 40.0, 140.0);   // un débris sur l'axe

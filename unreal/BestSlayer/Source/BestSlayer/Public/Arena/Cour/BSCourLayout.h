@@ -178,7 +178,7 @@ struct BESTSLAYER_API FBSCourLayout
 
 	/** Tire le relief pour une graine de relief (voir ReliefSeedOf). Sans effet sur l'observatoire. */
 	void Generate(uint64 InReliefSeed);
-	/** À appeler après Generate : retire le socle ou le fût posé sur la sortie du boss. Rend le nombre retiré (0 presque toujours). */
+	/** À appeler après Generate : retire l'élément de relief posé sur la sortie du boss ou sur sa place de combat. Rend le nombre retiré (0 presque toujours). */
 	int32 ClearBossWay();
 	/** Graine du relief d'une partie : flux « arena » de la graine maître (`ArenaLayout.arena_seed`). */
 	static uint64 ReliefSeedOf(uint64 MasterSeed);
@@ -225,17 +225,17 @@ struct BESTSLAYER_API FBSCourCalibration
 	float SkyLightPerEnergy = 3.f;
 	/** Un ciel de nuit capté est plus sombre que l'ambiante de Godot : ce gain en rend une part, sans blanchir les reflets (nuit, observatoire). */
 	float NightSkyGain = 5.f;
-	float DaySkyGain = 1.9f;
+	float DaySkyGain = 1.7f;
 	/** Part du reflet de l'astre sur les surfaces : entier, il blanchit le sol à contre-jour (vers le sud). */
 	float StarSpecular = 0.2f;
 	/** Teinte de la SkyLight de jour : compense le bleu du ciel capté. */
 	FLinearColor DaySkyTint = FLinearColor(1.2f, 1.f, 0.78f);
 	/** Appoint sans ombre ni reflet, la nuit : il révèle les faces à l'ombre de l'astre (lux). */
-	float NightFillLux = 2.4f;
+	float NightFillLux = 2.2f;
 	/** Le même, le jour : rebond chaud de la cour ensoleillée (lux). */
 	float DayFillLux = 2.4f;
 	/** Lueurs froides sans reflet au fond des galeries, la nuit (cd). */
-	float GalleryCd = 110.f;
+	float GalleryCd = 280.f;
 	/** Les mêmes de jour : rebond chaud de la cour ensoleillée sous les voûtes. */
 	float DayGalleryCd = 120.f;
 	/** Hauteur de l'appoint sur l'horizon (degrés) : presque rasant, il touche les murs, peu le sol. */

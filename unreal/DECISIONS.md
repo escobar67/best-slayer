@@ -169,15 +169,15 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **A-15. Étoffes sans ombre portée** : elles bougent, et forceraient le recalcul des ombres de toute la galerie à chaque image.
 - **A-16. Décor en maillage procédural (environ 600 000 triangles, sans Nanite).** À convertir en Static Mesh Nanite dans l'éditeur, bloc par bloc, sauf « Relief » qui suit la graine. Attend le PC, avec la mesure du temps d'image.
   À faire AVANT tout réglage de lumière : sans carte de surface Lumen, ce décor ne rebondit pas la lumière comme dans l'aperçu.
-- **A-17. Le boss suit le sol en sortant de la forge.** Sur la Cour, sa sortie est 1,5 fois plus longue qu'à la Fonderie : 6 pas au lieu de 4, 0,6 s de plus.
+- **A-17. Le boss suit le sol en sortant de la forge.** Sur la Cour, sa sortie fait 15,7 m au lieu de 7,5 : 7 pas au lieu de 4, même foulée, cadence plus vive (7,2 m/s en moyenne au lieu de 5,3, 9,1 au plus vif), 0,6 s de plus.
   La Fonderie ne change pas.
-  Il combat au pied de la terrasse (x = 23,6 m), plus sur ses marches ; si le relief tiré occupe la place, il s'arrête plus près du centre.
-  Un socle ou un fût posé sur sa sortie est retiré (voir A-22).
+  Il combat au pied de la terrasse (x = 23,6 m), plus sur ses marches.
+  Ce qui est posé sur sa sortie est retiré (voir A-22).
 - **A-18. Reflet de l'astre à 20 %.** Entier, il blanchissait le sol face au sud, à contre-jour.
 - **A-19. Galerie sud : ombre portée par un toit bas et un mur invisibles.** L'intérieur reste à l'ombre, la cour n'est assombrie que sur 3 m.
 - **A-20. Anneaux de l'astrolabe sans ombre portée** : ils tournent, et leur ombre tombe dans le vide.
 - **A-21. Ambiante de jour réchauffée** : le ciel bleu peignait toute la pierre à l'ombre. Des lueurs chaudes sous les voûtes tiennent lieu de rebond.
-- **A-22. Sortie du boss toujours libre.** Un socle ou un fût tiré sur son passage (2,55 m de rayon) est retiré : 4 parties sur 200, le reste du relief est celui de Godot.
+- **A-22. Sortie du boss toujours libre, place de combat toujours à 23,6 m.** Socle, fût, estrade ou bassin tiré sur son passage (2,55 m de rayon) est retiré : 9 parties sur 200, le reste du relief est celui de Godot.
 - **A-23. Ciel, brume et pierre de la Cour de jour ramenés du mauve au gris**, comme l'observatoire (A-07) : le violet est réservé à la Faille.
 - **A-24. Astrolabe descendu** (6,5 m au lieu de 15 dans la Cour, 6,5 m au lieu de 12 et 4 m plus loin à l'observatoire) : le croissant se voit depuis la caméra de jeu.
 - **A-25. Dessus des obstacles bas éclaircis**, surtout la nuit : on les distingue du sol en se battant.
@@ -185,7 +185,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **A-27. Filets des dalles de porte en bronze gris**, plus en doré : l'or est réservé aux récompenses.
 - **A-28. Socles de l'observatoire au dessus sombre et sans rayons** : clairs et rayonnants, ils passaient pour une zone de danger.
 - **A-29. Eau des bassins où l'on voit le fond** : on y marche, ils ne doivent pas ressembler à des trous mortels.
-- **A-30. La « Nuit Néon » assombrit aussi le ciel de la Cour** (`BSMatchNight`, dôme repéré par étiquette).
+- **A-30. La « Nuit Néon » assombrit aussi le ciel de la Cour** et ses lumières d'appoint (`BSMatchNight`, repérés par étiquette).
 
 ### Hub et forge
 

@@ -37,6 +37,8 @@ namespace
 		TEXT("CloudDark"), TEXT("MoonGlow"), TEXT("Nebula")};
 	/** Part de jour des matières lumineuses de La Fonderie (build_fonderie_kit.py : « Nuit », 1 = jour). */
 	const FName MatchNightDay(TEXT("Nuit"));
+	/** Étiquette des lumières d'arène sans ombre qui baissent quand même. */
+	const FName MatchNightFades(TEXT("NuitNeon"));
 }
 
 ABSMatchNight::ABSMatchNight()
@@ -95,9 +97,14 @@ void ABSMatchNight::Gather()
 			if (UDirectionalLightComponent* Sun = Cast<UDirectionalLightComponent>(C))
 			{
 				// Les lumières d'appoint sans ombre (contre-jour, personnages) gardent les silhouettes lisibles
-				if (!Sun->CastShadows) { return; }
+				// sauf celles que l'arène étiquette : un appoint qui remplace le rebond du ciel baisse avec lui
+				if (!Sun->CastShadows && !Sun->ComponentHasTag(MatchNightFades)) { return; }
 				Suns.Add({Sun, Sun->Intensity});
 				bSunFeedsSky = bSunFeedsSky || Sun->bAtmosphereSunLight;
+			}
+			else if (UPointLightComponent* Lamp = Cast<UPointLightComponent>(C))
+			{
+				if (Lamp->ComponentHasTag(MatchNightFades)) { Rebounds.Add({Lamp, Lamp->Intensity}); }
 			}
 			else if (USkyLightComponent* Sky = Cast<USkyLightComponent>(C))
 			{
@@ -157,6 +164,10 @@ void ABSMatchNight::Dim(float K)
 	for (const FSun& S : Suns)
 	{
 		if (UDirectionalLightComponent* Light = S.Light.Get()) { Light->SetIntensity(S.Day * FBSMatchNightTuning::At(Tuning.SunMult, K)); }
+	}
+	for (const FRebound& R : Rebounds)
+	{
+		if (UPointLightComponent* Light = R.Light.Get()) { Light->SetIntensity(R.Day * FBSMatchNightTuning::At(Tuning.SunMult, K)); }
 	}
 	for (const FSky& S : Skies)
 	{

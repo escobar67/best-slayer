@@ -317,10 +317,10 @@ BS_TEST(FBSCourBossPathTest, "BestSlayer.Arena.Cour.BossDoorReachesCourt")
 	}
 	BS_EQ("place du boss plate et libre", Bad, 0);
 	BS_EQ("rien de solide sur sa sortie, corps entier", Blocked, 0);
-	BS_TRUE("le relief de Godot ne change presque jamais", Cleared > 0 && Cleared <= 16);
+	BS_TRUE("le relief de Godot ne change presque jamais", Cleared > 0 && Cleared <= 24);
 	std::printf("places du boss : %d prises, %d sorties barrées sur 200, %d reliefs dégagés, au plus près x = %.1f m\n", Bad, Blocked, Cleared, Nearest);
 	BS_EQ("aucune marche montante sur sa sortie", Rough, 0);
-	BS_TRUE("il combat du côté de la porte", Nearest > 13.0);
+	BS_NEAR("il combat toujours à la même place : même longueur, même vitesse de sortie", Nearest, 23.6, 1.0e-4);
 	BS_PASS;
 }
 
