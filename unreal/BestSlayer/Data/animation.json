@@ -82,7 +82,7 @@
 			"ground_max_m": 0.4, "drop_legs": 0.3, "slope_deg": 25,
 			"lean_gain": 0, "lean_max_deg": 10, "brake_dip_m": 0.05,
 			"look_yaw_deg": 60, "look_pitch_deg": 25, "look_rate": 7, "look_action": 0.35,
-			"hit_deg": 12, "hit_heavy": 2.1, "hit_omega": 17, "hit_damping": 0.42, "hit_push_m": 0.035, "hit_rigid": 0.35,
+			"hit_deg": 16, "hit_heavy": 2.4, "hit_omega": 17, "hit_damping": 0.42, "hit_push_m": 0.035, "hit_rigid": 0.35,
 			"breath_deg": 1.1, "breath_hz": 0.27, "breath_effort": 2.4, "sway_m": 0.014, "sway_hz": 0.11
 		},
 		"profiles": {

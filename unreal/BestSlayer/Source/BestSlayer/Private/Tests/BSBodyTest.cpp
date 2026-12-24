@@ -387,7 +387,7 @@ BS_TEST(FBSBodyHitTest, "BestSlayer.Body.ChocOriente")
 	};
 	double End = 0.0;
 	const FVector Front = Knock(FVector(0.0, -1.0, 0.0), 1.0, End);
-	const FVector Final = Knock(FVector(0.0, -1.0, 0.0), 2.1, End);
+	const FVector Final = Knock(FVector(0.0, -1.0, 0.0), 2.4, End);
 	const FVector Side = Knock(FVector(1.0, 0.0, 0.0), 1.0, End);
 	std::printf("  cou : coup de face %.1f cm en arrière, coup final %.1f cm, coup de côté %.1f cm de côté ; reste %.1f cm\n", -Front.Y, -Final.Y, Side.X, End);
 	BS_TRUE("de face : en arrière", Front.Y < -4.0 && std::fabs(Front.X) < std::fabs(Front.Y) * 0.6);

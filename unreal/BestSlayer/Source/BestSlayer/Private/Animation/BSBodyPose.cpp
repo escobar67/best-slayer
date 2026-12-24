@@ -622,7 +622,7 @@ void FBSBodyPose::Upper(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& 
 		HitLag = HitLag + (Hit - HitLag) * BSBodyMath::Follow(16.0, Slice);
 		Left -= Slice;
 	}
-	const double Most = Config.HitDeg * Config.HitHeavy * 1.4 * BodyRad;
+	const double Most = Config.HitDeg * Config.HitHeavy * 1.15 * BodyRad;
 	if (Hit.Size() > Most) { Hit = Hit * (Most / Hit.Size()); }
 	if (HitBones.Num() > 0 && Hit.Size() + HitLag.Size() > 1e-4)
 	{
