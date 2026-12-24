@@ -660,6 +660,32 @@ BS_TEST(FBSGustFuseTest, "BestSlayer.EnemiesLate.GustThrowsLitFuses")
 	BS_PASS;
 }
 
+BS_TEST(FBSWireLookTest, "BestSlayer.EnemiesLate.WireIsNotABond")
+{
+	const FBSLateTuning T = LT::Late("soigneur");
+	const FVector From(0, 0, 0), Along(1, 0, 0);
+	const BSEnemyFx::FView View{FVector(300, -500, 250), 0.7f, 1.f};
+	FBSFloorPatch Floor;
+	FBSVfxMesh Wire, Brace;
+	const FBSAttackZone Band = BSLateRules::BodyZones(T, From, Along, 700.f)[0];
+	BSEnemyFx::AttackZone(Wire, Band, Floor, 1.f, EBSLateKind::PearlWire, View, FLinearColor(1.f, 0.05f, 0.02f));
+	const FVector Up(0, 0, BSEnemyFx::BondLiftCm);
+	BSEnemyFx::Bond(Brace, From + Up, From + Along * 700.0 + Up, BSEnemyFx::EBond::Brace, View, FLinearColor(0.5f, 0.6f, 0.4f));
+	int32 Ground = 0, Middle = 0;
+	double Wide = 0.0;
+	for (const FVector& P : Wire.Vertices)
+	{
+		if (P.Z < 6.0) { ++Ground; Wide = FMath::Max(Wide, FMath::Abs(P.Y)); }
+	}
+	for (const FVector& P : Brace.Vertices) { Middle += P.X > 175.0 && P.X < 525.0 ? 1 : 0; }
+	std::printf("  mesure : fil, %d sommets au sol sur ±%.0f cm (zone ±%.0f)\n", Ground, Wide, Band.HalfWidthCm);
+	BS_TRUE("la bande au sol est dessinée", Ground > 200);
+	BS_NEAR("à la largeur qui blesse", Wide, Band.HalfWidthCm, 6.0);
+	BS_TRUE("le Galvanisant étaie son voisin", Brace.Vertices.Num() > 0);
+	BS_EQ("sans rien tendre entre les deux corps", Middle, 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSLateGaitTest, "BestSlayer.EnemiesLate.GaitIsSteady")
 {
 	using EGait = BSEnemyRules::EGait;

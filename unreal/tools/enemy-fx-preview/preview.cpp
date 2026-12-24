@@ -225,17 +225,16 @@ int main(int Argc, char** Argv)
 	};
 	// Deuxièmes attaques, rupture et affixes (filtre « tard ») : valeurs de Data/reglages si la fixture les a écrites
 	const auto LateOf = [](const char* Type, EBSLateKind Kind) { return FBSLateTuning::FromData(Kind, [Type](const TCHAR* Key, float Default) { return BSEnemyTestData::Number(Type, Key, Default); }); };
-	const FLinearColor Orange(1.f, .27f, .02f), Pearl(.8f, 1.f, .92f), Green(.15f, 1.f, .08f), Violet(.26f, .05f, 1.f);
+	const FLinearColor Orange(1.f, .27f, .02f), Green(.15f, 1.f, .08f), Violet(.26f, .05f, 1.f);
 	const auto AddZones = [&](const char* Name, const FBSLateTuning& T, const FVector& At, const FVector& Dir, float ReachCm, const std::vector<float>& Body3, const FLinearColor& Tint) {
 		const TArray<FBSAttackZone> Zones = BSLateRules::Zones(T, At, Dir, ReachCm);
 		const float W = T.Windup;
 		Shots.push_back({Name, {.2f * W, .6f * W, .95f * W, W + .12f},
-			[&, Zones, T, W, Tint](FBSVfxSim& S, float Now, float Dt) { if (Once(Now, Dt, W)) { BSEnemyFx::ZoneBurst(S, C, Zones, FBSFloorPatch(), T.Kind, Tint); } },
+			[&, Zones, T, W, Tint](FBSVfxSim& S, float Now, float Dt) { if (Once(Now, Dt, W) && T.Kind != EBSLateKind::PearlWire) { BSEnemyFx::ZoneBurst(S, C, Zones, FBSFloorPatch(), T.Kind, Tint); } },
 			[&, Zones, T, W, Tint](FBSVfxMesh& G, FBSVfxMesh&) {
 				const bool bWire = T.Kind == EBSLateKind::PearlWire;
 				if (TimeS >= W && !bWire) { return; }
 				for (const FBSAttackZone& Z : Zones) { BSEnemyFx::AttackZone(G, Z, FBSFloorPatch(), std::min(TimeS / W, 1.f), T.Kind, View0(), Tint); }
-				if (bWire) { BSEnemyFx::Bond(G, Zones[0].Origin + FVector(0, 0, 85), Zones[0].Origin + Zones[0].Dir * Zones[0].FarCm + FVector(0, 0, 85), BSEnemyFx::EBond::Brace, View0(), Tint); }
 			},
 			[&, At, Dir, ReachCm] { DrawBody(Body3, At); if (ReachCm > 0.f) { DrawBody(Reaper, At + Dir * ReachCm); } }});
 	};
@@ -243,7 +242,34 @@ int main(int Argc, char** Argv)
 	AddZones("tard_rappel", LateOf("tank", EBSLateKind::Recall), FVector(560, 60, 0), FVector(-1, -.1, 0).GetSafeNormal(), 0.f, Tank, Red);
 	AddZones("tard_meches", LateOf("petard", EBSLateKind::FourFuses), FVector(330, 40, 0), FVector(-1, -.35, 0).GetSafeNormal(), 0.f, Reaper, Orange);
 	AddZones("tard_coup_aile", LateOf("volant", EBSLateKind::Gust), FVector(620, 0, 0), To, 0.f, Rear, Red);
-	AddZones("tard_fil", LateOf("soigneur", EBSLateKind::PearlWire), FVector(480, -330, 0), FVector(-.35, 1, 0).GetSafeNormal(), 640.f, Healer.empty() ? Reaper : Healer, Pearl);
+	AddZones("tard_fil", LateOf("soigneur", EBSLateKind::PearlWire), FVector(480, -330, 0), FVector(-.35, 1, 0).GetSafeNormal(), 640.f, Healer.empty() ? Reaper : Healer, Red);
+	{
+		// Étau : le Fissureur frappe de loin, ses deux fissures s'annoncent autour du héros, ouvertes vers le Tank
+		const FBSLateTuning T = LateOf("fissureur", EBSLateKind::Vise);
+		const FVector Self(330, -330, 0), Ally(780, 90, 0);
+		TArray<FBSLateAlly> Allies;
+		FBSLateAlly One;
+		One.Feet = Ally;
+		One.bShooter = true;
+		Allies.Add(One);
+		static TArray<FBSFissure> Jaws;
+		Jaws = BSLateRules::ViseJaws(T, BeastT, Self, FVector(60, 0, 0), Allies);
+		const float W = T.Windup;
+		const auto Aged = [W](const FBSFissure& Of) { FBSFissure F = Of; F.Age = std::max(TimeS - W, 0.f); return F; };
+		Shots.push_back({"tard_etau", {.8f * W, W + .35f * T.HoldS, W + .95f * T.HoldS, W + T.HoldS + .22f},
+			[&, W, T](FBSVfxSim& S, float Now, float Dt) {
+				if (Once(Now, Dt, W)) { BSEnemyFx::DigBurst(S, C, Self, .8f, Lava.Hot); }
+				if (Once(Now, Dt, W + T.HoldS)) { for (const FBSFissure& J : Jaws) { BSEnemyFx::FissureErupt(S, C, J, FBSFloorPatch(), Lava); } }
+			},
+			[&, W, Aged](FBSVfxMesh& G, FBSVfxMesh& D) {
+				for (int I = 0; TimeS >= W && I < Jaws.Num(); ++I) { BSEnemyFx::Fissure(G, D, Aged(Jaws[I]), FBSFloorPatch(), 3 + I, View0(), Lava); BSEnemyFx::FissureSlabs(nullptr, &G, Aged(Jaws[I]), FBSFloorPatch(), 3 + I, Ref, Lava); }
+			},
+			[&, Self, Ally, W, Aged] {
+				DrawBody(Beast, Self);
+				DrawBody(Tank, Ally);
+				for (int I = 0; TimeS >= W && I < Jaws.Num(); ++I) { DrawRock(Aged(Jaws[I]), FBSFloorPatch(), 3 + I); }
+			}});
+	}
 	{
 		FBSLateTuning Cut;
 		Cut.Kind = EBSLateKind::FourFuses;

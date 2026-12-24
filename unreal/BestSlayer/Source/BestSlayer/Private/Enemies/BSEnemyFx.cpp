@@ -875,42 +875,77 @@ namespace BSEnemyFx
 		return Zone.Origin + Zone.Dir * R + FVector(-Zone.Dir.Y, Zone.Dir.X, 0.0) * (Zone.HalfWidthCm * W);
 	}
 
-	/** Fil du Soigneur : tendu au ras des hanches ; la bande au sol dit la largeur qui brûle. */
+	/**
+	 * Fil du Soigneur : une suture. Au sol, un laçage serré coud les deux bords exacts de la bande, des deux bouts vers le milieu ;
+	 * à la dernière maille, elle brûle. Au-dessus, le fil lâche des plombs jusqu'au sol : une clôture, pas un lien.
+	 */
 	static void WireOmen(FBSVfxMesh& Glow, const FBSAttackZone& Zone, const FBSFloorPatch& Floor, float K, const FView& View, const FLinearColor& Color)
 	{
 		const bool bLive = K >= 1.f;
-		constexpr int32 Steps = 18;
-		const auto Hang = [&](float V, float Turn)
+		const float Long = Zone.FarCm - Zone.NearCm;
+		const FLinearColor Hot = BSVfxMath::Mix(Color, FLinearColor(1.f, 0.55f, 0.32f), 0.35f);
+		const auto On = [&](float U, float V, float Lift) { return Floor.On(ZonePoint(Zone, U, V), Lift); };
+		/** 1 quand la couture a atteint V ; Fresh : la maille qui se pose, plus vive. */
+		const auto Sewn = [&](float V) { return bLive ? 1.f : FMath::Clamp((K * 1.04f - 2.f * FMath::Min(V, 1.f - V)) * 9.f, 0.f, 1.f); };
+		const auto Fresh = [&](float V) { return bLive ? 0.f : FMath::Clamp(1.f - FMath::Abs(K * 1.04f - 2.f * FMath::Min(V, 1.f - V)) * 6.f, 0.f, 1.f); };
+		const auto Wave = [&](float V) { return bLive ? FMath::Pow(0.5f + 0.5f * FMath::Sin((V * Long / 210.f - View.TimeS * 1.7f) * Pi2), 3.f) : 0.f; };
+
+		// Bords : posés d'emblée, francs
+		const int32 Bits = FMath::Clamp(FMath::RoundToInt(Long / 60.f), 3, 24);
+		const FLinearColor Edge = Lit(Color, bLive ? 1.15f : 0.5f + 0.3f * K, View.Ref), Ember = Lit(Color, bLive ? 0.6f : 0.12f + 0.22f * K, View.Ref);
+		const float High = bLive ? 20.f : 6.f + 8.f * K;
+		for (int32 I = 0; I < Bits; ++I)
 		{
-			// Trois fibres torsadées qui se tendent quand le fil prend
-			const float Slack = FMath::Sin(V * PI) * (bLive ? 5.f : 26.f * (1.f - K));
-			const float A = V * 26.f - View.TimeS * (bLive ? 22.f : 6.f) + Turn;
-			const FVector Side(-Zone.Dir.Y, Zone.Dir.X, 0.0);
-			return Floor.On(ZonePoint(Zone, 0.5f, V), 92.f - Slack) + Side * (5.f * FMath::Cos(A)) + UpAxis * (5.f * FMath::Sin(A));
-		};
-		for (int32 I = 0; I < Steps; ++I)
-		{
-			const float V0 = static_cast<float>(I) / Steps, V1 = static_cast<float>(I + 1) / Steps;
-			// En préparation, il pousse des deux bouts et se noue au milieu : on sait quand il va brûler
-			const float Reach = bLive ? 1.f : FMath::Clamp((K * 0.55f - FMath::Min(V0, 1.f - V0)) * 12.f, 0.f, 1.f);
-			const float Bead = FMath::Pow(FMath::Max(0.f, FMath::Sin((V0 * 4.f - View.TimeS * 2.6f) * Pi2)), 8.f);
-			for (int32 F = 0; F < 3; ++F)
-			{
-				const FLinearColor C = Lit(Color, (bLive ? 1.5f + 1.6f * Bead : 0.25f + 0.55f * K) * (F == 0 ? 1.f : 0.55f) * Reach, View.Ref);
-				const float R = bLive ? 3.4f + 2.5f * Bead : 2.f;
-				Ribbon(Glow, Hang(V0, 2.1f * F), Hang(V1, 2.1f * F), R, R, View.Camera, C, C, -1);
-			}
-			if (bLive)
-			{
-				const FVector A = Hang(V0, 0.f), B = Hang(V1, 0.f);
-				Ribbon(Glow, A, B, 17.f, 17.f, View.Camera, Lit(Color, 0.34f, View.Ref), Lit(Color, 0.34f, View.Ref), 5, V0, V1);
-			}
-			const FLinearColor Edge = Lit(Color, bLive ? 0.6f : 0.18f + 0.25f * K, View.Ref);
 			for (const float U : {0.f, 1.f})
 			{
-				Trace([&](float T) { return Floor.On(ZonePoint(Zone, U, T), 3.f); }, V0, V1,
-					[&](const FVector& A, const FVector& B, float, float) { GroundLine(Glow, A, B, 2.6f, 2.6f, Edge, Edge); });
+				Trace([&](float T) { return On(U, T, 3.f); }, static_cast<float>(I) / Bits, static_cast<float>(I + 1) / Bits, [&](const FVector& A, const FVector& B, float Ta, float Tb)
+				{
+					GroundLine(Glow, A, B, 4.4f, 4.4f, Edge, Edge);
+					Curtain(Glow, A, B, High, High, Ember, Ember, 2 + static_cast<int32>(U), Ta, Tb);
+				});
 			}
+		}
+		// Laçage : une croix par maille, le brin du dessus plus vif
+		const int32 Loops = FMath::Clamp(FMath::RoundToInt(Long / 62.f), 4, 22);
+		for (int32 I = 0; I < Loops; ++I)
+		{
+			const float V0 = static_cast<float>(I) / Loops, V1 = static_cast<float>(I + 1) / Loops, Mid = 0.5f * (V0 + V1), Shown = Sewn(Mid);
+			if (Shown <= 0.f)
+			{
+				continue;
+			}
+			const float Energy = Shown * (bLive ? 0.75f + 0.9f * Wave(Mid) : 0.42f + 0.25f * K + 0.9f * Fresh(Mid));
+			for (const bool bOver : {false, true})
+			{
+				const float Ua = bOver ? 0.f : 1.f, Ub = 1.f - Ua;
+				const FLinearColor C = Lit(bOver ? Hot : Color, Energy * (bOver ? 1.f : 0.55f), View.Ref);
+				Trace([&](float T) { return On(FMath::Lerp(Ua, Ub, T), FMath::Lerp(V0, V1, T), bOver ? 4.5f : 3.5f); }, 0.f, 1.f,
+					[&](const FVector& A, const FVector& B, float, float) { GroundLine(Glow, A, B, 3.2f, 3.2f, C, C); });
+			}
+		}
+		// Le fil : lâche tant qu'il se prépare, raide quand il brûle
+		const auto Hang = [&](float V) { return On(0.5f, V, 104.f - FMath::Sin(V * PI) * (bLive ? 2.f : 30.f * (1.f - K))); };
+		constexpr int32 Steps = 16;
+		for (int32 I = 0; I < Steps; ++I)
+		{
+			const float V0 = static_cast<float>(I) / Steps, V1 = static_cast<float>(I + 1) / Steps, Shown = Sewn(0.5f * (V0 + V1));
+			const FLinearColor Halo = Lit(Color, (bLive ? 0.8f : 0.3f + 0.3f * K) * FMath::Max(Shown, 0.25f), View.Ref), Core = Lit(Hot, (bLive ? 2.2f : 0.9f) * Shown, View.Ref);
+			Ribbon(Glow, Hang(V0), Hang(V1), bLive ? 9.f : 4.f, bLive ? 9.f : 4.f, View.Camera, Halo, Halo, -1);
+			Ribbon(Glow, Hang(V0), Hang(V1), 2.2f, 2.2f, View.Camera, Core, Core, -1);
+		}
+		// Les perles tombent en plombs : elles rattachent le fil à sa bande
+		const int32 Drops = FMath::Clamp(FMath::RoundToInt(Long / 95.f), 3, 13);
+		for (int32 I = 0; I < Drops; ++I)
+		{
+			const float V = (static_cast<float>(I) + 0.5f) / static_cast<float>(Drops), Shown = Sewn(V);
+			if (Shown <= 0.f)
+			{
+				continue;
+			}
+			const FVector Top = Hang(V), Foot = On(0.5f, V, 4.f), End = Between(Top, Foot, bLive ? 1.f : FMath::Clamp(Shown * (0.35f + 0.65f * K), 0.f, 1.f));
+			const FLinearColor Line = Lit(Color, (bLive ? 0.75f + 0.5f * Wave(V) : 0.5f) * Shown, View.Ref), Bead = Lit(Hot, (bLive ? 1.9f : 1.2f) * Shown, View.Ref);
+			Ribbon(Glow, Top, End, 1.6f, 2.6f, View.Camera, Line, Line, -1);
+			Ribbon(Glow, End + UpAxis * 9.0, End - UpAxis * 1.0, 1.f, 6.5f, View.Camera, Bead, Bead, -1);
 		}
 	}
 
@@ -1257,32 +1292,42 @@ namespace BSEnemyFx
 		{
 			return;
 		}
-		const auto At = [&](float T) { return From + Run * T - UpAxis * ((Kind == EBond::Brace ? 4.f : 22.f) * FMath::Sin(T * PI)); };
+		if (Kind == EBond::Brace)
+		{
+			// Des étais, pas un fil : deux jambes de force appuyées au sol derrière le voisin, tournées vers l'Élite, et un moignon de
+			// barre de chaque côté. Entre les deux corps, rien : on ne le confond pas avec un fil qui blesse.
+			const FVector Dir = BSVfxMath::Flat(Run), Side(-Dir.Y, Dir.X, 0.0);
+			const FLinearColor Bar = Lit(Color, 0.42f, View.Ref), Off = BSVfxMath::WithAlpha(Bar, 0.f);
+			const FVector Foot = To + Dir * 52.0 - UpAxis * (BondLiftCm - 3.0);
+			for (const double S : {-1.0, 1.0})
+			{
+				const FVector Base = Foot + Side * (S * 30.0), Back = To + Dir * 16.0 + Side * (S * 12.0) - UpAxis * 18.0;
+				Ribbon(Glow, Base, Back, 3.2f, 1.8f, View.Camera, Bar, Bar, -1);
+				GroundLine(Glow, Base - Side * 11.0, Base + Side * 11.0, 3.f, 3.f, Bar, Bar);
+			}
+			const FVector High = UpAxis * 38.0;
+			const double Stub = FMath::Min(70.0, static_cast<double>(Long) * 0.3);
+			Ribbon(Glow, To - Dir * 30.0 + High, To - Dir * (30.0 + Stub) + High, 3.4f, 1.f, View.Camera, Bar, Off, -1);
+			Ribbon(Glow, From + Dir * 30.0 + High, From + Dir * (30.0 + Stub) + High, 3.f, 1.f, View.Camera, Bar, Off, -1);
+			return;
+		}
+		const auto At = [&](float T) { return From + Run * T - UpAxis * (22.f * FMath::Sin(T * PI)); };
 		constexpr int32 Steps = 10;
-		const FLinearColor Thin = Lit(Color, Kind == EBond::Brace ? 0.7f : 0.38f, View.Ref);
+		const FLinearColor Thin = Lit(Color, 0.38f, View.Ref);
 		for (int32 I = 0; I < Steps; ++I)
 		{
-			const float R = Kind == EBond::Brace ? 3.4f : 2.2f;
-			Ribbon(Glow, At(static_cast<float>(I) / Steps), At(static_cast<float>(I + 1) / Steps), R, R, View.Camera, Thin, Thin, -1);
+			Ribbon(Glow, At(static_cast<float>(I) / Steps), At(static_cast<float>(I + 1) / Steps), 2.2f, 2.2f, View.Camera, Thin, Thin, -1);
 		}
 		const int32 Marks = FMath::Clamp(FMath::RoundToInt(Long / 90.f), 2, 10);
 		for (int32 I = 0; I < Marks; ++I)
 		{
 			const float Base = static_cast<float>(I) / static_cast<float>(Marks);
-			if (Kind == EBond::Brace)
-			{
-				// Des manchons serrés sur le câble : il tient, il ne coule pas
-				const float T = Base + 0.5f / static_cast<float>(Marks), D = 7.f / Long;
-				const FLinearColor C = Lit(Color, 0.9f, View.Ref);
-				Ribbon(Glow, At(T - D), At(T + D), 8.f, 8.f, View.Camera, C, C, -1);
-				continue;
-			}
 			const bool bBack = Kind == EBond::Swap && I % 2 == 1;
 			const float T = BSVfxMath::Wrap(Base + (bBack ? -1.f : 1.f) * View.TimeS * (Kind == EBond::Swap ? 0.45f : 0.8f), 1.f);
 			const float D = (Kind == EBond::Swap ? 16.f : 7.f) / Long;
-			const FLinearColor Head = Lit(Color, 1.3f * FMath::Sin(T * PI), View.Ref), Tail = BSVfxMath::WithAlpha(Head, Kind == EBond::Swap ? Head.A * 0.8f : 0.f);
+			const FLinearColor Head = Lit(Color, 1.3f * FMath::Sin(T * PI), View.Ref), TailTint = BSVfxMath::WithAlpha(Head, Kind == EBond::Swap ? Head.A * 0.8f : 0.f);
 			const float Ra = Kind == EBond::Swap ? 5.f : 1.5f, Rb = Kind == EBond::Swap ? 5.f : 9.f;
-			Ribbon(Glow, At(FMath::Max(T - D, 0.f)), At(FMath::Min(T + D, 1.f)), Ra, Rb, View.Camera, Tail, Head, -1);
+			Ribbon(Glow, At(FMath::Max(T - D, 0.f)), At(FMath::Min(T + D, 1.f)), Ra, Rb, View.Camera, TailTint, Head, -1);
 		}
 	}
 

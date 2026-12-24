@@ -1214,6 +1214,10 @@ bool ABSEnemyBase::StepLate(const FBSEnemySense& Sense, float Dt, IBSEnemyDice& 
 void ABSEnemyBase::SetLateNow(bool bNow)
 {
 	const bool bOpens = bNow && !bLateNow;
+	if (OverlayInstance && bNow != bLateNow)
+	{
+		OverlayInstance->SetVectorParameterValue(TEXT("Color"), bNow ? LateColor() : TelegraphColor);
+	}
 	bLateNow = bNow;
 	if (bOpens)
 	{
@@ -1321,10 +1325,16 @@ void ABSEnemyBase::PerformLate(const FBSEnemyIntent& Intent)
 	StrikeZones(LateZones(), LateDamage(), Late.T.KnockbackMS, LateKind == EBSLateKind::Recall, TEXT("late"));
 }
 
+FLinearColor ABSEnemyBase::LateColor() const
+{
+	const FLinearColor* Own = Data.Colors.Find(TEXT("late_attack.color"));
+	return Own ? *Own : TelegraphColor;
+}
+
 void ABSEnemyBase::ShowLateRelease()
 {
 	const FVector At = LateOrigin();
-	const FLinearColor Color = BSVfxDanger::Seen(TelegraphColor);
+	const FLinearColor Color = BSVfxDanger::Seen(LateColor());
 	const TArray<FBSAttackZone> Zones = LateZones();
 	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
 	{
@@ -1340,7 +1350,7 @@ void ABSEnemyBase::DrawLate(const FVector& Camera, float EnergyRef, FBSVfxMesh& 
 {
 	const FVector From = LateOrigin();
 	const BSEnemyFx::FView View{Camera, AIClock(), EnergyRef};
-	const FLinearColor Color = BSVfxDanger::Seen(TelegraphColor);
+	const FLinearColor Color = BSVfxDanger::Seen(LateColor());
 	const float Share = Phase == EBSEnemyPhase::Windup ? FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f) : 1.f;
 	const TArray<FBSAttackZone> Zones = LateZones();
 	if (Zones.Num() == 0)

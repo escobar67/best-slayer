@@ -651,7 +651,7 @@ void ABSSoigneur::ShowLateRelease()
 	const FVector Lantern = GetLantern();
 	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
 	{
-		Vfx->Play(Lantern, 0.8f, [this, &Lantern](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::HealBurst(Sim, Cfg, Lantern, true, HealColor); });
+		Vfx->Play(Lantern, 0.8f, [this, &Lantern](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::HealBurst(Sim, Cfg, Lantern, true, BSVfxDanger::Seen(LateColor())); });
 	}
 	UBSAudioSubsystem::Cue(this, TEXT("late.soigneur"), Lantern, EnemyId.ToString());
 }

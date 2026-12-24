@@ -326,6 +326,8 @@ protected:
 	virtual void PerformLate(const FBSEnemyIntent& Intent);
 	/** Image et son du coup, chez l'hôte comme chez l'invité. */
 	virtual void ShowLateRelease();
+	/** Couleur d'annonce de sa deuxième attaque (late_attack.color), sinon celle du type. */
+	FLinearColor LateColor() const;
 	/**
 	 * Blesse les héros dont les pieds sont dans une des zones ; bPull : ramenés vers lui au lieu d'être repoussés.
 	 * Burns : un même héros n'est repris qu'après rehit s (fil du Soigneur) ; heure (AIClock) de sa prochaine brûlure.

@@ -180,7 +180,8 @@
 		},
 		"soigneur": {
 			"late_attack": {
-				"_doc": "Fil de perle : tendu vers un allié, il suit ses pas. Éloigner l'allié le casse.",
+				"_doc": "Fil de perle : une suture rouge (color : il blesse, ce n'est plus la nacre des soins), tendue vers un allié, il suit ses pas. Éloigner l'allié le casse.",
+				"color": "#E0331F",
 				"wave": 18,
 				"chance": 1.0,
 				"cooldown": 11.0,

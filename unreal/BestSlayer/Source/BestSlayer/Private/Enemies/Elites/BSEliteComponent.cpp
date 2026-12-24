@@ -24,9 +24,6 @@
 
 namespace BSEliteBonds
 {
-	/** Liens à mi-corps (cm au-dessus des pieds). */
-	constexpr double LiftCm = 85.0;
-
 	FLinearColor Srgb(uint8 R, uint8 G, uint8 B) { return FLinearColor::FromSRGBColor(FColor(R, G, B)); }
 	/** Aucune de ces teintes n'est une couleur de danger : turquoise terni, chair, laine. */
 	FLinearColor Swap() { return Srgb(94, 206, 190); }
@@ -295,7 +292,7 @@ void UBSEliteComponent::NotifyStruck(float Now)
 
 void UBSEliteComponent::ShowSwap(const AActor& Elite, const FVector& FromFeet, const FVector& ToFeet)
 {
-	const FVector Lift(0.0, 0.0, BSEliteBonds::LiftCm);
+	const FVector Lift(0.0, 0.0, BSEnemyFx::BondLiftCm);
 	const FVector A = FromFeet + Lift, B = ToFeet + Lift;
 	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(&Elite))
 	{
@@ -328,7 +325,7 @@ void UBSEliteComponent::DrawBonds(const FVector& Camera, float EnergyRef, FBSVfx
 		return;
 	}
 	const BSEnemyFx::FView View{Camera, static_cast<float>(GetWorld()->GetTimeSeconds()), EnergyRef};
-	const FVector Lift(0.0, 0.0, BSEliteBonds::LiftCm), From = Self->GetFeet() + Lift;
+	const FVector Lift(0.0, 0.0, BSEnemyFx::BondLiftCm), From = Self->GetFeet() + Lift;
 	TArray<BSEliteRules::FNear> Around;
 	TArray<ABSEnemyBase*> Actors;
 	LookAround(Around, Actors, false);

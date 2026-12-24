@@ -407,10 +407,13 @@ bool FBSGameDataLoader::ParseEnemy(FName Id, const TSharedPtr<FJsonObject>& Json
 		}
 		const FString Prefix = FString(Group) + TEXT(".");
 		ReadNumbersDeep(*Look, Prefix, Out.Numbers);
-		FString Rock;
-		if ((*Look)->TryGetStringField(TEXT("rock_tint"), Rock) && Rock.StartsWith(TEXT("#")))
+		for (const TCHAR* Key : {TEXT("rock_tint"), TEXT("color")})
 		{
-			Out.Colors.Add(FName(*(Prefix + TEXT("rock_tint"))), FLinearColor::FromSRGBColor(FColor::FromHex(Rock)));
+			FString Tint;
+			if ((*Look)->TryGetStringField(Key, Tint) && Tint.StartsWith(TEXT("#")))
+			{
+				Out.Colors.Add(FName(*(Prefix + Key)), FLinearColor::FromSRGBColor(FColor::FromHex(Tint)));
+			}
 		}
 	}
 	const TSharedPtr<FJsonObject>* Resist = nullptr;

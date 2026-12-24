@@ -214,14 +214,16 @@ namespace BSEnemyFx
 	/** Une écaille saute ; bBroke : la dernière, il s'ouvre. */
 	BESTSLAYER_API void PlateBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, bool bBroke);
 
-	/** Lien d'un affixe d'Élite entre deux corps, au niveau des hanches. */
+	/** Liens d'Élite : hauteur au-dessus des pieds (cm). */
+	inline constexpr double BondLiftCm = 85.0;
+	/** Lien d'un affixe d'Élite entre deux corps, au niveau des hanches (From et To : pieds + BondLiftCm). */
 	enum class EBond : uint8
 	{
 		/** Permutant : tirets qui se croisent, de lui à celui dont il prendra la place. */
 		Swap,
 		/** Parasite : gouttes qui partent de lui vers l'hôte. */
 		Leech,
-		/** Galvanisant : câble tendu. */
+		/** Galvanisant : le voisin est étayé, sans ligne entre les deux corps. */
 		Brace
 	};
 	BESTSLAYER_API void Bond(FBSVfxMesh& Glow, const FVector& From, const FVector& To, EBond Kind, const FView& View, const FLinearColor& Color);
