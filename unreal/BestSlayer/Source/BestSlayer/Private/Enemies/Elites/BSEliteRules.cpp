@@ -8,6 +8,10 @@ const TCHAR* const BSEliteRules::Fast = TEXT("rapide");
 const TCHAR* const BSEliteRules::Armored = TEXT("blinde");
 const TCHAR* const BSEliteRules::Burning = TEXT("incendiaire");
 const TCHAR* const BSEliteRules::Unstable = TEXT("instable");
+const TCHAR* const BSEliteRules::Swapping = TEXT("permutant");
+const TCHAR* const BSEliteRules::Echoing = TEXT("remanent");
+const TCHAR* const BSEliteRules::Leeching = TEXT("parasite");
+const TCHAR* const BSEliteRules::Bracing = TEXT("galvanisant");
 
 namespace
 {
@@ -73,6 +77,23 @@ bool FBSEliteTables::Build(const FBSFlatJson& Enemies, FBSEliteTables& Out, TArr
 	A.Burst.Burst = EliteNumber(Enemies, BurstKey, TEXT("damage"), 25.0);
 	A.Burst.Knockback = EliteNumber(Enemies, BurstKey, TEXT("knockback"), 8.0);
 	A.Burst.DamageType = Enemies.TextOr(FBSFlatJson::Key(BurstKey, TEXT("damage_type")), TEXT("foudre"));
+
+	const FString SwapKey = FBSFlatJson::Key(AffixRoot, FString(BSEliteRules::Swapping));
+	A.SwapHits = FMath::Max(FMath::RoundToInt(EliteNumber(Enemies, SwapKey, TEXT("hits"), 4.0)), 1);
+	A.SwapWindow = EliteNumber(Enemies, SwapKey, TEXT("window"), 2.5);
+	A.SwapCooldown = EliteNumber(Enemies, SwapKey, TEXT("cooldown"), 5.0);
+	A.SwapRange = EliteNumber(Enemies, SwapKey, TEXT("range"), 10.0);
+	const FString EchoKey = FBSFlatJson::Key(AffixRoot, FString(BSEliteRules::Echoing));
+	A.EchoLength = EliteNumber(Enemies, EchoKey, TEXT("length"), 5.0);
+	A.EchoWidth = EliteNumber(Enemies, EchoKey, TEXT("width"), 1.4);
+	A.EchoDelay = EliteNumber(Enemies, EchoKey, TEXT("delay"), 0.9);
+	A.EchoDamage = EliteNumber(Enemies, EchoKey, TEXT("damage"), 14.0);
+	A.EchoKnockback = EliteNumber(Enemies, EchoKey, TEXT("knockback"), 4.0);
+	A.EchoDamageType = Enemies.TextOr(FBSFlatJson::Key(EchoKey, TEXT("damage_type")), TEXT("faille"));
+	const FString LeechKey = FBSFlatJson::Key(AffixRoot, FString(BSEliteRules::Leeching));
+	A.LeechShare = FMath::Clamp(EliteNumber(Enemies, LeechKey, TEXT("share"), 0.6), 0.0, 0.95);
+	A.LeechRange = EliteNumber(Enemies, LeechKey, TEXT("range"), 4.5);
+	A.BraceRange = EliteNumber(Enemies, FBSFlatJson::Key(AffixRoot, FString(BSEliteRules::Bracing)), TEXT("range"), 6.0);
 
 	for (const FString& TypeId : FBSWaveTables::ChildIds(Enemies, TEXT("types")))
 	{
@@ -204,6 +225,46 @@ FBSEliteZoneSpec BSEliteRules::AtWave(const FBSEliteZoneSpec& Zone, double WaveD
 	Out.Dps *= WaveDamageScale;
 	Out.Burst *= WaveDamageScale;
 	return Out;
+}
+
+int32 BSEliteRules::Farthest(const TArray<FNear>& Around, double RangeM)
+{
+	int32 Found = -1;
+	for (int32 I = 0; I < Around.Num(); ++I)
+	{
+		if (Around[I].bFit && Around[I].DistM <= RangeM && (Found == -1 || Around[I].DistM > Around[Found].DistM)) { Found = I; }
+	}
+	return Found;
+}
+
+int32 BSEliteRules::Nearest(const TArray<FNear>& Around, double RangeM)
+{
+	int32 Found = -1;
+	for (int32 I = 0; I < Around.Num(); ++I)
+	{
+		if (Around[I].bFit && Around[I].DistM <= RangeM && (Found == -1 || Around[I].DistM < Around[Found].DistM)) { Found = I; }
+	}
+	return Found;
+}
+
+bool FBSEliteSwapCount::Hit(const FBSEliteAffixes& T, double Now)
+{
+	while (Hits.Num() > 0 && Now - Hits[0] > T.SwapWindow)
+	{
+		Hits.RemoveAt(0);
+	}
+	if (Now < ReadyAt)
+	{
+		return false;
+	}
+	Hits.Add(Now);
+	if (Hits.Num() < T.SwapHits)
+	{
+		return false;
+	}
+	Hits.Reset();
+	ReadyAt = Now + T.SwapCooldown;
+	return true;
 }
 
 void FBSEliteZoneClock::Begin(const FBSEliteZoneSpec& InSpec)

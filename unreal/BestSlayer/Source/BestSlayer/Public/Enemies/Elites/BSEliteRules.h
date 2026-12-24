@@ -13,6 +13,8 @@ class FBSGameRng;
  *
  * PV × 5, dégâts × 1,5, XP × 8, résistance au recul d'au moins 0,7, taille × 1,6, et un affixe exactement (un second à trois
  * héros ou plus) : Rapide, Blindé, Incendiaire (flaque de feu à chaque attaque), Instable (éclat de foudre à la mort).
+ * Réglages d'Unreal : Permutant (échange sa place), Rémanent (le sol refrappe), Parasite (un voisin encaisse), Galvanisant (ses
+ * voisins ne bronchent plus).
  * Unités : mètres et secondes, sauf les réglages des cerveaux (cm, comme BSEnemyBrains.h).
  */
 
@@ -47,6 +49,24 @@ struct BESTSLAYER_API FBSEliteAffixes
 	double ArmorBonus = 50.0;
 	FBSEliteZoneSpec Pool;
 	FBSEliteZoneSpec Burst;
+
+	/** Permutant : tant de coups en SwapWindow s, et il échange sa place avec l'allié le plus loin à moins de SwapRange m. */
+	int32 SwapHits = 4;
+	double SwapWindow = 2.5;
+	double SwapCooldown = 5.0;
+	double SwapRange = 10.0;
+	/** Rémanent : là où il a frappé, le sol frappe encore après EchoDelay s, sur une bande (m). */
+	double EchoLength = 5.0;
+	double EchoWidth = 1.4;
+	double EchoDelay = 0.9;
+	double EchoDamage = 14.0;
+	double EchoKnockback = 4.0;
+	FString EchoDamageType;
+	/** Parasite : part des coups reçus que prend son voisin le plus proche, à moins de LeechRange m. */
+	double LeechShare = 0.6;
+	double LeechRange = 4.5;
+	/** Galvanisant : ses voisins à moins de BraceRange m ne bronchent plus. */
+	double BraceRange = 6.0;
 
 	bool Has(const FString& Id) const { return Ids.Contains(Id); }
 	FString LabelOf(const FString& Id) const;
@@ -113,6 +133,22 @@ namespace BSEliteRules
 	BESTSLAYER_API extern const TCHAR* const Armored;
 	BESTSLAYER_API extern const TCHAR* const Burning;
 	BESTSLAYER_API extern const TCHAR* const Unstable;
+	BESTSLAYER_API extern const TCHAR* const Swapping;
+	BESTSLAYER_API extern const TCHAR* const Echoing;
+	BESTSLAYER_API extern const TCHAR* const Leeching;
+	BESTSLAYER_API extern const TCHAR* const Bracing;
+
+	/** Un voisin d'Élite, distance au sol (m). */
+	struct FNear
+	{
+		double DistM = 0.0;
+		/** Peut servir : vivant, touchable, pas un Élite. */
+		bool bFit = false;
+	};
+	/** Permutant : le voisin le plus loin dans RangeM ; -1 si aucun. */
+	BESTSLAYER_API int32 Farthest(const TArray<FNear>& Around, double RangeM);
+	/** Parasite : le voisin le plus proche dans RangeM ; -1 si aucun. */
+	BESTSLAYER_API int32 Nearest(const TArray<FNear>& Around, double RangeM);
 
 	/**
 	 * Un affixe exactement : celui donné par les vagues s'il est connu, sinon un tirage uniforme dans « spawns » (Spawns nul :
@@ -138,6 +174,19 @@ namespace BSEliteRules
 	/** Zone d'affixe à la montée des dégâts de la vague (sans le × 1,5 de l'Élite, comme Godot). */
 	BESTSLAYER_API FBSEliteZoneSpec AtWave(const FBSEliteZoneSpec& Zone, double WaveDamageScale);
 }
+
+/** Coups reçus par un Permutant : vrai au coup qui le fait partir. */
+class BESTSLAYER_API FBSEliteSwapCount
+{
+public:
+	bool Hit(const FBSEliteAffixes& T, double Now);
+	/** Personne avec qui changer : il réessaie au coup suivant. */
+	void Refund() { ReadyAt = 0.0; }
+
+private:
+	TArray<double> Hits;
+	double ReadyAt = 0.0;
+};
 
 /** Horloge d'une zone d'affixe (hazard.gd > _physics_process), à pas fixes de 1/60 s. */
 class BESTSLAYER_API FBSEliteZoneClock

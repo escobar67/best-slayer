@@ -1,0 +1,226 @@
+{
+	"_doc": "Réglages d'Unreal : prise de coup, deuxième attaque des sept types (vagues 9 à 18), quatre affixes d'Élite. Distances en m, vitesses en m/s. Le déroulé est dans Enemies/BSLateAttack.h.",
+	"_nouveau": [
+		"ai.hit_reaction",
+		"ai.poise",
+		"types.faucheur.late_attack",
+		"types.tank.late_attack",
+		"types.petard.late_attack",
+		"types.tireur.late_attack",
+		"types.fissureur.late_attack",
+		"types.volant.late_attack",
+		"types.soigneur.late_attack",
+		"types.tank.poise",
+		"elite.affixes.permutant",
+		"elite.affixes.remanent",
+		"elite.affixes.parasite",
+		"elite.affixes.galvanisant"
+	],
+	"ai": {
+		"hit_reaction": {
+			"_doc": "Prise de coup des petits corps : sursaut, puis ils s'endurcissent à chaque sursaut et tiennent bon de steady_at à steady_until.",
+			"light_s": 0.16,
+			"heavy_s": 0.42,
+			"heavy_knockback": 5.0,
+			"min_knockback": 0.5,
+			"resist_light": 0.14,
+			"resist_heavy": 0.3,
+			"resist_decay_per_s": 0.22,
+			"steady_at": 0.7,
+			"steady_until": 0.3,
+			"heavy_interrupts": 1.0,
+			"strongest_push_wins": 1.0
+		},
+		"poise": {
+			"_doc": "Jauge de rupture : Tank (types.tank.poise.max) et Élites. Quatre plaques, puis il s'ouvre.",
+			"elite_max": 140.0,
+			"hit_cost": 4.0,
+			"per_knockback": 3.0,
+			"guarded_share": 0.5,
+			"regen_delay_s": 2.5,
+			"regen_s": 3.0,
+			"break_s": 1.5,
+			"elite_break_s": 1.1,
+			"lock_s": 3.0
+		}
+	},
+	"types": {
+		"faucheur": {
+			"late_attack": {
+				"_doc": "Longue fauche : croissant vide près de lui. L'abri est contre lui, pas dehors.",
+				"wave": 9,
+				"chance": 1.0,
+				"cooldown": 7.0,
+				"cooldown_jitter": 0.3,
+				"first_delay": [1.0, 4.0],
+				"range": [1.6, 4.2],
+				"windup": 0.75,
+				"lock_share": 0.7,
+				"active": 0.15,
+				"recover": 0.8,
+				"damage_mult": 1.1,
+				"knockback": 7.0,
+				"near": 1.7,
+				"far": 4.4,
+				"half_angle": 75.0
+			}
+		},
+		"tank": {
+			"poise": {
+				"max": 95.0
+			},
+			"late_attack": {
+				"_doc": "Rappel : il ramène vers lui ceux qui restent dans l'axe, sous son propre écrasement et la fauche des Faucheurs.",
+				"wave": 11,
+				"chance": 1.0,
+				"cooldown": 9.0,
+				"cooldown_jitter": 0.3,
+				"first_delay": [1.5, 5.0],
+				"range": [3.5, 8.0],
+				"windup": 0.9,
+				"lock_share": 0.65,
+				"active": 0.15,
+				"recover": 0.35,
+				"damage_mult": 0.5,
+				"knockback": 15.0,
+				"near": 0.9,
+				"far": 8.5,
+				"width": 1.4
+			}
+		},
+		"petard": {
+			"late_attack": {
+				"_doc": "Quatre mèches : le feu court en croix, l'abri est sur les diagonales. Un Pétard sur deux la connaît.",
+				"wave": 12,
+				"chance": 0.5,
+				"cooldown": 6.0,
+				"cooldown_jitter": 0.2,
+				"first_delay": [0.0, 0.5],
+				"range": [0.0, 4.0],
+				"windup": 1.05,
+				"lock_share": 0.0,
+				"active": 0.05,
+				"recover": 0.1,
+				"damage_mult": 0.9,
+				"knockback": 6.0,
+				"near": 0.0,
+				"far": 5.5,
+				"width": 1.1
+			}
+		},
+		"tireur": {
+			"late_attack": {
+				"_doc": "Orbe de garde : elle dépasse le héros, s'arrête dans son dos, vise, puis revient tout droit.",
+				"wave": 13,
+				"chance": 1.0,
+				"cooldown": 8.0,
+				"cooldown_jitter": 0.3,
+				"first_delay": [1.0, 4.0],
+				"range": [4.0, 11.0],
+				"windup": 0.85,
+				"lock_share": 0.8,
+				"active": 0.05,
+				"recover": 0.8,
+				"damage_mult": 1.0,
+				"knockback": 4.0,
+				"gap": 4.0,
+				"hold": 0.9,
+				"return_speed": 13.0
+			}
+		},
+		"fissureur": {
+			"late_attack": {
+				"_doc": "Étau : deux fissures parallèles, un couloir sûr au milieu, ouvert vers le Tank ou le Tireur le plus proche.",
+				"wave": 14,
+				"chance": 1.0,
+				"cooldown": 10.0,
+				"cooldown_jitter": 0.3,
+				"first_delay": [1.0, 4.0],
+				"range": [2.0, 10.0],
+				"windup": 0.55,
+				"lock_share": 0.9,
+				"active": 0.1,
+				"recover": 0.9,
+				"damage_mult": 1.0,
+				"knockback": 5.0,
+				"far": 7.0,
+				"width": 1.2,
+				"gap": 1.9,
+				"hold": 0.95,
+				"snap_length": 12.0
+			}
+		},
+		"volant": {
+			"late_attack": {
+				"_doc": "Coup d'aile : il repousse les héros et lance les Pétards allumés sur eux.",
+				"wave": 16,
+				"chance": 1.0,
+				"cooldown": 9.0,
+				"cooldown_jitter": 0.3,
+				"first_delay": [1.0, 4.0],
+				"range": [2.0, 7.5],
+				"windup": 0.8,
+				"lock_share": 0.65,
+				"active": 0.15,
+				"recover": 0.7,
+				"damage_mult": 0.35,
+				"knockback": 17.0,
+				"near": 0.0,
+				"far": 8.0,
+				"half_angle": 32.0,
+				"ally_push": 19.0
+			}
+		},
+		"soigneur": {
+			"late_attack": {
+				"_doc": "Fil de perle : tendu vers un allié, il suit ses pas. Éloigner l'allié le casse.",
+				"wave": 18,
+				"chance": 1.0,
+				"cooldown": 11.0,
+				"cooldown_jitter": 0.3,
+				"first_delay": [1.0, 4.0],
+				"range": [0.0, 12.0],
+				"windup": 0.9,
+				"lock_share": 1.0,
+				"active": 3.0,
+				"recover": 1.0,
+				"damage": 12.0,
+				"knockback": 1.5,
+				"near": 4.0,
+				"far": 11.0,
+				"width": 0.7,
+				"snap_length": 13.0,
+				"rehit": 0.8
+			}
+		}
+	},
+	"elite": {
+		"affixes": {
+			"permutant": {
+				"label": "Permutant",
+				"hits": 4,
+				"window": 2.5,
+				"cooldown": 5.0,
+				"range": 10.0
+			},
+			"remanent": {
+				"label": "Rémanent",
+				"length": 5.0,
+				"width": 1.4,
+				"delay": 0.9,
+				"damage": 14.0,
+				"knockback": 4.0,
+				"damage_type": "faille"
+			},
+			"parasite": {
+				"label": "Parasite",
+				"share": 0.6,
+				"range": 4.5
+			},
+			"galvanisant": {
+				"label": "Galvanisant",
+				"range": 6.0
+			}
+		}
+	}
+}
