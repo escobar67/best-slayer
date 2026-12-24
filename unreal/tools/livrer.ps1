@@ -1,7 +1,8 @@
 ﻿# Fabrique le jeu qu'un testeur lance sur une machine vierge : une commande, un .zip, un rapport. Ne publie rien, n'envoie rien.
 #   powershell -ExecutionPolicy Bypass -File unreal\tools\livrer.ps1
 # Étapes : 1 contrôle  2 fichiers embarqués  3 compilation, cuisson, empaquetage  4 contenu relu  5 licences et mode d'emploi
-#          6 parties d'essai dans le jeu empaqueté, copié hors du dépôt  7 archive  8 rapport
+#          6 essais du jeu empaqueté, copié hors du dépôt : trois parties jouées seules, puis une ouverture comme chez un joueur
+#          7 archive  8 rapport
 # Sorties : unreal\BestSlayer\Livraison\<date>-<commit>\ : BestSlayer-<commit>.zip, rapport.json, rapport.txt, journaux, captures.
 # Code de retour : 0 livrable, 1 une étape a échoué (rapport.txt dit laquelle et pourquoi), 2 outil manquant.
 #   -Configuration Development   jeu avec journal et console, pour chercher un défaut (Shipping par défaut)
@@ -120,6 +121,29 @@ $code = Invoke-Outil "5-annexes.log" $Python @("-B", $Outil, "--annexes", $Jeu)
 if ($code -ne 0) { Stop-Livraison "licences" "voir 5-annexes.log" }
 Note-Etape "licences" "jointes, avec les crédits et le mode d'emploi"
 
+# Lance la copie du jeu et l'attend. Rend « fini » et le code de sortie
+function Invoke-Jeu([string]$Copie, [string]$Ligne, [int]$Secondes) {
+    $p = Start-Process -FilePath (Join-Path $Copie "BestSlayer.exe") -ArgumentList $Ligne -WorkingDirectory $Copie -PassThru
+    $null = $p.Handle # garde ExitCode lisible après la fin
+    $fini = $p.WaitForExit($Secondes * 1000)
+    if (-not $fini) {
+        # L'exécutable du dossier n'est qu'un lanceur : le vrai jeu est son enfant. Seuls les programmes de cette copie sont arrêtés
+        Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Copie) } | Stop-Process -Force
+    }
+    return @{ fini = $fini; code = $p.ExitCode }
+}
+
+function Clear-Releves([string[]]$Saves) { foreach ($s in $Saves) { foreach ($d in "PlayReport", "Livraison") { Remove-Item -Recurse -Force (Join-Path $s $d) -ErrorAction SilentlyContinue } } }
+
+function Copy-Releves([string[]]$Saves, [string]$To) {
+    New-Item -ItemType Directory -Force -Path $To | Out-Null
+    foreach ($s in $Saves) { foreach ($d in "PlayReport", "Livraison") { if (Test-Path (Join-Path $s $d)) { Copy-Item -Recurse -Force (Join-Path $s "$d/*") $To } } }
+}
+
+function Get-Plantages([string[]]$Saves, $Depuis) {
+    return @($Saves | ForEach-Object { Get-ChildItem (Join-Path $_ "Crashes") -Directory -ErrorAction SilentlyContinue } | Where-Object { $_.LastWriteTime -gt $Depuis })
+}
+
 # --- 6. Parties d'essai -----------------------------------------------------------------------------------------------
 # Le jeu est copié hors du dépôt : rien de ce que le testeur n'aura pas ne peut l'aider. Il joue seul (-BSAutoPlay).
 $rouges = 0
@@ -135,22 +159,15 @@ if ($SansJouer) {
     $Parties = @()
     foreach ($m in @(@("fantassin", "contremaitre", "fonderie"), @("severe", "grand_recycleur", "radome"), @("breche", "crapaud", "cour"))) {
         $nom = "$($m[0])-$($m[1])-$($m[2])"
-        foreach ($s in $Saves) { foreach ($d in "PlayReport", "Livraison") { Remove-Item -Recurse -Force (Join-Path $s $d) -ErrorAction SilentlyContinue } }
+        Clear-Releves $Saves
         $depuis = Get-Date
         # Pas d'adresse de carte : Shipping l'ignore, et DefaultEngine.ini ouvre déjà la partie complète
         $ligne = "-unattended -nosplash -windowed -ResX=1280 -ResY=720 -BSHero=$($m[0]) -BSBoss=$($m[1]) -BSMap=$($m[2]) -BSMode=tranche -BSSeed=12 -BSAutoPlay -BSAutoPlayKeepAlive -BSAutoPlayTimeout=$EssaiSecondes"
-        $p = Start-Process -FilePath (Join-Path $Ailleurs "BestSlayer.exe") -ArgumentList $ligne -WorkingDirectory $Ailleurs -PassThru
-        $null = $p.Handle # garde ExitCode lisible après la fin
-        $fini = $p.WaitForExit(($EssaiSecondes + 180) * 1000)
-        if (-not $fini) {
-            # L'exécutable du dossier n'est qu'un lanceur : le vrai jeu est son enfant. Seuls les programmes de cette copie sont arrêtés
-            Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Ailleurs) } | Stop-Process -Force
-        }
+        $lance = Invoke-Jeu $Ailleurs $ligne ($EssaiSecondes + 180)
         $releve = [ordered]@{ nom = $nom; verdict = "rouge"; detail = "" }
         $to = Join-Path $Dossier "essai-$nom"
-        New-Item -ItemType Directory -Force -Path $to | Out-Null
-        foreach ($s in $Saves) { foreach ($d in "PlayReport", "Livraison") { if (Test-Path (Join-Path $s $d)) { Copy-Item -Recurse -Force (Join-Path $s "$d/*") $to } } }
-        $crash = @($Saves | ForEach-Object { Get-ChildItem (Join-Path $_ "Crashes") -Directory -ErrorAction SilentlyContinue } | Where-Object { $_.LastWriteTime -gt $depuis })
+        Copy-Releves $Saves $to
+        $crash = Get-Plantages $Saves $depuis
         $embarque = Join-Path $to "embarque.json"
         $jouee = Join-Path $to "play_report.json"
         if ($crash.Count) { $releve.detail = "plantage : $($crash[0].FullName)" }
@@ -159,8 +176,8 @@ if ($SansJouer) {
             $b = Get-Content $embarque -Raw -Encoding UTF8 | ConvertFrom-Json
             $releve.fichiers = $b.verdict
             if ($b.verdict -eq "casse") { $releve.detail = "fichiers vitaux manquants : " + (@($b.manquants) | Select-Object -First 5 | Out-String).Trim() }
-            elseif (-not $fini) { $releve.detail = "le jeu ne s'est pas refermé à temps" }
-            elseif (-not (Test-Path $jouee)) { $releve.detail = "pas de rapport de partie, code $($p.ExitCode)" }
+            elseif (-not $lance.fini) { $releve.detail = "le jeu ne s'est pas refermé à temps" }
+            elseif (-not (Test-Path $jouee)) { $releve.detail = "pas de rapport de partie, code $($lance.code)" }
             else {
                 $j = Get-Content $jouee -Raw -Encoding UTF8 | ConvertFrom-Json
                 $releve.issue = $j.issue
@@ -181,6 +198,40 @@ if ($SansJouer) {
         $Rapport["parties"] = $Parties
         Note-Etape "parties d'essai" "$($Parties.Count) jouées, $rouges rouges"
     }
+
+    # Les parties ci-dessus sautent l'accueil et gardent la fenêtre de la ligne de commande : ni banc d'essai, ni profil d'image,
+    # ni voile, ni gardien de cadence. Ce dernier essai ouvre le jeu comme un joueur, sauvegarde vierge et sans pilote.
+    # Ne pas toucher au PC pendant ce temps : une fenêtre sans la main met la partie en pause
+    $Ini = @($Saves | ForEach-Object { Join-Path $_ "Config/Windows/GameUserSettings.ini" })
+    foreach ($s in $Saves) { Remove-Item -Recurse -Force (Join-Path $s "Profil-EssaiLivraison") -ErrorAction SilentlyContinue }
+    for ($i = 0; $i -lt $Ini.Count; $i++) { if (Test-Path $Ini[$i]) { Move-Item -Force $Ini[$i] "$($Ini[$i]).avant-essai" } }
+    Clear-Releves $Saves
+    $depuis = Get-Date
+    $lance = Invoke-Jeu $Ailleurs "-unattended -nosplash -BSOuverture -BSProfil=EssaiLivraison" 420
+    $to = Join-Path $Dossier "essai-ouverture"
+    Copy-Releves $Saves $to
+    # Fenêtre et qualité d'avant l'essai rendues à celui qui livre
+    for ($i = 0; $i -lt $Ini.Count; $i++) {
+        Remove-Item -Force $Ini[$i] -ErrorAction SilentlyContinue
+        if (Test-Path "$($Ini[$i]).avant-essai") { Move-Item -Force "$($Ini[$i]).avant-essai" $Ini[$i] }
+    }
+    $releve = [ordered]@{ nom = "ouverture comme chez un joueur"; verdict = "rouge"; detail = "" }
+    $crash = Get-Plantages $Saves $depuis
+    $ouverture = Join-Path $to "ouverture.json"
+    if ($crash.Count) { $releve.detail = "plantage : $($crash[0].FullName)" }
+    elseif (-not $lance.fini) { $releve.detail = "le jeu ne s'est pas refermé à temps" }
+    elseif (-not (Test-Path $ouverture)) { $releve.detail = "pas de relevé d'ouverture, code $($lance.code)" }
+    else {
+        $o = Get-Content $ouverture -Raw -Encoding UTF8 | ConvertFrom-Json
+        $releve.verdict = $o.verdict
+        $releve.releve = $o
+        $releve.detail = "{0} ; carte {1:n0}, processeur {2:n0}, palier « {3} », rayons {4}, 3D en {5} lignes, écran {6} Hz ; accueil à {7:n0} s, partie {8:n0} s après « Lancer » ; gardien {9:n0} s jugées, finesse au plus bas {10:p0}" -f `
+            $o.raison, $o.banc_carte, $o.banc_processeur, $o.palier, $(if ($o.rayons) { "oui" } else { "non" }), $o.lignes, $o.ecran_hz, $o.accueil_s, ($o.partie_s - $o.voile_s), $o.secondes_jugees, $o.finesse_la_plus_basse
+    }
+    if ($releve.verdict -eq "rouge") { $rouges++ }
+    $Parties += $releve
+    $Rapport["parties"] = $Parties
+    Note-Etape "ouverture" "$($releve.verdict), $($releve.detail)"
     Remove-Item -Recurse -Force $Ailleurs -ErrorAction SilentlyContinue
 }
 

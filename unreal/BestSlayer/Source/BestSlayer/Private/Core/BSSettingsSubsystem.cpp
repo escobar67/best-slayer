@@ -383,7 +383,9 @@ bool UBSSettingsSubsystem::HandleGuard(float /*DeltaTime*/)
 	const float Target = BSMachine::TargetFps(S.FpsCap, S.bVSync, ScreenHz);
 	const float Before = FrameGuard.GetShare();
 	const bool bCpuBefore = FrameGuard.IsCpuBound();
-	const float Share = FrameGuard.Update(Real, 1.f / Target, IsPlayFrame());
+	const bool bPlay = IsPlayFrame();
+	const float Share = FrameGuard.Update(Real, 1.f / Target, bPlay);
+	if (bPlay && Real < 0.25f) { JudgedS += Real; }
 	if (Share != Before)
 	{
 		ApplyShare();

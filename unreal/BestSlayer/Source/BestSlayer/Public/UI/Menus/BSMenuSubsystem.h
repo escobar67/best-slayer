@@ -70,6 +70,10 @@ public:
 	void Open(EBSMenuScreenKind Kind);
 	void CloseAll();
 	bool IsMenuOpen() const { return Stack.Num() > 0; }
+	/** L'accueil est l'écran du dessus. */
+	bool IsHomeOnTop() const { return Stack.Num() > 0 && Stack.Last().Kind == EBSMenuScreenKind::Home; }
+	/** « Lancer » de l'accueil, avec les choix affichés : le chemin du joueur. Faux : l'accueil n'est pas à l'écran. */
+	bool PressLaunch();
 	/** La touche de cette action vient de fermer un écran et reste tenue : sa répétition n'est pas un nouvel appui. */
 	bool IsHeldSinceClose(const TCHAR* Action) const;
 	/** Curseur que le dernier menu rendra en se fermant ; l'écran des cartes le corrige s'il s'ouvre ou se ferme dessous. */

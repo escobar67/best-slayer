@@ -1051,6 +1051,15 @@ void UBSMenuSubsystem::Dispatch()
 	}
 }
 
+bool UBSMenuSubsystem::PressLaunch()
+{
+	if (!IsHomeOnTop()) { return false; }
+	FBSMenuEvent Event;
+	Event.Id = TEXT("launch");
+	OnMenuEvent(EBSMenuScreenKind::Home, Event);
+	return true;
+}
+
 void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& Event)
 {
 	const FString& Id = Event.Id;

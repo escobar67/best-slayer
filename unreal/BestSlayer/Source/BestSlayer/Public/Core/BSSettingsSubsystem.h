@@ -90,6 +90,9 @@ public:
 	void MeasureMachine();
 	/** Part de finesse laissée par le gardien de cadence (1 : rien n'est retenu). */
 	float GetFrameShare() const { return FrameGuard.GetShare(); }
+	/** Secondes de partie que le gardien a regardées depuis l'ouverture du jeu. */
+	float GetJudgedSeconds() const { return JudgedS; }
+	int32 GetScreenHz() const { return ScreenHz; }
 
 private:
 	FBSMachineRules MachineRules;
@@ -97,6 +100,7 @@ private:
 	/** Cette partie a montré que la qualité posée par la mesure est trop haute : un cran de moins à la prochaine carte. */
 	bool bTooHeavy = false;
 	double LastFrameAt = 0.0;
+	float JudgedS = 0.f;
 	/** Fréquence de l'écran qui montre la fenêtre ; 0 : inconnue. Relue quand la fenêtre ou l'image change, jamais à chaque image. */
 	int32 ScreenHz = 0;
 	FTSTicker::FDelegateHandle GuardTicker;

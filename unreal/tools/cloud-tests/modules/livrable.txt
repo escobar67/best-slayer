@@ -5,6 +5,8 @@ Private/Tests/BSBundleCheckTest.cpp
 Private/Hero/Common/BSFlatJson.cpp
 Private/Hero/Common/BSHeroStats.cpp
 Private/Loading/BSPreloadPlan.cpp
+Private/Loading/BSOpeningRules.cpp
+Private/Tests/BSOpeningTest.cpp
 Private/Progression/BSItemCatalog.cpp
 Private/Progression/BSStatTools.cpp
 Private/UI/Hud/BSRunHudStats.cpp
