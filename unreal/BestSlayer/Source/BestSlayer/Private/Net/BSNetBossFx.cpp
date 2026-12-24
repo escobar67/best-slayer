@@ -117,6 +117,38 @@ bool FBSNetFissure::FromEvent(const FBSNetEvent& Event, FBSNetFissure& Out)
 		&& FMath::Abs(Out.Dir.Size() - 1.0) < 0.05;
 }
 
+FBSNetEvent FBSNetFoeMark::ToEvent() const
+{
+	return FBSNetEvent(EBSNetEvent::Fx).Text(TEXT("foe")).Int(What).Int(Foe).Int(Other).Vec(Origin).Vec(Span).Num(Width).Num(WarnS);
+}
+
+bool FBSNetFoeMark::FromEvent(const FBSNetEvent& Event, FBSNetFoeMark& Out)
+{
+	if (!BSNetBossFxImpl::Kinds(Event, TEXT("tiiivvff"), 8) || Event.TextAt(0) != FString(TEXT("foe")))
+	{
+		return false;
+	}
+	Out.What = Event.IntAt(1);
+	Out.Foe = Event.IntAt(2);
+	Out.Other = Event.IntAt(3);
+	Out.Origin = Event.VecAt(4);
+	Out.Span = Event.VecAt(5);
+	Out.Width = Event.NumAt(6);
+	Out.WarnS = Event.NumAt(7);
+	const auto Known = [](int32 Id) { return Id >= 0 && Id <= BSNetBossFxImpl::LastEntity; };
+	return Out.What >= Wire && Out.What < WhatCount && Known(Out.Foe) && Known(Out.Other) && (Out.What == Echo || (Out.Foe > 0 && Out.Other > 0))
+		&& Out.Span.Size() <= 60.0 && BSNetBossFxImpl::Sane(Out.Width, 20.f) && BSNetBossFxImpl::Sane(Out.WarnS, 20.f);
+}
+
+FBSNetFoeState FBSNetFoeState::Unpack(int32 State)
+{
+	FBSNetFoeState S;
+	S.Phase = State & 7;
+	S.bLate = (State & 8) != 0;
+	S.LostPlates = FMath::Clamp((State >> 4) & 7, 0, 4);
+	return S;
+}
+
 FBSNetEvent FBSNetStrike::ToEvent() const
 {
 	FBSNetEvent E = FBSNetEvent(EBSNetEvent::Fx).Text(TEXT("strike")).Int(Boss).Int(static_cast<int32>(Kind)).Text(Feel).Vec(At)

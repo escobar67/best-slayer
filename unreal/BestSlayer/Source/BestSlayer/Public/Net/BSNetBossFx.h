@@ -72,6 +72,42 @@ struct BESTSLAYER_API FBSNetFissure
 	static bool FromEvent(const FBSNetEvent& Event, FBSNetFissure& Out);
 };
 
+/**
+ * Moment d'un ennemi que son état ne dit pas : allié au bout du fil du Soigneur, entaille du Rémanent, échange du Permutant.
+ * Mètres et repère du protocole.
+ */
+struct BESTSLAYER_API FBSNetFoeMark
+{
+	enum EWhat { Wire, Echo, Swap, WhatCount };
+
+	int32 What = Wire;
+	/** Identifiants réseau ; 0 pour une entaille dont l'Élite est déjà mort. */
+	int32 Foe = 0;
+	int32 Other = 0;
+	/** Départ (pieds) et vecteur jusqu'à l'arrivée. */
+	FVector Origin = FVector::ZeroVector;
+	FVector Span = FVector::ZeroVector;
+	float Width = 0.f;
+	float WarnS = 0.f;
+
+	FBSNetEvent ToEvent() const;
+	static bool FromEvent(const FBSNetEvent& Event, FBSNetFoeMark& Out);
+};
+
+/**
+ * État d'un ennemi dans un instantané (un octet) : phase, deuxième attaque en cours, plaques tombées. Un état d'avant ces deux
+ * ajouts se relit tel quel.
+ */
+struct BESTSLAYER_API FBSNetFoeState
+{
+	int32 Phase = 0;
+	bool bLate = false;
+	int32 LostPlates = 0;
+
+	int32 Pack() const { return (Phase & 7) | (bLate ? 8 : 0) | (FMath::Clamp(LostPlates, 0, 4) << 4); }
+	static FBSNetFoeState Unpack(int32 State);
+};
+
 /** Coup d'un boss montré par ABSVfxWorld (BSNetBossStrikes). L'ordre est celui du protocole. */
 enum class EBSNetStrike : uint8 { Impact, Feel, Furnace, FurnaceEnd, RamStart, RamCrash, Press, Sectors, Count };
 

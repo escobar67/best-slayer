@@ -28,7 +28,9 @@ public:
 	virtual ABSEnemyBase& Body() = 0;
 	/** Avant FinishSpawning : Élite et affixes, PV max et montée de la vague chez l'hôte. */
 	virtual void Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) = 0;
-	virtual void FollowPhase(EBSEnemyPhase Wanted) = 0;
+	/** bLate : deuxième attaque en cours (BSLateAttack.h). */
+	virtual void FollowPhase(EBSEnemyPhase Wanted, bool bLate) = 0;
+	virtual void FollowPlates(int32 Lost) = 0;
 	virtual void FollowHealth(float Ratio) = 0;
 	/** Mort décidée par l'hôte. bFuse : sa propre explosion ; bByHero : un héros l'a tué. */
 	virtual void ShowDeath(bool bFuse, bool bByHero) = 0;
@@ -91,7 +93,8 @@ public:
 	virtual bool IsWindupInterruptible() const override { return false; }
 	virtual ABSEnemyBase& Body() override { return *this; }
 	virtual void Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) override;
-	virtual void FollowPhase(EBSEnemyPhase Wanted) override;
+	virtual void FollowPhase(EBSEnemyPhase Wanted, bool bLate) override;
+	virtual void FollowPlates(int32 Lost) override;
 	virtual void FollowHealth(float Ratio) override;
 	virtual void ShowDeath(bool bFuse, bool bByHero) override;
 
@@ -115,7 +118,8 @@ public:
 	virtual bool IsWindupInterruptible() const override { return false; }
 	virtual ABSEnemyBase& Body() override { return *this; }
 	virtual void Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) override;
-	virtual void FollowPhase(EBSEnemyPhase Wanted) override;
+	virtual void FollowPhase(EBSEnemyPhase Wanted, bool bLate) override;
+	virtual void FollowPlates(int32 Lost) override;
 	virtual void FollowHealth(float Ratio) override;
 	virtual void ShowDeath(bool bFuse, bool bByHero) override;
 
@@ -141,7 +145,8 @@ public:
 	/** Ce que son acteur joue en changeant de phase : cône au sol, puis coup de bouclier. */
 	void EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After);
 	virtual void Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) override;
-	virtual void FollowPhase(EBSEnemyPhase Wanted) override;
+	virtual void FollowPhase(EBSEnemyPhase Wanted, bool bLate) override;
+	virtual void FollowPlates(int32 Lost) override;
 	virtual void FollowHealth(float Ratio) override;
 	virtual void ShowDeath(bool bFuse, bool bByHero) override;
 
@@ -165,8 +170,11 @@ public:
 	virtual bool IsWindupInterruptible() const override { return false; }
 	virtual ABSEnemyBase& Body() override { return *this; }
 	virtual void Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) override;
-	virtual void FollowPhase(EBSEnemyPhase Wanted) override;
+	virtual void FollowPhase(EBSEnemyPhase Wanted, bool bLate) override;
+	virtual void FollowPlates(int32 Lost) override;
 	virtual void FollowHealth(float Ratio) override;
+	/** Quatre mèches : la croix brûle, sans blesser. */
+	void ShowCross() { ShowLateRelease(); }
 	virtual void ShowDeath(bool bFuse, bool bByHero) override;
 
 protected:
@@ -191,7 +199,8 @@ public:
 	void EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After);
 	void StepShow(float Dt);
 	virtual void Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) override;
-	virtual void FollowPhase(EBSEnemyPhase Wanted) override;
+	virtual void FollowPhase(EBSEnemyPhase Wanted, bool bLate) override;
+	virtual void FollowPlates(int32 Lost) override;
 	virtual void FollowHealth(float Ratio) override;
 	virtual void ShowDeath(bool bFuse, bool bByHero) override;
 	virtual void ShowFissure(const FBSNetFissure& Crack) override;
@@ -221,7 +230,8 @@ public:
 	void EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After);
 	void StepShow(float Dt);
 	virtual void Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) override;
-	virtual void FollowPhase(EBSEnemyPhase Wanted) override;
+	virtual void FollowPhase(EBSEnemyPhase Wanted, bool bLate) override;
+	virtual void FollowPlates(int32 Lost) override;
 	virtual void FollowHealth(float Ratio) override;
 	virtual void ShowDeath(bool bFuse, bool bByHero) override;
 
@@ -253,7 +263,8 @@ public:
 	void EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After);
 	void StepShow(float Dt);
 	virtual void Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) override;
-	virtual void FollowPhase(EBSEnemyPhase Wanted) override;
+	virtual void FollowPhase(EBSEnemyPhase Wanted, bool bLate) override;
+	virtual void FollowPlates(int32 Lost) override;
 	virtual void FollowHealth(float Ratio) override;
 	virtual void ShowDeath(bool bFuse, bool bByHero) override;
 
