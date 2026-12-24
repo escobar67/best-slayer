@@ -615,6 +615,7 @@ int32 UBSNetGuestHudWidget::PaintThreats(const FGeometry& Geo, FSlateWindowEleme
 	const float Shown = HudAlpha();
 	const FVector2f Screen(Geo.GetLocalSize());
 	const FLinearColor Shot = FLinearColor(FColor(155, 255, 60)); // vert acide des tirs
+	TArray<FVector2D> Spots;
 	for (const FBSMatchThreat& T : Threats)
 	{
 		// Pointe pleine, plus près du centre que les repères creux des événements
@@ -627,6 +628,7 @@ int32 UBSNetGuestHudWidget::PaintThreats(const FGeometry& Geo, FSlateWindowEleme
 		const float Beat = bWindup && !bReduceMotion ? 1.f + 0.18f * FMath::Abs(FMath::Sin(Clock * 9.f)) : 1.f;
 		const float K = S * Beat * (T.Kind == FBSMatchThreat::EKind::Boss ? 1.5f : (bNow ? 1.2f : 0.85f));
 		const FVector2f At = Screen * 0.5f + Dir * Reach;
+		if (A > 0.05f) { Spots.Add(FVector2D(At.X, At.Y)); }
 		const TArray<FVector2f> Head = {At + Dir * 16.f * K, At - Dir * 9.f * K + Side * 13.f * K, At - Dir * 9.f * K - Side * 13.f * K};
 		TArray<FVector2f> Rim = Head;
 		Rim.Add(Head[0]);
@@ -639,6 +641,7 @@ int32 UBSNetGuestHudWidget::PaintThreats(const FGeometry& Geo, FSlateWindowEleme
 			Lines(Out, Layer + 1, Geo, {At - Dir * 16.f * K + Side * 13.f * K, At - Dir * 16.f * K - Side * 13.f * K}, 3.f * S, WithAlpha(FLinearColor::White, A));
 		}
 	}
+	BSHudGuides::NoteThreats(GetOwningPlayer(), Spots);
 	return Layer + 2;
 }
 

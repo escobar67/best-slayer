@@ -51,9 +51,12 @@ public:
 	/**
 	 * Partie à plusieurs héros : montre aussi les effets d'un héros qui n'est pas celui du joueur (lames, dash, ultime,
 	 * remparts, ancre), par un acteur à lui qui ne porte ni orbe, ni zone, ni boss, ni secousse. Ses effets s'effacent de
-	 * moitié quand l'image est chargée. Sans effet sans affichage, ou si ce héros est déjà suivi.
+	 * moitié quand l'image est chargée. Sans effet sans affichage, ou si ce héros est déjà suivi. Share (0 à 1) : force de sa
+	 * lumière et de sa poussière ; 1 pour un adversaire, moins pour un allié dont les effets ne doivent pas couvrir les annonces.
 	 */
-	static void Accompany(UWorld& InWorld, APawn& Body);
+	static void Accompany(UWorld& InWorld, APawn& Body, float Share = 1.f);
+	/** L'acteur qui montre les effets de ce héros : son compagnon s'il en a un, sinon celui du monde ; nul sans affichage. */
+	static ABSVfxWorld* FindFor(const AActor& Body);
 
 	/** Réglages des effets, lisibles une fois l'acteur prêt (Find). */
 	const FBSVfxConfig& GetConfig() const { return Config; }
@@ -65,6 +68,8 @@ public:
 	static bool IsCrowded(const UObject* Context);
 	/** Joue une recette à At : Emit reçoit la simulation et ses réglages. Priority : 1 vital (défaut, jamais réduit) … 4 ambiance. */
 	void Play(const FVector& At, float DurationS, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit, int32 Priority = 1);
+	/** Coup ordinaire du héros : compté comme dans Godot (éclat et entaille en priorité 3), donc réduit en pleine surcharge. */
+	void PlayHit(const FVector& At, bool bHeavy, bool bArea, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit);
 	/** Nourrit un effet continu (laser, flaques, crachats en vol) ; à appeler à chaque image, avant le tick de cet acteur. */
 	void Sustain(float GroundZ, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Feed);
 	/** Décor de lumière redessiné à chaque image (Faille, fond de forge) dans les couches Glow et Dust. Draw vide : retiré. */
@@ -200,6 +205,8 @@ private:
 
 	/** Compagnon : le héros qu'il suit, et l'acteur principal, dont il partage la charge et la limite de flashs. */
 	bool bCompanion = false;
+	/** Compagnon : force de ses effets (Accompany). */
+	float CompanionShare = 1.f;
 	TWeakObjectPtr<APawn> CompanionOf;
 	TWeakObjectPtr<ABSVfxWorld> Leader;
 	/** Lumières d'un compagnon : la sienne et celle de son ultime. */
@@ -233,6 +240,7 @@ private:
 
 	/** Prépare la simulation pour un effet : sol, densité (budget de lisibilité, distance). Faux = ne rien montrer. */
 	bool Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS);
+	bool Open(const FVector& At, float GroundZ, float Scale);
 	void Felt(const FVector& At, float Trauma, float KickM, bool bBossFloor = false);
 	FVector FloorUnder(const FVector& At) const;
 	/** Garde et pointe de l'épée du Fantassin (cm, monde). */
@@ -251,7 +259,8 @@ private:
 	void FeedHero(float Dt);
 	/** Lames en vol, charge, marques d'Emprise et lames de l'ultime du Fantassin. */
 	void FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS);
-	void PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, int32& Tier) const;
+	/** Share : part de l'opacité des sommets (effets en retrait d'un allié). */
+	void PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, int32& Tier, float Share = 1.f) const;
 	void PushLights();
 	void PushCraters();
 	UMaterialInstanceDynamic* Dress(UProceduralMeshComponent* Mesh, const TCHAR* Path, const TCHAR* Fallback);

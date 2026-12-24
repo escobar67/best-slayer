@@ -358,6 +358,7 @@ void FBSMatchRun::NoteBossKilled(int32 Slot)
 	{
 		Host->OpenRewardOffer(H.Slot, TEXT("epique")); // chacun la sienne, à terre ou debout
 	}
+	Host->NoteBossReward(TEXT("epique"));
 }
 
 void FBSMatchRun::NoteBossMissing()

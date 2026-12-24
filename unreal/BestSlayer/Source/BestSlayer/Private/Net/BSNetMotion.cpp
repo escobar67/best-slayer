@@ -8,6 +8,30 @@ bool BSNetMotion::IsKitItem(const FString& Source)
 	return Source.StartsWith(TEXT("item:")) && !Source.StartsWith(TEXT("item:unique:"));
 }
 
+namespace BSNetMotionImpl
+{
+	constexpr int32 PackStep = 100000;
+	constexpr float PackUnits = 1000.f;
+}
+
+int32 BSNetMotion::Pack(int32 Index, float Value)
+{
+	return Index * BSNetMotionImpl::PackStep + FMath::Clamp(FMath::RoundToInt(Value * BSNetMotionImpl::PackUnits), 1, BSNetMotionImpl::PackStep - 1);
+}
+
+bool BSNetMotion::Unpack(int32 Packed, int32 Count, int32& OutIndex, float& OutValue)
+{
+	const int32 Units = Packed > 0 ? Packed % BSNetMotionImpl::PackStep : 0;
+	const int32 Index = Packed > 0 ? Packed / BSNetMotionImpl::PackStep : -1;
+	if (Index < 0 || Index >= Count || Units <= 0)
+	{
+		return false;
+	}
+	OutIndex = Index;
+	OutValue = static_cast<float>(Units) / BSNetMotionImpl::PackUnits;
+	return true;
+}
+
 float BSNetMotion::Share(const FBSHeroStats& Stats, const FString& Stat, bool bKitReadsItems)
 {
 	const FBSStatValue* Value = Stats.Find(Stat);

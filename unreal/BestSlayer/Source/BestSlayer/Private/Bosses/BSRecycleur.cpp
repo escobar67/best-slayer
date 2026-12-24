@@ -12,6 +12,7 @@
 #include "Enemies/BSEnemyBase.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Net/BSNetFixedZone.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace
@@ -425,6 +426,7 @@ void ABSGrandRecycleur::TickClaws(float Dt)
 
 void ABSGrandRecycleur::ClawHit(const FVector& Spot, float RadiusCm, FName Feel)
 {
+	const FBSNetFixedZone Zone(Spot, RadiusCm);
 	for (AActor* Hero : HeroesInDisc(Spot, RadiusCm))
 	{
 		HitHero(Hero, BossDamage(N(TEXT("damage"), 30.f)), N(TEXT("knockback"), 10.f), Spot, true, Claws);
@@ -442,13 +444,18 @@ void ABSGrandRecycleur::PressSlam()
 	const float Length = RecM(N(TEXT("length"), 9.f));
 	const float Width = RecM(N(TEXT("width"), 5.f));
 	const FVector From = FeetLocation() + Dir * RecM(N(TEXT("start"), 2.5f));
-	for (AActor* Hero : LivingHeroes())
+	// Même test que BossZones.in_corridor : le point du héros dans le rectangle (le long de Dir, demi-largeur).
+	const auto Under = [From, Dir, Length, Width](const AActor& Hero)
 	{
-		// Même test que BossZones.in_corridor : le point du héros dans le rectangle (le long de Dir, demi-largeur).
-		const FVector Rel = RecFlat(Hero->GetActorLocation() - From);
+		const FVector Rel = RecFlat(Hero.GetActorLocation() - From);
 		const float Along = FVector::DotProduct(Rel, Dir);
 		const float Side = FMath::Abs(FVector::DotProduct(Rel, BSRecycleurMath::RightOf(Dir)));
-		if (Along >= 0.f && Along <= Length && Side <= Width * 0.5f)
+		return Along >= 0.f && Along <= Length && Side <= Width * 0.5f;
+	};
+	const FBSNetFixedZone Zone(Under);
+	for (AActor* Hero : LivingHeroes())
+	{
+		if (Under(*Hero))
 		{
 			HitHero(Hero, BossDamage(N(TEXT("damage"), 45.f)), N(TEXT("knockback"), 14.f), GetActorLocation(), true, Press);
 		}
@@ -482,6 +489,7 @@ void ABSGrandRecycleur::DropCube(const FVector& Spot)
 {
 	const float SizeM = CubeSizeM();
 	const float HitRadius = RecM(SizeM * 0.75f);
+	const FBSNetFixedZone Zone(Spot, HitRadius);
 	for (AActor* Hero : HeroesInDisc(Spot, HitRadius))
 	{
 		HitHero(Hero, BossDamage(AttackNumber(CubesAttack, TEXT("damage"), 25.f)), AttackNumber(CubesAttack, TEXT("knockback"), 8.f),

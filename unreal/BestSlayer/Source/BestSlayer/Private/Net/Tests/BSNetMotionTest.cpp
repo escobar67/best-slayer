@@ -126,4 +126,23 @@ BS_TEST(FBSNetShownBodyTest, "BestSlayer.Net.PulledBetweenTicks")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetMotionPack, "BestSlayer.Net.Motion.AllyPaceFitsOneNumber")
+{
+	int32 Index = -1;
+	float Value = 0.f;
+	for (int32 I = 0; I < 7; ++I)
+	{
+		for (const float Want : {0.35f, 1.f, 1.125f, 2.5f})
+		{
+			BS_TRUE("relu", BSNetMotion::Unpack(BSNetMotion::Pack(I, Want), 7, Index, Value));
+			BS_EQ("numéro", Index, I);
+			BS_NEAR("valeur", Value, Want, 0.0006f);
+		}
+	}
+	BS_FALSE("numéro inconnu refusé", BSNetMotion::Unpack(BSNetMotion::Pack(7, 1.f), 7, Index, Value));
+	BS_FALSE("zéro refusé", BSNetMotion::Unpack(0, 7, Index, Value));
+	BS_FALSE("négatif refusé", BSNetMotion::Unpack(-100500, 7, Index, Value));
+	BS_PASS;
+}
+
 #endif

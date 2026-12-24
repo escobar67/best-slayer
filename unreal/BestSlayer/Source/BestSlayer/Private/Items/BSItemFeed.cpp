@@ -48,6 +48,15 @@ void FBSItemFeed::NoteHit(uint64 TargetId, const FVector& Feet, const FString& T
 	Notes.Add(N);
 }
 
+void FBSItemFeed::NoteKill(uint64 TargetId, const FVector& Feet, const FString& Tag)
+{
+	FNote N;
+	N.Id = TargetId;
+	N.Feet = Feet;
+	N.Tag = Tag;
+	Kills.Add(N);
+}
+
 void FBSItemFeed::NoteFinisher(const FVector& Center, bool bAddToHits)
 {
 	FBlast B;
@@ -100,8 +109,10 @@ void FBSItemFeed::Advance(const FBSItemFeedFrame& Frame)
 {
 	// Tout ce qui est noté d'ici la fin (coups des effets) sera lu à la prochaine image
 	const TArray<FNote> Hits = Notes;
+	const TArray<FNote> Late = Kills;
 	const TArray<FBlast> Blasts = Finishers;
 	Notes.Reset();
+	Kills.Reset();
 	Finishers.Reset();
 	const bool bSkill = bRecast || (bStarted && Frame.SkillLeft > LastSkillLeft + 1e-3f);
 	const bool bDashStart = Frame.bDashing && !bWasDashing;
@@ -126,6 +137,7 @@ void FBSItemFeed::Advance(const FBSItemFeedFrame& Frame)
 	{
 		if (N.bKilled) { Effects->OnKill(N.Id, N.Feet, N.Tag); }
 	}
+	for (const FNote& N : Late) { Effects->OnKill(N.Id, N.Feet, N.Tag); }
 }
 
 int32 BSItemFeedRules::DashTicksAfterCut(int32 LeftTicks, float CutS, int32 DurationTicks, float ExtraS, int32 AgeTicks)

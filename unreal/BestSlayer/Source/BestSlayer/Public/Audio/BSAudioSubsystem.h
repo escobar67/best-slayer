@@ -124,6 +124,23 @@ public:
 	const FBSAudioConfig& GetConfig() const { return Config; }
 
 	/**
+	 * Tant qu'il vit, les sons lancés ici sortent plus bas (Db, négatif) et cèdent leur voix avant ceux du joueur : les coups
+	 * d'un allié s'entendent sans couvrir les annonces. 0 : sans effet.
+	 */
+	class BESTSLAYER_API FAside
+	{
+	public:
+		FAside(const UObject* Context, float Db);
+		~FAside();
+		FAside(const FAside&) = delete;
+		FAside& operator=(const FAside&) = delete;
+
+	private:
+		TWeakObjectPtr<UBSAudioSubsystem> Audio;
+		float Before = 0.f;
+	};
+
+	/**
 	 * Partie à plusieurs héros : seul Local a les sons, la vie et la mort du joueur. Les autres se font entendre depuis
 	 * leur place, par leur propre composant (CombatCue, FantassinCue, PlayHit).
 	 */
@@ -189,6 +206,8 @@ private:
 	FBSMusicMixer Mixer;
 	FRandomStream Cosmetic;
 	TArray<FString> ResolvedScratch;
+	/** Recul des sons en cours de lancement (dB, FAside). */
+	float AsideDb = 0.f;
 	TArray<FString> LayerScratch;
 
 	/** Fichier → son chargé (nullptr mémorisé : absent, signalé une fois). */

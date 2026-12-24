@@ -15,6 +15,7 @@ class ACharacter;
 class UBSBrecheComponent;
 class UBSDemain9KitComponent;
 class UBSHeroCombatComponent;
+class UBSHeroItemsComponent;
 class UBSSevereKitComponent;
 class FBSUltimateGauge;
 class UCameraComponent;
@@ -60,6 +61,19 @@ struct BESTSLAYER_API FBSMatchHit
 	FVector Direction = FVector::ForwardVector;
 	/** Coup d'un objet, pas d'un geste du héros : ses effets ne portent pas la couleur du héros. */
 	bool bItem = false;
+};
+
+/** Ce qu'on a demandé au héros depuis la dernière lecture (UBSMatchHeroRig::TakeCommands). */
+struct BESTSLAYER_API FBSMatchCommands
+{
+	enum : int32 { Attack = 1, Dash = 2, Jump = 4, Skill = 8, Ultimate = 16, Abandon = 32 };
+	/** Appuis, gardés jusqu'à la lecture. */
+	int32 Pressed = 0;
+	bool bAttackHeld = false;
+	/** Direction voulue dans le monde, à plat, et visée (degrés). */
+	FVector Move = FVector::ZeroVector;
+	float AimYaw = 0.f;
+	float AimPitch = 0.f;
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnMatchHit, const FBSMatchHit&);
@@ -116,6 +130,8 @@ public:
 	/** Fin de partie : plus aucune entrée n'arrive au kit, et rien de ce qui se préparait ne part. */
 	void SetInputLocked(bool bLocked);
 	bool IsInputLocked() const { return bInputLocked; }
+	/** Commandes reçues depuis le dernier appel : l'hôte d'une partie en ligne les fait rejouer chez ses invités. */
+	FBSMatchCommands TakeCommands();
 
 	// --- Lecture (HUD, partie) --------------------------------------------------------------------------------------
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") bool IsReady() const;
@@ -165,6 +181,8 @@ public:
 	/** Dégâts infligés, et PV perdus, depuis le dernier appel. */
 	int32 TakeDamageDealt();
 	int32 TakeHealthLost();
+	/** Les PV perdus à l'instant viennent d'un coup franc, pas d'un dégât continu. */
+	bool WasStruck() const;
 	/** Un coup a porté : compté, entendu, senti dans la manette, puis annoncé par OnHit. */
 	void Land(const FBSMatchHit& Hit);
 	/** Compte un coup : total de la partie, et étiquette pour l'écran de fin. */
@@ -195,6 +213,22 @@ public:
 	// --- Coop en ligne (hôte) ----------------------------------------------------------------------------------------
 	/** Pose par l'hôte sur le héros d'un invité : vrai si ce coup attend son esquive, partie avec le retard du réseau. Vide ailleurs. */
 	TFunction<bool(const FBSEnemyHitPacket&)> HoldHit;
+	/** Retard (s) entre le geste de ce joueur et le coup tel qu'il le voit : sa garde parfaite se juge avec. 0 ailleurs qu'en ligne. */
+	void SetGuardLead(float Seconds);
+
+	/**
+	 * Héros d'un allié : ses sons sortent SoundDb plus bas (négatif) et ses effets se montrent en retrait. À poser avant son
+	 * premier coup.
+	 */
+	void SetAside(float SoundDb) { AsideDb = SoundDb; }
+	bool IsAside() const { return AsideDb < 0.f; }
+	/** Héros dont l'hôte décide la vie et la mort (UBSHeroItemsComponent::FollowToldDeaths). À poser avant son premier objet. */
+	void FollowToldDeaths() { bToldDeaths = true; }
+	/** Effets d'objets de ce héros ; nullptr tant qu'il n'en porte aucun. */
+	UBSHeroItemsComponent* GetItems() const;
+	/** Déclenchements de sa Cape du Dernier Souffle. */
+	int32 GetBreaths() const;
+	float GetAsideDb() const { return AsideDb; }
 
 	// --- Duel entre héros (PvP) --------------------------------------------------------------------------------------
 	/** Ce que fait le héros, pour les règles d'un duel ; FromCm : d'où vient le coup. Faux tant qu'aucun kit n'est prêt. */
@@ -263,6 +297,8 @@ private:
 	/** Direction voulue dans le monde et regard de la caméra, tels que reçus. */
 	FVector HeldMove = FVector::ZeroVector;
 	float LookYaw = 0.f;
+	FBSMatchCommands Commands;
+	float AsideDb = 0.f;
 
 	bool bEndShot = false;
 	float EndShotS = 0.f;
@@ -286,9 +322,11 @@ private:
 	TArray<FString> ImpactLayers;
 
 	int32 DamageDealt = 0;
+	bool bToldDeaths = false;
 	float LastHealth = -1.f;
 	float LastMaxHealth = 0.f;
 	float HealthLost = 0.f;
+	double StruckAt = -100.0;
 	/** Ce que SyncStats a déjà posé. */
 	TArray<FBSMatchStatMod> Synced;
 	/** Exemplaires d'effets spéciaux portés (Sévère compte, Demain-9 empile par source). */

@@ -16,6 +16,11 @@ namespace BSNetMotion
 
 	/** Ce modificateur vient-il d'un objet dont le kit relit les stats (donc pas d'un Unique fabriqué) ? */
 	BESTSLAYER_API bool IsKitItem(const FString& Source);
+
+	/** Facteur d'un allié en un entier (numéro du facteur et millièmes) : ses gestes rejoués vont à sa vraie vitesse. */
+	BESTSLAYER_API int32 Pack(int32 Index, float Value);
+	/** Relit Pack ; faux si le numéro ou la valeur sortent des bornes. */
+	BESTSLAYER_API bool Unpack(int32 Packed, int32 Count, int32& OutIndex, float& OutValue);
 }
 
 /**

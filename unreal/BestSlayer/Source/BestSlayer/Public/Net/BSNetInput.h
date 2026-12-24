@@ -5,8 +5,8 @@
 /** Trame d'entrée d'un héros pour un tick (portage d'input_frame.gd). Angles en radians, repère du protocole. */
 struct BESTSLAYER_API FBSNetInputFrame
 {
-	/** Boutons (fronts montants dans Buttons, tenus dans Held). */
-	enum : int32 { Jump = 1, Dash = 2, Attack = 4, Skill = 8, Ultimate = 16, Interact = 32, AllButtons = 63 };
+	/** Boutons (fronts montants dans Buttons, tenus dans Held). Drop : le jeu relâche le clic à la place du joueur, la charge se perd. */
+	enum : int32 { Jump = 1, Dash = 2, Attack = 4, Skill = 8, Ultimate = 16, Interact = 32, Drop = 64, AllButtons = 127 };
 
 	uint32 Tick = 0;
 	/** Direction voulue, longueur 0 à 1. */

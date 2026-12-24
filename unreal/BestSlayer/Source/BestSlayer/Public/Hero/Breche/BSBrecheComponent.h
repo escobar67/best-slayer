@@ -282,6 +282,8 @@ public:
 	FBSOnBrecheHit OnHitLanded;
 
 	const FBSBrecheKit& GetKit() const { return Kit; }
+	/** Coop : retard (s) à ajouter à l'âge de la garde (FBSBrecheKit::SetGuardLead). */
+	void SetGuardLead(float Seconds) { Kit.SetGuardLead(Seconds); }
 	/** Logique modifiable, pour les objets (Items/) : à toucher hors du tick du kit seulement. */
 	FBSBrecheKit& MutableKit() { return Kit; }
 

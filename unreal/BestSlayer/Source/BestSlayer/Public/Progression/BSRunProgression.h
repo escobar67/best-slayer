@@ -118,6 +118,9 @@ public:
 	void RemovePlayer(int32 Slot);
 	const FBSPlayerProgress* Player(int32 Slot) const;
 	int32 PlayerCount() const { return Players.Num(); }
+	/** Joueurs entre qui le butin et l'XP des ennemis se partagent : ceux de la vague en cours, un coupé ne compte plus ; en Débordement, une équipe. */
+	void ShareLootBy(int32 Heroes) { LootShare = Heroes; }
+	int32 LootHeroes() const { return LootShare > 0 ? FMath::Min(LootShare, Players.Num()) : Players.Num(); }
 	void SetAlive(int32 Slot, bool bAlive);
 	/**
 	 * Branche les stats du héros et y repose tout ce que le joueur a gagné (mutateurs, niveaux, objets) : à rappeler
@@ -171,8 +174,6 @@ public:
 	/** Crédite ; le surplus au plafond devient de l'XP. */
 	FBSGrantResult Grant(int32 Slot, const TArray<FBSResourceAmount>& Gains);
 	bool Spend(int32 Slot, const TArray<FBSResourceAmount>& Costs, FString* OutReason = nullptr);
-	/** Joueurs qui se partagent le butin d'un même ennemi ; 0 : tous (coop). Le Débordement donne la taille d'une équipe. */
-	int32 LootParty = 0;
 	/** Butin d'une source pour ce joueur, sans le créditer (flux « drops » du joueur). */
 	TArray<FBSResourceAmount> RollDrops(int32 Slot, const FString& Source, int32 Wave, const FString& Affix = FString());
 
@@ -189,4 +190,6 @@ private:
 	FBSRerollState Rerolls;
 	FBSMutatorSet ActiveMutators;
 	bool bRunning = false;
+	/** 0 : tous les joueurs inscrits. */
+	int32 LootShare = 0;
 };

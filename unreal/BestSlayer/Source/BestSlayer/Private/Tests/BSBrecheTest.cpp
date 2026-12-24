@@ -358,6 +358,23 @@ BS_TEST(FBSBrecheGuardTest, "BestSlayer.Breche.Guard.ParryStockAndThrow")
 	BS_PASS;
 }
 
+BS_TEST(FBSBrecheGuardLeadTest, "BestSlayer.Breche.Guard.PerfectGuardOnlineMatchesSolo")
+{
+	// Coop : la garde d'un invité arrive en retard ; son âge compte jusqu'à l'impact qu'il voit
+	for (const bool bInTime : { true, false })
+	{
+		FSim S;
+		const uint64 Enemy = S.World.Add(FVector(4.0, 0, 0));
+		S.In.bSkillPressed = true;
+		S.Step();
+		S.Kit.SetGuardLead(S.Config.ParryWindowS + (bInTime ? -0.03f : 0.03f));
+		S.EnemyHit(40.f, Enemy);
+		BS_EQ("parfaite seulement dans la fenêtre vue", S.World.Get(Enemy).StunS > 0.0, bInTime);
+		BS_TRUE("le coup reste encaissé", S.Kit.StoredImpact() > 0.f);
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSBrecheGuardExpiryTest, "BestSlayer.Breche.Guard.AutoThrowAndBlocksClick")
 {
 	FSim S;

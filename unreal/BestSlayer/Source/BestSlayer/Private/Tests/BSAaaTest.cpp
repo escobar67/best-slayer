@@ -472,6 +472,20 @@ BS_TEST(FBSAaaLevelUpTest, "BestSlayer.Aaa.MonteeDeNiveau")
 	BS_PASS;
 }
 
+BS_TEST(FBSAaaManyLevelsTest, "BestSlayer.Aaa.PlusieursNiveaux")
+{
+	FAll D;
+	TArray<FString> E;
+	FBSAaaLevelUpLook Look;
+	BS_TRUE("Réglages", Look.Load(D.Aaa, E));
+	const FBSAaaLevelUpLook One = Look.For(1, false), Three = Look.For(3, false), Ally = Look.For(1, true);
+	BS_NEAR("Un niveau : inchangé", One.HeightCm, Look.HeightCm, 1e-3);
+	BS_TRUE("Trois niveaux : plus haut, plus long", Three.HeightCm > One.HeightCm * 1.15f && Three.Seconds > One.Seconds);
+	BS_TRUE("Pas plus blanc ni plus large", Three.Jets == One.Jets && Three.Energy <= One.Energy && Three.WaveCm <= One.WaveCm);
+	BS_TRUE("Allié plus doux", Ally.Energy < One.Energy * 0.6f && Ally.HeightCm < One.HeightCm);
+	BS_PASS;
+}
+
 BS_TEST(FBSAaaEliteDeathTest, "BestSlayer.Aaa.MortElite")
 {
 	using BSAaaRecipes::EMatter;

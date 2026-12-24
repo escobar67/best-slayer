@@ -8,6 +8,7 @@
 #include "Bosses/Astrarique/BSAstrariqueVisuals.h"
 #include "Components/CapsuleComponent.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Net/BSNetFixedZone.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace
@@ -411,11 +412,18 @@ void ABSAstrarique::TickPendulum()
 		{
 			return;
 		}
-		for (AActor* Hero : LivingHeroes())
 		{
-			if (BSAstrariqueMath::InCorridor(Hero->GetActorLocation(), Line.From, Line.Dir, Pendulum.Length, Pendulum.HalfWidth))
+			const auto OnLine = [From = Line.From, Dir = Line.Dir, Length = Pendulum.Length, HalfWidth = Pendulum.HalfWidth](const AActor& Hero)
 			{
-				HitHero(Hero, BossDamage(N(TEXT("damage"), 20.f)), N(TEXT("knockback"), 10.f), Line.From, true, TEXT("pendulum"), AstraDamageType);
+				return BSAstrariqueMath::InCorridor(Hero.GetActorLocation(), From, Dir, Length, HalfWidth);
+			};
+			const FBSNetFixedZone Zone(OnLine);
+			for (AActor* Hero : LivingHeroes())
+			{
+				if (OnLine(*Hero))
+				{
+					HitHero(Hero, BossDamage(N(TEXT("damage"), 20.f)), N(TEXT("knockback"), 10.f), Line.From, true, TEXT("pendulum"), AstraDamageType);
+				}
 			}
 		}
 		if (const int32* ZoneId = LineZones.Find(Line.Id))
@@ -453,9 +461,22 @@ void ABSAstrarique::TickAlignment()
 {
 	const float LengthCm = AstraM(N(TEXT("length"), 30.f));
 	const float HalfWidthCm = AstraM(N(TEXT("width"), 2.2f)) * 0.5f;
+	const auto InBeam = [From = AxisFrom, Dir = AxisDir, LengthCm, HalfWidthCm](const AActor& Hero)
+	{
+		return BSAstrariqueMath::InCorridor(Hero.GetActorLocation(), From, Dir, LengthCm, HalfWidthCm);
+	};
+	// En sortir à temps vaut pour l'allumage : traverser un rayon déjà allumé à l'écran blesse. Le rayon dure : qui en est
+	// sorti puis y revient est touché comme les autres
+	const bool bLighting = ActiveClock < FBSNetFixedZone::LightingS;
+	const FBSNetFixedZone Zone([InBeam, bLighting, Self = TWeakObjectPtr<ABSAstrarique>(this)](const AActor& Hero)
+	{
+		const bool bIn = !bLighting || InBeam(Hero);
+		if (!bIn && Self.IsValid()) { Self->BeamHit.Remove(const_cast<AActor*>(&Hero)); }
+		return bIn;
+	});
 	for (AActor* Hero : LivingHeroes())
 	{
-		if (!BeamHit.Contains(Hero) && BSAstrariqueMath::InCorridor(Hero->GetActorLocation(), AxisFrom, AxisDir, LengthCm, HalfWidthCm))
+		if (!BeamHit.Contains(Hero) && InBeam(*Hero))
 		{
 			BeamHit.Add(Hero); // une seule fois par tir, même esquivé
 			HitHero(Hero, BossDamage(N(TEXT("damage"), 26.f)), N(TEXT("knockback"), 6.f), AxisFrom, true, TEXT("alignment"), AstraDamageType);
@@ -488,9 +509,14 @@ void ABSAstrarique::TickDial()
 void ABSAstrarique::DetonateDial(int32 Stage)
 {
 	const float RadiusCm = AstraM(N(TEXT("radius"), 14.f));
+	const auto OnDial = [Center = AttackCenter, Start = DialStart, Sectors = DialSectors, RadiusCm, Stage](const AActor& Hero)
+	{
+		return BSAstrariqueMath::DialHits(Hero.GetActorLocation(), Center, Start, Sectors, RadiusCm, Stage);
+	};
+	const FBSNetFixedZone Zone(OnDial);
 	for (AActor* Hero : LivingHeroes())
 	{
-		if (BSAstrariqueMath::DialHits(Hero->GetActorLocation(), AttackCenter, DialStart, DialSectors, RadiusCm, Stage))
+		if (OnDial(*Hero))
 		{
 			HitHero(Hero, BossDamage(N(TEXT("damage"), 24.f)), N(TEXT("knockback"), 8.f), AttackCenter, true, TEXT("dial"), AstraDamageType);
 		}

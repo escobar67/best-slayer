@@ -69,10 +69,27 @@ private:
 	TArray<FHeld> Held;
 };
 
+/** Attente d'un coup porté à un invité. */
+struct BESTSLAYER_API FBSNetHold
+{
+	int32 Ticks = 0;
+	/** Retard (s) entre l'impact chez l'hôte et le geste qui y répond, borné à ce que le coup peut vraiment attendre. */
+	float LagS = 0.f;
+};
+
 namespace BSNetFairPlay
 {
+	/**
+	 * bTimedGuard : ce héros a une garde qui se juge au moment près (Brèche). Le coup attend alors tout le retard, sans la marge
+	 * late_dodge_ms : une garde levée juste avant l'impact vu compte encore.
+	 */
+	BESTSLAYER_API FBSNetHold HoldFor(double RttMs, int32 SnapshotHz, const FBSNetConfig& Config, bool bTimedGuard);
+	/** Temps à ajouter à l'âge de la garde pour un coup qui a déjà attendu WaitedTicks. */
+	BESTSLAYER_API float GuardLead(const FBSNetHold& Hold, int32 WaitedTicks);
 	/** Ticks pendant lesquels un coup attend l'esquive de ce joueur, au débit d'envoi du moment ; plafond : rewind_max_ms. */
 	BESTSLAYER_API int32 HoldTicks(double RttMs, int32 SnapshotHz, const FBSNetConfig& Config);
+	/** Tout le retard entre l'impact chez l'hôte et le geste qui y répond, sans plafond ni marge (s). */
+	BESTSLAYER_API float LagSeconds(double RttMs, int32 SnapshotHz, const FBSNetConfig& Config);
 	/** Ticks d'un abri de Seconds. */
 	BESTSLAYER_API int32 ShelterTicks(float Seconds);
 	/** Ce coup peut-il attendre ? Ni une brûlure continue, ni une prise qui change l'état du boss (harpon). */
@@ -111,9 +128,11 @@ class TBSNetForgiveness
 public:
 	/**
 	 * Un coup arrive : vrai s'il attend, faux s'il se joue tout de suite. FloorZ : sol du coup (cm) ; JumpOverCm : hauteur qui
-	 * le laisse passer dessous, 0 s'il ne se saute pas.
+	 * le laisse passer dessous, 0 s'il ne se saute pas. Inside : le héros est-il encore dans la zone fixe qui frappe ? Vide pour
+	 * tout autre coup ; lu quand le coup se joue, il tombe s'il en est sorti.
 	 */
-	bool Take(const TPacket& Packet, const FBSNetHeroNow& Now, double FloorZ, double JumpOverCm, int32 Ticks, double NowS)
+	bool Take(const TPacket& Packet, const FBSNetHeroNow& Now, double FloorZ, double JumpOverCm, int32 Ticks, double NowS,
+		const TFunction<bool()>& Inside = TFunction<bool()>())
 	{
 		// Pendant un abri, retenir le coup le ferait tomber après l'abri
 		if (bLanding || Now.bEvading || Ticks <= 0 || NowS < SafeUntilS) { return false; }
@@ -121,6 +140,8 @@ public:
 		Blow.Packet = Packet;
 		Blow.bJumpable = JumpOverCm > 0.0;
 		Blow.ClearZ = FMath::Min(Now.FeetZ, FloorZ) + JumpOverCm;
+		Blow.Inside = Inside;
+		Blow.BornStep = Steps;
 		Held.Hold(Blow, Ticks);
 		return true;
 	}
@@ -129,13 +150,18 @@ public:
 	template <typename TLand>
 	void Step(const FBSNetHeroNow& Now, bool bAll, TLand Land)
 	{
+		++Steps;
 		Held.Drop([&Now](const FBlow& Blow) { return Blow.bJumpable && Now.FeetZ >= Blow.ClearZ; });
 		const TArray<FBlow> Due = bAll ? Held.TakeAll() : Held.Step(Now.bEvading);
 		for (const FBlow& Blow : Due)
 		{
+			// Celui qui se débranche ne sort pas d'une zone pour autant
+			if (!bAll && Blow.Inside && !Blow.Inside()) { continue; }
 			bLanding = true;
+			Waited = Steps - Blow.BornStep;
 			Land(Blow.Packet);
 			bLanding = false;
+			Waited = 0;
 		}
 	}
 
@@ -150,6 +176,8 @@ public:
 	}
 
 	void Clear() { Held.Clear(); }
+	/** Ticks déjà attendus par le coup qui se joue en ce moment ; 0 pour un coup qui n'a pas attendu. */
+	int32 GetWaited() const { return Waited; }
 	bool IsWaiting() const { return Held.Num() > 0; }
 
 private:
@@ -158,10 +186,14 @@ private:
 		TPacket Packet;
 		double ClearZ = 0.0;
 		bool bJumpable = false;
+		TFunction<bool()> Inside;
+		int32 BornStep = 0;
 	};
 	TBSNetHeldHits<FBlow> Held;
 	FBSNetShelterRule Shelter;
 	double SafeUntilS = -1.0;
 	/** Le coup se joue maintenant : il n'attend pas une seconde fois. */
 	bool bLanding = false;
+	int32 Steps = 0;
+	int32 Waited = 0;
 };

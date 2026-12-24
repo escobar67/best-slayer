@@ -94,11 +94,15 @@ struct BESTSLAYER_API FBSNetLobby
 struct BESTSLAYER_API FBSNetSetup
 {
 	int32 Seed = 0;
+	/** Tiré à chaque lancement : deux parties de même graine restent deux parties dans le profil. */
+	int32 RunKey = 0;
 	FBSNetOptions Options;
 	TArray<FBSNetPlayer> Players;
 	/** Emplacement du joueur de ce poste. */
 	int32 MySlot = 0;
 
+	/** Nom de cette partie dans le profil de chaque joueur ; le même après une reprise. */
+	FString RunId() const { return FString::FromInt(Seed) + TEXT("@") + FString::FromInt(RunKey); }
 	void Write(FBSNetWriter& W, int32 ForSlot) const;
 	/** Faux si la moindre valeur est inconnue ou si ce poste n'y tient pas exactement sa place. */
 	bool Read(FBSNetReader& R, const FBSNetCatalog& Catalog, int32 ExpectedSlot, int32 MaxAllowed);
@@ -151,6 +155,10 @@ struct BESTSLAYER_API FBSNetRun
 	int32 Level = 0;
 	int32 RespawnsUsed = 0;
 	float DurationS = 0.f;
+	/** Mesures de l'équipe, pour les objectifs de maîtrise ; BestBossS : boss le plus vite vaincu, 0 si aucun. */
+	int32 MaxStreak = 0;
+	int32 BossesKilled = 0;
+	float BestBossS = 0.f;
 	void Write(FBSNetWriter& W) const;
 	void Read(FBSNetReader& R);
 	bool operator==(const FBSNetRun& O) const;

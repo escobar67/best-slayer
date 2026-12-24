@@ -76,6 +76,10 @@ public:
 	bool IsOnline() const { return GetState() != EBSNetState::Offline; }
 	/** Une partie en ligne se joue (ou se charge) : ni pause, ni ralenti, ni sauvegarde en cours de route. */
 	bool IsOnlineMatch() const;
+	/** Nom, dans le profil, de la partie en ligne que ce poste héberge ; vide hors ligne ou chez un invité. */
+	FString GetHostedRunId() const;
+	/** Mesures de l'hôte, prises comme celles de ses invités ; faux si aucune partie hébergée ne tourne. */
+	bool ReadHostedRun(FBSNetRun& Out) const;
 	int32 GetMySlot() const;
 	/** Adresses à donner aux amis, port compris s'il n'est pas celui par défaut. */
 	TArray<FString> GetShareAddresses() const;
@@ -249,6 +253,10 @@ private:
 	FDelegateHandle PostHandle;
 	FDelegateHandle CleanupHandle;
 	FDelegateHandle RequestHandle;
+	FDelegateHandle ClosingHandle;
+
+	/** Partie en ligne restée ouverte dans le profil : comptée perdue, sauf si un billet de retour frais l'attend encore. */
+	void SettleLeftRun();
 
 	// Options de lancement
 	FBSNetLaunch LaunchAsk;
