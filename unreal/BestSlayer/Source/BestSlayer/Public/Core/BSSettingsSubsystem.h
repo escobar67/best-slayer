@@ -97,6 +97,8 @@ private:
 	/** Cette partie a montré que la qualité posée par la mesure est trop haute : un cran de moins à la prochaine carte. */
 	bool bTooHeavy = false;
 	double LastFrameAt = 0.0;
+	/** Fréquence de l'écran qui montre la fenêtre ; 0 : inconnue. Relue quand la fenêtre ou l'image change, jamais à chaque image. */
+	int32 ScreenHz = 0;
 	FTSTicker::FDelegateHandle GuardTicker;
 	bool HandleGuard(float DeltaTime);
 	/** Une image de jeu devant le joueur : ni menu, ni voile, ni fenêtre en arrière-plan. */

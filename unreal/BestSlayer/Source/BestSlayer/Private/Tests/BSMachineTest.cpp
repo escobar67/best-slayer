@@ -71,8 +71,8 @@ BS_TEST(FBSMachineTierTest, "BestSlayer.Livrable.Machine.Tiers")
 	BS_TRUE("RTX 3070 bien notée (595) : rayons, mais pas 1440 lignes", S.Quality == 3 && S.bHardwareRays && S.RenderLines == 1080);
 	Rules.Apply(S, EBSImageProfile::Machine, Pc(595.f, 1080, false));
 	BS_FALSE("carte forte sans rayons matériels : jamais demandés", S.bHardwareRays);
-	Rules.Apply(S, EBSImageProfile::Machine, Pc(500.f, 2160, true));
-	BS_EQ("grosse carte, écran 4K : 3D en 1440 lignes puis agrandie", S.RenderLines, 1440);
+	Rules.Apply(S, EBSImageProfile::Machine, Pc(875.f, 2160, true));
+	BS_EQ("RX 6800 XT (875), écran 4K : 3D en 1440 lignes puis agrandie", S.RenderLines, 1440);
 	Rules.Apply(S, EBSImageProfile::Machine, Pc(-1.f, 1080, true));
 	BS_TRUE("banc d'essai raté : valeur sûre, sans rayons", S.Quality == 2 && !S.bHardwareRays);
 	Rules.Apply(S, EBSImageProfile::Machine, Pc(475.f, 1080, true, 30.f));
@@ -108,6 +108,30 @@ BS_TEST(FBSMachineWindowTest, "BestSlayer.Livrable.Machine.Window")
 	BS_EQ("16/9", BSMachine::WidthFor(720, 1920, 1080), 1280);
 	BS_EQ("écran large : proportions gardées", BSMachine::WidthFor(720, 3440, 1440), 1720);
 	BS_EQ("écran inconnu : 16/9", BSMachine::WidthFor(900, 0, 0), 1600);
+	BS_PASS;
+}
+
+BS_TEST(FBSMachineTargetTest, "BestSlayer.Livrable.Machine.Target")
+{
+	using namespace BSMachineTestKit;
+	BS_NEAR("réglages de départ : 60", BSMachine::TargetFps(0, false, 144), 60.f, 1e-4f);
+	BS_NEAR("limite du joueur plus basse", BSMachine::TargetFps(30, false, 144), 30.f, 1e-4f);
+	BS_NEAR("limite plus haute : 60 suffisent", BSMachine::TargetFps(120, true, 144), 60.f, 1e-4f);
+	BS_NEAR("écran 50 Hz synchronisé : 50", BSMachine::TargetFps(0, true, 50), 50.f, 1e-4f);
+	BS_NEAR("écran 50 Hz sans synchro : 60", BSMachine::TargetFps(0, false, 50), 60.f, 1e-4f);
+	BS_NEAR("fréquence inconnue", BSMachine::TargetFps(0, true, 0), 60.f, 1e-4f);
+	BS_NEAR("« par défaut » n'est pas 1 image/s", BSMachine::TargetFps(0, true, 1), 60.f, 1e-4f);
+
+	// Portable à 50 Hz synchronisé, carte à l'aise : à 60 visés, chaque image semblerait en retard et la finesse fondrait
+	for (const int32 Hz : {30, 50, 48})
+	{
+		FBSFrameGuard Guard;
+		Guard.Tuning.Load(Table());
+		const float Shown = 1.f / static_cast<float>(Hz);
+		for (int32 I = 0; I < Hz * 60; ++I) { Guard.Update(Shown, 1.f / BSMachine::TargetFps(0, true, Hz), true); }
+		BS_NEAR("écran lent tenu : finesse entière", Guard.GetShare(), 1.f, 1e-4f);
+		BS_NEAR("et la qualité n'est pas accusée", Guard.GetFloorS(), 0.f, 1e-4f);
+	}
 	BS_PASS;
 }
 

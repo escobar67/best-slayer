@@ -97,6 +97,15 @@ bool BSMachine::SameImage(const FBSGameSettings& A, const FBSGameSettings& B)
 		&& A.Shadows == B.Shadows && A.Effects == B.Effects && A.bAdaptive == B.bAdaptive;
 }
 
+float BSMachine::TargetFps(int32 FpsCap, bool bVSync, int32 ScreenHz)
+{
+	float Out = 60.f;
+	if (FpsCap > 0) { Out = FMath::Min(Out, static_cast<float>(FpsCap)); }
+	// Sous 20 Hz, Windows répond « par défaut » (0 ou 1) et non une fréquence
+	if (bVSync && ScreenHz >= 20) { Out = FMath::Min(Out, static_cast<float>(ScreenHz)); }
+	return Out;
+}
+
 TArray<int32> BSMachine::WindowLines(int32 ScreenLines)
 {
 	TArray<int32> Out;

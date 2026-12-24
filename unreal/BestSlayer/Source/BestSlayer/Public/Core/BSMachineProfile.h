@@ -49,6 +49,8 @@ namespace BSMachine
 {
 	/** Ce que ces réglages demandent est-il celui d'un profil, ou le joueur y a-t-il touché ? Compare les seuls réglages d'image. */
 	BESTSLAYER_API bool SameImage(const FBSGameSettings& A, const FBSGameSettings& B);
+	/** Cadence que le gardien défend : 60, moins si le joueur l'a limitée ou si l'écran synchronisé ne peut pas en montrer autant. ScreenHz 0 : inconnue. */
+	BESTSLAYER_API float TargetFps(int32 FpsCap, bool bVSync, int32 ScreenHz);
 	/** Hauteurs de fenêtre proposées sur cet écran, 0 (« celle de l'écran ») d'abord. */
 	BESTSLAYER_API TArray<int32> WindowLines(int32 ScreenLines);
 	/** Largeur qui garde les proportions de l'écran, au multiple de 8. */

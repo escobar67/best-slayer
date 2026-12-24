@@ -5,6 +5,7 @@
 #include "Combat/BSFeedbackModels.h"
 #include "Core/BSCoreMenuBridge.h"
 #include "Core/BSKeyboardLayout.h"
+#include "Core/BSScreenRate.h"
 #include "CoreGlobals.h"
 #include "Data/BSGamePaths.h"
 #include "Engine/Engine.h"
@@ -314,6 +315,7 @@ void UBSSettingsSubsystem::HandleWorldReady(const UWorld& World)
 			HandleResized(nullptr, 0);
 		}
 	}
+	ScreenHz = BSScreenRate::Read(ScreenHz);
 	// Nouvelle carte, écran encore voilé : le moment d'alléger ce que la partie d'avant n'a pas tenu
 	if (bTooHeavy)
 	{
@@ -377,8 +379,8 @@ bool UBSSettingsSubsystem::HandleGuard(float /*DeltaTime*/)
 	LastFrameAt = Now;
 	const FBSGameSettings& S = Store->Get();
 	if (!S.bAdaptive) { return true; }
-	// On défend 60 images/s, ou la limite du joueur si elle est plus basse : au-dessus, l'image reste aussi belle qu'il l'a voulue
-	const float Target = S.FpsCap > 0 ? FMath::Min(static_cast<float>(S.FpsCap), 60.f) : 60.f;
+	// Au-dessus de 60 images/s, l'image reste aussi belle que le joueur l'a voulue
+	const float Target = BSMachine::TargetFps(S.FpsCap, S.bVSync, ScreenHz);
 	const float Before = FrameGuard.GetShare();
 	const bool bCpuBefore = FrameGuard.IsCpuBound();
 	const float Share = FrameGuard.Update(Real, 1.f / Target, IsPlayFrame());
@@ -473,6 +475,7 @@ void UBSSettingsSubsystem::ApplyVideo()
 	AppliedScale = BSSettingsModel::EffectiveRenderScale(Height, S.RenderScale, S.bNativeResolution, S.RenderLines);
 	Video->SetResolutionScaleValueEx(static_cast<float>(AppliedScale * 100.0));
 	Video->ApplySettings(false);
+	ScreenHz = BSScreenRate::Read(ScreenHz);
 	ApplyShare();
 }
 
@@ -503,6 +506,7 @@ void UBSSettingsSubsystem::HandleResized(FViewport* /*Viewport*/, uint32 /*Unuse
 {
 	// La 3D est plafonnée en hauteur : une fenêtre agrandie change donc l'échelle à appliquer
 	const int32 Height = WindowSize().Y;
+	if (!bApplying && OwnsWindow()) { ScreenHz = BSScreenRate::Read(ScreenHz); }
 	UGameUserSettings* Video = OwnsWindow() ? UGameUserSettings::GetGameUserSettings() : nullptr;
 	if (bApplying || Video == nullptr || Height <= 0)
 	{

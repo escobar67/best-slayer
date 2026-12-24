@@ -8,6 +8,7 @@ Aucune compilation MSVC n'a encore confirmé ces noms. En cas d'erreur sur le PC
 
 Lot « livrable » (24/12/2026), les plus neuves d'abord :
 
+- `Windows/WindowsHWrapper.h` : GetActiveWindow, MonitorFromWindow, GetMonitorInfoW, MONITORINFOEXW, EnumDisplaySettingsW, DEVMODEW (BSScreenRate.cpp) ; user32 est déjà lié pour BSKeyboardLayout.cpp
 - `UObject/UObjectGlobals.h` : LoadPackageAsync, FindPackage ; `Misc/CoreDelegates.h` : FCoreDelegates::OnSyncLoadPackage ; `UObject/Package.h` : IsFullyLoaded (BSRunPreload.cpp)
 - `AssetRegistry/IAssetRegistry.h` : IAssetRegistry::Get, ScanPathsSynchronous, GetAssetsByPath (BSRunPreload.cpp), module AssetRegistry
 - `RHIGlobals.h` : GRHISupportsRayTracing, module RHI ; `HAL/PlatformMisc.h` : GetPrimaryGPUBrand (BSSettingsSubsystem.cpp)
