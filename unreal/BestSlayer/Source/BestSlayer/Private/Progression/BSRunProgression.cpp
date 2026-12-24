@@ -483,6 +483,6 @@ TArray<FBSResourceAmount> FBSRunProgression::RollDrops(int32 Slot, const FString
 	C.Wave = Wave;
 	C.Affix = Affix;
 	C.Luck = P->Stats ? BSProgressionNum::Exact(P->Stats->Get(TEXT("luck"))) : 0.0;
-	C.Divisor = Data->Drops.Divisor(Source, Players.Num(), Data->CoopScalePerPlayer);
+	C.Divisor = Data->Drops.Divisor(Source, LootParty > 0 ? LootParty : Players.Num(), Data->CoopScalePerPlayer);
 	return Data->Drops.Roll(Source, C, Stream);
 }

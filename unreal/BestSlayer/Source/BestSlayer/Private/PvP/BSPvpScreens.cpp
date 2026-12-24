@@ -22,6 +22,7 @@
 #include "Misc/Paths.h"
 #include "Progression/BSProgressionSubsystem.h"
 #include "PvP/BSPvpDirector.h"
+#include "Hub/BSForgeSubsystem.h"
 #include "PvP/BSPvpEndStage.h"
 #include "PvP/BSPvpFanalActor.h"
 #include "PvP/BSPvpHeroes.h"
@@ -197,9 +198,9 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 	using namespace BSPvpScreensImpl;
 	ABSPvpDirector* D = Director.Get();
 	FBSPvpMatch* Match = D ? D->GetMatch() : nullptr;
-	if (!Hud || !Match || Match->IsFinished())
+	if (!Hud || !Match || Match->IsFinished() || IsForging())
 	{
-		return false;
+		return false; // l'écran du Forgeron reçoit ses touches lui-même
 	}
 	if (bQuitAsk)
 	{
@@ -237,6 +238,10 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 		if (!bRepeat) { OpenBand(false); }
 		return true;
 	}
+	if (UBSInputBinder::IsKeyOf(Key, TEXT("interact")))
+	{
+		return bRepeat || OpenForge();
+	}
 	if (Hud->IsMenuOpen())
 	{
 		const int32 Digit = DigitOf(Key);
@@ -258,6 +263,31 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 		return true;
 	}
 	return false;
+}
+
+// --- Forge ----------------------------------------------------------------------------------------------------------
+
+bool UBSPvpHudWidget::IsForging() const
+{
+	const UBSForgeSubsystem* Shop = GetWorld() ? GetWorld()->GetSubsystem<UBSForgeSubsystem>() : nullptr;
+	return Shop && Shop->IsForgeOpen();
+}
+
+bool UBSPvpHudWidget::OpenForge()
+{
+	UBSForgeSubsystem* Shop = GetWorld() ? GetWorld()->GetSubsystem<UBSForgeSubsystem>() : nullptr;
+	if (!Shop || !Shop->TryOpen())
+	{
+		return false;
+	}
+	const FString Why = Director->Forges().TakeWord();
+	if (!Why.IsEmpty()) { Hud->Feed.Push(TEXT("refusal"), Hud->Tr(Why)); }
+	if (IsForging())
+	{
+		CloseBand();
+		Hud->OpenMenu(false);
+	}
+	return true;
 }
 
 // --- Bande de cartes ------------------------------------------------------------------------------------------------
@@ -544,6 +574,8 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 	}
 	Out.OfferKey = BSPvpScreensImpl::KeyName(TEXT("open_offer"), bPad, bPad ? TEXT("LB") : TEXT("C"));
 	Band->TakeKey = Out.OfferKey;
+	Out.bForge = Director->Forges().IsWorthOpening() && !Band->IsOpen();
+	Out.ForgeKey = BSPvpScreensImpl::KeyName(TEXT("interact"), bPad, bPad ? TEXT("X") : TEXT("F"));
 	Band->RerollKey = BSPvpScreensImpl::KeyName(TEXT("offer_reroll"), bPad, bPad ? TEXT("CROIX HAUT") : TEXT("R"));
 	if (const ABSBossBase* Boss = SeenBoss.Get(); Boss && !Boss->IsDead())
 	{
@@ -757,7 +789,7 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	// Une image longue ne fait pas sauter une animation
 	const float Dt = FMath::Min(InDeltaTime, 0.05f);
 	const bool bPlaying = Me && !Match->IsFinished();
-	ShownK = FMath::FInterpConstantTo(ShownK, bPlaying && bShown ? 1.f : 0.f, Dt, 1.f / BSPvpScreensImpl::FadeS);
+	ShownK = FMath::FInterpConstantTo(ShownK, bPlaying && bShown && !IsForging() ? 1.f : 0.f, Dt, 1.f / BSPvpScreensImpl::FadeS);
 	VerdictK = FMath::FInterpConstantTo(VerdictK, Me && bShown ? 1.f : 0.f, Dt, 1.f / BSPvpScreensImpl::FadeS);
 	if (!Me)
 	{
@@ -798,7 +830,15 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	}
 	Hud->bReduceMotion = Data->Options.bReduceMotion;
 	Hud->BandTop = Band->IsOpen() ? FBSPvpOfferBand::Bounds(BaseWidth).Y : 0.f;
-	Hud->Update(Dt, *Match, D->TakeHudEvents(), Frame);
+	const TArray<FBSPvpEvent> News = D->TakeHudEvents();
+	ForgeWarnIn -= Dt;
+	if (ForgeWarnIn <= 0.f && IsForging() && News.ContainsByPredicate([D](const FBSPvpEvent& E) { return E.Type == EBSPvpEventType::FanalHit && E.Team == D->LocalTeam(); }))
+	{
+		// Le HUD est effacé : l'alerte passe au pied de l'écran du Forgeron
+		ForgeWarnIn = Data->Hud.FanalAlertS;
+		GetWorld()->GetSubsystem<UBSForgeSubsystem>()->Warn(Hud->Tr(TEXT("pvp.msg.fanal_hit")));
+	}
+	Hud->Update(Dt, *Match, News, Frame);
 	PlaySounds();
 	KeepGuides();
 }

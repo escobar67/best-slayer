@@ -64,8 +64,8 @@ public:
 	/** Curseur que le dernier menu rendra en se fermant ; l'écran des cartes le corrige s'il s'ouvre ou se ferme dessous. */
 	bool GetCursorBefore() const { return bCursorBefore; }
 	void SetCursorBefore(bool bShown) { bCursorBefore = bShown; }
-	/** Écran d'un autre système : même pause, même souris, mêmes sons. Handler reçoit ses demandes, sauf « close ». */
-	bool OpenGuest(const TSharedPtr<FBSMenuScreen>& Screen, TFunction<void(const FBSMenuEvent&)> Handler);
+	/** Écran d'un autre système : même pause, même souris, mêmes sons. Handler reçoit ses demandes, sauf « close ». bLive : la partie continue derrière. */
+	bool OpenGuest(const TSharedPtr<FBSMenuScreen>& Screen, TFunction<void(const FBSMenuEvent&)> Handler, bool bLive = false);
 	/** Cet écran est encore ouvert (au-dessus ou sous un autre). */
 	bool HasScreen(const FBSMenuScreen* Screen) const;
 	/** Referme l'écran d'un autre système, même sous une pause ou un avis. */
@@ -182,7 +182,7 @@ private:
 
 	bool EnsureReady();
 	APlayerController* Player() const;
-	void Push(EBSMenuScreenKind Kind, const TSharedPtr<FBSMenuScreen>& Screen);
+	void Push(EBSMenuScreenKind Kind, const TSharedPtr<FBSMenuScreen>& Screen, bool bLive = false);
 	void Pop();
 	/** Écran ouvert de ce genre ; nul sinon. */
 	/** Plus de retour possible : l'écran de reconnexion dit pourquoi, puis ramène à l'accueil. */

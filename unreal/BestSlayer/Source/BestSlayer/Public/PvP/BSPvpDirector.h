@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "PvP/BSDebordementLayout.h"
 #include "PvP/BSPvpBotPilot.h"
+#include "PvP/BSPvpForge.h"
 #include "PvP/BSPvpLobby.h"
 #include "PvP/BSPvpMatch.h"
 #include "Waves/BSWaveTables.h"
@@ -93,6 +94,8 @@ public:
 		TWeakObjectPtr<ABSEnemyBase> Enemy;
 	};
 	const TArray<FBody>& GetBodies() const { return Bodies; }
+	/** Forges des combattants (écran du joueur, poste distant). */
+	FBSPvpForge& Forges() { return Smiths; }
 
 	/** Couleur relative au joueur de cette machine. */
 	FLinearColor TeamColor(EBSPvpTeam Team) const;
@@ -129,6 +132,9 @@ private:
 	void TouchGifts();
 	void DriveBots();
 	void PickBotCards();
+	void TickForge(float Dt);
+	/** Butin de Source pour chaque combattant de Team ; Feet : au sol pour un joueur, nul : droit dans la bourse. */
+	void PayLoot(EBSPvpTeam Team, const FString& Source, int32 Wave, const FString& Affix = FString(), const FVector* Feet = nullptr);
 	void Play(const FBSPvpEvent& E);
 	void SpawnMonster(const FBSPvpMonster& M);
 	void DropGift(const FBSPvpEvent& E);
@@ -175,6 +181,7 @@ private:
 	TWeakObjectPtr<ABSBossBase> Leaving;
 	TWeakObjectPtr<UBSProgressionSubsystem> Progress;
 	TArray<FBSPvpEvent> HudEvents;
+	FBSPvpForge Smiths;
 	FRandomStream CritRolls;
 	FString Failure;
 	float RespawnGuardS = 2.f;

@@ -304,7 +304,7 @@ bool ABSPvpDirector::TryStart()
 		P->LocalSlot = LocalSlot;
 		P->SetOfferReserve(!bAutoLocal); // aucune pause en duel : le HUD du PvP montre la réserve dans sa bande de cartes
 		P->bAutoPick = bAutoLocal;
-		P->bXpOnly = true; // la forge n'est pas encore dans les moitiés (DECISIONS V-48)
+		P->bXpOnly = true; // l'or et les matériaux vont à l'équipe qui défend cette moitié (PayLoot, DECISIONS V-62)
 		if (!P->BeginRun(Seed, TEXT("debordement")))
 		{
 			UE_LOG(LogBestSlayer, Error, TEXT("PvP : progression non lancée, ni XP ni cartes"));
@@ -320,6 +320,13 @@ bool ABSPvpDirector::TryStart()
 			}
 		});
 	}
+	if (FBSRunProgression* Run = Progress.IsValid() ? Progress->GetRun() : nullptr)
+	{
+		int32 Count[2] = {0, 0};
+		for (const FBSPvpFighter& F : Fighters) { ++Count[BSPvpTeams::Index(F.Team)]; }
+		Run->LootParty = FMath::Max(Count[0], Count[1]);
+	}
+	Smiths.Open(*GetWorld(), LocalSlot);
 	for (FBSPvpFighter& F : Fighters) { WireFighter(F); }
 	Outline->Prepare(TeamColor(LocalTeam()));
 	for (const FBSPvpFighter& F : Fighters)
@@ -382,6 +389,8 @@ void ABSPvpDirector::WireFighter(FBSPvpFighter& F)
 	{
 		if (const FBSHeroStats* Stats = P->StatsOf(Slot)) { Rig->SyncStats(*Stats); }
 	}
+	Smiths.Seat(Slot, F.HeroId, *Rig, F.bBot || (bAutoLocal && Slot == LocalSlot));
+	Rig->OnHurt.AddWeakLambda(this, [this, Slot](const FVector&) { Smiths.NoteHurt(Slot); });
 	if (UBSHeroEntranceComponent* Show = F.Body->FindComponentByClass<UBSHeroEntranceComponent>()) { Show->BeginEntrance(); }
 	if (Slot == LocalSlot) { UBSAudioSubsystem::Cue(this, TEXT("hero.arrival"), F.Body->GetActorLocation(), F.HeroId); }
 	else
@@ -394,6 +403,7 @@ void ABSPvpDirector::WireFighter(FBSPvpFighter& F)
 void ABSPvpDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	BSHeroRoster::Clear(*GetWorld());
+	Smiths.Close();
 	if (UBSProgressionSubsystem* P = Progress.Get())
 	{
 		P->OnItemTaken.RemoveAll(this);
@@ -498,6 +508,7 @@ void ABSPvpDirector::Step(float Dt)
 		if (F.bDown && Match->Clock() >= F.BackAt) { Revive(F); }
 	}
 	SyncDuels();
+	TickForge(Dt);
 	DriveBots();
 	if (++Steps % 30 == 0) { PickBotCards(); }
 }
@@ -685,6 +696,40 @@ void ABSPvpDirector::PickBotCards()
 	}
 }
 
+// --- Forge et butin ----------------------------------------------------------------------------------------------------
+
+void ABSPvpDirector::TickForge(float Dt)
+{
+	for (const FBSPvpFighter& F : Fighters)
+	{
+		FBSPvpForgeSeen Seen;
+		Seen.bRunning = Match && Progress.IsValid() && Progress->IsRunning();
+		Seen.bOver = bEnded;
+		Seen.bAlive = !F.bDown;
+		Seen.bHome = F.Body.IsValid() && GroundOf(*F.Body).X * static_cast<double>(BSDebordementRules::Side(F.Team)) > 0.0;
+		Smiths.See(F.Slot, Seen);
+	}
+	Smiths.Step(Dt);
+}
+
+void ABSPvpDirector::PayLoot(EBSPvpTeam Team, const FString& Source, int32 Wave, const FString& Affix, const FVector* Feet)
+{
+	UBSProgressionSubsystem* P = Progress.Get();
+	FBSRunProgression* Run = P && P->IsRunning() ? P->GetRun() : nullptr;
+	if (!Run)
+	{
+		return;
+	}
+	for (const FBSPvpFighter& F : Fighters)
+	{
+		if (F.Team != Team) { continue; }
+		const TArray<FBSResourceAmount> Gains = Run->RollDrops(F.Slot, Source, Wave, Affix);
+		// Un joueur voit et ramasse le sien ; un bot n'irait pas le chercher
+		if (Feet && !F.bBot) { P->DropLoot(*Feet, F.Slot, Gains); }
+		else { Run->Grant(F.Slot, Gains); }
+	}
+}
+
 // --- Évènements -----------------------------------------------------------------------------------------------------
 
 void ABSPvpDirector::Play(const FBSPvpEvent& E)
@@ -701,6 +746,7 @@ void ABSPvpDirector::Play(const FBSPvpEvent& E)
 			const bool bHere = GroundOf(**It).X * static_cast<double>(BSDebordementRules::Side(E.Team)) > 0.0;
 			if (bHere) { It->Magnet.bPulled = true; }
 		}
+		if (Progress.IsValid() && Progress->GetData().Drops.IsShortWaveRewarded(E.Count)) { PayLoot(E.Team, TEXT("short_wave"), E.Count); }
 		break;
 	case EBSPvpEventType::GroupSound:
 		UBSAudioSubsystem::Cue(this, TEXT("match.group_spawn"), FloorAt(E.At));
@@ -778,11 +824,14 @@ void ABSPvpDirector::Play(const FBSPvpEvent& E)
 		bBossLull = true;
 		break;
 	case EBSPvpEventType::BossOffer:
-		if (UBSProgressionSubsystem* P = Progress.Get()) { P->OpenReward(E.Slot); }
+		if (UBSProgressionSubsystem* P = Progress.Get())
+		{
+			P->OpenReward(E.Slot);
+			if (P->IsRunning()) { P->GetRun()->Grant(E.Slot, P->GetRun()->RollDrops(E.Slot, TEXT("boss"), Match->WaveOf(BSPvpTeams::ForSlot(E.Slot)))); }
+		}
 		break;
 	case EBSPvpEventType::GrantGold:
-		// L'or du cadeau devient une gemme d'XP tant que rien ne s'achète en Débordement (DECISIONS V-48)
-		if (UBSProgressionSubsystem* P = Progress.Get()) { P->DropXp(FloorAt(E.At), FMath::Max(FMath::RoundToInt(E.Count * Setup.Match.GiftXpPerGold), 1)); }
+		if (UBSProgressionSubsystem* P = Progress.Get(); P && P->IsRunning()) { P->GetRun()->Grant(E.Slot, {{TEXT("gold"), E.Count}}); }
 		break;
 	case EBSPvpEventType::Decided:
 		Finish(E);
@@ -850,6 +899,8 @@ void ABSPvpDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 	}
 	const int32 Id = Bodies[At].Id;
 	Bodies.RemoveAt(At);
+	const FBSPvpMonster* M = Match->FindMonster(Id);
+	const EBSPvpTeam Home = M ? M->Zone : EBSPvpTeam::Rouge;
 	const bool bBeaten = Enemy->GetHealth() <= 0.f; // sinon il s'est fait exploser : ni butin ni Rancune
 	if (bBeaten && !bEnded)
 	{
@@ -866,7 +917,10 @@ void ABSPvpDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 			Loot.Xp = BSMatchPlay::KillXp(Type ? Type->GetNumber(TEXT("xp"), 1.f) : 1.f, Info->XpMult, Info->XpScale);
 			Loot.bElite = Info->bElite;
 			Loot.Affix = Info->Affix;
-			Progress->DropForKill(BSPvpDirectorImpl::FeetOf(*Enemy), Loot, Info->Wave);
+			const FVector Feet = BSPvpDirectorImpl::FeetOf(*Enemy);
+			Progress->DropForKill(Feet, Loot, Info->Wave);
+			// Le butin va à ceux qui tiennent cette moitié : un renfort adverse abattu les paie aussi
+			PayLoot(Home, Loot.bElite ? TEXT("elite") : TEXT("normal"), Info->Wave, Loot.Affix, &Feet);
 		}
 	}
 	Match->OnMonsterGone(Id);

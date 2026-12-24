@@ -371,6 +371,9 @@ void BSPvpText::Complete(FBSMenuTexts& Texts)
 		{TEXT("pvp.vitals.offers"), TEXT("cartes à choisir")},
 		{TEXT("pvp.msg.fanal_hit"), TEXT("Votre Fanal est attaqué")},
 		{TEXT("pvp.quit.running"), TEXT("La partie continue pendant ce choix.")},
+		{TEXT("pvp.vitals.forge"), TEXT("forge")},
+		{TEXT("pvp.forge.away"), TEXT("La forge ne s'ouvre que dans votre moitié")},
+		{TEXT("pvp.forge.hurt"), TEXT("Forge fermée sous les coups : mettez-vous à l'abri")},
 		{TEXT("pvp.quit.stay"), TEXT("continuer")},
 		{TEXT("pvp.quit.accept"), TEXT("valider")}};
 	for (const TCHAR* const* Line : Added)
@@ -392,7 +395,6 @@ void BSPvpText::Complete(FBSMenuTexts& Texts)
 		{TEXT("pvp.hud.my_fanal"), TEXT("NOTRE FANAL"), TEXT("VOTRE FANAL")},
 		{TEXT("pvp.lobby.team_mine"), TEXT("Ton équipe"), TEXT("Votre équipe")},
 		{TEXT("pvp.msg.send_out"), TEXT("{send} envoyé dans leur moitié"), TEXT("Envoi dans leur moitié : {send}")},
-		{TEXT("pvp.msg.gift_gold"), TEXT("Cadeau : +{n} or"), TEXT("Cadeau : de l'expérience")},
 		{TEXT("pvp.msg.champion_out"), TEXT("{send} ({affix}) envoyé dans leur moitié"), TEXT("Envoi dans leur moitié : {send} ({affix})")}};
 	for (const TCHAR* const* Line : Fixed)
 	{

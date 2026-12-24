@@ -54,6 +54,9 @@ struct BESTSLAYER_API FBSPvpVitalsFrame
 	/** Cartes en réserve et touche qui les ouvre. */
 	int32 Offers = 0;
 	FString OfferKey = TEXT("C");
+	/** Forge qui vaut le détour, et touche qui l'ouvre. */
+	bool bForge = false;
+	FString ForgeKey = TEXT("F");
 	/** Dash, compétence, ultime. */
 	FBSPvpAbility Abilities[3];
 	/** Boss commun. */

@@ -83,6 +83,10 @@ private:
 	bool ArePadKeys() const;
 	/** Règles d'offres de la partie et poste du joueur ; nullptr hors partie. */
 	class FBSRunProgression* Offers(int32& OutSlot) const;
+	/** L'écran du Forgeron est ouvert : la partie continue derrière, HUD effacé. */
+	bool IsForging() const;
+	/** Vrai si la touche est prise : écran ouvert, ou raison du refus dite. */
+	bool OpenForge();
 	/** Première offre de la réserve dans la bande ; vide : la bande se ferme. */
 	void OpenBand(bool bContinuing);
 	void CloseBand();
@@ -129,6 +133,8 @@ private:
 	bool bOptionsDue = true;
 	/** Temps à terre ; la réserve s'ouvre une fois par chute. */
 	float DownFor = 0.f;
+	/** Avant la prochaine alerte du Fanal sur l'écran de la forge. */
+	float ForgeWarnIn = 0.f;
 	bool bDownOpened = false;
 	bool bQuitAsk = false;
 	bool bQuitYes = false;

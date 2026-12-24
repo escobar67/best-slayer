@@ -1,0 +1,5 @@
+{
+	"_doc": "Forge du Débordement (FBSPvpForge, DECISIONS V-61) : ouverte partout dans sa moitié, en temps réel. calm_s : temps sans coup reçu avant de pouvoir l'ouvrir. bot_every_s : un bot regarde ce qu'il peut payer à ce rythme, un achat au plus à la fois.",
+	"calm_s": 1.5,
+	"bot_every_s": 4.0
+}

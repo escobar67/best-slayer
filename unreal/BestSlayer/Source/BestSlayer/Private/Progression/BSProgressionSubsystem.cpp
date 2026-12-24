@@ -534,6 +534,11 @@ void UBSProgressionSubsystem::DropForKill(const FVector& Feet, const FBSKillLoot
 	}
 }
 
+void UBSProgressionSubsystem::DropLoot(const FVector& Feet, int32 Slot, const TArray<FBSResourceAmount>& Gains)
+{
+	if (IsRunning()) { SpawnLoot(Feet, Slot, Gains, false); }
+}
+
 void UBSProgressionSubsystem::DropXp(const FVector& Feet, int32 Xp)
 {
 	if (IsRunning()) { SpawnGem(Feet, Xp, true); }
