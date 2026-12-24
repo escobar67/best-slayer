@@ -481,7 +481,7 @@
 				"breche": {"gender": "homme", "timbre": "une montagne : poitrine grave, lente, éraillée", "source": "peine", "f0_hz": [100, 180]}
 			}
 		},
-		"ready": {"_doc": "Compétence prête : toujours dite, sauf recharge réduite sous min_s. À pleine voix au répit ; soft_db plus bas si le dernier coup date de moins de quiet_s, ou si elle a été dite à pleine voix il y a moins de gap_s.", "min_s": 2.0, "quiet_s": 1.0, "gap_s": 6.0, "soft_db": -8.0},
+		"ready": {"_doc": "Compétence prête : toujours dite, sauf recharge réduite sous min_s. À pleine voix au répit ; soft_db plus bas si le dernier coup date de moins de quiet_s, ou si elle a été dite à pleine voix il y a moins de gap_s.", "min_s": 1.5, "quiet_s": 1.0, "gap_s": 6.0, "soft_db": -5.0},
 		"low_life_filter": {"_doc": "S19 : sous music > low_health_ratio, la musique s'étouffe à hz en ramp_s ; le cœur et les coups restent nets.", "hz": 1400.0, "ramp_s": 0.5},
 		"hurt_levels": {"_doc": "Part de la vie perdue d'un coup : sous light, petit ; à partir de heavy, grave.", "light": 0.07, "heavy": 0.2},
 		"near_miss": {

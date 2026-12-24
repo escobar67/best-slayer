@@ -514,7 +514,9 @@ BS_TEST(FBSWorldSoundReadyTest, "BestSlayer.Audio.Danger.PretUneFoisParCharge")
 		const FWsTold Minute = Told(S, 0.2f, false, Uses);
 		BS_TRUE("relancée sans arrêt une minute : 10 fois au plus à pleine voix, aucune perdue", Minute.Full <= 10 && Minute.Full + Minute.Soft == Uses);
 	}
-	BS_TRUE("plus bas s'entend plus bas", Ready.SoftDb <= -6.f);
+	BS_TRUE("plus bas s'entend plus bas", Ready.SoftDb <= -4.f);
+	const FWsTold Cut = Told(Real.Get(TEXT("demain_9"), 0.f) * 0.7f, 8.f, false, 3);
+	BS_TRUE("Demain-9 avec 30 % de recharge en moins : toujours dite", Cut.Full == 3);
 	const FWsTold Short = Told(1.4f, 3.f, false, 5);
 	BS_TRUE("recharge réduite à 1,4 s : muette", Short.Full + Short.Soft == 0);
 	FBSReadyWatch None;

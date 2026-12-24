@@ -461,7 +461,7 @@ CAST = {
         [("nocturne_1", 0, .3, 1.0), ("nocturne_1", .28, .44, 1.12)], [("nocturne_6", 0, .62, 1.12)], "nocturne_4", ("nocturne_cri", .42, .6, .95)),
     # Brèche : homme, une montagne ; une seule poitrine du souffle au cri (EmoPreben)
     "breche": (voice_breche, [("peine_3", 0, .26, 1.0), ("peine_3", .28, .28, 1.0), ("peine_3", .14, .24, .9), ("peine_3", .4, .26, 1.12)],
-        ["peine_5", ("peine_1", 0, None, 1.22)], [("peine_4", 0, .62, .85)], ("peine_6", 0, .8, .8), ("peine_2", 0, .57, .55)),
+        ["peine_5", ("peine_1", 0, None, 1.22)], [("peine_4", 0, .62, .85)], ("peine_6", 0, .8, .8), ("peine_2", 0, .57, .66)),
 }
 for who, (voice, efforts, pains, big, dying, ult) in CAST.items():
     add("voix_{}_effort".format(who), -17, lambda i, v=voice, k=efforts: v(k[i]), len(efforts))
@@ -574,7 +574,7 @@ def base(name, gain):
     return (hp(lp(G(name), 9000), 150), 0, gain)
 
 
-SAME_STUFF = {"astrarique_attack_orbits", "astrarique_attack_pendulum", "astrarique_windup_dial", "contremaitre_attack_chain", "contremaitre_windup_chain", "contremaitre_windup_hook", "contremaitre_windup_leap", "contremaitre_windup_ram", "grand_recycleur_attack_claws", "grand_recycleur_attack_cubes", "grand_recycleur_attack_meltdown", "grand_recycleur_windup_meltdown"}
+SAME_STUFF = {"mere_crachat_windup_mortar", "astrarique_attack_orbits", "astrarique_attack_pendulum", "astrarique_windup_dial", "contremaitre_attack_chain", "contremaitre_windup_chain", "contremaitre_windup_hook", "contremaitre_windup_leap", "contremaitre_windup_ram", "grand_recycleur_attack_claws", "grand_recycleur_attack_cubes", "grand_recycleur_attack_meltdown", "grand_recycleur_windup_meltdown"}
 
 
 def boss(name, level, d, make, takes=2, wet=-19, old=None, old_gain=-17):
@@ -609,8 +609,8 @@ boss(CT + "attack_ram", -10, None, lambda i: M(*[(dec(S(pick(["metalsourd_01", "
 boss(CT + "attack_leap", -10, None, lambda i: M((S("ressort_7", .6 * pick(VAR, i)), 0, 0), (S("vapeur_1", .7), .01, -3), (S("bambou_36", .6), .0, 0), (dec(S("tole_01", .6), .4), 0, 0)))
 
 MC = "mere_crachat_"
-boss(MC + "windup_mortar", -11, 0.9, lambda i: M((seq(["glu_02", "glu_01", "glu_03"], [0, .3, .55, .74], [0, 0, 1, 2], [.6, .75, .95, 1.2], .3), 0, 0),
-    (swell(bp(S("cri_bete_04", .8), 200, 3000), 1), .2, -2)), old="bos_mere_crachat_windup_mortar_1")
+boss(MC + "windup_mortar", -11, 0.9, lambda i: M((seq(["glu_02", "glu_01", "glu_03"], [0, .3, .55, .74], [0, 0, -3, 6], [.6, .75, .95, 1.2], .3), 0, 0),
+    (swell(bp(S("cri_bete_04", .8), 200, 3000), 1), .2, -5)), old="bos_mere_crachat_windup_mortar_1")
 boss(MC + "windup_brood", -11, 0.7, lambda i: M((seq(["insecte_0", "insecte_4", "insecte_2"], [0, .11, .2, .3, .38, .47, .54], [0] * 7, [.6, .7, .65, .8, .75, .9, 1.0], .16, 700), 0, 0),
     (seq(["bulle_1", "bulle_2"], [0, .2, .38, .54], [0, 0, 0, 1], [1.0, 1.2, 1.4, 1.7], .15, 400), 0, 0)), old="bos_mere_crachat_windup_brood_1", old_gain=-20)
 boss(MC + "windup_gulp", -11, 1.4, lambda i: M((dec(S("glu_02", .7), .25), 0, 2), (swell(rev(S("rugit_3", .75, 0, 1.0)), 1.2)[-n(1.25):], .1, 0), (swell(bp(sweep(fit(S("souffle_fantome"), 1.4), .8, 1.8), 300, 5000), 1.5)[:n(1.25)], .08, 2)),
