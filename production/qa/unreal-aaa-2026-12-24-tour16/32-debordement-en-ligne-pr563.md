@@ -99,3 +99,8 @@ Deux commits lus en entier ; pvp, net et net_debordement ensemble 159/159, match
 - Brèche désormais jugée au présent, à deux ticks près (N-74) ; un monstre ramené ne glisse plus (N-78).
 
 Notes : règles 7, écran de l'invité 7, robustesse 7 (plafond sans Unreal). Fusion conseillée.
+
+## Suite : `d8315ef29`
+
+Diff depuis 2cd2518b2 lu en entier, 159/159 verts. Chaque étourdissement porte un numéro répété par l'accusé : une réaction par coup malgré gigue et pertes (testé). Le saut du Contremaître glisse (2 m par tick). Fusion conseillée.
+Reste connu, P3, accepté : un héros étourdi par un autre moins de 0,6 s après un coup de monstre entend le coup sans sursauter.
