@@ -101,8 +101,9 @@ private:
 	bool bTooHeavy = false;
 	double LastFrameAt = 0.0;
 	float JudgedS = 0.f;
-	/** Fréquence de l'écran qui montre la fenêtre ; 0 : inconnue. Relue quand la fenêtre ou l'image change, jamais à chaque image. */
+	/** Fréquence de l'écran qui montre la fenêtre ; 0 : inconnue. Relue quand la fenêtre change ou revient devant, jamais à chaque image. */
 	int32 ScreenHz = 0;
+	bool bWasFront = false;
 	FTSTicker::FDelegateHandle GuardTicker;
 	bool HandleGuard(float DeltaTime);
 	/** Une image de jeu devant le joueur : ni menu, ni voile, ni fenêtre en arrière-plan. */

@@ -49,7 +49,7 @@ EBSOpeningAct FBSOpeningRules::Update(const FNow& Now, float Dt)
 		Wave = FMath::Max(Wave, Now.Wave);
 		JudgedS = Now.JudgedS - JudgedBefore;
 		Shown += Now.bMatch && !Now.bVeil && !Now.bMenu ? Dt : 0.f;
-		if (Shown >= PlayS)
+		if (Shown >= PlayS || (Now.bMatch && Now.bOver))
 		{
 			Enter(EBSOpeningStep::Done);
 			return EBSOpeningAct::Finish;

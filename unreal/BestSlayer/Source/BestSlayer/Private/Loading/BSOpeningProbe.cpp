@@ -52,6 +52,7 @@ bool UBSOpeningProbe::Step(float /*DeltaTime*/)
 	Now.bVeil = UBSMenuTransit::IsHiding(World);
 	Now.bMatch = Feed != nullptr && Feed->IsLive() && !UBSMenuTransit::IsLeaving(World);
 	Now.bMenu = Menus != nullptr && Menus->IsMenuOpen();
+	Now.bOver = Feed != nullptr && Feed->IsOver();
 	Now.bFront = Client == nullptr || Client->Viewport == nullptr || Client->Viewport->IsForegroundWindow();
 	Now.Wave = Feed != nullptr ? Feed->GetWave() : 0;
 	Now.JudgedS = Settings != nullptr ? Settings->GetJudgedSeconds() : 0.f;

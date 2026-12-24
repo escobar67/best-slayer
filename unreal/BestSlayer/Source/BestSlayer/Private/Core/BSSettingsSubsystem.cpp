@@ -377,6 +377,11 @@ bool UBSSettingsSubsystem::HandleGuard(float /*DeltaTime*/)
 	const double Now = FPlatformTime::Seconds();
 	const float Real = static_cast<float>(Now - LastFrameAt); // le temps du jeu est borné, celui-ci dit la vérité
 	LastFrameAt = Now;
+	// Fenêtre revenue devant : l'écran a pu changer de fréquence, ou la fenêtre d'écran
+	const UGameViewportClient* Client = GEngine != nullptr ? GEngine->GameViewport.Get() : nullptr;
+	const bool bFront = Client != nullptr && Client->Viewport != nullptr && Client->Viewport->IsForegroundWindow();
+	if (bFront && !bWasFront) { ScreenHz = BSScreenRate::Read(ScreenHz); }
+	bWasFront = bFront;
 	const FBSGameSettings& S = Store->Get();
 	if (!S.bAdaptive) { return true; }
 	// Au-dessus de 60 images/s, l'image reste aussi belle que le joueur l'a voulue

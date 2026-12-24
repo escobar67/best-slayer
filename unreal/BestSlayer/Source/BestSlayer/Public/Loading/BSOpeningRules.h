@@ -25,6 +25,8 @@ public:
 		bool bMatch = false;
 		/** Un menu la recouvre : elle attend. */
 		bool bMenu = false;
+		/** Victoire ou défaite. Sans pilote, le héros peut tomber : ce n'est pas un défaut du jeu. */
+		bool bOver = false;
 		/** La fenêtre a la main : sans elle, le jeu se met en pause et le gardien ne juge rien. */
 		bool bFront = true;
 		int32 Wave = 0;

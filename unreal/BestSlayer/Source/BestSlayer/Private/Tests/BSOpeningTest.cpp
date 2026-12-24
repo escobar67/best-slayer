@@ -13,6 +13,8 @@ namespace BSOpeningTestKit
 		bool bVeilShows = true;
 		bool bBench = true;
 		bool bFront = true;
+		/** Secondes de partie avant la défaite ; négatif : le héros tient. */
+		float FallS = -1.f;
 		int32 Launches = 0;
 		int32 Finishes = 0;
 		FBSOpeningRules Rules;
@@ -31,7 +33,8 @@ namespace BSOpeningTestKit
 				Now.bVeil = Launches > 0 && bVeilShows && (VeilS < 0.f || Since < VeilS);
 				// Fenêtre sans la main : la pause s'ouvre par-dessus la partie
 				Now.bMatch = Launches > 0 && bVeilShows && !Now.bVeil;
-				Now.bMenu = Now.bHome || !bFront;
+				Now.bOver = Now.bMatch && FallS >= 0.f && Since >= VeilS + FallS;
+				Now.bMenu = Now.bHome || !bFront || Now.bOver;
 				Judged += Now.bMatch && !Now.bMenu ? Dt : 0.f;
 				Now.JudgedS = Judged;
 				Now.Wave = Now.bMatch ? 1 : 0;
@@ -84,6 +87,18 @@ BS_TEST(FBSOpeningBadTest, "BestSlayer.Livrable.Opening.Bad")
 		Game.bFront = false;
 		Game.Run();
 		BS_TRUE("fenêtre jamais au premier plan : c'est l'essai qui est incomplet, pas le jeu", Game.Rules.ArriveS > 0.f && Game.Rules.Verdict() == TEXT("à regarder") && Game.Rules.Why().Contains(TEXT("main")));
+	}
+	{
+		FGame Game;
+		Game.FallS = 12.f;
+		Game.Run();
+		BS_TRUE("défaite après 12 s : l'essai a tout vu, vert", Game.Finishes == 1 && Game.Rules.Verdict() == TEXT("verte"));
+	}
+	{
+		FGame Game;
+		Game.FallS = 3.f;
+		Game.Run();
+		BS_TRUE("défaite après 3 s : trop court pour juger, pas rouge", Game.Rules.Verdict() == TEXT("à regarder"));
 	}
 	{
 		FGame Game;

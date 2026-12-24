@@ -144,6 +144,23 @@ function Get-Plantages([string[]]$Saves, $Depuis) {
     return @($Saves | ForEach-Object { Get-ChildItem (Join-Path $_ "Crashes") -Directory -ErrorAction SilentlyContinue } | Where-Object { $_.LastWriteTime -gt $Depuis })
 }
 
+# Fenêtre et qualité de celui qui livre, mises de côté pendant l'essai d'ouverture. Une copie vide : il n'y avait pas de fichier
+function Save-Fenetre([string[]]$Fichiers) {
+    foreach ($f in $Fichiers) {
+        if (Test-Path "$f.avant-essai") { continue } # celle d'un essai coupé est la bonne : jamais écrasée
+        if (Test-Path $f) { Move-Item -Force $f "$f.avant-essai" }
+        else { New-Item -ItemType File -Force -Path "$f.avant-essai" | Out-Null }
+    }
+}
+
+function Restore-Fenetre([string[]]$Fichiers) {
+    foreach ($f in $Fichiers) {
+        if (-not (Test-Path "$f.avant-essai")) { continue }
+        if ((Get-Item "$f.avant-essai").Length -gt 0) { Move-Item -Force "$f.avant-essai" $f }
+        else { Remove-Item -Force $f, "$f.avant-essai" -ErrorAction SilentlyContinue }
+    }
+}
+
 # --- 6. Parties d'essai -----------------------------------------------------------------------------------------------
 # Le jeu est copié hors du dépôt : rien de ce que le testeur n'aura pas ne peut l'aider. Il joue seul (-BSAutoPlay).
 $rouges = 0
@@ -156,6 +173,9 @@ if ($SansJouer) {
     # Shipping écrit dans le dossier de l'utilisateur, Development à côté du jeu
     $Saves = @((Join-Path $Ailleurs "BestSlayer/Saved"))
     if ($env:LOCALAPPDATA) { $Saves += (Join-Path $env:LOCALAPPDATA "BestSlayer/Saved") }
+    # Un essai précédent coupé en route : ses réglages sont rendus avant tout nouveau lancement
+    $Ini = @($Saves | ForEach-Object { Join-Path $_ "Config/Windows/GameUserSettings.ini" })
+    Restore-Fenetre $Ini
     $Parties = @()
     foreach ($m in @(@("fantassin", "contremaitre", "fonderie"), @("severe", "grand_recycleur", "radome"), @("breche", "crapaud", "cour"))) {
         $nom = "$($m[0])-$($m[1])-$($m[2])"
@@ -202,19 +222,17 @@ if ($SansJouer) {
     # Les parties ci-dessus sautent l'accueil et gardent la fenêtre de la ligne de commande : ni banc d'essai, ni profil d'image,
     # ni voile, ni gardien de cadence. Ce dernier essai ouvre le jeu comme un joueur, sauvegarde vierge et sans pilote.
     # Ne pas toucher au PC pendant ce temps : une fenêtre sans la main met la partie en pause
-    $Ini = @($Saves | ForEach-Object { Join-Path $_ "Config/Windows/GameUserSettings.ini" })
     foreach ($s in $Saves) { Remove-Item -Recurse -Force (Join-Path $s "Profil-EssaiLivraison") -ErrorAction SilentlyContinue }
-    for ($i = 0; $i -lt $Ini.Count; $i++) { if (Test-Path $Ini[$i]) { Move-Item -Force $Ini[$i] "$($Ini[$i]).avant-essai" } }
     Clear-Releves $Saves
     $depuis = Get-Date
-    $lance = Invoke-Jeu $Ailleurs "-unattended -nosplash -BSOuverture -BSProfil=EssaiLivraison" 420
+    try {
+        Save-Fenetre $Ini
+        $lance = Invoke-Jeu $Ailleurs "-unattended -nosplash -BSOuverture -BSProfil=EssaiLivraison" 420
+    } finally {
+        Restore-Fenetre $Ini
+    }
     $to = Join-Path $Dossier "essai-ouverture"
     Copy-Releves $Saves $to
-    # Fenêtre et qualité d'avant l'essai rendues à celui qui livre
-    for ($i = 0; $i -lt $Ini.Count; $i++) {
-        Remove-Item -Force $Ini[$i] -ErrorAction SilentlyContinue
-        if (Test-Path "$($Ini[$i]).avant-essai") { Move-Item -Force "$($Ini[$i]).avant-essai" $Ini[$i] }
-    }
     $releve = [ordered]@{ nom = "ouverture comme chez un joueur"; verdict = "rouge"; detail = "" }
     $crash = Get-Plantages $Saves $depuis
     $ouverture = Join-Path $to "ouverture.json"
