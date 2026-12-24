@@ -75,7 +75,7 @@ def head(x, thr=-38.0):
 
 def other(key):
     """Autre prise de la même matière (enclume_1 -> enclume_4) ; la même si elle est seule ou si sa note fait le geste."""
-    if key.startswith(("cloche_", "cristal_", "sirene_", "gong_")):
+    if key.startswith(("cloche_", "cristal_", "sirene_", "gong_", "ressort_", "rugit_")):
         return key
     if key in ("explosion_a", "explosion_b"):
         return "explosion_b" if key.endswith("a") else "explosion_a"
