@@ -65,6 +65,9 @@ protected:
 	virtual void CleanupEffects() override;
 	virtual void OnPhaseEntered(int32 NewPhase) override;
 	virtual float IncomingMultiplier() const override;
+	virtual void OnRiposteStart(FName AttackId) override;
+	virtual float OnRiposteDone(FName AttackId) override;
+	virtual void OnHeroHit(AActor* Hero, float Applied, FName Tag) override;
 
 	/** Le crochet part (Fly), revient ou se plante. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnHook(EBSHookStep Step, FVector Point);
@@ -92,6 +95,10 @@ private:
 	void TickChain(float Dt);
 	// Coulée
 	void Burn(float Amount, float KnockbackMS);
+	/** Essoufflé, fourneau ouvert pendant Seconds (Coulée, Purge). */
+	void Spend(float Seconds);
+	/** Phase 2 : les rigoles de la dernière Coulée se rallument sous un grand choc (attaque « gutters »). */
+	void Relight();
 	// Bélier
 	void AimRam();
 	float WallDistanceM(const FVector& Dir) const;
@@ -114,6 +121,10 @@ private:
 	float StepTime = 0.f;
 	TWeakObjectPtr<AActor> Hooked;
 	int32 HookZone = 0;
+	/** Coop : coups portés au boss par les alliés du héros accroché. */
+	int32 CutHits = 0;
+	/** Attente avant le pilon qui suit le grappin (s) : plus longue à plusieurs. */
+	float SlamWait = 0.5f;
 	// Pilon
 	int32 PilonDone = 0;
 	float PilonWait = 0.f;
@@ -129,6 +140,9 @@ private:
 	float BurnLeft = 0.f;
 	float BurnTick = 0.f;
 	float SpentLeft = 0.f;
+	/** Rigoles : couloirs de la dernière Coulée, restés creusés dans le sol. */
+	TArray<FBSBossStrike> Gutters;
+	float GuttersRest = 0.f;
 	// Bélier
 	FVector RamDir = FVector::ForwardVector;
 	FVector RamFrom = FVector::ZeroVector;

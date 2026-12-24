@@ -468,6 +468,38 @@ namespace BSVfxRecipes
 		}
 	}
 
+	void BossRing(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Matter, const FVector& Center, float InnerCm, float OuterCm)
+	{
+		const FBSVfxFoeStones Foe(Sim);
+		const FBSVfxSignature Look = StruckLook(Matter);
+		Sim.FloorZ = static_cast<float>(Center.Z);
+		const float Mid = (InnerCm + OuterCm) * 0.5f;
+		const float Half = (OuterCm - InnerCm) * 0.5f;
+		const FBSVfxBurst& Bit = Bits(Cfg, Look);
+		const int32 Seed = FMath::RoundToInt(static_cast<float>(Center.X) * 0.37f + static_cast<float>(Center.Y) * 0.71f);
+		// Un bouquet tous les 1,1 m de tour : la bande se lit d'un trait, le centre reste vide
+		const int32 Spots = FMath::Clamp(FMath::RoundToInt(2.f * PI * Mid / 110.f), 12, 40);
+		for (int32 I = 0; I < Spots; ++I)
+		{
+			const FVector D = Yaw(FVector(1, 0, 0), 360.f * (static_cast<float>(I) + 0.6f * Hash(Seed + I, 1)) / static_cast<float>(Spots));
+			const auto At = [&](int32 Salt, float From, float To) { return Center + D * static_cast<double>(Mid + Half * FMath::Lerp(From, To, Hash(Seed + I, Salt))); };
+			// Les deux bords de la bande, puis son cœur
+			Sim.Burst(Cfg.Bursts.Smoke, Emit(2.f, 0.7f, 0.8f, 1.1f, 0.8f), At(2, 0.6f, 0.9f) + UpZ * 20.0, D + UpZ * 0.7, Look.Dust);
+			Sim.Burst(Bit, Emit(2.f, 0.8f, 1.3f), At(3, -0.85f, -0.6f) + UpZ * 10.0, UpZ + D * 0.2, Look.DebrisColor);
+			HotSpot(Sim, Look, At(4, -0.7f, 0.7f), D, FMath::Clamp(Half * 0.45f, 45.f, 95.f), Seed + I);
+			if (I % 2 == 0)
+			{
+				Slab(Sim, Look, At(5, -0.5f, 0.5f), D, FMath::Min(22.f + Half * 0.2f, 60.f), Seed + I);
+				Sim.Burst(Cfg.Bursts.Embers, Emit(2.f, 1.3f, 1.f, 1.f, FMath::Clamp(Look.EmberEnergy / 3.5f, 0.2f, 1.f), Half * 0.5f), At(6, -0.5f, 0.5f) + UpZ * 20.0, UpZ, Look.Ember);
+			}
+		}
+		for (int32 I = 0; I < 3; ++I)
+		{
+			const FVector D = Yaw(FVector(1, 0, 0), 120.f * static_cast<float>(I) + 40.f * Hash(Seed, 7));
+			Light(Sim, Center + D * static_cast<double>(Mid) + UpZ * 80.0, Look.Light, Look.LightEnergy * 0.5f, Half * 2.f + 200.f, 0.03f + Cfg.Boss.LightS, 0.03f);
+		}
+	}
+
 	void BossSector(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Matter, const FVector& Center, const FVector& Dir, float RadiusCm, float WidthDeg)
 	{
 		const FBSVfxFoeStones Foe(Sim);

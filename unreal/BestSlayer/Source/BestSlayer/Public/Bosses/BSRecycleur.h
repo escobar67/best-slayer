@@ -90,6 +90,8 @@ protected:
 	virtual void BossTick(float Dt) override;
 	virtual FVector IdleMove(const FVector& ToTarget, float DistCm) override;
 	virtual void CleanupEffects() override;
+	virtual float OnRiposteDone(FName AttackId) override;
+	virtual void OnPincer() override;
 	virtual void OnPhaseEntered(int32 NewPhase) override;
 	virtual float IncomingMultiplier() const override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
