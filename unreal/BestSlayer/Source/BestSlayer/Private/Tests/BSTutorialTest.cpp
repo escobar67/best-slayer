@@ -267,7 +267,9 @@ BS_TEST(FBSTutorialKeysTest, "BestSlayer.Tutorial.Touches")
 	const auto Label = [&B, &Layout](const TCHAR* Action, bool bPad) { return BSTutorialKeys::Label(B, Layout, FString(Action), bPad); };
 	BS_TRUE("marche au stick gauche", Label(TEXT("move_left"), true) == FString(TEXT("Stick G")));
 	BSSettingsModel::Assign(B, "look_left", "F");
-	BS_TRUE("F donnée à la caméra : l'interaction n'a plus de touche", BSTutorialKeys::Keyless(B, TEXT("interact"), false));
+	BS_TRUE("F donnée à la caméra : l'interaction prend une voisine", Label(TEXT("interact"), false) == FString(TEXT("H")));
+	B.Keys["interact"].Of(EBSBindSlot::Keyboard).clear();
+	BS_TRUE("vidée par le joueur : l'interaction n'a plus de touche", BSTutorialKeys::Keyless(B, TEXT("interact"), false));
 	BS_TRUE("mais garde F pour le tutoriel", Label(TEXT("interact"), false) == FString(TEXT("F")));
 	BSSettingsModel::Assign(B, "look_right", "LeftShift");
 	BS_TRUE("dash sans touche : à régler", Label(TEXT("dash"), false) == FString(TEXT("à régler")));

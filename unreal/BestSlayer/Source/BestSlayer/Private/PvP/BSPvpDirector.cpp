@@ -510,6 +510,15 @@ void ABSPvpDirector::Step(float Dt)
 	ReadHeroes();
 	TouchGifts();
 	const TArray<FVector2D> Hazards = BSWaveWorld::CollectHazards(GetWorld(), GetActorLocation());
+	for (const FBSWaveTracked& Back : Match->RecoverEscaped(Dt, *Ground, Hazards))
+	{
+		const FBody* Lost = Bodies.FindByPredicate([&Back](const FBody& B) { return B.Id == Back.Id; });
+		if (ABSEnemyBase* Enemy = Lost ? Lost->Enemy.Get() : nullptr)
+		{
+			UE_LOG(LogBestSlayer, Warning, TEXT("PvP : %s sorti de la cour, ramené en (%.1f, %.1f)"), *Enemy->GetName(), Back.At.X, Back.At.Y);
+			BSWaveWorld::Bring(Enemy, Back.At, GetActorLocation(), *Ground);
+		}
+	}
 	Match->Step(Dt, *Ground, Hazards);
 	const TArray<FBSPvpEvent> Events = Match->TakeEvents();
 	for (const FBSPvpEvent& E : Events)

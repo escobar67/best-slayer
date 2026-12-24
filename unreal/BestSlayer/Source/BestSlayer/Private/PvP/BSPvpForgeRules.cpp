@@ -2,6 +2,8 @@
 
 #include "Core/BSSaveJson.h"
 
+#include <algorithm>
+
 FBSPvpForgeConfig FBSPvpForgeConfig::Load(const FBSFlatJson& Json)
 {
 	FBSPvpForgeConfig C;
@@ -83,6 +85,16 @@ bool BSPvpForgeRules::IsHeroKey(const std::string& Key, const std::vector<FBSMap
 		}
 	}
 	return false;
+}
+
+std::string BSPvpForgeRules::AcceptKey(const std::vector<FBSMappedKey>& Mapped)
+{
+	for (const char* Key : {"Enter", "BackSpace", "Insert", "End"})
+	{
+		// Toute action compte ici, pas seulement celles du héros : la touche de secours ne doit rien faire d'autre
+		if (std::none_of(Mapped.begin(), Mapped.end(), [Key](const FBSMappedKey& Line) { return Line.Key == Key; })) { return Key; }
+	}
+	return std::string();
 }
 
 TArray<FBSResourceAmount> BSPvpForgeRules::Useful(const TArray<FBSResourceAmount>& Gains)

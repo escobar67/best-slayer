@@ -93,6 +93,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P54 | Cour de jour, de haut et à hauteur de héros | ombre du héros nette ; le sol se lit comme un plein jour, sans paraître uni ni terne | R61, R73 |
 | P55 | Coop à deux avec de la latence : invité contre la Mère-Crachat, dernier coup d'une vague, étal, deux niveaux d'affilée | aucun accroc sur les œufs ; pose figée brève sans glissement ; mêmes ennemis et même étal que l'hôte | E96, E98, R75, U99, U101 |
 | P56 | Hub, captures à la main (`matin.ps1` ne l'ouvre pas) : départ, atelier, éclair du mannequin, foyer et stèle à 2 m ; temps d'image | vrais modèles et matières ; ombres sans fuite ; étoile de la stèle allumée ; bois pas trop clair | U45 à U48, R78, R79 |
+| P57 | Débordement : test `PvP.World.ExplosionEpargneEnvoyeur`, puis au moins quatre envois adverses pendant une vague, néons gris chaud | test vert ; signe et couleur de l'envoyeur lisibles en foule ; aucun néon ambre | E100, V97, R76 |
 
 ## Ensuite
 

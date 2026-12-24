@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Hero/Common/BSHeroDuelState.h"
+#include "Hero/Common/BSHeroHurtHooks.h"
 #include "PvP/BSPvpConfig.h"
 
 /**
@@ -34,6 +35,30 @@ private:
 	/** Fin de la protection de réapparition que la première attaque rompt ; 0 : aucune. */
 	int32 SpawnUntil = 0;
 	bool bWasCasting = false;
+};
+
+/**
+ * Relève ce qu'un coup de héros prend vraiment, une fois les boucliers d'objets passés (`hero_hurt.gd > on_damage` : la jauge
+ * d'ultime de la victime ne compte que cela). Branché le temps d'un seul coup, après tous les autres modificateurs ; ne change rien.
+ */
+class BESTSLAYER_API FBSPvpHurtMeter : public IBSHeroHurtHook
+{
+public:
+	static constexpr int32 Order = 1000;
+
+	/** Seul le premier coup vu compte : une riposte imbriquée a son propre relevé. */
+	virtual float ModifyHeroHurt(const FBSHeroHurtView& Hurt) override
+	{
+		if (!bSeen) { Passed = Hurt.Damage; }
+		bSeen = true;
+		return Hurt.Damage;
+	}
+	/** Dégâts passés ; Whole si le kit a remis le coup à la fin de son pas : il n'a encore rien montré. */
+	float Taken(float Whole) const { return bSeen ? Passed : Whole; }
+
+private:
+	float Passed = 0.f;
+	bool bSeen = false;
 };
 
 /**
