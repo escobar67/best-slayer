@@ -36,6 +36,8 @@ public:
 	static void Prepare(const UObject* Context, const FBSPreloadRun& Run, bool bWait);
 	/** La partie attend encore ses assets. */
 	static bool IsHolding(const UObject* Context);
+	/** Plus personne ne peut attendre : le voile se lève, le reste arrive en fond. */
+	static void StopWaiting(const UObject* Context);
 	/** Part chargée (0 à 1) ; négatif : rien n'est attendu. */
 	static float Share(const UObject* Context);
 	/** Un fichier vient d'être lu en bloquant le jeu (image d'écran) : compté si une vague est en cours. */

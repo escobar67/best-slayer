@@ -60,6 +60,11 @@ bool UBSRunPreload::IsHolding(const UObject* Context)
 	return Self != nullptr && Self->bWaiting && Self->Gate.Holds(Self->Rules.MaxWaitS);
 }
 
+void UBSRunPreload::StopWaiting(const UObject* Context)
+{
+	if (UBSRunPreload* Self = Of(Context)) { Self->bWaiting = false; }
+}
+
 float UBSRunPreload::Share(const UObject* Context)
 {
 	const UBSRunPreload* Self = Of(Context);

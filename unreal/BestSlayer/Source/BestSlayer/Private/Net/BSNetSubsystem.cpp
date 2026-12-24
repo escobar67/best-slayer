@@ -16,6 +16,7 @@
 #include "HAL/PlatformTime.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Kismet/GameplayStatics.h"
+#include "Loading/BSRunPreload.h"
 #include "Match/BSMatchPlay.h"
 #include "Misc/CommandLine.h"
 #include "Misc/DateTime.h"
@@ -853,10 +854,13 @@ void UBSNetSubsystem::GuestFrame(UWorld& World, float DeltaSeconds)
 	{
 		LastTickS = Now;
 		if (!GuestSession.IsValid() || GuestSession->GetState() != EBSNetState::Loading || bArenaDue || !IsMatchWorld(&World)) { return; }
+		// Encore sous le voile : prêt voudrait dire « lancez sans moi », l'hôte partirait et les ennemis avec lui
+		if (GuestSession->HoldsReady(UBSRunPreload::IsHolding(&World))) { return; }
 		const APlayerController* Player = World.GetFirstPlayerController();
 		ACharacter* Body = Player ? Cast<ACharacter>(Player->GetPawn()) : nullptr;
 		if (!Body || !GuestWorld->Attach(World, *Body, GuestSession->GetSetup())) { return; }
 		Clock.Reset();
+		UBSRunPreload::StopWaiting(&World); // limite atteinte : le voile se lève en même temps que la partie part
 		GuestSession->ArenaReady(GuestWorld->GetReplica());
 		return;
 	}
