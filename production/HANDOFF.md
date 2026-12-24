@@ -19,6 +19,8 @@
   (`FBSForgeSession::Ask` et `IBSForgeTill`, chez l'hôte comme en solo).
   Décisions HF-26 à HF-35. Aperçus : `BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus`, puis `unreal/tools/hub_preview.py`.
   **Attend le PC** : compilation MSVC, `matin.ps1` (import des modèles), puis `stat gpu` au hub.
+- 2026-12-24 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **U73** : les deux Cours des Astres se nomment « · jour » et
+  « · nuit » partout dans les menus (`UI/Menus/BSMenuCatalog`, heure lue dans `arena_maps.json`). **ATTEND LE PC** : compilation MSVC.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **PvP, hub et forge, décor de la Fonderie, écrans de coop, effets AAA (suite)
   intégrés** (PR 492, 497, 529 à 534) sur `-cloud`, puis relecture contre MSVC de tout ce qui a changé depuis 240329bd. Corrigé : type incomplet dans
   `BSPvpDirector.h`, module `SignalProcessing`, os lus par `GetSocketTransform`, matières retenues sous le voile des ennemis. `matin.ps1` n'écarte
