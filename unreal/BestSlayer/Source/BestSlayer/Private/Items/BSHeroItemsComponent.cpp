@@ -234,7 +234,7 @@ void UBSHeroItemsComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-void UBSHeroItemsComponent::RestoreBreath(int32 KillsLeft)
+void UBSHeroItemsComponent::RestoreBreath(int32 KillsLeft, int32 DebtsUsed)
 {
 	if (!Effects.IsValid())
 	{
@@ -242,6 +242,7 @@ void UBSHeroItemsComponent::RestoreBreath(int32 KillsLeft)
 	}
 	FBSItemEffectsState Kept = Effects->SaveState();
 	Kept.BreathKillsLeft = FMath::Max(KillsLeft, 0);
+	Kept.DebtsUsed = FMath::Max(DebtsUsed, 0);
 	Effects->LoadState(Kept);
 }
 

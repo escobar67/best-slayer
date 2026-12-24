@@ -34,6 +34,7 @@ public:
 	bool IsClosedByInteract() const { return bClosedByInteract; }
 
 	bool IsOnItems() const { return bItems; }
+	bool IsOnMutations() const { return bMutations; }
 	const FBSForgeSheet& GetSheet() const { return Sheet; }
 	/** Ligne montrée dans la fiche ; nullptr sans ligne. */
 	const FBSForgeSheetRow* SelectedRow() const;
@@ -82,6 +83,8 @@ private:
 	FBSForgeSheet Sheet;
 	bool bClosedByInteract = false;
 	bool bItems = false;
+	/** Mutations propres au héros : troisième onglet, absent quand la forge n'en propose pas. */
+	bool bMutations = false;
 	int32 ItemIndex = -1;
 	int32 Selected = -1;
 	/** Ligne d'arme gardée quand on passe par l'autre onglet. */
@@ -103,7 +106,13 @@ private:
 	void Choose(int32 Index, bool bSilent = false);
 	void StepRow(int32 Way);
 	void StepItem(int32 Way);
-	void SetTab(bool bToItems);
+	/** 0 arme, 1 mutations, 2 objets. */
+	void SetTab(int32 Tab);
+	void StepTab(int32 Way);
+	int32 TabIndex() const { return bItems ? 2 : (bMutations ? 1 : 0); }
+	FBSMenuRect RowRect(const FLayout& L, int32 Index) const;
+	/** Mot d'une ligne déjà prise. */
+	FString DoneWord(const FBSForgeSheetRow& Row) const;
 	void Pay();
 	FString Verb() const;
 	/** 1 à la frappe, 0 quand le métal est froid. */
@@ -111,6 +120,7 @@ private:
 
 	void PaintHeader(IBSMenuCanvas& C, const FLayout& L) const;
 	void PaintRows(IBSMenuCanvas& C, const FLayout& L) const;
+	void PaintMutations(IBSMenuCanvas& C, const FLayout& L) const;
 	void PaintWeapon(IBSMenuCanvas& C, const FLayout& L) const;
 	void PaintItem(IBSMenuCanvas& C, const FLayout& L) const;
 	/** Gerbe du coup de marteau, éteinte à Reach px de X. */

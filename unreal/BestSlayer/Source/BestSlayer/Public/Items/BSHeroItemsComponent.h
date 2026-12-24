@@ -74,11 +74,14 @@ public:
 
 	/** Ajoute un exemplaire d'un effet (`loot_items.json > items.<id>.special`). */
 	void AddSpecial(const FString& Special);
+	void DropSpecial(const FString& Special) { Specials.Drop(Special); }
+	/** Effets de la forge déjà posés sur ce corps (UBSMatchHeroRig::FollowForge). */
+	int32 ForgeGiven = 0;
 	int32 CountOf(const FString& Special) const { return Specials.Count(Special); }
 	/** État des effets (HUD, suspension) ; nullptr avant Ensure. */
 	const FBSItemEffects* GetEffects() const { return Effects.Get(); }
-	/** Partie reprise : éliminations à faire avant que la Cape du Dernier Souffle se réarme. */
-	void RestoreBreath(int32 KillsLeft);
+	/** Partie reprise : éliminations avant que la Cape du Dernier Souffle se réarme, dettes de la Faille consommées. */
+	void RestoreBreath(int32 KillsLeft, int32 DebtsUsed = 0);
 	/** Héros dont l'hôte décide la vie et la mort : la cape attend son annonce (Breathe) au lieu de se déclencher. */
 	void FollowToldDeaths();
 	void Breathe();

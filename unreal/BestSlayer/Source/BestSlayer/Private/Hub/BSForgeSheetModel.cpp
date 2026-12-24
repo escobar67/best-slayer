@@ -296,6 +296,7 @@ FBSForgeStatLine BSForgeSheetModel::Preview(const FBSItemStatMap& StatMap, const
 
 FString BSForgeSheetModel::ItemEmblem(const FBSFlatJson& CardArt, const FBSItemDef& Item)
 {
+	if (!Item.Emblem.IsEmpty()) { return Item.Emblem; }
 	const FString Fallback = CardArt.TextOr(TEXT("fallback"), TEXT("defaut"));
 	FString Key;
 	if (Item.IsUnique())

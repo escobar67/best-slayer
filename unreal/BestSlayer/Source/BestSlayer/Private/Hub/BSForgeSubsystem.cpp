@@ -72,6 +72,7 @@ namespace BSForgeSubsystemDetail
 
 const FBSWallet& FBSRunForgeTill::Held() const { return Run.Player(Seat)->Wallet; }
 void FBSRunForgeTill::GiveBack(const TArray<FBSResourceAmount>& Price) { Run.Grant(Seat, Price); }
+void FBSRunForgeTill::GrantReroll() { Run.RerollState().GrantBonus(Seat, 1, 9999); }
 bool FBSRunForgeTill::Pay(const TArray<FBSResourceAmount>& Price) { return Run.Spend(Seat, Price); }
 
 // --- Widgets -----------------------------------------------------------------------------------------------------------
@@ -325,7 +326,18 @@ void UBSForgeSubsystem::SyncHero() const
 	if (D != nullptr && D->GetRig() != nullptr && Player != nullptr && Player->Stats != nullptr)
 	{
 		D->GetRig()->SyncStats(*Player->Stats);
+		if (Forged.IsValid()) { D->GetRig()->FollowForge(Forged->GetForge().Snapshot().Gifts); }
 	}
+}
+
+TArray<FString> UBSForgeSubsystem::LocalGifts() const
+{
+	return Forged.IsValid() ? Forged->GetForge().Snapshot().Gifts : TArray<FString>();
+}
+
+TArray<FBSForgeNote> UBSForgeSubsystem::LocalNotes() const
+{
+	return Forged.IsValid() ? Forged->GetForge().Notes() : TArray<FBSForgeNote>();
 }
 
 void UBSForgeSubsystem::HandleItem(int32 TakenSlot, const FBSItemDef& Item)
@@ -354,6 +366,7 @@ void UBSForgeSubsystem::HandleResuming(UWorld* World, const FBSRunSave& Save)
 	if (Forge != nullptr)
 	{
 		Forge->Restore(Save.Forge, *LocalPlayer()->Stats);
+		SyncHero(); // les mutations, braises et dettes reviennent sur le héros avec l'arme
 	}
 	else if (World == GetWorld())
 	{
@@ -371,7 +384,7 @@ void UBSForgeSubsystem::FillPurse()
 		return;
 	}
 	TArray<FBSResourceAmount> Gains;
-	for (const TCHAR* Id : {TEXT("gold"), TEXT("ferrite"), TEXT("bones"), TEXT("sap")})
+	for (const TCHAR* Id : {TEXT("gold"), TEXT("ferrite"), TEXT("bones"), TEXT("sap"), TEXT("ash"), TEXT("rift_dust")})
 	{
 		FBSResourceAmount Amount;
 		Amount.Id = Id;
@@ -487,7 +500,10 @@ void UBSForgeSubsystem::ShowAnswer(FBSForgeSession& Forge, const FString& Reques
 	{
 		// Le marteau, puis la voix de la matière : métal forgé, ou sève qui prend
 		BSForgeSubsystemDetail::Cue(this, TEXT("forge.strike"));
-		BSForgeSubsystemDetail::Cue(this, Request.Contains(TEXT("|")) ? TEXT("item_gain_high") : TEXT("item_gain"));
+		FString Burnt;
+		const bool bLoud = Request.Contains(TEXT("|")) || FBSForgeSession::ReadBurn(Request, Burnt) || Request == TEXT("debt")
+			|| Forge.GetForge().Mutations().Contains(Request);
+		BSForgeSubsystemDetail::Cue(this, bLoud ? TEXT("item_gain_high") : TEXT("item_gain"));
 		AffordWait = 0.f;
 	}
 	PushSheet(Forge);
@@ -539,6 +555,7 @@ void UBSForgeSubsystem::FollowRemote()
 	}
 	AffordWait = 0.f;
 	bPreloadListed = false;
+	Remote->WearForge(Forge->GetForge().Snapshot().Gifts);
 	if (Screen.IsValid()) { PushSheet(*Forge); }
 }
 
@@ -609,9 +626,17 @@ void UBSForgeSubsystem::TickPreload()
 		{
 			Preloads.AddUnique(Row.Art);
 		}
+		for (const FBSForgeSheetRow& Row : Sheet.Mutations)
+		{
+			Preloads.AddUnique(Row.Art);
+		}
 		for (const FBSForgeSheetItem& Item : Sheet.Items)
 		{
 			Preloads.AddUnique(Item.Emblem);
+			for (const FBSForgeSheetRow& Row : Item.Rows)
+			{
+				if (Row.Kind == EBSForgeRowKind::Burn) { Preloads.AddUnique(Row.Art); }
+			}
 		}
 		// Les bonus proposés se tirent à l'ouverture : tous partent devant, sans toucher au tirage
 		if (Sheet.Items.Num() > 0)

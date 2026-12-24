@@ -1,0 +1,261 @@
+{
+	"_doc": "Forge d’Unreal (E6, E7 de l’audit du 2026-12-24), posée par-dessus assets/data/forge.json. mutations.list : une mutation avec `hero` n’est proposée qu’à lui ; deux mutations d’une même `pair` s’excluent ; `special` = le geste qu’elle donne (loot_items.json > gestes) ; `max` par partie. tranchant et resonance ne servent plus qu’au Débordement. reroll : une relance de cartes coûte gold × growth^achetées, une fois l’arme au rang maximal. burn : brûler un exemplaire coûte `ash` (1re, 2e, 3e fois et suivantes), retire ses bonus et rend la braise de sa famille ; debt : `dust` par dette, PV max × max_health_x tout de suite, un coup mortel effacé plus tard.",
+	"_nouveau": [
+		"mutations.max",
+		"mutations.list.faille_ouverte",
+		"mutations.list.taille_croix",
+		"mutations.list.lame_aimant",
+		"mutations.list.lame_fendue",
+		"mutations.list.contre_pied",
+		"mutations.list.estoc_vide",
+		"mutations.list.marteau",
+		"mutations.list.mur_roulant",
+		"mutations.list.dette_de_fer",
+		"mutations.list.epines",
+		"mutations.list.harpon",
+		"mutations.list.socle",
+		"mutations.list.soleil_froid",
+		"mutations.list.nid",
+		"mutations.list.sceau_jumeau",
+		"mutations.list.sceau_prede",
+		"mutations.list.trainee",
+		"mutations.list.pas_de_cendre",
+		"mutations.list.deuxieme_passage",
+		"mutations.list.point_mort",
+		"mutations.list.couloir",
+		"mutations.list.paradoxe",
+		"mutations.list.avance_rapide",
+		"mutations.list.temps_mort",
+		"reroll",
+		"burn",
+		"debt"
+	],
+	"mutations": {
+		"max": 2,
+		"list": {
+			"faille_ouverte": {
+				"label": "Faille ouverte",
+				"desc": "Ton coup final ouvre une entaille au sol : elle mord 4 fois.",
+				"hero": "fantassin",
+				"pair": "finisher",
+				"special": "geste_faille_ouverte"
+			},
+			"taille_croix": {
+				"label": "Taille en croix",
+				"desc": "Ton coup final part aussi en croix, 3 m de chaque côté.",
+				"hero": "fantassin",
+				"pair": "finisher",
+				"special": "geste_taille_croix"
+			},
+			"lame_aimant": {
+				"label": "Lame-aimant",
+				"desc": "Ta lame boomerang ramène vers elle tout ce qu’elle touche.",
+				"hero": "fantassin",
+				"pair": "lame",
+				"special": "geste_lame_aimant"
+			},
+			"lame_fendue": {
+				"label": "Lame fendue",
+				"desc": "Ta lame boomerang se fend sur sa cible : deux éclats filent derrière.",
+				"hero": "fantassin",
+				"pair": "lame",
+				"special": "geste_lame_fendue"
+			},
+			"contre_pied": {
+				"label": "Contre-pied",
+				"desc": "Une demi-seconde après ton dash, ta trace tranche ce qui te suit.",
+				"hero": "fantassin",
+				"pair": "dash",
+				"special": "geste_contre_pied"
+			},
+			"estoc_vide": {
+				"label": "Estoc vidé",
+				"desc": "Ton premier coup après un dash perce sur 9 m.",
+				"hero": "fantassin",
+				"pair": "dash",
+				"special": "geste_estoc_vide"
+			},
+			"marteau": {
+				"label": "Marteau-pilon",
+				"desc": "Tes remparts lancés frappent sur place, trois coups de suite.",
+				"hero": "breche",
+				"pair": "remparts",
+				"special": "geste_marteau"
+			},
+			"mur_roulant": {
+				"label": "Mur roulant",
+				"desc": "Tes remparts lancés poussent un mur de 13 m droit devant.",
+				"hero": "breche",
+				"pair": "remparts",
+				"special": "geste_mur_roulant"
+			},
+			"dette_de_fer": {
+				"label": "Dette de fer",
+				"desc": "Tout ce que tu encaisses se rend d’un bloc à ton coup final.",
+				"hero": "breche",
+				"pair": "garde",
+				"special": "geste_dette_de_fer"
+			},
+			"epines": {
+				"label": "Épines de bastion",
+				"desc": "Un coup reçu sur deux renvoie cinq lances vers les ennemis.",
+				"hero": "breche",
+				"pair": "garde",
+				"special": "geste_epines"
+			},
+			"harpon": {
+				"label": "Harpon",
+				"desc": "La fin de ton dash tire tout le monde à toi, à 6 m à la ronde.",
+				"hero": "breche",
+				"pair": "dash",
+				"special": "geste_harpon"
+			},
+			"socle": {
+				"label": "Socle",
+				"desc": "La fin de ton dash te donne un bouclier et avance ta compétence.",
+				"hero": "breche",
+				"pair": "dash",
+				"special": "geste_socle"
+			},
+			"soleil_froid": {
+				"label": "Soleil froid",
+				"desc": "Ton coup final revient vers toi et coupe tout sur le retour.",
+				"hero": "severe",
+				"pair": "finisher",
+				"special": "geste_soleil_froid"
+			},
+			"nid": {
+				"label": "Nid de braises",
+				"desc": "Ton coup final pose un nid. Une seconde plus tard, il éclate.",
+				"hero": "severe",
+				"pair": "finisher",
+				"special": "geste_nid"
+			},
+			"sceau_jumeau": {
+				"label": "Sceau jumeau",
+				"desc": "Le Sceau de braise explose une deuxième fois au même endroit.",
+				"hero": "severe",
+				"pair": "sceau",
+				"special": "geste_sceau_jumeau"
+			},
+			"sceau_prede": {
+				"label": "Sceau prédateur",
+				"desc": "Le Sceau aspire les ennemis, te soigne un peu et revient plus vite.",
+				"hero": "severe",
+				"pair": "sceau",
+				"special": "geste_sceau_prede"
+			},
+			"trainee": {
+				"label": "Traînée ardente",
+				"desc": "Ton dash laisse derrière toi un sillage de feu.",
+				"hero": "severe",
+				"pair": "dash",
+				"special": "geste_trainee"
+			},
+			"pas_de_cendre": {
+				"label": "Pas de cendre",
+				"desc": "Au départ du dash, ton double attire les ennemis, puis explose.",
+				"hero": "severe",
+				"pair": "dash",
+				"special": "geste_pas_de_cendre"
+			},
+			"deuxieme_passage": {
+				"label": "Deuxième passage",
+				"desc": "Ton coup final se rejoue tout seul, une demi-seconde plus tard.",
+				"hero": "demain_9",
+				"pair": "combo",
+				"special": "geste_deuxieme_passage"
+			},
+			"point_mort": {
+				"label": "Point mort",
+				"desc": "Ton coup final fige les ennemis touchés presque une seconde.",
+				"hero": "demain_9",
+				"pair": "combo",
+				"special": "geste_point_mort"
+			},
+			"couloir": {
+				"label": "Couloir",
+				"desc": "Ton Aller-retour coupe tout entre sa cible et toi.",
+				"hero": "demain_9",
+				"pair": "ancre",
+				"special": "geste_couloir"
+			},
+			"paradoxe": {
+				"label": "Paradoxe",
+				"desc": "Chaque écho fait éclater l’air autour de sa cible.",
+				"hero": "demain_9",
+				"pair": "ancre",
+				"special": "geste_paradoxe"
+			},
+			"avance_rapide": {
+				"label": "Avance rapide",
+				"desc": "Une élimination juste après un dash te rend ton dash.",
+				"hero": "demain_9",
+				"pair": "dash",
+				"special": "geste_avance_rapide"
+			},
+			"temps_mort": {
+				"label": "Temps mort",
+				"desc": "La fin de ton dash fige les ennemis tout près.",
+				"hero": "demain_9",
+				"pair": "dash",
+				"special": "geste_temps_mort"
+			}
+		}
+	},
+	"reroll": {
+		"gold": 60,
+		"growth": 1.5
+	},
+	"burn": {
+		"ash": [
+			2,
+			3,
+			4
+		],
+		"rarities": [
+			"commun",
+			"rare"
+		],
+		"embers": {
+			"puissance": {
+				"special": "geste_braise_puissance",
+				"label": "Braise vive",
+				"desc": "Une élimination sur trois explose sous l’ennemi."
+			},
+			"cadence": {
+				"special": "geste_braise_cadence",
+				"label": "Braise battante",
+				"desc": "Tous les 9 coups, deux lames partent devant et derrière toi."
+			},
+			"vitalite": {
+				"special": "geste_braise_vitalite",
+				"label": "Braise chaude",
+				"desc": "Une élimination sur quatre te rend 2 % de tes PV."
+			},
+			"armure": {
+				"special": "geste_braise_armure",
+				"label": "Braise dure",
+				"desc": "Encaisser un coup te couvre d’un bouclier et repousse les ennemis."
+			},
+			"canalisation": {
+				"special": "geste_braise_canalisation",
+				"label": "Braise lancée",
+				"desc": "Ta compétence fait éclater le sol 3 m devant toi."
+			},
+			"recharge": {
+				"special": "geste_braise_recharge",
+				"label": "Braise filante",
+				"desc": "Ton dash coupe sur sa trace et avance ta compétence."
+			}
+		}
+	},
+	"debt": {
+		"dust": [
+			3,
+			5
+		],
+		"max_health_x": 0.88,
+		"special": "dette_faille"
+	}
+}

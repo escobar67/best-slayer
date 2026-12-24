@@ -525,6 +525,10 @@ namespace BSNetMessagesImpl
 			W.Text(O.ItemId);
 			WriteList(W, O.Choices, ForgeChoicesMax, Word);
 		});
+		W.U16(FMath::Min(F.Rerolls, 0xFFFF));
+		W.U8(FMath::Min(F.Debts, ForgeRankMax));
+		WriteList(W, F.Burned, ForgeListMax, Word);
+		WriteList(W, F.Gifts, ForgeListMax, Word);
 	}
 
 	void ReadForge(FBSNetReader& R, FBSForgeSnapshot& Out)
@@ -553,6 +557,10 @@ namespace BSNetMessagesImpl
 			for (int32 K = Count(R, ForgeChoicesMax); K > 0 && R.Ok(); --K) { O.Choices.Add(R.Text(NameMax)); }
 			Out.Offers.Add(O);
 		}
+		Out.Rerolls = R.U16();
+		Out.Debts = FMath::Min(R.U8(), ForgeRankMax);
+		for (int32 I = Count(R, ForgeListMax); I > 0 && R.Ok(); --I) { Out.Burned.Add(R.Text(NameMax)); }
+		for (int32 I = Count(R, ForgeListMax); I > 0 && R.Ok(); --I) { Out.Gifts.Add(R.Text(NameMax)); }
 	}
 
 	bool SameForge(const FBSForgeSnapshot& A, const FBSForgeSnapshot& B)

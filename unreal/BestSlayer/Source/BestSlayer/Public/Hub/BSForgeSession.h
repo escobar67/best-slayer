@@ -29,6 +29,8 @@ public:
 	virtual bool Pay(const TArray<FBSResourceAmount>& Price) = 0;
 	/** Rend un prix payé. */
 	virtual void GiveBack(const TArray<FBSResourceAmount>& Price) = 0;
+	/** La relance achetée arrive au joueur. */
+	virtual void GrantReroll() {}
 };
 
 /** Réponse à une demande d'achat. */
@@ -70,10 +72,15 @@ public:
 	/** Écran à montrer. Craft : flux « craft:<emplacement> », tiré une fois par objet puis gardé ; nul : aucun tirage. */
 	FBSForgeSheet Build(const FBSForgeAccess& Access, const FBSHeroStats& Stats, const FBSWallet& Purse, FBSGameRng* Craft);
 	/**
-	 * Achat demandé en un seul texte : « track:<voie> », mutation, ou « <objet>|<bonus> » pour un renfort. Vérifie, encaisse sur
+	 * Achat demandé en un seul texte : « track:<voie> », mutation, « reroll », « debt », « burn:<objet> », ou
+	 * « <objet>|<bonus> » pour un renfort. Vérifie, encaisse sur
 	 * Till, puis seulement pose le rang, la mutation ou le renfort : un paiement refusé laisse rang, stats et bourse intacts.
 	 */
 	FBSForgeAnswer Ask(const FString& Request, const FBSForgeAccess& Access, FBSHeroStats& Stats, IBSForgeTill& Till);
+	/** Débordement : les services d'origine seulement (ni mutations de héros, ni Brasier, ni dette, ni relance). */
+	void SetBasic(bool bOn) { Forge.SetBasic(bOn); }
+	/** « burn:<objet> » → l'objet ; faux pour toute autre demande. */
+	static bool ReadBurn(const FString& Request, FString& OutItem);
 	/** Coupe « <objet>|<bonus> » ; faux si la demande n'est pas un renfort bien formé. */
 	static bool ReadEnchant(const FString& Request, FString& OutItem, FString& OutBonus);
 	/** Réponse d'un hôte à cette même demande, en clair. Paid reste vide : c'est lui qui a payé. */
@@ -97,6 +104,7 @@ private:
 	FBSWeaponForge Forge;
 	int32 Noted = 0;
 
+	TArray<FBSResourceAmount> PriceOf(const FString& Request) const;
 	TArray<FBSForgeCost> CostRows(const TArray<FBSResourceAmount>& Cost) const;
 	FString RefusalOf(EBSForgeRefusal Reason, const TArray<FBSResourceAmount>& Cost) const;
 	FString EnchantRefusalOf(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access, const FBSHeroStats& Stats) const;

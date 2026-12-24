@@ -27,6 +27,15 @@ FBSForgeSession::FBSForgeSession(const FBSForgeData& InData, const FString& InHe
 {
 	Scales.Load(HeroJson, PickupRadiusM);
 	Items.Configure(Data.Items.StatMap, Data.Items.Transformations, HeroId);
+	Forge.SetCatalog(&Data.Items.Catalog);
+}
+
+bool FBSForgeSession::ReadBurn(const FString& Request, FString& OutItem)
+{
+	const FString Prefix = TEXT("burn:");
+	if (!Request.StartsWith(Prefix) || Request.Contains(TEXT("|"))) { return false; }
+	OutItem = Request.Mid(Prefix.Len(), Request.Len() - Prefix.Len());
+	return !OutItem.IsEmpty();
 }
 
 TArray<FString> FBSForgeSession::EnchantArtFiles()
@@ -117,7 +126,8 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 	for (const FBSResourceDef& Def : Data.Wallet.Resources)
 	{
 		const int32 Held = Mirror.Amount(Def.Id);
-		if (Held > 0 || BSForgeSessionDetail::IsForgeResource(Def.Id))
+		const bool bServed = !Forge.IsBasic() && ((Def.Id == TEXT("ash") && Config.BurnAsh.Num() > 0) || (Def.Id == TEXT("rift_dust") && Config.DebtDust.Num() > 0));
+		if (Held > 0 || bServed || BSForgeSessionDetail::IsForgeResource(Def.Id))
 		{
 			FBSForgeCost C;
 			C.Id = Def.Id;
@@ -131,7 +141,8 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 	{
 		const TArray<FBSResourceAmount> Price = Forge.CostOf(Row.Action);
 		const EBSForgeRefusal Why = Row.bDone ? EBSForgeRefusal::None : Forge.BuyRefusal(Row.Action, Access, HeroId, Stats);
-		Row.bBarred = Why == EBSForgeRefusal::MaxRank || Why == EBSForgeRefusal::RankRequired;
+		Row.bBarred = Why == EBSForgeRefusal::MaxRank || Why == EBSForgeRefusal::RankRequired || Why == EBSForgeRefusal::WeaponUnfinished
+			|| Why == EBSForgeRefusal::PathClosed || Why == EBSForgeRefusal::MutationMax;
 		// Arme au rang maximal : il n'y a plus de prochain rang, donc plus de prix à réclamer
 		if (Why != EBSForgeRefusal::MaxRank) { Row.Cost = CostRows(Price); }
 		Row.Refusal = Row.bDone ? FString() : RefusalOf(Why, Price);
@@ -160,7 +171,30 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 	// --- Mutations : une ligne verrouillée tant que la première est hors d'atteinte ---
 	const int32 Active = Forge.Mutations().Num();
 	const int32 Required = Config.MutationRankFor(Active);
-	if (Active == 0 && Out.WeaponRank < Required && !Config.Mutations.IsEmpty())
+	Out.MutationsHeld = Active;
+	Out.MutationMax = Config.MutationMax;
+	const bool bOwn = !Forge.IsBasic() && Config.HasOwnMutations(HeroId);
+	if (bOwn)
+	{
+		// Les siennes ont leur onglet, trois paires qui s'excluent : chaque ligne reste lisible même fermée, on choisit en sachant
+		for (const FBSForgeMutation* Mutation : Forge.MutationsFor(HeroId))
+		{
+			FBSForgeSheetRow Row;
+			Row.Kind = EBSForgeRowKind::Mutation;
+			Row.Action = Mutation->Id;
+			Row.Id = Mutation->Id;
+			Row.Pair = Mutation->Pair;
+			Row.Label = Mutation->Label;
+			Row.Desc = Mutation->Desc;
+			Row.Art = FString(TEXT("../../unreal/BestSlayer/Data/forge/mut_")) + Mutation->Id + TEXT(".png");
+			Row.Required = Required;
+			Row.bDone = Forge.Mutations().Contains(Mutation->Id);
+			Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, Mutation->Stats, Scales, Data.Texts);
+			PriceRow(Row);
+			Out.Mutations.Add(Row);
+		}
+	}
+	else if (Active == 0 && Out.WeaponRank < Required && !Config.Mutations.IsEmpty())
 	{
 		FBSForgeSheetRow Row;
 		Row.Kind = EBSForgeRowKind::Locked;
@@ -170,8 +204,9 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 	}
 	else
 	{
-		for (const FBSForgeMutation& Mutation : Config.Mutations)
+		for (const FBSForgeMutation* Common : Forge.MutationsFor(HeroId))
 		{
+			const FBSForgeMutation& Mutation = *Common;
 			FBSForgeSheetRow Row;
 			Row.Kind = EBSForgeRowKind::Mutation;
 			Row.Action = Mutation.Id;
@@ -185,6 +220,43 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 			PriceRow(Row);
 			Out.Rows.Add(Row);
 		}
+	}
+
+	// --- Dette de la Faille, puis relance : au bas de l'onglet de l'arme ---
+	if (!Forge.IsBasic() && Config.DebtDust.Num() > 0)
+	{
+		FBSForgeSheetRow Row;
+		Row.Kind = EBSForgeRowKind::Debt;
+		Row.Action = TEXT("debt");
+		Row.Id = Row.Action;
+		Row.Label = TEXT("Dette de la Faille");
+		Row.Desc = TEXT("Ton prochain coup mortel est effacé : tu te relèves et tout recule.");
+		Row.Note = TEXT("La Faille se paie tout de suite, sur tes PV max, jusqu’à la fin de la partie.");
+		Row.Art = TEXT("../../unreal/BestSlayer/Data/forge/dette.png");
+		Row.Rank = Forge.Snapshot().Debts;
+		Row.Max = Config.DebtDust.Num();
+		Row.bDone = Row.Rank >= Row.Max;
+		FBSItemStat Price;
+		Price.Key = TEXT("max_health_x");
+		Price.Value = Config.DebtHealth;
+		Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, {Price}, Scales, Data.Texts);
+		PriceRow(Row);
+		Out.Rows.Add(Row);
+	}
+	if (!Forge.IsBasic() && Config.RerollGold > 0.0)
+	{
+		FBSForgeSheetRow Row;
+		Row.Kind = EBSForgeRowKind::Reroll;
+		Row.Action = TEXT("reroll");
+		Row.Id = Row.Action;
+		Row.Label = TEXT("Relance de cartes");
+		Row.Desc = TEXT("Une relance de plus pour tes prochains niveaux.");
+		Row.Note = TEXT("Vulcain en vend tant que tu as de l’or, chaque fois plus cher.");
+		Row.Art = TEXT("../../unreal/BestSlayer/Data/forge/relance.png");
+		Row.Rank = Forge.Snapshot().Rerolls;
+		Row.Required = Config.MaxRank;
+		PriceRow(Row);
+		Out.Rows.Add(Row);
 	}
 
 	// --- Objets détenus et leurs bonus ---
@@ -228,6 +300,24 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 			Row.Refusal = Row.bDone ? FString() : EnchantRefusalOf(Owned.Id, Id, Access, Stats);
 			Item.Rows.Add(Row);
 		}
+		const FBSItemDef* Fuel = Items.Owned(Owned.Id);
+		const FString Ember = Fuel ? Forge.EmberOf(*Fuel) : FString();
+		if (!Ember.IsEmpty())
+		{
+			const TArray<FBSResourceAmount> Price = Forge.BurnCost();
+			FBSForgeSheetRow Row;
+			Row.Kind = EBSForgeRowKind::Burn;
+			Row.Action = FString(TEXT("burn:")) + Owned.Id;
+			Row.Id = Ember;
+			Row.Label = FBSItemCatalog::TextOf(Config.EmberNames, Fuel->Family, TEXT("Brûler"));
+			Row.Desc = FBSItemCatalog::TextOf(Config.EmberTexts, Fuel->Family, FString());
+			Row.Note = Owned.Name + (Owned.Count > 1 ? TEXT(" : un exemplaire part en cendres, avec ses bonus.") : TEXT(" part en cendres, avec ses bonus."));
+			Row.Art = FString(TEXT("../../unreal/BestSlayer/Data/forge/braise_")) + Fuel->Family + TEXT(".png");
+			Row.bDone = Forge.IsBurned(Owned.Id);
+			Row.Cost = CostRows(Price);
+			Row.Refusal = Row.bDone ? FString() : RefusalOf(Forge.BurnRefusal(Owned.Id, Access, Items), Price);
+			Item.Rows.Add(Row);
+		}
 		Out.Items.Add(Item);
 	}
 	return Out;
@@ -258,12 +348,14 @@ FBSForgeAnswer FBSForgeSession::Ask(const FString& Request, const FBSForgeAccess
 	FString Item;
 	FString Bonus;
 	const bool bEnchant = ReadEnchant(Request, Item, Bonus);
-	EBSForgeRefusal Reason = bEnchant ? Forge.EnchantBuyRefusal(Item, Bonus, Access, Items, Stats) : Forge.BuyRefusal(Request, Access, HeroId, Stats);
+	const bool bBurn = ReadBurn(Request, Item);
+	EBSForgeRefusal Reason = bEnchant ? Forge.EnchantBuyRefusal(Item, Bonus, Access, Items, Stats)
+		: bBurn ? Forge.BurnRefusal(Item, Access, Items) : Forge.BuyRefusal(Request, Access, HeroId, Stats);
 	if (Reason != EBSForgeRefusal::None)
 	{
 		return Told(Request, Reason);
 	}
-	const TArray<FBSResourceAmount> Price = bEnchant ? Forge.GetConfig().Enchants.Cost : Forge.CostOf(Request);
+	const TArray<FBSResourceAmount> Price = PriceOf(Request);
 	// L'argent d'abord : la vraie bourse a le dernier mot, et un refus ne laisse aucune trace
 	if (!Till.Pay(Price))
 	{
@@ -272,11 +364,13 @@ FBSForgeAnswer FBSForgeSession::Ask(const FString& Request, const FBSForgeAccess
 	// Mêmes règles, même copie de bourse qu'à l'instant : cet achat ne peut plus être refusé. La copie est reposée, car un
 	// écran prévenu du paiement a pu redemander la page, et Build recopie la bourse déjà débitée
 	Mirror.Restore(Before);
-	Reason = bEnchant ? Forge.BuyEnchant(Item, Bonus, Access, Items, Stats) : Forge.Buy(Request, Access, HeroId, Stats);
+	Reason = bEnchant ? Forge.BuyEnchant(Item, Bonus, Access, Items, Stats)
+		: bBurn ? Forge.Burn(Item, Access, Items, Stats) : Forge.Buy(Request, Access, HeroId, Stats);
 	FBSForgeAnswer Out = Told(Request, Reason);
 	if (Out.bOk)
 	{
 		Out.Paid = Price;
+		if (Request == TEXT("reroll")) { Till.GrantReroll(); }
 	}
 	else
 	{
@@ -297,13 +391,23 @@ FBSForgeAnswer FBSForgeSession::Told(const FString& Request, EBSForgeRefusal Rea
 	if (Out.bOk)
 	{
 		const bool bMutation = Forge.GetConfig().FindMutation(Request) != nullptr;
-		Out.Text = Data.Texts.Get(bEnchant ? TEXT("forge.enchanted") : bMutation ? TEXT("forge.mutated") : TEXT("forge.bought"));
+		const TCHAR* const Own = ReadBurn(Request, Item) ? TEXT("L’objet a brûlé. Sa braise est à toi.")
+			: Request == TEXT("debt") ? TEXT("La Faille te doit une mort.")
+			: Request == TEXT("reroll") ? TEXT("Une relance de plus.") : nullptr;
+		Out.Text = Own ? FString(Own) : Data.Texts.Get(bEnchant ? TEXT("forge.enchanted") : bMutation ? TEXT("forge.mutated") : TEXT("forge.bought"));
 	}
 	else
 	{
-		Out.Text = RefusalOf(Reason, bEnchant ? Forge.GetConfig().Enchants.Cost : Forge.CostOf(Request));
+		Out.Text = RefusalOf(Reason, PriceOf(Request));
 	}
 	return Out;
+}
+
+TArray<FBSResourceAmount> FBSForgeSession::PriceOf(const FString& Request) const
+{
+	FString Item;
+	FString Bonus;
+	return ReadEnchant(Request, Item, Bonus) ? Forge.GetConfig().Enchants.Cost : ReadBurn(Request, Item) ? Forge.BurnCost() : Forge.CostOf(Request);
 }
 
 bool FBSForgeSession::CanAffordSomething(const FBSForgeAccess& Access, const FBSHeroStats& Stats, const FBSWallet& Purse)
@@ -312,15 +416,30 @@ bool FBSForgeSession::CanAffordSomething(const FBSForgeAccess& Access, const FBS
 	const FBSForgeSheet Sheet = Build(Access, Stats, Purse, nullptr);
 	for (const FBSForgeSheetRow& Row : Sheet.Rows)
 	{
-		if (Row.CanBuy()) { return true; }
+		// La relance est toujours là : la rappeler à chaque pause lasserait
+		if (Row.CanBuy() && Row.Kind != EBSForgeRowKind::Reroll) { return true; }
+	}
+	if (Sheet.MutationReady()) { return true; }
+	for (const FBSForgeSheetItem& Item : Sheet.Items)
+	{
+		for (const FBSForgeSheetRow& Row : Item.Rows)
+		{
+			if (Row.Kind == EBSForgeRowKind::Burn && Row.CanBuy()) { return true; }
+		}
 	}
 	if (!Mirror.CanAfford(Forge.GetConfig().Enchants.Cost)) { return false; }
 	for (const FBSForgeSheetItem& Item : Sheet.Items)
 	{
 		if (Item.bEnchanted) { continue; }
 		// Propositions pas encore tirées : l'une d'elles au moins peut servir. Tirées : il en faut une qui change quelque chose
-		bool bUseful = Item.Rows.IsEmpty();
-		for (const FBSForgeSheetRow& Row : Item.Rows) { bUseful = bUseful || Row.CanBuy(); }
+		bool bDrawn = false;
+		bool bUseful = false;
+		for (const FBSForgeSheetRow& Row : Item.Rows)
+		{
+			bDrawn = bDrawn || Row.Kind == EBSForgeRowKind::Enchant;
+			bUseful = bUseful || Row.CanBuy();
+		}
+		bUseful = bUseful || !bDrawn;
 		if (bUseful) { return true; }
 	}
 	return false;
