@@ -1704,15 +1704,15 @@ void FBSNetGuestWorld::ShowHit(const FBSNetHit& Hit)
 			Board.HurtAgeS = 0.f;
 			if (ABSNetPvpGuestDirector* Lead = Duel.Get()) { Lead->HearHurt(Board.HurtFrom); }
 			// Sans étourdissement (super-armure, Ténacité, coup léger), aucun accusé ne le racontera : il se dit ici
-			UBSMatchHeroRig* Rig = (Hit.Flags & FBSNetHit::Plain) != 0 ? Local.GetRig() : nullptr;
-			if (Rig) { Rig->TellHurt(Board.HurtFrom, !Duel.IsValid()); }
+			UBSMatchHeroRig* Rig = Local.GetRig();
+			if (Rig) { Rig->SoundHurt(FBSNetHurtTeller::ShareOf(Hit.Amount, Rig->GetMaxHealth())); }
+			if (Rig && (Hit.Flags & FBSNetHit::Plain) != 0) { Rig->TellHurt(Board.HurtFrom, !Duel.IsValid()); }
 		}
 		else if ((Hit.Flags & FBSNetHit::Soft) == 0)
 		{
 			const FPuppet* Hurt = FindMate(-Hit.Target);
-			ACharacter* Ally = Hurt ? Hurt->Body.Get() : nullptr;
-			const UBSMatchHeroRig* Theirs = Hurt ? Hurt->Driver.GetRig() : nullptr;
-			if (Ally && Theirs) { BSNetMateFx::Hurt(*Ally, *Theirs); }
+			const UBSMatchHeroRig* Theirs = Hurt && Hurt->Body.IsValid() ? Hurt->Driver.GetRig() : nullptr;
+			if (Theirs) { BSNetMateFx::Hurt(*Theirs, Hit.Amount); }
 		}
 		return;
 	}

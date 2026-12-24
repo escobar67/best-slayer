@@ -1,6 +1,7 @@
 #include "Enemies/BSEnemyProjectile.h"
 
 #include "Audio/BSAudioSubsystem.h"
+#include "Bosses/BSBossBase.h"
 #include "Combat/BSEnemyHit.h"
 #include "Components/SphereComponent.h"
 #include "Data/BSGameDataSubsystem.h"
@@ -98,6 +99,7 @@ void ABSEnemyProjectile::StepOrb(float Dt)
 	if (BSEnemyWorld::DecorBlocks(GetWorld(), From, To, this, &Wall))
 	{
 		SetActorLocation(Wall.ImpactPoint);
+		TellImpact();
 		Pop(false);
 		return;
 	}
@@ -218,6 +220,7 @@ void ABSEnemyProjectile::HitHeroes(const FVector& From, const FVector& To)
 		Packet.Source = Shooter;
 		if (Hero->ReceiveEnemyHit(Packet) > 0.f)
 		{
+			TellImpact();
 			Pop(true);
 			return;
 		}
@@ -240,6 +243,7 @@ void ABSEnemyProjectile::HitEnemies(const FVector& From, const FVector& To)
 		}
 		if (Target->ReceiveHeroHit(ReflectedHit()) > 0)
 		{
+			TellImpact();
 			Pop(true);
 			return;
 		}
@@ -290,6 +294,15 @@ int32 ABSEnemyProjectile::ReceiveHeroHit(const FBSHitPacket& Packet)
 	UBSAudioSubsystem::Cue(this, TEXT("hero.reflect"), GetActorLocation());
 	// Aucun dégât sur l'orbe : rien à compter côté héros (pas de chiffre de dégâts).
 	return 0;
+}
+
+void ABSEnemyProjectile::TellImpact()
+{
+	// L'orbe d'un boss éclate contre un mur ou un corps : le même nom part chez l'invité (BSNetSounds::IsBossAlert)
+	if (const ABSBossBase* From = Cast<ABSBossBase>(Shooter.Get()))
+	{
+		UBSAudioSubsystem::Cue(this, TEXT("boss.orb_impact"), GetActorLocation(), From->BossId.ToString(), true);
+	}
 }
 
 void ABSEnemyProjectile::Pop(bool bHit)

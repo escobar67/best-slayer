@@ -1,5 +1,6 @@
 #include "PvP/BSPvpFighterEcho.h"
 
+#include "Audio/BSAudioRules.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "Bosses/BSBossBase.h"
 #include "Combat/BSHeroCombat.h"
@@ -143,7 +144,12 @@ void UBSPvpFighterEcho::HandleLanded(const FBSHitLandedInfo& Hit)
 void UBSPvpFighterEcho::HandleHurt(const FBSHeroHurtInfo& Hurt)
 {
 	if (Hurt.bReadDodge) { Say(TEXT("hero.read_dodge"), GetOwner()->GetActorLocation()); }
-	else if (Hurt.bLanded && !Hurt.bSoft && !Hurt.bEvaded) { Say(TEXT("hero.hurt"), GetOwner()->GetActorLocation()); }
+	else if (Hurt.bLanded && !Hurt.bSoft && !Hurt.bEvaded && !(Rig.IsValid() && Rig->bHurtSoundElsewhere))
+	{
+		const UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>();
+		const float Share = Hurt.MaxHealth > 0.f ? static_cast<float>(Hurt.Taken) / Hurt.MaxHealth : -1.f;
+		Say(Audio ? FString(FBSAudioRules::HurtCue(Audio->GetConfig(), Share)) : FString(TEXT("hero.hurt")), GetOwner()->GetActorLocation());
+	}
 }
 
 void UBSPvpFighterEcho::HandleReflected(int32 Count, FName SoundEvent)

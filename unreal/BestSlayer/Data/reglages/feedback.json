@@ -1,12 +1,32 @@
 {
-  "_doc": "Gel court pour le coup léger, plein pour le coup fort. hitstop_tiers : dès strong_from_ms le gel dure toujours en entier ; budgets par seconde.",
+  "_doc": "Gel court pour le coup léger, plein pour le coup fort. hitstop_tiers : dès strong_from_ms le gel dure toujours en entier ; budgets par seconde. Chocs des ripostes de boss (bosses.json) : son, secousse, matière. « _quiet » : les coups qui tombent en même temps que le premier.",
   "_nouveau": [
     "hitstop_ms.heavy_crit",
     "hitstop_ms.temper",
     "shake.temper",
     "hitstop_tiers",
     "hitstop_freeze.punch_m",
-    "shake.along"
+    "shake.along",
+    "boss_impacts.attacks.contremaitre.purge",
+    "boss_impacts.attacks.contremaitre.purge_quiet",
+    "boss_impacts.attacks.contremaitre.exhaust",
+    "boss_impacts.attacks.contremaitre.exhaust_quiet",
+    "boss_impacts.attacks.contremaitre.gutters",
+    "boss_impacts.attacks.contremaitre.gutters_quiet",
+    "boss_impacts.attacks.mere_crachat.pustules",
+    "boss_impacts.attacks.mere_crachat.pustules_quiet",
+    "boss_impacts.attacks.mere_crachat.glands",
+    "boss_impacts.attacks.mere_crachat.glands_quiet",
+    "boss_impacts.attacks.grand_recycleur.scrap",
+    "boss_impacts.attacks.grand_recycleur.scrap_quiet",
+    "boss_impacts.attacks.grand_recycleur.rebuild",
+    "boss_impacts.attacks.grand_recycleur.rebuild_quiet",
+    "boss_impacts.attacks.astrarique.perigee",
+    "boss_impacts.attacks.astrarique.perigee_quiet",
+    "boss_impacts.attacks.astrarique.dark_side",
+    "boss_impacts.attacks.astrarique.dark_side_quiet",
+    "boss_impacts.attacks.astrarique.echo",
+    "boss_impacts.attacks.astrarique.echo_quiet"
   ],
   "hitstop_ms": {
     "hit": 28,
@@ -29,5 +49,121 @@
   "shake": {
     "along": 0.7,
     "temper": 0.75
+  },
+  "boss_impacts": {
+    "attacks": {
+      "contremaitre.purge": {
+        "trauma": 0.5,
+        "radius_m": 28.0,
+        "kick_m": 0.2,
+        "signature": "fonte",
+        "sound": "boss_fonte_vague"
+      },
+      "contremaitre.purge_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": "",
+        "signature": "fonte"
+      },
+      "contremaitre.exhaust": {
+        "trauma": 0.35,
+        "radius_m": 24.0,
+        "kick_m": 0.12,
+        "signature": "fonte",
+        "sound": "recycleur_vapeur"
+      },
+      "contremaitre.exhaust_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": "",
+        "signature": "fonte"
+      },
+      "contremaitre.gutters": {
+        "trauma": 0.3,
+        "radius_m": 26.0,
+        "kick_m": 0.08,
+        "signature": "fonte",
+        "sound": "bos_contremaitre_attack_furnace"
+      },
+      "contremaitre.gutters_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": "",
+        "signature": "fonte"
+      },
+      "mere_crachat.pustules": {
+        "trauma": 0.2,
+        "radius_m": 18.0,
+        "kick_m": 0.06
+      },
+      "mere_crachat.pustules_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": ""
+      },
+      "mere_crachat.glands": {
+        "trauma": 0.25,
+        "radius_m": 20.0,
+        "kick_m": 0.08,
+        "sound": "crachat_atterrissage"
+      },
+      "mere_crachat.glands_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": ""
+      },
+      "grand_recycleur.scrap": {
+        "trauma": 0.4,
+        "radius_m": 24.0,
+        "kick_m": 0.14,
+        "sound": "porte_chute"
+      },
+      "grand_recycleur.scrap_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": ""
+      },
+      "grand_recycleur.rebuild": {
+        "trauma": 0.35,
+        "radius_m": 24.0,
+        "kick_m": 0.12,
+        "sound": "bos_grand_recycleur_attack_claws"
+      },
+      "grand_recycleur.rebuild_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": ""
+      },
+      "astrarique.perigee": {
+        "trauma": 0.2,
+        "radius_m": 20.0,
+        "kick_m": 0.06
+      },
+      "astrarique.perigee_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": ""
+      },
+      "astrarique.dark_side": {
+        "trauma": 0.3,
+        "radius_m": 24.0,
+        "kick_m": 0.1
+      },
+      "astrarique.dark_side_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": ""
+      },
+      "astrarique.echo": {
+        "trauma": 0.2,
+        "radius_m": 22.0,
+        "kick_m": 0.05
+      },
+      "astrarique.echo_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": ""
+      }
+    }
   }
 }

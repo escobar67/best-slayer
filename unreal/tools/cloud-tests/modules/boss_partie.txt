@@ -1,0 +1,26 @@
+# Boss d'une partie complète avec les réglages Unreal (BestSlayer.BossPartie.*) : tirages, difficulté, reprise.
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Progression/BSGameRng.cpp
+Private/Progression/BSItemCatalog.cpp
+Private/Progression/BSWallet.cpp
+Private/Progression/BSStatTools.cpp
+Private/Progression/BSLootOffer.cpp
+Private/Progression/BSOfferLedger.cpp
+Private/Progression/BSXpCurve.cpp
+Private/Progression/BSDropTables.cpp
+Private/Progression/BSMutators.cpp
+Private/Progression/BSRunProgression.cpp
+Private/Waves/BSWaveTables.cpp
+Private/Waves/BSWaveCompose.cpp
+Private/Waves/BSWaveFlow.cpp
+Private/Waves/BSWavePlacer.cpp
+Private/Waves/BSWavePortals.cpp
+Private/Waves/BSWaveSchedule.cpp
+Private/Match/BSMatchRules.cpp
+Private/Match/BSMatchState.cpp
+Private/Match/BSMatchEvents.cpp
+Private/Match/BSMatchRun.cpp
+Private/Tests/BSBossPartieTest.cpp
+Private/Core/BSSaveJson.cpp
+Private/Core/BSRunSave.cpp

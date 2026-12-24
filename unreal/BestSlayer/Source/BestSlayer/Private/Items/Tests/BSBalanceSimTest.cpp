@@ -330,6 +330,7 @@ namespace BSBalanceSim
 			}
 		};
 		double Clock = W.Tables.PrepTime;
+		// Boss final : 94 000 PV avant et après (moyenne du tirage du lot boss : 93 000), pour comparer à boss égal
 		const double BossHealth[3] = {W.Match.Mode.MidBossHealth[0], W.Match.Mode.MidBossHealth[1], 94000.0};
 		int32 Boss = 0;
 		const auto Fight = [&](int32 Wave)

@@ -474,7 +474,9 @@ void FBSNetHeroDriver::TakeHostHit(float Damage, bool bSoft, const FVector& Push
 		}
 	}
 	const float Before = Rig.IsValid() ? Rig->GetHealth() : 0.f;
+	if (Rig.IsValid()) { Rig->bHurtSoundElsewhere = true; }
 	Body->ReceiveEnemyHit(Packet);
+	if (Rig.IsValid()) { Rig->bHurtSoundElsewhere = false; }
 	if (!bSoft && Rig.IsValid() && Rig->GetHealth() < Before)
 	{
 		const float Lost = Before - Rig->GetHealth();

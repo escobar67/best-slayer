@@ -69,6 +69,23 @@ bool FBSMatchConfig::Load(const FBSFlatJson& ArenaWaves, const FString& ModeId, 
 	Mode.MidBossPool = ArenaWaves.Texts(M(TEXT("mid_boss_pool")));
 	Mode.MidBossHealth = ArenaWaves.Numbers(M(TEXT("mid_boss_health")));
 	Mode.MidBossDamageMult = ArenaWaves.Numbers(M(TEXT("mid_boss_damage_mult")));
+	Mode.FinalBossPool = ArenaWaves.Texts(M(TEXT("final_boss_pool")));
+	TArray<FString> Everyone = Mode.FinalBossPool;
+	for (const FString& Id : Mode.MidBossPool)
+	{
+		if (!Everyone.Contains(Id)) { Everyone.Add(Id); }
+	}
+	for (const FString& Id : Everyone)
+	{
+		const auto Own = [&](const TCHAR* Field, TMap<FString, float>& Into)
+		{
+			const float Value = R.Opt(FBSFlatJson::Key(M(Field), Id), 0.f);
+			if (Value > 0.f) { Into.Add(Id, Value); }
+		};
+		Own(TEXT("final_boss_health"), Mode.FinalBossHealth);
+		Own(TEXT("final_boss_damage_mult"), Mode.FinalBossDamageMult);
+		Own(TEXT("mid_boss_health_share"), Mode.MidBossHealthShare);
+	}
 	Mode.EnrageStart = R.Opt(M(TEXT("enrage_start")), 0.f);
 	// Un mode qui a une rage doit en donner la pente et le plafond
 	Mode.EnragePerMinute = Mode.EnrageStart > 0.f ? R.Num(M(TEXT("enrage_per_minute"))) : 0.f;
@@ -78,6 +95,13 @@ bool FBSMatchConfig::Load(const FBSFlatJson& ArenaWaves, const FString& ModeId, 
 	Mode.RageAfterFinal = R.Opt(M(TEXT("rage_after_final")), 0.f);
 
 	SoloRespawns = R.Int(DiffKey + TEXT(".respawns"));
+	BossHealthMult = R.Opt(DiffKey + TEXT(".boss_health_mult"), 1.f);
+	BossDamageMult = R.Opt(DiffKey + TEXT(".boss_damage_mult"), 1.f);
+	BossPatienceMult = R.Opt(DiffKey + TEXT(".boss_patience_mult"), 1.f);
+	BossRiposteCooldownMult = R.Opt(DiffKey + TEXT(".boss_riposte_cooldown_mult"), 1.f);
+	BossRecoverMult = R.Opt(DiffKey + TEXT(".boss_recover_mult"), 1.f);
+	BossHitCap = R.Opt(DiffKey + TEXT(".boss_hit_cap"), 0.f);
+	bBossChains = R.OptBool(DiffKey + TEXT(".boss_chains"), false);
 	RespawnDelay = R.Num(TEXT("respawn_delay"));
 	RespawnInvulnerability = R.Num(TEXT("respawn_invulnerability"));
 	CoopBase = R.Num(TEXT("coop_respawn.base"));
@@ -253,6 +277,8 @@ namespace BSMatchRules
 		{
 			Out.DamageMult = Mode.MidBossDamageMult[Index];
 		}
+		const float* Share = Mode.MidBossHealthShare.Find(Out.Id);
+		Out.Health *= Share ? *Share : 1.f;
 		return Out;
 	}
 
@@ -263,7 +289,8 @@ namespace BSMatchRules
 			return Mode.FinalBoss;
 		}
 		FBSGameRng Rng(FBSRngStreams::DeriveSeed(MasterSeed, TEXT("final_boss")));
-		const int32 Index = Rng.PickIndex(FinalPool.Num());
-		return FinalPool.IsValidIndex(Index) ? FinalPool[Index] : FString();
+		const TArray<FString>& Pool = Mode.FinalBossPool.Num() > 0 ? Mode.FinalBossPool : FinalPool;
+		const int32 Index = Rng.PickIndex(Pool.Num());
+		return Pool.IsValidIndex(Index) ? Pool[Index] : FString();
 	}
 }

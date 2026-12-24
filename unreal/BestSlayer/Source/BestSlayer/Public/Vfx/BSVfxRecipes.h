@@ -15,6 +15,8 @@ namespace BSVfxRecipes
 	/** Impact en disque : couronne d'éclats et de poussière au bord exact, éclair au cœur, cratère si l'attaque en laisse. */
 	BESTSLAYER_API void BossDisc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Center, float RadiusCm, bool bCrater);
 	/** Impact en secteur : WidthDeg = ouverture totale autour de Dir. */
+	/** Couronne : la matière saute entre InnerCm et OuterCm, jamais au centre. */
+	BESTSLAYER_API void BossRing(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Center, float InnerCm, float OuterCm);
 	BESTSLAYER_API void BossSector(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Center, const FVector& Dir, float RadiusCm, float WidthDeg);
 	/** Impact en rectangle (Presse, coup de bélier long) : à partir de Start, longueur vers Dir. */
 	BESTSLAYER_API void BossRect(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Start, const FVector& Dir, float LengthCm, float WidthCm);
