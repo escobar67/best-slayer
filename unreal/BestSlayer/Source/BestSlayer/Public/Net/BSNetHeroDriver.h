@@ -92,6 +92,8 @@ public:
 	void Respawn(const FVector& FeetAt, float ProtectionS, float HealthRatio);
 
 	// --- Hôte ---
+	/** Un nouveau coup étourdit : l'étourdissement raconté repart de son début, même s'il durait encore. */
+	void RestartStagger() { bWasStaggered = false; }
 	/** Place, vitesse et recharges au tick joué. Le tick et l'état du tampon sont posés par la session. */
 	void ReadAck(FBSNetAck& Out) const;
 	/** État montré à tous ; l'emplacement est posé par l'appelant. */
@@ -100,8 +102,6 @@ public:
 	FBSNetHeroSave ReadSave() const;
 
 	// --- Invité ---
-	/** À dire avant la partie : au Débordement, la réaction à un coup ne protège pas du suivant. */
-	void SetInDuel(bool bOn) { bInDuel = bOn; }
 	/** Remet le héros dans l'état gardé par l'hôte. */
 	void Restore(const FBSNetHeroSave& Save);
 	/**
@@ -121,7 +121,7 @@ public:
 	virtual void ReadMotion(double& Gravity, double& DecelFloor, double& DecelAir) const override;
 	virtual bool IsDead() const override;
 	virtual void SetStagger(int32 Ticks) override;
-	virtual void HearStagger(int32 Serial, bool bSpent) override;
+	virtual void HearStagger(const FBSNetAck& Ack, bool bSpent) override;
 	virtual void StopDive() override {}
 	// Les kits d'Unreal n'exposent ni le rang du combo, ni la récupération, ni la préparation de l'ultime à l'écriture : la
 	// prédiction ne les compare pas. L'enchaînement reste d'accord parce que les gestes touchent aussi chez l'invité
@@ -179,8 +179,8 @@ private:
 	bool bStaggerPending = false;
 	/** Un coup raconté par plusieurs accusés ne se joue qu'une fois. */
 	FBSNetHurtEcho Echo;
-	/** Partie de Débordement : les coups entre héros ne donnent aucune protection. */
-	bool bInDuel = false;
+	/** Le coup de l'accusé en cours protège le héros un instant (monstre) ; un coup entre héros, non. */
+	bool bShielded = true;
 	/** Le coup de l'accusé en cours se joue avec le corps. */
 	bool bPlaysStagger = false;
 	/** Ticks pendant lesquels la jauge de l'hôte n'est pas suivie : l'ultime prédit vient de la vider. */

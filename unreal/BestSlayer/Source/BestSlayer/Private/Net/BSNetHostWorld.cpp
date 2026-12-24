@@ -443,7 +443,9 @@ void FBSNetHostWorld::NoteStruck(FSeat& Seat, const FVector& From)
 {
 	const UBSMatchHeroRig* Rig = Seat.Driver.GetRig();
 	Seat.HurtFrom = From;
-	Seat.Hurt.Strike(Rig && Rig->WasStaggered());
+	const bool bStaggered = Rig && Rig->WasStaggered();
+	Seat.Hurt.Strike(bStaggered);
+	if (bStaggered) { Seat.Driver.RestartStagger(); }
 }
 
 void FBSNetHostWorld::Unsubscribe(FSeat& Seat)
@@ -1734,6 +1736,7 @@ void FBSNetHostWorld::SubmitInput(int32 Slot, const FBSNetHostInputs& Inputs)
 		S->Last.Buttons = 0;
 		PlayPast(*S, S->Last);
 	}
+	if (Inputs.Frames.Num() > 0 || !Inputs.bHold) { S->Hurt.Publish(); } // avant les coups retenus : eux se racontent au tick suivant
 	LandHeldHits(*S);
 }
 

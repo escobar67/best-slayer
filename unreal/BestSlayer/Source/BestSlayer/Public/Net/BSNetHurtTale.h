@@ -23,13 +23,16 @@ public:
 	bool WasStruck() const { return bStruck; }
 	/** Hôte : le message du coup doit porter `Plain`, aucun accusé ne le racontera. */
 	bool IsPlain() const { return bStruck && !bAckTells; }
-	/** Hôte : numéro du dernier étourdissement, à poser dans l'accusé. */
-	int32 GetSerial() const { return Serial; }
+	/** Hôte : le héros vient de jouer son tick ; son étourdissement et son recul sont dans son état, l'accusé peut les raconter. */
+	void Publish() { Told = Serial; }
+	/** Hôte : numéro du dernier étourdissement raconté, à poser dans l'accusé. */
+	int32 GetSerial() const { return Told; }
 	/** Hôte : fin du tick. Le numéro reste, même quand le héros change de main. */
 	void EndTick() { bStruck = bAckTells = false; }
 
 private:
 	int32 Serial = 0;
+	int32 Told = 0;
 	bool bStruck = false;
 	bool bAckTells = false;
 };
@@ -38,9 +41,14 @@ private:
 class BESTSLAYER_API FBSNetHurtEcho
 {
 public:
-	/** Numéro lu dans un accusé. Vrai une seule fois par étourdissement ; le premier accusé d'une partie n'est pas un coup. */
-	bool Hear(int32 Serial)
+	/**
+	 * Numéro lu dans l'accusé du tick Tick. Vrai une seule fois par étourdissement ; le premier accusé d'une partie n'est pas un
+	 * coup, et un accusé arrivé après un plus récent ne dit plus rien.
+	 */
+	bool Hear(uint32 Tick, int32 Serial)
 	{
+		if (Known >= 0 && static_cast<int32>(Tick - LastTick) < 0) { return false; }
+		LastTick = Tick;
 		const bool bNew = Known >= 0 && Serial != Known;
 		Known = Serial;
 		return bNew;
@@ -49,4 +57,5 @@ public:
 
 private:
 	int32 Known = -1;
+	uint32 LastTick = 0;
 };

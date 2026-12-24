@@ -236,20 +236,33 @@ BS_TEST(FBSNetDuelOneReaction, "BestSlayer.NetDuel.OneReactionPerHit")
 			FBSNetHurtTeller Host;
 			FBSNetHurtEcho Guest;
 			int32 Heard = 0;
+			int32 Stagger = 0;
+			bool bFresh = false;
 			for (int32 T = 0; T < 160; ++T)
 			{
-				if (T == 20 || T == 20 + Gap) { Host.Strike(true); }
+				// Le héros joue son tick, puis le monde frappe, puis l'accusé part
+				Stagger = bFresh ? 15 : FMath::Max(Stagger - 1, 0);
+				bFresh = T == 20 || T == 20 + Gap;
+				Host.Publish();
+				if (bFresh) { Host.Strike(true); }
 				if (T == 23 + Gap) { Host.Strike(false); }   // coup léger, dit par son propre message
 				Heard += Host.IsPlain() ? 1 : 0;
 				FBSNetAck Sent;
+				Sent.Tick = static_cast<uint32>(T);
+				Sent.Stagger = Stagger;
 				Sent.Flags = FBSNetAck::Floor;
 				Sent.SetHitSerial(Host.GetSerial());
 				Host.EndTick();
 				// Un accusé tous les 3 ticks, avec de la gigue, et un sur cinq perdu
 				if ((T + (T / 3) * Jitter % 3) % 3 != 0 || (Jitter > 0 && T % 15 == 0)) { continue; }
 				FBSNetAck Read;
-				BS_TRUE("accusé relu", Read.Decode(Sent.Encode()) && Read.Flags % 8 == FBSNetAck::Floor);
-				Heard += Guest.Hear(Read.HitSerial()) ? 1 : 0;
+				BS_TRUE("accusé relu", Read.Decode(Sent.Encode()) && Read.Flags % 16 == FBSNetAck::Floor);
+				if (Guest.Hear(Read.Tick, Read.HitSerial()))
+				{
+					++Heard;
+					BS_TRUE("le corps réagit : l'accusé dit encore l'étourdissement", Read.Stagger > 0);
+				}
+				BS_FALSE("un vieil accusé en retard ne dit plus rien", Guest.Hear(Read.Tick - 3u, 9));
 			}
 			BS_EQ("une réaction par coup, ni plus ni moins", Heard, 3);
 		}
@@ -261,12 +274,15 @@ BS_TEST(FBSNetDuelOneReaction, "BestSlayer.NetDuel.OneReactionPerHit")
 	FBSNetHurtTeller Long;
 	FBSNetHurtEcho Late;
 	for (int32 I = 0; I < 5; ++I) { Long.Strike(true); }
-	BS_FALSE("retour en cours de partie", Late.Hear(Long.GetSerial()));
+	BS_EQ("rien de raconté avant que le héros ait joué", Long.GetSerial(), 0);
+	Long.Publish();
+	BS_FALSE("retour en cours de partie", Late.Hear(1u, Long.GetSerial()));
 	int32 Told = 0;
 	for (int32 I = 0; I < 100; ++I)
 	{
 		Long.Strike(true);
-		Told += Late.Hear(Long.GetSerial()) ? 1 : 0;
+		Long.Publish();
+		Told += Late.Hear(static_cast<uint32>(I + 2), Long.GetSerial()) ? 1 : 0;
 	}
 	BS_EQ("cent coups", Told, 100);
 	BS_PASS;

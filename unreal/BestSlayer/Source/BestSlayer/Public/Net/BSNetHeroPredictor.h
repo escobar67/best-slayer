@@ -24,8 +24,8 @@ public:
 	virtual bool IsDead() const = 0;
 	/** Étourdi par un coup vu de l'hôte seul ; le premier appel coupe l'attaque et le combo. */
 	virtual void SetStagger(int32 Ticks) = 0;
-	/** Numéro du dernier étourdissement, dit par chaque accusé, avant SetStagger. bSpent : déjà fini ici, le coup s'entend seulement. */
-	virtual void HearStagger(int32 Serial, bool bSpent) {}
+	/** Chaque accusé, avant SetStagger : il porte le numéro du dernier étourdissement. bSpent : déjà fini ici, le coup s'entend seulement. */
+	virtual void HearStagger(const FBSNetAck& Ack, bool bSpent) {}
 	/** Élan vers le haut reçu de l'hôte pendant un piqué : le piqué prédit s'arrête. */
 	virtual void StopDive() = 0;
 
