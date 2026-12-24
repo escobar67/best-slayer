@@ -114,6 +114,8 @@ private:
 	FBSMenuRun Run;
 	/** Ligne au-dessus des sorties qui perdent la partie ; 0 : absente. */
 	float LossY = 0.f;
+	/** Haut du bloc « Cette partie », toujours sous la dernière entrée du menu. */
+	float RunY = 770.f;
 	bool bCombos = false;
 
 	/** Une case de la liste dense. */

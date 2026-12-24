@@ -54,6 +54,8 @@ ABSBossBase::ABSBossBase()
 	Move->bUseRVOAvoidance = false;
 	Move->MaxWalkSpeed = 5000.f; // la vitesse vient de l'IA (RequestDirectMove)
 	bUseControllerRotationYaw = false;
+	// La caméra de jeu ne bute que sur le décor (player.tscn : bras limité au monde) : jamais sur un combattant
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 }
 
 void ABSBossBase::BeginPlay()
@@ -694,13 +696,13 @@ TArray<AActor*> ABSBossBase::HeroesInDisc(const FVector& Center, float RadiusCm)
 	return Out;
 }
 
-void ABSBossBase::GroundImpact(const FVector& Center, float RadiusCm, float Damage, float KnockbackMS, FName Feel)
+void ABSBossBase::GroundImpact(const FVector& Center, float RadiusCm, float Damage, float KnockbackMS, FName Tag, FName Feel)
 {
 	{
 		const FBSNetFixedZone Zone(Center, RadiusCm); // coop : un invité sorti à temps n'est pas blessé
 		for (AActor* Hero : HeroesInDisc(Center, RadiusCm))
 		{
-			HitHero(Hero, Damage, KnockbackMS, Center, true, Feel);
+			HitHero(Hero, Damage, KnockbackMS, Center, true, Tag);
 		}
 	}
 	// Impact à la taille EXACTE de la zone qui frappe (audit des ondes 2026-12-13 P0-1).

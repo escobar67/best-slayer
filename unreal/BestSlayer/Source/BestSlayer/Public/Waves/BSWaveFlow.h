@@ -200,6 +200,8 @@ public:
 	bool IsRiftWave() const { return bRift; }
 	bool IsFinalBoss() const { return bFinalStarted && Stage == EBSWaveStage::Boss; }
 	double GetStageSeconds() const { return StageSeconds; }
+	/** Secondes avant la fin de la vague ; −1 hors d'une vague, et pendant la dernière, que seul le nettoyage termine. */
+	double GetWaveLeft() const;
 	/** Secondes avant la vague ou le boss (préparation, pause) : 0 quand la pause attend un joueur ; −1 sinon. */
 	double GetCountdown() const;
 	/** La pause attend un joueur occupé (coop). */

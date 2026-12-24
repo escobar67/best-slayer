@@ -1123,6 +1123,7 @@ AActor* FBSNetGuestWorld::MakeFoe(UWorld& InWorld, int32 Id, const FBSNetEvent& 
 		Big->AutoPossessAI = EAutoPossessAI::Disabled;
 		const double Up = Big->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 		Face->PrepareBoss(E.NumAt(3), E.FlagAt(4));
+		if (E.TextAt(5) == UBSBossStage::TwinTag) { Big->Tags.Add(UBSBossStage::TwinTag); } // la porte et la caméra restent au premier
 		BSNetGuestWorldImpl::Finish(*Big, Feet + FVector(0.0, 0.0, Up), YawDeg);
 		Big->SetActorLocation(Feet + FVector(0.0, 0.0, BSNetGuestWorldImpl::HalfHeight(*Big)));
 		if (UBSMatchFeed* Feed = UBSMatchFeed::Of(&InWorld)) { Feed->NotifyBoss(Big); }

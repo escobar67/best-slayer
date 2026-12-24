@@ -317,7 +317,6 @@ void ABSContremaitre::CleanupEffects()
 		// Étourdi en plein saut : il retombe là où il est, au sol.
 		SetActorLocation(FVector(GetActorLocation().X, GetActorLocation().Y, LeapFrom.Z));
 		GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-		ShoveHeroesOut();
 	}
 	LeapT = -1.f;
 }
@@ -397,7 +396,7 @@ void ABSContremaitre::TickHook(float Dt)
 		{
 			SetGlow(0.f);
 			const float R = CtmM(AttackNumber(CtmPilon, TEXT("radius"), 3.5f));
-			GroundImpact(PilonCenter, R, BossDamage(AttackNumber(CtmPilon, TEXT("damage"), 26.f)), AttackNumber(CtmPilon, TEXT("knockback"), 10.f), CtmPilon);
+			GroundImpact(PilonCenter, R, BossDamage(AttackNumber(CtmPilon, TEXT("damage"), 26.f)), AttackNumber(CtmPilon, TEXT("knockback"), 10.f), CtmPilon, CtmPilon);
 			EndHook(false);
 		}
 		break;
@@ -442,7 +441,7 @@ void ABSContremaitre::PilonStrike()
 	const int32 Hits = FMath::RoundToInt(AttackNumber(CtmPilon, Phases.Phase >= 2 ? TEXT("hits_phase2") : TEXT("hits"), 3.f));
 	const bool bLast = PilonDone + 1 >= Hits;
 	GroundImpact(PilonCenter, CtmM(AttackNumber(CtmPilon, TEXT("radius"), 3.5f)), BossDamage(AttackNumber(CtmPilon, TEXT("damage"), 26.f)),
-		AttackNumber(CtmPilon, TEXT("knockback"), 10.f), bLast ? FName(TEXT("pilon_final")) : CtmPilon);
+		AttackNumber(CtmPilon, TEXT("knockback"), 10.f), CtmPilon, bLast ? FName(TEXT("pilon_final")) : CtmPilon);
 	++PilonDone;
 	if (bLast)
 	{
@@ -751,28 +750,10 @@ void ABSContremaitre::TickLeap(float Dt)
 	LeapT = -1.f;
 	SetActorLocation(Ground);
 	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-	ShoveHeroesOut();
 	ClearZones();
-	GroundImpact(LeapTo, CtmM(N(TEXT("radius"), 4.5f)), BossDamage(N(TEXT("damage"), 32.f)), N(TEXT("knockback"), 12.f), CtmLeap);
+	GroundImpact(LeapTo, CtmM(N(TEXT("radius"), 4.5f)), BossDamage(N(TEXT("damage"), 32.f)), N(TEXT("knockback"), 12.f), CtmPilon, CtmLeap);
 	Shake(N(TEXT("shake"), 0.9f));
 	SpawnShockwave(LeapTo, N(TEXT("ring_start"), 4.f), N(TEXT("ring_end"), 14.f), N(TEXT("ring_time"), 0.9f), N(TEXT("ring_width"), 1.f),
 		BossDamage(N(TEXT("ring_damage"), 22.f)), N(TEXT("jump_height"), 0.6f), TEXT("leap_ring"));
 	FinishActive();
-}
-
-void ABSContremaitre::ShoveHeroesOut()
-{
-	// Il retombe sans balayage : un héros resté dessous (esquive, pas de recul) est sorti de sa capsule, au bord.
-	const float Body = GetCapsuleComponent()->GetScaledCapsuleRadius();
-	for (AActor* Hero : LivingHeroes())
-	{
-		const FVector Away = CtmFlat(Hero->GetActorLocation() - GetActorLocation());
-		const float Need = Body + HeroRadius(Hero);
-		const float D = Away.Size();
-		if (D < Need)
-		{
-			const FVector Dir = D > 1.f ? Away / D : Forward();
-			Hero->AddActorWorldOffset(Dir * (Need - D + 5.f), true);
-		}
-	}
 }

@@ -22,6 +22,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformApplicationMisc.h"
+#include "HAL/PlatformProcess.h"
 #include "Hero/BSHeroCharacter.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Hero/Control/BSHeroKeyWatch.h"
@@ -217,13 +218,14 @@ bool UBSMenuSubsystem::EnsureReady()
 		bCatalogTried = true;
 		FBSMenuFiles Files;
 		TArray<FString> Errors;
-		const bool bFiles = BSMenuDataLoader::LoadFiles(Files, Errors);
+		BSMenuDataLoader::LoadFiles(Files, Errors);
 		const UBSMatchFeed* Feed = LiveFeed();
 		const int32 FinalWave = Feed != nullptr && Feed->GetFinalWave() > 0 ? Feed->GetFinalWave() : 3;
 		FBSMenuAvailability Open = IsFullGame() ? BSMenuCatalog::FullGame(BSArenaStage::Known()) : BSMenuCatalog::ShortRun(FinalWave);
 		if (!BSPractice::Available(UE_BUILD_SHIPPING != 0)) { BSMenuCatalog::HideTestEntries(Open); }
 		if (!OnOnlineRequest().IsBound()) { Open.HiddenEntries.AddUnique(TEXT("online")); }
-		bCatalogOk = bFiles && BSMenuCatalog::Build(Files, Open, Catalog, Errors);
+		// Un fichier abîmé ne ferme plus l'accueil : il y est nommé (Catalog.DataNotice) et ses valeurs prennent celles du code
+		bCatalogOk = BSMenuCatalog::Build(Files, Open, Catalog, Errors);
 		for (const FString& Error : Errors)
 		{
 			UE_LOG(LogBestSlayer, Error, TEXT("Menus : %s"), *Error);
@@ -731,6 +733,18 @@ void UBSMenuSubsystem::OpenPause()
 	Push(EBSMenuScreenKind::Pause, MakeShared<FBSMenuPause>(Catalog, Now));
 }
 
+void UBSMenuSubsystem::OpenPauseOverCards()
+{
+	const UBSMatchFeed* Feed = LiveFeed();
+	const bool bHidden = UBSMenuTransit::IsHiding(GetWorld()) || UBSMenuTransit::IsLeaving(GetWorld());
+	if ((!BSMenuSubsystemDetail::AutoMenus() && !Hub.IsValid()) || Stack.Num() > 0 || bHidden || EndWait >= 0.f || (Feed != nullptr && Feed->IsOver()))
+	{
+		return;
+	}
+	ClosingKey = FKey(); // un nouvel appui, pas la répétition de celui qui a fermé le menu d'avant
+	OpenPause();
+}
+
 void UBSMenuSubsystem::OpenEnd(bool bWon, const FString& Cause)
 {
 	if (!EnsureReady())
@@ -946,6 +960,8 @@ void UBSMenuSubsystem::TickClosingKey(const APlayerController& PC)
 	if (ClosingKey.IsValid() && (bLate || PC.WasInputKeyJustReleased(ClosingKey))) { ClosingKey = FKey(); }
 }
 
+bool UBSMenuSubsystem::IsHeldSinceClose(const TCHAR* Action) const { return ClosingKey.IsValid() && UBSInputBinder::IsKeyOf(ClosingKey, Action); }
+
 void UBSMenuSubsystem::ShowHud(bool bShow)
 {
 	const APlayerController* PC = Player();
@@ -1083,6 +1099,11 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 	else if (Id == TEXT("options"))
 	{
 		Open(EBSMenuScreenKind::Options);
+	}
+	else if (Id == TEXT("bug"))
+	{
+		// L'adresse porte la version du jeu, jamais rien du joueur
+		if (!Catalog.BugUrl.IsEmpty()) { FPlatformProcess::LaunchURL(*Catalog.BugUrl, nullptr, nullptr); }
 	}
 	else if (Id == TEXT("credits"))
 	{

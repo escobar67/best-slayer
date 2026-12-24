@@ -41,6 +41,7 @@
 #include "Net/BSNetOverlayWidget.h"
 #include "Net/BSNetSpace.h"
 #include "Net/BSNetTomb.h"
+#include "Presentation/BSBossStage.h"
 #include "Progression/BSGroundPickup.h"
 #include "Progression/BSProgressionSubsystem.h"
 #include "UI/BSCombatHud.h"
@@ -679,7 +680,7 @@ void FBSNetHostWorld::ScanNewActors(int64 Tick)
 			FBoss Seen;
 			Seen.Actor = Boss;
 			Seen.Id = R.Announce(BSNetHostWorldImpl::Create(EBSNetEvent::Enemy).Int(Kind).Vec(BSNetHostWorldImpl::FeetNet(*Boss))
-				.Num(FMath::Max(Boss->GetMaxHealth(), 1.f)).Flag(Boss->bFinalBoss).Text(FString()).Text(FString()).Num(1.0));
+				.Num(FMath::Max(Boss->GetMaxHealth(), 1.f)).Flag(Boss->bFinalBoss).Text(Boss->ActorHasTag(UBSBossStage::TwinTag) ? FString(UBSBossStage::TwinTag) : FString()).Text(FString()).Num(1.0));
 			if (Seen.Id > 0) { Bosses.Add(Seen); }
 			continue;
 		}

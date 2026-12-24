@@ -251,7 +251,6 @@ void ABSCrapaud::CleanupEffects()
 		SetActorLocation(FVector(HopTo.X, HopTo.Y, HopFrom.Z));
 		GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 		HopLeft = 0.f;
-		ShoveHeroesOut();
 		BP_OnHopLanded(GroundAt(HopTo));
 		ABSAaaWorld::Toad(this, EBSAaaToad::HopLand, GroundAt(HopTo));
 		ABSVfxWorld::BossImpact(this, TEXT("hop"), GroundAt(HopTo), CrpM(3.f));
@@ -759,7 +758,6 @@ void ABSCrapaud::TickHop(float Dt)
 		{
 			SetActorLocation(HopTo);
 			GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-			ShoveHeroesOut();
 			if (ForcedClip == CrpHop)
 			{
 				ForcedClip = NAME_None;
@@ -793,33 +791,4 @@ void ABSCrapaud::TickHop(float Dt)
 float ABSCrapaud::GroundZ() const
 {
 	return HopLeft > 0.f ? FeetLocation().Z - (GetActorLocation().Z - HopFrom.Z) : FeetLocation().Z;
-}
-
-void ABSCrapaud::ShoveHeroesOut()
-{
-	// Elle retombe sans balayage : un héros resté dessous est sorti de sa capsule, au bord.
-	const float Body = GetCapsuleComponent()->GetScaledCapsuleRadius();
-	for (AActor* Hero : LivingHeroes())
-	{
-		const FVector Away = CrpFlat(Hero->GetActorLocation() - GetActorLocation());
-		const float Need = Body + HeroRadius(Hero);
-		const float D = Away.Size();
-		if (D < Need)
-		{
-			const FVector Dir = D > 1.f ? Away / D : Forward();
-			Hero->AddActorWorldOffset(Dir * (Need - D + 5.f), true);
-			// Bloqué par un mur : sorti par le côté de l'arène (vers son centre), jamais laissé dans le corps du boss.
-			const FVector Still = CrpFlat(Hero->GetActorLocation() - GetActorLocation());
-			if (Still.Size() < Need)
-			{
-				FVector Side = CrpFlat(ArenaCenter - GetActorLocation()).GetSafeNormal();
-				if (Side.IsNearlyZero())
-				{
-					Side = -Dir;
-				}
-				const FVector Goal = GetActorLocation() + Side * (Need + 5.f);
-				Hero->SetActorLocation(FVector(Goal.X, Goal.Y, Hero->GetActorLocation().Z), true);
-			}
-		}
-	}
 }

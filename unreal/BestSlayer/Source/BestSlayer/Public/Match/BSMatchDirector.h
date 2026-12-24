@@ -47,6 +47,9 @@ struct BESTSLAYER_API FBSMatchGuide
 	/** Nom affiché au-dessus du lieu quand il est dans l'image ; vide : aucun. */
 	FString Title;
 	FLinearColor Color = FLinearColor::White;
+	/** Porte de la vague : montrée seulement hors de l'image, par une arche ; elle bat tant qu'elle n'est qu'annoncée. */
+	bool bGate = false;
+	bool bAnnounced = false;
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnMatchBossSpawned, ABSBossBase* /*Boss*/);
@@ -166,6 +169,8 @@ public:
 	/** La touche [Interagir] sert ici même (coffre, pacte, portail) ; sinon elle appelle le Forgeron. */
 	bool IsInteractTaken() const { return IsRunning() && Run->IsInteractTaken(1); }
 	const FBSMerchantStall* GetStall() const;
+	/** Étal montré par le HUD : à plusieurs seulement ; en solo il s'ouvre en écran, partie en pause (BSMerchantStage). */
+	const FBSMerchantStall* GetHudStall() const { return bTeamPlay ? GetStall() : nullptr; }
 	/** Lieux de la partie à montrer au bord de l'écran. */
 	TArray<FBSMatchGuide> GetGuides() const;
 	/** Hauteur visée par la flèche d'un lieu (cm), et sa couleur selon l'événement (Faille : Breach). */

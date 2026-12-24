@@ -138,6 +138,12 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-46. L'hôte peut retirer un joueur du salon**, après confirmation. L'adresse ne change pas : le joueur peut revenir. Pas de liste noire.
 - **D-47. Le nom en ligne est facultatif**, 24 caractères au plus. Sans nom : J1 à J4.
 - **D-48. Un ennemi montré par plusieurs joueurs garde une seule marque**, avec tous les noms, et un seul cadre dont les coins se partagent leurs couleurs. Rien ne se pose sur la barre de boss, une annonce ou le viseur ; les marques glissent de 15 px par image au plus.
+- **D-49. En solo, l'étal du marchand s'ouvre en écran, partie en pause**, avec la touche Interagir, comme dans Godot. À plusieurs, rien ne s'arrête : l'étal reste dans le HUD. Après un achat, 0,35 s sans nouvel achat possible : un double appui ne paie pas l'article suivant.
+- **D-50. Le temps restant de la vague s'affiche à côté du temps de partie**, sauf entre deux vagues et à la dernière, qui ne finit pas à l'horloge. Une vague spéciale est nommée.
+- **D-51. Les crédits citent Unreal, plus Godot.** Les deux mentions d'Epic sont dans le code (`BSMenuCatalog.cpp`), en anglais et mot pour mot ; `assets/ui/credits.json` reste celui de Godot. Les trois licences de polices se lisent en entier.
+- **D-52. Un fichier de données abîmé ne ferme plus l'accueil** : il est nommé en haut à droite. Le contrôle se fait une fois par lancement.
+- **D-53. « Signaler un bug » n'ouvre qu'une adresse https** ; sans adresse, le bouton n'existe pas, à l'accueil comme en pause.
+- **D-54. L'usage des ressources cède sa place** aux transformations et aux mutateurs quand la fiche est pleine ; le plafond reste.
 
 ### Partie, son et PvP
 
@@ -585,7 +591,7 @@ Tranché le 2026-12-24 par le fil « Réécrire Best Slayer sous Unreal », à p
 
 - **G-01. Les héros traversent les ennemis, pas les cubes du Grand Recycleur** (E73).
 - **G-02. Un boss change de cible comme un ennemi** (B29) : distance, coups récents, dégâts, garde de Brèche. Jamais pendant une préparation ou un coup.
-- **G-03. Un mur arrête toute zone de dégâts** (E75, C52), ondes et sauts de boss compris. Seules passent les attaques listées dans `area_cover.exempt_tags`.
+- **G-03. Un mur arrête toute zone de dégâts** (E75, C52), ondes de choc comprises. Seules passent les attaques listées dans `area_cover.exempt_tags` : le pilon du Contremaître et sa chute en font partie, comme dans Godot (B37).
 - **G-04. Le crochet du Contremaître traverse le décor** (B32), comme dans Godot : il frappe tout le couloir annoncé.
 - **G-05. Les deux boss d'un Double Boss entrent ensemble** (B31). Le second sort de terre ; la porte et la caméra restent au premier.
 - **G-06. Un objet déjà au maximum ne s'achète pas** (E88) : refus, or gardé.
