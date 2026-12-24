@@ -273,7 +273,7 @@ void UBSAaaHeroLook::StepAura(const APawn& Pawn, float Dt)
 		const FString Base(Key);
 		return FVector(Fx.NumberOr(Base + TEXT(".0"), 0.f), Fx.NumberOr(Base + TEXT(".1"), 0.f), Fx.NumberOr(Base + TEXT(".2"), 1.f));
 	};
-	const FTransform Bone = Body->GetBoneTransform(Hand);
+	const FTransform Bone = Body->GetSocketTransform(Hand);
 	const FVector Guard = Bone.TransformPosition(Vec(TEXT("aura.blade.origin")) * M);
 	const FVector Along = Bone.TransformVectorNoScale(Vec(TEXT("aura.blade.axis"))).GetSafeNormal();
 	const float Reach = Fx.NumberOr(TEXT("aura.blade.length"), 1.2f) * M;
@@ -308,7 +308,7 @@ void UBSAaaHeroLook::StepLamps(const APawn& Pawn, const FBSAaaView& View)
 	{
 		// RempartL à la main gauche, le reste à la main droite
 		const FName Hand(Glow.Node.EndsWith(TEXT("L")) ? TEXT("mixamorig_LeftHand") : TEXT("mixamorig_RightHand"));
-		const FVector At = Body && Body->GetBoneIndex(Hand) != INDEX_NONE ? Body->GetBoneTransform(Hand).TransformPosition(Glow.OffsetCm) : Feet + FVector(0, 0, 105);
+		const FVector At = Body && Body->GetBoneIndex(Hand) != INDEX_NONE ? Body->GetSocketTransform(Hand).TransformPosition(Glow.OffsetCm) : Feet + FVector(0, 0, 105);
 		Set(Next++, At, Glow.Color, Glow.Energy, Glow.RangeCm, Glow.Specular);
 	}
 	if (Lights.bKey)
@@ -339,7 +339,7 @@ void UBSAaaHeroLook::Wear(FVeil& Veil) const
 			Skin->K2_CopyMaterialInstanceParameters(Original); // mêmes noms de réglages : seul le voile change
 		}
 		Body->SetMaterial(Slot, Skin);
-		Veil.Originals.Add(Original);
+		Veil.Originals.Emplace(Original);
 		Veil.Skins.Add(Skin);
 	}
 }

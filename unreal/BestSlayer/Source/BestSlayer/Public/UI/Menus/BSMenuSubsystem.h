@@ -105,8 +105,8 @@ public:
 	static void WantHome();
 	/** Quitte la partie complète pour une autre (ou pour l'accueil) derrière le fondu commun. */
 	void LeaveMatch(const FBSMenuLaunch& Launch, bool bToHome, const FString& Level, const FString& Options);
-	/** Rouvre l'accueil depuis un mode qui tient ses propres écrans (Débordement). */
-	void GoHome();
+	/** Rouvre l'accueil depuis un mode qui tient ses propres écrans (Débordement) : focus sur FocusId, et Notice dite au joueur. */
+	void GoHome(const FString& FocusId = FString(), const FString& Notice = FString());
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -205,6 +205,8 @@ private:
 	void Restart(bool bToHome);
 	void GoToHub();
 	void OpenTraining(bool bPractice);
+	void OpenVersus();
+	void SayHomeNotice();
 	float StageEnd();
 	void TickHub();
 	void BindWorld();
