@@ -1,13 +1,16 @@
-"""Rempart v2 de Brèche en volume, pour le combat (hero_weapons.py breche ; contrôle AAA R80).
+"""Rempart v2 de Brèche en volume, pour le combat (hero_weapons.py breche ; contrôle AAA R80, R83 à R85).
 
-D'après design/art/concepts/wpn_breche_remparts_v2.png, la référence de la vitrine (forge_weapon_breche.py) :
-- de profil (vues 1 à 3), un croissant : bloc épais au sommet, queue fine qui se recourbe vers le corps ;
-- de l'extérieur (vue 4), un œuf en ogive : nervure en S au milieu, une gemme d'améthyste de chaque côté dans un cadre
-  hexagonal d'or, une couronne d'arcades sous le sommet ;
-- grès clair taillé en assises (joints, fêlures, taches de rouille), doublure de fer bleu-gris rivetée au creux.
-Volume : une coque en demi-œuf ouverte vers le héros, dans la boîte du rempart Tripo du jeu (0,49 × 0,71 × 0,96 m),
-pièce droite autour de son nœud (0,69 ; 0 ; 0,63) m Blender, la gauche en miroir. Cartes 2048 partagées par les deux.
+Silhouette : le profil de la vue 3 du concept (design/art/concepts/wpn_breche_remparts_v2.png), celle de la vitrine de la
+forge (forge_weapon_breche.py), relevé par rempart_profile.py dans rempart_profile.json. Ce profil est le flanc du
+Rempart, tourné vers l'avant et l'arrière du héros (±Y Blender) ; le côté creux (doublure de fer) regarde le héros, le dos
+bombé l'extérieur.
+Volume : une douzaine de voussoirs de grès taillés en biseau autour du centre de l'arc (joints en V par leurs chanfreins,
+pas de joints peints), un gros bloc plat pour la gemme, un bandeau saillant sous les arcades, trois arcades percées de
+part en part, la doublure de fer en retrait avec trois traverses et des rivets. Épaisseur qui s'affine vers la queue.
+Place : pièce droite autour de son nœud (0,69 ; 0 ; 0,63) m Blender, la gauche en miroir, dans la hauteur du Rempart Tripo
+(0,96 m) ; largeur du profil gardée (0,57 m au lieu de 0,49 : la silhouette de la vitrine prime, aucune collision).
 """
+import json
 import math
 import os
 
@@ -15,331 +18,225 @@ import bpy
 import bmesh  # noqa: E402  (après bpy)
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.geometry import tessellate_polygon
 
 import hero_weapons as hw  # noqa: E402
 
 TEX = int(os.environ.get("BS_WEAPON_TEX", "2048"))
 NODE = Vector((0.69, 0.0, 0.63))     # place du nœud RempartR dans le GLB du jeu (Blender, mètres)
-XC, A, B = -0.205, 0.448, 0.375      # axe de l'œuf (bord du héros), rayon vers l'extérieur, demi-profondeur
-Z0, ZH = -0.48, 0.96                 # bas et hauteur
-# Ouverture du côté du héros, par hauteur : la coque couvre ±φm autour de l'extérieur. Pied et ventre étroits, sommet
-# plein (90°) : de profil, le bord intérieur dessine le croissant du concept (bloc au sommet, queue fine en bas).
-OPEN = ((0.0, 34.0), (0.2, 44.0), (0.45, 54.0), (0.68, 72.0), (0.84, 90.0), (1.0, 90.0))
-NH, NP = 42, 36                      # assises et méridiens de la coque
-
+PROFILE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "rempart_profile.json")))
+PX0, PY0, PY1 = 29.0, 28.0, 623.0    # bords gauche, haut et bas du profil (pixels)
+SCALE = 0.96 / (PY1 - PY0)           # mètres par pixel : la hauteur du Rempart Tripo
+HALF_W = 0.5 * (383.0 - PX0) * SCALE
 STONE, METAL, GOLD, GEM = range(4)
+# Retrait (−) ou saillie (+) de chaque sorte de pièce par rapport au flanc de pierre (m), et sa matière
+LAYER = {"stone": (0.0, STONE), "gemblock": (0.022, STONE), "ledge": (0.030, STONE), "lining": (-0.045, METAL)}
+BEVEL = {"stone": 0.014, "gemblock": 0.012, "ledge": 0.008, "lining": 0.006}
 
 
-def width(h):
-	"""Demi-largeur relative de l'œuf à la hauteur h ∈ [0, 1] : pied plat, ventre aux 45 %, sommet en ogive."""
-	if h < 0.45:
-		return 0.26 + 0.74 * math.sin(0.5 * math.pi * h / 0.45) ** 0.75
-	return max(1.0 - ((h - 0.45) / 0.55) ** 2, 0.0) ** 0.62
+def to_local(px, py):
+	"""Pixel du profil → (x, z) local du nœud : la droite de l'image (le crochet, le creux) va vers le héros (−X)."""
+	return HALF_W - (px - PX0) * SCALE, 0.48 - (py - PY0) * SCALE
 
 
-def opening(h):
-	"""Demi-ouverture φm (rad) de la coque à la hauteur h."""
-	return math.radians(float(np.interp(h, [k for k, _ in OPEN], [v for _, v in OPEN])))
+def half_depth(z, x=None):
+	"""Demi-épaisseur du Rempart (le long de Y) au point local (x, z) : 0,15 m à la queue, 0,31 m au corps, et un biseau
+	vers le côté du héros (−x), où elle tombe à WEDGE : vu de dos, en biais depuis l'épaule, le creux du croissant reste
+	ouvert au lieu d'être bouché par l'épaisseur."""
+	t = min(max((z + 0.48) / 0.50, 0.0), 1.0)
+	d = 0.15 + 0.16 * (t * t * (3 - 2 * t))
+	if x is None:
+		return d
+	u = min(max((x + HALF_W) / (2 * HALF_W), 0.0), 1.0)
+	return d * (WEDGE + (1 - WEDGE) * (u * u * (3 - 2 * u)) ** 0.6)
 
 
-def smooth(a, b, x):
-	t = min(max((x - a) / (b - a), 0.0), 1.0)
-	return t * t * (3 - 2 * t)
+WEDGE = 0.42
 
 
-def thickness(h):
-	"""Épaisseur de la coque (m) : tranche large et plate (le bloc du concept, vues 1 à 3), plus épaisse au ventre,
-	creuse sous les arcades (on voit le jour au travers), sommet plein au-dessus."""
-	return 0.060 + 0.050 * smooth(0.15, 0.55, h) + 0.5 * smooth(0.86, 0.98, h)
+def prism(bm, poly, layer, mat, rng, span=(-1.0, 1.0)):
+	"""Pièce fermée : le polygone du profil, épaissi le long de Y selon half_depth (+ saillie de sa couche), entre les
+	fractions `span` de l'épaisseur (−1 : flanc arrière, +1 : flanc avant)."""
+	pts = [to_local(*p) for p in poly]
+	if len(pts) < 3:
+		return []
+	jitter = rng.uniform(-0.005, 0.005) if mat == STONE else 0.0   # blocs un peu inégaux
 
-
-def shell_point(h, phi, inner=False):
-	w = width(h)
-	t = thickness(h) if inner else 0.0
-	a, b = max(A * w - t, 0.004), max(B * w - t, 0.004)
-	return Vector((XC + a * math.cos(phi), b * math.sin(phi), Z0 + ZH * h))
-
-
-def shell_normal(h, phi):
-	e = 1e-3
-	p = shell_point(h, phi)
-	du = shell_point(min(h + e, 1), phi) - shell_point(max(h - e, 0), phi)
-	dv = shell_point(h, phi + e) - shell_point(h, phi - e)
-	return dv.cross(du).normalized(), du.normalized()   # normale sortante, tangente vers le sommet
-
-
-_MERIDIAN = None
-
-
-def meridian(h):
-	"""Longueur (m) du méridien extérieur du pied à la hauteur h : les assises gardent leur hauteur sur le dôme."""
-	global _MERIDIAN
-	if _MERIDIAN is None:
-		hs = np.linspace(0.0, 1.0, 401)
-		pts = np.array([shell_point(x, 0.0)[:] for x in hs])
-		_MERIDIAN = (hs, np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]))
-	return float(np.interp(h, *_MERIDIAN))
-
-
-def course(h, phi, inner=False):
-	"""Coordonnées des matières (mètres) : le long de l'assise, et le long du méridien (pas la hauteur : au sommet,
-	presque à plat, la hauteur écraserait les assises en grands arcs)."""
-	w = width(h)
-	return (phi * (0.5 * (A + B)) * w, Z0 + meridian(h))
-
-
-def build_shell():
-	bm = bmesh.new()
-	uv = bm.loops.layers.uv.new("param")
-	hs = [0.5 - 0.5 * math.cos(math.pi * i / NH) for i in range(NH + 1)]   # assises serrées au pied et au sommet
-	phis = {(i, j): opening(h) * (2.0 * j / NP - 1.0) for i, h in enumerate(hs) for j in range(NP + 1)}
-	grid = {}
-	for side in (0, 1):
-		for i, h in enumerate(hs):
-			for j in range(NP + 1):
-				grid[side, i, j] = bm.verts.new(shell_point(h, phis[i, j], inner=side == 1))
-
-	def face(vs, mat, params):
-		f = bm.faces.new(vs)
+	def y(t, x, z):
+		edge = half_depth(z, x) + layer + (jitter if abs(t) == 1.0 else 0.0)
+		return t * edge
+	rings = [[bm.verts.new((x, y(t, x, z), z)) for x, z in pts] for t in (span[1], span[0])]
+	faces = []
+	tris = tessellate_polygon([[Vector((x, z, 0.0)) for x, z in pts]])
+	for a, b, c in tris:
+		faces.append(bm.faces.new((rings[0][a], rings[0][b], rings[0][c])))
+		faces.append(bm.faces.new((rings[1][c], rings[1][b], rings[1][a])))
+	n = len(pts)
+	for k in range(n):
+		q = (k + 1) % n
+		faces.append(bm.faces.new((rings[0][k], rings[1][k], rings[1][q], rings[0][q])))
+	for f in faces:
 		f.material_index = mat
-		for loop, p in zip(f.loops, params):
-			loop[uv].uv = p
-		return f
+	return faces
 
-	for side in (0, 1):
-		for i in range(NH):
-			for j in range(NP):
-				vs = [grid[side, i, j], grid[side, i, j + 1], grid[side, i + 1, j + 1], grid[side, i + 1, j]]
-				ps = [course(hs[i], phis[i, j]), course(hs[i], phis[i, j + 1]), course(hs[i + 1], phis[i + 1, j + 1]), course(hs[i + 1], phis[i + 1, j])]
-				if side == 1:
-					vs, ps = vs[::-1], ps[::-1]
-				z_in = vs[0].co.z
-				face(vs, METAL if side == 1 and z_in < 0.08 else STONE, ps)
-	# Tranche du côté du héros (plan x = XC) et pied : bandes entre la coque et le creux
-	for j in (0, NP):
-		for i in range(NH):
-			vs = [grid[0, i, j], grid[0, i + 1, j], grid[1, i + 1, j], grid[1, i, j]]
-			if j == NP:
-				vs = vs[::-1]
-			ps = [((v.co.x - XC) * 1.3, v.co.z) for v in vs]
-			face(vs, STONE, ps)
-	for j in range(NP):
-		vs = [grid[0, 0, j + 1], grid[0, 0, j], grid[1, 0, j], grid[1, 0, j + 1]]
-		ps = [(v.co.y, v.co.x) for v in vs]
-		face(vs, STONE, ps)
-	bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-	bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-6)
+
+def piece_object(name, kind, polys, rng, span=(-1.0, 1.0)):
+	bm = bmesh.new()
+	for poly in polys:
+		prism(bm, poly, LAYER[kind][0], LAYER[kind][1], rng, span)
+	bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
 	bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-	mesh = bpy.data.meshes.new("rempart")
+	mesh = bpy.data.meshes.new(name)
 	bm.to_mesh(mesh)
 	bm.free()
-	return hw.link(bpy.data.objects.new("RempartR", mesh))
+	ob = hw.link(bpy.data.objects.new(name, mesh))
+	bev = ob.modifiers.new("chanfrein", "BEVEL")
+	bev.width, bev.segments, bev.limit_method, bev.angle_limit = BEVEL[kind], 2, "ANGLE", math.radians(35)
+	bev.harden_normals = False
+	hw.select_only(ob)
+	bpy.ops.object.modifier_apply(modifier="chanfrein")
+	return ob
 
 
-def frame(at_h, at_phi, size, depth):
-	"""Repère local posé sur la coque : x tangent horizontal, y vers le haut de la coque, z sortant."""
-	n, up = shell_normal(at_h, at_phi)
-	up = (up - n * up.dot(n)).normalized()
-	side = up.cross(n)
-	m = Matrix((side, up, n)).transposed().to_4x4()
-	m.translation = shell_point(at_h, at_phi)
-	return m
-
-
-def arch_cutter(m, w, h, depth):
-	"""Prisme en arc plein cintre (fenêtre d'arcade), le long de −z local."""
-	pts = [(-w / 2, -h / 2), (w / 2, -h / 2)]
+def arch_poly(c, w, h, tilt, steps=16):
+	"""Arcade en plein cintre (pixels), penchée de `tilt` degrés comme dans la vue 3."""
 	r = w / 2
-	for k in range(17):
-		a = math.pi * k / 16
-		pts.append((r * math.cos(a), h / 2 - r + r * math.sin(a)))
+	pts = [(-r, h / 2), (r, h / 2)]
+	for k in range(steps + 1):
+		a = math.pi * k / steps
+		pts.append((r * math.cos(a), -h / 2 + r - r * math.sin(a)))
+	ca, sa = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
+	return [(c[0] + x * ca - y * sa, c[1] + x * sa + y * ca) for x, y in pts]
+
+
+def cutter(poly, depth=0.8):
 	bm = bmesh.new()
-	front = [bm.verts.new((x, y, 0.06)) for x, y in pts]
-	back = [bm.verts.new((x, y, -depth)) for x, y in pts]
+	pts = [to_local(*p) for p in poly]
+	front = [bm.verts.new((x, depth, z)) for x, z in pts]
+	back = [bm.verts.new((x, -depth, z)) for x, z in pts]
 	bm.faces.new(front)
 	bm.faces.new(back[::-1])
 	for k in range(len(pts)):
-		bm.faces.new([front[k], back[k], back[(k + 1) % len(pts)], front[(k + 1) % len(pts)]][::-1])
+		q = (k + 1) % len(pts)
+		bm.faces.new((front[k], back[k], back[q], front[q]))
 	bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-	uv = bm.loops.layers.uv.new("param")   # repris par la percée : l'ébrasement garde ses assises
-	for f in bm.faces:
-		for loop in f.loops:
-			w = m @ loop.vert.co
-			loop[uv].uv = (w.y + 0.6 * w.x, w.z)
 	mesh = bpy.data.meshes.new("cut")
 	bm.to_mesh(mesh)
 	bm.free()
-	ob = hw.link(bpy.data.objects.new("cut", mesh))
-	ob.matrix_world = m
-	return ob
+	return hw.link(bpy.data.objects.new("cut", mesh))
 
 
 def hexagon(rx, ry):
 	return [(rx * math.cos(a), ry * math.sin(a)) for a in (math.pi * (k / 3 + 1 / 6) for k in range(6))]
 
 
-def prism_ring(bm, uv, m, outer, inner, z0, z1, mat, bevel=0.0):
-	"""Anneau plein entre deux contours (cadres), de z0 à z1 en z local, chanfrein du dessus."""
-	def ring(poly, z, grow=0.0):
-		return [bm.verts.new(m @ Vector((x * (1 + grow), y * (1 + grow), z))) for x, y in poly]
-	ob, oi = ring(outer, z0), ring(inner, z0)
-	tb, ti = ring(outer, z1, -bevel), ring(inner, z1, bevel)
-	n = len(outer)
-	for k in range(n):
-		q = (k + 1) % n
-		for vs in ((ob[k], ob[q], tb[q], tb[k]), (tb[k], tb[q], ti[q], ti[k]), (ti[k], ti[q], oi[q], oi[k]), (oi[k], oi[q], ob[q], ob[k])):
-			f = bm.faces.new(vs)
-			f.material_index = mat
-			for loop in f.loops:
-				loop[uv].uv = (loop.vert.co.y * 3.1, loop.vert.co.z * 3.1)
+def jewel(bm, at, side, rx, ry):
+	"""Gemme dans son cadre, sur la face du bloc (side = ±1 : flanc avant ou arrière) : bordure de pierre, cadre d'or,
+	pierre taillée (couronne de 12 facettes, table et pointe), tout en volume fermé."""
+	x0, z0 = at
+	y0 = side * (half_depth(z0, x0) + LAYER["gemblock"][0])
 
+	def ring(poly, dy, grow=1.0):
+		return [bm.verts.new((x0 + x * grow, y0 + side * dy, z0 + z * grow)) for x, z in poly]
 
-def gem(bm, uv, m, rx, ry, z0, z1):
-	"""Gemme taillée : table hexagonale, couronne à facettes, pavillon caché dans le cadre."""
-	base = [bm.verts.new(m @ Vector((x, y, z0))) for x, y in hexagon(rx, ry)]
-	girdle = [bm.verts.new(m @ Vector((x * 0.96, y * 0.96, z0 + 0.55 * (z1 - z0)))) for x, y in hexagon(rx, ry)]
-	table = [bm.verts.new(m @ Vector((x * 0.5, y * 0.56, z1))) for x, y in hexagon(rx, ry)]
+	def band(outer, inner, d0, d1, mat, bevel=0.0):
+		ob, ib, ot, it = ring(outer, d0), ring(inner, d0), ring(outer, d1, 1 - bevel), ring(inner, d1, 1 + bevel)
+		n = len(outer)
+		for k in range(n):
+			q = (k + 1) % n
+			for vs in ((ob[k], ob[q], ot[q], ot[k]), (ot[k], ot[q], it[q], it[k]), (it[k], it[q], ib[q], ib[k]), (ib[k], ib[q], ob[q], ob[k])):
+				f = bm.faces.new(vs if side > 0 else vs[::-1])
+				f.material_index = mat
+	band(hexagon(rx * 1.45, ry * 1.32), hexagon(rx * 1.18, ry * 1.12), -0.01, 0.024, STONE, 0.04)
+	band(hexagon(rx * 1.20, ry * 1.13), hexagon(rx * 1.02, ry * 1.01), -0.01, 0.034, GOLD, 0.03)
+	base = ring(hexagon(rx, ry), 0.0)
+	girdle = ring(hexagon(rx * 0.98, ry * 0.98), 0.024)
+	mids = [bm.verts.new((x0 + 0.5 * (a[0] + b[0]) * 0.80, y0 + side * 0.040, z0 + 0.5 * (a[1] + b[1]) * 0.80))
+		for a, b in zip(hexagon(rx, ry), hexagon(rx, ry)[1:] + hexagon(rx, ry)[:1])]
+	table = ring(hexagon(rx * 0.42, ry * 0.46), 0.050)
+	gem_faces = []
 	for k in range(6):
 		q = (k + 1) % 6
-		for vs in ((base[k], base[q], girdle[q], girdle[k]), (girdle[k], girdle[q], table[q], table[k])):
-			f = bm.faces.new(vs)
-			f.material_index = GEM
-	for ring in (table, base[::-1]):
-		f = bm.faces.new(ring)
+		gem_faces += [(base[k], base[q], girdle[q], girdle[k]), (girdle[k], girdle[q], mids[k]), (girdle[k], mids[k], table[k]),
+			(mids[k], girdle[q], table[q]), (mids[k], table[q], table[k])]
+	gem_faces += [tuple(table), tuple(base[::-1])]
+	for vs in gem_faces:
+		f = bm.faces.new(vs if side > 0 else vs[::-1])
 		f.material_index = GEM
-	back = m.inverted()
-	for ring in (base, girdle, table):
-		for v in ring:
-			v.tag = True
-	for f in bm.faces:
-		if f.material_index == GEM and all(v.tag for v in f.verts):
-			for loop in f.loops:
-				x, y, _ = back @ loop.vert.co
-				loop[uv].uv = (x / rx, y / ry)   # −1..1 dans la gemme : cœur et étoile de lumière (gem_mat)
 
 
-def tube(bm, uv, path, radius, mat, sides=6, flat=1.0):
-	"""Nervure le long d'un chemin posé sur la coque : demi-section aplatie (flat) côté coque."""
-	rings = []
-	for idx, (p, n, t) in enumerate(path):
-		side = t.cross(n).normalized()
-		ring = []
-		for k in range(2 * sides):   # section fermée : la moitié basse plonge dans la coque, aucun bord ouvert
-			a = math.pi * k / sides
-			ring.append(bm.verts.new(p + side * (radius * math.cos(a)) + n * (radius * flat * math.sin(a)) - n * radius * 0.25))
-		rings.append(ring)
-	count = 2 * sides
-	faces = []
-	for i in range(len(rings) - 1):
-		for k in range(count):
-			q = (k + 1) % count
-			faces.append(bm.faces.new((rings[i][k], rings[i + 1][k], rings[i + 1][q], rings[i][q])))
-	faces += [bm.faces.new(rings[0][::-1]), bm.faces.new(rings[-1])]   # bouchons
-	for f in faces:
-		f.material_index = mat
-		for loop in f.loops:
-			loop[uv].uv = (loop.vert.co.y * 2.7, loop.vert.co.z * 2.7)
+def lining_details(bm, rng):
+	"""Trois traverses de fer en relief sur la doublure, et des rivets le long de ses bords."""
+	L = [(305, 300), (250, 322), (195, 357), (142, 402), (102, 456), (80, 520), (82, 580), (106, 610)]
+	inner = PROFILE["inner_edge"]
+	for t in (0.18, 0.47, 0.76):
+		k = t * (len(L) - 1)
+		i = min(int(k), len(L) - 2)
+		a = Vector(L[i]).lerp(Vector(L[i + 1]), k - i)
+		b = min((Vector(p) for p in inner), key=lambda p: (p - a).length)
+		along = (Vector(L[i + 1]) - Vector(L[i])).normalized() * 9.0
+		poly = [a - along * 1.1, a + along * 1.1, b + along + (b - a) * 0.08, b - along + (b - a) * 0.08]
+		prism(bm, [tuple(p) for p in poly], LAYER["lining"][0] + 0.014, METAL, rng)
+	for k in range(len(L) - 1):
+		for s in (0.25, 0.75):
+			px, py = Vector(L[k]).lerp(Vector(L[k + 1]), s) + Vector((5, 6))
+			x, z = to_local(px, py)
+			for side in (1.0, -1.0):
+				y = side * (half_depth(z, x) + LAYER["lining"][0])
+				r = 0.009
+				ring0 = [bm.verts.new((x + r * math.cos(a), y, z + r * math.sin(a))) for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)]
+				top = bm.verts.new((x, y + side * 0.010, z))
+				for j in range(8):
+					f = bm.faces.new((ring0[j], ring0[(j + 1) % 8], top) if side > 0 else (top, ring0[(j + 1) % 8], ring0[j]))
+					f.material_index = METAL
 
 
-def s_rib(h):
-	"""Nervure en S (vue 4) : φ par hauteur, nulle au pied, au ventre et entre les deux arcades du milieu."""
-	return 0.24 * math.sin(math.pi * (h - 0.05) / 0.37) * min(1.0, max(h - 0.03, 0.0) / 0.1)
-
-
-def build_details(name):
+def geometry():
+	"""Rempart droit, une seule maille (pièces jointes), avant matières."""
+	rng = np.random.default_rng(5)
+	obs = []
+	by_kind = {}
+	for k, p in enumerate(PROFILE["pieces"]):
+		by_kind.setdefault(p["kind"], []).append(p["poly"])
+		if p["kind"] == "stone":
+			# Appareil à joints croisés : chaque voussoir est coupé en deux dans l'épaisseur, à un endroit différent
+			cut = (0.28 if k % 2 else -0.22) + rng.uniform(-0.06, 0.06)
+			for span in ((-1.0, cut - 0.006), (cut + 0.006, 1.0)):
+				obs.append(piece_object(f"voussoir_{k}", "stone", [p["poly"]], rng, span))
+	for kind in ("gemblock", "ledge", "lining"):
+		obs.append(piece_object(kind, kind, by_kind.get(kind, []), rng))
 	bm = bmesh.new()
-	uv = bm.loops.layers.uv.new("param")
-	# Nervure en S du milieu de la coque, du pied au sommet
-	path = []
-	for i in range(41):
-		h = 0.03 + 0.83 * i / 40   # s'arrête sous la fente du sommet
-		phi = s_rib(h)
-		n, _ = shell_normal(h, phi)
-		p = shell_point(h, phi)
-		q = shell_point(min(h + 0.01, 1.0), s_rib(min(h + 0.01, 1.0)))
-		path.append((p, n, (q - p).normalized()))
-	tube(bm, uv, path, 0.024, STONE, flat=0.9)
-	# Corniche sous les arcades et cordon du pied
-	for h, r in ((0.66, 0.02), (0.05, 0.022)):
-		path = []
-		for j in range(33):
-			phi = opening(h) * (j / 16 - 1.0) * 0.985
-			n, _ = shell_normal(h, phi)
-			p = shell_point(h, phi)
-			t = (shell_point(h, phi + 0.01) - p).normalized()
-			path.append((p, n, t))
-		tube(bm, uv, path, r, STONE, sides=4, flat=0.8)
-	# Bordure moulurée le long du bord intérieur du croissant (vues 1 à 3), des deux côtés
-	for sign in (-1.0, 1.0):
-		path = []
-		for i in range(37):
-			h = 0.02 + 0.84 * i / 36
-			phi = sign * opening(h) * 0.975
-			n, up = shell_normal(h, phi)
-			path.append((shell_point(h, phi), n, up))
-		tube(bm, uv, path, 0.019, STONE, sides=5, flat=0.85)
-	# Gemmes dans leur cadre d'or et leur bordure de pierre (vue 4 : une de chaque côté de la nervure)
-	for phi in (-0.66, 0.66):
-		m = frame(0.53, phi, 0, 0)
-		prism_ring(bm, uv, m, hexagon(0.088, 0.122), hexagon(0.068, 0.098), -0.03, 0.020, STONE, bevel=0.03)
-		prism_ring(bm, uv, m, hexagon(0.070, 0.100), hexagon(0.058, 0.086), -0.02, 0.032, GOLD, bevel=0.02)
-		gem(bm, uv, m, 0.060, 0.088, -0.01, 0.048)
+	g = PROFILE["gem"]
+	at = to_local(*g["c"])
+	for side in (1.0, -1.0):
+		jewel(bm, at, side, 0.5 * g["w"] * SCALE, 0.5 * g["h"] * SCALE)
+	lining_details(bm, rng)
 	bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-	mesh = bpy.data.meshes.new(name)
+	mesh = bpy.data.meshes.new("details")
 	bm.to_mesh(mesh)
 	bm.free()
-	return hw.link(bpy.data.objects.new(name, mesh))
-
-
-def notch_cutter():
-	"""Cran droit du sommet, de part en part d'avant en arrière : de profil, deux cornes épaisses (vues 1 à 3)."""
-	bm = bmesh.new()
-	uv = bm.loops.layers.uv.new("param")
-	top, half, depth = Z0 + ZH * 1.02, 0.042, 0.115
-	xc = XC + 0.075                 # entre le bord du héros (sommet) et l'extérieur du dôme
-	pts = [(-half, top + 0.05), (half, top + 0.05), (half, top - depth), (-half, top - depth)]
-	front = [bm.verts.new((xc + x, -0.3, z)) for x, z in pts]
-	back = [bm.verts.new((xc + x, 0.3, z)) for x, z in pts]
-	bm.faces.new(front)
-	bm.faces.new(back[::-1])
-	for k in range(len(pts)):
-		q = (k + 1) % len(pts)
-		bm.faces.new([front[k], front[q], back[q], back[k]])
-	bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-	for f in bm.faces:
-		for loop in f.loops:
-			loop[uv].uv = (loop.vert.co.y + 0.6 * loop.vert.co.x, loop.vert.co.z)
-	mesh = bpy.data.meshes.new("notch")
-	bm.to_mesh(mesh)
-	bm.free()
-	return hw.link(bpy.data.objects.new("notch", mesh))
-
-
-def cut_windows(shell):
-	cutters = []
-	for phi in (-1.05, -0.66, -0.27, 0.27, 0.66, 1.05):
-		m = frame(0.79, phi, 0, 0)
-		cutters.append(arch_cutter(m, 0.070, 0.115, 0.22))   # percées de part en part
-	cutters.append(notch_cutter())
-	for c in cutters:
-		mod = shell.modifiers.new("b", "BOOLEAN")
+	obs.append(hw.link(bpy.data.objects.new("details", mesh)))
+	for m in (stone_mat(), metal_mat(), gold_mat(), gem_mat()):
+		for ob in obs:
+			ob.data.materials.append(m)
+	hw.select_only(*obs)
+	bpy.context.view_layer.objects.active = obs[0]
+	bpy.ops.object.join()
+	piece = obs[0]
+	piece.name = "RempartR"
+	for a in PROFILE["arches"]:
+		c = cutter(arch_poly(a["c"], a["w"], a["h"], a["tilt"]))
+		mod = piece.modifiers.new("b", "BOOLEAN")
 		mod.operation, mod.solver, mod.object = "DIFFERENCE", "EXACT", c
-		hw.select_only(shell)
+		hw.select_only(piece)
 		bpy.ops.object.modifier_apply(modifier="b")
 		bpy.data.objects.remove(c)
-	# Éclats de quelques millimètres laissés par les percées : soudés, puis bouchés
-	bm = bmesh.new()
-	bm.from_mesh(shell.data)
-	bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2e-4)
-	bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-5)
-	bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=12)
-	bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-	bm.to_mesh(shell.data)
-	bm.free()
-	# Faces neuves de la percée : pierre
-	for f in shell.data.polygons:
-		if f.material_index > GEM:
+	for f in piece.data.polygons:
+		if f.material_index >= 4:
 			f.material_index = STONE
+	while len(piece.data.materials) > 4:
+		piece.data.materials.pop(index=len(piece.data.materials) - 1)
+	return piece
 
 
 # --- Matières de cuisson -----------------------------------------------------------------------------------------------
@@ -540,22 +437,7 @@ def bake_metal(low):
 def build(folder):
 	hw.reset()
 	scene = bpy.context.scene
-	shell = build_shell()
-	for m in (stone_mat(), metal_mat(), gold_mat(), gem_mat()):
-		shell.data.materials.append(m)
-	cut_windows(shell)
-	details = build_details("details")
-	for m in shell.data.materials:
-		details.data.materials.append(m)
-	hw.select_only(details, shell)
-	bpy.ops.object.join()
-	piece = shell
-	# Emplacements vides laissés par les percées : leurs faces repassent en pierre
-	for f in piece.data.polygons:
-		if f.material_index >= 4:
-			f.material_index = STONE
-	while len(piece.data.materials) > 4:
-		piece.data.materials.pop(index=len(piece.data.materials) - 1)
+	piece = geometry()
 	piece.data.polygons.foreach_set("use_smooth", [True] * len(piece.data.polygons))
 	piece.data.set_sharp_from_angle(angle=math.radians(38))
 	for f in piece.data.polygons:   # gemme taillée : facettes vives
