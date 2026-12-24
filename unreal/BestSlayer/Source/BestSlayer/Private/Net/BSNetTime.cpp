@@ -76,7 +76,7 @@ void FBSNetInterpolation::Push(int64 Tick, const FVector& Pos, double Yaw)
 	}
 }
 
-bool FBSNetInterpolation::Sample(double T, FVector& OutPos, double& OutYaw) const
+bool FBSNetInterpolation::Sample(double T, FVector& OutPos, double& OutYaw, double MaxStepM) const
 {
 	if (States.Num() == 0)
 	{
@@ -94,7 +94,9 @@ bool FBSNetInterpolation::Sample(double T, FVector& OutPos, double& OutYaw) cons
 		const FState& B = States[I];
 		if (T <= static_cast<double>(B.Tick))
 		{
-			const double W = (T - static_cast<double>(A.Tick)) / static_cast<double>(B.Tick - A.Tick);
+			const double Ticks = static_cast<double>(B.Tick - A.Tick);
+			const bool bJump = MaxStepM > 0.0 && FVector(B.Pos.X - A.Pos.X, 0.0, B.Pos.Z - A.Pos.Z).Size() > MaxStepM * Ticks;
+			const double W = bJump ? (T < static_cast<double>(B.Tick) ? 0.0 : 1.0) : (T - static_cast<double>(A.Tick)) / Ticks;
 			OutPos = A.Pos + (B.Pos - A.Pos) * W;
 			OutYaw = BSNetWire::LerpAngle(A.Yaw, B.Yaw, W);
 			return true;

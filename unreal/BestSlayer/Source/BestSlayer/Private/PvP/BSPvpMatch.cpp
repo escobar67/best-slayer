@@ -540,6 +540,37 @@ void FBSPvpMatch::MoveMonster(int32 Id, const FVector2D& At, float RadiusM)
 	}
 }
 
+TArray<FBSWaveTracked> FBSPvpMatch::RecoverEscaped(float Dt, const IBSWaveGround& Ground, const TArray<FVector2D>& Hazards)
+{
+	TArray<FBSWaveTracked> Moved;
+	// La cour du Débordement est plus grande que celle des tables de vagues : son vrai demi-côté fait foi
+	const double Limit = Setup.Half + Setup.Waves.EscapeMargin;
+	for (FBSPvpMonster& M : Alive)
+	{
+		const bool bOut = FMath::Abs(M.At.X) > Limit || FMath::Abs(M.At.Y) > Limit;
+		M.OutS = bOut ? M.OutS + Dt : 0.f;
+		if (bFinished || M.OutS < Setup.Waves.EscapeDelay)
+		{
+			continue;
+		}
+		const FBSPvpPacerInput In = PacerInput(Ground, Hazards);
+		const FVector2D Near = BSDebordementRules::Fold(M.At, M.Zone, Setup.Debordement, Setup.Half);
+		FBSWaveTracked Back;
+		Back.Id = M.Id;
+		// Le repli dans sa moitié peut tomber sur un obstacle : quelques essais, puis tant pis (il sera encore dans la cour)
+		for (int32 Try = 0; Try < 8; ++Try)
+		{
+			const FVector2D Spot = BSWavePlacer::PickOnRing(Near, In.LivingHeroes, Hazards, Setup.Waves, *In.SpawnsRng, Ground);
+			Back.At = BSDebordementRules::Fold(Spot, M.Zone, Setup.Debordement, Setup.Half);
+			if (Ground.IsFree(Back.At)) { break; }
+		}
+		M.At = Back.At;
+		M.OutS = 0.f;
+		Moved.Add(Back);
+	}
+	return Moved;
+}
+
 void FBSPvpMatch::ReleaseNative(const FBSPvpMonster& Monster, float Value)
 {
 	for (FWaveTrack& Track : Tracks)

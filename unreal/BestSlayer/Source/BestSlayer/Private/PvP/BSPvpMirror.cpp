@@ -129,6 +129,7 @@ FBSPvpMirrorState FBSPvpMatch::ReadMirror(int64 Tick) const
 void FBSPvpMatch::FollowMirror(const FBSPvpMirrorState& Told)
 {
 	const TArray<FString>& Kinds = Setup.Match.Menu;
+	const bool bFirst = !bMirror;
 	bMirror = true;
 	MirrorTick = Told.Tick;
 	MirrorClock = Told.Clock;
@@ -170,6 +171,9 @@ void FBSPvpMatch::FollowMirror(const FBSPvpMirrorState& Told)
 		BossDealt[I] = Told.BossDealt[I];
 		if (Told.bFinished) { Summary.ShowTeam(Team, Row.Summary); }
 	}
+	// « +N » et battement de l'icône, comme chez l'hôte ; le premier état reçu n'est pas un gain
+	if (bFirst) { for (int32 I = 0; I < 2; ++I) { RancuneSeen[I] = Told.Teams[I].Rancune; } }
+	WatchRancune();
 	bBoss = Told.bBoss;
 	BossHp = Told.BossHp;
 	BossMax = Told.BossMax;
@@ -248,7 +252,7 @@ bool FBSPvpMatch::IsTold(EBSPvpEventType Type)
 	case EBSPvpEventType::BreachesChanged:  // GlideTo
 	case EBSPvpEventType::PendingChanged:   // l'état
 	case EBSPvpEventType::ReturnHero:       // la place du héros
-	case EBSPvpEventType::RancuneGained:
+	case EBSPvpEventType::RancuneGained:    // l'état : FollowMirror
 	case EBSPvpEventType::BossPartial:
 	case EBSPvpEventType::BossOffer:        // l'offre elle-même
 	case EBSPvpEventType::GrantGold:

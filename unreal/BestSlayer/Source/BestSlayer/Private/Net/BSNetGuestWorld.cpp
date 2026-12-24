@@ -1694,7 +1694,7 @@ void FBSNetGuestWorld::ShowHit(const FBSNetHit& Hit)
 			if (ABSNetPvpGuestDirector* Lead = Duel.Get()) { Lead->HearHurt(Board.HurtFrom); }
 			// Sans étourdissement (super-armure, Ténacité, coup léger), aucun accusé ne le racontera : il se dit ici
 			UBSMatchHeroRig* Rig = (Hit.Flags & FBSNetHit::Plain) != 0 ? Local.GetRig() : nullptr;
-			if (Rig) { Rig->TellHurt(Board.HurtFrom); }
+			if (Rig) { Rig->TellHurt(Board.HurtFrom, !Duel.IsValid()); }
 		}
 		else if ((Hit.Flags & FBSNetHit::Soft) == 0)
 		{

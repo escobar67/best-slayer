@@ -11,15 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
-- 2026-12-24 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **Débordement en ligne** (protocole 107, décisions N-64 à N-77, U108). Hôte : `Net/BSNetHostDuel.cpp`
+- 2026-12-24 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **Débordement en ligne** (protocole 107, décisions N-64 à N-78, U108). Hôte : `Net/BSNetHostDuel.cpp`
   sous `ABSNetPvpHostGameMode`. Invité : `ABSNetPvpGuestGameMode`, `ABSNetPvpGuestDirector`, `BSNetGuestDuel.cpp`, comptoir des cartes et de la forge `FBSNetPvpDesk`.
   Règles suivies : `PvP/BSPvpMirror` et `Net/BSNetPvpMirror`. **Fichiers communs touchés**, neutres hors ligne : `PvP/BSPvpDirector` (témoin, relève, attente, membres
   protégés), `PvP/BSPvpGameMode` (`BSPvpHumans`, `BSPvpSlot`), `PvP/BSPvpKeyTaker.h` (sorti du contrôleur), `PvP/BSPvpDesk.h` (le HUD lit le comptoir),
   `PvP/BSPvpHeroes`, `UI/BSOfferModels` (`Retitle`), `UI/Menus/BSMenu{Catalog,Online,Loading}` (mode au salon).
   **Attend le PC** : MSVC ; vraie partie à deux postes, à 0, 80 et 150 ms (`-BSNetLag=`), coupure (`-BSNetCut=20:8`), bilan des deux côtés.
   Reproduire : `<jeu> -BSNet=host -BSNetExpect=1 -BSMode=debordement` et `<jeu> -BSNet=join:127.0.0.1` ; au cloud, `run.sh pvp net net_debordement menus hud` et `check-engine.sh`.
+- 2026-12-24 (Claude, fil « Porter le hub, la forge et l'enchantement vers Unreal ») : **retours du contrôle sur la PR 560** (E104, E105, R77, R78, R79, U109, U110).
+  Braises peintes (`unreal/tools/blender/hub_embers.py`, appelé par `hub_props.py`), alertes de `matin.ps1` fiables, `bare_slots` dans `models.json` (tout accessoire
+  `unreal_props` sans texture doit y être déclaré), collisions des candélabres et du bouclier, tour du hub (`-BSHubTour`, lancé par `matin.ps1 -Retour`).
+  Décisions HF-36 à HF-39. Tests : `run.sh menus hub_forge modeles pvp`. **Attend le PC** : MSVC, puis lire `hub/` et la ligne « tour du hub » du résumé.
 - 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **Débordement, dix écarts du contrôle AAA** (E100 à E102, H64, V97, R76, S46, U105 à U107 ;
-  V-67 à V-70). `ABSEnemyBase::SparesFromBlast` (vide hors PvP) épargne l'équipe de l'envoyeur ; XP divisée par 1,6 à deux au lieu de 2 ; la fosse n'est plus
+  V-67 à V-72, suites U111, H65, U112 et E106 comprises). `ABSEnemyBase::SparesFromBlast` (vide hors PvP) épargne l'équipe de l'envoyeur ; XP divisée par 1,6 à deux au lieu de 2 ; la fosse n'est plus
   dans la vue des monstres d'une moitié (`BSDebordementRules::Sees`) ; `FBSDebordementLayout::Quiets` dit quels modules retirer près des Fanaux.
   Tests : `run.sh pvp` (touches lues par `BSSettingsModel::Resolve`), et sur PC `BestSlayer.PvP.World.ExplosionEpargneEnvoyeur`. Relancer `build_fonderie.py` : nouvelle matière `TubeCalme`. Aperçu : `preview.py <dossier> fanal envois --debordement`. **Attend le PC** : MSVC ; un Pétard envoyé qui explose entre un héros rouge et un bleu ; couleur des repères d'arrivée ; les deux Fanaux sans fumée.
 - 2026-12-24 (Claude, fil « Porter le hub, la forge et l'enchantement vers Unreal ») : **suite du contrôle AAA du hub et de la forge** (U45 à U53,
@@ -338,8 +342,8 @@
   Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 16, comparaison avec Godot**, code contre code, tous les
-  blocs sauf le Débordement. Règles et valeurs presque partout fidèles. Fusions conseillées : PR 544 à 561. À
-  reprendre d'abord : E100, E101 (Débordement), E104 et R77 (compte rendu du matin). En ligne, tous les écarts sont corrigés par les PR 546 et 559 (relues), sauf U108 (P3). Corrigés depuis (e021979f) : C56, B37, B38, V91, S45. Rapports : `production/qa/unreal-aaa-2026-12-24-tour16/`. Rien vu en jeu.
+  blocs sauf le Débordement. Règles et valeurs presque partout fidèles. Fusions conseillées : PR 544 à 562 et 564. À
+  reprendre d'abord : E104 et R77 (compte rendu du matin). En ligne, tous les écarts sont corrigés par les PR 546 et 559 (relues), sauf U108 (P3). Corrigés depuis (e021979f) : C56, B37, B38, V91, S45. Rapports : `production/qa/unreal-aaa-2026-12-24-tour16/`. Rien vu en jeu.
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 15** : Fonderie (PR 539) 6,5 à 7, Cour des Astres Morts
   (PR 522) 7, jour et observatoire 6, coop (PR 541) 6 à 7, effets (PR 540, eea1b265) 7, boss 6,5, Débordement (PR 543) 7, bots 6. Fusions
   conseillées. À reprendre d'abord : E69, U75 (coop), R53 (sol du Débordement). Rien vu en jeu.

@@ -4,6 +4,7 @@ Sert à setup_materials.py : les instances importées par Interchange peuvent ne
 2026-12-22 : 8 sur 8 perdues, personnages gris argile) ; le GLB, lui, dit toujours quelle image va sur quel matériau.
 Test : python3 -I unreal/tools/glb_materials.py assets/models/enemies/enm_tank_tripo_rig.glb
 """
+import fnmatch
 import json
 import re
 import struct
@@ -67,6 +68,11 @@ def material_for_slot(materials, slot_name, all_slots):
     if len(left) >= 1 and slot_name in renamed and renamed.index(slot_name) < len(left):
         return left[renamed.index(slot_name)]
     return None
+
+
+def bare_expected(model, name):
+    """Emplacement sans texture de couleur déclaré voulu (models.json > bare_slots) : le jeu y pose sa matière."""
+    return any(fnmatch.fnmatchcase(asset_name(name), pattern) for pattern in model.get("bare_slots", []))
 
 
 if __name__ == "__main__":

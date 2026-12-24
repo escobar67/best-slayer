@@ -11,5 +11,7 @@
 	"_doc_ally_fx_share": "Force des effets d'un allié (lumière, lames, poussière), 0 à 1 : visibles sans couvrir les annonces ni les effets du joueur, même à quatre.",
 	"ally_fx_share": 0.6,
 	"_doc_ally_sound_db": "Recul des sons d'un allié (dB, négatif) : on entend son combat sans perdre le sien.",
-	"ally_sound_db": -6
+	"ally_sound_db": -6,
+	"_doc_enemy_snap_m": "Invité : un monstre ou un boss qui change de place de plus que cela par tick (m) a été ramené dans l'arène ou s'est téléporté. Il est posé d'un coup, sans traverser l'écran. 1 m par tick = 60 m/s, bien plus que toute charge.",
+	"enemy_snap_m": 1.0
 }

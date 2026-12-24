@@ -443,8 +443,7 @@ void FBSNetHostWorld::NoteStruck(FSeat& Seat, const FVector& From)
 {
 	const UBSMatchHeroRig* Rig = Seat.Driver.GetRig();
 	Seat.HurtFrom = From;
-	Seat.bStruck = true;
-	Seat.bStaggers |= Rig && Rig->WasStaggered() && !Seat.bReacting;
+	Seat.Hurt.Strike(Rig && Rig->WasStaggered());
 }
 
 void FBSNetHostWorld::Unsubscribe(FSeat& Seat)
@@ -1149,14 +1148,13 @@ void FBSNetHostWorld::ScanHeroes(int64 Tick)
 			FBSNetHit Hit;
 			Hit.Target = -S->Slot;
 			Hit.Amount = Lost;
-			Hit.Flags = FBSNetHit::TargetHero | (!S->bStruck ? FBSNetHit::Soft : (S->bStaggers ? 0 : FBSNetHit::Plain));
+			Hit.Flags = FBSNetHit::TargetHero | (!S->Hurt.WasStruck() ? FBSNetHit::Soft : (S->Hurt.IsPlain() ? FBSNetHit::Plain : 0));
 			Hit.Origin = BSNetSpace::ToNet(S->HurtFrom);
 			R.AddHit(Hit);
-			if (Director.IsValid()) { Director->NoteAllyHurt(S->Slot, Lost, !S->bStruck); }
+			if (Director.IsValid()) { Director->NoteAllyHurt(S->Slot, Lost, !S->Hurt.WasStruck()); }
 		}
 		S->SeenHealth = Health;
-		S->bStruck = S->bStaggers = false;
-		S->bReacting = S->Driver.IsReacting();
+		S->Hurt.EndTick(S->Driver.HurtGuardTicks(), S->Driver.IsDizzy());
 		// Sa Cape du Dernier Souffle vient de le sauver : ce poste seul en décide, les autres la montrent
 		const int32 Breaths = Rig->GetBreaths();
 		if (Breaths > S->Breaths) { PushHero(S->Slot, EBSNetHeroAct::Breath, FString()); }

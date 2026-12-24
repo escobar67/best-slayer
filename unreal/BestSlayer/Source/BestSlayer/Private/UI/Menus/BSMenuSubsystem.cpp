@@ -1604,10 +1604,17 @@ void UBSMenuSubsystem::TickHub()
 	int32 ViewH = 0;
 	PC->GetViewportSize(ViewW, ViewH);
 	const double ToBase = ViewH > 0 ? 1080.0 / static_cast<double>(ViewH) : 1.0;
-	auto Project = [this, PC, ToBase, &At](FBSMenuHubLabel& Label, float X, float Y, float Z)
+	FVector Eye = FVector::ZeroVector;
+	FRotator EyeTurn = FRotator::ZeroRotator;
+	PC->GetPlayerViewPoint(Eye, EyeTurn);
+	const FVector Ahead = EyeTurn.Vector();
+	auto Project = [this, PC, ToBase, ViewW, ViewH, &At, &Eye, &Ahead](FBSMenuHubLabel& Label, float X, float Y, float Z)
 	{
 		FVector2D Screen;
-		Label.bInFront = PC->ProjectWorldLocationToScreen(Hub->PointToWorld(X, Y, Z), Screen, true);
+		const FVector Point = Hub->PointToWorld(X, Y, Z);
+		Label.bInFront = PC->ProjectWorldLocationToScreen(Point, Screen, true);
+		Label.bOffScreen = Screen.X < 0.0 || Screen.X > ViewW || Screen.Y < 0.0 || Screen.Y > ViewH;
+		Label.Depth = static_cast<float>(FVector::DotProduct(Point - Eye, Ahead) / 100.0);
 		Label.Anchor = FBSMenuPoint{static_cast<float>(Screen.X * ToBase), static_cast<float>(Screen.Y * ToBase)};
 		Label.Distance = static_cast<float>(FVector2D::Distance(At, FVector2D(X, Z)));
 	};

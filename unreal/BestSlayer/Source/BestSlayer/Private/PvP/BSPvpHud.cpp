@@ -773,7 +773,7 @@ void FBSPvpHud::Update(float Dt, const FBSPvpMatch& Match, const TArray<FBSPvpEv
 	bBossTouched = Match.BossDamage(Team) + Match.BossDamage(Foe) > 0.f;
 	Rancune = Match.RancuneOf(Team);
 	MenuKey = Frame.MenuKey;
-	SendKey = Tr(Frame.bPad ? TEXT("pvp.key.pad_send") : TEXT("pvp.key.kb_send"));
+	SendKey = !Frame.SendKey.IsEmpty() ? Frame.SendKey : Tr(Frame.bPad ? TEXT("pvp.key.pad_send") : TEXT("pvp.key.kb_send"));
 	SkillsRect = Frame.SkillsRect;
 	VitalsRect = Frame.VitalsRect;
 	bFanalWay = Frame.bFanalWay;

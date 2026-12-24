@@ -55,6 +55,27 @@ Private/Waves/BSWaveTables.cpp
 Private/Waves/BSWaveCompose.cpp
 Private/Waves/BSWaveSchedule.cpp
 Private/Waves/BSWavePlacer.cpp
+# Suivent la liste du module pvp
+Private/Arena/BSArenaSpace.cpp
+Private/Arena/BSFonderieKit.cpp
+Private/Core/BSSaveJson.cpp
+Private/Core/BSSettingsModel.cpp
+Private/Progression/BSItemCatalog.cpp
+Private/Progression/BSWallet.cpp
+Private/Items/BSItemStatMap.cpp
+Private/Items/BSItemBudget.cpp
+Private/Items/BSUniqueGenerator.cpp
+Private/Items/BSTransformations.cpp
+Private/Items/BSEnchantments.cpp
+Private/Items/BSHeroInventory.cpp
+Private/Items/BSWeaponForge.cpp
+Private/Items/BSItemEffects.cpp
+Private/Items/BSItemsData.cpp
+Private/Hub/BSForgeSheetModel.cpp
+Private/Hub/BSForgeSession.cpp
+Private/PvP/BSPvpForgeRules.cpp
+Private/PvP/BSPvpForgeSeat.cpp
+Private/PvP/BSPvpForgeBand.cpp
 Private/PvP/BSPvpMirror.cpp
 Private/Net/BSNetWire.cpp
 Private/Net/BSNetConfig.cpp

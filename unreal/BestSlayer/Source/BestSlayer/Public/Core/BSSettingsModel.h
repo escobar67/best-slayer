@@ -229,7 +229,7 @@ namespace BSSettingsModel
 	BESTSLAYER_API std::string Canonical(const std::string& Key);
 	/** Touche connue et libre : ni réservée (Échap, F11, Start), ni mouvement de souris. */
 	BESTSLAYER_API bool IsBindable(const std::string& Key);
-	/** Faux : la molette, qui ne se tient pas, pour une action qui se tient (se déplacer, tourner la caméra, fiche, relance). */
+	/** Faux : la molette, qui ne se tient pas, pour une action qui se tient (se déplacer, tourner la caméra, fiche, relance, interagir : forger se tient). */
 	BESTSLAYER_API bool CanServe(const std::string& Action, const std::string& Key);
 	/** « Gamepad_LeftStick_Up » → stick « Gamepad_Left2D » et sens Up. Faux si la touche n'est pas un sens de stick. */
 	BESTSLAYER_API bool StickSideOf(const std::string& Key, std::string& Stick, EBSMapKind& Side);

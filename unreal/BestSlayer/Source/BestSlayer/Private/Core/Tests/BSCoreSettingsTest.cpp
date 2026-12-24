@@ -169,6 +169,33 @@ BS_TEST(FBSCoreBindFile, "BestSlayer.Core.Touches.Fichier")
 	const FBSBindings Doubles = BSSettingsModel::ReadBindings(Saved);
 	BS_TRUE("doublon : clavier au départ", Doubles.Get("attack", KbSlot) == "LeftMouseButton" && Doubles.Get("jump", KbSlot) == "SpaceBar");
 	BS_TRUE("manette gardée", Doubles.Get("jump", PadSlot) == "Gamepad_DPad_Up");
+	// Réglage d'avant : interagir sur la molette. Il reprend F, ou la touche laissée par l'action qui a pris F
+	BSSaveJson::Parse(R"({"interact":{"kb":"MouseScrollUp"},"attack":{"kb":"J"}})", Saved);
+	const FBSBindings Wheel = BSSettingsModel::ReadBindings(Saved);
+	BS_TRUE("interagir se tient de nouveau, le reste est gardé", Wheel.Get("interact", KbSlot) == "F" && Wheel.Get("attack", KbSlot) == "J");
+	BSSaveJson::Parse(R"({"interact":{"kb":"MouseScrollUp"},"skill":{"kb":"F"}})", Saved);
+	const FBSBindings Swapped = BSSettingsModel::ReadBindings(Saved);
+	BS_TRUE("F déjà prise : touche libérée", Swapped.Get("skill", KbSlot) == "F" && Swapped.Get("interact", KbSlot) == "RightMouseButton");
+	// Le vrai fichier d'alors : l'échange avait donné F à une carte
+	for (const char* Offer : {"offer_prev", "offer_next"})
+	{
+		B = BSSettingsModel::DefaultBindings();
+		std::swap(B.Keys["interact"].Keyboard, B.Keys[Offer].Keyboard);
+		BS_TRUE("échange défait", BSSettingsModel::ReadBindings(BSSettingsModel::WriteBindings(B)) == BSSettingsModel::DefaultBindings());
+	}
+	// Une autre action a pris F depuis, et l'attaque la molette : interagir garde une touche
+	B = BSSettingsModel::DefaultBindings();
+	B.Keys["attack"].Keyboard = "MouseScrollUp";
+	B.Keys["offer_prev"].Keyboard = "LeftMouseButton";
+	BSSettingsModel::Assign(B, "attack", "F");
+	FBSBindings Look = BSSettingsModel::DefaultBindings();
+	BSSettingsModel::Assign(Look, "look_left", "F");
+	BS_TRUE("F prise par une action sans touche : une voisine", Look.Get("look_left", KbSlot) == "F" && Look.Get("interact", KbSlot) == "H"
+		&& BSSettingsModel::ReadBindings(BSSettingsModel::WriteBindings(Look)) == Look);
+	FBSSaveValue Without = BSSettingsModel::WriteBindings(Look);
+	Without.Remove("interact");
+	BS_TRUE("même chose à la relecture", BSSettingsModel::ReadBindings(Without).Get("interact", KbSlot) == "H");
+	BS_TRUE("jamais sans touche", B.Get("attack", KbSlot) == "F" && B.Get("interact", KbSlot) == "H" && BSSettingsModel::FindConflict(B, "interact", "H").empty());
 
 	// Fichier d'une version plus ancienne : l'action qui lui manque ne défait aucun choix
 	B = BSSettingsModel::DefaultBindings();
@@ -282,6 +309,7 @@ BS_TEST(FBSCoreClearAndWheel, "BestSlayer.Core.Touches.ViderEtMolette")
 	Session.Cancel();
 	Session.Begin("attack", EBSBindSlot::Keyboard);
 	Session.Press("MouseScrollUp", FBSKeyLayout());
+	BS_FALSE("ni pour interagir : forger se tient", BSSettingsModel::CanServe("interact", "MouseScrollUp") || BSSettingsModel::CanServe("interact", "MouseScrollDown"));
 	BS_TRUE("acceptée pour un coup", Store.GetBindings().Get("attack", EBSBindSlot::Keyboard) == "MouseScrollUp");
 	// L'échange ne la glisse pas non plus sous une action à tenir
 	BS_EQ("annoncé", static_cast<int32>(BSSettingsModel::LeftWithout(Store.GetBindings(), "attack", "Tab").size()), 1);
@@ -495,10 +523,15 @@ BS_TEST(FBSCoreRebind, "BestSlayer.Core.Touches.Capture")
 	S.Press("Gamepad_Special_Right", Fr);
 	BS_TRUE("Start annule à la manette", S.GetState() == EState::Cancelled);
 
-	// La caméra n'a pas de touche au clavier : lui donner Interagir laisserait l'action sans rien, et l'écran le dit
+	// La caméra n'a pas de touche au clavier : lui donner la fiche laisserait l'action sans rien, et l'écran le dit
+	S.Begin("look_left", KbSlot);
+	S.Press("Tab", Fr);
+	BS_TRUE("perte annoncée", S.GetState() == EState::AskSwap && S.GetMessage().Contains(FString(TEXT("Plus aucune touche pour : Fiche"))));
+	S.Answer(false);
+	// Interagir, lui, prend une touche voisine : la forge reste achetable
 	S.Begin("look_left", KbSlot);
 	S.Press("F", Fr);
-	BS_TRUE("perte annoncée", S.GetState() == EState::AskSwap && S.GetMessage().Contains(FString(TEXT("Plus aucune touche pour : Interagir"))));
+	BS_TRUE("question, sans perte", S.GetState() == EState::AskSwap && !S.GetMessage().Contains(FString(TEXT("Plus aucune touche"))));
 	S.Answer(false);
 	// Le signal d'équipe a sa ligne : sa touche ne part pas sans question, et se change
 	S.Begin("jump", KbSlot);

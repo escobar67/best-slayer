@@ -556,10 +556,10 @@ void FBSNetReplica::PlayHero(FHero& H, double T)
 	PlayFrames(H, T);
 }
 
-FVector FBSNetReplica::VelocityFrom(bool bPlaced, const FVector& Before, const FVector& Now, float DeltaSeconds) const
+FVector FBSNetReplica::VelocityFrom(bool bPlaced, const FVector& Before, const FVector& Now, float DeltaSeconds, float SnapM) const
 {
 	const FVector Step = Now - Before;
-	return bPlaced && Step.Size() < static_cast<double>(Config.ReplicaSnapM)
+	return bPlaced && Step.Size() < static_cast<double>(SnapM)
 		? Step * (1.0 / FMath::Max(static_cast<double>(DeltaSeconds), 0.0001)) : FVector::ZeroVector;
 }
 
@@ -585,9 +585,9 @@ void FBSNetReplica::Advance(float DeltaSeconds, int64 NowMs)
 		Counters.StallTicks += bStarved ? 1 : 0;
 		Counters.Stalls += bStarved && !H.bStarved ? 1 : 0;
 		H.bStarved = bStarved;
-		if (H.Buffer.Sample(T, Pos, Yaw))
+		if (H.Buffer.Sample(T, Pos, Yaw, Config.ReplicaSnapM))
 		{
-			const FVector Vel = VelocityFrom(H.bPlaced, H.Shown, Pos, DeltaSeconds);
+			const FVector Vel = VelocityFrom(H.bPlaced, H.Shown, Pos, DeltaSeconds, Config.ReplicaSnapM);
 			H.Shown = Pos;
 			H.bPlaced = true;
 			View.PlaceHero(H.Slot, Pos, Yaw, Vel);
@@ -597,9 +597,9 @@ void FBSNetReplica::Advance(float DeltaSeconds, int64 NowMs)
 	ShowLate(T);
 	for (FEntity& E : Entities)
 	{
-		if (E.bEnemy && (!E.bDead || E.bFalling) && E.Buffer.Sample(T, Pos, Yaw))
+		if (E.bEnemy && (!E.bDead || E.bFalling) && E.Buffer.Sample(T, Pos, Yaw, Config.EnemySnapM))
 		{
-			const FVector Vel = VelocityFrom(E.bPlaced, E.Shown, Pos, DeltaSeconds);
+			const FVector Vel = VelocityFrom(E.bPlaced, E.Shown, Pos, DeltaSeconds, Config.EnemySnapM * FMath::Max(DeltaSeconds * static_cast<float>(FBSNetConfig::TickHz), 1.f));
 			E.Shown = Pos;
 			E.bPlaced = true;
 			View.PlaceReplica(E.Id, Pos, Yaw, Vel);

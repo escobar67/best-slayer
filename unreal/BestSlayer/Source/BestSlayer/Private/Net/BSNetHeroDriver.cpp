@@ -91,6 +91,7 @@ bool FBSNetHeroDriver::Take(ACharacter& Body)
 	StaggerLeft = 0;
 	bWasStaggered = false;
 	bStaggerPending = false;
+	Echo.Reset();
 	GaugeHold = FBSNetPuppetGauge();
 	return true;
 }
@@ -157,7 +158,12 @@ bool FBSNetHeroDriver::IsHurt() const
 	return C && C->HurtIframesLeft() > 0;
 }
 
-bool FBSNetHeroDriver::IsReacting() const { return StaggerLeft > 0 || IsHurt(); }
+int32 FBSNetHeroDriver::HurtGuardTicks() const
+{
+	if (const FBSHeroBody* B = RosterBody()) { return B->GetConfig().HurtIframesTicks; }
+	const FBSHeroCombat* C = Combat();
+	return C ? C->GetConfig().HurtIframesTicks : 0;
+}
 
 bool FBSNetHeroDriver::IsDashingNow() const
 {
@@ -261,6 +267,7 @@ void FBSNetHeroDriver::Play(const FBSNetInputFrame& Frame, FBSNetPredictedStep* 
 		R->PressUltimate();
 	}
 	GaugeHold.Step();
+	Echo.Step();
 
 	Spot.Before = Body->GetActorLocation();
 	const FVector FeetBefore = FeetCm();
@@ -334,6 +341,7 @@ void FBSNetHeroDriver::Respawn(const FVector& FeetAt, float ProtectionS, float H
 	StaggerLeft = 0;
 	bWasStaggered = false;
 	bStaggerPending = false;
+	Echo.Reset();
 }
 
 void FBSNetHeroDriver::Rest()
@@ -416,8 +424,19 @@ bool FBSNetHeroDriver::IsDead() const
 
 void FBSNetHeroDriver::SetStagger(int32 Ticks)
 {
-	// Pendant la protection qui suit un coup, c'est le même coup que l'hôte raconte encore
-	bStaggerPending = Ticks > 0 && !IsHurt() && !IsDead();
+	// Un seul départ par coup : les accusés suivants racontent encore le même
+	bStaggerPending = Ticks > 0 && bPlaysStagger && !IsDead();
+	bPlaysStagger = false;
+}
+
+void FBSNetHeroDriver::HearStagger(int32 Ticks, bool bSpent)
+{
+	const bool bNew = Echo.Hear(Ticks > 0, HurtGuardTicks()) && !IsDead();
+	bPlaysStagger = bNew && !bSpent && !IsHurt();
+	if (!bNew || bPlaysStagger || !Rig.IsValid()) { return; }
+	const UCharacterMovementComponent* Cmc = Move.Get();
+	const FVector Push = Cmc ? FVector(Cmc->Velocity.X, Cmc->Velocity.Y, 0.0) : FVector::ZeroVector;
+	Rig->TellHurt(FeetCm() - Push.GetSafeNormal() * BSNetSpace::CmPerM);
 }
 
 void FBSNetHeroDriver::TakeHostHit(float Damage, bool bSoft, const FVector& Push)

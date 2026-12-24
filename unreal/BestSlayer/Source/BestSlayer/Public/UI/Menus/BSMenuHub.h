@@ -26,10 +26,14 @@ struct FBSMenuHubLabel
 	FBSMenuPoint Anchor;
 	/** Faux : derrière la caméra. */
 	bool bInFront = false;
+	/** Hors du cadre : ne peut pas être la station où l'on va, même si c'est la plus proche. */
+	bool bOffScreen = false;
 	/** Station à portée : la touche s'affiche devant le nom. */
 	bool bInside = false;
 	/** Éloignement du héros (m) : une station lointaine s'efface un peu. */
 	float Distance = 0.f;
+	/** Profondeur devant la caméra (m), qui dit sa taille à l'écran ; 0 : inconnue, l'éloignement la remplace. */
+	float Depth = 0.f;
 	/** Le mannequin, et non une station. */
 	bool bTarget = false;
 	FBSMenuColor Tint;
@@ -102,6 +106,9 @@ namespace BSMenuHub
 	inline constexpr float TargetNearM = 6.f;
 	/** Une autre station que la plus proche n'est nommée que de loin (m). */
 	inline constexpr float FarNameM = 9.f;
+	/** Demi-corps du mannequin vu à 1 m (px du canevas), et distance de côté sur laquelle un nom de station monte par-dessus lui. */
+	inline constexpr float BodyPxAtOneM = 820.f;
+	inline constexpr float LiftEasePx = 220.f;
 	inline constexpr float DummyX = -9.f;
 	inline constexpr float DummyZ = -5.f;
 	inline constexpr float SpawnX = 0.f;
@@ -114,9 +121,11 @@ namespace BSMenuHub
 	BESTSLAYER_API FBSMenuPoint ClampCenter(const FBSMenuPoint& Center, const FBSMenuPoint& Half, float ScreenW, float ScreenH, float Margin);
 	/** De combien monter R pour qu'il ne touche aucun des autres rectangles (écart Gap). */
 	BESTSLAYER_API float LiftToClear(const FBSMenuRect& R, const TArray<FBSMenuRect>& Others, float Gap);
+	/** De combien monter le nom d'une station (rectangle R) pour passer au-dessus du mannequin et de son nom (Name). Continu : zéro loin de lui. */
+	BESTSLAYER_API float LiftOverTarget(const FBSMenuRect& R, const FBSMenuRect& Name, const FBSMenuHubLabel& Target);
 	/**
-	 * Noms à montrer, dans l'ordre où les poser (rangs dans Labels) : aucun pendant l'atelier ; près du mannequin, lui seul ;
-	 * dans une station, elle seule ; sinon la plus proche d'abord, puis les lointaines.
+	 * Noms à montrer, dans l'ordre où les poser (rangs dans Labels) : aucun pendant l'atelier ; près du mannequin, lui puis la
+	 * station où l'on va ; dans une station, elle seule ; sinon la plus proche d'abord, puis les lointaines.
 	 */
 	BESTSLAYER_API TArray<int32> NamesToShow(const TArray<FBSMenuHubLabel>& Labels, bool bTraining);
 	/** Objectif de l'atelier avec les touches du joueur : « (clic maintenu) » devient « (RT maintenu) » à la manette. */

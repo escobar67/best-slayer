@@ -34,6 +34,7 @@
 #include "UI/Menus/BSMenuSubsystem.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Hub/BSHubNight.h"
+#include "Hub/BSHubTour.h"
 #include "Hub/BSHubWaveFx.h"
 #include "Vfx/BSAaaFlip.h"
 #include "Vfx/BSAaaWorld.h"
@@ -893,6 +894,10 @@ void ABSMenuHubGameMode::StartPlay()
 	// Impacts, chiffres de dégâts et effets des kits : les mêmes que dans une partie
 	World->SpawnActor<ABSCombatFx>(ABSCombatFx::StaticClass(), FTransform::Identity);
 	World->SpawnActor<ABSMatchFx>(ABSMatchFx::StaticClass(), FTransform::Identity);
+	if (ABSHubTour::Requested())
+	{
+		if (ABSHubTour* Tour = World->SpawnActor<ABSHubTour>(ABSHubTour::StaticClass(), FTransform::Identity)) { Tour->Setup(HubActor); }
+	}
 	const IConsoleVariable* Vfx = IConsoleManager::Get().FindConsoleVariable(TEXT("bs.Vfx.World"));
 	if (Vfx == nullptr || Vfx->GetInt() != 0)
 	{

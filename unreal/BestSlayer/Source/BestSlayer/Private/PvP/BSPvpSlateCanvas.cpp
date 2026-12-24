@@ -7,6 +7,7 @@
 #include "Rendering/RenderingCommon.h"
 #include "Rendering/SlateRenderer.h"
 #include "Textures/SlateShaderResource.h"
+#include "UI/Menus/BSMenuTexts.h"
 #include "UI/Menus/BSMenuWidget.h"
 
 namespace BSPvpSlateImpl
@@ -57,7 +58,7 @@ void FBSPvpSlateCanvas::Enter(EKind Kind)
 
 float FBSPvpSlateCanvas::TextWidth(const FString& Text, EBSMenuFont Font, float Px) const
 {
-	return BSPvpSlateImpl::Wide(Text, Font, Px, S);
+	return BSPvpSlateImpl::Wide(BSMenuFormat::Curly(Text), Font, Px, S);
 }
 
 FBSPvpMeasureCanvas::FBSPvpMeasureCanvas(const FGeometry& InGeo)
@@ -68,7 +69,7 @@ FBSPvpMeasureCanvas::FBSPvpMeasureCanvas(const FGeometry& InGeo)
 
 float FBSPvpMeasureCanvas::TextWidth(const FString& Text, EBSMenuFont Font, float Px) const
 {
-	return BSPvpSlateImpl::Wide(Text, Font, Px, S);
+	return BSPvpSlateImpl::Wide(BSMenuFormat::Curly(Text), Font, Px, S);
 }
 
 void FBSPvpSlateCanvas::EmitMesh(const FBSPvpMesh& Mesh)
@@ -97,7 +98,7 @@ void FBSPvpSlateCanvas::EmitText(float X, float BaselineY, const FString& Text, 
 		return;
 	}
 	Enter(EKind::Text);
-	const FText Line = FText::FromString(Text);
+	const FText Line = FText::FromString(BSMenuFormat::Curly(Text));
 	const FSlateFontInfo Info = BSPvpSlateImpl::Font(Font, Px * S, Gap * S);
 	const TSharedRef<FSlateFontMeasure> Meter = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
 	const FVector2f Size = BSHudPaint::Measure(Line, Info) + FVector2f(4.f, 4.f);

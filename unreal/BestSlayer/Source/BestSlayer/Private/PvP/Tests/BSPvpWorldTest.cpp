@@ -13,6 +13,8 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Hero/Breche/BSBrecheComponent.h"
+#include "Hero/Common/BSUltimateGauge.h"
+#include "Match/BSMatchHeroRig.h"
 #include "PvP/BSDebordementLayout.h"
 #include "PvP/BSPvpFanalActor.h"
 #include "PvP/BSPvpHeroes.h"
@@ -176,6 +178,64 @@ bool FBSPvpWorldBlastTest::RunTest(const FString& Parameters)
 	Burst();
 	TestTrue(TEXT("Monstre de vague : les deux sont blessés"),
 		Red->Combat->GetHealth() < Red->Combat->GetMaxHealth() && Blue->Combat->GetHealth() < Blue->Combat->GetMaxHealth());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSPvpWorldShieldTest, "BestSlayer.PvP.World.BouclierPriveDeJauge",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FBSPvpWorldShieldTest::RunTest(const FString& Parameters)
+{
+	/** Bouclier d'objet qui absorbe tout tant qu'il est levé. */
+	struct FWall : public IBSHeroHurtHook
+	{
+		bool bUp = true;
+		virtual float ModifyHeroHurt(const FBSHeroHurtView& Hurt) override { return bUp ? 0.f : Hurt.Damage; }
+	};
+	FWall Wall; // avant le monde : il doit lui survivre
+	BSPvpWorldTest::FScopedDuel Duel;
+	if (!Duel.World)
+	{
+		AddError(TEXT("Monde de test absent"));
+		return false;
+	}
+	ABSPvpFantassin* Red = Duel.Add<ABSPvpFantassin>(FVector(0.0, 150.0, 100.0));
+	ABSPvpFantassin* Blue = Duel.Add<ABSPvpFantassin>(FVector(0.0, -150.0, 100.0));
+	UBSMatchHeroRig* Mine = UBSMatchHeroRig::Of(Red);
+	UBSMatchHeroRig* Theirs = UBSMatchHeroRig::Of(Blue);
+	if (!Mine || !Theirs || !Mine->IsReady() || !Theirs->IsReady() || !Mine->MutableGauge() || !Theirs->MutableGauge())
+	{
+		AddError(TEXT("Héros de test absents ou pas prêts"));
+		return false;
+	}
+	Red->Badge->Team = EBSPvpTeam::Rouge;
+	Blue->Badge->Team = EBSPvpTeam::Bleu;
+	Red->Badge->bDuelOpen = true;
+	Red->Badge->OnDuel.BindLambda([](int32, const FBSPvpDuelHit&)
+	{
+		FBSPvpDuelOutcome Out;
+		Out.Damage = 10.f;
+		Out.Shown = 10;
+		return Out;
+	});
+	Red->Combat->MutableCombat().AddHurtHook(&Wall, 0);
+	FBSHitPacket Blow;
+	Blow.BaseDamage = 10.f;
+	Blow.Source = Blue;
+	const auto Strike = [&]()
+	{
+		Mine->MutableGauge()->SetCharge(0.f);
+		Theirs->MutableGauge()->SetCharge(0.f);
+		Red->Badge->Take(Blow);
+	};
+	const float Full = Mine->GetHealth();
+	Strike();
+	TestEqual(TEXT("Coup absorbé : PV intacts"), Mine->GetHealth(), Full);
+	TestEqual(TEXT("Coup absorbé : jauge de la victime inchangée"), Mine->MutableGauge()->Charge, 0.f);
+	TestTrue(TEXT("L'attaquant est payé quand même"), Theirs->MutableGauge()->Charge > 0.f);
+	Wall.bUp = false;
+	Strike();
+	TestTrue(TEXT("Sans bouclier : blessé, et sa jauge monte"), Mine->GetHealth() < Full && Mine->MutableGauge()->Charge > 0.f);
+	Red->Combat->MutableCombat().RemoveHurtHook(&Wall);
 	return true;
 }
 

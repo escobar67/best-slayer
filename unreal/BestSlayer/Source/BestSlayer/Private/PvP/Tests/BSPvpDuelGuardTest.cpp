@@ -205,4 +205,42 @@ BS_TEST(FBSPvpDuelGaugeTest, "BestSlayer.PvP.DuelJauge")
 	BS_PASS;
 }
 
+BS_TEST(FBSPvpShieldGaugeTest, "BestSlayer.PvP.BouclierEtJauge")
+{
+	using namespace BSPvpDuelGuardUtil;
+	/** Bouclier d'objet : absorbe jusqu'à Ward. */
+	struct FWard : IBSHeroHurtHook
+	{
+		float Ward = 0.f;
+		virtual float ModifyHeroHurt(const FBSHeroHurtView& Hurt) override
+		{
+			const float Held = FMath::Min(Ward, Hurt.Damage);
+			Ward -= Held;
+			return Hurt.Damage - Held;
+		}
+	};
+	FBSHeroBody Body;
+	FBSHeroBodyConfig Cfg;
+	Cfg.MaxHealth = 100.f;
+	Body.Configure(Cfg);
+	FWard Shield;
+	Body.AddHurtHook(&Shield, 0);
+	const auto Hit = [&](float Damage, float Ward)
+	{
+		Shield.Ward = Ward;
+		FBSPvpHurtMeter Meter;
+		Body.AddHurtHook(&Meter, FBSPvpHurtMeter::Order);
+		Body.ReceiveHit(Blow(Damage, 0), FBSHeroHitContext());
+		Body.RemoveHurtHook(&Meter);
+		return Meter.Taken(Damage);
+	};
+	BS_NEAR("tout absorbé : rien pour la jauge", Hit(20.f, 50.f), 0.0, 1e-4);
+	BS_NEAR("PV intacts", Body.GetHealth(), 100.0, 1e-4);
+	BS_NEAR("en partie : le reste seulement", Hit(20.f, 5.f), 15.0, 1e-4);
+	BS_NEAR("sans bouclier : tout", Hit(20.f, 0.f), 20.0, 1e-4);
+	BS_NEAR("le relevé ne change pas les dégâts", Body.GetHealth(), 65.0, 1e-4);
+	BS_NEAR("coup remis à plus tard par le kit : compté en entier", FBSPvpHurtMeter().Taken(12.f), 12.0, 1e-4);
+	BS_PASS;
+}
+
 #endif

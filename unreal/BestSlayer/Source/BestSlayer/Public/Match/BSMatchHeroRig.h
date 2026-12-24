@@ -187,8 +187,8 @@ public:
 	bool WasStruck() const;
 	/** Le dernier coup annoncé par OnHurt a étourdi le héros ; à lire pendant l'annonce. */
 	bool WasStaggered() const { return bLastStaggered; }
-	/** Coup encaissé sans étourdissement, dit par l'hôte : entendu et montré, sans interrompre le geste. */
-	void TellHurt(const FVector& From);
+	/** Coup encaissé sans étourdissement, dit par l'hôte : entendu et montré, sans interrompre le geste. bRumble : la manette le sent. */
+	void TellHurt(const FVector& From, bool bRumble = false);
 	/** Un coup a porté : compté, entendu, senti dans la manette, puis annoncé par OnHit. */
 	void Land(const FBSMatchHit& Hit);
 	/** Compte un coup : total de la partie, et étiquette pour l'écran de fin. */

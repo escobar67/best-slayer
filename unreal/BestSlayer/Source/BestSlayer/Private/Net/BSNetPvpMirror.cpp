@@ -54,7 +54,7 @@ namespace BSNetPvpMirror
 		{
 			W.F32(T.FanalHp);
 			W.F32(T.Weight);
-			W.F32(T.Rancune);
+			W.F32(FMath::Max(T.Rancune, 0.f));
 			W.U8(T.Tier);
 			W.U16(T.Wave);
 			const int32 Lines = FMath::Min(T.Menu.Num(), MenuMax);
@@ -136,7 +136,7 @@ namespace BSNetPvpMirror
 		{
 			T.FanalHp = Num(R, 0.f);
 			T.Weight = Num(R, 0.f);
-			T.Rancune = Num(R);
+			T.Rancune = Num(R, 0.f);
 			T.Tier = Below(R, 2);
 			T.Wave = R.U16();
 			const int32 Lines = Below(R, MenuMax);

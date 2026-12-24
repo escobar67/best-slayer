@@ -165,7 +165,7 @@ private:
 	void ShowLate(double T, int32 OnlyId = 0);
 	void CompareHash();
 	void NotePeriod(int64 Gap);
-	FVector VelocityFrom(bool bPlaced, const FVector& Before, const FVector& Now, float DeltaSeconds) const;
+	FVector VelocityFrom(bool bPlaced, const FVector& Before, const FVector& Now, float DeltaSeconds, float SnapM) const;
 
 	const FBSNetConfig& Config;
 	IBSNetReplicaView& View;

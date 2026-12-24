@@ -8,6 +8,7 @@
 #include "PvP/BSPvpMatchState.h"
 #include "PvP/BSPvpMirror.h"
 #include "PvP/BSPvpWavePacer.h"
+#include "Waves/BSWaveFlow.h"
 
 /** Un héros de la partie, relevé par l'acteur à chaque pas. */
 struct BESTSLAYER_API FBSPvpHero
@@ -48,6 +49,8 @@ struct BESTSLAYER_API FBSPvpMonster
 	float VisualScale = 1.f;
 	float SpawnedAt = 0.f;
 	float RadiusM = 0.5f;
+	/** Temps passé hors de la cour (s). */
+	float OutS = 0.f;
 };
 
 enum class EBSPvpEventType : uint8
@@ -228,6 +231,11 @@ public:
 
 	// Faits du monde
 	void MoveMonster(int32 Id, const FVector2D& At, float RadiusM);
+	/**
+	 * Monstres hors de la cour depuis escape_delay s, donc hors d'atteinte : sans ce filet, ils pèsent sur leur Fanal pour
+	 * rien et leur vague ne finit jamais (`wave_manager.gd > _recover_escaped`). Rend leur nouvelle place, dans leur moitié.
+	 */
+	TArray<FBSWaveTracked> RecoverEscaped(float Dt, const IBSWaveGround& Ground, const TArray<FVector2D>& Hazards);
 	/** Tué ; KillerSlot 0 : sans héros. À appeler avant OnMonsterGone. Vrai s'il était de la partie ; OutZone : la moitié où il était, lue avant qu'il n'en sorte. */
 	bool OnMonsterKilled(int32 Id, int32 KillerSlot, EBSPvpTeam* OutZone = nullptr);
 	/** Sorti sans être tué (Pétard qui explose seul, retrait) : rend sa place, ne rapporte rien. */

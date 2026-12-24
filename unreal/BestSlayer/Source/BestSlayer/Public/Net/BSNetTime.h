@@ -50,8 +50,11 @@ public:
 	static constexpr int32 Keep = 4;
 	/** Ajoute un état ; ignoré s'il n'est pas plus récent. */
 	void Push(int64 Tick, const FVector& Pos, double Yaw);
-	/** État au tick fractionnaire T ; faux si rien n'a été reçu. */
-	bool Sample(double T, FVector& OutPos, double& OutYaw) const;
+	/**
+	 * État au tick fractionnaire T ; faux si rien n'a été reçu. MaxStepM : au-delà de cette distance au sol par tick (m), c'est un saut
+	 * voulu (relève, monstre ramené) : l'ancienne place tient jusqu'à la nouvelle, sans glisser entre les deux. 0 : jamais.
+	 */
+	bool Sample(double T, FVector& OutPos, double& OutYaw, double MaxStepM = 0.0) const;
 	bool IsEmpty() const { return States.Num() == 0; }
 	int64 LatestTick() const { return States.Num() > 0 ? States.Last().Tick : -1; }
 	void Reset() { States.Reset(); }

@@ -855,6 +855,7 @@ namespace BSMenuHubLayoutDetail
 				Q.Disc(W, Shield + FVector(0.05f, 0.01f, 0), 0.17f, 0.1f, 12, EMat::Bronze, 0.f, -Pi * 0.5f + 0.2f);
 				Q.Disc(W, Shield + FVector(-0.02f, 0, 0), 0.61f, 0.04f, 20, EMat::Iron, 0.f, -Pi * 0.5f + 0.2f);
 			}, 11.f);
+		K.Block(Shield, {0.4f, 1.2f, 1.1f});
 		// Une lanterne éclaire l'armoire : sans elle la station disparaît dans la galerie
 		K.LanternPost(W, A + FVector(0.7f, 0, -1.7f), 90.f);
 		K.Warm(A + FVector(2.4f, 2.6f, 1.6f), 4.5f, 9.f, true);
@@ -896,7 +897,9 @@ namespace BSMenuHubLayoutDetail
 		const FFrame East = W.Child(R, 0.f, Pi * 0.5f, 0.f);
 		for (const float S : {-1.f, 1.f})
 		{
-			K.Candelabra(East, {S * 1.75f, 0, 0.1f}, S > 0.f);
+			const FVector Foot(S * 1.75f, 0, 0.1f);
+			K.Candelabra(East, Foot, S > 0.f);
+			K.Block(East.At(Foot + FVector(0, 1.f, 0)), {0.45f, 2.f, 0.45f});
 		}
 		// La stèle se lit de loin : une flamme la prend de face, l'autre côté de l'établi sort de la nuit
 		K.Warm(R + FVector(-2.2f, 2.9f, 0), 6.f, 11.f);

@@ -138,11 +138,8 @@ private:
 		bool bDown = false;
 		float SeenHealth = -1.f;
 		FVector HurtFrom = FVector::ZeroVector;
-		/** Coup franc reçu depuis le dernier relevé : une perte sans lui (brûlure) n'a ni son ni arc chez les invités. */
-		bool bStruck = false;
-		/** Ce coup étourdit un héros qui ne réagissait pas encore : son accusé le lui racontera. */
-		bool bStaggers = false;
-		bool bReacting = false;
+		/** Coups francs reçus depuis le dernier relevé, et qui les racontera à son joueur. */
+		FBSNetHurtTeller Hurt;
 		int32 Kills = 0;
 		int32 Damage = 0;
 		/** Cape du Dernier Souffle : déclenchements déjà annoncés. */

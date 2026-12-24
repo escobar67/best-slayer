@@ -57,6 +57,8 @@ struct BESTSLAYER_API FBSNetConfig
 	/** Force des effets d'un allié (0 à 1) et recul de ses sons (dB, négatif), chez l'hôte comme chez l'invité. */
 	float AllyFxShare = 0.6f;
 	float AllySoundDb = -6.f;
+	/** Monstre ou boss : au-delà de cette distance au sol par tick (m), l'invité le pose d'un coup au lieu de le faire glisser. */
+	float EnemySnapM = 1.f;
 	/** Bornes de quantification des positions (m, repère du protocole). */
 	FVector BoundsMin = FVector(-64.0, -16.0, -64.0);
 	FVector BoundsMax = FVector(64.0, 48.0, 64.0);

@@ -25,6 +25,7 @@ import subprocess
 import sys
 import tempfile
 
+import glb_materials
 from glb_webp_to_png import read_glb
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
@@ -182,8 +183,26 @@ def godot_export(godot, model, folder):
     return out
 
 
+def check_slots(mid, model, glb, errors):
+    """Accessoires propres à Unreal : couleur et lueur passent par une texture (sinon gris argile, ou lueur éteinte car
+    le maître multiplie par une texture noire), sauf emplacements déclarés dans bare_slots."""
+    gltf, _ = read_glb(glb)
+    names = [m.get("name", "") for m in gltf.get("materials", [])]
+    for pattern in model.get("bare_slots", []):
+        if not any(glb_materials.bare_expected({"bare_slots": [pattern]}, n) for n in names):
+            errors.append("{} : bare_slots {} ne désigne aucun emplacement du GLB".format(mid, pattern))
+    for mat in gltf.get("materials", []):
+        name = mat.get("name", "")
+        if "baseColorTexture" not in mat.get("pbrMetallicRoughness", {}) and not glb_materials.bare_expected(model, name):
+            errors.append("{} / {} : pas de texture de couleur, ni de bare_slots qui le dise voulu".format(mid, name))
+        if any(mat.get("emissiveFactor", [])) and "emissiveTexture" not in mat:
+            errors.append("{} / {} : lueur sans texture d'émission, éteinte dans Unreal".format(mid, name))
+
+
 def check_glb(mid, model, glb, errors):
     """Contrôles d'un GLB prêt (dépôt ou export Godot) : pièces, hauteur et pivot, clips, sens."""
+    if model.get("source") == "unreal_props":
+        check_slots(mid, model, glb, errors)
     if model.get("kind") == "static":
         missing = [p for p in model.get("parts", []) if p not in glb_mesh_nodes(glb)]
         if missing:

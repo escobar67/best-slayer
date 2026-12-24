@@ -710,10 +710,11 @@ void UBSMatchHeroRig::NoteHurt(bool bLanded, bool bReadDodge, const AActor* Sour
 	OnStruck.Broadcast(Source ? Source->GetActorLocation() : From);
 }
 
-void UBSMatchHeroRig::TellHurt(const FVector& From)
+void UBSMatchHeroRig::TellHurt(const FVector& From, bool bRumble)
 {
 	StruckAt = GetWorld() ? GetWorld()->GetTimeSeconds() : StruckAt;
 	PlaySound(TEXT("hero.hurt"), GetOwner()->GetActorLocation());
+	if (bRumble) { RumbleBy(FeedbackJson.NumberOr(TEXT("shake.hurt"), 0.f) * FBSHeroCombat::SuperArmorTraumaFactor); }
 	OnHurt.Broadcast(From);
 	OnStruck.Broadcast(From);
 }

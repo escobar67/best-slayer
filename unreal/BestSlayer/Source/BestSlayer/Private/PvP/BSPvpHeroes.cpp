@@ -4,9 +4,13 @@
 
 #include "Combat/BSCombatMath.h"
 #include "Combat/BSEnemyHit.h"
+#include "Combat/BSHeroCombatComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Common/BSUltimateGauge.h"
+#include "Hero/Demain9/BSDemain9KitComponent.h"
+#include "Hero/Severe/BSSevereKitComponent.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchMarker.h"
 #include "PvP/BSPvpCombatRules.h"
@@ -20,6 +24,20 @@ namespace BSPvpHeroesImpl
 	UBSPvpHeroTag* BadgeOf(ACharacter& Hero)
 	{
 		return Hero.CreateDefaultSubobject<UBSPvpHeroTag>(TEXT("Insigne"));
+	}
+
+	/** Branche ou retire le relevé du corps du héros, quel que soit son kit. */
+	void Measure(const AActor& Hero, FBSPvpHurtMeter& Meter, bool bOn)
+	{
+		const auto Set = [&Meter, bOn](auto& Hurtable)
+		{
+			if (bOn) { Hurtable.AddHurtHook(&Meter, FBSPvpHurtMeter::Order); }
+			else { Hurtable.RemoveHurtHook(&Meter); }
+		};
+		if (UBSSevereKitComponent* K = Hero.FindComponentByClass<UBSSevereKitComponent>()) { Set(K->MutableKit().GetBody()); }
+		if (UBSDemain9KitComponent* K = Hero.FindComponentByClass<UBSDemain9KitComponent>()) { Set(K->MutableKit().GetBody()); }
+		if (UBSBrecheComponent* K = Hero.FindComponentByClass<UBSBrecheComponent>()) { Set(K->MutableKit().GetBody()); }
+		if (UBSHeroCombatComponent* K = Hero.FindComponentByClass<UBSHeroCombatComponent>()) { Set(K->MutableCombat()); }
 	}
 
 	bool IsUltimate(const FBSHitPacket& Packet, const FString& Action, const FBSUltimateGauge* Gauge)
@@ -142,14 +160,13 @@ int32 UBSPvpHeroTag::Take(const FBSHitPacket& Packet)
 		return 0;
 	}
 	Guard.Struck(Tick, Rules);
-	// Jauges d'ultime : un point par part de PV max, des deux côtés ; son kit ne compte pas la touche une seconde fois
+	// Jauge de l'attaquant : le coup entier, bouclier compris ; son kit ne compte pas la touche une seconde fois
 	const float MaxHealth = Mine->GetMaxHealth();
 	if (TheirGauge)
 	{
 		if (!Hit.bUltimate) { TheirGauge->Add(BSPvpCombatRules::UltPoints(Outcome.Damage, MaxHealth, Rules.UltShareDealt)); }
 		TheirGauge->SkipNextHit();
 	}
-	if (FBSUltimateGauge* Gauge = Mine->MutableGauge()) { Gauge->Add(BSPvpCombatRules::UltPoints(Outcome.Damage, MaxHealth, Rules.UltShareTaken)); }
 
 	Residue += Outcome.Damage;
 	ResidueBase += Rules.bGuardStockUnscaled ? Raw : Outcome.Damage;
@@ -164,7 +181,12 @@ int32 UBSPvpHeroTag::Take(const FBSHitPacket& Packet)
 		Blow.Knockback = Outcome.bInterrupt ? Outcome.KnockbackMS * 100.f : 0.f;
 		ResidueBase = 0.f;
 		const float Before = Mine->GetHealth();
+		FBSPvpHurtMeter Meter;
+		BSPvpHeroesImpl::Measure(*Hero, Meter, true);
 		Body->ReceiveEnemyHit(Blow);
+		BSPvpHeroesImpl::Measure(*Hero, Meter, false);
+		// Jauge de la victime : seulement ce que ses boucliers d'objets ont laissé passer
+		if (FBSUltimateGauge* Gauge = Mine->MutableGauge()) { Gauge->Add(BSPvpCombatRules::UltPoints(Meter.Taken(Whole), MaxHealth, Rules.UltShareTaken)); }
 		Credit.Struck(Foe->Slot, Before, Mine->GetHealth());
 		if (Whole >= Before && Mine->GetHealth() > 0.f && Mine->GetHealth() < Before) { Guard.Spared(Tick, Rules); }
 	}

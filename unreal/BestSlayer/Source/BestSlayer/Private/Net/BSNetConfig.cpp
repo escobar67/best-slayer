@@ -100,6 +100,8 @@ bool FBSNetConfig::LoadCoop(const FBSFlatJson& Json, TArray<FString>& Errors)
 	JumpOverM = Json.NumberOr(TEXT("jump_over_m"), JumpOverM);
 	AllyFxShare = Json.NumberOr(TEXT("ally_fx_share"), AllyFxShare);
 	AllySoundDb = Json.NumberOr(TEXT("ally_sound_db"), AllySoundDb);
+	EnemySnapM = Json.NumberOr(TEXT("enemy_snap_m"), EnemySnapM);
+	if (EnemySnapM <= 0.f) { Errors.Add(FString(TEXT("coop.json > enemy_snap_m positif attendu"))); }
 	if (GuardHoldMaxMs < static_cast<float>(RewindMaxMs)) { Errors.Add(FString(TEXT("coop.json > guard_hold_max_ms : au moins net.json > rewind_max_ms"))); }
 	if (LateDodgeMs < 0.f || ReturnShelterEveryS < 0.f || JumpOverM <= 0.f) { Errors.Add(FString(TEXT("coop.json > valeurs positives attendues"))); }
 	if (AllyFxShare < 0.f || AllyFxShare > 1.f) { Errors.Add(FString(TEXT("coop.json > ally_fx_share entre 0 et 1"))); }

@@ -31,6 +31,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, ".."))
 import glb_rest_pose  # noqa: E402
 import glb_unskin  # noqa: E402
+import hub_embers  # noqa: E402
 import event_props as ep  # noqa: E402
 from event_props import OUT, REPO, SCANS, be, forge, pbr_bake  # noqa: E402
 from event_props import arch, band, bolt, box, chain, cyl, gear, loft, prism, rbox, rivet_line, sphere, spike, torus  # noqa: E402
@@ -857,7 +858,7 @@ def build_charbon():
 
 
 def build_vasque():
-    """Vasque de l'allée : pied de pierre tourné, coupe de bronze à godrons, braises. Feu à 1,11 m."""
+    """Vasque de l'allée : pied de pierre tourné, coupe de bronze à godrons. Braises : hub_embers.py. Feu à 1,11 m."""
     B = HubProp("vasque", (1.0, 0.50, 0.16))
     B.tex = 1024
     rbox(B, (0.80, 0.80, 0.13), (0, 0, 0.065), "h_pierre", "root", bevel=0.014)
@@ -870,62 +871,11 @@ def build_vasque():
         a = 2 * math.pi * k / 20
         d = Vector((math.cos(a), math.sin(a), 0))
         rod(B, [d * 0.235 + Vector((0, 0, 0.808)), d * 0.352 + Vector((0, 0, 0.862)), d * 0.426 + Vector((0, 0, 0.950)), d * 0.448 + Vector((0, 0, 1.025))], [0.010, 0.018, 0.024, 0.012], "h_bronze", sides=10)
-    lathe(B, (0, 0, 0.96), [(0.40, 0.05), (0.30, 0.085), (0.12, 0.115), (0.002, 0.12)], "glow", sides=40, wobble=0.05, seed=3)
-    rnd = random.Random(9)
-    for i in range(120):
-        a, q = rnd.uniform(0, 6.28), rnd.random() ** 0.52
-        forge.rock(B, rnd.uniform(0.022, 0.056), (math.cos(a) * 0.385 * q, math.sin(a) * 0.385 * q, 1.088 - 0.062 * q * q), "root", seed=i, kind="h_charbon", detail=2, rough=0.45, scale=(1, rnd.uniform(0.7, 1.1), rnd.uniform(0.5, 0.8)))
     return B
 
 
-def burnt_log(B, a, b, r, seed):
-    """Quartier de bûche à demi consumé : section fendue, peau en écailles de charbon, braise au fond des gerçures."""
-    import numpy as np
-    rng = np.random.default_rng(seed)
-    a, b = Vector(a), Vector(b)
-    axis = (b - a).normalized()
-    side = axis.cross(Vector((0, 0, 1))).normalized()
-    top = side.cross(axis)
-    length = (b - a).length
-    n, m = int(length / 0.0075), 44
-    s, w = np.meshgrid(np.linspace(0, 1, n), np.arange(m) * 2 * math.pi / m, indexing="ij")
-    # Dos rond, deux faces fendues à plat ; la pièce s'amincit là où le feu a mangé
-    split = rng.uniform(0, 6.28)
-    base = np.minimum(1.0, 0.70 / np.maximum(0.30, np.cos((w - split + math.pi) % (2 * math.pi) - math.pi)))
-    base = np.minimum(base, 0.62 / np.maximum(0.30, np.cos((w - split - 1.75 + math.pi) % (2 * math.pi) - math.pi)))
-    eaten = 1 - 0.24 * np.exp(-((s - rng.uniform(0.5, 0.8)) / 0.16) ** 2) + 0.05 * np.sin(9 * s + seed)
-    taper = np.clip(np.minimum(s, 1 - s) / 0.05, 0.0, 1.0) ** 0.35
-    # Écailles : cellules un peu allongées dans le fil ; l'écart entre les deux plus proches creuse la gerçure
-    u, v = s * length, w * r
-    seeds = np.stack([rng.uniform(0, length, int(length * r * 6.28 / 0.0011)), rng.uniform(0, 6.28 * r, int(length * r * 6.28 / 0.0011))], 1)
-    round_ = 2 * math.pi * r
-    d = np.sort(np.stack([np.hypot((u - x) * 0.72, (v - y + round_ / 2) % round_ - round_ / 2) for x, y in seeds]), 0)
-    gap = np.clip((d[1] - d[0]) / 0.010, 0, 1)
-    rad = r * base * eaten * taper * (1 - 0.20 * (1 - gap) ** 1.5) + 0.0016 * rng.standard_normal(s.shape)
-    bow = 0.010 * np.sin(3.1 * s + seed)
-    pos = [[a + axis * float(u[i, k]) + side * float(math.cos(w[i, k]) * rad[i, k] + bow[i, k]) + top * float(math.sin(w[i, k]) * rad[i, k]) for k in range(m)] for i in range(n)]
-    under_ = np.sin(w) < 0.15
-    hot = (gap < 0.42) & (under_ | (eaten < 0.86)) & (s > 0.08) & (s < 0.92)
-    for kind, want in (("h_charbon", False), ("glow", True)):
-        bm = bmesh.new()
-        made = {}
-        def vert(i, k):
-            k %= m
-            if (i, k) not in made:
-                made[(i, k)] = bm.verts.new(pos[i][k])
-            return made[(i, k)]
-        for i in range(n - 1):
-            for k in range(m):
-                if bool(hot[i, k]) == want:
-                    bm.faces.new((vert(i, k), vert(i, k + 1), vert(i + 1, k + 1), vert(i + 1, k)))
-        if not want:
-            bm.faces.new([vert(0, k) for k in reversed(range(m))])
-            bm.faces.new([vert(n - 1, k) for k in range(m)])
-        B.add_bm(bm, kind, "root", 0.0, recalc=False, smooth=True)
-
-
 def build_foyer():
-    """Lit du feu de forge : grille basse, charbon en dôme qui rougeoie par le dessous, bûches en écailles, gerçures rouges. Feu à 0,11 m."""
+    """Grille basse et chenets du feu de forge. Charbons et bûches : hub_embers.py. Feu à 0,11 m."""
     B = HubProp("foyer", (1.0, 0.50, 0.16))
     B.tex = 1024
     for y in (-0.41, 0.41):
@@ -938,15 +888,6 @@ def build_foyer():
         lathe(B, (sx * 0.62, -0.41, 0.295), [(0.014, 0), (0.030, 0.012), (0.034, 0.030), (0.022, 0.052), (0.003, 0.060)], "h_bronze", sides=24, res=2)
     for i in range(13):
         rod(B, [(-0.66 + 0.11 * i, -0.40, 0.045), (-0.66 + 0.11 * i, 0.40, 0.045)], 0.010, sides=8, res=1)
-    lathe(B, (0, 0, 0.0), [(0.62, 0.035), (0.55, 0.065), (0.34, 0.098), (0.12, 0.112), (0.002, 0.115)], "glow", sides=48, depth=0.56, wobble=0.06, seed=6)
-    rnd = random.Random(31)
-    for i in range(125):
-        a, q = rnd.uniform(0, 6.28), rnd.random() ** 0.5
-        forge.rock(B, rnd.uniform(0.030, 0.066), (math.cos(a) * 0.66 * q, math.sin(a) * 0.37 * q, 0.125 - 0.085 * q ** 2.2), "root", seed=100 + i, kind="h_charbon", detail=2, rough=0.55,
-                   scale=(1, rnd.uniform(0.7, 1.1), rnd.uniform(0.5, 0.85)))
-    burnt_log(B, (-0.47, -0.19, 0.135), (0.30, 0.09, 0.205), 0.062, 3)
-    burnt_log(B, (0.50, -0.15, 0.140), (-0.16, 0.13, 0.260), 0.055, 8)
-    burnt_log(B, (-0.34, 0.24, 0.135), (0.40, 0.21, 0.180), 0.052, 13)
     return B
 
 
@@ -1216,12 +1157,17 @@ def ember_png(size=256, cells=46):
     heat = 0.10 + 0.22 * np.clip(1 - d[0] * 7, 0, 1) + 0.9 * gap
     rgb = np.stack([heat, heat ** 1.25, heat ** 1.7], -1)
     raw = (np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8)
-    rows = b"".join(b"\0" + r.tobytes() for r in raw)
+    return png(b"".join(b"\0" + r.tobytes() for r in raw), size)
+
+
+def png(rows, size):
+    """PNG carré 8 bits RVB ; rows = lignes précédées de leur filtre (une seule ligne : répétée)."""
+    rows = rows if len(rows) == size * (size * 3 + 1) else rows * size
     chunk = lambda k, x: struct.pack(">I", len(x)) + k + x + struct.pack(">I", zlib.crc32(k + x))
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b"")
 
 
-def put_image(glb, data, name):
+def put_image(glb, data, name, mime="image/png"):
     """Ajoute une image au GLB et rend l'indice de sa texture."""
     while len(glb.bin) % 4:
         glb.bin.append(0)
@@ -1229,34 +1175,48 @@ def put_image(glb, data, name):
     g["bufferViews"].append({"buffer": 0, "byteOffset": len(glb.bin), "byteLength": len(data)})
     glb.bin += data
     g.setdefault("samplers", []).append({"wrapS": 10497, "wrapT": 10497})
-    g.setdefault("images", []).append({"bufferView": len(g["bufferViews"]) - 1, "mimeType": "image/png", "name": name})
-    g.setdefault("textures", []).append({"source": len(g["images"]) - 1, "sampler": len(g["samplers"]) - 1})
+    g.setdefault("images", []).append({"bufferView": len(g["bufferViews"]) - 1, "mimeType": mime, "name": name})
+    at = len(g["images"]) - 1
+    entry = {"extensions": {"EXT_texture_webp": {"source": at}}} if mime == "image/webp" else {"source": at}
+    g.setdefault("textures", []).append({**entry, "sampler": len(g["samplers"]) - 1})
     return len(g["textures"]) - 1
 
 
+def put_embers(glb, key, bed):
+    """Charbons, lit et bûches de hub_embers.py : une surface de plus dans le maillage, avec ses trois cartes."""
+    tex = {k: {"index": put_image(glb, data, "{}_{}".format(key, k), "image/webp")} for k, data in bed.images().items()}
+    glb.gltf["materials"].append({
+        "name": key[4:] + "_lueur", "pbrMetallicRoughness": {"baseColorTexture": tex["charbon"], "metallicFactor": 0.0, "roughnessFactor": 0.88},
+        "normalTexture": tex["braise_normal"], "emissiveTexture": tex["braise"], "emissiveFactor": [1.0, 1.0, 1.0]})
+    pos, nor, uv, tri = bed.mesh()
+    glb.gltf["meshes"][0]["primitives"].append({
+        "attributes": {"POSITION": glb.add(pos.tolist(), "VEC3", with_bounds=True), "NORMAL": glb.add(nor.tolist(), "VEC3"), "TEXCOORD_0": glb.add(uv.tolist(), "VEC2")},
+        "indices": glb.add([(int(i),) for i in tri], "SCALAR", glb_rest_pose.USHORT), "material": len(glb.gltf["materials"]) - 1})
+
+
 def make_static(path):
-    """Sans squelette (sinon Unreal en fait un SkeletalMesh), et braise sombre sous sa lueur : claire, elle blanchit au feu."""
+    """Sans squelette (sinon Unreal en fait un SkeletalMesh), braises posées, et fer sombre sous sa lueur : clair, il blanchit au feu."""
     glb = glb_rest_pose.Glb(*glb_rest_pose.read_glb(path))
     glb_unskin.unskin(glb)
     key = os.path.splitext(os.path.basename(path))[0]
     for i, m in enumerate(glb.gltf["materials"]):
         if m["name"].endswith("_lueur"):
-            m["pbrMetallicRoughness"].update(baseColorFactor=[0.03, 0.02, 0.015, 1], roughnessFactor=0.9)
-            # Rouge braise pour les lits de charbon, orange clair pour le fer sorti du feu : plus fort, tout vire au rose
-            bed = "vasque" in m["name"] or "foyer" in m["name"]
+            # Le maître d'Unreal multiplie couleur et lueur par leurs textures (noire par défaut) : blanches ici, jamais absentes
+            white = {"index": put_image(glb, png(b"\0" + b"\xff" * 12, 4), key + "_blanc")}
+            m["pbrMetallicRoughness"].update(baseColorFactor=[0.03, 0.02, 0.015, 1], roughnessFactor=0.9, baseColorTexture=white)
             if "stele" in m["name"]:   # cœur de l'étoile : lueur froide des Astres
-                m["emissiveFactor"], m["extensions"] = [0.16, 0.42, 0.50], {}
-                continue
-            m["emissiveFactor"] = [1.0, 0.25, 0.010]
-            m["extensions"] = {"KHR_materials_emissive_strength": {"emissiveStrength": 0.70 if bed else 1.0}}
-            m["emissiveTexture"] = {"index": put_image(glb, ember_png(), key + "_braise")}
-            # UV refaites à plat, en mètres : 1 carreau de braise = 45 cm (18 cm sur le fer)
-            tile = 0.45 if bed else 0.18
+                m["emissiveFactor"], m["extensions"], m["emissiveTexture"] = [0.16, 0.42, 0.50], {}, white
+            else:   # fer sorti du feu : orange clair
+                m["emissiveFactor"], m["extensions"] = [1.0, 0.25, 0.010], {}
+                m["emissiveTexture"] = {"index": put_image(glb, ember_png(), key + "_braise")}
+            # UV refaites à plat, en mètres : 1 carreau de braise = 18 cm
             for mesh in glb.gltf["meshes"]:
                 for p in mesh["primitives"]:
                     if p.get("material") == i:
                         at = glb.read(p["attributes"]["POSITION"])
-                        p["attributes"]["TEXCOORD_0"] = glb.add([(x / tile, z / tile) for x, _, z in at], "VEC2")
+                        p["attributes"]["TEXCOORD_0"] = glb.add([(x / 0.18, z / 0.18) for x, _, z in at], "VEC2")
+    if key[4:] in hub_embers.BEDS:
+        put_embers(glb, key, hub_embers.BEDS[key[4:]]())
     glb.write(path)
 
 

@@ -5,8 +5,11 @@
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
 #include "../../PvP/Tests/BSPvpMatchUtil.h"
+#include "BSNetTestKit.h"
 #include "Net/BSNetConfig.h"
 #include "Net/BSNetEvents.h"
+#include "Net/BSNetHurtTale.h"
+#include "Net/BSNetTime.h"
 #include "Net/BSNetPvp.h"
 #include "Net/BSNetPvpMirror.h"
 #include "Net/BSNetWire.h"
@@ -220,6 +223,129 @@ BS_TEST(FBSNetDuelPlainHit, "BestSlayer.NetDuel.PlainHitSaysSo")
 	{
 		BS_EQ("même nature", Heard.Hits[I].Flags & (FBSNetHit::Plain | FBSNetHit::Soft), Sent.Hits[I].Flags & (FBSNetHit::Plain | FBSNetHit::Soft));
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSNetDuelOneReaction, "BestSlayer.NetDuel.OneReactionPerHit")
+{
+	// Un coup entre héros ne protège pas l'hôte : trois étourdissements rapprochés, un coup léger, puis un dernier au calme
+	constexpr int32 Guard = 36;
+	constexpr int32 Stun = 15;
+	struct FBlow { int32 Tick; bool bStaggers; };
+	const TArray<FBlow> Blows = { {10, true}, {28, true}, {34, false}, {44, true}, {50, true}, {90, true}, {200, false}, {300, true} };
+	for (const int32 Away : { 2, 6, 14, 20 })   // aller-retour en ticks ; à 20, l'étourdissement est fini quand il est raconté
+	{
+		FBSNetHurtTeller Host;
+		FBSNetHurtEcho Guest;
+		TArray<int32> Stagger;
+		TArray<int32> Plain;
+		int32 Left = 0;
+		int32 Heard = 0;
+		int32 Reactions = 0;
+		for (int32 T = 0; T < 400; ++T)
+		{
+			Left = FMath::Max(Left - 1, 0);
+			for (const FBlow& B : Blows)
+			{
+				if (B.Tick != T) { continue; }
+				Host.Strike(B.bStaggers);
+				if (B.bStaggers) { Left = Stun; }
+			}
+			Plain.Add(Host.IsPlain() ? 1 : 0);
+			Stagger.Add(Left);
+			Host.EndTick(Guard, Left > 0);
+			if (T < Away) { continue; }
+			Guest.Step();
+			Heard += Plain[T - Away];
+			if (Guest.Hear(Stagger[T - Away] > 0, Guard))
+			{
+				++Heard;
+				Reactions += Stagger[T - Away] - Away > 0 ? 1 : 0;
+			}
+		}
+		BS_EQ("une réaction par coup, ni plus ni moins", Heard, Blows.Num());
+		BS_EQ("à fort délai, le bruit seul", Reactions, Away < Stun ? 3 : 0);
+	}
+	FBSNetHurtTeller Burn;
+	Burn.EndTick(Guard, false);
+	BS_FALSE("une brûlure ne se raconte pas", Burn.WasStruck() || Burn.IsPlain());
+	BS_PASS;
+}
+
+BS_TEST(FBSNetDuelBroughtBack, "BestSlayer.NetDuel.BroughtBackWithoutGliding")
+{
+	const FBSNetConfig& Config = BSNetTestKit::Config();
+	FBSNetInterpolation Foe;
+	Foe.Push(10, FVector(40.0, 0.0, 0.0), 0.0);
+	Foe.Push(12, FVector(40.4, 0.0, 0.0), 0.0);
+	Foe.Push(14, FVector(35.0, 0.0, 0.0), 0.0);   // ramené dans la cour
+	Foe.Push(16, FVector(35.0, 9.0, 0.0), 0.0);   // chute d'un boss : elle, se voit
+	FVector At = FVector::ZeroVector;
+	double Yaw = 0.0;
+	Foe.Sample(11.0, At, Yaw, Config.EnemySnapM);
+	BS_NEAR("la marche glisse", At.X, 40.2, 0.001);
+	Foe.Sample(13.9, At, Yaw, Config.EnemySnapM);
+	BS_NEAR("il tient sa place", At.X, 40.4, 0.001);
+	Foe.Sample(14.0, At, Yaw, Config.EnemySnapM);
+	BS_NEAR("puis il est au bon endroit", At.X, 35.0, 0.001);
+	Foe.Sample(15.0, At, Yaw, Config.EnemySnapM);
+	BS_NEAR("une chute glisse", At.Y, 4.5, 0.001);
+	BS_PASS;
+}
+
+BS_TEST(FBSNetDuelRancuneGain, "BestSlayer.NetDuel.GuestSeesEachRancuneGain")
+{
+	using namespace BSNetDuelTests;
+	FBSPvpMatch Host(Setup(200.f));
+	FBSPvpMatch Guest(Setup(200.f));
+	FBSPvpMirrorState Told = Host.ReadMirror(1);
+	int64 Tick = 1;
+	// Total de l'équipe rouge vu dans chaque état, et hausse que l'invité doit annoncer (0 : rien)
+	struct FStep { float Total; float Gain; };
+	for (const FStep& Step : TArray<FStep>{ {50.f, 0.f}, {53.f, 3.f}, {53.f, 0.f}, {20.f, 0.f}, {24.5f, 4.5f} })
+	{
+		Told.Tick = ++Tick;
+		Told.Teams[0].Rancune = Step.Total;
+		Guest.FollowMirror(Told);
+		float Gain = 0.f;
+		int32 Count = 0;
+		for (const FBSPvpEvent& E : Guest.TakeEvents())
+		{
+			if (E.Type != EBSPvpEventType::RancuneGained) { continue; }
+			++Count;
+			Gain += E.Team == EBSPvpTeam::Rouge ? E.Amount : -100.f;
+		}
+		BS_EQ("une annonce par hausse", Count, Step.Gain > 0.f ? 1 : 0);
+		BS_NEAR("montant", Gain, Step.Gain, 0.001);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSNetDuelDamaged, "BestSlayer.NetDuel.DamagedStateIsHarmless")
+{
+	using namespace BSNetDuelTests;
+	FOnline Net(Setup(200.f));
+	Net.Run(30.f);
+	const TArray<uint8> Good = BSNetPvpMirror::Encode(Net.Host.Match.ReadMirror(Net.Tick));
+	uint32 Noise = 12345u;   // suite fixe : le même essai à chaque passage
+	const auto Next = [&Noise]() { Noise = Noise * 1664525u + 1013904223u; return Noise >> 8; };
+	int32 Refused = 0;
+	int32 Wrong = 0;
+	for (int32 Try = 0; Try < 5000; ++Try)
+	{
+		TArray<uint8> Bad = Good;
+		const int32 Hits = 1 + static_cast<int32>(Next() % 4u);
+		for (int32 K = 0; K < Hits; ++K) { Bad[static_cast<int32>(Next() % static_cast<uint32>(Bad.Num()))] = static_cast<uint8>(Next() & 255u); }
+		FBSPvpMirrorState Read;
+		if (!BSNetPvpMirror::Decode(Bad, Read)) { ++Refused; continue; }
+		for (const FBSPvpMirrorState::FTeam& T : Read.Teams)
+		{
+			Wrong += T.FanalHp >= 0.f && T.FanalHp < 1e9f && T.Rancune >= 0.f && T.Rancune < 1e9f && T.Menu.Num() <= 64 ? 0 : 1;
+		}
+		Net.Guest.FollowMirror(Read);   // rien ne casse, même avec des valeurs fausses mais bornées
+	}
+	BS_TRUE("des paquets abîmés refusés", Refused > 0);
+	BS_EQ("aucun paquet accepté hors bornes", Wrong, 0);
 	BS_PASS;
 }
 
