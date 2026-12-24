@@ -16,8 +16,9 @@ void FBSClipAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSecon
 	{
 		// Avant la copie : la place du corps et sa vitesse sont celles de cette image, sinon les pieds tenus traînent d'une image
 		FBSBodyDriver& Body = Player->Body();
+		Body.SetRefused(Living.IsRefused());
 		Body.Tick(Player->GetSkelMeshComponent(), DeltaSeconds);
-		Living.bActive = Body.IsActive();
+		Living.bActive = Body.IsWanted();
 		if (Living.bActive)
 		{
 			Living.Setup = Body.Setup;

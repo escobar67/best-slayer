@@ -194,9 +194,17 @@ bool FBSBodyPose::Bind(const FBSPoseSkeleton& InSkeleton, const FBSPoseFrame& In
 	Skeleton = InSkeleton;
 	Frame = InFrame;
 	Config = InConfig;
-	Legs.Reset();
 	bBound = false;
-	Reset();
+	// Tout ce qui est rangé par os ou par jambe repart avec ce squelette (niveau de détail, os cachés). Phase de marche,
+	// vitesse et choc restent : le corps ne sursaute pas au changement.
+	Legs.Reset();
+	Feet.Reset();
+	FeetWorld.Reset();
+	LowerBody.Reset();
+	Prev.Reset();
+	PrevPrev.Reset();
+	Gaps.Reset();
+	GapS = 0.0;
 	Pelvis = Skeleton.Find(Config.Pelvis);
 	if (Pelvis < 0 || !BodyBones(Skeleton, Config.Spine, SpineBones) || !BodyBones(Skeleton, Config.Look, LookBones)
 		|| !BodyBones(Skeleton, Config.Hit, HitBones) || !BodyBones(Skeleton, Config.Breath, BreathBones))
@@ -227,7 +235,6 @@ bool FBSBodyPose::Bind(const FBSPoseSkeleton& InSkeleton, const FBSPoseFrame& In
 		Feet.AddDefaulted();
 		FeetWorld.Add(FVector::ZeroVector);
 	}
-	LowerBody.Reset();
 	for (int32 I = 0; I < Skeleton.Num(); ++I)
 	{
 		bool bLower = false;
@@ -290,7 +297,7 @@ void FBSBodyPose::Blend(const FBSBodyInput& In, const FBSBodyGaitTable* Gait, TA
 		return;
 	}
 	const double Dt = FMath::Clamp(In.Dt, 0.0, BodyMaxStepS);
-	const FBSBodyGaitTable* Used = Gait && Gait->IsValid() && !Config.Gait.bHover && Legs.Num() > 0 ? Gait : nullptr;
+	const FBSBodyGaitTable* Used = Gait && Gait->IsValid() && Gait->GetLegs().Num() == Legs.Num() && !Config.Gait.bHover && Legs.Num() > 0 ? Gait : nullptr;
 	if (!bStarted || (In.Flat.Pos - LastPos).Size() > BodyTeleportCm)
 	{
 		Reset();
@@ -656,7 +663,7 @@ void FBSBodyPose::HoldFeet(const FBSBodyInput& In, double Dt)
 	const double UnitCm = In.Flat.Scale;
 	bool bStepping = false;
 	for (const FFoot& Foot : Feet) { bStepping = bStepping || Foot.Step >= 0.0; }
-	for (int32 I = 0; I < Feet.Num(); ++I)
+	for (int32 I = 0; I < Legs.Num(); ++I)
 	{
 		FFoot& Foot = Feet[I];
 		const double LegCm = Legs[I].Length * UnitCm;

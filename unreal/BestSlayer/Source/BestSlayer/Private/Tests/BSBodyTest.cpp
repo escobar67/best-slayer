@@ -79,6 +79,72 @@ BS_TEST(FBSBodyFeetHoldTest, "BestSlayer.Body.PiedsTenus")
 	BS_PASS;
 }
 
+BS_TEST(FBSBodyRebindTest, "BestSlayer.Body.LiaisonRefaite")
+{
+	// Boss qui change de niveau de détail, dépouille dont on cache des os : relié en pleine marche, avec les mêmes os puis moins
+	for (const bool bBoss : {false, true})
+	{
+		FBodyRig Rig = bBoss ? BodyRig("bos_mere_crachat_tripo", "mere_crachat", 1.75) : BodyRig("enm_faucheur_tripo_rig", "faucheur", 1.0);
+		FBodyRig Same = Rig;
+		const FVector V(0.0, 240.0, 0.0);
+		for (FBodyRig* R : {&Rig, &Same}) { R->Play("move", true); for (int K = 0; K < 60; ++K) { R->Step(1.0 / 60.0, V); } }
+		FBSPoseFrame Frame;
+		Frame.UnitsPerM = 100.0 / Rig.Scale;
+		const int32 Legs = Rig.Body.GetLegs().Num();
+		BS_TRUE("relié une deuxième fois", Rig.Body.Bind(Rig.Model.Skeleton, Frame, Rig.Config));
+		BS_EQ("autant de pieds que de jambes", Rig.Body.GetFeet().Num(), Legs);
+		double Jump = 0.0;
+		for (int K = 0; K < 30; ++K)
+		{
+			Rig.Step(1.0 / 60.0, V);
+			Same.Step(1.0 / 60.0, V);
+			for (int32 L = 0; L < Legs; ++L) { Jump = FMath::Max(Jump, (Rig.Tip(L) - Same.Tip(L)).Size()); }
+		}
+		std::printf("  %s relié en marchant : pied à %.1f cm au plus de celui qui ne l'a pas été\n", bBoss ? "mère-crachat" : "faucheur", Jump);
+		BS_TRUE("sans à-coup", Jump < 6.0);
+
+		// Doigts, faux, carapace retirés : tout os sans enfant ni emploi
+		FBSPoseSkeleton Few;
+		std::vector<int32> Moved(static_cast<size_t>(Rig.Model.Skeleton.Num()), -1);
+		std::vector<int32> Kept;
+		for (int32 I = 0; I < Rig.Model.Skeleton.Num(); ++I)
+		{
+			const FString& Name = Rig.Model.Skeleton.Names[I];
+			if (Name.Contains(TEXT("Hand")) || Name.Contains(TEXT("faux")) || Name.Contains(TEXT("stack")) || Name.Contains(TEXT("canon"))) { continue; }
+			Moved[static_cast<size_t>(I)] = Few.Names.Num();
+			Kept.push_back(I);
+			Few.Names.Add(Name);
+			const int32 Parent = Rig.Model.Skeleton.Parents[I];
+			Few.Parents.Add(Parent < 0 ? -1 : Moved[static_cast<size_t>(Parent)]);
+			Few.Rest.Add(Rig.Model.Skeleton.Rest[I]);
+		}
+		BS_TRUE("il manque des os", Few.Num() < Rig.Model.Skeleton.Num());
+		BS_TRUE("relié avec moins d'os", Rig.Body.Bind(Few, Frame, Rig.Config));
+		TArray<FBSPoseBone> Pose = Few.Rest;
+		for (int K = 0; K < 30; ++K)
+		{
+			Rig.Model.Clips["move"].At(K / 60.0, true, Rig.Pose);
+			for (size_t I = 0; I < Kept.size(); ++I) { Pose[static_cast<int32>(I)] = Rig.Pose[Kept[I]]; }
+			Rig.Body.Blend(Rig.In, nullptr, Pose);
+			Rig.Body.Plant(Rig.In, Pose);
+		}
+		BS_EQ("toujours autant de pieds", Rig.Body.GetFeet().Num(), Legs);
+
+		// Une jambe cachée : refusé, rien n'est touché ; puis le squelette entier revient
+		FBSPoseSkeleton Torn = Few;
+		Torn.Names[Rig.Body.GetLegs()[0].Shin] = TEXT("cache");
+		BS_FALSE("jambe cachée : ancien lecteur", Rig.Body.Bind(Torn, Frame, Rig.Config));
+		const FVector Was = Pose[2].Pos;
+		Rig.Body.Blend(Rig.In, &Rig.Gait, Pose);
+		Rig.Body.Plant(Rig.In, Pose);
+		BS_NEAR("pose intacte", (Pose[2].Pos - Was).Size(), 0.0, 1e-9);
+		BS_TRUE("squelette revenu", Rig.Body.Bind(Rig.Model.Skeleton, Frame, Rig.Config));
+		for (int K = 0; K < 10; ++K) { Rig.Step(1.0 / 60.0, V); }
+		BS_EQ("et ses pieds", Rig.Body.GetFeet().Num(), Legs);
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSBodyStanceTest, "BestSlayer.Body.AppuiFixe")
 {
 	// En plein appui, le pied reste où il s'est posé, même en virage

@@ -96,7 +96,7 @@ void FBSBodyDriver::Configure(const TSharedPtr<const FBSBodySetup>& InSetup, UAn
 	if (Setup.IsValid()) { Input.Kind = Setup->Config.Classify(Clip); }
 }
 
-bool FBSBodyDriver::IsActive() const
+bool FBSBodyDriver::IsWanted() const
 {
 	return Setup.IsValid() && Setup->Config.bEnabled && CVarBSBody.GetValueOnGameThread() > 0;
 }
@@ -126,7 +126,7 @@ void FBSBodyDriver::Tick(USkeletalMeshComponent* Mesh, float Dt)
 {
 	const ACharacter* Owner = Mesh ? Cast<ACharacter>(Mesh->GetOwner()) : nullptr;
 	bReverse = bReverse && IsActive();
-	if (!Owner || !IsActive())
+	if (!Owner || !IsWanted())
 	{
 		return;
 	}

@@ -37,7 +37,11 @@ class FBSBodyDriver
 public:
 	/** Base : place et lacet d'import du maillage dans l'acteur, sans penché ni recul. */
 	void Configure(const TSharedPtr<const FBSBodySetup>& InSetup, UAnimSequence* InGait, const FTransform& InBase, bool bInHero);
-	bool IsActive() const;
+	/** Voulu : personnage réglé et console allumée. Actif : voulu et relié au squelette affiché ; sinon l'ancien lecteur, son penché compris. */
+	bool IsWanted() const;
+	bool IsActive() const { return IsWanted() && !bRefused; }
+	/** Réponse du proxy : un os manque (détail réduit, os cachés, autre modèle). */
+	void SetRefused(bool bIn) { bRefused = bIn; }
 	bool IsConfigured() const { return Setup.IsValid(); }
 
 	void ClipChanged(const FString& Name, float BlendS);
@@ -66,6 +70,7 @@ private:
 	TWeakObjectPtr<AActor> Look;
 	FString Clip;
 	bool bReverse = false;
+	bool bRefused = false;
 	float ProbeIn = 0.f;
 
 	void Probe(const USkeletalMeshComponent& Mesh, const AActor& Owner);
@@ -82,6 +87,9 @@ struct FBSBodyRunner
 	/** Temps écoulé depuis la dernière pose calculée. */
 	float PendingS = 0.f;
 	FBSBodyPose Pose;
+
+	/** Dernière liaison refusée ; retentée dès que les os affichés changent. */
+	bool IsRefused() const { return BuiltFor.IsValid() && !Pose.IsBound(); }
 
 	/** Clip en cours (Output) → clip et allure mêlés ; faux : corps non relié, Output intact. */
 	bool Blend(FPoseContext& Output);

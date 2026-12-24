@@ -149,7 +149,7 @@ struct BESTSLAYER_API FBSBodyInput
 class BESTSLAYER_API FBSBodyPose
 {
 public:
-	/** Relie les réglages au squelette. Faux si un os demandé manque : l'appelant garde l'ancien lecteur. */
+	/** Relie les réglages au squelette. Faux si un os demandé manque : l'appelant garde l'ancien lecteur. Peut être rappelé en cours de route. */
 	bool Bind(const FBSPoseSkeleton& InSkeleton, const FBSPoseFrame& InFrame, const FBSBodyConfig& InConfig);
 	bool IsBound() const { return bBound; }
 	/** Unités du modèle par mètre, si la taille du corps change en cours de route. */
@@ -166,7 +166,7 @@ public:
 	const TArray<FVector>& GetFeet() const { return FeetWorld; }
 	/** Poids des jambes à l'allure, 0..1. */
 	double GetLegWeight() const { return LegWeight; }
-	bool IsStance(int32 Leg) const { return Feet[Leg].bContact; }
+	bool IsStance(int32 Leg) const { return Feet.IsValidIndex(Leg) && Feet[Leg].bContact; }
 	const FBSBodyStride& GetStride() const { return Stride; }
 	void Reset();
 
