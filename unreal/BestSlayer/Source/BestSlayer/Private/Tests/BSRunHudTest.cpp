@@ -15,6 +15,7 @@
 #include "UI/Menus/BSMenuDraw.h"
 
 #if defined(BS_CLOUD_TESTS)
+#include "BSItemsJsonFixture.h"
 #include "BSMenuFixture.h"
 #include "BSProgressionJsonFixture.h"
 #include "BSRunHudFixture.h"
@@ -274,6 +275,20 @@ namespace BSRunHudTestUtil
 		return Out;
 	}
 
+	inline FBSFlatJson TunedJson(const char* File)
+	{
+#if defined(BS_CLOUD_TESTS)
+		FBSFlatJson Out;
+		for (const auto& E : BSItemsJsonFixture::Entries)
+		{
+			if (FString(E.File) == FString(File)) { if (E.Text) { Out.AddText(E.Key, E.Text); } else { Out.AddNumber(E.Key, E.Number); } }
+		}
+		return Out;
+#else
+		return Json("loot_items.json");
+#endif
+	}
+
 	inline FBSFlatJson CardArt()
 	{
 		FBSFlatJson Out;
@@ -295,11 +310,11 @@ namespace BSRunHudTestUtil
 		FBSFlatJson Art;
 		FBSTransformations Forms;
 		TArray<FString> Errors;
-		FWorld()
+		explicit FWorld(bool bTuned = false)
 		{
 			Files = LoadFiles();
 			BSMenuCatalog::Build(Files, FBSMenuAvailability(), Menu, Errors);
-			const FBSFlatJson Loot = Json("loot_items.json");
+			const FBSFlatJson Loot = bTuned ? TunedJson("reglages/loot_items.json") : Json("loot_items.json");
 			Data.Load(Loot, Json("progression.json"), Json("currencies.json"), Json("mutators.json"), Json("stats.json"), Errors);
 			Forms.Load(Loot, Errors);
 			Art = CardArt();
@@ -317,10 +332,13 @@ namespace BSRunHudTestUtil
 			return B;
 		}
 	};
+	/** Vrai : les écrans lisent les réglages d'Unreal (cloud seulement). */
+	inline bool& Tuned() { static bool bOn = false; return bOn; }
 	inline const FWorld& World()
 	{
 		static const FWorld W;
-		return W;
+		static const FWorld WithTuning(true);
+		return Tuned() ? WithTuning : W;
 	}
 
 	/** Un joueur en partie avec ses objets. */
@@ -1197,6 +1215,65 @@ BS_TEST(FBSRunHudKeysTest, "BestSlayer.Interface.FirstMatchKeys")
 	}
 	BS_PASS;
 }
+
+#if defined(BS_CLOUD_TESTS)
+/** Cartes croisées et fiche forgée, avec les réglages d'Unreal : ce que le joueur lit au moment de choisir. */
+BS_TEST(FBSRunHudBlendsTest, "BestSlayer.Interface.CrossedCardsReadBothFamilies")
+{
+	using namespace BSRunHudTestUtil;
+	Tuned() = true;
+	{
+		FPlay P(TEXT("fantassin"), {TEXT("puissance_rare"), TEXT("frenesie"), TEXT("frenesie"), TEXT("armure_rare"), TEXT("lame_aiguisee")});
+		const TArray<TArray<FString>> Hands = {{TEXT("cadence_de_guerre"), TEXT("poing_de_plomb"), TEXT("brise_sceau")},
+			{TEXT("coeur_battant"), TEXT("grele_d_acier"), TEXT("surchauffe")}, {TEXT("coeur_reacteur_maudit"), TEXT("oeil_chasseur"), TEXT("aimant_rouille")}};
+		for (int32 I = 0; I < Hands.Num(); ++I)
+		{
+			const FBSRunOfferView O = Offer(P, Hands[I]);
+			BS_EQ("trois cartes", O.Cards.Num(), 3);
+			FRecorder C(1920.f);
+			BSRunOfferBoard::Paint(C, O);
+			BS_TRUE("cartes lisibles", Fault(C, I == 0 ? "eco_offre_croisee" : (I == 1 ? "eco_offre_croisee_2" : "eco_offre_forte")).IsEmpty());
+			if (I == 1)
+			{
+				// Une seule Cadence de moins : aucune transformation au bout, la carte compte les deux
+				FPlay Q(TEXT("fantassin"), {TEXT("puissance_rare"), TEXT("frenesie")});
+				BS_TRUE("les deux comptes", Offer(Q, {TEXT("cadence_de_guerre")}).Extras[0].Progress == FString(TEXT("Puissance 2/3  +  Cadence 2/3")));
+			}
+			if (I == 0)
+			{
+				BS_TRUE("la carte achève Cadence, elle le dit d'abord", O.Extras[0].bCompletes);
+				BS_TRUE("les deux familles écrites", C.HasText(TEXT("PUISSANCE  +  ARMURE")));
+			}
+		}
+		// La fiche dit ce que la forge a changé, à la suite des transformations
+		const FBSMenuHero& H = World().Menu.Heroes[0];
+		FBSRunHudSheetView S;
+		S.HeroName = H.Name;
+		S.Role = H.Role;
+		S.Art = H.Art;
+		S.FaceUv = H.FaceUv;
+		S.Ground = H.Ground;
+		S.Color = H.Color;
+		S.Level = 11;
+		S.Health = 96.f;
+		S.MaxHealth = 123.f;
+		S.Items = BSRunHudFill::Items(P.Run.Player(1)->Picked, World().Art);
+		S.Resources = BSRunHudFill::Resources(P.Run.Player(1)->Wallet, World().Data.Wallet, {}, true);
+		S.Stats = P.Rows();
+		S.Rerolls = 3;
+		S.Key = TEXT("Tab");
+		BSRunHudFill::AddForge(S.Forms, {FBSForgeNote{TEXT("Contre-pied"), TEXT("Une demi-seconde après ton dash, ta trace tranche ce qui te suit.")},
+			FBSForgeNote{TEXT("Braise vive ×2"), TEXT("Une élimination sur trois explose sous l’ennemi.")},
+			FBSForgeNote{TEXT("Dette de la Faille"), TEXT("Un coup mortel effacé par dette. −12 % de PV max.")}});
+		FRecorder Page(1920.f);
+		BSRunHudSheet::Paint(Page, S, 1.f, false);
+		BS_TRUE("mutation, braise et dette sur la fiche", Page.HasText(TEXT("Contre-pied")) && Page.HasText(TEXT("Braise vive")) && Page.HasText(TEXT("Dette de la Faille")));
+		BS_TRUE("fiche lisible", Fault(Page, "eco_fiche").IsEmpty());
+	}
+	Tuned() = false;
+	BS_PASS;
+}
+#endif
 
 BS_TEST(FBSRunHudStallTest, "BestSlayer.Interface.MerchantStall")
 {

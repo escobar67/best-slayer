@@ -5,6 +5,7 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 bash "$here/menus.fixture.sh"
 bash "$here/progression.fixture.sh"
+bash "$here/items.fixture.sh" # objets avec les réglages d'Unreal
 python3 - "$BS_REPO/assets/ui/cards/card_art.json" "$BS_OUT/BSRunHudFixture.h" <<'PY'
 import json, sys
 src, dst = sys.argv[1], sys.argv[2]

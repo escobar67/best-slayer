@@ -17,14 +17,16 @@
 
 namespace BSForgeTestUtil
 {
-	inline const FBSForgeData& ForgeData()
+	/** bTuned : avec les réglages d'Unreal (cloud seulement). */
+	inline const FBSForgeData& ForgeData(bool bTuned = false)
 	{
-		static FBSForgeData D;
-		static bool bDone = false;
-		if (!bDone)
+		static FBSForgeData Both[2];
+		static bool bReady[2] = {false, false};
+		FBSForgeData& D = Both[bTuned ? 1 : 0];
+		if (!bReady[bTuned ? 1 : 0])
 		{
-			bDone = true;
-			const BSItemsTestData::FShipped Shipped;
+			bReady[bTuned ? 1 : 0] = true;
+			const BSItemsTestData::FShipped Shipped(bTuned);
 			D.Items = Shipped.Data;
 			D.Wallet = Shipped.WalletConfig;
 #ifdef BS_CLOUD_TESTS
@@ -91,10 +93,13 @@ namespace BSForgeTestUtil
 		FBSForgeAccess Access;
 		FBSForgeSession Session;
 
-		explicit FForgeRun(const TCHAR* HeroId)
-			: Stats(Shipped.FreshStats()), Purse(ForgeData().Wallet), Craft(4242), Session(ForgeData(), HeroId, HeroJson(HeroId), 2.5f)
+		const FBSForgeData& Data;
+
+		explicit FForgeRun(const TCHAR* HeroId, bool bTuned = false)
+			: Shipped(bTuned), Stats(Shipped.FreshStats()), Purse(ForgeData(bTuned).Wallet), Craft(4242),
+			Session(ForgeData(bTuned), HeroId, HeroJson(HeroId), 2.5f), Data(ForgeData(bTuned))
 		{
-			Match.Configure(ForgeData().Items.StatMap, ForgeData().Items.Transformations, HeroId);
+			Match.Configure(Data.Items.StatMap, Data.Items.Transformations, HeroId);
 		}
 		void Give(int32 Gold, int32 Ferrite, int32 Bones, int32 Sap)
 		{
@@ -109,7 +114,7 @@ namespace BSForgeTestUtil
 		int32 Take(const TCHAR* Id)
 		{
 			const FBSItemDef Item = Shipped.Item(Id);
-			ForgeData().Items.StatMap.Apply(Stats, Item.Stats, FString(TEXT("item:")) + Id);
+			Data.Items.StatMap.Apply(Stats, Item.Stats, FString(TEXT("item:")) + Id);
 			const int32 Gained = Match.Add(Item, Stats, true).Gained.Num();
 			Session.NoteItem(Item);
 			return Gained;
