@@ -46,6 +46,7 @@
 		"demain_dive": {"radius_mult": 1.0, "life": 0.32, "strength": 0.65},
 		"demain_finisher": {"radius": 1.8, "life": 0.3, "strength": 0.7},
 		"demain_echo": {"radius_mult": 1.0, "life": 0.32, "strength": 0.7},
+		"level_up": {"radius": 3.0, "life": 0.4, "strength": 0.8},
 		"flip_ring": {"radius_mult": 0.5, "life": 0.36, "strength": 0.6}
 	},
 	"aura": {
@@ -62,6 +63,11 @@
 		"_doc": "Étoiles d'un ennemi sonné : hauteur au-dessus de la capsule.",
 		"above_m": 0.25,
 		"energy": 1.3
+	},
+	"level_up": {
+		"_doc": "Montée de niveau (hero_progress.gd > add_xp) : colonne de jets autour du héros (height, radius en m), langues d'air au ras du sol jusqu'à wave (m), braises, lumière. Pas d'anneau au sol.",
+		"color": "#73EBFF", "seconds": 0.6, "height": 6.0, "radius": 0.8, "wave": 3.0,
+		"jets": 9, "gusts": 16, "embers": 16, "energy": 1.1, "light_energy": 2.6, "light_range": 5.0
 	},
 	"pickup": {
 		"_doc": "Objet ramassé (item_pickup_fx.gd) : colonne, braises et lumière ; l'anneau au sol de Godot n'est pas repris.",

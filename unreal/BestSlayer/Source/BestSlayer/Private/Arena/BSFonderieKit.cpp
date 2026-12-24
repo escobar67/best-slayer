@@ -72,7 +72,8 @@ const TArray<const TCHAR*>& FBSFonderieKit::Modules()
 		TEXT("sol"), TEXT("sol_debordement"), TEXT("cendres"), TEXT("escarbilles"), TEXT("chateau_donjon"), TEXT("chateau_ruine"), TEXT("chateau_tours"),
 		TEXT("cheminee"), TEXT("ciel"), TEXT("banniere"), TEXT("engrenages"),
 		TEXT("effondrement"), TEXT("herse"), TEXT("lampe_eteinte"), TEXT("seuil"),
-		TEXT("vantail_g"), TEXT("vantail_d"), TEXT("portail"), TEXT("breche_g"), TEXT("breche_d"), TEXT("pilier_brise"), TEXT("fond_brise"), TEXT("grue"), TEXT("verriere")};
+		TEXT("vantail_g"), TEXT("vantail_d"), TEXT("portail"), TEXT("breche_g"), TEXT("breche_d"), TEXT("pilier_brise"), TEXT("fond_brise"), TEXT("grue"), TEXT("verriere"),
+		TEXT("poche"), TEXT("dalle_porte")};
 	return Names;
 }
 
@@ -202,6 +203,19 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 		Put(Model.Module, BSArenaSpace::GroundToUnreal(I.Pos), Yaw, FVector(I.Size.X / Model.Size.X, I.Size.Z / Model.Size.Z, (I.Size.Y + Model.Over) / (Model.Size.Y + Model.Over)));
 	}
 
+	if (Layout.bGateSlabs)
+	{
+		for (const FVector2D& G : Layout.GatePoints)
+		{
+			if (G.Size() < Layout.SlabMinRadius)
+			{
+				continue;   // porte de l'intérieur : sol nu, comme dans Godot
+			}
+			// z du module vers l'extérieur : son liseré regarde le centre, sens de sortie des ennemis
+			Put(TEXT("dalle_porte"), BSArenaSpace::GroundToUnreal(G), YawAlong(BSArenaSpace::ToUnreal(FVector(G.Y, 0, -G.X))), One);
+		}
+	}
+
 	for (int32 Side = 0; Side < 4; ++Side)
 	{
 		auto W = [Side, Half](double X, double Y, double Z) { return BSArenaSpace::ToUnreal(BSArenaSpace::SidePointGodot(Side, Half, FVector(X, Y, Z))); };
@@ -225,6 +239,13 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 					continue;
 				}
 				Put(TEXT("pilier"), W(X, 0, 0), Yaw, One);
+				if (Side == 1 && i * 2 == Bays)
+				{
+					// est : poche de coulée géante pendue devant le pilier du milieu, à hauteur d'arche ; visible même caméra baissée
+					Put(TEXT("poche"), W(X, 0, 0), Yaw, One);
+					Light(EBSFonderieLight::BayFill, W(X + 1.6, 6.0, -5.2));   // mur à contre-lune : sans appoint, l'étrier et la cuve s'y fondent
+					continue;
+				}
 				// une grosse conduite sur un pilier sur trois, jamais contre la porte du boss ni le haut-fourneau
 				const bool bNearDoor = Layout.BossDoorSide == Side && (i == Layout.BossDoorBay || i == Layout.BossDoorBay + 1);
 				const bool bNearFurnace = Layout.FurnaceSide == Side && (i == Layout.FurnaceBay || i == Layout.FurnaceBay + 1);

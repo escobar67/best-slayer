@@ -190,6 +190,7 @@ namespace BSRadomeLayoutImpl
 			Errors.Add(FString(TEXT("arena_grade.json > ")) + P + TEXT(" : profil manquant"));
 			return;
 		}
+		L.bDayZones = G.TextOr(P + TEXT(".telegraph_profile"), L.GradeProfile) == TEXT("day");
 		L.Exposure = Gr.Opt(TEXT("tonemap.exposure"), L.Exposure);
 		L.Saturation = FMath::Min(L.Saturation, Gr.Opt(P + TEXT(".saturation_cap"), 1.f));
 		L.FogDensity = Gr.Opt(P + TEXT(".fog_density_min"), L.FogDensity);

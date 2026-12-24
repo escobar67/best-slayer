@@ -29,6 +29,10 @@ for x in f["x"]:
     L.append("\tL.ForgeX.Add({!r}f);".format(float(x)))
 for g in gates:
     L.append("\tL.GatePoints.Add(FVector2D({}, {}));".format(*g))
+slabs = dict(load("assets", "data", "arena_waves.json")["gate_slabs"])
+slabs.update(load("assets", "data", "arena_maps.json")["maps"]["fonderie"]["arena_overrides"].get("gate_slabs", {}))
+L.append("\tL.bGateSlabs = {};".format("true" if slabs["enabled"] else "false"))
+n("SlabMinRadius", slabs["min_radius"])
 for k, s in (("ForgeZ", "z"), ("ForgeBaseHeight", "base_height"), ("ForgeLightHeight", "light_height"), ("ForgeLightForward", "light_forward")):
     n(k, f[s])
 i("FurnaceSide", fu["side"]); i("FurnaceBay", fu["bay"])

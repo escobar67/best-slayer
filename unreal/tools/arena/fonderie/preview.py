@@ -62,6 +62,7 @@ VIEWS = {
     "centre_nord": ((0, 3), 0, -10, True), "centre_sud": ((0, -3), 180, -10, True), "centre_est": ((-3, 0), 90, -10, True),
     "centre_ouest": ((3, 0), 270, -10, True), "sud_nord": ((-3, 19), 10, -10, False), "machines_ouest": ((-15.5, 7), 285, -6, False),
     "machines_est": ((14, 6), 75, -6, False), "haut_fourneau": ((-4, -14), 0, -6, False), "porte": ((4, -13.5), 4, -6, False),
+    "depart": ((0, 9), 0, -10, True), "dalle": ((-12.2, -13.4), -52, -26, False),
     "forge": ((-9.5, -18), -35, -8, False), "presse": ((18.5, -4), 90, -2, False), "ciel": ((0, 14), 20, 4, False), "sol": ((-15, 12), 215, -28, False), "lune": ((-10, -4), 105, 19, False),
 }
 

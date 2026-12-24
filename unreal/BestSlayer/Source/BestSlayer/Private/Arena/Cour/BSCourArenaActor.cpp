@@ -24,6 +24,7 @@
 #include "Misc/Paths.h"
 #include "NavigationInvokerComponent.h"
 #include "ProceduralMeshComponent.h"
+#include "Vfx/BSAaaZoneDecal.h"
 
 namespace BSCourActorImpl
 {
@@ -147,6 +148,7 @@ void ABSCourArenaActor::BeginPlay()
 	{
 		Rebuild();
 	}
+	BSAaaZoneDecal::SetDay(GetWorld(), bBuilt && Layout.Look.bDay);
 	for (const FString& Error : BuildErrors)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("Cour des Astres Morts : %s"), *Error);

@@ -28,6 +28,7 @@ OUT_DIR = os.path.join(REPO, "unreal", "BestSlayer", "SourceAssets", "Fonderie")
 GAME_PROPS = os.path.join(REPO, "assets", "models", "environment", "fonderie")
 ARENA = json.load(open(os.path.join(REPO, "assets", "data", "arena_fonderie.json"), encoding="utf-8"))
 COURT = json.load(open(os.path.join(REPO, "assets", "data", "arena_debordement.json"), encoding="utf-8"))   # même cour, agrandie pour le PvP
+SLAB = json.load(open(os.path.join(REPO, "assets", "data", "arena_waves.json"), encoding="utf-8"))["gate_slabs"]
 
 _h = open(os.path.join(REPO, "unreal", "BestSlayer", "Source", "BestSlayer", "Public", "Arena", "BSArenaLayout.h"), encoding="utf-8").read()
 _h = _h[_h.index("namespace BSArenaDecor"):]
@@ -477,7 +478,7 @@ def lampe_droite(k):
 @module("lampe_eteinte", ground=False)
 def lampe_eteinte(k):
     """Même réglette, tube mort."""
-    straight_lamp(k, "Cadran")
+    straight_lamp(k, "TubeMort")
 
 
 @module("lampe_pendante", ground=False)
@@ -1027,7 +1028,12 @@ for _kind in ("lingots", "creuset", "caisses", "poutrelles"):
 
 # grilles de caniveau : (x, z de Godot, longueur, largeur, dans le sens x ?) ; hors du centre (inlay_clear_half) et des socles
 GRATES = [(-14.0, 9.0, 4.0, 1.6, True), (14.5, 8.0, 4.0, 1.6, False), (15.0, -3.5, 1.6, 4.0, True), (-15.5, -2.0, 1.6, 4.0, True), (0.0, -16.0, 4.8, 1.6, True),
-          (0.0, 16.5, 4.8, 1.6, True), (-15.0, -17.0, 4.0, 1.6, True), (16.0, -17.5, 4.0, 1.6, True), (-13.0, 18.5, 4.0, 1.6, True), (14.0, 18.5, 4.0, 1.6, True)]
+          (0.0, 16.5, 4.8, 1.6, True), (-10.6, -18.2, 4.0, 1.6, True), (10.8, -17.6, 4.0, 1.6, True), (-11.0, 18.6, 4.0, 1.6, True), (11.2, 18.2, 4.0, 1.6, True)]
+GATES = json.load(open(os.path.join(REPO, "assets", "data", "arena_maps.json"), encoding="utf-8"))["maps"]["fonderie"]["arena_overrides"]["gate_points"]
+for _x, _z, _lx, _lz, _ in GRATES:      # une dalle de porte ne recouvre jamais une grille
+    for _gx, _gz in GATES:
+        _far = math.hypot(max(abs(_gx - _x) - _lx / 2, 0), max(abs(_gz - _z) - _lz / 2, 0))
+        assert math.hypot(_gx, _gz) < SLAB["min_radius"] or _far > math.hypot(SLAB["width"], SLAB["depth"]) / 2, "grille sous une dalle de porte"
 
 
 # cour du PvP : grilles seulement dans l'anneau du bord (floor.inlay_clear_half), en miroir, loin des Fanaux et des rails
@@ -1771,6 +1777,94 @@ def grue(k):
         k.beam("Rouille", (px + s * 0.95, py + 1.05, z), (px + s * 0.95, py - 0.1, z), 0.12, 0.16, 0.01)
     k.lathe("Fonte", (px, py - 1.0, z), (0, 1, 0), [(0.5, 0), (0.72, 0.1), (0.86, 1.4), (0.94, 1.45), (0.94, 1.6), (0.8, 1.6), (0.7, 0.6)], 22, caps=False)
     k.lathe("Rouille", (px, py - 0.3, z), (0, 1, 0), [(0.83, 0), (0.88, 0.03), (0.88, 0.2), (0.83, 0.23)], 22)
+
+
+@module("poche", ground=False)
+def poche(k):
+    """Poche de coulée géante pendue aux consoles de la crête, basculée vers la cour (x = 0 : axe du pilier ; z < 0 : au-dessus de la cour, bas
+    à 6 m). Repère du mur est à hauteur d'arche : un grand disque de laitier encore chaud sous son étrier, reconnaissable caméra baissée."""
+    z, tilt = -1.8, math.radians(50)
+    ax = np.array([0.0, math.cos(tilt), -math.sin(tilt)])      # du fond vers la bouche
+    low = np.array([0.0, -math.sin(tilt), -math.cos(tilt)])    # vers le bec, point bas de la lèvre
+    e = np.array([1.0, 0.0, 0.0])
+    piv = np.array([0.0, 8.25, z])                              # axe des tourillons
+    at = lambda s, h, d=0.0: tuple(piv + e * s + ax * h + low * d)
+    ray = lambda a: e * math.cos(a) + low * math.sin(a)
+    # cuve : fond bombé, flancs évasés, lèvre épaisse, garnissage de briques à l'intérieur
+    k.lathe("Fonte", at(0, -1.95), tuple(ax), [(0.55, 0.0), (1.25, 0.12), (1.52, 0.42), (1.74, 3.0), (1.95, 3.05), (1.95, 3.38), (1.72, 3.38)], 36, 0.02, caps=False)
+    k.lathe("Brique", at(0, 0.7), tuple(ax), [(1.52, 0.0), (1.60, 0.68), (1.72, 0.73)], 36, caps=False)
+    for h, r in ((0.95, 1.58), (1.75, 1.65)):
+        k.lathe("Rouille", at(0, h - 1.95), tuple(ax), [(r, 0), (r + 0.08, 0.03), (r + 0.08, 0.23), (r, 0.26)], 36)
+        for i in range(20):
+            d = ray(2 * math.pi * i / 20)
+            k.bolt("Rouille", tuple(piv + ax * (h - 1.82) + d * (r + 0.08)), tuple(d), 0.045)
+    for i in range(12):
+        d = ray(2 * math.pi * (i + 0.5) / 12)
+        k.bolt("Acier", tuple(piv + ax * 1.43 + d * 1.84), tuple(ax), 0.05)
+        k.beam("Fonte", tuple(piv + ax * -1.5 + d * 1.56), tuple(piv + ax * 1.05 + d * 1.74), 0.16, 0.12, 0.02, tuple(d))
+    # laitier : croûte noire en plaques sur le métal encore chaud, visible par les fentes
+    k.cyl("Tube", at(0, 0.86), at(0, 0.92), 1.56, 36, 0.0)
+    rings = ((0.0, 0.40, 4, 0.3), (0.47, 0.94, 9, 0.0), (1.01, 1.47, 14, 0.17))
+    for r0, r1, n, turn in rings:
+        for i in range(n):
+            a0, a1 = [turn + 2 * math.pi * (i + f) / n for f in (0.0, 1.0)]
+            gap = 0.022 + 0.022 * k.rng.random()
+            a0, a1 = a0 + gap / max(r0, 0.25), a1 - gap / max(r0, 0.25)
+            wob = [k.rng.uniform(-0.025, 0.025) for _ in range(4)]
+            if r0 < 0.01:
+                outline = [(0.07, (a0 + a1) / 2), (r1 + wob[1], a0), (r1 + wob[2], a1)]
+            else:
+                outline = [(r0 + abs(wob[0]) * 0.6, a0), (r1 + wob[1], a0), (r1 + 0.03, (a0 + a1) / 2), (r1 + wob[2], a1), (r0 + abs(wob[3]) * 0.6, a1)]
+            lift = 0.98 + k.rng.uniform(0.0, 0.07)
+            k.hull("Charbon", [V(*(piv + ax * 0.90 + ray(a) * r)) for r, a in outline], [V(*(piv + ax * lift + ray(a) * r * 0.985)) for r, a in outline], 0.012)
+    # bec au point bas, bavures de fonte refroidie
+    k.hull("Fonte", [V(*at(s * 0.7, 1.0, 1.66)) for s in (-1, 1)] + [V(*at(s * 0.3, 1.25, 2.4)) for s in (1, -1)],
+           [V(*at(s * 0.7, 1.43, 1.66)) for s in (-1, 1)] + [V(*at(s * 0.36, 1.5, 2.45)) for s in (1, -1)], 0.03)
+    tip = np.array(at(0, 1.42, 2.34))
+    for dx, dz, r, n in ((0.0, 0.0, 0.15, 1.05), (-0.18, 0.12, 0.09, 0.62), (0.17, 0.08, 0.11, 0.8), (0.05, 0.3, 0.08, 0.42)):
+        k.cyl("Charbon", tuple(tip + [dx, 0.05, dz]), tuple(tip + [dx * 1.05, -n, dz]), r, 9, 0.0, r2=r * 0.22)
+    # tourillons, étrier de face et traverse
+    top = 11.05
+    for s in (-1, 1):
+        x = s * 2.2
+        k.cyl("Acier", (s * 1.6, piv[1], z), (s * 2.5, piv[1], z), 0.24, 18, 0.02)
+        k.beam("Rouille", (x, piv[1] - 0.5, z), (x, top, z), 0.24, 0.66, 0.03, (0, 0, 1))
+        k.lathe("Fonte", (x + s * 0.12, piv[1], z), (s, 0, 0), [(0.5, 0), (0.5, 0.1), (0.3, 0.16)], 20)
+        k.bolt_ring("Acier", (x + s * 0.22, piv[1], z), (s, 0, 0), 0.4, 8, 0.04)
+        k.beam("Rouille", (x, top - 0.9, z), (s * 1.3, top - 0.1, z), 0.2, 0.2, 0.02, (0, 0, 1))
+        for yy in (9.6, 10.3):
+            k.bolt("Acier", (x, yy, z - 0.33), (0, 0, -1), 0.06)
+    k.ibeam("Rouille", (-2.55, top, z), (2.55, top, z), 0.6, 0.6, 0.07)
+    wheel_valve(k, (2.75, piv[1], z), (1, 0, 0), 0.7)      # volant de basculement
+    # consoles sur la crête, poulies et chaînes plates
+    for s in (-1, 1):
+        x = s * 1.7
+        k.ibeam("Rouille", (x, TOP + 1.2, z - 0.55), (x, TOP + 1.2, 2.6), 0.36, 0.5, 0.05)
+        k.beam("Rouille", (x, TOP + 1.0, z + 0.5), (x, TOP - 1.2, FACE - 0.05), 0.24, 0.24, 0.02)
+        k.box("Fonte", (x, TOP - 1.25, FACE - 0.04), (0.6, 0.8, 0.16), 0.03)
+        k.box("Fonte", (x, TOP + 0.55, 2.3), (0.6, 0.9, 0.6), 0.04)
+        a, b = np.array([x, TOP + 0.95, z]), np.array([x, top + 0.25, z])
+        n = 7
+        for i in range(n):
+            p, q = a + (b - a) * (i / n), a + (b - a) * ((i + 1.12) / n)
+            k.beam("Acier", tuple(p), tuple(q), 0.09 if i % 2 else 0.26, 0.26 if i % 2 else 0.09, 0.015, (0, 0, 1))
+        k.lathe("Fonte", (x - 0.2, TOP + 1.0, z), (1, 0, 0), [(0.34, 0), (0.34, 0.08), (0.24, 0.13), (0.24, 0.27), (0.34, 0.32), (0.34, 0.4)], 18)
+    k.ibeam("Rouille", (-2.3, TOP + 1.55, z), (2.3, TOP + 1.55, z), 0.4, 0.44, 0.05)
+
+
+@module("dalle_porte", moss=0.3, moss_top=0.1)
+def dalle_porte(k):
+    """Dalle gravée d'un point de porte (wave_gate_slab.gd) : rainure de bronze dans l'axe de la déchirure, deux encoches, liseré côté cour (z < 0)."""
+    w, d, h = SLAB["width"], SLAB["depth"], min(max(SLAB["height"], 0.01), 0.09)
+    top = h - 0.01
+    k.box("PierreBreche", (0, top - 0.05, 0), (w, 0.10, d), 0.018, jitter=0.004)      # à peine plus claire que les dalles de la cour
+    def inlay(x, z, lx, lz, turn=0.0):
+        k.box("Vide", (x, top - 0.001, z), (lx + 0.05, 0.004, lz + 0.05), 0.0, (0, turn, 0))      # rainure creusée autour du métal
+        k.box("Bronze", (x, top - 0.001, z), (lx, 0.012, lz), 0.003, (0, turn, 0))
+    inlay(0, 0, w * 0.72, 0.07)
+    for s in (-1, 1):
+        inlay(s * w * 0.42, 0, 0.22, 0.22, 45)
+    inlay(0, -d * 0.38, w * 0.9, 0.04)
 
 
 @module("eboulis", moss=0.6, moss_top=0.4)

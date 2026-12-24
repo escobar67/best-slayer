@@ -4,6 +4,25 @@
 #include "Vfx/BSAaaFlip.h"
 #include "Vfx/BSVfxConfig.h"
 
+/** Montée de niveau (vfx_aaa.json > level_up). */
+struct BESTSLAYER_API FBSAaaLevelUpLook
+{
+	FLinearColor Color = FLinearColor(0.171f, 0.831f, 1.f);
+	float Seconds = 0.6f;
+	float HeightCm = 600.f;
+	float RadiusCm = 80.f;
+	/** Portée des langues d'air au ras du sol. */
+	float WaveCm = 300.f;
+	float Energy = 1.5f;
+	float LightEnergy = 2.6f;
+	float LightRangeCm = 500.f;
+	int32 Jets = 9;
+	int32 Gusts = 14;
+	int32 Embers = 16;
+
+	bool Load(const FBSFlatJson& Aaa, TArray<FString>& OutErrors);
+};
+
 /**
  * Recettes des effets restants, sans moteur : Mère-Crachat, chaîne du Contremaître, choc contre le décor, ennemi sonné,
  * objets. Mêmes règles que BSVfxRecipes : ce qui frappe est montré à sa taille exacte, aucun anneau au sol.
@@ -70,8 +89,8 @@ namespace BSAaaRecipes
 	BESTSLAYER_API void Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, EWeight Weight, const FVector& At, const FVector& Along, const FLinearColor& Color, int32 Serial, bool bCrit = false);
 	/** Corps en volume d'un coup élémentaire (la planche animée n'en est que la lueur) : feu en langues, foudre en traits brisés, Faille en cristaux. */
 	BESTSLAYER_API void ElementHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Element, const FVector& At, const FVector& Along, const FLinearColor& Color, int32 Serial);
-	/** Mort : le corps se défait selon sa matière, son énergie remonte. SizeM : hauteur du corps. */
-	BESTSLAYER_API void Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, const FVector& At, float SizeM, const FLinearColor& Color, int32 Serial, const FVector& Push = FVector::ZeroVector);
+	/** Mort : le corps se défait selon sa matière, son énergie remonte. SizeM : hauteur du corps. Wide : ampleur propre à une Élite. */
+	BESTSLAYER_API void Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, const FVector& At, float SizeM, const FLinearColor& Color, int32 Serial, const FVector& Push = FVector::ZeroVector, float Wide = 1.f);
 	/** Choc d'un ennemi projeté contre le décor (feedback.json > wall_slam). Normal sort du mur ; SpeedMS = vitesse du recul. */
 	BESTSLAYER_API void WallSlam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Slam, const FVector& Point, const FVector& Normal, float FloorZ, float SpeedMS);
 	/** Étoiles d'un ennemi sonné, en couronne penchée au-dessus de lui (couche Glow). */
@@ -89,4 +108,6 @@ namespace BSAaaRecipes
 	// --- Objets ---
 	/** Objet ramassé : colonne à la couleur de la rareté, braises et lumière (loot_items.json > pickup_fx). */
 	BESTSLAYER_API void ItemPickup(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color, float PillarM, float Seconds, int32 Embers, float LightEnergy, float LightRangeCm, float WidthCm);
+	/** Niveau gagné : colonne cyan derrière et autour du héros, langues d'air au ras du sol (`hero_progress.gd > add_xp`). Camera : aucun jet entre elle et lui. */
+	BESTSLAYER_API void LevelUp(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FBSAaaLevelUpLook& Look, const FVector& Camera);
 }

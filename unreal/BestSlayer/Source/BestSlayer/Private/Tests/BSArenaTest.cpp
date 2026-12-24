@@ -160,7 +160,9 @@ bool FBSArenaRulesTest::RunTest(const FString& Parameters)
 		}
 	}
 
-	// Apparitions : dans la cour, hors des obstacles, et chacune rejoint le héros au centre
+	// Apparitions : dans la cour, hors des obstacles, et chacune rejoint le départ du héros
+	TestTrue(TEXT("héros 9 m au sud, face à la porte (Godot)"), L.HeroStart.Equals(FVector2D(0, 9), 1e-3));
+	TestTrue(TEXT("dalles des portes lues dans arena_waves.json"), L.bGateSlabs && L.SlabMinRadius == 18.f);
 	for (const FVector2D& G : L.GatePoints)
 	{
 		TestTrue(FString::Printf(TEXT("porte (%.1f, %.1f) dégagée pour un ennemi"), G.X, G.Y), Nav.Clearance(G) >= BSArenaTest::EnemyRadius);
@@ -170,7 +172,7 @@ bool FBSArenaRulesTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("détour raisonnable (≤ 1,5 × la ligne droite)"), Len <= 1.5f * FVector2D::Distance(G, L.HeroStart) + 1.f);
 	}
 
-	// Aucune poche fermée : tout endroit où l'on tient se rejoint depuis le centre
+	// Aucune poche fermée : tout endroit où l'on tient se rejoint depuis le départ du héros
 	TestTrue(TEXT("aucune poche inaccessible au héros"), Nav.UnreachableShare(BSArenaTest::HeroRadius) < 0.001f);
 	TestTrue(TEXT("aucune poche inaccessible aux ennemis"), Nav.UnreachableShare(BSArenaTest::EnemyRadius) < 0.001f);
 
@@ -180,7 +182,7 @@ bool FBSArenaRulesTest::RunTest(const FString& Parameters)
 		BSArenaSpace::SidePointGodot(L.BossDoorSide, L.Half, FVector(DoorIn.X, 0, -3.f)).Z);
 	float BossLen = 0.f;
 	const bool bBoss = Nav.IsReachable(Door, L.HeroStart, BSArenaTest::BossRadius, &BossLen);
-	AddInfo(FString::Printf(TEXT("Contremaître : porte → centre %s (%.1f m) ; part de la cour inaccessible à sa taille : %.0f %%"),
+	AddInfo(FString::Printf(TEXT("Contremaître : porte → départ du héros %s (%.1f m) ; part de la cour inaccessible à sa taille : %.0f %%"),
 		bBoss ? TEXT("accessible") : TEXT("bloqué"), BossLen, Nav.UnreachableShare(BSArenaTest::BossRadius) * 100.f));
 	return true;
 }

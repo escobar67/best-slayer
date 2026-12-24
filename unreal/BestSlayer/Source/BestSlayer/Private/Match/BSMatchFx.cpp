@@ -187,6 +187,7 @@ void ABSMatchFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit, FNam
 	FVector Label = At;
 	// Au-dessus de la tête des petits, à hauteur de regard sur un boss
 	Label.Z = bOwnPoint ? At.Z + 110.0 : FMath::Min(Center.Z + Half + 15.0, At.Z + 110.0);
+	Numbers.bBusy = ABSVfxWorld::IsCrowded(this);
 	Numbers.Add(static_cast<int32>(Target.GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()), static_cast<float>(Damage), bCrit, Label,
 		Numbers.Cfg.ColorOf(Type, ABSCombatFx::KeptShare(Target, Type, BlockedWithinS)));
 }

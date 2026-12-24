@@ -513,6 +513,8 @@ void ABSMatchMarker::Leave(float FadeS)
 	{
 		FadeTime = FMath::Max(FadeS, 0.01f);
 		FadeLeft = FadeTime;
+		// Le bourdonnement s'éteint avec l'image, un peu avant : le repère emporte sa boucle en partant
+		UBSAudioSubsystem::EndHum(this, FadeTime * 0.85f);
 	}
 }
 

@@ -24,6 +24,8 @@ struct BESTSLAYER_API FBSSlashLook
 struct BESTSLAYER_API FBSDamageNumberConfig
 {
 	float MergeWindowS = 0.25f;
+	/** Fenêtre quand l'écran est surchargé (merge_window_overload_s). */
+	float MergeWindowBusyS = 0.5f;
 	float MergeMaxS = 0.6f;
 	float StackMergeS = 0.6f;
 	/** Hauteur maximale (px pour 1080 px de haut). */
@@ -33,7 +35,7 @@ struct BESTSLAYER_API FBSDamageNumberConfig
 	float CritFontPx = 64.f;
 	float GrowPerHit = 0.08f;
 	float GrowMax = 1.6f;
-	float RiseM = 1.f;
+	float RiseM = 0.45f;
 	float LifeS = 0.6f;
 	float CritLifeS = 0.85f;
 	float CritPopFrom = 1.8f;
@@ -45,6 +47,17 @@ struct BESTSLAYER_API FBSDamageNumberConfig
 	FLinearColor Rift = FLinearColor(0.3278f, 0.0742f, 1.f);
 	FLinearColor Reduced = FLinearColor(0.3231f, 0.3515f, 0.3813f);
 	FLinearColor CritColor = FLinearColor(1.f, 0.7f, 0.03f);
+	/** Placement sans recouvrement (hero_readability > numbers) ; px pour 1080 px de haut. */
+	bool bLayout = true;
+	float GapPx = 4.f;
+	float HeroMarginPx = 6.f;
+	float MaxUpPx = 70.f;
+	float MaxSidePx = 90.f;
+	float HeroHeightM = 1.9f;
+	float HeroWidthM = 0.9f;
+	/** Transparence d'un chiffre qui passe sur le héros, et vitesse du fondu (1/s). */
+	float OverHero = 0.8f;
+	float OverHeroFadePerS = 10.f;
 	/** Part des dégâts bruts sous laquelle le chiffre est gris. */
 	float ReducedRatio = 0.5f;
 
@@ -155,8 +168,16 @@ struct BESTSLAYER_API FBSDamageNumber
 	bool bCrit = false;
 	/** Couleur du dernier coup ajouté ; un critique garde la sienne. */
 	FLinearColor Color = FLinearColor(1.f, 1.f, 1.f);
+	/** Côté du chiffre quand le placement est coupé. */
 	float Side = 1.f;
 	FVector At = FVector::ZeroVector;
+	/** Montée arrêtée par un coup ajouté (cm) ; négative : il monte encore. */
+	float HeldRiseCm = -1.f;
+	/** Écart choisi à la naissance (px pour 1080 px de haut). */
+	FVector2D Offset = FVector2D(0.0, 0.0);
+	bool bPlaced = false;
+	/** Transparence du moment au-dessus du héros. */
+	float Veil = 0.f;
 };
 
 /** Aspect d'un chiffre à un instant. */
@@ -168,6 +189,35 @@ struct BESTSLAYER_API FBSDamageNumberLook
 	float Alpha = 1.f;
 };
 
+/** Rectangle à l'écran, y vers le bas (px pour 1080 px de haut). */
+struct BESTSLAYER_API FBSScreenBox
+{
+	double X = 0.0, Y = 0.0, W = 0.0, H = 0.0;
+
+	bool HasArea() const { return W > 0.0 && H > 0.0; }
+	double Overlap(const FBSScreenBox& O) const;
+	/** Zone balayée en montant de RisePx. */
+	FBSScreenBox Swept(double RisePx) const;
+	FBSScreenBox Grown(double Px) const { return {X - Px, Y - Px, W + 2.0 * Px, H + 2.0 * Px}; }
+	/** Chiffre centré en Center ; largeur estimée à 0,6 × la hauteur par caractère, comme Godot. */
+	static FBSScreenBox Label(const FVector2D& Center, float SizePx, int32 Letters);
+};
+
+/** Placement des chiffres (`number_layout.gd`) : première place libre d'une liste fixe, sinon la moins recouverte. */
+namespace BSNumberLayout
+{
+	BESTSLAYER_API FVector2D Place(const FBSScreenBox& Label, const TArray<FBSScreenBox>& Occupied, float GapPx, float RisePx, float MaxUpPx, float MaxSidePx);
+}
+
+/** Vue d'un chiffre à l'écran, fournie par le moteur (px pour 1080 px de haut). */
+struct BESTSLAYER_API FBSNumberView
+{
+	bool bVisible = false;
+	/** Point visé, sans la montée. */
+	FVector2D Anchor = FVector2D(0.0, 0.0);
+	float PxPerCm = 0.f;
+};
+
 /** Regroupement et plafond des chiffres de dégâts (`damage_number_model.gd`). */
 class BESTSLAYER_API FBSDamageNumbers
 {
@@ -177,6 +227,10 @@ public:
 	/** Enregistre un coup ; renvoie le total affiché, 0 si le chiffre n'apparaît pas (plafond). */
 	int32 Add(int32 TargetId, float NowS, float Amount, bool bCrit, const FVector& At, const FLinearColor& Color = FLinearColor(1.f, 1.f, 1.f));
 	void Prune(float NowS);
+	/** Pose les nouveaux chiffres et voile ceux qui passent sur le héros. Views : un par chiffre, même ordre. */
+	void Arrange(float NowS, float Dt, float Scale, const TArray<FBSNumberView>& Views, const FBSScreenBox& Hero);
+	/** Écran surchargé : les coups se regroupent plus longtemps. */
+	bool bBusy = false;
 	FBSDamageNumberLook Look(const FBSDamageNumber& N, float NowS) const;
 	const TArray<FBSDamageNumber>& GetItems() const { return Items; }
 

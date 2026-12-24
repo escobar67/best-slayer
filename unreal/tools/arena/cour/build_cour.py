@@ -404,10 +404,12 @@ col *= lerp(1.0, lerp(0.66, 1.16, worn), Patch * smoothstep(5.0, 14.0, r));
 // de jour, le sol couvre la moitié de l'image : grandes plages délavées ou encrassées, dalles changées, poussière claire
 float sweep_a = Texture2DSample(Mac, MacSampler, G.xz / 47.0 + float2(0.21, 0.83)).r;
 float sweep_b = Texture2DSample(Mac, MacSampler, G.zx / 17.0 + float2(0.47, 0.09)).b;
-float chip = 0.5 * (height - 0.5) + 0.7 * (rd.fbm(float3(G.x * 0.9, 2.0, G.z * 0.9)) - 0.5);   // le bord suit les dalles et s'effrite : jamais une tache ronde
+float chip = 0.9 * (height - 0.5) - 0.25 * joint + 0.7 * (rd.fbm(float3(G.x * 0.9, 2.0, G.z * 0.9)) - 0.5);   // le bord suit les dalles et s'effrite : jamais une tache ronde
 float plage = smoothstep(0.2, 0.8, 0.6 * sweep_a + 0.4 * sweep_b + chip);
 float drain = rd.fbm(float3(G.x * 0.10 + G.z * 0.07, 5.0, G.z * 0.55 - G.x * 0.38));   // coulées de pluie en biais
-col *= lerp(1.0, lerp(0.5, 1.32, plage) * lerp(0.72, 1.12, smoothstep(0.38, 0.56, drain + 0.25 * chip)), Vary);
+// la teinte porte l'écart, pas la valeur : une plage sombre se lirait comme une ombre portée et cacherait celle des combattants
+float3 aged = lerp(float3(0.83, 0.90, 0.86), float3(1.18, 1.09, 0.95), plage);
+col *= lerp(float3(1.0, 1.0, 1.0), aged * lerp(0.90, 1.05, smoothstep(0.38, 0.56, drain + 0.25 * chip)), Vary);
 col = lerp(col, DUST_C * Tint * (0.75 + 0.5 * m_mid), Vary * 0.5 * smoothstep(0.5, 1.0, plage) * smoothstep(0.35, 0.75, sweep_b + chip) * (1.0 - 0.5 * joint));
 float edge = smoothstep(DustEdge, DustEdge + 8.0, max(abs(G.x), abs(G.z)));
 col = lerp(col, DUST_C * Tint * (0.6 + 0.4 * m_mid) * 0.5, edge * 0.35 * smoothstep(0.3, 0.7, m_mid));
@@ -924,7 +926,7 @@ def build_materials(arena, waves, grade, render):
         def make(name, parent, scalars=None, vectors=None, keep_sat=True):
             make_instance("{}_{}".format(place, name), parent, dict(sat, **(scalars or {})) if keep_sat else scalars, vectors)
 
-        make("Sol", floor, {"Value": st["stone_value"] * (1.0 if lit else 1.45), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.8, "Vary": 0.0 if lit else 1.0}, {"Tint": look["floor_tint"]})
+        make("Sol", floor, {"Value": st["stone_value"] * (1.0 if lit else 1.45), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.35, "Vary": 0.0 if lit else 1.0}, {"Tint": look["floor_tint"]})
         pale, mid = look["stone_pale_tint"], look["stone_mid_tint"]
         edge = 1.7 if lit else 0.2
         if not lit:   # les teintes de Godot tirent sur le mauve

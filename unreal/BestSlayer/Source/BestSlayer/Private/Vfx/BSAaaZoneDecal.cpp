@@ -1,9 +1,43 @@
 #include "Vfx/BSAaaZoneDecal.h"
 
 #include "Components/DecalComponent.h"
+#include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSVfxDanger.h"
+
+namespace
+{
+	/** Mondes dont l'arène est au soleil : un monde fermé s'oublie de lui-même, l'arène suivante repart de nuit. */
+	TArray<TWeakObjectPtr<const UWorld>> SunlitWorlds;
+}
+
+void BSAaaZoneDecal::SetDay(const UWorld* World, bool bDay)
+{
+	for (int32 i = SunlitWorlds.Num() - 1; i >= 0; --i)
+	{
+		if (!SunlitWorlds[i].IsValid() || SunlitWorlds[i].Get() == World)
+		{
+			SunlitWorlds.RemoveAt(i);
+		}
+	}
+	if (World && bDay)
+	{
+		SunlitWorlds.Add(World);
+	}
+}
+
+bool BSAaaZoneDecal::IsDay(const UWorld* World)
+{
+	for (const TWeakObjectPtr<const UWorld>& Sunlit : SunlitWorlds)
+	{
+		if (World && Sunlit.Get() == World)
+		{
+			return true;
+		}
+	}
+	return false;
+}
 
 void BSAaaZoneDecal::Apply(UDecalComponent& Decal, UMaterialInstanceDynamic* Material, const FBSAaaZoneMark& Mark, float HalfDepthCm, float TimeS)
 {
@@ -33,4 +67,5 @@ void BSAaaZoneDecal::Apply(UDecalComponent& Decal, UMaterialInstanceDynamic* Mat
 	Material->SetScalarParameterValue(TEXT("Release"), Mark.Release);
 	Material->SetScalarParameterValue(TEXT("Flash"), bCalm ? FMath::Min(Mark.Flash, 0.4f) : Mark.Flash);
 	Material->SetScalarParameterValue(TEXT("Breath"), bCalm ? 0.25f : 1.f); // souffle retenu puis embrasement : à peine sensibles
+	Material->SetScalarParameterValue(TEXT("Day"), IsDay(Decal.GetWorld()) ? 1.f : 0.f);
 }

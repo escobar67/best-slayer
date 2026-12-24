@@ -449,6 +449,47 @@ BS_TEST(FBSAaaHeroLightTest, "BestSlayer.Aaa.Heros.LumieresEtAura")
 	BS_PASS;
 }
 
+BS_TEST(FBSAaaLevelUpTest, "BestSlayer.Aaa.MonteeDeNiveau")
+{
+	FAll D;
+	TArray<FString> E;
+	FBSAaaLevelUpLook Look;
+	BS_TRUE("Réglages", Look.Load(D.Aaa, E));
+	FBSVfxSim Sim;
+	Sim.Budget = D.Vfx.Budget;
+	BSAaaRecipes::LevelUp(Sim, D.Vfx, FVector(0, 0, 0), Look, FVector(-500, 0, 250));
+	float Tall = 0.f, Near = 1e6f;
+	for (const FBSVfxSpear& S : Sim.GetSpears())
+	{
+		Tall = FMath::Max(Tall, S.LengthCm);
+		Near = FMath::Min(Near, static_cast<float>(S.From.Size()));
+		BS_TRUE("Rien entre la caméra et le héros", S.From.X > -55.0);
+	}
+	BS_NEAR("Colonne de 6 m", Tall, 600.f, 0.5);
+	BS_TRUE("Elle entoure le héros sans le couvrir", Near > 55.f);
+	BS_TRUE("Souffle au sol", Sim.GetWisps().Num() > 8);
+	for (const FBSVfxWisp& W : Sim.GetWisps()) { BS_TRUE("Le souffle s'arrête à 3 m", W.To.Size() <= 302.0 && W.To.Size() > 170.0); }
+	BS_PASS;
+}
+
+BS_TEST(FBSAaaEliteDeathTest, "BestSlayer.Aaa.MortElite")
+{
+	using BSAaaRecipes::EMatter;
+	FAll D;
+	const auto Spread = [&](float Wide)
+	{
+		FBSVfxSim Sim;
+		Sim.Budget = D.Vfx.Budget;
+		BSAaaRecipes::Death(Sim, D.Vfx, EMatter::Flesh, FVector(0, 0, 95), 1.9f, FLinearColor(0.f, 0.8f, 0.7f), 1, FVector(1, 0, 0), Wide);
+		float Far = 0.f;
+		for (const FBSVfxWisp& W : Sim.GetWisps()) { Far = FMath::Max(Far, static_cast<float>(FMath::Abs(W.To.X))); }
+		return Far;
+	};
+	const float Plain = Spread(1.f), Elite = Spread(D.Feedback.NumberOr(TEXT("death_burst.elite_mult"), 0.f));
+	BS_TRUE("Une Élite éclate au moins 1,5 fois plus loin", Plain > 50.f && Elite > Plain * 1.5f);
+	BS_PASS;
+}
+
 BS_TEST(FBSAaaRecipesTest, "BestSlayer.Aaa.Recettes")
 {
 	FAll D;
