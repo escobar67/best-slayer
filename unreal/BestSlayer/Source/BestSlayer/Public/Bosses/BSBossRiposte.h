@@ -96,7 +96,7 @@ namespace BSBossRiposteRules
 		bool bOut, TFunctionRef<bool(FName)> CanUse, TFunctionRef<bool(EBSBossRiposte)> MayRiposte, TFunctionRef<float(FName)> WeightMult);
 	/** Recharge des ripostes (contact et dos) × Mult : difficulté. Les autres attaques ne changent pas. */
 	BESTSLAYER_API void ScaleCooldowns(TMap<FName, FBSBossAttackData>& Attacks, float Mult);
-	/** Récupération après chaque attaque × Mult, ouvertures des ripostes comprises (exhausted, exposed) : difficulté. */
+	/** Récupération après chaque attaque × Mult, ouvertures comprises (exhausted, exposed, echo_recover, stuck) : difficulté. */
 	BESTSLAYER_API void ScaleRecovery(TMap<FName, FBSBossAttackData>& Attacks, float Mult);
 	/** Un seul coup ne prend jamais plus de Share des PV max du héros (0 : pas de plafond) : pas de mort sans erreur de plus. */
 	BESTSLAYER_API float Capped(float Damage, float HeroMaxHealth, float Share);

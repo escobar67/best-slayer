@@ -39,7 +39,7 @@
 		},
 		"difficile": {
 			"sub": "Une réapparition. Plus d'ennemis, plus solides, et des boss moins patients.",
-			"boss_health_mult": 1.2,
+			"boss_health_mult": 1.1,
 			"boss_damage_mult": 1.2,
 			"boss_patience_mult": 0.7,
 			"boss_riposte_cooldown_mult": 0.7,
@@ -49,7 +49,7 @@
 		},
 		"cauchemar": {
 			"sub": "Une seule vie. Une marée d'ennemis, et des boss qui enchaînent.",
-			"boss_health_mult": 1.45,
+			"boss_health_mult": 1.15,
 			"boss_damage_mult": 1.4,
 			"boss_patience_mult": 0.35,
 			"boss_riposte_cooldown_mult": 0.4,
@@ -72,7 +72,7 @@
 				"contremaitre": 106000.0,
 				"mere_crachat": 90000.0,
 				"grand_recycleur": 104000.0,
-				"astrarique": 74000.0
+				"astrarique": 72000.0
 			},
 			"final_boss_damage_mult": {
 				"contremaitre": 1.6,

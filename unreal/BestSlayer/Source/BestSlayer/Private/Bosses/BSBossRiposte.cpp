@@ -122,7 +122,7 @@ void BSBossRiposteRules::ScaleRecovery(TMap<FName, FBSBossAttackData>& Attacks, 
 	for (TPair<FName, FBSBossAttackData>& Pair : Attacks)
 	{
 		Pair.Value.Recover *= FMath::Max(Mult, 0.f);
-		for (const TCHAR* Key : {TEXT("exhausted"), TEXT("exposed")})
+		for (const TCHAR* Key : {TEXT("exhausted"), TEXT("exposed"), TEXT("echo_recover"), TEXT("stuck")})
 		{
 			if (float* Open = Pair.Value.Numbers.Find(FName(Key))) { *Open *= FMath::Max(Mult, 0.f); }
 		}

@@ -209,7 +209,9 @@ void ABSAstrarique::FinishWithEcho(const TArray<FBSBossStrike>& Replay)
 		Strikes[i].At += Gap * static_cast<float>(i);
 	}
 	const FName Done = CurrentAttack;
-	FinishActive(OptionalNumber(Done, TEXT("echo_recover"), -1.f));
+	// L'ouverture rétrécit avec la difficulté, jamais au point de couper la fin de l'écho
+	const float Open = OptionalNumber(Done, TEXT("echo_recover"), -1.f);
+	FinishActive(Open < 0.f ? Open : FMath::Max(Open, Strikes.Last().At + 0.2f));
 	if (State == EBSBossState::Recover) // un enchaînement (Cauchemar) prend la place de l'écho : jamais les deux
 	{
 		AstralCue(TEXT("bos_astrarique_echo"), GetActorLocation());
