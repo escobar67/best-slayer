@@ -36,6 +36,7 @@
 #include "UI/Hud/BSRunHudStats.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 #include "UI/Menus/BSMenuTransit.h"
+#include "Vfx/BSVfxWorld.h"
 
 namespace
 {
@@ -140,6 +141,7 @@ void ABSMatchDirector::TeamSound(const TCHAR* Name, bool bEvent, const FVector& 
 	UBSAudioSubsystem* Audio = bEvent ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
 	if (Audio) { Audio->PlayEvent(Name, bPlaced ? At : FVector::ZeroVector, bPlaced); }
 	else if (!bEvent) { UBSAudioSubsystem::Cue(this, Name, At, FString(), false, bPlaced); }
+	ABSVfxWorld::BossCorpse(this, FString(Name), At, CorpseShake > 0.f ? Shake / CorpseShake : 1.f);
 	OnTeamSound.Broadcast(FString(Name), bEvent, At, bPlaced, Shake);
 }
 

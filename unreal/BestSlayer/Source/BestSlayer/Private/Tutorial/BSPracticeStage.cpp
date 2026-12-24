@@ -549,17 +549,20 @@ void ABSPracticeStage::WatchFall(float Dt)
 		const float Power = Falls[0].Power;
 		Falls.RemoveAt(0);
 		PlayAt(TEXT("boss_corpse_fall"), FallAt);
+		ABSVfxWorld::BossCorpse(this, TEXT("boss_corpse_fall"), FallAt, Power);
 		if (UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>()) { Shaker->AddShake(FallShake * Power); }
 		if (UBSMatchHeroRig* Rig = HeroRig()) { Rig->RumbleBy(FallShake * Power); }
 		if (Falls.Num() == 0)
 		{
 			PlayAt(TEXT("boss_corpse_rumble"), FallAt);
+			ABSVfxWorld::BossCorpse(this, TEXT("boss_corpse_rumble"), FallAt);
 			ChimeAt = DeathAge + ChimeDelayS;
 		}
 	}
 	if (ChimeAt >= 0.f && DeathAge >= ChimeAt)
 	{
 		PlayCue(TEXT("boss_victory"));
+		ABSVfxWorld::BossCorpse(this, TEXT("boss_victory"), FallAt);
 		DeathAge = ChimeAt = -1.f;
 	}
 }

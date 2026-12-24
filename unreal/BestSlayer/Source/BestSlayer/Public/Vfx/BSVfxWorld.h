@@ -84,6 +84,11 @@ public:
 	static void FurnaceEnd(const ABSBossBase* Boss);
 	static void RamStart(const ABSBossBase* Boss, const FVector& Direction);
 	static void RamCrash(const ABSBossBase* Boss, const FVector& WallPoint, const FVector& Normal);
+	/**
+	 * Chute d'un boss vaincu, au rythme de ses sons : « boss_corpse_fall » (poussière), « boss_corpse_rumble » (vague au sol),
+	 * « boss_victory » (gerbe dorée, là où le corps est tombé). Tout autre son est ignoré.
+	 */
+	static void BossCorpse(const UObject* Context, const FString& Sound, const FVector& At, float Power = 1.f);
 	static void PressSlam(const ABSBossBase* Boss, const FVector& From, const FVector& Direction, float LengthCm, float WidthCm);
 
 	// --- Ennemis ---
@@ -173,6 +178,10 @@ private:
 	bool bChargeFull = false;
 	bool bReady = false;
 	bool bFireShown = false;
+	/** Dernière dépouille de boss à terre, et l'échelle de son modèle. */
+	FVector CorpseFeet = FVector::ZeroVector;
+	float CorpseScale = 2.f;
+	bool bCorpse = false;
 	/** Temps restant avant le prochain battement de la charge de Sévère. */
 	float SevereBeatS = 0.f;
 	/** Temps depuis la pleine charge ; négatif avant. */
