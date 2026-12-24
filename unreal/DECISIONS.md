@@ -234,6 +234,15 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **HF-33. Trois lampes à ombres dans le hub** (forge, vestiaire, entraînement), pas une de plus ; les autres n'en portent pas.
 - **HF-34. Décor du hub en maillage importé** (`unreal/tools/hub_decor.py`), tiré du même plan C++. Un test échoue si le plan change sans que le maillage soit refait ; le jeu revient alors au décor procédural.
 - **HF-35. Vitrine de la forge** : l'épée est celle que le Fantassin porte vraiment, dans sa source fine. Le croissant de Sévère garde son arc et ses braises, taillé en éclat d'obsidienne : celui du jeu compte 126 triangles. Dette notée le 2026-12-24 : les armes portées par Sévère et Brèche restent plus simples que leur vitrine. Le Rempart de Brèche est l'image du concept v2 validé, détourée et mise en relief (`forge_weapon_breche.py`) : agrandi, le modèle du jeu avait l'air d'un masque triste, et une reconstruction perdait l'objet. Le coup de marteau pose une chaleur orange par-dessus l'arme, sans la teinter (une lame bleue virait au vert, réservé aux tirs).
+- **HF-36. Braises peintes sur leur forme** (`unreal/tools/blender/hub_embers.py`) : charbons, lit et bûches du foyer et des vasques portent leurs propres cartes de couleur, de relief et de chaleur.
+  La chaleur naît dessous et dans les gerçures ; presque pas de bleu dans la rampe, sinon l'image vire au saumon. Remplace la lueur découpée face par face (R78).
+- **HF-37. Près du mannequin, la station où l'on va garde son nom** : il monte au-dessus du mannequin et de son nom, en douceur, au lieu de se cacher ou de couvrir la cible (U109, complète HF-26).
+  Une station hors du cadre ne compte plus comme la plus proche : elle faisait taire celle que l'on regarde. Pendant l'atelier, rien ne passe devant la cible.
+- **HF-38. Emplacements sans texture déclarés** : `bare_slots` dans `models.json` dit lesquels sont voulus (le décor, dont le jeu pose les matières). Tout autre est signalé par `setup_materials.py`,
+  et refusé avant le PC par `check_models.py`, comme une lueur sans texture d'émission : le maître la rendrait noire (R77, R79).
+- **HF-39. Tour du hub au retour du PC** (`ABSHubTour`, `-BSHubTour`, lancé par `matin.ps1 -Retour`) : onze vues, celles de `hub_preview.py`, plus le départ sans ombres.
+  La différence entre les deux départs donne le coût des trois lampes. Images et temps dans `hub/` des preuves.
+  Il attend les shaders avant de mesurer, garde la fenêtre 1920 × 1080 de sa ligne de commande et note taille et qualité : sans cela, deux jours ne se comparent pas.
 - **HF-5. Historique : 20 parties gardées, 5 affichées**, avec « Copier » et « Rejouer » la graine.
 
 ### Sauvegarde, réglages et touches

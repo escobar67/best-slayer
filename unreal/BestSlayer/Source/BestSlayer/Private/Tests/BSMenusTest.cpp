@@ -2336,7 +2336,95 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 	}
 	// Au mannequin : son nom seul, puis plus rien dès que l'atelier s'ouvre
 	O.Labels.Last().Distance = 3.f;
-	BS_TRUE("mannequin seul nommé", BSMenuHub::NamesToShow(O.Labels, false).Num() == 1 && BSMenuHub::NamesToShow(O.Labels, false)[0] == O.Labels.Num() - 1);
+	{
+		// Près du mannequin, la station où l'on va garde son nom
+		const auto Shown = [&O]() { return BSMenuHub::NamesToShow(O.Labels, false); };
+		const int32 Body = O.Labels.Num() - 1;
+		const TArray<FBSMenuHubLabel> Before = O.Labels;
+		FBSMenuHubLabel& Goal = O.Labels[1];
+		BS_TRUE("le mannequin, puis la station visée", Shown().Num() == 2 && Shown()[0] == Body && Shown()[1] == 1);
+		O.Labels[Body].bInFront = false;
+		BS_TRUE("cible dépassée", Shown().Contains(1));
+		Goal.bInFront = false;
+		BS_FALSE("station derrière soi", Shown().Contains(1));
+		O.Labels = Before;
+	}
+	{
+		// Le vrai trajet, du départ au lutrin en contournant le mannequin d'un côté puis de l'autre, avec la caméra du jeu
+		// (3,9 m derrière, épaule 1,1 m, 70°) : le nom du guide ne quitte jamais l'écran, ne saute pas, ne couvre pas la cible
+		int32 Goal = -1;
+		for (int32 I = 0; I < List.Num(); ++I) { if (List[I].Id == TEXT("combos")) { Goal = I; } }
+		BS_TRUE("lutrin trouvé", Goal >= 0);
+		for (const float Round : {-2.5f, -1.2f, 1.2f, 2.5f})
+		{
+			const FVector2D Way[] = {FVector2D(BSMenuHub::SpawnX, BSMenuHub::SpawnZ), FVector2D(BSMenuHub::DummyX + 0.76f * Round, BSMenuHub::DummyZ - 0.65f * Round),
+				FVector2D(List[Goal].X, List[Goal].Z)};
+			int32 Missing = 0;
+			int32 Covering = 0;
+			float Jump = 0.f;
+			float LastY = -1.f;
+			for (int32 Leg = 0; Leg < 2; ++Leg)
+			{
+				const FVector2D From = Way[Leg];
+				const FVector2D To = Way[Leg + 1];
+				const float Long = static_cast<float>((To - From).Size());
+				for (float Step = 0.f; Step < Long; Step += 0.1f)
+				{
+					const FVector2D At = From + (To - From) * (Step / Long);
+					// Le regard vise le lutrin : c'est là que l'on va
+					const FVector2D Look = FVector2D(List[Goal].X, List[Goal].Z) - At;
+					const float Far = static_cast<float>(Look.Size());
+					if (Far < BSMenuHub::Radius) { break; }
+					const float Dx = static_cast<float>(Look.X) / Far;
+					const float Dz = static_cast<float>(Look.Y) / Far;
+					FBSMenuHubOverlay Walk(Slice());
+					Walk.Time = 12.f;
+					const auto See = [&](const FString& Text, float X, float Y, float Z, bool bTarget)
+					{
+						const float Ex = static_cast<float>(At.X) - 3.9f * Dx - 1.1f * Dz;
+						const float Ez = static_cast<float>(At.Y) - 3.9f * Dz + 1.1f * Dx;
+						const float Px = 960.f / 0.7002f;
+						FBSMenuHubLabel L;
+						L.Text = Text;
+						L.bTarget = bTarget;
+						L.Depth = (X - Ex) * Dx + (Z - Ez) * Dz;
+						L.bInFront = L.Depth > 0.1f;
+						L.Anchor = {960.f + Px * ((Z - Ez) * Dx - (X - Ex) * Dz) / L.Depth, 540.f - Px * (Y - 1.8f) / L.Depth};
+						L.bOffScreen = L.Anchor.X < 0.f || L.Anchor.X > 1920.f || L.Anchor.Y < 0.f || L.Anchor.Y > 1080.f;
+						L.Distance = FMath::Sqrt((X - static_cast<float>(At.X)) * (X - static_cast<float>(At.X)) + (Z - static_cast<float>(At.Y)) * (Z - static_cast<float>(At.Y)));
+						Walk.Labels.Add(L);
+					};
+					for (const FBSMenuStation& St : List) { See(St.Title, St.X, BSMenuHub::LabelHeight, St.Z, false); }
+					See(TEXT("MANNEQUIN"), BSMenuHub::DummyX, BSMenuHub::DummyLabelHeight, BSMenuHub::DummyZ, true);
+					const FBSMenuHubLabel& Body = Walk.Labels.Last();
+					FRecorder Seen;
+					Walk.Paint(Seen);
+					if (Round == 1.2f && Far >= 7.f && Far < 7.1f) { Seen.Save("hub_lutrin"); }
+					const FRecorder::FLine* Name = nullptr;
+					const FRecorder::FLine* Cover = nullptr;
+					for (const FRecorder::FLine& Line : Seen.Lines)
+					{
+						if (Line.Text == List[Goal].Title) { Name = &Line; }
+						if (Line.Text == TEXT("MANNEQUIN")) { Cover = &Line; }
+					}
+					if (Name == nullptr)
+					{
+						++Missing;
+						LastY = -1.f;
+						continue;
+					}
+					if (LastY >= 0.f && Body.Distance < BSMenuHub::TargetNearM - 0.2f) { Jump = FMath::Max(Jump, FMath::Abs(Name->Y - LastY)); }
+					LastY = Name->Y;
+					const float Half = BSMenuHub::BodyPxAtOneM / FMath::Max(Body.Depth, 1.f);
+					const bool bOver = Name->X < Body.Anchor.X + Half && Body.Anchor.X - Half < Name->X + Name->W;
+					if (Cover != nullptr && Body.bInFront && bOver && Name->Y > Cover->Y - 20.f) { ++Covering; }
+				}
+			}
+			BS_EQ("nom du guide toujours là", Missing, 0);
+			BS_EQ("nom du guide jamais sur le mannequin", Covering, 0);
+			BS_TRUE("nom du guide sans saut", Jump < 60.f);
+		}
+	}
 	BS_EQ("rien devant la cible pendant l'atelier", BSMenuHub::NamesToShow(O.Labels, true).Num(), 0);
 	// Parti faire un tour, atelier encore ouvert : les stations gardent leur nom et leur touche
 	O.Labels.Last().Distance = 14.f;
@@ -2636,6 +2724,25 @@ BS_TEST(FBSMenusHubLayoutTest, "BestSlayer.Menus.Parvis")
 	BS_EQ("faces plates", Flat, 0);
 	// Le départ, le mannequin et l'approche de chaque station restent libres de toute collision
 	const TArray<FBSMenuStation> List = BSMenuHub::Stations(BSMenusTestUtil::Slice(), TEXT("fantassin"));
+	const auto Solid = [&D](float X, float Z)
+	{
+		for (const FBSMenuHubBlock& B : D.Blocks)
+		{
+			if (FMath::Abs(X - static_cast<float>(B.Center.X)) < static_cast<float>(B.Size.X) * 0.5f && FMath::Abs(Z - static_cast<float>(B.Center.Z)) < static_cast<float>(B.Size.Z) * 0.5f) { return true; }
+		}
+		return false;
+	};
+	// Meubles debout sur le parvis : on bute dessus
+	int32 Ghosts = 0;
+	for (const FBSMenuHubProp& P : D.Props)
+	{
+		const FString Name(P.Model);
+		if ((Name == FString(TEXT("hub_candelabre")) || Name == FString(TEXT("hub_bouclier"))) && FMath::Abs(P.At.X) < BSMenuHubLayout::HalfX && FMath::Abs(P.At.Z) < BSMenuHubLayout::HalfZ)
+		{
+			Ghosts += Solid(static_cast<float>(P.At.X), static_cast<float>(P.At.Z)) ? 0 : 1;
+		}
+	}
+	BS_EQ("meubles traversables", Ghosts, 0);
 	for (const FBSMenuHubBlock& B : D.Blocks)
 	{
 		auto Inside = [&B](float X, float Z, float Margin)

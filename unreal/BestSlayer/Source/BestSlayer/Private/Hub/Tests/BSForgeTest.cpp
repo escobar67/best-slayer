@@ -13,6 +13,7 @@
 #include "Hub/BSForgeScreen.h"
 #include "Hub/BSHubMoves.h"
 #include "Hub/BSHubPractice.h"
+#include "Hub/BSHubTourStops.h"
 
 /** BS_EQ compare des nombres ; ceci compare des textes. */
 #define BS_SAME(What, A, B) BS_TRUE(What, (A) == (B))
@@ -759,6 +760,29 @@ BS_TEST(FBSHubMovesTest, "BestSlayer.Hub.Enchainements")
 	BS_TRUE("tranche au rappel", Out.Num() == 1 && Out[0] == FString(TEXT("return_cut")));
 	Out = M.Read(Rush, true, 9.f);
 	BS_TRUE("percée au rappel", Out.Num() == 1 && Out[0] == FString(TEXT("return_dash")));
+	BS_PASS;
+}
+
+BS_TEST(FBSHubTourTest, "BestSlayer.Hub.Tour")
+{
+	const TArray<BSHubTour::FStop>& Stops = BSHubTour::Stops();
+	BS_TRUE("vue de jeu d'abord", Stops.Num() >= 5 && Stops[0].bGameView && !Stops[0].bNoShadow);
+	BS_TRUE("ombres coupées en dernier", Stops.Last().bNoShadow);
+	int32 Strikes = 0;
+	for (int32 I = 0; I < Stops.Num(); ++I)
+	{
+		Strikes += Stops[I].bStrike ? 1 : 0;
+		BS_TRUE("une vue regarde quelque part", Stops[I].bGameView || (Stops[I].Target - Stops[I].Eye).Size() > 1.f);
+		for (int32 J = 0; J < I; ++J) { BS_FALSE("noms de fichiers distincts", FString(Stops[I].Name) == FString(Stops[J].Name)); }
+	}
+	BS_EQ("un seul coup", Strikes, 1);
+	BS_EQ("aucune image", BSHubTour::Measure({}).Count, 0);
+	TArray<float> Ms;
+	for (int32 I = 0; I < 100; ++I) { Ms.Add(I == 40 ? 30.f : 10.f); }
+	const BSHubTour::FFrames F = BSHubTour::Measure(Ms);
+	BS_NEAR("moyenne", F.MeanMs, 10.2f, 0.001f);
+	BS_NEAR("1 % les plus lentes", F.P99Ms, 30.f, 0.001f);
+	BS_NEAR("pire", F.WorstMs, 30.f, 0.001f);
 	BS_PASS;
 }
 

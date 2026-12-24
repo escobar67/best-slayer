@@ -3,7 +3,7 @@
 #   1. compilation  2. tests BestSlayer.*  3. matériaux  4. partie de contrôle jusqu'au boss  5. sonde de l'arène
 # Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\matin.ps1 [-BudgetMinutes 10] [-ProofsDir <dossier>]
 # Retour du PC après une longue absence : ajouter -Retour (sans contrainte de temps). En plus : modèles 3D préparés et
-# réimportés, sons, cartes de la Fonderie, du Radôme et de la Cour refaites, puis une partie complète par héros et par boss.
+# réimportés, sons, cartes de la Fonderie, du Radôme et de la Cour refaites, puis une partie complète par héros et par boss, et le tour du hub.
 # À lancer dans le worktree du fil d’intégration, sur le commit à vérifier, sans éditeur Unreal ouvert.
 # Compilation rouge : le journal complet et les erreurs triées par fichier (compilation-erreurs.txt) sont poussés sur la branche des
 # preuves, puis le script attend une correction sur -BrancheSuivie, l'avance et recompile en incrémental, -Tours fois au plus (8 avec
@@ -236,8 +236,8 @@ if (Test-Path $matReport) {
 $aaaReport = Join-Path $Saved "aaa_materials.json"
 if (Test-Path $aaaReport) {
     $manques = @((Get-Content $aaaReport -Raw -Encoding UTF8 | ConvertFrom-Json).errors | Where-Object { $_ -and $_ -notmatch "\(facultatif\)" })
-    if ($manques.Count) { $Resume["effets"] = "ROUGE, $($manques.Count) erreur(s) : " + (($manques | Select-Object -First 8) -join " | ") }
-} elseif ($Scripts -contains "setup_aaa_materials.py") { $Resume["effets"] = "ROUGE : pas de rapport, setup_aaa_materials.py n'est pas alle au bout" }
+    if ($manques.Count) { $Resume["matieres des effets"] = "ROUGE, $($manques.Count) erreur(s) : " + (($manques | Select-Object -First 8) -join " | ") }
+} elseif ($Scripts -contains "setup_aaa_materials.py") { $Resume["matieres des effets"] = "ROUGE : pas de rapport, setup_aaa_materials.py n'est pas alle au bout" }
 $hubReport = Join-Path $Saved "hub-build.json"
 if (Test-Path $hubReport) {
     $hub = Get-Content $hubReport -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -302,6 +302,32 @@ if ($Retour) {
         $Resume["parties completes"] = $bilan -join " ; "
         Push-Proofs $nom
     }
+}
+
+# --- 4 ter. Retour : tour du hub (forge, mannequin, armurerie, départ), captures et temps d'image sans limite de cadence -----------------
+if ($Retour -and (Left) -le 60) { $Resume["tour du hub"] = "pas lance, temps epuise" }
+elseif ($Retour) {
+    $HubDir = Join-Path $Saved "HubTour"
+    Remove-Item -Recurse -Force $HubDir -ErrorAction SilentlyContinue
+    $HubLog = Join-Path $Saved "tour-hub.log"
+    $done = Run-Limited $Editor "`"$Project`" `"/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSMenuHubGameMode?BSHero=fantassin`" -game -BSNoMenu -BSHubTour -windowed -ResX=1920 -ResY=1080 -NoLiveCoding `"-abslog=$HubLog`"" 660
+    $To = Join-Path $Out "hub"
+    New-Item -ItemType Directory -Force -Path $To | Out-Null
+    Get-ChildItem $HubDir -Include *.png, *.json -Recurse -ErrorAction SilentlyContinue | Copy-Item -Destination $To
+    if (Test-Path $HubLog) {
+        Select-String -Path $HubLog -Pattern "Error:|Ensure condition|Fatal|absent|non import|introuvable" | Select-Object -First 80 | ForEach-Object { $_.Line } | Set-Content -Encoding UTF8 (Join-Path $To "erreurs.txt")
+    }
+    $HubReport = Join-Path $HubDir "hub_report.json"
+    if (Test-Path $HubReport) {
+        $tour = Get-Content $HubReport -Raw -Encoding UTF8 | ConvertFrom-Json
+        $vues = $tour.vues
+        $images = @(Get-ChildItem $HubDir -Filter *.png -ErrorAction SilentlyContinue).Count
+        $attendu = @($vues.PSObject.Properties).Count
+        $Resume["tour du hub"] = $(if ($images -lt $attendu) { "ROUGE, $images capture(s) sur $attendu ; " } else { "$images captures ; " }) + (($vues.PSObject.Properties | ForEach-Object { "$($_.Name) $([math]::Round($_.Value.ms_moyenne, 1)) ms" }) -join ", ") + " ; en $($tour.largeur)x$($tour.hauteur)"
+        if ($tour.shaders_en_retard) { $Resume["tour du hub"] += " ; ORANGE, shaders encore en cours, images et temps a refaire" }
+        if (-not $done) { $Resume["tour du hub"] += " ; coupe a la limite en quittant" } elseif ($LastCode -ne 0) { $Resume["tour du hub"] += " ; ROUGE, sortie en code $LastCode" }
+    } else { $Resume["tour du hub"] = "ROUGE : pas de rapport, $(if ($done) { "code $LastCode" } else { 'coupe a la limite' })" }
+    Push-Proofs "tour du hub"
 }
 
 # --- 5. Sonde de l'arène ------------------------------------------------------------------------------------------------

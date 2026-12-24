@@ -581,7 +581,7 @@ def main():
                 mi, info = make_instance(model["id"], slot_name, source, pieces_master if model.get("split_parts") else masters[two_sided],
                                          look, root + "/Materiaux", glb, textures, model.get("relief"),
                                          glb_materials.material_for_slot(game_mats, slot_name, names) if game_mats else None)
-                if "BaseColor" not in info["textures"]:
+                if "BaseColor" not in info["textures"] and not glb_materials.bare_expected(model, glb["name"] if glb else slot_name):
                     report["errors"].append("{} / {} : pas de texture de couleur (gris argile)".format(model["id"], slot_name))
                 if warm_glow_for(model["id"], glb["name"] if glb else slot_name) and "Emissive" not in info["textures"]:
                     report["errors"].append("{} / {} : détails chauds (warm_glow) absents : relancer prepare-models.ps1 puis "

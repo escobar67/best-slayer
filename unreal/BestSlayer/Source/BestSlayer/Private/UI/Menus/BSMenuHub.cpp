@@ -236,6 +236,21 @@ float BSMenuHub::LiftToClear(const FBSMenuRect& R, const TArray<FBSMenuRect>& Ot
 	return Lift;
 }
 
+float BSMenuHub::LiftOverTarget(const FBSMenuRect& R, const FBSMenuRect& Name, const FBSMenuHubLabel& Target)
+{
+	const float Full = R.Bottom() - Name.Y + LabelGapPx + 1.f;
+	if (!Target.bInFront || Full <= 0.f)
+	{
+		return 0.f;
+	}
+	// Le plus large des deux : le corps, qui grandit de près, ou son nom
+	const float Depth = FMath::Max(Target.Depth > 0.f ? Target.Depth : Target.Distance, 1.f);
+	const float Half = FMath::Max(BodyPxAtOneM / Depth, Name.W * 0.5f) + LabelGapPx;
+	const float Gap = FMath::Abs(R.X + R.W * 0.5f - Target.Anchor.X) - Half - R.W * 0.5f;
+	const float Near = 1.f - FMath::Clamp(Gap / LiftEasePx, 0.f, 1.f);
+	return Full * Near * Near * (3.f - 2.f * Near);
+}
+
 TArray<int32> BSMenuHub::NamesToShow(const TArray<FBSMenuHubLabel>& Labels, bool bTraining)
 {
 	TArray<int32> Out;
@@ -247,7 +262,7 @@ TArray<int32> BSMenuHub::NamesToShow(const TArray<FBSMenuHubLabel>& Labels, bool
 		const FBSMenuHubLabel& L = Labels[I];
 		if (L.bTarget) { Target = I; }
 		else if (L.bInside) { Inside = I; }
-		else if (Closest < 0 || L.Distance < Labels[Closest].Distance) { Closest = I; }
+		else if (L.bInFront && !L.bOffScreen && (Closest < 0 || L.Distance < Labels[Closest].Distance)) { Closest = I; }
 	}
 	if (Inside >= 0)
 	{
@@ -257,7 +272,10 @@ TArray<int32> BSMenuHub::NamesToShow(const TArray<FBSMenuHubLabel>& Labels, bool
 	if (Target >= 0 && Labels[Target].Distance <= TargetNearM)
 	{
 		// À l'entraînement, plus rien ne passe devant la cible : ses dégâts se lisent dans l'atelier
-		if (!bTraining) { Out.Add(Target); }
+		if (bTraining) { return Out; }
+		Out.Add(Target);
+		// La station où l'on va garde son nom : il monte au-dessus du mannequin (LiftOverTarget) au lieu de se poser sur lui
+		if (Closest >= 0) { Out.Add(Closest); }
 		return Out;
 	}
 	for (int32 I = 0; I < Labels.Num(); ++I)
@@ -352,6 +370,8 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 	const FString KeyName = InteractKey;
 	const FBSMenuRect Panel = Workshop.IsOpen() ? WorkshopRect(C) : FBSMenuRect{};
 	TArray<FBSMenuRect> Placed;
+	const FBSMenuHubLabel* Body = nullptr;
+	FBSMenuRect BodyName;
 	Crowded.Reset();
 	// Les noms voulus d'abord ; ceux qui s'effacent ensuite, sans prendre la place des autres
 	TArray<int32> Order = BSMenuHub::NamesToShow(Labels, Workshop.IsOpen());
@@ -383,6 +403,16 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 		const float H = L.Sub.IsEmpty() ? 46.f : 76.f;
 		FBSMenuPoint Mid = BSMenuHub::ClampCenter(L.Anchor, {W * 0.5f, H * 0.5f}, C.Width(), IBSMenuCanvas::Height, Catalog.StationMarginPx);
 		FBSMenuRect R{Mid.X - W * 0.5f, Mid.Y - H * 0.5f, W, H};
+		if (L.bTarget && bWanted)
+		{
+			Body = &L;
+			BodyName = R;
+		}
+		else if (Body != nullptr && !L.bInside)
+		{
+			// Au même rythme que le nom du mannequin paraît
+			R.Y = FMath::Max(R.Y - BSMenuHub::LiftOverTarget(R, BodyName, *Body) * Share(*Body, true), Catalog.StationMarginPx);
+		}
 		if (BSMenuHub::LiftToClear(R, Placed, BSMenuHub::LabelGapPx) > 0.f || (Workshop.IsOpen() && R.Right() > Panel.X && R.Y < Panel.Bottom() && Panel.Y < R.Bottom()))
 		{
 			// Sans Settle (premier rendu), pas de fondu en cours : le nom de trop n'est simplement pas dessiné

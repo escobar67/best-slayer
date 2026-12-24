@@ -292,7 +292,9 @@ bool UBSSettingsSubsystem::IsVideoApplied() const
 
 bool UBSSettingsSubsystem::OwnsWindow()
 {
-	return !GIsEditor && FApp::CanEverRender() && !FParse::Param(FCommandLine::Get(), TEXT("BSAutoPlay"));
+	// Les parties et le tour de contrôle gardent la fenêtre de leur ligne de commande : leurs mesures se comparent d'un jour à l'autre
+	const TCHAR* const Line = FCommandLine::Get();
+	return !GIsEditor && FApp::CanEverRender() && !FParse::Param(Line, TEXT("BSAutoPlay")) && !FParse::Param(Line, TEXT("BSHubTour"));
 }
 
 FIntPoint UBSSettingsSubsystem::WindowSize()

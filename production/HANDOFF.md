@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Porter le hub, la forge et l'enchantement vers Unreal ») : **retours du contrôle sur la PR 560** (E104, E105, R77, R78, R79, U109, U110).
+  Braises peintes (`unreal/tools/blender/hub_embers.py`, appelé par `hub_props.py`), alertes de `matin.ps1` fiables, `bare_slots` dans `models.json` (tout accessoire
+  `unreal_props` sans texture doit y être déclaré), collisions des candélabres et du bouclier, tour du hub (`-BSHubTour`, lancé par `matin.ps1 -Retour`).
+  Décisions HF-36 à HF-39. Tests : `run.sh menus hub_forge modeles pvp`. **Attend le PC** : MSVC, puis lire `hub/` et la ligne « tour du hub » du résumé.
 - 2026-12-24 (Claude, fil « Porter le hub, la forge et l'enchantement vers Unreal ») : **suite du contrôle AAA du hub et de la forge** (U45 à U53,
   E48 à E50), après la PR 492. Vingt meubles modelés (`unreal/tools/blender/hub_props.py` → `unreal/tools/props/hub_*.glb`),
   flammes peintes (`unreal/tools/hub_flames.py`, importées par `setup_aaa_materials.py`), éclair

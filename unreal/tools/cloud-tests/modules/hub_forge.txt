@@ -30,4 +30,5 @@ Private/Hub/BSForgeScreen.cpp
 Private/Hub/BSForgeNotice.cpp
 Private/Hub/BSHubMoves.cpp
 Private/Hub/BSHubPractice.cpp
+Private/Hub/BSHubTourStops.cpp
 Private/Hub/Tests/BSForgeTest.cpp

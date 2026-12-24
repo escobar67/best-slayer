@@ -373,7 +373,17 @@ def finish(mat):
 
 # --- Planches -------------------------------------------------------------------------------------------------------
 
+def missing_sheets():
+    """Planches que le jeu demande et que les dossiers n'ont pas : un fichier oublié ne laisse sinon aucune trace."""
+    with open(os.path.join(SOURCES, "..", "..", "data", "feedback.json"), encoding="utf-8") as f:
+        wanted = [(SOURCES, name) for name in json.load(f)["flipbooks"]["sheets"] if not name.startswith("_")]
+    wanted += [(HUB_SOURCES, name) for name in ("hub_fire", "hub_candle", "hub_ember")]
+    return [name for folder, name in wanted if not os.path.isfile(os.path.join(folder, name + ".png"))]
+
+
 def import_sheets():
+    for name in missing_sheets():
+        report["errors"].append("planche {} absente du dossier".format(name))
     for folder, source in [(d, f) for d in (SOURCES, HUB_SOURCES) for f in sorted(os.listdir(d))]:
         if not source.endswith(".png"):
             continue
