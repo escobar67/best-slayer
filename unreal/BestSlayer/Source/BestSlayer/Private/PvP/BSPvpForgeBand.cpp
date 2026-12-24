@@ -656,9 +656,12 @@ void FBSPvpForgeBand::DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, const 
 	TArray<FHelp> Helps;
 	const bool bDigits = !bPad && bPages && bPickKeys[0] && bPickKeys[1] && bPickKeys[2];
 	Helps.Add({bPad ? Hand : Texts->Get(bDigits ? TEXT("pvp.forge.wheel_digits") : TEXT("pvp.band.wheel")), Texts->Get(bPages ? TEXT("pvp.forge.pick") : TEXT("pvp.forge.pick_all"))});
+	// « TENU forger » reste dans la colonne large, même sans l'aide des pages : sa touche peut avoir un nom long
+	const FHelp Leave{bPad ? Texts->Get(TEXT("pvp.forge.pad_leave")) : Hand, Texts->Get(TEXT("pvp.forge.leave"))};
+	if (!bPages) { Helps.Add(Leave); }
 	if (bPages) { Helps.Add({Texts->Get(bPad ? TEXT("pvp.forge.pad_pages") : TEXT("pvp.forge.key_pages")), Texts->Get(TEXT("pvp.forge.page"))}); }
 	Helps.Add({BSPvpText::Fill(Texts->Get(TEXT("pvp.forge.held")), {{TEXT("key"), Hand}}), Texts->Get(TEXT("pvp.forge.buy")), true});
-	Helps.Add({bPad ? Texts->Get(TEXT("pvp.forge.pad_leave")) : Hand, Texts->Get(TEXT("pvp.forge.leave"))});
+	if (bPages) { Helps.Add(Leave); }
 	const float RowH = BSPvpDraw::KeycapHeight(HelpPx) + 5.f;
 	const FBSMenuRect R{At.X, At.Y, PanelW, 2.f * RowH + 11.f};
 	BSPvpDraw::Plate(C, R, 8.f, Pal, 0.8f);

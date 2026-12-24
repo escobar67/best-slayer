@@ -417,6 +417,7 @@ BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
 		// Joueur qui marche aux flèches et frappe avec 1 : l'aide ne montre plus ces touches
 		B.bPageKeys = false;
 		B.bPickKeys[0] = false;
+		B.BuyKey = TEXT("ESPACE");
 		BSPvpRec::FCanvas Lent(1920.f);
 		V.DrawWorld(Lent);
 		BSPvpHudView::Draw(Lent, Top);
