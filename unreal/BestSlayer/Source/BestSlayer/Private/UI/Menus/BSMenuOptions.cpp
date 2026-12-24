@@ -30,6 +30,17 @@ namespace BSMenuOptionsDetail
 		return FpsCount - 1;
 	}
 
+	// Page vidéo : deux colonnes sous la ligne du profil
+	constexpr int32 VideoTab = 1;
+	constexpr float VideoColumn = 556.f;
+	constexpr float VideoPitch = 48.f;
+
+	/** Réglages que pose un profil : en toucher un, c'est quitter le profil. */
+	const TCHAR* const ProfileRows[] = {TEXT("quality"), TEXT("rays"), TEXT("shadows"), TEXT("fx"), TEXT("lines"), TEXT("render_scale"), TEXT("adaptive"), TEXT("taa"), TEXT("ssao"), TEXT("glow")};
+
+	/** 0 : 1080 lignes, 1 : 1440, 2 : autant que l'écran. */
+	int32 LinesIndex(const FBSMenuSettings& S) { return S.bNativeResolution ? 2 : (S.RenderLines >= 1440 ? 1 : 0); }
+
 	/** −1, 0, 1, 2 en boucle : « suit la qualité graphique » d'abord. */
 	int32 CycleDetail(int32 V, int32 Step) { return ((V + 1 + Step) % 4 + 4) % 4 - 1; }
 
@@ -76,6 +87,10 @@ FBSMenuSettings BSMenuOptions::Clamp(const FBSMenuSettings& In)
 	S.FpsLimit = BSMenuOptionsDetail::FpsSteps[BSMenuOptionsDetail::FpsIndex(S.FpsLimit)];
 	S.RenderScale = FMath::Clamp(S.RenderScale, 0.5f, 1.f);
 	S.Quality = FMath::Clamp(S.Quality, 0, 3);
+	S.RenderLines = FMath::Clamp(S.RenderLines, 720, 2160);
+	S.Brightness = FMath::Clamp(S.Brightness, 0.7f, 1.4f);
+	S.WindowLines = FMath::Max(S.WindowLines, 0);
+	S.Profile = FMath::Clamp(S.Profile, 0, 3);
 	const FBSMenuHudBounds& Hud = HudBounds();
 	S.HudScale = FMath::Clamp(S.HudScale, Hud.ScaleMin, Hud.ScaleMax);
 	S.HudOpacity = FMath::Clamp(S.HudOpacity, Hud.OpacityMin, Hud.OpacityMax);
@@ -127,16 +142,22 @@ FString BSMenuOptions::HelpOf(const FString& Id)
 		{TEXT("ambience"), TEXT("Bruits de fond de l'arène : machines, vent, foule.")},
 		{TEXT("voices"), TEXT("Cris des boss et répliques des personnages.")},
 		{TEXT("interface"), TEXT("Sons des menus, des cartes et des ramassages.")},
+		{TEXT("profile"), TEXT("« Ce PC » suit la mesure de ta machine. « 60 images/s » coupe les rayons et vise la fluidité.")},
+		{TEXT("measure"), TEXT("Quelques secondes de calcul, image figée, puis les réglages de ce PC se posent tout seuls.")},
 		{TEXT("window"), TEXT("Le plein écran fenêtré laisse passer d'un programme à l'autre sans coupure.")},
+		{TEXT("window_size"), TEXT("Taille de la fenêtre ou du plein écran. Sans effet en plein écran fenêtré, qui prend tout l'écran.")},
 		{TEXT("vsync"), TEXT("Évite que l'image se déchire, au prix d'un léger retard des commandes.")},
 		{TEXT("fps"), TEXT("Plafonne les images par seconde : moins de bruit et de chaleur.")},
-		{TEXT("quality"), TEXT("Lumières, ombres, reflets et effets. À baisser si le jeu saccade.")},
-		{TEXT("render_scale"), TEXT("Baisse la finesse de l'image 3D pour gagner en fluidité ; les textes restent nets.")},
-		{TEXT("native"), TEXT("La 3D suit la taille de l'écran, au-delà de 1080p : plus net, mais plus lourd en 4K.")},
+		{TEXT("brightness"), TEXT("Monte-la si les ennemis se perdent dans les coins sombres de l'arène.")},
+		{TEXT("quality"), TEXT("Lumières, reflets et effets. À baisser si le jeu saccade.")},
+		{TEXT("rays"), TEXT("Lumière et ombres plus justes, calculées par la carte graphique. Le réglage le plus coûteux.")},
+		{TEXT("lines"), TEXT("Finesse avant agrandissement. 1080p suffit souvent en 4K : l'image est reconstruite, les textes restent nets.")},
+		{TEXT("render_scale"), TEXT("Baisse la finesse de la 3D pour gagner en fluidité ; les textes restent nets.")},
+		{TEXT("adaptive"), TEXT("Quand la vague est trop lourde, la 3D perd un peu de finesse au lieu de saccader, puis la retrouve.")},
 		{TEXT("shadows"), TEXT("Finesse des ombres, à part de la qualité graphique.")},
 		{TEXT("fx"), TEXT("Quantité de particules et de lumières des effets.")},
 		{TEXT("fov"), TEXT("Largeur de ce que montre la caméra. Plus large : on voit venir, mais tout est plus petit.")},
-		{TEXT("taa"), TEXT("Adoucit les bords en mélangeant les images. À couper si l'image paraît floue.")},
+		{TEXT("taa"), TEXT("Adoucit les bords et reconstruit la finesse perdue. À couper si l'image paraît floue.")},
 		{TEXT("ssao"), TEXT("Ombres douces dans les creux et sous les objets.")},
 		{TEXT("glow"), TEXT("Lueur autour des lumières vives et des effets.")},
 		{TEXT("vibration"), TEXT("Force des vibrations de la manette.")},
@@ -181,6 +202,7 @@ float* FBSMenuOptionsScreen::SliderOf(const FString& Id, float& Lo, float& Hi, f
 	if (Is(TEXT("voices"))) { return &Settings.Voices; }
 	if (Is(TEXT("interface"))) { return &Settings.Interface; }
 	if (Is(TEXT("render_scale"))) { Lo = 0.5f; return &Settings.RenderScale; }
+	if (Is(TEXT("brightness"))) { Lo = 0.7f; Hi = 1.4f; return &Settings.Brightness; }
 	if (Is(TEXT("hud_scale"))) { Lo = BSMenuOptions::HudBounds().ScaleMin; Hi = BSMenuOptions::HudBounds().ScaleMax; return &Settings.HudScale; }
 	if (Is(TEXT("hud_opacity"))) { Lo = BSMenuOptions::HudBounds().OpacityMin; Hi = BSMenuOptions::HudBounds().OpacityMax; return &Settings.HudOpacity; }
 	if (Is(TEXT("mouse"))) { Lo = 0.1f; Hi = 3.f; Step = 0.1f; return &Settings.MouseSensitivity; }
@@ -212,8 +234,10 @@ void FBSMenuOptionsScreen::Rebuild()
 		Out.Add(It);
 	}
 	float Y = F.Y + 206.f;
-	// La page vidéo porte douze lignes : un peu plus serrées, pour tout voir sans défiler
-	const float Pitch = Tab == 1 ? 50.f : 68.f;
+	Heads.Reset();
+	const float Pitch = Tab == VideoTab ? VideoPitch : 68.f;
+	float RowX = X;
+	float RowW = W;
 	auto Row = [&](const TCHAR* Id, const FString& Label, EBSMenuItemKind Kind, const FString& Value, float Ratio)
 	{
 		FBSMenuItem It;
@@ -222,7 +246,7 @@ void FBSMenuOptionsScreen::Rebuild()
 		It.Kind = Kind;
 		It.Value = Value;
 		It.Ratio = Ratio;
-		It.Rect = {X, Y, W, Pitch - 4.f};
+		It.Rect = {RowX, Y, RowW, Pitch - 4.f};
 		Y += Pitch;
 		Out.Add(It);
 	};
@@ -251,21 +275,65 @@ void FBSMenuOptionsScreen::Rebuild()
 		const TCHAR* Modes[] = {TEXT("options.plein_ecran"), TEXT("options.plein_ecran_fenetre"), TEXT("options.fenetre")};
 		const FString Levels[] = {T(TEXT("options.fx_quality.low")), T(TEXT("options.fx_quality.medium")), T(TEXT("options.fx_quality.high")), FString(TEXT("Très haute"))};
 		const FString Details[] = {FString(TEXT("Selon la qualité")), Levels[0], Levels[1], Levels[2]};
+		const auto Column = [&](float At, float Top)
+		{
+			RowX = At;
+			RowW = VideoColumn;
+			Y = Top;
+		};
+		const auto Head = [&](const TCHAR* Title)
+		{
+			Heads.Add(FKeyGroup{FString(Title), RowX, Y + 24.f});
+			Y += 38.f;
+		};
+		if (Machine.ForProfile)
+		{
+			const FString Profiles[] = {FString(TEXT("Ce PC")), FString(TEXT("60 images/s")), FString(TEXT("Belle image")), FString(TEXT("Personnalisée"))};
+			Pick(TEXT("profile"), FString(TEXT("Image réglée pour")), Profiles[Settings.Profile]);
+		}
+		const float Top = Y + 6.f;
+		Column(X, Top);
+		Head(TEXT("Écran"));
 		Pick(TEXT("window"), T(TEXT("options.mode_d_affichage")), T(Modes[Settings.WindowMode]));
-		Switch(TEXT("vsync"), T(TEXT("options.synchronisation_verticale")), Settings.bVSync);
+		const bool bBorderless = Settings.WindowMode == 1;
+		Pick(TEXT("window_size"), FString(TEXT("Taille")), bBorderless || Settings.WindowLines == 0 ? FString(TEXT("Automatique")) : FString::FromInt(Settings.WindowLines) + FString(TEXT("p")));
+		Out[Out.Num() - 1].bEnabled = !bBorderless;
+		Slide(TEXT("brightness"), FString(TEXT("Luminosité")));
+		Slide(TEXT("fov"), T(TEXT("options.champ_de_vision")));
+		Head(TEXT("Cadence"));
 		Pick(TEXT("fps"), T(TEXT("options.limite_d_images_s")),
 			Settings.FpsLimit == 0 ? T(TEXT("options.illimite")) : Texts.Format(TEXT("options.fps"), {FString::FromInt(Settings.FpsLimit)}));
+		Switch(TEXT("vsync"), T(TEXT("options.synchronisation_verticale")), Settings.bVSync);
+		Switch(TEXT("adaptive"), FString(TEXT("Finesse adaptative")), Settings.bAdaptive);
+		const FString Ceil[] = {FString(TEXT("1080p")), FString(TEXT("1440p")), FString(TEXT("Tout l'écran"))};
+		Pick(TEXT("lines"), FString(TEXT("3D calculée en")), Ceil[LinesIndex(Settings)]);
+		Slide(TEXT("render_scale"), FString(TEXT("Finesse de la 3D")));
+		// À la taille de l'écran, l'échelle ne commande plus rien
+		Out[Out.Num() - 1].bEnabled = !Settings.bNativeResolution;
+		Column(F.Right() - 48.f - VideoColumn, Top);
+		Head(TEXT("Lumière et détail"));
 		Pick(TEXT("quality"), FString(TEXT("Qualité graphique")), Levels[Settings.Quality]);
+		Switch(TEXT("rays"), FString(TEXT("Rayons matériels")), Settings.bHardwareRays);
+		if (!Machine.bRays)
+		{
+			Out[Out.Num() - 1].Value = TEXT("Carte sans rayons");
+			Out[Out.Num() - 1].bEnabled = false;
+		}
 		Pick(TEXT("shadows"), T(TEXT("options.ombres")), Details[Settings.Shadows + 1]);
 		Pick(TEXT("fx"), T(TEXT("options.fx_quality")), Details[Settings.EffectsQuality + 1]);
-		Switch(TEXT("native"), T(TEXT("options.resolution_native")), Settings.bNativeResolution);
-		// Sans résolution native, 100 % vaut 1080 lignes au plus ; avec, le curseur ne commande plus rien
-		Slide(TEXT("render_scale"), FString(TEXT("Échelle de rendu 3D (100\u00A0% : 1080p au plus)")));
-		Out[Out.Num() - 1].bEnabled = !Settings.bNativeResolution;
-		Slide(TEXT("fov"), T(TEXT("options.champ_de_vision")));
 		Switch(TEXT("taa"), T(TEXT("options.taa")), Settings.bTemporalAA);
 		Switch(TEXT("ssao"), T(TEXT("options.occlusion_ambiante_ssao")), Settings.bAmbientOcclusion);
 		Switch(TEXT("glow"), T(TEXT("options.halo_lumineux_glow")), Settings.bGlow);
+		if (Machine.ForProfile)
+		{
+			Head(TEXT("Ce PC"));
+			FBSMenuItem Measure;
+			Measure.Id = TEXT("measure");
+			Measure.Label = Machine.Bench.IsEmpty() ? TEXT("Mesurer ce PC") : TEXT("Mesurer à nouveau");
+			Measure.Kind = EBSMenuItemKind::Button;
+			Measure.Rect = {RowX + RowW - 250.f, Y + 6.f, 250.f, 48.f};
+			Out.Add(Measure);
+		}
 	}
 	else if (Tab == 2)
 	{
@@ -448,6 +516,19 @@ void FBSMenuOptionsScreen::Changed(bool bSound)
 	}
 }
 
+void FBSMenuOptionsScreen::Touched(const FString& Id)
+{
+	for (const TCHAR* Row : BSMenuOptionsDetail::ProfileRows)
+	{
+		if (Id == FString(Row)) { Settings.Profile = 3; }
+	}
+}
+
+void FBSMenuOptionsScreen::PickProfile(int32 Profile)
+{
+	if (Machine.ForProfile) { Settings = Machine.ForProfile(Settings, Profile); }
+}
+
 void FBSMenuOptionsScreen::OnAccept(const FBSMenuItem& Item)
 {
 	if (Item.Id.StartsWith(TEXT("tab:")))
@@ -464,6 +545,11 @@ void FBSMenuOptionsScreen::OnAccept(const FBSMenuItem& Item)
 	else if (Item.Id == FString(TEXT("close")))
 	{
 		OnBack();
+	}
+	else if (Item.Id == FString(TEXT("measure")))
+	{
+		Sound(EBSMenuSound::Accept);
+		Emit(TEXT("measure"));
 	}
 	else if (Item.Id.StartsWith(TEXT("key:")) || Item.Id.StartsWith(TEXT("pad:")))
 	{
@@ -514,6 +600,21 @@ bool FBSMenuOptionsScreen::OnInput(EBSMenuInput In)
 		if (bDone) { Rebuild(); }
 		return true;
 	}
+	if (Tab == BSMenuOptionsDetail::VideoTab && (In == EBSMenuInput::Up || In == EBSMenuInput::Down) && Cell != nullptr && !Cell->Id.StartsWith(TEXT("tab:")))
+	{
+		// Gauche et droite règlent la ligne : haut et bas passent d'une colonne à l'autre, dans l'ordre de lecture
+		const int32 Way = In == EBSMenuInput::Down ? 1 : -1;
+		for (int32 I = Page.Focus + Way; I >= 0 && I < Page.Items.Num(); I += Way)
+		{
+			const FBSMenuItem& Next = Page.Items[I];
+			if (!Next.bEnabled) { continue; }
+			if (Next.Id.StartsWith(TEXT("tab:"))) { break; }
+			Page.SetFocus(Next.Id);
+			Sound(EBSMenuSound::Focus);
+			return true;
+		}
+		if (Way > 0) { return true; }
+	}
 	if (In == EBSMenuInput::PrevTab || In == EBSMenuInput::NextTab)
 	{
 		SetTab(Tab + (In == EBSMenuInput::NextTab ? 1 : -1));
@@ -531,6 +632,7 @@ void FBSMenuOptionsScreen::OnAdjust(const FBSMenuItem& Item, int32 Step)
 	if (float* V = SliderOf(Item.Id, Lo, Hi, Unit))
 	{
 		*V = FMath::Clamp(static_cast<float>(FMath::RoundToInt(*V / Unit) + Step) * Unit, Lo, Hi);
+		Touched(Item.Id);
 		Changed(true);
 		return;
 	}
@@ -547,7 +649,22 @@ void FBSMenuOptionsScreen::OnAdjust(const FBSMenuItem& Item, int32 Step)
 	else if (Is(TEXT("invert"))) { Settings.bInvertY = !Settings.bInvertY; }
 	else if (Is(TEXT("shadows"))) { Settings.Shadows = CycleDetail(Settings.Shadows, Step); }
 	else if (Is(TEXT("fx"))) { Settings.EffectsQuality = CycleDetail(Settings.EffectsQuality, Step); }
-	else if (Is(TEXT("native"))) { Settings.bNativeResolution = !Settings.bNativeResolution; }
+	else if (Is(TEXT("lines")))
+	{
+		const int32 Next = Cycle(LinesIndex(Settings), Step, 3);
+		Settings.bNativeResolution = Next == 2;
+		if (Next < 2) { Settings.RenderLines = Next == 1 ? 1440 : 1080; }
+	}
+	else if (Is(TEXT("window_size")))
+	{
+		int32 At = 0;
+		for (int32 I = 0; I < Machine.WindowLines.Num(); ++I) { if (Machine.WindowLines[I] == Settings.WindowLines) { At = I; } }
+		Settings.WindowLines = Machine.WindowLines.Num() > 0 ? Machine.WindowLines[Cycle(At, Step, Machine.WindowLines.Num())] : 0;
+	}
+	else if (Is(TEXT("adaptive"))) { Settings.bAdaptive = !Settings.bAdaptive; }
+	else if (Is(TEXT("rays"))) { Settings.bHardwareRays = !Settings.bHardwareRays; }
+	// « Personnalisée » se constate, elle ne se choisit pas
+	else if (Is(TEXT("profile"))) { PickProfile(Settings.Profile >= 3 ? (Step > 0 ? 0 : 2) : Cycle(Settings.Profile, Step, 3)); }
 	else if (Is(TEXT("taa"))) { Settings.bTemporalAA = !Settings.bTemporalAA; }
 	else if (Is(TEXT("ssao"))) { Settings.bAmbientOcclusion = !Settings.bAmbientOcclusion; }
 	else if (Is(TEXT("glow"))) { Settings.bGlow = !Settings.bGlow; }
@@ -555,6 +672,7 @@ void FBSMenuOptionsScreen::OnAdjust(const FBSMenuItem& Item, int32 Step)
 	else if (Is(TEXT("hitstop"))) { Settings.bHitstop = !Settings.bHitstop; }
 	else if (Is(TEXT("assist"))) { Settings.bAimAssist = !Settings.bAimAssist; }
 	else { return; }
+	Touched(Item.Id);
 	Changed(true);
 }
 
@@ -571,6 +689,7 @@ void FBSMenuOptionsScreen::OnSlide(const FBSMenuItem& Item, float Ratio)
 		if (FMath::Abs(Snapped - *V) > 0.001f)
 		{
 			*V = Snapped;
+			Touched(Item.Id);
 			Changed(false);
 		}
 	}
@@ -581,6 +700,7 @@ void FBSMenuOptionsScreen::OnConfirmed(const FBSMenuEvent& E)
 	if (E.Id == FString(TEXT("defaults")))
 	{
 		Settings = FBSMenuSettings();
+		PickProfile(0); // l'image de départ est celle de ce PC, pas le maximum
 		Changed(false);
 		return;
 	}
@@ -638,6 +758,15 @@ void FBSMenuOptionsScreen::OnPaint(IBSMenuCanvas& C) const
 			Y += 52.f;
 		}
 	}
+	for (const FKeyGroup& G : Heads) { BSMenuDraw::Section(C, G.X, G.Y, VideoColumn, G.Title); }
+	if (Tab == VideoTab && Machine.ForProfile)
+	{
+		if (const FBSMenuItem* At = Page.Find(TEXT("measure")))
+		{
+			const float Left = F.Right() - 48.f - VideoColumn + 24.f;
+			(void)C.Paragraph(Left, At->Rect.Y + 20.f, At->Rect.X - Left - 20.f, Machine.Bench.IsEmpty() ? FString(TEXT("Pas encore mesuré.")) : Machine.Bench, BSMenuDraw::Body(18.f, Dim), 24.f, 2);
+		}
+	}
 	DrawItems(C);
 	if (const FBSMenuItem* Now = Page.Focused())
 	{
@@ -662,7 +791,7 @@ void FBSMenuOptionsScreen::OnPaint(IBSMenuCanvas& C) const
 			if (!Notice.IsEmpty() && FreshAge < 3.f) { Help = Notice; }
 		}
 		const float Inset = Tab == CommandsTab ? 48.f : 72.f; // au bord des libellés de la page
-		C.TextFit(F.X + Inset, F.Bottom() - 112.f, F.W - 2.f * Inset, Help, BSMenuDraw::Body(20.f, Soft), 18.f);
+		C.TextFit(F.X + Inset, F.Bottom() - 108.f, F.W - 2.f * Inset, Help, BSMenuDraw::Body(20.f, Soft), 18.f);
 	}
 	if (WantsKey()) { PaintCapture(C); }
 }

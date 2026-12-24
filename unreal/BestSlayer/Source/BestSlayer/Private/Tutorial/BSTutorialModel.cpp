@@ -423,6 +423,12 @@ FString BSTutorial::ComboTextFor(const FBSMenuTexts& Texts, const FString& Kind,
 		{TEXT("charge_followup"), TEXT("cue.charge_followup"), TEXT("attack")},
 		{TEXT("perfect_guard"), TEXT("cue.perfect_guard"), TEXT("")},
 		{TEXT("esquive_lue"), TEXT("cue.read_dodge"), TEXT("")},
+		// Frappe au rebond, propre à Unreal : un texte absent des traductions est rendu tel quel (FBSMenuTexts::Get)
+		{TEXT("rebound_hint"), TEXT("FRAPPE AU REBOND  ·  un seul [%s], juste après l'impact : ton arme chauffe"), TEXT("attack")},
+		{TEXT("rebound"), TEXT("CLIC JUSTE  ·  ton arme chauffe"), TEXT("")},
+		{TEXT("rebound_full"), TEXT("ARME BRÛLANTE  ·  finis ton combo : c'est la Trempe"), TEXT("")},
+		{TEXT("rebound_temper"), TEXT("TREMPE  ·  toute la chaleur dans un seul coup"), TEXT("")},
+		{TEXT("rebound_lost"), TEXT("CHALEUR PERDUE  ·  un seul [%s], juste après l'impact"), TEXT("attack")},
 		{TEXT("second_wind"), TEXT("cue.second_wind"), TEXT("")},
 		{TEXT("second_wind_ready"), TEXT("cue.second_wind_ready"), TEXT("")}};
 	for (const FRow& Row : Rows)

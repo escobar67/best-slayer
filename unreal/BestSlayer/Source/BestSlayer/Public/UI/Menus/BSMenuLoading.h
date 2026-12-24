@@ -59,6 +59,9 @@ public:
 	/** La nouvelle carte est ouverte et a démarré. */
 	void Arrive(double Now);
 
+	/** La nouvelle carte charge encore ses modèles, sons et effets : le voile attend. Share : part faite (0 à 1), négative si inconnue. */
+	void Hold(bool bInHeld, float InShare) { bHeld = bInHeld; LoadShare = InShare; }
+
 	EStage GetStage() const { return Stage; }
 	bool IsActive() const { return Stage != EStage::Idle; }
 	/** L'écran d'où l'on part est encore dessous : toute autre demande de départ est ignorée. */
@@ -82,12 +85,18 @@ private:
 	int32 Frames = 0;
 	/** Temps de jeu écoulé dans l'étape, par pas bornés : une image longue n'avale pas un fondu. */
 	float StageT = 0.f;
+	bool bHeld = false;
+	float LoadShare = -1.f;
 };
 
 namespace BSMenuLoading
 {
 	/** Carte de chargement d'une partie : son arène, le héros, le mode et la difficulté. */
 	BESTSLAYER_API FBSMenuLoadCard ForLaunch(const FBSMenuCatalog& Catalog, const FBSMenuLaunch& Launch, const FString& HeroId);
+	/** Astuce propre à Unreal (la Frappe au rebond) : elle sort quand `reglages/hud.json > loading_screen.tip_count` l'atteint. */
+	constexpr int32 ReboundTip = 10;
+	/** Ligne d'une astuce ; Kind : « tip » (le conseil) ou « quip » (la petite phrase). */
+	BESTSLAYER_API FString TipLine(const FBSMenuTexts& Texts, const TCHAR* Kind, int32 No);
 	/** Astuce à montrer d'abord, tirée par Roll : une qui se lit en un coup d'œil, l'écran peut ne durer que MinShowS. */
 	BESTSLAYER_API int32 QuickTip(const FBSMenuTexts& Texts, int32 TipCount, int32 Roll);
 	/** Retour à l'accueil ou au parvis : la peinture du jeu et le nom du lieu. */

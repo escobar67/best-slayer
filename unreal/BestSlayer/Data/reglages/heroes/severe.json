@@ -1,0 +1,19 @@
+{
+  "_nouveau": [
+    "attack.heat_bonus",
+    "attack.temper_bonus",
+    "dash_attack.invulnerable_ticks"
+  ],
+  "attack": {
+    "combo_damage": [
+      12.0,
+      15.0,
+      34.0
+    ],
+    "heat_bonus": 0.12,
+    "temper_bonus": 0.42
+  },
+  "dash_attack": {
+    "invulnerable_ticks": 4
+  }
+}

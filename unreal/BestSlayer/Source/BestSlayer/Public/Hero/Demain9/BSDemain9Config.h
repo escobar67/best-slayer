@@ -163,7 +163,11 @@ struct BESTSLAYER_API FBSDemain9Config
 	int32 HitstopHitMs = 0;
 	int32 HitstopHeavyMs = 0;
 	int32 HitstopCritMs = 0;
+	int32 HitstopHeavyCritMs = 0;
 	int32 HitstopFinisherMs = 0;
+	/** Trempe (finisher à chaleur pleine) ; sans réglage, celui du finisher. */
+	int32 HitstopTemperMs = 0;
+	float ShakeTemper = 0.f;
 	int32 HitstopUltimateMs = 0;
 	float ShakeHit = 0.f;
 	float ShakeCrit = 0.f;

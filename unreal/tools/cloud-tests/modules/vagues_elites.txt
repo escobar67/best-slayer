@@ -2,12 +2,17 @@
 # Références du vrai jeu Godot : Private/Tests/BSWaveGolden.h, régénéré par modules/vagues_elites.golden.gd.
 Private/Hero/Common/BSFlatJson.cpp
 Private/Progression/BSGameRng.cpp
+Private/Combat/BSCombatMath.cpp
 Private/Waves/BSWaveTables.cpp
 Private/Waves/BSWaveCompose.cpp
 Private/Waves/BSWaveSchedule.cpp
 Private/Waves/BSWavePlacer.cpp
 Private/Waves/BSWavePortals.cpp
 Private/Waves/BSWaveFlow.cpp
+Private/Enemies/BSLateAttack.cpp
+Private/Enemies/BSEnemyRules.cpp
+Private/Enemies/BSEnemyBrains.cpp
+Private/Enemies/BSEnemySpecialBrains.cpp
 Private/Enemies/Elites/BSEliteRules.cpp
 Private/Tests/BSWaveGoldenTest.cpp
 Private/Tests/BSWaveFlowTest.cpp

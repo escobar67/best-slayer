@@ -2,6 +2,7 @@
 
 #include "BestSlayer.h"
 #include "Components/CapsuleComponent.h"
+#include "Data/BSGamePaths.h"
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -25,7 +26,7 @@ FString FBSModelEntry::PartObjectPath(const FString& Part) const
 
 FString FBSPresentationData::DefaultPath()
 {
-	return FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/presentation.json"));
+	return BSGamePaths::Project(TEXT("Data/presentation.json"));
 }
 
 namespace
@@ -328,52 +329,64 @@ void BSPresentation::ApplyBody(UCapsuleComponent* Capsule, FName ModelId)
 	Capsule->InitCapsuleSize(Radius, HalfHeight);
 }
 
-TMap<FString, float> BSPresentation::LoadClipImpacts(const FString& SidecarRelativePath)
+namespace BSPresentationSidecar
 {
-	TMap<FString, float> Impacts;
-	if (SidecarRelativePath.IsEmpty())
+	TMap<FString, float> ReadClipImpacts(const FString& SidecarRelativePath)
 	{
-		return Impacts;
-	}
-	const TSharedPtr<FJsonObject> Root = ReadJson(FPaths::Combine(FPaths::ProjectDir(), SidecarRelativePath));
-	if (const TSharedPtr<FJsonObject> Clips = Child(Root, TEXT("clips")))
-	{
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Clips->Values)
+		TMap<FString, float> Impacts;
+		const TSharedPtr<FJsonObject> Root = ReadJson(BSGamePaths::Project(SidecarRelativePath));
+		if (const TSharedPtr<FJsonObject> Clips = Child(Root, TEXT("clips")))
 		{
-			const TSharedPtr<FJsonObject>* Clip = nullptr;
-			if (Pair.Value.IsValid() && Pair.Value->TryGetObject(Clip) && Clip)
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Clips->Values)
 			{
-				float Impact = -1.f;
-				Num(Child(*Clip, TEXT("meta")), TEXT("impact"), Impact);
-				if (Impact >= 0.f)
+				const TSharedPtr<FJsonObject>* Clip = nullptr;
+				if (Pair.Value.IsValid() && Pair.Value->TryGetObject(Clip) && Clip)
 				{
-					Impacts.Add(Pair.Key, Impact);
+					float Impact = -1.f;
+					Num(Child(*Clip, TEXT("meta")), TEXT("impact"), Impact);
+					if (Impact >= 0.f)
+					{
+						Impacts.Add(Pair.Key, Impact);
+					}
 				}
 			}
 		}
+		return Impacts;
 	}
-	return Impacts;
+
+	TSet<FString> ReadClipLoops(const FString& SidecarRelativePath)
+	{
+		TSet<FString> Loops;
+		const TSharedPtr<FJsonObject> Root = ReadJson(BSGamePaths::Project(SidecarRelativePath));
+		if (const TSharedPtr<FJsonObject> Clips = Child(Root, TEXT("clips")))
+		{
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Clips->Values)
+			{
+				const TSharedPtr<FJsonObject>* Clip = nullptr;
+				bool bLoop = false;
+				if (Pair.Value.IsValid() && Pair.Value->TryGetObject(Clip) && Clip && (*Clip)->TryGetBoolField(TEXT("loop"), bLoop) && bLoop)
+				{
+					Loops.Add(Pair.Key);
+				}
+			}
+		}
+		return Loops;
+	}
+}
+
+TMap<FString, float> BSPresentation::LoadClipImpacts(const FString& SidecarRelativePath)
+{
+	if (SidecarRelativePath.IsEmpty()) { return {}; }
+	// Demandé à chaque apparition d'un corps : le fichier n'est lu qu'une fois par lancement
+	static TMap<FString, TMap<FString, float>> Known;
+	if (const TMap<FString, float>* Kept = Known.Find(SidecarRelativePath)) { return *Kept; }
+	return Known.Add(SidecarRelativePath, BSPresentationSidecar::ReadClipImpacts(SidecarRelativePath));
 }
 
 TSet<FString> BSPresentation::LoadClipLoops(const FString& SidecarRelativePath)
 {
-	TSet<FString> Loops;
-	if (SidecarRelativePath.IsEmpty())
-	{
-		return Loops;
-	}
-	const TSharedPtr<FJsonObject> Root = ReadJson(FPaths::Combine(FPaths::ProjectDir(), SidecarRelativePath));
-	if (const TSharedPtr<FJsonObject> Clips = Child(Root, TEXT("clips")))
-	{
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Clips->Values)
-		{
-			const TSharedPtr<FJsonObject>* Clip = nullptr;
-			bool bLoop = false;
-			if (Pair.Value.IsValid() && Pair.Value->TryGetObject(Clip) && Clip && (*Clip)->TryGetBoolField(TEXT("loop"), bLoop) && bLoop)
-			{
-				Loops.Add(Pair.Key);
-			}
-		}
-	}
-	return Loops;
+	if (SidecarRelativePath.IsEmpty()) { return {}; }
+	static TMap<FString, TSet<FString>> Known;
+	if (const TSet<FString>* Kept = Known.Find(SidecarRelativePath)) { return *Kept; }
+	return Known.Add(SidecarRelativePath, BSPresentationSidecar::ReadClipLoops(SidecarRelativePath));
 }

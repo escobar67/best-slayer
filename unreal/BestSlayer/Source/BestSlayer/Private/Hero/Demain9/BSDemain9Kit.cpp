@@ -381,6 +381,7 @@ void FBSDemain9Kit::TickState(const FBSDemain9Input& In, IBSHeroWorld& World)
 		if (!Body.IsDead())
 		{
 			StopEverything();
+			Body.Reflex.ForgetPress();
 			Body.DashBuffer.Consume();
 			Body.JumpBuffer.Consume();
 		}
@@ -414,6 +415,7 @@ void FBSDemain9Kit::TickState(const FBSDemain9Input& In, IBSHeroWorld& World)
 		CancelCharge();
 	}
 	KitTick(World);
+	Body.Reflex.BeginTick(Body.IsStaggered() || bDiving || PlungeRecover > 0 || StrikeTicksLeft > 0 || StrikeRecover > 0, In.bGrounded);
 	PlungeRecover = FMath::Max(PlungeRecover - 1, 0);
 	PostUltIframes = FMath::Max(PostUltIframes - 1, 0);
 	if (!Body.IsDashing())
@@ -434,22 +436,36 @@ void FBSDemain9Kit::TickState(const FBSDemain9Input& In, IBSHeroWorld& World)
 	}
 	TickEchoes(World);
 
-	Body.PressInputs(false, In.bDashPressed, In.bJumpPressed, false);
+	Body.OfferMoves(In.bDashPressed, In.bJumpPressed);
 	const bool bDashPressed = Body.DashBuffer.IsPending();
 	const bool bJumpPressed = Body.JumpBuffer.IsPending();
-	if (In.bAttackPressed)
+	if (In.bAttackPressed && bAttacking && Special == ESpecial::None && Body.Reflex.ClickInSwing())
+	{
+		bAttackBuffered = true; // clic juste : gardé jusqu'à la fin du coup, même long
+		Body.Reflex.ForgetPress();
+	}
+	else if (Body.Reflex.Take(EBSHeroAction::Attack, In.bAttackPressed, AttackAnswer(In)))
 	{
 		RequestAttack(In, World);
 	}
-	if (In.bSkillPressed)
+	const bool bHeldUp = Body.IsStaggered() || IsCasting();
+	if (Body.Reflex.Take(EBSHeroAction::Skill, In.bSkillPressed, bHeldUp ? EBSPressAnswer::Wait
+		: ReturnLeft > 0.0 ? EBSPressAnswer::Now : Body.Reflex.Within(Body.SkillTicks())))
 	{
 		UseSkill(In, World);
 	}
-	if (In.bUltimatePressed)
+	if (Body.Reflex.Take(EBSHeroAction::Ultimate, In.bUltimatePressed, !Gauge.IsFull() ? EBSPressAnswer::Never
+		: bHeldUp || Body.IsDashing() || StrikeTicksLeft > 0 ? EBSPressAnswer::Wait : EBSPressAnswer::Now))
 	{
 		UseUltimate(In);
 	}
+	RunActions(In, World, bDashPressed, bJumpPressed);
+	Body.SettleMoves(In.bDashPressed, In.bJumpPressed);
+	UpdateFacing(In);
+}
 
+void FBSDemain9Kit::RunActions(const FBSDemain9Input& In, IBSHeroWorld& World, bool bDashPressed, bool bJumpPressed)
+{
 	if (StrikeTicksLeft > 0 && Special == ESpecial::Charge && bDashPressed && DashReady(In.bGrounded))
 	{
 		// Le dash annule la ruée de l'Élan (audit 2026-12-04, point 56)
@@ -489,7 +505,6 @@ void FBSDemain9Kit::TickState(const FBSDemain9Input& In, IBSHeroWorld& World)
 			StartDash(In);
 		}
 	}
-	UpdateFacing(In);
 }
 
 void FBSDemain9Kit::UpdateFacing(const FBSDemain9Input& In)
@@ -520,8 +535,13 @@ void FBSDemain9Kit::UpdateFacing(const FBSDemain9Input& In)
 
 bool FBSDemain9Kit::IsInvulnerable() const
 {
-	return Body.IsInvulnerable() || (StrikeTicksLeft > 0 && Special == ESpecial::Dash) || UltWindupTicks >= 0
+	return Body.IsInvulnerable() || IsDashStrikeGuarded() || UltWindupTicks >= 0
 		|| PostUltIframes > 0;
+}
+
+bool FBSDemain9Kit::IsDashStrikeGuarded() const
+{
+	return Special == ESpecial::Dash && Body.Reflex.GuardsDashStrike(StrikeTicksLeft, Config.DashAttackStrikeTicks, Body.ReadThisDash());
 }
 
 bool FBSDemain9Kit::IsFinisher() const
@@ -613,7 +633,7 @@ FBSHeroHurtResult FBSDemain9Kit::ReceiveHit(const FBSHeroIncomingHit& Hit)
 	Ctx.IncomingMult = Stat(TEXT("damage_taken_mult"), 1.f);
 	Ctx.bAttacking = bAttacking && Config.bSuperArmor;
 	// Percée (ruée du dash) et préparation de l'ultime : invulnérables ; la ruée de l'Élan reste vulnérable
-	Ctx.bKitDodging = StrikeTicksLeft > 0 && Special == ESpecial::Dash;
+	Ctx.bKitDodging = IsDashStrikeGuarded();
 	Ctx.bKitInvulnerable = Ctx.bKitDodging || UltWindupTicks >= 0 || PostUltIframes > 0;
 	const FBSHeroHurtResult R = Body.ReceiveHit(Hit, Ctx);
 	if (R.Taken > 0 && !Hit.bDuel)
@@ -641,6 +661,28 @@ FBSHeroHurtResult FBSDemain9Kit::ReceiveHit(const FBSHeroIncomingHit& Hit)
 
 // --- Combo « Contretemps » (`hero_attack.gd`) ----------------------------------------------------------------------
 
+EBSPressAnswer FBSDemain9Kit::AttackAnswer(const FBSDemain9Input& In) const
+{
+	if (Body.IsDead() || bCharging)
+	{
+		return EBSPressAnswer::Never;
+	}
+	if (Body.IsStaggered() || PlungeRecover > 0 || IsCasting() || bDiving)
+	{
+		return EBSPressAnswer::Wait;
+	}
+	if (!bAttacking || Body.IsDashing())
+	{
+		return EBSPressAnswer::Now;
+	}
+	if (Special != ESpecial::None)
+	{
+		return StrikeTicksLeft <= 0 && StrikeRecover <= 1 ? EBSPressAnswer::Now : EBSPressAnswer::Wait;
+	}
+	const bool bDiveNow = !In.bGrounded && !Body.Reflex.IsThrownUp() && Body.TicksSinceFloor() >= DiveAirborneTicks && Runner.Phase == FBSAttackRunner::EPhase::Recovery;
+	return bDiveNow || Runner.TicksLeft() <= 1 ? EBSPressAnswer::Now : EBSPressAnswer::Wait;
+}
+
 void FBSDemain9Kit::RequestAttack(const FBSDemain9Input& In, IBSHeroWorld& World)
 {
 	if (Body.IsDead() || Body.IsStaggered() || PlungeRecover > 0 || IsCasting())
@@ -659,7 +701,7 @@ void FBSDemain9Kit::RequestAttack(const FBSDemain9Input& In, IBSHeroWorld& World
 	}
 	// En l'air depuis 4 ticks : Piqué (aussi depuis la récupération d'un coup)
 	const bool bAttackDone = !bAttacking || (Special == ESpecial::None && Runner.Phase == FBSAttackRunner::EPhase::Recovery);
-	if (!In.bGrounded && Body.TicksSinceFloor() >= DiveAirborneTicks && bAttackDone)
+	if (!In.bGrounded && !Body.Reflex.IsThrownUp() && Body.TicksSinceFloor() >= DiveAirborneTicks && bAttackDone)
 	{
 		if (CanDive(In.bGrounded))
 		{
@@ -717,6 +759,8 @@ void FBSDemain9Kit::StartSwing(const FBSDemain9Input& In)
 	AttackDirection = BSHitGeometry::DirFromYaw(In.bHasSwingYaw ? In.SwingYawDeg : In.AimYawDeg);
 	FacingDir = AttackDirection;
 	Move.Velocity += AttackDirection * (bFinisher ? FinisherStepForward : StepForward);
+	Body.Reflex.SwingStarted(bFinisher);
+	Body.Reflex.PlanStep(bFinisher, Runner.Phases[1]);
 	SwingHits.Reset();
 	SwingOrbs.Reset();
 	bSwingCutDone = false;
@@ -739,11 +783,16 @@ void FBSDemain9Kit::ProcessSwing(const FBSDemain9Input& In, IBSHeroWorld& World)
 	}
 	if (Ev == FBSAttackRunner::EEvent::Active)
 	{
+		if (Runner.ActiveIndex == 1)
+		{
+			Body.Reflex.SwingStruck();
+		}
 		DealHits(Runner.ActiveIndex, Runner.Phases[1], World);
 	}
 	else if (Ev == FBSAttackRunner::EEvent::Done)
 	{
 		bAttacking = false;
+		Body.Reflex.SwingEnded();
 		bPauseReady = Special == ESpecial::None && bComboHitLive && ComboStepIndex == Config.ComboSize() - 2 && In.bGrounded;
 		Special = ESpecial::None;
 		const bool bFinisher = IsFinisher();
@@ -804,7 +853,7 @@ void FBSDemain9Kit::DealHits(int32 K, int32 N, IBSHeroWorld& World)
 	}
 	if (bPauseVariant && K == 1)
 	{
-		ScheduleHeelEcho(Pos, AttackDirection, HeroRange, HeroAngle, Config.ComboDamage[StepIdx], Config.ComboKnockback[StepIdx]);
+		ScheduleHeelEcho(Pos, AttackDirection, HeroRange, HeroAngle, Config.ComboDamage[StepIdx] * Body.Reflex.Factor(), Config.ComboKnockback[StepIdx]);
 	}
 
 	int32 HitCount = 0;
@@ -817,7 +866,7 @@ void FBSDemain9Kit::DealHits(int32 K, int32 N, IBSHeroWorld& World)
 		}
 		SwingHits.Add(Id);
 		FBSKitHit Hit;
-		Hit.Damage = Config.ComboDamage[StepIdx];
+		Hit.Damage = Config.ComboDamage[StepIdx] * Body.Reflex.Factor();
 		Hit.Knockback = Config.ComboKnockback[StepIdx];
 		Hit.From = Pos;
 		Hit.Tag = bFinisher ? TEXT("finisher") : TEXT("combo");
@@ -876,13 +925,14 @@ void FBSDemain9Kit::DealHits(int32 K, int32 N, IBSHeroWorld& World)
 		E.bCrit = bAnyCrit;
 		E.Tag = bFinisher ? TEXT("finisher") : TEXT("combo");
 	}
+	if (HitCount > 0) { Body.Reflex.SwingTouched(Body.Reflex.CurrentSwing()); }
 	if (HitCount + OrbCount > 0)
 	{
 		// Paliers de force de frappe : finisher > critique > coup
 		if (bFinisher)
 		{
-			Feedback.Stop(Config.HitstopFinisherMs);
-			Feedback.Shake(Config.ShakeFinisher);
+			Feedback.Stop(Body.Reflex.IsTempered() ? Config.HitstopTemperMs : Config.HitstopFinisherMs);
+			Feedback.Shake(Body.Reflex.IsTempered() ? Config.ShakeTemper : Config.ShakeFinisher);
 			if (HitCount > 0) { Feedback.Kick(Config.KickFinisherM, AttackDirection); }
 		}
 		else if (bAnyCrit)
@@ -905,6 +955,7 @@ void FBSDemain9Kit::CancelAttack()
 	// `hero_attack.gd > cancel` : le combo est gardé s'il n'était pas fini
 	const bool bWas = bAttacking;
 	const bool bKeep = bAttacking && !IsFinisher() && Special == ESpecial::None;
+	Body.Reflex.Interrupted(false);
 	bPauseVariant = false;
 	StrikeRecover = 0;
 	Runner.Cancel(bKeep);
@@ -1062,7 +1113,7 @@ void FBSDemain9Kit::ProcessStrike(const FBSDemain9Input& In, IBSHeroWorld& World
 		Hitting.bCrit = bAnyCrit;
 		Hitting.bCharge = Special == ESpecial::Charge;
 		Hitting.Tag = StrikeTag;
-		Feedback.Stop(bAnyCrit ? Config.HitstopCritMs : Config.HitstopHeavyMs);
+		Feedback.Stop(bAnyCrit ? Config.HitstopHeavyCritMs : Config.HitstopHeavyMs);
 		Feedback.Shake(Config.ShakeFinisher);
 		Feedback.Kick(Config.KickFinisherM, AttackDirection);
 	}
@@ -1203,6 +1254,8 @@ bool FBSDemain9Kit::CanKeepCharging() const
 
 void FBSDemain9Kit::StartCharge()
 {
+	const bool bLink = bAttacking ? Special == ESpecial::None : Runner.ComboWindowLeft > 0;
+	ChargeLinkStep = bLink && !IsFinisher() ? ComboStepIndex : -1;
 	CancelAttack();
 	ClearComboFlags();
 	Runner.CloseCombo();
@@ -1235,6 +1288,13 @@ void FBSDemain9Kit::ReleaseCharge(const FBSDemain9Input& In)
 	if (Ratio < 0.f)
 	{
 		Emit(EBSDemain9Event::ChargeCancel);
+		if (Body.Reflex.Config.bEarlyReleaseAttack && In.bGrounded)
+		{
+			// Relâché trop tôt : un clic un peu long, le combo reprend là où la charge l'avait coupé
+			ComboStepIndex = FMath::Max(ChargeLinkStep, 0);
+			Runner.ComboWindowLeft = ChargeLinkStep >= 0 ? 1 : 0;
+			StartSwing(In);
+		}
 		return;
 	}
 	const FVector Forward = AimForward(In);
@@ -1841,7 +1901,7 @@ void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 	if (bMarkedHit)
 	{
 		// Le retour qui récolte une marque pèse comme un coup lourd (unreal/DECISIONS.md, D-07) ; Godot n'y met rien
-		Feedback.Stop(bMarkedCrit ? Config.HitstopCritMs : Config.HitstopHeavyMs);
+		Feedback.Stop(bMarkedCrit ? Config.HitstopHeavyCritMs : Config.HitstopHeavyMs);
 		Feedback.Shake(Config.ShakeFinisher);
 		Feedback.Kick(Config.KickFinisherM, FacingDir);
 		RefundDashCooldown(Stat(TEXT("runner_dash_refund"), 0.f));
@@ -2149,4 +2209,8 @@ void FBSDemain9Kit::ProcessMovement(const FBSDemain9Input& In, bool bJumpPressed
 		Factor = 0.f;
 	}
 	Move.Velocity = Body.Steer(Move.Velocity, In.MoveDir, Factor, In.bGrounded);
+	if (bAttacking && Special == ESpecial::None && In.bGrounded)
+	{
+		Body.Reflex.ApplyStep(Move.Velocity, AttackDirection, D9FlatOf(In.MoveDir) * (Body.GetConfig().MoveSpeed * Factor), Runner, In.StepRoomM);
+	}
 }

@@ -10,6 +10,7 @@
 
 #include "BSTutorialRecorder.h"
 #include "Tutorial/BSPracticeScreens.h"
+#include "Tutorial/BSReboundCoach.h"
 #include "Tutorial/BSTutorialKeys.h"
 #include "Tutorial/BSTutorialScreens.h"
 
@@ -322,6 +323,41 @@ BS_TEST(FBSTutorialCardsTest, "BestSlayer.Tutorial.Cartes")
 	const FBSMenuTexts& Texts = Catalog().Texts;
 	const FString What = TEXT("tuto.cards.what");
 	BS_TRUE("réserve allumée : la touche, au clavier et à la manette", BSTutorial::CardPhrase(Texts, What, true, false).Contains(TEXT("[C]")) && BSTutorial::CardPhrase(Texts, What, true, true).Contains(TEXT("[LB]")));
+	{
+		// Frappe au rebond : soufflée à qui ne la trouve pas, jamais à qui la joue, et chaque annonce a sa phrase
+		FBSHeroReflex Reflex;
+		FBSReboundCoach Coach;
+		int32 Hints = 0;
+		const auto Swings = [&](int32 N) { for (int32 I = 0; I < N; ++I) { Reflex.SwingStarted(false); Hints += Coach.Watch(Reflex).IsEmpty() ? 0 : 1; Coach.Watch(Reflex); } };
+		Swings(30);
+		BS_EQ("règle éteinte : silence", Hints, 0);
+		Reflex.Config.ReboundTo = 9;
+		Reflex.Config.HeatMax = 3;
+		Swings(18);
+		BS_EQ("un rappel tous les six coups", Hints, 3);
+		FBSHeroReflexEvent Told;
+		Told.HeatMax = 3;
+		Told.Kind = EBSHeroReflexKind::Rebound;
+		Told.Heat = 2;
+		Coach.Hear(Told);
+		Hints = 0;
+		Swings(18);
+		BS_EQ("deux clics justes au hasard : le rappel reste", Hints, 3);
+		for (const EBSHeroReflexKind Kind : {EBSHeroReflexKind::Rebound, EBSHeroReflexKind::Temper, EBSHeroReflexKind::HeatLost})
+		{
+			Told.Kind = Kind;
+			for (const int32 Heat : {1, 3})
+			{
+				Told.Heat = Heat;
+				const FString Line = BSTutorial::ComboText(Texts, Coach.Hear(Told), false);
+				BS_TRUE("annonce dite en clair, courte", Line.Len() > 10 && Line.Len() <= 80 && !Line.Contains(TEXT("%")));
+			}
+		}
+		Hints = 0;
+		Swings(18);
+		BS_EQ("trouvée : plus de rappel", Hints, 0);
+		BS_TRUE("le rappel nomme la touche", BSTutorial::ComboText(Texts, TEXT("rebound_hint"), true).Contains(TEXT("[RT]")));
+	}
 	BSTutorial::SetKeySource([](const FString&, bool) { return FString(TEXT("à régler")); });
 	BS_FALSE("sans touche : pas « appuie sur »", BSTutorial::CardPhrase(Texts, What, true, false).Contains(TEXT("[")) || BSTutorial::MissedPhrase(Texts, false).Contains(TEXT("[")));
 	BSTutorial::SetKeySource(nullptr);

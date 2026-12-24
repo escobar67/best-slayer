@@ -4,6 +4,7 @@
 #include "Components/PostProcessComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Data/BSGamePaths.h"
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -35,7 +36,7 @@ void UBSPvpTeamOutline::Prepare(const FLinearColor& Ally)
 		return;
 	}
 	TArray<FString> Errors;
-	Look = FBSPvpOutlineLook::Load(FBSPvpJsonNumbers::FromFile(FPaths::Combine(FPaths::ProjectDir(), FBSPvpOutlineLook::File), Errors));
+	Look = FBSPvpOutlineLook::Load(FBSPvpJsonNumbers::FromFile(BSGamePaths::Project(FBSPvpOutlineLook::File), Errors));
 	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("PvP : contour d'équipe, %s"), *Error); }
 	if (Look.Read < FBSPvpOutlineLook::Keys) { UE_LOG(LogBestSlayer, Warning, TEXT("PvP : contour d'équipe, %d réglages lus sur %d"), Look.Read, FBSPvpOutlineLook::Keys); }
 	// La profondeur propre doit porter l'étiquette (3 = activée avec étiquettes)

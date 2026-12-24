@@ -1,0 +1,27 @@
+# Module heros_reponse (BestSlayer.Reponse.*) : mémoire d'appui, gel, Frappe au rebond, pas d'attaque, relâcher tôt et
+# percée des quatre héros, AVEC les réglages d'Unreal (Data/reglages). Chaque test compare avant (jeu Godot) et après.
+# Fixture : heros_reponse.fixture.sh (JSON du jeu, et les mêmes réglés).
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSAttackRunner.cpp
+Private/Combat/BSDashModel.cpp
+Private/Combat/BSFeedbackModels.cpp
+Private/Combat/BSHitGeometry.cpp
+Private/Combat/BSHeroCombat.cpp
+Private/Combat/BSFantassinKit.cpp
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Hero/Common/BSHeroBody.cpp
+Private/Hero/Common/BSUltimateGauge.cpp
+Private/Hero/Common/BSKitBolts.cpp
+Private/Hero/Demain9/BSDemain9Config.cpp
+Private/Hero/Demain9/BSDemain9Kit.cpp
+Private/Hero/Severe/BSSevereConfig.cpp
+Private/Hero/Severe/BSSevereCrescents.cpp
+Private/Hero/Severe/BSSevereKit.cpp
+Private/Hero/Breche/BSBrecheConfig.cpp
+Private/Hero/Breche/BSBrecheKit.cpp
+Private/Net/BSNetWire.cpp
+Private/Net/BSNetInput.cpp
+Private/Net/BSNetPrediction.cpp
+Private/Net/BSNetHeroPredictor.cpp
+Private/Tests/BSHeroReflexTest.cpp

@@ -2,19 +2,11 @@
 
 #include "BestSlayer.h"
 #include "Data/BSGameDataLoader.h"
-#include "Misc/ConfigCacheIni.h"
-#include "Misc/Paths.h"
+#include "Data/BSGamePaths.h"
 
 FString UBSGameDataSubsystem::ResolveDataDirectory()
 {
-	FString Relative = TEXT("../../assets/data");
-	if (GConfig)
-	{
-		GConfig->GetString(TEXT("/Script/BestSlayer.BSGameDataSettings"), TEXT("DataDirectory"), Relative, GEngineIni);
-	}
-	FString Absolute = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir(), Relative);
-	FPaths::NormalizeDirectoryName(Absolute);
-	return Absolute;
+	return BSGamePaths::Asset(TEXT("data"));
 }
 
 void UBSGameDataSubsystem::Initialize(FSubsystemCollectionBase& Collection)

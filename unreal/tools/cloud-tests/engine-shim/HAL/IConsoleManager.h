@@ -1,7 +1,7 @@
 // Faux en-tête Unreal (vérification au cloud) : voir README.md
 #pragma once
 #include "CoreMinimal.h"
-enum EConsoleVariableFlags { ECVF_Default = 0, ECVF_Cheat = 1, ECVF_RenderThreadSafe = 0x20, ECVF_Scalability = 0x40, ECVF_SetByCode = 0x0d000000, ECVF_SetByConsole = 0x0e000000 };
+enum EConsoleVariableFlags { ECVF_Default = 0, ECVF_Cheat = 1, ECVF_RenderThreadSafe = 0x20, ECVF_Scalability = 0x40, ECVF_SetByScalability = 0x01000000, ECVF_SetByCode = 0x0d000000, ECVF_SetByConsole = 0x0e000000 };
 class IConsoleVariable { public: bool GetBool() const; int32 GetInt() const; float GetFloat() const; FString GetString() const; void Set(int32, EConsoleVariableFlags = ECVF_SetByCode); void Set(float, EConsoleVariableFlags = ECVF_SetByCode); void Set(bool, EConsoleVariableFlags = ECVF_SetByCode); void Set(const TCHAR*, EConsoleVariableFlags = ECVF_SetByCode); };
 class IConsoleManager { public: static IConsoleManager& Get(); IConsoleVariable* FindConsoleVariable(const TCHAR*, bool = true) const; };
 template <typename T> class TAutoConsoleVariable { public: TAutoConsoleVariable(const TCHAR*, const T&, const TCHAR*, uint32 = ECVF_Default); T GetValueOnGameThread(bool = false) const; T GetValueOnAnyThread(bool = false) const; T GetValueOnRenderThread() const; IConsoleVariable* operator->(); };

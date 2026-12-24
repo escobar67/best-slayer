@@ -1,0 +1,19 @@
+{
+  "_nouveau": [
+    "attack.heat_bonus",
+    "attack.temper_bonus",
+    "attack.step_m",
+    "attack.finisher_step_m"
+  ],
+  "attack": {
+    "combo_damage": [
+      21.0,
+      25.0,
+      52.0
+    ],
+    "heat_bonus": 0.13,
+    "temper_bonus": 0.5,
+    "step_m": 0.6,
+    "finisher_step_m": 1.1
+  }
+}

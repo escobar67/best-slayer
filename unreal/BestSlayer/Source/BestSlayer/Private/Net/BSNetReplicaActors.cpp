@@ -83,7 +83,11 @@ namespace BSNetReplicaImpl
 	void OnEnd(TFoe&, bool) {}
 	void OnEnd(ABSNetPetard& Petard, bool bExplodes)
 	{
-		if (bExplodes)
+		if (bExplodes && Petard.IsLateAttacking())
+		{
+			Petard.ShowCross();
+		}
+		else if (bExplodes)
 		{
 			ABSVfxWorld::PetardExplode(&Petard, Petard.GetActorLocation(), Petard.GetBlastRadiusCm());
 			UBSAudioSubsystem::Cue(&Petard, TEXT("petard.explode"), Petard.GetActorLocation(), Petard.EnemyId.ToString());
@@ -143,6 +147,7 @@ struct FBSNetFoeRun
 		Foe.AliveS += DeltaSeconds;
 		Foe.TicksAlive = FMath::FloorToInt(Foe.AliveS * BSNetReplicaImpl::TicksPerSecond);
 		BSNetReplicaImpl::OnFrame(Foe, DeltaSeconds);
+		Foe.StepShown(DeltaSeconds);
 		if (Foe.Phase != EBSEnemyPhase::Windup) { return; }
 		const float Share = FMath::Clamp(Foe.PhaseTime / FMath::Max(Foe.WindupDuration, 0.01f), 0.f, 1.f);
 		if (Foe.WindupSwell > 0.f) { Foe.GetMesh()->SetRelativeScale3D(Foe.RestScale * (1.f + Foe.WindupSwell * Share)); }
@@ -158,15 +163,16 @@ struct FBSNetFoeRun
 	}
 
 	template <typename TActor>
-	static void FollowPhase(TActor& Foe, EBSEnemyPhase Wanted)
+	static void FollowPhase(TActor& Foe, EBSEnemyPhase Wanted, bool bLate)
 	{
 		if (Foe.IsDead() || Wanted == Foe.Phase || Wanted == EBSEnemyPhase::Dead) { return; }
 		const EBSEnemyPhase Before = Foe.Phase;
+		const float WoundUpS = Foe.PhaseTime;
 		Foe.Phase = Wanted;
 		Foe.PhaseTime = 0.f;
 		if (Wanted == EBSEnemyPhase::Windup)
 		{
-			Foe.WindupDuration = BSNetReplicaImpl::WindupOf(Foe.Brain);
+			Foe.WindupDuration = bLate ? Foe.Late.T.Windup : BSNetReplicaImpl::WindupOf(Foe.Brain);
 			Foe.BeepLeft = 0.f;
 			Foe.Beeps = 0;
 			Foe.BP_OnWindupStart(Foe.WindupDuration, Foe.TelegraphColor);
@@ -176,7 +182,18 @@ struct FBSNetFoeRun
 			if (Wanted != EBSEnemyPhase::Active) { Foe.SetTelegraph(0.f); }
 			if (Foe.WindupSwell > 0.f) { Foe.GetMesh()->SetRelativeScale3D(Foe.RestScale); }
 		}
-		BSNetReplicaImpl::OnStep(Foe, Before, Wanted);
+		if (bLate)
+		{
+			// Le coup part à la fin de la préparation ; un instantané perdu peut sauter la phase active
+			const bool bFired = Before == EBSEnemyPhase::Windup && (Wanted == EBSEnemyPhase::Active || (Wanted == EBSEnemyPhase::Recover && WoundUpS >= Foe.WindupDuration * 0.9f));
+			Foe.SetLateNow(true);
+			if (bFired && Foe.LateKind != EBSLateKind::FourFuses) { Foe.ShowLateRelease(); }
+		}
+		else
+		{
+			Foe.SetLateNow(false);
+			BSNetReplicaImpl::OnStep(Foe, Before, Wanted);
+		}
 		Foe.OnPhaseChanged.Broadcast(&Foe, Wanted);
 	}
 
@@ -220,7 +237,9 @@ void ABSNetFaucheur::SetupFromData(const FBSEnemyData& InData) { FBSNetFoeRun::S
 void ABSNetFaucheur::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetFaucheur, ABSEliteFaucheur>(*this); }
 void ABSNetFaucheur::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
 int32 ABSNetFaucheur::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
-void ABSNetFaucheur::FollowPhase(EBSEnemyPhase Wanted) { FBSNetFoeRun::FollowPhase(*this, Wanted); }
+void ABSNetFaucheur::FollowPhase(EBSEnemyPhase Wanted, bool bLate) { FBSNetFoeRun::FollowPhase(*this, Wanted, bLate); }
+void ABSNetFaucheur::FollowPlates(int32 Lost) { ShowPlates(Lost); }
+void ABSNetFaucheur::FollowFlinch(bool bNow) { bShownFlinch = bNow; }
 void ABSNetFaucheur::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetFaucheur::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
 void ABSNetFaucheur::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
@@ -230,7 +249,9 @@ void ABSNetTireur::SetupFromData(const FBSEnemyData& InData) { FBSNetFoeRun::Set
 void ABSNetTireur::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetTireur, ABSEliteTireur>(*this); }
 void ABSNetTireur::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
 int32 ABSNetTireur::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
-void ABSNetTireur::FollowPhase(EBSEnemyPhase Wanted) { FBSNetFoeRun::FollowPhase(*this, Wanted); }
+void ABSNetTireur::FollowPhase(EBSEnemyPhase Wanted, bool bLate) { FBSNetFoeRun::FollowPhase(*this, Wanted, bLate); }
+void ABSNetTireur::FollowPlates(int32 Lost) { ShowPlates(Lost); }
+void ABSNetTireur::FollowFlinch(bool bNow) { bShownFlinch = bNow; }
 void ABSNetTireur::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetTireur::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
 void ABSNetTireur::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
@@ -240,7 +261,9 @@ void ABSNetTank::SetupFromData(const FBSEnemyData& InData) { FBSNetFoeRun::Setup
 void ABSNetTank::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetTank, ABSEliteTank>(*this); }
 void ABSNetTank::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
 int32 ABSNetTank::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
-void ABSNetTank::FollowPhase(EBSEnemyPhase Wanted) { FBSNetFoeRun::FollowPhase(*this, Wanted); }
+void ABSNetTank::FollowPhase(EBSEnemyPhase Wanted, bool bLate) { FBSNetFoeRun::FollowPhase(*this, Wanted, bLate); }
+void ABSNetTank::FollowPlates(int32 Lost) { ShowPlates(Lost); }
+void ABSNetTank::FollowFlinch(bool bNow) { bShownFlinch = bNow; }
 void ABSNetTank::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetTank::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
 void ABSNetTank::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
@@ -250,7 +273,9 @@ void ABSNetPetard::SetupFromData(const FBSEnemyData& InData) { FBSNetFoeRun::Set
 void ABSNetPetard::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetPetard, ABSElitePetard>(*this); }
 void ABSNetPetard::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
 int32 ABSNetPetard::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
-void ABSNetPetard::FollowPhase(EBSEnemyPhase Wanted) { FBSNetFoeRun::FollowPhase(*this, Wanted); }
+void ABSNetPetard::FollowPhase(EBSEnemyPhase Wanted, bool bLate) { FBSNetFoeRun::FollowPhase(*this, Wanted, bLate); }
+void ABSNetPetard::FollowPlates(int32 Lost) { ShowPlates(Lost); }
+void ABSNetPetard::FollowFlinch(bool bNow) { bShownFlinch = bNow; }
 void ABSNetPetard::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetPetard::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
 void ABSNetPetard::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
@@ -263,7 +288,9 @@ void ABSNetFissureur::SetupFromData(const FBSEnemyData& InData)
 void ABSNetFissureur::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetFissureur, ABSEliteFissureur>(*this); }
 void ABSNetFissureur::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
 int32 ABSNetFissureur::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
-void ABSNetFissureur::FollowPhase(EBSEnemyPhase Wanted) { FBSNetFoeRun::FollowPhase(*this, Wanted); }
+void ABSNetFissureur::FollowPhase(EBSEnemyPhase Wanted, bool bLate) { FBSNetFoeRun::FollowPhase(*this, Wanted, bLate); }
+void ABSNetFissureur::FollowPlates(int32 Lost) { ShowPlates(Lost); }
+void ABSNetFissureur::FollowFlinch(bool bNow) { bShownFlinch = bNow; }
 void ABSNetFissureur::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetFissureur::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
 void ABSNetFissureur::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
@@ -277,7 +304,9 @@ void ABSNetSoigneur::SetupFromData(const FBSEnemyData& InData)
 void ABSNetSoigneur::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetSoigneur, ABSEliteSoigneur>(*this); }
 void ABSNetSoigneur::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
 int32 ABSNetSoigneur::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
-void ABSNetSoigneur::FollowPhase(EBSEnemyPhase Wanted) { FBSNetFoeRun::FollowPhase(*this, Wanted); }
+void ABSNetSoigneur::FollowPhase(EBSEnemyPhase Wanted, bool bLate) { FBSNetFoeRun::FollowPhase(*this, Wanted, bLate); }
+void ABSNetSoigneur::FollowPlates(int32 Lost) { ShowPlates(Lost); }
+void ABSNetSoigneur::FollowFlinch(bool bNow) { bShownFlinch = bNow; }
 void ABSNetSoigneur::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetSoigneur::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
 void ABSNetSoigneur::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
@@ -296,7 +325,9 @@ void ABSNetVolant::SetupFromData(const FBSEnemyData& InData)
 void ABSNetVolant::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetVolant, ABSEliteVolant>(*this); }
 void ABSNetVolant::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
 int32 ABSNetVolant::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
-void ABSNetVolant::FollowPhase(EBSEnemyPhase Wanted) { FBSNetFoeRun::FollowPhase(*this, Wanted); }
+void ABSNetVolant::FollowPhase(EBSEnemyPhase Wanted, bool bLate) { FBSNetFoeRun::FollowPhase(*this, Wanted, bLate); }
+void ABSNetVolant::FollowPlates(int32 Lost) { ShowPlates(Lost); }
+void ABSNetVolant::FollowFlinch(bool bNow) { bShownFlinch = bNow; }
 void ABSNetVolant::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetVolant::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
 void ABSNetVolant::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
@@ -394,7 +425,8 @@ void ABSNetSoigneur::EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After)
 
 void ABSNetSoigneur::StepShow(float Dt)
 {
-	if (Phase == EBSEnemyPhase::Windup) { TendK = FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.02f, 1.f); }
+	if (IsLateAttacking()) { TendK = 0.f; }
+	else if (Phase == EBSEnemyPhase::Windup) { TendK = FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.02f, 1.f); }
 	else if (Phase == EBSEnemyPhase::Active) { TendK = 1.f; }
 	else { TendK = FMath::Max(TendK - Dt / BSNetReplicaImpl::HealFadeS, 0.f); }
 	OnStep(Dt); // lanterne et colonne
@@ -477,11 +509,11 @@ void ABSNetVolant::StepShow(float Dt)
 		if (Phase != EBSEnemyPhase::Recover) { LandIn = -1.f; } // mort ou relancé entre-temps
 		else if (LandIn <= 0.f || GetVelocity().Size() < BSNetReplicaImpl::LandedSpeedCm) { Land(); }
 	}
-	if (Phase == EBSEnemyPhase::Windup && PhaseTime < WindupDuration - Brain.T.AimLock)
+	if (!IsLateAttacking() && Phase == EBSEnemyPhase::Windup && PhaseTime < WindupDuration - Brain.T.AimLock)
 	{
 		AimFeet = PickAim(); // la visée se fige juste avant le piqué
 	}
-	const bool bAttacking = Phase == EBSEnemyPhase::Windup || Phase == EBSEnemyPhase::Active;
+	const bool bAttacking = !IsLateAttacking() && (Phase == EBSEnemyPhase::Windup || Phase == EBSEnemyPhase::Active);
 	if (!bAttacking)
 	{
 		Trail = FMath::Max(Trail - Dt / FadeS, 0.f);
@@ -495,7 +527,7 @@ void ABSNetVolant::StepShow(float Dt)
 void ABSNetVolant::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
 {
 	const BSEnemyFx::FView View{Camera, AIClock(), EnergyRef};
-	if (Phase == EBSEnemyPhase::Windup)
+	if (Phase == EBSEnemyPhase::Windup && !IsLateAttacking())
 	{
 		const FVector End = BSVolantRules::DiveEnd(GetFeet(), AimFeet, Brain.T.DiveMaxDistance);
 		BSEnemyFx::DiveLine(Glow, Middle() + Forward() * 50.f, End + FVector(0.0, 0.0, LineHeightCm),
@@ -731,6 +763,13 @@ void ABSNetOrb::BeginPlay()
 	Super::BeginPlay();
 	if (!bGold)
 	{
+		if (GetSpeed() <= 0.f)
+		{
+			// Orbe de garde arrêtée : l'hôte a donné son axe, l'arrêt dure ce que disent les données
+			const UBSGameDataSubsystem* Known = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
+			const FBSEnemyData* Tireur = Known ? Known->FindEnemy(TEXT("tireur")) : nullptr;
+			ShowGuard(Tireur ? Tireur->GetNumber(TEXT("late_attack.hold"), 0.9f) : 0.9f);
+		}
 		return;
 	}
 	FLinearColor Gold(1.f, 0.69f, 0.07f);
@@ -755,4 +794,5 @@ void ABSNetOrb::Tick(float DeltaSeconds)
 {
 	AActor::Tick(DeltaSeconds); // ni pas de vol, ni touche : l'hôte dit quand elle éclate
 	Advance(DeltaSeconds);
+	GuardAge += DeltaSeconds;
 }
