@@ -369,13 +369,20 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-75. Demain-9 : le talon du coup final reste au-dessus du sol, les aiguilles du piqué sont plantées** et fendent la pierre.
 - **FX-76. La Fonte du Recycleur et le four du Contremaître restent orange** (`SignatureFor`, matière « fonte » comme Godot). Griffes, pilon, masse et pinces restent rouges. Précise FX-44. Test `BestSlayer.Vfx.Boss.MeltStaysOrange`.
 - **FX-77. Une pierre du héros n'efface jamais une pierre ennemie.** Budget plein, on retire d'abord celle du héros la plus proche de sa fin. Test `BestSlayer.Vfx.Sim.FoeStonesStay`.
-- **FX-78. Pierres allégées au loin** (`SeenSmall`). Vue à plus de treize fois sa taille, une pierre garde ses coins et sa hauteur mais perd sa cassure : 10 triangles au lieu de 18. Au pic, depuis la caméra de jeu : onde de boss 4770 puis 2650, disque de boss 1260 puis 724, disque de Brèche 2358 puis 1838. Aucune mesure en ms avant le PC. Test `BestSlayer.Vfx.Sim.FarStonesAreLight`.
+- **FX-78. Pierres allégées au loin** (`SeenSmall`). Vue à plus de treize fois sa taille, une pierre garde ses coins et sa hauteur mais perd sa cassure : 10 triangles au lieu de 18. Au pic, depuis la caméra de jeu : onde de boss 4770 puis 2650, disque de boss 1260 puis 724, disque de Brèche 2358 puis 2182 (chiffre du contrôle, avant FX-91). Aucune mesure en ms avant le PC. Test `BestSlayer.Vfx.Sim.FarStonesAreLight`.
 - **FX-79. Objets : acier bleui, plus d'étoile blanche.** Couleurs plus sombres, cœur sans blanc ; en foule, un objet n'a plus d'éclair. Les étincelles de tout le jeu naissent à la couleur du coup (moitié moins de blanc).
 - **FX-80. Danger annoncé près du héros : éclairs et poussière des coups baissent de 40 %**, comme les lames (`BladeCalm`). La zone et les corps passent devant.
 - **FX-81. Au moment du coup, la zone reste cassée** : quartiers et baies ne se referment plus. Précise FX-57. La limite exacte ne change pas.
 - **FX-82. Aucune pierre du Tank, de l'onde de Brèche ni de l'ultime de Demain-9 à plus de 15 cm de la forme qui frappe, pointe comprise** (`FBSVfxKeepIn`). Précise FX-55. Test `BestSlayer.Vfx.Zone.StonesStayInside`.
 - **FX-83. Option photosensible : le souffle des zones garde un quart de son amplitude** (paramètre `Breath` de `M_DangerZone`).
 - **FX-84. Limaille de l'aimant presque noire**, tranche rouge dans le dernier cinquième de la course seulement. Précise FX-70.
+- **FX-85. Le coup du Tank passe devant ceux du héros.** Pendant une demi-seconde, la lumière du héros (étincelles, éclairs, traits, lames, flammes, planches d'impact) tombe à 30 % autour du coup (`FBSVfxFoeBlow`) ; ses deux bords s'ouvrent au rouge jusqu'à la portée exacte. Seul le Tank le fait : les boss ont déjà la taille pour se lire. Tests `BestSlayer.Vfx.Sim.FoeBlowStaysOnTop`, scène d'aperçu `foule_coup_du_tank`.
+- **FX-86. Des coups tombés ensemble au même endroit partagent leur lumière** (`FBSVfxShare` : 2,6 m, 0,14 s). Le premier reste entier, un quart au moins pour les suivants. Dix coups éclairent moins que quatre. Test `BestSlayer.Vfx.Sim.CloseHitsShareLight`.
+- **FX-87. Objets en acier gris à peine vert**, saturation sous 0,2, sans blanc ajouté : le bleu acier avait la teinte de la foudre. Seuls `dash_through` et `overcharge_chain`, qui sont de la foudre, restent bleus.
+- **FX-88. L'atténuation près d'un danger compte une seule fois et ne touche que le héros.** Effets ennemis et signaux « charge prête » gardent toute leur force (`FBSVfxSignal`). Précise FX-80.
+- **FX-89. Une pierre garde toute sa vie le détail choisi à sa naissance** : la caméra qui avance ne la change plus. Précise FX-78.
+- **FX-90. Avant le coup, la montée finale ne remplit que les quartiers déjà levés** ; le bord, lui, monte partout. Précise FX-81.
+- **FX-91. Plus d'étoile blanche sur l'onde de Brèche, l'ultime et les éclats de temps de Demain-9** : leur teinte de héros, en plus petit. Onde de Brèche côté caméra : deux fois moins de pierres.
 
 ## 8. PvP Débordement
 

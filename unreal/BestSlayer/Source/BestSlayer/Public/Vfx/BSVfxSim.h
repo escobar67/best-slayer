@@ -41,6 +41,8 @@ struct BESTSLAYER_API FBSVfxEmit
 struct BESTSLAYER_API FBSVfxTongue
 {
 	FVector Base = FVector::ZeroVector;
+	/** Feu ennemi : il ne cède jamais la place à un autre. Posé par FBSVfxFoeStones. */
+	bool bFoe = false;
 	float HeightCm = 100.f;
 	float RadiusCm = 20.f;
 	/** Penchant du sommet, en part de la hauteur. */
@@ -74,6 +76,8 @@ struct BESTSLAYER_API FBSVfxBlade
 	/** Roulis autour de Dir. */
 	float TiltDeg = 0.f;
 	float Life = 0.25f;
+	/** Coup ennemi : il ne cède jamais la place à un autre. Posé par FBSVfxFoeStones. */
+	bool bFoe = false;
 	float Sweep = 0.3f;
 	/** Atténuée en deçà de cette distance de l'œil (cm) ; 0 = jamais. */
 	float NearCm = 0.f;
@@ -97,6 +101,8 @@ struct BESTSLAYER_API FBSVfxSpear
 	float LengthCm = 200.f;
 	float WidthCm = 30.f;
 	float Life = 0.3f;
+	/** Coup ennemi : il ne cède jamais la place à un autre. Posé par FBSVfxFoeStones. */
+	bool bFoe = false;
 	float Sweep = 0.25f;
 	float Energy = 2.f;
 	float DelayS = 0.f;
@@ -131,6 +137,8 @@ struct BESTSLAYER_API FBSVfxSpike
 	int32 Omen = 0;
 	/** Pierre d'un coup ennemi : une pierre du héros ne l'évince jamais. Posé par FBSVfxFoeStones. */
 	bool bFoe = false;
+	/** Née loin de l'œil : dessinée allégée toute sa vie, jamais de changement à l'écran. */
+	bool bFar = false;
 	float Age = 0.f;
 	/** Tenu par l'arrêt sur image. */
 	bool bStill = false;
@@ -220,6 +228,9 @@ struct BESTSLAYER_API FBSVfxWave
 	float Retired = -1.f;
 	float DebrisDebt = 0.f, DustDebt = 0.f, SparkDebt = 0.f;
 	int32 Emitted = 0;
+	/** Place de l'œil au départ : chaque dalle garde le même détail du début à la fin. */
+	FVector Eye = FVector::ZeroVector;
+	bool bEye = false;
 	/** Densité au départ de l'onde : un effet lointain qui suit ne la change pas. */
 	float Density = 1.f;
 
@@ -494,8 +505,15 @@ public:
 
 	/** Part d'éclat permise à cette image (quota photosensible) : à demander avant un sursaut tenu, qui n'y passe pas seul. */
 	float RequestFlash() { return TakeFlash(); }
-	/** Vrai pendant qu'un coup ennemi pose ses pierres (FBSVfxFoeStones). */
+	/** Vrai pendant qu'un coup ennemi pose ses effets (FBSVfxFoeStones). */
 	bool bFoeStones = false;
+	/** Vrai pendant qu'un signal du héros se pose, comme « charge prête » (FBSVfxSignal) : il garde toute sa force. */
+	bool bSignal = false;
+	/** Un ennemi vient de frapper là : la lumière du héros s'y efface une demi-seconde. */
+	void NoteFoeBlow(const FVector& At, float ReachCm);
+	const TArray<FBSVfxFoeBlow>& GetFoeBlows() const { return FoeBlows; }
+	/** Part de lumière d'un impact du héros en At (plusieurs cibles touchées ensemble). */
+	float TakeShare(const FVector& At) { return HitShare.Take(At); }
 	/** Limite du coup en train de poser ses pierres (FBSVfxKeepIn). */
 	FBSVfxFence Fence;
 	/** Redresse puis rentre une pierre dans la limite en cours. Add le fait seul ; à appeler avant de poser une arête sur la pierre. */
@@ -508,9 +526,20 @@ private:
 	float FlashScale = 1.f;
 	bool bFlashAsked = false;
 
+	TArray<FBSVfxFoeBlow> FoeBlows;
+	FBSVfxShare HitShare;
+	/** Œil de la dernière image dessinée ; inconnu tant que rien ne l'a été. */
+	mutable FVector LastEye = FVector::ZeroVector;
+	mutable bool bLastEye = false;
+	bool SeenSmall(const FVector& At, float SizeCm) const;
+
 	bool bFrozen = false;
 	struct FParticle
 	{
+		/** Coup ennemi ou signal du héros : jamais atténué. */
+		bool bLoud = false;
+		/** Bloc né loin de l'œil : allégé. */
+		bool bFar = false;
 		EBSVfxPart Kind = EBSVfxPart::Spark;
 		FVector Pos = FVector::ZeroVector;
 		FVector Vel = FVector::ZeroVector;
@@ -534,10 +563,10 @@ private:
 	void BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildBlade(const FBSVfxBlade& B, bool bHeld, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMesh& Glow) const;
-	void BuildSpike(const FBSVfxSpike& S, const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
+	void BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
 	/** Nappe d'une coulée (zone en couloir avec FlowS) : fond sombre et fonte vive. */
 	void BuildMelt(const FBSVfxZone& Z, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
-	void BuildWave(const FBSVfxWave& W, const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
+	void BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
 	void BuildTrail(const FBSVfxTrail& T, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildWisp(const FBSVfxWisp& W, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildPips(const FBSVfxPips& P, const FVector& Camera, FBSVfxMesh& Glow) const;
@@ -582,10 +611,23 @@ private:
 	FBSVfxFence Before;
 };
 
-/** Le temps d'une recette ennemie, toutes les pierres posées portent la marque bFoe. */
+/** Le temps d'un signal du héros (charge prête) : aucune atténuation. */
+struct FBSVfxSignal
+{
+	explicit FBSVfxSignal(FBSVfxSim& InSim) : Sim(InSim), bBefore(InSim.bSignal) { Sim.bSignal = true; }
+	~FBSVfxSignal() { Sim.bSignal = bBefore; }
+	FBSVfxSignal(const FBSVfxSignal&) = delete;
+	FBSVfxSignal& operator=(const FBSVfxSignal&) = delete;
+
+private:
+	FBSVfxSim& Sim;
+	bool bBefore;
+};
+
+/** Le temps d'une recette ennemie, tout ce qui se pose porte la marque du coup ennemi. */
 struct FBSVfxFoeStones
 {
-	explicit FBSVfxFoeStones(FBSVfxSim& InSim) : Sim(InSim), bBefore(InSim.bFoeStones) { Sim.bFoeStones = true; }
+	explicit FBSVfxFoeStones(FBSVfxSim& InSim, bool bFoe = true) : Sim(InSim), bBefore(InSim.bFoeStones) { Sim.bFoeStones = bFoe; }
 	~FBSVfxFoeStones() { Sim.bFoeStones = bBefore; }
 	FBSVfxFoeStones(const FBSVfxFoeStones&) = delete;
 	FBSVfxFoeStones& operator=(const FBSVfxFoeStones&) = delete;
