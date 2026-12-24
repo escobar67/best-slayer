@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **écarts avec Godot corrigés** sur `-cloud` (E73 à E89, B29, B31, B32, B34, B36,
+  C50 à C55, H62, H63, S43, S44, U79, R68 ; choix G-01 à G-10 de `unreal/DECISIONS.md`). Nouveau : `Enemies/BSTargetSelector` (cible par menace, ennemis,
+  Élites et boss), `Enemies/BSSeparation` (file au lieu de poussée). Tests : `run.sh ennemis match hud items breche`. Reste : B33 et B35 (poussière et éclat
+  doré à la mort des boss). **Attend le PC** : MSVC ; à regarder en jeu : foule qui fait la file, second boss qui sort de terre, barre voilée de l'Astrarique, vibrations.
 - 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **lisibilité du Débordement et écran de fin en scène** (V-55 à V-60 ; écarts U62, U64,
   U65, E60, H61, V60). Contour d'équipe (`BSPvpTeamOutline`, matériau `M_AaaTeamOutline` de `setup_aaa_materials.py`), auteur réel des mises à terre,
   duel à toute portée, vouvoiement, flèche du Fanal attaqué, arrivée du mini-boss à la couleur de l'envoyeur, scène de fin (`BSPvpEndShow` pur, `BSPvpEndStage`,

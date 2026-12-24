@@ -1,6 +1,7 @@
 #include "Waves/BSWaveWorld.h"
 
 #include "BestSlayer.h"
+#include "Bosses/BSCrapaud.h"
 #include "Combat/BSEnemyHit.h"
 #include "Components/CapsuleComponent.h"
 #include "Data/BSGameDataTypes.h"
@@ -228,6 +229,13 @@ TArray<FVector2D> BSWaveWorld::CollectHazards(const UWorld* World, const FVector
 		if (It->IsDangerous())
 		{
 			Out.Add(ToArena(It->GetActorLocation(), Origin));
+		}
+	}
+	for (TActorIterator<ABSCrapaud> It(World); It; ++It)
+	{
+		for (const FBSCrapaudGroundMark& Puddle : It->GetPuddles())
+		{
+			Out.Add(ToArena(Puddle.Center, Origin));
 		}
 	}
 	return Out;

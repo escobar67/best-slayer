@@ -143,7 +143,7 @@ enum class EBSBrecheEvent : uint8
 	GuardHit,
 	/** Armure gagnée en garde (Ratio = armure totale gagnée). */
 	GuardArmor,
-	/** Lancer des Remparts impériaux (bFlag = Riposte de faille ; Ratio = stock emporté). */
+	/** Lancer des Remparts impériaux (bFlag = Riposte de faille ; Ratio = stock emporté ; Step = 0 relancé par le joueur, -1 en fin de garde). */
 	SkillThrow,
 	/** Sursaut de garde (Unique) : From, Radius. */
 	GuardBurst,
@@ -438,7 +438,7 @@ private:
 	void TrySkill(const FBSBrecheTickInput& In);
 	void OpenGuard(float Seconds);
 	void CloseGuard();
-	void ThrowGuard(const FVector& Dir);
+	void ThrowGuard(const FVector& Dir, bool bRecast);
 	void StoreImpact(float Damage, bool bSoft, uint64 Attacker);
 	void SetGuardArmor(float Value);
 

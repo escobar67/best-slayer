@@ -37,6 +37,8 @@ class BESTSLAYER_API UBSBossStage : public UTickableWorldSubsystem
 public:
 	/** Faux : le boss entre à sa place de combat, même si la carte a une porte (arène PvP, posé au centre). */
 	bool bUseDoor = true;
+	/** Étiquette du second d'un Double Boss : il sort de terre, sans porte ni caméra, pendant l'entrée du premier. */
+	static constexpr const TCHAR* TwinTag = TEXT("BossTwin");
 	/**
 	 * La caméra ne se tourne vers son entrée que pour un héros à cette distance (cm), et ses secousses faiblissent
 	 * au-delà ; 0 : toujours, partout pareil.

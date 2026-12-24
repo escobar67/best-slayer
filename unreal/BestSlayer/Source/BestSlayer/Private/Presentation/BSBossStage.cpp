@@ -27,6 +27,7 @@
 #include "Hero/Control/BSHeroViewComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Match/BSMatchDirector.h"
+#include "Match/BSMatchHeroRig.h"
 #include "Presentation/BSBossRemains.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Presentation/BSRecyclerScraps.h"
@@ -241,7 +242,7 @@ void UBSBossStage::Watch(ABSBossBase& Actor)
 	{
 		const APlayerController* Watcher = LocalPlayer();
 		const APawn* Near = Watcher ? Watcher->GetPawn() : nullptr;
-		Show.bFocus = Tuning.bEnabled && (FocusWithinCm <= 0.f || (Near && FVector::Dist2D(Near->GetActorLocation(), Actor.GetActorLocation()) <= static_cast<double>(FocusWithinCm)));
+		Show.bFocus = Tuning.bEnabled && !Actor.ActorHasTag(TwinTag) && (FocusWithinCm <= 0.f || (Near && FVector::Dist2D(Near->GetActorLocation(), Actor.GetActorLocation()) <= static_cast<double>(FocusWithinCm)));
 		if (IsStagingOn())
 		{
 			BeginStage(Show, Actor);
@@ -287,12 +288,13 @@ void UBSBossStage::BeginStage(FShow& Show, ABSBossBase& Actor)
 	FBSVfxSheet Sheet;
 	Sheet.Take(BossJson, Id + TEXT(".arrival"), Id + TEXT(".arrival"));
 	const bool bWantsDoor = Sheet.Json.TextOr(TEXT("style"), FString()) == TEXT("door");
-	const bool bDoor = bWantsDoor && bUseDoor && FindDoor();
+	const bool bTwin = Actor.ActorHasTag(TwinTag);
+	const bool bDoor = bWantsDoor && bUseDoor && !bTwin && FindDoor();
 	const EBSArrivalStyle Style = BSBossArrival::StyleOf(Sheet, bDoor);
 	// Le Recycleur sans ses morceaux dans l'arène, le Contremaître sans porte : ils sortent de terre
 	const ABSRecyclerScraps* Scraps = Style == EBSArrivalStyle::Assemble ? ABSRecyclerScraps::Find(*GetWorld()) : nullptr;
 	const bool bNoScraps = Style == EBSArrivalStyle::Assemble && (!Scraps || !Show.Recycler.IsValid() || Scraps->GetHomes().Num() == 0);
-	const bool bGround = ((bWantsDoor && !bDoor) || bNoScraps) && Risen.Json.BoolOr(TEXT("enabled"), true);
+	const bool bGround = ((bWantsDoor && !bDoor) || bNoScraps || bTwin) && Risen.Json.BoolOr(TEXT("enabled"), true);
 	if ((Style == EBSArrivalStyle::None || bNoScraps) && !bGround)
 	{
 		return;
@@ -792,6 +794,7 @@ void UBSBossStage::HandleFelt(float Trauma, const FVector& Direction, float Kick
 	const APlayerController* PC = LocalPlayer();
 	if (PC && PC->GetPawn())
 	{
+		if (UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(PC->GetPawn())) { Rig->RumbleBy(Trauma); }
 		AddKick(KickM, PC->GetPawn()->GetActorLocation() - Direction * 100.0);
 	}
 }
@@ -799,10 +802,13 @@ void UBSBossStage::HandleFelt(float Trauma, const FVector& Direction, float Kick
 void UBSBossStage::HandleBossFelt(float Trauma, const FVector& Direction, float KickM)
 {
 	// Choc de boss (`boss_impact_fx.gd > _feel` → `raise_shake`) : un plancher, jamais une somme (S25)
+	const float Added = Trauma - FMath::Max(FrameFelt, Shake.Trauma);
 	FrameFelt = FMath::Max(FrameFelt, Trauma);
 	const APlayerController* PC = LocalPlayer();
 	if (PC && PC->GetPawn())
 	{
+		// La manette ne sent que ce qui s'ajoute, comme l'écran
+		if (UBSMatchHeroRig* Rig = Added > 0.f ? UBSMatchHeroRig::Of(PC->GetPawn()) : nullptr) { Rig->RumbleBy(Added); }
 		AddKick(KickM, PC->GetPawn()->GetActorLocation() - Direction * 100.0);
 	}
 }

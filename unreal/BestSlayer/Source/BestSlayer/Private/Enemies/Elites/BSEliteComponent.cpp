@@ -72,6 +72,7 @@ bool UBSEliteComponent::Promote(FName TypeId, int32 AISeed, FBSEnemyData& Data, 
 	Data.Armor = static_cast<float>(Raised.Armor);
 	SpeedCm = static_cast<float>(Raised.Speed);
 	AI.SeparationDistance *= static_cast<float>(Tables.Scale);
+	AI.Targeting = AI.EliteTargeting; // relu par l'ennemi à chaque choix de cible
 	bPromoted = true;
 
 	// Tout le corps grandit (capsule, modèle, membres attachés) ; les pieds restent au sol

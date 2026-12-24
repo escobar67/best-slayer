@@ -141,6 +141,39 @@ struct BESTSLAYER_API FBSEnemyData
 	}
 };
 
+/** Choix de cible par menace (`enemies.json > ai.targeting`, `elite.targeting`, `bosses.json > targeting`) : m et s. */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSTargetingData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float ThreatBonus = 6.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float ThreatWindow = 3.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float SwitchMargin = 2.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float SwitchCooldown = 2.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float GuardThreatBonus = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float GuardRadius = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float DamageThreatBonus = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float DamageHalfLife = 3.f;
+	/** Boss : la cible ne change pas pendant la préparation, puis pendant le coup (`lock_states`). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bLockWindup = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bLockActive = false;
+};
+
+/** Couvert contre les coups de zone des monstres (`enemies.json > ai.area_cover`), en m. */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSAreaCoverData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bEnabled = true;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float OriginLift = 0.6f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float TargetLift = 0.9f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float MinDistance = 0.5f;
+	/** Attaques de boss dont la zone annoncée est exacte : le décor ne les arrête pas. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<FName> ExemptTags;
+};
+
 /** Réglages communs de l'IA des ennemis (`enemies.json` : min_telegraph, prep_jitter, ai). */
 USTRUCT(BlueprintType)
 struct BESTSLAYER_API FBSEnemyAIData
@@ -161,6 +194,12 @@ struct BESTSLAYER_API FBSEnemyAIData
 	/** Distance de séparation entre ennemis (m) et gain du ressort. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float SeparationDistance = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float SeparationGain = 0.f;
+	/** On cesse d'avancer vers un voisin à moins de SeparationDistance × cette valeur. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float SeparationLookahead = 1.25f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSTargetingData Targeting;
+	/** Même chose pour une Élite (`elite.targeting` par-dessus `ai.targeting`). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSTargetingData EliteTargeting;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSAreaCoverData AreaCover;
 	/** Ennemi tombé hors de l'arène : pieds sous OutOfArenaY (m, par rapport au sol) pendant OutOfArenaDelay (s) = mort. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float OutOfArenaY = -5.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float OutOfArenaDelay = 1.f;
@@ -236,6 +275,11 @@ struct BESTSLAYER_API FBSBossCommonData
 	/** Coop (`coop`) : PV et seuil de déséquilibre × (1 + part × héros en plus). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float CoopHealthPerHero = 0.75f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float CoopStaggerPerHero = 0.5f;
+	/** Réglages des ennemis, puis `targeting` de bosses.json par-dessus. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSTargetingData Targeting;
+	/** Pas (60 Hz) entre deux choix de cible, et couvert des zones : ceux des ennemis. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 DecisionInterval = 3;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSAreaCoverData AreaCover;
 };
 
 /** Un boss (`bosses.json > <id>`). */
@@ -343,6 +387,8 @@ struct BESTSLAYER_API FBSFeedbackData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FLinearColor> TelegraphColors;
 	/** Couleurs de l'orbe du Tireur (`enemy_orb`) : body_color (vert acide), core_color, reflected_color (or). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FLinearColor> OrbColors;
+	/** Orbes qui portent une lumière en même temps (`readability.projectile_lights_max`). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 OrbLightsMax = 8;
 };
 
 /** Vagues (`arena_waves.json`) : rythme, budget, montée, plafond de vivants, portes. */

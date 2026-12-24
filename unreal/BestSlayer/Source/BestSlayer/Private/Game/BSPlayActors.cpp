@@ -6,6 +6,7 @@
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Presentation/BSDangerZoneDecals.h"
@@ -83,6 +84,13 @@ void ABSPlayOrb::BeginPlay()
 		if (const FLinearColor* C = Colors.Find(TEXT("body_color"))) { BodyColor = *C; }
 		if (const FLinearColor* C = Colors.Find(TEXT("core_color"))) { CoreColor = *C; }
 		if (const FLinearColor* C = Colors.Find(TEXT("reflected_color"))) { ReflectColor = *C; }
+		// Une salve de vingt orbes garde ses couleurs, seules les premières éclairent le décor
+		int32 Lit = 0;
+		for (TActorIterator<ABSPlayOrb> It(GetWorld()); It; ++It)
+		{
+			Lit += *It != this && It->Glow->IsVisible() ? 1 : 0;
+		}
+		Glow->SetVisibility(Lit < DataSubsystem->GetData().Feedback.OrbLightsMax);
 	}
 	if (UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, OrbMaterialPath))
 	{

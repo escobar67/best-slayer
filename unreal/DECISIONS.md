@@ -555,3 +555,18 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-46. Le nom choisi remplace « J2 »** dans la liste d'équipe et sur les signaux ; sans nom, « J2 » reste. Un signal d'allié s'entend chez tous.
 - **N-47. IPv6 sous Windows : parade.** Si la prise « toutes les adresses » est refusée parce qu'IPv4 tient déjà le port, l'hôte lie une prise à chacune de ses adresses IPv6 publiques (6 au plus) et répond à chaque joueur par celle où il est arrivé.
 - **N-48. L'hôte qui quitte termine la partie** : l'écran dit « Partie terminée » ; « Connexion perdue » reste pour les vraies pannes. À terre, un invité lit la même phrase que l'hôte. Le bilan de fin tutoie (`fr.po` vouvoie encore, à corriger côté Godot).
+
+## 10. Alignement final sur Godot
+
+Tranché le 2026-12-24 par le fil « Réécrire Best Slayer sous Unreal », à partir de la comparaison du contrôle AAA (E73 à E89, B29 à B36, C50 à C55, H62, H63).
+
+- **G-01. Les héros traversent les ennemis, pas les cubes du Grand Recycleur** (E73).
+- **G-02. Un boss change de cible comme un ennemi** (B29) : distance, coups récents, dégâts, garde de Brèche. Jamais pendant une préparation ou un coup.
+- **G-03. Un mur arrête toute zone de dégâts** (E75, C52), ondes et sauts de boss compris. Seules passent les attaques listées dans `area_cover.exempt_tags`.
+- **G-04. Le crochet du Contremaître traverse le décor** (B32), comme dans Godot : il frappe tout le couloir annoncé.
+- **G-05. Les deux boss d'un Double Boss entrent ensemble** (B31). Le second sort de terre ; la porte et la caméra restent au premier.
+- **G-06. Un objet déjà au maximum ne s'achète pas** (E88) : refus, or gardé.
+- **G-07. La manette vibre de la force de la secousse**, une fois par coup et non par cible (C50). Règle étendue aux quatre héros.
+- **G-08. L'XP d'un ennemi est arrondie avant le multiplicateur d'Élite** (E82), comme Godot.
+- **G-09. Fin de vague par un allié : 40 % de la secousse, sans arrêt sur image** (E89).
+- **G-10. L'Astrarique fermée le dit dans sa barre de vie** (B34) : voile violet, hachures, « PROTÉGÉE · DÉGÂTS ×0,1 », puis « OUVERTE ! FRAPPE ». Le mot sous la jauge de déséquilibre disparaît.
