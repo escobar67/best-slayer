@@ -192,7 +192,8 @@ def check_finish(data):
             body, other = accorder.wear(mid, name, own)
             before = got["luminance"] * due["gain"]
             worn = before * due["compense"] * body + other
-            check(worn >= 0.97 * before and worn <= family["luminance"][1],
+            top = min(family["luminance"][1], 1.45 * before if own.get("tenue") else 1.0)   # apparence tenue : pas plus clair non plus
+            check(worn >= 0.97 * before and worn <= top,
                   "{} {} : l'usure et la crasse n'assombrissent pas, et restent dans la famille ({:.3f} → {:.3f})".format(mid, name, before, worn))
             r = accorder.result(got, slot)
             check(inside(r["rugosite"], family["rugosite"]) and inside(r["metal"], family["metal"]) and inside(r["luminance"], family["luminance"], 0.002)

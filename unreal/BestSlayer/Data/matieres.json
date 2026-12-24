@@ -303,15 +303,15 @@
 					"planche": "fer_martele",
 					"famille": "fer",
 					"carreau_cm": 200,
-					"relief": 1.3,
+					"relief": 1.6,
 					"ton_couleur": 0.65,
 					"ton_rugosite": 0.18,
-					"usure": 0.06,
-					"arete": 0.39,
+					"usure": 0.1,
+					"arete": 0.5,
 					"creux": 0.6,
 					"metal": 0.55,
 					"nu": {
-						"teinte": "#7E766E",
+						"teinte": "#978C80",
 						"rugosite": 0.46,
 						"metal": 0.95
 					},
@@ -320,31 +320,31 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.033,
-						"compense": 1.159
+						"compense": 1.0
 					}
 				},
 				"B": {
 					"planche": "email_ecaille",
 					"famille": "peinture",
 					"carreau_cm": 190,
-					"relief": 1.4,
+					"relief": 1.7,
 					"ton_couleur": 0.5,
 					"ton_rugosite": 0.18,
 					"usure": 0.2,
-					"arete": 0.7,
+					"arete": 0.55,
 					"creux": 0.5,
 					"metal": 0.05,
 					"nu": {
-						"teinte": "#4A2C20",
-						"rugosite": 0.72,
-						"metal": 0.35
+						"teinte": "#76614F",
+						"rugosite": 0.5,
+						"metal": 0.75
 					},
 					"accord": {
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.0,
-						"compense": 1.262
+						"compense": 1.0
 					}
 				},
 				"C": {
