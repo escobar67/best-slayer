@@ -73,3 +73,13 @@ Aucune trouvée dans le solo ni en coop. Hors du PvP, la PR n'ajoute que `Spares
 - `PvP.World.ExplosionEpargneEnvoyeur` : à lancer sur le PC.
 - La matière `TubeCalme` n'existe qu'après `build_fonderie.py`. Sans elle, les néons ambre restent et le journal le signale.
 - Partie en réseau : la couleur d'arrivée et l'épargne chez l'invité relèvent du fil réseau (U108).
+
+## Suite : PR 564 (`bc61bd0b`), les quatre restes revérifiés
+
+Diff lu en entier ; tests relancés : core 73/73, pvp 77/77, tutoriel 11/11, menus 27/27.
+
+- **U111 tenu.** La molette est refusée pour Interagir, les anciens réglages sont repris, et Interagir garde toujours une touche au clavier (`BSSettingsModel.cpp`, `CanServe`, `SpareFor`, `ReadBindings`). Réglé sur B, il achète au lieu de fermer.
+- **H65 tenu.** La jauge de la victime ne compte que les dégâts passés après les boucliers d'objets (`FBSPvpHurtMeter`) ; celle de l'attaquant reste sur le coup entier, comme Godot.
+- **U112 tenu.** Si Entrée sert au héros, l'envoi se valide par une touche libre, affichée à l'écran.
+- **E106 tenu.** Un monstre sorti de la cour depuis 2 s revient dans sa moitié, à une place libre.
+- À voir en jeu : la touche de secours du menu d'envois et le retour du monstre, sans test automatique.
