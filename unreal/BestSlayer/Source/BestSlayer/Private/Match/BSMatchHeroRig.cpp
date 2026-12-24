@@ -31,6 +31,7 @@
 #include "Items/BSHeroItemsComponent.h"
 #include "Match/BSMatchLoot.h"
 #include "Match/BSMatchPlayerController.h"
+#include "Net/BSNetForeseen.h"
 #include "Presentation/BSBossStage.h"
 #include "Vfx/BSAaaWorld.h"
 #include "Presentation/BSPresentationData.h"
@@ -419,6 +420,7 @@ namespace
 
 void UBSMatchHeroRig::NoteDealt(const FString& Tag, int32 Damage)
 {
+	if (FBSNetForeseen::IsGuessing()) { return; } // coup deviné par l'invité : compté quand l'hôte le confirme
 	DamageDealt += Damage;
 	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NoteDealt(Tag, Damage); }
 }
@@ -520,31 +522,28 @@ void UBSMatchHeroRig::WatchUltimate()
 	SeenUltimate = Now;
 }
 
+void UBSMatchHeroRig::Land(const FBSMatchHit& Hit)
+{
+	NoteDealt(Hit.Tag.ToString(), Hit.Damage);
+	PlayImpact(Hit);
+	// Pas de vibration pour un objet : la manette dit les coups du joueur, pas ce que ses objets ajoutent
+	if (Hit.Damage > 0 && !Hit.bItem) { RumbleHit(Hit.Tag, Hit.bCrit); }
+	OnHit.Broadcast(Hit);
+}
+
 void UBSMatchHeroRig::HandleRosterHit(const FBSRosterHitInfo& Hit)
 {
-	const FBSMatchHit Landed = MatchHitOf(Hit);
-	NoteDealt(Hit.Tag.ToString(), Hit.FinalDamage);
-	PlayImpact(Landed);
-	if (Hit.FinalDamage > 0) { RumbleHit(Hit.Tag, Hit.bCrit); }
-	OnHit.Broadcast(Landed);
+	Land(MatchHitOf(Hit));
 }
 
 void UBSMatchHeroRig::HandleDemain9Hit(const FBSDemain9HitInfo& Hit)
 {
-	const FBSMatchHit Landed = MatchHitOf(Hit);
-	NoteDealt(Hit.Tag.ToString(), Hit.FinalDamage);
-	PlayImpact(Landed);
-	if (Hit.FinalDamage > 0) { RumbleHit(Hit.Tag, Hit.bCrit); }
-	OnHit.Broadcast(Landed);
+	Land(MatchHitOf(Hit));
 }
 
 void UBSMatchHeroRig::HandleBrecheHit(const FBSBrecheHitInfo& Hit)
 {
-	const FBSMatchHit Landed = MatchHitOf(Hit);
-	NoteDealt(Hit.Tag.ToString(), Hit.FinalDamage);
-	PlayImpact(Landed);
-	if (Hit.FinalDamage > 0) { RumbleHit(Hit.Tag, Hit.bCrit); }
-	OnHit.Broadcast(Landed);
+	Land(MatchHitOf(Hit));
 }
 
 void UBSMatchHeroRig::HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage)
@@ -565,7 +564,6 @@ void UBSMatchHeroRig::HandleFantassinHit(AActor* Struck, const FBSHitPacket& Pac
 
 void UBSMatchHeroRig::HandleItemHit(const FBSItemHitInfo& Hit)
 {
-	// Pas de vibration : la manette dit les coups du joueur, pas ce que ses objets ajoutent
 	FBSMatchHit Landed;
 	Landed.Target = Hit.Target;
 	Landed.Damage = Hit.Damage;
@@ -574,9 +572,7 @@ void UBSMatchHeroRig::HandleItemHit(const FBSItemHitInfo& Hit)
 	Landed.DamageType = Hit.DamageType;
 	Landed.Direction = Hit.Direction;
 	Landed.bItem = true;
-	NoteDealt(Hit.Tag.ToString(), Hit.Damage);
-	PlayImpact(Landed);
-	OnHit.Broadcast(Landed);
+	Land(Landed);
 }
 
 void UBSMatchHeroRig::PlaySound(FName Event, const FVector& At) const

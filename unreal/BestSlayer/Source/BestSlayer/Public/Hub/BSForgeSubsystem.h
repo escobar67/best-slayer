@@ -9,6 +9,7 @@
 #include "Templates/UniquePtr.h"
 #include "BSForgeSubsystem.generated.h"
 
+class IBSForgeRemote;
 class ABSMatchDirector;
 struct FBSRunSave;
 class FBSRunProgression;
@@ -82,6 +83,13 @@ public:
 	/** Console : de quoi tout essayer. */
 	void FillPurse();
 
+	/** Partie tenue par un autre poste : l'écran lit et demande par lui. Nul : la partie est ici. L'appelant le retire avant de mourir. */
+	void SetRemote(IBSForgeRemote* InRemote);
+	/** Réponse de l'hôte à la demande partie par IBSForgeRemote::AskForge. */
+	void TakeAnswer(const FString& Request, EBSForgeRefusal Reason);
+	/** Forge d'un autre joueur de cette partie (l'hôte en tient une par invité) ; nulle si les données manquent. */
+	TUniquePtr<FBSForgeSession> MakeSession(const FString& HeroId);
+
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
@@ -99,6 +107,10 @@ private:
 	void HandleSuspending(UWorld* World, FBSRunSave& Save);
 	void HandleResuming(UWorld* World, const FBSRunSave& Save);
 	void HandleEvent(const FBSMenuEvent& Event);
+	void ShowAnswer(FBSForgeSession& Forge, const FString& Request, const FBSForgeAnswer& Answer);
+	void FollowRemote();
+	void Say(const FString& Text);
+	FBSGameRng* Craft() const;
 	void PushSheet(FBSForgeSession& Forge);
 	void SyncHero() const;
 	void TickNotice(float DeltaTime);
@@ -108,6 +120,9 @@ private:
 	bool bDataTried = false;
 	bool bDataOk = false;
 	TUniquePtr<FBSForgeSession> Forged;
+	IBSForgeRemote* Remote = nullptr;
+	/** Dernier état de l'hôte posé ici. */
+	int32 SeenStamp = -1;
 	/** Partie et stats sur lesquelles la session a travaillé. */
 	const FBSRunProgression* SeenRun = nullptr;
 	const FBSHeroStats* SeenStats = nullptr;

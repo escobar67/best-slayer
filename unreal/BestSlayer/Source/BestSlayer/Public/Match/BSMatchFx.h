@@ -24,6 +24,8 @@ class BESTSLAYER_API ABSMatchFx : public AActor
 public:
 	ABSMatchFx();
 	virtual void Tick(float DeltaSeconds) override;
+	/** Chiffre seul, sans impact : l'hôte confirme un coup que l'invité a déjà vu porter. */
+	void ShowNumber(const AActor& Target, int32 Damage, bool bCrit);
 
 protected:
 	virtual void BeginPlay() override;

@@ -43,6 +43,8 @@ public:
 	 * (progression, puis FBSMatchLoot) : rien n'est posé ici, sinon tout compterait deux fois.
 	 */
 	void NoteItem(const FBSItemDef& Item);
+	/** Objets pris depuis le dernier appel, d'après la liste complète du joueur : ne pas mélanger avec NoteItem. */
+	void NoteAll(const TArray<FBSItemDef>& Picked);
 	/** Stats recréées (réapparition) : repose transformations et forge sans rien racheter. */
 	void Reattach(FBSHeroStats& Stats);
 	/** Partie reprise : rangs, mutations, renforts et tirages retrouvés, puis posés une seule fois sur le héros. Rien n'est racheté. */
@@ -55,6 +57,11 @@ public:
 	FBSForgeSheet Build(const FBSForgeAccess& Access, const FBSHeroStats& Stats, const FBSWallet& Purse, FBSGameRng* Craft);
 	FBSForgeAnswer Buy(const FString& Action, const FBSForgeAccess& Access, FBSHeroStats& Stats, const FBSWallet& Purse);
 	FBSForgeAnswer Enchant(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access, FBSHeroStats& Stats, const FBSWallet& Purse);
+
+	/** Achat demandé en un seul texte : « track:<voie> », mutation, ou « <objet>|<bonus> » pour un renfort. */
+	FBSForgeAnswer Ask(const FString& Request, const FBSForgeAccess& Access, FBSHeroStats& Stats, const FBSWallet& Purse);
+	/** Réponse d'un hôte à cette même demande, en clair. Paid reste vide : c'est lui qui a payé. */
+	FBSForgeAnswer Told(const FString& Request, EBSForgeRefusal Reason) const;
 
 	/** Un service au moins est payable avec cette bourse : l'avis entre les vagues le dit. */
 	bool CanAffordSomething(const FBSForgeAccess& Access, const FBSHeroStats& Stats, const FBSWallet& Purse);
@@ -71,6 +78,7 @@ private:
 	/** Copie de la bourse de la partie, remise à jour avant chaque lecture : la partie reste seule à dépenser la vraie. */
 	FBSWallet Mirror;
 	FBSWeaponForge Forge;
+	int32 Noted = 0;
 
 	TArray<FBSForgeCost> CostRows(const TArray<FBSResourceAmount>& Cost) const;
 	FString RefusalOf(EBSForgeRefusal Reason, const TArray<FBSResourceAmount>& Cost) const;

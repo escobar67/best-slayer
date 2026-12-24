@@ -1,0 +1,310 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Hub/BSForgeRemote.h"
+#include "Hero/Common/BSHeroStats.h"
+#include "Items/BSTransformations.h"
+#include "Net/BSNetBossFx.h"
+#include "Net/BSNetForeseen.h"
+#include "Net/BSNetGuestSession.h"
+#include "Net/BSNetHeroDriver.h"
+#include "Progression/BSMutators.h"
+#include "Progression/BSRunProgression.h"
+#include "Waves/BSWaveDirector.h"
+
+class ABSBossBase;
+class ABSGroundPickup;
+class ABSNetTomb;
+class ACharacter;
+class APlayerController;
+class UWorld;
+
+/** Ce que le monde de l'invité demande au jeu autour de lui (cartes, menus, ticket). Rempli par UBSNetSubsystem. */
+class IBSNetGuestHooks
+{
+public:
+	virtual ~IBSNetGuestHooks() = default;
+	/** Ouvre l'arène de cette partie, en invité. */
+	virtual void OpenGuestArena(const FBSNetSetup& Setup) = 0;
+	/** La partie est finie, la session tient toujours : le salon est de nouveau ouvert derrière l'écran de fin. */
+	virtual void GuestLobbyReady() = 0;
+	/** La session est finie. bPlayed : une partie est encore à l'écran, son écran de fin mène au menu. */
+	virtual void GuestSessionOver(bool bPlayed) = 0;
+	/** Ticket de retour à garder (nul : à effacer). */
+	virtual void KeepTicket(const FBSNetTicket* Ticket) = 0;
+	/** Signal d'équipe d'un joueur, à montrer. */
+	virtual void ShowTeamSignal(const FBSNetSignal& Signal) = 0;
+};
+
+/** Un coéquipier (ou le joueur lui-même), vu par le HUD de l'invité. */
+struct BESTSLAYER_API FBSNetMate
+{
+	int32 Slot = 0;
+	FString HeroId;
+	float Health = 0.f;
+	float MaxHealth = 0.f;
+	int32 Level = 0;
+	int32 Offers = 0;
+	bool bDown = false;
+	bool bAway = false;
+	/** Retour automatique dans (s) ; −1 : aucun. */
+	float Seconds = -1.f;
+	float Revive = 0.f;
+};
+
+/** Bannière envoyée par l'hôte. */
+struct BESTSLAYER_API FBSNetToast
+{
+	FString Title;
+	FString Sub;
+	FLinearColor Color = FLinearColor::White;
+	float LifeS = 3.f;
+	float AgeS = 0.f;
+	/** Ligne discrète au-dessus de la vie (achat, coffre), sinon grande annonce au centre haut. */
+	bool bSmall = false;
+};
+
+/** État de partie à afficher chez l'invité ; tenu par FBSNetGuestWorld, lu par UBSNetGuestHudWidget. */
+struct BESTSLAYER_API FBSNetGuestBoard
+{
+	bool bRunning = false;
+	EBSMatchPhase Phase = EBSMatchPhase::Prep;
+	int32 Wave = 0;
+	int32 FinalWave = 0;
+	int32 Kills = 0;
+	int32 Streak = 0;
+	/** Secondes avant la suite ; −1 : aucun compte à rebours. */
+	float Countdown = -1.f;
+	bool bFinalBoss = false;
+	int32 Alive = 0;
+	float PlayedS = 0.f;
+	TArray<FBSNetMate> Mates;
+	TArray<FBSNetToast> Toasts;
+	/** Cartes à choisir, de la plus ancienne à la plus récente. */
+	TArray<FBSNetOffer> Offers;
+	/** Change à chaque offre reçue, retirée ou relancée. */
+	int32 OffersStamp = 0;
+	/** À portée de main : invite d'interaction et étal du Marchand. */
+	FBSNetShop Shop;
+	/** Objets de l'étal, noms et textes en clair, dans son ordre. */
+	TArray<FBSItemDef> ShopItems;
+	/** Dernier refus de l'hôte, à dire au joueur (code de FBSNetAnswer) ; vide sans refus. */
+	FString Refusal;
+	float RefusalAgeS = 1000.f;
+	/** Dernier coup reçu : d'où il venait (cm) et depuis quand (s). */
+	FVector HurtFrom = FVector::ZeroVector;
+	float HurtAgeS = 1000.f;
+	bool bEnded = false;
+	bool bWon = false;
+	FBSNetEnded Result;
+	float EndAgeS = 0.f;
+
+	/** Un joueur, créé s'il manque. */
+	FBSNetMate& Mate(int32 Slot);
+	const FBSNetMate* FindMate(int32 Slot) const;
+};
+
+/**
+ * Le monde vu par un invité : l'arène est la sienne, tout ce qui y vit vient de l'hôte. Son héros est joué tout de suite
+ * (prédiction) puis recalé sur l'hôte ; les autres héros rejouent leurs commandes avec leur vrai kit ; ennemis, boss,
+ * orbes, butin et dangers sont des copies muettes, sans règle ni dégât.
+ *
+ * Portage de `guest_world.gd`, `replica_world.gd` et `net_puppet.gd` (ADR-0016).
+ */
+class BESTSLAYER_API FBSNetGuestWorld : public IBSNetGuestGame, public IBSNetReplicaView, public IBSForgeRemote
+{
+public:
+	FBSNetGuestWorld(IBSNetGuestHooks& InHooks, const FBSNetConfig& InConfig);
+	virtual ~FBSNetGuestWorld() override;
+	FBSNetGuestWorld(const FBSNetGuestWorld&) = delete;
+	FBSNetGuestWorld& operator=(const FBSNetGuestWorld&) = delete;
+
+	void Bind(FBSNetGuestSession* InSession) { Session = InSession; }
+
+	/**
+	 * Prend l'arène ouverte et le héros du joueur, puis assied ses coéquipiers. Faux tant que le héros n'est pas prêt
+	 * (à redemander à l'image suivante) ; à vrai, donner GetReplica() à la session (ArenaReady).
+	 */
+	bool Attach(UWorld& World, ACharacter& Body, const FBSNetSetup& Setup);
+	/** Rend l'arène : copies et coéquipiers retirés. Sans effet si rien n'est pris. */
+	void Detach();
+	bool IsAttached() const { return bAttached; }
+	UWorld* GetWorld() const { return World.Get(); }
+	FBSNetReplica* GetReplica() const { return Replica.Get(); }
+
+	/** Commandes du joueur pour le prochain tick ; les appuis s'ajoutent jusqu'à ce qu'il parte. */
+	FBSNetInputFrame& Input() { return Local.Input; }
+	/** Un tick de 60 Hz : héros local joué et envoyé, gestes de l'hôte rejoués. */
+	void Step();
+	/** Une image : copies placées à l'heure de l'hôte, héros lissé entre deux ticks (Alpha 0..1). */
+	void Present(double Alpha, float DeltaSeconds, int64 NowMs);
+
+	const FBSNetGuestBoard& GetBoard() const { return Board; }
+	/** Boss à l'écran, le plus ancien d'abord ; nul sans boss. */
+	ABSBossBase* GetBoss() const;
+	UBSMatchHeroRig* GetRig() const { return Local.GetRig(); }
+	/** Héros d'un joueur (le sien compris), pour l'affichage. */
+	ACharacter* GetHeroOf(int32 Slot) const;
+	/** Entité du réseau et son acteur, dans les deux sens (signaux d'équipe) : nul et 0 si elle n'existe pas ou plus. */
+	AActor* ActorOf(int32 Id) const;
+	int32 IdOf(const AActor* Actor) const;
+	/** Objets que l'équipe peut se montrer : butin, repères, stèles. */
+	TArray<AActor*> SignalObjects() const;
+	/** Données de cartes et de butin, lues une fois ; nulles si un fichier manque. */
+	const FBSProgressionData* GetProgression();
+	/** Ce que l'invité sait de son héros : niveau, bourse, objets pris, et ses stats recomposées pour l'affichage. */
+	const FBSPlayerProgress& GetMine() const { return Mine; }
+	const FBSMutatorSet& GetMutators() const { return Mutators; }
+	/** Dernier état privé reçu de l'hôte (XP du palier, relances) ; nul hors session. */
+	const FBSNetSlotState* GetSlotState() const { return Session ? &Session->GetSlotState() : nullptr; }
+	const FBSNetSetup& GetSetup() const { return Setup; }
+	/** Objet décrit par une carte : du catalogue, ou Unique tiré par l'hôte. */
+	FBSItemDef ItemOf(const FBSNetCard& Card);
+	/** Un choix est parti et l'hôte n'a pas encore répondu. */
+	bool IsAsking() const { return AskedOffer != 0; }
+
+	/** Prend une carte de la première offre, ou la relance. */
+	void ChooseCard(int32 Index);
+	void AskReroll();
+	void TellOfferShown(bool bShown);
+	/** Achète la carte Index de l'étal ouvert ; l'objet arrive quand l'hôte l'a donné. */
+	void AskBuy(int32 Index);
+	/** [Interagir] avec ce que montre l'invite. Faux si rien n'est à portée. */
+	bool AskInteract();
+
+	// --- IBSNetGuestGame ---
+	virtual void LoadArena(const FBSNetSetup& Setup) override;
+	virtual void ShowLobby() override;
+	virtual void ShowMenu() override;
+	virtual void BeginMatch(const FBSNetGo& Go) override;
+	virtual void OnAck(const FBSNetAck& Ack) override;
+	virtual void RestartPrediction() override;
+	virtual void OnSlotState(const FBSNetSlotState& State, int32 Groups) override;
+	virtual void OnOffer(const FBSNetOffer& Offer) override;
+	virtual void OnShop(const FBSNetShop& Shop) override;
+	virtual void OnItems(const TArray<FBSNetCard>& Items, bool bFresh) override;
+	virtual void OnAnswer(const FBSNetAnswer& Answer) override;
+	virtual void OnMarks(const TArray<FBSNetMark>& Marks) override {}
+	virtual void OnSignal(const FBSNetSignal& Signal) override;
+	virtual void OnEnded(const FBSNetEnded& Ended) override;
+	virtual void StoreTicket(const FBSNetTicket* Ticket) override;
+	virtual void SettleLost(const FBSNetRun& Run) override;
+
+	// --- IBSForgeRemote ---
+	virtual const FBSPlayerProgress* ForgePlayer() const override { return bAttached && Board.bRunning ? &Mine : nullptr; }
+	virtual FBSForgeAccess ForgeAccess() const override;
+	virtual const FBSForgeSnapshot& ForgeState() const override;
+	virtual int32 ForgeStamp() const override { return ForgeSerial; }
+	virtual bool IsAtStall() const override { return Board.Shop.bOpen; }
+	virtual bool IsInteractTaken() const override { return Board.Shop.bPromptTaken; }
+	virtual void TellForgeShown(bool bShown) override;
+	virtual bool AskForge(const FString& Request) override;
+	virtual void SayForge(const FString& Text) override;
+
+	// --- IBSNetReplicaView ---
+	virtual void ImageStarts() override { Zones.Reset(); }
+	virtual void ForgetReplica(int32 Id) override;
+	virtual void SpawnReplica(int32 Id, const FBSNetEvent& Create, bool bLive) override;
+	virtual void RemoveReplica(int32 Id, bool bDying) override;
+	virtual void KillReplica(int32 Id, int32 Killer, EBSNetKill How) override;
+	virtual void PlaceReplica(int32 Id, const FVector& Pos, double Yaw, const FVector& Vel) override;
+	virtual void UpdateReplica(int32 Id, float HpRatio, int32 State) override;
+	virtual void MoveProp(const FBSNetPropState& State) override;
+	virtual void PlaceHero(int32 Slot, const FVector& Pos, double Yaw, const FVector& Vel) override;
+	virtual void UpdateHero(const FBSNetHeroState& State) override;
+	virtual void PuppetFrame(int32 Slot, const FBSNetInputFrame& Frame) override;
+	virtual void HeroAct(int32 Slot, EBSNetHeroAct Act, const FBSNetValue& Arg) override;
+	virtual void HeroLeft(int32 Slot) override;
+	virtual void ShowHit(const FBSNetHit& Hit) override;
+	virtual void MatchEvent(const FBSNetEvent& Event, bool bLive) override;
+
+private:
+	/** Coéquipier : vrai héros, tenu par les commandes reçues (invités) ou par ses gestes (hôte). */
+	struct FPuppet
+	{
+		int32 Slot = 0;
+		TWeakObjectPtr<ACharacter> Body;
+		TWeakObjectPtr<APlayerController> Holder;
+		FBSNetHeroDriver Driver;
+		FVector Pos = FVector::ZeroVector;
+		FVector Vel = FVector::ZeroVector;
+		double Yaw = 0.0;
+		bool bPlaced = false;
+		/** Gestes reçus de l'hôte, joués au prochain tick. */
+		int32 Buttons = 0;
+		/** Transformations déjà montrées sur lui : une image du monde les répète. */
+		TArray<FString> Forms;
+	};
+	struct FCopy
+	{
+		int32 Id = 0;
+		EBSNetEvent Type = EBSNetEvent::None;
+		TWeakObjectPtr<AActor> Actor;
+		/** Butin seulement : valeur en XP d'une gemme. */
+		int32 Value = 0;
+	};
+
+	bool SeatMate(UWorld& InWorld, const FBSNetPlayer& Player, const ACharacter& Beside);
+	void DropMate(FPuppet& Mate);
+	FPuppet* FindMate(int32 Slot);
+	const FPuppet* FindMate(int32 Slot) const;
+	FCopy* FindCopy(int32 Id);
+	AActor* MakeFoe(UWorld& InWorld, int32 Id, const FBSNetEvent& E);
+	AActor* MakePickup(UWorld& InWorld, const FBSNetEvent& E);
+	AActor* MakeProp(UWorld& InWorld, const FBSNetEvent& E);
+	AActor* MakeCopy(UWorld& InWorld, int32 Id, const FBSNetEvent& E);
+	void ApplyStatus(const FBSNetEvent& E);
+	void ApplyBossState(const FBSNetEvent& E);
+	void ApplyFx(const FBSNetEvent& E);
+	void ApplyDowns(const FBSNetEvent& E);
+	void PlayOwnHit(AActor& Target, const FBSNetHit& Hit);
+	/** Chiffre d'un coup déjà vu porter. */
+	void ShowOwnNumber(const AActor& Target, const FBSNetHit& Hit) const;
+	/** Horloge des coups devinés (s). */
+	double NowS() const;
+	/** bQuiet : objet repris au retour, déjà fêté. */
+	void TakeCard(const FBSNetCard& Card, bool bQuiet = false);
+	/** Pose l'objet sur les stats affichées ; renvoie les transformations qu'il achève, posées elles aussi. */
+	TArray<FBSTransformationDef> NoteItem(const FBSItemDef& Item);
+	void AddToast(const FBSNetToast& Toast);
+	void PlayWhisper(const FString& Cue) const;
+	void SyncMine();
+	void ResetMine();
+	void FollowReturn(ACharacter& Body);
+	void TellFeed();
+	void ShowEnd(bool bWon, const FString& Cause);
+
+	IBSNetGuestHooks& Hooks;
+	const FBSNetConfig& Config;
+	FBSNetGuestSession* Session = nullptr;
+	TWeakObjectPtr<UWorld> World;
+	FBSNetSetup Setup;
+	FString HeroId;
+	bool bAttached = false;
+	TUniquePtr<FBSNetReplica> Replica;
+	FBSNetHeroDriver Local;
+	TUniquePtr<FBSNetHeroPredictor> Predictor;
+	TArray<TUniquePtr<FPuppet>> Puppets;
+	TArray<FCopy> Copies;
+	/** Butin ramassé, qui finit de disparaître. */
+	TArray<TWeakObjectPtr<ABSGroundPickup>> Leaving;
+	FBSNetZoneBoard Zones;
+	FBSNetGuestBoard Board;
+	/** Offre dont le choix est parti, en attente de la réponse de l'hôte. */
+	int32 AskedOffer = 0;
+	FBSNetCard AskedCard;
+	/** Achat de forge parti, en attente de la réponse ; vide sinon. */
+	FString AskedForge;
+	int32 ForgeSerial = 0;
+	bool bProgressionTried = false;
+	bool bProgressionOk = false;
+	FBSProgressionData Progression;
+	FBSPlayerProgress Mine;
+	/** Copie des stats du héros, pour les cartes et la fiche ; les dégâts restent à l'hôte. */
+	FBSHeroStats ShownStats;
+	FBSMutatorSet Mutators;
+	FBSTransformations Forms;
+	TArray<FString> FormsGained;
+	/** Coups vus porter, en attente de l'hôte. */
+	FBSNetForeseen Foreseen;
+};

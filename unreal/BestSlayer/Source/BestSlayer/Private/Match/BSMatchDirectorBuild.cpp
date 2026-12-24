@@ -124,9 +124,9 @@ void ABSMatchDirector::HandleActorSpawned(AActor* Spawned)
 	if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Spawned)) { Enemy->AttackCooldownScale = Mutation.AttackCooldownMult; }
 }
 
-void ABSMatchDirector::HealOnKill()
+void ABSMatchDirector::HealOnKill(int32 Slot)
 {
-	UBSMatchHeroRig* R = Rig.Get();
+	UBSMatchHeroRig* R = RigOf(Slot);
 	if (R && KillHealPct > 0.f && !R->IsDead())
 	{
 		R->Heal(FBSMutatorSet::KillHeal(R->GetHealth(), R->GetMaxHealth(), KillHealPct) - R->GetHealth());
@@ -219,6 +219,7 @@ void ABSMatchDirector::TakeItem(const FBSItemDef& Item)
 		if (Hero) { UBSMatchAuraComponent::Gain(*Hero, Color, T.Scale); }
 		const FString Kind = T.bAwakening ? FString(TEXT("ÉVEIL : ")) : FString(TEXT("TRANSFORMATION : "));
 		Say(Kind + T.Name.ToUpper(), T.Sub, Color, true);
+		if (Toasts.Num() > 0) { Toasts.Last().bPersonal = true; }
 		Chime(TEXT("transformation"));
 		if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(MatchGainShake); }
 		R->RumbleBy(MatchGainShake);

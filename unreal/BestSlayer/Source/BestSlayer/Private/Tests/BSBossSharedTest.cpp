@@ -95,6 +95,24 @@ BS_TEST(FBSBossSelectorUnchangedTest, "BestSlayer.Bosses.SelectorUnchanged")
 	BS_PASS;
 }
 
+// Coop : PV et seuil suivent le nombre de joueurs (bosses.json > coop) ; à un seul, rien ne change
+BS_TEST(FBSBossTeamSizeTest, "BestSlayer.Bosses.Equipe")
+{
+	const FBSBossCommonData Common = BSBossTestData::Common();
+	const float Solo = FBSBossStagger(Common, 1, 0.f).GetThreshold();
+	BS_TRUE("réglage lu", Common.CoopHealthPerHero > 0.f && Common.CoopStaggerPerHero > 0.f);
+	BS_TRUE("solo inchangé", BSBossRules::CoopHealthMult(1, Common.CoopHealthPerHero) == 1.f
+		&& FBSBossStagger(Common, 1, Common.CoopStaggerPerHero).GetThreshold() == Solo);
+	BS_TRUE("jamais sous le solo", BSBossRules::CoopHealthMult(0, Common.CoopHealthPerHero) == 1.f);
+	for (int32 Heroes = 2; Heroes <= 4; ++Heroes)
+	{
+		const float More = static_cast<float>(Heroes - 1);
+		BS_NEAR("PV", BSBossRules::CoopHealthMult(Heroes, Common.CoopHealthPerHero), 1.f + Common.CoopHealthPerHero * More, 0.001f);
+		BS_NEAR("seuil", FBSBossStagger(Common, Heroes, Common.CoopStaggerPerHero).GetThreshold(), Solo * (1.f + Common.CoopStaggerPerHero * More), 0.01f);
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSBossSelectorFilterTest, "BestSlayer.Bosses.SelectorFilter")
 {
 	FBSBossData Boss;
