@@ -57,8 +57,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Tank") float GetSlamProgress() const;
 	/** Vrai tant que le cône du coup est annoncé au sol. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Tank") bool IsConeShown() const { return bConeShown; }
-	/** Bouclier baissé (récupération) : dos et face exposés. */
-	UFUNCTION(BlueprintPure, Category = "Best Slayer|Tank") bool IsShieldLowered() const { return Phase == EBSEnemyPhase::Recover; }
+	/** Bouclier baissé (récupération, ou garde rompue) : dos et face exposés. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Tank") bool IsShieldLowered() const { return Phase == EBSEnemyPhase::Recover || IsPoiseBroken(); }
 
 	/** Le bouclier a bloqué un coup (étincelles, son). */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Tank") void BP_OnShieldBlock(FVector From) const;
@@ -114,9 +114,14 @@ protected:
 	 * credit_window s ; sinon à personne (enemy_rules.gd > blast_credit).
 	 */
 	void Explode(const FVector& At, bool bKilledDuringFuse);
+	virtual void PerformLate(const FBSEnemyIntent& Intent) override;
+	/** Quatre mèches : la croix annoncée brûle à la place de la boule de feu. */
+	void BurnCross(AActor* Credit);
 
 	FBSPetardBrain Brain;
 	bool bFuseLit = false;
+	/** La mèche allumée est celle de la croix. */
+	bool bCross = false;
 	bool bExploded = false;
 };
 
@@ -154,7 +159,10 @@ protected:
 	virtual void SetupFromData(const FBSEnemyData& InData) override;
 	virtual FVector Think(float Dt) override { return RunBrain(Brain, Dt); }
 	virtual void PerformAction(const FBSEnemyIntent& Intent) override;
+	virtual void PerformLate(const FBSEnemyIntent& Intent) override;
 	virtual bool SenseLineOfSight(bool bDecisionTick) override;
+	/** Tire une orbe ; GuardCm > 0 : orbe de garde, arrêtée à cette distance de lui. */
+	void Fire(const FBSEnemyIntent& Intent, float GuardCm);
 
 	FBSTireurBrain Brain;
 	/** Dernière ligne de vue relevée (rayon aux pas de décision seulement, R5 : 20 Hz). */

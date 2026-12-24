@@ -5,16 +5,37 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Data/BSGameDataTypes.h"
+#include "Audio/BSAudioSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
+#include "Enemies/BSEnemyCues.h"
+#include "Enemies/BSEnemyFx.h"
+#include "Enemies/Elites/BSEliteEcho.h"
 #include "Enemies/Elites/BSEliteZone.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Internationalization/Text.h"
 #include "Materials/MaterialInterface.h"
 #include "Progression/BSGameRng.h"
+#include "Vfx/BSVfxWorld.h"
+
+namespace BSEliteBonds
+{
+	/** Liens à mi-corps (cm au-dessus des pieds). */
+	constexpr double LiftCm = 85.0;
+
+	FLinearColor Srgb(uint8 R, uint8 G, uint8 B) { return FLinearColor::FromSRGBColor(FColor(R, G, B)); }
+	/** Aucune de ces teintes n'est une couleur de danger : turquoise terni, chair, laine. */
+	FLinearColor Swap() { return Srgb(94, 206, 190); }
+	FLinearColor Leech() { return Srgb(232, 158, 170); }
+	FLinearColor Brace() { return Srgb(196, 204, 176); }
+	/** Violet de la Faille : l'entaille du Rémanent est un danger. */
+	FLinearColor Echo() { return Srgb(176, 98, 255); }
+	FName Key(const UActorComponent& Of) { return FName(*FString::Printf(TEXT("EliteBonds_%u"), Of.GetUniqueID())); }
+}
 
 void UBSEliteDataSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -128,6 +149,20 @@ void UBSEliteComponent::BuildLabel(float HeadCm)
 void UBSEliteComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (!bBondsShown && (Worn.Has(BSEliteRules::Swapping) || Worn.Has(BSEliteRules::Leeching) || Worn.Has(BSEliteRules::Bracing)))
+	{
+		if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
+		{
+			bBondsShown = true;
+			Vfx->SetOverlay(BSEliteBonds::Key(*this), [WeakThis = TWeakObjectPtr<UBSEliteComponent>(this), EnergyRef = Vfx->GetEnergyRef()](const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust)
+			{
+				if (const UBSEliteComponent* Elite = WeakThis.Get())
+				{
+					Elite->DrawBonds(Camera, EnergyRef, Glow);
+				}
+			});
+		}
+	}
 	const APlayerController* Player = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	if (LabelComponent && Player && Player->PlayerCameraManager)
 	{
@@ -152,7 +187,194 @@ FLinearColor UBSEliteComponent::GetAffixColor() const
 	if (Worn.First == BSEliteRules::Armored) { return FLinearColor::FromSRGBColor(FColor(191, 204, 230)); }
 	if (Worn.First == BSEliteRules::Burning) { return FLinearColor::FromSRGBColor(FColor(255, 140, 38)); }
 	if (Worn.First == BSEliteRules::Unstable) { return FLinearColor::FromSRGBColor(FColor(89, 179, 255)); }
+	if (Worn.First == BSEliteRules::Swapping) { return BSEliteBonds::Swap(); }
+	if (Worn.First == BSEliteRules::Echoing) { return BSEliteBonds::Echo(); }
+	if (Worn.First == BSEliteRules::Leeching) { return BSEliteBonds::Leech(); }
+	if (Worn.First == BSEliteRules::Bracing) { return BSEliteBonds::Brace(); }
 	return FLinearColor::White;
+}
+
+void UBSEliteComponent::LookAround(TArray<BSEliteRules::FNear>& OutNear, TArray<ABSEnemyBase*>& OutActors, bool bSwap) const
+{
+	const ABSEnemyBase* Self = Cast<ABSEnemyBase>(GetOwner());
+	if (!Self || !GetWorld())
+	{
+		return;
+	}
+	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
+	{
+		ABSEnemyBase* Other = *It;
+		if (Other == Self)
+		{
+			continue;
+		}
+		const EBSEnemyPhase Now = Other->GetPhase();
+		BSEliteRules::FNear Near;
+		Near.DistM = FVector::Dist2D(Other->GetActorLocation(), Self->GetActorLocation()) / BSUnits::CmPerMeter;
+		Near.bFit = !Other->IsDead() && !Other->IsInvulnerableNow() && !Other->IsElite() && !Other->ActorHasTag(TEXT("Boss"));
+		if (bSwap)
+		{
+			// Une attaque annoncée ne se déplace pas : il ne prend que la place de qui marche ou récupère, du même étage que lui
+			Near.bFit = Near.bFit && Other->IsFlying() == Self->IsFlying() && (Now == EBSEnemyPhase::Move || Now == EBSEnemyPhase::Recover)
+				&& FMath::Abs(Other->GetFeet().Z - Self->GetFeet().Z) < 150.0;
+		}
+		OutNear.Add(Near);
+		OutActors.Add(Other);
+	}
+}
+
+float UBSEliteComponent::PassOn(float Damage, AActor* Source)
+{
+	if (!bPromoted || !Worn.Has(BSEliteRules::Leeching) || Damage <= 0.f)
+	{
+		return Damage;
+	}
+	TArray<BSEliteRules::FNear> Around;
+	TArray<ABSEnemyBase*> Actors;
+	LookAround(Around, Actors, false);
+	const int32 Host = BSEliteRules::Nearest(Around, Tables.Affixes.LeechRange);
+	if (Host == INDEX_NONE)
+	{
+		return Damage; // isolé, il prend tout
+	}
+	const float Given = Damage * static_cast<float>(Tables.Affixes.LeechShare);
+	Actors[Host]->ApplyResolvedHit(Given, 0.f, GetOwner()->GetActorLocation(), true, Source);
+	return Damage - Given;
+}
+
+void UBSEliteComponent::NotifyStruck(float Now)
+{
+	ABSEnemyBase* Self = Cast<ABSEnemyBase>(GetOwner());
+	if (!bPromoted || !Self || !Worn.Has(BSEliteRules::Swapping) || !SwapCount.Hit(Tables.Affixes, static_cast<double>(Now)))
+	{
+		return;
+	}
+	const EBSEnemyPhase Phase = Self->GetPhase();
+	TArray<BSEliteRules::FNear> Around;
+	TArray<ABSEnemyBase*> Actors;
+	LookAround(Around, Actors, true);
+	const int32 Pick = BSEliteRules::Farthest(Around, Tables.Affixes.SwapRange);
+	// Une attaque lancée ou un étourdissement le clouent : le rompre, c'est lui fermer la porte
+	if (Pick == INDEX_NONE || (Phase != EBSEnemyPhase::Move && Phase != EBSEnemyPhase::Recover))
+	{
+		SwapCount.Refund();
+		return;
+	}
+	ABSEnemyBase* Other = Actors[Pick];
+	const FVector Mine = Self->GetFeet(), Theirs = Other->GetFeet();
+	Self->JumpTo(Theirs);
+	Other->JumpTo(Mine);
+	ShowSwap(*Self, Mine, Theirs);
+	FBSEnemyCue Cue;
+	Cue.Kind = EBSEnemyCue::Swap;
+	Cue.Enemy = Self;
+	Cue.Other = Other;
+	Cue.At = Mine;
+	Cue.Dir = Theirs - Mine;
+	BSEnemyCues::OnCue().Broadcast(Cue);
+}
+
+void UBSEliteComponent::ShowSwap(const AActor& Elite, const FVector& FromFeet, const FVector& ToFeet)
+{
+	const FVector Lift(0.0, 0.0, BSEliteBonds::LiftCm);
+	const FVector A = FromFeet + Lift, B = ToFeet + Lift;
+	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(&Elite))
+	{
+		Vfx->Play(A, 1.f, [&A, &B](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::SwapBurst(Sim, Cfg, A, B, BSEliteBonds::Swap()); });
+	}
+	UBSAudioSubsystem::Cue(&Elite, TEXT("elite.swap"), A);
+	UBSAudioSubsystem::Cue(&Elite, TEXT("elite.swap"), B);
+}
+
+bool UBSEliteComponent::IsHardened(const ABSEnemyBase& Enemy)
+{
+	for (TActorIterator<ABSEnemyBase> It(Enemy.GetWorld()); It; ++It)
+	{
+		const UBSEliteComponent* Elite = *It != &Enemy && !It->IsDead() ? It->FindComponentByClass<UBSEliteComponent>() : nullptr;
+		if (Elite && Elite->bPromoted && Elite->Worn.Has(BSEliteRules::Bracing)
+			&& FVector::Dist2D(It->GetActorLocation(), Enemy.GetActorLocation()) <= Elite->Tables.Affixes.BraceRange * BSUnits::CmPerMeter)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void UBSEliteComponent::DrawBonds(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow) const
+{
+	const ABSEnemyBase* Self = Cast<ABSEnemyBase>(GetOwner());
+	if (!Self || Self->IsDead() || Self->IsInvulnerableNow())
+	{
+		return;
+	}
+	const BSEnemyFx::FView View{Camera, static_cast<float>(GetWorld()->GetTimeSeconds()), EnergyRef};
+	const FVector Lift(0.0, 0.0, BSEliteBonds::LiftCm), From = Self->GetFeet() + Lift;
+	TArray<BSEliteRules::FNear> Around;
+	TArray<ABSEnemyBase*> Actors;
+	LookAround(Around, Actors, false);
+	if (Worn.Has(BSEliteRules::Leeching))
+	{
+		const int32 Host = BSEliteRules::Nearest(Around, Tables.Affixes.LeechRange);
+		if (Host != INDEX_NONE) { BSEnemyFx::Bond(Glow, From, Actors[Host]->GetFeet() + Lift, BSEnemyFx::EBond::Leech, View, BSEliteBonds::Leech()); }
+	}
+	if (Worn.Has(BSEliteRules::Bracing))
+	{
+		int32 Shown = 0;
+		for (int32 I = 0; I < Actors.Num() && Shown < 8; ++I)
+		{
+			if (!Actors[I]->IsDead() && !Actors[I]->IsInvulnerableNow() && Around[I].DistM <= Tables.Affixes.BraceRange)
+			{
+				BSEnemyFx::Bond(Glow, From, Actors[I]->GetFeet() + Lift, BSEnemyFx::EBond::Brace, View, BSEliteBonds::Brace());
+				++Shown;
+			}
+		}
+	}
+	if (Worn.Has(BSEliteRules::Swapping))
+	{
+		TArray<BSEliteRules::FNear> Doors;
+		TArray<ABSEnemyBase*> Partners;
+		LookAround(Doors, Partners, true);
+		const int32 Pick = BSEliteRules::Farthest(Doors, Tables.Affixes.SwapRange);
+		if (Pick != INDEX_NONE) { BSEnemyFx::Bond(Glow, From, Partners[Pick]->GetFeet() + Lift, BSEnemyFx::EBond::Swap, View, BSEliteBonds::Swap()); }
+	}
+}
+
+void UBSEliteComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	ABSVfxWorld* Vfx = bBondsShown ? ABSVfxWorld::Find(this) : nullptr;
+	if (Vfx)
+	{
+		Vfx->SetOverlay(BSEliteBonds::Key(*this), nullptr);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void UBSEliteComponent::LeaveEcho(const FVector& At, float WaveDamageScale)
+{
+	const ABSEnemyBase* Self = Cast<ABSEnemyBase>(GetOwner());
+	const FVector Dir = Self ? Self->GetActorForwardVector().GetSafeNormal2D() : FVector::ZeroVector;
+	if (Dir.IsNearlyZero())
+	{
+		return;
+	}
+	const FBSEliteAffixes& A = Tables.Affixes;
+	FBSEliteEchoSpec Spec;
+	Spec.Zone = FBSAttackZone::Strip(FVector(At.X, At.Y, Self->GetFeet().Z) - Dir * (A.EchoLength * 50.0), Dir, 0.f, static_cast<float>(A.EchoLength * 100.0),
+		static_cast<float>(A.EchoWidth * 50.0));
+	Spec.WarnS = static_cast<float>(A.EchoDelay);
+	Spec.Damage = static_cast<float>(A.EchoDamage) * WaveDamageScale;
+	Spec.KnockbackMS = static_cast<float>(A.EchoKnockback);
+	Spec.DamageType = FName(*A.EchoDamageType);
+	ABSEliteEcho::Leave(GetWorld(), Spec, GetOwner());
+	FBSEnemyCue Cue;
+	Cue.Kind = EBSEnemyCue::Echo;
+	Cue.Enemy = Cast<ABSEnemyBase>(GetOwner());
+	Cue.At = Spec.Zone.Origin;
+	Cue.Dir = Dir;
+	Cue.LengthCm = Spec.Zone.FarCm;
+	Cue.WidthCm = Spec.Zone.HalfWidthCm * 2.f;
+	Cue.Seconds = Spec.WarnS;
+	BSEnemyCues::OnCue().Broadcast(Cue);
 }
 
 void UBSEliteComponent::NotifyAttack(const FVector& At, float WaveDamageScale)
@@ -160,6 +382,10 @@ void UBSEliteComponent::NotifyAttack(const FVector& At, float WaveDamageScale)
 	if (bPromoted && Worn.Has(BSEliteRules::Burning))
 	{
 		ABSEliteZone::SpawnZone(GetWorld(), BSEliteRules::AtWave(Tables.Affixes.Pool, WaveDamageScale), At, GetOwner());
+	}
+	if (bPromoted && Worn.Has(BSEliteRules::Echoing))
+	{
+		LeaveEcho(At, WaveDamageScale);
 	}
 }
 
@@ -174,5 +400,10 @@ void UBSEliteComponent::NotifyDeath(const FVector& At, float WaveDamageScale)
 	if (bPromoted && Worn.Has(BSEliteRules::Unstable))
 	{
 		ABSEliteZone::SpawnZone(GetWorld(), BSEliteRules::AtWave(Tables.Affixes.Burst, WaveDamageScale), At, GetOwner());
+	}
+	const ABSEnemyBase* Self = Cast<ABSEnemyBase>(GetOwner());
+	if (bPromoted && Worn.Has(BSEliteRules::Echoing) && Self && Self->GetLateKind() == EBSLateKind::FourFuses)
+	{
+		LeaveEcho(At, WaveDamageScale); // le Pétard ne frappe qu'en mourant
 	}
 }

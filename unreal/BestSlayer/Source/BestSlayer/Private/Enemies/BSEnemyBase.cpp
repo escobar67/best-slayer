@@ -18,6 +18,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/BSNetFixedZone.h"
+#include "Vfx/BSVfxDanger.h"
 #include "PvP/BSHeroRoster.h"
 #include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSVfxWorld.h"
@@ -89,6 +90,16 @@ void ABSEnemyBase::BeginPlay()
 		ArenaOrigin = FVector(0.0, 0.0, GetFeet().Z);
 	}
 	SetupFromData(Data);
+	{
+		const auto Rule = [this](const TCHAR* Key, float Default) { return AI.GetReaction(FName(Key), Default); };
+		const auto Own = [this](const TCHAR* Key, float Default) { return Data.GetNumber(FName(Key), Default); };
+		Reaction = FBSHitReactionTuning::FromData(Rule);
+		Poise.Begin(FBSPoiseTuning::FromData(Rule, Data.GetNumber(TEXT("poise.max"), 0.f), IsElite()));
+		Late.T = FBSLateTuning::FromData(LateKind, Own);
+		FBSStreamDice Dice(Rng);
+		Late.Arm(Wave, Dice);
+	}
+	LastYaw = GetActorRotation().Yaw;
 	if (GetMesh())
 	{
 		BaseMeshScale = GetMesh()->GetRelativeScale3D();
@@ -106,6 +117,8 @@ void ABSEnemyBase::BeginPlay()
 void ABSEnemyBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	HideOmen();
+	ShowLayer(TEXT("Late"), bLateShown, false, nullptr);
+	ShowLayer(TEXT("Plates"), bPlatesShown, false, nullptr);
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -207,6 +220,7 @@ void ABSEnemyBase::Tick(float DeltaSeconds)
 	if (!IsDead())
 	{
 		GetCharacterMovement()->RequestDirectMove(DesiredVelocity + KnockbackVelocity + FVector(0.f, 0.f, VerticalSpeedCm()), false);
+		StepShown(DeltaSeconds);
 	}
 }
 
@@ -220,6 +234,9 @@ void ABSEnemyBase::StepAI(float Dt)
 	}
 	CheckWallSlam();
 	KnockbackVelocity = FMath::VInterpConstantTo(KnockbackVelocity, FVector::ZeroVector, Dt, BSUnits::Meters(KnockbackDecayMS2));
+	Flinch.Step(Reaction, Dt);
+	Poise.Step(Dt);
+	ShowPlates(Poise.LostPlates());
 
 	FVector Desired = FVector::ZeroVector;
 	switch (Phase)
@@ -240,6 +257,10 @@ void ABSEnemyBase::StepAI(float Dt)
 	case EBSEnemyPhase::Dead:
 		return;
 	default:
+		if (Phase == EBSEnemyPhase::Move && Flinch.IsFlinching())
+		{
+			break; // il encaisse : ni pas, ni décision
+		}
 		Desired = HasTarget() ? Think(Dt) : NoTarget(Dt);
 		break;
 	}
@@ -277,6 +298,7 @@ bool ABSEnemyBase::SetPhase(EBSEnemyPhase NewPhase)
 	}
 	ApplySwell();
 	OnPhaseEntered(NewPhase);
+	SetLateNow(bLateNow && NewPhase != EBSEnemyPhase::Move && NewPhase != EBSEnemyPhase::Stunned && NewPhase != EBSEnemyPhase::Dead);
 	OnPhaseChanged.Broadcast(this, NewPhase);
 	return true;
 }
@@ -300,7 +322,11 @@ FVector ABSEnemyBase::RunBrain(FBSEnemyBrain& Brain, float Dt)
 	FillSense(Sense);
 
 	FBSStreamDice Dice(Rng);
-	const FBSEnemyIntent Intent = Brain.Step(Sense, Dt, Dice);
+	FBSEnemyIntent Intent;
+	if (!StepLate(Sense, Dt, Dice, Intent))
+	{
+		Intent = Brain.Step(Sense, Dt, Dice);
+	}
 
 	if (!Intent.FaceDir.IsNearlyZero())
 	{
@@ -314,7 +340,24 @@ FVector ABSEnemyBase::RunBrain(FBSEnemyBrain& Brain, float Dt)
 	if (Intent.Enters(EBSEnemyPhase::Windup))
 	{
 		WindupDuration = Intent.WindupDuration; // connue avant les annonces de OnPhaseEntered
+		SetLateNow(Late.IsRunning());
 	}
+	const auto Act = [this, &Intent]()
+	{
+		if (Intent.Action == EBSEnemyAction::Late)
+		{
+			UBSEliteComponent* Elite = Intent.Enters(EBSEnemyPhase::Active) && !Intent.bDie ? FindComponentByClass<UBSEliteComponent>() : nullptr;
+			if (Elite)
+			{
+				Elite->NotifyAttack(LateOrigin() + Forward() * FMath::Min(0.5f * (Late.T.Near + Late.T.Far), 400.f), DamageScale);
+			}
+			PerformLate(Intent);
+		}
+		else
+		{
+			PerformAction(Intent);
+		}
+	};
 	bool bActed = Intent.Action == EBSEnemyAction::None;
 	for (int32 i = 0; i < Intent.NumPhases && !IsDead(); ++i)
 	{
@@ -322,18 +365,21 @@ FVector ABSEnemyBase::RunBrain(FBSEnemyBrain& Brain, float Dt)
 		if (!bActed)
 		{
 			bActed = true;
-			PerformAction(Intent);
+			Act();
 		}
 	}
 	if (!bActed && !IsDead())
 	{
-		PerformAction(Intent);
+		Act();
 	}
 	if (Intent.Enters(EBSEnemyPhase::Windup))
 	{
 		BP_OnWindupStart(WindupDuration, TelegraphColor);
 	}
-	OnIntent(Intent);
+	if (!bLateNow)
+	{
+		OnIntent(Intent);
+	}
 	if (Intent.bDie)
 	{
 		Die(false, false);
@@ -635,11 +681,7 @@ void ABSEnemyBase::Blast(const FVector& Center, float RadiusCm, float Damage, bo
 		{
 			if (bHurtEnemies && !Enemy->IsDead() && !Enemy->IsInvulnerableNow())
 			{
-				// Godot passe par Combat.hit : la résistance de la victime compte, son armure seulement si le coup est physique (F1)
-				const bool bPhysical = Data.DamageType.IsNone() || Data.DamageType == TEXT("physique");
-				const float Resolved = static_cast<float>(BSCombatMath::ResolveDamage(Damage / FMath::Max(DamageScale, 0.01f), 1.f, false, 2.f,
-					Enemy->Data.GetResistance(Data.DamageType), Enemy->Data.Armor, bPhysical));
-				Enemy->ApplyResolvedHit(Resolved, KnockbackMS, Center, true, Credit ? Credit : this);
+				BlastEnemy(*Enemy, Damage, KnockbackMS, Center, Credit);
 			}
 		}
 		// Ni le boss, ni l'équipe qui a envoyé ce monstre (Débordement) ne sont touchés
@@ -649,6 +691,15 @@ void ABSEnemyBase::Blast(const FVector& Center, float RadiusCm, float Damage, bo
 			HitHero(Actor, Damage, KnockbackMS, Center, true);
 		}
 	}
+}
+
+void ABSEnemyBase::BlastEnemy(ABSEnemyBase& Enemy, float Damage, float KnockbackMS, const FVector& Center, AActor* Credit)
+{
+	// Godot passe par Combat.hit : la résistance de la victime compte, son armure seulement si le coup est physique (F1)
+	const bool bPhysical = Data.DamageType.IsNone() || Data.DamageType == TEXT("physique");
+	const float Resolved = static_cast<float>(BSCombatMath::ResolveDamage(Damage / FMath::Max(DamageScale, 0.01f), 1.f, false, 2.f,
+		Enemy.Data.GetResistance(Data.DamageType), Enemy.Data.Armor, bPhysical));
+	Enemy.ApplyResolvedHit(Resolved, KnockbackMS, Center, true, Credit ? Credit : this);
 }
 
 int32 ABSEnemyBase::ReceiveHeroHit(const FBSHitPacket& Packet)
@@ -672,7 +723,9 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 		return 0.f;
 	}
 	const float Incoming = IncomingMultiplier(From, bArea); // lu une fois : un coup paré ne sonne qu'une fois (E07)
-	const float Applied = FMath::Min(Damage * Incoming, Health);
+	UBSEliteComponent* Elite = FindComponentByClass<UBSEliteComponent>();
+	const float Kept = Elite ? Elite->PassOn(Damage * Incoming, Source) : Damage * Incoming; // Parasite : un voisin prend le reste
+	const float Applied = FMath::Min(Kept, Health);
 	Health -= Applied;
 	if (IsHero(Source))
 	{
@@ -682,15 +735,22 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 
 	const float KR = Data.KnockbackResist;
 	const FVector Away = EnemyBaseFlat(GetActorLocation() - From).GetSafeNormal();
-	KnockbackVelocity = Away * BSUnits::Meters(KnockbackMS * (1.f - KR));
+	const FVector Push = Away * BSUnits::Meters(KnockbackMS * (1.f - KR));
+	const bool bPushed = BSEnemyRules::PushWins(KnockbackVelocity, Push, Reaction.bStrongestPush);
+	if (bPushed)
+	{
+		KnockbackVelocity = Push;
+	}
 
 	BSEnemyRules::FWallSlam Slam;
 	Slam.bEnabled = AI.bWallSlam;
 	Slam.MinKnockback = AI.WallSlamMinKnockback;
-	bSlamArmed = CanBeStunned() && !Away.IsNearlyZero()
+	const bool bArms = CanBeStunned() && !Away.IsNearlyZero()
 		&& BSEnemyRules::WallSlamArms(Slam, BSCombatMath::EffectiveKnockback(KnockbackMS, KR), IsHero(Source));
+	// Un petit coup pendant le vol ne désarme plus le choc qu'un gros coup a armé (CheckWallSlam l'éteint quand il ralentit)
+	bSlamArmed = bArms || (Reaction.bStrongestPush && bSlamArmed);
 
-	if (IsHero(Source) && KnockbackMS > 0.f)
+	if (IsHero(Source) && KnockbackMS > 0.f && bPushed)
 	{
 		LastPusher = Source;
 		LastPushAt = AIClock();
@@ -706,12 +766,23 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 		Die(true, IsHero(Source));
 		return Applied;
 	}
-	if (BSEnemyRules::Interrupts(Phase == EBSEnemyPhase::Windup, KnockbackMS, KR, false, IsWindupInterruptible(), AI.InterruptThreshold))
+	const EBSEnemyPhase Struck = Phase;
+	const bool bSteadied = IsSteadied();
+	if (!bSteadied)
+	{
+		TakeReaction(KnockbackMS, Incoming < 1.f);
+	}
+	if (Phase == Struck && !bSteadied
+		&& BSEnemyRules::Interrupts(Phase == EBSEnemyPhase::Windup, KnockbackMS, KR, false, IsWindupInterruptible(), AI.InterruptThreshold))
 	{
 		if (SetPhase(EBSEnemyPhase::Recover))
 		{
 			BP_OnInterrupted();
 		}
+	}
+	if (Elite && IsHero(Source) && KnockbackMS >= Reaction.MinKnockback)
+	{
+		Elite->NotifyStruck(AIClock());
 	}
 	return Applied;
 }
@@ -945,4 +1016,324 @@ void ABSEnemyBase::Die(bool bByDamage, bool bCreditHero)
 	OnDied.Broadcast(this, bCreditHero);
 	// Le corps disparaît peu après (enemy_base.gd > _die) ; il n'entre plus dans la séparation ni les requêtes
 	SetLifeSpan(FMath::Max(DeathLingerSeconds, 0.05f));
+}
+
+// ---------------------------------------------------------------- Prise de coup
+
+void ABSEnemyBase::TakeReaction(float KnockbackMS, bool bGuarded)
+{
+	if (Poise.IsOn())
+	{
+		// Une mèche allumée ne se laisse pas arrêter : sa jauge ne s'use pas
+		if (!CanBeStunned() || !Poise.Take(KnockbackMS, bGuarded))
+		{
+			ShowPlates(Poise.LostPlates());
+			return;
+		}
+		ShowPlates(FBSPoise::Plates);
+		Stun(Poise.GetBreakS());
+		FBSEnemyCue Cue;
+		Cue.Kind = EBSEnemyCue::PoiseBreak;
+		Cue.At = GetActorLocation();
+		Cue.Seconds = Poise.GetBreakS();
+		SendCue(Cue);
+		return;
+	}
+	if (bGuarded || !Reaction.IsOn())
+	{
+		return;
+	}
+	if (Phase == EBSEnemyPhase::Move || Phase == EBSEnemyPhase::Recover)
+	{
+		Flinch.Take(Reaction, KnockbackMS);
+		return;
+	}
+	// Un coup final casse la préparation d'un petit corps ; il s'y habitue comme aux sursauts. Un coup lancé va au bout.
+	if (Phase == EBSEnemyPhase::Windup && Reaction.bHeavyInterrupts && KnockbackMS >= Reaction.HeavyKnockback && IsWindupInterruptible()
+		&& Flinch.Take(Reaction, KnockbackMS) > 0.f && SetPhase(EBSEnemyPhase::Recover))
+	{
+		BP_OnInterrupted();
+	}
+}
+
+bool ABSEnemyBase::IsSteadied() const
+{
+	return Reaction.IsOn() && UBSEliteComponent::IsHardened(*this);
+}
+
+void ABSEnemyBase::ShowPlates(int32 Lost)
+{
+	if (Lost > ShownPlates)
+	{
+		PlateAge = 0.f;
+		const bool bBroke = Lost >= FBSPoise::Plates;
+		const FVector At = GetActorLocation() + FVector(0.0, 0.0, bBroke ? 20.0 : 50.0);
+		if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
+		{
+			Vfx->Play(At, 0.9f, [&At, bBroke](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::PlateBurst(Sim, Cfg, At, bBroke); });
+		}
+		UBSAudioSubsystem::Cue(this, bBroke ? TEXT("enemy.poise_break") : TEXT("enemy.poise_plate"), At, EnemyId.ToString());
+		if (bBroke)
+		{
+			BSEnemyCues::ShakeNear(this, TEXT("wall_slam"), At);
+		}
+	}
+	ShownPlates = Lost;
+}
+
+void ABSEnemyBase::DrawPlates(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
+{
+	const BSEnemyFx::FView View{Camera, AIClock(), EnergyRef};
+	const float Half = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const float Top = FMath::Max(2.f * Half, GetModelTopCm() * static_cast<float>(GetActorScale3D().Z));
+	BSEnemyFx::PoisePlates(Glow, Dust, GetFeet() + FVector(0.0, 0.0, Top + 16.0), ShownPlates, PlateAge, static_cast<float>(GetActorScale3D().Z), View);
+}
+
+void ABSEnemyBase::StepShown(float Dt)
+{
+	PlateAge += Dt;
+	ShowLayer(TEXT("Plates"), bPlatesShown, ShownPlates > 0 && !IsDead() && !IsInvulnerableNow(), &ABSEnemyBase::DrawPlates);
+
+	const float Yaw = GetActorRotation().Yaw;
+	const float Rate = FMath::FindDeltaAngleDegrees(LastYaw, Yaw) / FMath::Max(Dt, 0.001f);
+	LastYaw = Yaw;
+	YawRate += (Rate - YawRate) * FMath::Min(Dt * 12.f, 1.f);
+	Gait = BSEnemyRules::GaitOf(GetVelocity() - KnockbackVelocity, Forward(), YawRate, Gait);
+}
+
+FVector2D ABSEnemyBase::GetMoveAxes() const
+{
+	const FVector Walk = EnemyBaseFlat(GetVelocity() - KnockbackVelocity) / FMath::Max(MoveSpeedCm, 1.f);
+	const FVector Fwd = Forward();
+	const FVector2D Axes(Walk.Y * Fwd.X - Walk.X * Fwd.Y, Walk.X * Fwd.X + Walk.Y * Fwd.Y);
+	return Axes.Size() > 1.0 ? Axes.GetSafeNormal() : Axes;
+}
+
+void ABSEnemyBase::ShowLayer(const TCHAR* Layer, bool& bShown, bool bShow, void (ABSEnemyBase::*Draw)(const FVector&, float, FBSVfxMesh&, FBSVfxMesh&) const)
+{
+	ABSVfxWorld* Vfx = bShown != bShow ? ABSVfxWorld::Find(this) : nullptr;
+	if (!Vfx)
+	{
+		return;
+	}
+	bShown = bShow;
+	const FName Key(*FString::Printf(TEXT("Enemy%s_%u"), Layer, GetUniqueID()));
+	if (!bShow)
+	{
+		Vfx->SetOverlay(Key, nullptr);
+		return;
+	}
+	Vfx->SetOverlay(Key, [WeakThis = TWeakObjectPtr<ABSEnemyBase>(this), Draw, EnergyRef = Vfx->GetEnergyRef()](const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust)
+	{
+		if (const ABSEnemyBase* Enemy = WeakThis.Get())
+		{
+			(Enemy->*Draw)(Camera, EnergyRef, Glow, Dust);
+		}
+	});
+}
+
+void ABSEnemyBase::Shove(const FVector& PushCmS)
+{
+	const FVector Push = EnemyBaseFlat(PushCmS);
+	if (!IsDead() && BSEnemyRules::PushWins(KnockbackVelocity, Push, true))
+	{
+		KnockbackVelocity = Push;
+	}
+}
+
+void ABSEnemyBase::JumpTo(const FVector& Feet)
+{
+	SetActorLocation(Feet + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight()), false, nullptr, ETeleportType::TeleportPhysics);
+	PrevLocation = GetActorLocation();
+	KnockbackVelocity = FVector::ZeroVector;
+	bSlamArmed = false;
+	Contacts.Reset();
+	Skirt.Drop();
+	bCrowdKnown = false;
+}
+
+// ---------------------------------------------------------------- Deuxième attaque
+
+bool ABSEnemyBase::StepLate(const FBSEnemySense& Sense, float Dt, IBSEnemyDice& Dice, FBSEnemyIntent& Out)
+{
+	if (!Late.IsArmed())
+	{
+		return false;
+	}
+	bool bAllowed = false;
+	if (Late.WantsNow(Sense) && Sense.bLineOfSight)
+	{
+		bAllowed = true;
+		if (LateKind == EBSLateKind::PearlWire)
+		{
+			TArray<FBSLateAlly> Allies;
+			TArray<ABSEnemyBase*> Actors;
+			GatherLateAllies(Allies, Actors);
+			const int32 Chosen = BSLateRules::WireAlly(Late.T, GetFeet(), GetFeet() + TargetOffset(), Allies);
+			LateAlly = Chosen == INDEX_NONE ? nullptr : Actors[Chosen];
+			bAllowed = LateAlly.IsValid();
+		}
+	}
+	if (LateKind == EBSLateKind::PearlWire && Late.IsRunning() && Phase != EBSEnemyPhase::Recover)
+	{
+		// Le fil casse : allié mort ou parti trop loin. En préparation, il se dissipe sans frapper.
+		const ABSEnemyBase* Ally = LateAlly.Get();
+		if (!Ally || Ally->IsDead() || Ally->IsInvulnerableNow() || (Ally->GetFeet() - GetFeet()).Size2D() > Late.T.SnapLength)
+		{
+			LateAlly = nullptr;
+			Late.CutShort();
+			if (Phase == EBSEnemyPhase::Windup)
+			{
+				Out.Go(EBSEnemyPhase::Recover);
+				return true;
+			}
+		}
+	}
+	return Late.Step(Sense, Dt, Dice, bAllowed, Out);
+}
+
+void ABSEnemyBase::SetLateNow(bool bNow)
+{
+	const bool bOpens = bNow && !bLateNow;
+	bLateNow = bNow;
+	if (bOpens)
+	{
+		LateFloor.Close();
+		UBSAudioSubsystem::Cue(this, TEXT("enemy.late_warn"), LateOrigin(), EnemyId.ToString());
+		FBSEnemyCue Cue;
+		Cue.Kind = EBSEnemyCue::LateOpen;
+		Cue.At = LateOrigin();
+		Cue.Dir = Forward();
+		Cue.Seconds = WindupDuration;
+		Cue.Other = LateAlly;
+		SendCue(Cue);
+	}
+	const bool bWire = LateKind == EBSLateKind::PearlWire;
+	const bool bDrawn = bNow && (bOpens || Phase == EBSEnemyPhase::Windup || (bWire && Phase == EBSEnemyPhase::Active));
+	ShowLayer(TEXT("Late"), bLateShown, bDrawn, &ABSEnemyBase::DrawLate);
+}
+
+TArray<FBSAttackZone> ABSEnemyBase::LateZones() const
+{
+	const FVector From = LateOrigin();
+	if (LateKind == EBSLateKind::PearlWire)
+	{
+		const ABSEnemyBase* Ally = LateAlly.Get();
+		const FVector Along = Ally ? EnemyBaseFlat(Ally->GetFeet() - From) : FVector::ZeroVector;
+		return Along.IsNearlyZero() ? TArray<FBSAttackZone>() : BSLateRules::Zones(Late.T, From, Along, static_cast<float>(Along.Size()));
+	}
+	return BSLateRules::Zones(Late.T, From, Forward());
+}
+
+void ABSEnemyBase::GatherLateAllies(TArray<FBSLateAlly>& OutAllies, TArray<ABSEnemyBase*>& OutActors) const
+{
+	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
+	{
+		ABSEnemyBase* Other = *It;
+		if (Other == this || Other->IsDead() || Other->IsInvulnerableNow() || Other->ActorHasTag(TEXT("Boss")))
+		{
+			continue;
+		}
+		FBSLateAlly Ally;
+		Ally.Index = OutActors.Num();
+		Ally.Feet = Other->GetFeet();
+		Ally.bFlying = Other->IsFlying();
+		Ally.bShooter = Other->LateKind == EBSLateKind::GuardOrb || Other->LateKind == EBSLateKind::Recall;
+		OutAllies.Add(Ally);
+		OutActors.Add(Other);
+	}
+}
+
+int32 ABSEnemyBase::StrikeZones(const TArray<FBSAttackZone>& Zones, float Damage, float KnockbackMS, bool bPull, FName Tag, TMap<TWeakObjectPtr<AActor>, float>* Burns)
+{
+	TSet<AActor*> Done;
+	int32 Count = 0;
+	for (const FBSAttackZone& Zone : Zones)
+	{
+		for (AActor* Hero : HeroesNear(Zone.Middle(), Zone.ReachCm() + 200.f))
+		{
+			const FVector Feet = Hero->GetActorLocation() - FVector(0.0, 0.0, Hero->GetSimpleCollisionHalfHeight());
+			if (Done.Contains(Hero) || !Zone.Contains(Feet) || BSEnemyWorld::CoveredFromArea(GetWorld(), AI.AreaCover, Tag, Zone.Origin, Feet))
+			{
+				continue;
+			}
+			Done.Add(Hero);
+			const float* Ready = Burns ? Burns->Find(Hero) : nullptr;
+			if (Ready && AIClock() < *Ready)
+			{
+				continue;
+			}
+			const FVector Out = EnemyBaseFlat(Hero->GetActorLocation() - Zone.Origin).GetSafeNormal();
+			const FVector From = bPull ? Hero->GetActorLocation() + Out * 100.0 : Hero->GetActorLocation() - Out * 100.0;
+			// Coop : un invité sorti à temps sur son écran n'est pas touché
+			const FBSNetFixedZone Fixed([Zones](const AActor& Who)
+			{
+				const FVector Stands = Who.GetActorLocation() - FVector(0.0, 0.0, Who.GetSimpleCollisionHalfHeight());
+				return Zones.ContainsByPredicate([&Stands](const FBSAttackZone& Z) { return Z.Contains(Stands); });
+			});
+			if (HitHero(Hero, Damage, KnockbackMS, From, true, false, Tag) > 0.f)
+			{
+				++Count;
+				if (Burns)
+				{
+					Burns->Add(Hero, AIClock() + Late.T.RehitS);
+				}
+			}
+			if (IsDead())
+			{
+				return Count; // une riposte l'a tué
+			}
+		}
+	}
+	return Count;
+}
+
+float ABSEnemyBase::LateDamage() const
+{
+	return Late.T.OwnDamage > 0.f ? Late.T.OwnDamage * DamageScale : Data.Damage * Late.T.DamageMult;
+}
+
+void ABSEnemyBase::PerformLate(const FBSEnemyIntent& Intent)
+{
+	if (Intent.Enters(EBSEnemyPhase::Active))
+	{
+		ShowLateRelease();
+	}
+	StrikeZones(LateZones(), LateDamage(), Late.T.KnockbackMS, LateKind == EBSLateKind::Recall, TEXT("late"));
+}
+
+void ABSEnemyBase::ShowLateRelease()
+{
+	const FVector At = LateOrigin();
+	const FLinearColor Color = BSVfxDanger::Seen(TelegraphColor);
+	const TArray<FBSAttackZone> Zones = LateZones();
+	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
+	{
+		FBSFloorPatch Floor;
+		Floor.Open(At, Late.T.Far + 60.f, FloorProbe());
+		Vfx->Play(At, 1.2f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::ZoneBurst(Sim, Cfg, Zones, Floor, LateKind, Color); });
+	}
+	UBSAudioSubsystem::Cue(this, FString::Printf(TEXT("late.%s"), *EnemyId.ToString()), At, EnemyId.ToString());
+	BSEnemyCues::ShakeNear(this, LateKind == EBSLateKind::FourFuses ? TEXT("petard_explosion") : TEXT("wall_slam"), At);
+}
+
+void ABSEnemyBase::DrawLate(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
+{
+	const FVector From = LateOrigin();
+	const BSEnemyFx::FView View{Camera, AIClock(), EnergyRef};
+	const FLinearColor Color = BSVfxDanger::Seen(TelegraphColor);
+	const float Share = Phase == EBSEnemyPhase::Windup ? FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f) : 1.f;
+	const TArray<FBSAttackZone> Zones = LateZones();
+	if (Zones.Num() == 0)
+	{
+		return;
+	}
+	if (!LateFloor.IsAround(From))
+	{
+		LateFloor.Open(From, Late.T.Far + 60.f, FloorProbe());
+	}
+	for (const FBSAttackZone& Zone : Zones)
+	{
+		BSEnemyFx::AttackZone(Glow, Zone, LateFloor, Share, LateKind, View, Color);
+	}
 }

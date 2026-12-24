@@ -6,8 +6,10 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "BSEliteComponent.generated.h"
 
+class ABSEnemyBase;
 struct FBSEnemyAIData;
 struct FBSEnemyData;
+struct FBSVfxMesh;
 class UTextRenderComponent;
 
 /** Réglages des Élites (enemies.json > elite), lus une fois par lancement du jeu. */
@@ -44,7 +46,7 @@ class BESTSLAYER_API UBSEliteComponent : public UActorComponent
 public:
 	UBSEliteComponent();
 
-	/** Affixes voulus par les vagues (rapide, blinde, incendiaire, instable), posés avant BeginPlay. */
+	/** Affixes voulus par les vagues (ids de enemies.json > elite > affixes), posés avant BeginPlay. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Élite") FString Affix;
 	/** Second affixe, à trois héros ou plus ; vide sinon. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Élite") FString Affix2;
@@ -80,16 +82,34 @@ public:
 
 	/** Incendiaire : flaque à At (cm) quand l'attaque du type porte ou se déclenche. */
 	void NotifyAttack(const FVector& At, float WaveDamageScale);
+	/** Parasite : son voisin prend une part du coup ; renvoie ce que l'Élite garde. */
+	float PassOn(float Damage, AActor* Source);
+	/** Permutant : un coup de héros reçu ; assez de coups de suite et il change de place avec un allié. */
+	void NotifyStruck(float Now);
+	/** Image et son de l'échange, chez l'hôte comme chez l'invité (pieds, cm). */
+	static void ShowSwap(const AActor& Elite, const FVector& FromFeet, const FVector& ToFeet);
+	/** Un Galvanisant vivant se tient-il près de cet ennemi ? */
+	static bool IsHardened(const ABSEnemyBase& Enemy);
+
 	/** Instable : éclat à At (cm) à la mort, quelle qu'en soit la cause. L'étiquette disparaît. */
 	void NotifyDeath(const FVector& At, float WaveDamageScale);
 
 	/** Montre ou cache l'étiquette (Fissureur sous terre). */
 	void SetLabelShown(bool bShown);
 
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
 	void BuildLabel(float HeadCm);
+	/** Ennemis autour, vus par ses affixes ; OutActors suit les mêmes rangs. bSwap : seulement ceux dont il peut prendre la place. */
+	void LookAround(TArray<BSEliteRules::FNear>& OutNear, TArray<ABSEnemyBase*>& OutActors, bool bSwap) const;
+	/** Liens de ses affixes vers ses voisins, dessinés à chaque image chez l'hôte comme chez l'invité. */
+	void DrawBonds(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow) const;
+	/** Rémanent : l'entaille qui frappera encore là où il vient de frapper. */
+	void LeaveEcho(const FVector& At, float WaveDamageScale);
+	FBSEliteSwapCount SwapCount;
+	bool bBondsShown = false;
 
 	FBSEliteTables Tables;
 	FBSEliteTypeMods Mods;
