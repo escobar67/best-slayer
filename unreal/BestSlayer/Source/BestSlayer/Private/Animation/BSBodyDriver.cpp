@@ -8,6 +8,7 @@
 #include "BoneContainer.h"
 #include "CollisionQueryParams.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/HitResult.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
@@ -15,7 +16,6 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
-#include "Misc/Paths.h"
 
 namespace
 {
@@ -57,7 +57,7 @@ namespace
 		if (!Out->Config.GaitData.IsEmpty())
 		{
 			FBSFlatJson File;
-			const FString Path = FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/gaits"), Out->Config.GaitData + TEXT(".json"));
+			const FString Path = BSGamePaths::Project(TEXT("Data/gaits/") + Out->Config.GaitData + TEXT(".json"));
 			if (BSFlatJsonLoader::LoadFile(Path, File, Errors)) { Out->GaitFile = FBSBodyGaitFile::Read(File); }
 		}
 		for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Corps vivant de %s : %s"), *Id.ToString(), *Error); }
