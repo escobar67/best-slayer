@@ -83,6 +83,8 @@ public:
 	/** Départ du héros, face à la Porte de l'Arène. */
 	FTransform GetHeroStart() const;
 	ABSMenuHubDummy* GetDummy() const { return Dummy; }
+	/** Voile de la Porte à la couleur choisie au Foyer ; aucune : le bleu froid du lieu. */
+	void TintVeil(const FBSMenuHearth& State);
 
 	/** Maillage d'une liste de faces : une section par matière. */
 	static void BuildMesh(UProceduralMeshComponent* Mesh, const TArray<FBSMenuHubFace>& Faces);

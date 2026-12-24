@@ -29,6 +29,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Presentation/BSCombatFx.h"
 #include "UI/Menus/BSMenuDataLoader.h"
+#include "UI/Menus/BSMenuHearth.h"
 #include "UI/Menus/BSMenuHub.h"
 #include "UI/Menus/BSMenuHubParts.h"
 #include "UI/Menus/BSMenuSubsystem.h"
@@ -443,8 +444,6 @@ namespace BSMenuHubActorDetail
 {
 	/** glTF (x, y, z) arrive dans Unreal en (x, z, y) ; le hub range Godot en (−z, x, y) : un quart de tour. */
 	constexpr float ImportYaw = 90.f;
-	/** M_AaaFlipAdd lit sa couleur en linéaire : l'orange du feu, réservé au feu. */
-	const FLinearColor FireTint(1.f, 0.27f, 0.035f);
 
 	UStaticMeshComponent* PutMesh(AActor& Host, USceneComponent* Parent, UStaticMesh* Mesh, const FVector& AtCm, const FQuat& Turn)
 	{
@@ -541,13 +540,13 @@ bool ABSMenuHubActor::RaiseTongues()
 		UE_LOG(LogBestSlayer, Warning, TEXT("Hub : flammes simples, matière %s absente (setup_aaa_materials.py)"), Fire == nullptr ? TEXT("M_AaaFlipFire") : TEXT("M_AaaFlipAdd"));
 		return false;
 	}
-	const TCHAR* const Sheets[] = {TEXT("hub_fire"), TEXT("hub_candle"), TEXT("hub_ember")};
+	const TCHAR* const Sheets[] = {TEXT("hub_fire"), TEXT("hub_candle"), TEXT("hub_ember"), TEXT("hub_fire")};
 	static_assert(UE_ARRAY_COUNT(Sheets) == static_cast<int32>(FBSMenuHubTongue::ESheet::Count), "Une planche par sorte de flamme");
 	TArray<UMaterialInstanceDynamic*> Looks;
 	for (const TCHAR* Sheet : Sheets)
 	{
 		UTexture2D* Texture = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/BestSlayer/Vfx/Flipbooks/T_Flip_%s.T_Flip_%s"), Sheet, Sheet), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		UMaterialInstanceDynamic* Look = Texture != nullptr ? UMaterialInstanceDynamic::Create(Looks.Num() == static_cast<int32>(FBSMenuHubTongue::ESheet::Embers) ? Spark : Fire, this) : nullptr;
+		UMaterialInstanceDynamic* Look = Texture != nullptr ? UMaterialInstanceDynamic::Create(Looks.Num() >= static_cast<int32>(FBSMenuHubTongue::ESheet::Embers) ? Spark : Fire, this) : nullptr;
 		if (Look == nullptr)
 		{
 			UE_LOG(LogBestSlayer, Warning, TEXT("Hub : flammes simples, planche T_Flip_%s absente (setup_aaa_materials.py)"), Sheet);
@@ -606,9 +605,9 @@ void ABSMenuHubActor::TickTongues()
 		const FVector Low = Foot - FVector(0.0, 0.0, T.High * 2.0); // le pied de la flamme peinte est à 2 % du bord
 		const FVector Up(0.0, 0.0, T.High * 100.0);
 		FBSAaaQuads::FCorner Data;
-		Data.Color = FLinearColor(BSMenuHubActorDetail::FireTint.R, BSMenuHubActorDetail::FireTint.G, BSMenuHubActorDetail::FireTint.B, T.Alpha);
+		Data.Color = FLinearColor(static_cast<float>(T.Tint.X), static_cast<float>(T.Tint.Y), static_cast<float>(T.Tint.Z), T.Alpha);
 		Data.Frame = FVector2D(T.Frame, 0.0);
-		Data.Look = T.Sheet == FBSMenuHubTongue::ESheet::Embers ? FVector2D(0.45, 0.0) : FVector2D(0.92, 0.95); // braises : froid, sans blanc ; feu : couverture, cœur
+		Data.Look = T.Sheet == FBSMenuHubTongue::ESheet::Hue ? FVector2D(0.55, 0.3) : T.Sheet == FBSMenuHubTongue::ESheet::Embers ? FVector2D(0.45, 0.0) : FVector2D(0.92, 0.95); // braises : froid, sans blanc ; feu : couverture, cœur
 		Data.Fade = FVector2D(0.0, T.Energy);
 		Quads[GroupOf[T.Source] * NumSheets + static_cast<int32>(T.Sheet)].Quad(Low + Up - Side, Low + Up + Side, Low + Side, Low - Side, Data);
 	}
@@ -638,7 +637,10 @@ void ABSMenuHubActor::TickTongues()
 void ABSMenuHubActor::BeginPlay()
 {
 	Super::BeginPlay();
-	const FBSMenuHubDecor Plan = BSMenuHubLayout::Build();
+	FBSMenuHubDecor Plan = BSMenuHubLayout::Build();
+	// Le lieu suit le Foyer du joueur local : en ligne, chacun voit le sien
+	const FBSMenuHearth Kept = BSMenuDataLoader::LoadProfile().Hearth;
+	BSMenuHubLayout::Dress(Plan, Kept);
 	if (!RaiseDecor(Plan.Faces))
 	{
 		BuildMesh(Decor, Plan.Faces);
@@ -659,6 +661,14 @@ void ABSMenuHubActor::BeginPlay()
 		Rough->RegisterComponent();
 		BuildMesh(Rough, Spare);
 	}
+	if (Plan.Trophies.Num() > 0)
+	{
+		UProceduralMeshComponent* Shelf = NewObject<UProceduralMeshComponent>(this);
+		Shelf->SetupAttachment(Decor);
+		Shelf->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Shelf->RegisterComponent();
+		BuildMesh(Shelf, Plan.Trophies);
+	}
 	// Voile : disque vertical face au parvis. Sans la matière lumineuse du jeu, un disque opaque boucherait la porte
 	VeilGlow = Cast<UMaterialInstanceDynamic>(BSMenuHubActorDetail::Material(Veil, EBSMenuHubMat::Cold));
 	if (VeilGlow != nullptr && Plan.PortalRadius > 0.f)
@@ -676,6 +686,7 @@ void ABSMenuHubActor::BeginPlay()
 		}
 		Disc.Commit(Veil, 0, VeilGlow);
 	}
+	TintVeil(Kept);
 	Hearths = Plan.Fires;
 	Wicks = Plan.Wicks;
 	if (!RaiseTongues())
@@ -735,6 +746,18 @@ void ABSMenuHubActor::BeginPlay()
 	// Le mannequin est modelé face au sud (+z de Godot), soit −X d'Unreal : c'est déjà le repère du décor
 	Dummy = GetWorld()->SpawnActor<ABSMenuHubDummy>(ABSMenuHubDummy::StaticClass(),
 		FTransform(PointToWorld(BSMenuHub::DummyX, 0.95f, BSMenuHub::DummyZ)), Params);
+}
+
+void ABSMenuHubActor::TintVeil(const FBSMenuHearth& State)
+{
+	if (VeilGlow == nullptr)
+	{
+		return;
+	}
+	const FBSMenuColor& C = State.Veil;
+	VeilGlow->SetVectorParameterValue(TEXT("Color"), State.bOn && State.bVeil
+		? FLinearColor(FColor(static_cast<uint8>(C.R * 255.f), static_cast<uint8>(C.G * 255.f), static_cast<uint8>(C.B * 255.f)))
+		: FLinearColor(BSMenuHubActorDetail::Look(EBSMenuHubMat::Cold).Color));
 }
 
 void ABSMenuHubActor::TickFires()

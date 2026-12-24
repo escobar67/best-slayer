@@ -1,5 +1,7 @@
 #include "UI/Menus/BSMenuHubLayout.h"
 
+#include "UI/Menus/BSMenuHearth.h"
+
 namespace BSMenuHubLayoutDetail
 {
 	using EMat = EBSMenuHubMat;
@@ -1185,11 +1187,13 @@ void BSMenuHubLayout::BuildTongues(const TArray<FBSMenuHubFire>& Fires, const TA
 	using ESheet = FBSMenuHubTongue::ESheet;
 	auto Wrap = [](float V) { return V - 64.f * static_cast<float>(FMath::FloorToInt(V / 64.f)); };
 	int32 Source = 0;
-	auto Put = [&Out, &Source](ESheet Sheet, const FVector& Foot, float High, float Wide, float Frame, float Energy, float Alpha)
+	FVector Hue(1.0, 0.27, 0.035);
+	auto Put = [&Out, &Source, &Hue](ESheet Sheet, const FVector& Foot, float High, float Wide, float Frame, float Energy, float Alpha)
 	{
 		FBSMenuHubTongue T;
 		T.Sheet = Sheet;
 		T.Source = Source;
+		T.Tint = Hue;
 		T.Foot = Foot;
 		T.High = High;
 		T.Wide = Wide;
@@ -1202,13 +1206,14 @@ void BSMenuHubLayout::BuildTongues(const TArray<FBSMenuHubFire>& Fires, const TA
 	{
 		const FBSMenuHubFire& Fire = Fires[N];
 		Source = N;
+		Hue = Fire.bTint ? Fire.Tint : FVector(1.0, 0.27, 0.035);
 		// Le bas de la planche s'efface sur un dixième : le pied descend d'autant, sous les charbons, et la flamme en sort
 		// Deux nappes décalées en profondeur et dans le temps : le feu a de l'épaisseur quand on tourne autour
 		for (int32 I = 0; I < 2; ++I)
 		{
 			const float Tall = Fire.H * (I == 0 ? 1.4f : 1.65f) * (1.f + 0.05f * FMath::Sin(Clock * 3.1f + 2.f * static_cast<float>(N + I)));
 			const FVector Foot = Fire.At + FVector(0.18f * Fire.R, 0, 0.24f * Fire.R) * (I == 0 ? 1.f : -1.f) - FVector(0, Tall * 0.13f, 0);
-			Put(ESheet::Fire, Foot, Tall, Fire.R * (I == 0 ? 2.7f : 2.3f), Wrap(Clock * (25.f + 5.f * Chance(N, 32 + I)) + 64.f * Chance(N, 34 + I) + 31.f * static_cast<float>(I)),
+			Put(Fire.bTint ? ESheet::Hue : ESheet::Fire, Foot, Tall, Fire.R * (I == 0 ? 2.7f : 2.3f), Wrap(Clock * (25.f + 5.f * Chance(N, 32 + I)) + 64.f * Chance(N, 34 + I) + 31.f * static_cast<float>(I)),
 				I == 0 ? 1.f : 0.7f, 1.f);
 		}
 		// Étincelles : la gerbe naît dans le feu et reste sur lui
@@ -1218,6 +1223,7 @@ void BSMenuHubLayout::BuildTongues(const TArray<FBSMenuHubFire>& Fires, const TA
 	for (int32 N = 0; N < Wicks.Num(); ++N)
 	{
 		Source = Fires.Num() + N;
+		Hue = FVector(1.0, 0.27, 0.035);
 		const float Breath = 1.f + 0.07f * FMath::Sin(Clock * (2.3f + 1.7f * Chance(N, 38)) + 6.f * Chance(N, 39));
 		const FVector Foot = Wicks[N] - FVector(0, 0.012f, 0);
 		Put(ESheet::Candle, Foot, 0.17f * Breath, 0.2f, Wrap(Clock * (15.f + 6.f * Chance(N, 40)) + 64.f * Chance(N, 41)), 4.f, 1.f);
@@ -1303,4 +1309,259 @@ void BSMenuHubLayout::BuildDummy(TArray<FBSMenuHubFace>& Body, TArray<FBSMenuHub
 	T.Disc(W, {0, 1.12f, 0.15f}, 0.29f, 0.04f, 20, EMat::Straw, Q);
 	B.Disc(W, {0, 1.12f, 0.18f}, 0.13f, 0.04f, 16, EMat::Iron, Q);
 	T.Disc(W, {0, 1.12f, -0.15f}, 0.29f, 0.04f, 20, EMat::Straw, Q);
+}
+
+// ---------------------------------------------------------------------------------------------- Parvis du Foyer
+
+namespace BSMenuHubLayoutDetail
+{
+	constexpr float PlinthTop = 0.94f;
+
+	FVector ToLinear(const FBSMenuColor& C)
+	{
+		return FVector(FMath::Pow(C.R, 2.2f), FMath::Pow(C.G, 2.2f), FMath::Pow(C.B, 2.2f));
+	}
+
+	/** Lumière la plus proche de P : celle que la vasque ou la forge a reçue dans le plan. */
+	FBSMenuHubLight* LightNear(TArray<FBSMenuHubLight>& Lights, const FVector& P)
+	{
+		FBSMenuHubLight* Best = nullptr;
+		double Reach = 1.0;
+		for (FBSMenuHubLight& L : Lights)
+		{
+			const FVector D = L.At - P;
+			const double Far = FVector::DotProduct(D, D);
+			if (Far < Reach) { Reach = Far; Best = &L; }
+		}
+		return Best;
+	}
+
+	/** Socle : dalle, dé de pierre chanfreiné, tablette de bronze. */
+	void Plinth(FKit& K, const FFrame& W, const FVector& Foot)
+	{
+		K.Box(W, {0.86f, 0.12f, 0.86f}, Foot + FVector(0, 0.06f, 0), EMat::Mid);
+		K.Cone(W, Foot + FVector(0, 0.12f, 0), 0.54f, 0.44f, 0.1f, 4, EMat::Pale, Pi * 0.25f);
+		K.Box(W, {0.56f, 0.56f, 0.56f}, Foot + FVector(0, 0.5f, 0), EMat::Pale);
+		K.Cone(W, Foot + FVector(0, 0.78f, 0), 0.42f, 0.53f, 0.08f, 4, EMat::Pale, Pi * 0.25f);
+		K.Box(W, {0.78f, 0.08f, 0.78f}, Foot + FVector(0, 0.9f, 0), EMat::Dark);
+		for (const float S : {-1.f, 1.f})
+		{
+			K.Box(W, {0.02f, 0.2f, 0.36f}, Foot + FVector(S * 0.285f, 0.52f, 0), EMat::Bronze);
+		}
+	}
+
+	/** Tuyau brisé et volant tordu : une branche a cédé, la jante est ouverte. */
+	void BentValve(FKit& K, const FFrame& P)
+	{
+		K.Cone(P, {0, 0, 0}, 0.17f, 0.14f, 0.05f, 16, EMat::Iron);
+		K.Cone(P, {0, 0.05f, 0}, 0.075f, 0.075f, 0.2f, 14, EMat::Iron);
+		K.Cone(P, {0, 0.25f, 0}, 0.11f, 0.11f, 0.05f, 6, EMat::Bronze);
+		const FFrame Stem = P.Child({0, 0.28f, 0}, 0.5f, 0.35f, -0.2f);
+		K.Cone(Stem, {0, 0, 0}, 0.035f, 0.03f, 0.24f, 10, EMat::Bronze);
+		const FFrame Wheel = Stem.Child({0, 0.22f, 0}, Pi * 0.5f);
+		K.Ring(Wheel, 0.27f, 0.05f, 0.05f, 0.25f, Pi * 2.f - 0.45f, 30, EMat::Iron);
+		K.Cone(Wheel.Child({0, 0, 0}, Pi * 0.5f), {0, -0.04f, 0}, 0.07f, 0.06f, 0.08f, 12, EMat::Bronze);
+		for (const float A : {0.7f, 1.96f, 3.2f, 4.5f})
+		{
+			K.Box(Wheel, {0.23f, 0.035f, 0.03f}, {FMath::Cos(A) * 0.15f, FMath::Sin(A) * 0.15f, 0}, EMat::Iron, 0.f, 0.f, A);
+		}
+		// Le bout de jante arraché pend encore
+		K.Box(Wheel, {0.13f, 0.045f, 0.045f}, {0.27f, -0.07f, 0.06f}, EMat::Iron, 0.4f, 0.3f, 1.1f);
+	}
+
+	/** Dent de broyeur : une griffe d'acier de cinq tronçons, sa tige filetée arrachée. */
+	void MillTooth(FKit& K, const FFrame& P)
+	{
+		K.Box(P, {0.34f, 0.07f, 0.28f}, {0, 0.035f, 0}, EMat::Dark);
+		FFrame At = P.Child({-0.09f, 0.07f, 0}, 0.f, 0.35f, 0.12f);
+		float Wide = 0.19f;
+		for (int32 I = 0; I < 6; ++I)
+		{
+			const float High = 0.125f;
+			const float Next = I == 5 ? 0.012f : Wide - 0.032f;
+			K.Cone(At, {0, 0, 0}, Wide, Next, High, 4, I == 5 ? EMat::Pale : EMat::Iron, Pi * 0.25f);
+			K.Box(At, {Wide * 0.5f, High * 0.8f, 0.012f}, {0, High * 0.5f, Wide * 0.68f}, EMat::Pale, -0.18f);
+			At = At.Child({0, High - 0.012f, 0}, 0.f, 0.f, -0.21f);
+			Wide = Next;
+		}
+		for (int32 I = 0; I < 3; ++I) { K.Cone(P, {0.13f, 0.07f + 0.035f * static_cast<float>(I), 0.08f}, 0.045f, 0.052f, 0.03f, 6, EMat::Bronze, 0.3f * static_cast<float>(I)); }
+	}
+
+	/** Cloche de reprise sur sa potence, fendue d'un trait sombre. */
+	void ShiftBell(FKit& K, const FFrame& P)
+	{
+		for (const float S : {-1.f, 1.f})
+		{
+			K.Box(P, {0.05f, 0.62f, 0.05f}, {S * 0.29f, 0.31f, 0}, EMat::Wood);
+			K.Box(P, {0.06f, 0.05f, 0.34f}, {S * 0.29f, 0.025f, 0}, EMat::Wood);
+			K.Box(P, {0.04f, 0.26f, 0.035f}, {S * 0.29f, 0.12f, 0.08f}, EMat::Iron, -0.6f);
+		}
+		K.Box(P, {0.68f, 0.06f, 0.07f}, {0, 0.62f, 0}, EMat::Wood);
+		K.Box(P, {0.05f, 0.08f, 0.05f}, {0, 0.57f, 0}, EMat::Iron);
+		const TArray<FVector2D> Bell = {{0.235, 0.0}, {0.225, 0.03}, {0.185, 0.08}, {0.155, 0.16}, {0.14, 0.26}, {0.115, 0.32}, {0.06, 0.36}, {0.0, 0.37}};
+		K.Turned(P, {0, 0.16f, 0}, Bell, 1.f, 0.f, EMat::Bronze);
+		K.Cone(P, {0, 0.155f, 0}, 0.215f, 0.215f, 0.012f, 20, EMat::Void);
+		K.Cone(P, {0, 0.09f, 0}, 0.03f, 0.045f, 0.07f, 10, EMat::Iron);
+		K.Box(P, {0.012f, 0.17f, 0.012f}, {0.05f, 0.265f, 0.172f}, EMat::Void, -0.16f, 0.f, 0.22f);
+	}
+
+	/** Anneau de cadran : deux cercles gradués qui tiennent sur la tranche, un éclat de nuit au milieu. */
+	void DialRing(FKit& K, const FFrame& P)
+	{
+		K.Cone(P, {0, 0, 0}, 0.16f, 0.09f, 0.08f, 8, EMat::Dark);
+		const FFrame Big = P.Child({0, 0.42f, 0}, 0.f, 0.45f, 0.12f);
+		K.Ring(Big, 0.33f, 0.045f, 0.06f, 0.f, Pi * 2.f, 44, EMat::Bronze);
+		for (int32 I = 0; I < 12; ++I)
+		{
+			const float A = Pi * static_cast<float>(I) / 6.f;
+			K.Box(Big, {I % 3 == 0 ? 0.09f : 0.045f, 0.014f, 0.075f}, {FMath::Cos(A) * 0.3f, FMath::Sin(A) * 0.3f, 0}, I % 3 == 0 ? EMat::Pale : EMat::Iron, 0.f, 0.f, A);
+		}
+		const FFrame Small = Big.Child({0, 0, 0}, 0.9f, 0.5f, 0.f);
+		K.Ring(Small, 0.23f, 0.025f, 0.035f, 0.f, Pi * 2.f, 36, EMat::Iron);
+		K.Box(Small, {0.06f, 0.06f, 0.06f}, {0, 0, 0}, EMat::Cold, 0.6f, 0.4f, 0.8f);
+	}
+}
+
+FVector BSMenuHubLayout::BasinAt(int32 Work)
+{
+	// Du départ vers la Porte, un ouvrage à gauche, un à droite ; la Couronne et le Miroir noir gardent l'escalier
+	return FVector(Work % 2 == 0 ? -4.0 : 4.0, 0, 4.0 - 4.6 * static_cast<double>(Work / 2));
+}
+
+FVector BSMenuHubLayout::PlinthAt(int32 Trophy)
+{
+	return FVector(Trophy % 2 == 0 ? -4.0 : 4.0, 0, 1.7 - 4.6 * static_cast<double>(Trophy / 2));
+}
+
+void BSMenuHubLayout::Dress(FBSMenuHubDecor& Plan, const FBSMenuHearth& State)
+{
+	using namespace BSMenuHubLayoutDetail;
+	using BSMenuHubLayoutDetail::FFrame; // le FFrame global d'UE (UObject/Stack.h) rend le nom ambigu
+	if (!State.bOn)
+	{
+		return;
+	}
+	auto Mixed = [](float Way, float Hue, float K) { return Way + (Hue - Way) * K; };
+	int32 Lit = 0;
+	int32 All = 0;
+	FVector SideTint[2] = {FVector(0, 0, 0), FVector(0, 0, 0)};
+	float SideFire[2] = {0.f, 0.f};
+	TArray<FBSMenuHubFire> Burning;
+	for (FBSMenuHubFire Fire : Plan.Fires)
+	{
+		int32 Work = -1;
+		for (int32 I = 0; I < NumBasins; ++I)
+		{
+			const FVector D = Fire.At - BasinAt(I);
+			if (D.X * D.X + D.Z * D.Z < 0.25) { Work = I; }
+		}
+		if (Work < 0)
+		{
+			// Forge : la couleur de ce qui a fini la dernière partie
+			Fire.bTint = true;
+			Fire.Tint = ToLinear(State.Flame);
+			Burning.Add(Fire);
+			continue;
+		}
+		if (!State.Works.IsValidIndex(Work)) { continue; }
+		const FBSMenuHearthWork& W = State.Works[Work];
+		const int32 Steps = W.Pieces.Num();
+		const float Grown = Steps <= 0 ? 0.f : FMath::Clamp((static_cast<float>(W.Lit) + (W.Cost > 0 ? static_cast<float>(W.Have) / static_cast<float>(W.Cost) : 0.f)) / static_cast<float>(Steps), 0.f, 1.f);
+		Lit += W.Lit;
+		All += Steps;
+		if (Grown <= 0.f) { continue; } // rien reçu : la vasque est froide
+		const float Force = FMath::Sqrt(Grown);
+		Fire.bTint = true;
+		Fire.Tint = ToLinear(W.Color);
+		Fire.R = 0.17f + 0.15f * Force;
+		Fire.H = 0.3f + 0.62f * Force;
+		Fire.Spark = 0.45f + 0.55f * Force;
+		Burning.Add(Fire);
+		const int32 Side = Work % 2;
+		SideTint[Side] += FVector(W.Color.R, W.Color.G, W.Color.B) * Force;
+		SideFire[Side] += Force;
+	}
+	Plan.Fires = Burning;
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		FBSMenuHubLight* Lamp = LightNear(Plan.Lights, FVector(Side == 0 ? -3.8 : 3.8, 2.1, 1.7));
+		if (Lamp == nullptr) { continue; }
+		// Côté froid : juste de quoi lire le sol, d'un blanc de lune. La lumière se teinte sans aplatir la pierre
+		const float Share = FMath::Clamp(SideFire[Side] / 2.f, 0.f, 1.f);
+		const FVector Hue = SideFire[Side] > 0.f ? SideTint[Side] * (1.0 / static_cast<double>(SideFire[Side])) : FVector(0.6, 0.76, 1.0);
+		const float K = SideFire[Side] > 0.f ? 0.62f : 1.f;
+		Lamp->R = Mixed(1.f, static_cast<float>(Hue.X), K);
+		Lamp->G = Mixed(0.82f, static_cast<float>(Hue.Y), K);
+		Lamp->B = Mixed(0.64f, static_cast<float>(Hue.Z), K);
+		Lamp->Energy *= 0.34f + 0.86f * Share;
+		Lamp->bFlicker = SideFire[Side] > 0.f;
+	}
+	if (FBSMenuHubLight* Forge = LightNear(Plan.Lights, FVector(10.9, 1.7, -7.85)))
+	{
+		Forge->R = Mixed(1.f, State.Flame.R, 0.6f);
+		Forge->G = Mixed(0.82f, State.Flame.G, 0.6f);
+		Forge->B = Mixed(0.64f, State.Flame.B, 0.6f);
+	}
+	// Une bougie sur trois au premier soir, toutes quand le Foyer est plein
+	const float Candles = 0.34f + 0.66f * (All > 0 ? static_cast<float>(Lit) / static_cast<float>(All) : 0.f);
+	TArray<FVector> Alight;
+	for (int32 I = 0; I < Plan.Wicks.Num(); ++I)
+	{
+		if (I % 7 == 0 || Chance(I, 61) < Candles) { Alight.Add(Plan.Wicks[I]); }
+	}
+	Plan.Wicks = Alight;
+	const FFrame W;
+	FKit K(Plan.Trophies);
+	for (int32 I = 0; I < FMath::Min(NumPlinths, State.Trophies.Num()); ++I)
+	{
+		const FVector Foot = PlinthAt(I);
+		Plinth(K, W, Foot);
+		K.Block(Foot + FVector(0, 0.8f, 0), {0.8f, 1.6f, 0.8f});
+		if (!State.Trophies[I].bOwned) { continue; }
+		// Tournée vers celui qui remonte l'allée
+		const FFrame Top = W.Child(Foot + FVector(0, PlinthTop, 0), 0.f, Foot.X < 0.0 ? 0.35f : -0.35f);
+		switch (I)
+		{
+		case 0: BentValve(K, Top); break;
+		case 1: MillTooth(K, Top); break;
+		case 2: ShiftBell(K, Top); break;
+		default: DialRing(K, Top); break;
+		}
+	}
+	for (const FBSMenuHubBlock& Block : K.Blocks) { Plan.Blocks.Add(Block); }
+}
+
+int32 BSMenuHubLayout::SightAt(float X, float Z)
+{
+	int32 Best = -1;
+	double Reach = 1.55 * 1.55;
+	for (int32 I = 0; I < NumBasins + NumPlinths; ++I)
+	{
+		const FVector At = I < NumBasins ? BasinAt(I) : PlinthAt(I - NumBasins);
+		const double Far = (At.X - X) * (At.X - X) + (At.Z - Z) * (At.Z - Z);
+		if (Far < Reach) { Reach = Far; Best = I; }
+	}
+	return Best;
+}
+
+FBSMenuColor BSMenuHubLayout::SightTint(int32 Sight, const FBSMenuHearth& State)
+{
+	return Sight >= 0 && Sight < NumBasins && State.Works.IsValidIndex(Sight) ? State.Works[Sight].Color : FBSMenuColor::Hex(0xC9A25E);
+}
+
+FString BSMenuHubLayout::SightText(int32 Sight, const FBSMenuHearth& State)
+{
+	if (!State.bOn || Sight < 0) { return FString(); }
+	if (Sight < NumBasins)
+	{
+		if (!State.Works.IsValidIndex(Sight)) { return FString(); }
+		const FBSMenuHearthWork& W = State.Works[Sight];
+		const FString Head = W.Name + FString(TEXT(" · "));
+		if (W.Lit == 0 && W.Have == 0) { return Head + FString(TEXT("froid. ")) + W.How; }
+		return Head + FString::FromInt(W.Lit) + FString(TEXT(" sur ")) + FString::FromInt(W.Pieces.Num()) + FString(W.Lit == W.Pieces.Num() ? TEXT(". Il ne s'éteindra plus.") : TEXT(". ")) + (W.Lit == W.Pieces.Num() ? FString() : W.How);
+	}
+	const int32 Trophy = Sight - NumBasins;
+	if (!State.Trophies.IsValidIndex(Trophy)) { return FString(); }
+	const FBSMenuTrophy& T = State.Trophies[Trophy];
+	return T.bOwned ? T.Object + FString(TEXT(" · ")) + T.Text : FString(TEXT("Socle vide · ")) + T.Name + FString(TEXT(" n'a encore rien laissé ici."));
 }

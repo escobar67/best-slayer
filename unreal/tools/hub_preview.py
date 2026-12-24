@@ -140,9 +140,8 @@ def planar_uv(p, n):
     return u, -v
 
 
-TONGUE_SHEETS = ["unreal/BestSlayer/Data/hub_textures/flammes/hub_fire", "unreal/BestSlayer/Data/hub_textures/flammes/hub_candle", "unreal/BestSlayer/Data/hub_textures/flammes/hub_ember"]
-FIRE_TINT = (1.0, 0.27, 0.035)   # BSMenuHubActor.cpp > FireTint
-LOOK_COLD, LOOK_WHITE, GAIN = 0.45, 0.0, 1.5   # braises : M_AaaFlipAdd
+TONGUE_SHEETS = ["unreal/BestSlayer/Data/hub_textures/flammes/hub_fire", "unreal/BestSlayer/Data/hub_textures/flammes/hub_candle", "unreal/BestSlayer/Data/hub_textures/flammes/hub_ember", "unreal/BestSlayer/Data/hub_textures/flammes/hub_fire"]
+ADD_LOOKS, GAIN = {2: (0.45, 0.0), 3: (0.55, 0.3)}, 1.5   # braises et flammes d'ouvrage : M_AaaFlipAdd (froid, blanc)
 COVER, CORE, FIRE_GAIN = 0.92, 0.95, 0.95   # feu : M_AaaFlipFire
 PLACED = {"depart": (0.0, 0.0, 6.0), "mannequin": (-7.3, 0.0, -4.3)}
 
@@ -185,7 +184,7 @@ def flash(at):
     bpy.context.collection.objects.link(o)
 
 
-def tongue_material(sheet, frame, energy, alpha):
+def tongue_material(sheet, frame, energy, alpha, tint):
     """FLIP_ADD de setup_aaa_materials.py : R = chaleur, G = ordre d'effacement, A = masse, deux images fondues."""
     mat = bpy.data.materials.new("flamme")
     mat.use_nodes = True
@@ -226,11 +225,12 @@ def tongue_material(sheet, frame, energy, alpha):
     k = frame - int(frame)
     heat, order, mass = (m("ADD", m("MULTIPLY", a, 1 - k), m("MULTIPLY", b, k)) for a, b in zip(*reads))
     dens = m("MULTIPLY", mass, step(0.0, 0.18, m("ADD", m("ADD", m("MULTIPLY", order, 0.6), m("MULTIPLY", mass, 0.4)), 0.001)))
-    warm, white = step(0.0, 0.6, heat), m("MULTIPLY", step(0.65, 1.0, heat), LOOK_WHITE)
+    added, cold_white = sheet in ADD_LOOKS, ADD_LOOKS.get(sheet, (0.0, 0.0))
+    warm, white = step(0.0, 0.6, heat), m("MULTIPLY", step(0.65, 1.0, heat), cold_white[1])
     color = n.new("ShaderNodeCombineColor")
-    for i, c in enumerate(FIRE_TINT):
-        if sheet == 2:
-            base = m("ADD", c * LOOK_COLD, m("MULTIPLY", warm, c * (1 - LOOK_COLD)))
+    for i, c in enumerate(tint):
+        if added:
+            base = m("ADD", c * cold_white[0], m("MULTIPLY", warm, c * (1 - cold_white[0])))
             link(m("ADD", m("MULTIPLY", base, m("SUBTRACT", 1.0, white)), white), color.inputs[i])
         else:   # FLIP_FIRE
             low, c, core = c * (0.55, 0.42, 0.10)[i], c * (0.95, 1.30, 0.30)[i], m("MULTIPLY", step(0.45, 1.0, heat), CORE)
@@ -238,10 +238,10 @@ def tongue_material(sheet, frame, energy, alpha):
             link(m("ADD", m("MULTIPLY", base, m("SUBTRACT", 1.0, core)), m("MULTIPLY", core, (1.25, 0.72, 0.10)[i])), color.inputs[i])
     glow, clear, both = n.new("ShaderNodeEmission"), n.new("ShaderNodeBsdfTransparent"), n.new("ShaderNodeAddShader")
     link(color.outputs[0], glow.inputs[0])
-    link(m("MULTIPLY", dens, energy * (GAIN if sheet == 2 else FIRE_GAIN) * alpha), glow.inputs[1])
+    link(m("MULTIPLY", dens, energy * (GAIN if added else FIRE_GAIN) * alpha), glow.inputs[1])
     link(glow.outputs[0], both.inputs[0])
     link(clear.outputs[0], both.inputs[1])
-    if sheet != 2:
+    if not added:
         left = n.new("ShaderNodeCombineColor")
         for i in range(3):
             link(m("SUBTRACT", 1.0, m("MINIMUM", m("MULTIPLY", dens, alpha * energy * COVER), 1.0)), left.inputs[i])
@@ -263,7 +263,7 @@ def tongue(v, eye):
     layer = mesh.uv_layers.new(name="UVMap")
     for i, uv in enumerate(((0.008, 0.008), (0.992, 0.008), (0.992, 0.992), (0.008, 0.992))):
         layer.data[i].uv = uv
-    mesh.materials.append(tongue_material(int(v[0]), v[6], v[7], v[8]))
+    mesh.materials.append(tongue_material(int(v[0]), v[6], v[7], v[8], v[9:12]))
     o = bpy.data.objects.new("flamme", mesh)
     o.visible_shadow = o.visible_diffuse = o.visible_glossy = False
     bpy.context.collection.objects.link(o)
