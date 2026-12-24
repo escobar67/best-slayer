@@ -577,6 +577,7 @@ void FBSNetGuestWorld::BeginMatch(const FBSNetGo& Go)
 		}
 	}
 	Board.bRunning = true;
+	Board.bResumed = Go.bResume;
 	if (const FBSProgressionData* Data = GetProgression())
 	{
 		Mutators = FBSMutatorSet(Data->Mutators, Go.Mutators);
@@ -591,6 +592,7 @@ void FBSNetGuestWorld::BeginMatch(const FBSNetGo& Go)
 		// Retour à froid : le kit retrouve ses cartes, puis sa vie et ses jauges
 		for (const FBSNetCard& Card : Go.Hero.Items) { TakeCard(Card, true); }
 		Local.Restore(Go.Hero);
+		Board.PlayedS = Go.Hero.PlayedS;
 	}
 	if (Predictor) { Predictor->Restart(); }
 	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(World.Get())) { Feed->SetPhase(EBSMatchPhase::Prep, 0); }
@@ -1512,6 +1514,11 @@ void FBSNetGuestWorld::HeroAct(int32 Slot, EBSNetHeroAct Act, const FBSNetValue&
 	{
 		const UBSMatchHeroRig* Saved = Slot == Setup.MySlot ? Local.GetRig() : Mate ? Mate->Driver.GetRig() : nullptr;
 		if (UBSHeroItemsComponent* Items = Saved ? Saved->GetItems() : nullptr) { Items->Breathe(); }
+		return;
+	}
+	if (Act == EBSNetHeroAct::Overflow)
+	{
+		if (Slot == Setup.MySlot) { Board.OverflowXp += FMath::Clamp(Arg.I, 0, 1000000); }
 		return;
 	}
 	if (!Mate)

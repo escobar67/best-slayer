@@ -145,6 +145,8 @@ private:
 		int32 Paces[FBSNetSlotState::MotionStats] = {};
 		/** Un objet vient d'entrer : sa liste part au prochain relevé, après la réponse à son choix. */
 		bool bItemsDue = false;
+		/** XP d'une bourse pleine, à lui annoncer au prochain relevé. */
+		int32 OverflowXp = 0;
 		/** Écrans ouverts chez lui : la pause d'équipe l'attend. */
 		bool bChoosing = false;
 		bool bAtForge = false;
@@ -280,6 +282,7 @@ private:
 	TArray<TWeakObjectPtr<AActor>> Arrivals;
 	FDelegateHandle SpawnHandle;
 	FDelegateHandle ItemHandle;
+	FDelegateHandle GainHandle;
 	/** Fissures annoncées depuis le dernier relevé (BSEnemyCues) : axe et taille que leur acteur garde pour lui. */
 	TArray<TPair<TWeakObjectPtr<ABSEnemyBase>, FBSNetFissure>> Cracks;
 	FDelegateHandle CueHandle;

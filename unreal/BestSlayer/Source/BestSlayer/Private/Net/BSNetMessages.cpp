@@ -432,6 +432,7 @@ void FBSNetHeroSave::Write(FBSNetWriter& W) const
 	W.F32(SkillCd);
 	W.F32(GuardArmor);
 	W.I32(BreathKills);
+	W.F32(PlayedS);
 	BSNetCards::Write(W, Items);
 }
 
@@ -443,6 +444,7 @@ void FBSNetHeroSave::Read(FBSNetReader& R)
 	SkillCd = BSNetMessagesImpl::Positive(R);
 	GuardArmor = BSNetMessagesImpl::Positive(R);
 	BreathKills = FMath::Clamp(R.I32(), 0, 10000);
+	PlayedS = BSNetMessagesImpl::Positive(R);
 	BSNetCards::Read(R, Items);
 }
 

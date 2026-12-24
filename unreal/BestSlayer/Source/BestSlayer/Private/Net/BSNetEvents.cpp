@@ -340,7 +340,7 @@ namespace BSNetEvents
 		case EBSNetEvent::Shot:
 			return Between(E.NumAt(3), 0.f, 1000.f) && Between(E.NumAt(4), 0.f, 20.f) && Between(E.NumAt(6), 0.f, 60.f);
 		case EBSNetEvent::Hero:
-			return E.IntAt(0) >= 1 && E.IntAt(0) <= 8 && E.IntAt(1) >= 1 && E.IntAt(1) <= static_cast<int32>(EBSNetHeroAct::Breath);
+			return E.IntAt(0) >= 1 && E.IntAt(0) <= 8 && E.IntAt(1) >= 1 && E.IntAt(1) <= static_cast<int32>(EBSNetHeroAct::Overflow);
 		case EBSNetEvent::Deco:
 		{
 			const FVector Size = E.VecAt(2);
@@ -625,15 +625,15 @@ bool FBSNetStatus::FromEvent(const FBSNetEvent& Event, FBSNetStatus& Out)
 		return false;
 	}
 	// Le champ 0 est le tick
-	Out.Phase = Event.IntAt(1);
-	Out.Wave = Event.IntAt(2);
-	Out.FinalWave = Event.IntAt(3);
-	Out.Kills = Event.IntAt(4);
-	Out.Streak = Event.IntAt(5);
-	Out.Countdown = Event.IntAt(6);
+	Out.Phase = FMath::Clamp(Event.IntAt(1), 0, 64);
+	Out.Wave = FMath::Clamp(Event.IntAt(2), 0, 999);
+	Out.FinalWave = FMath::Clamp(Event.IntAt(3), -1, 999);
+	Out.Kills = FMath::Clamp(Event.IntAt(4), 0, 999999);
+	Out.Streak = FMath::Clamp(Event.IntAt(5), 0, 999999);
+	Out.Countdown = FMath::Clamp(Event.IntAt(6), 0, 3600);
 	Out.bFinalBoss = (Event.IntAt(7) & BSNetEvents::StatusFinalBoss) != 0;
 	Out.bBossNext = (Event.IntAt(7) & BSNetEvents::StatusBossNext) != 0;
-	Out.Alive = Event.IntAt(8);
+	Out.Alive = FMath::Clamp(Event.IntAt(8), 0, 9999);
 	Out.WaveLeft = FMath::Clamp(Event.IntAt(9), -1, 36000);
 	const int32 Trip = FMath::Clamp(Event.IntAt(10), -1, 201);
 	Out.Escort = Trip < 0 ? -1 : Trip / 2;

@@ -609,6 +609,7 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-57. La Nuit Néon tombe aussi chez l'invité**, après la même annonce ; à un retour en cours de partie, elle tombe tout de suite.
 - **N-58. L'hôte seul décide qu'une Cape du Dernier Souffle sauve un héros.** L'invité montre le sauvetage (1 PV, onde, invulnérabilité) quand l'hôte l'annonce, pour lui comme pour ses alliés.
 - **N-59. L'invité lit la même partie que l'hôte** : temps restant et nom de la vague, portes et coffres hors de l'écran, trajet du convoi, rareté et remise de l'étal, relances, offres de boss, touches des trois premières parties. La vague et le convoi viennent de l'hôte (protocole 106) ; portes et coffres se lisent sur ses propres repères. L'aide des touches suit le nombre de parties de son profil à lui.
+- **N-60. L'invité qui relance le jeu retrouve l'horloge de l'équipe**, et son entrée ne se joue pas en plein combat. L'XP d'une bourse pleine lui est dite. Les vies ne s'affichent qu'en solo : à plusieurs, relèves et retours n'en consomment pas.
 
 ## 10. Alignement final sur Godot
 

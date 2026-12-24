@@ -63,7 +63,7 @@ enum class EBSNetEvent : uint8
 enum class EBSNetKill : uint8 { Hit = 0, Fuse = 1, Fall = 2 };
 
 /** Geste d'un héros rejoué par les invités (présentation seulement). Attack à Special : numéros réservés, plus envoyés (trames de commandes). Item : rang sur deux chiffres puis objet, ou « * » puis effet. Pace : BSNetMotion::Pack. */
-enum class EBSNetHeroAct : uint8 { None = 0, Attack = 1, Dash = 2, Jump = 3, Skill = 4, Ultimate = 5, Special = 6, Transform = 7, Left = 8, Item = 9, Pace = 10, Breath = 11 };
+enum class EBSNetHeroAct : uint8 { None = 0, Attack = 1, Dash = 2, Jump = 3, Skill = 4, Ultimate = 5, Special = 6, Transform = 7, Left = 8, Item = 9, Pace = 10, Breath = 11, Overflow = 12 };
 
 /** Valeur d'un champ d'événement. Kind est la lettre du schéma (voir BSNetEvents::SchemaOf). */
 struct BESTSLAYER_API FBSNetValue

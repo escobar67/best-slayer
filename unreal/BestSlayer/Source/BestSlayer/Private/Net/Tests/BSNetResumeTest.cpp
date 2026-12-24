@@ -49,8 +49,28 @@ BS_TEST(FBSNetStatusTripTest, "BestSlayer.Net.StatusTrip")
 	T.Host.Session.World()->SetStatus(S.Values(), S.Special);
 	T.Run(0.5);
 	BS_TRUE("le nom seul change", G.Special.IsEmpty() && G.WaveLeft == 42);
+	const FBSNetStatus Wild = S;
+	S.Wave = -5;
+	S.FinalWave = 2000000000;
+	FBSNetEvent Odd(EBSNetEvent::Status);
+	Odd.Int(1);
+	for (const int32 V : S.Values()) { Odd.Int(V); }
+	Odd.Text(FString());
+	FBSNetStatus Kept;
+	BS_TRUE("valeurs folles ramenées", FBSNetStatus::FromEvent(Odd, Kept) && Kept.Wave == 0 && Kept.FinalWave == 999 && Kept.Kills == Wild.Kills);
 	FBSNetStatus Bad;
 	BS_FALSE("incomplet refusé", FBSNetStatus::FromEvent(FBSNetEvent(EBSNetEvent::Status).Int(1).Int(2), Bad));
+	BS_PASS;
+}
+
+BS_TEST(FBSNetOverflowTest, "BestSlayer.Net.FullPurseSaid")
+{
+	// Bourse pleine : l'XP reçue à la place se dit à son joueur, y compris quand son héros est prédit
+	BSNetTestKit::FTable T;
+	BS_TRUE("partie", T.Play(1));
+	T.Host.Session.World()->Push(FBSNetEvent(EBSNetEvent::Hero).Int(T.A.Session.GetSlot()).Int(static_cast<int32>(EBSNetHeroAct::Overflow)).Int(24));
+	T.Run(0.5);
+	BS_EQ("une fois", T.A.Game.OverflowXp, 24);
 	BS_PASS;
 }
 

@@ -407,6 +407,7 @@ BS_TEST(FBSNetColdResumeTest, "BestSlayer.Net.ColdResume")
 	BS_TRUE("retour en partie", T.Until([&T]() { return T.C.Session.GetState() == EBSNetState::Running && !T.C.Session.IsReconnecting(); }, 20.0));
 	BS_EQ("sa place", T.C.Session.GetSlot(), 2);
 	BS_TRUE("son héros", T.C.Game.LastGo.bResume && T.C.Game.LastGo.Hero.Health > 63.f);
+	BS_NEAR("l'horloge de l'équipe", T.C.Game.LastGo.Hero.PlayedS, 721.f, 0.01f);
 	BS_EQ("le monde, sans rejouer les apparitions", T.C.Game.QuietSpawns, 1);
 	BS_FALSE("présent chez l'hôte", T.Host.Game.Hero(2)->bAbsent);
 	BS_PASS;

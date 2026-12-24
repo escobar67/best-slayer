@@ -370,6 +370,8 @@ void UBSNetGuestRunWidget::FillView(FBSNetGuestWorld& World, const ABSNetGuestCo
 	View.BossOffers = 0;
 	for (int32 I = World.IsAsking() ? 1 : 0; I < Now.Offers.Num(); ++I) { View.BossOffers += Now.Offers[I].bBoss ? 1 : 0; }
 	View.Rerolls = State ? State->RerollsLeft : -1;
+	if (Now.OverflowXp > SeenOverflow) { Board.PushOverflow(Now.OverflowXp - SeenOverflow); }
+	SeenOverflow = Now.OverflowXp;
 	View.Keys.Reset();
 	if (Board.KeysShown() > 0.f)
 	{
@@ -425,7 +427,11 @@ void UBSNetGuestRunWidget::FillSheet(FBSNetGuestWorld& World, const ABSNetGuestC
 	}
 	Sheet.Level = Mine.Level;
 	Sheet.Xp = Mine.Xp;
-	if (const FBSNetSlotState* State = World.GetSlotState()) { Sheet.XpNeeded = State->XpNeeded; }
+	if (const FBSNetSlotState* State = World.GetSlotState())
+	{
+		Sheet.XpNeeded = State->XpNeeded;
+		Sheet.Rerolls = State->RerollsLeft;
+	}
 	if (const UBSMatchHeroRig* Rig = World.GetRig())
 	{
 		Sheet.Health = Rig->GetHealth();
@@ -458,6 +464,16 @@ void UBSNetGuestRunWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 		if (M) { M->SetCovered(0.f); }
 		if (Offer.IsValid() && Offer->IsOfferOpen()) { Offer->ClearOffers(); } // session perdue pendant un choix
 		return;
+	}
+	const FBSProgressionData* Data = bIconsRead ? nullptr : World->GetProgression();
+	if (Data && Textures)
+	{
+		// Icônes de ressources lues au départ : la première ramassée ne coûte rien en plein combat
+		bIconsRead = true;
+		for (const FBSResourceDef& R : Data->Wallet.Resources)
+		{
+			if (!R.Icon.IsEmpty()) { Textures->Find(FString(TEXT("astral/")) + R.Icon + TEXT(".png")); }
+		}
 	}
 	WatchOffers(*World, *PC, InDeltaTime);
 	FillView(*World, *PC);

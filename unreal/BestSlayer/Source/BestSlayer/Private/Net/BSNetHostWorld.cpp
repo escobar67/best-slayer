@@ -208,6 +208,10 @@ bool FBSNetHostWorld::Attach(UWorld& InWorld, const FBSNetSetup& InSetup)
 	if (UBSProgressionSubsystem* P = Progress())
 	{
 		ItemHandle = P->OnItemTaken.AddLambda([this](int32 Slot, const FBSItemDef& Item) { HandleItem(Slot, Item); });
+		GainHandle = P->OnResourceGained.AddLambda([this](int32 Slot, const TArray<FBSResourceAmount>&, int32 OverflowXp)
+		{
+			if (FSeat* Full = Slot != LocalSlot && OverflowXp > 0 ? FindSeat(Slot) : nullptr) { Full->OverflowXp += OverflowXp; }
+		});
 	}
 	for (const FBSNetPlayer& Player : Setup.Players)
 	{
@@ -435,7 +439,11 @@ void FBSNetHostWorld::Detach(bool bKeepAllies)
 		if (UBSBossObserver* Habits = W->GetSubsystem<UBSBossObserver>()) { Habits->OnHabitAnnounced.Remove(HabitHandle); }
 		if (UBSAudioSubsystem* Audio = W->GetSubsystem<UBSAudioSubsystem>()) { Audio->OnBossCue.Remove(BossCueHandle); }
 		W->RemoveOnActorSpawnedHandler(SpawnHandle);
-		if (UBSProgressionSubsystem* P = W->GetSubsystem<UBSProgressionSubsystem>()) { P->OnItemTaken.Remove(ItemHandle); }
+		if (UBSProgressionSubsystem* P = W->GetSubsystem<UBSProgressionSubsystem>())
+		{
+			P->OnItemTaken.Remove(ItemHandle);
+			P->OnResourceGained.Remove(GainHandle);
+		}
 	}
 	const bool bAlive = W && !W->bIsTearingDown;
 	for (const TUniquePtr<FSeat>& S : Seats)
@@ -1281,6 +1289,11 @@ void FBSNetHostWorld::ScanOffers()
 		}
 		S->KnownOffers = Open;
 		if (Open.Num() == 0) { S->bChoosing = false; } // sa dernière carte est prise : son écran se ferme
+		if (S->OverflowXp > 0)
+		{
+			PushHero(S->Slot, EBSNetHeroAct::Overflow, FString(), S->OverflowXp);
+			S->OverflowXp = 0;
+		}
 		if (S->bItemsDue)
 		{
 			S->bItemsDue = false;
@@ -1854,6 +1867,8 @@ FBSNetHeroSave FBSNetHostWorld::SaveHero(int32 Slot)
 {
 	const FSeat* S = FindSeat(Slot);
 	FBSNetHeroSave Out = S ? S->Driver.ReadSave() : FBSNetHeroSave();
+	const ABSMatchDirector* D = Director.Get();
+	if (D && D->IsRunning()) { Out.PlayedS = static_cast<float>(D->GetRun().GetState().Clock()); }
 	const UBSProgressionSubsystem* P = Progress();
 	const FBSRunProgression* Run = P ? P->GetRun() : nullptr;
 	if (const FBSPlayerProgress* Player = Run ? Run->Player(Slot) : nullptr)

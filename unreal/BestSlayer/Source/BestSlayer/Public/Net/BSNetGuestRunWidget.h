@@ -74,6 +74,9 @@ private:
 	bool bOpenOwed = false;
 	float DownFor = 0.f;
 	int32 SeenPicked = -1;
+	/** XP de bourse pleine déjà annoncée. */
+	int32 SeenOverflow = 0;
+	bool bIconsRead = false;
 	float SheetShown = 0.f;
 	float SheetWait = 0.f;
 	float BaseWidth = 1920.f;

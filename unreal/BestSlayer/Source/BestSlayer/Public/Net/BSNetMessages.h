@@ -173,6 +173,8 @@ struct BESTSLAYER_API FBSNetHeroSave
 	float SkillCd = 0.f;
 	float GuardArmor = 0.f;
 	int32 BreathKills = 0;
+	/** Horloge de la partie : celle qu'il lit en revenant est celle de l'équipe. */
+	float PlayedS = 0.f;
 	TArray<FBSNetCard> Items;
 	void Write(FBSNetWriter& W) const;
 	void Read(FBSNetReader& R);

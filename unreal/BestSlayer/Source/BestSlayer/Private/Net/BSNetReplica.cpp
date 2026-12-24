@@ -422,7 +422,7 @@ void FBSNetReplica::Apply(const FBSNetEvent& E, uint32 Tick, bool bLive)
 			Late.Add(Wait);
 			return;
 		}
-		if (H && (Act == EBSNetHeroAct::Transform || Act == EBSNetHeroAct::Item || Act == EBSNetHeroAct::Pace || Act == EBSNetHeroAct::Breath || (Slot != PredictedSlot && !H->bPuppet)))
+		if (H && (Act == EBSNetHeroAct::Transform || Act == EBSNetHeroAct::Item || Act == EBSNetHeroAct::Pace || Act == EBSNetHeroAct::Breath || Act == EBSNetHeroAct::Overflow || (Slot != PredictedSlot && !H->bPuppet)))
 		{
 			View.HeroAct(Slot, Act, E.Fields[2]);
 		}

@@ -1074,7 +1074,7 @@ int32 UBSNetGuestHudWidget::PaintStall(const FGeometry& Geo, FSlateWindowElement
 	const FVector2f Screen(Geo.GetLocalSize());
 	const float W = 420.f * S;
 	const float Gap = 12.f * S;
-	const float H = 176.f * S;
+	const float H = 196.f * S;
 	const float X = Screen.X - W - 40.f * S;
 	const float HeadH = 98.f * S;
 	const float Total = HeadH + static_cast<float>(Stock.Num()) * (H + Gap);

@@ -97,6 +97,10 @@ struct BESTSLAYER_API FBSNetGuestBoard
 	int32 Escort = -1;
 	bool bEscorted = false;
 	float PlayedS = 0.f;
+	/** Entré en cours de partie : le combat n'attend pas son arrivée. */
+	bool bResumed = false;
+	/** XP reçue pour ce que sa bourse pleine n'a pas gardé, depuis le début. */
+	int32 OverflowXp = 0;
 	TArray<FBSNetMate> Mates;
 	TArray<FBSNetToast> Toasts;
 	/** Lieux à rejoindre et événement en cours, avec leur temps restant. */
