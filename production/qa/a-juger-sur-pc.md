@@ -86,6 +86,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P47 | Sons : cartes, vie basse, Faille ouverte puis fermée (après `import_audio.py`) | trois gestes distincts ; battement discret ; la Faille se tait en se fermant | S11, S14, S16, S45 |
 | P48 | Cour de jour, après `setup_play_materials.py` : une zone de chaque couleur à 6, 11 et 15 m | les cinq se lisent, surtout la bleue ; vague pleine sans blanc brûlé | V79, V92, V69, V63 |
 | P49 | Mêlée serrée, puis objet ramassé dos à des portes | barres effacées sur le héros ; pastilles de porte au-dessus du fil, séparées | U97, U103 |
+| P50 | Débordement, après `build_fonderie.py` : bords de la cour, contour adverse en mêlée, forge en combat, fin pendant un tourbillon | sol jusqu'aux murs et 60 images par seconde ; adversaire reconnu aussitôt ; menace de droite visible | R53, R51, U77, V80, U105 |
 
 ## Ensuite
 
