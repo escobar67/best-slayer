@@ -4,7 +4,9 @@
 #include "Core/BSCoreMenuBridge.h"
 #include "Core/BSInputBinder.h"
 #include "Core/BSKeyboardLayout.h"
+#include "Core/BSHearth.h"
 #include "Core/BSProfileSubsystem.h"
+#include "Core/BSSaveJson.h"
 #include "Core/BSRunSave.h"
 #include "Core/BSSettingsSubsystem.h"
 #include "Arena/BSArenaStage.h"
@@ -23,7 +25,9 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "HAL/PlatformProcess.h"
+#include "GameFramework/Character.h"
 #include "Hero/BSHeroCharacter.h"
+#include "Match/BSMatchAura.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Hero/Control/BSHeroKeyWatch.h"
 #include "Kismet/GameplayStatics.h"
@@ -48,6 +52,7 @@
 #include "UI/BSOfferScreenWidget.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuDraw.h"
+#include "UI/Menus/BSMenuHearth.h"
 #include "UI/Menus/BSMenuHubActor.h"
 #include "UI/Menus/BSMenuSeed.h"
 #include "UI/Menus/BSMenuTransit.h"
@@ -279,6 +284,10 @@ void UBSMenuSubsystem::BindWorld()
 			ApplySettings();
 		}
 	}
+	if (const APlayerController* Mine = Player(); Mine != nullptr && Mine->GetPawn() != nullptr && GlowOn.Get() != Mine->GetPawn())
+	{
+		DressGlow(); // hub, partie, invité ou changement de héros : la lueur choisie suit le corps
+	}
 	if (!HeroCombat.IsValid())
 	{
 		const APlayerController* PC = Player();
@@ -313,6 +322,22 @@ void UBSMenuSubsystem::BindWorld()
 			break;
 		}
 	}
+}
+
+void UBSMenuSubsystem::DressGlow()
+{
+	const APlayerController* PC = Player();
+	ACharacter* Body = PC != nullptr ? Cast<ACharacter>(PC->GetPawn()) : nullptr;
+	UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
+	GlowOn = PC != nullptr ? PC->GetPawn() : nullptr;
+	if (Body == nullptr || Kept == nullptr || ABSVfxWorld::Ensure(*GetWorld()) == nullptr) { return; }
+	TArray<FLinearColor> Tints;
+	for (const std::string& Hex : BSHearth::WornColors("lueur", Kept->GetStore().Get(), Kept->GetStore().HearthData()))
+	{
+		const FBSMenuColor C = BSMenuHearth::ParseColor(BSSaveJson::FromUtf8(Hex));
+		Tints.Add(FLinearColor(FMath::Pow(C.R, 2.2f), FMath::Pow(C.G, 2.2f), FMath::Pow(C.B, 2.2f)));
+	}
+	UBSMatchAuraComponent::Wear(*Body, Tints);
 }
 
 void UBSMenuSubsystem::HandleActorSpawned(AActor* Actor)
@@ -1211,6 +1236,7 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 			Profile = BSMenuDataLoader::LoadProfile();
 			static_cast<FBSMenuHearthScreen&>(*Stack.Last().Screen).SetState(Profile.Hearth);
 			if (Hub.IsValid()) { Hub->TintVeil(Profile.Hearth); }
+			DressGlow();
 		}
 	}
 	else if (Id == TEXT("copy_seed"))

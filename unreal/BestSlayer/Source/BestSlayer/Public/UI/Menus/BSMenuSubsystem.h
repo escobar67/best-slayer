@@ -197,6 +197,9 @@ private:
 	bool bUltSeenFull = false;
 	/** La Veilleuse a déjà parlé depuis l'arrivée au hub. */
 	bool bHubGreeted = false;
+	/** Corps qui porte déjà la lueur choisie au Foyer. */
+	TWeakObjectPtr<APawn> GlowOn;
+	void DressGlow();
 	/** Touche qui vient de fermer le dernier écran, encore tenue : sa répétition ne rouvre rien. */
 	FKey ClosingKey;
 	double ClosingAt = 0.0;
