@@ -52,6 +52,7 @@
 			"id": "faucheur",
 			"path": "enemies/enm_faucheur_tripo_rig",
 			"lods": 3,
+			"dense": true,
 			"native_height_m": 2.0,
 			"game_scale": {
 				"file": "enemies.json",
@@ -76,6 +77,7 @@
 			"id": "tank",
 			"path": "enemies/enm_tank_tripo_rig",
 			"lods": 3,
+			"dense": true,
 			"native_height_m": 2.13,
 			"game_scale": {
 				"file": "enemies.json",
@@ -126,6 +128,7 @@
 			"id": "petard",
 			"path": "enemies/enm_petard_tripo_rig",
 			"lods": 3,
+			"dense": true,
 			"native_height_m": 1.09,
 			"game_scale": {
 				"file": "enemies.json",
@@ -174,6 +177,7 @@
 			"id": "tireur",
 			"path": "enemies/enm_tireur_tripo_rig",
 			"lods": 3,
+			"dense": true,
 			"native_height_m": 1.7,
 			"game_scale": {
 				"file": "enemies.json",
@@ -223,6 +227,7 @@
 			"id": "fissureur",
 			"path": "enemies/enm_fissureur_tripo_rig",
 			"lods": 3,
+			"dense": true,
 			"native_height_m": 1.2,
 			"game_scale": {
 				"file": "enemies.json",

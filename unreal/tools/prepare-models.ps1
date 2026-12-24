@@ -3,6 +3,7 @@
 #   export_fantassin_glb.gd ou le godot_script du modèle (export_roster_glb.gd), avec leur fichier .clips.json.
 # - Les autres : textures WebP du jeu Godot → PNG/JPEG embarqués (glb_webp_to_png.py).
 # - Tous : pose de liaison ramenée à la pose de repos (glb_rest_pose.py).
+# - Tank, Pétard, Tireur, Faucheur, Fissureur (clé « dense ») : maillage de 15 à 22 000 triangles posé (glb_dense_mesh.py).
 # - Tank, Pétard, Tireur (bloc « relief ») : normales et rugosité cuites ajoutées (glb_add_relief.py), détails chauds du
 #   Tank (relief\tank_warm.png) ; Fissureur : détails chauds seuls (relief\fissureur_warm.png) ; Tank et Tireur (bloc « smooth_normals ») : normales soudées (glb_smooth_normals.py).
 # Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\prepare-models.ps1 [-KeepGodotExport]
@@ -64,6 +65,11 @@ foreach ($m in $Models) {
         # Pose de liaison = pose de repos : sinon Interchange pose le Fantassin enfoncé de 86 cm (sans effet sur les autres).
         & $Python (Join-Path $PSScriptRoot "glb_rest_pose.py") $dst $dst
         if ($LASTEXITCODE -ne 0) { throw "Correction de la pose en échec : $dst" }
+        # Maillage dense des ennemis (tools\dense\, tiré des modèles d'origine : 15 à 22 000 triangles au lieu de 6 000).
+        if ($m.dense) {
+            & $Python (Join-Path $PSScriptRoot "glb_dense_mesh.py") $m.id $dst
+            if ($LASTEXITCODE -ne 0) { throw "Maillage dense en échec : $dst" }
+        }
         # Accessoires des boss : squelette d'un seul os retiré, le jeu les pose en StaticMesh.
         if ($m.kind -eq "static") {
             & $Python (Join-Path $PSScriptRoot "glb_unskin.py") $dst

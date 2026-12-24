@@ -30,8 +30,10 @@ SOURCE_ART = os.path.join(PROJECT, "SourceArt")
 REPORT = os.path.join(PROJECT, "Saved", "import-modeles.json")
 HEIGHT_TOLERANCE = 0.05
 PIVOT_TOLERANCE_CM = 2.0
-# Normes de l'art-bible § 8, par dossier de assets/models/ : (triangles max, côté de texture max en px).
-BUDGETS = {"characters": (25000, 2048), "enemies": (10000, 1024), "bosses": (50000, 2048)}
+# Normes de l'art-bible § 8, par dossier de assets/models/ : (triangles max, côté de texture max en px). Ennemis : au-dessus de
+# la norme du jeu Godot (10 000, 1024), pour Unreal seul (V12 : maillages denses, cartes gardées en 2048). Le plein ne sert
+# qu'à moins de 12 m (Data/foule_lointaine.json), les niveaux réduits au-delà.
+BUDGETS = {"characters": (25000, 2048), "enemies": (24000, 2048), "bosses": (50000, 2048)}
 
 
 def budget(model):
@@ -149,7 +151,7 @@ def import_glb(source, destination, model=None):
 
 def fix_texture(info, max_px):
     """Cartes de données (normales, rugosité/métal) en linéaire : en sRGB elles faussent l'éclairage. Côté plafonné à
-    la norme de l'art-bible (1024 px pour un ennemi) sans toucher la source."""
+    la norme (BUDGETS) sans toucher la source."""
     name = info["name"].lower()
     if info["class"] != "Texture2D":
         return None
