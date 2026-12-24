@@ -36,9 +36,11 @@ struct FBSMenuHearthWork
 	/** Braises posées sur le prochain palier, et son prix (0 : terminé). */
 	int32 Have = 0;
 	int32 Cost = 0;
-	/** Reçoit les braises de mérite ; bChosen : parce que le joueur l'a attisé, et non parce qu'il est le plus froid. */
+	/** Reçoit les braises du chemin, des boss et des records ; bChosen : parce que le joueur l'a attisé, et non parce qu'il est le plus près d'ouvrir. */
 	bool bStoked = false;
 	bool bChosen = false;
+	/** Seules les victoires le chauffent. */
+	bool bWinsOnly = false;
 	TArray<FBSMenuHearthPiece> Pieces;
 };
 
@@ -50,6 +52,14 @@ struct FBSMenuTrophy
 	FString Object;
 	FString Text;
 	bool bOwned = false;
+};
+
+/** Bougie de la Couronne, signée par la partie qui l'a allumée : « Brèche », « Vague 14. Dernier coup : un Tireur. ». */
+struct FBSMenuCandle
+{
+	FString Hero;
+	FString How;
+	bool bWon = false;
 };
 
 /** Arène encore éteinte, et l'ouvrage qui l'ouvre. */
@@ -76,6 +86,14 @@ struct FBSMenuHearth
 	int32 ShortStamps = 0;
 	TArray<FBSMenuTrophy> Trophies;
 	TArray<FBSMenuDarkArena> DarkArenas;
+	/** Tous les ouvrages sont rallumés : les braises vont aux bougies de la Couronne. */
+	bool bCrown = false;
+	TArray<FBSMenuCandle> Candles;
+	int32 CandleTotal = 0;
+	int32 CandleHave = 0;
+	int32 CandleCost = 0;
+	/** Couronnes entières déjà brûlées. */
+	int32 Nights = 0;
 	/** Voile de la Porte choisi par le joueur. */
 	bool bVeil = false;
 	FBSMenuColor Veil;
@@ -83,23 +101,37 @@ struct FBSMenuHearth
 	FString DarkBy(const FString& Map) const;
 };
 
-/** Une braise gagnée, dite au joueur : « Un Tireur t'a eu ». */
+/** Les braises reçues par un ouvrage. */
 struct FBSMenuHearthEmber
 {
 	FBSMenuColor Color;
-	FString Why;
-	/** Ouvrage qui l'a reçue. */
+	/** Nom court : « Trait ». */
 	FString Work;
+	int32 Count = 0;
 };
 
 /** Ce que la partie a apporté au Foyer (écran de fin). */
 struct FBSMenuHearthGain
 {
 	bool bKnown = false;
+	/** Un par ouvrage, dans l'ordre reçu, et leur somme. */
 	TArray<FBSMenuHearthEmber> Embers;
+	int32 Total = 0;
+	/** D'où elles viennent : « chute 1  ·  chemin 4  ·  boss 2 ». */
+	FString Why;
+	/** « Un Tireur » ; vide après une victoire. L'écran de fin en fait la seule cause de la défaite. */
+	FString Killer;
+	/** Aucune braise : vagues à tenir pour que la prochaine partie en donne une. */
+	int32 WavesShort = 0;
+	bool bReplayed = false;
+	/** Bougies allumées par cette partie ; bNight : la dernière de la Couronne en fait partie. */
+	int32 Candles = 0;
+	bool bNight = false;
 	/** Paliers ouverts, et la couleur de leur ouvrage. */
 	TArray<FBSMenuHearthPiece> Lit;
 	TArray<FBSMenuColor> LitColors;
+	/** Genre de cet ouvrage (« trait ») ; vide pour le Banc d'épreuve. */
+	TArray<FString> LitGenres;
 	/** Palier le plus proche ; Name vide : tout est rallumé. */
 	FBSMenuHearthPiece Next;
 	FString NextWork;
@@ -134,11 +166,13 @@ namespace BSMenuHearth
 	BESTSLAYER_API void PaintSign(IBSMenuCanvas& C, const FString& Kind, const FBSMenuPoint& Center, float Size, const FBSMenuColor& Tint);
 	/** Flamme posée sur Base (milieu du pied) ; Height en px ; Time la fait vivre (0 : immobile). */
 	BESTSLAYER_API void PaintFlame(IBSMenuCanvas& C, const FBSMenuPoint& Base, float Height, const FBSMenuColor& Tint, float Time);
+	/** Palier qui vient de s'ouvrir : sa brique tombe en place, blanche, puis refroidit à la couleur de l'ouvrage. T : secondes depuis l'ouverture. */
+	BESTSLAYER_API void PaintKindled(IBSMenuCanvas& C, const FBSMenuRect& R, const FString& Kind, const FBSMenuColor& Tint, float T, float Time);
 	/** Braises d'un palier : Have pleines sur Cost, de gauche à droite depuis X ; renvoie la largeur. */
 	BESTSLAYER_API float PaintEmbers(IBSMenuCanvas& C, float X, float CenterY, int32 Have, int32 Cost, const FBSMenuColor& Tint);
 	/** Bandeau de l'écran de fin ; K : avancée de son entrée (0 à 1). */
 	BESTSLAYER_API void PaintGain(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuHearthGain& Gain, float K, float Time);
-	inline constexpr float GainH = 152.f;
+	inline constexpr float GainH = 176.f;
 }
 
 /**
@@ -171,5 +205,8 @@ private:
 	const FBSMenuHearthPiece* PieceAt(const FSpot& Spot) const;
 	void PaintBrick(IBSMenuCanvas& C, const FBSMenuItem& It, const FSpot& Spot) const;
 	void PaintSheet(IBSMenuCanvas& C) const;
+	void PaintFoot(IBSMenuCanvas& C) const;
+	/** Brique « suivante » de ce conduit : plus haute, son nom est écrit dessus ; -1 : tout est ouvert. */
+	int32 NextRow(int32 Column) const;
 	float MotionTime() const { return Env.bReduceMotion ? 0.f : Time; }
 };

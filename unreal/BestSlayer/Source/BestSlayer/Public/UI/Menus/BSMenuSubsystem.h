@@ -197,6 +197,8 @@ private:
 	bool bUltSeenFull = false;
 	/** La Veilleuse a déjà parlé depuis l'arrivée au hub. */
 	bool bHubGreeted = false;
+	/** Une partie vient de finir : ce qu'elle a rallumé reste à montrer au hub. */
+	bool bFreshGain = false;
 	/** Corps qui porte déjà la lueur choisie au Foyer. */
 	TWeakObjectPtr<APawn> GlowOn;
 	void DressGlow();

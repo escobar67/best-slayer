@@ -85,6 +85,8 @@ public:
 	ABSMenuHubDummy* GetDummy() const { return Dummy; }
 	/** Voile de la Porte à la couleur choisie au Foyer ; aucune : le bleu froid du lieu. */
 	void TintVeil(const FBSMenuHearth& State);
+	/** Les vasques de ces ouvrages (« lame », « trait »…) flambent haut, puis retombent à leur taille. */
+	void Flare(const TArray<FString>& Genres);
 
 	/** Maillage d'une liste de faces : une section par matière. */
 	static void BuildMesh(UProceduralMeshComponent* Mesh, const TArray<FBSMenuHubFace>& Faces);
@@ -107,6 +109,10 @@ private:
 	/** Repli en volumes simples : flammes et braises des vasques et du foyer, redessinées à chaque image. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> Fires;
 	TArray<FBSMenuHubFire> Hearths;
+	/** Flambée en cours : feux touchés, leur hauteur de repos, et son début (Clock). */
+	TArray<int32> Flaring;
+	TArray<float> FlareRest;
+	float FlareAt = -100.f;
 	void TickFires();
 	/** Décor en maillages importés (contacts et distances pour Lumen) ; faux s'ils manquent ou datent d'un autre plan. */
 	bool RaiseDecor(const TArray<FBSMenuHubFace>& Faces);

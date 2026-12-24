@@ -43,7 +43,7 @@ namespace BSCoreMenuBridge
 	/** Le même, avec les braises et les paliers du Foyer. */
 	BESTSLAYER_API FBSMenuMasteryReport ToMenu(const FBSMetaReport& Report, const FBSSaveValue& HearthData);
 	/** Foyer du profil ; bOn faux si le jeu n'a pas de foyer.json. */
-	BESTSLAYER_API FBSMenuHearth Hearth(const FBSSaveValue& Profile, const FBSSaveValue& HearthData);
+	BESTSLAYER_API FBSMenuHearth Hearth(const FBSSaveValue& Profile, const FBSSaveValue& HearthData, const std::function<FString(const std::string&)>& HeroName = nullptr);
 	BESTSLAYER_API FBSSaveValue LaunchToSave(const FBSMenuLaunch& Launch);
 	BESTSLAYER_API FBSMenuLaunch LaunchFromSave(const FBSSaveValue& Saved);
 

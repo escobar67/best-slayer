@@ -1433,6 +1433,24 @@ FVector BSMenuHubLayout::PlinthAt(int32 Trophy)
 	return FVector(Trophy % 2 == 0 ? -4.0 : 4.0, 0, 1.7 - 4.6 * static_cast<double>(Trophy / 2));
 }
 
+int32 BSMenuHubLayout::BasinOf(const FBSMenuHubFire& Fire)
+{
+	for (int32 I = 0; I < NumBasins; ++I)
+	{
+		const FVector D = Fire.At - BasinAt(I);
+		if (D.X * D.X + D.Z * D.Z < 0.25) { return I; }
+	}
+	return -1;
+}
+
+float BSMenuHubLayout::FlareScale(float Age)
+{
+	if (Age <= 0.f || Age >= FlareS) { return 1.f; }
+	const float Up = FMath::Clamp(Age / 0.22f, 0.f, 1.f);
+	const float Down = 1.f - Age / FlareS;
+	return 1.f + 1.3f * Up * Down * Down * Down;
+}
+
 void BSMenuHubLayout::Dress(FBSMenuHubDecor& Plan, const FBSMenuHearth& State)
 {
 	using namespace BSMenuHubLayoutDetail;
@@ -1449,12 +1467,7 @@ void BSMenuHubLayout::Dress(FBSMenuHubDecor& Plan, const FBSMenuHearth& State)
 	TArray<FBSMenuHubFire> Burning;
 	for (FBSMenuHubFire Fire : Plan.Fires)
 	{
-		int32 Work = -1;
-		for (int32 I = 0; I < NumBasins; ++I)
-		{
-			const FVector D = Fire.At - BasinAt(I);
-			if (D.X * D.X + D.Z * D.Z < 0.25) { Work = I; }
-		}
+		const int32 Work = BasinOf(Fire);
 		if (Work < 0)
 		{
 			// Forge : la couleur de ce qui a fini la dernière partie

@@ -293,7 +293,7 @@ FBSMenuProfile BSCoreMenuBridge::ToMenu(const FBSProfileStore& Store, const std:
 		else if (Store.IsSuspendDamaged()) { Out.SuspendedWhy = TEXT("Fichier abîmé : perdue, comptée en abandon"); }
 	}
 	Out.Last = LaunchFromSave(Store.Get()["last_launch"]);
-	Out.Hearth = Hearth(Store.Get(), Store.HearthData());
+	Out.Hearth = Hearth(Store.Get(), Store.HearthData(), HeroName);
 	return Out;
 }
 
@@ -340,12 +340,13 @@ namespace BSCoreMenuBridgeDetail
 		return FBSMenuColor::Hex(0xCFE3E6);
 	}
 
-	FString WorkName(const std::string& Genre, const FBSSaveValue& Data)
+	/** Texte d'un ouvrage : « nom » (Trait) ou « ouvrage » (La Cible). */
+	FString WorkText(const std::string& Genre, const char* Field, const FBSSaveValue& Data)
 	{
 		const FBSSaveValue& All = Data["ouvrages"];
 		for (int32 i = 0; i < All.Num(); ++i)
 		{
-			if (All.At(i)["id"].AsText() == Genre) { return Fr(All.At(i)["ouvrage"].AsText()); }
+			if (All.At(i)["id"].AsText() == Genre) { return Fr(All.At(i)[Field].AsText()); }
 		}
 		return FString();
 	}
@@ -358,7 +359,7 @@ namespace BSCoreMenuBridgeDetail
 	}
 }
 
-FBSMenuHearth BSCoreMenuBridge::Hearth(const FBSSaveValue& Profile, const FBSSaveValue& HearthData)
+FBSMenuHearth BSCoreMenuBridge::Hearth(const FBSSaveValue& Profile, const FBSSaveValue& HearthData, const std::function<FString(const std::string&)>& HeroName)
 {
 	using namespace BSCoreMenuBridgeDetail;
 	FBSMenuHearth Out;
@@ -381,6 +382,7 @@ FBSMenuHearth BSCoreMenuBridge::Hearth(const FBSSaveValue& Profile, const FBSSav
 		Work.Have = W.Have;
 		Work.Cost = W.Cost;
 		Work.bStoked = W.bStoked;
+		Work.bWinsOnly = W.bWinsOnly;
 		Work.bChosen = Block["attise"].AsText() == W.Genre;
 		for (size_t i = 0; i < W.Pieces.size(); ++i)
 		{
@@ -412,6 +414,16 @@ FBSMenuHearth BSCoreMenuBridge::Hearth(const FBSSaveValue& Profile, const FBSSav
 		const FBSSaveValue& T = Trophies.At(i);
 		Out.Trophies.Add(FBSMenuTrophy{Fr(T["boss"].AsText()), Fr(T["nom"].AsText()), Fr(T["objet"].AsText()), Fr(T["texte"].AsText()), Block["boss"].ContainsText(T["boss"].AsText())});
 	}
+	const FBSHearthCrown Crown = BSHearth::Crown(Profile, HearthData);
+	Out.bCrown = Crown.bOpen;
+	Out.CandleTotal = Crown.Total;
+	Out.CandleHave = Crown.Have;
+	Out.CandleCost = Crown.Cost;
+	Out.Nights = Crown.Nights;
+	for (const FBSHearthCandle& C : Crown.Lit)
+	{
+		Out.Candles.Add(FBSMenuCandle{HeroName ? HeroName(C.Hero) : Fr(C.Hero), FString(TEXT("Vague ")) + FString::FromInt(C.Wave) + (C.Killer.empty() ? FString(TEXT(". Partie gagnée.")) : FString(TEXT(". Dernier coup : ")) + Fr(C.Killer) + FString(TEXT("."))), C.Killer.empty()});
+	}
 	const std::vector<std::string> Veil = BSHearth::WornColors("voile", Profile, HearthData);
 	Out.bVeil = !Veil.empty();
 	if (Out.bVeil) { Out.Veil = BSMenuHearth::ParseColor(Fr(Veil[0])); }
@@ -426,23 +438,37 @@ FBSMenuMasteryReport BSCoreMenuBridge::ToMenu(const FBSMetaReport& Report, const
 	FBSMenuHearthGain& Gain = Out.Hearth;
 	Gain.bKnown = From.bValid;
 	if (!From.bValid) { return Out; }
-	int32 Boss = 0;
-	for (const FBSHearthEmber& E : From.Embers) { Boss += E.Why == "boss" ? 1 : 0; }
-	bool bSaid = false;
+	Gain.Killer = Fr(Raised(From.KillerName));
+	Gain.WavesShort = From.WavesShort;
+	Gain.bReplayed = From.bReplayed;
+	Gain.Candles = From.Candles;
+	Gain.bNight = From.bNight;
 	for (const FBSHearthEmber& E : From.Embers)
 	{
-		FString Why;
-		if (E.Why == "chute") { Why = Fr(Raised(From.KillerName)) + TEXT(" t'a eu"); }
-		else if (E.Why == "deja_chaud") { Why = FString(TEXT("Encore ")) + Fr(From.KillerName); }
-		else if (E.Why == "victoire") { Why = TEXT("Victoire"); }
-		else if (E.Why == "record") { Why = TEXT("vague record"); }
-		else if (!bSaid) { Why = Boss > 1 ? TEXT("deux boss à terre") : TEXT("un boss à terre"); bSaid = true; }
-		Gain.Embers.Add(FBSMenuHearthEmber{WorkColor(E.Genre, HearthData), Why, WorkName(E.Genre, HearthData)});
+		Gain.Total += E.Count;
+		const bool bWax = E.Genre == "bougie";
+		const FString Work = bWax ? FString(TEXT("Bougies")) : WorkText(E.Genre, "nom", HearthData);
+		FBSMenuHearthEmber* Mine = nullptr;
+		for (FBSMenuHearthEmber& Had : Gain.Embers) { if (Had.Work == Work) { Mine = &Had; } }
+		if (Mine == nullptr)
+		{
+			Gain.Embers.Add(FBSMenuHearthEmber{WorkColor(bWax ? std::string("or") : E.Genre, HearthData), Work, 0});
+			Mine = &Gain.Embers.Last();
+		}
+		Mine->Count += E.Count;
+	}
+	struct FReason { const char* Why; const TCHAR* Text; };
+	for (const FReason& One : {FReason{"chute", TEXT("chute")}, FReason{"deja_chaud", TEXT("même chute")}, FReason{"victoire", TEXT("victoire")}, FReason{"chemin", TEXT("chemin")}, FReason{"boss", TEXT("boss")}, FReason{"record", TEXT("record")}})
+	{
+		int32 Sum = 0;
+		for (const FBSHearthEmber& E : From.Embers) { Sum += E.Why == One.Why ? E.Count : 0; }
+		if (Sum > 0) { Gain.Why = Gain.Why + (Gain.Why.IsEmpty() ? FString() : FString(Dot)) + One.Text + FString(TEXT(" ")) + FString::FromInt(Sum); }
 	}
 	for (const FBSHearthPiece& P : From.Lit)
 	{
 		Gain.Lit.Add(ToPiece(P, HearthData));
 		Gain.LitColors.Add(WorkColor(P.Genre, HearthData));
+		Gain.LitGenres.Add(Fr(P.Genre));
 	}
 	if (From.Next.IsValid())
 	{
@@ -450,7 +476,7 @@ FBSMenuMasteryReport BSCoreMenuBridge::ToMenu(const FBSMetaReport& Report, const
 		Gain.NextColor = WorkColor(From.Next.Genre, HearthData);
 		Gain.NextHave = From.NextHave;
 		Gain.NextCost = From.NextCost;
-		Gain.NextWork = WorkName(From.Next.Genre, HearthData);
+		Gain.NextWork = WorkText(From.Next.Genre, "ouvrage", HearthData);
 	}
 	return Out;
 }

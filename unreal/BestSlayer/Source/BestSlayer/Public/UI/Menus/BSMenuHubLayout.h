@@ -126,6 +126,11 @@ namespace BSMenuHubLayout
 	 * éteinte tant qu'il n'a rien reçu ; la forge garde la couleur de la dernière fin ; les bougies se rallument avec l'ensemble ;
 	 * les pièces des boss vaincus sont posées sur leur socle. Foyer éteint dans les données : rien ne change.
 	 */
+	/** Vasque où brûle ce feu ; -1 : la forge ou un feu ordinaire. */
+	BESTSLAYER_API int32 BasinOf(const FBSMenuHubFire& Fire);
+	inline constexpr float FlareS = 5.f;
+	/** Flambée d'une vasque, Age secondes après : elle monte vite, retombe lentement, finit exactement à 1. */
+	BESTSLAYER_API float FlareScale(float Age);
 	BESTSLAYER_API void Dress(FBSMenuHubDecor& Plan, const FBSMenuHearth& State);
 	/** Ce que dit la vasque ou le socle devant lequel se tient le héros (−1 : aucun) : vasques d'abord, puis socles. */
 	BESTSLAYER_API int32 SightAt(float X, float Z);

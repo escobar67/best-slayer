@@ -154,10 +154,13 @@ public:
 	/** Consigne brève au centre bas (« ONDE D'ENTRAÎNEMENT · [clic droit]… »). */
 	void ShowCue(const FString& Text, const FBSMenuColor& Tint, float Seconds);
 	/** Phrase de la Veilleuse, à côté de sa flamme : dite une fois, à l'arrivée. */
-	void Say(const FString& Text, const FBSMenuColor& Flame, float Seconds);
+	void Say(const FString& Text, const FBSMenuColor& Flame, float Seconds, float Delay = 0.f);
+	/** Au retour de partie, ce qu'elle a rallumé : les briques tombent une à une en haut de l'écran, avec leur nom (KindleS secondes). */
+	void Kindle(const FBSMenuHearthGain& Gain);
+	static constexpr float KindleS = 5.f;
 	/** Ce que dit la vasque ou le socle voisin ; vide : le héros s'est éloigné. La Veilleuse passe d'abord. */
 	void SetSight(const FString& Text, const FBSMenuColor& Tint);
-	bool IsSaying() const { return Time - SaidAt < SaidS; }
+	bool IsSaying() const { return Time >= SaidAt && Time - SaidAt < SaidS; }
 	/** La consigne s'efface tout de suite. */
 	void EndCue() { CueS = FMath::Min(CueS, Time - CueAt); }
 	/** Fait paraître et s'effacer les noms en douceur ; à appeler à chaque image une fois Labels rempli. */
@@ -172,6 +175,9 @@ private:
 	float CueS = 0.f;
 	FString SaidText;
 	FBSMenuColor SaidTint;
+	void PaintKindle(IBSMenuCanvas& C) const;
+	FBSMenuHearthGain Kindled;
+	float KindledAt = -100.f;
 	float SaidAt = -100.f;
 	float SaidS = 0.f;
 	FString SightText;

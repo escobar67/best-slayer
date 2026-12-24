@@ -760,6 +760,23 @@ void ABSMenuHubActor::TintVeil(const FBSMenuHearth& State)
 		: FLinearColor(BSMenuHubActorDetail::Look(EBSMenuHubMat::Cold).Color));
 }
 
+void ABSMenuHubActor::Flare(const TArray<FString>& Genres)
+{
+	const FBSMenuHearth Kept = BSMenuDataLoader::LoadProfile().Hearth;
+	Flaring.Reset();
+	FlareRest.Reset();
+	for (int32 I = 0; I < Hearths.Num(); ++I)
+	{
+		const int32 Work = BSMenuHubLayout::BasinOf(Hearths[I]);
+		if (Kept.Works.IsValidIndex(Work) && Genres.Contains(Kept.Works[Work].Genre))
+		{
+			Flaring.Add(I);
+			FlareRest.Add(Hearths[I].H);
+		}
+	}
+	FlareAt = Clock;
+}
+
 void ABSMenuHubActor::TickFires()
 {
 	TArray<FBSMenuHubFace> Burning;
@@ -780,6 +797,8 @@ void ABSMenuHubActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Clock += DeltaSeconds;
+	for (int32 I = 0; I < Flaring.Num(); ++I) { Hearths[Flaring[I]].H = FlareRest[I] * BSMenuHubLayout::FlareScale(Clock - FlareAt); }
+	if (Flaring.Num() > 0 && Clock - FlareAt > BSMenuHubLayout::FlareS) { Flaring.Reset(); }
 	if (bTongues)
 	{
 		TickTongues();

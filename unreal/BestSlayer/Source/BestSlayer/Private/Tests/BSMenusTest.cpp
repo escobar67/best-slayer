@@ -2933,10 +2933,12 @@ namespace BSMenusHearthUtil
 			const bool bWon = Wins > 0 && I % Wins == Wins - 1;
 			FBSSaveValue Run = FBSSaveValue::Object();
 			Run.Set("result", bWon ? "won" : "lost");
-			Run.Set("wave", bWon ? 8 : 2 + I % 5);
+			Run.Set("wave", bWon ? (Games > 300 ? 20 : 8) : 2 + I % 5);
+			Run.Set("hero", I % 2 == 0 ? "breche" : "severe");
+			Run.Set("seed", static_cast<int64>(1000 + I));
 			Run.Set("killer", bWon ? "" : Foes[I % 7]);
 			Run.Set("bosses", bWon || I % 6 == 5 ? Fallen[(I / 6) % 3] : "");
-			Run.Set("banc", bWon ? I / 12 : 0);
+			Run.Set("banc", bWon ? FMath::Min(I / 12, 12) : 0);
 			const FBSHearthReport R = BSHearth::Apply(Out, Run, Data());
 			if (Last != nullptr) { Last->Hearth = R; }
 		}
@@ -2951,7 +2953,7 @@ namespace BSMenusHearthUtil
 		S.PointerMove(FBSMenuPoint{At.X + 1.f, At.Y + 1.f});
 		S.PointerMove(At);
 	}
-	inline FBSMenuHearth State(int32 Games, int32 Wins) { return BSCoreMenuBridge::Hearth(Played(Games, Wins), Data()); }
+	inline FBSMenuHearth State(int32 Games, int32 Wins) { return BSCoreMenuBridge::Hearth(Played(Games, Wins), Data(), [](const std::string& Id) { return Id == "breche" ? FString(TEXT("Brèche")) : FString(TEXT("Sévère")); }); }
 }
 
 BS_TEST(FBSMenusHearthTest, "BestSlayer.Menus.Foyer")
@@ -2960,7 +2962,8 @@ BS_TEST(FBSMenusHearthTest, "BestSlayer.Menus.Foyer")
 	using namespace BSMenusHearthUtil;
 	struct FCase { const char* Name; int32 Games; int32 Wins; const TCHAR* Focus; };
 	const FCase Cases[] = {{"foyer_neuf", 0, 0, TEXT("work:1")}, {"foyer_14_parties", 14, 0, TEXT("brick:0:0")}, {"foyer_page", 60, 9, TEXT("brick:0:4")}, {"foyer_trophee", 60, 9, TEXT("brick:6:8")},
-		{"foyer_lueur", 60, 9, TEXT("brick:1:4")}, {"foyer_ouvrage", 60, 9, TEXT("work:4")}, {"foyer_banc", 60, 9, TEXT("work:6")}};
+		{"foyer_lueur", 60, 9, TEXT("brick:1:4")}, {"foyer_ouvrage", 60, 9, TEXT("work:4")}, {"foyer_banc", 60, 9, TEXT("work:6")},
+		{"foyer_bougies", 320, 5, TEXT("candle:2")}};
 	for (const FCase& One : Cases)
 	{
 		for (const float W : {1440.f, 1920.f, 2520.f})
@@ -2975,9 +2978,9 @@ BS_TEST(FBSMenusHearthTest, "BestSlayer.Menus.Foyer")
 		}
 	}
 	// Tous les textes tiennent : chaque brique ouverte ou non, à la largeur la plus étroite
-	for (const int32 Games : {14, 260})
+	for (const int32 Games : {14, 260, 320})
 	{
-		FBSMenuHearthScreen All(Full(), State(Games, Games > 100 ? 2 : 0));
+		FBSMenuHearthScreen All(Full(), State(Games, Games > 300 ? 5 : (Games > 100 ? 2 : 0)));
 		All.Resize(1440.f);
 		for (const FBSMenuItem& It : TArray<FBSMenuItem>(All.GetPage().Items))
 		{
@@ -3013,6 +3016,53 @@ BS_TEST(FBSMenusHearthTest, "BestSlayer.Menus.Foyer")
 	Cold.Resize(1920.f);
 	Hover(Cold, TEXT("brick:0:4"));
 	Wait(Cold, 0.4f);
+	Hover(Cold, TEXT("work:5"));
+	Wait(Cold, 0.4f);
+	BS_FALSE("la Couronne ne s'attise pas : seules les victoires la chauffent", ShowsText(Cold, TEXT("Attise")));
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		FBSMenuHearthScreen Names(Full(), State(14, 0));
+		Names.Resize(W);
+		Hover(Names, TEXT("close"));
+		Wait(Names, 0.6f);
+		FRecorder R(W);
+		Names.Paint(R);
+		FString Ink;
+		for (const FRecorder::FLine& L : R.Lines) { Ink += L.Text + FString(TEXT(" ")); }
+		for (const FBSMenuHearthWork& Work : State(14, 0).Works)
+		{
+			for (const FBSMenuHearthPiece& P : Work.Pieces)
+			{
+				if (P.bOwned) { continue; }
+				BS_TRUE("le nom du prochain palier est écrit sur sa brique", Ink.Contains(P.Name));
+				break;
+			}
+		}
+		BS_TRUE("les signes sont expliqués", Ink.Contains(TEXT("Mutateur")) && Ink.Contains(TEXT("Pièce de boss")));
+	}
+	// À la manette : du pied d'un ouvrage à sa brique suivante, qui s'attise sans redescendre, puis le conduit d'à côté
+	FBSMenuHearthScreen Pad(Full(), State(14, 0));
+	Pad.Env.bPad = true;
+	Pad.Resize(1920.f);
+	Wait(Pad, 0.4f);
+	Hover(Pad, TEXT("work:1"));
+	Pad.Input(EBSMenuInput::Up);
+	BS_TRUE("la croix monte dans le conduit", Pad.GetPage().FocusId().StartsWith(TEXT("brick:1:")));
+	for (int32 I = 0; I < 12 && !(Pad.Events.Num() > 0 && Pad.Events[0].Id == FString(TEXT("stoke"))); ++I)
+	{
+		Pad.Input(EBSMenuInput::Up);
+		Pad.Events.Reset();
+		Pad.Input(EBSMenuInput::Accept);
+	}
+	BS_TRUE("une brique froide s'attise avec A", Pad.Events.Num() > 0 && Pad.Events[0].Id == FString(TEXT("stoke")) && Pad.Events[0].Arg == FString(TEXT("trait")));
+	Pad.Input(EBSMenuInput::Right);
+	BS_TRUE("la croix passe au conduit voisin", Pad.GetPage().FocusId().StartsWith(TEXT("brick:2:")));
+	// Tout est rallumé : les bougies portent la partie qui les a allumées
+	const FBSMenuHearth Crown = State(320, 5);
+	Hover(Cold, TEXT("brick:0:4"));
+	Wait(Cold, 0.4f);
+	BS_TRUE("les bougies sont là", Crown.bCrown && Crown.CandleTotal == 24 && (Crown.Candles.Num() > 0 || Crown.Nights > 0));
+	BS_FALSE("et pas avant", State(14, 0).bCrown);
 	BS_TRUE("un palier lointain garde son secret", ShowsText(Cold, TEXT("Encore froid")) && !ShowsText(Cold, TEXT("inventaire")));
 	BS_PASS;
 }
@@ -3029,8 +3079,10 @@ BS_TEST(FBSMenusHearthGainTest, "BestSlayer.Menus.Foyer.FinDePartie")
 		Played(One.Games, One.Wins, &Report);
 		FBSMenuEndRun Run = End(One.bWon);
 		const FBSMenuMasteryReport Told = BSCoreMenuBridge::ToMenu(Report, Data());
-		BS_TRUE("braises dites avec leur raison", Told.Hearth.bKnown && Told.Hearth.Embers.Num() > 0 && !Told.Hearth.Embers[0].Why.IsEmpty() && !Told.Hearth.Next.Name.IsEmpty());
+		BS_TRUE("braises dites avec leur raison", Told.Hearth.bKnown && !Told.Hearth.Next.Name.IsEmpty() && (Told.Hearth.WavesShort > 0 ? Told.Hearth.Embers.Num() == 0 : Told.Hearth.Embers.Num() > 0 && Told.Hearth.Total > 0 && !Told.Hearth.Why.IsEmpty()));
 		Run.Mastery.Hearth = Told.Hearth;
+		Run.Cause = One.bWon ? FString() : FString(TEXT("Plus aucune vie"));
+		if (One.bWon) { Run.Mastery.Unlocked.Add(TEXT("Cape de l'Aube")); }
 		for (const float W : {1440.f, 1920.f, 2520.f})
 		{
 			FBSMenuEnd Screen(Slice(), Run);
@@ -3038,7 +3090,19 @@ BS_TEST(FBSMenusHearthGainTest, "BestSlayer.Menus.Foyer.FinDePartie")
 			Wait(Screen, 5.f);
 			const std::string Name = std::string(One.Name) + (W < 1500.f ? "_4_3" : (W > 2000.f ? "_21_9" : ""));
 			BS_TRUE("fin lisible", PaintFlaws(Screen, Name.c_str(), W).IsEmpty());
-			BS_TRUE("le prochain palier est annoncé", ShowsText(Screen, TEXT("Bientôt : ")));
+			BS_TRUE("le prochain palier est annoncé, ou ce qu'il faut tenir", ShowsText(Screen, Told.Hearth.WavesShort > 0 ? TEXT("La prochaine fois, tiens") : TEXT("Bientôt : ")));
+			if (One.bWon) { BS_TRUE("le déblocage de maîtrise reste visible à côté du Foyer", ShowsText(Screen, TEXT("Cape de l'Aube")) || ShowsText(Screen, TEXT("Cape de l’Aube"))); }
+			int32 Knocks = 0;
+			for (const EBSMenuSound Heard : Screen.Sounds) { Knocks += Heard == EBSMenuSound::Kindle ? 1 : 0; }
+			BS_EQ("le marteau sonne quand un palier s'ouvre, une fois", Knocks, Told.Hearth.Lit.Num() > 0 ? 1 : 0);
+			if (!One.bWon)
+			{
+				FRecorder R(W);
+				Screen.Paint(R);
+				int32 Causes = 0;
+				for (const FRecorder::FLine& L : R.Lines) { Causes += L.Text.Contains(TEXT("t'a eu")) || L.Text.Contains(TEXT("Plus aucune vie")) ? 1 : 0; }
+				BS_EQ("une seule cause de défaite à l'écran", Causes, 1);
+			}
 		}
 	}
 	BS_PASS;
@@ -3128,6 +3192,34 @@ BS_TEST(FBSMenusHearthHubTest, "BestSlayer.Menus.Foyer.Parvis")
 			}
 		}
 	}
+	// Retour de partie : la brique tombe avec son nom, la vasque flambe, puis la Veilleuse parle
+	FBSMetaReport Fresh;
+	Played(18, 9, &Fresh);
+	const FBSMenuHearthGain Won = BSCoreMenuBridge::ToMenu(Fresh, Data()).Hearth;
+	BS_TRUE("cette partie rallume quelque chose", Won.Lit.Num() > 1 && Won.LitGenres.Num() == Won.Lit.Num());
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		FBSMenuHubOverlay Back(Slice());
+		Back.Time = 30.f;
+		Back.Kindle(Won);
+		Back.Say(TEXT("Une phrase."), FBSMenuColor::Hex(0xD8493A), 8.f, FBSMenuHubOverlay::KindleS);
+		for (const float Age : {0.1f, 0.6f, 2.f})
+		{
+			Back.Time = 30.f + Age;
+			FRecorder R(W);
+			Back.Paint(R);
+			if (Age > 1.f && W < 2000.f && W > 1500.f) { R.Save("hub_palier_ouvert"); }
+			BS_TRUE("lisible pendant la chute", Flaws(R).IsEmpty());
+			bool bSpeaks = false;
+			bool bNamed = false;
+			for (const FRecorder::FLine& L : R.Lines) { bSpeaks |= L.Text.Contains(TEXT("Une phrase")); bNamed |= L.Text.Contains(Won.Lit[0].Name); }
+			BS_FALSE("la Veilleuse attend son tour", bSpeaks);
+			BS_TRUE("le palier est nommé", bNamed || Age < 0.5f);
+		}
+		Back.Time = 30.f + FBSMenuHubOverlay::KindleS + 1.f;
+		BS_TRUE("puis elle parle", Back.IsSaying());
+	}
+	BS_TRUE("la vasque monte puis revient à sa taille", BSMenuHubLayout::FlareScale(0.4f) > 1.8f && BSMenuHubLayout::FlareScale(0.f) == 1.f && BSMenuHubLayout::FlareScale(BSMenuHubLayout::FlareS) == 1.f);
 	// Toutes les phrases de la Veilleuse tiennent
 	const FBSSaveValue& All = Data()["paroles"];
 	int32 Said = 0;

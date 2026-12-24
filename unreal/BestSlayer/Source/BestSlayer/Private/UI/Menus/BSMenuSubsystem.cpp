@@ -857,6 +857,7 @@ void UBSMenuSubsystem::OpenEnd(bool bWon, const FString& Cause)
 	End.bHost = Net.bHost;
 	// La partie vient d'être comptée, à l'annonce de sa fin ; la partie courte, elle, ne compte pas
 	if (const UBSProfileSubsystem* Mine = UBSProfileSubsystem::Get(); Mine != nullptr && IsFullGame()) { End.Mastery = BSCoreMenuBridge::ToMenu(Mine->GetStore().GetLastReport(), Mine->GetStore().HearthData()); }
+	bFreshGain = End.Mastery.Hearth.bKnown;
 	Push(EBSMenuScreenKind::End, MakeShared<FBSMenuEnd>(Catalog, End));
 }
 
@@ -1550,6 +1551,7 @@ void UBSMenuSubsystem::PlaySound(EBSMenuSound Sound)
 	case EBSMenuSound::HeroLock: Name = TEXT("hero_lock"); break;
 	case EBSMenuSound::Mode: Name = TEXT("menu_mode_pick"); break;
 	case EBSMenuSound::Victory: Name = TEXT("victory"); break;
+	case EBSMenuSound::Kindle: Name = TEXT("foyer.palier"); break;
 	}
 	UBSAudioSubsystem::Cue(this, FString(Name), FVector::ZeroVector, FString(), false, false);
 }
@@ -1751,7 +1753,18 @@ void UBSMenuSubsystem::TickHub()
 	if (!bVeiled && !bHubGreeted && Stack.Num() == 0)
 	{
 		bHubGreeted = true;
-		Overlay->Say(Profile.Hearth.Line, Profile.Hearth.Flame, 8.f);
+		// Ce que la partie a rallumé d'abord, une seule fois ; la phrase vient après
+		const UBSProfileSubsystem* Mine = UBSProfileSubsystem::Get();
+		const FBSMenuHearthGain Gain = Mine != nullptr && bFreshGain ? BSCoreMenuBridge::ToMenu(Mine->GetStore().GetLastReport(), Mine->GetStore().HearthData()).Hearth : FBSMenuHearthGain();
+		bFreshGain = false;
+		const bool bLit = Gain.bKnown && Gain.Lit.Num() > 0;
+		if (bLit)
+		{
+			Overlay->Kindle(Gain);
+			Hub->Flare(Gain.LitGenres);
+			PlaySound(EBSMenuSound::Kindle);
+		}
+		Overlay->Say(Profile.Hearth.Line, Profile.Hearth.Flame, 8.f, bLit ? FBSMenuHubOverlay::KindleS : 0.f);
 	}
 	const int32 Sight = Near < 0 && Stack.Num() == 0 ? BSMenuHubLayout::SightAt(static_cast<float>(At.X), static_cast<float>(At.Y)) : -1;
 	Overlay->SetSight(BSMenuHubLayout::SightText(Sight, Profile.Hearth), BSMenuHubLayout::SightTint(Sight, Profile.Hearth));

@@ -329,6 +329,14 @@ FBSMenuMasteryView BSMenuEndModel::Mastery(const FBSMenuCatalog& Catalog, const 
 	return V;
 }
 
+FString BSMenuEndModel::Cause(const FBSMenuEndRun& Run)
+{
+	if (Run.bWon) { return FString(); }
+	// « Plus aucune vie » (BSMatchPlay::ReasonText) ne dit rien de plus que le nom du tueur
+	const bool bFell = Run.Cause.IsEmpty() || Run.Cause == FString(TEXT("Plus aucune vie"));
+	return bFell && !Run.Mastery.Hearth.Killer.IsEmpty() ? Run.Mastery.Hearth.Killer + FString(TEXT(" t'a eu")) : Run.Cause;
+}
+
 float BSMenuEndModel::Slam(float T, float Start, float Duration, float From)
 {
 	if (Duration <= 0.f || T >= Start + Duration)
@@ -416,6 +424,12 @@ void FBSMenuEnd::OnTick(float)
 		{
 			Sound(Run.bWon ? EBSMenuSound::Victory : EBSMenuSound::Open);
 		}
+	}
+	// La brique tombe : le coup de marteau et la flamme, avec l'image
+	if (!bKindled && Time >= E.PmAt + 0.18f * E.PmS && Run.Mastery.Hearth.Lit.Num() > 0)
+	{
+		bKindled = true;
+		Sound(EBSMenuSound::Kindle);
 	}
 	// Verrou : au moins LockS, puis QuietS sans aucun appui, jamais plus de LockMaxS
 	if (!bReady && Time >= E.LockS && (Time >= E.LockMaxS || LastPress < 0.f || Time - LastPress >= E.QuietS))
@@ -547,9 +561,10 @@ void FBSMenuEnd::PaintHead(IBSMenuCanvas& C) const
 	}
 	C.Gradient({Left, 214.f, LeftW, 2.f}, true, {{0.f, Run.bWon ? Gold : Red}, {1.f, (Run.bWon ? Gold : Red).WithA(0.f)}});
 	float Y = 252.f;
-	if (!Run.bWon && !Run.Cause.IsEmpty())
+	const FString Cause = BSMenuEndModel::Cause(Run);
+	if (!Cause.IsEmpty())
 	{
-		C.Text(Left, Y, Run.Cause, BSMenuDraw::Strong(24.f, FBSMenuColor{0.96f, 0.42f, 0.34f, 1.f}));
+		C.Text(Left, Y, Cause, BSMenuDraw::Strong(24.f, FBSMenuColor{0.96f, 0.42f, 0.34f, 1.f}));
 		Y += 34.f;
 	}
 	C.TextFit(Left, Y, 900.f, BSMenuEndModel::Subtitle(Texts, Run, H != nullptr ? H->Name : FString()), BSMenuDraw::Body(22.f));
@@ -650,10 +665,12 @@ void FBSMenuEnd::PaintRight(IBSMenuCanvas& C) const
 	const float BarsH = Rows.Num() > 0 ? 40.f + RowH * static_cast<float>(Rows.Num()) : 0.f;
 	// Le bandeau du Foyer occupe le bas de la colonne : deux objets au plus au-dessus de lui
 	const bool bHearth = Run.Mastery.Hearth.bKnown;
-	const float Floor = bHearth ? 1028.f - BSMenuHearth::GainH : 926.f;
-	const int32 ShownItems = bDetails ? (bHearth ? 0 : FMath::Min(Items.Num(), 2)) : FMath::Min(Items.Num(), bHearth ? 2 : Items.Num());
-	const float ItemsH = ShownItems > 0 ? 30.f + (ItemH + 10.f) * static_cast<float>(ShownItems) : 0.f;
 	const bool bUnlock = Run.Mastery.Unlocked.Num() > 0;
+	const float UnlockH = bUnlock ? 70.f : 0.f;
+	const float Floor = bHearth ? 1028.f - UnlockH - BSMenuHearth::GainH : 926.f;
+	const int32 Most = bHearth && bUnlock ? 1 : 2;
+	const int32 ShownItems = bDetails ? (bHearth ? 0 : FMath::Min(Items.Num(), 2)) : FMath::Min(Items.Num(), bHearth ? Most : Items.Num());
+	const float ItemsH = ShownItems > 0 ? 30.f + (ItemH + 10.f) * static_cast<float>(ShownItems) : 0.f;
 	float Y = (bHearth ? Floor - 24.f : Floor) - BarsH - (ShownItems > 0 ? ItemsH + 36.f : 0.f);
 	if (ShownItems > 0)
 	{
@@ -705,7 +722,8 @@ void FBSMenuEnd::PaintRight(IBSMenuCanvas& C) const
 		const float Rise = Step(E.PmAt, E.PmS);
 		BSMenuHearth::PaintGain(C, {X, Floor, RightW, BSMenuHearth::GainH}, Run.Mastery.Hearth, Rise, Env.bReduceMotion ? 0.f : Time);
 	}
-	else if (bUnlock)
+	// Un déblocage de maîtrise garde sa ligne, Foyer ou non
+	if (bUnlock)
 	{
 		FString Names;
 		for (const FString& N : Run.Mastery.Unlocked)
