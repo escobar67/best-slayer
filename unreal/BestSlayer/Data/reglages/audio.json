@@ -26,19 +26,19 @@
 	"_doc": "Ripostes de boss : sons prêtés en attendant les leurs (production, notes du lot boss).",
 	"events": {
 		"bos_contremaitre_windup_purge": {
-			"volume_db": -8.0,
+			"volume_db": -6.0,
 			"bus": "Effets",
 			"priority": 2,
 			"files": [
-				"bos_contremaitre_windup_furnace_1.wav"
+				"porte_grincement_1.wav"
 			]
 		},
 		"bos_contremaitre_attack_purge": {
-			"volume_db": -5.0,
+			"volume_db": -6.0,
 			"bus": "Effets",
 			"priority": 2,
 			"files": [
-				"bos_contremaitre_attack_furnace_1.wav"
+				"porte_coup_1.wav"
 			]
 		},
 		"bos_contremaitre_windup_exhaust": {
