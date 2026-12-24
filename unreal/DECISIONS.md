@@ -343,7 +343,7 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-49. Le corps accompagne les ultimes de Sévère et de Demain-9** (il se tend à la préparation, s'écrase au lâcher).
 - **FX-50. Impacts élémentaires : feu, foudre et Faille à la même taille** (`vfx_aaa.json > flip.effects`).
 - **FX-51. L'onde de Brèche est un mur de dalles qui avance** (`BrecheWave`). Plus aucun croissant : trois rangs de pierre, une arête d'améthyste une dalle sur deux.
-- **FX-52. Le secteur d'un boss se lit par ses deux côtés** (`BossSector`). Dalles serrées de la pointe au bout, flammèches tirées depuis la pointe, rien ne vole hors du secteur.
+- **FX-52. Le coup du Tank se lit par ses deux côtés** (`BossSector`, employé par lui seul). Dalles serrées de la pointe au bout, flammèches tirées depuis la pointe, rien ne vole hors du secteur.
 - **FX-53. Aucun bout coupé droit.** Lances et traînées finissent en pointe des deux côtés ; le laser s'éteint avant l'impact et sa boule s'étale au-dessus du sol. Gaine large du laser à 36 % (65 % avant), largeur qui frappe inchangée.
 - **FX-54. Un ennemi de chair éclate en gros morceaux rouge sombre** emportés par le dernier coup, qui retombent. Plus de gouttes ni de filets clairs.
 - **FX-55. L'ultime de Demain-9 a deux temps** : une aiguille géante tombe du ciel, puis le sol se lève en rayons jusqu'au bord exact ; l'aiguille reste en éclats suspendus.
@@ -363,12 +363,19 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-69. Plus de croissant d'améthyste sur les remparts de Brèche ni au-dessus de Sévère.** L'améthyste est portée par les dalles, la Vague part en langues de feu.
 - **FX-70. Limaille de l'aimant en acier opaque** (`MagnetLines`, maillage plein) ; seule la tranche rougit en arrivant.
 - **FX-71. Atterrissage piqué : la dalle éclate depuis la lame**, pierres plus hautes vers le bord ; les éclats clairs restent sur le rayon qui touche.
-- **FX-72. Secteur de boss et coup du Tank : les deux côtés restent rouges tant que la pierre est debout**, dalles basses au centre, moins de gravats.
+- **FX-72. Coup du Tank : les deux côtés restent rouges tant que la pierre est debout**, dalles basses au centre, moins de gravats.
 - **FX-73. Brèche : le sol suit le coup.** Balayage, coup porté et Citadelle lèvent des dalles depuis la dalle ; l'arête de charge est brisée en quatre éclats. Plus aucun croissant lisse.
 - **FX-74. Tempête du Fantassin : moitié moins de lances, un seul souffle, brume réduite de 60 %.** Les ennemis touchés restent visibles.
 - **FX-75. Demain-9 : le talon du coup final reste au-dessus du sol, les aiguilles du piqué sont plantées** et fendent la pierre.
 - **FX-76. La Fonte du Recycleur et le four du Contremaître restent orange** (`SignatureFor`, matière « fonte » comme Godot). Griffes, pilon, masse et pinces restent rouges. Précise FX-44. Test `BestSlayer.Vfx.Boss.MeltStaysOrange`.
 - **FX-77. Une pierre du héros n'efface jamais une pierre ennemie.** Budget plein, on retire d'abord celle du héros la plus proche de sa fin. Test `BestSlayer.Vfx.Sim.FoeStonesStay`.
+- **FX-78. Pierres allégées au loin** (`SeenSmall`). Vue à plus de treize fois sa taille, une pierre garde ses coins et sa hauteur mais perd sa cassure : 10 triangles au lieu de 18. Au pic, depuis la caméra de jeu : onde de boss 4770 puis 2650, disque de boss 1260 puis 724, disque de Brèche 2358 puis 1838. Aucune mesure en ms avant le PC. Test `BestSlayer.Vfx.Sim.FarStonesAreLight`.
+- **FX-79. Objets : acier bleui, plus d'étoile blanche.** Couleurs plus sombres, cœur sans blanc ; en foule, un objet n'a plus d'éclair. Les étincelles de tout le jeu naissent à la couleur du coup (moitié moins de blanc).
+- **FX-80. Danger annoncé près du héros : éclairs et poussière des coups baissent de 40 %**, comme les lames (`BladeCalm`). La zone et les corps passent devant.
+- **FX-81. Au moment du coup, la zone reste cassée** : quartiers et baies ne se referment plus. Précise FX-57. La limite exacte ne change pas.
+- **FX-82. Aucune pierre du Tank, de l'onde de Brèche ni de l'ultime de Demain-9 à plus de 15 cm de la forme qui frappe, pointe comprise** (`FBSVfxKeepIn`). Précise FX-55. Test `BestSlayer.Vfx.Zone.StonesStayInside`.
+- **FX-83. Option photosensible : le souffle des zones garde un quart de son amplitude** (paramètre `Breath` de `M_DangerZone`).
+- **FX-84. Limaille de l'aimant presque noire**, tranche rouge dans le dernier cinquième de la course seulement. Précise FX-70.
 
 ## 8. PvP Débordement
 

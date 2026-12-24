@@ -95,6 +95,23 @@ namespace BSVfxMath
 		return F.IsNearlyZero() ? Fallback : F;
 	}
 
+	float ConeGap(const FVector& Feet, const FVector& Fwd, float ReachCm, float HalfDeg, const FVector& Point)
+	{
+		const FVector Rel(Point.X - Feet.X, Point.Y - Feet.Y, 0.0);
+		const FVector D = Flat(Fwd);
+		const float X = static_cast<float>(FVector::DotProduct(Rel, D));
+		const float Y = static_cast<float>(FMath::Abs(Rel.X * D.Y - Rel.Y * D.X));
+		const float Half = FMath::DegreesToRadians(HalfDeg);
+		if (X >= static_cast<float>(Rel.Size()) * FMath::Cos(Half))
+		{
+			return FMath::Max(static_cast<float>(Rel.Size()) - ReachCm, 0.f);
+		}
+		// Hors de l'ouverture : le plus près est sur le bord droit du cône
+		const float Along = FMath::Clamp(X * FMath::Cos(Half) + Y * FMath::Sin(Half), 0.f, ReachCm);
+		const float Dx = X - Along * FMath::Cos(Half), Dy = Y - Along * FMath::Sin(Half);
+		return FMath::Sqrt(Dx * Dx + Dy * Dy);
+	}
+
 	FVector Yaw(const FVector& Dir, float Deg)
 	{
 		const float R = FMath::DegreesToRadians(Deg);
