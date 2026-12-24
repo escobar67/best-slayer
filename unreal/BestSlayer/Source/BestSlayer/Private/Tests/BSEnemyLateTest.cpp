@@ -11,6 +11,7 @@
 #include "Enemies/BSLateAttack.h"
 #include "Enemies/Elites/BSEliteRules.h"
 #include "Hero/Common/BSFlatJson.h"
+#include "Progression/BSGameRng.h"
 #include <random>
 #include <set>
 
@@ -644,6 +645,16 @@ BS_TEST(FBSNewAffixesTest, "BestSlayer.EnemiesLate.NewAffixes")
 		const FBSEliteBody A = BSEliteRules::ApplyBody(Base, FBSEliteTypeMods(), Worn, T), B = BSEliteRules::ApplyBody(Base, FBSEliteTypeMods(), None, T);
 		BS_TRUE("aucun pourcentage caché", A.Health == B.Health && A.Damage == B.Damage && A.Speed == B.Speed && A.Armor == B.Armor);
 	}
+	// Un Volant ne reçoit jamais Permutant : deux Volants ne peuvent presque jamais échanger leur place
+	FBSGameRng Rng(5);
+	const uint64 Seeded = Rng.GetState();
+	const FBSEliteAffixPair Flyer = BSEliteRules::ResolveAffixes(BSEliteRules::Swapping, TEXT(""), T.Affixes, &Rng, TEXT("volant"));
+	BS_TRUE("Volant : le suivant de la liste, un seul affixe", !Flyer.First.IsEmpty() && Flyer.First != BSEliteRules::Swapping && Flyer.Second.IsEmpty());
+	BS_TRUE("sans tirage : l'aléatoire des vagues ne bouge pas", Rng.GetState() == Seeded);
+	const FBSEliteAffixPair Two = BSEliteRules::ResolveAffixes(Flyer.First, BSEliteRules::Swapping, T.Affixes, &Rng, TEXT("volant"));
+	BS_TRUE("second affixe aussi, jamais en double", !Two.Second.IsEmpty() && Two.Second != BSEliteRules::Swapping && Two.Second != Two.First);
+	const FBSEliteAffixPair Walker = BSEliteRules::ResolveAffixes(BSEliteRules::Swapping, TEXT(""), T.Affixes, &Rng, TEXT("faucheur"));
+	BS_TRUE("les autres types le gardent", Walker.First == BSEliteRules::Swapping);
 	FBSEliteSwapCount Swap;
 	int32 Swaps = 0;
 	for (int32 N = 0; N < 20; ++N) { Swaps += Swap.Hit(T.Affixes, N * 0.4) ? 1 : 0; }

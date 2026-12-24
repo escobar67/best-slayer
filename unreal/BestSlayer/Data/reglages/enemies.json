@@ -198,6 +198,7 @@
 		"affixes": {
 			"permutant": {
 				"label": "Permutant",
+				"not_for": ["volant"],
 				"hits": 4,
 				"window": 2.5,
 				"cooldown": 5.0,

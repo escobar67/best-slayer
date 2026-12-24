@@ -36,6 +36,24 @@ FString FBSEliteAffixes::LabelOf(const FString& Id) const
 	return Id;
 }
 
+FString FBSEliteAffixes::FitFor(const FString& Id, const FString& TypeId, const FString& Taken) const
+{
+	int32 At = 0;
+	while (At < Ids.Num() && Ids[At] != Id)
+	{
+		++At;
+	}
+	for (int32 Step = 0; At < Ids.Num() && Step < Ids.Num(); ++Step)
+	{
+		const FString& Next = Ids[(At + Step) % Ids.Num()];
+		if (Next != Taken && Fits(Next, TypeId))
+		{
+			return Next;
+		}
+	}
+	return FString();
+}
+
 bool FBSEliteTables::Build(const FBSFlatJson& Enemies, FBSEliteTables& Out, TArray<FString>& OutErrors)
 {
 	Out = FBSEliteTables();
@@ -57,6 +75,10 @@ bool FBSEliteTables::Build(const FBSFlatJson& Enemies, FBSEliteTables& Out, TArr
 	for (const FString& Id : A.Ids)
 	{
 		A.Labels.Add(Enemies.TextOr(FBSFlatJson::Key(FBSFlatJson::Key(AffixRoot, Id), TEXT("label")), Id));
+		for (const FString& TypeId : Enemies.Texts(FBSFlatJson::Key(FBSFlatJson::Key(AffixRoot, Id), TEXT("not_for"))))
+		{
+			A.Barred.Add(Id + TEXT("/") + TypeId);
+		}
 	}
 	const FString FastKey = FBSFlatJson::Key(AffixRoot, FString(BSEliteRules::Fast));
 	A.FastSpeedMult = EliteNumber(Enemies, FastKey, TEXT("speed_mult"), 1.35);
@@ -134,7 +156,7 @@ FBSEliteTypeMods FBSEliteTables::ModsOf(const FString& TypeId) const
 	return None;
 }
 
-FBSEliteAffixPair BSEliteRules::ResolveAffixes(const FString& Affix, const FString& Affix2, const FBSEliteAffixes& Known, FBSGameRng* Spawns)
+FBSEliteAffixPair BSEliteRules::ResolveAffixes(const FString& Affix, const FString& Affix2, const FBSEliteAffixes& Known, FBSGameRng* Spawns, const FString& TypeId)
 {
 	FBSEliteAffixPair Worn;
 	if (Known.Has(Affix))
@@ -145,9 +167,11 @@ FBSEliteAffixPair BSEliteRules::ResolveAffixes(const FString& Affix, const FStri
 	{
 		Worn.First = Known.Ids[Spawns->PickIndex(Known.Ids.Num())];
 	}
-	if (!Worn.First.IsEmpty() && Affix2 != Worn.First && Known.Has(Affix2))
+	const FString Asked = Worn.First;
+	Worn.First = Known.FitFor(Asked, TypeId, FString());
+	if (!Worn.First.IsEmpty() && Affix2 != Asked && Known.Has(Affix2))
 	{
-		Worn.Second = Affix2;
+		Worn.Second = Known.FitFor(Affix2, TypeId, Worn.First);
 	}
 	return Worn;
 }

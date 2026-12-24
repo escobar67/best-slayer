@@ -76,7 +76,7 @@ bool UBSEliteComponent::Promote(FName TypeId, int32 AISeed, FBSEnemyData& Data, 
 	Mods = Tables.ModsOf(TypeId.ToString());
 	// Les vagues donnent toujours un affixe ; sinon (entraînement, tests) il vient de la graine de cet ennemi
 	FBSGameRng Fallback(static_cast<uint64>(AISeed));
-	Worn = BSEliteRules::ResolveAffixes(Affix, Affix2, Tables.Affixes, &Fallback);
+	Worn = BSEliteRules::ResolveAffixes(Affix, Affix2, Tables.Affixes, &Fallback, TypeId.ToString());
 	Affix = Worn.First;
 	Affix2 = Worn.Second;
 

@@ -45,6 +45,8 @@ struct BESTSLAYER_API FBSEliteAffixes
 	/** Identifiants triés, et leurs libellés (même ordre). */
 	TArray<FString> Ids;
 	TArray<FString> Labels;
+	/** Types qui ne portent pas un affixe : « affixe/type » (elite.affixes.<id>.not_for). */
+	TArray<FString> Barred;
 	double FastSpeedMult = 1.35;
 	double FastPrepMult = 0.85;
 	double ArmorBonus = 50.0;
@@ -71,6 +73,9 @@ struct BESTSLAYER_API FBSEliteAffixes
 
 	bool Has(const FString& Id) const { return Ids.Contains(Id); }
 	FString LabelOf(const FString& Id) const;
+	bool Fits(const FString& Id, const FString& TypeId) const { return !Barred.Contains(Id + TEXT("/") + TypeId); }
+	/** Id s'il va à ce type, sinon le suivant de la liste qui lui va et n'est pas Taken ; sans tirage, donc le même partout. */
+	FString FitFor(const FString& Id, const FString& TypeId, const FString& Taken) const;
 };
 
 /** Modificateurs propres à un type (types.<id>.elite_mods) ; 1 par défaut. */
@@ -165,9 +170,10 @@ namespace BSEliteRules
 
 	/**
 	 * Un affixe exactement : celui donné par les vagues s'il est connu, sinon un tirage uniforme dans « spawns » (Spawns nul :
-	 * aucun). Le second est gardé s'il est connu et différent du premier.
+	 * aucun). Le second est gardé s'il est connu et différent du premier. Un affixe interdit à TypeId cède la place au suivant.
 	 */
-	BESTSLAYER_API FBSEliteAffixPair ResolveAffixes(const FString& Affix, const FString& Affix2, const FBSEliteAffixes& Known, FBSGameRng* Spawns);
+	BESTSLAYER_API FBSEliteAffixPair ResolveAffixes(const FString& Affix, const FString& Affix2, const FBSEliteAffixes& Known, FBSGameRng* Spawns,
+		const FString& TypeId = FString());
 
 	/** F3 : valeurs de l'Élite à partir de celles du type (vague déjà comprise). */
 	BESTSLAYER_API FBSEliteBody ApplyBody(const FBSEliteBody& Base, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
