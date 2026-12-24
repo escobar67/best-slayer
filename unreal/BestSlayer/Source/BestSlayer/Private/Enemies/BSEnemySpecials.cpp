@@ -113,17 +113,16 @@ void ABSFissureur::PerformLate(const FBSEnemyIntent& Intent)
 	TArray<FBSLateAlly> Allies;
 	TArray<ABSEnemyBase*> Actors;
 	GatherLateAllies(Allies, Actors);
-	FVector From, Along;
-	BSLateRules::ViseAxis(Late.T, GetFeet(), GetFeet() + TargetOffset(), Allies, From, Along);
-	for (const FBSAttackZone& Jaw : BSLateRules::Zones(Late.T, From, Along))
+	for (const FBSFissure& Jaw : BSLateRules::ViseJaws(Late.T, Brain.T, GetFeet(), GetFeet() + TargetOffset(), Allies))
 	{
-		FBSFissure Zone = FBSFissure::Make(Brain.T, Jaw.Origin, Jaw.Dir);
-		Zone.Origin = Jaw.Origin;
-		Zone.LengthCm = Jaw.FarCm;
-		Zone.HalfWidthCm = Jaw.HalfWidthCm;
-		Zone.Telegraph = Late.T.HoldS;
-		OpenFissure(Zone, static_cast<int32>(GetUniqueID() % 97u) + 7 * FissuresMade++, false);
+		OpenFissure(Jaw, static_cast<int32>(GetUniqueID() % 97u) + 7 * FissuresMade++, false);
 	}
+	ShowLateRelease();
+}
+
+void ABSFissureur::ShowLateRelease()
+{
+	Super::ShowLateRelease(); // son et secousse : l'annonce au sol est celle des deux fissures
 	const FVector Feet = GetFeet();
 	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
 	{

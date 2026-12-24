@@ -46,6 +46,7 @@ protected:
 	virtual void DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const override;
 
 	virtual void PerformLate(const FBSEnemyIntent& Intent) override;
+	virtual void ShowLateRelease() override;
 	/** Il ressort après une plongée (flaque de l'Élite incendiaire). */
 	virtual void OnEmerged() {}
 	/** Il disparaît sous terre ou reparaît (étiquette de l'Élite). */

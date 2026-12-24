@@ -1222,7 +1222,7 @@ TArray<FBSAttackZone> ABSEnemyBase::LateZones() const
 		const FVector Along = Ally ? EnemyBaseFlat(Ally->GetFeet() - From) : FVector::ZeroVector;
 		return Along.IsNearlyZero() ? TArray<FBSAttackZone>() : BSLateRules::Zones(Late.T, From, Along, static_cast<float>(Along.Size()));
 	}
-	return BSLateRules::Zones(Late.T, From, Forward());
+	return BSLateRules::BodyZones(Late.T, From, Forward());
 }
 
 void ABSEnemyBase::GatherLateAllies(TArray<FBSLateAlly>& OutAllies, TArray<ABSEnemyBase*>& OutActors) const

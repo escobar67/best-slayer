@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Enemies/BSEnemyBrains.h"
+#include "Enemies/BSEnemySpecialBrains.h"
 
 /**
  * Deuxième attaque des ennemis, apprise à une vague donnée. Logique pure, commune à tous les types : le cerveau du type ne la
@@ -143,6 +144,16 @@ namespace BSLateRules
 {
 	/** Zones d'une attaque partie de Origin vers Dir. PearlWire : Reach = longueur du fil. Vides pour l'orbe, visible en vol. */
 	BESTSLAYER_API TArray<FBSAttackZone> Zones(const FBSLateTuning& T, const FVector& Origin, const FVector& Dir, float ReachCm = 0.f);
+
+	/**
+	 * Zones annoncées et frappées autour du corps qui attaque. Vides pour l'orbe et pour l'étau : l'étau s'ouvre ailleurs, ses
+	 * fissures s'annoncent elles-mêmes là où elles sont posées (ViseJaws).
+	 */
+	BESTSLAYER_API TArray<FBSAttackZone> BodyZones(const FBSLateTuning& T, const FVector& Origin, const FVector& Dir, float ReachCm = 0.f);
+
+	/** Fissureur : les deux fissures, figées à l'ouverture. Leur annonce, leur coup et l'écran de l'invité lisent le même objet. */
+	BESTSLAYER_API TArray<FBSFissure> ViseJaws(const FBSLateTuning& T, const FBSFissureurTuning& Ground, const FVector& Self, const FVector& Hero,
+		const TArray<FBSLateAlly>& Allies);
 
 	/** Fissureur : départ du couloir et axe. L'allié qui frappe en ligne le plus proche du héros donne l'axe ; sinon le Fissureur. */
 	BESTSLAYER_API void ViseAxis(const FBSLateTuning& T, const FVector& Self, const FVector& Hero, const TArray<FBSLateAlly>& Allies, FVector& OutOrigin, FVector& OutDir);

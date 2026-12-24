@@ -85,6 +85,29 @@ TArray<FBSAttackZone> BSLateRules::Zones(const FBSLateTuning& T, const FVector& 
 	return Out;
 }
 
+TArray<FBSAttackZone> BSLateRules::BodyZones(const FBSLateTuning& T, const FVector& Origin, const FVector& Dir, float ReachCm)
+{
+	return T.Kind == EBSLateKind::Vise ? TArray<FBSAttackZone>() : Zones(T, Origin, Dir, ReachCm);
+}
+
+TArray<FBSFissure> BSLateRules::ViseJaws(const FBSLateTuning& T, const FBSFissureurTuning& Ground, const FVector& Self, const FVector& Hero,
+	const TArray<FBSLateAlly>& Allies)
+{
+	FVector From, Along;
+	ViseAxis(T, Self, Hero, Allies, From, Along);
+	TArray<FBSFissure> Jaws;
+	for (const FBSAttackZone& Side : Zones(T, From, Along))
+	{
+		FBSFissure Jaw = FBSFissure::Make(Ground, Side.Origin, Side.Dir);
+		Jaw.Origin = Side.Origin;
+		Jaw.LengthCm = Side.FarCm;
+		Jaw.HalfWidthCm = Side.HalfWidthCm;
+		Jaw.Telegraph = T.HoldS;
+		Jaws.Add(Jaw);
+	}
+	return Jaws;
+}
+
 void BSLateRules::ViseAxis(const FBSLateTuning& T, const FVector& Self, const FVector& Hero, const TArray<FBSLateAlly>& Allies, FVector& OutOrigin, FVector& OutDir)
 {
 	FVector From = Self;

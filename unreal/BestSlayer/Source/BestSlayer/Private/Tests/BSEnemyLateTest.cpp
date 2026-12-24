@@ -6,6 +6,7 @@
 #ifdef BS_CLOUD_TESTS
 
 #include "BSEnemyTunedFixture.h"
+#include "Enemies/BSEnemyFx.h"
 #include "Enemies/BSEnemyReaction.h"
 #include "Enemies/BSLateAttack.h"
 #include "Enemies/Elites/BSEliteRules.h"
@@ -495,6 +496,66 @@ BS_TEST(FBSLateDuoTest, "BestSlayer.EnemiesLate.Duos")
 	Allies.RemoveAt(0);
 	Allies.RemoveAt(0);
 	BS_EQ("trop loin : pas de fil", BSLateRules::WireAlly(Wire, FVector::ZeroVector, FVector(500, 0, 0), Allies), -1);
+	BS_PASS;
+}
+
+BS_TEST(FBSViseShownTest, "BestSlayer.EnemiesLate.ViseDrawnIsOpened")
+{
+	const FBSLateTuning T = LT::Late("fissureur");
+	const FBSFissureurTuning Ground = FBSFissureurTuning::FromData(LT::Of("fissureur"));
+	TArray<FBSLateAlly> Allies;
+	FBSLateAlly Tank;
+	Tank.Feet = FVector(900, 800, 0);
+	Tank.bShooter = true;
+	Allies.Add(Tank);
+	const FVector Self(100, -400, 0), Hero(700, 0, 0);
+	BS_EQ("rien n'est dessiné aux pieds du Fissureur", BSLateRules::BodyZones(T, Self, Hero - Self).Num(), 0);
+	const TArray<FBSFissure> Jaws = BSLateRules::ViseJaws(T, Ground, Self, Hero, Allies);
+	BS_EQ("deux fissures", Jaws.Num(), 2);
+	FBSFloorPatch Floor;
+	for (const FBSFissure& Jaw : Jaws)
+	{
+		BS_FALSE("le héros est entre les deux", Jaw.Contains(Hero, Jaw.LengthCm));
+		BS_TRUE("annoncée au moins 0,75 s", Jaw.Telegraph >= 0.75f);
+		// Les liserés lumineux touchent les quatre bords de ce qui s'ouvre (la suie autour se fond, elle ne dit pas le bord)
+		FBSFissure Seen = Jaw;
+		Seen.Age = 0.6f * Seen.Telegraph;
+		FBSVfxMesh Glow, Dust;
+		BSEnemyFx::Fissure(Glow, Dust, Seen, Floor, 3, BSEnemyFx::FView{FVector(-400, 0, 300), 0.4f, 1.f}, BSEnemyFx::FFissureLook());
+		double Lo = 1.0e9, Hi = -1.0e9, Wide = 0.0, Narrow = 0.0;
+		for (const FVector& P : Glow.Vertices)
+		{
+			const FVector Rel = P - Jaw.Origin;
+			const double Along = Rel.X * Jaw.Dir.X + Rel.Y * Jaw.Dir.Y, Across = Rel.Y * Jaw.Dir.X - Rel.X * Jaw.Dir.Y;
+			Lo = FMath::Min(Lo, Along);
+			Hi = FMath::Max(Hi, Along);
+			Wide = FMath::Max(Wide, Across);
+			Narrow = FMath::Min(Narrow, Across);
+		}
+		std::printf("  mesure : fissure de %.0f x %.0f cm, dessinée de %.0f à %.0f en long, de %.0f à %.0f en travers\n", Jaw.LengthCm, 2.f * Jaw.HalfWidthCm, Lo, Hi, Narrow, Wide);
+		BS_NEAR("départ dessiné = départ ouvert", Lo, 0.0, 15.0);
+		BS_NEAR("bout dessiné = bout ouvert", Hi, Jaw.LengthCm, 15.0);
+		BS_NEAR("bord droit", Wide, Jaw.HalfWidthCm, 15.0);
+		BS_NEAR("bord gauche", Narrow, -Jaw.HalfWidthCm, 15.0);
+	}
+	// Même forme que la règle de l'attaque, point par point
+	FVector From, Along;
+	BSLateRules::ViseAxis(T, Self, Hero, Allies, From, Along);
+	const TArray<FBSAttackZone> Rule = BSLateRules::Zones(T, From, Along);
+	int32 Apart = 0, Hurt = 0;
+	for (int32 X = -600; X <= 1500; X += 23)
+	{
+		for (int32 Y = -900; Y <= 900; Y += 23)
+		{
+			const FVector P(X, Y, 0);
+			bool bOpen = false;
+			for (const FBSFissure& Jaw : Jaws) { bOpen |= Jaw.Contains(P, Jaw.LengthCm); }
+			Hurt += bOpen ? 1 : 0;
+			Apart += bOpen != LT::Inside(Rule, P) ? 1 : 0;
+		}
+	}
+	BS_TRUE("des points blessent", Hurt > 100);
+	BS_EQ("aucun écart entre la règle et ce qui s'ouvre", Apart, 0);
 	BS_PASS;
 }
 
