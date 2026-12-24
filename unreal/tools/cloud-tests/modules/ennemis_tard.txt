@@ -1,0 +1,12 @@
+# Module ennemis_tard (BestSlayer.EnemiesLate.*) : prise de coup, rupture, deuxièmes attaques et affixes, sur les données
+# réglées pour Unreal (Data/reglages posé sur assets/data). Fixture : ennemis_tard.fixture.sh.
+Private/Combat/BSCombatMath.cpp
+Private/Hero/Common/BSFlatJson.cpp
+Private/Progression/BSGameRng.cpp
+Private/Waves/BSWaveTables.cpp
+Private/Enemies/BSEnemyRules.cpp
+Private/Enemies/BSEnemyBrains.cpp
+Private/Enemies/BSEnemyReaction.cpp
+Private/Enemies/BSLateAttack.cpp
+Private/Enemies/Elites/BSEliteRules.cpp
+Private/Tests/BSEnemyLateTest.cpp
