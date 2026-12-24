@@ -11,12 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
-- 2026-12-24 (Claude, fil « Porter les modèles 3D vers Unreal ») : **armes de combat de Sévère et Brèche = vitrine de la forge** (R80, HF-35 fermée).
-  `unreal/tools/blender/hero_weapons.py severe|breche` régénère `unreal/tools/props/wpn_severe_eclats.glb` (croissant d'obsidienne, 2 556 triangles,
-  cartes cuites) et `wpn_remparts_breche.glb` (Rempart v2, 10 758 triangles par pièce, cartes 2048 ; `hero_weapons_breche.py`). Mêmes nœuds (Fragment, Fragment2,
-  RempartL, RempartR), axes, pivots et échelles ; `models.json` passe ces deux entrées en `unreal_props`, la Brèche sans l'ivoire (`look` = aucun).
-  Aperçu : `hero_weapons_preview.py` → `production/qa/evidence/unreal-armes-vitrine-2026-12-24/`. **Attend le PC** : `prepare-models.ps1` puis
-  `setup_materials` pour réimporter les deux armes, et une capture en combat.
+- 2026-12-24 (Claude, fil « Porter les modèles 3D vers Unreal ») : **éclats de combat de Sévère = vitrine de la forge** (R80, PR 566).
+  `unreal/tools/blender/hero_weapons.py severe` régénère `unreal/tools/props/wpn_severe_eclats.glb` (croissant d'obsidienne de la vitrine, 2 556
+  triangles, cartes cuites ; mêmes nœuds Fragment et Fragment2, axe et longueur) ; `models.json > severe_eclats` passe en `unreal_props`.
+  **Brèche reste sur le Rempart Tripo et l'ivoire** : le volume tiré du concept (`hero_weapons.py breche`, `hero_weapons_breche.py`) a été refusé au
+  contrôle AAA (5/10 : R83 volume, R84 doublure bleue, R85 gemme) et sera repris dans une PR à part ; la rangée Brèche « après » de la planche
+  `production/qa/evidence/unreal-armes-vitrine-2026-12-24/` montre cette version refusée. **Attend le PC** : `prepare-models.ps1`, `setup_materials`,
+  capture en combat.
 - 2026-12-24 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **Débordement en ligne** (protocole 107, décisions N-64 à N-78, U108). Hôte : `Net/BSNetHostDuel.cpp`
   sous `ABSNetPvpHostGameMode`. Invité : `ABSNetPvpGuestGameMode`, `ABSNetPvpGuestDirector`, `BSNetGuestDuel.cpp`, comptoir des cartes et de la forge `FBSNetPvpDesk`.
   Règles suivies : `PvP/BSPvpMirror` et `Net/BSNetPvpMirror`. **Fichiers communs touchés**, neutres hors ligne : `PvP/BSPvpDirector` (témoin, relève, attente, membres
