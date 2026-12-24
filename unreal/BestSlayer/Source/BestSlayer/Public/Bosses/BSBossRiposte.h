@@ -94,6 +94,13 @@ namespace BSBossRiposteRules
 	 */
 	BESTSLAYER_API FName Pick(FBSBossAttackSelector& Selector, FRandomStream& Rng, int32 Phase, float DistM, const TMap<FName, FBSBossAttackData>& Attacks,
 		bool bOut, TFunctionRef<bool(FName)> CanUse, TFunctionRef<bool(EBSBossRiposte)> MayRiposte, TFunctionRef<float(FName)> WeightMult);
+	/**
+	 * Suite d'un enchaînement (chain_to) : Next, si sa place est prise. Une riposte dorsale sans personne derrière laisse la
+	 * place à celle de contact ; une riposte de contact sans personne au contact, à rien (NAME_None).
+	 */
+	BESTSLAYER_API FName ChainTo(const TMap<FName, FBSBossAttackData>& Attacks, FName Next, TFunctionRef<bool(EBSBossRiposte)> MayRiposte);
+	/** Rang du héros le plus proche dont le bord (Radii) est à ReachCm au plus de Boss ; -1 : aucun au contact. */
+	BESTSLAYER_API int32 NearestWithin(const TArray<FVector>& Heroes, const TArray<float>& Radii, const FVector& Boss, float ReachCm);
 	/** Recharge des ripostes (contact et dos) × Mult : difficulté. Les autres attaques ne changent pas. */
 	BESTSLAYER_API void ScaleCooldowns(TMap<FName, FBSBossAttackData>& Attacks, float Mult);
 	/** Récupération après chaque attaque × Mult, ouvertures comprises (exhausted, exposed, echo_recover, stuck) : difficulté. */

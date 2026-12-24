@@ -108,6 +108,40 @@ FName BSBossRiposteRules::Pick(FBSBossAttackSelector& Selector, FRandomStream& R
 	return Selector.Choose(Rng, Phase, DistM, [&](FName Id) { return Kind(Id) == EBSBossRiposte::None ? CanUse(Id) : MayRiposte(Kind(Id)); }, WeightMult);
 }
 
+FName BSBossRiposteRules::ChainTo(const TMap<FName, FBSBossAttackData>& Attacks, FName Next, TFunctionRef<bool(EBSBossRiposte)> MayRiposte)
+{
+	const FBSBossAttackData* Cfg = Attacks.Find(Next);
+	const EBSBossRiposte Kind = Cfg ? KindOf(*Cfg) : EBSBossRiposte::Scripted;
+	if (Kind == EBSBossRiposte::None || Kind == EBSBossRiposte::Scripted || MayRiposte(Kind))
+	{
+		return Cfg ? Next : NAME_None;
+	}
+	if (Kind == EBSBossRiposte::Rear && MayRiposte(EBSBossRiposte::Contact))
+	{
+		for (const TPair<FName, FBSBossAttackData>& Pair : Attacks)
+		{
+			if (KindOf(Pair.Value) == EBSBossRiposte::Contact) { return Pair.Key; }
+		}
+	}
+	return NAME_None;
+}
+
+int32 BSBossRiposteRules::NearestWithin(const TArray<FVector>& Heroes, const TArray<float>& Radii, const FVector& Boss, float ReachCm)
+{
+	int32 Best = -1;
+	float BestGap = ReachCm;
+	for (int32 i = 0; i < Heroes.Num(); ++i)
+	{
+		const float Gap = static_cast<float>(RipFlat(Heroes[i] - Boss).Size()) - Radii[i];
+		if (Gap <= BestGap)
+		{
+			Best = i;
+			BestGap = Gap;
+		}
+	}
+	return Best;
+}
+
 void BSBossRiposteRules::ScaleCooldowns(TMap<FName, FBSBossAttackData>& Attacks, float Mult)
 {
 	for (TPair<FName, FBSBossAttackData>& Pair : Attacks)

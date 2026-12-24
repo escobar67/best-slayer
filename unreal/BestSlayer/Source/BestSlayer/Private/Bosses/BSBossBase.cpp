@@ -315,15 +315,31 @@ FVector ABSBossBase::IdleMove(const FVector& ToTarget, float DistCm)
 	return ToTarget / FMath::Max(DistCm, 1.f) * MoveSpeedCm;
 }
 
+AActor* ABSBossBase::HuggingHero() const
+{
+	const TArray<AActor*> Heroes = LivingHeroes();
+	TArray<FVector> Places;
+	TArray<float> Radii;
+	for (const AActor* Hero : Heroes)
+	{
+		Places.Add(Hero->GetActorLocation());
+		Radii.Add(HeroRadius(Hero));
+	}
+	const int32 Index = BSBossRiposteRules::NearestWithin(Places, Radii, GetActorLocation(), GetCapsuleComponent()->GetScaledCapsuleRadius() + BSUnits::Meters(Patience.GapM));
+	return Index >= 0 ? Heroes[Index] : nullptr;
+}
+
 bool ABSBossBase::MayRiposte(EBSBossRiposte Kind) const
 {
+	if (Kind == EBSBossRiposte::Contact)
+	{
+		return HuggingHero() != nullptr;
+	}
 	const FVector Here = GetActorLocation();
-	const float Near = GetCapsuleComponent()->GetScaledCapsuleRadius() + BSUnits::Meters(Patience.GapM);
 	for (const AActor* Hero : LivingHeroes())
 	{
 		const FVector At = Hero->GetActorLocation();
-		if (Kind == EBSBossRiposte::Contact ? FVector::Dist2D(At, Here) <= Near + HeroRadius(Hero)
-			: Kind == EBSBossRiposte::Rear && BSBossRiposteRules::IsBehind(At, Here, Forward(), Patience.RearDeg, BSUnits::Meters(Patience.RearReachM)))
+		if (Kind == EBSBossRiposte::Rear && BSBossRiposteRules::IsBehind(At, Here, Forward(), Patience.RearDeg, BSUnits::Meters(Patience.RearReachM)))
 		{
 			return true;
 		}
@@ -381,8 +397,10 @@ void ABSBossBase::StartAttack(FName Id, const FBSBossAttackData& Cfg)
 	{
 		Patience.Reset();
 	}
-	const FVector To = TargetOffset();
-	// Dans le dos, il ne se retourne pas : c'est ce qui rend le dos lisible. Au contact, sa suite part du côté du héros.
+	// Dans le dos, il ne se retourne pas : c'est ce qui rend le dos lisible. Au contact, sa suite part du côté du héros qui le
+	// colle (à plusieurs, ce n'est pas toujours sa cible)
+	const AActor* Hugger = Kind == EBSBossRiposte::Contact ? HuggingHero() : nullptr;
+	const FVector To = Hugger ? BossBaseFlat(Hugger->GetActorLocation() - GetActorLocation()) : TargetOffset();
 	RiposteFacing = Kind == EBSBossRiposte::Contact && To.SizeSquared() > 1.f ? To.GetSafeNormal() : Forward();
 	const TArray<FBSBossStrike> Strikes = Kind == EBSBossRiposte::None ? TArray<FBSBossStrike>()
 		: BSBossRiposteRules::Read(AttackCfg, FeetLocation(), RiposteFacing);
@@ -531,7 +549,8 @@ void ABSBossBase::LandStrike(FBSBossBarrage& Barrage, int32 Index, bool bLoud, T
 
 bool ABSBossBase::ChainOn()
 {
-	const FName Next = bChains ? AttackText(StartedAttack, TEXT("chain_to")) : NAME_None;
+	const FName Wanted = bChains ? AttackText(StartedAttack, TEXT("chain_to")) : NAME_None;
+	const FName Next = Wanted.IsNone() ? NAME_None : BSBossRiposteRules::ChainTo(Boss.Attacks, Wanted, [this](EBSBossRiposte Kind) { return MayRiposte(Kind); });
 	if (Next.IsNone() || !HasAttack(Next) || !HasTarget() || Phases.Phase < FMath::RoundToInt(AttackCfg.GetNumber(TEXT("chain_min_phase"), 1.f)))
 	{
 		return false;

@@ -360,6 +360,8 @@ private:
 	/** L'attaque Id devient l'attaque en cours et s'annonce. */
 	void StartAttack(FName Id, const FBSBossAttackData& Cfg);
 	bool MayRiposte(EBSBossRiposte Kind) const;
+	/** Héros au contact le plus proche ; nul : personne ne le colle. */
+	AActor* HuggingHero() const;
 	FName PickAttack(float DistM);
 	/** Enchaînement de l'attaque finie (chain_to), en difficulté qui les ouvre. */
 	bool ChainOn();

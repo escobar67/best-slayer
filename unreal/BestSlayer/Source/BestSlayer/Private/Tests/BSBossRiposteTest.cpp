@@ -68,6 +68,7 @@ namespace BSBossRiposteTest
 		TMap<FName, float> Contact;
 		float PatienceMult = 1.f;
 		bool bChains = false;
+		float RecoverMult = 1.f;
 		bool bTuned = false;
 	};
 	FSetup Make(const FName& Id, bool bTuned, const char* Difficulty = "normal")
@@ -83,6 +84,7 @@ namespace BSBossRiposteTest
 			S.PatienceMult = Num(D + ".boss_patience_mult", 1.f);
 			S.bChains = Num(D + ".boss_chains") > 0.f;
 			BSBossRiposteRules::ScaleCooldowns(S.Boss.Attacks, Num(D + ".boss_riposte_cooldown_mult", 1.f));
+			S.RecoverMult = Num(D + ".boss_recover_mult", 1.f);
 			BSBossRiposteRules::ScaleRecovery(S.Boss.Attacks, Num(D + ".boss_recover_mult", 1.f));
 		}
 		return S;
@@ -194,11 +196,13 @@ namespace BSBossRiposteTest
 				const float Busy = Windup + M.Active;
 				Pass(Busy, FMath::Max(Busy - M.Lost, 0.f), Shut * (Pick == TEXT("gulp") ? 1.5f : 1.f));
 				if (bGlued && (bBack ? M.bBack : M.bFront)) { Hit(); }
-				if (M.OpenS > 0.f) { Rec = M.OpenS; Open = M.OpenMult; }
+				if (M.OpenS > 0.f) { Rec = M.OpenS * S.RecoverMult; Open = M.OpenMult; }
 				const float Echo = Phase >= 2 ? A.GetNumber(TEXT("echo_recover"), 0.f) : 0.f;
 				if (Echo > 0.f && S.bTuned) { Rec = Echo; }
 			}
 			Queued = S.bChains ? Text(Id, Pick, "chain_to") : NAME_None;
+			// La vraie règle : dorsale si un héros est derrière, sinon contact. Le joueur moyen de l'essai de durée est à son poste
+			if (!Queued.IsNone()) { Queued = BSBossRiposteRules::ChainTo(S.Boss.Attacks, Queued, [bBack](EBSBossRiposte K) { return K == EBSBossRiposte::Contact || (K == EBSBossRiposte::Rear && bBack); }); }
 			if (!Queued.IsNone()) { continue; }
 			// Phase 2 de la Mère : elle bondit au loin, il faut la rejoindre (sauf ses pustules vidées)
 			const float Away = bMother && Phase >= 2 && !(Pick == TEXT("pustules")) ? 1.f : 0.f;
@@ -374,7 +378,56 @@ BS_TEST(FBSBossRiposteHugTest, "BestSlayer.BossRiposte.PlusPersonneNeResteColle"
 			BS_TRUE("un quart de coups en plus à cette place", After.Threats > Before.Threats * 5 / 4);
 			BS_TRUE("moins de répit en Difficile", Hard.LongestFree < After.LongestFree * 0.95f);
 			BS_TRUE("encore moins en Cauchemar", Worst.LongestFree < Hard.LongestFree * 0.95f);
+			BS_TRUE("plus de coups à chaque difficulté", Hard.Threats > After.Threats && Worst.Threats > Hard.Threats);
 		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBossRiposteChainPlaceTest, "BestSlayer.BossRiposte.LaSuiteVaOuEstLeHeros")
+{
+	using namespace BSBossRiposteTest;
+	const auto Only = [](EBSBossRiposte Taken) { return [Taken](EBSBossRiposte K) { return K == Taken; }; };
+	const auto Nobody = [](EBSBossRiposte) { return false; };
+	const auto Next = [](int32 Boss, const char* Attack) { return Text(BossIds[Boss], FName(Attack), "chain_to"); };
+	const FSetup Ctm = Make(BossIds[0], true, "cauchemar");
+	const FName Exhaust(TEXT("exhaust")), Purge(TEXT("purge")), Perigee(TEXT("perigee"));
+	BS_TRUE("pilon, héros derrière : Échappement", BSBossRiposteRules::ChainTo(Ctm.Boss.Attacks, Next(0, "pilon"), Only(EBSBossRiposte::Rear)) == Exhaust);
+	BS_TRUE("pilon, héros de face : Purge", BSBossRiposteRules::ChainTo(Ctm.Boss.Attacks, Next(0, "pilon"), Only(EBSBossRiposte::Contact)) == Purge);
+	BS_TRUE("pilon, personne près : rien", BSBossRiposteRules::ChainTo(Ctm.Boss.Attacks, Next(0, "pilon"), Nobody).IsNone());
+	const FSetup Rec = Make(BossIds[2], true, "cauchemar");
+	BS_TRUE("griffes, héros de face : Ferraille", BSBossRiposteRules::ChainTo(Rec.Boss.Attacks, Next(2, "claws"), Only(EBSBossRiposte::Contact)) == FName(TEXT("scrap")));
+	const FSetup Star = Make(BossIds[3], true, "cauchemar");
+	for (const char* Attack : {"alignment", "dial"})
+	{
+		BS_TRUE("collée : Périgée", BSBossRiposteRules::ChainTo(Star.Boss.Attacks, Next(3, Attack), Only(EBSBossRiposte::Contact)) == Perigee);
+		BS_TRUE("à distance : la place reste à l'Écho", BSBossRiposteRules::ChainTo(Star.Boss.Attacks, Next(3, Attack), Nobody).IsNone());
+	}
+	const FSetup Mere = Make(BossIds[1], true, "cauchemar");
+	BS_TRUE("le bond ne dépend de personne", BSBossRiposteRules::ChainTo(Mere.Boss.Attacks, Next(1, "mortar"), Nobody) == FName(TEXT("pounce")));
+
+	// À plusieurs : la riposte vise celui qui colle le boss, pas sa cible lointaine
+	TArray<FVector> Heroes;
+	TArray<float> Radii;
+	for (const float X : {900.f, -300.f, 350.f}) { Heroes.Add(FVector(X, 0.f, 0.f)); Radii.Add(Hero); }
+	BS_EQ("le plus proche au contact", BSBossRiposteRules::NearestWithin(Heroes, Radii, FVector::ZeroVector, 400.f), 1);
+	BS_EQ("personne au contact", BSBossRiposteRules::NearestWithin(Heroes, Radii, FVector::ZeroVector, 200.f), -1);
+	BS_PASS;
+}
+
+BS_TEST(FBSBossRiposteOpeningsTest, "BestSlayer.BossRiposte.OuverturesSelonLaDifficulte")
+{
+	using namespace BSBossRiposteTest;
+	struct FOpening { int32 Boss; const char* Attack; const char* Key; };
+	const FOpening All[] = {{0, "furnace", "exhausted"}, {0, "purge", "exhausted"}, {0, "ram", "stuck"}, {2, "meltdown", "exposed"}, {2, "scrap", "exposed"},
+		{3, "pendulum", "echo_recover"}, {3, "alignment", "echo_recover"}, {3, "dial", "echo_recover"}};
+	for (const FOpening& O : All)
+	{
+		const auto Open = [&O](const char* Diff) { return Make(BossIds[O.Boss], true, Diff).Boss.Attacks.FindChecked(FName(O.Attack)).GetNumber(FName(O.Key)); };
+		const float Easy = Open("normal");
+		BS_TRUE("ouverture donnée", Easy > 0.f);
+		BS_NEAR("Difficile", Open("difficile"), Easy * Num("difficulties.difficile.boss_recover_mult"), 0.001f);
+		BS_NEAR("Cauchemar", Open("cauchemar"), Easy * Num("difficulties.cauchemar.boss_recover_mult"), 0.001f);
 	}
 	BS_PASS;
 }
@@ -677,6 +730,8 @@ BS_TEST(FBSBossRiposteBalanceTest, "BestSlayer.BossRiposte.DureeDesCombats")
 	std::printf("  avant : grand_recycleur 157 s dans les trois difficultés\n");
 	float Fast = 1.0e6f;
 	float Slow = 0.f;
+	float SlowHard = 0.f;
+	float SlowWorst = 0.f;
 	for (const FName& Id : BossIds)
 	{
 		const float Hp = Num("complete.final_boss_health." + Of(Id), 0.f);
@@ -692,11 +747,15 @@ BS_TEST(FBSBossRiposteBalanceTest, "BestSlayer.BossRiposte.DureeDesCombats")
 		std::printf("  après : %-16s %4.0f s, %4.0f s, %4.0f s ; à deux %4.0f s\n", Of(Id).c_str(), Time[0], Time[1], Time[2], Duo);
 		Fast = FMath::Min(Fast, Time[0]);
 		Slow = FMath::Max(Slow, Time[0]);
+		SlowHard = FMath::Max(SlowHard, Time[1]);
+		SlowWorst = FMath::Max(SlowWorst, Time[2]);
 		BS_TRUE("plus long à chaque difficulté", Time[1] > Time[0] * 1.1f && Time[2] > Time[1] * 1.1f);
 		BS_TRUE("à deux, plus court que seul", Duo < Time[0]);
 	}
 	BS_TRUE("quatre finals de même poids (20 % d'écart au plus)", Slow <= Fast * 1.2f);
 	BS_TRUE("entre 2 et 3 minutes", Fast >= 120.f && Slow <= 200.f);
+	BS_TRUE("Difficile : 200 s au plus", SlowHard <= 200.f);
+	BS_TRUE("Cauchemar : 220 s au plus", SlowWorst <= 220.f);
 
 	// Boss de mi-parcours : l'Astrarique a sa part de PV pour durer comme les deux autres
 	for (int32 Slot = 0; Slot < 2; ++Slot)
