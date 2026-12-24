@@ -117,6 +117,8 @@ protected:
 	virtual FVector IdleMove(const FVector& ToTarget, float DistCm) override;
 	virtual void CleanupEffects() override;
 	virtual float IncomingMultiplier() const override;
+	virtual void OnRiposteStart(FName AttackId) override;
+	virtual void OnStrikeLanded(const FBSBossBarrage& Barrage, const FBSBossStrike& Strike) override;
 
 	// --- Présentation (Blueprint) ---------------------------------------------------------------------------------
 	/** Mortier : un crachat est annoncé en Spot (télégraphe vert acide, rempli sur TelegraphS = préparation + vol). */
@@ -174,6 +176,8 @@ private:
 	// Mortier et flaques
 	void StartMortar();
 	void TickAcid(float Dt);
+	/** Flaque d'acide en At (la plus vieille part au-delà du plafond). */
+	void DropPuddle(const FVector& At);
 	// Laser
 	void StartJet();
 	void LockJet();
@@ -191,6 +195,10 @@ private:
 	void EndGulp(bool bInterrupted);
 	// Bond
 	void TickHop(float Dt);
+	/** Décolle vers To (cm, au sol) en Seconds. */
+	void HopTowards(const FVector& To, float Seconds);
+	/** Bond sur le héros (« pounce ») : point d'arrivée, gardé dans l'arène. */
+	FVector PounceTarget() const;
 
 	/** Sol sous elle : pendant un bond, celui du départ (jamais la hauteur de l'arc). */
 	float GroundZ() const;
@@ -219,6 +227,14 @@ private:
 	FVector HopFrom = FVector::ZeroVector;
 	FVector HopTo = FVector::ZeroVector;
 	bool bHopReady = false;
+	FVector PounceTo = FVector::ZeroVector;
+	int32 PounceZone = 0;
+	/** Le bond en cours écrase ce qu'il y a dessous (pounce), au lieu de seulement la déplacer. */
+	bool bPouncing = false;
+	// Œufs brisés à deux (coop)
+	float EggClock = 0.f;
+	float LastBreakAt = -1000.f;
+	TWeakObjectPtr<AActor> LastBreaker;
 	// Gueule ouverte : origine du coup en cours de résolution (cm)
 	FVector PendingHitFrom = FVector::ZeroVector;
 	bool bPendingHitFrom = false;

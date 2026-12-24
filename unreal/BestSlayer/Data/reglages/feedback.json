@@ -1,0 +1,135 @@
+{
+	"_nouveau": [
+		"boss_impacts.attacks.contremaitre.purge",
+		"boss_impacts.attacks.contremaitre.purge_quiet",
+		"boss_impacts.attacks.contremaitre.exhaust",
+		"boss_impacts.attacks.contremaitre.exhaust_quiet",
+		"boss_impacts.attacks.contremaitre.gutters",
+		"boss_impacts.attacks.contremaitre.gutters_quiet",
+		"boss_impacts.attacks.mere_crachat.pustules",
+		"boss_impacts.attacks.mere_crachat.pustules_quiet",
+		"boss_impacts.attacks.mere_crachat.glands",
+		"boss_impacts.attacks.mere_crachat.glands_quiet",
+		"boss_impacts.attacks.grand_recycleur.scrap",
+		"boss_impacts.attacks.grand_recycleur.scrap_quiet",
+		"boss_impacts.attacks.grand_recycleur.rebuild",
+		"boss_impacts.attacks.grand_recycleur.rebuild_quiet",
+		"boss_impacts.attacks.astrarique.perigee",
+		"boss_impacts.attacks.astrarique.perigee_quiet",
+		"boss_impacts.attacks.astrarique.dark_side",
+		"boss_impacts.attacks.astrarique.dark_side_quiet",
+		"boss_impacts.attacks.astrarique.echo",
+		"boss_impacts.attacks.astrarique.echo_quiet"
+	],
+	"_doc": "Chocs des ripostes de boss (bosses.json) : son, secousse, matière. « _quiet » : les coups qui tombent en même temps que le premier.",
+	"boss_impacts": {
+		"attacks": {
+			"contremaitre.purge": {
+				"trauma": 0.5,
+				"radius_m": 28.0,
+				"kick_m": 0.2,
+				"signature": "fonte"
+			},
+			"contremaitre.purge_quiet": {
+				"trauma": 0.0,
+				"radius_m": 1.0,
+				"sound": "",
+				"signature": "fonte"
+			},
+			"contremaitre.exhaust": {
+				"trauma": 0.35,
+				"radius_m": 24.0,
+				"kick_m": 0.12,
+				"signature": "fonte"
+			},
+			"contremaitre.exhaust_quiet": {
+				"trauma": 0.0,
+				"radius_m": 1.0,
+				"sound": "",
+				"signature": "fonte"
+			},
+			"contremaitre.gutters": {
+				"trauma": 0.3,
+				"radius_m": 26.0,
+				"kick_m": 0.08,
+				"signature": "fonte"
+			},
+			"contremaitre.gutters_quiet": {
+				"trauma": 0.0,
+				"radius_m": 1.0,
+				"sound": "",
+				"signature": "fonte"
+			},
+			"mere_crachat.pustules": {
+				"trauma": 0.2,
+				"radius_m": 18.0,
+				"kick_m": 0.06
+			},
+			"mere_crachat.pustules_quiet": {
+				"trauma": 0.0,
+				"radius_m": 1.0,
+				"sound": ""
+			},
+			"mere_crachat.glands": {
+				"trauma": 0.25,
+				"radius_m": 20.0,
+				"kick_m": 0.08
+			},
+			"mere_crachat.glands_quiet": {
+				"trauma": 0.0,
+				"radius_m": 1.0,
+				"sound": ""
+			},
+			"grand_recycleur.scrap": {
+				"trauma": 0.4,
+				"radius_m": 24.0,
+				"kick_m": 0.14
+			},
+			"grand_recycleur.scrap_quiet": {
+				"trauma": 0.0,
+				"radius_m": 1.0,
+				"sound": ""
+			},
+			"grand_recycleur.rebuild": {
+				"trauma": 0.35,
+				"radius_m": 24.0,
+				"kick_m": 0.12
+			},
+			"grand_recycleur.rebuild_quiet": {
+				"trauma": 0.0,
+				"radius_m": 1.0,
+				"sound": ""
+			},
+			"astrarique.perigee": {
+				"trauma": 0.2,
+				"radius_m": 20.0,
+				"kick_m": 0.06
+			},
+			"astrarique.perigee_quiet": {
+				"trauma": 0.0,
+				"radius_m": 1.0,
+				"sound": ""
+			},
+			"astrarique.dark_side": {
+				"trauma": 0.3,
+				"radius_m": 24.0,
+				"kick_m": 0.1
+			},
+			"astrarique.dark_side_quiet": {
+				"trauma": 0.0,
+				"radius_m": 1.0,
+				"sound": ""
+			},
+			"astrarique.echo": {
+				"trauma": 0.2,
+				"radius_m": 22.0,
+				"kick_m": 0.05
+			},
+			"astrarique.echo_quiet": {
+				"trauma": 0.0,
+				"radius_m": 1.0,
+				"sound": ""
+			}
+		}
+	}
+}

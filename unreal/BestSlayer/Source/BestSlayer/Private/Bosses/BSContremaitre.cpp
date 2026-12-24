@@ -21,6 +21,8 @@ namespace
 	const FName CtmRam(TEXT("ram"));
 	const FName CtmLeap(TEXT("leap"));
 	const FName CtmSpent(TEXT("spent"));
+	const FName CtmPurge(TEXT("purge"));
+	const FName CtmGutters(TEXT("gutters"));
 
 	/** Repli si furnace.molten_color manque : orange du feu (code couleur du jeu). */
 	const FLinearColor FireOrangeFallback(1.f, 0.54f, 0.12f, 1.f);
@@ -175,6 +177,20 @@ bool ABSContremaitre::OnRelease(FName AttackId)
 	{
 		BurnLeft = N(TEXT("burn_time"), 2.f);
 		BurnTick = 0.f;
+		// La fonte creuse le sol : ses rigoles se rallumeront sous ses grands chocs (phase 2).
+		Gutters.Reset();
+		for (const FVector& Dir : Lanes)
+		{
+			FBSBossStrike S;
+			S.Shape = FBSBossStrike::EShape::Corridor;
+			S.Center = FeetLocation() + Dir * CtmM(N(TEXT("start"), 1.7f));
+			S.Dir = Dir;
+			S.SizeA = CtmM(N(TEXT("length"), 12.f));
+			S.SizeB = CtmM(OptionalNumber(CtmGutters, TEXT("width"), 1.8f));
+			S.At = S.Warn = OptionalNumber(CtmGutters, TEXT("delay"), 1.1f);
+			Gutters.Add(S);
+		}
+		GuttersRest = N(TEXT("burn_time"), 2.f) + OptionalNumber(CtmGutters, TEXT("rest"), 5.f);
 		// Les couloirs du télégraphe cèdent la place à la fonte elle-même : double coup de poings au sol.
 		ClearZones();
 		Burn(BossDamage(N(TEXT("damage"), 30.f)), N(TEXT("knockback"), 8.f));
@@ -223,9 +239,7 @@ FVector ABSContremaitre::ActiveTick(float Dt)
 		if (BurnLeft <= 0.f)
 		{
 			// Essoufflé : il s'affaisse, poings au sol, le temps de la fenêtre de punition.
-			SpentLeft = N(TEXT("exhausted"), 1.5f);
-			ForcedClip = CtmSpent;
-			ForcedClipTime = SpentLeft;
+			Spend(N(TEXT("exhausted"), 1.5f));
 			BP_OnFurnaceEnd();
 			ABSVfxWorld::FurnaceEnd(this);
 			FinishActive(SpentLeft);
@@ -238,8 +252,64 @@ FVector ABSContremaitre::ActiveTick(float Dt)
 	return FVector::ZeroVector;
 }
 
+void ABSContremaitre::Spend(float Seconds)
+{
+	SpentLeft = Seconds;
+	ForcedClip = CtmSpent;
+	ForcedClipTime = Seconds;
+}
+
+// --- Ripostes, rigoles et coup de main (réglages Unreal) ------------------------------------------------------------
+
+void ABSContremaitre::OnRiposteStart(FName AttackId)
+{
+	SpentLeft = 0.f;
+	StuckLeft = 0.f;
+	ForcedClip = NAME_None;
+}
+
+float ABSContremaitre::OnRiposteDone(FName AttackId)
+{
+	if (AttackId != CtmPurge)
+	{
+		return -1.f;
+	}
+	// La Purge vide son fourneau : il reste ouvert, comme après la Coulée. Qui est sorti à temps revient frapper.
+	Spend(AttackNumber(CtmPurge, TEXT("exhausted"), 1.5f));
+	return SpentLeft;
+}
+
+void ABSContremaitre::Relight()
+{
+	if (Phases.Phase < 2 || GuttersRest > 0.f || Gutters.Num() == 0 || !HasAttack(CtmGutters))
+	{
+		return;
+	}
+	GuttersRest = OptionalNumber(CtmGutters, TEXT("rest"), 5.f);
+	StartMemory(CtmGutters, Gutters);
+	UBSAudioSubsystem::Cue(this, TEXT("contremaitre.gutters"), Gutters[0].Center, TEXT("contremaitre"), true);
+}
+
+void ABSContremaitre::OnHeroHit(AActor* Hero, float Applied)
+{
+	// Coup de main (coop) : les alliés du héros accroché frappent la machine, le treuil lâche. Seul, on sort au dash.
+	const int32 Needed = FMath::RoundToInt(OptionalNumber(CtmHook, TEXT("cut_hits"), 0.f));
+	if (Needed <= 0 || (HookStep != EBSHookStep::Pull && HookStep != EBSHookStep::Slam) || !Hooked.IsValid() || Hero == Hooked.Get())
+	{
+		return;
+	}
+	if (++CutHits >= Needed)
+	{
+		UBSAudioSubsystem::Cue(this, TEXT("contremaitre.hook_planted"), HookPoint, TEXT("contremaitre"), true);
+		Hooked = nullptr;
+		BreakOpen(AttackNumber(CtmHook, TEXT("cut_open"), 1.5f));
+		AddStaggerAmount(AttackNumber(CtmHook, TEXT("cut_stagger"), 0.f));
+	}
+}
+
 void ABSContremaitre::BossTick(float Dt)
 {
+	GuttersRest = FMath::Max(GuttersRest - Dt, 0.f);
 	SpentLeft = FMath::Max(SpentLeft - Dt, 0.f);
 	StuckLeft = FMath::Max(StuckLeft - Dt, 0.f);
 	if (SpentLeft <= 0.f && StuckLeft <= 0.f && ForcedClip == CtmSpent)
@@ -253,6 +323,10 @@ void ABSContremaitre::OnPhaseEntered(int32 NewPhase)
 	if (NewPhase != 2)
 	{
 		return;
+	}
+	if (HasAttack(CtmGutters))
+	{
+		NextAttack = CtmFurnace; // il ouvre la phase en coulant ses rigoles dans le sol
 	}
 	// Phase 2 : il siffle des renforts autour de lui (bosses.json > phase2_adds, phase2_add_type, phase2_add_distance).
 	const int32 Count = Boss.Phase2Adds;
@@ -353,6 +427,7 @@ void ABSContremaitre::TickHook(float Dt)
 				&& HitHero(Hero, BossDamage(AttackNumber(CtmHook, TEXT("damage"), 12.f)), 0.f, GetActorLocation(), false, CtmHook) > 0.f)
 			{
 				Hooked = Hero;
+				CutHits = 0;
 				SetHookStep(EBSHookStep::Pull);
 				return;
 			}
@@ -438,6 +513,7 @@ FVector ABSContremaitre::PilonTarget() const
 void ABSContremaitre::PilonStrike()
 {
 	ClearZones();
+	PilonZone = 0;
 	const int32 Hits = FMath::RoundToInt(AttackNumber(CtmPilon, Phases.Phase >= 2 ? TEXT("hits_phase2") : TEXT("hits"), 3.f));
 	const bool bLast = PilonDone + 1 >= Hits;
 	GroundImpact(PilonCenter, CtmM(AttackNumber(CtmPilon, TEXT("radius"), 3.5f)), BossDamage(AttackNumber(CtmPilon, TEXT("damage"), 26.f)),
@@ -452,6 +528,7 @@ void ABSContremaitre::PilonStrike()
 		SpawnShockwave(FeetLocation(), RingStart, AttackNumber(CtmPilon, TEXT("ring_end"), 11.f), AttackNumber(CtmPilon, TEXT("ring_time"), 0.9f),
 			AttackNumber(CtmPilon, TEXT("ring_width"), 1.f), BossDamage(AttackNumber(CtmPilon, TEXT("ring_damage"), 24.f)),
 			AttackNumber(CtmPilon, TEXT("jump_height"), 0.6f), TEXT("pilon_ring"));
+		Relight();
 		PilonWait = -1.f;
 		if (State == EBSBossState::Active)
 		{
@@ -465,7 +542,7 @@ void ABSContremaitre::PilonStrike()
 
 FVector ABSContremaitre::TickPilon(float Dt)
 {
-	if (Zones.IsEmpty())
+	if (PilonZone == 0) // les zones des rigoles peuvent rester au sol
 	{
 		// Il avance d'un pas vers sa cible, puis annonce l'impact suivant là où il regarde.
 		if (HasTarget())
@@ -694,6 +771,7 @@ void ABSContremaitre::RamCrash()
 	SpawnShockwave(FeetLocation(), 1.5f, AttackNumber(CtmRam, TEXT("crash_ring_end"), 8.f), AttackNumber(CtmRam, TEXT("crash_ring_time"), 0.6f),
 		AttackNumber(CtmRam, TEXT("crash_ring_width"), 1.f), BossDamage(AttackNumber(CtmRam, TEXT("crash_ring_damage"), 18.f)),
 		AttackNumber(CtmRam, TEXT("jump_height"), 0.6f), TEXT("ram_ring"));
+	Relight();
 	--RamLeft;
 	if (RamLeft > 0 && HasTarget())
 	{
@@ -755,5 +833,6 @@ void ABSContremaitre::TickLeap(float Dt)
 	Shake(N(TEXT("shake"), 0.9f));
 	SpawnShockwave(LeapTo, N(TEXT("ring_start"), 4.f), N(TEXT("ring_end"), 14.f), N(TEXT("ring_time"), 0.9f), N(TEXT("ring_width"), 1.f),
 		BossDamage(N(TEXT("ring_damage"), 22.f)), N(TEXT("jump_height"), 0.6f), TEXT("leap_ring"));
+	Relight();
 	FinishActive();
 }

@@ -54,6 +54,8 @@
 		"contremaitre.hook_planted": "boss_grappin_plante",
 		"contremaitre.ram_start": "boss_charge_depart",
 		"contremaitre.leap_whistle": "crachat_chute",
+		"contremaitre.gutters": "bos_contremaitre_windup_furnace",
+		"grand_recycleur.pincer": "bos_grand_recycleur_stunned",
 		"match.wave_start": "wave_start",
 		"match.stage_start": "stage_start",
 		"match.group_spawn": "spawn_group",

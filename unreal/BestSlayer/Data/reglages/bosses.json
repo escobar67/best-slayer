@@ -1,0 +1,587 @@
+{
+	"_nouveau": [
+		"contact",
+		"contremaitre.coop_hint",
+		"contremaitre.model.clip_alias.windup_purge",
+		"contremaitre.model.clip_alias.attack_purge",
+		"contremaitre.model.clip_alias.windup_exhaust",
+		"contremaitre.model.clip_alias.attack_exhaust",
+		"contremaitre.attacks.hook.cut_hits",
+		"contremaitre.attacks.hook.cut_open",
+		"contremaitre.attacks.hook.cut_stagger",
+		"contremaitre.attacks.pilon.chain_to",
+		"contremaitre.attacks.purge",
+		"contremaitre.attacks.exhaust",
+		"contremaitre.attacks.gutters",
+		"mere_crachat.coop_hint",
+		"mere_crachat.model.clip_alias",
+		"mere_crachat.attacks.mortar.chain_to",
+		"mere_crachat.attacks.brood.pair_window",
+		"mere_crachat.attacks.brood.pair_stagger",
+		"mere_crachat.attacks.pustules",
+		"mere_crachat.attacks.glands",
+		"mere_crachat.attacks.pounce",
+		"grand_recycleur.coop_hint",
+		"grand_recycleur.pincer",
+		"grand_recycleur.model.clip_alias",
+		"grand_recycleur.attacks.claws.chain_to",
+		"grand_recycleur.attacks.scrap",
+		"grand_recycleur.attacks.rebuild",
+		"astrarique.coop_hint",
+		"astrarique.pincer",
+		"astrarique.model.clip_alias",
+		"astrarique.attacks.pendulum.echo_recover",
+		"astrarique.attacks.alignment.echo_recover",
+		"astrarique.attacks.alignment.chain_to",
+		"astrarique.attacks.dial.echo_recover",
+		"astrarique.attacks.dial.chain_to",
+		"astrarique.attacks.perigee",
+		"astrarique.attacks.dark_side",
+		"astrarique.attacks.echo"
+	],
+	"_doc": "Boss, réglages propres à Unreal. riposte : 1 au contact, 2 dans le dos, 3 seulement par enchaînement ou par le script. strikes : coups au sol (shape 0 disque, 1 couloir, 2 couronne ; angle_deg autour du héros au contact, du regard dans le dos ; m et s ; at après la préparation, warn durée d'annonce).",
+	"contact": {
+		"_doc": "Coller un boss vide sa patience (s) ; à bout, sa prochaine attaque est une riposte.",
+		"gap": 1.6,
+		"patience": 3.0,
+		"rear_deg": 110.0,
+		"rear_reach": 7.0
+	},
+	"coop": {
+		"health_per_extra_hero": 0.75
+	},
+	"contremaitre": {
+		"coop_hint": {
+			"title": "À plusieurs",
+			"text": "Son grappin tient un allié ? Frappez la machine : le treuil lâche."
+		},
+		"model": {
+			"clip_alias": {
+				"windup_purge": "windup_furnace",
+				"attack_purge": "attack_furnace",
+				"windup_exhaust": "windup_ram",
+				"attack_exhaust": "attack_ram"
+			}
+		},
+		"attacks": {
+			"hook": {
+				"cut_hits": 3,
+				"cut_open": 1.6,
+				"cut_stagger": 20.0
+			},
+			"pilon": {
+				"chain_to": "exhaust"
+			},
+			"purge": {
+				"riposte": 1,
+				"weight": 3,
+				"windup": 0.9,
+				"recover": 1.0,
+				"cooldown": 7.0,
+				"damage": 26.0,
+				"knockback": 10.0,
+				"tag": "furnace",
+				"color": "#FF7A1A",
+				"strikes": {
+					"1": {
+						"shape": 0,
+						"angle_deg": 0,
+						"offset": 0,
+						"size": 4.4,
+						"at": 0.0,
+						"warn": 0.0
+					},
+					"2": {
+						"shape": 2,
+						"angle_deg": 0,
+						"offset": 0.0,
+						"size": 4.4,
+						"width": 7.6,
+						"at": 0.65,
+						"warn": 0.95
+					}
+				},
+				"damage_type": "feu",
+				"exhausted": 2.0,
+				"_doc": "Purge du fourneau : la trappe crache la scorie à ses pieds, puis elle s'étale. Sortir, puis revenir : le centre est vide et le fourneau ouvert."
+			},
+			"exhaust": {
+				"riposte": 2,
+				"weight": 3,
+				"windup": 0.75,
+				"recover": 0.9,
+				"cooldown": 6.0,
+				"damage": 22.0,
+				"knockback": 12.0,
+				"tag": "furnace",
+				"color": "#FF7A1A",
+				"strikes": {
+					"1": {
+						"shape": 1,
+						"angle_deg": 165,
+						"offset": 1.5,
+						"size": 7.5,
+						"width": 2.2,
+						"at": 0.0,
+						"warn": 0.0
+					},
+					"2": {
+						"shape": 1,
+						"angle_deg": 195,
+						"offset": 1.5,
+						"size": 7.5,
+						"width": 2.2,
+						"at": 0.0,
+						"warn": 0.0
+					}
+				},
+				"damage_type": "feu",
+				"_doc": "Échappement : deux jets de vapeur brûlante dans son dos."
+			},
+			"gutters": {
+				"riposte": 3,
+				"weight": 0,
+				"windup": 1.1,
+				"recover": 0.0,
+				"cooldown": 0.0,
+				"damage": 22.0,
+				"knockback": 4.0,
+				"tag": "furnace",
+				"color": "#FF7A1A",
+				"delay": 1.1,
+				"rest": 5.0,
+				"width": 1.8,
+				"damage_type": "feu",
+				"_doc": "Rigoles (phase 2) : les couloirs de la dernière Coulée se rallument sous ses grands chocs (dernier pilon, mur, chute), après delay s d'annonce, pas plus d'une fois toutes les rest s."
+			}
+		}
+	},
+	"mere_crachat": {
+		"coop_hint": {
+			"title": "À plusieurs",
+			"text": "Deux œufs brisés coup sur coup, par deux héros : l'acide la secoue deux fois plus."
+		},
+		"model": {
+			"clip_alias": {
+				"windup_pustules": "windup_gulp",
+				"attack_pustules": "attack_brood",
+				"windup_glands": "windup_brood",
+				"attack_glands": "attack_mortar",
+				"windup_pounce": "windup_mortar",
+				"attack_pounce": "hop"
+			}
+		},
+		"attacks": {
+			"mortar": {
+				"chain_to": "pounce"
+			},
+			"brood": {
+				"pair_window": 1.5,
+				"pair_stagger": 20.0
+			},
+			"pustules": {
+				"riposte": 1,
+				"weight": 3,
+				"windup": 0.8,
+				"recover": 2.2,
+				"cooldown": 7.0,
+				"damage": 22.0,
+				"knockback": 9.0,
+				"tag": "hazard",
+				"color": "#8FD62E",
+				"strikes": {
+					"1": {
+						"shape": 0,
+						"angle_deg": 0,
+						"offset": 3.0,
+						"size": 1.9,
+						"at": 0.0,
+						"warn": 0.9
+					},
+					"2": {
+						"shape": 0,
+						"angle_deg": 72,
+						"offset": 3.0,
+						"size": 1.9,
+						"at": 0.2,
+						"warn": 0.9
+					},
+					"3": {
+						"shape": 0,
+						"angle_deg": 144,
+						"offset": 3.0,
+						"size": 1.9,
+						"at": 0.4,
+						"warn": 0.9
+					},
+					"4": {
+						"shape": 0,
+						"angle_deg": 216,
+						"offset": 3.0,
+						"size": 1.9,
+						"at": 0.6,
+						"warn": 0.9
+					},
+					"5": {
+						"shape": 0,
+						"angle_deg": 288,
+						"offset": 3.0,
+						"size": 1.9,
+						"at": 0.8,
+						"warn": 0.9
+					}
+				},
+				"damage_type": "faille",
+				"puddle_at": 1.0,
+				"_doc": "Pustules : elles crèvent l'une après l'autre autour d'elle, en partant du héros. On tourne dans celles qui ont déjà crevé."
+			},
+			"glands": {
+				"riposte": 2,
+				"weight": 3,
+				"windup": 0.75,
+				"recover": 0.9,
+				"cooldown": 6.0,
+				"damage": 20.0,
+				"knockback": 9.0,
+				"tag": "jet",
+				"color": "#8FD62E",
+				"strikes": {
+					"1": {
+						"shape": 1,
+						"angle_deg": 164,
+						"offset": 1.5,
+						"size": 8.0,
+						"width": 2.0,
+						"at": 0.0,
+						"warn": 0.0
+					},
+					"2": {
+						"shape": 1,
+						"angle_deg": 196,
+						"offset": 1.5,
+						"size": 8.0,
+						"width": 2.0,
+						"at": 0.0,
+						"warn": 0.0
+					}
+				},
+				"damage_type": "faille",
+				"puddle_at": 0.6,
+				"_doc": "Glandes dorsales : deux jets de bile derrière elle, une flaque chacun."
+			},
+			"pounce": {
+				"riposte": 3,
+				"weight": 0,
+				"windup": 0.9,
+				"recover": 1.4,
+				"cooldown": 0.0,
+				"damage": 28.0,
+				"knockback": 10.0,
+				"tag": "hazard",
+				"color": "#8FD62E",
+				"follow_share": 0.6,
+				"air_time": 0.5,
+				"radius": 4.0,
+				"chain_to": "pustules",
+				"_doc": "Bond (Cauchemar, après le mortier) : l'ombre suit le héros puis se fige ; elle s'écrase et crève ses pustules."
+			}
+		}
+	},
+	"grand_recycleur": {
+		"coop_hint": {
+			"title": "À plusieurs",
+			"text": "Prenez-le en tenaille : frappé de deux côtés à la fois, il se disloque."
+		},
+		"pincer": {
+			"window": 0.8,
+			"min_angle_deg": 120.0,
+			"cooldown": 8.0,
+			"stagger": 25.0
+		},
+		"model": {
+			"clip_alias": {
+				"windup_scrap": "windup_meltdown",
+				"attack_scrap": "attack_cubes",
+				"windup_rebuild": "windup_magnet",
+				"attack_rebuild": "attack_claws"
+			}
+		},
+		"attacks": {
+			"claws": {
+				"chain_to": "rebuild"
+			},
+			"scrap": {
+				"riposte": 1,
+				"weight": 3,
+				"windup": 0.85,
+				"recover": 2.4,
+				"cooldown": 7.0,
+				"damage": 24.0,
+				"knockback": 10.0,
+				"tag": "cube",
+				"color": "#FF3B30",
+				"strikes": {
+					"1": {
+						"shape": 0,
+						"angle_deg": 0,
+						"offset": 3.6,
+						"size": 1.9,
+						"at": 0.0,
+						"warn": 0.0
+					},
+					"2": {
+						"shape": 0,
+						"angle_deg": 90,
+						"offset": 3.6,
+						"size": 1.9,
+						"at": 0.0,
+						"warn": 0.0
+					},
+					"3": {
+						"shape": 0,
+						"angle_deg": 180,
+						"offset": 3.6,
+						"size": 1.9,
+						"at": 0.0,
+						"warn": 0.0
+					},
+					"4": {
+						"shape": 0,
+						"angle_deg": 270,
+						"offset": 3.6,
+						"size": 1.9,
+						"at": 0.0,
+						"warn": 0.0
+					},
+					"5": {
+						"shape": 0,
+						"angle_deg": 45,
+						"offset": 3.6,
+						"size": 1.9,
+						"at": 0.65,
+						"warn": 0.9
+					},
+					"6": {
+						"shape": 0,
+						"angle_deg": 135,
+						"offset": 3.6,
+						"size": 1.9,
+						"at": 0.65,
+						"warn": 0.9
+					},
+					"7": {
+						"shape": 0,
+						"angle_deg": 225,
+						"offset": 3.6,
+						"size": 1.9,
+						"at": 0.65,
+						"warn": 0.9
+					},
+					"8": {
+						"shape": 0,
+						"angle_deg": 315,
+						"offset": 3.6,
+						"size": 1.9,
+						"at": 0.65,
+						"warn": 0.9
+					}
+				},
+				"exposed": 2.4,
+				"_doc": "Ferraille : il lâche quatre blocs autour de lui, puis quatre entre les premiers. Un pas de côté, un pas de retour. Vidé, son cœur est à nu."
+			},
+			"rebuild": {
+				"riposte": 2,
+				"weight": 3,
+				"windup": 0.8,
+				"recover": 1.2,
+				"cooldown": 6.0,
+				"damage": 26.0,
+				"knockback": 10.0,
+				"tag": "claws",
+				"color": "#FF3B30",
+				"strikes": {
+					"1": {
+						"shape": 0,
+						"angle_deg": 150,
+						"offset": 4.6,
+						"size": 2.4,
+						"at": 0.0,
+						"warn": 0.0
+					},
+					"2": {
+						"shape": 0,
+						"angle_deg": 210,
+						"offset": 4.6,
+						"size": 2.4,
+						"at": 0.25,
+						"warn": 0.9
+					},
+					"3": {
+						"shape": 0,
+						"angle_deg": 180,
+						"offset": 4.8,
+						"size": 3.2,
+						"at": 0.8,
+						"warn": 0.8
+					}
+				},
+				"_doc": "Remontage : il ne se retourne pas, ses griffes se remontent dans son dos."
+			}
+		}
+	},
+	"astrarique": {
+		"coop_hint": {
+			"title": "À plusieurs",
+			"text": "Frappez-la de deux côtés opposés à la fois : sa garde s'ouvre."
+		},
+		"pincer": {
+			"window": 0.8,
+			"min_angle_deg": 120.0,
+			"cooldown": 14.0,
+			"open": 2.5
+		},
+		"model": {
+			"clip_alias": {
+				"windup_perigee": "windup_orbits",
+				"attack_perigee": "attack_dial",
+				"windup_dark_side": "windup_alignment",
+				"attack_dark_side": "attack_alignment"
+			}
+		},
+		"attacks": {
+			"pendulum": {
+				"echo_recover": 2.6
+			},
+			"alignment": {
+				"echo_recover": 3.0,
+				"chain_to": "perigee"
+			},
+			"dial": {
+				"echo_recover": 3.0,
+				"chain_to": "perigee"
+			},
+			"perigee": {
+				"riposte": 1,
+				"weight": 3,
+				"windup": 0.9,
+				"recover": 2.3,
+				"cooldown": 7.0,
+				"damage": 20.0,
+				"knockback": 8.0,
+				"tag": "dial",
+				"color": "#B266FF",
+				"strikes": {
+					"1": {
+						"shape": 0,
+						"angle_deg": 0,
+						"offset": 3.5,
+						"size": 1.7,
+						"at": 0.0,
+						"warn": 0.9
+					},
+					"2": {
+						"shape": 0,
+						"angle_deg": 60,
+						"offset": 3.5,
+						"size": 1.7,
+						"at": 0.16,
+						"warn": 0.9
+					},
+					"3": {
+						"shape": 0,
+						"angle_deg": 120,
+						"offset": 3.5,
+						"size": 1.7,
+						"at": 0.32,
+						"warn": 0.9
+					},
+					"4": {
+						"shape": 0,
+						"angle_deg": 180,
+						"offset": 3.5,
+						"size": 1.7,
+						"at": 0.48,
+						"warn": 0.9
+					},
+					"5": {
+						"shape": 0,
+						"angle_deg": 240,
+						"offset": 3.5,
+						"size": 1.7,
+						"at": 0.64,
+						"warn": 0.9
+					},
+					"6": {
+						"shape": 0,
+						"angle_deg": 300,
+						"offset": 3.5,
+						"size": 1.7,
+						"at": 0.8,
+						"warn": 0.9
+					}
+				},
+				"damage_type": "faille",
+				"_doc": "Périgée : ses lunes frôlent le sol une à une, dans le sens de l'horloge, en partant du héros."
+			},
+			"dark_side": {
+				"riposte": 2,
+				"weight": 3,
+				"windup": 0.8,
+				"recover": 1.4,
+				"cooldown": 6.0,
+				"damage": 20.0,
+				"knockback": 8.0,
+				"tag": "alignment",
+				"color": "#B266FF",
+				"strikes": {
+					"1": {
+						"shape": 1,
+						"angle_deg": 150,
+						"offset": 2.0,
+						"size": 9.0,
+						"width": 2.2,
+						"at": 0.0,
+						"warn": 0.0
+					},
+					"2": {
+						"shape": 1,
+						"angle_deg": 180,
+						"offset": 2.0,
+						"size": 9.0,
+						"width": 2.2,
+						"at": 0.0,
+						"warn": 0.0
+					},
+					"3": {
+						"shape": 1,
+						"angle_deg": 210,
+						"offset": 2.0,
+						"size": 9.0,
+						"width": 2.2,
+						"at": 0.0,
+						"warn": 0.0
+					}
+				},
+				"damage_type": "faille",
+				"_doc": "Face cachée : trois rayons derrière elle."
+			},
+			"echo": {
+				"riposte": 3,
+				"weight": 0,
+				"windup": 1.0,
+				"recover": 0.0,
+				"cooldown": 0.0,
+				"damage": 16.0,
+				"knockback": 6.0,
+				"tag": "pendulum",
+				"color": "#B266FF",
+				"delay": 1.0,
+				"warn": 0.9,
+				"gap": 0.35,
+				"hand_width": 1.6,
+				"damage_type": "faille",
+				"_doc": "Écho (phase 2) : le Pendule repasse à rebours, l'Alignement tourne d'un quart, le Cadran frappe ses frontières. Pendant ce temps, elle est ouverte."
+			}
+		}
+	}
+}

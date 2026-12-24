@@ -734,15 +734,15 @@ void ABSVfxWorld::RamCrash(const ABSBossBase* Boss, const FVector& WallPoint, co
 	}
 }
 
-void ABSVfxWorld::PressSlam(const ABSBossBase* Boss, const FVector& From, const FVector& Direction, float LengthCm, float WidthCm)
+void ABSVfxWorld::PressSlam(const ABSBossBase* Boss, const FVector& From, const FVector& Direction, float LengthCm, float WidthCm, FName Feel)
 {
-	const BSNetBossStrikes::FTell Tell(BSNetBossStrikes::FStrike{Boss, EBSNetStrike::Press, NAME_None, From, LengthCm, WidthCm, 0.f, 0.f, {Direction}}); // coop : l'invité rejoue ce coup
+	const BSNetBossStrikes::FTell Tell(BSNetBossStrikes::FStrike{Boss, EBSNetStrike::Press, Feel, From, LengthCm, WidthCm, 0.f, 0.f, {Direction}}); // coop : l'invité rejoue ce coup
 	if (ABSVfxWorld* W = Find(Boss))
 	{
 		const FVector Ground = W->FloorUnder(From);
 		W->Begin(Ground, static_cast<float>(Ground.Z), 1, 1.f);
-		BSVfxRecipes::BossRect(W->Sim, W->Config, W->Config.SignatureOf(Boss->BossId.ToString()), Ground, Direction, LengthCm, WidthCm);
-		BossFeel(Boss, TEXT("press"), Ground + Direction.GetSafeNormal2D() * LengthCm * 0.5f);   // `boss_impact_fx.gd > rect`
+		BSVfxRecipes::BossRect(W->Sim, W->Config, W->Config.SignatureFor(Boss->BossId.ToString(), Feel.ToString()), Ground, Direction, LengthCm, WidthCm);
+		BossFeel(Boss, Feel, Ground + Direction.GetSafeNormal2D() * LengthCm * 0.5f);   // `boss_impact_fx.gd > rect`
 	}
 }
 

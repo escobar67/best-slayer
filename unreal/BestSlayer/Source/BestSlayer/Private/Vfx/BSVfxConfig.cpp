@@ -274,6 +274,7 @@ bool FBSVfxConfig::Load(const FBSVfxSources& Src, TArray<FString>& OutErrors, co
 			A.KickM = Src.Feedback.NumberOr(K + TEXT("kick_m"), 0.f);
 			A.bCrater = Src.Feedback.BoolOr(K + TEXT("crater"), false);
 			A.bOwnSound = Src.Feedback.Text(K + TEXT("sound"), A.Sound);
+			Src.Feedback.Text(K + TEXT("signature"), A.Signature);
 			Attacks.Add(A);
 		}
 	}
@@ -362,7 +363,9 @@ const FBSVfxSignature& FBSVfxConfig::SignatureFor(const FString& BossId, const F
 			return *Melt;
 		}
 	}
-	return SignatureOf(BossId);
+	const FBSVfxBossAttack* Attack = AttackOf(BossId, Feel);
+	const FBSVfxSignature* Own = Attack && !Attack->Signature.IsEmpty() ? SignatureNamed(Attack->Signature) : nullptr;
+	return Own ? *Own : SignatureOf(BossId);
 }
 
 const FBSVfxBossAttack* FBSVfxConfig::AttackOf(const FString& BossId, const FString& Feel) const

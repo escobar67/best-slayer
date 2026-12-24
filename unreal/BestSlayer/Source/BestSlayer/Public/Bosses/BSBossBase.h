@@ -2,6 +2,7 @@
 
 #include "Bosses/BSBossAdaptive.h"
 #include "Bosses/BSBossLogic.h"
+#include "Bosses/BSBossRiposte.h"
 #include "Combat/BSHittable.h"
 #include "CoreMinimal.h"
 #include "Data/BSGameDataTypes.h"
@@ -62,6 +63,8 @@ struct BESTSLAYER_API FBSBossZone
 	UPROPERTY(BlueprintReadOnly) FLinearColor Color = FLinearColor::Red;
 	/** Remplissage du télégraphe (0 = annoncé, 1 = coup). */
 	UPROPERTY(BlueprintReadOnly) float Progress = 0.f;
+	/** Zone d'une suite de coups (BSBossRiposte) : sa propre horloge, ClearZones et SetZonesProgress n'y touchent pas. */
+	bool bOwnClock = false;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSBossHealthChanged, float, Current, float, Maximum);
@@ -133,6 +136,10 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
 	bool bAllowPhaseTimer = false;
 
+	/** Difficulté de la partie (arena_waves.json > difficulties), posée avant FinishSpawning : patience au contact et enchaînements. */
+	float PatienceMult = 1.f;
+	bool bChains = false;
+
 	/** Jauge de déséquilibre, de 0 à 1 (coop : montrée aux invités). */
 	float GetStaggerRatio() const { return Stagger.GetThreshold() > 0.f ? FMath::Clamp(Stagger.GetValue() / Stagger.GetThreshold(), 0.f, 1.f) : 0.f; }
 
@@ -187,7 +194,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	/** Il quitte l'arène sans mourir (PvP) : ses zones et ses effets d'attaque en cours s'effacent. */
-	void DropDanger() { CleanupEffects(); ClearZones(); }
+	void DropDanger() { CleanupEffects(); ClearZones(); DropBarrages(); }
 
 protected:
 	virtual void BeginPlay() override;
@@ -214,6 +221,27 @@ protected:
 	/** Déséquilibre hors coup direct (boss_base.gd > add_stagger : œuf brisé…). Jauge pleine : Étourdi. */
 	void AddStaggerAmount(float Amount);
 
+	// --- Ripostes (BSBossRiposte) : suites de coups décrites en données ------------------------------------------------
+	/** La riposte s'annonce (OnWindupStart n'est pas appelé). */
+	virtual void OnRiposteStart(FName AttackId) {}
+	/** Un coup d'une suite vient de frapper (dégâts et effet au sol déjà joués) : flaque, étincelles… */
+	virtual void OnStrikeLanded(const FBSBossBarrage& Barrage, const FBSBossStrike& Strike) {}
+	/** Dernier coup de la riposte passé : récupération imposée (s), ou −1 pour celle de l'attaque. */
+	virtual float OnRiposteDone(FName AttackId) { return -1.f; }
+	/** Deux héros viennent de le prendre en tenaille (coop). */
+	virtual void OnPincer() {}
+	/** Un héros vient de le toucher. */
+	virtual void OnHeroHit(AActor* Hero, float Applied) {}
+	/** Suite qui vit seule (mémoire du sol) : les valeurs (damage, knockback, tag, color) sont celles de Attack. */
+	void StartMemory(FName Attack, const TArray<FBSBossStrike>& Strikes);
+	/** Son attaque est coupée net et il reste ouvert Seconds : récupération sans enchaînement (mécaniques à plusieurs). */
+	void BreakOpen(float Seconds);
+	/** Coupe toutes les suites et leurs zones. */
+	void DropBarrages();
+	bool HasAttack(FName Id) const { return Boss.Attacks.Contains(Id); }
+	/** Attaque imposée au prochain choix (ouverture d'une phase). */
+	FName NextAttack;
+
 	// --- Outils pour les boss ------------------------------------------------------------------------------------
 	/** Termine la phase active ; RecoverOverrideS ≥ 0 remplace la récupération de l'attaque. */
 	void FinishActive(float RecoverOverrideS = -1.f);
@@ -223,6 +251,8 @@ protected:
 	float N(FName Key, float Default = 0.f) const { return AttackNumber(AttackCfg.Id, Key, Default); }
 	/** Valeur d'une attaque du boss ; une clé absente de bosses.json est signalée une fois dans le journal (repli Default). */
 	float AttackNumber(FName Attack, FName Key, float Default = 0.f) const;
+	/** Même lecture pour un réglage facultatif (propre à Unreal) : absent, il ne se signale pas. */
+	float OptionalNumber(FName Attack, FName Key, float Default = 0.f) const;
 	/** Dégâts d'une attaque : base × boss × créneau. */
 	float BossDamage(float Base) const;
 
@@ -321,6 +351,18 @@ private:
 	};
 
 	void Enter(EBSBossState NewState);
+	/** L'attaque Id devient l'attaque en cours et s'annonce. */
+	void StartAttack(FName Id, const FBSBossAttackData& Cfg);
+	bool MayRiposte(EBSBossRiposte Kind) const;
+	FName PickAttack(float DistM);
+	/** Enchaînement de l'attaque finie (chain_to), en difficulté qui les ouvre. */
+	bool ChainOn();
+	void TickBarrages(float Dt);
+	/** bLoud : le premier coup de l'instant porte le son et la secousse, les autres seulement l'effet (<attaque>_quiet). */
+	void LandStrike(FBSBossBarrage& Barrage, int32 Index, bool bLoud);
+	/** Texte d'une attaque (tag, damage_type, chain_to), None s'il manque. */
+	FName AttackText(FName Attack, FName Key) const;
+	void TickPatience(float Dt);
 	void ChooseAttack(float DistM);
 	void EndAttack();
 	void StartPhaseChange();
@@ -343,6 +385,12 @@ private:
 	int32 TicksLived = 0;
 	TWeakObjectPtr<AActor> Vanquisher;
 	TArray<FShockwave> Waves;
+	TArray<FBSBossBarrage> Barrages;
+	/** L'attaque en cours est une riposte : la base la joue de bout en bout. */
+	bool bRiposte = false;
+	FVector RiposteFacing = FVector::ForwardVector;
+	FBSBossPatience Patience;
+	FBSBossPincer Pincer;
 	int32 WindupTicks = 30;
 	int32 RecoverOverrideTicks = -1;
 	int32 PushTicksLeft = 0;

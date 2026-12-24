@@ -14,6 +14,8 @@ struct BESTSLAYER_API FBSVfxBossAttack
 	/** Son propre ; bOwnSound faux = son de la signature ; vide = silence voulu. */
 	FString Sound;
 	bool bOwnSound = false;
+	/** Matière propre à cette attaque (boss_impacts > signatures) ; vide = celle du boss. */
+	FString Signature;
 };
 
 /** Secousse d'un gros impact ennemi (feedback.json > shake_near). */

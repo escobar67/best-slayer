@@ -96,7 +96,7 @@ public:
 	 * « boss_victory » (gerbe dorée, là où le corps est tombé). Tout autre son est ignoré.
 	 */
 	static void BossCorpse(const UObject* Context, const FString& Sound, const FVector& At, float Power = 1.f);
-	static void PressSlam(const ABSBossBase* Boss, const FVector& From, const FVector& Direction, float LengthCm, float WidthCm);
+	static void PressSlam(const ABSBossBase* Boss, const FVector& From, const FVector& Direction, float LengthCm, float WidthCm, FName Feel = TEXT("press"));
 
 	// --- Ennemis ---
 	static void PetardExplode(const AActor* Petard, const FVector& At, float RadiusCm);

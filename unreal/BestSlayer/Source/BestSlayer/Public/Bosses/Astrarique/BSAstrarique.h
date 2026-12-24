@@ -75,6 +75,9 @@ protected:
 	virtual void CleanupEffects() override;
 	virtual void OnPhaseEntered(int32 NewPhase) override;
 	virtual float IncomingMultiplier() const override;
+	virtual void OnRiposteStart(FName AttackId) override;
+	/** Parallaxe (coop) : vue de deux côtés opposés à la fois, elle ne sait plus où se fermer. */
+	virtual void OnPincer() override;
 	/** Mort : l'instant où elle se brise (model > shatter > at_s). Pour la présentation. */
 	virtual void OnShattered() {}
 
@@ -108,6 +111,9 @@ private:
 	void TickAlignment();
 	void TickDial();
 	void DetonateDial(int32 Stage);
+	/** Phase 2, l'Écho : l'attaque finie se rejoue une fois, décalée, pendant qu'elle est ouverte. */
+	void FinishWithEcho(const TArray<FBSBossStrike>& Replay);
+	FBSBossStrike EchoLine(const FVector& From, const FVector& Dir, float LengthCm, float WidthCm) const;
 
 	FBSAstrariqueData AstralData;
 	float ClosedMult = BSAstrariqueMath::DefaultClosedMult;
