@@ -40,6 +40,8 @@ for k, v in d.get("stagger", {}).items():
 for k, v in d.get("stagger", {}).get("tag_gains", {}).items():
     if num(v):
         L.append(f"\tC.StaggerTagGains.Add({cstr(k)}, {float(v)!r}f);")
+L.append(f"\tC.CoopHealthPerHero = {float(d['coop']['health_per_extra_hero'])!r}f;")
+L.append(f"\tC.CoopStaggerPerHero = {float(d['coop']['stagger_per_extra_hero'])!r}f;")
 for k, v in d.get("phase_change", {}).items():
     if num(v) and not k.startswith("_"):
         L.append(f"\tC.PhaseChange.Add({cstr(k)}, {float(v)!r}f);")

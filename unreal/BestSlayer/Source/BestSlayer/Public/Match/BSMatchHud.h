@@ -30,6 +30,8 @@ class BESTSLAYER_API ABSMatchHud : public ABSCombatHud
 public:
 	/** Le HUD de la partie s'efface ou revient en fondu (0,25 s). */
 	virtual void SetCombatHudVisible(bool bShow) override;
+	/** Haut de l'écran, pour les marques d'équipe : une annonce s'y lit, et taille du HUD. */
+	void ReadTop(bool& bOutBanner, float& OutScale) const;
 
 protected:
 	virtual void BeginPlay() override;
@@ -55,6 +57,7 @@ public:
 	/** Opacité à suivre par le HUD de progression ; 0 derrière un menu et en fin de partie. */
 	float RunAlpha() const;
 	float GetHudScale() const { return HudScale; }
+	bool IsAnnouncing() const { return Wave.Banner().Kind != EBSBannerKind::None; }
 	/** Place de la vie et des capacités (hud.json), et confort choisi par le joueur. */
 	FBSRunHudGaugeLayout GaugeLayout() const;
 	bool WantsOfferReserve() const { return bOfferReserve; }

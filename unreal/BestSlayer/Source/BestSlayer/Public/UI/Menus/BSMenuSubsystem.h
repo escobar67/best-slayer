@@ -61,6 +61,9 @@ public:
 	void Open(EBSMenuScreenKind Kind);
 	void CloseAll();
 	bool IsMenuOpen() const { return Stack.Num() > 0; }
+	/** Curseur que le dernier menu rendra en se fermant ; l'écran des cartes le corrige s'il s'ouvre ou se ferme dessous. */
+	bool GetCursorBefore() const { return bCursorBefore; }
+	void SetCursorBefore(bool bShown) { bCursorBefore = bShown; }
 	/** Écran d'un autre système : même pause, même souris, mêmes sons. Handler reçoit ses demandes, sauf « close ». */
 	bool OpenGuest(const TSharedPtr<FBSMenuScreen>& Screen, TFunction<void(const FBSMenuEvent&)> Handler);
 	/** Cet écran est encore ouvert (au-dessus ou sous un autre). */
