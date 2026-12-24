@@ -127,7 +127,7 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Écran de l’invité en ligne, `423e821a` (PR 559) | **7** (offres de cartes : **6**) | U85, U87, U88, U92, U93, U99, U101, E96, E98, E103, R75, V96 tenus, fusion conseillée ; U108 ouvert |
 | Hub et forge, `5c706152` (PR 560) | caisse, écran, icônes, vue de jeu **7** ; hub à 2 m et lumières **6** ; compte rendu du matin **5** | E49, E50, U45, U48 à U50, U52, U53 tenus, fusion conseillée ; E104, R77, R78 à corriger d’abord |
 | Débordement, corrections, `6b9407b3` (PR 562) | **7** ; touches et arrivées d’envois **6,5** | les dix écarts tenus (E100 à E102, H64, V97, R76, S46, U105 à U107), fusion conseillée ; U111, H65, U112, E106 tenus ensuite (`bc61bd0b`, PR 564) |
-| Débordement en ligne, `fbac48f6` (PR 563) | règles **7**, écran de l’invité **6,5**, robustesse **7** | fidèle à Godot, fusion conseillée ; U108 et U114 tenus ; U113, S47, E107, E108 ouverts |
+| Débordement en ligne, `2cd2518b` (PR 563) | règles, écran de l’invité, robustesse **7** | fidèle à Godot, fusion conseillée ; U108, U113, U114, S47 tenus ; E107 partiel, E108 décidé |
 | Fonderie, `287945f9` (PR 544) | **7** | R48, R49, R50, R52, R53 tenus, fusion conseillée |
 
 **Tour 15, 2026-12-24** (`unreal-aaa-2026-12-24-tour15/`) :
@@ -399,9 +399,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R45](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Coût du matériau du sol jamais mesuré | Fonderie | probable |  | ouvert |
 | [R60](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour de nuit : ennemis presque de la valeur du sol | Cour des Astres | probable |  | partiel : contre-lumière branchée, contraste à juger en jeu (6446d110) |
 | [R65](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour : coût de rendu jamais mesuré, huit braseros avec ombres | Cour des Astres | probable |  | partiel : braseros sans ombre, coût à mesurer sur le PC (6446d110) |
-| [S47](unreal-aaa-2026-12-24-tour16/32-debordement-en-ligne-pr563.md) | Coup léger reçu sans son en coop | Réseau et coop | probable |  | ouvert |
 | [T05](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Images de cartes inégales | Interface | certain |  | ouvert |
-| [U113](unreal-aaa-2026-12-24-tour16/32-debordement-en-ligne-pr563.md) | Le « +N » de Rancune manque chez l'invité | Réseau et coop | certain |  | ouvert |
 | [U18](unreal-aaa-2026-12-22/8-interface.md) | Matières unies | Hub et forge | certain |  | matières branchées et distinctes, à confirmer par une capture Unreal (0e6366ef) |
 | [U23](unreal-aaa-2026-12-23-tour5/3-interface.md) | Des objets différents partagent le même emblème, dont tous les Uniques | Interface | certain |  | ouvert, attend des images peintes (be1c2425) |
 | [U46](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Accessoires et flammes du hub trop simples de près | Hub et forge | certain |  | partiel : reste le foyer (R78) (5c706152) |
@@ -575,6 +573,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [S42](unreal-aaa-2026-12-24-tour16/7-arenes.md) | Le tutoriel joue l'ambiance et l'écho de l'arène chargée dessous | Tutoriel et entraînement | certain |  | revérifié dans le code, à voir en jeu (9539df88) |
 | [S43](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Relève d'un allié muette | Intégration | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
 | [S45](unreal-aaa-2026-12-24-tour16/21-sons-manquants.md) | Le bourdonnement peut continuer après la fermeture de la Faille | Intégration | probable |  | revérifié dans le code, à voir en jeu (e021979f) |
+| [S47](unreal-aaa-2026-12-24-tour16/32-debordement-en-ligne-pr563.md) | Coup léger reçu sans son en coop | Réseau et coop | probable |  | revérifié dans le code, à voir en jeu (2cd2518b) |
 | [T03](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Touches changées ignorées au tutoriel et à l'entraînement | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
 | [T04](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Bouton tenu à la fermeture d'un panneau : le héros agit | Tutoriel | probable |  | revérifié dans le code, à voir en jeu (0b2bb173) |
 | [T08](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | L'ambiance baisse deux fois avec le volume général | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
@@ -586,6 +585,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U106](unreal-aaa-2026-12-24-tour16/25-debordement-forge-pr555.md) | Clic molette : achat immédiat, jamais annoncé | PvP | certain |  | revérifié dans le code, à voir en jeu (6b9407b3) |
 | [U11](unreal-aaa-2026-12-22/8-interface.md) | Curseur « Voix » sans effet | Sauvegarde et réglages | certain |  | revérifié dans le code, à voir en jeu (a4ce9772) |
 | [U111](unreal-aaa-2026-12-24-tour16/31-debordement-pr562.md) | Interagir réglé sur la molette : plus aucun achat au clavier | PvP | certain |  | revérifié dans le code, à voir en jeu (bc61bd0b) |
+| [U113](unreal-aaa-2026-12-24-tour16/32-debordement-en-ligne-pr563.md) | Le « +N » de Rancune manque chez l'invité | Réseau et coop | certain |  | revérifié dans le code, à voir en jeu (2cd2518b) |
 | [U114](unreal-aaa-2026-12-24-tour16/32-debordement-en-ligne-pr563.md) | Coup léger reçu : ni direction ni son chez l'invité | Réseau et coop | certain |  | revérifié dans le code, à voir en jeu (fbac48f6) |
 | [U12](unreal-aaa-2026-12-22/8-interface.md) | Aides clavier quand on ouvre un menu à la manette | Sauvegarde et réglages | certain |  | revérifié dans le code, à voir en jeu (7b118dec) |
 | [U13](unreal-aaa-2026-12-22/8-interface.md) | Choix du héros serré en 4:3 | Déroulé de partie | certain |  | revérifié dans le code, à voir en jeu (ca919721) |
@@ -667,8 +667,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 
 | N° | Défaut | Fil propriétaire | Certitude | Vérifié | État |
 |---|---|---|---|---|---|
-| [E107](unreal-aaa-2026-12-24-tour16/32-debordement-en-ligne-pr563.md) | Parties sans test | Réseau et coop | certain |  | ouvert |
-| [E108](unreal-aaa-2026-12-24-tour16/32-debordement-en-ligne-pr563.md) | Rembobinage un peu plus large que Godot | Réseau et coop | probable |  | ouvert |
+| [E107](unreal-aaa-2026-12-24-tour16/32-debordement-en-ligne-pr563.md) | Parties sans test | Réseau et coop | certain |  | partiel : paquets abîmés testés, le reste demande le moteur (2cd2518b) |
+| [E108](unreal-aaa-2026-12-24-tour16/32-debordement-en-ligne-pr563.md) | Rembobinage un peu plus large que Godot | Réseau et coop | probable |  | décidé : écart gardé, 150 ms au plus (N-65) (2cd2518b) |
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
 | [R46](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Kit hors LFS et fichiers générés non ignorés par git | Fonderie | certain |  | décidé : pas de LFS, le poids part avec la fusion finale en un seul commit (modèles du hub compris) (26aa987a) |
 | [R80](unreal-aaa-2026-12-24-tour16/30-hub-forge-pr560.md) | L'arme achetée est plus belle que l'arme portée | Modèles | certain |  | ouvert |

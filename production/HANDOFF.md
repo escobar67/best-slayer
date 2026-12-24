@@ -13,7 +13,7 @@
 ## Fait
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 16, comparaison avec Godot**, code contre code, tous les
   blocs, Débordement compris. Règles et valeurs presque partout fidèles. Fusions conseillées : PR 544 à 565.
-  Reste avant le PC, sans bloquer : U113, S47, E107, E108 (réseau), R80 (modèles). Corrigés depuis (e021979f) : C56, B37, B38, V91, S45. Rapports : `production/qa/unreal-aaa-2026-12-24-tour16/`. Rien vu en jeu.
+  Reste avant le PC, sans bloquer : R80 (modèles), U98 (barre de Maîtrise), T05 (images de cartes). Le reste se juge en jeu. Corrigés depuis (e021979f) : C56, B37, B38, V91, S45. Rapports : `production/qa/unreal-aaa-2026-12-24-tour16/`. Rien vu en jeu.
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 15** : Fonderie (PR 539) 6,5 à 7, Cour des Astres Morts
   (PR 522) 7, jour et observatoire 6, coop (PR 541) 6 à 7, effets (PR 540, eea1b265) 7, boss 6,5, Débordement (PR 543) 7, bots 6. Fusions
   conseillées. À reprendre d'abord : E69, U75 (coop), R53 (sol du Débordement). Rien vu en jeu.

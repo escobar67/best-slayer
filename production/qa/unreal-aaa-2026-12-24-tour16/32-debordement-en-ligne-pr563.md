@@ -87,3 +87,15 @@ Différence avec af7d2549 lue en entier ; tests relancés : pvp, net et net_debo
 - N-74 acceptée : un coup compte si la Brèche est ouverte à son arrivée ou l'était à l'écran.
 - **U113, E107, E108 et S47 restent ouverts**, sans bloquer la fusion.
 - Notes : règles 7, écran de l'invité 7 une fois U113 corrigé (6,5 aujourd'hui), robustesse 7.
+
+## Suite : tête finale `2cd2518b2`
+
+Deux commits lus en entier ; pvp, net et net_debordement ensemble 159/159, match et menus verts.
+
+- **U113 tenu** : chaque hausse de Rancune est annoncée une fois, rien au premier état ni après une dépense (testé).
+- **S47 tenu** : l'hôte et l'invité tiennent le même compte des coups ; un son par coup, en coop aussi (testé de 2 à 20 ticks de délai).
+- **E107 partiel** : 5 000 états abîmés testés ; une Rancune négative acceptée a été trouvée et refusée. Le reste demande le moteur (P59).
+- **E108 décidé** : écart avec Godot gardé (N-65), 150 ms au plus, car l'invité voit l'écho éclater à cette place.
+- Brèche désormais jugée au présent, à deux ticks près (N-74) ; un monstre ramené ne glisse plus (N-78).
+
+Notes : règles 7, écran de l'invité 7, robustesse 7 (plafond sans Unreal). Fusion conseillée.
