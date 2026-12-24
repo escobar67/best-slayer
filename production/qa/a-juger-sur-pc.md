@@ -85,6 +85,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P46 | Fonderie : départ de partie, dalles aux points de porte, caméra sous la poche de l'est | porte de forge en face ; dalles lisibles sans distraire ; la poche ne bouche pas la vue | R66, R67, R44, R47 |
 | P47 | Sons : cartes, vie basse, Faille ouverte puis fermée (après `import_audio.py`) | trois gestes distincts ; battement discret ; la Faille se tait en se fermant | S11, S14, S16, S45 |
 | P48 | Cour de jour, après `setup_play_materials.py` : une zone de chaque couleur à 6, 11 et 15 m | les cinq se lisent, surtout la bleue ; vague pleine sans blanc brûlé | V79, V92, V69, V63 |
+| P49 | Mêlée serrée, puis objet ramassé dos à des portes | barres effacées sur le héros ; pastilles de porte au-dessus du fil, séparées | U97, U103 |
 
 ## Ensuite
 
