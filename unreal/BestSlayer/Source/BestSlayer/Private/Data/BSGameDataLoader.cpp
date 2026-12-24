@@ -1,5 +1,6 @@
 #include "Data/BSGameDataLoader.h"
 
+#include "Data/BSDataTuning.h"
 #include "BestSlayer.h"
 #include "Data/BSAssetPaths.h"
 #include "Dom/JsonObject.h"
@@ -265,20 +266,38 @@ const TArray<FName>& FBSGameDataLoader::SliceBosses()
 	return Ids;
 }
 
+namespace BSGameDataLoaderImpl
+{
+	TSharedPtr<FJsonObject> ReadOneFile(const FString& Path, TArray<FString>& OutErrors)
+	{
+		FString Text;
+		if (!FFileHelper::LoadFileToString(Text, *Path))
+		{
+			OutErrors.Add(FString::Printf(TEXT("Fichier introuvable : %s"), *Path));
+			return nullptr;
+		}
+		TSharedPtr<FJsonObject> Root;
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Text);
+		if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
+		{
+			OutErrors.Add(FString::Printf(TEXT("JSON illisible : %s (%s)"), *Path, *Reader->GetErrorMessage()));
+			return nullptr;
+		}
+		return Root;
+	}
+}
+
 TSharedPtr<FJsonObject> FBSGameDataLoader::ReadJsonFile(const FString& Path, TArray<FString>& OutErrors)
 {
-	FString Text;
-	if (!FFileHelper::LoadFileToString(Text, *Path))
+	const TSharedPtr<FJsonObject> Root = BSGameDataLoaderImpl::ReadOneFile(Path, OutErrors);
+	const FString Tuning = Root.IsValid() ? BSDataTuning::FileFor(Path) : FString();
+	if (!Tuning.IsEmpty() && FPaths::FileExists(Tuning))
 	{
-		OutErrors.Add(FString::Printf(TEXT("Fichier introuvable : %s"), *Path));
-		return nullptr;
-	}
-	TSharedPtr<FJsonObject> Root;
-	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Text);
-	if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
-	{
-		OutErrors.Add(FString::Printf(TEXT("JSON illisible : %s (%s)"), *Path, *Reader->GetErrorMessage()));
-		return nullptr;
+		// Réglages illisibles : le jeu garde les valeurs de Godot, l'erreur est nommée
+		if (const TSharedPtr<FJsonObject> Changes = BSGameDataLoaderImpl::ReadOneFile(Tuning, OutErrors))
+		{
+			BSDataTuning::Merge(*Root, *Changes);
+		}
 	}
 	return Root;
 }

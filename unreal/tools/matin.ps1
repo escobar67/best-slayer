@@ -180,7 +180,7 @@ if (-not $SkipBuild) {
 $TestLog = Join-Path $Saved "tests-matin.log"
 $Report = Join-Path $Saved "RapportTestsMatin"
 Remove-Item -Recurse -Force $Report, $TestLog -ErrorAction SilentlyContinue
-$done = Run-Limited $EditorCmd "`"$Project`" -ExecCmds=`"Automation RunTests BestSlayer.; Quit`" -unattended -NoLiveCoding -nullrhi `"-abslog=$TestLog`" `"-ReportExportPath=$Report`"" ([math]::Max((Left), 120))
+$done = Run-Limited $EditorCmd "`"$Project`" -ExecCmds=`"Automation RunTests BestSlayer.; Quit`" -BSSansReglages -unattended -NoLiveCoding -nullrhi `"-abslog=$TestLog`" `"-ReportExportPath=$Report`"" ([math]::Max((Left), 120))
 $index = Join-Path $Report "index.json"
 if (Test-Path $index) {
     $r = Get-Content $index -Raw -Encoding UTF8 | ConvertFrom-Json

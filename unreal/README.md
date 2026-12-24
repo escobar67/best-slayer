@@ -20,6 +20,7 @@ référence de comportement et n'est pas modifié.
 
 - **Une seule source d'équilibrage** : les JSON de `assets/data/`. Unreal les lit au lancement
   (`Config/DefaultEngine.ini > DataDirectory`). Changer une valeur dans un JSON la change dans les deux versions.
+  Pour s'écarter de Godot sans le modifier : `BestSlayer/Data/reglages/` (voir son README).
 - Unités des JSON gardées telles quelles (mètres, secondes, ticks à 60 Hz) ; conversion à l'usage (`BSUnits`).
 - Chemins `res://assets/…` des JSON → `/Game/BestSlayer/<Dossier>/…` (`BSAssetPaths`) : les assets importés
   suivent la même arborescence que dans Godot.

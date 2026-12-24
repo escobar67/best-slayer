@@ -1,6 +1,7 @@
 #include "Net/BSNetFiles.h"
 
 #include "BestSlayer.h"
+#include "Data/BSDataTuning.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Containers/StringConv.h"
 #include "Dom/JsonObject.h"
@@ -89,6 +90,17 @@ bool BSNetFiles::LoadBuild(FBSNetBuild& Out, TArray<FString>& OutErrors)
 		}
 		BSNetFilesImpl::HashText(Hash, Domain);
 		BSNetFilesImpl::HashText(Hash, Text.Replace(TEXT("\r\n"), TEXT("\n")));
+		// Deux postes aux réglages différents ne doivent pas jouer ensemble : ils comptent dans l'empreinte
+		const FString Tuning = BSDataTuning::FileFor(File);
+		if (!Tuning.IsEmpty() && FPaths::FileExists(Tuning))
+		{
+			if (!FFileHelper::LoadFileToString(Text, *Tuning))
+			{
+				OutErrors.Add(FString::Printf(TEXT("%s : réglages illisibles"), *Tuning));
+				return false;
+			}
+			BSNetFilesImpl::HashText(Hash, Text.Replace(TEXT("\r\n"), TEXT("\n")));
+		}
 	}
 	Hash.Final();
 	uint8 Digest[20];
