@@ -132,8 +132,12 @@ Règles :
   `models.json > look > roughness_min` (Contremaître, Grand Recycleur, Fissureur : carte cuite remappée
   lerp(min, 1, r), le facteur reste 1) et le liseré `presentation.json > readability` (remplace celui
   du jeu ; `albedo` = part de la teinte de la matière). Relancer `setup_materials.py` après un changement. Contrôle sans Unreal : `tools/check_materials.py` (module cloud `modeles`).
-- Non porté (à refaire côté Unreal) : chaîne vivante du Contremaître (`chaine_vivante.gd`, SpringBone),
-  bras sous la cape et réaction au coup du Fantassin (modificateurs d'os Godot), variété de foule
+- **Étoffes** (cape du Fantassin, robe de Sévère, voile de Demain-9) : une seule fiche, `BestSlayer/Data/etoffes.json`,
+  donne les chaînes d'os (`tools/glb_cloth.py`, lancé par `prepare-models.ps1`), leur simulation
+  (`Hero/Control/BSHeroCloth`) et le vent de chaque arène. Points, zones ou chaînes changés : refaire les étapes 1 à 3 ;
+  les autres valeurs se lisent au lancement. `check_models.py --etoffes <id> <glb>` échoue si une étoffe activée n'a pas
+  ses os. Aperçu sans Unreal, avec la vraie simulation : `tools/cloth-preview/render.py`.
+- Non porté (à refaire côté Unreal) : chaîne vivante du Contremaître (`chaine_vivante.gd`, SpringBone), variété de foule
   (`feedback.json > crowd_variety`).
 
 ## Lancer le jeu
