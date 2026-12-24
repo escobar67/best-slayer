@@ -34,6 +34,12 @@ namespace BSEliteBonds
 	FLinearColor Brace() { return Srgb(196, 204, 176); }
 	/** Violet de la Faille : l'entaille du Rémanent est un danger. */
 	FLinearColor Echo() { return Srgb(176, 98, 255); }
+	/** Galvanisants vivants, tous mondes confondus : lue à chaque coup, elle évite de parcourir toute la foule. */
+	TArray<TWeakObjectPtr<UBSEliteComponent>>& Bracers()
+	{
+		static TArray<TWeakObjectPtr<UBSEliteComponent>> List;
+		return List;
+	}
 	FName Key(const UActorComponent& Of) { return FName(*FString::Printf(TEXT("EliteBonds_%u"), Of.GetUniqueID())); }
 }
 
@@ -95,6 +101,10 @@ bool UBSEliteComponent::Promote(FName TypeId, int32 AISeed, FBSEnemyData& Data, 
 	AI.SeparationDistance *= static_cast<float>(Tables.Scale);
 	AI.Targeting = AI.EliteTargeting; // relu par l'ennemi à chaque choix de cible
 	bPromoted = true;
+	if (Worn.Has(BSEliteRules::Bracing))
+	{
+		BSEliteBonds::Bracers().Add(this);
+	}
 
 	// Tout le corps grandit (capsule, modèle, membres attachés) ; les pieds restent au sol
 	const float Scale = static_cast<float>(Tables.Scale);
@@ -297,11 +307,12 @@ void UBSEliteComponent::ShowSwap(const AActor& Elite, const FVector& FromFeet, c
 
 bool UBSEliteComponent::IsHardened(const ABSEnemyBase& Enemy)
 {
-	for (TActorIterator<ABSEnemyBase> It(Enemy.GetWorld()); It; ++It)
+	for (const TWeakObjectPtr<UBSEliteComponent>& Weak : BSEliteBonds::Bracers())
 	{
-		const UBSEliteComponent* Elite = *It != &Enemy && !It->IsDead() ? It->FindComponentByClass<UBSEliteComponent>() : nullptr;
-		if (Elite && Elite->bPromoted && Elite->Worn.Has(BSEliteRules::Bracing)
-			&& FVector::Dist2D(It->GetActorLocation(), Enemy.GetActorLocation()) <= Elite->Tables.Affixes.BraceRange * BSUnits::CmPerMeter)
+		const UBSEliteComponent* Elite = Weak.Get();
+		const ABSEnemyBase* Post = Elite ? Cast<ABSEnemyBase>(Elite->GetOwner()) : nullptr;
+		if (Post && Post != &Enemy && !Post->IsDead() && Post->GetWorld() == Enemy.GetWorld()
+			&& FVector::Dist2D(Post->GetActorLocation(), Enemy.GetActorLocation()) <= Elite->Tables.Affixes.BraceRange * BSUnits::CmPerMeter)
 		{
 			return true;
 		}
@@ -350,6 +361,7 @@ void UBSEliteComponent::DrawBonds(const FVector& Camera, float EnergyRef, FBSVfx
 
 void UBSEliteComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	BSEliteBonds::Bracers().RemoveAll([this](const TWeakObjectPtr<UBSEliteComponent>& Weak) { return !Weak.IsValid() || Weak.Get() == this; });
 	ABSVfxWorld* Vfx = bBondsShown ? ABSVfxWorld::Find(this) : nullptr;
 	if (Vfx)
 	{
