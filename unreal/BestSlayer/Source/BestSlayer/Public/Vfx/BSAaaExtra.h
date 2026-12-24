@@ -46,8 +46,8 @@ namespace BSAaaRecipes
 	// --- Grand Recycleur ---
 	/** Ferraille détruite : tôles, boulons, étincelles et poussière à la place du modèle, qui disparaît au même instant. */
 	BESTSLAYER_API void ScrapBreak(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float SizeCm);
-	/** Aimant : lignes de force courbes, de chaque cube vers le noyau (couche Glow). */
-	BESTSLAYER_API void MagnetLines(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& Core, const FVector& Cube, float TimeS, float EnergyRef);
+	/** Aimant : lignes de force courbes, de chaque cube vers le noyau : copeaux d'acier opaques (Solid), dont la tranche rougeoie en arrivant (Glow). */
+	BESTSLAYER_API void MagnetLines(FBSVfxMesh& Glow, FBSVfxMesh& Solid, const FBSAaaView& View, const FVector& Core, const FVector& Cube, float TimeS, float EnergyRef);
 	/** Fonte : le noyau crache des braises et de la fumée. À appeler toutes les EveryS. */
 	BESTSLAYER_API void MeltHeat(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Core, const FVector& Facing, float BodyCm);
 	/** Évacuation après la Fonte : jets de vapeur sur les côtés, braises au cœur ouvert (fenêtre de punition). */
@@ -69,6 +69,8 @@ namespace BSAaaRecipes
 	/** Coup porté : entaille à la taille du coup, puis gerbe de limaille (métal), giclée sombre (chair) ou blocs et poussière (pierre). */
 	BESTSLAYER_API void Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, EWeight Weight, const FVector& At, const FVector& Along, const FLinearColor& Color, int32 Serial, bool bCrit = false);
 	/** Mort : le corps se défait selon sa matière, son énergie remonte. SizeM : hauteur du corps. */
+	/** Corps en volume d'un coup élémentaire (la planche animée n'en est que la lueur) : feu en langues, foudre en traits brisés, Faille en cristaux. */
+	BESTSLAYER_API void ElementHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Element, const FVector& At, const FVector& Along, const FLinearColor& Color, int32 Serial);
 	BESTSLAYER_API void Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, const FVector& At, float SizeM, const FLinearColor& Color, int32 Serial, const FVector& Push = FVector::ZeroVector);
 	/** Choc d'un ennemi projeté contre le décor (feedback.json > wall_slam). Normal sort du mur ; SpeedMS = vitesse du recul. */
 	BESTSLAYER_API void WallSlam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Slam, const FVector& Point, const FVector& Normal, float FloorZ, float SpeedMS);

@@ -55,6 +55,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Tank") float GetSlamHalfAngleDeg() const { return Brain.T.SlamHalfAngle; }
 	/** Avancement du coup annoncé : 0 à 1 pendant la préparation (le cône se remplit), 1 quand il tombe, 0 sinon. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Tank") float GetSlamProgress() const;
+	/** Vrai tant que le cône du coup est annoncé au sol. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Tank") bool IsConeShown() const { return bConeShown; }
 	/** Bouclier baissé (récupération) : dos et face exposés. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Tank") bool IsShieldLowered() const { return Phase == EBSEnemyPhase::Recover; }
 

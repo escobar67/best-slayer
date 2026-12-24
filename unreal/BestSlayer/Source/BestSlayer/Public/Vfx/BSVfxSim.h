@@ -129,6 +129,8 @@ struct BESTSLAYER_API FBSVfxSpike
 	FLinearColor Color = FLinearColor(1.f, 1.f, 1.f);
 	/** Marque d'une alerte (identifiant de sa zone) ; 0 = effet ordinaire. Une alerte n'est jamais évincée par un effet ordinaire. */
 	int32 Omen = 0;
+	/** Pierre d'un coup ennemi : une pierre du héros ne l'évince jamais. Posé par FBSVfxFoeStones. */
+	bool bFoe = false;
 	float Age = 0.f;
 	/** Tenu par l'arrêt sur image. */
 	bool bStill = false;
@@ -482,6 +484,8 @@ public:
 
 	/** Part d'éclat permise à cette image (quota photosensible) : à demander avant un sursaut tenu, qui n'y passe pas seul. */
 	float RequestFlash() { return TakeFlash(); }
+	/** Vrai pendant qu'un coup ennemi pose ses pierres (FBSVfxFoeStones). */
+	bool bFoeStones = false;
 
 private:
 	float TakeFlash();
@@ -543,4 +547,17 @@ private:
 	TArray<FBSVfxWisp> Wisps;
 	TArray<FBSVfxPips> Pips;
 	int32 Serial = 0;
+};
+
+/** Le temps d'une recette ennemie, toutes les pierres posées portent la marque bFoe. */
+struct FBSVfxFoeStones
+{
+	explicit FBSVfxFoeStones(FBSVfxSim& InSim) : Sim(InSim), bBefore(InSim.bFoeStones) { Sim.bFoeStones = true; }
+	~FBSVfxFoeStones() { Sim.bFoeStones = bBefore; }
+	FBSVfxFoeStones(const FBSVfxFoeStones&) = delete;
+	FBSVfxFoeStones& operator=(const FBSVfxFoeStones&) = delete;
+
+private:
+	FBSVfxSim& Sim;
+	bool bBefore;
 };

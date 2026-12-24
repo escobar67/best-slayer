@@ -349,6 +349,18 @@ const FBSVfxSignature& FBSVfxConfig::SignatureOf(const FString& BossId) const
 	return Default;
 }
 
+const FBSVfxSignature& FBSVfxConfig::SignatureFor(const FString& BossId, const FString& Feel) const
+{
+	if (Feel == TEXT("meltdown_wave") || Feel == TEXT("furnace"))
+	{
+		if (const FBSVfxSignature* Melt = SignatureNamed(TEXT("fonte")))
+		{
+			return *Melt;
+		}
+	}
+	return SignatureOf(BossId);
+}
+
 const FBSVfxBossAttack* FBSVfxConfig::AttackOf(const FString& BossId, const FString& Feel) const
 {
 	const FString Key = BossId + TEXT(".") + Feel;
