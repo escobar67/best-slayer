@@ -71,6 +71,9 @@ struct FBSMenuHearth
 	/** Plus grand nombre de poinçons gagnés ; bWon : une victoire au moins, le Banc d'épreuve est ouvert. */
 	int32 Stamps = 0;
 	bool bWon = false;
+	/** En dessous de cette vague finale, une partie ne compte que ShortStamps poinçons. */
+	int32 ShortWave = 0;
+	int32 ShortStamps = 0;
 	TArray<FBSMenuTrophy> Trophies;
 	TArray<FBSMenuDarkArena> DarkArenas;
 	/** Voile de la Porte choisi par le joueur. */

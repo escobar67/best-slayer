@@ -146,6 +146,11 @@ private:
 	void PaintBench(IBSMenuCanvas& C) const;
 	/** Poinçons des épreuves choisies. */
 	int32 StampCount() const;
+	/** Poinçons qui compteront vraiment : une partie courte en compte peu. */
+	int32 StampsKept() const;
+	/** Pourquoi cette épreuve ne sert à rien avec la difficulté choisie ; vide : elle compte. */
+	FString WhyIdle(const FBSMenuTrial& Trial) const;
+	void DropIdleTrials();
 	bool CanBench() const { return Profile.Hearth.bOn && Profile.Hearth.bWon && !Profile.bTeam && Catalog.Trials.Num() > 0; }
 	/** Pourquoi cette arène ne s'ouvre pas ; vide : elle s'ouvre. */
 	FString WhyClosed(const FBSMenuChoice& Map) const;

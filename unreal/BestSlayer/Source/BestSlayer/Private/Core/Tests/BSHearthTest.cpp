@@ -531,6 +531,9 @@ BS_TEST(FBSHearthBench, "BestSlayer.Foyer.BancDEpreuve")
 	BS_EQ("le meilleur score reste", static_cast<int32>(P.Hearth()["banc"].AsInt()), 3);
 	M.Stamps = 12;
 	P.Play(EBSMatchResult::Won, M);
+	BS_EQ("huit vagues : quatre poinçons au plus, même avec toutes les épreuves", static_cast<int32>(P.Hearth()["banc"].AsInt()), 4);
+	M.Wave = 20;
+	P.Play(EBSMatchResult::Won, M);
 	std::vector<int32> Needs;
 	const std::vector<FBSHearthPiece> All = BSHearth::BenchSteps(P.Store.HearthData(), Needs);
 	BS_TRUE("12 poinçons : tout est gagné", All.size() == 8 && std::all_of(All.begin(), All.end(), [&P](const FBSHearthPiece& X) { return BSHearth::Owns(X.Kind, X.Target, P.Store.Get()); }));

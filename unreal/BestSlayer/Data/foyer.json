@@ -715,6 +715,11 @@
    "poincons": 12
   }
  ],
+ "_doc_banc_court": "Une partie gagnée avant la vague `vague` ne compte que `poincons` poinçons au plus : les hautes marches du Banc demandent la partie complète.",
+ "banc_court": {
+  "vague": 16,
+  "poincons": 4
+ },
  "_doc_anciens_noms": "Paliers renommés : un profil qui les a déjà les garde sous leur nouveau nom.",
  "anciens_noms": {
   "page:trempe": "page:banc",

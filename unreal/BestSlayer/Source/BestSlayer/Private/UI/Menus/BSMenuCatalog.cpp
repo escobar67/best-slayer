@@ -217,6 +217,7 @@ namespace BSMenuCatalogDetail
 			L.Choice.Id = Id;
 			L.Choice.Label = Files.Waves.TextOr(Path(Key, TEXT("label")), Id);
 			L.Choice.Sub = Files.Waves.TextOr(Path(Key, TEXT("sub")), FString());
+			L.Choice.Lives = Files.Waves.IntOr(Path(Key, TEXT("respawns")), Files.Waves.IntOr(TEXT("solo_respawns"), 0));
 			Levels.Add(L);
 		}
 		Levels.Sort([](const FLevel& A, const FLevel& B) { return A.Budget < B.Budget; });
@@ -259,6 +260,7 @@ namespace BSMenuCatalogDetail
 			C.Id = Id;
 			C.Label = Files.Waves.TextOr(Path(Key, TEXT("label")), Id);
 			C.Sub = FString::FromInt(Waves) + FString(TEXT(" vagues, ")) + FString::FromInt(Bosses) + FString(TEXT(" boss"));
+			C.Waves = Waves;
 			C.bLocked = !Allowed(Available.Modes, Id);
 			Out.Modes.Add(C);
 		}
@@ -438,7 +440,7 @@ namespace BSMenuCatalogDetail
 			const FString Text = Files.Mutators.TextOr(Path(Row, TEXT("desc")), FString());
 			Out.HearthNotes.Add(FBSMenuHearthNote{FString(TEXT("mutateur:")) + Id, Text});
 			const int32 Stamps = Files.Mutators.IntOr(Path(Row, TEXT("epreuve")), 0);
-			if (Stamps > 0) { Out.Trials.Add(FBSMenuTrial{Id, Files.Mutators.TextOr(Path(Row, TEXT("label")), Id), Text, Stamps}); }
+			if (Stamps > 0) { Out.Trials.Add(FBSMenuTrial{Id, Files.Mutators.TextOr(Path(Row, TEXT("label")), Id), Text, Stamps, Files.Mutators.NumberOr(Path(Row, TEXT("hooks.no_lives")), 0.f) > 0.f}); }
 		}
 	}
 }

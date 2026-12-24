@@ -3204,6 +3204,28 @@ BS_TEST(FBSMenusBenchTest, "BestSlayer.Menus.Foyer.BancEtArenes")
 		BS_FALSE("une reprise ne les répète pas", BSMenuTravel::ResumeOptions(Home.GetLaunch()).Contains(TEXT("BSEpreuves")));
 		const FBSMenuLaunch Kept = BSCoreMenuBridge::LaunchFromSave(BSCoreMenuBridge::LaunchToSave(Home.GetLaunch()));
 		BS_TRUE("elles restent cochées la fois suivante", Kept.Trials.Num() == 3 && Kept.Trials[1] == FString(TEXT("t_hate")));
+
+		// Partie courte : cinq poinçons pris, quatre comptent, et l'écran le dit avant
+		Press(TEXT("mode:tranche"));
+		BS_TRUE("la partie courte plafonne", ShowsText(Home, TEXT("4 poinçons en jeu")));
+		Press(TEXT("bench"));
+		Press(TEXT("trial:t_derniere_chance"));
+		Wait(Home, 0.6f);
+		BS_TRUE("le plafond est dit", ShowsText(Home, TEXT("Partie courte : 4 poinçons comptent")));
+		BS_TRUE("Banc court lisible", PaintFlaws(Home, W < 1500.f ? "banc_court_4_3" : (W > 2000.f ? "banc_court_21_9" : "banc_court"), W).IsEmpty());
+		Home.Input(EBSMenuInput::Back);
+		Wait(Home, 0.6f);
+		// Cauchemar : une seule vie, « Dernière chance » n'a rien à retirer
+		Press(TEXT("mode:complete"));
+		Press(TEXT("difficulty:cauchemar"));
+		BS_FALSE("l'épreuve sans effet est décochée", Home.GetLaunch().Trials.Contains(TEXT("t_derniere_chance")));
+		BS_EQ("les autres restent", Home.GetLaunch().Trials.Num(), 3);
+		Press(TEXT("bench"));
+		Press(TEXT("trial:t_derniere_chance"));
+		Wait(Home, 0.6f);
+		BS_FALSE("elle ne se coche plus", Home.GetLaunch().Trials.Contains(TEXT("t_derniere_chance")));
+		BS_TRUE("et l'écran dit pourquoi", ShowsText(Home, TEXT("Déjà le cas en Cauchemar")));
+		BS_TRUE("Banc en Cauchemar lisible", PaintFlaws(Home, W < 1500.f ? "banc_cauchemar_4_3" : (W > 2000.f ? "banc_cauchemar_21_9" : "banc_cauchemar"), W).IsEmpty());
 	}
 	BS_PASS;
 }

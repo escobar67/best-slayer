@@ -301,6 +301,12 @@ int32 BSHearth::Path(int32 Waves, const FBSSaveValue& Cfg)
 	return Sum;
 }
 
+int32 BSHearth::BenchCount(int32 Taken, int32 Wave, const FBSSaveValue& Cfg)
+{
+	const FBSSaveValue& Short = Cfg["banc_court"];
+	return Wave < BSHearthDetail::Whole(Short["vague"]) ? std::min(Taken, BSHearthDetail::Whole(Short["poincons"])) : Taken;
+}
+
 int32 BSHearth::PathPerEmber(const FBSSaveValue& Cfg) { return std::max(BSHearthDetail::Whole(Cfg["chemin"]["par_braise"], 1), 1); }
 
 std::string BSHearth::GenreOf(const std::string& Killer, const FBSSaveValue& Cfg)
@@ -384,7 +390,8 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 	Last.Set("heros", Run["hero"].AsText());
 	Last.Set("bosses", Run["bosses"].AsText());
 	Last.Set("killer", bWon ? std::string() : Killer);
-	Last.Set("banc", bWon ? Whole(Run["banc"]) : 0);
+	const int32 Stamps = bWon ? BenchCount(Whole(Run["banc"]), Wave, Cfg) : 0;
+	Last.Set("banc", Stamps);
 	for (const std::string& Id : Bosses)
 	{
 		// Trophée : gardé même si la partie est quittée ensuite
@@ -468,9 +475,9 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 	bool bComplete = false;
 	for (const FBSHearthPiece& P : Out.Lit) { bComplete |= !NextIn(P.Genre, Hearth, Cfg).IsValid(); }
 	Last.Set("complet", bComplete);
-	if (bWon && Whole(Run["banc"]) > Whole(Hearth["banc"]))
+	if (Stamps > Whole(Hearth["banc"]))
 	{
-		Hearth.Set("banc", Whole(Run["banc"]));
+		Hearth.Set("banc", Stamps);
 		std::vector<int32> Needs;
 		const std::vector<FBSHearthPiece> Steps = BenchSteps(Cfg, Needs);
 		for (size_t I = 0; I < Steps.size(); ++I)

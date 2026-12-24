@@ -404,6 +404,8 @@ FBSMenuHearth BSCoreMenuBridge::Hearth(const FBSSaveValue& Profile, const FBSSav
 	}
 	Out.Stamps = static_cast<int32>(std::clamp<int64>(Block["banc"].AsInt(), 0, 99));
 	Out.bWon = BSHearth::HasWon(Profile);
+	Out.ShortWave = static_cast<int32>(HearthData["banc_court"]["vague"].AsInt());
+	Out.ShortStamps = static_cast<int32>(HearthData["banc_court"]["poincons"].AsInt());
 	const FBSSaveValue& Trophies = HearthData["trophees"];
 	for (int32 i = 0; i < Trophies.Num(); ++i)
 	{

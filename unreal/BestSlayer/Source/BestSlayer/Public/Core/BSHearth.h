@@ -131,6 +131,8 @@ namespace BSHearth
 	BESTSLAYER_API std::vector<FBSHearthWork> Works(const FBSSaveValue& Profile, const FBSSaveValue& Cfg);
 	/** Paliers du Banc d'épreuve, du plus petit nombre de poinçons au plus grand ; Out : combien en demande chacun. */
 	BESTSLAYER_API std::vector<FBSHearthPiece> BenchSteps(const FBSSaveValue& Cfg, std::vector<int32>& OutStamps);
+	/** Poinçons comptés pour une victoire à cette vague : une partie courte en compte peu, quel que soit le nombre pris. */
+	BESTSLAYER_API int32 BenchCount(int32 Taken, int32 Wave, const FBSSaveValue& Cfg);
 	/** Cartes, mutateurs… de ce genre pas encore ouverts : à retirer des tirages. Vide si le Foyer est éteint. */
 	BESTSLAYER_API std::vector<std::string> Locked(const std::string& Kind, const FBSSaveValue& Profile, const FBSSaveValue& Cfg);
 	BESTSLAYER_API bool Owns(const std::string& Kind, const std::string& Target, const FBSSaveValue& Profile);

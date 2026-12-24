@@ -64,6 +64,10 @@ struct FBSMenuChoice
 	FString Art;
 	FString Tag;
 	bool bLocked = false;
+	/** Difficulté : vies de réserve en solo. */
+	int32 Lives = 0;
+	/** Mode : dernière vague. */
+	int32 Waves = 0;
 };
 
 /** Épreuve du Banc d'épreuve : un malus choisi, qui vaut un ou deux poinçons (mutators.json > epreuve). */
@@ -73,6 +77,8 @@ struct FBSMenuTrial
 	FString Label;
 	FString Text;
 	int32 Stamps = 1;
+	/** Elle retire les vies de réserve : sans objet quand la difficulté n'en laisse aucune. */
+	bool bNeedsLives = false;
 };
 
 /** Texte d'une carte (« carte:id ») ou d'un mutateur (« mutateur:id »). */
