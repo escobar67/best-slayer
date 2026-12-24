@@ -45,6 +45,15 @@ struct BESTSLAYER_API FBSVfxBossTuning
 	FLinearColor CraterColor;
 };
 
+/** Dépouille d'un boss qui touche terre, puis récompense (feedback.json > boss_death). */
+struct BESTSLAYER_API FBSVfxCorpseLook
+{
+	FLinearColor Dust, Reward;
+	/** Portée de la vague de poussière, en mètres par unité d'échelle du boss, et sa durée. */
+	float WaveM = 4.5f;
+	float WaveS = 0.7f;
+};
+
 /** Gerbes types (vfx.json > bursts). */
 struct BESTSLAYER_API FBSVfxBursts
 {
@@ -75,6 +84,7 @@ struct BESTSLAYER_API FBSVfxConfig
 {
 	FBSVfxBursts Bursts;
 	FBSVfxBossTuning Boss;
+	FBSVfxCorpseLook Corpse;
 	TArray<FBSVfxBossAttack> Attacks;
 	FBSVfxNearShake PetardShake, TankShake;
 	FBSVfxOrbLook Orb;

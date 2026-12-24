@@ -222,15 +222,14 @@ private:
 	void HandleBrecheEvent(const FBSBrecheEventInfo& Info);
 	UFUNCTION() void HandleSevereEvent(const FBSSevereEventInfo& Info);
 	UFUNCTION() void HandleDemain9Event(const FBSDemain9EventInfo& Info);
+	UFUNCTION() void HandleHitFeedback(const FBSHitFeedbackInfo& Feedback);
 	UFUNCTION() void HandleHurt(const FBSHeroHurtInfo& Hurt);
 	UFUNCTION() void HandleBrecheHurt(const FBSBrecheHurtInfo& Hurt);
 	/** Son du kit : tout nom d'événement d'audio.json se joue tel quel. */
 	void PlaySound(FName Event, const FVector& At) const;
-	void NoteHurt(bool bLanded, bool bReadDodge, const AActor* Source, const FVector& From);
+	void NoteHurt(bool bLanded, bool bReadDodge, const AActor* Source, const FVector& From, float Trauma);
 	/** Matière de la cible touchée (claque et masse d'un ennemi, métal d'un boss), critique compris. */
 	void PlayImpact(const FBSMatchHit& Hit);
-	/** Vibration d'un coup porté : feedback.json > shake (hit, crit, finisher). */
-	void RumbleHit(FName Tag, bool bCrit);
 	/** Vibration d'un moment (clé de feedback.json > shake), à la manette seulement. */
 	void Rumble(const TCHAR* ShakeKey);
 	void NoteAttack();
@@ -282,9 +281,6 @@ private:
 	/** Temps passé à terre (s), pour le plan de caméra. */
 	float DownS = 0.f;
 	double LastAttackAt = -100.0;
-	/** Impacts sonores de l'image en cours : un balayage dans la foule reste lisible. */
-	uint64 ImpactFrame = 0;
-	int32 ImpactCount = 0;
 	TArray<FString> ImpactLayers;
 
 	int32 DamageDealt = 0;

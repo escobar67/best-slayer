@@ -93,6 +93,9 @@ private:
 	TWeakObjectPtr<ABSBossBase> Corpse;
 	float CorpseAge = 0.f;
 	int32 NextSeed = 1;
+	/** Demi-côté du sol de combat des boss sur cette carte, et du sol jouable (m) ; lus dans Begin. */
+	float BossEdgeM = 30.f;
+	float HalfSizeM = 27.f;
 
 	FBSPracticeCheats Cheats;
 	FBSPracticeMeter Meter;
@@ -121,10 +124,12 @@ private:
 	void Publish() const;
 	void Hold(const FBeat& Beat, bool bShake = true);
 	void EndSlow();
+	/** Morceaux du Grand Recycleur, posés pour toute la séance (recycler_scraps.gd) ; sans effet s'ils y sont déjà. bMoveHero : décale un héros pris dans une épave. */
+	void PlaceScraps(bool bMoveHero = true);
 	/** Le boss présent s'en va dans une gerbe d'éclats, sans butin. */
 	void Dismiss();
-	/** Sol libre à DistM m du héros, devant lui (ou dos au premier point évité si bAway), à AvoidM m au moins de chaque point évité. */
-	FVector FreePoint(float DistM, const TArray<FVector2D>& Avoid = TArray<FVector2D>(), float AvoidM = 0.f, bool bAway = false) const;
+	/** Sol libre à DistM m du héros, devant lui (ou dos au premier point évité si bAway), à AvoidM m au moins de chaque point évité. BossBodyM > 0 : place pour un boss de ce rayon, dans le sol des boss. */
+	FVector FreePoint(float DistM, const TArray<FVector2D>& Avoid = TArray<FVector2D>(), float AvoidM = 0.f, bool bAway = false, float BossBodyM = 0.f) const;
 	FVector FloorAt(const FVector2D& Point) const;
 
 	UFUNCTION() void HandleBossDied();

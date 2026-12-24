@@ -101,6 +101,8 @@ bool BSArenaStage::Describe(AActor* Actor, FBSArenaStage& Out)
 		Out.HeroStart = Court->GetHeroStart();
 		Out.BossDoor = Court->GetBossDoor();
 		Out.BossExitM = Court->GetBossExitM();
+		FillLux = Court->GetCharacterFillLux();
+		Out.PlayHalfM = Court->GetLayout().IsObservatory() ? Court->GetPlayHalfCm() / 100.f : 0.f; // la Cour garde son bord de 30 m
 	}
 	else
 	{

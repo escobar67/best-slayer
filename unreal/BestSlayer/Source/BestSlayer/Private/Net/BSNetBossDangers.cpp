@@ -10,6 +10,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Net/BSNetSpace.h"
 #include "ProceduralMeshComponent.h"
+#include "Vfx/BSVfxDanger.h"
 
 namespace BSNetBossDangersImpl
 {
@@ -245,7 +246,7 @@ void UBSNetDangerView::ShowBall(const FBSNetZone& Zone, const FVector& At, float
 	{
 		// Pierre pleine, qui porte une ombre, dans un halo de la couleur du boss
 		S.Inner = Put(static_cast<int32>(BSMatchShapes::EForm::Sphere), BSNetBossDangersImpl::Stone, 0.f);
-		S.Outer = Put(static_cast<int32>(BSMatchShapes::EForm::Sphere), Zone.Color, 3.f);
+		S.Outer = Put(static_cast<int32>(BSMatchShapes::EForm::Sphere), BSVfxDanger::Seen(Zone.Color), 3.f);
 		S.At = At;
 	}
 	S.Grow = FMath::Min(S.Grow + DeltaSeconds * 4.f, 1.f);
@@ -263,7 +264,7 @@ void UBSNetDangerView::ShowSpit(const FBSNetZone& Zone)
 	if (S.FlightFrom < 0.f)
 	{
 		S.FlightFrom = Zone.Progress;
-		S.Outer = Put(static_cast<int32>(BSMatchShapes::EForm::Sphere), Zone.Color, 9.f);
+		S.Outer = Put(static_cast<int32>(BSMatchShapes::EForm::Sphere), BSVfxDanger::Seen(Zone.Color), 9.f);
 		BSMatchShapes::Resize(S.Outer.Get(), FVector(54.0, 54.0, 78.0));
 	}
 	const double T = FMath::Clamp((Zone.Progress - S.FlightFrom) / FMath::Max(1.f - S.FlightFrom, 0.01f), 0.f, 1.f);
@@ -276,8 +277,8 @@ void UBSNetDangerView::ShowBeam(const FBSNetZone& Zone, float WidthCm, float Hei
 	FShape& S = ShapeOf(Zone.Id);
 	if (!S.Outer.IsValid())
 	{
-		S.Outer = Put(static_cast<int32>(BSMatchShapes::EForm::Cylinder), Zone.Color, bCore ? 14.f : 6.f);
-		if (bCore) { S.Inner = Put(static_cast<int32>(BSMatchShapes::EForm::Cylinder), FMath::Lerp(Zone.Color, FLinearColor::White, 0.7f), 30.f); }
+		S.Outer = Put(static_cast<int32>(BSMatchShapes::EForm::Cylinder), BSVfxDanger::Seen(Zone.Color), bCore ? 14.f : 6.f);
+		if (bCore) { S.Inner = Put(static_cast<int32>(BSMatchShapes::EForm::Cylinder), FMath::Lerp(BSVfxDanger::Seen(Zone.Color), FLinearColor::White, 0.7f), 30.f); }
 	}
 	const FVector Dir = BSNetSpace::DirToUnreal(Zone.Dir).GetSafeNormal();
 	const double Length = Zone.SizeA * BSNetSpace::CmPerM;
@@ -313,7 +314,7 @@ void UBSNetDangerView::ShowDial(const FBSNetZone& Zone)
 		Fan->SetCastShadow(false);
 		Fan->RegisterComponent();
 		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Parent, Fan);
-		Mid->SetVectorParameterValue(TEXT("Color"), Zone.Color);
+		Mid->SetVectorParameterValue(TEXT("Color"), BSVfxDanger::Seen(Zone.Color));
 		const int32 Stage = Zone.Attack == TEXT("dial_b") ? 1 : 0;
 		const float Radius = static_cast<float>(Zone.SizeA * BSNetSpace::CmPerM);
 		const float Width = UE_TWO_PI / static_cast<float>(Sectors);

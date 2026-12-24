@@ -25,6 +25,7 @@
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSAaaHeroLook.h"
 #include "Vfx/BSAaaZoneDecal.h"
+#include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace BSAaaActor
@@ -711,13 +712,18 @@ void ABSAaaWorld::ShowDecal(const FBSAaaZoneMark& Mark)
 
 void ABSAaaWorld::DrawGlow(FBSVfxMesh& Glow)
 {
+	const auto Seen = [](FBSAaaZoneMark Mark)
+	{
+		Mark.Color = BSVfxDanger::SeenZone(Mark.Color);
+		return Mark;
+	};
 	for (const FZone& Zone : Zones)
 	{
-		BSAaaZone::Curtain(Zone.Mark, Clock, Glow, Gate.bPhotosensitive);
+		BSAaaZone::Curtain(Seen(Zone.Mark), Clock, Glow, Gate.bPhotosensitive);
 	}
 	for (const FBurn& Burn : Burns)
 	{
-		BSAaaZone::Curtain(Burn.Mark, Clock, Glow, Gate.bPhotosensitive);
+		BSAaaZone::Curtain(Seen(Burn.Mark), Clock, Glow, Gate.bPhotosensitive);
 	}
 	const float EnergyRef = Vfx.IsValid() ? Vfx->GetEnergyRef() : 4.f;
 	Laser.Build(View, EnergyRef, Glow);

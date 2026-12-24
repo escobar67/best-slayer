@@ -159,6 +159,12 @@ struct BESTSLAYER_API FBSAudioRules
 	/** Attente avant la voix au repos n° N : hachage déterministe dans [MinS, MaxS] (`vocal_delay`, pas de hasard de jeu). */
 	static float PresenceVocalDelay(int32 N, float MinS, float MaxS);
 
+	/**
+	 * Battement de vie basse : LeftS est décompté de Dt ; vrai quand le cœur bat, et LeftS repart (1,15 s au seuil Ratio,
+	 * 0,75 s tout près de la mort). Au-dessus du seuil, mort ou bActive faux : silence, et le premier battement est immédiat.
+	 */
+	static bool LowHealthBeat(float Life, float Ratio, bool bActive, float Dt, float& LeftS);
+
 	// --- Moteur -------------------------------------------------------------------------------------------------
 	/** Priorité moteur d'un son (plus haut = gardé) : P1 → 4 … P4 → 1, pour que le moteur coupe d'abord les P4. */
 	static float EnginePriority(int32 Priority);

@@ -73,7 +73,7 @@ struct BESTSLAYER_API FBSNetFissure
 };
 
 /** Coup d'un boss montré par ABSVfxWorld (BSNetBossStrikes). L'ordre est celui du protocole. */
-enum class EBSNetStrike : uint8 { Impact, Feel, Furnace, FurnaceEnd, RamStart, RamCrash, Press, Count };
+enum class EBSNetStrike : uint8 { Impact, Feel, Furnace, FurnaceEnd, RamStart, RamCrash, Press, Sectors, Count };
 
 /** Coup de boss qui vient de tomber : l'invité le rejoue avec la même fonction. Mètres et repère du protocole. */
 struct BESTSLAYER_API FBSNetStrike

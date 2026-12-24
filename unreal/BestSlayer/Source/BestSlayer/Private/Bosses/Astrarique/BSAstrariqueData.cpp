@@ -87,6 +87,7 @@ bool FBSAstrariqueData::Load(const FString& DataDir, TArray<FString>& OutErrors)
 	if (ShatterJson.IsValid())
 	{
 		ShatterJson->TryGetStringField(TEXT("sound"), ShatterSound);
+		ShatterJson->TryGetStringField(TEXT("sound_2"), ShatterSound2);
 	}
 
 	// Chocs : son de la signature du boss, remplacé par celui de l'attaque s'il y en a un (boss_impact_fx.gd > _feel).

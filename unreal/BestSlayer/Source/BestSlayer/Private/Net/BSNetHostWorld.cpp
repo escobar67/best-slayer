@@ -934,9 +934,9 @@ bool FBSNetHostWorld::Describe(const FThing& Thing, int64 Tick, FBSNetEvent& Out
 		const FBSWaveFlow* Flow = D && D->IsRunning() ? &D->GetRun().GetFlow() : nullptr;
 		const bool bRift = Mark->GetKind() == EBSMatchMark::Rift || (Flow && Flow->IsRiftWave());
 		const double Life = Mark->GetKind() == EBSMatchMark::Spawn && Flow ? Flow->GetTables().MarkerTime : 0.0;
-		// « prop » : genre du repère + 1, gabarit, durée de l'annonce ; la couleur dit s'il est de la Faille
+		// « prop » : genre du repère + 1, gabarit, durée de l'annonce ; la couleur dit s'il est de la Faille, sinon le genre d'ennemi annoncé
 		Out.Text(TEXT("prop")).Vec(FVector(static_cast<double>(Mark->GetKind()) + 1.0, 1.0, Life))
-			.Color(bRift ? FLinearColor(1.f, 0.f, 1.f, 1.f) : FLinearColor::White).Vec(At).Num(BSNetHostWorldImpl::YawNet(*Mark)).Flag(true).Num(1.0);
+			.Color(bRift ? FLinearColor(1.f, 0.f, 1.f, 1.f) : Mark->GetArrival()).Vec(At).Num(BSNetHostWorldImpl::YawNet(*Mark)).Flag(true).Num(1.0);
 		return true;
 	}
 	if (const ABSRecycleurCube* Cube = Cast<ABSRecycleurCube>(Actor))

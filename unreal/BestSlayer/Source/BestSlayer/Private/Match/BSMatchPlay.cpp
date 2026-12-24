@@ -152,6 +152,7 @@ FBSCombatConfig BSMatchPlay::TuneFantassin(const FBSCombatConfig& Base, const FB
 	Out.AttackSpeed = Stats.GetOr(TEXT("attack_speed_mult"), Base.AttackSpeed);
 	Out.SwordReachMult = Stats.GetOr(TEXT("sword_reach_mult"), Base.SwordReachMult);
 	Out.KnockbackResist = Stats.GetOr(TEXT("knockback_resist"), Base.KnockbackResist);
+	Out.BaseMoveSpeed = Base.MoveSpeed;
 	Out.MoveSpeed = Base.MoveSpeed * Stats.GetOr(TEXT("move_speed_mult"), 1.f);
 	Out.DashCooldown = Base.DashCooldown * FMath::Max(Stats.GetOr(TEXT("dash_cooldown_mult"), 1.f), Base.DashCooldownMultFloor);
 	Out.DashSpeed = Base.DashSpeed * Stats.GetOr(TEXT("dash_speed_mult"), 1.f);
@@ -179,7 +180,8 @@ FBSFantassinStats BSMatchPlay::FantassinKitStats(const FBSHeroStats& Stats)
 
 int32 BSMatchPlay::KillXp(double TypeXp, int32 XpMult, double XpScale)
 {
-	return FMath::Max(FMath::RoundToInt(static_cast<float>(TypeXp * FMath::Max(XpMult, 1) * XpScale)), 1);
+	// L'arrondi vient avant l'Élite (enemy_base.gd : xp_value, puis _make_elite)
+	return FMath::Max(FMath::RoundToInt(static_cast<float>(TypeXp * XpScale)), 1) * FMath::Max(XpMult, 1);
 }
 
 FVector2D BSMatchPlay::EdgeWay(const FVector& Local, float TanHalfWidth, float Aspect, float Safe)

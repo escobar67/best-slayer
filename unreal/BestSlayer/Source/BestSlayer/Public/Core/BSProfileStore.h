@@ -127,6 +127,10 @@ public:
 	void SelectHero(const std::string& Id);
 	/** Titre affiché, possédé seulement ; vide : aucun. */
 	void EquipTitle(const std::string& Id);
+	/** Titre suivant parmi ceux gagnés, « aucun » compris (bouton des Records). */
+	void EquipNextTitle() { EquipTitle(BSMetaModel::NextTitle(Profile["meta"]["title"].AsText(), Profile["titles"], Config.Meta)); }
+	/** meta.json : objectifs et déblocages. */
+	const FBSSaveValue& MetaData() const { return Config.Meta; }
 	/** Consignes montrées une seule fois (« pvp.debordement.defend »). */
 	bool IsGuideSeen(const std::string& Flag) const { return Profile["guides_seen"].ContainsText(Flag); }
 	void MarkGuideSeen(const std::string& Flag);

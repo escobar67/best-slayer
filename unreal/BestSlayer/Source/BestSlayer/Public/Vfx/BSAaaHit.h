@@ -12,6 +12,11 @@ struct BESTSLAYER_API FBSAaaHitConfig
 	float Emission = 0.1f, CritEmission = 0.2f;
 	float Sharpness = 6.f, Tint = 0.35f;
 	FLinearColor Peak, Hit;
+	/** Éclair du corps du héros : coup reçu (flash > hero_hurt), brûlure ; durée (flash > enemy_s). */
+	FLinearColor Hurt, Burn;
+	float HurtS = 0.15f;
+	/** Part de couleur sur tout le corps du héros, pas seulement au bord : il se lit de dos, à 5 m. */
+	static constexpr float HurtBody = 0.5f;
 	float SquashLight = 0.06f, SquashHeavy = 0.12f, SquashInS = 0.03f, SquashBackS = 0.12f;
 	TArray<FString> Rigid;
 	/** Liseré permanent d'une Élite (enemies.json > elite > visual > rim). */
@@ -30,6 +35,8 @@ struct BESTSLAYER_API FBSAaaFlash
 
 	/** Mix : part accordée par la limite de flashs (1 sans mode photosensible) ; bPeak faux : pas de pic blanc. */
 	static FBSAaaFlash Hit(const FBSAaaHitConfig& Config, const FLinearColor& AttackColor, bool bCrit, float Mix, bool bPeak, bool bRimOnly);
+	/** Héros touché (`player.gd > _flash`) : couleur franche dès la première image, jamais de pic blanc. */
+	static FBSAaaFlash Hurt(const FBSAaaHitConfig& Config, bool bBurn, float Mix);
 	/** Niveau 0 à 1 au temps T. */
 	static float Level(float T, float Hold, float Decay);
 	float Now() const { return Level(Age, HoldS, DecayS); }
@@ -45,11 +52,24 @@ struct FBSAaaParry
 		if (NowS != At) { Held.Reset(); }
 		At = NowS;
 		if (!Held.Contains(Target)) { Held.Add(Target); }
+		Past.RemoveAll([Target, NowS](const FPast& P) { return P.Target == Target || NowS - P.At > 1.f; });
+		Past.Add({Target, NowS});
 	}
 	bool Has(const void* Target, float NowS) const { return Target && NowS == At && Held.Contains(Target); }
+	/** Paré il y a moins de WithinS : en coop, la confirmation de l'hôte arrive après la parade vue par l'invité. */
+	bool Lately(const void* Target, float NowS, float WithinS) const
+	{
+		for (const FPast& P : Past)
+		{
+			if (P.Target == Target) { return NowS - P.At <= WithinS; }
+		}
+		return false;
+	}
 
 private:
+	struct FPast { const void* Target = nullptr; float At = 0.f; };
 	TArray<const void*> Held;
+	TArray<FPast> Past;
 	float At = -1.f;
 };
 

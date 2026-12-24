@@ -32,6 +32,8 @@ public:
 
 	/** Fermée (hors récupération et Étourdi) : coups réduits, coque. À lire par la barre de vie du HUD (« PROTÉGÉE » dans Godot). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") bool IsGuardClosed() const;
+	/** Part des dégâts encaissée fermée (bosses.json > astrarique > guard). */
+	float GetClosedMult() const { return ClosedMult; }
 
 	// --- Lu à chaque image par les effets -----------------------------------------------------------------------------
 	const FBSAstrariqueData& GetAstralData() const { return AstralData; }
