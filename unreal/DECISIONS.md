@@ -174,6 +174,16 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **HF-23. L'état de la forge suit la partie suspendue** : rangs, mutations, renforts et propositions reviennent, rien n'est repayé ni retiré au sort.
 - **HF-24. Bannières et auvent du hub en drap bleu ardoise** au lieu du rouge : le rouge ne dit plus que le corps à corps, l'onde d'exercice comprise.
 - **HF-25. La forge se referme seule dès qu'elle n'est plus permise** (vague lancée, héros à terre, partie finie). Faire attendre la vague tant qu'un joueur forge, comme Godot, reste à brancher avec la coop.
+- **HF-26. Étiquettes du hub** : seule la station à portée affiche son nom et sa touche ; les autres se taisent de près et se croisent sans se chevaucher.
+- **HF-27. Forge à plusieurs** : chaque joueur a sa forge et son or. L'hôte juge chaque achat (`BuyAs`), l'invité n'affiche que ce que l'hôte lui renvoie. La vague attend qui forge (`IsAnyoneBusy`).
+- **HF-28. La forge encaisse avant de monter le rang** : un refus de paiement ne donne jamais rien. La console `bs.Forge` n'existe pas dans la version livrée.
+- **HF-29. Chaque bonus d'objet a son icône** gravée, et tous les textes prennent l'apostrophe typographique à l'affichage.
+- **HF-30. Seize meubles modelés pour le hub** (`unreal/tools/blender/hub_props.py`), faits pour être vus à deux mètres. Les anciens volumes simples restent le repli si un modèle manque.
+- **HF-31. Flammes du hub peintes** : planches animées dressées face à la caméra, au lieu de 4 500 triangles recalculés à chaque image. Brasier et bougie ont leurs propres planches (`unreal/tools/hub_flames.py`), qui bouclent sans saut. Les lampes perdent un tiers de leur force : la nuit reste une nuit.
+- **HF-32. Le mannequin s'éclaire à l'impact** par sa surcouche, et par une lampe brève qui touche aussi la natte et le héros. « Flashs réduits » divise les deux par plus de trois.
+- **HF-33. Trois lampes à ombres dans le hub** (forge, vestiaire, entraînement), pas une de plus ; les autres n'en portent pas.
+- **HF-34. Décor du hub en maillage importé** (`unreal/tools/hub_decor.py`), tiré du même plan C++. Un test échoue si le plan change sans que le maillage soit refait ; le jeu revient alors au décor procédural.
+- **HF-35. Vitrine de la forge** : l'épée est celle que le Fantassin porte vraiment, dans sa source fine. Le croissant de Sévère garde son arc et ses braises, taillé en éclat d'obsidienne : celui du jeu compte 126 triangles.
 - **HF-5. Historique : 20 parties gardées, 5 affichées**, avec « Copier » et « Rejouer » la graine.
 
 ### Sauvegarde, réglages et touches

@@ -43,7 +43,7 @@ namespace BSMenuHubActorDetail
 	/** Loin de l'arène de la carte courante (cm) : ses murs ne s'y voient pas ; ABSHubNight éteint son ciel. */
 	const FVector HubOrigin(0.0, 200000.0, 0.0);
 	/** Candelas par unité d'énergie de Godot (ordre de grandeur des lampes de la Fonderie). */
-	constexpr float CdPerEnergy = 14.f;
+	constexpr float CdPerEnergy = 9.f;
 
 	struct FLook
 	{
@@ -217,7 +217,7 @@ void ABSMenuHubDummy::TickFlash(float DeltaSeconds)
 		FlashLight->SetIntensity(FlashCd * Share);
 		if (FlashGlow != nullptr)
 		{
-			FlashGlow->SetScalarParameterValue(TEXT("Intensity"), 0.9f * Share);
+			FlashGlow->SetScalarParameterValue(TEXT("Intensity"), 0.4f * Share);
 		}
 	}
 	if (bOn != bFlashOn)
@@ -432,7 +432,7 @@ namespace BSMenuHubActorDetail
 	/** glTF (x, y, z) arrive dans Unreal en (x, z, y) ; le hub range Godot en (−z, x, y) : un quart de tour. */
 	constexpr float ImportYaw = 90.f;
 	/** M_AaaFlipAdd lit sa couleur en linéaire : l'orange du feu, réservé au feu. */
-	const FLinearColor FireTint(1.f, 0.36f, 0.07f);
+	const FLinearColor FireTint(1.f, 0.27f, 0.035f);
 
 	UStaticMeshComponent* PutMesh(AActor& Host, USceneComponent* Parent, UStaticMesh* Mesh, const FVector& AtCm, const FQuat& Turn)
 	{
@@ -526,7 +526,7 @@ bool ABSMenuHubActor::RaiseTongues()
 	{
 		return false;
 	}
-	const TCHAR* const Sheets[] = {TEXT("flame_lick"), TEXT("flame_tongue"), TEXT("ember_cluster")};
+	const TCHAR* const Sheets[] = {TEXT("hub_fire"), TEXT("hub_candle"), TEXT("ember_cluster")};
 	static_assert(UE_ARRAY_COUNT(Sheets) == static_cast<int32>(FBSMenuHubTongue::ESheet::Count), "Une planche par sorte de flamme");
 	TArray<UMaterialInstanceDynamic*> Looks;
 	for (const TCHAR* Sheet : Sheets)
@@ -567,12 +567,12 @@ void ABSMenuHubActor::TickTongues()
 		const FVector Foot = BSArenaSpace::ToUnreal(T.Foot);
 		const FVector To = (Eye - GetActorLocation() - Foot).GetSafeNormal2D();
 		const FVector Side = FVector(-To.Y, To.X, 0.0) * (T.Wide * 50.0);
-		const FVector Low = Foot - FVector(0.0, 0.0, T.High * 6.0); // le pied de la flamme peinte est à 6 % du bord
+		const FVector Low = Foot - FVector(0.0, 0.0, T.High * 2.0); // le pied de la flamme peinte est à 2 % du bord
 		const FVector Up(0.0, 0.0, T.High * 100.0);
 		FBSAaaQuads::FCorner Data;
 		Data.Color = FLinearColor(BSMenuHubActorDetail::FireTint.R, BSMenuHubActorDetail::FireTint.G, BSMenuHubActorDetail::FireTint.B, T.Alpha);
 		Data.Frame = FVector2D(T.Frame, 0.0);
-		Data.Look = FVector2D(0.45, 0.35);
+		Data.Look = FVector2D(0.45, 0.12);
 		Data.Fade = FVector2D(0.0, T.Energy);
 		Quads[static_cast<int32>(T.Sheet)].Quad(Low + Up - Side, Low + Up + Side, Low + Side, Low - Side, Data);
 	}

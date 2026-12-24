@@ -46,9 +46,9 @@ struct FBSMenuHubFire
 /** Flamme peinte (planche animée 8 × 8) debout face à la caméra : le moteur et l'aperçu en font un quadrilatère. */
 struct FBSMenuHubTongue
 {
-	enum class ESheet : uint8 { Lick, Tongue, Embers, Count };
+	enum class ESheet : uint8 { Fire, Candle, Embers, Count };
 
-	ESheet Sheet = ESheet::Lick;
+	ESheet Sheet = ESheet::Fire;
 	/** Milieu du bord bas, hauteur et largeur (m). */
 	FVector Foot = FVector(0, 0, 0);
 	float High = 0.2f;

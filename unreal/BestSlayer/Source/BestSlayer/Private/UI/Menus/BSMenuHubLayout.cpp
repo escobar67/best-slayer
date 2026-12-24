@@ -1171,7 +1171,7 @@ void BSMenuHubLayout::BuildTongues(const TArray<FBSMenuHubFire>& Fires, const TA
 		Out.Add(T);
 	};
 	// Planche qui ne boucle pas : deux lectures décalées d'une demi-période se relaient, l'une s'éteint quand l'autre culmine
-	auto Relay = [&](ESheet Sheet, const FVector& Foot, float High, float Wide, float First, float Last, float Period, float Phase, float Energy)
+	auto Relay = [&Put, Clock](ESheet Sheet, const FVector& Foot, float High, float Wide, float First, float Last, float Period, float Phase, float Energy)
 	{
 		for (int32 I = 0; I < 2; ++I)
 		{
@@ -1184,28 +1184,20 @@ void BSMenuHubLayout::BuildTongues(const TArray<FBSMenuHubFire>& Fires, const TA
 	for (int32 N = 0; N < Fires.Num(); ++N)
 	{
 		const FBSMenuHubFire& Fire = Fires[N];
-		// Nappe : trois flammes larges qui bouclent, puis des langues qui s'en détachent
-		for (int32 I = 0; I < 3; ++I)
+		// Deux nappes décalées en profondeur et dans le temps : le feu a de l'épaisseur quand on tourne autour
+		for (int32 I = 0; I < 2; ++I)
 		{
-			const int32 Seed = N * 16 + I;
-			const float Turn = 2.09f * static_cast<float>(I) + 1.3f * static_cast<float>(N);
-			const float Tall = Fire.H * (1.05f + 0.3f * Chance(Seed, 31)) * (1.f + 0.05f * FMath::Sin(Clock * 3.1f + Turn * 3.f));
-			Put(ESheet::Lick, Fire.At + FVector(FMath::Cos(Turn), 0, FMath::Sin(Turn)) * (Fire.R * 0.34f), Tall, Fire.R * 3.3f, Wrap(Clock * (30.f + 9.f * Chance(Seed, 32)) + 64.f * Chance(Seed, 33)), 1.05f, 0.9f);
+			const float Tall = Fire.H * (I == 0 ? 1.3f : 1.55f) * (1.f + 0.05f * FMath::Sin(Clock * 3.1f + 2.f * static_cast<float>(N + I)));
+			Put(ESheet::Fire, Fire.At + FVector(0.18f, 0, 0.24f) * (I == 0 ? Fire.R : -Fire.R), Tall, Fire.R * (I == 0 ? 2.7f : 2.3f), Wrap(Clock * (25.f + 5.f * Chance(N, 32 + I)) + 64.f * Chance(N, 34 + I) + 31.f * static_cast<float>(I)),
+				I == 0 ? 1.f : 0.5f, 1.f);
 		}
-		for (int32 I = 0; I < 3; ++I)
-		{
-			const int32 Seed = N * 16 + I;
-			const float Turn = 2.09f * static_cast<float>(I) + 1.f + 0.7f * static_cast<float>(N);
-			Relay(ESheet::Tongue, Fire.At + FVector(FMath::Cos(Turn), 0, FMath::Sin(Turn)) * (Fire.R * 0.4f), Fire.H * (1.1f + 0.35f * Chance(Seed, 34)), Fire.R * 2.5f, 14.f, 62.f,
-				1.1f + 0.5f * Chance(Seed, 35), Chance(Seed, 36), 0.8f);
-		}
-		Relay(ESheet::Embers, Fire.At + FVector(0, Fire.H * 0.25f, 0), Fire.H * 2.4f, Fire.R * 4.2f, 2.f, 58.f, 2.3f, Chance(N, 37), 1.6f);
+		Relay(ESheet::Embers, Fire.At + FVector(0, Fire.H * 0.25f, 0), Fire.H * 2.4f, Fire.R * 4.2f, 2.f, 58.f, 2.3f, Chance(N, 37), 1.3f);
 	}
 	for (int32 N = 0; N < Wicks.Num(); ++N)
 	{
 		const float Breath = 1.f + 0.07f * FMath::Sin(Clock * (2.3f + 1.7f * Chance(N, 38)) + 6.f * Chance(N, 39));
 		const FVector Foot = Wicks[N] - FVector(0, 0.012f, 0);
-		Put(ESheet::Lick, Foot, 0.125f * Breath, 0.1f, Wrap(Clock * (17.f + 6.f * Chance(N, 40)) + 64.f * Chance(N, 41)), 1.7f, 1.f);
+		Put(ESheet::Candle, Foot, 0.17f * Breath, 0.2f, Wrap(Clock * (15.f + 6.f * Chance(N, 40)) + 64.f * Chance(N, 41)), 3.f, 1.f);
 	}
 }
 

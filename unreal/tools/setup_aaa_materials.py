@@ -28,6 +28,7 @@ SHEETS = "/Game/BestSlayer/Vfx/Flipbooks"
 CHARACTER = "/Game/BestSlayer/Materials/M_BS_Personnage"
 PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 SOURCES = os.path.normpath(os.path.join(PROJECT, "..", "..", "assets", "vfx", "flipbooks"))
+HUB_SOURCES = os.path.join(PROJECT, "Data", "hub_textures", "flammes")   # hub_flames.py : brasier et bougie
 REPORT = os.path.join(PROJECT, "Saved", "aaa_materials.json")
 
 mel = unreal.MaterialEditingLibrary
@@ -343,12 +344,12 @@ def finish(mat):
 # --- Planches -------------------------------------------------------------------------------------------------------
 
 def import_sheets():
-    for source in sorted(os.listdir(SOURCES)):
+    for folder, source in [(d, f) for d in (SOURCES, HUB_SOURCES) for f in sorted(os.listdir(d))]:
         if not source.endswith(".png"):
             continue
         name = "T_Flip_" + os.path.splitext(source)[0]
         task = unreal.AssetImportTask()
-        for prop, value in (("filename", os.path.join(SOURCES, source)), ("destination_path", SHEETS), ("destination_name", name),
+        for prop, value in (("filename", os.path.join(folder, source)), ("destination_path", SHEETS), ("destination_name", name),
                             ("automated", True), ("replace_existing", True), ("save", True)):
             task.set_editor_property(prop, value)
         tools.import_asset_tasks([task])

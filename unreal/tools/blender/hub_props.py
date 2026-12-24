@@ -26,6 +26,9 @@ from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, ".."))
+import glb_rest_pose  # noqa: E402
+import glb_unskin  # noqa: E402
 import event_props as ep  # noqa: E402
 from event_props import OUT, REPO, SCANS, be, forge, pbr_bake  # noqa: E402
 from event_props import arch, band, bolt, box, chain, cyl, gear, loft, prism, rbox, rivet_line, sphere, spike, torus  # noqa: E402
@@ -114,7 +117,7 @@ ep._scan_tex = _grain_tex
 
 class HubProp(ep.Prop):
     prefix = "hub"
-    max_tris = 60000
+    max_tris = 65000
 
 
 # --- Petits ateliers --------------------------------------------------------------------------------------------------
@@ -877,6 +880,20 @@ BUILDS = {k[6:]: v for k, v in list(globals().items()) if k.startswith("build_")
 
 
 
+def make_static(path):
+    """Sans squelette (sinon Unreal en fait un SkeletalMesh), et braise sombre sous sa lueur : claire, elle blanchit au feu."""
+    glb = glb_rest_pose.Glb(*glb_rest_pose.read_glb(path))
+    glb_unskin.unskin(glb)
+    for m in glb.gltf["materials"]:
+        if m["name"].endswith("_lueur"):
+            m["pbrMetallicRoughness"].update(baseColorFactor=[0.03, 0.02, 0.015, 1], roughnessFactor=0.9)
+            # Rouge braise pour le lit de la vasque, orange clair pour le fer sorti du feu : plus fort, tout vire au rose
+            bed = "vasque" in m["name"]
+            m["emissiveFactor"] = [0.30, 0.028, 0.002] if bed else [1.0, 0.12, 0.004]
+            m["extensions"] = {} if bed else {"KHR_materials_emissive_strength": {"emissiveStrength": 1.1}}
+    glb.write(path)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     wanted = [a for a in sys.argv[1:] if a in BUILDS] or list(BUILDS)
@@ -889,7 +906,9 @@ def main():
         if "--preview" in sys.argv:
             forge.preview(B, rig, {}, ["face@"])
         else:
-            be.finish(B, rig, {}, os.path.join(OUT, "hub_" + key + ".glb"))
+            path = os.path.join(OUT, "hub_" + key + ".glb")
+            be.finish(B, rig, {}, path)
+            make_static(path)
 
 
 if __name__ == "__main__":

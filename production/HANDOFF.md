@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Porter le hub, la forge et l'enchantement vers Unreal ») : **suite du contrôle AAA du hub et de la forge** (U45 à U53,
+  E48 à E50), après la PR 492. Seize meubles modelés (`unreal/tools/blender/hub_props.py` → `unreal/tools/props/hub_*.glb`), flammes peintes, éclair
+  du mannequin, ombres sur trois lampes, décor en maillage importé (`unreal/tools/hub_decor.py` : **à relancer si `BSMenuHubLayout` change**, le test
+  `BestSlayer.Menus.Parvis` le dit), armes de la vitrine refaites (`render_forge_weapons.py`), forge à plusieurs jugée par l'hôte.
+  Décisions HF-26 à HF-35. Aperçus : `BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus`, puis `unreal/tools/hub_preview.py`.
+  **Reste au fil réseau** : relier la forge des invités (`UBSForgeSubsystem` : `BuyAs`, `SeatView`, `SyncSeat` chez l'hôte ; `Follow`, `HearView`,
+  `HearAnswer` chez l'invité). **Attend le PC** : compilation MSVC, `matin.ps1` (import des modèles), puis `stat gpu` au hub.
 - 2026-12-23 (Claude, fil « Porter la fin du PvP vers Unreal ») : **PvP Débordement complet dans Unreal** (PR 497), à la suite des règles de la PR 483.
   Salon, partie à deux moitiés, Fanaux, Brèches, envois et malédictions, boss commun, duel entre héros, bots, cartes en bande, HUD, bilan, musique
   et sons, dans `PvP/`. Points d'accroche ajoutés hors du dossier : `IBSHittable` (qui peut frapper, où, pierre), `FBSMatchFeedDuel`,

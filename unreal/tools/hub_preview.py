@@ -17,7 +17,7 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 # Mêmes unités que le jeu : lune en lux (puissance du soleil de Blender), lampes en candelas (4π W par candela)
-CD_PER_ENERGY = 14.0
+CD_PER_ENERGY = 9.0
 NAMES = ["Floor", "Pale", "Mid", "Dark", "Cloth", "Iron", "Bronze", "Wood", "Straw", "Slate", "Flame", "Cold", "Far", "Core", "Void"]
 HUB = {"Cloth": "MI_Hub_Drap", "Bronze": "MI_Hub_Bronze", "Wood": "MI_Hub_Bois", "Straw": "MI_Hub_Paille", "Slate": "MI_Hub_Ardoise"}
 PBR = "assets/textures/pbr/"
@@ -38,7 +38,8 @@ VIEWS = {
     "records": ((7.0, 2.1, 5.4), (11.8, 1.3, 2.6)),
     # gros plans à deux mètres (contrôle AAA U46)
     "enclume2m": ((10.9, 1.65, -3.0), (12.75, 0.85, -4.3)),
-    "mannequin2m": ((-8.4, 1.6, -3.9), (-9.6, 1.1, -5.6)),
+    "mannequin2m": ((-7.7, 1.65, -2.7), (-9.4, 1.15, -4.8)),
+    "eclair2m": ((-7.7, 1.65, -2.7), (-9.4, 1.15, -4.8)),   # à l'impact
     "armure2m": ((-11.2, 1.65, 5.2), (-13.2, 1.15, 4.6)),
     "vasque2m": ((2.4, 1.6, 0.9), (4.0, 1.25, -0.6)),
     "lanterne2m": ((-10.4, 2.0, -2.2), (-12.2, 2.35, -2.8)),
@@ -135,14 +136,17 @@ def planar_uv(p, n):
     return u, -v
 
 
-TONGUE_SHEETS = ["flame_lick", "flame_tongue", "ember_cluster"]
-FIRE_TINT = (1.0, 0.36, 0.07)   # BSMenuHubActor.cpp > FireTint
-LOOK_COLD, LOOK_WHITE, GAIN = 0.45, 0.35, 1.5
+TONGUE_SHEETS = ["unreal/BestSlayer/Data/hub_textures/flammes/hub_fire", "unreal/BestSlayer/Data/hub_textures/flammes/hub_candle", "assets/vfx/flipbooks/ember_cluster"]
+FIRE_TINT = (1.0, 0.27, 0.035)   # BSMenuHubActor.cpp > FireTint
+LOOK_COLD, LOOK_WHITE, GAIN = 0.45, 0.12, 1.5
 PLACED = {"depart": (0.0, 0.0, 6.0), "mannequin": (-7.3, 0.0, -4.3)}
 
 
 def put_glb(path, at, yaw, lean, loaded={}):
     """Meuble de hub_props.py posé comme PutProp : avant vers +z de Godot quand yaw = 0."""
+    if not os.path.exists(path):
+        print("ATTENTION : modèle absent", path)
+        return
     if path not in loaded:
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=path)
@@ -159,13 +163,30 @@ def put_glb(path, at, yaw, lean, loaded={}):
         bpy.context.collection.objects.link(o)
 
 
+def flash(at):
+    """ABSMenuHubDummy::Tick au premier instant du coup : surcouche M_Orb (0,4) et lampe de 26 cd devant la cible."""
+    for mat in {m for o in bpy.data.objects if o.type == "MESH" and "mannequin" in o.name for m in o.data.materials}:
+        n, link = mat.node_tree.nodes, mat.node_tree.links.new
+        out = n["Material Output"].inputs[0]
+        glow, both = n.new("ShaderNodeEmission"), n.new("ShaderNodeAddShader")
+        glow.inputs[0].default_value, glow.inputs[1].default_value = (1.0, 0.91, 0.62, 1), 0.4
+        link(out.links[0].from_socket, both.inputs[0])
+        link(glow.outputs[0], both.inputs[1])
+        link(both.outputs[0], out)
+    lamp = bpy.data.lights.new("eclair", "POINT")
+    lamp.color, lamp.energy, lamp.use_shadow = (1.0, 0.86, 0.6), 26 * 4 * math.pi, False
+    o = bpy.data.objects.new("eclair", lamp)
+    o.location = to_blender((at[0], 1.40, at[2] + 0.75))
+    bpy.context.collection.objects.link(o)
+
+
 def tongue_material(sheet, frame, energy, alpha):
     """FLIP_ADD de setup_aaa_materials.py : R = chaleur, G = ordre d'effacement, A = masse, deux images fondues."""
     mat = bpy.data.materials.new("flamme")
     mat.use_nodes = True
     n, link = mat.node_tree.nodes, mat.node_tree.links.new
     uv = n.new("ShaderNodeUVMap").outputs[0]
-    path = os.path.join(REPO, "assets", "vfx", "flipbooks", TONGUE_SHEETS[sheet] + ".png")
+    path = os.path.join(REPO, TONGUE_SHEETS[sheet] + ".png")
     img = bpy.data.images.load(path, check_existing=True)
     img.colorspace_settings.name = "Non-Color"
     img.alpha_mode = "CHANNEL_PACKED"
@@ -221,7 +242,7 @@ def tongue(v, eye):
     to.z = 0
     to.normalize()
     side = Vector((-to.y, to.x, 0)) * (v[5] * 0.5)
-    low, up = foot - Vector((0, 0, v[4] * 0.06)), Vector((0, 0, v[4]))
+    low, up = foot - Vector((0, 0, v[4] * 0.02)), Vector((0, 0, v[4]))
     mesh = bpy.data.meshes.new("flamme")
     mesh.from_pydata([low - side, low + side, low + side + up, low - side + up], [], [[0, 1, 2, 3]])
     layer = mesh.uv_layers.new(name="UVMap")
@@ -352,6 +373,8 @@ def main():
             continue
         if parts[0] == "p":
             v = [float(x) for x in parts[2:]]
+            if parts[1] == "hub_mannequin":
+                dummy = v[:3]
             put_glb(os.path.join(HERE, "props", parts[1] + ".glb"), v[:3], v[3], v[4])
             continue
         v = [float(x) for x in parts[1:]]
@@ -404,6 +427,8 @@ def main():
             if o.parent is None:
                 o.matrix_world = Matrix.Translation(to_blender(place)) @ Matrix.Rotation(math.pi, 4, "Z") @ o.matrix_world
     scene = bpy.context.scene
+    if view == "eclair2m":
+        flash(dummy)
     exposure = sky(scene, night)
     cam = bpy.data.cameras.new("cam")
     cam.angle = math.radians(70)
@@ -415,6 +440,7 @@ def main():
     scene.camera = eye
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 48
+    scene.cycles.transparent_max_bounces = 64   # flammes superposées
     scene.cycles.use_denoising = True
     scene.render.resolution_x, scene.render.resolution_y = 1280, 720
     # Khronos PBR Neutral garde la teinte des feux, comme la courbe filmique d'Unreal ; AgX les tirait vers le saumon
