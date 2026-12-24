@@ -86,13 +86,13 @@
 		"music_score": {
 			"_doc": "Musique propre à Unreal (unreal/tools/music, une piste par thème côté Godot). Couches [fond, batterie et forge, voix] : le morceau sans ses coups ; sa batterie, les enclumes et les archets graves ; l'orgue à vapeur, les cordes, les cuivres et le motif. Chaque couche monte en continu du plancher wave jusqu'à 1 aux intensités base_full_at, drums_full_at, bright_full_at. break sert aussi à la pause des cartes et sous le motif d'une nouvelle phase. crowd_floor : une foule est pleine quand elle égale la plus grande déjà vue dans la partie, jamais moins que ce nombre. Dernière phase d'un boss : audio.json > music > boss_layers.last.",
 			"menu": [0.8, 0.8, 0.8],
-			"prep": [0.5, 0.0, 0.15],
-			"break": [0.5, 0.0, 0.3],
-			"wave": [0.7, 0.45, 0.35],
+			"prep": [0.6, 0.0, 0.2],
+			"break": [0.62, 0.0, 0.35],
+			"wave": [0.78, 0.55, 0.42],
 			"base_full_at": 0.5,
 			"drums_full_at": 0.5,
 			"bright_full_at": 0.8,
-			"boss_intro": [0.7, 0.0, 0.3],
+			"boss_intro": [0.75, 0.0, 0.35],
 			"boss_first": [0.9, 0.85, 0.4],
 			"crowd_floor": 8,
 			"_doc_moments": "Moments forts (FBSMusicScenes). enter_fade_s : montée d'un thème qui part de son premier temps. cut_fade_s : coupure de la musique (boss, phase, pause, fin de partie). boss_hold_s : durée du motif d'arrivée joué seul, en temps du thème qui suit. phase_break_s : batterie coupée au moins ce temps sous le motif de phase (qui part sur le temps), retour à la première barre après. Motifs : événements mus_boss_<id>, mus_phase_<id>, mus_ultime_<tonique>.",
@@ -115,7 +115,7 @@
 				"boss_mere_crachat": { "bpm": 87.5, "beats_per_bar": 4 }
 			},
 			"_doc_tonic": "Tonique de chaque thème (0 = do, 1 = do dièse … 11 = si) : le motif « ultime prêt » sonne dans le ton de la musique.",
-			"tonic": { "arena": 0, "arena_cour_b": 2, "arena_fonderie_a": 0, "arena_fonderie_b": 9, "arena_radome_a": 4, "arena_radome_b": 0, "boss_astrarique": 1, "boss_contremaitre": 4, "boss_grand_recycleur": 4, "boss_mere_crachat": 0 },
+			"tonic": { "arena": 0, "arena_cour_b": 2, "arena_fonderie_a": 0, "arena_fonderie_b": 9, "arena_radome_a": 4, "arena_radome_b": 0, "boss_astrarique": 1, "boss_contremaitre": 4, "boss_grand_recycleur": 11, "boss_mere_crachat": 0 },
 			"end_themes": { "victory": "bs_victoire", "defeat": "bs_defaite", "draw": "bs_egalite" },
 			"_doc_theme_gain_db": "Les pistes propres à Unreal sont toutes réglées à -14 LUFS, trois couches pleines : plus de rattrapage par arène.",
 			"theme_gain_db": { "arena": 0.0, "arena_cour_b": 0.0, "arena_fonderie_a": 0.0, "arena_fonderie_b": 0.0, "arena_radome_a": 0.0, "arena_radome_b": 0.0, "boss_astrarique": 1.0, "boss_contremaitre": 1.0, "boss_grand_recycleur": 1.0, "boss_mere_crachat": 1.0, "bs_victoire": 1.0, "bs_defaite": 1.0, "bs_egalite": 1.0 }
@@ -135,6 +135,7 @@
 			"mus_ultime_2": { "volume_db": -2.0, "bus": "Interface", "priority": 2, "ui": true, "pitch_var": 0.0, "files": ["ue_mus_ultime_2.ogg"] },
 			"mus_ultime_4": { "volume_db": -2.0, "bus": "Interface", "priority": 2, "ui": true, "pitch_var": 0.0, "files": ["ue_mus_ultime_4.ogg"] },
 			"mus_ultime_9": { "volume_db": -2.0, "bus": "Interface", "priority": 2, "ui": true, "pitch_var": 0.0, "files": ["ue_mus_ultime_9.ogg"] },
+			"mus_ultime_11": { "volume_db": -2.0, "bus": "Interface", "priority": 2, "ui": true, "pitch_var": 0.0, "files": ["ue_mus_ultime_11.ogg"] },
 			"portal_hum": {
 				"_doc": "Bourdonnement de la Faille ouverte (audio.json > portal_hum_db), tenu par UBSAudioSubsystem::Hum (S11).",
 				"loop": true,

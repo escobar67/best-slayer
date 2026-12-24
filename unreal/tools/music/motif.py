@@ -29,17 +29,26 @@ def accorde(tonic, low):
     return low + (tonic - low) % 12
 
 
+MAJEURS = (2,)      # seul thème en majeur : « Call to Battle » (arena_cour_b, ré majeur)
+
+
+def etincelle(tonic):
+    """Braise, braise, étincelle : les notes 2 à 4 du motif, dans le mode du thème."""
+    return (-5, -3, 4) if tonic in MAJEURS else (-5, -4, 3)
+
+
 def ultime(tonic):
     """0,11 s entre les coups ; tient 1,3 s ; aigu et sec : passe au-dessus du combat sans le couvrir."""
     p = Piste(1.9)
     root = accorde(tonic, 72)
-    for i, (n, db) in enumerate(((-5, -7), (-4, -5), (3, 0))):
+    spark = etincelle(tonic)
+    for i, (n, db) in enumerate(zip(spark, (-7, -5, 0))):
         at = 0.11 * i
         p.pose(enclume(root + n, 0.16 if i < 2 else 1.1, 2, i), at, db)
         p.pose(vapeur(root + n, 0.1 if i < 2 else 0.7, seed=i), at, db - 4)   # l'orgue porte la hauteur, l'enclume le choc
-    p.pose(enclume(root + 15, 0.9, 0), 0.22, -9)
-    p.pose(scie([(root + 3, 0.9)], 0.35), 0.24, -13)
-    p.pose(vapeur(root - 9, 0.7), 0.2, -14)
+    p.pose(enclume(root + 12 + spark[2], 0.9, 0), 0.22, -9)
+    p.pose(scie([(root + spark[2], 0.9)], 0.35), 0.24, -13)
+    p.pose(vapeur(root - 12 + spark[2], 0.7), 0.2, -14)
     return reverb(p.samples, 0.22, 1.4, 0.9)[:int(1.9 * RATE)]
 
 
@@ -225,15 +234,15 @@ def hub(track):
 
 
 # Contrôle : nom livré -> (tonique, notes, départs en s)
-BOSS = {"contremaitre": (4, 113.0, 4.0), "grand_recycleur": (4, 84.0, 2.0), "mere_crachat": (0, 87.5, 2.0), "astrarique": (1, 94.0, 2.0)}
-TONIQUES = (0, 1, 2, 4, 9)
+BOSS = {"contremaitre": (4, 113.0, 4.0), "grand_recycleur": (11, 84.0, 2.0), "mere_crachat": (0, 87.5, 2.0), "astrarique": (1, 94.0, 2.0)}
+TONIQUES = (0, 1, 2, 4, 9, 11)
 LIVRES = {}
 for _id, (_t, _bpm, _last) in BOSS.items():
     _b = 60.0 / _bpm
     LIVRES["ue_mus_boss_" + _id] = (_t, (0, -5, -4, 6), [0.0, 1.5 * _b, 2.0 * _b, 3.0 * _b])
     LIVRES["ue_mus_phase_" + _id] = (_t, (-4, 3, 6), [1.0 * _b, 1.5 * _b, 2.0 * _b])
 for _t in TONIQUES:
-    LIVRES["ue_mus_ultime_{}".format(_t)] = (_t, (-5, -4, 3), [0.0, 0.11, 0.22])
+    LIVRES["ue_mus_ultime_{}".format(_t)] = (_t, etincelle(_t), [0.0, 0.11, 0.22])
 LIVRES["bs_victoire"] = (0, NOTES[:6] + NOTES[:6] + (4,), list(debuts()[:6] * 0.60) + list(5.4 + debuts() * 0.60))
 LIVRES["bs_defaite"] = (0, NOTES[:6], list(debuts()[:6] * 0.86))
 LIVRES["bs_egalite"] = (0, NOTES, list(debuts() * 0.62))
