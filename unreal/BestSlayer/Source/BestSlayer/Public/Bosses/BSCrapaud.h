@@ -191,7 +191,6 @@ private:
 	void EndGulp(bool bInterrupted);
 	// Bond
 	void TickHop(float Dt);
-	void ShoveHeroesOut();
 
 	/** Sol sous elle : pendant un bond, celui du départ (jamais la hauteur de l'arc). */
 	float GroundZ() const;
