@@ -1,6 +1,7 @@
 #include "PvP/BSPvpHudActor.h"
 
 #include "BestSlayer.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
@@ -11,6 +12,7 @@
 #include "UI/BSCombatHudWidget.h"
 #include "UI/Hud/BSRunHudFill.h"
 #include "UI/Menus/BSMenuDataLoader.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 #include "UI/Menus/BSMenuWidget.h"
 
 namespace BSPvpHudActorImpl
@@ -36,20 +38,21 @@ void ABSPvpHud::BeginPlay()
 	// Le HUD de la partie solo n'est pas créé : celui du PvP le remplace
 	ABSCombatHud::BeginPlay();
 	if (UBSCombatHudWidget* Old = GetCombatHud()) { Old->RemoveFromParent(); }
-	Images = NewObject<UBSMenuTextures>(this);
+	Images = UBSMenuSubsystem::PicturesFor(*this);
 	LoadCardTexts();
 }
 
 void ABSPvpHud::LoadCardTexts()
 {
 	TArray<FString> Errors;
-	BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), CardArt, Errors);
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), CardArt, Errors);
 	FBSFlatJson Loot;
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("loot_items.json"), Loot, Errors)) { Forms.Load(Loot, Errors); }
 	FBSMenuFiles Files;
 	BSMenuDataLoader::LoadFiles(Files, Errors);
 	HeroSheets = Files.Heroes;
 	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Cartes du PvP : %s"), *Error); }
+	Images->LoadAhead(BSRunHudArt::AllEmblems(CardArt)); // la première offre s'ouvre avec ses images
 }
 
 bool ABSPvpHud::ReadOffer(int32 OfferId, FBSPvpBandOffer& Out)

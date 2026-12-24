@@ -107,6 +107,10 @@ namespace BSMenuOnline
 	constexpr float BackS = 1.1f;
 	/** Retour de la liaison : le voile se lève et le mot s'efface ; ne prend aucune commande. T : secondes depuis le retour. */
 	BESTSLAYER_API void PaintBack(IBSMenuCanvas& C, float T, bool bReduceMotion);
+	/** Durée d'un mot dit en pleine partie : le temps de le lire sans quitter le combat des yeux. */
+	constexpr float NoteS = 3.2f;
+	/** Mot dit en pleine partie, sans voile, au même endroit que « Reconnecté ». */
+	BESTSLAYER_API void PaintNote(IBSMenuCanvas& C, float T, const FString& Text, bool bReduceMotion);
 }
 
 /**

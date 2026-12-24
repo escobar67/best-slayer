@@ -11,6 +11,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Hero/Control/BSHeroControlSeat.h"
 #include "Kismet/GameplayStatics.h"
+#include "Loading/BSRunPreload.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchFx.h"
 #include "Match/BSMatchHeroes.h"
@@ -122,6 +123,12 @@ void ABSMatchGameMode::StartPlay()
 		// L'arène se construit avant que le directeur ne relise la sauvegarde : même graine, donc même relief qu'à la suspension
 		if (const FBSRunSave* Kept = Profile->GetPrepared()) { MatchSeed = static_cast<int32>(static_cast<uint32>(Kept->Seed)); }
 	}
+	// Accueil du jeu ouvert : la partie attend ; il recharge la carte avec les choix
+	const bool bHoldRun = MenusInCharge(this) ? !bHeroInAddress && !ABSAutoPilot::Requested() : bMenu;
+	FBSPreloadRun Load;
+	if (!bHoldRun && !bTeamPlay) { Load.Heroes.Add(HeroId); }
+	Load.Arena = WantedArena;
+	UBSRunPreload::Prepare(this, Load, !bHoldRun);
 	Stage = BSArenaStage::FindOrSpawn(*World, WantedArena, MatchSeed);
 	SeatHero();
 	BSArenaStage::SpawnCharacterFill(*World, Stage);
@@ -142,8 +149,7 @@ void ABSMatchGameMode::StartPlay()
 	Spawned->Mutators = Mutators;
 	Spawned->bTeamPlay = bTeamPlay;
 	Spawned->bResume = bResume;
-	// Accueil du jeu ouvert : la partie attend ; il recharge la carte avec les choix
-	Spawned->bHold = MenusInCharge(this) ? !bHeroInAddress && !ABSAutoPilot::Requested() : bMenu;
+	Spawned->bHold = bHoldRun;
 	Spawned->BossDoor = BSArenaStage::FindOrSpawnBossDoor(*World, Stage);
 	Spawned->FinishSpawning(FTransform(Center));
 	Director = Spawned;

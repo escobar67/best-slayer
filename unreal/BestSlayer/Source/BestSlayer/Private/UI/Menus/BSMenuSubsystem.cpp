@@ -39,6 +39,7 @@
 #include "Presentation/BSEndStage.h"
 #include "Stats/Stats.h"
 #include "Tutorial/BSPracticeRules.h"
+#include "Tutorial/BSTrainingController.h"
 #include "Tutorial/BSTutorialStage.h"
 #include "UI/BSCombatHud.h"
 #include "Net/BSNetGuestGameMode.h"
@@ -238,13 +239,12 @@ bool UBSMenuSubsystem::EnsureReady()
 	}
 	if (Widget == nullptr)
 	{
-		Textures = NewObject<UBSMenuTextures>(this);
 		Widget = CreateWidget<UBSMenuWidget>(PC, UBSMenuWidget::StaticClass());
 		if (Widget == nullptr)
 		{
 			return false;
 		}
-		Widget->Setup(Textures);
+		Widget->Setup(Pictures());
 		Widget->SetScreen(nullptr);
 		Widget->AddToViewport(BSMenuSubsystemDetail::WidgetZ);
 	}
@@ -653,6 +653,18 @@ bool UBSMenuSubsystem::OpenGuest(const TSharedPtr<FBSMenuScreen>& Screen, TFunct
 	return true;
 }
 
+UBSMenuTextures* UBSMenuSubsystem::Pictures()
+{
+	if (Textures == nullptr) { Textures = NewObject<UBSMenuTextures>(this); }
+	return Textures;
+}
+
+UBSMenuTextures* UBSMenuSubsystem::PicturesFor(AActor& Owner)
+{
+	UBSMenuSubsystem* Menus = Owner.GetWorld() != nullptr ? Owner.GetWorld()->GetSubsystem<UBSMenuSubsystem>() : nullptr;
+	return Menus != nullptr ? Menus->Pictures() : NewObject<UBSMenuTextures>(&Owner);
+}
+
 void UBSMenuSubsystem::Preload(const FString& Image)
 {
 	if (EnsureReady())
@@ -730,7 +742,39 @@ void UBSMenuSubsystem::OpenPause()
 	Now.bOnline = Net.Stage == EBSMenuOnlineStage::Playing || Net.Stage == EBSMenuOnlineStage::Loading;
 	Now.bHost = Net.bHost;
 	if (DescribeBuild) { DescribeBuild(Now); }
+	Now.Away = AwayWhy;
 	Push(EBSMenuScreenKind::Pause, MakeShared<FBSMenuPause>(Catalog, Now));
+}
+
+bool UBSMenuSubsystem::IsOnline()
+{
+	const EBSMenuOnlineStage Stage = BSMenuSubsystemDetail::Session().Online.Stage;
+	return Stage == EBSMenuOnlineStage::Loading || Stage == EBSMenuOnlineStage::Playing;
+}
+
+bool UBSMenuSubsystem::CanPauseAway() const
+{
+	const UBSMatchFeed* Feed = LiveFeed();
+	return BSMenuSubsystemDetail::AutoMenus() && !Hub.IsValid() && !bHomeWanted && Stack.Num() == 0 && EndWait < 0.f && (Feed == nullptr || !Feed->IsOver());
+}
+
+void UBSMenuSubsystem::PauseAway(const FString& Why)
+{
+	if (!CanPauseAway()) { return; }
+	// Tutoriel et entraînement ont leur propre pause
+	if (ABSTrainingController* Training = Cast<ABSTrainingController>(Player()))
+	{
+		Training->PauseAway(Why);
+		return;
+	}
+	AwayWhy = Why;
+	OpenPause();
+	AwayWhy.Reset();
+}
+
+void UBSMenuSubsystem::ShowNote(const FString& Text)
+{
+	if (EnsureReady() && Widget != nullptr) { Widget->ShowNote(Text, Settings.bReduceMotion); }
 }
 
 void UBSMenuSubsystem::OpenPauseOverCards()
@@ -827,6 +871,7 @@ void UBSMenuSubsystem::Open(EBSMenuScreenKind Kind)
 		{
 			const TWeakObjectPtr<UBSSettingsSubsystem> Weak(Mine);
 			Screen->Keys = std::make_unique<FBSMenuKeyEditor>(Mine->GetStore(), [Weak]() { return Weak.IsValid() ? Weak->GetLayout() : FBSKeyLayout(); });
+			Screen->SetMachine(BSCoreMenuBridge::MachineFor(*Mine));
 		}
 		Push(Kind, Screen);
 		break;
@@ -1006,6 +1051,15 @@ void UBSMenuSubsystem::Dispatch()
 	}
 }
 
+bool UBSMenuSubsystem::PressLaunch()
+{
+	if (!IsHomeOnTop()) { return false; }
+	FBSMenuEvent Event;
+	Event.Id = TEXT("launch");
+	OnMenuEvent(EBSMenuScreenKind::Home, Event);
+	return true;
+}
+
 void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& Event)
 {
 	const FString& Id = Event.Id;
@@ -1022,6 +1076,18 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 			}
 			ApplySettings();
 			BSCoreMenuBridge::SaveSettings(Settings, Before);
+		}
+	}
+	else if (Id == TEXT("measure"))
+	{
+		UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get();
+		if (Mine != nullptr && Stack.Num() > 0 && Stack.Last().Kind == EBSMenuScreenKind::Options)
+		{
+			Mine->MeasureMachine();
+			Settings = BSCoreMenuBridge::LoadSettings();
+			FBSMenuOptionsScreen& Screen = static_cast<FBSMenuOptionsScreen&>(*Stack.Last().Screen);
+			Screen.SetMachine(BSCoreMenuBridge::MachineFor(*Mine));
+			Screen.SetSettings(Settings);
 		}
 	}
 	else if (Id == TEXT("launch"))

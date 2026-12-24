@@ -1,6 +1,7 @@
 #include "Audio/BSAudioDataLoader.h"
 
 #include "Data/BSGameDataLoader.h"
+#include "Data/BSGamePaths.h"
 #include "Dom/JsonObject.h"
 #include "Misc/Paths.h"
 
@@ -370,7 +371,7 @@ FBSArenaReverb FBSAudioDataLoader::LoadMapReverb(const FString& DataDir, const F
 
 FString FBSAudioDataLoader::DefaultCuesFile()
 {
-	return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Data") / TEXT("audio_cues.json"));
+	return BSGamePaths::Project(TEXT("Data/audio_cues.json"));
 }
 
 bool FBSAudioDataLoader::LoadCues(const FString& Path, FBSCueTable& Out, TArray<FString>& OutErrors)

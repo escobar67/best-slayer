@@ -48,6 +48,8 @@ public:
 	bool IsScreenOpen() const { return Screen.IsValid(); }
 	/** Le héros n'est pas aux commandes : écran, pause, cartes de niveau ou options. */
 	bool IsBusy() const;
+	/** Pause que le joueur n'a pas demandée (fenêtre quittée, manette coupée) ; un panneau ouvert reste en place. */
+	void PauseAway(const FString& Why) { if (!Screen.IsValid()) { OpenPause(Why); } }
 	/** Quitte le mode vers l'accueil. */
 	void GoHome();
 	/** Son d'interface (audio_cues.json). */
@@ -79,7 +81,7 @@ private:
 
 	/** Les cartes de niveau s'ouvrent sous un panneau : il se retire sans leur reprendre la souris. */
 	void WatchOffers();
-	void OpenPause();
+	void OpenPause(const FString& Away = FString());
 	void OnPauseEvent(const FString& Id);
 	/** Donne la souris et le clavier à l'écran ouvert. */
 	void FocusScreen();

@@ -459,6 +459,37 @@ BS_TEST(FBSNetLoadingTest, "BestSlayer.Net.Loading")
 	BS_PASS;
 }
 
+/** Invité lent, hôte rapide : la partie ne part pas sans lui, et jamais plus tard que la limite de l'hôte. */
+BS_TEST(FBSNetSlowGuestTest, "BestSlayer.Net.SlowGuest")
+{
+	for (const bool bPvp : {false, true})
+	{
+		BSNetTestKit::FTable T;
+		BS_TRUE("salon", T.Gather(2));
+		if (bPvp)
+		{
+			FBSNetOptions O = T.Host.Session.GetLobby().Options;
+			O.Mode = FBSNetCatalog::Pvp();
+			T.Host.Session.SetOptions(O);
+		}
+		T.A.VeilTicks = 50 * 60;
+		T.Host.Session.Start(9);
+		T.Run(48.0);
+		BS_TRUE("A charge encore : personne ne joue", T.Host.Session.GetState() == EBSNetState::Loading && T.Host.Game.Loads == 0 && T.B.Session.GetState() == EBSNetState::Loading);
+		BS_TRUE("A prêt : la partie part", T.Until([&T]() { return T.A.Session.GetState() == EBSNetState::Running && T.B.Session.GetState() == EBSNetState::Running; }, 5.0));
+		BS_FALSE("voile levé avant le départ", T.A.bVeiledStart);
+	}
+
+	BSNetTestKit::FTable Stuck;
+	BS_TRUE("salon", Stuck.Gather(1));
+	Stuck.A.VeilTicks = 300 * 60;
+	Stuck.Host.Session.Start(9);
+	const int64 From = Stuck.Net.Now;
+	BS_TRUE("disque très lent : il joue quand même, sans être renvoyé", Stuck.Until([&Stuck]() { return Stuck.A.Session.GetState() == EBSNetState::Running; }, 89.0));
+	BS_TRUE("avant la limite dure", Stuck.A.bVeiledStart && Stuck.Net.Now - From < static_cast<int64>(2000.f * BSNetTestKit::Config().ReadyTimeoutS));
+	BS_PASS;
+}
+
 /** Le seul invité s'en va pendant le chargement : le salon rouvre, l'hôte ne part pas seul. */
 BS_TEST(FBSNetLaunchDroppedTest, "BestSlayer.Net.LaunchDropped")
 {

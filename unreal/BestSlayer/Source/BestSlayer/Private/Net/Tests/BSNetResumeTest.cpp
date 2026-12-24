@@ -141,6 +141,27 @@ BS_TEST(FBSNetEndWhileLoadingTest, "BestSlayer.Net.EndWhileRejoining")
 	BS_PASS;
 }
 
+/** Jeu relancé en pleine partie : son héros reste absent, donc épargné, tant que son voile n'est pas levé. */
+BS_TEST(FBSNetSlowReturnTest, "BestSlayer.Net.SlowReturn")
+{
+	BSNetTestKit::FTable T;
+	BS_TRUE("partie", T.Play(2));
+	T.Run(7.0);
+	const FBSNetTicket Ticket = T.A.Game.Ticket;
+	T.A.bOn = false;
+	T.Run(17.0);
+	T.C.VeilTicks = 40 * 60;
+	T.C.Session.Join(FString(TEXT("10.0.0.1")), FString(TEXT("severe")), &Ticket, T.Net.Now, 1700000000 + T.Net.Now / 1000);
+	BS_TRUE("arène en cours", T.Until([&T]() { return T.C.Session.GetState() == EBSNetState::Loading; }, 20.0));
+	T.Run(38.0);
+	BS_TRUE("sous son voile : toujours absent, la partie des autres continue",
+		T.C.Session.GetState() == EBSNetState::Loading && T.Host.Game.Hero(2)->bAbsent && T.B.Session.GetState() == EBSNetState::Running);
+	BS_TRUE("voile levé : il revient", T.Until([&T]() { return T.C.Session.GetState() == EBSNetState::Running && !T.C.Session.IsReconnecting(); }, 6.0));
+	BS_FALSE("il voit le jeu en revenant", T.C.bVeiledStart);
+	BS_FALSE("son héros est de nouveau là", T.Host.Game.Hero(2)->bAbsent);
+	BS_PASS;
+}
+
 BS_TEST(FBSNetLateReturnTest, "BestSlayer.Net.LateReturn")
 {
 	// Câble débranché pendant que l'hôte finit la partie et en lance une autre : le vrai motif, et ses gains

@@ -59,6 +59,9 @@ public:
 	/** La nouvelle carte est ouverte et a démarré. */
 	void Arrive(double Now);
 
+	/** La nouvelle carte charge encore ses modèles, sons et effets : le voile attend. Share : part faite (0 à 1), négative si inconnue. */
+	void Hold(bool bInHeld, float InShare) { bHeld = bInHeld; LoadShare = InShare; }
+
 	EStage GetStage() const { return Stage; }
 	bool IsActive() const { return Stage != EStage::Idle; }
 	/** L'écran d'où l'on part est encore dessous : toute autre demande de départ est ignorée. */
@@ -82,6 +85,8 @@ private:
 	int32 Frames = 0;
 	/** Temps de jeu écoulé dans l'étape, par pas bornés : une image longue n'avale pas un fondu. */
 	float StageT = 0.f;
+	bool bHeld = false;
+	float LoadShare = -1.f;
 };
 
 namespace BSMenuLoading

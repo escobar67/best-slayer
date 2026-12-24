@@ -3,6 +3,7 @@
 #include "Data/BSDataTuning.h"
 #include "BestSlayer.h"
 #include "Data/BSAssetPaths.h"
+#include "Data/BSGamePaths.h"
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -736,7 +737,7 @@ bool FBSGameDataLoader::ParseFeedback(const TSharedPtr<FJsonObject>& Json, FBSFe
 
 FString FBSGameDataLoader::DefaultSliceFile()
 {
-	return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Data/partie_courte.json"));
+	return BSGamePaths::Project(TEXT("Data/partie_courte.json"));
 }
 
 bool FBSGameDataLoader::LoadAll(const FString& DataDir, FBSGameData& OutData, TArray<FString>& OutErrors, const FString& SliceFile)
