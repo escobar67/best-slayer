@@ -45,7 +45,7 @@ struct BESTSLAYER_API FBSMusicModel
 	static float Intensity(const FBSMusicConfig& Cfg, int32 Alive, int32 MaxAlive, float HpRatio, int32 Wave);
 	/** Lissage de I sur smoothing_s (exponentiel, indépendant de la cadence d'images). */
 	static float Smooth(const FBSMusicConfig& Cfg, float Current, float Target, float Dt);
-	/** Base toujours, percussions et cuivres aux seuils. */
+	/** Base toujours ; percussions et cuivres aux seuils (Godot), ou en montée continue (`Score`). */
 	static void LayersFor(const FBSMusicConfig& Cfg, float I, float Out[3]);
 
 	/** Thème du moment : celui du boss pendant son combat s'il en a un, sinon le thème de combat de la carte. */

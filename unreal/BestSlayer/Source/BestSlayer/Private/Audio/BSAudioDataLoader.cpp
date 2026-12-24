@@ -420,6 +420,19 @@ void FBSAudioDataLoader::ApplyOverlay(const TSharedPtr<FJsonObject>& Overlay, FB
 	StringTable(ObjOf(Overlay, TEXT("enemy_vocals")), Out.EnemyVocals);
 	StringTable(ObjOf(Overlay, TEXT("enemy_deaths")), Out.EnemyDeaths);
 	ListTable(ObjOf(Overlay, TEXT("enemy_impacts")), Out.EnemyImpacts);
+	if (const TSharedPtr<FJsonObject> Json = ObjOf(Overlay, TEXT("music_score")))
+	{
+		FBSMusicScore& Score = Out.Music.Score;
+		Score.bOn = true;
+		Floats3(Json, TEXT("prep"), Score.Prep);
+		Floats3(Json, TEXT("break"), Score.Break);
+		Floats3(Json, TEXT("wave"), Score.Wave);
+		Floats3(Json, TEXT("boss_intro"), Score.BossIntro);
+		Floats3(Json, TEXT("boss_first"), Score.BossFirst);
+		Score.FullAt[0] = NumOr(Json, TEXT("drums_full_at"), Score.FullAt[0]);
+		Score.FullAt[1] = NumOr(Json, TEXT("bright_full_at"), Score.FullAt[1]);
+		Score.CrowdFloor = FMath::Max(FMath::RoundToInt(NumOr(Json, TEXT("crowd_floor"), static_cast<float>(Score.CrowdFloor))), 1);
+	}
 }
 
 bool FBSAudioDataLoader::ParseCues(const TSharedPtr<FJsonObject>& Json, FBSCueTable& Out, TArray<FString>& OutErrors)

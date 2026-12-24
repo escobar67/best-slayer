@@ -70,13 +70,15 @@ struct BESTSLAYER_API FBSWarmupList
 {
 	/** Décalques, surfaces d'effet, voiles posés par-dessus un corps, peaux qui remplacent celles d'un corps. */
 	TArray<FString> Decals, Surfaces, Overlays, Skins;
+	/** Effets d'écran : passés une fois sur l'image, neutres à leurs réglages d'origine. */
+	TArray<FString> Screens;
 	/** Modèles qui portent les voiles et les peaux (clés de models). */
 	TArray<FName> SkinnedModels;
 	/** Temps et images passés devant la caméra avant de retirer les poses ; SeenS 0 = préparation coupée. */
 	float SeenS = 0.f;
 	int32 SeenFrames = 0;
-	float SizeCm = 0.05f;
-	float DistanceCm = 300.f;
+	float SizeCm = 0.007f;
+	float DistanceCm = 40.f;
 };
 
 /** Présentation de la scène jouable (`unreal/BestSlayer/Data/presentation.json`). */

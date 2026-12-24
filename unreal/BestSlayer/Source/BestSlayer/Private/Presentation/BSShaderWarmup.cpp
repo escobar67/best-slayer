@@ -3,6 +3,7 @@
 #include "BestSlayer.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DecalComponent.h"
+#include "Components/PostProcessComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
@@ -92,6 +93,20 @@ void ABSShaderWarmup::BeginPlay()
 			Mesh->SetMaterial(0, Material);
 			Pose(Mesh, List.SizeCm);
 		}
+	}
+	if (List.Screens.Num() > 0)
+	{
+		UPostProcessComponent* Lens = NewObject<UPostProcessComponent>(this);
+		Lens->bUnbound = true;
+		Lens->Priority = -10.f;   // sous les vraies vues : un effet lancé tout de suite garde ses réglages
+		for (const FString& Path : List.Screens)
+		{
+			if (UMaterialInterface* Material = Keep(Path))
+			{
+				Lens->Settings.AddBlendable(Material, 1.f);
+			}
+		}
+		Pose(Lens, 1.f);
 	}
 	// Un même shader est compilé à part pour un corps animé : chaque matière va sur un vrai modèle du jeu
 	for (const FName ModelId : List.SkinnedModels)

@@ -83,6 +83,17 @@
 	"presence_loops_played_elsewhere": ["rec_scies_loop"],
 	"audio_overlay": {
 		"_doc": "Sons propres à la version Unreal (unreal/BestSlayer/Audio/sfx/ue_*.wav, faits par unreal/tools/derive_sounds.sh à partir de prises CC0 d'OpenGameArt, unreal/BestSlayer/Audio/sources/cc0, ou de synthèse). Même format qu'audio.json ; un événement de même nom remplace celui d'audio.json, les tables s'ajoutent (clé par clé). Contrôles AAA du 2026-12-23 : S26 refus, E27 Soigneur et Volant, S28 renvoi, S30-S31 Mère-Crachat.",
+		"music_score": {
+			"_doc": "Couches [fond, batterie, brillance] des thèmes séparés (unreal/tools/derive_music_layers.py) ; remplace les seuils d'audio.json, que Godot n'a jamais fait entendre (une piste par thème). wave = plancher d'une vague, toujours plus vif que break ; batterie et brillance montent en continu jusqu'à 1 aux intensités drums_full_at et bright_full_at. crowd_floor : une foule est pleine quand elle égale la plus grande déjà vue dans la partie, jamais moins que ce nombre. Dernière phase d'un boss : audio.json > music > boss_layers.last.",
+			"prep": [1.0, 0.15, 0.35],
+			"break": [1.0, 0.25, 0.35],
+			"wave": [1.0, 0.55, 0.5],
+			"drums_full_at": 0.45,
+			"bright_full_at": 0.7,
+			"boss_intro": [1.0, 0.0, 0.4],
+			"boss_first": [1.0, 1.0, 0.65],
+			"crowd_floor": 8
+		},
 		"events": {
 			"portal_hum": {
 				"_doc": "Bourdonnement de la Faille ouverte (audio.json > portal_hum_db), tenu par UBSAudioSubsystem::Hum (S11).",

@@ -104,6 +104,11 @@ pv = m.get("pvp", {})
 for k, name, d in [("pressure","PvpPressure",0.6),("enemy_share","PvpEnemyShare",0.6),("breach","PvpBreach",0.25),("hurt","PvpHurt",0.15),("sudden","PvpSudden",0.75),("calm_volume","PvpCalmVolume",0.55)]:
     L.append(f"\tM.{name} = {f(num(pv,k,d))};")
 three(pv, "boss_layers", "M.PvpBossLayers")
+sc = ov.get("music_score")
+if isinstance(sc, dict):
+    L.append("\tM.Score.bOn = true;")
+    for k, name in [("prep","Prep"),("break","Break"),("wave","Wave"),("boss_intro","BossIntro"),("boss_first","BossFirst")]: three(sc, k, "M.Score." + name)
+    L.append(f"\tM.Score.FullAt[0] = {f(num(sc,'drums_full_at',0.5))}; M.Score.FullAt[1] = {f(num(sc,'bright_full_at',0.75))}; M.Score.CrowdFloor = {round(num(sc,'crowd_floor',8))};")
 for bid, bc in (a.get("boss_soundscape") or {}).items():
     if bid.startswith("_") or not isinstance(bc, dict): continue
     L.append(f"\t{{ FBSBossPresence& P = C.Presence.AddDefaulted_GetRef(); P.BossId = {s(bid)};")

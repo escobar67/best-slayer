@@ -52,6 +52,17 @@ float FBSMusicModel::Smooth(const FBSMusicConfig& Cfg, float Current, float Targ
 
 void FBSMusicModel::LayersFor(const FBSMusicConfig& Cfg, float I, float Out[3])
 {
+	if (Cfg.Score.bOn)
+	{
+		const FBSMusicScore& Score = Cfg.Score;
+		Out[0] = Score.Wave[0];
+		for (int32 L = 1; L < LayerCount; ++L)
+		{
+			const float Share = FMath::Clamp(I / FMath::Max(Score.FullAt[L - 1], 0.01f), 0.f, 1.f);
+			Out[L] = Score.Wave[L] + (1.f - Score.Wave[L]) * Share;
+		}
+		return;
+	}
 	Out[0] = 1.f;
 	Out[1] = I >= Cfg.Thresholds[0] ? 1.f : 0.f;
 	Out[2] = I >= Cfg.Thresholds[1] ? 1.f : 0.f;
@@ -114,9 +125,13 @@ FBSMusicTarget FBSMusicModel::Targets(const FBSMusicConfig& Cfg, EBSMusicPhase P
 		T.Layers[0] = 1.f;
 		T.Layers[1] = 0.f;
 		T.Layers[2] = 0.f;
+		if (Cfg.Score.bOn)
+		{
+			Copy3(Cfg.Score.Prep, T.Layers);
+		}
 		break;
 	case EBSMusicPhase::Break:
-		Copy3(Cfg.BreakLayers, T.Layers);
+		Copy3(Cfg.Score.bOn ? Cfg.Score.Break : Cfg.BreakLayers, T.Layers);
 		break;
 	case EBSMusicPhase::Boss:
 		T.Layers[0] = T.Layers[1] = T.Layers[2] = 1.f;
@@ -144,15 +159,16 @@ void FBSMusicModel::BossLayers(const FBSMusicConfig& Cfg, bool bIntro, int32 Pha
 {
 	if (bIntro)
 	{
-		Copy3(Cfg.BossIntroLayers, Out);
+		Copy3(Cfg.Score.bOn ? Cfg.Score.BossIntro : Cfg.BossIntroLayers, Out);
 	}
 	else
 	{
 		const float K = PhaseCount <= 1 ? 1.f
 			: FMath::Clamp(static_cast<float>(Phase - 1) / static_cast<float>(PhaseCount - 1), 0.f, 1.f);
+		const float* First = Cfg.Score.bOn ? Cfg.Score.BossFirst : Cfg.BossFirstLayers;
 		for (int32 I = 0; I < LayerCount; ++I)
 		{
-			Out[I] = Cfg.BossFirstLayers[I] + (Cfg.BossLastLayers[I] - Cfg.BossFirstLayers[I]) * K;
+			Out[I] = First[I] + (Cfg.BossLastLayers[I] - First[I]) * K;
 		}
 	}
 	DeadCut(bHeroDead, Out);

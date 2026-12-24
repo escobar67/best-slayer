@@ -92,6 +92,25 @@ struct BESTSLAYER_API FBSTempo
 	int32 BeatsPerBar = 4;
 };
 
+/**
+ * Couches des thèmes séparés (`audio_cues.json > audio_overlay > music_score`). Godot joue des pistes entières : ses seuils
+ * n'avaient jamais été entendus. Ici la batterie et la brillance montent en continu avec le combat, à partir d'un plancher
+ * de vague plus vif que la pause : pas de couche qui clignote autour d'un seuil.
+ */
+struct BESTSLAYER_API FBSMusicScore
+{
+	bool bOn = false;
+	float Prep[3] = {1.f, 0.f, 0.f};
+	float Break[3] = {1.f, 0.f, 0.f};
+	/** Plancher d'une vague, puis intensités où batterie et brillance sont pleines. */
+	float Wave[3] = {1.f, 0.f, 0.f};
+	float FullAt[2] = {0.5f, 0.75f};
+	float BossIntro[3] = {1.f, 0.f, 0.f};
+	float BossFirst[3] = {1.f, 1.f, 0.f};
+	/** « Foule pleine » : le plus d'ennemis vus à la fois dans la partie, jamais moins que ce nombre. */
+	int32 CrowdFloor = 8;
+};
+
 /** Réglages de la musique (`audio.json > music`, défauts = `music_model.gd > DEFAULTS`). */
 struct BESTSLAYER_API FBSMusicConfig
 {
@@ -133,6 +152,8 @@ struct BESTSLAYER_API FBSMusicConfig
 	float PvpSudden = 0.75f;
 	float PvpCalmVolume = 0.55f;
 	float PvpBossLayers[3] = {1.f, 1.f, 1.f};
+	/** Partition propre à Unreal ; éteinte, les règles de Godot. */
+	FBSMusicScore Score;
 };
 
 /** Boucle de présence d'un boss (`audio.json > boss_soundscape > <id> > loops`, `boss_soundscape.gd`). */

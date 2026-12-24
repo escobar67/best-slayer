@@ -364,7 +364,8 @@ BS_TEST(FBSAudioOverlayTest, "BestSlayer.Audio.Choix.SonsPropresUnreal")
 
 BS_TEST(FBSMusicIntensityTest, "BestSlayer.Audio.Musique.IntensiteCA05")
 {
-	const FBSMusicConfig& M = BSAudioTestData::Config().Music;
+	FBSMusicConfig M = BSAudioTestData::Config().Music;
+	M.Score.bOn = false;   // règles de Godot
 	const float I = FBSMusicModel::Intensity(M, 20, 30, 0.5f, 10);
 	BS_NEAR("0,58", I, 0.5833f, 1e-3);
 	const FBSMusicTarget T = FBSMusicModel::Targets(M, EBSMusicPhase::Wave, I, TEXT(""), false, TEXT(""), 10);
@@ -378,6 +379,35 @@ BS_TEST(FBSMusicIntensityTest, "BestSlayer.Audio.Musique.IntensiteCA05")
 	float S = 0.f;
 	for (int32 K = 0; K < 120; ++K) S = FBSMusicModel::Smooth(M, S, 1.f, M.SmoothingS / 120.f);
 	BS_NEAR("lissage exponentiel", S, 1.f - FMath::Exp(-1.f), 1e-3);
+	BS_PASS;
+}
+
+BS_TEST(FBSMusicScoreTest, "BestSlayer.Audio.Musique.CouchesQuiMontent")
+{
+	const FBSMusicConfig& M = BSAudioTestData::Config().Music;
+	BS_TRUE("partition lue", M.Score.bOn);
+	const auto At = [&M](EBSMusicPhase Phase, float I) { return FBSMusicModel::Targets(M, Phase, I, TEXT(""), false, TEXT(""), 1); };
+	const FBSMusicTarget Prep = At(EBSMusicPhase::Prep, 0.f), Break = At(EBSMusicPhase::Break, 1.f), Calm = At(EBSMusicPhase::Wave, 0.f);
+	for (int32 L = 1; L < FBSMusicModel::LayerCount; ++L)
+	{
+		BS_TRUE("la vague la plus calme reste plus vive que la pause", Calm.Layers[L] > Break.Layers[L] && Break.Layers[L] >= Prep.Layers[L]);
+		float Last = Calm.Layers[L];
+		for (int32 K = 1; K <= 100; ++K)
+		{
+			const float Now = At(EBSMusicPhase::Wave, static_cast<float>(K) / 100.f).Layers[L];
+			BS_TRUE("monte sans saut", Now >= Last && Now - Last < 0.05f);
+			Last = Now;
+		}
+		BS_NEAR("tout au plus fort", Last, 1.f, 1e-6);
+	}
+	// Première vague, foule du moment pleine, vie pleine : la batterie est là
+	const float First = FBSMusicModel::Intensity(M, 8, 8, 1.f, 1);
+	BS_TRUE("batterie pleine dès la première vraie foule", At(EBSMusicPhase::Wave, First).Layers[1] > 0.95f);
+	float Boss[3];
+	FBSMusicModel::BossLayers(M, true, 1, 3, false, Boss);
+	BS_NEAR("entrée du boss : batterie coupée", Boss[1], 0.f, 1e-6);
+	FBSMusicModel::BossLayers(M, false, 3, 3, false, Boss);
+	BS_NEAR("dernière phase : tout", Boss[2], 1.f, 1e-6);
 	BS_PASS;
 }
 
@@ -405,7 +435,8 @@ BS_TEST(FBSMusicThemesTest, "BestSlayer.Audio.Musique.ThemesDeLaFonderieEtDuBoss
 
 BS_TEST(FBSMusicBossLayersTest, "BestSlayer.Audio.Musique.CouchesDuBossParPhase")
 {
-	const FBSMusicConfig& M = BSAudioTestData::Config().Music;
+	FBSMusicConfig M = BSAudioTestData::Config().Music;
+	M.Score.bOn = false;   // règles de Godot
 	float L[3];
 	FBSMusicModel::BossLayers(M, true, 1, 3, false, L);
 	BS_NEAR("entrée : base seule", L[1], 0.f, 1e-6);

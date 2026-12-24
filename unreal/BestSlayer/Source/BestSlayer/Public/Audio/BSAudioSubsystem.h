@@ -273,6 +273,8 @@ private:
 	float HeroHpRatio = 1.f;
 	bool bHeroDead = false;
 	float Intensity = 0.f;
+	/** Plus grand nombre d'ennemis vus à la fois dans la partie. */
+	int32 CrowdPeak = 0;
 	int32 Outcome = 0;
 	FString MapId = TEXT("fonderie");
 	FDelegateHandle SpawnHandle;

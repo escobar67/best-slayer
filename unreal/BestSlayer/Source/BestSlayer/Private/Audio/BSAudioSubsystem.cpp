@@ -1052,6 +1052,7 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 	float Layers[3] = {0.f, 0.f, 0.f};
 	if (F == nullptr || !F->IsLive())
 	{
+		CrowdPeak = 0;
 		const FString Wanted = F != nullptr ? F->MenuTheme : FString();
 		EnsureTheme(Wanted);
 		if (!Wanted.IsEmpty() && Mixer.ModeOf(Wanted) != EBSMusicMode::None)
@@ -1118,7 +1119,9 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 			{
 				HeroHpRatio = F->GetHeroLife();
 			}
-			const float Raw = FBSMusicModel::Intensity(M, F->GetAlive(), DefaultMaxAlive, HeroHpRatio, Wave);
+			// Le plafond d'ennemis grandit avec la partie : une foule est pleine quand elle égale la plus grande déjà vue
+			CrowdPeak = FMath::Max3(CrowdPeak, F->GetAlive(), M.Score.CrowdFloor);
+			const float Raw = FBSMusicModel::Intensity(M, F->GetAlive(), M.Score.bOn ? CrowdPeak : DefaultMaxAlive, HeroHpRatio, Wave);
 			Intensity = FBSMusicModel::Smooth(M, Intensity, Raw, Dt);
 			ABSBossBase* Boss = nullptr;
 			for (const TWeakObjectPtr<ABSBossBase>& B : Bosses)

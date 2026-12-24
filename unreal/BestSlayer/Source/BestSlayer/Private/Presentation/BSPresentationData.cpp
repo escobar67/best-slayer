@@ -281,6 +281,7 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 		Strings(Warm, TEXT("surfaces"), W.Surfaces);
 		Strings(Warm, TEXT("overlays"), W.Overlays);
 		Strings(Warm, TEXT("skins"), W.Skins);
+		Strings(Warm, TEXT("screens"), W.Screens);
 		TArray<FString> Ids;
 		Strings(Warm, TEXT("models"), Ids);
 		for (const FString& Id : Ids)
