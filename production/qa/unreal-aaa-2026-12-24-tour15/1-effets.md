@@ -63,3 +63,39 @@ Rendu réel (exposition, flou lumineux, sol de la Fonderie), images par seconde,
 
 ## Ajout du fil de contrôle (vérification de V74)
 - [P1][probable] **E69 — En coop, les coups des alliés n'auraient aucun effet visuel** — taillades, éclats et flammes d'un allié ne s'affichent que si `ABSVfxWorld::Accompany` suit son corps. Seul `BSPvpDirector.cpp:387` l'appelle ; rien dans `Private/Net` ne le fait, ni chez l'hôte ni chez l'invité, et `ABSVfxWorld` ne suit sinon que le héros local (`BSVfxWorld.cpp:321`). Lu dans le code, à confirmer par le fil Réseau. Correction attendue : suivre chaque allié comme en PvP, effets atténués pour garder les annonces lisibles à 4. Critère de réussite : à deux, chaque poste voit les coups de l'autre ; V74 s'applique alors aussi à la coop.
+
+# Nouvelle tête eea1b265
+
+**Verdict : fusion conseillée.** V77 est corrigé, V78 aussi pour l'annonce, et l'éclat du coup reste intact. Zones **7/10** (plafond hors moteur), boss **6,5/10** (V63 reste partiel). Ces notes remplacent celles du haut pour ces deux blocs. Mêmes scènes, graines et seuils ; planche `t15-effets-b.jpg`. Fichiers de menus ignorés.
+
+| Mesure | 2b12871b | 8750e1af | eea1b265 | Cible |
+|---|---|---|---|---|
+| Tiers sombre contre sol nu, 88 %, sol moyen (disque / couronne) | 12 / 12 | 10 / 10 | **16 / 17** | 15 |
+| Idem, 97 %, sol moyen | 24 / 26 | 12 / 13 | **36 / 40** | 25 |
+| Idem, sol sombre, 88 % puis 97 % | 13 / 14, puis 34 / 38 | 10 / 12, puis 19 / 21 | **27 / 29**, puis **54 / 58** | 15, puis 25 |
+| Poche sans marque de 40 cm de rayon, 88 % (disques / couronnes, sur 60) | 0 / 36 | 15 / 60 | **0 / 9** | |
+| Allée plus sombre du centre au bord, 97 % (sur 60) | 19 / 60 | 43 / 60 | **3 / 38** | |
+| Allée traversante à moins de 15 niveaux du sol, 88 et 97 % (sur 60) | 0 | 0 | **0** | 0 |
+
+- **V77 : corrigé.** Les 38 allées restantes des couronnes sont seulement plus sombres que leurs voisines ; elles portent la couleur du danger. La marge à 88 % est mince (16 pour 15). La dernière ligne est une mesure nouvelle : elle montre aussi qu'à 8750e1af les allées étaient pâles, mais pas totalement nues.
+- **V78 : corrigé pour l'annonce.** Pixels brûlés à 95-97 % : disques de 3,5 m 4418 / 3134 / 2625 → **0**, couronnes 11335 / 5022 / 6349 → **0**. Foule avec deux zones : 11277 → 0 au même instant. Le reste, au plus 314 dans ces scènes, est vers 90 %. Juste après le coup (0,01 s) : disque 1091, couronne 4167, puis 1229 à 0,025 s et 505 à 0,04 s, comme avant. C'est l'impact, bref et attendu.
+- **Signal « maintenant » : net.** Lumière moyenne de la couronne (échelle 0 à 1) : souffle retenu 0,105, embrasement 0,235, coup 0,502. La marche vers l'embrasement est un peu plus douce qu'à 2b12871b (×2,2 contre ×3,0), celle du coup plus franche (×2,1 contre ×1,6). La couleur est plus saturée avant le coup (0,69 contre 0,62), puis pâlit au coup (0,51) : les deux instants ne se confondent pas.
+- **Clignotement** : sur une annonce de 0,9 s, un creux, une montée, un éclat, puis une descente continue : moins de trois éclairs par seconde, même rythme qu'avant. Estimation par courbe de lumière, pas un test de photosensibilité homologué ; plusieurs zones décalées et mode photosensible non mesurés.
+- **V30 : pas de disque plein et plat, mais le gain recule.** À 97 %, surface vive de la couronne 69 → 47 → **76 %** (seuil d'affichage 120/255). L'écart avec le sol passe de 36 dans le tiers sombre à 157 dans le quart vif (11 et 160 à 8750e1af) : les quartiers se voient, moins contrastés. À 88 % la surface vive n'est que de 32 %. Cela dure moins d'un dixième de seconde. V30 reste partiel, non bloquant : c'est le prix de V77, et une zone lisible passe avant.
+
+## Teinte : l'or venait de la couleur d'aperçu
+La PR ne tire pas la couronne vers l'or. L'image de l'auteur utilise (1 ; 0,45 ; 0,04), un ambre à 37-41° dans les trois versions, proche de l'or légendaire `#FFC93C` (43°). L'orange réel des données, `#FF7A1E`, donne 21° à 97 % : franchement orange (dernière ligne de la planche). Conseil sans blocage : mettre les vraies couleurs dans `preview.cpp`.
+
+Teinte médiane à 97 %, carte du sol, puis au coup :
+
+| Couleur réelle | 2b12871b | 8750e1af | eea1b265 | Au coup (les trois) |
+|---|---|---|---|---|
+| Rouge `#E0331F` | 4° | 4° | 4° | 6° |
+| Orange `#FF7A1E` | 24° | 24° | 21° | 32-33° |
+| Vert acide `#9BFF3C` | 80° | 80° | 82° | 79° |
+| Bleu `#299EFF` | 204° | 205° | 209° | 197-198° |
+| Violet `#A45CFF` | 271° | 271° | 269° | 276-277° |
+
+L'écart ne dépasse pas 5°, et va vers la teinte d'origine : moins de blanc, plus de couleur. Mesuré aussi à l'image, avec halo : l'orange fait 26 → 26 → 24°.
+
+**Tests** : vfx 31/31, aaa 14/14. **Non vérifié** : rendu Unreal, foule réelle, joueurs. Il faut relancer `setup_play_materials.py` sur le PC.
