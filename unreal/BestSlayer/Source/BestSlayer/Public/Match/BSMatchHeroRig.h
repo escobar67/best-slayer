@@ -190,6 +190,10 @@ public:
 	bool WasStaggered() const { return bLastStaggered; }
 	/** Coup encaissé sans étourdissement, dit par l'hôte : entendu et montré, sans interrompre le geste. bRumble : la manette le sent. */
 	void TellHurt(const FVector& From, bool bRumble = false);
+	/** Son d'un coup reçu, à la taille de la part de vie perdue ; négative : inconnue, taille moyenne. */
+	void SoundHurt(float Share) const;
+	/** Vrai pendant qu'un coup de l'hôte est rejoué ici avec un dégât de façade : le message du coup a déjà le son. */
+	bool bHurtSoundElsewhere = false;
 	/** Un coup a porté : compté, entendu, senti dans la manette, puis annoncé par OnHit. */
 	void Land(const FBSMatchHit& Hit);
 	/** Compte un coup : total de la partie, et étiquette pour l'écran de fin. */

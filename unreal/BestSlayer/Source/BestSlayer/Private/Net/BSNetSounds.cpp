@@ -26,7 +26,7 @@ namespace BSNetSounds
 		static const TArray<FString> Alerts = { TEXT("contremaitre.hook_planted"), TEXT("contremaitre.ram_start"), TEXT("contremaitre.leap_whistle"),
 			TEXT("contremaitre.gutters"), TEXT("grand_recycleur.pincer"),
 			TEXT("mere_crachat.mortar_lob"), TEXT("mere_crachat.jet_lock"),
-			TEXT("mere_crachat.gulp_spit"), TEXT("boss_impact_astrarique") };
+			TEXT("mere_crachat.gulp_spit"), TEXT("boss.orb_impact"), TEXT("boss_impact_astrarique") };
 		// L'Astrarique joue lui-même tous ses sons ; sa mort et sa réaction au coup, sa copie chez l'invité les joue déjà
 		return Alerts.Contains(Name) || (Name.StartsWith(FString(TEXT("bos_astrarique_"))) && !(Name == FString(TEXT("bos_astrarique_hit")))
 			&& !(Name == FString(TEXT("bos_astrarique_death"))));

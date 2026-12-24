@@ -1177,7 +1177,7 @@ void FBSNetHostWorld::ScanHeroes(int64 Tick)
 		const float Health = Rig->IsDead() ? 0.f : Rig->GetHealth();
 		if (S->SeenHealth - Health >= BSNetHostWorldImpl::HurtShown)
 		{
-			const int32 Lost = FMath::Max(FMath::RoundToInt(S->SeenHealth - Health), 1);
+			const int32 Lost = FBSNetHurtTeller::LossOf(S->SeenHealth, Health);
 			FBSNetHit Hit;
 			Hit.Target = -S->Slot;
 			Hit.Amount = Lost;
