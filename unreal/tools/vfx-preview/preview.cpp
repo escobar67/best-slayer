@@ -464,6 +464,32 @@ int main(int Argc, char** Argv)
 		Look(Cam + Aim * 100.0);
 		Focal = (H * 0.5f) / std::tan(70.f * 0.5f * 3.14159f / 180.f);
 	};
+	// Tout ce que BSMatchMarker pose autour de la déchirure : mêmes places, mêmes tailles, tout multiplié par K
+	const FVector WholeRiftAt(500, 0, 0);
+	const FLinearColor WholeRiftViolet(.45f, .16f, 1.f);
+	const auto RiftLamp = [&](FBSVfxSim& S, float K)
+	{
+		S.FloorZ = 0.f;
+		FBSVfxLight L;
+		L.At = WholeRiftAt + FVector(-60, 0, 190) * K; L.Color = WholeRiftViolet; L.Energy = 3.2f; L.RangeCm = 520.f * K; L.Life = 9.f; L.Rise = .3f;
+		S.Add(L);
+		for (int32 I = 0; I < 14; ++I)
+		{
+			const int32 Stone = I / 2;
+			const float Uneven = static_cast<float>((Stone * 5) % 7) / 6.f, Turn = (51.4f * Stone + 17.f * Uneven) * 3.14159f / 180.f;
+			FBSVfxSpike Q;
+			Q.Base = WholeRiftAt + (FVector(std::cos(Turn), std::sin(Turn), 0) * (118.f + 26.f * Uneven) + FVector(0, 0, 36.f + 47.f * static_cast<float>((Stone * 3) % 7))) * K;
+			Q.Dir = FVector(.2 * (Stone % 3 - 1), .15 * (Stone % 2), I % 2 == 0 ? 1. : -1.).GetSafeNormal();
+			Q.HeightCm = FMath::Lerp(58.f, 26.f, Uneven) * K; Q.WidthCm = FMath::Lerp(22.f, 46.f, Uneven) * K;
+			Q.Hold = 9.f; Q.bSolid = true; Q.Seed = I; Q.Color = FLinearColor(.09f, .08f, .1f);
+			S.Add(Q);
+		}
+	};
+	const auto WholeRift = [&](FBSVfxMesh& G, FBSVfxMesh& D, float K)
+	{
+		BSAaaRift::FTear R; R.Foot = WholeRiftAt; R.Toward = FVector(-1, 0, 0); R.AgeS = TimeS; R.SizeK = K; R.EnergyRef = C.Budget.EnergyRef;
+		BSAaaRift::Draw(G, D, C.MatchRift, R, Cam);
+	};
 	const std::vector<Shot> Shots = {
 		{"boss_disc", {.03f, .12f, .3f, .7f}, [&](FBSVfxSim& S) { BossDisc(S, C, L, Boss, 350.f, true); }, {}},
 		{"boss_sector", {.03f, .12f, .3f, .6f}, [&](FBSVfxSim& S) { BossSector(S, C, L, Boss, FVector(-1, 0, 0), 450.f, 100.f); }, {}},
@@ -512,7 +538,7 @@ int main(int Argc, char** Argv)
 		{"heros_slam", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { HeroStage(S, C, TEXT("slam"), Z0, F, FLinearColor(.25f, .95f, .85f), true); }, {}},
 		{"heros_rift", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { HeroStage(S, C, TEXT("rift"), Z0, F, FLinearColor(.64f, .36f, 1.f), true); }, {}},
 		{"heros_echo", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { HeroStage(S, C, TEXT("echo"), Z0, F, FLinearColor(.5f, .85f, 1.f), true); }, {}},
-		{"heros_rise", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { HeroStage(S, C, TEXT("rise"), Z0, F, FLinearColor(1.f, .54f, .16f), true); }, {}},
+		{"heros_rise", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { HeroStage(S, C, TEXT("rise"), Z0, F, FLinearColor(.2f, 1.f, .8f), true); }, {}},
 		{"heros_fall", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { HeroStage(S, C, TEXT("fall"), Z0, F, FLinearColor(1.f, .54f, .16f), true); }, {}},
 		{"fantassin_charge", {.1f, .5f, .85f, .95f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
 			const FVector Gd(20, 45, 95), Tp(60, 60, 190); FantassinChargeHeld(S, C, Gd, Tp, std::min(T / .8f, 1.f), T); if (std::fmod(T, .13f) < 1 / 60.f) { FantassinCharge(S, C, Gd, Tp, std::min(T / .8f, 1.f), T > .8f && T < .92f); } }},
@@ -631,6 +657,9 @@ int main(int Argc, char** Argv)
 			BSAaaRift::FTear R; R.Foot = FVector(500, 0, 0); R.Toward = FVector(-1, 0, 0); R.AgeS = TimeS; R.EnergyRef = C.Budget.EnergyRef; BSAaaRift::Draw(G, D, C.MatchRift, R, Cam); }, true, FVector(-420, 60, 260), FVector(500, 0, 190)},
 		{"faille_partie_loin", {.45f, 1.6f, 3.2f, 3.4f}, [](FBSVfxSim&) {}, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) {
 			BSAaaRift::FTear R; R.Foot = FVector(2600, 200, 0); R.Toward = FVector(-1, 0, 0); R.AgeS = TimeS; R.EnergyRef = C.Budget.EnergyRef; R.Fade = TimeS > 3.3f ? .5f : 1.f; BSAaaRift::Draw(G, D, C.MatchRift, R, Cam); }, true, FVector(-420, 60, 260), FVector(900, 0, 120)},
+		// La Faille telle que la partie la montre (pierres, rayon de repérage, lumière), à sa taille puis à 0,6 (tutoriel)
+		{"faille_complete", {.45f, 1.2f, 1.6f, 3.2f}, [&](FBSVfxSim& S) { RiftLamp(S, 1.f); }, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) { WholeRift(G, D, 1.f); }, true, FVector(-620, 90, 260), FVector(500, 0, 330)},
+		{"faille_tutoriel", {.45f, 1.2f, 1.6f, 3.2f}, [&](FBSVfxSim& S) { RiftLamp(S, .6f); }, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) { WholeRift(G, D, .6f); }, true, FVector(-620, 90, 260), FVector(500, 0, 330)},
 		{"arrivee_saut", {.24f, .4f, .8f, 1.4f}, [&](FBSVfxSim& S) { BSArrivalFx::LeapGust(S, C, LeapCfg, FVector(1000, 0, 0)); }, [&](FBSVfxSim& S, float T) {
 			if (T >= .18f && T < .196f) { BSArrivalFx::LeapImpact(S, C, LeapCfg, FVector(1000, 0, 0)); } }, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},
 		{"mort_ventre", {.06f, .3f, .7f, 1.6f}, [&](FBSVfxSim& S) { BSRemains::Splash(S, C, ToadCfg, FVector(1100, 0, 180), FVector(1100, 0, 0), 12.f); }, {}, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},

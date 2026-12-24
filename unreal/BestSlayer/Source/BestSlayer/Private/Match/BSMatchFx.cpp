@@ -15,6 +15,7 @@
 #include "Presentation/BSCombatFx.h"
 #include "Presentation/BSPresentationData.h"
 #include "ProceduralMeshComponent.h"
+#include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSDemainFx.h"
 #include "Vfx/BSVfxWorld.h"
@@ -149,7 +150,7 @@ void ABSMatchFx::ShowHit(const FBSMatchHit& Hit)
 		: (Hit.bCrit ? Config.Crit : (bFinisher ? Config.Finisher : (bHeavy ? Config.Heavy : Config.Light)));
 	// Un coup physique garde la couleur de son héros
 	const bool bPhysical = Hit.DamageType.IsNone() || Hit.DamageType == TEXT("physique");
-	const FLinearColor Color = bPhysical ? ABSAaaWorld::HeroTint(this, MatchDamageColor(Hit.DamageType)) : MatchDamageColor(Hit.DamageType);
+	const FLinearColor Color = !bPhysical ? MatchDamageColor(Hit.DamageType) : Hit.bItem ? BSAaaRecipes::ItemSteel() : ABSAaaWorld::HeroTint(this, MatchDamageColor(Hit.DamageType)); // un objet frappe en acier, éclat et lumière
 	Sim.bFlares = !ABSAaaWorld::ReplacesFlares(this);
 	// Percée et Élan de Demain-9 : ABSVfxWorld pose déjà l'étoile et sa lumière sur la cible, une seule par touche
 	const ABSVfxWorld* Vfx = FBSDemainFx::OwnsImpact(Hit.Tag.ToString()) ? ABSVfxWorld::Find(this) : nullptr;

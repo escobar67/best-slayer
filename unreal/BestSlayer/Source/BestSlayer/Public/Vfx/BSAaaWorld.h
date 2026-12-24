@@ -96,7 +96,7 @@ public:
 	static void ReadDodge(const AActor* Hero);
 	/** Vrai pendant l'arrêt sur image du héros local : les effets déjà nés s'arrêtent avec lui. */
 	static bool IsHitstop(const UObject* Context);
-	/** Danger annoncé ou installé près du héros : 1 à moins de 5 m, 0 au-delà de 6,5 m. Ses lames s'effacent alors devant. */
+	/** Danger annoncé ou installé près du héros, mesuré à sa vraie forme (cône du Tank compris) : 1 à moins de 1 m, 0 au-delà de 2,2 m. Ses lames s'effacent alors devant. */
 	static float DangerNear(const UObject* Context);
 
 	void SetPhotosensitive(bool bOn);
