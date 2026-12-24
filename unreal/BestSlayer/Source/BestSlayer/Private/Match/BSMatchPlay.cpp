@@ -284,6 +284,23 @@ FVector2D BSMatchPlay::AboveFeed(const FVector2D& At, double Radius, const FVect
 	return bTouch ? FVector2D(At.X, Min.Y - Radius) : At;
 }
 
+FVector2D BSMatchPlay::ApartFrom(const FVector2D& At, double Radius, const TArray<FVector2D>& Placed, double Top)
+{
+	FVector2D Out = At;
+	for (int32 Pass = 0; Pass < Placed.Num(); ++Pass)
+	{
+		bool bMoved = false;
+		for (const FVector2D& P : Placed)
+		{
+			if ((Out - P).Size() >= 2.0 * Radius - 0.01 || P.Y - 2.0 * Radius < Top) { continue; }
+			Out.Y = P.Y - 2.0 * Radius;
+			bMoved = true;
+		}
+		if (!bMoved) { break; }
+	}
+	return Out;
+}
+
 FString BSMatchPlay::ReasonText(const FString& Reason)
 {
 	if (Reason == TEXT("no_lives")) { return TEXT("Plus aucune vie"); }

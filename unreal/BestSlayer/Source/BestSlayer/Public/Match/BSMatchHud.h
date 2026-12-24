@@ -61,7 +61,11 @@ public:
 	float RunAlpha() const;
 	float GetHudScale() const { return HudScale; }
 	/** Objets ramassés à l'écran (base 1080), que les repères de porte évitent ; largeur nulle : aucun. */
-	void SetFeedBox(const FBSMenuRect& Box) { FeedBox = Box; }
+	void SetFeedBox(const FBSMenuRect& Box)
+	{
+		bFeed = Box.W > 0.f;
+		if (bFeed) { FeedBox = Box; } // gardée à la disparition : le repère redescend en glissant
+	}
 	bool IsAnnouncing() const { return Wave.Banner().Kind != EBSBannerKind::None; }
 	/** Place de la vie et des capacités (hud.json), et confort choisi par le joueur. */
 	FBSRunHudGaugeLayout GaugeLayout() const;
@@ -210,6 +214,8 @@ private:
 	float AgainShare = 0.f;
 	FBSRunHudCrescents Crescents;
 	FBSMenuRect FeedBox;
+	bool bFeed = false;
+	float FeedK = 0.f;
 	float Covered = 0.f;
 	bool bOfferReserve = true;
 	FString IconHero;

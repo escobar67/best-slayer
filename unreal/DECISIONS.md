@@ -143,7 +143,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-51. Les crédits citent Unreal, plus Godot.** Les deux mentions d'Epic sont dans le code (`BSMenuCatalog.cpp`), en anglais et mot pour mot ; `assets/ui/credits.json` reste celui de Godot. Les trois licences de polices se lisent en entier.
 - **D-52. Un fichier de données abîmé ne ferme plus l'accueil** : il est nommé en haut à droite. Le contrôle se fait une fois par lancement.
 - **D-53. « Signaler un bug » n'ouvre qu'une adresse https** ; sans adresse, le bouton n'existe pas, à l'accueil comme en pause.
-- **D-54. L'usage de chaque ressource reste écrit sur la fiche.** Quand la colonne du héros est pleine, les mutateurs, puis les transformations, passent sous la défense. L'usage ne se tait, l'or d'abord, que si tout est plein.
+- **D-54. L'usage de chaque ressource reste écrit sur la fiche.** Quand la colonne du héros est pleine, les mutateurs, puis les transformations, passent sous la défense. La liste « Sans bonus » de la défense cède ensuite sa place ; l'usage ne se tait, l'or d'abord, que si tout est plein.
 - **D-55. Une barre d'ennemi qui couvre le héros s'efface à 10 %**, valeurs de `feedback.json > hero_readability.bars`. Une porte signalée au bord de l'écran remonte au-dessus des objets ramassés.
 
 ### Partie, son et PvP

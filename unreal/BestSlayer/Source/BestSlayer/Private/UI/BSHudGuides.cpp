@@ -19,7 +19,7 @@ namespace BSHudGuidesImpl
 	FText Label(const FString& Words) { return FText::FromString(Words); }
 
 	/** Porte hors de l'image (hud_gates.gd) : pastille à l'arche et chevron vers elle, une autre forme que les flèches de danger. */
-	void PaintGate(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, const APlayerController& PC, const FBSMatchGuide& G, const BSHudGuides::FStyle& Look)
+	void PaintGate(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, const APlayerController& PC, const FBSMatchGuide& G, const BSHudGuides::FStyle& Look, TArray<FVector2D>& Placed)
 	{
 		using namespace BSHudPaint;
 		const FVector2f Screen(Geo.GetLocalSize());
@@ -34,7 +34,10 @@ namespace BSHudGuidesImpl
 		const float U = Look.S * 1.5f;
 		const float R = 28.f * U * (1.f + 0.08f * Pulse);
 		// Rayon le plus large du battement et sa pointe : le repère ne tremble pas au bord du fil
-		const FVector2D Spot = BSMatchPlay::AboveFeed(FVector2D(Share.X * Screen.X, Share.Y * Screen.Y), 44.0 * U, Look.FeedMin, Look.FeedMax);
+		const FVector2D Rest(Share.X * Screen.X, Share.Y * Screen.Y);
+		const FVector2D Clear = BSMatchPlay::AboveFeed(Rest, 44.0 * U, Look.FeedMin, Look.FeedMax);
+		const FVector2D Spot = BSMatchPlay::ApartFrom(Rest + (Clear - Rest) * static_cast<double>(Look.FeedK), 34.0 * U, Placed, 60.0 * U);
+		Placed.Add(Spot);
 		const FVector2f At(static_cast<float>(Spot.X), static_cast<float>(Spot.Y));
 		const FLinearColor Tone = WithAlpha(G.Color, (G.bAnnounced ? 0.75f + 0.25f * Pulse : 0.7f) * Look.Alpha);
 		TArray<FVector2f> Disc;
@@ -111,12 +114,13 @@ int32 BSHudGuides::Paint(const FGeometry& Geo, FSlateWindowElementList& Out, int
 	const FVector From = Pawn ? Pawn->GetActorLocation() : PC->PlayerCameraManager->GetCameraLocation();
 	const FSlateFontInfo F = Readable(Look.Number, 18.f, S, Look.BasePx);
 	const FSlateFontInfo TitleF = Readable(Look.Title, 26.f, S, Look.BasePx);
+	TArray<FVector2D> Gates; // portes derrière le héros : l'une au-dessus de l'autre, jamais empilées
 	for (const FBSMatchGuide& G : Guides)
 	{
 		FVector2D Way;
 		if (G.bGate)
 		{
-			if (AimAt(PC, G.At, Aspect, 1.f, Way)) { PaintGate(Geo, Out, Layer, *PC, G, Look); }
+			if (AimAt(PC, G.At, Aspect, 1.f, Way)) { PaintGate(Geo, Out, Layer, *PC, G, Look, Gates); }
 			continue;
 		}
 		if (!AimAt(PC, G.At, Aspect, Safe, Way))

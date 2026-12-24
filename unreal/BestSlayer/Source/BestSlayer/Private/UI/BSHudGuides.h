@@ -24,6 +24,8 @@ namespace BSHudGuides
 		/** Zone des objets ramassés, évitée par les repères de porte (pixels de l'écran) ; nulle : aucune. */
 		FVector2D FeedMin = FVector2D(0.0, 0.0);
 		FVector2D FeedMax = FVector2D(0.0, 0.0);
+		/** 0 à 1 : part du chemin faite pour les éviter, animée pour que le repère glisse. */
+		float FeedK = 1.f;
 	};
 
 	/** Direction au bord de l'image d'un point du monde (nulle s'il est visible), et sa place dans l'image (0 à 1). Faux s'il est visible. */

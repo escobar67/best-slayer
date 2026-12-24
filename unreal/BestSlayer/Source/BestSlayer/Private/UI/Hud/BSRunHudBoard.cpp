@@ -183,7 +183,13 @@ void FBSRunHudBoard::Update(const FBSRunHudView& InView, float Dt)
 		if (Mine->Hold <= 0.f) { Mine->Shown -= FMath::Max((Mine->Shown - F.Health) * 9.f, 0.25f) * Dt; }
 		Mine->Shown = FMath::Max(Mine->Shown, F.Health);
 		// Une barre posée sur le héros s'efface presque : il se lit d'abord
-		const FBSMenuRect Bar = BSRunHudBoardDetail::FoeBar(F);
+		FBSMenuRect Bar = BSRunHudBoardDetail::FoeBar(F);
+		if (F.bElite && !F.Title.IsEmpty())
+		{
+			// Ses affixes, écrits au-dessus, débordent souvent de la barre
+			const float Tw = FMath::Max(11.f * static_cast<float>(F.Title.Len()) + 20.f, Bar.W);
+			Bar = FBSMenuRect{F.X - Tw * 0.5f, Bar.Y - 27.f, Tw, Bar.H + 27.f};
+		}
 		const FBSMenuRect Me = InView.Hero.Grow(Tuning.HeroMarginPx);
 		const bool bOver = InView.Hero.W > 0.f && Bar.X < Me.Right() && Bar.Right() > Me.X && Bar.Y < Me.Bottom() && Bar.Bottom() > Me.Y;
 		Mine->Veil = bOver ? FMath::Max(Mine->Veil - Tuning.FoeFadePerS * Dt, Tuning.FoeFaded) : FMath::Min(Mine->Veil + Tuning.FoeFadePerS * Dt, 1.f);

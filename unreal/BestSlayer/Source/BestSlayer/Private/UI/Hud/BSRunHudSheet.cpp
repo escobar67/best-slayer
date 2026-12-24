@@ -51,8 +51,41 @@ namespace BSRunHudSheetDetail
 		return Y;
 	}
 
-	/** Spare : place libre sous la colonne de défense. */
-	void HeroColumn(IBSMenuCanvas& C, const FBSRunHudSheetView& V, float X, float W, const FBSMenuRect& Spare)
+	/** Ligne de la première ressource, sous la vie. */
+	constexpr float PurseTop = Top + 330.f;
+
+	/** Ce que la colonne du héros garde : Silent premières ressources sans usage ; Aside 1 : mutateurs sous la défense, 2 : transformations aussi. */
+	struct FHeroPlan
+	{
+		int32 Silent = 0;
+		int32 Aside = 0;
+	};
+
+	FHeroPlan PlanHero(IBSMenuCanvas& C, const FBSRunHudSheetView& V, float W, float SpareW, float SpareH)
+	{
+		TArray<float> Rows;
+		for (const FBSRunHudResource& R : V.Resources)
+		{
+			if (R.Count > 0) { Rows.Add(R.Usage.IsEmpty() ? 0.f : 5.f + 21.f * static_cast<float>(FMath::Min(C.Wrap(R.Usage, BSMenuDraw::Body(18.f), W - 40.f).Num(), 3))); }
+		}
+		FHeroPlan Out;
+		for (Out.Silent = 0; Out.Silent <= Rows.Num(); ++Out.Silent)
+		{
+			float Purse = 32.f * static_cast<float>(FMath::Max(Rows.Num(), 1));
+			for (int32 I = Out.Silent; I < Rows.Num(); ++I) { Purse += Rows[I]; }
+			for (Out.Aside = 0; Out.Aside < 3; ++Out.Aside)
+			{
+				const float Here = Purse + (Out.Aside < 2 ? NotesHeight(C, V.Forms, W) : 0.f) + (Out.Aside < 1 ? NotesHeight(C, V.Mutators, W) : 0.f);
+				const float There = (Out.Aside > 0 ? NotesHeight(C, V.Mutators, SpareW) : 0.f) + (Out.Aside > 1 ? NotesHeight(C, V.Forms, SpareW) : 0.f);
+				if (Here <= Bottom - 60.f - PurseTop && (There <= 0.f || There <= SpareH)) { return Out; }
+			}
+		}
+		Out.Aside = 0;
+		return Out;
+	}
+
+	/** Spare : place sous la colonne de défense, pour ce que le plan y envoie. */
+	void HeroColumn(IBSMenuCanvas& C, const FBSRunHudSheetView& V, float X, float W, const FBSMenuRect& Spare, const FHeroPlan& Plan)
 	{
 		const float Side = FMath::Min(150.f, W * 0.42f);
 		const FBSMenuRect Face{X, Top, Side, Side};
@@ -87,29 +120,6 @@ namespace BSRunHudSheetDetail
 		// À quoi sert chaque ressource : écrit tant qu'il y a la place. Quand la colonne déborde, les mutateurs puis les
 		// transformations passent sous la défense ; en dernier recours l'usage se tait, l'or d'abord
 		const FBSMenuTextStyle Uses = BSMenuDraw::Body(18.f, BSMenuTint::Dim);
-		TArray<float> Rows;
-		for (const FBSRunHudResource& R : V.Resources)
-		{
-			if (R.Count > 0) { Rows.Add(R.Usage.IsEmpty() ? 0.f : 5.f + 21.f * static_cast<float>(FMath::Min(C.Wrap(R.Usage, Uses, W - 40.f).Num(), 3))); }
-		}
-		const float Room = Bottom - 60.f - Y;
-		int32 Silent = 0;
-		int32 Aside = 0;
-		bool bFits = false;
-		for (Silent = 0; Silent <= Rows.Num() && !bFits; ++Silent)
-		{
-			float Purse = 32.f * static_cast<float>(FMath::Max(Rows.Num(), 1));
-			for (int32 I = Silent; I < Rows.Num(); ++I) { Purse += Rows[I]; }
-			for (Aside = 0; Aside < 3; ++Aside)
-			{
-				const float Here = Purse + (Aside < 2 ? NotesHeight(C, V.Forms, W) : 0.f) + (Aside < 1 ? NotesHeight(C, V.Mutators, W) : 0.f);
-				const float There = (Aside > 0 ? NotesHeight(C, V.Mutators, Spare.W) : 0.f) + (Aside > 1 ? NotesHeight(C, V.Forms, Spare.W) : 0.f);
-				bFits = Here <= Room && There <= Spare.H;
-				if (bFits) { break; }
-			}
-			if (bFits) { break; }
-		}
-		if (!bFits) { Aside = 0; }
 		bool bPurse = false;
 		int32 Seen = 0;
 		for (const FBSRunHudResource& R : V.Resources)
@@ -126,7 +136,7 @@ namespace BSRunHudSheetDetail
 			C.TextFit(X + 40.f, Y, W - 54.f - CapW - C.TextWidth(Count, CountStyle), R.Label, BSMenuDraw::Body(19.f));
 			if (!Cap.IsEmpty()) { C.Text(X + W, Y, Cap, CapStyle); }
 			C.Text(X + W - CapW, Y, Count, CountStyle);
-			const bool bUse = Seen++ >= Silent && !R.Usage.IsEmpty();
+			const bool bUse = Seen++ >= Plan.Silent && !R.Usage.IsEmpty();
 			Y = bUse ? C.Paragraph(X + 40.f, Y + 22.f, W - 40.f, R.Usage, Uses, 21.f, 3) + 15.f : Y + 32.f;
 		}
 		if (!bPurse)
@@ -135,11 +145,11 @@ namespace BSRunHudSheetDetail
 			Y += 32.f;
 		}
 		// Transformations gagnées d'abord : ce que le joueur a construit ; la section n'existe pas avant la première
-		if (V.Forms.Num() > 0 && Aside < 2) { Y = Notes(C, V.Forms, TEXT("Transformations"), X, Y + 26.f, W, Bottom); }
-		if (Aside < 1) { (void)Notes(C, V.Mutators, TEXT("Mutateurs"), X, Y + 26.f, W, Bottom); }
+		if (V.Forms.Num() > 0 && Plan.Aside < 2) { Y = Notes(C, V.Forms, TEXT("Transformations"), X, Y + 26.f, W, Bottom); }
+		if (Plan.Aside < 1) { (void)Notes(C, V.Mutators, TEXT("Mutateurs"), X, Y + 26.f, W, Bottom); }
 		float Sy = Spare.Y;
-		if (V.Forms.Num() > 0 && Aside > 1) { Sy = Notes(C, V.Forms, TEXT("Transformations"), Spare.X, Sy + 26.f, Spare.W, Bottom + 60.f); }
-		if (Aside > 0) { (void)Notes(C, V.Mutators, TEXT("Mutateurs"), Spare.X, Sy + 26.f, Spare.W, Bottom + 60.f); }
+		if (V.Forms.Num() > 0 && Plan.Aside > 1) { Sy = Notes(C, V.Forms, TEXT("Transformations"), Spare.X, Sy, Spare.W, Bottom + 60.f) + 26.f; }
+		if (Plan.Aside > 0) { (void)Notes(C, V.Mutators, TEXT("Mutateurs"), Spare.X, Sy, Spare.W, Bottom + 60.f); }
 		if (V.Rerolls >= 0)
 		{
 			C.Text(X, Bottom - 30.f, FString(TEXT("Relances de cartes")), BSMenuDraw::Body(18.f, BSMenuTint::Dim));
@@ -305,7 +315,7 @@ namespace BSRunHudSheetDetail
 			|| R.Value == BSRunHudFormat::Stat(TEXT("mult"), 1.0) || R.Value == BSRunHudFormat::Stat(TEXT("int"), 0.0));
 	}
 
-	/** Renvoie le bas de la colonne. */
+	/** Renvoie le bas de la colonne, où peut venir « Sans bonus ». */
 	float StatColumn(IBSMenuCanvas& C, const FBSRunHudSheetView& V, EBSRunHudStatGroup A, EBSRunHudStatGroup B, const FString& TitleA, const FString& TitleB, float X, float W)
 	{
 		// Le détail se retire par degrés plutôt que de couper des lignes
@@ -344,15 +354,27 @@ namespace BSRunHudSheetDetail
 			}
 			if (bAny) { Y += 44.f; }
 		}
-		// Tout ce qui vaut zéro tient en une phrase : les vrais bonus ressortent
+		return Y;
+	}
+
+	/** Tout ce qui vaut zéro tient en une phrase : les vrais bonus ressortent. Vide s'il n'y a rien ou pas la place. */
+	FString IdleOf(const FBSRunHudSheetView& V, EBSRunHudStatGroup A, EBSRunHudStatGroup B, float Y)
+	{
 		FString Idle;
 		for (const FBSRunHudStatRow& R : V.Stats)
 		{
 			if ((R.Group == A || R.Group == B) && IsNeutral(R)) { Idle = Idle.IsEmpty() ? R.Label : Idle + FString(TEXT(" · ")) + R.Label; }
 		}
-		if (Idle.IsEmpty() || Y > Bottom - 50.f) { return Y; }
+		return Y > Bottom - 50.f ? FString() : Idle;
+	}
+
+	int32 IdleLines(float Y) { return FMath::Max(FMath::FloorToInt((Bottom - Y - 30.f) / 24.f), 1); }
+
+	void PaintIdle(IBSMenuCanvas& C, const FString& Idle, float X, float Y, float W)
+	{
+		if (Idle.IsEmpty()) { return; }
 		BSMenuDraw::Section(C, X, Y, W, TEXT("Sans bonus"));
-		return C.Paragraph(X, Y + 38.f, W, Idle, BSMenuDraw::Body(18.f, BSMenuTint::Dim), 24.f, FMath::Max(FMath::FloorToInt((Bottom - Y - 30.f) / 24.f), 1));
+		(void)C.Paragraph(X, Y + 38.f, W, Idle, BSMenuDraw::Body(18.f, BSMenuTint::Dim), 24.f, IdleLines(Y));
 	}
 }
 
@@ -381,8 +403,22 @@ void BSRunHudSheet::Paint(IBSMenuCanvas& Screen, const FBSRunHudSheetView& V, fl
 	// Les augments d'abord (ils changent la façon de jouer), en laissant toujours leur place aux objets
 	const float Middle = Loot(C, V.Items, true, LootX, Top + 16.f, LootW, Top + (Bottom - Top) * 0.55f);
 	(void)Loot(C, V.Items, false, LootX, Middle + 14.f, LootW, Bottom + 8.f);
-	(void)StatColumn(C, V, EBSRunHudStatGroup::Attack, EBSRunHudStatGroup::Kit, TEXT("Attaque"), TEXT("Kit du héros"), StatX, StatW);
-	const float Under = StatColumn(C, V, EBSRunHudStatGroup::Defense, EBSRunHudStatGroup::Utility, TEXT("Défense"), TEXT("Mobilité et butin"), StatX + StatW + StatGap, StatW);
-	HeroColumn(C, V, Left, HeroW, {StatX + StatW + StatGap, Under, StatW, Bottom - Under});
+	const float AttackEnd = StatColumn(C, V, EBSRunHudStatGroup::Attack, EBSRunHudStatGroup::Kit, TEXT("Attaque"), TEXT("Kit du héros"), StatX, StatW);
+	PaintIdle(C, IdleOf(V, EBSRunHudStatGroup::Attack, EBSRunHudStatGroup::Kit, AttackEnd), StatX, AttackEnd, StatW);
+	const float GuardX = StatX + StatW + StatGap;
+	float Under = StatColumn(C, V, EBSRunHudStatGroup::Defense, EBSRunHudStatGroup::Utility, TEXT("Défense"), TEXT("Mobilité et butin"), GuardX, StatW);
+	// À quoi sert une ressource vaut mieux que la liste des bonus nuls : elle cède sa place s'il le faut
+	const FString Idle = IdleOf(V, EBSRunHudStatGroup::Defense, EBSRunHudStatGroup::Utility, Under);
+	const float IdleH = Idle.IsEmpty() ? 0.f : 64.f + 24.f * static_cast<float>(FMath::Min(C.Wrap(Idle, BSMenuDraw::Body(18.f), StatW).Num(), IdleLines(Under)));
+	constexpr float Slack = 26.f + 13.f + 8.f; // NotesHeight compte un écart avant et après, inutiles ici ; même bas que les objets
+	FHeroPlan Plan = PlanHero(C, V, HeroW, StatW, Bottom - Under - IdleH + Slack);
+	const FHeroPlan Bare = PlanHero(C, V, HeroW, StatW, Bottom - Under + Slack);
+	if (Bare.Silent < Plan.Silent) { Plan = Bare; }
+	else
+	{
+		PaintIdle(C, Idle, GuardX, Under, StatW);
+		Under += IdleH;
+	}
+	HeroColumn(C, V, Left, HeroW, {GuardX, Under, StatW, Bottom - Under}, Plan);
 	if (!V.Key.IsEmpty()) { BSMenuDraw::KeyHintRight(C, StatX + 2.f * StatW + StatGap, Bottom + 58.f, V.Key, TEXT("Relâcher pour fermer")); }
 }

@@ -550,6 +550,7 @@ void UBSMatchHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 	const bool bWanted = bShown && !(D->IsOver() && ABSMatchGameMode::MenusInCharge(this));
 	ShownK = FMath::FInterpConstantTo(ShownK, bWanted ? 1.f : 0.f, InDeltaTime, 1.f / ShownFadeS);
 	const bool bUp = !D->IsHeroDown();
+	FeedK = bReduceMotion ? (bFeed ? 1.f : 0.f) : FMath::FInterpConstantTo(FeedK, bFeed ? 1.f : 0.f, LiveDt, 5.f);
 	SkillsK = FMath::FInterpConstantTo(SkillsK, bUp ? 1.f : 0.f, LiveDt, 1.f / FMath::Max(bUp ? Tuning.KoFadeInS : Tuning.KoFadeOutS, 0.01f));
 	const FBSWaveFlow& Flow = D->GetRun().GetFlow();
 	Wave.Update(PhaseOf(*D), Flow.GetWave(), Flow.GetFinalWave(), static_cast<float>(Flow.GetCountdown()), GameDt);
@@ -656,6 +657,7 @@ int32 UBSMatchHudWidget::PaintGuides(const FGeometry& Geo, FSlateWindowElementLi
 	const float Px = FVector2f(Geo.GetLocalSize()).Y / IBSMenuCanvas::Height;
 	Look.FeedMin = FVector2D(FeedBox.X * Px, FeedBox.Y * Px);
 	Look.FeedMax = FVector2D(FeedBox.Right() * Px, FeedBox.Bottom() * Px);
+	Look.FeedK = FeedK * FeedK * (3.f - 2.f * FeedK);
 	return BSHudGuides::Paint(Geo, Out, Layer, GetOwningPlayer(), D.GetGuides(), Look);
 }
 

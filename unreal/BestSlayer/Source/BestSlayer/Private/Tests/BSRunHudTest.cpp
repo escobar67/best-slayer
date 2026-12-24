@@ -1019,6 +1019,15 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 		Two.Add(S.Mutators[0]);
 		Two.Add(S.Mutators[1]);
 		S.Mutators = Two;
+		// Cas le plus chargé : une ligne de défense de plus (Brèche) et une seconde transformation
+		{
+			FBSRunHudStatRow More;
+			for (const FBSRunHudStatRow& R : S.Stats) { if (R.Group == EBSRunHudStatGroup::Defense && R.bChanged) { More = R; } }
+			More.Label = TEXT("Armure par la garde");
+			S.Stats.Add(More);
+			const FBSRunHudMutator Second{TEXT("Bourreau"), S.Forms[0].Effect, S.Forms[0].Color};
+			S.Forms.Add(Second);
+		}
 		BS_EQ("six ressources", S.Resources.Num(), 6);
 		FRecorder Full(W);
 		BSRunHudSheet::Paint(Full, S, 1.f, false);
@@ -1029,7 +1038,7 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 			for (const FRecorder::FLine& L : Full.Lines) { bSeen = bSeen || L.Text.Contains(Word) || L.Text.Contains(BSMenuFormat::Upper(Word)); }
 			BS_TRUE("usage et notes tous écrits", bSeen);
 		}
-		BS_TRUE("les deux mutateurs", Full.HasText(Two[0].Name) && Full.HasText(Two[1].Name) && Full.HasText(S.Forms[0].Name));
+		BS_TRUE("les deux mutateurs", Full.HasText(Two[0].Name) && Full.HasText(Two[1].Name) && Full.HasText(S.Forms[0].Name) && Full.HasText(S.Forms[1].Name));
 	}
 	// La rangée d'objets et le repère des offres s'arrêtent avant les capacités, à toute largeur et toute taille de HUD
 	for (const float W : {1440.f, 1920.f, 2520.f})
@@ -1144,7 +1153,6 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 	BS_PASS;
 }
 
-#endif
 
 BS_TEST(FBSRunHudKeysTest, "BestSlayer.Interface.FirstMatchKeys")
 {
@@ -1273,6 +1281,11 @@ BS_TEST(FBSRunHudFoeOverHeroTest, "BestSlayer.Interface.FoeBarClearsHero")
 	BS_TRUE("retour en fondu", B.FoeVeil(1) > 0.1f && B.FoeVeil(1) < 0.5f);
 	for (int32 I = 0; I < 30; ++I) { B.Update(V, 1.f / 60.f); }
 	BS_NEAR("puis pleine", B.FoeVeil(1), 1.f, 0.001f);
+	V.Foes[0].X = 830.f; // la barre passe à côté, son nom d'Élite non
+	V.Foes[0].bElite = true;
+	V.Foes[0].Title = TEXT("RAPIDE - BLINDE - VOLATIL");
+	for (int32 I = 0; I < 30; ++I) { B.Update(V, 1.f / 60.f); }
+	BS_NEAR("le nom d'une Élite compte aussi", B.FoeVeil(1), 0.1f, 0.001f);
 	V.Foes[0].X = 960.f;
 	V.Hero = FBSMenuRect{};
 	for (int32 I = 0; I < 30; ++I) { B.Update(V, 1.f / 60.f); }
@@ -1296,3 +1309,5 @@ BS_TEST(FBSRunHudFoeOverHeroTest, "BestSlayer.Interface.FoeBarClearsHero")
 	}
 	BS_PASS;
 }
+
+#endif

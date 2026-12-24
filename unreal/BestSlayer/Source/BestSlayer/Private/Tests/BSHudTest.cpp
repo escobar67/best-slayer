@@ -320,7 +320,6 @@ BS_TEST(FBSOfferStickTest, "BestSlayer.Hud.Offer.StickStepsAndRepeats")
 	BS_PASS;
 }
 
-#endif
 
 BS_TEST(FBSBossBarGuardTest, "BestSlayer.Hud.Boss.GuardVeilsThenFlashesOpen")
 {
@@ -425,3 +424,5 @@ BS_TEST(FBSDangerPaletteTest, "BestSlayer.Hud.Colorblind.AdaptsDangerColorsOnly"
 	BS_EQ("Rôle du vert acide", P.RoleOf(FBSRgb{108.f / 255.f, 1.f, 79.f / 255.f}), 1);
 	BS_PASS;
 }
+
+#endif

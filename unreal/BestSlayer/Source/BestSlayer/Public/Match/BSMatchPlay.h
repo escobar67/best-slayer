@@ -175,6 +175,8 @@ namespace BSMatchPlay
 	 * Mêmes unités partout ; Max.X nul : aucun objet à l'écran.
 	 */
 	BESTSLAYER_API FVector2D AboveFeed(const FVector2D& At, double Radius, const FVector2D& Min, const FVector2D& Max);
+	/** Repère rond qui ne couvre aucun de ceux déjà posés (Placed) : il monte tant qu'il en touche un, sans dépasser Top. */
+	BESTSLAYER_API FVector2D ApartFrom(const FVector2D& At, double Radius, const TArray<FVector2D>& Placed, double Top);
 	/** Motif d'une défaite, pour le joueur (`no_lives`, `team_wiped`, `time`, `abandoned`, `boss_missing`). */
 	BESTSLAYER_API FString ReasonText(const FString& Reason);
 }
