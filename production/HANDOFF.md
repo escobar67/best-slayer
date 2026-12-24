@@ -64,6 +64,9 @@
   (`poche`), feux plus ambre (`fire_color`), tubes éteints en verre noirci. Décisions F-26 à F-28. **Attend le PC** : compilation MSVC, import du kit
   (51 modules, matières `TubeMort` et `Bronze`), `BestSlayer.Arena.CirculationRules` avec le nouveau départ, sonde de navigation, caméra sous la poche.
   Reproduire : `powershell -ExecutionPolicy Bypass -File unreal\tools\arena\validate-fonderie.ps1` ; au cloud, `run.sh fonderie` et `check_fonderie.py`.
+- 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **réécriture Unreal écrite en entier** sur `claude/project-thread-4xk2a2-cloud`, comparée à Godot bloc par bloc (contrôle AAA : 6 à 7/10, 7 = plafond sans Unreal).
+  Cloud : 974 tests, 516 .cpp à 0 erreur ; **rien compilé par MSVC depuis 657336bf, ni vu, ni écouté**. Au retour du PC : `unreal/tools/matin.ps1 -Retour`, puis la liste `production/qa/a-juger-sur-pc.md`.
+  Si Unreal signale une échelle nulle au lancement (`BSShaderWarmup`), remonter ensemble `distance_cm` et `size_cm` dans `presentation.json > warmup`. PR 457 : brouillon, ne pas fusionner dans `main`.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **musique en couches, matières préparées, barre de Maîtrise** sur `-cloud` (S08, R05, U98 ; G-11, G-12). Musique : `unreal/tools/derive_music_layers.py` (numpy, scipy, ffmpeg)
   → `unreal/BestSlayer/Audio/music/`, importée par `import_audio.py` ; dosage dans `audio_cues.json > audio_overlay > music_score` (la batterie monte avec la foule, S48 à S51). Matières : `Presentation/BSShaderWarmup`, liste dans `presentation.json > warmup`. **Attend le PC** : MSVC ; relancer `import_audio.py` ; écouter la couche calme
   seule (traces de batterie, reprise de boucle) et le passage de vague calme à pleine ; première attaque du boss sans grille grise, cache de shaders vidé ; aucun point visible au centre de l'écran pendant les premières secondes.
