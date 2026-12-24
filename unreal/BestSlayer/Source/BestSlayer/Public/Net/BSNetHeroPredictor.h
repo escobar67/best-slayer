@@ -38,6 +38,8 @@ public:
 	virtual void ShiftDash(int32 Ticks) = 0;
 	virtual void ShiftSkill(int32 Ticks) = 0;
 	virtual void ShiftLock(int32 Ticks) = 0;
+	/** Décale les crans de chaleur de la Frappe au rebond. */
+	virtual void ShiftHeat(int32 Steps) {}
 	/** La percée a-t-elle touché chez l'hôte ? */
 	virtual void SetStrikeConnected(bool bConnected) = 0;
 	/** Préparation de l'ultime restante (−1 : aucune), départ et arrêt décidés par l'hôte. */

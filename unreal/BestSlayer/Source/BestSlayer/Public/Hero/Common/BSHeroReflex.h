@@ -77,7 +77,7 @@ enum class EBSHeroReflexKind : uint8
 {
 	/** Un appui gardé vient de partir (Action). */
 	PressReplayed,
-	/** Clic juste : Heat = crans après le gain. */
+	/** Clic juste d'un coup qui a touché, une fois le coup suivant parti : Heat = crans après le gain. */
 	Rebound,
 	/** Finisher à chaleur pleine : la Trempe frappe, la chaleur est dépensée. */
 	Temper,
@@ -105,7 +105,9 @@ public:
 		Heat = HeatLeft = 0;
 		SwingFactor = 1.f;
 		SinceStrike = -1;
-		bSwingLive = bSwingJudged = false;
+		Swing = 0;
+		ForgetClicks();
+		bSwingLive = bSwingJudged = bSwingFinisher = false;
 		bThrownUp = false;
 		bTemper = false;
 		StepLeft = 0.f;
@@ -172,7 +174,10 @@ public:
 	/** Ticks depuis l'impact du coup en cours, −1 avant lui (jauge de rythme, animation). */
 	int32 TicksSinceStrike() const { return SinceStrike; }
 	bool IsTempered() const { return bTemper; }
-	/** Multiplicateur de dégâts du coup en cours, fixé à son départ. */
+	/** Chaleur de 0 à 1 ; 0 si la règle est éteinte. */
+	float HeatRatio() const { return Config.HasRebound() && Config.HeatMax > 0 ? static_cast<float>(Heat) / static_cast<float>(Config.HeatMax) : 0.f; }
+	bool IsHot() const { return Config.HasRebound() && Heat >= Config.HeatMax; }
+	/** Multiplicateur de dégâts du coup en cours, fixé à son impact. */
 	float Factor() const { return SwingFactor; }
 
 	void SwingStarted(bool bFinisher)
@@ -180,20 +185,29 @@ public:
 		SinceStrike = -1;
 		bSwingLive = true;
 		bSwingJudged = false;
-		bTemper = Config.HasRebound() && bFinisher && Heat >= Config.HeatMax;
-		SwingFactor = bTemper ? 1.f + Config.TemperBonus : bFinisher ? 1.f : 1.f + Config.HeatBonus * static_cast<float>(Heat);
+		bSwingFinisher = bFinisher;
+		bTemper = false;
+		SwingFactor = 1.f;
 		if (Heat > 0) { HeatLeft = Config.HeatTicks; }
 	}
-	/** Premier tick actif du coup : le rebond se compte d'ici, et la Trempe se dépense. */
+	/** Premier tick actif du coup : le rebond se compte d'ici, le coup prend la chaleur du moment et la Trempe se dépense. */
 	void SwingStruck()
 	{
 		SinceStrike = 0;
+	/** Numéro du coup en cours : un tir l'emporte et le rend à SwingTouched quand il touche. */
+	int32 CurrentSwing() const { return Swing; }
 		if (!bTemper) { return; }
 		Heat = HeatLeft = 0;
 		Say(EBSHeroReflexKind::Temper);
+		// Le coup suivant part : le clic juste qui l'a demandé est validé, si son coup a touché
+		FClick& Last = Clicks[Swing % ClickSlots];
+		Last.bChained = Last.bGood;
+		Settle(Last);
+		++Swing;
+		Clicks[Swing % ClickSlots] = FClick();
 	}
 	void SwingEnded() { bSwingLive = false; SinceStrike = -1; }
-	/** Clic pendant un coup du combo. Vrai : clic juste, à garder jusqu'à la fin du coup. */
+	/** Clic pendant un coup du combo. Vrai : clic juste, à garder jusqu'à la fin du coup ; il ne paiera qu'au coup suivant. */
 	bool ClickInSwing()
 	{
 		if (!Config.HasRebound() || !bSwingLive) { return false; }
@@ -202,11 +216,21 @@ public:
 			// Avant l'impact, ou un clic de plus dans le même coup : le rythme est cassé
 			bSwingJudged = true;
 			LoseHeat();
+		bTemper = bSwingFinisher && IsHot();
+		SwingFactor = bTemper ? 1.f + Config.TemperBonus : bSwingFinisher ? 1.f : 1.f + Config.HeatBonus * static_cast<float>(Heat);
 			return false;
 		}
 		bSwingJudged = true;
 		if (SinceStrike < Config.ReboundFrom || SinceStrike > Config.ReboundTo) { return false; }
-		GainHeat(1);
+	/** Le coup numéro InSwing a touché, au contact ou plus tard avec son tir. Frapper dans le vide ne chauffe pas l'arme. */
+	void SwingTouched(int32 InSwing)
+	{
+		if (InSwing <= 0 || InSwing > Swing || Swing - InSwing >= ClickSlots) { return; }
+		FClick& One = Clicks[InSwing % ClickSlots];
+		One.bTouched = true;
+		Settle(One);
+	}
+		Clicks[Swing % ClickSlots].bGood = true;
 		return true;
 	}
 	void ReadDodged()
@@ -215,6 +239,7 @@ public:
 	}
 	/** Le coup est coupé (dash, coup reçu). bHurt : la chaleur part avec. */
 	void Interrupted(bool bHurt)
+			ForgetClicks();
 	{
 		SwingEnded();
 		StepLeft = 0.f;
@@ -223,6 +248,15 @@ public:
 		if (bHurt)
 		{
 			LoseHeat();
+	/** Coop : la chaleur de l'hôte fait foi, l'invité se décale de l'écart (esquive lue, coup vu par un seul poste). */
+	void ShiftHeat(int32 Steps)
+	{
+		const int32 Was = Heat;
+		Heat = FMath::Clamp(Heat + Steps, 0, FMath::Max(Config.HeatMax, 0));
+		if (Heat == Was) { return; }
+		HeatLeft = Heat > 0 ? Config.HeatTicks : 0;
+		Say(Heat > Was ? EBSHeroReflexKind::Rebound : EBSHeroReflexKind::HeatLost);
+	}
 			bThrownUp = HasMemory();
 		}
 	}
@@ -231,11 +265,14 @@ public:
 	void PlanStep(bool bFinisher, int32 ActiveTicks)
 	{
 		StepLeft = bFinisher ? Config.FinisherStepM : Config.StepM;
+		// Le coup suivant ne partira pas : le clic qui l'attendait ne paie pas
+		Clicks[Swing % ClickSlots].bGood = false;
 		StepTicks = StepLeft > 0.f ? Config.StepLeadTicks + ActiveTicks : 0;
 	}
 	/**
 	 * Avance vers la cible pendant la phase active et les StepLeadTicks qui la précèdent. Room : place libre devant (m),
 	 * négative sans cible. Walk : vitesse que la marche seule demanderait. Seule la part dans l'axe du coup est imposée.
+			ForgetClicks();
 	 */
 	void ApplyStep(FVector& Velocity, const FVector& Dir, const FVector& Walk, const FBSAttackRunner& Runner, float Room)
 	{
@@ -264,7 +301,7 @@ public:
 		}
 	}
 
-	/** Percée : le début est protégé, toute la ruée si elle suit une esquive lue. */
+	/** Percée, vue après son tick : les DashStrikeGuardTicks premiers sont protégés, toute la ruée si elle suit une esquive lue. */
 	bool GuardsDashStrike(int32 TicksLeft, int32 TicksTotal, bool bReadDodged) const
 	{
 		return TicksLeft > 0 && (Config.DashStrikeGuardTicks < 0 || bReadDodged || TicksTotal - TicksLeft < Config.DashStrikeGuardTicks);
@@ -303,6 +340,25 @@ private:
 		}
 		Events.Add(E);
 	}
+	/** Un clic juste paie quand son coup a touché ET que le coup suivant est parti, dans n'importe quel ordre (un croissant touche tard). */
+	struct FClick
+	{
+		bool bGood = false;
+		bool bTouched = false;
+		bool bChained = false;
+	};
+	static constexpr int32 ClickSlots = 4;
+
+	void Settle(FClick& One)
+	{
+		if (!One.bChained || !One.bTouched) { return; }
+		One = FClick();
+		GainHeat(1);
+	}
+	void ForgetClicks()
+	{
+		for (FClick& One : Clicks) { One = FClick(); }
+	}
 	void GainHeat(int32 Steps)
 	{
 		Heat = FMath::Min(Heat + Steps, Config.HeatMax);
@@ -333,3 +389,6 @@ private:
 	bool bStepping = false;
 	TArray<FBSHeroReflexEvent> Events;
 };
+	bool bSwingFinisher = false;
+	int32 Swing = 0;
+	FClick Clicks[ClickSlots];

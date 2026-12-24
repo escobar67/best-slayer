@@ -7,6 +7,7 @@ struct BESTSLAYER_API FBSNetAck
 {
 	/** Drapeaux : au sol, à terre, percée qui a touché, protégé par le dernier coup reçu. */
 	enum : int32 { Floor = 1, DeadHero = 2, Connected = 4, Shielded = 8 };
+	/** Un octet de plus quand l'arme est chaude. */
 	static constexpr int32 Bytes = 38;
 	/** Bits hauts des drapeaux : numéro du dernier étourdissement (FBSNetHurtTeller). */
 	static constexpr int32 HitShift = 4;
@@ -29,6 +30,8 @@ struct BESTSLAYER_API FBSNetAck
 	int32 SkillCd = 0;
 	int32 Lock = 0;
 	int32 UltWindup = -1;
+	/** Crans de chaleur de la Frappe au rebond : l'hôte voit les esquives lues et les coups qui touchent vraiment. */
+	int32 Heat = 0;
 
 	int32 HitSerial() const { return (Flags >> HitShift) % HitCount; }
 	void SetHitSerial(int32 Serial) { Flags |= (Serial % HitCount) << HitShift; }
@@ -53,6 +56,7 @@ struct BESTSLAYER_API FBSNetPredictedStep
 	int32 DashCd = 0;
 	int32 SkillCd = 0;
 	int32 Lock = 0;
+	int32 Heat = 0;
 	/** Préparation de l'ultime (−1 : aucune, −2 : recalé, ne plus comparer). */
 	int32 UltWindup = -1;
 };
@@ -139,7 +143,7 @@ public:
 	/** Pas noté au tick (nul : inconnu), pour comparer combo et recharges à l'hôte. */
 	const FBSNetPredictedStep* StepAt(uint32 Tick) const;
 	/** Après un recalage au tick : décale tout ce qui a été noté depuis, pour ne pas recaler deux fois. */
-	void ShiftDiscrete(uint32 Tick, int32 ComboDelta, int32 ComboLen, int32 DashDelta, int32 SkillDelta, int32 LockDelta);
+	void ShiftDiscrete(uint32 Tick, int32 ComboDelta, int32 ComboLen, int32 DashDelta, int32 SkillDelta, int32 LockDelta, int32 HeatDelta = 0);
 	/** Après un ultime recalé : l'historique depuis ce tick ne le compare plus. */
 	void MarkUlt(uint32 Tick);
 	/** Règle Dilation d'après la profondeur du tampon chez l'hôte. */

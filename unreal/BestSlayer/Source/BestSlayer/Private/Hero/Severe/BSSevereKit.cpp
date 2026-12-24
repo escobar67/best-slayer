@@ -553,8 +553,11 @@ void FBSSevereKit::ProcessAttack()
 		if (Runner.ActiveIndex == 1)
 		{
 			// Le croissant emporte la chaleur de son lancer : il touchera plus tard
-			CrescentFactor[FMath::Clamp(CurrentStep, 0, 2)] = Body.Reflex.Factor();
+			const int32 Slot = FMath::Clamp(CurrentStep, 0, 2);
 			Body.Reflex.SwingStruck();
+			CrescentFactor[Slot] = Body.Reflex.Factor();
+			CrescentSwing[Slot] = Body.Reflex.CurrentSwing();
+			if (Slot == 2) { bCrescentTemper = Body.Reflex.IsTempered(); }
 		}
 		if (Runner.ActiveIndex == 1 && Crescents.Cast(CurrentStep, AimDirection))
 		{
@@ -644,6 +647,7 @@ void FBSSevereKit::OnCrescentHit(uint64 Enemy, int32 Step, const FVector& Origin
 	if (R.Final > 0)
 	{
 		AddBraise(Enemy);
+		Body.Reflex.SwingTouched(CrescentSwing[FMath::Clamp(Step, 0, 2)]);
 		if (Step == 2)
 		{
 			Detonate(EnemyFeet, false, false, 1.f, TEXT("detonation_braise"));

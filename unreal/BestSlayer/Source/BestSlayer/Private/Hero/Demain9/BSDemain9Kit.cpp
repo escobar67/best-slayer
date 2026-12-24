@@ -925,6 +925,7 @@ void FBSDemain9Kit::DealHits(int32 K, int32 N, IBSHeroWorld& World)
 		E.bCrit = bAnyCrit;
 		E.Tag = bFinisher ? TEXT("finisher") : TEXT("combo");
 	}
+	if (HitCount > 0) { Body.Reflex.SwingTouched(Body.Reflex.CurrentSwing()); }
 	if (HitCount + OrbCount > 0)
 	{
 		// Paliers de force de frappe : finisher > critique > coup

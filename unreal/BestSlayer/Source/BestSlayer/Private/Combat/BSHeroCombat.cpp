@@ -727,6 +727,7 @@ FBSHitFeedback FBSHeroCombat::ReportHits(EBSHitSource Source, int32 Count, bool 
 	}
 	// Coup du combo : finisher > critique > coup
 	bSwingLanded = true;
+	Reflex.SwingTouched(Reflex.CurrentSwing());
 	if (IsFinisher())
 	{
 		Fb.HitstopMs = Config.HitstopFinisherMs;

@@ -136,9 +136,14 @@ void FBSNetHeroPredictor::ResyncDiscrete(const FBSNetAck& Ack)
 		}
 		Hero.ShiftLock(LockDelta);
 	}
-	if (ComboDelta != 0 || DashDelta != 0 || SkillDelta != 0 || LockDelta != 0)
+	const int32 HeatDelta = Ack.Heat - Then.Heat;
+	if (HeatDelta != 0)
 	{
-		Prediction.ShiftDiscrete(Ack.Tick, ComboDelta, Count, DashDelta, SkillDelta, LockDelta);
+		Hero.ShiftHeat(HeatDelta);
+	}
+	if (ComboDelta != 0 || DashDelta != 0 || SkillDelta != 0 || LockDelta != 0 || HeatDelta != 0)
+	{
+		Prediction.ShiftDiscrete(Ack.Tick, ComboDelta, Count, DashDelta, SkillDelta, LockDelta, HeatDelta);
 	}
 	if (Ack.UltWindup >= 0 && Then.UltWindup == -1 && Hero.UltWindup() < 0 && !Hero.IsDead())
 	{

@@ -133,6 +133,7 @@ public:
 	virtual void ShiftDash(int32 Ticks) override;
 	virtual void ShiftSkill(int32 Ticks) override;
 	virtual void ShiftLock(int32 Ticks) override {}
+	virtual void ShiftHeat(int32 Steps) override;
 	virtual void SetStrikeConnected(bool bConnected) override {}
 	virtual int32 UltWindup() const override { return -1; }
 	virtual void BeginUlt(int32 TicksLeft) override {}
@@ -146,6 +147,10 @@ private:
 	/** Retrouve le volant, le mouvement et le kit du héros. */
 	bool Resolve(ACharacter& Body);
 	FBSHeroBody* RosterBody() const;
+	class FBSHeroReflex* Reflex() const;
+	double AskStepRoom(bool bPressed) const;
+	/** Le kit prend la place de la trame (bHeld), ou la mesure de nouveau lui-même. */
+	void GiveStepRoom(bool bHeld, double RoomM);
 	FBSHeroCombat* Combat() const;
 	FBSUltimateGauge* Gauge() const;
 	int32 DashTicksLeft() const;

@@ -380,6 +380,9 @@ private:
 	bool bAttackBuffered = false;
 	/** Frappe au rebond : multiplicateur de chaque croissant, fixé à son lancer. */
 	float CrescentFactor[3] = {1.f, 1.f, 1.f};
+	/** Coup qui a lancé chaque croissant, et s'il est une Trempe : le croissant touche plus tard. */
+	int32 CrescentSwing[3] = {0, 0, 0};
+	bool bCrescentTemper = false;
 	bool bComboHitLive = false;
 	/** Lien en attente après une Comète qui a touché (`_pending_combo_link = "dash"`). */
 	bool bPendingDashLink = false;

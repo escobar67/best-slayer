@@ -317,6 +317,8 @@ void FBSNetHeroDriver::Play(const FBSNetInputFrame& Frame, FBSNetPredictedStep* 
 		Out->DashCd = DashTicksLeft();
 		Out->SkillCd = SkillTicksLeft();
 		Out->Lock = 0;
+		const FBSHeroReflex* Warm = Reflex();
+		Out->Heat = Warm ? Warm->GetHeat() : 0;
 		Out->UltWindup = -1;
 	}
 }
@@ -548,6 +550,39 @@ void FBSNetHeroDriver::ShiftDash(int32 Ticks)
 	}
 }
 
+FBSHeroReflex* FBSNetHeroDriver::Reflex() const
+{
+	if (FBSHeroBody* B = RosterBody()) { return &B->Reflex; }
+	FBSHeroCombat* C = Combat();
+	return C ? &C->GetReflex() : nullptr;
+}
+
+void FBSNetHeroDriver::ShiftHeat(int32 Steps)
+{
+	if (FBSHeroReflex* R = Reflex()) { R->ShiftHeat(Steps); }
+}
+
+double FBSNetHeroDriver::AskStepRoom(bool bPressed) const
+{
+	if (const UBSDemain9KitComponent* D = Demain9.Get()) { return D->AskStepRoom(bPressed); }
+	if (const UBSBrecheComponent* B = Breche.Get()) { return B->AskStepRoom(bPressed); }
+	const UBSHeroCombatComponent* F = Severe.IsValid() ? nullptr : Fantassin.Get();
+	return F ? F->AskStepRoom(bPressed) : -1.0; // la Sévère se bat de loin : pas de pas imposé
+}
+
+void FBSNetHeroDriver::GiveStepRoom(bool bHeld, double RoomM)
+{
+	const auto Give = [bHeld, RoomM](auto* K)
+	{
+		if (!K) { return; }
+		if (bHeld) { K->GiveStepRoom(static_cast<float>(RoomM)); }
+		else { K->ForgetStepRoom(); }
+	};
+	Give(Demain9.Get());
+	Give(Breche.Get());
+	Give(Fantassin.Get());
+}
+
 void FBSNetHeroDriver::ShiftSkill(int32 Ticks)
 {
 	const float Seconds = static_cast<float>(Ticks) / 60.f;
@@ -592,6 +627,8 @@ void FBSNetHeroDriver::ReadAck(FBSNetAck& Out) const
 	Out.DashCd = DashTicksLeft();
 	Out.SkillCd = SkillTicksLeft();
 	Out.Lock = 0;
+	const FBSHeroReflex* Warm = Reflex();
+	Out.Heat = Warm ? Warm->GetHeat() : 0;
 	Out.UltWindup = -1;
 }
 

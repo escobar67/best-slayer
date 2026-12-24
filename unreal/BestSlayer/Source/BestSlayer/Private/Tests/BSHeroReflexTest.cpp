@@ -488,7 +488,9 @@ BS_TEST(FBSReflexReboundRulesTest, "BestSlayer.Reponse.FrappeAuRebond")
 		H->Keys.bAttack = true;
 		H->Step();
 		ClickAt(4);
-		BS_TRUE("Chaud avant le coup reçu", H->Reflex().GetHeat() > 0);
+		BS_EQ("Le clic juste ne paie pas tout de suite", H->Reflex().GetHeat(), 0);
+		for (int32 I = 0; I < 40 && H->Reflex().GetHeat() == 0; ++I) { H->Step(); H->Pos.X = 0.0; }
+		BS_EQ("Il paie quand le coup suivant part", H->Reflex().GetHeat(), 1);
 		H->Hurt(20.f);
 		BS_EQ("Un coup reçu la fait perdre", H->Reflex().GetHeat(), 0);
 	}
@@ -496,6 +498,55 @@ BS_TEST(FBSReflexReboundRulesTest, "BestSlayer.Reponse.FrappeAuRebond")
 	Old->AddTarget(FVector(2.4, 0, 0), 0.9f);
 	for (int32 I = 0; I < 200; ++I) { Old->Keys.bAttack = I % 9 == 0; Old->Step(); }
 	BS_EQ("Sans réglage : aucune annonce", Old->Said.Num(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSReflexEmptyAirTest, "BestSlayer.Reponse.LeVideNeChauffePas")
+{
+	for (int32 W = 0; W < HeroCount; ++W)
+	{
+		int32 Hot[2] = {0, 0};
+		int32 Spoiled = 0;
+		for (int32 Case = 0; Case < 3; ++Case) // 0 dans le vide, 1 sur une cible, 2 sur une cible avec un clic de trop par coup
+		{
+			const auto H = Make(W, true);
+			if (Case > 0) { H->AddTarget(FVector(RangeOf(W), 0, 0), 0.9f); }
+			for (int32 T = 0; T < 400; ++T)
+			{
+				const int32 Since = H->Reflex().TicksSinceStrike();
+				H->Keys.bAttack = Since == 4 || (Case == 2 && Since == 7) || (!H->IsAttacking() && T % 30 == 0);
+				H->Step();
+				H->Pos.X = 0.0;
+			}
+			const int32 Gained = H->CountSaid(EBSHeroReflexKind::Rebound);
+			if (Case < 2) { Hot[Case] = Gained; } else { Spoiled = Gained; }
+		}
+		std::printf("  %s : crans gagnés en 400 ticks au rythme : %d dans le vide, %d sur une cible, %d avec un clic de trop\n", NameOf(W), Hot[0], Hot[1], Spoiled);
+		BS_EQ("Frapper dans le vide ne chauffe pas l'arme", Hot[0], 0);
+		BS_TRUE("Toucher, si", Hot[1] >= 4);
+		BS_EQ("Un clic de trop dans le même coup l'annule", Spoiled, 0);
+	}
+	// Chaque cran a sa note, la perte a la sienne
+	FBSHeroReflexEvent Told;
+	Told.Kind = EBSHeroReflexKind::Rebound;
+	Told.HeatMax = 3;
+	TSet<FString> Notes;
+	for (int32 Heat = 1; Heat <= 3; ++Heat) { Told.Heat = Heat; Notes.Add(BSHeroReflexCue(Told)); }
+	Told.Kind = EBSHeroReflexKind::HeatLost;
+	Notes.Add(BSHeroReflexCue(Told));
+	Told.Kind = EBSHeroReflexKind::Temper;
+	Notes.Add(BSHeroReflexCue(Told));
+	BS_EQ("Cinq annonces, cinq sons", Notes.Num(), 5);
+	// Coup vu par l'invité seul ou par l'hôte seul : les crans se décalent, sans sortir de 0 à HeatMax
+	FBSHeroReflex R;
+	R.Config.ReboundTo = 9;
+	R.Config.HeatMax = 3;
+	R.Config.HeatTicks = 90;
+	R.ShiftHeat(5);
+	BS_EQ("Plafond", R.GetHeat(), 3);
+	BS_TRUE("Arme pleine", R.IsHot());
+	R.ShiftHeat(-9);
+	BS_EQ("Plancher", R.GetHeat(), 0);
 	BS_PASS;
 }
 

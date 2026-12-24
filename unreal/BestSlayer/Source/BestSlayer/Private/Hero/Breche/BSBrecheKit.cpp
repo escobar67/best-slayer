@@ -750,6 +750,8 @@ void FBSBrecheKit::ProcessSwing(const FBSBrecheTickInput& In, FVector& V)
 		FImpact Impact;
 		Body.Reflex.SwingStruck();
 		Impact.Damage = Config.ComboDamage[Step] * Body.Reflex.Factor();
+		Impact.Swing = Body.Reflex.CurrentSwing();
+		Impact.bTemper = Body.Reflex.IsTempered();
 		Impact.Knockback = Config.ComboKnockback[Step];
 		Impact.Tag = Step == 2 ? TEXT("finisher") : TEXT("combo");
 		int32 Sides = Step == 0 ? 2 : 1;
@@ -991,6 +993,7 @@ bool FBSBrecheKit::HitOnce(uint64 Id, int32 Registry, const FImpact& Impact, con
 	{
 		return false;
 	}
+	Body.Reflex.SwingTouched(Impact.Swing);
 	if (Impact.StunS > 0.f)
 	{
 		World->Stun(Id, Impact.StunS);
