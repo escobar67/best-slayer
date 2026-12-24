@@ -467,6 +467,7 @@ return col * (0.1 + 1.1 * hot * hot) * {nits} * pulse;
     instance("Gueule", m.done(nanite=False))
 
     specs = (("Braise", 5.0, 0.05, forges["ember_color"], "#3A1405", render["ember_emissive"]),
+             ("Lueur", 1.5, 0.03, forges["ember_color"], "#3A1405", look.GLOW_NITS),
              ("Coulee", 2.6, 0.25, fur["mouth_color"], fur["molten_deep"], fur["run_energy"] * per))
     for slot, scale, speed, hot, deep, nits in specs:
         m = unlit("M_FonderieKit_" + slot)
@@ -627,13 +628,14 @@ float veil = smoothstep(-0.01, 0.12, alt);
 float3 col = lerp({horizon}, {zenith}, smoothstep(-0.02, 0.55, alt));
 col = lerp(col, {ground}, 1.0 - smoothstep(-0.15, 0.0, alt));
 float2 q = d.xz / max(alt + {flatten}, 0.04) * {scale} + float2({offset}, {offset} * 0.37) + float2(TimeS * 0.004, TimeS * 0.0015);
+q = float2(dot(q, float2({wc}, {ws})) / {stretch}, dot(q, float2(-{ws}, {wc})));   // le vent étire les bancs
 q += (float2(ciel.nz(q * 0.9 + 4.0), ciel.nz(q * 0.9 + 9.0)) - 0.5) * {warp};
 float n = ciel.fbm(q);
 float n2 = ciel.fbm(q * 2.3 + 11.0);
-float c = smoothstep({thr}, {thr} + {soft}, n * 0.8 + n2 * 0.3);
+float c = smoothstep({thr}, {thr} + {soft}, n * (1.1 - {erode}) + n2 * {erode});
 float toward = max(dot(d, Sun), 0.0);
 c *= 1.0 - {clear} * smoothstep(0.96593, 0.99863, toward + (n - 0.5) * 0.03);
-float relief = saturate((n - ciel.fbm(q + float2({sx}, {sz}))) * {relief} + 0.5);
+float relief = saturate((n - ciel.fbm(q + float2(({sx} * {wc} + {sz} * {ws}) / {stretch}, {sz} * {wc} - {sx} * {ws}))) * {relief} + 0.5);
 float lit = saturate(smoothstep(0.25, 0.8, relief * 0.65 + n2 * 0.45) * {lit} + pow(toward, 4.0) * 0.4);
 col = lerp(col, lerp({dark}, {bright}, lit), c * veil) * {gain};
 col += {glow} * {strength} * (pow(toward, 420.0) * 1.1 + pow(toward, 24.0) * 0.8 + pow(toward, 5.0) * 0.25) * (1.0 - c * 0.5) * veil;
@@ -651,6 +653,7 @@ float h = abs(k) < 0.001 ? 0.6931 : (1.0 - exp2(-clamp(k, -30.0, 60.0))) / k;
 float clear = exp2(-{dens} * exp2(-{fall} * 3.0) * h);
 return max(lerp({fog}, col, clear), 0.0) * Nuit;
 """.format(sun=f3(sun), horizon=f3(sk["horizon"]), zenith=f3(sk["zenith"]), ground=f3(sk["ground"]), flatten=num(S["flatten"]),
+           wc=num(math.cos(math.radians(S["wind_deg"]))), ws=num(math.sin(math.radians(S["wind_deg"]))), stretch=num(S["stretch"]), erode=num(S["erode"]),
            scale=num(sk["cloud_scale"] * S["scale"]), offset=num(sk["cloud_offset"]), warp=num(S["warp"]), thr=num((1 - sk["cover"]) * 0.75),
            gain=num(S["gain"]), soft=num(sk["cover_softness"] * S["soft"]), sx=num(sun[0] / flat * 0.22), sz=num(sun[2] / flat * 0.22), relief=num(S["relief"]), lit=num(S["lit"]),
            dark=f3(sk["cloud_dark"]), bright=f3(sk["cloud_lit"]), glow=f3(sk["sun_glow"]), strength=num(sk["sun_strength"]), clear=num(S["moon_clear"]), edge=num(S["edge"]), moon_sin=num(math.sin(math.radians(S["moon_deg"]))),
