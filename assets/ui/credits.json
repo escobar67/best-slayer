@@ -120,7 +120,8 @@
 					"author": "Flame Sound",
 					"license": "Libre de droits (Flame Sound)",
 					"role": "Sons de feu"
-				}
+				},
+				{"name": "Prises OpenGameArt de la version Unreal", "author": "Aj_, aquinn, bart, blacklodgegames, BMacZero, cicifyre, Cough-E, EmoPreben, Exewin, faxcorp, fvcalderan, HaelDB, IgnasD, Kenney, mikeask, PagDev, PWL, qubodup, rubberduck, SketchMan3, StarNinjas, themightyglider, Thimras, TinyWorlds, Vehicle, wolfwoot, YCbCr", "license": "CC0 1.0", "url": "opengameart.org", "role": "Pas, voix, annonces, frappes, boss, raretés et lieux"}
 			]
 		},
 		{
@@ -133,7 +134,20 @@
 					"license": "CC0 1.0",
 					"url": "opengameart.org/content/cathedral-in-the-forest-ambient-loop",
 					"role": "Hub et tutoriel"
-				}
+				},
+				{"name": "Determined Pursuit", "author": "emmama", "license": "CC0 1.0", "url": "opengameart.org/content/determined-pursuit-epic-orchestra-loop", "role": "Vagues, Cour des Astres"},
+				{"name": "Call to Battle", "author": "Eldritch Grim", "license": "CC0 1.0", "url": "opengameart.org/content/call-to-battle", "role": "Vagues, Cour des Astres"},
+				{"name": "QaziJamJam", "author": "Emma_MA", "license": "CC0 1.0", "url": "opengameart.org/content/qazijamjam-orchestral-battle-theme", "role": "Vagues, Radôme 12"},
+				{"name": "The Final Battle", "author": "skrjablin", "license": "CC0 1.0", "url": "opengameart.org/content/the-final-battle", "role": "Vagues, Radôme 12"},
+				{"name": "Heavy Battle 1", "author": "MintoDog", "license": "CC0 1.0", "url": "opengameart.org/content/heavy-battle-1", "role": "Vagues, La Fonderie"},
+				{"name": "Kohle und Stahl kemischer Kriegsproduktion", "author": "Spring Spring", "license": "CC0 1.0", "url": "opengameart.org/content/kohle-und-stahl-kemischer-kriegsproduktion", "role": "Vagues, La Fonderie"},
+				{"name": "Boss Battle #9 [Metal]", "author": "nene", "license": "CC0 1.0", "url": "opengameart.org/content/boss-battle-9-metal", "role": "Le Contremaître"},
+				{"name": "Boss Battle Theme", "author": "CleytonRX", "license": "CC0 1.0", "url": "opengameart.org/content/boss-battle-theme", "role": "Le Grand Recycleur"},
+				{"name": "Boss Battle Music", "author": "Juhani Junkala (SubspaceAudio)", "license": "CC0 1.0", "url": "opengameart.org/content/boss-battle-music", "role": "La Mère-Crachat"},
+				{"name": "Fall of Nightmares", "author": "nene, voix de Helena Kesti et Matias Lindgren", "license": "CC0 1.0", "url": "opengameart.org/content/fall-of-nightmares-epic-orchestral", "role": "L'Astrarique"},
+				{"name": "Epic Endgame Cinematic", "author": "cynicmusic", "license": "CC0 1.0", "url": "opengameart.org/content/epic-endgame-cinematic", "role": "Salon du mode Débordement"},
+				{"name": "Medieval: Victory Theme", "author": "RandomMind", "license": "CC0 1.0", "url": "opengameart.org/content/medieval-victory-theme", "role": "Victoire"},
+				{"name": "Medieval: Defeat Theme", "author": "RandomMind", "license": "CC0 1.0", "url": "opengameart.org/content/medieval-defeat-theme", "role": "Défaite"}
 			]
 		},
 		{
