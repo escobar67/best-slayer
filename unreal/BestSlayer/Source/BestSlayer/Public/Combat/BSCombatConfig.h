@@ -1,6 +1,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/BSFeedbackModels.h"
+#include "Hero/Common/BSHeroReflex.h"
 
 /**
  * Réglages du combat du héros, tous lus dans les JSON du jeu Godot (une seule source d'équilibrage) :
@@ -122,6 +124,9 @@ struct BESTSLAYER_API FBSCombatConfig
 	int32 HitstopHeavyMs = 0;
 	int32 HitstopCritMs = 0;
 	int32 HitstopFinisherMs = 0;
+	/** Critique d'un coup lourd (percée, Estoc) ; sans réglage, celui des critiques. */
+	int32 HitstopHeavyCritMs = 0;
+	FBSImpactTuning Impact;
 	int32 HitstopBudgetMsPerS = 0;
 	float ShakeHit = 0.f;
 	float ShakeCrit = 0.f;
@@ -176,6 +181,9 @@ struct BESTSLAYER_API FBSCombatConfig
 
 	/** Nombre de coups du combo (3 pour le Fantassin). */
 	int32 ComboSize() const { return ComboDamage.Num(); }
+
+	/** Mémoire d'appui, Frappe au rebond, pas imposé (`Data/reglages/`), communs aux quatre héros. */
+	FBSHeroReflexConfig Reflex;
 
 	/** Mémoire d'entrée (F7) en ticks de 60 Hz. */
 	int32 InputBufferTicks() const { return FMath::RoundToInt(InputBufferSeconds * 60.f); }

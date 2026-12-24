@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Hero/Common/BSHeroReflexEvents.h"
 #include "Combat/BSEnemyHit.h"
 #include "Combat/BSFeedbackModels.h"
 #include "Combat/BSHeroCombatComponent.h"
@@ -295,6 +296,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Demain-9") FBSOnDemain9HitBP OnDemain9HitBP;
 	/** Ressenti d'un tick (gel, secousse, kick) : même structure que le Fantassin. */
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Demain-9") FBSOnHitFeedbackBP OnHitFeedbackBP;
+	/** Appui gardé rendu, clic juste, Trempe, chaleur perdue : son et étincelles (BSHeroReflex.h). */
+	FBSOnHeroReflex OnHeroReflex;
+	/** Crans de chaleur de la Frappe au rebond (0 à HeatMax). */
+	int32 GetReboundHeat() const { return Kit.GetBody().Reflex.GetHeat(); }
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Demain-9") FBSOnHeroHurtBP OnHeroHurtBP;
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Demain-9") FBSOnHeroDiedBP OnHeroDiedBP;
 
@@ -370,6 +375,7 @@ private:
 		float HitstopReturnMaxM = 0.f;
 		float FreezeShakeM = 0.f;
 		float FreezeShakeHz = 0.f;
+		FBSImpactTuning Impact;
 	};
 
 	/** Couvert contre les zones (`enemies.json > ai > area_cover`, `area_cover.gd`), hauteurs et distance en mètres. */
@@ -394,6 +400,7 @@ private:
 		FVector ShakeDir = FVector::ZeroVector;
 		bool bShake = false;
 		bool bReleased = false;
+		double FrozenAt = 0.0;
 		FVector GapAtRelease = FVector::ZeroVector;
 		double ReleasedAt = 0.0;
 	};
@@ -409,6 +416,8 @@ private:
 	void PublishEvents(const TArray<FBSDemain9EventData>& List);
 	FVector FeetMeters() const;
 	float AssistedAimYaw() const;
+	/** Place libre pour le pas d'attaque (m), murs et vide compris ; négative = pas de cible. */
+	float StepRoomMeters() const;
 	FBSDemain9EventInfo ToInfo(const FBSDemain9EventData& E) const;
 	FName SoundFor(const FBSDemain9EventData& E) const;
 	void PlayFeedback(const FBSDemain9Feedback& Fb);

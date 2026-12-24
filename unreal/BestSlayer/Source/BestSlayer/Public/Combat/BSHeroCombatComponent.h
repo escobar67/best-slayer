@@ -1,6 +1,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/BSFrameMotion.h"
+#include "Hero/Common/BSHeroReflexEvents.h"
 #include "Combat/BSCombatConfig.h"
 #include "Combat/BSFeedbackModels.h"
 #include "Combat/BSEnemyHit.h"
@@ -326,6 +328,10 @@ public:
 	FBSOnCombatEvent OnCombatEvent;
 	FBSOnHeroHitLanded OnHitLanded;
 	FBSOnHitFeedback OnHitFeedback;
+	/** Appui gardé rendu, clic juste, Trempe, chaleur perdue : son et étincelles (BSHeroReflex.h). */
+	FBSOnHeroReflex OnHeroReflex;
+	/** Crans de chaleur de la Frappe au rebond (0 à HeatMax). */
+	int32 GetReboundHeat() const { return Combat.GetReflex().GetHeat(); }
 	/** Lame, Emprise et ultime du Fantassin, après le tick. */
 	FBSOnFantassinEvent OnFantassinEvent;
 
@@ -422,6 +428,7 @@ private:
 		FVector ShakeDir = FVector::ZeroVector;
 		bool bShake = false;
 		bool bReleased = false;
+		double FrozenAt = 0.0;
 		FVector GapAtRelease = FVector::ZeroVector;
 		double ReleasedAt = 0.0;
 	};
@@ -429,6 +436,8 @@ private:
 	FVector FeetMeters() const;
 	TArray<FCandidate> GatherCandidates(const FVector& CenterMeters, float RadiusMeters) const;
 	float AssistedAimYaw() const;
+	/** Place libre pour le pas d'attaque (m), murs et vide compris ; négative = pas de cible. */
+	float StepRoomMeters() const;
 	void HandleCombatEvent(const FBSCombatEventData& Event);
 	/** Coup d'épée en cours : renvoie les orbes de tout son arc (`hero_attack.gd > deal_hits`). */
 	void ReflectOrbs();
@@ -529,6 +538,8 @@ private:
 	FBSHitstopPresentationTick PresentationTick;
 	/** Avance de la simulation (m) entre deux sous-ticks d'une même image : le moteur n'a pas encore bougé la capsule. */
 	FVector SubTickOffset = FVector::ZeroVector;
+	/** Même distance à 30, 60 ou 144 images/s (cm/s). */
+	FBSFrameMotion Motion;
 	FRandomStream CritStream;
 	TArray<FFrozenMesh> Frozen;
 

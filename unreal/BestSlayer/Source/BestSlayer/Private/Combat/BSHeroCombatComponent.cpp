@@ -4,6 +4,7 @@
 #include "Combat/BSCombatDataLoader.h"
 #include "Combat/BSCombatMath.h"
 #include "Combat/BSHitGeometry.h"
+#include "Hero/Common/BSHeroStepProbe.h"
 #include "Combat/BSHittable.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -144,6 +145,8 @@ void UBSHeroCombatComponent::ApplyConfig(const FBSCombatConfig& InConfig)
 	Config = InConfig;
 	Combat.Configure(Config);
 	Hitstop = FBSHitstopModel(Config.HitstopBudgetMsPerS);
+	Hitstop.Tiers = Config.Impact.Tiers;
+	Shake.Along = Config.Impact.Along;
 	Shake.MaxOffset = Config.ShakeMaxOffset;
 	Shake.MaxRollDeg = Config.ShakeMaxRollDeg;
 	Shake.Decay = Config.ShakeDecayPerS;
@@ -214,10 +217,21 @@ void UBSHeroCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	// Simulation à pas fixe de 60 Hz, comme le jeu Godot (les durées des JSON sont en ticks)
 	Accumulator = FMath::Min(Accumulator + DeltaTime, MaxCatchUp);
 	SubTickOffset = FVector::ZeroVector;
+	Motion.BeginFrame();
 	while (Accumulator >= SimStep)
 	{
 		StepSimulation();
 		Accumulator -= SimStep;
+		if (Accumulator >= SimStep)
+		{
+			// Le tick suivant part de là où celui-ci mène vraiment : l'avance prévue s'arrête au mur, elle aussi
+			const FVector Torso = FeetMeters() + FVector(0.0, 0.0, BSHeroStepProbe::Chest);
+			SubTickOffset = ClipPath(Torso, Torso + SubTickOffset) - Torso;
+		}
+	}
+	if (UCharacterMovementComponent* Mover = Character.IsValid() ? Character->GetCharacterMovement() : nullptr)
+	{
+		Mover->Velocity = Motion.EndFrame(Mover->Velocity);
 	}
 	SubTickOffset = FVector::ZeroVector;
 	Shake.Step(DeltaTime);
@@ -254,9 +268,11 @@ void UBSHeroCombatComponent::StepSimulation()
 	bPendingAttack = bPendingDash = bPendingJump = bPendingSkill = bPendingUltimate = false;
 	In.MoveDir = FVector(MoveInput.X, MoveInput.Y, 0.f).GetClampedToMaxSize(1.f);
 	In.AimYawDeg = AimYaw;
+	const bool bAims = In.bAttackPressed || Combat.WantsSwingAim();
 	// L'aimant (requête physique) ne sert qu'aux ticks où un coup du combo peut partir : clic ou coup en cours
-	In.SwingYawDeg = (In.bAttackPressed || Combat.IsAttacking()) ? AssistedAimYaw() : AimYaw;
+	In.SwingYawDeg = bAims ? AssistedAimYaw() : AimYaw;
 	In.bHasSwingYaw = true;
+	In.StepRoomM = bAims ? StepRoomMeters() : -1.f;
 	In.AimPitchDeg = AimPitch;
 	In.BodyDir = GetOwner()->GetActorForwardVector().GetSafeNormal2D();
 	In.Position = FeetMeters() + SubTickOffset;
@@ -264,7 +280,7 @@ void UBSHeroCombatComponent::StepSimulation()
 
 	UCharacterMovementComponent* Cmc = Character.IsValid() ? Character->GetCharacterMovement() : nullptr;
 	In.bGrounded = Cmc ? Cmc->IsMovingOnGround() : true;
-	In.Velocity = Cmc ? Cmc->Velocity / Cm : FVector::ZeroVector;
+	In.Velocity = Cmc ? Motion.Resume(Cmc->Velocity, 1.0) / Cm : FVector::ZeroVector;
 
 	// L'ordre d'un tick de Godot : minuteurs, entrées et clic, compétence et ultime, puis coup, ruée, dash et déplacement
 	if (bKitReady)
@@ -305,7 +321,13 @@ void UBSHeroCombatComponent::StepSimulation()
 	}
 
 	// Deux ticks dans la même image : le second part de là où le premier a mené le héros
-	SubTickOffset += FVector(Combat.GetMove().Velocity.X, Combat.GetMove().Velocity.Y, 0.f) * SimStep;
+	const FVector TickVelocity(Combat.GetMove().Velocity.X, Combat.GetMove().Velocity.Y, 0.f);
+	SubTickOffset += TickVelocity * SimStep;
+	Motion.AddTick(TickVelocity * Cm);
+	for (const FBSHeroReflexEvent& Reflex : Combat.GetReflex().TakeEvents())
+	{
+		OnHeroReflex.Broadcast(Reflex);
+	}
 
 	// Les touches d'un tick sont rendues en une fois (`hero_attack.gd > deal_hits`) : un seul gel, une secousse, un kick
 	Pending = FPendingHits();
@@ -438,6 +460,33 @@ float UBSHeroCombatComponent::AssistedAimYaw() const
 		Aim.bEnemyProjectile = A && A->ActorHasTag(EnemyProjectileTag);
 	}
 	return BSHitGeometry::MeleeSnapYaw(Feet, AimYaw, BSHitGeometry::AimAssistPoints(Candidates), Config.MeleeSnapDeg, Config.MeleeSnapRangeM);
+}
+
+float UBSHeroCombatComponent::StepRoomMeters() const
+{
+	const FBSHeroReflexConfig& Rule = Combat.GetReflex().Config;
+	const UCharacterMovementComponent* Mover = Character.IsValid() ? Character->GetCharacterMovement() : nullptr;
+	if (!Rule.HasStep() || (Mover && !Mover->IsMovingOnGround()))
+	{
+		return -1.f;
+	}
+	const FVector Feet = FeetMeters() + SubTickOffset;
+	TArray<FVector> Points;
+	TArray<float> Radii;
+	for (const FCandidate& C : GatherCandidates(Feet, Rule.StepSeekM))
+	{
+		const AActor* A = C.Actor.Get();
+		if (A && !A->ActorHasTag(EnemyProjectileTag))
+		{
+			Points.Add(C.Feet);
+			Radii.Add(C.Radius);
+		}
+	}
+	const FVector Dir = Combat.IsAttacking() ? Combat.AttackDir() : BSHitGeometry::DirFromYaw(AssistedAimYaw());
+	const UCapsuleComponent* Body = Character.IsValid() ? Character->GetCapsuleComponent() : nullptr;
+	return BSHeroStepProbe::Clip(GetWorld(), GetOwner(), Feet, Dir,
+		BSHitGeometry::StepRoom(Feet, Dir, Points, Radii, Rule.StepConeDeg, Rule.StepSeekM, Rule.StepGapM),
+		Body ? static_cast<float>(Body->GetScaledCapsuleRadius() / Cm) : 0.4f);
 }
 
 TArray<UBSHeroCombatComponent::FCandidate> UBSHeroCombatComponent::GatherCandidates(const FVector& CenterMeters, float RadiusMeters) const
@@ -745,6 +794,7 @@ void UBSHeroCombatComponent::ApplyFeedback(const FBSHitFeedback& Fb, const TArra
 	StartHitstop(Fb.HitstopMs, HitActors);
 	if (Fb.Trauma > 0.f)
 	{
+		Shake.Axis = KickScreenDir(KickWorldDir);
 		Shake.Add(Fb.Trauma);
 	}
 	if (Fb.KickM > 0.f)
@@ -837,6 +887,7 @@ float UBSHeroCombatComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		StartHitstop(R.HitstopMs, TArray<AActor*>());
 		if (R.Trauma > 0.f)
 		{
+			Shake.Axis = KickScreenDir(GetOwner()->GetActorLocation() - Packet.From);
 			Shake.Add(R.Trauma);
 		}
 	}
@@ -905,6 +956,7 @@ void UBSHeroCombatComponent::FreezeActor(AActor* Actor, bool bShakeTarget, const
 		Entry.FrozenRotation = Mesh->GetComponentQuat();
 		Entry.bShake = bShakeTarget;
 		Entry.ShakeDir = ShakeDir;
+		Entry.FrozenAt = NowSeconds();
 		Mesh->bPauseAnims = true;
 		Frozen.Add(Entry);
 	}
@@ -928,9 +980,9 @@ void UBSHeroCombatComponent::UpdateFrozen()
 		{
 			// La cible encaisse : elle tremble dans l'axe du coup (feedback.json > hitstop_freeze)
 			FVector Offset = FVector::ZeroVector;
-			if (F.bShake && Config.FreezeShakeHz > 0.f)
+			if (F.bShake)
 			{
-				Offset = F.ShakeDir * FMath::Sin(static_cast<float>(Now) * 2.f * PI * Config.FreezeShakeHz) * Config.FreezeShakeM * Cm;
+				Offset = F.ShakeDir * (BSHitstopReturn::Recoil(Now, Now - F.FrozenAt, Config.Impact.PunchM, Config.FreezeShakeM, Config.FreezeShakeHz) * Cm);
 			}
 			// Position ET orientation figées : un coup enchaîné qui tourne l'acteur ne fait pas pivoter le corps gelé
 			Mesh->SetWorldLocationAndRotation(F.FrozenWorld + Offset, F.FrozenRotation);
@@ -1022,6 +1074,7 @@ void UBSHeroCombatComponent::ResetCombat(float HealthRatio, float Invulnerabilit
 	}
 	Frozen.Reset();
 	Accumulator = 0.0;
+	Motion.Reset();
 	SubTickOffset = FVector::ZeroVector;
 	bPendingAttack = bPendingDash = bPendingJump = bPendingSkill = bPendingUltimate = false;
 	KitLanded.Reset();

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Hero/Common/BSHeroReflexEvents.h"
 #include "Combat/BSEnemyHit.h"
 #include "Combat/BSFeedbackModels.h"
 #include "Combat/BSHeroCombatComponent.h"
@@ -160,6 +161,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Roster") FBSOnRosterHitBP OnRosterHitBP;
 	/** Ressenti d'un impact (gel, secousse, kick) : même structure que le Fantassin. */
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Roster") FBSOnHitFeedbackBP OnHitFeedbackBP;
+	/** Appui gardé rendu, clic juste, Trempe, chaleur perdue : son et étincelles (BSHeroReflex.h). */
+	FBSOnHeroReflex OnHeroReflex;
+	/** Crans de chaleur de la Frappe au rebond (0 à HeatMax). */
+	int32 GetReboundHeat() const { return KitBody().Reflex.GetHeat(); }
 	/** Coup reçu ou esquive lue : porte aussi les sons « hurt » et « esquive_lue », absents des événements du kit. */
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Roster") FBSOnHeroHurtBP OnHeroHurtBP;
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Roster") FBSOnHeroDiedBP OnHeroDiedBP;
@@ -304,6 +309,7 @@ private:
 		float HitstopReturnMaxM = 0.f;
 		float FreezeShakeM = 0.f;
 		float FreezeShakeHz = 0.f;
+		FBSImpactTuning Impact;
 		float MeleeSnapDeg = 0.f;
 		float MeleeSnapRangeM = 4.5f;
 		bool bSuperArmor = false;
@@ -333,6 +339,7 @@ private:
 		FVector ShakeDir = FVector::ZeroVector;
 		bool bShake = false;
 		bool bReleased = false;
+		double FrozenAt = 0.0;
 		FVector GapAtRelease = FVector::ZeroVector;
 		double ReleasedAt = 0.0;
 	};

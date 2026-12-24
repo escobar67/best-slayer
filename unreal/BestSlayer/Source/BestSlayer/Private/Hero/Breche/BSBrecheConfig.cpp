@@ -59,6 +59,7 @@ bool FBSBrecheConfig::Parse(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	B.HitstopHurtMs = F.Int(TEXT("hitstop_ms.hurt"));
 	// Dash propre au héros : le bélier (`breche.json > dash` : speed, ticks)
 	B.ApplyHeroDash(Hero);
+	B.ReadReflex(Hero, Controller);
 	Out.Armor = B.Armor;
 
 	Out.ComboDamage = H.Nums(TEXT("attack.combo_damage"), 3);

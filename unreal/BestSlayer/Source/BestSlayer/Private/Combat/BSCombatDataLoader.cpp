@@ -44,6 +44,25 @@ namespace
 			bOk = false;
 		}
 
+		/** Réglage propre au portage (chemin à points) : absent, la valeur par défaut, sans erreur. Un booléen vaut 1 ou 0. */
+		float Tuned(const TCHAR* Path, float Default) const
+		{
+			TArray<FString> Keys;
+			FString(Path).ParseIntoArray(Keys, TEXT("."));
+			TSharedPtr<FJsonObject> At = Obj;
+			for (int32 I = 0; I + 1 < Keys.Num(); ++I)
+			{
+				const TSharedPtr<FJsonObject>* Next = nullptr;
+				if (!At.IsValid() || !At->TryGetObjectField(Keys[I], Next) || Next == nullptr) { return Default; }
+				At = *Next;
+			}
+			double V = 0.0;
+			bool bV = false;
+			if (!At.IsValid() || Keys.IsEmpty()) { return Default; }
+			if (At->TryGetNumberField(Keys.Last(), V)) { return static_cast<float>(V); }
+			return At->TryGetBoolField(Keys.Last(), bV) ? (bV ? 1.f : 0.f) : Default;
+		}
+
 		void Int(const TCHAR* Key, int32& Out)
 		{
 			double V = 0.0;
@@ -291,6 +310,9 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		bOk &= C.bOk;
 	}
 
+	Out.Reflex.Read([&C](const TCHAR* Path, float Default) { return C.Tuned(Path, Default); },
+		[&H](const TCHAR* Path, float Default) { return H.Tuned(Path, Default); });
+
 	FCombatJsonReader F{Feedback, TEXT("feedback.json"), &OutErrors};
 	{
 		FCombatJsonReader Ms = F.Child(TEXT("hitstop_ms"));
@@ -301,6 +323,8 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		Ms.Int(TEXT("hurt"), Out.HitstopHurtMs);
 		bOk &= Ms.bOk;
 		F.Int(TEXT("hitstop_budget_ms_per_s"), Out.HitstopBudgetMsPerS);
+		Out.HitstopHeavyCritMs = FMath::RoundToInt(F.Tuned(TEXT("hitstop_ms.heavy_crit"), static_cast<float>(Out.HitstopCritMs)));
+		Out.Impact.Read([&F](const TCHAR* Path, float Default) { return F.Tuned(Path, Default); });
 		FCombatJsonReader Sh = F.Child(TEXT("shake"));
 		Sh.Num(TEXT("hit"), Out.ShakeHit);
 		Sh.Num(TEXT("crit"), Out.ShakeCrit);

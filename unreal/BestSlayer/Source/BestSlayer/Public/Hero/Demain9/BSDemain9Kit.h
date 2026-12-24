@@ -63,6 +63,8 @@ struct BESTSLAYER_API FBSDemain9Input
 	FVector Position = FVector(0, 0, 0);
 	/** Vitesse réellement gardée par le mouvement (m/s). */
 	FVector Velocity = FVector(0, 0, 0);
+	/** Place libre jusqu'à la cible dans l'axe du coup (m) ; négative = pas de cible, aucun pas imposé. */
+	float StepRoomM = -1.f;
 };
 
 /** Ce que le corps doit faire à ce tick. */
@@ -329,6 +331,8 @@ public:
 	const FBSUltimateGauge& GetGauge() const { return Gauge; }
 	FBSUltimateGauge& GetGauge() { return Gauge; }
 	bool IsAttacking() const { return bAttacking; }
+	/** Un coup du combo peut partir à ce tick sans nouveau clic : la visée aimantée doit être à jour. */
+	bool WantsSwingAim() const { return bAttacking || bAttackBuffered || bCharging || Body.Reflex.IsHeld(EBSHeroAction::Attack); }
 	bool IsDashing() const { return Body.IsDashing(); }
 	bool IsLunging() const { return StrikeTicksLeft > 0; }
 	bool IsCharging() const { return bCharging; }
@@ -428,6 +432,10 @@ private:
 	FBSKitHitResult Land(IBSHeroWorld& World, uint64 Id, FBSKitHit Hit);
 
 	// --- Combo (hero_attack.gd) ---
+	EBSPressAnswer AttackAnswer(const FBSDemain9Input& In) const;
+	void RunActions(const FBSDemain9Input& In, IBSHeroWorld& World, bool bDashPressed, bool bJumpPressed);
+	/** Début protégé de la percée (`dash_attack.invulnerable_ticks`) ; toute la ruée si elle suit une esquive lue. */
+	bool IsDashStrikeGuarded() const;
 	void RequestAttack(const FBSDemain9Input& In, IBSHeroWorld& World);
 	void StartSwing(const FBSDemain9Input& In);
 	void ResetState();
@@ -552,6 +560,8 @@ private:
 	// Charge, Piqué, échos
 	int32 IdleTicks = 999;
 	int32 HoldTicks = 0;
+	/** Coup coupé par la charge, à reprendre si elle est relâchée trop tôt (−1 = aucun). */
+	int32 ChargeLinkStep = -1;
 	bool bHoldEligible = false;
 	bool bCharging = false;
 	int32 ChargeTicks = 0;

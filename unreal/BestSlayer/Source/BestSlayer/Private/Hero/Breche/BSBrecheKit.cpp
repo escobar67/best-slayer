@@ -454,7 +454,7 @@ void FBSBrecheKit::TickInner(const FBSBrecheTickInput& In)
 	bool bOverrideZ = false;
 	FVector V = Body.BeginTick(In.Velocity, In.bGrounded, bOverrideZ);
 	// Seuls le dash et le saut ont une mémoire d'entrée (`tick_input_buffers`) : les autres appuis valent pour ce tick
-	Body.PressInputs(false, In.bDashPressed, In.bJumpPressed, false);
+	Body.OfferMoves(In.bDashPressed, In.bJumpPressed);
 	KitInvulnTicks = FMath::Max(KitInvulnTicks - 1, 0);
 	RuptureTicks = FMath::Max(RuptureTicks - 1, 0);
 
@@ -539,17 +539,27 @@ void FBSBrecheKit::TickInner(const FBSBrecheTickInput& In)
 
 	// Ordre de `hero_tick.gd` : charge, attaque, compétence, ultime, puis saut, chute et dash. Un clic refusé est perdu ;
 	// un clic du même tick que le bélier l'arme.
+	FBSHeroReflex& Reflex = Body.Reflex;
+	Reflex.BeginTick(Body.IsStaggered() || bPlunging || PlungeRecover > 0, In.bGrounded);
 	TickCharge(In);
-	const bool bRamInput = In.bDashPressed && RamReady(In.bGrounded);
-	if (In.bAttackPressed && !bRamInput)
+	const bool bRamInput = (In.bDashPressed || Reflex.IsHeld(EBSHeroAction::Dash)) && RamReady(In.bGrounded);
+	if (In.bAttackPressed && bAttacking && !bRamInput && Reflex.ClickInSwing())
+	{
+		bAttackBuffered = true; // clic juste : gardé jusqu'à la fin du coup, même long
+		Reflex.ForgetPress();
+	}
+	else if (!bRamInput && Reflex.Take(EBSHeroAction::Attack, In.bAttackPressed, AttackAnswer(In)))
 	{
 		RequestAttack(In, V);
 	}
-	if (In.bSkillPressed)
+	const bool bHeldUp = Body.IsStaggered() || UltWindupLeft >= 0 || PlungeRecover > 0 || Body.IsDashing();
+	if (Reflex.Take(EBSHeroAction::Skill, In.bSkillPressed, bHeldUp ? EBSPressAnswer::Wait
+		: GuardLeft > 0.f ? EBSPressAnswer::Now : Reflex.Within(Body.SkillTicks())))
 	{
 		TrySkill(In);
 	}
-	if (In.bUltimatePressed)
+	if (Reflex.Take(EBSHeroAction::Ultimate, In.bUltimatePressed, !Gauge.IsFull() ? EBSPressAnswer::Never
+		: bHeldUp || bPlunging ? EBSPressAnswer::Wait : EBSPressAnswer::Now))
 	{
 		TryUltimate(In, V);
 	}
@@ -580,6 +590,10 @@ void FBSBrecheKit::TickInner(const FBSBrecheTickInput& In)
 			bOverrideZ = true;
 		}
 		V = Body.Steer(V, In.MoveDir, MoveFactor(), In.bGrounded);
+		if (bAttacking && In.bGrounded)
+		{
+			Reflex.ApplyStep(V, AttackDirection, BrecheFlat(In.MoveDir) * (Body.GetConfig().MoveSpeed * MoveFactor()), Runner, In.StepRoomM);
+		}
 		if (bPlunging)
 		{
 			V.Z = -Config.PlungeFallSpeed;
@@ -598,6 +612,7 @@ void FBSBrecheKit::TickInner(const FBSBrecheTickInput& In)
 			}
 		}
 	}
+	Body.SettleMoves(In.bDashPressed, In.bJumpPressed);
 	UpdateFacing(In);
 	Move.Velocity = V;
 	Move.bOverrideZ = bOverrideZ;
@@ -627,6 +642,25 @@ void FBSBrecheKit::UpdateFacing(const FBSBrecheTickInput& In)
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Combo : « Droite, gauche, rupture »
+
+EBSPressAnswer FBSBrecheKit::AttackAnswer(const FBSBrecheTickInput& In) const
+{
+	if (Body.IsDead() || bCharging || (GuardLeft > 0.f && !Body.IsDashing()))
+	{
+		return EBSPressAnswer::Never; // en garde, le clic ne sert à rien : rien à garder
+	}
+	const bool bRupture = RuptureTicks > 0 && In.bGrounded && !bAttacking && !Body.IsStaggered();
+	if (Body.IsDashing() || bRupture)
+	{
+		return EBSPressAnswer::Now;
+	}
+	if (Body.IsStaggered() || bPlunging || PlungeRecover > 0 || UltWindupLeft >= 0)
+	{
+		return EBSPressAnswer::Wait;
+	}
+	const bool bPlungeNow = !In.bGrounded && !Body.Reflex.IsThrownUp() && Body.TicksSinceFloor() >= PlungeAirborneTicks && Runner.Phase == FBSAttackRunner::EPhase::Recovery;
+	return !bAttacking || bPlungeNow || Runner.TicksLeft() <= 1 ? EBSPressAnswer::Now : EBSPressAnswer::Wait;
+}
 
 void FBSBrecheKit::RequestAttack(const FBSBrecheTickInput& In, FVector& V)
 {
@@ -659,7 +693,7 @@ void FBSBrecheKit::RequestAttack(const FBSBrecheTickInput& In, FVector& V)
 		return;
 	}
 	// En l'air : chute du rempart, aussi depuis la récupération d'un coup
-	if (!In.bGrounded && Body.TicksSinceFloor() >= PlungeAirborneTicks
+	if (!In.bGrounded && !Body.Reflex.IsThrownUp() && Body.TicksSinceFloor() >= PlungeAirborneTicks
 		&& (!bAttacking || Runner.Phase == FBSAttackRunner::EPhase::Recovery))
 	{
 		StartPlunge(In, V);
@@ -693,6 +727,8 @@ void FBSBrecheKit::StartSwing(const FBSBrecheTickInput& In)
 	const float Pitch = FMath::DegreesToRadians(FMath::Clamp(In.AimPitchDeg, -89.f, 89.f));
 	StrikeDirection = AttackDirection * FMath::Cos(Pitch) + FVector(0, 0, FMath::Sin(Pitch));
 	FacingDir = AttackDirection;
+	Body.Reflex.SwingStarted(bFinisher);
+	Body.Reflex.PlanStep(bFinisher, Runner.Phases[1]);
 	BodyDir = AttackDirection; // le corps se tourne net : les remparts partent de sa nouvelle pose
 	WallSwing = 1.f;
 	FBSBrecheEventData& D = Emit(EBSBrecheEvent::SwingStart);
@@ -712,7 +748,8 @@ void FBSBrecheKit::ProcessSwing(const FBSBrecheTickInput& In, FVector& V)
 	{
 		// `rempart_combo` : coup 1 → rempart droit, coup 2 → gauche, Rupture → les deux qui convergent
 		FImpact Impact;
-		Impact.Damage = Config.ComboDamage[Step];
+		Body.Reflex.SwingStruck();
+		Impact.Damage = Config.ComboDamage[Step] * Body.Reflex.Factor();
 		Impact.Knockback = Config.ComboKnockback[Step];
 		Impact.Tag = Step == 2 ? TEXT("finisher") : TEXT("combo");
 		int32 Sides = Step == 0 ? 2 : 1;
@@ -737,6 +774,7 @@ void FBSBrecheKit::ProcessSwing(const FBSBrecheTickInput& In, FVector& V)
 	if (Ev == FBSAttackRunner::EEvent::Done)
 	{
 		bAttacking = false;
+		Body.Reflex.SwingEnded();
 		if (Step == 2)
 		{
 			Runner.CloseCombo();
@@ -764,6 +802,7 @@ void FBSBrecheKit::CancelAttack()
 	{
 		Emit(EBSBrecheEvent::AttackCancelled);
 	}
+	Body.Reflex.Interrupted(false);
 	bAttacking = false;
 	bAttackBuffered = false;
 	bPlungeLink = false;
@@ -1359,6 +1398,13 @@ void FBSBrecheKit::TickCharge(const FBSBrecheTickInput& In)
 			if (Ratio < 0.f)
 			{
 				CancelCharge();
+				if (Body.Reflex.Config.bEarlyReleaseAttack && In.bGrounded && GuardLeft <= 0.f)
+				{
+					// Relâché trop tôt : un clic un peu long, le combo reprend là où la charge l'avait coupé
+					Step = FMath::Max(ChargeLinkStep, 0);
+					Runner.ComboWindowLeft = ChargeLinkStep >= 0 ? 1 : 0;
+					StartSwing(In);
+				}
 			}
 			else
 			{
@@ -1391,6 +1437,7 @@ void FBSBrecheKit::TickCharge(const FBSBrecheTickInput& In)
 	if (HeldTicks >= Config.ChargeHoldTicks && PlungeRecover <= 0 && !Body.IsStaggered() && UltWindupLeft < 0
 		&& Runner.Phase != FBSAttackRunner::EPhase::Windup && Runner.Phase != FBSAttackRunner::EPhase::Active)
 	{
+		ChargeLinkStep = (bAttacking || Runner.ComboWindowLeft > 0) && Step != 2 ? Step : -1;
 		CancelAttack();
 		bComboHitLive = false;
 		Runner.CloseCombo();
@@ -1826,6 +1873,7 @@ void FBSBrecheKit::StandDown()
 		Body.GetDash().Stop();
 		Emit(EBSBrecheEvent::RamEnd).Dir = RamDir;
 	}
+	Body.Reflex.ForgetPress();
 	Body.DashBuffer.Consume();
 	Body.JumpBuffer.Consume();
 }

@@ -256,6 +256,9 @@ private:
 	void UpdateBodyRotation(float Dt, const FVector& InputDir);
 
 	// Attaque
+	EBSPressAnswer AttackAnswer() const;
+	/** Début protégé de la Comète (`dash_attack.invulnerable_ticks`) ; toute la ruée si elle suit une esquive lue. */
+	bool IsDashStrikeGuarded() const;
 	void RequestAttack();
 	void StartAttack();
 	void ProcessAttack();
@@ -375,6 +378,8 @@ private:
 	// Attaque
 	bool bAttacking = false;
 	bool bAttackBuffered = false;
+	/** Frappe au rebond : multiplicateur de chaque croissant, fixé à son lancer. */
+	float CrescentFactor[3] = {1.f, 1.f, 1.f};
 	bool bComboHitLive = false;
 	/** Lien en attente après une Comète qui a touché (`_pending_combo_link = "dash"`). */
 	bool bPendingDashLink = false;

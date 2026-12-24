@@ -124,6 +124,8 @@ struct BESTSLAYER_API FBSBrecheTickInput
 	bool bOnWall = false;
 	FVector Position = FVector(0, 0, 0);
 	FVector Velocity = FVector(0, 0, 0);
+	/** Place libre jusqu'à la cible dans l'axe du coup (m) ; négative = pas de cible, aucun pas imposé. */
+	float StepRoomM = -1.f;
 };
 
 enum class EBSBrecheEvent : uint8
@@ -302,6 +304,8 @@ public:
 	const FBSUltimateGauge& GetGauge() const { return Gauge; }
 	FBSUltimateGauge& GetGauge() { return Gauge; }
 	bool IsAttacking() const { return bAttacking; }
+	/** Un coup du combo peut partir à ce tick sans nouveau clic : la visée aimantée doit être à jour. */
+	bool WantsSwingAim() const { return bAttacking || bAttackBuffered || bCharging || Body.Reflex.IsHeld(EBSHeroAction::Attack); }
 	int32 ComboStep() const { return Step; }
 	int32 ComboWindowLeft() const { return Runner.ComboWindowLeft; }
 	const FBSAttackRunner& GetRunner() const { return Runner; }
@@ -422,6 +426,7 @@ private:
 	void SyncStats();
 
 	// Combo et remparts
+	EBSPressAnswer AttackAnswer(const FBSBrecheTickInput& In) const;
 	void RequestAttack(const FBSBrecheTickInput& In, FVector& V);
 	void StartSwing(const FBSBrecheTickInput& In);
 	void ProcessSwing(const FBSBrecheTickInput& In, FVector& V);
@@ -545,6 +550,8 @@ private:
 
 	// Mur d'acier
 	int32 HeldTicks = 0;
+	/** Coup coupé par la charge, à reprendre si elle est relâchée trop tôt (−1 = aucun). */
+	int32 ChargeLinkStep = -1;
 	bool bHoldEligible = false;
 	bool bCharging = false;
 	int32 ChargeTicks = 0;

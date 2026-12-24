@@ -163,6 +163,7 @@ struct BESTSLAYER_API FBSDemain9Config
 	int32 HitstopHitMs = 0;
 	int32 HitstopHeavyMs = 0;
 	int32 HitstopCritMs = 0;
+	int32 HitstopHeavyCritMs = 0;
 	int32 HitstopFinisherMs = 0;
 	int32 HitstopUltimateMs = 0;
 	float ShakeHit = 0.f;
