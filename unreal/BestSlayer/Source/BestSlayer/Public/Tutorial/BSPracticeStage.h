@@ -26,6 +26,8 @@ public:
 	ABSPracticeStage();
 	/** Arène en place et porte du Contremaître ; à donner avant Begin. */
 	void SetArena(const FBSArenaStage& InArena, AActor* InDoor);
+	/** Demi-côté jouable de l'arène en place (m) : ce que les boss et les apparitions ne dépassent pas. */
+	float GetHalfM() const;
 	virtual bool Begin(ABSTrainingController& InPlayer) override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;

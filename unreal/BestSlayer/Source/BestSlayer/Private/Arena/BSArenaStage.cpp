@@ -101,6 +101,7 @@ bool BSArenaStage::Describe(AActor* Actor, FBSArenaStage& Out)
 		Out.BossDoor = Court->GetBossDoor();
 		Out.BossExitM = Court->GetBossExitM();
 		FillLux = Court->GetCharacterFillLux();
+		Out.PlayHalfM = Court->GetPlayHalfCm() / 100.f;
 	}
 	else
 	{

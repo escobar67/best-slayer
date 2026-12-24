@@ -221,11 +221,7 @@ bool UBSMenuSubsystem::EnsureReady()
 		const UBSMatchFeed* Feed = LiveFeed();
 		const int32 FinalWave = Feed != nullptr && Feed->GetFinalWave() > 0 ? Feed->GetFinalWave() : 3;
 		FBSMenuAvailability Open = IsFullGame() ? BSMenuCatalog::FullGame(BSArenaStage::Known()) : BSMenuCatalog::ShortRun(FinalWave);
-		if (!BSPractice::Available(UE_BUILD_SHIPPING != 0)) 
-		{
-			Open.HiddenEntries.AddUnique(TEXT("practice"));
-			Open.HiddenEntries.AddUnique(TEXT("court")); // le duel d'essai de l'observatoire passe par l'Entraînement
-		}
+		if (!BSPractice::Available(UE_BUILD_SHIPPING != 0)) { BSMenuCatalog::HideTestEntries(Open); }
 		if (!OnOnlineRequest().IsBound()) { Open.HiddenEntries.AddUnique(TEXT("online")); }
 		bCatalogOk = bFiles && BSMenuCatalog::Build(Files, Open, Catalog, Errors);
 		for (const FString& Error : Errors)

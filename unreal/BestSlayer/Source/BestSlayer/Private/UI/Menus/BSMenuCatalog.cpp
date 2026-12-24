@@ -459,6 +459,12 @@ FBSMenuAvailability BSMenuCatalog::ShortRun(int32 FinalWave)
 	return A;
 }
 
+void BSMenuCatalog::HideTestEntries(FBSMenuAvailability& Open)
+{
+	Open.HiddenEntries.Add(TEXT("practice"));
+	Open.HiddenEntries.Add(TEXT("court"));
+}
+
 FBSMenuAvailability BSMenuCatalog::FullGame(const TArray<FString>& Maps)
 {
 	FBSMenuAvailability A;

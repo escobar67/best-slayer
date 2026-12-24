@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Porter l'arène Astres morts et les portes de vagues ») : **suites du contrôle AAA de la Cour** (E70, R60 à R65 ; `unreal/DECISIONS.md` A-01, A-31 à A-34) :
+  observatoire et Astrarique dans l'accueil, rosace à l'ouest et astronome colossal au sud, sol de jour usé, croissant de jour clair, horizon au sud de l'observatoire, braseros sans ombre,
+  contre-lumière des personnages à 7 lux la nuit, Entraînement borné à la taille de l'arène. 872/872 tests au cloud, `check-engine.sh` sans erreur. Relecteur neuf : 7/10 avant ses corrections.
+  **ATTEND LE PC** : relancer `unreal/tools/arena/cour/build_cour.py` (matières changées), contraste des ennemis la nuit, zones de danger sur le sol de jour, coût du décor.
 - 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **lisibilité du Débordement et écran de fin en scène** (V-55 à V-60 ; écarts U62, U64,
   U65, E60, H61, V60). Contour d'équipe (`BSPvpTeamOutline`, matériau `M_AaaTeamOutline` de `setup_aaa_materials.py`), auteur réel des mises à terre,
   duel à toute portée, vouvoiement, flèche du Fanal attaqué, arrivée du mini-boss à la couleur de l'envoyeur, scène de fin (`BSPvpEndShow` pur, `BSPvpEndStage`,

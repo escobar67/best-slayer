@@ -150,7 +150,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 
 ### Cour des Astres Morts et observatoire (fil de l'arène)
 
-- **A-01. Observatoire : une entrée de l'accueil, pas une arène de partie.** Comme dans Godot (`main_menu.gd`, « Cour des Astres Morts »), elle ouvre l'observatoire et l'Astrarique, sans vagues, par le mode Entraînement. Absente de la version publiée, comme lui. `-BSMap=astres_morts` marche toujours. (Corrigé le 24/12 : la première version disait à tort que Godot ne le proposait pas.)
+- **A-01. Observatoire : une entrée de l'accueil, pas une arène de partie.** Comme dans Godot (`main_menu.gd`, « Cour des Astres Morts »), elle ouvre l'observatoire et l'Astrarique, sans vagues, par le mode Entraînement. Écart voulu avec Godot, qui la garde aussi une fois exporté : elle est absente de la version publiée, car c'est un duel d'essai sans vagues ni récompenses. `-BSMap=astres_morts` marche toujours. (Corrigé le 24/12 : la première version disait à tort que Godot ne le proposait pas.)
 - **A-02. Ordre des arènes : Cour, Cour de jour, Radôme, Fonderie.** La Cour est l'arène par défaut de Godot.
 - **A-03. Points de porte de l'observatoire : les huit points intérieurs.** Ceux du bord tombent dans ses murs, plus proches.
 - **A-04. Pas de dalle gravée là où le relief couvre un point de porte.** Le point reste valable.
@@ -186,9 +186,9 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **A-28. Socles de l'observatoire au dessus sombre et sans rayons** : clairs et rayonnants, ils passaient pour une zone de danger.
 - **A-29. Eau des bassins où l'on voit le fond** : on y marche, ils ne doivent pas ressembler à des trous mortels.
 - **A-30. La « Nuit Néon » assombrit aussi le ciel de la Cour** et ses lumières d'appoint (`BSMatchNight`, repérés par étiquette).
-- **A-31. Un grand repère par côté de la Cour** : rosace à l'ouest, astronome colossal au sud, astrolabe au nord, porte de forge à l'est. L'ouest perd ses bannières. Décor seul, aucune collision.
+- **A-31. Un grand repère par côté de la Cour** : rosace à l'ouest, astronome colossal au sud, astrolabe au nord, porte de forge à l'est. Tentures propres à chaque façade : festons à l'ouest, bannières au sud, les deux à l'est. Décor seul, aucune collision.
 - **A-32. Braseros sans ombre portée**, comme Godot (`brazier_shadows` dans `arena_render_cour.json`).
-- **A-33. Contre-lumière des personnages à 7 lux la nuit** dans la Cour et l'observatoire, comme la Fonderie ; de jour, valeur commune. À juger en jeu.
+- **A-33. Contre-lumière des personnages à 7 lux la nuit** dans la Cour et l'observatoire (2 en commun, 12 à la Fonderie, dont le sol est plus noir) ; de jour, valeur commune. À juger en jeu.
 - **A-34. Sol de jour : grandes plages usées et coulées de pluie**, dont le bord suit les dalles. Jamais de tache ronde, qui passerait pour une zone de danger.
 
 ### Hub et forge

@@ -92,6 +92,12 @@ void ABSPracticeStage::SetArena(const FBSArenaStage& InArena, AActor* InDoor)
 	Door = InDoor;
 }
 
+float ABSPracticeStage::GetHalfM() const
+{
+	constexpr float Common = BSPracticeStageDetail::ArenaHalfM;
+	return Arena.PlayHalfM > 0.f ? FMath::Min(Common, Arena.PlayHalfM) : Common;
+}
+
 bool ABSPracticeStage::Begin(ABSTrainingController& InPlayer)
 {
 	if (!Super::Begin(InPlayer))
@@ -224,7 +230,7 @@ FVector ABSPracticeStage::FreePoint(float DistM, const TArray<FVector2D>& Avoid,
 	const FVector2D Me = BSWaveWorld::ToArena(HeroFeet(), GetActorLocation());
 	const float ViewDeg = Player.IsValid() ? static_cast<float>(Player->GetControlRotation().Yaw) : 0.f;
 	FVector2D Ahead = BSWaveWorld::ToArena(HeroFeet() + FRotator(0.f, ViewDeg, 0.f).Vector() * 100.0, GetActorLocation()) - Me;
-	constexpr float Edge = BSPracticeStageDetail::ArenaHalfM - 8.f;
+	const float Edge = GetHalfM() - 8.f;
 	if (bAway && Avoid.Num() > 0 && FVector2D::Distance(Me, Avoid[0]) > 0.1) { Ahead = (Me - Avoid[0]).GetSafeNormal(); }
 	const auto Clear = [&Avoid, AvoidM](const FVector2D& At)
 	{
@@ -350,7 +356,7 @@ void ABSPracticeStage::Summon(const FString& InBossId)
 	// Une graine par appel : les enchaînements changent d'un essai à l'autre, dans le même ordre à chaque lancement
 	Spawned->AISeed = NextSeed++;
 	Spawned->ArenaCenter = GetActorLocation();
-	Spawned->ArenaHalfSizeM = ArenaHalfM;
+	Spawned->ArenaHalfSizeM = GetHalfM();
 	Spawned->bFinalBoss = false;
 	Spawned->bAllowPhaseTimer = false;
 	const UGameInstance* Game = GetGameInstance();
@@ -423,7 +429,7 @@ void ABSPracticeStage::HandleAdds(ABSBossBase* Caller, FName Type, const TArray<
 	const FVector2D Me = BSWaveWorld::ToArena(HeroFeet(), GetActorLocation());
 	for (const FVector& Point : Points)
 	{
-		FVector2D At = BSPractice::AddPoint(BSWaveWorld::ToArena(Point, GetActorLocation()), Me, AddClearM, ArenaHalfM - 2.f);
+		FVector2D At = BSPractice::AddPoint(BSWaveWorld::ToArena(Point, GetActorLocation()), Me, AddClearM, GetHalfM() - 2.f);
 		TArray<FVector2D> Taken;
 		for (const FAdd& Before : Adds) { Taken.Add(Before.Order.At); }
 		const bool bTaken = Taken.ContainsByPredicate([&At](const FVector2D& Other) { return FVector2D::Distance(At, Other) < AddApartM; });

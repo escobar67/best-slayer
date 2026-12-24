@@ -571,12 +571,12 @@ namespace BSCourCourtImpl
 			// tentures, statues, candélabres, garde-corps
 			if (!B.bPortal)
 			{
-				// l'ouest n'a plus de tentures : ses festons et sa rosace le distinguent du sud
+				// bannières seules au sud, festons seuls à l'ouest, les deux à l'est : chaque façade se reconnaît sans son couronnement
 				if ((i + NameLength) % 3 == 0 && SideIndex != 1)
 				{
 					Banner(M, G, FVector(X, Upper - 0.6, GalleryIn - 0.1), 2.2, 5.2);
 				}
-				else if ((i + NameLength) % 3 == 1)
+				else if ((i + NameLength) % 3 == 1 && !bSouth)
 				{
 					Swag(M, G, FVector(X, Spring + 0.3, GalleryIn - 0.12), W - 0.8, 1.6);
 				}
@@ -611,6 +611,15 @@ namespace BSCourCourtImpl
 			{
 				M.ArchRoll(EMat::Pale, Hi, Ru + 0.02, Ru * 0.22, -0.3, 0.07);
 				M.ArchWall(EMat::Pale, Hi, Ru + 0.38, 0.22, W * 0.5, 4.0, 0.8, 0.5);
+				for (const int32 S : {-1, 1})   // la tranche du mur se voit là où la travée voisine est tombée
+				{
+					const int32 Next = i + S;
+					if (Next < 0 || Next >= N || Bays[static_cast<size_t>(Next)].Upper != ECourUpper::Whole)
+					{
+						const double E = S * W * 0.5;
+						M.Quad(EMat::Pale, Hi.At(E, 0, -0.4), Hi.At(E, 0, 0.4), Hi.At(E, 4.0, 0.4), Hi.At(E, 4.0, -0.4), Hi.X * static_cast<double>(S), 0.42);
+					}
+				}
 			}
 		}
 
