@@ -5272,6 +5272,12 @@
 - S33 : l'accueil partage le monde de la partie ; l'ambiance et la réverbération de l'arène attendent que la partie commence (`FBSAudioRules::ArenaSounds`, `UBSAudioSubsystem::SoundArena`).
 - ATTEND LE PC : relancer `import_audio.py` ; à l'accueil, seule la musique du menu ; au départ de la partie, la Fonderie monte en fondu.
 
-## 2026-12-24 (nuit) — Unreal : combat, héros, visée, événements et boss adaptatif comparés à Godot (claude/nuit-1224-combat-golden → claude/project-thread-4xk2a2-cloud) [En cours, Claude]
+## 2026-12-24 (nuit) — Unreal : combat, héros, visée, événements et boss adaptatif comparés à Godot (claude/nuit-1224-combat-golden → claude/project-thread-4xk2a2-cloud) [Fait, non fusionnée, JAMAIS compilée sur PC]
 
-Même méthode que la PR 498 : le jeu Godot calcule (combat_math, ultimate_gauge, aim_rules, aim_assist_rules, event_rules, boss_adaptive) sur les vrais JSON, le C++ doit retrouver les mêmes nombres. Fichiers neufs seulement (Private/Tests/Golden/, module cloud combat_golden).
+Même méthode que la PR 498 : le jeu Godot calcule sur les vrais JSON, le C++ doit retrouver les mêmes nombres.
+- Générateur : `unreal/tools/cloud-tests/modules/combat_golden.golden.gd`, lancé par `godot --headless --path . unreal/tools/cloud-tests/modules/combat_golden.tscn` ; écrit `Private/Tests/Golden/BSCombatGolden.h` (963 cas).
+- Couvert : combat_math (dégâts F1, chaîne, durées d'attaque, recul, interruption, micro-pause), stat_formulas (armure, PV effectifs, dégâts attendus, PV max), jauge d'ultime des 4 héros (gains, tags, dégâts subis, consommer, remettre), visée (angles, direction, aide manette : choix de cible, ralenti, attraction, erreur), événements (fenêtres, autel, marchand, convoi, faille, 60 tirages par graine), boss adaptatifs (habitudes, oubli, profils, poids du Contremaître).
+- Tests `BestSlayer.CombatGolden.*` (4) ; cloud : `bash unreal/tools/cloud-tests/run.sh combat_golden`.
+- **Vrai écart trouvé et corrigé** : `BSCombatMath::ResolveDamage` calculait en float 32 bits ; aux arrondis pile sur ,5 il donnait 1 de moins que Godot (12,5 × crit 1,8 = 22 au lieu de 23 ; 7 × 0,75 × armure 50 = 3 au lieu de 4). Calcul et paramètres passés en double (appelants inchangés, float → double implicite). Seule modification hors fichiers neufs, avec `FMath::RoundToDouble` ajouté au faux CoreMinimal du cloud (fonction réelle d'UE).
+- Vérifié : combat_golden 4/4 ; test vu en échec avec 3 valeurs falsifiées (1/4) puis restauré ; tous les modules cloud 848/848 ; check-engine 465 .cpp à 0 erreur.
+- Reste sur PC : compiler (MSVC), lancer `Automation RunTests BestSlayer.CombatGolden`.

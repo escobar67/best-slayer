@@ -1,0 +1,19 @@
+# Module combat_golden (BestSlayer.CombatGolden.*) : combat, stats, jauges d'ultime, visée, événements et boss adaptatifs
+# comparés au VRAI jeu Godot. Références : Private/Tests/Golden/BSCombatGolden.h, régénéré par
+#   godot --headless --path . unreal/tools/cloud-tests/modules/combat_golden.tscn
+# Données : fixtures des modules match (events.json, bosses.json).
+Private/Combat/BSCombatMath.cpp
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Hero/Common/BSUltimateGauge.cpp
+Private/Hero/Control/BSHeroAimRules.cpp
+Private/Progression/BSGameRng.cpp
+Private/Progression/BSItemCatalog.cpp
+Private/Progression/BSWallet.cpp
+Private/Progression/BSStatTools.cpp
+Private/Match/BSMatchRules.cpp
+Private/Match/BSMatchState.cpp
+Private/Match/BSMatchEvents.cpp
+Private/Bosses/BSBossAdaptive.cpp
+Private/Bosses/BSBossLogic.cpp
+Private/Tests/Golden/BSCombatGoldenTest.cpp
