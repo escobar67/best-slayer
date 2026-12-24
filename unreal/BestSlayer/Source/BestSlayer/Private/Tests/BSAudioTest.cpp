@@ -564,6 +564,7 @@ BS_TEST(FBSMusicPhaseBreakTest, "BestSlayer.Audio.Musique.NouvellePhaseEtPauseRe
 	const FBSMusicThemeState& Boss = Mix.Theme(Mix.Find(TEXT("boss_contremaitre")));
 	BS_NEAR("batterie pleine au combat", Boss.Vol[1], 1.f, 1e-3);
 	const float Bar = 4.f * 60.f / 113.f;
+	float ReturnAt = 0.f;
 	const auto CutThenBack = [&](int32 HeldFrames)
 	{
 		float Low = 1.f, BackAt = -1.f, LastPos = 0.f;
@@ -572,13 +573,15 @@ BS_TEST(FBSMusicPhaseBreakTest, "BestSlayer.Audio.Musique.NouvellePhaseEtPauseRe
 			if (K == HeldFrames) { Now.bPaused = false; }
 			BSMusicTestKit::Step(M, Mix, Scenes, Now, TEXT("boss_contremaitre"));
 			Low = FMath::Min(Low, Boss.Vol[1]);
-			if (BackAt < 0.f && K > 60 && Boss.Vol[1] > 0.3f && Low < 0.1f) { BackAt = Boss.PositionS; LastPos = std::fmod(BackAt, Bar); }
+			if (BackAt < 0.f && K > 60 && Boss.Vol[1] > 0.3f && Low < 0.1f) { BackAt = ReturnAt = Boss.PositionS; LastPos = std::fmod(BackAt, Bar); }
 		}
 		BS_TRUE("la batterie se tait", Low < 0.01f);
 		BS_TRUE("elle revient d'un coup sur la barre (moins de 0,06 s après)", BackAt > 0.f && (LastPos < 0.06f || Bar - LastPos < 0.02f));
 	};
 	Now.BossPhase = 2;
+	const float CutAt = Boss.PositionS;
 	CutThenBack(-1);       // nouvelle phase
+	BS_TRUE("trou d'une mesure et 1,2 s au plus", ReturnAt - CutAt >= 1.2f && ReturnAt - CutAt <= 1.2f + Bar + 0.06f);
 	Now.bPaused = true;
 	CutThenBack(90);       // pause des cartes
 	// Soin du boss puis nouvelle descente : pas de motif rejoué pour une phase déjà vue
@@ -592,6 +595,98 @@ BS_TEST(FBSMusicPhaseBreakTest, "BestSlayer.Audio.Musique.NouvellePhaseEtPauseRe
 	Now.BossPhase = 4;
 	const FBSMusicScene End = Scenes.Tick(M, Now, 0.016f);
 	BS_TRUE("fin de partie : tout de suite, sans motif de phase", End.bNow && End.Sting.IsEmpty() && !End.bBreak);
+	BS_PASS;
+}
+
+// Arrêt sur image : le monde ralentit à 4 %, la carte son non. L'horloge de la musique suit le temps réel
+BS_TEST(FBSMusicRealClockTest, "BestSlayer.Audio.Musique.ArretSurImageNeDecalePasLaMusique")
+{
+	const FBSMusicConfig& M = BSAudioTestData::Config().Music;
+	FBSMusicMixer Mix;
+	BSMusicTestKit::Start(M, Mix);
+	const float From = Mix.Theme(Mix.Find(TEXT("arena"))).PositionS;
+	FBSMusicClock RealClock;
+	double Real = 50.0;
+	float World = 0.f;
+	BS_NEAR("première image : pas de saut", RealClock.Step(Real), 0.f, 1e-6);
+	for (int32 K = 0; K < 18; ++K)   // 180 ms
+	{
+		Real += 0.01;
+		World += 0.01f * 0.04f;
+		Mix.Tick(M, RealClock.Step(Real), 0.f, 0.f);
+	}
+	BS_NEAR("la musique a avancé de 180 ms", Mix.Theme(Mix.Find(TEXT("arena"))).PositionS - From, 0.18f, 1e-3);
+	BS_TRUE("le monde, de 7 ms seulement", World < 0.008f);
+	BS_NEAR("nouveau monde : l'horloge ne recule pas", RealClock.Step(1.0), 0.f, 1e-6);
+	FBSMusicStings Stings;
+	Stings.Push(TEXT("phase"), 0.1f);
+	Stings.Push(TEXT("ultime"), 0.05f);
+	BS_TRUE("rien avant l'heure", Stings.Tick(0.04f).IsEmpty());
+	BS_TRUE("le plus proche d'abord", Stings.Tick(0.02f) == FString(TEXT("ultime")));
+	BS_TRUE("l'autre n'est pas perdu", Stings.Tick(0.05f) == FString(TEXT("phase")) && Stings.Tick(1.f).IsEmpty());
+	BS_PASS;
+}
+
+BS_TEST(FBSMusicEndSilenceTest, "BestSlayer.Audio.Musique.FinDePartieEteintLAncienTheme")
+{
+	const FBSMusicConfig& M = BSAudioTestData::Config().Music;
+	FBSMusicMixer Mix;
+	FBSMusicScenes Scenes;
+	BSMusicTestKit::Start(M, Mix);
+	Mix.AddTheme(M.EndVictory, EBSMusicMode::Single, 16.f, false);
+	FBSMusicMoment Now;
+	Now.bOver = true;
+	float GoneAt = -1.f, WonAt = -1.f;
+	for (int32 K = 1; K <= 120; ++K)
+	{
+		BSMusicTestKit::Step(M, Mix, Scenes, Now, *M.EndVictory);
+		const FBSMusicThemeState& Old = Mix.Theme(Mix.Find(TEXT("arena")));
+		if (GoneAt < 0.f && Old.Vol[0] <= 0.001f && Old.Vol[1] <= 0.001f && Old.Vol[2] <= 0.001f) { GoneAt = K / 60.f; }
+		if (WonAt < 0.f && Mix.Theme(Mix.Find(M.EndVictory)).Vol[0] >= 0.999f) { WonAt = K / 60.f; }
+	}
+	BS_TRUE("l'ancien thème est muet dans la coupure (1,2 s avant)", GoneAt > 0.f && GoneAt < M.Score.CutFadeS + 0.05f);
+	BS_TRUE("il est arrêté", !Mix.Theme(Mix.Find(TEXT("arena"))).bPlaying);
+	BS_TRUE("la victoire garde son attaque", WonAt > 0.f && WonAt < 0.1f);
+	BS_PASS;
+}
+
+BS_TEST(FBSMusicPausedEntryTest, "BestSlayer.Audio.Musique.PausePendantLArriveeDuBoss")
+{
+	const FBSMusicConfig& M = BSAudioTestData::Config().Music;
+	FBSMusicMixer Mix;
+	FBSMusicScenes Scenes;
+	BSMusicTestKit::Start(M, Mix);
+	FBSMusicMoment Now;
+	Now.BossId = TEXT("contremaitre");
+	BSMusicTestKit::Step(M, Mix, Scenes, Now, TEXT("boss_contremaitre"));
+	Now.bPaused = true;
+	const float Hold = M.Score.BossHoldS.Get(TEXT("contremaitre"));
+	for (int32 K = 0; K < static_cast<int32>((Hold + 0.2f) * 60.f); ++K) { BSMusicTestKit::Step(M, Mix, Scenes, Now, TEXT("boss_contremaitre")); }
+	const FBSMusicThemeState& Boss = Mix.Theme(Mix.Find(TEXT("boss_contremaitre")));
+	BS_TRUE("le thème suit son motif, même en pause", Boss.bPlaying && Boss.Vol[0] > 0.4f);
+	BS_NEAR("au niveau de la pause : sans batterie", Boss.Vol[1], M.Score.Break[1], 1e-3);
+	BS_PASS;
+}
+
+// Jumeaux : même nom, deux vies. Le second n'arrive pas une deuxième fois, et ses phases comptent
+BS_TEST(FBSMusicTwinTest, "BestSlayer.Audio.Musique.BossJumeauxSuivisParActeur")
+{
+	const FBSMusicConfig& M = BSAudioTestData::Config().Music;
+	FBSMusicScenes Scenes;
+	FBSMusicMoment Now;
+	Now.BossId = TEXT("contremaitre");
+	Now.BossKey = 7;
+	Scenes.Tick(M, Now, 0.016f);
+	for (int32 K = 0; K < 300; ++K) { Scenes.Tick(M, Now, 0.016f); }
+	Now.BossPhase = 3;
+	const FBSMusicScene Third = Scenes.Tick(M, Now, 0.016f);
+	BS_TRUE("premier jumeau : motif de phase, sur le temps", !Third.Sting.IsEmpty() && Third.bStingOnBeat);
+	Now.BossKey = 8;
+	Now.BossPhase = 1;
+	const FBSMusicScene Next = Scenes.Tick(M, Now, 0.016f);
+	BS_TRUE("le second prend la suite sans nouvelle arrivée", Next.Sting.IsEmpty() && !Next.bHold);
+	Now.BossPhase = 2;
+	BS_TRUE("sa phase 2 sonne (muette avant : phase déjà vue)", Scenes.Tick(M, Now, 0.016f).Sting == FString(TEXT("mus_phase_contremaitre")));
 	BS_PASS;
 }
 

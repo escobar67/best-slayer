@@ -202,7 +202,8 @@ void UBSAudioSubsystem::Tick(float DeltaTime)
 	TickVoices(DeltaTime);
 	TickPresence(DeltaTime);
 	TickHums(DeltaTime);
-	TickMusic(DeltaTime);
+	// Temps réel : l'arrêt sur image et le ralenti ne freinent pas la lecture des pistes
+	TickMusic(TickWorld != nullptr ? MusicClock.Step(TickWorld->GetRealTimeSeconds()) : DeltaTime);
 	TickHeart(DeltaTime);
 }
 
@@ -1102,6 +1103,7 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 		if (Boss != nullptr)
 		{
 			Moment.BossId = Boss->BossId.ToString();
+			Moment.BossKey = Boss->GetUniqueID();
 			int32 PhaseCount = 1;
 			FBSMusicModel::BossPhaseOf(Boss->GetHealth() / FMath::Max(Boss->GetMaxHealth(), 1.f), Boss->GetBossData().PhaseThresholds,
 				Moment.BossPhase, PhaseCount);
@@ -1174,7 +1176,7 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 				if (CurrentBoss.Get() != Boss)
 				{
 					CurrentBoss = Boss;
-					BossSeenAt = Clock;
+					BossSeenAt = MusicBossId == Boss->BossId.ToString() ? BossSeenAt : Clock;
 				}
 				const FBSBossData Data = Boss->GetBossData();
 				int32 BossPhase = 1;
@@ -1183,15 +1185,17 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 					BossPhase, PhaseCount);
 				FBSMusicModel::BossLayers(M, Clock - BossSeenAt < Data.IntroTime, BossPhase, PhaseCount, bHeroDead, Layers);
 				Moment.BossId = Boss->BossId.ToString();
+				Moment.BossKey = Boss->GetUniqueID();
 				Moment.BossPhase = BossPhase;
 			}
 		}
 	}
 	Moment.bOver = F != nullptr && (F->IsOver() || (F->HasDuel() && F->GetDuel().bOver));
+	MusicBossId = Moment.BossId;
 	const FBSMusicScene Scene = Scenes.Tick(M, Moment, Dt);
 	if (!Scene.Sting.IsEmpty())
 	{
-		PlayResolved(Scene.Sting, false, FVector::ZeroVector);
+		Stings.Push(Scene.Sting, Scene.bStingOnBeat ? SecondsToBeat(1.f) : 0.f);
 	}
 	EnsureTheme(Theme);   // chargé pendant le motif : pas d'à-coup à son premier temps
 	const FString Playable = Scene.bHold ? FString() : Mixer.PlayableTheme(Theme);
@@ -1206,10 +1210,10 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 	}
 	Mixer.SetMoment(Scene.bNow, Scene.FadeS);
 	Mixer.Request(M, Playable, Layers);
-	if (!PendingSting.IsEmpty() && (PendingStingS -= Dt) <= 0.f)
+	const FString Due = Stings.Tick(Dt);
+	if (!Due.IsEmpty())
 	{
-		PlayResolved(PendingSting, false, FVector::ZeroVector);
-		PendingSting.Reset();
+		PlayResolved(Due, false, FVector::ZeroVector);
 	}
 	Mixer.Tick(M, Dt, Voices.DuckDb(NowMs(), Config.DuckDb), FBSAudioRules::BusTrimDb(Config, TEXT("Musique")));
 	ApplyMusicCommands();
@@ -1224,12 +1228,16 @@ void UBSAudioSubsystem::UltimateReady(const FString& Fallback)
 		PlayResolved(Fallback, false, FVector::ZeroVector);
 		return;
 	}
+	Stings.Push(Sting, SecondsToBeat(2.f));
+}
+
+float UBSAudioSubsystem::SecondsToBeat(float PerBeat) const
+{
 	float Bpm = 0.f;
 	int32 Beats = 0;
-	FBSMusicModel::TempoOf(M, Mixer.AppliedTheme(), Bpm, Beats);
+	FBSMusicModel::TempoOf(Config.Music, Mixer.AppliedTheme(), Bpm, Beats);
 	const int32 Index = Mixer.Find(Mixer.AppliedTheme());
-	PendingSting = Sting;
-	PendingStingS = Index >= 0 ? FBSMusicModel::SecondsToNextBar(Mixer.Theme(Index).PositionS, Bpm * 2.f, 1) : 0.f;
+	return Index >= 0 ? FBSMusicModel::SecondsToNextBar(Mixer.Theme(Index).PositionS, Bpm * PerBeat, 1) : 0.f;
 }
 
 void UBSAudioSubsystem::ApplyMusicCommands()

@@ -187,7 +187,10 @@ private:
 	void StopVoice(int32 Index);
 
 	// Musique
+	/** Dt réel, non ralenti (MusicClock). */
 	void TickMusic(float Dt);
+	/** Attente (s) jusqu'au temps suivant du thème entendu ; PerBeat = 2 : jusqu'à la croche. */
+	float SecondsToBeat(float PerBeat) const;
 	void EnsureTheme(const FString& Theme, bool bLoop = true);
 	void ApplyMusicCommands();
 	void PollBosses();
@@ -210,8 +213,8 @@ private:
 	FBSMusicMixer Mixer;
 	FBSMusicScenes Scenes;
 	/** Motif court qui attend la prochaine croche. */
-	FString PendingSting;
-	float PendingStingS = 0.f;
+	FBSMusicStings Stings;
+	FBSMusicClock MusicClock;
 	FRandomStream Cosmetic;
 	TArray<FString> ResolvedScratch;
 	/** Recul des sons en cours de lancement (dB, FAside). */
@@ -278,6 +281,8 @@ private:
 	TArray<uint8> BossLastState;
 	TWeakObjectPtr<ABSBossBase> CurrentBoss;
 	double BossSeenAt = 0.0;
+	/** Nom du boss suivi à l'image d'avant : un jumeau qui prend la suite ne rejoue pas l'entrée. */
+	FString MusicBossId;
 	float HeroHpRatio = 1.f;
 	bool bHeroDead = false;
 	float Intensity = 0.f;

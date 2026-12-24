@@ -210,7 +210,7 @@ void FBSMusicMixer::Tick(const FBSMusicConfig& Cfg, float Dt, float DuckDbNow, f
 		bool bAudible = false;
 		T.bEntering = T.bEntering && bApplied;
 		float FadeS = bApplied ? (T.bEntering && Cfg.Score.EnterFadeS > 0.f ? Cfg.Score.EnterFadeS : -1.f) : Cfg.ThemeFadeS;
-		if (MomentFadeS > 0.f)
+		if (MomentFadeS > 0.f && !T.bEntering)   // un thème qui entre garde son attaque
 		{
 			FadeS = MomentFadeS;
 		}

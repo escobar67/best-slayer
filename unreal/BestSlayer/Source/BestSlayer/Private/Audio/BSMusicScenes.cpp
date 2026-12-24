@@ -1,5 +1,39 @@
 #include "Audio/BSMusicScenes.h"
 
+float FBSMusicClock::Step(double RealNow)
+{
+	const double Dt = Last >= 0.0 ? RealNow - Last : 0.0;
+	Last = RealNow;
+	return static_cast<float>(FMath::Max(Dt, 0.0));
+}
+
+void FBSMusicStings::Push(const FString& Sting, float WaitS)
+{
+	Names.Add(Sting);
+	Waits.Add(WaitS);
+}
+
+FString FBSMusicStings::Tick(float Dt)
+{
+	int32 Due = -1;
+	for (int32 I = 0; I < Waits.Num(); ++I)
+	{
+		Waits[I] -= Dt;
+		if (Due < 0 && Waits[I] <= 0.f)
+		{
+			Due = I;
+		}
+	}
+	if (Due < 0)
+	{
+		return FString();
+	}
+	const FString Out = Names[Due];
+	Names.RemoveAt(Due);
+	Waits.RemoveAt(Due);
+	return Out;
+}
+
 FBSMusicScene FBSMusicScenes::Tick(const FBSMusicConfig& Cfg, const FBSMusicMoment& Now, float Dt)
 {
 	FBSMusicScene Out;
@@ -8,14 +42,13 @@ FBSMusicScene FBSMusicScenes::Tick(const FBSMusicConfig& Cfg, const FBSMusicMome
 	{
 		return Out;
 	}
-	if (!Now.bPaused)
-	{
-		HoldLeft = FMath::Max(HoldLeft - Dt, 0.f);
-		BreakLeft = FMath::Max(BreakLeft - Dt, 0.f);
-	}
+	// Aussi en pause : le motif continue de sonner, le thème doit prendre sa suite (au niveau de la pause)
+	HoldLeft = FMath::Max(HoldLeft - Dt, 0.f);
+	BreakLeft = FMath::Max(BreakLeft - Dt, 0.f);
 	if (Now.BossId != BossId)
 	{
 		BossId = Now.BossId;
+		BossKey = Now.BossKey;
 		BossPhase = Now.BossPhase;
 		HoldLeft = 0.f;
 		BreakLeft = 0.f;
@@ -27,6 +60,12 @@ FBSMusicScene FBSMusicScenes::Tick(const FBSMusicConfig& Cfg, const FBSMusicMome
 			Out.Sting = FString(TEXT("mus_boss_")) + BossId;
 		}
 	}
+	else if (Now.BossKey != BossKey)
+	{
+		// Le jumeau prend la suite : même thème, pas de nouvelle arrivée, mais ses phases à lui
+		BossKey = Now.BossKey;
+		BossPhase = Now.BossPhase;
+	}
 	else if (!BossId.IsEmpty() && Now.BossPhase > BossPhase)
 	{
 		BossPhase = Now.BossPhase;
@@ -34,10 +73,9 @@ FBSMusicScene FBSMusicScenes::Tick(const FBSMusicConfig& Cfg, const FBSMusicMome
 		{
 			BreakLeft = Score.PhaseBreakS;
 			Out.Sting = FString(TEXT("mus_phase_")) + BossId;
+			Out.bStingOnBeat = true;
 		}
 	}
-	const bool bEnds = Now.bOver && !bWasOver;
-	bWasOver = Now.bOver;
 	if (Now.bOver)
 	{
 		HoldLeft = BreakLeft = 0.f;
@@ -45,7 +83,7 @@ FBSMusicScene FBSMusicScenes::Tick(const FBSMusicConfig& Cfg, const FBSMusicMome
 	}
 	Out.bHold = HoldLeft > 0.f;
 	Out.bBreak = BreakLeft > 0.f;
-	if (Out.bHold || Out.bBreak || bEnds || Now.bPaused)
+	if (Out.bHold || Out.bBreak || Now.bOver || Now.bPaused)
 	{
 		Out.bNow = true;
 		Out.FadeS = Score.CutFadeS;
