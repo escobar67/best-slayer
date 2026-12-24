@@ -381,7 +381,7 @@ void FBSRecyclerShow::DrawBlur(ABSGrandRecycleur& Boss, float Rpm)
 	TArray<BSArrivalFx::FSawDisc> Discs;
 	for (const FSaw& Saw : Saws)
 	{
-		const FTransform Bone = Boss.GetMesh()->GetBoneTransform(Saw.Spin.Bone);
+		const FTransform Bone = Boss.GetMesh()->GetSocketTransform(Saw.Spin.Bone);
 		const float Size = static_cast<float>(ShowCm * Bone.GetScale3D().GetAbsMax());
 		BSArrivalFx::FSawDisc Disc;
 		Disc.Center = Bone.TransformPosition(Saw.Spin.Center);
@@ -420,7 +420,7 @@ void FBSRecyclerShow::Silence(UObject* Context)
 bool FBSRecyclerShow::SawEdge(const ABSGrandRecycleur& Boss, const FSaw& Saw, FVector& OutAt, FVector& OutAlong) const
 {
 	const USkeletalMeshComponent* Mesh = Boss.GetMesh();
-	const FTransform Bone = Mesh->GetBoneTransform(Saw.Spin.Bone);
+	const FTransform Bone = Mesh->GetSocketTransform(Saw.Spin.Bone);
 	const FVector Center = Bone.TransformPosition(Saw.Spin.Center);
 	const FVector Axis = Bone.TransformVectorNoScale(Saw.Spin.Axis).GetSafeNormal();
 	// Bord extérieur bas de la lame : là où elle racle l'épaule, bien visible de face

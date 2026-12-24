@@ -723,7 +723,7 @@ void ABSBossBase::UpdateShockwaves(float Dt)
 			BP_OnShockwave(W.Id, W.Feel, W.Center, BSUnits::Meters(W.R0), BSUnits::Meters(W.R1), W.Dur, BSUnits::Meters(W.Width),
 				BSUnits::Meters(W.Jump * 0.9f));
 			ABSVfxWorld::Shockwave(this, W.Id, W.Center, BSUnits::Meters(W.R0), BSUnits::Meters(W.R1), W.Dur, BSUnits::Meters(W.Width),
-				BSUnits::Meters(W.Jump * 0.9f));
+				BSUnits::Meters(W.Jump * 0.9f), W.Feel);
 			if (UBSAudioSubsystem::ShockwaveSounds(this, W.Feel))
 			{
 				ABSVfxWorld::BossFeel(this, W.Feel, W.Center);   // `boss_base.gd` : ressenti de l'onde à son départ

@@ -7,6 +7,7 @@
 #include "PvP/BSPvpLobby.h"
 #include "PvP/BSPvpMatch.h"
 #include "Waves/BSWaveTables.h"
+#include "Waves/BSWaveWorld.h"
 #include "BSPvpDirector.generated.h"
 
 class ABSBossBase;
@@ -15,7 +16,6 @@ class ABSPvpArena;
 class ABSPvpFanal;
 class ABSPvpGift;
 class ACharacter;
-class FBSWaveWorldGround;
 class UBSMatchHeroRig;
 class UBSProgressionSubsystem;
 class UBSPvpHeroTag;

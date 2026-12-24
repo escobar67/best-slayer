@@ -205,6 +205,11 @@ bay *= 0.55 + 0.9 * N.Fbm(p * 2.1 + s * 1.1);
 bay *= 1.0 - 0.75 * smoothstep(0.55, 0.92, Progress);
 float gnaw = smoothstep(0.0, 1.0, (edge - 0.75 * smoothstep(0.35, 0.65, torn) - 0.8 * notch * smoothstep(0.25, 0.6, torn) - bay) / 0.22) * inside;
 float scorch = inside * (1.0 - smoothstep(0.05, 0.35 + 0.7 * torn, edge)) * smoothstep(0.30, 0.60, torn);
+// Le sol éclate en éventail depuis le point d'impact : des quartiers de dalle de force inégale, donc ni disque plein ni anneau
+float shatter = (1.0 - corridor) * (1.0 - slick);
+float2 fan = way * 1.9 + p * 0.22 + s * 1.3;
+float quarter = lerp(1.0, lerp(0.16 + 0.84 * smoothstep(0.42, 0.50, N.Plate(fan)), 1.0, 0.6 * smoothstep(0.70, 0.98, Progress)), shatter);
+float seam = shatter * (1.0 - smoothstep(0.015, 0.05 + 0.10 * torn, N.Crack(fan))) * smoothstep(0.25, 0.9, r) * inside;
 float live = step(0.999, Progress);
 float grain = smoothstep(0.24, 0.76, N.Fbm(p * 0.9 + s * 2.3));
 float fill = 0.0;
@@ -227,7 +232,9 @@ else
     fill = gnaw * smoothstep(grain - 0.02, grain + 0.16, take);
     front = 0.55 * inside * smoothstep(grain - 0.02, grain + 0.10, take) * (1.0 - smoothstep(grain + 0.10, grain + 0.34, take)) * step(0.01, Progress) * smoothstep(0.42, 0.66, torn);
 }
-fill = max(fill, gnaw * live);
+fill = max(fill, gnaw * live) * quarter;
+halo *= quarter;
+brink *= 0.35 + 0.65 * quarter;
 // Matière : 0 braises, 1 bulles d'acide, 2 nappes d'énergie
 float body = 0.0;
 if (Pattern < 0.5)
@@ -258,7 +265,7 @@ else
     float2 w = float2(N.Fbm(p * 0.8 + s + T * 0.35), N.Fbm(p * 0.8 - s - T * 0.28));
     body = smoothstep(0.46, 0.72, N.Fbm(p * 0.7 + w * 3.2));
 }
-body *= gnaw * (0.12 + 0.88 * fill);
+body = body * gnaw * (0.12 + 0.88 * fill) + 0.9 * seam * (0.25 + 0.75 * smoothstep(0.0, 0.5, Progress)) * (0.3 + 0.7 * smoothstep(0.35, 0.65, torn));
 // Fin : éclat, puis elle se consume par plaques, un liseré de braise sur le bord brûlé
 float keep = 1.0;
 float ember = 0.0;
@@ -282,8 +289,12 @@ float ground = smoothstep(0.5, 0.8, abs(facing.z) / max(length(facing), 0.000001
 ZONE_LIGHT = ZONE_SHAPE + r"""
 float light = 0.006 * inside + 0.024 * fill * smoothstep(0.25, 0.75, N.Fbm(p * 0.7 + s * 1.9)) + 0.26 * body + 1.4 * rim + 0.20 * halo + 0.55 * front + 0.22 * chevron
     + 0.01 * live * gnaw + Pulse * (0.035 * gnaw + 0.30 * body + 1.2 * rim + 0.25 * halo) + 0.8 * ember + 0.42 * flash + 0.85 * shore + 0.55 * brink;
+// Bientôt, puis maintenant : la surface retient son souffle juste avant le coup (le bord reste allumé), puis s'embrase d'un seul bloc
+float hush = smoothstep(0.76, 0.84, Progress) * (1.0 - smoothstep(0.88, 0.93, Progress));
+float surge = smoothstep(0.90, 0.96, Progress) * (1.0 - live);
+light = light * (1.0 - 0.62 * hush) + 0.5 * hush * brink + surge * (0.10 * fill + 0.45 * body + 0.6 * brink);
 // Le cœur blanchit un peu : vif, sans aplat
-float white = 0.22 * saturate(rim * 0.6 + front * 0.4 + body * 0.2 + 0.5 * flash);
+float white = 0.22 * saturate(rim * 0.6 + front * 0.4 + body * 0.2 + 0.5 * flash + 0.5 * surge * body);
 return lerp(Color, float3(1.0, 1.0, 1.0) * max(Color.x, max(Color.y, Color.z)), white) * Glow * light * keep * ground;
 """
 

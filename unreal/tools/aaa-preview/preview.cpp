@@ -589,9 +589,20 @@ int main(int Argc, char** Argv)
 			}
 			if (std::fabs(T - .64f) <= Dt * .5f) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Metal, Spots[0] + FVector(0, 0, 95), 1.9f, Teal, 3); S.Flip.Play(TEXT("death"), Spots[0] + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Metal, Teal), 1.f, 1.05f); }
 			S.Zones.clear(); S.Zones.push_back(Zone(0, FVector(420, 60, 0), 260, 260, 0, Red, std::min(T / .95f, 1.f), 0, 37)); }},
-		{"mort_ennemi", {.04f, .12f, .25f, .45f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Flesh, Foe + FVector(0, 0, 95), 1.9f, Teal, 3); S.Flip.Play(TEXT("death"), Foe + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Flesh, Teal), 1.f, 1.05f); } }, HitEye, HitAim},
+		{"mort_ennemi", {.04f, .12f, .25f, .45f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Flesh, Foe + FVector(0, 0, 95), 1.9f, Teal, 3, FVector(.75, .65, 0)); S.Flip.Play(TEXT("death"), Foe + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Flesh, Teal), 1.f, 1.05f); } }, HitEye, HitAim},
 		{"explosion_petard", {.04f, .12f, .25f, .5f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { const FVector At(420, 0, 60); BSVfxRecipes::PetardExplosion(S.Sim, C, At, 0.f, 250.f); S.Flip.Play(TEXT("explosion"), At, Up, FlipCfg.ExplosionColor, 1.f, 250.f / FlipCfg.ExplosionRef); S.Air.Play(TEXT("petard"), At, 250.f, C.Stone); } }},
-		{"elements_feu_foudre_faille", {.03f, .08f, .16f, .3f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { S.Flip.Play(TEXT("elem_feu"), FVector(250, -230, 110), Fw, BSVfxMath::HexToLinear(Feedback.TextOr(TEXT("sparks.colors.feu"), FString()), Teal)); S.Flip.Play(TEXT("elem_foudre"), FVector(250, 0, 110), Fw, BSVfxMath::HexToLinear(Feedback.TextOr(TEXT("sparks.colors.foudre"), FString()), Teal)); S.Flip.Play(TEXT("elem_faille"), FVector(250, 230, 110), Fw, BSVfxMath::HexToLinear(Feedback.TextOr(TEXT("sparks.colors.faille"), FString()), Teal)); } }},
+		{"elements_feu_foudre_faille", {.03f, .08f, .16f, .3f}, [&](FScene& S, float T) {
+			S.Actors = [&] { Body(FVector(290, -230, 0), EnemyShape, Flesh); Body(FVector(290, 0, 0), EnemyShape, Flesh); Body(FVector(290, 230, 0), EnemyShape, Flesh); };
+			if (T > Dt * 1.01f) { return; }
+			const TCHAR* Kinds[3] = {TEXT("feu"), TEXT("foudre"), TEXT("faille")};
+			for (int I = 0; I < 3; ++I)
+			{
+				const FVector At(235, -230 + 230 * I, 115);
+				const FLinearColor Own = BSVfxMath::HexToLinear(Feedback.TextOr(FString(TEXT("sparks.colors.")) + Kinds[I], FString()), Teal);
+				const FString Sheet = FString(TEXT("elem_")) + Kinds[I];
+				S.Flip.Play(*Sheet, At, Fw, Own, .35f, .8f);
+				BSAaaRecipes::ElementHit(S.Sim, C, Sheet, At, Fw, Own, 5 + I);
+			} }},
 		{"orbe_en_vol", {.2f, .4f, .6f, .8f}, [&](FScene& S, float T) { const FVector Q(1050 - T * 900, 130 - T * 160, 115); S.Flip.FeedOrb(4, Q, 28.f * FBSAaaFlip::OrbScale((float)(Q - View.At).Size()), Green, Dt); }},
 		{"choc_mur_et_sonne", {.03f, .1f, .25f, .6f}, [&](FScene& S, float T) {
 			if (T <= Dt * 1.01f) { BSAaaRecipes::WallSlam(S.Sim, C, Slam, FVector(440, 0, 110), FVector(-1, 0, 0), 0.f, 9.5f); }
@@ -610,7 +621,7 @@ int main(int Argc, char** Argv)
 		{"recycleur_aimant_ferraille", {.3f, .6f, .75f, 1.1f}, [&](FScene& S, float T) {
 			const FVector Core(960, 0, 200); const float K = std::min(T / .65f, 1.f);
 			S.Actors = [&, K, T] { Body(Toad, BigShape, Steel); for (int I = 0; I < 2; ++I) { if (I == 0 && T > .65f) { continue; } const FVector Q = FVector(250 + 90 * K, I ? 380 : -240, 0); Box(Q, 75, 75, 0, 130, FLinearColor(.08f, .05f, .035f)); } };
-			S.Extra = [&, K, T, Core](FBSVfxMesh& G, FBSVfxMesh&) { for (int I = 0; I < 2; ++I) { if (I == 0 && T > .65f) { continue; } BSAaaRecipes::MagnetLines(G, View, Core, FVector(250 + 90 * K, I ? 380 : -240, 65), T, 4.f); } };
+			S.Extra = [&, K, T, Core](FBSVfxMesh& G, FBSVfxMesh& So) { for (int I = 0; I < 2; ++I) { if (I == 0 && T > .65f) { continue; } BSAaaRecipes::MagnetLines(G, So, View, Core, FVector(250 + 90 * K, I ? 380 : -240, 65), T, 4.f); } };
 			if (std::fabs(T - .66f) < Dt * .5f) { BSAaaRecipes::ScrapBreak(S.Sim, C, FVector(340, -240, 65), 170); } }},
 		{"recycleur_fonte_puis_vapeur", {.5f, .95f, 1.4f, 1.9f}, [&](FScene& S, float T) {
 			const FVector Core(560, 0, 210); S.Actors = [&] { Body(FVector(700, 0, 0), BigShape, Steel); };
