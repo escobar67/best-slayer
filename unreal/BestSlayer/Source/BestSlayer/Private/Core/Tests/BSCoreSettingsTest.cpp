@@ -176,6 +176,19 @@ BS_TEST(FBSCoreBindFile, "BestSlayer.Core.Touches.Fichier")
 	BSSaveJson::Parse(R"({"interact":{"kb":"MouseScrollUp"},"skill":{"kb":"F"}})", Saved);
 	const FBSBindings Swapped = BSSettingsModel::ReadBindings(Saved);
 	BS_TRUE("F déjà prise : touche libérée", Swapped.Get("skill", KbSlot) == "F" && Swapped.Get("interact", KbSlot) == "RightMouseButton");
+	// Le vrai fichier d'alors : l'échange avait donné F à une carte
+	for (const char* Offer : {"offer_prev", "offer_next"})
+	{
+		B = BSSettingsModel::DefaultBindings();
+		std::swap(B.Keys["interact"].Keyboard, B.Keys[Offer].Keyboard);
+		BS_TRUE("échange défait", BSSettingsModel::ReadBindings(BSSettingsModel::WriteBindings(B)) == BSSettingsModel::DefaultBindings());
+	}
+	// Une autre action a pris F depuis, et l'attaque la molette : interagir garde une touche
+	B = BSSettingsModel::DefaultBindings();
+	B.Keys["attack"].Keyboard = "MouseScrollUp";
+	B.Keys["offer_prev"].Keyboard = "LeftMouseButton";
+	BSSettingsModel::Assign(B, "attack", "F");
+	BS_TRUE("jamais sans touche", B.Get("attack", KbSlot) == "F" && B.Get("interact", KbSlot) == "G" && BSSettingsModel::FindConflict(B, "interact", "G").empty());
 
 	// Fichier d'une version plus ancienne : l'action qui lui manque ne défait aucun choix
 	B = BSSettingsModel::DefaultBindings();

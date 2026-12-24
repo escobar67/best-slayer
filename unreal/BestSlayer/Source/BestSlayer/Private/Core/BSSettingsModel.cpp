@@ -452,6 +452,23 @@ std::string BSSettingsModel::FindConflict(const FBSBindings& B, const std::strin
 	return std::string();
 }
 
+namespace BSSettingsModelDetail
+{
+	/** Interagir ouvre la forge et achète : il garde toujours une touche. Celle de départ si elle est libre, sinon une voisine. */
+	std::string SpareFor(const FBSBindings& B, const std::string& Action)
+	{
+		const FBSInputActionDef* const Def = Action == "interact" ? BSSettingsModel::FindAction(Action) : nullptr;
+		if (Def != nullptr)
+		{
+			for (const char* Key : {Def->Keyboard, "G", "H", "T", "V", "N", "Y", "U"})
+			{
+				if (BSSettingsModel::FindConflict(B, Action, Key).empty()) { return Key; }
+			}
+		}
+		return std::string();
+	}
+}
+
 std::vector<std::string> BSSettingsModel::Assign(FBSBindings& B, const std::string& Action, const std::string& Key)
 {
 	std::vector<std::string> Swapped;
@@ -474,6 +491,10 @@ std::vector<std::string> BSSettingsModel::Assign(FBSBindings& B, const std::stri
 		if (CanServe(Other, Previous) && FindConflict(B, Other, Previous).empty())
 		{
 			B.Keys[Other].Of(Slot) = Previous;
+		}
+		else if (Slot == EBSBindSlot::Keyboard)
+		{
+			B.Keys[Other].Of(Slot) = BSSettingsModelDetail::SpareFor(B, Other);
 		}
 		Swapped.push_back(Other);
 	}
@@ -545,6 +566,16 @@ FBSBindings BSSettingsModel::ReadBindings(const FBSSaveValue& Saved)
 				Chosen.push_back(A.Id);
 			}
 		}
+		for (const FBSInputActionDef& A : Actions())
+		{
+			// Touche acceptée autrefois, refusée depuis (la molette pour interagir) : l'échange qu'elle avait causé est défait
+			const std::string Old = Canonical(Saved[A.Id][Name].AsText());
+			const std::string Holder = Old.empty() || !IsBindable(Old) || CanServe(A.Id, Old) ? std::string() : FindConflict(Out, A.Id, Start.Get(A.Id, Slot));
+			if (!Holder.empty() && Start.Get(Holder, Slot) == Old && FindConflict(Out, Holder, Old).empty())
+			{
+				Out.Keys[Holder].Of(Slot) = Old;
+			}
+		}
 		const auto IsChosen = [&Chosen](const std::string& Id) { return std::find(Chosen.begin(), Chosen.end(), Id) != Chosen.end(); };
 		for (const FBSInputActionDef& A : Actions())
 		{
@@ -556,7 +587,8 @@ FBSBindings BSSettingsModel::ReadBindings(const FBSSaveValue& Saved)
 			}
 			// Action ajoutée depuis, dont la touche de départ est déjà prise : celle que le joueur a libérée, sinon aucune
 			const std::string Freed = Start.Get(Holder, Slot);
-			Out.Keys[A.Id].Of(Slot) = CanServe(A.Id, Freed) && FindConflict(Out, A.Id, Freed).empty() ? Freed : std::string();
+			Out.Keys[A.Id].Of(Slot) = CanServe(A.Id, Freed) && FindConflict(Out, A.Id, Freed).empty() ? Freed
+				: Slot == EBSBindSlot::Keyboard ? BSSettingsModelDetail::SpareFor(Out, A.Id) : std::string();
 		}
 		for (const FBSInputActionDef& A : Actions())
 		{

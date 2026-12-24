@@ -554,10 +554,15 @@ TArray<FBSWaveTracked> FBSPvpMatch::RecoverEscaped(float Dt, const IBSWaveGround
 		}
 		const FBSPvpPacerInput In = PacerInput(Ground, Hazards);
 		const FVector2D Near = BSDebordementRules::Fold(M.At, M.Zone, Setup.Debordement, Setup.Half);
-		const FVector2D Spot = BSWavePlacer::PickOnRing(Near, In.LivingHeroes, Hazards, Setup.Waves, *In.SpawnsRng, Ground);
 		FBSWaveTracked Back;
 		Back.Id = M.Id;
-		Back.At = BSDebordementRules::Fold(Spot, M.Zone, Setup.Debordement, Setup.Half);
+		// Le repli dans sa moitié peut tomber sur un obstacle : quelques essais, puis tant pis (il sera encore dans la cour)
+		for (int32 Try = 0; Try < 8; ++Try)
+		{
+			const FVector2D Spot = BSWavePlacer::PickOnRing(Near, In.LivingHeroes, Hazards, Setup.Waves, *In.SpawnsRng, Ground);
+			Back.At = BSDebordementRules::Fold(Spot, M.Zone, Setup.Debordement, Setup.Half);
+			if (Ground.IsFree(Back.At)) { break; }
+		}
 		M.At = Back.At;
 		M.OutS = 0.f;
 		Moved.Add(Back);

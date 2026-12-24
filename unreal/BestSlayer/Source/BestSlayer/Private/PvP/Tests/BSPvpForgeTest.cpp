@@ -350,6 +350,9 @@ BS_TEST(FBSPvpForgeKeysTest, "BestSlayer.PvP.ForgeTouchesDuHeros")
 	BS_TRUE("Entrée au saut : une autre touche valide", Accept() == "BackSpace");
 	B.Keys["dash"].Of(EBSBindSlot::Keyboard) = "BackSpace";
 	BS_TRUE("elle aussi prise : la suivante", Accept() == "Insert");
+	B.Keys["skill"].Of(EBSBindSlot::Keyboard) = "Insert";
+	B.Keys["ultimate"].Of(EBSBindSlot::Keyboard) = "End";
+	BS_TRUE("toutes prises : aucune, plutôt qu'une touche du héros", Accept().empty());
 	BS_TRUE("les autres restent à la forge", Free("Two") && Free("Gamepad_DPad_Right"));
 	BS_PASS;
 }

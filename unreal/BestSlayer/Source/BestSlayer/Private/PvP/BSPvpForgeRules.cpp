@@ -94,7 +94,7 @@ std::string BSPvpForgeRules::AcceptKey(const std::vector<FBSMappedKey>& Mapped)
 		// Toute action compte ici, pas seulement celles du héros : la touche de secours ne doit rien faire d'autre
 		if (std::none_of(Mapped.begin(), Mapped.end(), [Key](const FBSMappedKey& Line) { return Line.Key == Key; })) { return Key; }
 	}
-	return "Enter";
+	return std::string();
 }
 
 TArray<FBSResourceAmount> BSPvpForgeRules::Useful(const TArray<FBSResourceAmount>& Gains)

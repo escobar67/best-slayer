@@ -92,7 +92,11 @@ namespace BSPvpScreensImpl
 		return Settings ? Settings->GetMappedKeys() : Start;
 	}
 	/** Valide un envoi pendant le combat : à la manette A, au clavier une touche que le joueur n'a pas réglée sur son héros. */
-	bool IsSend(const FKey& Key) { return Key == EKeys::Gamepad_FaceButton_Bottom || UBSInputBinder::NameOf(Key) == BSPvpForgeRules::AcceptKey(MappedKeys()); }
+	bool IsSend(const FKey& Key)
+	{
+		const std::string Mine = BSPvpForgeRules::AcceptKey(MappedKeys());
+		return Key == EKeys::Gamepad_FaceButton_Bottom || (!Mine.empty() && UBSInputBinder::NameOf(Key) == Mine);
+	}
 	/** Touche réglée sur un déplacement, un coup ou la caméra. */
 	bool IsHeroKey(const FKey& Key)
 	{
@@ -369,15 +373,15 @@ bool UBSPvpHudWidget::TakeForgeKey(const FKey& Key, bool bRepeat)
 		if (!bRepeat) { CloseForge(); } // fermer au calme, sans dépenser l'esquive de B
 		return true;
 	}
+	// La molette choisit toujours : elle ne se relâche jamais, l'appui tenu achèterait seul
+	const bool bWheel = Key == EKeys::MouseScrollUp || Key == EKeys::MouseScrollDown;
+	// Avant la fermeture : réglé sur B, Interagir achète quand même (Start ferme toujours)
+	if (!bWheel && UBSInputBinder::IsKeyOf(Key, TEXT("interact"))) { return Give(EBSPvpForgeKey::HoldDown); }
 	if (IsBack(Key))
 	{
 		if (!bRepeat) { CloseForge(); }
 		return !IsDash(Key) && !IsHeroKey(Key); // une esquive reste une esquive
 	}
-	// La molette choisit toujours, même réglée sur Interagir : elle ne se relâche jamais, l'appui tenu achèterait seul
-	const bool bWheel = Key == EKeys::MouseScrollUp || Key == EKeys::MouseScrollDown;
-	const bool bHand = !bWheel && UBSInputBinder::IsKeyOf(Key, TEXT("interact"));
-	if (bHand) { return Give(EBSPvpForgeKey::HoldDown); }
 	if (!bWheel && IsHeroKey(Key)) { return false; } // flèches pour marcher, 1 pour une compétence : elles restent au héros
 	if (IsUp(Key) || Key == EKeys::MouseScrollUp) { return Give(EBSPvpForgeKey::Prev); }
 	if (IsDown(Key) || Key == EKeys::MouseScrollDown) { return Give(EBSPvpForgeKey::Next); }
