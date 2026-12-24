@@ -2,8 +2,9 @@
 au même angle (de flanc, orthographique), puis Brèche de dos à la caméra du jeu (3,9 m), ancien et nouveau.
 
 	python3 unreal/tools/blender/rempart_silhouettes.py <nouveau.glb> <sortie.png>
+	BS_SHEET_FINAL=1 … : ajoute les rendus finaux (de dos à 3,9 m et de près, ancien à côté)
 
-Le contour de la vitrine est le masque de forge_weapon_breche.cutout (vue 3 du concept) ; le recouvrement (IoU) entre
+Le contour de la vitrine est le masque de forge_weapon_breche.cutout (vue 3 du concept), relevé dans rempart_profile.json ; le recouvrement (IoU) entre
 ce masque et le flanc du nouveau Rempart est écrit sur la planche.
 """
 import math
@@ -22,7 +23,7 @@ import hero_weapons_preview as pv  # noqa: E402
 
 REPO = pv.REPO
 OLD = os.path.join(REPO, "assets", "models", "weapons", "wpn_remparts_breche.glb")
-MASK = "/tmp/claude-0/r80/vit_mask.png"
+PROFILE = os.path.join(HERE, "rempart_profile.json")
 T = 520
 
 
@@ -102,11 +103,23 @@ def back_view(path):
 	return pv.shot(os.path.join(tempfile.mkdtemp(), "b.png")), len(weapon)
 
 
+def textured(path, close):
+	"""Rendu final (cartes du GLB) : Brèche de dos à la caméra du jeu, ou de près à côté du Rempart droit."""
+	sc = pv.hero_scene("breche", path)
+	if close:
+		pv.camera(sc, Vector((2.3, 1.9, 1.75)), Vector((0.74, 0.1, 1.38)), 34.0)
+	else:
+		pv.game_camera(sc)
+	return pv.shot(os.path.join(tempfile.mkdtemp(), "t.png"))
+
+
 def mask_tile():
-	m = np.array(Image.open(MASK).convert("L")) > 127
-	ys, xs = np.nonzero(m)
-	crop = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-	return fit(Image.fromarray(np.where(crop, 0, 255).astype(np.uint8)).convert("RGB"))
+	"""Contour de la vitrine relevé par rempart_profile.py (masque de forge_weapon_breche.cutout)."""
+	import json
+	outline = json.load(open(PROFILE, encoding="utf-8"))["vitrine_outline"]
+	img = Image.new("RGB", (420 * 4, 655 * 4), (255, 255, 255))
+	ImageDraw.Draw(img).polygon([(x * 4, y * 4) for x, y in outline], fill=(0, 0, 0))
+	return fit(img)
 
 
 def fit(img):
@@ -145,6 +158,17 @@ def main(new, out):
 	for k, (img, title) in enumerate(((back_old, "ancien — de dos, caméra du jeu (3,9 m)"), (back_new, "nouveau — de dos, caméra du jeu (3,9 m)"))):
 		board.paste(img, (k * (pv.W + 20), y + 44))
 		d.text((k * (pv.W + 20) + 8, y + 10), title, fill=(235, 230, 220), font=font)
+	if os.environ.get("BS_SHEET_FINAL"):
+		rows = [(textured(OLD, False), "ancien — rendu, de dos (3,9 m)"), (textured(new, False), "nouveau — rendu, de dos (3,9 m)"),
+		        (textured(OLD, True), "ancien — rendu, de près"), (textured(new, True), "nouveau — rendu, de près")]
+		full = Image.new("RGB", (board.width, board.height + 2 * (pv.H + 50)), (24, 24, 28))
+		full.paste(board, (0, 0))
+		d = ImageDraw.Draw(full)
+		for k, (img, title) in enumerate(rows):
+			x, y = (k % 2) * (pv.W + 20), board.height + (k // 2) * (pv.H + 50)
+			full.paste(img, (x, y + 44))
+			d.text((x + 8, y + 10), title, fill=(235, 230, 220), font=font)
+		board = full
 	d.text((8, board.height - 26), "Silhouettes en aplat : Remparts en noir, héros en gris. Rendu Blender, pas une capture Unreal.", fill=(170, 170, 170), font=small)
 	board.save(out)
 	print("planche :", out, "IoU", round(score, 3), "mailles d'arme", n_old, n_new)

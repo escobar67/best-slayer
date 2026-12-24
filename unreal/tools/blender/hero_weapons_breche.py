@@ -30,8 +30,8 @@ SCALE = 0.96 / (PY1 - PY0)           # mètres par pixel : la hauteur du Rempart
 HALF_W = 0.5 * (383.0 - PX0) * SCALE
 STONE, METAL, GOLD, GEM = range(4)
 # Retrait (−) ou saillie (+) de chaque sorte de pièce par rapport au flanc de pierre (m), et sa matière
-LAYER = {"stone": (0.0, STONE), "gemblock": (0.022, STONE), "ledge": (0.030, STONE), "lining": (-0.045, METAL)}
-BEVEL = {"stone": 0.014, "gemblock": 0.012, "ledge": 0.008, "lining": 0.006}
+LAYER = {"core": (-0.018, STONE), "stone": (0.0, STONE), "gemblock": (0.022, STONE), "ledge": (0.030, STONE), "lining": (-0.045, METAL)}
+BEVEL = {"core": 0.004, "stone": 0.018, "gemblock": 0.012, "ledge": 0.008, "lining": 0.006}
 
 
 def to_local(px, py):
@@ -40,11 +40,11 @@ def to_local(px, py):
 
 
 def half_depth(z, x=None):
-	"""Demi-épaisseur du Rempart (le long de Y) au point local (x, z) : 0,15 m à la queue, 0,31 m au corps, et un biseau
+	"""Demi-épaisseur du Rempart (le long de Y) au point local (x, z) : 0,10 m à la queue (la moitié basse s'amincit : de dos, le C reste ouvert), 0,31 m au corps, et un biseau
 	vers le côté du héros (−x), où elle tombe à WEDGE : vu de dos, en biais depuis l'épaule, le creux du croissant reste
 	ouvert au lieu d'être bouché par l'épaisseur."""
 	t = min(max((z + 0.48) / 0.50, 0.0), 1.0)
-	d = 0.15 + 0.16 * (t * t * (3 - 2 * t))
+	d = 0.10 + 0.21 * (t * t * (3 - 2 * t))
 	if x is None:
 		return d
 	u = min(max((x + HALF_W) / (2 * HALF_W), 0.0), 1.0)
@@ -54,16 +54,19 @@ def half_depth(z, x=None):
 WEDGE = 0.42
 
 
-def prism(bm, poly, layer, mat, rng, span=(-1.0, 1.0)):
+def prism(bm, poly, layer, mat, rng, span=(-1.0, 1.0), flat=False):
 	"""Pièce fermée : le polygone du profil, épaissi le long de Y selon half_depth (+ saillie de sa couche), entre les
 	fractions `span` de l'épaisseur (−1 : flanc arrière, +1 : flanc avant)."""
 	pts = [to_local(*p) for p in poly]
 	if len(pts) < 3:
 		return []
 	jitter = rng.uniform(-0.005, 0.005) if mat == STONE else 0.0   # blocs un peu inégaux
+	if flat:   # face plane (bloc de la gemme) : l'épaisseur prise en son milieu
+		x_mid = sum(x for x, _ in pts) / len(pts)
+		z_mid = sum(z for _, z in pts) / len(pts)
 
 	def y(t, x, z):
-		edge = half_depth(z, x) + layer + (jitter if abs(t) == 1.0 else 0.0)
+		edge = (half_depth(z_mid, x_mid) if flat else half_depth(z, x)) + layer + (jitter if abs(t) == 1.0 else 0.0)
 		return t * edge
 	rings = [[bm.verts.new((x, y(t, x, z), z)) for x, z in pts] for t in (span[1], span[0])]
 	faces = []
@@ -83,7 +86,7 @@ def prism(bm, poly, layer, mat, rng, span=(-1.0, 1.0)):
 def piece_object(name, kind, polys, rng, span=(-1.0, 1.0)):
 	bm = bmesh.new()
 	for poly in polys:
-		prism(bm, poly, LAYER[kind][0], LAYER[kind][1], rng, span)
+		prism(bm, poly, LAYER[kind][0], LAYER[kind][1], rng, span, flat=(kind == "gemblock"))
 	bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
 	bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 	mesh = bpy.data.meshes.new(name)
@@ -91,7 +94,7 @@ def piece_object(name, kind, polys, rng, span=(-1.0, 1.0)):
 	bm.free()
 	ob = hw.link(bpy.data.objects.new(name, mesh))
 	bev = ob.modifiers.new("chanfrein", "BEVEL")
-	bev.width, bev.segments, bev.limit_method, bev.angle_limit = BEVEL[kind], 2, "ANGLE", math.radians(35)
+	bev.width, bev.segments, bev.limit_method, bev.angle_limit = BEVEL[kind], 3, "ANGLE", math.radians(35)
 	bev.harden_normals = False
 	hw.select_only(ob)
 	bpy.ops.object.modifier_apply(modifier="chanfrein")
@@ -109,23 +112,6 @@ def arch_poly(c, w, h, tilt, steps=16):
 	return [(c[0] + x * ca - y * sa, c[1] + x * sa + y * ca) for x, y in pts]
 
 
-def cutter(poly, depth=0.8):
-	bm = bmesh.new()
-	pts = [to_local(*p) for p in poly]
-	front = [bm.verts.new((x, depth, z)) for x, z in pts]
-	back = [bm.verts.new((x, -depth, z)) for x, z in pts]
-	bm.faces.new(front)
-	bm.faces.new(back[::-1])
-	for k in range(len(pts)):
-		q = (k + 1) % len(pts)
-		bm.faces.new((front[k], back[k], back[q], front[q]))
-	bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-	mesh = bpy.data.meshes.new("cut")
-	bm.to_mesh(mesh)
-	bm.free()
-	return hw.link(bpy.data.objects.new("cut", mesh))
-
-
 def hexagon(rx, ry):
 	return [(rx * math.cos(a), ry * math.sin(a)) for a in (math.pi * (k / 3 + 1 / 6) for k in range(6))]
 
@@ -134,7 +120,9 @@ def jewel(bm, at, side, rx, ry):
 	"""Gemme dans son cadre, sur la face du bloc (side = ±1 : flanc avant ou arrière) : bordure de pierre, cadre d'or,
 	pierre taillée (couronne de 12 facettes, table et pointe), tout en volume fermé."""
 	x0, z0 = at
-	y0 = side * (half_depth(z0, x0) + LAYER["gemblock"][0])
+	block = [to_local(*q) for p in PROFILE["pieces"] if p["kind"] == "gemblock" for q in p["poly"]]
+	face = half_depth(sum(z for _, z in block) / len(block), sum(x for x, _ in block) / len(block))
+	y0 = side * (face + LAYER["gemblock"][0])
 
 	def ring(poly, dy, grow=1.0):
 		return [bm.verts.new((x0 + x * grow, y0 + side * dy, z0 + z * grow)) for x, z in poly]
@@ -147,8 +135,8 @@ def jewel(bm, at, side, rx, ry):
 			for vs in ((ob[k], ob[q], ot[q], ot[k]), (ot[k], ot[q], it[q], it[k]), (it[k], it[q], ib[q], ib[k]), (ib[k], ib[q], ob[q], ob[k])):
 				f = bm.faces.new(vs if side > 0 else vs[::-1])
 				f.material_index = mat
-	band(hexagon(rx * 1.45, ry * 1.32), hexagon(rx * 1.18, ry * 1.12), -0.01, 0.024, STONE, 0.04)
-	band(hexagon(rx * 1.20, ry * 1.13), hexagon(rx * 1.02, ry * 1.01), -0.01, 0.034, GOLD, 0.03)
+	band(hexagon(rx * 1.55, ry * 1.40), hexagon(rx * 1.30, ry * 1.22), -0.01, 0.024, STONE, 0.04)
+	band(hexagon(rx * 1.34, ry * 1.25), hexagon(rx * 1.02, ry * 1.01), -0.01, 0.048, GOLD, 0.06)
 	base = ring(hexagon(rx, ry), 0.0)
 	girdle = ring(hexagon(rx * 0.98, ry * 0.98), 0.024)
 	mids = [bm.verts.new((x0 + 0.5 * (a[0] + b[0]) * 0.80, y0 + side * 0.040, z0 + 0.5 * (a[1] + b[1]) * 0.80))
@@ -166,33 +154,112 @@ def jewel(bm, at, side, rx, ry):
 
 
 def lining_details(bm, rng):
-	"""Trois traverses de fer en relief sur la doublure, et des rivets le long de ses bords."""
-	L = [(305, 300), (250, 322), (195, 357), (142, 402), (102, 456), (80, 520), (82, 580), (106, 610)]
-	inner = PROFILE["inner_edge"]
-	for t in (0.18, 0.47, 0.76):
-		k = t * (len(L) - 1)
-		i = min(int(k), len(L) - 2)
-		a = Vector(L[i]).lerp(Vector(L[i + 1]), k - i)
-		b = min((Vector(p) for p in inner), key=lambda p: (p - a).length)
-		along = (Vector(L[i + 1]) - Vector(L[i])).normalized() * 9.0
-		poly = [a - along * 1.1, a + along * 1.1, b + along + (b - a) * 0.08, b - along + (b - a) * 0.08]
-		prism(bm, [tuple(p) for p in poly], LAYER["lining"][0] + 0.014, METAL, rng)
-	for k in range(len(L) - 1):
-		for s in (0.25, 0.75):
-			px, py = Vector(L[k]).lerp(Vector(L[k + 1]), s) + Vector((5, 6))
-			x, z = to_local(px, py)
-			for side in (1.0, -1.0):
-				y = side * (half_depth(z, x) + LAYER["lining"][0])
-				r = 0.009
-				ring0 = [bm.verts.new((x + r * math.cos(a), y, z + r * math.sin(a))) for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)]
-				top = bm.verts.new((x, y + side * 0.010, z))
-				for j in range(8):
-					f = bm.faces.new((ring0[j], ring0[(j + 1) % 8], top) if side > 0 else (top, ring0[(j + 1) % 8], ring0[j]))
-					f.material_index = METAL
+	"""Trois traverses de fer en relief en travers de la doublure, et des rivets le long de son milieu."""
+	c = Vector(PROFILE["center"])
+	edge = sorted((Vector(p) for p in PROFILE["inner_edge"]), key=lambda p: math.atan2(p.y - c.y, p.x - c.x))
+	n = len(edge)
+
+	def across(p):
+		return (p - c).normalized()   # le creux est du côté du centre : on s'en éloigne
+	for t in (0.12, 0.33, 0.55, 0.77, 0.94):
+		p = edge[int(t * (n - 1))]
+		d = across(p)
+		tang = Vector((-d.y, d.x)) * 7.0
+		poly = [p - d * 1.0 - tang, p - d * 1.0 + tang, p + d * 25.0 + tang, p + d * 25.0 - tang]
+		prism(bm, [tuple(q) for q in poly], LAYER["lining"][0] + 0.016, METAL, rng)
+		for f in (4.0, 19.0):   # deux rivets par traverse
+			rivet(bm, p + d * f, LAYER["lining"][0] + 0.016, 0.011)
+	for k in range(2, n - 2, max(1, n // 14)):
+		rivet(bm, edge[k] + across(edge[k]) * 12.0, LAYER["lining"][0], 0.009)
 
 
-def geometry():
-	"""Rempart droit, une seule maille (pièces jointes), avant matières."""
+def rivet(bm, p, layer, r):
+	"""Rivet en dôme bas sur les deux flancs, au point de profil p (pixels), posé sur la couche `layer`."""
+	x, z = to_local(p.x, p.y)
+	for side in (1.0, -1.0):
+		y = side * (half_depth(z, x) + layer)
+		ring0 = [bm.verts.new((x + r * math.cos(a), y, z + r * math.sin(a))) for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)]
+		mid = [bm.verts.new((x + 0.7 * r * math.cos(a), y + side * 0.7 * r, z + 0.7 * r * math.sin(a))) for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)]
+		top = bm.verts.new((x, y + side * r, z))
+		for j in range(8):
+			q = (j + 1) % 8
+			for vs in ((ring0[j], ring0[q], mid[q], mid[j]), (mid[j], mid[q], top)):
+				f = bm.faces.new(vs if side > 0 else vs[::-1])
+				f.material_index = METAL
+		base = bm.faces.new(ring0[::-1] if side > 0 else ring0)
+		base.material_index = METAL
+
+
+def chip_cutter(px, py, side):
+	"""Arête cassée : un cube tourné de 45° posé sur l'arête entre le dos et un flanc."""
+	c = Vector(PROFILE["center"])
+	d = (Vector((px, py)) - c).normalized()
+	x, z = to_local(px, py)
+	y = side * half_depth(z, x)
+	tx, tz = d.y, -d.x           # tangente de l'arc, en (x, z) local (x et y de l'image inversés)
+	bm = bmesh.new()
+	bmesh.ops.create_cube(bm, size=0.052)
+	rot = Matrix.Rotation(math.radians(45), 4, Vector((tx, 0.0, tz)).normalized())
+	bmesh.ops.transform(bm, matrix=Matrix.Translation((x, y, z)) @ rot, verts=bm.verts)
+	mesh = bpy.data.meshes.new("chip")
+	bm.to_mesh(mesh)
+	bm.free()
+	return hw.link(bpy.data.objects.new("chip", mesh))
+
+
+def view_cutter(poly, view, reach=0.8):
+	"""Arcade percée le long de `view` (direction de la caméra du jeu vers la pièce, repère local) : de dos, on voit le
+	jour à travers, malgré l'épaisseur et le biais de l'épaule."""
+	d = Vector(view) / abs(view[1])
+	bm = bmesh.new()
+	pts = [to_local(*p) for p in poly]
+	front = [bm.verts.new((x + d.x * reach, reach, z + d.z * reach)) for x, z in pts]
+	back = [bm.verts.new((x - d.x * reach, -reach, z - d.z * reach)) for x, z in pts]
+	bm.faces.new(front)
+	bm.faces.new(back[::-1])
+	for k in range(len(pts)):
+		q = (k + 1) % len(pts)
+		bm.faces.new((front[k], back[k], back[q], front[q]))
+	bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+	if bm.calc_volume(signed=True) < 0:   # prisme cisaillé : s'assurer que les normales sortent
+		bmesh.ops.reverse_faces(bm, faces=bm.faces)
+	mesh = bpy.data.meshes.new("cut")
+	bm.to_mesh(mesh)
+	bm.free()
+	return hw.link(bpy.data.objects.new("cut", mesh))
+
+
+def subtract(ob, cutter):
+	"""Booléen de différence vérifié : une différence ne peut pas agrandir la pièce. Si le solveur exact se trompe
+	(il arrive qu'il rende l'union sur ces prismes biseautés), on reprend avec le solveur flottant, puis sans la coupe."""
+	before = bbox(ob)
+	keep = ob.data.copy()
+	for solver in ("EXACT", "FLOAT"):
+		mod = ob.modifiers.new("b", "BOOLEAN")
+		mod.operation, mod.solver, mod.object = "DIFFERENCE", solver, cutter
+		hw.select_only(ob)
+		bpy.ops.object.modifier_apply(modifier="b")
+		after = bbox(ob)
+		if all(after[0][i] >= before[0][i] - 1e-4 and after[1][i] <= before[1][i] + 1e-4 for i in range(3)):
+			bpy.data.meshes.remove(keep)
+			return
+		print("booléen", solver, "refusé sur", ob.name)
+		ob.data = keep.copy()
+	ob.data = keep
+
+
+def bbox(ob):
+	pts = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
+	return [min(p[i] for p in pts) for i in range(3)], [max(p[i] for p in pts) for i in range(3)]
+
+
+# Direction de la caméra du jeu vers chaque pièce au repos (droite : −1,84 en x, ramené à −1,5) (hero_weapons_preview.game_camera ; pièce à (±0,69 ; 0,18 ;
+# 1,31) × 1,075), dans le repère de la pièce DROITE avant miroir : la gauche est bâtie à droite puis retournée en x.
+VIEW = {"R": (-1.5, 3.65, 0.87), "L": (0.36, 3.65, 0.87)}   # droite : biais réduit, sinon la percée ressort au dos
+
+
+def geometry(which="R"):
+	"""Une pièce (bâtie comme la droite ; which choisit l'axe des arcades), une seule maille, avant matières."""
 	rng = np.random.default_rng(5)
 	obs = []
 	by_kind = {}
@@ -205,6 +272,8 @@ def geometry():
 				obs.append(piece_object(f"voussoir_{k}", "stone", [p["poly"]], rng, span))
 	for kind in ("gemblock", "ledge", "lining"):
 		obs.append(piece_object(kind, kind, by_kind.get(kind, []), rng))
+	# Noyau plein derrière les joints : ils restent des creux, jamais des fentes à jour
+	obs.append(piece_object("noyau", "core", PROFILE["core"], rng))
 	bm = bmesh.new()
 	g = PROFILE["gem"]
 	at = to_local(*g["c"])
@@ -219,18 +288,22 @@ def geometry():
 	for m in (stone_mat(), metal_mat(), gold_mat(), gem_mat()):
 		for ob in obs:
 			ob.data.materials.append(m)
+	# Percées et arêtes cassées pièce par pièce, avant de joindre : les volumes se chevauchent (noyau), un booléen
+	# sur l'ensemble les confondrait
+	cuts = [view_cutter(arch_poly(a["c"], a["w"], a["h"], a["tilt"]), VIEW[which]) for a in PROFILE["arches"]]
+	cuts += [chip_cutter(px, py, 1.0 if k % 2 == 0 else -1.0) for k, (px, py) in enumerate(PROFILE["chips"])]
+	for ob in obs:
+		for c in cuts:
+			lo, hi = bbox(ob), bbox(c)
+			if any(lo[1][i] < hi[0][i] or hi[1][i] < lo[0][i] for i in range(3)):
+				continue
+			subtract(ob, c)
+	for c in cuts:
+		bpy.data.objects.remove(c)
 	hw.select_only(*obs)
 	bpy.context.view_layer.objects.active = obs[0]
 	bpy.ops.object.join()
 	piece = obs[0]
-	piece.name = "RempartR"
-	for a in PROFILE["arches"]:
-		c = cutter(arch_poly(a["c"], a["w"], a["h"], a["tilt"]))
-		mod = piece.modifiers.new("b", "BOOLEAN")
-		mod.operation, mod.solver, mod.object = "DIFFERENCE", "EXACT", c
-		hw.select_only(piece)
-		bpy.ops.object.modifier_apply(modifier="b")
-		bpy.data.objects.remove(c)
 	for f in piece.data.polygons:
 		if f.material_index >= 4:
 			f.material_index = STONE
@@ -246,6 +319,7 @@ class Nodes:
 		self.nt = mat.node_tree
 		self.n, self.l = self.nt.nodes, self.nt.links.new
 		self.param = self.node("UVMap", uv_map="param").outputs[0]
+		self.obj = self.node("TexCoord").outputs["Object"]   # 3D : le grain ne file pas sur les faces de bout
 
 	def node(self, kind, **values):
 		x = self.n.new("ShaderNode" + kind)
@@ -299,81 +373,56 @@ def srgb(r, g, b):
 
 
 def stone_mat():
+	"""Grès clair accordé à la tenue crème de Brèche (R83) : les joints sont dans la géométrie (blocs biseautés, noyau en
+	retrait), la matière ne porte que le grain, des taches douces, de fines fissures et des arêtes un peu plus claires."""
 	mat = bpy.data.materials.new("gres")
 	mat.use_nodes = True
 	N = Nodes(mat)
 	bsdf = N.n["Principled BSDF"]
-	brick = N.node("TexBrick", offset=0.5, offset_frequency=2, squash=1.0, squash_frequency=1)
-	jitter = N.node("VectorMath", operation="MULTIPLY_ADD")
-	N.l(N.noise(14.0, 2.0).outputs["Color"], jitter.inputs[0])
-	jitter.inputs[1].default_value = (0.012, 0.006, 0.0)
-	N.l(N.param, jitter.inputs[2])
-	N.l(jitter.outputs[0], brick.inputs["Vector"])
-	brick.inputs["Scale"].default_value = 1.0
-	brick.inputs["Brick Width"].default_value = 0.150
-	brick.inputs["Row Height"].default_value = 0.072
-	brick.inputs["Mortar Size"].default_value = 0.0045
-	brick.inputs["Mortar Smooth"].default_value = 0.35
-	brick.inputs["Bias"].default_value = 0.0
-	brick.inputs["Color1"].default_value = (1, 1, 1, 1)
-	brick.inputs["Color2"].default_value = (0.84, 0.84, 0.84, 1)
-	joint = brick.outputs["Fac"]
-	block = brick.outputs["Color"]
-	warp = N.noise(9.0, 6.0)
-	cracks = N.node("TexVoronoi", feature="DISTANCE_TO_EDGE", Scale=11.0)
+	o = N.obj
+	warp = N.noise(9.0, 6.0, o)
+	cracks = N.node("TexVoronoi", feature="DISTANCE_TO_EDGE", Scale=9.0)
 	bend = N.node("VectorMath", operation="MULTIPLY_ADD")
 	N.l(warp.outputs["Color"], bend.inputs[0])
 	bend.inputs[1].default_value = (0.05, 0.05, 0.05)
-	N.l(N.param, bend.inputs[2])
+	N.l(o, bend.inputs[2])
 	N.l(bend.outputs[0], cracks.inputs["Vector"])
-	crack = N.math("MULTIPLY", N.ramp(cracks.outputs["Distance"], 0.0, 0.016, 1.0, 0.0), N.ramp(N.noise(4.0).outputs[0], 0.45, 0.6))
-	rust = N.ramp(N.noise(38.0, 2.0).outputs[0], 0.62, 0.70)
-	stain = N.ramp(N.noise(3.0, 3.0).outputs[0], 0.40, 0.68)
-	grain = N.noise(60.0, 8.0).outputs[0]
-	base = N.mix(N.ramp(grain, 0.3, 0.7), srgb(0.80, 0.63, 0.48), srgb(0.90, 0.75, 0.60))
-	tone = N.node("MixRGB", blend_type="MULTIPLY")
-	tone.inputs[0].default_value = 0.5
-	N.l(base, tone.inputs[1])
-	N.l(block, tone.inputs[2])
-	col = N.mix(N.math("MULTIPLY", stain, 0.5), tone.outputs[0], srgb(0.70, 0.52, 0.38))
-	col = N.mix(N.math("MULTIPLY", rust, 0.85), col, srgb(0.45, 0.22, 0.10))
-	col = N.mix(N.math("MULTIPLY", crack, 0.8), col, srgb(0.33, 0.22, 0.15))
-	col = N.mix(joint, col, srgb(0.40, 0.29, 0.22))   # Fac de la brique = 1 dans le joint
+	crack = N.math("MULTIPLY", N.ramp(cracks.outputs["Distance"], 0.0, 0.012, 1.0, 0.0), N.ramp(N.noise(4.0, 2.0, o).outputs[0], 0.52, 0.64))
+	stain = N.ramp(N.noise(2.6, 3.0, o).outputs[0], 0.40, 0.68)
+	grain = N.noise(48.0, 10.0, o).outputs[0]
+	tone = N.ramp(N.noise(5.5, 1.0, o).outputs[0], 0.35, 0.65)   # d'un bloc à l'autre, des tons voisins
+	base = N.mix(tone, srgb(0.60, 0.53, 0.43), srgb(0.72, 0.65, 0.53))
+	base = N.mix(N.math("MULTIPLY", N.ramp(grain, 0.3, 0.75), 0.40), base, srgb(0.78, 0.72, 0.61))
+	low = N.node("SeparateXYZ")
+	N.l(o, low.inputs[0])
+	base = N.mix(N.ramp(low.outputs[2], 0.05, -0.45, 0.0, 0.45), base, srgb(0.42, 0.36, 0.29))   # plus sombre vers le bas : l'arme se détache du dos clair
+	col = N.mix(N.math("MULTIPLY", stain, 0.55), base, srgb(0.56, 0.50, 0.41))
+	col = N.mix(N.math("MULTIPLY", crack, 0.85), col, srgb(0.30, 0.26, 0.21))
 	N.l(col, bsdf.inputs["Base Color"])
-	N.l(N.ramp(grain, 0.2, 0.8, 0.72, 0.92), bsdf.inputs["Roughness"])
-	height = N.math("ADD", N.math("MULTIPLY", joint, -1.0), N.math("MULTIPLY", N.math("ADD", grain, N.math("MULTIPLY", crack, -2.5)), 0.12))
-	bump = N.node("Bump", Strength=0.9, Distance=0.004)
+	N.l(N.ramp(grain, 0.2, 0.8, 0.74, 0.92), bsdf.inputs["Roughness"])
+	height = N.math("MULTIPLY", N.math("ADD", grain, N.math("MULTIPLY", crack, -2.0)), 0.12)
+	bump = N.node("Bump", Strength=1.3, Distance=0.006)
 	N.l(height, bump.inputs["Height"])
 	N.l(bump.outputs[0], bsdf.inputs["Normal"])
 	return mat
 
 
 def metal_mat():
+	"""Fer foncé presque neutre (R84 : le bleu est réservé à la foudre) : gris acier sombre, rayures, rouille rare."""
 	mat = bpy.data.materials.new("fer")
 	mat.use_nodes = True
 	N = Nodes(mat)
 	bsdf = N.n["Principled BSDF"]
-	x, y = N.xy()
-	u, v = N.math("DIVIDE", x, 0.13), N.math("DIVIDE", y, 0.085)
-	fu, fv = N.math("FRACT", u), N.math("FRACT", v)
-	edge = N.math("MINIMUM", N.math("MINIMUM", fu, N.math("SUBTRACT", 1.0, fu)), N.math("MINIMUM", fv, N.math("SUBTRACT", 1.0, fv)))
-	seam = N.ramp(edge, 0.0, 0.05, 0.0, 1.0)
-	du = N.math("MINIMUM", N.math("ABSOLUTE", N.math("SUBTRACT", fu, 0.11)), N.math("ABSOLUTE", N.math("SUBTRACT", fu, 0.89)))
-	dv = N.math("MINIMUM", N.math("ABSOLUTE", N.math("SUBTRACT", fv, 0.17)), N.math("ABSOLUTE", N.math("SUBTRACT", fv, 0.83)))
-	dist = N.math("SQRT", N.math("ADD", N.math("POWER", N.math("MULTIPLY", du, 0.13), 2.0), N.math("POWER", N.math("MULTIPLY", dv, 0.085), 2.0)))
-	rivet = N.ramp(dist, 0.0065, 0.0040, 0.0, 1.0)
-	scratch = N.noise(80.0, 10.0).outputs[0]
-	rust = N.math("MULTIPLY", N.ramp(N.noise(7.0, 5.0).outputs[0], 0.52, 0.66), N.ramp(edge, 0.10, 0.0, 0.4, 1.0))
-	col = N.mix(N.ramp(scratch, 0.3, 0.7), srgb(0.30, 0.36, 0.41), srgb(0.43, 0.49, 0.54))
-	col = N.mix(N.math("MULTIPLY", N.math("SUBTRACT", 1.0, seam), 0.8), col, srgb(0.08, 0.09, 0.10))
-	col = N.mix(N.math("MULTIPLY", rust, 0.9), col, srgb(0.42, 0.24, 0.12))
-	col = N.mix(rivet, col, srgb(0.48, 0.52, 0.55))
+	o = N.obj
+	scratch = N.noise(90.0, 10.0, o).outputs[0]
+	rust = N.ramp(N.noise(7.0, 5.0, o).outputs[0], 0.60, 0.72)
+	col = N.mix(N.ramp(scratch, 0.3, 0.7), srgb(0.30, 0.31, 0.32), srgb(0.44, 0.45, 0.46))
+	col = N.mix(N.math("MULTIPLY", rust, 0.3), col, srgb(0.30, 0.24, 0.19))
 	N.l(col, bsdf.inputs["Base Color"])
-	N.l(N.math("ADD", N.ramp(scratch, 0.2, 0.8, 0.38, 0.56), N.math("MULTIPLY", rust, 0.35)), bsdf.inputs["Roughness"])
+	N.l(N.math("ADD", N.ramp(scratch, 0.2, 0.8, 0.40, 0.55), N.math("MULTIPLY", rust, 0.3)), bsdf.inputs["Roughness"])
 	# Métal : carte METALLIC (bake_metal) ; la matière de cuisson reste à 0 pour que la couleur se cuise
-	height = N.math("ADD", N.math("MULTIPLY", seam, 0.6), N.math("ADD", N.math("MULTIPLY", rivet, 1.2), N.math("MULTIPLY", scratch, 0.05)))
-	bump = N.node("Bump", Strength=1.0, Distance=0.003)
-	N.l(height, bump.inputs["Height"])
+	bump = N.node("Bump", Strength=0.12, Distance=0.001)
+	N.l(scratch, bump.inputs["Height"])
 	N.l(bump.outputs[0], bsdf.inputs["Normal"])
 	return mat
 
@@ -408,11 +457,11 @@ def gem_mat():
 	col = N.mix(N.math("MULTIPLY", N.math("POWER", core, 1.8), veins), srgb(0.07, 0.0, 0.18), srgb(0.66, 0.22, 1.0))
 	col = N.mix(N.math("MAXIMUM", star, N.ramp(r, 0.30, 0.0)), col, srgb(1.0, 0.90, 1.0))
 	N.l(col, bsdf.inputs["Emission Color"])
-	bsdf.inputs["Emission Strength"].default_value = 4.0   # bord presque éteint (les facettes y prennent le reflet), cœur et étoile vifs
+	bsdf.inputs["Emission Strength"].default_value = 2.6   # bord presque éteint (les facettes y prennent le reflet), cœur et étoile vifs
 	return mat
 
 
-METALLIC = {"gres": 0.0, "fer": 0.0, "or": 1.0, "amethyste": 0.0}   # fer bleui et terni : diélectrique ; or : métal
+METALLIC = {"gres": 0.0, "fer": 0.8, "or": 1.0, "amethyste": 0.0}   # fer : métal terni ; or : métal
 
 
 def bake_metal(low):
@@ -434,22 +483,34 @@ def bake_metal(low):
 	return px
 
 
-def build(folder):
-	hw.reset()
+def param_uv(piece):
+	"""Carte « param » des matières : x, z en mètres partout, et sur la gemme ses coordonnées locales −1..1 (cœur, étoile)."""
+	g = PROFILE["gem"]
+	x0, z0 = to_local(*g["c"])
+	rx, ry = 0.5 * g["w"] * SCALE, 0.5 * g["h"] * SCALE
+	uv = piece.data.uv_layers.new(name="param")
+	verts = piece.data.vertices
+	for f in piece.data.polygons:
+		for li, vi in zip(f.loop_indices, f.vertices):
+			x, _, z = verts[vi].co
+			uv.data[li].uv = ((x - x0) / rx, (z - z0) / ry) if f.material_index == GEM else (x, z)
+
+
+def bake_piece(piece, folder, tag):
+	"""Cartes de jeu d'une pièce (couleur × occlusion, ORM, normales, lueur), puis sa matière de jeu."""
 	scene = bpy.context.scene
-	piece = geometry()
 	piece.data.polygons.foreach_set("use_smooth", [True] * len(piece.data.polygons))
 	piece.data.set_sharp_from_angle(angle=math.radians(38))
 	for f in piece.data.polygons:   # gemme taillée : facettes vives
 		if f.material_index == GEM:
 			f.use_smooth = False
-	# UV de cuisson (la carte « param » ne sert qu'aux matières, retirée avant l'export)
+	param_uv(piece)
 	uvs = piece.data.uv_layers
 	bake_uv = uvs.new(name="UVMap")
 	uvs.active = bake_uv
 	bake_uv.active_render = True
 	hw.unwrap(piece, 62.0, 0.003)
-	print("rempart :", len(piece.data.polygons), "faces,", sum(len(p.vertices) - 2 for p in piece.data.polygons), "triangles")
+	print("rempart", tag, ":", len(piece.data.polygons), "faces,", sum(len(p.vertices) - 2 for p in piece.data.polygons), "triangles")
 	scene.cycles.samples = 24
 	color = hw.bake(piece, None, "DIFFUSE", size=TEX)[..., :3]
 	scene.cycles.samples = 64
@@ -459,26 +520,37 @@ def build(folder):
 	normal = hw.bake(piece, None, "NORMAL", size=TEX)[..., :3]
 	emit = hw.bake(piece, None, "EMIT", size=TEX)[..., :3]
 	metal = bake_metal(piece)
-	maps = {"color": hw.save_png(hw.to_srgb(color * (0.62 + 0.38 * ao)), os.path.join(folder, "rempart_color.png"))}
+	name = f"rempart_{tag}"
+	maps = {"color": hw.save_png(hw.to_srgb(color * (0.40 + 0.60 * ao ** 1.4)), os.path.join(folder, f"{name}_color.png"))}
 	orm = np.stack([np.ones_like(rough), np.clip(rough, 0, 1), np.clip(metal, 0, 1)], -1)
-	maps["orm"] = hw.save_png(orm, os.path.join(folder, "rempart_orm.png"))
-	maps["normal"] = hw.save_png(np.clip(normal, 0, 1), os.path.join(folder, "rempart_normal.png"))
+	maps["orm"] = hw.save_png(orm, os.path.join(folder, f"{name}_orm.png"))
+	maps["normal"] = hw.save_png(np.clip(normal, 0, 1), os.path.join(folder, f"{name}_normal.png"))
 	strength = float(max(emit.max(), 1e-3))
-	maps["emit"] = hw.save_png(hw.to_srgb(emit / strength), os.path.join(folder, "rempart_emit.png"))
+	maps["emit"] = hw.save_png(hw.to_srgb(emit / strength), os.path.join(folder, f"{name}_emit.png"))
 	uvs.remove(uvs["param"])
 	piece.data.materials.clear()
-	piece.data.materials.append(hw.game_material("rempart", maps, strength))
-	piece.data.name = "rempart_r"
-	# Gauche : miroir de la droite (mêmes UV, mêmes cartes)
-	left = piece.copy()
-	left.data = piece.data.copy()
-	left.data.name = "rempart_l"
-	left.name = "RempartL"
-	hw.link(left)
+	piece.data.materials.append(hw.game_material(name, maps, strength))
+	piece.data.name = name
+
+
+def build(folder):
+	"""Les deux pièces : bâties à droite, chacune percée dans l'axe de la caméra du jeu vers elle ; la gauche est ensuite
+	retournée en x. Deux jeux de cartes (les arcades diffèrent)."""
+	hw.reset()
+	pieces = {}
+	for tag, which in (("r", "R"), ("l", "L")):
+		piece = geometry(which)
+		bake_piece(piece, folder, tag)
+		piece.name = "Rempart" + which
+		pieces[which] = piece
+		hw.select_only(piece)
+		piece.hide_render = True   # la pièce suivante cuit seule
+	left = pieces["L"]
 	left.data.transform(Matrix.Scale(-1, 4, (1, 0, 0)))
 	left.data.flip_normals()
 	root = hw.link(bpy.data.objects.new("Equipment", None))
-	for ob, x in ((piece, NODE.x), (left, -NODE.x)):
+	for ob, x in ((pieces["R"], NODE.x), (left, -NODE.x)):
+		ob.hide_render = False
 		ob.parent = root
 		ob.location = (x, NODE.y, NODE.z)
 	hw.export(os.path.join(hw.OUT, "wpn_remparts_breche.glb"), [root])
