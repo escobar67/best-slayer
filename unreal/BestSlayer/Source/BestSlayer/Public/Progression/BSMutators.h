@@ -34,6 +34,8 @@ struct BESTSLAYER_API FBSMutatorDef
 	int32 Epreuve = 0;
 	FString Scope;
 	TArray<FString> Incompatible;
+	/** Ce sur quoi il pèse (`pese_sur` : « peau », « boss »…) : deux mutateurs qui pèsent au même endroit ne se cumulent jamais. */
+	TArray<FString> Loads;
 	TArray<FBSMutatorModifier> Modifiers;
 	/** Crochets nommés lus par la partie (boss_count, neon_night, on_kill_heal_pct…). */
 	TArray<FBSItemStat> Hooks;
@@ -63,8 +65,11 @@ public:
 	bool CanAdd(const TArray<FString>& Chosen, const FString& Candidate) const;
 	/** Tirage d'une partie dans le flux « mutators », sans les verrouillés (Foyer) ; moins de mutateurs si aucun candidat ne convient. */
 	TArray<FString> Draw(const FString& Mode, FBSGameRng& Rng, const TArray<FString>& Locked = TArray<FString>()) const;
-	/** Épreuves du Banc d'épreuve parmi ces identifiants (« t_hate,t_peau_nue »), sans doublon ; le reste est ignoré. */
-	TArray<FString> Trials(const FString& Ids) const;
+	/**
+	 * Épreuves du Banc d'épreuve parmi ces identifiants (« t_hate,t_peau_nue »), sans doublon ; le reste est ignoré.
+	 * bOneLife : la difficulté ne laisse déjà aucune vie de réserve, l'épreuve qui les retire n'est pas comptée.
+	 */
+	TArray<FString> Trials(const FString& Ids, bool bOneLife = false) const;
 
 private:
 	struct FModeCount { FString Mode; int32 Min = 0; int32 Max = 0; };

@@ -17,6 +17,14 @@ FBSMatchTwist FBSMatchTwist::From(const FBSMutatorSet& Set)
 	Out.Gates = FMath::RoundToInt(static_cast<float>(Set.Hook(TEXT("wave_gates"), 0.0)));
 	Out.GroupAdd = FMath::RoundToInt(static_cast<float>(Set.HookSum(TEXT("wave_group_add"))));
 	Out.bNoLives = Set.HasHook(TEXT("no_lives"));
+	const auto Whole = [&Set](const TCHAR* Name) { return FMath::RoundToInt(static_cast<float>(Set.Hook(Name, 0.0))); };
+	Out.bElitePairs = Set.HasHook(TEXT("elite_pairs"));
+	Out.RelayEvery = Whole(TEXT("relay_every"));
+	Out.GuardStart = Whole(TEXT("boss_guard"));
+	Out.GuardPhase = Whole(TEXT("boss_guard_phase"));
+	Out.bEarlyLessons = Set.HasHook(TEXT("early_lessons"));
+	Out.RiftChance = Set.Hook(TEXT("rift_chance"), 0.0);
+	Out.RiftMax = Whole(TEXT("rift_max"));
 	return Out;
 }
 
@@ -33,6 +41,7 @@ void FBSMatchTwist::Apply(FBSWaveTables& Tables) const
 	Tables.EnemyHealthMult *= FoeHealth;
 	Tables.EliteBase += EliteAdd;
 	if (EliteFrom > 0) { Tables.EliteFromWave = FMath::Min(Tables.EliteFromWave, EliteFrom); }
+	Tables.bElitePairs |= bElitePairs;
 	Tables.GroupSizeMax += GroupAdd;
 	if (Gates > 0)
 	{

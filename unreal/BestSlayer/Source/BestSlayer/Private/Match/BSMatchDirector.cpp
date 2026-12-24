@@ -1145,6 +1145,7 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 	BossId = Order.Id;
 	BossXpScale = Order.XpScale;
 	Spawned->FinishSpawning(Xf);
+	if (!Order.bTwin) { Run->CallGuard(BSWaveWorld::ToArena(Feet, GetActorLocation()), false); }
 	OnBossSpawned.Broadcast(Spawned);
 	const FString Arrival = BossJson.TextOr(Order.Id + TEXT(".arrival.style"), FString());
 	if (Arrival.IsEmpty() || !UBSBossStage::IsStagingOn())
@@ -1226,6 +1227,7 @@ void ABSMatchDirector::HandleBossPhase(int32 Phase)
 	if (IsRunning())
 	{
 		Run->NoteBossPhase();
+		if (Boss.IsValid()) { Run->CallGuard(BSWaveWorld::ToArena(Boss->GetActorLocation(), GetActorLocation()), true); }
 		Freeze(PhaseBeat.StopMs);
 		if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(PhaseBeat.Shake); }
 		if (UBSMatchHeroRig* R = Rig.Get()) { R->RumbleBy(PhaseBeat.Shake); }
@@ -1266,6 +1268,7 @@ void ABSMatchDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 	{
 		return; // retiré sans avoir été vaincu : pas de butin
 	}
+	if (!Info->bElite) { Run->Relay(Enemy->EnemyId.ToString(), BSWaveWorld::ToArena(Feet, GetActorLocation())); }
 	const UGameInstance* Game = GetGameInstance();
 	const UBSGameDataSubsystem* Data = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
 	const FBSEnemyData* Type = Data ? Data->FindEnemy(Enemy->EnemyId) : nullptr;

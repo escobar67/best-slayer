@@ -181,6 +181,10 @@ public:
 	void NoteBossPhase() { State.LockRevives(); }
 	/** Renfort demandé par le boss, placé et annoncé par les vagues. */
 	void AddBossAdd(const FString& TypeId, const FVector2D& Point);
+	/** Épreuve « La relève » : un ennemi abattu pendant une vague (jamais un Élite) est remplacé une fois sur N, là où il est tombé. */
+	void Relay(const FString& TypeId, const FVector2D& Point);
+	/** Épreuve « Garde rapprochée » : des Élites sortent de part et d'autre du boss ; bPhase : il en rappelle en changeant de phase. */
+	void CallGuard(const FVector2D& BossAt, bool bPhase);
 	void SetOfferOpen(bool bOpen) { State.SetOfferOpen(bOpen); }
 	void Abandon();
 	/**
@@ -264,6 +268,8 @@ private:
 	int32 BossCount = 1;
 	float BossHealthMult = 1.f;
 	FBSMatchTwist Twist;
+	/** Ennemis abattus depuis la dernière relève. */
+	int32 RelayCount = 0;
 	int32 BossesUp = 0;
 	bool bFinished = false;
 

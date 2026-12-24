@@ -24,6 +24,18 @@ struct BESTSLAYER_API FBSMatchTwist
 	int32 GroupAdd = 0;
 	double Xp = 1.0;
 	bool bNoLives = false;
+	/** Chaque Élite arrive avec un second, d'un autre type et d'un autre affixe. */
+	bool bElitePairs = false;
+	/** Un ennemi abattu sur N est remplacé là où il est tombé ; 0 : jamais. */
+	int32 RelayEvery = 0;
+	/** Élites qui accompagnent un boss, et combien il en rappelle à chaque phase. */
+	int32 GuardStart = 0;
+	int32 GuardPhase = 0;
+	/** Les ennemis connaissent leur deuxième attaque dès la première vague. */
+	bool bEarlyLessons = false;
+	/** Chance de Faille à chaque pause permise, et nombre par partie ; 0 : ceux des données. */
+	double RiftChance = 0.0;
+	int32 RiftMax = 0;
 
 	static FBSMatchTwist From(const FBSMutatorSet& Set);
 	void Apply(FBSWaveTables& Tables) const;

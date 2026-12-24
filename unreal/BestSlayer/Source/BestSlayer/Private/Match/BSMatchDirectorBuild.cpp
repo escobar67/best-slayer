@@ -48,10 +48,8 @@ void ABSMatchDirector::StartMutators()
 	if (!Epreuves.IsEmpty() && !bResume && !bTeamPlay)
 	{
 		// Une reprise les retrouve déjà parmi les mutateurs gardés
-		TArray<FString> All;
-		for (const FBSMutatorDef& M : P->Mutators().Active()) { All.Add(M.Id); }
-		All.Append(P->GetData().Mutators.Trials(Epreuves));
-		P->SetMutators(All);
+		const bool bOneLife = Run->GetState().GetConfig().SoloRespawns <= 0;
+		P->AddTrials(P->GetData().Mutators.Trials(Epreuves, bOneLife), static_cast<uint64>(Run->GetChoice().Seed), Mutators.IsEmpty() ? Run->GetChoice().Mode : FString());
 	}
 	const FBSMutatorSet& Set = P->Mutators();
 	if (Set.Active().Num() == 0)
@@ -74,7 +72,7 @@ void ABSMatchDirector::StartMutators()
 	FBSHeroStats Foe;
 	Foe.LoadCatalog(P->GetData().Stats);
 	Mutation = Set.EnemyEffect(Foe);
-	if (Mutation.AttackCooldownMult != 1.f)
+	if (Mutation.AttackCooldownMult != 1.f || Run->GetTwist().bEarlyLessons)
 	{
 		SpawnHandle = GetWorld()->AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &ABSMatchDirector::HandleActorSpawned));
 	}
@@ -140,7 +138,11 @@ void ABSMatchDirector::TickMutators(float Dt)
 void ABSMatchDirector::HandleActorSpawned(AActor* Spawned)
 {
 	// Apparition différée : l'ennemi n'a pas encore lu ses données
-	if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Spawned)) { Enemy->AttackCooldownScale = Mutation.AttackCooldownMult; }
+	if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Spawned)) 
+	{
+		Enemy->AttackCooldownScale = Mutation.AttackCooldownMult;
+		Enemy->bEarlyLesson = Run && Run->GetTwist().bEarlyLessons;
+	}
 }
 
 void ABSMatchDirector::HealOnKill(int32 Slot)

@@ -1,5 +1,5 @@
 {
- "_doc": "Mutateurs propres à Unreal : 10 de plus au tirage (le Foyer les ouvre un par un, voir Data/foyer.json), et les épreuves du Banc d'épreuve (poids 0, `epreuve` : poinçons), choisies par le joueur. Crochets des vagues lus par BSMatchTwist ; enemy_xp_mult garde la même expérience totale quand le nombre d'ennemis change.",
+ "_doc": "Mutateurs propres à Unreal : 12 de plus au tirage (le Foyer les ouvre un par un, voir Data/foyer.json), et les épreuves du Banc d'épreuve (poids 0, `epreuve` : poinçons), choisies par le joueur. Crochets des vagues lus par BSMatchTwist ; enemy_xp_mult garde la même expérience totale quand le nombre d'ennemis change. pese_sur : deux mutateurs qui pèsent au même endroit ne se cumulent jamais, et une épreuve choisie écarte du tirage ceux qui pèsent comme elle.",
  "_nouveau": [
   "mutators.maree",
   "mutators.poids_lourds",
@@ -11,14 +11,19 @@
   "mutators.souffle_court",
   "mutators.porte_unique",
   "mutators.tetes_couronnees",
-  "mutators.t_acier_epais",
+  "mutators.main_forcee",
+  "mutators.murs_minces",
   "mutators.t_sans_repit",
-  "mutators.t_cour_pleine",
-  "mutators.t_boss_de_fer",
+  "mutators.t_paires",
+  "mutators.t_releve",
+  "mutators.t_garde",
   "mutators.t_main_lourde",
   "mutators.t_hate",
-  "mutators.t_peau_nue",
-  "mutators.t_derniere_chance"
+  "mutators.t_lecons",
+  "mutators.t_derniere_chance",
+  "mutators.sang_chaud.pese_sur",
+  "mutators.cadence_folle.pese_sur",
+  "mutators.double_boss.pese_sur"
  ],
  "mutators": {
   "maree": {
@@ -28,6 +33,9 @@
    "threat": 1,
    "scope": "enemies",
    "incompatible": [],
+   "pese_sur": [
+    "repit"
+   ],
    "modifiers": [],
    "hooks": {
     "wave_break_mult": 0.35,
@@ -42,6 +50,9 @@
    "scope": "enemies",
    "incompatible": [
     "fourmiliere"
+   ],
+   "pese_sur": [
+    "nombre"
    ],
    "modifiers": [],
    "hooks": {
@@ -59,6 +70,9 @@
    "scope": "enemies",
    "incompatible": [
     "poids_lourds"
+   ],
+   "pese_sur": [
+    "nombre"
    ],
    "modifiers": [],
    "hooks": {
@@ -175,6 +189,9 @@
    "incompatible": [
     "sang_chaud"
    ],
+   "pese_sur": [
+    "peau"
+   ],
    "modifiers": [
     {
      "stat": "max_health",
@@ -206,24 +223,42 @@
    "threat": 1,
    "scope": "enemies",
    "incompatible": [],
+   "pese_sur": [
+    "elites"
+   ],
    "modifiers": [],
    "hooks": {
     "elite_add": 0.5,
     "elite_from_wave": 2
    }
   },
-  "t_acier_epais": {
-   "label": "Acier épais",
-   "desc": "Ennemis 25 % plus solides.",
-   "weight": 0,
-   "threat": 1,
-   "scope": "enemies",
+  "main_forcee": {
+   "label": "Main forcée",
+   "desc": "Une seule carte par niveau, sans choix. Elle est toujours Super rare ou mieux.",
+   "weight": 8,
+   "threat": 0,
+   "scope": "players",
    "incompatible": [],
+   "pese_sur": [],
    "modifiers": [],
    "hooks": {
-    "enemy_health_mult": 1.25
-   },
-   "epreuve": 1
+    "offer_choices": 1,
+    "offer_min_rarity": 2
+   }
+  },
+  "murs_minces": {
+   "label": "Murs minces",
+   "desc": "Une Faille s'ouvre une pause sur deux. Tu entres ou tu passes ton chemin.",
+   "weight": 8,
+   "threat": 1,
+   "scope": "both",
+   "incompatible": [],
+   "pese_sur": [],
+   "modifiers": [],
+   "hooks": {
+    "rift_chance": 1,
+    "rift_max": 10
+   }
   },
   "t_sans_repit": {
    "label": "Sans répit",
@@ -232,37 +267,62 @@
    "threat": 1,
    "scope": "enemies",
    "incompatible": [],
+   "pese_sur": [
+    "repit"
+   ],
    "modifiers": [],
    "hooks": {
     "wave_break_mult": 0.5
    },
    "epreuve": 1
   },
-  "t_cour_pleine": {
-   "label": "Cour pleine",
-   "desc": "Un tiers d'ennemis en plus à la fois.",
+  "t_paires": {
+   "label": "Jamais seul",
+   "desc": "Chaque Élite arrive avec un second, d'un autre type et d'un autre pouvoir.",
    "weight": 0,
    "threat": 1,
    "scope": "enemies",
    "incompatible": [],
+   "pese_sur": [
+    "elites"
+   ],
    "modifiers": [],
    "hooks": {
-    "wave_budget_mult": 1.2,
-    "wave_alive_mult": 1.33,
-    "enemy_xp_mult": 0.84
+    "elite_pairs": 1
    },
    "epreuve": 1
   },
-  "t_boss_de_fer": {
-   "label": "Boss de fer",
-   "desc": "Boss 40 % plus solides.",
+  "t_releve": {
+   "label": "La relève",
+   "desc": "Un ennemi abattu sur quatre est remplacé là où il est tombé.",
    "weight": 0,
    "threat": 1,
    "scope": "enemies",
    "incompatible": [],
+   "pese_sur": [
+    "nombre"
+   ],
    "modifiers": [],
    "hooks": {
-    "boss_tough_mult": 1.4
+    "relay_every": 4,
+    "enemy_xp_mult": 0.8
+   },
+   "epreuve": 1
+  },
+  "t_garde": {
+   "label": "Garde rapprochée",
+   "desc": "Deux Élites escortent chaque boss, et il en rappelle un à chaque phase.",
+   "weight": 0,
+   "threat": 1,
+   "scope": "enemies",
+   "incompatible": [],
+   "pese_sur": [
+    "boss"
+   ],
+   "modifiers": [],
+   "hooks": {
+    "boss_guard": 2,
+    "boss_guard_phase": 1
    },
    "epreuve": 1
   },
@@ -273,6 +333,9 @@
    "threat": 2,
    "scope": "players",
    "incompatible": [],
+   "pese_sur": [
+    "peau"
+   ],
    "modifiers": [
     {
      "stat": "damage_taken_mult",
@@ -290,6 +353,9 @@
    "threat": 2,
    "scope": "enemies",
    "incompatible": [],
+   "pese_sur": [
+    "cadence"
+   ],
    "modifiers": [
     {
      "stat": "attack_cooldown_mult",
@@ -300,21 +366,20 @@
    "hooks": {},
    "epreuve": 2
   },
-  "t_peau_nue": {
-   "label": "Peau nue",
-   "desc": "Moitié moins de PV.",
+  "t_lecons": {
+   "label": "Bons élèves",
+   "desc": "Dès la vague 1, tes ennemis connaissent leur deuxième attaque.",
    "weight": 0,
    "threat": 2,
-   "scope": "players",
+   "scope": "enemies",
    "incompatible": [],
-   "modifiers": [
-    {
-     "stat": "max_health",
-     "layer": "mult",
-     "value": 0.5
-    }
+   "pese_sur": [
+    "attaques"
    ],
-   "hooks": {},
+   "modifiers": [],
+   "hooks": {
+    "early_lessons": 1
+   },
    "epreuve": 2
   },
   "t_derniere_chance": {
@@ -324,11 +389,29 @@
    "threat": 2,
    "scope": "players",
    "incompatible": [],
+   "pese_sur": [
+    "vies"
+   ],
    "modifiers": [],
    "hooks": {
     "no_lives": 1
    },
    "epreuve": 2
+  },
+  "sang_chaud": {
+   "pese_sur": [
+    "peau"
+   ]
+  },
+  "cadence_folle": {
+   "pese_sur": [
+    "cadence"
+   ]
+  },
+  "double_boss": {
+   "pese_sur": [
+    "boss"
+   ]
   }
  }
 }

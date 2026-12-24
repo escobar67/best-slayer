@@ -139,6 +139,10 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Ennemi")
 	float AttackCooldownScale = 1.f;
 
+	/** Épreuve : il connaît sa deuxième attaque quelle que soit la vague. Posé avant BeginPlay. */
+	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Ennemi")
+	bool bEarlyLesson = false;
+
 	/** Vague de l'ennemi, posée avant BeginPlay : elle ouvre sa deuxième attaque. 0 : inconnue, il ne la connaît pas. */
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Ennemi")
 	int32 Wave = 0;

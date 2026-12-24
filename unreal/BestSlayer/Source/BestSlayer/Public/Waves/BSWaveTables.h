@@ -164,6 +164,8 @@ struct BESTSLAYER_API FBSWaveTables
 	double CoopSecondAffixPerPlayer = 0.0;
 
 	int32 EliteFromWave = 3;
+	/** Épreuve : chaque Élite est suivi d'un second, d'un autre type et d'un autre affixe. */
+	bool bElitePairs = false;
 	double EliteBase = 0.45;
 	double EliteGrowth = 0.03;
 	double EliteTailShare = 0.4;

@@ -113,6 +113,11 @@ public:
 	const FBSMutatorSet& Mutators() const { return ActiveMutators; }
 	/** Remplace les mutateurs tirés (reprise, essai) et les repose sur les héros branchés. */
 	void SetMutators(const TArray<FString>& Ids);
+	/**
+	 * Ajoute les épreuves choisies par le joueur. Le tirage de la partie est refait avec la même graine, sans ce qui pèse au même
+	 * endroit qu'elles : jamais « deux fois plus fragile » par malchance. Mode vide : les mutateurs en place ne sont pas retirés.
+	 */
+	void AddTrials(const TArray<FString>& Trials, uint64 Seed, const FString& Mode);
 
 	/** Inscrit un joueur (emplacement 1 à 10) ; faux si l'emplacement est pris ou invalide. */
 	bool AddPlayer(int32 Slot, const FString& HeroId);

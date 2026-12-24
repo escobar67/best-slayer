@@ -104,7 +104,7 @@ void ABSEnemyBase::BeginPlay()
 			Elite->TuneBrain(Late.T);
 		}
 		FBSStreamDice Dice(Rng);
-		Late.Arm(Wave, Dice);
+		Late.Arm(bEarlyLesson ? FMath::Max(Wave, Late.T.Wave) : Wave, Dice);
 	}
 	LastYaw = GetActorRotation().Yaw;
 	if (GetMesh())

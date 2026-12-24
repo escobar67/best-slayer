@@ -444,8 +444,10 @@ BS_TEST(FBSHearthLocks, "BestSlayer.Foyer.VerrousSansOffreVide")
 			Run.AddPlayer(1, Hero);
 			for (int32 Level = 2; Level <= 12; ++Level)
 			{
-				const FBSLootOffer* Offer = Run.Offers().Find(Run.OpenOffer(1, Level % 5 == 0, Level));
-				BS_TRUE("trois cartes", Offer && Offer->Cards.Num() == Data.Offers.ChoicesPerLevel);
+				const bool bBossOffer = Level % 5 == 0;
+				const FBSLootOffer* Offer = Run.Offers().Find(Run.OpenOffer(1, bBossOffer, Level));
+				const bool bForced = !bBossOffer && Run.Mutators().IsActive(TEXT("main_forcee"));
+				BS_TRUE("trois cartes, une seule avec Main forcée", Offer && Offer->Cards.Num() == (bForced ? 1 : Data.Offers.ChoicesPerLevel));
 				if (!Offer) { continue; }
 				++Offers;
 				TArray<FString> Seen;
@@ -508,7 +510,7 @@ BS_TEST(FBSHearthBench, "BestSlayer.Foyer.BancDEpreuve")
 		BS_TRUE("une épreuve ne se tire jamais", M.Epreuve == 0 || M.Weight == 0.0);
 		if (M.Epreuve > 0) { Every += (Every.IsEmpty() ? FString() : FString(TEXT(","))) + M.Id; }
 	}
-	BS_EQ("15 mutateurs au tirage", Ordinary, 15);
+	BS_EQ("17 mutateurs au tirage", Ordinary, 17);
 	BS_EQ("8 épreuves", Trials, 8);
 	BS_EQ("12 poinçons", Most, 12);
 	BS_EQ("texte de l'adresse relu", Muts.Trials(Every).Num(), 8);
@@ -532,6 +534,80 @@ BS_TEST(FBSHearthBench, "BestSlayer.Foyer.BancDEpreuve")
 	std::vector<int32> Needs;
 	const std::vector<FBSHearthPiece> All = BSHearth::BenchSteps(P.Store.HearthData(), Needs);
 	BS_TRUE("12 poinçons : tout est gagné", All.size() == 8 && std::all_of(All.begin(), All.end(), [&P](const FBSHearthPiece& X) { return BSHearth::Owns(X.Kind, X.Target, P.Store.Get()); }));
+	BS_PASS;
+}
+
+BS_TEST(FBSHearthNoPile, "BestSlayer.Foyer.EpreuvesSansEmpilement")
+{
+	const FBSProgressionData& Data = GameData();
+	TArray<FString> All;
+	for (const FBSMutatorDef& M : Data.Mutators.Mutators) { if (M.Epreuve > 0) { All.Add(M.Id); } }
+	double Frailest = 1.0;
+	double Quickest = 1.0;
+	int32 Drawn = 0;
+	for (int32 Mask = 0; Mask < 1 << All.Num(); ++Mask)
+	{
+		TArray<FString> Trials;
+		for (int32 I = 0; I < All.Num(); ++I) { if (Mask & (1 << I)) { Trials.Add(All[I]); } }
+		for (uint64 Seed = 1; Seed <= 60; ++Seed)
+		{
+			FBSRunProgression Run(Data);
+			Run.Begin(Seed, TEXT("complete"));
+			Run.AddTrials(Trials, Seed, TEXT("complete"));
+			double Health = 1.0;
+			double Taken = 1.0;
+			double Pace = 1.0;
+			TArray<FString> Loads;
+			for (const FBSMutatorDef& M : Run.Mutators().Active())
+			{
+				Drawn += M.Epreuve > 0 ? 0 : 1;
+				for (const FString& Load : M.Loads)
+				{
+					BS_FALSE("jamais deux fois au même endroit", Loads.Contains(Load));
+					Loads.Add(Load);
+				}
+				for (const FBSMutatorModifier& X : M.Modifiers)
+				{
+					if (X.Stat == TEXT("max_health")) { Health *= X.Value; }
+					if (X.Stat == TEXT("damage_taken_mult")) { Taken += X.Value; }
+					if (X.Stat == TEXT("attack_cooldown_mult")) { Pace *= X.Value; }
+				}
+			}
+			for (const FString& T : Trials) { BS_TRUE("l'épreuve choisie reste", Run.Mutators().IsActive(T)); }
+			Frailest = FMath::Max(Frailest, Taken / Health);
+			Quickest = FMath::Min(Quickest, Pace);
+		}
+	}
+	std::printf("  épreuves × tirages : au pire %.2f fois plus fragile, ennemis à %.0f %% de leur temps d'attaque\n", Frailest, Quickest * 100.0);
+	BS_TRUE("au pire une fois et demie plus fragile", Frailest <= 1.5);
+	BS_TRUE("cadence ennemie bornée", Quickest >= 0.6);
+	BS_TRUE("le tirage garde ses mutateurs à côté des épreuves", Drawn > 0);
+	// Même graine, mêmes épreuves : même partie
+	const TArray<FString> Two = Data.Mutators.Trials(TEXT("t_main_lourde,t_garde"));
+	FBSRunProgression A(Data), B(Data);
+	A.Begin(7, TEXT("complete")); A.AddTrials(Two, 7, TEXT("complete"));
+	B.Begin(7, TEXT("complete")); B.AddTrials(Two, 7, TEXT("complete"));
+	BS_EQ("même tirage", A.Mutators().Active().Num(), B.Mutators().Active().Num());
+	for (int32 I = 0; I < A.Mutators().Active().Num() && I < B.Mutators().Active().Num(); ++I) { BS_TRUE("dans le même ordre", A.Mutators().Active()[I].Id == B.Mutators().Active()[I].Id); }
+	BS_EQ("aucune vie : « Dernière chance » n'est pas comptée", Data.Mutators.Trials(TEXT("t_derniere_chance,t_hate"), true).Num(), 1);
+	BS_PASS;
+}
+
+BS_TEST(FBSHearthForced, "BestSlayer.Foyer.MainForcee")
+{
+	const FBSProgressionData& Data = GameData();
+	for (uint64 Seed = 1; Seed <= 40; ++Seed)
+	{
+		FBSRunProgression Run(Data);
+		Run.Begin(Seed, TEXT("complete"));
+		Run.SetMutators({FString(TEXT("main_forcee"))});
+		Run.AddPlayer(1, TEXT("fantassin"));
+		const FBSLootOffer* Offer = Run.Offers().Find(Run.OpenOffer(1, false, 2));
+		BS_EQ("une seule carte", Offer ? Offer->Cards.Num() : 0, 1);
+		BS_TRUE("Super rare ou mieux", Offer && Offer->Cards.Num() > 0 && FBSItemCatalog::RarityRank(Offer->Cards[0].Rarity) >= FBSItemCatalog::RarityRank(TEXT("super_rare")));
+		const FBSLootOffer* Gift = Run.Offers().Find(Run.OpenOffer(1, true, 3));
+		BS_EQ("le butin d'un boss se choisit toujours", Gift ? Gift->Cards.Num() : 0, Data.Offers.ChoicesPerLevel);
+	}
 	BS_PASS;
 }
 
@@ -581,14 +657,14 @@ BS_TEST(FBSHearthTwist, "BestSlayer.Foyer.MutateursDeVague")
 	const FSum Ants = Measure(TEXT("fourmiliere"));
 	const FSum Heavy = Measure(TEXT("poids_lourds"));
 	const FSum Crowned = Measure(TEXT("tetes_couronnees"));
-	const FSum Full = Measure(TEXT("t_cour_pleine"));
+	const FSum Pairs = Measure(TEXT("t_paires"));
 	Show("Fourmilière", Ants);
 	Show("Poids lourds", Heavy);
 	Show("Têtes couronnées", Crowned);
-	Show("Cour pleine", Full);
+	Show("Jamais seul", Pairs);
 	BS_TRUE("Fourmilière : un tiers d'ennemis en plus au moins", Ants.Foes > Plain.Foes * 1.33);
 	BS_TRUE("Poids lourds : presque deux fois moins d'ennemis", Heavy.Foes < Plain.Foes * 0.65);
-	for (const FSum* S : {&Ants, &Heavy, &Full}) { BS_NEAR("expérience totale gardée à 12 % près", S->Xp / Plain.Xp, 1.0, 0.12); }
+	for (const FSum* S : {&Ants, &Heavy}) { BS_NEAR("expérience totale gardée à 12 % près", S->Xp / Plain.Xp, 1.0, 0.12); }
 	BS_TRUE("Têtes couronnées : deux fois plus d'Élites", Crowned.Elites > Plain.Elites * 2.0);
 
 	FBSWaveTables One = Base;
@@ -598,7 +674,29 @@ BS_TEST(FBSHearthTwist, "BestSlayer.Foyer.MutateursDeVague")
 	FBSMatchTwist::From(FBSMutatorSet(Muts, {FString(TEXT("maree")), FString(TEXT("t_sans_repit"))})).Apply(Tide);
 	BS_NEAR("les pauses se cumulent", Tide.BreakTime, Base.BreakTime * 0.35 * 0.5, 1.0e-6);
 	BS_TRUE("aucune vie de réserve", FBSMatchTwist::From(FBSMutatorSet(Muts, {FString(TEXT("t_derniere_chance"))})).bNoLives);
-	BS_NEAR("boss de fer", FBSMatchTwist::From(FBSMutatorSet(Muts, {FString(TEXT("t_boss_de_fer"))})).BossHealth, 1.4, 1.0e-6);
+	BS_TRUE("Jamais seul : presque deux fois plus d'Élites", Pairs.Elites > Plain.Elites * 1.8);
+	const FBSMatchTwist Class = FBSMatchTwist::From(FBSMutatorSet(Muts, Muts.Trials(TEXT("t_releve,t_garde,t_lecons"))));
+	BS_TRUE("relève, garde et leçons lues", Class.RelayEvery > 1 && Class.GuardStart > 0 && Class.GuardPhase > 0 && Class.bEarlyLessons);
+	const FBSMatchTwist Thin = FBSMatchTwist::From(FBSMutatorSet(Muts, {FString(TEXT("murs_minces"))}));
+	BS_TRUE("Murs minces : plus de Failles", Thin.RiftChance > 0.0 && Thin.RiftMax > 1);
+	// Les deux Élites d'une paire ne se ressemblent jamais
+	FBSWaveTables Doubled = Base;
+	FBSMatchTwist::From(FBSMutatorSet(Muts, Muts.Trials(TEXT("t_paires")))).Apply(Doubled);
+	for (uint64 Seed = 1; Seed <= 60; ++Seed)
+	{
+		FBSRngStreams Rng;
+		Rng.BeginMatch(Seed);
+		for (int32 Wave = 3; Wave <= 20; ++Wave)
+		{
+			TArray<FBSWaveEntry> Champions;
+			for (const FBSWaveEntry& E : BSWaveCompose::Compose(Wave, FString(), 1, Doubled, *Rng.Stream(TEXT("waves")), *Rng.Stream(TEXT("spawns")))) { if (E.bElite) { Champions.Add(E); } }
+			BS_EQ("nombre pair d'Élites", Champions.Num() % 2, 0);
+			for (int32 I = 0; I + 1 < Champions.Num(); I += 2)
+			{
+				BS_TRUE("deux types, deux pouvoirs", !(Champions[I].TypeId == Champions[I + 1].TypeId) && !(Champions[I].Affix == Champions[I + 1].Affix));
+			}
+		}
+	}
 	// Sans mutateur de vague, les tables restent les mêmes
 	FBSWaveTables Same = Base;
 	FBSMatchTwist::From(FBSMutatorSet(Muts, {FString(TEXT("sang_chaud"))})).Apply(Same);

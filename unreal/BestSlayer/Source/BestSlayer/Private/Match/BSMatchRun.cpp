@@ -2,6 +2,7 @@
 
 #include "Match/BSMatchRun.h"
 
+#include "Waves/BSWaveCompose.h"
 #include "Core/BSRunSave.h"
 
 namespace
@@ -291,6 +292,7 @@ void FBSMatchRun::SetTwist(const FBSMatchTwist& InTwist)
 	FBSWaveTables Tables = Flow.GetTables();
 	Twist.Apply(Tables);
 	Flow.Begin(Tables);
+	Rift.Tune(Twist.RiftChance, Twist.RiftMax);
 	if (Twist.bNoLives)
 	{
 		FBSMatchConfig Rules = State.GetConfig();
@@ -443,6 +445,39 @@ void FBSMatchRun::AddBossAdd(const FString& TypeId, const FVector2D& Point)
 	if (Host && !State.IsOver())
 	{
 		Flow.AddBossAdd(TypeId, Point, Input, WaveEvents);
+	}
+}
+
+void FBSMatchRun::Relay(const FString& TypeId, const FVector2D& Point)
+{
+	if (!Host || State.IsOver() || Twist.RelayEvery <= 0 || Flow.GetStage() != EBSWaveStage::Wave || ++RelayCount < Twist.RelayEvery)
+	{
+		return;
+	}
+	RelayCount = 0;
+	FBSWaveEntry Entry;
+	Entry.TypeId = TypeId;
+	Flow.AddExtra(Entry, Point, Input, WaveEvents);
+}
+
+void FBSMatchRun::CallGuard(const FVector2D& BossAt, bool bPhase)
+{
+	FBSGameRng* Spawns = Rng.Stream(TEXT("spawns"));
+	const int32 Count = bPhase ? Twist.GuardPhase : Twist.GuardStart;
+	if (!Host || State.IsOver() || !Spawns || Count <= 0 || Flow.GetStage() != EBSWaveStage::Boss)
+	{
+		return;
+	}
+	constexpr double SideM = 4.0;
+	const FBSWaveTables& Tables = Flow.GetTables();
+	const TArray<FString> Types = BSWaveCompose::UnlockedTypes(Flow.GetWave(), Tables);
+	for (int32 I = 0; I < Count && Types.Num() > 0; ++I)
+	{
+		FBSWaveEntry Entry;
+		Entry.bElite = true;
+		Entry.TypeId = Types[Spawns->PickIndex(Types.Num())];
+		if (Tables.Affixes.Num() > 0) { Entry.Affix = Tables.Affixes[Spawns->PickIndex(Tables.Affixes.Num())]; }
+		Flow.AddExtra(Entry, FVector2D(BossAt.X + (I % 2 == 0 ? SideM : -SideM), BossAt.Y), Input, WaveEvents);
 	}
 }
 

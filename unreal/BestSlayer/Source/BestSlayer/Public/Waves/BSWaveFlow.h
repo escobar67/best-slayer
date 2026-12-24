@@ -181,6 +181,11 @@ public:
 	void AddAmbush(const TArray<FBSWaveEntry>& Entries, const TArray<FVector2D>& Points, const FBSWaveInput& In, TArray<FBSWaveEvent>& Out);
 	/** Renfort appelé par le boss, écarté des héros ; ignoré hors du combat de boss. */
 	void AddBossAdd(const FString& TypeId, const FVector2D& Point, const FBSWaveInput& In, TArray<FBSWaveEvent>& Out);
+	/**
+	 * Un ennemi de plus pendant une vague (elle ne finit pas sans lui) ou un boss (renfort) : annoncé au sol comme les autres,
+	 * jamais collé à un héros.
+	 */
+	void AddExtra(const FBSWaveEntry& Entry, const FVector2D& Point, const FBSWaveInput& In, TArray<FBSWaveEvent>& Out);
 	/** Point d'arrivée d'un boss sans porte à lui ; le boss final arrive devant le héros. Consomme « spawns » comme Godot. */
 	FVector2D PickBossPoint(bool bFinalBoss, const FBSWaveInput& In);
 

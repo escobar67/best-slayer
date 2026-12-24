@@ -85,6 +85,29 @@ void FBSRunProgression::SetMutators(const TArray<FString>& Ids)
 	}
 }
 
+void FBSRunProgression::AddTrials(const TArray<FString>& Trials, uint64 Seed, const FString& Mode)
+{
+	if (Trials.Num() == 0) { return; }
+	TArray<FString> All;
+	if (Mode.IsEmpty())
+	{
+		for (const FBSMutatorDef& M : ActiveMutators.Active()) { All.Add(M.Id); }
+	}
+	else
+	{
+		TArray<FString> Out = LockedMutators;
+		for (const FBSMutatorDef& M : Data->Mutators.Mutators)
+		{
+			for (const FString& Trial : Trials) { if (Data->Mutators.AreIncompatible(M.Id, Trial)) { Out.Add(M.Id); } }
+		}
+		FBSRngStreams Fresh;
+		Fresh.BeginMatch(Seed);
+		if (FBSGameRng* Stream = Fresh.Stream(TEXT("mutators"))) { All = Data->Mutators.Draw(Mode, *Stream, Out); }
+	}
+	for (const FString& T : Trials) { All.Add(T); }
+	SetMutators(All);
+}
+
 bool FBSRunProgression::AddPlayer(int32 Slot, const FString& HeroId)
 {
 	if (!bRunning || Slot < 1 || Slot > FBSRngStreams::MaxSlot || HeroId.IsEmpty() || Player(Slot))
@@ -213,7 +236,8 @@ TArray<FBSItemDef> FBSRunProgression::Roll(FBSPlayerProgress& P, bool bBoss, con
 	R.Slot = P.Slot;
 	R.HeroId = P.HeroId;
 	R.Inventory = P.Inventory;
-	R.Count = bFull ? Data->Offers.ChoicesPerLevel : Count;
+	const int32 Choices = FMath::RoundToInt(static_cast<float>(ActiveMutators.Hook(TEXT("offer_choices"), 0.0)));
+	R.Count = !bFull ? Count : (Choices > 0 && !bBoss ? Choices : Data->Offers.ChoicesPerLevel);
 	R.MinRarity = MinRarity;
 	R.PityMisses = P.PityMisses;
 	R.bReroll = bReroll;
@@ -235,7 +259,9 @@ int32 FBSRunProgression::OpenOffer(int32 Slot, bool bBoss, int32 Level, const FS
 	{
 		return -1;
 	}
-	const FString Floor = MinRarity.IsEmpty() && bBoss ? FString(TEXT("epique")) : MinRarity;
+	FString Floor = MinRarity.IsEmpty() && bBoss ? FString(TEXT("epique")) : MinRarity;
+	const int32 Least = FMath::RoundToInt(static_cast<float>(ActiveMutators.Hook(TEXT("offer_min_rarity"), 0.0)));
+	if (!bBoss && Least > FBSItemCatalog::RarityRank(Floor)) { Floor = FBSItemCatalog::RarityId(Least); }
 	const TArray<FBSItemDef> Rolled = Roll(*P, bBoss, Floor, false, 0);
 	return Rolled.Num() > 0 ? Ledger.Register(Slot, Rolled, bBoss, Level, Floor) : -1;
 }

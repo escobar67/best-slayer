@@ -57,6 +57,7 @@ bool FBSMutatorCatalog::Load(const FBSFlatJson& MutatorsJson, TArray<FString>& O
 		M.Epreuve = FMath::Max(MutatorsJson.IntOr(Root + TEXT(".epreuve"), 0), 0);
 		M.Scope = MutatorsJson.TextOr(Root + TEXT(".scope"), FString());
 		M.Incompatible = MutatorsJson.Texts(Root + TEXT(".incompatible"));
+		M.Loads = MutatorsJson.Texts(Root + TEXT(".pese_sur"));
 		if (M.Threat < ThreatMin || M.Threat > ThreatMax) { OutErrors.Add(File + Root + TEXT(".threat : hors des bornes")); }
 		if (!BSMutatorsDetail::KnownScope(M.Scope)) { OutErrors.Add(File + Root + TEXT(".scope : portée inconnue « ") + M.Scope + TEXT(" »")); }
 		const FString ModsRoot = Root + TEXT(".modifiers");
@@ -125,7 +126,9 @@ bool FBSMutatorCatalog::AreIncompatible(const FString& A, const FString& B) cons
 {
 	const FBSMutatorDef* Ma = Find(A);
 	const FBSMutatorDef* Mb = Find(B);
-	return (Ma && Ma->Incompatible.Contains(B)) || (Mb && Mb->Incompatible.Contains(A));
+	if (!Ma || !Mb) { return false; }
+	for (const FString& Load : Ma->Loads) { if (Mb->Loads.Contains(Load)) { return true; } }
+	return Ma->Incompatible.Contains(B) || Mb->Incompatible.Contains(A);
 }
 
 int32 FBSMutatorCatalog::TotalThreat(const TArray<FString>& Ids) const
@@ -194,7 +197,7 @@ TArray<FString> FBSMutatorCatalog::Draw(const FString& Mode, FBSGameRng& Rng, co
 	return Out;
 }
 
-TArray<FString> FBSMutatorCatalog::Trials(const FString& Ids) const
+TArray<FString> FBSMutatorCatalog::Trials(const FString& Ids, bool bOneLife) const
 {
 	TArray<FString> Out;
 	int32 From = 0;
@@ -202,7 +205,12 @@ TArray<FString> FBSMutatorCatalog::Trials(const FString& Ids) const
 	{
 		if (At < Ids.Len() && Ids.Mid(At, 1) != TEXT(",")) { continue; }
 		const FBSMutatorDef* M = Find(Ids.Mid(From, At - From));
-		if (M && M->Epreuve > 0 && !Out.Contains(M->Id)) { Out.Add(M->Id); }
+		bool bNoEffect = false;
+		if (M && bOneLife)
+		{
+			for (const FBSItemStat& Hook : M->Hooks) { bNoEffect |= Hook.Key == TEXT("no_lives"); }
+		}
+		if (M && M->Epreuve > 0 && !bNoEffect && !Out.Contains(M->Id)) { Out.Add(M->Id); }
 		From = At + 1;
 	}
 	return Out;
