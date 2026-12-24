@@ -64,7 +64,13 @@ def cutout():
 	core = cv2.erode((alpha > 0.98).astype(np.uint8), np.ones((3, 3), np.uint8))
 	near_core = cv2.dilate(core, np.ones((13, 13), np.uint8))
 	clean = cv2.inpaint(im, ((core == 0) & (near_core == 1)).astype(np.uint8), 3, cv2.INPAINT_TELEA)
-	return clean.astype(np.float32) / 255, alpha
+	# Reflet lavande que le fond du concept laissait sur la pierre du dos : il redevient pierre (la gemme et la doublure sont ailleurs)
+	clean = clean.astype(np.float32) / 255
+	stone = ((clean[..., 2] > clean[..., 1] - 0.01) & (clean.mean(-1) > 0.33)).astype(np.float32)
+	stone[100:300, 285:] = 0
+	excess = np.maximum(clean[..., 0] - 0.86 * clean[..., 1], 0) * cv2.GaussianBlur(stone, (0, 0), 2)
+	clean[..., 0] -= excess
+	return clean, alpha
 
 
 def relief(rgb):

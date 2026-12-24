@@ -1405,6 +1405,7 @@ FString FBSNetHostWorld::BuyAtForge(int32 Slot, const FString& Request)
 	const FBSPlayerProgress* Player = Run->Player(Slot);
 	FBSRunForgeTill Till(*Run, Slot);
 	const FBSForgeAnswer Answer = Forge->Ask(Request, ForgeAccessOf(*Seat), *Player->Stats, Till);
+	ensureMsgf(Answer.bOk || Answer.Paid.IsEmpty(), TEXT("Forge : « %s » payé mais refusé ensuite"), *Request);
 	if (!Answer.bOk) { return FString::FromInt(static_cast<int32>(Answer.Reason)); }
 	if (UBSMatchHeroRig* Rig = Seat->Driver.GetRig()) { Rig->SyncStats(*Player->Stats); }
 	return FString();

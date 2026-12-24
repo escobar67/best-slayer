@@ -443,7 +443,7 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 }
 
 /** Hauteur d'une ligne de l'atelier. */
-static constexpr float GoalRowH = 34.f;
+static constexpr float GoalRowH = 32.f;
 
 FBSMenuRect FBSMenuHubOverlay::WorkshopRect(const IBSMenuCanvas& C) const
 {
@@ -480,9 +480,9 @@ void FBSMenuHubOverlay::PaintWorkshop(IBSMenuCanvas& C) const
 		{
 			C.Gradient({R.X + 3.f, Y, W - 3.f, GoalRowH - 2.f}, true, {{0.f, SteelLight.WithA(0.4f * Flash)}, {1.f, SteelLight.WithA(0.f)}});
 		}
-		C.Text(R.X + 30.f, Y + 24.f, FString(G.bDone ? TEXT("✓") : TEXT("○")), BSMenuDraw::Body(20.f, G.bDone ? SteelLight : Dim));
+		C.Text(R.X + 30.f, Y + 23.f, FString(G.bDone ? TEXT("✓") : TEXT("○")), BSMenuDraw::Body(20.f, G.bDone ? SteelLight : Dim));
 		const FString Goal = BSMenuHub::GoalText(Catalog.T(G.TextKey), AttackKey, JumpKey);
-		C.TextFit(R.X + 62.f, Y + 24.f, W - 88.f, bSameLead ? Goal.Mid(Lead.Len(), Goal.Len() - Lead.Len()) : Goal, BSMenuDraw::Body(20.f, G.bDone ? Dim : Ink), 18.f);
+		C.TextFit(R.X + 62.f, Y + 23.f, W - 88.f, bSameLead ? Goal.Mid(Lead.Len(), Goal.Len() - Lead.Len()) : Goal, BSMenuDraw::Body(20.f, G.bDone ? Dim : Ink), 18.f);
 	}
 	// La mesure du mannequin se lit ici : rien ne flotte entre le héros et sa cible
 	const FString Measure = TargetLine();

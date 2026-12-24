@@ -1101,13 +1101,83 @@ def build_lutrin():
     lathe(B, (0, 0, 0.12), [(0.030, 0), (0.060, 0.02), (0.066, 0.06), (0.050, 0.10), (0.036, 0.14), (0.052, 0.18), (0.036, 0.22), (0.031, 0.46), (0.040, 0.62), (0.062, 0.68), (0.045, 0.73), (0.034, 0.77), (0.040, 0.90), (0.075, 0.97)], "h_bois_v", sides=36)
     lathe(B, (0, 0, 0.785), [(0.062, 0), (0.069, 0.008), (0.069, 0.024), (0.060, 0.032)], "h_bronze", sides=36, res=1, caps=False)
     tilt = 22.0
+    def ink(strokes, s, top, kind="h_encre"):
+        """Traits de plume : rubans plats posés sur la page. strokes : (u0, y0, u1, y1, largeur), u de 0 (dos) à 1 (tranche)."""
+        bm = bmesh.new()
+        for u0, y0, u1, y1, w in strokes:
+            dx, dy = (u1 - u0) * 0.318, y1 - y0
+            n = max(1e-6, math.hypot(dx, dy))
+            ox, oy = -dy / n * w / 2, dx / n * w / 2
+            at = lambda u, y, k: bm.verts.new((s * (0.002 + 0.318 * u + k * ox), y + k * oy, top(u) + 0.0007))
+            quad = [at(u0, y0, 1), at(u0, y0, -1), at(u1, y1, -1), at(u1, y1, 1)]
+            bm.faces.new(quad if s < 0 else quad[::-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        for f in bm.faces:
+            if f.normal.z < 0:
+                f.normal_flip()
+        B.add_bm(bm, kind, "root", 0.0)
+    def script(s, top):
+        """Page manuscrite : mots de jambages, hampes et liaisons ; lettrine à droite, place du croquis à gauche."""
+        rnd, pen = random.Random(12 + s), []
+        read = lambda u: u if s > 0 else 1 - u   # on lit de gauche à droite : vers la tranche à droite, vers le dos à gauche
+        for j in range(17):
+            y, left = 0.140 - 0.0225 * j, 0.13 if s > 0 else 0.10
+            if s < 0 and 4 <= j <= 12:
+                continue
+            if s > 0 and j < 3:
+                left += 0.17
+            u, end = left, 0.88 - (rnd.uniform(0.15, 0.45) if j in (7, 16) else rnd.uniform(0.0, 0.03))
+            while u < end:
+                for _ in range(rnd.randint(2, 8)):
+                    if u > end:
+                        break
+                    kind, h = rnd.random(), 0.0075
+                    up = 0.0065 if kind < 0.18 else 0.0
+                    down = 0.0055 if 0.18 <= kind < 0.30 else 0.0
+                    for _ in range(rnd.choice((1, 2, 2, 3))):
+                        pen.append((read(u), y - down, read(u + 0.004), y + h + up, 0.0019))
+                        pen.append((read(u), y + 0.0008, read(u + 0.013), y + h, 0.0008))
+                        up = down = 0.0
+                        u += 0.0125
+                    u += 0.004
+                u += 0.022
+        ink(pen, s, top)
+        if s > 0:   # lettrine : cadre d'or, lettre peinte en bleu ardoise
+            ink([(0.13, 0.121, 0.27, 0.121, 0.058)], s, lambda u: top(u) - 0.0004, "h_drap")
+            ink([(0.145, 0.095, 0.205, 0.147, 0.0055), (0.205, 0.147, 0.255, 0.095, 0.0035), (0.165, 0.112, 0.238, 0.112, 0.003), (0.13, 0.0925, 0.27, 0.0925, 0.002), (0.13, 0.1495, 0.27, 0.1495, 0.002), (0.133, 0.092, 0.133, 0.150, 0.002), (0.267, 0.092, 0.267, 0.150, 0.002)], s, lambda u: top(u) + 0.0003, "h_page")
+    def figure():
+        """Croquis de la page de gauche : une épée au trait, sa coupe en arc fléché, et ses hachures."""
+        top = lambda t: 0.0318 + 0.012 + 0.040 * math.sin(min(1.0, t * 3.0) * math.pi / 2) * (1 - 0.72 * t ** 1.5)
+        pen, a = [], math.radians(146)
+        o, d, n = (0.115, -0.108), (-math.cos(a), math.sin(a)), (math.sin(a), math.cos(a))
+        P = lambda l, w: ((o[0] + d[0] * l + n[0] * w) / 0.318, o[1] + d[1] * l + n[1] * w)
+        line = lambda p, q, w: pen.append((*P(*p), *P(*q), w))
+        for w in (-1, 1):
+            line((0.045, 0.0075 * w), (0.175, 0.0062 * w), 0.0013)
+            line((0.175, 0.0062 * w), (0.198, 0.0), 0.0013)
+            line((0.0, 0.0032 * w), (0.040, 0.0032 * w), 0.0011)
+            line((0.040, 0.026 * w), (0.046, 0.0), 0.0034)
+        line((0.05, 0.0), (0.150, 0.0), 0.0007)
+        for k in range(6):
+            line((0.004 + 0.006 * k, -0.0032), (0.007 + 0.006 * k, 0.0032), 0.0008)
+        for k in range(15):
+            line((0.055 + 0.008 * k, 0.001), (0.059 + 0.008 * k, 0.0062), 0.0006)
+        for k in range(8):   # pommeau
+            b, c = 2 * math.pi * k / 8, 2 * math.pi * (k + 1) / 8
+            line((-0.006 + 0.006 * math.cos(b), 0.006 * math.sin(b)), (-0.006 + 0.006 * math.cos(c), 0.006 * math.sin(c)), 0.0012)
+        arc = [(0.172 * math.cos(b), 0.172 * math.sin(b)) for b in [math.radians(-6 - 2.6 * k) for k in range(13)]]
+        for i, (p, q) in enumerate(zip(arc[:-1], arc[1:])):
+            line(p, q, 0.0006 + 0.0016 * i / 12)
+        for w in (-1, 1):
+            line(arc[-1], (arc[-1][0] + 0.010 - 0.004 * w, arc[-1][1] + 0.010 * (1 + 0.5 * w)), 0.0016)
+        ink(pen, -1, top)
     def desk():
         box(B, (0.80, 0.60, 0.035), (0, 0, 0.0), "h_bois", "root", bevel=0.010)
         for sx in (-1, 1):
             box(B, (0.035, 0.62, 0.055), (sx * 0.40, 0, 0.004), "h_bois", "root", bevel=0.010)
         box(B, (0.80, 0.030, 0.062), (0, -0.300, 0.026), "h_bois", "root", bevel=0.008)   # rebord qui retient le livre
         rod(B, [(-0.36, -0.318, 0.026), (0.36, -0.318, 0.026)], 0.005, "h_bronze", sides=8, res=1)
-        # Livre : reliure de cuir, deux blocs de pages bombés vers le dos, lignes et gravures d'une garde
+        # Livre : reliure de cuir, deux blocs de pages bombés vers le dos, manuscrit à la plume et croquis de coupe
         box(B, (0.665, 0.455, 0.012), (0, -0.045, 0.026), "h_cuir", "root", bevel=0.004)
         for s in (-1, 1):
             bm = bmesh.new()
@@ -1122,21 +1192,7 @@ def build_lutrin():
             bm.faces.new(rows[-1])
             B.add_bm(bm, "h_page", "root", 0.0, recalc=True)
             top = lambda t: 0.0318 + 0.012 + 0.040 * math.sin(min(1.0, t * 3.0) * math.pi / 2) * (1 - 0.72 * t ** 1.5)
-            rnd = random.Random(12 + s)
-            for j in range(13):
-                y = 0.128 - 0.028 * j
-                if s < 0 and 3 < j < 10:
-                    continue
-                end = rnd.uniform(0.72, 0.90) if j % 5 == 4 else 0.90
-                for a, b in zip([0.16 + (end - 0.16) * q / 6 for q in range(6)], [0.16 + (end - 0.16) * (q + 1) / 6 for q in range(6)]):
-                    be.between(B, (s * (0.002 + 0.318 * a), y, top(a)), (s * (0.002 + 0.318 * b), y, top(b)), 0.0024, "h_encre", "root", sides=4, bevel=0.0)
-        def figure():   # croquis d'épée et d'arc de coupe sur la page de gauche
-            t = lambda u: 0.0322 + 0.012 + 0.040 * (1 - 0.72 * u ** 1.5)
-            be.between(B, (-0.10, -0.115, t(0.31)), (-0.235, 0.010, t(0.73)), 0.0045, "h_encre", "root", sides=5, bevel=0.0)
-            be.between(B, (-0.105, -0.075, t(0.33)), (-0.142, -0.118, t(0.44)), 0.0036, "h_encre", "root", sides=5, bevel=0.0)
-            pts = [(-0.165 + 0.085 * math.cos(a), -0.045 + 0.085 * math.sin(a)) for a in [math.radians(20 + 14 * k) for k in range(11)]]
-            for p, q in zip(pts[:-1], pts[1:]):
-                be.between(B, (*p, t(-p[0] / 0.318)), (*q, t(-q[0] / 0.318)), 0.0030, "h_encre", "root", sides=5, bevel=0.0)
+            script(s, top)
         figure()
         loft(B, [(0.0, 0.18, 0.045), (0.004, 0.05, 0.050), (0.010, -0.16, 0.052), (0.014, -0.285, 0.060), (0.020, -0.322, 0.040), (0.026, -0.330, -0.05), (0.020, -0.326, -0.12)], [(0.009, 0.0012)] * 7, "h_drap", "root", sides=8, res=4)
     under(B, be.mtx((0, -0.02, 1.155), (tilt, 0, 0)), desk)

@@ -140,7 +140,7 @@ def planar_uv(p, n):
     return u, -v
 
 
-TONGUE_SHEETS = ["unreal/BestSlayer/Data/hub_textures/flammes/hub_fire", "unreal/BestSlayer/Data/hub_textures/flammes/hub_candle", "assets/vfx/flipbooks/ember_cluster"]
+TONGUE_SHEETS = ["unreal/BestSlayer/Data/hub_textures/flammes/hub_fire", "unreal/BestSlayer/Data/hub_textures/flammes/hub_candle", "unreal/BestSlayer/Data/hub_textures/flammes/hub_ember"]
 FIRE_TINT = (1.0, 0.27, 0.035)   # BSMenuHubActor.cpp > FireTint
 LOOK_COLD, LOOK_WHITE, GAIN = 0.45, 0.12, 1.5   # braises : M_AaaFlipAdd
 COVER, CORE = 0.92, 0.95   # feu : M_AaaFlipFire
@@ -169,17 +169,17 @@ def put_glb(path, at, yaw, lean, loaded={}):
 
 
 def flash(at):
-    """ABSMenuHubDummy::Tick au premier instant du coup : surcouche M_Orb (0,11) et lampe de 9 cd devant la cible."""
+    """ABSMenuHubDummy::Tick au premier instant du coup : surcouche M_Orb (0,05) et lampe de 17 cd devant la cible."""
     for mat in {m for o in bpy.data.objects if o.type == "MESH" and "mannequin" in o.name for m in o.data.materials}:
         n, link = mat.node_tree.nodes, mat.node_tree.links.new
         out = n["Material Output"].inputs[0]
         glow, both = n.new("ShaderNodeEmission"), n.new("ShaderNodeAddShader")
-        glow.inputs[0].default_value, glow.inputs[1].default_value = (1.0, 0.86, 0.74, 1), 0.11
+        glow.inputs[0].default_value, glow.inputs[1].default_value = (1.0, 0.86, 0.74, 1), 0.05
         link(out.links[0].from_socket, both.inputs[0])
         link(glow.outputs[0], both.inputs[1])
         link(both.outputs[0], out)
     lamp = bpy.data.lights.new("eclair", "POINT")
-    lamp.color, lamp.energy, lamp.use_shadow = (1.0, 0.86, 0.6), 9 * 4 * math.pi, False
+    lamp.color, lamp.energy, lamp.use_shadow = (1.0, 0.86, 0.6), 17 * 4 * math.pi, False
     o = bpy.data.objects.new("eclair", lamp)
     o.location = to_blender((at[0], 1.40, at[2] + 0.75))
     bpy.context.collection.objects.link(o)

@@ -4,8 +4,8 @@
     python3 unreal/tools/enchant_icons.py [planche.jpg]
 
 Les dégâts, la cadence et la vitesse sont modelés (render_enchant_icons.py) ; les autres partent des icônes peintes du jeu (assets/ui),
-teintes changées, et une paire « critique » montée sur le même anneau de fer (l'œil violet : plus fréquents ; l'éclat
-orange : plus forts). Écrit unreal/BestSlayer/Data/forge/enchant_<id>.png, 256 px.
+teintes changées, et une paire « critique » montée sur le même anneau de fer (l'œil violet : plus fréquents ; l'œil
+embrasé : plus forts). Écrit unreal/BestSlayer/Data/forge/enchant_<id>.png, 256 px.
 Le rouge reste au corps à corps, l'or aux récompenses. Demande numpy et Pillow.
 """
 import os
@@ -125,7 +125,7 @@ def iron_ring():
     return im
 
 
-def eye():
+def eye(tint=((0.10, 0.02, 0.22), (0.52, 0.16, 0.95), (0.95, 0.82, 1.0)), rim=(0.30, 0.09, 0.55), halo_tint=(0.42, 0.12, 0.80)):
     x, y, r, ang = polar()
     # Iris : fibres rayonnantes, pupille en fente, cœur clair
     fibre = np.zeros_like(r)
@@ -139,7 +139,7 @@ def eye():
     iris = smooth(r, iris_r, iris_r - 0.012)
     depth = np.clip(r / iris_r, 0, 1)
     heat = np.clip((1.15 - depth) * (0.45 + 0.95 * fibre) + 0.5 * smooth(depth, 0.72, 0.8) * smooth(depth, 0.92, 0.82), 0, 1)[..., None]
-    dark, full, light = np.array([0.10, 0.02, 0.22]), np.array([0.52, 0.16, 0.95]), np.array([0.95, 0.82, 1.0])
+    dark, full, light = (np.array(c) for c in tint)
     rgb = np.where(heat < 0.5, dark + (full - dark) * heat * 2, full + (light - full) * (heat * 2 - 1))
     slit = smooth(np.abs(x) / 0.030 + (np.abs(y) / 0.150) ** 2, 1.12, 0.9)
     rgb = rgb * (1 - slit[..., None]) + np.array([0.03, 0.0, 0.06]) * slit[..., None]
@@ -154,34 +154,28 @@ def eye():
     steel = hammered * (0.75 - 0.9 * y) + edge * np.where(y < 0, 0.10, 0.42)
     steel *= 1 - 0.75 * smooth(gap, 0.046, 0.038) * smooth(gap, 0.030, 0.038)
     metal = np.clip(steel, 0, 1)[..., None] * np.array([1.0, 0.98, 0.95])
-    metal = metal + np.array([0.30, 0.09, 0.55]) * (smooth(gap, 0.10, 0.0) * 0.55)[..., None]
+    metal = metal + np.array(rim) * (smooth(gap, 0.10, 0.0) * 0.55)[..., None]
     rgb = rgb * (1 - 0.6 * smooth(gap, -0.05, 0.0))[..., None] * (1 - shut[..., None]) + metal * shut[..., None]
     alpha = smooth(r, 0.318, 0.310)
     im = np.concatenate([np.clip(rgb, 0, 1), alpha[..., None]], -1).astype(np.float32)
     im = over(iron_ring(), im)
     glint = np.exp(-(((x + 0.055) / 0.020) ** 2 + ((y + 0.075) / 0.014) ** 2))[..., None] * np.array([0.9, 0.85, 1.0])
-    halo = blur((iris * (1 - shut)).astype(np.float32), 26)[..., None] * np.array([0.42, 0.12, 0.80])
+    halo = blur((iris * (1 - shut)).astype(np.float32), 26)[..., None] * np.array(halo_tint)
     return add_light(im, (glint + halo * 0.8).astype(np.float32))
 
 
-def blast():
-    """Le même anneau, éclaté par le coup : la charge orange en sort."""
+def burning_eye():
+    """L'œil du critique, chargé à bloc : le même que « plus fréquents », embrasé, et le feu qui fait sauter l'anneau."""
+    im = eye(((0.20, 0.03, 0.0), (1.0, 0.36, 0.03), (1.0, 0.92, 0.62)), (0.62, 0.20, 0.03), (0.85, 0.28, 0.03))
     _, _, r, ang = polar()
-    core = fit(load("v3/forge_severe_braise.png"), 1.0)
-    back = np.zeros((BIG, BIG, 4), np.float32)
-    back[..., :3] = np.array([0.09, 0.06, 0.05])
-    back[..., 3] = smooth(r, 0.318, 0.31)
-    ring = iron_ring()
-    # L'anneau s'ouvre en haut à droite
+    # Gerbes qui sortent sous l'anneau : la charge du jeu, son centre effacé derrière l'œil
+    burst = load("v3/forge_severe_braise.png")
+    burst[..., 3] *= smooth(r, 0.26, 0.33)
     t = np.abs((ang + 0.80 + np.pi) % (2 * np.pi) - np.pi)
     jag = 0.10 * noise(r.shape, 18, 21)
-    open_ = smooth(t + jag, 0.62, 0.50)
-    ring[..., 3] *= 1 - open_
-    back[..., 3] *= 1 - open_ * smooth(r, 0.22, 0.28)
-    hot = smooth(t + jag, 0.80, 0.58)[..., None] * np.array([0.95, 0.36, 0.06]) * ring[..., 3:] * 0.8
-    im = add_light(over(ring, back), hot.astype(np.float32))
-    core = shifted(core, 0.03, -0.03)
-    return over(core, im)
+    im[..., 3] *= 1 - smooth(t + jag, 0.40, 0.30) * smooth(r, 0.30, 0.32)
+    hot = smooth(t + jag, 0.62, 0.36)[..., None] * smooth(r, 0.27, 0.33)[..., None] * np.array([0.95, 0.36, 0.06]) * im[..., 3:] * 0.8
+    return over(add_light(im, hot.astype(np.float32)), burst)
 
 
 def modeled(name):
@@ -285,7 +279,7 @@ ICONS = {
     "foudre": flurry,
     "vif_argent": quicksilver,
     "oeil_faille": eye,
-    "braise": blast,
+    "braise": burning_eye,
     "acier_rouille": lambda: recolor(load("cards/emblem_armure.png"), RUST, sat=(0.3, 0.5), gain=1.0),
     "seve_vive": lambda: recolor(load("cards/emblem_vitalite.png"), SAP, sat=(0.42, 0.62), gain=1.0, pale=0.8),
     "echo": dial,

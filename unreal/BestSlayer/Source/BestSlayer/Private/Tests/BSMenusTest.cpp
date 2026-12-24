@@ -2308,6 +2308,20 @@ BS_TEST(FBSMenusHubTonguesTest, "BestSlayer.Menus.Hub.FlammesPeintes")
 		}
 		BS_EQ("même planche, image et opacité dans les bornes", Wrong, 0);
 	}
+	// Vues des deux bouts du parvis : chaque flamme est peinte avant toutes celles qui sont plus près
+	for (const FVector& Eye : {FVector(1.0, 2.0, 14.0), FVector(-1.0, 2.0, -14.0)})
+	{
+		TArray<FBSMenuHubTongue> Order = First;
+		BSMenuHubLayout::SortTongues(Order, Eye);
+		int32 Wrong = 0;
+		for (int32 I = 1; I < Order.Num(); ++I)
+		{
+			auto Away = [&Eye](const FVector& At) { return (At.X - Eye.X) * (At.X - Eye.X) + (At.Z - Eye.Z) * (At.Z - Eye.Z); };
+			Wrong += Away(Order[I - 1].Foot) < Away(Order[I].Foot) ? 1 : 0;
+		}
+		BS_EQ("du plus loin au plus près", Wrong, 0);
+		BS_EQ("aucune flamme perdue", Order.Num(), First.Num());
+	}
 	BS_PASS;
 }
 

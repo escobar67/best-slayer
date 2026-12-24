@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Planches animées des feux du hub (sans Unreal, numpy et Pillow) : brasier des vasques, flamme de bougie.
+"""Planches animées des feux du hub (sans Unreal, numpy et Pillow) : brasier des vasques, étincelles, flamme de bougie.
 
 Les planches du jeu ne vont pas à un feu calme vu à deux mètres : flame_lick est un cône à base plate, flame_tongue ne
 boucle pas. Ici 64 images qui bouclent (chaque couche de bruit défile d'un nombre entier de périodes), bords fondus.
 Format de M_AaaFlipAdd : R chaleur, G ordre d'effacement, B 0, A densité.
 
-  python3 unreal/tools/hub_flames.py      -> unreal/BestSlayer/Data/hub_textures/flammes/{hub_fire,hub_candle}.png
+  python3 unreal/tools/hub_flames.py      -> unreal/BestSlayer/Data/hub_textures/flammes/{hub_fire,hub_candle,hub_ember}.png
 """
 import pathlib
 
@@ -92,5 +92,29 @@ def candle(x, y, t):
     return heat, np.clip(d, 0, 1), mass
 
 
+def ember(x, y, t):
+    """Étincelles : quinze points fins qui montent en serpentant, chacun avec sa courte traînée, et s'éteignent en route."""
+    rng = np.random.default_rng(23)
+    heat, mass = np.zeros_like(x), np.zeros_like(x)
+    for _ in range(15):
+        born, at, lean, wave, phase, top, size = rng.random(), rng.normal(0, 0.24), rng.normal(0, 0.30), rng.uniform(0.04, 0.14), rng.uniform(0, 6.28), rng.uniform(0.35, 0.95), rng.uniform(0.6, 1.1)
+        life = (t * (1 if top > 0.6 else 2) + born) % 1
+        power = min(1.0, life / 0.06) * (1 - life) ** 1.3
+        for k in range(14):   # traînée
+            u = life - 0.0032 * k
+            if u < 0:
+                continue
+            h = 0.03 + top * (1 - (1 - u) ** 1.6)
+            c = at * (1 - 0.5 * u) + lean * u + wave * np.sin(phase + 7 * u) * u
+            r = 0.0066 * size * (1 - 0.05 * k)
+            # La case est deux fois plus haute que large une fois posée : x compte pour moitié d'un demi-côté
+            d = np.hypot((x - c) * 0.25, y - h) / r
+            glow = np.exp(-d * d) * power * (1 - k / 15)
+            mass = np.maximum(mass, glow)
+            heat = np.maximum(heat, glow * (1 - 0.6 * life))
+    return heat, np.ones_like(x), mass
+
+
 sheet("hub_fire", 192, fire)
+sheet("hub_ember", 256, ember)
 sheet("hub_candle", 96, candle)

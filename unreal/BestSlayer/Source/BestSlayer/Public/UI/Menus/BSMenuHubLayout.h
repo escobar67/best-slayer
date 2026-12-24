@@ -41,6 +41,8 @@ struct FBSMenuHubFire
 	FVector At = FVector(0, 0, 0);
 	float R = 0.3f;
 	float H = 0.6f;
+	/** Part de la gerbe d'étincelles : réduite sous une hotte, qui la couperait. */
+	float Spark = 1.f;
 };
 
 /** Flamme peinte (planche animée 8 × 8) debout face à la caméra : le moteur et l'aperçu en font un quadrilatère. */
@@ -105,6 +107,8 @@ namespace BSMenuHubLayout
 	BESTSLAYER_API void BuildFires(const TArray<FBSMenuHubFire>& Fires, float Clock, TArray<FBSMenuHubFace>& Faces);
 	/** Les mêmes feux et les mèches en flammes peintes, douces au bord ; même nombre et même ordre à chaque instant. */
 	BESTSLAYER_API void BuildTongues(const TArray<FBSMenuHubFire>& Fires, const TArray<FVector>& Wicks, float Clock, TArray<FBSMenuHubTongue>& Out);
+	/** Du plus loin au plus près de l'œil (même repère que Foot) : les flammes couvrent ce qu'elles cachent, l'ordre se voit. */
+	BESTSLAYER_API void SortTongues(TArray<FBSMenuHubTongue>& Tongues, const FVector& Eye);
 	/** Modèle du mannequin (à défaut : BuildDummy). */
 	inline constexpr const TCHAR* DummyModel = TEXT("hub_mannequin");
 	/** Empreinte des faces du décor, au millimètre : dit si le maillage importé (hub_decor.glb) est à jour. */

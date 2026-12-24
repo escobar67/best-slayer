@@ -219,7 +219,7 @@ int32 ABSMenuHubDummy::ReceiveHeroHit(const FBSHitPacket& Packet)
 void ABSMenuHubDummy::TickFlash(float DeltaSeconds)
 {
 	constexpr float FlashS = 0.12f;
-	constexpr float FlashCd = 9.f;
+	constexpr float FlashCd = 17.f; // la lumière fait le coup, la surcouche ne fait que le lier : trop forte, elle voile
 	FlashAge += DeltaSeconds;
 	const bool bOn = FlashAge < FlashS;
 	if (bOn)
@@ -228,7 +228,7 @@ void ABSMenuHubDummy::TickFlash(float DeltaSeconds)
 		FlashLight->SetIntensity(FlashCd * Share);
 		if (FlashGlow != nullptr)
 		{
-			FlashGlow->SetScalarParameterValue(TEXT("Intensity"), 0.11f * Share);
+			FlashGlow->SetScalarParameterValue(TEXT("Intensity"), 0.05f * Share);
 		}
 	}
 	if (bOn != bFlashOn)
@@ -540,7 +540,7 @@ bool ABSMenuHubActor::RaiseTongues()
 		UE_LOG(LogBestSlayer, Warning, TEXT("Hub : flammes simples, matière %s absente (setup_aaa_materials.py)"), Fire == nullptr ? TEXT("M_AaaFlipFire") : TEXT("M_AaaFlipAdd"));
 		return false;
 	}
-	const TCHAR* const Sheets[] = {TEXT("hub_fire"), TEXT("hub_candle"), TEXT("ember_cluster")};
+	const TCHAR* const Sheets[] = {TEXT("hub_fire"), TEXT("hub_candle"), TEXT("hub_ember")};
 	static_assert(UE_ARRAY_COUNT(Sheets) == static_cast<int32>(FBSMenuHubTongue::ESheet::Count), "Une planche par sorte de flamme");
 	TArray<UMaterialInstanceDynamic*> Looks;
 	for (const TCHAR* Sheet : Sheets)
@@ -575,6 +575,8 @@ void ABSMenuHubActor::TickTongues()
 	}
 	TArray<FBSMenuHubTongue> Burning;
 	BSMenuHubLayout::BuildTongues(Hearths, Wicks, Clock, Burning);
+	const FVector Local = (Eye - GetActorLocation()) * 0.01;
+	BSMenuHubLayout::SortTongues(Burning, FVector(Local.Y, Local.Z, -Local.X)); // inverse de BSArenaSpace::ToUnreal
 	FBSAaaQuads Quads[static_cast<int32>(FBSMenuHubTongue::ESheet::Count)];
 	for (const FBSMenuHubTongue& T : Burning)
 	{

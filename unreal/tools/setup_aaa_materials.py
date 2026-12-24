@@ -30,7 +30,7 @@ SHEETS = "/Game/BestSlayer/Vfx/Flipbooks"
 CHARACTER = "/Game/BestSlayer/Materials/M_BS_Personnage"
 PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 SOURCES = os.path.normpath(os.path.join(PROJECT, "..", "..", "assets", "vfx", "flipbooks"))
-HUB_SOURCES = os.path.join(PROJECT, "Data", "hub_textures", "flammes")   # hub_flames.py : brasier et bougie
+HUB_SOURCES = os.path.join(PROJECT, "Data", "hub_textures", "flammes")   # hub_flames.py : brasier, étincelles et bougie
 REPORT = os.path.join(PROJECT, "Saved", "aaa_materials.json")
 
 mel = unreal.MaterialEditingLibrary

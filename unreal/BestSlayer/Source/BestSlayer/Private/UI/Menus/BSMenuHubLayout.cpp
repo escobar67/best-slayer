@@ -978,7 +978,7 @@ namespace BSMenuHubLayoutDetail
 		const FVector Grate = H + FVector(0, 0.97f, 0.06f);
 		K.Prop(TEXT("hub_foyer"), W, Grate, 0.f, [&](FKit& Q) { Q.Box(W, {1.5f, 0.1f, 0.9f}, Grate + FVector(0, 0.05f, 0), EMat::Iron); });
 		// Pointe de la flamme à 1 m du lit au plus : elle meurt sous le linteau de la hotte, jamais tranchée par lui
-		K.Fires.Add({Grate + FVector(0, 0.1f, -0.02f), 0.42f, 0.58f});
+		K.Fires.Add({Grate + FVector(0, 0.1f, -0.02f), 0.42f, 0.58f, 0.55f});
 		K.Warm(H + FVector(0, 1.7f, 1.3f), 4.5f, 8.f);
 		// Bac de trempe cerclé, charbon et lingots : l'outillage du forgeron au pied du feu
 		const FVector Tub = H + FVector(-1.95f, 0, 0.35f);
@@ -1193,17 +1193,6 @@ void BSMenuHubLayout::BuildTongues(const TArray<FBSMenuHubFire>& Fires, const TA
 		T.Alpha = Alpha;
 		Out.Add(T);
 	};
-	// Planche qui ne boucle pas : deux lectures décalées d'une demi-période se relaient, l'une s'éteint quand l'autre culmine
-	auto Relay = [&Put, Clock](ESheet Sheet, const FVector& Foot, float High, float Wide, float First, float Last, float Period, float Phase, float Energy)
-	{
-		for (int32 I = 0; I < 2; ++I)
-		{
-			const float Age = Clock / Period + Phase + 0.5f * static_cast<float>(I);
-			const float Part = Age - static_cast<float>(FMath::FloorToInt(Age));
-			const float Side = FMath::Sin(Part * Pi);
-			Put(Sheet, Foot, High * (0.85f + 0.3f * Part), Wide, First + (Last - First) * Part, Energy, Side * Side);
-		}
-	};
 	for (int32 N = 0; N < Fires.Num(); ++N)
 	{
 		const FBSMenuHubFire& Fire = Fires[N];
@@ -1219,13 +1208,36 @@ void BSMenuHubLayout::BuildTongues(const TArray<FBSMenuHubFire>& Fires, const TA
 		// Flammèches basses et larges, au ras des braises
 		const float Low = Fire.H * 0.62f;
 		Put(ESheet::Fire, Fire.At - FVector(0, Low * 0.16f, 0), Low, Fire.R * 2.5f, Wrap(Clock * 34.f + 64.f * Chance(N, 36)), 0.42f, 1.f);
-		Relay(ESheet::Embers, Fire.At + FVector(0, Fire.H * 0.25f, 0), Fire.H * 2.4f, Fire.R * 4.2f, 2.f, 58.f, 2.3f, Chance(N, 37), 1.3f);
+// Étincelles : la gerbe naît dans le feu et reste sur lui
+		const float Spray = Fire.H * 2.3f * Fire.Spark;
+		Put(ESheet::Embers, Fire.At + FVector(0, Fire.H * 0.15f, 0), Spray, Spray * 0.5f, Wrap(Clock * 24.f + 64.f * Chance(N, 37)), 3.4f, 1.f);
 	}
 	for (int32 N = 0; N < Wicks.Num(); ++N)
 	{
 		const float Breath = 1.f + 0.07f * FMath::Sin(Clock * (2.3f + 1.7f * Chance(N, 38)) + 6.f * Chance(N, 39));
 		const FVector Foot = Wicks[N] - FVector(0, 0.012f, 0);
 		Put(ESheet::Candle, Foot, 0.17f * Breath, 0.2f, Wrap(Clock * (15.f + 6.f * Chance(N, 40)) + 64.f * Chance(N, 41)), 3.f, 1.f);
+	}
+}
+
+void BSMenuHubLayout::SortTongues(TArray<FBSMenuHubTongue>& Tongues, const FVector& Eye)
+{
+	auto Away = [&Eye](const FBSMenuHubTongue& T)
+	{
+		const double X = T.Foot.X - Eye.X;
+		const double Z = T.Foot.Z - Eye.Z;
+		return X * X + Z * Z;
+	};
+	// Insertion : une cinquantaine de flammes, presque dans l'ordre, et stable
+	for (int32 I = 1; I < Tongues.Num(); ++I)
+	{
+		const FBSMenuHubTongue Moving = Tongues[I];
+		int32 Slot = I;
+		for (; Slot > 0 && Away(Tongues[Slot - 1]) < Away(Moving); --Slot)
+		{
+			Tongues[Slot] = Tongues[Slot - 1];
+		}
+		Tongues[Slot] = Moving;
 	}
 }
 

@@ -467,6 +467,7 @@ void UBSForgeSubsystem::HandleEvent(const FBSMenuEvent& Event)
 	}
 	FBSRunForgeTill Till(*R, Slot());
 	const FBSForgeAnswer Answer = Forge->Ask(Request, Access(), *Player->Stats, Till);
+	ensureMsgf(Answer.bOk || Answer.Paid.IsEmpty(), TEXT("Forge : « %s » payé mais refusé ensuite"), *Request);
 	if (Answer.bOk) { SyncHero(); }
 	ShowAnswer(*Forge, Request, Answer);
 }
