@@ -53,6 +53,18 @@ namespace BSPvpScreensUtil
 		return D;
 	}
 
+	/** Signes et noms de la vraie scène, vus de l'emplacement 1 ; Table : part du tableau entrée. */
+	inline TArray<FBSPvpEndName> Names(EBSPvpEndResult Result, float Table = 1.f)
+	{
+		FBSPvpEndShow Show(FBSPvpEndShowConfig::Load(BSPvpTestData::EndStage()), Result, FVector2D(-BSPvpTestData::Debordement().FanalX, 0.f));
+		Show.SetMotion(false);
+		Show.SetTable(Table);
+		const TArray<FBSPvpEndPlayer> All = Players();
+		TArray<FBSPvpEndName> Out;
+		for (const FBSPvpEndActor& A : Show.Actors(1)) { Out.Add(FBSPvpEndName{Show.LabelAt(A), All[A.Slot - 1].Name, A.bMine, A.Slot == 1}); }
+		return Out;
+	}
+
 	inline TArray<FBSPvpHeroCard> Heroes()
 	{
 		TArray<FBSPvpHeroCard> H;
@@ -134,7 +146,27 @@ BS_TEST(FBSPvpEndScreenTest, "BestSlayer.PvP.FinEcran")
 	BS_TRUE("puis se lève", S.IsUnlocked());
 	BS_TRUE("sans scène : le voile, tout tient", Check(S, "fin_voile"));
 	S.SetStaged(true);
+	S.SetNames(Names(EBSPvpEndResult::Won));
 	BS_TRUE("victoire : tout tient", Check(S, "fin_victoire"));
+	{
+		// Scène nue d'abord ; un appui fait venir le tableau, sans rien choisir
+		FBSPvpEndScreen N(Cfg, BSPvpRec::Texts(), Data(EBSPvpEndResult::Won, TEXT("fanal")));
+		N.OpenNow();
+		N.SetStaged(true);
+		N.HoldTable(2.2f);
+		N.SetNames(Names(EBSPvpEndResult::Won, 0.f));
+		N.Update(1.2f);
+		BSPvpRec::FCanvas Bare;
+		N.Draw(Bare);
+		BS_TRUE("le résultat seul sur la scène", N.TableK() <= 0.f && !N.IsUnlocked());
+		BS_TRUE("scène nue : tout tient", Check(N, "fin_nue"));
+		N.Confirm();
+		N.AnyPress();
+		N.Update(0.2f);
+		BS_TRUE("un appui amène le tableau", N.TableK() > 0.f && N.GetAnswer() == EBSPvpEndAnswer::None);
+		N.Update(0.5f);
+		BS_TRUE("puis les boutons répondent", N.IsUnlocked() && N.TableK() >= 1.f);
+	}
 	S.Move(1);
 	S.Confirm();
 	S.Cancel();
@@ -142,11 +174,21 @@ BS_TEST(FBSPvpEndScreenTest, "BestSlayer.PvP.FinEcran")
 	FBSPvpEndScreen L(Cfg, BSPvpRec::Texts(), Data(EBSPvpEndResult::Lost, TEXT("fanal")));
 	L.Update(6.f);
 	L.SetStaged(true);
+	L.SetNames(Names(EBSPvpEndResult::Lost));
 	BS_TRUE("défaite : tout tient", Check(L, "fin_defaite"));
 	FBSPvpEndScreen E(Cfg, BSPvpRec::Texts(), Data(EBSPvpEndResult::Draw, TEXT("timeout")));
 	E.Update(6.f);
 	E.SetStaged(true);
+	E.SetNames(Names(EBSPvpEndResult::Draw));
 	BS_TRUE("égalité : tout tient", Check(E, "fin_egalite"));
+	FBSPvpEndData Late = Data(EBSPvpEndResult::Lost, TEXT("timeout"));
+	Late.Teams[0].Fanal = 0.18f;
+	BSPvpEndModel::FanalTexts(Late.Teams[0].Fanal, Late.Teams[1].Fanal, Late.Teams[0].FanalText, Late.Teams[1].FanalText);
+	FBSPvpEndScreen T(Cfg, BSPvpRec::Texts(), Late);
+	T.Update(6.f);
+	T.SetStaged(true);
+	T.SetNames(Names(EBSPvpEndResult::Lost));
+	BS_TRUE("défaite au temps : tout tient", Check(T, "fin_temps"));
 	FBSPvpEndScreen Q(Cfg, BSPvpRec::Texts(), Data(EBSPvpEndResult::Won, TEXT("abandoned")));
 	Q.Update(6.f);
 	BSPvpRec::FCanvas C;
@@ -176,6 +218,7 @@ BS_TEST(FBSPvpEndShowTest, "BestSlayer.PvP.FinDecor")
 			FBSPvpEndShow Show(Cfg, Result, Home);
 			const FBSPvpLobbyShow::FView Start = Show.View();
 			Show.Update(Cfg.PushS);
+			Show.SetTable(1.f); // le tableau est là : le cadrage le plus serré
 			const FBSPvpLobbyShow::FView V = Show.View();
 			BS_TRUE("la caméra avance un peu", (V.Eye - Start.Eye).Size() > 20.0 && (V.Eye - Start.Eye).Size() < 100.0);
 			BS_TRUE("elle ne sort d'aucun mur", Yard.Clearance(Flat(V.Eye), false) > 0.4f && Yard.Clearance(Flat(Start.Eye), false) > 0.4f);
@@ -189,18 +232,20 @@ BS_TEST(FBSPvpEndShowTest, "BestSlayer.PvP.FinDecor")
 			};
 			const FVector Tower(-Home.Y * 100.0, Home.X * 100.0, 0.0);
 			BS_NEAR("Fanal à droite du titre", Screen(Tower).X, static_cast<double>(Cfg.FanalPx), 1.0);
-			BS_TRUE("sa flamme sous le bord du haut", Screen(Tower + FVector(0.0, 0.0, 775.0)).Y > 40.0 && Screen(Tower + FVector(0.0, 0.0, 775.0)).Y < 330.0);
+			BS_TRUE("sa flamme sous le bord du haut", Screen(Tower + FVector(0.0, 0.0, 775.0)).Y > 30.0 && Screen(Tower + FVector(0.0, 0.0, 775.0)).Y < 330.0);
 			const TArray<FBSPvpEndActor> Who = Show.Actors(Local);
-			BS_EQ("deux gagnants, quatre à égalité", Who.Num(), Result == EBSPvpEndResult::Draw ? 4 : 2);
+			BS_EQ("deux gagnants, sinon quatre", Who.Num(), Result == EBSPvpEndResult::Won ? 2 : 4);
 			for (const FBSPvpEndActor& A : Who)
 			{
-				BS_TRUE("les gagnants debout", Result == EBSPvpEndResult::Draw || A.bMine == (Result == EBSPvpEndResult::Won));
+				BS_TRUE("à terre : les miens, et seulement en cas de défaite", A.bDown == (A.bMine && Result == EBSPvpEndResult::Lost));
 				BS_TRUE("place libre au sol", Yard.Clearance(Flat(A.Feet), false) > 0.5f);
 				const FVector2D Head = Screen(A.Feet + FVector(0.0, 0.0, 190.0));
-				const FVector2D Belt = Screen(A.Feet + FVector(0.0, 0.0, 95.0));
-				BS_TRUE("tête dans l'image, buste au-dessus des panneaux", Head.Y > 40.0 && Belt.Y < 590.0);
+				BS_TRUE("entier au-dessus du tableau", Head.Y > 90.0 && Screen(A.Feet).Y < 616.0);
+				const FBSMenuPoint Tag = Show.LabelAt(A);
+				BS_TRUE("son nom juste au-dessus de lui", FMath::Abs(Tag.X - Head.X) < (A.bDown ? 160.f : 12.f) && Tag.Y > 40.f && Tag.Y < static_cast<float>(Screen(A.Feet).Y));
 				BS_TRUE("dans un écran 4:3", FMath::Abs(Head.X) < 640.0);
-				BS_TRUE("tourné vers nous", FVector::DotProduct(A.Facing, (V.Eye - A.Feet).GetSafeNormal()) > 0.5);
+				const double Toward = FVector::DotProduct(A.Facing, (V.Eye - A.Feet).GetSafeNormal());
+				BS_TRUE("face à nous, de dos si c'est l'adversaire qui gagne", A.bDown || (Result == EBSPvpEndResult::Lost ? Toward < -0.8 : Toward > 0.5));
 				BS_TRUE("projecteurs à portée", (A.Key.To - A.Key.From).Size() < A.Key.RangeM * 100.0 && (A.Rim.To - A.Rim.From).Size() < A.Rim.RangeM * 100.0);
 				for (int32 Step = 0; Step <= 20; ++Step)
 				{
@@ -209,7 +254,7 @@ BS_TEST(FBSPvpEndShowTest, "BestSlayer.PvP.FinDecor")
 				}
 				for (const FBSPvpEndActor& B : Who)
 				{
-					BS_TRUE("aucun ne cache l'autre", A.Slot == B.Slot || FMath::Abs(Screen(A.Feet).X - Screen(B.Feet).X) > 110.0);
+					BS_TRUE("aucun ne cache l'autre", A.Slot == B.Slot || A.bDown != B.bDown || FMath::Abs(Screen(A.Feet).X - Screen(B.Feet).X) > 110.0);
 				}
 			}
 			BS_EQ("geste de victoire, une fois", Show.TakesClip() ? 1 : 0, Result == EBSPvpEndResult::Won ? 1 : 0);

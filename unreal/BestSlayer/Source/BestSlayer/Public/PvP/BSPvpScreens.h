@@ -18,6 +18,7 @@
 class ABSBossBase;
 class ABSMatchPlayerController;
 class ABSPvpDirector;
+class ABSPvpEndStage;
 class APlayerCameraManager;
 class UBSMatchHeroRig;
 struct FBSPvpFighter;
@@ -211,7 +212,7 @@ class BESTSLAYER_API UBSPvpEndWidget : public UBSPvpPageWidget
 	GENERATED_BODY()
 
 public:
-	void Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuTextures* InTextures, const ABSPvpDirector& Director, bool bStaged);
+	void Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuTextures* InTextures, const ABSPvpDirector& Director, ABSPvpEndStage* InStage);
 	EBSPvpEndAnswer GetAnswer() const { return Screen.IsValid() ? Screen->GetAnswer() : EBSPvpEndAnswer::None; }
 
 protected:
@@ -227,4 +228,6 @@ protected:
 
 private:
 	TUniquePtr<FBSPvpEndScreen> Screen;
+	/** Scène derrière l'écran ; nul : le voile. */
+	TWeakObjectPtr<ABSPvpEndStage> Stage;
 };

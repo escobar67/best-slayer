@@ -7,6 +7,7 @@
 #include "CoreMinimal.h"
 #include "PvP/BSPvpConfig.h"
 #include "PvP/BSPvpMatchConfig.h"
+#include "PvP/BSPvpOutlineLook.h"
 
 #ifdef BS_CLOUD_TESTS
 
@@ -62,12 +63,14 @@ namespace BSPvpTestData
 	inline const IBSPvpNumbers& Hud() { static const FFixtureNumbers N("hud.json"); return N; }
 	/** Réglages propres à Unreal (BestSlayer/Data). */
 	inline const IBSPvpNumbers& EndStage() { static const FFixtureNumbers N("pvp_fin.json"); return N; }
+	inline const IBSPvpNumbers& Outline() { static const FFixtureNumbers N("vfx_aaa.json"); return N; }
 	inline const IBSPvpNumbers& Progression() { static const FFixtureNumbers N("progression.json"); return N; }
 }
 
 #else
 
 #include "Data/BSGameDataSubsystem.h"
+#include "Misc/Paths.h"
 #include "PvP/BSPvpJsonNumbers.h"
 
 namespace BSPvpTestData
@@ -89,6 +92,11 @@ namespace BSPvpTestData
 	inline const IBSPvpNumbers& Enemies() { return File(TEXT("enemies.json")); }
 	inline const IBSPvpNumbers& Hud() { return File(TEXT("hud.json")); }
 	inline const IBSPvpNumbers& EndStage() { return File(TEXT("../../unreal/BestSlayer/Data/pvp_fin.json")); }
+	inline const IBSPvpNumbers& Outline()
+	{
+		static const FBSPvpJsonNumbers N = [] { TArray<FString> Errors; return FBSPvpJsonNumbers::FromFile(FPaths::ProjectDir() / FBSPvpOutlineLook::File, Errors); }();
+		return N;
+	}
 	inline const IBSPvpNumbers& Progression() { return File(TEXT("progression.json")); }
 }
 

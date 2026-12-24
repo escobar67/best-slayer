@@ -84,6 +84,7 @@
 		"enemy_alpha": 0.9,
 		"bias_m": 0.12,
 		"energy": 1.0,
-		"rescan_s": 0.5
+		"rescan_s": 0.5,
+		"fog_share": 0.25
 	}
 }

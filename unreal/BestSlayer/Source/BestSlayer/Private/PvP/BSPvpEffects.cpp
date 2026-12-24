@@ -156,7 +156,7 @@ void ABSPvpEffects::PlayArrival(const FVector& Feet, const FLinearColor& Color, 
 	UPointLightComponent* Lamp = AddLamp(*this, BSPvpFx::Burnt(Color), 9.f);
 	Lamp->SetWorldLocation(Feet + FVector(0.f, 0.f, 140.f));
 	M.Lamp = Lamp;
-	M.Energy = [DelayS](float Age) { return BSPvpFx::RiftLight(Age, DelayS, BSPvpEffectsImpl::RiftFadeS); };
+	M.Energy = [DelayS](float Age) { return 0.4f * BSPvpFx::RiftLight(Age, DelayS, BSPvpEffectsImpl::RiftFadeS); }; // la déchirure n'éclaire pas, elle accroche
 }
 
 void ABSPvpEffects::PlayDust(const FVector& Feet, float RadiusCm, float LifeS)

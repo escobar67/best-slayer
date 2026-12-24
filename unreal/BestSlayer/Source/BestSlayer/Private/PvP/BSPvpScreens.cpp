@@ -22,6 +22,7 @@
 #include "Misc/Paths.h"
 #include "Progression/BSProgressionSubsystem.h"
 #include "PvP/BSPvpDirector.h"
+#include "PvP/BSPvpEndStage.h"
 #include "PvP/BSPvpFanalActor.h"
 #include "PvP/BSPvpHeroes.h"
 #include "PvP/BSPvpMatchConfig.h"
@@ -1046,7 +1047,7 @@ void UBSPvpLobbyWidget::PageMove(EMove Way)
 
 // --- Fin de partie --------------------------------------------------------------------------------------------------
 
-void UBSPvpEndWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuTextures* InTextures, const ABSPvpDirector& Director, bool bStaged)
+void UBSPvpEndWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuTextures* InTextures, const ABSPvpDirector& Director, ABSPvpEndStage* InStage)
 {
 	Data = InData;
 	Textures = InTextures;
@@ -1061,12 +1062,22 @@ void UBSPvpEndWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuT
 		P.Values[static_cast<int32>(EBSPvpEndColumn::Kills)] = F.Kills;
 	}
 	Screen = MakeUnique<FBSPvpEndScreen>(Data->End, Data->Catalog.Texts, BSPvpEndModel::Gather(*Director.GetMatch(), Players, Director.LocalSlot));
-	Screen->SetStaged(bStaged);
+	Stage = InStage;
+	Screen->OpenNow(); // le HUD a déjà attendu la chute du Fanal
+	Screen->SetStaged(InStage != nullptr);
+	if (InStage) { Screen->HoldTable(InStage->GetTableDelay()); }
 }
 
 void UBSPvpEndWidget::PageTick(float Dt)
 {
 	Screen->Update(Dt);
+	if (ABSPvpEndStage* Scene = Stage.Get())
+	{
+		Scene->SetTable(Screen->TableK());
+		TArray<FBSPvpEndName> Names = Scene->GetNames();
+		for (FBSPvpEndName& N : Names) { N.Name = Data->HeroName(N.Name); }
+		Screen->SetNames(Names);
+	}
 	PlaySound(Screen->TakeSound());
 }
 

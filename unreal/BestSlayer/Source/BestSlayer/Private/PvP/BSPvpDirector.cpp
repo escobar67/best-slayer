@@ -463,7 +463,7 @@ void ABSPvpDirector::Tick(float DeltaSeconds)
 	PitSpot->SetVisibility(SpotNow > 0.f);
 	PitSpot->SetIntensity(SpotNow * Setup.Match.CentreSpotEnergy * ABSPvpEffects::CandelasPerEnergy());
 	SinkBoss(DeltaSeconds);
-	Outline->Step(DeltaSeconds);
+	Outline->Step(DeltaSeconds, bFogged);
 	Publish();
 }
 
@@ -920,6 +920,7 @@ void ABSPvpDirector::SetCurse(EBSPvpTeam Team, const FString& Kind, bool bOn)
 	}
 	else if (Kind == TEXT("curse_fog") && Team == LocalTeam())
 	{
+		bFogged = bOn;
 		if (ABSPvpEffects* Fx = ABSPvpEffects::Ensure(*GetWorld())) { Fx->SetFog(bOn); }
 	}
 }
@@ -1121,7 +1122,12 @@ void ABSPvpDirector::ClearCourt()
 		SetCurse(Team, TEXT("curse_fog"), false);
 	}
 	const auto Hide = [](AActor* Who) { if (Who) { Who->SetActorHiddenInGame(true); } };
-	for (const FBSPvpFighter& F : Fighters) { Hide(F.Body.Get()); }
+	for (const FBSPvpFighter& F : Fighters)
+	{
+		Hide(F.Body.Get());
+		if (F.Badge.IsValid()) { Hide(F.Badge->GuardMark.Get()); } // attaché au corps, mais un acteur à part
+	}
+	for (TActorIterator<ABSGroundPickup> It(GetWorld()); It; ++It) { Hide(*It); }
 	for (const FBody& B : Bodies) { Hide(B.Enemy.Get()); }
 	for (const TWeakObjectPtr<ABSPvpGift>& Box : Gifts) { Hide(Box.Get()); }
 	Hide(Boss.Get());

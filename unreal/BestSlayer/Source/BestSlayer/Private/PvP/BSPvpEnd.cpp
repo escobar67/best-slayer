@@ -180,7 +180,19 @@ void FBSPvpEndScreen::Update(float Dt)
 {
 	Age += Dt;
 	SincePress += Dt;
-	bUnlocked = bUnlocked || BSPvpEndModel::Unlocked(Age, SincePress, Cfg.LockS, Cfg.LockQuietS, Cfg.LockMaxS);
+	bUnlocked = bUnlocked || ((TableK() > 0.f || TableAt < 0.f) && BSPvpEndModel::Unlocked(Age, SincePress, Cfg.LockS, Cfg.LockQuietS, Cfg.LockMaxS));
+}
+
+float FBSPvpEndScreen::TableK() const
+{
+	const float At = TableAt < 0.f ? Cfg.PanelsDelayS : TableAt;
+	return Cfg.FadeS <= 0.f ? (Age >= At ? 1.f : 0.f) : FMath::Clamp((Age - At) / Cfg.FadeS, 0.f, 1.f);
+}
+
+void FBSPvpEndScreen::AnyPress()
+{
+	SincePress = 0.f;
+	if (TableAt > Age && Age >= Cfg.LockS) { TableAt = Age; }
 }
 
 void FBSPvpEndScreen::Move(int32 Step)
@@ -313,7 +325,7 @@ void FBSPvpEndScreen::DrawBackdrop(IBSPvpCanvas& C, const FPlaces& P) const
 {
 	using namespace BSPvpEndImpl;
 	const float W = C.Width();
-	constexpr float Fade = 150.f;
+	constexpr float Fade = 70.f;
 	if (!bStaged)
 	{
 		C.Rect(FBSMenuRect{0.f, 0.f, W, IBSPvpCanvas::Height}, IronDark.WithA(Cfg.VeilAlpha));
@@ -321,8 +333,9 @@ void FBSPvpEndScreen::DrawBackdrop(IBSPvpCanvas& C, const FPlaces& P) const
 	}
 	// Ombre sous le titre à gauche, puis sous le tableau : la scène reste nue entre les deux
 	C.RectH(FBSMenuRect{0.f, 0.f, P.Left + P.TitleW, P.Panels}, IronDark.WithA(0.72f), IronDark.WithA(0.f));
-	C.RectV(FBSMenuRect{0.f, P.Panels - Fade, W, Fade}, IronDark.WithA(0.f), IronDark.WithA(0.6f));
-	C.RectV(FBSMenuRect{0.f, P.Panels, W, IBSPvpCanvas::Height - P.Panels}, IronDark.WithA(0.6f), IronDark.WithA(0.88f));
+	const float Low = TableK();
+	C.RectV(FBSMenuRect{0.f, P.Panels - Fade, W, Fade}, IronDark.WithA(0.f), IronDark.WithA(0.5f * Low));
+	C.RectV(FBSMenuRect{0.f, P.Panels, W, IBSPvpCanvas::Height - P.Panels}, IronDark.WithA(0.5f * Low), IronDark.WithA(0.88f * Low));
 }
 
 void FBSPvpEndScreen::DrawHeading(IBSPvpCanvas& C, const FPlaces& P, float K) const
@@ -356,6 +369,27 @@ void FBSPvpEndScreen::DrawHeading(IBSPvpCanvas& C, const FPlaces& P, float K) co
 	C.Text(P.Left, Y + Cfg.GapPx * 0.5f, Texts->Format(TEXT("pvp.end.time"), {BSMenuFormat::Clock(Data.TimeS)}), EBSMenuFont::Body, Cfg.LabelPx, InkDim);
 }
 
+void FBSPvpEndScreen::DrawNames(IBSPvpCanvas& C) const
+{
+	using namespace BSPvpEndImpl;
+	constexpr float Px = 20.f;
+	constexpr float Sign = 16.f;
+	constexpr float Room = 170.f;
+	for (const FBSPvpEndName& N : Names)
+	{
+		// Le signe d'équipe, comme en jeu : on sait qui est debout même quand les deux camps ont pris le même héros
+		const TArray<FString> Words = BSPvpDraw::Wrap(C, EBSMenuFont::Label, N.Name, Px, Room);
+		const FString Text = N.bLocal ? Texts->Get(TEXT("pvp.lobby.you")) : (Words.Num() > 0 ? Words[0] : N.Name);
+		const FBSMenuColor Tone = N.bMine ? Cfg.Ally : Cfg.Enemy;
+		const float Tw = C.TextWidth(Text, EBSMenuFont::Label, Px);
+		const float X = C.Width() * 0.5f + N.At.X - (Tw + Sign + 8.f) * 0.5f;
+		const float Y = FMath::Max(N.At.Y, 24.f);
+		C.Rect(FBSMenuRect{X - 8.f, Y - 14.f, Tw + Sign + 24.f, 28.f}, IronDark.WithA(0.6f));
+		BSPvpDraw::TeamShape(C, N.bMine, FBSMenuRect{X, Y - 9.f, Sign, 18.f}, Tone);
+		C.Text(X + Sign + 8.f, Y - Px * Line * 0.5f, Text, EBSMenuFont::Label, Px, Tone);
+	}
+}
+
 void FBSPvpEndScreen::Draw(IBSPvpCanvas& C) const
 {
 	using namespace BSPvpEndImpl;
@@ -363,10 +397,12 @@ void FBSPvpEndScreen::Draw(IBSPvpCanvas& C) const
 	const float W = C.Width();
 	const FPlaces P = Places(C);
 	const float K = Cfg.FadeS <= 0.f ? 1.f : FMath::Clamp(Age / Cfg.FadeS, 0.f, 1.f);
-	const float Late = Cfg.FadeS <= 0.f ? 1.f : FMath::Clamp((Age - Cfg.PanelsDelayS) / Cfg.FadeS, 0.f, 1.f);
+	const float Late = TableK();
 	C.SetLayer(K, 0.f);
 	DrawBackdrop(C, P);
 	DrawHeading(C, P, K);
+	C.SetLayer(K, 0.f);
+	DrawNames(C);
 	const float Full = P.PanelW * 2.f + Cfg.TeamGapPx;
 	C.SetLayer(Late, Cfg.TitleRisePx * (1.f - Late));
 	for (int32 I = 0; I < 2; ++I)

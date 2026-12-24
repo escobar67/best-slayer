@@ -84,6 +84,16 @@ struct BESTSLAYER_API FBSPvpEndConfig
 /** Demande du joueur. */
 enum class EBSPvpEndAnswer : uint8 { None, Replay, Lobby, Menu };
 
+/** Un héros de la scène de fin : son signe d'équipe et son nom, au-dessus de sa tête. */
+struct BESTSLAYER_API FBSPvpEndName
+{
+	/** X depuis le centre de l'image, Y depuis le haut (base 1080p). */
+	FBSMenuPoint At;
+	FString Name;
+	bool bMine = false;
+	bool bLocal = false;
+};
+
 /** État et dessin de l'écran de fin. */
 class BESTSLAYER_API FBSPvpEndScreen
 {
@@ -94,7 +104,7 @@ public:
 	void Draw(IBSPvpCanvas& C) const;
 
 	/** Tout appui, avant son effet : pendant le verrou, il le prolonge. */
-	void AnyPress() { SincePress = 0.f; }
+	void AnyPress();
 	void Move(int32 Step);
 	void Confirm() { Choose(Focus); }
 	/** Échap / B : retour à l'accueil. */
@@ -106,6 +116,13 @@ public:
 	void SetPad(bool bInPad) { bPad = bInPad; }
 	/** Une scène est derrière (ABSPvpEndStage) : des dégradés sous les textes au lieu du voile. */
 	void SetStaged(bool bInStaged) { bStaged = bInStaged; }
+	/** Tableau après TableS de scène nue ; un appui le fait venir tout de suite. */
+	void HoldTable(float TableS) { TableAt = TableS; }
+	/** L'appelant a déjà laissé passer DelayS (chute du Fanal) : l'écran paraît maintenant. */
+	void OpenNow() { Age = 0.f; }
+	/** Part du tableau entrée (0 à 1). */
+	float TableK() const;
+	void SetNames(const TArray<FBSPvpEndName>& InNames) { Names = InNames; }
 
 	bool IsUnlocked() const { return bUnlocked; }
 	/** Une seule réponse par écran. */
@@ -122,6 +139,7 @@ private:
 	void DrawBackdrop(IBSPvpCanvas& C, const FPlaces& P) const;
 	/** Résultat, raison et durée, à gauche des héros. */
 	void DrawHeading(IBSPvpCanvas& C, const FPlaces& P, float K) const;
+	void DrawNames(IBSPvpCanvas& C) const;
 	void DrawTeam(IBSPvpCanvas& C, const FBSMenuRect& R, int32 Side) const;
 	float RowH(const FBSPvpEndPlayer& P) const;
 	FString Who(const FBSPvpEndPlayer& P) const;
@@ -134,6 +152,9 @@ private:
 	float SincePress = 1.0e9f;
 	int32 Focus = 0;
 	bool bUnlocked = false;
+	/** Entrée du tableau (s après l'ouverture) ; négatif : panels_delay_s. */
+	float TableAt = -1.f;
+	TArray<FBSPvpEndName> Names;
 	bool bPad = false;
 	bool bStaged = false;
 	bool bSoundDue = true;

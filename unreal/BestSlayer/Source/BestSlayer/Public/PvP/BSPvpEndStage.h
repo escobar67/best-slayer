@@ -31,6 +31,13 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	/** Le tableau entre : l'image se redresse au-dessus de lui. */
+	void SetTable(float K) { if (Show) { Show->SetTable(K); } }
+	/** Signes et noms à poser sur les héros, pour l'image en cours ; Name porte l'identifiant du héros. */
+	TArray<FBSPvpEndName> GetNames() const;
+	/** Durée de la scène nue (s). */
+	float GetTableDelay() const { return Show ? Show->Cfg.TableDelayS : -1.f; }
+
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -39,6 +46,10 @@ private:
 	{
 		TWeakObjectPtr<ACharacter> Body;
 		FString HeroId;
+		FBSPvpEndActor Place;
+		bool bLocal = false;
+		/** Geste de mort, joué d'un trait sous le noir : il est déjà à terre quand l'image vient. */
+		FString DownClip;
 	};
 	void PlaceCamera();
 	void Grade(ACameraActor& Lens) const;

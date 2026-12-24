@@ -1247,7 +1247,7 @@ namespace BSPvpHudViewImpl
 		const float Lead = bAlert ? 30.f : 0.f;
 		// Où aller : une flèche au bout de la ligne, tournée vers son Fanal tant qu'elle reste à l'écran
 		const bool bWay = H.bFanalWay && (E.Kind == TEXT("fanal_hit") || E.Kind == TEXT("overflow"));
-		const float Tail = bWay ? 38.f : 0.f;
+		const float Tail = bWay ? 46.f : 0.f;
 		const float Tw = C.TextWidth(E.Title, Font, Z.TitlePx);
 		const FBSMenuRect Plate{R.X + R.W * 0.5f - Tw * 0.5f - 26.f - Lead, R.Y, Tw + 52.f + Lead + Tail, R.H};
 		BSPvpDraw::Plate(C, Plate, 8.f, Pal, 0.9f * A);
@@ -1255,9 +1255,9 @@ namespace BSPvpHudViewImpl
 		{
 			const float S = FMath::Sin(H.FanalRad);
 			const float K = FMath::Cos(H.FanalRad);
-			const FBSMenuPoint Mid{Plate.Right() - 32.f, R.Y + R.H * 0.5f};
+			const FBSMenuPoint Mid{Plate.Right() - 36.f, R.Y + R.H * 0.5f};
 			const auto Spot = [&](float Along, float Aside) { return FBSMenuPoint{Mid.X + S * Along + K * Aside, Mid.Y - K * Along + S * Aside}; };
-			const TArray<FBSMenuPoint> Head{Spot(17.f, 0.f), Spot(-11.f, 8.5f), Spot(-6.f, 0.f), Spot(-11.f, -8.5f)};
+			const TArray<FBSMenuPoint> Head{Spot(21.f, 0.f), Spot(-15.f, 9.f), Spot(-7.f, 0.f), Spot(-15.f, -9.f)};
 			C.Outline(Head, 4.f, FBSMenuColor{0.f, 0.f, 0.f, 0.7f * A});
 			C.Fill(Head, H.Ally.WithA(A));
 		}

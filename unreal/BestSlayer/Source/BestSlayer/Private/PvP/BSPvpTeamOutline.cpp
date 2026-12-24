@@ -6,9 +6,10 @@
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
-#include "Hero/Common/BSFlatJsonLoader.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/Paths.h"
+#include "PvP/BSPvpJsonNumbers.h"
 
 namespace BSPvpTeamOutlineImpl
 {
@@ -32,13 +33,10 @@ void UBSPvpTeamOutline::Prepare(const FLinearColor& Ally, const FLinearColor& En
 		UE_LOG(LogBestSlayer, Warning, TEXT("PvP : contour d'équipe absent, %s (unreal/tools/setup_aaa_materials.py)"), BSPvpTeamOutlineImpl::TeamLensPath);
 		return;
 	}
-	FBSFlatJson Fx;
 	TArray<FString> Errors;
-	BSFlatJsonLoader::LoadDataFile(TEXT("vfx_aaa.json"), Fx, Errors);
+	Look = FBSPvpOutlineLook::Load(FBSPvpJsonNumbers::FromFile(FPaths::Combine(FPaths::ProjectDir(), FBSPvpOutlineLook::File), Errors));
 	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("PvP : contour d'équipe, %s"), *Error); }
-	AllyStencil = Fx.IntOr(TEXT("team_outline.ally_stencil"), AllyStencil);
-	EnemyStencil = Fx.IntOr(TEXT("team_outline.enemy_stencil"), EnemyStencil);
-	RescanS = Fx.NumberOr(TEXT("team_outline.rescan_s"), RescanS);
+	if (Look.Read < FBSPvpOutlineLook::Keys) { UE_LOG(LogBestSlayer, Warning, TEXT("PvP : contour d'équipe, %d réglages lus sur %d"), Look.Read, FBSPvpOutlineLook::Keys); }
 	// La profondeur propre doit porter l'étiquette (3 = activée avec étiquettes)
 	if (IConsoleVariable* Depth = IConsoleManager::Get().FindConsoleVariable(TEXT("r.CustomDepth")); Depth && Depth->GetInt() < 3)
 	{
@@ -47,12 +45,11 @@ void UBSPvpTeamOutline::Prepare(const FLinearColor& Ally, const FLinearColor& En
 	LensMaterial = UMaterialInstanceDynamic::Create(Master, this);
 	LensMaterial->SetVectorParameterValue(TEXT("AllyColor"), Ally);
 	LensMaterial->SetVectorParameterValue(TEXT("FoeColor"), Enemy);
-	LensMaterial->SetScalarParameterValue(TEXT("Ally"), static_cast<float>(AllyStencil));
-	LensMaterial->SetScalarParameterValue(TEXT("Foe"), static_cast<float>(EnemyStencil));
-	LensMaterial->SetScalarParameterValue(TEXT("AllyAlpha"), Fx.NumberOr(TEXT("team_outline.ally_alpha"), 0.6f));
-	LensMaterial->SetScalarParameterValue(TEXT("FoeAlpha"), Fx.NumberOr(TEXT("team_outline.enemy_alpha"), 0.9f));
-	LensMaterial->SetScalarParameterValue(TEXT("Bias"), Fx.NumberOr(TEXT("team_outline.bias_m"), 0.12f) * 100.f);
-	LensMaterial->SetScalarParameterValue(TEXT("Energy"), Fx.NumberOr(TEXT("team_outline.energy"), 1.f));
+	LensMaterial->SetScalarParameterValue(TEXT("Ally"), static_cast<float>(Look.AllyStencil));
+	LensMaterial->SetScalarParameterValue(TEXT("Foe"), static_cast<float>(Look.EnemyStencil));
+	LensMaterial->SetScalarParameterValue(TEXT("Bias"), Look.BiasM * 100.f);
+	LensMaterial->SetScalarParameterValue(TEXT("Energy"), Look.Energy);
+	Fade(1.f);
 	Lens = NewObject<UPostProcessComponent>(GetOwner());
 	Lens->SetupAttachment(GetOwner()->GetRootComponent());
 	Lens->bUnbound = true;
@@ -70,34 +67,45 @@ void UBSPvpTeamOutline::Follow(AActor& Hero, bool bAlly)
 	}
 	FWorn& W = Heroes.AddDefaulted_GetRef();
 	W.Hero = &Hero;
-	W.Stencil = bAlly ? AllyStencil : EnemyStencil;
+	W.Stencil = bAlly ? Look.AllyStencil : Look.EnemyStencil;
 	Lens->bEnabled = true;
 	RescanIn = 0.f;
 }
 
-void UBSPvpTeamOutline::Step(float Dt)
+void UBSPvpTeamOutline::Fade(float NewShare)
 {
-	RescanIn -= Dt;
-	if (!Lens || RescanIn > 0.f)
+	Share = NewShare;
+	LensMaterial->SetScalarParameterValue(TEXT("AllyAlpha"), Look.AllyAlpha * Share);
+	LensMaterial->SetScalarParameterValue(TEXT("FoeAlpha"), Look.EnemyAlpha * Share);
+}
+
+void UBSPvpTeamOutline::Step(float Dt, bool bFog)
+{
+	if (!Lens)
 	{
 		return;
 	}
-	RescanIn = RescanS;
+	const float Want = bFog ? Look.FogShare : 1.f;
+	if (Share != Want) { Fade(FMath::FInterpConstantTo(Share, Want, Dt, 1.f)); } // la Brume monte en une seconde
+	RescanIn -= Dt;
+	if (RescanIn > 0.f)
+	{
+		return;
+	}
+	RescanIn = Look.RescanS;
 	for (FWorn& W : Heroes)
 	{
 		AActor* Hero = W.Hero.Get();
 		if (!Hero) { continue; }
 		TArray<UMeshComponent*> Found;
 		Hero->GetComponents<UMeshComponent>(Found);
-		if (Found.Num() == W.Known) { continue; }
-		W.Known = Found.Num();
 		for (UMeshComponent* Mesh : Found)
 		{
 			// Corps et armes seulement : un effet accroché au héros ne se cerne pas
-			if (!Mesh->IsA<USkeletalMeshComponent>() && !Mesh->IsA<UStaticMeshComponent>()) { continue; }
+			if (W.Meshes.Contains(Mesh) || (!Mesh->IsA<USkeletalMeshComponent>() && !Mesh->IsA<UStaticMeshComponent>())) { continue; }
 			Mesh->SetRenderCustomDepth(true);
 			Mesh->SetCustomDepthStencilValue(W.Stencil);
-			W.Meshes.AddUnique(Mesh);
+			W.Meshes.Add(Mesh);
 		}
 	}
 }

@@ -171,7 +171,7 @@ void ABSPvpHud::OpenEnd()
 	{
 		EndStage = GetWorld()->SpawnActor<ABSPvpEndStage>(ABSPvpEndStage::StaticClass(), FTransform(D->GetActorLocation()));
 		const bool bStaged = EndStage && EndStage->Build(*D, BSPvpEndModel::ResultFor(D->GetMatch()->GetWinner(), D->LocalTeam()), AllowsMotion());
-		EndPage->Setup(EnsureData(), Images, *D, bStaged);
+		EndPage->Setup(EnsureData(), Images, *D, bStaged ? EndStage.Get() : nullptr);
 		EndPage->AddToViewport(BSPvpHudActorImpl::PageLayer);
 		GiveInputTo(*EndPage);
 		if (Vitals) { Vitals->SetShown(false); } // le message de fin s'efface sous le bilan

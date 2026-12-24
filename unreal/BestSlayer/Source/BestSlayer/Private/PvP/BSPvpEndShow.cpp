@@ -28,6 +28,8 @@ FBSPvpEndShowConfig FBSPvpEndShowConfig::Load(const IBSPvpNumbers& Data)
 	F(TEXT("camera.eye_m"), C.EyeM);
 	F(TEXT("camera.fov"), C.FovDeg);
 	F(TEXT("camera.pitch_deg"), C.PitchDeg);
+	F(TEXT("camera.table_pitch_deg"), C.TablePitchDeg);
+	F(TEXT("camera.table_delay_s"), C.TableDelayS);
 	F(TEXT("camera.fanal_px"), C.FanalPx);
 	F(TEXT("camera.push_m"), C.PushM);
 	F(TEXT("camera.push_s"), C.PushS);
@@ -54,6 +56,9 @@ FBSPvpEndShowConfig FBSPvpEndShowConfig::Load(const IBSPvpNumbers& Data)
 			F(At + TEXT(".px"), P.Px);
 			F(At + TEXT(".m"), P.DepthM);
 			F(At + TEXT(".turn_deg"), P.TurnDeg);
+			float Down = 0.f;
+			F(At + TEXT(".down"), Down);
+			P.bDown = Down > 0.5f;
 		}
 	}
 	return C;
@@ -84,7 +89,8 @@ FBSPvpLobbyShow::FView FBSPvpEndShow::View() const
 	const float T = bMotion ? FMath::Clamp(Age / FMath::Max(Cfg.PushS, 0.01f), 0.f, 1.f) : 1.f;
 	const double Left = static_cast<double>((1.f - T) * (1.f - T) * Cfg.PushM); // elle arrive en douceur à sa place
 	Out.Eye = ToCm(Eye - Ahead * Left);
-	const double P = Cfg.PitchDeg * Deg;
+	const float Raised = Table * Table * (3.f - 2.f * Table);
+	const double P = FMath::Lerp(Cfg.PitchDeg, Cfg.TablePitchDeg, Raised) * Deg;
 	Out.Forward = ToCm(Ahead * FMath::Cos(P) + FVector(0.0, FMath::Sin(P), 0.0)).GetSafeNormal();
 	Out.VerticalFovDeg = Cfg.FovDeg;
 	return Out;
@@ -96,7 +102,7 @@ TArray<int32> FBSPvpEndShow::Standing(EBSPvpEndResult Of, int32 LocalSlot)
 	const int32 Mate = LocalSlot > 2 ? LocalSlot - 2 : LocalSlot + 2;
 	const int32 Foe = LocalSlot % 2 == 1 ? 2 : 1;
 	if (Of == EBSPvpEndResult::Won) { return {LocalSlot, Mate}; }
-	if (Of == EBSPvpEndResult::Lost) { return {Foe, Foe + 2}; }
+	if (Of == EBSPvpEndResult::Lost) { return {Foe, Foe + 2, LocalSlot, Mate}; }
 	return {LocalSlot, Mate, Foe, Foe + 2};
 }
 
@@ -114,6 +120,7 @@ TArray<FBSPvpEndActor> FBSPvpEndShow::Actors(int32 LocalSlot) const
 		FBSPvpEndActor& A = Out.AddDefaulted_GetRef();
 		A.Slot = Slots[I];
 		A.bMine = BSPvpTeams::ForSlot(A.Slot) == BSPvpTeams::ForSlot(LocalSlot);
+		A.bDown = P.bDown;
 		A.Feet = ToCm(Feet);
 		A.Facing = ToCm(Turn(ToEye, P.TurnDeg)).GetSafeNormal();
 		// Face : de trois quarts haut, côté caméra. Contre-jour : derrière lui, côté Fanal
@@ -128,6 +135,16 @@ TArray<FBSPvpEndActor> FBSPvpEndShow::Actors(int32 LocalSlot) const
 		A.Rim.HalfAngleDeg = 32.f;
 	}
 	return Out;
+}
+
+FBSMenuPoint FBSPvpEndShow::LabelAt(const FBSPvpEndActor& A) const
+{
+	const FBSPvpLobbyShow::FView V = View();
+	const FVector Right = FVector::CrossProduct(FVector(0.0, 0.0, 1.0), V.Forward).GetSafeNormal();
+	const FVector Up = FVector::CrossProduct(V.Forward, Right);
+	const FVector D = (A.bDown ? A.Feet - A.Facing * 60.0 + FVector(0.0, 0.0, 70.0) : A.Feet + FVector(0.0, 0.0, 214.0)) - V.Eye;
+	const double Z = FMath::Max(FVector::DotProduct(D, V.Forward), 1.0) * FMath::Tan(Cfg.FovDeg * 0.5 * BSPvpEndShowImpl::Deg) / 540.0;
+	return FBSMenuPoint{static_cast<float>(FVector::DotProduct(D, Right) / Z), static_cast<float>(540.0 - FVector::DotProduct(D, Up) / Z)};
 }
 
 bool FBSPvpEndShow::TakesClip()

@@ -389,6 +389,7 @@ void BSPvpText::Complete(FBSMenuTexts& Texts)
 		{TEXT("pvp.msg.champion_in"), TEXT("Ils nous envoient : {send} ({affix})"), TEXT("Ils vous envoient : {send} ({affix})")},
 		{TEXT("pvp.msg.cursed"), TEXT("Ils nous maudissent : {curse}"), TEXT("Ils vous maudissent : {curse}")},
 		{TEXT("pvp.msg.defeat_sub"), TEXT("Notre Fanal est tombé"), TEXT("Votre Fanal est tombé")},
+		{TEXT("pvp.hud.my_fanal"), TEXT("NOTRE FANAL"), TEXT("VOTRE FANAL")},
 		{TEXT("pvp.lobby.team_mine"), TEXT("Ton équipe"), TEXT("Votre équipe")},
 		{TEXT("pvp.msg.send_out"), TEXT("{send} envoyé dans leur moitié"), TEXT("Envoi dans leur moitié : {send}")},
 		{TEXT("pvp.msg.gift_gold"), TEXT("Cadeau : +{n} or"), TEXT("Cadeau : de l'expérience")},

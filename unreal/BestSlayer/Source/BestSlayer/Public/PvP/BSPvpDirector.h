@@ -146,6 +146,8 @@ private:
 	FBSPvpFighter* Fighter(int32 Slot);
 	FVector FloorAt(const FVector2D& Point) const;
 	FVector2D GroundOf(const AActor& Body) const;
+	/** La Brume couvre la moitié du joueur. */
+	bool bFogged = false;
 	void Sound(const TCHAR* EventId) const;
 	void SoundAt(const TCHAR* EventId, const FVector& At) const;
 

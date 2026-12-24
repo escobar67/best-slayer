@@ -1,18 +1,19 @@
 {
-	"_doc": "Écran de fin du Débordement (FBSPvpEndShow, ABSPvpEndStage) : la caméra se pose dans ma moitié, face à mon Fanal. Victoire : mes deux héros debout, Fanal allumé derrière eux. Défaite : Fanal éteint, les deux adversaires en silhouettes. Égalité : les quatre face à face.",
+	"_doc": "Écran de fin du Débordement (FBSPvpEndShow, ABSPvpEndStage) : la caméra se pose dans ma moitié, face à mon Fanal. Victoire : mes deux héros debout, face à nous, Fanal allumé derrière eux. Défaite : Fanal éteint, les deux adversaires le regardent, de dos, les miens à terre devant eux. Égalité : les quatre face à face.",
 	"_px": "Décalages à droite du centre, en px de la base 1080p, à la profondeur donnée : la même image en 4:3, 16:9 et 21:9.",
-	"camera": {"fanal_m": 25.0, "angle_deg": -27.0, "eye_m": 0.42, "fov": 40.0, "pitch_deg": 4.0, "fanal_px": 190.0, "push_m": 0.5, "push_s": 9.0},
+	"_table": "table_delay_s : durée de la scène nue ; table_pitch_deg : inclinaison quand le tableau est là, les héros entiers au-dessus de lui.",
+	"camera": {"fanal_m": 25.0, "angle_deg": -27.0, "eye_m": 0.42, "fov": 40.0, "pitch_deg": 4.5, "table_pitch_deg": -0.7, "table_delay_s": 2.2, "fanal_px": 190.0, "push_m": 0.5, "push_s": 9.0},
 	"light": {"in_s": 0.9, "key_white": 0.6, "flame": "#FFE6C4", "moon": "#8A9BB4"},
 	"won": {
 		"key": 5.0, "rim": 9.0, "wash": 5.0, "saturation": 1.05, "shade": 0.0, "vignette": 0.45, "clip_s": 0.7,
-		"places": [{"px": -90.0, "m": 5.0, "turn_deg": 16.0}, {"px": 470.0, "m": 5.3, "turn_deg": -16.0}]
+		"places": [{"px": -70.0, "m": 7.4, "turn_deg": 16.0}, {"px": 450.0, "m": 7.7, "turn_deg": -16.0}]
 	},
 	"lost": {
-		"key": 0.35, "rim": 11.0, "wash": 1.2, "saturation": 0.55, "shade": 0.35, "vignette": 0.85, "clip_s": -1.0,
-		"places": [{"px": -20.0, "m": 7.2, "turn_deg": 6.0}, {"px": 400.0, "m": 7.6, "turn_deg": -6.0}]
+		"key": 0.5, "rim": 11.0, "wash": 1.2, "saturation": 0.55, "shade": 0.35, "vignette": 0.85, "clip_s": -1.0,
+		"places": [{"px": 60.0, "m": 10.8, "turn_deg": 160.0}, {"px": 340.0, "m": 11.0, "turn_deg": -160.0}, {"px": 120.0, "m": 7.9, "turn_deg": -80.0, "down": true}, {"px": 310.0, "m": 8.1, "turn_deg": 80.0, "down": true}]
 	},
 	"draw": {
 		"key": 2.6, "rim": 6.0, "wash": 2.5, "saturation": 0.85, "shade": 0.15, "vignette": 0.6, "clip_s": -1.0,
-		"places": [{"px": -80.0, "m": 6.2, "turn_deg": -48.0}, {"px": 65.0, "m": 7.8, "turn_deg": -40.0}, {"px": 520.0, "m": 6.2, "turn_deg": 48.0}, {"px": 350.0, "m": 7.8, "turn_deg": 40.0}]
+		"places": [{"px": -110.0, "m": 7.4, "turn_deg": -48.0}, {"px": 75.0, "m": 8.1, "turn_deg": -40.0}, {"px": 560.0, "m": 7.4, "turn_deg": 48.0}, {"px": 375.0, "m": 8.1, "turn_deg": 40.0}]
 	}
 }

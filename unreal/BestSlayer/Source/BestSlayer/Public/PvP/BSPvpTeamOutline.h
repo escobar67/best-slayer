@@ -2,7 +2,7 @@
 
 #include "Components/ActorComponent.h"
 #include "CoreMinimal.h"
-#include "PvP/BSDebordementRules.h"
+#include "PvP/BSPvpOutlineLook.h"
 #include "BSPvpTeamOutline.generated.h"
 
 class AActor;
@@ -30,26 +30,26 @@ public:
 	void Follow(AActor& Hero, bool bAlly);
 	/** Rend tous les corps (écran de fin). */
 	void Clear();
-	/** Une image : marque les maillages arrivés depuis (armes, apparences). */
-	void Step(float Dt);
+	/** Une image : marque les maillages arrivés depuis (armes, apparences). bFog : la Brume couvre la moitié du joueur, le contour pâlit. */
+	void Step(float Dt, bool bFog);
 
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+	void Fade(float NewShare);
+
 	struct FWorn
 	{
 		TWeakObjectPtr<AActor> Hero;
 		int32 Stencil = 0;
-		int32 Known = 0;
 		TArray<TWeakObjectPtr<UMeshComponent>> Meshes;
 	};
 
 	UPROPERTY() TObjectPtr<UPostProcessComponent> Lens;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> LensMaterial;
 	TArray<FWorn> Heroes;
-	int32 AllyStencil = 202;
-	int32 EnemyStencil = 203;
-	float RescanS = 0.5f;
+	FBSPvpOutlineLook Look;
+	float Share = 1.f;
 	float RescanIn = 0.f;
 };

@@ -592,7 +592,8 @@ void BSPvpFx::Rift(FBSVfxMesh& Solid, FBSVfxMesh& Glow, FBSVfxMesh& Dust, const 
 	const float Out = 1.f - FMath::Clamp((T - DelayS) / FMath::Max(FadeS, 0.01f), 0.f, 1.f);
 	if (Out <= 0.f) { return; }
 	const float R = (35.f + 115.f * K * K) * (0.35f + 0.65f * Out);
-	const FLinearColor Core = Shade(Mix(Burnt(TeamCol), TeamCol, 0.5f), 0.7f); // ambre franc : ni braise, ni or
+	const FLinearColor Core = Shade(TeamCol, 0.5f); // le signe garde la teinte exacte de l'équipe, sans halo rouge
+	const FLinearColor Seam = Shade(TeamCol, 0.34f); // filets : la couleur de l'équipe en veilleuse, ni lave ni néon
 	const float Tall = (180.f + 520.f * K * K) * (0.4f + 0.6f * Out);
 	FVector Side, Up;
 	Screen(Eye, Feet + FVector(0, 0, 160), Side, Up);
@@ -614,8 +615,8 @@ void BSPvpFx::Rift(FBSVfxMesh& Solid, FBSVfxMesh& Glow, FBSVfxMesh& Dust, const 
 		{
 			const float V = S / 10.f;
 			const FVector At = Feet + Side * (Hand * R * (0.8 - 0.42 * V + 0.07 * FMath::Sin(V * 9.f + T * 2.2f + I * 2.f))) + FVector(0, 0, 4.0 + Tall * V);
-			const double Thick = 3.6 * (1.0 - 0.8 * V);
-			const FLinearColor Edge = WithAlpha(Core, (0.35f + 0.55f * K) * (1.f - V) * Out);
+			const double Thick = 2.6 * (1.0 - 0.8 * V);
+			const FLinearColor Edge = WithAlpha(Seam, (0.3f + 0.45f * K) * (1.f - V) * Out);
 			Flat4(Glow, Prev - Side * Thick, Prev + Side * Thick, At + Side * (Thick * 0.85), At - Side * (Thick * 0.85), Edge);
 			Prev = At;
 		}

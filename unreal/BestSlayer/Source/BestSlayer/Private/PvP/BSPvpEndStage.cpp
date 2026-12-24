@@ -25,6 +25,8 @@ namespace BSPvpEndStageImpl
 	/** La coupe vers la scène se fait depuis le noir (s). */
 	constexpr float CutFadeS = 0.35f;
 	const TCHAR* const GestureKey = TEXT("pvp_fin");
+	const TCHAR* const DownKey = TEXT("pvp_fin_terre");
+	constexpr float FallS = 0.08f;
 
 	/** Geste de victoire du héros : sa fiche, sinon presentation.json (mêmes gestes que la fin de partie solo). */
 	FString GestureOf(const FString& HeroId)
@@ -35,6 +37,15 @@ namespace BSPvpEndStageImpl
 		if (FBSPvpJsonNumbers::FromFile(Sheet, Ignored).Text(TEXT("poses.victory_variant"), Clip) && !Clip.IsEmpty()) { return Clip; }
 		const FString Shared = FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/presentation.json"));
 		return FBSPvpJsonNumbers::FromFile(Shared, Ignored).Text(FString(TEXT("end_stage.victory_clips.")) + HeroId, Clip) ? Clip : FString();
+	}
+
+	FString DeathOf(const FString& HeroId)
+	{
+		TArray<FString> Ignored;
+		FString Clip;
+		const FBSPvpJsonNumbers Shared = FBSPvpJsonNumbers::FromFile(FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/presentation.json")), Ignored);
+		if (!Shared.Text(FString(TEXT("models.")) + HeroId + TEXT(".hero_clips.death"), Clip)) { Shared.Text(TEXT("hero_clips.death"), Clip); }
+		return Clip;
 	}
 }
 
@@ -89,6 +100,9 @@ bool ABSPvpEndStage::Build(ABSPvpDirector& Director, EBSPvpEndResult Result, boo
 		KeyLamps.Add(ABSPvpLobbyStage::AddSpot(*this, Middle, A.Key, FMath::Lerp(bWarm ? Flame : Moon, FLinearColor::White, Show->Cfg.KeyWhite), true));
 		RimLamps.Add(ABSPvpLobbyStage::AddSpot(*this, Middle, A.Rim, bWarm ? Flame : Team, false));
 		FWinner& W = Winners.AddDefaulted_GetRef();
+		W.Place = A;
+		W.bLocal = A.Slot == Director.LocalSlot;
+		if (A.bDown) { W.DownClip = BSPvpEndStageImpl::DeathOf(F->HeroId); }
 		W.HeroId = F->HeroId;
 		W.Body = ABSPvpLobbyStage::PoseHero(*this, F->HeroId, Middle + A.Feet, A.Facing);
 	}
@@ -143,6 +157,20 @@ void ABSPvpEndStage::PlaceCamera()
 	Lens->GetCameraComponent()->SetFieldOfView(UBSHeroLensComponent::HorizontalFov(View.VerticalFovDeg, UBSHeroLensComponent::ScreenAspect(GetWorld()->GetFirstPlayerController())));
 }
 
+TArray<FBSPvpEndName> ABSPvpEndStage::GetNames() const
+{
+	TArray<FBSPvpEndName> Out;
+	for (const FWinner& W : Winners)
+	{
+		FBSPvpEndName& N = Out.AddDefaulted_GetRef();
+		N.At = Show->LabelAt(W.Place);
+		N.Name = W.HeroId;
+		N.bMine = W.Place.bMine;
+		N.bLocal = W.bLocal;
+	}
+	return Out;
+}
+
 void ABSPvpEndStage::PlayGesture()
 {
 	for (const FWinner& W : Winners)
@@ -165,6 +193,12 @@ void ABSPvpEndStage::Tick(float DeltaSeconds)
 	}
 	Show->Update(FMath::Min(DeltaSeconds, 0.05f));
 	PlaceCamera();
+	for (const FWinner& W : Winners)
+	{
+		// Redemandé tant que le modèle n'est pas prêt ; ensuite sans effet (même clé)
+		UBSModelPresenter* Model = W.DownClip.IsEmpty() || !W.Body.IsValid() ? nullptr : W.Body->FindComponentByClass<UBSModelPresenter>();
+		if (Model) { Model->SetStagedClip(W.DownClip, BSPvpEndStageImpl::FallS, BSPvpEndStageImpl::DownKey, false); }
+	}
 	const float K = Show->LightK();
 	for (USpotLightComponent* Lamp : KeyLamps) { Lamp->SetIntensity(Show->Mood().Key * K * CdPerEnergy); }
 	for (USpotLightComponent* Lamp : RimLamps) { Lamp->SetIntensity(Show->Mood().Rim * K * CdPerEnergy); }

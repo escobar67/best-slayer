@@ -290,7 +290,7 @@ void UBSAaaHeroLook::StepAura(const APawn& Pawn, float Dt)
 void UBSAaaHeroLook::StepLamps(const APawn& Pawn, const FBSAaaView& View)
 {
 	const FVector Feet = Pawn.GetActorLocation() - FVector(0, 0, Pawn.GetSimpleCollisionHalfHeight());
-	const auto Set = [this](int32 I, const FVector& At, const FLinearColor& Color, float Energy, float RangeCm, float Specular)
+	const auto Set = [this, &Pawn](int32 I, const FVector& At, const FLinearColor& Color, float Energy, float RangeCm, float Specular)
 	{
 		if (Lamps.IsValidIndex(I))
 		{
@@ -298,7 +298,7 @@ void UBSAaaHeroLook::StepLamps(const APawn& Pawn, const FBSAaaView& View)
 			Lamps[I]->SetLightColor(Color);
 			Lamps[I]->SetAttenuationRadius(RangeCm);
 			Lamps[I]->SetSpecularScale(Specular);
-			Lamps[I]->SetIntensity(Energy * BSAaaLookDetail::CandelaPerEnergy);
+			Lamps[I]->SetIntensity(Pawn.IsHidden() ? 0.f : Energy * BSAaaLookDetail::CandelaPerEnergy);
 		}
 	};
 	const ACharacter* Character = Cast<ACharacter>(&Pawn);

@@ -85,6 +85,16 @@ namespace
 		BSPvpShapes::Tube(So, F.P(0, 0, 150), F.P(0, 0, 178), 11.f, 10.f, 9, FLinearColor(.3f, .21f, .16f));
 		for (const double S : {-1.0, 1.0}) { BSPvpShapes::Tube(So, F.P(0, S * 28, 143), F.P(8, S * 34, 82), 8.f, 6.f, 7, Dim(C, .85f)); }
 	}
+
+	/** Le même, tombé sur le dos. */
+	void Fallen(FBSVfxMesh& So, const FVector& Feet, float YawDeg, const FLinearColor& C)
+	{
+		FBSPvpFrame F = FBSPvpFrame::Upright(Feet + FVector(0, 0, 20), YawDeg);
+		const FVector Up = F.Z;
+		F.Z = F.X * -1.0;
+		F.X = Up;
+		Hero(So, F, C);
+	}
 }
 
 int main(int Argc, char** Argv)
@@ -225,7 +235,7 @@ int main(int Argc, char** Argv)
 	};
 	const auto Rift = [&](float T, FBSVfxMesh& So, FBSVfxMesh& G, FBSVfxMesh& D)
 	{
-		Lamp(FVector(0, 0, 140), BSPvpFx::Burnt(Foe), BSPvpFx::RiftLight(T, 2.5f, .4f) * .5f, 900.f);
+		Lamp(FVector(0, 0, 140), BSPvpFx::Burnt(Foe), BSPvpFx::RiftLight(T, 2.5f, .4f) * .2f, 900.f);
 		BSPvpFx::Rift(So, G, D, Cam, FVector(0, 0, 0), Foe, T, 2.5f, .4f);
 		Hero(So, FBSPvpFrame::Upright(FVector(-300, 160, 0), 0.f), Rgb("#3E5470"));
 	};
@@ -238,12 +248,12 @@ int main(int Argc, char** Argv)
 	// Écran de fin : la vraie mise en scène dans la vraie cour ; les héros restent des silhouettes de tubes
 	const FBSPvpEndShowConfig EndCfg = FBSPvpEndShowConfig::Load(BSPvpTestData::EndStage());
 	const float FanalX = BSPvpTestData::Debordement().FanalX;
-	const auto Finale = [&](EBSPvpEndResult Result)
+	const auto Finale = [&](EBSPvpEndResult Result, bool bFell)
 	{
 		FBSFanalAnimator A(Match.FanalLook);
-		A.SetHealthRatio(Result == EBSPvpEndResult::Lost ? 0.f : .62f);
+		A.SetHealthRatio(bFell ? 0.f : (Result == EBSPvpEndResult::Lost ? .18f : .62f));
 		A.SetPressure(Result == EBSPvpEndResult::Lost ? .8f : .2f);
-		if (Result == EBSPvpEndResult::Lost) { A.Collapse(); }
+		if (bFell) { A.Collapse(); }
 		if (Result != EBSPvpEndResult::Draw) { A.SetVigil(Result == EBSPvpEndResult::Won); }
 		for (int32 I = 0; I < 900; ++I) { A.Tick(1.f / 60.f); }
 		return [&, Result, P = A.GetPose(), Court = Yard(false, false)](float T, FBSVfxMesh& So, FBSVfxMesh& G, FBSVfxMesh& D)
@@ -260,17 +270,20 @@ int main(int Argc, char** Argv)
 			{
 				Lamp(Who.Key.From, Rgb("#FFFFFF"), Show.Mood().Key * .3f, Who.Key.RangeM * 100.f);
 				Lamp(Who.Rim.From, Who.bMine ? (Result == EBSPvpEndResult::Won ? Rgb("#FFE6C4") : Ally) : Foe, Show.Mood().Rim * .3f, Who.Rim.RangeM * 100.f);
-				Hero(So, FBSPvpFrame::Upright(Who.Feet, static_cast<float>(std::atan2(Who.Facing.Y, Who.Facing.X) * 180.0 / 3.14159265)), Dim(Rgb(Who.bMine ? "#3E5470" : "#5A2E2A"), Result == EBSPvpEndResult::Lost ? .3f : 1.f));
+				const float Yaw = static_cast<float>(std::atan2(Who.Facing.Y, Who.Facing.X) * 180.0 / 3.14159265);
+				if (Who.bDown) { Fallen(So, Who.Feet, Yaw, Dim(Rgb("#3E5470"), .5f)); continue; }
+				Hero(So, FBSPvpFrame::Upright(Who.Feet, Yaw), Dim(Rgb(Who.bMine ? "#3E5470" : "#5A2E2A"), Result == EBSPvpEndResult::Lost ? .3f : 1.f));
 			}
 		};
 	};
-	const auto EndScene = [&](const char* Name, EBSPvpEndResult Result)
+	const auto EndScene = [&](const char* Name, EBSPvpEndResult Result, bool bFell = false, float Table = 1.f)
 	{
 		FBSPvpEndShow Show(EndCfg, Result, FVector2D(-FanalX, 0.f));
 		Show.SetMotion(false);
+		Show.SetTable(Table);
 		const FBSPvpLobbyShow::FView V = Show.View();
 		const float Wide = 2.f * std::atan(std::tan(V.VerticalFovDeg * .5f * 3.14159f / 180.f) * 16.f / 9.f) * 180.f / 3.14159f;
-		return FScene{Name, {.3f, .9f, 1.6f, 2.4f}, V.Eye, V.Eye + V.Forward * 1000.0, Finale(Result), Wide};
+		return FScene{Name, {.3f, .9f, 1.6f, 2.4f}, V.Eye, V.Eye + V.Forward * 1000.0, Finale(Result, bFell), Wide};
 	};
 	const std::vector<float> Beats = {.3f, .9f, 1.6f, 2.4f};
 	std::vector<FScene> Scenes = {
@@ -287,8 +300,10 @@ int main(int Argc, char** Argv)
 		{"lourdeur", {.2f, .5f, 1.3f, 2.2f}, FVector(-330, -190, 210), FVector(-40, 0, 85), Yoke},
 		{"mini_boss", {.4f, 1.4f, 2.45f, 2.7f}, FVector(-900, 200, 260), FVector(0, 0, 230), Rift},
 		EndScene("fin_victoire", EBSPvpEndResult::Won),
-		EndScene("fin_defaite", EBSPvpEndResult::Lost),
+		EndScene("fin_defaite", EBSPvpEndResult::Lost, true),
 		EndScene("fin_egalite", EBSPvpEndResult::Draw),
+		EndScene("fin_temps", EBSPvpEndResult::Lost),
+		EndScene("fin_nue", EBSPvpEndResult::Won, false, 0.f),
 		{"brume", {.2f, .6f, 1.2f, 4.f}, FVector(-420, 60, 230), FVector(200, 0, 130), Fog},
 	};
 	for (int I = 0; I < static_cast<int>(Scenes.size()); ++I)

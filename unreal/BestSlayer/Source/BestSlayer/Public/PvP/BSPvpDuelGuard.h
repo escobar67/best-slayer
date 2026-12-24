@@ -37,7 +37,7 @@ private:
 };
 
 /**
- * Auteur d'une mise à terre (`debordement_director.gd > _on_hero_died`) : seul le coup de héros qui a pris les derniers PV
+ * Auteur d'une mise à terre (`debordement_director.gd > _on_killed`) : seul le coup de héros qui a pris les derniers PV
  * compte. Un monstre qui achève un héros déjà blessé par l'adversaire ne lui rapporte rien.
  */
 struct BESTSLAYER_API FBSPvpKoCredit
