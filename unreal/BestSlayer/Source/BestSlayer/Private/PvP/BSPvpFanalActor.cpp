@@ -224,6 +224,11 @@ void ABSPvpFanal::AddMeshes()
 	}
 }
 
+FVector ABSPvpFanal::GetFlamePoint() const
+{
+	return FlameLamp ? FlameLamp->GetComponentLocation() : GetActorLocation();
+}
+
 void ABSPvpFanal::SetState(float HealthRatio, float Pressure)
 {
 	LastPressure = Pressure;

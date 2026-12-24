@@ -592,24 +592,49 @@ void BSPvpFx::Rift(FBSVfxMesh& Solid, FBSVfxMesh& Glow, FBSVfxMesh& Dust, const 
 	const float Out = 1.f - FMath::Clamp((T - DelayS) / FMath::Max(FadeS, 0.01f), 0.f, 1.f);
 	if (Out <= 0.f) { return; }
 	const float R = (35.f + 115.f * K * K) * (0.35f + 0.65f * Out);
-	// Neuf lames s'additionnent : on part plus sombre que la braise voulue, sinon le cœur vire à l'or
-	const FLinearColor Core = Burnt(TeamCol), Col = Burnt(Core);
-	// colonne de lames de lumière qui vrillent ; large au sol, elle s'éteint à 14 m
-	for (int32 I = 0; I < 9; ++I)
+	const FLinearColor Core = Shade(Mix(Burnt(TeamCol), TeamCol, 0.5f), 0.7f); // ambre franc : ni braise, ni or
+	const float Tall = (180.f + 520.f * K * K) * (0.4f + 0.6f * Out);
+	FVector Side, Up;
+	Screen(Eye, Feet + FVector(0, 0, 160), Side, Up);
+	// Colonne de nuit : elle prend la lumière au lieu d'en donner, rien n'y brûle (l'orange plein dit « feu »)
+	const FLinearColor Night = BSVfxMath::HexToLinear(TEXT("#121016"), DarkIron);
+	for (int32 I = 0; I < 14; ++I)
 	{
-		TArray<FVector> Points;
-		TArray<float> Widths;
-		const float Spin = 6.28f * I / 9.f + T * (0.9f + 0.5f * Hash(I, 121));
-		for (int32 S = 0; S <= 9; ++S)
-		{
-			const float V = S / 9.f;
-			const float A = Spin + V * 2.6f;
-			Points.Add(Feet + FVector(FMath::Cos(A), FMath::Sin(A), 0) * (R * 0.55f * (1.f - 0.45f * V)) + FVector(0, 0, 6.0 + 1400.0 * V * V * (0.6 + 0.4 * Hash(I, 123))));
-			Widths.Add(R * 0.34f * (1.f - 0.7f * V));
-		}
-		BSPvpShapes::Ribbon(Glow, Eye, Points, Widths, WithAlpha(I % 3 == 0 ? Core : Col, (0.03f + 0.07f * K) * Out), WithAlpha(Col, 0.f), Hash(I, 125));
+		const float V = (I + 0.5f) / 14.f;
+		const float A = 6.28f * Hash(I, 121) + T * (0.5f + 0.4f * Hash(I, 123));
+		const FVector P = Feet + Side * (FMath::Cos(A) * R * 0.18) + FVector(0, 0, 20.0 + Tall * V);
+		BSPvpShapes::Puff(Dust, Eye, P, R * (0.72f - 0.3f * V) + 18.f, Night, (0.25f + 0.65f * K) * (1.f - 0.75f * V) * Out, I + 40);
 	}
-	BSPvpShapes::Soft(Glow, Eye, Feet + FVector(0, 0, 110), R * 1.5f, Col, (0.02f + 0.05f * K) * Out, 1.5f);
+	// Deux arêtes nettes à la couleur de l'équipe : le bord de la déchirure, pas son contenu
+	for (int32 I = 0; I < 2; ++I)
+	{
+		const double Hand = I == 0 ? -1.0 : 1.0;
+		FVector Prev = Feet + Side * (Hand * R * 0.8) + FVector(0, 0, 4);
+		for (int32 S = 1; S <= 10; ++S)
+		{
+			const float V = S / 10.f;
+			const FVector At = Feet + Side * (Hand * R * (0.8 - 0.42 * V + 0.07 * FMath::Sin(V * 9.f + T * 2.2f + I * 2.f))) + FVector(0, 0, 4.0 + Tall * V);
+			const double Thick = 3.6 * (1.0 - 0.8 * V);
+			const FLinearColor Edge = WithAlpha(Core, (0.35f + 0.55f * K) * (1.f - V) * Out);
+			Flat4(Glow, Prev - Side * Thick, Prev + Side * Thick, At + Side * (Thick * 0.85), At - Side * (Thick * 0.85), Edge);
+			Prev = At;
+		}
+	}
+	// Le signe de l'équipe qui l'envoie, au-dessus des têtes : losange adverse, écusson allié
+	const float Size = 46.f * SmoothStep(0.05f, 0.35f, K) * (0.5f + 0.5f * Out);
+	const FVector Mark = Feet + FVector(0, 0, 300.0 + 6.0 * FMath::Sin(T * 2.f));
+	TArray<FVector2D> Sign;
+	if (TeamCol.R > TeamCol.B) { Sign = {FVector2D(0, 1.25), FVector2D(0.85, 0), FVector2D(0, -1.25), FVector2D(-0.85, 0)}; }
+	else { Sign = {FVector2D(-0.85, 1), FVector2D(0.85, 1), FVector2D(0.85, -0.1), FVector2D(0, -1.2), FVector2D(-0.85, -0.1)}; }
+	const FVector Near = (Eye - Mark).GetSafeNormal() * (R * 0.8);
+	const auto Spot = [&](const FVector2D& P, double Grow) { return Mark + Near + Side * (P.X * Size * Grow) + Up * (P.Y * Size * Grow); };
+	for (int32 I = 0; I < Sign.Num(); ++I)
+	{
+		const FVector2D& A = Sign[I];
+		const FVector2D& B = Sign[(I + 1) % Sign.Num()];
+		Flat4(Glow, Spot(A, 1.0), Spot(B, 1.0), Spot(B, 0.76), Spot(A, 0.76), WithAlpha(Core, 0.9f * K * Out));
+		Flat3(Glow, Spot(A, 0.42), Spot(B, 0.42), Mark + Near, WithAlpha(Core, 0.7f * K * Out));
+	}
 	// dalles soulevées en couronne : le sol casse, ce n'est pas la lumière d'un butin
 	for (int32 I = 0; I < 11; ++I)
 	{
@@ -620,16 +645,11 @@ void BSPvpFx::Rift(FBSVfxMesh& Solid, FBSVfxMesh& Glow, FBSVfxMesh& Dust, const 
 		const FVector Foot = Feet + Dir * (R * (0.75 + 0.35 * Hash(I, 145))) - FVector(0, 0, 8);
 		BSPvpShapes::Tube(Solid, Foot, Foot + Dir * (High * 0.45) + FVector(0, 0, High), 13.f + 12.f * Hash(I, 147), 3.f, 5, Shade(DarkIron, 0.8f + 0.7f * Hash(I, 149)));
 	}
-	// gravats aspirés vers le haut et poussière au pied
-	for (int32 I = 0; I < 14; ++I)
+	// poussière au pied
+	for (int32 I = 0; I < 9; ++I)
 	{
 		const float Age = Wrap(T * (0.7f + 0.5f * Hash(I, 131)) + Hash(I, 133), 1.f), A = 6.28f * Hash(I, 135) + Age * 2.f;
-		const FVector P = Feet + FVector(FMath::Cos(A), FMath::Sin(A), 0) * (R * (1.25 - 0.7 * Age)) + FVector(0, 0, 340.0 * Age * Age);
-		BSPvpShapes::Soft(Glow, Eye, P, 4.f + 4.f * Hash(I, 137), Core, 0.75f * K * (1.f - Age) * Out);
-		if (I < 9)
-		{
-			const FVector D = Feet + FVector(FMath::Cos(A), FMath::Sin(A), 0) * (R * (0.8 + 0.9 * Age)) + FVector(0, 0, 25.0 + 60.0 * Age);
-			BSPvpShapes::Puff(Dust, Eye, D, 45.f + 75.f * Age, BSVfxMath::HexToLinear(TEXT("#6E6258"), Iron), 0.4f * (0.3f + 0.7f * K) * (1.f - Age) * SmoothStep(0.f, 0.2f, Age) * Out, I);
-		}
+		const FVector D = Feet + FVector(FMath::Cos(A), FMath::Sin(A), 0) * (R * (0.8 + 0.9 * Age)) + FVector(0, 0, 25.0 + 60.0 * Age);
+		BSPvpShapes::Puff(Dust, Eye, D, 45.f + 75.f * Age, BSVfxMath::HexToLinear(TEXT("#6E6258"), Iron), 0.4f * (0.3f + 0.7f * K) * (1.f - Age) * SmoothStep(0.f, 0.2f, Age) * Out, I);
 	}
 }

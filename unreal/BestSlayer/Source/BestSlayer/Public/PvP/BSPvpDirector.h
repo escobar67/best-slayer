@@ -84,6 +84,7 @@ public:
 	/** Évènements joués depuis le dernier appel, pour le HUD. */
 	TArray<FBSPvpEvent> TakeHudEvents();
 	ABSBossBase* GetBoss() const { return Boss.Get(); }
+	ABSPvpFanal* GetFanal(EBSPvpTeam Team) const { return Fanals[BSPvpTeams::Index(Team)].Get(); }
 	/** Monstre de la partie qui correspond à un corps ; nullptr s'il n'est pas de la partie. */
 	const FBSPvpMonster* MonsterOf(const ABSEnemyBase& Enemy) const;
 	struct FBody

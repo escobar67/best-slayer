@@ -791,6 +791,14 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	if (const ABSBossBase* Boss = SeenBoss.Get()) { Frame.BossName = Boss->GetBossData().Name; }
 	Frame.SkillsRect = Vitals->SkillsRect(BaseWidth);
 	Frame.VitalsRect = Vitals->VitalsRect();
+	const APlayerController* Viewer = GetOwningPlayer();
+	const ABSPvpFanal* Home = D->GetFanal(D->LocalTeam());
+	if (Viewer && Viewer->PlayerCameraManager && Home)
+	{
+		const FVector Way = Home->GetFlamePoint() - Viewer->PlayerCameraManager->GetCameraLocation();
+		Frame.bFanalWay = Way.Size2D() > 1.0;
+		Frame.FanalRad = FMath::DegreesToRadians(static_cast<float>(FRotator::NormalizeAxis(Way.Rotation().Yaw - Viewer->PlayerCameraManager->GetCameraRotation().Yaw)));
+	}
 	Hud->BandTop = Band->IsOpen() ? FBSPvpOfferBand::Bounds(BaseWidth).Y : 0.f;
 	Hud->Update(Dt, *Match, D->TakeHudEvents(), Frame);
 	PlaySounds();
