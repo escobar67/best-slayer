@@ -57,13 +57,18 @@
    "paliers": [
     {
      "type": "carte",
-     "cible": "dague_phase",
-     "nom": "Dague Phase"
+     "cible": "cadence_epique",
+     "nom": "Danse des lames"
     },
     {
      "type": "arene",
      "cible": "cour_jour",
      "nom": "La Cour, de jour"
+    },
+    {
+     "type": "carte",
+     "cible": "cadence_legendaire",
+     "nom": "Lame-tempête"
     },
     {
      "type": "mutateur",
@@ -77,8 +82,8 @@
     },
     {
      "type": "carte",
-     "cible": "puissance_super_rare",
-     "nom": "Élan du bourreau"
+     "cible": "dague_phase",
+     "nom": "Dague Phase"
     },
     {
      "type": "lueur",
@@ -86,9 +91,9 @@
      "nom": "Limaille"
     },
     {
-     "type": "titre",
-     "cible": "titre_limaille",
-     "nom": "Mangeur de limaille"
+     "type": "carte",
+     "cible": "puissance_super_rare",
+     "nom": "Élan du bourreau"
     },
     {
      "type": "mutateur",
@@ -96,9 +101,9 @@
      "nom": "Poings d'abord"
     },
     {
-     "type": "carte",
-     "cible": "cadence_epique",
-     "nom": "Danse des lames"
+     "type": "titre",
+     "cible": "titre_limaille",
+     "nom": "Mangeur de limaille"
     },
     {
      "type": "voile",
@@ -109,11 +114,6 @@
      "type": "page",
      "cible": "contremaitre",
      "nom": "Le dernier pointage"
-    },
-    {
-     "type": "carte",
-     "cible": "cadence_legendaire",
-     "nom": "Lame-tempête"
     }
    ]
   },
@@ -131,6 +131,11 @@
     },
     {
      "type": "carte",
+     "cible": "tempete_elargie",
+     "nom": "Tempête élargie"
+    },
+    {
+     "type": "carte",
      "cible": "cadence_super_rare",
      "nom": "Lames en éventail"
     },
@@ -143,6 +148,11 @@
      "type": "lueur",
      "cible": "vert_de_gris",
      "nom": "Vert-de-gris"
+    },
+    {
+     "type": "mutateur",
+     "cible": "main_forcee",
+     "nom": "Main forcée"
     },
     {
      "type": "carte",
@@ -160,11 +170,6 @@
      "nom": "Une seule porte"
     },
     {
-     "type": "carte",
-     "cible": "puissance_epique",
-     "nom": "Éclats du bourreau"
-    },
-    {
      "type": "lueur",
      "cible": "phosphore",
      "nom": "Phosphore"
@@ -178,11 +183,6 @@
      "type": "titre",
      "cible": "titre_passoire",
      "nom": "Passoire distinguée"
-    },
-    {
-     "type": "carte",
-     "cible": "tempete_elargie",
-     "nom": "Tempête élargie"
     }
    ]
   },
@@ -209,6 +209,11 @@
      "nom": "La Fonderie"
     },
     {
+     "type": "carte",
+     "cible": "crown_pyres",
+     "nom": "Couronne des bûchers"
+    },
+    {
      "type": "lueur",
      "cible": "braise_couvee",
      "nom": "Braise couvée"
@@ -217,11 +222,6 @@
      "type": "page",
      "cible": "petards",
      "nom": "Note sur les pétards"
-    },
-    {
-     "type": "carte",
-     "cible": "armure_epique",
-     "nom": "Plaques réactives"
     },
     {
      "type": "mutateur",
@@ -234,14 +234,9 @@
      "nom": "Mal éteint"
     },
     {
-     "type": "carte",
-     "cible": "recharge_epique",
-     "nom": "Arrivée fracassante"
-    },
-    {
      "type": "page",
-     "cible": "recycleur",
-     "nom": "Bon de reprise"
+     "cible": "lampes",
+     "nom": "Le registre des lampes"
     },
     {
      "type": "lueur",
@@ -249,9 +244,14 @@
      "nom": "Suie"
     },
     {
-     "type": "carte",
-     "cible": "crown_pyres",
-     "nom": "Couronne des bûchers"
+     "type": "voile",
+     "cible": "eteint",
+     "nom": "Voile éteint"
+    },
+    {
+     "type": "page",
+     "cible": "recycleur",
+     "nom": "Bon de reprise"
     }
    ]
   },
@@ -303,9 +303,9 @@
      "nom": "Paratonnerre"
     },
     {
-     "type": "carte",
-     "cible": "canalisation_epique",
-     "nom": "Résonance"
+     "type": "lueur",
+     "cible": "tungstene",
+     "nom": "Tungstène"
     },
     {
      "type": "voile",
@@ -318,9 +318,9 @@
      "nom": "Le compteur"
     },
     {
-     "type": "carte",
-     "cible": "recharge_legendaire",
-     "nom": "Pas de foudre"
+     "type": "titre",
+     "cible": "titre_court_circuit",
+     "nom": "Court-circuit"
     }
    ]
   },
@@ -331,6 +331,11 @@
    "couleur": "#9a62e8",
    "lu": "Chauffe quand la Faille ou l'Astrarique te tue.",
    "paliers": [
+    {
+     "type": "carte",
+     "cible": "cape_dernier_souffle",
+     "nom": "Cape du Dernier Souffle"
+    },
     {
      "type": "mutateur",
      "cible": "semelles_de_plomb",
@@ -343,8 +348,8 @@
     },
     {
      "type": "carte",
-     "cible": "cape_dernier_souffle",
-     "nom": "Cape du Dernier Souffle"
+     "cible": "zero_point",
+     "nom": "Point zéro"
     },
     {
      "type": "page",
@@ -352,14 +357,19 @@
      "nom": "Derrière le Miroir"
     },
     {
-     "type": "carte",
-     "cible": "canalisation_legendaire",
-     "nom": "Catalyseur"
+     "type": "mutateur",
+     "cible": "murs_minces",
+     "nom": "Murs minces"
     },
     {
      "type": "voile",
      "cible": "renverse",
      "nom": "Voile renversé"
+    },
+    {
+     "type": "carte",
+     "cible": "citadel_gravity",
+     "nom": "Citadelle inversée"
     },
     {
      "type": "titre",
@@ -372,11 +382,6 @@
      "nom": "Souffle court"
     },
     {
-     "type": "carte",
-     "cible": "citadel_gravity",
-     "nom": "Citadelle inversée"
-    },
-    {
      "type": "lueur",
      "cible": "contretemps",
      "nom": "Contretemps"
@@ -385,11 +390,6 @@
      "type": "page",
      "cible": "astrarique",
      "nom": "L'horloge sans heure"
-    },
-    {
-     "type": "carte",
-     "cible": "zero_point",
-     "nom": "Point zéro"
     }
    ]
   },
@@ -406,9 +406,9 @@
      "nom": "Vampirisme Rouillé"
     },
     {
-     "type": "mutateur",
-     "cible": "poids_lourds",
-     "nom": "Poids lourds"
+     "type": "carte",
+     "cible": "vitalite_epique",
+     "nom": "Sang de la meute"
     },
     {
      "type": "lueur",
@@ -421,9 +421,14 @@
      "nom": "Encore debout"
     },
     {
+     "type": "mutateur",
+     "cible": "poids_lourds",
+     "nom": "Poids lourds"
+    },
+    {
      "type": "carte",
-     "cible": "vitalite_epique",
-     "nom": "Sang de la meute"
+     "cible": "vitalite_legendaire",
+     "nom": "Cœur de titan"
     },
     {
      "type": "page",
@@ -439,11 +444,6 @@
      "type": "voile",
      "cible": "dore",
      "nom": "Voile doré"
-    },
-    {
-     "type": "carte",
-     "cible": "vitalite_legendaire",
-     "nom": "Cœur de titan"
     },
     {
      "type": "page",
@@ -592,6 +592,11 @@
     "#8a63d2",
     "#dfe8f0"
    ]
+  },
+  "tungstene": {
+   "couleurs": [
+    "#f0d9a8"
+   ]
   }
  },
  "voiles": {
@@ -609,6 +614,9 @@
   },
   "acier": {
    "couleur": "#c4d2de"
+  },
+  "eteint": {
+   "couleur": "#7d8288"
   }
  },
  "pages": {
@@ -663,6 +671,10 @@
   "banc": {
    "titre": "Le banc d'épreuve",
    "texte": "Avant de laisser partir une lame, la forge lui infligeait pire que la guerre. Celles qui tenaient recevaient un poinçon, frappé à froid près de la garde. Les autres devenaient des charnières. Toi, tu n'es pas à vendre, mais le marteau est resté sur l'établi."
+  },
+  "lampes": {
+   "titre": "Le registre des lampes",
+   "texte": "Une ligne par lampe, une colonne par soir : allumée, allumée, allumée. La dernière page est pareille, sauf que la main a changé au milieu d'un mot. Celui qui a fini la ligne n'a pas écrit « éteinte ». Il a écrit « à revoir »."
   }
  },
  "banc": [

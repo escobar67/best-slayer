@@ -2959,8 +2959,8 @@ BS_TEST(FBSMenusHearthTest, "BestSlayer.Menus.Foyer")
 	using namespace BSMenusTestUtil;
 	using namespace BSMenusHearthUtil;
 	struct FCase { const char* Name; int32 Games; int32 Wins; const TCHAR* Focus; };
-	const FCase Cases[] = {{"foyer_neuf", 0, 0, TEXT("work:1")}, {"foyer_14_parties", 14, 0, TEXT("brick:0:0")}, {"foyer_page", 60, 9, TEXT("brick:0:3")}, {"foyer_trophee", 60, 9, TEXT("brick:6:8")},
-		{"foyer_lueur", 60, 9, TEXT("brick:1:3")}, {"foyer_ouvrage", 60, 9, TEXT("work:4")}, {"foyer_banc", 60, 9, TEXT("work:6")}};
+	const FCase Cases[] = {{"foyer_neuf", 0, 0, TEXT("work:1")}, {"foyer_14_parties", 14, 0, TEXT("brick:0:0")}, {"foyer_page", 60, 9, TEXT("brick:0:4")}, {"foyer_trophee", 60, 9, TEXT("brick:6:8")},
+		{"foyer_lueur", 60, 9, TEXT("brick:1:4")}, {"foyer_ouvrage", 60, 9, TEXT("work:4")}, {"foyer_banc", 60, 9, TEXT("work:6")}};
 	for (const FCase& One : Cases)
 	{
 		for (const float W : {1440.f, 1920.f, 2520.f})
@@ -3003,15 +3003,15 @@ BS_TEST(FBSMenusHearthTest, "BestSlayer.Menus.Foyer")
 		return Use.Events.Num() > 0 ? Use.Events[0].Id + FString(TEXT("=")) + Use.Events[0].Arg : FString();
 	};
 	BS_TRUE("le pied d'un conduit s'attise", Press(TEXT("work:4")) == FString(TEXT("stoke=faille")));
-	BS_TRUE("une lueur ouverte se porte", Press(TEXT("brick:1:3")) == FString(TEXT("wear=lueur:vert_de_gris")));
+	BS_TRUE("une lueur ouverte se porte", Press(TEXT("brick:1:4")) == FString(TEXT("wear=lueur:vert_de_gris")));
 	BS_TRUE("une carte n'a rien à valider", Press(TEXT("brick:0:0")).IsEmpty());
 	BS_TRUE("le Banc d'épreuve ne s'attise pas", Press(TEXT("work:6")).IsEmpty());
-	Hover(Use, TEXT("brick:0:3"));
+	Hover(Use, TEXT("brick:0:4"));
 	Wait(Use, 0.4f);
 	BS_TRUE("la page ouverte se lit", ShowsText(Use, TEXT("Trente-deux")));
 	FBSMenuHearthScreen Cold(Full(), State(0, 0));
 	Cold.Resize(1920.f);
-	Hover(Cold, TEXT("brick:0:3"));
+	Hover(Cold, TEXT("brick:0:4"));
 	Wait(Cold, 0.4f);
 	BS_TRUE("un palier lointain garde son secret", ShowsText(Cold, TEXT("Encore froid")) && !ShowsText(Cold, TEXT("inventaire")));
 	BS_PASS;
