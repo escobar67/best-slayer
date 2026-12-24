@@ -5,7 +5,6 @@
 // (UBSForgeSubsystem) donne l'état de la partie et répercute le résultat sur le héros.
 
 #include "CoreMinimal.h"
-#include "Hub/BSForgeSeat.h"
 #include "Hub/BSForgeSheetModel.h"
 #include "Items/BSHeroInventory.h"
 #include "Items/BSWeaponForge.h"
@@ -18,6 +17,16 @@ struct BESTSLAYER_API FBSForgeData
 	FBSWalletConfig Wallet;
 	FBSFlatJson CardArt;
 	FBSMenuTexts Texts;
+};
+
+/** Bourse sur laquelle une session de forge encaisse. */
+class BESTSLAYER_API IBSForgeTill
+{
+public:
+	virtual ~IBSForgeTill() = default;
+	virtual const FBSWallet& Held() const = 0;
+	/** Retire ce prix ; faux : rien n'est retiré, et l'achat n'a pas lieu. */
+	virtual bool Pay(const TArray<FBSResourceAmount>& Price) = 0;
 };
 
 /** Réponse à une demande d'achat. */
@@ -44,12 +53,12 @@ public:
 	 * (progression, puis FBSMatchLoot) : rien n'est posé ici, sinon tout compterait deux fois.
 	 */
 	void NoteItem(const FBSItemDef& Item);
+	/** Objets pris depuis le dernier appel, d'après la liste complète du joueur : ne pas mélanger avec NoteItem. */
+	void NoteAll(const TArray<FBSItemDef>& Picked);
 	/** Stats recréées (réapparition) : repose transformations et forge sans rien racheter. */
 	void Reattach(FBSHeroStats& Stats);
 	/** Partie reprise : rangs, mutations, renforts et tirages retrouvés, puis posés une seule fois sur le héros. Rien n'est racheté. */
 	void Restore(const FBSForgeSnapshot& Saved, FBSHeroStats& Stats);
-	/** Invité : reprend l'état dit par l'hôte. Ses stats, reçues de l'hôte, comptent déjà la forge : rien n'est posé. */
-	void Follow(const FBSForgeSnapshot& Told) { Forge.Restore(Told); }
 
 	/** Illustrations de tous les bonus, pour les lire avant l'ouverture. */
 	static TArray<FString> EnchantArtFiles();
@@ -57,13 +66,14 @@ public:
 	/** Écran à montrer. Craft : flux « craft:<emplacement> », tiré une fois par objet puis gardé ; nul : aucun tirage. */
 	FBSForgeSheet Build(const FBSForgeAccess& Access, const FBSHeroStats& Stats, const FBSWallet& Purse, FBSGameRng* Craft);
 	/**
-	 * Vérifie, encaisse sur Till, puis seulement pose le rang, la mutation ou le renfort (Action : voir BSForgeOrder). Un paiement
-	 * refusé laisse rang, stats et bourse intacts.
+	 * Achat demandé en un seul texte : « track:<voie> », mutation, ou « <objet>|<bonus> » pour un renfort. Vérifie, encaisse sur
+	 * Till, puis seulement pose le rang, la mutation ou le renfort : un paiement refusé laisse rang, stats et bourse intacts.
 	 */
-	FBSForgeAnswer Buy(const FString& Action, const FBSForgeAccess& Access, FBSHeroStats& Stats, IBSForgeTill& Till);
-
-	/** Phrase d'une réponse déjà jugée, ici ou chez l'hôte. */
-	FBSForgeAnswer Word(const FString& Action, EBSForgeRefusal Reason) const;
+	FBSForgeAnswer Ask(const FString& Request, const FBSForgeAccess& Access, FBSHeroStats& Stats, IBSForgeTill& Till);
+	/** Coupe « <objet>|<bonus> » ; faux si la demande n'est pas un renfort bien formé. */
+	static bool ReadEnchant(const FString& Request, FString& OutItem, FString& OutBonus);
+	/** Réponse d'un hôte à cette même demande, en clair. Paid reste vide : c'est lui qui a payé. */
+	FBSForgeAnswer Told(const FString& Request, EBSForgeRefusal Reason) const;
 
 	/** Un service au moins est payable avec cette bourse : l'avis entre les vagues le dit. */
 	bool CanAffordSomething(const FBSForgeAccess& Access, const FBSHeroStats& Stats, const FBSWallet& Purse);
@@ -80,6 +90,7 @@ private:
 	/** Copie de la bourse de la partie, remise à jour avant chaque lecture : la partie reste seule à dépenser la vraie. */
 	FBSWallet Mirror;
 	FBSWeaponForge Forge;
+	int32 Noted = 0;
 
 	TArray<FBSForgeCost> CostRows(const TArray<FBSResourceAmount>& Cost) const;
 	FString RefusalOf(EBSForgeRefusal Reason, const TArray<FBSResourceAmount>& Cost) const;

@@ -1024,6 +1024,7 @@
 			"id": "hub_enclume",
 			"path": "props/hub_enclume",
 			"kind": "static",
+			"nanite": true,
 			"source": "unreal_props",
 			"parts": [
 				"hub_enclume"
@@ -1045,6 +1046,7 @@
 			"id": "hub_etabli",
 			"path": "props/hub_etabli",
 			"kind": "static",
+			"nanite": true,
 			"source": "unreal_props",
 			"parts": [
 				"hub_etabli"
@@ -1066,6 +1068,7 @@
 			"id": "hub_ratelier",
 			"path": "props/hub_ratelier",
 			"kind": "static",
+			"nanite": true,
 			"source": "unreal_props",
 			"parts": [
 				"hub_ratelier"
@@ -1108,6 +1111,7 @@
 			"id": "hub_quintaine",
 			"path": "props/hub_quintaine",
 			"kind": "static",
+			"nanite": true,
 			"source": "unreal_props",
 			"parts": [
 				"hub_quintaine"
@@ -1129,6 +1133,7 @@
 			"id": "hub_cible",
 			"path": "props/hub_cible",
 			"kind": "static",
+			"nanite": true,
 			"source": "unreal_props",
 			"parts": [
 				"hub_cible"
@@ -1150,6 +1155,7 @@
 			"id": "hub_armure",
 			"path": "props/hub_armure",
 			"kind": "static",
+			"nanite": true,
 			"source": "unreal_props",
 			"parts": [
 				"hub_armure"
@@ -1171,6 +1177,7 @@
 			"id": "hub_bouclier",
 			"path": "props/hub_bouclier",
 			"kind": "static",
+			"nanite": true,
 			"source": "unreal_props",
 			"parts": [
 				"hub_bouclier"
@@ -1193,6 +1200,7 @@
 			"id": "hub_stele",
 			"path": "props/hub_stele",
 			"kind": "static",
+			"nanite": true,
 			"source": "unreal_props",
 			"parts": [
 				"hub_stele"
@@ -1214,6 +1222,7 @@
 			"id": "hub_candelabre",
 			"path": "props/hub_candelabre",
 			"kind": "static",
+			"nanite": true,
 			"source": "unreal_props",
 			"parts": [
 				"hub_candelabre"
@@ -1235,6 +1244,7 @@
 			"id": "hub_bougie",
 			"path": "props/hub_bougie",
 			"kind": "static",
+			"nanite": true,
 			"source": "unreal_props",
 			"parts": [
 				"hub_bougie"
@@ -1256,6 +1266,7 @@
 			"id": "hub_lanterne",
 			"path": "props/hub_lanterne",
 			"kind": "static",
+			"nanite": true,
 			"source": "unreal_props",
 			"parts": [
 				"hub_lanterne"
@@ -1278,6 +1289,7 @@
 			"id": "hub_lanterne_pied",
 			"path": "props/hub_lanterne_pied",
 			"kind": "static",
+			"nanite": true,
 			"source": "unreal_props",
 			"parts": [
 				"hub_lanterne_pied"
@@ -1299,6 +1311,7 @@
 			"id": "hub_trempe",
 			"path": "props/hub_trempe",
 			"kind": "static",
+			"nanite": true,
 			"source": "unreal_props",
 			"parts": [
 				"hub_trempe"
@@ -1320,6 +1333,7 @@
 			"id": "hub_charbon",
 			"path": "props/hub_charbon",
 			"kind": "static",
+			"nanite": true,
 			"source": "unreal_props",
 			"parts": [
 				"hub_charbon"
@@ -1341,6 +1355,7 @@
 			"id": "hub_vasque",
 			"path": "props/hub_vasque",
 			"kind": "static",
+			"nanite": true,
 			"source": "unreal_props",
 			"parts": [
 				"hub_vasque"
@@ -1357,6 +1372,94 @@
 				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
 			},
 			"tag": "HubVasque"
+		},
+		{
+			"id": "hub_foyer",
+			"path": "props/hub_foyer",
+			"kind": "static",
+			"nanite": true,
+			"source": "unreal_props",
+			"parts": [
+				"hub_foyer"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Foyer de forge : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubFoyer"
+		},
+		{
+			"id": "hub_lances",
+			"path": "props/hub_lances",
+			"kind": "static",
+			"nanite": true,
+			"source": "unreal_props",
+			"parts": [
+				"hub_lances"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Râtelier de lances : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubLances"
+		},
+		{
+			"id": "hub_armoire",
+			"path": "props/hub_armoire",
+			"kind": "static",
+			"nanite": true,
+			"source": "unreal_props",
+			"parts": [
+				"hub_armoire"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Armoire du vestiaire : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubArmoire"
+		},
+		{
+			"id": "hub_lutrin",
+			"path": "props/hub_lutrin",
+			"kind": "static",
+			"nanite": true,
+			"source": "unreal_props",
+			"parts": [
+				"hub_lutrin"
+			],
+			"owner": "menus",
+			"game_scale": {
+				"file": "BSMenuHubLayout.cpp",
+				"key": "Lutrin du guide : échelle 1, avant vers +Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/hub_props.py : matériaux du GLB tels quels"
+			},
+			"tag": "HubLutrin"
 		},
 		{
 			"id": "hub_decor",

@@ -124,6 +124,8 @@ class BESTSLAYER_API FBSAaaFlip
 public:
 	FBSAaaFlipConfig Config;
 	bool bPhotosensitive = false;
+	/** Coups ennemis en cours (FBSVfxSim::GetFoeBlows), à redonner avant chaque Build : les planches de coup du héros s'effacent autour. */
+	TArray<FBSVfxFoeBlow> FoeBlows;
 
 	/**
 	 * Joue un effet. Scale : part des particules gardée (budget de lisibilité) ; SizeMult : échelle des tailles. Rend le
@@ -162,6 +164,8 @@ private:
 		float Stretch = 1.f;
 		FLinearColor Color;
 		bool bCover = false;
+		/** Planche d'un coup du héros : elle cède la place à un coup ennemi. */
+		bool bYields = false;
 		bool bNoRamp = false;
 		bool bFree = false;
 	};
@@ -170,6 +174,7 @@ private:
 	TArray<FParticle> Particles;
 	TArray<FOrbState> Orbs;
 	int32 Serial = 0;
+	FBSVfxShare HitShare;
 	bool bFrozen = false;
 
 	float Rand(int32 Channel) const;

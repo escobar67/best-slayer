@@ -114,12 +114,12 @@ namespace BSForgeTestUtil
 		FBSForgeAnswer Buy(const TCHAR* Action)
 		{
 			FTestTill Till(Purse);
-			return Session.Buy(Action, Access, Stats, Till);
+			return Session.Ask(Action, Access, Stats, Till);
 		}
 		FBSForgeAnswer Enchant(const FString& Item, const FString& Id)
 		{
 			FTestTill Till(Purse);
-			return Session.Buy(BSForgeOrder::Enchant(Item, Id), Access, Stats, Till);
+			return Session.Ask(Item + TEXT("|") + Id, Access, Stats, Till);
 		}
 	};
 }

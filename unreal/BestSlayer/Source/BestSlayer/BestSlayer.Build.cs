@@ -18,6 +18,9 @@ public class BestSlayer : ModuleRules
 			"ImageCore"
 		});
 
+		// Réseau (Net/) : prise UDP et adresses
+		PublicDependencyModuleNames.AddRange(new string[] { "Sockets", "Networking" });
+
 		// Écran de chargement animé pendant l'ouverture d'une carte (UI/Menus/BSMenuTransit)
 		PrivateDependencyModuleNames.Add("MoviePlayer");
 
@@ -28,6 +31,6 @@ public class BestSlayer : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] { "ProceduralMeshComponent", "NavigationSystem", "AIModule" });
 
 		// Son : compresseur et limiteur de sortie (Audio/BSAudioSubsystem, submix maître)
-		PrivateDependencyModuleNames.AddRange(new string[] { "AudioMixer" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "AudioMixer", "SignalProcessing" });
 	}
 }

@@ -461,6 +461,7 @@ void ABSAaaWorld::Tick(float DeltaSeconds)
 void ABSAaaWorld::PushFlips()
 {
 	const FVector Feet = HeroFeet();
+	if (const ABSVfxWorld* Host = Vfx.Get()) { Flip.FoeBlows = Host->GetSim().GetFoeBlows(); }
 	Flip.Build(View, HeroPawn.IsValid() ? &Feet : nullptr, FlipBuffers);
 	for (int32 I = 0; I < FlipBuffers.Num() && I < FlipTiers.Num(); ++I)
 	{

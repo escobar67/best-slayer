@@ -486,6 +486,25 @@ def make_lods(destination, count=LOD_COUNT):
     return 0
 
 
+def make_nanite(destination):
+    """Nanite sur les accessoires fixes très détaillés (models.json > nanite) : leur coût suit la taille à l'écran, sans LOD
+    à régler. Renvoie le nombre de maillages passés, ou l'erreur : l'import continue sans."""
+    done = 0
+    try:
+        subsystem = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+        for path in unreal.EditorAssetLibrary.list_assets(destination, recursive=True, include_folder=False):
+            mesh = unreal.load_asset(str(path))
+            if isinstance(mesh, unreal.StaticMesh):
+                settings = subsystem.get_nanite_settings(mesh)
+                settings.set_editor_property("enabled", True)
+                subsystem.set_nanite_settings(mesh, settings, True)
+                unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+                done += 1
+    except Exception as error:  # noqa: BLE001 — noté dans le rapport
+        return "erreur : {}".format(error)
+    return done
+
+
 def main():
     config = json.load(open(os.path.join(TOOLS, "models.json"), encoding="utf-8"))
     report = {"engine": unreal.SystemLibrary.get_engine_version(), "models": [], "errors": []}
@@ -522,6 +541,8 @@ def import_one(model, source, destination, entry):
     import_glb(source, destination, model)
     entry["renommages"] = tidy_names(model, destination)
     entry["lods"] = make_lods(destination, int(model.get("lods", LOD_COUNT)))
+    if model.get("nanite"):
+        entry["nanite"] = make_nanite(destination)
     for path in unreal.EditorAssetLibrary.list_assets(destination, recursive=True, include_folder=False):
         asset = unreal.load_asset(str(path))
         if asset:

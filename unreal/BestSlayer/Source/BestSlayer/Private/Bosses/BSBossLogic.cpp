@@ -17,6 +17,11 @@ int32 BSBossRules::RecoverTicks(float RecoverS, int32 Phase, float PhaseRecoverM
 	return ToTicks(RecoverS * FMath::Pow(PhaseRecoverMult, static_cast<float>(FMath::Max(Phase - 1, 0))));
 }
 
+float BSBossRules::CoopHealthMult(int32 Heroes, float PerExtraHero)
+{
+	return 1.f + PerExtraHero * static_cast<float>(FMath::Max(Heroes, 1) - 1);
+}
+
 float BSBossRules::ScaledDamage(float Base, float BossMult, float SlotMult, float Rage)
 {
 	return Base * BossMult * SlotMult * Rage;

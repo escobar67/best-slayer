@@ -63,3 +63,8 @@ FString BSMenuTravel::WaitingOptions()
 {
 	return FString(TEXT("game=")) + FullGameMode();
 }
+
+FString BSMenuTravel::VersusOptions()
+{
+	return FString(TEXT("game=/Script/BestSlayer.BSPvpGameMode"));
+}

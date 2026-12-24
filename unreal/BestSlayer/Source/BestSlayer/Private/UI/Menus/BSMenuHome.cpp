@@ -96,6 +96,14 @@ void FBSMenuHome::Rebuild()
 		BuildSetup(Items);
 		Default = TEXT("launch");
 	}
+	if (Phase == EBSMenuHomePhase::Main && !StartId.IsEmpty() && Page.Items.Num() == 0)
+	{
+		for (const FBSMenuItem& It : Items)
+		{
+			if (It.Id == StartId && It.bEnabled) { Default = StartId; }
+		}
+	}
+	StartId = FString();
 	Page.Set(Items, Default);
 }
 
@@ -136,6 +144,7 @@ void FBSMenuHome::BuildMain(TArray<FBSMenuItem>& Out) const
 		Y += It.Rect.H + 4.f;
 	}
 	Entry(TEXT("play"), T(TEXT("menu.new_game")));
+	Entry(TEXT("versus"), T(TEXT("menu.debordement")));
 	Entry(TEXT("online"), FString(TEXT("Coop en ligne")));
 	Entry(TEXT("tutorial"), T(TEXT("menu.tutorial")));
 	Entry(TEXT("hub"), T(TEXT("menu.hub")));
@@ -419,7 +428,7 @@ void FBSMenuHome::OnAccept(const FBSMenuItem& Item)
 	}
 	else
 	{
-		Sound(EBSMenuSound::Accept);
+		Sound(Id == FString(TEXT("versus")) ? EBSMenuSound::Mode : EBSMenuSound::Accept);
 		Emit(Id);
 	}
 }
@@ -652,6 +661,16 @@ void FBSMenuHome::PaintHints(IBSMenuCanvas& C) const
 	if (Phase != EBSMenuHomePhase::Hero || !CurrentHero().bLocked)
 	{
 		X = BSMenuDraw::KeyHintRight(C, X, Y, Ok, T(TEXT("menu.hint_confirm"))) - 28.f;
+	}
+	if (Phase == EBSMenuHomePhase::Main && Page.FocusId() == FString(TEXT("versus")))
+	{
+		// Le nom du mode ne dit ni la règle ni contre qui : les deux se lisent sous la liste, avant d'entrer
+		// (à droite quand une partie suspendue allonge la liste jusqu'en bas)
+		const FBSMenuItem* Resume = Page.Find(TEXT("resume"));
+		const float At = Resume ? C.Width() - 72.f : 132.f;
+		const EBSMenuAlign Side = Resume ? EBSMenuAlign::Right : EBSMenuAlign::Left;
+		C.Text(At, Y - 98.f, T(TEXT("menu.debordement_hint")), BSMenuDraw::Body(22.f, Soft).Aligned(Side));
+		C.Text(At, Y - 68.f, FString(TEXT("Allié et adversaires sont des bots pour l'instant.")), BSMenuDraw::Body(20.f, Dim).Aligned(Side));
 	}
 	if (Phase != EBSMenuHomePhase::Main)
 	{

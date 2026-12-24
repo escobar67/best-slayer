@@ -17,7 +17,9 @@ Sortie : unreal/tools/props/hub_<id>.glb
 import math
 import os
 import random
+import struct
 import sys
+import zlib
 
 
 import bpy
@@ -52,15 +54,18 @@ be.KINDS.update({
     "h_tronc": ((0.26, 0.22, 0.18), 0.0, 0.7), "h_forge": ((0.20, 0.20, 0.205), 0.12, 1.3),
     "h_paille": ((0.50, 0.44, 0.32), 0.0, 0.0), "h_drap": ((0.22, 0.26, 0.33), 0.0, 0.0),
     "h_bronze": ((0.37, 0.30, 0.20), 0.0, 0.9), "h_ardoise": ((0.19, 0.22, 0.27), 0.0, 0.6), "h_pierre": ((0.26, 0.27, 0.29), 0.0, 0.9),
-    "h_acier": ((0.33, 0.34, 0.36), 0.05, 1.0),
+    "h_acier": ((0.33, 0.34, 0.36), 0.05, 1.0), "h_lettre": ((0.66, 0.57, 0.41), 0.0, 0.3),
+    "h_charbon": ((0.058, 0.055, 0.060), 0.0, 0.0),
     "h_cire": ((0.72, 0.65, 0.50), 0.0, 0.0), "h_corde": ((0.44, 0.37, 0.26), 0.0, 0.1),
     "h_cuir": ((0.20, 0.13, 0.09), 0.0, 0.5), "h_crin": ((0.13, 0.16, 0.22), 0.0, 0.0),
     "h_noir": ((0.02, 0.02, 0.025), 0.0, 0.0), "h_eau": ((0.03, 0.045, 0.055), 0.0, 0.0),
+    "h_page": ((0.62, 0.55, 0.42), 0.0, 0.0), "h_encre": ((0.05, 0.04, 0.035), 0.0, 0.0),
 })
 pbr_bake.SURF.update({
-    "h_bronze": (0.42, 0.92, "metal"), "h_acier": (0.36, 0.92, "metal"), "h_forge": (0.44, 0.88, "metal"),
+    "h_bronze": (0.42, 0.92, "metal"), "h_lettre": (0.40, 0.55, "metal"), "h_charbon": (0.6, 0.0, "smooth"), "h_acier": (0.36, 0.92, "metal"), "h_forge": (0.44, 0.88, "metal"),
     "h_cire": (0.45, 0.0, "smooth"), "h_corde": (0.92, 0.0, "cloth"), "h_cuir": (0.62, 0.0, "leather"),
     "h_crin": (0.70, 0.0, "cloth"), "h_noir": (0.95, 0.0, "smooth"), "h_eau": (0.06, 0.0, "smooth"),
+    "h_page": (0.85, 0.0, "cloth"), "h_encre": (0.8, 0.0, "smooth"),
 })
 for _k in [k for k in SCANS if k.startswith("h_")]:
     pbr_bake.SURF[_k] = ((SCANS[_k][5] + SCANS[_k][6]) / 2, SCANS[_k][7], "scan")
@@ -183,7 +188,7 @@ def rod(B, pts, r, kind="f_fer", sides=12, res=5):
     return loft(B, pts, r if isinstance(r, list) else [r] * len(pts), kind, "root", sides=sides, res=res)
 
 
-def letters(B, text, at, size, kind="h_bronze", thick=0.006):
+def letters(B, text, at, size, kind="h_lettre", thick=0.006):
     """Ligne de lettres rapportées sur une face tournée vers -Y, centrée en `at`."""
     curve = bpy.data.curves.new("t", "FONT")
     curve.body, curve.size, curve.extrude, curve.bevel_depth, curve.bevel_resolution = text, size, thick, 0.0014, 0
@@ -616,6 +621,7 @@ def build_armure():
                 sphere(B, 0.008, (0, -r * 0.965, z - 0.028), "h_bronze", "root", u=10, v=6)
         under(B, be.mtx((s * 0.345, 0, 1.315), (0, 15 * s, 0)), arm)
         ax = s * 0.405
+        rod(B, [(s * 0.21, 0, 1.33), (s * 0.31, 0, 1.31), (s * 0.385, 0, 1.22), (ax, 0, 1.08), (ax, 0, 0.98)], [0.098, 0.100, 0.088, 0.074, 0.062], "h_drap", sides=28)
         lathe(B, (ax, 0, 0.98), [(0.056, 0), (0.066, 0.04), (0.070, 0.10), (0.062, 0.16)], "h_acier", sides=36, res=3)
         lathe(B, (ax, 0, 0.905), [(0.058, 0), (0.076, 0.03), (0.082, 0.055), (0.074, 0.085), (0.058, 0.11)], "h_acier", sides=36, res=3, keel=0.18)
         for z in (0.912, 1.0):
@@ -790,7 +796,7 @@ def lantern_body(B, top):
     lathe(B, (0, 0, top - 0.468), [(0.03, 0), (0.10, 0.004), (0.140, 0.014), (0.145, 0.028), (0.135, 0.036), (0.02, 0.034)], "f_fer", sides=48, res=2)
     for z in (-0.20, -0.37):
         torus(B, 0.147 if z > -0.3 else 0.142, 0.0045, (0, 0, top + z), "f_fer", "root", U=48, V=8)
-    spike(B, (0, 0, top - 0.465), (0, 0, top - 0.545), 0.020, "h_bronze", "root", sides=16)
+    spike(B, (0, 0, top - 0.465), (0, 0, top - 0.500), 0.014, "f_fer", "root", sides=16)
     candle(B, (0, 0, top - 0.436), 0.155, 0.032, seed=8)
 
 
@@ -838,8 +844,6 @@ def build_charbon():
     """Tas de charbon, pelle plantée."""
     B = HubProp("charbon", (1.0, 0.72, 0.38))
     B.tex = 1024
-    be.KINDS["h_charbon"] = ((0.060, 0.060, 0.068), 0.0, 0.0)
-    pbr_bake.SURF["h_charbon"] = (0.55, 0.0, "smooth")
     rnd = random.Random(21)
     lathe(B, (0, 0, 0), [(0.46, 0), (0.36, 0.10), (0.20, 0.24), (0.06, 0.30), (0.002, 0.305)], "h_noir", sides=32, wobble=0.12, seed=4)
     for i in range(95):
@@ -866,8 +870,6 @@ def build_vasque():
         a = 2 * math.pi * k / 20
         d = Vector((math.cos(a), math.sin(a), 0))
         rod(B, [d * 0.235 + Vector((0, 0, 0.808)), d * 0.352 + Vector((0, 0, 0.862)), d * 0.426 + Vector((0, 0, 0.950)), d * 0.448 + Vector((0, 0, 1.025))], [0.010, 0.018, 0.024, 0.012], "h_bronze", sides=10)
-    be.KINDS["h_charbon"] = ((0.055, 0.050, 0.052), 0.0, 0.0)
-    pbr_bake.SURF["h_charbon"] = (0.7, 0.0, "smooth")
     lathe(B, (0, 0, 0.96), [(0.40, 0.05), (0.30, 0.085), (0.12, 0.115), (0.002, 0.12)], "glow", sides=40, wobble=0.05, seed=3)
     rnd = random.Random(9)
     for i in range(46):
@@ -876,21 +878,284 @@ def build_vasque():
     return B
 
 
+def build_foyer():
+    """Lit du feu de forge : grille basse, charbon en dôme qui rougeoie par le dessous, bûches prises dedans. Feu à 0,11 m."""
+    B = HubProp("foyer", (1.0, 0.50, 0.16))
+    B.tex = 1024
+    for y in (-0.41, 0.41):
+        box(B, (1.50, 0.045, 0.055), (0, y, 0.030), "f_fer", "root", bevel=0.008)
+    for sx in (-1, 1):
+        box(B, (0.045, 0.82, 0.055), (sx * 0.73, 0, 0.030), "f_fer", "root", bevel=0.008)
+        # Chenets : pied en volute, hampe torsadée, bouton de bronze
+        rod(B, [(sx * 0.62, -0.50, 0.012), (sx * 0.62, -0.45, 0.06), (sx * 0.62, -0.41, 0.10)], [0.012, 0.016, 0.018], sides=12)
+        loft(B, [(sx * 0.62, -0.41, 0.06 + 0.03 * i) for i in range(9)], [0.016] * 9, "f_fer", "root", sides=12, power=5, twist=2 * math.pi)
+        lathe(B, (sx * 0.62, -0.41, 0.295), [(0.014, 0), (0.030, 0.012), (0.034, 0.030), (0.022, 0.052), (0.003, 0.060)], "h_bronze", sides=24, res=2)
+    for i in range(13):
+        rod(B, [(-0.66 + 0.11 * i, -0.40, 0.045), (-0.66 + 0.11 * i, 0.40, 0.045)], 0.010, sides=8, res=1)
+    lathe(B, (0, 0, 0.0), [(0.62, 0.035), (0.55, 0.065), (0.34, 0.098), (0.12, 0.112), (0.002, 0.115)], "glow", sides=48, depth=0.56, wobble=0.06, seed=6)
+    rnd = random.Random(31)
+    for i in range(150):
+        a, q = rnd.uniform(0, 6.28), rnd.random() ** 0.5
+        forge.rock(B, rnd.uniform(0.026, 0.060), (math.cos(a) * 0.66 * q, math.sin(a) * 0.37 * q, 0.125 - 0.085 * q ** 2.2), "root", seed=100 + i, kind="h_charbon", detail=1, rough=0.45,
+                   scale=(1, rnd.uniform(0.7, 1.1), rnd.uniform(0.5, 0.85)))
+    for x0, y0, x1, y1, r, z in ((-0.44, -0.20, 0.30, 0.10, 0.058, 0.17), (0.46, -0.16, -0.20, 0.14, 0.052, 0.19), (-0.30, 0.22, 0.42, 0.20, 0.050, 0.15)):
+        a, b = Vector((x0, y0, z - 0.02)), Vector((x1, y1, z + 0.03))
+        n = 7
+        loft(B, [a.lerp(b, k / n) + Vector((0, 0.008 * math.sin(k * 2.1), 0.006 * math.cos(k * 1.7))) for k in range(n + 1)], [r * (0.86 + 0.14 * math.sin(1.3 * k + x0 * 9)) for k in range(n + 1)], "h_charbon", "root", sides=14, res=2)
+    return B
+
+
+# --- Râtelier d'hast ---------------------------------------------------------------------------------------------------
+def pole(B, x, tip, seed):
+    """Hampe de frêne qui penche vers l'arrière, douille rivetée, talon ferré ; `tip` pose le fer dans l'axe de la hampe."""
+    lean = math.degrees(math.atan2(0.26, 1.50))
+    def shaft():
+        lathe(B, (0, 0, 0.05), [(0.0165, 0), (0.0185, 0.25), (0.0175, 1.2), (0.0160, 1.86)], "h_frene", sides=18, wobble=0.01, seed=seed)
+        lathe(B, (0, 0, 0.0), [(0.004, 0), (0.013, 0.03), (0.021, 0.06), (0.021, 0.12), (0.018, 0.125)], "f_fer", sides=18, res=1)
+        for i in range(7):
+            torus(B, 0.0185, 0.0028, (0, 0, 0.98 + 0.012 * i), "h_cuir", "root", U=18, V=6)
+        lathe(B, (0, 0, 1.80), [(0.0205, 0), (0.0225, 0.01), (0.0195, 0.05), (0.0165, 0.17), (0.0130, 0.20)], "h_acier", sides=20, res=2)
+        for z in (1.83, 1.88):
+            sphere(B, 0.006, (0, -0.021, z), "h_bronze", "root", u=8, v=5)
+        tip(1.98)
+    under(B, be.mtx((x, -0.17, 0.115), (-lean, 0, 0)), shaft)
+
+
+def build_lances():
+    """Râtelier de 2,2 m face à -Y : épieu, pertuisane, hallebarde, vouge et corsèque. Traverse à encoches, socle percé."""
+    B = HubProp("lances", (1.0, 0.72, 0.38))
+    for sx in (-1, 1):
+        box(B, (0.10, 0.62, 0.085), (sx * 1.02, -0.02, 0.045), "h_bois", "root", bevel=0.012)
+        loft(B, [(sx * 1.02, 0.06, z) for z in (0.08, 0.12, 0.9, 1.60, 1.66)], [(0.048, 0.055), (0.052, 0.060), (0.045, 0.052), (0.048, 0.056), (0.042, 0.050)], "h_bois_v", "root", sides=24, power=6)
+        lathe(B, (sx * 1.02, 0.06, 1.655), [(0.040, 0), (0.048, 0.012), (0.026, 0.032), (0.038, 0.062), (0.024, 0.092), (0.003, 0.122)], "h_bronze", sides=24)
+        rod(B, [(sx * 1.02, -0.26, 0.085), (sx * 1.02, -0.14, 0.22), (sx * 1.02, 0.01, 0.44)], [(0.026, 0.030), (0.022, 0.026), (0.026, 0.030)], "h_bois_v", sides=16)
+        for z in (0.14, 1.44):
+            box(B, (0.112, 0.128, 0.035), (sx * 1.02, 0.06, z), "f_fer", "root", bevel=0.005)
+    plank(B, (2.0, 0.24, 0.055), (0, -0.14, 0.095), bevel=0.012, seed=5)
+    box(B, (2.02, 0.050, 0.085), (0, 0.085, 1.48), "h_bois", "root", bevel=0.010)
+    xs = [-0.76, -0.38, 0.0, 0.38, 0.76]
+    for i in range(6):   # dents de la traverse : les hampes se calent entre elles
+        x = -0.95 + 0.38 * i
+        loft(B, [(x, 0.10, 1.48), (x, 0.03, 1.48), (x, -0.035, 1.485), (x, -0.075, 1.50)], [(0.13 if i in (0, 5) else 0.145, 0.036), (0.135, 0.034), (0.10, 0.030), (0.05, 0.022)], "h_bois", "root", sides=20, power=5, up=(0, 0, 1))
+    for x in xs:
+        lathe(B, (x, -0.17, 0.118), [(0.024, 0), (0.036, 0.002), (0.036, 0.012), (0.024, 0.014)], "f_fer", sides=24, res=1, caps=False)
+    flat = lambda z, t=0.0: be.mtx((0, t, z), (90, 0, 0))
+
+    def leaf(z, long, wide, ears=False):
+        loft(B, [(0, 0, z - 0.02), (0, 0, z + 0.03), (0, 0, z + long * 0.28), (0, 0, z + long * 0.62), (0, 0, z + long * 0.90), (0, 0, z + long)],
+             [(0.012, 0.012), (0.014, 0.012), (wide, 0.011), (wide * 0.72, 0.009), (wide * 0.24, 0.005), (0.0015, 0.001)], "h_acier", "root", sides=16, power=1.15, res=5)
+        if ears:
+            for s in (-1, 1):
+                rod(B, [(0, 0, z - 0.03), (s * 0.07, 0, z - 0.015), (s * 0.105, 0, z + 0.05), (s * 0.108, 0, z + 0.11)], [(0.014, 0.009), (0.013, 0.008), (0.010, 0.006), (0.001, 0.001)], "h_acier", sides=12)
+
+    def boar(z):
+        leaf(z, 0.34, 0.040)
+        rod(B, [(-0.085, 0, z - 0.045), (0, 0, z - 0.055), (0.085, 0, z - 0.045)], [0.006, 0.011, 0.006], "h_bronze", sides=12)
+
+    def halberd(z):
+        spike(B, (0, 0, z - 0.02), (0, 0, z + 0.36), 0.014, "h_acier", "root", sides=8, power=4)
+        edge = [(0.0, -0.115), (0.075, -0.095), (0.150, -0.145), (0.178, -0.02), (0.160, 0.105), (0.085, 0.052), (0.0, 0.060)]
+        prism(B, edge, 0.013, "h_acier", "root", flat(z - 0.02), bevel=0.002, edge_thin=[2, 3, 4])
+        prism(B, [(-0.150, -0.055), (-0.060, 0.030), (0.0, 0.045), (0.0, -0.075), (-0.070, -0.040)], 0.012, "h_acier", "root", flat(z - 0.02), bevel=0.002)
+        cyl(B, 0.012, 0.016, (0.095, 0, z - 0.03), "h_bronze", "root", rot=(90, 0, 0), sides=16, bevel=0.002)
+
+    def glaive(z):
+        path = [(0.0, z - 0.02), (0.004, z + 0.06), (0.012, z + 0.20), (0.004, z + 0.34), (-0.030, z + 0.44)]
+        loft(B, [(x, 0, h) for x, h in path], [(0.014, 0.011), (0.034, 0.009), (0.042, 0.008), (0.030, 0.006), (0.0015, 0.001)], "h_acier", "root", sides=16, power=1.3, res=5)
+        prism(B, [(-0.02, -0.02), (-0.075, 0.035), (-0.020, 0.030)], 0.010, "h_acier", "root", flat(z + 0.05), bevel=0.001)
+
+    for i, tip in enumerate((boar, lambda z: leaf(z, 0.42, 0.058, True), halberd, glaive, lambda z: leaf(z, 0.30, 0.030, True))):
+        pole(B, xs[i], tip, 60 + i)
+    # Fanion d'exercice noué à la pertuisane
+    loft(B, [(-0.385, 0.075, 1.74), (-0.40, 0.055, 1.66), (-0.375, 0.050, 1.55), (-0.41, 0.045, 1.43)], [(0.012, 0.012), (0.034, 0.008), (0.042, 0.006), (0.030, 0.003)], "h_drap", "root", sides=16, res=4)
+    return B
+
+
+# --- Armoire du vestiaire -----------------------------------------------------------------------------------------------
+def build_armoire():
+    """1,9 m × 1 m × 2,9 m, face à -Y : deux battants à remplage d'ogives, pentures forgées, corniche crénelée, étoile du parvis."""
+    B = HubProp("armoire", (1.0, 0.72, 0.38))
+    B.tex = 2048
+    f = -0.47   # nu de la façade
+    for w, d, z, h in ((2.02, 1.10, 0.0, 0.11), (1.95, 1.04, 0.11, 0.06)):
+        rbox(B, (w, d, h), (0, 0, z + h / 2), "h_bois", "root", bevel=0.014)
+    for sx in (-1, 1):   # flancs : trois planches debout et leurs traverses
+        for i in range(3):
+            box(B, (0.045, 0.298, 2.44), (sx * 0.905, -0.30 + 0.302 * i, 1.39), "h_bois_v", "root", bevel=0.006)
+        for z in (0.26, 1.40, 2.52):
+            box(B, (0.030, 0.90, 0.13), (sx * 0.940, 0, z), "h_bois", "root", bevel=0.008)
+        # Pilastre d'angle : demi-colonne sur base, chapiteau de bronze
+        loft(B, [(sx * 0.895, f, z) for z in (0.17, 0.2, 2.58, 2.61)], [(0.062, 0.062)] * 4, "h_bois_v", "root", sides=24, power=6)
+        lathe(B, (sx * 0.895, f - 0.055, 0.17), [(0.058, 0), (0.060, 0.03), (0.046, 0.05), (0.050, 0.07), (0.034, 0.10), (0.032, 1.2), (0.032, 2.18), (0.040, 2.20)], "h_bois_v", sides=28, res=2)
+        lathe(B, (sx * 0.895, f - 0.055, 2.36), [(0.036, 0), (0.043, 0.01), (0.036, 0.025), (0.046, 0.075), (0.064, 0.115), (0.066, 0.13)], "h_bronze", sides=28, res=2)
+    box(B, (1.80, 0.03, 2.44), (0, 0.46, 1.39), "h_bois_v", "root", bevel=0.004)
+    box(B, (1.72, 0.05, 0.09), (0, f, 0.215), "h_bois", "root", bevel=0.008)
+    box(B, (1.72, 0.05, 0.10), (0, f, 2.56), "h_bois", "root", bevel=0.008)
+    box(B, (1.70, 0.02, 2.36), (0, f + 0.045, 1.39), "h_noir", "root", bevel=0.0)
+    up = lambda x, y, z: be.mtx((x, y, z), (90, 0, 0))
+    for s in (-1, 1):
+        cx = s * 0.417
+        for i in range(3):   # fond du battant en planches
+            plank(B, (0.268, 0.030, 2.24), (cx - 0.272 + 0.272 * i, f - 0.004, 1.385), kind="h_bois_v", bevel=0.005, seed=70 + i + 3 * (s > 0))
+        for x in (-0.372, 0.372):
+            box(B, (0.082, 0.034, 2.24), (cx + x, f - 0.034, 1.385), "h_bois_v", "root", bevel=0.007)
+        for z in (0.312, 1.36, 2.455):
+            box(B, (0.665, 0.034, 0.100), (cx, f - 0.034, z), "h_bois", "root", bevel=0.007)
+        for z0, h in ((0.372, 0.92), (1.42, 0.97)):   # remplage : deux lancettes sous une ogive, trilobe au sommet
+            for dx in (-0.158, 0.158):
+                pts = [(cx + dx + x, f - 0.036, z0 + z) for x, z in arch(0.285, h * 0.80, 12)]
+                rod(B, pts + [pts[0]], 0.0115, "h_bois_v", sides=10, res=1)
+            for r, dx, dz in ((0.052, 0.0, 0.0), (0.036, -0.215, 0.028), (0.036, 0.215, 0.028)):
+                torus(B, r, 0.0085, (cx + dx, f - 0.036, z0 + h * 0.86 + dz), "h_bois", "root", rot=(90, 0, 0), U=32, V=8)
+            sphere(B, 0.017, (cx, f - 0.036, z0 + h * 0.86), "h_bronze", "root", scale=(1, 0.6, 1), u=16, v=10)
+        # Pentures : trois bandes qui s'ouvrent en volutes, clouées, sur gonds
+        for z in (0.312, 1.36, 2.455):
+            y = f - 0.057
+            x0 = s * 0.822
+            loft(B, [(x0, y, z), (x0 - s * 0.10, y, z), (x0 - s * 0.36, y, z), (x0 - s * 0.56, y, z), (x0 - s * 0.68, y, z)], [(0.004, 0.030), (0.004, 0.026), (0.004, 0.018), (0.004, 0.013), (0.003, 0.003)], "f_fer", "root", sides=16, power=5, up=(0, 0, 1))
+            for k in (-1, 1):
+                for at, r in ((0.16, 0.034), (0.40, 0.026)):
+                    pts = [(x0 - s * (at + 0.055 * t + math.cos(5.2 * t) * r * (1 - 0.6 * t) - r), y, z + k * (0.014 + math.sin(min(5.2 * t, 5.2)) * r * (1 - 0.6 * t) * 0.9 + 0.020 * t)) for t in [j / 10 for j in range(11)]]
+                    rod(B, pts, [0.0075 - 0.0040 * j / 10 for j in range(11)], sides=8, res=2)
+            for at in (0.05, 0.22, 0.34, 0.50):
+                sphere(B, 0.0095, (x0 - s * at, y - 0.006, z), "f_fer", "root", scale=(1, 0.7, 1), u=10, v=6)
+            cyl(B, 0.016, 0.105, (s * 0.838, f - 0.050, z), "f_fer", "root", sides=16, bevel=0.003)
+        # Anneau de tirage sur rosace
+        cyl(B, 0.036, 0.010, (s * 0.070, f - 0.057, 1.52), "h_bronze", "root", rot=(90, 0, 0), sides=28, bevel=0.003)
+        sphere(B, 0.013, (s * 0.070, f - 0.070, 1.535), "h_bronze", "root", u=12, v=8)
+        torus(B, 0.038, 0.0055, (s * 0.070, f - 0.074, 1.496), "h_bronze", "root", rot=(84, 0, 0), U=32, V=8)
+    lathe(B, (0, f - 0.040, 0.27), [(0.020, 0), (0.021, 0.02), (0.017, 0.05), (0.017, 2.18), (0.021, 2.21), (0.020, 2.23)], "h_bois_v", sides=20, res=1)
+    # Corniche : moulures, dents, crête d'ogives entre deux fleurons, étoile au milieu
+    for w, d, z, h in ((1.94, 1.03, 2.61, 0.055), (2.02, 1.08, 2.665, 0.045), (2.10, 1.13, 2.710, 0.060)):
+        rbox(B, (w, d, h), (0, 0, z + h / 2), "h_bois", "root", bevel=0.012)
+    for i in range(21):
+        box(B, (0.048, 0.030, 0.038), (-0.94 + 0.094 * i, -0.535, 2.688), "h_bois", "root", bevel=0.004)
+    for i in range(8):
+        x = -0.735 + 0.21 * i
+        if abs(x) > 0.13:
+            rod(B, [(x + px, -0.50, 2.765 + pz) for px, pz in arch(0.185, 0.150, 10)[1:]], 0.0105, "h_bois_v", sides=10, res=1)
+            sphere(B, 0.017, (x, -0.50, 2.932), "h_bronze", "root", u=12, v=8)
+    for s in (-1, 1):
+        rbox(B, (0.15, 0.15, 0.09), (s * 0.935, -0.455, 2.815), "h_bois", "root", bevel=0.010)
+        lathe(B, (s * 0.935, -0.455, 2.86), [(0.050, 0), (0.056, 0.012), (0.026, 0.036), (0.046, 0.075), (0.052, 0.10), (0.030, 0.145), (0.017, 0.20), (0.003, 0.27)], "h_bronze", sides=28)
+    prism(B, arch(0.36, 0.34, 14), 0.055, "h_bois_v", "root", up(0, -0.49, 2.765), bevel=0.010)
+    under(B, be.mtx((0, -0.527, 2.915), (90, 0, 0)), lambda: [prism(B, [(0, -0.013), (0.100 if k % 2 == 0 else 0.060, 0), (0, 0.013)], 0.009, "h_bronze", "root", Matrix.Rotation(k * math.pi / 4, 4, "Z"), bevel=0.0) for k in range(8)])
+    lathe(B, (0, -0.49, 3.10), [(0.020, 0), (0.030, 0.012), (0.014, 0.034), (0.024, 0.060), (0.003, 0.115)], "h_bronze", sides=20)
+    return B
+
+
+# --- Lutrin du guide de combat --------------------------------------------------------------------------------------------
+def build_lutrin():
+    """Pied tourné sur trois griffes, pupitre incliné vers -Y, grand livre ouvert, signet ; tablette de bougeoir à x -0,48, 1,215 m."""
+    B = HubProp("lutrin", (1.0, 0.72, 0.38))
+    B.tex = 1024
+    for k in range(3):
+        a = math.radians(-90 + 120 * k)
+        c, n = math.cos(a), math.sin(a)
+        rod(B, [(c * 0.03, n * 0.03, 0.20), (c * 0.15, n * 0.15, 0.17), (c * 0.25, n * 0.25, 0.07), (c * 0.31, n * 0.31, 0.030), (c * 0.345, n * 0.345, 0.034)], [(0.030, 0.042), (0.028, 0.036), (0.024, 0.028), (0.030, 0.026), (0.016, 0.016)], "h_bois_v", sides=18)
+    lathe(B, (0, 0, 0.12), [(0.030, 0), (0.060, 0.02), (0.066, 0.06), (0.050, 0.10), (0.036, 0.14), (0.052, 0.18), (0.036, 0.22), (0.031, 0.46), (0.040, 0.62), (0.062, 0.68), (0.045, 0.73), (0.034, 0.77), (0.040, 0.90), (0.075, 0.97)], "h_bois_v", sides=36)
+    lathe(B, (0, 0, 0.785), [(0.062, 0), (0.069, 0.008), (0.069, 0.024), (0.060, 0.032)], "h_bronze", sides=36, res=1, caps=False)
+    tilt = 22.0
+    def desk():
+        box(B, (0.80, 0.60, 0.035), (0, 0, 0.0), "h_bois", "root", bevel=0.010)
+        for sx in (-1, 1):
+            box(B, (0.035, 0.62, 0.055), (sx * 0.40, 0, 0.004), "h_bois", "root", bevel=0.010)
+        box(B, (0.80, 0.030, 0.062), (0, -0.300, 0.026), "h_bois", "root", bevel=0.008)   # rebord qui retient le livre
+        rod(B, [(-0.36, -0.318, 0.026), (0.36, -0.318, 0.026)], 0.005, "h_bronze", sides=8, res=1)
+        # Livre : reliure de cuir, deux blocs de pages bombés vers le dos, lignes et gravures d'une garde
+        box(B, (0.665, 0.455, 0.012), (0, -0.045, 0.026), "h_cuir", "root", bevel=0.004)
+        for s in (-1, 1):
+            bm = bmesh.new()
+            rows = []
+            for i in range(15):
+                t = i / 14
+                h = 0.012 + 0.040 * math.sin(min(1.0, t * 3.0) * math.pi / 2) * (1 - 0.72 * t ** 1.5)
+                rows.append([bm.verts.new((s * (0.002 + 0.318 * t), y, z)) for y, z in ((-0.262, 0.031), (-0.262, 0.031 + h), (0.172, 0.031 + h), (0.172, 0.031))])
+            for lo, hi in zip(rows[:-1], rows[1:]):
+                for k in range(3):
+                    bm.faces.new((lo[k], hi[k], hi[k + 1], lo[k + 1]))
+            bm.faces.new(rows[-1])
+            B.add_bm(bm, "h_page", "root", 0.0, recalc=True)
+            top = lambda t: 0.0318 + 0.012 + 0.040 * math.sin(min(1.0, t * 3.0) * math.pi / 2) * (1 - 0.72 * t ** 1.5)
+            rnd = random.Random(12 + s)
+            for j in range(13):
+                y = 0.128 - 0.028 * j
+                if s < 0 and 3 < j < 10:
+                    continue
+                end = rnd.uniform(0.72, 0.90) if j % 5 == 4 else 0.90
+                for a, b in zip([0.16 + (end - 0.16) * q / 6 for q in range(6)], [0.16 + (end - 0.16) * (q + 1) / 6 for q in range(6)]):
+                    be.between(B, (s * (0.002 + 0.318 * a), y, top(a)), (s * (0.002 + 0.318 * b), y, top(b)), 0.0024, "h_encre", "root", sides=4, bevel=0.0)
+        def figure():   # croquis d'épée et d'arc de coupe sur la page de gauche
+            t = lambda u: 0.0322 + 0.012 + 0.040 * (1 - 0.72 * u ** 1.5)
+            be.between(B, (-0.10, -0.115, t(0.31)), (-0.235, 0.010, t(0.73)), 0.0045, "h_encre", "root", sides=5, bevel=0.0)
+            be.between(B, (-0.105, -0.075, t(0.33)), (-0.142, -0.118, t(0.44)), 0.0036, "h_encre", "root", sides=5, bevel=0.0)
+            pts = [(-0.165 + 0.085 * math.cos(a), -0.045 + 0.085 * math.sin(a)) for a in [math.radians(20 + 14 * k) for k in range(11)]]
+            for p, q in zip(pts[:-1], pts[1:]):
+                be.between(B, (*p, t(-p[0] / 0.318)), (*q, t(-q[0] / 0.318)), 0.0030, "h_encre", "root", sides=5, bevel=0.0)
+        figure()
+        loft(B, [(0.0, 0.18, 0.045), (0.004, 0.05, 0.050), (0.010, -0.16, 0.052), (0.014, -0.285, 0.060), (0.020, -0.322, 0.040), (0.026, -0.330, -0.05), (0.020, -0.326, -0.12)], [(0.009, 0.0012)] * 7, "h_drap", "root", sides=8, res=4)
+    under(B, be.mtx((0, -0.02, 1.155), (tilt, 0, 0)), desk)
+    rod(B, [(-0.36, 0.10, 1.185), (-0.42, 0.13, 1.175), (-0.48, 0.14, 1.190)], [0.012, 0.010, 0.012], sides=12)
+    cyl(B, 0.115, 0.020, (-0.48, 0.14, 1.205), "h_bois", "root", sides=40, bevel=0.006)
+    torus(B, 0.116, 0.004, (-0.48, 0.14, 1.205), "h_bronze", "root", U=44, V=8)
+    return B
+
+
 BUILDS = {k[6:]: v for k, v in list(globals().items()) if k.startswith("build_")}
 
+
+
+def ember_png(size=256, cells=46):
+    """Braise vue de près : croûte sombre, cœur clair dans les fentes (Voronoï raccordable). Facteur de l'émission."""
+    import numpy as np
+    seeds = np.random.default_rng(5).random((cells, 2))
+    v, u = np.mgrid[0:size, 0:size] / size
+    d = np.sort(np.stack([np.hypot((u - x + 0.5) % 1 - 0.5, (v - y + 0.5) % 1 - 0.5) for x, y in seeds]), 0)
+    gap = np.clip(1 - (d[1] - d[0]) * 11, 0, 1) ** 1.6
+    heat = 0.10 + 0.22 * np.clip(1 - d[0] * 7, 0, 1) + 0.9 * gap
+    rgb = np.stack([heat, heat ** 1.25, heat ** 1.7], -1)
+    raw = (np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8)
+    rows = b"".join(b"\0" + r.tobytes() for r in raw)
+    chunk = lambda k, x: struct.pack(">I", len(x)) + k + x + struct.pack(">I", zlib.crc32(k + x))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b"")
+
+
+def put_image(glb, data, name):
+    """Ajoute une image au GLB et rend l'indice de sa texture."""
+    while len(glb.bin) % 4:
+        glb.bin.append(0)
+    g = glb.gltf
+    g["bufferViews"].append({"buffer": 0, "byteOffset": len(glb.bin), "byteLength": len(data)})
+    glb.bin += data
+    g.setdefault("samplers", []).append({"wrapS": 10497, "wrapT": 10497})
+    g.setdefault("images", []).append({"bufferView": len(g["bufferViews"]) - 1, "mimeType": "image/png", "name": name})
+    g.setdefault("textures", []).append({"source": len(g["images"]) - 1, "sampler": len(g["samplers"]) - 1})
+    return len(g["textures"]) - 1
 
 
 def make_static(path):
     """Sans squelette (sinon Unreal en fait un SkeletalMesh), et braise sombre sous sa lueur : claire, elle blanchit au feu."""
     glb = glb_rest_pose.Glb(*glb_rest_pose.read_glb(path))
     glb_unskin.unskin(glb)
-    for m in glb.gltf["materials"]:
+    key = os.path.splitext(os.path.basename(path))[0]
+    for i, m in enumerate(glb.gltf["materials"]):
         if m["name"].endswith("_lueur"):
             m["pbrMetallicRoughness"].update(baseColorFactor=[0.03, 0.02, 0.015, 1], roughnessFactor=0.9)
-            # Rouge braise pour le lit de la vasque, orange clair pour le fer sorti du feu : plus fort, tout vire au rose
-            bed = "vasque" in m["name"]
-            m["emissiveFactor"] = [0.30, 0.028, 0.002] if bed else [1.0, 0.12, 0.004]
-            m["extensions"] = {} if bed else {"KHR_materials_emissive_strength": {"emissiveStrength": 1.1}}
+            # Rouge braise pour les lits de charbon, orange clair pour le fer sorti du feu : plus fort, tout vire au rose
+            bed = "vasque" in m["name"] or "foyer" in m["name"]
+            if "stele" in m["name"]:   # cœur de l'étoile : lueur froide des Astres
+                m["emissiveFactor"], m["extensions"] = [0.16, 0.42, 0.50], {}
+                continue
+            m["emissiveFactor"] = [1.0, 0.13, 0.008]
+            m["extensions"] = {"KHR_materials_emissive_strength": {"emissiveStrength": 1.5 if bed else 2.2}}
+            m["emissiveTexture"] = {"index": put_image(glb, ember_png(), key + "_braise")}
+            # UV refaites à plat, en mètres : 1 carreau de braise = 45 cm (18 cm sur le fer)
+            tile = 0.45 if bed else 0.18
+            for mesh in glb.gltf["meshes"]:
+                for p in mesh["primitives"]:
+                    if p.get("material") == i:
+                        at = glb.read(p["attributes"]["POSITION"])
+                        p["attributes"]["TEXCOORD_0"] = glb.add([(x / tile, z / tile) for x, _, z in at], "VEC2")
     glb.write(path)
 
 

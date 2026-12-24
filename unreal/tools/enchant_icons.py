@@ -198,7 +198,7 @@ ICONS = {
     "braise": blast,
     "acier_rouille": lambda: recolor(load("cards/emblem_armure.png"), RUST, sat=(0.3, 0.5), gain=1.0),
     "seve_vive": lambda: recolor(load("cards/emblem_vitalite.png"), SAP, sat=(0.42, 0.62), gain=1.0, pale=0.8),
-    "echo": lambda: recolor(load("cards/emblem_recharge.png"), CYAN, sat=(0.3, 0.5), gain=1.05),
+    "echo": lambda: recolor(load("v3/icon_demain_9_ult.png"), CYAN, sat=(0.2, 0.4), gain=1.1),
     "dash_vif": lambda: recolor(load("v3/icon_dash.png"), CYAN, sat=(0.2, 0.4), gain=1.15),
     "competence_forte": lambda: load("cards/emblem_canalisation.png"),
 }

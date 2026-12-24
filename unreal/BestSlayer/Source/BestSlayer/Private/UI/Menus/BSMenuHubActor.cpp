@@ -178,6 +178,17 @@ int32 ABSMenuHubDummy::ReceiveHeroHit(const FBSHitPacket& Packet)
 	// Penche dans la direction du coup : axe de rotation perpendiculaire, à plat
 	const FVector Push = FVector(Packet.Direction.X, Packet.Direction.Y, 0.0).GetSafeNormal();
 	SwingAxis = Push.IsNearlyZero() ? FVector::RightVector : FVector::CrossProduct(FVector::UpVector, Push);
+	if (!Push.IsNearlyZero())
+	{
+		// L'éclat et la paille partent du côté frappé
+		FlashLight->SetWorldLocation(GetActorLocation() - Push * 75.0 + FVector(0.0, 0.0, 45.0));
+		if (ABSVfxWorld* Fx = ABSVfxWorld::Ensure(*GetWorld()))
+		{
+			const FVector At = GetActorLocation() - Push * 24.0 + FVector(0.0, 0.0, 30.0);
+			const FVector Foot = Fx->GroundUnder(GetActorLocation());
+			Fx->Play(At, 0.6f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSHubWaveFx::Straw(Sim, Cfg, At, Foot, Push, Swing / 14.f); });
+		}
+	}
 	FString Label = Packet.TagName.IsNone() ? FString() : Packet.TagName.ToString();
 	if (Label.IsEmpty())
 	{
@@ -208,7 +219,7 @@ int32 ABSMenuHubDummy::ReceiveHeroHit(const FBSHitPacket& Packet)
 void ABSMenuHubDummy::TickFlash(float DeltaSeconds)
 {
 	constexpr float FlashS = 0.12f;
-	constexpr float FlashCd = 26.f;
+	constexpr float FlashCd = 9.f;
 	FlashAge += DeltaSeconds;
 	const bool bOn = FlashAge < FlashS;
 	if (bOn)
@@ -217,7 +228,7 @@ void ABSMenuHubDummy::TickFlash(float DeltaSeconds)
 		FlashLight->SetIntensity(FlashCd * Share);
 		if (FlashGlow != nullptr)
 		{
-			FlashGlow->SetScalarParameterValue(TEXT("Intensity"), 0.4f * Share);
+			FlashGlow->SetScalarParameterValue(TEXT("Intensity"), 0.11f * Share);
 		}
 	}
 	if (bOn != bFlashOn)
@@ -643,6 +654,8 @@ void ABSMenuHubActor::BeginPlay()
 	Wicks = Plan.Wicks;
 	if (!RaiseTongues())
 	{
+		// Planches absentes : les bougies brûlent aussi en volumes simples
+		for (const FVector& Wick : Wicks) { Hearths.Add({Wick, 0.05f, 0.12f}); }
 		TArray<FBSMenuHubFace> Burning;
 		BSMenuHubLayout::BuildFires(Hearths, 0.f, Burning);
 		BuildMesh(Fires, Burning);

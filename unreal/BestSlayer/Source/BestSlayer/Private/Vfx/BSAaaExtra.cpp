@@ -79,6 +79,7 @@ void BSAaaRecipes::AcidFlight(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key
 
 void BSAaaRecipes::AcidSplash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, bool bFirst)
 {
+	const FBSVfxFoeStones Foe(Sim);
 	using namespace BSAaaExtraDetail;
 	const FBSVfxRamp Ramp = AcidRamp(Cfg);
 	const int32 Salt = 17 + FMath::Abs(FMath::RoundToInt(static_cast<float>(Center.X + Center.Y * 3.0)));
@@ -260,6 +261,7 @@ void BSAaaRecipes::GulpMaw(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBSA
 
 void BSAaaRecipes::GulpSpit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Mouth, const FVector& Dir)
 {
+	const FBSVfxFoeStones Foe(Sim);
 	using namespace BSAaaExtraDetail;
 	const FBSVfxRamp Ramp = AcidRamp(Cfg);
 	Sim.Burst(Cfg.Bursts.Flare, Some(2, 1.f, 1.8f), Mouth, Dir, Ramp.Core);
@@ -271,6 +273,7 @@ void BSAaaRecipes::GulpSpit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVect
 
 void BSAaaRecipes::HopLand(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float BodyCm)
 {
+	const FBSVfxFoeStones Foe(Sim);
 	using namespace BSAaaExtraDetail;
 	for (int32 I = 0; I < 10; ++I)
 	{
@@ -434,7 +437,7 @@ void BSAaaRecipes::ScrapBreak(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVe
 void BSAaaRecipes::MagnetLines(FBSVfxMesh& Glow, FBSVfxMesh& Solid, const FBSAaaView& View, const FVector& Core, const FVector& Cube, float TimeS, float EnergyRef)
 {
 	// Limaille : copeaux d'acier sombre orientés sur le champ, qui filent vers le noyau ; seule leur tranche rougeoie en arrivant. Aucun ruban lisse
-	const FLinearColor Steel(0.05f, 0.045f, 0.045f), Lit(0.15f, 0.13f, 0.125f), Red(1.f, 0.03f, 0.01f);
+	const FLinearColor Steel(0.018f, 0.019f, 0.021f), Lit(0.055f, 0.058f, 0.064f), Red(1.f, 0.03f, 0.01f);
 	const FVector2D Sharp(0.0, -1.0);
 	const FVector Way = Core - Cube;
 	const FVector D = Way.GetSafeNormal();
@@ -459,7 +462,7 @@ void BSAaaRecipes::MagnetLines(FBSVfxMesh& Glow, FBSVfxMesh& Solid, const FBSAaa
 		// Le copeau est de l'acier opaque : additif, il rosissait sur le sol gris
 		Solid.Tri(Nose, Rim, Tail, Lit, Lit, Steel, Sharp, Sharp, Sharp);
 		Solid.Tri(Nose, Tail, Dull, Steel, Steel, Steel, Sharp, Sharp, Sharp);
-		const float Hot = BSVfxMath::SmoothStep(0.55f, 1.f, T);
+		const float Hot = BSVfxMath::SmoothStep(0.8f, 1.f, T); // le dernier cinquième de la course, près du noyau
 		if (Hot > 0.02f)
 		{
 			const FLinearColor Edge = Ink(Red, 2.2f * Hot), Out0 = Ink(Red, 0.f);
@@ -584,6 +587,9 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 			break;
 		}
 	}
+	// Plusieurs corps touchés d'un même coup se partagent la lumière : le premier est entier
+	const float Share = Sim.TakeShare(At);
+	Loud *= FMath::Lerp(0.5f, 1.f, Share);
 	const float Tilt = FMath::DegreesToRadians(18.f + 34.f * BSVfxMath::Hash(Serial, 90));
 	for (int32 I = 0; I < (Weight == EWeight::Crit || (bBig && bCrit) ? 2 : 1); ++I)
 	{
@@ -608,7 +614,7 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 	{
 		// La lame ripe : limaille brûlante qui revient vers le héros en éventail serré, et des copeaux sur un gros coup
 		const FVector Back = (Up * 0.8 - F).GetSafeNormal();
-		Sim.Burst(Cfg.Bursts.Sparks, Some(bBig ? 26 : 14, Push * 1.1f, bBig ? 0.75f : 0.55f, 0.8f), At, Back, Cfg.Fire.Hot);
+		Sim.Burst(Cfg.Bursts.Sparks, Some(FMath::Max(FMath::RoundToInt((bBig ? 26.f : 14.f) * Share), 4), Push * 1.1f, bBig ? 0.75f : 0.55f, 0.8f), At, Back, Cfg.Fire.Hot);
 		if (bBig) { Sim.Burst(Cfg.Bursts.Scrap, Some(3 + W, 0.7f, 0.5f, 0.7f), At, Spray, Cfg.Metal); }
 		break;
 	}

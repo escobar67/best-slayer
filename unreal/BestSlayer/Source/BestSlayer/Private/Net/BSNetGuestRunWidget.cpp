@@ -1,0 +1,467 @@
+#include "Net/BSNetGuestRunWidget.h"
+
+#include "../UI/Menus/BSMenuSlateCanvas.h"
+#include "BestSlayer.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "Core/BSInputBinder.h"
+#include "Core/BSSettingsSubsystem.h"
+#include "Enemies/BSEnemyBase.h"
+#include "Enemies/Elites/BSEliteComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Hero/Common/BSFlatJsonLoader.h"
+#include "Match/BSMatchHeroRig.h"
+#include "Net/BSNetGuestGameMode.h"
+#include "Net/BSNetGuestHud.h"
+#include "Net/BSNetGuestWorld.h"
+#include "Net/BSNetSubsystem.h"
+#include "UI/BSOfferScreenWidget.h"
+#include "UI/Hud/BSRunHudFill.h"
+#include "UI/Menus/BSMenuDataLoader.h"
+#include "UI/Menus/BSMenuSeed.h"
+#include "UI/Menus/BSMenuSubsystem.h"
+#include "UI/Menus/BSMenuWidget.h"
+
+namespace BSNetGuestRunImpl
+{
+	/** Mêmes repères que le HUD de la partie seule (BSRunHudWidget.cpp). */
+	constexpr float FoeFarM = 32.f;
+	constexpr float FoeNearM = 9.f;
+	constexpr float FoeSmallest = 0.6f;
+	constexpr float FoeLiftCm = 28.f;
+	constexpr float DownBeforeOffersS = 0.8f;
+	constexpr float SheetFadeS = 0.12f;
+	constexpr float SheetRefreshS = 0.2f;
+
+	void Cut(const FString& Text, TCHAR Sep, TArray<FString>& Out)
+	{
+		const TCHAR* Chars = *Text;
+		int32 From = 0;
+		for (int32 I = 0; I <= Text.Len(); ++I)
+		{
+			if (I < Text.Len() && Chars[I] != Sep) { continue; }
+			if (I > From) { Out.Add(Text.Mid(From, I - From)); }
+			From = I + 1;
+		}
+	}
+
+	FBSOfferCard CardOf(const FBSItemDef& Item, const FBSPlayerProgress& Mine)
+	{
+		FBSOfferCard C;
+		C.Id = Item.Id;
+		C.Name = Item.Name;
+		C.Rarity = static_cast<EBSRarity>(FMath::Max(Item.RarityRank(), 0));
+		Cut(Item.Description, TEXT('\n'), C.EffectLines);
+		for (const FBSItemStat& Line : Item.Stats) { Cut(Line.Key, TEXT('_'), C.Tokens); }
+		Cut(Item.Special, TEXT('_'), C.Tokens);
+		C.KitPiece = Item.Kit;
+		C.bHeroAugment = !Item.Hero.IsEmpty();
+		C.Owned = Mine.Inventory.Count(Item.Id);
+		return C;
+	}
+
+	FBSMenuColor Tint(const FLinearColor& C)
+	{
+		const FColor S = C.ToFColorSRGB();
+		return FBSMenuColor{static_cast<float>(S.R) / 255.f, static_cast<float>(S.G) / 255.f, static_cast<float>(S.B) / 255.f, 1.f};
+	}
+
+	FString KeyOf(const TCHAR* Action, bool bPad)
+	{
+		const UBSSettingsSubsystem* Keys = UBSSettingsSubsystem::Get();
+		return Keys != nullptr ? Keys->KeyLabel(Action, bPad) : FString();
+	}
+}
+
+void UBSNetGuestRunWidget::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
+FBSNetGuestWorld* UBSNetGuestRunWidget::Guest() const
+{
+	const UBSNetSubsystem* Net = UBSNetSubsystem::Of(this);
+	FBSNetGuestWorld* World = Net ? Net->GetGuestWorld() : nullptr;
+	return World && World->IsAttached() ? World : nullptr;
+}
+
+void UBSNetGuestRunWidget::Setup(UBSNetGuestHudWidget* InMain, UBSOfferScreenWidget* InOffer, UBSMenuTextures* InTextures)
+{
+	Main = InMain;
+	Offer = InOffer;
+	Textures = InTextures;
+	LoadData();
+	const TWeakObjectPtr<UBSNetGuestRunWidget> Self(this);
+	if (InOffer)
+	{
+		InOffer->ShareTextures(InTextures);
+		InOffer->OnCardsNeeded.AddUObject(this, &UBSNetGuestRunWidget::HandleCardsNeeded);
+		InOffer->OnCardChosen.AddDynamic(this, &UBSNetGuestRunWidget::HandleChosen);
+		InOffer->OnOpenChanged.AddDynamic(this, &UBSNetGuestRunWidget::HandleOpen);
+		InOffer->DescribeCards = [Self](TArray<FBSRunOfferExtra>& OutExtras, int32& OutRerolls)
+		{
+			if (UBSNetGuestRunWidget* W = Self.Get()) { W->DescribeCards(OutExtras, OutRerolls); }
+		};
+		InOffer->AskReroll = [Self]()
+		{
+			const UBSNetGuestRunWidget* W = Self.Get();
+			FBSNetGuestWorld* World = W ? W->Guest() : nullptr;
+			const FBSNetSlotState* State = World ? World->GetSlotState() : nullptr;
+			if (!State || State->RerollsLeft <= 0 || World->IsAsking()) { return false; }
+			World->AskReroll(); // les nouvelles cartes arrivent avec la réponse de l'hôte
+			return true;
+		};
+	}
+	if (UBSMenuSubsystem* Menus = GetWorld() ? GetWorld()->GetSubsystem<UBSMenuSubsystem>() : nullptr)
+	{
+		Menus->DescribeBuild = [Self](FBSMenuRun& Out)
+		{
+			if (UBSNetGuestRunWidget* W = Self.Get()) { W->DescribeBuild(Out); }
+		};
+	}
+}
+
+void UBSNetGuestRunWidget::LoadData()
+{
+	TArray<FString> Errors;
+	BSMenuDataLoader::LoadFiles(Files, Errors);
+	BSMenuCatalog::Build(Files, FBSMenuAvailability(), Catalog, Errors);
+	BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), CardArt, Errors);
+	FBSFlatJson Loot;
+	if (BSFlatJsonLoader::LoadDataFile(TEXT("loot_items.json"), Loot, Errors)) { Forms.Load(Loot, Errors); }
+	FBSFlatJson Rules;
+	BSFlatJsonLoader::LoadDataFile(TEXT("progression.json"), Rules, Errors);
+	for (const FString& E : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("HUD de l'invité : %s"), *E); }
+	FBSRunHudTuning T;
+	T.FeedMax = Files.Hud.IntOr(TEXT("pickup_feed.max_lines"), T.FeedMax);
+	T.FeedLifeS = Files.Hud.NumberOr(TEXT("pickup_feed.life_s"), T.FeedLifeS);
+	T.FeedFadeS = Files.Hud.NumberOr(TEXT("pickup_feed.fade_s"), T.FeedFadeS);
+	T.InsistFrom = Rules.IntOr(TEXT("offer_band.insistent_from"), T.InsistFrom);
+	T.InsistEveryS = Rules.NumberOr(TEXT("offer_band.insistent_pulse_every"), T.InsistEveryS);
+	if (const UBSNetGuestHudWidget* M = Main.Get())
+	{
+		const FBSRunHudGaugeLayout L = M->GaugeLayout();
+		T.Left = L.Left;
+		T.BarW = L.BarW;
+		T.BarTop = L.BarTop;
+		T.SlotsW = L.SlotRight + 3.f * L.SlotPx + 76.f;
+	}
+	Board.Configure(T, Catalog.Texts);
+}
+
+const FBSRunHudStatBook& UBSNetGuestRunWidget::BookOf(FBSNetGuestWorld& World)
+{
+	const FString& Hero = World.GetMine().HeroId;
+	const int32 At = BSMenuCatalog::HeroIds().Find(Hero);
+	const FBSProgressionData* Data = World.GetProgression();
+	if (Data && Book.HeroId() != Hero && Files.Heroes.IsValidIndex(At))
+	{
+		Book.Load(Hero, Files.Heroes[At], Data->Stats, Data->Xp.PickupRadiusM, Catalog.Texts);
+	}
+	return Book;
+}
+
+// --- Cartes --------------------------------------------------------------------------------------------------------------
+
+void UBSNetGuestRunWidget::HandleCardsNeeded(EBSOfferKind Kind, int32 Level)
+{
+	bCardsWanted = true;
+	ShownOffer.Clear();
+}
+
+void UBSNetGuestRunWidget::HandleOpen(bool bOpen)
+{
+	if (bOpen) { return; }
+	const bool bTell = ShownOffer.Close();
+	if (FBSNetGuestWorld* World = Guest(); World && bTell) { World->TellOfferShown(false); }
+	Queued = 0;
+	bCardsWanted = false;
+	Shown.Reset();
+	if (ABSNetGuestController* PC = Cast<ABSNetGuestController>(GetOwningPlayer())) { PC->ResumeGuestKeys(); }
+}
+
+void UBSNetGuestRunWidget::HandleChosen(const FString& CardId, int32 Index)
+{
+	Queued = FMath::Max(Queued - 1, 0);
+	FBSNetGuestWorld* World = Guest();
+	// L'offre de tête a pu changer depuis l'affichage : ne jamais prendre une carte que le joueur n'a pas vue
+	const TArray<FBSNetOffer>* Offers = World ? &World->GetBoard().Offers : nullptr;
+	if (Offers && Offers->Num() > 0 && (*Offers)[0].Id == ShownOffer.GetId() && (*Offers)[0].Cards.IsValidIndex(Index) && (*Offers)[0].Cards[Index].Id == CardId)
+	{
+		World->ChooseCard(Index);
+	}
+	ShownOffer.Clear();
+}
+
+void UBSNetGuestRunWidget::ShowCards(FBSNetGuestWorld& World)
+{
+	const FBSNetOffer& First = World.GetBoard().Offers[0];
+	const bool bNew = ShownOffer.Show(First.Id);
+	bCardsWanted = false;
+	Shown.Reset();
+	TArray<FBSOfferCard> Cards;
+	for (const FBSNetCard& Card : First.Cards)
+	{
+		Shown.Add(World.ItemOf(Card));
+		Cards.Add(BSNetGuestRunImpl::CardOf(Shown.Last(), World.GetMine()));
+	}
+	Offer->SetCards(Cards);
+	if (bNew) { World.TellOfferShown(true); }
+}
+
+void UBSNetGuestRunWidget::WatchOffers(FBSNetGuestWorld& World, const ABSNetGuestController& PC, float Dt)
+{
+	UBSOfferScreenWidget* Cards = Offer.Get();
+	if (!Cards) { return; }
+	const FBSNetGuestBoard& Now = World.GetBoard();
+	const UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>();
+	const UBSMatchHeroRig* Rig = World.GetRig();
+	const bool bDown = Rig && Rig->IsDead();
+	DownFor = bDown ? DownFor + Dt : 0.f;
+	if (Now.bEnded)
+	{
+		if (Cards->IsOfferOpen()) { Cards->ClearOffers(); }
+		return;
+	}
+	const int32 Waiting = Now.Offers.Num() - (World.IsAsking() ? 1 : 0);
+	if (Waiting <= 0) { bOpenOwed = false; }
+	else if (bDown) { bOpenOwed = true; }
+	if (Cards->IsOfferOpen())
+	{
+		if (bCardsWanted)
+		{
+			// L'hôte répond au choix précédent avant de montrer le suivant ; plus rien à montrer : la main revient au jeu
+			if (Waiting > 0 && !World.IsAsking()) { ShowCards(World); }
+			else if (Now.Offers.Num() == 0) { Queued = 0; bCardsWanted = false; Cards->SkipOffer(); }
+		}
+		else if (ShownOffer.GetId() != 0 && SeenStamp != Now.OffersStamp)
+		{
+			if (Now.Offers.Num() == 0) { Cards->ClearOffers(); }
+			else if (Now.Offers[0].Id != ShownOffer.GetId()) { ShowCards(World); }
+			else
+			{
+				// Relance : mêmes offre et rang, autres cartes
+				bool bSame = Now.Offers[0].Cards.Num() == Shown.Num();
+				for (int32 I = 0; bSame && I < Shown.Num(); ++I) { bSame = Now.Offers[0].Cards[I].Id == Shown[I].Id; }
+				if (!bSame) { ShowCards(World); }
+			}
+		}
+		SeenStamp = Now.OffersStamp;
+	}
+	else { SeenStamp = Now.OffersStamp; }
+	if (Waiting <= Queued || (Menus && Menus->IsMenuOpen())) { return; }
+	const bool bReserve = Main.IsValid() && Main->WantsOfferReserve();
+	const bool bAsked = UBSInputBinder::WasJustPressed(PC, TEXT("open_offer"));
+	const bool bAfterFall = bOpenOwed && (DownFor > BSNetGuestRunImpl::DownBeforeOffersS || !bDown);
+	if (bReserve && !bAsked && !bAfterFall && !Cards->IsOfferOpen()) { return; }
+	bOpenOwed = false;
+	const int32 First = Now.Offers.Num() - Waiting + Queued;
+	for (int32 I = First; I < Now.Offers.Num(); ++I)
+	{
+		++Queued;
+		if (Now.Offers[I].bBoss) { Cards->EnqueueBossOffer(); }
+		else { Cards->EnqueueLevelOffer(Now.Offers[I].Level); }
+	}
+}
+
+void UBSNetGuestRunWidget::DescribeCards(TArray<FBSRunOfferExtra>& Out, int32& OutRerolls)
+{
+	FBSNetGuestWorld* World = Guest();
+	const FBSProgressionData* Data = World ? World->GetProgression() : nullptr;
+	if (!Data) { return; }
+	if (const FBSNetSlotState* State = World->GetSlotState()) { OutRerolls = State->RerollsLeft; }
+	const FBSRunHudStatBook& Now = BookOf(*World);
+	for (const FBSItemDef& Def : Shown) { Out.Add(BSRunHudFill::Extra(World->GetMine(), Def, CardArt, Now, Data->Stats, Forms, World->GetMine().Stats)); }
+}
+
+// --- Vues ----------------------------------------------------------------------------------------------------------------
+
+void UBSNetGuestRunWidget::DescribeBuild(FBSMenuRun& Out)
+{
+	FBSNetGuestWorld* World = Guest();
+	const FBSProgressionData* Data = World ? World->GetProgression() : nullptr;
+	const FBSPlayerProgress* Mine = Data ? &World->GetMine() : nullptr;
+	if (!Mine || !Mine->Stats) { return; }
+	const TArray<FBSRunHudStatRow> Rows = BookOf(*World).Rows(*Mine->Stats, BSRunHudFill::Sources(Mine->Picked, World->GetMutators(), Forms), Mine->Specials.Count(TEXT("twin_boomerang")));
+	BSRunHudFill::Pause(Out, Rows, BSRunHudFill::Gained(*Mine->Stats, Data->Stats, Forms), BSRunHudFill::Active(World->GetMutators()));
+}
+
+void UBSNetGuestRunWidget::FillFoes(const FBSNetGuestWorld& World, const ABSNetGuestController& PC)
+{
+	using namespace BSNetGuestRunImpl;
+	View.Foes.Reset();
+	View.bFight = false;
+	const APlayerCameraManager* Camera = PC.PlayerCameraManager;
+	const FVector From = Camera ? Camera->GetCameraLocation() : FVector::ZeroVector;
+	const FRotator Facing = Camera ? Camera->GetCameraRotation() : FRotator::ZeroRotator;
+	const float TanHalf = Camera ? FMath::Tan(FMath::DegreesToRadians(Camera->GetFOVAngle() * 0.5f)) : 1.f;
+	const float Aspect = BaseWidth / IBSMenuCanvas::Height;
+	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
+	{
+		ABSEnemyBase* Foe = *It;
+		if (Foe->IsDead()) { continue; }
+		View.bFight = true;
+		if (!Camera || World.GetBoard().bEnded || Foe->GetMaxHealth() <= 0.f || !Foe->CanReceiveHeroHit()) { continue; }
+		const UBSEliteComponent* Elite = Foe->FindComponentByClass<UBSEliteComponent>();
+		const bool bElite = Elite && Elite->IsPromoted();
+		if (bElite)
+		{
+			if (UTextRenderComponent* Old = Foe->FindComponentByClass<UTextRenderComponent>(); Old && Old->IsVisible()) { Old->SetVisibility(false); }
+		}
+		else if (Foe->GetHealth() >= Foe->GetMaxHealth() - 0.5f) { continue; }
+		const FVector Head = Foe->GetActorLocation() + FVector(0.f, 0.f, Foe->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + FoeLiftCm);
+		const FVector Seen = Facing.UnrotateVector(Head - From);
+		const float FarM = static_cast<float>(Seen.Size()) / 100.f;
+		if (Seen.X < 50.0 || (!bElite && FarM > FoeFarM)) { continue; }
+		const float Deep = static_cast<float>(Seen.X) * TanHalf;
+		const float X = 0.5f + 0.5f * static_cast<float>(Seen.Y) / Deep;
+		const float Y = 0.5f - 0.5f * static_cast<float>(Seen.Z) * Aspect / Deep;
+		if (X < 0.f || X > 1.f || Y < 0.f || Y > 1.f) { continue; }
+		FBSRunHudFoe F;
+		F.Key = Foe->GetUniqueID();
+		F.X = X * BaseWidth;
+		F.Y = Y * IBSMenuCanvas::Height;
+		F.Health = FMath::Clamp(Foe->GetHealth() / Foe->GetMaxHealth(), 0.f, 1.f);
+		F.Near = FMath::Clamp(FoeNearM / FMath::Max(FarM, 0.1f), FoeSmallest, 1.f);
+		F.bElite = bElite;
+		if (bElite)
+		{
+			F.Title = Elite->GetLabel();
+			F.Tint = Tint(Elite->GetAffixColor());
+		}
+		View.Foes.Add(F);
+	}
+}
+
+void UBSNetGuestRunWidget::FillView(FBSNetGuestWorld& World, const ABSNetGuestController& PC)
+{
+	const FBSPlayerProgress& Mine = World.GetMine();
+	const FBSNetGuestBoard& Now = World.GetBoard();
+	const FBSProgressionData* Data = World.GetProgression();
+	const FBSNetSlotState* State = World.GetSlotState();
+	if (Mine.Picked.Num() < SeenPicked) { Board.Restart(); }
+	if (Mine.Picked.Num() != SeenPicked)
+	{
+		for (int32 I = FMath::Max(SeenPicked, 0); SeenPicked >= 0 && I < Mine.Picked.Num(); ++I) { Board.PushItem(BSRunHudFill::Item(Mine.Picked[I], 1, CardArt)); }
+		SeenPicked = Mine.Picked.Num();
+		View.Items = BSRunHudFill::Items(Mine.Picked, CardArt);
+	}
+	View.Level = Mine.Level;
+	View.XpShare = State && State->XpNeeded > 0 ? FMath::Clamp(static_cast<float>(State->Xp) / static_cast<float>(State->XpNeeded), 0.f, 1.f) : 0.f;
+	if (Data) { View.Resources = BSRunHudFill::Resources(Mine.Wallet, Data->Wallet, {TEXT("gold")}, false); }
+	View.Offers = Now.Offers.Num() - (World.IsAsking() ? 1 : 0);
+	View.OfferKey = BSNetGuestRunImpl::KeyOf(TEXT("open_offer"), PC.IsOnGamepad());
+	if (const UBSNetGuestHudWidget* M = Main.Get())
+	{
+		const FBSRunHudGaugeLayout L = M->GaugeLayout();
+		View.bReduceMotion = L.bReduceMotion;
+		View.bPhotosensitive = L.bPhotosensitive;
+	}
+	View.Allies.Reset();
+	for (const FBSNetMate& M : Now.Mates)
+	{
+		if (M.Slot == World.GetSetup().MySlot) { continue; }
+		FBSRunHudAlly A;
+		A.Slot = M.Slot;
+		A.Level = FMath::Max(M.Level, 1);
+		A.Offers = M.Offers;
+		A.Color = BSRunHudFill::Hex(Files.Waves.TextOr(FBSFlatJson::Key(TEXT("revive.marker_colors"), (M.Slot - 1) % 4), TEXT("#eeeae0")));
+		if (const FBSMenuHero* H = Catalog.Hero(M.HeroId))
+		{
+			A.Hero = H->Name;
+			A.Art = H->Art;
+			A.FaceUv = H->FaceUv;
+			A.Ground = H->Ground;
+		}
+		A.State = M.bAway ? EBSRunHudAlly::Away : (!M.bDown ? EBSRunHudAlly::Up : (M.Revive > 0.f ? EBSRunHudAlly::Reviving : EBSRunHudAlly::Down));
+		A.Health = M.bDown || M.MaxHealth <= 0.f ? 0.f : FMath::Clamp(M.Health / M.MaxHealth, 0.f, 1.f);
+		A.Seconds = FMath::Max(M.Seconds, 0.f);
+		A.Revive = M.Revive;
+		View.Allies.Add(A);
+	}
+	FillFoes(World, PC);
+}
+
+void UBSNetGuestRunWidget::FillSheet(FBSNetGuestWorld& World, const ABSNetGuestController& PC)
+{
+	const FBSPlayerProgress& Mine = World.GetMine();
+	const FBSProgressionData* Data = World.GetProgression();
+	Sheet = FBSRunHudSheetView();
+	if (const FBSMenuHero* H = Catalog.Hero(Mine.HeroId))
+	{
+		Sheet.HeroName = H->Name;
+		Sheet.Role = H->Role;
+		Sheet.Art = H->Art;
+		Sheet.FaceUv = H->FaceUv;
+		Sheet.Ground = H->Ground;
+		Sheet.Color = H->Color;
+	}
+	Sheet.Level = Mine.Level;
+	Sheet.Xp = Mine.Xp;
+	if (const FBSNetSlotState* State = World.GetSlotState()) { Sheet.XpNeeded = State->XpNeeded; }
+	if (const UBSMatchHeroRig* Rig = World.GetRig())
+	{
+		Sheet.Health = Rig->GetHealth();
+		Sheet.MaxHealth = Rig->GetMaxHealth();
+	}
+	Sheet.Mutators = BSRunHudFill::Active(World.GetMutators());
+	Sheet.Seed = BSMenuSeed::Encode(World.GetSetup().Seed);
+	Sheet.Items = View.Items;
+	Sheet.Key = BSNetGuestRunImpl::KeyOf(TEXT("sheet"), PC.IsOnGamepad());
+	if (Data && Mine.Stats)
+	{
+		Sheet.Resources = BSRunHudFill::Resources(Mine.Wallet, Data->Wallet, TArray<FString>(), true);
+		Sheet.Forms = BSRunHudFill::Gained(*Mine.Stats, Data->Stats, Forms);
+		Sheet.Stats = BookOf(World).Rows(*Mine.Stats, BSRunHudFill::Sources(Mine.Picked, World.GetMutators(), Forms), Mine.Specials.Count(TEXT("twin_boomerang")));
+	}
+}
+
+void UBSNetGuestRunWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	const FVector2f Size(MyGeometry.GetLocalSize());
+	if (Size.Y > 1.f) { BaseWidth = Size.X / Size.Y * IBSMenuCanvas::Height; }
+	const ABSNetGuestController* PC = Cast<ABSNetGuestController>(GetOwningPlayer());
+	FBSNetGuestWorld* World = Guest();
+	UBSNetGuestHudWidget* M = Main.Get();
+	bLive = M && PC && World && World->GetBoard().bRunning;
+	if (!bLive)
+	{
+		SheetShown = 0.f;
+		if (M) { M->SetCovered(0.f); }
+		if (Offer.IsValid() && Offer->IsOfferOpen()) { Offer->ClearOffers(); } // session perdue pendant un choix
+		return;
+	}
+	WatchOffers(*World, *PC, InDeltaTime);
+	FillView(*World, *PC);
+	Board.Update(View, InDeltaTime);
+	const bool bSheet = UBSInputBinder::IsDown(*PC, TEXT("sheet")) && !World->GetBoard().bEnded && M->RunAlpha() > 0.f && !(Offer.IsValid() && Offer->IsOfferOpen());
+	const float Was = SheetShown;
+	SheetShown = FMath::FInterpConstantTo(SheetShown, bSheet ? 1.f : 0.f, InDeltaTime, 1.f / BSNetGuestRunImpl::SheetFadeS);
+	SheetWait -= InDeltaTime;
+	if (SheetShown > 0.f && (Was <= 0.f || SheetWait <= 0.f))
+	{
+		SheetWait = BSNetGuestRunImpl::SheetRefreshS;
+		FillSheet(*World, *PC);
+	}
+	M->SetCovered(SheetShown);
+}
+
+int32 UBSNetGuestRunWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	const int32 Base = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
+	const UBSNetGuestHudWidget* M = Main.Get();
+	if (!bLive || !M || !Textures) { return Base; }
+	FBSMenuSlateCanvas Canvas(OutDrawElements, Base, AllottedGeometry, Textures);
+	if (const float Alpha = M->RunAlpha(); Alpha > 0.01f)
+	{
+		Board.PaintFoes(Canvas, Alpha);
+		Board.Paint(Canvas, Alpha, M->GetHudScale());
+	}
+	if (SheetShown > 0.01f) { BSRunHudSheet::Paint(Canvas, Sheet, SheetShown, View.bReduceMotion); }
+	return Canvas.LastLayer();
+}

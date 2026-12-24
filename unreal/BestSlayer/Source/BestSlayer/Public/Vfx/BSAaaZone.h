@@ -45,11 +45,11 @@ namespace BSAaaZone
 	constexpr float PulseFrom = 0.72f;
 	constexpr float PulseHz = 6.f;
 
-	/** Matière du sol : 0 braise (rouge, orange), 1 bulles d'acide (vert), 2 nappes d'énergie (bleu, violet). */
 	/** Distance à plat (cm) d'un point à un cône posé en Feet, tourné vers Fwd ; 0 dedans. */
 	BESTSLAYER_API float ConeGap(const FVector& Feet, const FVector& Fwd, float ReachCm, float HalfDeg, const FVector& Point);
 	/** Présence d'un danger à cette distance : 1 jusqu'à 1 m, 0 au-delà de 2,2 m. */
 	BESTSLAYER_API float Presence(float GapCm);
+	/** Matière du sol : 0 braise (rouge, orange), 1 bulles d'acide (vert), 2 nappes d'énergie (bleu, violet). */
 	BESTSLAYER_API int32 PatternOf(const FLinearColor& Color);
 	/** Battement « maintenant » : 0 avant PulseFrom, puis il bat de plus en plus fort jusqu'au coup. bCalm (photosensible) : montée lisse. */
 	BESTSLAYER_API float Pulse(float Progress, float TimeS, bool bCalm = false);

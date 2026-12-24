@@ -26,6 +26,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 MODELS = ROOT / "assets/models/weapons"
 OUT = ROOT / "unreal/BestSlayer/Data/forge"
 COLS, ROWS, W, H = 6, 4, 510, 720
+OVER = 2   # rendu deux fois plus grand puis réduit : contour lisse en 1440p
 SWAY = 20.0
 # héros : fichier, pièce gardée (vide : toutes), angle de départ, inclinaison, demi-hauteur cadrée, gain des lumières
 WEAPONS = {
@@ -118,10 +119,10 @@ def obsidian_shard():
 
 	envelope = np.clip(thick / 0.10, 0.05, 1.0)
 	p = p + normals(p) * (scoops(p, 190, 0.105, 0.020, 1.9) * envelope)[..., None]
-	p = p + normals(p) * (scoops(p, 1100, 0.040, 0.0045, 1.5) * envelope)[..., None]
+	p = p + normals(p) * (scoops(p, 700, 0.052, 0.0036, 1.6) * envelope)[..., None]
 	# Tranchant ébréché : petites morsures irrégulières
 	bite = np.zeros((n, 1))
-	for at, w, d in zip(rng.uniform(0.03, 0.97, 70), rng.uniform(0.004, 0.013, 70), rng.uniform(0.004, 0.020, 70)):
+	for at, w, d in zip(rng.uniform(0.05, 0.95, 26), rng.uniform(0.010, 0.030, 26), rng.uniform(0.004, 0.015, 26)):
 		bite = np.maximum(bite, d * np.clip(1 - ((s - at) / w) ** 2, 0, 1))
 	pull = bite * np.clip(1 - across / 0.12, 0, 1)
 	p[..., 0] -= pull * np.cos(angle)
@@ -185,10 +186,10 @@ def obsidian_shard():
 	link(where, zone.inputs["Vector"])
 	alive = ramp(zone.outputs[0], 0.40, 0.62)
 	hot = times(ramp(big, 0.0, w1, 1.0, 0.0), times(alive, 1.0, "MULTIPLY"))
-	thin = times(ramp(fine, 0.0, w2, 0.65, 0.0), times(alive, alive))
+	thin = times(ramp(fine, 0.0, w2, 0.38, 0.0), times(alive, alive))
 	core = times(hot, thin, "MAXIMUM")
 	halo = times(times(ramp(big, 0.0, 0.14, 1.0, 0.0), alive), 0.07)
-	heat = times(times(times(core, core), 6.5), halo, "ADD")
+	heat = times(times(times(core, core), 4.2), halo, "ADD")
 	color = node("ValToRGB")
 	color.color_ramp.elements[0].color, color.color_ramp.elements[0].position = (0.75, 0.035, 0.004, 1), 0.0
 	color.color_ramp.elements[1].color, color.color_ramp.elements[1].position = (1.0, 0.46, 0.12, 1), 1.0
@@ -199,11 +200,11 @@ def obsidian_shard():
 	link(heat, bsdf.inputs["Emission Strength"])
 	bsdf.inputs["Base Color"].default_value = (0.020, 0.018, 0.021, 1)
 	bsdf.inputs["IOR"].default_value = 1.5
-	bsdf.inputs["Coat Weight"].default_value = 0.6
-	bsdf.inputs["Coat Roughness"].default_value = 0.08
+	bsdf.inputs["Coat Weight"].default_value = 0.22
+	bsdf.inputs["Coat Roughness"].default_value = 0.22
 	grain = node("TexNoise", Scale=26.0, Detail=6.0)
 	link(where, grain.inputs["Vector"])
-	link(ramp(grain.outputs[0], 0.35, 0.7, 0.16, 0.42), bsdf.inputs["Roughness"])
+	link(ramp(grain.outputs[0], 0.35, 0.7, 0.26, 0.50), bsdf.inputs["Roughness"])
 	# Ondes de choc concentriques de la cassure, et la fissure en creux
 	wave = node("TexNoise", Scale=60.0, Detail=2.0)
 	link(where, wave.inputs["Vector"])
@@ -244,7 +245,7 @@ def render(hero, tmp):
 	fit = up @ mathutils.Matrix.Scale(2 / size[axis], 4) @ mathutils.Matrix.Translation(-center)
 	roots = [(o, o.matrix_world.copy()) for o in scene.objects if o.parent is None]
 	light(scene, (2.2, -2.6, 2.4), (1, .84, .64), 230 * gain, 1.2)
-	light(scene, (-2.4, 1.2, 1.6), (.55, .75, 1), 300 * gain, .8)
+	light(scene, (-2.4, 1.2, 1.6), (.55, .75, 1), (110 if hero == "severe" else 300) * gain, 1.6 if hero == "severe" else .8)
 	light(scene, (-2.0, -2.4, .6), (.75, .82, 1), 45 * gain, 2)
 	light(scene, (.3, -.9, -2.2), (1, .42, .14), 120 * gain, 1)
 	world = bpy.data.worlds.new("w")
@@ -258,9 +259,9 @@ def render(hero, tmp):
 	scene.collection.objects.link(view)
 	scene.camera = view
 	r = scene.render
-	r.resolution_x, r.resolution_y, r.film_transparent, r.engine = W, H, True, "CYCLES"
+	r.resolution_x, r.resolution_y, r.film_transparent, r.engine = W * OVER, H * OVER, True, "CYCLES"
 	r.image_settings.file_format, r.image_settings.color_mode = "PNG", "RGBA"
-	scene.cycles.samples, scene.cycles.use_denoising, scene.cycles.seed = 40, True, 7
+	scene.cycles.samples, scene.cycles.use_denoising, scene.cycles.seed = 24, True, 7
 	r.use_persistent_data = True
 	scene.view_settings.view_transform = "AgX"
 	scene.view_settings.look = "AgX - Medium High Contrast"
@@ -282,10 +283,15 @@ def sheet(frames, path):
 		im = bpy.data.images.load(f)
 		im.colorspace_settings.name = "Non-Color"
 		im.alpha_mode = "CHANNEL_PACKED"
-		px = np.empty(W * H * 4, dtype=np.float32)
+		px = np.empty(W * H * OVER * OVER * 4, dtype=np.float32)
 		im.pixels.foreach_get(px)
+		# Réduction en alpha prémultiplié : aucun liseré clair ou sombre au bord
+		px = px.reshape(H, OVER, W, OVER, 4)
+		px[..., :3] *= px[..., 3:]
+		px = px.mean(axis=(1, 3))
+		px[..., :3] /= np.maximum(px[..., 3:], 1e-4)
 		row, col = ROWS - 1 - i // COLS, i % COLS  # Blender range les lignes de bas en haut
-		big[row * H:(row + 1) * H, col * W:(col + 1) * W] = px.reshape(H, W, 4)
+		big[row * H:(row + 1) * H, col * W:(col + 1) * W] = px
 	out = bpy.data.images.new("sheet", COLS * W, ROWS * H, alpha=True)
 	out.colorspace_settings.name = "Non-Color"
 	out.alpha_mode = "CHANNEL_PACKED"

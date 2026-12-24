@@ -40,6 +40,8 @@
 #include "Tutorial/BSPracticeRules.h"
 #include "Tutorial/BSTutorialStage.h"
 #include "UI/BSCombatHud.h"
+#include "Net/BSNetGuestGameMode.h"
+#include "Net/BSNetSubsystem.h"
 #include "UI/BSCombatHudWidget.h"
 #include "UI/BSOfferScreenWidget.h"
 #include "UI/Menus/BSMenuDataLoader.h"
@@ -73,6 +75,9 @@ namespace BSMenuSubsystemDetail
 		bool bOpenHome = false;
 		/** Dernière partie lancée : la partie complète. Le parvis garde ainsi le bon catalogue. */
 		bool bFullGame = false;
+		/** Prochain accueil : entrée qui reçoit le focus, et phrase à dire une fois l'écran ouvert (vides : rien). */
+		FString HomeFocus;
+		FString HomeNotice;
 		/** Session en ligne : elle continue pendant les changements de carte. */
 		FBSMenuOnlineView Online;
 		/** Dernier message du réseau lu avant de fermer l'écran. */
@@ -201,7 +206,7 @@ bool UBSMenuSubsystem::IsFullGame() const
 	{
 		return false;
 	}
-	return Mode->GetClass()->GetPathName() == BSMenuTravel::FullGameMode()
+	return Mode->GetClass()->GetPathName() == BSMenuTravel::FullGameMode() || Mode->IsA<ABSNetGuestGameMode>()
 		|| (Mode->IsA<ABSMenuHubGameMode>() && BSMenuSubsystemDetail::Session().bFullGame);
 }
 
@@ -442,7 +447,9 @@ void UBSMenuSubsystem::OpenHome(EBSMenuHomePhase Phase)
 	}
 	const TSharedPtr<FBSMenuHome> Home = MakeShared<FBSMenuHome>(Catalog, Profile, Phase);
 	Home->bWardrobe = Hub.IsValid() && Phase == EBSMenuHomePhase::Hero;
+	if (Phase == EBSMenuHomePhase::Main) { Home->StartOn(BSMenuSubsystemDetail::Session().HomeFocus); }
 	Push(EBSMenuScreenKind::Home, Home);
+	if (Phase == EBSMenuHomePhase::Main) { SayHomeNotice(); }
 	const FBSMenuOnlineView& Online = BSMenuSubsystemDetail::Session().Online;
 	const FBSMenuOnlineNotice& Read = BSMenuSubsystemDetail::Session().OnlineRead;
 	const bool bNews = Online.Stage == EBSMenuOnlineStage::Offline && !Online.Notice.Key.IsEmpty() && !(Online.Notice.Serial == Read.Serial && Online.Notice.Key == Read.Key);
@@ -450,6 +457,15 @@ void UBSMenuSubsystem::OpenHome(EBSMenuHomePhase Phase)
 	{
 		OpenOnline(); // salon toujours ouvert : l'équipe s'y retrouve ; ou avis à lire (l'hôte est parti)
 	}
+}
+
+void UBSMenuSubsystem::SayHomeNotice()
+{
+	BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
+	UBSProfileSubsystem* Kept = Session.HomeNotice.IsEmpty() ? nullptr : UBSProfileSubsystem::Get();
+	if (Kept != nullptr) { Kept->GetNotice().Say(Session.HomeNotice); }
+	Session.HomeNotice = FString();
+	Session.HomeFocus = FString();
 }
 
 // --- Coop en ligne -------------------------------------------------------------------------------------------------
@@ -907,6 +923,8 @@ void UBSMenuSubsystem::GiveInputBack()
 		}
 		if (ABSMatchPlayerController* MatchPC = Cast<ABSMatchPlayerController>(PC)) { MatchPC->ResumeKeys(); }
 		else if (ABSPlayerController* ShortPC = Cast<ABSPlayerController>(PC)) { ShortPC->ResumeKeys(); }
+		// Des cartes étaient ouvertes dessous (liaison coupée pendant un choix) : elles reprennent la main
+		if (ABSCombatHud* Hud = Cast<ABSCombatHud>(PC->GetHUD())) { Hud->HoldOfferInput(); }
 	}
 	if (bPausedByMenu)
 	{
@@ -991,6 +1009,14 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 		{
 			return;
 		}
+		// Salon ouvert : ces choix sont ceux du groupe. La partie solo suspendue reste où elle est
+		const FBSMenuLaunch Chosen = static_cast<const FBSMenuHome&>(*Stack.Last().Screen).GetLaunch();
+		if (UBSNetSubsystem* Net = UBSNetSubsystem::Of(this); Net && Net->HandleMenuLaunch(Chosen))
+		{
+			Profile.Last = Chosen;
+			BSMenuDataLoader::SaveProfile(Profile);
+			return;
+		}
 		if (UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get(); Kept != nullptr && Profile.Suspended.IsEmpty())
 		{
 			// Un autre jeu tenait le profil à l'ouverture de l'accueil : sa partie suspendue n'a pas été annoncée
@@ -1003,7 +1029,7 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 			}
 		}
 		BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
-		Session.Launch = static_cast<const FBSMenuHome&>(*Stack.Last().Screen).GetLaunch();
+		Session.Launch = Chosen;
 		Profile.Last = Session.Launch;
 		BSMenuDataLoader::SaveProfile(Profile);
 		// L'accueil a prévenu le joueur : une nouvelle partie met fin à celle qui attendait
@@ -1027,6 +1053,10 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 	else if (Id == TEXT("tutorial") || Id == TEXT("practice"))
 	{
 		OpenTraining(Id == TEXT("practice"));
+	}
+	else if (Id == TEXT("versus"))
+	{
+		OpenVersus();
 	}
 	else if (Id == TEXT("resume") && Kind == EBSMenuScreenKind::Home)
 	{
@@ -1145,6 +1175,8 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 
 void UBSMenuSubsystem::Restart(bool bToHome)
 {
+	// Partie en ligne : le réseau décide (salon, hôte, départ) avant toute relance. Sans session, il répond non
+	if (UBSNetSubsystem* Net = UBSNetSubsystem::Of(this); Net && Net->HandleMenuRestart(bToHome)) { return; }
 	BSMenuSubsystemDetail::Session().bSkipHome = !bToHome;
 	BSMenuSubsystemDetail::Session().bOpenHome = bToHome;
 	UWorld* World = GetWorld();
@@ -1203,9 +1235,11 @@ void UBSMenuSubsystem::GoBehind(const FBSMenuLoadCard& Card, TFunction<void()> O
 	UBSMenuTransit::Go(GetWorld(), Shown, Catalog.Texts, MoveTemp(OpenMap));
 }
 
-void UBSMenuSubsystem::GoHome()
+void UBSMenuSubsystem::GoHome(const FString& FocusId, const FString& Notice)
 {
 	BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
+	Session.HomeFocus = FocusId;
+	Session.HomeNotice = Notice;
 	Session.bSkipHome = false;
 	Session.bOpenHome = true;
 	Session.bFullGame = true;
@@ -1313,6 +1347,17 @@ void UBSMenuSubsystem::OpenTraining(bool bPractice)
 	}
 	Leave(BSMenuLoading::ForPlace(Catalog.Texts.Get(bPractice ? TEXT("menu.practice") : TEXT("menu.tutorial"))),
 		UGameplayStatics::GetCurrentLevelName(GetWorld(), true), Options);
+}
+
+void UBSMenuSubsystem::OpenVersus()
+{
+	BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
+	Session.bFullGame = true;
+	Session.bSkipHome = true; // le mode ouvre son salon
+	// Le mode pose sa propre cour, mais garde le ciel et les lampes de la carte : toujours ceux de La Fonderie si elle est construite
+	const FString Forge = BSArenaStage::LevelOf(TEXT("fonderie"));
+	Leave(BSMenuLoading::ForPlace(Catalog.Texts.Get(TEXT("menu.debordement"))),
+		FPackageName::DoesPackageExist(Forge) ? Forge : UGameplayStatics::GetCurrentLevelName(GetWorld(), true), BSMenuTravel::VersusOptions());
 }
 
 void UBSMenuSubsystem::WantHome()

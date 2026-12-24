@@ -45,6 +45,11 @@ void FBSForgeSession::NoteItem(const FBSItemDef& Item)
 	Items.Add(Item, Elsewhere, true);
 }
 
+void FBSForgeSession::NoteAll(const TArray<FBSItemDef>& Picked)
+{
+	for (; Noted < Picked.Num(); ++Noted) { NoteItem(Picked[Noted]); }
+}
+
 void FBSForgeSession::Reattach(FBSHeroStats& Stats)
 {
 	for (const FString& Id : Items.Transformations())
@@ -225,41 +230,65 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 	return Out;
 }
 
-FBSForgeAnswer FBSForgeSession::Buy(const FString& Action, const FBSForgeAccess& Access, FBSHeroStats& Stats, IBSForgeTill& Till)
+bool FBSForgeSession::ReadEnchant(const FString& Request, FString& OutItem, FString& OutBonus)
+{
+	int32 Cut = 0;
+	while (Cut < Request.Len() && !(Request.Mid(Cut, 1) == TEXT("|"))) { ++Cut; }
+	if (Cut == 0 || Cut + 1 >= Request.Len())
+	{
+		return false;
+	}
+	const FString Bonus = Request.Mid(Cut + 1, Request.Len() - Cut - 1);
+	if (Bonus.Contains(TEXT("|")))
+	{
+		return false;
+	}
+	OutItem = Request.Mid(0, Cut);
+	OutBonus = Bonus;
+	return true;
+}
+
+FBSForgeAnswer FBSForgeSession::Ask(const FString& Request, const FBSForgeAccess& Access, FBSHeroStats& Stats, IBSForgeTill& Till)
 {
 	Mirror.Restore(Till.Held().Snapshot());
 	FString Item;
 	FString Bonus;
-	const bool bEnchant = BSForgeOrder::ReadEnchant(Action, Item, Bonus);
-	EBSForgeRefusal Reason = bEnchant ? Forge.EnchantBuyRefusal(Item, Bonus, Access, Items, Stats) : Forge.BuyRefusal(Action, Access, HeroId, Stats);
+	const bool bEnchant = ReadEnchant(Request, Item, Bonus);
+	EBSForgeRefusal Reason = bEnchant ? Forge.EnchantBuyRefusal(Item, Bonus, Access, Items, Stats) : Forge.BuyRefusal(Request, Access, HeroId, Stats);
 	if (Reason != EBSForgeRefusal::None)
 	{
-		return Word(Action, Reason);
+		return Told(Request, Reason);
 	}
-	const TArray<FBSResourceAmount> Price = bEnchant ? Forge.GetConfig().Enchants.Cost : Forge.CostOf(Action);
+	const TArray<FBSResourceAmount> Price = bEnchant ? Forge.GetConfig().Enchants.Cost : Forge.CostOf(Request);
 	// L'argent d'abord : la vraie bourse a le dernier mot, et un refus ne laisse aucune trace
 	if (!Till.Pay(Price))
 	{
-		return Word(Action, EBSForgeRefusal::Cost);
+		return Told(Request, EBSForgeRefusal::Cost);
 	}
 	// Mêmes règles, même copie de bourse qu'à l'instant : cet achat ne peut plus être refusé
-	Reason = bEnchant ? Forge.BuyEnchant(Item, Bonus, Access, Items, Stats) : Forge.Buy(Action, Access, HeroId, Stats);
-	FBSForgeAnswer Out = Word(Action, Reason);
+	Reason = bEnchant ? Forge.BuyEnchant(Item, Bonus, Access, Items, Stats) : Forge.Buy(Request, Access, HeroId, Stats);
+	FBSForgeAnswer Out = Told(Request, Reason);
 	Out.Paid = Price;
 	return Out;
 }
 
-FBSForgeAnswer FBSForgeSession::Word(const FString& Action, EBSForgeRefusal Reason) const
+FBSForgeAnswer FBSForgeSession::Told(const FString& Request, EBSForgeRefusal Reason) const
 {
 	FString Item;
 	FString Bonus;
-	const bool bEnchant = BSForgeOrder::ReadEnchant(Action, Item, Bonus);
+	const bool bEnchant = ReadEnchant(Request, Item, Bonus);
 	FBSForgeAnswer Out;
 	Out.Reason = Reason;
 	Out.bOk = Reason == EBSForgeRefusal::None;
-	if (!Out.bOk) { Out.Text = RefusalOf(Reason, bEnchant ? Forge.GetConfig().Enchants.Cost : Forge.CostOf(Action)); }
-	else if (bEnchant) { Out.Text = Data.Texts.Get(TEXT("forge.enchanted")); }
-	else { Out.Text = Data.Texts.Get(Forge.GetConfig().FindMutation(Action) != nullptr ? TEXT("forge.mutated") : TEXT("forge.bought")); }
+	if (Out.bOk)
+	{
+		const bool bMutation = Forge.GetConfig().FindMutation(Request) != nullptr;
+		Out.Text = Data.Texts.Get(bEnchant ? TEXT("forge.enchanted") : bMutation ? TEXT("forge.mutated") : TEXT("forge.bought"));
+	}
+	else
+	{
+		Out.Text = RefusalOf(Reason, bEnchant ? Forge.GetConfig().Enchants.Cost : Forge.CostOf(Request));
+	}
 	return Out;
 }
 

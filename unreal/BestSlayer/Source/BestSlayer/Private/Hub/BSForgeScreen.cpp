@@ -1,5 +1,7 @@
 #include "Hub/BSForgeScreen.h"
 
+#include "Hub/BSForgeSession.h"
+
 #include "UI/Menus/BSMenuDraw.h"
 
 namespace BSForgeScreenDetail
@@ -244,7 +246,7 @@ void FBSForgeScreen::Answer(const FString& Text, bool bOk, const FString& Order)
 	const FBSForgeSheetRow* Row = SelectedRow();
 	FString Item;
 	FString Struck = Order;
-	BSForgeOrder::ReadEnchant(Order, Item, Struck);
+	FBSForgeSession::ReadEnchant(Order, Item, Struck);
 	for (const FBSForgeSheetRow& R : Rows())
 	{
 		if (!Struck.IsEmpty() && R.Action == Struck) { Row = &R; }
@@ -322,7 +324,7 @@ void FBSForgeScreen::Pay()
 		Answer(Why, false);
 		return;
 	}
-	Emit(TEXT("forge_buy"), Row->Kind == EBSForgeRowKind::Enchant ? BSForgeOrder::Enchant(ShownItem()->Id, Row->Action) : Row->Action);
+	Emit(TEXT("forge_buy"), Row->Kind == EBSForgeRowKind::Enchant ? ShownItem()->Id + TEXT("|") + Row->Action : Row->Action);
 }
 
 void FBSForgeScreen::Rebuild()

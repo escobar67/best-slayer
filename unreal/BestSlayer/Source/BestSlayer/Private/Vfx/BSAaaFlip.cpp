@@ -275,6 +275,7 @@ bool FBSAaaFlipConfig::Load(const FBSFlatJson& Feedback, const FBSFlatJson& Aaa,
 	OrbCore = ReadLayer(Core, *this, Root.Str(TEXT("orb.sheet"), TEXT("")));
 	const FBlock Trail{Feedback, TEXT("flipbooks.orb.trail."), OutErrors};
 	OrbTrail = ReadLayer(Trail, *this, Root.Str(TEXT("orb.trail_sheet"), TEXT("")));
+	if (Sheets.IsEmpty()) { bEnabled = false; } // feedback.json absent : les effets citent des planches qui n'existent pas
 	return OutErrors.Num() == Before;
 }
 
@@ -362,6 +363,8 @@ int32 FBSAaaFlip::Play(const FString& Effect, const FVector& At, const FVector& 
 		return 0;
 	}
 	const FVector Flat = BSVfxMath::Flat(Dir);
+	const bool bHit = Effect.StartsWith(TEXT("hit_"));
+	const float Part = bHit ? HitShare.Take(At) : 1.f;
 	int32 Total = 0;
 	for (const FBSAaaLayer& L : E->Layers)
 	{
@@ -374,6 +377,9 @@ int32 FBSAaaFlip::Play(const FString& Effect, const FVector& At, const FVector& 
 		for (int32 I = 0; I < Count; ++I)
 		{
 			Born(L, At, Flat, Color, SizeMult, E->bHeroCover);
+			FParticle& P = Particles[Particles.Num() - 1];
+			P.bYields = bHit;
+			P.Energy *= Part;
 		}
 		Total += Count;
 	}
@@ -448,6 +454,7 @@ void FBSAaaFlip::SetFrozen(bool bOn)
 
 void FBSAaaFlip::Step(float Dt)
 {
+	HitShare.Step(Dt);
 	for (FParticle& P : Particles)
 	{
 		if (bFrozen && !P.bFree)
@@ -475,6 +482,7 @@ void FBSAaaFlip::Clear()
 {
 	Particles.Reset();
 	Orbs.Reset();
+	HitShare.Reset();
 	bFrozen = false;
 }
 
@@ -532,7 +540,7 @@ void FBSAaaFlip::Emit(const FParticle& P, const FBSAaaView& View, const FVector*
 	const float Frame = (T * Sheet.Loops - static_cast<float>(FMath::FloorToInt(T * Sheet.Loops))) * 63.f;
 	Data.Frame = FVector2D(Frame, P.UnderEnergy * (1.f - BSVfxMath::SmoothStep(0.f, FMath::Max(P.UnderUntil, 0.01f), T)));
 	Data.Look = FVector2D(P.Cold, P.CoreWhite);
-	Data.Fade = FVector2D(FMath::Lerp(P.Erode0, P.Erode1, BSVfxMath::SmoothStep(0.2f, 1.f, T)), P.Energy);
+	Data.Fade = FVector2D(FMath::Lerp(P.Erode0, P.Erode1, BSVfxMath::SmoothStep(0.2f, 1.f, T)), P.Energy * (P.bYields ? FBSVfxFoeBlow::Left(FoeBlows, P.Pos) : 1.f));
 	Out.Quad(P.Pos - X + Y, P.Pos + X + Y, P.Pos + X - Y, P.Pos - X - Y, Data);
 }
 

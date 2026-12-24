@@ -3,6 +3,11 @@
 #include "HAL/IConsoleManager.h"
 #if PLATFORM_WINDOWS
 #include "Windows/WindowsHWrapper.h"
+// Compilation unity : ces macros de Windows renommeraient nos méthodes dans les .cpp qui suivent
+#undef GetMessage
+#undef LoadImage
+#undef PlaySound
+#undef GetCurrentTime
 #endif
 
 namespace BSKeyboardLayoutDetail
