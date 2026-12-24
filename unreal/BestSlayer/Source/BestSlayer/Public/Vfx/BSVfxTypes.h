@@ -24,6 +24,8 @@ namespace BSVfxMath
 	BESTSLAYER_API FLinearColor WithAlpha(const FLinearColor& C, float A);
 	/** Direction à plat, unitaire ; Fallback si Dir est vertical ou nul. */
 	BESTSLAYER_API FVector Flat(const FVector& Dir, const FVector& Fallback = FVector(1, 0, 0));
+	/** Distance à plat (cm) d'un point à un cône posé en Feet, tourné vers Fwd ; 0 dedans. HalfDeg 180 : disque. */
+	BESTSLAYER_API float ConeGap(const FVector& Feet, const FVector& Fwd, float ReachCm, float HalfDeg, const FVector& Point);
 	/** Dir tournée de Deg degrés autour de la verticale. */
 	BESTSLAYER_API FVector Yaw(const FVector& Dir, float Deg);
 	/** Deux axes unitaires perpendiculaires à Axis (unitaire). */

@@ -137,6 +137,16 @@ struct BESTSLAYER_API FBSVfxSpike
 	int32 Seed = 0;
 };
 
+/** Limite au sol d'un coup : aucune pierre posée pendant qu'elle vaut n'en sort de plus de 15 cm, pointe comprise. ReachCm nul : aucune limite. */
+struct BESTSLAYER_API FBSVfxFence
+{
+	FVector Feet = FVector::ZeroVector;
+	FVector Fwd = FVector(1, 0, 0);
+	float ReachCm = 0.f;
+	/** Demi-ouverture ; 180 = disque. */
+	float HalfDeg = 180.f;
+};
+
 /** Lumière brève (énergie Godot ; l'acteur la convertit en candelas). */
 struct BESTSLAYER_API FBSVfxLight
 {
@@ -486,6 +496,10 @@ public:
 	float RequestFlash() { return TakeFlash(); }
 	/** Vrai pendant qu'un coup ennemi pose ses pierres (FBSVfxFoeStones). */
 	bool bFoeStones = false;
+	/** Limite du coup en train de poser ses pierres (FBSVfxKeepIn). */
+	FBSVfxFence Fence;
+	/** Redresse puis rentre une pierre dans la limite en cours. Add le fait seul ; à appeler avant de poser une arête sur la pierre. */
+	void Fit(FBSVfxSpike& Stone) const;
 
 private:
 	float TakeFlash();
@@ -520,10 +534,10 @@ private:
 	void BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildBlade(const FBSVfxBlade& B, bool bHeld, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMesh& Glow) const;
-	void BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
+	void BuildSpike(const FBSVfxSpike& S, const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
 	/** Nappe d'une coulée (zone en couloir avec FlowS) : fond sombre et fonte vive. */
 	void BuildMelt(const FBSVfxZone& Z, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
-	void BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
+	void BuildWave(const FBSVfxWave& W, const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
 	void BuildTrail(const FBSVfxTrail& T, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildWisp(const FBSVfxWisp& W, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildPips(const FBSVfxPips& P, const FVector& Camera, FBSVfxMesh& Glow) const;
@@ -547,6 +561,25 @@ private:
 	TArray<FBSVfxWisp> Wisps;
 	TArray<FBSVfxPips> Pips;
 	int32 Serial = 0;
+};
+
+/** Le temps d'une recette, les pierres restent dans la forme qui frappe. */
+struct FBSVfxKeepIn
+{
+	FBSVfxKeepIn(FBSVfxSim& InSim, const FVector& Feet, const FVector& Fwd, float ReachCm, float HalfDeg) : Sim(InSim), Before(InSim.Fence)
+	{
+		Sim.Fence.Feet = Feet;
+		Sim.Fence.Fwd = Fwd;
+		Sim.Fence.ReachCm = ReachCm;
+		Sim.Fence.HalfDeg = HalfDeg;
+	}
+	~FBSVfxKeepIn() { Sim.Fence = Before; }
+	FBSVfxKeepIn(const FBSVfxKeepIn&) = delete;
+	FBSVfxKeepIn& operator=(const FBSVfxKeepIn&) = delete;
+
+private:
+	FBSVfxSim& Sim;
+	FBSVfxFence Before;
 };
 
 /** Le temps d'une recette ennemie, toutes les pierres posées portent la marque bFoe. */

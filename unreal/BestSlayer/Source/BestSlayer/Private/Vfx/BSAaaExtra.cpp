@@ -434,7 +434,7 @@ void BSAaaRecipes::ScrapBreak(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVe
 void BSAaaRecipes::MagnetLines(FBSVfxMesh& Glow, FBSVfxMesh& Solid, const FBSAaaView& View, const FVector& Core, const FVector& Cube, float TimeS, float EnergyRef)
 {
 	// Limaille : copeaux d'acier sombre orientés sur le champ, qui filent vers le noyau ; seule leur tranche rougeoie en arrivant. Aucun ruban lisse
-	const FLinearColor Steel(0.05f, 0.045f, 0.045f), Lit(0.15f, 0.13f, 0.125f), Red(1.f, 0.03f, 0.01f);
+	const FLinearColor Steel(0.018f, 0.019f, 0.021f), Lit(0.055f, 0.058f, 0.064f), Red(1.f, 0.03f, 0.01f);
 	const FVector2D Sharp(0.0, -1.0);
 	const FVector Way = Core - Cube;
 	const FVector D = Way.GetSafeNormal();
@@ -459,7 +459,7 @@ void BSAaaRecipes::MagnetLines(FBSVfxMesh& Glow, FBSVfxMesh& Solid, const FBSAaa
 		// Le copeau est de l'acier opaque : additif, il rosissait sur le sol gris
 		Solid.Tri(Nose, Rim, Tail, Lit, Lit, Steel, Sharp, Sharp, Sharp);
 		Solid.Tri(Nose, Tail, Dull, Steel, Steel, Steel, Sharp, Sharp, Sharp);
-		const float Hot = BSVfxMath::SmoothStep(0.55f, 1.f, T);
+		const float Hot = BSVfxMath::SmoothStep(0.8f, 1.f, T); // le dernier cinquième de la course, près du noyau
 		if (Hot > 0.02f)
 		{
 			const FLinearColor Edge = Ink(Red, 2.2f * Hot), Out0 = Ink(Red, 0.f);
