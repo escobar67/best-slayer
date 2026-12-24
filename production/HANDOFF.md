@@ -120,7 +120,7 @@
   acteur `ABSAaaWorld`) : planches animées, déformation de l'air, laser et bile de la Mère-Crachat, crochet et cœur ouvert du
   Recycleur, zones de danger, coups et morts par matière, choc au mur, silhouette du héros derrière un obstacle, contour, auras,
   coup de lentille d'ultime, arrivées des héros. Réglages : `unreal/BestSlayer/Data/vfx_aaa.json`. Matériaux :
-  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-84 : `unreal/DECISIONS.md`, section 7.
+  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-91 : `unreal/DECISIONS.md`, section 7.
   Relecteurs neufs : 6, 6,5, 6,7, 6, 7, 7,1, puis quatre fois 7,4/10 (plafond des aperçus hors moteur), remarques corrigées après chaque tour ; retours du contrôle qualité (V04 à V39) repris.
   Faille de partie (E19) : vraie déchirure violette (`Vfx/BSAaaRift`) à la place des deux sphères.
   **Jamais compilé avec MSVC ni vu en jeu.** **Attend le PC** : sens des décalques de zone, mode de réfraction, place du

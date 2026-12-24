@@ -822,22 +822,66 @@ BS_TEST(FBSVfxFarStonesTest, "BestSlayer.Vfx.Sim.FarStonesAreLight")
 	// V63 : de loin, mêmes pierres et même hauteur, mais presque deux fois moins de triangles
 	FBSVfxConfig C;
 	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
-	FBSVfxSim S = BSVfxTestKit::Sim(C);
-	BSVfxRecipes::BrecheWave(S, C, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 500.f, 0.35f, 1.f);
-	S.Step(0.3f);
-	const auto Look = [&](const FVector& Eye, double& Top)
+	const FVector NearEye(-100, 0, 100), FarEye(-6000, 0, 1500);
+	// Mêmes pierres, nées sous un œil donné puis regardées depuis un autre
+	const auto Look = [&](const FVector& Born, const FVector& Eye, double& Top)
 	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
 		FBSVfxMesh Glow, Dust, Solid;
+		S.Build(Born, Glow, Dust, Solid);
+		BSVfxRecipes::BrecheWave(S, C, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 500.f, 0.35f, 1.f);
+		S.Step(0.3f);
 		S.Build(Eye, Glow, Dust, Solid);
 		Top = 0.0;
 		for (const FVector& V : Solid.Vertices) { Top = FMath::Max(Top, V.Z); }
 		return Solid.Triangles.Num() / 3;
 	};
-	double NearTop = 0.0, FarTop = 0.0;
-	const int32 Near = Look(FVector(-100, 0, 100), NearTop), Far = Look(FVector(-6000, 0, 1500), FarTop);
+	double NearTop = 0.0, FarTop = 0.0, Same = 0.0;
+	const int32 Near = Look(NearEye, NearEye, NearTop), Far = Look(FarEye, FarEye, FarTop);
 	BS_TRUE("Des pierres à mesurer", Near > 300);
 	BS_TRUE("Allégées au loin", static_cast<float>(Far) < static_cast<float>(Near) * 0.72f);
 	BS_NEAR("Même hauteur", static_cast<float>(FarTop), static_cast<float>(NearTop), 0.5f);
+	// V71 : la caméra qui avance ou recule ne change jamais une pierre déjà née
+	BS_EQ("Née près, vue de loin : inchangée", Look(NearEye, FarEye, Same), Near);
+	BS_EQ("Née loin, vue de près : inchangée", Look(FarEye, NearEye, Same), Far);
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxFoeBlowTest, "BestSlayer.Vfx.Sim.FoeBlowStaysOnTop")
+{
+	// V69 : autour du coup du Tank, la lumière du héros baisse ; la sienne ne bouge pas ; une demi-seconde après, tout revient
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	FBSVfxSim S = BSVfxTestKit::Sim(C);
+	BSVfxRecipes::TankSlam(S, C, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 260.f, 40.f);
+	S.Step(0.1f);
+	BS_EQ("Le coup est noté", S.GetFoeBlows().Num(), 1);
+	BS_NEAR("Au cœur du coup", FBSVfxFoeBlow::Left(S.GetFoeBlows(), FVector(130, 0, 100)), 0.3f, 0.01f);
+	BS_NEAR("Loin du coup", FBSVfxFoeBlow::Left(S.GetFoeBlows(), FVector(900, 0, 100)), 1.f, 0.001f);
+	int32 Foes = 0;
+	for (const FBSVfxSpear& One : S.GetSpears()) { Foes += One.bFoe ? 1 : 0; }
+	BS_EQ("Les traits du Tank sont marqués", Foes, S.GetSpears().Num());
+	S.Step(0.6f);
+	BS_EQ("Passé", S.GetFoeBlows().Num(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxShareTest, "BestSlayer.Vfx.Sim.CloseHitsShareLight")
+{
+	FBSVfxShare One;
+	BS_NEAR("Un coup seul est entier", One.Take(BSVfxTestKit::Zero), 1.f, 1e-5f);
+	float Last = 1.f, Sum = 1.f;
+	for (int32 I = 0; I < 9; ++I)
+	{
+		const float Next = One.Take(FVector(12.0 * I, 0, 0));
+		BS_TRUE("Jamais plus fort que le précédent", Next <= Last);
+		Last = Next;
+		Sum += Next;
+	}
+	BS_TRUE("Dix coups ensemble : moins de quatre fois un seul", Sum < 4.f);
+	BS_NEAR("Ailleurs, un coup reste entier", One.Take(FVector(900, 0, 0)), 1.f, 1e-5f);
+	One.Step(0.2f);
+	BS_NEAR("Plus tard aussi", One.Take(BSVfxTestKit::Zero), 1.f, 1e-5f);
 	BS_PASS;
 }
 

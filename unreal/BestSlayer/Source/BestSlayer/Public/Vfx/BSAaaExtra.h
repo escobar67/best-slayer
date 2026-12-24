@@ -36,8 +36,8 @@ namespace BSAaaRecipes
 	BESTSLAYER_API void ChainHeat(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& From, const FVector& To, float SagCm, float TimeS, float Heat, float EnergyRef, bool bCalm = false);
 	/** Tête de la chaîne : fer chauffé à blanc sur ses arêtes, halo rouge. Dir nul : masse à pointes, sinon crochet. */
 	BESTSLAYER_API void HeadHeat(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& At, const FVector& Dir, float SizeCm, float SpinDeg, float Heat, float EnergyRef);
-	/** Couleur des coups d'objet : acier froid, loin des quatre héros et des dangers. */
-	inline FLinearColor ItemSteel() { return FLinearColor(0.42f, 0.47f, 0.54f); }
+	/** Couleur des coups d'objet : acier gris, à peine vert, loin des quatre héros et de la foudre. */
+	inline FLinearColor ItemSteel() { return FLinearColor(0.38f, 0.43f, 0.40f); }
 	/** Crochet à trois dents au bout de la chaîne, tourné vers Dir. */
 	BESTSLAYER_API void Hook(FBSVfxMesh& Solid, const FVector& At, const FVector& Dir, float SizeCm);
 	/** Masse du moulinet au bout de la chaîne. */
