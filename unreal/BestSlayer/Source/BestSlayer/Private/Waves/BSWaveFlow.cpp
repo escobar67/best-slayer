@@ -513,7 +513,7 @@ void FBSWaveFlow::StepSpawning(double Dt, const FBSWaveInput& In, TArray<FBSWave
 		return;
 	}
 	const FBSWaveSpecial* Sp = Tables.FindSpecial(Special);
-	const int32 Cap = BSWaveSchedule::MaxAlive(In.PaceSeconds / 60.0, In.HeroCount, Sp ? Sp->AliveMult : 1.0, Tables);
+	const int32 Cap = BSWaveSchedule::MaxAlive(In.CrowdMinutes >= 0.0 ? In.CrowdMinutes : In.PaceSeconds / 60.0, In.HeroCount, Sp ? Sp->AliveMult : 1.0, Tables);
 	const int32 Room = BSWaveSchedule::FreeRoom(Cap, In.AliveTotal + ArrivedThisStep, GetAnnouncedCount());
 	if (Room <= 0)
 	{

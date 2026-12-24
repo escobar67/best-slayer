@@ -198,6 +198,8 @@ public:
 	// --- Lecture ----------------------------------------------------------------------------------------------------
 	const FBSMatchState& GetState() const { return State; }
 	const FBSWaveFlow& GetFlow() const { return Flow; }
+	/** Avancée de la partie en minutes : l’horloge, ou le numéro de vague pour qui va vite (E2, modes.<m>.wave_minutes). */
+	double ProgressMinutes() const { return BSMatchRules::ProgressMinutes(State.PaceClock(), Flow.GetWave(), State.GetConfig().Mode); }
 	const FBSEventDirector& GetEvents() const { return Events; }
 	const FBSRiftDirector& GetRift() const { return Rift; }
 	const FBSMatchChoice& GetChoice() const { return Choice; }

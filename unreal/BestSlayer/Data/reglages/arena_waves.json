@@ -1,0 +1,10 @@
+{
+	"_doc": "E2 : une partie rapide franchit les vagues avant que l'horloge n'avance. La foule et l'XP suivent donc l'horloge OU les vagues, la plus avancée des deux (wave_minutes : ce que vaut au moins une vague) ; la rage part de l'entrée du boss final, pas de 30:00. Une partie lente (27 min mesurées au bot) ne change pas.",
+	"_nouveau": ["modes.complete.wave_minutes", "modes.complete.rage_after_final"],
+	"modes": {
+		"complete": {
+			"wave_minutes": 1.05,
+			"rage_after_final": 300
+		}
+	}
+}
