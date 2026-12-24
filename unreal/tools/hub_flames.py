@@ -62,10 +62,10 @@ def fire(x, y, t):
     fine = FINE(px * 12.0 + 20, y * 7.0 - 20 * t)
     # Hauteur propre à chaque colonne : trois ou quatre langues, la plus haute au milieu
     crest = 0.66 - 0.80 * np.abs(px) ** 1.8 + 0.72 * big + 0.34 * mid + 0.14 * fine
-    width = 0.80 - 0.34 * y + 0.26 * big + 0.10 * mid
+    width = (0.80 - 0.34 * y + 0.26 * big + 0.10 * mid) * (0.66 + 0.34 * smooth(0.02, 0.34, y))   # pied resserré sur les charbons
     body = (crest - y * 0.86) * 2.3
     side = (width - np.abs(px)) * 2.2
-    foot = (y - 0.02 - 0.20 * px * px - 0.05 * mid) * 3.6   # assise ronde : le lit de braises vu de trois quarts
+    foot = (y - 0.02 - 0.24 * px * px - 0.16 * mid - 0.06 * big) * 2.1   # assise ronde : le lit de braises vu de trois quarts
     depth = np.minimum(np.minimum(body, side), foot)
     mass = smooth(0.0, 0.50, depth)
     core = smooth(0.20, 1.20, np.minimum(body, side * 1.2) + 0.9 * mid + 0.4 * fine - 0.60 * y) * smooth(0.05, 0.9, foot)

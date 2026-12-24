@@ -360,8 +360,8 @@ namespace BSMenuHubLayoutDetail
 				FBSMenuHubLight L;
 				L.At = P;
 				L.R = 1.f;
-				L.G = 0.71f;
-				L.B = 0.46f;
+				L.G = 0.82f; // bougie, pas sodium : plus orange, l'acier passait pour de l'or et le bois pour du saumon
+				L.B = 0.64f;
 				L.Energy = Energy;
 				L.Range = Range;
 				L.bFlicker = true;
@@ -1218,7 +1218,7 @@ void BSMenuHubLayout::BuildTongues(const TArray<FBSMenuHubFire>& Fires, const TA
 		}
 		// Flammèches basses et larges, au ras des braises
 		const float Low = Fire.H * 0.62f;
-		Put(ESheet::Fire, Fire.At - FVector(0, Low * 0.16f, 0), Low, Fire.R * 3.1f, Wrap(Clock * 34.f + 64.f * Chance(N, 36)), 0.42f, 1.f);
+		Put(ESheet::Fire, Fire.At - FVector(0, Low * 0.16f, 0), Low, Fire.R * 2.5f, Wrap(Clock * 34.f + 64.f * Chance(N, 36)), 0.42f, 1.f);
 		Relay(ESheet::Embers, Fire.At + FVector(0, Fire.H * 0.25f, 0), Fire.H * 2.4f, Fire.R * 4.2f, 2.f, 58.f, 2.3f, Chance(N, 37), 1.3f);
 	}
 	for (int32 N = 0; N < Wicks.Num(); ++N)

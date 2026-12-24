@@ -872,9 +872,9 @@ def build_vasque():
         rod(B, [d * 0.235 + Vector((0, 0, 0.808)), d * 0.352 + Vector((0, 0, 0.862)), d * 0.426 + Vector((0, 0, 0.950)), d * 0.448 + Vector((0, 0, 1.025))], [0.010, 0.018, 0.024, 0.012], "h_bronze", sides=10)
     lathe(B, (0, 0, 0.96), [(0.40, 0.05), (0.30, 0.085), (0.12, 0.115), (0.002, 0.12)], "glow", sides=40, wobble=0.05, seed=3)
     rnd = random.Random(9)
-    for i in range(46):
-        a, q = rnd.uniform(0, 6.28), rnd.random() ** 0.55
-        forge.rock(B, rnd.uniform(0.032, 0.062), (math.cos(a) * 0.37 * q, math.sin(a) * 0.37 * q, 1.085 - 0.055 * q * q), "root", seed=i, kind="h_charbon", detail=2, rough=0.45, scale=(1, rnd.uniform(0.7, 1.1), rnd.uniform(0.5, 0.8)))
+    for i in range(120):
+        a, q = rnd.uniform(0, 6.28), rnd.random() ** 0.52
+        forge.rock(B, rnd.uniform(0.022, 0.056), (math.cos(a) * 0.385 * q, math.sin(a) * 0.385 * q, 1.088 - 0.062 * q * q), "root", seed=i, kind="h_charbon", detail=2, rough=0.45, scale=(1, rnd.uniform(0.7, 1.1), rnd.uniform(0.5, 0.8)))
     return B
 
 
@@ -1192,7 +1192,7 @@ def make_static(path):
                 m["emissiveFactor"], m["extensions"] = [0.16, 0.42, 0.50], {}
                 continue
             m["emissiveFactor"] = [1.0, 0.25, 0.010]
-            m["extensions"] = {"KHR_materials_emissive_strength": {"emissiveStrength": 0.95 if bed else 1.0}}
+            m["extensions"] = {"KHR_materials_emissive_strength": {"emissiveStrength": 0.70 if bed else 1.0}}
             m["emissiveTexture"] = {"index": put_image(glb, ember_png(), key + "_braise")}
             # UV refaites à plat, en mètres : 1 carreau de braise = 45 cm (18 cm sur le fer)
             tile = 0.45 if bed else 0.18

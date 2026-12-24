@@ -142,7 +142,8 @@ def planar_uv(p, n):
 
 TONGUE_SHEETS = ["unreal/BestSlayer/Data/hub_textures/flammes/hub_fire", "unreal/BestSlayer/Data/hub_textures/flammes/hub_candle", "assets/vfx/flipbooks/ember_cluster"]
 FIRE_TINT = (1.0, 0.27, 0.035)   # BSMenuHubActor.cpp > FireTint
-LOOK_COLD, LOOK_WHITE, GAIN = 0.45, 0.12, 1.5
+LOOK_COLD, LOOK_WHITE, GAIN = 0.45, 0.12, 1.5   # braises : M_AaaFlipAdd
+COVER, CORE = 0.92, 0.95   # feu : M_AaaFlipFire
 PLACED = {"depart": (0.0, 0.0, 6.0), "mannequin": (-7.3, 0.0, -4.3)}
 
 
@@ -173,7 +174,7 @@ def flash(at):
         n, link = mat.node_tree.nodes, mat.node_tree.links.new
         out = n["Material Output"].inputs[0]
         glow, both = n.new("ShaderNodeEmission"), n.new("ShaderNodeAddShader")
-        glow.inputs[0].default_value, glow.inputs[1].default_value = (1.0, 0.91, 0.62, 1), 0.11
+        glow.inputs[0].default_value, glow.inputs[1].default_value = (1.0, 0.86, 0.74, 1), 0.11
         link(out.links[0].from_socket, both.inputs[0])
         link(glow.outputs[0], both.inputs[1])
         link(both.outputs[0], out)
@@ -228,13 +229,23 @@ def tongue_material(sheet, frame, energy, alpha):
     warm, white = step(0.0, 0.6, heat), m("MULTIPLY", step(0.65, 1.0, heat), LOOK_WHITE)
     color = n.new("ShaderNodeCombineColor")
     for i, c in enumerate(FIRE_TINT):
-        base = m("ADD", c * LOOK_COLD, m("MULTIPLY", warm, c * (1 - LOOK_COLD)))
-        link(m("ADD", m("MULTIPLY", base, m("SUBTRACT", 1.0, white)), white), color.inputs[i])
+        if sheet == 2:
+            base = m("ADD", c * LOOK_COLD, m("MULTIPLY", warm, c * (1 - LOOK_COLD)))
+            link(m("ADD", m("MULTIPLY", base, m("SUBTRACT", 1.0, white)), white), color.inputs[i])
+        else:   # FLIP_FIRE
+            low, c, core = c * (0.62, 0.52, 0.30)[i], c * (1.0, 1.4, 1.0)[i], m("MULTIPLY", step(0.36, 0.95, heat), CORE)
+            base = m("ADD", low, m("MULTIPLY", step(0.0, 0.42, heat), c - low))
+            link(m("ADD", m("MULTIPLY", base, m("SUBTRACT", 1.0, core)), m("MULTIPLY", core, (1.0, 0.62, 0.17)[i])), color.inputs[i])
     glow, clear, both = n.new("ShaderNodeEmission"), n.new("ShaderNodeBsdfTransparent"), n.new("ShaderNodeAddShader")
     link(color.outputs[0], glow.inputs[0])
     link(m("MULTIPLY", dens, energy * GAIN * alpha), glow.inputs[1])
     link(glow.outputs[0], both.inputs[0])
     link(clear.outputs[0], both.inputs[1])
+    if sheet != 2:
+        left = n.new("ShaderNodeCombineColor")
+        for i in range(3):
+            link(m("SUBTRACT", 1.0, m("MINIMUM", m("MULTIPLY", dens, alpha * energy * COVER), 1.0)), left.inputs[i])
+        link(left.outputs[0], clear.inputs[0])
     link(both.outputs[0], n["Material Output"].inputs[0])
     return mat
 

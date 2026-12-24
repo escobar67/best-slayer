@@ -145,7 +145,7 @@ void ABSMenuHubDummy::BeginPlay()
 	if (UMaterialInterface* Glow = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/BestSlayer/Materials/Play/M_Orb.M_Orb"), nullptr, LOAD_NoWarn | LOAD_Quiet))
 	{
 		FlashGlow = UMaterialInstanceDynamic::Create(Glow, this);
-		FlashGlow->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.91f, 0.62f));
+		FlashGlow->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.86f, 0.74f));
 	}
 	if (Model == nullptr)
 	{
@@ -532,9 +532,12 @@ bool ABSMenuHubActor::RaiseDecor(const TArray<FBSMenuHubFace>& Faces)
 
 bool ABSMenuHubActor::RaiseTongues()
 {
-	UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/BestSlayer/Materials/Vfx/M_AaaFlipAdd.M_AaaFlipAdd"), nullptr, LOAD_NoWarn | LOAD_Quiet);
-	if (Parent == nullptr)
+	// Le feu couvre ce qu'il cache (devant une dalle claire, un feu additif vire au rose) ; les braises ne font qu'éclairer
+	UMaterialInterface* Fire = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/BestSlayer/Materials/Vfx/M_AaaFlipFire.M_AaaFlipFire"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UMaterialInterface* Spark = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/BestSlayer/Materials/Vfx/M_AaaFlipAdd.M_AaaFlipAdd"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (Fire == nullptr || Spark == nullptr)
 	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Hub : flammes simples, matière %s absente (setup_aaa_materials.py)"), Fire == nullptr ? TEXT("M_AaaFlipFire") : TEXT("M_AaaFlipAdd"));
 		return false;
 	}
 	const TCHAR* const Sheets[] = {TEXT("hub_fire"), TEXT("hub_candle"), TEXT("ember_cluster")};
@@ -543,9 +546,10 @@ bool ABSMenuHubActor::RaiseTongues()
 	for (const TCHAR* Sheet : Sheets)
 	{
 		UTexture2D* Texture = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/BestSlayer/Vfx/Flipbooks/T_Flip_%s.T_Flip_%s"), Sheet, Sheet), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		UMaterialInstanceDynamic* Look = Texture != nullptr ? UMaterialInstanceDynamic::Create(Parent, this) : nullptr;
+		UMaterialInstanceDynamic* Look = Texture != nullptr ? UMaterialInstanceDynamic::Create(Looks.Num() == static_cast<int32>(FBSMenuHubTongue::ESheet::Embers) ? Spark : Fire, this) : nullptr;
 		if (Look == nullptr)
 		{
+			UE_LOG(LogBestSlayer, Warning, TEXT("Hub : flammes simples, planche T_Flip_%s absente (setup_aaa_materials.py)"), Sheet);
 			return false;
 		}
 		Look->SetTextureParameterValue(TEXT("Sheet"), Texture);
@@ -583,7 +587,7 @@ void ABSMenuHubActor::TickTongues()
 		FBSAaaQuads::FCorner Data;
 		Data.Color = FLinearColor(BSMenuHubActorDetail::FireTint.R, BSMenuHubActorDetail::FireTint.G, BSMenuHubActorDetail::FireTint.B, T.Alpha);
 		Data.Frame = FVector2D(T.Frame, 0.0);
-		Data.Look = FVector2D(0.45, 0.12);
+		Data.Look = T.Sheet == FBSMenuHubTongue::ESheet::Embers ? FVector2D(0.45, 0.12) : FVector2D(0.92, 0.95); // braises : froid, blanc ; feu : couverture, cœur
 		Data.Fade = FVector2D(0.0, T.Energy);
 		Quads[static_cast<int32>(T.Sheet)].Quad(Low + Up - Side, Low + Up + Side, Low + Side, Low - Side, Data);
 	}

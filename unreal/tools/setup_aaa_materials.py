@@ -7,6 +7,7 @@
    A densité) sous /Game/BestSlayer/Vfx/Flipbooks/T_Flip_<nom>, en linéaire.
 2. Crée sous /Game/BestSlayer/Materials/Vfx/ (chemins lus par Private/Vfx/BSAaa*.cpp) :
    - M_AaaFlipAdd, M_AaaFlipMix : planches additives et éclairées (fx_flipbook.gdshader).
+  - M_AaaFlipFire : feu posé vu de près (vasques, foyer, bougies du hub), lumière et couverture.
    - M_AaaBeam : une gaine du laser de la Mère-Crachat (gaine érodée, stries, anneaux qui filent, fumerolles).
    - M_AaaAir : onde d'air, elle déforme l'image derrière elle ; un voile de poussière, aucun trait.
    - M_AaaPunch : coup de poing à l'écran de l'ultime de Sévère (post-traitement).
@@ -94,6 +95,16 @@ col = lerp(col, float3(1.0, 1.0, 1.0), smoothstep(0.65, 1.0, heat) * Look.y);
 """
 FLIP_ADD = FLIP_LOOK + r"""
 return col * (Fade.y * Gain * dens * Alpha * Soft);
+"""
+# Feu posé : bord orange sombre, corps à la teinte, cœur jaune chaud. Couvre ce qu'il cache : du feu seulement additif
+# vire au rose devant une pierre claire.
+FLIP_FIRE = FLIP_LOOK + r"""
+float3 fire = lerp(Tint * float3(0.62, 0.52, 0.30), Tint * float3(1.0, 1.4, 1.0), smoothstep(0.0, 0.42, heat));
+fire = lerp(fire, float3(1.0, 0.62, 0.17), smoothstep(0.36, 0.95, heat) * Look.y);
+return fire * (Fade.y * Gain * dens * Alpha * Soft);
+"""
+FLIP_FIRE_COVER = FLIP_LOOK + r"""
+return saturate(dens * Alpha * Soft * Fade.y * Look.x);
 """
 FLIP_MIX_COLOR = FLIP_LOOK + r"""
 return col;
@@ -401,6 +412,17 @@ def flip_add():
     finish(mat)
 
 
+def flip_fire():
+    mat = fresh_material("M_AaaFlipFire")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ALPHA_COMPOSITE)   # lumière + fond × (1 − couverture)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    ins, _ = sheet_inputs(mat, scalars(mat, [("Gain", 1.5)]) + [("Soft", soft_edge(mat, 12.0, -1150, 800), "")])
+    link(custom(mat, "Feu posé : lumière", FLIP_FIRE, ins, F3, -600, 0), "", MP.MP_EMISSIVE_COLOR, "M_AaaFlipFire > lumière")
+    link(custom(mat, "Feu posé : couverture", FLIP_FIRE_COVER, ins, F1, -600, 200), "", MP.MP_OPACITY, "M_AaaFlipFire > couverture")
+    finish(mat)
+
+
 def flip_mix():
     mat = fresh_material("M_AaaFlipMix")
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
@@ -589,7 +611,7 @@ def main():
     for folder in (ROOT, SHEETS):
         if not eal.does_directory_exist(folder):
             eal.make_directory(folder)
-    for step in (import_sheets, flip_add, flip_mix, beam, air, punch, hit_rim, aura, hero_outline, fade):
+    for step in (import_sheets, flip_add, flip_fire, flip_mix, beam, air, punch, hit_rim, aura, hero_outline, fade):
         try:
             step()
         except Exception as exc:  # noqa: BLE001 — le rapport garde l'erreur, les autres se font quand même

@@ -250,7 +250,8 @@ bool FBSForgeSession::ReadEnchant(const FString& Request, FString& OutItem, FStr
 
 FBSForgeAnswer FBSForgeSession::Ask(const FString& Request, const FBSForgeAccess& Access, FBSHeroStats& Stats, IBSForgeTill& Till)
 {
-	Mirror.Restore(Till.Held().Snapshot());
+	const auto Before = Till.Held().Snapshot();
+	Mirror.Restore(Before);
 	FString Item;
 	FString Bonus;
 	const bool bEnchant = ReadEnchant(Request, Item, Bonus);
@@ -265,7 +266,9 @@ FBSForgeAnswer FBSForgeSession::Ask(const FString& Request, const FBSForgeAccess
 	{
 		return Told(Request, EBSForgeRefusal::Cost);
 	}
-	// Mêmes règles, même copie de bourse qu'à l'instant : cet achat ne peut plus être refusé
+	// Mêmes règles, même copie de bourse qu'à l'instant : cet achat ne peut plus être refusé. La copie est reposée, car un
+	// écran prévenu du paiement a pu redemander la page, et Build recopie la bourse déjà débitée
+	Mirror.Restore(Before);
 	Reason = bEnchant ? Forge.BuyEnchant(Item, Bonus, Access, Items, Stats) : Forge.Buy(Request, Access, HeroId, Stats);
 	FBSForgeAnswer Out = Told(Request, Reason);
 	Out.Paid = Price;

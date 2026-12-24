@@ -442,10 +442,14 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 	}
 }
 
+/** Hauteur d'une ligne de l'atelier. */
+static constexpr float GoalRowH = 34.f;
+
 FBSMenuRect FBSMenuHubOverlay::WorkshopRect(const IBSMenuCanvas& C) const
 {
-	const float W = 560.f;
-	return FBSMenuRect{C.Width() - W - 48.f, 48.f, W, 92.f + 40.f * static_cast<float>(Workshop.GetGoals().Num()) + (TargetLine().IsEmpty() ? 14.f : 58.f)};
+	// Compact et haut : la lame du héros, tenue à droite de l'image, reste dégagée
+	const float W = 500.f;
+	return FBSMenuRect{C.Width() - W - 40.f, 32.f, W, 92.f + GoalRowH * static_cast<float>(Workshop.GetGoals().Num()) + (TargetLine().IsEmpty() ? 14.f : 58.f)};
 }
 
 void FBSMenuHubOverlay::PaintWorkshop(IBSMenuCanvas& C) const
@@ -470,15 +474,15 @@ void FBSMenuHubOverlay::PaintWorkshop(IBSMenuCanvas& C) const
 	for (int32 I = 0; I < Goals.Num(); ++I)
 	{
 		const FBSMenuWorkshop::FGoal& G = Goals[I];
-		const float Y = R.Y + 84.f + 40.f * static_cast<float>(I);
+		const float Y = R.Y + 82.f + GoalRowH * static_cast<float>(I);
 		const float Flash = Env.bReduceMotion ? 0.f : FMath::Clamp(1.f - (Time - G.DoneAt) / 0.7f, 0.f, 1.f);
 		if (G.bDone && Flash > 0.f)
 		{
-			C.Gradient({R.X + 3.f, Y, W - 3.f, 38.f}, true, {{0.f, SteelLight.WithA(0.4f * Flash)}, {1.f, SteelLight.WithA(0.f)}});
+			C.Gradient({R.X + 3.f, Y, W - 3.f, GoalRowH - 2.f}, true, {{0.f, SteelLight.WithA(0.4f * Flash)}, {1.f, SteelLight.WithA(0.f)}});
 		}
-		C.Text(R.X + 30.f, Y + 27.f, FString(G.bDone ? TEXT("✓") : TEXT("○")), BSMenuDraw::Body(20.f, G.bDone ? SteelLight : Dim));
+		C.Text(R.X + 30.f, Y + 24.f, FString(G.bDone ? TEXT("✓") : TEXT("○")), BSMenuDraw::Body(20.f, G.bDone ? SteelLight : Dim));
 		const FString Goal = BSMenuHub::GoalText(Catalog.T(G.TextKey), AttackKey, JumpKey);
-		C.TextFit(R.X + 62.f, Y + 27.f, W - 88.f, bSameLead ? Goal.Mid(Lead.Len(), Goal.Len() - Lead.Len()) : Goal, BSMenuDraw::Body(20.f, G.bDone ? Dim : Ink), 18.f);
+		C.TextFit(R.X + 62.f, Y + 24.f, W - 88.f, bSameLead ? Goal.Mid(Lead.Len(), Goal.Len() - Lead.Len()) : Goal, BSMenuDraw::Body(20.f, G.bDone ? Dim : Ink), 18.f);
 	}
 	// La mesure du mannequin se lit ici : rien ne flotte entre le héros et sa cible
 	const FString Measure = TargetLine();

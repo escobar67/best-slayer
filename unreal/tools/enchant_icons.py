@@ -3,7 +3,7 @@
 
     python3 unreal/tools/enchant_icons.py [planche.jpg]
 
-Les dégâts et la vitesse sont modelés (render_enchant_icons.py) ; les autres partent des icônes peintes du jeu (assets/ui),
+Les dégâts, la cadence et la vitesse sont modelés (render_enchant_icons.py) ; les autres partent des icônes peintes du jeu (assets/ui),
 teintes changées, et une paire « critique » montée sur le même anneau de fer (l'œil violet : plus fréquents ; l'éclat
 orange : plus forts). Écrit unreal/BestSlayer/Data/forge/enchant_<id>.png, 256 px.
 Le rouge reste au corps à corps, l'or aux récompenses. Demande numpy et Pillow.
@@ -202,6 +202,65 @@ def star_edge():
     return add_light(im, (halo + glint[..., None] * np.array([0.86, 0.94, 1.0])).astype(np.float32))
 
 
+def turned(im, angle, pivot):
+    """Image tournée autour d'un point (part de l'image), en alpha prémultiplié."""
+    a = im.copy()
+    a[..., :3] *= a[..., 3:]
+    out = np.stack([np.asarray(Image.fromarray(a[..., k]).rotate(angle, Image.BICUBIC, center=(pivot[0] * BIG, pivot[1] * BIG))) for k in range(4)], -1)
+    out = np.clip(out, 0, 1)
+    out[..., :3] /= np.maximum(out[..., 3:], 1e-4)
+    return np.clip(out, 0, 1)
+
+
+def flurry():
+    """Trois coups d'affilée : la même lame à trois instants, et le sillage que sa pointe laisse."""
+    sword = fit(modeled("fil_astre"), 0.86)
+    pivot = (0.24, 0.80)   # le poignet
+    sword = shifted(sword, -0.075, 0.065)
+    x, y, r, ang = polar(centre=pivot)
+    full = turned(sword, -34, pivot)
+    out = np.zeros_like(full)
+    # Sillages : un arc par coup, plein derrière la lame, qui s'effile en remontant
+    turn = np.degrees(-ang)   # 0 à droite, 90 en haut
+    for k, (lead, power) in enumerate(((66, 0.42), (39, 0.66), (12, 1.0))):
+        behind = (turn - lead) / 25.0
+        run = np.clip(behind, 0, 1)
+        on = smooth(behind, -0.03, 0.03) * (1 - run) ** 1.3
+        band = smooth(r, 0.36 + 0.16 * run, 0.56 + 0.03 * run) * smooth(r, 0.685, 0.665 - 0.02 * run)
+        rim = np.exp(-((r - 0.665 + 0.015 * run) / 0.009) ** 2)
+        light = power * on * (1.1 * band ** 2 + 1.3 * rim)
+        out = add_light(out, (light[..., None] * np.array([0.42, 0.80, 0.98])).astype(np.float32))
+        if k < 2:
+            ghost = turned(sword, lead - 46, pivot)
+            tone = (0.25 + 0.75 * ghost[..., :3].mean(-1, keepdims=True)) * np.array([0.50, 0.82, 1.0])
+            ghost = np.concatenate([tone, ghost[..., 3:] * (0.30 if k == 0 else 0.52)], -1).astype(np.float32)
+            out = over(ghost, out)
+    halo = blur(full[..., 3].astype(np.float32), 18)[..., None] * np.array([0.08, 0.16, 0.24], np.float32)
+    return over(full, add_light(out, halo))
+
+
+def dial():
+    """Cadran de recharge : la part pleine avance avec l'aiguille ; ni éclair ni bleu de foudre."""
+    im = load("cards/emblem_recharge.png")
+    x, y, r, ang = polar()
+    h, s, v = hsv(im[..., :3])
+    lit = blur((smooth(s, 0.22, 0.42) * im[..., 3]).astype(np.float32), 1.2)
+    wedge = smooth(x, 0.004, 0.012) * smooth(-y, 0.004, 0.012) * smooth(r, 0.418, 0.408)
+    hand = (1 - smooth(s, 0.16, 0.34)) * im[..., 3] * smooth(np.abs(x + y), 0.062, 0.045) * smooth(r, 0.45, 0.44)   # l'aiguille d'acier, sur la diagonale
+    hub = smooth(r, 0.098, 0.088)
+    keep = np.clip(hand + hub, 0, 1)
+    out = im.copy()
+    out[..., :3] = out[..., :3] * (1 - lit)[..., None] + (v * lit * 0.8)[..., None] * np.array([0.62, 0.72, 0.74])
+    out[..., 3] *= 1 - smooth(x, 0.0, 0.01) * smooth(-y, 0.0, 0.01) * (1 - keep)
+    glow = (0.30 + 0.70 * smooth(r, 0.10, 0.41)) * (0.80 + 0.35 * noise(r.shape, 40, 31))
+    edge = np.exp(-((r - 0.405) / 0.007) ** 2) + np.exp(-((x - 0.008) / 0.006) ** 2) + np.exp(-((y + 0.008) / 0.006) ** 2)
+    face = np.zeros_like(im)
+    face[..., :3] = np.clip(np.array([0.03, 0.50, 0.58]) * glow[..., None] + np.clip(edge, 0, 1)[..., None] * np.array([0.60, 0.95, 0.95]), 0, 1)
+    face[..., 3] = wedge
+    halo = blur(wedge.astype(np.float32), 16)[..., None] * np.array([0.02, 0.26, 0.30], np.float32)
+    return add_light(over(out, face), halo * (1 - keep)[..., None])
+
+
 def quicksilver():
     """Grève ailée lancée vers la gauche : filets d'argent derrière elle."""
     im = modeled("vif_argent")
@@ -217,20 +276,19 @@ def quicksilver():
     return add_light(im, (halo + trail[..., None] * np.array([0.80, 0.88, 0.98])).astype(np.float32))
 
 
-BLUE = ((0.01, 0.03, 0.14), (0.12, 0.42, 1.0), (0.86, 0.95, 1.0))
 CYAN = ((0.0, 0.07, 0.10), (0.05, 0.68, 0.82), (0.88, 1.0, 1.0))
 SAP = ((0.0, 0.09, 0.07), (0.05, 0.72, 0.50), (0.86, 1.0, 0.93))
 RUST = ((0.10, 0.05, 0.02), (0.60, 0.33, 0.16), (1.0, 0.88, 0.72))
 
 ICONS = {
     "fil_astre": star_edge,
-    "foudre": lambda: recolor(load("cards/emblem_cadence.png"), BLUE, sat=(0.24, 0.42), gain=1.05, pale=0.75),
+    "foudre": flurry,
     "vif_argent": quicksilver,
     "oeil_faille": eye,
     "braise": blast,
     "acier_rouille": lambda: recolor(load("cards/emblem_armure.png"), RUST, sat=(0.3, 0.5), gain=1.0),
     "seve_vive": lambda: recolor(load("cards/emblem_vitalite.png"), SAP, sat=(0.42, 0.62), gain=1.0, pale=0.8),
-    "echo": lambda: recolor(load("v3/icon_demain_9_ult.png"), CYAN, sat=(0.2, 0.4), gain=1.1),
+    "echo": dial,
     "dash_vif": lambda: recolor(load("v3/icon_dash.png"), CYAN, sat=(0.2, 0.4), gain=1.15),
     "competence_forte": lambda: load("cards/emblem_canalisation.png"),
 }

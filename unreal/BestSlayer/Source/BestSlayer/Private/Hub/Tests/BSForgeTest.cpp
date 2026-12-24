@@ -316,6 +316,33 @@ BS_TEST(FBSForgePayFirstTest, "BestSlayer.Forge.PaiementRefuse")
 	BS_PASS;
 }
 
+BS_TEST(FBSForgeRepaintTest, "BestSlayer.Forge.PageRelueEnPayant")
+{
+	// Un écran prévenu du paiement redemande la page avant que le rang soit posé : l'achat payé doit quand même aboutir
+	struct FNosyTill : FTestTill
+	{
+		FForgeRun& Run;
+		explicit FNosyTill(FForgeRun& In) : FTestTill(In.Purse), Run(In) {}
+		virtual bool Pay(const TArray<FBSResourceAmount>& Price) override
+		{
+			const bool bPaid = FTestTill::Pay(Price);
+			Run.Build();
+			return bPaid;
+		}
+	};
+	FForgeRun R(TEXT("fantassin"));
+	R.Give(500, 9, 2, 4);
+	const FString Track = R.Build().Rows[0].Action;
+	int32 Cost = 0;
+	for (const FBSForgeCost& C : R.Build().Rows[0].Cost) { Cost = Cost == 0 ? C.Need : Cost; }
+	R.Purse.Spend({{TEXT("gold"), 500 - Cost}}); // juste de quoi payer une fois
+	FNosyTill Till(R);
+	BS_TRUE("achat payé et posé", R.Session.Ask(Track, R.Access, R.Stats, Till).bOk);
+	BS_EQ("rang monté", R.Build().WeaponRank, 1);
+	BS_EQ("payé une fois", R.Purse.Amount(TEXT("gold")), 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSForgeRequestTest, "BestSlayer.Forge.Demandes")
 {
 	FString Item;
