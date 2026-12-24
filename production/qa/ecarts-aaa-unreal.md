@@ -101,6 +101,7 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Vagues, événements, déroulé, `6183ff77` | **fidèle** | E86, V84, E87, E88 |
 | Objets, cartes, or, forge, `6183ff77` | **fidèle** | 90 objets branchés ; H63, V85, U79 |
 | Arènes, hub, tutoriel, entraînement, `6183ff77` | **fidèle** | T11, R66, S42, puis R67, R68, T12, T13 |
+| Interface, sauvegarde, réglages, `6183ff77` | **fidèle dans l’ensemble** | U80 (faux objectifs) d’abord ; U86, U87, U88, U89, U96 ; onze autres petits manques |
 | Fonderie, `287945f9` (PR 544) | **7** | R48, R49, R50, R52, R53 tenus, fusion conseillée |
 
 **Tour 15, 2026-12-24** (`unreal-aaa-2026-12-24-tour15/`) :
@@ -268,6 +269,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [S08](unreal-aaa-2026-12-22/7-sons.md) | La musique ne monte jamais en intensité | Son | certain |  | ouvert, relu (886bfaeb) |
 | [U75](unreal-aaa-2026-12-24-tour15/3-coop.md) | Coop : allié à terre introuvable de loin | Réseau et coop | certain |  | ouvert |
 | [U78](unreal-aaa-2026-12-24-tour16/3-fantassin.md) | Le mode daltonien ne change rien dans l'arène | Effets | certain |  | ouvert |
+| [U80](unreal-aaa-2026-12-24-tour16/8-interface.md) | Records annonce de faux objectifs | Sauvegarde et réglages | certain |  | ouvert |
 | [B09](unreal-aaa-2026-12-22/4-boss.md) (= V18) | Boss recouvert d'un aplat orange pendant ses préparations | Intégration | certain |  | à revoir en jeu |
 | [B20](unreal-aaa-2026-12-22/4-boss.md) | Fin de victoire mal cadrée | Intégration | certain |  | à revoir en jeu |
 | [C10](unreal-aaa-2026-12-22/2-combat.md) (= B08) | Tête du boss hors cadre ou cachée par sa barre de vie au corps à corps | Intégration | certain |  | à revoir en jeu |
@@ -404,6 +406,16 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U53](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Étiquettes du hub entassées devant le mannequin | Hub et forge | probable |  | ouvert |
 | [U76](unreal-aaa-2026-12-24-tour15/3-coop.md) | Coop : allié hors écran sans repère | Réseau et coop | certain |  | ouvert |
 | [U77](unreal-aaa-2026-12-24-tour15/5-pvp.md) | Débordement : contour adverse trop proche de l'orange du feu | PvP | probable |  | ouvert |
+| [U81](unreal-aaa-2026-12-24-tour16/8-interface.md) | Signal d'équipe introuvable dans Commandes | Sauvegarde et réglages | certain |  | ouvert |
+| [U82](unreal-aaa-2026-12-24-tour16/8-interface.md) | Titre de profil impossible à équiper | Sauvegarde et réglages | certain |  | ouvert |
+| [U83](unreal-aaa-2026-12-24-tour16/8-interface.md) | Records sans la moitié des statistiques | Sauvegarde et réglages | certain |  | ouvert |
+| [U84](unreal-aaa-2026-12-24-tour16/8-interface.md) | Pas de bouton « Signaler un bug » | Interface | certain |  | ouvert |
+| [U85](unreal-aaa-2026-12-24-tour16/8-interface.md) | Aide des touches absente des premières parties | Interface | certain |  | ouvert |
+| [U86](unreal-aaa-2026-12-24-tour16/8-interface.md) | Échap ne fait rien devant les cartes | Interface | certain |  | ouvert |
+| [U87](unreal-aaa-2026-12-24-tour16/8-interface.md) | Temps restant de la vague et nom de la vague spéciale jamais affichés | Interface | certain |  | ouvert |
+| [U88](unreal-aaa-2026-12-24-tour16/8-interface.md) | Portes de la vague suivante sans repère hors écran | Interface | certain |  | ouvert |
+| [U89](unreal-aaa-2026-12-24-tour16/8-interface.md) | Lire l'étal du marchand n'arrête plus la partie | Interface | certain |  | ouvert |
+| [U96](unreal-aaa-2026-12-24-tour16/8-interface.md) | Les crédits Unreal annoncent « Godot Engine » | Interface | certain |  | ouvert |
 | [V28](unreal-aaa-2026-12-23-tour7/5-effets.md) | Un coup paré montre aussi une blessure | Effets | certain |  | partiel : deux fuites (V37) (5a08bca6) |
 | [V30](unreal-aaa-2026-12-23-tour7/5-effets.md) | Zones de danger aux contours encore circulaires | Effets | certain |  | partiel : ni plein ni plat, couronne encore très remplie juste avant le coup (8750e1af) |
 | [V63](unreal-aaa-2026-12-23-tour12/3-effets.md) | Beaucoup plus de triangles pour les pierres, coût jamais mesuré | Effets | certain |  | partiel : onde de boss 3714 triangles, disque de Brèche 1932 (8750e1af) |
@@ -625,6 +637,12 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U52](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | matin.ps1 ne signale pas l'échec des matières du hub | Hub et forge | certain |  | ouvert |
 | [U73](unreal-aaa-2026-12-24-tour14/1-coop-joueur.md) | Deux cartes portent le même nom, Cour des Astres | Interface | certain |  | ouvert |
 | [U79](unreal-aaa-2026-12-24-tour16/6-objets.md) | Réserve d'offres : la récompense de boss ne passe pas toujours en premier | Intégration | certain |  | ouvert |
+| [U90](unreal-aaa-2026-12-24-tour16/8-interface.md) | Relances restantes invisibles hors des cartes | Interface | certain |  | ouvert |
+| [U91](unreal-aaa-2026-12-24-tour16/8-interface.md) | Offre de boss confondue avec une offre de niveau | Interface | certain |  | ouvert |
+| [U92](unreal-aaa-2026-12-24-tour16/8-interface.md) | Barre de compétences encore visible au K.O. | Interface | certain |  | ouvert |
+| [U93](unreal-aaa-2026-12-24-tour16/8-interface.md) | Étal : remise et rareté non écrites | Interface | certain |  | ouvert |
+| [U94](unreal-aaa-2026-12-24-tour16/8-interface.md) | Fiche du héros : plafond et usage des ressources absents | Interface | certain |  | ouvert |
+| [U95](unreal-aaa-2026-12-24-tour16/8-interface.md) | Données d'équilibrage abîmées : pas d'avis à l'accueil | Interface | probable |  | ouvert |
 | [V80](unreal-aaa-2026-12-24-tour15/5-pvp.md) | Débordement : restes d'attaque du Contremaître à l'écran de fin | PvP | probable |  | ouvert |
 | [V83](unreal-aaa-2026-12-24-tour16/3-fantassin.md) | Le corps du héros ne s'éclaire plus quand il est touché | Effets | certain |  | ouvert |
 | [C08](unreal-aaa-2026-12-22/2-combat.md) | Renvoi d'orbe plus exigeant | Intégration | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
