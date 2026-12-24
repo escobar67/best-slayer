@@ -97,6 +97,7 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Effets, `8750e1af` (PR 540) : foule ; héros ; zones ; boss ; objets | **7 ; 7 ; 6 ; 6,5 ; 7** | V74 à V76 tenus ; V77 à corriger AVANT fusion |
 | Cour des Astres Morts, `a8c27233` (PR 522) : jeu ; décor ; lumière ; lisibilité | **7 ; 7 ; 7 ; 7** | première relecture, fusion conseillée ; maximum sans Unreal |
 | Coop, `4231c867` (PR 541) : invité, sensations ; ce qu'il voit et entend ; HUD et alliés ; règles | **7 ; 6 ; 6,5 ; 7** | E62 à E68, S38 à S41, U66 à U74, V72, V73 tenus, fusion conseillée ; E69, U75 avant d'inviter de vrais joueurs |
+| Fonderie, `a8bcbaf6` (PR 539) : décor ; lumière ; lisibilité ; technique | **7 ; 6,5 ; 6,5 ; 6,5** | R39 à R43, R11, R20 tenus, fusion conseillée ; R53, R50, R49 à reprendre |
 | Cour de jour ; observatoire ; solidité technique | **6 ; 6 ; 6** | E70, R61, R62, R65 à reprendre |
 
 **Tour 14, 2026-12-24** (`unreal-aaa-2026-12-24-tour14/`) :
@@ -245,6 +246,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R04](unreal-aaa-2026-12-22/1-rendu.md) | Pas de lumière rebondie par le décor | Fonderie | probable |  | partiel : réglé, à juger sur PC (aa729757) |
 | [R05](unreal-aaa-2026-12-22/1-rendu.md) | Matériau par défaut à la première attaque du boss | Fonderie | certain |  | ouvert |
 | [R18](unreal-aaa-2026-12-22/1-rendu.md) | Lueurs de rôle absentes | Modèles | certain |  | modèle prêt, attend E20 (d8d5c918) |
+| [R53](unreal-aaa-2026-12-24-tour15/4-fonderie.md) | Débordement : sol du nouveau décor plus petit que la cour (64 m pour 80) | Fonderie | probable |  | ouvert |
 | [S08](unreal-aaa-2026-12-22/7-sons.md) | La musique ne monte jamais en intensité | Son | certain |  | ouvert, relu (886bfaeb) |
 | [U75](unreal-aaa-2026-12-24-tour15/3-coop.md) | Coop : allié à terre introuvable de loin | Réseau et coop | certain |  | ouvert |
 | [V77](unreal-aaa-2026-12-24-tour15/1-effets.md) | Zones de danger : quartiers éteints pris pour des allées sûres | Effets | certain |  | ouvert |
@@ -343,14 +345,11 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R06](unreal-aaa-2026-12-22/1-rendu.md) | Grain en blocs | Fonderie | certain |  | partiel : réglé, à juger sur PC (aa729757) |
 | [R11](unreal-aaa-2026-12-22/1-rendu.md) | Alcôves éclairées sans source visible | Fonderie | certain |  | partiel : lampes là, mais blanches (R42) (aa729757) |
 | [R20](unreal-aaa-2026-12-22/1-rendu.md) | Jambes du héros perdues dans le sol | Fonderie | probable |  | partiel : bottes encore proches du sol en clarté (aa729757) |
-| [R38](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Sans le kit, ancien décor avec les réglages du nouveau | Fonderie | certain |  | ouvert |
-| [R39](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Matière manquante sans repli ni alerte | Fonderie | certain |  | ouvert |
-| [R40](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Aperçu sans les reflets des lampes que le jeu garde | Fonderie | certain |  | ouvert |
-| [R41](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Face à la lune, Tank et Faucheur se confondent avec le sol | Fonderie | certain |  | ouvert |
-| [R42](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Tubes blancs, refusés par la charte | Fonderie | certain |  | ouvert |
-| [R43](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Porte du boss nue | Fonderie | certain |  | ouvert |
-| [R44](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Arcades répétées et nuages flous | Fonderie | certain |  | ouvert |
+| [R38](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Sans le kit, ancien décor avec les réglages du nouveau | Fonderie | certain |  | partiel : tenu en partie normale, pas en PvP (R51) (a8bcbaf6) |
+| [R44](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Arcades répétées et nuages flous | Fonderie | certain |  | partiel : est reconnu seulement par élimination, nuages encore un peu flous (a8bcbaf6) |
 | [R45](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Coût du matériau du sol jamais mesuré | Fonderie | probable |  | ouvert |
+| [R49](unreal-aaa-2026-12-24-tour15/4-fonderie.md) | Fonderie : aperçus avec trois lampes que le jeu n'a pas | Fonderie | certain |  | ouvert |
+| [R50](unreal-aaa-2026-12-24-tour15/4-fonderie.md) | Fonderie, vers l'ouest : Tank et Faucheur se confondent avec le fond | Fonderie | certain |  | ouvert |
 | [R60](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour de nuit : ennemis presque de la valeur du sol | Cour des Astres | probable |  | ouvert |
 | [R61](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour de jour : sol en grand aplat gris | Cour des Astres | certain |  | ouvert |
 | [R62](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour : ouest et sud se ressemblent | Cour des Astres | certain |  | ouvert |
@@ -473,6 +472,11 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R30](unreal-aaa-2026-12-23-tour3/4-matieres.md) | « Fer mat » et « roche mate » rendus plus lisses que la carte | Modèles | certain |  | revérifié dans le code, à voir en jeu (0e09c2ef) |
 | [R36](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Mutateur Nuit Néon : le ciel et la brume de la Fonderie ne s'éteignent plus | Fonderie | certain |  | revérifié dans le code, à voir en jeu (c352c588) |
 | [R37](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Dalles soulevées par le Fissureur en gris uni dans la Fonderie | Fonderie | certain |  | revérifié dans le code, à voir en jeu (c352c588) |
+| [R39](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Matière manquante sans repli ni alerte | Fonderie | certain |  | revérifié dans le code, à voir en jeu (a8bcbaf6) |
+| [R40](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Aperçu sans les reflets des lampes que le jeu garde | Fonderie | certain |  | revérifié dans le code, à voir en jeu (a8bcbaf6) |
+| [R41](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Face à la lune, Tank et Faucheur se confondent avec le sol | Fonderie | certain |  | revérifié dans le code, à voir en jeu (a8bcbaf6) |
+| [R42](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Tubes blancs, refusés par la charte | Fonderie | certain |  | revérifié dans le code, à voir en jeu (a8bcbaf6) |
+| [R43](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Porte du boss nue | Fonderie | certain |  | revérifié dans le code, à voir en jeu (a8bcbaf6) |
 | [S04](unreal-aaa-2026-12-22/7-sons.md) | Pas de couche élémentaire | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
 | [S05](unreal-aaa-2026-12-22/7-sons.md) | La Sévère renvoie une orbe en silence | Son | certain |  | revérifié dans le code, à voir en jeu (33417912) |
 | [S06](unreal-aaa-2026-12-22/7-sons.md) | Scie du Recycleur importée sans boucle | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
@@ -552,9 +556,11 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E72](unreal-aaa-2026-12-24-tour15/3-coop.md) | Coop, invité Brèche : garde parfaite trop facile | Réseau et coop | probable |  | ouvert |
 | [H61](unreal-aaa-2026-12-23-tour11/4-pvp.md) | Coup sans effet sur un héros à plus de 14 m | PvP | probable |  | ouvert |
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
-| [R46](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Kit hors LFS et fichiers générés non ignorés par git | Fonderie | certain |  | ouvert |
-| [R47](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Teintes saumon et rouge orangé près des feux | Fonderie | certain |  | ouvert |
-| [R48](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Textes en retard sur les valeurs | Fonderie | certain |  | ouvert |
+| [R46](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Kit hors LFS et fichiers générés non ignorés par git | Fonderie | certain |  | partiel : dossiers ignorés, kit toujours hors LFS (règle hors de unreal/) (a8bcbaf6) |
+| [R47](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Teintes saumon et rouge orangé près des feux | Fonderie | certain |  | partiel : seuil corrigé, pilier près des vasques encore saumon (a8bcbaf6) |
+| [R48](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Textes en retard sur les valeurs | Fonderie | certain |  | partiel : F-11 dit encore 7 lux au lieu de 12 (a8bcbaf6) |
+| [R51](unreal-aaa-2026-12-24-tour15/4-fonderie.md) | Débordement : réglages du nouveau décor même sans lui | Fonderie | certain |  | ouvert |
+| [R52](unreal-aaa-2026-12-24-tour15/4-fonderie.md) | Fonderie : verrières comme du carrelage | Fonderie | certain |  | ouvert |
 | [R63](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour de jour : croissant éteint | Cour des Astres | certain |  | ouvert |
 | [R64](unreal-aaa-2026-12-24-tour15/2-cour.md) | Observatoire : horizon vide au sud | Cour des Astres | certain |  | ouvert |
 | [S11](unreal-aaa-2026-12-22/7-sons.md) | Portail de Faille sans bourdonnement | Son | certain |  | ouvert |
