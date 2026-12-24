@@ -1,5 +1,8 @@
 {
-	"_doc": "Forge du Débordement (FBSPvpForge, DECISIONS V-61) : ouverte partout dans sa moitié, en temps réel. calm_s : temps sans coup reçu avant de pouvoir l'ouvrir. bot_every_s : un bot regarde ce qu'il peut payer à ce rythme, un achat au plus à la fois.",
+	"_doc": "Forge du Débordement (FBSPvpForge, DECISIONS V-61) : ouverte partout dans sa moitié, en temps réel. calm_s : temps sans coup reçu avant de pouvoir l'ouvrir. bot_every_s : un bot regarde ce qu'il peut payer à ce rythme, un achat au plus à la fois. look_every_s : rythme auquel le HUD vérifie qu'un achat est à portée. again_s : verrou après une ouverture ou un achat, contre le double appui. chime_every_s : écart minimal entre deux sons « un achat est à portée ».",
 	"calm_s": 1.5,
-	"bot_every_s": 4.0
+	"bot_every_s": 4.0,
+	"look_every_s": 0.25,
+	"again_s": 0.3,
+	"chime_every_s": 20.0
 }

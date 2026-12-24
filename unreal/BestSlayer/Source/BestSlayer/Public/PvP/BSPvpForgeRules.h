@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Hub/BSForgeSheetModel.h"
 #include "Items/BSWeaponForge.h"
+#include "PvP/BSPvpMatchState.h"
 
 /** Réglages de la forge du Débordement (Data/pvp_forge.json). */
 struct BESTSLAYER_API FBSPvpForgeConfig
@@ -11,6 +12,12 @@ struct BESTSLAYER_API FBSPvpForgeConfig
 	float CalmS = 1.5f;
 	/** Un bot regarde ses achats à ce rythme (s). */
 	float BotEveryS = 4.f;
+	/** Le HUD vérifie qu'un achat est à portée à ce rythme (s). */
+	float LookEveryS = 0.25f;
+	/** Verrou de la bande après une ouverture ou un achat (s). */
+	float AgainS = 0.3f;
+	/** Écart minimal entre deux sons « un achat est à portée » (s). */
+	float ChimeEveryS = 20.f;
 
 	static FBSPvpForgeConfig Load(const FBSFlatJson& Json);
 };
@@ -27,9 +34,21 @@ struct BESTSLAYER_API FBSPvpForgeSeen
 	float SinceHurtS = 1000.f;
 };
 
+/** Fin de vague d'une moitié : la prime se paie une fois, que la vague soit nettoyée ou que la suivante arrive dessus. */
+class BESTSLAYER_API FBSPvpWavePay
+{
+public:
+	/** Wave vient de finir chez Team ; vrai la première fois seulement. */
+	bool Close(EBSPvpTeam Team, int32 Wave);
+
+private:
+	int32 Paid[2] = {0, 0};
+};
+
 /**
- * Règles de la forge en Débordement, sans moteur (GDD multijoueur-pvp D5 : « Or et forge par joueur, forge accessible dans
- * sa moitié seulement »). La partie ne s'arrête pas : la forge s'ouvre à tout moment chez soi, et un coup reçu la referme.
+ * Règles de la forge en Débordement, sans moteur (GDD multijoueur-pvp, point 8 : « Or et forge par joueur, forge
+ * accessible dans sa moitié seulement »). La partie ne s'arrête pas : la forge s'ouvre à tout moment chez soi, et un coup
+ * reçu la referme.
  */
 namespace BSPvpForgeRules
 {
@@ -39,4 +58,6 @@ namespace BSPvpForgeRules
 	BESTSLAYER_API FString WhyClosed(const FBSPvpForgeSeen& Seen, const FBSPvpForgeConfig& Cfg);
 	/** Achat d'un bot : une mutation, sinon un renfort, sinon la voie déjà la plus avancée. Vide : rien à sa portée. */
 	BESTSLAYER_API FString NextBuy(const FBSForgeSheet& Sheet);
+	/** Butin qui sert en Débordement : cendre et poussière ne paient rien à la forge, elles encombreraient le sol. */
+	BESTSLAYER_API TArray<FBSResourceAmount> Useful(const TArray<FBSResourceAmount>& Gains);
 }

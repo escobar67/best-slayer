@@ -11,7 +11,7 @@
  * Partie « combat » du HUD du Débordement, sans moteur : vie et niveau dans leur cadre de fer, trois capacités, barre du
  * boss commun, vies des monstres touchés, viseur, sens du dernier coup, K.O. et cartes en réserve (portage de
  * `hud_forge_skin.gd`, `hud_ability_icon.gd`, `hud_boss_bar.gd`, `hud_aim_cursor.gd` et `offer_indicator.gd`). Mêmes
- * places qu'en Godot, d'où le bandeau et le menu d'envois (BSPvpHudView) sont calés. Aucun or : il est aux récompenses.
+ * places qu'en Godot, d'où le bandeau et le menu d'envois (BSPvpHudView) sont calés. L'or n'y paraît que sur sa pièce : il est aux récompenses.
  */
 
 /** Une capacité relevée à cette image. */
@@ -41,6 +41,14 @@ struct BESTSLAYER_API FBSPvpMonsterBar
 	bool bSentByAlly = false;
 };
 
+/** Une ressource de la bourse, au-dessus de la vie. */
+struct BESTSLAYER_API FBSPvpPurse
+{
+	/** Icône d'assets/ui. */
+	FString Icon;
+	int32 Held = 0;
+};
+
 /** Relevé de l'acteur à chaque image. */
 struct BESTSLAYER_API FBSPvpVitalsFrame
 {
@@ -54,8 +62,11 @@ struct BESTSLAYER_API FBSPvpVitalsFrame
 	/** Cartes en réserve et touche qui les ouvre. */
 	int32 Offers = 0;
 	FString OfferKey = TEXT("C");
-	/** Forge qui vaut le détour, et touche qui l'ouvre. */
+	/** Forge qui vaut le détour, et touche qui l'ouvre ; bForgeShut : un coup vient de tomber, elle refuserait. */
 	bool bForge = false;
+	bool bForgeShut = false;
+	/** Ce que la forge accepte. */
+	TArray<FBSPvpPurse> Purse;
 	FString ForgeKey = TEXT("F");
 	/** Dash, compétence, ultime. */
 	FBSPvpAbility Abilities[3];
@@ -174,4 +185,8 @@ private:
 	float DownShown = 0.f;
 	float QuitShown = 0.f;
 	float LevelFlash = 0.f;
+	/** Repère de la forge : âge depuis qu'un achat est à portée. */
+	float ForgeAge = 0.f;
+	/** Éclat de chaque ressource gagnée. */
+	TArray<float> PurseFlash;
 };

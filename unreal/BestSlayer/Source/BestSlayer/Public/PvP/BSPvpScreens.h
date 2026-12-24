@@ -8,6 +8,7 @@
 #include "PvP/BSPvpHud.h"
 #include "PvP/BSPvpJsonNumbers.h"
 #include "PvP/BSPvpLobby.h"
+#include "PvP/BSPvpForgeBand.h"
 #include "PvP/BSPvpOfferBand.h"
 #include "PvP/BSPvpStick.h"
 #include "PvP/BSPvpVitals.h"
@@ -83,10 +84,16 @@ private:
 	bool ArePadKeys() const;
 	/** Règles d'offres de la partie et poste du joueur ; nullptr hors partie. */
 	class FBSRunProgression* Offers(int32& OutSlot) const;
-	/** L'écran du Forgeron est ouvert : la partie continue derrière, HUD effacé. */
-	bool IsForging() const;
-	/** Vrai si la touche est prise : écran ouvert, ou raison du refus dite. */
-	bool OpenForge();
+	/** Ouvre la forge, ou dit pourquoi elle reste fermée. */
+	void OpenForge();
+	void CloseForge();
+	/** Touche de la forge ouverte ; faux : elle va au héros. */
+	bool TakeForgeKey(const FKey& Key, bool bRepeat);
+	void TickForge(float Dt);
+	/** Raison d'un refus, même si une autre est encore affichée. */
+	void SayRefusal(const FString& Key);
+	/** Bande de cartes ou forge ouverte : le stick droit choisit au lieu de regarder. */
+	void HoldStick(bool bHeld);
 	/** Première offre de la réserve dans la bande ; vide : la bande se ferme. */
 	void OpenBand(bool bContinuing);
 	void CloseBand();
@@ -113,6 +120,7 @@ private:
 	TUniquePtr<FBSPvpHud> Hud;
 	TUniquePtr<FBSPvpVitals> Vitals;
 	TUniquePtr<FBSPvpOfferBand> Band;
+	TUniquePtr<FBSPvpForgeBand> Smithy;
 	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Textures;
 	TWeakObjectPtr<ABSPvpDirector> Director;
 	TWeakObjectPtr<ABSBossBase> SeenBoss;
@@ -133,10 +141,13 @@ private:
 	bool bOptionsDue = true;
 	/** Temps à terre ; la réserve s'ouvre une fois par chute. */
 	float DownFor = 0.f;
-	/** Avant la prochaine alerte du Fanal sur l'écran de la forge. */
-	float ForgeWarnIn = 0.f;
-	/** L'écran du Forgeron était ouvert à l'image d'avant : refermé par un coup, il dit pourquoi. */
-	bool bWasForging = false;
+	/** Ce que la forge montrait (FBSPvpForge::StampOf) ; −1 : à refaire. */
+	int32 ForgeStamp = -1;
+	/** Dernier relevé des images à lire d'avance. */
+	int32 ArtStamp = -1;
+	/** Un achat était à portée à l'image d'avant ; temps avant que le son puisse le redire. */
+	bool bWasWorth = false;
+	float ChimeIn = 0.f;
 	bool bDownOpened = false;
 	bool bQuitAsk = false;
 	bool bQuitYes = false;

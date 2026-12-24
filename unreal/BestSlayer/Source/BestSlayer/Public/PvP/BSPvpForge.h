@@ -1,31 +1,24 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Hub/BSForgeRemote.h"
-#include "Hub/BSForgeSession.h"
-#include "PvP/BSPvpForgeRules.h"
+#include "PvP/BSPvpForgeSeat.h"
 
-class UBSForgeSubsystem;
 class UBSMatchHeroRig;
 class UBSProgressionSubsystem;
+struct FBSPlayerProgress;
 
 /**
- * Forges d'une partie de Débordement : une par combattant, tenues par le directeur. Le joueur de ce poste passe par l'écran
- * habituel (UBSForgeSubsystem), qui lit et demande ici comme il le ferait chez un hôte ; les bots achètent seuls ; un poste
- * distant est servi par Ask, AccessOf, StateOf et StampOf avec son emplacement.
+ * Forges d'une partie de Débordement : une par combattant, tenues par le directeur. Le joueur de ce poste achète dans la
+ * bande du HUD (FBSPvpForgeBand), les bots achètent seuls ; un poste distant est servi par Ask, AccessOf, StateOf et
+ * StampOf avec son emplacement. Elles posent aussi les transformations gagnées avec les cartes, pour les quatre combattants.
  *
- * Usage : Open une fois la progression lancée, Seat par combattant, See puis Step à chaque pas, Close avant la fin du monde.
+ * Usage : Open une fois la progression lancée, Seat par combattant, See puis Step à chaque pas, Close dès la partie décidée.
  */
-class BESTSLAYER_API FBSPvpForge : public IBSForgeRemote
+class BESTSLAYER_API FBSPvpForge
 {
 public:
-	FBSPvpForge() = default;
-	virtual ~FBSPvpForge() override { Close(); }
-	FBSPvpForge(const FBSPvpForge&) = delete;
-	FBSPvpForge& operator=(const FBSPvpForge&) = delete;
-
-	/** Branche l'écran du joueur de ce poste. Sans données de forge, la partie se joue sans elle. */
 	void Open(UWorld& World, int32 InLocalSlot);
+	/** Plus de forge pour personne ; AccessOf répond « fermée ». */
 	void Close();
 	/** bAuto : un bot, qui achète seul. */
 	void Seat(int32 Slot, const FString& HeroId, UBSMatchHeroRig& Rig, bool bAuto);
@@ -41,53 +34,34 @@ public:
 	/** Rangs, mutations, renforts et propositions ; nul sans forge. */
 	const FBSForgeSnapshot* StateOf(int32 Slot) const;
 	int32 StampOf(int32 Slot) const;
+	/** Tout ce qui s'achète, prêt à dessiner ; faux sans forge. */
+	bool SheetOf(int32 Slot, FBSForgeSheet& Out);
+	/** Clé de la phrase qui dit pourquoi elle est fermée pour ce combattant ; vide s'il n'y a rien à dire. */
+	FString WhyShut(int32 Slot) const;
 
 	/** Le joueur de ce poste peut payer quelque chose, chez lui : le HUD montre la touche. */
 	bool IsWorthOpening() const { return bWorth; }
-	/** Clé de la phrase à montrer après un refus d'ouvrir ; vide sinon. Lue une fois. */
-	FString TakeWord();
-	/** Clé de la phrase qui dit pourquoi l'écran du joueur vient d'être refermé ; vide s'il l'a fermé lui-même. */
-	FString WhyShut() const;
+	const FBSPvpForgeConfig& GetConfig() const { return Cfg; }
 
-	// --- Écran du joueur de ce poste ---
-	virtual const FBSPlayerProgress* ForgePlayer() const override { return PlayerOf(LocalSlot); }
-	virtual FBSForgeAccess ForgeAccess() const override { return AccessOf(LocalSlot); }
-	virtual const FBSForgeSnapshot& ForgeState() const override;
-	virtual int32 ForgeStamp() const override { return StampOf(LocalSlot); }
-	/** Toujours : l'avis « entre deux vagues » n'a pas sa place ici, le HUD du Débordement porte la touche. */
-	virtual bool IsAtStall() const override { return true; }
-	virtual bool IsInteractTaken() const override { return false; }
-	virtual void TellForgeShown(bool bShown) override {}
-	virtual bool AskForge(const FString& Request) override;
-	virtual void SayForge(const FString& Text) override;
+	/** Transformation gagnée par ce combattant, stats déjà posées : effet spécial, lueur et son sont au directeur. */
+	TFunction<void(int32 Slot, const FBSTransformationDef& Form)> OnForm;
 
 private:
-	struct FSeat
+	struct FPlace
 	{
-		int32 Slot = 0;
-		bool bAuto = false;
 		TWeakObjectPtr<UBSMatchHeroRig> Rig;
-		TUniquePtr<FBSForgeSession> Session;
-		FBSPvpForgeSeen Seen;
-		const FBSHeroStats* Stats = nullptr;
-		int32 Noted = -1;
-		/** Ce que valait la bourse au dernier regard. */
-		int64 Purse = -1;
-		int32 Stamp = 0;
-		float BotIn = 0.f;
+		TUniquePtr<FBSPvpForgeSeat> Seat;
 	};
 
-	FSeat* Find(int32 Slot);
-	const FSeat* Find(int32 Slot) const;
+	FPlace* Find(int32 Slot);
+	const FBSPvpForgeSeat* SeatOf(int32 Slot) const;
 	const FBSPlayerProgress* PlayerOf(int32 Slot) const;
-	FBSForgeSheet Look(FSeat& S, const FBSPlayerProgress& Player);
-	void Follow(FSeat& S);
+	FBSPvpForgeSeat::FHand HandOf(int32 Slot, const FBSPlayerProgress& Player) const;
+	void Follow(FPlace& P, const FBSPlayerProgress& Player);
 
-	TArray<TUniquePtr<FSeat>> Seats;
+	TArray<TUniquePtr<FPlace>> Places;
 	TWeakObjectPtr<UBSProgressionSubsystem> Progress;
-	TWeakObjectPtr<UBSForgeSubsystem> Shop;
 	FBSPvpForgeConfig Cfg;
-	FString Word;
 	int32 LocalSlot = 1;
 	float WorthIn = 0.f;
 	bool bWorth = false;

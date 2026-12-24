@@ -639,13 +639,13 @@ void UBSMenuSubsystem::WearHero(const FString& Id)
 	}
 }
 
-bool UBSMenuSubsystem::OpenGuest(const TSharedPtr<FBSMenuScreen>& Screen, TFunction<void(const FBSMenuEvent&)> Handler, bool bLive)
+bool UBSMenuSubsystem::OpenGuest(const TSharedPtr<FBSMenuScreen>& Screen, TFunction<void(const FBSMenuEvent&)> Handler)
 {
 	if (!Screen.IsValid() || Stack.Num() > 0 || !EnsureReady())
 	{
 		return false;
 	}
-	Push(EBSMenuScreenKind::Guest, Screen, bLive);
+	Push(EBSMenuScreenKind::Guest, Screen);
 	Stack.Last().Handler = MoveTemp(Handler);
 	return true;
 }
@@ -825,7 +825,7 @@ void UBSMenuSubsystem::Open(EBSMenuScreenKind Kind)
 	}
 }
 
-void UBSMenuSubsystem::Push(EBSMenuScreenKind Kind, const TSharedPtr<FBSMenuScreen>& Screen, bool bLive)
+void UBSMenuSubsystem::Push(EBSMenuScreenKind Kind, const TSharedPtr<FBSMenuScreen>& Screen)
 {
 	if (Stack.Num() == 0)
 	{
@@ -847,7 +847,7 @@ void UBSMenuSubsystem::Push(EBSMenuScreenKind Kind, const TSharedPtr<FBSMenuScre
 	Stack.Add(Entry);
 	// L'écran de fin laisse vivre le décor, une partie en ligne n'attend personne ; ailleurs, le menu fige la partie
 	const EBSMenuOnlineStage Stage = BSMenuSubsystemDetail::Session().Online.Stage;
-	const bool bRuns = bLive || Kind == EBSMenuScreenKind::End || Kind == EBSMenuScreenKind::Reconnect || Stage == EBSMenuOnlineStage::Loading || Stage == EBSMenuOnlineStage::Playing;
+	const bool bRuns = Kind == EBSMenuScreenKind::End || Kind == EBSMenuScreenKind::Reconnect || Stage == EBSMenuOnlineStage::Loading || Stage == EBSMenuOnlineStage::Playing;
 	if (!bRuns && !bPausedByMenu && !UGameplayStatics::IsGamePaused(this))
 	{
 		bPausedByMenu = UGameplayStatics::SetGamePaused(this, true);

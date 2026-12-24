@@ -409,7 +409,7 @@ bool UBSForgeSubsystem::TryOpen()
 	if (!Menus->OpenGuest(Made, [Weak](const FBSMenuEvent& Event)
 		{
 			if (UBSForgeSubsystem* Self = Weak.Get()) { Self->HandleEvent(Event); }
-		}, Remote != nullptr))
+		}))
 	{
 		return false;
 	}
@@ -477,11 +477,6 @@ void UBSForgeSubsystem::TakeAnswer(const FString& Request, EBSForgeRefusal Reaso
 	{
 		ShowAnswer(*Forge, Request, Forge->Told(Request, Reason));
 	}
-}
-
-void UBSForgeSubsystem::Warn(const FString& Text)
-{
-	if (Screen.IsValid()) { Screen->Answer(Text, false); }
 }
 
 void UBSForgeSubsystem::ShowAnswer(FBSForgeSession& Forge, const FString& Request, const FBSForgeAnswer& Answer)
@@ -659,8 +654,6 @@ void UBSForgeSubsystem::TickNotice(float DeltaTime)
 	}
 	if (!Notice.bWanted && !Notice.IsShown())
 	{
-		// Sans avis à montrer (Débordement), les images se préparent quand même
-		if (Remote != nullptr && !bMenu && Now.IsOpen()) { TickPreload(); }
 		return;
 	}
 	TickPreload();

@@ -162,6 +162,13 @@ void FBSPvpVitals::Update(float Dt, const FBSPvpVitalsFrame& InFrame)
 		}
 		K.Now = New;
 	}
+	ForgeAge = InFrame.bForge ? ForgeAge + Dt : 0.f;
+	PurseFlash.SetNumZeroed(InFrame.Purse.Num());
+	for (int32 I = 0; I < InFrame.Purse.Num(); ++I)
+	{
+		const bool bMore = Frame.Purse.IsValidIndex(I) && InFrame.Purse[I].Held > Frame.Purse[I].Held;
+		PurseFlash[I] = bMore ? 1.f : FMath::Max(PurseFlash[I] - Dt / 0.5f, 0.f);
+	}
 	TArray<FMonster> Next;
 	for (const FBSPvpMonsterBar& B : InFrame.Monsters)
 	{
@@ -285,6 +292,17 @@ void FBSPvpVitals::DrawHealth(IBSPvpCanvas& C) const
 	if (LevelFlash > 0.f) { C.Rect(Xp.Grow(2.f), White(0.35f * LevelFlash)); }
 	const FString Rank = BSPvpText::Fill(Texts->Get(TEXT("hud.ally.level")), {{TEXT("level"), FString::FromInt(Frame.Level)}});
 	C.Text(Left, Top - 28.f, Rank, Tech, 20.f, BSPvpDraw::Mix(Cfg.Pal.Ink, White(1.f), LevelFlash), EBSMenuAlign::Right, T.VitalsWidthPx - 6.f);
+	// Bourse : entre la vie et le niveau, ce qu'il faut pour la forge
+	float Px = Left + 178.f;
+	for (int32 I = 0; I < Frame.Purse.Num(); ++I)
+	{
+		const FString Held = FString::FromInt(Frame.Purse[I].Held);
+		const float Lit = PurseFlash.IsValidIndex(I) ? PurseFlash[I] : 0.f;
+		C.Image(Frame.Purse[I].Icon, FBSMenuRect{Px, Top - 28.f, 22.f, 22.f});
+		C.Text(Px + 26.f, Top - 28.f, Held, Number, 20.f, BSPvpDraw::Mix(Cfg.Pal.Ink.WithA(0.85f), White(1.f), Lit));
+		if (Lit > 0.f) { C.Rect(FBSMenuRect{Px, Top - 5.f, 24.f + C.TextWidth(Held, Number, 20.f), 2.f}, White(0.8f * Lit)); }
+		Px += 40.f + C.TextWidth(Held, Number, 20.f);
+	}
 	const float Y = Top + FrameH + 23.f;
 	float X = Left + 18.f;
 	if (Frame.Offers > 0)
@@ -306,10 +324,18 @@ void FBSPvpVitals::DrawHealth(IBSPvpCanvas& C) const
 	}
 	if (Frame.bForge)
 	{
-		// De quoi payer, et on est chez soi : la touche suffit
+		// De quoi payer, et on est chez soi : la touche suffit. Grisée tant que le dernier coup est trop frais
+		const float Fresh = bReduceMotion ? 0.f : FMath::Clamp(1.f - ForgeAge / 0.6f, 0.f, 1.f);
+		const float A = Frame.bForgeShut ? 0.4f : 1.f;
 		const FString Said = Texts->Get(TEXT("pvp.vitals.forge"));
-		C.Text(X - 8.f, Y + 1.f, Said, Tech, 20.f, Cfg.Pal.Ink);
-		BSPvpDraw::Keycap(C, X + 4.f + C.TextWidth(Said, Tech, 20.f), Y + 1.f, Frame.ForgeKey, 18.f, Cfg.Pal, 1.f, &Steel);
+		const float Sw = C.TextWidth(Said, Tech, 20.f);
+		C.Text(X - 8.f, Y + 1.f, Said, Tech, 20.f, Cfg.Pal.Ink.WithA(A));
+		const float Kw = BSPvpDraw::Keycap(C, X + 4.f + Sw, Y + 1.f, Frame.ForgeKey, 18.f, Cfg.Pal, A, Frame.bForgeShut ? nullptr : &Steel);
+		if (Fresh > 0.f && !Frame.bForgeShut)
+		{
+			const FBSMenuRect F = FBSMenuRect{X + 4.f + Sw, Y + 1.f, Kw, BSPvpDraw::KeycapHeight(18.f)}.Grow(10.f * (1.f - Fresh));
+			C.Outline(TArray<FBSMenuPoint>{FBSMenuPoint{F.X, F.Y}, FBSMenuPoint{F.Right(), F.Y}, FBSMenuPoint{F.Right(), F.Bottom()}, FBSMenuPoint{F.X, F.Bottom()}}, 2.f, Steel.WithA(Fresh));
+		}
 	}
 }
 

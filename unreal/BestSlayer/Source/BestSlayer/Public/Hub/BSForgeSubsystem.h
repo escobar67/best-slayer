@@ -87,8 +87,6 @@ public:
 	void SetRemote(IBSForgeRemote* InRemote);
 	/** Réponse de l'hôte à la demande partie par IBSForgeRemote::AskForge. */
 	void TakeAnswer(const FString& Request, EBSForgeRefusal Reason);
-	/** Alerte de la partie qui continue, au pied de l'écran ouvert ; sans effet s'il est fermé. */
-	void Warn(const FString& Text);
 	/** Forge d'un autre joueur de cette partie (l'hôte en tient une par invité) ; nulle si les données manquent. */
 	TUniquePtr<FBSForgeSession> MakeSession(const FString& HeroId);
 

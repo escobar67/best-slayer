@@ -8,70 +8,52 @@
 #include "Misc/Paths.h"
 #include "Progression/BSProgressionSubsystem.h"
 
-namespace BSPvpForgeImpl
-{
-	constexpr float WorthEveryS = 0.25f;
-
-	int64 Worth(const FBSWallet& Purse)
-	{
-		int64 Sum = 0;
-		for (const FBSResourceAmount& A : Purse.Snapshot().Amounts) { Sum = Sum * 10007 + A.Amount; }
-		return Sum;
-	}
-}
-
 void FBSPvpForge::Open(UWorld& World, int32 InLocalSlot)
 {
 	LocalSlot = InLocalSlot;
 	Progress = World.GetSubsystem<UBSProgressionSubsystem>();
-	Shop = World.GetSubsystem<UBSForgeSubsystem>();
 	FBSFlatJson Json;
 	TArray<FString> Errors;
 	BSFlatJsonLoader::LoadFile(FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/pvp_forge.json")), Json, Errors);
 	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Error, TEXT("PvP, forge : %s"), *Error); }
 	Cfg = FBSPvpForgeConfig::Load(Json);
-	if (Shop.IsValid()) { Shop->SetRemote(this); }
 }
 
 void FBSPvpForge::Close()
 {
-	if (Shop.IsValid()) { Shop->SetRemote(nullptr); }
-	Shop.Reset();
-	Seats.Reset();
+	Places.Reset();
 	bWorth = false;
 }
 
 void FBSPvpForge::Seat(int32 Slot, const FString& HeroId, UBSMatchHeroRig& Rig, bool bAuto)
 {
-	TUniquePtr<FBSForgeSession> Made = Shop.IsValid() ? Shop->MakeSession(HeroId) : nullptr;
+	UBSForgeSubsystem* Shop = Rig.GetWorld() ? Rig.GetWorld()->GetSubsystem<UBSForgeSubsystem>() : nullptr;
+	TUniquePtr<FBSForgeSession> Made = Shop ? Shop->MakeSession(HeroId) : nullptr;
 	if (!Made.IsValid())
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("PvP : pas de forge pour l'emplacement %d"), Slot);
 		return;
 	}
-	TUniquePtr<FSeat> S = MakeUnique<FSeat>();
-	S->Slot = Slot;
-	S->bAuto = bAuto;
-	S->Rig = &Rig;
-	S->Session = MoveTemp(Made);
-	S->BotIn = Cfg.BotEveryS * (1.f + 0.25f * static_cast<float>(Slot)); // jamais tous au même pas
-	Seats.Add(MoveTemp(S));
+	TUniquePtr<FPlace> P = MakeUnique<FPlace>();
+	P->Rig = &Rig;
+	P->Seat = MakeUnique<FBSPvpForgeSeat>(Slot, bAuto, MoveTemp(Made), Cfg);
+	Places.Add(MoveTemp(P));
 }
 
-FBSPvpForge::FSeat* FBSPvpForge::Find(int32 Slot)
+FBSPvpForge::FPlace* FBSPvpForge::Find(int32 Slot)
 {
-	for (const TUniquePtr<FSeat>& S : Seats)
+	for (const TUniquePtr<FPlace>& P : Places)
 	{
-		if (S->Slot == Slot) { return S.Get(); }
+		if (P->Seat->Slot == Slot) { return P.Get(); }
 	}
 	return nullptr;
 }
 
-const FBSPvpForge::FSeat* FBSPvpForge::Find(int32 Slot) const
+const FBSPvpForgeSeat* FBSPvpForge::SeatOf(int32 Slot) const
 {
-	for (const TUniquePtr<FSeat>& S : Seats)
+	for (const TUniquePtr<FPlace>& P : Places)
 	{
-		if (S->Slot == Slot) { return S.Get(); }
+		if (P->Seat->Slot == Slot) { return P->Seat.Get(); }
 	}
 	return nullptr;
 }
@@ -83,164 +65,107 @@ const FBSPlayerProgress* FBSPvpForge::PlayerOf(int32 Slot) const
 	return Player && Player->Stats ? Player : nullptr;
 }
 
+FBSPvpForgeSeat::FHand FBSPvpForge::HandOf(int32 Slot, const FBSPlayerProgress& Player) const
+{
+	return FBSPvpForgeSeat::FHand{Player.Picked, *Player.Stats, Player.Wallet, Progress->GetRun()->Rng.Stream(TEXT("craft"), Slot)};
+}
+
 void FBSPvpForge::See(int32 Slot, const FBSPvpForgeSeen& Seen)
 {
-	if (FSeat* S = Find(Slot))
-	{
-		const float Since = S->Seen.SinceHurtS;
-		S->Seen = Seen;
-		S->Seen.SinceHurtS = Since;
-	}
+	if (FPlace* P = Find(Slot)) { P->Seat->See(Seen); }
 }
 
 void FBSPvpForge::NoteHurt(int32 Slot)
 {
-	if (FSeat* S = Find(Slot)) { S->Seen.SinceHurtS = 0.f; }
+	if (FPlace* P = Find(Slot)) { P->Seat->NoteHurt(); }
 }
 
-FBSForgeSheet FBSPvpForge::Look(FSeat& S, const FBSPlayerProgress& Player)
+void FBSPvpForge::Follow(FPlace& P, const FBSPlayerProgress& Player)
 {
-	return S.Session->Build(AccessOf(S.Slot), *Player.Stats, Player.Wallet, Progress->GetRun()->Rng.Stream(TEXT("craft"), S.Slot));
-}
-
-void FBSPvpForge::Follow(FSeat& S)
-{
-	const FBSPlayerProgress* Player = PlayerOf(S.Slot);
-	if (!Player)
+	const int32 Slot = P.Seat->Slot;
+	const FBSPvpForgeSeat::FNews News = P.Seat->Follow(HandOf(Slot, Player));
+	UBSMatchHeroRig* Rig = P.Rig.Get();
+	if (News.bStats && Rig) { Rig->SyncStats(*Player.Stats); }
+	for (const FBSTransformationDef& Form : News.Forms)
 	{
-		return;
-	}
-	if (S.Noted != Player->Picked.Num())
-	{
-		S.Noted = Player->Picked.Num();
-		S.Session->NoteAll(Player->Picked);
-		Look(S, *Player); // les renforts proposés pour un objet neuf se tirent une fois, ici
-		++S.Stamp;
-	}
-	if (S.Stats != Player->Stats)
-	{
-		const bool bAgain = S.Stats != nullptr;
-		S.Stats = Player->Stats;
-		if (bAgain)
-		{
-			// Héros recréé : ce qu'il avait forgé lui est rendu sans rien repayer
-			S.Session->Reattach(*Player->Stats);
-			if (UBSMatchHeroRig* Rig = S.Rig.Get()) { Rig->SyncStats(*Player->Stats); }
-		}
-		++S.Stamp;
-	}
-	const int64 Purse = BSPvpForgeImpl::Worth(Player->Wallet);
-	if (S.Purse != Purse)
-	{
-		S.Purse = Purse;
-		++S.Stamp;
+		if (OnForm) { OnForm(Slot, Form); }
 	}
 }
 
 void FBSPvpForge::Step(float Dt)
 {
-	for (const TUniquePtr<FSeat>& Each : Seats)
+	for (const TUniquePtr<FPlace>& P : Places)
 	{
-		FSeat& S = *Each;
-		S.Seen.SinceHurtS += Dt;
-		Follow(S);
-		if (!S.bAuto)
-		{
-			continue;
-		}
-		S.BotIn -= Dt;
-		if (S.BotIn > 0.f || !AccessOf(S.Slot).IsOpen())
-		{
-			continue;
-		}
-		S.BotIn = Cfg.BotEveryS;
-		const FBSPlayerProgress* Player = PlayerOf(S.Slot);
-		const FString Want = Player ? BSPvpForgeRules::NextBuy(Look(S, *Player)) : FString();
-		if (!Want.IsEmpty()) { Ask(S.Slot, Want); }
+		const int32 Slot = P->Seat->Slot;
+		P->Seat->Age(Dt);
+		const FBSPlayerProgress* Player = PlayerOf(Slot);
+		if (!Player) { continue; }
+		Follow(*P, *Player);
+		const FString Want = P->Seat->BotWant(Dt, HandOf(Slot, *Player));
+		if (!Want.IsEmpty()) { Ask(Slot, Want); }
 	}
 	WorthIn -= Dt;
-	if (WorthIn > 0.f)
+	if (WorthIn <= 0.f)
 	{
-		return;
+		WorthIn = Cfg.LookEveryS;
+		FPlace* Mine = Find(LocalSlot);
+		const FBSPlayerProgress* Player = Mine && !Mine->Seat->bAuto ? PlayerOf(LocalSlot) : nullptr;
+		bWorth = Player && Mine->Seat->HasOffer(HandOf(LocalSlot, *Player));
 	}
-	WorthIn = BSPvpForgeImpl::WorthEveryS;
-	FSeat* Mine = Find(LocalSlot);
-	const FBSPlayerProgress* Player = Mine && !Mine->bAuto ? PlayerOf(LocalSlot) : nullptr;
-	// Un coup reçu ferme la forge, pas son repère : il clignoterait dans la mêlée
-	FBSPvpForgeSeen Calm = Mine ? Mine->Seen : FBSPvpForgeSeen();
-	Calm.SinceHurtS = Cfg.CalmS;
-	const FBSForgeAccess Then = BSPvpForgeRules::Access(Calm, Cfg);
-	bWorth = Player && Then.IsOpen() && Mine->Session->CanAffordSomething(Then, *Player->Stats, Player->Wallet);
 }
 
 EBSForgeRefusal FBSPvpForge::Ask(int32 Slot, const FString& Request)
 {
-	FSeat* S = Find(Slot);
-	const FBSPlayerProgress* Player = S ? PlayerOf(Slot) : nullptr;
+	FPlace* P = Find(Slot);
+	const FBSPlayerProgress* Player = P ? PlayerOf(Slot) : nullptr;
 	if (!Player)
 	{
 		return EBSForgeRefusal::Unavailable;
 	}
-	Follow(*S);
-	const FBSForgeAnswer Answer = S->Session->Ask(Request, AccessOf(Slot), *Player->Stats, Player->Wallet);
+	Follow(*P, *Player);
+	const FBSForgeAnswer Answer = P->Seat->Ask(Request, HandOf(Slot, *Player));
 	if (!Answer.bOk)
 	{
 		return Answer.Reason;
 	}
 	FString Why;
 	if (!Progress->GetRun()->Spend(Slot, Answer.Paid, &Why)) { UE_LOG(LogBestSlayer, Error, TEXT("PvP : forge de l'emplacement %d accordée mais non payée (%s)"), Slot, *Why); }
-	if (UBSMatchHeroRig* Rig = S->Rig.Get()) { Rig->SyncStats(*Player->Stats); }
-	++S->Stamp;
+	if (UBSMatchHeroRig* Rig = P->Rig.Get()) { Rig->SyncStats(*Player->Stats); }
 	return EBSForgeRefusal::None;
 }
 
 FBSForgeAccess FBSPvpForge::AccessOf(int32 Slot) const
 {
-	const FSeat* S = Find(Slot);
-	return BSPvpForgeRules::Access(S ? S->Seen : FBSPvpForgeSeen(), Cfg);
+	const FBSPvpForgeSeat* S = SeatOf(Slot);
+	return S ? S->Access() : BSPvpForgeRules::Access(FBSPvpForgeSeen(), Cfg);
 }
 
 const FBSForgeSnapshot* FBSPvpForge::StateOf(int32 Slot) const
 {
-	const FSeat* S = Find(Slot);
-	return S ? &S->Session->GetForge().Snapshot() : nullptr;
+	const FBSPvpForgeSeat* S = SeatOf(Slot);
+	return S ? &S->State() : nullptr;
 }
 
 int32 FBSPvpForge::StampOf(int32 Slot) const
 {
-	const FSeat* S = Find(Slot);
-	return S ? S->Stamp : 0;
+	const FBSPvpForgeSeat* S = SeatOf(Slot);
+	return S ? S->Stamp() : 0;
 }
 
-const FBSForgeSnapshot& FBSPvpForge::ForgeState() const
+bool FBSPvpForge::SheetOf(int32 Slot, FBSForgeSheet& Out)
 {
-	static const FBSForgeSnapshot Nothing;
-	const FBSForgeSnapshot* Mine = StateOf(LocalSlot);
-	return Mine ? *Mine : Nothing;
-}
-
-bool FBSPvpForge::AskForge(const FString& Request)
-{
-	const EBSForgeRefusal Reason = Ask(LocalSlot, Request);
-	if (Shop.IsValid()) { Shop->TakeAnswer(Request, Reason); }
+	FPlace* P = Find(Slot);
+	const FBSPlayerProgress* Player = P ? PlayerOf(Slot) : nullptr;
+	if (!Player)
+	{
+		return false;
+	}
+	Out = P->Seat->Look(HandOf(Slot, *Player));
 	return true;
 }
 
-void FBSPvpForge::SayForge(const FString& Text)
+FString FBSPvpForge::WhyShut(int32 Slot) const
 {
-	// « Entre les vagues » serait faux ici : le HUD dit la vraie raison
-	Word = WhyShut();
-}
-
-FString FBSPvpForge::WhyShut() const
-{
-	const FSeat* Mine = Find(LocalSlot);
-	return Mine ? BSPvpForgeRules::WhyClosed(Mine->Seen, Cfg) : FString();
-}
-
-FString FBSPvpForge::TakeWord()
-{
-	const FString Out = Word;
-	Word.Reset();
-	return Out;
+	const FBSPvpForgeSeat* S = SeatOf(Slot);
+	return S ? S->WhyClosed() : FString();
 }

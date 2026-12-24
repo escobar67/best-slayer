@@ -5,7 +5,21 @@ FBSPvpForgeConfig FBSPvpForgeConfig::Load(const FBSFlatJson& Json)
 	FBSPvpForgeConfig C;
 	C.CalmS = Json.NumberOr(TEXT("calm_s"), C.CalmS);
 	C.BotEveryS = Json.NumberOr(TEXT("bot_every_s"), C.BotEveryS);
+	C.LookEveryS = Json.NumberOr(TEXT("look_every_s"), C.LookEveryS);
+	C.AgainS = Json.NumberOr(TEXT("again_s"), C.AgainS);
+	C.ChimeEveryS = Json.NumberOr(TEXT("chime_every_s"), C.ChimeEveryS);
 	return C;
+}
+
+bool FBSPvpWavePay::Close(EBSPvpTeam Team, int32 Wave)
+{
+	int32& Last = Paid[BSPvpTeams::Index(Team)];
+	if (Wave <= Last)
+	{
+		return false;
+	}
+	Last = Wave;
+	return true;
 }
 
 FBSForgeAccess BSPvpForgeRules::Access(const FBSPvpForgeSeen& Seen, const FBSPvpForgeConfig& Cfg)
@@ -45,4 +59,14 @@ FString BSPvpForgeRules::NextBuy(const FBSForgeSheet& Sheet)
 		if (Row.Kind == EBSForgeRowKind::Track && Row.CanBuy() && (!Best || Row.Rank > Best->Rank)) { Best = &Row; }
 	}
 	return Best ? Best->Action : FString();
+}
+
+TArray<FBSResourceAmount> BSPvpForgeRules::Useful(const TArray<FBSResourceAmount>& Gains)
+{
+	TArray<FBSResourceAmount> Out;
+	for (const FBSResourceAmount& G : Gains)
+	{
+		if (G.Id == TEXT("gold") || G.Id == TEXT("ferrite") || G.Id == TEXT("bones") || G.Id == TEXT("sap")) { Out.Add(G); }
+	}
+	return Out;
 }

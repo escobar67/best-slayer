@@ -84,6 +84,8 @@ public:
 	const FString& GetFailure() const { return Failure; }
 	/** Évènements joués depuis le dernier appel, pour le HUD. */
 	TArray<FBSPvpEvent> TakeHudEvents();
+	/** Transformations gagnées par le joueur de ce poste depuis le dernier appel. */
+	TArray<FBSTransformationDef> TakeForms();
 	ABSBossBase* GetBoss() const { return Boss.Get(); }
 	ABSPvpFanal* GetFanal(EBSPvpTeam Team) const { return Fanals[BSPvpTeams::Index(Team)].Get(); }
 	/** Monstre de la partie qui correspond à un corps ; nullptr s'il n'est pas de la partie. */
@@ -134,6 +136,10 @@ private:
 	void PickBotCards();
 	void TickForge(float Dt);
 	/** Butin de Source pour chaque combattant de Team ; Feet : au sol pour un joueur, nul : droit dans la bourse. */
+	/** Transformation d'un des quatre : effet sur le héros, lueur que tous voient. */
+	void TakeForm(int32 Slot, const FBSTransformationDef& Form);
+	/** Vague finie chez Team, nettoyée ou débordée : le butin au sol rejoint l'équipe, la prime tombe. */
+	void EndWave(EBSPvpTeam Team, int32 Wave);
 	void PayLoot(EBSPvpTeam Team, const FString& Source, int32 Wave, const FString& Affix = FString(), const FVector* Feet = nullptr);
 	void Play(const FBSPvpEvent& E);
 	void SpawnMonster(const FBSPvpMonster& M);
@@ -182,6 +188,8 @@ private:
 	TWeakObjectPtr<UBSProgressionSubsystem> Progress;
 	TArray<FBSPvpEvent> HudEvents;
 	FBSPvpForge Smiths;
+	FBSPvpWavePay WavePay;
+	TArray<FBSTransformationDef> Forms;
 	FRandomStream CritRolls;
 	FString Failure;
 	float RespawnGuardS = 2.f;

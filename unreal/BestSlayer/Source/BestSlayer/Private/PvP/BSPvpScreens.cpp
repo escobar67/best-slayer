@@ -22,7 +22,6 @@
 #include "Misc/Paths.h"
 #include "Progression/BSProgressionSubsystem.h"
 #include "PvP/BSPvpDirector.h"
-#include "Hub/BSForgeSubsystem.h"
 #include "PvP/BSPvpEndStage.h"
 #include "PvP/BSPvpFanalActor.h"
 #include "PvP/BSPvpHeroes.h"
@@ -52,6 +51,9 @@ namespace BSPvpScreensImpl
 	constexpr double SeenWallCm = 140.0;
 	const TCHAR* const GuideSection = TEXT("BestSlayer.Profil");
 	const TCHAR* const GuideKey = TEXT("PvpConsignesVues");
+	/** Bourse du HUD : ce que la forge accepte ; la sève, rare, seulement si le joueur en a. */
+	const TCHAR* const PurseKinds[4][2] = {{TEXT("gold"), TEXT("astral/res_or.png")}, {TEXT("ferrite"), TEXT("astral/res_ferrite.png")},
+		{TEXT("bones"), TEXT("astral/res_os.png")}, {TEXT("sap"), TEXT("astral/res_seve.png")}};
 	const TCHAR* const AbilityIds[3] = {TEXT("dash"), TEXT("skill"), TEXT("ult")};
 
 	/** Rangée des chiffres : 0 à 8, −1 sinon. En AZERTY, sans Maj, ces touches portent le nom du signe qu'elles écrivent. */
@@ -153,6 +155,8 @@ void UBSPvpHudWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuT
 	Vitals->SetComfort(Data->Options.bReduceMotion);
 	Band = MakeUnique<FBSPvpOfferBand>(Data->Band, Data->Catalog.Texts);
 	Band->SetComfort(Data->Options.bReduceMotion);
+	Smithy = MakeUnique<FBSPvpForgeBand>(Data->Band.Tuning, Data->Catalog.Texts, InDirector ? InDirector->Forges().GetConfig().AgainS : 0.3f);
+	Smithy->SetComfort(Data->Options.bReduceMotion);
 }
 
 void UBSPvpHudWidget::NativeDestruct()
@@ -198,9 +202,9 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 	using namespace BSPvpScreensImpl;
 	ABSPvpDirector* D = Director.Get();
 	FBSPvpMatch* Match = D ? D->GetMatch() : nullptr;
-	if (!Hud || !Match || Match->IsFinished() || IsForging())
+	if (!Hud || !Match || Match->IsFinished())
 	{
-		return false; // l'écran du Forgeron reçoit ses touches lui-même
+		return false;
 	}
 	if (bQuitAsk)
 	{
@@ -225,11 +229,16 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 		{
 			// Le menu et la bande occupent la même place : l'un chasse l'autre
 			CloseBand();
+			CloseForge();
 			Hud->OpenMenu(!Hud->IsMenuOpen());
 		}
 		return true;
 	}
 	if (Band->IsOpen() && TakeBandKey(Key, bRepeat))
+	{
+		return true;
+	}
+	if (Smithy->IsOpen() && TakeForgeKey(Key, bRepeat))
 	{
 		return true;
 	}
@@ -240,7 +249,8 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 	}
 	if (UBSInputBinder::IsKeyOf(Key, TEXT("interact")))
 	{
-		return bRepeat || OpenForge();
+		if (!bRepeat) { OpenForge(); }
+		return true;
 	}
 	if (Hud->IsMenuOpen())
 	{
@@ -267,27 +277,124 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 
 // --- Forge ----------------------------------------------------------------------------------------------------------
 
-bool UBSPvpHudWidget::IsForging() const
+void UBSPvpHudWidget::HoldStick(bool bHeld)
 {
-	const UBSForgeSubsystem* Shop = GetWorld() ? GetWorld()->GetSubsystem<UBSForgeSubsystem>() : nullptr;
-	return Shop && Shop->IsForgeOpen();
+	if (ABSMatchPlayerController* Hand = Cast<ABSMatchPlayerController>(GetOwningPlayer())) { Hand->bStickLookOff = bHeld; }
 }
 
-bool UBSPvpHudWidget::OpenForge()
+void UBSPvpHudWidget::SayRefusal(const FString& Key)
 {
-	UBSForgeSubsystem* Shop = GetWorld() ? GetWorld()->GetSubsystem<UBSForgeSubsystem>() : nullptr;
-	if (!Shop || !Shop->TryOpen())
+	Hud->Feed.RemoveKind(TEXT("refusal")); // la file n'en garde qu'une : la nouvelle prend la place
+	Hud->Feed.Push(TEXT("refusal"), Hud->Tr(Key));
+}
+
+void UBSPvpHudWidget::OpenForge()
+{
+	FBSPvpForge& Forges = Director->Forges();
+	const int32 Mine = Director->LocalSlot;
+	if (!Forges.AccessOf(Mine).IsOpen())
 	{
-		return false;
+		const FString Why = Forges.WhyShut(Mine);
+		if (!Why.IsEmpty())
+		{
+			SayRefusal(Why);
+			UBSAudioSubsystem::Cue(this, TEXT("ui.refuse"), FVector::ZeroVector, FString(), false, false);
+		}
+		return;
 	}
-	const FString Why = Director->Forges().TakeWord();
-	if (!Why.IsEmpty()) { Hud->Feed.Push(TEXT("refusal"), Hud->Tr(Why)); }
-	if (IsForging())
+	FBSForgeSheet Sheet;
+	if (!Forges.SheetOf(Mine, Sheet))
 	{
-		CloseBand();
-		Hud->OpenMenu(false);
+		SayRefusal(TEXT("pvp.forge.nothing"));
+		return;
 	}
-	return true;
+	CloseBand();
+	Hud->OpenMenu(false);
+	Smithy->Open(Sheet);
+	ForgeStamp = Forges.StampOf(Mine);
+	HoldStick(Smithy->IsOpen());
+}
+
+void UBSPvpHudWidget::CloseForge()
+{
+	if (!Smithy->IsOpen())
+	{
+		return;
+	}
+	Smithy->Close();
+	HoldStick(false);
+}
+
+bool UBSPvpHudWidget::TakeForgeKey(const FKey& Key, bool bRepeat)
+{
+	using namespace BSPvpScreensImpl;
+	const auto Give = [this, bRepeat](EBSPvpForgeKey What)
+	{
+		if (!bRepeat) { Smithy->Press(What); }
+		return true;
+	};
+	if (IsBack(Key))
+	{
+		if (!bRepeat) { CloseForge(); }
+		return true;
+	}
+	if (UBSInputBinder::IsKeyOf(Key, TEXT("interact")) || Key == EKeys::MiddleMouseButton) { return Give(EBSPvpForgeKey::Buy); }
+	if (IsLeft(Key) || Key == EKeys::MouseScrollUp) { return Give(EBSPvpForgeKey::Prev); }
+	if (IsRight(Key) || Key == EKeys::MouseScrollDown) { return Give(EBSPvpForgeKey::Next); }
+	const int32 Digit = DigitOf(Key);
+	if (Digit >= 0 && Digit < 3) { return Give(static_cast<EBSPvpForgeKey>(static_cast<int32>(EBSPvpForgeKey::BuyFirst) + Digit)); }
+	return false;
+}
+
+void UBSPvpHudWidget::TickForge(float Dt)
+{
+	FBSPvpForge& Forges = Director->Forges();
+	const int32 Mine = Director->LocalSlot;
+	const FBSPvpForgeConfig& Cfg = Forges.GetConfig();
+	// Un achat vient de passer à portée : un son discret, jamais en rafale quand le héros passe d'une moitié à l'autre
+	ChimeIn -= Dt;
+	const bool bWorth = Forges.IsWorthOpening();
+	if (bWorth && !bWasWorth && ChimeIn <= 0.f)
+	{
+		ChimeIn = Cfg.ChimeEveryS;
+		UBSAudioSubsystem::Cue(this, TEXT("pvp_guide"), FVector::ZeroVector, FString(), false, false);
+	}
+	bWasWorth = bWorth;
+	const int32 Stamp = Forges.StampOf(Mine);
+	FBSForgeSheet Sheet;
+	if (bWorth && ArtStamp != Stamp && Textures && Forges.SheetOf(Mine, Sheet))
+	{
+		// Les images se lisent avant l'ouverture : la bande ne fait pas sauter le combat
+		ArtStamp = Stamp;
+		for (const FString& Art : FBSPvpForgeBand::ArtOf(Sheet)) { Textures->LoadAhead(Art); }
+	}
+	if (Smithy->IsOpen())
+	{
+		if (!Forges.AccessOf(Mine).IsOpen())
+		{
+			const FString Why = Forges.WhyShut(Mine);
+			if (!Why.IsEmpty()) { SayRefusal(Why); }
+			CloseForge();
+		}
+		else
+		{
+			const APlayerController* PC = GetOwningPlayer();
+			Smithy->Tick(Dt, PC ? PC->GetInputAnalogKeyState(EKeys::Gamepad_RightX) : 0.f, bQuitAsk);
+			const FString Want = Smithy->TakeAsk();
+			if (!Want.IsEmpty())
+			{
+				if (Forges.Ask(Mine, Want) == EBSForgeRefusal::None) { Smithy->NoteBought(); }
+				else { Smithy->NoteDenied(); }
+			}
+			if (ForgeStamp != Forges.StampOf(Mine) && Forges.SheetOf(Mine, Sheet))
+			{
+				ForgeStamp = Forges.StampOf(Mine);
+				Smithy->Refresh(Sheet);
+				HoldStick(Smithy->IsOpen());
+			}
+		}
+	}
+	for (const FString& Id : Smithy->TakeSounds()) { UBSAudioSubsystem::Cue(this, Id, FVector::ZeroVector, FString(), false, false); }
 }
 
 // --- Bande de cartes ------------------------------------------------------------------------------------------------
@@ -321,15 +428,16 @@ void UBSPvpHudWidget::OpenBand(bool bContinuing)
 		return;
 	}
 	Hud->OpenMenu(false);
+	CloseForge();
 	Band->Open(Next, bContinuing);
 	Band->SetWaiting(Reserve.Num() - 1);
-	if (ABSMatchPlayerController* Hand = Cast<ABSMatchPlayerController>(GetOwningPlayer())) { Hand->bStickLookOff = true; }
+	HoldStick(true);
 }
 
 void UBSPvpHudWidget::CloseBand()
 {
 	Band->Close();
-	if (ABSMatchPlayerController* Hand = Cast<ABSMatchPlayerController>(GetOwningPlayer())) { Hand->bStickLookOff = false; }
+	HoldStick(false);
 }
 
 bool UBSPvpHudWidget::TakeBandKey(const FKey& Key, bool bRepeat)
@@ -570,12 +678,23 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 			Out.Level = P->Level;
 			Out.XpShare = FMath::Clamp(static_cast<float>(P->Xp) / static_cast<float>(FMath::Max(Run->XpNeeded(Me.Slot), 1)), 0.f, 1.f);
 		}
+		if (const FBSPlayerProgress* P = Run ? Run->Player(Me.Slot) : nullptr)
+		{
+			for (const auto& Kind : BSPvpScreensImpl::PurseKinds)
+			{
+				const int32 Held = P->Wallet.Amount(Kind[0]);
+				if (Held > 0 || FCString::Strcmp(Kind[0], TEXT("sap")) != 0) { Out.Purse.Add(FBSPvpPurse{Kind[1], Held}); }
+			}
+		}
 		Out.Offers = Run && !Band->IsOpen() ? Run->Offers().OpenCount(Me.Slot) : 0;
 	}
 	Out.OfferKey = BSPvpScreensImpl::KeyName(TEXT("open_offer"), bPad, bPad ? TEXT("LB") : TEXT("C"));
 	Band->TakeKey = Out.OfferKey;
-	Out.bForge = Director->Forges().IsWorthOpening() && !Band->IsOpen();
+	FBSPvpForge& Forges = Director->Forges();
+	Out.bForge = Forges.IsWorthOpening() && !Band->IsOpen() && !Smithy->IsOpen();
+	Out.bForgeShut = !Forges.AccessOf(Me.Slot).IsOpen();
 	Out.ForgeKey = BSPvpScreensImpl::KeyName(TEXT("interact"), bPad, bPad ? TEXT("X") : TEXT("F"));
+	Smithy->BuyKey = Out.ForgeKey;
 	Band->RerollKey = BSPvpScreensImpl::KeyName(TEXT("offer_reroll"), bPad, bPad ? TEXT("CROIX HAUT") : TEXT("R"));
 	if (const ABSBossBase* Boss = SeenBoss.Get(); Boss && !Boss->IsDead())
 	{
@@ -789,7 +908,7 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	// Une image longue ne fait pas sauter une animation
 	const float Dt = FMath::Min(InDeltaTime, 0.05f);
 	const bool bPlaying = Me && !Match->IsFinished();
-	ShownK = FMath::FInterpConstantTo(ShownK, bPlaying && bShown && !IsForging() ? 1.f : 0.f, Dt, 1.f / BSPvpScreensImpl::FadeS);
+	ShownK = FMath::FInterpConstantTo(ShownK, bPlaying && bShown ? 1.f : 0.f, Dt, 1.f / BSPvpScreensImpl::FadeS);
 	VerdictK = FMath::FInterpConstantTo(VerdictK, Me && bShown ? 1.f : 0.f, Dt, 1.f / BSPvpScreensImpl::FadeS);
 	if (!Me)
 	{
@@ -803,9 +922,14 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		AskQuit(false);
 		CloseBand();
+		CloseForge();
 		Hud->OpenMenu(false);
 	}
-	else { TickBand(*Me, Dt); }
+	else
+	{
+		TickBand(*Me, Dt);
+		TickForge(Dt);
+	}
 	FBSPvpVitalsFrame Life;
 	ReadVitals(*Me, Life);
 	ReadMonsters(Life, Dt);
@@ -829,23 +953,12 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		Frame.FanalRad = FMath::DegreesToRadians(static_cast<float>(FRotator::NormalizeAxis(Way.Rotation().Yaw - Viewer->PlayerCameraManager->GetCameraRotation().Yaw)));
 	}
 	Hud->bReduceMotion = Data->Options.bReduceMotion;
-	Hud->BandTop = Band->IsOpen() ? FBSPvpOfferBand::Bounds(BaseWidth).Y : 0.f;
+	Hud->BandTop = Band->IsOpen() ? FBSPvpOfferBand::Bounds(BaseWidth).Y : (Smithy->IsOpen() ? FBSPvpForgeBand::Bounds(BaseWidth).Y : 0.f);
+	Frame.bForge = Life.bForge && !Life.bForgeShut;
+	Frame.ForgeKey = Life.ForgeKey;
 	const TArray<FBSPvpEvent> News = D->TakeHudEvents();
-	ForgeWarnIn -= Dt;
-	if (ForgeWarnIn <= 0.f && IsForging() && News.ContainsByPredicate([D](const FBSPvpEvent& E) { return E.Type == EBSPvpEventType::FanalHit && E.Team == D->LocalTeam(); }))
-	{
-		// Le HUD est effacé : l'alerte passe au pied de l'écran du Forgeron
-		ForgeWarnIn = Data->Hud.FanalAlertS;
-		GetWorld()->GetSubsystem<UBSForgeSubsystem>()->Warn(Hud->Tr(TEXT("pvp.msg.fanal_hit")));
-	}
-	const bool bForging = IsForging();
-	if (bWasForging && !bForging)
-	{
-		const FString Why = D->Forges().WhyShut();
-		if (!Why.IsEmpty()) { Hud->Feed.Push(TEXT("refusal"), Hud->Tr(Why)); }
-	}
-	bWasForging = bForging;
 	Hud->Update(Dt, *Match, News, Frame);
+	for (const FBSTransformationDef& Form : D->TakeForms()) { Hud->Feed.Push(TEXT("form"), Hud->TrF(TEXT("pvp.msg.form"), {{TEXT("name"), Form.Name}}), Form.Sub); }
 	PlaySounds();
 	KeepGuides();
 }
@@ -865,6 +978,7 @@ int32 UBSPvpHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Allo
 		Vitals->DrawWorld(C);
 		BSPvpHudView::Draw(C, *Hud);
 		Band->Draw(C, Data->Hud.Pal, ArePadKeys());
+		Smithy->Draw(C, Data->Hud.Pal, ArePadKeys());
 		Vitals->DrawScreen(C);
 		C.Flush();
 	}
