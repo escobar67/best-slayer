@@ -1,6 +1,7 @@
 // Un hôte et ses invités de bout en bout : vraie liaison UDP, vrais messages, réseau simulé.
 
 #include "../../Tests/BSTestMacros.h"
+#include "Net/BSNetGuestScreens.h"
 #include "BSNetTestKit.h"
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
@@ -341,6 +342,45 @@ BS_TEST(FBSNetScreenResumeTest, "BestSlayer.Net.ResumeWithOpenScreen")
 	T.Run(0.3);
 	BS_TRUE("ses cartes retiennent de nouveau la vague", T.Host.Game.Hero(2)->bScreen);
 	BS_FALSE("sa forge est fermée", T.Host.Game.Hero(2)->bForge);
+	BS_PASS;
+}
+
+/** Carte choisie, écran fermé, puis une offre en réserve : au retour d'une coupure, l'équipe n'attend pas cet invité. */
+BS_TEST(FBSNetReserveResumeTest, "BestSlayer.Net.ResumeWithReservedOffer")
+{
+	BSNetTestKit::FTable T;
+	BS_TRUE("partie", T.Play(2));
+	FBSNetShownOffer Shown;
+	const auto Tell = [&T](bool bOn, int32 Id)
+	{
+		FBSNetRequest R;
+		R.Kind = FBSNetRequest::EKind::OfferShown;
+		R.Id = Id;
+		R.bOn = bOn;
+		T.A.Session.Request(R);
+	};
+	BS_FALSE("rien d'ouvert, rien à dire", Shown.Close());
+	if (Shown.Show(7)) { Tell(true, 7); }
+	BS_FALSE("relance : déjà dit", Shown.Show(7));
+	T.Run(0.3);
+	BS_TRUE("l'hôte l'attend", T.Host.Game.Hero(2)->bScreen);
+	Shown.Clear();   // carte prise
+	const bool bTell = Shown.Close();
+	BS_TRUE("la fermeture se dit même après un choix", bTell);
+	if (bTell) { Tell(false, 0); }
+	T.Run(0.3);
+	BS_FALSE("l'hôte ne l'attend plus", T.Host.Game.Hero(2)->bScreen);
+	BS_TRUE("forge accessible", BSNetGuestScreens::ForgeReachable(T.A.Session));
+
+	T.Net.Unplugged = T.A.Port.Address;
+	T.Run(18.0);
+	BS_TRUE("coupure vue", T.A.Session.IsReconnecting());
+	BS_FALSE("forge fermée pendant la coupure", BSNetGuestScreens::ForgeReachable(T.A.Session));
+	T.Net.Unplugged = FString();
+	BS_TRUE("reprise", T.Until([&T]() { return !T.A.Session.IsReconnecting(); }, 20.0));
+	T.Run(0.3);
+	BS_FALSE("personne n'attend un écran fermé", T.Host.Game.Hero(2)->bScreen);
+	BS_TRUE("forge de nouveau accessible", BSNetGuestScreens::ForgeReachable(T.A.Session));
 	BS_PASS;
 }
 

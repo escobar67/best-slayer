@@ -30,6 +30,7 @@
 #include "Net/BSNetBossDangers.h"
 #include "Net/BSNetBossStrikes.h"
 #include "Net/BSNetGuestHud.h"
+#include "Net/BSNetGuestScreens.h"
 #include "Net/BSNetReplicaActors.h"
 #include "Net/BSNetSpace.h"
 #include "Net/BSNetTomb.h"
@@ -768,7 +769,7 @@ FBSForgeAccess FBSNetGuestWorld::ForgeAccess() const
 	const FBSNetSlotState* State = GetSlotState();
 	FBSForgeAccess A;
 	A.bSolo = false;
-	A.bForgeInMatch = bAttached && Board.bRunning && State && Session->GetState() == EBSNetState::Running && !Session->IsReconnecting();
+	A.bForgeInMatch = bAttached && Board.bRunning && State && BSNetGuestScreens::ForgeReachable(*Session);
 	A.bMatchOver = Board.bEnded;
 	A.bBetweenWaves = State && State->bForgeOpen;
 	A.bHeroAlive = Local.GetRig() && !Local.IsDead();

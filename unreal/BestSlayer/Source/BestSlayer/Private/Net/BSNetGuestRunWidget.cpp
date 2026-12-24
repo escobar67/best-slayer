@@ -169,14 +169,14 @@ const FBSRunHudStatBook& UBSNetGuestRunWidget::BookOf(FBSNetGuestWorld& World)
 void UBSNetGuestRunWidget::HandleCardsNeeded(EBSOfferKind Kind, int32 Level)
 {
 	bCardsWanted = true;
-	ShownOffer = 0;
+	ShownOffer.Clear();
 }
 
 void UBSNetGuestRunWidget::HandleOpen(bool bOpen)
 {
 	if (bOpen) { return; }
-	if (FBSNetGuestWorld* World = Guest(); World && ShownOffer != 0) { World->TellOfferShown(false); }
-	ShownOffer = 0;
+	const bool bTell = ShownOffer.Close();
+	if (FBSNetGuestWorld* World = Guest(); World && bTell) { World->TellOfferShown(false); }
 	Queued = 0;
 	bCardsWanted = false;
 	Shown.Reset();
@@ -189,18 +189,17 @@ void UBSNetGuestRunWidget::HandleChosen(const FString& CardId, int32 Index)
 	FBSNetGuestWorld* World = Guest();
 	// L'offre de tête a pu changer depuis l'affichage : ne jamais prendre une carte que le joueur n'a pas vue
 	const TArray<FBSNetOffer>* Offers = World ? &World->GetBoard().Offers : nullptr;
-	if (Offers && Offers->Num() > 0 && (*Offers)[0].Id == ShownOffer && (*Offers)[0].Cards.IsValidIndex(Index) && (*Offers)[0].Cards[Index].Id == CardId)
+	if (Offers && Offers->Num() > 0 && (*Offers)[0].Id == ShownOffer.GetId() && (*Offers)[0].Cards.IsValidIndex(Index) && (*Offers)[0].Cards[Index].Id == CardId)
 	{
 		World->ChooseCard(Index);
 	}
-	ShownOffer = 0;
+	ShownOffer.Clear();
 }
 
 void UBSNetGuestRunWidget::ShowCards(FBSNetGuestWorld& World)
 {
 	const FBSNetOffer& First = World.GetBoard().Offers[0];
-	const bool bNew = ShownOffer != First.Id;
-	ShownOffer = First.Id;
+	const bool bNew = ShownOffer.Show(First.Id);
 	bCardsWanted = false;
 	Shown.Reset();
 	TArray<FBSOfferCard> Cards;
@@ -238,10 +237,10 @@ void UBSNetGuestRunWidget::WatchOffers(FBSNetGuestWorld& World, const ABSNetGues
 			if (Waiting > 0 && !World.IsAsking()) { ShowCards(World); }
 			else if (Now.Offers.Num() == 0) { Queued = 0; bCardsWanted = false; Cards->SkipOffer(); }
 		}
-		else if (ShownOffer != 0 && SeenStamp != Now.OffersStamp)
+		else if (ShownOffer.GetId() != 0 && SeenStamp != Now.OffersStamp)
 		{
 			if (Now.Offers.Num() == 0) { Cards->ClearOffers(); }
-			else if (Now.Offers[0].Id != ShownOffer) { ShowCards(World); }
+			else if (Now.Offers[0].Id != ShownOffer.GetId()) { ShowCards(World); }
 			else
 			{
 				// Relance : mêmes offre et rang, autres cartes

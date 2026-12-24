@@ -9,6 +9,7 @@
 #include "UI/BSCombatHudWidget.h"
 #include "UI/BSHudDataLoader.h"
 #include "UI/BSOfferScreenWidget.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 
 ABSCombatHud::ABSCombatHud()
 {
@@ -96,11 +97,14 @@ void ABSCombatHud::HandleOfferOpenChanged(bool bOpen)
 	{
 		return;
 	}
+	UBSMenuSubsystem* Menus = GetWorld() != nullptr ? GetWorld()->GetSubsystem<UBSMenuSubsystem>() : nullptr;
+	const bool bUnderMenu = Menus != nullptr && Menus->IsMenuOpen();
 	if (bOpen)
 	{
-		bCursorBefore = PC->bShowMouseCursor;
+		// Sous un menu, les cartes attendent leur tour : il leur rendra la main en se fermant (HoldOfferInput)
+		bCursorBefore = bUnderMenu ? Menus->GetCursorBefore() : PC->bShowMouseCursor;
 		bPausedBefore = UGameplayStatics::IsGamePaused(this);
-		HoldOfferInput();
+		if (!bUnderMenu) { HoldOfferInput(); }
 		if (bPauseDuringOffer && !bPausedBefore)
 		{
 			UGameplayStatics::SetGamePaused(this, true);
@@ -109,14 +113,22 @@ void ABSCombatHud::HandleOfferOpenChanged(bool bOpen)
 	else
 	{
 		// On rend exactement ce qu'on a pris : curseur, mode d'entrée du jeu, pause seulement si c'est nous qui l'avions mise
-		PC->bShowMouseCursor = bCursorBefore;
-		if (bCursorBefore)
+		if (bUnderMenu)
 		{
-			PC->SetInputMode(FInputModeGameAndUI());
+			// Un menu est passé par-dessus : il garde la main, et rendra l'état d'avant les cartes
+			Menus->SetCursorBefore(bCursorBefore);
 		}
 		else
 		{
-			PC->SetInputMode(FInputModeGameOnly());
+			PC->bShowMouseCursor = bCursorBefore;
+			if (bCursorBefore)
+			{
+				PC->SetInputMode(FInputModeGameAndUI());
+			}
+			else
+			{
+				PC->SetInputMode(FInputModeGameOnly());
+			}
 		}
 		if (bPauseDuringOffer && !bPausedBefore)
 		{

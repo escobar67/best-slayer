@@ -302,6 +302,16 @@ BS_TEST(FBSNetStrikeTest, "BestSlayer.Net.BossStrike")
 	FBSNetStagger GaugeBack;
 	BS_TRUE("jauge", FBSNetStagger::FromEvent(Got.Last(), GaugeBack) && FMath::Abs(GaugeBack.Share - 0.625f) < 0.001f);
 	BS_FALSE("une jauge n'est pas un coup", FBSNetStrike::FromEvent(Got.Last(), Back));
+	// Toutes les directions permises : le coup part entier, il n'est pas écarté du lot
+	FBSNetStrike Wide;
+	Wide.Boss = 1204;
+	Wide.Kind = EBSNetStrike::Furnace;
+	for (int32 D = 0; D < FBSNetStrike::MaxDirs; ++D) { Wide.Dirs.Add(FVector(1.0, 0.0, 0.0)); }
+	TArray<FBSNetEvent> WideSent;
+	WideSent.Add(Wide.ToEvent());
+	TArray<FBSNetEvent> WideGot;
+	BS_TRUE("lot large lisible", Travel(WideSent, WideGot));
+	BS_TRUE("coup large entier", WideGot.Num() == 1 && FBSNetStrike::FromEvent(WideGot[0], Back) && Back.Dirs.Num() == FBSNetStrike::MaxDirs);
 	FBSNetStrike Mad;
 	Mad.Boss = 1;
 	Mad.SizeA = 5000.f;

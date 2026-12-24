@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "Hero/Common/BSFlatJson.h"
 #include "Items/BSTransformations.h"
+#include "Net/BSNetGuestScreens.h"
 #include "UI/Hud/BSRunHudBoard.h"
 #include "UI/Hud/BSRunHudSheet.h"
 #include "UI/Hud/BSRunHudStats.h"
@@ -63,7 +64,7 @@ private:
 	FBSRunHudSheetView Sheet;
 	/** Cartes montrées, dans l'ordre de l'écran. */
 	TArray<FBSItemDef> Shown;
-	int32 ShownOffer = 0;
+	FBSNetShownOffer ShownOffer;
 	int32 SeenStamp = -1;
 	/** Offres données à l'écran et pas encore choisies. */
 	int32 Queued = 0;

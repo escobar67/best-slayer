@@ -184,7 +184,8 @@ struct BESTSLAYER_API FBSNetWhisper
 namespace BSNetEvents
 {
 	constexpr int32 TextMax = 64;
-	constexpr int32 ParamsMax = 12;
+	/** Champs libres au plus : le plus long est un coup de boss (FBSNetStrike::ToEvent), six valeurs et ses directions. */
+	constexpr int32 ParamsMax = 13;
 	constexpr int32 GroupMax = 8;
 	constexpr int32 BlobMax = 4096;
 	/** Taille maximale d'un impact, d'une zone ou d'un accessoire (m). */
