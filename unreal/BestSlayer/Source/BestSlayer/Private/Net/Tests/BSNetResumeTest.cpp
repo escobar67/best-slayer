@@ -293,6 +293,10 @@ BS_TEST(FBSNetForgeStateTest, "BestSlayer.Net.ForgeState")
 	Offer.ItemId = FString(TEXT("coeur"));
 	Offer.Choices = { FString(TEXT("echo")), FString(TEXT("braise")) };
 	State.Forged.Offers.Add(Offer);
+	State.Forged.Rerolls = 4;
+	State.Forged.Debts = 2;
+	State.Forged.Burned.Add(FString(TEXT("cadence_commun")));
+	State.Forged.Gifts.Add(FString(TEXT("geste_braise_cadence")));
 	BS_EQ("seule la forge a changé", State.Changed(FBSNetSlotState()), static_cast<int32>(FBSNetSlotState::Forge));
 	FBSNetWriter W;
 	State.Write(W, FBSNetSlotState::Forge);
@@ -304,6 +308,10 @@ BS_TEST(FBSNetForgeStateTest, "BestSlayer.Net.ForgeState")
 	BS_TRUE("propositions gardées dans l'ordre", Back.Forged.Offers[0].Choices.Num() == 2 && Back.Forged.Offers[0].Choices[1] == FString(TEXT("braise")));
 	Back.Forged.Tracks[0].Rank = 3;
 	BS_EQ("un rang de plus repart", Back.Changed(State), static_cast<int32>(FBSNetSlotState::Forge));
+	BS_TRUE("braises, dettes et relances relues", Back.Forged.Rerolls == 4 && Back.Forged.Debts == 2 && Back.Forged.Burned.Num() == 1 && Back.Forged.Burned[0] == State.Forged.Burned[0] && Back.Forged.Gifts.Num() == 1 && Back.Forged.Gifts[0] == State.Forged.Gifts[0]);
+	FBSNetSlotState Burnt = State;
+	Burnt.Forged.Burned.Add(FString(TEXT("lame_affutee")));
+	BS_EQ("un objet brûlé de plus repart", Burnt.Changed(State), static_cast<int32>(FBSNetSlotState::Forge));
 
 	// Un message coupé ne laisse jamais une forge à moitié lue
 	TArray<uint8> Cut = W.Bytes;
