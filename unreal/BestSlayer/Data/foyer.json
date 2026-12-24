@@ -1,0 +1,1049 @@
+{
+ "_doc": "Le Foyer (propre à Unreal, sans équivalent Godot) : ce qui met fin à une partie donne une braise de sa couleur et chauffe un ouvrage du hub. Règles : BSHearth.h. Fichier absent : tout est éteint, rien n'est verrouillé. Aucune puissance ici : cartes, mutateurs et arènes élargissent le choix, le reste se voit ou se lit.",
+ "_doc_couts": "Prix en braises du n-ième palier payé dans un même ouvrage ; un palier déjà possédé (ancien profil) ne compte pas.",
+ "couts": [
+  1,
+  1,
+  1,
+  2,
+  2,
+  3,
+  3,
+  4,
+  5,
+  5,
+  6,
+  7
+ ],
+ "max_par_partie": 3,
+ "max_boss": 2,
+ "or_repris": 5,
+ "mutateurs_anciens": [
+  "nuit_neon",
+  "double_boss"
+ ],
+ "ouvrages": [
+  {
+   "id": "lame",
+   "nom": "Lame",
+   "ouvrage": "Le Râtelier",
+   "couleur": "#d8493a",
+   "lu": "Chauffe quand un corps à corps te tue.",
+   "paliers": [
+    {
+     "type": "carte",
+     "cible": "dague_phase",
+     "nom": "Dague Phase"
+    },
+    {
+     "type": "arene",
+     "cible": "cour_jour",
+     "nom": "La Cour, de jour"
+    },
+    {
+     "type": "mutateur",
+     "cible": "tetes_couronnees",
+     "nom": "Têtes couronnées"
+    },
+    {
+     "type": "page",
+     "cible": "ratelier",
+     "nom": "L'inventaire du râtelier"
+    },
+    {
+     "type": "carte",
+     "cible": "puissance_super_rare",
+     "nom": "Élan du bourreau"
+    },
+    {
+     "type": "lueur",
+     "cible": "limaille",
+     "nom": "Limaille"
+    },
+    {
+     "type": "titre",
+     "cible": "titre_limaille",
+     "nom": "Mangeur de limaille"
+    },
+    {
+     "type": "mutateur",
+     "cible": "poings_dabord",
+     "nom": "Poings d'abord"
+    },
+    {
+     "type": "carte",
+     "cible": "cadence_epique",
+     "nom": "Danse des lames"
+    },
+    {
+     "type": "voile",
+     "cible": "rouille",
+     "nom": "Voile de rouille"
+    },
+    {
+     "type": "page",
+     "cible": "contremaitre",
+     "nom": "Le dernier pointage"
+    },
+    {
+     "type": "carte",
+     "cible": "cadence_legendaire",
+     "nom": "Lame-tempête"
+    }
+   ]
+  },
+  {
+   "id": "trait",
+   "nom": "Trait",
+   "ouvrage": "La Cible",
+   "couleur": "#9ad24a",
+   "lu": "Chauffe quand un tir ou un crachat te tue.",
+   "paliers": [
+    {
+     "type": "mutateur",
+     "cible": "maree",
+     "nom": "Marée haute"
+    },
+    {
+     "type": "carte",
+     "cible": "cadence_super_rare",
+     "nom": "Lames en éventail"
+    },
+    {
+     "type": "page",
+     "cible": "tireurs",
+     "nom": "Consigne de tir"
+    },
+    {
+     "type": "lueur",
+     "cible": "vert_de_gris",
+     "nom": "Vert-de-gris"
+    },
+    {
+     "type": "carte",
+     "cible": "recharge_super_rare",
+     "nom": "Sursaut"
+    },
+    {
+     "type": "titre",
+     "cible": "titre_cible",
+     "nom": "Cible mouvante"
+    },
+    {
+     "type": "mutateur",
+     "cible": "porte_unique",
+     "nom": "Une seule porte"
+    },
+    {
+     "type": "carte",
+     "cible": "puissance_epique",
+     "nom": "Éclats du bourreau"
+    },
+    {
+     "type": "lueur",
+     "cible": "phosphore",
+     "nom": "Phosphore"
+    },
+    {
+     "type": "page",
+     "cible": "mere_crachat",
+     "nom": "La citerne n° 3"
+    },
+    {
+     "type": "titre",
+     "cible": "titre_passoire",
+     "nom": "Passoire distinguée"
+    },
+    {
+     "type": "carte",
+     "cible": "tempete_elargie",
+     "nom": "Tempête élargie"
+    }
+   ]
+  },
+  {
+   "id": "cendre",
+   "nom": "Cendre",
+   "ouvrage": "Le Fourneau",
+   "couleur": "#f0812e",
+   "lu": "Chauffe quand une explosion ou la fonte te tue.",
+   "paliers": [
+    {
+     "type": "carte",
+     "cible": "finisher_explosif",
+     "nom": "Finisher Explosif"
+    },
+    {
+     "type": "mutateur",
+     "cible": "pieds_brulants",
+     "nom": "Pieds brûlants"
+    },
+    {
+     "type": "arene",
+     "cible": "fonderie",
+     "nom": "La Fonderie"
+    },
+    {
+     "type": "lueur",
+     "cible": "braise_couvee",
+     "nom": "Braise couvée"
+    },
+    {
+     "type": "page",
+     "cible": "petards",
+     "nom": "Note sur les pétards"
+    },
+    {
+     "type": "carte",
+     "cible": "armure_epique",
+     "nom": "Plaques réactives"
+    },
+    {
+     "type": "mutateur",
+     "cible": "fourmiliere",
+     "nom": "Fourmilière"
+    },
+    {
+     "type": "titre",
+     "cible": "titre_mal_eteint",
+     "nom": "Mal éteint"
+    },
+    {
+     "type": "carte",
+     "cible": "recharge_epique",
+     "nom": "Arrivée fracassante"
+    },
+    {
+     "type": "page",
+     "cible": "recycleur",
+     "nom": "Bon de reprise"
+    },
+    {
+     "type": "lueur",
+     "cible": "suie",
+     "nom": "Suie"
+    },
+    {
+     "type": "carte",
+     "cible": "crown_pyres",
+     "nom": "Couronne des bûchers"
+    }
+   ]
+  },
+  {
+   "id": "foudre",
+   "nom": "Foudre",
+   "ouvrage": "La Bobine",
+   "couleur": "#4aa3f2",
+   "lu": "Chauffe quand une onde de choc ou une décharge te tue.",
+   "paliers": [
+    {
+     "type": "carte",
+     "cible": "gant_surcharge",
+     "nom": "Gant de Surcharge"
+    },
+    {
+     "type": "arene",
+     "cible": "radome",
+     "nom": "Le Radôme"
+    },
+    {
+     "type": "mutateur",
+     "cible": "nuit_neon",
+     "nom": "Nuit Néon"
+    },
+    {
+     "type": "page",
+     "cible": "radome",
+     "nom": "Bulletin du Radôme"
+    },
+    {
+     "type": "carte",
+     "cible": "canalisation_super_rare",
+     "nom": "Contre-courant"
+    },
+    {
+     "type": "lueur",
+     "cible": "arc_a_nu",
+     "nom": "Arc à nu"
+    },
+    {
+     "type": "mutateur",
+     "cible": "grimoire_ouvert",
+     "nom": "Grimoire ouvert"
+    },
+    {
+     "type": "titre",
+     "cible": "titre_paratonnerre",
+     "nom": "Paratonnerre"
+    },
+    {
+     "type": "carte",
+     "cible": "canalisation_epique",
+     "nom": "Résonance"
+    },
+    {
+     "type": "voile",
+     "cible": "orage",
+     "nom": "Voile d'orage"
+    },
+    {
+     "type": "page",
+     "cible": "compteur",
+     "nom": "Le compteur"
+    },
+    {
+     "type": "carte",
+     "cible": "recharge_legendaire",
+     "nom": "Pas de foudre"
+    }
+   ]
+  },
+  {
+   "id": "faille",
+   "nom": "Faille",
+   "ouvrage": "Le Miroir noir",
+   "couleur": "#9a62e8",
+   "lu": "Chauffe quand la Faille ou l'Astrarique te tue.",
+   "paliers": [
+    {
+     "type": "mutateur",
+     "cible": "semelles_de_plomb",
+     "nom": "Semelles de plomb"
+    },
+    {
+     "type": "lueur",
+     "cible": "encre",
+     "nom": "Encre"
+    },
+    {
+     "type": "carte",
+     "cible": "cape_dernier_souffle",
+     "nom": "Cape du Dernier Souffle"
+    },
+    {
+     "type": "page",
+     "cible": "miroir",
+     "nom": "Derrière le Miroir"
+    },
+    {
+     "type": "carte",
+     "cible": "canalisation_legendaire",
+     "nom": "Catalyseur"
+    },
+    {
+     "type": "voile",
+     "cible": "renverse",
+     "nom": "Voile renversé"
+    },
+    {
+     "type": "titre",
+     "cible": "titre_retard",
+     "nom": "En retard d'un monde"
+    },
+    {
+     "type": "mutateur",
+     "cible": "souffle_court",
+     "nom": "Souffle court"
+    },
+    {
+     "type": "carte",
+     "cible": "citadel_gravity",
+     "nom": "Citadelle inversée"
+    },
+    {
+     "type": "lueur",
+     "cible": "contretemps",
+     "nom": "Contretemps"
+    },
+    {
+     "type": "page",
+     "cible": "astrarique",
+     "nom": "L'horloge sans heure"
+    },
+    {
+     "type": "carte",
+     "cible": "zero_point",
+     "nom": "Point zéro"
+    }
+   ]
+  },
+  {
+   "id": "or",
+   "nom": "Or",
+   "ouvrage": "La Couronne",
+   "couleur": "#e8b84a",
+   "lu": "Chauffe quand tu gagnes. Rien d'autre ne marche.",
+   "paliers": [
+    {
+     "type": "carte",
+     "cible": "vampirisme_rouille",
+     "nom": "Vampirisme Rouillé"
+    },
+    {
+     "type": "mutateur",
+     "cible": "poids_lourds",
+     "nom": "Poids lourds"
+    },
+    {
+     "type": "lueur",
+     "cible": "dorure",
+     "nom": "Dorure"
+    },
+    {
+     "type": "titre",
+     "cible": "titre_debout",
+     "nom": "Encore debout"
+    },
+    {
+     "type": "carte",
+     "cible": "vitalite_epique",
+     "nom": "Sang de la meute"
+    },
+    {
+     "type": "page",
+     "cible": "couronne",
+     "nom": "Pourquoi une couronne"
+    },
+    {
+     "type": "mutateur",
+     "cible": "double_boss",
+     "nom": "Double Boss"
+    },
+    {
+     "type": "voile",
+     "cible": "dore",
+     "nom": "Voile doré"
+    },
+    {
+     "type": "carte",
+     "cible": "vitalite_legendaire",
+     "nom": "Cœur de titan"
+    },
+    {
+     "type": "page",
+     "cible": "veilleuse",
+     "nom": "Ce que garde la Veilleuse"
+    },
+    {
+     "type": "titre",
+     "cible": "titre_allumeur",
+     "nom": "Allumeur en titre"
+    },
+    {
+     "type": "carte",
+     "cible": "storm_undertow",
+     "nom": "Ressac d’acier"
+    }
+   ]
+  }
+ ],
+ "tueurs": {
+  "faucheur": {
+   "genre": "lame",
+   "nom": "un Faucheur"
+  },
+  "tireur": {
+   "genre": "trait",
+   "nom": "un Tireur"
+  },
+  "tank": {
+   "genre": "foudre",
+   "nom": "un Tank"
+  },
+  "petard": {
+   "genre": "cendre",
+   "nom": "un Pétard"
+  },
+  "fissureur": {
+   "genre": "faille",
+   "nom": "un Fissureur"
+  },
+  "soigneur": {
+   "genre": "lame",
+   "nom": "un Soigneur"
+  },
+  "volant": {
+   "genre": "trait",
+   "nom": "un Volant"
+  },
+  "contremaitre": {
+   "genre": "lame",
+   "nom": "le Contremaître"
+  },
+  "mere_crachat": {
+   "genre": "trait",
+   "nom": "la Mère-Crachat"
+  },
+  "grand_recycleur": {
+   "genre": "cendre",
+   "nom": "le Grand Recycleur"
+  },
+  "astrarique": {
+   "genre": "faille",
+   "nom": "l'Astrarique"
+  },
+  "": {
+   "genre": "cendre",
+   "nom": "le décor"
+  }
+ },
+ "lueurs": {
+  "limaille": {
+   "couleurs": [
+    "#c98a7c"
+   ]
+  },
+  "vert_de_gris": {
+   "couleurs": [
+    "#5aa48a"
+   ]
+  },
+  "phosphore": {
+   "couleurs": [
+    "#c6dd84"
+   ]
+  },
+  "braise_couvee": {
+   "couleurs": [
+    "#e0662a"
+   ]
+  },
+  "suie": {
+   "couleurs": [
+    "#8d7f76"
+   ]
+  },
+  "arc_a_nu": {
+   "couleurs": [
+    "#7fb6f0"
+   ]
+  },
+  "encre": {
+   "couleurs": [
+    "#5d44a8"
+   ]
+  },
+  "contretemps": {
+   "couleurs": [
+    "#8a63d2",
+    "#d9a24a"
+   ]
+  },
+  "dorure": {
+   "couleurs": [
+    "#e3b65c"
+   ]
+  },
+  "acier_blanc": {
+   "couleurs": [
+    "#dfe8f0"
+   ]
+  },
+  "double_foyer": {
+   "couleurs": [
+    "#e0662a",
+    "#6fa6e8"
+   ]
+  },
+  "douze_degres": {
+   "couleurs": [
+    "#e3b65c",
+    "#8a63d2",
+    "#dfe8f0"
+   ]
+  }
+ },
+ "voiles": {
+  "rouille": {
+   "couleur": "#b5573a"
+  },
+  "orage": {
+   "couleur": "#5a9be0"
+  },
+  "renverse": {
+   "couleur": "#7a4fd0"
+  },
+  "dore": {
+   "couleur": "#d8a84e"
+  },
+  "acier": {
+   "couleur": "#c4d2de"
+  }
+ },
+ "pages": {
+  "ratelier": {
+   "titre": "L'inventaire du râtelier",
+   "texte": "Trente-deux crochets, trente et une lames. La dernière ligne du registre dit « prêtée ». L'emprunteur a signé d'une croix et promis de la rapporter avant la nuit. C'était le soir où la lumière est partie, alors on peut dire qu'il est en avance."
+  },
+  "contremaitre": {
+   "titre": "Le dernier pointage",
+   "texte": "Quand la Cour s'est éteinte, tout le monde est rentré. Lui a continué de sonner la reprise, chaque matin, devant un portail vide. Les machines ont fini par venir. Il les a embauchées."
+  },
+  "tireurs": {
+   "titre": "Consigne de tir",
+   "texte": "« Viser le mouvement. Ce qui ne bouge plus est du mobilier. » La consigne date de la garde de la Cour. Les Tireurs l'ont gardée mot pour mot, ils n'ont jamais eu la fin de la page, où l'on expliquait qui épargner."
+  },
+  "mere_crachat": {
+   "titre": "La citerne n° 3",
+   "texte": "On y versait ce que la forge ne voulait plus : huiles, bains d'acide, sorts ratés. Quelqu'un a vu une bulle remonter et a noté « à surveiller ». La note est encore collée sur la vanne. La vanne n'est plus sur la citerne."
+  },
+  "petards": {
+   "titre": "Note sur les pétards",
+   "texte": "Un Pétard n'est pas en colère. C'est une lampe qu'on a oublié d'éteindre, et qui cherche quelqu'un à éclairer. La méthode laisse à désirer."
+  },
+  "recycleur": {
+   "titre": "Bon de reprise",
+   "texte": "Reçu : une grue, deux wagons, la moitié d'une église. Rendu : néant. Le Grand Recycleur ne vole rien, il remplit un bon à chaque fois. Le tien est déjà prêt, il manque la date."
+  },
+  "radome": {
+   "titre": "Bulletin du Radôme",
+   "texte": "Ciel : crépuscule. Demain : crépuscule. L'antenne écoute toujours, au cas où le soleil voudrait s'excuser."
+  },
+  "compteur": {
+   "titre": "Le compteur",
+   "texte": "Sous la Bobine, un compteur tourne encore. Il ne mesure pas ce que la forge dépense, il mesure ce qu'elle doit. Personne n'est venu relever le chiffre, et le chiffre a pris toute la largeur du cadran."
+  },
+  "miroir": {
+   "titre": "Derrière le Miroir",
+   "texte": "Les Failles ne s'ouvrent pas, elles se souviennent. Chacune montre un endroit où il faisait encore jour. Ce qui en sort a seulement pris la mauvaise porte, et t'en veut de tenir la bonne."
+  },
+  "astrarique": {
+   "titre": "L'horloge sans heure",
+   "texte": "On l'avait montée pour savoir quand la lumière reviendrait. Elle a répondu. La réponse n'a pas plu, on a retiré les aiguilles. Depuis, elle donne l'heure à coups d'anneau."
+  },
+  "couronne": {
+   "titre": "Pourquoi une couronne",
+   "texte": "Il n'y a jamais eu de roi ici. Le premier allumeur a tordu une couronne de feu pour y suspendre des bougies : vingt-quatre, une par heure d'obscurité. La plaisanterie a tenu plus longtemps que lui."
+  },
+  "veilleuse": {
+   "titre": "Ce que garde la Veilleuse",
+   "texte": "Elle n'a pas été allumée, elle a été oubliée. Tout le reste s'est éteint d'un coup, et cette flamme-là, au fond du foyer, était trop petite pour qu'on y pense. Elle le prend plutôt bien."
+  },
+  "trempe": {
+   "titre": "De la trempe",
+   "texte": "Un acier qu'on ne chauffe jamais reste mou. Un acier qu'on chauffe trop casse. Entre les deux, il y a un bac d'eau froide et quelqu'un qui décide. Ici, c'est toi, et l'eau est froide."
+  }
+ },
+ "trempe": [
+  {
+   "degre": 1,
+   "type": "page",
+   "cible": "trempe",
+   "nom": "De la trempe"
+  },
+  {
+   "degre": 2,
+   "type": "titre",
+   "cible": "titre_trempe",
+   "nom": "Trempe au clair"
+  },
+  {
+   "degre": 3,
+   "type": "lueur",
+   "cible": "acier_blanc",
+   "nom": "Acier blanc"
+  },
+  {
+   "degre": 4,
+   "type": "titre",
+   "cible": "titre_sans_gants",
+   "nom": "Sans les gants"
+  },
+  {
+   "degre": 6,
+   "type": "voile",
+   "cible": "acier",
+   "nom": "Voile d'acier"
+  },
+  {
+   "degre": 8,
+   "type": "lueur",
+   "cible": "double_foyer",
+   "nom": "Double foyer"
+  },
+  {
+   "degre": 10,
+   "type": "titre",
+   "cible": "titre_froid",
+   "nom": "Plus froid que l'eau"
+  },
+  {
+   "degre": 12,
+   "type": "lueur",
+   "cible": "douze_degres",
+   "nom": "Douze degrés"
+  }
+ ],
+ "trophees": [
+  {
+   "boss": "mere_crachat",
+   "nom": "La Mère-Crachat",
+   "objet": "Une vanne tordue",
+   "texte": "Elle gouttait encore quand tu l'as posée. Le bac dessous n'est pas décoratif."
+  },
+  {
+   "boss": "grand_recycleur",
+   "nom": "Le Grand Recycleur",
+   "objet": "Une dent de broyeur",
+   "texte": "Il lui en restait quarante. Celle-ci a gardé un morceau de ta botte."
+  },
+  {
+   "boss": "contremaitre",
+   "nom": "Le Contremaître",
+   "objet": "La cloche de reprise",
+   "texte": "Elle ne sonne plus. Certains matins, la Porte vibre quand même à l'heure pile."
+  },
+  {
+   "boss": "astrarique",
+   "nom": "L'Astrarique",
+   "objet": "Un anneau de cadran",
+   "texte": "Il tourne toujours, sans rien autour. Personne n'a trouvé quelle heure il donne."
+  }
+ ],
+ "tot": 2,
+ "loin": 7,
+ "paroles_gardees": 30,
+ "paroles": [
+  {
+   "si": "premier",
+   "dit": "Tiens. Quelqu'un. Prends la Porte, au bout de l'allée, et reviens me dire ce qui t'a tué."
+  },
+  {
+   "si": "partie_1",
+   "dit": "Première braise. Ce qui t'a tué chauffe la forge, c'est une vieille règle, je ne l'ai pas écrite."
+  },
+  {
+   "si": "partie_5",
+   "dit": "Cinq parties. Je commence à mettre un visage sur tes erreurs."
+  },
+  {
+   "si": "partie_10",
+   "dit": "Dix parties. Tu as ta place au chaud, et ton nom presque droit sur la stèle."
+  },
+  {
+   "si": "partie_25",
+   "dit": "Vingt-cinq. À ce rythme, le seul meuble qui s'use ici, c'est la Porte."
+  },
+  {
+   "si": "partie_50",
+   "dit": "Cinquante parties. J'ai connu des bougies moins têtues."
+  },
+  {
+   "si": "partie_100",
+   "dit": "Cent. Je n'ai rien prévu pour cent. Personne ne m'avait prévenue."
+  },
+  {
+   "si": "premiere_victoire",
+   "dit": "Tu as gagné. La Couronne prend feu pour de bon, et la Trempe t'attend, au choix de l'arène."
+  },
+  {
+   "si": "trempe",
+   "dit": "Gagné, et avec la Trempe en plus. L'eau du bac bout encore."
+  },
+  {
+   "si": "trempe",
+   "dit": "Tu t'es rendu la tâche pénible exprès, et ça a marché. Je ne sais pas si je dois féliciter ou m'inquiéter."
+  },
+  {
+   "si": "victoire",
+   "dit": "De l'or dans la vasque. Regarde-le bien, il est à toi."
+  },
+  {
+   "si": "victoire",
+   "dit": "Tu reviens debout. Ça change le bruit des pas."
+  },
+  {
+   "si": "victoire",
+   "dit": "Victoire. J'ai gardé le silence une minute, puis j'ai trouvé ça long."
+  },
+  {
+   "si": "victoire",
+   "dit": "Encore gagné ? La Couronne va croire que c'est normal."
+  },
+  {
+   "si": "victoire",
+   "dit": "Rien ne t'a tué. Je note, faute de mieux : or."
+  },
+  {
+   "si": "victoire",
+   "dit": "Bien joué. Les autres vasques sont un peu jalouses."
+  },
+  {
+   "si": "victoire",
+   "dit": "Tu as gagné et tu reviens quand même. C'est ça que j'aime bien."
+  },
+  {
+   "si": "neuf_boss",
+   "dit": "Une pièce de plus au mur : {boss}. Elle est encore tiède."
+  },
+  {
+   "si": "neuf_boss",
+   "dit": "{boss}, tombé pour la première fois. J'ai fait de la place entre deux colonnes."
+  },
+  {
+   "si": "complet",
+   "dit": "Un ouvrage entier rallumé. On y voit presque trop, tu vas remarquer la poussière."
+  },
+  {
+   "si": "meme",
+   "dit": "Encore {tueur}. À ce stade, c'est une relation."
+  },
+  {
+   "si": "meme",
+   "dit": "{Tueur}, deux fois de suite. Tu devrais au moins lui demander son nom."
+  },
+  {
+   "si": "meme",
+   "dit": "{Tueur}, toujours. La vasque est encore chaude de la dernière fois."
+  },
+  {
+   "si": "mort.faucheur",
+   "dit": "Un Faucheur. Ils lèvent le bras avant de frapper, c'est leur seule politesse."
+  },
+  {
+   "si": "mort.faucheur",
+   "dit": "Fauché. Le mot est un peu facile, mais regarde-toi."
+  },
+  {
+   "si": "mort.faucheur",
+   "dit": "Un Faucheur t'a eu de près. De loin, ils sont beaucoup moins convaincants."
+  },
+  {
+   "si": "mort.faucheur",
+   "dit": "Les Faucheurs viennent à deux : celui que tu regardes, et l'autre."
+  },
+  {
+   "si": "mort.tireur",
+   "dit": "Un Tireur. La ligne au sol, c'était pour toi."
+  },
+  {
+   "si": "mort.tireur",
+   "dit": "Touché de loin. Les colonnes de la Cour servent aussi à ça."
+  },
+  {
+   "si": "mort.tireur",
+   "dit": "Un Tireur t'a trouvé. Tu étais immobile, ou tu en avais l'air."
+  },
+  {
+   "si": "mort.tank",
+   "dit": "Un Tank. Il annonce, il frappe, il attend les réclamations."
+  },
+  {
+   "si": "mort.tank",
+   "dit": "L'onde du Tank est passée. Toi, tu n'as pas sauté."
+  },
+  {
+   "si": "mort.tank",
+   "dit": "Écrasé par un Tank. Techniquement, tu l'as arrêté."
+  },
+  {
+   "si": "mort.petard",
+   "dit": "Un Pétard. Il était content de te voir."
+  },
+  {
+   "si": "mort.petard",
+   "dit": "Tu as vu la mèche ? Moi aussi, d'ici."
+  },
+  {
+   "si": "mort.petard",
+   "dit": "Les Pétards meurent très bien loin de toi. Essaie, une fois."
+  },
+  {
+   "si": "mort.fissureur",
+   "dit": "Un Fissureur a ouvert le sol sous toi. Le sol n'avait rien demandé."
+  },
+  {
+   "si": "mort.fissureur",
+   "dit": "Fissuré. Regarde où tu poses les pieds, lui le fait."
+  },
+  {
+   "si": "mort.volant",
+   "dit": "Un Volant. Lève la tête, on oublie toujours qu'il y a un haut."
+  },
+  {
+   "si": "mort.volant",
+   "dit": "Tué par quelque chose qui vole. Il y a pire, mais c'est vexant."
+  },
+  {
+   "si": "mort.soigneur",
+   "dit": "Un Soigneur t'a tué. Je vais faire comme si je n'avais rien vu."
+  },
+  {
+   "si": "mort.contremaitre",
+   "dit": "Le Contremaître. Il t'a compté absent."
+  },
+  {
+   "si": "mort.contremaitre",
+   "dit": "Le Contremaître t'a raccroché. Son croc part toujours tout droit, toi aussi."
+  },
+  {
+   "si": "mort.contremaitre",
+   "dit": "Renvoyé par le Contremaître. Sans préavis, comme les autres."
+  },
+  {
+   "si": "mort.mere_crachat",
+   "dit": "La Mère-Crachat. Essuie-toi avant d'approcher des bougies."
+  },
+  {
+   "si": "mort.mere_crachat",
+   "dit": "La Mère-Crachat saute là où tu vas être. Va ailleurs."
+  },
+  {
+   "si": "mort.grand_recycleur",
+   "dit": "Le Grand Recycleur t'a trié. Matériaux divers, il paraît."
+  },
+  {
+   "si": "mort.grand_recycleur",
+   "dit": "Le Grand Recycleur a rempli ton bon de reprise. Sans la date, je l'ai déchiré."
+  },
+  {
+   "si": "mort.astrarique",
+   "dit": "L'Astrarique savait à quelle seconde tu tomberais. Agace-la, change de seconde."
+  },
+  {
+   "si": "mort.astrarique",
+   "dit": "Les anneaux de l'Astrarique tournent toujours dans un sens. Puis dans l'autre, oui."
+  },
+  {
+   "si": "mort.",
+   "dit": "Tué par le décor. Il ne faut pas lui en vouloir, il était là avant."
+  },
+  {
+   "si": "mort.",
+   "dit": "Personne ne t'a tué, techniquement. C'est encore plus gênant."
+  },
+  {
+   "si": "tot",
+   "dit": "C'était court. Garde ton manteau, tu repars."
+  },
+  {
+   "si": "tot",
+   "dit": "À peine le temps de tiédir. Recommence, je n'ai encore rien vu."
+  },
+  {
+   "si": "tot",
+   "dit": "Vague {vague}. On dira que tu repérais les lieux."
+  },
+  {
+   "si": "record",
+   "dit": "Vague {vague}, jamais tu n'étais allé si loin. J'ai rallongé une mèche pour l'occasion."
+  },
+  {
+   "si": "record",
+   "dit": "Un record. La stèle va le savoir, elle sait tout avant moi."
+  },
+  {
+   "si": "record",
+   "dit": "Vague {vague}. Ton toi d'hier est un peu vexé."
+  },
+  {
+   "si": "loin",
+   "dit": "Vague {vague}. On sentait presque l'or d'ici."
+  },
+  {
+   "si": "loin",
+   "dit": "Tout près. Le boss a eu le temps de s'inquiéter, je crois."
+  },
+  {
+   "si": "loin",
+   "dit": "Tu es tombé tard. Ça brûle plus longtemps."
+  },
+  {
+   "si": "boss_vaincu",
+   "dit": "Tu en as fait tomber un gros avant de partir. La forge a senti passer la braise."
+  },
+  {
+   "si": "boss_vaincu",
+   "dit": "{boss} est au tapis, toi aussi. Appelons ça une discussion."
+  },
+  {
+   "si": "serie",
+   "dit": "Trois défaites de rang. La forge, elle, n'a jamais eu aussi chaud."
+  },
+  {
+   "si": "serie",
+   "dit": "Ça ne sourit pas en ce moment. Va frapper le mannequin, il ne rend pas les coups."
+  },
+  {
+   "si": "serie",
+   "dit": "Mauvaise série. Change d'arme, ou de héros, ou de défaut."
+  },
+  {
+   "si": "abandon",
+   "dit": "Tu es sorti avant la fin. La forge n'a rien reçu, elle ne sait pas chauffer avec une moitié."
+  },
+  {
+   "si": "abandon",
+   "dit": "Parti sans finir. Je n'ai rien dit. Enfin, si, un peu."
+  },
+  {
+   "si": "abandon",
+   "dit": "Pas de braise pour un départ. Même une mauvaise fin fait l'affaire, tu sais."
+  },
+  {
+   "si": "allume",
+   "dit": "Quelque chose vient de se rallumer. Va voir le Foyer, c'est écrit dessus."
+  },
+  {
+   "si": "allume",
+   "dit": "Une pièce de plus en service. Le Foyer te dira laquelle."
+  },
+  {
+   "si": "general",
+   "dit": "La forge a pris ta braise. Elle ne dit jamais merci, alors je le fais."
+  },
+  {
+   "si": "general",
+   "dit": "Tu peux t'asseoir. Il n'y a pas de siège, mais tu peux."
+  },
+  {
+   "si": "general",
+   "dit": "On respire mieux depuis que tu perds régulièrement."
+  },
+  {
+   "si": "general",
+   "dit": "J'ai compté les bougies pendant ton absence. Il en manque, il en manque toujours."
+  },
+  {
+   "si": "general",
+   "dit": "Le Râtelier a grincé tout à l'heure. Je crois que c'était de l'impatience."
+  },
+  {
+   "si": "general",
+   "dit": "Quand tout sera rallumé, il faudra trouver autre chose à faire. On verra."
+  },
+  {
+   "si": "general",
+   "dit": "Si tu hésites entre deux cartes, prends celle que tu ne comprends pas encore."
+  },
+  {
+   "si": "general",
+   "dit": "Tu peux attiser un ouvrage au Foyer. Moi, je fais ce que je peux avec le vent."
+  },
+  {
+   "si": "general",
+   "dit": "Il fait meilleur, non ? Ne réponds pas, je suis de parti pris."
+  },
+  {
+   "si": "general",
+   "dit": "La Porte n'a pas bougé. Je dis ça pour quand tu seras prêt."
+  },
+  {
+   "si": "general",
+   "dit": "Tu laisses des traces de suie. Personne ne balaie, ne t'arrête pas pour ça."
+  },
+  {
+   "si": "general",
+   "dit": "Le mannequin a demandé de tes nouvelles. À sa façon."
+  },
+  {
+   "si": "general",
+   "dit": "Avant, ici, on faisait des charnières. Il faut bien commencer quelque part."
+  },
+  {
+   "si": "general",
+   "dit": "Chaque chute éclaire un peu. Tu es en train de devenir très lumineux."
+  }
+ ]
+}

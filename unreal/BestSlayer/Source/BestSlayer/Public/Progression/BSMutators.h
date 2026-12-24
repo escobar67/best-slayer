@@ -30,6 +30,8 @@ struct BESTSLAYER_API FBSMutatorDef
 	double Weight = 0.0;
 	/** Menace, de −2 (aide) à +2 (danger). */
 	int32 Threat = 0;
+	/** Degré de Trempe (`epreuve`) ; 0 : mutateur ordinaire. */
+	int32 Epreuve = 0;
 	FString Scope;
 	TArray<FString> Incompatible;
 	TArray<FBSMutatorModifier> Modifiers;
@@ -59,8 +61,10 @@ public:
 	int32 TotalThreat(const TArray<FString>& Ids) const;
 	/** Connu, pas déjà pris, compatible, et menace totale dans les bornes. */
 	bool CanAdd(const TArray<FString>& Chosen, const FString& Candidate) const;
-	/** Tirage d'une partie dans le flux « mutators » ; moins de mutateurs si aucun candidat ne convient. */
-	TArray<FString> Draw(const FString& Mode, FBSGameRng& Rng) const;
+	/** Tirage d'une partie dans le flux « mutators », sans les verrouillés (Foyer) ; moins de mutateurs si aucun candidat ne convient. */
+	TArray<FString> Draw(const FString& Mode, FBSGameRng& Rng, const TArray<FString>& Locked = TArray<FString>()) const;
+	/** Épreuves de la Trempe parmi ces identifiants (« t_hate,t_peau_nue »), sans doublon ; le reste est ignoré. */
+	TArray<FString> Trials(const FString& Ids) const;
 
 private:
 	struct FModeCount { FString Mode; int32 Min = 0; int32 Max = 0; };
@@ -89,6 +93,11 @@ public:
 	bool HasHook(const FString& Name) const;
 	/** Valeur du crochet du premier mutateur actif qui le porte. */
 	double Hook(const FString& Name, double Default = 0.0) const;
+	/** Crochets de même nom multipliés (1 sans aucun), ou additionnés (0 sans aucun). */
+	double HookProduct(const FString& Name) const;
+	double HookSum(const FString& Name) const;
+	/** Degré de Trempe de la partie : somme de ses épreuves. */
+	int32 Trempe() const;
 
 	/** Pose les modificateurs de ce camp sous « mutator:<id> » ; rejouable sans doubler. Renvoie le nombre posé. */
 	int32 ApplyTo(FBSHeroStats& Stats, EBSMutatorSide Side) const;

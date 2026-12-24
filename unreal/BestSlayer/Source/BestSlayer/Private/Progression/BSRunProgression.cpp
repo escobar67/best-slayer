@@ -60,7 +60,7 @@ void FBSRunProgression::Begin(uint64 Seed, const FString& Mode)
 	Rng.BeginMatch(Seed);
 	bRunning = true;
 	TArray<FString> Ids;
-	if (FBSGameRng* Stream = Rng.Stream(TEXT("mutators"))) { Ids = Data->Mutators.Draw(Mode, *Stream); }
+	if (FBSGameRng* Stream = Rng.Stream(TEXT("mutators"))) { Ids = Data->Mutators.Draw(Mode, *Stream, LockedMutators); }
 	ActiveMutators = FBSMutatorSet(Data->Mutators, Ids);
 }
 
@@ -217,6 +217,7 @@ TArray<FBSItemDef> FBSRunProgression::Roll(FBSPlayerProgress& P, bool bBoss, con
 	R.MinRarity = MinRarity;
 	R.PityMisses = P.PityMisses;
 	R.bReroll = bReroll;
+	R.LockedItems = LockedCards;
 	if (P.Stats)
 	{
 		R.Luck = BSProgressionNum::Exact(P.Stats->Get(TEXT("luck")));
@@ -247,7 +248,8 @@ TArray<FBSItemDef> FBSRunProgression::RollStock(int32 Slot, FBSGameRng& Stream, 
 	{
 		return Out;
 	}
-	const TArray<FBSItemDef> Items = Data->Items.ItemsForHero(P->HeroId);
+	TArray<FBSItemDef> Items = Data->Items.ItemsForHero(P->HeroId);
+	Items.RemoveAll([this](const FBSItemDef& Item) { return LockedCards.Contains(Item.Id); });
 	const double Luck = P->Stats ? BSProgressionNum::Exact(P->Stats->Get(TEXT("luck"))) : 0.0;
 	const TArray<int32> Weights = BSLootOffer::RarityWeights(Data->Items.Rarities, Luck, FMath::Max(FBSItemCatalog::RarityRank(MinRarity), 0));
 	for (const FString& Id : BSLootOffer::Generate(Stream, Weights, Items, P->Inventory, Count, nullptr))

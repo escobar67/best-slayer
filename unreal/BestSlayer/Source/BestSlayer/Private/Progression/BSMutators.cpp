@@ -54,6 +54,7 @@ bool FBSMutatorCatalog::Load(const FBSFlatJson& MutatorsJson, TArray<FString>& O
 		M.Label = MutatorsJson.TextOr(Root + TEXT(".label"), M.Id);
 		M.Description = MutatorsJson.TextOr(Root + TEXT(".desc"), FString());
 		M.Threat = MutatorsJson.IntOr(Root + TEXT(".threat"), 0);
+		M.Epreuve = FMath::Max(MutatorsJson.IntOr(Root + TEXT(".epreuve"), 0), 0);
 		M.Scope = MutatorsJson.TextOr(Root + TEXT(".scope"), FString());
 		M.Incompatible = MutatorsJson.Texts(Root + TEXT(".incompatible"));
 		if (M.Threat < ThreatMin || M.Threat > ThreatMax) { OutErrors.Add(File + Root + TEXT(".threat : hors des bornes")); }
@@ -152,7 +153,7 @@ bool FBSMutatorCatalog::CanAdd(const TArray<FString>& Chosen, const FString& Can
 	return Total >= ThreatMin && Total <= ThreatMax;
 }
 
-TArray<FString> FBSMutatorCatalog::Draw(const FString& Mode, FBSGameRng& Rng) const
+TArray<FString> FBSMutatorCatalog::Draw(const FString& Mode, FBSGameRng& Rng, const TArray<FString>& Locked) const
 {
 	TArray<FString> Out;
 	int32 Min = 0;
@@ -166,7 +167,7 @@ TArray<FString> FBSMutatorCatalog::Draw(const FString& Mode, FBSGameRng& Rng) co
 	TArray<FBSWeighted> Pool;
 	for (const FBSMutatorDef& M : Mutators)
 	{
-		if (M.Weight > 0.0)
+		if (M.Weight > 0.0 && !Locked.Contains(M.Id))
 		{
 			FBSWeighted E;
 			E.Id = M.Id;
@@ -189,6 +190,20 @@ TArray<FString> FBSMutatorCatalog::Draw(const FString& Mode, FBSGameRng& Rng) co
 		}
 		Out.Add(Pool[Picked].Id);
 		Pool.RemoveAt(Picked);
+	}
+	return Out;
+}
+
+TArray<FString> FBSMutatorCatalog::Trials(const FString& Ids) const
+{
+	TArray<FString> Out;
+	int32 From = 0;
+	for (int32 At = 0; At <= Ids.Len(); ++At)
+	{
+		if (At < Ids.Len() && Ids.Mid(At, 1) != TEXT(",")) { continue; }
+		const FBSMutatorDef* M = Find(Ids.Mid(From, At - From));
+		if (M && M->Epreuve > 0 && !Out.Contains(M->Id)) { Out.Add(M->Id); }
+		From = At + 1;
 	}
 	return Out;
 }
@@ -233,6 +248,33 @@ double FBSMutatorSet::Hook(const FString& Name, double Default) const
 		}
 	}
 	return Default;
+}
+
+double FBSMutatorSet::HookProduct(const FString& Name) const
+{
+	double Out = 1.0;
+	for (const FBSMutatorDef& M : Defs)
+	{
+		for (const FBSItemStat& H : M.Hooks) { Out *= H.Key == Name ? H.Value : 1.0; }
+	}
+	return Out;
+}
+
+double FBSMutatorSet::HookSum(const FString& Name) const
+{
+	double Out = 0.0;
+	for (const FBSMutatorDef& M : Defs)
+	{
+		for (const FBSItemStat& H : M.Hooks) { Out += H.Key == Name ? H.Value : 0.0; }
+	}
+	return Out;
+}
+
+int32 FBSMutatorSet::Trempe() const
+{
+	int32 Out = 0;
+	for (const FBSMutatorDef& M : Defs) { Out += M.Epreuve; }
+	return Out;
 }
 
 int32 FBSMutatorSet::ApplyTo(FBSHeroStats& Stats, EBSMutatorSide Side) const

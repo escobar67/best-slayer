@@ -96,6 +96,8 @@ public:
 	/** Les données doivent vivre plus longtemps que la partie. */
 	explicit FBSRunProgression(FBSProgressionData&&) = delete;
 
+	/** Foyer du joueur : cartes et mutateurs pas encore ouverts, retirés des tirages. À poser avant Begin ; vide : tout sort. */
+	void SetLocked(const TArray<FString>& Cards, const TArray<FString>& InMutators) { LockedCards = Cards; LockedMutators = InMutators; }
 	/** Nouvelle partie : tout est remis à zéro. Mode : clé de `count_by_mode` (« complete », « tranche »…) pour les mutateurs. */
 	void Begin(uint64 Seed, const FString& Mode);
 	/** Fin de partie : offres annulées, ressources expirées ; plus aucune demande n'est acceptée. */
@@ -189,6 +191,8 @@ private:
 	FBSOfferLedger Ledger;
 	FBSRerollState Rerolls;
 	FBSMutatorSet ActiveMutators;
+	TArray<FString> LockedCards;
+	TArray<FString> LockedMutators;
 	bool bRunning = false;
 	/** 0 : tous les joueurs inscrits. */
 	int32 LootShare = 0;

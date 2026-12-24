@@ -70,6 +70,7 @@ bool FBSMatchRun::Begin(const FBSMatchFiles& Files, const FBSMatchChoice& InChoi
 	bFinalBossUp = false;
 	BossCount = 1;
 	BossHealthMult = 1.f;
+	Twist = FBSMatchTwist();
 	BossesUp = 0;
 	bFinished = false;
 	Input = FBSWaveInput();
@@ -284,6 +285,20 @@ void FBSMatchRun::SetBossRules(int32 Count, float HealthMult)
 	BossHealthMult = BossCount > 1 && HealthMult > 0.f ? HealthMult : 1.f;
 }
 
+void FBSMatchRun::SetTwist(const FBSMatchTwist& InTwist)
+{
+	Twist = InTwist;
+	FBSWaveTables Tables = Flow.GetTables();
+	Twist.Apply(Tables);
+	Flow.Begin(Tables);
+	if (Twist.bNoLives)
+	{
+		FBSMatchConfig Rules = State.GetConfig();
+		Rules.SoloRespawns = 0;
+		State.Start(Rules, Choice.Team);
+	}
+}
+
 void FBSMatchRun::OrderBoss(bool bFinal, int32 MidIndex)
 {
 	FBSGameRng* BossRng = Rng.Stream(TEXT("boss"));
@@ -317,6 +332,7 @@ void FBSMatchRun::OrderBoss(bool bFinal, int32 MidIndex)
 	const auto SeedOf = [this](const FString& Key) { return static_cast<int32>(FBSRngStreams::DeriveSeed(Choice.Seed, Key) & 0x7fffffffULL); };
 	Order.AISeed = SeedOf(SeedKey);
 	Order.HealthMult = BossHealthMult;
+	Order.HealthMult *= static_cast<float>(Twist.BossHealth);
 	bFinalBossUp = bFinal;
 	BossesUp = BossCount;
 	State.NoteBossSpawned();

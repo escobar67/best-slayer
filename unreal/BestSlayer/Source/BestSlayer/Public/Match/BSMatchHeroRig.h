@@ -187,6 +187,8 @@ public:
 	bool WasStruck() const;
 	/** Le dernier coup annoncé par OnHurt a étourdi le héros ; à lire pendant l'annonce. */
 	bool WasStaggered() const { return bLastStaggered; }
+	/** Type de l'ennemi ou du boss du dernier coup reçu ; vide : décor, zone au sol. */
+	const FString& GetStriker() const { return Striker; }
 	/** Coup encaissé sans étourdissement, dit par l'hôte : entendu et montré, sans interrompre le geste. bRumble : la manette le sent. */
 	void TellHurt(const FVector& From, bool bRumble = false);
 	/** Un coup a porté : compté, entendu, senti dans la manette, puis annoncé par OnHit. */
@@ -301,6 +303,8 @@ private:
 	bool bHidden = false;
 	bool bInputLocked = false;
 	bool bLastStaggered = false;
+	FString Striker;
+	void NoteStriker(const AActor* Source, const FName& Tag);
 	/** Direction voulue dans le monde et regard de la caméra, tels que reçus. */
 	FVector HeldMove = FVector::ZeroVector;
 	float LookYaw = 0.f;

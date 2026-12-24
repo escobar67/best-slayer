@@ -8,6 +8,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
 #include "Core/BSProfileSubsystem.h"
+#include "Game/BSAutoPilot.h"
 #include "Data/BSAssetPaths.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
@@ -265,6 +266,12 @@ bool ABSMatchDirector::TryStart()
 	bool bGivenBack = !bResume;
 	if (UBSProgressionSubsystem* P = Progress.Get())
 	{
+		if (const UBSProfileSubsystem* Profile = !bTeamPlay && !ABSAutoPilot::Requested() ? UBSProfileSubsystem::Get() : nullptr)
+		{
+			// Seul, le Foyer du joueur décide de ce qui peut sortir ; à plusieurs, tout sort pour tous
+			P->LockedCards = Profile->HearthLocked("carte");
+			P->LockedMutators = Profile->HearthLocked("mutateur");
+		}
 		if (P->BeginRun(Seed, Run->GetChoice().Mode) && P->RegisterHero(MatchSlot, Pawn, Found->HeroId.ToString()))
 		{
 			ItemHandle = P->OnItemTaken.AddWeakLambda(this, [this](int32 Slot, const FBSItemDef& Item)
@@ -302,6 +309,8 @@ bool ABSMatchDirector::TryStart()
 	Found->TakeDamageDealt();
 	Found->TakeHealthLost();
 	ResumeMatch();
+	// On ne suspend jamais pendant un boss : ceux d'avant la reprise sont tous tombés
+	if (bResume) { FallenBosses = Run->GetUsedMidBosses(); }
 	bArrivalDue = true;
 	UE_LOG(LogBestSlayer, Log, TEXT("Partie lancée : héros %s, mode %s, boss final %s, graine %d"), *Found->HeroId.ToString(),
 		*Run->GetChoice().Mode, *Run->GetFinalBoss(), Seed);
@@ -1150,6 +1159,7 @@ void ABSMatchDirector::HandleBossDied()
 		}
 		// Le vaincu devient le boss courant : butin, dépouille et dernier plan sont pour lui
 		Boss = Bosses[At];
+		FallenBosses.AddUnique(Boss->BossId.ToString());
 		Bosses.RemoveAt(At);
 		BossSeen.RemoveAt(At);
 		bBossUp = Bosses.Num() > 0;
@@ -1246,6 +1256,7 @@ void ABSMatchDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 	const FBSEnemyData* Type = Data ? Data->FindEnemy(Enemy->EnemyId) : nullptr;
 	FBSKillLoot Kill;
 	Kill.Xp = BSMatchPlay::KillXp(Type ? Type->GetNumber(TEXT("xp"), 1.f) : 1.f, Info->XpMult, Info->XpScale);
+	Kill.Xp = Run->GetTwist().KillXp(Kill.Xp, XpCarry);
 	Kill.bElite = Info->bElite;
 	Kill.Affix = Info->Affix;
 	P->DropForKill(Feet, Kill, Info->Wave);

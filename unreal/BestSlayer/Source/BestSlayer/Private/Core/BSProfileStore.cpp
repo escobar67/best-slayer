@@ -55,6 +55,9 @@ namespace BSProfileStoreDetail
 		{
 			Mutators.Add(FBSSaveValue(Id));
 		}
+		Out.Set("killer", M.Killer);
+		Out.Set("boss_ids", M.Bosses);
+		Out.Set("trempe", M.Trempe);
 		return Out;
 	}
 
@@ -77,6 +80,9 @@ namespace BSProfileStoreDetail
 		{
 			M.Mutators.push_back(V["mutators"].At(I).AsText());
 		}
+		M.Killer = V["killer"].AsText();
+		M.Bosses = V["boss_ids"].AsText();
+		M.Trempe = Int(V["trempe"]);
 		return M;
 	}
 
@@ -159,7 +165,31 @@ FBSSaveValue FBSMatchMeasures::ToRun() const
 	Run.Set("bosses_killed", BossesKilled);
 	Run.Set("best_boss_time", BestBossTime);
 	Run.Set("respawns_used", RespawnsUsed);
+	if (!Killer.empty()) { Run.Set("killer", Killer); }
+	if (!Bosses.empty()) { Run.Set("bosses", Bosses); }
+	if (Trempe > 0) { Run.Set("trempe", Trempe); }
 	return Run;
+}
+
+void FBSProfileConfig::SetHearth(const FBSSaveValue& InHearth)
+{
+	Hearth = InHearth;
+	const auto AddTitles = [this](const FBSSaveValue& List, const std::string& Where)
+	{
+		for (int32 I = 0; I < List.Num(); ++I)
+		{
+			if (List.At(I)["type"].AsText() != "titre") { continue; }
+			FBSSaveValue Title = FBSSaveValue::Object();
+			Title.Set("id", List.At(I)["cible"].AsText());
+			Title.Set("kind", "title");
+			Title.Set("name", List.At(I)["nom"].AsText());
+			Title.Set("label", Where);
+			Meta.EditArray("unlocks").Add(Title);
+		}
+	};
+	const FBSSaveValue& Works = Hearth["ouvrages"];
+	for (int32 I = 0; I < Works.Num(); ++I) { AddTitles(Works.At(I)["paliers"], "Foyer : " + Works.At(I)["ouvrage"].AsText()); }
+	AddTitles(Hearth["trempe"], "Foyer : la Trempe");
 }
 
 // --- Fonctions pures ---------------------------------------------------------------------------------------------------
@@ -511,6 +541,11 @@ void FBSProfileStore::Complete()
 		Profile.Set("profile_id", MakeUuid(Disk));
 	}
 	Profile.Set("meta", BSMetaModel::Block(Profile, Config.Meta));
+	if (BSHearth::IsOn(Config.Hearth))
+	{
+		// Bloc inconnu de Godot, qui le garde tel quel
+		Profile.Set("foyer", BSHearth::Block(Profile, Config.Hearth));
+	}
 }
 
 void FBSProfileStore::Load(const std::string* Foreign)
@@ -885,6 +920,16 @@ void FBSProfileStore::MarkGuideSeen(const std::string& Flag)
 	}
 }
 
+void FBSProfileStore::StokeHearth(const std::string& Genre)
+{
+	Choose("foyer", [this, Genre](FBSSaveValue& P) { BSHearth::Stoke(P, Genre, Config.Hearth); });
+}
+
+void FBSProfileStore::WearHearth(const std::string& Kind, const std::string& Target)
+{
+	Choose("foyer", [Kind, Target](FBSSaveValue& P) { BSHearth::Wear(P, Kind, Target); });
+}
+
 void FBSProfileStore::RememberLaunch(const FBSSaveValue& Launch)
 {
 	if (Profile["last_launch"] != Launch)
@@ -1007,6 +1052,7 @@ bool FBSProfileStore::Count(const FUnkept& Match)
 	FBSSaveValue Run = M.ToRun();
 	Run.Set("result", BSMetaModel::ResultId(Result));
 	LastReport = BSMetaModel::ApplyMatch(Profile, Run, Config.Meta);
+	LastReport.Hearth = BSHearth::Apply(Profile, Run, Config.Hearth);
 
 	FBSSaveValue Entry = FBSSaveValue::Object();
 	Entry.Set("seed", M.Seed);
@@ -1366,6 +1412,7 @@ FBSMetaReport FBSProfileStore::RecordMulti(EBSMatchResult Result, const FBSSaveV
 		if (P["last_multi_match_id"].AsText() != Id)
 		{
 			LastReport = BSMetaModel::ApplyMatch(P, Bounded, Config.Meta);
+			LastReport.Hearth = BSHearth::Apply(P, Bounded, Config.Hearth);
 			P.Set("last_multi_match_id", Id);
 		}
 	});

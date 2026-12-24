@@ -35,6 +35,16 @@ namespace BSProfileSubsystemDetail
 
 UBSProfileSubsystem* UBSProfileSubsystem::Get() { return BSProfileSubsystemDetail::ActiveProfile.Get(); }
 
+TArray<FString> UBSProfileSubsystem::HearthLocked(const char* Kind) const
+{
+	TArray<FString> Out;
+	if (Store.IsValid())
+	{
+		for (const std::string& Id : BSHearth::Locked(Kind, Store->Get(), Store->HearthData())) { Out.Add(BSSaveJson::FromUtf8(Id)); }
+	}
+	return Out;
+}
+
 bool UBSProfileSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
 	return !IsRunningCommandlet() && Super::ShouldCreateSubsystem(Outer);
@@ -47,6 +57,11 @@ FBSProfileConfig UBSProfileSubsystem::ReadConfig()
 	const FBSContentStamp Stamp = BSContentHash::Compute(&ReadGameData);
 	Config.DataVersion = Stamp.DataVersion;
 	Config.ContentHash = Stamp.Hash;
+	// Propre à Unreal : absent ou abîmé, le jeu se joue sans Foyer, rien n'est verrouillé
+	std::string Text;
+	FBSSaveValue Hearth;
+	if (FBSEngineDisk::ReadWhole(FPaths::ProjectDir() / TEXT("Data/foyer.json"), Text) && BSSaveJson::Parse(Text, Hearth)) { Config.SetHearth(Hearth); }
+	else { UE_LOG(LogBestSlayer, Error, TEXT("Profil : Data/foyer.json illisible, pas de Foyer.")); }
 	return Config;
 }
 

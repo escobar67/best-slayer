@@ -1,0 +1,334 @@
+{
+ "_doc": "Mutateurs propres à Unreal : 10 de plus au tirage (le Foyer les ouvre un par un, voir Data/foyer.json), et les épreuves de la Trempe (poids 0, `epreuve` : degré), choisies par le joueur. Crochets des vagues lus par BSMatchTwist ; enemy_xp_mult garde la même expérience totale quand le nombre d'ennemis change.",
+ "_nouveau": [
+  "mutators.maree",
+  "mutators.poids_lourds",
+  "mutators.fourmiliere",
+  "mutators.semelles_de_plomb",
+  "mutators.pieds_brulants",
+  "mutators.grimoire_ouvert",
+  "mutators.poings_dabord",
+  "mutators.souffle_court",
+  "mutators.porte_unique",
+  "mutators.tetes_couronnees",
+  "mutators.t_acier_epais",
+  "mutators.t_sans_repit",
+  "mutators.t_cour_pleine",
+  "mutators.t_boss_de_fer",
+  "mutators.t_main_lourde",
+  "mutators.t_hate",
+  "mutators.t_peau_nue",
+  "mutators.t_derniere_chance"
+ ],
+ "mutators": {
+  "maree": {
+   "label": "Marée haute",
+   "desc": "Presque aucune pause entre les vagues ; ennemis 15 % moins solides.",
+   "weight": 8,
+   "threat": 1,
+   "scope": "enemies",
+   "incompatible": [],
+   "modifiers": [],
+   "hooks": {
+    "wave_break_mult": 0.35,
+    "enemy_health_mult": 0.85
+   }
+  },
+  "poids_lourds": {
+   "label": "Poids lourds",
+   "desc": "Deux fois moins d'ennemis, presque deux fois plus coriaces.",
+   "weight": 8,
+   "threat": 0,
+   "scope": "enemies",
+   "incompatible": [
+    "fourmiliere"
+   ],
+   "modifiers": [],
+   "hooks": {
+    "wave_budget_mult": 0.55,
+    "wave_alive_mult": 0.6,
+    "enemy_health_mult": 1.8,
+    "enemy_xp_mult": 1.8
+   }
+  },
+  "fourmiliere": {
+   "label": "Fourmilière",
+   "desc": "Beaucoup plus d'ennemis, beaucoup plus fragiles.",
+   "weight": 8,
+   "threat": 0,
+   "scope": "enemies",
+   "incompatible": [
+    "poids_lourds"
+   ],
+   "modifiers": [],
+   "hooks": {
+    "wave_budget_mult": 1.5,
+    "wave_alive_mult": 1.4,
+    "enemy_health_mult": 0.6,
+    "enemy_xp_mult": 0.67
+   }
+  },
+  "semelles_de_plomb": {
+   "label": "Semelles de plomb",
+   "desc": "Tu tombes comme une enclume : dash plus rare, mais tu encaisses 20 % de moins.",
+   "weight": 8,
+   "threat": 0,
+   "scope": "players",
+   "incompatible": [
+    "gravite_lunaire",
+    "pieds_brulants"
+   ],
+   "modifiers": [
+    {
+     "stat": "gravity_mult",
+     "layer": "mult",
+     "value": 1.6
+    },
+    {
+     "stat": "dash_cooldown_mult",
+     "layer": "mult",
+     "value": 1.6
+    },
+    {
+     "stat": "damage_taken_mult",
+     "layer": "add",
+     "value": -0.2
+    }
+   ],
+   "hooks": {}
+  },
+  "pieds_brulants": {
+   "label": "Pieds brûlants",
+   "desc": "Dash deux fois plus souvent, coups 15 % plus faibles.",
+   "weight": 8,
+   "threat": -1,
+   "scope": "players",
+   "incompatible": [
+    "semelles_de_plomb"
+   ],
+   "modifiers": [
+    {
+     "stat": "dash_cooldown_mult",
+     "layer": "mult",
+     "value": 0.5
+    },
+    {
+     "stat": "damage_mult",
+     "layer": "mult",
+     "value": 0.85
+    }
+   ],
+   "hooks": {}
+  },
+  "grimoire_ouvert": {
+   "label": "Grimoire ouvert",
+   "desc": "Ta compétence revient deux fois plus vite, tes attaques sont plus lentes.",
+   "weight": 8,
+   "threat": 0,
+   "scope": "players",
+   "incompatible": [
+    "poings_dabord"
+   ],
+   "modifiers": [
+    {
+     "stat": "skill_cooldown_mult",
+     "layer": "mult",
+     "value": 0.5
+    },
+    {
+     "stat": "attack_speed_mult",
+     "layer": "mult",
+     "value": 0.7
+    }
+   ],
+   "hooks": {}
+  },
+  "poings_dabord": {
+   "label": "Poings d'abord",
+   "desc": "Attaques 35 % plus rapides, compétence bien plus lente à revenir.",
+   "weight": 8,
+   "threat": 0,
+   "scope": "players",
+   "incompatible": [
+    "grimoire_ouvert"
+   ],
+   "modifiers": [
+    {
+     "stat": "attack_speed_mult",
+     "layer": "mult",
+     "value": 1.35
+    },
+    {
+     "stat": "skill_cooldown_mult",
+     "layer": "mult",
+     "value": 1.7
+    }
+   ],
+   "hooks": {}
+  },
+  "souffle_court": {
+   "label": "Souffle court",
+   "desc": "Un tiers de PV en moins ; chaque élimination te soigne de 3 %.",
+   "weight": 8,
+   "threat": 1,
+   "scope": "players",
+   "incompatible": [
+    "sang_chaud"
+   ],
+   "modifiers": [
+    {
+     "stat": "max_health",
+     "layer": "mult",
+     "value": 0.67
+    }
+   ],
+   "hooks": {
+    "on_kill_heal_pct": 0.03
+   }
+  },
+  "porte_unique": {
+   "label": "Une seule porte",
+   "desc": "Tout arrive par la même porte, en groupes plus gros.",
+   "weight": 8,
+   "threat": 0,
+   "scope": "enemies",
+   "incompatible": [],
+   "modifiers": [],
+   "hooks": {
+    "wave_gates": 1,
+    "wave_group_add": 2
+   }
+  },
+  "tetes_couronnees": {
+   "label": "Têtes couronnées",
+   "desc": "Les Élites arrivent dès la vague 2, et bien plus souvent.",
+   "weight": 7,
+   "threat": 1,
+   "scope": "enemies",
+   "incompatible": [],
+   "modifiers": [],
+   "hooks": {
+    "elite_add": 0.5,
+    "elite_from_wave": 2
+   }
+  },
+  "t_acier_epais": {
+   "label": "Acier épais",
+   "desc": "Ennemis 25 % plus solides.",
+   "weight": 0,
+   "threat": 1,
+   "scope": "enemies",
+   "incompatible": [],
+   "modifiers": [],
+   "hooks": {
+    "enemy_health_mult": 1.25
+   },
+   "epreuve": 1
+  },
+  "t_sans_repit": {
+   "label": "Sans répit",
+   "desc": "Pauses entre les vagues divisées par deux.",
+   "weight": 0,
+   "threat": 1,
+   "scope": "enemies",
+   "incompatible": [],
+   "modifiers": [],
+   "hooks": {
+    "wave_break_mult": 0.5
+   },
+   "epreuve": 1
+  },
+  "t_cour_pleine": {
+   "label": "Cour pleine",
+   "desc": "Un tiers d'ennemis en plus à la fois.",
+   "weight": 0,
+   "threat": 1,
+   "scope": "enemies",
+   "incompatible": [],
+   "modifiers": [],
+   "hooks": {
+    "wave_budget_mult": 1.2,
+    "wave_alive_mult": 1.33,
+    "enemy_xp_mult": 0.84
+   },
+   "epreuve": 1
+  },
+  "t_boss_de_fer": {
+   "label": "Boss de fer",
+   "desc": "Boss 40 % plus solides.",
+   "weight": 0,
+   "threat": 1,
+   "scope": "enemies",
+   "incompatible": [],
+   "modifiers": [],
+   "hooks": {
+    "boss_tough_mult": 1.4
+   },
+   "epreuve": 1
+  },
+  "t_main_lourde": {
+   "label": "Main lourde",
+   "desc": "Tu subis 35 % de dégâts en plus.",
+   "weight": 0,
+   "threat": 2,
+   "scope": "players",
+   "incompatible": [],
+   "modifiers": [
+    {
+     "stat": "damage_taken_mult",
+     "layer": "add",
+     "value": 0.35
+    }
+   ],
+   "hooks": {},
+   "epreuve": 2
+  },
+  "t_hate": {
+   "label": "Hâte",
+   "desc": "Les ennemis attaquent un quart plus vite.",
+   "weight": 0,
+   "threat": 2,
+   "scope": "enemies",
+   "incompatible": [],
+   "modifiers": [
+    {
+     "stat": "attack_cooldown_mult",
+     "layer": "mult",
+     "value": 0.75
+    }
+   ],
+   "hooks": {},
+   "epreuve": 2
+  },
+  "t_peau_nue": {
+   "label": "Peau nue",
+   "desc": "Moitié moins de PV.",
+   "weight": 0,
+   "threat": 2,
+   "scope": "players",
+   "incompatible": [],
+   "modifiers": [
+    {
+     "stat": "max_health",
+     "layer": "mult",
+     "value": 0.5
+    }
+   ],
+   "hooks": {},
+   "epreuve": 2
+  },
+  "t_derniere_chance": {
+   "label": "Dernière chance",
+   "desc": "Aucune vie de réserve.",
+   "weight": 0,
+   "threat": 2,
+   "scope": "players",
+   "incompatible": [],
+   "modifiers": [],
+   "hooks": {
+    "no_lives": 1
+   },
+   "epreuve": 2
+  }
+ }
+}

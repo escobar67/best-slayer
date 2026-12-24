@@ -2,6 +2,14 @@
 
 #include "Core/BSSaveJson.h"
 
+namespace BSNetCareerDetail
+{
+	/** Numéros envoyés sur le réseau : ajouter à la fin de chaque groupe, et changer FBSNetBuild::ProtocolVersion. */
+	const char* const Foes[] = {"faucheur", "tireur", "tank", "petard", "fissureur", "soigneur", "volant",
+		"contremaitre", "mere_crachat", "grand_recycleur", "astrarique"};
+	constexpr int32 FoeCount = static_cast<int32>(sizeof(Foes) / sizeof(Foes[0]));
+}
+
 FBSSaveValue FBSNetCareer::RunOf(const FBSNetRun& Run, const FString& HeroId)
 {
 	FBSMatchMeasures M;
@@ -15,7 +23,39 @@ FBSSaveValue FBSNetCareer::RunOf(const FBSNetRun& Run, const FString& HeroId)
 	M.BossesKilled = Run.BossesKilled;
 	M.BestBossTime = static_cast<double>(Run.BestBossS);
 	M.RespawnsUsed = Run.RespawnsUsed;
+	M.Killer = Run.Killer == DuelMark ? "duel" : NameOf(Run.Killer);
+	for (int32 Bit = 0; Bit < 8; ++Bit)
+	{
+		const std::string Name = (Run.Bosses >> Bit) & 1 ? NameOf(FirstBoss + Bit) : std::string();
+		if (!Name.empty()) { M.Bosses += (M.Bosses.empty() ? "" : ",") + Name; }
+	}
 	return M.ToRun();
+}
+
+std::string FBSNetCareer::NameOf(int32 Code)
+{
+	return Code > 0 && Code <= BSNetCareerDetail::FoeCount ? BSNetCareerDetail::Foes[Code - 1] : std::string();
+}
+
+int32 FBSNetCareer::CodeOf(const FString& Id)
+{
+	const std::string Wanted = BSSaveJson::ToUtf8(Id);
+	for (int32 I = 0; I < BSNetCareerDetail::FoeCount; ++I)
+	{
+		if (Wanted == BSNetCareerDetail::Foes[I]) { return I + 1; }
+	}
+	return 0;
+}
+
+int32 FBSNetCareer::MaskOf(const TArray<FString>& BossIds)
+{
+	int32 Out = 0;
+	for (const FString& Id : BossIds)
+	{
+		const int32 Code = CodeOf(Id);
+		if (Code >= FirstBoss) { Out |= 1 << (Code - FirstBoss); }
+	}
+	return Out;
 }
 
 void FBSNetCareer::Begin(FBSProfileStore& Store, const FString& RunId, const FString& HeroId)

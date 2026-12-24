@@ -11,6 +11,8 @@ struct BESTSLAYER_API FBSProfileConfig
 {
 	/** meta.json. */
 	FBSSaveValue Meta = FBSSaveValue::Object();
+	/** Data/foyer.json ; vide : pas de Foyer. À poser par SetHearth. */
+	FBSSaveValue Hearth;
 	int32 BackupCount = 3;
 	int32 HistorySize = 20;
 	int64 DataVersion = 0;
@@ -21,6 +23,8 @@ struct BESTSLAYER_API FBSProfileConfig
 
 	/** Depuis progression.json, meta.json et arena_waves.json. */
 	static FBSProfileConfig FromData(const FBSSaveValue& Progression, const FBSSaveValue& InMeta, const FBSSaveValue& ArenaWaves);
+	/** Branche le Foyer ; ses titres rejoignent ceux de la maîtrise (même bouton, même affichage). */
+	void SetHearth(const FBSSaveValue& InHearth);
 };
 
 /** Mesures d'une partie finie. */
@@ -41,6 +45,12 @@ struct BESTSLAYER_API FBSMatchMeasures
 	double BestBossTime = 0.0;
 	int32 RespawnsUsed = 0;
 	std::vector<std::string> Mutators;
+	/** Type de l'ennemi du dernier coup reçu ; vide : décor ou inconnu ; « duel » : partie PvP. */
+	std::string Killer;
+	/** Boss vaincus, séparés par des virgules. */
+	std::string Bosses;
+	/** Degré de Trempe joué. */
+	int32 Trempe = 0;
 
 	/** Mesures lues par les objectifs de maîtrise, sans le résultat. */
 	FBSSaveValue ToRun() const;
@@ -134,6 +144,10 @@ public:
 	/** Consignes montrées une seule fois (« pvp.debordement.defend »). */
 	bool IsGuideSeen(const std::string& Flag) const { return Profile["guides_seen"].ContainsText(Flag); }
 	void MarkGuideSeen(const std::string& Flag);
+	// --- Foyer (BSHearth) -----------------------------------------------------------------------------------------------
+	const FBSSaveValue& HearthData() const { return Config.Hearth; }
+	void StokeHearth(const std::string& Genre);
+	void WearHearth(const std::string& Kind, const std::string& Target);
 	/** Dernière partie choisie à l'accueil (carte, mode, difficulté) : objet « last_launch », inconnu de Godot qui le garde. */
 	void RememberLaunch(const FBSSaveValue& Launch);
 

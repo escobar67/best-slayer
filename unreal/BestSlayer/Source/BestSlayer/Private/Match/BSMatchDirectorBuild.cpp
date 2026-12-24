@@ -45,6 +45,14 @@ void ABSMatchDirector::StartMutators()
 		if (Mutators != TEXT("off")) { Mutators.ParseIntoArray(Ids, TEXT(","), true); }
 		P->SetMutators(Ids);
 	}
+	if (!Epreuves.IsEmpty() && !bResume && !bTeamPlay)
+	{
+		// Une reprise les retrouve déjà parmi les mutateurs gardés
+		TArray<FString> All;
+		for (const FBSMutatorDef& M : P->Mutators().Active()) { All.Add(M.Id); }
+		All.Append(P->GetData().Mutators.Trials(Epreuves));
+		P->SetMutators(All);
+	}
 	const FBSMutatorSet& Set = P->Mutators();
 	if (Set.Active().Num() == 0)
 	{
@@ -61,7 +69,8 @@ void ABSMatchDirector::StartMutators()
 	{
 		Run->SetBossRules(FMath::RoundToInt(Set.Hook(TEXT("boss_count"), 1.0)), static_cast<float>(Set.Hook(TEXT("boss_health_mult"), 1.0)));
 	}
-	KillHealPct = static_cast<float>(Set.Hook(TEXT("on_kill_heal_pct"), 0.0));
+	Run->SetTwist(FBSMatchTwist::From(Set));
+	KillHealPct = static_cast<float>(Set.HookSum(TEXT("on_kill_heal_pct")));
 	FBSHeroStats Foe;
 	Foe.LoadCatalog(P->GetData().Stats);
 	Mutation = Set.EnemyEffect(Foe);
@@ -73,6 +82,8 @@ void ABSMatchDirector::StartMutators()
 	BannerIn = P->GetData().Mutators.BannerDelay;
 	UE_LOG(LogBestSlayer, Log, TEXT("Mutateurs : %s"), *FString::Join(GetMutatorNames(), TEXT(", ")));
 }
+
+FString ABSMatchDirector::GetStriker() const { return Rig.IsValid() ? Rig->GetStriker() : FString(); }
 
 TArray<FString> ABSMatchDirector::GetMutatorNames() const
 {
@@ -102,9 +113,20 @@ void ABSMatchDirector::TickMutators(float Dt)
 		return;
 	}
 	// banner_seconds couvre l'annonce entière, comme le bandeau de Godot : à plusieurs, chacun prend sa part
-	const double Share = static_cast<double>(P->GetData().Mutators.BannerSeconds) / static_cast<double>(FMath::Max(P->Mutators().Active().Num(), 1));
+	const int32 Degree = P->Mutators().Trempe();
+	int32 Lines = Degree > 0 ? 1 : 0;
+	FString Trials;
 	for (const FBSMutatorDef& M : P->Mutators().Active())
 	{
+		Lines += M.Epreuve > 0 ? 0 : 1;
+		if (M.Epreuve > 0) { Trials += (Trials.IsEmpty() ? FString() : FString(TEXT(", "))) + M.Label; }
+	}
+	const double Share = static_cast<double>(P->GetData().Mutators.BannerSeconds) / static_cast<double>(FMath::Max(Lines, 1));
+	// Les épreuves, choisies par le joueur, tiennent en une seule annonce
+	if (Degree > 0) { Say(FString::Printf(TEXT("Trempe, degré %d"), Degree), Trials, MatchThreatColor(2), true, FMath::Max(Share, FBSMatchToast::BigLifeS)); }
+	for (const FBSMutatorDef& M : P->Mutators().Active())
+	{
+		if (M.Epreuve > 0) { continue; }
 		Say(FString(TEXT("Mutateur : ")) + M.Label, M.Description, MatchThreatColor(M.Threat), true, FMath::Max(Share, FBSMatchToast::BigLifeS));
 	}
 	Chime(TEXT("transformation"));

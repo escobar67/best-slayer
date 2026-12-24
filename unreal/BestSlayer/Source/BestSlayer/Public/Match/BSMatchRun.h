@@ -4,6 +4,7 @@
 #include "Match/BSMatchEvents.h"
 #include "Match/BSMatchRules.h"
 #include "Match/BSMatchState.h"
+#include "Match/BSMatchTwist.h"
 #include "Progression/BSGameRng.h"
 #include "Waves/BSWaveFlow.h"
 
@@ -148,6 +149,11 @@ public:
 	bool IsStarted() const { return Host != nullptr; }
 	/** Mutateur Double Boss (`mutators.json > hooks`) : boss par combat, et part des PV de chacun. À poser après Begin. */
 	void SetBossRules(int32 Count, float HealthMult);
+	/** Mutateurs qui touchent vagues, boss et vies : juste après Begin, avant une reprise et le premier pas. */
+	void SetTwist(const FBSMatchTwist& InTwist);
+	const FBSMatchTwist& GetTwist() const { return Twist; }
+	/** Boss de mi-parcours déjà venus. */
+	const TArray<FString>& GetUsedMidBosses() const { return UsedMidBosses; }
 	/** Boss encore debout dans le combat en cours. */
 	int32 GetBossesUp() const { return BossesUp; }
 
@@ -251,6 +257,7 @@ private:
 	bool bFinalBossUp = false;
 	int32 BossCount = 1;
 	float BossHealthMult = 1.f;
+	FBSMatchTwist Twist;
 	int32 BossesUp = 0;
 	bool bFinished = false;
 
