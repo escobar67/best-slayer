@@ -8,6 +8,7 @@
 
 #include "../../Hub/Tests/BSForgeTestData.h"
 #include "PvP/BSPvpForgeSeat.h"
+#include "BSPvpMatchUtil.h"
 #ifdef BS_CLOUD_TESTS
 #include "BSPvpJsonFixture.h"
 #endif
@@ -258,6 +259,26 @@ BS_TEST(FBSPvpForgeBotPaceTest, "BestSlayer.PvP.Forge.RythmeDuBot")
 	bool bSpent = false;
 	for (int32 I = 0; I < 6 * 60; ++I) { bSpent |= !Bot.Seat.BotWant(1.f / 60.f, Bot.Hand()).IsEmpty(); }
 	BS_FALSE("un bot frappé ne forge pas", bSpent);
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpForgeZoneTest, "BestSlayer.PvP.Forge.ButinDeSaMoitie")
+{
+	// Arrange : des monstres dans les deux moitiés, mêlés dans la même liste
+	BSPvpMatchUtil::FWorld W(BSPvpMatchUtil::Setup());
+	W.Run(30.f);
+	const TArray<FBSPvpMonster> Seen = W.Match.Monsters();
+	int32 Mixed = 0;
+	for (int32 I = 0; I + 1 < Seen.Num(); ++I) { Mixed += Seen[I].Zone != Seen[I + 1].Zone ? 1 : 0; }
+	BS_TRUE("les deux moitiés se suivent dans la liste", Mixed > 0);
+	// Act / Assert : chacun rend sa propre moitié, jamais celle du suivant ; le dernier aussi
+	for (const FBSPvpMonster& M : Seen)
+	{
+		EBSPvpTeam Zone = BSDebordementRules::Other(M.Zone);
+		BS_TRUE("mort connu", W.Match.OnMonsterKilled(M.Id, 1, &Zone));
+		BS_TRUE("sa moitié", Zone == M.Zone);
+		BS_TRUE("une seule fois", !W.Match.OnMonsterKilled(M.Id, 1, &Zone));
+	}
 	BS_PASS;
 }
 

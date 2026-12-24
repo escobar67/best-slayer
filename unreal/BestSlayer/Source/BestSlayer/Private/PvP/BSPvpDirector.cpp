@@ -939,12 +939,12 @@ void ABSPvpDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 	}
 	const int32 Id = Bodies[At].Id;
 	Bodies.RemoveAt(At);
-	const FBSPvpMonster* M = Match->FindMonster(Id);
 	const bool bBeaten = Enemy->GetHealth() <= 0.f; // sinon il s'est fait exploser : ni butin ni Rancune
 	if (bBeaten && !bEnded)
 	{
 		const UBSPvpHeroTag* By = UBSPvpHeroTag::Of(Enemy->GetKiller());
-		Match->OnMonsterKilled(Id, By ? By->Slot : 0);
+		EBSPvpTeam Zone = EBSPvpTeam::Rouge;
+		const bool bKnown = Match->OnMonsterKilled(Id, By ? By->Slot : 0, &Zone);
 		if (FBSPvpFighter* F = By ? Fighter(By->Slot) : nullptr) { ++F->Kills; }
 		const UBSWaveSpawnInfo* Info = UBSWaveSpawnInfo::Of(Enemy);
 		const UGameInstance* Game = GetGameInstance();
@@ -959,7 +959,7 @@ void ABSPvpDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 			const FVector Feet = BSPvpDirectorImpl::FeetOf(*Enemy);
 			Progress->DropForKill(Feet, Loot, Info->Wave);
 			// Le butin va à ceux qui tiennent cette moitié : un renfort adverse abattu les paie aussi
-			if (M) { PayLoot(M->Zone, Loot.bElite ? TEXT("elite") : TEXT("normal"), Info->Wave, Loot.Affix, &Feet); }
+			if (bKnown) { PayLoot(Zone, Loot.bElite ? TEXT("elite") : TEXT("normal"), Info->Wave, Loot.Affix, &Feet); }
 			else { UE_LOG(LogBestSlayer, Warning, TEXT("Débordement : monstre %d inconnu de la partie, son butin n'est à personne"), Id); }
 		}
 	}

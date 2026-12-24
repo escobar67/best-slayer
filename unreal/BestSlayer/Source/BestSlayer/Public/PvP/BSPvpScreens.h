@@ -145,6 +145,7 @@ private:
 	int32 ForgeStamp = -1;
 	/** Dernier relevé des images à lire d'avance. */
 	int32 ArtStamp = -1;
+	float ArtIn = 0.f;
 	/** Un achat était à portée à l'image d'avant ; temps avant que le son puisse le redire. */
 	bool bWasWorth = false;
 	float ChimeIn = 0.f;

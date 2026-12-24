@@ -260,7 +260,8 @@ public:
 	// Faits du monde
 	void MoveMonster(int32 Id, const FVector2D& At, float RadiusM);
 	/** Tué ; KillerSlot 0 : sans héros. À appeler avant OnMonsterGone. */
-	void OnMonsterKilled(int32 Id, int32 KillerSlot);
+	/** Vrai s'il était de la partie ; OutZone : la moitié où il était, lue avant qu'il n'en sorte. */
+	bool OnMonsterKilled(int32 Id, int32 KillerSlot, EBSPvpTeam* OutZone = nullptr);
 	/** Sorti sans être tué (Pétard qui explose seul, retrait) : rend sa place, ne rapporte rien. */
 	void OnMonsterGone(int32 Id);
 	void OnHeroKilled(int32 VictimSlot, int32 KillerSlot);

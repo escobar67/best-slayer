@@ -186,7 +186,8 @@ void ABSPvpArena::CalmFloor(const IBSPvpNumbers& Court, const IBSPvpNumbers& For
 	using namespace BSPvpArenaImpl;
 	// Centre de chaque moitié mat : eau et contraste repoussés vers les murs (clés `floor` de l'arène PvP). La matière
 	// garde les réglages propres à Unreal : seules les valeurs que l'arène change sont corrigées, en rapport.
-	// Ancien décor seulement : le sol modélisé de la grande cour porte déjà les siens (fonderie_look.py > court_floor).
+	// Ancien décor seulement : le sol modélisé de la grande cour porte déjà son eau et sa mousse
+	// (fonderie_look.py > court_floor). Sa pierre garde le ton et le contraste du solo, choisis pour Unreal et déjà sombres.
 	for (int32 I = 0; Decor && I < Decor->GetNumMaterials(); ++I)
 	{
 		UMaterialInterface* Base = Decor->GetMaterial(I);

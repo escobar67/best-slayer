@@ -81,6 +81,8 @@ namespace BSPvpScreensImpl
 	}
 	bool IsAccept(const FKey& Key) { return Key == EKeys::Enter || Key == EKeys::Gamepad_FaceButton_Bottom; }
 	bool IsBack(const FKey& Key) { return Key == EKeys::Escape || Key == EKeys::Gamepad_FaceButton_Right; }
+	/** B : touche fixe du dash à la manette (BSMatchPlayerController). */
+	bool IsDash(const FKey& Key) { return Key == EKeys::Gamepad_FaceButton_Right || UBSInputBinder::IsKeyOf(Key, TEXT("dash")); }
 	bool IsLeft(const FKey& Key) { return Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left; }
 	bool IsRight(const FKey& Key) { return Key == EKeys::Right || Key == EKeys::Gamepad_DPad_Right; }
 	bool IsUp(const FKey& Key) { return Key == EKeys::Up || Key == EKeys::Gamepad_DPad_Up; }
@@ -155,7 +157,7 @@ void UBSPvpHudWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuT
 	Vitals->SetComfort(Data->Options.bReduceMotion);
 	Band = MakeUnique<FBSPvpOfferBand>(Data->Band, Data->Catalog.Texts);
 	Band->SetComfort(Data->Options.bReduceMotion);
-	Smithy = MakeUnique<FBSPvpForgeBand>(Data->Band.Tuning, Data->Catalog.Texts, InDirector ? InDirector->Forges().GetConfig().AgainS : 0.3f);
+	Smithy = MakeUnique<FBSPvpForgeBand>(Data->Catalog.Texts, InDirector ? InDirector->Forges().GetConfig().AgainS : 0.3f);
 	Smithy->SetComfort(Data->Options.bReduceMotion);
 }
 
@@ -312,7 +314,6 @@ void UBSPvpHudWidget::OpenForge()
 	Hud->OpenMenu(false);
 	Smithy->Open(Sheet);
 	ForgeStamp = Forges.StampOf(Mine);
-	HoldStick(Smithy->IsOpen());
 }
 
 void UBSPvpHudWidget::CloseForge()
@@ -322,7 +323,6 @@ void UBSPvpHudWidget::CloseForge()
 		return;
 	}
 	Smithy->Close();
-	HoldStick(false);
 }
 
 bool UBSPvpHudWidget::TakeForgeKey(const FKey& Key, bool bRepeat)
@@ -336,11 +336,13 @@ bool UBSPvpHudWidget::TakeForgeKey(const FKey& Key, bool bRepeat)
 	if (IsBack(Key))
 	{
 		if (!bRepeat) { CloseForge(); }
-		return true;
+		return !IsDash(Key); // une esquive reste une esquive
 	}
 	if (UBSInputBinder::IsKeyOf(Key, TEXT("interact")) || Key == EKeys::MiddleMouseButton) { return Give(EBSPvpForgeKey::Buy); }
 	if (IsLeft(Key) || Key == EKeys::MouseScrollUp) { return Give(EBSPvpForgeKey::Prev); }
 	if (IsRight(Key) || Key == EKeys::MouseScrollDown) { return Give(EBSPvpForgeKey::Next); }
+	if (IsUp(Key)) { return Give(EBSPvpForgeKey::PrevPage); }
+	if (IsDown(Key)) { return Give(EBSPvpForgeKey::NextPage); }
 	const int32 Digit = DigitOf(Key);
 	if (Digit >= 0 && Digit < 3) { return Give(static_cast<EBSPvpForgeKey>(static_cast<int32>(EBSPvpForgeKey::BuyFirst) + Digit)); }
 	return false;
@@ -362,10 +364,12 @@ void UBSPvpHudWidget::TickForge(float Dt)
 	bWasWorth = bWorth;
 	const int32 Stamp = Forges.StampOf(Mine);
 	FBSForgeSheet Sheet;
-	if (bWorth && ArtStamp != Stamp && Textures && Forges.SheetOf(Mine, Sheet))
+	ArtIn -= Dt;
+	if (ArtIn <= 0.f && ArtStamp != Stamp && Textures && Forges.SheetOf(Mine, Sheet))
 	{
-		// Les images se lisent avant l'ouverture : la bande ne fait pas sauter le combat
+		// Les images se lisent avant l'ouverture, même sans rien pouvoir payer ; une fiche par seconde au plus, quand l'or pleut
 		ArtStamp = Stamp;
+		ArtIn = 1.f;
 		for (const FString& Art : FBSPvpForgeBand::ArtOf(Sheet)) { Textures->LoadAhead(Art); }
 	}
 	if (Smithy->IsOpen())
@@ -378,8 +382,7 @@ void UBSPvpHudWidget::TickForge(float Dt)
 		}
 		else
 		{
-			const APlayerController* PC = GetOwningPlayer();
-			Smithy->Tick(Dt, PC ? PC->GetInputAnalogKeyState(EKeys::Gamepad_RightX) : 0.f, bQuitAsk);
+			Smithy->Tick(Dt);
 			const FString Want = Smithy->TakeAsk();
 			if (!Want.IsEmpty())
 			{
@@ -390,7 +393,6 @@ void UBSPvpHudWidget::TickForge(float Dt)
 			{
 				ForgeStamp = Forges.StampOf(Mine);
 				Smithy->Refresh(Sheet);
-				HoldStick(Smithy->IsOpen());
 			}
 		}
 	}
@@ -451,7 +453,7 @@ bool UBSPvpHudWidget::TakeBandKey(const FKey& Key, bool bRepeat)
 	if (IsBack(Key))
 	{
 		if (!bRepeat) { CloseBand(); } // plus tard : l'offre garde ses cartes
-		return true;
+		return !IsDash(Key);
 	}
 	if (IsOffer(Key) || Key == EKeys::MiddleMouseButton) { return Give(EBSPvpBandKey::Take); }
 	if (IsLeft(Key) || Key == EKeys::MouseScrollUp) { return Give(EBSPvpBandKey::Prev); }

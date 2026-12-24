@@ -163,12 +163,18 @@ void FBSPvpVitals::Update(float Dt, const FBSPvpVitalsFrame& InFrame)
 		K.Now = New;
 	}
 	ForgeAge = InFrame.bForge ? ForgeAge + Dt : 0.f;
-	while (PurseFlash.Num() < InFrame.Purse.Num()) { PurseFlash.Add(0.f); }
-	for (int32 I = 0; I < InFrame.Purse.Num(); ++I)
+	// Par ressource et non par place : la sève s'intercale dès la première goutte. Une bourse qui reparaît ne clignote pas
+	TArray<float> Flash;
+	for (const FBSPvpPurse& Now : InFrame.Purse)
 	{
-		const bool bMore = Frame.Purse.IsValidIndex(I) && InFrame.Purse[I].Held > Frame.Purse[I].Held;
-		PurseFlash[I] = bMore ? 1.f : FMath::Max(PurseFlash[I] - Dt / 0.5f, 0.f);
+		float K = !Frame.Purse.IsEmpty() && Now.Held > 0 ? 1.f : 0.f;   // ressource toute neuve
+		for (int32 I = 0; I < Frame.Purse.Num(); ++I)
+		{
+			if (Frame.Purse[I].Icon == Now.Icon) { K = Now.Held > Frame.Purse[I].Held ? 1.f : FMath::Max((PurseFlash.IsValidIndex(I) ? PurseFlash[I] : 0.f) - Dt / 0.5f, 0.f); }
+		}
+		Flash.Add(K);
 	}
+	PurseFlash = Flash;
 	TArray<FMonster> Next;
 	for (const FBSPvpMonsterBar& B : InFrame.Monsters)
 	{

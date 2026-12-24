@@ -28,10 +28,10 @@ namespace BSPvpForgeBandUtil
 			Access = BSPvpForgeRules::Access(Seen, FBSPvpForgeConfig());
 		}
 	};
-	inline FBSPvpForgeBand Band() { return FBSPvpForgeBand(FBSHudTuning(), BSPvpRec::Texts(), 0.3f); }
+	inline FBSPvpForgeBand Band() { return FBSPvpForgeBand(BSPvpRec::Texts(), 0.3f); }
 	inline void Wait(FBSPvpForgeBand& B, float Seconds)
 	{
-		for (int32 I = 0; I < FMath::RoundToInt(Seconds / Dt); ++I) { B.Tick(Dt, 0.f, false); }
+		for (int32 I = 0; I < FMath::RoundToInt(Seconds / Dt); ++I) { B.Tick(Dt); }
 	}
 	inline const FBSForgeSheetRow& Row(const FBSPvpForgeBand& B) { return B.GetPages()[B.PageIndex()].Rows[B.Selected()]; }
 	inline FString Fault(const BSPvpRec::FCanvas& C)
@@ -103,7 +103,7 @@ BS_TEST(FBSPvpForgeBandDenyTest, "BestSlayer.PvP.ForgeRefus")
 	// Assert
 	BS_TRUE("rien n'est demandé, la carte visée est choisie", B.TakeAsk().IsEmpty() && B.Selected() == 1);
 	BS_TRUE("un refus s'entend", Heard.Contains(TEXT("ui.refuse")));
-	BS_TRUE("et dit ce qui manque, en vouvoyant", C.HasText(TEXT("Il manque")) && !C.HasText(TEXT("Il te")));
+	BS_TRUE("et dit ce qui manque", C.HasText(TEXT("Or manquant : ")));
 	BS_PASS;
 }
 
@@ -124,7 +124,46 @@ BS_TEST(FBSPvpForgeBandEnchantTest, "BestSlayer.PvP.ForgeRenfort")
 	const FString Want = B.TakeAsk();
 	// Assert
 	BS_TRUE("objet et renfort dans la demande", Want.StartsWith(TEXT("lame_aiguisee|")));
-	BS_TRUE("renfort posé, sa page s'en va", Serve(R, B, Want) && B.IsOpen() && B.GetPages().Num() == 2);
+	BS_TRUE("enchantement posé : la carte reste le temps de le voir", Serve(R, B, Want) && B.GetPages().Num() == 3 && Row(B).bDone);
+	BSPvpRec::FCanvas C;
+	B.Draw(C, FBSPvpHudConfig::Load(BSPvpTestData::Hud()).Pal, false);
+	BS_TRUE("et le dit", C.HasText(TEXT("Enchantement posé")) && Fault(C).IsEmpty());
+	B.Refresh(R.Build()); // de l'or ramassé pendant l'éclat
+	Wait(B, 0.4f);
+	B.Press(EBSPvpForgeKey::BuyFirst);
+	BS_TRUE("rien ne s'y rachète", B.TakeAsk().IsEmpty() && B.GetPages().Num() == 3);
+	Wait(B, 0.5f);
+	BS_TRUE("puis sa page s'en va", B.IsOpen() && B.GetPages().Num() == 2);
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpForgeBandPagesTest, "BestSlayer.PvP.ForgePages")
+{
+	using namespace BSPvpForgeBandUtil;
+	// Arrange : arme, mutations, puis un objet par page
+	FRun R;
+	R.Give(90000, 900, 900, 9);
+	const TCHAR* const Items[] = {TEXT("lame_aiguisee"), TEXT("coeur_de_fer"), TEXT("bottes_legeres")};
+	for (const TCHAR* Item : Items) { R.Take(Item); }
+	FBSPvpForgeBand B = Band();
+	B.Open(R.Build());
+	const int32 Last = B.GetPages().Num() - 1;
+	BS_TRUE("assez de pages pour le test", Last >= 3);
+	// Act / Assert : un cran par page, sans boucler
+	B.Press(EBSPvpForgeKey::NextPage);
+	B.Press(EBSPvpForgeKey::NextPage);
+	BS_EQ("deux pages plus loin", B.PageIndex(), 2);
+	B.Press(EBSPvpForgeKey::PrevPage);
+	BS_EQ("une en arrière", B.PageIndex(), 1);
+	for (int32 I = 0; I < 12; ++I) { B.Press(EBSPvpForgeKey::NextPage); }
+	BS_EQ("s'arrête au bout", B.PageIndex(), Last);
+	B.Press(EBSPvpForgeKey::Next);
+	const int32 Card = B.Selected();
+	const FString Item = B.GetPages()[Last].ItemId;
+	// Un coup reçu ferme la bande : elle rouvre au même endroit
+	B.Close();
+	B.Open(R.Build());
+	BS_TRUE("rouvre sur la même page et la même carte", B.GetPages()[B.PageIndex()].ItemId == Item && B.Selected() == Card);
 	BS_PASS;
 }
 
@@ -278,7 +317,7 @@ BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
 		if (I % 20 != 0) { continue; }
 		BSPvpRec::FCanvas G;
 		BSPvpHudView::Draw(G, Hud);
-		const bool bHere = G.HasText(TEXT("lâchent de l'or"));
+		const bool bHere = G.HasText(TEXT("lâchent de l’or"));
 		bEarly |= bHere && !Seen.bForge;
 		bTold |= bHere;
 	}

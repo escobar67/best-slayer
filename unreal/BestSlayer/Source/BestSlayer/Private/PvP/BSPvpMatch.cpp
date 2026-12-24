@@ -559,28 +559,30 @@ void FBSPvpMatch::ReleaseNative(const FBSPvpMonster& Monster, float Value)
 	}
 }
 
-void FBSPvpMatch::OnMonsterKilled(int32 Id, int32 KillerSlot)
+bool FBSPvpMatch::OnMonsterKilled(int32 Id, int32 KillerSlot, EBSPvpTeam* OutZone)
 {
 	const FBSPvpMonster* Found = FindMonster(Id);
 	if (!Found)
 	{
-		return;
+		return false;
 	}
 	const FBSPvpMonster M = *Found;
+	if (OutZone) { *OutZone = M.Zone; }
 	Alive.RemoveAll([Id](const FBSPvpMonster& Other) { return Other.Id == Id; });
 	if (bFinished)
 	{
-		return;
+		return true;
 	}
 	if (M.bSent)
 	{
 		State.OnSentKilled(M.Sender, M.PriceShare, M.Tier);
-		return;
+		return true;
 	}
 	const FBSPvpHero* Killer = FindHero(KillerSlot);
 	const float Xp = BSPvpFindNamed(Setup.Match.EnemyXp, M.Entry.TypeId, 1.f);
 	State.AddKill(Killer ? Killer->Team : M.Zone, Xp, M.Entry.bElite, Clock() - M.SpawnedAt);
 	ReleaseNative(M, Xp * (M.Entry.bElite ? Setup.Economy.RancuneEliteMult : 1.f));
+	return true;
 }
 
 void FBSPvpMatch::OnMonsterGone(int32 Id)

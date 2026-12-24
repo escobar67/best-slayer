@@ -135,11 +135,11 @@ private:
 	void DriveBots();
 	void PickBotCards();
 	void TickForge(float Dt);
-	/** Butin de Source pour chaque combattant de Team ; Feet : au sol pour un joueur, nul : droit dans la bourse. */
 	/** Transformation d'un des quatre : effet sur le héros, lueur que tous voient. */
 	void TakeForm(int32 Slot, const FBSTransformationDef& Form);
 	/** Vague finie chez Team, nettoyée ou débordée : le butin au sol rejoint l'équipe, la prime tombe. */
 	void EndWave(EBSPvpTeam Team, int32 Wave);
+	/** Butin de Source pour chaque combattant de Team ; Feet : au sol pour un joueur, nul : droit dans la bourse. */
 	void PayLoot(EBSPvpTeam Team, const FString& Source, int32 Wave, const FString& Affix = FString(), const FVector* Feet = nullptr);
 	void Play(const FBSPvpEvent& E);
 	void SpawnMonster(const FBSPvpMonster& M);
