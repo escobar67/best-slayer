@@ -104,6 +104,8 @@ public:
 	void Hover(int32 Button) { if (Button >= 0) { Focus = Button; } }
 	void Choose(int32 Button);
 	void SetPad(bool bInPad) { bPad = bInPad; }
+	/** Une scène est derrière (ABSPvpEndStage) : des dégradés sous les textes au lieu du voile. */
+	void SetStaged(bool bInStaged) { bStaged = bInStaged; }
 
 	bool IsUnlocked() const { return bUnlocked; }
 	/** Une seule réponse par écran. */
@@ -115,8 +117,11 @@ public:
 
 private:
 	struct FButton { EBSPvpEndAnswer Id; FString Text; };
-	struct FPlaces { float Top = 0.f, Panels = 0.f, PanelH = 0.f, PanelW = 0.f, Buttons = 0.f, Hints = 0.f; };
+	struct FPlaces { float Left = 0.f, TitleW = 0.f, Panels = 0.f, PanelH = 0.f, PanelW = 0.f, Buttons = 0.f, Hints = 0.f; };
 	FPlaces Places(const IBSPvpCanvas& C) const;
+	void DrawBackdrop(IBSPvpCanvas& C, const FPlaces& P) const;
+	/** Résultat, raison et durée, à gauche des héros. */
+	void DrawHeading(IBSPvpCanvas& C, const FPlaces& P, float K) const;
 	void DrawTeam(IBSPvpCanvas& C, const FBSMenuRect& R, int32 Side) const;
 	float RowH(const FBSPvpEndPlayer& P) const;
 	FString Who(const FBSPvpEndPlayer& P) const;
@@ -130,6 +135,7 @@ private:
 	int32 Focus = 0;
 	bool bUnlocked = false;
 	bool bPad = false;
+	bool bStaged = false;
 	bool bSoundDue = true;
 	EBSPvpEndAnswer Answer = EBSPvpEndAnswer::None;
 };

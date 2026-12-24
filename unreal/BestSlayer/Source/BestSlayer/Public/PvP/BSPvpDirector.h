@@ -94,6 +94,11 @@ public:
 	};
 	const TArray<FBody>& GetBodies() const { return Bodies; }
 
+	/** Couleur relative au joueur de cette machine. */
+	FLinearColor TeamColor(EBSPvpTeam Team) const;
+	/** Partie finie : cache combattants, monstres, boss et cadeaux, éteint contours et malédictions. L'écran de fin a sa scène. */
+	void ClearCourt();
+
 	/** Le joueur quitte : l'équipe adverse gagne. */
 	void Abandon();
 
@@ -141,8 +146,6 @@ private:
 	FBSPvpFighter* Fighter(int32 Slot);
 	FVector FloorAt(const FVector2D& Point) const;
 	FVector2D GroundOf(const AActor& Body) const;
-	/** Couleur relative au joueur de cette machine. */
-	FLinearColor TeamColor(EBSPvpTeam Team) const;
 	void Sound(const TCHAR* EventId) const;
 	void SoundAt(const TCHAR* EventId, const FVector& At) const;
 

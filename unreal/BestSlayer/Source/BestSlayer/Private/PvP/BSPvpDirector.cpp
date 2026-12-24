@@ -1108,6 +1108,28 @@ void ABSPvpDirector::Finish(const FBSPvpEvent& E)
 		Match->FanalRatio(EBSPvpTeam::Rouge) * 100.f, Match->FanalRatio(EBSPvpTeam::Bleu) * 100.f);
 }
 
+void ABSPvpDirector::ClearCourt()
+{
+	if (!bEnded)
+	{
+		return;
+	}
+	Outline->Clear();
+	for (const EBSPvpTeam Team : {EBSPvpTeam::Rouge, EBSPvpTeam::Bleu})
+	{
+		SetCurse(Team, TEXT("curse_heavy"), false);
+		SetCurse(Team, TEXT("curse_fog"), false);
+	}
+	const auto Hide = [](AActor* Who) { if (Who) { Who->SetActorHiddenInGame(true); } };
+	for (const FBSPvpFighter& F : Fighters) { Hide(F.Body.Get()); }
+	for (const FBody& B : Bodies) { Hide(B.Enemy.Get()); }
+	for (const TWeakObjectPtr<ABSPvpGift>& Box : Gifts) { Hide(Box.Get()); }
+	Hide(Boss.Get());
+	Hide(Leaving.Get());
+	PitSpot->SetVisibility(false);
+	SpotNow = 0.f;
+}
+
 void ABSPvpDirector::Publish()
 {
 	UBSMatchFeed* Feed = UBSMatchFeed::Of(this);

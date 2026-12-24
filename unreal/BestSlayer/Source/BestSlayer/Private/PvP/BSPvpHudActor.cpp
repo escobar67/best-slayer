@@ -6,6 +6,7 @@
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Progression/BSProgressionSubsystem.h"
 #include "PvP/BSPvpDirector.h"
+#include "PvP/BSPvpEndStage.h"
 #include "PvP/BSPvpScreens.h"
 #include "UI/BSCombatHudWidget.h"
 #include "UI/Hud/BSRunHudFill.h"
@@ -163,12 +164,14 @@ void ABSPvpHud::SetCombatHudVisible(bool bShow)
 
 void ABSPvpHud::OpenEnd()
 {
-	const ABSPvpDirector* D = Director.Get();
+	ABSPvpDirector* D = Director.Get();
 	APlayerController* PC = GetOwningPlayerController();
 	EndPage = D && PC ? CreateWidget<UBSPvpEndWidget>(PC, UBSPvpEndWidget::StaticClass()) : nullptr;
 	if (EndPage)
 	{
-		EndPage->Setup(EnsureData(), Images, *D);
+		EndStage = GetWorld()->SpawnActor<ABSPvpEndStage>(ABSPvpEndStage::StaticClass(), FTransform(D->GetActorLocation()));
+		const bool bStaged = EndStage && EndStage->Build(*D, BSPvpEndModel::ResultFor(D->GetMatch()->GetWinner(), D->LocalTeam()), AllowsMotion());
+		EndPage->Setup(EnsureData(), Images, *D, bStaged);
 		EndPage->AddToViewport(BSPvpHudActorImpl::PageLayer);
 		GiveInputTo(*EndPage);
 		if (Vitals) { Vitals->SetShown(false); } // le message de fin s'efface sous le bilan

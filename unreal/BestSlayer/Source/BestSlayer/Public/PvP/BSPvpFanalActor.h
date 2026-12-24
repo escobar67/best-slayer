@@ -41,6 +41,8 @@ public:
 	/** Un coup a compté. */
 	void Flinch() { Animator.Hit(); }
 	void Fall();
+	/** Écran de fin : flamme haute, ou soufflée. */
+	void SetVigil(bool bLit) { Animator.SetVigil(bLit); }
 
 	FBSOnPvpFanalStruck OnStruck;
 

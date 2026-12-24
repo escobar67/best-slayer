@@ -27,9 +27,10 @@ with open(dst, "w", encoding="utf-8") as f:
     f.write("// Généré par modules/pvp.fixture.sh depuis assets/data : ne pas modifier.\n#pragma once\n#include <map>\n#include <string>\n#include <vector>\n")
     f.write("namespace BSPvpJsonFixture {\nstruct FEntry { const char* Key; double Number; const char* Text; };\n")
     f.write("inline const std::map<std::string, std::vector<FEntry>>& Files() { static const std::map<std::string, std::vector<FEntry>> M = {\n")
-    for name in files:
+    for name in files + ["pvp_fin.json"]:
         out = []
-        flat("", json.load(open(os.path.join(root, name), encoding="utf-8")), out)
+        base = root if name in files else os.path.join(root, "../../unreal/BestSlayer/Data")  # réglages propres à Unreal
+        flat("", json.load(open(os.path.join(base, name), encoding="utf-8")), out)
         f.write(f"\t{{{c(name)}, {{\n")
         for k, n, t in out:
             f.write(f"\t\t{{{c(k)}, {n!r}, {c(t) if t is not None else 'nullptr'}}},\n")

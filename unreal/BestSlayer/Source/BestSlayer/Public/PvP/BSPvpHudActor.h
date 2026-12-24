@@ -9,6 +9,7 @@
 #include "BSPvpHudActor.generated.h"
 
 class ABSPvpDirector;
+class ABSPvpEndStage;
 class FBSPvpLobby;
 class UBSMenuTextures;
 class UBSPvpEndWidget;
@@ -64,6 +65,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UBSPvpLobbyWidget> LobbyPage;
 	UPROPERTY(Transient) TObjectPtr<UBSPvpEndWidget> EndPage;
 	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Images;
+	UPROPERTY(Transient) TObjectPtr<ABSPvpEndStage> EndStage;
 
 	TSharedPtr<FBSPvpScreenData> Data;
 	TWeakObjectPtr<ABSPvpDirector> Director;

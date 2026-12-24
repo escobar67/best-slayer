@@ -1046,7 +1046,7 @@ void UBSPvpLobbyWidget::PageMove(EMove Way)
 
 // --- Fin de partie --------------------------------------------------------------------------------------------------
 
-void UBSPvpEndWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuTextures* InTextures, const ABSPvpDirector& Director)
+void UBSPvpEndWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuTextures* InTextures, const ABSPvpDirector& Director, bool bStaged)
 {
 	Data = InData;
 	Textures = InTextures;
@@ -1061,6 +1061,7 @@ void UBSPvpEndWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuT
 		P.Values[static_cast<int32>(EBSPvpEndColumn::Kills)] = F.Kills;
 	}
 	Screen = MakeUnique<FBSPvpEndScreen>(Data->End, Data->Catalog.Texts, BSPvpEndModel::Gather(*Director.GetMatch(), Players, Director.LocalSlot));
+	Screen->SetStaged(bStaged);
 }
 
 void UBSPvpEndWidget::PageTick(float Dt)

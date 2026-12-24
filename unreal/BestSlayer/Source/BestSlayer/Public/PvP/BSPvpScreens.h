@@ -211,7 +211,7 @@ class BESTSLAYER_API UBSPvpEndWidget : public UBSPvpPageWidget
 	GENERATED_BODY()
 
 public:
-	void Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuTextures* InTextures, const ABSPvpDirector& Director);
+	void Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuTextures* InTextures, const ABSPvpDirector& Director, bool bStaged);
 	EBSPvpEndAnswer GetAnswer() const { return Screen.IsValid() ? Screen->GetAnswer() : EBSPvpEndAnswer::None; }
 
 protected:

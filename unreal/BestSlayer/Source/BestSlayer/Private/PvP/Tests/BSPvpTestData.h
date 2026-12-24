@@ -60,6 +60,8 @@ namespace BSPvpTestData
 	inline const IBSPvpNumbers& Waves() { static const FFixtureNumbers N("arena_waves.json"); return N; }
 	inline const IBSPvpNumbers& Enemies() { static const FFixtureNumbers N("enemies.json"); return N; }
 	inline const IBSPvpNumbers& Hud() { static const FFixtureNumbers N("hud.json"); return N; }
+	/** Réglages propres à Unreal (BestSlayer/Data). */
+	inline const IBSPvpNumbers& EndStage() { static const FFixtureNumbers N("pvp_fin.json"); return N; }
 	inline const IBSPvpNumbers& Progression() { static const FFixtureNumbers N("progression.json"); return N; }
 }
 
@@ -86,6 +88,7 @@ namespace BSPvpTestData
 	inline const IBSPvpNumbers& Waves() { return File(TEXT("arena_waves.json")); }
 	inline const IBSPvpNumbers& Enemies() { return File(TEXT("enemies.json")); }
 	inline const IBSPvpNumbers& Hud() { return File(TEXT("hud.json")); }
+	inline const IBSPvpNumbers& EndStage() { return File(TEXT("../../unreal/BestSlayer/Data/pvp_fin.json")); }
 	inline const IBSPvpNumbers& Progression() { return File(TEXT("progression.json")); }
 }
 

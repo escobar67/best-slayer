@@ -11,6 +11,9 @@ namespace BSPvpEndImpl
 	constexpr float Line = 1.26f;
 	constexpr float Pad = 20.f;
 	constexpr float Gap = 8.f;
+	/** Marge du bas, et bord gauche des héros à partir du centre (places de pvp_fin.json). */
+	constexpr float EdgePx = 14.f;
+	constexpr float StagePx = 215.f;
 
 	/** Cadre droit : fond et filet. */
 	void Frame(IBSPvpCanvas& C, const FBSMenuRect& R, const FBSMenuColor& Bg, const FBSMenuColor& Border, float W)
@@ -226,12 +229,12 @@ FBSPvpEndScreen::FPlaces FBSPvpEndScreen::Places(const IBSPvpCanvas& C) const
 		for (const FBSPvpEndPlayer& Row : T.Players) { H += Gap + RowH(Row); }
 		P.PanelH = FMath::Max(P.PanelH, H);
 	}
-	const float TopH = Cfg.TitlePx * 1.2f + Cfg.GapPx + Cfg.ReasonPx * Line + Cfg.GapPx * 0.5f + Cfg.LabelPx * Line + Cfg.GapPx + 1.f + Cfg.GapPx;
-	const float Total = TopH + P.PanelH + Cfg.GapPx * 1.5f + Cfg.ButtonH + Cfg.GapPx * 1.5f + 30.f;
-	P.Top = FMath::Max((IBSPvpCanvas::Height - Total) * 0.5f, 12.f);
-	P.Panels = P.Top + TopH;
-	P.Buttons = P.Panels + P.PanelH + Cfg.GapPx * 1.5f;
-	P.Hints = P.Buttons + Cfg.ButtonH + Cfg.GapPx * 1.5f;
+	// Tableau et boutons en bas, titre à gauche : le haut de l'image reste aux héros et au Fanal
+	P.Hints = IBSPvpCanvas::Height - EdgePx - 30.f;
+	P.Buttons = P.Hints - Cfg.GapPx - Cfg.ButtonH;
+	P.Panels = P.Buttons - Cfg.GapPx - P.PanelH;
+	P.Left = C.Width() * 0.5f - P.PanelW - Cfg.TeamGapPx * 0.5f;
+	P.TitleW = C.Width() * 0.5f - StagePx - P.Left;
 	return P;
 }
 
@@ -306,6 +309,53 @@ void FBSPvpEndScreen::DrawTeam(IBSPvpCanvas& C, const FBSMenuRect& R, int32 Side
 	}
 }
 
+void FBSPvpEndScreen::DrawBackdrop(IBSPvpCanvas& C, const FPlaces& P) const
+{
+	using namespace BSPvpEndImpl;
+	const float W = C.Width();
+	constexpr float Fade = 150.f;
+	if (!bStaged)
+	{
+		C.Rect(FBSMenuRect{0.f, 0.f, W, IBSPvpCanvas::Height}, IronDark.WithA(Cfg.VeilAlpha));
+		return;
+	}
+	// Ombre sous le titre à gauche, puis sous le tableau : la scène reste nue entre les deux
+	C.RectH(FBSMenuRect{0.f, 0.f, P.Left + P.TitleW, P.Panels}, IronDark.WithA(0.72f), IronDark.WithA(0.f));
+	C.RectV(FBSMenuRect{0.f, P.Panels - Fade, W, Fade}, IronDark.WithA(0.f), IronDark.WithA(0.6f));
+	C.RectV(FBSMenuRect{0.f, P.Panels, W, IBSPvpCanvas::Height - P.Panels}, IronDark.WithA(0.6f), IronDark.WithA(0.88f));
+}
+
+void FBSPvpEndScreen::DrawHeading(IBSPvpCanvas& C, const FPlaces& P, float K) const
+{
+	using namespace BSPvpEndImpl;
+	const FBSMenuColor TitleColor = Data.Result == EBSPvpEndResult::Won ? GoldLight : (Data.Result == EBSPvpEndResult::Lost ? BSPvpDraw::Mix(Rust, FBSMenuColor{1.f, 1.f, 1.f, 1.f}, 0.25f) : Ink);
+	const FString Title = Texts->Get(BSPvpEndModel::TitleKey(Data.Result));
+	FString Reason = Texts->Get(BSPvpEndModel::ReasonKey(Data.Result, Data.ReasonId));
+	if (Data.bSudden && Data.ReasonId == TEXT("fanal")) { Reason = Texts->Get(TEXT("pvp.end.sudden")) + FString(TEXT(" ")) + Reason; }
+	const TArray<FString> Lines = BSPvpDraw::Wrap(C, EBSMenuFont::Body, Reason, Cfg.ReasonPx, P.TitleW);
+	// Écran étroit : le titre rétrécit plutôt que de passer sur les héros
+	C.SetLetterGap(Cfg.TitlePx * 0.08f);
+	const float Px = Cfg.TitlePx * FMath::Min(P.TitleW / FMath::Max(C.DrawnWidth(Title, EBSMenuFont::Title, Cfg.TitlePx), 1.f), 1.f);
+	const float Block = Px * 1.2f + Cfg.GapPx * 2.f + 1.f + Cfg.ReasonPx * Line * static_cast<float>(Lines.Num()) + Cfg.GapPx * 0.5f + Cfg.LabelPx * Line;
+	float Y = (P.Panels - Block) * 0.5f;
+	C.SetLetterGap(0.f);
+	C.Halo(FBSMenuPoint{P.Left + P.TitleW * 0.45f, Y + Px * 0.6f}, 420.f, TitleColor.WithA(0.1f));
+	C.SetLayer(K, Cfg.TitleRisePx * (1.f - K));
+	C.SetLetterGap(Px * 0.08f);
+	C.Text(P.Left, Y, Title, EBSMenuFont::Title, Px, TitleColor);
+	C.SetLetterGap(0.f);
+	C.SetLayer(K, 0.f);
+	Y += Px * 1.2f + Cfg.GapPx;
+	C.RectH(FBSMenuRect{P.Left, Y, P.TitleW, 1.f}, TitleColor.WithA(0.7f), TitleColor.WithA(0.f));
+	Y += 1.f + Cfg.GapPx;
+	for (const FString& Row : Lines)
+	{
+		C.Text(P.Left, Y, Row, EBSMenuFont::Body, Cfg.ReasonPx, Ink);
+		Y += Cfg.ReasonPx * Line;
+	}
+	C.Text(P.Left, Y + Cfg.GapPx * 0.5f, Texts->Format(TEXT("pvp.end.time"), {BSMenuFormat::Clock(Data.TimeS)}), EBSMenuFont::Body, Cfg.LabelPx, InkDim);
+}
+
 void FBSPvpEndScreen::Draw(IBSPvpCanvas& C) const
 {
 	using namespace BSPvpEndImpl;
@@ -315,25 +365,9 @@ void FBSPvpEndScreen::Draw(IBSPvpCanvas& C) const
 	const float K = Cfg.FadeS <= 0.f ? 1.f : FMath::Clamp(Age / Cfg.FadeS, 0.f, 1.f);
 	const float Late = Cfg.FadeS <= 0.f ? 1.f : FMath::Clamp((Age - Cfg.PanelsDelayS) / Cfg.FadeS, 0.f, 1.f);
 	C.SetLayer(K, 0.f);
-	C.Rect(FBSMenuRect{0.f, 0.f, W, IBSPvpCanvas::Height}, IronDark.WithA(Cfg.VeilAlpha));
-	const FBSMenuColor TitleColor = Data.Result == EBSPvpEndResult::Won ? GoldLight : (Data.Result == EBSPvpEndResult::Lost ? BSPvpDraw::Mix(Rust, FBSMenuColor{1.f, 1.f, 1.f, 1.f}, 0.25f) : Ink);
-	// Lueur derrière le titre, à la couleur du résultat : la page n'est pas un aplat
-	C.Halo(FBSMenuPoint{W * 0.5f, P.Top + Cfg.TitlePx * 0.6f}, 620.f, TitleColor.WithA(0.13f));
-	float Y = P.Top;
-	C.SetLayer(K, Cfg.TitleRisePx * (1.f - K));
-	C.SetLetterGap(Cfg.TitlePx * 0.08f);
-	C.Text(0.f, Y, Texts->Get(BSPvpEndModel::TitleKey(Data.Result)), EBSMenuFont::Title, Cfg.TitlePx, TitleColor, EBSMenuAlign::Center, W);
-	C.SetLetterGap(0.f);
-	Y += Cfg.TitlePx * 1.2f + Cfg.GapPx;
-	C.SetLayer(K, 0.f);
-	FString Reason = Texts->Get(BSPvpEndModel::ReasonKey(Data.Result, Data.ReasonId));
-	if (Data.bSudden && Data.ReasonId == TEXT("fanal")) { Reason = Texts->Get(TEXT("pvp.end.sudden")) + FString(TEXT(" ")) + Reason; }
-	C.Text(0.f, Y, Reason, EBSMenuFont::Body, Cfg.ReasonPx, Ink, EBSMenuAlign::Center, W);
-	Y += Cfg.ReasonPx * Line + Cfg.GapPx * 0.5f;
-	C.Text(0.f, Y, Texts->Format(TEXT("pvp.end.time"), {BSMenuFormat::Clock(Data.TimeS)}), EBSMenuFont::Body, Cfg.LabelPx, InkDim, EBSMenuAlign::Center, W);
-	Y += Cfg.LabelPx * Line + Cfg.GapPx;
+	DrawBackdrop(C, P);
+	DrawHeading(C, P, K);
 	const float Full = P.PanelW * 2.f + Cfg.TeamGapPx;
-	BSPvpDraw::Rule(C, W * 0.5f, Y, Full * 0.5f, InkDim.WithA(0.5f));
 	C.SetLayer(Late, Cfg.TitleRisePx * (1.f - Late));
 	for (int32 I = 0; I < 2; ++I)
 	{
