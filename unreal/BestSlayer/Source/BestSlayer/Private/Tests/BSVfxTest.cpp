@@ -444,6 +444,49 @@ BS_TEST(FBSVfxSevereChargeTest, "BestSlayer.Vfx.Severe.ChargeReadsInThreeSteps")
 	BS_PASS;
 }
 
+BS_TEST(FBSVfxMeltColorTest, "BestSlayer.Vfx.Boss.MeltStaysOrange")
+{
+	// La Fonte et le four sont du feu : orange comme leur annonce. Griffes et pilon sont des chocs : rouges
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	const auto Ember = [&](const TCHAR* Boss, const TCHAR* Feel) { return BSVfxRecipes::MakeWave(C, C.SignatureFor(Boss, Feel), 1, BSVfxTestKit::Zero, 300.f, 1600.f, 1.3f, 120.f, 54.f).Look.Ember; };
+	const auto Fire = [](const FLinearColor& Hue) { return Hue.R > 0.7f && Hue.G > Hue.R * 0.1f && Hue.B < Hue.G; };
+	BS_TRUE("Ondes de la Fonte : orange", Fire(Ember(TEXT("grand_recycleur"), TEXT("meltdown_wave"))));
+	BS_TRUE("Four du Contremaître : orange", Fire(Ember(TEXT("contremaitre"), TEXT("furnace"))));
+	BS_TRUE("Griffes : rouges", !Fire(Ember(TEXT("grand_recycleur"), TEXT("claws"))));
+	BS_TRUE("Pilon : rouge", !Fire(Ember(TEXT("contremaitre"), TEXT("pilon_stomp"))));
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxFoeStonesTest, "BestSlayer.Vfx.Sim.FoeStonesStay")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	const auto Foes = [](const FBSVfxSim& S)
+	{
+		int32 N = 0;
+		for (const FBSVfxSpike& P : S.GetSpikes()) { N += P.bFoe ? 1 : 0; }
+		return N;
+	};
+	// Le Tank frappe, une foudre est annoncée au sol, puis Brèche lâche son disque et sa Citadelle
+	FBSVfxSim S = BSVfxTestKit::Sim(C);
+	BSVfxRecipes::TankSlam(S, C, FVector(450, 0, 0), FVector(-1, 0, 0), 300.f, 60.f);
+	const int32 Tank = Foes(S);
+	BS_TRUE("Le Tank lève ses pierres", Tank > 15);
+	S.Step(0.05f);
+	BSVfxRecipes::BrecheDisc(S, C, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 400.f, 0.3f, 1.f);
+	BSVfxRecipes::BrecheCitadelRise(S, C, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 0.7f);
+	BSVfxRecipes::BrecheWave(S, C, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 400.f, 0.3f, 1.f);
+	BS_EQ("Aucune pierre du Tank évincée", Foes(S), Tank);
+	BS_TRUE("Plafond tenu", S.GetSpikes().Num() <= C.Budget.Spikes);
+	// Budget plein de pierres du héros : le coup ennemi passe quand même en entier
+	FBSVfxSim Late = BSVfxTestKit::Sim(C);
+	for (int32 I = 0; I < 3; ++I) { BSVfxRecipes::BrecheDisc(Late, C, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 400.f, 0.3f, 1.f); }
+	BSVfxRecipes::TankSlam(Late, C, FVector(450, 0, 0), FVector(-1, 0, 0), 300.f, 60.f);
+	BS_EQ("Le Tank passe devant le héros", Foes(Late), Tank);
+	BS_PASS;
+}
+
 BS_TEST(FBSVfxBudgetTest, "BestSlayer.Vfx.Sim.BudgetHolds")
 {
 	FBSVfxConfig C;
@@ -659,6 +702,23 @@ BS_TEST(FBSVfxZoneTest, "BestSlayer.Vfx.Zone.EnvelopeAndLanes")
 		BS_TRUE("Le feu naît dans le couloir", T.Base.X >= 150.0 && T.Base.X <= 1050.0 && FMath::Abs(T.Base.Y) <= 100.0);
 	}
 	BSVfxTestKit::Run(S, 2.f);
+	// La nappe couvre toute la largeur qui brûle : personne ne prend feu sur un sol qui paraît propre (V47)
+	FBSVfxMesh MeltGlow, MeltDust, MeltSolid;
+	S.Build(FVector(500, -600, 300), MeltGlow, MeltDust, MeltSolid);
+	for (int32 I = 1; I < 8; ++I)
+	{
+		const double X = 200.0 + 100.0 * I;
+		double Left = 0.0, Right = 0.0;
+		for (const FVector& V : MeltGlow.Vertices)
+		{
+			if (FMath::Abs(V.X - X) < 40.0 && V.Z < 20.0)
+			{
+				Left = FMath::Min(Left, V.Y);
+				Right = FMath::Max(Right, V.Y);
+			}
+		}
+		BS_TRUE("La coulée se voit jusqu'au bord", Left <= -98.0 && Right >= 98.0);
+	}
 	BS_EQ("La coulée tient jusqu'à l'ordre d'arrêt", S.GetZones().Num(), 1);
 	TArray<FBSVfxLight> Lights;
 	S.ZoneLights(Lights);
@@ -684,11 +744,25 @@ BS_TEST(FBSVfxRadiusTest, "BestSlayer.Vfx.Recipes.StayInTheirZone")
 	BS_TRUE("Les flammes couvrent la zone sans la dépasser", Far > 200.0 && Far <= 300.0);
 	FBSVfxSim B = BSVfxTestKit::Sim(C);
 	BSVfxRecipes::BrecheWave(B, C, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 500.f, 0.35f, 1.f);
-	BS_NEAR("L'onde de Brèche finit au rayon qui touche", B.GetBlades()[0].R1, 500.f, 1e-3);
-	for (const FBSVfxBlade& X : B.GetBlades())
+	BS_EQ("L'onde de Brèche est en pierre : aucune nappe ni croissant", B.GetBlades().Num(), 0);
+	double Reach = 0.0, Behind = 1.0;
+	for (const FBSVfxSpike& X : B.GetSpikes())
 	{
-		BS_TRUE("Jamais un anneau fermé", X.HalfDeg <= 150.f);
+		Reach = FMath::Max(Reach, X.Base.Size());
+		Behind = FMath::Min(Behind, FVector::DotProduct(X.Base.GetSafeNormal(), BSVfxTestKit::Fwd));
 	}
+	BS_TRUE("Son front va jusqu'au rayon qui touche, sans le dépasser", Reach > 440.0 && Reach <= 500.0);
+	BS_TRUE("Jamais un anneau fermé", Behind > -0.87);
+	FBSVfxSim Cut = BSVfxTestKit::Sim(C);
+	BSVfxRecipes::BossSector(Cut, C, C.SignatureOf(TEXT("contremaitre")), BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 500.f, 100.f);
+	int32 Edge[2] = {0, 0};
+	for (const FBSVfxSpike& X : Cut.GetSpikes())
+	{
+		const double A = FMath::RadiansToDegrees(FMath::Atan2(X.Base.Y, X.Base.X));
+		BS_TRUE("Le secteur d'un boss ne déborde pas de son angle", FMath::Abs(A) <= 53.0 && X.Base.Size() <= 500.0);
+		if (FMath::Abs(A) > 40.0) { ++Edge[A > 0.0 ? 1 : 0]; }
+	}
+	BS_TRUE("Deux arêtes continues", Edge[0] >= 8 && Edge[1] >= 8);
 	BS_PASS;
 }
 
@@ -1058,6 +1132,23 @@ BS_TEST(FBSVfxDemainHeldTest, "BestSlayer.Vfx.Demain.HeldEffects")
 	BS_PASS;
 }
 
+BS_TEST(FBSVfxStruckColorTest, "BestSlayer.Vfx.Boss.PhysicalBlowsAreRed")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	const auto Lamp = [&C](const TCHAR* Boss)
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		BSVfxRecipes::BossDisc(S, C, C.SignatureOf(Boss), BSVfxTestKit::Zero, 350.f, false);
+		return S.GetLights().Num() > 0 ? S.GetLights()[0].Color : FLinearColor(0.f, 0.f, 0.f);
+	};
+	const FLinearColor Forge = Lamp(TEXT("contremaitre")), Rift = Lamp(TEXT("astrarique")), Bile = Lamp(TEXT("mere_crachat"));
+	BS_TRUE("Masse du Contremaître : rouge, pas orange", Forge.R > 0.9f && Forge.G < 0.2f);
+	BS_TRUE("La Faille reste violette", Rift.B > Rift.G && Rift.B > 0.5f);
+	BS_TRUE("La bile reste verte", Bile.G > Bile.R && Bile.G > Bile.B);
+	BS_PASS;
+}
+
 BS_TEST(FBSVfxBrecheMovesTest, "BestSlayer.Vfx.Recipes.BrecheLeapAndCharge")
 {
 	FBSVfxConfig C;
@@ -1065,30 +1156,18 @@ BS_TEST(FBSVfxBrecheMovesTest, "BestSlayer.Vfx.Recipes.BrecheLeapAndCharge")
 	FBSVfxSim Leap = BSVfxTestKit::Sim(C);
 	const FVector From(300, 200, 0);
 	BSVfxRecipes::BrecheLeap(Leap, C, From, FVector(0, 1, 0));
-	BS_TRUE("Bond : un front", Leap.GetBlades().Num() > 0);
-	if (Leap.GetBlades().Num() == 0)
+	BS_EQ("Bond : aucune onde, ce n'est pas un coup", Leap.GetBlades().Num(), 0);
+	BS_TRUE("L'appui casse le sol", Leap.GetSpikes().Num() >= 4);
+	for (const FBSVfxSpike& X : Leap.GetSpikes())
 	{
-		BS_PASS;
+		BS_TRUE("Dalles derrière lui, près de l'appui", X.Base.Y < From.Y && (X.Base - From).Size() < 90.0);
 	}
-	const FBSVfxBlade& Front = Leap.GetBlades()[0];
-	BS_NEAR("Rayon de la fiche", Front.R1, C.Breche.N(TEXT("aaa.leap_radius")) * 100.f, 0.01f);
-	BS_NEAR("Au point de départ, X", Front.Center.X, From.X, 0.01);
-	BS_NEAR("Au point de départ, Y", Front.Center.Y, From.Y, 0.01);
-	BS_NEAR("Ouvert dans le sens du saut", Front.Dir.Y, 1.0, 1e-3);
-	BS_TRUE("Jamais un cercle fermé", Front.HalfDeg < 180.f);
-	BS_EQ("Un seul front, sans écho", Leap.GetBlades().Num(), 1);
 	BS_EQ("Sans lumière : ce n'est pas un coup", Leap.GetLights().Num(), 0);
 	// Le vrai coup porté, à la même échelle (RempartHit, émis au sol)
 	FBSVfxSim Blow = BSVfxTestKit::Sim(C);
 	BSVfxRecipes::BrecheHit(Blow, C, From, FVector(0, 1, 0), false);
-	BS_EQ("Un coup porté montre sa vague", Blow.GetBlades().Num(), 1);
-	if (Blow.GetBlades().Num() == 0)
-	{
-		BS_PASS;
-	}
-	const FBSVfxBlade& Hit = Blow.GetBlades()[0];
-	BS_TRUE("Deux fois moins voyant qu'un coup porté", Front.Energy * Front.WidthCm * Front.Life < Hit.Energy * Hit.WidthCm * Hit.Life * 0.5f);
-	BS_TRUE("Au ras du sol, sous le coup", Front.Center.Z < 20.0 && Front.Center.Z < Hit.Center.Z);
+	BS_TRUE("Un coup porté lève la pierre, sans croissant", Blow.GetSpikes().Num() >= 4 && Blow.GetBlades().Num() == 0);
+	BS_TRUE("Un coup porté éclaire", Blow.GetLights().Num() > 0);
 
 	FBSVfxSim Edge = BSVfxTestKit::Sim(C);
 	Edge.BeginFrame();
@@ -1099,21 +1178,21 @@ BS_TEST(FBSVfxBrecheMovesTest, "BestSlayer.Vfx.Recipes.BrecheLeapAndCharge")
 	BSVfxRecipes::BrecheChargeEdge(Edge, C, Wall, FVector(1, 0, 0), 1, 0.f, 0.f, 1.f);
 	BSVfxRecipes::BrecheChargeEdge(Edge, C, Wall, FVector(1, 0, 0), 1, 0.f, 1.f, 0.f);
 	BSVfxRecipes::BrecheChargeEdge(Edge, C, Wall, FVector(1, 0, 0), 1, -20.f, 0.f, 0.f);
-	BS_EQ("Prête : ils s'allument", Edge.GetHeld().Num(), 4);
-	if (Edge.GetHeld().Num() != 4)
+	BS_EQ("Prête : ils s'allument, en quatre éclats", Edge.GetHeld().Num(), 16);
+	if (Edge.GetHeld().Num() != 16)
 	{
 		BS_PASS;
 	}
 	const FBSVfxBlade& Ready = Edge.GetHeld()[0];
-	const FBSVfxBlade& Pop = Edge.GetHeld()[1];
-	const FBSVfxBlade& Full = Edge.GetHeld()[2];
-	const FBSVfxBlade& Open = Edge.GetHeld()[3];
+	const FBSVfxBlade& Pop = Edge.GetHeld()[4];
+	const FBSVfxBlade& Full = Edge.GetHeld()[8];
+	const FBSVfxBlade& Open = Edge.GetHeld()[12];
 	BS_TRUE("Sursaut au moment où elle est prête", Pop.Energy > Ready.Energy * 1.3f && Pop.WidthCm > Ready.WidthCm * 1.3f);
 	BS_TRUE("Pleine : plus vif et plus large", Full.Energy > Ready.Energy * 1.3f && Full.WidthCm > Ready.WidthCm * 1.3f);
 	const FVector Rim = Ready.Center + Ready.Dir * static_cast<double>(Ready.R1);
 	BS_TRUE("Le fil est au bord extérieur du rempart", Rim.Y > Wall.Y + 20.0 && Rim.Y < Wall.Y + 45.0);
 	const FVector Turned = BSVfxMath::Yaw(FVector(0, 1, 0), -20.f);
-	BS_NEAR("Il tourne avec le rempart ouvert", FVector::DotProduct(Open.Dir, Turned), 1.0, 1e-3);
+	BS_NEAR("Il tourne avec le rempart ouvert", FVector::DotProduct(BSVfxMath::Flat(Open.Dir), Turned), 1.0, 1e-3);
 
 	int32 Last = 0;
 	for (int32 I = 0; I < 3; ++I)

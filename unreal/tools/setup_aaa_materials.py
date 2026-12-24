@@ -140,7 +140,7 @@ if (Erosion > 0.0)
 {
     // La gaine naît et meurt en lambeaux de longueurs inégales, jamais coupée droit ; près du héros, elle s'ouvre
     float fray = 0.6 + 2.6 * N.Value(float2(u * 6.0 + 3.0, T * 2.0));
-    caps = smoothstep(0.0, fray, along) * smoothstep(0.3, 0.3 + fray, Length - along);
+    caps = smoothstep(0.0, fray, along) * smoothstep(0.4, 1.6 + 2.0 * fray, Length - along);
     close = 0.75 * smoothstep(4.0, 14.0, Near * 0.01);
 }
 // Tiré droit vers la caméra, il s'efface au lieu de blanchir l'écran

@@ -447,12 +447,12 @@ def build_marchand():
         between(B, (0.62 + math.cos(a) * 0.07, cy + 0.12 + math.sin(a) * 0.07, h + 0.24),
                 (0.62 + math.cos(a) * 0.07, cy + 0.12 + math.sin(a) * 0.07, h + 0.50), 0.01, "f_fer", "root", sides=4)
     # balance de fer : pied, fléau, deux plateaux (le bras mécanique la tient)
-    bx, by = -0.25, cy - 0.27   # tendue devant lui, au bord du comptoir, vers le client
-    zb = h + 0.70   # fléau tenu en l'air par la pince, plateaux au-dessus du comptoir
+    bx, by = -0.48, cy - 0.12   # tendue à côté du masque, à hauteur de poitrine, au-dessus du comptoir
+    zb = 1.42   # fléau tenu en l'air par la pince, plateaux au-dessus du comptoir
     torus(B, 0.03, 0.008, (bx, by, zb + 0.06), "f_fer", "root", rot=(90, 0, 0), U=10, V=4)
     between(B, (bx, by, zb), (bx, by, zb + 0.05), 0.012, "f_fer", "root", sides=6)
     between(B, (bx - 0.26, by, zb - 0.02), (bx + 0.26, by, zb + 0.02), 0.016, "f_fer", "root", sides=6)
-    for sx, zz in ((-1, 0.68), (1, 0.72)):
+    for sx, zz in ((-1, zb - h - 0.02), (1, zb - h + 0.02)):
         for k in range(3):
             a = math.radians(120 * k)
             between(B, (bx + sx * 0.26, by, h + zz), (bx + sx * 0.26 + math.cos(a) * 0.07, by + math.sin(a) * 0.07,
@@ -467,6 +467,13 @@ def build_marchand():
              (mx, my - 0.08, 1.60)],
          [(0.36, 0.30), (0.27, 0.22), (0.21, 0.17), (0.25, 0.18), (0.29, 0.19), (0.12, 0.10)], "coat", "root",
          sides=20, power=2.2, res=3)
+    # plis du manteau : côtes d'étoffe qui cassent la masse lisse du bas
+    for k, (dx, top) in enumerate(((-0.17, 0.95), (-0.06, 0.80), (0.07, 0.90), (0.18, 0.75))):
+        between(B, (mx + dx * 1.35, my - 0.30 + abs(dx) * 0.35, 0.03), (mx + dx, my - 0.19 + abs(dx) * 0.3, top), 0.028,
+                "coat", "root", sides=6, r2=0.012)
+    # bandoulière de cuir en travers du buste, sacoche à la hanche
+    between(B, (mx + 0.20, my - 0.15, 1.55), (mx - 0.20, my - 0.20, 1.06), 0.03, "leather", "root", sides=6)
+    box(B, (0.16, 0.08, 0.14), (mx - 0.24, my - 0.20, 1.00), "leather", "root", bevel=0.015)
     # pèlerine : cloche d'étoffe sur les épaules, qui tombe jusqu'aux coudes et arrondit la silhouette
     loft(B, [(mx, my - 0.07, 1.64), (mx, my - 0.06, 1.52), (mx, my - 0.03, 1.36), (mx, my, 1.18)],
          [(0.15, 0.13), (0.30, 0.22), (0.37, 0.28), (0.40, 0.31)], "coat", "root", sides=20, power=2.2, res=2,
@@ -505,11 +512,12 @@ def build_marchand():
     # bras mécanique (droite, -X) : épaule de fer, pistons, coude à engrenage, pince fermée sur le fléau de la balance
     # le bras sort d'un bâti de fer sur le dos, au-dessus de l'épaule : il dépasse de la silhouette du manteau
     # en grue : coude levé haut au-dessus du chapeau, avant-bras qui redescend vers la balance (rien de braqué)
-    sh, el = B.leaned((mx - 0.30, my + 0.16, 1.86)), Vector((mx - 0.42, my - 0.04, 2.40))
+    # coude bas, devant le buste : le bras passe par-dessus l'épaule puis tend la balance à hauteur de poitrine
+    sh, el = B.leaned((mx - 0.30, my + 0.16, 1.86)), Vector((mx - 0.40, my - 0.36, 1.30))
     # caisson dorsal à piston : on voit d'où part le bras
     box(B, (0.34, 0.24, 0.46), (mx - 0.14, my + 0.24, 1.62), "f_rouille", "root", bevel=0.015)
     cyl(B, 0.05, 0.30, (mx - 0.24, my + 0.24, 1.92), "f_fer", "root", sides=10)
-    wr = Vector((bx, by + 0.02, zb + 0.10))
+    wr = Vector((bx, by + 0.02, zb + 0.12))
     between(B, (mx - 0.20, my + 0.22, 1.80), (mx - 0.30, my + 0.16, 1.86), 0.06, "f_fer", "root", sides=8)  # potence
     B.lean = None   # le bras part de l'épaule penchée (sh) ; la suite est posée telle quelle
     sphere(B, 0.13, tuple(sh), "f_fer", "root")
