@@ -210,6 +210,8 @@ private:
 	void GoToHub();
 	void OpenTraining(bool bPractice);
 	void OpenVersus();
+	/** « Cour des Astres Morts » : duel d'essai contre l'Astrarique dans l'observatoire. */
+	void OpenCourt();
 	void SayHomeNotice();
 	float StageEnd();
 	void TickHub();

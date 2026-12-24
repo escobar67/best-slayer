@@ -25,6 +25,9 @@ namespace BSMenuTravel
 	/** Adresse de la partie complète sans héros : elle attend, derrière l'accueil. */
 	BESTSLAYER_API FString WaitingOptions();
 
+	/** Adresse de « Cour des Astres Morts » : l'observatoire et l'Astrarique, sans vagues, comme dans Godot. */
+	BESTSLAYER_API FString CourtOptions(const FString& Hero);
+
 	/** Adresse du Débordement (2 contre 2) : son mode de jeu ouvre d'abord le salon. */
 	BESTSLAYER_API FString VersusOptions();
 }

@@ -85,6 +85,15 @@ float BSPractice::BossEdge(const FBSFlatJson& Maps, const FBSFlatJson& Waves, co
 	return Maps.NumberOr(OfMap, Waves.NumberOr(Key, HalfSizeM + 3.f));
 }
 
+void BSPractice::KeepOnGround(float GroundHalfM, float& HalfSizeM, float& BossEdgeM)
+{
+	if (GroundHalfM > 0.f)
+	{
+		HalfSizeM = FMath::Min(HalfSizeM, GroundHalfM);
+		BossEdgeM = FMath::Min(BossEdgeM, GroundHalfM);
+	}
+}
+
 float BSPractice::SpawnEdge(float BossEdgeM, float HalfSizeM)
 {
 	return FMath::Max(FMath::Min(BossEdgeM, HalfSizeM) - SpawnMarginM, 0.f);

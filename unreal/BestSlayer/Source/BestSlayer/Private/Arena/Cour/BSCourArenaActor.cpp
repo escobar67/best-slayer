@@ -555,7 +555,7 @@ void ABSCourArenaActor::BuildLighting(const FBSCourDecor& Source, bool bPaintedS
 		P->SetIntensity(Cd);
 		P->SetLightColor(CourLinear(Tint), true);
 		P->SetAttenuationRadius(Range);
-		P->SetCastShadows(Li.Kind == EBSCourLight::Brazier);   // sans ombre, un brasero éclaire à travers sa colonne ; les autres sont trop faibles pour se trahir
+		P->SetCastShadows(Li.Kind == EBSCourLight::Brazier && Calib.bBrazierShadows);
 		P->SpecularScale = Specular;
 		if (Li.Kind == EBSCourLight::Gallery)
 		{

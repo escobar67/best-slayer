@@ -204,11 +204,11 @@ namespace BSCourPieces
 		M.Light(EBSCourLight::Brazier, C.At(0, 2.4, 0), Lights);
 	}
 
-	void Astronomer(FCourBuilder& M, const FCourFrame& F, const FVector& Foot)
+	void Astronomer(FCourBuilder& M, const FCourFrame& F, const FVector& Foot, EMat Mat)
 	{
 		const FCourFrame S = F.Moved(Foot.X, Foot.Y, Foot.Z);
-		M.Stone(EMat::Sombre, S, FVector(0, 0.35, 0), FVector(1.3, 0.7, 1.1), 0.05, 0.5);
-		M.Stone(EMat::Sombre, S, FVector(0, 0.74, 0), FVector(1.44, 0.1, 1.24), 0.03, 0.6);
+		M.Stone(Mat, S, FVector(0, 0.35, 0), FVector(1.3, 0.7, 1.1), 0.05, 0.5);
+		M.Stone(Mat, S, FVector(0, 0.74, 0), FVector(1.44, 0.1, 1.24), 0.03, 0.6);
 		// robe à plis profonds
 		const FCourFrame B = S.Moved(0, 0.79, 0);
 		constexpr int32 Sides = 30, Rows = 10;
@@ -227,12 +227,12 @@ namespace BSCourPieces
 			for (int32 k = 0; k < Sides; ++k)
 			{
 				const FVector A = P(r, k), C = P(r + 1, k + 1);
-				M.Quad(EMat::Sombre, A, P(r, k + 1), C, P(r + 1, k), (A + C) * 0.5 - B.At(0, (Ry[r] + Ry[r + 1]) * 0.5 - (r > 6 ? 0.05 : 0.0), 0), 0.62);
+				M.Quad(Mat, A, P(r, k + 1), C, P(r + 1, k), (A + C) * 0.5 - B.At(0, (Ry[r] + Ry[r + 1]) * 0.5 - (r > 6 ? 0.05 : 0.0), 0), 0.62);
 			}
 		}
 		for (const double Side : {-1.0, 1.0})   // manches qui portent le disque
 		{
-			M.Sweep(EMat::Sombre, {B.At(Side * 0.36, 1.78, 0), B.At(Side * 0.46, 1.38, -0.14), B.At(Side * 0.2, 1.22, -0.44)}, 0.115, 9, false, 0.6);
+			M.Sweep(Mat, {B.At(Side * 0.36, 1.78, 0), B.At(Side * 0.46, 1.38, -0.14), B.At(Side * 0.2, 1.22, -0.44)}, 0.115, 9, false, 0.6);
 		}
 		std::vector<FVector> Rim;
 		for (int32 k = 0; k < 24; ++k)

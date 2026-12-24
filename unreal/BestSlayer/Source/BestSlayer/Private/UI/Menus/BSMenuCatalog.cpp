@@ -500,6 +500,12 @@ FBSMenuAvailability BSMenuCatalog::ShortRun(int32 FinalWave)
 	return A;
 }
 
+void BSMenuCatalog::HideTestEntries(FBSMenuAvailability& Open)
+{
+	Open.HiddenEntries.Add(TEXT("practice"));
+	Open.HiddenEntries.Add(TEXT("court"));
+}
+
 FBSMenuAvailability BSMenuCatalog::FullGame(const TArray<FString>& Maps)
 {
 	FBSMenuAvailability A;
@@ -507,7 +513,6 @@ FBSMenuAvailability BSMenuCatalog::FullGame(const TArray<FString>& Maps)
 	A.Maps = Maps;
 	A.Modes.Add(TEXT("complete"));
 	A.Modes.Add(TEXT("tranche"));
-	A.HiddenEntries.Add(TEXT("court")); // parties en ligne : pas encore réécrites
 	return A;
 }
 
