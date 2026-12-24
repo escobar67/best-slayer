@@ -1256,10 +1256,10 @@ namespace BSPvpHudViewImpl
 			const float S = FMath::Sin(H.FanalRad);
 			const float K = FMath::Cos(H.FanalRad);
 			// Elle arrive plus grande et se pose : le coin de l'œil la prend pour un ordre, pas pour un ornement
-			const float Big = 1.f + (H.bReduceMotion ? 0.f : 0.45f * FMath::Square(1.f - FMath::Clamp(E.Age / 0.35f, 0.f, 1.f)));
+			const float Big = 1.f + (H.bReduceMotion ? 0.f : 0.3f * FMath::Square(1.f - FMath::Clamp(E.Age / 0.35f, 0.f, 1.f)));
 			const FBSMenuPoint Mid{Plate.Right() - 40.f, R.Y + R.H * 0.5f};
 			const auto Spot = [&](float Along, float Aside) { return FBSMenuPoint{Mid.X + Big * (S * Along + K * Aside), Mid.Y + Big * (S * Aside - K * Along)}; };
-			const TArray<FBSMenuPoint> Head{Spot(21.f, 0.f), Spot(-19.f, 14.f), Spot(-10.f, 0.f), Spot(-19.f, -14.f)};
+			const TArray<FBSMenuPoint> Head{Spot(18.f, 0.f), Spot(-16.f, 13.f), Spot(-9.f, 0.f), Spot(-16.f, -13.f)};
 			C.Outline(Head, 4.f, FBSMenuColor{0.f, 0.f, 0.f, 0.7f * A});
 			C.Fill(Head, H.Ally.WithA(A));
 		}
