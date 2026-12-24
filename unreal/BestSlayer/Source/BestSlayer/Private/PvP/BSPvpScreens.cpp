@@ -81,6 +81,7 @@ namespace BSPvpScreensImpl
 	}
 	bool IsAccept(const FKey& Key) { return Key == EKeys::Enter || Key == EKeys::Gamepad_FaceButton_Bottom; }
 	bool IsBack(const FKey& Key) { return Key == EKeys::Escape || Key == EKeys::Gamepad_FaceButton_Right; }
+	constexpr float EscapeGraceS = 0.5f;
 	/** B : touche fixe du dash à la manette (BSMatchPlayerController). */
 	bool IsDash(const FKey& Key) { return Key == EKeys::Gamepad_FaceButton_Right || UBSInputBinder::IsKeyOf(Key, TEXT("dash")); }
 	bool IsLeft(const FKey& Key) { return Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left; }
@@ -267,7 +268,7 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 	}
 	if (Key == EKeys::Escape || Key == EKeys::P || Key == EKeys::Gamepad_Special_Right)
 	{
-		if (!bRepeat)
+		if (!bRepeat && EscapeIn <= 0.f)
 		{
 			AskQuit(true);
 			Hud->OpenMenu(false);
@@ -323,6 +324,7 @@ void UBSPvpHudWidget::CloseForge()
 		return;
 	}
 	Smithy->Close();
+	EscapeIn = BSPvpScreensImpl::EscapeGraceS;
 }
 
 bool UBSPvpHudWidget::TakeForgeKey(const FKey& Key, bool bRepeat)
@@ -338,7 +340,9 @@ bool UBSPvpHudWidget::TakeForgeKey(const FKey& Key, bool bRepeat)
 		if (!bRepeat) { CloseForge(); }
 		return !IsDash(Key); // une esquive reste une esquive
 	}
-	if (UBSInputBinder::IsKeyOf(Key, TEXT("interact")) || Key == EKeys::MiddleMouseButton) { return Give(EBSPvpForgeKey::Buy); }
+	const bool bHand = UBSInputBinder::IsKeyOf(Key, TEXT("interact"));
+	if (bHand && Key.IsGamepadKey()) { return Give(EBSPvpForgeKey::HoldDown); }
+	if (bHand || Key == EKeys::MiddleMouseButton) { return Give(EBSPvpForgeKey::Buy); }
 	if (IsUp(Key) || Key == EKeys::MouseScrollUp) { return Give(EBSPvpForgeKey::Prev); }
 	if (IsDown(Key) || Key == EKeys::MouseScrollDown) { return Give(EBSPvpForgeKey::Next); }
 	if (IsLeft(Key)) { return Give(EBSPvpForgeKey::PrevPage); }
@@ -355,6 +359,7 @@ void UBSPvpHudWidget::TickForge(float Dt)
 	const FBSPvpForgeConfig& Cfg = Forges.GetConfig();
 	// Un achat vient de passer à portée : un son discret, jamais en rafale quand le héros passe d'une moitié à l'autre
 	ChimeIn -= Dt;
+	EscapeIn = FMath::Max(EscapeIn - Dt, 0.f);
 	const bool bWorth = Forges.IsWorthOpening();
 	if (bWorth && !bWasWorth && ChimeIn <= 0.f)
 	{
@@ -438,6 +443,7 @@ void UBSPvpHudWidget::OpenBand(bool bContinuing)
 
 void UBSPvpHudWidget::CloseBand()
 {
+	if (Band->IsOpen()) { EscapeIn = BSPvpScreensImpl::EscapeGraceS; }
 	Band->Close();
 	HoldStick(false);
 }
@@ -466,6 +472,7 @@ bool UBSPvpHudWidget::TakeBandKey(const FKey& Key, bool bRepeat)
 
 void UBSPvpHudWidget::ReleaseKey(const FKey& Key)
 {
+	if (Smithy && Key.IsGamepadKey() && UBSInputBinder::IsKeyOf(Key, TEXT("interact"))) { Smithy->Press(EBSPvpForgeKey::HoldUp); }
 	if (Band && BSPvpScreensImpl::IsReroll(Key)) { Band->Press(EBSPvpBandKey::RerollUp); }
 }
 

@@ -92,7 +92,7 @@ private:
 	void TickForge(float Dt);
 	/** Raison d'un refus, même si une autre est encore affichée. */
 	void SayRefusal(const FString& Key);
-	/** Bande de cartes ou forge ouverte : le stick droit choisit au lieu de regarder. */
+	/** Bande de cartes ouverte : le stick droit choisit au lieu de regarder. */
 	void HoldStick(bool bHeld);
 	/** Première offre de la réserve dans la bande ; vide : la bande se ferme. */
 	void OpenBand(bool bContinuing);
@@ -146,6 +146,8 @@ private:
 	/** Dernier relevé des images à lire d'avance. */
 	int32 ArtStamp = -1;
 	float ArtIn = 0.f;
+	/** Bande ou forge fermée à l'instant : Échap ne pose pas la question d'abandon en plein combat. */
+	float EscapeIn = 0.f;
 	/** Un achat était à portée à l'image d'avant ; temps avant que le son puisse le redire. */
 	bool bWasWorth = false;
 	float ChimeIn = 0.f;

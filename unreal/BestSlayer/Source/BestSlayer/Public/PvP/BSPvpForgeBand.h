@@ -5,13 +5,14 @@
 #include "PvP/BSPvpCanvas.h"
 
 /** Commandes de la bande de la forge ; toutes les autres touches vont au héros. */
-enum class EBSPvpForgeKey : uint8 { Prev, Next, PrevPage, NextPage, Buy, BuyFirst, BuySecond, BuyThird };
+enum class EBSPvpForgeKey : uint8 { Prev, Next, PrevPage, NextPage, HoldDown, HoldUp, Buy, BuyFirst, BuySecond, BuyThird };
 
 /**
  * Forge du Débordement : un étal étroit contre le bord droit, sans voile, sans pause ni souris. Le héros, sa visée et le sol
  * autour de lui restent visibles, et il continue de bouger et de frapper. Trois pages au plus (arme, mutations, enchantement
  * de l'objet le plus rare), trois cartes au plus par page, l'une sous l'autre ; celle qu'on choisit s'ouvre sur sa description.
- * Molette ou haut et bas pour choisir, gauche et droite pour changer de page. Le stick droit reste à la caméra.
+ * Molette ou haut et bas pour choisir, gauche et droite pour changer de page. À la manette, une seule touche suffit sans quitter
+ * les sticks : brève, elle passe à la carte suivante ; tenue, elle forge.
  * Elle ne décide rien : TakeAsk dit au HUD quoi demander à FBSPvpForge.
  */
 class BESTSLAYER_API FBSPvpForgeBand
@@ -68,6 +69,8 @@ public:
 private:
 	void Build(const FBSForgeSheet& Sheet);
 	void Move(int32 Step);
+	void Cycle();
+	void Buy(int32 Index);
 	void Turn(int32 Step);
 	void Land(int32 OldPage, int32 OldRow);
 	void DropLeaving();
@@ -104,12 +107,15 @@ private:
 	int32 Row = 0;
 	/** Où le joueur en était à la dernière fermeture. */
 	FString KeptTitle;
+	FString KeptItem;
 	int32 KeptRow = 0;
 	bool bOpen = false;
 	bool bReduceMotion = false;
 	FString Ask;
 	TArray<FString> Sounds;
 	float LockS = 0.f;
+	/** Touche unique de la manette : temps tenu ; −1 : relâchée. */
+	float HeldS = -1.f;
 	float Shown = 0.f;
 	float SinceCards = 0.f;
 	float Lift[3] = {0.f, 0.f, 0.f};

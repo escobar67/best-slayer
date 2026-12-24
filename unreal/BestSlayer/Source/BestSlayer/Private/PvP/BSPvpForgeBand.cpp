@@ -27,14 +27,16 @@ namespace BSPvpForgeBandImpl
 	constexpr float LeaveS = 0.7f;
 	/** Appui qui ouvre : un second, nerveux, ne doit rien acheter. */
 	constexpr float OpenLockS = 0.45f;
+	/** Manette : tenir la touche ce temps forge ; la relâcher avant passe à la carte suivante. */
+	constexpr float HoldS = 0.35f;
 	constexpr float DeniedS = 0.8f;
 	/** Cartes hors de prix : lisibles, mais en retrait. */
 	constexpr float PoorK = 0.62f;
-	constexpr float RestPlate = 0.6f;
+	constexpr float RestPlate = 0.7f;
 	constexpr float NamePx = 23.f;
 	constexpr float SmallPx = 18.f;
 	constexpr float TextPx = 19.f;
-	constexpr float HelpPx = 16.f;
+	constexpr float HelpPx = 17.f;
 	constexpr float Leading = 1.28f;
 
 	const FBSMenuColor Better = FBSMenuColor::Hex(0x9EDB94);
@@ -77,12 +79,16 @@ void FBSPvpForgeBand::Build(const FBSForgeSheet& Sheet)
 	{
 		return; // sans sève, la page ne montrerait que des refus
 	}
-	// Une seule page d'enchantement, sur l'objet le plus rare qui n'en a pas ; un objet ramassé ne remplace pas celui qu'on regarde
+	// Une seule page d'enchantement, sur l'objet le plus rare qui n'en a pas et peut en recevoir un ; un objet ramassé ne remplace pas celui qu'on regarde
 	const FBSForgeSheetItem* Best = nullptr;
+	const auto Weight = [this](const FBSForgeSheetItem& Item)
+	{
+		return (BSPvpForgeBandImpl::FirstPayable(Item.Rows) != -1 ? 1000 : 0) + (Item.Id == OnItem ? 100 : 0) + Item.RarityRank;
+	};
 	for (const FBSForgeSheetItem& Item : Sheet.Items)
 	{
 		if (Item.bEnchanted || Item.Rows.IsEmpty()) { continue; }
-		if (!Best || (Best->Id != OnItem && (Item.Id == OnItem || Item.RarityRank > Best->RarityRank))) { Best = &Item; }
+		if (!Best || Weight(Item) > Weight(*Best)) { Best = &Item; }
 	}
 	OnItem = Best ? Best->Id : FString();
 	if (!Best)
@@ -113,13 +119,15 @@ void FBSPvpForgeBand::Open(const FBSForgeSheet& Sheet)
 	{
 		if (Pages[I].Title != KeptTitle || !Pages[I].CanBuy()) { continue; }
 		Page = I;
-		Row = Pages[I].Rows.IsValidIndex(KeptRow) && Pages[I].Rows[KeptRow].CanBuy() ? KeptRow : BSPvpForgeBandImpl::FirstPayable(Pages[I].Rows);
+		// Un autre objet a pris la page : la carte choisie ne vaut plus
+		Row = Pages[I].ItemId == KeptItem && Pages[I].Rows.IsValidIndex(KeptRow) && Pages[I].Rows[KeptRow].CanBuy() ? KeptRow : BSPvpForgeBandImpl::FirstPayable(Pages[I].Rows);
 	}
 	LockS = FMath::Max(AgainS, BSPvpForgeBandImpl::OpenLockS); // l'appui qui ouvre n'achète pas
 	Shown = 0.f;
 	SinceCards = 0.f;
 	BoughtLeft = 0.f;
 	DeniedLeft = 0.f;
+	HeldS = -1.f; // la touche qui ouvre peut être encore tenue
 	for (float& L : Lift) { L = 0.f; }
 	Sounds.Add(TEXT("ui.offer_open"));
 }
@@ -129,9 +137,11 @@ void FBSPvpForgeBand::Close()
 	if (bOpen && Pages.IsValidIndex(Page))
 	{
 		KeptTitle = Pages[Page].Title;
+		KeptItem = Pages[Page].ItemId;
 		KeptRow = Row;
 	}
 	bOpen = false;
+	HeldS = -1.f;
 	Ask = FString();
 }
 
@@ -198,6 +208,12 @@ void FBSPvpForgeBand::DropLeaving()
 	for (int32 I = Pages.Num() - 1; I >= 0; --I)
 	{
 		if (!Pages[I].bLeaving) { continue; }
+		// La carte change sous le doigt : un appui déjà parti n'achète pas ce que personne n'a lu
+		if (Page == I)
+		{
+			LockS = BSPvpForgeBandImpl::OpenLockS;
+			HeldS = -1.f;
+		}
 		Pages.RemoveAt(I);
 		if (!After.ItemId.IsEmpty())
 		{
@@ -285,11 +301,40 @@ void FBSPvpForgeBand::Press(EBSPvpForgeKey Key)
 		Turn(Key == EBSPvpForgeKey::PrevPage ? -1 : 1);
 		return;
 	}
+	if (Key == EBSPvpForgeKey::HoldDown)
+	{
+		HeldS = 0.f;
+		return;
+	}
+	if (Key == EBSPvpForgeKey::HoldUp)
+	{
+		if (HeldS >= 0.f) { Cycle(); }
+		HeldS = -1.f;
+		return;
+	}
+	Buy(Key == EBSPvpForgeKey::Buy ? Row : static_cast<int32>(Key) - static_cast<int32>(EBSPvpForgeKey::BuyFirst));
+}
+
+void FBSPvpForgeBand::Cycle()
+{
+	if (Page < Pages.Num() - 1 || Row < FMath::Min(Pages[Page].Rows.Num(), 3) - 1)
+	{
+		Move(1);
+		return;
+	}
+	const int32 OldPage = Page;
+	const int32 OldRow = Row;
+	Page = 0;
+	Row = 0;
+	Land(OldPage, OldRow);
+}
+
+void FBSPvpForgeBand::Buy(int32 Index)
+{
 	if (LockS > 0.f || Pages[Page].bLeaving)
 	{
 		return;
 	}
-	const int32 Index = Key == EBSPvpForgeKey::Buy ? Row : static_cast<int32>(Key) - static_cast<int32>(EBSPvpForgeKey::BuyFirst);
 	if (!Pages[Page].Rows.IsValidIndex(Index))
 	{
 		return;
@@ -317,6 +362,15 @@ void FBSPvpForgeBand::Tick(float Dt)
 	LockS = FMath::Max(LockS - Dt, 0.f);
 	BoughtLeft = FMath::Max(BoughtLeft - Dt, 0.f);
 	DeniedLeft = FMath::Max(DeniedLeft - Dt, 0.f);
+	if (HeldS >= 0.f)
+	{
+		HeldS += Dt;
+		if (HeldS >= HoldS)
+		{
+			HeldS = -1.f;
+			Buy(Row);
+		}
+	}
 	for (int32 I = 0; I < 3; ++I) { Lift[I] = FMath::Clamp(Lift[I] + (I == Row ? Dt : -Dt) / 0.1f, 0.f, 1.f); }
 	if (BoughtLeft <= 0.f) { DropLeaving(); }
 }
@@ -364,7 +418,7 @@ TArray<FString> FBSPvpForgeBand::ArtOf(const FBSForgeSheet& Sheet)
 
 FString FBSPvpForgeBand::WhyNot(const FBSForgeSheetRow& R) const
 {
-	if (R.bDone || R.CanBuy()) { return FString(); }
+	if (R.bDone || R.CanBuy() || Pages[Page].bLeaving) { return FString(); }
 	if (R.Kind == EBSForgeRowKind::Locked || (R.bBarred && R.Kind == EBSForgeRowKind::Mutation))
 	{
 		return BSPvpText::Fill(Texts->Get(TEXT("pvp.forge.needs_rank")), {{TEXT("n"), FString::FromInt(R.Required)}});
@@ -468,7 +522,7 @@ FBSPvpForgeBand::FDetail FBSPvpForgeBand::DetailOf(IBSPvpCanvas& C, const FBSFor
 	FString Said;
 	if (Now.Kind == EBSForgeRowKind::Track) { Said = Now.Desc; }
 	else if (Now.Kind == EBSForgeRowKind::Enchant) { Said = Texts->Get(TEXT("pvp.forge.on_item")); }
-	else { Said = Texts->Get(TEXT("pvp.forge.mutation_say")); }
+	else { Said = Texts->Get(Now.Kind == EBSForgeRowKind::Locked ? FString(TEXT("pvp.forge.mutation_say")) : FString(TEXT("pvp.forge.mut_")) + Now.Id); }
 	D.Lines = BSPvpDraw::Wrap(C, Tech, Said, TextPx, In);
 	if (D.Lines.Num() > 3) { D.Lines = {D.Lines[0], D.Lines[1], BSPvpDraw::Fit(C, Tech, D.Lines[2] + TEXT(" ") + D.Lines[3], TextPx, In)}; }
 	D.bValue = Now.Line.bValid && Now.Kind != EBSForgeRowKind::Locked;
@@ -550,6 +604,8 @@ void FBSPvpForgeBand::DrawCard(IBSPvpCanvas& C, const FBSPvpPalette& Pal, int32 
 	// Description, une fois la carte assez ouverte pour la contenir
 	const float Seen = FMath::Clamp((Up - 0.6f) / 0.4f, 0.f, 1.f);
 	if (Seen > 0.f) { DrawDetail(C, Pal, Now, FBSMenuRect{R.X + PadPx, R.Y + CardH + 4.f, R.W - 2.f * PadPx, More.High}, More, Seen); }
+	// Touche tenue à la manette : la barre se remplit au pied de la carte
+	if (Index == Row && HeldS > 0.08f && bPay) { C.Rect(FBSMenuRect{R.X + 10.f, R.Bottom() - 5.f, (R.W - 20.f) * FMath::Min(HeldS / HoldS, 1.f), 4.f}, Pal.Ink); }
 	if (Struck > 0.f) { C.Rect(R.Grow(-2.f), FBSMenuColor{1.f, 1.f, 1.f, 0.4f * Struck}); }
 }
 
@@ -584,10 +640,11 @@ void FBSPvpForgeBand::DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, const 
 	using namespace BSPvpForgeBandImpl;
 	struct FHelp { FString Key; FString Words; };
 	const FBSForgeSheetRow* Now = Current();
+	const FString Hand = BuyKey.IsEmpty() ? FString(bPad ? TEXT("X") : TEXT("F")) : BuyKey;
 	const TArray<FHelp> Helps = {
-		{Texts->Get(bPad ? TEXT("pvp.forge.pad_cards") : TEXT("pvp.band.wheel")), Texts->Get(TEXT("pvp.band.change"))},
+		{bPad ? Hand : Texts->Get(TEXT("pvp.band.wheel")), Texts->Get(TEXT("pvp.band.change"))},
 		{Texts->Get(bPad ? TEXT("pvp.forge.pad_pages") : TEXT("pvp.forge.key_pages")), Texts->Get(TEXT("pvp.forge.page"))},
-		{BuyKey.IsEmpty() ? FString(bPad ? TEXT("X") : TEXT("F")) : BuyKey, Texts->Get(TEXT("pvp.forge.buy"))},
+		{bPad ? BSPvpText::Fill(Texts->Get(TEXT("pvp.forge.held")), {{TEXT("key"), Hand}}) : Hand, Texts->Get(TEXT("pvp.forge.buy"))},
 		{Texts->Get(bPad ? TEXT("end.pad_hub") : TEXT("end.key_hub")), Texts->Get(TEXT("pvp.forge.leave"))}};
 	const float RowH = BSPvpDraw::KeycapHeight(HelpPx) + 5.f;
 	const FBSMenuRect R{At.X, At.Y, PanelW, 2.f * RowH + 11.f};

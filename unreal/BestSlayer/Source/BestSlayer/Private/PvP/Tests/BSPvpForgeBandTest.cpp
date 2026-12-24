@@ -175,8 +175,51 @@ BS_TEST(FBSPvpForgeBandPagesTest, "BestSlayer.PvP.ForgePages")
 	Wait(B, 0.5f);
 	B.Press(EBSPvpForgeKey::BuyFirst);
 	BS_TRUE("enchantement posé", Serve(R, B, B.TakeAsk()) && Row(B).bDone && B.GetPages().Num() == 3);
-	Wait(B, 1.f);
+	int32 Early = 0;
+	for (int32 I = 0; I < 60; ++I)
+	{
+		// F martelé : rien ne s'achète tant que la nouvelle carte n'a pas été vue
+		if (B.GetPages()[2].ItemId != Item && Early == 0) { Early = I; }
+		if (I % 4 == 0 && (Early == 0 || I - Early < 24)) { B.Press(EBSPvpForgeKey::Buy); }
+		BS_TRUE("aucun achat à l'aveugle", B.TakeAsk().IsEmpty());
+		B.Tick(Dt);
+	}
+	BS_TRUE("l'objet suivant a pris la place", Early > 0);
 	BS_TRUE("puis l'objet suivant", B.PageIndex() == 2 && !B.GetPages()[2].ItemId.IsEmpty() && B.GetPages()[2].ItemId != Item && Row(B).CanBuy());
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpForgeBandPadTest, "BestSlayer.PvP.ForgeManette")
+{
+	using namespace BSPvpForgeBandUtil;
+	// Arrange : la touche qui ouvre est encore tenue
+	FRun R;
+	R.Give(5000, 60, 60, 0);
+	FBSPvpForgeBand B = Band();
+	B.Open(R.Build());
+	B.Press(EBSPvpForgeKey::HoldUp);
+	BS_TRUE("relâcher la touche d'ouverture ne change rien", B.Selected() == 0 && B.TakeAsk().IsEmpty());
+	Wait(B, 0.5f);
+	// Act / Assert : un appui bref passe à la suivante, sans croix ni stick
+	const auto Tap = [&B]
+	{
+		B.Press(EBSPvpForgeKey::HoldDown);
+		Wait(B, 0.1f);
+		B.Press(EBSPvpForgeKey::HoldUp);
+	};
+	Tap();
+	BS_TRUE("carte suivante, rien d'acheté", B.Selected() == 1 && B.TakeAsk().IsEmpty());
+	int32 Cards = 0;
+	for (const FBSPvpForgeBand::FPage& P : B.GetPages()) { Cards += FMath::Min(P.Rows.Num(), 3); }
+	for (int32 I = 1; I < Cards; ++I) { Tap(); }
+	BS_TRUE("après la dernière, la première", B.PageIndex() == 0 && B.Selected() == 0);
+	// Tenue : un seul achat, et relâcher ne change pas de carte
+	B.Press(EBSPvpForgeKey::HoldDown);
+	Wait(B, 1.5f);
+	BS_TRUE("tenue, elle forge", !B.TakeAsk().IsEmpty());
+	Wait(B, 1.f);
+	B.Press(EBSPvpForgeKey::HoldUp);
+	BS_TRUE("une seule fois", B.TakeAsk().IsEmpty() && B.Selected() == 0);
 	BS_PASS;
 }
 
@@ -289,6 +332,7 @@ BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
 		{
 			Fight.Match.SetHeroes(Fight.Heroes);
 			Fight.Match.Step(BSPvpMatchUtil::Dt, Fight.Ground, TArray<FVector2D>());
+			if (I == 60) { for (int32 Ko = 0; Ko < 3; ++Ko) { Top.Feed.Push(TEXT("ko"), TEXT("Le Fantassin met Sévère à terre")); } }
 			if (I == 60) { Top.Feed.Push(TEXT("refusal"), Top.Tr(TEXT("pvp.forge.hurt"))); }
 			Top.Update(BSPvpMatchUtil::Dt, Fight.Match, Fight.Match.TakeEvents(), FBSPvpHudFrame());
 		}
@@ -307,6 +351,7 @@ BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
 			const FString Clash = Fault(All);
 			if (!Clash.IsEmpty()) { std::printf("        forge en combat @%d : %s\n", static_cast<int>(W), *Clash); }
 			BS_TRUE("la bande ne couvre rien du HUD", Clash.IsEmpty());
+			BS_TRUE("ni les capacités", FBSPvpForgeBand::Bounds(W).Bottom() <= V.SkillsRect(W).Y);
 		}
 		V.Update(1.f / 60.f, F);
 	}
