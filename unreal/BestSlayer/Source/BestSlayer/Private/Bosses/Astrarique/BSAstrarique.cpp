@@ -167,6 +167,12 @@ void ABSAstrarique::OnRiposteStart(FName AttackId)
 	AstralCue(TEXT("bos_astrarique_windup_") + AttackId.ToString(), GetActorLocation());
 }
 
+void ABSAstrarique::OnStrikeLanded(const FBSBossBarrage& Barrage, const FBSBossStrike& Strike, bool bLoud)
+{
+	// Elle joue elle-même ses sons (BossSound se tait pour elle) : une note par lune, un souffle pour les rayons
+	if (bLoud && Barrage.bScripted) { AstralCue(TEXT("bos_astrarique_strike_") + Barrage.Attack.ToString(), Strike.Center); }
+}
+
 void ABSAstrarique::OnPincer()
 {
 	if (IsGuardClosed())

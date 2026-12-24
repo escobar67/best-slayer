@@ -1111,6 +1111,9 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 	if (Order.bTwin) { Spawned->Tags.Add(UBSBossStage::TwinTag); } // il sort de terre : la porte et la caméra restent au premier
 	Spawned->bFinalBoss = Order.bFinal;
 	Spawned->PatienceMult = Order.PatienceMult;
+	Spawned->RiposteCooldownMult = Order.RiposteCooldownMult;
+	Spawned->RecoverMult = Order.RecoverMult;
+	Spawned->HitCapShare = Order.HitCapShare;
 	Spawned->bChains = Order.bChains;
 	Spawned->TeamSize = TeamSize();
 	Spawned->bAllowPhaseTimer = false; // éteint aussi en partie complète : choix de Juan David (unreal/DECISIONS.md, D-01)

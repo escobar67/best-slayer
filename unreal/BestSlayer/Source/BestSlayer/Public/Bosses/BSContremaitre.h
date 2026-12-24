@@ -67,7 +67,7 @@ protected:
 	virtual float IncomingMultiplier() const override;
 	virtual void OnRiposteStart(FName AttackId) override;
 	virtual float OnRiposteDone(FName AttackId) override;
-	virtual void OnHeroHit(AActor* Hero, float Applied) override;
+	virtual void OnHeroHit(AActor* Hero, float Applied, FName Tag) override;
 
 	/** Le crochet part (Fly), revient ou se plante. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnHook(EBSHookStep Step, FVector Point);
@@ -123,6 +123,8 @@ private:
 	int32 HookZone = 0;
 	/** Coop : coups portés au boss par les alliés du héros accroché. */
 	int32 CutHits = 0;
+	/** Attente avant le pilon qui suit le grappin (s) : plus longue à plusieurs. */
+	float SlamWait = 0.5f;
 	// Pilon
 	int32 PilonDone = 0;
 	float PilonWait = 0.f;

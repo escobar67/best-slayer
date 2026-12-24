@@ -138,7 +138,11 @@ public:
 
 	/** Difficulté de la partie (arena_waves.json > difficulties), posée avant FinishSpawning : patience au contact et enchaînements. */
 	float PatienceMult = 1.f;
+	float RiposteCooldownMult = 1.f;
+	float RecoverMult = 1.f;
 	bool bChains = false;
+	/** Part des PV max d'un héros qu'un seul coup peut prendre ; 0 : sans plafond. */
+	float HitCapShare = 0.f;
 
 	/** Jauge de déséquilibre, de 0 à 1 (coop : montrée aux invités). */
 	float GetStaggerRatio() const { return Stagger.GetThreshold() > 0.f ? FMath::Clamp(Stagger.GetValue() / Stagger.GetThreshold(), 0.f, 1.f) : 0.f; }
@@ -225,13 +229,13 @@ protected:
 	/** La riposte s'annonce (OnWindupStart n'est pas appelé). */
 	virtual void OnRiposteStart(FName AttackId) {}
 	/** Un coup d'une suite vient de frapper (dégâts et effet au sol déjà joués) : flaque, étincelles… */
-	virtual void OnStrikeLanded(const FBSBossBarrage& Barrage, const FBSBossStrike& Strike) {}
+	virtual void OnStrikeLanded(const FBSBossBarrage& Barrage, const FBSBossStrike& Strike, bool bLoud) {}
 	/** Dernier coup de la riposte passé : récupération imposée (s), ou −1 pour celle de l'attaque. */
 	virtual float OnRiposteDone(FName AttackId) { return -1.f; }
 	/** Deux héros viennent de le prendre en tenaille (coop). */
 	virtual void OnPincer() {}
-	/** Un héros vient de le toucher. */
-	virtual void OnHeroHit(AActor* Hero, float Applied) {}
+	/** Un héros vient de le toucher ; Tag : étiquette du coup. */
+	virtual void OnHeroHit(AActor* Hero, float Applied, FName Tag) {}
 	/** Suite qui vit seule (mémoire du sol) : les valeurs (damage, knockback, tag, color) sont celles de Attack. */
 	void StartMemory(FName Attack, const TArray<FBSBossStrike>& Strikes);
 	/** Son attaque est coupée net et il reste ouvert Seconds : récupération sans enchaînement (mécaniques à plusieurs). */
@@ -245,6 +249,8 @@ protected:
 	// --- Outils pour les boss ------------------------------------------------------------------------------------
 	/** Termine la phase active ; RecoverOverrideS ≥ 0 remplace la récupération de l'attaque. */
 	void FinishActive(float RecoverOverrideS = -1.f);
+	/** L'attaque annoncée au départ : CurrentAttack peut changer en route (le grappin finit en pilon). */
+	FName StartedAttack;
 	/** Lance une attaque hors tirage (enchaînement scripté) : préparation complète. */
 	void BeginAttack(FName Id);
 	/** Valeur de l'attaque en cours, sous son nom JSON. */
@@ -359,7 +365,7 @@ private:
 	bool ChainOn();
 	void TickBarrages(float Dt);
 	/** bLoud : le premier coup de l'instant porte le son et la secousse, les autres seulement l'effet (<attaque>_quiet). */
-	void LandStrike(FBSBossBarrage& Barrage, int32 Index, bool bLoud);
+	void LandStrike(FBSBossBarrage& Barrage, int32 Index, bool bLoud, TArray<AActor*>& Struck);
 	/** Texte d'une attaque (tag, damage_type, chain_to), None s'il manque. */
 	FName AttackText(FName Attack, FName Key) const;
 	void TickPatience(float Dt);

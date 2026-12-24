@@ -327,6 +327,9 @@ void FBSMatchRun::OrderBoss(bool bFinal, int32 MidIndex)
 	Order.HealthMult = BossHealthMult * Rules.BossHealthMult;
 	Order.DamageMult *= Rules.BossDamageMult;
 	Order.PatienceMult = Rules.BossPatienceMult;
+	Order.RiposteCooldownMult = Rules.BossRiposteCooldownMult;
+	Order.RecoverMult = Rules.BossRecoverMult;
+	Order.HitCapShare = Rules.BossHitCap;
 	Order.bChains = Rules.bBossChains;
 	bFinalBossUp = bFinal;
 	BossesUp = BossCount;

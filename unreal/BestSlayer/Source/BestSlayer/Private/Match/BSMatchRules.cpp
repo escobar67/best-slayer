@@ -96,6 +96,9 @@ bool FBSMatchConfig::Load(const FBSFlatJson& ArenaWaves, const FString& ModeId, 
 	BossHealthMult = R.Opt(DiffKey + TEXT(".boss_health_mult"), 1.f);
 	BossDamageMult = R.Opt(DiffKey + TEXT(".boss_damage_mult"), 1.f);
 	BossPatienceMult = R.Opt(DiffKey + TEXT(".boss_patience_mult"), 1.f);
+	BossRiposteCooldownMult = R.Opt(DiffKey + TEXT(".boss_riposte_cooldown_mult"), 1.f);
+	BossRecoverMult = R.Opt(DiffKey + TEXT(".boss_recover_mult"), 1.f);
+	BossHitCap = R.Opt(DiffKey + TEXT(".boss_hit_cap"), 0.f);
 	bBossChains = R.OptBool(DiffKey + TEXT(".boss_chains"), false);
 	RespawnDelay = R.Num(TEXT("respawn_delay"));
 	RespawnInvulnerability = R.Num(TEXT("respawn_invulnerability"));

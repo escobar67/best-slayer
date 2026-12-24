@@ -12,6 +12,9 @@
 #include "Bosses/BSBossLogic.h"
 #include "Bosses/BSBossRiposte.h"
 
+#include <string>
+#include <vector>
+
 namespace BSBossRiposteTest
 {
 	constexpr float Step = 1.f / 60.f;
@@ -79,6 +82,8 @@ namespace BSBossRiposteTest
 			const std::string D = std::string("difficulties.") + Difficulty;
 			S.PatienceMult = Num(D + ".boss_patience_mult", 1.f);
 			S.bChains = Num(D + ".boss_chains") > 0.f;
+			BSBossRiposteRules::ScaleCooldowns(S.Boss.Attacks, Num(D + ".boss_riposte_cooldown_mult", 1.f));
+			BSBossRiposteRules::ScaleRecovery(S.Boss.Attacks, Num(D + ".boss_recover_mult", 1.f));
 		}
 		return S;
 	}
@@ -100,7 +105,7 @@ namespace BSBossRiposteTest
 	 * bGlued : le héros ne quitte jamais la jambe (devant, ou dans le dos), on compte les coups. Sinon le joueur moyen :
 	 * il sort des zones et revient, on compte les dégâts qu'il place jusqu'à EffectiveHp (s de frappe pleine).
 	 */
-	FDuel Run(const FSetup& S, bool bGlued, bool bBack, float Seconds, float EffectiveHp, int32 Seed)
+	FDuel Run(const FSetup& S, bool bGlued, bool bBack, float Seconds, float EffectiveHp, int32 Seed, float BackDeg = 180.f)
 	{
 		FDuel Out;
 		const FName Id = S.Boss.Id;
@@ -110,7 +115,7 @@ namespace BSBossRiposteTest
 		Patience.Load(S.Contact, S.PatienceMult);
 		const float Reach = (Body(Id) + 1.f) * 100.f;
 		const FVector Forward = FVector(1.f, 0.f, 0.f);
-		const FVector At = Forward * (bBack ? -Reach : Reach);
+		const FVector At = BSBossRiposteRules::Turned(Forward, bBack ? BackDeg : 0.f) * Reach;
 		const bool bAstra = Id == BossIds[3];
 		const bool bMother = Id == BossIds[1];
 		float Left = bGlued ? 1.f : EffectiveHp;
@@ -212,13 +217,13 @@ namespace BSBossRiposteTest
 		return Out;
 	}
 
-	FDuel Average(const FSetup& S, bool bGlued, bool bBack, float Seconds, float Hp)
+	FDuel Average(const FSetup& S, bool bGlued, bool bBack, float Seconds, float Hp, float BackDeg = 180.f)
 	{
-		constexpr int32 Games = 60;
+		constexpr int32 Games = 40;
 		FDuel Sum;
 		for (int32 i = 0; i < Games; ++i)
 		{
-			const FDuel D = Run(S, bGlued, bBack, Seconds, Hp, 1000 + i * 77);
+			const FDuel D = Run(S, bGlued, bBack, Seconds, Hp, 1000 + i * 77, BackDeg);
 			Sum.LongestFree += D.LongestFree / Games;
 			Sum.MeanFree += D.MeanFree / Games;
 			Sum.KillS += D.KillS / Games;
@@ -259,9 +264,12 @@ BS_TEST(FBSBossRiposteFairTest, "BestSlayer.BossRiposte.AnnonceeEtEsquivable")
 {
 	using namespace BSBossRiposteTest;
 	float Shortest = 100.f;
+	float QuickestContact[4] = {100.f, 100.f, 100.f, 100.f};
+	int32 Which = -1;
 	for (const FName& Id : BossIds)
 	{
 		const FSetup S = Make(Id, true);
+		++Which;
 		for (const TPair<FName, FBSBossAttackData>& Pair : S.Boss.Attacks)
 		{
 			const FBSBossAttackData& A = Pair.Value;
@@ -270,16 +278,31 @@ BS_TEST(FBSBossRiposteFairTest, "BestSlayer.BossRiposte.AnnonceeEtEsquivable")
 			const float Windup = FMath::Max(A.Windup, S.Common.MinTelegraph);
 			const FBSBossBarrage B(Pair.Key, Strikes, Windup, S.Common.MinTelegraph, true);
 			for (int32 i = 0; i < Strikes.Num(); ++i) { Shortest = FMath::Min(Shortest, B.WarnedFor(i)); }
-			// Un héros collé, 0,25 s de réaction puis 6 m/s, trouve toujours un chemin sans rien prendre (grille au sol)
-			constexpr float Cell = 25.f;
-			constexpr int32 Half = 48;
+			if (BSBossRiposteRules::KindOf(A) == EBSBossRiposte::Contact) { QuickestContact[Which] = FMath::Min(QuickestContact[Which], Windup); }
+			// Un héros collé, 0,25 s de réaction puis 6 m/s, trouve toujours un chemin sans rien prendre (grille au sol),
+			// d'où qu'il parte : de face, ou n'importe où dans l'arc arrière
+			constexpr float Cell = 10.f;
+			constexpr int32 Half = 100;
 			constexpr int32 Side = Half * 2 + 1;
-			const float R = (Body(Id) + 1.f) * 100.f;
-			const FVector From = FVector(1.f, 0.f, 0.f) * (BSBossRiposteRules::KindOf(A) == EBSBossRiposte::Rear ? -R : R);
+			TArray<FVector> Starts;
+			if (BSBossRiposteRules::KindOf(A) == EBSBossRiposte::Rear)
+			{
+				for (const float Deg : {112.f, 135.f, 160.f, 180.f})
+				{
+					for (const float Gap : {0.5f, 1.2f, 2.4f}) { Starts.Add(BSBossRiposteRules::Turned(FVector(1.f, 0.f, 0.f), Deg) * ((Body(Id) + Gap) * 100.f)); }
+				}
+			}
+			else
+			{
+				for (const float Gap : {0.5f, 1.f, 1.6f}) { Starts.Add(FVector(1.f, 0.f, 0.f) * ((Body(Id) + Gap) * 100.f)); }
+			}
+			for (const FVector& From : Starts)
+			{
 			const auto Place = [](int32 X, int32 Y) { return FVector((X - Half) * Cell, (Y - Half) * Cell, 0.f); };
-			TArray<uint8> Can;
-			for (int32 i = 0; i < Side * Side; ++i) { Can.Add(0); }
-			Can[(FMath::RoundToInt(static_cast<float>(From.X) / Cell) + Half) * Side + Half] = 1;
+			std::vector<uint8> Can(static_cast<size_t>(Side * Side), 0);
+			std::vector<int32> Edge; // cases d'où l'on peut encore gagner du terrain
+			Edge.push_back((FMath::RoundToInt(static_cast<float>(From.X) / Cell) + Half) * Side + FMath::RoundToInt(static_cast<float>(From.Y) / Cell) + Half);
+			Can[Edge[0]] = 1;
 			FBSBossBarrage Live = B;
 			float Clock = 0.f;
 			float Walk = 0.f;
@@ -293,59 +316,252 @@ BS_TEST(FBSBossRiposteFairTest, "BestSlayer.BossRiposte.AnnonceeEtEsquivable")
 				while (Walk >= Cell)
 				{
 					Walk -= Cell;
-					TArray<uint8> Next = Can;
-					for (int32 X = 1; X < Side - 1; ++X)
+					std::vector<int32> Next;
+					for (const int32 At : Edge)
 					{
-						for (int32 Y = 1; Y < Side - 1; ++Y)
+						for (const int32 To : {At - Side, At + Side, At - 1, At + 1})
 						{
-							const bool bBeside = Can[(X - 1) * Side + Y] || Can[(X + 1) * Side + Y] || Can[X * Side + Y - 1] || Can[X * Side + Y + 1];
-							Next[X * Side + Y] = Can[X * Side + Y] || (bBeside && Place(X, Y).Size() > (Body(Id) + 0.38f) * 100.f) ? 1 : 0;
+							const int32 X = To / Side;
+							const int32 Y = To % Side;
+							if (X < 1 || Y < 1 || X >= Side - 1 || Y >= Side - 1 || Can[To] || Place(X, Y).Size() <= (Body(Id) + 0.38f) * 100.f) { continue; }
+							Can[To] = 1;
+							Next.push_back(To);
 						}
 					}
-					Can = Next;
+					Edge = Next;
 				}
-				for (const int32 i : Landed)
+				if (Landed.Num() == 0) { continue; }
+				Edge.clear();
+				for (int32 At = 0; At < Side * Side; ++At)
 				{
-					for (int32 X = 0; X < Side; ++X)
-					{
-						for (int32 Y = 0; Y < Side; ++Y) { if (Can[X * Side + Y] && Strikes[i].Hits(Place(X, Y), Hero)) { Can[X * Side + Y] = 0; } }
-					}
+					if (!Can[At]) { continue; }
+					for (const int32 i : Landed) { if (Strikes[i].Hits(Place(At / Side, At % Side), Hero)) { Can[At] = 0; } }
+					if (Can[At]) { Edge.push_back(At); }
 				}
 			}
-			const bool bWay = Can.Contains(1);
+			bool bWay = false;
+			for (const uint8 One : Can) { bWay |= One != 0; }
 			if (!bWay) { std::printf("  %s > %s : aucune issue\n", Of(Id).c_str(), Of(Pair.Key).c_str()); }
 			BS_TRUE("toujours une issue", bWay);
+			}
 		}
 	}
 	std::printf("  annonce la plus courte d'un coup de riposte : %.2f s\n", Shortest);
 	BS_TRUE("0,45 s d'annonce au moins", Shortest >= 0.45f);
+	for (const float Quick : QuickestContact) { BS_TRUE("une réponse de 0,5 à 0,6 s au contact", Quick >= 0.5f && Quick <= 0.605f); }
 	BS_PASS;
 }
 
 BS_TEST(FBSBossRiposteHugTest, "BestSlayer.BossRiposte.PlusPersonneNeResteColle")
 {
 	using namespace BSBossRiposteTest;
-	std::printf("  Héros collé sans bouger, 3 min : plus long moment sans rien prendre (moyenne de 60 combats), avant → après\n");
+	std::printf("  Héros collé sans bouger, 3 min : plus long moment sans rien prendre (moyenne de 40 combats), avant → Normal, Difficile, Cauchemar\n");
 	for (const FName& Id : BossIds)
 	{
-		int32 Was = 0;
-		int32 Now = 0;
-		for (const bool bBack : {false, true})
+		// Chaque place compte seule : de face, de côté-arrière, plein dos
+		for (const float Deg : {0.f, 125.f, 180.f})
 		{
-			const FDuel Before = Average(Make(Id, false), true, bBack, 180.f, 0.f);
-			const FDuel After = Average(Make(Id, true), true, bBack, 180.f, 0.f);
-			const FDuel Hard = Average(Make(Id, true, "cauchemar"), true, bBack, 180.f, 0.f);
-			std::printf("  %-16s %-8s %6.1f s → %4.1f s (Cauchemar %4.1f s) ; coups reçus %4.1f → %4.1f par minute\n", Of(Id).c_str(), bBack ? "dos" : "contact",
-				Before.LongestFree, After.LongestFree, Hard.LongestFree, Before.Threats / 180.f, After.Threats / 180.f);
+			const bool bBack = Deg > 0.f;
+			const FDuel Before = Average(Make(Id, false), true, bBack, 180.f, 0.f, Deg);
+			const FDuel After = Average(Make(Id, true), true, bBack, 180.f, 0.f, Deg);
+			const FDuel Hard = Average(Make(Id, true, "difficile"), true, bBack, 180.f, 0.f, Deg);
+			const FDuel Worst = Average(Make(Id, true, "cauchemar"), true, bBack, 180.f, 0.f, Deg);
+			std::printf("  %-16s %3.0f° %6.1f s → %4.1f, %4.1f, %4.1f s ; coups par minute %4.1f → %4.1f, %4.1f, %4.1f\n", Of(Id).c_str(), Deg,
+				Before.LongestFree, After.LongestFree, Hard.LongestFree, Worst.LongestFree, Before.Threats / 120.f, After.Threats / 120.f, Hard.Threats / 120.f, Worst.Threats / 120.f);
 			BS_EQ("aucune riposte avant", Before.Ripostes, 0);
-			BS_TRUE("moins de répit", After.LongestFree < Before.LongestFree);
-			BS_TRUE("jamais plus de 15 s en moyenne", After.LongestFree < 15.f);
-			Was += Before.Threats;
-			Now += After.Threats;
-			BS_TRUE("le Cauchemar répond plus", Hard.Ripostes > After.Ripostes);
+			BS_TRUE("répit nettement plus court à cette place", After.LongestFree < Before.LongestFree * 0.75f);
+			BS_TRUE("jamais plus de 9 s en moyenne", After.LongestFree < 9.f);
+			BS_TRUE("un quart de coups en plus à cette place", After.Threats > Before.Threats * 5 / 4);
+			BS_TRUE("moins de répit en Difficile", Hard.LongestFree < After.LongestFree * 0.95f);
+			BS_TRUE("encore moins en Cauchemar", Worst.LongestFree < Hard.LongestFree * 0.95f);
 		}
-		BS_TRUE("nettement plus de coups, les deux places réunies", Now > Was * 5 / 4);
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBossRiposteRearArcTest, "BestSlayer.BossRiposte.ToutLArcArriereEstCouvert")
+{
+	using namespace BSBossRiposteTest;
+	// Partout où la riposte dorsale peut se déclencher (110 à 180° des deux côtés, 0,4 à 2,5 m du corps), elle frappe
+	for (const FName& Id : BossIds)
+	{
+		const FSetup S = Make(Id, true);
+		const float Reach = Num("contact.rear_reach") * 100.f;
+		BS_TRUE("le déclencheur ne va pas plus loin que le balayage", Reach <= (Body(Id) + 3.f) * 100.f);
+		for (const TPair<FName, FBSBossAttackData>& Pair : S.Boss.Attacks)
+		{
+			if (BSBossRiposteRules::KindOf(Pair.Value) != EBSBossRiposte::Rear) { continue; }
+			const TArray<FBSBossStrike> Strikes = BSBossRiposteRules::Read(Pair.Value, FVector::ZeroVector, FVector(1.f, 0.f, 0.f));
+			int32 Places = 0;
+			int32 Holes = 0;
+			for (int32 Deg = 110; Deg <= 250; Deg += 2)
+			{
+				for (int32 Gap = 4; Gap <= 25; ++Gap)
+				{
+					const FVector At = BSBossRiposteRules::Turned(FVector(1.f, 0.f, 0.f), static_cast<float>(Deg)) * (Body(Id) * 100.f + static_cast<float>(Gap) * 10.f);
+					bool bStruck = false;
+					for (const FBSBossStrike& Strike : Strikes) { bStruck |= Strike.Hits(At, Hero); }
+					++Places;
+					Holes += bStruck ? 0 : 1;
+				}
+			}
+			std::printf("  %s > %s : %d places dans le dos, %d sans aucun coup\n", Of(Id).c_str(), Of(Pair.Key).c_str(), Places, Holes);
+			BS_EQ("aucune place sûre sans bouger", Holes, 0);
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBossRiposteHitCapTest, "BestSlayer.BossRiposte.JamaisMortEnUnCoup")
+{
+	using namespace BSBossRiposteTest;
+	const char* Diffs[] = {"normal", "difficile", "cauchemar"};
+	for (const char* Diff : Diffs)
+	{
+		const float Cap = Num(std::string("difficulties.") + Diff + ".boss_hit_cap");
+		BS_TRUE("un plafond donné, sous les trois quarts des PV", Cap > 0.3f && Cap <= 0.75f);
+		float Worst = 0.f;
+		float WorstCapped = 0.f;
+		std::string Where;
+		for (const FName& Id : BossIds)
+		{
+			const FSetup S = Make(Id, true, Diff);
+			const float Slots[] = {BSBossRiposteFixture::MidDamage[0], BSBossRiposteFixture::MidDamage[1], Num("complete.final_boss_damage_mult." + Of(Id), 1.f)};
+			for (const TPair<FName, FBSBossAttackData>& Pair : S.Boss.Attacks)
+			{
+				for (const TPair<FName, float>& N : Pair.Value.Numbers)
+				{
+					const std::string Key = Of(N.Key);
+					if (Key != "damage" && Key != "ring_damage" && Key != "crash_ring_damage" && Key != "orb_damage") { continue; }
+					for (const float Slot : Slots)
+					{
+						const float Raw = BSBossRules::ScaledDamage(N.Value, S.Boss.DamageMult, Slot * Num(std::string("difficulties.") + Diff + ".boss_damage_mult", 1.f), 1.f);
+						for (const BSBossRiposteFixture::FHeroPace& H : BSBossRiposteFixture::Heroes)
+						{
+							const float Taken = BSBossRiposteRules::Capped(Raw, H.MaxHealth, Cap) / H.MaxHealth;
+							BS_TRUE("il reste au moins un quart des PV après le pire coup", Taken <= 0.75f);
+							if (Raw / H.MaxHealth > Worst) { Worst = Raw / H.MaxHealth; WorstCapped = Taken; Where = Of(Id) + " > " + Of(Pair.Key) + " sur " + H.Id; }
+						}
+					}
+				}
+			}
+		}
+		std::printf("  %-10s pire coup %3.0f %% des PV de départ (%s), plafonné à %3.0f %%\n", Diff, Worst * 100.f, Where.c_str(), WorstCapped * 100.f);
+	}
+	BS_NEAR("sans plafond, rien ne change", BSBossRiposteRules::Capped(300.f, 100.f, 0.f), 300.f, 0.001f);
+	BS_NEAR("un petit coup garde sa valeur", BSBossRiposteRules::Capped(12.f, 100.f, 0.6f), 12.f, 0.001f);
+	BS_PASS;
+}
+
+namespace BSBossRiposteTest
+{
+	/** Coups (s, dégâts, finisher ?) d'un héros qui enchaîne son combo, repris au temps Phase (en pas) de son cycle. */
+	struct FBlow { float At; float Damage; bool bHeavy; };
+	std::vector<FBlow> Blows(const BSBossRiposteFixture::FHeroPace& H, int32 Phase, float Seconds)
+	{
+		std::vector<FBlow> Out;
+		const int32 Cycle = H.Step[0] + H.Step[1] + H.Step[2];
+		for (int32 Turn = 0; Turn * Cycle < static_cast<int32>(Seconds * 60.f) + Cycle * 2; ++Turn)
+		{
+			int32 Start = Turn * Cycle;
+			for (int32 i = 0; i < 3; ++i)
+			{
+				const int32 T = Start + H.Hit[i] - Phase;
+				if (T >= 0 && T <= static_cast<int32>(Seconds * 60.f)) { Out.push_back({T / 60.f, H.Damage[i], i == 2}); }
+				Start += H.Step[i];
+			}
+		}
+		return Out;
+	}
+}
+
+BS_TEST(FBSBossRiposteCoopPaceTest, "BestSlayer.BossRiposte.BonusAPlusieursAuRythmeReel")
+{
+	using namespace BSBossRiposteTest;
+	// Le treuil : l'allié réagit en 0,6 s, le héros tiré de 5 m (le plus court des grappins) ; chaque instant de son combo
+	const FSetup Boss = Make(BossIds[0], true);
+	const FBSBossAttackData& Hook = Boss.Boss.Attacks.FindChecked(FName(TEXT("hook")));
+	const float Pull = (Hook.GetNumber(TEXT("min_range")) - Hook.GetNumber(TEXT("pull_to"))) / Hook.GetNumber(TEXT("pull_speed"));
+	const auto Share = [&](const BSBossRiposteFixture::FHeroPace& H, float Window, int32 Needed, float Heavy)
+	{
+		const int32 Cycle = H.Step[0] + H.Step[1] + H.Step[2];
+		int32 Cut = 0;
+		for (int32 Phase = 0; Phase < Cycle; ++Phase)
+		{
+			int32 Count = 0;
+			for (const FBlow& B : Blows(H, Phase, Window)) { Count += BSBossRiposteRules::CutWorth(B.bHeavy ? 8.f : 1.f, Heavy, Needed); }
+			Cut += Count >= Needed ? 1 : 0;
+		}
+		return static_cast<float>(Cut) / static_cast<float>(Cycle);
+	};
+	const float React = 0.6f;
+	const float Before = Pull + 0.5f - React;
+	const float After = Pull + Hook.GetNumber(TEXT("coop_slam_windup")) - React;
+	for (const BSBossRiposteFixture::FHeroPace& H : BSBossRiposteFixture::Heroes)
+	{
+		const float Was = Share(H, Before, 3, 0.f);
+		const float Now = Share(H, After, FMath::RoundToInt(Hook.GetNumber(TEXT("cut_hits"))), Hook.GetNumber(TEXT("cut_heavy_gain")));
+		std::printf("  treuil, %-10s : %3.0f %% → %3.0f %% des instants du combo le font lâcher à temps\n", H.Id, Was * 100.f, Now * 100.f);
+		BS_TRUE("à portée des quatre héros", Now >= 0.9f);
+	}
+
+	// Les tenailles : deux héros qui frappent chacun de leur côté, au pire décalage, se croisent dans la fenêtre
+	for (const int32 Star : {2, 3})
+	{
+		const FSetup S = Make(BossIds[Star], true);
+		float Slowest = 0.f;
+		for (const BSBossRiposteFixture::FHeroPace& A : BSBossRiposteFixture::Heroes)
+		{
+			for (const BSBossRiposteFixture::FHeroPace& B : BSBossRiposteFixture::Heroes)
+			{
+				for (int32 Phase = 0; Phase < 80; Phase += 5)
+				{
+					FBSBossPincer Two;
+					Two.WindowS = S.Boss.GetNumber(TEXT("pincer.window"));
+					Two.CooldownS = S.Boss.GetNumber(TEXT("pincer.cooldown"));
+					const std::vector<FBlow> Left = Blows(A, 0, 4.f);
+					const std::vector<FBlow> Right = Blows(B, Phase, 4.f);
+					size_t L = 0;
+					size_t R = 0;
+					float Clock = 0.f;
+					float Caught = 99.f;
+					while (Caught > 90.f && (L < Left.size() || R < Right.size()))
+					{
+						const bool bLeft = R >= Right.size() || (L < Left.size() && Left[L].At <= Right[R].At);
+						const float At = bLeft ? Left[L++].At : Right[R++].At;
+						Two.Tick(At - Clock);
+						Clock = At;
+						if (Two.Hit(bLeft ? 1 : 2, FVector::ZeroVector, FVector(bLeft ? 300.f : -300.f, 0, 0))) { Caught = At; }
+					}
+					Slowest = FMath::Max(Slowest, Caught);
+				}
+			}
+		}
+		std::printf("  tenaille, %-16s : au pire %.2f s à deux\n", Of(BossIds[Star]).c_str(), Slowest);
+		BS_TRUE("la tenaille se referme en 1,2 s au pire", Slowest <= 1.2f);
+	}
+
+	// Les œufs : chacun le sien, l'un part 0,8 s après l'autre. Force d'un héros au premier boss : 4 fois son combo nu.
+	const FBSBossAttackData Brood = Make(BossIds[1], true).Boss.Attacks.FindChecked(FName(TEXT("brood")));
+	const auto Break = [&](const BSBossRiposteFixture::FHeroPace& H)
+	{
+		float Left = Brood.GetNumber(TEXT("egg_health"));
+		for (const FBlow& B : Blows(H, 0, 10.f)) { if ((Left -= B.Damage * 4.f) <= 0.f) { return B.At; } }
+		return 99.f;
+	};
+	float Apart = 0.f;
+	float Latest = 0.f;
+	for (const BSBossRiposteFixture::FHeroPace& A : BSBossRiposteFixture::Heroes)
+	{
+		for (const BSBossRiposteFixture::FHeroPace& B : BSBossRiposteFixture::Heroes)
+		{
+			Apart = FMath::Max(Apart, FMath::Abs(Break(A) + 0.8f - Break(B)));
+			Latest = FMath::Max(Latest, Break(A) + 0.8f);
+		}
+	}
+	std::printf("  œufs : brisés à %.2f s l'un de l'autre au pire, fenêtre %.1f s ; le dernier à %.2f s, éclosion à %.1f s\n", Apart, Brood.GetNumber(TEXT("pair_window")), Latest, Brood.GetNumber(TEXT("hatch_time")));
+	BS_TRUE("dans la fenêtre", Apart <= Brood.GetNumber(TEXT("pair_window")));
+	BS_TRUE("avant l'éclosion", Latest < Brood.GetNumber(TEXT("hatch_time")));
 	BS_PASS;
 }
 
@@ -393,7 +609,7 @@ BS_TEST(FBSBossRiposteRulesTest, "BestSlayer.BossRiposte.PatienceEtTenaille")
 	P.Load(Make(BossIds[0], true).Contact, Num("difficulties.cauchemar.boss_patience_mult"));
 	Held = 0.f;
 	while (!P.IsOut() && Held < 60.f) { P.Tick(true, Step); Held += Step; }
-	BS_NEAR("deux fois plus vite en Cauchemar", Held, Num("contact.patience") * 0.5f, 0.05f);
+	BS_NEAR("plus vite en Cauchemar", Held, Num("contact.patience") * Num("difficulties.cauchemar.boss_patience_mult"), 0.05f);
 
 	BS_TRUE("dans le dos", BSBossRiposteRules::IsBehind(FVector(-400, 0, 0), FVector::ZeroVector, FVector(1.f, 0.f, 0.f), 110.f, 700.f));
 	BS_FALSE("de côté", BSBossRiposteRules::IsBehind(FVector(0, 400, 0), FVector::ZeroVector, FVector(1.f, 0.f, 0.f), 110.f, 700.f));

@@ -8,7 +8,7 @@ bash "$BS_HERE/modules/boss.fixture.sh"
 python3 "$BS_HERE/tuned_data.py" "$BS_REPO" "$tuned/assets/data"
 BS_REPO="$tuned" BS_OUT="$tuned/out" bash "$BS_HERE/modules/boss.fixture.sh"
 sed 's/BSBossJsonFixture/BSBossTunedFixture/' "$tuned/out/BSBossJsonFixture.h" > "$BS_OUT/BSBossTunedFixture.h"
-python3 - "$tuned/assets/data" "$BS_OUT/BSBossRiposteFixture.h" <<'PY'
+python3 - "$tuned/assets/data" "$BS_OUT/BSBossRiposteFixture.h" "$BS_REPO/assets/data" <<'PY'
 import json, sys
 root, dst = sys.argv[1], sys.argv[2]
 b = json.load(open(root + "/bosses.json", encoding="utf-8"))
@@ -30,6 +30,14 @@ def deep(o, p):
 deep(b.get("contact", {}), "contact.")
 deep(w["difficulties"], "difficulties.")
 deep(w["modes"]["complete"], "complete.")
-L += ["};", "}"]
+L += ["};", "// Combo de base des quatre héros (attack.phases, finisher_phases, combo_damage) et PV de départ",
+      "struct FHeroPace { const char* Id; float MaxHealth; int32 Hit[3]; int32 Step[3]; float Damage[3]; };", "inline const FHeroPace Heroes[] = {"]
+for h in ("fantassin", "breche", "severe", "demain_9"):
+    d = json.load(open(f"{sys.argv[3]}/heroes/{h}.json", encoding="utf-8"))
+    a, z = d["attack"]["phases"], d["attack"]["finisher_phases"]
+    dmg = ", ".join(f"{float(x)!r}f" for x in d["attack"]["combo_damage"])
+    L.append(f'\t{{{q(h)}, {float(d["stats"]["max_health"])!r}f, {{{a[0]}, {a[0]}, {z[0]}}}, {{{sum(a)}, {sum(a)}, {sum(z)}}}, {{{dmg}}}}},')
+b0 = json.load(open(sys.argv[3] + "/arena_waves.json", encoding="utf-8"))["modes"]["complete"]["mid_boss_damage_mult"]
+L += ["};", f"inline const float MidDamage[] = {{{float(b0[0])!r}f, {float(b0[1])!r}f}};", "}"]
 open(dst, "w", encoding="utf-8").write("\n".join(L) + "\n")
 PY

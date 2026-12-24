@@ -271,10 +271,10 @@ void ABSCrapaud::OnRiposteStart(FName AttackId)
 	bHopReady = AttackId != CrpPustules;
 }
 
-void ABSCrapaud::OnStrikeLanded(const FBSBossBarrage& Barrage, const FBSBossStrike& Strike)
+void ABSCrapaud::OnStrikeLanded(const FBSBossBarrage& Barrage, const FBSBossStrike& Strike, bool bLoud)
 {
 	const float Along = OptionalNumber(Barrage.Attack, TEXT("puddle_at"), -1.f);
-	if (Along < 0.f)
+	if (Along < 0.f || Strike.bClean)
 	{
 		return;
 	}

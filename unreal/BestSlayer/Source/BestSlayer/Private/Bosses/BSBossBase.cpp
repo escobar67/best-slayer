@@ -12,6 +12,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
+#include "Match/BSMatchHeroRig.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -74,6 +75,8 @@ void ABSBossBase::BeginPlay()
 	Boss = *Found;
 	Common = GameData->GetData().BossCommon;
 	TelegraphColor = Boss.TelegraphColor;
+	BSBossRiposteRules::ScaleCooldowns(Boss.Attacks, RiposteCooldownMult);
+	BSBossRiposteRules::ScaleRecovery(Boss.Attacks, RecoverMult);
 	Selector = FBSBossAttackSelector(Boss.Attacks, Common.RepeatWeightMult, Common.MaxRepeats);
 	Phases = FBSBossPhases(Boss.PhaseThresholds);
 	Stagger = FBSBossStagger(Common, TeamSize, Common.CoopStaggerPerHero);
@@ -370,7 +373,7 @@ void ABSBossBase::ChooseAttack(float DistM)
 
 void ABSBossBase::StartAttack(FName Id, const FBSBossAttackData& Cfg)
 {
-	CurrentAttack = Id;
+	CurrentAttack = StartedAttack = Id;
 	AttackCfg = Cfg;
 	WindupTicks = BSBossRules::TelegraphTicks(AttackCfg.Windup, Common.MinTelegraph);
 	const EBSBossRiposte Kind = BSBossRiposteRules::KindOf(AttackCfg);
@@ -458,9 +461,10 @@ void ABSBossBase::TickBarrages(float Dt)
 				Zone->Progress = Barrages[b].Progress(i);
 			}
 		}
+		TArray<AActor*> Struck; // deux jets qui se croisent au même instant : un seul coup par héros
 		for (const int32 i : Landed)
 		{
-			LandStrike(Barrages[b], i, i == Landed[0]);
+			LandStrike(Barrages[b], i, i == Landed[0], Struck);
 			// Un coup renvoyé par un héros a pu l'étourdir, changer sa phase ou le tuer : les suites sont déjà coupées
 			if (!Barrages.IsValidIndex(b))
 			{
@@ -484,7 +488,7 @@ FName ABSBossBase::AttackText(FName Attack, FName Key) const
 	return Found && !Found->IsEmpty() ? FName(**Found) : NAME_None;
 }
 
-void ABSBossBase::LandStrike(FBSBossBarrage& Barrage, int32 Index, bool bLoud)
+void ABSBossBase::LandStrike(FBSBossBarrage& Barrage, int32 Index, bool bLoud, TArray<AActor*>& Struck)
 {
 	const FBSBossBarrage Now = Barrage; // copie : les coups peuvent couper les suites
 	const FBSBossStrike& S = Now.Strikes[Index];
@@ -499,8 +503,9 @@ void ABSBossBase::LandStrike(FBSBossBarrage& Barrage, int32 Index, bool bLoud)
 		const TArray<AActor*> Heroes = LivingHeroes();
 		for (AActor* Hero : Heroes)
 		{
-			if (Under(*Hero))
+			if (!Struck.Contains(Hero) && Under(*Hero))
 			{
+				Struck.Add(Hero);
 				HitHero(Hero, Damage, AttackNumber(Now.Attack, TEXT("knockback"), 8.f), GetActorLocation(), true, Tag.IsNone() ? Now.Attack : Tag,
 					AttackText(Now.Attack, TEXT("damage_type")));
 			}
@@ -516,17 +521,17 @@ void ABSBossBase::LandStrike(FBSBossBarrage& Barrage, int32 Index, bool bLoud)
 	{
 		const float Radius = S.Shape == FBSBossStrike::EShape::Annulus ? S.SizeB : S.SizeA;
 		BP_OnImpact(Shown, S.Center, Radius);
-		ABSVfxWorld::BossImpact(this, Shown, S.Center, Radius);
+		ABSVfxWorld::BossImpact(this, Shown, S.Center, Radius, S.Shape == FBSBossStrike::EShape::Annulus ? S.SizeA : 0.f);
 	}
 	if (!IsDead())
 	{
-		OnStrikeLanded(Now, S);
+		OnStrikeLanded(Now, S, bLoud);
 	}
 }
 
 bool ABSBossBase::ChainOn()
 {
-	const FName Next = bChains ? AttackText(CurrentAttack, TEXT("chain_to")) : NAME_None;
+	const FName Next = bChains ? AttackText(StartedAttack, TEXT("chain_to")) : NAME_None;
 	if (Next.IsNone() || !HasAttack(Next) || !HasTarget() || Phases.Phase < FMath::RoundToInt(AttackCfg.GetNumber(TEXT("chain_min_phase"), 1.f)))
 	{
 		return false;
@@ -689,7 +694,7 @@ float ABSBossBase::ApplyResolvedHit(float Damage, const FVector& From, FName Tag
 	const bool bBusy = State == EBSBossState::Choose || State == EBSBossState::Reposition || State == EBSBossState::Windup || State == EBSBossState::Active;
 	if (bBusy && ABSEnemyBase::IsHero(Source))
 	{
-		OnHeroHit(Source, Applied);
+		OnHeroHit(Source, Applied, Tag);
 		if (Pincer.Hit(static_cast<int32>(Source->GetUniqueID() & 0x7fffffff), GetActorLocation(), Source->GetActorLocation()))
 		{
 			OnPincer();
@@ -895,7 +900,8 @@ float ABSBossBase::HitHero(AActor* Hero, float Damage, float KnockbackMS, const 
 	if (IBSHeroDamageable* Damageable = Cast<IBSHeroDamageable>(Hero))
 	{
 		FBSEnemyHitPacket Packet;
-		Packet.Damage = Damage;
+		const UBSMatchHeroRig* Rig = HitCapShare > 0.f && !bSoft ? Hero->FindComponentByClass<UBSMatchHeroRig>() : nullptr;
+		Packet.Damage = Rig ? BSBossRiposteRules::Capped(Damage, Rig->GetMaxHealth(), HitCapShare) : Damage;
 		Packet.Knockback = BSUnits::Meters(KnockbackMS);
 		Packet.From = From;
 		Packet.DamageType = DamageType;

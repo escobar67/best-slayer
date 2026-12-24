@@ -206,6 +206,9 @@ BS_TEST(FBSBossPartieDifficultyTest, "BestSlayer.BossPartie.LaDifficulteToucheLe
 		BS_TRUE("PV", Hard.HealthMult > Easy.HealthMult && Worst.HealthMult > Hard.HealthMult);
 		BS_TRUE("dégâts", Hard.DamageMult > Easy.DamageMult && Worst.DamageMult > Hard.DamageMult);
 		BS_TRUE("patience", Hard.PatienceMult < Easy.PatienceMult && Worst.PatienceMult < Hard.PatienceMult);
+		BS_TRUE("recharge des ripostes", Hard.RiposteCooldownMult < Easy.RiposteCooldownMult && Worst.RiposteCooldownMult < Hard.RiposteCooldownMult);
+		BS_TRUE("récupération", Hard.RecoverMult < Easy.RecoverMult && Worst.RecoverMult < Hard.RecoverMult);
+		BS_TRUE("plafond d'un coup", Easy.HitCapShare > 0.f && Worst.HitCapShare < 0.75f);
 		BS_TRUE("il n'enchaîne qu'en Cauchemar", !Easy.bChains && !Hard.bChains && Worst.bChains);
 	}
 	std::printf("  PV, dégâts des boss : ×1, ×1 partout avant ; Difficile ×%.1f, ×%.1f, Cauchemar ×%.1f, ×%.1f après\n",

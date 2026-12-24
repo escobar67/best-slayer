@@ -69,6 +69,10 @@ struct BESTSLAYER_API FBSMatchConfig
 	float BossHealthMult = 1.f;
 	float BossDamageMult = 1.f;
 	float BossPatienceMult = 1.f;
+	/** Recharge des ripostes de boss × ; part des PV max d'un héros qu'un coup de boss peut prendre (0 : sans plafond). */
+	float BossRiposteCooldownMult = 1.f;
+	float BossRecoverMult = 1.f;
+	float BossHitCap = 0.f;
 	bool bBossChains = false;
 	/** Vies de réserve en solo (`difficulties.<id>.respawns`). */
 	int32 SoloRespawns = 0;

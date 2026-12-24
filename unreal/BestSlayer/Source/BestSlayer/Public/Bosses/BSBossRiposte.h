@@ -41,6 +41,8 @@ struct BESTSLAYER_API FBSBossStrike
 	/** Instant du coup après la fin de la préparation (s), et durée de son annonce (s). */
 	float At = 0.f;
 	float Warn = 0.f;
+	/** Ne laisse rien au sol (« clean » : 1), quand l'attaque laisse des flaques. */
+	bool bClean = false;
 
 	/** Même test que les coups du jeu : le disque et la couronne comptent le rayon du héros, le couloir son centre. */
 	bool Hits(const FVector& Hero, float HeroRadiusCm) const;
@@ -87,11 +89,19 @@ namespace BSBossRiposteRules
 	BESTSLAYER_API TArray<FBSBossStrike> Read(const FBSBossAttackData& Attack, const FVector& Origin, const FVector& Facing);
 	/**
 	 * Prochaine attaque. bOut (patience à bout) : seulement une riposte, si une est prête et que sa place est prise
-	 * (MayRiposte) ; sinon le tirage habituel, où les ripostes comptent parmi les autres quand un héros y est exposé.
+	 * (MayRiposte), à défaut une attaque qui menace de près (sans « far ») ; sinon le tirage habituel, où les ripostes comptent parmi les autres quand un héros y est exposé.
 	 * Sans riposte dans les données : même tirage qu'avant, au même coût de hasard.
 	 */
 	BESTSLAYER_API FName Pick(FBSBossAttackSelector& Selector, FRandomStream& Rng, int32 Phase, float DistM, const TMap<FName, FBSBossAttackData>& Attacks,
 		bool bOut, TFunctionRef<bool(FName)> CanUse, TFunctionRef<bool(EBSBossRiposte)> MayRiposte, TFunctionRef<float(FName)> WeightMult);
+	/** Recharge des ripostes (contact et dos) × Mult : difficulté. Les autres attaques ne changent pas. */
+	BESTSLAYER_API void ScaleCooldowns(TMap<FName, FBSBossAttackData>& Attacks, float Mult);
+	/** Récupération après chaque attaque × Mult, ouvertures des ripostes comprises (exhausted, exposed) : difficulté. */
+	BESTSLAYER_API void ScaleRecovery(TMap<FName, FBSBossAttackData>& Attacks, float Mult);
+	/** Un seul coup ne prend jamais plus de Share des PV max du héros (0 : pas de plafond) : pas de mort sans erreur de plus. */
+	BESTSLAYER_API float Capped(float Damage, float HeroMaxHealth, float Share);
+	/** Coup lourd d'un héros : son étiquette remplit la jauge de déséquilibre d'au moins HeavyGain (finisher, remparts…). */
+	BESTSLAYER_API int32 CutWorth(float StaggerGain, float HeavyGain, int32 Needed);
 	/** Vecteur au sol tourné de Deg (sens horaire vu de dessus, comme le lacet d'Unreal). */
 	BESTSLAYER_API FVector Turned(const FVector& Dir, float Deg);
 	/** Un héros est-il derrière lui, à ReachCm au plus : angle avec Facing au-delà de RearDeg. */

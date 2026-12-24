@@ -118,7 +118,7 @@ protected:
 	virtual void CleanupEffects() override;
 	virtual float IncomingMultiplier() const override;
 	virtual void OnRiposteStart(FName AttackId) override;
-	virtual void OnStrikeLanded(const FBSBossBarrage& Barrage, const FBSBossStrike& Strike) override;
+	virtual void OnStrikeLanded(const FBSBossBarrage& Barrage, const FBSBossStrike& Strike, bool bLoud) override;
 
 	// --- Présentation (Blueprint) ---------------------------------------------------------------------------------
 	/** Mortier : un crachat est annoncé en Spot (télégraphe vert acide, rempli sur TelegraphS = préparation + vol). */

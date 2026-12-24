@@ -290,7 +290,7 @@ void ABSContremaitre::Relight()
 	UBSAudioSubsystem::Cue(this, TEXT("contremaitre.gutters"), Gutters[0].Center, TEXT("contremaitre"), true);
 }
 
-void ABSContremaitre::OnHeroHit(AActor* Hero, float Applied)
+void ABSContremaitre::OnHeroHit(AActor* Hero, float Applied, FName Tag)
 {
 	// Coup de main (coop) : les alliés du héros accroché frappent la machine, le treuil lâche. Seul, on sort au dash.
 	const int32 Needed = FMath::RoundToInt(OptionalNumber(CtmHook, TEXT("cut_hits"), 0.f));
@@ -298,7 +298,8 @@ void ABSContremaitre::OnHeroHit(AActor* Hero, float Applied)
 	{
 		return;
 	}
-	if (++CutHits >= Needed)
+	CutHits += BSBossRiposteRules::CutWorth(Stagger.GainFor(Tag.IsNone() ? FName(TEXT("normal")) : Tag, false), OptionalNumber(CtmHook, TEXT("cut_heavy_gain"), 0.f), Needed);
+	if (CutHits >= Needed)
 	{
 		UBSAudioSubsystem::Cue(this, TEXT("contremaitre.hook_planted"), HookPoint, TEXT("contremaitre"), true);
 		Hooked = nullptr;
@@ -449,13 +450,16 @@ void ABSContremaitre::TickHook(float Dt)
 		const FVector ToBoss = CtmFlat(GetActorLocation() - Hero->GetActorLocation());
 		if (ToBoss.Size() <= CtmM(AttackNumber(CtmHook, TEXT("pull_to"), 3.f)) || StepTime >= AttackNumber(CtmHook, TEXT("pull_max_time"), 1.f))
 		{
+			// À plusieurs, le treuil peine sous le poids : le pilon tarde, les alliés ont le temps de frapper la machine
+			SlamWait = FMath::Max(AttackNumber(CtmHook, TEXT("slam_windup"), 0.5f), Common.MinTelegraph);
+			if (LivingHeroes().Num() > 1) { SlamWait = FMath::Max(SlamWait, OptionalNumber(CtmHook, TEXT("coop_slam_windup"), 0.f)); }
 			// Le coup de pilon qui suit : le modèle joue attack_pilon, les valeurs restent celles du grappin.
 			CurrentAttack = CtmPilon;
 			PilonCenter = GroundAt(Hero->GetActorLocation());
 			PilonZone = AddZone(EBSBossZoneShape::Disc, PilonCenter, Forward(), CtmM(AttackNumber(CtmPilon, TEXT("radius"), 3.5f)), 0.f, TelegraphColor);
 			SetHookStep(EBSHookStep::Slam);
 			// Coup lisible malgré sa préparation courte : pilon levé, lueur et son de préparation comme une attaque tirée.
-			BP_OnWindup(TEXT("hook_slam"), FMath::Max(AttackNumber(CtmHook, TEXT("slam_windup"), 0.5f), Common.MinTelegraph));
+			BP_OnWindup(TEXT("hook_slam"), SlamWait);
 			return;
 		}
 		Hero->AddActorWorldOffset(ToBoss.GetSafeNormal() * CtmM(AttackNumber(CtmHook, TEXT("pull_speed"), 22.f)) * Dt, true);
@@ -464,10 +468,9 @@ void ABSContremaitre::TickHook(float Dt)
 	}
 	case EBSHookStep::Slam:
 	{
-		const float Wait = FMath::Max(AttackNumber(CtmHook, TEXT("slam_windup"), 0.5f), Common.MinTelegraph);
-		SetZonesProgress(StepTime / Wait);
-		SetGlow(FMath::Min(StepTime / Wait * 4.f, 1.f));
-		if (StepTime >= Wait)
+		SetZonesProgress(StepTime / SlamWait);
+		SetGlow(FMath::Min(StepTime / SlamWait * 4.f, 1.f));
+		if (StepTime >= SlamWait)
 		{
 			SetGlow(0.f);
 			const float R = CtmM(AttackNumber(CtmPilon, TEXT("radius"), 3.5f));

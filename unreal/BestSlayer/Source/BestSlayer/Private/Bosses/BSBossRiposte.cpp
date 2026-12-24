@@ -97,8 +97,46 @@ FName BSBossRiposteRules::Pick(FBSBossAttackSelector& Selector, FRandomStream& R
 		{
 			return Answer;
 		}
+		// Aucune riposte prête : au moins rien qui ignore le héros collé (grappin, bélier, couvée…)
+		const FName Near = Selector.Choose(Rng, Phase, DistM, [&](FName Id)
+			{ return Kind(Id) == EBSBossRiposte::None && Attacks.FindChecked(Id).GetNumber(TEXT("far")) <= 0.f && CanUse(Id); }, WeightMult);
+		if (!Near.IsNone())
+		{
+			return Near;
+		}
 	}
 	return Selector.Choose(Rng, Phase, DistM, [&](FName Id) { return Kind(Id) == EBSBossRiposte::None ? CanUse(Id) : MayRiposte(Kind(Id)); }, WeightMult);
+}
+
+void BSBossRiposteRules::ScaleCooldowns(TMap<FName, FBSBossAttackData>& Attacks, float Mult)
+{
+	for (TPair<FName, FBSBossAttackData>& Pair : Attacks)
+	{
+		const EBSBossRiposte Kind = KindOf(Pair.Value);
+		if (Kind == EBSBossRiposte::Contact || Kind == EBSBossRiposte::Rear) { Pair.Value.Cooldown *= FMath::Max(Mult, 0.f); }
+	}
+}
+
+void BSBossRiposteRules::ScaleRecovery(TMap<FName, FBSBossAttackData>& Attacks, float Mult)
+{
+	for (TPair<FName, FBSBossAttackData>& Pair : Attacks)
+	{
+		Pair.Value.Recover *= FMath::Max(Mult, 0.f);
+		for (const TCHAR* Key : {TEXT("exhausted"), TEXT("exposed")})
+		{
+			if (float* Open = Pair.Value.Numbers.Find(FName(Key))) { *Open *= FMath::Max(Mult, 0.f); }
+		}
+	}
+}
+
+float BSBossRiposteRules::Capped(float Damage, float HeroMaxHealth, float Share)
+{
+	return Share > 0.f && HeroMaxHealth > 0.f ? FMath::Min(Damage, HeroMaxHealth * Share) : Damage;
+}
+
+int32 BSBossRiposteRules::CutWorth(float StaggerGain, float HeavyGain, int32 Needed)
+{
+	return HeavyGain > 0.f && StaggerGain >= HeavyGain ? Needed : 1;
 }
 
 FVector BSBossRiposteRules::Turned(const FVector& Dir, float Deg)
@@ -124,6 +162,7 @@ TArray<FBSBossStrike> BSBossRiposteRules::Read(const FBSBossAttackData& Attack, 
 		S.SizeB = Num(TEXT("width")) * RipCm;
 		S.At = Num(TEXT("at"));
 		S.Warn = Num(TEXT("warn"));
+		S.bClean = Num(TEXT("clean")) > 0.f;
 		Out.Add(S);
 	}
 	return Out;

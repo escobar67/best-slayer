@@ -76,6 +76,7 @@ protected:
 	virtual void OnPhaseEntered(int32 NewPhase) override;
 	virtual float IncomingMultiplier() const override;
 	virtual void OnRiposteStart(FName AttackId) override;
+	virtual void OnStrikeLanded(const FBSBossBarrage& Barrage, const FBSBossStrike& Strike, bool bLoud) override;
 	/** Parallaxe (coop) : vue de deux côtés opposés à la fois, elle ne sait plus où se fermer. */
 	virtual void OnPincer() override;
 	/** Mort : l'instant où elle se brise (model > shatter > at_s). Pour la présentation. */
