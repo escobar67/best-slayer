@@ -247,7 +247,7 @@ namespace BSCourPieces
 
 	void Vault(FCourBuilder& M, const FCourFrame& F, double X0, double X1, double Z0, double Z1, double Spring, double Rise, bool bFirstRib)
 	{
-		constexpr int32 N = 12;
+		static constexpr int32 N = 12;
 		auto Height = [&](double U, double V)
 		{
 			const double A = 2.0 * U - 1.0, B = 2.0 * V - 1.0;

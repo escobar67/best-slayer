@@ -377,7 +377,7 @@ bool ABSCourArenaActor::BuildDecor(const FBSCourDecor& Source)
 				if (Block.bShadowOnly)
 				{
 					Mesh->SetVisibility(false);
-					Mesh->SetCastHiddenShadow(true);
+					Mesh->bCastHiddenShadow = true;
 					Mesh->bAffectDynamicIndirectLighting = false;
 				}
 				Mesh->SetRelativeTransform(FTransform(Block.AxisX, Block.AxisY, Block.AxisZ, Block.Origin));

@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **Cour des Astres Morts intégrée** (PR 522) sur `-cloud`. Corrigé à la fusion : l'invité
+  en ligne et la partie reprise bâtissent la Cour avec la graine de la partie (même relief que l'hôte, ou qu'avant la suspension) ; une relance garde
+  l'observatoire ; broche de `DepthFade` essayée sous ses deux noms dans `build_cour.py`. Relu contre MSVC, rien compilé.
 - 2026-12-23 (Claude, fil « Porter l'arène Astres morts et les portes de vagues ») : **Cour des Astres Morts (nuit, jour) et observatoire
   portés en C++ Unreal** (`Arena/Cour/`, `ABSCourArenaActor`) : relief par graine, collisions et points de porte identiques à Godot
   (cas écrits par Godot), décor enrichi, matières HLSL, choix dans les menus. Choix consignés : `unreal/DECISIONS.md` A-01 à A-30.

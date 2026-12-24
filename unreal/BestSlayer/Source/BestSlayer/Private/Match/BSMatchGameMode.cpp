@@ -2,6 +2,8 @@
 
 #include "BestSlayer.h"
 #include "Components/CapsuleComponent.h"
+#include "Core/BSProfileSubsystem.h"
+#include "Core/BSRunSave.h"
 #include "Engine/World.h"
 #include "Game/BSAutoPilot.h"
 #include "GameFramework/Character.h"
@@ -115,6 +117,11 @@ void ABSMatchGameMode::StartPlay()
 	{
 		return;
 	}
+	if (const UBSProfileSubsystem* Profile = bResume ? UBSProfileSubsystem::Get() : nullptr)
+	{
+		// L'arène se construit avant que le directeur ne relise la sauvegarde : même graine, donc même relief qu'à la suspension
+		if (const FBSRunSave* Kept = Profile->GetPrepared()) { MatchSeed = static_cast<int32>(static_cast<uint32>(Kept->Seed)); }
+	}
 	Stage = BSArenaStage::FindOrSpawn(*World, WantedArena, MatchSeed);
 	SeatHero();
 	BSArenaStage::SpawnCharacterFill(*World, Stage);
@@ -164,7 +171,7 @@ void ABSMatchGameMode::Reload(bool bToMenu)
 	Next.Hero = HeroId;
 	Next.Boss = BossId;
 	Next.Mode = MatchMode;
-	Next.Map = BSArenaStage::Known().Contains(WantedArena) ? WantedArena : GetArenaId();
+	Next.Map = BSArenaStage::CanBuild(WantedArena) ? WantedArena : GetArenaId();
 	Next.Difficulty = Difficulty;
 	Next.Seed = bSeedAsked && !bToMenu ? MatchSeed : 0;
 	Next.bMenu = bToMenu;

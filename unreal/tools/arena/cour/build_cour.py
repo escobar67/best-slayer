@@ -653,7 +653,10 @@ def build_mist():
     veil = custom(mat, "M_Cour_Brume_voile", MIST_CODE + "return saturate(cover * Density).xxx;", base + params, F3, -500, 300)
     soft = expr(mat, unreal.MaterialExpressionDepthFade, -200, 300)
     soft.set_editor_property("fade_distance_default", 400.0)
-    link(channel(mat, veil, "r", -350, 300), "", soft, "InOpacity")
+    veil_r = channel(mat, veil, "r", -350, 300)
+    # le nœud montre « Opacity », sa propriété C++ s'appelle InOpacity : on essaie les deux
+    if not mel.connect_material_expressions(veil_r, "", soft, "Opacity"):
+        link(veil_r, "", soft, "InOpacity")
     result(soft, MP.MP_OPACITY)
     return finish(mat)
 
