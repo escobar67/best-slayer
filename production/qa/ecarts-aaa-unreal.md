@@ -107,6 +107,7 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Effets, `1a80db8c` (PR 547) | **7** | U78, B30, V81 à V84 tenus, fusion conseillée |
 | Tutoriel et Entraînement, `9539df88` (PR 548) | **7** | T11, S42, T12, T13 tenus, fusion conseillée |
 | Coop et réseau contre Godot, `5a40b65c` | **6,5** | presque tout fidèle ; E93 (profil de l’invité jamais crédité) et E91 (cartes épiques gratuites) avant tout, puis E92, R72, E94 |
+| Records et commandes, `a554e357` (PR 549) | **7** | U80 à U83 tenus, fusion conseillée ; U98 mineur |
 | Fonderie, `287945f9` (PR 544) | **7** | R48, R49, R50, R52, R53 tenus, fusion conseillée |
 
 **Tour 15, 2026-12-24** (`unreal-aaa-2026-12-24-tour15/`) :
@@ -275,7 +276,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R05](unreal-aaa-2026-12-22/1-rendu.md) | Matériau par défaut à la première attaque du boss | Fonderie | certain |  | ouvert |
 | [R18](unreal-aaa-2026-12-22/1-rendu.md) | Lueurs de rôle absentes | Modèles | certain |  | modèle prêt, attend E20 (d8d5c918) |
 | [S08](unreal-aaa-2026-12-22/7-sons.md) | La musique ne monte jamais en intensité | Son | certain |  | ouvert, relu (886bfaeb) |
-| [U80](unreal-aaa-2026-12-24-tour16/8-interface.md) | Records annonce de faux objectifs | Sauvegarde et réglages | certain |  | ouvert |
 | [B09](unreal-aaa-2026-12-22/4-boss.md) (= V18) | Boss recouvert d'un aplat orange pendant ses préparations | Intégration | certain |  | à revoir en jeu |
 | [B20](unreal-aaa-2026-12-22/4-boss.md) | Fin de victoire mal cadrée | Intégration | certain |  | à revoir en jeu |
 | [C10](unreal-aaa-2026-12-22/2-combat.md) (= B08) | Tête du boss hors cadre ou cachée par sa barre de vie au corps à corps | Intégration | certain |  | à revoir en jeu |
@@ -356,6 +356,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U66](unreal-aaa-2026-12-24-tour14/1-coop-joueur.md) | Coop : alliés sans nom ni couleur dans l'arène | Réseau et coop | certain |  | revérifié dans le code, à voir en jeu (4231c867) |
 | [U75](unreal-aaa-2026-12-24-tour15/3-coop.md) | Coop : allié à terre introuvable de loin | Réseau et coop | certain |  | revérifié dans le code, à voir en jeu (5a40b65c) |
 | [U78](unreal-aaa-2026-12-24-tour16/3-fantassin.md) | Le mode daltonien ne change rien dans l'arène | Effets | certain |  | revérifié dans le code, à voir en jeu (1a80db8c) |
+| [U80](unreal-aaa-2026-12-24-tour16/8-interface.md) | Records annonce de faux objectifs | Sauvegarde et réglages | certain |  | revérifié dans le code, à voir en jeu (a554e357) |
 | [V02](unreal-aaa-2026-12-22/6-effets.md) | Traînée d'épée illisible | Effets | probable |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [V19](unreal-aaa-2026-12-22/6-effets.md) | Objets indiscernables | Effets | certain |  | revérifié dans le code, à voir en jeu (08724320) |
 | [V20](unreal-aaa-2026-12-22/6-effets.md) | Couleurs de danger portées par le joueur | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
@@ -415,9 +416,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U48](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Armes de la forge affichées en grand avec leurs polygones | Hub et forge | certain |  | ouvert |
 | [U53](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Étiquettes du hub entassées devant le mannequin | Hub et forge | probable |  | ouvert |
 | [U77](unreal-aaa-2026-12-24-tour15/5-pvp.md) | Débordement : contour adverse trop proche de l'orange du feu | PvP | probable |  | ouvert |
-| [U81](unreal-aaa-2026-12-24-tour16/8-interface.md) | Signal d'équipe introuvable dans Commandes | Sauvegarde et réglages | certain |  | ouvert |
-| [U82](unreal-aaa-2026-12-24-tour16/8-interface.md) | Titre de profil impossible à équiper | Sauvegarde et réglages | certain |  | ouvert |
-| [U83](unreal-aaa-2026-12-24-tour16/8-interface.md) | Records sans la moitié des statistiques | Sauvegarde et réglages | certain |  | ouvert |
 | [U84](unreal-aaa-2026-12-24-tour16/8-interface.md) | Pas de bouton « Signaler un bug » | Interface | certain |  | ouvert |
 | [U85](unreal-aaa-2026-12-24-tour16/8-interface.md) | Aide des touches absente des premières parties | Interface | certain |  | ouvert |
 | [U86](unreal-aaa-2026-12-24-tour16/8-interface.md) | Échap ne fait rien devant les cartes | Interface | certain |  | ouvert |
@@ -586,6 +584,9 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U69](unreal-aaa-2026-12-24-tour14/1-coop-joueur.md) | Coop, invité : boss intermédiaire annoncé comme une vague | Réseau et coop | certain |  | revérifié dans le code, à voir en jeu (4231c867) |
 | [U70](unreal-aaa-2026-12-24-tour14/1-coop-joueur.md) | Coop : autel, marchand et portail non signalables | Réseau et coop | certain |  | revérifié dans le code, à voir en jeu (4231c867) |
 | [U76](unreal-aaa-2026-12-24-tour15/3-coop.md) | Coop : allié hors écran sans repère | Réseau et coop | certain |  | revérifié dans le code, à voir en jeu (5a40b65c) |
+| [U81](unreal-aaa-2026-12-24-tour16/8-interface.md) | Signal d'équipe introuvable dans Commandes | Sauvegarde et réglages | certain |  | revérifié dans le code, à voir en jeu (a554e357) |
+| [U82](unreal-aaa-2026-12-24-tour16/8-interface.md) | Titre de profil impossible à équiper | Sauvegarde et réglages | certain |  | revérifié dans le code, à voir en jeu (a554e357) |
+| [U83](unreal-aaa-2026-12-24-tour16/8-interface.md) | Records sans la moitié des statistiques | Sauvegarde et réglages | certain |  | revérifié dans le code, à voir en jeu (a554e357) |
 | [V04](unreal-aaa-2026-12-22/6-effets.md) | Brèche : grands croissants blancs lisses en anneaux concentriques | Effets | certain |  | revérifié dans le code, à voir en jeu (275b6f46) |
 | [V05](unreal-aaa-2026-12-22/6-effets.md) | Le mode « atténuer les flashs » ne calme pas les coups | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [V06](unreal-aaa-2026-12-22/6-effets.md) | Budget de surcharge aveugle aux héros, au boss et aux objets | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
@@ -659,6 +660,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U94](unreal-aaa-2026-12-24-tour16/8-interface.md) | Fiche du héros : plafond et usage des ressources absents | Interface | certain |  | ouvert |
 | [U95](unreal-aaa-2026-12-24-tour16/8-interface.md) | Données d'équilibrage abîmées : pas d'avis à l'accueil | Interface | probable |  | ouvert |
 | [U97](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Barres de vie ennemies par-dessus le héros | Interface | certain |  | ouvert |
+| [U98](unreal-aaa-2026-12-24-tour16/14-records-pr549.md) | La barre de Maîtrise ne correspond pas à son chiffre | Sauvegarde et réglages | certain |  | ouvert |
 | [V80](unreal-aaa-2026-12-24-tour15/5-pvp.md) | Débordement : restes d'attaque du Contremaître à l'écran de fin | PvP | probable |  | ouvert |
 | [V86](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Chiffres de dégâts posés sur le héros et entre eux | Effets | certain |  | ouvert |
 | [V87](unreal-aaa-2026-12-24-tour16/9-son-effets.md) | Effets secondaires réduits plus tôt | Effets | certain |  | ouvert |
