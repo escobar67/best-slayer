@@ -575,8 +575,14 @@
 				"value_at_export": 1.075
 			},
 			"look": {
-				"file": "aucun",
-				"key": "cartes cuites d'après le concept v2 (grès, fer riveté, or, améthyste) : la couleur de la vitrine, sans l'ivoire posé par hero_hit_present.gd sur le modèle Tripo"
+				"file": "heroes/breche.json",
+				"key": "look",
+				"albedo": [
+					0.8,
+					0.78,
+					0.76
+				],
+				"albedo_from": "hero_hit_present.gd > attach_weapon_auras (ivoire des remparts)"
 			}
 		},
 		{
