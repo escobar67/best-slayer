@@ -235,7 +235,12 @@ BS_TEST(FBSWorldSoundVoiceTest, "BestSlayer.Audio.Corps.VoixDesQuatreHeros")
 		const FString V = FString(TEXT("voix_")) + H;
 		BS_TRUE("effort", WsFirst(TEXT("hero.effort"), WsOf(H)) == V + TEXT("_effort"));
 		BS_TRUE("ultime", WsFirst(TEXT("hero.ultimate_voice"), WsOf(H)) == V + TEXT("_ultime"));
-		BS_TRUE("mort", WsFirst(TEXT("hero.death"), WsOf(H)) == V + TEXT("_mort"));
+		// La mort s'entend toujours : le corps tombe sur le bus des effets, la voix est en plus
+		TArray<FString> Death;
+		FBSAudioRules::ResolveCue(Cfg, BSAudioTestData::Cues(), TEXT("hero.death"), WsOf(H), Death);
+		BS_TRUE("mort : le corps, puis la voix", Death.Num() == 2 && Death[0] == FString(TEXT("mort_corps_")) + H && Death[1] == V + TEXT("_mort"));
+		const FBSSoundEventDef* Fall = Cfg.FindEvent(FString(TEXT("mort_corps_")) + H);
+		BS_TRUE("le corps ignore le curseur des voix", Fall != nullptr && Fall->Bus == FString(TEXT("Effets")) && Fall->Mouth.IsEmpty() && Fall->Priority == 1);
 		BS_TRUE("tout dans la même bouche", Cfg.FindEvent(V + TEXT("_effort"))->Mouth == V && Cfg.FindEvent(V + TEXT("_mort"))->Mouth == V);
 		BS_TRUE("bus Voix : son curseur les règle", Cfg.FindEvent(V + TEXT("_effort"))->Bus == FString(TEXT("Voix")));
 	}
@@ -245,6 +250,8 @@ BS_TEST(FBSWorldSoundVoiceTest, "BestSlayer.Audio.Corps.VoixDesQuatreHeros")
 	TArray<FString> Out;
 	FBSAudioRules::ResolveCue(Mute, BSAudioTestData::Cues(), TEXT("hero.hurt"), WsOf(TEXT("breche")), Out);
 	BS_TRUE("éteintes : le choc seul", Out.Num() == 1 && Out[0] == FString(TEXT("hurt")));
+	FBSAudioRules::ResolveCue(Mute, BSAudioTestData::Cues(), TEXT("hero.death"), WsOf(TEXT("demain_9")), Out);
+	BS_TRUE("éteintes : la mort s'entend encore", Out.Num() == 1 && Out[0] == FString(TEXT("mort_corps_demain_9")));
 	FBSAudioRules::ResolveCue(Cfg, BSAudioTestData::Cues(), TEXT("hero.hurt"), WsOf(TEXT("breche")), Out);
 	BS_EQ("allumées : le choc et la douleur", Out.Num(), 2);
 	BS_TRUE("la douleur coupe l'effort", FBSWorldSoundRules::MouthTakes(2, 3));
@@ -254,20 +261,37 @@ BS_TEST(FBSWorldSoundVoiceTest, "BestSlayer.Audio.Corps.VoixDesQuatreHeros")
 
 BS_TEST(FBSWorldSoundEffortTest, "BestSlayer.Audio.Corps.UnSouffleParEnchainement")
 {
-	FBSHeroVoiceRules Rules;
-	Rules.bOn = true;
-	FBSEffortCounter C;
-	auto Attacks = [&C, &Rules](int32 Count, float GapS)
+	const FBSHeroVoiceRules& Rules = BSAudioTestData::Config().HeroVoices;
+	for (const float Dt : {1.f / 30.f, 1.f / 60.f, 1.f / 144.f})
 	{
-		int32 Breaths = 0;
-		for (int32 I = 0; I < Count; ++I)
+		for (const float GapS : {0.3f, 0.45f, 0.8f})
 		{
-			for (float S = 0.f; S < GapS; S += 1.f / 60.f) { Breaths += C.Tick(S, Rules) ? 1 : 0; }
+			// Une minute de mêlée sans lâcher la touche
+			FBSEffortCounter C;
+			TArray<float> At;
+			float Since = 0.f;
+			for (float T = 0.f; T < 60.f; T += Dt)
+			{
+				Since = Since + Dt >= GapS ? 0.f : Since + Dt;
+				if (C.Tick(Since, Dt, Rules)) { At.Add(T); }
+			}
+			BS_TRUE("10 à 15 souffles par minute, quelle que soit la cadence", At.Num() >= 10 && At.Num() <= 15);
+			float Short = 100.f, Long = 0.f;
+			for (int32 I = 1; I < At.Num(); ++I)
+			{
+				Short = FMath::Min(Short, At[I] - At[I - 1]);
+				Long = FMath::Max(Long, At[I] - At[I - 1]);
+			}
+			BS_TRUE("jamais en cadence", Long - Short > 1.f);
 		}
-		return Breaths;
-	};
-	BS_EQ("9 coups enchaînés : 3 souffles", Attacks(9, 0.4f), 3);
-	BS_EQ("coups isolés : aucun", Attacks(5, 2.f), 0);
+	}
+	FBSEffortCounter Alone;
+	int32 Breaths = 0;
+	for (int32 I = 0; I < 5; ++I)
+	{
+		for (float S = 0.f; S < 2.f; S += 1.f / 60.f) { Breaths += Alone.Tick(S, 1.f / 60.f, Rules) ? 1 : 0; }
+	}
+	BS_EQ("coups isolés : aucun", Breaths, 0);
 	BS_PASS;
 }
 
@@ -323,7 +347,7 @@ BS_TEST(FBSWorldSoundBossTest, "BestSlayer.Audio.Danger.ChaqueGesteDeBossSonne")
 	BS_PASS;
 }
 
-BS_TEST(FBSWorldSoundStrikeTest, "BestSlayer.Audio.Danger.FrappeEtRateDePeu")
+BS_TEST(FBSWorldSoundStrikeTest, "BestSlayer.Audio.Danger.ChaqueFrappeSonne")
 {
 	using namespace BSWorldSoundTestImpl;
 	BS_TRUE("le Faucheur frappe (avant : muet)", WsFirst(TEXT("enemy.strike"), WsOf(TEXT("faucheur"))) == FString(TEXT("faucheur_frappe")));
@@ -331,33 +355,98 @@ BS_TEST(FBSWorldSoundStrikeTest, "BestSlayer.Audio.Danger.FrappeEtRateDePeu")
 	BS_TRUE("le Tank n'en joue pas deux", WsFirst(TEXT("enemy.strike"), WsOf(TEXT("tank"))).IsEmpty());
 	BS_TRUE("ennemi nouveau : frappe générique", WsFirst(TEXT("enemy.strike"), WsOf(TEXT("ennemi_nouveau"))) == FString(TEXT("ennemi_frappe")));
 
+	BS_PASS;
+}
+
+BS_TEST(FBSWorldSoundMissTest, "BestSlayer.Audio.Danger.FrappeRateeDePeu")
+{
 	const FBSNearMissRules& Rules = BSAudioTestData::Config().NearMiss;
-	auto Miss = [&Rules](float DistanceM, float Dot, bool bStruck)
+	// L'ennemi part de StartM, passe à SideM de moi pendant LungeS, puis s'arrête (enemies.json : Faucheur, Tank, Volant)
+	struct FWsLunge { const TCHAR* Who; float StartM, SpeedMs, LungeS; };
+	const FWsLunge Faucheur{TEXT("faucheur"), 3.2f, 14.f, 0.2f}, Tank{TEXT("tank"), 2.6f, 0.f, 0.15f}, Volant{TEXT("volant"), 9.f, 17.f, 0.55f};
+	auto Told = [&Rules](const FWsLunge& L, float SideM, float Dot, float Dt, float StruckAt, float DeadAt)
 	{
 		FBSMissWatch W;
-		W.Strike(FVector(100, 0, 0), DistanceM, Dot, Rules);
-		int32 Told = 0;
-		for (int32 I = 0; I < 60; ++I)
+		float X = L.StartM;
+		W.Strike(std::sqrt(X * X + SideM * SideM), Dot, Rules);
+		int32 N = 0;
+		for (float T = Dt; T < 1.5f; T += Dt)
 		{
-			if (bStruck && I == 5) { W.Struck(); }
-			Told += W.Tick(WsDt) ? 1 : 0;
+			const bool bStriking = T < L.LungeS;
+			if (bStriking) { X -= L.SpeedMs * Dt; }
+			if (StruckAt >= 0.f && T >= StruckAt) { W.Cancel(); }
+			if (DeadAt >= 0.f && T >= DeadAt) { W.Cancel(); }
+			N += W.Tick(std::sqrt(X * X + SideM * SideM), bStriking, Dt, Rules.Reach.Get(L.Who, 0.f)) ? 1 : 0;
 		}
-		return Told;
+		return N;
 	};
-	BS_EQ("frappe évitée de près : dite une fois", Miss(2.f, 1.f, false), 1);
-	BS_EQ("touché : rien", Miss(2.f, 1.f, true), 0);
-	BS_EQ("frappe loin de moi : rien", Miss(9.f, 1.f, false), 0);
-	BS_EQ("frappe dans l'autre sens : rien", Miss(2.f, -1.f, false), 0);
+	for (const float Dt : {1.f / 30.f, 1.f / 60.f, 1.f / 144.f})
+	{
+		BS_EQ("bond du Faucheur esquivé de côté", Told(Faucheur, 1.8f, 1.f, Dt, -1.f, -1.f), 1);
+		BS_EQ("masse du Tank juste devant moi", Told(Tank, 1.f, 1.f, Dt, -1.f, -1.f), 1);
+		BS_EQ("plongée du Volant partie de 9 m (avant : jamais armée)", Told(Volant, 1.6f, 1.f, Dt, -1.f, -1.f), 1);
+		BS_EQ("plongée qui tombe à 5 m : rien", Told(Volant, 5.f, 1.f, Dt, -1.f, -1.f), 0);
+		BS_EQ("touché pendant la frappe : rien", Told(Volant, 1.f, 1.f, Dt, 0.4f, -1.f), 0);
+		BS_EQ("touché au dernier instant : rien", Told(Faucheur, 1.f, 1.f, Dt, 0.21f, -1.f), 0);
+		BS_EQ("Faucheur tué en plein bond : rien", Told(Faucheur, 1.8f, 1.f, Dt, -1.f, 0.1f), 0);
+		BS_EQ("frappe dans l'autre sens : rien", Told(Faucheur, 1.8f, -1.f, Dt, -1.f, -1.f), 0);
+	}
+	BS_FALSE("un Tireur ne se rate pas au corps à corps", Rules.Reach.Has(TEXT("tireur")));
+	BS_PASS;
+}
 
-	auto Shot = [&Rules](float SideM)
+BS_TEST(FBSWorldSoundShotTest, "BestSlayer.Audio.Danger.TirRateDePeuJamaisTirTouche")
+{
+	const FBSNearMissRules& Rules = BSAudioTestData::Config().NearMiss;
+	constexpr float LingerS = 0.16f;   // BSEnemyProjectile.h > PopLingerSeconds : l'orbe éclaté reste là
+	constexpr float TouchM = 0.75f;
+	enum class EWsEnd { Pass, Touch, Reflect, Wall };
+	// Tir à SpeedMs parti de 10 m, décalé de SideM ; EndM : où il s'arrête sur sa route (0 = à ma hauteur)
+	auto Told = [&Rules](EWsEnd End, float SpeedMs, float SideM, float EndM, float Dt, bool bGuest)
 	{
 		FBSPassBy P;
-		int32 Told = 0;
-		for (float X = -12.f; X < 12.f; X += 0.2f) { Told += P.Tick(std::sqrt(X * X + SideM * SideM), Rules.ShotM) ? 1 : 0; }
-		return Told;
+		float X = 10.f, Left = LingerS, V = -SpeedMs;
+		bool bPopped = false, bBack = false;
+		int32 N = 0;
+		for (float T = 0.f; T < 4.f; T += Dt)
+		{
+			if (!bPopped) { X += V * Dt; }
+			const float D = std::sqrt(X * X + SideM * SideM);
+			bPopped = bPopped || (End == EWsEnd::Touch && D <= TouchM) || (End == EWsEnd::Wall && X <= EndM);
+			if (End == EWsEnd::Reflect && !bBack && D <= EndM) { bBack = true; V = SpeedMs * 1.8f; }
+			if (bPopped && (Left -= Dt) <= 0.f) { break; }
+			N += P.Tick(D, !bPopped && !bBack, Dt, Rules.ShotM, bGuest ? TouchM : 0.f) ? 1 : 0;
+		}
+		return N;
 	};
-	BS_EQ("tir qui frôle : une fois", Shot(1.f), 1);
-	BS_EQ("tir au loin : rien", Shot(5.f), 0);
+	for (const float Dt : {1.f / 30.f, 1.f / 60.f, 1.f / 144.f})
+	{
+		for (const float Speed : {7.f, 11.f, 18.f})
+		{
+			BS_EQ("il me touche : jamais « raté »", Told(EWsEnd::Touch, Speed, 0.2f, 0.f, Dt, false), 0);
+			BS_EQ("il me touche de biais : non plus", Told(EWsEnd::Touch, Speed, 0.7f, 0.f, Dt, false), 0);
+			BS_EQ("je le renvoie à 1,3 m : non", Told(EWsEnd::Reflect, Speed, 0.3f, 1.3f, Dt, false), 0);
+			BS_EQ("il éclate sur le mur devant moi : non", Told(EWsEnd::Wall, Speed, 1.f, 0.9f, Dt, false), 0);
+			BS_EQ("il éclate sur le mur à ma hauteur : non", Told(EWsEnd::Wall, Speed, 1.f, -0.1f, Dt, false), 0);
+			BS_EQ("il me frôle à 1 m et continue : une fois", Told(EWsEnd::Pass, Speed, 1.f, 0.f, Dt, false), 1);
+			BS_EQ("il me frôle chez un invité : une fois", Told(EWsEnd::Pass, Speed, 1.f, 0.f, Dt, true), 1);
+			BS_EQ("il me traverse chez un invité, l'hôte n'a pas répondu : silence", Told(EWsEnd::Pass, Speed, 0.3f, 0.f, Dt, true), 0);
+			BS_EQ("il passe à 5 m : rien", Told(EWsEnd::Pass, Speed, 5.f, 0.f, Dt, false), 0);
+		}
+	}
+	// Mon tir renvoyé, vu chez un invité : un orbe neuf qui naît contre moi et s'en va
+	FBSPassBy Mine;
+	int32 N = 0;
+	for (float D = 1.2f; D < 15.f; D += 0.3f) { N += Mine.Tick(D, true, 1.f / 60.f, Rules.ShotM) ? 1 : 0; }
+	BS_EQ("né contre moi : rien", N, 0);
+	// Touché par autre chose pendant qu'il passe
+	FBSPassBy Cut;
+	for (float X = 6.f; X > -6.f; X -= 0.2f)
+	{
+		if (X < 0.5f) { Cut.Cancel(); }
+		N += Cut.Tick(std::sqrt(X * X + 1.f), true, 1.f / 60.f, Rules.ShotM) ? 1 : 0;
+	}
+	BS_EQ("touché pendant qu'il passe : rien", N, 0);
 	BS_PASS;
 }
 
@@ -386,18 +475,40 @@ BS_TEST(FBSWorldSoundHurtTest, "BestSlayer.Audio.Danger.TroisTaillesDeBlessure")
 BS_TEST(FBSWorldSoundReadyTest, "BestSlayer.Audio.Danger.PretUneFoisParCharge")
 {
 	using namespace BSWorldSoundTestImpl;
-	FBSReadyWatch W;
-	int32 Told = 0;
-	for (int32 I = 0; I < 60; ++I) { Told += W.Tick(0.f) ? 1 : 0; }
-	BS_EQ("prête dès l'arrivée : silence", Told, 0);
-	for (int32 Use = 0; Use < 3; ++Use)
+	const FBSReadyRules& Ready = BSAudioTestData::Config().Ready;
+	auto Told = [&Ready](float RechargeS, float FightS, int32 Uses)
 	{
-		for (int32 I = 60; I >= 0; --I) { Told += W.Tick(static_cast<float>(I) / 60.f) ? 1 : 0; }
-		for (int32 I = 0; I < 60; ++I) { Told += W.Tick(0.f) ? 1 : 0; }
+		// Recharge de RechargeS, le joueur frappe toutes les 0,4 s pendant les FightS premières secondes qui la suivent
+		FBSReadyWatch W;
+		int32 N = 0;
+		float Since = 100.f;
+		for (float T = 0.f; T < 1.f; T += WsDt) { N += W.Tick(0.f, 100.f, WsDt, Ready) ? 1 : 0; }
+		for (int32 Use = 0; Use < Uses; ++Use)
+		{
+			for (float T = 0.f; T < RechargeS + 8.f; T += WsDt)
+			{
+				Since += WsDt;
+				if (T < RechargeS + FightS && Since > 0.4f) { Since = 0.f; }
+				N += W.Tick(FMath::Max(1.f - T / RechargeS, 0.f), Since, WsDt, Ready) ? 1 : 0;
+			}
+		}
+		return N;
+	};
+	BS_EQ("prête dès l'arrivée : silence", Told(6.f, 0.f, 0), 0);
+	BS_EQ("trois longues recharges au calme : trois sons", Told(6.f, 0.f, 3), 3);
+	BS_EQ("recharge de 2 s : muette", Told(2.f, 0.f, 5), 0);
+	BS_EQ("en plein enchaînement, un répit juste après : un son, au répit", Told(6.f, 1.5f, 1), 1);
+	BS_EQ("le joueur ne lâche pas : la nouvelle s'oublie", Told(6.f, 6.f, 3), 0);
+	FBSReadyWatch None;
+	BS_FALSE("pas de compétence : rien", None.Tick(-1.f, 100.f, WsDt, Ready));
+	for (const TCHAR* H : {TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")})
+	{
+		const FBSSoundEventDef* Grain = BSAudioTestData::Config().FindEvent(FString(TEXT("pret_competence_")) + H);
+		BS_TRUE("un grain, 3 prises", Grain != nullptr && Grain->Files.Num() == 3);
+		FBSMusicPush Quiet;
+		if (Grain) { Quiet.Feed(BSAudioTestData::Config().MusicPush, Grain->Id, Grain->Priority, 0.f); }
+		BS_NEAR("il ne creuse pas la musique", Quiet.Tick(BSAudioTestData::Config().MusicPush, 0.03f), 0.f, 0.001f);
 	}
-	BS_EQ("trois recharges : trois sons", Told, 3);
-	for (int32 I = 0; I < 10; ++I) { Told += W.Tick(-1.f) ? 1 : 0; }
-	BS_EQ("pas de compétence : rien", Told, 3);
 	TArray<FString> Files;
 	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
 	for (const TCHAR* H : {TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")})
@@ -463,24 +574,85 @@ BS_TEST(FBSWorldSoundPushTest, "BestSlayer.Audio.Mixage.LaMusiqueSEcarteDevantLe
 	BS_NEAR("au repos", P.Tick(R, WsDt), 0.f, 0.001f);
 	P.Feed(R, TEXT("telegraph_tank"), 1, 0.f);
 	float Deep = 0.f, DownAt = -1.f, BackAt = -1.f;
-	for (int32 Ms = 1; Ms <= 800; ++Ms)
+	for (int32 Ms = 1; Ms <= 1200; ++Ms)
 	{
 		const float Db = P.Tick(R, 0.001f);
 		Deep = FMath::Min(Deep, Db);
-		if (DownAt < 0.f && Db <= -5.9f) { DownAt = static_cast<float>(Ms); }
+		if (DownAt < 0.f && Db <= -5.8f) { DownAt = static_cast<float>(Ms); }
 		if (DownAt > 0.f && BackAt < 0.f && Db >= -0.1f) { BackAt = static_cast<float>(Ms); }
 	}
-	BS_NEAR("creux de 6 dB sur une annonce", Deep, -6.f, 0.05f);
+	BS_NEAR("creux de 6 dB sur une annonce", Deep, -6.f, 0.15f);
 	BS_TRUE("en 30 ms, avant la fin de l'attaque", DownAt > 0.f && DownAt <= 32.f);
-	BS_TRUE("revenue en moins de 0,45 s", BackAt > 150.f && BackAt < 450.f);
+	BS_TRUE("revenue en 0,4 à 0,6 s après la tenue", BackAt - 150.f >= 400.f && BackAt - 150.f <= 600.f);
+	for (int32 I = 0; I < 600; ++I) { P.Tick(R, WsDt); }
 	P.Feed(R, TEXT("fantassin_swing"), 3, 0.f);
 	BS_NEAR("un souffle de lame n'écarte rien", P.Tick(R, 0.03f), 0.f, 0.001f);
 	P.Feed(R, TEXT("explosion"), 2, -20.f);
 	BS_NEAR("un coup lointain non plus", P.Tick(R, 0.03f), 0.f, 0.001f);
 	BS_NEAR("le creux et le ducking ne s'ajoutent pas", FBSWorldSoundRules::MusicDipDb(-6.f, -4.f), -2.f, 0.001f);
 	BS_NEAR("le ducking seul suffit", FBSWorldSoundRules::MusicDipDb(-2.f, -4.f), 0.f, 0.001f);
+	for (const TCHAR* Small : {TEXT("low_health"), TEXT("hurt_light"), TEXT("fantassin_impact"), TEXT("pret_ultime_severe"), TEXT("crit")})
+	{
+		FBSMusicPush Still;
+		Still.Feed(R, Small, 2, 0.f);
+		BS_NEAR("le cœur, la petite blessure, « prêt » et mes coups n'écartent rien", Still.Tick(R, 0.03f), 0.f, 0.001f);
+	}
 	const FBSMasterDynamics& M = BSAudioTestData::Config().Master;
 	BS_TRUE("compresseur calmé (avant : -12 dB, 3:1)", M.CompThresholdDb >= -6.f && M.CompRatio <= 2.f);
+	BS_PASS;
+}
+
+BS_TEST(FBSWorldSoundMeleePushTest, "BestSlayer.Audio.Mixage.LaMusiquePorteLaMelee")
+{
+	using namespace BSWorldSoundTestImpl;
+	const FBSMusicPushRules& R = BSAudioTestData::Config().MusicPush;
+	for (const float PerS : {4.f, 6.f, 8.f})
+	{
+		// 20 s de mêlée : PerS annonces par seconde, à écarts inégaux, et autant de coups ordinaires
+		FBSMusicPush P;
+		float Next = 0.f, Sum = 0.f, Was = 0.f, Turn = 0.f;
+		int32 N = 0, Seen = 0, Swings = 0;
+		bool bRising = false;
+		for (float T = 0.f; T < 20.f; T += WsDt)
+		{
+			if (T >= Next)
+			{
+				P.Feed(R, TEXT("telegraph_tank"), 1, 0.f);
+				P.Feed(R, TEXT("explosion"), 2, 0.f);
+				Next += (0.5f + static_cast<float>((N++ * 7) % 11) / 10.f) / PerS;
+			}
+			const float Db = P.Tick(R, WsDt);
+			if (T < 2.f) { Was = Turn = Db; continue; }
+			Sum += Db;
+			++Seen;
+			// Une oscillation s'entend à partir de 1 dB
+			if (bRising ? Db < Turn - 1.f : Db > Turn + 1.f) { bRising = !bRising; Turn = Db; ++Swings; }
+			Turn = bRising ? FMath::Max(Turn, Db) : FMath::Min(Turn, Db);
+			Was = Db;
+		}
+		BS_TRUE("creux moyen de 2 dB au plus (avant : 4 à 5)", Sum / static_cast<float>(Seen) >= -2.f);
+		BS_TRUE("elle s'écarte encore un peu", Sum / static_cast<float>(Seen) <= -0.5f);
+		BS_TRUE("moins d'une oscillation par seconde (avant : 2,6)", static_cast<float>(Swings) / 2.f / 18.f < 1.f);
+		BS_TRUE("sans remonter au-dessus de son niveau", Was <= 0.f);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSWorldSoundLowLifeTest, "BestSlayer.Audio.Mixage.MusiqueEtouffeeAVieBasse")
+{
+	const FBSLowLifeFilter& Filter = BSAudioTestData::Config().LowLife;
+	BS_TRUE("réglé", Filter.Hz >= 800.f && Filter.Hz <= 3000.f);
+	for (const float Dt : {1.f / 30.f, 1.f / 60.f, 1.f / 144.f})
+	{
+		float Hz = FBSWorldSoundRules::OpenHz;
+		for (float T = 0.f; T < Filter.RampS * 0.5f; T += Dt) { Hz = FBSWorldSoundRules::LowLifeHz(Hz, true, Filter, Dt); }
+		BS_TRUE("à mi-descente : ni ouvert ni fermé", Hz < 9000.f && Hz > Filter.Hz * 1.5f);
+		for (float T = 0.f; T < Filter.RampS; T += Dt) { Hz = FBSWorldSoundRules::LowLifeHz(Hz, true, Filter, Dt); }
+		BS_NEAR("étouffée", Hz, Filter.Hz, 0.5f);
+		for (float T = 0.f; T < Filter.RampS + 0.1f; T += Dt) { Hz = FBSWorldSoundRules::LowLifeHz(Hz, false, Filter, Dt); }
+		BS_NEAR("soigné : elle se rouvre", Hz, FBSWorldSoundRules::OpenHz, 0.5f);
+	}
+	BS_NEAR("sans la clé : rien ne change", FBSWorldSoundRules::LowLifeHz(FBSWorldSoundRules::OpenHz, true, FBSLowLifeFilter(), 0.1f), FBSWorldSoundRules::OpenHz, 0.5f);
 	BS_PASS;
 }
 

@@ -214,9 +214,30 @@ struct BESTSLAYER_API FBSMasterDynamics
 struct BESTSLAYER_API FBSHeroVoiceRules
 {
 	bool bOn = false;
-	/** Une attaque sur EffortEvery d'un même enchaînement souffle ; au-delà de ChainS sans frapper, l'enchaînement est fini. */
-	int32 EffortEvery = 3;
+	/** Au-delà de ChainS sans frapper, l'enchaînement est fini ; un souffle ne vient que sur un coup enchaîné. */
 	float ChainS = 1.3f;
+	/** Écart entre deux souffles (s), tiré entre les deux : 10 à 15 par minute de combat, jamais en cadence. */
+	float EffortMinS = 3.2f;
+	float EffortMaxS = 6.4f;
+};
+
+/** Compétence prête (`ready`) : ce qui mérite d'être dit. */
+struct BESTSLAYER_API FBSReadyRules
+{
+	/** Une recharge plus courte ne s'annonce pas (s). */
+	float MinS = 0.f;
+	/** Le joueur enchaîne : on attend qu'il n'ait plus frappé depuis tant (s)… */
+	float QuietS = 0.f;
+	/** … et passé ce délai la nouvelle est vieille : on se tait. */
+	float ForgetS = 3.f;
+};
+
+/** Musique étouffée quand la vie est basse (`low_life_filter`) ; Hz 0 : éteint. */
+struct BESTSLAYER_API FBSLowLifeFilter
+{
+	float Hz = 0.f;
+	/** Durée de la descente, et de la remontée (s). */
+	float RampS = 0.5f;
 };
 
 /** Taille d'un coup reçu, en part de la vie (`hurt_levels`). */
@@ -227,15 +248,17 @@ struct BESTSLAYER_API FBSHurtLevels
 	float Heavy = 0.2f;
 };
 
-/** Raté de peu (`near_miss`) : frappe esquivée à moins de ReachM, tir qui passe à moins de ShotM. */
+/** Raté de peu (`near_miss`) : frappe esquivée à moins de Reach[type], tir qui passe à moins de ShotM. */
 struct BESTSLAYER_API FBSNearMissRules
 {
 	bool bOn = false;
-	float ReachM = 3.6f;
-	float WindowS = 0.28f;
+	/** Une frappe partie de plus loin ne me vise pas (m). */
+	float StartM = 11.f;
+	/** Délai laissé au coup pour toucher, une fois la frappe finie (s). */
+	float WindowS = 0.1f;
 	float ShotM = 1.6f;
-	/** Ennemis dont la frappe peut se rater de peu. */
-	TArray<FString> Types;
+	/** Type d'ennemi → au plus près, de centre à centre, sa frappe est « ratée de peu » (m) ; absent : jamais. */
+	FBSFloatTable Reach;
 };
 
 /** Musique qui s'écarte devant les coups (`music_push`) : creux (dB) par priorité ou par événement, et son enveloppe. */
@@ -247,6 +270,8 @@ struct BESTSLAYER_API FBSMusicPushRules
 	float AttackMs = 30.f;
 	float HoldMs = 120.f;
 	float ReleaseMs = 240.f;
+	/** Creux que la mêlée peut coûter à la musique (dB·s, oubliés en 2 s) ; 0 : sans limite. */
+	float BudgetDbS = 0.f;
 	FBSFloatTable Events;
 };
 
@@ -349,6 +374,8 @@ struct BESTSLAYER_API FBSAudioConfig
 	/** Frappe de chaque type d'ennemi (`enemy_strikes`) ; "" : son déjà joué par l'ennemi ; « * » : tout type absent. */
 	FBSStringTable EnemyStrikes;
 	FBSHeroVoiceRules HeroVoices;
+	FBSReadyRules Ready;
+	FBSLowLifeFilter LowLife;
 	FBSHurtLevels Hurt;
 	FBSNearMissRules NearMiss;
 	FBSMusicPushRules MusicPush;

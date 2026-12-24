@@ -126,18 +126,24 @@ for bid, bc in (a.get("boss_soundscape") or {}).items():
 # Sections propres à Unreal, comme ParseWorldSound
 if isinstance(ov.get("voices"), dict):
     v = ov["voices"]
-    L.append(f"\tC.HeroVoices.bOn = {str(v.get('on') is True).lower()}; C.HeroVoices.EffortEvery = {max(round(num(v,'effort_every',3)),1)}; C.HeroVoices.ChainS = {f(num(v,'chain_s',1.3))};")
+    L.append(f"\tC.HeroVoices.bOn = {str(v.get('on') is True).lower()}; C.HeroVoices.ChainS = {f(num(v,'chain_s',1.3))}; C.HeroVoices.EffortMinS = {f(num(v,'effort_min_s',3.2))}; C.HeroVoices.EffortMaxS = {f(num(v,'effort_max_s',6.4))};")
+if isinstance(ov.get("ready"), dict):
+    v = ov["ready"]
+    L.append(f"\tC.Ready.MinS = {f(num(v,'min_s',0))}; C.Ready.QuietS = {f(num(v,'quiet_s',0))}; C.Ready.ForgetS = {f(num(v,'forget_s',3))};")
+if isinstance(ov.get("low_life_filter"), dict):
+    v = ov["low_life_filter"]
+    L.append(f"\tC.LowLife.Hz = {f(num(v,'hz',0))}; C.LowLife.RampS = {f(max(num(v,'ramp_s',0.5),0.05))};")
 if isinstance(ov.get("hurt_levels"), dict):
     v = ov["hurt_levels"]
     L.append(f"\tC.Hurt.bOn = true; C.Hurt.Light = {f(num(v,'light',0.07))}; C.Hurt.Heavy = {f(num(v,'heavy',0.2))};")
 if isinstance(ov.get("near_miss"), dict):
     v = ov["near_miss"]
-    L.append(f"\tC.NearMiss.bOn = true; C.NearMiss.ReachM = {f(num(v,'reach_m',3.6))}; C.NearMiss.WindowS = {f(num(v,'window_s',0.28))}; C.NearMiss.ShotM = {f(num(v,'shot_m',1.6))};")
-    for x in v.get("types", []): L.append(f"\tC.NearMiss.Types.Add({s(x)});")
+    L.append(f"\tC.NearMiss.bOn = true; C.NearMiss.StartM = {f(num(v,'start_m',11))}; C.NearMiss.WindowS = {f(num(v,'window_s',0.1))}; C.NearMiss.ShotM = {f(num(v,'shot_m',1.6))};")
+    table(v.get("reach_m"), "NearMiss.Reach", "num")
 if isinstance(ov.get("music_push"), dict):
     v = ov["music_push"]
     L.append("\tC.MusicPush.bOn = true;")
-    for k, name, d in [("p1_db","P1Db",-6),("p2_db","P2Db",-4),("attack_ms","AttackMs",30),("hold_ms","HoldMs",120),("release_ms","ReleaseMs",240)]: L.append(f"\tC.MusicPush.{name} = {f(num(v,k,d))};")
+    for k, name, d in [("p1_db","P1Db",-6),("p2_db","P2Db",-4),("attack_ms","AttackMs",30),("hold_ms","HoldMs",120),("release_ms","ReleaseMs",240),("budget_db_s","BudgetDbS",0)]: L.append(f"\tC.MusicPush.{name} = {f(num(v,k,d))};")
     table(v.get("events"), "MusicPush.Events", "num")
 if isinstance(ov.get("master"), dict):
     for k, name in [("threshold_db","CompThresholdDb"),("ratio","CompRatio"),("attack_ms","CompAttackMs"),("release_ms","CompReleaseMs")]:

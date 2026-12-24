@@ -271,7 +271,9 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> MusicComps;
 	TArray<int32> MusicCompTheme;
 	TArray<int32> MusicCompLayer;
-	bool bMusicPaused = false;
+	/** Passe-bas posé sur la musique, et celui que la vie demande (Hz). */
+	float MusicFilterHz = FBSWorldSoundRules::OpenHz;
+	float LowLifeHz = FBSWorldSoundRules::OpenHz;
 
 	TWeakObjectPtr<AActor> Hero;
 	/** Le héros a été choisi (FollowHero) : un autre qui apparaît ne prend pas sa place. */

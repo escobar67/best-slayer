@@ -147,16 +147,21 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - Corps (S2) : le pas tombe quand le pied se pose (os `LeftFoot` / `RightFoot`), sinon tous les `stride_m`. Son = sol de la
   carte × poids du corps, plus la tenue du héros. Sévère flotte : pas de pas, sa robe seulement. Table : `bodies`.
 - Voix sans mots (S1) : `voix_<héros>_<moment>`, une seule bouche par héros (`mouth`) : la douleur coupe l'effort, jamais
-  l'inverse. `voices > on` : false les éteint toutes.
+  l'inverse. `voices > on` : false les éteint toutes ; la mort s'entend quand même (`mort_corps_<héros>`, bus Effets). Un
+  seul acteur par héros : fiches dans `voices > casting`, tenues par `check_sounds.py`. Souffles : 10 à 15 par minute.
+- Compétence prête (S10) : un grain, muet si la recharge est courte (`ready > min_s`) ou si le joueur enchaîne (`quiet_s`).
 - Attaque de boss (S7) : `bos_<boss>_windup_<attaque>` + courte signature `telegraph_court_<boss>`. **Attaque sans geste
   dédié : le jeu joue la longue annonce `telegraph_<boss>`** ; rien à déclarer. Un ennemi nouveau frappe avec `ennemi_frappe`
   (`enemy_strikes > *`). `check_sounds.py` liste les attaques qui attendent leur son.
-- Raté de peu (S9) : `near_miss` ; la frappe part tout près et rien n'a touché 0,28 s plus tard, ou un tir frôle.
+- Raté de peu (S9) : `near_miss`. Frappe : l'ennemi est suivi tant qu'il frappe ; il faut qu'il soit passé à moins de
+  `reach_m` et que rien n'ait touché. Tir : il faut qu'il soit passé et vole encore (`CanReceiveHeroHit`), donc ni éclaté sur
+  moi, ni sur un mur, ni renvoyé. Un ennemi nouveau se déclare dans `reach_m`.
 - Lieux (S13) : `places > maps > <carte>`, repère des fiches d'arène. Sans `every_s` : boucle placée. Avec : événement rare.
   Entre les vagues le fond monte (`calm_lift_db`) et la musique descend (`calm_music_db`).
 - Mixage (S14) : la musique s'écarte devant P1 et P2 par une enveloppe (`music_push`), pas par la chaîne latérale du
   moteur : `FSubmixEffectDynamicsProcessorSettings` sait le faire, mais il faut un asset de submix pour la musique, qu'on
   ne peut pas créer sans l'éditeur. Compresseur général calmé (`master`) : −6 dB, 2:1.
+  `budget_db_s` : une annonce seule a ses 6 dB, une mêlée ne prend que 1,6 dB de moyenne. Vie basse (S19) : `low_life_filter`.
 - Contrôle : `python3 unreal/tools/check_sounds.py --mesures`. Refaire les sons : `derive_world_sounds.py`.
 
 ## Reste à faire (hors de ce dossier)

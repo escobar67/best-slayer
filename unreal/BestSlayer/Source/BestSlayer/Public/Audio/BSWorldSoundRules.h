@@ -60,53 +60,78 @@ private:
 	float AirS = 0.f;
 };
 
-/** Souffles d'attaque : le premier d'un enchaînement se tait, un sur EffortEvery souffle. */
+/** Souffles d'attaque : jamais sur un coup isolé, et pas plus d'un par écart tiré (10 à 15 par minute de combat). */
 struct BESTSLAYER_API FBSEffortCounter
 {
 	int32 Chain = 0;
 	/** SinceAttackS : temps depuis la dernière attaque, tel que le volant du héros le donne. Vrai : ce coup souffle. */
-	bool Tick(float SinceAttackS, const FBSHeroVoiceRules& Rules);
+	bool Tick(float SinceAttackS, float Dt, const FBSHeroVoiceRules& Rules);
 
 private:
 	float Before = 100.f;
+	float SinceBreathS = 100.f;
+	int32 Drawn = 0;
 };
 
-/** Une jauge qui se remplit : vrai une seule fois, quand elle devient pleine après avoir été entamée. */
+/**
+ * Une jauge qui se remplit : vrai une seule fois, quand elle devient pleine après avoir été entamée. Une recharge trop
+ * courte se tait ; en plein enchaînement, la nouvelle attend le premier répit, puis s'oublie.
+ */
 struct BESTSLAYER_API FBSReadyWatch
 {
 	/** LeftShare : part de recharge restante (1 vient de partir, 0 prêt, négatif : pas de capacité). */
-	bool Tick(float LeftShare);
+	bool Tick(float LeftShare, float SinceAttackS, float Dt, const FBSReadyRules& Rules);
 
 private:
 	bool bSpent = false;
+	float SpentS = 0.f;
+	/** Attend un répit depuis tant (s) ; négatif : rien à dire. */
+	float WaitS = -1.f;
 };
 
-/** Frappe évitée de peu : armée quand le coup part tout près, dite si rien n'a touché WindowS plus tard. */
+/**
+ * Frappe évitée de peu, une montre par ennemi : armée quand le coup part vers moi, elle suit l'ennemi tant qu'il frappe
+ * (un Volant plonge de 10 m) et parle si son point le plus proche était sous ReachM sans que rien ne m'ait touché.
+ */
 struct BESTSLAYER_API FBSMissWatch
 {
 	/** La frappe part à DistanceM de moi ; ToHeroDot : cosinus entre le regard de l'ennemi et moi. */
-	void Strike(const FVector& At, float DistanceM, float ToHeroDot, const FBSNearMissRules& Rules);
-	/** Un coup m'a touché : plus rien n'est « raté ». */
-	void Struck() { LeftS = 0.f; }
-	bool Tick(float Dt);
-	FVector Where = FVector::ZeroVector;
+	void Strike(float DistanceM, float ToHeroDot, const FBSNearMissRules& Rules);
+	/** Un coup m'a touché, ou l'ennemi est mort : il n'y a plus de raté. */
+	void Cancel() { bArmed = false; }
+	/** bStriking : la frappe est encore en cours. */
+	bool Tick(float DistanceM, bool bStriking, float Dt, float ReachM);
+	bool IsArmed() const { return bArmed; }
 
 private:
+	bool bArmed = false;
+	float NearestM = 0.f;
 	float LeftS = 0.f;
 };
 
-/** Un tir qui me croise : vrai une fois, au plus près, s'il passe à moins de ShotM sans toucher. */
+/** Un tir qui me croise : vrai une fois, quand il s'éloigne encore en vol après être passé à moins de ShotM. */
 struct BESTSLAYER_API FBSPassBy
 {
-	bool Tick(float DistanceM, float ShotM);
+	/**
+	 * bFlying : ni éclaté, ni renvoyé ; un tir arrêté ne « frôle » plus jamais. TouchM : chez un invité, un tir passé
+	 * plus près que ça a peut-être touché, seul l'hôte le sait : on se tait (0 : le tir dit lui-même qu'il a touché).
+	 */
+	bool Tick(float DistanceM, bool bFlying, float Dt, float ShotM, float TouchM = 0.f);
+	/** Un coup m'a touché pendant qu'il passait. */
+	void Cancel() { bOver = true; }
 
 private:
-	float Before = 1e6f;
-	bool bTold = false;
-	bool bCloser = false;
+	float NearestM = 1e6f;
+	float SinceNearS = 0.f;
+	/** Vu venir de loin : un tir né contre moi (le mien, renvoyé) ne me frôle pas. */
+	bool bComing = false;
+	bool bOver = false;
 };
 
-/** Creux de la musique devant les coups : attaque, tenue, relâche (`music_push`). */
+/**
+ * Creux de la musique devant les coups : attaque, tenue, relâche (`music_push`). Une annonce seule a tout son creux ;
+ * quand elles pleuvent, le budget l'use et la musique revient porter la mêlée au lieu de s'effacer.
+ */
 class BESTSLAYER_API FBSMusicPush
 {
 public:
@@ -119,10 +144,16 @@ private:
 	float NowDb = 0.f;
 	float WantDb = 0.f;
 	float HoldS = 0.f;
+	/** Creux récent (dB·s), oublié en 2 s. */
+	float SpentDbS = 0.f;
 };
 
 struct BESTSLAYER_API FBSWorldSoundRules
 {
+	/** Passe-bas de la musique grand ouvert (Hz). */
+	static constexpr float OpenHz = 18000.f;
+	/** Passe-bas du moment : glisse vers Filter.Hz quand la vie est basse, se rouvre sinon ; en octaves, donc sans marche. */
+	static float LowLifeHz(float NowHz, bool bLow, const FBSLowLifeFilter& Filter, float Dt);
 	/** `pas_<sol>_<poids>` ; "" si le sol ou le poids manque. */
 	static FString StepEvent(const FBSBodyRules& Rules, const FString& MapId, const FBSWalkerDef& Walker);
 	/** Attente avant l'événement rare N du point Index (s) : hachage dans [MinS, MaxS], sans hasard de jeu. */

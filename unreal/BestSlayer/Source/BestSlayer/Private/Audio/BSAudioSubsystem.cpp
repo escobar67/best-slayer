@@ -1078,7 +1078,8 @@ void UBSAudioSubsystem::EnsureTheme(const FString& Theme, bool bLoop)
 		// La musique continue pendant la pause, étouffée par le passe-bas (`music_service.gd > _apply_pause_filter`)
 		Comp->bIsUISound = true;
 		Comp->bAlwaysPlay = true;   // jamais retirée par la limite de voix du moteur (couches calées entre elles)
-		Comp->SetLowPassFilterFrequency(PauseLowPassHz);
+		Comp->SetLowPassFilterFrequency(MusicFilterHz);   // un thème qui naît pendant la pause ou à vie basse l'est déjà
+		Comp->SetLowPassFilterEnabled(MusicFilterHz < FBSWorldSoundRules::OpenHz - 1.f);
 		MusicComps.Add(Comp);
 		MusicCompTheme.Add(Index);
 		MusicCompLayer.Add(L);
@@ -1231,8 +1232,10 @@ void UBSAudioSubsystem::ApplyMusicCommands()
 {
 	const UWorld* World = GetWorld();
 	const bool bPaused = World != nullptr && World->IsPaused();
-	const bool bPauseChanged = bPaused != bMusicPaused;
-	bMusicPaused = bPaused;
+	// La pause étouffe plus que la vie basse : elle garde la main
+	const float FilterHz = bPaused ? PauseLowPassHz : LowLifeHz;
+	const bool bFilterChanged = FMath::Abs(FilterHz - MusicFilterHz) > 0.5f;
+	MusicFilterHz = FilterHz;
 	const float Bus = BusLinear(TEXT("Musique"));
 	for (int32 I = 0; I < MusicComps.Num(); ++I)
 	{
@@ -1250,9 +1253,10 @@ void UBSAudioSubsystem::ApplyMusicCommands()
 		{
 			Comp->Stop();
 		}
-		if (bPauseChanged)
+		if (bFilterChanged)
 		{
-			Comp->SetLowPassFilterEnabled(bPaused);
+			Comp->SetLowPassFilterFrequency(FilterHz);
+			Comp->SetLowPassFilterEnabled(FilterHz < FBSWorldSoundRules::OpenHz - 1.f);
 		}
 		const float Db = Mixer.LayerDb(Theme, MusicCompLayer[I]);
 		Comp->SetVolumeMultiplier(Db <= FBSMusicMixer::SilentDb ? 0.f : BSAudioMath::DbToLinear(Db + MusicDipDb) * Bus);
@@ -1439,7 +1443,10 @@ void UBSAudioSubsystem::TickHeart(float Dt)
 		return; // figé avec la partie, il reprend où il en était
 	}
 	const bool bFight = F != nullptr && F->IsLive() && F->HasHero() && !F->IsOver() && !(F->HasDuel() && F->GetDuel().bOver) && !bHeroDead;
-	if (FBSAudioRules::LowHealthBeat(bFight ? F->GetHeroLife() : 1.f, Config.Music.LowHealthRatio, bFight, Dt, HeartLeftS))
+	// S19 : la musique s'étouffe avec le battement ; toi d'abord, elle ensuite
+	const float Life = bFight ? F->GetHeroLife() : 1.f;
+	LowLifeHz = FBSWorldSoundRules::LowLifeHz(LowLifeHz, bFight && Life > 0.f && Life < Config.Music.LowHealthRatio, Config.LowLife, Dt);
+	if (FBSAudioRules::LowHealthBeat(Life, Config.Music.LowHealthRatio, bFight, Dt, HeartLeftS))
 	{
 		PlayResolved(TEXT("low_health"), false, FVector::ZeroVector);
 	}

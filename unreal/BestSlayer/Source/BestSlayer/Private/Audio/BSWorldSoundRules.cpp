@@ -17,6 +17,21 @@ namespace BSWorldSoundImpl
 	constexpr float MinAirS = 0.12f;
 	/** Un coup que la distance étouffe de plus que ça n'écarte plus la musique (dB). */
 	constexpr float FarDb = -14.f;
+	/** Un tir est « vu venir » au-delà de tant de fois la distance du frôlement. */
+	constexpr float ComingShare = 1.5f;
+	/** Il est passé : il s'éloigne d'autant (m), depuis autant (s), et vole toujours. */
+	constexpr float PassedM = 0.35f;
+	constexpr float PassedS = 0.05f;
+	/** Mémoire du budget de la musique (s), et part que les coups ordinaires (P2 et moins) peuvent en prendre. */
+	constexpr float BudgetS = 2.f;
+	constexpr float SecondShare = 0.5f;
+
+	/** Part tirée dans [0, 1[ sans hasard de jeu : même suite pour tous. */
+	float Draw(double A, double B)
+	{
+		const double X = std::sin(A * 12.9898 + B * 78.233 + 3.7) * 43758.5453;
+		return static_cast<float>(X - std::floor(X));
+	}
 }
 
 bool FBSBodyTracker::FootDown(int32 Foot, float HeightM, float Dt)
@@ -106,48 +121,91 @@ FBSBodySounds FBSBodyTracker::Tick(const FBSBodyFrame& In, float StrideM, float 
 	return Out;
 }
 
-bool FBSEffortCounter::Tick(float SinceAttackS, const FBSHeroVoiceRules& Rules)
+bool FBSEffortCounter::Tick(float SinceAttackS, float Dt, const FBSHeroVoiceRules& Rules)
 {
+	SinceBreathS += Dt;
 	const bool bNew = SinceAttackS < Before - 0.0001f;
 	if (bNew)
 	{
 		Chain = Before <= Rules.ChainS ? Chain + 1 : 1;
 	}
 	Before = SinceAttackS;
-	return Rules.bOn && bNew && Chain % FMath::Max(Rules.EffortEvery, 1) == 0;
+	const float Gap = Rules.EffortMinS + (Rules.EffortMaxS - Rules.EffortMinS) * BSWorldSoundImpl::Draw(static_cast<double>(Drawn), 7.0);
+	if (!Rules.bOn || !bNew || Chain < 2 || SinceBreathS < Gap) { return false; }
+	SinceBreathS = 0.f;
+	++Drawn;
+	return true;
 }
 
-bool FBSReadyWatch::Tick(float LeftShare)
+bool FBSReadyWatch::Tick(float LeftShare, float SinceAttackS, float Dt, const FBSReadyRules& Rules)
 {
-	if (LeftShare < 0.f) { bSpent = false; return false; }
-	if (LeftShare > 0.05f) { bSpent = true; return false; }
-	const bool bNow = bSpent && LeftShare <= 0.f;
-	if (bNow) { bSpent = false; }
-	return bNow;
+	if (LeftShare < 0.f)
+	{
+		bSpent = false;
+		WaitS = -1.f;
+		return false;
+	}
+	if (LeftShare > 0.05f && !bSpent)
+	{
+		bSpent = true;
+		SpentS = 0.f;
+	}
+	SpentS += Dt;
+	if (LeftShare > 0.f)
+	{
+		WaitS = LeftShare > 0.05f ? -1.f : WaitS;   // resservie avant d'avoir été dite
+		return false;
+	}
+	if (bSpent)
+	{
+		bSpent = false;
+		WaitS = SpentS >= Rules.MinS ? 0.f : -1.f;
+	}
+	if (WaitS < 0.f) { return false; }
+	const bool bTell = SinceAttackS >= Rules.QuietS;
+	WaitS += Dt;
+	if (bTell || WaitS > Rules.ForgetS) { WaitS = -1.f; }
+	return bTell;
 }
 
-void FBSMissWatch::Strike(const FVector& At, float DistanceM, float ToHeroDot, const FBSNearMissRules& Rules)
+void FBSMissWatch::Strike(float DistanceM, float ToHeroDot, const FBSNearMissRules& Rules)
 {
-	if (!Rules.bOn || DistanceM > Rules.ReachM || ToHeroDot < 0.2f) { return; }
-	Where = At;
+	bArmed = Rules.bOn && DistanceM <= Rules.StartM && ToHeroDot >= 0.2f;
+	NearestM = DistanceM;
 	LeftS = Rules.WindowS;
 }
 
-bool FBSMissWatch::Tick(float Dt)
+bool FBSMissWatch::Tick(float DistanceM, bool bStriking, float Dt, float ReachM)
 {
-	if (LeftS <= 0.f) { return false; }
+	if (!bArmed) { return false; }
+	if (bStriking)
+	{
+		NearestM = FMath::Min(NearestM, DistanceM);
+		return false;
+	}
 	LeftS -= Dt;
-	return LeftS <= 0.f;
+	if (LeftS > 0.f) { return false; }
+	bArmed = false;
+	return NearestM <= ReachM;
 }
 
-bool FBSPassBy::Tick(float DistanceM, float ShotM)
+bool FBSPassBy::Tick(float DistanceM, bool bFlying, float Dt, float ShotM, float TouchM)
 {
-	const bool bLeaves = bCloser && DistanceM > Before;
-	bCloser = DistanceM < Before;
-	const bool bNow = !bTold && bLeaves && Before <= ShotM;
-	Before = DistanceM;
-	bTold = bTold || bNow;
-	return bNow;
+	using namespace BSWorldSoundImpl;
+	bOver = bOver || !bFlying;
+	if (bOver) { return false; }
+	bComing = bComing || DistanceM > ShotM * ComingShare;
+	if (!bComing) { return false; }
+	if (DistanceM < NearestM)
+	{
+		NearestM = DistanceM;
+		SinceNearS = 0.f;
+		return false;
+	}
+	SinceNearS += Dt;
+	if (NearestM > ShotM || DistanceM < NearestM + PassedM || SinceNearS < PassedS) { return false; }
+	bOver = true;
+	return NearestM >= TouchM;
 }
 
 void FBSMusicPush::Feed(const FBSMusicPushRules& Rules, const FString& EventId, int32 Priority, float DistanceDb)
@@ -155,8 +213,13 @@ void FBSMusicPush::Feed(const FBSMusicPushRules& Rules, const FString& EventId, 
 	if (!Rules.bOn || DistanceDb < BSWorldSoundImpl::FarDb) { return; }
 	const float Full = Rules.Events.Get(EventId, Priority <= 1 ? Rules.P1Db : (Priority == 2 ? Rules.P2Db : 0.f));
 	// La distance retire sa part : à mi-chemin du silence, la moitié du creux
-	const float Db = Full * (1.f - DistanceDb / BSWorldSoundImpl::FarDb);
+	float Db = Full * (1.f - DistanceDb / BSWorldSoundImpl::FarDb);
 	if (Db >= 0.f) { return; }
+	if (Priority >= 2 && Rules.BudgetDbS > 0.f)
+	{
+		// Les coups ordinaires n'entament que la moitié du budget : il en reste toujours pour une annonce
+		Db *= FMath::Clamp(1.f - SpentDbS / (Rules.BudgetDbS * BSWorldSoundImpl::SecondShare), 0.f, 1.f);
+	}
 	WantDb = HoldS > 0.f ? FMath::Min(WantDb, Db) : Db;
 	HoldS = (Rules.AttackMs + Rules.HoldMs) / 1000.f;
 }
@@ -165,13 +228,28 @@ float FBSMusicPush::Tick(const FBSMusicPushRules& Rules, float Dt)
 {
 	if (!Rules.bOn) { return 0.f; }
 	HoldS = FMath::Max(HoldS - Dt, 0.f);
-	const float Goal = HoldS > 0.f ? WantDb : 0.f;
+	float Share = 1.f;
+	if (Rules.BudgetDbS > 0.f)
+	{
+		// Le premier tiers est libre : une annonce seule a son creux entier ; ensuite chaque dB·s coûte
+		const float Free = Rules.BudgetDbS / 3.f;
+		Share = FMath::Clamp(1.f - (SpentDbS - Free) / Rules.BudgetDbS, 0.f, 1.f);
+	}
+	const float Goal = HoldS > 0.f ? WantDb * Share : 0.f;
 	const bool bDown = Goal < NowDb;
-	// Le creux entier en AttackMs, la remontée d'un creux plein en ReleaseMs
-	const float Depth = FMath::Max(-FMath::Min(Rules.P1Db, WantDb), 0.1f);
+	// Le creux entier en AttackMs ; la remontée en ReleaseMs, d'un creux plein comme d'un creux usé : pas de pompage
+	const float Depth = FMath::Max(-FMath::Min(Rules.P1Db, WantDb) * (bDown ? 1.f : FMath::Max(Share, 0.2f)), 0.1f);
 	const float Step = Depth * Dt * 1000.f / FMath::Max(bDown ? Rules.AttackMs : Rules.ReleaseMs, 1.f);
 	NowDb = bDown ? FMath::Max(NowDb - Step, Goal) : FMath::Min(NowDb + Step, Goal);
+	SpentDbS = FMath::Max(SpentDbS + (-NowDb - SpentDbS / BSWorldSoundImpl::BudgetS) * Dt, 0.f);
 	return NowDb;
+}
+
+float FBSWorldSoundRules::LowLifeHz(float NowHz, bool bLow, const FBSLowLifeFilter& Filter, float Dt)
+{
+	if (Filter.Hz <= 0.f || Filter.Hz >= OpenHz) { return OpenHz; }
+	const float Factor = std::pow(OpenHz / Filter.Hz, Dt / FMath::Max(Filter.RampS, 0.05f));
+	return bLow ? FMath::Max(NowHz / Factor, Filter.Hz) : FMath::Min(NowHz * Factor, OpenHz);
 }
 
 FString FBSWorldSoundRules::StepEvent(const FBSBodyRules& Rules, const FString& MapId, const FBSWalkerDef& Walker)
@@ -182,8 +260,7 @@ FString FBSWorldSoundRules::StepEvent(const FBSBodyRules& Rules, const FString& 
 
 float FBSWorldSoundRules::RareDelay(const FBSPlacePoint& Point, int32 Index, int32 N)
 {
-	const double X = std::sin(static_cast<double>(Index) * 12.9898 + static_cast<double>(N) * 78.233 + 3.7) * 43758.5453;
-	const float Share = static_cast<float>(X - std::floor(X));
+	const float Share = BSWorldSoundImpl::Draw(static_cast<double>(Index), static_cast<double>(N));
 	const float Delay = Point.MinS + (Point.MaxS - Point.MinS) * Share;
 	return N == 0 ? Delay * 0.5f : Delay;   // le lieu se présente vite
 }

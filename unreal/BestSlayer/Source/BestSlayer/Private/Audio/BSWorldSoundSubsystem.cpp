@@ -14,15 +14,20 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Match/BSMatchHeroRig.h"
+#include "Net/BSNetReplicaActors.h"
 #include "UI/Menus/BSMenuHubActor.h"
 
 namespace BSWorldSoundActors
 {
 	constexpr float CmPerMeter = 100.f;
+	/** Un coup reçu éteint les tirs plus proches que tant de fois la distance du frôlement. */
+	constexpr float StruckReach = 2.f;
 	/** Un corps qui change de place plus vite se téléporte (m/s) : ni pas ni chute. */
 	constexpr float JumpCutMs = 60.f;
 	/** Recherche de nouveaux corps (s). */
 	constexpr float FindEveryS = 0.5f;
+	/** Marge de touche d'un orbe sur un héros (cm, BSEnemyProjectile.h > VisualRadiusCm). */
+	constexpr float OrbMarginCm = 10.f;
 
 	/** Os du pied, avec ou sans l'étiquette de Mixamo ; NAME_None : le modèle n'en a pas. */
 	FName FootBone(const USkeletalMeshComponent* Mesh, const TCHAR* Plain)
@@ -81,7 +86,7 @@ void UBSWorldSoundSubsystem::Tick(float DeltaTime)
 			Bodies[I].Rig = UBSMatchHeroRig::Of(Bodies[I].Who.Get());   // posé après nous
 			Bodies[I].bHero = Bodies[I].Rig.IsValid();
 		}
-		if (Bodies[I].bHero) { TickHero(*Audio, Bodies[I]); }
+		if (Bodies[I].bHero) { TickHero(*Audio, Bodies[I], DeltaTime); }
 		if (Bodies[I].Walker != INDEX_NONE) { TickBody(*Audio, Bodies[I], DeltaTime); }
 	}
 	if (const ACharacter* Hero = MyHero())
@@ -92,8 +97,8 @@ void UBSWorldSoundSubsystem::Tick(float DeltaTime)
 			Mine = Rig;
 			if (Rig != nullptr) { Rig->OnStruck.AddUObject(this, &UBSWorldSoundSubsystem::HandleStruck); }
 		}
-		if (Miss.Tick(DeltaTime)) { Audio->PlayCue(TEXT("enemy.near_miss"), Miss.Where, FString(), false); }
-		TickShots(*Audio, *Hero);
+		TickStrikes(*Audio, *Hero, DeltaTime);
+		TickShots(*Audio, *Hero, DeltaTime);
 	}
 }
 
@@ -174,7 +179,7 @@ void UBSWorldSoundSubsystem::TickBody(UBSAudioSubsystem& Audio, FHeardBody& Body
 	}
 }
 
-void UBSWorldSoundSubsystem::TickHero(UBSAudioSubsystem& Audio, FHeardBody& Body)
+void UBSWorldSoundSubsystem::TickHero(UBSAudioSubsystem& Audio, FHeardBody& Body, float Dt)
 {
 	const UBSMatchHeroRig* Rig = Body.Rig.Get();
 	if (Rig == nullptr || !Rig->IsReady()) { return; }
@@ -185,11 +190,11 @@ void UBSWorldSoundSubsystem::TickHero(UBSAudioSubsystem& Audio, FHeardBody& Body
 	Body.bDead = bDead;
 	Body.bLifeKnown = true;
 
-	const bool bBreath = Body.Effort.Tick(Rig->SinceAttack(), Audio.GetConfig().HeroVoices);
+	const bool bBreath = Body.Effort.Tick(Rig->SinceAttack(), Dt, Audio.GetConfig().HeroVoices);
 	const float Gauge = Rig->GetUltimate();
 	const bool bUltimate = Body.Ultimate >= 1.f && Gauge >= 0.f && Gauge < 0.5f;
 	Body.Ultimate = Gauge;
-	const bool bReady = Body.Skill.Tick(Rig->GetSkillCooldown());
+	const bool bReady = Body.Skill.Tick(Rig->GetSkillCooldown(), Rig->SinceAttack(), Dt, Audio.GetConfig().Ready);
 	if (bDead) { return; }
 	if (bUltimate) { Audio.PlayCue(TEXT("hero.ultimate_voice"), At, Body.Id, false); }
 	else if (bBreath) { Audio.PlayCue(TEXT("hero.effort"), At, Body.Id, false); }
@@ -200,14 +205,54 @@ void UBSWorldSoundSubsystem::NoteStrike(const ABSEnemyBase& Enemy)
 {
 	const UBSAudioSubsystem* Audio = GetWorld() != nullptr ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
 	const ACharacter* Hero = MyHero();
-	if (Audio == nullptr || Hero == nullptr || !Audio->GetConfig().NearMiss.Types.Contains(Enemy.EnemyId.ToString())) { return; }
+	if (Audio == nullptr || Hero == nullptr || !Audio->GetConfig().NearMiss.Reach.Has(Enemy.EnemyId.ToString())) { return; }
 	const FVector To = Hero->GetActorLocation() - Enemy.GetActorLocation();
 	const FVector Flat = FVector(To.X, To.Y, 0.0).GetSafeNormal();
-	Miss.Strike(Enemy.GetActorLocation(), static_cast<float>(To.Size()) / BSWorldSoundActors::CmPerMeter,
+	FHeardStrike* Known = Strikes.FindByPredicate([&Enemy](const FHeardStrike& S) { return S.Enemy.Get() == &Enemy; });
+	if (Known == nullptr)
+	{
+		Known = &Strikes.AddDefaulted_GetRef();
+		Known->Enemy = &Enemy;
+	}
+	Known->Watch.Strike(static_cast<float>(To.Size()) / BSWorldSoundActors::CmPerMeter,
 		static_cast<float>(FVector::DotProduct(Enemy.GetActorForwardVector(), Flat)), Audio->GetConfig().NearMiss);
 }
 
-void UBSWorldSoundSubsystem::TickShots(UBSAudioSubsystem& Audio, const ACharacter& Hero)
+void UBSWorldSoundSubsystem::HandleStruck(const FVector& From)
+{
+	for (FHeardStrike& S : Strikes) { S.Watch.Cancel(); }
+	// Un tir encore loin n'est pas celui qui m'a touché : il pourra me frôler
+	const ACharacter* Hero = MyHero();
+	const UBSAudioSubsystem* Audio = GetWorld() != nullptr ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	if (Hero == nullptr || Audio == nullptr) { return; }
+	const double NearCm = static_cast<double>(Audio->GetConfig().NearMiss.ShotM * BSWorldSoundActors::StruckReach * BSWorldSoundActors::CmPerMeter);
+	for (FHeardShot& S : Shots)
+	{
+		if (S.Shot.IsValid() && FVector::Dist(S.Shot->GetActorLocation(), Hero->GetActorLocation()) <= NearCm) { S.Pass.Cancel(); }
+	}
+}
+
+void UBSWorldSoundSubsystem::TickStrikes(UBSAudioSubsystem& Audio, const ACharacter& Hero, float Dt)
+{
+	for (int32 I = Strikes.Num() - 1; I >= 0; --I)
+	{
+		const ABSEnemyBase* Enemy = Strikes[I].Enemy.Get();
+		if (Enemy == nullptr || Enemy->IsDead() || !Strikes[I].Watch.IsArmed())
+		{
+			Strikes.RemoveAt(I);   // tué en plein bond : on ne rate pas un mort
+			continue;
+		}
+		const FVector At = Enemy->GetActorLocation();
+		const float DistanceM = static_cast<float>(FVector::Dist(At, Hero.GetActorLocation())) / BSWorldSoundActors::CmPerMeter;
+		const float ReachM = Audio.GetConfig().NearMiss.Reach.Get(Enemy->EnemyId.ToString(), 0.f);
+		if (Strikes[I].Watch.Tick(DistanceM, Enemy->GetPhase() == EBSEnemyPhase::Active, Dt, ReachM))
+		{
+			Audio.PlayCue(TEXT("enemy.near_miss"), At, FString(), false);
+		}
+	}
+}
+
+void UBSWorldSoundSubsystem::TickShots(UBSAudioSubsystem& Audio, const ACharacter& Hero, float Dt)
 {
 	const FBSNearMissRules& Rules = Audio.GetConfig().NearMiss;
 	if (!Rules.bOn) { return; }
@@ -225,7 +270,11 @@ void UBSWorldSoundSubsystem::TickShots(UBSAudioSubsystem& Audio, const ACharacte
 			Known->Shot = Orb;
 		}
 		const float DistanceM = static_cast<float>(FVector::Dist(Orb->GetActorLocation(), Hero.GetActorLocation())) / BSWorldSoundActors::CmPerMeter;
-		if (Known->Pass.Tick(DistanceM, Rules.ShotM)) { Audio.PlayCue(TEXT("enemy.near_miss"), Orb->GetActorLocation(), FString(), false); }
+		// Chez un invité l'hôte juge la touche : un tir passé à travers moi ne se dit pas « raté » avant sa réponse
+		const float TouchM = Cast<ABSNetOrb>(Orb) != nullptr
+			? (Orb->VisualRadiusCm + BSWorldSoundActors::OrbMarginCm + Hero.GetSimpleCollisionRadius()) / BSWorldSoundActors::CmPerMeter : 0.f;
+		// « peut encore être frappé » = en vol : ni éclaté sur moi ou sur un mur, ni renvoyé
+		if (Known->Pass.Tick(DistanceM, Orb->CanReceiveHeroHit(), Dt, Rules.ShotM, TouchM)) { Audio.PlayCue(TEXT("enemy.near_miss"), Orb->GetActorLocation(), FString(), false); }
 	}
 }
 

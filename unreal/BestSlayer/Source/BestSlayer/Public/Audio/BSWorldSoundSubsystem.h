@@ -57,19 +57,28 @@ private:
 		FBSPassBy Pass;
 	};
 
+	/** Un ennemi qui frappe vers moi. */
+	struct FHeardStrike
+	{
+		TWeakObjectPtr<const ABSEnemyBase> Enemy;
+		FBSMissWatch Watch;
+	};
+
 	void FindBodies(const UBSAudioSubsystem& Audio);
 	void TickBody(UBSAudioSubsystem& Audio, FHeardBody& Body, float Dt);
-	void TickHero(UBSAudioSubsystem& Audio, FHeardBody& Body);
-	void TickShots(UBSAudioSubsystem& Audio, const ACharacter& Hero);
+	void TickHero(UBSAudioSubsystem& Audio, FHeardBody& Body, float Dt);
+	void TickShots(UBSAudioSubsystem& Audio, const ACharacter& Hero, float Dt);
+	void TickStrikes(UBSAudioSubsystem& Audio, const ACharacter& Hero, float Dt);
 	void TickPlaces(UBSAudioSubsystem& Audio, float Dt);
-	void HandleStruck(const FVector& From) { Miss.Struck(); }
+	/** Touché : aucun coup ni tir en cours n'est plus « raté de peu ». */
+	void HandleStruck(const FVector& From);
 	/** Le héros que ce joueur tient ; nullptr sinon. */
 	ACharacter* MyHero() const;
 
 	TArray<FHeardBody> Bodies;
 	float FindLeftS = 0.f;
 	TArray<FHeardShot> Shots;
-	FBSMissWatch Miss;
+	TArray<FHeardStrike> Strikes;
 	/** Mon héros, dont on écoute les coups reçus. */
 	TWeakObjectPtr<UBSMatchHeroRig> Mine;
 	/** Lieu en train de sonner, et l'heure de chacun de ses événements rares. */

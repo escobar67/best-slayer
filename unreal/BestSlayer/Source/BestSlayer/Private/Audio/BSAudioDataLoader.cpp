@@ -112,8 +112,20 @@ namespace
 		if (const TSharedPtr<FJsonObject> V = ObjOf(Overlay, TEXT("voices")))
 		{
 			Out.HeroVoices.bOn = BoolOr(V, TEXT("on"), false);
-			Out.HeroVoices.EffortEvery = FMath::Max(FMath::RoundToInt(NumOr(V, TEXT("effort_every"), 3.f)), 1);
-			Out.HeroVoices.ChainS = NumOr(V, TEXT("chain_s"), 1.3f);
+			Out.HeroVoices.ChainS = NumOr(V, TEXT("chain_s"), Out.HeroVoices.ChainS);
+			Out.HeroVoices.EffortMinS = NumOr(V, TEXT("effort_min_s"), Out.HeroVoices.EffortMinS);
+			Out.HeroVoices.EffortMaxS = NumOr(V, TEXT("effort_max_s"), Out.HeroVoices.EffortMaxS);
+		}
+		if (const TSharedPtr<FJsonObject> R = ObjOf(Overlay, TEXT("ready")))
+		{
+			Out.Ready.MinS = NumOr(R, TEXT("min_s"), 0.f);
+			Out.Ready.QuietS = NumOr(R, TEXT("quiet_s"), 0.f);
+			Out.Ready.ForgetS = NumOr(R, TEXT("forget_s"), Out.Ready.ForgetS);
+		}
+		if (const TSharedPtr<FJsonObject> L = ObjOf(Overlay, TEXT("low_life_filter")))
+		{
+			Out.LowLife.Hz = NumOr(L, TEXT("hz"), 0.f);
+			Out.LowLife.RampS = FMath::Max(NumOr(L, TEXT("ramp_s"), Out.LowLife.RampS), 0.05f);
 		}
 		if (const TSharedPtr<FJsonObject> H = ObjOf(Overlay, TEXT("hurt_levels")))
 		{
@@ -124,11 +136,10 @@ namespace
 		if (const TSharedPtr<FJsonObject> N = ObjOf(Overlay, TEXT("near_miss")))
 		{
 			Out.NearMiss.bOn = true;
-			Out.NearMiss.ReachM = NumOr(N, TEXT("reach_m"), Out.NearMiss.ReachM);
+			Out.NearMiss.StartM = NumOr(N, TEXT("start_m"), Out.NearMiss.StartM);
 			Out.NearMiss.WindowS = NumOr(N, TEXT("window_s"), Out.NearMiss.WindowS);
 			Out.NearMiss.ShotM = NumOr(N, TEXT("shot_m"), Out.NearMiss.ShotM);
-			Out.NearMiss.Types.Reset();
-			Strings(N->TryGetField(TEXT("types")), Out.NearMiss.Types);
+			FloatTable(ObjOf(N, TEXT("reach_m")), Out.NearMiss.Reach);
 		}
 		if (const TSharedPtr<FJsonObject> P = ObjOf(Overlay, TEXT("music_push")))
 		{
@@ -139,6 +150,7 @@ namespace
 			R.AttackMs = NumOr(P, TEXT("attack_ms"), R.AttackMs);
 			R.HoldMs = NumOr(P, TEXT("hold_ms"), R.HoldMs);
 			R.ReleaseMs = NumOr(P, TEXT("release_ms"), R.ReleaseMs);
+			R.BudgetDbS = NumOr(P, TEXT("budget_db_s"), R.BudgetDbS);
 			FloatTable(ObjOf(P, TEXT("events")), R.Events);
 		}
 		if (const TSharedPtr<FJsonObject> D = ObjOf(Overlay, TEXT("master")))
