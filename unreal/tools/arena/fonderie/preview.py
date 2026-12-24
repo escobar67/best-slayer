@@ -661,7 +661,7 @@ def place_grains(sc, grains, eye, view, right):
 
 
 def marks(sc, hero, yaw, shown):
-    """Repères d'arrivée (BSMatchMarker.cpp > Spawn, Crest) : Pétard de vague, envoi adverse, envoi allié, juste avant la sortie."""
+    """Repères d'arrivée (BSMatchMarker.cpp > Spawn, Crest) : Pétard de vague, Meute adverse, envoi allié, juste avant la sortie."""
     for o in [o for o in bpy.data.objects if o.get("repere")]:
         bpy.data.objects.remove(o)
     if not shown:
@@ -683,16 +683,16 @@ def marks(sc, hero, yaw, shown):
         emit(rgb(color), glow * 0.42)
         o.data.materials.append(m)
 
-    for d, s, color, sign in ((9, -5.0, pal["petard"], None), (9, 0.6, pal["enemy"], "adverse"), (9, 5.6, pal["ally"], "allie")):
+    for d, s, color, sign in ((9, -5.0, pal["petard"], None), (9, 0.6, pal["enemy"], "adverse"), (11, 1.6, pal["enemy"], "adverse"), (10.5, -0.8, pal["enemy"], "adverse"), (12.5, 0.4, pal["enemy"], "adverse"), (9, 5.6, pal["ally"], "allie")):
         at = (hero[0] + math.sin(a) * d + math.cos(a) * s, hero[1] - math.cos(a) * d + math.sin(a) * s)
         for dx, dy, size, z, k, lean in ((0, 0, (26, 26, 150), 75, 9, (4, -5)), (24, 26, (17, 17, 92), 46, 7, (-9, 11)), (-22, -24, (15, 15, 70), 35, 7, (10, -14))):
             cone((at[0] + dx / 100, at[1] + dy / 100), size, z, True, color, k * 1.4, lean=lean)
         if sign == "adverse":
-            cone(at, (44, 44, 34), 252, True, color, 6)
-            cone(at, (44, 44, 34), 218, False, color, 6)
+            cone(at, (58, 58, 46), 263, True, color, 2.6)
+            cone(at, (58, 58, 46), 217, False, color, 2.6)
         elif sign:
-            cone(at, (44, 44, 26), 251, True, color, 6, True)
-            cone(at, (44, 44, 38), 219, False, color, 6)
+            cone(at, (56, 56, 34), 261, True, color, 2.6, True)
+            cone(at, (56, 56, 50), 219, False, color, 2.6)
 
 
 def actors(sc, hero, yaw, foes):

@@ -654,7 +654,8 @@ void FBSPvpForgeBand::DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, const 
 	// Flèches réglées sur le héros : la molette seule passe d'une page à l'autre, et l'aide le dit
 	const bool bPages = bPageKeys;
 	TArray<FHelp> Helps;
-	Helps.Add({bPad ? Hand : Texts->Get(TEXT("pvp.band.wheel")), Texts->Get(bPages ? TEXT("pvp.forge.pick") : TEXT("pvp.forge.pick_all"))});
+	const bool bDigits = !bPad && bPages && bPickKeys[0] && bPickKeys[1] && bPickKeys[2];
+	Helps.Add({bPad ? Hand : Texts->Get(bDigits ? TEXT("pvp.forge.wheel_digits") : TEXT("pvp.band.wheel")), Texts->Get(bPages ? TEXT("pvp.forge.pick") : TEXT("pvp.forge.pick_all"))});
 	if (bPages) { Helps.Add({Texts->Get(bPad ? TEXT("pvp.forge.pad_pages") : TEXT("pvp.forge.key_pages")), Texts->Get(TEXT("pvp.forge.page"))}); }
 	Helps.Add({BSPvpText::Fill(Texts->Get(TEXT("pvp.forge.held")), {{TEXT("key"), Hand}}), Texts->Get(TEXT("pvp.forge.buy")), true});
 	Helps.Add({bPad ? Texts->Get(TEXT("pvp.forge.pad_leave")) : Hand, Texts->Get(TEXT("pvp.forge.leave"))});

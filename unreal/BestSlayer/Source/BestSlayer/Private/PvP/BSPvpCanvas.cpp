@@ -393,6 +393,7 @@ void BSPvpText::Complete(FBSMenuTexts& Texts)
 		{TEXT("pvp.forge.leave"), TEXT("fermer")},
 		{TEXT("pvp.forge.pad_leave"), TEXT("START")},
 		{TEXT("pvp.key.affix_wheel"), TEXT("CLIC MOLETTE")},
+		{TEXT("pvp.forge.wheel_digits"), TEXT("MOLETTE, 1 2 3")},
 		{TEXT("pvp.forge.pick"), TEXT("choisir")},
 		{TEXT("pvp.forge.pick_all"), TEXT("carte, page")},
 		{TEXT("pvp.forge.page"), TEXT("page")},

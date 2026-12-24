@@ -81,8 +81,8 @@ namespace
 	/** Corps simples et trait de la Faille, posés en premier et remplacés par la déchirure dessinée. */
 	constexpr int32 MatchRiftBodies = 4;
 	/** Signe d'équipe au-dessus d'un envoi : hauteur (cm), plus haut que l'éclat et qu'un héros, et force. */
-	constexpr float MatchCrestZ = 235.f;
-	constexpr float MatchCrestGlow = 6.f;
+	constexpr float MatchCrestZ = 240.f;
+	constexpr float MatchCrestGlow = 2.6f; // sous le blanc : la teinte de l'équipe reste franche
 	const FLinearColor MatchRiftCore(0.92f, 0.84f, 1.f);
 	/** Les GLB importés regardent +Y d'Unreal (timon de l'épave vers +Z glTF) : même correction que presentation.json >
 	 *  mesh_yaw_deg, pour que l'avant du repère soit +X. Repère glTF, pas un réglage de jeu. */
@@ -509,13 +509,13 @@ void ABSMatchMarker::Crest(bool bFoe)
 	};
 	if (bFoe)
 	{
-		Part(MatchForm::Cone, MatchCrestZ + 17.f, FVector(44, 44, 34), false);
-		Part(MatchForm::Cone, MatchCrestZ - 17.f, FVector(44, 44, 34), true);
+		Part(MatchForm::Cone, MatchCrestZ + 23.f, FVector(58, 58, 46), false);
+		Part(MatchForm::Cone, MatchCrestZ - 23.f, FVector(58, 58, 46), true);
 	}
 	else
 	{
-		Part(MatchForm::Cylinder, MatchCrestZ + 16.f, FVector(44, 44, 26), false);
-		Part(MatchForm::Cone, MatchCrestZ - 16.f, FVector(44, 44, 38), true);
+		Part(MatchForm::Cylinder, MatchCrestZ + 21.f, FVector(56, 56, 34), false);
+		Part(MatchForm::Cone, MatchCrestZ - 21.f, FVector(56, 56, 50), true);
 	}
 	Tick(0.f);
 }

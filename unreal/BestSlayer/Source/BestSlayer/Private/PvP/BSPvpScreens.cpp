@@ -739,6 +739,7 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 	Smithy->BuyKey = Out.ForgeKey;
 	Smithy->bPageKeys = !BSPvpScreensImpl::IsHeroKey(bPad ? EKeys::Gamepad_DPad_Left : EKeys::Left) && !BSPvpScreensImpl::IsHeroKey(bPad ? EKeys::Gamepad_DPad_Right : EKeys::Right);
 	Hud->bAffixKeys = bPad || (!BSPvpScreensImpl::IsHeroKey(EKeys::Up) && !BSPvpScreensImpl::IsHeroKey(EKeys::Down));
+	Hud->bAffixClick = !BSPvpScreensImpl::IsHeroKey(EKeys::MiddleMouseButton);
 	for (int32 I = 0; I < 9; ++I)
 	{
 		const bool bFree = !BSPvpScreensImpl::IsDigitTaken(I);
