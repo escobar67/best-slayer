@@ -28,6 +28,6 @@ public class BestSlayer : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] { "ProceduralMeshComponent", "NavigationSystem", "AIModule" });
 
 		// Son : compresseur et limiteur de sortie (Audio/BSAudioSubsystem, submix maître)
-		PrivateDependencyModuleNames.AddRange(new string[] { "AudioMixer" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "AudioMixer", "SignalProcessing" });
 	}
 }

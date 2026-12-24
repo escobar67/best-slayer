@@ -73,6 +73,9 @@ namespace BSMenuSubsystemDetail
 		bool bOpenHome = false;
 		/** Dernière partie lancée : la partie complète. Le parvis garde ainsi le bon catalogue. */
 		bool bFullGame = false;
+		/** Prochain accueil : entrée qui reçoit le focus, et phrase à dire une fois l'écran ouvert (vides : rien). */
+		FString HomeFocus;
+		FString HomeNotice;
 		/** Session en ligne : elle continue pendant les changements de carte. */
 		FBSMenuOnlineView Online;
 		/** Dernier message du réseau lu avant de fermer l'écran. */
@@ -442,7 +445,9 @@ void UBSMenuSubsystem::OpenHome(EBSMenuHomePhase Phase)
 	}
 	const TSharedPtr<FBSMenuHome> Home = MakeShared<FBSMenuHome>(Catalog, Profile, Phase);
 	Home->bWardrobe = Hub.IsValid() && Phase == EBSMenuHomePhase::Hero;
+	if (Phase == EBSMenuHomePhase::Main) { Home->StartOn(BSMenuSubsystemDetail::Session().HomeFocus); }
 	Push(EBSMenuScreenKind::Home, Home);
+	if (Phase == EBSMenuHomePhase::Main) { SayHomeNotice(); }
 	const FBSMenuOnlineView& Online = BSMenuSubsystemDetail::Session().Online;
 	const FBSMenuOnlineNotice& Read = BSMenuSubsystemDetail::Session().OnlineRead;
 	const bool bNews = Online.Stage == EBSMenuOnlineStage::Offline && !Online.Notice.Key.IsEmpty() && !(Online.Notice.Serial == Read.Serial && Online.Notice.Key == Read.Key);
@@ -450,6 +455,15 @@ void UBSMenuSubsystem::OpenHome(EBSMenuHomePhase Phase)
 	{
 		OpenOnline(); // salon toujours ouvert : l'équipe s'y retrouve ; ou avis à lire (l'hôte est parti)
 	}
+}
+
+void UBSMenuSubsystem::SayHomeNotice()
+{
+	BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
+	UBSProfileSubsystem* Kept = Session.HomeNotice.IsEmpty() ? nullptr : UBSProfileSubsystem::Get();
+	if (Kept != nullptr) { Kept->GetNotice().Say(Session.HomeNotice); }
+	Session.HomeNotice = FString();
+	Session.HomeFocus = FString();
 }
 
 // --- Coop en ligne -------------------------------------------------------------------------------------------------
@@ -1028,6 +1042,10 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 	{
 		OpenTraining(Id == TEXT("practice"));
 	}
+	else if (Id == TEXT("versus"))
+	{
+		OpenVersus();
+	}
 	else if (Id == TEXT("resume") && Kind == EBSMenuScreenKind::Home)
 	{
 		ResumeSuspended();
@@ -1203,9 +1221,11 @@ void UBSMenuSubsystem::GoBehind(const FBSMenuLoadCard& Card, TFunction<void()> O
 	UBSMenuTransit::Go(GetWorld(), Shown, Catalog.Texts, MoveTemp(OpenMap));
 }
 
-void UBSMenuSubsystem::GoHome()
+void UBSMenuSubsystem::GoHome(const FString& FocusId, const FString& Notice)
 {
 	BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
+	Session.HomeFocus = FocusId;
+	Session.HomeNotice = Notice;
 	Session.bSkipHome = false;
 	Session.bOpenHome = true;
 	Session.bFullGame = true;
@@ -1313,6 +1333,17 @@ void UBSMenuSubsystem::OpenTraining(bool bPractice)
 	}
 	Leave(BSMenuLoading::ForPlace(Catalog.Texts.Get(bPractice ? TEXT("menu.practice") : TEXT("menu.tutorial"))),
 		UGameplayStatics::GetCurrentLevelName(GetWorld(), true), Options);
+}
+
+void UBSMenuSubsystem::OpenVersus()
+{
+	BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
+	Session.bFullGame = true;
+	Session.bSkipHome = true; // le mode ouvre son salon
+	// Le mode pose sa propre cour, mais garde le ciel et les lampes de la carte : toujours ceux de La Fonderie si elle est construite
+	const FString Forge = BSArenaStage::LevelOf(TEXT("fonderie"));
+	Leave(BSMenuLoading::ForPlace(Catalog.Texts.Get(TEXT("menu.debordement"))),
+		FPackageName::DoesPackageExist(Forge) ? Forge : UGameplayStatics::GetCurrentLevelName(GetWorld(), true), BSMenuTravel::VersusOptions());
 }
 
 void UBSMenuSubsystem::WantHome()

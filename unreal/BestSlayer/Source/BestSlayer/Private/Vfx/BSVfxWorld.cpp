@@ -4,6 +4,7 @@
 
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Combat/BSHeroCombat.h"
 #include "Combat/BSHeroCombatComponent.h"
 #include "Components/CapsuleComponent.h"

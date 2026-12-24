@@ -25,13 +25,20 @@
 #include "PvP/BSPvpPlayerController.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuSubsystem.h"
+#include "UI/Menus/BSMenuTransit.h"
+#include "UI/Menus/BSMenuTravel.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Waves/BSMatchFeed.h"
 
 namespace BSPvpGameModeImpl
 {
 	const TCHAR* const MenusSwitch = TEXT("bs.Menu.Auto");
-	const TCHAR* const ModeUrl = TEXT("game=/Script/BestSlayer.BSPvpGameMode");
+	/** Salon tel que le joueur l'a laissé en repartant vers l'accueil (MatchSettings.pvp_choices). */
+	TArray<FString>& LastChoices()
+	{
+		static TArray<FString> Kept;
+		return Kept;
+	}
 	/** Fondu depuis le noir entre la plongée du salon et la partie (s). */
 	constexpr float CutFadeS = 0.45f;
 	/** Partie de contrôle : l'écran de fin reste le temps d'une capture (s). */
@@ -71,6 +78,7 @@ void ABSPvpGameMode::InitGame(const FString& MapName, const FString& Options, FS
 	const bool bBack = UGameplayStatics::HasOption(Options, TEXT("BSPvpLobby"));
 	const FString Seats = bBack ? UGameplayStatics::ParseOption(Options, TEXT("BSPvpSeats")) : Choice(Options, TEXT("BSPvpSeats"));
 	Choices = BSPvpLobbyModel::Read(Lobby, Heroes);
+	if (Choices.Num() == 0) { Choices = LastChoices(); }
 	Playing = BSPvpLobbyModel::Read(Seats, Heroes);
 	if (!Seats.IsEmpty() && Playing.Num() == 0) { UE_LOG(LogBestSlayer, Warning, TEXT("PvP : BSPvpSeats « %s » illisible, le salon s'ouvre"), *Seats); }
 	const FString Hero = UBSMenuSubsystem::GetLaunch().Hero;
@@ -261,7 +269,7 @@ void ABSPvpGameMode::WatchEnd()
 void ABSPvpGameMode::Again(bool bKeepSeats)
 {
 	bLeaving = true;
-	FString Url = FString(BSPvpGameModeImpl::ModeUrl) + TEXT("?BSPvpLobby=") + BSPvpLobbyModel::Join(Choices);
+	FString Url = BSMenuTravel::VersusOptions() + TEXT("?BSPvpLobby=") + BSPvpLobbyModel::Join(Choices);
 	if (bKeepSeats) { Url += TEXT("?BSPvpSeats=") + BSPvpLobbyModel::Join(Playing); }
 	const FString Level = UGameplayStatics::GetCurrentLevelName(this, true);
 	if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>())
@@ -278,19 +286,25 @@ void ABSPvpGameMode::Again(bool bKeepSeats)
 void ABSPvpGameMode::GoHome()
 {
 	bLeaving = true;
-	if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>()) { Menus->GoHome(); }
+	if (Choices.Num() == 4) { BSPvpGameModeImpl::LastChoices() = Choices; }
+	const bool bFailed = bBroken || (Director && !Director->GetFailure().IsEmpty());
+	if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>())
+	{
+		Menus->GoHome(TEXT("versus"), bFailed ? FString(TEXT("Le Débordement n'a pas pu démarrer. Le reste du jeu n'est pas touché.")) : FString());
+	}
 }
 
 void ABSPvpGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (bLeaving)
+	// Sous le voile d'arrivée, un départ serait ignoré : un échec dès le chargement attend qu'il se lève
+	if (bLeaving || UBSMenuTransit::IsLeaving(GetWorld()))
 	{
 		return;
 	}
 	if (bBroken && !bAuto)
 	{
-		GoHome(); // la cause est au journal : jamais d'écran sans issue
+		GoHome(); // l'accueil le dit, la cause est au journal : jamais d'écran sans issue
 		return;
 	}
 	if (!Director && !bBroken)
