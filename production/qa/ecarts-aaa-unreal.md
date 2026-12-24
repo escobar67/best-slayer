@@ -90,6 +90,12 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Effets des boss, `32a9c4a0` | **6** | B07, B10 à B17 tenus ; V33 à reprendre |
 | Effets d'ambiance et d'objets, `32a9c4a0` | **6** | V20, V21, V23, V24 tenus ; E19 ouvert ; V35 à reprendre |
 
+**Tour 13, 2026-12-24** (`unreal-aaa-2026-12-24-tour13/`) :
+
+| Lot | Note | Résultat |
+|---|---|---|
+| Accueil, entrée du Débordement, `3478fe53` (PR 535) | **7** | U63 tenu, fusion conseillée |
+
 **Tour 12, 2026-12-23** (`unreal-aaa-2026-12-23-tour12/`) :
 
 | Lot | Note | Résultat |
@@ -503,7 +509,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U50](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Icônes de renfort empruntées ou ambiguës | Hub et forge | certain |  | ouvert |
 | [U51](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Apostrophes droites et courbes mélangées | Hub et forge | certain |  | ouvert |
 | [U52](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | matin.ps1 ne signale pas l'échec des matières du hub | Hub et forge | certain |  | ouvert |
-| [U63](unreal-aaa-2026-12-23-tour11/4-pvp.md) | Lancement PvP impossible sans explication | PvP | certain |  | ouvert |
 | [U65](unreal-aaa-2026-12-23-tour11/4-pvp.md) | Annonces PvP : « notre » et « votre » mélangés | PvP | certain |  | ouvert |
 | [V60](unreal-aaa-2026-12-23-tour11/4-pvp.md) | Arrivée du mini-boss envoyé orange comme du feu | PvP | probable |  | ouvert |
 | [V64](unreal-aaa-2026-12-23-tour12/3-effets.md) | Limaille de l'aimant rose pâle au lieu d'acier | Effets | probable |  | ouvert |
@@ -580,6 +585,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U33](unreal-aaa-2026-12-23-tour9/1-reprise.md) | L'accueil en dit peu sur la partie à reprendre | Sauvegarde et réglages | certain |  | revérifié dans le code, à voir en jeu (48262e1e) |
 | [U41](unreal-aaa-2026-12-23-tour10/1-coop.md) | L'avis du salon reste affiché trop longtemps | Interface | certain |  | revérifié dans le code, à voir en jeu (f06c3b22) |
 | [U44](unreal-aaa-2026-12-23-tour10/1-coop.md) | Aucun aperçu ne montre une case de touche vidée | Interface | certain |  | revérifié dans le code, à voir en jeu (f06c3b22) |
+| [U63](unreal-aaa-2026-12-23-tour11/4-pvp.md) | Lancement PvP impossible sans explication | PvP | certain |  | revérifié dans le code, à voir en jeu (3478fe53) |
 | [V08](unreal-aaa-2026-12-22/6-effets.md) | Critique non adouci | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [V24](unreal-aaa-2026-12-22/6-effets.md) | États tenus qui battent | Effets | probable |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [V25](unreal-aaa-2026-12-23-tour7/1-boss-integration.md) | Flaque de la Mère-Crachat posée d'un coup | Intégration | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
