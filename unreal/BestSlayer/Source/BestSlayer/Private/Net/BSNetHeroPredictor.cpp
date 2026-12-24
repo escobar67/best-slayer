@@ -74,7 +74,7 @@ void FBSNetHeroPredictor::ApplyAcks()
 		Hero.ReadMotion(Prediction.Gravity, Prediction.LockDecelFloor, Prediction.LockDecelAir);
 		const FBSNetCorrection C = Prediction.Reconcile(Ack, Hero.Position());
 		ResyncDiscrete(Ack);
-		Hero.HearStagger(Ack.Stagger, C.Stagger <= 0);
+		Hero.HearStagger(Ack.HitSerial(), C.Stagger <= 0);
 		if (!C.bApply)
 		{
 			continue;

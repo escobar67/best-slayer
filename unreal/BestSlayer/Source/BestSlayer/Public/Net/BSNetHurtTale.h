@@ -1,13 +1,12 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Net/BSNetPrediction.h"
 
 /**
- * Qui raconte un coup reçu au joueur distant ? Son accusé, quand le coup l'étourdit et que son poste peut jouer la réaction ;
- * sinon le message du coup, marqué `FBSNetHit::Plain`. Une seule réaction par coup, jamais deux, jamais aucune.
- *
- * Les deux postes tiennent le même compte. Un accusé ne raconte que le début d'un étourdissement, et l'invité refuse d'en
- * jouer un autre pendant sa protection de blessure. Tout coup reçu pendant ce temps, ou déjà étourdi, est marqué par l'hôte.
+ * Qui raconte un coup reçu au joueur distant ? Son accusé, quand le coup l'étourdit : chaque étourdissement porte un numéro,
+ * que l'accusé répète jusqu'au suivant. Sinon le message du coup, marqué `FBSNetHit::Plain`. Une seule réaction par coup,
+ * jamais deux, jamais aucune, quels que soient le délai, la gigue et les accusés perdus.
  */
 class BESTSLAYER_API FBSNetHurtTeller
 {
@@ -16,49 +15,38 @@ public:
 	void Strike(bool bStaggered)
 	{
 		bStruck = true;
-		bAckTells |= bStaggered && Quiet <= 0 && !bDizzy;
+		if (!bStaggered) { return; }
+		bAckTells = true;
+		Serial = (Serial + 1) % FBSNetAck::HitCount;
 	}
 	/** Hôte : une perte sans coup franc (brûlure) n'a ni son ni arc. */
 	bool WasStruck() const { return bStruck; }
 	/** Hôte : le message du coup doit porter `Plain`, aucun accusé ne le racontera. */
 	bool IsPlain() const { return bStruck && !bAckTells; }
-	/** Hôte : fin du tick. GuardTicks : protection de blessure du héros, en ticks ; bStillDizzy : ce que dit l'accusé du tick. */
-	void EndTick(int32 GuardTicks, bool bStillDizzy)
-	{
-		bDizzy = bStillDizzy;
-		Quiet = bAckTells ? FMath::Max(GuardTicks, 0) : FMath::Max(Quiet - 1, 0);
-		bStruck = bAckTells = false;
-	}
+	/** Hôte : numéro du dernier étourdissement, à poser dans l'accusé. */
+	int32 GetSerial() const { return Serial; }
+	/** Hôte : fin du tick. Le numéro reste, même quand le héros change de main. */
+	void EndTick() { bStruck = bAckTells = false; }
 
 private:
-	int32 Quiet = 0;
-	bool bDizzy = false;
+	int32 Serial = 0;
 	bool bStruck = false;
 	bool bAckTells = false;
 };
 
-/** Pendant de FBSNetHurtTeller chez l'invité : ce que son poste joue quand un accusé le dit étourdi. */
+/** Pendant de FBSNetHurtTeller chez l'invité. */
 class BESTSLAYER_API FBSNetHurtEcho
 {
 public:
-	/** Un accusé de plus, étourdi ou non. Vrai une seule fois par coup : sa réaction (ou son seul bruit) se joue maintenant. */
-	bool Hear(bool bStaggered, int32 GuardTicks)
+	/** Numéro lu dans un accusé. Vrai une seule fois par étourdissement ; le premier accusé d'une partie n'est pas un coup. */
+	bool Hear(int32 Serial)
 	{
-		const bool bBegins = bStaggered && !bDizzy;
-		bDizzy = bStaggered;
-		if (!bBegins || Quiet > 0) { return false; }
-		Quiet = FMath::Max(GuardTicks, 0);
-		return true;
+		const bool bNew = Known >= 0 && Serial != Known;
+		Known = Serial;
+		return bNew;
 	}
-	/** Un tick joué de plus. */
-	void Step() { Quiet = FMath::Max(Quiet - 1, 0); }
-	void Reset()
-	{
-		Quiet = 0;
-		bDizzy = false;
-	}
+	void Reset() { Known = -1; }
 
 private:
-	int32 Quiet = 0;
-	bool bDizzy = false;
+	int32 Known = -1;
 };

@@ -240,6 +240,7 @@ bool FBSNetGuestWorld::Attach(UWorld& InWorld, ACharacter& Body, const FBSNetSet
 	if (Setup.Options.IsPvp() && !SeatDuel(InWorld, Body)) { UE_LOG(LogBestSlayer, Error, TEXT("Réseau : Débordement ouvert sans son directeur")); }
 	Local.Input = FBSNetInputFrame();
 	Local.Input.Yaw = BSNetSpace::YawToRad(Body.GetActorRotation().Yaw);
+	Local.SetInDuel(Setup.Options.IsPvp());
 	Predictor = MakeUnique<FBSNetHeroPredictor>(Local, Config);
 	Predictor->Core().Ghost = &Local;
 	Replica = MakeUnique<FBSNetReplica>(Config, *this, Setup.Options.IsPvp());

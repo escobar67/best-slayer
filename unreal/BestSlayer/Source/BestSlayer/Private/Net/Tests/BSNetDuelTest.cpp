@@ -228,47 +228,47 @@ BS_TEST(FBSNetDuelPlainHit, "BestSlayer.NetDuel.PlainHitSaysSo")
 
 BS_TEST(FBSNetDuelOneReaction, "BestSlayer.NetDuel.OneReactionPerHit")
 {
-	// Un coup entre héros ne protège pas l'hôte : trois étourdissements rapprochés, un coup léger, puis un dernier au calme
-	constexpr int32 Guard = 36;
-	constexpr int32 Stun = 15;
-	struct FBlow { int32 Tick; bool bStaggers; };
-	const TArray<FBlow> Blows = { {10, true}, {28, true}, {34, false}, {44, true}, {50, true}, {90, true}, {200, false}, {300, true} };
-	for (const int32 Away : { 2, 6, 14, 20 })   // aller-retour en ticks ; à 20, l'étourdissement est fini quand il est raconté
+	// Un étourdissement, puis un second à Gap ticks : collé, pendant le premier, et autour de la protection de blessure (36)
+	for (const int32 Jitter : { 0, 1, 2, 4 })
 	{
-		FBSNetHurtTeller Host;
-		FBSNetHurtEcho Guest;
-		TArray<int32> Stagger;
-		TArray<int32> Plain;
-		int32 Left = 0;
-		int32 Heard = 0;
-		int32 Reactions = 0;
-		for (int32 T = 0; T < 400; ++T)
+		for (int32 Gap = 6; Gap <= 60; ++Gap)
 		{
-			Left = FMath::Max(Left - 1, 0);
-			for (const FBlow& B : Blows)
+			FBSNetHurtTeller Host;
+			FBSNetHurtEcho Guest;
+			int32 Heard = 0;
+			for (int32 T = 0; T < 160; ++T)
 			{
-				if (B.Tick != T) { continue; }
-				Host.Strike(B.bStaggers);
-				if (B.bStaggers) { Left = Stun; }
+				if (T == 20 || T == 20 + Gap) { Host.Strike(true); }
+				if (T == 23 + Gap) { Host.Strike(false); }   // coup léger, dit par son propre message
+				Heard += Host.IsPlain() ? 1 : 0;
+				FBSNetAck Sent;
+				Sent.Flags = FBSNetAck::Floor;
+				Sent.SetHitSerial(Host.GetSerial());
+				Host.EndTick();
+				// Un accusé tous les 3 ticks, avec de la gigue, et un sur cinq perdu
+				if ((T + (T / 3) * Jitter % 3) % 3 != 0 || (Jitter > 0 && T % 15 == 0)) { continue; }
+				FBSNetAck Read;
+				BS_TRUE("accusé relu", Read.Decode(Sent.Encode()) && Read.Flags % 8 == FBSNetAck::Floor);
+				Heard += Guest.Hear(Read.HitSerial()) ? 1 : 0;
 			}
-			Plain.Add(Host.IsPlain() ? 1 : 0);
-			Stagger.Add(Left);
-			Host.EndTick(Guard, Left > 0);
-			if (T < Away) { continue; }
-			Guest.Step();
-			Heard += Plain[T - Away];
-			if (Guest.Hear(Stagger[T - Away] > 0, Guard))
-			{
-				++Heard;
-				Reactions += Stagger[T - Away] - Away > 0 ? 1 : 0;
-			}
+			BS_EQ("une réaction par coup, ni plus ni moins", Heard, 3);
 		}
-		BS_EQ("une réaction par coup, ni plus ni moins", Heard, Blows.Num());
-		BS_EQ("à fort délai, le bruit seul", Reactions, Away < Stun ? 3 : 0);
 	}
 	FBSNetHurtTeller Burn;
-	Burn.EndTick(Guard, false);
+	Burn.EndTick();
 	BS_FALSE("une brûlure ne se raconte pas", Burn.WasStruck() || Burn.IsPlain());
+	// Le numéro fait le tour sans se perdre ; revenir en cours de partie n'est pas un coup
+	FBSNetHurtTeller Long;
+	FBSNetHurtEcho Late;
+	for (int32 I = 0; I < 5; ++I) { Long.Strike(true); }
+	BS_FALSE("retour en cours de partie", Late.Hear(Long.GetSerial()));
+	int32 Told = 0;
+	for (int32 I = 0; I < 100; ++I)
+	{
+		Long.Strike(true);
+		Told += Late.Hear(Long.GetSerial()) ? 1 : 0;
+	}
+	BS_EQ("cent coups", Told, 100);
 	BS_PASS;
 }
 
@@ -290,6 +290,24 @@ BS_TEST(FBSNetDuelBroughtBack, "BestSlayer.NetDuel.BroughtBackWithoutGliding")
 	BS_NEAR("puis il est au bon endroit", At.X, 35.0, 0.001);
 	Foe.Sample(15.0, At, Yaw, Config.EnemySnapM);
 	BS_NEAR("une chute glisse", At.Y, 4.5, 0.001);
+
+	// Le plus long saut du Contremaître (26 m, 0,5 s au sol) glisse sans à-coup, un instantané tous les 3 ou 4 ticks
+	for (const int32 Every : { 3, 4 })
+	{
+		FBSNetInterpolation Leap;
+		const auto Place = [](double T) { const double K = FMath::Clamp(T / 30.0, 0.0, 1.0); return 26.0 * K * K * (3.0 - 2.0 * K); };
+		double Before = 0.0;
+		double Widest = 0.0;
+		for (int32 T = 0; T <= 48; ++T)
+		{
+			if (T % Every == 0) { Leap.Push(T, FVector(Place(T), 0.0, 0.0), 0.0); }
+			if (T < 8) { continue; }
+			Leap.Sample(T - 8.0, At, Yaw, Config.EnemySnapM);
+			Widest = FMath::Max(Widest, At.X - Before);
+			Before = At.X;
+		}
+		BS_TRUE("jamais plus que sa vraie pointe", Widest < 1.35);
+	}
 	BS_PASS;
 }
 

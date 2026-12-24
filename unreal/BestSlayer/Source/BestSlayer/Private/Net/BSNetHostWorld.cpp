@@ -1154,7 +1154,7 @@ void FBSNetHostWorld::ScanHeroes(int64 Tick)
 			if (Director.IsValid()) { Director->NoteAllyHurt(S->Slot, Lost, !S->Hurt.WasStruck()); }
 		}
 		S->SeenHealth = Health;
-		S->Hurt.EndTick(S->Driver.HurtGuardTicks(), S->Driver.IsDizzy());
+		S->Hurt.EndTick();
 		// Sa Cape du Dernier Souffle vient de le sauver : ce poste seul en décide, les autres la montrent
 		const int32 Breaths = Rig->GetBreaths();
 		if (Breaths > S->Breaths) { PushHero(S->Slot, EBSNetHeroAct::Breath, FString()); }
@@ -1879,6 +1879,7 @@ bool FBSNetHostWorld::ReadAck(int32 Slot, FBSNetAck& Out)
 		return false;
 	}
 	S->Driver.ReadAck(Out);
+	Out.SetHitSerial(S->Hurt.GetSerial());
 	return true;
 }
 
