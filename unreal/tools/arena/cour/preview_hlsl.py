@@ -316,7 +316,7 @@ sun = built.script["sun_direction"](look["moon_rotation_deg"] if not DAY else lo
 for share, gloss in ((render["star_specular"], 1), (1 - render["star_specular"], 0)):   # SpecularScale : une part avec reflet, une part sans
     lamp("SUN", linear(look["moon_color"]), look["moon_energy"] * render["star_lux_per_energy"] * share, math.radians(look.get("moon_soft_deg", .9)),
          direction=[-c for c in godot_to_blender(*sun)], specular=gloss)
-lamp("SUN", linear((1, .93, .84) if DAY else (.80, .83, .90)), render["day_fill_lux" if DAY else "night_fill_lux"], .01, direction=godot_to_blender(sun[0], -math.hypot(sun[0], sun[2]) * math.tan(math.radians(render["fill_elevation_deg"])), sun[2]), shadow=False, specular=0)
+lamp("SUN", linear((1, .87, .70) if DAY else (.80, .83, .90)), render["day_fill_lux" if DAY else "night_fill_lux"], .01, direction=godot_to_blender(sun[0], -math.hypot(sun[0], sun[2]) * math.tan(math.radians(render["fill_elevation_deg"])), sun[2]), shadow=False, specular=0)
 rim = lamp("SUN", linear(look["rim_color"]), look["rim_energy"] * render["rim_lux_per_energy"], .01, direction=(1, 0, 0), shadow=False, specular=0)
 lamp("POINT", linear(look["hero_light_color"]), math.pi * look["hero_light_energy"] * render["hero_cd_per_energy"], .1,
      at=godot_to_blender(*look["hero_light_offset"]), shadow=False, specular=.2)

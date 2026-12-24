@@ -27,6 +27,8 @@
 
 namespace BSCourActorImpl
 {
+	/** Étiquette des composants construits (voir ClearBuilt). */
+	const FName CourBuiltTag(TEXT("CourConstruite"));
 	/** Teinte et portée des bougies (`arena_cour.gd > _candelabra`). */
 	const FBSRadomeRgb CourCandleColor = {1.f, 0.66f, 0.38f};
 	constexpr float CourCandleRangeCm = 700.f;
@@ -38,7 +40,7 @@ namespace BSCourActorImpl
 	const FBSRadomeRgb CourDayGalleryColor = {1.f, 0.9f, 0.77f};
 	/** Appoint : nuit presque neutre ; jour, pierre chaude qui renvoie le soleil. */
 	const FBSRadomeRgb CourFillNight = {0.80f, 0.83f, 0.90f};
-	const FBSRadomeRgb CourFillDay = {1.f, 0.93f, 0.84f};
+	const FBSRadomeRgb CourFillDay = {1.f, 0.87f, 0.70f};
 	constexpr float CourGalleryRangeCm = 1000.f;
 
 	FLinearColor CourLinear(const FBSRadomeRgb& C)
@@ -244,6 +246,16 @@ void ABSCourArenaActor::ClearBuilt()
 		}
 	}
 	Built.Reset();
+	// composants enregistrés dans une carte : la liste Built est Transient et ne les connaît plus (même cas que La Fonderie)
+	TArray<USceneComponent*> Leftovers;
+	GetComponents(Leftovers);
+	for (USceneComponent* C : Leftovers)
+	{
+		if (IsValid(C) && C->ComponentHasTag(BSCourActorImpl::CourBuiltTag))
+		{
+			C->DestroyComponent();
+		}
+	}
 	SeedBound.Reset();
 	Braziers.Reset();
 	Spinners.Reset();
@@ -253,6 +265,8 @@ void ABSCourArenaActor::ClearBuilt()
 
 void ABSCourArenaActor::Adopt(USceneComponent* Component)
 {
+	Component->SetFlags(RF_Transient);   // la carte enregistre l'acteur, pas ce qu'il construit
+	Component->ComponentTags.AddUnique(BSCourActorImpl::CourBuiltTag);
 	Component->SetupAttachment(Root);
 	Component->RegisterComponent();
 	Built.Add(Component);
@@ -370,6 +384,10 @@ bool ABSCourArenaActor::BuildDecor(const FBSCourDecor& Source)
 				{
 					Mesh->bAffectDynamicIndirectLighting = false;
 					Mesh->bAffectDistanceFieldLighting = false;
+				}
+				if (bSky)
+				{
+					Mesh->ComponentTags.AddUnique(TEXT("CielPeint"));   // la « Nuit Néon » l'assombrit (BSMatchNight)
 				}
 				Adopt(Mesh);
 				if (Block.Name == TEXT("Relief"))

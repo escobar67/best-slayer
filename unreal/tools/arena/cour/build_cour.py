@@ -370,7 +370,8 @@ col = lerp(col, col * 1.35 + 0.02, smoothstep(0.6, 0.95, N.y) * Dust * 4.0 * m_m
 col *= lerp(0.82, 1.0, open_sky);
 // obstacles bas de la cour : dessus et arêtes plus clairs, on les lit à temps en se battant
 float inside = 1.0 - smoothstep(33.0, 35.0, max(abs(G.x), abs(G.z)));
-col *= 1.0 + Edge * smoothstep(0.35, 0.85, N.y) * smoothstep(0.03, 0.12, G.y) * (1.0 - smoothstep(1.5, 2.2, G.y)) * inside;
+float bevel = smoothstep(0.15, 0.4, N.y) * (1.0 - smoothstep(0.93, 0.99, N.y));
+col *= 1.0 + Edge * (smoothstep(0.35, 0.85, N.y) + bevel) * smoothstep(0.005, 0.06, G.y) * (1.0 - smoothstep(1.5, 2.2, G.y)) * inside;
 float metal = 0.0;
 float spec = 0.35;
 """
@@ -414,7 +415,7 @@ float water = smoothstep(-0.155, -0.175, G.y + ripple);
 float shore = bank * smoothstep(-0.185, -0.155, G.y + ripple);
 col *= lerp(1.0, 0.62, bank);
 col = lerp(col, col * 1.55 + 0.012, shore * smoothstep(0.3, 0.7, rd.noise(G * 6.0)) * 0.7);
-col = lerp(col, col * 0.4 + float3(0.004, 0.008, 0.010), water);
+col = lerp(col, col * 0.7 + float3(0.012, 0.016, 0.020), water);   // on voit le fond : un creux où l'on marche, pas un trou
 tex_r = lerp(tex_r, WetRough, film);
 tex_r = lerp(max(tex_r, min(0.4, WetRough + (1.0 - film) * 0.4)), 0.25, pool * 0.8);
 tex_r = lerp(lerp(tex_r, min(tex_r, 0.45), bank), 0.14, water);
@@ -912,12 +913,14 @@ def build_materials(arena, waves, grade, render):
 
         make("Sol", floor, {"Value": st["stone_value"] * (1.0 if lit else 1.45), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.8}, {"Tint": look["floor_tint"]})
         pale, mid = look["stone_pale_tint"], look["stone_mid_tint"]
-        edge = 1.0 if lit else 0.25
+        edge = 1.7 if lit else 0.2
+        if not lit:   # les teintes de Godot tirent sur le mauve
+            pale, mid = "#BEBCBB", "#9C9A9B"
         make("Pale", stone, {"Edge": edge}, {"Tint": pale})
         make("Milieu", stone, {"Dust": 0.1, "Edge": edge}, {"Tint": mid})
-        make("Sombre", stone, {"Moss": 0.05}, {"Tint": (0.42, 0.41, 0.43) if lit else (0.58, 0.58, 0.66)})
+        make("Sombre", stone, {"Moss": 0.05}, {"Tint": (0.42, 0.41, 0.43) if lit else (0.58, 0.59, 0.6)})
         make("Maconnerie", stone, {"Tile": 5.0}, {"Tint": (0.6, 0.55, 0.51)})
-        make("Basalte", stone, {"Tile": 9.0, "Relief": 1.2, "Moss": 0.0}, {"Tint": (0.4, 0.4, 0.45) if lit else (0.56, 0.56, 0.64)})
+        make("Basalte", stone, {"Tile": 9.0, "Relief": 1.2, "Moss": 0.0}, {"Tint": (0.4, 0.4, 0.45) if lit else (0.56, 0.57, 0.58)})
         make("Fut", stone, {"Plain": 1.0, "Edge": edge}, {"Tint": (0.6, 0.55, 0.51) if place == "Obs" else pale})
         make("PaleMobile", stone, {"Plain": 1.0, "Tile": 5.0, "Base": -40.0, "Moss": 0.0, "Dust": 0.0}, {"Tint": pale})
         make("Dalle", stone, {"Tile": 2.4, "Base": -40.0, "Moss": 0.0, "Relief": 0.5, "Weather": 0.0}, {"Tint": slabs["tint"]})
@@ -930,11 +933,11 @@ def build_materials(arena, waves, grade, render):
         make("Lointain", far, {"MistGain": 0.18 if lit else 0.45}, {"Tint": look["far"], "Mist": look["fog"]})
         make("Braise", furnace)
         make("Fenetre", window, {"Gain": {"Nuit": 2.2, "Jour": 0.35, "Obs": 1.3}[place]})
-        make("Lune", moon, {"Gain": 0.4 if lit else 0.12})
+        make("Lune", moon, {"Gain": 0.4 if lit else 0.0}, None if lit else {"Tint": (0.42, 0.43, 0.44)})
         for name, parent in sprites.items():
             make(name, parent, keep_sat=False)
         make("Brume", mist, {"Density": 0.75 if lit else 0.6},
-             {"Low": "#1A2130", "High": "#4A5675"} if place == "Nuit" else ({"Low": "#8F9CCB", "High": "#E4E2EC"} if place == "Jour" else {"Low": "#1C222E", "High": "#4E586C"}),
+             {"Low": "#1A2130", "High": "#4A5675"} if place == "Nuit" else ({"Low": "#9AA6B8", "High": "#E4E6E8"} if place == "Jour" else {"Low": "#1C222E", "High": "#4E586C"}),
              keep_sat=False)
         build_grade(place, grade["profiles"]["day" if place == "Jour" else "night"])
     build_skies(day, sun_direction(arena["lighting_peint"]["moon_rotation_deg"]), sun_direction(obs["moon_rotation_deg"]),

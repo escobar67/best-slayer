@@ -733,7 +733,7 @@ namespace BSCourCourtImpl
 
 	void Astrolabe(FBSCourDecor& Out)
 	{
-		const FVector At(0, 9.0, -58.0);   // plus bas que Godot : le croissant et l'anneau tiennent dans la vue de jeu
+		const FVector At(0, 6.5, -58.0);   // plus bas que Godot : le croissant et l'anneau tiennent dans la vue de jeu
 		struct FCourRing { double R, W, T; FVector Tilt; double A0, Sweep; };
 		const FCourRing Rings[3] = {{19.0, 2.8, 1.5, FVector(62, -12, 18), 0.4, 5.6}, {14.5, 2.2, 1.2, FVector(-48, 20, -16), 1.9, 5.9},
 			{10.5, 1.7, 1.0, FVector(75, 34, 6), 3.3, 5.8}};

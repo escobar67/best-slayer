@@ -32,8 +32,9 @@ namespace
 	const FLinearColor MatchNightHalo(0.72f, 0.84f, 1.f);
 	constexpr float MatchNightHaloZ = 220.f;
 	constexpr float MatchNightFoeZ = 120.f;
-	/** Couleurs du ciel peint (M_RadomeCiel) qui s'éteignent avec la nuit. */
-	const TCHAR* const MatchNightSkyColors[] = {TEXT("Zenith"), TEXT("Horizon"), TEXT("Ground"), TEXT("CloudLit"), TEXT("CloudShade"), TEXT("LightTint")};
+	/** Couleurs du ciel peint (Radôme et Cour de jour, puis Cour de nuit) qui s'éteignent avec la nuit. */
+	const TCHAR* const MatchNightSkyColors[] = {TEXT("Zenith"), TEXT("Horizon"), TEXT("Ground"), TEXT("CloudLit"), TEXT("CloudShade"), TEXT("LightTint"),
+		TEXT("CloudDark"), TEXT("MoonGlow"), TEXT("Nebula")};
 	/** Part de jour des matières lumineuses de La Fonderie (build_fonderie_kit.py : « Nuit », 1 = jour). */
 	const FName MatchNightDay(TEXT("Nuit"));
 }
@@ -127,7 +128,7 @@ void ABSMatchNight::Gather()
 					}
 				}
 			}
-			else if (UProceduralMeshComponent* Dome = Cast<UProceduralMeshComponent>(C); Dome && Dome->GetFName() == FName(TEXT("CielPeint")))
+			else if (UProceduralMeshComponent* Dome = Cast<UProceduralMeshComponent>(C); Dome && (Dome->GetFName() == FName(TEXT("CielPeint")) || Dome->ComponentHasTag(TEXT("CielPeint"))))
 			{
 				for (int32 i = 0; i < Dome->GetNumMaterials(); ++i)
 				{

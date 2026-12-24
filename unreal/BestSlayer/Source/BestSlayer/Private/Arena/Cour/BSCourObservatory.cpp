@@ -38,12 +38,8 @@ namespace BSCourObservatoryImpl
 		const FCourFrame F = FCourFrame().Moved(P.X, 0, P.Y);
 		M.Lathe(EMat::Milieu, F, {{R, 0.0}, {R, H * 0.22}, {R - 0.06, H * 0.28}, {R - 0.1, H * 0.34}, {R - 0.12, H * 0.72}, {R - 0.02, H * 0.8}, {R, H * 0.86}, {R - 0.01, H * 0.96}, {R - 0.05, H}},
 			12, true, 0.45);
-		// dessus d'une seule pierre fendue de joints rayonnants : la maçonnerie projetée y dessinait un plancher
-		M.Lathe(EMat::Fut, F, {{R - 0.05, H}, {R - 0.3, H}, {0.0, H}}, 12, true, 0.5);
-		for (int32 k = 0; k < 6; ++k)
-		{
-			M.Box(EMat::Sombre, F.Turned(CourTau * (k + 0.25) / 6.0), FVector(R * 0.5 + 0.12, H + 0.001, 0), FVector(R - 0.36, 0.004, 0.022), 0.1);
-		}
+		// dessus en dallage de la cour, sombre et sans rayons : clair et rayonnant, il passait pour une zone de danger
+		M.Lathe(EMat::Sol, F, {{R - 0.05, H}, {R - 0.3, H}, {0.0, H}}, 12, true, 0.5);
 		for (int32 k = 0; k < 12; ++k)   // repères d'heure en bronze, courts : vus de haut, de longs rayons passaient pour une zone de danger
 		{
 			const FCourFrame G = F.Turned(CourTau * k / 12.0);
@@ -160,7 +156,7 @@ namespace BSCourObservatoryImpl
 
 	void ObsArmillary(FBSCourDecor& Out)
 	{
-		const FVector At(0, 8.5, -37.0);   // plus bas et plus loin que Godot : visible en jeu, hors de la cour
+		const FVector At(0, 6.5, -37.0);   // plus bas et plus loin que Godot : visible en jeu, hors de la cour
 		const FVector Tilt[3] = {FVector(49, -17, 14), FVector(-36, 24, -21), FVector(64, 22, 7)};
 		const double Radius[3] = {15.0, 11.7, 8.6};
 		for (int32 i = 0; i < 3; ++i)

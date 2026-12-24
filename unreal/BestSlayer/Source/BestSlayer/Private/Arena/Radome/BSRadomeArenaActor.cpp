@@ -174,6 +174,16 @@ void ABSRadomeArenaActor::ClearBuilt()
 		}
 	}
 	Built.Reset();
+	// composants enregistrés dans une carte : la liste Built est Transient et ne les connaît plus (même cas que La Fonderie)
+	TArray<USceneComponent*> Leftovers;
+	GetComponents(Leftovers);
+	for (USceneComponent* C : Leftovers)
+	{
+		if (IsValid(C) && C->ComponentHasTag(TEXT("RadomeConstruit")))
+		{
+			C->DestroyComponent();
+		}
+	}
 	Decor->ClearAllMeshSections();
 	DecorFlat->ClearAllMeshSections();
 	SkyDome->ClearAllMeshSections();
@@ -182,6 +192,8 @@ void ABSRadomeArenaActor::ClearBuilt()
 
 void ABSRadomeArenaActor::Adopt(USceneComponent* Component)
 {
+	Component->SetFlags(RF_Transient);   // la carte enregistre l'acteur, pas ce qu'il construit
+	Component->ComponentTags.AddUnique(TEXT("RadomeConstruit"));
 	Component->SetupAttachment(Root);
 	Component->RegisterComponent();
 	Built.Add(Component);

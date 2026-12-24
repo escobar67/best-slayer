@@ -52,6 +52,17 @@ bool FBSCourEngineCollisionTest::RunTest(const FString& Parameters)
 		{
 			AddError(Label + TEXT(" : ") + Error);
 		}
+		// rien de construit ne s'enregistre dans la carte : rechargée, elle aurait son décor et ses lumières en double
+		TArray<UPrimitiveComponent*> Pieces;
+		Arena->GetComponents<UPrimitiveComponent>(Pieces);
+		int32 Saved = 0, Skies = 0;
+		for (const UPrimitiveComponent* Piece : Pieces)
+		{
+			Saved += Piece->ComponentHasTag(TEXT("CourConstruite")) && !Piece->HasAnyFlags(RF_Transient) ? 1 : 0;
+			Skies += Piece->ComponentHasTag(TEXT("CielPeint")) ? 1 : 0;
+		}
+		TestEqual(Label + TEXT(" : rien de construit dans la carte"), Saved, 0);
+		TestTrue(Label + TEXT(" : un seul ciel, celui que la Nuit Néon assombrit"), Skies <= 1);
 		const FBSCourLayout& L = Arena->GetLayout();
 		TestEqual(Label + TEXT(" : sortie du boss transmise à la partie"), static_cast<double>(Stage.BossExitM), Arena->GetBossExitM(), 0.01);
 		TestTrue(Label + TEXT(" : le boss a une porte dans la Cour seulement"), (Arena->GetBossExitM() > 5.0) == !L.IsObservatory());
