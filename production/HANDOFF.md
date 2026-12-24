@@ -5271,3 +5271,7 @@
 - PR 518 fusionnée : sons propres de la Mère-Crachat, du Soigneur et du Volant ; le renvoi d'une orbe est joué par l'orbe elle-même (`ABSEnemyProjectile::ReceiveHeroHit`), plus par les héros.
 - S33 : l'accueil partage le monde de la partie ; l'ambiance et la réverbération de l'arène attendent que la partie commence (`FBSAudioRules::ArenaSounds`, `UBSAudioSubsystem::SoundArena`).
 - ATTEND LE PC : relancer `import_audio.py` ; à l'accueil, seule la musique du menu ; au départ de la partie, la Fonderie monte en fondu.
+
+## 2026-12-24 (nuit) — Unreal : combat, héros, visée, événements et boss adaptatif comparés à Godot (claude/nuit-1224-combat-golden → claude/project-thread-4xk2a2-cloud) [En cours, Claude]
+
+Même méthode que la PR 498 : le jeu Godot calcule (combat_math, ultimate_gauge, aim_rules, aim_assist_rules, event_rules, boss_adaptive) sur les vrais JSON, le C++ doit retrouver les mêmes nombres. Fichiers neufs seulement (Private/Tests/Golden/, module cloud combat_golden).
