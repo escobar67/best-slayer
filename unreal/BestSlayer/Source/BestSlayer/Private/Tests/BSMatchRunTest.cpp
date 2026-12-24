@@ -28,6 +28,7 @@ namespace
 		std::unique_ptr<FBSRunProgression> Progress;
 		FBSHeroStats Stats[4];
 		int32 Rewards = 0;
+		int32 RewardsOf[4] = {};
 
 		bool Setup(uint64 Seed, const FString& Mode, int32 Players)
 		{
@@ -71,6 +72,7 @@ namespace
 		virtual void OpenRewardOffer(int32 Slot, const FString& MinRarity) override
 		{
 			++Rewards;
+			++RewardsOf[Slot - 1];
 			const int32 Offer = Progress->OpenOffer(Slot, true, 0, MinRarity);
 			Progress->Choose(Slot, Offer, 0);
 		}
@@ -131,6 +133,8 @@ namespace
 		TArray<FBSMatchBossOrder> Orders;
 		bool bInteract = true;
 		int32 Players = 1;
+		/** Quelqu'un choisit une carte ou lit la forge, tout le temps. */
+		bool bBusy = false;
 		// Relevés
 		TArray<FString> Bosses;
 		TArray<float> BossHealth;
@@ -164,6 +168,7 @@ namespace
 		{
 			FBSMatchWorldInput W;
 			W.Ground = &Ground;
+			W.bPlayersBusy = bBusy;
 			const double T = Run.GetState().Clock();
 			for (int32 i = 0; i < Players; ++i)
 			{
@@ -333,6 +338,31 @@ BS_TEST(FBSMatchRunTwins, "BestSlayer.MatchRun.DoubleBoss")
 	for (int32 i = 0; i < 60 * 3600 && T.BossLeft < 0; ++i) { T.Step(); }
 	T.Run.NoteBossMissing();
 	BS_FALSE("jumeau introuvable : le combat continue", T.Run.GetState().IsOver());
+	BS_PASS;
+}
+
+BS_TEST(FBSMatchRunTeam, "BestSlayer.MatchRun.EquipeEtSolo")
+{
+	// Ce que le jeu en équipe ajoute au directeur ne change pas une partie en solo, pas pour pas
+	FMatchRunSim Plain;
+	Plain.Begin(MatchRunChoice(77));
+	Plain.Play();
+	FMatchRunSim Busy;
+	Busy.bBusy = true;
+	Busy.Begin(MatchRunChoice(77));
+	Busy.Play();
+	BS_TRUE("solo : un écran ouvert ne retient rien", Plain.Trace == Busy.Trace);
+	BS_EQ("solo : toutes les offres au joueur 1", Plain.Economy.RewardsOf[0], Plain.Economy.Rewards);
+
+	FMatchRunSim Team;
+	Team.Players = 3;
+	Team.bInteract = false;
+	FBSMatchChoice Choice = MatchRunChoice(77);
+	Choice.Team = EBSTeamMode::Coop;
+	Team.Begin(Choice);
+	Team.Play();
+	BS_TRUE("équipe : victoire", Team.Run.GetState().GetOutcome() == EBSMatchOutcome::Victory);
+	BS_TRUE("équipe : une offre de boss chacun", Team.Economy.RewardsOf[0] == 2 && Team.Economy.RewardsOf[1] == 2 && Team.Economy.RewardsOf[2] == 2);
 	BS_PASS;
 }
 

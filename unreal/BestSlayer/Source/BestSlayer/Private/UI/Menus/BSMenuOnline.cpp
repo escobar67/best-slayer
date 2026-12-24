@@ -81,6 +81,7 @@ FString BSMenuOnline::NoticeText(const FBSMenuTexts& Texts, const FBSMenuOnlineN
 		{TEXT("fail.paste"), TEXT("Le presse-papiers ne contient pas d'adresse.")},
 		{TEXT("news.left"), TEXT("{name} est parti.")},
 		{TEXT("notice.kicked"), TEXT("L'hôte t'a retiré du salon.")},
+		{TEXT("notice.launch_dropped"), TEXT("Tous les invités sont partis : départ annulé.")},
 		{TEXT("notice.connection_lost"), TEXT("La liaison avec l'hôte est perdue. Tes gains de cette partie sont gardés.")}};
 	for (const auto& Line : Own)
 	{
@@ -1241,7 +1242,7 @@ void FBSMenuOnline::PaintHero(IBSMenuCanvas& C) const
 			const FString News = ChangeText();
 			const float Lit = Env.bPhotosensitive ? 0.f : 1.f - BSMenuDraw::Ease(ChangedT, 0.2f, LitS);
 			if (!News.IsEmpty()) { C.Gradient({56.f, 169.f, 480.f, 34.f}, true, {{0.f, SteelLight.WithA(0.1f + 0.18f * Lit)}, {1.f, SteelLight.WithA(0.f)}}); }
-			C.TextFit(72.f, 192.f, 460.f, News.IsEmpty() ? Setup() : News, News.IsEmpty() ? BSMenuDraw::Body(22.f, SteelLight) : BSMenuDraw::Strong(22.f, Ink), 22.f);
+			C.TextFit(72.f, 192.f, 510.f, News.IsEmpty() ? Setup() : News, News.IsEmpty() ? BSMenuDraw::Body(22.f, SteelLight) : BSMenuDraw::Strong(22.f, Ink), 22.f);
 		}
 		else if (IsAlone())
 		{

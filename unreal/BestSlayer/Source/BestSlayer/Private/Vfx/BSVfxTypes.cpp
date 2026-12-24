@@ -249,3 +249,38 @@ FLinearColor FBSVfxSheet::Color(const FString& Key, const FLinearColor& Fallback
 	}
 	return BSVfxMath::ToLinear(C);
 }
+
+float FBSVfxFoeBlow::Left(const TArray<FBSVfxFoeBlow>& Blows, const FVector& P)
+{
+	float Most = 0.f;
+	for (const FBSVfxFoeBlow& B : Blows)
+	{
+		const float Gap = static_cast<float>(FVector(P.X - B.At.X, P.Y - B.At.Y, 0.0).Size()) - B.ReachCm;
+		const float Near = 1.f - BSVfxMath::SmoothStep(40.f, 190.f, Gap);
+		const float When = BSVfxMath::SmoothStep(-0.01f, 0.04f, B.Age) * (1.f - BSVfxMath::SmoothStep(0.4f, LifeS, B.Age));
+		Most = FMath::Max(Most, Near * When);
+	}
+	return 1.f - 0.7f * Most;
+}
+
+float FBSVfxShare::Take(const FVector& At)
+{
+	int32 Close = 0;
+	for (const FMark& M : Recent)
+	{
+		Close += (M.At - At).SizeSquared() < 260.0 * 260.0 ? 1 : 0;
+	}
+	FMark New;
+	New.At = At;
+	Recent.Add(New);
+	return FMath::Max(1.f / (1.f + 0.7f * static_cast<float>(Close)), 0.25f);
+}
+
+void FBSVfxShare::Step(float Dt)
+{
+	for (int32 I = Recent.Num() - 1; I >= 0; --I)
+	{
+		Recent[I].Age += Dt;
+		if (Recent[I].Age > 0.14f) { Recent.RemoveAt(I); }
+	}
+}

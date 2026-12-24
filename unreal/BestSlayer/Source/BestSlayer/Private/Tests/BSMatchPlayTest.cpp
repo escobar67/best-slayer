@@ -86,6 +86,23 @@ BS_TEST(FBSMatchPlayStatsTest, "BestSlayer.Match.PlayStatPlan")
 	BS_PASS;
 }
 
+BS_TEST(FBSMatchPlayTeamTest, "BestSlayer.Match.PlayTeam")
+{
+	BS_EQ("solo : tout revient au joueur", BSMatchPlay::CreditSlot(0, 1), 1);
+	BS_EQ("équipe : à l'allié reconnu", BSMatchPlay::CreditSlot(3, 1), 3);
+	BS_TRUE("un achat ne regarde que l'acheteur", BSMatchPlay::IsPersonalNotice(TEXT("bought")));
+	BS_FALSE("un événement regarde toute l'équipe", BSMatchPlay::IsPersonalNotice(TEXT("started")));
+	BS_FALSE("la Faille aussi", BSMatchPlay::IsPersonalNotice(TEXT("rift_accepted")));
+
+	BS_TRUE("solo : vies restantes", BSMatchPlay::DownText(2.4f, true, 2, 0, 0.f) == FString(TEXT("Retour dans 3 s  ·  Encore 2 vies")));
+	BS_TRUE("solo : une vie", BSMatchPlay::DownText(1.f, true, 1, 0, 0.f) == FString(TEXT("Retour dans 1 s  ·  Encore 1 vie")));
+	BS_TRUE("solo : dernière", BSMatchPlay::DownText(-1.f, true, 0, 0, 0.f) == FString(TEXT("Dernière vie")));
+	BS_TRUE("équipe : aide possible", BSMatchPlay::DownText(9.2f, false, 0, 1, 0.f) == FString(TEXT("Retour dans 10 s  ·  Un allié peut te relever")));
+	BS_TRUE("alliés partis : pas de fausse promesse", BSMatchPlay::DownText(9.2f, false, 0, 0, 0.f) == FString(TEXT("Retour dans 10 s")));
+	BS_TRUE("relève en cours", BSMatchPlay::DownText(9.2f, false, 0, 1, 0.427f) == FString(TEXT("Un allié te relève : 42 %")));
+	BS_PASS;
+}
+
 BS_TEST(FBSMatchPlayTextsTest, "BestSlayer.Match.PlayTexts")
 {
 	BS_EQ("XP d'une Élite tardive", BSMatchPlay::KillXp(2.0, 8, 1.5), 24);

@@ -40,6 +40,8 @@
 #include "Tutorial/BSPracticeRules.h"
 #include "Tutorial/BSTutorialStage.h"
 #include "UI/BSCombatHud.h"
+#include "Net/BSNetGuestGameMode.h"
+#include "Net/BSNetSubsystem.h"
 #include "UI/BSCombatHudWidget.h"
 #include "UI/BSOfferScreenWidget.h"
 #include "UI/Menus/BSMenuDataLoader.h"
@@ -204,7 +206,7 @@ bool UBSMenuSubsystem::IsFullGame() const
 	{
 		return false;
 	}
-	return Mode->GetClass()->GetPathName() == BSMenuTravel::FullGameMode()
+	return Mode->GetClass()->GetPathName() == BSMenuTravel::FullGameMode() || Mode->IsA<ABSNetGuestGameMode>()
 		|| (Mode->IsA<ABSMenuHubGameMode>() && BSMenuSubsystemDetail::Session().bFullGame);
 }
 
@@ -921,6 +923,8 @@ void UBSMenuSubsystem::GiveInputBack()
 		}
 		if (ABSMatchPlayerController* MatchPC = Cast<ABSMatchPlayerController>(PC)) { MatchPC->ResumeKeys(); }
 		else if (ABSPlayerController* ShortPC = Cast<ABSPlayerController>(PC)) { ShortPC->ResumeKeys(); }
+		// Des cartes étaient ouvertes dessous (liaison coupée pendant un choix) : elles reprennent la main
+		if (ABSCombatHud* Hud = Cast<ABSCombatHud>(PC->GetHUD())) { Hud->HoldOfferInput(); }
 	}
 	if (bPausedByMenu)
 	{
@@ -1005,6 +1009,14 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 		{
 			return;
 		}
+		// Salon ouvert : ces choix sont ceux du groupe. La partie solo suspendue reste où elle est
+		const FBSMenuLaunch Chosen = static_cast<const FBSMenuHome&>(*Stack.Last().Screen).GetLaunch();
+		if (UBSNetSubsystem* Net = UBSNetSubsystem::Of(this); Net && Net->HandleMenuLaunch(Chosen))
+		{
+			Profile.Last = Chosen;
+			BSMenuDataLoader::SaveProfile(Profile);
+			return;
+		}
 		if (UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get(); Kept != nullptr && Profile.Suspended.IsEmpty())
 		{
 			// Un autre jeu tenait le profil à l'ouverture de l'accueil : sa partie suspendue n'a pas été annoncée
@@ -1017,7 +1029,7 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 			}
 		}
 		BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
-		Session.Launch = static_cast<const FBSMenuHome&>(*Stack.Last().Screen).GetLaunch();
+		Session.Launch = Chosen;
 		Profile.Last = Session.Launch;
 		BSMenuDataLoader::SaveProfile(Profile);
 		// L'accueil a prévenu le joueur : une nouvelle partie met fin à celle qui attendait
@@ -1163,6 +1175,8 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 
 void UBSMenuSubsystem::Restart(bool bToHome)
 {
+	// Partie en ligne : le réseau décide (salon, hôte, départ) avant toute relance. Sans session, il répond non
+	if (UBSNetSubsystem* Net = UBSNetSubsystem::Of(this); Net && Net->HandleMenuRestart(bToHome)) { return; }
 	BSMenuSubsystemDetail::Session().bSkipHome = !bToHome;
 	BSMenuSubsystemDetail::Session().bOpenHome = bToHome;
 	UWorld* World = GetWorld();

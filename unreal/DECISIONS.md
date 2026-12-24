@@ -212,7 +212,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **HF-22. Confort : avec « flashs réduits », la forge et le mannequin s'éclairent moins fort** et jamais plus de deux fois et demie par seconde.
 - **HF-23. L'état de la forge suit la partie suspendue** : rangs, mutations, renforts et propositions reviennent, rien n'est repayé ni retiré au sort.
 - **HF-24. Bannières et auvent du hub en drap bleu ardoise** au lieu du rouge : le rouge ne dit plus que le corps à corps, l'onde d'exercice comprise.
-- **HF-25. La forge se referme seule dès qu'elle n'est plus permise** (vague lancée, héros à terre, partie finie). Faire attendre la vague tant qu'un joueur forge, comme Godot, reste à brancher avec la coop.
+- **HF-25. La forge se referme seule dès qu'elle n'est plus permise** (vague lancée, héros à terre, partie finie). En coop, la vague attend celui qui forge (N-40).
 - **HF-5. Historique : 20 parties gardées, 5 affichées**, avec « Copier » et « Rejouer » la graine.
 
 ### Sauvegarde, réglages et touches
@@ -408,13 +408,20 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-75. Demain-9 : le talon du coup final reste au-dessus du sol, les aiguilles du piqué sont plantées** et fendent la pierre.
 - **FX-76. La Fonte du Recycleur et le four du Contremaître restent orange** (`SignatureFor`, matière « fonte » comme Godot). Griffes, pilon, masse et pinces restent rouges. Précise FX-44. Test `BestSlayer.Vfx.Boss.MeltStaysOrange`.
 - **FX-77. Une pierre du héros n'efface jamais une pierre ennemie.** Budget plein, on retire d'abord celle du héros la plus proche de sa fin. Test `BestSlayer.Vfx.Sim.FoeStonesStay`.
-- **FX-78. Pierres allégées au loin** (`SeenSmall`). Vue à plus de treize fois sa taille, une pierre garde ses coins et sa hauteur mais perd sa cassure : 10 triangles au lieu de 18. Au pic, depuis la caméra de jeu : onde de boss 4770 puis 2650, disque de boss 1260 puis 724, disque de Brèche 2358 puis 1838. Aucune mesure en ms avant le PC. Test `BestSlayer.Vfx.Sim.FarStonesAreLight`.
+- **FX-78. Pierres allégées au loin** (`SeenSmall`). Vue à plus de treize fois sa taille, une pierre garde ses coins et sa hauteur mais perd sa cassure : 10 triangles au lieu de 18. Au pic, depuis la caméra de jeu : onde de boss 4770 puis 2650, disque de boss 1260 puis 724, disque de Brèche 2358 puis 2182 (chiffre du contrôle, avant FX-91). Aucune mesure en ms avant le PC. Test `BestSlayer.Vfx.Sim.FarStonesAreLight`.
 - **FX-79. Objets : acier bleui, plus d'étoile blanche.** Couleurs plus sombres, cœur sans blanc ; en foule, un objet n'a plus d'éclair. Les étincelles de tout le jeu naissent à la couleur du coup (moitié moins de blanc).
 - **FX-80. Danger annoncé près du héros : éclairs et poussière des coups baissent de 40 %**, comme les lames (`BladeCalm`). La zone et les corps passent devant.
 - **FX-81. Au moment du coup, la zone reste cassée** : quartiers et baies ne se referment plus. Précise FX-57. La limite exacte ne change pas.
 - **FX-82. Aucune pierre du Tank, de l'onde de Brèche ni de l'ultime de Demain-9 à plus de 15 cm de la forme qui frappe, pointe comprise** (`FBSVfxKeepIn`). Précise FX-55. Test `BestSlayer.Vfx.Zone.StonesStayInside`.
 - **FX-83. Option photosensible : le souffle des zones garde un quart de son amplitude** (paramètre `Breath` de `M_DangerZone`).
 - **FX-84. Limaille de l'aimant presque noire**, tranche rouge dans le dernier cinquième de la course seulement. Précise FX-70.
+- **FX-85. Le coup du Tank passe devant ceux du héros.** Pendant une demi-seconde, la lumière du héros (étincelles, éclairs, traits, lames, flammes, planches d'impact) tombe à 30 % autour du coup (`FBSVfxFoeBlow`) ; ses deux bords s'ouvrent au rouge jusqu'à la portée exacte. Seul le Tank le fait : les boss ont déjà la taille pour se lire. Tests `BestSlayer.Vfx.Sim.FoeBlowStaysOnTop`, scène d'aperçu `foule_coup_du_tank`.
+- **FX-86. Des coups tombés ensemble au même endroit partagent leur lumière** (`FBSVfxShare` : 2,6 m, 0,14 s). Le premier reste entier, un quart au moins pour les suivants. Dix coups éclairent moins que quatre. Test `BestSlayer.Vfx.Sim.CloseHitsShareLight`.
+- **FX-87. Objets en acier gris à peine vert**, saturation sous 0,2, sans blanc ajouté : le bleu acier avait la teinte de la foudre. Seuls `dash_through` et `overcharge_chain`, qui sont de la foudre, restent bleus.
+- **FX-88. L'atténuation près d'un danger compte une seule fois et ne touche que le héros.** Effets ennemis et signaux « charge prête » gardent toute leur force (`FBSVfxSignal`). Précise FX-80.
+- **FX-89. Une pierre garde toute sa vie le détail choisi à sa naissance** : la caméra qui avance ne la change plus. Précise FX-78.
+- **FX-90. Avant le coup, la montée finale ne remplit que les quartiers déjà levés** ; le bord, lui, monte partout. Précise FX-81.
+- **FX-91. Plus d'étoile blanche sur l'onde de Brèche, l'ultime et les éclats de temps de Demain-9** : leur teinte de héros, en plus petit. Onde de Brèche côté caméra : deux fois moins de pierres.
 
 ## 8. PvP Débordement
 
@@ -474,3 +481,48 @@ Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code d
 - **V-52. Flèches de danger en encre, rouge pour le boss commun.** Quatre au plus, comme en solo : barre derrière la pointe pour un coup qui se prépare, boule pour un tir. L'orange se lirait comme l'équipe adverse. Un monstre de l'autre moitié ne se signale pas : il ne peut rien au héros.
 - **V-53. Citadelle inversée et Ressac ne tirent que les monstres** (H60) : ni Fanal, ni héros adverse, ni boss, comme `enemy_base.gd`. Le boss commun montre son déséquilibre et son étourdissement sous sa vie, en ivoire puis en blanc.
 - **V-54. « Débordement » juste sous « Jouer », comme dans l'accueil Godot.** Quitter le salon ou le bilan ramène l'accueil avec cette ligne choisie ; un démarrage raté le dit en une phrase au lieu de laisser un écran vide. La version courte ne montre pas l'entrée. Les héros choisis au salon restent jusqu'à la fermeture du jeu. La règle se lit sous la liste (à droite si une partie est suspendue), avec une ligne de plus que Godot : allié et adversaires sont des bots pour l'instant.
+
+## 9. Réseau et coop (`Net/`)
+
+Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la coop vers Unreal ». Référence : `src/net`, ADR-0015 et ADR-0016.
+
+- **N-01. Liaison UDP maison** (`FBSNetUdpLink`, port 24680), pas la réplication d'Unreal ni ENet. Chaque joueur garde son propre monde, la liaison survit aux chargements et tout se teste sans moteur. Pas de chiffrement, comme dans Godot. Un relais Steam ou EOS pourra remplacer la prise derrière `IBSNetTransport`.
+- **N-02. Protocole 101.** Le jeu Unreal et le jeu Godot (protocoles 1 à 6) ne se parlent pas. Contenu différent : connexion refusée, avec la phrase qui dit pourquoi.
+- **N-03. L'hôte décide de tout.** Un invité n'envoie que ses commandes et ses choix. Emplacement, dégâts et gains lui viennent de l'hôte.
+- **N-04. Le héros d'un invité joue son vrai kit chez lui**, sans attendre l'hôte. Position, PV et jauge suivent l'hôte ; enchaînement et préparation de l'ultime ne sont pas corrigés : ses gestes touchent aussi chez lui (N-34), l'enchaînement reste donc d'accord.
+- **N-05. Pas de pause, de gel ni de ralenti** tant qu'un invité est là. L'hôte resté seul retrouve la pause.
+- **N-06. Règles de coop de Godot pour tout le monde, hôte compris** : relève par un allié ou retour après un délai, défaite quand tous sont à terre. Vagues, événements et boss suivent le nombre de joueurs présents (`arena_waves.json`, `bosses.json > coop`).
+- **N-07. Le nombre de joueurs d'un boss est lu à son apparition.** Un départ en plein combat ne change pas ses PV, comme dans Godot.
+- **N-08. Marchand, autel, coffres et portail : chaque joueur**, aux mêmes règles. L'hôte vérifie portée, prix et bourse. Forge en partie : N-40.
+- **N-09. L'offre d'un boss va à chaque joueur.** Chacun choisit la sienne, sans arrêter les autres. Un joueur coupé à cet instant trouve la sienne à son retour.
+- **N-10. Chacun voit ses propres dégâts et son butin**, plus le butin partagé.
+- **N-11. L'hôte qui part ou relance ferme la partie des invités**, avec un message. Leur résumé garde la dernière vague reçue.
+- **N-12. Reconnexion : 60 s**, héros immobile et intouchable. Le secret de reprise (128 bits, aléa du système) n'est jamais écrit au journal.
+- **N-13. Ouverture du port (UPnP)** : durée finie renouvelée à mi-vie, supprimée en quittant. Le jeu ne parle qu'à la box qui a répondu, sur le réseau local. Un salon ouvert par une option de lancement ne touche pas à la box.
+- **N-14. Débordement refusé en ligne** tant que son miroir chez l'invité n'est pas écrit (suite de la PR 520).
+- **N-15. Fissures montrées chez l'invité par le même code que chez l'hôte** (`ABSFissureur::OpenFissure`), sans dégâts.
+- **N-16. Cibles du signal d'équipe** : ennemi, puis objet, puis point au sol, comme `team_signal_rules.gd`.
+- **N-17. Bonus de série à toute l'équipe, soin d'élimination à l'auteur du coup.** La série se compte ensemble ; le pacte et le soin sont personnels.
+- **N-18. La pause entre deux vagues attend les choix de cartes de tous**, hôte compris, jusqu'à la limite de `arena_waves.json`. Un joueur coupé ou à terre ne retient personne.
+- **N-19. Achat, coffre, pacte et transformation ne s'affichent que chez leur joueur.** Vagues, événements, Faille et boss s'affichent chez tous. Les autres voient l'aura d'une transformation, sans le bandeau.
+- **N-20. Les boss apprennent des esquives de chaque joueur.** La réplique n'apparaît que chez celui qu'elle vise.
+- **N-21. À la reconnexion, l'hôte renvoie la liste des objets.** Elle fait foi : un choix dont la réponse s'est perdue n'est ni doublé ni oublié.
+- **N-22. Changer les options du salon garde le « prêt » des invités**, comme dans Godot : ils voient la nouvelle carte et peuvent se retirer.
+- **N-23. Une partie finie pendant qu'un joueur y revient lui rend le salon.** Il voit le résultat s'il a déjà l'arène, sinon il retrouve le salon à l'accueil.
+- **N-24. Au retour refusé, le joueur lit le vrai motif** (place plus gardée, version différente), pas « l'hôte a quitté ». Ses gains restent.
+- **N-25. La partie d'un invité compte dans son profil**, avec le temps et les éliminations de l'hôte. Il n'y a pas de suspension en ligne.
+- **N-26. « Rejouer » en ligne ramène au salon, à l'accueil**, comme dans Godot : chacun peut changer de héros. « Lancer la partie » y sert au groupe : l'invité prend son héros et se dit prêt, l'hôte part au dernier « prêt ». Si tous les invités s'en vont, l'hôte n'est pas lancé seul.
+- **N-27. Un salon ouvert ne touche jamais à la partie solo suspendue.** Seul un lancement hors ligne la remplace.
+- **N-28. Après la fin, « Hub » quitte la session**, comme dans Godot. Quitter l'accueil pour un tutoriel ou une partie reprise retire le « prêt ».
+- **N-29. Un boss qui tire ou pousse un héros agit aussi sur les invités**, contre le même décor que l'hôte.
+- **N-30. Les invités partis, un menu resté ouvert chez l'hôte refige sa partie.**
+- **N-31. L'entrée « Coop en ligne » est ouverte** depuis que ses écrans sont corrigés (U34, U35, E42, E43, PR 532). « Rejouer ensemble » ramène l'équipe au salon.
+- **N-32. Un joueur peut avoir un nom** (24 caractères au plus, « J2 » à défaut). Chaque poste le nettoie : ni retour à la ligne, ni caractère invisible ou qui retourne le texte.
+- **N-33. L'hôte peut retirer un invité du salon**, prêt ou non ; il lit « Refusé par l'hôte. ». Pas en pleine partie. Il peut revenir avec l'adresse : pas de liste noire.
+- **N-34. Un invité sent son coup au contact, pas après l'aller-retour.** Éclat, son, vibration et percée partent tout de suite ; le chiffre et le critique viennent de l'hôte, seul à compter les dégâts. Objets, échos et ultimes attendent l'hôte. La jauge d'ultime aussi : jamais de faux « prêt ».
+- **N-35. Les coups d'un boss sont redits, plus devinés.** L'hôte envoie chaque impact, coulée, charge et presse qu'il montre ; l'invité rejoue le même effet. La jauge de déséquilibre suit, dix fois par seconde au plus.
+- **N-36. L'hôte ne part jamais seul par accident.** Si tous les invités quittent pendant le chargement, le leur ou le sien, le salon rouvre et le dit. Pendant l'attente, le salon dit combien sont prêts ; tout geste au salon annule le départ demandé. S'il part jouer autre chose, il quitte la partie en ligne.
+- **N-37. À la fin de la partie, les alliés restent debout** dans le décor de l'écran de fin, chez l'hôte aussi.
+- **N-38. De retour après une coupure, un héros est intouchable un instant** : la même durée qu'après une relève (`arena_waves.json > respawn_invulnerability`).
+- **N-39. Le nom choisi est gardé d'un lancement à l'autre** (`Saved/Net/nom.txt`), sur ce PC seulement.
+- **N-40. Chaque joueur en ligne a sa forge.** L'hôte tient les forges, tire les renforts, encaisse et pose ; l'invité garde le même écran, calculé sur ses propres chiffres. La pause attend celui qui forge ou choisit une carte, dans la limite déjà fixée par les vagues. Une coupure referme l'écran sans rien perdre.

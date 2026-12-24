@@ -459,6 +459,13 @@ BS_TEST(FBSMenusCatalogTest, "BestSlayer.Menus.Catalogue")
 		BS_FALSE("jouable", H.bLocked);
 	}
 	BS_TRUE("cartes", C.Maps.Num() >= 2);
+	bool bTime = false;
+	for (int32 I = 0; I < C.Maps.Num(); ++I)
+	{
+		for (int32 J = 0; J < I; ++J) { BS_TRUE("deux cartes, deux noms", !(C.Maps[I].Label == C.Maps[J].Label)); }
+		bTime = bTime || C.Maps[I].Label == FString(TEXT("Cour des Astres · jour"));
+	}
+	BS_TRUE("l'heure distingue les deux Cours", bTime);
 	BS_TRUE("difficultés", C.Difficulties.Num() >= 3);
 	BS_TRUE("crédits", C.Credits.Num() > 0);
 	BS_TRUE("rang 0", C.RankFor(0) == 0);
