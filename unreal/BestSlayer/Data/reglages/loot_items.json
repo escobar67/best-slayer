@@ -599,7 +599,7 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 2.4,
-			"damage": 9,
+			"damage": 7,
 			"delay": 0.3,
 			"pulses": 4,
 			"interval": 0.35
@@ -612,7 +612,7 @@
 			"at": "blow",
 			"length": 6,
 			"half_width": 0.8,
-			"damage": 24,
+			"damage": 18,
 			"knockback": 2
 		},
 		"geste_lame_aimant": {
@@ -625,7 +625,7 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 4.2,
-			"damage": 10,
+			"damage": 12,
 			"pull": 9
 		},
 		"geste_lame_fendue": {
@@ -638,10 +638,10 @@
 			"shape": "fan",
 			"at": "blow",
 			"count": 2,
-			"spread_deg": 70,
+			"spread_deg": 50,
 			"length": 5,
 			"half_width": 0.6,
-			"damage": 22,
+			"damage": 32,
 			"knockback": 1
 		},
 		"geste_contre_pied": {
@@ -675,7 +675,7 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 1.7,
-			"damage": 17,
+			"damage": 15,
 			"delay": 0.2,
 			"pulses": 3,
 			"interval": 0.25,
@@ -703,7 +703,7 @@
 			"store_cap": 110,
 			"shape": "burst",
 			"at": "blow",
-			"radius": 3.2,
+			"radius": 3.0,
 			"damage": 8,
 			"knockback": 5,
 			"shake": 0.25
@@ -718,7 +718,7 @@
 			"spread_deg": 20,
 			"length": 6,
 			"half_width": 0.6,
-			"damage": 16,
+			"damage": 24,
 			"knockback": 4
 		},
 		"geste_harpon": {
@@ -755,7 +755,7 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 2.6,
-			"damage": 30,
+			"damage": 24,
 			"delay": 1.1,
 			"knockback": 4
 		},
@@ -809,7 +809,7 @@
 			"delay": 0.25,
 			"pulses": 3,
 			"interval": 0.3,
-			"last_mult": 4
+			"last_mult": 3
 		},
 		"geste_deuxieme_passage": {
 			"points": 2.5,
@@ -818,7 +818,7 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 2.4,
-			"damage": 26,
+			"damage": 23,
 			"delay": 0.6
 		},
 		"geste_point_mort": {
@@ -878,25 +878,25 @@
 		},
 		"geste_braise_puissance": {
 			"points": 2,
-			"on": "kill",
-			"every": 3,
+			"on": "attack",
+			"every": 6,
 			"shape": "burst",
 			"at": "blow",
 			"radius": 2.8,
-			"damage": 22,
+			"damage": 24,
 			"knockback": 4
 		},
 		"geste_braise_cadence": {
 			"points": 2,
 			"on": "attack",
-			"every": 9,
+			"every": 7,
 			"shape": "fan",
 			"at": "hero",
-			"count": 2,
-			"spread_deg": 180,
+			"count": 3,
+			"spread_deg": 90,
 			"length": 7,
 			"half_width": 0.7,
-			"damage": 18,
+			"damage": 20,
 			"knockback": 2
 		},
 		"geste_braise_vitalite": {

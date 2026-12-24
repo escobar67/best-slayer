@@ -1263,7 +1263,7 @@ BS_TEST(FBSRunHudBlendsTest, "BestSlayer.Interface.CrossedCardsReadBothFamilies"
 		S.Rerolls = 3;
 		S.Key = TEXT("Tab");
 		BSRunHudFill::AddForge(S.Forms, {FBSForgeNote{TEXT("Contre-pied"), TEXT("Une demi-seconde après ton dash, ta trace tranche ce qui te suit.")},
-			FBSForgeNote{TEXT("Braise vive ×2"), TEXT("Une élimination sur trois explose sous l’ennemi.")},
+			FBSForgeNote{TEXT("Braise vive ×2"), TEXT("Tous les 6 coups, ta cible explose et blesse ses voisins.")},
 			FBSForgeNote{TEXT("Dette de la Faille"), TEXT("Un coup mortel effacé par dette. −12 % de PV max.")}});
 		FRecorder Page(1920.f);
 		BSRunHudSheet::Paint(Page, S, 1.f, false);

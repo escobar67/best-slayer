@@ -221,12 +221,12 @@
 			"puissance": {
 				"special": "geste_braise_puissance",
 				"label": "Braise vive",
-				"desc": "Une élimination sur trois explose sous l’ennemi."
+				"desc": "Tous les 6 coups, ta cible explose et blesse ses voisins."
 			},
 			"cadence": {
 				"special": "geste_braise_cadence",
 				"label": "Braise battante",
-				"desc": "Tous les 9 coups, deux lames partent devant et derrière toi."
+				"desc": "Tous les 7 coups, trois lames partent, devant toi et sur tes côtés."
 			},
 			"vitalite": {
 				"special": "geste_braise_vitalite",
