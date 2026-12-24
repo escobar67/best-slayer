@@ -1141,6 +1141,19 @@ void ABSEnemyBase::Shove(const FVector& PushCmS)
 	}
 }
 
+bool ABSEnemyBase::HasRoomAt(const FVector& Feet) const
+{
+	// Relevé de quelques centimètres : une pente douce n'est pas un mur
+	constexpr double Lift = 8.0;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSEnemyRoom), false, this);
+	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
+	{
+		Params.AddIgnoredActor(*It);
+	}
+	const FCollisionShape Body = GetCapsuleComponent()->GetCollisionShape();
+	return !GetWorld()->OverlapBlockingTestByChannel(Feet + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + Lift), FQuat::Identity, ECC_Pawn, Body, Params);
+}
+
 void ABSEnemyBase::JumpTo(const FVector& Feet)
 {
 	SetActorLocation(Feet + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight()), false, nullptr, ETeleportType::TeleportPhysics);

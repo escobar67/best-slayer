@@ -200,12 +200,16 @@ public:
 	/** Le sol sous lui (cm) : ses pieds, sauf s'il vole. */
 	FVector GetGroundPoint() const { return LateOrigin(); }
 
+	/** L'autre bout de son Fil de perle, tant qu'il le tient. */
+	const ABSEnemyBase* GetWireAlly() const { return bLateNow && LateKind == EBSLateKind::PearlWire ? LateAlly.Get() : nullptr; }
 	/** Allié au bout du fil du Soigneur, choisi ici ou reçu de l'hôte. */
 	void TieWire(ABSEnemyBase* Ally) { LateAlly = Ally; }
 
 	/** Élan donné par un allié (coup d'aile du Volant), à plat, cm/s : la poussée la plus forte gagne. */
 	void Shove(const FVector& PushCmS);
 
+	/** Son corps tiendrait-il debout là (pieds, cm) : ni mur, ni plafond, ni héros. Les autres ennemis s'écartent d'eux-mêmes. */
+	bool HasRoomAt(const FVector& Feet) const;
 	/** Le Permutant change deux ennemis de place : le corps saute d'un coup, sans traverser personne. */
 	void JumpTo(const FVector& Feet);
 

@@ -633,6 +633,9 @@ BS_TEST(FBSNewAffixesTest, "BestSlayer.EnemiesLate.NewAffixes")
 		Around.Add(N);
 	}
 	BS_EQ("Permutant : le plus loin à portée", BSEliteRules::Farthest(Around, T.Affixes.SwapRange), 1);
+	BS_EQ("Permutant : sans la place, il prend le suivant", BSEliteRules::FarthestWithRoom(Around, T.Affixes.SwapRange, [](int32 I) { return I != 1; }), 0);
+	BS_EQ("Permutant : aucune place, il reste là", BSEliteRules::FarthestWithRoom(Around, T.Affixes.SwapRange, [](int32) { return false; }), -1);
+	BS_TRUE("refusé, il réessaie au coup suivant", [&T]() { FBSEliteSwapCount C; int32 N = 0; while (!C.Hit(T.Affixes, 0.1 * N)) { ++N; } C.Refund(); int32 More = 0; while (!C.Hit(T.Affixes, 0.1 * (N + ++More))) {} return More <= T.Affixes.SwapHits; }());
 	BS_EQ("Parasite : le plus proche valable", BSEliteRules::Nearest(Around, T.Affixes.LeechRange), 0);
 	Around.Reset();
 	BS_EQ("isolé, le Parasite encaisse tout", BSEliteRules::Nearest(Around, T.Affixes.LeechRange), -1);

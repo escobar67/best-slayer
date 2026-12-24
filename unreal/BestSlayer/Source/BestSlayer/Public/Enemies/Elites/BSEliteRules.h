@@ -148,6 +148,18 @@ namespace BSEliteRules
 	};
 	/** Permutant : le voisin le plus loin dans RangeM ; -1 si aucun. */
 	BESTSLAYER_API int32 Farthest(const TArray<FNear>& Around, double RangeM);
+	/** Permutant : le plus loin dont l'échange a la place, HasRoom(rang) ; -1 si aucun. */
+	template <typename FRoom>
+	int32 FarthestWithRoom(TArray<FNear> Around, double RangeM, FRoom&& HasRoom)
+	{
+		int32 Pick = Farthest(Around, RangeM);
+		while (Pick >= 0 && !HasRoom(Pick))
+		{
+			Around[Pick].bFit = false;
+			Pick = Farthest(Around, RangeM);
+		}
+		return Pick;
+	}
 	/** Parasite : le voisin le plus proche dans RangeM ; -1 si aucun. */
 	BESTSLAYER_API int32 Nearest(const TArray<FNear>& Around, double RangeM);
 

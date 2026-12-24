@@ -201,6 +201,12 @@ void UBSEliteComponent::LookAround(TArray<BSEliteRules::FNear>& OutNear, TArray<
 	{
 		return;
 	}
+	// Tenir un bout du Fil de perle cloue sur place : l'échange déplacerait d'un coup un fil qui brûle
+	TArray<const ABSEnemyBase*> Tied;
+	for (TActorIterator<ABSEnemyBase> It(GetWorld()); bSwap && It; ++It)
+	{
+		if (const ABSEnemyBase* End = It->GetWireAlly()) { Tied.Add(End); }
+	}
 	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
 	{
 		ABSEnemyBase* Other = *It;
@@ -216,7 +222,7 @@ void UBSEliteComponent::LookAround(TArray<BSEliteRules::FNear>& OutNear, TArray<
 		{
 			// Une attaque annoncée ne se déplace pas : il ne prend que la place de qui marche ou récupère, du même étage que lui
 			Near.bFit = Near.bFit && Other->IsFlying() == Self->IsFlying() && (Now == EBSEnemyPhase::Move || Now == EBSEnemyPhase::Recover)
-				&& FMath::Abs(Other->GetFeet().Z - Self->GetFeet().Z) < 150.0;
+				&& FMath::Abs(Other->GetFeet().Z - Self->GetFeet().Z) < 150.0 && !Tied.Contains(Other) && !Tied.Contains(Self);
 		}
 		OutNear.Add(Near);
 		OutActors.Add(Other);
@@ -253,7 +259,10 @@ void UBSEliteComponent::NotifyStruck(float Now)
 	TArray<BSEliteRules::FNear> Around;
 	TArray<ABSEnemyBase*> Actors;
 	LookAround(Around, Actors, true);
-	const int32 Pick = BSEliteRules::Farthest(Around, Tables.Affixes.SwapRange);
+	const int32 Pick = BSEliteRules::FarthestWithRoom(Around, Tables.Affixes.SwapRange, [&](int32 I)
+	{
+		return Self->HasRoomAt(Actors[I]->GetFeet()) && Actors[I]->HasRoomAt(Self->GetFeet());
+	});
 	// Une attaque lancée ou un étourdissement le clouent : le rompre, c'est lui fermer la porte
 	if (Pick == INDEX_NONE || (Phase != EBSEnemyPhase::Move && Phase != EBSEnemyPhase::Recover))
 	{
