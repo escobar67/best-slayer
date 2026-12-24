@@ -18,7 +18,7 @@ fichiers et recherche de noms, pas par relecture ligne à ligne : l'écart fin e
 ## La réécriture est complète quand
 
 1. ~~Le Débordement en ligne est intégré.~~ Fait (PR 563).
-2. ~~La comparaison finale avec Godot, système par système, ne laisse plus d'écart non décidé.~~ Fait (contrôle AAA, 24/12, tête 3a4e0538). Ouverts, hors portage : R80 (armes portées), T05 et U23 (images peintes).
+2. ~~La comparaison finale avec Godot, système par système, ne laisse plus d'écart non décidé.~~ Fait (contrôle AAA, 24/12, tête 3a4e0538). Ouverts, hors portage : R80 pour Brèche seule (Rempart à refaire, R83 à R85 ; l'éclat de Sévère est intégré, PR 566), T05 et U23 (images peintes).
 3. Tout compile sur le PC et une partie complète se joue avec chaque héros, sur chaque arène.
 
 Restent hors du compte : Manches de la Faille (PR 455, pas dans `main`) et l'éditeur de tests Godot.
