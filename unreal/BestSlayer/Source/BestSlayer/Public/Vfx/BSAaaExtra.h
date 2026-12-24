@@ -112,6 +112,11 @@ namespace BSAaaRecipes
 	 * vide tout d'un coup. Étincelles à la couleur du héros, blanches au cœur : ni l'or des esquives, ni l'orange du feu.
 	 */
 	BESTSLAYER_API void Rebound(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Along, const FLinearColor& Color, float Heat, bool bTemper);
+	/** Arme à chaleur pleine, une bouffée à la fois (toutes les HotWeaponEveryS) : le métal sème ses gouttes, la Trempe est prête. */
+	constexpr float HotWeaponEveryS = 0.07f;
+	BESTSLAYER_API void HotWeapon(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Travel, const FLinearColor& Color, int32 Serial);
+	/** Chaleur perdue : un filet de vapeur grise et trois éclats ternes qui tombent. Aucune lumière : l'arme s'éteint. */
+	BESTSLAYER_API void CoolWeapon(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At);
 
 	// --- Objets ---
 	/** Objet ramassé : colonne à la couleur de la rareté, braises et lumière (loot_items.json > pickup_fx). */

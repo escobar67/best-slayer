@@ -1104,6 +1104,23 @@ void BSAaaRecipes::Rebound(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVecto
 	Flash(Sim, At, Metal, bTemper ? 2.2f : 0.5f + 0.6f * Hot, bTemper ? 320.f : 150.f, bTemper ? 0.18f : 0.1f);
 }
 
+void BSAaaRecipes::HotWeapon(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Travel, const FLinearColor& Color, int32 Serial)
+{
+	using namespace BSAaaExtraDetail;
+	const FLinearColor Metal = BSVfxMath::Mix(Color, FLinearColor(1.f, 1.f, 1.f), 0.55f);
+	// Gouttes de métal qui tombent derrière la lame, et une braise qui monte une fois sur deux
+	const FVector Trail = (Travel * -0.004 - Up).GetSafeNormal();
+	Sim.Burst(Cfg.Bursts.Sparks, Some(2, 0.22f, 0.9f, 1.1f, 9.f), At, Trail, Metal);
+	if (Serial % 2 == 0) { Sim.Burst(Cfg.Bursts.Embers, Some(2, 0.5f, 1.1f, 0.6f, 12.f), At, Up, Metal); }
+}
+
+void BSAaaRecipes::CoolWeapon(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At)
+{
+	using namespace BSAaaExtraDetail;
+	Sim.Burst(Cfg.Bursts.Smoke, Some(4, 0.8f, 0.36f, 0.6f, 9.f, 0.9f), At + Up * 10.0, Up, FLinearColor(0.2f, 0.205f, 0.215f));
+	Sim.Burst(Cfg.Bursts.Scrap, Some(6, 0.35f, 1.f, 0.7f, 8.f), At, Up, Cfg.Metal);
+}
+
 void BSAaaRecipes::ReadDodge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Along)
 {
 	using namespace BSAaaExtraDetail;

@@ -689,8 +689,40 @@ void ABSAaaWorld::Rebound(const AActor* Hero, float Heat, bool bTemper)
 		return;
 	}
 	const FVector Along = Hero->GetActorForwardVector();
-	const FVector Tip = Hero->GetActorLocation() + Along * 85.0 + FVector(0, 0, 15);
+	const FVector Tip = W->HeroLook->WeaponAt(*W->HeroPawn) + Along * 45.0;
 	W->Vfx->Play(Tip, 0.3f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Rebound(Sim, Cfg, Tip, Along, W->HeroColor, Heat, bTemper); }, bTemper ? 1 : 3);
+}
+
+void ABSAaaWorld::CoolWeapon(const AActor* Hero)
+{
+	ABSAaaWorld* W = Find(Hero);
+	if (!W || !W->Vfx.IsValid() || !Hero || Hero != W->HeroPawn.Get())
+	{
+		return;
+	}
+	const FVector At = W->HeroLook->WeaponAt(*W->HeroPawn);
+	W->Vfx->Play(At, 0.5f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::CoolWeapon(Sim, Cfg, At); }, 3);
+}
+
+void ABSAaaWorld::SetWeaponHeat(const AActor* Hero, float Heat)
+{
+	ABSAaaWorld* W = Find(Hero);
+	if (W && Hero && Hero == W->HeroPawn.Get()) { W->WeaponHeat = Heat; }
+}
+
+void ABSAaaWorld::StepWeapon(float Dt)
+{
+	const APawn* Pawn = HeroPawn.Get();
+	if (!Pawn) { WeaponHeat = 0.f; }
+	HeroLook->SetWeaponHeat(WeaponHeat);
+	if (WeaponHeat < 1.f || IsFrozen() || Pawn->IsHidden()) { return; }
+	WeaponDripIn -= Dt;
+	if (WeaponDripIn > 0.f) { return; }
+	WeaponDripIn = BSAaaRecipes::HotWeaponEveryS;
+	const FVector At = HeroLook->WeaponAt(*Pawn) + Pawn->GetActorForwardVector() * 25.0;
+	const FVector Travel = Pawn->GetVelocity();
+	const int32 Serial = ++WeaponDrips;
+	Vfx->Play(At, 0.4f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::HotWeapon(Sim, Cfg, At, Travel, HeroColor, Serial); }, 3);
 }
 
 void ABSAaaWorld::SquashHero(float Wide, float Tall)

@@ -372,6 +372,32 @@ BS_TEST(FBSAaaReboundTest, "BestSlayer.Aaa.Heros.FrappeAuRebond")
 	BS_TRUE("Le premier clic juste se voit", First > 0);
 	BS_TRUE("La gerbe monte avec la chaleur", Full > First);
 	BS_TRUE("La Trempe se voit bien plus qu'un clic juste", Sparks(0.f, true) >= Full * 3 / 2);
+	// Arme prête : elle sème du métal sans arrêt, donc on la voit à toute image ; perdue : elle s'éteint, sans éclat
+	FBSVfxSim Ready;
+	int32 Empty = 0;
+	float Next = 0.f;
+	for (int32 I = 0, Drip = 0; I < 120; ++I)
+	{
+		Next -= 1.f / 60.f;
+		if (Next <= 0.f) { Next = BSAaaRecipes::HotWeaponEveryS; BSAaaRecipes::HotWeapon(Ready, D.Vfx, Tip, FVector(0, 0, 0), Own, ++Drip); }
+		Ready.Step(1.f / 60.f);
+		if (I > 10) { Empty += Ready.Count(EBSVfxPart::Spark) + Ready.Count(EBSVfxPart::Ember) < 4 ? 1 : 0; }
+	}
+	BS_EQ("Arme prête : visible à toute image", Empty, 0);
+	BS_TRUE("Sans noyer le héros", Ready.Count(EBSVfxPart::Spark) + Ready.Count(EBSVfxPart::Ember) <= 40);
+	FBSVfxSim Cold;
+	BSAaaRecipes::CoolWeapon(Cold, D.Vfx, Tip);
+	BS_EQ("Chaleur perdue : aucune étincelle", Cold.Count(EBSVfxPart::Spark) + Cold.Count(EBSVfxPart::Ember), 0);
+	BS_TRUE("Mais des éclats ternes qui tombent", Cold.Count(EBSVfxPart::Dust) + Cold.Count(EBSVfxPart::Chunk) + Cold.Count(EBSVfxPart::Shard) > 0);
+	float Low = 9.f, High = 0.f;
+	for (int32 I = 0; I < 60; ++I)
+	{
+		const float Now = FBSAaaHeroLights::WarmthOf(1.f, 40.0 + I / 60.0);
+		Low = FMath::Min(Low, Now);
+		High = FMath::Max(High, Now);
+	}
+	BS_NEAR("Arme froide : lueur d'avant", FBSAaaHeroLights::WarmthOf(0.f, 3.0), 1.0, 1e-6);
+	BS_TRUE("Arme prête : la lueur bat, toujours au-dessus de l'arme tiède", Low > FBSAaaHeroLights::WarmthOf(0.99f, 3.0) && High > Low * 1.5f);
 	BS_PASS;
 }
 

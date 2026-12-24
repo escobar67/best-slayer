@@ -457,6 +457,7 @@ void ABSAaaWorld::Tick(float DeltaSeconds)
 	Laser.Lights(Held);
 	PushLamps(Held);
 	PushPunch(DeltaSeconds);
+	StepWeapon(DeltaSeconds);
 	HeroLook->Step(HeroPawn.Get(), HeroId, View, TanHalf, DeltaSeconds);
 }
 

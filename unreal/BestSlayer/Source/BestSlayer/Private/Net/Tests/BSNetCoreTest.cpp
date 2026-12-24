@@ -666,6 +666,34 @@ BS_TEST(FBSNetHeatTest, "BestSlayer.Net.ChaleurDansLAccuse")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetStepRoomTest, "BestSlayer.Net.PlaceDuPas")
+{
+	TArray<FBSNetInputFrame> Frames;
+	for (int32 I = 0; I < 5; ++I)
+	{
+		FBSNetInputFrame F;
+		F.Tick = static_cast<uint32>(40 + I);
+		F.Held = 255;
+		F.StepRoomM = I == 1 ? 1.237 : I == 3 ? 0.0 : I == 4 ? 99.0 : -1.0;
+		Frames.Add(F);
+	}
+	TArray<uint8> Packet = BSNetInputCodec::Encode(Frames);
+	BS_EQ("Un octet par trame qui porte un pas", Packet.Num(), BSNetInputCodec::HeaderBytes + 5 * BSNetInputCodec::FrameBytes + 3);
+	TArray<FBSNetInputFrame> Got;
+	BS_TRUE("Lisible", BSNetInputCodec::Decode(Packet, Got));
+	BS_NEAR("Arrondie vers le bas : jamais plus loin que mesuré", Got[1].StepRoomM, 1.22, 1e-9);
+	BS_TRUE("Sans cible reste sans cible", Got[0].StepRoomM < 0.0 && Got[2].StepRoomM < 0.0);
+	BS_NEAR("Collé à la cible : zéro, pas « aucune »", Got[3].StepRoomM, 0.0, 1e-9);
+	BS_TRUE("Bornée", Got[4].StepRoomM <= 5.1 + 1e-9);
+	BS_EQ("Le bit ne touche pas les boutons tenus", Got[1].Held, static_cast<int32>(FBSNetInputFrame::AllButtons));
+	Packet.Add(7);
+	BS_FALSE("Un octet de trop : refusé", BSNetInputCodec::Decode(Packet, Got));
+	Packet.RemoveAt(Packet.Num() - 1);
+	Packet.RemoveAt(Packet.Num() - 1);
+	BS_FALSE("Un octet de moins : refusé", BSNetInputCodec::Decode(Packet, Got));
+	BS_PASS;
+}
+
 BS_TEST(FBSNetInputRulesTest, "BestSlayer.Net.InputRules")
 {
 	FBSNetInputSender Tx;
@@ -745,34 +773,6 @@ BS_TEST(FBSNetWorldTest, "BestSlayer.Net.Resync")
 	const FBSNetConfig& Cfg = BSNetTestKit::Config();
 	BSNetTestKit::FTable T;
 	BS_TRUE("partie", T.Play(1));
-BS_TEST(FBSNetStepRoomTest, "BestSlayer.Net.PlaceDuPas")
-{
-	TArray<FBSNetInputFrame> Frames;
-	for (int32 I = 0; I < 5; ++I)
-	{
-		FBSNetInputFrame F;
-		F.Tick = static_cast<uint32>(40 + I);
-		F.Held = 255;
-		F.StepRoomM = I == 1 ? 1.237 : I == 3 ? 0.0 : I == 4 ? 99.0 : -1.0;
-		Frames.Add(F);
-	}
-	TArray<uint8> Packet = BSNetInputCodec::Encode(Frames);
-	BS_EQ("Un octet par trame qui porte un pas", Packet.Num(), BSNetInputCodec::HeaderBytes + 5 * BSNetInputCodec::FrameBytes + 3);
-	TArray<FBSNetInputFrame> Got;
-	BS_TRUE("Lisible", BSNetInputCodec::Decode(Packet, Got));
-	BS_NEAR("Arrondie vers le bas : jamais plus loin que mesuré", Got[1].StepRoomM, 1.22, 1e-9);
-	BS_TRUE("Sans cible reste sans cible", Got[0].StepRoomM < 0.0 && Got[2].StepRoomM < 0.0);
-	BS_NEAR("Collé à la cible : zéro, pas « aucune »", Got[3].StepRoomM, 0.0, 1e-9);
-	BS_TRUE("Bornée", Got[4].StepRoomM <= 5.1 + 1e-9);
-	BS_EQ("Le bit ne touche pas les boutons tenus", Got[1].Held, static_cast<int32>(FBSNetInputFrame::AllButtons));
-	Packet.Add(7);
-	BS_FALSE("Un octet de trop : refusé", BSNetInputCodec::Decode(Packet, Got));
-	Packet.RemoveAt(Packet.Num() - 1);
-	Packet.RemoveAt(Packet.Num() - 1);
-	BS_FALSE("Un octet de moins : refusé", BSNetInputCodec::Decode(Packet, Got));
-	BS_PASS;
-}
-
 	for (int32 I = 0; I < 5; ++I)
 	{
 		T.Spawn();

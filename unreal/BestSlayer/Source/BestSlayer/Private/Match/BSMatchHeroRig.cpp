@@ -26,6 +26,7 @@
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Hero/Control/BSHeroLensComponent.h"
+#include "Hero/Common/BSHeroReflexLink.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Items/BSHeroItemsComponent.h"
@@ -617,13 +618,18 @@ void UBSMatchHeroRig::PlaySound(FName Event, const FVector& At) const
 
 void UBSMatchHeroRig::HandleReflex(const FBSHeroReflexEvent& Event)
 {
-	const bool bTemper = Event.Kind == EBSHeroReflexKind::Temper;
-	if (!bTemper && Event.Kind != EBSHeroReflexKind::Rebound)
+	const FString Cue = BSHeroReflexCue(Event);
+	if (Cue.IsEmpty())
 	{
 		return;
 	}
-	PlaySound(bTemper ? TEXT("hero.temper") : TEXT("hero.rebound"), GetOwner()->GetActorLocation());
-	ABSAaaWorld::Rebound(GetOwner(), static_cast<float>(Event.Heat) / static_cast<float>(FMath::Max(Event.HeatMax, 1)), bTemper);
+	PlaySound(FName(*Cue), GetOwner()->GetActorLocation());
+	if (Event.Kind == EBSHeroReflexKind::HeatLost)
+	{
+		ABSAaaWorld::CoolWeapon(GetOwner());
+		return;
+	}
+	ABSAaaWorld::Rebound(GetOwner(), Event.Ratio(), Event.Kind == EBSHeroReflexKind::Temper);
 }
 
 void UBSMatchHeroRig::NoteDodge()
@@ -1181,6 +1187,8 @@ void UBSMatchHeroRig::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	LastMaxHealth = MaxHealth;
 	ApplyFantassinStats();
 	WatchUltimate();
+	const FBSHeroReflex* Warm = IsDead() || !GetOwner() ? nullptr : BSHeroReflexLink::Of(*GetOwner());
+	ABSAaaWorld::SetWeaponHeat(GetOwner(), Warm ? Warm->HeatRatio() : 0.f);
 	TickEndShot();
 	TickDownShot(DeltaTime);
 	if (bOwnsCamera)

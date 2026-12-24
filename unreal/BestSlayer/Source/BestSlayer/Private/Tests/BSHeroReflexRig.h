@@ -218,8 +218,8 @@ namespace BSReflexRig
 		virtual int32 Combo() const override { return Combat.ComboStep(); }
 		virtual bool Hurt(float Damage) override { return Combat.ReceiveHit(Blow(Pos, Damage)).Taken > 0; }
 		virtual uint64 AddTarget(const FVector& At, float Radius) override { const uint64 T = World.AddTarget(At, 1e9f); World.Find(T)->Radius = Radius; return T; }
-		virtual double Dealt() const override { return SumOf(World); }
 		virtual void MoveTarget(uint64 Target, double X) override { World.Find(Target)->Feet.X = X; }
+		virtual double Dealt() const override { return SumOf(World); }
 		virtual int32 HitsTagged(const char* Tag) const override { return World.CountTag(Tag); }
 
 	protected:
@@ -288,8 +288,8 @@ namespace BSReflexRig
 		virtual void FillUlt() override { Kit.GetGauge().SetCharge(100000.f); }
 		virtual bool Hurt(float Damage) override { return Kit.ReceiveHit(Blow(Pos, Damage)).Taken > 0; }
 		virtual uint64 AddTarget(const FVector& At, float Radius) override { const uint64 T = World.AddTarget(At, 1e9f); World.Find(T)->Radius = Radius; return T; }
-		virtual double Dealt() const override { return SumOf(World); }
 		virtual void MoveTarget(uint64 Target, double X) override { World.Find(Target)->Feet.X = X; }
+		virtual double Dealt() const override { return SumOf(World); }
 		virtual int32 HitsTagged(const char* Tag) const override { return World.CountTag(Tag); }
 	};
 

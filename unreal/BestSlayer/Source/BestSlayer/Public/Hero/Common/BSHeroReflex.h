@@ -91,7 +91,21 @@ struct BESTSLAYER_API FBSHeroReflexEvent
 	EBSHeroAction Action = EBSHeroAction::None;
 	int32 Heat = 0;
 	int32 HeatMax = 0;
+
+	float Ratio() const { return HeatMax > 0 ? FMath::Clamp(static_cast<float>(Heat) / static_cast<float>(HeatMax), 0.f, 1.f) : 0.f; }
 };
+
+/** Déclencheur sonore d'une annonce (`audio_cues.json`) ; vide : rien à entendre. Chaque cran a sa note, plus haute que la précédente. */
+inline FString BSHeroReflexCue(const FBSHeroReflexEvent& Event)
+{
+	switch (Event.Kind)
+	{
+	case EBSHeroReflexKind::Temper: return TEXT("hero.temper");
+	case EBSHeroReflexKind::HeatLost: return TEXT("hero.heat_lost");
+	case EBSHeroReflexKind::Rebound: return Event.Ratio() >= 1.f ? TEXT("hero.rebound_full") : Event.Heat <= 1 ? TEXT("hero.rebound_first") : TEXT("hero.rebound");
+	default: return FString();
+	}
+}
 
 class BESTSLAYER_API FBSHeroReflex
 {
@@ -179,9 +193,17 @@ public:
 	bool IsHot() const { return Config.HasRebound() && Heat >= Config.HeatMax; }
 	/** Multiplicateur de dégâts du coup en cours, fixé à son impact. */
 	float Factor() const { return SwingFactor; }
+	/** Numéro du coup en cours : un tir l'emporte et le rend à SwingTouched quand il touche. */
+	int32 CurrentSwing() const { return Swing; }
 
 	void SwingStarted(bool bFinisher)
 	{
+		// Le coup suivant part : le clic juste qui l'a demandé est validé, si son coup a touché
+		FClick& Last = Clicks[Swing % ClickSlots];
+		Last.bChained = Last.bGood;
+		Settle(Last);
+		++Swing;
+		Clicks[Swing % ClickSlots] = FClick();
 		SinceStrike = -1;
 		bSwingLive = true;
 		bSwingJudged = false;
@@ -194,17 +216,19 @@ public:
 	void SwingStruck()
 	{
 		SinceStrike = 0;
-	/** Numéro du coup en cours : un tir l'emporte et le rend à SwingTouched quand il touche. */
-	int32 CurrentSwing() const { return Swing; }
+		bTemper = bSwingFinisher && IsHot();
+		SwingFactor = bTemper ? 1.f + Config.TemperBonus : bSwingFinisher ? 1.f : 1.f + Config.HeatBonus * static_cast<float>(Heat);
 		if (!bTemper) { return; }
 		Heat = HeatLeft = 0;
 		Say(EBSHeroReflexKind::Temper);
-		// Le coup suivant part : le clic juste qui l'a demandé est validé, si son coup a touché
-		FClick& Last = Clicks[Swing % ClickSlots];
-		Last.bChained = Last.bGood;
-		Settle(Last);
-		++Swing;
-		Clicks[Swing % ClickSlots] = FClick();
+	}
+	/** Le coup numéro InSwing a touché, au contact ou plus tard avec son tir. Frapper dans le vide ne chauffe pas l'arme. */
+	void SwingTouched(int32 InSwing)
+	{
+		if (InSwing <= 0 || InSwing > Swing || Swing - InSwing >= ClickSlots) { return; }
+		FClick& One = Clicks[InSwing % ClickSlots];
+		One.bTouched = true;
+		Settle(One);
 	}
 	void SwingEnded() { bSwingLive = false; SinceStrike = -1; }
 	/** Clic pendant un coup du combo. Vrai : clic juste, à garder jusqu'à la fin du coup ; il ne paiera qu'au coup suivant. */
@@ -215,39 +239,15 @@ public:
 		{
 			// Avant l'impact, ou un clic de plus dans le même coup : le rythme est cassé
 			bSwingJudged = true;
+			ForgetClicks();
 			LoseHeat();
-		bTemper = bSwingFinisher && IsHot();
-		SwingFactor = bTemper ? 1.f + Config.TemperBonus : bSwingFinisher ? 1.f : 1.f + Config.HeatBonus * static_cast<float>(Heat);
 			return false;
 		}
 		bSwingJudged = true;
 		if (SinceStrike < Config.ReboundFrom || SinceStrike > Config.ReboundTo) { return false; }
-	/** Le coup numéro InSwing a touché, au contact ou plus tard avec son tir. Frapper dans le vide ne chauffe pas l'arme. */
-	void SwingTouched(int32 InSwing)
-	{
-		if (InSwing <= 0 || InSwing > Swing || Swing - InSwing >= ClickSlots) { return; }
-		FClick& One = Clicks[InSwing % ClickSlots];
-		One.bTouched = true;
-		Settle(One);
-	}
 		Clicks[Swing % ClickSlots].bGood = true;
 		return true;
 	}
-	void ReadDodged()
-	{
-		if (Config.HasRebound() && Config.ReadDodgeHeat > 0) { GainHeat(Config.ReadDodgeHeat); }
-	}
-	/** Le coup est coupé (dash, coup reçu). bHurt : la chaleur part avec. */
-	void Interrupted(bool bHurt)
-			ForgetClicks();
-	{
-		SwingEnded();
-		StepLeft = 0.f;
-		StepTicks = 0;
-		bStepping = false;
-		if (bHurt)
-		{
-			LoseHeat();
 	/** Coop : la chaleur de l'hôte fait foi, l'invité se décale de l'écart (esquive lue, coup vu par un seul poste). */
 	void ShiftHeat(int32 Steps)
 	{
@@ -257,6 +257,23 @@ public:
 		HeatLeft = Heat > 0 ? Config.HeatTicks : 0;
 		Say(Heat > Was ? EBSHeroReflexKind::Rebound : EBSHeroReflexKind::HeatLost);
 	}
+	void ReadDodged()
+	{
+		if (Config.HasRebound() && Config.ReadDodgeHeat > 0) { GainHeat(Config.ReadDodgeHeat); }
+	}
+	/** Le coup est coupé (dash, coup reçu). bHurt : la chaleur part avec. */
+	void Interrupted(bool bHurt)
+	{
+		SwingEnded();
+		// Le coup suivant ne partira pas : le clic qui l'attendait ne paie pas
+		Clicks[Swing % ClickSlots].bGood = false;
+		StepLeft = 0.f;
+		StepTicks = 0;
+		bStepping = false;
+		if (bHurt)
+		{
+			ForgetClicks();
+			LoseHeat();
 			bThrownUp = HasMemory();
 		}
 	}
@@ -265,14 +282,11 @@ public:
 	void PlanStep(bool bFinisher, int32 ActiveTicks)
 	{
 		StepLeft = bFinisher ? Config.FinisherStepM : Config.StepM;
-		// Le coup suivant ne partira pas : le clic qui l'attendait ne paie pas
-		Clicks[Swing % ClickSlots].bGood = false;
 		StepTicks = StepLeft > 0.f ? Config.StepLeadTicks + ActiveTicks : 0;
 	}
 	/**
 	 * Avance vers la cible pendant la phase active et les StepLeadTicks qui la précèdent. Room : place libre devant (m),
 	 * négative sans cible. Walk : vitesse que la marche seule demanderait. Seule la part dans l'axe du coup est imposée.
-			ForgetClicks();
 	 */
 	void ApplyStep(FVector& Velocity, const FVector& Dir, const FVector& Walk, const FBSAttackRunner& Runner, float Room)
 	{
@@ -280,6 +294,13 @@ public:
 			|| (Runner.Phase == FBSAttackRunner::EPhase::Windup
 				&& Runner.TicksLeft() - Runner.Phases[1] - Runner.Phases[2] < Config.StepLeadTicks));
 		const double Wanted = FVector::DotProduct(Walk, Dir);
+		double Forward = FVector::DotProduct(Velocity, Dir);
+		if (Room >= 0.f)
+		{
+			// L'élan propre au coup s'arrête lui aussi à la place mesurée ; la marche, elle, reste au joueur
+			const double Most = FMath::Max(FMath::Max(static_cast<double>(Room) * 60.0, Wanted), 0.0);
+			if (Forward > Most) { Velocity += Dir * (Most - Forward); Forward = Most; }
+		}
 		if (bDue)
 		{
 			const float Share = StepLeft / static_cast<float>(StepTicks);
@@ -319,27 +340,6 @@ private:
 	/** Le joueur qui recule franchement garde la main (m/s contre l'axe du coup). */
 	static constexpr double StepAwaySpeed = 1.0;
 
-	void Hold(EBSHeroAction Action)
-	{
-		Held = Action;
-		HeldTicks = Config.MemoryTicks;
-	}
-	void Say(EBSHeroReflexKind Kind, EBSHeroAction Action = EBSHeroAction::None)
-	{
-		FBSHeroReflexEvent E;
-		E.Kind = Kind;
-		E.Action = Action;
-		E.Heat = Heat;
-		E.HeatMax = Config.HeatMax;
-		double Forward = FVector::DotProduct(Velocity, Dir);
-		if (Room >= 0.f)
-		{
-			// L'élan propre au coup s'arrête lui aussi à la place mesurée ; la marche, elle, reste au joueur
-			const double Most = FMath::Max(FMath::Max(static_cast<double>(Room) * 60.0, Wanted), 0.0);
-			if (Forward > Most) { Velocity += Dir * (Most - Forward); Forward = Most; }
-		}
-		Events.Add(E);
-	}
 	/** Un clic juste paie quand son coup a touché ET que le coup suivant est parti, dans n'importe quel ordre (un croissant touche tard). */
 	struct FClick
 	{
@@ -358,6 +358,20 @@ private:
 	void ForgetClicks()
 	{
 		for (FClick& One : Clicks) { One = FClick(); }
+	}
+	void Hold(EBSHeroAction Action)
+	{
+		Held = Action;
+		HeldTicks = Config.MemoryTicks;
+	}
+	void Say(EBSHeroReflexKind Kind, EBSHeroAction Action = EBSHeroAction::None)
+	{
+		FBSHeroReflexEvent E;
+		E.Kind = Kind;
+		E.Action = Action;
+		E.Heat = Heat;
+		E.HeatMax = Config.HeatMax;
+		Events.Add(E);
 	}
 	void GainHeat(int32 Steps)
 	{
@@ -382,6 +396,9 @@ private:
 	int32 SinceStrike = -1;
 	bool bSwingLive = false;
 	bool bSwingJudged = false;
+	bool bSwingFinisher = false;
+	int32 Swing = 0;
+	FClick Clicks[ClickSlots];
 	bool bThrownUp = false;
 	bool bTemper = false;
 	float StepLeft = 0.f;
@@ -389,6 +406,3 @@ private:
 	bool bStepping = false;
 	TArray<FBSHeroReflexEvent> Events;
 };
-	bool bSwingFinisher = false;
-	int32 Swing = 0;
-	FClick Clicks[ClickSlots];
