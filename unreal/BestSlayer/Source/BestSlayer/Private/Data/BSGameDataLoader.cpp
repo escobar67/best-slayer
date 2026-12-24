@@ -491,6 +491,14 @@ bool FBSGameDataLoader::ParseEnemyAI(const TSharedPtr<FJsonObject>& EnemiesJson,
 		if (AI->TryGetObjectField(Group, Reaction) && Reaction)
 		{
 			ReadNumbersDeep(*Reaction, FString(Group) + TEXT("."), Out.Reactions);
+			TArray<FString> Finals;
+			if ((*Reaction)->TryGetStringArrayField(TEXT("heavy_tags"), Finals))
+			{
+				for (const FString& Final : Finals)
+				{
+					Out.FinalHitTags.Add(FName(*Final));
+				}
+			}
 		}
 	}
 	const TSharedPtr<FJsonObject>* Slam = nullptr;

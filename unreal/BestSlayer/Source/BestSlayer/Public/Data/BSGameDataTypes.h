@@ -218,6 +218,8 @@ struct BESTSLAYER_API FBSEnemyAIData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float WallSlamEliteStun = 0.5f;
 	/** Sursaut et jauge de rupture (`ai > hit_reaction`, `ai > poise`), sous « groupe.clé » ; vide : les ennemis n'encaissent pas. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Reactions;
+	/** Étiquettes des coups finaux des héros (`ai > hit_reaction > heavy_tags`). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<FName> FinalHitTags;
 
 	float GetReaction(FName Key, float Default = 0.f) const
 	{

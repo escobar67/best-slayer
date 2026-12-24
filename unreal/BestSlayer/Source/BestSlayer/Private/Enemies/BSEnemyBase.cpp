@@ -2,6 +2,7 @@
 
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
+#include "Bosses/BSBossHitTag.h"
 #include "Combat/BSCombatMath.h"
 #include "Combat/BSEnemyHit.h"
 #include "Combat/BSHitGeometry.h"
@@ -94,6 +95,7 @@ void ABSEnemyBase::BeginPlay()
 		const auto Rule = [this](const TCHAR* Key, float Default) { return AI.GetReaction(FName(Key), Default); };
 		const auto Own = [this](const TCHAR* Key, float Default) { return Data.GetNumber(FName(Key), Default); };
 		Reaction = FBSHitReactionTuning::FromData(Rule);
+		Reaction.HeavyTags = AI.FinalHitTags;
 		Poise.Begin(FBSPoiseTuning::FromData(Rule, Data.GetNumber(TEXT("poise.max"), 0.f), IsElite()));
 		Late.T = FBSLateTuning::FromData(LateKind, Own);
 		if (const UBSEliteComponent* Elite = FindComponentByClass<UBSEliteComponent>(); Elite && Elite->IsPromoted())
@@ -716,11 +718,11 @@ int32 ABSEnemyBase::ReceiveHeroHit(const FBSHitPacket& Packet)
 	const int32 Final = BSCombatMath::ResolveDamage(Packet.BaseDamage, Packet.DamageStat, Packet.bCrit, Packet.CritDamage,
 		Data.GetResistance(Packet.DamageType), Data.Armor, Packet.bPhysical);
 	const float Applied = ApplyResolvedHit(static_cast<float>(Final), Packet.Knockback, Packet.From * BSUnits::CmPerMeter, Packet.bArea,
-		Packet.Source.Get());
+		Packet.Source.Get(), BSBossHitTag::Of(Packet.TagName, Packet.Tag));
 	return FMath::RoundToInt(Applied);
 }
 
-float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVector& From, bool bArea, AActor* Source)
+float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVector& From, bool bArea, AActor* Source, FName Tag)
 {
 	if (IsDead() || IsInvulnerableNow())
 	{
@@ -774,7 +776,7 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 	const bool bSteadied = IsSteadied();
 	if (!bSteadied)
 	{
-		TakeReaction(KnockbackMS, Incoming < 1.f);
+		TakeReaction(KnockbackMS, Reaction.IsFinal(Tag, KnockbackMS), Incoming < 1.f);
 	}
 	if (Phase == Struck && !bSteadied
 		&& BSEnemyRules::Interrupts(Phase == EBSEnemyPhase::Windup, KnockbackMS, KR, false, IsWindupInterruptible(), AI.InterruptThreshold))
@@ -1024,12 +1026,12 @@ void ABSEnemyBase::Die(bool bByDamage, bool bCreditHero)
 
 // ---------------------------------------------------------------- Prise de coup
 
-void ABSEnemyBase::TakeReaction(float KnockbackMS, bool bGuarded)
+void ABSEnemyBase::TakeReaction(float KnockbackMS, bool bFinal, bool bGuarded)
 {
 	if (Poise.IsOn())
 	{
 		// Une mèche allumée ne se laisse pas arrêter : sa jauge ne s'use pas
-		if (!CanBeStunned() || !Poise.Take(KnockbackMS, bGuarded))
+		if (!CanBeStunned() || !Poise.Take(KnockbackMS, bFinal, bGuarded))
 		{
 			ShowPlates(Poise.LostPlates());
 			return;
@@ -1049,12 +1051,12 @@ void ABSEnemyBase::TakeReaction(float KnockbackMS, bool bGuarded)
 	}
 	if (Phase == EBSEnemyPhase::Move || Phase == EBSEnemyPhase::Recover)
 	{
-		Flinch.Take(Reaction, KnockbackMS);
+		Flinch.Take(Reaction, KnockbackMS, bFinal);
 		return;
 	}
 	// Un coup final casse la préparation d'un petit corps ; il s'y habitue comme aux sursauts. Un coup lancé va au bout.
-	if (Phase == EBSEnemyPhase::Windup && Reaction.bHeavyInterrupts && KnockbackMS >= Reaction.HeavyKnockback && IsWindupInterruptible()
-		&& Flinch.Take(Reaction, KnockbackMS) > 0.f && SetPhase(EBSEnemyPhase::Recover))
+	if (Phase == EBSEnemyPhase::Windup && Reaction.bHeavyInterrupts && bFinal && IsWindupInterruptible()
+		&& Flinch.Take(Reaction, KnockbackMS, bFinal) > 0.f && SetPhase(EBSEnemyPhase::Recover))
 	{
 		BP_OnInterrupted();
 	}

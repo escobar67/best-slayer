@@ -173,9 +173,10 @@ public:
 	/**
 	 * Applique un coup dont les dégâts sont déjà calculés (armure, critique : BSCombatMath, côté combat).
 	 * Gère le bouclier (IncomingMultiplier), l'interruption de la préparation (R7), le recul et la mort.
-	 * @param KnockbackMS recul brut en m/s (unité des JSON) ; @return dégâts appliqués.
+	 * @param KnockbackMS recul brut en m/s (unité des JSON) ; @param Tag étiquette du coup du héros, vide pour le reste
+	 * (explosion, allié) ; @return dégâts appliqués.
 	 */
-	float ApplyResolvedHit(float Damage, float KnockbackMS, const FVector& From, bool bArea, AActor* Source);
+	float ApplyResolvedHit(float Damage, float KnockbackMS, const FVector& From, bool bArea, AActor* Source, FName Tag = NAME_None);
 
 	/** Résistance au recul (0..1), Élite comprise. */
 	float GetKnockbackResist() const { return Data.KnockbackResist; }
@@ -345,7 +346,7 @@ protected:
 	TWeakObjectPtr<ABSEnemyBase> LateAlly;
 
 	/** Coup reçu : sursaut, ou usure de la jauge de rupture. */
-	void TakeReaction(float KnockbackMS, bool bGuarded);
+	void TakeReaction(float KnockbackMS, bool bFinal, bool bGuarded);
 	/** Un Élite Galvanisant tout près : il encaisse sans broncher. */
 	bool IsSteadied() const;
 	/** Plaques montrées : comptées chez l'hôte, reçues chez un invité. */

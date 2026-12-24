@@ -179,8 +179,8 @@ namespace BSEnemyLateTest
 						if (F.Hp <= 0.f) { ++Kills; Enter(F); continue; }
 						const FVector Fresh = F.Pos.GetSafeNormal() * static_cast<double>(K * 100.f);
 						if (BSEnemyRules::PushWins(F.Push, Fresh, React.bStrongestPush)) { F.Push = Fresh; }
-						if (F.Phase == EBSEnemyPhase::Move || F.Phase == EBSEnemyPhase::Recover) { F.Flinch.Take(React, K); }
-						else if (F.Phase == EBSEnemyPhase::Windup && ((React.bHeavyInterrupts && K >= React.HeavyKnockback && F.Flinch.Take(React, K) > 0.f) || K >= Threshold))
+						if (F.Phase == EBSEnemyPhase::Move || F.Phase == EBSEnemyPhase::Recover) { F.Flinch.Take(React, K, Combo == 2); }
+						else if (F.Phase == EBSEnemyPhase::Windup && ((React.bHeavyInterrupts && Combo == 2 && F.Flinch.Take(React, K, true) > 0.f) || K >= Threshold))
 						{
 							Go(F, EBSEnemyPhase::Recover);
 						}
@@ -265,15 +265,15 @@ BS_TEST(FBSFlinchTest, "BestSlayer.EnemiesLate.FlinchThenSteady")
 {
 	const FBSHitReactionTuning T = FBSHitReactionTuning::FromData(LT::Ai());
 	FBSFlinch Light, Heavy, Tiny;
-	BS_TRUE("un coup léger fait sursauter brièvement", Light.Take(T, 4.f) > 0.1f && Light.GetLeft() < 0.25f);
-	BS_TRUE("un coup final, plus longtemps", Heavy.Take(T, 14.f) > 2.f * Light.GetLeft());
-	BS_NEAR("une brûlure ne fait pas sursauter", Tiny.Take(T, 0.f), 0.0, 1e-6);
+	BS_TRUE("un coup léger fait sursauter brièvement", Light.Take(T, 4.f, false) > 0.1f && Light.GetLeft() < 0.25f);
+	BS_TRUE("un coup final, plus longtemps", Heavy.Take(T, 14.f, true) > 2.f * Light.GetLeft());
+	BS_NEAR("une brûlure ne fait pas sursauter", Tiny.Take(T, 0.f, false), 0.0, 1e-6);
 	// Enchaînement sans fin : un coup toutes les 0,3 s pendant 10 s, un sur trois est final
 	FBSFlinch F;
 	float Held = 0.f, FirstSteady = -1.f;
 	for (int32 N = 0; N < 600; ++N)
 	{
-		if (N % 18 == 0) { F.Take(T, (N / 18) % 3 == 2 ? 14.f : 4.f); }
+		if (N % 18 == 0) { F.Take(T, (N / 18) % 3 == 2 ? 14.f : 4.f, (N / 18) % 3 == 2); }
 		if (F.IsSteady() && FirstSteady < 0.f) { FirstSteady = N / 60.f; }
 		F.Step(T, LT::Dt);
 		Held += F.IsFlinching() ? LT::Dt : 0.f;
@@ -282,7 +282,7 @@ BS_TEST(FBSFlinchTest, "BestSlayer.EnemiesLate.FlinchThenSteady")
 	BS_TRUE("il prend le pli avant deux combos", FirstSteady > 0.5f && FirstSteady < 1.9f);
 	BS_TRUE("tenu moins du tiers du temps", Held < 10.f / 3.f);
 	for (int32 N = 0; N < 240; ++N) { F.Step(T, LT::Dt); }
-	BS_TRUE("laissé tranquille, il sursaute à nouveau", F.Take(T, 4.f) > 0.f);
+	BS_TRUE("laissé tranquille, il sursaute à nouveau", F.Take(T, 4.f, false) > 0.f);
 	BS_PASS;
 }
 
@@ -295,7 +295,7 @@ BS_TEST(FBSPoiseTest, "BestSlayer.EnemiesLate.PoiseBreaks")
 		int32 Plates = 0;
 		for (int32 Hit = 1; Hit <= 60; ++Hit)
 		{
-			const bool bBroke = P.Take(Knock, bGuarded);
+			const bool bBroke = P.Take(Knock, false, bGuarded);
 			BS_TRUE("les plaques tombent dans l'ordre", P.LostPlates() >= Plates);
 			Plates = EveryS < 1.f ? P.LostPlates() : 0;
 			if (bBroke) { BS_EQ("rompu : quatre plaques tombées", P.LostPlates(), FBSPoise::Plates); return Hit; }
@@ -311,10 +311,49 @@ BS_TEST(FBSPoiseTest, "BestSlayer.EnemiesLate.PoiseBreaks")
 	BS_EQ("trois coups espacés de 5 s ne rompent jamais", HitsToBreak(false, false, 4.f, 5.f), 999);
 	FBSPoise P;
 	P.Begin(FBSPoiseTuning::FromData(LT::Ai(), 20.f, false));
-	BS_TRUE("rompu", P.Take(14.f, false));
-	BS_FALSE("pas de deuxième rupture aussitôt", P.Take(14.f, false));
+	BS_TRUE("rompu", P.Take(14.f, true, false));
+	BS_FALSE("pas de deuxième rupture aussitôt", P.Take(14.f, true, false));
 	for (int32 N = 0; N < 600; ++N) { P.Step(LT::Dt); }
 	BS_EQ("la jauge se reforme", P.LostPlates(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSHitRankTest, "BestSlayer.EnemiesLate.HitRankNotHeroStrength")
+{
+	FBSHitReactionTuning T = FBSHitReactionTuning::FromData(LT::Ai());
+	for (const FString& Tag : LT::Json(true).Texts(TEXT("ai.hit_reaction.heavy_tags"))) { T.HeavyTags.Add(FName(*Tag)); }
+	BS_TRUE("la liste est lue", T.HeavyTags.Num() >= 10);
+	BS_FALSE("deuxième coup de Brèche (recul 9) : pas un coup final", T.IsFinal(TEXT("combo"), 9.f));
+	BS_TRUE("dernier coup de Demain-9 (recul 5,5)", T.IsFinal(TEXT("finisher"), 5.5f));
+	BS_TRUE("coup chargé et plongée", T.IsFinal(TEXT("estoc_charge"), 10.f) && T.IsFinal(TEXT("poussee"), 16.f) && T.IsFinal(TEXT("elan"), 6.f) && T.IsFinal(TEXT("plunge"), 10.f));
+	BS_TRUE("explosion sans étiquette : le recul tranche", T.IsFinal(NAME_None, 10.f) && !T.IsFinal(NAME_None, 4.f));
+	// Reculs du combo (heroes/*.json > attack > combo_knockback) et temps de chaque coup (phases, finisher_phases), en ticks
+	struct FCombo { const char* Hero; float Knock[3]; int32 Ticks[3]; };
+	const FCombo Combos[] = {{"fantassin", {4.f, 4.f, 14.f}, {14, 14, 40}}, {"severe", {3.f, 4.f, 10.f}, {16, 16, 24}}, {"breche", {7.f, 9.f, 20.f}, {21, 21, 34}},
+		{"demain_9", {1.2f, 1.8f, 5.5f}, {13, 13, 25}}};
+	for (const FCombo& C : Combos)
+	{
+		int32 Hits[2] = {0, 0};
+		float Seconds[2] = {0.f, 0.f};
+		for (int32 Kind = 0; Kind < 2; ++Kind) // 0 : Tank de dos, 1 : Élite
+		{
+			FBSPoise P;
+			P.Begin(FBSPoiseTuning::FromData(LT::Ai(), Kind == 0 ? LT::Of("tank")(TEXT("poise.max"), 0.f) : 0.f, Kind == 1));
+			for (bool bBroke = false; !bBroke && Hits[Kind] < 60;)
+			{
+				const int32 Step = Hits[Kind]++ % 3;
+				bBroke = P.Take(C.Knock[Step], T.IsFinal(Step == 2 ? TEXT("finisher") : TEXT("combo"), C.Knock[Step]), false);
+				for (int32 N = 0; !bBroke && N < C.Ticks[Step]; ++N, Seconds[Kind] += LT::Dt) { P.Step(LT::Dt); }
+			}
+		}
+		// Avant : usure = 4 + 3 × recul, sans rang
+		int32 Was = 0;
+		for (float Left = 95.f; Left > 0.f; ++Was) { Left -= 4.f + 3.f * C.Knock[Was % 3]; }
+		std::printf("  mesure : %-9s rompt un Tank en %d coups (avant %d), %.1f s ; une Élite en %d coups, %.1f s\n", C.Hero, Hits[0], Was, Seconds[0], Hits[1], Seconds[1]);
+		BS_TRUE("un seul combo ne suffit jamais", Hits[0] > 3 && Hits[1] > 3);
+		BS_TRUE("deux combos suffisent pour un Tank", Hits[0] <= 6);
+		BS_TRUE("trois pour une Élite", Hits[1] <= 9);
+	}
 	BS_PASS;
 }
 

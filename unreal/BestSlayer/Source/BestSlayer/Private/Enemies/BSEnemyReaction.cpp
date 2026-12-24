@@ -1,15 +1,14 @@
 #include "Enemies/BSEnemyReaction.h"
 
-float FBSFlinch::Take(const FBSHitReactionTuning& T, float Knockback)
+float FBSFlinch::Take(const FBSHitReactionTuning& T, float Knockback, bool bFinal)
 {
 	if (!T.IsOn() || bSteady || Knockback < T.MinKnockback)
 	{
 		return 0.f;
 	}
-	const bool bHeavy = Knockback >= T.HeavyKnockback;
-	const float Seconds = (bHeavy ? T.HeavyS : T.LightS) * (1.f - Resist);
+	const float Seconds = (bFinal ? T.HeavyS : T.LightS) * (1.f - Resist);
 	Left = FMath::Max(Left, Seconds);
-	Resist += bHeavy ? T.GainHeavy : T.GainLight;
+	Resist += bFinal ? T.GainHeavy : T.GainLight;
 	if (Resist >= T.Steady)
 	{
 		Resist = T.Steady;
@@ -36,14 +35,16 @@ void FBSPoise::Begin(const FBSPoiseTuning& T)
 	Lock = 0.f;
 }
 
-bool FBSPoise::Take(float Knockback, bool bGuarded)
+bool FBSPoise::Take(float Knockback, bool bFinal, bool bGuarded)
 {
 	if (!IsOn() || Lock > 0.f || Knockback < Tuning.MinKnockback)
 	{
 		return false;
 	}
 	Quiet = 0.f;
-	Left -= (Tuning.HitCost + Knockback * Tuning.PerKnockback) * (bGuarded ? Tuning.GuardedShare : 1.f);
+	const float Raw = Tuning.HitCost + Knockback * Tuning.PerKnockback;
+	const float Wear = bFinal ? FMath::Clamp(Raw, Tuning.FinalMin, Tuning.FinalMax) : FMath::Min(Raw, Tuning.LightMax);
+	Left -= Wear * (bGuarded ? Tuning.GuardedShare : 1.f);
 	if (Left > 0.f)
 	{
 		return false;

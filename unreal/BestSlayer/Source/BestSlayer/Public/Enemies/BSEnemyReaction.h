@@ -14,7 +14,12 @@ struct BESTSLAYER_API FBSHitReactionTuning
 	/** Durée du sursaut : coup léger, coup final. Zéro : pas de sursaut. */
 	float LightS = 0.f;
 	float HeavyS = 0.f;
-	/** Recul brut d'un coup final, et recul sous lequel un coup ne fait pas sursauter (brûlures). */
+	/**
+	 * Étiquettes des coups finaux (hit_reaction.heavy_tags) : fin d'enchaînement, coup chargé, plongée, ultime. C'est le rang du
+	 * coup qui compte, pas le recul du héros : ceux de Brèche poussent tous fort.
+	 */
+	TArray<FName> HeavyTags;
+	/** Recul brut d'un coup final sans étiquette (explosion, allié), et recul sous lequel un coup ne fait pas sursauter (brûlures). */
 	float HeavyKnockback = 5.f;
 	float MinKnockback = 0.5f;
 	/** Résistance gagnée par sursaut (0 à 1), perdue par seconde. À Steady, il tient bon jusqu'à redescendre à Release. */
@@ -46,14 +51,19 @@ struct BESTSLAYER_API FBSHitReactionTuning
 		return T;
 	}
 	bool IsOn() const { return LightS > 0.f || HeavyS > 0.f; }
+	/** Coup final ? Tag vide : le recul tranche. */
+	bool IsFinal(FName Tag, float Knockback) const
+	{
+		return Tag.IsNone() || HeavyTags.Num() == 0 ? Knockback >= HeavyKnockback : HeavyTags.Contains(Tag);
+	}
 };
 
 /** Sursaut d'un petit corps : il ne marche plus et ne lance rien. Chaque sursaut l'endurcit, l'enchaînement infini n'existe pas. */
 class BESTSLAYER_API FBSFlinch
 {
 public:
-	/** Un coup de recul brut Knockback arrive ; renvoie la durée du sursaut (0 : il tient bon). */
-	float Take(const FBSHitReactionTuning& T, float Knockback);
+	/** Un coup de recul brut Knockback arrive (bFinal : IsFinal) ; renvoie la durée du sursaut (0 : il tient bon). */
+	float Take(const FBSHitReactionTuning& T, float Knockback, bool bFinal);
 	void Step(const FBSHitReactionTuning& T, float Dt);
 	void Clear() { Left = 0.f; }
 
@@ -77,6 +87,10 @@ struct BESTSLAYER_API FBSPoiseTuning
 	/** Usure d'un coup : HitCost + recul brut × PerKnockback ; × GuardedShare si le bouclier l'arrête. */
 	float HitCost = 4.f;
 	float PerKnockback = 3.f;
+	/** Bornes de cette usure : au plus LightMax pour un coup courant, entre FinalMin et FinalMax pour un coup final. */
+	float LightMax = 16.f;
+	float FinalMin = 40.f;
+	float FinalMax = 46.f;
 	float MinKnockback = 0.5f;
 	float GuardedShare = 0.5f;
 	/** Sans coup pendant RegenDelay s, elle se reforme en RegenS s. */
@@ -94,6 +108,9 @@ struct BESTSLAYER_API FBSPoiseTuning
 		T.Max = bElite ? FMath::Max(TypeMax, Get(TEXT("poise.elite_max"), 0.f)) : TypeMax;
 		T.HitCost = Get(TEXT("poise.hit_cost"), 4.f);
 		T.PerKnockback = Get(TEXT("poise.per_knockback"), 3.f);
+		T.LightMax = Get(TEXT("poise.light_max"), 16.f);
+		T.FinalMin = Get(TEXT("poise.final_min"), 40.f);
+		T.FinalMax = Get(TEXT("poise.final_max"), 46.f);
 		T.MinKnockback = Get(TEXT("hit_reaction.min_knockback"), 0.5f);
 		T.GuardedShare = Get(TEXT("poise.guarded_share"), 0.5f);
 		T.RegenDelay = Get(TEXT("poise.regen_delay_s"), 2.5f);
@@ -113,7 +130,7 @@ public:
 	void Begin(const FBSPoiseTuning& T);
 	bool IsOn() const { return Tuning.Max > 0.f; }
 	/** Un coup l'use ; vrai s'il vient de rompre. */
-	bool Take(float Knockback, bool bGuarded);
+	bool Take(float Knockback, bool bFinal, bool bGuarded);
 	void Step(float Dt);
 	/** Part restante, 0 à 1. */
 	float Share() const { return IsOn() ? FMath::Clamp(Left / Tuning.Max, 0.f, 1.f) : 1.f; }
