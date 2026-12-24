@@ -113,7 +113,8 @@ private:
 	void PaintRows(IBSMenuCanvas& C, const FLayout& L) const;
 	void PaintWeapon(IBSMenuCanvas& C, const FLayout& L) const;
 	void PaintItem(IBSMenuCanvas& C, const FLayout& L) const;
-	void PaintSparks(IBSMenuCanvas& C, float X, float Y) const;
+	/** Gerbe du coup de marteau, éteinte à Reach px de X. */
+	void PaintSparks(IBSMenuCanvas& C, float X, float Y, float Reach) const;
 	void PaintDetail(IBSMenuCanvas& C, const FLayout& L) const;
 	void PaintFooter(IBSMenuCanvas& C, const FLayout& L) const;
 };

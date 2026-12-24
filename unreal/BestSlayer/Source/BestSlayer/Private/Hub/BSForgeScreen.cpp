@@ -627,7 +627,7 @@ FString FBSForgeScreen::WeaponImage(const FString& HeroId)
 	return HeroId == TEXT("demain_9") ? FString(TEXT("v3/weapon_demain_9.png")) : FString(TEXT("../../unreal/BestSlayer/Data/forge/weapon_")) + HeroId + TEXT(".png");
 }
 
-void FBSForgeScreen::PaintSparks(IBSMenuCanvas& C, float X, float Y) const
+void FBSForgeScreen::PaintSparks(IBSMenuCanvas& C, float X, float Y, float Reach) const
 {
 	using namespace BSForgeScreenDetail;
 	using namespace BSMenuDraw;
@@ -663,7 +663,9 @@ void FBSForgeScreen::PaintSparks(IBSMenuCanvas& C, float X, float Y) const
 			const FBSMenuPoint Belly{Head.X - Dx * 0.18f, Head.Y - Dy * 0.18f};
 			C.Poly({Head, {Belly.X + Nx, Belly.Y + Ny}, Tail, {Belly.X - Nx, Belly.Y - Ny}}, Color);
 		};
-		const float Seen = 1.f - K * K;
+		// Éteinte avant les colonnes voisines : aucune étincelle sur les prix
+		const float Seen = (1.f - K * K) * FMath::Clamp((Reach - FMath::Abs(Where(Age).X - X)) / 40.f, 0.f, 1.f);
+		if (Seen <= 0.f) { continue; }
 		Needle(0.060f, Size, Tint.WithA(0.85f * Seen));
 		Needle(0.026f, Size * 0.55f, HotWhite.WithA(Seen * (1.f - 0.6f * K)));
 	}
@@ -721,7 +723,7 @@ void FBSForgeScreen::PaintWeapon(IBSMenuCanvas& C, const FLayout& L) const
 		C.Glow({MidX - 14.f, L.Show.Y + 210.f + Jolt, 28.f, 250.f}, 54.f, Ember.WithA(0.42f * Hot));
 		C.Glow({MidX - 22.f, L.Show.Y + 400.f + Jolt, 44.f, 70.f}, 34.f, Mix(Ember, HotWhite, 0.55f).WithA(0.5f * Hot * Hot));
 	}
-	PaintSparks(C, MidX, Floor);
+	PaintSparks(C, MidX, Floor, L.Show.W * 0.5f);
 	C.Text(MidX, 846.f, Sheet.Weapon, Title(30.f, Ink).Aligned(EBSMenuAlign::Center));
 	C.Text(MidX, 880.f, BSMenuFormat::Upper(Texts.Format(TEXT("forge.sheet.weapon_rank"), {FString::FromInt(Sheet.WeaponRank)})), Label(20.f, Gold).Aligned(EBSMenuAlign::Center));
 	const float NW = 32.f * static_cast<float>(Sheet.WeaponMax) - 6.f;
@@ -751,7 +753,7 @@ void FBSForgeScreen::PaintItem(IBSMenuCanvas& C, const FLayout& L) const
 		const FBSMenuLayer Layer(C, In, 0.f, 14.f * (1.f - In));
 		DrawFitted(C, Item->Emblem, Art, FBSMenuColor{});
 	}
-	PaintSparks(C, MidX, 756.f);
+	PaintSparks(C, MidX, 756.f, L.Show.W * 0.5f);
 	const bool bArrows = Sheet.Items.Num() > 1;
 	const float NameW = L.Show.W - 116.f;
 	FBSMenuTextStyle Name = Title(28.f, NameTint).Aligned(EBSMenuAlign::Center);
