@@ -1,0 +1,335 @@
+#include "BSTestMacros.h"
+
+#if defined(BS_CLOUD_TESTS)
+
+#include "BSCameraFixture.h"
+#include "Presentation/BSBossFraming.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+
+// Cadrage des quatre boss au corps à corps (G12, V14), sur leurs vraies silhouettes : attente et fin de chaque préparation.
+// « Avant » : caméra du 23/12 (recul fixe, relevé d'après l'image). Part visible : dans l'écran, hors de la barre de vie.
+
+namespace
+{
+	/** Barre de vie du boss en 1080p : 720 px de large, nom et jauge compris jusqu'à 128 px du haut. */
+	constexpr double ShotBarSide = 360.0 / 960.0;
+	constexpr double ShotBarBottom = 1.0 - 128.0 / 540.0;
+	constexpr float ShotBaseArmM = 3.9f;
+
+	float ShotNumber(const char* Key) { return BSCameraFixture::Close().at(Key); }
+
+	FBSBossFraming ShotRules()
+	{
+		FBSBossFraming F;
+		F.TopScreen = ShotNumber("top_screen");
+		F.SideScreen = ShotNumber("side_screen");
+		F.HeroScreen = ShotNumber("hero_screen");
+		F.HeroKeepM = ShotNumber("hero_keep_m");
+		F.HeroLastKeepM = ShotNumber("hero_last_keep_m");
+		F.MaxTiltDeg = ShotNumber("max_tilt_deg");
+		F.ExtraArmM = ShotNumber("extra_distance_m");
+		F.DropM = ShotNumber("drop_m");
+		F.FloorM = ShotNumber("floor_m");
+		F.FovAddDeg = ShotNumber("fov_add_deg");
+		F.FovCeilingDeg = ShotNumber("fov_ceiling_deg");
+		F.RestPitchDeg = ShotNumber("rest_pitch_deg");
+		F.LookFreeDeg = ShotNumber("look_free_deg");
+		F.LookShare = ShotNumber("look_share");
+		F.AsideNearDeg = ShotNumber("aside_near_deg");
+		F.AsideFarDeg = ShotNumber("aside_far_deg");
+		return F;
+	}
+
+	/** Un point du boss, face au héros, dans le repère du regard du joueur. */
+	FBSBossFraming::FPoint ShotPoint(const BSCameraFixture::FDot& Dot, float BossM, float AsideDeg)
+	{
+		const float A = FMath::DegreesToRadians(AsideDeg);
+		const float Ahead = BossM - Dot.Ahead; // le boss regarde le héros
+		FBSBossFraming::FPoint P;
+		P.HeightM = Dot.Up;
+		P.AheadM = Ahead * FMath::Cos(A) + Dot.Side * FMath::Sin(A);
+		P.SideM = Ahead * FMath::Sin(A) - Dot.Side * FMath::Cos(A);
+		return P;
+	}
+
+	struct FShotSeen
+	{
+		float Body = 0.f;
+		float Threat = 0.f;
+		bool bHero = false;
+	};
+
+	FShotSeen ShotCount(const FBSBossFraming::FScene& Scene, const FBSBossFraming::FShot& Shot, const BSCameraFixture::FPose& Pose, float BossM, float AsideDeg)
+	{
+		int32 Body = 0, Threat = 0, Threats = 0;
+		for (const BSCameraFixture::FDot& Dot : Pose.Dots)
+		{
+			FVector2D At = FVector2D::ZeroVector;
+			const bool bSeen = FBSBossFraming::Project(Scene, Shot, ShotPoint(Dot, BossM, AsideDeg), At) && FMath::Abs(At.X) <= 1.0
+				&& FMath::Abs(At.Y) <= 1.0 && !(FMath::Abs(At.X) <= ShotBarSide && At.Y >= ShotBarBottom);
+			Body += bSeen ? 1 : 0;
+			Threats += Dot.bThreat ? 1 : 0;
+			Threat += bSeen && Dot.bThreat ? 1 : 0;
+		}
+		FShotSeen Out;
+		Out.Body = static_cast<float>(Body) / static_cast<float>(Pose.Dots.size());
+		Out.Threat = static_cast<float>(Threat) / static_cast<float>(FMath::Max(Threats, 1));
+		FBSBossFraming::FPoint Head;
+		Head.HeightM = 1.6f;
+		FVector2D At = FVector2D::ZeroVector;
+		Out.bHero = FBSBossFraming::Project(Scene, Shot, Head, At) && FMath::Abs(At.Y) <= 1.0;
+		return Out;
+	}
+
+	FBSBossFraming::FScene ShotScene(float PitchDeg, float FreeM, float FovDeg = 70.f)
+	{
+		FBSBossFraming::FScene S;
+		S.PitchDeg = PitchDeg;
+		S.VerticalFovDeg = FovDeg + ShotNumber("fight.fov_add_deg");
+		S.ArmM = ShotBaseArmM + ShotNumber("fight.extra_distance");
+		S.FreeArmM = FreeM;
+		return S;
+	}
+
+	/** Caméra du 23/12 : 1,4 m de recul au contact, relevé pour le haut du corps au repos, rien d'autre. */
+	FBSBossFraming::FShot ShotBefore(const FBSBossFraming::FScene& Scene, const BSCameraFixture::FBoss& Boss, float BossM)
+	{
+		const FBSBossFraming Old;
+		FBSBossFraming::FShot Out;
+		Out.ExtraArmM = 1.4f * FMath::Clamp((10.f - BossM) / 5.5f, 0.f, 1.f);
+		const float Arm = FMath::Min(Scene.ArmM + Out.ExtraArmM, Scene.FreeArmM);
+		const float P = FMath::DegreesToRadians(Scene.PitchDeg);
+		FBSBossFraming::FView V;
+		V.CameraHeightM = Scene.PivotHeightM - Arm * FMath::Sin(P);
+		V.PitchDeg = Scene.PitchDeg;
+		V.VerticalFovDeg = Scene.VerticalFovDeg;
+		V.BossTopM = Boss.RestTop;
+		V.HeroDistanceM = Arm * FMath::Cos(P);
+		V.BossDistanceM = V.HeroDistanceM + BossM;
+		Out.TiltDeg = Old.TiltDeg(V);
+		return Out;
+	}
+
+	/** Ce que le moteur donne au cadrage : sommet du corps au repos et os suivis. */
+	void ShotFill(FBSBossFraming::FScene& Scene, const BSCameraFixture::FBoss& Boss, const BSCameraFixture::FPose& Pose, float BossM, float AsideDeg)
+	{
+		const float Pad = ShotNumber("bone_pad_m");
+		Scene.AsideDeg = AsideDeg;
+		Scene.Points.Reset();
+		Scene.Points.Add(ShotPoint({0.f, 0.f, Boss.RestTop, false}, BossM, AsideDeg));
+		for (const BSCameraFixture::FDot& Bone : Pose.Bones)
+		{
+			FBSBossFraming::FPoint P = ShotPoint(Bone, BossM, AsideDeg);
+			P.HeightM += Pad;
+			P.SideM += P.SideM > 0.f ? Pad : -Pad;
+			Scene.Points.Add(P);
+		}
+	}
+}
+
+namespace
+{
+	/** Caméras avant et après, pour tools/camera-preview/planche.py : BS_SHOT_DUMP=<fichier> bs-test camera. */
+	void ShotDump(FILE* F, const FBSBossFraming& Rules, const char* BossName, const char* PoseName, float Wall)
+	{
+		for (const BSCameraFixture::FBoss& Boss : BSCameraFixture::Bosses())
+		{
+			for (const BSCameraFixture::FPose& Pose : Boss.Poses)
+			{
+				if (std::string(Boss.Name) != BossName || std::string(Pose.Name) != PoseName) { continue; }
+				const float BossM = Boss.Radius + 0.38f + 0.9f;
+				FBSBossFraming::FScene Scene = ShotScene(-10.f, Wall);
+				const FBSBossFraming::FShot Old = ShotBefore(Scene, Boss, BossM);
+				ShotFill(Scene, Boss, Pose, BossM, 0.f);
+				const FBSBossFraming::FShot New = Rules.Solve(Scene);
+				for (const FBSBossFraming::FShot* Shot : {&Old, &New})
+				{
+					const float Arm = FMath::Min(Scene.ArmM + Shot->ExtraArmM, Scene.FreeArmM);
+					const float P = FMath::DegreesToRadians(Scene.PitchDeg);
+					const FShotSeen Seen = ShotCount(Scene, *Shot, Pose, BossM, 0.f);
+					std::fprintf(F, "{\"boss\":\"%s\",\"pose\":\"%s\",\"wall\":%.1f,\"after\":%s,\"boss_m\":%.3f,\"back\":%.3f,\"height\":%.3f,\"shoulder\":%.3f,\"pitch\":%.3f,\"fov\":%.3f,\"body\":%.3f,\"threat\":%.3f}\n",
+						BossName, PoseName, Wall, Shot == &New ? "true" : "false", BossM, Arm * FMath::Cos(P) - Shot->DropM * FMath::Sin(P),
+						Scene.PivotHeightM - Arm * FMath::Sin(P) - Shot->DropM * FMath::Cos(P),
+						Scene.ShoulderM, Scene.PitchDeg + Shot->TiltDeg, Scene.VerticalFovDeg + Shot->FovAddDeg, Seen.Body, Seen.Threat);
+				}
+			}
+		}
+	}
+}
+
+BS_TEST(FBSBossShotSweepTest, "BestSlayer.Camera.BossEntierAuContact")
+{
+	const FBSBossFraming Rules = ShotRules();
+	if (const char* Path = std::getenv("BS_SHOT_DUMP"))
+	{
+		if (FILE* F = std::fopen(Path, "w"))
+		{
+			ShotDump(F, Rules, "contremaitre", "windup_pilon", 100.f);
+			ShotDump(F, Rules, "contremaitre", "windup_hook", 3.f);
+			ShotDump(F, Rules, "grand_recycleur", "windup_claws", 2.f);
+			ShotDump(F, Rules, "astrarique", "windup_dial", 2.f);
+			ShotDump(F, Rules, "mere_crachat", "windup_mortar", 2.f);
+			std::fclose(F);
+		}
+	}
+	const float Walls[] = {100.f, 6.f, 4.f, 3.f, 2.f};
+	for (const float Wall : Walls)
+	{
+		for (const BSCameraFixture::FBoss& Boss : BSCameraFixture::Bosses())
+		{
+			float Sum[2] = {}, Threat[2] = {}, Worst[2] = {1.f, 1.f}, WorstThreat[2] = {1.f, 1.f};
+			int32 Count = 0, Hero = 0;
+			float Fov = 0.f, Tilt = 0.f, Arm = 0.f;
+			for (const BSCameraFixture::FPose& Pose : Boss.Poses)
+			{
+				for (const float Gap : {0.4f, 1.5f, 3.f})
+				{
+					for (const float Pitch : {-16.f, -10.f, -4.f})
+					{
+						for (const float Aside : {-25.f, -10.f, 0.f, 10.f, 25.f})
+						{
+							const float BossM = Boss.Radius + 0.38f + Gap;
+							FBSBossFraming::FScene Scene = ShotScene(Pitch, Wall);
+							const FShotSeen Old = ShotCount(Scene, ShotBefore(Scene, Boss, BossM), Pose, BossM, Aside);
+							ShotFill(Scene, Boss, Pose, BossM, Aside);
+							const FBSBossFraming::FShot Shot = Rules.Solve(Scene);
+							const FShotSeen New = ShotCount(Scene, Shot, Pose, BossM, Aside);
+							Sum[0] += Old.Body; Sum[1] += New.Body;
+							Threat[0] += Old.Threat; Threat[1] += New.Threat;
+							Worst[0] = FMath::Min(Worst[0], Old.Body); Worst[1] = FMath::Min(Worst[1], New.Body);
+							WorstThreat[0] = FMath::Min(WorstThreat[0], Old.Threat); WorstThreat[1] = FMath::Min(WorstThreat[1], New.Threat);
+							Fov += Shot.FovAddDeg; Tilt += Shot.TiltDeg; Arm += Shot.ExtraArmM;
+							Hero += New.bHero ? 1 : 0;
+							++Count;
+						}
+					}
+				}
+			}
+			const float N = static_cast<float>(Count);
+			std::printf("  mur %5.1f m %-16s corps %3.0f -> %3.0f %% (pire %3.0f -> %3.0f)  armes %3.0f -> %3.0f %% (pire %3.0f -> %3.0f)  heros %3.0f %%  recul %.1f releve %.0f champ +%.0f\n",
+				static_cast<double>(Wall), Boss.Name, 100.0 * Sum[0] / N, 100.0 * Sum[1] / N, 100.0 * Worst[0], 100.0 * Worst[1], 100.0 * Threat[0] / N,
+				100.0 * Threat[1] / N, 100.0 * WorstThreat[0], 100.0 * WorstThreat[1], 100.0 * Hero / N, Arm / N, Tilt / N, Fov / N);
+			BS_EQ("le héros reste à l'écran", Hero, Count);
+			BS_TRUE("jamais moins bien qu'avant", Sum[1] >= Sum[0] - 0.001f * N && Threat[1] >= Threat[0] - 0.001f * N && Worst[1] >= Worst[0] && WorstThreat[1] >= WorstThreat[0]);
+			// Au large, puis à 3 m d'un mur, puis dos au mur
+			BS_TRUE("corps à l'écran", Sum[1] / N >= (Wall > 5.f ? 0.99f : Wall > 2.5f ? 0.97f : 0.95f));
+			BS_TRUE("mains et armes à l'écran", Threat[1] / N >= (Wall > 50.f ? 0.98f : Wall > 2.5f ? 0.88f : 0.82f));
+			BS_TRUE("même au pire, le boss reste lisible", Worst[1] >= (Wall > 50.f ? 0.97f : 0.65f));
+		}
+	}
+	BS_PASS;
+}
+
+namespace
+{
+	FBSBossLens::FPace ShotPace()
+	{
+		FBSBossLens::FPace P;
+		P.K = ShotNumber("tilt_k");
+		P.MaxTiltDegS = ShotNumber("max_tilt_deg_s");
+		P.MaxArmMS = ShotNumber("max_arm_m_s");
+		P.MaxFovDegS = ShotNumber("max_fov_deg_s");
+		P.HoldS = ShotNumber("hold_s");
+		P.FallMS = ShotNumber("fall_m_s");
+		return P;
+	}
+
+	/** Boss vivant : attente qui balance (0,9 Hz), puis il lève chaque arme l'une après l'autre en 0,35 s. */
+	BSCameraFixture::FPose ShotAlive(const BSCameraFixture::FBoss& Boss, double T, bool bAttacks)
+	{
+		BSCameraFixture::FPose Now = Boss.Poses[0];
+		const double Beat = T / 1.6;
+		const size_t Turn = static_cast<size_t>(Beat);
+		const float In = FMath::Clamp(static_cast<float>((Beat - static_cast<double>(Turn)) * 1.6 / 0.35), 0.f, 1.f);
+		const size_t Count = Boss.Poses.size();
+		const BSCameraFixture::FPose& From = Boss.Poses[bAttacks ? (Turn * 5 + 0) % Count : 0];
+		const BSCameraFixture::FPose& To = Boss.Poses[bAttacks ? (Turn * 5 + 5) % Count : 0];
+		const float Sway = 0.25f * static_cast<float>(FMath::Sin(T * 2.0 * 3.14159265 * 0.9));
+		for (size_t I = 0; I < Now.Bones.size(); ++I)
+		{
+			const BSCameraFixture::FDot& A = From.Bones[I];
+			const BSCameraFixture::FDot& B = To.Bones[I];
+			Now.Bones[I] = {A.Ahead + (B.Ahead - A.Ahead) * In, A.Side + (B.Side - A.Side) * In, A.Up + (B.Up - A.Up) * In + (I % 2 == 0 ? Sway : -Sway), true};
+		}
+		return Now;
+	}
+}
+
+BS_TEST(FBSBossShotMotionTest, "BestSlayer.Camera.CadrageSansMalDeMer")
+{
+	const FBSBossFraming Rules = ShotRules();
+	const FBSBossLens::FPace Pace = ShotPace();
+	for (const BSCameraFixture::FBoss& Boss : BSCameraFixture::Bosses())
+	{
+		float Tilts[3][13] = {};
+		float Fast = 0.f, Sway = 0.f, Back = 0.f;
+		int32 Which = 0;
+		for (const int32 Fps : {30, 60, 144})
+		{
+			// 1. Le héros arrive de 16 m en 2 s, le boss enchaîne ses coups ; à 8 s, le joueur recule contre un mur
+			FBSBossLens Lens;
+			const float Dt = 1.f / static_cast<float>(Fps);
+			float Last = 0.f;
+			for (int32 I = 1; I <= 12 * Fps; ++I)
+			{
+				const double T = static_cast<double>(I) / Fps;
+				const float Contact = Boss.Radius + 1.4f;
+				const float BossM = FMath::Max(Contact, 16.f - static_cast<float>(T) * 7.f);
+				FBSBossFraming::FScene Scene = ShotScene(-10.f, T > 8.0 ? 2.5f : 100.f);
+				ShotFill(Scene, Boss, ShotAlive(Boss, T, true), BossM, 0.f);
+				Lens.Step(Rules, Pace, &Scene, Dt);
+				Fast = FMath::Max(Fast, FMath::Abs(Lens.Tilt.Value - Last) / Dt);
+				Last = Lens.Tilt.Value;
+				if (I % Fps == 0) { Tilts[Which][I / Fps] = Lens.Tilt.Value; }
+			}
+			// 2. Combat calme au contact : le balancement d'attente ne se voit pas dans la caméra
+			FBSBossLens Calm;
+			float Low = 100.f, High = -100.f;
+			for (int32 I = 1; I <= 9 * Fps; ++I)
+			{
+				const double T = static_cast<double>(I) / Fps;
+				FBSBossFraming::FScene Scene = ShotScene(-10.f, 4.f);
+				ShotFill(Scene, Boss, ShotAlive(Boss, T, false), Boss.Radius + 1.4f, 0.f);
+				Calm.Step(Rules, Pace, &Scene, Dt);
+				if (T > 4.0) { Low = FMath::Min(Low, Calm.Tilt.Value); High = FMath::Max(High, Calm.Tilt.Value); }
+			}
+			Sway = FMath::Max(Sway, High - Low);
+			// 3. Le boss tombe : tout revient, sans dépasser zéro
+			for (int32 I = 0; I < 4 * Fps; ++I)
+			{
+				const float Before = Calm.Tilt.Value;
+				Calm.Step(Rules, Pace, nullptr, Dt);
+				BS_TRUE("retour droit", Calm.Tilt.Value <= Before + 1e-4f && Calm.Tilt.Value >= -1e-3f);
+			}
+			Back = FMath::Max(Back, FMath::Abs(Calm.Tilt.Value) + FMath::Abs(Calm.Arm.Value) + FMath::Abs(Calm.Fov.Value));
+			++Which;
+		}
+		float Apart = 0.f;
+		for (int32 I = 1; I <= 12; ++I)
+		{
+			Apart = FMath::Max(Apart, FMath::Max(FMath::Abs(Tilts[0][I] - Tilts[2][I]), FMath::Abs(Tilts[1][I] - Tilts[2][I])));
+		}
+		std::printf("  %-16s vitesse %4.1f deg/s au plus, balancement %.2f deg, ecart 30/60/144 %.2f deg\n", Boss.Name, static_cast<double>(Fast), static_cast<double>(Sway), static_cast<double>(Apart));
+		BS_TRUE("vitesse angulaire bornée", Fast <= Pace.MaxTiltDegS + 0.1f);
+		BS_TRUE("l'attente du boss ne fait pas pomper la caméra", Sway <= 0.5f);
+		BS_TRUE("même mouvement à 30, 60 et 144 images/s", Apart <= 1.5f);
+		BS_TRUE("tout revient à la caméra du jeu", Back < 0.05f);
+	}
+	// Ressort seul : une marche se monte sans dépasser, à toute cadence
+	for (const int32 Fps : {30, 60, 144})
+	{
+		FBSCalmSpring S;
+		for (int32 I = 0; I < 2 * Fps; ++I)
+		{
+			S.Step(10.f, 5.f, 12.f, 1.f / static_cast<float>(Fps));
+			BS_TRUE("aucun dépassement", S.Value <= 10.0001f);
+		}
+		BS_TRUE("arrivé", S.Value > 9.5f);
+	}
+	BS_PASS;
+}
+
+#endif

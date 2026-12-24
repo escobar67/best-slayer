@@ -6,6 +6,11 @@
 
 Aucune compilation MSVC n'a encore confirmé ces noms. En cas d'erreur sur le PC, commencer ici.
 
+Lot « caméra » (24/12/2026) :
+
+- `GameFramework/SpringArmComponent.h` : BlendLocations, virtuelle protégée redéfinie (BSHeroArmComponent.h) ; signature `(const FVector& DesiredArmLocation, const FVector& TraceHitLocation, bool bHitSomething, float DeltaTime)`, sans const (Epic l'a retiré à la demande du forum 275523)
+- `Components/PrimitiveComponent.h` : SetCastHiddenShadow, SetHiddenInGame, bHiddenInGame (BSHeroLensComponent.cpp)
+
 Lot « livrable » (24/12/2026), les plus neuves d'abord :
 
 - `Windows/WindowsHWrapper.h` : GetActiveWindow, MonitorFromWindow, GetMonitorInfoW, MONITORINFOEXW, EnumDisplaySettingsW, DEVMODEW (BSScreenRate.cpp) ; user32 est déjà lié pour BSKeyboardLayout.cpp
