@@ -334,6 +334,9 @@ Décidé par le fil « Porter le tutoriel et l'entraînement » (2026-12-23), co
 - **T-28. Le troisième coup lancé vers un mannequin à moins de 8 m finit l'étape « combo »**, qu'il touche ou non, pour les quatre héros, une fois « Frapper un mannequin » validé. Dos tourné, il ne compte pas. Le finisher de Sévère s'écarte et rate la cible de près (portée gardée, D-03) : l'étape restait bloquée, et la zone rouge derrière elle.
 - **T-29. La leçon des cartes suit le réglage « niveaux en réserve »** : touche à presser (C, LB ou celle du joueur) s'il est allumé, pause s'il est éteint.
 - **T-30. Quelques textes propres à Unreal** (`BSTutorial::Phrase`) : « Tutoriel · héros », « Tutoriel terminé ! », récompense de la Faille, « dégâts/s · 5 s ». `fr.po`, commun avec Godot, ne change pas.
+- **T-31. Les épaves du Recycleur restent toute la séance d'entraînement** (T12), comme dans Godot, aux mêmes places à chaque séance (graine fixe, comme les cartes). Le renvoyer les fait retomber autour de lui, comme à sa mort. Si un boss est appelé avant la fin de cette retombée, elles reprennent d'un coup leurs places de départ : elles ne tombent pas sur lui. Un héros pris dans une épave qu'on pose est décalé à côté.
+- **T-32. À l'Entraînement, rien n'est posé à moins de 4 m du bord** : un boss, à 18,5 m du centre au plus en Fonderie, 16 m au Radôme, 23 m dans la Cour ; un héros relancé, 18,5, 24,5 et 23 m. Le Contremaître, lui, arrive par sa porte.
+- **T-33. Un coup qui touche plusieurs mannequins du tutoriel porte partout le même nom** d'enchaînement (T13).
 
 ## 7. Effets visuels (`Vfx/BSAaa*`)
 

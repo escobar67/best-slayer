@@ -85,6 +85,8 @@ private:
 	float Clock = 0.f;
 	FDelegateHandle BrecheMoves;
 	FDelegateHandle FantassinMoves;
+	/** Enchaînements du Fantassin, nommés sur les mannequins. */
+	FBSTutorialMoves Links;
 	/** Fantassin : technique dont la touche ouvrira la suite. */
 	FString Opening;
 	/** Panneau de la Faille ouvert : l'étape se valide à sa fermeture, pour que la réussite se voie. */

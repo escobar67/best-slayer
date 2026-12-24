@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "Hero/Common/BSFlatJson.h"
+#include "Hub/BSHubMoves.h"
 #include "UI/Menus/BSMenuCanvas.h"
 #include "UI/Menus/BSMenuPause.h"
 
@@ -54,6 +55,26 @@ struct FBSTutorialKit
 {
 	bool bSkill = true;
 	bool bUltimate = true;
+};
+
+/**
+ * Étiquette à nommer pour un coup au mannequin : celle de l'enchaînement s'il y en a un (FBSHubMoves, comme au hub ;
+ * training_dummy.gd > _move_name), sinon celle du coup. Un même coup qui touche plusieurs mannequins porte partout le même nom.
+ */
+class BESTSLAYER_API FBSTutorialMoves
+{
+public:
+	/** Écart au plus entre deux mannequins touchés par le même coup (s). */
+	static constexpr float SameSwingS = 0.12f;
+	/** bReturnCut : le coup porte la Tranche de retour. */
+	FString Read(const FString& Tag, bool bReturnCut, int32 Dummy, float Now);
+
+private:
+	FBSHubMoves Moves;
+	FString LastTag;
+	FString LastName;
+	TArray<int32> Struck;
+	float LastAt = -1.f;
 };
 
 /** Liste d'actions : chacune se valide une fois, dans n'importe quel ordre ; la consigne est la première pas encore faite. */
