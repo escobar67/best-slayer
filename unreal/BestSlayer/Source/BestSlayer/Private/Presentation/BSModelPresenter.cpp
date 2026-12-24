@@ -849,10 +849,12 @@ bool UBSModelPresenter::CreateAnimators()
 			EnemyAnimator->OnSpawn();
 			BodyCfg = Config.Body;
 			bBodyFx = true;
-			BodyId = static_cast<int64>(Enemy->GetUniqueID());
+			BodyId = Enemy->LookId != 0 ? static_cast<int64>(Enemy->LookId) : static_cast<int64>(Enemy->GetUniqueID());
 			DeathRate = BSCrowdVariety::RateMult(Config.Variety, BodyId, FString("death"));
-			// Les Élites sont des classes à part : leur composant existe dès l'apparition (promu à son BeginPlay)
-			bEliteBody = Enemy->FindComponentByClass<UBSEliteComponent>() != nullptr;
+			// Les Élites sont des classes à part : leur composant existe dès l'apparition (promu à son BeginPlay). Les copies de
+			// l'invité en portent toutes un : il dit lui-même s'il restera ordinaire
+			const UBSEliteComponent* Elite = Enemy->FindComponentByClass<UBSEliteComponent>();
+			bEliteBody = Elite && !Elite->bStaysPlain;
 			ApplyLook(Enemy);
 			PhaseQueue.Add(static_cast<int32>(Enemy->GetPhase()));
 			Enemy->OnPhaseChanged.AddDynamic(this, &UBSModelPresenter::HandleEnemyPhase);

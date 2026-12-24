@@ -85,6 +85,10 @@ public:
 	 */
 	bool InterruptWindup(AActor* Source);
 
+	/** Identifiant de son aspect (teinte, carrure, mort) ; 0 = tiré de l'acteur. Posé avant l'apparition : la copie de l'invité
+	 *  reçoit celui de l'hôte et montre le même ennemi. */
+	int32 LookId = 0;
+
 	/** Id du type dans enemies.json > types (faucheur, tank, petard). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Ennemi")
 	FName EnemyId;
