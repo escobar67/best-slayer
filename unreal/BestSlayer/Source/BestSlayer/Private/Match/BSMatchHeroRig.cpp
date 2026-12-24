@@ -27,6 +27,7 @@
 #include "Hero/Control/BSHeroArmComponent.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Hero/Control/BSHeroLensComponent.h"
+#include "Hero/Control/BSHeroViewComponent.h"
 #include "Hero/Common/BSHeroReflexLink.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
@@ -1123,6 +1124,7 @@ void UBSMatchHeroRig::TickCamera(float Dt)
 	// Secousse et coup de caméra : cm dans le repère de l'image et roulis ; jamais figés par le gel d'image
 	const FVector Feedback = CameraFeedback(Cam->GetComponentRotation());
 	Cam->SetRelativeLocationAndRotation(FVector(0.f, Feedback.X, Feedback.Y), FRotator(BossCamera.GetTiltDeg(), 0.f, Feedback.Z));
+	UBSHeroViewComponent::NoteAimDrop(*Body, BossCamera.GetAimDropDeg());
 	HideNearCamera();
 
 	// Champ vertical des réglages du jeu Godot, converti en horizontal pour cet écran

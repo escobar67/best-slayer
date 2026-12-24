@@ -39,6 +39,8 @@ namespace
 	/** Efforts essayés par dichotomie : 1/4096 de précision, invisible. */
 	constexpr int32 FramingSteps = 12;
 	constexpr float FramingPeakSlackM = 0.1f;
+	/** Sommet d'un boss au repos, en part de sa capsule. */
+	constexpr float FramingRestTop = 1.2f;
 	/** Sous cette part de bras, la descente n'est plus allongée : elle passerait trop loin sous le sol. */
 	constexpr float FramingLeastLeft = 0.3f;
 }
@@ -185,6 +187,7 @@ void FBSHeldPeak::Step(float Seen, float HoldS, float FallPerS, float Dt)
 void FBSBossLens::Step(const FBSBossFraming& Rules, const FPace& Pace, const FBSBossFraming::FScene* Scene, float Dt)
 {
 	FBSBossFraming::FShot Want;
+	float Rest = 0.f;
 	if (Scene)
 	{
 		FBSBossFraming::FScene Held = *Scene;
@@ -199,6 +202,14 @@ void FBSBossLens::Step(const FBSBossFraming& Rules, const FPace& Pace, const FBS
 			Held.Points[I].HeightM = Peaks[I].Value;
 		}
 		Want = Rules.Solve(Held);
+		if (Held.Points.Num() > 0)
+		{
+			FBSBossFraming::FPoint Top = Held.Points[0];
+			Top.HeightM = FMath::Min(Top.HeightM, Held.TallM * FramingRestTop);
+			Held.Points.Reset();
+			Held.Points.Add(Top);
+			Rest = FMath::Min(Rules.Solve(Held).TiltDeg, Want.TiltDeg);
+		}
 	}
 	else
 	{
@@ -207,5 +218,6 @@ void FBSBossLens::Step(const FBSBossFraming& Rules, const FPace& Pace, const FBS
 	Arm.Step(Want.ExtraArmM, Pace.K, Pace.MaxArmMS, Dt);
 	Drop.Step(Want.DropM, Pace.K, Pace.MaxArmMS, Dt);
 	Tilt.Step(Want.TiltDeg, Pace.K, Pace.MaxTiltDegS, Dt);
+	Steady.Step(Rest, Pace.K, Pace.MaxTiltDegS, Dt);
 	Fov.Step(Want.FovAddDeg, Pace.K, Pace.MaxFovDegS, Dt);
 }

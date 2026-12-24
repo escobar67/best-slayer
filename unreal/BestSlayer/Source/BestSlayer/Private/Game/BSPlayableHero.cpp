@@ -12,6 +12,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Hero/Control/BSHeroArmComponent.h"
+#include "Hero/Control/BSHeroViewComponent.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Presentation/BSPresentationData.h"
 
@@ -104,6 +105,7 @@ void ABSPlayableHero::Tick(float DeltaSeconds)
 	// Boss géant : l'image se relève pour le garder entier, la visée (rotation de contrôle) ne change pas
 	Camera->SetRelativeLocationAndRotation(FVector(0.f, Feedback.X, Feedback.Y),
 		FRotator(BossCamera.GetTiltDeg(), 0.f, Feedback.Z));
+	UBSHeroViewComponent::NoteAimDrop(*this, BossCamera.GetAimDropDeg());
 	UpdateNearCamera(P.HeroHideDistanceM);
 
 	// Champ de vision : fov vertical des réglages du jeu Godot, converti en horizontal pour l'écran, + kick du dash

@@ -387,6 +387,23 @@ BS_TEST(FBSBossShotMotionTest, "BestSlayer.Camera.CadrageSansMalDeMer")
 				if (T > 4.0) { Low = FMath::Min(Low, Calm.Tilt.Value); High = FMath::Max(High, Calm.Tilt.Value); }
 			}
 			Sway = FMath::Max(Sway, High - Low);
+			// 2 bis. Il attaque, joueur immobile : l'image se relève, le point visé ne monte pas avec elle
+			FBSBossLens Aim;
+			float ViewLow = 100.f, ViewHigh = -100.f, AimLow = 100.f, AimHigh = -100.f, Deepest = 0.f;
+			for (int32 I = 1; I <= 16 * Fps; ++I)
+			{
+				const double T = static_cast<double>(I) / Fps;
+				FBSBossFraming::FScene Scene = ShotScene(-9.f, 100.f);
+				ShotFill(Scene, Boss, ShotAlive(Boss, T, true), Boss.Radius + 1.4f, 0.f);
+				Aim.Step(Rules, Pace, &Scene, Dt);
+				if (T < 2.5) { continue; }
+				const float World = Aim.Tilt.Value - Aim.AimDropDeg();
+				ViewLow = FMath::Min(ViewLow, Aim.Tilt.Value); ViewHigh = FMath::Max(ViewHigh, Aim.Tilt.Value);
+				AimLow = FMath::Min(AimLow, World); AimHigh = FMath::Max(AimHigh, World);
+				Deepest = FMath::Max(Deepest, Aim.AimDropDeg());
+			}
+			if (Fps == 60) { std::printf("  %-16s bras leves : image %.1f deg, point vise %.1f deg, viseur au plus %.1f deg sous le centre\n", Boss.Name, static_cast<double>(ViewHigh - ViewLow), static_cast<double>(AimHigh - AimLow), static_cast<double>(Deepest)); }
+			BS_TRUE("les bras du boss ne déplacent pas le point visé", AimHigh - AimLow < 1.5f && Deepest < 22.f);
 			// 3. Le boss tombe : tout revient, sans dépasser zéro
 			for (int32 I = 0; I < 4 * Fps; ++I)
 			{

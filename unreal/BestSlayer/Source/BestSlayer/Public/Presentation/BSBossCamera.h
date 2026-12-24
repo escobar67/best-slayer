@@ -26,6 +26,8 @@ struct BESTSLAYER_API FBSBossCamera
 	float DropCm() const { return Lens.Drop.Value * 100.f; }
 	/** Relevé de l'image (degrés). */
 	float GetTiltDeg() const { return Lens.Tilt.Value; }
+	/** Part de ce relevé que la visée ne suit pas (degrés) : voir UBSHeroViewComponent::NoteAimDrop. */
+	float GetAimDropDeg() const { return Lens.AimDropDeg(); }
 	/** Champ vertical en plus (degrés) : celui du combat de boss et celui du cadrage. */
 	float FovAddDeg(const FBSCameraData& Data) const { return Data.BossFightFovAddDeg * FightShare + Lens.Fov.Value; }
 

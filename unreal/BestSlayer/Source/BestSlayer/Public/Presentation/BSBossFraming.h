@@ -165,6 +165,10 @@ struct BESTSLAYER_API FBSBossLens
 	FBSCalmSpring Drop;
 	FBSCalmSpring Tilt;
 	FBSCalmSpring Fov;
+	/** Relevé qu'il faudrait pour le corps au repos, bras baissés : lui seul entraîne le viseur. */
+	FBSCalmSpring Steady;
+	/** Part du relevé due aux bras levés (degrés) : le viseur descend d'autant dans l'image, le point visé ne bouge pas. */
+	float AimDropDeg() const { return FMath::Max(Tilt.Value - Steady.Value, 0.f); }
 
 private:
 	TArray<FBSHeldPeak> Peaks;

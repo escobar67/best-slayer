@@ -3,6 +3,7 @@
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
 #include "Combat/BSHittable.h"
@@ -132,7 +133,8 @@ bool UBSHeroViewComponent::Lens(FVector& OutAt, FVector& OutAxis) const
 		return false;
 	}
 	OutAt = Cam->GetComponentLocation();
-	const FRotator Tilt = Cam->GetRelativeRotation();
+	FRotator Tilt = Cam->GetRelativeRotation();
+	Tilt.Pitch -= static_cast<double>(AimDropDeg);
 	if (const USpringArmComponent* Boom = Arm.Get())
 	{
 		// La prise du bras, pas l'objectif : une secousse ou un recul de caméra ne dévie pas le tir (hero_camera.gd)
@@ -150,8 +152,29 @@ bool UBSHeroViewComponent::Lens(FVector& OutAt, FVector& OutAxis) const
 		OutAxis = Turned.GetForwardVector();
 		return true;
 	}
-	OutAxis = Cam->GetForwardVector();
+	OutAxis = (Cam->GetComponentRotation() - FRotator(static_cast<double>(AimDropDeg), 0.0, 0.0)).Vector();
 	return true;
+}
+
+void UBSHeroViewComponent::NoteAimDrop(const AActor& Hero, float Deg)
+{
+	if (UBSHeroViewComponent* Look = Hero.FindComponentByClass<UBSHeroViewComponent>()) { Look->AimDropDeg = Deg; }
+}
+
+FVector UBSHeroViewComponent::AimAxis(const APlayerController& Player)
+{
+	const UBSHeroViewComponent* Look = Player.GetPawn() ? Player.GetPawn()->FindComponentByClass<UBSHeroViewComponent>() : nullptr;
+	FRotator At = Player.PlayerCameraManager ? Player.PlayerCameraManager->GetCameraRotation() : Player.GetControlRotation();
+	if (Look && Player.GetViewTarget() == Player.GetPawn()) { At.Pitch -= static_cast<double>(Look->AimDropDeg); }
+	return At.Vector();
+}
+
+float UBSHeroViewComponent::AimScreenDrop(const APlayerController* Player)
+{
+	const UBSHeroViewComponent* Look = Player && Player->GetPawn() ? Player->GetPawn()->FindComponentByClass<UBSHeroViewComponent>() : nullptr;
+	if (!Look || Look->AimDropDeg <= 0.f || !Player->PlayerCameraManager || Player->GetViewTarget() != Player->GetPawn()) { return 0.f; }
+	const float Half = UBSHeroLensComponent::VerticalFov(Player->PlayerCameraManager->GetFOVAngle(), UBSHeroLensComponent::ScreenAspect(Player)) * 0.5f;
+	return FMath::Tan(FMath::DegreesToRadians(Look->AimDropDeg)) / FMath::Max(FMath::Tan(FMath::DegreesToRadians(Half)), 0.01f);
 }
 
 bool UBSHeroViewComponent::SolveAim(float& OutYawDeg, float& OutPitchDeg) const

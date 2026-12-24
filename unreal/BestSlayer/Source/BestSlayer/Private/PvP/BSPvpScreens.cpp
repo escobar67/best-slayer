@@ -662,7 +662,7 @@ bool UBSPvpHudWidget::IsFoeAimed(const UBSMatchHeroRig& Rig) const
 	}
 	// Même départ que la visée des coups (SolveAim) : à hauteur du héros, jamais derrière le mur où passe la caméra
 	const FVector Lens = Camera->GetCameraLocation();
-	const FVector Axis = Camera->GetCameraRotation().Vector();
+	const FVector Axis = UBSHeroViewComponent::AimAxis(*PC);
 	const FVector From = Lens + Axis * FMath::Max(FVector::DotProduct(Hero->GetActorLocation() - Lens, Axis), 0.0);
 	FCollisionObjectQueryParams Solid;
 	Solid.AddObjectTypesToQuery(ECC_WorldStatic);
@@ -767,6 +767,7 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 	Out.bHosts = Director->Witness != nullptr;
 	Out.bPad = bPad;
 	Out.bAim = !Match.IsFinished();
+	Out.AimDrop = UBSHeroViewComponent::AimScreenDrop(GetOwningPlayer());
 }
 
 void UBSPvpHudWidget::ReadMonsters(FBSPvpVitalsFrame& Out, float Dt)
