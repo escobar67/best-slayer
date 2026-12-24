@@ -118,7 +118,8 @@ lufs "$out/ue_mc_lock_1.wav" -14
 # Obus suivants de la salve : attaque seule de chaque prise d'impact (transitoire à 0 ms, 90 ms à décroissance exp.),
 # pour que la salve s'entende comme des impacts distincts et non comme un seul coup
 for i in 1 2 3; do
-	ff -i "$src/boss_impact_mere_crachat_$i.ogg" -af "aresample=48000,silenceremove=start_periods=1:start_threshold=-30dB,afade=t=in:d=0.002,atrim=0:0.09,highpass=f=280,equalizer=f=2500:t=q:w=1:g=4,afade=t=out:st=0.012:d=0.078:curve=exp" -ac 1 -c:a pcm_s16le "$out/ue_mc_mortar_quiet_$i.wav"
+	case $i in 1) r=0.92;; 2) r=1.0;; *) r=1.09;; esac   # trois hauteurs : jamais deux fois le même obus
+	ff -i "$src/boss_impact_mere_crachat_$i.ogg" -af "$(pitch $r),silenceremove=start_periods=1:start_threshold=-30dB,afade=t=in:d=0.002,atrim=0:0.09,highpass=f=280,equalizer=f=2500:t=q:w=1:g=4,afade=t=out:st=0.012:d=0.078:curve=exp" -ac 1 -c:a pcm_s16le "$out/ue_mc_mortar_quiet_$i.wav"
 	lufs "$out/ue_mc_mortar_quiet_$i.wav" -15
 done
 

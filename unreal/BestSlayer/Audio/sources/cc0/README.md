@@ -25,7 +25,6 @@ une couche de la banque du jeu (`assets/audio/CREDITS.md`).
 | `oga_bois_*` (4), `oga_cle_*` (3), `oga_enclume_*` (2), `oga_metalclaque`, `oga_metaltombe_2`, `oga_misc_06`, `oga_tole_*` (5) | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx |
 | `oga_bulle_*` (2), `oga_clac_1`, `oga_claque_*` (4), `oga_gong_1`, `oga_ressort_*` (2), `oga_verre_*` (5) | rubberduck | https://opengameart.org/content/100-cc0-sfx |
 | `oga_clac_*` (2), `oga_verre_06` | rubberduck | https://opengameart.org/content/100-cc0-sfx-2 |
-| `oga_cri_*` (11) | qubodup | https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds |
 | `oga_froisse_1`, `oga_grince_1`, `oga_metalsourd_*` (4) | blacklodgegames | https://opengameart.org/content/27-metal-audio-samples-sfx |
 | `oga_bourdon_grave`, `oga_machine_08`, `oga_pompe_1`, `oga_scie` | rubberduck | https://opengameart.org/content/30-cc0-sfx-loops |
 | `oga_fonte_*` (6) | bart | https://opengameart.org/content/33-metal-clang-sounds-cast-iron-pans |
@@ -40,13 +39,14 @@ une couche de la banque du jeu (`assets/audio/CREDITS.md`).
 | `oga_souffle_fatigue` | mikeask | https://opengameart.org/content/breathing-tired |
 | `oga_eboulement` | StarNinjas | https://opengameart.org/content/cave-in |
 | `oga_treuil_*` (3) | bart | https://opengameart.org/content/chain-winch-sounds |
-| `oga_mortex_*` (2) | Exewin | https://opengameart.org/content/death-sounds-0 |
 | `oga_bourdon_elec` | themightyglider | https://opengameart.org/content/electric-buzz |
 | `oga_arcboucle`, `oga_arcfoudre`, `oga_arcsol` | faxcorp | https://opengameart.org/content/electricity-game-sound-pack |
 | `oga_etincelle` | BMacZero | https://opengameart.org/content/electricity-sound-effects-0 |
 | `oga_fiole_*` (4) | Vehicle | https://opengameart.org/content/fantasy-accessory-sfx-library |
 | `oga_pasfz_*` (12) | qubodup | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone |
-| `oga_femme2_*` (3), `oga_femme3_*` (8) | cicifyre | https://opengameart.org/content/female-rpg-voice-starter-pack |
+| `oga_nocturne_cri` | Nocturnal_Vanguard | https://opengameart.org/content/female-exasperated-yell |
+| `oga_nocturne_*` (7) | Nocturnal_Vanguard | https://opengameart.org/content/female-hurt-grunts-groans |
+| `oga_femme3_*` (9) | cicifyre | https://opengameart.org/content/female-rpg-voice-starter-pack |
 | `oga_feuhub` | PagDev | https://opengameart.org/content/fireplace-sound-loop |
 | `oga_allumage` | qubodup | https://opengameart.org/content/flare-ignition |
 | `oga_generateur` | YCbCr | https://opengameart.org/content/generator-loop |
@@ -55,7 +55,6 @@ une couche de la banque du jeu (`assets/audio/CREDITS.md`).
 | `oga_coeur` | qubodup | https://opengameart.org/content/heartbeat-single-sound |
 | `oga_insecte_*` (3) | fvcalderan | https://opengameart.org/content/insect-sounds |
 | `oga_machine_coupe` | Cough-E | https://opengameart.org/content/machine-shutting-down |
-| `oga_grogne_*` (4) | HaelDB | https://opengameart.org/content/male-gruntyelling-sounds |
 | `oga_pasmetal_*` (6) | Thimras | https://opengameart.org/content/metal-footsteps-on-concrete |
 | `oga_tinte_*` (2) | BMacZero | https://opengameart.org/content/metal-impact-sounds |
 | `oga_boule_chute`, `oga_rocher_roule` | themightyglider | https://opengameart.org/content/moving-boulder |
@@ -66,3 +65,6 @@ une couche de la banque du jeu (`assets/audio/CREDITS.md`).
 | `oga_aventurier_*` (11) | wolfwoot | https://opengameart.org/content/voice-clip-pack-male-adventurer-rpg |
 | `oga_vent_1` | IgnasD | https://opengameart.org/content/wind |
 | `oga_vent_2` | SketchMan3 | https://opengameart.org/content/wind-whoosh-loop |
+
+Voix des héros, une personne par héros (fiches : `audio_cues.json > audio_overlay > voices > casting`) : Fantassin
+`oga_aventurier_*`, Sévère `oga_femme3_*`, Demain-9 `oga_nocturne_*`, Brèche `oga_peine_*`.

@@ -180,7 +180,7 @@ Voix (bus Voix) : aucune réplique publiée. Le branchement est prêt (`audio.js
 
 Salon PvP « Veillée d'armes » (2026-12-18, `design/ux/salon-pvp.md`), tout en CC0 (licence vérifiée sur chaque page) :
 `music/` `pvp_lobby.ogg` (thème `pvp_lobby`, normalisé à −14 LUFS) : cynicmusic,
-[Epic Endgame Cinematic](https://opengameart.org/content/epic-endgame-cinematic) (ChoirChordsBassMaster) ;
+[Epic Endgame Cinematic](https://opengameart.org/content/epic-endgame-cinematic) (fichier « ChoirChordsBassMaster ») ;
 `sfx/pvp_lobby_horn_1.ogg` : StumpyStrust, [Their Coming](https://opengameart.org/content/their-coming-generic-horn-sound) (fondu de fin) ;
 `sfx/pvp_lobby_fuse_1.ogg` : themightyglider, [Simple Fuse Sound](https://opengameart.org/content/simple-fuse-sound).
 
@@ -188,4 +188,4 @@ Salon PvP « Veillée d'armes » (2026-12-18, `design/ux/salon-pvp.md`), tout en
 
 `unreal/BestSlayer/Audio/sfx/ue_*` : corps des héros, annonces, frappes, boss, raretés, lieux. Montages de prises CC0
 d'OpenGameArt ; la liste complète (fichier, auteur, page) est dans `unreal/BestSlayer/Audio/sources/cc0/README.md`.
-Auteurs : Aj_, aquinn, bart, blacklodgegames, BMacZero, cicifyre, Cough-E, EmoPreben, Exewin, faxcorp, fvcalderan, HaelDB, IgnasD, Kenney, mikeask, PagDev, PWL, qubodup, rubberduck, SketchMan3, StarNinjas, themightyglider, Thimras, TinyWorlds, Vehicle, wolfwoot, YCbCr.
+Auteurs : Aj_, aquinn, bart, blacklodgegames, BMacZero, cicifyre, Cough-E, EmoPreben, faxcorp, fvcalderan, IgnasD, Kenney, mikeask, Nocturnal_Vanguard, PagDev, PWL, qubodup, rubberduck, SketchMan3, StarNinjas, themightyglider, Thimras, TinyWorlds, Vehicle, wolfwoot, YCbCr.

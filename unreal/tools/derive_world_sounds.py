@@ -27,6 +27,7 @@ OUT = os.path.join(ROOT, "unreal", "BestSlayer", "Audio", "sfx")
 SR = 48000
 SOUNDS = {}      # nom -> fabrique
 CACHE = {}
+ALT = 0          # 1 : autre prise d'un même geste (voir other)
 
 
 # --- Outils ----------------------------------------------------------------------------------------------------------
@@ -72,8 +73,27 @@ def head(x, thr=-38.0):
     return y
 
 
+def other(key):
+    """Autre prise de la même matière (enclume_1 -> enclume_4) ; la même si elle est seule ou si sa note fait le geste."""
+    if key.startswith(("cloche_", "cristal_", "sirene_", "gong_")):
+        return key
+    if key in ("explosion_a", "explosion_b"):
+        return "explosion_b" if key.endswith("a") else "explosion_a"
+    stem = key.rstrip("0123456789")
+    kin = sorted(f[4:-4] for f in os.listdir(CC0) if f.startswith("oga_" + stem) and f[4 + len(stem):-4].isdigit())
+    return kin[(kin.index(key) + ALT) % len(kin)] if stem != key and key in kin else key
+
+
+def drift(key, spread):
+    """Petit écart fixe, propre à la prise et à la variante : ni deux hauteurs ni deux départs identiques."""
+    return 1.0 + spread * ((zlib.crc32("{}/{}".format(key, ALT).encode()) % 1000) / 500.0 - 1.0)
+
+
 def S(key, r=1.0, a=0.0, d=None, raw=False):
     """Prise CC0 : crête à 1, silence de tête coupé, à partir de a s, durée d s, hauteur r."""
+    if ALT:
+        r *= drift(key, 0.03) * (1.035 if other(key) == key else 1.0)
+        key = other(key)
     x = read(os.path.join(CC0, "oga_" + key + ".ogg"))
     x = x if raw else head(x)
     x = x[n(a):n(a + d) if d else None]
@@ -85,6 +105,7 @@ def S(key, r=1.0, a=0.0, d=None, raw=False):
 def G(name, r=1.0):
     """Son du jeu Godot (assets/audio/sfx, lu, jamais modifié), pour garder l'identité et le calage d'un geste de boss."""
     x = head(read(os.path.join(GODOT, name + ".wav")))
+    r *= 0.955 if ALT else 1.0
     return rate(x / (np.abs(x).max() + 1e-9), r)
 
 
@@ -198,7 +219,9 @@ def body(x, key, wet=-8.0, r=1.0, d=0.12):
 
 
 def M(*parts, d=None):
-    """Mélange : (son, départ s, dB)."""
+    """Mélange : (son, départ s, dB). Une autre prise décale un peu ses départs, comme une main."""
+    if ALT:
+        parts = [(x, t * drift("t{}".format(k), 0.05), g + 8 * (drift("g{}".format(k), 0.15) - 1)) for k, (x, t, g) in enumerate(parts)]
     size = max(n(p[1]) + len(p[0]) for p in parts)
     y = np.zeros(size)
     for x, t, g in parts:
@@ -251,6 +274,18 @@ def master(x, target, ceiling=-1.4):
 def maxf(x, k):
     from scipy.ndimage import maximum_filter1d
     return maximum_filter1d(x, 2 * k + 1)
+
+
+def alt(make):
+    """Le même geste rejoué : prise i > 0 = autres matières, autre hauteur, autres départs. Le rythme, lui, reste."""
+    def full(i):
+        global ALT
+        ALT = i
+        try:
+            return make(i)
+        finally:
+            ALT = 0
+    return full
 
 
 def add(name, level, make, takes=1, **kw):
@@ -306,14 +341,14 @@ for sol in ("pierre", "metal", "dalle", "astre"):
 
 GEAR = {
     # Fantassin : ceinturon, boucles et une lame qui touche la cuisse
-    "fantassin": lambda i: M((S(pick(["cuir_1", "cuir_2", "ceinture_1", "cuir_1", "ceinture_2"], i), pick(VAR, i)), 0, -4),
+    "fantassin": lambda i: M((S(pick(["cuir_1", "cuir_2", "ceinture_1", "cuir_1", "ceinture_2"], i), pick(VAR, i) * (0.8 if i == 3 else 1.0)), 0, -4),
         (hp(dec(S(pick(["cle_01", "cle_02", "cle_04"], i), 0.8 * pick(VAR, i + 1)), 0.12), 1500), 0.03, -15)),
     # Sévère : la pierre d'obsidienne tinte sous le drap
     "severe": lambda i: M((bp(S(pick(["drap_1", "drap_2", "drap_3", "drap_4", "drap_2"], i), 0.9 * pick(VAR, i)), 150, 3500), 0, -2),
         (hp(dec(S(pick(["fiole_01", "fiole_03", "fiole_05"], i), 0.7 * pick(VAR, i + 2)), 0.3), 1200), 0.05, -13)),
     # Demain-9 : toile technique ; le pas s'annonce, 40 ms à l'envers, avant de se poser
     "demain_9": lambda i: M((fade(rev(dec(hp(S(pick(["tissuclic_1", "ceinture_1", "drap_4"], i), 1.4 * pick(VAR, i)), 900), 0.12)[:n(0.07)]), 0.01, 0.0), 0, -7),
-        (hp(dec(S(pick(["ceinture_2", "tissuclic_2", "ceinture_1"], i), 1.3), 0.14), 700), 0.07, -5)),
+        (hp(dec(S(pick(["ceinture_2", "tissuclic_2", "ceinture_1", "cuir_2", "ceinture_2"], i), 1.3 * [1.0, 1.0, 1.0, 1.25, 0.88][i % 5]), 0.14), 700), 0.07, -5)),
     # Brèche : plaques de pierre et cuir épais, un cran plus tard que le pied
     "breche": lambda i: M((bp(dec(S(pick(["objpierre_01", "pierres_04", "objpierre_03", "pierres_01", "objpierre_04"], i), 0.7 * pick(VAR, i)), 0.3), 120, 3800), 0.02, -3),
         (dec(S(pick(["cuir_1", "cuir_2"], i), 0.7), 0.3), 0, -6)),
@@ -341,7 +376,7 @@ LEAP = {"fantassin": (1.0, "moyen"), "demain_9": (1.25, "leger"), "breche": (0.7
 def jump(who):
     def make(i):
         r, w = LEAP[who]
-        return M((step("pierre", w)(i + 2), 0, -5), (bp(S(pick(["bambou_11", "bambou_12"], i), r * 0.9), 250, 5000), 0.02, -7), (GEAR[who](i), 0.05, -4))
+        return M((step("pierre", w)(i + 2), 0, -5), (bp(S(pick(["bambou_11", "bambou_12"], i), r * 0.9 * pick(VAR, i)), 250, 5000), 0.02, -7), (GEAR[who](i), 0.05, -4))
     return make
 
 
@@ -364,15 +399,23 @@ for who in GEAR:
 # --- S1 : voix sans mots ---------------------------------------------------------------------------------------------
 
 
+def V(key, r):
+    """Prise de voix, ou morceau de prise : « nom » ou (nom, début s, durée s, hauteur relative)."""
+    if isinstance(key, str):
+        return S(key, r)
+    name, a, d, rel = key
+    return fade(S(name, r * rel, a, d), 0.008 if a else 0.0, 0.07)
+
+
 def voice_fantassin(key, r=0.92):
     """Soldat fatigué : voix proche, un peu éraillée, et sa lame qui répond à peine."""
-    x = sat(hp(S(key, r), 90), 5)
+    x = sat(hp(V(key, r), 90), 5)
     return M((x, 0, 0), (hp(signal.fftconvolve(x, dec(S("tinte_2", 0.8), 0.25)[:n(0.2)])[:len(x) + n(0.2)] * 0.02, 1500), 0.0, -9))
 
 
-def voice_severe(key, r=0.72):
+def voice_severe(key, r=0.88):
     """Voix grave et posée ; un éclat d'obsidienne naît derrière elle et lui survit."""
-    x = hp(S(key, r), 110)
+    x = hp(V(key, r), 110)
     e = lp(np.abs(x), 14)
     e = np.concatenate([e, np.zeros(n(0.35))])
     shard = np.zeros(len(e))
@@ -381,35 +424,39 @@ def voice_severe(key, r=0.72):
         i = n(t)
         m = min(len(s), len(shard) - i)
         shard[i:i + m] += s[:m] * db(-4 * k)
-    return M((room(x, 0.7, -17, 4000), 0, 0), (shard, 0.0, -16), (lp(S(key, r * 0.5), 500), 0, -12))
+    return M((room(x, 0.7, -17, 4000), 0, 0), (shard, 0.0, -16), (lp(V(key, r * 0.5), 500), 0, -15))
 
 
-def voice_demain(key, r=0.94):
+def voice_demain(key, r=1.0):
     """La voix arrive avant la bouche : son propre écho à l'envers, 80 ms plus tôt, puis elle, nette."""
-    x = hp(S(key, r), 160)
+    x = hp(V(key, r), 160)
     early = fade(bp(rev(snap(x)[:n(0.1)]), 500, 5000), 0.04, 0.004)
-    ghost = bp(S(key, r * 1.5), 1200, 7000)
+    ghost = bp(V(key, r * 1.5), 1200, 7000)
     return M((early, 0, -7), (snap(x, -20), len(early) / SR - 0.03, 0), (ghost, len(early) / SR + 0.09, -19))
 
 
-def voice_breche(key, r=0.86):
+def voice_breche(key, r=0.85):
     """Un corps dans une armure de pierre : la voix résonne dedans, le souffle ressort après."""
-    x = fade(snap(S(key, r), -20)[:n(0.75 if not key.startswith("mortex_06") else 1.5)], 0, 0.14)
+    x = fade(snap(V(key, r), -20)[:n(1.0)], 0, 0.14)
     x = sat(lp(hp(x, 70), 5200), 4)
     y = hp(body(x, "gamelle_1", -10, 0.8, 0.14), 140)
     air = bp(S("souffle_fatigue", 0.8, 0.2, 0.5), 250, 2600)
     return M((y, 0, 0), (lp(y, 260), 0, -10), (air, len(x) / SR * 0.8, -17), (GEAR["breche"](1), 0.03, -15))
 
 
+# Une actrice ou un acteur par héros, jamais deux ; genre et tessiture dans audio_cues.json > voices > casting (check_sounds.py).
 CAST = {
     "fantassin": (voice_fantassin, ["aventurier_attack0", "aventurier_attack2", "aventurier_attack4", "aventurier_attack8", "aventurier_attackbig3"],
         ["aventurier_hurt3", "aventurier_hurt4", "aventurier_hurt6"], ["aventurier_hurt0"], "aventurier_death1", "aventurier_attackbig4"),
-    "severe": (voice_severe, ["femme3_attack1", "femme3_attack2", "femme3_attack3", "femme3_jump1", "femme3_jump2"],
-        ["femme3_damaged1", "femme3_damaged2", "femme3_damaged3"], ["femme2_damaged1"], "femme2_damaged3", "femme2_attack1"),
-    "demain_9": (voice_demain, ["cri_02", "cri_08", "cri_11", "cri_12", "cri_07"],
-        ["cri_03", "cri_06", "cri_01"], ["cri_04"], "cri_15", "cri_13"),
-    "breche": (voice_breche, ["grogne_4", "grogne_5", "grogne_3", "peine_1", "peine_2"],
-        ["peine_5", "peine_3", "mortex_04"], ["peine_4"], "mortex_06", "grogne_6"),
+    # Sévère : femme mûre, grave, tenue (cicifyre, type 3)
+    "severe": (voice_severe, ["femme3_attack1", "femme3_jump1", "femme3_jump2", "femme3_jump3", "femme3_attack2"],
+        ["femme3_damaged1", "femme3_damaged2", ("femme3_damaged3", 0, .26, 1.04)], ["femme3_damaged3"], ("femme3_damaged1", 0, .5, .94), "femme3_attack3"),
+    # Demain-9 : femme jeune, voix de gorge claire et cassante (Nocturnal_Vanguard) ; l'effort n'en garde que l'attaque
+    "demain_9": (voice_demain, ["nocturne_3", ("nocturne_1", 0, .24, 1.04), ("nocturne_6", 0, .22, 1.0), ("nocturne_7", 0, .24, 1.06), ("nocturne_5", 0, .22, 1.1)],
+        [("nocturne_2", 0, .42, .82), ("nocturne_5", 0, .5, 1.0), ("nocturne_1", 0, .5, 1.0)], ["nocturne_6"], "nocturne_4", ("nocturne_cri", 0, .55, .86)),
+    # Brèche : homme, une montagne ; une seule poitrine du souffle au cri (EmoPreben)
+    "breche": (voice_breche, [("peine_3", 0, .26, 1.0), ("peine_5", 0, .24, .95), ("peine_1", 0, .25, 1.05), ("peine_5", .2, .26, 1.05), ("peine_3", .28, .28, 1.0)],
+        ["peine_5", "peine_1", "peine_3"], [("peine_4", 0, .62, .92)], ("peine_6", 0, .8, .8), ("peine_3", 0, .7, .9)),
 }
 for who, (voice, efforts, pains, big, dying, ult) in CAST.items():
     add("voix_{}_effort".format(who), -17, lambda i, v=voice, k=efforts: v(k[i]), len(efforts))
@@ -419,16 +466,14 @@ for who, (voice, efforts, pains, big, dying, ult) in CAST.items():
 
 
 def dying(who):
-    """La mort : le dernier souffle, la chute du corps, puis ce que le héros laisse derrière lui."""
+    """La mort du corps, sans la voix : la chute, puis ce que le héros laisse derrière lui. Elle s'entend voix coupées."""
     def make(i):
-        v = CAST[who][0](CAST[who][4])
-        v = np.concatenate([v[:n(1.5)]])
-        parts = [(fade(v, 0, 0.2), 0, 0)]
+        parts = [(rustle(who)(0), 0, -8)]
         if who == "fantassin":   # la lame tombe et tourne sur la pierre
             parts += [(land(who, True)(0), 0.5, 0), (dec(S("fonte_27", 1.5), 1.6), 0.62, -10), (hp(S("pieces_4", 0.6), 800), 0.85, -14)]
         elif who == "severe":    # les éclats retombent un par un
             parts += [(rustle(who)(1), 0.35, -4), (S("verretombe_04", 0.6), 0.55, -8), (S("verrecasse_04", 0.55), 0.75, -10), (S("verretombe_01", 0.5), 1.2, -15)]
-        elif who == "demain_9":  # la toile se vide à l'envers : il est déjà ailleurs
+        elif who == "demain_9":  # la toile se vide à l'envers : elle est déjà ailleurs
             parts += [(swell(rev(dec(S("teleporte_02", 0.8), 1.4)[:n(1.0)]), 2), 0.05, -8), (land(who, False)(0), 1.05, -4), (hp(S("bizarre_04", 0.7, 0, 1.0), 900), 1.05, -20)]
         else:                    # Brèche : un mur qui tombe
             parts += [(S("boule_chute", 0.8), 0.55, 2), (S("rochecasse_01", 0.75), 0.6, -4), (S("eboulement", 0.9, 1.4, 1.4), 0.75, -11)]
@@ -437,7 +482,8 @@ def dying(who):
 
 
 for who in CAST:
-    add("mort_" + who, -13, dying(who), 1)
+    add("mort_corps_" + who, -13, dying(who), 1)
+    add("voix_{}_mort".format(who), -13, lambda i, w=who: room(fade(CAST[w][0](CAST[w][4])[:n(1.5)], 0, .2), 1.1, -16, 3500), 1)
 
 
 # --- S11 : le coup reçu a trois tailles ------------------------------------------------------------------------------
@@ -493,9 +539,9 @@ add("telegraph_fissureur", -11, lambda i: M((sat(bp(S(pick(["rochecasse_03", "ro
 add("fissureur_eruption", -10, lambda i: room(M((sat(S("roche_brise", 0.8 * pick(VAR, i)), 6), 0, 2), (bp(S(pick(["rochecasse_01", "rochetombe_01", "rochetombe_03"], i), 0.8), 350, 6000), 0.01, 1),
     (lp(dec(S("explosion_a", 0.9), 0.7), 400), 0, -2), (hp(S("pierres_03", 0.9), 500), 0.18, -10)), 0.6, -16, 3500), 3)
 # Tireur : la corde claque tout de suite, puis la tension monte jusqu'au tir
-add("telegraph_tireur", -11, lambda i: M((dec(tone([(620, 0), (1240, -6), (1870, -9)], 0.14, 0.2), 0.16), 0, -1), (sat(hp(dec(S("glu_03", 1.4), 0.12), 500), 6), 0, 0),
+add("telegraph_tireur", -11, alt(lambda i: M((dec(tone([(620 - 45 * i, 0), (1240 - 90 * i, -6), (1870 - 130 * i, -9)], 0.14, 0.2), 0.16), 0, -1), (sat(hp(dec(S("glu_03", 1.4), 0.12), 500), 6), 0, 0),
     (swell(bp(sweep(fit(S("glu_01", 1.2 + 0.08 * i), 0.55), 0.8, 1.5), 500, 5000), 1.2), 0.05, -4),
-    (sweep(tone([(700, 0), (1400, -7)], 0.55, 2.5, 0.03), 0.9, 1.5)[:n(0.5)], 0.06, -8), d=0.62), 2)
+    (sweep(tone([(700 - 50 * i, 0), (1400 - 100 * i, -7)], 0.55, 2.5, 0.03), 0.9, 1.5)[:n(0.5)], 0.06, -8), d=0.62)), 2)
 add("telegraph_astrarique", -11, lambda i: room(M((dec(S("cloche_2", 1.12), 0.7), 0, 0), (dec(S("verre_01", 0.9), 0.12), 0, -2), (dec(S("cloche_2", 1.68), 0.6), 0.16, -3),
     (swell(rev(dec(S("cloche_3", 1.0), 0.8)[:n(0.5)]), 2), 0.18, -7), d=0.75), 0.8, -17, 6000), 1)
 
@@ -529,7 +575,7 @@ def boss(name, level, d, make, takes=2, wet=-19, old=None, old_gain=-17):
         if old:
             x = M((x, 0, 0), base(old, old_gain))
         return room(fade(x[:n(d)], 0, 0.05), 0.7, wet, 4500, seed=11 + i) if d else room(x, 1.0, wet, 4500, seed=11 + i)
-    add("bos_" + name, level, full, takes)
+    add("bos_" + name, level, alt(full), takes)
 
 
 CT = "contremaitre_"
@@ -615,7 +661,7 @@ add("tank_masse", -9, lambda i: room(M((sat(S(pick(["claque_01", "claque_06", "c
     (bp(S(pick(["rochecasse_01", "rochetombe_01", "rochetombe_03"], i), .8, 0 if i == 0 else .15), 300, 6000), .015, 0), (lp(dec(S("boule_chute", .9, .07), .5), 250), 0, -1)), .6, -17, 3500), 3)
 add("ennemi_frappe", -13, lambda i: M((hp(S(pick(["bambou_14", "bambou_16"], i), 1.0 * pick(VAR, i)), 200), 0, 0), (dec(S("choc_01", .8), .1), 0, -8)), 2)
 add("frolement", -15, lambda i: M((hp(sweep(S(pick(["bambou_12", "bambou_17", "bambou_11"], i), 1.2), 1.3, .75), 350), 0, 0), (hp(dec(S("bambou_15", 1.8), .15), 2000), 0, -7)), 3)
-add("tir_boss_impact", -13, lambda i: M((dec(S("explosion_b", 1.3), .25), 0, 0), (dec(S(pick(["choc_05", "choc_03"], i), .7), .2), 0, -1), (hp(S("etincelle", .8), 1500), 0, -6)), 2)
+add("tir_boss_impact", -13, alt(lambda i: M((dec(S("explosion_b", 1.3), .25), 0, 0), (dec(S(pick(["choc_05", "choc_03"], i), .7), .2), 0, -1), (hp(S("etincelle", .8), 1500), 0, -6))), 2)
 
 # --- S10 : prêt ------------------------------------------------------------------------------------------------------
 # Une matière par héros ; la compétence tient en 0,25 s, l'ultime en 0,3 s puis une queue très basse.
@@ -627,14 +673,17 @@ READY = {
 }
 
 
+GRAIN = {"fantassin": ["lame_01", "couteau_2", "lame_03"], "severe": ["verre_01", "verre_03", "verre_05"],
+    "demain_9": ["verrou_1", "clac_2", "verrou_2"], "breche": ["objpierre_02", "objpierre_04", "pierres_04"]}
+
+
 def ready(who, ult):
     key, r, partials = READY[who]
 
     def make(i):
         grain = hp(dec(S(key, r), .16), 600)
-        note = tone(partials, .28, .3)
-        if not ult:
-            return fade(M((grain, 0, 0), (note, 0, -5))[:n(.28)], 0, .08)
+        if not ult:   # un grain de sa matière, sans note : il revient souvent, il ne doit jamais chanter
+            return M((hp(dec(S(pick(GRAIN[who], i), r * pick(VAR, i)), .09), 700), 0, 0), (bp(dec(S("cuir_1", 1.3 * pick(VAR, i + 2)), .06), 300, 2500), .035, -7))
         fifth = tone([(f * 1.5, g) for f, g in partials], .6, .7)
         octave = tone([(f * .5, g) for f, g in partials], .8, .8)
         early = fade(rev(grain)[-n(.07):], .02, .003)
@@ -643,7 +692,7 @@ def ready(who, ult):
 
 
 for who in READY:
-    add("pret_competence_" + who, -18, ready(who, False), 1)
+    add("pret_competence_" + who, -18, ready(who, False), 3)
     add("pret_ultime_" + who, -15, ready(who, True), 1)
 
 # --- S15 : quatre raretés qui montent, et la victoire sur un boss ------------------------------------------------------
@@ -741,7 +790,13 @@ def main():
             x = np.clip(x, -.89, .89)
         else:
             x = master(x, level)
-        sf.write(os.path.join(OUT, name + ".ogg"), x.astype(np.float32), SR, format="OGG", subtype="VORBIS")
+        path = os.path.join(OUT, name + ".ogg")
+        for _ in range(4):   # le codage dépasse la crête demandée : on relit, on baisse
+            sf.write(path, x.astype(np.float32), SR, format="OGG", subtype="VORBIS")
+            top = np.abs(sf.read(path)[0]).max()
+            if top <= 0.97:
+                break
+            x = x * 0.95 / top
         done += 1
     print("{} sons écrits dans {}".format(done, OUT))
 
