@@ -81,6 +81,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P42 | Les trois réglages de daltonisme, en arène, face à chaque zone de danger | couleurs changées et lisibles à 15 m | U78 |
 | P43 | Coop à deux : ultime d'un allié, repères d'un allié à 30 m | l'invité voit et entend l'ultime ; repères lisibles | E90, U75, U76 |
 | P44 | Tutoriel : écouter le décor | aucune ambiance de la Fonderie | S42 |
+| P45 | Vague pleine, après `setup_materials.py` : tuer et frapper des ennemis | quatre morts différentes, bascule et recul visibles, trois aspects par type, silhouettes intactes | R69, R70, R71 |
 
 ## Ensuite
 
