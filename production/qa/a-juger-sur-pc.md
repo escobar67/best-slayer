@@ -61,6 +61,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P34 | Nuit Néon à la Fonderie, puis Fissureur au milieu de l'arène | ciel et brume du château s'éteignent puis reviennent ; les dalles levées ont la pierre du sol | R36, R37 |
 | P35 | Tourner et foncer autour de l'autel, du Marchand et du coffre, avec des ennemis | le héros s'arrête net sans rester coincé, les ennemis passent | E45, E61 |
 | P36 | Tests `BestSlayer.PvP` complets, puis Ressac et Citadelle inversée près du Fanal | Fanal et héros adverse immobiles, monstres attirés ; flèches vues avant le coup | H60, U60 |
+| P37 | 60 ennemis, Tank au contact, coup final en foule, `stat unit` affiché | les deux côtés du cône du Tank se voient ; temps d'image noté ; aucune pierre ne change d'un coup | V63, V69, V71 |
 
 ## Rang 5 : tutoriel et entraînement
 

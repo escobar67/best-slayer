@@ -11,6 +11,8 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 13** : entrée du Débordement à l'accueil 7 (PR 535) ; effets
+  (PR 536) : foule 6, le reste 6,5. Fusions conseillées, V68 et V69 à reprendre ensuite. Rien vu en jeu.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 12** : Fonderie (PR 529), modèles (PR 530, puis abed6dbd) et
   PvP (PR 497) tenus, fusion conseillée ; effets (PR 531, 8379d02c) de 5,5 à 6,5, fusion conseillée.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 11** : autel 7, coffre 6,5, Marchand 6 (PR 530) ; forge 7,
