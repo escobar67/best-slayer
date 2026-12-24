@@ -5,6 +5,7 @@ struct FRelativeShim {}; enum class EUpdateTransformFlags : int32 { None };
 class USceneComponent : public UActorComponent
 {
 public:
+	TMulticastDelegate<void(USceneComponent*, EUpdateTransformFlags, ETeleportType)> TransformUpdated;
 	USceneComponent(const FObjectInitializer& = FObjectInitializer::Get()); static UClass* StaticClass(); TEnumAsByte<EComponentMobility::Type> Mobility; uint8 bHiddenInGame : 1; uint8 bShouldUpdatePhysicsVolume : 1;
 	void SetupAttachment(USceneComponent*, FName = NAME_None); bool AttachToComponent(USceneComponent*, const FAttachmentTransformRules&, FName = NAME_None); void DetachFromComponent(const FDetachmentTransformRules&); USceneComponent* GetAttachParent() const; const TArray<TObjectPtr<USceneComponent>>& GetAttachChildren() const; void GetChildrenComponents(bool, TArray<USceneComponent*>&) const; USceneComponent* GetAttachmentRoot() const; FName GetAttachSocketName() const;
 	void SetMobility(EComponentMobility::Type); void SetVisibility(bool, bool = false); bool IsVisible() const; bool GetVisibleFlag() const; void SetHiddenInGame(bool, bool = false); FVector GetRelativeLocation() const; FRotator GetRelativeRotation() const; FVector GetRelativeScale3D() const; FTransform GetRelativeTransform() const;

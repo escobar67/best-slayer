@@ -1,0 +1,18 @@
+{
+  "_nouveau": [
+    "attack.heat_bonus",
+    "attack.temper_bonus",
+    "attack.step_m",
+    "attack.finisher_step_m",
+    "dash_attack.invulnerable_ticks"
+  ],
+  "attack": {
+    "heat_bonus": 0.13,
+    "temper_bonus": 0.5,
+    "step_m": 0.5,
+    "finisher_step_m": 1.2
+  },
+  "dash_attack": {
+    "invulnerable_ticks": 4
+  }
+}

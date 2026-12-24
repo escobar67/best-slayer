@@ -11,6 +11,7 @@
 #include "HAL/PlatformMisc.h"
 #include "Hero/Control/BSHeroViewComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Loading/BSRunPreload.h"
 #include "Match/BSMatchFx.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Misc/CommandLine.h"
@@ -136,6 +137,9 @@ void ABSPvpGameMode::StartPlay()
 {
 	Super::StartPlay();
 	UWorld* World = GetWorld();
+	FBSPreloadRun Load;
+	Load.Arena = TEXT("debordement");
+	UBSRunPreload::Prepare(this, Load, bDirect); // au salon, tout arrive derrière les choix
 	if (!World || !PlaceArena())
 	{
 		bBroken = true;

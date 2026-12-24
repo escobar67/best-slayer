@@ -454,10 +454,11 @@ def main():
     bpy.context.collection.objects.link(eye)
     scene.camera = eye
     scene.render.engine = "CYCLES"
-    scene.cycles.samples = 48
+    draft = float(os.environ.get("BS_HUB_DRAFT", "1"))   # 0,5 : moitié de la taille, un quart des échantillons
+    scene.cycles.samples = max(8, int(48 * draft * draft))
     scene.cycles.transparent_max_bounces = 64   # flammes superposées
     scene.cycles.use_denoising = True
-    scene.render.resolution_x, scene.render.resolution_y = 1280, 720
+    scene.render.resolution_x, scene.render.resolution_y = int(1280 * draft), int(720 * draft)
     # Khronos PBR Neutral garde la teinte des feux, comme la courbe filmique d'Unreal ; AgX les tirait vers le saumon
     scene.view_settings.view_transform = "Khronos PBR Neutral"
     scene.view_settings.exposure = exposure

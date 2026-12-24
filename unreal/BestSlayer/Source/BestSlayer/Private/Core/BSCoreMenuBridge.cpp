@@ -40,6 +40,12 @@ namespace BSCoreMenuBridgeDetail
 		Link(M.NumberSize, G.NumberSize);
 		Link(M.Fov, G.Fov);
 		Link(M.bNativeResolution, G.bNativeResolution);
+		Link(M.RenderLines, G.RenderLines);
+		Link(M.bAdaptive, G.bAdaptive);
+		Link(M.bHardwareRays, G.bHardwareRays);
+		Link(M.Brightness, G.Brightness);
+		Link(M.WindowLines, G.WindowLines);
+		Link(M.Profile, G.Profile);
 		Link(M.bTemporalAA, G.bTemporalAA);
 		Link(M.bGlow, G.bGlow);
 		Link(M.bAmbientOcclusion, G.bAmbientOcclusion);

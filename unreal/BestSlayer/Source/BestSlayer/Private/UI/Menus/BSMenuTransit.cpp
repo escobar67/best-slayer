@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/PlatformTime.h"
+#include "Loading/BSRunPreload.h"
 #include "Misc/App.h"
 #include "MoviePlayer.h"
 #include "UI/Menus/BSMenuDataLoader.h"
@@ -141,6 +142,7 @@ void UBSMenuTransit::Begin(const FBSMenuLoadCard& Card, const FBSMenuTexts& Text
 bool UBSMenuTransit::Step(float DeltaTime)
 {
 	const double Now = FPlatformTime::Seconds();
+	State->Pass.Hold(UBSRunPreload::IsHolding(GetGameInstance()), UBSRunPreload::Share(GetGameInstance()));
 	if (bLoaded)
 	{
 		bLoaded = false;

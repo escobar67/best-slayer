@@ -10,6 +10,7 @@
 #include "EngineUtils.h"
 #include "HAL/PlatformMisc.h"
 #include "InputCoreTypes.h"
+#include "Loading/BSRunPreload.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchGameMode.h"
 #include "Match/BSMatchHeroRig.h"
@@ -541,6 +542,12 @@ void ABSMatchPilot::WriteReport(const FString& Outcome)
 		Root->SetNumberField(TEXT("ips_moyennes"), 1000.f / FMath::Max(MatchPilotMean(All), 0.01f));
 		Root->SetNumberField(TEXT("ms_99e_centile"), MatchPilotP99(All));
 		Root->SetNumberField(TEXT("images_au_dessus_16_6_ms"), All.FilterByPredicate([](float V) { return V > 16.7f; }).Num());
+	}
+	if (const UBSRunPreload* Preload = UBSRunPreload::Of(this))
+	{
+		Root->SetNumberField(TEXT("chargements_en_jeu"), Preload->GetStalls().Num());
+		Root->SetArrayField(TEXT("chargements_en_jeu_liste"), Names(Preload->GetStalls()));
+		Root->SetNumberField(TEXT("assets_precharges"), Preload->GetGate().Done);
 	}
 	Root->SetArrayField(TEXT("captures"), Names(Shots));
 

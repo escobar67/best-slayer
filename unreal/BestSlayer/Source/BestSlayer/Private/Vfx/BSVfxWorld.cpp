@@ -11,6 +11,7 @@
 #include "Components/DecalComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Enemies/Elites/BSEliteZone.h"
 #include "Core/BSSettingsSubsystem.h"
@@ -250,7 +251,7 @@ void ABSVfxWorld::BeginPlay()
 	BSFlatJsonLoader::LoadDataFile(TEXT("heroes/severe.json"), Src.Severe, LoadErrors);
 	BSFlatJsonLoader::LoadDataFile(TEXT("heroes/demain_9.json"), Src.Demain9, LoadErrors);
 	BSFlatJsonLoader::LoadDataFile(TEXT("heroes/breche.json"), Src.Breche, LoadErrors);
-	BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/vfx.json"), Src.Vfx, LoadErrors);
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/vfx.json")), Src.Vfx, LoadErrors);
 	BSVfxDanger::ReadPalette(Src.Feedback, Palette, LoadErrors);
 	LoadConfig(LoadErrors);
 	Readability.Load(Src.Feedback, LoadErrors);

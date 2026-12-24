@@ -7,13 +7,14 @@
 #include "Core/BSKeyboardLayout.h"
 #include "Core/BSSaveJson.h"
 #include "CoreGlobals.h"
-#include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/Texture2D.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "Hero/Control/BSHeroKeyWatch.h"
 #include "ImageCore.h"
 #include "ImageUtils.h"
 #include "InputCoreTypes.h"
+#include "Loading/BSRunPreload.h"
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
 #include "UI/Menus/BSMenuHub.h"
@@ -92,7 +93,18 @@ namespace BSMenuTexturesDetail
 {
 	FString FileOf(const FString& Path)
 	{
-		return FPaths::ConvertRelativePathToFull(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), Path));
+		return BSGamePaths::UiImage(Path);
+	}
+
+	const TCHAR* const SmallTag = TEXT("@petit");
+
+	/** Version réduite pour les petites cases ; faux si l'image est déjà petite. Marche hors du fil de jeu. */
+	bool Reduce(const FImage& Big, FImage& OutSmall)
+	{
+		constexpr int32 Px = UBSMenuTextures::SmallPx;
+		if (Big.SizeX <= Px || Big.SizeY <= 0) { return false; }
+		Big.ResizeTo(OutSmall, Px, FMath::Max(Px * Big.SizeY / Big.SizeX, 1), ERawImageFormat::BGRA8, EGammaSpace::sRGB);
+		return true;
 	}
 }
 
@@ -126,44 +138,67 @@ const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
 		return nullptr; // écran de chargement : ses images ont été lues avant
 	}
 	const FString Full = BSMenuTexturesDetail::FileOf(Path);
+	UBSRunPreload::NoteStall(this, Path);
 	return Keep(Path, !Path.IsEmpty() && FPaths::FileExists(Full) ? FImageUtils::ImportFileAsTexture2D(Full) : nullptr, Full);
 }
 
 void UBSMenuTextures::LoadAhead(const FString& Path)
 {
-	const FString Full = BSMenuTexturesDetail::FileOf(Path);
-	if (Brushes.Contains(Path) || OnTheWay.Contains(Path) || Path.IsEmpty() || !FPaths::FileExists(Full))
+	if (Path.IsEmpty() || Brushes.Contains(Path) || OnTheWay.Contains(Path) || Ahead.Contains(Path)) { return; }
+	Ahead.Add(Path);
+	PumpAhead();
+}
+
+void UBSMenuTextures::LoadAhead(const TArray<FString>& Paths)
+{
+	for (const FString& Path : Paths) { LoadAhead(Path); }
+}
+
+void UBSMenuTextures::PumpAhead()
+{
+	while (Ahead.Num() > 0 && OnTheWay.Num() < AheadAtOnce)
 	{
-		return;
-	}
-	OnTheWay.Add(Path);
-	// Le module se charge sur le fil de jeu ; la lecture et le décodage n'y touchent plus
-	FModuleManager::LoadModuleChecked<IModuleInterface>(TEXT("ImageWrapper"));
-	const TWeakObjectPtr<UBSMenuTextures> Weak(this);
-	AsyncTask(ENamedThreads::AnyBackgroundThreadNormalTask, [Weak, Path, Full]()
-	{
-		const TSharedPtr<FImage> Pixels = MakeShared<FImage>();
-		const bool bRead = FImageUtils::LoadImage(*Full, *Pixels);
-		AsyncTask(ENamedThreads::GameThread, [Weak, Path, Full, Pixels, bRead]()
+		const FString Path = Ahead[0];
+		Ahead.RemoveAt(0);
+		const FString Full = BSMenuTexturesDetail::FileOf(Path);
+		if (Brushes.Contains(Path) || !FPaths::FileExists(Full)) { continue; }
+		OnTheWay.Add(Path);
+		// Le module se charge sur le fil de jeu ; la lecture et le décodage n'y touchent plus
+		FModuleManager::LoadModuleChecked<IModuleInterface>(TEXT("ImageWrapper"));
+		const TWeakObjectPtr<UBSMenuTextures> Weak(this);
+		AsyncTask(ENamedThreads::AnyBackgroundThreadNormalTask, [Weak, Path, Full]()
 		{
-			UBSMenuTextures* Self = Weak.Get();
-			if (Self == nullptr)
+			const TSharedPtr<FImage> Pixels = MakeShared<FImage>();
+			const TSharedPtr<FImage> Reduced = MakeShared<FImage>();
+			const bool bRead = FImageUtils::LoadImage(*Full, *Pixels);
+			const bool bReduced = bRead && BSMenuTexturesDetail::Reduce(*Pixels, *Reduced);
+			AsyncTask(ENamedThreads::GameThread, [Weak, Path, Full, Pixels, Reduced, bRead, bReduced]()
 			{
-				return;
-			}
-			Self->OnTheWay.Remove(Path);
-			// L'écran a pu s'ouvrir avant et la lire lui-même
-			if (bRead && !Self->Brushes.Contains(Path))
-			{
-				if (UTexture2D* Texture = FImageUtils::CreateTexture2DFromImage(*Pixels)) { Self->Keep(Path, Texture, Full); }
-			}
+				UBSMenuTextures* Self = Weak.Get();
+				if (Self == nullptr)
+				{
+					return;
+				}
+				Self->OnTheWay.Remove(Path);
+				// L'écran a pu s'ouvrir avant et la lire lui-même
+				if (bRead && !Self->Brushes.Contains(Path))
+				{
+					if (UTexture2D* Texture = FImageUtils::CreateTexture2DFromImage(*Pixels)) { Self->Keep(Path, Texture, Full); }
+				}
+				const FString Small = Path + BSMenuTexturesDetail::SmallTag;
+				if (bReduced && !Self->Brushes.Contains(Small))
+				{
+					if (UTexture2D* Texture = FImageUtils::CreateTexture2DFromImage(*Reduced)) { Self->Keep(Small, Texture, Full); }
+				}
+				Self->PumpAhead();
+			});
 		});
-	});
+	}
 }
 
 const FSlateBrush* UBSMenuTextures::FindSmall(const FString& Path)
 {
-	const FString Name = Path + TEXT("@petit");
+	const FString Name = Path + BSMenuTexturesDetail::SmallTag;
 	if (const TSharedPtr<FSlateBrush>* Known = Brushes.Find(Name))
 	{
 		return Known->Get();
@@ -173,15 +208,15 @@ const FSlateBrush* UBSMenuTextures::FindSmall(const FString& Path)
 		return Find(Path); // écran de chargement : l'image entière est déjà là, la réduite peut-être pas
 	}
 	const FString Full = BSMenuTexturesDetail::FileOf(Path);
+	UBSRunPreload::NoteStall(this, Name);
 	FImage Big;
-	if (!FImageUtils::LoadImage(*Full, Big) || Big.SizeX <= SmallPx || Big.SizeY <= 0)
+	FImage Small;
+	if (!FImageUtils::LoadImage(*Full, Big) || !BSMenuTexturesDetail::Reduce(Big, Small))
 	{
 		const FSlateBrush* Same = Find(Path);
 		Brushes.Add(Name, Brushes.FindRef(Path)); // ne relit pas le fichier à chaque image
 		return Same;
 	}
-	FImage Small;
-	Big.ResizeTo(Small, SmallPx, FMath::Max(SmallPx * Big.SizeY / Big.SizeX, 1), ERawImageFormat::BGRA8, EGammaSpace::sRGB);
 	return Keep(Name, FImageUtils::CreateTexture2DFromImage(Small), Full);
 }
 
@@ -218,6 +253,7 @@ void UBSMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		BackT = BackT + Dt < BSMenuOnline::BackS ? BackT + Dt : -1.f;
 	}
+	if (NoteT >= 0.f) { NoteT = NoteT + Dt < BSMenuOnline::NoteS ? NoteT + Dt : -1.f; }
 	if (!Screen.IsValid())
 	{
 		// Un écran ouvert fige le hub : consigne, fenêtre d'enchaînement et mesure reprennent où elles en étaient
@@ -253,6 +289,7 @@ int32 UBSMenuWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Allott
 		Screen->Paint(Canvas);
 	}
 	BSMenuOnline::PaintBack(Canvas, BackT, bBackStill);
+	if (BackT < 0.f) { BSMenuOnline::PaintNote(Canvas, NoteT, Note, bBackStill); }
 	return Canvas.LastLayer();
 }
 

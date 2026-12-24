@@ -9,6 +9,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Engine/GameInstance.h"
@@ -149,7 +150,7 @@ bool ABSPracticeStage::Begin(ABSTrainingController& InPlayer)
 	Num(TEXT("intro.flash_alpha"), Show.IntroFlash);
 	Num(TEXT("phase.flash_alpha"), Show.PhaseFlash);
 	Num(TEXT("death.flash_alpha"), Show.DeathFlash);
-	BSFlatJsonLoader::LoadFile(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), TEXT("cards"), TEXT("card_art.json")), CardArt, Errors); // sans elle : emblème commun
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), CardArt, Errors); // sans elle : emblème commun
 	OnSettings();
 	InPlayer.SetOverlay(Overlay);
 	return true;

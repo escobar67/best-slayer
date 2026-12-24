@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Hero/Common/BSHeroReflexEvents.h"
 #include "Combat/BSEnemyHit.h"
 #include "Combat/BSFeedbackModels.h"
 #include "Combat/BSHeroCombatComponent.h"
@@ -186,6 +187,11 @@ public:
 
 	// --- Entrées ---
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void PressAttack() { bPendingAttack = true; }
+	/** Place devant pour le pas imposé (m, négative sans cible), mesurée ici : l'invité l'envoie dans sa trame. */
+	float AskStepRoom(bool bPressed) const { return bPressed || Kit.WantsSwingAim() ? StepRoomMeters(false) : -1.f; }
+	/** Héros tenu par le réseau : la place vient de la trame de son joueur ; ce poste la réduit encore, il ne l'agrandit pas. */
+	void GiveStepRoom(float RoomM) { bStepGiven = true; GivenStepRoom = RoomM; }
+	void ForgetStepRoom() { bStepGiven = false; }
 	/** Clic tenu (Mur d'acier) : vrai tant que le bouton d'attaque est enfoncé. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void SetAttackHeld(bool bHeld) { bAttackHeldInput = bHeld; }
 	/** Fin de partie : plus rien ne part, ni appui en attente, ni coup, ni ultime. */
@@ -271,6 +277,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheHurtBP OnHeroHurtBP;
 	/** Gel, secousse et kick réellement demandés par un coup porté (la manette vibre de la même force). */
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnHitFeedbackBP OnHitFeedbackBP;
+	/** Appui gardé rendu, clic juste, Trempe, chaleur perdue : son et étincelles (BSHeroReflex.h). */
+	FBSOnHeroReflex OnHeroReflex;
+	/** Crans de chaleur de la Frappe au rebond (0 à HeatMax). */
+	int32 GetReboundHeat() const { return Kit.GetBody().Reflex.GetHeat(); }
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheDiedBP OnHeroDiedBP;
 	/** Un modificateur a pris une part du coup. OnHeroHurtBP suit, avec Taken = 0 si tout est absorbé. */
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheHitAbsorbedBP OnHeroHitAbsorbedBP;
@@ -342,6 +352,7 @@ private:
 		FVector ShakeDir = FVector::ZeroVector;
 		bool bShake = false;
 		bool bReleased = false;
+		double FrozenAt = 0.0;
 		FVector GapAtRelease = FVector::ZeroVector;
 		double ReleasedAt = 0.0;
 	};
@@ -372,6 +383,10 @@ private:
 	AActor* ActorOf(uint64 Id) const;
 	FVector FeetMeters() const;
 	float AssistedAimYaw() const;
+	/** Place libre pour le pas d'attaque (m), murs, vide et zones compris ; négative = pas de cible. bGiven : celle de la trame, si le réseau tient ce héros. */
+	float StepRoomMeters(bool bGiven) const;
+	bool bStepGiven = false;
+	float GivenStepRoom = -1.f;
 	double NowSeconds() const;
 	void ApplyFeedback(const FBSHitFeedback& Fb, const TArray<TWeakObjectPtr<AActor>>& HitActors);
 	void StartHitstop(int32 Ms, const TArray<TWeakObjectPtr<AActor>>& Targets);
@@ -421,6 +436,7 @@ private:
 	FBSBrechePresentationTick PresentationTick;
 	/** Avance de la simulation (m) entre deux sous-ticks d'une même image : le moteur n'a pas encore bougé la capsule. */
 	FVector SubTickOffset = FVector::ZeroVector;
+	FBSImpactTuning Impact;
 	float DashFov = 0.f;
 	bool bBlinkHidden = false;
 	/** Direction du corps à prendre net (coup, Poussée), au lieu de la face lissée. */

@@ -276,11 +276,16 @@ void FBSFantassinKit::Act(const FBSCombatTickInput& In, bool bSkillPressed, bool
 	{
 		return;
 	}
-	if (bSkillPressed && !Combat.IsStaggered())
+	FBSHeroReflex& Reflex = Combat.GetReflex();
+	const bool bHurt = Combat.IsStaggered();
+	const EBSPressAnswer SkillAnswer = bHurt ? EBSPressAnswer::Wait : HasBladeOut() ? EBSPressAnswer::Now : Reflex.Within(CooldownTicks);
+	if (Reflex.Take(EBSHeroAction::Skill, bSkillPressed, SkillAnswer) && !bHurt)
 	{
 		UseSkill(In, Combat, World);
 	}
-	if (bUltimatePressed && !Combat.IsStaggered())
+	const EBSPressAnswer UltAnswer = !Gauge.IsFull() || Combat.IsUltimateWindingUp() ? EBSPressAnswer::Never
+		: bHurt ? EBSPressAnswer::Wait : EBSPressAnswer::Now;
+	if (Reflex.Take(EBSHeroAction::Ultimate, bUltimatePressed, UltAnswer) && !bHurt)
 	{
 		UseUltimate(In, Combat);
 	}

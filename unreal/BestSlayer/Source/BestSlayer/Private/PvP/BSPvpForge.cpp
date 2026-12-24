@@ -1,6 +1,7 @@
 #include "PvP/BSPvpForge.h"
 
 #include "BestSlayer.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/World.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hub/BSForgeSubsystem.h"
@@ -14,7 +15,7 @@ void FBSPvpForge::Open(UWorld& World, int32 InLocalSlot)
 	Progress = World.GetSubsystem<UBSProgressionSubsystem>();
 	FBSFlatJson Json;
 	TArray<FString> Errors;
-	BSFlatJsonLoader::LoadFile(FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/pvp_forge.json")), Json, Errors);
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/pvp_forge.json")), Json, Errors);
 	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Error, TEXT("PvP, forge : %s"), *Error); }
 	Cfg = FBSPvpForgeConfig::Load(Json);
 }
