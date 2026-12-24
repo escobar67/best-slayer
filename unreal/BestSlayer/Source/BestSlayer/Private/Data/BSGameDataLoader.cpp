@@ -450,6 +450,9 @@ bool FBSGameDataLoader::ParseBossCommon(const TSharedPtr<FJsonObject>& BossesJso
 		}
 	}
 	ReadNumberMap(GetJsonObject(BossesJson, TEXT("phase_change"), Where, OutErrors), Out.PhaseChange);
+	const TSharedPtr<FJsonObject> Coop = GetJsonObject(BossesJson, TEXT("coop"), Where, OutErrors);
+	ReadNumber(Coop, TEXT("health_per_extra_hero"), Out.CoopHealthPerHero, Where + TEXT(" > coop"), OutErrors);
+	ReadNumber(Coop, TEXT("stagger_per_extra_hero"), Out.CoopStaggerPerHero, Where + TEXT(" > coop"), OutErrors);
 	return OutErrors.Num() == ErrorsBefore;
 }
 

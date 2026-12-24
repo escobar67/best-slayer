@@ -1,0 +1,12 @@
+// Faux en-tête Unreal (vérification au cloud) : voir README.md
+#pragma once
+#include "CoreMinimal.h"
+#include "IPAddress.h"
+#include "Sockets.h"
+#define PLATFORM_SOCKETSUBSYSTEM FName(TEXT("WINDOWS"))
+enum ESocketErrors { SE_NO_ERROR, SE_EWOULDBLOCK, SE_ECONNRESET, SE_EADDRINUSE, SE_ENOTCONN, SE_UDP_ERR_PORT_UNREACH, SE_HOST_NOT_FOUND, SE_GET_LAST_ERROR_CODE };
+enum class EAddressInfoFlags : uint32 { Default = 0, NoResolveHost = 1, NoResolveService = 2, OnlyUsableAddresses = 4, BindableAddress = 8, AllResults = 0x20 }; inline EAddressInfoFlags operator|(EAddressInfoFlags A, EAddressInfoFlags B) { return static_cast<EAddressInfoFlags>(static_cast<uint32>(A) | static_cast<uint32>(B)); }
+enum class ESocketProtocolFamily : uint8 { None, IPv4, IPv6 };
+struct FAddressInfoResultData { TSharedRef<FInternetAddr> Address; uint64 AddressLen; ESocketProtocolFamily AddressProtocol; FName AddressProtocolName; ESocketType SocketConfiguration; }; struct FAddressInfoResult { FAddressInfoResult(const TCHAR* = nullptr, const TCHAR* = nullptr); ESocketErrors ReturnCode; FString QueryHostName, QueryServiceName, CanonicalNameResult; TArray<FAddressInfoResultData> Results; };
+typedef TFunction<void(FAddressInfoResult)> FAsyncGetAddressInfoCallback; namespace FNetworkProtocolTypes { extern const FName IPv4; extern const FName IPv6; }
+class ISocketSubsystem { public: static ISocketSubsystem* Get(const FName& SubsystemName = NAME_None); FSocket* CreateSocket(const FName& SocketType, const FString& SocketDescription, bool bForceUDP = false); virtual FSocket* CreateSocket(const FName& SocketType, const FString& SocketDescription, const FName& ProtocolName) = 0; virtual void DestroySocket(FSocket* Socket) = 0; virtual void GetAddressInfoAsync(FAsyncGetAddressInfoCallback Callback, const TCHAR* HostName, const TCHAR* ServiceName = nullptr, EAddressInfoFlags QueryFlags = EAddressInfoFlags::Default, const FName ProtocolTypeName = NAME_None, ESocketType SocketType = ESocketType::SOCKTYPE_Unknown); virtual ESocketErrors GetLastErrorCode() = 0; virtual TSharedRef<FInternetAddr> CreateInternetAddr() = 0; virtual TSharedRef<FInternetAddr> CreateInternetAddr(const FName ProtocolType) = 0; virtual TSharedPtr<FInternetAddr> GetAddressFromString(const FString& InAddress) = 0; virtual bool GetLocalAdapterAddresses(TArray<TSharedPtr<FInternetAddr>>& OutAddresses) = 0; virtual const TCHAR* GetSocketError(ESocketErrors Code = SE_GET_LAST_ERROR_CODE) = 0; };

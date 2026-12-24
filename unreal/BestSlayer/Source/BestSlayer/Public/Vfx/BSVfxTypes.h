@@ -24,11 +24,37 @@ namespace BSVfxMath
 	BESTSLAYER_API FLinearColor WithAlpha(const FLinearColor& C, float A);
 	/** Direction à plat, unitaire ; Fallback si Dir est vertical ou nul. */
 	BESTSLAYER_API FVector Flat(const FVector& Dir, const FVector& Fallback = FVector(1, 0, 0));
+	/** Distance à plat (cm) d'un point à un cône posé en Feet, tourné vers Fwd ; 0 dedans. HalfDeg 180 : disque. */
+	BESTSLAYER_API float ConeGap(const FVector& Feet, const FVector& Fwd, float ReachCm, float HalfDeg, const FVector& Point);
 	/** Dir tournée de Deg degrés autour de la verticale. */
 	BESTSLAYER_API FVector Yaw(const FVector& Dir, float Deg);
 	/** Deux axes unitaires perpendiculaires à Axis (unitaire). */
 	BESTSLAYER_API void Basis(const FVector& Axis, FVector& OutU, FVector& OutV);
 }
+
+/** Coup d'un ennemi qui vient de tomber : pendant une demi-seconde, la lumière des coups du héros cède la place autour de lui. */
+struct BESTSLAYER_API FBSVfxFoeBlow
+{
+	static constexpr float LifeS = 0.65f;
+	FVector At = FVector::ZeroVector;
+	float ReachCm = 0.f;
+	float Age = 0.f;
+	/** Part de lumière laissée au héros en P : 1 loin, 0,3 au cœur du coup. */
+	static float Left(const TArray<FBSVfxFoeBlow>& Blows, const FVector& P);
+};
+
+/** Lumière partagée par les impacts tombés presque ensemble au même endroit : le premier est entier, les suivants baissent. */
+struct BESTSLAYER_API FBSVfxShare
+{
+	/** Part du coup posé en At ; le compte pour les suivants. */
+	float Take(const FVector& At);
+	void Step(float Dt);
+	void Reset() { Recent.Reset(); }
+
+private:
+	struct FMark { FVector At = FVector::ZeroVector; float Age = 0.f; };
+	TArray<FMark> Recent;
+};
 
 /** Dégradé d'une énergie : cœur (le plus chaud), corps, bord. */
 struct BESTSLAYER_API FBSVfxRamp

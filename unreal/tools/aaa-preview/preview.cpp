@@ -296,8 +296,8 @@ namespace
 					const Hlsl::float2 UV(U, Vv);
 					const Hlsl::float3 Size(Z.HalfAlong * 0.01f, Z.HalfAcross * 0.01f, Z.InnerCm * 0.01f), Where = F3(P);
 					const float Seed = (Z.Seed % 1000) / 1000.f, Pulse = Z.Release > 0 || Z.bPersistent ? 0.f : BSAaaZone::Pulse(Z.Progress, TimeS), Pattern = (float)BSAaaZone::PatternOf(Z.Color);
-					const float Op = Hlsl::ZONE_COVER(Where, UV, Size, TimeS, Z.Progress, Seed, (float)Z.Shape, Pad * 0.01f, Pattern, Z.Release, Pulse, Z.Flash);
-					const Px Light = Of(Hlsl::ZONE_LIGHT(Where, UV, Size, TimeS, Z.Progress, Seed, (float)Z.Shape, Pad * 0.01f, Pattern, Z.Release, Pulse, Z.Flash, F3(Z.Color), 6.f));
+					const float Op = Hlsl::ZONE_COVER(Where, UV, Size, TimeS, Z.Progress, Seed, (float)Z.Shape, Pad * 0.01f, Pattern, Z.Release, Pulse, Z.Flash, 1.f);
+					const Px Light = Of(Hlsl::ZONE_LIGHT(Where, UV, Size, TimeS, Z.Progress, Seed, (float)Z.Shape, Pad * 0.01f, Pattern, Z.Release, Pulse, Z.Flash, 1.f, F3(Z.Color), 6.f));
 					Base = Mix(Base, Px{Z.Color.R * .05f, Z.Color.G * .05f, Z.Color.B * .05f}, Op);
 					Em = Em * (1 - Op) + Light * Op;
 				}
@@ -327,6 +327,7 @@ namespace
 		DrawMesh(Dust, 1);
 		TArray<FBSAaaQuads> Flips;
 		const FVector Feet(0, 0, 0);
+		S.Flip.FoeBlows = S.Sim.GetFoeBlows();
 		S.Flip.Build(View, S.bHero ? &Feet : nullptr, Flips);
 		for (int Pass = 0; Pass < 2; ++Pass)
 		{
@@ -472,6 +473,7 @@ int main(int Argc, char** Argv)
 		std::vector<float> Times;
 		std::function<void(FScene&, float)> Each;
 		FVector Eye = FVector(-560, 60, 330), Aim = FVector(250, 0, 90);
+		float HalfFov = 40.f; // 51 : la caméra du jeu
 	};
 	const FVector HighEye(-760, 120, 620), HighAim(400, 0, 0);
 	const FVector HitEye(-330, 300, 260), HitAim(215, 10, 105); // de trois quarts : le héros ne cache pas le coup
@@ -589,6 +591,38 @@ int main(int Argc, char** Argv)
 			}
 			if (std::fabs(T - .64f) <= Dt * .5f) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Metal, Spots[0] + FVector(0, 0, 95), 1.9f, Teal, 3); S.Flip.Play(TEXT("death"), Spots[0] + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Metal, Teal), 1.f, 1.05f); }
 			S.Zones.clear(); S.Zones.push_back(Zone(0, FVector(420, 60, 0), 260, 260, 0, Red, std::min(T / .95f, 1.f), 0, 37)); }},
+		{"foule_coup_du_tank", {.36f, .42f, .5f, .7f}, [&](FScene& S, float T) {
+			// V69 : quatorze ennemis, trois héros, un boss, quatre annonces, cinq objets, deux morts ; le Tank frappe à 0,3 s sous le coup final
+			S.Sim.SetBladeCalm(1.f);
+			static const FVector Spots[14] = {{250, 20, 0}, {200, -130, 0}, {230, 180, 0}, {380, -60, 0}, {410, 150, 0}, {430, -230, 0}, {620, 30, 0}, {650, -180, 0}, {680, 250, 0}, {860, 60, 0}, {900, -330, 0}, {760, 420, 0}, {1050, 200, 0}, {1080, -120, 0}};
+			S.Actors = [&, T] {
+				for (int I = 0; I < 14; ++I) { if ((I == 1 || I == 2) && T > .34f) { continue; } Body(Spots[I], I == 0 ? FProfile{{0, 0}, {60, 2}, {70, 80}, {85, 150}, {60, 190}, {25, 195}, {28, 225}, {0, 235}} : EnemyShape, I % 3 == 0 ? Steel : I % 3 == 1 ? Flesh : FLinearColor(.12f, .12f, .11f)); }
+				Body(FVector(150, 330, 0), HeroShape, FLinearColor(.12f, .1f, .13f)); Body(FVector(120, -330, 0), HeroShape, FLinearColor(.1f, .1f, .13f)); Body(FVector(1500, 0, 0), BigShape, Steel); };
+			const auto At = [&](float When) { return std::fabs(T - When) <= Dt * .5f; };
+			if (At(.3f))
+			{
+				BSVfxRecipes::TankSlam(S.Sim, C, Spots[0], FVector(-1, 0, 0), 260.f, 40.f);
+				BSVfxRecipes::SevereWave(S.Sim, C, FVector(150, 330, 0), FVector(.8, -.6, 0), 600.f, 35.f, .3f, false);
+			}
+			if (At(.33f))
+			{
+				BSAaaRecipes::SwordArc(S.Sim, C, Up * 110, Fw, 340, 80, 1, -20, true, Teal);
+				for (int I = 0; I < 5; ++I)
+				{
+					const FVector Hit = Spots[I] + FVector(-35, 0, 110);
+					S.Flip.Play(FBSAaaFlipConfig::HitEffect(false, I == 1, true, false), Hit, Fw, Teal, 1.f, I > 0 ? .55f : 1.f);
+					BSAaaRecipes::Struck(S.Sim, C, I % 3 == 0 ? BSAaaRecipes::EMatter::Metal : I % 3 == 1 ? BSAaaRecipes::EMatter::Flesh : BSAaaRecipes::EMatter::Stone, I == 1 ? BSAaaRecipes::EWeight::Crit : BSAaaRecipes::EWeight::Finisher, Hit, Fw, Teal, I);
+				}
+				for (int I = 1; I < 3; ++I) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Metal, Spots[I] + FVector(0, 0, 95), 1.9f, Teal, 3 + I); S.Flip.Play(TEXT("death"), Spots[I] + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Metal, Teal), 1.f, 1.05f); }
+				const auto Look = [&](const TCHAR* Effect) { return BSVfxMath::HexToLinear(C.Items.Json.TextOr(FString(TEXT("look.")) + Effect + TEXT(".color"), FString()), Steel); };
+				BSVfxRecipes::ItemBurst(S.Sim, C, Spots[1], 300.f, Look(TEXT("kill_burst"))); BSVfxRecipes::ItemBurst(S.Sim, C, Spots[2], 300.f, Look(TEXT("finisher_blast")), .5f);
+				BSVfxRecipes::ItemStar(S.Sim, C, Spots[3], 320.f, Look(TEXT("skill_nova"))); BSVfxRecipes::ItemCross(S.Sim, C, Spots[4], 260.f, Look(TEXT("kill_shards"))); BSVfxRecipes::ItemWhirl(S.Sim, C, FVector(0, 0, 0), 300.f, Look(TEXT("whirl_cleave")));
+			}
+			S.Zones.clear();
+			const float K = std::min(T / .9f, 1.f);
+			S.Zones.push_back(Zone(0, FVector(700, -60, 0), 260, 260, 0, Red, K, 0, 37)); S.Zones.push_back(Zone(0, FVector(480, 420, 0), 220, 220, 0, FLinearColor(1.f, .3f, .02f), K, 0, 41));
+			S.Zones.push_back(Zone(0, FVector(520, -420, 0), 220, 220, 0, FLinearColor(.1f, .45f, 1.f), K, 0, 43)); S.Zones.push_back(Zone(0, FVector(1050, 300, 0), 240, 240, 0, Green, K, 0, 47)); },
+			FVector(-390, 110, 250), FVector(300, 110, 90), 51.f},
 		{"mort_ennemi", {.04f, .12f, .25f, .45f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Flesh, Foe + FVector(0, 0, 95), 1.9f, Teal, 3, FVector(.75, .65, 0)); S.Flip.Play(TEXT("death"), Foe + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Flesh, Teal), 1.f, 1.05f); } }, HitEye, HitAim},
 		{"explosion_petard", {.04f, .12f, .25f, .5f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { const FVector At(420, 0, 60); BSVfxRecipes::PetardExplosion(S.Sim, C, At, 0.f, 250.f); S.Flip.Play(TEXT("explosion"), At, Up, FlipCfg.ExplosionColor, 1.f, 250.f / FlipCfg.ExplosionRef); S.Air.Play(TEXT("petard"), At, 250.f, C.Stone); } }},
 		{"elements_feu_foudre_faille", {.03f, .08f, .16f, .3f}, [&](FScene& S, float T) {
@@ -658,7 +692,7 @@ int main(int Argc, char** Argv)
 		S.Laser.Config = BeamCfg;
 		S.Air = AirCfg;
 		View = FBSAaaView::LookAt(Sh.Eye, Sh.Aim);
-		Focal = (W * 0.5f) / std::tan(40.f * Pi / 180.f);
+		Focal = (W * 0.5f) / std::tan(Sh.HalfFov * Pi / 180.f);
 		size_t Next = 0;
 		for (int I = 1; Next < Sh.Times.size(); ++I)
 		{

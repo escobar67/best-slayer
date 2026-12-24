@@ -4,6 +4,7 @@
 
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Combat/BSHeroCombat.h"
 #include "Combat/BSHeroCombatComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -24,6 +25,7 @@
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Net/BSNetBossStrikes.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Misc/Paths.h"
 #include "Presentation/BSPresentationData.h"
@@ -541,6 +543,7 @@ void ABSVfxWorld::Felt(const FVector& At, float Trauma, float KickM, bool bBossF
 
 void ABSVfxWorld::BossFeel(const ABSBossBase* Boss, FName Feel, const FVector& At)
 {
+	const BSNetBossStrikes::FTell Tell(BSNetBossStrikes::FStrike{Boss, EBSNetStrike::Feel, Feel, At}); // coop : l'invité rejoue ce coup
 	// Ressenti du choc (`boss_impact_fx.gd > _feel`) : son de l'attaque, sinon celui de la signature ("" = silence voulu),
 	// puis secousse et recul du héros selon la distance
 	ABSVfxWorld* W = Boss ? Find(Boss) : nullptr;
@@ -561,6 +564,7 @@ void ABSVfxWorld::BossFeel(const ABSBossBase* Boss, FName Feel, const FVector& A
 
 void ABSVfxWorld::BossImpact(const ABSBossBase* Boss, FName Feel, const FVector& Center, float RadiusCm)
 {
+	const BSNetBossStrikes::FTell Tell(BSNetBossStrikes::FStrike{Boss, EBSNetStrike::Impact, Feel, Center, RadiusCm}); // coop : l'invité rejoue ce coup
 	ABSVfxWorld* W = Find(Boss);
 	if (!W || RadiusCm <= 0.f)
 	{
@@ -597,6 +601,7 @@ void ABSVfxWorld::ShockwaveEnd(const ABSBossBase* Boss, int32 WaveId)
 
 void ABSVfxWorld::Furnace(const ABSBossBase* Boss, const TArray<FVector>& LaneDirs, float StartCm, float LengthCm, float WidthCm, float FlowS)
 {
+	const BSNetBossStrikes::FTell Tell(BSNetBossStrikes::FStrike{Boss, EBSNetStrike::Furnace, NAME_None, FVector::ZeroVector, StartCm, LengthCm, WidthCm, FlowS, LaneDirs}); // coop : l'invité rejoue ce coup
 	ABSVfxWorld* W = Find(Boss);
 	if (!W)
 	{
@@ -615,6 +620,7 @@ void ABSVfxWorld::Furnace(const ABSBossBase* Boss, const TArray<FVector>& LaneDi
 
 void ABSVfxWorld::FurnaceEnd(const ABSBossBase* Boss)
 {
+	const BSNetBossStrikes::FTell Tell(BSNetBossStrikes::FStrike{Boss, EBSNetStrike::FurnaceEnd}); // coop : l'invité rejoue ce coup
 	if (ABSVfxWorld* W = Find(Boss))
 	{
 		for (int32 I = 0; I < W->FurnaceLanes; ++I)
@@ -627,6 +633,7 @@ void ABSVfxWorld::FurnaceEnd(const ABSBossBase* Boss)
 
 void ABSVfxWorld::RamStart(const ABSBossBase* Boss, const FVector& Direction)
 {
+	const BSNetBossStrikes::FTell Tell(BSNetBossStrikes::FStrike{Boss, EBSNetStrike::RamStart, NAME_None, FVector::ZeroVector, 0.f, 0.f, 0.f, 0.f, {Direction}}); // coop : l'invité rejoue ce coup
 	if (ABSVfxWorld* W = Find(Boss))
 	{
 		const FVector Ground = W->FloorUnder(Boss->GetActorLocation());
@@ -637,6 +644,7 @@ void ABSVfxWorld::RamStart(const ABSBossBase* Boss, const FVector& Direction)
 
 void ABSVfxWorld::RamCrash(const ABSBossBase* Boss, const FVector& WallPoint, const FVector& Normal)
 {
+	const BSNetBossStrikes::FTell Tell(BSNetBossStrikes::FStrike{Boss, EBSNetStrike::RamCrash, NAME_None, WallPoint, 0.f, 0.f, 0.f, 0.f, {Normal}}); // coop : l'invité rejoue ce coup
 	if (ABSVfxWorld* W = Find(Boss))
 	{
 		const FVector Ground = W->FloorUnder(Boss->GetActorLocation());
@@ -648,6 +656,7 @@ void ABSVfxWorld::RamCrash(const ABSBossBase* Boss, const FVector& WallPoint, co
 
 void ABSVfxWorld::PressSlam(const ABSBossBase* Boss, const FVector& From, const FVector& Direction, float LengthCm, float WidthCm)
 {
+	const BSNetBossStrikes::FTell Tell(BSNetBossStrikes::FStrike{Boss, EBSNetStrike::Press, NAME_None, From, LengthCm, WidthCm, 0.f, 0.f, {Direction}}); // coop : l'invité rejoue ce coup
 	if (ABSVfxWorld* W = Find(Boss))
 	{
 		const FVector Ground = W->FloorUnder(From);

@@ -49,6 +49,11 @@ void FBSForgeSession::NoteItem(const FBSItemDef& Item)
 	Items.Add(Item, Elsewhere, true);
 }
 
+void FBSForgeSession::NoteAll(const TArray<FBSItemDef>& Picked)
+{
+	for (; Noted < Picked.Num(); ++Noted) { NoteItem(Picked[Noted]); }
+}
+
 void FBSForgeSession::Reattach(FBSHeroStats& Stats)
 {
 	for (const FString& Id : Items.Transformations())
@@ -251,6 +256,32 @@ FBSForgeAnswer FBSForgeSession::Enchant(const FString& ItemId, const FString& En
 	Out.bOk = Out.Reason == EBSForgeRefusal::None;
 	if (Out.bOk) { Out.Paid = Rules.Cost; }
 	Out.Text = Out.bOk ? Data.Texts.Get(TEXT("forge.enchanted")) : RefusalOf(Out.Reason, Rules.Cost);
+	return Out;
+}
+
+FBSForgeAnswer FBSForgeSession::Ask(const FString& Request, const FBSForgeAccess& Access, FBSHeroStats& Stats, const FBSWallet& Purse)
+{
+	int32 Cut = 0;
+	while (Cut < Request.Len() && !(Request.Mid(Cut, 1) == TEXT("|"))) { ++Cut; }
+	return Cut < Request.Len() ? Enchant(Request.Mid(0, Cut), Request.Mid(Cut + 1, Request.Len() - Cut - 1), Access, Stats, Purse)
+		: Buy(Request, Access, Stats, Purse);
+}
+
+FBSForgeAnswer FBSForgeSession::Told(const FString& Request, EBSForgeRefusal Reason) const
+{
+	const bool bEnchant = Request.Contains(TEXT("|"));
+	FBSForgeAnswer Out;
+	Out.Reason = Reason;
+	Out.bOk = Reason == EBSForgeRefusal::None;
+	if (Out.bOk)
+	{
+		const bool bMutation = Forge.GetConfig().FindMutation(Request) != nullptr;
+		Out.Text = Data.Texts.Get(bEnchant ? TEXT("forge.enchanted") : bMutation ? TEXT("forge.mutated") : TEXT("forge.bought"));
+	}
+	else
+	{
+		Out.Text = RefusalOf(Reason, bEnchant ? Forge.GetConfig().Enchants.Cost : Forge.CostOf(Request));
+	}
 	return Out;
 }
 

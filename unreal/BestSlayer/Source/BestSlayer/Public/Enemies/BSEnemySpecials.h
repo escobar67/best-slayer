@@ -49,6 +49,11 @@ protected:
 	virtual void OnEmerged() {}
 	/** Il disparaît sous terre ou reparaît (étiquette de l'Élite). */
 	virtual void OnBuried(bool bBuried) {}
+	/**
+	 * Annonce une fissure : dalles, lueur, éruption et braises suivent seules. bShowOnly : l'image sans les dégâts (écran
+	 * d'un invité, où l'hôte est seul à frapper).
+	 */
+	void OpenFissure(const FBSFissure& Zone, int32 Seed, bool bShowOnly);
 
 	FBSFissureurBrain Brain;
 
@@ -62,6 +67,8 @@ private:
 		float CrustLeft = 0.f;
 		float EmberLeft = 0.f;
 		int32 EmberBeat = 0;
+		/** Montrée sans frapper. */
+		bool bShowOnly = false;
 		/** Déjà frappés par le front : une fois par héros et par fissure. */
 		TArray<TWeakObjectPtr<AActor>> Struck;
 	};

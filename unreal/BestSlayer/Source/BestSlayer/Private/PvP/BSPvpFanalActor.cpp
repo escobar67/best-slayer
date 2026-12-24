@@ -177,7 +177,7 @@ bool ABSPvpFanal::GetStrikePoint(const FVector& From, FVector& OutAt) const
 	// Contreforts et socle dépassent du fût : la surface vraiment touchée d'abord, le fût sinon (héros collé au mur)
 	FHitResult Hit;
 	const bool bWall = ActorLineTraceSingle(Hit, FVector(From.X, From.Y, Z), FVector(Axis.X, Axis.Y, Z), ECC_WorldDynamic, FCollisionQueryParams());
-	OutAt = bWall && !Hit.bStartPenetrating ? Hit.ImpactPoint : FVector(Axis.X, Axis.Y, Z) + ToHero * DrumCm;
+	OutAt = bWall && !Hit.bStartPenetrating ? FVector(Hit.ImpactPoint) : FVector(Axis.X, Axis.Y, Z) + ToHero * DrumCm;
 	OutAt += ToHero * BSPvpFanalImpl::OffWallCm;
 	return true;
 }
