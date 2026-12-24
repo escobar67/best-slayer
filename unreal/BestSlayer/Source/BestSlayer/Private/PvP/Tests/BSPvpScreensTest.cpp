@@ -57,7 +57,7 @@ namespace BSPvpScreensUtil
 	inline TArray<FBSPvpEndName> Names(EBSPvpEndResult Result, float Table = 1.f)
 	{
 		FBSPvpEndShow Show(FBSPvpEndShowConfig::Load(BSPvpTestData::EndStage()), Result, FVector2D(-BSPvpTestData::Debordement().FanalX, 0.f));
-		Show.SetMotion(false);
+		Show.Update(100.f);
 		Show.SetTable(Table);
 		const TArray<FBSPvpEndPlayer> All = Players();
 		TArray<FBSPvpEndName> Out;
@@ -164,8 +164,20 @@ BS_TEST(FBSPvpEndScreenTest, "BestSlayer.PvP.FinEcran")
 		N.AnyPress();
 		N.Update(0.2f);
 		BS_TRUE("un appui amène le tableau", N.TableK() > 0.f && N.GetAnswer() == EBSPvpEndAnswer::None);
-		N.Update(0.5f);
+		BS_FALSE("bilan pas encore là : boutons sourds", N.IsUnlocked());
+		N.Hover(2);
+		N.Update(0.7f);
 		BS_TRUE("puis les boutons répondent", N.IsUnlocked() && N.TableK() >= 1.f);
+		N.Confirm();
+		BS_TRUE("le survol pendant la scène n'a rien choisi", N.GetAnswer() == EBSPvpEndAnswer::Replay);
+		// Sans appui : pile à l'entrée du tableau, Espace ne relance pas la partie
+		FBSPvpEndScreen Q2(Cfg, BSPvpRec::Texts(), Data(EBSPvpEndResult::Won, TEXT("fanal")));
+		Q2.OpenNow();
+		Q2.SetStaged(true);
+		Q2.HoldTable(2.2f);
+		Q2.Update(2.25f);
+		Q2.Confirm();
+		BS_TRUE("2,25 s : rien ne part", Q2.TableK() > 0.f && Q2.GetAnswer() == EBSPvpEndAnswer::None);
 	}
 	S.Move(1);
 	S.Confirm();
@@ -232,7 +244,8 @@ BS_TEST(FBSPvpEndShowTest, "BestSlayer.PvP.FinDecor")
 			};
 			const FVector Tower(-Home.Y * 100.0, Home.X * 100.0, 0.0);
 			BS_NEAR("Fanal à droite du titre", Screen(Tower).X, static_cast<double>(Cfg.FanalPx), 1.0);
-			BS_TRUE("sa flamme sous le bord du haut", Screen(Tower + FVector(0.0, 0.0, 775.0)).Y > 30.0 && Screen(Tower + FVector(0.0, 0.0, 775.0)).Y < 330.0);
+			const double FlameCm = 775.0 * static_cast<double>(BSPvpTestData::Match().FanalLook.LookScale.Z);
+			BS_TRUE("sa flamme dans l'image, tableau compris", Screen(Tower + FVector(0.0, 0.0, FlameCm)).Y > 30.0 && Screen(Tower + FVector(0.0, 0.0, FlameCm)).Y < 330.0);
 			const TArray<FBSPvpEndActor> Who = Show.Actors(Local);
 			BS_EQ("deux gagnants, sinon quatre", Who.Num(), Result == EBSPvpEndResult::Won ? 2 : 4);
 			for (const FBSPvpEndActor& A : Who)
@@ -242,10 +255,14 @@ BS_TEST(FBSPvpEndShowTest, "BestSlayer.PvP.FinDecor")
 				const FVector2D Head = Screen(A.Feet + FVector(0.0, 0.0, 190.0));
 				BS_TRUE("entier au-dessus du tableau", Head.Y > 90.0 && Screen(A.Feet).Y < 616.0);
 				const FBSMenuPoint Tag = Show.LabelAt(A);
-				BS_TRUE("son nom juste au-dessus de lui", FMath::Abs(Tag.X - Head.X) < (A.bDown ? 160.f : 12.f) && Tag.Y > 40.f && Tag.Y < static_cast<float>(Screen(A.Feet).Y));
+				BS_TRUE("son nom juste au-dessus de lui", FMath::Abs(Tag.X - Head.X) < (A.bDown ? 200.f : 12.f) && Tag.Y > 40.f && Tag.Y < static_cast<float>(Screen(A.Feet).Y));
 				BS_TRUE("dans un écran 4:3", FMath::Abs(Head.X) < 640.0);
 				const double Toward = FVector::DotProduct(A.Facing, (V.Eye - A.Feet).GetSafeNormal());
-				BS_TRUE("face à nous, de dos si c'est l'adversaire qui gagne", A.bDown || (Result == EBSPvpEndResult::Lost ? Toward < -0.8 : Toward > 0.5));
+				BS_TRUE("gagnants face à nous, adversaires de dos, camps de profil à égalité", A.bDown || (Result == EBSPvpEndResult::Lost ? Toward < -0.8 : (Result == EBSPvpEndResult::Won ? Toward > 0.8 : FMath::Abs(Toward) < 0.5)));
+				for (const FBSPvpEndActor& B : Who)
+				{
+					BS_TRUE("égalité : les deux camps se font face", Result != EBSPvpEndResult::Draw || A.bMine == B.bMine || FVector::DotProduct(A.Facing, B.Facing) < -0.6);
+				}
 				BS_TRUE("projecteurs à portée", (A.Key.To - A.Key.From).Size() < A.Key.RangeM * 100.0 && (A.Rim.To - A.Rim.From).Size() < A.Rim.RangeM * 100.0);
 				for (int32 Step = 0; Step <= 20; ++Step)
 				{
@@ -264,7 +281,10 @@ BS_TEST(FBSPvpEndShowTest, "BestSlayer.PvP.FinDecor")
 	FBSPvpEndShow Calm(Cfg, EBSPvpEndResult::Lost, FVector2D(-X, 0.f));
 	Calm.SetMotion(false);
 	const FVector Eye = Calm.View().Eye;
+	const FVector Ahead = Calm.View().Forward;
 	Calm.Update(3.f);
+	Calm.SetTable(1.f);
+	BS_TRUE("mouvements réduits : pas d'inclinaison", (Calm.View().Forward - Ahead).Size() < 0.001);
 	BS_TRUE("mouvements réduits : caméra fixe", (Calm.View().Eye - Eye).Size() < 0.01);
 
 	// Flamme de l'écran de fin : pleine ou soufflée, quels que soient les PV

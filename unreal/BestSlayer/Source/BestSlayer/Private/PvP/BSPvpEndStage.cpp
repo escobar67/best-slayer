@@ -6,6 +6,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/World.h"
@@ -99,7 +100,7 @@ bool ABSPvpEndStage::Build(ABSPvpDirector& Director, EBSPvpEndResult Result, boo
 		const FLinearColor Team = Director.TeamColor(F->Team);
 		KeyLamps.Add(ABSPvpLobbyStage::AddSpot(*this, Middle, A.Key, FMath::Lerp(bWarm ? Flame : Moon, FLinearColor::White, Show->Cfg.KeyWhite), true));
 		RimLamps.Add(ABSPvpLobbyStage::AddSpot(*this, Middle, A.Rim, bWarm ? Flame : Team, false));
-		FWinner& W = Winners.AddDefaulted_GetRef();
+		FPosed& W = Posed.AddDefaulted_GetRef();
 		W.Place = A;
 		W.bLocal = A.Slot == Director.LocalSlot;
 		if (A.bDown) { W.DownClip = BSPvpEndStageImpl::DeathOf(F->HeroId); }
@@ -119,7 +120,7 @@ bool ABSPvpEndStage::Build(ABSPvpDirector& Director, EBSPvpEndResult Result, boo
 
 void ABSPvpEndStage::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	for (const FWinner& W : Winners)
+	for (const FPosed& W : Posed)
 	{
 		if (ACharacter* Body = W.Body.Get()) { Body->Destroy(); }
 	}
@@ -160,10 +161,13 @@ void ABSPvpEndStage::PlaceCamera()
 TArray<FBSPvpEndName> ABSPvpEndStage::GetNames() const
 {
 	TArray<FBSPvpEndName> Out;
-	for (const FWinner& W : Winners)
+	for (const FPosed& W : Posed)
 	{
 		FBSPvpEndName& N = Out.AddDefaulted_GetRef();
-		N.At = Show->LabelAt(W.Place);
+		// À terre : au-dessus du corps tel qu'il est vraiment tombé
+		const ACharacter* Body = W.Place.bDown ? W.Body.Get() : nullptr;
+		const bool bLies = Body && Body->GetMesh() && Body->GetMesh()->GetSkeletalMeshAsset();
+		N.At = bLies ? Show->PointAt(Body->GetMesh()->Bounds.Origin + FVector(0.0, 0.0, 38.0) - GetActorLocation()) : Show->LabelAt(W.Place);
 		N.Name = W.HeroId;
 		N.bMine = W.Place.bMine;
 		N.bLocal = W.bLocal;
@@ -171,16 +175,23 @@ TArray<FBSPvpEndName> ABSPvpEndStage::GetNames() const
 	return Out;
 }
 
-void ABSPvpEndStage::PlayGesture()
+void ABSPvpEndStage::StepGesture(FPosed& W, float Dt)
 {
-	for (const FWinner& W : Winners)
+	UBSModelPresenter* Model = W.Body.IsValid() ? W.Body->FindComponentByClass<UBSModelPresenter>() : nullptr;
+	if (!Model) { return; }
+	if (W.bGesture)
 	{
-		UBSModelPresenter* Model = W.Body.IsValid() ? W.Body->FindComponentByClass<UBSModelPresenter>() : nullptr;
-		const FString Clip = Model ? BSPvpEndStageImpl::GestureOf(W.HeroId) : FString();
-		const float Length = Model ? Model->ResolveClip(Clip).Length : 0.f;
-		if (Length <= 0.f) { continue; }
+		const FString Clip = BSPvpEndStageImpl::GestureOf(W.HeroId);
+		const float Length = Model->ResolveClip(Clip).Length;
+		if (Length <= 0.f) { return; } // modèle pas encore prêt : redemandé à l'image suivante
+		W.bGesture = false;
+		W.GestureLeft = Length;
 		Model->SetStagedClip(Clip, 0.f, BSPvpEndStageImpl::GestureKey, false);
-		GestureLeft = FMath::Max(GestureLeft, Length);
+	}
+	else if (W.GestureLeft > 0.f)
+	{
+		W.GestureLeft -= Dt;
+		if (W.GestureLeft <= 0.f) { Model->ClearStagedClip(); }
 	}
 }
 
@@ -192,8 +203,10 @@ void ABSPvpEndStage::Tick(float DeltaSeconds)
 		return;
 	}
 	Show->Update(FMath::Min(DeltaSeconds, 0.05f));
+	Raise = FMath::FInterpConstantTo(Raise, bRaised ? 1.f : 0.f, DeltaSeconds, 1.f / FMath::Max(Show->Cfg.TableMoveS, 0.01f));
+	Show->SetTable(Raise);
 	PlaceCamera();
-	for (const FWinner& W : Winners)
+	for (const FPosed& W : Posed)
 	{
 		// Redemandé tant que le modèle n'est pas prêt ; ensuite sans effet (même clé)
 		UBSModelPresenter* Model = W.DownClip.IsEmpty() || !W.Body.IsValid() ? nullptr : W.Body->FindComponentByClass<UBSModelPresenter>();
@@ -203,15 +216,10 @@ void ABSPvpEndStage::Tick(float DeltaSeconds)
 	for (USpotLightComponent* Lamp : KeyLamps) { Lamp->SetIntensity(Show->Mood().Key * K * CdPerEnergy); }
 	for (USpotLightComponent* Lamp : RimLamps) { Lamp->SetIntensity(Show->Mood().Rim * K * CdPerEnergy); }
 	if (const ABSPvpEffects* Brush = Effects.Get()) { Brush->Glow(WashLamp, Show->Mood().Wash * K); }
-	if (Show->TakesClip()) { PlayGesture(); }
-	if (GestureLeft > 0.f)
+	const bool bGestureDue = Show->TakesClip();
+	for (FPosed& W : Posed)
 	{
-		GestureLeft -= DeltaSeconds;
-		if (GestureLeft > 0.f) { return; }
-		// Chacun reprend sa garde
-		for (const FWinner& W : Winners)
-		{
-			if (UBSModelPresenter* Model = W.Body.IsValid() ? W.Body->FindComponentByClass<UBSModelPresenter>() : nullptr) { Model->ClearStagedClip(); }
-		}
+		W.bGesture = W.bGesture || bGestureDue;
+		StepGesture(W, DeltaSeconds);
 	}
 }

@@ -96,7 +96,7 @@ namespace BSPvpFx
 	/** Brume de la malédiction autour de Center. Level : 0 absente, 1 pleine. */
 	BESTSLAYER_API void Fog(FBSVfxMesh& Dust, const FVector& Eye, const FVector& Center, float Level, float Time);
 	/** Faille d'un mini-boss envoyé : colonne qui s'ouvre pendant DelayS puis se referme en FadeS. */
-	BESTSLAYER_API void Rift(FBSVfxMesh& Solid, FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& Eye, const FVector& Feet, const FLinearColor& Col, float T, float DelayS, float FadeS);
+	BESTSLAYER_API void Rift(FBSVfxMesh& Solid, FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& Eye, const FVector& Feet, const FLinearColor& Col, bool bAlly, float T, float DelayS, float FadeS);
 	/** Couleur d'équipe chaude brûlée vers la braise : clair, l'ambre adverse passait pour l'or d'un butin. L'acier ne change pas. */
 	BESTSLAYER_API FLinearColor Burnt(const FLinearColor& C);
 	/** Énergie de la lampe de cette colonne (unités de Godot). */

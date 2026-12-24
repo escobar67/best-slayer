@@ -1257,7 +1257,7 @@ namespace BSPvpHudViewImpl
 			const float K = FMath::Cos(H.FanalRad);
 			const FBSMenuPoint Mid{Plate.Right() - 36.f, R.Y + R.H * 0.5f};
 			const auto Spot = [&](float Along, float Aside) { return FBSMenuPoint{Mid.X + S * Along + K * Aside, Mid.Y - K * Along + S * Aside}; };
-			const TArray<FBSMenuPoint> Head{Spot(21.f, 0.f), Spot(-15.f, 9.f), Spot(-7.f, 0.f), Spot(-15.f, -9.f)};
+			const TArray<FBSMenuPoint> Head{Spot(16.f, 0.f), Spot(-15.f, 8.f), Spot(-8.f, 0.f), Spot(-15.f, -8.f)};
 			C.Outline(Head, 4.f, FBSMenuColor{0.f, 0.f, 0.f, 0.7f * A});
 			C.Fill(Head, H.Ally.WithA(A));
 		}

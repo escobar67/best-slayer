@@ -1073,7 +1073,7 @@ void UBSPvpEndWidget::PageTick(float Dt)
 	Screen->Update(Dt);
 	if (ABSPvpEndStage* Scene = Stage.Get())
 	{
-		Scene->SetTable(Screen->TableK());
+		Scene->RaiseFor(Screen->TableK() > 0.f);
 		TArray<FBSPvpEndName> Names = Scene->GetNames();
 		for (FBSPvpEndName& N : Names) { N.Name = Data->HeroName(N.Name); }
 		Screen->SetNames(Names);
@@ -1082,7 +1082,11 @@ void UBSPvpEndWidget::PageTick(float Dt)
 }
 
 void UBSPvpEndWidget::PageDraw(IBSPvpCanvas& C) const { Screen->Draw(C); }
-void UBSPvpEndWidget::PageMove(EMove Way) { Screen->Move(Way == EMove::Up || Way == EMove::Left ? -1 : 1); }
+void UBSPvpEndWidget::PageMove(EMove Way)
+{
+	Screen->Move(Way == EMove::Up || Way == EMove::Left ? -1 : 1);
+	Screen->AnyPress();
+}
 void UBSPvpEndWidget::PagePad(bool bPad) { Screen->SetPad(bPad); }
 void UBSPvpEndWidget::PageHover(const IBSPvpCanvas& C, const FBSMenuPoint& P) { Screen->Hover(Screen->ButtonAt(C, P)); }
 

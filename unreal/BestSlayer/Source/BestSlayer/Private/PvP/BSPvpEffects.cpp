@@ -145,15 +145,15 @@ void ABSPvpEffects::SetLayer(const UObject* Holder, FDraw Draw)
 	}
 }
 
-void ABSPvpEffects::PlayArrival(const FVector& Feet, const FLinearColor& Color, float DelayS)
+void ABSPvpEffects::PlayArrival(const FVector& Feet, const FLinearColor& Color, bool bAlly, float DelayS)
 {
 	FMoment& M = Moments.AddDefaulted_GetRef();
 	M.Life = DelayS + BSPvpEffectsImpl::RiftFadeS;
-	M.Draw = [Feet, Color, DelayS](const FVector& Eye, float Now, FBSVfxMesh& S, FBSVfxMesh& G, FBSVfxMesh& D)
+	M.Draw = [Feet, Color, bAlly, DelayS](const FVector& Eye, float Now, FBSVfxMesh& S, FBSVfxMesh& G, FBSVfxMesh& D)
 	{
-		BSPvpFx::Rift(S, G, D, Eye, Feet, Color, Now, DelayS, BSPvpEffectsImpl::RiftFadeS);
+		BSPvpFx::Rift(S, G, D, Eye, Feet, Color, bAlly, Now, DelayS, BSPvpEffectsImpl::RiftFadeS);
 	};
-	UPointLightComponent* Lamp = AddLamp(*this, BSPvpFx::Burnt(Color), 9.f);
+	UPointLightComponent* Lamp = AddLamp(*this, Color, 9.f);
 	Lamp->SetWorldLocation(Feet + FVector(0.f, 0.f, 140.f));
 	M.Lamp = Lamp;
 	M.Energy = [DelayS](float Age) { return 0.4f * BSPvpFx::RiftLight(Age, DelayS, BSPvpEffectsImpl::RiftFadeS); }; // la déchirure n'éclaire pas, elle accroche

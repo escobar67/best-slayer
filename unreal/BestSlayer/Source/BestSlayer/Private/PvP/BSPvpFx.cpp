@@ -585,7 +585,7 @@ float BSPvpFx::RiftLight(float T, float DelayS, float FadeS)
 	return (0.6f + 4.4f * K * K) * (1.f - FMath::Clamp((T - DelayS) / FMath::Max(FadeS, 0.01f), 0.f, 1.f));
 }
 
-void BSPvpFx::Rift(FBSVfxMesh& Solid, FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& Eye, const FVector& Feet, const FLinearColor& TeamCol, float T, float DelayS, float FadeS)
+void BSPvpFx::Rift(FBSVfxMesh& Solid, FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& Eye, const FVector& Feet, const FLinearColor& TeamCol, bool bAlly, float T, float DelayS, float FadeS)
 {
 	using namespace BSPvpFxImpl;
 	const float K = FMath::Clamp(T / FMath::Max(DelayS, 0.01f), 0.f, 1.f);
@@ -625,7 +625,7 @@ void BSPvpFx::Rift(FBSVfxMesh& Solid, FBSVfxMesh& Glow, FBSVfxMesh& Dust, const 
 	const float Size = 46.f * SmoothStep(0.05f, 0.35f, K) * (0.5f + 0.5f * Out);
 	const FVector Mark = Feet + FVector(0, 0, 300.0 + 6.0 * FMath::Sin(T * 2.f));
 	TArray<FVector2D> Sign;
-	if (TeamCol.R > TeamCol.B) { Sign = {FVector2D(0, 1.25), FVector2D(0.85, 0), FVector2D(0, -1.25), FVector2D(-0.85, 0)}; }
+	if (!bAlly) { Sign = {FVector2D(0, 1.25), FVector2D(0.85, 0), FVector2D(0, -1.25), FVector2D(-0.85, 0)}; }
 	else { Sign = {FVector2D(-0.85, 1), FVector2D(0.85, 1), FVector2D(0.85, -0.1), FVector2D(0, -1.2), FVector2D(-0.85, -0.1)}; }
 	const FVector Near = (Eye - Mark).GetSafeNormal() * (R * 0.8);
 	const auto Spot = [&](const FVector2D& P, double Grow) { return Mark + Near + Side * (P.X * Size * Grow) + Up * (P.Y * Size * Grow); };

@@ -111,7 +111,7 @@ public:
 	void Cancel();
 	/** Souris : bouton sous le pointeur (−1 : aucun). */
 	int32 ButtonAt(const IBSPvpCanvas& C, const FBSMenuPoint& P) const;
-	void Hover(int32 Button) { if (Button >= 0) { Focus = Button; } }
+	void Hover(int32 Button) { if (Button >= 0 && bUnlocked) { Focus = Button; } }
 	void Choose(int32 Button);
 	void SetPad(bool bInPad) { bPad = bInPad; }
 	/** Une scène est derrière (ABSPvpEndStage) : des dégradés sous les textes au lieu du voile. */
@@ -154,6 +154,8 @@ private:
 	bool bUnlocked = false;
 	/** Entrée du tableau (s après l'ouverture) ; négatif : panels_delay_s. */
 	float TableAt = -1.f;
+	/** Appui pendant le verrou : le tableau viendra dès qu'il se lève. */
+	bool bHurry = false;
 	TArray<FBSPvpEndName> Names;
 	bool bPad = false;
 	bool bStaged = false;

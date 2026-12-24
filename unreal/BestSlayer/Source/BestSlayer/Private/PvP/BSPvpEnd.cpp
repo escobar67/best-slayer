@@ -14,6 +14,7 @@ namespace BSPvpEndImpl
 	/** Marge du bas, et bord gauche des héros à partir du centre (places de pvp_fin.json). */
 	constexpr float EdgePx = 14.f;
 	constexpr float StagePx = 215.f;
+	constexpr float TableQuietS = 0.3f;
 
 	/** Cadre droit : fond et filet. */
 	void Frame(IBSPvpCanvas& C, const FBSMenuRect& R, const FBSMenuColor& Bg, const FBSMenuColor& Border, float W)
@@ -180,7 +181,10 @@ void FBSPvpEndScreen::Update(float Dt)
 {
 	Age += Dt;
 	SincePress += Dt;
-	bUnlocked = bUnlocked || ((TableK() > 0.f || TableAt < 0.f) && BSPvpEndModel::Unlocked(Age, SincePress, Cfg.LockS, Cfg.LockQuietS, Cfg.LockMaxS));
+	if (bHurry && TableAt > Age && Age >= Cfg.LockS) { TableAt = Age; }
+	// Boutons sourds tant que le bilan n'est pas entièrement là, et un instant de plus : l'appui qui l'appelle ne choisit rien
+	const bool bTable = TableAt < 0.f || Age >= TableAt + Cfg.FadeS + BSPvpEndImpl::TableQuietS;
+	bUnlocked = bUnlocked || (bTable && BSPvpEndModel::Unlocked(Age, SincePress, Cfg.LockS, Cfg.LockQuietS, Cfg.LockMaxS));
 }
 
 float FBSPvpEndScreen::TableK() const
@@ -192,6 +196,7 @@ float FBSPvpEndScreen::TableK() const
 void FBSPvpEndScreen::AnyPress()
 {
 	SincePress = 0.f;
+	bHurry = true;
 	if (TableAt > Age && Age >= Cfg.LockS) { TableAt = Age; }
 }
 
@@ -332,7 +337,7 @@ void FBSPvpEndScreen::DrawBackdrop(IBSPvpCanvas& C, const FPlaces& P) const
 		return;
 	}
 	// Ombre sous le titre à gauche, puis sous le tableau : la scène reste nue entre les deux
-	C.RectH(FBSMenuRect{0.f, 0.f, P.Left + P.TitleW, P.Panels}, IronDark.WithA(0.72f), IronDark.WithA(0.f));
+	C.RectH(FBSMenuRect{0.f, 0.f, P.Left + P.TitleW, IBSPvpCanvas::Height}, IronDark.WithA(0.72f), IronDark.WithA(0.f));
 	const float Low = TableK();
 	C.RectV(FBSMenuRect{0.f, P.Panels - Fade, W, Fade}, IronDark.WithA(0.f), IronDark.WithA(0.5f * Low));
 	C.RectV(FBSMenuRect{0.f, P.Panels, W, IBSPvpCanvas::Height - P.Panels}, IronDark.WithA(0.5f * Low), IronDark.WithA(0.88f * Low));

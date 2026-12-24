@@ -738,7 +738,7 @@ void ABSPvpDirector::Play(const FBSPvpEvent& E)
 		if (UBSBossStage* Stage = World.GetSubsystem<UBSBossStage>()) { Stage->AddShake(0.6f); }
 		break;
 	case EBSPvpEventType::MinibossIncoming:
-		if (ABSPvpEffects* Fx = ABSPvpEffects::Ensure(World)) { Fx->PlayArrival(FloorAt(E.At), TeamColor(E.Team), E.Amount); }
+		if (ABSPvpEffects* Fx = ABSPvpEffects::Ensure(World)) { Fx->PlayArrival(FloorAt(E.At), TeamColor(E.Team), E.Team == LocalTeam(), E.Amount); }
 		SoundAt(TEXT("pvp_miniboss_warn"), FloorAt(E.At));
 		break;
 	case EBSPvpEventType::CurseChanged:

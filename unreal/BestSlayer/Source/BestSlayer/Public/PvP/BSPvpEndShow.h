@@ -38,6 +38,8 @@ struct BESTSLAYER_API FBSPvpEndShowConfig
 	float FovDeg = 40.f, PitchDeg = 0.f, TablePitchDeg = 0.f;
 	/** Durée de la scène nue avant le tableau. */
 	float TableDelayS = 2.2f;
+	/** Durée du redressement. */
+	float TableMoveS = 0.9f;
 	/** Fanal à droite du centre : le titre tient la gauche. */
 	float FanalPx = 190.f;
 	float PushM = 0.5f, PushS = 9.f;
@@ -67,7 +69,7 @@ public:
 	// Les moitiés sont en miroir : la caméra aussi
 	FBSPvpEndShow(const FBSPvpEndShowConfig& InCfg, EBSPvpEndResult InResult, const FVector2D& Fanal);
 
-	/** Mouvements réduits : caméra fixe. */
+	/** Mouvements réduits : caméra fixe, déjà cadrée pour le tableau. */
 	void SetMotion(bool bInMotion) { bMotion = bInMotion; }
 	void Update(float Dt) { Age += Dt; }
 
@@ -76,7 +78,11 @@ public:
 
 	FBSPvpLobbyShow::FView View() const;
 	/** Signe et nom au-dessus de chaque héros : décalage depuis le centre et hauteur (base 1080p). */
-	FBSMenuPoint LabelAt(const FBSPvpEndActor& A) const;
+	FBSMenuPoint LabelAt(const FBSPvpEndActor& A) const { return PointAt(LabelPoint(A)); }
+	/** Un point de la scène (cm depuis le centre de la cour) sur l'image. */
+	FBSMenuPoint PointAt(const FVector& P) const;
+	/** Au-dessus de sa tête ; à terre, au-dessus de son torse s'il est tombé en arrière. */
+	static FVector LabelPoint(const FBSPvpEndActor& A);
 	/** Emplacements montrés. Victoire : les deux gagnants. Défaite : les deux adversaires, puis les miens à terre. Égalité : les quatre. */
 	static TArray<int32> Standing(EBSPvpEndResult Of, int32 LocalSlot);
 	TArray<FBSPvpEndActor> Actors(int32 LocalSlot) const;

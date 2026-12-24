@@ -235,8 +235,8 @@ int main(int Argc, char** Argv)
 	};
 	const auto Rift = [&](float T, FBSVfxMesh& So, FBSVfxMesh& G, FBSVfxMesh& D)
 	{
-		Lamp(FVector(0, 0, 140), BSPvpFx::Burnt(Foe), BSPvpFx::RiftLight(T, 2.5f, .4f) * .2f, 900.f);
-		BSPvpFx::Rift(So, G, D, Cam, FVector(0, 0, 0), Foe, T, 2.5f, .4f);
+		Lamp(FVector(0, 0, 140), Foe, BSPvpFx::RiftLight(T, 2.5f, .4f) * .2f, 900.f);
+		BSPvpFx::Rift(So, G, D, Cam, FVector(0, 0, 0), Foe, false, T, 2.5f, .4f);
 		Hero(So, FBSPvpFrame::Upright(FVector(-300, 160, 0), 0.f), Rgb("#3E5470"));
 	};
 	const auto Fog = [&](float T, FBSVfxMesh& So, FBSVfxMesh& G, FBSVfxMesh& D)
@@ -279,7 +279,7 @@ int main(int Argc, char** Argv)
 	const auto EndScene = [&](const char* Name, EBSPvpEndResult Result, bool bFell = false, float Table = 1.f)
 	{
 		FBSPvpEndShow Show(EndCfg, Result, FVector2D(-FanalX, 0.f));
-		Show.SetMotion(false);
+		Show.Update(100.f);
 		Show.SetTable(Table);
 		const FBSPvpLobbyShow::FView V = Show.View();
 		const float Wide = 2.f * std::atan(std::tan(V.VerticalFovDeg * .5f * 3.14159f / 180.f) * 16.f / 9.f) * 180.f / 3.14159f;
