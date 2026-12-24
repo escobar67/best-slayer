@@ -152,7 +152,6 @@ BS_TEST(FBSBossArrivalDoorTest, "BestSlayer.Presentation.BossArrival.Door")
 	BS_TRUE("il finit à sa place", (Was - Long.Spot).Size() < 1.0);
 	BS_EQ("plus de pas sur une plus longue sortie", Walk.Sounds(TEXT("bos_contremaitre_step")), 7);
 	BS_TRUE("sans téléportation, moins de 15 m/s au plus vif", Fastest < 25.0);
-	std::printf("sortie longue : %.1f m/s au plus vif\n", Fastest * 0.6);
 	TArray<FVector2D> Path;
 	BSBossArrival::AddPathPoint(Path, 0.0, 80.0);
 	BSBossArrival::AddPathPoint(Path, 40.0, 140.0);   // un débris sur l'axe
