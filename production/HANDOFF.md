@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Finir les effets AAA restants ») : **violet séparé du bleu au soleil, chiffres près de leur cible** (V98, V99 ; FX-113 et FX-114
+  complétées). `M_DangerZone` : le violet de la Faille perd son vert de jour. `BSNumberLayout::Place` reçoit les ancres voisines : 90 px au plus, côté de sa cible.
+  Tests : `run.sh scene`. **Attend le PC** : MSVC ; relancer `unreal/tools/setup_play_materials.py`. V96 : appel chez l'invité à poser par le fil réseau.
 - 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **forge dans les moitiés du Débordement et sol de l'arène** (V-61 à V-66, V-48 remplacée ;
   U77, V80, R53). Règles pures `BSPvpForgeRules`, places `BSPvpForgeSeat`, forges des quatre combattants `FBSPvpForge` (`ABSPvpDirector::Forges()`), réglages
   `Data/pvp_forge.json`. L'écran est un étal étroit à droite (`BSPvpForgeBand`), héros et HUD visibles. Butin par équipe : `FBSRunProgression::LootParty`,
@@ -313,7 +316,7 @@
   Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 16, comparaison avec Godot**, code contre code, tous les
-  blocs sauf le Débordement. Règles et valeurs presque partout fidèles. Fusions conseillées : PR 544 à 556. À
+  blocs sauf le Débordement. Règles et valeurs presque partout fidèles. Fusions conseillées : PR 544 à 558. À
   reprendre d'abord : E100, E101 (Débordement). En ligne, corrigés par la PR 546 (c88091d4, relue) : E90 à E94, E97, E99, V89, V90, R72 ; restent E96, E98, U99, U101. Corrigés depuis (e021979f) : C56, B37, B38, V91, S45. Rapports : `production/qa/unreal-aaa-2026-12-24-tour16/`. Rien vu en jeu.
 - 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 15** : Fonderie (PR 539) 6,5 à 7, Cour des Astres Morts
   (PR 522) 7, jour et observatoire 6, coop (PR 541) 6 à 7, effets (PR 540, eea1b265) 7, boss 6,5, Débordement (PR 543) 7, bots 6. Fusions

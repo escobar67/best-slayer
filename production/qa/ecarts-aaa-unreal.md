@@ -121,7 +121,7 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Débordement : forge, sol et contour, `578bbe3d` (PR 555) | **7** | U77, V80, R53, R51 tenus, fusion conseillée (kit de la Fonderie à reconstruire) ; U105 à U107 |
 | Débordement hors ligne comparé à Godot, `578bbe3d` | **6** | portage fidèle dans l’ensemble ; E100 et E101 à corriger d’abord, puis H64, V97, R76, E102, S46 |
 | Coop, corrections, `c88091d4` (PR 546) | **7** (fin de vague, étal et cartes de l’invité : **6**) | E90 à E94, E97, E99, V89, V90, R72, E69 tenus, fusion conseillée ; restent E96, E98, U99, U101, R75 ; E103 ouvert |
-| Effets, corrections, `6c73acad` (PR 556) | **7** | V92 à V95 et V69 tenus, fusion conseillée ; V96 : appel chez l’invité à poser par le réseau ; V98, V99 ouverts |
+| Effets, corrections, `6c73acad` (PR 556) | **7** | V92 à V95 et V69 tenus, fusion conseillée ; V96 : appel chez l’invité à poser par le réseau ; V98, V99 tenus ensuite (`7be0d125`, PR 558) |
 | Fonderie, `287945f9` (PR 544) | **7** | R48, R49, R50, R52, R53 tenus, fusion conseillée |
 
 **Tour 15, 2026-12-24** (`unreal-aaa-2026-12-24-tour15/`) :
@@ -674,8 +674,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U98](unreal-aaa-2026-12-24-tour16/14-records-pr549.md) | La barre de Maîtrise ne correspond pas à son chiffre | Sauvegarde et réglages | certain |  | ouvert |
 | [U99](unreal-aaa-2026-12-24-tour16/17-integration-boss-partie.md) | Réserve d'offres de l'invité : le niveau passe avant le boss, et le titre peut mentir | Réseau et coop | certain |  | ouvert |
 | [V96](unreal-aaa-2026-12-24-tour16/23-effets-pr551.md) | En coop, l'invité ne voit pas ses alliés monter de niveau | Effets | certain |  | partiel : fonction prête, appel chez l’invité à poser par le réseau (6c73acad) |
-| [V98](unreal-aaa-2026-12-24-tour16/28-effets-pr556.md) | De jour, le violet glisse vers le bleu | Effets | certain |  | ouvert |
-| [V99](unreal-aaa-2026-12-24-tour16/28-effets-pr556.md) | En mêlée serrée, un chiffre peut se lire sur la mauvaise cible | Effets | probable |  | ouvert |
 | [B34](unreal-aaa-2026-12-24-tour16/4-boss.md) | Barre de l'Astrarique fermée trop discrète | Intégration | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
 | [B35](unreal-aaa-2026-12-24-tour16/4-boss.md) | Mort de l'Astrarique : le son de Faille qui se referme manque | Intégration | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
 | [B36](unreal-aaa-2026-12-24-tour16/4-boss.md) | Zones des boss sans limite de hauteur | Intégration | probable |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
@@ -825,6 +823,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [V93](unreal-aaa-2026-12-24-tour16/23-effets-pr551.md) | Un chiffre qui grossit recouvre son voisin | Effets | certain |  | revérifié dans le code, à voir en jeu (6c73acad) |
 | [V94](unreal-aaa-2026-12-24-tour16/23-effets-pr551.md) | Le tri des effets en surcharge ne se déclenche presque plus | Effets | probable |  | revérifié dans le code, à voir en jeu (6c73acad) |
 | [V95](unreal-aaa-2026-12-24-tour16/23-effets-pr551.md) | Plusieurs niveaux d'un coup : le même effet empilé brûle en blanc | Effets | certain |  | revérifié dans le code, à voir en jeu (6c73acad) |
+| [V98](unreal-aaa-2026-12-24-tour16/28-effets-pr556.md) | De jour, le violet glisse vers le bleu | Effets | certain |  | revérifié dans le code, à voir en jeu (7be0d125) |
+| [V99](unreal-aaa-2026-12-24-tour16/28-effets-pr556.md) | En mêlée serrée, un chiffre peut se lire sur la mauvaise cible | Effets | probable |  | revérifié dans le code, à voir en jeu (7be0d125) |
 
 ## Notes de vérification
 
