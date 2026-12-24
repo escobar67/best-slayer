@@ -306,6 +306,7 @@ namespace BSNetTestKit
 			A.Count = H != nullptr ? H->Gold : 0;
 			S.Purse.Add(A);
 			S.RunStats.Wave = 4;
+			S.RerollsLeft = Rerolls;
 			S.bForgeOpen = true;
 			S.Forged = Forged;
 			return S;
@@ -359,6 +360,7 @@ namespace BSNetTestKit
 				return FString(TEXT("unknown_offer"));
 			}
 			H->Offer = MakeOffer(OfferId, TEXT("delta"));
+			--Rerolls;
 			return FString();
 		}
 		virtual void RefreshOffer(int32 Slot, int32 OfferId) override { Hero(Slot)->Offer.Cards[2].Id = FString(TEXT("epsilon")); }
@@ -366,6 +368,7 @@ namespace BSNetTestKit
 		TArray<FString> Taken;
 		FBSNetShop Shop;
 		FString LastForge;
+		int32 Rerolls = 3;
 		FBSForgeSnapshot Forged;
 		virtual FBSNetShop ReadShop(int32 Slot) override { return Shop; }
 		virtual FString BuyAtMerchant(int32 Slot, int32 Index) override { return FString(); }
@@ -394,6 +397,8 @@ namespace BSNetTestKit
 		FBSNetGo LastGo;
 		int32 OverflowXp = 0;
 		FBSNetOffer Offer;
+		/** Refus restants connus quand les dernières cartes sont arrivées. */
+		int32 RerollsAtOffer = -1;
 		TArray<FBSNetAnswer> Answers;
 		TArray<FBSNetSignal> Signals;
 		FBSNetSlotState Slot;
@@ -415,7 +420,7 @@ namespace BSNetTestKit
 		virtual void OnAck(const FBSNetAck& InAck) override { ++Acks; Ack = InAck; }
 		virtual void RestartPrediction() override { ++Restarts; }
 		virtual void OnSlotState(const FBSNetSlotState& State, int32 Groups) override { Slot = State; }
-		virtual void OnOffer(const FBSNetOffer& InOffer) override { ++Offers; Offer = InOffer; }
+		virtual void OnOffer(const FBSNetOffer& InOffer) override { ++Offers; Offer = InOffer; RerollsAtOffer = Slot.RerollsLeft; }
 		TArray<FBSNetCard> Items;
 		int32 ItemLists = 0;
 		int32 FreshLists = 0;

@@ -745,7 +745,9 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 	const APlayerController* PC = GetOwningPlayer();
 	if (const APawn* Body = PC ? PC->GetPawn() : nullptr)
 	{
-		const FVector To = HurtFrom - Body->GetActorLocation();
+		FVector From = HurtFrom;
+		Director->HurtOrigin(HurtAge, From);
+		const FVector To = From - Body->GetActorLocation();
 		if (To.Size2D() > 1.0) { Out.HurtRad = FMath::DegreesToRadians(static_cast<float>(FRotator::NormalizeAxis(To.Rotation().Yaw - PC->GetControlRotation().Yaw))); }
 		else { Out.HurtAgeS = 100.f; }
 	}

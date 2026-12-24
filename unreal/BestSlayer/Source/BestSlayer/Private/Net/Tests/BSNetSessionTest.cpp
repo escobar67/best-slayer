@@ -263,6 +263,7 @@ BS_TEST(FBSNetRequestsTest, "BestSlayer.Net.Requests")
 	T.A.Session.Request(R);
 	T.Run(0.3);
 	BS_TRUE("relance", T.A.Game.Offer.Cards[0].Id == FString(TEXT("delta")) && T.A.Game.Answers.Last().IsOk());
+	BS_EQ("refus restants connus avant les nouvelles cartes", T.A.Game.RerollsAtOffer, T.Host.Game.Rerolls);
 	R.Kind = FBSNetRequest::EKind::OfferChoice;
 	R.Index = 0;
 	R.Text = FString(TEXT("delta"));
@@ -525,6 +526,34 @@ BS_TEST(FBSNetPvpSessionTest, "BestSlayer.Net.PvpSession")
 	BS_TRUE("la partie sait qu'un bot doit tenir la place", T.Host.Game.Hero(2)->bAbsent);
 	BS_EQ("place gardée", T.Host.Game.Heroes.Num(), 4);
 	BS_EQ("ses coups au présent", T.Host.Session.Rewind()->TicksOf(2), 0);
+	BS_PASS;
+}
+
+/** Parti pendant le chargement : un bot reprend sa place avec le héros que les autres ont déjà assis. */
+BS_TEST(FBSNetPvpGhostTest, "BestSlayer.Net.PvpLeaverKeepsHisHero")
+{
+	BSNetTestKit::FTable T;
+	BS_TRUE("salon", T.Gather(2));
+	FBSNetOptions O = T.Host.Session.GetLobby().Options;
+	O.Mode = FBSNetCatalog::Pvp();
+	T.Host.Session.SetOptions(O);
+	T.A.bLoads = false;
+	T.B.bLoads = false;
+	T.Host.Session.Start(3);
+	T.Run(1.0);
+	const int32 Gone = T.B.Session.GetSlot();
+	FString Hero;
+	for (const FBSNetPlayer& P : T.Host.Session.GetSetup().Players) { if (P.Slot == Gone) { Hero = P.HeroId; } }
+	T.B.Session.Leave();
+	T.Run(0.5);
+	T.A.bLoads = true;
+	BS_TRUE("partie", T.Until([&T]() { return T.A.Session.GetState() == EBSNetState::Running; }, 20.0));
+	BS_EQ("quatre héros", T.Host.Game.Heroes.Num(), 4);
+	BS_TRUE("le même héros", !Hero.IsEmpty() && T.Host.Game.HeroOf(Gone) == Hero);
+	for (const FBSNetPlayer& P : T.Host.Session.GetSetup().Players)
+	{
+		BS_TRUE("un bot à sa place", P.bBot == (P.Slot != FBSNetSlots::HostSlot && P.Slot != T.A.Session.GetSlot()));
+	}
 	BS_PASS;
 }
 

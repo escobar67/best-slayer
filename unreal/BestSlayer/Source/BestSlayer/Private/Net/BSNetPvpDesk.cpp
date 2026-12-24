@@ -15,13 +15,6 @@ namespace BSNetPvpDeskImpl
 	{
 		return Guest.GetBoard().Offers.FindByPredicate([Id](const FBSNetOffer& O) { return O.Id == Id; });
 	}
-
-	TArray<FString> IdsOf(const FBSNetOffer& Offer)
-	{
-		TArray<FString> Out;
-		for (const FBSNetCard& Card : Offer.Cards) { Out.Add(Card.Id); }
-		return Out;
-	}
 }
 
 void FBSNetPvpDesk::Open(UWorld& World, const FString& HeroId, int32 Slot)
@@ -94,7 +87,6 @@ EBSPvpAnswer FBSNetPvpDesk::Reroll(int32 OfferId)
 	if (!Offer || !Guest.RerollFrom(OfferId)) { return EBSPvpAnswer::Denied; }
 	AskedOffer = OfferId;
 	bReroll = true;
-	Before = BSNetPvpDeskImpl::IdsOf(*Offer);
 	OfferSaid = EBSPvpAnswer::None;
 	return EBSPvpAnswer::Waiting;
 }
@@ -105,8 +97,7 @@ EBSPvpAnswer FBSNetPvpDesk::TakeOfferAnswer()
 	const FBSNetOffer* Offer = BSNetPvpDeskImpl::Find(Guest, AskedOffer);
 	EBSPvpAnswer Said = OfferSaid;
 	if (!Offer) { Said = EBSPvpAnswer::Done; }
-	// Les cartes relancées arrivent par l'offre elle-même, avant ou après le « oui »
-	else if (bReroll && Said != EBSPvpAnswer::Denied) { Said = BSNetPvpDeskImpl::IdsOf(*Offer) == Before ? EBSPvpAnswer::None : EBSPvpAnswer::Done; }
+	// Les cartes relancées arrivent avant le « oui », sur le même canal ordonné ; un tirage identique se termine aussi
 	if (Said == EBSPvpAnswer::None) { return Said; }
 	AskedOffer = 0;
 	OfferSaid = EBSPvpAnswer::None;

@@ -638,6 +638,9 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-70. Difficulté et carte du Débordement vont avec le mode** : dites au salon, pas proposées.
 - **N-71. L'hôte qui abandonne donne la victoire au camp d'en face** ; l'invité qui quitte laisse un bot. Au bilan, « Rejouer » et « Salon » ramènent au salon du groupe, « Menu » quitte la session.
 - **N-72. Le titre d'une offre suit les cartes montrées** (U108) : après un refus, il ne dit plus « boss » au-dessus de cartes de niveau.
+- **N-73. Un joueur parti pendant le chargement du Débordement devient un bot, avec le même héros** : les autres l'ont déjà assis.
+- **N-74. Entre héros, un coup compte si la Brèche est ouverte à son arrivée ou l'était à l'écran de l'attaquant** : aucun coup senti n'est perdu au bord de la fenêtre.
+- **N-75. Rancune et envoi en attente des deux camps restent dans l'état envoyé à tous.** Rancune et menu y étaient déjà dans Godot, et l'écran normal ne montre que les siens. À séparer par camp avant toute partie classée.
 
 ## 10. Alignement final sur Godot
 

@@ -709,6 +709,14 @@ void UBSMatchHeroRig::NoteHurt(bool bLanded, bool bReadDodge, const AActor* Sour
 	OnStruck.Broadcast(Source ? Source->GetActorLocation() : From);
 }
 
+void UBSMatchHeroRig::TellHurt(const FVector& From)
+{
+	StruckAt = GetWorld() ? GetWorld()->GetTimeSeconds() : StruckAt;
+	PlaySound(TEXT("hero.hurt"), GetOwner()->GetActorLocation());
+	OnHurt.Broadcast(From);
+	OnStruck.Broadcast(From);
+}
+
 void UBSMatchHeroRig::HandleHurt(const FBSHeroHurtInfo& Hurt)
 {
 	NoteHurt(Hurt.bLanded && !Hurt.bSoft && !Hurt.bEvaded, Hurt.bReadDodge, Hurt.Source.Get(), GetOwner()->GetActorLocation(), Hurt.Trauma);

@@ -945,9 +945,9 @@ void ABSPvpDirector::Play(const FBSPvpEvent& E)
 		break;
 	case EBSPvpEventType::GiftOpened:
 		// Les Pétards s'annoncent par leurs repères et leur mèche ; seul l'or sonne
-		if (E.Count <= 0 && Progress.IsValid())
+		if (const FBSProgressionData* Money = E.Count <= 0 ? Desk().Data() : nullptr)
 		{
-			const FString& Gold = Progress->GetData().Wallet.Pickup.SoundGold;
+			const FString& Gold = Money->Wallet.Pickup.SoundGold;
 			if (!Gold.IsEmpty()) { SoundAt(*Gold, FloorAt(E.At)); }
 		}
 		break;

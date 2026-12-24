@@ -1691,6 +1691,13 @@ void FBSNetGuestWorld::ShowHit(const FBSNetHit& Hit)
 		{
 			Board.HurtFrom = BSNetSpace::ToCm(Hit.Origin);
 			Board.HurtAgeS = 0.f;
+			if (ABSNetPvpGuestDirector* Lead = Duel.Get())
+			{
+				// Un coup de duel sans étourdissement ne passe par aucun accusé : il se dit ici, d'où il vient
+				Lead->HearHurt(Board.HurtFrom);
+				UBSMatchHeroRig* Rig = Local.GetRig();
+				if (!Local.TakeReaction() && Rig && Hit.Amount > 0) { Rig->TellHurt(Board.HurtFrom); }
+			}
 		}
 		else if ((Hit.Flags & FBSNetHit::Soft) == 0)
 		{

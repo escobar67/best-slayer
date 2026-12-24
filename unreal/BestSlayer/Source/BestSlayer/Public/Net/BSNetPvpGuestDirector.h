@@ -32,6 +32,8 @@ public:
 	void HearBoss(ABSBossBase* Big);
 	/** Le réseau retire cette copie. Vrai : le directeur la garde le temps qu'elle s'enfonce, puis l'efface. */
 	bool KeepsLeaving(const AActor& Actor) const;
+	/** Le joueur vient d'être touché depuis From, selon l'hôte. */
+	void HearHurt(const FVector& From);
 	void NoteKill(int32 Slot);
 	/** Ce que le salon et l'instantané savent d'un joueur. */
 	void NoteMate(int32 Slot, int32 Level, bool bAway);
@@ -43,6 +45,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void Abandon() override;
 	virtual IBSPvpDesk& Desk() override;
+	virtual bool HurtOrigin(float AgeS, FVector& Out) const override;
 
 	/** Tick de l'hôte auquel la prochaine trame du héros prédit sera jouée. */
 	TFunction<double()> HostTick;
@@ -92,4 +95,6 @@ private:
 	/** Horloge de l'hôte déjà atteinte : elle ne recule pas pour une secousse de la liaison. */
 	double Reached = 0.0;
 	FBSFanalHitLimiter Taps[2];
+	FVector HurtFrom = FVector::ZeroVector;
+	double HurtAt = -1.0;
 };

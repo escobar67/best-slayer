@@ -185,6 +185,8 @@ public:
 	int32 TakeHealthLost();
 	/** Les PV perdus à l'instant viennent d'un coup franc, pas d'un dégât continu. */
 	bool WasStruck() const;
+	/** Coup reçu que l'hôte annonce sans étourdissement : entendu et montré comme un vrai, sans interrompre le geste. */
+	void TellHurt(const FVector& From);
 	/** Un coup a porté : compté, entendu, senti dans la manette, puis annoncé par OnHit. */
 	void Land(const FBSMatchHit& Hit);
 	/** Compte un coup : total de la partie, et étiquette pour l'écran de fin. */

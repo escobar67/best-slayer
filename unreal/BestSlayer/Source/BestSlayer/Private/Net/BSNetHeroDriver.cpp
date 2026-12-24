@@ -16,6 +16,8 @@
 
 namespace BSNetDriverImpl
 {
+	/** Entre la réaction du héros et le récit du même coup, au plus (s). */
+	constexpr double SameHitS = 0.4;
 	constexpr float TickS = 1.f / 60.f;
 	/** Gravité du jeu Godot (m/s²), que les kits reprennent, et freinages d'un héros étourdi (`Steer`). */
 	constexpr double GravityMS2 = 9.8;
@@ -91,6 +93,7 @@ bool FBSNetHeroDriver::Take(ACharacter& Body)
 	StaggerLeft = 0;
 	bWasStaggered = false;
 	bStaggerPending = false;
+	ReactedAt = -1.0;
 	GaugeHold = FBSNetPuppetGauge();
 	return true;
 }
@@ -386,6 +389,7 @@ void FBSNetHeroDriver::SetVelocity(const FVector& Vel)
 	{
 		bStaggerPending = false;
 		TakeHostHit(1.f, false, VelCm);
+		ReactedAt = Hero.IsValid() && Hero->GetWorld() ? Hero->GetWorld()->GetTimeSeconds() : -1.0;
 	}
 	if (UCharacterMovementComponent* Cmc = Move.Get())
 	{
@@ -416,6 +420,15 @@ void FBSNetHeroDriver::SetStagger(int32 Ticks)
 {
 	// Pendant la protection qui suit un coup, c'est le même coup que l'hôte raconte encore
 	bStaggerPending = Ticks > 0 && !IsHurt() && !IsDead();
+}
+
+bool FBSNetHeroDriver::TakeReaction()
+{
+	// L'accusé arrive avant le coup, montré avec le retard d'affichage ; au-delà, c'est un autre coup
+	const double Now = Hero.IsValid() && Hero->GetWorld() ? Hero->GetWorld()->GetTimeSeconds() : 0.0;
+	const bool bDone = ReactedAt >= 0.0 && Now - ReactedAt <= BSNetDriverImpl::SameHitS;
+	ReactedAt = -1.0;
+	return bDone;
 }
 
 void FBSNetHeroDriver::TakeHostHit(float Damage, bool bSoft, const FVector& Push)

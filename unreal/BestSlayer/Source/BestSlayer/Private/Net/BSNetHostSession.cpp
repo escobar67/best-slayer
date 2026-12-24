@@ -320,7 +320,9 @@ TArray<int32> FBSNetHostSession::DropGhosts()
 		if (!Setup.Players[I].bBot && !Slots.Has(Setup.Players[I].Slot))
 		{
 			Gone.Add(Setup.Players[I].Slot);
-			Setup.Players.RemoveAt(I);
+			// Au Débordement, un bot reprend sa place avec le même héros : les autres l'ont déjà assis
+			if (Setup.Options.IsPvp()) { Setup.Players[I].bBot = true; }
+			else { Setup.Players.RemoveAt(I); }
 		}
 	}
 	return Gone;
@@ -886,6 +888,7 @@ void FBSNetHostSession::OnRequest(int32 Slot, const FBSNetRequest& R)
 	case FBSNetRequest::EKind::Reroll:
 	{
 		const FString Reason = Game.Reroll(Slot, R.Id);
+		SendSlotStates(MatchTick);   // refus restants d'abord : l'écran relit le compte avec les nouvelles cartes
 		if (Reason.IsEmpty())
 		{
 			OfferChanged(Slot, R.Id);

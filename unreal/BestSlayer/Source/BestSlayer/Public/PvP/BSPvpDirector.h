@@ -106,6 +106,8 @@ public:
 	FBSPvpForge& Forges() { return Smiths; }
 	/** Cartes, bourse et forge du joueur de ce poste : tout ce que le HUD demande passe par là. */
 	virtual IBSPvpDesk& Desk();
+	/** En ligne : vraie origine du coup reçu il y a AgeS secondes. Faux : celle que le héros a sentie est la bonne. */
+	virtual bool HurtOrigin(float AgeS, FVector& Out) const { return false; }
 
 	/** Couleur relative au joueur de cette machine. */
 	FLinearColor TeamColor(EBSPvpTeam Team) const;

@@ -59,10 +59,9 @@ private:
 	int32 Followed = -1;
 	float WorthIn = 0.f;
 	bool bWorth = false;
-	/** Offre dont une demande est partie, et cartes qu'elle montrait. */
+	/** Offre dont une demande est partie. */
 	int32 AskedOffer = 0;
 	bool bReroll = false;
-	TArray<FString> Before;
 	EBSPvpAnswer OfferSaid = EBSPvpAnswer::None;
 	EBSPvpAnswer BuySaid = EBSPvpAnswer::None;
 };

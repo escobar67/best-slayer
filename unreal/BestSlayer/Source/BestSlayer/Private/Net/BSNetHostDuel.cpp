@@ -155,7 +155,7 @@ void FBSNetHostWorld::PlayPast(FSeat& Seat, const FBSNetInputFrame& Frame)
 			M.ShiftCm = Shift;
 			S->Body->SetActorLocation(S->Body->GetActorLocation() + Shift, false, nullptr, ETeleportType::TeleportPhysics);
 		}
-		Badge->bSeenOpen = Past->DuelOpenAt(Seat.Slot, M.bOpen);
+		Badge->bSeenOpen = M.bOpen || Past->DuelOpenAt(Seat.Slot, false); // ouverte à l'arrivée du coup, ou ouverte à son écran
 		Badge->bDuelOpen = Badge->bSeenOpen;
 		Back.Add(M);
 	}
@@ -170,6 +170,12 @@ void FBSNetHostWorld::PlayPast(FSeat& Seat, const FBSNetInputFrame& Frame)
 		// Ce que le coup lui a fait (recul) reste : seul le décalage est repris
 		if (M.Body.IsValid() && !M.ShiftCm.IsZero()) { M.Body->SetActorLocation(M.Body->GetActorLocation() - M.ShiftCm, false, nullptr, ETeleportType::TeleportPhysics); }
 	}
+}
+
+bool FBSNetHostWorld::IsDuelOver() const
+{
+	const ABSPvpDirector* P = Duel.Get();
+	return P && P->GetMatch() && P->GetMatch()->IsFinished();
 }
 
 FString FBSNetHostWorld::SendPvp(int32 Slot, const FString& Kind, const FString& Affix)

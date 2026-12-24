@@ -726,6 +726,7 @@ void UBSNetSubsystem::KeepWorldRunning()
 	// À plusieurs, le temps est commun : un menu, un écran de cartes ou un arrêt sur coup ne fige personne
 	bPausedAlone = false;
 	if (UGameplayStatics::IsGamePaused(World)) { UGameplayStatics::SetGamePaused(World, false); }
+	if (HostWorld.IsValid() && HostWorld->IsDuelOver()) { return; } // le ralenti de fin est au directeur
 	if (!FMath::IsNearlyEqual(UGameplayStatics::GetGlobalTimeDilation(World), 1.f)) { UGameplayStatics::SetGlobalTimeDilation(World, 1.f); }
 }
 

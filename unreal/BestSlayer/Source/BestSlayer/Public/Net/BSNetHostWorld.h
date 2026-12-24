@@ -113,6 +113,8 @@ public:
 	virtual FString BuyAtForge(int32 Slot, const FString& Request) override;
 	virtual void SetScreenOpen(int32 Slot, bool bForge, bool bOpen) override;
 	virtual FString PressInteract(int32 Slot) override;
+	/** La partie de Débordement est jouée : son ralenti de fin est au directeur. */
+	bool IsDuelOver() const;
 	virtual FString SendPvp(int32 Slot, const FString& Kind, const FString& Affix) override;
 	virtual void ShowSignal(const FBSNetSignal& Signal) override;
 
