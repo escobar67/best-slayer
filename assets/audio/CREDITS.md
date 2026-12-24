@@ -12,6 +12,7 @@
 | `sfx/faille_fissure_1.wav`, `faille_dechirure_1.wav`, `faille_sortie_1.wav`, `faille_fermeture_1.wav` (très grande Faille, apparition de l'Astrarique) | Montés le 2026-12-11 par `tools/audio/build_rift_sfx.py` à partir de sons du projet (`gate_open_1`, `gate_announce_1`, `boss_arrival_rumble_1`, `breche_impact_3`, `boss_slam_1`) transposés, inversés, plus souffle et infra-grave de synthèse | Licences des sons d'origine (voir leurs lignes) |
 | `sfx/recycleur_envol_1.wav`, `recycleur_emboite_1.wav`, `recycleur_vapeur_1.wav` (assemblage du Grand Recycleur) | Montés le 2026-12-11 par `tools/audio/build_recycler_sfx.py` à partir de sons du projet (`bos_grand_recycleur_attack_magnet_1`, `bos_grand_recycleur_attack_press_1`, `porte_coup_1`, `porte_coup_3`, `boss_slam_1`) transposés et filtrés, plus vapeur et infra-grave de synthèse | Licences des sons d'origine (voir leurs lignes) |
 | `sfx/boss_impact_<boss>_1..3.ogg` (contremaitre, grand_recycleur, astrarique, mere_crachat), `boss_grappin_plante_1.ogg`, `boss_charge_depart_1.ogg`, `boss_fonte_vague_1..2.ogg` (impacts au sol propres à chaque boss, audit des ondes de choc du 2026-12-13) | Montés le 2026-12-13 par `tools/audio/build_boss_impact_sfx.py` à partir de sons du projet (`imp_<boss>_*`, `porte_coup_*`, `bos_grand_recycleur_attack_press_1`, `recycleur_vapeur_1`, `bos_astrarique_attack_dial_1`, `mc_pas_*`, `ct_pas_1`, `boss_projectile_impact_1`, `explosion_1..2`, `boss_slam_1`, `boss_arrival_rumble_1`) transposés, filtrés et superposés ; aucune synthèse | Licences des sons d'origine (voir leurs lignes) |
+| `sfx/bos_<boss>_*` (préparations, attaques, phases, pas et morts des quatre boss, sauf le laser de la Mère-Crachat, plus bas) | Synthèse pure du projet, sans prise tierce : `tools/audio/gen_boss_sfx.py`. | Création du projet |
 | `sfx/pvp_breach_open_1.wav`, `pvp_breach_close_1.wav`, `pvp_send_in_1.wav`, `pvp_fanal_danger_1.wav`, `pvp_fanal_destroyed_1.wav`, `pvp_defeat_1.wav`, `pvp_draw_1.wav`, `pvp_miniboss_warn_1.wav`, `pvp_miniboss_emerge_1.wav` (mode PvP Débordement, lot 8) — **PROVISOIRES** | Montés le 2026-12-16 par `tools/audio/build_pvp_sfx.py` à partir de sons du projet (`gate_open_1`, `gate_announce_1`, `ct_chaine_loop`, `boss_slam_1`, `boss_arrival_rumble_1`, `porte_chute_1`, `recycleur_vapeur_1`, `rec_moteur_loop`, `fuse_beep_1`, `stage_start_1`, `wave_start_1`, `victory_1`, `bos_grand_recycleur_death_1`, `enemy_fissureur_voc_1`, `fissureur_eruption_1`) découpés, transposés, filtrés et superposés ; aucune nouvelle source. Certaines sources sont elles-mêmes de synthèse (`boss_arrival_rumble_1`, vapeur de `recycleur_vapeur_1`) ou provisoires (Fissureur) : ce ne sont donc pas des prises CC0 pures. À remplacer après écoute. L'événement `pvp_guide` rejoue `card_pick_1.wav` transposé. | Licences des sons d'origine (voir leurs lignes) |
 
 Liste exacte des fichiers de banque utilisés : `tools/audio/sfx_sources.json`. Les banques brutes ne sont **jamais**
@@ -179,6 +180,12 @@ Voix (bus Voix) : aucune réplique publiée. Le branchement est prêt (`audio.js
 
 Salon PvP « Veillée d'armes » (2026-12-18, `design/ux/salon-pvp.md`), tout en CC0 (licence vérifiée sur chaque page) :
 `music/` `pvp_lobby.ogg` (thème `pvp_lobby`, normalisé à −14 LUFS) : cynicmusic,
-[Epic Endgame Cinematic](https://opengameart.org/content/epic-endgame-cinematic) (ChoirChordsBassMaster) ;
+[Epic Endgame Cinematic](https://opengameart.org/content/epic-endgame-cinematic) (fichier « ChoirChordsBassMaster ») ;
 `sfx/pvp_lobby_horn_1.ogg` : StumpyStrust, [Their Coming](https://opengameart.org/content/their-coming-generic-horn-sound) (fondu de fin) ;
 `sfx/pvp_lobby_fuse_1.ogg` : themightyglider, [Simple Fuse Sound](https://opengameart.org/content/simple-fuse-sound).
+
+## Sons propres à la version Unreal (2026-12-24)
+
+`unreal/BestSlayer/Audio/sfx/ue_*` : corps des héros, annonces, frappes, boss, raretés, lieux. Montages de prises CC0
+d'OpenGameArt ; la liste complète (fichier, auteur, page) est dans `unreal/BestSlayer/Audio/sources/cc0/README.md`.
+Auteurs : Aj_, aquinn, bart, blacklodgegames, BMacZero, cicifyre, Cough-E, EmoPreben, faxcorp, fvcalderan, IgnasD, Kenney, mikeask, Nocturnal_Vanguard, PagDev, PWL, qubodup, rubberduck, SketchMan3, StarNinjas, themightyglider, Thimras, TinyWorlds, Vehicle, wolfwoot, YCbCr.

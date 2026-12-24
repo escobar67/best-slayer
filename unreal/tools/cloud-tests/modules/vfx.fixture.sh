@@ -3,11 +3,14 @@
 # clés à points, listes indexées depuis 0, booléens 1/0, textes gardés, clés « _ » ignorées. Même règle que le lecteur
 # moteur BSFlatJsonLoader. Variables fournies par run.sh : BS_HERE, BS_SRC, BS_OUT, BS_REPO.
 set -euo pipefail
-python3 - "$BS_REPO/assets/data" "$BS_REPO/unreal/BestSlayer/Data/vfx.json" "$BS_OUT/BSVfxJsonFixture.h" <<'PY'
+# feedback_regle.json : feedback.json avec les réglages propres à Unreal (ripostes de boss)
+python3 "$BS_HERE/tuned_data.py" "$BS_REPO" "$BS_OUT/vfx_regle"
+python3 - "$BS_REPO/assets/data" "$BS_REPO/unreal/BestSlayer/Data/vfx.json" "$BS_OUT/BSVfxJsonFixture.h" "$BS_OUT/vfx_regle/feedback.json" <<'PY'
 import json, os, sys
 root, vfx, dst = sys.argv[1], sys.argv[2], sys.argv[3]
 files = {n: os.path.join(root, n) for n in ["feedback.json", "bosses.json", "enemies.json", "loot_items.json", "arena_waves.json"] + ["heroes/%s.json" % h for h in ("fantassin", "severe", "demain_9", "breche")]}
 files["vfx.json"] = vfx
+files["feedback_regle.json"] = sys.argv[4]
 files["vfx_aaa.json"] = os.path.join(os.path.dirname(vfx), "vfx_aaa.json")
 files["depouilles.json"] = os.path.join(os.path.dirname(vfx), "depouilles.json")
 def flat(prefix, v, out):

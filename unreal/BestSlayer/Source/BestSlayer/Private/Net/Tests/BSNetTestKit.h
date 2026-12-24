@@ -530,6 +530,10 @@ namespace BSNetTestKit
 		/** Faux : l'arène ne finit jamais de charger. */
 		bool bLoads = true;
 		int32 LoadTicks = 0;
+		/** Images passées derrière le voile après l'ouverture de l'arène ; bVeiledStart : la partie est partie sans attendre. */
+		int32 VeilTicks = 0;
+		bool bSaidReady = false;
+		bool bVeiledStart = false;
 		FGuestPost(FNet& Net, const TCHAR* Address, uint32 Seed, const FBSNetBuild& InBuild = Build())
 			: Port(Net, Address), Dice(Seed), Link(Port, Dice, Config()), Session(Link, Game, Config(), Catalog(), InBuild), World(Config(), Game, false)
 		{
@@ -539,14 +543,17 @@ namespace BSNetTestKit
 		{
 			Link.Tick(Now);
 			Session.Tick(Now, 1700000000 + Now / 1000);
-			if (Session.GetState() == EBSNetState::Loading && bLoads && ++LoadTicks == 20)
+			if (Session.GetState() == EBSNetState::Loading && bLoads && ++LoadTicks >= 20 && !bSaidReady && !Session.HoldsReady(LoadTicks < 20 + VeilTicks))
 			{
+				bSaidReady = true;
+				bVeiledStart = LoadTicks < 20 + VeilTicks;
 				World.Reset();
 				Session.ArenaReady(&World);
 			}
 			if (Session.GetState() != EBSNetState::Loading)
 			{
 				LoadTicks = 0;
+				bSaidReady = false;
 			}
 			if (Session.GetState() == EBSNetState::Running)
 			{

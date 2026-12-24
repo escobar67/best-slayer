@@ -3,6 +3,7 @@
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/SkeletalMesh.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -22,7 +23,7 @@ namespace BSDissolveSkinDetail
 			TArray<FString> Errors;
 			FBSFlatJson Feedback, Scene;
 			BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feedback, Errors);
-			BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/presentation.json"), Scene, Errors);
+			BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/presentation.json")), Scene, Errors);
 			for (const FString& Error : Errors)
 			{
 				UE_LOG(LogBestSlayer, Warning, TEXT("Dissolution : %s"), *Error);

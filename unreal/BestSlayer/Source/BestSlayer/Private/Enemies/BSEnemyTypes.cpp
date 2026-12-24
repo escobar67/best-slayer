@@ -30,6 +30,7 @@ ABSFaucheur::ABSFaucheur()
 {
 	EnemyId = TEXT("faucheur");
 	WindupSwell = 0.2f; // enemy.gd : il gonfle de 20 % en préparant son bond
+	LateKind = EBSLateKind::LongReap;
 }
 
 void ABSFaucheur::SetupFromData(const FBSEnemyData& D)
@@ -56,6 +57,7 @@ void ABSFaucheur::PerformAction(const FBSEnemyIntent& Intent)
 ABSTank::ABSTank()
 {
 	EnemyId = TEXT("tank");
+	LateKind = EBSLateKind::Recall;
 }
 
 void ABSTank::SetupFromData(const FBSEnemyData& D)
@@ -164,6 +166,7 @@ ABSPetard::ABSPetard()
 {
 	EnemyId = TEXT("petard");
 	WindupSwell = 0.3f; // petard.gd : il enfle de 30 % pendant la mèche
+	LateKind = EBSLateKind::FourFuses;
 }
 
 void ABSPetard::SetupFromData(const FBSEnemyData& D)
@@ -184,7 +187,7 @@ void ABSPetard::OnIntent(const FBSEnemyIntent& Intent)
 	if (Intent.bFuseTick && !Intent.bDie) // pas de tic après la détonation
 	{
 		BP_OnFuseTick(Intent.bFirstFuseTick, Intent.FuseProgress);
-		UBSAudioSubsystem::Cue(this, TEXT("enemy.fuse_tick"), GetActorLocation(), EnemyId.ToString());
+		UBSAudioSubsystem::Cue(this, FBSAudioRules::FuseCue(Intent.FuseProgress), GetActorLocation(), EnemyId.ToString());
 	}
 }
 
@@ -193,6 +196,35 @@ void ABSPetard::OnPhaseEntered(EBSEnemyPhase NewPhase)
 	if (NewPhase != EBSEnemyPhase::Dead)
 	{
 		bFuseLit = NewPhase == EBSEnemyPhase::Windup;
+		bCross = bFuseLit ? IsLateAttacking() : bCross && NewPhase == EBSEnemyPhase::Active;
+	}
+}
+
+void ABSPetard::PerformLate(const FBSEnemyIntent& Intent)
+{
+	Explode(GetActorLocation(), false);
+}
+
+void ABSPetard::BurnCross(AActor* Credit)
+{
+	const TArray<FBSAttackZone> Arms = LateZones();
+	ShowLateRelease();
+	StrikeZones(Arms, LateDamage(), Late.T.KnockbackMS, false, NAME_None);
+	// Comme sa boule de feu, la croix blesse les ennemis : on l'attire au milieu des siens, ou on l'y envoie
+	TArray<ABSEnemyBase*> Burnt;
+	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
+	{
+		const FVector Feet = It->GetFeet();
+		if (*It != this && !It->IsDead() && !It->IsInvulnerableNow()
+			&& Arms.ContainsByPredicate([&Feet](const FBSAttackZone& Arm) { return Arm.Contains(Feet); })
+			&& !BSEnemyWorld::CoveredFromArea(GetWorld(), AI.AreaCover, NAME_None, GetFeet(), Feet))
+		{
+			Burnt.Add(*It);
+		}
+	}
+	for (ABSEnemyBase* Enemy : Burnt)
+	{
+		BlastEnemy(*Enemy, LateDamage(), Late.T.KnockbackMS, GetActorLocation(), Credit);
 	}
 }
 
@@ -229,6 +261,11 @@ void ABSPetard::Explode(const FVector& At, bool bKilledDuringFuse)
 	case BSEnemyRules::EBlastCredit::Pusher: Credit = LastPusher.Get(); break;
 	default: break;
 	}
+	if (bCross)
+	{
+		BurnCross(Credit);
+		return;
+	}
 	Blast(At, Brain.T.Radius, Data.Damage, true, Brain.T.Knockback, Credit);
 	BP_OnExplode(At, Brain.T.Radius);
 	ABSVfxWorld::PetardExplode(this, At, Brain.T.Radius);
@@ -241,6 +278,7 @@ ABSTireur::ABSTireur()
 {
 	EnemyId = TEXT("tireur");
 	ProjectileClass = ABSEnemyProjectile::StaticClass();
+	LateKind = EBSLateKind::GuardOrb;
 }
 
 void ABSTireur::SetupFromData(const FBSEnemyData& D)
@@ -266,7 +304,21 @@ bool ABSTireur::SenseLineOfSight(bool bDecisionTick)
 
 void ABSTireur::PerformAction(const FBSEnemyIntent& Intent)
 {
-	if (Intent.Action != EBSEnemyAction::Fire || !ProjectileClass)
+	if (Intent.Action == EBSEnemyAction::Fire)
+	{
+		Fire(Intent, 0.f);
+	}
+}
+
+void ABSTireur::PerformLate(const FBSEnemyIntent& Intent)
+{
+	// L'orbe passe le héros, s'arrête dans son dos et revient sur lui : reculer ne suffit plus
+	Fire(Intent, static_cast<float>(TargetOffset().Size()) + Late.T.Gap);
+}
+
+void ABSTireur::Fire(const FBSEnemyIntent& Intent, float GuardCm)
+{
+	if (!ProjectileClass)
 	{
 		return;
 	}
@@ -287,6 +339,13 @@ void ABSTireur::PerformAction(const FBSEnemyIntent& Intent)
 	Shot.Lifetime = Brain.T.ProjectileLifetime;
 	Shot.ReflectSpeedMult = Brain.T.ReflectSpeedMult;
 	Shot.ReflectDamageMult = Brain.T.ReflectDamageMult;
+	Shot.GuardTravel = FMath::Max(GuardCm - MuzzleForwardCm, 0.f);
+	Shot.GuardHold = Late.T.HoldS;
+	Shot.GuardReturnSpeed = Late.T.ReturnSpeed;
+	if (GuardCm > 0.f)
+	{
+		Shot.Damage *= Late.T.DamageMult;
+	}
 	Orb->Launch(Shot, Data.DamageType, this);
 	Orb->FinishSpawning(Xf);
 	BP_OnFire(Orb, Muzzle, Dir);

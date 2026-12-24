@@ -290,12 +290,16 @@ def main():
     models = {m["id"]: m for m in load(os.path.join(TOOLS, "models.json"))["models"]}
     presentation = load(os.path.join(TOOLS, "..", "BestSlayer", "Data", "presentation.json"))["models"]
 
-    # Ennemis Tripo (6 000 triangles) et héros (toujours à l'écran, à 3,9 m) : maillage plein seul, la réduction
-    # automatique d'Unreal les dégradait de près (R23, R28).
+    # Héros (toujours à l'écran, à 3,9 m) : maillage plein seul, la réduction automatique d'Unreal les dégradait de près
+    # (R23, R28). Ennemis : deux niveaux de plus, mais c'est Data/foule_lointaine.json qui décide quand, jamais avant 10 m.
+    far = load(os.path.join(TOOLS, "..", "BestSlayer", "Data", "foule_lointaine.json"))["niveaux_m"]
+    if len(far) != 2 or far[0] < 10 or far[1] <= far[0]:
+        errors.append("foule_lointaine.json : deux distances croissantes attendues, la première à 10 m au moins (R23)")
     for mid, model in models.items():
         file = (model.get("look") or {}).get("file", "")
-        if not model.get("kind") and (file == "enemies.json" or file.startswith("heroes/")) and model.get("lods") != 1:
-            errors.append("{} : sans « lods »: 1 (LOD réduits de près)".format(mid))
+        want = 3 if file == "enemies.json" else (1 if file.startswith("heroes/") else 0)
+        if not model.get("kind") and want and model.get("lods") != want:
+            errors.append("{} : « lods »: {} attendu".format(mid, want))
     # Clips demandés par les animateurs (Data/animation.json > heroes > <id> > clips) : tous importés (R33).
     animation = load(os.path.join(TOOLS, "..", "BestSlayer", "Data", "animation.json"))
     for hid, cfg in (animation.get("heroes") or {}).items():

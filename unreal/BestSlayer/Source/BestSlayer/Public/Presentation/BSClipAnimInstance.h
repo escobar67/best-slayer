@@ -100,7 +100,10 @@ public:
 
 	/** Os qui tournent sur eux-mêmes par-dessus le clip ; liste vide : aucun. */
 	void SetSpins(const TArray<FBSBoneSpin>& InSpins) { Spins = InSpins; }
-	const TArray<FBSBoneSpin>& GetSpins() const { return Spins; }
+	/** Os tournés par le geste d'une riposte de boss, en plus des pièces qui tournent. */
+	void SetTurns(const TArray<FBSBoneSpin>& InTurns) { Turns = InTurns; }
+	/** Pièces qui tournent, puis os du geste. */
+	TArray<FBSBoneSpin> GetSpins() const { TArray<FBSBoneSpin> All = Spins; All.Append(Turns); return All; }
 
 	/** Chaîne couchée par la physique, à la place du clip ; vide : aucune. */
 	void SetRope(const FBSBoneRope& InRope) { Rope = InRope; }
@@ -126,6 +129,7 @@ private:
 	FVector FlinchAxis = FVector::ZeroVector;
 	float FlinchAngle = 0.f;
 	TArray<FBSBoneSpin> Spins;
+	TArray<FBSBoneSpin> Turns;
 	FBSBoneRope Rope;
 	TArray<TPair<FName, FName>> ArmPairs;
 

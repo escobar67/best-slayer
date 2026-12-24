@@ -1691,27 +1691,44 @@ void FBSMenuReconnect::OnPaint(IBSMenuCanvas& C) const
 	DrawItems(C);
 }
 
+namespace BSMenuOnlineNote
+{
+	/** Quelques mots sur une bande fondue, sous les annonces et au-dessus du viseur. */
+	void Band(IBSMenuCanvas& C, const FString& Text, float Size)
+	{
+		using namespace BSMenuTint;
+		const float W = C.Width();
+		constexpr float Y = 330.f; // sous les annonces, au-dessus du viseur
+		const auto Strip = [&C, W](float Top, float H, float Share)
+		{
+			const FBSMenuColor Full = InkGround.WithA(0.72f * Share);
+			C.Gradient({W * 0.5f - 300.f, Top, 600.f, H}, true, {{0.f, InkGround.WithA(0.f)}, {0.3f, Full}, {0.7f, Full}, {1.f, InkGround.WithA(0.f)}});
+		};
+		Strip(Y, 62.f, 1.f);
+		for (int32 I = 0; I < 8; ++I)
+		{
+			// Bords fondus, comme l'écran de reconnexion
+			const float Share = 1.f - (static_cast<float>(I) + 0.5f) / 8.f;
+			Strip(Y - 3.f * static_cast<float>(I + 1), 3.f, Share * Share);
+			Strip(Y + 62.f + 3.f * static_cast<float>(I), 3.f, Share * Share);
+		}
+		C.Text(W * 0.5f, Y + 44.f, Text, BSMenuDraw::Title(Size).Aligned(EBSMenuAlign::Center));
+	}
+}
+
 void BSMenuOnline::PaintBack(IBSMenuCanvas& C, float T, bool bReduceMotion)
 {
-	using namespace BSMenuTint;
 	if (T < 0.f || T >= BackS) { return; }
 	const float W = C.Width();
 	// Le voile de la coupure se lève d'abord : le combat est déjà rendu au joueur
 	C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, FBSMenuColor{0.f, 0.f, 0.f, 0.4f * (1.f - BSMenuDraw::Ease(T, 0.f, 0.25f))});
 	const FBSMenuLayer Layer(C, bReduceMotion ? 1.f : 1.f - BSMenuDraw::Ease(T, BackS - 0.35f, 0.35f));
-	constexpr float Y = 330.f; // sous les annonces, au-dessus du viseur
-	const auto Band = [&C, W](float Top, float H, float Share)
-	{
-		const FBSMenuColor Full = InkGround.WithA(0.72f * Share);
-		C.Gradient({W * 0.5f - 300.f, Top, 600.f, H}, true, {{0.f, InkGround.WithA(0.f)}, {0.3f, Full}, {0.7f, Full}, {1.f, InkGround.WithA(0.f)}});
-	};
-	Band(Y, 62.f, 1.f);
-	for (int32 I = 0; I < 8; ++I)
-	{
-		// Bords fondus, comme l'écran de reconnexion
-		const float Share = 1.f - (static_cast<float>(I) + 0.5f) / 8.f;
-		Band(Y - 3.f * static_cast<float>(I + 1), 3.f, Share * Share);
-		Band(Y + 62.f + 3.f * static_cast<float>(I), 3.f, Share * Share);
-	}
-	C.Text(W * 0.5f, Y + 44.f, FString(TEXT("Reconnecté")), BSMenuDraw::Title(40.f).Aligned(EBSMenuAlign::Center));
+	BSMenuOnlineNote::Band(C, FString(TEXT("Reconnecté")), 40.f);
+}
+
+void BSMenuOnline::PaintNote(IBSMenuCanvas& C, float T, const FString& Text, bool bReduceMotion)
+{
+	if (T < 0.f || T >= NoteS || Text.IsEmpty()) { return; }
+	const FBSMenuLayer Layer(C, bReduceMotion ? 1.f : BSMenuDraw::Ease(T, 0.f, 0.12f) * (1.f - BSMenuDraw::Ease(T, NoteS - 0.35f, 0.35f)));
+	BSMenuOnlineNote::Band(C, Text, 32.f);
 }

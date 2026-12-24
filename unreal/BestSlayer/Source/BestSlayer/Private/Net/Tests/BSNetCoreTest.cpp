@@ -3,6 +3,7 @@
 #include "../../Tests/BSTestMacros.h"
 #include "BSNetTestKit.h"
 #include "BSNetGodotGolden.h"
+#include "Hero/Common/BSHeroReflex.h"
 #include "Net/BSNetHeroPredictor.h"
 #include "Net/BSNetPvp.h"
 #include "Net/BSNetSpace.h"
@@ -349,6 +350,34 @@ namespace BSNetCoreTestTools
 		return A;
 	}
 
+	/** Le même héros, avec la vraie chaleur de la Frappe au rebond. */
+	struct FWarmHero : FHero
+	{
+		FBSHeroReflex Reflex;
+		FWarmHero()
+		{
+			Reflex.Config.ReboundTo = 9;
+			Reflex.Config.HeatMax = 3;
+			Reflex.Config.HeatTicks = 90;
+			Reflex.Config.ReadDodgeHeat = 1;
+		}
+		void PlayWarm(const FBSNetInputFrame& F)
+		{
+			Reflex.BeginTick(false, true);
+			Play(F);
+		}
+		virtual void StepOnce(const FBSNetInputFrame& Frame, FBSNetPredictedStep& Out) override
+		{
+			Reflex.BeginTick(false, true);
+			FHero::StepOnce(Frame, Out);
+			Out.Heat = Reflex.GetHeat();
+			Out.HeatSpills = Reflex.HeatSpills();
+		}
+		virtual void ShiftHeat(int32 Steps) override { Reflex.ShiftHeat(Steps); }
+		virtual int32 HeatMax() const override { return Reflex.Config.HeatMax; }
+		virtual int32 HeatSpills() const override { return Reflex.HeatSpills(); }
+	};
+
 	/** Une liaison nue de chaque côté, pour compter ce qui arrive. */
 	struct FEar : IBSNetTransportEvents
 	{
@@ -584,6 +613,87 @@ BS_TEST(FBSNetHeroPredictorTest, "BestSlayer.Net.HeroPredictor")
 	BS_TRUE("contact prédit", FBSNetHeroPredictor::Contact(Origin, FVector(4.0, 0.0, 0.0), 0.8, FVector(3.0, -0.9, 0.5), Origin, Cfg));
 	BS_FALSE("trop loin", FBSNetHeroPredictor::Contact(Origin, FVector(4.0, 0.0, 0.0), 0.8, FVector(3.0, -0.9, 3.0), Origin, Cfg));
 	BS_TRUE("ennemi qui arrive", FBSNetHeroPredictor::Contact(Origin, FVector(4.0, 0.0, 0.0), 0.8, FVector(3.0, -0.9, 2.0), FVector(0.0, 0.0, -6.0), Cfg));
+	BS_PASS;
+}
+
+BS_TEST(FBSNetHeatTest, "BestSlayer.Net.ChaleurDansLAccuse")
+{
+	using namespace BSNetCoreTestTools;
+	const FBSNetConfig& Cfg = BSNetTestKit::Config();
+	FWarmHero Mine;     // l'invité ne sait pas que son esquive a évité un coup
+	FWarmHero Theirs;   // l'hôte, lui, voit l'esquive lue
+	FBSNetHeroPredictor Predictor(Mine, Cfg);
+	TArray<FBSNetInputFrame> Wire;
+	TArray<TArray<uint8>> Back;
+	constexpr int32 Delay = 6;
+	int32 AgreedAt = -1;
+	int32 Highest = 0;
+	int32 Apart = 0;
+	int32 Gains = 0;
+	for (int32 T = 0; T < 260; ++T)
+	{
+		if (Back.Num() > Delay)
+		{
+			FBSNetAck Read;
+			BS_TRUE("Accusé lisible", Read.Decode(Back[0]));
+			Predictor.QueueAck(Read);
+			Back.RemoveAt(0);
+		}
+		for (const FBSNetInputFrame& F : Predictor.Tick()) { Wire.Add(F); }
+		if (Wire.Num() > Delay)
+		{
+			Theirs.PlayWarm(Wire[0]);
+			if (T == 60) { Theirs.Reflex.ReadDodged(); }
+			FBSNetAck A = AckOf(Theirs, Wire[0].Tick, 2);
+			A.Heat = Theirs.Reflex.GetHeat();
+			Back.Add(A.Encode());
+			Wire.RemoveAt(0);
+		}
+		for (const FBSHeroReflexEvent& E : Mine.Reflex.TakeEvents()) { Gains += E.Kind == EBSHeroReflexKind::PressReplayed ? 0 : 1; }
+		Highest = FMath::Max(Highest, Mine.Reflex.GetHeat());
+		if (T >= 60 && AgreedAt < 0 && Mine.Reflex.GetHeat() == 1) { AgreedAt = T; }
+		Apart += Mine.Reflex.GetHeat() != Theirs.Reflex.GetHeat() ? 1 : 0;
+	}
+	std::printf("  Esquive lue chez l'hôte : l'invité a son cran %d ticks plus tard (jamais avant), postes en désaccord %d ticks sur 260\n", AgreedAt - 60, Apart);
+	BS_TRUE("L'invité reçoit son cran", AgreedAt >= 60 && AgreedAt - 60 <= Delay + 2);
+	BS_EQ("Une seule fois, pas à chaque accusé", Highest, 1);
+	BS_EQ("Sans annonce : seule la lueur change", Gains, 0);
+	BS_EQ("Puis l'arme refroidit des deux côtés", Mine.Reflex.GetHeat() + Theirs.Reflex.GetHeat(), 0);
+	FBSNetAck Cold;
+	BS_EQ("Arme froide : l'accusé garde sa taille", Cold.Encode().Num(), FBSNetAck::Bytes);
+	Cold.Heat = 2;
+	TArray<uint8> Warm = Cold.Encode();
+	BS_EQ("Arme chaude : un octet", Warm.Num(), FBSNetAck::Bytes + 1);
+	Warm.Add(0);
+	BS_FALSE("Taille inconnue : refusé", Cold.Decode(Warm));
+	BS_PASS;
+}
+
+BS_TEST(FBSNetStepRoomTest, "BestSlayer.Net.PlaceDuPas")
+{
+	TArray<FBSNetInputFrame> Frames;
+	for (int32 I = 0; I < 5; ++I)
+	{
+		FBSNetInputFrame F;
+		F.Tick = static_cast<uint32>(40 + I);
+		F.Held = 255;
+		F.StepRoomM = I == 1 ? 1.237 : I == 3 ? 0.0 : I == 4 ? 99.0 : -1.0;
+		Frames.Add(F);
+	}
+	TArray<uint8> Packet = BSNetInputCodec::Encode(Frames);
+	BS_EQ("Un octet par trame qui porte un pas", Packet.Num(), BSNetInputCodec::HeaderBytes + 5 * BSNetInputCodec::FrameBytes + 3);
+	TArray<FBSNetInputFrame> Got;
+	BS_TRUE("Lisible", BSNetInputCodec::Decode(Packet, Got));
+	BS_NEAR("Arrondie vers le bas : jamais plus loin que mesuré", Got[1].StepRoomM, 1.22, 1e-9);
+	BS_TRUE("Sans cible reste sans cible", Got[0].StepRoomM < 0.0 && Got[2].StepRoomM < 0.0);
+	BS_NEAR("Collé à la cible : zéro, pas « aucune »", Got[3].StepRoomM, 0.0, 1e-9);
+	BS_TRUE("Bornée", Got[4].StepRoomM <= 5.1 + 1e-9);
+	BS_EQ("Le bit ne touche pas les boutons tenus", Got[1].Held, static_cast<int32>(FBSNetInputFrame::AllButtons));
+	Packet.Add(7);
+	BS_FALSE("Un octet de trop : refusé", BSNetInputCodec::Decode(Packet, Got));
+	Packet.RemoveAt(Packet.Num() - 1);
+	Packet.RemoveAt(Packet.Num() - 1);
+	BS_FALSE("Un octet de moins : refusé", BSNetInputCodec::Decode(Packet, Got));
 	BS_PASS;
 }
 

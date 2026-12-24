@@ -286,17 +286,17 @@ FBSSaveValue BSSettingsModel::Get(const FBSGameSettings& S, const std::string& K
 	return Slash == std::string::npos ? FBSSaveValue() : Root[Key.substr(0, Slash)][Key.substr(Slash + 1)];
 }
 
-double BSSettingsModel::EffectiveRenderScale(int32 WindowHeight, double Wanted, bool bNative)
+double BSSettingsModel::EffectiveRenderScale(int32 WindowHeight, double Wanted, bool bNative, int32 MaxLines)
 {
 	if (bNative)
 	{
 		return 1.0;
 	}
-	if (WindowHeight <= RenderHeight)
+	if (WindowHeight <= MaxLines)
 	{
 		return Wanted;
 	}
-	return std::clamp(Wanted * RenderHeight / WindowHeight, 0.25, 1.0);
+	return std::clamp(Wanted * MaxLines / WindowHeight, 0.25, 1.0);
 }
 
 std::string BSSettingsModel::LanguageOf(int32 Setting, const std::string& SystemLocale)

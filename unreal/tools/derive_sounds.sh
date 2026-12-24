@@ -40,15 +40,8 @@ ff -f lavfi -i "aevalsrc='min(t/0.004\,1)*exp(-t*26)*clip((0.09-t)/0.01\,0\,1)*(
 	-af "lowpass=f=2600,aecho=0.6:0.25:23:0.12" -ac 1 -c:a pcm_s16le "$out/ue_ui_refuse_1.wav"
 peak "$out/ue_ui_refuse_1.wav" -3
 
-# --- Cartes (S14) : trois gestes, trois sons ; choisir garde card_pick_1.wav -------------------------------------------
+# --- Cartes (S14) : ouvrir et choisir ; choisir garde card_pick_1.wav -------------------------------------------
 # Enveloppes par aeval (à l'échantillon) : volume=eval=frame ne les suivrait que toutes les 21 ms
-# Survol (2 variantes) : effleurement de carte, 50 ms, sans note
-for v in 1 2; do
-	ff -f lavfi -i "anoisesrc=d=0.09:c=white:r=48000:a=0.7:seed=$((40+v))" -f lavfi -i "aevalsrc='exp(-t*140)*sin(2*PI*$((1500+220*v))*t)':s=48000:d=0.09" -filter_complex \
-		"[0:a]bandpass=f=$((3000+500*v)):w=1.2,aeval='val(0)*(min(t/0.004\,1)*exp(-t*60))'[n];[1:a]volume=0.22[c];[n][c]amix=inputs=2:normalize=0" -ac 1 -c:a pcm_s16le "$out/ue_card_hover_$v.wav"
-	peak "$out/ue_card_hover_$v.wav" -6
-	tail0 "$out/ue_card_hover_$v.wav"
-done
 # Ouverture : trois cartes qui claquent l'une après l'autre sur un souffle qui monte, puis deux lames d'acier (quinte)
 snap() { echo "gte(t\,$1)*exp(-(t-$1)*70)"; }
 ff -f lavfi -i "anoisesrc=d=0.75:c=pink:r=48000:a=0.8:seed=51" -f lavfi -i "anoisesrc=d=0.75:c=white:r=48000:a=0.8:seed=52" \
@@ -58,11 +51,7 @@ ff -f lavfi -i "anoisesrc=d=0.75:c=pink:r=48000:a=0.8:seed=51" -f lavfi -i "anoi
 peak "$out/ue_offer_open_1.wav" -3
 tail0 "$out/ue_offer_open_1.wav"
 
-# --- Vie basse (S16) : un battement « poum-poum » sourd ; harmoniques vers 110-220 Hz pour les petites enceintes --------
-ff -f lavfi -i "aevalsrc='min(t/0.006\,1)*exp(-t*17)*(sin(2*PI*(62*t-34*t*t))+0.45*sin(2*PI*(124*t-60*t*t))+0.2*sin(2*PI*210*t)*exp(-t*30)) + gte(t\,0.24)*min((t-0.24)/0.006\,1)*0.72*exp(-(t-0.24)*19)*(sin(2*PI*(54*(t-0.24)-30*(t-0.24)*(t-0.24)))+0.45*sin(2*PI*108*(t-0.24))+0.16*sin(2*PI*190*(t-0.24))*exp(-(t-0.24)*30))':s=48000:d=0.62" \
-	-af "lowpass=f=420" -ac 1 -c:a pcm_s16le "$out/ue_low_health_1.wav"
-peak "$out/ue_low_health_1.wav" -3
-tail0 "$out/ue_low_health_1.wav"
+# Survol des cartes et vie basse : derive_world_sounds.py depuis le 2026-12-24 (prises réelles)
 
 # --- Soigneur : organique et mouillé, jamais cristallin (pas de parenté avec les récompenses), ni Tireur ni boss -------
 # Matières : voix de gorge humide de synthèse (son riche en harmoniques passé dans des formants, trémolo « mouillé »),
@@ -129,7 +118,8 @@ lufs "$out/ue_mc_lock_1.wav" -14
 # Obus suivants de la salve : attaque seule de chaque prise d'impact (transitoire à 0 ms, 90 ms à décroissance exp.),
 # pour que la salve s'entende comme des impacts distincts et non comme un seul coup
 for i in 1 2 3; do
-	ff -i "$src/boss_impact_mere_crachat_$i.ogg" -af "aresample=48000,silenceremove=start_periods=1:start_threshold=-30dB,afade=t=in:d=0.002,atrim=0:0.09,highpass=f=280,equalizer=f=2500:t=q:w=1:g=4,afade=t=out:st=0.012:d=0.078:curve=exp" -ac 1 -c:a pcm_s16le "$out/ue_mc_mortar_quiet_$i.wav"
+	case $i in 1) r=0.92;; 2) r=1.0;; *) r=1.09;; esac   # trois hauteurs : jamais deux fois le même obus
+	ff -i "$src/boss_impact_mere_crachat_$i.ogg" -af "$(pitch $r),silenceremove=start_periods=1:start_threshold=-30dB,afade=t=in:d=0.002,atrim=0:0.09,highpass=f=280,equalizer=f=2500:t=q:w=1:g=4,afade=t=out:st=0.012:d=0.078:curve=exp" -ac 1 -c:a pcm_s16le "$out/ue_mc_mortar_quiet_$i.wav"
 	lufs "$out/ue_mc_mortar_quiet_$i.wav" -15
 done
 
@@ -179,6 +169,27 @@ ff -i "$cc0/oga_creature2_bug_10.ogg" -f lavfi -i "aevalsrc='min(t/0.002\,1)*exp
 	"[0:a]aresample=48000,$trim,$(pitch 0.6),atrim=0:0.25,lowpass=f=3500,afade=t=out:st=0.15:d=0.1[a];[a][1:a]amix=inputs=2:duration=longest:normalize=0" \
 	-ac 1 -c:a pcm_s16le "$out/ue_volant_impact_1.wav"
 lufs "$out/ue_volant_impact_1.wav" -15
+
+# --- Frappe au rebond : une barre d'acier qu'on forge (partiels d'une barre libre : 1, 2.76, 5.40, 8.93) ----------------
+# Trois crans, trois hauteurs qui montent (ré, sol, la) : l'oreille compte la chaleur ; au plein, le métal chante et grésille
+barre() { echo "(sin(2*PI*$1*t)*exp(-t*$2)+0.55*sin(2*PI*$1*2.756*t)*exp(-t*$2*1.7)+0.3*sin(2*PI*$1*5.404*t)*exp(-t*$2*3)+0.12*sin(2*PI*$1*8.933*t)*exp(-t*$2*5))"; }
+i=0; for f in 587 784 880; do i=$((i+1))
+	d=$(echo "0.24 0.30 0.52" | cut -d' ' -f$i); fall=$(echo "24 18 9" | cut -d' ' -f$i); siz=$(echo "0.05 0.12 0.34" | cut -d' ' -f$i)
+	ff -f lavfi -i "aevalsrc='min(t/0.0015\,1)*$(barre $f $fall)':s=48000:d=$d" -f lavfi -i "anoisesrc=d=$d:c=white:r=48000:a=0.8:seed=$((80+i))" -filter_complex \
+		"[0:a]volume=0.5[m];[1:a]asplit=2[n1][n2];[n1]bandpass=f=3400:w=1.4,aeval='val(0)*min(t/0.001\,1)*exp(-t*140)',volume=0.9[c];[n2]highpass=f=5200,lowpass=f=11000,aeval='val(0)*min(t/0.03\,1)*exp(-t*11)',volume=$siz[s];[m][c][s]amix=inputs=3:duration=first:normalize=0" \
+		-ac 1 -c:a pcm_s16le "$out/ue_rebond_$i.wav"
+	lufs "$out/ue_rebond_$i.wav" $((-20+i))
+done
+# Trempe : le marteau tombe (barre grave et coup sourd), puis l'acier rouge plonge dans l'eau : un souffle de vapeur qui retombe
+ff -f lavfi -i "aevalsrc='min(t/0.0015\,1)*($(barre 220 6)+1.3*sin(2*PI*(92*t-70*t*t))*exp(-t*16))':s=48000:d=0.95" -f lavfi -i "anoisesrc=d=0.95:c=pink:r=48000:a=0.9:seed=91" -filter_complex \
+	"[0:a]volume=0.55[m];[1:a]asplit=2[n1][n2];[n1]bandpass=f=2600:w=1.2,aeval='val(0)*min(t/0.001\,1)*exp(-t*70)',volume=1.8[c];[n2]highpass=f=1800,lowpass=f=9000,tremolo=f=31:d=0.35,aeval='val(0)*clip((t-0.05)/0.06\,0\,1)*exp(-t*4.6)',volume=1.5[v];[m][c][v]amix=inputs=3:duration=first:normalize=0" \
+	-ac 1 -c:a pcm_s16le "$out/ue_trempe_1.wav"
+lufs "$out/ue_trempe_1.wav" -14
+# Chaleur perdue : l'acier froid, étouffé, qui descend d'une tierce ; bref et bas, jamais un reproche
+ff -f lavfi -i "aevalsrc='min(t/0.002\,1)*(sin(2*PI*(330*t-190*t*t))*exp(-t*26)+0.35*sin(2*PI*(910*t-420*t*t))*exp(-t*48))':s=48000:d=0.26" -f lavfi -i "anoisesrc=d=0.26:c=pink:r=48000:a=0.8:seed=97" -filter_complex \
+	"[0:a]volume=0.5[m];[1:a]bandpass=f=1300:w=1.5,aeval='val(0)*min(t/0.02\,1)*exp(-t*19)',volume=0.7[v];[m][v]amix=inputs=2:duration=first:normalize=0,lowpass=f=3200" \
+	-ac 1 -c:a pcm_s16le "$out/ue_chaleur_perdue_1.wav"
+lufs "$out/ue_chaleur_perdue_1.wav" -23
 
 for f in "$out"/ue_*.wav; do tail0 "$f"; done
 ls "$out" | wc -l

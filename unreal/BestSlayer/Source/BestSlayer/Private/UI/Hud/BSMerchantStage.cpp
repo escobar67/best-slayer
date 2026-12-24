@@ -2,6 +2,7 @@
 
 #include "Core/BSInputBinder.h"
 #include "Core/BSSettingsSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/World.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "InputCoreTypes.h"
@@ -60,7 +61,7 @@ bool BSMerchantStage::Open(ABSMatchDirector& Director)
 	}
 	const TSharedRef<FBSFlatJson> Art = MakeShared<FBSFlatJson>();
 	TArray<FString> Errors;
-	BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), *Art, Errors);
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), *Art, Errors);
 	static const FBSMenuTexts Unused; // seules les fenêtres de confirmation les lisent : l'étal n'en a pas
 	const TSharedPtr<FBSMerchantScreen> Screen = MakeShared<FBSMerchantScreen>(Unused, BSMerchantStageDetail::Read(Director, *Art));
 	const TWeakObjectPtr<ABSMatchDirector> WeakDirector(&Director);

@@ -1,16 +1,22 @@
 #include "Enemies/BSEnemyProjectile.h"
 
 #include "Audio/BSAudioSubsystem.h"
+#include "Bosses/BSBossBase.h"
 #include "Combat/BSEnemyHit.h"
 #include "Components/SphereComponent.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Enemies/BSEnemyFx.h"
+#include "Vfx/BSVfxDanger.h"
+#include "Vfx/BSVfxWorld.h"
 
 namespace
 {
 	constexpr float ProjectileStepSeconds = 1.f / BSEnemyRules::TicksPerSecond;
 	constexpr int32 ProjectileMaxStepsPerFrame = 8;
+	/** Ligne d'une orbe de garde : aussi loin que le regard porte, coupée au premier mur. */
+	constexpr float GuardSightCm = 1400.f;
 }
 
 ABSEnemyProjectile::ABSEnemyProjectile()
@@ -81,6 +87,7 @@ void ABSEnemyProjectile::StepOrb(float Dt)
 	bool bAlive = true;
 	const FVector From = GetActorLocation();
 	const FVector Move = Orb.Advance(Dt, bAlive);
+	GuardAge += Dt;
 	if (!bAlive)
 	{
 		Pop(false);
@@ -92,10 +99,36 @@ void ABSEnemyProjectile::StepOrb(float Dt)
 	if (BSEnemyWorld::DecorBlocks(GetWorld(), From, To, this, &Wall))
 	{
 		SetActorLocation(Wall.ImpactPoint);
+		TellImpact();
 		Pop(false);
 		return;
 	}
 	SetActorLocation(To);
+	if (Orb.bStopped)
+	{
+		// Dans le dos du héros : elle vise le plus proche, une seule fois ; la ligne annoncée est celle qu'elle suivra
+		FVector Aim = Orb.Direction * -1.0;
+		TArray<AActor*> Heroes;
+		TArray<FBSTargetCandidate> Found;
+		BSEnemyWorld::GatherTargets(*this, Heroes, Found);
+		float Best = 0.f;
+		for (int32 I = 0; I < Found.Num(); ++I)
+		{
+			if (I == 0 || Found[I].DistanceM < Best)
+			{
+				Best = Found[I].DistanceM;
+				Aim = Heroes[I]->GetActorLocation() - To;
+			}
+		}
+		Orb.AimBack(Aim);
+		SetActorRotation(Orb.Direction.Rotation());
+		ShowGuard(Orb.GuardHold);
+	}
+	else if (Orb.bReleased)
+	{
+		HideGuard();
+		UBSAudioSubsystem::Cue(this, TEXT("late.guard_release"), To);
+	}
 	if (Orb.bReflected)
 	{
 		HitEnemies(From, To);
@@ -104,6 +137,63 @@ void ABSEnemyProjectile::StepOrb(float Dt)
 	{
 		HitHeroes(From, To);
 	}
+}
+
+void ABSEnemyProjectile::ShowGuard(float HoldS)
+{
+	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
+	GuardAge = 0.f;
+	GuardTotal = FMath::Max(HoldS, 0.05f);
+	GuardReachCm = GuardSightCm;
+	const FVector From = GetActorLocation();
+	FHitResult Wall;
+	if (BSEnemyWorld::DecorBlocks(GetWorld(), From, From + Orb.Direction * GuardSightCm, this, &Wall))
+	{
+		GuardReachCm = static_cast<float>(FVector::Dist(From, Wall.ImpactPoint));
+	}
+	UBSAudioSubsystem::Cue(this, TEXT("late.guard_aim"), From);
+	if (!Vfx)
+	{
+		return;
+	}
+	bGuardShown = true;
+	FLinearColor Acid(0.15f, 1.f, 0.08f);
+	const UBSGameDataSubsystem* GameData = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
+	if (const FLinearColor* Known = GameData ? GameData->GetData().Feedback.TelegraphColors.Find(TEXT("tireur")) : nullptr) { Acid = *Known; }
+	Acid = BSVfxDanger::Seen(Acid);
+	Vfx->SetOverlay(GuardKey(), [WeakThis = TWeakObjectPtr<ABSEnemyProjectile>(this), Acid, EnergyRef = Vfx->GetEnergyRef()](const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust)
+	{
+		if (const ABSEnemyProjectile* Shot = WeakThis.Get())
+		{
+			BSEnemyFx::FDiveLook Look;
+			Look.LineRadius = Shot->VisualRadiusCm * 0.5f;
+			Look.TipRadius = Shot->VisualRadiusCm * 0.3f;
+			const BSEnemyFx::FView View{Camera, Shot->GetGameTimeSinceCreation(), EnergyRef};
+			const FVector At = Shot->GetActorLocation();
+			BSEnemyFx::DiveLine(Glow, At, At + Shot->GetDirection() * Shot->GuardReachCm, FMath::Clamp(Shot->GuardAge / Shot->GuardTotal, 0.f, 1.f), View, Acid, Look);
+		}
+	});
+}
+
+void ABSEnemyProjectile::HideGuard()
+{
+	ABSVfxWorld* Vfx = bGuardShown ? ABSVfxWorld::Find(this) : nullptr;
+	bGuardShown = false;
+	if (Vfx)
+	{
+		Vfx->SetOverlay(GuardKey(), nullptr);
+	}
+}
+
+FName ABSEnemyProjectile::GuardKey() const
+{
+	return FName(*FString::Printf(TEXT("OrbGuard_%u"), GetUniqueID()));
+}
+
+void ABSEnemyProjectile::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	HideGuard();
+	Super::EndPlay(EndPlayReason);
 }
 
 void ABSEnemyProjectile::HitHeroes(const FVector& From, const FVector& To)
@@ -130,6 +220,7 @@ void ABSEnemyProjectile::HitHeroes(const FVector& From, const FVector& To)
 		Packet.Source = Shooter;
 		if (Hero->ReceiveEnemyHit(Packet) > 0.f)
 		{
+			TellImpact();
 			Pop(true);
 			return;
 		}
@@ -152,6 +243,7 @@ void ABSEnemyProjectile::HitEnemies(const FVector& From, const FVector& To)
 		}
 		if (Target->ReceiveHeroHit(ReflectedHit()) > 0)
 		{
+			TellImpact();
 			Pop(true);
 			return;
 		}
@@ -194,6 +286,7 @@ int32 ABSEnemyProjectile::ReceiveHeroHit(const FBSHitPacket& Packet)
 		}
 	}
 	Orb.Reflect(Aim);
+	HideGuard();
 	SetActorRotation(Orb.Direction.Rotation());
 	BP_OnReflected(ReflectedColor, Reflector.Get());
 	// Son de renvoi joué par l'orbe, à sa place (`projectile.gd:169`) : deux orbes, deux sons, chacun où il est (S28).
@@ -203,6 +296,15 @@ int32 ABSEnemyProjectile::ReceiveHeroHit(const FBSHitPacket& Packet)
 	return 0;
 }
 
+void ABSEnemyProjectile::TellImpact()
+{
+	// L'orbe d'un boss éclate contre un mur ou un corps : le même nom part chez l'invité (BSNetSounds::IsBossAlert)
+	if (const ABSBossBase* From = Cast<ABSBossBase>(Shooter.Get()))
+	{
+		UBSAudioSubsystem::Cue(this, TEXT("boss.orb_impact"), GetActorLocation(), From->BossId.ToString(), true);
+	}
+}
+
 void ABSEnemyProjectile::Pop(bool bHit)
 {
 	if (bPopped)
@@ -210,6 +312,7 @@ void ABSEnemyProjectile::Pop(bool bHit)
 		return;
 	}
 	bPopped = true;
+	HideGuard();
 	Hurtbox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	SetActorTickEnabled(false);
 	BP_OnPop(GetActorLocation(), bHit);

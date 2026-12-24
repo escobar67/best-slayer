@@ -1,6 +1,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/BSFrameMotion.h"
+#include "Hero/Common/BSHeroReflexEvents.h"
 #include "Combat/BSCombatConfig.h"
 #include "Combat/BSFeedbackModels.h"
 #include "Combat/BSEnemyHit.h"
@@ -217,6 +219,11 @@ public:
 	// --- Entrées ---
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
 	void PressAttack() { bPendingAttack = true; }
+	/** Place devant pour le pas imposé (m, négative sans cible), mesurée ici : l'invité l'envoie dans sa trame. */
+	float AskStepRoom(bool bPressed) const { return bPressed || Combat.WantsSwingAim() ? StepRoomMeters(false) : -1.f; }
+	/** Héros tenu par le réseau : la place vient de la trame de son joueur ; ce poste la réduit encore, il ne l'agrandit pas. */
+	void GiveStepRoom(float RoomM) { bStepGiven = true; GivenStepRoom = RoomM; }
+	void ForgetStepRoom() { bStepGiven = false; }
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
 	void PressDash() { bPendingDash = true; }
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
@@ -326,6 +333,10 @@ public:
 	FBSOnCombatEvent OnCombatEvent;
 	FBSOnHeroHitLanded OnHitLanded;
 	FBSOnHitFeedback OnHitFeedback;
+	/** Appui gardé rendu, clic juste, Trempe, chaleur perdue : son et étincelles (BSHeroReflex.h). */
+	FBSOnHeroReflex OnHeroReflex;
+	/** Crans de chaleur de la Frappe au rebond (0 à HeatMax). */
+	int32 GetReboundHeat() const { return Combat.GetReflex().GetHeat(); }
 	/** Lame, Emprise et ultime du Fantassin, après le tick. */
 	FBSOnFantassinEvent OnFantassinEvent;
 
@@ -422,6 +433,7 @@ private:
 		FVector ShakeDir = FVector::ZeroVector;
 		bool bShake = false;
 		bool bReleased = false;
+		double FrozenAt = 0.0;
 		FVector GapAtRelease = FVector::ZeroVector;
 		double ReleasedAt = 0.0;
 	};
@@ -429,6 +441,10 @@ private:
 	FVector FeetMeters() const;
 	TArray<FCandidate> GatherCandidates(const FVector& CenterMeters, float RadiusMeters) const;
 	float AssistedAimYaw() const;
+	/** Place libre pour le pas d'attaque (m), murs, vide et zones compris ; négative = pas de cible. bGiven : celle de la trame, si le réseau tient ce héros. */
+	float StepRoomMeters(bool bGiven) const;
+	bool bStepGiven = false;
+	float GivenStepRoom = -1.f;
 	void HandleCombatEvent(const FBSCombatEventData& Event);
 	/** Coup d'épée en cours : renvoie les orbes de tout son arc (`hero_attack.gd > deal_hits`). */
 	void ReflectOrbs();
@@ -529,6 +545,8 @@ private:
 	FBSHitstopPresentationTick PresentationTick;
 	/** Avance de la simulation (m) entre deux sous-ticks d'une même image : le moteur n'a pas encore bougé la capsule. */
 	FVector SubTickOffset = FVector::ZeroVector;
+	/** Même distance à 30, 60 ou 144 images/s (cm/s). */
+	FBSFrameMotion Motion;
 	FRandomStream CritStream;
 	TArray<FFrozenMesh> Frozen;
 

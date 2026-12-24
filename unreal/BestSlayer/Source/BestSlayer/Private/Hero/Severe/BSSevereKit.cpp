@@ -158,7 +158,12 @@ float FBSSevereKit::SealRadius() const
 
 bool FBSSevereKit::IsInvulnerable() const
 {
-	return Body.IsInvulnerable() || StrikeTicksLeft > 0 || UltWindupTicks >= 0;
+	return Body.IsInvulnerable() || IsDashStrikeGuarded() || UltWindupTicks >= 0;
+}
+
+bool FBSSevereKit::IsDashStrikeGuarded() const
+{
+	return Body.Reflex.GuardsDashStrike(StrikeTicksLeft, Config.DashAttackStrikeTicks, Body.ReadThisDash());
 }
 
 float FBSSevereKit::AimGroundDistance(float MaxM, const IBSHeroWorld& InWorld) const
@@ -247,7 +252,7 @@ void FBSSevereKit::Feel(uint64 Target, const FString& Kind, bool bCrit)
 		ShakeKey = TEXT("finisher");
 		Kick = TEXT("finisher");
 	}
-	else if (Tier == TEXT("ultimate"))
+	else if (Tier == TEXT("ultimate") || Tier == TEXT("temper"))
 	{
 		Kick = TEXT("finisher");
 	}
@@ -314,19 +319,27 @@ void FBSSevereKit::Tick(const FBSSevereTickInput& In, IBSHeroWorld& InWorld)
 	{
 		ReleaseUltimate();
 	}
+	Body.Reflex.BeginTick(Body.IsStaggered() || AirCastLeft > 0 || PlungeRecover > 0 || StrikeTicksLeft > 0 || StrikeRecover > 0, bGrounded);
 	TickChargeInput(In);
-	Body.PressInputs(false, In.bDashPressed, In.bJumpPressed, false);
+	Body.OfferMoves(In.bDashPressed, In.bJumpPressed);
 	const bool bDash = Body.DashBuffer.IsPending();
 	const bool bJump = Body.JumpBuffer.IsPending();
-	if (In.bAttackPressed)
+	if (In.bAttackPressed && bAttacking && !bSpecialDash && Body.Reflex.ClickInSwing())
+	{
+		bAttackBuffered = true; // clic juste : gardé jusqu'à la fin du coup, même long
+		Body.Reflex.ForgetPress();
+	}
+	else if (Body.Reflex.Take(EBSHeroAction::Attack, In.bAttackPressed, AttackAnswer()))
 	{
 		RequestAttack();
 	}
-	if (In.bSkillPressed)
+	const bool bHeldUp = Body.IsStaggered() || IsCasting();
+	if (Body.Reflex.Take(EBSHeroAction::Skill, In.bSkillPressed, bHeldUp ? EBSPressAnswer::Wait : Body.Reflex.Within(Body.SkillTicks())))
 	{
 		UseSkill();
 	}
-	if (In.bUltimatePressed)
+	if (Body.Reflex.Take(EBSHeroAction::Ultimate, In.bUltimatePressed, !Gauge.IsFull() ? EBSPressAnswer::Never
+		: bHeldUp || Body.IsDashing() || StrikeTicksLeft > 0 ? EBSPressAnswer::Wait : EBSPressAnswer::Now))
 	{
 		UseUltimate();
 	}
@@ -365,6 +378,7 @@ void FBSSevereKit::Tick(const FBSSevereTickInput& In, IBSHeroWorld& InWorld)
 			StartDash(InputDir);
 		}
 	}
+	Body.SettleMoves(In.bDashPressed, In.bJumpPressed);
 	UpdateBodyRotation(Dt, InputDir);
 	Move.Velocity = Velocity;
 	World = nullptr;
@@ -441,6 +455,29 @@ void FBSSevereKit::UpdateBodyRotation(float Dt, const FVector& InputDir)
 
 // --- Attaque : croissants -----------------------------------------------------------------------------------------
 
+EBSPressAnswer FBSSevereKit::AttackAnswer() const
+{
+	if (Body.IsDead() || bCharging)
+	{
+		return EBSPressAnswer::Never;
+	}
+	if (Body.IsStaggered() || PlungeRecover > 0 || IsCasting())
+	{
+		return EBSPressAnswer::Wait;
+	}
+	if (!bAttacking || Body.IsDashing())
+	{
+		return EBSPressAnswer::Now;
+	}
+	if (bSpecialDash)
+	{
+		return StrikeTicksLeft <= 0 && StrikeRecover <= 1 ? EBSPressAnswer::Now : EBSPressAnswer::Wait;
+	}
+	const bool bAirCastNow = !bGrounded && !Body.Reflex.IsThrownUp() && !bAirCastUsed && Runner.Phase == FBSAttackRunner::EPhase::Recovery
+		&& Body.TicksSinceFloor() >= (Body.JumpedSinceFloor() ? FBSSevereConstants::AirborneTicksAfterJump : FBSSevereConstants::AirborneTicks);
+	return bAirCastNow || Runner.TicksLeft() <= 1 ? EBSPressAnswer::Now : EBSPressAnswer::Wait;
+}
+
 void FBSSevereKit::RequestAttack()
 {
 	if (Body.IsDead() || Body.IsStaggered() || PlungeRecover > 0 || IsCasting() || bCharging)
@@ -455,7 +492,7 @@ void FBSSevereKit::RequestAttack()
 	const int32 AirborneTicks = Body.JumpedSinceFloor() ? FBSSevereConstants::AirborneTicksAfterJump
 		: FBSSevereConstants::AirborneTicks;
 	const bool bAttackDone = !bAttacking || (!bSpecialDash && Runner.Phase == FBSAttackRunner::EPhase::Recovery);
-	if (!bGrounded && Body.TicksSinceFloor() >= AirborneTicks && bAttackDone)
+	if (!bGrounded && !Body.Reflex.IsThrownUp() && Body.TicksSinceFloor() >= AirborneTicks && bAttackDone)
 	{
 		if (!bAirCastUsed)
 		{
@@ -490,6 +527,7 @@ void FBSSevereKit::StartAttack()
 	bAttacking = true;
 	bComboHitLive = true;
 	Runner.Start(BSCombatMath::ScaledPhases(Config.PhasesFor(Step), Stats.GetOr(TEXT("attack_speed_mult"), 1.f)));
+	Body.Reflex.SwingStarted(IsFinisher());
 	const float Yaw = bHasSwingYaw ? SwingYaw : AimYaw;
 	AttackDirection = BSHitGeometry::DirFromYaw(Yaw);
 	AimDirection = SevereAimVector(Yaw, AimPitch);
@@ -512,6 +550,15 @@ void FBSSevereKit::ProcessAttack()
 	}
 	if (Event == FBSAttackRunner::EEvent::Active)
 	{
+		if (Runner.ActiveIndex == 1)
+		{
+			// Le croissant emporte la chaleur de son lancer : il touchera plus tard
+			const int32 Slot = FMath::Clamp(CurrentStep, 0, 2);
+			Body.Reflex.SwingStruck();
+			CrescentFactor[Slot] = Body.Reflex.Factor();
+			CrescentSwing[Slot] = Body.Reflex.CurrentSwing();
+			if (Slot == 2) { bCrescentTemper = Body.Reflex.IsTempered(); }
+		}
 		if (Runner.ActiveIndex == 1 && Crescents.Cast(CurrentStep, AimDirection))
 		{
 			if (CurrentStep < 2)
@@ -527,6 +574,7 @@ void FBSSevereKit::ProcessAttack()
 	{
 		bAttacking = false;
 		bSpecialDash = false;
+		Body.Reflex.SwingEnded();
 		if (IsFinisher())
 		{
 			Runner.CloseCombo();
@@ -548,6 +596,7 @@ void FBSSevereKit::ProcessAttack()
 
 void FBSSevereKit::CancelAttack()
 {
+	Body.Reflex.Interrupted(false);
 	StrikeRecover = 0;
 	bPendingDashLink = false;
 	Runner.Cancel(bAttacking && !IsFinisher() && !bSpecialDash);
@@ -590,7 +639,7 @@ void FBSSevereKit::OnCrescentHit(uint64 Enemy, int32 Step, const FVector& Origin
 		}
 		return;
 	}
-	Hit.Damage = Config.ComboDamage[Step] + (Step == 2 ? Crescents.FinisherBonus() : 0.f);
+	Hit.Damage = Config.ComboDamage[Step] * CrescentFactor[FMath::Clamp(Step, 0, 2)] + (Step == 2 ? Crescents.FinisherBonus() : 0.f);
 	Hit.Knockback = Config.ComboKnockback[Step];
 	Hit.Tag = Step == 2 ? TEXT("finisher") : TEXT("combo");
 	Hit.bCanCrit = true;
@@ -598,11 +647,12 @@ void FBSSevereKit::OnCrescentHit(uint64 Enemy, int32 Step, const FVector& Origin
 	if (R.Final > 0)
 	{
 		AddBraise(Enemy);
+		Body.Reflex.SwingTouched(CrescentSwing[FMath::Clamp(Step, 0, 2)]);
 		if (Step == 2)
 		{
 			Detonate(EnemyFeet, false, false, 1.f, TEXT("detonation_braise"));
 		}
-		Feel(Enemy, Step == 2 ? TEXT("heavy") : TEXT("projectile"), R.bCrit);
+		Feel(Enemy, Step != 2 ? TEXT("projectile") : bCrescentTemper ? TEXT("temper") : TEXT("heavy"), R.bCrit);
 		Sound(Config.Sounds.Impact, EnemyFeet);
 	}
 }
@@ -731,7 +781,7 @@ void FBSSevereKit::ProcessStrike()
 		bDashStrikeConnected = true;
 		Sound(Config.Sounds.DashImpact, Feet);
 		// Un seul arrêt et une seule secousse par tick de ruée ; les autres cibles se figent avec elle
-		const FString Stop = bAnyCrit ? TEXT("crit") : TEXT("heavy");
+		const FString Stop = bAnyCrit ? TEXT("heavy_crit") : TEXT("heavy");
 		for (int32 I = 0; I < Landed.Num(); ++I)
 		{
 			EmitFeel(Landed[I], Stop, I == 0 ? TEXT("finisher") : TEXT(""), I == 0 ? TEXT("finisher") : TEXT(""));
@@ -1046,6 +1096,10 @@ void FBSSevereKit::ReleaseCharge()
 	if (Ratio < 0.f)
 	{
 		Special(TEXT("charge_cancel"));
+		if (Body.Reflex.Config.bEarlyReleaseAttack && bGrounded)
+		{
+			StartAttack(); // relâché trop tôt : un clic un peu long, le croissant suivant part
+		}
 		return;
 	}
 	AttackDirection = AimForward();
@@ -1576,8 +1630,8 @@ FBSHeroHurtResult FBSSevereKit::ReceiveHit(const FBSHeroIncomingHit& Hit)
 {
 	FBSHeroHitContext Ctx;
 	Ctx.bAttacking = bAttacking;
-	Ctx.bKitInvulnerable = StrikeTicksLeft > 0 || UltWindupTicks >= 0;
-	Ctx.bKitDodging = StrikeTicksLeft > 0;
+	Ctx.bKitDodging = IsDashStrikeGuarded();
+	Ctx.bKitInvulnerable = Ctx.bKitDodging || UltWindupTicks >= 0;
 	Ctx.IncomingMult = Stats.GetOr(TEXT("damage_taken_mult"), 1.f);
 	const FBSHeroHurtResult R = Body.ReceiveHit(Hit, Ctx);
 	if (R.Damage > 0.f && !Hit.bDuel)
@@ -1601,6 +1655,7 @@ void FBSSevereKit::StandDown()
 	MovesCancel();
 	ClearComboFlags();
 	CancelAttack();
+	Body.Reflex.ForgetPress();
 	StrikeTicksLeft = 0;
 	AirCastLeft = 0;
 	bHasAirTarget = false;

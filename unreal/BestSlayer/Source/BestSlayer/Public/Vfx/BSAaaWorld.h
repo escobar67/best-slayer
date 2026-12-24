@@ -105,6 +105,12 @@ public:
 
 	/** Esquive au dernier moment du héros local : éclat doré de part et d'autre du buste (`hero_hurt.gd`). */
 	static void ReadDodge(const AActor* Hero);
+	/** Clic juste (Heat 0 à 1) ou Trempe du héros local, au bout de son arme. */
+	static void Rebound(const AActor* Hero, float Heat, bool bTemper);
+	/** Le héros local perd la chaleur de son arme. */
+	static void CoolWeapon(const AActor* Hero);
+	/** Chaleur de l'arme du héros local (0 à 1), à chaque image : à 1 elle sème du métal et sa lueur bat, la Trempe est prête. */
+	static void SetWeaponHeat(const AActor* Hero, float Heat);
 	/** Vrai pendant l'arrêt sur image du héros local : les effets déjà nés s'arrêtent avec lui. */
 	static bool IsHitstop(const UObject* Context);
 	/** Danger annoncé ou installé près du héros, mesuré à sa vraie forme (cône du Tank compris) : 1 à moins de 1 m, 0 au-delà de 2,2 m. Ses lames s'effacent alors devant. */
@@ -267,6 +273,10 @@ private:
 	TWeakObjectPtr<UBSBrecheComponent> Breche;
 	FDelegateHandle SpawnHandle, HitHandle, FantassinHandle, FantassinHitHandle, FantassinKitHandle, BrecheHandle, ItemHandle, LevelHandle;
 	FLinearColor HeroColor = FLinearColor::White;
+	float WeaponHeat = 0.f;
+	float WeaponDripIn = 0.f;
+	int32 WeaponDrips = 0;
+	void StepWeapon(float Dt);
 	FName HeroId;
 	int32 HitsHeard = 0;
 	void BindHero();

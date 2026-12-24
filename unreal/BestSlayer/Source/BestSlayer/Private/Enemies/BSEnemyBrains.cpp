@@ -295,10 +295,42 @@ FBSEnemyIntent FBSTireurBrain::Step(const FBSEnemySense& S, float Dt, IBSEnemyDi
 
 FVector FBSOrbState::Advance(float Dt, bool& bAlive)
 {
+	bStopped = false;
+	bReleased = false;
+	if (bHolding)
+	{
+		bAlive = true;
+		HoldLeft -= Dt;
+		if (BSEnemyRules::Reached(0.f, HoldLeft))
+		{
+			bHolding = false;
+			bReleased = true;
+			Speed = GuardReturnSpeed;
+		}
+		return FVector::ZeroVector;
+	}
 	Lifetime -= Dt;
 	bAlive = !BSEnemyRules::Reached(0.f, Lifetime); // même tolérance d'arrondi que les phases
-
+	if (bAlive && GuardTravel > 0.f)
+	{
+		const float Leap = FMath::Min(Speed * Dt, GuardTravel);
+		GuardTravel -= Leap;
+		if (GuardTravel <= 0.01f)
+		{
+			GuardTravel = 0.f;
+			bHolding = true;
+			bStopped = true;
+			HoldLeft = GuardHold;
+		}
+		return Direction * Leap;
+	}
 	return bAlive ? Direction * Speed * Dt : FVector::ZeroVector;
+}
+
+void FBSOrbState::AimBack(const FVector& Aim)
+{
+	const FVector Flat = Aim.GetSafeNormal2D();
+	Direction = Flat.IsNearlyZero() ? Direction * -1.0 : Flat;
 }
 
 bool FBSOrbState::Reflect(const FVector& NewDirection)
@@ -309,6 +341,8 @@ bool FBSOrbState::Reflect(const FVector& NewDirection)
 	}
 	const FVector Flat = NewDirection.GetSafeNormal2D();
 	Direction = Flat.IsNearlyZero() ? Direction * -1.0 : Flat;
+	GuardTravel = 0.f;
+	bHolding = false;
 	Speed *= ReflectSpeedMult;
 	Damage *= ReflectDamageMult;
 	Lifetime = ReflectedLifetime;

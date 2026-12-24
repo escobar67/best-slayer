@@ -86,6 +86,8 @@ namespace BSRunHudArt
 {
 	/** Emblème peint d'un objet (`assets/ui/cards/card_art.json`) : chemin relatif à assets/ui, jamais vide. */
 	BESTSLAYER_API FString Emblem(const FBSFlatJson& CardArt, const FBSItemDef& Item);
+	/** Tous les emblèmes que cette liste peut donner, à lire avant la première offre : un objet ajouté y entre seul. */
+	BESTSLAYER_API TArray<FString> AllEmblems(const FBSFlatJson& CardArt);
 }
 
 /** Les stats d'un héros, lues avec ses vraies mesures (« 7,70 m/s » plutôt que « ×1,10 »). */

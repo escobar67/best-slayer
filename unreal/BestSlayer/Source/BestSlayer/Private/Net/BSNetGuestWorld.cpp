@@ -1,5 +1,6 @@
 #include "Net/BSNetGuestWorld.h"
 
+#include "Data/BSGamePaths.h"
 #include "Net/BSNetPvpDesk.h"
 #include "Net/BSNetPvpGuestDirector.h"
 #include "PvP/BSPvpHeroes.h"
@@ -16,6 +17,8 @@
 #include "CoreGlobals.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
+#include "Enemies/Elites/BSEliteComponent.h"
+#include "Enemies/Elites/BSEliteEcho.h"
 #include "Enemies/Elites/BSEliteZone.h"
 #include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
@@ -1259,7 +1262,7 @@ void FBSNetGuestWorld::LoadMarkModels()
 	FBSEventsConfig Events;
 	TArray<FString> Errors;
 	if (!BSFlatJsonLoader::LoadDataFile(TEXT("events.json"), EventJson, Errors) || !Events.Load(EventJson, Errors)) { return; }
-	BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/match_models.json"), ModelJson, Errors);
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/match_models.json")), ModelJson, Errors);
 	const FBSMatchModels Models = FBSMatchModels::Read(ModelJson);
 	for (const FBSEventDef& Def : Events.Events)
 	{
@@ -1509,7 +1512,10 @@ void FBSNetGuestWorld::UpdateReplica(int32 Id, float HpRatio, int32 State)
 	else if (FBSNetFoe* Foe = FBSNetFoe::Of(Actor))
 	{
 		Foe->FollowHealth(HpRatio);
-		if (State >= 0 && State <= static_cast<int32>(EBSEnemyPhase::Dead)) { Foe->FollowPhase(static_cast<EBSEnemyPhase>(State)); }
+		const FBSNetFoeState Now = FBSNetFoeState::Unpack(State);
+		if (Now.Phase <= static_cast<int32>(EBSEnemyPhase::Dead)) { Foe->FollowPhase(static_cast<EBSEnemyPhase>(Now.Phase), Now.bLate); }
+		Foe->FollowPlates(Now.LostPlates);
+		Foe->FollowFlinch(Now.bFlinch);
 	}
 }
 
@@ -1693,15 +1699,15 @@ void FBSNetGuestWorld::ShowHit(const FBSNetHit& Hit)
 			Board.HurtAgeS = 0.f;
 			if (ABSNetPvpGuestDirector* Lead = Duel.Get()) { Lead->HearHurt(Board.HurtFrom); }
 			// Sans étourdissement (super-armure, Ténacité, coup léger), aucun accusé ne le racontera : il se dit ici
-			UBSMatchHeroRig* Rig = (Hit.Flags & FBSNetHit::Plain) != 0 ? Local.GetRig() : nullptr;
-			if (Rig) { Rig->TellHurt(Board.HurtFrom, !Duel.IsValid()); }
+			UBSMatchHeroRig* Rig = Local.GetRig();
+			if (Rig) { Rig->SoundHurt(FBSNetHurtTeller::ShareOf(Hit.Amount, Rig->GetMaxHealth())); }
+			if (Rig && (Hit.Flags & FBSNetHit::Plain) != 0) { Rig->TellHurt(Board.HurtFrom, !Duel.IsValid()); }
 		}
 		else if ((Hit.Flags & FBSNetHit::Soft) == 0)
 		{
 			const FPuppet* Hurt = FindMate(-Hit.Target);
-			ACharacter* Ally = Hurt ? Hurt->Body.Get() : nullptr;
-			const UBSMatchHeroRig* Theirs = Hurt ? Hurt->Driver.GetRig() : nullptr;
-			if (Ally && Theirs) { BSNetMateFx::Hurt(*Ally, *Theirs); }
+			const UBSMatchHeroRig* Theirs = Hurt && Hurt->Body.IsValid() ? Hurt->Driver.GetRig() : nullptr;
+			if (Theirs) { BSNetMateFx::Hurt(*Theirs, Hit.Amount); }
 		}
 		return;
 	}
@@ -1908,6 +1914,25 @@ void FBSNetGuestWorld::ApplyFx(const FBSNetEvent& E)
 	{
 		const FCopy* Copy = FindCopy(Crack.Foe);
 		if (FBSNetFoe* Foe = FBSNetFoe::Of(Copy ? Copy->Actor.Get() : nullptr)) { Foe->ShowFissure(Crack); }
+		return;
+	}
+	FBSNetFoeMark Told;
+	if (FBSNetFoeMark::FromEvent(E, Told))
+	{
+		const FCopy* Copy = FindCopy(Told.Foe);
+		const FCopy* Second = FindCopy(Told.Other);
+		ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Copy ? Copy->Actor.Get() : nullptr);
+		const FVector From = BSNetSpace::ToCm(Told.Origin), Span = BSNetSpace::ToCm(Told.Span);
+		if (Told.What == FBSNetFoeMark::Echo)
+		{
+			FBSEliteEchoSpec Cut;
+			Cut.Zone = FBSAttackZone::Strip(From, Span, 0.f, static_cast<float>(Span.Size()), Told.Width * 50.f);
+			Cut.WarnS = Told.WarnS;
+			Cut.Damage = 0.f; // l'hôte seul blesse
+			ABSEliteEcho::Leave(World.Get(), Cut, Foe);
+		}
+		else if (Foe && Told.What == FBSNetFoeMark::Wire) { Foe->TieWire(Cast<ABSEnemyBase>(Second ? Second->Actor.Get() : nullptr)); }
+		else if (Foe) { UBSEliteComponent::ShowSwap(*Foe, From, From + Span); }
 		return;
 	}
 	FBSNetShock Wave;

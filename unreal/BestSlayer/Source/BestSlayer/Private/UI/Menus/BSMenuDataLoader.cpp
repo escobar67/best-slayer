@@ -1,7 +1,7 @@
 #include "UI/Menus/BSMenuDataLoader.h"
 
 #include "Core/BSCoreMenuBridge.h"
-#include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Misc/FileHelper.h"
 #include "Misc/DateTime.h"
@@ -10,13 +10,13 @@
 namespace BSMenuDataLoaderDetail
 {
 	/** credits.json > license_files : « res://assets/… » mène au dossier assets du jeu. */
-	void LoadLicenses(const FString& Assets, FBSMenuFiles& Out, TArray<FString>& OutErrors)
+	void LoadLicenses(FBSMenuFiles& Out, TArray<FString>& OutErrors)
 	{
 		const int32 N = Out.Credits.ArrayNum(TEXT("license_files"));
 		for (int32 I = 0; I < N; ++I)
 		{
 			const FString Named = Out.Credits.TextOr(FBSFlatJson::Key(FBSFlatJson::Key(TEXT("license_files"), I), FString(TEXT("path"))), FString());
-			const FString Path = FPaths::Combine(Assets, Named.Replace(TEXT("res://assets/"), TEXT("")));
+			const FString Path = BSGamePaths::Asset(Named.Replace(TEXT("res://assets/"), TEXT("")));
 			TArray<FString> Lines;
 			if (!FFileHelper::LoadFileToStringArray(Lines, *Path))
 			{
@@ -49,8 +49,7 @@ namespace BSMenuDataLoaderDetail
 
 bool BSMenuDataLoader::LoadFiles(FBSMenuFiles& Out, TArray<FString>& OutErrors)
 {
-	const FString Assets = FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."));
-	const FString PoPath = FPaths::Combine(Assets, TEXT("i18n"), TEXT("fr.po"));
+	const FString PoPath = BSGamePaths::Asset(TEXT("i18n/fr.po"));
 	bool bOk = FFileHelper::LoadFileToString(Out.Po, *PoPath);
 	if (!bOk)
 	{
@@ -67,15 +66,15 @@ bool BSMenuDataLoader::LoadFiles(FBSMenuFiles& Out, TArray<FString>& OutErrors)
 		if (!bRead) { Out.Damaged.Add(Name); }
 		return bRead;
 	};
-	bOk &= Side(FPaths::Combine(Assets, TEXT("ui"), TEXT("maps"), TEXT("map_art.json")), TEXT("map_art.json"), Out.MapArt);
-	bOk &= Side(FPaths::Combine(Assets, TEXT("ui"), TEXT("credits.json")), TEXT("credits.json"), Out.Credits);
+	bOk &= Side(BSGamePaths::Asset(TEXT("ui/maps/map_art.json")), TEXT("map_art.json"), Out.MapArt);
+	bOk &= Side(BSGamePaths::Asset(TEXT("ui/credits.json")), TEXT("credits.json"), Out.Credits);
 	for (const FString& Id : BSMenuCatalog::HeroIds())
 	{
 		FBSFlatJson Hero;
 		bOk &= BSFlatJsonLoader::LoadDataFile(FString::Printf(TEXT("heroes/%s.json"), *Id), Hero, OutErrors);
 		Out.Heroes.Add(Hero);
 	}
-	BSMenuDataLoaderDetail::LoadLicenses(Assets, Out, OutErrors);
+	BSMenuDataLoaderDetail::LoadLicenses(Out, OutErrors);
 	// Une fois par lancement : la partie, le réseau et l'entraînement chargent aussi ce catalogue
 	static FBSMenuFiles Checked;
 	static bool bChecked = false;

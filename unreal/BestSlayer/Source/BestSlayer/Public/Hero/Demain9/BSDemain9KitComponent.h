@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Hero/Common/BSHeroReflexEvents.h"
 #include "Combat/BSEnemyHit.h"
 #include "Combat/BSFeedbackModels.h"
 #include "Combat/BSHeroCombatComponent.h"
@@ -194,6 +195,11 @@ public:
 	// --- Entrées ---
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Demain-9")
 	void PressAttack() { bPendingAttack = true; }
+	/** Place devant pour le pas imposé (m, négative sans cible), mesurée ici : l'invité l'envoie dans sa trame. */
+	float AskStepRoom(bool bPressed) const { return bPressed || Kit.WantsSwingAim() ? StepRoomMeters(false) : -1.f; }
+	/** Héros tenu par le réseau : la place vient de la trame de son joueur ; ce poste la réduit encore, il ne l'agrandit pas. */
+	void GiveStepRoom(float RoomM) { bStepGiven = true; GivenStepRoom = RoomM; }
+	void ForgetStepRoom() { bStepGiven = false; }
 	/** Clic gardé enfoncé (charge de l'Élan) : à tenir à jour à chaque image. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Demain-9")
 	void SetAttackHeld(bool bHeld) { bAttackHeldInput = bHeld; }
@@ -295,6 +301,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Demain-9") FBSOnDemain9HitBP OnDemain9HitBP;
 	/** Ressenti d'un tick (gel, secousse, kick) : même structure que le Fantassin. */
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Demain-9") FBSOnHitFeedbackBP OnHitFeedbackBP;
+	/** Appui gardé rendu, clic juste, Trempe, chaleur perdue : son et étincelles (BSHeroReflex.h). */
+	FBSOnHeroReflex OnHeroReflex;
+	/** Crans de chaleur de la Frappe au rebond (0 à HeatMax). */
+	int32 GetReboundHeat() const { return Kit.GetBody().Reflex.GetHeat(); }
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Demain-9") FBSOnHeroHurtBP OnHeroHurtBP;
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Demain-9") FBSOnHeroDiedBP OnHeroDiedBP;
 
@@ -370,6 +380,7 @@ private:
 		float HitstopReturnMaxM = 0.f;
 		float FreezeShakeM = 0.f;
 		float FreezeShakeHz = 0.f;
+		FBSImpactTuning Impact;
 	};
 
 	/** Couvert contre les zones (`enemies.json > ai > area_cover`, `area_cover.gd`), hauteurs et distance en mètres. */
@@ -394,6 +405,7 @@ private:
 		FVector ShakeDir = FVector::ZeroVector;
 		bool bShake = false;
 		bool bReleased = false;
+		double FrozenAt = 0.0;
 		FVector GapAtRelease = FVector::ZeroVector;
 		double ReleasedAt = 0.0;
 	};
@@ -409,6 +421,10 @@ private:
 	void PublishEvents(const TArray<FBSDemain9EventData>& List);
 	FVector FeetMeters() const;
 	float AssistedAimYaw() const;
+	/** Place libre pour le pas d'attaque (m), murs, vide et zones compris ; négative = pas de cible. bGiven : celle de la trame, si le réseau tient ce héros. */
+	float StepRoomMeters(bool bGiven) const;
+	bool bStepGiven = false;
+	float GivenStepRoom = -1.f;
 	FBSDemain9EventInfo ToInfo(const FBSDemain9EventData& E) const;
 	FName SoundFor(const FBSDemain9EventData& E) const;
 	void PlayFeedback(const FBSDemain9Feedback& Fb);

@@ -29,7 +29,7 @@ public:
 	ABSFissureur();
 
 	/** Sous terre : ni touchable, ni visible, ni ciblable. */
-	virtual bool IsInvulnerableNow() const override { return Phase == EBSEnemyPhase::Active; }
+	virtual bool IsInvulnerableNow() const override { return Phase == EBSEnemyPhase::Active && !IsLateAttacking(); }
 	virtual void Tick(float DeltaSeconds) override;
 	virtual float StepBodyLift(float Dt) override;
 	/** Enfoncement du corps : 0 à la surface, 1 sous terre. */
@@ -45,6 +45,8 @@ protected:
 	virtual void OnStep(float Dt) override;
 	virtual void DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const override;
 
+	virtual void PerformLate(const FBSEnemyIntent& Intent) override;
+	virtual void ShowLateRelease() override;
 	/** Il ressort après une plongée (flaque de l'Élite incendiaire). */
 	virtual void OnEmerged() {}
 	/** Il disparaît sous terre ou reparaît (étiquette de l'Élite). */
@@ -122,6 +124,8 @@ protected:
 	virtual void OnStep(float Dt) override;
 	virtual void DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const override;
 
+	virtual void PerformLate(const FBSEnemyIntent& Intent) override;
+	virtual void ShowLateRelease() override;
 	/** L'impulsion est partie (flaque de l'Élite incendiaire). */
 	virtual void OnPulse() {}
 
@@ -136,6 +140,8 @@ private:
 	FLinearColor HealColor = FLinearColor(0.8f, 1.f, 0.92f);
 	/** Intensité affichée : monte avec la préparation, s'éteint en un tiers de seconde. */
 	float GlowK = 0.f;
+	/** Fil tendu : heure (AIClock) à laquelle chaque héros peut de nouveau être brûlé. */
+	TMap<TWeakObjectPtr<AActor>, float> WireBurns;
 
 	/** Tous les ennemis du monde, décrits pour BSHealRules ; OutActors suit les mêmes rangs. */
 	void Survey(TArray<FBSPatient>& OutPatients, TArray<ABSEnemyBase*>& OutActors) const;
@@ -160,7 +166,7 @@ public:
 	virtual float StepBodyLift(float Dt) override;
 	virtual FString StepBodyClip(bool bFinished, bool& bOutHold, bool& bOutLoop) override;
 	/** Orbite, préparation, piqué, au sol ou remontée. */
-	EBSVolantStage GetStage() const { return Brain.Stage(Phase, PhaseTime); }
+	EBSVolantStage GetStage() const { return IsLateAttacking() ? EBSVolantStage::Orbit : Brain.Stage(Phase, PhaseTime); }
 	/** Cloué au sol : la fenêtre de punition. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Volant") bool IsGrounded() const { return GetStage() == EBSVolantStage::Ground; }
 
@@ -180,6 +186,8 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Volant")
 	float WingTopCm = 225.f;
 
+	virtual FVector LateOrigin() const override;
+	virtual void PerformLate(const FBSEnemyIntent& Intent) override;
 	/** Il touche le sol au bout d'un piqué (flaque de l'Élite incendiaire). */
 	virtual void OnDiveLanded() {}
 

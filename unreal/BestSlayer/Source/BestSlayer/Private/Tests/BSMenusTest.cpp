@@ -881,6 +881,12 @@ BS_TEST(FBSMenusPassageTest, "BestSlayer.Menus.Passage")
 		if (!Quick.Contains(No)) { Quick.Add(No); }
 	}
 	BS_TRUE("plusieurs astuces courtes", Quick.Num() >= 2);
+	// La Frappe au rebond s'explique au chargement, en un coup d'œil, et aucune astuce n'affiche sa clé
+	BS_EQ("astuce du rebond, tirée dès que le réglage d'Unreal l'ajoute", BSMenuLoading::QuickTip(Full().Texts, BSMenuLoading::ReboundTip, BSMenuLoading::ReboundTip - 1), BSMenuLoading::ReboundTip);
+	for (int32 No = 1; No <= BSMenuLoading::ReboundTip; ++No)
+	{
+		BS_FALSE("texte, pas une clé", BSMenuLoading::TipLine(Full().Texts, TEXT("tip"), No).StartsWith(TEXT("loading.")) || BSMenuLoading::TipLine(Full().Texts, TEXT("quip"), No).StartsWith(TEXT("loading.")));
+	}
 
 	FBSMenuLaunch Launch;
 	Launch.Map = Full().DefaultMap;
@@ -1598,6 +1604,37 @@ BS_TEST(FBSMenusReconnectTest, "BestSlayer.Menus.Reconnexion")
 	BS_PASS;
 }
 
+BS_TEST(FBSMenuAwayTest, "BestSlayer.Menus.Absence")
+{
+	using namespace BSMenusTestUtil;
+	for (const float W : {1440.f, 1920.f})
+	{
+		for (const TCHAR* const Why : {TEXT("Tu as quitté la fenêtre : la partie t'attend."), TEXT("Ta manette s'est coupée : la partie t'attend.")})
+		{
+			FBSMenuRun Run;
+			Run.Hero = TEXT("fantassin");
+			Run.Wave = 7;
+			Run.FinalWave = 15;
+			Run.Health = 86.f;
+			Run.MaxHealth = 120.f;
+			Run.Away = Why;
+			FBSMenuPause Pause(Full(), Run);
+			Pause.Resize(W);
+			Pause.Tick(1.f);
+			BS_TRUE("la pause dit pourquoi", PaintFlaws(Pause, W < 1500.f ? "pause_absence_4_3" : "pause_absence", W).IsEmpty() && ShowsText(Pause, TEXT("la partie t'attend")));
+		}
+	}
+	const FString Said = TEXT("Manette coupée : joue au clavier");
+	for (const float At : {0.4f, 3.3f})
+	{
+		FRecorder R;
+		BSMenuOnline::PaintNote(R, At, Said, false);
+		BS_TRUE("le mot passe et s'efface", R.HasText(*Said) == (At < BSMenuOnline::NoteS));
+		if (At < 1.f) { R.Save("note_manette"); }
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSMenusReportTest, "BestSlayer.Menus.SignalerUnBug")
 {
 	using namespace BSMenusTestUtil;
@@ -1970,6 +2007,70 @@ BS_TEST(FBSMenusOptionsTest, "BestSlayer.Menus.Options")
 	}
 	S.Input(EBSMenuInput::Back);
 	BS_TRUE("fermer", S.HasEvent(TEXT("close")));
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusVideoTest, "BestSlayer.Menus.Video")
+{
+	using namespace BSMenusTestUtil;
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		const bool bMain = W > 1900.f && W < 2000.f;
+		FBSMenuOptionsScreen S(Slice().Texts, FBSMenuSettings(), true, !bMain);
+		FBSMenuMachine Pc;
+		Pc.WindowLines = {0, 720, 900, 1080};
+		Pc.Bench = TEXT("Carte : 312. Processeur : 184. Une\u00A0RTX\u00A03070\u00A0fait\u00A0environ\u00A0500.");
+		Pc.ForProfile = [](const FBSMenuSettings& Old, int32 Profile)
+		{
+			FBSMenuSettings New = Old;
+			New.Profile = Profile;
+			New.Quality = Profile == 2 ? 3 : 2;
+			New.bHardwareRays = Profile != 1;
+			return New;
+		};
+		S.SetMachine(Pc);
+		S.Resize(W);
+		S.Input(EBSMenuInput::NextTab);
+		Wait(S, 0.6f);
+		const auto Row = [&S](const TCHAR* Id) { return S.GetPage().Find(Id); };
+		for (const FBSMenuItem& A : S.GetPage().Items)
+		{
+			BS_TRUE("au-dessus de l'aide", A.Rect.Bottom() < 905.f || A.Id == FString(TEXT("close")) || A.Id == FString(TEXT("defaults")));
+			for (const FBSMenuItem& B : S.GetPage().Items)
+			{
+				if (!(A.Id == B.Id)) { BS_FALSE("deux lignes séparées", A.Rect.X < B.Rect.Right() && B.Rect.X < A.Rect.Right() && A.Rect.Y < B.Rect.Bottom() && B.Rect.Y < A.Rect.Bottom()); }
+			}
+		}
+		// Bas, bas, bas… : toute la page se lit à la manette, d'une colonne à l'autre
+		TArray<FString> Seen;
+		for (int32 I = 0; I < 40; ++I)
+		{
+			S.Input(EBSMenuInput::Down);
+			if (!Seen.Contains(S.GetPage().FocusId())) { Seen.Add(S.GetPage().FocusId()); }
+		}
+		for (const FBSMenuItem& A : S.GetPage().Items) { if (A.bEnabled && !A.Id.StartsWith(TEXT("tab:"))) { BS_TRUE("ligne atteinte", Seen.Contains(A.Id)); } }
+		for (int32 I = 0; I < 40 && !S.GetPage().FocusId().StartsWith(TEXT("tab:")); ++I) { S.Input(EBSMenuInput::Up); }
+		BS_TRUE("et l'on remonte aux onglets", S.GetPage().FocusId().StartsWith(TEXT("tab:")));
+
+		BS_TRUE("plein écran fenêtré : pas de taille à choisir", !Row(TEXT("window_size"))->bEnabled);
+		S.Input(EBSMenuInput::Down);
+		BS_TRUE("la première ligne est le profil", S.GetPage().FocusId() == FString(TEXT("profile")));
+		S.Input(EBSMenuInput::Right);
+		S.Input(EBSMenuInput::Right);
+		BS_TRUE("60 images/s : sans rayons matériels", S.GetSettings().Profile == 1 && !S.GetSettings().bHardwareRays);
+		Wait(S, 0.4f);
+		BS_TRUE("page vidéo propre", PaintFlaws(S, W < 1500.f ? "options_video_4_3" : (bMain ? "options_video_pc" : "options_video_21_9"), W).IsEmpty());
+		while (!(S.GetPage().FocusId() == FString(TEXT("rays")))) { S.Input(EBSMenuInput::Down); }
+		S.Input(EBSMenuInput::Right);
+		BS_TRUE("un réglage touché : profil personnalisé", S.GetSettings().Profile == 3 && S.GetSettings().bHardwareRays && Row(TEXT("profile"))->Value == FString(TEXT("Personnalisée")));
+		Pc.bRays = false;
+		S.SetMachine(Pc);
+		BS_TRUE("carte sans rayons : dit et grisé", !Row(TEXT("rays"))->bEnabled && Row(TEXT("rays"))->Value.Contains(TEXT("sans rayons")));
+	}
+	FBSMenuOptionsScreen Fresh(Slice().Texts, FBSMenuSettings(), true, false);
+	Fresh.Resize(1920.f);
+	Fresh.Input(EBSMenuInput::NextTab);
+	BS_TRUE("PC inconnu : aucun profil promis", Fresh.GetPage().Find(TEXT("profile")) == nullptr && Fresh.GetPage().Find(TEXT("measure")) == nullptr);
 	BS_PASS;
 }
 
