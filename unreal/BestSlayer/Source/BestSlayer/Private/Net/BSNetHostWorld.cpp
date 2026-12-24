@@ -532,6 +532,7 @@ void FBSNetHostWorld::Detach(bool bKeepAllies)
 	Tombs.Reset();
 	Arrivals.Reset();
 	Cracks.Reset();
+	Marks.Reset();
 	Zones.Reset();
 	ShownWaves.Reset();
 	RunningWaves.Reset();
@@ -549,7 +550,25 @@ void FBSNetHostWorld::HandleSpawned(AActor* Actor)
 void FBSNetHostWorld::HandleCue(const FBSEnemyCue& Cue)
 {
 	// Le délégué est commun à tous les mondes
-	if (Cue.Kind != EBSEnemyCue::FissureWarn || !Cue.Enemy.IsValid() || Cue.Enemy->GetWorld() != World.Get())
+	if (!Cue.Enemy.IsValid() || Cue.Enemy->GetWorld() != World.Get())
+	{
+		return;
+	}
+	const bool bWire = Cue.Kind == EBSEnemyCue::LateOpen && Cue.Other.IsValid(), bEcho = Cue.Kind == EBSEnemyCue::Echo;
+	if (bWire || bEcho || Cue.Kind == EBSEnemyCue::Swap)
+	{
+		FFoeMark Told;
+		Told.Enemy = Cue.Enemy;
+		Told.Other = Cue.Other;
+		Told.Mark.What = bWire ? FBSNetFoeMark::Wire : bEcho ? FBSNetFoeMark::Echo : FBSNetFoeMark::Swap;
+		Told.Mark.Origin = BSNetSpace::ToNet(Cue.At);
+		Told.Mark.Span = bWire ? FVector::ZeroVector : BSNetSpace::ToNet(bEcho ? Cue.Dir * static_cast<double>(Cue.LengthCm) : Cue.Dir);
+		Told.Mark.Width = static_cast<float>(Cue.WidthCm / BSNetSpace::CmPerM);
+		Told.Mark.WarnS = Cue.Seconds;
+		Marks.Add(Told);
+		return;
+	}
+	if (Cue.Kind != EBSEnemyCue::FissureWarn)
 	{
 		return;
 	}
@@ -840,6 +859,16 @@ void FBSNetHostWorld::ScanFoes()
 		if (Crack.Value.Foe > 0) { R.Push(Crack.Value.ToEvent()); }
 	}
 	Cracks.Reset();
+	for (FFoeMark& Told : Marks)
+	{
+		for (const FFoe& F : Foes)
+		{
+			if (F.Enemy == Told.Enemy) { Told.Mark.Foe = F.Id; }
+			if (Told.Other.IsValid() && F.Enemy == Told.Other) { Told.Mark.Other = F.Id; }
+		}
+		if (Told.Mark.What == FBSNetFoeMark::Echo || (Told.Mark.Foe > 0 && Told.Mark.Other > 0)) { R.Push(Told.Mark.ToEvent()); }
+	}
+	Marks.Reset();
 	for (int32 I = Foes.Num() - 1; I >= 0; --I)
 	{
 		FFoe& F = Foes[I];
@@ -1110,6 +1139,7 @@ void FBSNetHostWorld::ScanThings(int64 Tick)
 			{
 				T.Id = R.Announce(Create);
 				T.bReflected = Orb && Orb->IsReflected();
+				T.bHeld = Orb && Orb->GetSpeed() <= 0.f;
 			}
 			if (T.Id == 0 && !bLater)
 			{
@@ -1117,9 +1147,10 @@ void FBSNetHostWorld::ScanThings(int64 Tick)
 			}
 			continue;
 		}
-		if (Orb && Orb->IsReflected() != T.bReflected)
+		if (Orb && (Orb->IsReflected() != T.bReflected || (Orb->GetSpeed() <= 0.f) != T.bHeld))
 		{
 			T.bReflected = Orb->IsReflected();
+			T.bHeld = Orb->GetSpeed() <= 0.f;
 			if (Describe(T, Tick, Create, bLater)) { R.Reannounce(T.Id, Create); }
 		}
 		else if ((Tick + T.Id) % BSNetHostWorldImpl::RefreshEvery == 0 && Describe(T, Tick, Create, bLater))
@@ -1870,7 +1901,15 @@ void FBSNetHostWorld::ReadWorld(TArray<FBSNetHeroState>& Heroes, TArray<FBSNetEn
 	}
 	for (const FFoe& F : Foes)
 	{
-		if (const ABSEnemyBase* Enemy = F.bDead ? nullptr : F.Enemy.Get()) { Put(F.Id, *Enemy, Enemy->GetHealth(), Enemy->GetMaxHealth(), static_cast<int32>(Enemy->GetPhase())); }
+		if (const ABSEnemyBase* Enemy = F.bDead ? nullptr : F.Enemy.Get()) 
+		{
+			FBSNetFoeState Now;
+			Now.Phase = static_cast<int32>(Enemy->GetPhase());
+			Now.bLate = Enemy->IsLateAttacking();
+			Now.LostPlates = Enemy->GetLostPlates();
+			Now.bFlinch = Enemy->IsFlinching();
+			Put(F.Id, *Enemy, Enemy->GetHealth(), Enemy->GetMaxHealth(), Now.Pack());
+		}
 	}
 }
 

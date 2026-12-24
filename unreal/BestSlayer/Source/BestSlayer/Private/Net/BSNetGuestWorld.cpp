@@ -17,6 +17,8 @@
 #include "CoreGlobals.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
+#include "Enemies/Elites/BSEliteComponent.h"
+#include "Enemies/Elites/BSEliteEcho.h"
 #include "Enemies/Elites/BSEliteZone.h"
 #include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
@@ -1510,7 +1512,10 @@ void FBSNetGuestWorld::UpdateReplica(int32 Id, float HpRatio, int32 State)
 	else if (FBSNetFoe* Foe = FBSNetFoe::Of(Actor))
 	{
 		Foe->FollowHealth(HpRatio);
-		if (State >= 0 && State <= static_cast<int32>(EBSEnemyPhase::Dead)) { Foe->FollowPhase(static_cast<EBSEnemyPhase>(State)); }
+		const FBSNetFoeState Now = FBSNetFoeState::Unpack(State);
+		if (Now.Phase <= static_cast<int32>(EBSEnemyPhase::Dead)) { Foe->FollowPhase(static_cast<EBSEnemyPhase>(Now.Phase), Now.bLate); }
+		Foe->FollowPlates(Now.LostPlates);
+		Foe->FollowFlinch(Now.bFlinch);
 	}
 }
 
@@ -1909,6 +1914,25 @@ void FBSNetGuestWorld::ApplyFx(const FBSNetEvent& E)
 	{
 		const FCopy* Copy = FindCopy(Crack.Foe);
 		if (FBSNetFoe* Foe = FBSNetFoe::Of(Copy ? Copy->Actor.Get() : nullptr)) { Foe->ShowFissure(Crack); }
+		return;
+	}
+	FBSNetFoeMark Told;
+	if (FBSNetFoeMark::FromEvent(E, Told))
+	{
+		const FCopy* Copy = FindCopy(Told.Foe);
+		const FCopy* Second = FindCopy(Told.Other);
+		ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Copy ? Copy->Actor.Get() : nullptr);
+		const FVector From = BSNetSpace::ToCm(Told.Origin), Span = BSNetSpace::ToCm(Told.Span);
+		if (Told.What == FBSNetFoeMark::Echo)
+		{
+			FBSEliteEchoSpec Cut;
+			Cut.Zone = FBSAttackZone::Strip(From, Span, 0.f, static_cast<float>(Span.Size()), Told.Width * 50.f);
+			Cut.WarnS = Told.WarnS;
+			Cut.Damage = 0.f; // l'hôte seul blesse
+			ABSEliteEcho::Leave(World.Get(), Cut, Foe);
+		}
+		else if (Foe && Told.What == FBSNetFoeMark::Wire) { Foe->TieWire(Cast<ABSEnemyBase>(Second ? Second->Actor.Get() : nullptr)); }
+		else if (Foe) { UBSEliteComponent::ShowSwap(*Foe, From, From + Span); }
 		return;
 	}
 	FBSNetShock Wave;

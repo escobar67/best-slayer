@@ -285,6 +285,7 @@ ABSEnemyBase* BSWaveWorld::SpawnOrder(UWorld* World, const FBSWaveOrder& Order, 
 	}
 	Enemy->SetArena(Origin);
 	Enemy->AISeed = Order.AISeed;
+	Enemy->Wave = Order.Wave;
 	Enemy->HealthScale = static_cast<float>(Order.HealthScale);
 	Enemy->DamageScale = static_cast<float>(Order.DamageScale);
 	UBSEliteComponent* Elite = Enemy->FindComponentByClass<UBSEliteComponent>();

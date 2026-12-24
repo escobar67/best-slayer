@@ -32,7 +32,15 @@ enum class EBSEnemyCue : uint8
 	/** Il pique. At : départ ; Dir : axe du piqué ; LengthCm : trajet ; Speed : m/s. */
 	Dive,
 	/** Il s'écrase au sol après un piqué. */
-	DiveLand
+	DiveLand,
+	/** Deuxième attaque : il la prépare. At, Dir : départ et axe ; Seconds : préparation ; Other : allié du fil du Soigneur. */
+	LateOpen,
+	/** Une entaille annoncée là où il a frappé (Élite Rémanent). At, Dir, LengthCm, WidthCm ; Seconds : alerte. */
+	Echo,
+	/** Jauge de rupture vidée : il s'ouvre. Seconds : étourdissement. */
+	PoiseBreak,
+	/** Élite Permutant : il a pris la place d'un allié. At : d'où il part ; Dir : vecteur jusqu'où il arrive (cm). Other : l'allié. */
+	Swap
 };
 
 /** Un moment d'un ennemi. Longueurs et positions en cm ; les champs inutiles à un moment restent à zéro. */
@@ -42,6 +50,8 @@ struct BESTSLAYER_API FBSEnemyCue
 	TWeakObjectPtr<ABSEnemyBase> Enemy;
 	/** Héros à l'origine (choc au mur) ; nul sinon. */
 	TWeakObjectPtr<AActor> Source;
+	/** Autre ennemi concerné (bout du fil du Soigneur). */
+	TWeakObjectPtr<ABSEnemyBase> Other;
 	FVector At = FVector::ZeroVector;
 	FVector Dir = FVector::ZeroVector;
 	float LengthCm = 0.f;

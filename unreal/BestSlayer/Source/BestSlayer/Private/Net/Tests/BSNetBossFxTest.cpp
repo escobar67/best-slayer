@@ -370,4 +370,55 @@ BS_TEST(FBSNetForeseenTest, "BestSlayer.Net.Foreseen")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetFoeStateTest, "BestSlayer.Net.FoeState")
+{
+	for (int32 Phase = 0; Phase <= 6; ++Phase)
+	{
+		BS_EQ("un état d'avant se relit tel quel", FBSNetFoeState::Unpack(Phase).Phase, Phase);
+		BS_FALSE("sans deuxième attaque", FBSNetFoeState::Unpack(Phase).bLate);
+		BS_FALSE("ni sursaut", FBSNetFoeState::Unpack(Phase).bFlinch);
+		for (int32 Lost = 0; Lost <= 4; ++Lost)
+		{
+			FBSNetFoeState S;
+			S.Phase = Phase;
+			S.bLate = Lost % 2 == 1;
+			S.LostPlates = Lost;
+			S.bFlinch = (Phase + Lost) % 2 == 0;
+			const FBSNetFoeState Back = FBSNetFoeState::Unpack(S.Pack());
+			BS_TRUE("tient dans un octet", S.Pack() >= 0 && S.Pack() <= 255);
+			BS_TRUE("aller et retour", Back.Phase == Phase && Back.bLate == S.bLate && Back.LostPlates == Lost && Back.bFlinch == S.bFlinch);
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSNetFoeMarkTest, "BestSlayer.Net.FoeMark")
+{
+	using namespace BSNetBossFxTests;
+	FBSNetFoeMark M;
+	M.What = FBSNetFoeMark::Echo; // l'Élite est mort : son entaille arrive quand même
+	M.Origin = FVector(3.0, 0.0, -4.0);
+	M.Span = FVector(5.0, 0.0, 0.0);
+	M.Width = 1.4f;
+	M.WarnS = 0.9f;
+	TArray<FBSNetEvent> Sent, Got;
+	Sent.Add(M.ToEvent());
+	M.What = FBSNetFoeMark::Wire;
+	Sent.Add(M.ToEvent()); // fil sans allié : refusé
+	M.Foe = 12;
+	M.Other = 31;
+	Sent.Add(M.ToEvent());
+	BS_TRUE("voyage", Travel(Sent, Got) && Got.Num() == 3);
+	FBSNetFoeMark Out;
+	BS_TRUE("entaille lue", FBSNetFoeMark::FromEvent(Got[0], Out) && Out.What == FBSNetFoeMark::Echo);
+	BS_NEAR("à sa place", Out.Origin.Z, -4.0, 0.02);
+	BS_NEAR("à sa longueur", Out.Span.X, 5.0, 0.02);
+	BS_NEAR("à sa largeur", Out.Width, 1.4, 1e-3);
+	BS_FALSE("fil sans allié refusé", FBSNetFoeMark::FromEvent(Got[1], Out));
+	BS_TRUE("fil lu", FBSNetFoeMark::FromEvent(Got[2], Out) && Out.Foe == 12 && Out.Other == 31);
+	FBSNetStrike Strike;
+	BS_FALSE("un autre effet n'est pas pris pour lui", FBSNetFoeMark::FromEvent(Strike.ToEvent(), Out));
+	BS_PASS;
+}
+
 #endif
