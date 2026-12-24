@@ -64,6 +64,8 @@ namespace BSPvpForgeRules
 	/** Touche (nom Unreal) réglée sur une de ces actions, sous l'un ou l'autre de ses noms (« 1 » ou « & »). Mapped :
 	 *  BSSettingsModel::Resolve, où les quatre déplacements s'appellent « move » et les quatre regards « look ». */
 	BESTSLAYER_API bool IsHeroKey(const std::string& Key, const std::vector<FBSMappedKey>& Mapped);
+	/** Touche du clavier qui valide un envoi : Entrée, ou la première libre si le joueur l'a réglée sur son héros. */
+	BESTSLAYER_API std::string AcceptKey(const std::vector<FBSMappedKey>& Mapped);
 	/** Butin qui sert en Débordement : cendre et poussière ne paient rien à la forge, elles encombreraient le sol. */
 	BESTSLAYER_API TArray<FBSResourceAmount> Useful(const TArray<FBSResourceAmount>& Gains);
 }

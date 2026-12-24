@@ -228,6 +228,8 @@ struct BESTSLAYER_API FBSPvpHudFrame
 	/** Manette ou clavier : choisit le libellé des touches. */
 	bool bPad = false;
 	FString MenuKey = TEXT("B");
+	/** Touche qui valide un envoi quand Entrée sert au héros ; vide : la touche habituelle. */
+	FString SendKey;
 	/** Libellés d'affixe (enemies.json > elite.affixes.<id>.label). */
 	TArray<FBSPvpArg> AffixLabels;
 	FString BossName;

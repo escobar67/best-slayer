@@ -12,7 +12,7 @@
 
 ## Fait
 - 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **Débordement, dix écarts du contrôle AAA** (E100 à E102, H64, V97, R76, S46, U105 à U107 ;
-  V-67 à V-70). `ABSEnemyBase::SparesFromBlast` (vide hors PvP) épargne l'équipe de l'envoyeur ; XP divisée par 1,6 à deux au lieu de 2 ; la fosse n'est plus
+  V-67 à V-72, suites U111, H65, U112 et E106 comprises). `ABSEnemyBase::SparesFromBlast` (vide hors PvP) épargne l'équipe de l'envoyeur ; XP divisée par 1,6 à deux au lieu de 2 ; la fosse n'est plus
   dans la vue des monstres d'une moitié (`BSDebordementRules::Sees`) ; `FBSDebordementLayout::Quiets` dit quels modules retirer près des Fanaux.
   Tests : `run.sh pvp` (touches lues par `BSSettingsModel::Resolve`), et sur PC `BestSlayer.PvP.World.ExplosionEpargneEnvoyeur`. Relancer `build_fonderie.py` : nouvelle matière `TubeCalme`. Aperçu : `preview.py <dossier> fanal envois --debordement`. **Attend le PC** : MSVC ; un Pétard envoyé qui explose entre un héros rouge et un bleu ; couleur des repères d'arrivée ; les deux Fanaux sans fumée.
 - 2026-12-24 (Claude, fil « Porter le hub, la forge et l'enchantement vers Unreal ») : **suite du contrôle AAA du hub et de la forge** (U45 à U53,

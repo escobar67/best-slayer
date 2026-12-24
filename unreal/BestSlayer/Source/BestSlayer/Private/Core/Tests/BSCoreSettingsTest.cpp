@@ -169,6 +169,13 @@ BS_TEST(FBSCoreBindFile, "BestSlayer.Core.Touches.Fichier")
 	const FBSBindings Doubles = BSSettingsModel::ReadBindings(Saved);
 	BS_TRUE("doublon : clavier au départ", Doubles.Get("attack", KbSlot) == "LeftMouseButton" && Doubles.Get("jump", KbSlot) == "SpaceBar");
 	BS_TRUE("manette gardée", Doubles.Get("jump", PadSlot) == "Gamepad_DPad_Up");
+	// Réglage d'avant : interagir sur la molette. Il reprend F, ou la touche laissée par l'action qui a pris F
+	BSSaveJson::Parse(R"({"interact":{"kb":"MouseScrollUp"},"attack":{"kb":"J"}})", Saved);
+	const FBSBindings Wheel = BSSettingsModel::ReadBindings(Saved);
+	BS_TRUE("interagir se tient de nouveau, le reste est gardé", Wheel.Get("interact", KbSlot) == "F" && Wheel.Get("attack", KbSlot) == "J");
+	BSSaveJson::Parse(R"({"interact":{"kb":"MouseScrollUp"},"skill":{"kb":"F"}})", Saved);
+	const FBSBindings Swapped = BSSettingsModel::ReadBindings(Saved);
+	BS_TRUE("F déjà prise : touche libérée", Swapped.Get("skill", KbSlot) == "F" && Swapped.Get("interact", KbSlot) == "RightMouseButton");
 
 	// Fichier d'une version plus ancienne : l'action qui lui manque ne défait aucun choix
 	B = BSSettingsModel::DefaultBindings();
@@ -282,6 +289,7 @@ BS_TEST(FBSCoreClearAndWheel, "BestSlayer.Core.Touches.ViderEtMolette")
 	Session.Cancel();
 	Session.Begin("attack", EBSBindSlot::Keyboard);
 	Session.Press("MouseScrollUp", FBSKeyLayout());
+	BS_FALSE("ni pour interagir : forger se tient", BSSettingsModel::CanServe("interact", "MouseScrollUp") || BSSettingsModel::CanServe("interact", "MouseScrollDown"));
 	BS_TRUE("acceptée pour un coup", Store.GetBindings().Get("attack", EBSBindSlot::Keyboard) == "MouseScrollUp");
 	// L'échange ne la glisse pas non plus sous une action à tenir
 	BS_EQ("annoncé", static_cast<int32>(BSSettingsModel::LeftWithout(Store.GetBindings(), "attack", "Tab").size()), 1);

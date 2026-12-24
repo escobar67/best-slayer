@@ -389,7 +389,7 @@ bool BSSettingsModel::CanServe(const std::string& Action, const std::string& Key
 	}
 	std::string Axis;
 	EBSMapKind Kind = EBSMapKind::Button;
-	return Action != "sheet" && Action != "offer_reroll" && !BSSettingsModelDetail::AxisOf(Action, Axis, Kind);
+	return Action != "sheet" && Action != "offer_reroll" && Action != "interact" && !BSSettingsModelDetail::AxisOf(Action, Axis, Kind);
 }
 
 bool BSSettingsModel::StickSideOf(const std::string& Key, std::string& Stick, EBSMapKind& Side)
@@ -556,7 +556,7 @@ FBSBindings BSSettingsModel::ReadBindings(const FBSSaveValue& Saved)
 			}
 			// Action ajoutée depuis, dont la touche de départ est déjà prise : celle que le joueur a libérée, sinon aucune
 			const std::string Freed = Start.Get(Holder, Slot);
-			Out.Keys[A.Id].Of(Slot) = FindConflict(Out, A.Id, Freed).empty() ? Freed : std::string();
+			Out.Keys[A.Id].Of(Slot) = CanServe(A.Id, Freed) && FindConflict(Out, A.Id, Freed).empty() ? Freed : std::string();
 		}
 		for (const FBSInputActionDef& A : Actions())
 		{

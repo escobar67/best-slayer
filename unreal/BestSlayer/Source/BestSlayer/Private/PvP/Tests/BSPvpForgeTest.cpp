@@ -344,6 +344,12 @@ BS_TEST(FBSPvpForgeKeysTest, "BestSlayer.PvP.ForgeTouchesDuHeros")
 		if (Free(Key)) { std::printf("        touche %s\n", Key); }
 		BS_FALSE("réglée sur le héros, elle lui reste", Free(Key));
 	}
+	const auto Accept = [&B]() { return BSPvpForgeRules::AcceptKey(BSSettingsModel::Resolve(B, FBSKeyLayout())); };
+	BS_TRUE("Entrée valide un envoi", Accept() == "Enter");
+	B.Keys["jump"].Of(EBSBindSlot::Keyboard) = "Enter";
+	BS_TRUE("Entrée au saut : une autre touche valide", Accept() == "BackSpace");
+	B.Keys["dash"].Of(EBSBindSlot::Keyboard) = "BackSpace";
+	BS_TRUE("elle aussi prise : la suivante", Accept() == "Insert");
 	BS_TRUE("les autres restent à la forge", Free("Two") && Free("Gamepad_DPad_Right"));
 	BS_PASS;
 }

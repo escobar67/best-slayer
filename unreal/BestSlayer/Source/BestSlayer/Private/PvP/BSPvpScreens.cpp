@@ -84,12 +84,19 @@ namespace BSPvpScreensImpl
 	constexpr float EscapeGraceS = 0.5f;
 	/** B : touche fixe du dash à la manette (BSMatchPlayerController). */
 	bool IsDash(const FKey& Key) { return Key == EKeys::Gamepad_FaceButton_Right || UBSInputBinder::IsKeyOf(Key, TEXT("dash")); }
-	/** Touche réglée sur un déplacement, un coup ou la caméra. */
-	bool IsHeroKey(const FKey& Key)
+	/** Réglages du joueur ; touches de départ hors du jeu. */
+	const std::vector<FBSMappedKey>& MappedKeys()
 	{
 		static const std::vector<FBSMappedKey> Start = BSSettingsModel::Resolve(BSSettingsModel::DefaultBindings(), FBSKeyLayout());
 		const UBSSettingsSubsystem* Settings = UBSSettingsSubsystem::Get();
-		return BSPvpForgeRules::IsHeroKey(UBSInputBinder::NameOf(Key), Settings ? Settings->GetMappedKeys() : Start);
+		return Settings ? Settings->GetMappedKeys() : Start;
+	}
+	/** Valide un envoi pendant le combat : à la manette A, au clavier une touche que le joueur n'a pas réglée sur son héros. */
+	bool IsSend(const FKey& Key) { return Key == EKeys::Gamepad_FaceButton_Bottom || UBSInputBinder::NameOf(Key) == BSPvpForgeRules::AcceptKey(MappedKeys()); }
+	/** Touche réglée sur un déplacement, un coup ou la caméra. */
+	bool IsHeroKey(const FKey& Key)
+	{
+		return BSPvpForgeRules::IsHeroKey(UBSInputBinder::NameOf(Key), MappedKeys());
 	}
 	/** Chiffre I (0 à 8) de la rangée du haut, QWERTY ou AZERTY, réglé sur le héros. */
 	bool IsDigitTaken(int32 I)
@@ -235,7 +242,7 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 		if (IsAccept(Key) && !bRepeat) { Leave(); }
 		return IsAccept(Key);
 	}
-	if (IsAccept(Key) && Hud->IsAskedByAlly(*Match))
+	if (IsSend(Key) && Hud->IsAskedByAlly(*Match))
 	{
 		// Un allié attend l'accord quelques secondes : répond aussi menu fermé (GDD D5)
 		if (!bRepeat) { Hud->SendSelected(*Match); }
@@ -283,7 +290,7 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 		if (bMine && IsRight(Key)) { Hud->MoveCursor(1); return true; }
 		if (bMine && IsUp(Key)) { Hud->CycleAffix(-1); return true; }
 		if (bMine && IsDown(Key)) { Hud->CycleAffix(1); return true; }
-		if (IsAccept(Key)) { if (!bRepeat) { Hud->SendSelected(*Match); } return true; }
+		if (IsSend(Key)) { if (!bRepeat) { Hud->SendSelected(*Match); } return true; }
 		if (IsBack(Key)) { if (!bRepeat) { Hud->OpenMenu(false); } return !IsDash(Key); }
 	}
 	if (Key == EKeys::Escape || Key == EKeys::P || Key == EKeys::Gamepad_Special_Right)
@@ -991,6 +998,7 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	ReadPlayers(Frame, Dt);
 	Frame.bPad = ArePadKeys();
 	Frame.MenuKey = BSPvpScreensImpl::KeyName(TEXT("pvp_sends"), Frame.bPad, Frame.bPad ? TEXT("R3") : TEXT("B"));
+	if (const std::string Send = BSPvpForgeRules::AcceptKey(BSPvpScreensImpl::MappedKeys()); !Frame.bPad && Send != "Enter") { Frame.SendKey = BSSettingsModel::LabelOf(Send); }
 	Frame.AffixLabels = Data->Affixes;
 	if (const ABSBossBase* Boss = SeenBoss.Get()) { Frame.BossName = Boss->GetBossData().Name; }
 	Frame.SkillsRect = Vitals->SkillsRect(BaseWidth);

@@ -260,6 +260,43 @@ BS_TEST(FBSPvpMatchEndTest, "BestSlayer.PvP.PartieFin")
 	BS_PASS;
 }
 
+BS_TEST(FBSPvpEscapeTest, "BestSlayer.PvP.MonstreSortiRamene")
+{
+	using namespace BSPvpMatchUtil;
+	FWorld W(Setup());
+	W.Run(30.f);
+	BS_TRUE("des monstres", W.Match.Monsters().Num() > 1);
+	const FBSPvpMonster Lost = W.Match.Monsters()[0];
+	const FBSPvpMonster Kept = W.Match.Monsters()[1];
+	const float Half = W.Match.GetSetup().Half;
+	// Au pied du mur de la cour : il se bat encore. Cinq mètres derrière : perdu
+	const TArray<FVector2D> None;
+	const auto Wait = [&](const FVector2D& At, float Seconds)
+	{
+		TArray<FBSWaveTracked> Out;
+		for (float T = 0.f; T < Seconds; T += Dt)
+		{
+			if (Out.Num() == 0) { W.Match.MoveMonster(Lost.Id, At, 0.5f); }
+			W.Match.MoveMonster(Kept.Id, FVector2D(10.0, Half - 0.5f), 0.5f);
+			for (const FBSWaveTracked& B : W.Match.RecoverEscaped(Dt, W.Ground, None)) { Out.Add(B); }
+		}
+		return Out;
+	};
+	const double Side = BSDebordementRules::Side(Lost.Zone);
+	BS_EQ("dans la cour, au-delà du carré du solo : laissé", Wait(FVector2D(Side * (Half - 1.0), 0.0), 4.f).Num(), 0);
+	BS_EQ("sorti un instant : laissé", Wait(FVector2D(Side * (Half + 5.0), 3.0), 1.5f).Num(), 0);
+	BS_EQ("revenu seul : le temps repart", Wait(FVector2D(Side * 20.0, 12.0), 0.1f).Num(), 0);
+	for (const FVector2D& Behind : {FVector2D(Side * (Half + 5.0), 3.0), FVector2D(Side * 15.0, -Half - 5.0), FVector2D(-Side * (Half + 5.0), 8.0)})
+	{
+		const TArray<FBSWaveTracked> Back = Wait(Behind, 3.f);
+		BS_EQ("ramené une fois, en moins de 3 s", Back.Num(), 1);
+		BS_EQ("lui seul", Back[0].Id, Lost.Id);
+		BS_TRUE("dans sa moitié", Back[0].At.X * Side > 0.0);
+		BS_TRUE("dans la cour", FMath::Abs(Back[0].At.X) < Half && FMath::Abs(Back[0].At.Y) < Half);
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSPvpMatchReplayTest, "BestSlayer.PvP.PartieDeterministe")
 {
 	using namespace BSPvpMatchUtil;
