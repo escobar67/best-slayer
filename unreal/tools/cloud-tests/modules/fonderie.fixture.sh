@@ -38,7 +38,7 @@ for k, s in (("FurnaceWidth", "width"), ("FurnaceHeight", "height"), ("FurnaceLi
 i("BossDoorSide", d["side"]); i("BossDoorBay", d["bay"]); n("BossDoorDepth", d["z"])
 n("AlcoveLightZ", al["light_z"]); n("AlcoveLightDrop", al["light_drop"])
 rot = list(a["lighting_peint"]["moon_rotation_deg"])
-rot[1] = load("unreal", "BestSlayer", "Data", "arena_render.json").get("moon_yaw_deg", rot[1])   # comme ABSArenaActor::BuildFrom
+rot[1] = load("unreal", "BestSlayer", "Data", "arena_render.json")["kit"]["moon_yaw_deg"]   # valeur du décor modélisé, comme ABSArenaActor::BuildFrom
 L.append("\tL.Lighting.MoonRotationDeg = FVector({}, {}, {});".format(*rot))
 L += ["\treturn L;", "}"]
 # grande cour du PvP : mêmes clés remplacées que ABSPvpArena::BuildCourt

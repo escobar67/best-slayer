@@ -608,6 +608,28 @@
     ]
    ]
   },
+  "sol_debordement": {
+   "materials": [
+    "JointCour",
+    "Tole",
+    "DalleCour",
+    "Vide",
+    "Rouille",
+    "Fonte"
+   ],
+   "box": [
+    [
+     -48.0,
+     -0.18,
+     -48.0
+    ],
+    [
+     48.0,
+     0.007,
+     48.0
+    ]
+   ]
+  },
   "chateau_donjon": {
    "materials": [
     "PierreLointaine",
@@ -853,8 +875,9 @@
     "PierreSale",
     "Pierre",
     "PierreTaille",
-    "Vitre",
     "VitreSale",
+    "VitreMi",
+    "Vitre",
     "Vide",
     "Fonte"
    ],
@@ -866,7 +889,7 @@
     ],
     [
      3.347,
-     10.403,
+     11.198,
      2.72
     ]
    ]
@@ -929,9 +952,7 @@
   },
   "fond_brise": {
    "materials": [
-    "PierreTaille",
-    "PierreSombre",
-    "PierreSale",
+    "PierreBreche",
     "Rouille",
     "Cuivre"
    ],

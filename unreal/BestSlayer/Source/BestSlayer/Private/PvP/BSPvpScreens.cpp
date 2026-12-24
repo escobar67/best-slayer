@@ -53,7 +53,7 @@ namespace BSPvpScreensImpl
 	const TCHAR* const GuideKey = TEXT("PvpConsignesVues");
 	/** Bourse du HUD : ce que la forge accepte ; la sève, rare, seulement si le joueur en a. */
 	const TCHAR* const PurseKinds[4][2] = {{TEXT("gold"), TEXT("astral/res_or.png")}, {TEXT("ferrite"), TEXT("astral/res_ferrite.png")},
-		{TEXT("bones"), TEXT("astral/res_os.png")}, {TEXT("sap"), TEXT("astral/res_seve.png")}};
+		{TEXT("sap"), TEXT("astral/res_seve.png")}, {TEXT("bones"), TEXT("astral/res_os.png")}};
 	const TCHAR* const AbilityIds[3] = {TEXT("dash"), TEXT("skill"), TEXT("ult")};
 
 	/** Rangée des chiffres : 0 à 8, −1 sinon. En AZERTY, sans Maj, ces touches portent le nom du signe qu'elles écrivent. */
@@ -682,6 +682,7 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 		{
 			for (const auto& Kind : BSPvpScreensImpl::PurseKinds)
 			{
+				if (Smithy->IsOpen()) { break; }   // la bande porte déjà la bourse
 				const int32 Held = P->Wallet.Amount(Kind[0]);
 				if (Held > 0 || FCString::Strcmp(Kind[0], TEXT("sap")) != 0) { Out.Purse.Add(FBSPvpPurse{Kind[1], Held}); }
 			}

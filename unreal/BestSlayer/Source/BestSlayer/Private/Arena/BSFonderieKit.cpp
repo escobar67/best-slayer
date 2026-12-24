@@ -259,8 +259,7 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 				Put(bFirst ? TEXT("breche_g") : TEXT("breche_d"), W(X, 0, 0), Yaw, Fit);
 				Put(TEXT("fond_brise"), W(X, 0, 0), Yaw, Fit);
 				Put(TEXT("garde_corps"), W(X, 0, 0), Yaw, Fit);
-				Light(EBSFonderieLight::BayFill, W(X, 2.6, 1.1));
-				continue;
+				continue;   // pas d'appoint : éclairés, les gravats avaient la valeur des ennemis
 			}
 			Put((i * 3 + Side) % 4 == 1 ? TEXT("travee_b") : TEXT("travee_a"), W(X, 0, 0), Yaw, Fit);
 			Put((i + Side) % 2 == 0 ? TEXT("fond_a") : TEXT("fond_b"), W(X, 0, 0), Yaw, Fit);

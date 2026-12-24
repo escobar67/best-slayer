@@ -442,12 +442,17 @@ void FBSPvpForgeBand::DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, bool b
 	Y += 36.f;
 	C.Text(R.X + PadPx, Y, BSPvpText::Fill(Texts->Get(TEXT("pvp.forge.weapon_rank")), {{TEXT("n"), FString::FromInt(WeaponRank)}, {TEXT("max"), FString::FromInt(WeaponMax)}}), Tech, SmallPx, Steel);
 	Y += 28.f;
-	const float Part = (W - 2.f * PadPx) / static_cast<float>(FMath::Max(FMath::Min(Purse.Num(), 4), 1));
-	for (int32 I = 0; I < Purse.Num() && I < 4; ++I)
+	// Écarts égaux entre les ressources, d'après la largeur vraie des nombres : cinq chiffres d'or ne touchent pas le fer
+	const int32 Kinds = FMath::Min(Purse.Num(), 4);
+	float Taken = 0.f;
+	for (int32 I = 0; I < Kinds; ++I) { Taken += 25.f + C.TextWidth(FString::FromInt(Purse[I].Held), EBSMenuFont::Number, SmallPx); }
+	const float Gap = FMath::Clamp((W - 2.f * PadPx - Taken) / static_cast<float>(FMath::Max(Kinds - 1, 1)), 4.f, 26.f);
+	float X = R.X + PadPx;
+	for (int32 I = 0; I < Kinds; ++I)
 	{
-		const float X = R.X + PadPx + Part * static_cast<float>(I);
 		C.Image(Purse[I].Icon, FBSMenuRect{X, Y, 22.f, 22.f});
 		C.Text(X + 25.f, Y, FString::FromInt(Purse[I].Held), EBSMenuFont::Number, SmallPx, Pal.Ink);
+		X += 25.f + C.TextWidth(FString::FromInt(Purse[I].Held), EBSMenuFont::Number, SmallPx) + Gap;
 	}
 	Y += 32.f;
 	for (int32 I = 0; I < Helps.Num(); ++I)

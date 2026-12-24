@@ -296,10 +296,10 @@ BS_TEST(FBSFonderieKitLightsTest, "BestSlayer.Arena.Fonderie.EveryLampHasALight"
 	BS_EQ("une lampe par machine", Lit + Dead, Machines);
 	BS_EQ("une lumière par lampe allumée, aucune pour un tube mort", Count[static_cast<int32>(EBSFonderieLight::Alcove)], Lit);
 	BS_TRUE("quelques travées mortes, la plupart éclairées", Dead >= 3 && Dead * 2 < Lit);
-	BS_EQ("un appoint par machine, deux dans une travée morte, un par travée de la brèche ou verrière, un sur la porte et un sur le haut-fourneau", Count[static_cast<int32>(EBSFonderieLight::BayFill)], Machines + Dead + Breach + Windows + 2);
+	BS_EQ("un appoint par machine, deux dans une travée morte, un par verrière, aucun dans la brèche, un sur la porte et un sur le haut-fourneau", Count[static_cast<int32>(EBSFonderieLight::BayFill)], Machines + Dead + Windows + 2);
 	BS_EQ("une lueur de haut-fourneau", Count[static_cast<int32>(EBSFonderieLight::Focal)], 1);
 	BS_EQ("une lueur de porte", Count[static_cast<int32>(EBSFonderieLight::Door)], 1);
-	BS_TRUE("bande à l'ombre des murs éclairée", Count[static_cast<int32>(EBSFonderieLight::CourtFill)] >= 3);
+	BS_EQ("lune à l'est : trois appoints, sur le seul mur qui la cache", Count[static_cast<int32>(EBSFonderieLight::CourtFill)], 3);
 	BS_EQ("un seuil de porte", Count[static_cast<int32>(EBSFonderieLight::DoorSill)], 1);
 
 	TArray<FBSFonderieLight> Old;

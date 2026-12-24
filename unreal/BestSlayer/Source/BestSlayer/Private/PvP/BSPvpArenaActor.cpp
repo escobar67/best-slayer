@@ -5,6 +5,7 @@
 #include "BestSlayer.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/World.h"
@@ -112,22 +113,22 @@ void ABSPvpArena::BuildCourt()
 	Court.Lighting.Alcove.Energy *= Look.AlcoveMult;
 	Court.Lighting.Door.Color = ABSPvpEffects::Tint(Look.DoorColor);
 	Court.Lighting.Door.Energy *= Look.DoorMult;
-	// Deux étalonnages, comme ABSArenaActor : décor modélisé, et ancien décor tant que le kit n'est pas importé. Les teintes
-	// du kit passent avant celles du JSON : elles aussi sont calmées, sinon la porte orange volait le regard aux Fanaux
+	// Deux jeux de valeurs, avec et sans décor modélisé, calmés de la même façon
 	FBSArenaRenderCalibration Light, Fallback;
 	FBSArenaRenderCalibration::Load(FBSArenaRenderCalibration::DefaultPath(), Light, Errors);
-	FBSArenaRenderCalibration::Load(FBSArenaRenderCalibration::DefaultPath(), Fallback, Errors, false);
-	for (FBSArenaRenderCalibration* Calm : {&Light, &Fallback})
+	TArray<FString> Same;   // même fichier : ses erreurs sont déjà notées
+	FBSArenaRenderCalibration::Load(FBSArenaRenderCalibration::DefaultPath(), Fallback, Same, false);
+	for (FBSArenaRenderCalibration* Set : {&Light, &Fallback})
 	{
-		Calm->DoorSillEnergy *= Look.DoorMult;
-		Calm->DoorColor = ABSPvpEffects::Tint(Look.DoorColor);
-		Calm->AlcoveColor = ABSPvpEffects::Tint(Look.AlcoveColor);
+		Set->DoorSillEnergy *= Look.DoorMult;
+		Set->AlcoveColor = Court.Lighting.Alcove.Color;   // les teintes calmées priment sur celles du décor modélisé
+		Set->DoorColor = Court.Lighting.Door.Color;
 		FString FillColor;
 		if (Yard.Text(TEXT("decor_tame.arch_fill.color"), FillColor))
 		{
-			Calm->BayFillColor = ABSPvpEffects::Tint(FillColor);
-			Calm->BayFillCd = Num(Yard, TEXT("decor_tame.arch_fill.energy"), 0.f) * Calm->AlcoveCdPerEnergy;
-			Calm->BayFillRangeM = Num(Yard, TEXT("decor_tame.arch_fill.range_m"), Calm->BayFillRangeM);
+			Set->BayFillColor = ABSPvpEffects::Tint(FillColor);
+			Set->BayFillCd = Num(Yard, TEXT("decor_tame.arch_fill.energy"), 0.f) * Set->AlcoveCdPerEnergy;
+			Set->BayFillRangeM = Num(Yard, TEXT("decor_tame.arch_fill.range_m"), Set->BayFillRangeM);
 		}
 	}
 
@@ -148,6 +149,22 @@ void ABSPvpArena::CalmFonderie()
 	const float Cold = Plan.Look.ForgeColdM * 100.f;
 	for (USceneComponent* Part : Built)
 	{
+		// Soleil de la porte du boss (décor modélisé) : forge éteinte, la fente prend le fer du battant
+		UStaticMeshComponent* Iron = Cast<UStaticMeshComponent>(Part);
+		if (Iron && Iron->GetName().StartsWith(TEXT("Decor_vantail")))
+		{
+			UMaterialInterface* Fonte = nullptr;
+			for (int32 I = 0; I < Iron->GetNumMaterials(); ++I)
+			{
+				UMaterialInterface* M = Iron->GetMaterial(I);
+				if (M && M->GetName().EndsWith(TEXT("_Fonte"))) { Fonte = M; }
+			}
+			for (int32 I = 0; Fonte && I < Iron->GetNumMaterials(); ++I)
+			{
+				UMaterialInterface* M = Iron->GetMaterial(I);
+				if (M && M->GetName().EndsWith(TEXT("_Lueur"))) { Iron->SetMaterial(I, Fonte); }
+			}
+		}
 		UPointLightComponent* Lamp = Cast<UPointLightComponent>(Part);
 		if (!Lamp || !Lamp->GetName().StartsWith(TEXT("Brasero")))
 		{

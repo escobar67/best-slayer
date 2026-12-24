@@ -11,17 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
-- 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **forge dans les moitiés du Débordement** (V-61 à V-63, V-48 remplacée). Règles pures
-  `BSPvpForgeRules`, forges des quatre combattants `FBSPvpForge` (`ABSPvpDirector::Forges()`), réglages `Data/pvp_forge.json`. L'écran est celui du solo, ouvert
-  en temps réel (`UBSMenuSubsystem::OpenGuest(..., bLive)`). Butin par équipe : `FBSRunProgression::LootParty`, `UBSProgressionSubsystem::DropLoot`.
-  Tests : `run.sh pvp menus hub_forge progression`. **Attend le PC** : MSVC, ouverture en plein combat (souris, curseur rendu, héros immobile), rythme de l'or.
-  Reste : l'invité en ligne lit `StateOf`, `AccessOf`, `StampOf` et demande par `Ask` (fil réseau).
+- 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **forge dans les moitiés du Débordement et sol de l'arène** (V-61 à V-66, V-48 remplacée ;
+  U77, V80, R53). Règles pures `BSPvpForgeRules`, places `BSPvpForgeSeat`, forges des quatre combattants `FBSPvpForge` (`ABSPvpDirector::Forges()`), réglages
+  `Data/pvp_forge.json`. L'écran est une bande en bas (`BSPvpForgeBand`), HUD visible. Butin par équipe : `FBSRunProgression::LootParty`,
+  `UBSProgressionSubsystem::DropLoot` ; prime de vague : `ABSPvpDirector::EndWave`. Sol : module `sol_debordement` du kit de la Fonderie (`FBSFonderieKit::FloorOf`),
+  matières `DalleCour` et `JointCour`. Tests : `run.sh pvp menus hub_forge progression fonderie`. Aperçu du sol : `tools/arena/fonderie/preview.py <dossier> --debordement`.
+  **Attend le PC** : MSVC ; relancer `unreal/tools/arena/build_fonderie.py` (sans lui, tout le Débordement retombe sur l'ancien décor) ; bande en plein combat
+  (souris, manette), rythme de l'or. Reste : l'invité en ligne lit `StateOf`, `AccessOf`, `StampOf` et demande par `Ask` (fil réseau).
 - 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **lisibilité du Débordement et écran de fin en scène** (V-55 à V-60 ; écarts U62, U64,
   U65, E60, H61, V60). Contour d'équipe (`BSPvpTeamOutline`, matériau `M_AaaTeamOutline` de `setup_aaa_materials.py`), auteur réel des mises à terre,
   duel à toute portée, vouvoiement, flèche du Fanal attaqué, arrivée du mini-boss à la couleur de l'envoyeur, scène de fin (`BSPvpEndShow` pur, `BSPvpEndStage`,
   `Data/pvp_fin.json`). Tests : `run.sh pvp` (dont `FinDecor`, `DuelAuteur`). Aperçus : `tools/pvp-preview/preview.sh <dossier> fin_`. **Attend le
   PC** : MSVC, compilation du matériau, luminosité et couleur réelles du contour (et sa part sous la Brume),
-  exposition des lumières de fin, gestes de victoire et de chute des quatre héros, sens de leur chute. Reste : forge dans les moitiés, réseau.
+  exposition des lumières de fin, gestes de victoire et de chute des quatre héros, sens de leur chute. Reste : réseau.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **Cour des Astres Morts intégrée** (PR 522) sur `-cloud`. Corrigé à la fusion : l'invité
   en ligne et la partie reprise bâtissent la Cour avec la graine de la partie (même relief que l'hôte, ou qu'avant la suspension) ; une relance garde
   l'observatoire ; broche de `DepthFade` essayée sous ses deux noms dans `build_cour.py`. Relu contre MSVC, rien compilé.
@@ -89,7 +91,8 @@
   MSVC, AltGr sur AZERTY, pavé à la manette, deux vraies machines.
 - 2026-12-24 (Claude, fil « Améliorer le décor de la Fonderie ») : **suite du décor de la Fonderie sous Unreal** (écarts R38 à R48) :
   porte du boss forgée, mur ouest crevé, grue à l'est, sol assombri face à la lune, lampes ambrées, valeurs de lumière séparées
-  avec et sans le décor modélisé. Décisions F-18 à F-23 dans `unreal/DECISIONS.md`. **Attend le PC** : même commande que
+  avec et sans le décor modélisé. Décisions F-18 à F-25 dans `unreal/DECISIONS.md`. Puis écarts R49 à R53 : bonne lune dans
+  l'aperçu, sol à la taille de la cour en Débordement, ennemis détachés vers l'ouest, verrières en losanges. **Attend le PC** : même commande que
   ci-dessous, puis coût du sol au profileur GPU (F-22).
 - 2026-12-23 (Claude, fil « Améliorer le décor de la Fonderie ») : **décor de la Fonderie refait sous Unreal**
   (`design/art/art-bible.md`, `moodboard/arene-industrielle.png`, `unreal/DECISIONS.md` F-01 à F-17). Kit de 40 modules

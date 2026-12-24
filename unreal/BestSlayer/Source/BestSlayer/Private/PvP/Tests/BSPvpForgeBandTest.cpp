@@ -203,7 +203,7 @@ BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
 	F.Level = 27;
 	F.Offers = 2;
 	F.bForge = true;
-	F.Purse = {{TEXT("astral/res_or.png"), 12450}, {TEXT("astral/res_ferrite.png"), 104}, {TEXT("astral/res_os.png"), 38}, {TEXT("astral/res_seve.png"), 12}};
+	F.Purse = {{TEXT("astral/res_or.png"), 12450}, {TEXT("astral/res_ferrite.png"), 104}, {TEXT("astral/res_seve.png"), 12}, {TEXT("astral/res_os.png"), 38}};
 	V.Update(1.f / 60.f, F);
 	const auto Alpha = [&V]
 	{
@@ -225,7 +225,7 @@ BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
 	{
 		using namespace BSPvpForgeBandUtil;
 		FRun R;
-		R.Give(1450, 14, 3, 2);
+		R.Give(12450, 104, 38, 12);
 		R.Take(TEXT("lame_aiguisee"));
 		FBSPvpForgeBand B = Band();
 		B.Open(R.Build());
@@ -243,6 +243,7 @@ BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
 		FBSPvpVitalsFrame Busy = F;
 		Busy.bForge = false;
 		Busy.Offers = 0;
+		Busy.Purse.Reset();
 		V.Update(1.f / 60.f, Busy);
 		for (const float W : {1920.f, 1440.f, 2520.f})
 		{

@@ -29,6 +29,7 @@ SURFACES = {
     "PierreTaille": _m("pierre_grain", 0.80, (0.132, 0.137, 0.140), 0.25, (0.68, 0.95), normal=1.25, wear=((0.25, 0.25, 0.245), 0.7), dirt=(MOSS, 1.0), streak=0.95),
     "PierreSombre": _m("pierre_grain", 0.45, (0.062, 0.066, 0.072), 0.2, (0.75, 0.98), wear=((0.11, 0.115, 0.12), 0.4), dirt=(MOSS, 0.6), streak=0.6),
     # grands pans : assises dessinées par la matière (tours d'angle), puis forteresse au loin, plus sombre et plus sale
+    "PierreBreche": _m("pierre_grain", 0.45, (0.036, 0.039, 0.044), 0.2, (0.80, 0.98), wear=((0.062, 0.066, 0.072), 0.4), dirt=((0.018, 0.020, 0.018), 0.6), streak=0.6),   # gravats de la brèche : plus sombres que les ennemis
     "PierreAppareil": _m("pierre_grain", 0.55, (0.116, 0.121, 0.126), 0.25, (0.72, 0.98), normal=1.3, wear=((0.21, 0.215, 0.215), 0.55), dirt=(MOSS, 0.9), streak=0.85, course=0.62),
     "PierreLointaine": _m("pierre_grain", 0.22, (0.066, 0.072, 0.081), 0.2, (0.80, 0.98), normal=1.3, wear=((0.105, 0.112, 0.12), 0.5), dirt=((0.022, 0.027, 0.020), 0.9), streak=1.15, course=1.15),
     "TailleLointaine": _m("pierre_grain", 0.30, (0.088, 0.094, 0.102), 0.2, (0.80, 0.98), normal=1.2, wear=((0.14, 0.147, 0.155), 0.6), dirt=((0.022, 0.027, 0.020), 0.9), streak=0.8),
@@ -71,7 +72,7 @@ def court_floor(court):
 # Émissifs (nits à l'exposition du jeu ; image = nits × 2^exposure_ev100, 1 = blanc avant la courbe du film)
 # Tube : ambre jusqu'au cœur, jamais une barre blanche (art bible § 6). GLOW_NITS : forge vue
 # par les fentes de la porte du boss (matière Lueur, braises lentes), dix fois plus douce que les braises des vasques.
-EMISSIVES = {"Tube": ("#F0963C", 1.7), "Fenetre": ("#D9A066", 0.75), "Vitre": ("#838E9D", 0.16), "VitreSale": ("#747E8B", 0.115)}
+EMISSIVES = {"Tube": ("#F0963C", 1.7), "Fenetre": ("#D9A066", 0.75), "Vitre": ("#93A0B2", 0.19), "VitreMi": ("#7E8A9B", 0.125), "VitreSale": ("#66707E", 0.07)}
 GLOW_NITS = 9.0
 
 # Effets animés (nits et opacités) et ciel couvert (compléments à arena_fonderie.json > sky)

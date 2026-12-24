@@ -1601,16 +1601,20 @@ def verriere(k):
             x += w
         y += 0.48
     k.box("PierreTaille", (0, sill, z - 0.08), (2 * W, 0.2, 0.95), 0.05)
-    # carreaux au plomb : crevés et encrassés par plaques
-    cw, ch = 0.36, 0.46
-    for r in range(int((SPRING + KEY - sill) / ch)):
-        yy = sill + 0.1 + ch * (r + 0.5)
-        n = int(half(yy + ch * 0.5) / cw)
-        for i in range(-n, n):
-            # crasse et trous par plaques : au hasard, la verrière lisait comme un damier
-            u = 0.5 + 0.25 * math.sin(i * 0.55 + 1.3) + 0.25 * math.sin(yy * 1.7 + i * 0.35) + rng.uniform(-0.07, 0.07)
-            if u > 0.17:
-                k.box("VitreSale" if u < 0.55 else "Vitre", ((i + 0.5) * cw, yy, z + 0.12), (cw - 0.035, ch - 0.035, 0.02), 0.0, (rng.uniform(-3, 3), rng.uniform(-3, 3), 0))
+    # verre au plomb : losanges serrés, clair de lune en dégradé (haut, côté lune), deux grandes déchirures aux bords francs
+    cw, ch = 0.30, 0.42
+    holes = [(rng.uniform(-W * 0.7, -W * 0.3), rng.uniform(3.4, 4.6), 0.62), (rng.uniform(W * 0.25, W * 0.7), rng.uniform(5.2, 6.4), 0.5)]
+    rows = int((SPRING + KEY - sill) / (ch / 2))
+    for r in range(rows):
+        yy = sill + 0.1 + ch / 2 * (r + 1)
+        n = int(half(yy - ch * 0.5) / cw) + 1
+        for i in range(-n, n + (r % 2)):
+            x = (i + (0.0 if r % 2 else 0.5)) * cw
+            if abs(x) > half(yy - ch * 0.4) or any(math.hypot(x - hx, (yy - hy) * 0.8) < hr + rng.uniform(-0.12, 0.12) for hx, hy, hr in holes):
+                continue
+            light = 0.55 * r / rows + 0.30 * (x / W) + 0.35 + rng.uniform(-0.08, 0.08)
+            d = [(x, yy - ch / 2 + 0.012), (x + cw / 2 - 0.01, yy), (x, yy + ch / 2 - 0.012), (x - cw / 2 + 0.01, yy)]
+            k.hull("Vitre" if light > 0.72 else "VitreMi" if light > 0.45 else "VitreSale", [V(a, b, z + 0.11) for a, b in d], [V(a, b, z + 0.13) for a, b in d], 0.0)
     k.box("Vide", (0, (sill + SPRING) / 2, z + 0.9), (2 * W, SPRING - sill, 0.04), 0.0)
     # meneaux et arcs brisés de pierre : quatre lancettes, deux arcs, une rose
     rose_y, rose_r = SPRING + KEY * 0.50, 0.92
@@ -1684,7 +1688,7 @@ def pilier_brise(k):
 def fond_brise(k):
     """Fond d'une travée de la brèche : mur du fond arasé en dents, baie crevée, gravats en pente ; plus de voûte."""
     z = ALCOVE - 0.3
-    k.box("PierreTaille", (0, 0.06, (BACK + z) / 2 - 0.6), (BAY, 0.12, z - BACK + 2.2), 0.0)
+    k.box("PierreBreche", (0, 0.06, (BACK + z) / 2 - 0.6), (BAY, 0.12, z - BACK + 2.2), 0.0)
     n = 10
     for i in range(n):
         x = -H + BAY * (i + 0.5) / n
@@ -1693,7 +1697,7 @@ def fond_brise(k):
         while y < top:
             h = k.rng.uniform(0.5, 0.68)
             if not (3 <= i <= 5 and 2.4 < y < 9.0):   # trou de la baie
-                k.box("PierreSombre" if (i + r) % 3 else "PierreTaille", (x + 0.12 * (r % 2), y + h / 2, z + 0.3), (BAY / n * 1.02, h - 0.015, 0.8), 0.05,
+                k.box("PierreBreche" if (i + r) % 3 else "PierreBreche", (x + 0.12 * (r % 2), y + h / 2, z + 0.3), (BAY / n * 1.02, h - 0.015, 0.8), 0.05,
                       (0, 0, k.rng.uniform(-5, 5) if y + h > top else 0), jitter=0.02)
             y += h
             r += 1
@@ -1705,8 +1709,8 @@ def fond_brise(k):
         big = i < 60
         s = rng.uniform(0.35, 0.95) if big else rng.uniform(0.14, 0.34)
         h = heap(x, zz) * (rng.uniform(0.5, 1.0) if big else 1.0)
-        k.box("PierreSale" if i % 3 == 0 else "PierreSombre", (x, max(h, s * 0.3), zz), (s * 1.35, s * 0.72, s * 0.85), 0.05, (rng.uniform(-30, 30), rng.uniform(0, 180), rng.uniform(-26, 26)), jitter=0.05)
-    k.hull("PierreSombre", [V(x, 0, q) for x, q in ((-3.8, 2.4), (3.8, 2.4), (3.8, z), (-3.8, z))], [V(x, 1.3, q) for x, q in ((-2.2, 4.4), (2.2, 4.4), (2.2, z), (-2.2, z))], 0.1)
+        k.box("PierreBreche" if i % 3 == 0 else "PierreBreche", (x, max(h, s * 0.3), zz), (s * 1.35, s * 0.72, s * 0.85), 0.05, (rng.uniform(-30, 30), rng.uniform(0, 180), rng.uniform(-26, 26)), jitter=0.05)
+    k.hull("PierreBreche", [V(x, 0, q) for x, q in ((-3.8, 2.4), (3.8, 2.4), (3.8, z), (-3.8, z))], [V(x, 1.3, q) for x, q in ((-2.2, 4.4), (2.2, 4.4), (2.2, z), (-2.2, z))], 0.1)
     k.ibeam("Rouille", (-3.0, 0.7, 2.9), (1.4, 5.0, 5.0), 0.32, 0.28)
     k.ibeam("Rouille", (3.3, 0.5, 3.4), (0.6, 3.6, 5.6), 0.26, 0.22)
     k.pipe("Cuivre", [(-H + 0.1, 5.35, z - 0.55), (-2.4, 5.35, z - 0.55), (-1.5, 4.3, z - 0.9), (-1.2, 2.9, z - 1.1)], 0.3, 18, collar=0.4, collar_mat="Rouille")
