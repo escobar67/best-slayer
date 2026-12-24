@@ -388,7 +388,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E31](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Statistiques déjà acquises sous Unreal perdues | Sauvegarde et réglages | certain |  | clos par décision S-28 : anciennes statistiques de test non importées (7b118dec) |
 | [E39](unreal-aaa-2026-12-23-tour9/1-reprise.md) | Plantage après une reprise : la partie est perdue | Sauvegarde et réglages | certain |  | accepté : même règle que Godot, une copie de vague permettrait de rejouer un échec en tuant le jeu (7b118dec) |
 | [E66](unreal-aaa-2026-12-24-tour14/2-coop-regles.md) | Coop : de gros paquets peuvent bloquer l'hôte sous Windows | Réseau et coop | probable |  | partiel : fait dans le code, à démontrer sous Windows (4231c867) |
-| [E95](unreal-aaa-2026-12-24-tour16/15-cour-pr545.md) | Fusion de la PR 545 : l'Entraînement doit garder les deux mesures d'arène | Intégration | certain |  | ouvert |
 | [E96](unreal-aaa-2026-12-24-tour16/16-integration-combat.md) | L'invité en ligne accroche sur les œufs | Réseau et coop | probable |  | ouvert |
 | [H64](unreal-aaa-2026-12-24-tour16/26-debordement-hors-ligne.md) | Brèche perd « Acier résonant » contre un héros | PvP | certain |  | ouvert |
 | [R06](unreal-aaa-2026-12-22/1-rendu.md) | Grain en blocs | Fonderie | certain |  | partiel : réglé, à juger sur PC (aa729757) |
@@ -506,6 +505,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E81](unreal-aaa-2026-12-24-tour16/1-ennemis.md) | Cône du Tank plus étroit que dans Godot | Intégration | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
 | [E86](unreal-aaa-2026-12-24-tour16/5-deroule.md) | XP du deuxième boss de mi-parcours non doublée | Intégration | certain |  | revérifié dans le code, à voir en jeu (bbbc8a78) |
 | [E92](unreal-aaa-2026-12-24-tour16/13-coop-godot.md) | Une brûlure bloque la relève d'un allié | Réseau et coop | certain |  | revérifié dans le code, à voir en jeu (c88091d4) |
+| [E95](unreal-aaa-2026-12-24-tour16/15-cour-pr545.md) | Fusion de la PR 545 : l'Entraînement doit garder les deux mesures d'arène | Intégration | certain |  | revérifié dans le code, à voir en jeu (e021979f) |
 | [E97](unreal-aaa-2026-12-24-tour16/17-integration-boss-partie.md) | Double Boss en coop : l'invité voit une autre entrée que l'hôte | Réseau et coop | certain |  | revérifié dans le code, à voir en jeu (c88091d4) |
 | [H04](unreal-aaa-2026-12-22/3-heros.md) | Projectiles doublés par une sphère étirée | Sévère | certain |  | revérifié dans le code, à voir en jeu (656150b4) |
 | [H05](unreal-aaa-2026-12-22/3-heros.md) | État des croissants absent du HUD | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
