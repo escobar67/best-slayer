@@ -1216,7 +1216,7 @@ void ABSEnemyBase::SetLateNow(bool bNow)
 	const bool bOpens = bNow && !bLateNow;
 	if (OverlayInstance && bNow != bLateNow)
 	{
-		OverlayInstance->SetVectorParameterValue(TEXT("Color"), bNow ? LateColor() : TelegraphColor);
+		OverlayInstance->SetVectorParameterValue(TEXT("Color"), BSVfxDanger::Seen(bNow ? LateColor() : TelegraphColor));
 	}
 	bLateNow = bNow;
 	if (bOpens)

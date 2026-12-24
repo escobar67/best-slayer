@@ -622,6 +622,9 @@ BS_TEST(FBSLateEliteTest, "BestSlayer.EnemiesLate.EliteSecondAttack")
 	const FBSLateTuning Reap = Elite("faucheur", BSEliteRules::Armored), Vise = Elite("fissureur", BSEliteRules::Armored), Vise0 = LT::Late("fissureur");
 	BS_NEAR("grand Faucheur : même lenteur que son bond", Reap.Windup, 0.75f * 1.4f, 1e-4);
 	BS_TRUE("l'abri contre lui existe encore, hors de son corps", Reap.Near > 1.5f * 100.f && Reap.Near < 0.6f * Reap.Far);
+	const FBSLateTuning Reap0 = LT::Late("faucheur");
+	BS_NEAR("il la lance à la même distance de son abri", Reap.RangeMin / Reap.Near, Reap0.RangeMin / Reap0.Near, 1e-4);
+	BS_TRUE("et il lui reste de la place pour la lancer", Reap.RangeMin + 100.f < Reap.RangeMax);
 	BS_NEAR("étau plus large, couloir sûr intact", Vise.Gap - Vise.HalfWidth, Vise0.Gap - Vise0.HalfWidth, 1e-3);
 	BS_TRUE("et plus long", Vise.Far > 1.2f * Vise0.Far);
 	BS_PASS;

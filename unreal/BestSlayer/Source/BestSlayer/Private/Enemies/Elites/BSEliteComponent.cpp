@@ -255,6 +255,18 @@ float UBSEliteComponent::PassOn(float Damage, AActor* Source)
 	return Damage - Given;
 }
 
+ABSEnemyBase* UBSEliteComponent::SwapPartner(const ABSEnemyBase& Self) const
+{
+	TArray<BSEliteRules::FNear> Around;
+	TArray<ABSEnemyBase*> Actors;
+	LookAround(Around, Actors, true);
+	const int32 Pick = BSEliteRules::FarthestWithRoom(Around, Tables.Affixes.SwapRange, [&](int32 I)
+	{
+		return Self.HasRoomAt(Actors[I]->GetFeet()) && Actors[I]->HasRoomAt(Self.GetFeet());
+	});
+	return Pick == INDEX_NONE ? nullptr : Actors[Pick];
+}
+
 void UBSEliteComponent::NotifyStruck(float Now)
 {
 	ABSEnemyBase* Self = Cast<ABSEnemyBase>(GetOwner());
@@ -263,20 +275,13 @@ void UBSEliteComponent::NotifyStruck(float Now)
 		return;
 	}
 	const EBSEnemyPhase Phase = Self->GetPhase();
-	TArray<BSEliteRules::FNear> Around;
-	TArray<ABSEnemyBase*> Actors;
-	LookAround(Around, Actors, true);
-	const int32 Pick = BSEliteRules::FarthestWithRoom(Around, Tables.Affixes.SwapRange, [&](int32 I)
-	{
-		return Self->HasRoomAt(Actors[I]->GetFeet()) && Actors[I]->HasRoomAt(Self->GetFeet());
-	});
+	ABSEnemyBase* Other = SwapPartner(*Self);
 	// Une attaque lancée ou un étourdissement le clouent : le rompre, c'est lui fermer la porte
-	if (Pick == INDEX_NONE || (Phase != EBSEnemyPhase::Move && Phase != EBSEnemyPhase::Recover))
+	if (!Other || (Phase != EBSEnemyPhase::Move && Phase != EBSEnemyPhase::Recover))
 	{
 		SwapCount.Refund();
 		return;
 	}
-	ABSEnemyBase* Other = Actors[Pick];
 	const FVector Mine = Self->GetFeet(), Theirs = Other->GetFeet();
 	Self->JumpTo(Theirs);
 	Other->JumpTo(Mine);
@@ -348,11 +353,9 @@ void UBSEliteComponent::DrawBonds(const FVector& Camera, float EnergyRef, FBSVfx
 	}
 	if (Worn.Has(BSEliteRules::Swapping))
 	{
-		TArray<BSEliteRules::FNear> Doors;
-		TArray<ABSEnemyBase*> Partners;
-		LookAround(Doors, Partners, true);
-		const int32 Pick = BSEliteRules::Farthest(Doors, Tables.Affixes.SwapRange);
-		if (Pick != INDEX_NONE) { BSEnemyFx::Bond(Glow, From, Partners[Pick]->GetFeet() + Lift, BSEnemyFx::EBond::Swap, View, BSEliteBonds::Swap()); }
+		// Le lien montre l'allié avec qui il échangera vraiment : même choix, place des deux corps comprise
+		const ABSEnemyBase* Partner = SwapPartner(*Self);
+		if (Partner) { BSEnemyFx::Bond(Glow, From, Partner->GetFeet() + Lift, BSEnemyFx::EBond::Swap, View, BSEliteBonds::Swap()); }
 	}
 }
 

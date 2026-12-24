@@ -253,6 +253,7 @@ void BSEliteRules::Tune(FBSLateTuning& Late, const FBSEliteTypeMods& Mods, const
 		EliteScale(Late.RangeMax, Mods.TriggerRangeMult);
 		EliteScale(Late.Far, Mods.TriggerRangeMult);
 		EliteScale(Late.Near, T.Scale); // l'abri contre lui grandit avec son corps
+		EliteScale(Late.RangeMin, T.Scale); // il ne la lance pas sur un héros déjà à l'abri
 		break;
 	case EBSLateKind::Recall:
 		EliteScale(Late.HalfWidth, T.Scale);

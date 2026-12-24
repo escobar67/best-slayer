@@ -1298,18 +1298,18 @@ namespace BSEnemyFx
 			// Des étais, pas un fil : deux jambes de force appuyées au sol derrière le voisin, tournées vers l'Élite, et un moignon de
 			// barre de chaque côté. Entre les deux corps, rien : on ne le confond pas avec un fil qui blesse.
 			const FVector Dir = BSVfxMath::Flat(Run), Side(-Dir.Y, Dir.X, 0.0);
-			const FLinearColor Bar = Lit(Color, 0.42f, View.Ref), Off = BSVfxMath::WithAlpha(Bar, 0.f);
+			const FLinearColor Bar = Lit(Color, 0.75f, View.Ref), Off = BSVfxMath::WithAlpha(Bar, 0.f);
 			const FVector Foot = To + Dir * 52.0 - UpAxis * (BondLiftCm - 3.0);
 			for (const double S : {-1.0, 1.0})
 			{
 				const FVector Base = Foot + Side * (S * 30.0), Back = To + Dir * 16.0 + Side * (S * 12.0) - UpAxis * 18.0;
-				Ribbon(Glow, Base, Back, 3.2f, 1.8f, View.Camera, Bar, Bar, -1);
-				GroundLine(Glow, Base - Side * 11.0, Base + Side * 11.0, 3.f, 3.f, Bar, Bar);
+				Ribbon(Glow, Base, Back, 7.f, 4.f, View.Camera, Bar, Bar, -1);
+				GroundLine(Glow, Base - Side * 16.0, Base + Side * 16.0, 6.f, 6.f, Bar, Bar);
 			}
 			const FVector High = UpAxis * 38.0;
 			const double Stub = FMath::Min(70.0, static_cast<double>(Long) * 0.3);
-			Ribbon(Glow, To - Dir * 30.0 + High, To - Dir * (30.0 + Stub) + High, 3.4f, 1.f, View.Camera, Bar, Off, -1);
-			Ribbon(Glow, From + Dir * 30.0 + High, From + Dir * (30.0 + Stub) + High, 3.f, 1.f, View.Camera, Bar, Off, -1);
+			Ribbon(Glow, To - Dir * 30.0 + High, To - Dir * (30.0 + Stub) + High, 7.f, 2.f, View.Camera, Bar, Off, -1);
+			Ribbon(Glow, From + Dir * 30.0 + High, From + Dir * (30.0 + Stub) + High, 6.f, 2.f, View.Camera, Bar, Off, -1);
 			return;
 		}
 		const auto At = [&](float T) { return From + Run * T - UpAxis * (22.f * FMath::Sin(T * PI)); };

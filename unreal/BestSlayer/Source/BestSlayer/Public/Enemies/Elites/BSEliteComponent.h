@@ -104,6 +104,8 @@ private:
 	void BuildLabel(float HeadCm);
 	/** Ennemis autour, vus par ses affixes ; OutActors suit les mêmes rangs. bSwap : seulement ceux dont il peut prendre la place. */
 	void LookAround(TArray<BSEliteRules::FNear>& OutNear, TArray<ABSEnemyBase*>& OutActors, bool bSwap) const;
+	/** Permutant : l'allié avec qui il échange, le plus loin dont les deux corps ont la place ; nul si aucun. Le lien et l'échange le lisent. */
+	ABSEnemyBase* SwapPartner(const ABSEnemyBase& Self) const;
 	/** Liens de ses affixes vers ses voisins, dessinés à chaque image chez l'hôte comme chez l'invité. */
 	void DrawBonds(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow) const;
 	/** Rémanent : l'entaille qui frappera encore là où il vient de frapper. */
