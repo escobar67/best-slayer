@@ -159,7 +159,7 @@ BS_TEST(FBSPvpFxShapesTest, "BestSlayer.PvP.Effets.Formes")
 	BSPvpFx::Yoke(None, None, Eye, F, Y);
 	BSPvpFx::Fog(None, Eye, FVector(0, 0, 0), 0.f, 1.f);
 	BSPvpFx::Curtain(None, F, 400.f, 280.f, FLinearColor(1, 1, 1), 0.f, 1.f);
-	BSPvpFx::Rift(None, None, None, Eye, FVector(0, 0, 0), FLinearColor(1, 1, 1), 5.f, 2.5f, 0.4f);
+	BSPvpFx::Rift(None, None, None, Eye, FVector(0, 0, 0), FLinearColor(1, 1, 1), false, 5.f, 2.5f, 0.4f);
 	BS_EQ("effets éteints : rien à dessiner", None.Vertices.Num(), 0);
 	BSPvpFx::Fog(Dust, Eye, FVector(0, 0, 0), 1.f, 3.f);
 	BS_TRUE("brume saine", IsSane(Dust, 3200.0));

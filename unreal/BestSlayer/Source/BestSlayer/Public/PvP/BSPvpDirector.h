@@ -19,6 +19,7 @@ class ACharacter;
 class UBSMatchHeroRig;
 class UBSProgressionSubsystem;
 class UBSPvpHeroTag;
+class UBSPvpTeamOutline;
 class USpotLightComponent;
 struct FBSHitPacket;
 struct FBSMatchHit;
@@ -83,6 +84,7 @@ public:
 	/** Évènements joués depuis le dernier appel, pour le HUD. */
 	TArray<FBSPvpEvent> TakeHudEvents();
 	ABSBossBase* GetBoss() const { return Boss.Get(); }
+	ABSPvpFanal* GetFanal(EBSPvpTeam Team) const { return Fanals[BSPvpTeams::Index(Team)].Get(); }
 	/** Monstre de la partie qui correspond à un corps ; nullptr s'il n'est pas de la partie. */
 	const FBSPvpMonster* MonsterOf(const ABSEnemyBase& Enemy) const;
 	struct FBody
@@ -91,6 +93,13 @@ public:
 		TWeakObjectPtr<ABSEnemyBase> Enemy;
 	};
 	const TArray<FBody>& GetBodies() const { return Bodies; }
+
+	/** Couleur relative au joueur de cette machine. */
+	FLinearColor TeamColor(EBSPvpTeam Team) const;
+	/** Partie finie : cache combattants, monstres, boss et cadeaux, éteint contours et malédictions. L'écran de fin a sa scène. */
+	void ClearCourt();
+	/** Durée de chute d'un Fanal abattu (s de jeu). */
+	float GetCollapseS() const { return Setup.Match.FanalLook.CollapseS; }
 
 	/** Le joueur quitte : l'équipe adverse gagne. */
 	void Abandon();
@@ -139,8 +148,8 @@ private:
 	FBSPvpFighter* Fighter(int32 Slot);
 	FVector FloorAt(const FVector2D& Point) const;
 	FVector2D GroundOf(const AActor& Body) const;
-	/** Couleur relative au joueur de cette machine. */
-	FLinearColor TeamColor(EBSPvpTeam Team) const;
+	/** La Brume couvre la moitié du joueur. */
+	bool bFogged = false;
 	void Sound(const TCHAR* EventId) const;
 	void SoundAt(const TCHAR* EventId, const FVector& At) const;
 
@@ -150,6 +159,7 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|PvP") TObjectPtr<USceneComponent> Center;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|PvP") TObjectPtr<USpotLightComponent> PitSpot;
+	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|PvP") TObjectPtr<UBSPvpTeamOutline> Outline;
 
 	TUniquePtr<FBSPvpMatch> Match;
 	TUniquePtr<FBSWaveWorldGround> Ground;

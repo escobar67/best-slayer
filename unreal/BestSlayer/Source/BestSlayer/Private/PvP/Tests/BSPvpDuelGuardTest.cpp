@@ -60,6 +60,33 @@ BS_TEST(FBSPvpDuelGuardDashTest, "BestSlayer.PvP.DuelProtectionDash")
 	BS_PASS;
 }
 
+BS_TEST(FBSPvpKoCreditTest, "BestSlayer.PvP.DuelAuteur")
+{
+	FBSPvpKoCredit Credit;
+	Credit.Struck(3, 100.f, 20.f);
+	BS_TRUE("blessé puis achevé par un monstre : personne", Credit.Slot == 0);
+	Credit.Struck(3, 20.f, 0.f);
+	BS_TRUE("coup fatal : son auteur", Credit.Slot == 3);
+	Credit.Struck(4, 0.f, 0.f);
+	BS_TRUE("un coup sur un corps à terre ne prend rien", Credit.Slot == 0);
+	Credit.Struck(3, 20.f, 0.f);
+	Credit.Forget();
+	BS_TRUE("nouvelle vie", Credit.Slot == 0);
+	BS_PASS;
+}
+
+/** Le contour d'équipe lit bien SON fichier : une clé absente se verrait ici, pas en jeu (les valeurs de repli sont les mêmes). */
+BS_TEST(FBSPvpOutlineLookTest, "BestSlayer.PvP.ContourReglages")
+{
+	const FBSPvpOutlineLook Look = FBSPvpOutlineLook::Load(BSPvpTestData::Outline());
+	BS_EQ("toutes les clés trouvées", Look.Read, FBSPvpOutlineLook::Keys);
+	BS_TRUE("étiquettes distinctes", Look.AllyStencil != Look.EnemyStencil && Look.AllyStencil > 0);
+	BS_TRUE("trait adverse plus sombre que l'ambre du HUD", Look.EnemyTint == TEXT("#D9742B"));
+	BS_TRUE("la Brume l'efface presque", Look.FogShare > 0.f && Look.FogShare < 0.4f);
+	BS_EQ("mauvais fichier : zéro clé", FBSPvpOutlineLook::Load(BSPvpTestData::Pvp()).Read, 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSPvpDuelGuardUltTest, "BestSlayer.PvP.DuelProtectionUltime")
 {
 	using namespace BSPvpDuelGuardUtil;

@@ -767,6 +767,8 @@ void FBSPvpHud::Update(float Dt, const FBSPvpMatch& Match, const TArray<FBSPvpEv
 	SendKey = Tr(Frame.bPad ? TEXT("pvp.key.pad_send") : TEXT("pvp.key.kb_send"));
 	SkillsRect = Frame.SkillsRect;
 	VitalsRect = Frame.VitalsRect;
+	bFanalWay = Frame.bFanalWay;
+	FanalRad = Frame.FanalRad;
 	const float Slide = Cfg.AnnounceSlidePxS * Dt;
 	AnnounceBottom += FMath::Clamp(Frame.AnnounceBottom - AnnounceBottom, -Slide, Slide);
 
@@ -1243,12 +1245,27 @@ namespace BSPvpHudViewImpl
 		const EBSMenuFont Font = Z.Name == TEXT("breach") ? TitleFont : Tech;
 		const bool bAlert = E.Tone == EBSPvpTone::Alert;
 		const float Lead = bAlert ? 30.f : 0.f;
+		// Où aller : une flèche au bout de la ligne, tournée vers son Fanal tant qu'elle reste à l'écran
+		const bool bWay = H.bFanalWay && (E.Kind == TEXT("fanal_hit") || E.Kind == TEXT("overflow"));
+		const float Tail = bWay ? 58.f : 0.f;
 		const float Tw = C.TextWidth(E.Title, Font, Z.TitlePx);
-		const FBSMenuRect Plate{R.X + R.W * 0.5f - Tw * 0.5f - 26.f - Lead, R.Y, Tw + 52.f + Lead, R.H};
+		const FBSMenuRect Plate{R.X + R.W * 0.5f - Tw * 0.5f - 26.f - Lead, R.Y, Tw + 52.f + Lead + Tail, R.H};
 		BSPvpDraw::Plate(C, Plate, 8.f, Pal, 0.9f * A);
+		if (bWay)
+		{
+			const float S = FMath::Sin(H.FanalRad);
+			const float K = FMath::Cos(H.FanalRad);
+			// Elle arrive plus grande et se pose : le coin de l'œil la prend pour un ordre, pas pour un ornement
+			const float Big = 1.f + (H.bReduceMotion ? 0.f : 0.3f * FMath::Square(1.f - FMath::Clamp(E.Age / 0.35f, 0.f, 1.f)));
+			const FBSMenuPoint Mid{Plate.Right() - 40.f, R.Y + R.H * 0.5f};
+			const auto Spot = [&](float Along, float Aside) { return FBSMenuPoint{Mid.X + Big * (S * Along + K * Aside), Mid.Y + Big * (S * Aside - K * Along)}; };
+			const TArray<FBSMenuPoint> Head{Spot(18.f, 0.f), Spot(-16.f, 13.f), Spot(-9.f, 0.f), Spot(-16.f, -13.f)};
+			C.Outline(Head, 4.f, FBSMenuColor{0.f, 0.f, 0.f, 0.7f * A});
+			C.Fill(Head, H.Ally.WithA(A));
+		}
 		if (bAlert)
 		{
-			C.Rect(FBSMenuRect{Plate.X + 10.f, Plate.Bottom() - 5.f, Plate.W - 20.f, 2.f}, Pal.Alert.WithA(A));
+			C.Rect(FBSMenuRect{Plate.X + 10.f, Plate.Bottom() - 2.f, Plate.W - 20.f, 2.f}, Pal.Alert.WithA(A));
 			BSPvpDraw::TeamShape(C, true, FBSMenuRect{Plate.X + 18.f, R.Y + (R.H - 20.f) * 0.5f, 16.f, 19.f}, H.Ally.WithA(A));
 		}
 		const FBSMenuColor Ink = (E.Tone == EBSPvpTone::Ally || E.Tone == EBSPvpTone::Enemy) ? Tone : Pal.Ink;

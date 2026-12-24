@@ -44,11 +44,14 @@ public:
 	void Glow(UPointLightComponent* Lamp, float Energy) const;
 
 	/** Faille d'un mini-boss envoyé : la colonne s'ouvre pendant DelayS. */
-	void PlayArrival(const FVector& Feet, const FLinearColor& Color, float DelayS);
+	void PlayArrival(const FVector& Feet, const FLinearColor& Color, bool bAlly, float DelayS);
 	/** Souffle de poussière : tour qui tombe, coffre qui explose. */
 	void PlayDust(const FVector& Feet, float RadiusCm, float LifeS);
 	/** Étincelles grises d'un coup plafonné (pvp.json > combat > capped_feedback). */
 	void PlayCapped(const FVector& At, const FVector& Away);
+
+	/** Partie finie : failles, souffles et étincelles en cours s'arrêtent net, lampes comprises. */
+	void ClearMoments();
 
 	/** Malédiction de lourdeur sur Hero : joug et lingots traînés, à la couleur de l'envoyeur. */
 	void SetYoke(AActor* Hero, bool bOn, const FLinearColor& Color);

@@ -235,6 +235,9 @@ struct BESTSLAYER_API FBSPvpHudFrame
 	FBSMenuRect SkillsRect;
 	FBSMenuRect VitalsRect;
 	float AnnounceBottom = 0.f;
+	/** Direction de son Fanal vue de la caméra (rad, 0 : devant, positif : à droite) ; bFanalWay faux : inconnue. */
+	bool bFanalWay = false;
+	float FanalRad = 0.f;
 };
 
 /** Une ligne du menu, prête à dessiner. */
@@ -297,6 +300,11 @@ public:
 	FBSMenuColor Ally;
 	FBSMenuColor Enemy;
 	FBSPvpFeed Feed;
+	/** « Mouvements réduits » : la flèche se pose sans grandir. */
+	bool bReduceMotion = false;
+	/** Direction de son Fanal, recopiée de la vue : flèche des alertes qui le concernent. */
+	bool bFanalWay = false;
+	float FanalRad = 0.f;
 	float TimeS = 0.f;
 	float Clock = 0.f;
 	bool bSudden = false;
