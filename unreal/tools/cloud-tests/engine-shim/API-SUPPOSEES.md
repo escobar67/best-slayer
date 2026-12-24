@@ -6,6 +6,15 @@
 
 Aucune compilation MSVC n'a encore confirmé ces noms. En cas d'erreur sur le PC, commencer ici.
 
+Lot « livrable » (24/12/2026), les plus neuves d'abord :
+
+- `UObject/UObjectGlobals.h` : LoadPackageAsync, FindPackage ; `Misc/CoreDelegates.h` : FCoreDelegates::OnSyncLoadPackage ; `UObject/Package.h` : IsFullyLoaded (BSRunPreload.cpp)
+- `AssetRegistry/IAssetRegistry.h` : IAssetRegistry::Get, ScanPathsSynchronous, GetAssetsByPath (BSRunPreload.cpp), module AssetRegistry
+- `RHIGlobals.h` : GRHISupportsRayTracing, module RHI ; `HAL/PlatformMisc.h` : GetPrimaryGPUBrand (BSSettingsSubsystem.cpp)
+- `GameFramework/GameUserSettings.h` : RunHardwareBenchmark, GetLastCPUBenchmarkResult, GetLastGPUBenchmarkResult ; `Engine/Engine.h` : UEngine::DisplayGamma ; `HAL/IConsoleManager.h` : ECVF_SetByScalability (BSSettingsSubsystem.cpp)
+- `Components/SceneComponent.h` : TransformUpdated (BSEnemyCrowd.cpp) ; `Components/SkinnedMeshComponent.h` : SetForcedLOD, bEnableUpdateRateOptimizations (BSEnemyCrowd.cpp)
+- `Framework/Application/SlateApplication.h` : IsGamepadAttached ; `UnrealClient.h` : FViewport::IsForegroundWindow (BSAwayGuard.cpp)
+
 - `Animation/AnimInstance.h` : GetSkelMeshComponent (BSClipAnimInstance.cpp, BSHeroPoseAnimInstance.cpp)
 - `Animation/AnimInstanceProxy.h` : GetDeltaSeconds (BSMenuSubsystem.cpp, BSRecyclerShow.cpp), GetSkelMeshComponent (BSClipAnimInstance.cpp, BSHeroPoseAnimInstance.cpp)
 - `Animation/AnimationAsset.h` : GetSkeleton (BSHeroEntranceRules.h)

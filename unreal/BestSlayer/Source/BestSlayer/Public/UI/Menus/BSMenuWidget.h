@@ -69,6 +69,8 @@ public:
 	/** « Reconnecté », par-dessus la partie qui reprend ; ne prend ni touche ni souris. */
 	void ShowBack(bool bReduceMotion) { BackT = 0.f; bBackStill = bReduceMotion; }
 	void HideBack() { BackT = -1.f; }
+	/** Quelques mots au même endroit, plus longtemps et sans voile. */
+	void ShowNote(const FString& Text, bool bReduceMotion) { Note = Text; NoteT = 0.f; bBackStill = bReduceMotion; }
 	/** Étiquettes du hub, sous l'écran ouvert ; sans écran, le widget laisse passer la souris. */
 	void SetOverlay(const TSharedPtr<FBSMenuHubOverlay>& InOverlay) { Overlay = InOverlay; }
 	/** Largeur de l'écran dans la base 1080p. */
@@ -106,6 +108,8 @@ private:
 	/** Secondes depuis le retour de la liaison ; négatif : rien à montrer. */
 	float BackT = -1.f;
 	bool bBackStill = false;
+	FString Note;
+	float NoteT = -1.f;
 
 	FBSMenuPoint ToBase(const FGeometry& Geo, const FPointerEvent& Event) const;
 	void TickStick(float Dt);

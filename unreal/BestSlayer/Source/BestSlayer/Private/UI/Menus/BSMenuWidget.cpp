@@ -253,6 +253,7 @@ void UBSMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		BackT = BackT + Dt < BSMenuOnline::BackS ? BackT + Dt : -1.f;
 	}
+	if (NoteT >= 0.f) { NoteT = NoteT + Dt < BSMenuOnline::NoteS ? NoteT + Dt : -1.f; }
 	if (!Screen.IsValid())
 	{
 		// Un écran ouvert fige le hub : consigne, fenêtre d'enchaînement et mesure reprennent où elles en étaient
@@ -288,6 +289,7 @@ int32 UBSMenuWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Allott
 		Screen->Paint(Canvas);
 	}
 	BSMenuOnline::PaintBack(Canvas, BackT, bBackStill);
+	if (BackT < 0.f) { BSMenuOnline::PaintNote(Canvas, NoteT, Note, bBackStill); }
 	return Canvas.LastLayer();
 }
 

@@ -70,6 +70,8 @@ struct FBSMenuRun
 	/** Partie en ligne : elle continue pendant ce menu. bHost : ce joueur l'héberge, son départ l'arrête pour tous. */
 	bool bOnline = false;
 	bool bHost = false;
+	/** Pause que le joueur n'a pas demandée : pourquoi (fenêtre quittée, manette coupée). */
+	FString Away;
 	/** Touches du joueur pour les commandes des combos : clavier et souris, puis manette. */
 	FString AttackKey[2] = {FString(TEXT("Clic G")), FString(TEXT("RT"))};
 	FString JumpKey[2] = {FString(TEXT("Espace")), FString(TEXT("A"))};

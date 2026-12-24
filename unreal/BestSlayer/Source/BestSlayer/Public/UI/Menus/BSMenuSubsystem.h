@@ -59,6 +59,13 @@ public:
 	void OpenPause();
 	/** Échap ou Start devant les cartes : la pause passe par-dessus, elles restent telles quelles dessous. */
 	void OpenPauseOverCards();
+	/** Le joueur ne tient plus la partie (fenêtre quittée, manette coupée) : pause, avec sa raison. Rien au parvis ni sur l'écran de fin. */
+	void PauseAway(const FString& Why);
+	bool CanPauseAway() const;
+	/** Partie en ligne ouverte ou en cours : elle n'attend personne. */
+	static bool IsOnline();
+	/** Quelques mots par-dessus la partie, qui s'effacent seuls. */
+	void ShowNote(const FString& Text);
 	void OpenEnd(bool bWon, const FString& Cause = FString());
 	void Open(EBSMenuScreenKind Kind);
 	void CloseAll();
@@ -157,6 +164,8 @@ private:
 	/** ≥ 0 : temps restant avant l'écran de fin (la chute du boss se regarde). */
 	float EndWait = -1.f;
 	bool bEndWon = false;
+	/** Raison de la pause qui s'ouvre, quand le joueur ne l'a pas demandée. */
+	FString AwayWhy;
 	bool bRecorded = false;
 	bool bHomeWanted = false;
 	/** « Lancer » montre l'écran de chargement tout de suite ; les autres trajets, seulement s'ils durent. */

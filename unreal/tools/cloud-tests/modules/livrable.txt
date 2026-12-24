@@ -14,10 +14,12 @@ Private/UI/Menus/BSMenuDraw.cpp
 Private/UI/Menus/BSMenuLoading.cpp
 Private/UI/Menus/BSMenuTexts.cpp
 Private/Tests/BSPreloadPlanTest.cpp
+Private/Core/BSFrameGuard.cpp
+Private/Core/BSMachineProfile.cpp
+Private/Tests/BSMachineTest.cpp
 Private/Enemies/BSCrowdGrid.cpp
 Private/Enemies/BSSeparation.cpp
 Private/Presentation/BSFarCrowd.cpp
 Private/Tests/BSCrowdGridTest.cpp
-Private/Core/BSFrameGuard.cpp
-Private/Core/BSMachineProfile.cpp
-Private/Tests/BSMachineTest.cpp
+Private/Core/BSAwayRules.cpp
+Private/Tests/BSAwayTest.cpp

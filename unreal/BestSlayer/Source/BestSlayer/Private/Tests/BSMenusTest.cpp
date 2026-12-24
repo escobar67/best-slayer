@@ -1598,6 +1598,37 @@ BS_TEST(FBSMenusReconnectTest, "BestSlayer.Menus.Reconnexion")
 	BS_PASS;
 }
 
+BS_TEST(FBSMenuAwayTest, "BestSlayer.Menus.Absence")
+{
+	using namespace BSMenusTestUtil;
+	for (const float W : {1440.f, 1920.f})
+	{
+		for (const TCHAR* const Why : {TEXT("Tu as quitté la fenêtre : la partie t'attend."), TEXT("Ta manette s'est coupée : la partie t'attend.")})
+		{
+			FBSMenuRun Run;
+			Run.Hero = TEXT("fantassin");
+			Run.Wave = 7;
+			Run.FinalWave = 15;
+			Run.Health = 86.f;
+			Run.MaxHealth = 120.f;
+			Run.Away = Why;
+			FBSMenuPause Pause(Full(), Run);
+			Pause.Resize(W);
+			Pause.Tick(1.f);
+			BS_TRUE("la pause dit pourquoi", PaintFlaws(Pause, W < 1500.f ? "pause_absence_4_3" : "pause_absence", W).IsEmpty() && ShowsText(Pause, TEXT("la partie t'attend")));
+		}
+	}
+	const FString Said = TEXT("Manette coupée : joue au clavier");
+	for (const float At : {0.4f, 3.3f})
+	{
+		FRecorder R;
+		BSMenuOnline::PaintNote(R, At, Said, false);
+		BS_TRUE("le mot passe et s'efface", R.HasText(*Said) == (At < BSMenuOnline::NoteS));
+		if (At < 1.f) { R.Save("note_manette"); }
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSMenusReportTest, "BestSlayer.Menus.SignalerUnBug")
 {
 	using namespace BSMenusTestUtil;
@@ -1973,37 +2004,6 @@ BS_TEST(FBSMenusOptionsTest, "BestSlayer.Menus.Options")
 	BS_PASS;
 }
 
-BS_TEST(FBSMenusKeysTest, "BestSlayer.Menus.Touches")
-{
-	using namespace BSMenusTestUtil;
-	FBSMemoryDisk Disk;
-	FBSSettingsStore Store(Disk);
-	Store.Load();
-	for (const float W : {1440.f, 1920.f, 2520.f})
-	{
-		Store.Reset(EBSSettingsPart::Bindings);
-		const bool bMain = W > 1900.f && W < 2000.f;
-		FBSMenuOptionsScreen S(Slice().Texts, FBSMenuSettings(), true, bMain);
-		S.Keys = std::make_unique<FBSMenuKeyEditor>(Store, []() { return FBSKeyLayout::Azerty(); });
-		S.Resize(W);
-		S.Input(EBSMenuInput::PrevTab);
-		BS_EQ("page des commandes", S.GetTab(), 4);
-		Wait(S, 0.6f);
-		const auto Label = [&S](const TCHAR* Id) { const FBSMenuItem* It = S.GetPage().Find(Id); return It != nullptr ? It->Label : FString(); };
-		BS_TRUE("clavier AZERTY", Label(TEXT("key:move_forward")) == FString(TEXT("Z")));
-		// Rien ne se chevauche, tout tient au-dessus de l'aide
-		for (const FBSMenuItem& A : S.GetPage().Items)
-		{
-			if (A.Kind == EBSMenuItemKind::Custom) { BS_TRUE("dans le cadre", A.Rect.Bottom() < 900.f && A.Rect.Y > 250.f && A.Rect.X > 0.f && A.Rect.Right() < W); }
-			for (const FBSMenuItem& B : S.GetPage().Items)
-			{
-				if (!(A.Id == B.Id)) { BS_FALSE("deux éléments séparés", A.Rect.X < B.Rect.Right() && B.Rect.X < A.Rect.Right() && A.Rect.Y < B.Rect.Bottom() && B.Rect.Y < A.Rect.Bottom()); }
-			}
-		}
-		// Toutes les cases s'atteignent à la manette
-		const int32 Total = S.GetPage().Items.Num();
-		TArray<FString> Seen;
-		Seen.Add(S.GetPage().FocusId());
 BS_TEST(FBSMenusVideoTest, "BestSlayer.Menus.Video")
 {
 	using namespace BSMenusTestUtil;
@@ -2068,6 +2068,37 @@ BS_TEST(FBSMenusVideoTest, "BestSlayer.Menus.Video")
 	BS_PASS;
 }
 
+BS_TEST(FBSMenusKeysTest, "BestSlayer.Menus.Touches")
+{
+	using namespace BSMenusTestUtil;
+	FBSMemoryDisk Disk;
+	FBSSettingsStore Store(Disk);
+	Store.Load();
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		Store.Reset(EBSSettingsPart::Bindings);
+		const bool bMain = W > 1900.f && W < 2000.f;
+		FBSMenuOptionsScreen S(Slice().Texts, FBSMenuSettings(), true, bMain);
+		S.Keys = std::make_unique<FBSMenuKeyEditor>(Store, []() { return FBSKeyLayout::Azerty(); });
+		S.Resize(W);
+		S.Input(EBSMenuInput::PrevTab);
+		BS_EQ("page des commandes", S.GetTab(), 4);
+		Wait(S, 0.6f);
+		const auto Label = [&S](const TCHAR* Id) { const FBSMenuItem* It = S.GetPage().Find(Id); return It != nullptr ? It->Label : FString(); };
+		BS_TRUE("clavier AZERTY", Label(TEXT("key:move_forward")) == FString(TEXT("Z")));
+		// Rien ne se chevauche, tout tient au-dessus de l'aide
+		for (const FBSMenuItem& A : S.GetPage().Items)
+		{
+			if (A.Kind == EBSMenuItemKind::Custom) { BS_TRUE("dans le cadre", A.Rect.Bottom() < 900.f && A.Rect.Y > 250.f && A.Rect.X > 0.f && A.Rect.Right() < W); }
+			for (const FBSMenuItem& B : S.GetPage().Items)
+			{
+				if (!(A.Id == B.Id)) { BS_FALSE("deux éléments séparés", A.Rect.X < B.Rect.Right() && B.Rect.X < A.Rect.Right() && A.Rect.Y < B.Rect.Bottom() && B.Rect.Y < A.Rect.Bottom()); }
+			}
+		}
+		// Toutes les cases s'atteignent à la manette
+		const int32 Total = S.GetPage().Items.Num();
+		TArray<FString> Seen;
+		Seen.Add(S.GetPage().FocusId());
 		const EBSMenuInput Ways[] = {EBSMenuInput::Up, EBSMenuInput::Down, EBSMenuInput::Left, EBSMenuInput::Right};
 		for (int32 At = 0; At < Seen.Num(); ++At)
 		{
