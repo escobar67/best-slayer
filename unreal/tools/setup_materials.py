@@ -242,8 +242,13 @@ def build_master(name, two_sided, pieces=False, dissolve=False):
     MEL.connect_material_expressions(_scalar(mat, "RoughnessMin", 0.0, -800, 300), "", rough_min, "A")
     rough_min.set_editor_property("const_b", 1.0)
     MEL.connect_material_expressions(rough, "", rough_min, "Alpha")
+    # Rugosité propre à la variante d'un ennemi (enemy_variety.gd > look > roughness_add, posée en jeu par
+    # UBSModelPresenter::ApplyLook) : ajoutée avant la borne, 0 = aucun effet
+    rough_add = _expr(mat, unreal.MaterialExpressionAdd, -550, 200)
+    MEL.connect_material_expressions(rough_min, "", rough_add, "A")
+    MEL.connect_material_expressions(_scalar(mat, "RoughnessAdd", 0.0, -700, 200), "", rough_add, "B")
     clamp_r = _expr(mat, unreal.MaterialExpressionClamp, -500, 150)
-    MEL.connect_material_expressions(rough_min, "", clamp_r, "")
+    MEL.connect_material_expressions(rough_add, "", clamp_r, "")
     MEL.connect_material_property(clamp_r, "", unreal.MaterialProperty.MP_ROUGHNESS)
     metal_f = _scalar(mat, "MetallicFactor", 1.0, -1100, 600)
     metal_s = _scalar(mat, "MetallicScale", 1.0, -1100, 700)

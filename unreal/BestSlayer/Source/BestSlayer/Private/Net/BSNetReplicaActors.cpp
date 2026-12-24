@@ -113,6 +113,7 @@ struct FBSNetFoeRun
 		Foe.bElite = bInElite;
 		Foe.WantedMax = InMaxHealth;
 		Foe.HealthScale = InScale;
+		Foe.Elite->bStaysPlain = !bInElite;
 		Foe.Elite->Affix = Affix;
 		Foe.Elite->Affix2 = Affix2;
 	}

@@ -68,6 +68,8 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Élite") bool HasAffix(const FString& Id) const { return Worn.Has(Id); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Élite") float GetBodyScale() const { return bPromoted ? static_cast<float>(Tables.Scale) : 1.f; }
+	/** Copie d'un ennemi ordinaire chez l'invité : elle porte ce composant mais ne sera jamais promue. Posé avant l'apparition. */
+	bool bStaysPlain = false;
 	/** Vrai une fois les valeurs d'Élite appliquées. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Élite") bool IsPromoted() const { return bPromoted; }
 	/** Valeur des gemmes : × 8 pour un Élite. */

@@ -99,8 +99,6 @@ private:
 	FVector TickRam(float Dt);
 	void RamCrash();
 	void RestoreCollision();
-	/** Pousse hors de son corps les héros qu'il recouvre (atterrissage, chute pendant un Étourdi). */
-	void ShoveHeroesOut();
 	// Chute
 	FVector LeapTarget() const;
 	void TickLeap(float Dt);

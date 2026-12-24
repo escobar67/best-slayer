@@ -582,7 +582,7 @@ Tranché le 2026-12-24 par le fil « Réécrire Best Slayer sous Unreal », à p
 
 - **G-01. Les héros traversent les ennemis, pas les cubes du Grand Recycleur** (E73).
 - **G-02. Un boss change de cible comme un ennemi** (B29) : distance, coups récents, dégâts, garde de Brèche. Jamais pendant une préparation ou un coup.
-- **G-03. Un mur arrête toute zone de dégâts** (E75, C52), ondes et sauts de boss compris. Seules passent les attaques listées dans `area_cover.exempt_tags`.
+- **G-03. Un mur arrête toute zone de dégâts** (E75, C52), ondes de choc comprises. Seules passent les attaques listées dans `area_cover.exempt_tags` : le pilon du Contremaître et sa chute en font partie, comme dans Godot (B37).
 - **G-04. Le crochet du Contremaître traverse le décor** (B32), comme dans Godot : il frappe tout le couloir annoncé.
 - **G-05. Les deux boss d'un Double Boss entrent ensemble** (B31). Le second sort de terre ; la porte et la caméra restent au premier.
 - **G-06. Un objet déjà au maximum ne s'achète pas** (E88) : refus, or gardé.

@@ -53,6 +53,8 @@ ABSEnemyBase::ABSEnemyBase()
 	Move->bUseRVOAvoidance = false;
 	Move->MaxWalkSpeed = 5000.f; // la vitesse vient de l'IA (RequestDirectMove) : pas de bridage ici
 	bUseControllerRotationYaw = false;
+	// La caméra de jeu ne bute que sur le décor (player.tscn : bras limité au monde) : jamais sur un combattant
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 }
 
 void ABSEnemyBase::BeginPlay()

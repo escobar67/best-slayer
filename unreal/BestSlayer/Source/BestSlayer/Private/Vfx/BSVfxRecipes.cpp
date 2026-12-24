@@ -840,8 +840,8 @@ namespace BSVfxRecipes
 			return;
 		}
 		// La poussière court au ras du sol : des paquets inégaux, chacun plus loin et plus tard, jamais un anneau fermé
-		constexpr int32 Trails = 19;
-		constexpr int32 Steps = 5;
+		constexpr int32 Trails = 23;
+		constexpr int32 Steps = 7;
 		const float ReachCm = Look.WaveM * BodyScale * CmPerM;
 		const int32 Seed = FMath::RoundToInt(static_cast<float>(Feet.X) * 0.37f + static_cast<float>(Feet.Y) * 0.71f);
 		for (int32 I = 0; I < Trails; ++I)
@@ -850,11 +850,12 @@ namespace BSVfxRecipes
 			const float Turn = 360.f * (static_cast<float>(I) + 0.8f * Hash(Seed + I, 132)) / static_cast<float>(Trails);
 			for (int32 J = 0; J < Steps; ++J)
 			{
-				const float K = (static_cast<float>(J) + 1.f) / static_cast<float>(Steps);
+				// Les bouffées se recouvrent d'un bout à l'autre du trajet : une poussée continue, pas des taches
+				const float K = (static_cast<float>(J) + 0.4f + 0.6f * Hash(Seed + I * Steps + J, 134)) / static_cast<float>(Steps);
 				const FVector D = Yaw(FVector(1, 0, 0), Turn + 14.f * (Hash(Seed + I * Steps + J, 133) - 0.5f));
 				const FVector At = Feet + D * static_cast<double>(ReachCm * Far * K) + UpZ * 18.0;
 				// Elle s'élargit et s'éclaircit en s'éloignant
-				Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 1.5f, FMath::Lerp(0.55f, 1.05f, K), 1.35f, FMath::Lerp(1.2f, 0.7f, K), 0.f, Look.WaveS * K * Far), At, D + UpZ * 0.25, Look.Dust);
+				Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 1.9f, FMath::Lerp(0.8f, 1.45f, K), 1.35f, FMath::Lerp(1.1f, 0.75f, K), 0.f, Look.WaveS * K * Far), At, D + UpZ * 0.25, Look.Dust);
 			}
 			Sim.Burst(Cfg.Bursts.Debris, Emit(1.f, 0.6f, 0.8f, 0.9f, 1.f, 0.f, Look.WaveS * 0.4f * Far), Feet + Yaw(FVector(1, 0, 0), Turn) * static_cast<double>(ReachCm * Far * 0.45f) + UpZ * 8.0,
 				Yaw(FVector(1, 0, 0), Turn) + UpZ, Mix(Look.Dust, FLinearColor(0.f, 0.f, 0.f), 0.5f));
@@ -866,10 +867,10 @@ namespace BSVfxRecipes
 		const float Half = BodyScale * 0.5f;
 		const FLinearColor& Gold = Cfg.Corpse.Reward;
 		Sim.FloorZ = static_cast<float>(Feet.Z);
-		Flare(Sim, Cfg, Feet + UpZ * static_cast<double>(150.f * Half), Gold, 4.f * Half, 1.6f);
-		Sim.Burst(Cfg.Bursts.Embers, Emit(46.f, 2.6f, 1.8f, 2.4f, 1.f, 130.f * Half), Feet + UpZ * 100.0, UpZ, Gold);
+		Flare(Sim, Cfg, Feet + UpZ * static_cast<double>(150.f * Half), Gold, 4.f * Half, 0.8f);
+		Sim.Burst(Cfg.Bursts.Embers, Emit(84.f, 4.2f, 1.9f, 2.6f, 1.f, 130.f * Half), Feet + UpZ * 100.0, UpZ, Gold);
 		// Quelques traits d'or montent plus haut que les braises : la récompense se voit par-dessus la poussière
-		Sim.Burst(Cfg.Bursts.Sparks, Emit(30.f, 0.8f, 1.6f, 2.2f, 1.f, 60.f * Half), Feet + UpZ * 100.0, UpZ, Gold);
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(46.f, 1.25f, 1.9f, 2.4f, 1.f, 60.f * Half), Feet + UpZ * 100.0, UpZ, Gold);
 		Light(Sim, Feet + UpZ * static_cast<double>(150.f * Half), Gold, 4.f, 900.f, 1.1f, 0.05f);
 	}
 
