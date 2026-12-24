@@ -135,6 +135,40 @@ BS_TEST(FBSMatchPlayGuideTest, "BestSlayer.Match.PlayGuides")
 	BS_PASS;
 }
 
+BS_TEST(FBSMatchPlayWaveLineTest, "BestSlayer.Match.PlayWaveLine")
+{
+	BS_TRUE("rien entre deux vagues ni à la dernière", BSMatchPlay::WaveLeftText(-1.0).IsEmpty());
+	BS_TRUE("quarante-deux secondes", BSMatchPlay::WaveLeftText(41.2) == FString(TEXT("reste 0:42")));
+	BS_TRUE("jamais zéro avant la fin", BSMatchPlay::WaveLeftText(0.3) == FString(TEXT("reste 0:01")));
+	BS_TRUE("fini", BSMatchPlay::WaveLeftText(0.0) == FString(TEXT("reste 0:00")));
+	BS_TRUE("vague ordinaire", BSMatchPlay::WaveText(3, 20, FString()) == FString(TEXT("Vague 3 / 20")));
+	BS_TRUE("vague spéciale nommée", BSMatchPlay::WaveText(3, 20, TEXT("HORDE !")) == FString(TEXT("Vague 3 / 20  ·  HORDE !")));
+	BS_PASS;
+}
+
+BS_TEST(FBSMatchPlayGateEdgeTest, "BestSlayer.Match.PlayGateEdge")
+{
+	for (const float Aspect : {4.f / 3.f, 16.f / 9.f, 21.f / 9.f})
+	{
+		// Tout le tour du héros : le repère reste dans l'image, hors du bandeau du haut et des jauges du bas
+		for (int32 Deg = 0; Deg < 360; Deg += 5)
+		{
+			const double Angle = FMath::DegreesToRadians(static_cast<double>(Deg));
+			FVector2D Way;
+			const FVector2D At = BSMatchPlay::GateEdge(FMath::Cos(Angle) * 900.0, FMath::Sin(Angle) * 900.0, Aspect, Way);
+			BS_TRUE("dans l'image", At.X > 0.02 && At.X < 0.98 && At.Y >= 110.0 / 720.0 - 1e-6 && At.Y <= 1.0 - 200.0 / 720.0 + 1e-6);
+			BS_NEAR("direction unitaire", Way.Size(), 1.0, 1e-6);
+		}
+		FVector2D Way;
+		BS_TRUE("à droite", BSMatchPlay::GateEdge(0.0, 900.0, Aspect, Way).X > 0.85 && Way.X > 0.99);
+		BS_TRUE("à gauche", BSMatchPlay::GateEdge(0.0, -900.0, Aspect, Way).X < 0.15 && Way.X < -0.99);
+		BS_TRUE("derrière à droite : coin droit", BSMatchPlay::GateEdge(-900.0, 100.0, Aspect, Way).X > 0.85);
+		BS_TRUE("derrière à gauche : coin gauche", BSMatchPlay::GateEdge(-900.0, -100.0, Aspect, Way).X < 0.15);
+		BS_NEAR("sur la porte : une direction quand même", (BSMatchPlay::GateEdge(0.0, 0.0, Aspect, Way), Way.Size()), 1.0, 1e-6);
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSMatchPlayThreatTest, "BestSlayer.Match.PlayThreats")
 {
 	const auto Threat = [](FBSMatchThreat::EKind Kind, double X, double Y, float Far)

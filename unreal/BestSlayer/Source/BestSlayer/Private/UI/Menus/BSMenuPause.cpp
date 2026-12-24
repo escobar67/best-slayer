@@ -396,6 +396,9 @@ void FBSMenuPause::Rebuild()
 	using namespace BSMenuPauseDetail;
 	TArray<FBSMenuItem> Items;
 	float Y = 236.f;
+	const bool bSuspend = Run.bSuspendExists && !Run.bTraining && !Run.bOnline;
+	const bool bReport = !Catalog.BugUrl.IsEmpty();
+	const float EntryH = bSuspend && bReport ? 50.f : 54.f; // neuf entrées : un peu plus serrées
 	auto Entry = [&](const TCHAR* Id, const FString& Label, const FString& Note = FString(), bool bEnabled = true)
 	{
 		FBSMenuItem It;
@@ -403,18 +406,18 @@ void FBSMenuPause::Rebuild()
 		It.Label = Label;
 		It.Note = Note;
 		It.bEnabled = bEnabled;
-		It.Rect = {Left - 24.f, Y, MenuW, Note.IsEmpty() ? 54.f : 74.f};
+		It.Rect = {Left - 24.f, Y, MenuW, Note.IsEmpty() ? EntryH : EntryH + 20.f};
 		Y += It.Rect.H + 2.f;
 		Items.Add(It);
 	};
 	Entry(TEXT("resume"), T(TEXT("pause.resume")));
 	Entry(TEXT("combos"), T(TEXT("pause.combos")));
 	Entry(TEXT("options"), T(TEXT("pause.options")));
-	const bool bSuspend = Run.bSuspendExists && !Run.bTraining && !Run.bOnline;
 	if (bSuspend)
 	{
 		Entry(TEXT("suspend"), T(TEXT("pause.suspend")), Run.bSuspendNow ? FString(TEXT("Partie gardée, à reprendre depuis l'accueil")) : Run.SuspendWhy, Run.bSuspendNow);
 	}
+	if (bReport) { Entry(TEXT("bug"), T(TEXT("menu.report_bug"))); }
 	// Un écart sépare ce qui garde la partie de ce qui la quitte, nommé quand les deux se côtoient
 	LossY = bSuspend ? Y + 32.f : 0.f;
 	Y += LossY > 0.f ? 46.f : 22.f;
@@ -435,6 +438,7 @@ void FBSMenuPause::Rebuild()
 		Entry(TEXT("home"), T(TEXT("pause.back_home")));
 	}
 	Entry(TEXT("quit"), T(TEXT("pause.quit")));
+	RunY = FMath::Max(770.f, Y + 32.f);
 	bDense = !FitsOpen();
 	BuildTiles();
 	for (int32 I = 0; bDense && !bCombos && I < Tiles.Num(); ++I)
@@ -606,8 +610,7 @@ void FBSMenuPause::PaintRun(IBSMenuCanvas& C) const
 	{
 		return;
 	}
-	const float Low = LossY > 0.f ? 18.f : 0.f; // une ligne de plus au-dessus
-	BSMenuDraw::Section(C, Left, 770.f + Low, MenuW, T(TEXT("pause.sheet.run")));
+	BSMenuDraw::Section(C, Left, RunY, MenuW, T(TEXT("pause.sheet.run")));
 	int32 I = 0;
 	for (const FFigure& Tile : Figures)
 	{
@@ -616,7 +619,7 @@ void FBSMenuPause::PaintRun(IBSMenuCanvas& C) const
 			continue;
 		}
 		const float X = Left + 250.f * static_cast<float>(I % 2);
-		const float Y = 832.f + Low + 98.f * static_cast<float>(I / 2);
+		const float Y = RunY + 62.f + 98.f * static_cast<float>(I / 2);
 		C.TextFit(X, Y, 236.f, BSMenuFormat::GroupDigits(Tile.Value), BSMenuDraw::Number(42.f), 26.f);
 		C.Text(X, Y + 28.f, T(Tile.Key), BSMenuDraw::Body(19.f, Dim));
 		++I;

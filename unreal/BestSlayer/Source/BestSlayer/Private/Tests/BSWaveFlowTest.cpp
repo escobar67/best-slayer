@@ -455,6 +455,23 @@ BS_TEST(FBSWaveFlowPortalsTest, "BestSlayer.WavesFull.FlowPortals")
 	BS_PASS;
 }
 
+BS_TEST(FBSWaveFlowLeftTest, "BestSlayer.WavesFull.FlowWaveLeft")
+{
+	FWaveSim Sim(WaveSimTables());
+	const FBSWaveTables T = Sim.Flow.GetTables();
+	BS_TRUE("rien pendant la préparation", Sim.Flow.GetWaveLeft() < 0.0);
+	BS_TRUE("vague 1", Sim.RunTo(EBSWaveStage::Wave));
+	const double First = Sim.Flow.GetWaveLeft();
+	BS_NEAR("toute la durée au début", First, T.WaveDuration, 1.0);
+	Sim.Run(5.0);
+	BS_TRUE("toujours en vague", Sim.Flow.GetStage() == EBSWaveStage::Wave);
+	BS_NEAR("cinq secondes plus tard", Sim.Flow.GetWaveLeft(), First - 5.0, 0.1);
+	if (Sim.RunTo(EBSWaveStage::Break)) { BS_TRUE("rien entre deux vagues", Sim.Flow.GetWaveLeft() < 0.0); }
+	BS_TRUE("dernière vague", Sim.RunTo(EBSWaveStage::Wave, T.Mode.FinalWave));
+	BS_TRUE("la dernière ne finit pas à l'horloge", Sim.Flow.GetWaveLeft() < 0.0);
+	BS_PASS;
+}
+
 BS_TEST(FBSWaveFlowMissingInputTest, "BestSlayer.WavesFull.FlowMissingInput")
 {
 	FBSWaveFlow Flow;

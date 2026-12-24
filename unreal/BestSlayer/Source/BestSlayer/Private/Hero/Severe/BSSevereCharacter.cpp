@@ -1,11 +1,14 @@
 #include "Hero/Severe/BSSevereCharacter.h"
 
+#include "Components/CapsuleComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 
 ABSSevereCharacter::ABSSevereCharacter()
 {
 	Kit = CreateDefaultSubobject<UBSSevereKitComponent>(TEXT("Kit"));
 	Tags.Add(TEXT("Hero"));
+	// La caméra de jeu ne bute que sur le décor (player.tscn : bras limité au monde) : jamais sur un combattant
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 }
 
 float ABSSevereCharacter::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)

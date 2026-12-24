@@ -61,6 +61,8 @@ private:
 	FBSMenuFiles Files;
 	FBSMenuCatalog Catalog;
 	FBSFlatJson CardArt;
+	/** tutorial.json : gestes de l'aide des touches ; vide après les premières parties. */
+	FBSFlatJson Lessons;
 	FBSTransformations Forms;
 	FBSRunHudStatBook Book;
 	FBSRunHudBoard Board;

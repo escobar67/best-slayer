@@ -50,7 +50,7 @@ def advances(path):
                 if g: res[ch] = adv(g)
     return res
 data = os.path.join(repo, "assets", "data")
-files = ["hud.json", "arena_maps.json", "arena_waves.json", "meta.json"] + sorted("heroes/" + f for f in os.listdir(data + "/heroes") if f.endswith(".json"))
+files = ["hud.json", "arena_maps.json", "arena_waves.json", "meta.json", "alpha.json", "tutorial.json", "data_manifest.json"] + sorted("heroes/" + f for f in os.listdir(data + "/heroes") if f.endswith(".json"))
 src = {n: os.path.join(data, n) for n in files}
 src["map_art.json"] = os.path.join(repo, "assets/ui/maps/map_art.json"); src["credits.json"] = os.path.join(repo, "assets/ui/credits.json")
 with open(dst, "w", encoding="utf-8") as f:
@@ -61,6 +61,11 @@ with open(dst, "w", encoding="utf-8") as f:
         f.write(f"{{{c(n)}, {{\n" + "".join(f"{{{c(k)}, {v!r}f, {c(t) if t is not None else 'nullptr'}}},\n" for k, v, t in out) + "}},\n")
     f.write("}; return M; }\n")
     f.write("inline const char* Po() { return\n" + "\n".join(c(l) for l in open(os.path.join(repo, "assets/i18n/fr.po"), encoding="utf-8")) + "; }\n")
+    f.write("inline const std::vector<std::vector<const char*>>& Licenses() { static const std::vector<std::vector<const char*>> M = {\n")
+    for l in json.load(open(src["credits.json"], encoding="utf-8"))["license_files"]:
+        lines = open(os.path.join(repo, l["path"].replace("res://", "")), encoding="utf-8").read().split("\n")
+        f.write("{" + ",".join(c(x) for x in lines) + "},\n")
+    f.write("}; return M; }\n")
     f.write("struct FSize { int W; int H; };\ninline const std::map<std::string, FSize>& Images() { static const std::map<std::string, FSize> M = {\n")
     ui = os.path.join(repo, "assets/ui")
     for d, _, names in sorted(os.walk(ui)):

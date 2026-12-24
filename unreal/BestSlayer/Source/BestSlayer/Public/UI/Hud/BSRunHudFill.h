@@ -24,6 +24,8 @@ namespace BSRunHudFill
 	BESTSLAYER_API TArray<FBSRunHudMutator> Active(const FBSMutatorSet& Mutators);
 	/** Pause : les trois stats mises en avant, écrites comme dans la fiche, puis transformations et mutateurs. */
 	BESTSLAYER_API void Pause(FBSMenuRun& Out, const TArray<FBSRunHudStatRow>& Rows, const TArray<FBSRunHudMutator>& Forms, const TArray<FBSRunHudMutator>& Mutators);
+	/** Aide des touches : gestes et touches du tutoriel (tutorial.json > keys) ; KeysOf donne les touches réglées d'une liste d'actions. */
+	BESTSLAYER_API TArray<FBSRunHudKeyRow> KeyRows(const FBSFlatJson& Tutorial, const FBSMenuTexts& Texts, const TFunction<TArray<FString>(const TArray<FString>&)>& KeysOf);
 	/** Noms des sources de bonus d'un joueur. */
 	BESTSLAYER_API TArray<FBSRunHudSource> Sources(const TArray<FBSItemDef>& Picked, const FBSMutatorSet& Mutators, const FBSTransformations& Forms);
 	/** Ce que la partie ajoute à une carte. Stats nul : pas de valeurs avant et après. */

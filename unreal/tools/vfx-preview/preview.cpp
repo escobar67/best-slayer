@@ -494,6 +494,8 @@ int main(int Argc, char** Argv)
 		{"boss_corpse_choc", {.05f, .2f, .5f, 1.f}, [&](FBSVfxSim& S) { CorpseFall(S, C, Boss, 1.f, 2.f, false); }, {}},
 		{"boss_corpse_vague", {.15f, .4f, .7f, 1.3f}, [&](FBSVfxSim& S) { CorpseFall(S, C, Boss, 1.f, 2.f, false); CorpseFall(S, C, Boss, 0.f, 2.f, true); }, {}},
 		{"boss_corpse_or", {.03f, .15f, .4f, .9f}, [&](FBSVfxSim& S) { CorpseReward(S, C, Boss, 2.f); }, {}},
+		{"boss_corpse_tout", {.05f, .25f, .5f, 1.f}, [&](FBSVfxSim& S) { CorpseFall(S, C, Boss, 1.f, 2.f, false); CorpseFall(S, C, Boss, 0.f, 2.f, true); for (int I = 0; I < 27; ++I) { S.Step(1.f / 60.f); } CorpseReward(S, C, Boss, 2.f);
+			Props = [&] { Box(Boss, 190.f, 95.f, 0.f, 120.f, FLinearColor(.05f, .045f, .045f)); }; }, {}},
 		{"boss_disc", {.03f, .12f, .3f, .7f}, [&](FBSVfxSim& S) { BossDisc(S, C, L, Boss, 350.f, true); }, {}},
 		{"boss_sector", {.03f, .12f, .3f, .6f}, [&](FBSVfxSim& S) { BossSector(S, C, L, Boss, FVector(-1, 0, 0), 450.f, 100.f); }, {}},
 		{"boss_rect", {.03f, .12f, .3f, .6f}, [&](FBSVfxSim& S) { BossRect(S, C, L, FVector(700, 200, 0), FVector(-1, -.3, 0), 700.f, 250.f); }, {}},

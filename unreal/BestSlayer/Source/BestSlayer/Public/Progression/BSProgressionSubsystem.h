@@ -109,6 +109,10 @@ public:
 	bool OpenReserve();
 	/** Offres en réserve (« OFFRE ×N »). */
 	int32 PendingCount() const;
+	/** Parmi elles, les récompenses de boss. */
+	int32 PendingBossCount() const;
+	/** Relances d'offres de niveau qu'il reste au joueur local ; −1 hors partie. */
+	int32 RerollsLeft() const;
 	/** Relance l'offre affichée ; faux si refus (plus de relance). */
 	bool RerollShownOffer();
 	/** « avant → après » de la carte Index de l'offre affichée. */

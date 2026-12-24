@@ -1,0 +1,7 @@
+# Module corps (BestSlayer.Animation.Body*) : corps visuel des ennemis — bascule et recul au coup, quatre morts mises
+# en scène, variantes d'aspect. Valeurs de référence : BSEnemyBodyGolden.h (corps.golden.gd, vrai jeu Godot).
+Private/Presentation/BSClipRules.cpp
+Private/Animation/BSAnimTypes.cpp
+Private/Animation/BSCrowdVariety.cpp
+Private/Animation/BSEnemyBodyFx.cpp
+Private/Tests/BSEnemyBodyTest.cpp
