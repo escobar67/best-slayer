@@ -51,6 +51,15 @@
 
 namespace BSNetHostWorldImpl
 {
+	/** Ce qui change sur un héros : transformation et objet en texte, vitesse en entier. */
+	inline FBSNetEvent HeroEvent(int32 Slot, EBSNetHeroAct Act, const FString& Text, int32 Number)
+	{
+		FBSNetEvent E(EBSNetEvent::Hero);
+		E.Int(Slot).Int(static_cast<int32>(Act));
+		if (Text.IsEmpty()) { E.Int(Number); } else { E.Text(Text); }
+		return E;
+	}
+
 	/** Descriptions gardées pour un invité qui revient : rafraîchies à ce rythme. */
 	constexpr int64 RefreshEvery = 15;
 	/** Un coup d'au moins ceci (PV) se montre ; en dessous, c'est l'arrondi d'un soin ou d'une régénération. */
@@ -222,6 +231,15 @@ bool FBSNetHostWorld::Attach(UWorld& InWorld, const FBSNetSetup& InSetup)
 		To.bBig = false;
 		To.Cue = Cue;
 		Whisper(To, Title, Sub, Color, BSNetHostWorldImpl::SmallSayS);
+	});
+	BossRewardHandle = Found->OnBossReward.AddLambda([this](const FString& MinRarity)
+	{
+		// La partie sert chaque joueur présent. Un joueur coupé à cet instant a contribué au combat : la sienne l'attend à son retour
+		UBSProgressionSubsystem* Gifts = Progress();
+		for (const TUniquePtr<FSeat>& S : Seats)
+		{
+			if (Gifts && S->bAbsent) { Gifts->OpenReward(S->Slot, MinRarity); }
+		}
 	});
 	SoundHandle = Found->OnTeamSound.AddLambda([this](const FString& Name, bool bEvent, const FVector& At, bool bPlaced, float Shake)
 	{
@@ -406,6 +424,7 @@ void FBSNetHostWorld::Detach(bool bKeepAllies)
 		D->OnAllyEvent.Remove(AllyHandle);
 		D->OnAllySay.Remove(SayHandle);
 		D->OnTeamSound.Remove(SoundHandle);
+		D->OnBossReward.Remove(BossRewardHandle);
 		D->RigOfAlly = nullptr;
 		D->SlotOfAlly = nullptr;
 	}
@@ -458,7 +477,6 @@ void FBSNetHostWorld::Detach(bool bKeepAllies)
 	Zones.Reset();
 	ShownWaves.Reset();
 	RunningWaves.Reset();
-	SeenBossOffer = 0;
 	SeenToastAt = -1.0;
 	Director = nullptr;
 	World = nullptr;
@@ -503,6 +521,7 @@ bool FBSNetHostWorld::Scan(int64 Tick)
 	StepRescue();
 	ScanOffers();
 	ScanShops(Tick);
+	ScanPaces(Tick);
 	PublishMatch(Tick);
 	if (D->IsOver() && !D->IsBossFalling())
 	{
@@ -865,9 +884,11 @@ void FBSNetHostWorld::PublishLasting(int64 Tick)
 	}
 	for (const TUniquePtr<FSeat>& S : Seats)
 	{
-		for (const FString& Id : S->Forms)
+		for (const FString& Id : S->Forms) { Lasting.Add(BSNetHostWorldImpl::HeroEvent(S->Slot, EBSNetHeroAct::Transform, Id, 0)); }
+		for (const FString& Id : S->ShownItems) { Lasting.Add(BSNetHostWorldImpl::HeroEvent(S->Slot, EBSNetHeroAct::Item, Id, 0)); }
+		for (int32 I = 0; I < FBSNetSlotState::MotionStats; ++I)
 		{
-			Lasting.Add(FBSNetEvent(EBSNetEvent::Hero).Int(S->Slot).Int(static_cast<int32>(EBSNetHeroAct::Transform)).Text(Id));
+			if (S->Paces[I] != 0 && S->Paces[I] != BSNetMotion::Pack(I, 1.f)) { Lasting.Add(BSNetHostWorldImpl::HeroEvent(S->Slot, EBSNetHeroAct::Pace, FString(), S->Paces[I])); }
 		}
 	}
 	Session->World()->SetLasting(Lasting);
@@ -1047,14 +1068,16 @@ void FBSNetHostWorld::ScanHeroes(int64 Tick)
 			Hit.Flags = FBSNetHit::TargetHero | (S->bStruck ? 0 : FBSNetHit::Soft);
 			Hit.Origin = BSNetSpace::ToNet(S->HurtFrom);
 			R.AddHit(Hit);
-			Director->NoteAllyHurt(S->Slot, Lost);
+			Director->NoteAllyHurt(S->Slot, Lost, !S->bStruck);
 		}
 		S->SeenHealth = Health;
 		S->bStruck = false;
+		// Sa Cape du Dernier Souffle vient de le sauver : ce poste seul en décide, les autres la montrent
+		const int32 Breaths = Rig->GetBreaths();
+		if (Breaths > S->Breaths) { PushHero(S->Slot, EBSNetHeroAct::Breath, FString()); }
+		S->Breaths = Breaths;
 		if (S->Slot == LocalSlot)
 		{
-			// Le directeur le relève lui-même : ses retours se comptent à la fin de sa chute
-			if (S->bDown && !Rig->IsDead()) { ++S->Returns; }
 			S->bDown = Rig->IsDead();
 			NoteHostFrame(*Rig);
 		}
@@ -1123,7 +1146,6 @@ void FBSNetHostWorld::ReturnGuest(FSeat& Seat, const FVector& FeetCm, float Prot
 	if (World.IsValid()) { Seat.Grace.Protect(World->GetTimeSeconds() + ProtectionS); }
 	Seat.bDown = false;
 	Seat.SeenHealth = Seat.Driver.GetRig() ? Seat.Driver.GetRig()->GetHealth() : -1.f;
-	++Seat.Returns;
 	const UBSProgressionSubsystem* P = Progress();
 	if (FBSRunProgression* Run = P ? P->GetRun() : nullptr) { Run->SetAlive(Seat.Slot, true); }
 	if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*World.Get(), EBSMatchMark::Return, FeetCm, 0.f, FMath::Max(ProtectionS, 1.f)))
@@ -1245,29 +1267,6 @@ void FBSNetHostWorld::ScanOffers()
 	{
 		return;
 	}
-	// Récompenses de boss : la partie en ouvre une à chaque joueur présent. Un joueur coupé à cet instant a contribué au
-	// combat : la sienne l'attend à son retour
-	for (const int32 Id : Run->Offers().Queue(LocalSlot))
-	{
-		const FBSLootOffer* Offer = Run->Offers().Find(Id);
-		if (!Offer || !Offer->bBoss || Id <= SeenBossOffer)
-		{
-			continue;
-		}
-		SeenBossOffer = Id;
-		const FString Rarity = Offer->MinRarity;
-		for (const TUniquePtr<FSeat>& S : Seats)
-		{
-			if (S->Slot == LocalSlot) { continue; }
-			bool bServed = false;
-			for (const int32 Theirs : Run->Offers().Queue(S->Slot))
-			{
-				const FBSLootOffer* Held = Run->Offers().Find(Theirs);
-				bServed |= Held && Held->bBoss && !S->KnownOffers.Contains(Theirs);
-			}
-			if (!bServed) { P->OpenReward(S->Slot, Rarity); }
-		}
-	}
 	for (const TUniquePtr<FSeat>& S : Seats)
 	{
 		if (S->Slot == LocalSlot)
@@ -1287,6 +1286,39 @@ void FBSNetHostWorld::ScanOffers()
 			Session->ItemsChanged(S->Slot);
 		}
 	}
+}
+
+void FBSNetHostWorld::PushHero(int32 Slot, EBSNetHeroAct Act, const FString& Text, int32 Number)
+{
+	if (FBSNetReplicator* R = Session ? Session->World() : nullptr) { R->Push(BSNetHostWorldImpl::HeroEvent(Slot, Act, Text, Number)); }
+}
+
+void FBSNetHostWorld::ScanPaces(int64 Tick)
+{
+	const UBSProgressionSubsystem* P = Progress();
+	if (!P || Tick % BSNetHostWorldImpl::ShopEvery != 0) { return; }
+	for (const TUniquePtr<FSeat>& S : Seats)
+	{
+		const FBSHeroStats* Stats = P->StatsOf(S->Slot);
+		if (!Stats) { continue; }
+		const bool bKitReadsItems = S->HeroId == TEXT("breche");
+		for (int32 I = 0; I < FBSNetSlotState::MotionStats; ++I)
+		{
+			const int32 Now = BSNetMotion::Pack(I, BSNetMotion::Share(*Stats, FString(FBSNetHeroDriver::MotionStat(I)), bKitReadsItems));
+			const bool bNews = S->Paces[I] != Now && (S->Paces[I] != 0 || Now != BSNetMotion::Pack(I, 1.f));
+			S->Paces[I] = Now;
+			if (bNews) { PushHero(S->Slot, EBSNetHeroAct::Pace, FString(), Now); }
+		}
+	}
+}
+
+void FBSNetHostWorld::ShowItem(FSeat& Seat, const FBSItemDef& Item)
+{
+	const bool bForged = FBSMatchLoot::IsForged(Item.Id);
+	const bool bKitReads = Seat.HeroId == TEXT("breche") && !bForged; // son kit relit l'objet entier, stats comprises
+	if (Item.Special.IsEmpty() && !bKitReads) { return; }
+	Seat.ShownItems.Add(FString::Printf(TEXT("%02d"), Seat.ShownItems.Num() + 1) + (bForged ? FString(TEXT("*")) + Item.Special : Item.Id));
+	PushHero(Seat.Slot, EBSNetHeroAct::Item, Seat.ShownItems.Last());
 }
 
 void FBSNetHostWorld::ScanShops(int64 Tick)
@@ -1423,6 +1455,7 @@ void FBSNetHostWorld::HandleItem(int32 Slot, const FBSItemDef& Item)
 	{
 		return;
 	}
+	ShowItem(*Seat, Item);
 	if (Slot == LocalSlot)
 	{
 		// Le directeur sert lui-même le joueur 1 : il ne reste qu'à montrer ses transformations aux autres
@@ -1452,10 +1485,7 @@ void FBSNetHostWorld::HandleItem(int32 Slot, const FBSItemDef& Item)
 void FBSNetHostWorld::ShowForm(FSeat& Seat, const FBSTransformationDef& Form)
 {
 	Seat.Forms.Add(Form.Id);
-	if (Session && Session->World())
-	{
-		Session->World()->Push(FBSNetEvent(EBSNetEvent::Hero).Int(Seat.Slot).Int(static_cast<int32>(EBSNetHeroAct::Transform)).Text(Form.Id));
-	}
+	PushHero(Seat.Slot, EBSNetHeroAct::Transform, Form.Id);
 }
 
 void FBSNetHostWorld::PublishMatch(int64 Tick)
@@ -1798,8 +1828,12 @@ FBSNetRun FBSNetHostWorld::ReadRun(int32 Slot)
 	Out.Wave = D->GetRun().GetFlow().GetWave();
 	Out.Kills = S->Kills;
 	Out.Damage = Slot == LocalSlot ? D->GetRun().GetState().GetDamageDealt() : S->Damage;
-	Out.RespawnsUsed = S->Returns;
+	Out.RespawnsUsed = D->GetRun().GetState().GetRespawnsUsed(); // 0 à plusieurs : relèves et retours n'en consomment pas
 	Out.DurationS = static_cast<float>(D->GetRun().GetState().Clock());
+	const FBSMatchRunStats& Team = D->GetRun().GetState().GetRunStats();
+	Out.MaxStreak = Team.MaxStreak;
+	Out.BossesKilled = Team.BossesKilled;
+	Out.BestBossS = static_cast<float>(Team.BestBossTime);
 	const UBSProgressionSubsystem* P = Progress();
 	const FBSRunProgression* Run = P ? P->GetRun() : nullptr;
 	if (const FBSPlayerProgress* Player = Run ? Run->Player(Slot) : nullptr) { Out.Level = Player->Level; }

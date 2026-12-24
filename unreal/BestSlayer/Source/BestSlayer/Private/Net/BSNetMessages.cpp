@@ -250,6 +250,7 @@ void FBSNetLobby::FillWithBots(int32 Count, const TArray<FString>& BotHeroes)
 void FBSNetSetup::Write(FBSNetWriter& W, int32 ForSlot) const
 {
 	W.I32(Seed);
+	W.I32(RunKey);
 	W.Text(Options.Mode);
 	W.Text(Options.Difficulty);
 	W.Text(Options.Map);
@@ -267,6 +268,7 @@ bool FBSNetSetup::Read(FBSNetReader& R, const FBSNetCatalog& Catalog, int32 Expe
 {
 	*this = FBSNetSetup();
 	Seed = R.I32();
+	RunKey = R.I32();
 	Options.Mode = R.Text(BSNetMessagesImpl::NameMax);
 	Options.Difficulty = R.Text(BSNetMessagesImpl::NameMax);
 	Options.Map = R.Text(BSNetMessagesImpl::NameMax);
@@ -399,6 +401,9 @@ void FBSNetRun::Write(FBSNetWriter& W) const
 	W.I32(Level);
 	W.I32(RespawnsUsed);
 	W.F32(DurationS);
+	W.I32(MaxStreak);
+	W.I32(BossesKilled);
+	W.F32(BestBossS);
 }
 
 void FBSNetRun::Read(FBSNetReader& R)
@@ -409,12 +414,15 @@ void FBSNetRun::Read(FBSNetReader& R)
 	Level = FMath::Max(R.I32(), 0);
 	RespawnsUsed = FMath::Max(R.I32(), 0);
 	DurationS = BSNetMessagesImpl::Positive(R);
+	MaxStreak = FMath::Max(R.I32(), 0);
+	BossesKilled = FMath::Max(R.I32(), 0);
+	BestBossS = BSNetMessagesImpl::Positive(R);
 }
 
 bool FBSNetRun::operator==(const FBSNetRun& O) const
 {
 	return Wave == O.Wave && Kills == O.Kills && Damage == O.Damage && Level == O.Level && RespawnsUsed == O.RespawnsUsed
-		&& DurationS == O.DurationS;
+		&& DurationS == O.DurationS && MaxStreak == O.MaxStreak && BossesKilled == O.BossesKilled && BestBossS == O.BestBossS;
 }
 
 void FBSNetHeroSave::Write(FBSNetWriter& W) const

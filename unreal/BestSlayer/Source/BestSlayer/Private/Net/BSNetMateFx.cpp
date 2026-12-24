@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
+#include "Items/BSHeroItemsComponent.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Net/BSNetConfig.h"
 #include "Net/BSNetSpace.h"
@@ -17,6 +18,7 @@ void BSNetMateFx::Follow(ACharacter& Ally, UBSMatchHeroRig& Rig, const FBSNetCon
 	UWorld* World = Ally.GetWorld();
 	if (!World) { return; }
 	Rig.SetAside(Rules.AllySoundDb);
+	Rig.FollowToldDeaths();
 	ABSVfxWorld::Accompany(*World, Ally, Rules.AllyFxShare);
 	UBSPvpFighterEcho::Attach(Ally, Rig);
 }
@@ -79,6 +81,7 @@ void BSNetMateFx::Landed(ACharacter& Hero, UBSMatchHeroRig& Rig, const FBSMatchH
 	// Sens du coup, pour le recul du corps touché : ce que le kit de Sévère ou de Brèche dit d'ordinaire
 	if (UBSModelPresenter* Struck = Target->FindComponentByClass<UBSModelPresenter>()) { Struck->NotifyStruck(Hit.Direction, Hit.bCrit); }
 	Rig.Land(Hit);
+	if (UBSHeroItemsComponent* Items = Hit.bItem ? nullptr : Rig.GetItems()) { Items->HearHit(*Target, Hit.Tag.ToString(), Hit.Damage); }
 }
 
 void BSNetMateFx::Hurt(ACharacter& Ally, const UBSMatchHeroRig& Rig)

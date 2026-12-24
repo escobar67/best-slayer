@@ -245,6 +245,29 @@ void UBSHeroItemsComponent::RestoreBreath(int32 KillsLeft)
 	Effects->LoadState(Kept);
 }
 
+void UBSHeroItemsComponent::FollowToldDeaths()
+{
+	if (Hook.IsValid()) { Hook->bToldDeaths = true; }
+}
+
+void UBSHeroItemsComponent::Breathe()
+{
+	if (IsReady() && HeroHealth() > 0.f) { Effects->Breathe(); }
+}
+
+void UBSHeroItemsComponent::HearKill(AActor& Victim, bool bByItem)
+{
+	if (!IsReady()) { return; }
+	const uint64 Key = static_cast<uint64>(Victim.GetUniqueID());
+	Known.Add(Key, &Victim);
+	FVector Feet;
+	float Radius = 0.f;
+	float Height = 0.f;
+	BSHeroItemsDetail::ItemTargetShape(Victim, Feet, Radius, Height);
+	// Le réseau ne dit pas quel effet a tué : aucun n'en entraîne un autre
+	Feed->NoteKill(Key, Feet, bByItem ? FString(TEXT("kill_burst")) : FString());
+}
+
 void UBSHeroItemsComponent::AddSpecial(const FString& Special)
 {
 	if (!Special.IsEmpty()) { Specials.Add(Special); }

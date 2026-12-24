@@ -15,6 +15,7 @@ class ACharacter;
 class UBSBrecheComponent;
 class UBSDemain9KitComponent;
 class UBSHeroCombatComponent;
+class UBSHeroItemsComponent;
 class UBSSevereKitComponent;
 class FBSUltimateGauge;
 class UCameraComponent;
@@ -178,6 +179,8 @@ public:
 	/** Dégâts infligés, et PV perdus, depuis le dernier appel. */
 	int32 TakeDamageDealt();
 	int32 TakeHealthLost();
+	/** Les PV perdus à l'instant viennent d'un coup franc, pas d'un dégât continu. */
+	bool WasStruck() const;
 	/** Un coup a porté : compté, entendu, senti dans la manette, puis annoncé par OnHit. */
 	void Land(const FBSMatchHit& Hit);
 	/** Compte un coup : total de la partie, et étiquette pour l'écran de fin. */
@@ -217,6 +220,12 @@ public:
 	 */
 	void SetAside(float SoundDb) { AsideDb = SoundDb; }
 	bool IsAside() const { return AsideDb < 0.f; }
+	/** Héros dont l'hôte décide la vie et la mort (UBSHeroItemsComponent::FollowToldDeaths). À poser avant son premier objet. */
+	void FollowToldDeaths() { bToldDeaths = true; }
+	/** Effets d'objets de ce héros ; nullptr tant qu'il n'en porte aucun. */
+	UBSHeroItemsComponent* GetItems() const;
+	/** Déclenchements de sa Cape du Dernier Souffle. */
+	int32 GetBreaths() const;
 	float GetAsideDb() const { return AsideDb; }
 
 	// --- Duel entre héros (PvP) --------------------------------------------------------------------------------------
@@ -315,9 +324,11 @@ private:
 	TArray<FString> ImpactLayers;
 
 	int32 DamageDealt = 0;
+	bool bToldDeaths = false;
 	float LastHealth = -1.f;
 	float LastMaxHealth = 0.f;
 	float HealthLost = 0.f;
+	double StruckAt = -100.0;
 	/** Ce que SyncStats a déjà posé. */
 	TArray<FBSMatchStatMod> Synced;
 	/** Exemplaires d'effets spéciaux portés (Sévère compte, Demain-9 empile par source). */

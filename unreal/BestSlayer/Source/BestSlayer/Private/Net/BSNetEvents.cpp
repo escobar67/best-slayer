@@ -340,7 +340,7 @@ namespace BSNetEvents
 		case EBSNetEvent::Shot:
 			return Between(E.NumAt(3), 0.f, 1000.f) && Between(E.NumAt(4), 0.f, 20.f) && Between(E.NumAt(6), 0.f, 60.f);
 		case EBSNetEvent::Hero:
-			return E.IntAt(0) >= 1 && E.IntAt(0) <= 8 && E.IntAt(1) >= 1 && E.IntAt(1) <= static_cast<int32>(EBSNetHeroAct::Left);
+			return E.IntAt(0) >= 1 && E.IntAt(0) <= 8 && E.IntAt(1) >= 1 && E.IntAt(1) <= static_cast<int32>(EBSNetHeroAct::Breath);
 		case EBSNetEvent::Deco:
 		{
 			const FVector Size = E.VecAt(2);

@@ -4,6 +4,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Net/BSNetHeroPredictor.h"
 #include "Net/BSNetMotion.h"
+#include "Net/BSNetPuppetGauge.h"
 #include "Net/BSNetMessages.h"
 #include "Net/BSNetSnapshot.h"
 #include "BSNetHeroDriver.generated.h"
@@ -173,7 +174,7 @@ private:
 	/** Réaction demandée par l'hôte, jouée avec la vitesse qui suit. */
 	bool bStaggerPending = false;
 	/** Ticks pendant lesquels la jauge de l'hôte n'est pas suivie : l'ultime prédit vient de la vider. */
-	int32 GaugeHold = 0;
+	FBSNetPuppetGauge GaugeHold;
 	float GravityMult = 1.f;
 	/** PV max ajoutés au Fantassin pour égaler ceux de l'hôte. */
 	float HealthAdded = 0.f;

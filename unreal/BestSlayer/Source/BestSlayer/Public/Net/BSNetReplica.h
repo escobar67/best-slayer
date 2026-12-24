@@ -28,14 +28,14 @@ public:
 	virtual void UpdateReplica(int32 Id, float HpRatio, int32 State) = 0;
 	virtual void MoveProp(const FBSNetPropState& State) = 0;
 	virtual void PlaceHero(int32 Slot, const FVector& Pos, double Yaw, const FVector& Vel) = 0;
-	/** PV, drapeaux et jauges d'un héros, à chaque instantané. */
+	/** PV, drapeaux et jauges d'un héros : tout de suite pour le sien, à l'heure d'affichage pour les autres. */
 	virtual void UpdateHero(const FBSNetHeroState& State) = 0;
 	/** Trame d'un autre joueur : sa réplique rejoue ses gestes, en présentation seulement. */
 	virtual void PuppetFrame(int32 Slot, const FBSNetInputFrame& Frame) = 0;
 	/** Geste d'un héros qui n'est ni prédit ici ni rejoué d'après ses trames. */
 	virtual void HeroAct(int32 Slot, EBSNetHeroAct Act, const FBSNetValue& Arg) = 0;
 	virtual void HeroLeft(int32 Slot) = 0;
-	/** Coup décidé par l'hôte : chiffres, étincelles et sons locaux. */
+	/** Coup décidé par l'hôte : chiffres, étincelles et sons locaux. Celui d'un autre joueur arrive avec son geste. */
 	virtual void ShowHit(const FBSNetHit& Hit) = 0;
 	/** Le reste : état de partie, effets, annonces, équipe, Débordement. */
 	virtual void MatchEvent(const FBSNetEvent& Event, bool bLive) = 0;
@@ -94,6 +94,10 @@ private:
 		bool bEnemy = false;
 		bool bProp = false;
 		bool bDead = false;
+		/** Tué par un autre joueur : il bouge encore jusqu'à ce que le geste se voie. */
+		bool bFalling = false;
+		/** L'hôte l'a déjà retiré : il part dès que sa mort s'est vue. */
+		bool bGoneDue = false;
 		int32 HpQ = 65535;
 		int32 State = -1;
 		/** Événement de création (ou dernière version d'une orbe renvoyée) : dit si une image parle de la même entité. */
@@ -107,6 +111,22 @@ private:
 		int64 Tick = 0;
 		FBSNetInputFrame Frame;
 	};
+	struct FDatedState
+	{
+		int64 Tick = 0;
+		FBSNetHeroState State;
+	};
+	/** Coup ou mort dus à un autre joueur, en attente de l'heure d'affichage. */
+	struct FLate
+	{
+		int64 Tick = 0;
+		bool bKill = false;
+		/** Entité visée. */
+		int32 Id = 0;
+		FBSNetHit Hit;
+		int32 Killer = 0;
+		EBSNetKill How = EBSNetKill::Hit;
+	};
 	struct FHero
 	{
 		int32 Slot = 0;
@@ -116,6 +136,13 @@ private:
 		FVector Shown = FVector::ZeroVector;
 		FBSNetInterpolation Buffer;
 		TArray<FQueued> Frames;
+		/** États reçus, pas encore montrés ; Latest : le dernier montré. */
+		TArray<FDatedState> States;
+		FBSNetHeroState Latest;
+		bool bKnown = false;
+		/** Sa jauge s'est vidée avant que la trame de son ultime n'arrive : elle lui est due jusqu'à ce tick. */
+		int64 UltDue = -1;
+		int64 UltAt = -1000;
 	};
 
 	const FEntity* Find(int32 Id) const;
@@ -125,6 +152,14 @@ private:
 	/** Image complète : retire ce qu'elle ne confirme pas. */
 	void SortOut(const TArray<FBSNetEvent>& Events);
 	void QueueFrames(const FBSNetEvent& E);
+	/** Trames et états d'un autre joueur jusqu'au tick T, dans l'ordre où l'hôte les a vécus. */
+	void PlayHero(FHero& H, double T);
+	void PlayFrames(FHero& H, double Until);
+	void ShowState(FHero& H, const FDatedState& Next);
+	/** Joueur (emplacement) dont les gestes se voient en retard. */
+	bool IsLate(int32 Slot);
+	/** Montre les coups et les morts en attente jusqu'au tick T ; OnlyId : seulement ceux de cette entité, sans attendre. */
+	void ShowLate(double T, int32 OnlyId = 0);
 	void CompareHash();
 	void NotePeriod(int64 Gap);
 	FVector VelocityFrom(bool bPlaced, const FVector& Before, const FVector& Now, float DeltaSeconds) const;
@@ -138,6 +173,7 @@ private:
 	FBSNetClock HostClock;
 	TArray<FEntity> Entities;
 	TArray<FHero> Heroes;
+	TArray<FLate> Late;
 	int32 PredictedSlot = -1;
 	int64 SnapshotTick = -1;
 	int64 EventTick = -1;

@@ -118,6 +118,9 @@ public:
 	void RemovePlayer(int32 Slot);
 	const FBSPlayerProgress* Player(int32 Slot) const;
 	int32 PlayerCount() const { return Players.Num(); }
+	/** Joueurs entre qui le butin et l'XP des ennemis se partagent : ceux de la vague en cours, un coupé ne compte plus. */
+	void ShareLootBy(int32 Heroes) { LootShare = Heroes; }
+	int32 LootHeroes() const { return LootShare > 0 ? FMath::Min(LootShare, Players.Num()) : Players.Num(); }
 	void SetAlive(int32 Slot, bool bAlive);
 	/**
 	 * Branche les stats du héros et y repose tout ce que le joueur a gagné (mutateurs, niveaux, objets) : à rappeler
@@ -187,4 +190,6 @@ private:
 	FBSRerollState Rerolls;
 	FBSMutatorSet ActiveMutators;
 	bool bRunning = false;
+	/** 0 : tous les joueurs inscrits. */
+	int32 LootShare = 0;
 };

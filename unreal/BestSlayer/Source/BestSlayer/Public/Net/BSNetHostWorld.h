@@ -133,12 +133,16 @@ private:
 		bool bStruck = false;
 		int32 Kills = 0;
 		int32 Damage = 0;
-		int32 Returns = 0;
+		/** Cape du Dernier Souffle : déclenchements déjà annoncés. */
+		int32 Breaths = 0;
 		TArray<int32> KnownOffers;
 		/** Objets d'un invité vus par la partie : ils déclenchent ses transformations, comme celles de l'hôte. */
 		FBSMatchLoot Loot;
 		/** Transformations gagnées (identifiants), à redire à un joueur qui revient. */
 		TArray<FString> Forms;
+		/** Objets dont les effets se voient, et facteurs de vitesse (0 : jamais envoyé) : la copie de ce héros chez les invités les porte. */
+		TArray<FString> ShownItems;
+		int32 Paces[FBSNetSlotState::MotionStats] = {};
 		/** Un objet vient d'entrer : sa liste part au prochain relevé, après la réponse à son choix. */
 		bool bItemsDue = false;
 		/** Écrans ouverts chez lui : la pause d'équipe l'attend. */
@@ -233,6 +237,11 @@ private:
 	void ScanOffers();
 	/** Étal et invite de chaque invité : renvoyés quand ils changent. */
 	void ScanShops(int64 Tick);
+	/** Vitesse de mouvement, de dash et d'attaque de chaque héros, quand elle change. */
+	void ScanPaces(int64 Tick);
+	void PushHero(int32 Slot, EBSNetHeroAct Act, const FString& Text, int32 Number = 0);
+	/** Montre aux invités un objet pris par ce héros, s'il a un effet visible. */
+	void ShowItem(FSeat& Seat, const FBSItemDef& Item);
 	/** Emplacement du héros que cet acteur incarne, lui ou son tir ; 0 si ce n'en est pas un. */
 	int32 SlotOf(const AActor* Actor) const;
 	/** Annonce destinée aux invités : à un seul (To.Slot), ou à tous. */
@@ -287,10 +296,9 @@ private:
 	FDelegateHandle AllyHandle;
 	FDelegateHandle SayHandle;
 	FDelegateHandle SoundHandle;
+	FDelegateHandle BossRewardHandle;
 	FDelegateHandle BossCueHandle;
 	/** Répliques des boss sur les habitudes d'esquive des invités. */
 	FDelegateHandle HabitHandle;
-	/** Dernière offre de boss du joueur 1 vérifiée chez les invités. */
-	int32 SeenBossOffer = 0;
 	double SeenToastAt = -1.0;
 };

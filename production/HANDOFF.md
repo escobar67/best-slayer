@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **coop Unreal, suite du contrôle AAA et comparaison à Godot** (E90 à E94,
+  V89, V90, R72 ; PR 546). Chez l'invité : ultimes, coups et objets des alliés joués au bon moment, Nuit Néon, partie comptée dans son profil
+  (`Net/BSNetCareer`) ; l'hôte compte la sienne de la même façon, hors statistiques solo. Offre de boss séparée des autels, convois et Failles, brûlure sans effet sur
+  la relève, butin divisé entre les joueurs de la vague. Décisions N-25 et HF-13 corrigées, N-53 à N-58. Protocole 104. **Fichiers communs touchés**, neutres
+  en solo : `Match/BSMatch{Director,HeroRig,Night,Run}`, `Waves/BSWaveFlow` (lecture), `Progression/BS{RunProgression,ProgressionSubsystem}`, `Core/BS{CoreWorldLink,ProfileStore,ProfileSubsystem}`, `Items/BS{ItemEffects,ItemFeed,ItemHurtHook,HeroItemsComponent}`.
+  **Attend le PC** : compilation MSVC, vraie partie à deux avec `-BSMutators=nuit_neon`, écran de fin et points gagnés des deux côtés.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh net net_allies net_carriere net_garde core match_deroule progression` et `check-engine.sh`.
 - 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **lisibilité du Débordement et écran de fin en scène** (V-55 à V-60 ; écarts U62, U64,
   U65, E60, H61, V60). Contour d'équipe (`BSPvpTeamOutline`, matériau `M_AaaTeamOutline` de `setup_aaa_materials.py`), auteur réel des mises à terre,
   duel à toute portée, vouvoiement, flèche du Fanal attaqué, arrivée du mini-boss à la couleur de l'envoyeur, scène de fin (`BSPvpEndShow` pur, `BSPvpEndStage`,

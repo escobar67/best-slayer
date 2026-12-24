@@ -7,6 +7,12 @@ namespace BSNetReplicaSort
 {
 	/** Vitesse à laquelle le délai d'affichage suit la cadence des instantanés. */
 	constexpr double DelayTicksPerS = 6.0;
+	/** Une jauge qui perd plus de la moitié a payé un ultime. */
+	constexpr float SpentShare = 0.5f;
+	/** Écart accepté entre l'appui et la jauge vidée (ticks) : le kit peut attendre la fin d'un geste, un paquet peut tarder. */
+	constexpr int64 UltSlackTicks = 30;
+	/** États gardés au plus par joueur. */
+	constexpr int32 StatesMax = 64;
 
 	/** Même entité ? Un identifiant peut resservir après 65 535 créations. */
 	bool Same(const FBSNetEvent& Known, const FBSNetEvent& Sent)
@@ -84,6 +90,7 @@ void FBSNetReplica::Reset()
 {
 	Entities.Reset();
 	Heroes.Reset();
+	Late.Reset();
 	Gaps.Reset();
 	HostClock.Reset();
 	SnapshotTick = -1;
@@ -138,7 +145,20 @@ bool FBSNetReplica::OnSnapshot(const TArray<uint8>& Bytes, int64 NowMs)
 		if (FHero* H = FindHero(S.Slot))
 		{
 			H->Buffer.Push(Tick, S.Pos, S.Yaw);
-			View.UpdateHero(S);
+			if (S.Slot == PredictedSlot)
+			{
+				View.UpdateHero(S);
+				continue;
+			}
+			// Un autre joueur se voit en retard : sa vie et sa jauge aussi, sinon son ultime trouverait une jauge déjà vide
+			FDatedState Next;
+			Next.Tick = Tick;
+			Next.State = S;
+			H->States.Add(Next);
+			if (H->States.Num() > BSNetReplicaSort::StatesMax)
+			{
+				H->States.RemoveAt(0);
+			}
 		}
 	}
 	for (const FBSNetEntityState& S : Snap.Entities)
@@ -234,6 +254,15 @@ bool FBSNetReplica::OnBatch(const TArray<uint8>& Bytes)
 	}
 	for (const FBSNetHit& Hit : Batch.Hits)
 	{
+		if ((Hit.Flags & FBSNetHit::TargetHero) == 0 && IsLate(Hit.Attacker))
+		{
+			FLate Wait;
+			Wait.Tick = Batch.Tick;
+			Wait.Id = Hit.Target;
+			Wait.Hit = Hit;
+			Late.Add(Wait);
+			continue;
+		}
 		View.ShowHit(Hit);
 	}
 	EventTick = static_cast<int64>(Batch.Tick) > EventTick ? static_cast<int64>(Batch.Tick) : EventTick;
@@ -249,6 +278,8 @@ void FBSNetReplica::SortOut(const TArray<FBSNetEvent>& Events)
 		const int32 Id = E.Id;
 		if (E.bDead)
 		{
+			Entities[I].bGoneDue = false;
+			ShowLate(0.0, Id);
 			Entities.RemoveAt(I);
 			View.RemoveReplica(Id, true);   // sa mort finit de se jouer
 			continue;
@@ -307,6 +338,12 @@ void FBSNetReplica::Apply(const FBSNetEvent& E, uint32 Tick, bool bLive)
 		{
 			if (Entities[I].Id == E.IntAt(0))
 			{
+				if (Entities[I].bFalling)
+				{
+					Entities[I].bGoneDue = true;
+					return;
+				}
+				ShowLate(0.0, E.IntAt(0));
 				const bool bDying = Entities[I].bDead;
 				Entities.RemoveAt(I);
 				View.RemoveReplica(E.IntAt(0), bDying);
@@ -320,6 +357,19 @@ void FBSNetReplica::Apply(const FBSNetEvent& E, uint32 Tick, bool bLive)
 			if (Victim->bEnemy && !Victim->bDead)
 			{
 				Victim->bDead = true;
+				if (IsLate(-E.IntAt(1)))
+				{
+					Victim->bFalling = true;
+					FLate Wait;
+					Wait.Tick = Tick;
+					Wait.bKill = true;
+					Wait.Id = Victim->Id;
+					Wait.Killer = E.IntAt(1);
+					Wait.How = static_cast<EBSNetKill>(E.IntAt(2));
+					Late.Add(Wait);
+					return;
+				}
+				ShowLate(0.0, Victim->Id);
 				View.KillReplica(Victim->Id, E.IntAt(1), static_cast<EBSNetKill>(E.IntAt(2)));
 			}
 		}
@@ -363,7 +413,7 @@ void FBSNetReplica::Apply(const FBSNetEvent& E, uint32 Tick, bool bLive)
 			return;
 		}
 		const FHero* H = FindHero(Slot);
-		if (H && (Act == EBSNetHeroAct::Transform || (Slot != PredictedSlot && !H->bPuppet)))
+		if (H && (Act == EBSNetHeroAct::Transform || Act == EBSNetHeroAct::Item || Act == EBSNetHeroAct::Pace || Act == EBSNetHeroAct::Breath || (Slot != PredictedSlot && !H->bPuppet)))
 		{
 			View.HeroAct(Slot, Act, E.Fields[2]);
 		}
@@ -402,6 +452,96 @@ void FBSNetReplica::QueueFrames(const FBSNetEvent& E)
 	}
 }
 
+bool FBSNetReplica::IsLate(int32 Slot)
+{
+	return Slot > 0 && Slot != PredictedSlot && HostClock.IsSynced() && FindHero(Slot) != nullptr;
+}
+
+void FBSNetReplica::ShowLate(double T, int32 OnlyId)
+{
+	// Les coups avant les morts : le coup fatal se voit sur un corps debout
+	for (const bool bKills : { false, true })
+	{
+		for (int32 I = 0; I < Late.Num();)
+		{
+			if (Late[I].bKill != bKills || (OnlyId != 0 ? Late[I].Id != OnlyId : static_cast<double>(Late[I].Tick) > T))
+			{
+				++I;
+				continue;
+			}
+			const FLate Due = Late[I];
+			Late.RemoveAt(I);
+			if (!Due.bKill)
+			{
+				View.ShowHit(Due.Hit);
+				continue;
+			}
+			FEntity* Victim = Find(Due.Id);
+			const bool bLeaves = Victim && Victim->bGoneDue;
+			if (Victim) { Victim->bFalling = false; }
+			View.KillReplica(Due.Id, Due.Killer, Due.How);
+			if (bLeaves)
+			{
+				Entities.RemoveAll([&Due](const FEntity& E) { return E.Id == Due.Id; });
+				View.RemoveReplica(Due.Id, true);
+			}
+		}
+	}
+}
+
+void FBSNetReplica::ShowState(FHero& H, const FDatedState& Next)
+{
+	const float Before = H.Latest.Ult;
+	if (H.bKnown && Before >= BSNetReplicaSort::SpentShare && Next.State.Ult < Before * BSNetReplicaSort::SpentShare
+		&& Next.Tick - H.UltAt > BSNetReplicaSort::UltSlackTicks)
+	{
+		H.UltDue = Next.Tick + BSNetReplicaSort::UltSlackTicks;   // payé, mais la trame de l'appui n'est pas encore là
+	}
+	H.Latest = Next.State;
+	H.bKnown = true;
+	View.UpdateHero(Next.State);
+}
+
+void FBSNetReplica::PlayFrames(FHero& H, double Until)
+{
+	while (H.Frames.Num() > 0 && static_cast<double>(H.Frames[0].Tick) <= Until)
+	{
+		const FQueued Now = H.Frames[0];
+		H.Frames.RemoveAt(0);
+		if (H.bKnown && (Now.Frame.Buttons & FBSNetInputFrame::Ultimate) != 0)
+		{
+			// L'hôte a-t-il lancé cet ultime ? La jauge qui se vide juste après le dit, même si l'instantané où elle était pleine manque
+			bool bSpent = H.UltDue >= Now.Tick;
+			for (const FDatedState& S : H.States)
+			{
+				bSpent = bSpent || (S.Tick <= Now.Tick + BSNetReplicaSort::UltSlackTicks && H.Latest.Ult >= BSNetReplicaSort::SpentShare
+					&& S.State.Ult < H.Latest.Ult * BSNetReplicaSort::SpentShare);
+			}
+			if (bSpent && Now.Tick - H.UltAt > BSNetReplicaSort::UltSlackTicks)
+			{
+				FBSNetHeroState Full = H.Latest;
+				Full.Ult = 1.f;
+				View.UpdateHero(Full);
+				H.UltDue = -1;
+				H.UltAt = Now.Tick;
+			}
+		}
+		View.PuppetFrame(H.Slot, Now.Frame);
+	}
+}
+
+void FBSNetReplica::PlayHero(FHero& H, double T)
+{
+	while (H.States.Num() > 0 && static_cast<double>(H.States[0].Tick) <= T)
+	{
+		const FDatedState Next = H.States[0];
+		PlayFrames(H, static_cast<double>(Next.Tick));   // l'hôte photographie un tick après l'avoir joué
+		H.States.RemoveAt(0);
+		ShowState(H, Next);
+	}
+	PlayFrames(H, T);
+}
+
 FVector FBSNetReplica::VelocityFrom(bool bPlaced, const FVector& Before, const FVector& Now, float DeltaSeconds) const
 {
 	const FVector Step = Now - Before;
@@ -438,15 +578,12 @@ void FBSNetReplica::Advance(float DeltaSeconds, int64 NowMs)
 			H.bPlaced = true;
 			View.PlaceHero(H.Slot, Pos, Yaw, Vel);
 		}
-		while (H.Frames.Num() > 0 && static_cast<double>(H.Frames[0].Tick) <= T)
-		{
-			View.PuppetFrame(H.Slot, H.Frames[0].Frame);
-			H.Frames.RemoveAt(0);
-		}
+		PlayHero(H, T);
 	}
+	ShowLate(T);
 	for (FEntity& E : Entities)
 	{
-		if (E.bEnemy && !E.bDead && E.Buffer.Sample(T, Pos, Yaw))
+		if (E.bEnemy && (!E.bDead || E.bFalling) && E.Buffer.Sample(T, Pos, Yaw))
 		{
 			const FVector Vel = VelocityFrom(E.bPlaced, E.Shown, Pos, DeltaSeconds);
 			E.Shown = Pos;

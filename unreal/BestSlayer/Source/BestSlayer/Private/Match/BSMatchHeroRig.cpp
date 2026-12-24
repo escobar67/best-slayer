@@ -412,6 +412,12 @@ int32 UBSMatchHeroRig::TakeDamageDealt()
 	return Out;
 }
 
+bool UBSMatchHeroRig::WasStruck() const
+{
+	constexpr double FreshS = 0.1; // le directeur relève les PV à l'image suivante
+	return GetWorld() && GetWorld()->GetTimeSeconds() - StruckAt < FreshS;
+}
+
 int32 UBSMatchHeroRig::TakeHealthLost()
 {
 	const int32 Out = FMath::FloorToInt(HealthLost);
@@ -696,6 +702,7 @@ void UBSMatchHeroRig::NoteHurt(bool bLanded, bool bReadDodge, const AActor* Sour
 	{
 		return;
 	}
+	StruckAt = GetWorld() ? GetWorld()->GetTimeSeconds() : StruckAt;
 	if (bSounds) { PlaySound(TEXT("hero.hurt"), GetOwner()->GetActorLocation()); }
 	Rumble(TEXT("hurt"));
 	OnHurt.Broadcast(Source ? Source->GetActorLocation() : From);
@@ -910,6 +917,17 @@ void UBSMatchHeroRig::Heal(float Amount)
 	if (Items) { Items->HealHero(Amount); }
 }
 
+UBSHeroItemsComponent* UBSMatchHeroRig::GetItems() const
+{
+	return Body.IsValid() ? Body->FindComponentByClass<UBSHeroItemsComponent>() : nullptr;
+}
+
+int32 UBSMatchHeroRig::GetBreaths() const
+{
+	const UBSHeroItemsComponent* Items = GetItems();
+	return Items && Items->GetEffects() ? Items->GetEffects()->GetBreaths() : 0;
+}
+
 FBSMatchVitals UBSMatchHeroRig::GetVitals() const
 {
 	FBSMatchVitals Out;
@@ -931,7 +949,7 @@ FBSMatchVitals UBSMatchHeroRig::GetVitals() const
 		Out.Ultimate = F->GetKit().GetGauge().Charge;
 		Out.SkillCooldown = F->GetKit().CooldownLeft();
 	}
-	const UBSHeroItemsComponent* Items = Body.IsValid() ? Body->FindComponentByClass<UBSHeroItemsComponent>() : nullptr;
+	const UBSHeroItemsComponent* Items = GetItems();
 	if (Items && Items->GetEffects()) { Out.BreathKillsLeft = Items->GetEffects()->GetState().BreathKillsLeft; }
 	return Out;
 }
@@ -958,7 +976,7 @@ void UBSMatchHeroRig::RestoreVitals(const FBSMatchVitals& Kept)
 		F->MutableKit().GetGauge().SetCharge(Kept.Ultimate);
 		F->MutableKit().RestoreCooldown(Kept.SkillCooldown);
 	}
-	if (UBSHeroItemsComponent* Items = Body.IsValid() ? Body->FindComponentByClass<UBSHeroItemsComponent>() : nullptr) { Items->RestoreBreath(Kept.BreathKillsLeft); }
+	if (UBSHeroItemsComponent* Items = GetItems()) { Items->RestoreBreath(Kept.BreathKillsLeft); }
 	DamageDealt = 0;
 	HealthLost = 0.f;
 	LastHealth = -1.f;
@@ -977,6 +995,7 @@ void UBSMatchHeroRig::TakeSpecial(const FString& Special, const FString& SourceI
 		if (UBSHeroItemsComponent* Items = UBSHeroItemsComponent::Ensure(*Hero, HeroId))
 		{
 			if (!Items->OnItemHit.IsBoundToObject(this)) { Items->OnItemHit.AddUObject(this, &UBSMatchHeroRig::HandleItemHit); }
+			if (bToldDeaths) { Items->FollowToldDeaths(); }
 			Items->AddSpecial(Special);
 		}
 	}

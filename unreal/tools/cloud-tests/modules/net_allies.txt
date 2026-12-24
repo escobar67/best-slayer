@@ -1,0 +1,35 @@
+# Module net_allies (BestSlayer.NetAlly.*) : ultimes et coups des alliés vus par un invité, avec les quatre vrais kits.
+# Fixture : net_allies.fixture.sh (JSON aplatis du réseau et des héros).
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSAttackRunner.cpp
+Private/Combat/BSDashModel.cpp
+Private/Combat/BSFeedbackModels.cpp
+Private/Combat/BSHitGeometry.cpp
+Private/Combat/BSHeroCombat.cpp
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Hero/Common/BSHeroBody.cpp
+Private/Hero/Common/BSUltimateGauge.cpp
+Private/Hero/Breche/BSBrecheConfig.cpp
+Private/Hero/Breche/BSBrecheKit.cpp
+Private/Net/BSNetConfig.cpp
+Private/Net/BSNetFairPlay.cpp
+Private/Hero/Common/BSKitBolts.cpp
+Private/Hero/Severe/BSSevereConfig.cpp
+Private/Hero/Severe/BSSevereCrescents.cpp
+Private/Hero/Severe/BSSevereKit.cpp
+Private/Hero/Demain9/BSDemain9Config.cpp
+Private/Hero/Demain9/BSDemain9Kit.cpp
+Private/Combat/BSFantassinKit.cpp
+Private/Net/BSNetWire.cpp
+Private/Net/BSNetSnapshot.cpp
+Private/Net/BSNetInput.cpp
+Private/Net/BSNetTime.cpp
+Private/Net/BSNetEvents.cpp
+Private/Net/BSNetProps.cpp
+Private/Net/BSNetPvp.cpp
+Private/Net/BSNetReplicator.cpp
+Private/Net/BSNetReplica.cpp
+Private/Net/BSNetPlaces.cpp
+Private/Net/BSNetSounds.cpp
+Private/Net/Tests/BSNetAllyTest.cpp

@@ -26,9 +26,7 @@ namespace BSNetDriverImpl
 	constexpr double FloorProbeCm = 6.0;
 	/** Écart de PV (points) sous lequel l'arrondi du réseau suffit à l'expliquer. */
 	constexpr float HealthSlack = 0.5f;
-	constexpr float GaugeSlack = 0.001f;
 	constexpr float GaugeNeverFull = 1000.f;
-	constexpr int32 GaugeHoldTicks = 45;
 	const TCHAR* const MotionSource = TEXT("net");
 	const TCHAR* const HealthSource = TEXT("net_hp");
 }
@@ -93,7 +91,7 @@ bool FBSNetHeroDriver::Take(ACharacter& Body)
 	StaggerLeft = 0;
 	bWasStaggered = false;
 	bStaggerPending = false;
-	GaugeHold = 0;
+	GaugeHold = FBSNetPuppetGauge();
 	return true;
 }
 
@@ -257,13 +255,10 @@ void FBSNetHeroDriver::Play(const FBSNetInputFrame& Frame, FBSNetPredictedStep* 
 	if (Rising(FBSNetInputFrame::Skill)) { R->PressSkill(); }
 	if (Rising(FBSNetInputFrame::Ultimate))
 	{
-		if (const FBSUltimateGauge* G = Gauge(); G && G->IsFull())
-		{
-			GaugeHold = BSNetDriverImpl::GaugeHoldTicks;
-		}
+		if (const FBSUltimateGauge* G = Gauge()) { GaugeHold.Press(*G); }
 		R->PressUltimate();
 	}
-	GaugeHold = FMath::Max(GaugeHold - 1, 0);
+	GaugeHold.Step();
 
 	Spot.Before = Body->GetActorLocation();
 	const FVector FeetBefore = FeetCm();
@@ -507,14 +502,7 @@ void FBSNetHeroDriver::FollowHost(const FBSNetHeroState& State, bool bLocal)
 		}
 	}
 	FollowHealth(bHostDead ? 0.f : FMath::Max(State.Hp, 0.01f));
-	if (FBSUltimateGauge* G = Gauge(); G && GaugeHold <= 0)
-	{
-		if (State.Ult >= 1.f)
-		{
-			if (!G->IsFull()) { G->Add(G->MaxCharge); } // Add et non SetCharge : le kit annonce « ultime prêt »
-		}
-		else if (FMath::Abs(G->Ratio() - State.Ult) > BSNetDriverImpl::GaugeSlack) { G->SetCharge(State.Ult * G->MaxCharge); }
-	}
+	if (FBSUltimateGauge* G = Gauge()) { GaugeHold.Follow(*G, State.Ult); }
 	if (!bLocal)
 	{
 		if (State.DashCd <= 0.f && DashTicksLeft() > 0) { ShiftDash(-DashTicksLeft()); }
