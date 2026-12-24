@@ -8,6 +8,7 @@
 #include "UI/Hud/BSRunHudSheet.h"
 #include "UI/Hud/BSRunHudStats.h"
 #include "UI/Hud/BSRunOfferBoard.h"
+#include "UI/Hud/BSRunOfferReserve.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "BSRunHudWidget.generated.h"
 

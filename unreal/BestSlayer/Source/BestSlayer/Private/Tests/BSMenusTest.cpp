@@ -2989,7 +2989,7 @@ BS_TEST(FBSMenusHearthTest, "BestSlayer.Menus.Foyer")
 			FRecorder R(1440.f);
 			All.Paint(R);
 			const FString Flaw = Flaws(R);
-			if (!Flaw.IsEmpty()) { std::printf("  %s : %s\n", *It.Id, *Flaw); }
+			if (!Flaw.IsEmpty()) { std::printf("  %s : %s\n", BSSaveJson::ToUtf8(It.Id).c_str(), BSSaveJson::ToUtf8(Flaw).c_str()); }
 			BS_TRUE("fiche lisible", Flaw.IsEmpty());
 			for (const FRecorder::FLine& L : R.Lines) { BS_TRUE("la fiche reste au-dessus du bouton Fermer", L.X < 1440.f - 72.f - 440.f || L.Y < 936.f || L.Text.Contains(TEXT("Fermer")) || L.Text.Contains(TEXT("chap"))); }
 		}
@@ -3187,7 +3187,7 @@ BS_TEST(FBSMenusHearthHubTest, "BestSlayer.Menus.Foyer.Parvis")
 				O.Paint(R);
 				BS_TRUE("elle parle", R.Lines.Num() > 0);
 				const FString Flaw = Flaws(R);
-				if (!Flaw.IsEmpty()) { std::printf("  vue %d : %s\n", I, *Flaw); }
+				if (!Flaw.IsEmpty()) { std::printf("  vue %d : %s\n", I, BSSaveJson::ToUtf8(Flaw).c_str()); }
 				BS_TRUE("lisible", Flaw.IsEmpty());
 			}
 		}

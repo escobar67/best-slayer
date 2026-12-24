@@ -34,6 +34,7 @@
 #include "Match/BSMatchPlay.h"
 #include "Net/BSNetBossDangers.h"
 #include "Net/BSNetBossStrikes.h"
+#include "Net/BSNetCareer.h"
 #include "Net/BSNetMotion.h"
 #include "Net/BSNetReplicator.h"
 #include "Net/BSNetSounds.h"

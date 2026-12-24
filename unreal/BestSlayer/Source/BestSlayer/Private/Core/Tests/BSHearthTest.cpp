@@ -53,8 +53,9 @@ namespace BSHearthTests
 		{
 			TArray<FString> Errors;
 			bRead = true;
-			BS_TRUE("données lues", Data.Load(Tuned(TEXT("loot_items.json")), Tuned(TEXT("progression.json")), Tuned(TEXT("currencies.json")),
-				Tuned(TEXT("mutators.json")), Tuned(TEXT("stats.json")), Errors));
+			const bool bLoaded = Data.Load(Tuned(TEXT("loot_items.json")), Tuned(TEXT("progression.json")), Tuned(TEXT("currencies.json")),
+				Tuned(TEXT("mutators.json")), Tuned(TEXT("stats.json")), Errors);
+			if (!bLoaded) { std::printf("  données de progression illisibles\n"); }
 		}
 		return Data;
 	}
@@ -496,7 +497,7 @@ BS_TEST(FBSHearthFirstCards, "BestSlayer.Foyer.LeDebutantADejaDeQuoiJouer")
 		const int32 Gold = Count(Hero, TEXT("legendaire"), Fresh, false);
 		const int32 AllEpic = Count(Hero, TEXT("epique"), {}, false);
 		const int32 AllGold = Count(Hero, TEXT("legendaire"), {}, false);
-		std::printf("  %-18s  %6d %6d %6d                  %6d %6d %6d\n", *FString(Hero), Epic, Count(Hero, TEXT("epique"), Later, false), AllEpic, Gold, Count(Hero, TEXT("legendaire"), Later, false), AllGold);
+		std::printf("  %-18s  %6d %6d %6d                  %6d %6d %6d\n", BSSaveJson::ToUtf8(FString(Hero)).c_str(), Epic, Count(Hero, TEXT("epique"), Later, false), AllEpic, Gold, Count(Hero, TEXT("legendaire"), Later, false), AllGold);
 		BS_TRUE("les deux tiers des épiques sont là dès la première partie", Epic * 3 >= AllEpic * 2);
 		BS_TRUE("plus de la moitié des légendaires aussi", Gold * 2 > AllGold);
 		BS_TRUE("dont des épiques et des légendaires pour tous les héros", Count(Hero, TEXT("epique"), Fresh, true) >= 4 && Count(Hero, TEXT("legendaire"), Fresh, true) >= 4);

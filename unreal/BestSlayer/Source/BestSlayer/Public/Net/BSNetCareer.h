@@ -19,7 +19,7 @@ public:
 	/** Numéro du premier boss dans la liste des ennemis envoyés sur le réseau. */
 	static constexpr int32 FirstBoss = 8;
 	/** Numéro d'un ennemi ou d'un boss (0 : décor ou inconnu), et l'inverse. */
-	static int32 CodeOf(const FString& Id);
+	static int32 CodeOf(const FString& Foe);
 	static std::string NameOf(int32 Code);
 	/** Boss vaincus, un bit chacun. */
 	static int32 MaskOf(const TArray<FString>& BossIds);

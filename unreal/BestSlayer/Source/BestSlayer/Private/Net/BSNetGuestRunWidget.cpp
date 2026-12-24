@@ -213,17 +213,17 @@ void UBSNetGuestRunWidget::HandleChosen(const FString& CardId, int32 Index)
 
 void UBSNetGuestRunWidget::ShowCards(FBSNetGuestWorld& World)
 {
-	const FBSNetOffer& First = World.GetBoard().Offers[0];
-	const bool bNew = ShownOffer.Show(First.Id);
+	const FBSNetOffer& Oldest = World.GetBoard().Offers[0];
+	const bool bNew = ShownOffer.Show(Oldest.Id);
 	bCardsWanted = false;
 	Shown.Reset();
 	TArray<FBSOfferCard> Cards;
-	for (const FBSNetCard& Card : First.Cards)
+	for (const FBSNetCard& Card : Oldest.Cards)
 	{
 		Shown.Add(World.ItemOf(Card));
 		Cards.Add(BSNetOfferCards::CardOf(Shown.Last(), World.GetMine()));
 	}
-	Offer->Retitle(First.bBoss, First.Level);
+	Offer->Retitle(Oldest.bBoss, Oldest.Level);
 	Offer->SetCards(Cards);
 	if (bNew) { World.TellOfferShown(true); }
 }

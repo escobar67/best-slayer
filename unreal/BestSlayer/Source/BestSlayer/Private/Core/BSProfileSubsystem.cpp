@@ -5,6 +5,7 @@
 #include "Core/BSSettingsSubsystem.h"
 #include "CoreGlobals.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
 #include "Misc/Paths.h"
@@ -60,7 +61,7 @@ FBSProfileConfig UBSProfileSubsystem::ReadConfig()
 	// Propre à Unreal : absent ou abîmé, le jeu se joue sans Foyer, rien n'est verrouillé
 	std::string Text;
 	FBSSaveValue Hearth;
-	if (FBSEngineDisk::ReadWhole(FPaths::ProjectDir() / TEXT("Data/foyer.json"), Text) && BSSaveJson::Parse(Text, Hearth)) { Config.SetHearth(Hearth); }
+	if (FBSEngineDisk::ReadWhole(BSGamePaths::Project(TEXT("Data/foyer.json")), Text) && BSSaveJson::Parse(Text, Hearth)) { Config.SetHearth(Hearth); }
 	else { UE_LOG(LogBestSlayer, Error, TEXT("Profil : Data/foyer.json illisible, pas de Foyer.")); }
 	return Config;
 }

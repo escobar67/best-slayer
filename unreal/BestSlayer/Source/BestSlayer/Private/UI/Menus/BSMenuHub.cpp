@@ -200,7 +200,7 @@ FString BSMenuHub::HearthLine(const FBSMenuHearth& State)
 	}
 	if (!State.bOn || Next == nullptr)
 	{
-		// Tout est rallumé : il reste les bougies, une par héros et par façon de tomber
+		// Tout est rallumé : il reste les vingt-quatre bougies de la nuit
 		if (State.bOn && State.CandleTotal > 0) { return FString(TEXT("Bougies : ")) + FString::FromInt(State.Candles.Num()) + FString(TEXT(" sur ")) + FString::FromInt(State.CandleTotal); }
 		return FString(TEXT("Lueurs, voiles et trophées"));
 	}

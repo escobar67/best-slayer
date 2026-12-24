@@ -37,9 +37,9 @@ std::string FBSNetCareer::NameOf(int32 Code)
 	return Code > 0 && Code <= BSNetCareerDetail::FoeCount ? BSNetCareerDetail::Foes[Code - 1] : std::string();
 }
 
-int32 FBSNetCareer::CodeOf(const FString& Id)
+int32 FBSNetCareer::CodeOf(const FString& Foe)
 {
-	const std::string Wanted = BSSaveJson::ToUtf8(Id);
+	const std::string Wanted = BSSaveJson::ToUtf8(Foe);
 	for (int32 I = 0; I < BSNetCareerDetail::FoeCount; ++I)
 	{
 		if (Wanted == BSNetCareerDetail::Foes[I]) { return I + 1; }
@@ -50,9 +50,9 @@ int32 FBSNetCareer::CodeOf(const FString& Id)
 int32 FBSNetCareer::MaskOf(const TArray<FString>& BossIds)
 {
 	int32 Out = 0;
-	for (const FString& Id : BossIds)
+	for (const FString& BossId : BossIds)
 	{
-		const int32 Code = CodeOf(Id);
+		const int32 Code = CodeOf(BossId);
 		if (Code >= FirstBoss) { Out |= 1 << (Code - FirstBoss); }
 	}
 	return Out;
