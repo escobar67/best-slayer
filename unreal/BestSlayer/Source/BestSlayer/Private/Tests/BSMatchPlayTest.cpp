@@ -298,6 +298,12 @@ BS_TEST(FBSMatchPlayLaunchTest, "BestSlayer.Match.PlayLaunch")
 	BS_TRUE("tous les choix gardés à la relance", BSMatchPlay::LaunchOptions(Launch)
 		== FString(TEXT("game=/Script/BestSlayer.BSMatchGameMode?BSHero=severe?BSBoss=astrarique?BSMode=tranche?BSMap=radome?BSDifficulty=normal?BSSeed=12")));
 
+	BS_TRUE("l'auteur debout signe son coup", BSMatchPlay::StrikerOf(FName(TEXT("faucheur")), FName(TEXT("faucheur")), FName(TEXT("hazard"))) == FString(TEXT("faucheur")));
+	BS_TRUE("la zone d'un tireur mort reste la sienne, pas celle du décor", BSMatchPlay::StrikerOf(FName(), FName(TEXT("tireur")), FName(TEXT("hazard"))) == FString(TEXT("tireur")));
+	BS_TRUE("un tir de boss mort garde son nom", BSMatchPlay::StrikerOf(FName(), FName(TEXT("astrarique")), FName(TEXT("projectile"))) == FString(TEXT("astrarique")));
+	BS_TRUE("tir orphelin sans note : un Tireur", BSMatchPlay::StrikerOf(FName(), FName(), FName(TEXT("projectile"))) == FString(TEXT("tireur")));
+	BS_TRUE("un piège reste le décor", BSMatchPlay::StrikerOf(FName(), FName(), FName(TEXT("hazard"))).IsEmpty());
+
 	BS_TRUE("finisher", BSMatchPlay::HitTag(EBSHitTag::Finisher) == FString(TEXT("finisher")));
 	BS_TRUE("estoc plongeant et son onde sous la même étiquette",
 		BSMatchPlay::HitTag(EBSHitTag::PlungeStab) == BSMatchPlay::HitTag(EBSHitTag::PlungeWave));

@@ -343,6 +343,13 @@ FString BSMatchPlay::HitTag(EBSHitTag Tag)
 	return FString(BSHeroTags::Name(Tag));
 }
 
+FString BSMatchPlay::StrikerOf(FName Standing, FName Noted, FName Tag)
+{
+	if (!Standing.IsNone()) { return Standing.ToString(); }
+	if (!Noted.IsNone()) { return Noted.ToString(); }
+	return Tag == TEXT("projectile") ? FString(TEXT("tireur")) : FString();
+}
+
 FString BSMatchPlay::ArenaName(const FString& Id)
 {
 	if (Id == TEXT("fonderie")) { return TEXT("La Fonderie"); }

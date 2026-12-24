@@ -34,6 +34,9 @@ private:
 
 namespace BSEnemyWorld
 {
+	/** Identifiant de l'ennemi ou du boss (« tireur », « mere_crachat ») ; None pour tout le reste. */
+	BESTSLAYER_API FName IdOf(const AActor* Actor);
+
 	/**
 	 * Le décor coupe-t-il le segment From → To ? Seuls les objets qui BLOQUENT le canal Channel comptent (pas les volumes
 	 * déclencheurs ni les ramassables en recouvrement), sauf les personnages, les ennemis et les orbes (étiquettes

@@ -916,6 +916,7 @@ float UBSHeroCombatComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Info.Health = Combat.GetHealth();
 		Info.MaxHealth = Combat.GetMaxHealth();
 		Info.Source = Source;
+		Info.SourceId = Packet.SourceId;
 		Info.Knockback = R.Knockback;
 		Info.Trauma = Hook.bLanded ? R.Trauma : 0.f;
 		OnHeroHurtBP.Broadcast(Info);

@@ -7,6 +7,7 @@
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyFx.h"
 #include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxWorld.h"
@@ -42,6 +43,7 @@ void ABSEnemyProjectile::Launch(const FBSOrbState& InOrb, FName InDamageType, AA
 	Orb.bReflected = false;
 	DamageType = InDamageType;
 	Shooter = InShooter;
+	ShooterId = BSEnemyWorld::IdOf(InShooter);
 }
 
 void ABSEnemyProjectile::BeginPlay()
@@ -218,6 +220,7 @@ void ABSEnemyProjectile::HitHeroes(const FVector& From, const FVector& To)
 		Packet.DamageType = DamageType;
 		Packet.Tag = TEXT("projectile");
 		Packet.Source = Shooter;
+		Packet.SourceId = ShooterId;
 		if (Hero->ReceiveEnemyHit(Packet) > 0.f)
 		{
 			TellImpact();

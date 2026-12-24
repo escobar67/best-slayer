@@ -871,6 +871,7 @@ float UBSRosterKitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Info.Health = GetHealth();
 		Info.MaxHealth = GetMaxHealth();
 		Info.Source = Source;
+		Info.SourceId = Packet.SourceId;
 		Info.Trauma = R.Trauma;
 		OnHeroHurtBP.Broadcast(Info);
 	}

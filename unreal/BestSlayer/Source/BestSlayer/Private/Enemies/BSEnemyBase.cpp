@@ -2,6 +2,7 @@
 
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
+#include "Bosses/BSBossBase.h"
 #include "Bosses/BSBossHitTag.h"
 #include "Combat/BSCombatMath.h"
 #include "Combat/BSEnemyHit.h"
@@ -408,6 +409,13 @@ void ABSEnemyBase::ApplySwell()
 bool ABSEnemyBase::IsHero(const AActor* Actor)
 {
 	return Actor && Actor->GetClass()->ImplementsInterface(UBSHeroDamageable::StaticClass());
+}
+
+FName BSEnemyWorld::IdOf(const AActor* Actor)
+{
+	if (const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Actor)) { return Enemy->EnemyId; }
+	const ABSBossBase* Boss = Cast<ABSBossBase>(Actor);
+	return Boss ? Boss->BossId : FName();
 }
 
 bool BSEnemyWorld::DecorBlocks(const UWorld* World, const FVector& From, const FVector& To, const AActor* Ignore, FHitResult* OutHit,

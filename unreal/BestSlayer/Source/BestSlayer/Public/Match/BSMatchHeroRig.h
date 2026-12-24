@@ -311,7 +311,7 @@ private:
 	bool bInputLocked = false;
 	bool bLastStaggered = false;
 	FString Striker;
-	void NoteStriker(const AActor* Source, const FName& Tag);
+	void NoteStriker(const AActor* Source, const FName& SourceId, const FName& Tag);
 	/** Direction voulue dans le monde et regard de la caméra, tels que reçus. */
 	FVector HeldMove = FVector::ZeroVector;
 	float LookYaw = 0.f;
