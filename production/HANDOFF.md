@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Améliorer le décor de la Fonderie ») : **Fonderie sous Unreal, écarts avec Godot** (R66, R67, R44, R47, tubes morts) :
+  départ du héros à 9 m au sud (`FBSArenaLayout::HeroStart`), dalles gravées aux 8 portes du bord (`dalle_porte`), poche de coulée géante à l'est
+  (`poche`), feux plus ambre (`fire_color`), tubes éteints en verre noirci. Décisions F-26 à F-28. **Attend le PC** : compilation MSVC, import du kit
+  (51 modules, matières `TubeMort` et `Bronze`), `BestSlayer.Arena.CirculationRules` avec le nouveau départ, sonde de navigation, caméra sous la poche.
+  Reproduire : `powershell -ExecutionPolicy Bypass -File unreal\tools\arena\validate-fonderie.ps1` ; au cloud, `run.sh fonderie` et `check_fonderie.py`.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **sons manquants** sur `-cloud` : bourdonnement de la Faille (S11), trois sons de cartes distincts (S14), battement de vie basse (S16), curseur « Voix » retiré tant qu'aucune réplique n'existe (U11). ATTEND LE PC : relancer `import_audio.py` (4 nouveaux `ue_*.wav`), puis écouter.
 - 2026-12-24 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **treize manques de l'interface face à Godot** (écarts U84 à U96 ; D-49 à D-54).
   Pause par-dessus les cartes, étal du marchand en écran (`UI/Hud/BSMerchantScreen`, `BSMerchantStage`), temps restant et nom de la vague, portes au bord
