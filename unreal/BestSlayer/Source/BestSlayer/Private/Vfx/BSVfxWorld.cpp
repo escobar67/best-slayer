@@ -610,7 +610,7 @@ void ABSVfxWorld::BossFeel(const ABSBossBase* Boss, FName Feel, const FVector& A
 	}
 	const FString Id = Boss->BossId.ToString();
 	const FBSVfxBossAttack* Attack = W->Config.AttackOf(Id, Feel.ToString());
-	UBSAudioSubsystem::BossSound(Boss, Id, Attack && Attack->bOwnSound ? Attack->Sound : W->Config.SignatureOf(Id).Sound, At);
+	UBSAudioSubsystem::BossSound(Boss, Id, W->Config.SoundFor(Id, Feel.ToString()), At);
 	if (Attack && W->HeroPawn.IsValid())
 	{
 		const float DistM = static_cast<float>(FVector::Dist2D(W->HeroPawn->GetActorLocation(), At) / BSVfxActor::CmPerMeter);
@@ -619,9 +619,9 @@ void ABSVfxWorld::BossFeel(const ABSBossBase* Boss, FName Feel, const FVector& A
 	}
 }
 
-void ABSVfxWorld::BossImpact(const ABSBossBase* Boss, FName Feel, const FVector& Center, float RadiusCm)
+void ABSVfxWorld::BossImpact(const ABSBossBase* Boss, FName Feel, const FVector& Center, float RadiusCm, float InnerCm)
 {
-	const BSNetBossStrikes::FTell Tell(BSNetBossStrikes::FStrike{Boss, EBSNetStrike::Impact, Feel, Center, RadiusCm}); // coop : l'invité rejoue ce coup
+	const BSNetBossStrikes::FTell Tell(BSNetBossStrikes::FStrike{Boss, EBSNetStrike::Impact, Feel, Center, RadiusCm, InnerCm}); // coop : l'invité rejoue ce coup
 	ABSVfxWorld* W = Find(Boss);
 	if (!W || RadiusCm <= 0.f)
 	{
@@ -632,8 +632,16 @@ void ABSVfxWorld::BossImpact(const ABSBossBase* Boss, FName Feel, const FVector&
 	const FVector Ground = W->FloorUnder(Center);
 	if (W->Begin(Ground, static_cast<float>(Ground.Z), 1, 1.f))
 	{
-		BSVfxRecipes::BossDisc(W->Sim, W->Config, W->Config.SignatureFor(Id, Feel.ToString()), Ground, RadiusCm, Attack && Attack->bCrater);
-		ABSAaaWorld::Shock(Boss, TEXT("boss"), Ground, RadiusCm);
+		const FBSVfxSignature& Look = W->Config.SignatureFor(Id, Feel.ToString());
+		if (InnerCm > 0.f && InnerCm < RadiusCm)
+		{
+			BSVfxRecipes::BossRing(W->Sim, W->Config, Look, Ground, InnerCm, RadiusCm); // le centre est sûr : rien n'y éclate
+		}
+		else
+		{
+			BSVfxRecipes::BossDisc(W->Sim, W->Config, Look, Ground, RadiusCm, Attack && Attack->bCrater);
+			ABSAaaWorld::Shock(Boss, TEXT("boss"), Ground, RadiusCm);
+		}
 	}
 	BossFeel(Boss, Feel, Ground);
 }
@@ -735,15 +743,15 @@ void ABSVfxWorld::RamCrash(const ABSBossBase* Boss, const FVector& WallPoint, co
 	}
 }
 
-void ABSVfxWorld::PressSlam(const ABSBossBase* Boss, const FVector& From, const FVector& Direction, float LengthCm, float WidthCm)
+void ABSVfxWorld::PressSlam(const ABSBossBase* Boss, const FVector& From, const FVector& Direction, float LengthCm, float WidthCm, FName Feel)
 {
-	const BSNetBossStrikes::FTell Tell(BSNetBossStrikes::FStrike{Boss, EBSNetStrike::Press, NAME_None, From, LengthCm, WidthCm, 0.f, 0.f, {Direction}}); // coop : l'invité rejoue ce coup
+	const BSNetBossStrikes::FTell Tell(BSNetBossStrikes::FStrike{Boss, EBSNetStrike::Press, Feel, From, LengthCm, WidthCm, 0.f, 0.f, {Direction}}); // coop : l'invité rejoue ce coup
 	if (ABSVfxWorld* W = Find(Boss))
 	{
 		const FVector Ground = W->FloorUnder(From);
 		W->Begin(Ground, static_cast<float>(Ground.Z), 1, 1.f);
-		BSVfxRecipes::BossRect(W->Sim, W->Config, W->Config.SignatureOf(Boss->BossId.ToString()), Ground, Direction, LengthCm, WidthCm);
-		BossFeel(Boss, TEXT("press"), Ground + Direction.GetSafeNormal2D() * LengthCm * 0.5f);   // `boss_impact_fx.gd > rect`
+		BSVfxRecipes::BossRect(W->Sim, W->Config, W->Config.SignatureFor(Boss->BossId.ToString(), Feel.ToString()), Ground, Direction, LengthCm, WidthCm);
+		BossFeel(Boss, Feel, Ground + Direction.GetSafeNormal2D() * LengthCm * 0.5f);   // `boss_impact_fx.gd > rect`
 	}
 }
 

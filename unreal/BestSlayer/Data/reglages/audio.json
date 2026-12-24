@@ -1,0 +1,205 @@
+{
+	"_nouveau": [
+		"events.bos_contremaitre_windup_purge",
+		"events.bos_contremaitre_attack_purge",
+		"events.bos_contremaitre_windup_exhaust",
+		"events.bos_contremaitre_attack_exhaust",
+		"events.bos_mere_crachat_windup_pustules",
+		"events.bos_mere_crachat_attack_pustules",
+		"events.bos_mere_crachat_windup_glands",
+		"events.bos_mere_crachat_attack_glands",
+		"events.bos_mere_crachat_windup_pounce",
+		"events.bos_mere_crachat_attack_pounce",
+		"events.bos_grand_recycleur_windup_scrap",
+		"events.bos_grand_recycleur_attack_scrap",
+		"events.bos_grand_recycleur_windup_rebuild",
+		"events.bos_grand_recycleur_attack_rebuild",
+		"events.bos_astrarique_windup_perigee",
+		"events.bos_astrarique_attack_perigee",
+		"events.bos_astrarique_windup_dark_side",
+		"events.bos_astrarique_attack_dark_side",
+		"events.bos_astrarique_strike_perigee",
+		"events.bos_astrarique_strike_dark_side",
+		"events.bos_astrarique_echo",
+		"events.bos_astrarique_parallax"
+	],
+	"_doc": "Ripostes de boss : sons prêtés en attendant les leurs (production, notes du lot boss).",
+	"events": {
+		"bos_contremaitre_windup_purge": {
+			"volume_db": -6.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"porte_grincement_1.wav"
+			]
+		},
+		"bos_contremaitre_attack_purge": {
+			"volume_db": -6.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"porte_coup_1.wav"
+			]
+		},
+		"bos_contremaitre_windup_exhaust": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_contremaitre_windup_chain_1.wav"
+			]
+		},
+		"bos_contremaitre_attack_exhaust": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_contremaitre_attack_furnace_1.wav"
+			]
+		},
+		"bos_mere_crachat_windup_pustules": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_mere_crachat_windup_gulp_1.wav"
+			]
+		},
+		"bos_mere_crachat_attack_pustules": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_mere_crachat_attack_brood_1.wav"
+			]
+		},
+		"bos_mere_crachat_windup_glands": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_mere_crachat_windup_brood_1.wav"
+			]
+		},
+		"bos_mere_crachat_attack_glands": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_mere_crachat_attack_mortar_1.wav"
+			]
+		},
+		"bos_mere_crachat_windup_pounce": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_mere_crachat_windup_mortar_1.wav"
+			]
+		},
+		"bos_mere_crachat_attack_pounce": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_mere_crachat_step_1.wav"
+			]
+		},
+		"bos_grand_recycleur_windup_scrap": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_grand_recycleur_windup_meltdown_1.wav"
+			]
+		},
+		"bos_grand_recycleur_attack_scrap": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_grand_recycleur_attack_cubes_1.wav"
+			]
+		},
+		"bos_grand_recycleur_windup_rebuild": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_grand_recycleur_windup_magnet_1.wav"
+			]
+		},
+		"bos_grand_recycleur_attack_rebuild": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_grand_recycleur_attack_claws_1.wav"
+			]
+		},
+		"bos_astrarique_windup_perigee": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_astrarique_windup_orbits_1.wav"
+			]
+		},
+		"bos_astrarique_attack_perigee": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_astrarique_attack_dial_1.wav"
+			]
+		},
+		"bos_astrarique_windup_dark_side": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_astrarique_windup_alignment_1.wav"
+			]
+		},
+		"bos_astrarique_attack_dark_side": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_astrarique_attack_alignment_1.wav"
+			]
+		},
+		"bos_astrarique_strike_perigee": {
+			"volume_db": -9.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_astrarique_attack_dial_1.wav"
+			]
+		},
+		"bos_astrarique_strike_dark_side": {
+			"volume_db": -6.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_astrarique_attack_alignment_1.wav"
+			]
+		},
+		"bos_astrarique_echo": {
+			"volume_db": -7.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_astrarique_windup_pendulum_1.wav"
+			]
+		},
+		"bos_astrarique_parallax": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_astrarique_stunned_1.wav"
+			]
+		}
+	}
+}

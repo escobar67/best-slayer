@@ -1363,6 +1363,41 @@ void UBSModelPresenter::TickEnemyAnimator(ABSEnemyBase* Enemy, float Dt)
 	SkMesh->SetRelativeLocationAndRotation(MeshBaseLocation + CorpseOffsetCm + Offset, Rotation);
 }
 
+void UBSModelPresenter::PoseBossGesture(const ABSBossBase* Boss)
+{
+	UBSClipAnimInstance* Instance = Anim();
+	const TArray<FBSBossTurn>& Turns = BossAnimator->GetTurns();
+	const USkeletalMeshComponent* SkMesh = Boss->GetMesh();
+	if (!Instance || !SkMesh || (Turns.Num() == 0 && !bGesturePosed))
+	{
+		return;
+	}
+	bGesturePosed = Turns.Num() > 0;
+	TArray<FBSBoneSpin> Posed;
+	for (const FBSBossTurn& Turn : Turns)
+	{
+		// Le nom de l'os, avec ou sans le préfixe du squelette humain (l'import remplace « : » par « _ »)
+		FName Bone = Turn.Bone;
+		for (const TCHAR* Prefix : {TEXT("mixamorig_"), TEXT("mixamorig:")})
+		{
+			if (SkMesh->GetBoneIndex(Bone) == INDEX_NONE) { Bone = FName(*(FString(Prefix) + Turn.Bone.ToString())); }
+		}
+		const double Deg = Turn.Deg.Size();
+		if (SkMesh->GetBoneIndex(Bone) == INDEX_NONE || Deg < 0.01)
+		{
+			continue;
+		}
+		// Axe du corps du boss ramené dans le repère de l'os
+		const FVector World = (Boss->GetActorRightVector() * Turn.Deg.X + Boss->GetActorForwardVector() * Turn.Deg.Y + Boss->GetActorUpVector() * Turn.Deg.Z) / Deg;
+		FBSBoneSpin Spin;
+		Spin.Bone = Bone;
+		Spin.Axis = SkMesh->GetSocketTransform(Bone).GetRotation().UnrotateVector(World).GetSafeNormal();
+		Spin.Angle = static_cast<float>(FMath::DegreesToRadians(Deg));
+		Posed.Add(Spin);
+	}
+	Instance->SetTurns(Posed);
+}
+
 void UBSModelPresenter::TickBossAnimator(ABSBossBase* Boss, float Dt)
 {
 	const int32 State = static_cast<int32>(Boss->GetBossState());
@@ -1407,7 +1442,7 @@ void UBSModelPresenter::TickBossAnimator(ABSBossBase* Boss, float Dt)
 		{
 			const float Length = ResolveClip(Cmd.Clip).Length;
 			bSoundClipLoop = Cmd.bLoop;
-			SoundClipLeftS = FMath::Max(Length - Cmd.Start, 0.f) / FMath::Max(Cmd.Rate, 0.01f);
+			SoundClipLeftS = FMath::Max(Cmd.Rate < 0.f ? Cmd.Start : Length - Cmd.Start, 0.f) / FMath::Max(FMath::Abs(Cmd.Rate), 0.01f);
 		}
 	};
 	for (const FBSClipCommand& Command : BossAnimator->ConsumeCommands())
@@ -1422,6 +1457,10 @@ void UBSModelPresenter::TickBossAnimator(ABSBossBase* Boss, float Dt)
 	for (const FBSClipCommand& Queued : BossAnimator->ConsumeCommands())
 	{
 		Apply(Queued);
+	}
+	if (!bBossSoundOnly)
+	{
+		PoseBossGesture(Boss);
 	}
 	// Signaux pour le son (bos_<id>_<clip>, pas ; `boss_model.gd > _play`, `_steps`), joués à la position du boss
 	for (const FBSBossAnimCue& Cue : BossAnimator->ConsumeCues())

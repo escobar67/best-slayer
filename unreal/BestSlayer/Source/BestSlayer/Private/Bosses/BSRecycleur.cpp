@@ -5,6 +5,7 @@
 
 #include "Bosses/BSRecycleur.h"
 
+#include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Bosses/BSRecycleurProps.h"
 #include "Components/CapsuleComponent.h"
@@ -349,6 +350,28 @@ void ABSGrandRecycleur::BossTick(float Dt)
 	}
 	TickGrinders(Dt);
 	TickAdds(Dt);
+}
+
+float ABSGrandRecycleur::OnRiposteDone(FName AttackId)
+{
+	// Il a craché sa ferraille : la carcasse bée, le cœur est à nu le temps qu'il la rappelle.
+	const float Exposed = OptionalNumber(AttackId, TEXT("exposed"), 0.f);
+	if (Exposed <= 0.f)
+	{
+		return -1.f;
+	}
+	ExposedLeft = Exposed;
+	ForcedClip = Vent;
+	ForcedClipTime = Exposed;
+	BP_OnVent(Exposed);
+	return Exposed;
+}
+
+void ABSGrandRecycleur::OnPincer()
+{
+	// Tenaille (coop) : tiré de deux côtés à la fois, son assemblage se disloque
+	UBSAudioSubsystem::Cue(this, TEXT("grand_recycleur.pincer"), GetActorLocation(), BossId.ToString(), true);
+	AddStaggerAmount(Boss.GetNumber(TEXT("pincer.stagger"), 0.f));
 }
 
 void ABSGrandRecycleur::OnPhaseEntered(int32 NewPhase)

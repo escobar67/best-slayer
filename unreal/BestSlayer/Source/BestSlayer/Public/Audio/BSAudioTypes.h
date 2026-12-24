@@ -47,6 +47,8 @@ struct BESTSLAYER_API FBSSoundEventDef
 	bool bLoop = true;
 	/** Prise sous licence du dossier local seulement (`local_only`) : jamais livrée. */
 	bool bLocalOnly = false;
+	/** Bouche (`mouth`, propre à Unreal) : deux sons de la même bouche ne se superposent pas ; "" = aucune. */
+	FString Mouth;
 };
 
 /** Table « clé → texte » (combat_events, enemy_telegraphs, boss_vocals…). */
@@ -206,6 +208,134 @@ struct BESTSLAYER_API FBSMasterDynamics
 	float LimiterReleaseMs = 100.f;
 };
 
+// --- Propre à Unreal (`audio_cues.json > audio_overlay`) : sans ces clés, rien ne change ------------------------------------
+
+/** Voix sans mots des héros (`voices`). */
+struct BESTSLAYER_API FBSHeroVoiceRules
+{
+	bool bOn = false;
+	/** Au-delà de ChainS sans frapper, l'enchaînement est fini ; un souffle ne vient que sur un coup enchaîné. */
+	float ChainS = 1.3f;
+	/** Écart entre deux souffles (s), tiré entre les deux : 10 à 15 par minute de combat, jamais en cadence. */
+	float EffortMinS = 3.2f;
+	float EffortMaxS = 6.4f;
+};
+
+/** Compétence prête (`ready`) : ce qui mérite d'être dit. */
+struct BESTSLAYER_API FBSReadyRules
+{
+	/** Une recharge plus courte ne s'annonce pas (s). */
+	float MinS = 0.f;
+	/** Dernier coup plus récent que ça : le joueur enchaîne, on le dit plus bas (s). */
+	float QuietS = 0.f;
+	/** Dite à pleine voix il y a moins que ça : on le redit plus bas (s). */
+	float GapS = 0.f;
+	/** Ce que « plus bas » veut dire (dB). */
+	float SoftDb = -8.f;
+};
+
+/** Musique étouffée quand la vie est basse (`low_life_filter`) ; Hz 0 : éteint. */
+struct BESTSLAYER_API FBSLowLifeFilter
+{
+	float Hz = 0.f;
+	/** Durée de la descente, et de la remontée (s). */
+	float RampS = 0.5f;
+};
+
+/** Taille d'un coup reçu, en part de la vie (`hurt_levels`). */
+struct BESTSLAYER_API FBSHurtLevels
+{
+	bool bOn = false;
+	float Light = 0.07f;
+	float Heavy = 0.2f;
+};
+
+/** Raté de peu (`near_miss`) : frappe esquivée à moins de Reach[type], tir qui passe à moins de ShotM. */
+struct BESTSLAYER_API FBSNearMissRules
+{
+	bool bOn = false;
+	/** Une frappe partie de plus loin ne me vise pas (m). */
+	float StartM = 11.f;
+	/** Délai laissé au coup pour toucher, une fois la frappe finie (s). */
+	float WindowS = 0.1f;
+	float ShotM = 1.6f;
+	/** Type d'ennemi → au plus près, de centre à centre, sa frappe est « ratée de peu » (m) ; absent : jamais. */
+	FBSFloatTable Reach;
+};
+
+/** Musique qui s'écarte devant les coups (`music_push`) : creux (dB) par priorité ou par événement, et son enveloppe. */
+struct BESTSLAYER_API FBSMusicPushRules
+{
+	bool bOn = false;
+	float P1Db = -6.f;
+	float P2Db = -4.f;
+	float AttackMs = 30.f;
+	float HoldMs = 120.f;
+	float ReleaseMs = 240.f;
+	/** Creux que les combats peuvent coûter à la musique (dB·s, oubliés en BudgetS secondes) ; 0 : sans limite. */
+	float BudgetDbS = 0.f;
+	float BudgetS = 4.f;
+	FBSFloatTable Events;
+};
+
+/** Qui marche et comment (`bodies > walkers`). */
+struct BESTSLAYER_API FBSWalkerDef
+{
+	FString Id;
+	/** `pas_<sol>_<Weight>` ; vide : aucun pas (Sévère flotte), la tenue seule suit la distance. */
+	FString Weight;
+	/** Distance entre deux pas quand l'animation ne donne pas les pieds (m). */
+	float StrideM = 1.9f;
+	FString Gear;
+	FString Rustle;
+	FString Jump;
+	FString Land;
+	FString LandHard;
+};
+
+/** Corps qui s'entendent (`bodies`). */
+struct BESTSLAYER_API FBSBodyRules
+{
+	bool bOn = false;
+	/** Vitesse de chute (m/s) d'une réception lourde ; vitesse à plat au-delà de laquelle on glisse (dash) sans poser le pied. */
+	float HardLandMs = 11.f;
+	float DashMs = 13.f;
+	/** Carte → matière du sol. */
+	FBSStringTable Floors;
+	TArray<FBSWalkerDef> Walkers;
+
+	/** Marcheur Id ; nullptr s'il ne s'entend pas. */
+	const FBSWalkerDef* Find(const FString& Id) const;
+};
+
+/** Un point sonore d'un lieu (`places > maps > <carte>`). */
+struct BESTSLAYER_API FBSPlacePoint
+{
+	FString Event;
+	/** Repère des fiches d'arène (x, hauteur, z en m depuis le centre). */
+	FVector At = FVector::ZeroVector;
+	/** Événement rare entre MinS et MaxS secondes ; 0 : boucle qui tient sa place. */
+	float MinS = 0.f;
+	float MaxS = 0.f;
+
+	bool IsRare() const { return MaxS > 0.f; }
+};
+
+/** Points sonores des lieux (`places`), et fond qui remonte quand le combat se tait. */
+struct BESTSLAYER_API FBSPlaces
+{
+	float CalmLiftDb = 0.f;
+	float CalmMusicDb = 0.f;
+	float LiftS = 2.5f;
+	/** Le plus que la distance retire à un son de lieu (dB) : une cloche à 70 m s'entend encore. */
+	float FloorDb = -80.f;
+	TArray<FString> Maps;
+	TArray<TArray<FBSPlacePoint>> Points;
+
+	/** Points de la carte ; nullptr si elle n'en a pas. */
+	const TArray<FBSPlacePoint>* Find(const FString& MapId) const;
+};
+
 /** Réglages des sons (`audio.json`, défauts = ceux de `audio_service.gd` quand une clé manque). */
 struct BESTSLAYER_API FBSAudioConfig
 {
@@ -244,6 +374,16 @@ struct BESTSLAYER_API FBSAudioConfig
 	/** Présence continue de chaque boss (`boss_soundscape`). */
 	TArray<FBSBossPresence> Presence;
 	FBSMasterDynamics Master;
+	/** Frappe de chaque type d'ennemi (`enemy_strikes`) ; "" : son déjà joué par l'ennemi ; « * » : tout type absent. */
+	FBSStringTable EnemyStrikes;
+	FBSHeroVoiceRules HeroVoices;
+	FBSReadyRules Ready;
+	FBSLowLifeFilter LowLife;
+	FBSHurtLevels Hurt;
+	FBSNearMissRules NearMiss;
+	FBSMusicPushRules MusicPush;
+	FBSBodyRules Bodies;
+	FBSPlaces Places;
 
 	/** Présence d'un boss ; nullptr s'il n'en a pas. */
 	const FBSBossPresence* FindPresence(const FString& BossId) const;

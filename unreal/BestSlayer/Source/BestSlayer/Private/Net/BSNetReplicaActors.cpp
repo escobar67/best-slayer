@@ -158,7 +158,7 @@ struct FBSNetFoeRun
 		{
 			Foe.BeepLeft = FBSPetardBrain::BeepInterval(Share);
 			++Foe.Beeps;
-			UBSAudioSubsystem::Cue(&Foe, TEXT("enemy.fuse_tick"), Foe.GetActorLocation(), Foe.EnemyId.ToString());
+			UBSAudioSubsystem::Cue(&Foe, FBSAudioRules::FuseCue(Share), Foe.GetActorLocation(), Foe.EnemyId.ToString());
 		}
 	}
 
