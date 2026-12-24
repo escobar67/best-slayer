@@ -163,6 +163,7 @@ for n in nodes:
         known.setdefault(n.owner.get_name(), set()).add(n.props["parameter_name"])
 WHERE = {"BSAaaZoneDecal.cpp": {"Material": "M_DangerZone"},
          "BSAaaHeroLook.cpp": {"LensMaterial": "M_AaaHeroOutline", "AuraMaterial": "M_AaaAura", "Skin": "M_AaaFade"},
+         "../PvP/BSPvpTeamOutline.cpp": {"LensMaterial": "M_AaaTeamOutline"},
          "BSAaaWorldHits.cpp": {"Mid": "M_AaaHitRim"},
          "BSAaaWorld.cpp": {"PunchMaterial": "M_AaaPunch", "BeamMaterials[I]": "M_AaaBeam", "Mid": ("M_AaaFlipAdd", "M_AaaFlipMix", "M_AaaBeam")}}
 checked = 0

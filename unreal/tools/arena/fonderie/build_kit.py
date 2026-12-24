@@ -927,15 +927,15 @@ def vapeur(k):
 
 @module("conduite", moss=0.3)
 def conduite(k):
-    """Grosse conduite qui descend du chemin de ronde contre un pilier et plonge dans l'arcade (référence, à gauche). x = 0 : axe du pilier."""
+    """Grosse conduite qui descend du chemin de ronde contre un pilier et file vers le fond le long du pilier (référence, à gauche). x = 0 : axe du pilier."""
     for s, r, m in ((1, 0.24, "Rouille"),):
         x = s * 1.05
-        k.pipe(m, [(x, TOP + 0.9, 1.9), (x, TOP + 0.9, 0.12), (x, 2.0, 0.12), (x, 2.0, 1.2), (x + s * 1.1, 2.0, 3.2)], r, 20, collar=r * 1.4)
+        k.pipe(m, [(x, TOP + 0.9, 1.9), (x, TOP + 0.9, 0.12), (x, 2.4, 0.12), (x, 2.4, 3.4)], r, 20, collar=r * 1.4)
         for yy in (4.2, 7.2, 10.2):
             k.lathe(m, (x, yy, 0.12), (0, 1, 0), [(r + 0.05, 0), (r + 0.05, 0.16)], 20, 0.012)
             k.box(m, (x, yy + 0.08, 0.42), (0.34, 0.12, 0.36), 0.015)
             k.bolt(m, (x - 0.1, yy + 0.08, 0.12 - r - 0.05), (0, 0, -1), 0.035)
-    k.pipe("Cuivre", [(-1.0, TOP - 0.9, 0.42), (-1.0, 3.2, 0.42), (-1.0, 3.2, 1.6), (-2.0, 3.2, 3.4)], 0.09, 12)
+    k.pipe("Cuivre", [(-1.0, TOP - 0.9, 0.42), (-1.0, 3.2, 0.42), (-1.0, 3.2, 3.4)], 0.09, 12)
     wheel_valve(k, (-1.0, 3.9, 0.12), (0, 0, -1), 0.2)
     k.box("Rouille", (-1.0, 3.9, 0.42), (0.26, 0.34, 0.26), 0.03)
 
@@ -1365,19 +1365,19 @@ def engrenages(k):
     k.cyl("Rouille", (-2.05, y + 0.84, -1.3), (1.8, y + 0.84, -1.3), 0.03, 8)
 
 
-@module("effondrement", moss=1.0, moss_top=2.2)
+@module("effondrement", moss=0.12, moss_top=1.0)
 def effondrement(k):
     """Pièce unique : voûte effondrée sur une machine, blocs, fers tordus, chaînes et conduite rompue (reste derrière le muret)."""
     rng = k.rng
     def heap(x, z):
         return max(0.0, 3.1 * (1 - (abs(x - 0.5) / 3.1) ** 1.6)) * (0.45 + 0.55 * min(max((z + 1.5) / 2.2, 0), 1))
-    for i in range(120):
+    for i in range(230):
         x, z = rng.uniform(-2.6, 2.6), rng.uniform(-1.35, 1.5)
         h = heap(x, z)
         s = rng.uniform(0.3, 0.85) if i < 46 else rng.uniform(0.14, 0.32)
         yy = h * rng.uniform(0.55, 1.0) if i < 46 else h
         k.box("PierreSale" if i % 3 == 0 else "PierreSombre", (x, max(yy, s * 0.3), z), (s * 1.35, s * 0.72, s * 0.8), 0.05, (rng.uniform(-32, 32), rng.uniform(0, 180), rng.uniform(-28, 28)), jitter=0.05)
-    k.hull("PierreSombre", [V(x, 0, z) for x, z in ((-2.7, -1.2), (2.7, -1.2), (2.7, 1.6), (-2.7, 1.6))], [V(x, 1.5, z) for x, z in ((-0.9, 0.2), (1.9, 0.2), (1.9, 1.4), (-0.9, 1.4))], 0.1)
+    k.hull("PierreSombre", [V(x, 0, z) for x, z in ((-2.7, -1.2), (2.7, -1.2), (2.7, 1.6), (-2.7, 1.6))], [V(x, 1.05, z) for x, z in ((-0.9, 0.2), (1.9, 0.2), (1.9, 1.4), (-0.9, 1.4))], 0.1)
     # claveaux encore soudés en arc couché, fers tordus
     for i in range(5):
         a = 0.25 + i * 0.24
@@ -1416,6 +1416,340 @@ def herse(k):
     k.box("Acier", (0, low + 0.7, z - 0.09), (1.5, 1.0, 0.05), 0.02)
     k.rivets("Rouille", (-0.66, low + 0.28, z - 0.12), (0.66, low + 0.28, z - 0.12), (0, 0, -1), 0.16, 0.022)
     k.rivets("Rouille", (-0.66, low + 1.1, z - 0.12), (0.66, low + 1.1, z - 0.12), (0, 0, -1), 0.16, 0.022)
+
+
+# =====================================================================================================================
+# Repères des quatre murs : portail de forge (nord), brèche (ouest), grue (est)
+# =====================================================================================================================
+SUN_Y, SUN_R = 6.15, 2.2
+
+
+def leaf(k, s):
+    """Ferrures d'un battant de la porte du boss : demi-soleil de fer, moitié roue dentée, moitié foyer. Les rayons sont des fentes
+    où l'on voit rougir la forge. x = 0 : joint de la porte ; z = 0 : plan des battants ; attaché au battant, il suit ses mouvements."""
+    z = -0.66
+    n = 14
+    def at(r, a):
+        return s * (0.05 + r * math.sin(a)), SUN_Y + r * math.cos(a)
+    def sector(mat, r0, r1, a0, a1, zf, zb, bevel=0.02):
+        q = [at(r0, a0), at(r1, a0), at(r1, a1), at(r0, a1)]
+        k.hull(mat, [V(x, y, zf) for x, y in q], [V(x, y, zb) for x, y in q], bevel)
+    for i in range(n):
+        a0, a1 = math.pi * i / n, math.pi * (i + 1) / n
+        sector("Fonte", SUN_R - 0.36, SUN_R, a0 + 0.004, a1 - 0.004, z, z + 0.34, 0.03)
+        sector("Acier", SUN_R - 0.27, SUN_R - 0.09, a0, a1, z - 0.05, z + 0.02, 0.012)
+        x, y = at(SUN_R - 0.18, (a0 + a1) / 2)
+        k.bolt("Rouille", (x, y, z - 0.05), (0, 0, -1), 0.055)
+        sector("Lueur", 0.9, SUN_R - 0.5, a0, a1, z + 0.3, z + 0.33, 0.0)
+        sector("Fonte", SUN_R - 0.62, SUN_R - 0.3, a0, a1, z + 0.12, z + 0.34, 0.02)   # lèvre intérieure
+    # barreaux : entre deux fentes, larges vers la couronne
+    for i in range(n // 2 + 1):
+        a = math.pi * i / (n // 2)
+        w0 = w1 = 0.135
+        if i in (0, n // 2):
+            sector("Fonte", 0.6, SUN_R - 0.3, max(a - w1, 0.0), min(a + w1, math.pi), z + 0.02, z + 0.26, 0.02)
+        else:
+            sector("Fonte", 0.6, SUN_R - 0.3, a - w1, a + w0, z + 0.02, z + 0.26, 0.02)
+    # moyeu : demi-enclume sur demi-disque
+    for i in range(7):
+        sector("Acier", 0.0 if i else 0.0, 0.74, math.pi * i / 7, math.pi * (i + 1) / 7, z - 0.1, z + 0.26, 0.0)
+    for i in range(7):
+        sector("Fonte", 0.6, 0.98, math.pi * i / 7, math.pi * (i + 1) / 7, z - 0.16, z + 0.1, 0.02)
+    # dards : six pênes forgés, de la couronne vers le cadre
+    for i in range(7):
+        a = math.pi * (i + 0.5) / 7
+        far = {0: 3.0, 1: 3.05, 2: 3.0, 3: 2.95, 4: 3.0, 5: 3.25, 6: 3.6}[i]
+        (xa, ya), (xb, yb) = at(SUN_R - 0.05, a), at(far, a)
+        if abs(xb) > W - 0.12:
+            t = (W - 0.12 - abs(xa)) / max(abs(xb) - abs(xa), 1e-3)
+            xb, yb = xa + (xb - xa) * t, ya + (yb - ya) * t
+        p, q = V(xa, ya, z + 0.12), V(xb, yb, z + 0.12)
+        d = (q - p).normalized()
+        side = V(0, 0, 1).cross(d).normalized()
+        dz = V(0, 0, 0.09)
+        k.hull("Acier", [p + side * 0.2 - dz, p - side * 0.2 - dz, p - side * 0.2 + dz, p + side * 0.2 + dz],
+               [q + side * 0.05 - dz * 0.4, q - side * 0.05 - dz * 0.4, q - side * 0.05 + dz * 0.4, q + side * 0.05 + dz * 0.4], 0.02)
+    # plaque de bas de porte et cornière du joint, rivetées
+    x0, x1 = s * 0.12, s * (W - 0.16)
+    k.box("Fonte", ((x0 + x1) / 2, 1.0, z + 0.2), (abs(x1 - x0), 1.5, 0.1), 0.02)
+    for yy in (0.36, 1.0, 1.64):
+        k.box("Acier", ((x0 + x1) / 2, yy, z + 0.12), (abs(x1 - x0), 0.16, 0.1), 0.02)
+        k.rivets("Rouille", (min(x0, x1) + 0.12, yy, z + 0.07), (max(x0, x1) - 0.12, yy, z + 0.07), (0, 0, -1), 0.3, 0.035)
+    for a, b in ((0.25, SUN_Y - SUN_R - 0.05), (SUN_Y + SUN_R + 0.05, 10.0)):
+        k.box("Acier", (s * 0.14, (a + b) / 2, z + 0.24), (0.16, b - a, 0.12), 0.015)
+        k.box("Lueur", (s * 0.03, (a + b) / 2, z + 0.34), (0.03, b - a, 0.03), 0.0)   # la forge brûle derrière : joint incandescent
+
+
+@module("vantail_g", ground=False)
+def vantail_g(k):
+    leaf(k, 1)
+
+
+@module("vantail_d", ground=False)
+def vantail_d(k):
+    leaf(k, -1)
+
+
+@module("portail", moss=0.5, moss_top=2.0, cut=0.8)
+def portail(k):
+    """Gâble du portail de forge, au-dessus de la crête : grande roue de fer découpée sur le ciel, archivolte de fer cloutée."""
+    # archivolte : bande de fer et pointes le long de l'ogive
+    n = 18
+    for i in range(n):
+        ta, tb = -1 + 2 * i / n, -1 + 2 * (i + 1) / n
+        q = [arch(ta, 0.1), arch(tb, 0.1), arch(tb, 0.44), arch(ta, 0.44)]
+        k.hull("Fonte", [V(x, y, FACE - 0.34) for x, y in q], [V(x, y, FACE - 0.1) for x, y in q], 0.02)
+        x, y = arch((ta + tb) / 2, 0.27)
+        k.lathe("Acier", (x, y, FACE - 0.33), (0, 0, -1), [(0.12, 0), (0.12, 0.04), (0.02, 0.2)], 4)
+    # gâble : rampants de pierre à crochets, oculus portant une roue dentée
+    z0, z1 = FACE + 0.1, FACE + 1.1
+    base, tip, half = TOP + 0.25, TOP + 7.3, 4.1
+    for s in (-1, 1):
+        m = 11
+        for i in range(m):
+            t0, t1 = i / m, (i + 1) / m
+            xa, xb = s * half * (1 - t0), s * half * (1 - t1)
+            ya, yb = base + (tip - base) * t0, base + (tip - base) * t1
+            q = [(xa, ya), (xb, yb), (xb - s * 0.62 if i < m - 1 else 0.0, yb - (0.0 if i < m - 1 else 0.8)), (xa - s * 0.62, ya)]
+            j = k.rng.uniform(-0.015, 0.015)
+            k.hull("PierreTaille", [V(x, y, z0 + j) for x, y in q], [V(x, y, z1 + j) for x, y in q], 0.035)
+            if 0 < i < m:
+                k.box("PierreTaille", (xa + s * 0.12, ya + 0.12, (z0 + z1) / 2), (0.34, 0.3, 0.36), 0.06, (0, 45, s * 40), jitter=0.02)
+        # tourillon de rive, coiffé de fer
+        x = s * (half + 0.15)
+        k.box("PierreTaille", (x, base + 1.3, (z0 + z1) / 2), (0.95, 2.6, 1.15), 0.05)
+        k.box("PierreTaille", (x, base + 2.7, (z0 + z1) / 2), (1.2, 0.22, 1.4), 0.04)
+        k.hull("Rouille", [V(x + a * 0.5, base + 2.8, (z0 + z1) / 2 + b * 0.58) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))],
+               [V(x + a * 0.04, base + 5.4, (z0 + z1) / 2 + b * 0.04) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 0.02)
+    k.box("PierreTaille", (0, base + 0.22, (z0 + z1) / 2), (2 * half - 0.4, 0.5, 1.1), 0.05)
+    gear(k, (0, base + 2.62, (z0 + z1) / 2), 1.72, 20, 0.4, 8)
+    for a, b in (((-2.6, base + 0.5), (-1.45, base + 1.7)), ((2.6, base + 0.5), (1.45, base + 1.7)), ((0, base + 4.35), (0, base + 5.9)), ((0, base + 0.4), (0, base + 0.95))):
+        k.beam("Rouille", (*a, (z0 + z1) / 2), (*b, (z0 + z1) / 2), 0.2, 0.24, 0.02, (0, 0, 1))
+    k.lathe("Rouille", (0, tip - 0.25, (z0 + z1) / 2), (0, 1, 0), [(0.2, 0), (0.24, 0.12), (0.1, 0.3), (0.07, 1.3), (0.17, 1.4), (0.02, 1.95)], 10)
+
+
+def breach(k, s):
+    """Travée effondrée : l'arc et la crête s'arrêtent net, l'arrachement descend vers le pilier brisé (côté +s)."""
+    def edge(y):   # abscisse de l'arrachement, du pilier intact (-H) vers la brèche
+        return -2.5 + (TOP - y) * 0.62
+    rows = 12
+    hh = (TOP - 0.02 - SPRING) / rows
+    for r in range(rows):
+        y = SPRING + hh * (r + 0.5)
+        inner = 0.0
+        for q in range(41):
+            ax, ay = arch(-1 + q / 40)
+            if ay <= y + hh * 0.5:
+                inner = ax
+        stop = min(inner - 0.02, edge(y)) + k.rng.uniform(-0.12, 0.2)
+        x = -H
+        while x < stop - 0.12:
+            w = min(k.rng.uniform(0.62, 1.0), stop - x)
+            last = x + w > stop - 0.15
+            for zz in (0, 1):
+                k.box("PierreTaille" if zz == 0 else "PierreSombre", (s * (x + w / 2), y, FACE + 0.45 + 0.9 * zz), (w - 0.014, hh - 0.012, 0.888), 0.03 if not last else 0.09,
+                      (0, 0, s * k.rng.uniform(-3, 5)) if last else (0, 0, 0), jitter=0.006 if not last else 0.05)
+            x += w
+    voussoirs(k, FACE - 0.12, FACE + 0.35, 0.0, 0.58, 13, skip={(s, i) for i in range(13)} | {(-s, i) for i in range(8, 13)})
+    voussoirs(k, FACE + 0.36, BACK + 0.06, -0.16, 0.3, 11, skip={(s, i) for i in range(11)} | {(-s, i) for i in range(6, 11)})
+    # crête : ce qui tient encore
+    for i in range(2):
+        x = -H + BAY * (i + 0.5) / 8
+        k.box("PierreTaille", (s * x, TOP - 0.17, PIER_Z - 0.18), (BAY / 8 - 0.012, 0.34, PIER_DEPTH + 0.6), 0.045, (0, 0, s * -2.0 * i), jitter=0.02)
+    k.box("PierreTaille", (s * (-H + 0.72), TOP + 0.5, PIER_Z), (1.3, 0.98, PIER_DEPTH - 0.3), 0.07, (0, 4, s * -2), jitter=0.05)
+    # fers arrachés du tirant et une lisse tordue
+    k.pipe("Rouille", [(-s * W, SPRING - 0.28, PIER_Z), (-s * 1.7, SPRING - 0.4, PIER_Z), (-s * 0.9, SPRING - 1.5, PIER_Z - 0.2)], 0.045, 8, collar=0.0)
+    for y, l in ((8.7, 0.9), (10.1, 0.7), (11.2, 1.0)):
+        x = edge(y) if y > 9.4 else -2.0
+        k.pipe("Rouille", [(s * (x - 0.4), y, PIER_Z + 0.2), (s * (x + l * 0.6), y - 0.06, PIER_Z + 0.2), (s * (x + l), y - 0.5, PIER_Z + 0.1)], 0.028, 6, collar=0.0)
+
+
+@module("verriere", moss=0.9, moss_top=2.2, cut=0.7)
+def verriere(k):
+    """Repère du mur sud : arcade fermée par une verrière gothique (soubassement, meneaux, rose), carreaux crevés, clair de lune sale derrière."""
+    rng, z, sill = k.rng, PIER_Z + 0.2, 2.5
+    curve = [arch(-(1 - q / 60)) for q in range(61)]
+
+    def half(y):
+        return W if y <= SPRING else max([-x for x, yy in curve if yy >= y] or [0.0])
+    # soubassement appareillé, appui saillant
+    y = 0.0
+    for row in range(5):
+        x = -W - (0.35 if row % 2 else 0.0)
+        while x < W:
+            w = rng.uniform(0.85, 1.35)
+            a, b = max(x, -W), min(x + w, W)
+            if b - a > 0.12:
+                k.box("PierreSale" if rng.random() < 0.3 else "Pierre", ((a + b) / 2, y + 0.24, z + 0.1), (b - a - 0.015, 0.465, 0.7), 0.03, jitter=0.012)
+            x += w
+        y += 0.48
+    k.box("PierreTaille", (0, sill, z - 0.08), (2 * W, 0.2, 0.95), 0.05)
+    # carreaux au plomb : crevés et encrassés par plaques
+    cw, ch = 0.36, 0.46
+    for r in range(int((SPRING + KEY - sill) / ch)):
+        yy = sill + 0.1 + ch * (r + 0.5)
+        n = int(half(yy + ch * 0.5) / cw)
+        for i in range(-n, n):
+            # crasse et trous par plaques : au hasard, la verrière lisait comme un damier
+            u = 0.5 + 0.25 * math.sin(i * 0.55 + 1.3) + 0.25 * math.sin(yy * 1.7 + i * 0.35) + rng.uniform(-0.07, 0.07)
+            if u > 0.17:
+                k.box("VitreSale" if u < 0.55 else "Vitre", ((i + 0.5) * cw, yy, z + 0.12), (cw - 0.035, ch - 0.035, 0.02), 0.0, (rng.uniform(-3, 3), rng.uniform(-3, 3), 0))
+    k.box("Vide", (0, (sill + SPRING) / 2, z + 0.9), (2 * W, SPRING - sill, 0.04), 0.0)
+    # meneaux et arcs brisés de pierre : quatre lancettes, deux arcs, une rose
+    rose_y, rose_r = SPRING + KEY * 0.50, 0.92
+    spring = SPRING - 0.75
+    for x in (-W / 2, 0.0, W / 2):
+        k.box("PierreTaille", (x, (sill + spring) / 2, z), (0.26 if x == 0 else 0.18, spring - sill, 0.42), 0.05)
+
+    def ogive(cx, w, y0, s, mat="PierreTaille"):
+        rad = w * 1.15
+        a1 = math.acos((rad - w) / rad)
+        for m in (-1, 1):
+            pts = [(cx + m * ((rad - w) - rad * math.cos(a1 * q / 7)), y0 + rad * math.sin(a1 * q / 7)) for q in range(8)]
+            for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
+                k.beam(mat, (xa, ya, z), (xb, yb, z), s, 0.38, 0.02, (0, 0, 1))
+    for cx in (-W / 2, W / 2):
+        ogive(cx, W / 2 - 0.02, spring, 0.24)
+        for m in (-1, 1):
+            ogive(cx + m * W / 4, W / 4, spring - 0.5, 0.13)
+    n = 20
+    for rr, s in ((rose_r, 0.22), (0.3, 0.13)):
+        for i in range(n):
+            a, b = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
+            k.beam("PierreTaille", (rr * math.cos(a), rose_y + rr * math.sin(a), z), (rr * math.cos(b), rose_y + rr * math.sin(b), z), s, 0.4, 0.02, (0, 0, 1))
+    for i in range(8):
+        a = math.pi * (i + 0.5) / 4
+        k.beam("PierreTaille", (0.3 * math.cos(a), rose_y + 0.3 * math.sin(a), z), (rose_r * math.cos(a), rose_y + rose_r * math.sin(a), z), 0.1, 0.3, 0.02, (0, 0, 1))
+    # barlotières de fer
+    for yy in (3.7, 4.9):
+        k.box("Fonte", (0, yy, z + 0.02), (2 * W, 0.06, 0.08), 0.0)
+
+
+@module("breche_g", moss=0.9, moss_top=1.6, cut=0.8)
+def breche_g(k):
+    breach(k, 1)
+
+
+@module("breche_d", moss=0.9, moss_top=1.6, cut=0.8)
+def breche_d(k):
+    breach(k, -1)
+
+
+@module("pilier_brise", moss=0.9, moss_top=2.4, cut=0.7)
+def pilier_brise(k):
+    """Pilier du milieu de la brèche : rompu à mi-hauteur, son pilastre de fer plié vers la cour voisine (z ≥ 0)."""
+    k.box("PierreTaille", (0, 0.35, PIER_Z - 0.03), (PIER + 0.5, 0.7, PIER_DEPTH + 0.5), 0.05)
+    y, row = 0.7, 0
+    while y < 5.6:
+        h = k.rng.choice((0.52, 0.6, 0.68))
+        cut = (-0.18, 0.2)[row % 2]
+        tilt = max(0.0, y - 4.2) * 2.2
+        for a, b in ((-PIER / 2, cut), (cut, PIER / 2)):
+            if y > 4.7 and a < 0 and row % 2 == 0:
+                continue
+            k.box("PierreTaille", ((a + b) / 2 + tilt * 0.02, y + h / 2, PIER_Z), (b - a - 0.012, h - 0.012, PIER_DEPTH), 0.03 + 0.012 * tilt, (0, tilt, -tilt), jitter=0.007 + 0.008 * tilt)
+        y += h
+        row += 1
+    z = FACE - 0.16
+    for s in (-1, 1):
+        k.box("Rouille", (s * 0.56, 2.9, z), (0.17, 3.9, 0.05), 0.008)
+        k.beam("Rouille", (s * 0.56, 4.8, z), (s * 0.56 + 0.35, 6.6, z + 0.7), 0.17, 0.06, 0.008)
+        k.beam("Rouille", (s * 0.56 + 0.35, 6.6, z + 0.7), (s * 0.56 + 1.3, 7.7, z + 1.5), 0.17, 0.06, 0.008)
+        k.rivets("Rouille", (s * 0.56, 1.1, z - 0.025), (s * 0.56, 4.7, z - 0.025), (0, 0, -1), 0.24, 0.02)
+    for i in range(4):
+        a, b = 1.05 + i * 0.95, 2.0 + i * 0.95
+        k.beam("Rouille", (-0.5, a + 0.1, z + 0.02), (0.5, b - 0.1, z + 0.02), 0.03, 0.11, 0.006, (0, 0, 1))
+        k.beam("Rouille", (0.5, a + 0.1, z + 0.055), (-0.5, b - 0.1, z + 0.055), 0.03, 0.11, 0.006, (0, 0, 1))
+        k.box("Rouille", (0, a, z - 0.02), (1.3, 0.16, 0.06), 0.012)
+
+
+@module("fond_brise", moss=0.12, moss_top=1.2, cut=0.8)
+def fond_brise(k):
+    """Fond d'une travée de la brèche : mur du fond arasé en dents, baie crevée, gravats en pente ; plus de voûte."""
+    z = ALCOVE - 0.3
+    k.box("PierreTaille", (0, 0.06, (BACK + z) / 2 - 0.6), (BAY, 0.12, z - BACK + 2.2), 0.0)
+    n = 10
+    for i in range(n):
+        x = -H + BAY * (i + 0.5) / n
+        top = 4.3 + 1.9 * abs(math.sin(i * 1.9 + 0.6)) + k.rng.uniform(-0.3, 0.5)
+        y, r = 0.0, 0
+        while y < top:
+            h = k.rng.uniform(0.5, 0.68)
+            if not (3 <= i <= 5 and 2.4 < y < 9.0):   # trou de la baie
+                k.box("PierreSombre" if (i + r) % 3 else "PierreTaille", (x + 0.12 * (r % 2), y + h / 2, z + 0.3), (BAY / n * 1.02, h - 0.015, 0.8), 0.05,
+                      (0, 0, k.rng.uniform(-5, 5) if y + h > top else 0), jitter=0.02)
+            y += h
+            r += 1
+    rng = k.rng
+    def heap(x, zz):
+        return 2.9 * max(0.0, 1 - (abs(x) / 4.4) ** 2.2) * min(max((zz - 1.2) / 3.2, 0.12), 1.0)
+    for i in range(290):
+        x, zz = rng.uniform(-3.9, 3.9), rng.uniform(1.9, z - 0.1)
+        big = i < 60
+        s = rng.uniform(0.35, 0.95) if big else rng.uniform(0.14, 0.34)
+        h = heap(x, zz) * (rng.uniform(0.5, 1.0) if big else 1.0)
+        k.box("PierreSale" if i % 3 == 0 else "PierreSombre", (x, max(h, s * 0.3), zz), (s * 1.35, s * 0.72, s * 0.85), 0.05, (rng.uniform(-30, 30), rng.uniform(0, 180), rng.uniform(-26, 26)), jitter=0.05)
+    k.hull("PierreSombre", [V(x, 0, q) for x, q in ((-3.8, 2.4), (3.8, 2.4), (3.8, z), (-3.8, z))], [V(x, 1.3, q) for x, q in ((-2.2, 4.4), (2.2, 4.4), (2.2, z), (-2.2, z))], 0.1)
+    k.ibeam("Rouille", (-3.0, 0.7, 2.9), (1.4, 5.0, 5.0), 0.32, 0.28)
+    k.ibeam("Rouille", (3.3, 0.5, 3.4), (0.6, 3.6, 5.6), 0.26, 0.22)
+    k.pipe("Cuivre", [(-H + 0.1, 5.35, z - 0.55), (-2.4, 5.35, z - 0.55), (-1.5, 4.3, z - 0.9), (-1.2, 2.9, z - 1.1)], 0.3, 18, collar=0.4, collar_mat="Rouille")
+
+
+@module("grue", cut=1.6)
+def grue(k):
+    """Grue de coulée sur la crête : mât en treillis, flèche le long du mur, câbles, poche pendue. Silhouette du mur est (z = PIER_Z)."""
+    z, y0 = PIER_Z + 0.2, TOP - 0.1
+    def lattice(a, b, w0, w1, n, up, rail_w=0.13):
+        a, b = np.array(a, float), np.array(b, float)
+        d = (b - a) / np.linalg.norm(b - a)
+        u = np.array(up, float)
+        v = np.cross(d, u)
+        def node(i, su, sv):
+            t = i / n
+            w = w0 + (w1 - w0) * t
+            return a + (b - a) * t + (u * su + v * sv) * w / 2
+        c = ((-1, -1), (1, -1), (1, 1), (-1, 1))
+        for su, sv in c:
+            k.beam("Rouille", node(0, su, sv), node(n, su, sv), rail_w, rail_w, 0.01)
+        for i in range(n):
+            for (ua, va), (ub, vb) in zip(c, c[1:] + c[:1]):
+                p, q = (node(i, ua, va), node(i + 1, ub, vb)) if i % 2 else (node(i, ub, vb), node(i + 1, ua, va))
+                k.beam("Rouille", p, q, 0.07, 0.07, 0.0)
+                k.beam("Rouille", node(i + 1, ua, va), node(i + 1, ub, vb), 0.07, 0.07, 0.0)
+    k.box("Fonte", (0, y0 + 0.25, z), (2.6, 0.5, 1.7), 0.04)
+    for s in (-1, 1):
+        k.beam("Rouille", (s * 1.9, y0 + 0.2, z), (s * 0.35, y0 + 2.8, z), 0.2, 0.2, 0.015)
+        for zz in (-0.6, 0.6):
+            k.bolt("Rouille", (s * 1.05, y0 + 0.5, z + zz), (0, 1, 0), 0.08)
+    lattice((0, y0 + 0.5, z), (0, y0 + 4.0, z), 1.05, 0.95, 4, (1, 0, 0), 0.15)
+    top = y0 + 4.0
+    # cabine, contrepoids, flèche relevée
+    k.box("Tole", (-1.25, top + 0.55, z), (1.7, 1.5, 1.4), 0.04)
+    k.box("Rouille", (-1.25, top + 1.36, z), (1.95, 0.14, 1.65), 0.03)
+    k.box("Fenetre", (-1.25, top + 0.72, z - 0.71), (0.9, 0.5, 0.03), 0.0)
+    for x in (-1.25,):
+        k.beam("Acier", (x, top + 0.45, z - 0.73), (x, top + 1.0, z - 0.73), 0.05, 0.04, 0.0)
+    k.ibeam("Rouille", (-4.2, top + 0.1, z), (0.6, top + 0.1, z), 0.4, 0.4)
+    k.box("Fonte", (-3.9, top - 0.5, z), (1.2, 1.5, 1.3), 0.06)
+    tip = (9.4, top + 1.2, z)
+    lattice((0.3, top + 0.3, z), tip, 0.95, 0.4, 11, (0, 0, 1), 0.12)
+    apex = (0.0, top + 2.6, z)
+    for s in (-1, 1):
+        k.beam("Rouille", (s * 0.5, top, z), apex, 0.15, 0.15, 0.01)
+    k.cyl("Acier", apex, tip, 0.045, 6, 0.0)
+    k.cyl("Acier", apex, (-4.1, top + 0.3, z), 0.045, 6, 0.0)
+    k.cyl("Acier", apex, (4.9, top + 0.95, z), 0.035, 6, 0.0)
+    k.lathe("Fonte", (tip[0], tip[1], z - 0.12), (0, 0, 1), [(0.36, 0), (0.36, 0.05), (0.26, 0.09), (0.26, 0.15), (0.36, 0.19), (0.36, 0.24)], 18)
+    # poche de coulée au bout des câbles, au-dessus de la crête
+    px, py = tip[0], y0 + 2.0
+    for dx in (-0.09, 0.09):
+        k.cyl("Acier", (px + dx, tip[1], z), (px + dx, py + 2.3, z), 0.03, 6, 0.0)
+    k.box("Fonte", (px, py + 2.1, z), (0.5, 0.6, 0.3), 0.05)
+    for s in (-1, 1):
+        k.beam("Rouille", (px, py + 1.9, z), (px + s * 0.95, py + 1.0, z), 0.12, 0.12, 0.01)
+        k.beam("Rouille", (px + s * 0.95, py + 1.05, z), (px + s * 0.95, py - 0.1, z), 0.12, 0.16, 0.01)
+    k.lathe("Fonte", (px, py - 1.0, z), (0, 1, 0), [(0.5, 0), (0.72, 0.1), (0.86, 1.4), (0.94, 1.45), (0.94, 1.6), (0.8, 1.6), (0.7, 0.6)], 22, caps=False)
+    k.lathe("Rouille", (px, py - 0.3, z), (0, 1, 0), [(0.83, 0), (0.88, 0.03), (0.88, 0.2), (0.83, 0.23)], 22)
 
 
 @module("eboulis", moss=0.6, moss_top=0.4)

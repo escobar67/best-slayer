@@ -59,6 +59,10 @@ public:
 	static void Cue(const UObject* WorldContext, const FString& CueName, const FVector& At, const FString& Who = FString(),
 		bool bBoss = false, bool bHasPosition = true);
 
+	/** Réplique sonore d'un boss qui vient de partir (nom, place, boss) : la coop la redit aux invités. */
+	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnBossCue, const FString& /*CueName*/, const FVector& /*At*/, const FString& /*Who*/);
+	FOnBossCue OnBossCue;
+
 	/** Comme Cue, DelayS plus tard (temps du jeu : figé en pause). Ex. impacts du mortier égrenés (`sound_stagger_s`). */
 	static void CueAfter(const UObject* WorldContext, float DelayS, const FString& CueName, const FVector& At,
 		const FString& Who = FString(), bool bBoss = false);

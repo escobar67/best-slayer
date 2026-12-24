@@ -206,7 +206,7 @@ BS_TEST(FBSFonderieKitMachinesTest, "BestSlayer.Arena.Fonderie.MachinesAndDoor")
 	for (const FBSFonderiePlacement& P : Kit.Placements)
 	{
 		const FString Module(P.Module);
-		const bool bFrame = Module == TEXT("seuil") || Module.StartsWith(TEXT("travee")) || Module.StartsWith(TEXT("fond"));
+		const bool bFrame = Module == TEXT("seuil") || Module == TEXT("portail") || Module.StartsWith(TEXT("vantail")) || Module.StartsWith(TEXT("travee")) || Module.StartsWith(TEXT("fond"));
 		if (!bFrame && BSFonderieKitTest::Flat(P.Location, Sill) < 250.0)
 		{
 			BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("%s encombre la porte du boss"), *Module), false);
@@ -235,27 +235,58 @@ BS_TEST(FBSFonderieKitLightsTest, "BestSlayer.Arena.Fonderie.EveryLampHasALight"
 			}));
 		}
 	}
-	const int32 Machines = 4 * L.BayCount() - 2;   // sans la porte du boss ni le haut-fourneau
-	int32 Lit = 0, Dead = 0, Flames = 0, Forges = 0;
+	int32 Breach = 0;
+	for (int32 Side = 0; Side < 4; ++Side)
+	{
+		for (int32 Bay = 0; Bay < L.BayCount(); ++Bay) { Breach += FBSFonderieKit::IsBreach(L, Side, Bay) ? 1 : 0; }
+	}
+	BS_EQ("une seule brèche, de deux travées", Breach, 2);
+	int32 Lit = 0, Dead = 0, Flames = 0, Forges = 0, Windows = 0;
 	for (const FBSFonderiePlacement& P : Kit.Placements)
 	{
 		const FString Module(P.Module);
 		if (Module == TEXT("flamme")) { ++Flames; }
 		if (Module == TEXT("forge")) { ++Forges; }
+		if (Module == TEXT("verriere")) { ++Windows; }
 		if (Module == TEXT("lampe_eteinte")) { ++Dead; }
 		else if (Module.StartsWith(TEXT("lampe"))) { ++Lit; }
 	}
 	BS_EQ("une vasque par forge du jeu", Forges, 4 * L.ForgeX.Num());
 	BS_EQ("une lumière par flamme, aucune pour un feu couvert", Count[static_cast<int32>(EBSFonderieLight::Brazier)], Flames);
 	BS_TRUE("au moins la moitié des feux brûlent", Flames * 2 >= Forges && Flames < Forges);
+	BS_EQ("deux verrières au sud", Windows, 2);
+	const int32 Machines = 4 * L.BayCount() - 2 - Breach - Windows;   // sans la porte du boss, le haut-fourneau, la brèche ni les verrières
 	BS_EQ("une lampe par machine", Lit + Dead, Machines);
 	BS_EQ("une lumière par lampe allumée, aucune pour un tube mort", Count[static_cast<int32>(EBSFonderieLight::Alcove)], Lit);
 	BS_TRUE("quelques travées mortes, la plupart éclairées", Dead >= 3 && Dead * 2 < Lit);
-	BS_EQ("un appoint par machine, deux dans une travée morte, un sur la porte et un sur le haut-fourneau", Count[static_cast<int32>(EBSFonderieLight::BayFill)], Machines + Dead + 2);
+	BS_EQ("un appoint par machine, deux dans une travée morte, un par travée de la brèche ou verrière, un sur la porte et un sur le haut-fourneau", Count[static_cast<int32>(EBSFonderieLight::BayFill)], Machines + Dead + Breach + Windows + 2);
 	BS_EQ("une lueur de haut-fourneau", Count[static_cast<int32>(EBSFonderieLight::Focal)], 1);
 	BS_EQ("une lueur de porte", Count[static_cast<int32>(EBSFonderieLight::Door)], 1);
 	BS_TRUE("bande à l'ombre des murs éclairée", Count[static_cast<int32>(EBSFonderieLight::CourtFill)] >= 3);
 	BS_EQ("un seuil de porte", Count[static_cast<int32>(EBSFonderieLight::DoorSill)], 1);
+
+	TArray<FBSFonderieLight> Old;
+	FBSFonderieKit::FallbackLights(L, Old);
+	int32 OldCount[7] = {0, 0, 0, 0, 0, 0, 0};
+	for (const FBSFonderieLight& Light : Old) { ++OldCount[static_cast<int32>(Light.Kind)]; }
+	BS_EQ("sans kit : tous les feux éclairent, comme avant", OldCount[static_cast<int32>(EBSFonderieLight::Brazier)], 4 * L.ForgeX.Num());
+	BS_EQ("sans kit : une lampe par alcôve sauf la porte", OldCount[static_cast<int32>(EBSFonderieLight::Alcove)], 4 * L.BayCount() - 1);
+	BS_EQ("sans kit : un appoint par machine", OldCount[static_cast<int32>(EBSFonderieLight::BayFill)], Machines + Breach + Windows);
+	BS_EQ("sans kit : pas d'appoint de cour", OldCount[static_cast<int32>(EBSFonderieLight::CourtFill)], 0);
+
+	// ferrures de la porte : chaque demi-soleil du côté de son battant (repère de la porte : X = regard vers la cour × haut)
+	const FVector Sill = BSArenaSpace::ToUnreal(BSArenaSpace::SidePointGodot(L.BossDoorSide, L.Half, FVector(-L.Half + L.BayWidth() * (L.BossDoorBay + 0.5f), 0, L.BossDoorDepth)));
+	const FVector Court = BSArenaSpace::ToUnreal(BSArenaSpace::SidePointGodot(L.BossDoorSide, L.Half, FVector(-L.Half + L.BayWidth() * (L.BossDoorBay + 0.5f), 0, L.BossDoorDepth - 1.f))) - Sill;
+	for (const FBSFonderiePlacement& P : Kit.Placements)
+	{
+		const FString Leaf = FBSFonderieKit::DoorLeafOf(P.Module);
+		if (Leaf.IsEmpty()) { continue; }
+		const BSFonderieFixture::FKitModule* M = BSFonderieKitTest::Find(P.Module);
+		const double Mid = (M->Min[0] + M->Max[0]) * 0.5, A = FMath::DegreesToRadians(static_cast<double>(P.YawDeg));
+		// X de la porte = Court × haut (FRotationMatrix::MakeFromYZ)
+		const double Along = Mid * (FMath::Cos(A) * Court.Y - FMath::Sin(A) * Court.X);
+		BSFonderieKitTest::Check(std::string("demi-soleil gauche sur le battant gauche (x < 0 de la porte)"), Leaf == TEXT("PorteBattantG") ? Along < 0.0 : Along > 0.0);
+	}
 
 	int32 Night = 0;
 	for (const FBSFonderiePlacement& P : Kit.Placements)

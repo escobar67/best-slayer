@@ -748,7 +748,7 @@ void ABSAaaWorld::DrawGlow(FBSVfxMesh& Glow)
 	for (const FBody& Body : Bodies)
 	{
 		const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Body.Actor.Get());
-		if (Enemy && Enemy->GetPhase() == EBSEnemyPhase::Stunned)
+		if (Enemy && !Enemy->IsHidden() && Enemy->GetPhase() == EBSEnemyPhase::Stunned)
 		{
 			BSAaaRecipes::StunStars(Glow, SlamSheet, View, Enemy->GetActorLocation() + FVector(0, 0, Enemy->GetSimpleCollisionHalfHeight() + Above), Clock, EnergyRef, StarEnergy);
 		}

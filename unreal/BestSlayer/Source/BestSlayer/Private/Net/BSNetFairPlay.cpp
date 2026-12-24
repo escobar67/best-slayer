@@ -1,0 +1,39 @@
+#include "Net/BSNetFairPlay.h"
+#include "Net/BSNetConfig.h"
+#include "Net/BSNetTime.h"
+
+int32 BSNetFairPlay::HoldTicks(double RttMs, int32 SnapshotHz, const FBSNetConfig& Config)
+{
+	// Ce qu'il voit a un demi-trajet et un délai d'affichage de retard ; son geste revient un demi-trajet et un tampon plus tard
+	// Son affichage garde au moins deux envois d'avance (FBSNetReplica) : plus long quand l'hôte ralentit ses envois
+	const double Shown = FMath::Max(static_cast<double>(Config.InterpDelayMs), 2000.0 / static_cast<double>(FMath::Max(SnapshotHz, 1)));
+	const double Late = FMath::Max(RttMs, 0.0) + Shown
+		+ static_cast<double>(Config.BufferTarget) * FBSNetClock::TickMs - static_cast<double>(Config.LateDodgeMs);
+	const double Ms = FMath::Clamp(Late, 0.0, static_cast<double>(Config.RewindMaxMs));
+	return FMath::CeilToInt(static_cast<float>(Ms / FBSNetClock::TickMs - 0.001));
+}
+
+int32 BSNetFairPlay::ShelterTicks(float Seconds)
+{
+	return FMath::CeilToInt(FMath::Max(Seconds, 0.f) * static_cast<float>(FBSNetConfig::TickHz) - 1e-3f);
+}
+
+bool BSNetFairPlay::MayHold(const FString& Tag, bool bSoft, bool bDuel)
+{
+	return !bSoft && !bDuel && !(Tag == FString(TEXT("hook")));
+}
+
+bool BSNetFairPlay::CanJumpOver(const FString& Tag)
+{
+	return Tag == FString(TEXT("shockwave")) || Tag == FString(TEXT("saw")) || Tag == FString(TEXT("chain"));
+}
+
+bool FBSNetShelterRule::Grant(double NowS, double EveryS)
+{
+	if (LastS >= 0.0 && NowS - LastS < EveryS)
+	{
+		return false;
+	}
+	LastS = NowS;
+	return true;
+}

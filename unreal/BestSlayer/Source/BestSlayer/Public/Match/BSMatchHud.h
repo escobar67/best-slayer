@@ -10,6 +10,7 @@
 #include "UI/Hud/BSRunHudGauges.h"
 #include "BSMatchHud.generated.h"
 
+namespace BSHudGuides { struct FStyle; }
 class ABSBossBase;
 class ABSMatchDirector;
 class UBSMatchHeroRig;
@@ -32,6 +33,8 @@ public:
 	virtual void SetCombatHudVisible(bool bShow) override;
 	/** Haut de l'écran, pour les marques d'équipe : une annonce s'y lit, et taille du HUD. */
 	void ReadTop(bool& bOutBanner, float& OutScale) const;
+	/** Opacité du HUD de combat : nulle derrière un menu et pendant l'entrée d'un boss. */
+	float ReadAlpha() const;
 
 protected:
 	virtual void BeginPlay() override;
@@ -120,6 +123,8 @@ private:
 	int32 PaintAim(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
 	/** Flèches au bord de l'image vers les événements et la Faille hors du cadre. */
 	int32 PaintGuides(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D) const;
+	/** Polices, taille et opacité de ce HUD, pour les dessins communs (UI/BSHudGuides.h). */
+	BSHudGuides::FStyle GuideStyle(float S) const;
 	/** Dangers hors de l'image : boss, coup qui se prépare, tir qui arrive, ennemi proche (hud_danger.gd). */
 	void WatchThreats(const ABSMatchDirector& D);
 	int32 PaintThreats(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;

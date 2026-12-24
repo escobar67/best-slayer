@@ -488,7 +488,7 @@ void UBSMenuSubsystem::SetOnlineView(const FBSMenuOnlineView& View)
 		if (Widget != nullptr) { Widget->HideBack(); } // la coupure ne s'est pas réparée : elle s'est terminée
 		if (Shown(EBSMenuScreenKind::Reconnect) != nullptr)
 		{
-			EndReconnect(BSMenuOnline::NoticeText(Catalog.Texts, View.Notice));
+			EndReconnect(View.Notice);
 			return;
 		}
 		if (FBSMenuScreen* const End = Shown(EBSMenuScreenKind::End))
@@ -500,7 +500,7 @@ void UBSMenuSubsystem::SetOnlineView(const FBSMenuOnlineView& View)
 		{
 			// L'hôte ferme en pleine partie, sans coupure avant : même écran, déjà fini
 			SetReconnect(true);
-			EndReconnect(BSMenuOnline::NoticeText(Catalog.Texts, View.Notice));
+			EndReconnect(View.Notice);
 			return;
 		}
 	}
@@ -536,7 +536,7 @@ void UBSMenuSubsystem::SetReconnect(bool bLost, float Seconds)
 		const EBSMenuOnlineStage Stage = BSMenuSubsystemDetail::Session().Online.Stage;
 		if (Stage == EBSMenuOnlineStage::Offline)
 		{
-			EndReconnect(BSMenuOnline::NoticeText(Catalog.Texts, BSMenuSubsystemDetail::Session().Online.Notice));
+			EndReconnect(BSMenuSubsystemDetail::Session().Online.Notice);
 			return;
 		}
 		Remove(EBSMenuScreenKind::Reconnect);
@@ -558,12 +558,13 @@ void UBSMenuSubsystem::SetReconnect(bool bLost, float Seconds)
 	static_cast<FBSMenuReconnect*>(Shown(EBSMenuScreenKind::Reconnect))->SetSeconds(Seconds);
 }
 
-void UBSMenuSubsystem::EndReconnect(const FString& Why)
+void UBSMenuSubsystem::EndReconnect(const FBSMenuOnlineNotice& Notice)
 {
 	FBSMenuScreen* const Open = Shown(EBSMenuScreenKind::Reconnect);
 	if (Open == nullptr) { return; }
+	const FString Why = BSMenuOnline::NoticeText(Catalog.Texts, Notice);
 	const FString Lost = TEXT("La liaison avec l'hôte est perdue. Tes gains de cette partie sont gardés.");
-	static_cast<FBSMenuReconnect*>(Open)->Fail(Why.IsEmpty() ? Lost : Why);
+	static_cast<FBSMenuReconnect*>(Open)->Fail(Why.IsEmpty() ? Lost : Why, Notice.Key == TEXT("notice.host_left"));
 }
 
 FBSMenuScreen* UBSMenuSubsystem::Shown(EBSMenuScreenKind Kind) const

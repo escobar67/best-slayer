@@ -37,9 +37,12 @@ def load(*p):
 
 ARENA = load("assets", "data", "arena_fonderie.json")
 RENDER = load("unreal", "BestSlayer", "Data", "arena_render.json")
+RENDER.update(RENDER["kit"])   # valeurs du décor modélisé (FBSArenaRenderCalibration::Load)
 GRADE = load("assets", "data", "arena_grade.json")["profiles"]["fonderie"]
 LIGHT = ARENA["lighting_peint"]
 LIGHT["moon_rotation_deg"][1] = RENDER.get("moon_yaw_deg", LIGHT["moon_rotation_deg"][1])
+
+SANS_REFLETS = "--sans-reflets" in sys.argv   # contrôle : l'écart avec et sans reflets des lampes doit rester faible
 
 # vue : position du héros (x, z de Godot), lacet du regard (degrés, 0 = nord, 90 = est), tangage, figurants
 VIEWS = {
@@ -309,14 +312,14 @@ def material(name):
         hot = hot * (0.15 + 0.85 * side)
         c = cmix(cmix(rgb(fu["molten_deep"]), rgb(fu["mouth_color"]), step(0.0, 0.6, hot)), rgb(fu["molten_core"]), step(0.6, 1.0, hot))
         emit(c, (0.1 + 1.1 * hot * hot) * fu["mouth_energy"] * RENDER["molten_nits_per_energy"] * RENDER["furnace_mouth_scale"])
-    elif name in ("Braise", "Coulee"):
+    elif name in ("Braise", "Coulee", "Lueur"):
         pos = S(S.node("ShaderNodeNewGeometry").outputs["Position"])
-        n = noise(pos, 5.0 if name == "Braise" else 2.6, 5.0, 0.65, 1.2)
-        hot, deep = (rgb(F["ember_color"]), rgb("#3A1405")) if name == "Braise" else (rgb(F["furnace"]["mouth_color"]), rgb(F["furnace"]["molten_deep"]))
+        n = noise(pos, {"Braise": 5.0, "Lueur": 1.5}.get(name, 2.6), 5.0, 0.65, 1.2)
+        hot, deep = (rgb(F["ember_color"]), rgb("#3A1405")) if name != "Coulee" else (rgb(F["furnace"]["mouth_color"]), rgb(F["furnace"]["molten_deep"]))
         k = step(0.38, 0.72, n)
         c = cmix(deep, hot, k)
         c = cmix(c, rgb(F["furnace"]["molten_core"]), step(0.62, 0.86, n))
-        nits = {"Braise": RENDER["ember_emissive"], "Gueule": F["furnace"]["mouth_energy"] * RENDER["molten_nits_per_energy"] * RENDER["furnace_mouth_scale"],
+        nits = {"Braise": RENDER["ember_emissive"], "Lueur": look.GLOW_NITS, "Gueule": F["furnace"]["mouth_energy"] * RENDER["molten_nits_per_energy"] * RENDER["furnace_mouth_scale"],
                 "Coulee": F["furnace"]["run_energy"] * RENDER["molten_nits_per_energy"]}[name]
         emit(c, (0.05 + 0.95 * k) * nits * 0.35)
     elif name == "Flamme":
@@ -383,15 +386,18 @@ def sky_image(w=4096, h=2048):
     col = mix(C["horizon"], C["zenith"], ss(-.02, .55, alt))
     col = mix(col, C["ground"], 1 - ss(-.15, 0, alt))
     cuv = np.stack((d[..., 0], d[..., 2]), -1) / np.maximum(alt + look.SKY["flatten"], .04)[..., None] * sk["cloud_scale"] * look.SKY["scale"] + np.array([sk["cloud_offset"], sk["cloud_offset"] * .37])
+    wc, ws, st, er = math.cos(math.radians(look.SKY["wind_deg"])), math.sin(math.radians(look.SKY["wind_deg"])), look.SKY["stretch"], look.SKY["erode"]
+    cuv = np.stack(((cuv[..., 0] * wc + cuv[..., 1] * ws) / st, cuv[..., 1] * wc - cuv[..., 0] * ws), -1)   # le vent étire les bancs
     warp = np.stack((nz(cuv * .9 + 4.0), nz(cuv * .9 + 9.0)), -1) - .5
     cuv = cuv + warp * look.SKY["warp"]
     n, n2 = fbm(cuv), fbm(cuv * 2.3 + 11)
     thr = 1 - sk["cover"]
-    c = ss(thr * .75, thr * .75 + sk["cover_softness"] * look.SKY["soft"], n * .8 + n2 * .3)
+    c = ss(thr * .75, thr * .75 + sk["cover_softness"] * look.SKY["soft"], n * (1.1 - er) + n2 * er)
     toward = np.maximum(d @ sun, 0)
     c = c * (1 - look.SKY["moon_clear"] * ss(math.cos(math.radians(15)), math.cos(math.radians(3)), toward + (n - .5) * .03))
     # relief : différence de densité vers le soleil (ventres sombres, crêtes claires)
     s2 = np.array([sun[0], sun[2]]) / math.hypot(sun[0], sun[2]) * .22
+    s2 = np.array([(s2[0] * wc + s2[1] * ws) / st, s2[1] * wc - s2[0] * ws])
     relief = np.clip((n - fbm(cuv + s2)) * look.SKY["relief"] + .5, 0, 1)
     lit = ss(.25, .8, relief * .65 + n2 * .45) * look.SKY["lit"] + toward ** 4 * .4
     col = mix(col, mix(C["cloud_dark"], C["cloud_lit"], np.clip(lit, 0, 1)), c * ss(-.01, .12, alt)) * look.SKY["gain"]
@@ -465,7 +471,7 @@ def build_scene():
 
 
 def lights(sc, plan):
-    def point(loc, color, cd, radius, shadow, reach):
+    def point(loc, color, cd, radius, shadow, reach, gloss):
         L = bpy.data.lights.new("L", "POINT")
         L.energy, L.color, L.shadow_soft_size = 4 * math.pi * cd, color, radius
         L.use_shadow = shadow
@@ -482,21 +488,31 @@ def lights(sc, plan):
         o.location = loc
         o.visible_camera = o.visible_glossy = False
         sc.collection.objects.link(o)
+        if gloss > 0:   # reflets : part `light_specular` (L->SpecularScale), par une lampe jumelle vue des seuls reflets
+            G = L.copy()
+            G.energy = L.energy * gloss
+            g = bpy.data.objects.new("LReflets", G)
+            g.location = loc
+            g.visible_camera = g.visible_diffuse = g.visible_transmission = g.visible_volume_scatter = False
+            sc.collection.objects.link(g)
     al, R = ARENA["alcoves"], RENDER
     fire = R["fire_source_radius_cm"] / 100
+    fires = 0.0 if SANS_REFLETS else ARENA["forges"]["light_specular"]
+    if SANS_REFLETS:
+        al = dict(al, light_specular=0.0)
     spec = {
-        "Brazier": (LIGHT["brazier_color"], LIGHT["brazier_energy"] * R["brazier_cd_per_energy"], fire, True, LIGHT["brazier_range"]),
-        "Focal": (LIGHT["focal_color"], LIGHT["focal_energy"] * R["focal_cd_per_energy"], fire, True, LIGHT["focal_range"]),
+        "Brazier": (R["fire_color"], LIGHT["brazier_energy"] * R["brazier_cd_per_energy"], fire, True, LIGHT["brazier_range"]),
+        "Focal": (R["fire_color"], LIGHT["focal_energy"] * R["focal_cd_per_energy"], fire, True, LIGHT["focal_range"]),
         "Alcove": (R["alcove_color"], al["light_energy"] * R["alcove_cd_per_energy"], 0.1, False, R.get("alcove_range_m", al["light_range"])),
-        "Door": (ARENA["boss_door"]["light_color"], ARENA["boss_door"]["light_energy"] * R["door_cd_per_energy"], 0.1, False, al["light_range"]),
-        "DoorSill": (ARENA["boss_door"]["light_color"], R["door_sill_energy"] * R["door_cd_per_energy"], 0.1, False, 5.0),
+        "Door": (R["door_color"], ARENA["boss_door"]["light_energy"] * R["door_cd_per_energy"], 0.1, False, al["light_range"]),
+        "DoorSill": (R["door_color"], R["door_sill_energy"] * R["door_cd_per_energy"], 0.1, False, 5.0),
         "CourtFill": (R["bay_fill_color"], R["court_fill_cd"], 0.3, True, R["court_fill_range_m"]),
         "BayFill": (R["bay_fill_color"], R["bay_fill_cd"], 0.3, False, R["bay_fill_range_m"]),
     }
     for kind, x, y, z in plan:
         c, cd, rad, sh, reach = spec[kind]
         if cd > 0:
-            point((x / 100, -y / 100, z / 100), rgb(c), cd, rad, sh, reach)
+            point((x / 100, -y / 100, z / 100), rgb(c), cd, rad, sh, reach, {"Brazier": fires, "Focal": fires, "CourtFill": 0.0, "BayFill": 0.0}.get(kind, al["light_specular"]))
     sun = bpy.data.lights.new("Lune", "SUN")
     sun.energy = LIGHT["moon_energy"] * R["moon_lux_per_energy"]
     sun.color = rgb(LIGHT["moon_color"])
@@ -734,6 +750,7 @@ def main():
     ap.add_argument("--taille", default="960x540")
     ap.add_argument("--ech", type=int, default=48)
     ap.add_argument("--blend")
+    ap.add_argument("--sans-reflets", action="store_true", help="sans les reflets des lampes (contrôle R40)")
     a = ap.parse_args()
     sc, grains, _ = build_scene()
     w, h = (int(v) for v in a.taille.split("x"))

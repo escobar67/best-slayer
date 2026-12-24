@@ -1,0 +1,16 @@
+# Module cour (BestSlayer.Arena.Cour.*) : Cour des Astres Morts (nuit, jour) et observatoire, sur les vrais JSON du jeu.
+# Références du vrai Godot : Private/Arena/Cour/BSCourGolden.h, régénéré par modules/cour.golden.gd.
+# Fixture : cour.fixture.sh. L'acteur et ses collisions (BSCourEngineTest.cpp) ne tournent que sur le PC.
+Private/Hero/Common/BSFlatJson.cpp
+Private/Progression/BSGameRng.cpp
+Private/Waves/BSWaveTables.cpp
+Private/Waves/BSWavePlacer.cpp
+Private/Arena/Radome/BSRadomeLayout.cpp
+Private/Arena/Cour/BSCourLayout.cpp
+Private/Arena/Cour/BSCourLayoutTest.cpp
+Private/Arena/Cour/BSCourDecorTest.cpp
+Private/Arena/Cour/BSCourMesh.cpp
+Private/Arena/Cour/BSCourPieces.cpp
+Private/Arena/Cour/BSCourDecor.cpp
+Private/Arena/Cour/BSCourCourt.cpp
+Private/Arena/Cour/BSCourObservatory.cpp

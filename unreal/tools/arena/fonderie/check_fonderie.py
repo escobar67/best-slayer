@@ -164,7 +164,8 @@ def read(*parts):
         return json.load(f)
 
 
-report = kit.build(read("assets", "data", "arena_fonderie.json"), read("unreal", "BestSlayer", "Data", "arena_render.json"),
+render = read("unreal", "BestSlayer", "Data", "arena_render.json")
+report = kit.build(read("assets", "data", "arena_fonderie.json"), {**render, **render["kit"]},
                    read("assets", "data", "arena_grade.json")["profiles"]["fonderie"])
 errors = list(report["errors"])
 with open(CPP, encoding="utf-8") as f:

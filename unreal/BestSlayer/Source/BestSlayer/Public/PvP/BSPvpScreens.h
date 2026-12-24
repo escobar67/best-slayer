@@ -9,6 +9,7 @@
 #include "PvP/BSPvpJsonNumbers.h"
 #include "PvP/BSPvpLobby.h"
 #include "PvP/BSPvpOfferBand.h"
+#include "PvP/BSPvpStick.h"
 #include "PvP/BSPvpVitals.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuOptions.h"
@@ -18,6 +19,7 @@
 class ABSBossBase;
 class ABSMatchPlayerController;
 class ABSPvpDirector;
+class ABSPvpEndStage;
 class APlayerCameraManager;
 class UBSMatchHeroRig;
 struct FBSPvpFighter;
@@ -158,7 +160,8 @@ protected:
 	virtual bool HasPage() const { return false; }
 	virtual void PageTick(float Dt) {}
 	virtual void PageDraw(IBSPvpCanvas& C) const {}
-	virtual void PageMove(EMove Way) {}
+	/** bRepeat : la direction était déjà tenue. */
+	virtual void PageMove(EMove Way, bool bRepeat) {}
 	/** Entrée / A / Start, enfoncé ou relâché. */
 	virtual void PageAccept(bool bPressed, bool bStart) {}
 	virtual void PageCancel() {}
@@ -176,7 +179,7 @@ private:
 	bool IsVeiled() const;
 	FBSMenuPoint ToBase(const FGeometry& Geo, const FPointerEvent& Event) const;
 	void TickStick(float Dt);
-	FBSMenuStickRepeat Stick;
+	FBSPvpStick Stick;
 };
 
 /** Salon : choix des quatre héros et mèche à maintenir. Le décor derrière est ABSPvpLobbyStage. */
@@ -193,7 +196,7 @@ protected:
 	virtual bool HasPage() const override { return Lobby.IsValid(); }
 	virtual void PageTick(float Dt) override;
 	virtual void PageDraw(IBSPvpCanvas& C) const override;
-	virtual void PageMove(EMove Way) override;
+	virtual void PageMove(EMove Way, bool bRepeat) override;
 	virtual void PageAccept(bool bPressed, bool bStart) override;
 	virtual void PageCancel() override;
 	virtual void PagePad(bool bPad) override;
@@ -211,14 +214,14 @@ class BESTSLAYER_API UBSPvpEndWidget : public UBSPvpPageWidget
 	GENERATED_BODY()
 
 public:
-	void Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuTextures* InTextures, const ABSPvpDirector& Director);
+	void Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuTextures* InTextures, const ABSPvpDirector& Director, ABSPvpEndStage* InStage);
 	EBSPvpEndAnswer GetAnswer() const { return Screen.IsValid() ? Screen->GetAnswer() : EBSPvpEndAnswer::None; }
 
 protected:
 	virtual bool HasPage() const override { return Screen.IsValid(); }
 	virtual void PageTick(float Dt) override;
 	virtual void PageDraw(IBSPvpCanvas& C) const override;
-	virtual void PageMove(EMove Way) override;
+	virtual void PageMove(EMove Way, bool bRepeat) override;
 	virtual void PageAccept(bool bPressed, bool bStart) override;
 	virtual void PageCancel() override;
 	virtual void PagePad(bool bPad) override;
@@ -227,4 +230,6 @@ protected:
 
 private:
 	TUniquePtr<FBSPvpEndScreen> Screen;
+	/** Scène derrière l'écran ; nul : le voile. */
+	TWeakObjectPtr<ABSPvpEndStage> Stage;
 };

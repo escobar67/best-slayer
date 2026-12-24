@@ -1,4 +1,5 @@
 #include "Net/BSNetHeroDriver.h"
+#include "Net/BSNetFairPlay.h"
 
 #include "Combat/BSEnemyHit.h"
 #include "Combat/BSHeroCombatComponent.h"
@@ -339,7 +340,7 @@ void FBSNetHeroDriver::Respawn(const FVector& FeetAt, float ProtectionS, float H
 
 void FBSNetHeroDriver::Shelter(float Seconds)
 {
-	if (FBSHeroBody* B = RosterBody()) { B->GrantIframes(FMath::CeilToInt(Seconds / BSNetDriverImpl::TickS)); }
+	if (FBSHeroBody* B = RosterBody()) { B->GrantIframes(BSNetFairPlay::ShelterTicks(Seconds)); }
 	else if (FBSHeroCombat* C = Combat()) { C->SurviveLethalHit(C->GetHealth(), Seconds); }
 }
 

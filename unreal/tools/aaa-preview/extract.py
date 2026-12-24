@@ -17,6 +17,8 @@ FUNCTIONS = [  # (constante, type rendu, entrées)
     ("setup_aaa_materials.py", "RIM_LOOK", "float3", "float3 Color, float Facing, float Strength, float Core, float Sharpness"),
     ("setup_aaa_materials.py", "AURA_LOOK", "float3", "float3 P, float3 From, float3 Axis, float3 Color, float3 Core, float T, float Facing, float Speed, float Density, float Energy, float Glint, float GlintWidth, float Intensity, float BladeRadius, float BladeLength, float MaskFrom, float MaskTo, float Sweep"),
     ("setup_aaa_materials.py", "LENS_LOOK", "float3", "float3 Image, float Scene, float Own, float C0, float A0, float A1, float A2, float A3, float B0, float B1, float B2, float B3, float3 Color, float Stencil, float OutlineAlpha, float FillAlpha, float RimAlpha, float RimPower, float Bias, float Energy"),
+    ("setup_aaa_materials.py", "TEAM_SEEN", "float", "float Tag, float Own, float Scene, float Bias"),
+    ("setup_aaa_materials.py", "TEAM_LOOK", "float3", "float3 Image, float C0, float A0, float A1, float A2, float A3, float B0, float B1, float B2, float B3, float3 AllyColor, float3 FoeColor, float Ally, float Foe, float AllyAlpha, float FoeAlpha, float Energy"),
 ]
 
 

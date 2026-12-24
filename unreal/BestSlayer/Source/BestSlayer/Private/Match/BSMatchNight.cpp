@@ -32,10 +32,13 @@ namespace
 	const FLinearColor MatchNightHalo(0.72f, 0.84f, 1.f);
 	constexpr float MatchNightHaloZ = 220.f;
 	constexpr float MatchNightFoeZ = 120.f;
-	/** Couleurs du ciel peint (M_RadomeCiel) qui s'éteignent avec la nuit. */
-	const TCHAR* const MatchNightSkyColors[] = {TEXT("Zenith"), TEXT("Horizon"), TEXT("Ground"), TEXT("CloudLit"), TEXT("CloudShade"), TEXT("LightTint")};
+	/** Couleurs du ciel peint (Radôme et Cour de jour, puis Cour de nuit) qui s'éteignent avec la nuit. */
+	const TCHAR* const MatchNightSkyColors[] = {TEXT("Zenith"), TEXT("Horizon"), TEXT("Ground"), TEXT("CloudLit"), TEXT("CloudShade"), TEXT("LightTint"),
+		TEXT("CloudDark"), TEXT("MoonGlow"), TEXT("Nebula")};
 	/** Part de jour des matières lumineuses de La Fonderie (build_fonderie_kit.py : « Nuit », 1 = jour). */
 	const FName MatchNightDay(TEXT("Nuit"));
+	/** Étiquette des lumières d'arène sans ombre qui baissent quand même. */
+	const FName MatchNightFades(TEXT("NuitNeon"));
 }
 
 ABSMatchNight::ABSMatchNight()
@@ -94,9 +97,14 @@ void ABSMatchNight::Gather()
 			if (UDirectionalLightComponent* Sun = Cast<UDirectionalLightComponent>(C))
 			{
 				// Les lumières d'appoint sans ombre (contre-jour, personnages) gardent les silhouettes lisibles
-				if (!Sun->CastShadows) { return; }
+				// sauf celles que l'arène étiquette : un appoint qui remplace le rebond du ciel baisse avec lui
+				if (!Sun->CastShadows && !Sun->ComponentHasTag(MatchNightFades)) { return; }
 				Suns.Add({Sun, Sun->Intensity});
 				bSunFeedsSky = bSunFeedsSky || Sun->bAtmosphereSunLight;
+			}
+			else if (UPointLightComponent* Lamp = Cast<UPointLightComponent>(C))
+			{
+				if (Lamp->ComponentHasTag(MatchNightFades)) { Rebounds.Add({Lamp, Lamp->Intensity}); }
 			}
 			else if (USkyLightComponent* Sky = Cast<USkyLightComponent>(C))
 			{
@@ -127,7 +135,7 @@ void ABSMatchNight::Gather()
 					}
 				}
 			}
-			else if (UProceduralMeshComponent* Dome = Cast<UProceduralMeshComponent>(C); Dome && Dome->GetFName() == FName(TEXT("CielPeint")))
+			else if (UProceduralMeshComponent* Dome = Cast<UProceduralMeshComponent>(C); Dome && (Dome->GetFName() == FName(TEXT("CielPeint")) || Dome->ComponentHasTag(TEXT("CielPeint"))))
 			{
 				for (int32 i = 0; i < Dome->GetNumMaterials(); ++i)
 				{
@@ -156,6 +164,10 @@ void ABSMatchNight::Dim(float K)
 	for (const FSun& S : Suns)
 	{
 		if (UDirectionalLightComponent* Light = S.Light.Get()) { Light->SetIntensity(S.Day * FBSMatchNightTuning::At(Tuning.SunMult, K)); }
+	}
+	for (const FRebound& R : Rebounds)
+	{
+		if (UPointLightComponent* Light = R.Light.Get()) { Light->SetIntensity(R.Day * FBSMatchNightTuning::At(Tuning.SunMult, K)); }
 	}
 	for (const FSky& S : Skies)
 	{

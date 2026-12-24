@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Net/BSNetEvents.h"
+#include "Net/BSNetPlaces.h"
 #include "Net/BSNetProps.h"
 #include "Net/BSNetSnapshot.h"
 #include "Net/BSNetTime.h"
@@ -81,6 +82,8 @@ public:
 	/** Héros à terre et équipe : listes complètes, envoyées si elles changent. */
 	void SetDowns(const FBSNetEvent& Downs);
 	void SetTeam(const FBSNetEvent& Team);
+	/** Lieux à rejoindre et leur temps restant, à chaque tick : la liste part quand elle change (FBSNetPlaceFeed). */
+	void SetPlaces(uint32 Tick, const TArray<FBSNetPlace>& Places);
 	/** État du Débordement (BSNetPvpCodec), PvpStateHz fois par seconde au plus et seulement s'il change. */
 	void SetPvp(uint32 Tick, const TArray<uint8>& Bytes, bool bFinished);
 
@@ -141,6 +144,9 @@ private:
 	bool bStatusDirty = false;
 	FBSNetEvent DownsEvent;
 	FBSNetEvent TeamEvent;
+	/** Lieux de ce tick, à jour pour un joueur qui revient. */
+	FBSNetEvent PlacesEvent;
+	FBSNetPlaceFeed PlaceFeed;
 	TArray<uint8> DownsKey;
 	TArray<uint8> TeamKey;
 	int64 DownsTick = -1000;

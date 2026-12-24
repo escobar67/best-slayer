@@ -36,6 +36,11 @@ public:
 	/** Suit l'écran du salon : héros montrés, mise en avant, mèche, lancement. */
 	void Follow(const FBSPvpLobby& Lobby);
 
+	/** Projecteur éteint de Holder, places données depuis Origin (partagé avec l'écran de fin). */
+	static USpotLightComponent* AddSpot(AActor& Holder, const FVector& Origin, const FBSPvpLobbySpot& Spot, const FLinearColor& Color, bool bShadows);
+	/** Héros debout, pieds en Feet (monde), qui pose : ni chute, ni commandes. nullptr s'il est inconnu. */
+	static ACharacter* PoseHero(AActor& Holder, const FString& HeroId, const FVector& Feet, const FVector& Facing);
+
 	virtual void Tick(float DeltaSeconds) override;
 
 protected:
@@ -62,7 +67,6 @@ private:
 	void Darken(FPose& Pose, int32 Slot);
 	static void Reveal(FPose& Pose);
 	void PlaceCamera();
-	USpotLightComponent* AddSpot(const FBSPvpLobbySpot& Spot, const FLinearColor& Color, bool bShadows);
 
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|PvP") TObjectPtr<USceneComponent> Center;
 	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> FanalLamps[2];

@@ -14,3 +14,7 @@ DerivedDataCache/
 *.code-workspace
 # GLB convertis (textures WebP → PNG/JPEG) : recréés par unreal/tools/prepare-models.ps1, jamais dans le dépôt
 SourceArt/
+# Décor et textures importés par tools/arena/build_fonderie.py : recréés depuis SourceAssets/ et assets/, jamais dans le dépôt
+Content/BestSlayer/Arena/Fonderie/
+Content/BestSlayer/Arena/Materials/
+Content/BestSlayer/Textures/pbr/

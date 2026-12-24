@@ -7,8 +7,9 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw
 
-W, H = 960, 540
-CELL = (480, 270)
+H = int(os.environ.get("BS_LINES", 540))
+W = H * 16 // 9
+CELL = (W, H) if os.environ.get("BS_FULL") else (480, 270)  # BS_FULL=1 : taille entière, pour juger un trait fin
 
 
 def blur(a, r):
@@ -30,7 +31,10 @@ def tone(path):
         bloom += k * blur(glow, radius)
     x = x + bloom
     y = np.clip((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0, 1)  # ACES approché
-    return Image.fromarray((np.power(y, 1 / 2.2) * 255).astype(np.uint8))
+    out8 = (np.power(y, 1 / 2.2) * 255).astype(np.uint8)
+    # Pixels brûlés en pleine taille : les trois canaux à 226 ou plus (seuil du contrôle AAA)
+    print(os.path.basename(path)[:-4], int((out8.min(axis=2) >= 226).sum()), "pixels brûlés")
+    return Image.fromarray(out8)
 
 
 src, out = sys.argv[1], sys.argv[2]

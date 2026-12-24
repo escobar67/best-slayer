@@ -290,8 +290,20 @@ BS_TEST(FBSPvpHudKoTest, "BestSlayer.PvP.HudMiseATerre")
 	int32 Rings = 0;
 	for (const FString& Name : S.Hud.TakeSounds()) { Rings += Name == S.Hud.Cfg.DangerSound ? 1 : 0; }
 	BS_TRUE("alerte du Fanal", S.Says(TEXT("breach"), TEXT("Votre Fanal")) && Rings == 1);
+	S.F.bFanalWay = true;
+	S.F.FanalRad = 2.3f; // derrière, à droite : la flèche dit où aller
 	S.Run(0.5f);
 	BS_TRUE("alerte du Fanal : tout tient", Check(S.Hud, "hud_alerte"));
+	// Une seule personne sur toutes les annonces : « vous »
+	for (const TCHAR* Key : {TEXT("overflow"), TEXT("overflow_sub"), TEXT("overflow_sub_one"), TEXT("overflow_line"), TEXT("breach_closed"), TEXT("gift_in"),
+		TEXT("send_in"), TEXT("champion_in"), TEXT("cursed"), TEXT("defeat_sub"), TEXT("fanal_hit"), TEXT("ko_mine"), TEXT("ko_me"),
+		TEXT("../hud.my_fanal"), TEXT("../lobby.team_mine"), TEXT("../team.mine"), TEXT("../end.reason.fanal_lost"), TEXT("../end.reason.fanal_won"), TEXT("../end.reason.timeout_lost"), TEXT("../end.reason.timeout_won")})
+	{
+		const FString Name(Key);
+		const FString Line = S.Hud.Tr(Name.StartsWith(TEXT("../")) ? FString(TEXT("pvp.")) + Name.Mid(3, Name.Len() - 3) : FString(TEXT("pvp.msg.")) + Name);
+		BS_FALSE("texte présent", Line.Contains(TEXT("pvp.")));
+		for (const TCHAR* We : {TEXT("Ton "), TEXT("TON "), TEXT(" ton "), TEXT("Tu "), TEXT(" tu "), TEXT(" ta "), TEXT("notre"), TEXT("Notre"), TEXT("NOTRE"), TEXT("nous"), TEXT("Nous")}) { BS_FALSE("vouvoiement", Line.Contains(We)); }
+	}
 	S.World.Match.OnHeroKilled(3, 4);
 	S.World.Match.OnHeroKilled(1, 2);
 	S.Run(0.3f);

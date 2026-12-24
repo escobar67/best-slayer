@@ -72,6 +72,10 @@ struct BESTSLAYER_API FBSArrivalPlace
 	bool bDoorBroken = false;
 	FVector Sill = FVector::ZeroVector;
 	FVector Out = FVector(1, 0, 0);
+	/** Sol sur le trajet de sortie : (distance au seuil, hauteur) en cm, par distance croissante ; vide : descente en ligne droite. */
+	TArray<FVector2D> Path;
+	/** Longueur de la sortie rapportée à celle de la fiche : au-delà de 1, plus de pas et un peu plus de temps. */
+	float WalkScale = 1.f;
 	/** Morceaux du boss dans l'arène, et sens de son regard (assemblage). */
 	TArray<FBSScrapHome> Scraps;
 	FVector Facing = FVector(1, 0, 0);
@@ -109,6 +113,10 @@ namespace BSBossArrival
 	BESTSLAYER_API float WalkEase(float U);
 	/** Part sortie de terre à T : immobile jusqu'à From, puis de plus en plus vite jusqu'à To (boss_arrival.gd > rise). */
 	BESTSLAYER_API float GroundRise(float T, float From, float To);
+	/** Hauteur du sol à AlongCm du seuil, entre deux relevés de Path (non vide). */
+	BESTSLAYER_API double PathHeight(const TArray<FVector2D>& Path, double AlongCm);
+	/** Ajoute un relevé du sol à Path ; un relevé qui monte de plus de 25 cm d'un coup est un objet posé là, pas le sol : il est ignoré. */
+	BESTSLAYER_API void AddPathPoint(TArray<FVector2D>& Path, double AlongCm, double HeightCm);
 	/** Élan du dernier coup : immobile jusqu'à BurstT, puis vers la brèche, atteinte à WalkT. */
 	BESTSLAYER_API float LungeEase(float T, float BurstT, float WalkT);
 	/** Point du saut à la part U : avance régulière, hauteur en parabole qui culmine à ApexCm au-dessus de la droite. */
@@ -188,6 +196,9 @@ private:
 	void StepRift(float Dt, TArray<FBSArrivalEvent>& Out);
 	void StepAssemble(float Dt, TArray<FBSArrivalEvent>& Out);
 	void WalkWindow(float& OutFrom, float& OutTo) const;
+	/** Temps ajouté à une sortie plus longue que la fiche ; le cri garde au moins 1,4 s. */
+	float WalkExtra() const;
+	int32 WalkSteps() const;
 	float BurstT() const;
 	int32 HitCount() const;
 	float Hit(int32 Index, int32 Field) const;

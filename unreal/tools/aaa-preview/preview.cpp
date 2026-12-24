@@ -20,7 +20,10 @@
 
 namespace
 {
-	const int W = 960, H = 540;
+#ifndef BS_LINES
+#define BS_LINES 540
+#endif
+	const int H = BS_LINES, W = H * 16 / 9; // BS_LINES=1080 : la vraie épaisseur d'un contour
 	const float Pi = 3.14159265f;
 	struct Px { float R = 0, G = 0, B = 0; };
 	Px operator+(Px A, Px B) { return {A.R + B.R, A.G + B.G, A.B + B.B}; }
@@ -34,6 +37,7 @@ namespace
 
 	std::vector<Px> Img, Copy;
 	std::vector<float> Depth, Own;
+	std::vector<float> AllyOwn, FoeOwn;
 	FBSAaaView View;
 	float Focal = 500.f, TimeS = 0.f;
 	std::vector<FBSVfxLight> Lights;
@@ -252,7 +256,8 @@ namespace
 		std::vector<FBSAaaZoneMark> Zones;
 		std::function<void(FBSVfxMesh&, FBSVfxMesh&)> Extra; // lumière, volumes
 		std::function<void()> Actors;
-		bool bHero = true, bLens = false, bBeam = false;
+		bool bHero = true, bLens = false, bBeam = false, bTeams = false;
+		float FogK = 1.f; // contour sous la Brume
 		FLinearColor HeroColor;
 	};
 
@@ -261,6 +266,8 @@ namespace
 		Img.assign(W * H, Px{});
 		Depth.assign(W * H, 1.0e6f);
 		Own.assign(W * H, 1.0e9f);
+		AllyOwn.assign(W * H, 1.0e9f);
+		FoeOwn.assign(W * H, 1.0e9f);
 		Lights.clear();
 		TArray<FBSVfxLight> Held;
 		S.Sim.ZoneLights(Held);
@@ -402,6 +409,28 @@ namespace
 				}
 			}
 		}
+		if (S.bTeams)
+		{
+			// Débordement : allié en acier fin, adversaire en ambre épais, coupé par ce qui passe devant
+			Copy = Img;
+			const auto Seen = [](int X, int Y) {
+				if (X < 0 || Y < 0 || X >= W || Y >= H) { return 0.f; }
+				const int J = Y * W + X;
+				const bool bFoe = FoeOwn[J] < AllyOwn[J];
+				return Hlsl::TEAM_SEEN(std::min(AllyOwn[J], FoeOwn[J]) < 1.0e8f ? (bFoe ? 203.f : 202.f) : 0.f, std::min(AllyOwn[J], FoeOwn[J]), Depth[J], 12.f);
+			};
+			// Le pas du matériau (setup_aaa_materials.py > team_outline), lu au pixel voisin
+			const int Fine = (int)std::floor(.5f + std::max(1.5f * H / 1080.f, 1.f)), Bold = (int)std::floor(.5f + std::max(3.2f * H / 1080.f, 2.f));
+			for (int Y = 0; Y < H; ++Y)
+			{
+				for (int X = 0; X < W; ++X)
+				{
+					const Px& C = Copy[Y * W + X];
+					Img[Y * W + X] = Of(Hlsl::TEAM_LOOK(Hlsl::float3(C.R, C.G, C.B), Seen(X, Y), Seen(X + Fine, Y), Seen(X - Fine, Y), Seen(X, Y + Fine), Seen(X, Y - Fine),
+						Seen(X + Bold, Y), Seen(X - Bold, Y), Seen(X, Y + Bold), Seen(X, Y - Bold), Hlsl::float3(.503f, .631f, .791f), Hlsl::float3(.694f, .175f, .024f), 202.f, 203.f, .6f * S.FogK, .9f * S.FogK, 1.f));
+				}
+			}
+		}
 		if (FILE* F = std::fopen(Path, "wb")) { std::fwrite(Img.data(), sizeof(Px), Img.size(), F); std::fclose(F); }
 	}
 }
@@ -512,6 +541,8 @@ int main(int Argc, char** Argv)
 		{"zone_disque_rouge", {.3f, .72f, .88f, 1.f}, [&](FScene& S, float T) { Life(S, T, 0, FVector(350, 0, 0), 350, 350, 0, Red, 37); }},
 		{"zone_disque_10m", {.3f, .72f, .88f, 1.f}, [&](FScene& S, float T) { Life(S, T, 0, FVector(1000, 0, 0), 300, 300, 0, FLinearColor(1.f, .35f, .04f), 911); }},
 		{"zone_couloir_vert", {.25f, .6f, .88f, 1.f}, [&](FScene& S, float T) { Life(S, T, 1, FVector(500, 0, 0), 700, BeamCfg.HalfWidthCm(), 0, Green, 500); }},
+		{"zone_couronne_avant_le_coup", {.792f, .828f, .873f, .93f}, [&](FScene& S, float T) { Life(S, T, 2, FVector(550, 0, 0), 900, 900, 400, FLinearColor(1.f, .45f, .04f), 37); }, FVector(-390, 110, 250), FVector(300, 110, 90), 51.f},
+		{"zone_disque_avant_le_coup", {.792f, .828f, .873f, .93f}, [&](FScene& S, float T) { Life(S, T, 0, FVector(60, 0, 0), 350, 350, 0, Red, 270); }, FVector(-390, 110, 250), FVector(300, 110, 90), 51.f},
 		{"zone_couronne_violet", {.3f, .72f, .88f, 1.f}, [&](FScene& S, float T) { Life(S, T, 2, FVector(600, 0, 0), 600, 600, 300, Violet, 222); }, HighEye, HighAim},
 		{"zone_flaque_acide", {.2f, .9f, 1.68f, 2.0f}, [&](FScene& S, float T) {
 			S.Zones.clear(); FBSAaaZoneMark Z = Zone(0, FVector(330, 60, 0), 170, 170, 0, FLinearColor(.11f, .34f, .03f), .95f, std::clamp((T - 1.7f) / .7f, 0.f, 1.f), 74); Z.Flash = 0; Z.bPersistent = true; S.Zones.push_back(Z);
@@ -568,7 +599,7 @@ int main(int Argc, char** Argv)
 			}
 			if (std::fabs(T - .64f) <= Dt * .5f) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Metal, Spots[0] + FVector(0, 0, 95), 1.9f, Teal, 3); S.Flip.Play(TEXT("death"), Spots[0] + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Metal, Teal), 1.f, 1.05f); }
 			S.Zones.clear(); S.Zones.push_back(Zone(0, FVector(420, 60, 0), 260, 260, 0, Red, std::min(T / .95f, 1.f), 0, 37)); }},
-		{"foule_coup_du_tank", {.36f, .42f, .5f, .7f}, [&](FScene& S, float T) {
+		{"foule_coup_du_tank", {.36f, .4f, .45f, .5f}, [&](FScene& S, float T) {
 			// V69 : quatorze ennemis, trois héros, un boss, quatre annonces, cinq objets, deux morts ; le Tank frappe à 0,3 s sous le coup final
 			S.Sim.SetBladeCalm(1.f);
 			static const FVector Spots[14] = {{250, 20, 0}, {200, -130, 0}, {230, 180, 0}, {380, -60, 0}, {410, 150, 0}, {430, -230, 0}, {620, 30, 0}, {650, -180, 0}, {680, 250, 0}, {860, 60, 0}, {900, -330, 0}, {760, 420, 0}, {1050, 200, 0}, {1080, -120, 0}};
@@ -647,6 +678,26 @@ int main(int Argc, char** Argv)
 				Body(Guard, {{0, 0}, {3.5f, 1}, {4.5f, 60}, {3, 105}, {0, 120}}, FLinearColor(.25f, .27f, .3f), [&](const FVector& P, float Facing) {
 					const float Go = T * Aura.GlintSpeed; return Of(Hlsl::AURA_LOOK(F3(P - View.At), F3(Guard - View.At), F3(Axis), F3(Aura.Color), F3(Aura.Core), T, Facing, Aura.Speed, Aura.Density, Aura.Energy, Aura.Glint, Aura.GlintWidthCm,
 						Aura.Now(), 16.f, 120.f, std::max(Aura.MaskFromCm, 0.f), std::max(Aura.MaskToCm, 1.f), Aura.GlintFromCm + (Aura.GlintToCm - Aura.GlintFromCm) * (Go - std::floor(Go)))); }, &Own, Axis); }; }, FVector(-380, 70, 230), FVector(60, 0, 110)},
+		{"equipes_debordement", {.03f, .06f, .1f, .13f}, [&](FScene& S, float) {
+			S.bTeams = true;
+			S.Actors = [&] {
+				const FLinearColor Cloth(.10f, .11f, .13f);
+				for (int I = 0; I < 30; ++I) { const FVector Q(420 + 190 * (I / 6), -620 + 230 * (I % 6) + 70 * (I / 6 % 2), 0); Body(Q, EnemyShape, Flesh); }
+				Box(FVector(560, -330, 0), 40, 130, 0, 120, FLinearColor(.07f, .068f, .065f));
+				Body(FVector(330, -210, 0), HeroShape, Cloth, {}, &AllyOwn);
+				Body(FVector(520, 150, 0), HeroShape, Cloth, {}, &FoeOwn);
+				Body(FVector(690, -330, 0), HeroShape, Cloth, {}, &FoeOwn);
+				Box(FVector(250, 260, 0), 9, 9, 0, 150, BSVfxMath::HexToLinear(TEXT("#FFC94D"), Teal)); }; }, FVector(-430, 60, 260), FVector(300, 0, 90)}, // or d'un butin, pour comparer
+		{"equipes_loin_puis_brume", {.03f, .06f, .1f, .13f}, [&](FScene& S, float T) {
+			S.bTeams = true;
+			S.FogK = T > .08f ? .25f : 1.f; // team_outline.fog_share
+			const float Far = std::fmod(T, .07f) < .045f ? 2100.f : 2600.f;
+			S.Actors = [&, Far] {
+				const FLinearColor Cloth(.10f, .11f, .13f);
+				for (int I = 0; I < 30; ++I) { const FVector Q(Far + 160 + 190 * (I / 6), -620 + 230 * (I % 6) + 70 * (I / 6 % 2), 0); Body(Q, EnemyShape, Flesh); }
+				Body(FVector(Far, -210, 0), HeroShape, Cloth, {}, &AllyOwn);
+				Body(FVector(Far, 150, 0), HeroShape, Cloth, {}, &FoeOwn);
+				Box(FVector(Far, 330, 0), 9, 9, 0, 150, BSVfxMath::HexToLinear(TEXT("#FFC94D"), Teal)); }; }, FVector(-430, 60, 260), FVector(300, 0, 90)},
 	};
 	const int Shard = Argc > 3 ? std::atoi(Argv[3]) : 0, ShardCount = Argc > 4 ? std::atoi(Argv[4]) : 1;
 	for (int Index = 0; Index < (int)Shots.size(); ++Index)

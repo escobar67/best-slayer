@@ -110,14 +110,17 @@ const FBSFanalPose& FBSFanalAnimator::Tick(float Dt)
 		CollapseT = FMath::Min(CollapseT + Dt / FMath::Max(Cfg.CollapseS, 0.01f), 1.f);
 	}
 
+	const float Flame = Vigil == 1 && !bCollapsed ? 1.f : Ratio;
+	DouseT = Toward(DouseT, Vigil == 0 ? 1.f : 0.f, Dt / 0.7f);
+
 	// Flamme : vitesse bornée, vacillement par deux sinus sans rapport entier (jamais un clignotement régulier)
 	const float FallSpeed = bCollapsed ? Cfg.FlameSpeedMps * 4.f : Cfg.FlameSpeedMps;
-	Pose.FlameY = Toward(Pose.FlameY, bCollapsed ? Cfg.CollapseCradleM : BSFanalRules::FlameHeight(Ratio, Cfg), FallSpeed * Dt);
+	Pose.FlameY = Toward(Pose.FlameY, bCollapsed ? Cfg.CollapseCradleM : BSFanalRules::FlameHeight(Flame, Cfg), FallSpeed * Dt);
 	const float Shake = 0.5f + 0.25f * (FMath::Sin(Time * 11.3f) + FMath::Sin(Time * 17.9f));
-	const float Breath = 1.f - BSFanalRules::Gutter(Ratio, Cfg) * 0.55f * Shake - 0.05f * FMath::Sin(Time * 7.1f);
-	const float Lit = bCollapsed ? FMath::Max(1.f - CollapseT * 2.f, 0.f) : 1.f;
-	Pose.FlameScale = BSFanalRules::FlameSize(Ratio, Cfg) * Breath * Lit;
-	Pose.FlameLight = FMath::Lerp(Cfg.FlameLightLow, Cfg.FlameLightFull, Ratio) * Breath * Lit;
+	const float Breath = 1.f - BSFanalRules::Gutter(Flame, Cfg) * 0.55f * Shake - 0.05f * FMath::Sin(Time * 7.1f);
+	const float Lit = (bCollapsed ? FMath::Max(1.f - CollapseT * 2.f, 0.f) : 1.f) * (1.f - DouseT);
+	Pose.FlameScale = BSFanalRules::FlameSize(Flame, Cfg) * Breath * Lit;
+	Pose.FlameLight = FMath::Lerp(Cfg.FlameLightLow, Cfg.FlameLightFull, Flame) * Breath * Lit;
 	Pose.FlameBend = Jolt;
 
 	// Faille : un cran monte en NotchRiseS

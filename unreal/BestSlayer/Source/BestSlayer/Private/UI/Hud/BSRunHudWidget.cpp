@@ -16,6 +16,7 @@
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchHud.h"
 #include "Match/BSMatchPlayerController.h"
+#include "Net/BSNetSubsystem.h"
 #include "Progression/BSProgressionSubsystem.h"
 #include "UI/BSOfferScreenWidget.h"
 #include "UI/Hud/BSRunHudFill.h"
@@ -203,6 +204,10 @@ void UBSRunHudWidget::FillAllies(const UBSProgressionSubsystem& Progress)
 	View.Allies.Reset();
 	const FBSRunProgression* Run = Progress.GetRun();
 	constexpr int32 LastSlot = 10;
+	const UBSNetSubsystem* Net = UBSNetSubsystem::Of(this);
+	const ABSMatchPlayerController* PC = Cast<ABSMatchPlayerController>(GetOwningPlayer());
+	const ABSMatchDirector* D = PC ? PC->FindDirector() : nullptr;
+	const FBSMatchState* State = D && D->IsRunning() ? &D->GetRun().GetState() : nullptr;
 	for (int32 PlayerSlot = 1; PlayerSlot <= LastSlot && Run->PlayerCount() > 1; ++PlayerSlot)
 	{
 		const FBSPlayerProgress* P = PlayerSlot != Progress.LocalSlot ? Run->Player(PlayerSlot) : nullptr;
@@ -212,6 +217,7 @@ void UBSRunHudWidget::FillAllies(const UBSProgressionSubsystem& Progress)
 		}
 		FBSRunHudAlly A;
 		A.Slot = PlayerSlot;
+		if (Net) { A.Name = Net->ChosenNameOf(PlayerSlot); }
 		A.Level = P->Level;
 		A.Color = BSRunHudFill::Hex(Files.Waves.TextOr(FBSFlatJson::Key(TEXT("revive.marker_colors"), (PlayerSlot - 1) % 4), TEXT("#eeeae0")));
 		if (const FBSMenuHero* H = Catalog.Hero(P->HeroId))
@@ -222,7 +228,13 @@ void UBSRunHudWidget::FillAllies(const UBSProgressionSubsystem& Progress)
 			A.Ground = H->Ground;
 		}
 		const UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Progress.HeroOf(PlayerSlot));
-		A.State = !P->bAlive ? EBSRunHudAlly::Down : (Rig ? EBSRunHudAlly::Up : EBSRunHudAlly::Away);
+		const bool bAway = Net && Net->IsAway(PlayerSlot);
+		if (!P->bAlive && State)
+		{
+			A.Seconds = FMath::Max(State->SecondsToRespawn(PlayerSlot), 0.f);
+			A.Revive = FMath::Max(State->ReviveRatio(PlayerSlot), 0.f);
+		}
+		A.State = bAway ? EBSRunHudAlly::Away : !P->bAlive ? (A.Revive > 0.f ? EBSRunHudAlly::Reviving : EBSRunHudAlly::Down) : (Rig ? EBSRunHudAlly::Up : EBSRunHudAlly::Away);
 		A.Health = Rig && P->bAlive ? Rig->GetHealth() / FMath::Max(Rig->GetMaxHealth(), 1.f) : 0.f;
 		A.Offers = Run->Offers().OpenCount(PlayerSlot);
 		View.Allies.Add(A);

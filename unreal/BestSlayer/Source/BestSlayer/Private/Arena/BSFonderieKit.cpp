@@ -53,7 +53,8 @@ const TArray<const TCHAR*>& FBSFonderieKit::Modules()
 		TEXT("eboulis"), TEXT("socle"), TEXT("ilot_lingots"), TEXT("ilot_creuset"), TEXT("ilot_caisses"), TEXT("ilot_poutrelles"),
 		TEXT("sol"), TEXT("cendres"), TEXT("escarbilles"), TEXT("chateau_donjon"), TEXT("chateau_ruine"), TEXT("chateau_tours"),
 		TEXT("cheminee"), TEXT("ciel"), TEXT("banniere"), TEXT("engrenages"),
-		TEXT("effondrement"), TEXT("herse"), TEXT("lampe_eteinte"), TEXT("seuil")};
+		TEXT("effondrement"), TEXT("herse"), TEXT("lampe_eteinte"), TEXT("seuil"),
+		TEXT("vantail_g"), TEXT("vantail_d"), TEXT("portail"), TEXT("breche_g"), TEXT("breche_d"), TEXT("pilier_brise"), TEXT("fond_brise"), TEXT("grue"), TEXT("verriere")};
 	return Names;
 }
 
@@ -61,11 +62,23 @@ const TCHAR* FBSFonderieKit::MachineOf(int32 Side, int32 Bay)
 {
 	// travées 1 et 4 : un feu brûle devant (forges.x) → cuves ou presse, jamais une chaudière dont il masquerait les foyers
 	static const TCHAR* const Kinds[4][6] = {
-		{TEXT("chaudiere"), TEXT("cuves"), TEXT("machine_volant"), TEXT("effondrement"), TEXT("presse"), TEXT("machine_volant")},
-		{TEXT("machine_volant"), TEXT("presse"), TEXT("engrenages"), TEXT("machine_volant"), TEXT("cuves"), TEXT("machine_volant")},
+		{TEXT("chaudiere"), TEXT("cuves"), TEXT("machine_volant"), TEXT("verriere"), TEXT("presse"), TEXT("verriere")},   // sud : deux verrières, repère à hauteur d'arche
+		{TEXT("machine_volant"), TEXT("presse"), TEXT("engrenages"), TEXT("effondrement"), TEXT("cuves"), TEXT("machine_volant")},
 		{TEXT("presse"), TEXT("cuves"), TEXT("chaudiere"), TEXT("machine_volant"), TEXT("presse"), TEXT("machine_volant")},
-		{TEXT("effondrement"), TEXT("cuves"), TEXT("engrenages"), TEXT("chaudiere"), TEXT("cuves"), TEXT("machine_volant")}};
+		{TEXT("engrenages"), TEXT("cuves"), TEXT("effondrement"), TEXT("chaudiere"), TEXT("cuves"), TEXT("machine_volant")}};   // ouest : travées 2 et 3 = brèche
 	return Kinds[Side % 4][Bay % 6];
+}
+
+bool FBSFonderieKit::IsBreach(const FBSArenaLayout& Layout, int32 Side, int32 Bay)
+{
+	const int32 First = Layout.BayCount() / 2 - 1;   // les deux travées du milieu, face au héros qui regarde l'ouest
+	return Side == 3 && Layout.BossDoorSide != 3 && Layout.FurnaceSide != 3 && Layout.BayCount() >= 4 && (Bay == First || Bay == First + 1);
+}
+
+FString FBSFonderieKit::DoorLeafOf(const FString& Module)
+{
+	// x du module et x de la porte s'opposent (la porte regarde la cour) : vantail_g est modélisé du côté +x
+	return Module == TEXT("vantail_g") ? TEXT("PorteBattantG") : (Module == TEXT("vantail_d") ? TEXT("PorteBattantD") : TEXT(""));
 }
 
 bool FBSFonderieKit::IsEffect(const FString& Module)
@@ -81,6 +94,46 @@ bool FBSFonderieKit::DimsAtNight(const FString& Module)
 bool FBSFonderieKit::CastsShadow(const FString& Module)
 {
 	return !IsEffect(Module) && Module != TEXT("gueule") && Module != TEXT("coulee") && !Module.StartsWith(TEXT("chateau")) && Module != TEXT("cheminee");
+}
+
+void FBSFonderieKit::FallbackLights(const FBSArenaLayout& Layout, TArray<FBSFonderieLight>& Out)
+{
+	Out.Reset();
+	const float Bay = Layout.BayWidth();
+	for (int32 Side = 0; Side < 4; ++Side)
+	{
+		auto Put = [&Out, &Layout, Side](EBSFonderieLight Kind, double X, double Y, double Z)
+		{
+			FBSFonderieLight L;
+			L.Kind = Kind;
+			L.Location = BSArenaSpace::ToUnreal(BSArenaSpace::SidePointGodot(Side, Layout.Half, FVector(X, Y, Z)));
+			L.Side = Side;
+			Out.Add(L);
+		};
+		for (const float Fx : Layout.ForgeX)
+		{
+			Put(EBSFonderieLight::Brazier, Fx, Layout.ForgeLightHeight, Layout.ForgeZ - Layout.ForgeLightForward);
+		}
+		for (int32 i = 0; i < Layout.BayCount(); ++i)
+		{
+			const float X = -Layout.Half + Bay * (i + 0.5f);
+			const bool bDoor = Layout.BossDoorSide == Side && Layout.BossDoorBay == i;
+			const bool bFurnace = Layout.FurnaceSide == Side && Layout.FurnaceBay == i;
+			Put(bDoor ? EBSFonderieLight::Door : EBSFonderieLight::Alcove, X, Spring + 0.4 - Layout.AlcoveLightDrop, Layout.AlcoveLightZ);
+			if (bDoor)
+			{
+				Put(EBSFonderieLight::DoorSill, X, 0.35, Layout.BossDoorDepth - 0.7);
+			}
+			else if (bFurnace)
+			{
+				Put(EBSFonderieLight::Focal, X, Layout.FurnaceLightHeight, Layout.FurnaceLightZ);
+			}
+			else
+			{
+				Put(EBSFonderieLight::BayFill, X, 2.4, Alcove - 1.2);
+			}
+		}
+	}
 }
 
 void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFonderieKit& Out)
@@ -138,6 +191,11 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 			const float X = -Half + i * Bay;
 			if (i > 0 && i < Bays)
 			{
+				if (IsBreach(Layout, Side, i - 1) && IsBreach(Layout, Side, i))
+				{
+					Put(TEXT("pilier_brise"), W(X, 0, 0), Yaw, One);
+					continue;
+				}
 				Put(TEXT("pilier"), W(X, 0, 0), Yaw, One);
 				// une grosse conduite sur un pilier sur trois, jamais contre la porte du boss ni le haut-fourneau
 				const bool bNearDoor = Layout.BossDoorSide == Side && (i == Layout.BossDoorBay || i == Layout.BossDoorBay + 1);
@@ -154,6 +212,10 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 			}
 		}
 		Put(TEXT("tour_angle"), W(Half + PierZ, 0, PierZ), Yaw, One);
+		if (Side == 1)
+		{
+			Put(TEXT("grue"), W(-Bay, 0, 0), Yaw, One);   // est : grue de coulée sur la crête, seule silhouette mécanique au-dessus des murs
+		}
 
 		for (int32 i = 0; i < Bays; ++i)
 		{
@@ -162,12 +224,25 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 			const FVector Fit(Wide, 1, 1);
 			const bool bDoor = Layout.BossDoorSide == Side && i == Layout.BossDoorBay;
 			const bool bFurnace = Layout.FurnaceSide == Side && i == Layout.FurnaceBay;
+			if (IsBreach(Layout, Side, i))
+			{
+				// brèche : arc arraché, ciel derrière ; la lune entre et découpe les gravats
+				const bool bFirst = !IsBreach(Layout, Side, i - 1);
+				Put(bFirst ? TEXT("breche_g") : TEXT("breche_d"), W(X, 0, 0), Yaw, Fit);
+				Put(TEXT("fond_brise"), W(X, 0, 0), Yaw, Fit);
+				Put(TEXT("garde_corps"), W(X, 0, 0), Yaw, Fit);
+				Light(EBSFonderieLight::BayFill, W(X, 2.6, 1.1));
+				continue;
+			}
 			Put((i * 3 + Side) % 4 == 1 ? TEXT("travee_b") : TEXT("travee_a"), W(X, 0, 0), Yaw, Fit);
 			Put((i + Side) % 2 == 0 ? TEXT("fond_a") : TEXT("fond_b"), W(X, 0, 0), Yaw, Fit);
 			if (bDoor)
 			{
 				Light(EBSFonderieLight::Door, W(X, Spring + 0.4 - Layout.AlcoveLightDrop, Layout.AlcoveLightZ));
 				Put(TEXT("seuil"), W(X, 0, Layout.BossDoorDepth - 0.35), Yaw, One);
+				Put(TEXT("portail"), W(X, 0, 0), Yaw, Fit);
+				Put(TEXT("vantail_g"), W(X, 0, Layout.BossDoorDepth), Yaw, One);   // attachés aux battants par l'acteur
+				Put(TEXT("vantail_d"), W(X, 0, Layout.BossDoorDepth), Yaw, One);
 				Light(EBSFonderieLight::BayFill, W(X, 3.4, -1.6));   // la porte du boss se lit, et les ennemis se détachent devant elle
 				Light(EBSFonderieLight::DoorSill, W(X, 0.35, Layout.BossDoorDepth - 0.7));
 				continue;
@@ -186,6 +261,12 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 			if (i == (Side == 2 ? Bays - 1 : (Side == 1 ? 0 : (Side == 0 ? 2 : -1))))
 			{
 				Put(TEXT("herse"), W(X, 0, 0), Yaw, Fit);   // une herse à demi levée par côté, sauf à l'ouest (voûte effondrée)
+			}
+			if (FString(MachineOf(Side, i)) == TEXT("verriere"))
+			{
+				Put(TEXT("verriere"), W(X, 0, 0), Yaw, Fit);   // arcade fermée : ni machine, ni lampe, ni vapeur
+				Light(EBSFonderieLight::BayFill, W(X, 3.4, -1.6));
+				continue;
 			}
 			// machines décalées et tournées de quelques degrés : pas de vitrine alignée
 			const float Wobble = static_cast<float>((i * 7 + Side * 5) % 5 - 2);

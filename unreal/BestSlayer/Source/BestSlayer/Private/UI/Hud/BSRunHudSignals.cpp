@@ -70,7 +70,7 @@ namespace BSRunHudSignalsDetail
 	/** Place prise par une marque et sa légende ; largeur du texte estimée, sans canevas. */
 	FBSMenuRect Room(const FBSRunHudSignalSpot& S, const FBSRunHudSignalMark& M, const FBSRunHudSignalTuning& T, float Width)
 	{
-		const float Words = static_cast<float>(BSRunHudSignals::Caption(M, T).Len() + 3 * S.Mates) * T.DistanceFontPx * U * 0.44f;
+		const float Words = static_cast<float>(BSRunHudSignals::Caption(M, T).Len() + S.MateLetters) * T.DistanceFontPx * U * 0.44f;
 		if (S.bOff)
 		{
 			const float Ring = T.EdgeRadiusPx * U;
@@ -182,10 +182,22 @@ float FBSRunHudSignalTuning::AlphaAt(float AgeS) const
 	return FMath::Clamp((LifetimeS - AgeS) / FMath::Max(FadeS, 0.01f), 0.f, 1.f);
 }
 
+FString BSRunHudSignals::Who(const FBSRunHudSignalMark& Mark)
+{
+	return Mark.bMine ? FString(TEXT("Toi")) : !Mark.Name.IsEmpty() ? Mark.Name : FString(TEXT("J")) + FString::FromInt(Mark.Slot);
+}
+
 FString BSRunHudSignals::Caption(const FBSRunHudSignalMark& Mark, const FBSRunHudSignalTuning& Tuning)
 {
-	const FString Who = Mark.bMine ? FString(TEXT("Toi")) : FString(TEXT("J")) + FString::FromInt(Mark.Slot);
-	return Mark.DistM >= Tuning.ShowDistanceFromM ? Who + FString(TEXT(" · ")) + FString::FromInt(FMath::RoundToInt(Mark.DistM)) + FString(TEXT(" m")) : Who;
+	const FString Name = Who(Mark);
+	return Mark.DistM >= Tuning.ShowDistanceFromM ? Name + FString(TEXT(" · ")) + FString::FromInt(FMath::RoundToInt(Mark.DistM)) + FString(TEXT(" m")) : Name;
+}
+
+float BSRunHudSignals::TopTaken(const FBSRunHudSignalEye& Eye)
+{
+	using namespace BSRunHudSignalsDetail;
+	const float Down = Eye.bBanner ? (Eye.bBossBar ? BannerBossDown : BannerDown) : (Eye.bBossBar ? BossDown : 0.f);
+	return Down * FMath::Clamp(Eye.HudScale, 0.5f, 1.5f);
 }
 
 TArray<FBSMenuRect> BSRunHudSignals::KeptClear(const FBSRunHudSignalEye& Eye, float Width)
@@ -196,8 +208,8 @@ TArray<FBSMenuRect> BSRunHudSignals::KeptClear(const FBSRunHudSignalEye& Eye, fl
 	const float K = FMath::Clamp(Eye.HudScale, 0.5f, 1.5f);
 	TArray<FBSMenuRect> Out;
 	Out.Add({Mid - AimHalf, High - AimHalf, 2.f * AimHalf, 2.f * AimHalf});
-	const float Down = Eye.bBanner ? (Eye.bBossBar ? BannerBossDown : BannerDown) : (Eye.bBossBar ? BossDown : 0.f);
-	if (Down > 0.f) { Out.Add({Mid - CenterHalf * K, -100.f, 2.f * CenterHalf * K, Down * K + 100.f}); }
+	const float Down = TopTaken(Eye);
+	if (Down > 0.f) { Out.Add({Mid - CenterHalf * K, -100.f, 2.f * CenterHalf * K, Down + 100.f}); }
 	return Out;
 }
 
@@ -250,11 +262,16 @@ TArray<FBSRunHudSignalSpot> BSRunHudSignals::Place(const TArray<FBSRunHudSignalM
 				S = Out[Lead];
 				S.Mark = I;
 				S.Lead = Lead;
-				S.Mates = 0;
+				S.Mates = S.MateLetters = 0;
 				Out.Add(S);
 				continue;
 			}
-			for (int32 J = I + 1; J < Marks.Num(); ++J) { S.Mates += Tuning.AlphaAt(Marks[J].AgeS) > 0.f && SameEnemy(M, Marks[J]) ? 1 : 0; }
+			for (int32 J = I + 1; J < Marks.Num(); ++J)
+			{
+				if (Tuning.AlphaAt(Marks[J].AgeS) <= 0.f || !SameEnemy(M, Marks[J])) { continue; }
+				++S.Mates;
+				S.MateLetters += Who(Marks[J]).Len() + 1;
+			}
 		}
 		// Marques et légendes ne se recouvrent jamais : la nouvelle s'empile, puis passe à la colonne voisine si l'image manque de place
 		const FBSMenuPoint Start = S.At;
@@ -384,7 +401,7 @@ void BSRunHudSignals::PaintSpots(IBSMenuCanvas& C, const TArray<FBSRunHudSignalS
 			const FBSRunHudSignalMark& Mate = Marks[Spots[J].Mark];
 			if (J != I && Spots[J].Lead != I) { continue; }
 			const float Seen = Tuning.AlphaAt(Mate.AgeS) * Alpha;
-			Names.Add((Mate.bMine ? FString(TEXT("Toi")) : FString(TEXT("J")) + FString::FromInt(Mate.Slot)) + FString(TEXT(" ")));
+			Names.Add(Who(Mate) + FString(TEXT(" ")));
 			Inks.Add(BSMenuDraw::Number(Words.Px, (Colors.Num() > 0 && Mate.Slot > 0 ? Colors[(Mate.Slot - 1) % Colors.Num()] : BSMenuTint::Ink).WithA(Seen)));
 		}
 		if (Names.Num() > 0 && M.DistM >= Tuning.ShowDistanceFromM)

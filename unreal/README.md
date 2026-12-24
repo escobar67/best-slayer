@@ -58,6 +58,21 @@ Validation en jeu (`ABSArenaProbeGameMode`) : le héros (capsule et vitesse du F
 sur un socle, saute dessus, glisse le long d'un îlot ; un ennemi part de chaque point d'apparition et contourne les
 obstacles jusqu'au centre ; captures depuis la caméra de jeu. Résultats : `BestSlayer/Saved/ArenaProbe/`.
 
+## La Cour des Astres Morts et l'observatoire (arènes)
+
+Construits en C++ depuis `assets/data/arena_layout.json`, `arena_waves.json` et `arena_grade.json` : `Source/BestSlayer/*/Arena/Cour/`
+(`ABSCourArenaActor`). Relief tiré par la graine de la partie et points de porte des vagues identiques à Godot, comparés à des cas
+écrits par le jeu Godot. Cartes : `cour` (nuit), `cour_jour`, `astres_morts` (observatoire, hors des menus : `-BSMap=astres_morts`).
+
+| Fichier | Rôle |
+|---|---|
+| `Data/arena_render_cour.json` | Conversion des lumières de Godot vers Unreal, brouillard, valeurs de l'observatoire |
+| `tools/arena/cour/build_cour.py` | Sur le PC : textures, matières `MI_Cour_*`, cartes `L_Cour`, `L_CourJour`, `L_AstresMorts` |
+| `tools/arena/cour/check_cour.py` | Au cloud : chaque matière lue par le C++ existe, chaque nœud HLSL compile (`pip install slangpy`) |
+| `tools/arena/cour/preview_export.sh` + `preview_hlsl.py` | Au cloud : images du vrai décor avec le vrai HLSL, sans Unreal |
+
+Lancer : `UnrealEditor.exe <uproject> "/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSMatchGameMode" -game -NoLiveCoding -BSMap=cour -BSHero=severe -BSSeed=12`.
+
 ## Modèles 3D (étape 2)
 
 Les modèles de la tranche (`tools/models.json`) : le **Fantassin du jeu** (modèle Tripo, épée, lames et 53 clips,

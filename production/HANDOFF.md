@@ -15,12 +15,39 @@
   E48 à E50), après la PR 492. Vingt meubles modelés (`unreal/tools/blender/hub_props.py` → `unreal/tools/props/hub_*.glb`),
   flammes peintes (`unreal/tools/hub_flames.py`, importées par `setup_aaa_materials.py`), éclair
   du mannequin, ombres sur trois lampes, décor en maillage importé (`unreal/tools/hub_decor.py` : **à relancer si `BSMenuHubLayout` change**, le test
-  `BestSlayer.Menus.Parvis` le dit), armes de la vitrine refaites (`render_forge_weapons.py`), achat de forge encaissé avant d'être posé
+  `BestSlayer.Menus.Parvis` le dit), armes de la vitrine refaites (`render_forge_weapons.py`, `forge_weapon_breche.py`), achat de forge encaissé avant d'être posé
   (`FBSForgeSession::Ask` et `IBSForgeTill`, chez l'hôte comme en solo).
   Décisions HF-26 à HF-35. Aperçus : `BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus`, puis `unreal/tools/hub_preview.py`.
   **Attend le PC** : compilation MSVC, `matin.ps1` (import des modèles), puis `stat gpu` au hub.
+- 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **lisibilité du Débordement et écran de fin en scène** (V-55 à V-60 ; écarts U62, U64,
+  U65, E60, H61, V60). Contour d'équipe (`BSPvpTeamOutline`, matériau `M_AaaTeamOutline` de `setup_aaa_materials.py`), auteur réel des mises à terre,
+  duel à toute portée, vouvoiement, flèche du Fanal attaqué, arrivée du mini-boss à la couleur de l'envoyeur, scène de fin (`BSPvpEndShow` pur, `BSPvpEndStage`,
+  `Data/pvp_fin.json`). Tests : `run.sh pvp` (dont `FinDecor`, `DuelAuteur`). Aperçus : `tools/pvp-preview/preview.sh <dossier> fin_`. **Attend le
+  PC** : MSVC, compilation du matériau, luminosité et couleur réelles du contour (et sa part sous la Brume),
+  exposition des lumières de fin, gestes de victoire et de chute des quatre héros, sens de leur chute. Reste : forge dans les moitiés, réseau.
+- 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **Cour des Astres Morts intégrée** (PR 522) sur `-cloud`. Corrigé à la fusion : l'invité
+  en ligne et la partie reprise bâtissent la Cour avec la graine de la partie (même relief que l'hôte, ou qu'avant la suspension) ; une relance garde
+  l'observatoire ; broche de `DepthFade` essayée sous ses deux noms dans `build_cour.py`. Relu contre MSVC, rien compilé.
+- 2026-12-23 (Claude, fil « Porter l'arène Astres morts et les portes de vagues ») : **Cour des Astres Morts (nuit, jour) et observatoire
+  portés en C++ Unreal** (`Arena/Cour/`, `ABSCourArenaActor`) : relief par graine, collisions et points de porte identiques à Godot
+  (cas écrits par Godot), décor enrichi, matières HLSL, choix dans les menus. Choix consignés : `unreal/DECISIONS.md` A-01 à A-30.
+  Hors dossier : distance de sortie du boss donnée par l'arène (`Presentation/`, `ExitM`, 0 = valeur de la fiche), accord de l'intégration le 2026-12-23.
+  857/857 tests au cloud, `check-engine.sh` sans erreur. Relecteurs neufs : 6,8, 7, 7,2, 7, 6,8, puis 7/10 (au-delà de 8 : il faut le PC) ; remarques corrigées à chaque tour. Corrigé aussi au Radôme : le décor construit ne s'enregistre plus dans la carte (il aurait été en double au chargement). **Jamais compilé avec MSVC ni vu en jeu** ; images hors moteur : bibliothèque du projet, `unreal/cour/`.
+  **Attend le PC**, dans l'ordre : `unreal/tools/arena/build_fonderie.py` (pièces de la porte de forge), `unreal/tools/arena/cour/build_cour.py`
+  (textures, matières, cartes ; rapport `Saved/cour-build.json`), tests `BestSlayer.Arena.Cour`, conversion du décor en Static Mesh Nanite (sauf « Relief ») AVANT de régler la lumière, puis une partie `-BSMap=cour`,
+  `cour_jour` et `astres_morts` : coût (600 000 triangles), exposition, brume, éblouissement du croissant, arrivée des boss.
+  Reproduire au cloud : `bash unreal/tools/cloud-tests/run.sh cour`, `python3 unreal/tools/arena/cour/check_cour.py`.
 - 2026-12-24 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **U73** : les deux Cours des Astres se nomment « · jour » et
   « · nuit » partout dans les menus (`UI/Menus/BSMenuCatalog`, heure lue dans `arena_maps.json`). **ATTEND LE PC** : compilation MSVC.
+- 2026-12-24 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **coop Unreal, écarts du contrôle AAA corrigés** (E62 à E68, S38 à S41,
+  U66 à U72, U74, V72, V73 ; brouillon vers `-cloud`). Chez l'invité : flèches, temps restant, sons, portes qui s'ouvrent, nom des alliés au-dessus
+  d'eux, esquive tardive comptée. IPv6 de secours sous Windows. Décisions N-41 à N-48. Dessin des flèches et de la série sorti de `BSMatchHud`
+  vers `UI/BSHudGuides`, commun aux deux HUD. Réglages de la coop : `unreal/BestSlayer/Data/coop.json` (à embarquer avec les autres `Data/`). **Fichiers communs touchés**, neutres en solo : `Match/BSMatch{Director,Heroes,HeroRig,Hud,Marker}`,
+  `Audio/BSAudioSubsystem`, `UI/Hud/BSRunHud{Board,Signals,Widget}`, `UI/Menus/BSMenu{End,Online,Subsystem}`, `Vfx/BSAaaHeroLook`.
+  **Attend le PC** : compilation MSVC ; un hôte Windows avec IPv6 publique, IPv4 et IPv6 joignables en même temps (chercher l'avertissement IPv6 au
+  journal) ; datagramme trop gros reçu sans bloquer la lecture ; noms des alliés lisibles dans les trois arènes ; piqué du Volant chez l'invité.
+  Hors périmètre : `fr.po` (« vous » à l'écran de chute et au bilan, contourné dans le code).
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh net match menus hud` et `bash unreal/tools/cloud-tests/check-engine.sh`.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **PvP, hub et forge, décor de la Fonderie, écrans de coop, effets AAA (suite)
   intégrés** (PR 492, 497, 529 à 534) sur `-cloud`, puis relecture contre MSVC de tout ce qui a changé depuis 240329bd. Corrigé : type incomplet dans
   `BSPvpDirector.h`, module `SignalProcessing`, os lus par `GetSocketTransform`, matières retenues sous le voile des ennemis. `matin.ps1` n'écarte
@@ -63,6 +90,10 @@
   pause et fin en ligne, hôte parti en pleine partie, « Reconnecté », signaux hors de la barre de boss et du viseur. Décisions D-37 (révisée),
   D-43 à D-48. Relié au réseau dans la PR 520. **ATTEND LE PC** : compilation
   MSVC, AltGr sur AZERTY, pavé à la manette, deux vraies machines.
+- 2026-12-24 (Claude, fil « Améliorer le décor de la Fonderie ») : **suite du décor de la Fonderie sous Unreal** (écarts R38 à R48) :
+  porte du boss forgée, mur ouest crevé, grue à l'est, sol assombri face à la lune, lampes ambrées, valeurs de lumière séparées
+  avec et sans le décor modélisé. Décisions F-18 à F-23 dans `unreal/DECISIONS.md`. **Attend le PC** : même commande que
+  ci-dessous, puis coût du sol au profileur GPU (F-22).
 - 2026-12-23 (Claude, fil « Améliorer le décor de la Fonderie ») : **décor de la Fonderie refait sous Unreal**
   (`design/art/art-bible.md`, `moodboard/arene-industrielle.png`, `unreal/DECISIONS.md` F-01 à F-17). Kit de 40 modules
   (`unreal/tools/arena/fonderie/build_kit.py` → `SourceAssets/Fonderie/kit_fonderie.glb.gz`) : cinq machines, herses, haut-fourneau,
@@ -130,7 +161,7 @@
   acteur `ABSAaaWorld`) : planches animées, déformation de l'air, laser et bile de la Mère-Crachat, crochet et cœur ouvert du
   Recycleur, zones de danger, coups et morts par matière, choc au mur, silhouette du héros derrière un obstacle, contour, auras,
   coup de lentille d'ultime, arrivées des héros. Réglages : `unreal/BestSlayer/Data/vfx_aaa.json`. Matériaux :
-  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-91 : `unreal/DECISIONS.md`, section 7.
+  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-98 : `unreal/DECISIONS.md`, section 7.
   Relecteurs neufs : 6, 6,5, 6,7, 6, 7, 7,1, puis quatre fois 7,4/10 (plafond des aperçus hors moteur), remarques corrigées après chaque tour ; retours du contrôle qualité (V04 à V39) repris.
   Faille de partie (E19) : vraie déchirure violette (`Vfx/BSAaaRift`) à la place des deux sphères.
   **Jamais compilé avec MSVC ni vu en jeu.** **Attend le PC** : sens des décalques de zone, mode de réfraction, place du
@@ -224,6 +255,23 @@
   **Attend le PC** : compilation, éblouissement réel, lecture en mêlée et sur sol clair, vrai modèle, murs et pentes.
   Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
+- 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 15** : Fonderie (PR 539) 6,5 à 7, Cour des Astres Morts
+  (PR 522) 7, jour et observatoire 6, coop (PR 541) 6 à 7, effets (PR 540, eea1b265) 7, boss 6,5, Débordement (PR 543) 7, bots 6. Fusions
+  conseillées. À reprendre d'abord : E69, U75 (coop), R53 (sol du Débordement). Rien vu en jeu.
+- 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 14** : coop en ligne (PR 520) règles 7, sensations de
+  l'invité 6,5, ce qu'il voit et entend 5,5, HUD et alliés 5,5 ; effets (PR 537) foule 6,5, objets 7. Fusions conseillées. À reprendre d'abord :
+  E62, S38, S39, U66 (coop), V69 et V74 (effets). Rien vu en jeu.
+- 2026-12-24 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 13** : entrée du Débordement à l'accueil 7 (PR 535) ; effets
+  (PR 536) : foule 6, le reste 6,5. Fusions conseillées, V68 et V69 à reprendre ensuite. Rien vu en jeu.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 12** : Fonderie (PR 529), modèles (PR 530, puis abed6dbd) et
+  PvP (PR 497) tenus, fusion conseillée ; effets (PR 531, 8379d02c) de 5,5 à 6,5, fusion conseillée.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 11** : autel 7, coffre 6,5, Marchand 6 (PR 530) ; forge 7,
+  enchantement 6,5, hub 6 (PR 492) ; Fonderie : décor 7, lumière et lisibilité 6 (PR 529, R36 et R37 avant fusion) ; PvP 6 à 7 (PR 497, H60 avant
+  fusion) ; coop reprise 6,5 à 7 (PR 532, fusion conseillée). Rien vu en jeu.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 10** : écrans de coop en ligne (PR 528) entre 5,5 et 6,5 ;
+  U34, U35, E42, E43 à corriger avant que la PR 520 ouvre la coop.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 9** : PR 525 tenue avec sa suite 527 (reprise de partie,
+  sauvegarde, réglages 7 ; reste E38, forge) ; PR 526 à 366f2ed3 : Faille de partie 7, boss 6,5, V40 tenu, fusion conseillée.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 8** : cônes des Tanks et Tempête tenus (7) ; sons de la PR 518 :
   boss 7, ennemis 6,5, interface 7 ; tutoriel 6,5, entraînement 7, morts de boss 7 ; effets repris (PR 523) de 6 à 6,5, le Fantassin a ses
   nouveaux impacts en partie. Rien écouté ni vu en jeu.

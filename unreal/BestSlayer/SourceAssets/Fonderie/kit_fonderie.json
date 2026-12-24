@@ -473,12 +473,12 @@
    ],
    "box": [
     [
-     -2.113,
-     1.664,
+     -1.221,
+     2.064,
      -0.216
     ],
     [
-     2.464,
+     1.386,
      13.736,
      3.481
     ]
@@ -785,6 +785,187 @@
      3.151,
      11.035,
      1.77
+    ]
+   ]
+  },
+  "vantail_g": {
+   "materials": [
+    "Fonte",
+    "Acier",
+    "Rouille",
+    "Lueur"
+   ],
+   "box": [
+    [
+     0.015,
+     0.25,
+     -0.82
+    ],
+    [
+     3.09,
+     10.0,
+     -0.305
+    ]
+   ]
+  },
+  "vantail_d": {
+   "materials": [
+    "Fonte",
+    "Acier",
+    "Rouille",
+    "Lueur"
+   ],
+   "box": [
+    [
+     -3.09,
+     0.25,
+     -0.82
+    ],
+    [
+     -0.015,
+     10.0,
+     -0.305
+    ]
+   ]
+  },
+  "portail": {
+   "materials": [
+    "Fonte",
+    "Acier",
+    "PierreTaille",
+    "Rouille"
+   ],
+   "box": [
+    [
+     -4.85,
+     6.0,
+     0.17
+    ],
+    [
+     4.85,
+     21.5,
+     2.0
+    ]
+   ]
+  },
+  "verriere": {
+   "materials": [
+    "PierreSale",
+    "Pierre",
+    "PierreTaille",
+    "Vitre",
+    "VitreSale",
+    "Vide",
+    "Fonte"
+   ],
+   "box": [
+    [
+     -3.347,
+     -0.001,
+     1.245
+    ],
+    [
+     3.347,
+     10.403,
+     2.72
+    ]
+   ]
+  },
+  "breche_g": {
+   "materials": [
+    "PierreTaille",
+    "PierreSombre",
+    "Rouille"
+   ],
+   "box": [
+    [
+     -4.016,
+     4.473,
+     0.202
+    ],
+    [
+     -0.289,
+     13.517,
+     2.632
+    ]
+   ]
+  },
+  "breche_d": {
+   "materials": [
+    "PierreTaille",
+    "PierreSombre",
+    "Rouille"
+   ],
+   "box": [
+    [
+     0.289,
+     4.473,
+     0.204
+    ],
+    [
+     4.028,
+     13.536,
+     2.631
+    ]
+   ]
+  },
+  "pilier_brise": {
+   "materials": [
+    "PierreTaille",
+    "Rouille"
+   ],
+   "box": [
+    [
+     -1.0,
+     0.0,
+     0.42
+    ],
+    [
+     1.921,
+     7.717,
+     2.72
+    ]
+   ]
+  },
+  "fond_brise": {
+   "materials": [
+    "PierreTaille",
+    "PierreSombre",
+    "PierreSale",
+    "Rouille",
+    "Cuivre"
+   ],
+   "box": [
+    [
+     -4.239,
+     -0.32,
+     0.8
+    ],
+    [
+     4.261,
+     6.256,
+     6.917
+    ]
+   ]
+  },
+  "grue": {
+   "materials": [
+    "Fonte",
+    "Rouille",
+    "Tole",
+    "Fenetre",
+    "Acier"
+   ],
+   "box": [
+    [
+     -4.5,
+     12.4,
+     0.86
+    ],
+    [
+     10.43,
+     19.039,
+     2.74
     ]
    ]
   },

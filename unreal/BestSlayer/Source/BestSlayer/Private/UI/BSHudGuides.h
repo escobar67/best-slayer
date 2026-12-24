@@ -1,0 +1,34 @@
+#pragma once
+
+// Repères des lieux à rejoindre (autel, marchand, Faille) : même dessin en solo, chez l'hôte et chez l'invité.
+
+#include "BSHudPaint.h"
+#include "Match/BSMatchDirector.h"
+
+class APlayerController;
+
+namespace BSHudGuides
+{
+	/** Ce que le HUD qui dessine impose : polices, taille, animation. */
+	struct FStyle
+	{
+		FSlateFontInfo Title;
+		FSlateFontInfo Body;
+		FSlateFontInfo Number;
+		/** Échelle 1080p seule, et celle du HUD choisie par le joueur. */
+		float BasePx = 1.f;
+		float S = 1.f;
+		float Alpha = 1.f;
+		float Clock = 0.f;
+		bool bReduceMotion = false;
+	};
+
+	/** Direction au bord de l'image d'un point du monde (nulle s'il est visible), et sa place dans l'image (0 à 1). Faux s'il est visible. */
+	bool AimAt(const APlayerController* PC, const FVector& World, float Aspect, float Safe, FVector2D& OutWay, FVector2f* OutSpot = nullptr);
+	/** Flèche, distance et nom de chaque lieu. Renvoie le calque suivant. */
+	int32 Paint(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, const APlayerController* PC, const TArray<FBSMatchGuide>& Guides, const FStyle& Look);
+	/** Événement et temps restant, sous la ligne de vague ; bUrgent : les dernières secondes, en blanc qui bat. Renvoie la hauteur prise. */
+	float PaintEvent(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& Line, bool bUrgent, const FStyle& Look);
+	/** Série : compte, temps qui reste pour la prolonger (Left, 0 à 1) et bonus de dégâts, en haut à droite. */
+	void PaintStreak(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, int32 Streak, float Left, const FStyle& Look);
+}
