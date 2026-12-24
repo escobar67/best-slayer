@@ -1,0 +1,972 @@
+{
+	"_doc": "Cartes d'Unreal : une rareté plus haute ne montre jamais un chiffre plus petit, une carte rare change un geste, douze cartes croisent deux familles. Ramassage : même escalier de sons que l'écran des cartes (audio_cues.json > rarete_1 à rarete_4).",
+	"_nouveau": [
+		"gestes",
+		"items.cadence_de_guerre",
+		"items.faim_rouge",
+		"items.poing_de_plomb",
+		"items.brise_sceau",
+		"items.lame_pressee",
+		"items.coeur_battant",
+		"items.grele_d_acier",
+		"items.surchauffe",
+		"items.courant_d_air",
+		"items.cuirasse_vive",
+		"items.boucle_courte",
+		"items.egide_renversee",
+		"items.coeur_reacteur_maudit.special",
+		"items.coeur_reacteur_maudit.emblem",
+		"items.oeil_chasseur.emblem",
+		"items.oeil_chasseur.special",
+		"items.oeil_chasseur.max_stacks",
+		"items.aimant_rouille.special",
+		"items.aimant_rouille.max_stacks",
+		"items.puissance_rare.special",
+		"items.vitalite_rare.special",
+		"items.canalisation_rare.special",
+		"items.armure_rare.special",
+		"items.recharge_rare.special",
+		"items.frenesie.special",
+		"items.reflexes_vifs.special",
+		"items.coeur_reacteur_maudit.stats.max_health_x",
+		"special_labels",
+		"special_params.dette_faille"
+	],
+	"pickup_fx": {
+		"commun": {
+			"sound": "rarete_1"
+		},
+		"rare": {
+			"sound": "rarete_2"
+		},
+		"super_rare": {
+			"sound": "rarete_2"
+		},
+		"epique": {
+			"sound": "rarete_3"
+		},
+		"legendaire": {
+			"sound": "rarete_4"
+		},
+		"unique": {
+			"sound": "rarete_4"
+		}
+	},
+	"hero_affinity": {
+		"breche": {
+			"canalisation": 0.4
+		}
+	},
+	"unique_generator": {
+		"stat_pool": null,
+		"special_pool": null,
+		"budget_range": null,
+		"max_effect_points": null,
+		"main_mult_share": null
+	},
+	"items": {
+		"puissance_super_rare": {
+			"description": "Après un dash, ta prochaine attaque qui touche frappe en zone. +22 % de dégâts.",
+			"stats": {
+				"damage_mult": 0.22
+			}
+		},
+		"puissance_epique": {
+			"description": "Chaque ennemi que tu élimines projette 2 éclats sur ses voisins les plus proches. +26 % de dégâts.",
+			"stats": {
+				"damage_mult": 0.26
+			}
+		},
+		"vitalite_super_rare": {
+			"description": "Tous les 15 coups portés, tu récupères 3 % de tes PV. +45 PV max.",
+			"stats": {
+				"max_health_add": 45
+			}
+		},
+		"vitalite_epique": {
+			"description": "Toutes les 5 éliminations, une onde te rend 6 % de tes PV et repousse les ennemis proches. +55 PV max.",
+			"stats": {
+				"max_health_add": 55
+			}
+		},
+		"armure_super_rare": {
+			"description": "Ta compétence te donne un bouclier de 20 points pendant 4 s. +30 d’armure.",
+			"stats": {
+				"armor": 30
+			}
+		},
+		"armure_epique": {
+			"description": "Tous les 3 coups reçus, une onde repousse les ennemis proches. +36 d’armure.",
+			"stats": {
+				"armor": 36
+			}
+		},
+		"canalisation_super_rare": {
+			"description": "Chaque coup reçu raccourcit d’1 s la recharge de ta compétence (une fois toutes les 3 s). +55 % de dégâts de compétence.",
+			"stats": {
+				"skill_damage_mult": 0.55
+			}
+		},
+		"canalisation_epique": {
+			"description": "Ta compétence libère aussi une onde autour de toi. +75 % de dégâts de compétence.",
+			"stats": {
+				"skill_damage_mult": 0.75
+			}
+		},
+		"recharge_super_rare": {
+			"description": "Ta compétence recharge aussitôt ton dash. −24 % de recharge de la compétence.",
+			"stats": {
+				"skill_cooldown_mult": -0.24,
+				"dash_cooldown_mult": null
+			}
+		},
+		"recharge_epique": {
+			"description": "Ton dash finit par une onde qui étourdit un instant. −28 % de recharge de la compétence.",
+			"stats": {
+				"skill_cooldown_mult": -0.28,
+				"dash_cooldown_mult": null
+			}
+		},
+		"recharge_legendaire": {
+			"description": "Ton dash foudroie et étourdit les ennemis que tu traverses. −45 % de recharge de la compétence, −20 % de recharge du dash.",
+			"stats": {
+				"dash_cooldown_mult": -0.2
+			}
+		},
+		"cadence_super_rare": {
+			"description": "Ta compétence lance aussi 3 lames en éventail devant toi. +28 % de vitesse d’attaque.",
+			"stats": {
+				"attack_speed_mult": 0.28
+			}
+		},
+		"coeur_reacteur_maudit": {
+			"emblem": "../../unreal/BestSlayer/Data/cards/emblem_coeur_reacteur_maudit.png",
+			"description": "+35 % de dégâts, −25 % de PV max. Sous 40 % de PV, chaque élimination explose.",
+			"stats": {
+				"damage_mult_x": 1.35,
+				"max_health_add": null,
+				"max_health_x": 0.75
+			},
+			"special": "geste_reacteur"
+		},
+		"oeil_chasseur": {
+			"emblem": "../../unreal/BestSlayer/Data/cards/emblem_oeil_chasseur.png",
+			"description": "+15 % de chance de critique, critiques +30 % plus forts. Après un dash, ton premier coup transperce tout sur 7 m.",
+			"stats": {
+				"crit_chance": 0.15,
+				"crit_damage": 0.3
+			},
+			"special": "geste_oeil",
+			"max_stacks": 2
+		},
+		"aimant_rouille": {
+			"description": "+2 m de portée de ramassage. Tous les 12 coups, l’aimant s’emballe et ramène à toi les ennemis proches.",
+			"special": "geste_aimant",
+			"max_stacks": 2
+		},
+		"puissance_rare": {
+			"name": "Coup de grâce",
+			"description": "+20 % de dégâts. Une élimination sur 6 claque : les voisins prennent le souffle.",
+			"special": "geste_coup_de_grace"
+		},
+		"vitalite_rare": {
+			"name": "Second sang",
+			"description": "+40 PV max. Sous la moitié de tes PV, chaque élimination t’en rend 1 %.",
+			"special": "geste_second_sang"
+		},
+		"canalisation_rare": {
+			"name": "Trop-plein",
+			"description": "+50 % de dégâts de compétence. Ton premier coup après la compétence éclate.",
+			"special": "geste_trop_plein"
+		},
+		"armure_rare": {
+			"name": "Tôle froissée",
+			"description": "+27 d’armure. Un coup reçu sur 4 repousse qui t’approche.",
+			"special": "geste_tole"
+		},
+		"recharge_rare": {
+			"name": "Ressort",
+			"description": "−22 % de recharge de la compétence. Une élimination sur 4 rend 0,3 s de dash.",
+			"stats": {
+				"dash_cooldown_mult": null
+			},
+			"special": "geste_ressort"
+		},
+		"frenesie": {
+			"description": "+25 % de vitesse d’attaque. Tous les 14 coups, une lame file devant toi.",
+			"special": "geste_frenesie"
+		},
+		"lame_affutee": {
+			"name": "Tison",
+			"description": "+35 % de dégâts de compétence, −15 % de recharge.",
+			"stats": {
+				"skill_damage_mult": 0.35,
+				"skill_cooldown_mult": -0.15
+			}
+		},
+		"reflexes_vifs": {
+			"description": "−20 % de recharge du dash. Ton dash laisse une entaille sur son passage.",
+			"special": "geste_entaille"
+		},
+		"cadence_de_guerre": {
+			"name": "Cadence de guerre",
+			"rarity": "super_rare",
+			"family": "puissance",
+			"with": "cadence",
+			"description": "Tous les 16 coups, huit lames partent en rosace autour de toi. +15 % de dégâts.",
+			"stats": {
+				"damage_mult": 0.15
+			},
+			"special": "geste_rosace",
+			"max_stacks": 1,
+			"emblem": "../../unreal/BestSlayer/Data/cards/emblem_cadence_de_guerre.png"
+		},
+		"faim_rouge": {
+			"name": "Faim rouge",
+			"rarity": "rare",
+			"family": "puissance",
+			"with": "vitalite",
+			"description": "Sous 60 % de PV, une élimination sur 3 te rend 3 % de PV et déchire ses voisins.",
+			"stats": {
+				"damage_mult": 0.08
+			},
+			"special": "geste_faim_rouge",
+			"max_stacks": 1,
+			"emblem": "../../unreal/BestSlayer/Data/cards/emblem_faim_rouge.png"
+		},
+		"poing_de_plomb": {
+			"name": "Poing de plomb",
+			"rarity": "super_rare",
+			"family": "puissance",
+			"with": "armure",
+			"description": "Ton 3e coup du combo cogne le sol : plus tu as d’armure, plus ça fait mal. +15 d’armure.",
+			"stats": {
+				"armor": 15
+			},
+			"special": "geste_poing",
+			"max_stacks": 1,
+			"emblem": "../../unreal/BestSlayer/Data/cards/emblem_poing_de_plomb.png"
+		},
+		"brise_sceau": {
+			"name": "Brise-sceau",
+			"rarity": "epique",
+			"family": "puissance",
+			"with": "canalisation",
+			"description": "Ton premier coup après la compétence ouvre une croix de 9 m. +15 % de dégâts.",
+			"stats": {
+				"damage_mult": 0.15
+			},
+			"special": "geste_croix",
+			"max_stacks": 1,
+			"emblem": "../../unreal/BestSlayer/Data/cards/emblem_brise_sceau.png"
+		},
+		"lame_pressee": {
+			"name": "Lame pressée",
+			"rarity": "rare",
+			"family": "puissance",
+			"with": "recharge",
+			"description": "Tous les 8 coups, ta compétence gagne 0,6 s. +8 % de dégâts.",
+			"stats": {
+				"damage_mult": 0.08
+			},
+			"special": "geste_pressee",
+			"max_stacks": 1,
+			"emblem": "../../unreal/BestSlayer/Data/cards/emblem_lame_pressee.png"
+		},
+		"coeur_battant": {
+			"name": "Cœur battant",
+			"rarity": "super_rare",
+			"family": "cadence",
+			"with": "vitalite",
+			"description": "Tous les 18 coups, ton cœur bat : 2 % de PV et une onde. +15 % de vitesse d’attaque.",
+			"stats": {
+				"attack_speed_mult": 0.15
+			},
+			"special": "geste_battement",
+			"max_stacks": 1,
+			"emblem": "../../unreal/BestSlayer/Data/cards/emblem_coeur_battant.png"
+		},
+		"grele_d_acier": {
+			"name": "Grêle d’acier",
+			"rarity": "super_rare",
+			"family": "cadence",
+			"with": "armure",
+			"description": "Tous les 14 coups, trois plaques tombent l’une après l’autre sur ta cible. +15 d’armure.",
+			"stats": {
+				"armor": 15
+			},
+			"special": "geste_grele",
+			"max_stacks": 1,
+			"emblem": "../../unreal/BestSlayer/Data/cards/emblem_grele_d_acier.png"
+		},
+		"surchauffe": {
+			"name": "Surchauffe",
+			"rarity": "epique",
+			"family": "cadence",
+			"with": "canalisation",
+			"description": "Ta compétence laisse ta lame brûlante : 4 vagues autour de toi en 2 s. +20 % de vitesse d’attaque.",
+			"stats": {
+				"attack_speed_mult": 0.2
+			},
+			"special": "geste_surchauffe",
+			"max_stacks": 1,
+			"emblem": "../../unreal/BestSlayer/Data/cards/emblem_surchauffe.png"
+		},
+		"courant_d_air": {
+			"name": "Courant d’air",
+			"rarity": "rare",
+			"family": "cadence",
+			"with": "recharge",
+			"description": "Ton premier coup après un dash part en trois lames. +8 % de vitesse d’attaque.",
+			"stats": {
+				"attack_speed_mult": 0.08
+			},
+			"special": "geste_courant",
+			"max_stacks": 1,
+			"emblem": "../../unreal/BestSlayer/Data/cards/emblem_courant_d_air.png"
+		},
+		"cuirasse_vive": {
+			"name": "Cuirasse vive",
+			"rarity": "super_rare",
+			"family": "vitalite",
+			"with": "armure",
+			"description": "Sous 40 % de PV, un coup reçu te couvre d’un bouclier de 30 (toutes les 12 s). +25 PV max.",
+			"stats": {
+				"max_health_add": 25
+			},
+			"special": "geste_cuirasse",
+			"max_stacks": 1,
+			"emblem": "../../unreal/BestSlayer/Data/cards/emblem_cuirasse_vive.png"
+		},
+		"boucle_courte": {
+			"name": "Boucle courte",
+			"rarity": "rare",
+			"family": "canalisation",
+			"with": "recharge",
+			"description": "Une élimination dans les 3 s après ta compétence lui rend 1 s. +20 % de dégâts de compétence.",
+			"stats": {
+				"skill_damage_mult": 0.2
+			},
+			"special": "geste_boucle",
+			"max_stacks": 1,
+			"emblem": "../../unreal/BestSlayer/Data/cards/emblem_boucle_courte.png"
+		},
+		"egide_renversee": {
+			"name": "Égide renversée",
+			"rarity": "epique",
+			"family": "armure",
+			"with": "canalisation",
+			"description": "Tu gardes la moitié des coups encaissés. Ta compétence les rend d’un bloc autour de toi. +20 d’armure.",
+			"stats": {
+				"armor": 20
+			},
+			"special": "geste_egide",
+			"max_stacks": 1,
+			"emblem": "../../unreal/BestSlayer/Data/cards/emblem_egide_renversee.png"
+		}
+	},
+	"gestes": {
+		"_doc": "Gestes portés par une carte, une mutation de forge ou une braise (BSItemGesture.h). on : attack, kit (tags), finisher, skill, dash_start, dash_end, kill, hurt. shape : burst, line, fan, cross, path, back. at : hero, blow, front. Longueurs en m, temps en s ; points = poids dans le budget de rareté.",
+		"geste_reacteur": {
+			"points": 1.5,
+			"on": "kill",
+			"below_health": 0.4,
+			"shape": "burst",
+			"at": "blow",
+			"radius": 3.0,
+			"damage": 18,
+			"knockback": 5,
+			"shake": 0.15
+		},
+		"geste_oeil": {
+			"points": 1.0,
+			"on": "attack",
+			"after_dash": 2.5,
+			"shape": "line",
+			"at": "hero",
+			"length": 7,
+			"half_width": 0.7,
+			"damage": 20,
+			"knockback": 2
+		},
+		"geste_aimant": {
+			"points": 1.0,
+			"on": "attack",
+			"every": 12,
+			"shape": "burst",
+			"at": "hero",
+			"radius": 5.5,
+			"damage": 4,
+			"pull": 9
+		},
+		"geste_coup_de_grace": {
+			"points": 0.5,
+			"on": "kill",
+			"every": 6,
+			"shape": "burst",
+			"at": "blow",
+			"radius": 2.4,
+			"damage": 14,
+			"knockback": 4
+		},
+		"geste_second_sang": {
+			"points": 0.5,
+			"on": "kill",
+			"below_health": 0.5,
+			"heal": 0.01
+		},
+		"geste_trop_plein": {
+			"points": 0.5,
+			"on": "attack",
+			"after_skill": 4,
+			"shape": "burst",
+			"at": "blow",
+			"radius": 2.4,
+			"damage": 16,
+			"knockback": 3
+		},
+		"geste_tole": {
+			"points": 0.5,
+			"on": "hurt",
+			"every": 4,
+			"shape": "burst",
+			"at": "hero",
+			"radius": 2.8,
+			"damage": 8,
+			"knockback": 9
+		},
+		"geste_ressort": {
+			"points": 0.5,
+			"on": "kill",
+			"every": 4,
+			"cut_dash": 0.3
+		},
+		"geste_frenesie": {
+			"points": 0.5,
+			"on": "attack",
+			"every": 14,
+			"shape": "line",
+			"at": "hero",
+			"length": 6,
+			"half_width": 0.6,
+			"damage": 14,
+			"knockback": 2
+		},
+		"geste_entaille": {
+			"points": 0.5,
+			"on": "dash_end",
+			"cooldown": 0.4,
+			"shape": "path",
+			"half_width": 0.8,
+			"damage": 9,
+			"knockback": 1
+		},
+		"geste_rosace": {
+			"points": 2.0,
+			"on": "attack",
+			"every": 16,
+			"shape": "fan",
+			"at": "hero",
+			"count": 8,
+			"spread_deg": 45,
+			"length": 5,
+			"half_width": 0.6,
+			"damage": 22,
+			"knockback": 3
+		},
+		"geste_faim_rouge": {
+			"points": 1.5,
+			"on": "kill",
+			"every": 3,
+			"below_health": 0.6,
+			"heal": 0.03,
+			"shape": "burst",
+			"at": "blow",
+			"radius": 2.6,
+			"damage": 14,
+			"knockback": 2
+		},
+		"geste_poing": {
+			"points": 2.0,
+			"on": "finisher",
+			"cooldown": 0.5,
+			"shape": "burst",
+			"at": "blow",
+			"radius": 3.0,
+			"damage": 6,
+			"armor_ratio": 0.28,
+			"knockback": 6,
+			"shake": 0.2
+		},
+		"geste_croix": {
+			"points": 4.0,
+			"on": "attack",
+			"after_skill": 4,
+			"shape": "cross",
+			"at": "blow",
+			"length": 9,
+			"half_width": 0.9,
+			"damage": 40,
+			"knockback": 3,
+			"shake": 0.2
+		},
+		"geste_pressee": {
+			"points": 1.5,
+			"on": "attack",
+			"every": 8,
+			"cut_skill": 0.6
+		},
+		"geste_battement": {
+			"points": 2.0,
+			"on": "attack",
+			"every": 18,
+			"heal": 0.02,
+			"shape": "burst",
+			"at": "hero",
+			"radius": 3.0,
+			"damage": 12,
+			"knockback": 6
+		},
+		"geste_grele": {
+			"points": 2.0,
+			"on": "attack",
+			"every": 14,
+			"shape": "burst",
+			"at": "blow",
+			"radius": 1.9,
+			"damage": 13,
+			"knockback": 1,
+			"delay": 0.25,
+			"pulses": 3,
+			"interval": 0.22
+		},
+		"geste_surchauffe": {
+			"points": 3.5,
+			"on": "skill",
+			"shape": "burst",
+			"at": "hero",
+			"radius": 3.0,
+			"damage": 13,
+			"knockback": 1,
+			"delay": 0.3,
+			"pulses": 4,
+			"interval": 0.5,
+			"follow": true
+		},
+		"geste_courant": {
+			"points": 1.5,
+			"on": "attack",
+			"after_dash": 2.5,
+			"shape": "fan",
+			"at": "hero",
+			"count": 3,
+			"spread_deg": 24,
+			"length": 6,
+			"half_width": 0.6,
+			"damage": 14,
+			"knockback": 2
+		},
+		"geste_cuirasse": {
+			"points": 1.75,
+			"on": "hurt",
+			"below_health": 0.4,
+			"cooldown": 12,
+			"ward": 30,
+			"ward_time": 4
+		},
+		"geste_boucle": {
+			"points": 1.3,
+			"on": "kill",
+			"after_skill": 3,
+			"cut_skill": 1.0
+		},
+		"geste_egide": {
+			"points": 3.5,
+			"on": "skill",
+			"store_ratio": 0.5,
+			"store_cap": 90,
+			"shape": "burst",
+			"at": "hero",
+			"radius": 4.0,
+			"damage": 10,
+			"knockback": 8,
+			"shake": 0.25
+		},
+		"geste_faille_ouverte": {
+			"points": 2.5,
+			"on": "finisher",
+			"cooldown": 0.8,
+			"shape": "burst",
+			"at": "blow",
+			"radius": 2.4,
+			"damage": 9,
+			"delay": 0.3,
+			"pulses": 4,
+			"interval": 0.35
+		},
+		"geste_taille_croix": {
+			"points": 2.5,
+			"on": "finisher",
+			"cooldown": 0.5,
+			"shape": "cross",
+			"at": "blow",
+			"length": 6,
+			"half_width": 0.8,
+			"damage": 24,
+			"knockback": 2
+		},
+		"geste_lame_aimant": {
+			"points": 2.5,
+			"on": "kit",
+			"tags": [
+				"blade"
+			],
+			"cooldown": 0.7,
+			"shape": "burst",
+			"at": "blow",
+			"radius": 4.2,
+			"damage": 10,
+			"pull": 9
+		},
+		"geste_lame_fendue": {
+			"points": 2.5,
+			"on": "kit",
+			"tags": [
+				"blade"
+			],
+			"cooldown": 0.35,
+			"shape": "fan",
+			"at": "blow",
+			"count": 2,
+			"spread_deg": 70,
+			"length": 5,
+			"half_width": 0.6,
+			"damage": 22,
+			"knockback": 1
+		},
+		"geste_contre_pied": {
+			"points": 2.5,
+			"on": "dash_end",
+			"shape": "path",
+			"half_width": 1.1,
+			"damage": 26,
+			"delay": 0.45,
+			"knockback": 1
+		},
+		"geste_estoc_vide": {
+			"points": 2.5,
+			"on": "attack",
+			"after_dash": 2,
+			"shape": "line",
+			"at": "hero",
+			"length": 9,
+			"half_width": 0.8,
+			"damage": 30,
+			"knockback": 2
+		},
+		"geste_marteau": {
+			"points": 2.5,
+			"on": "kit",
+			"tags": [
+				"remparts",
+				"remparts_charges"
+			],
+			"cooldown": 0.9,
+			"shape": "burst",
+			"at": "blow",
+			"radius": 1.7,
+			"damage": 17,
+			"delay": 0.2,
+			"pulses": 3,
+			"interval": 0.25,
+			"shake": 0.12
+		},
+		"geste_mur_roulant": {
+			"points": 2.5,
+			"on": "kit",
+			"tags": [
+				"remparts",
+				"remparts_charges"
+			],
+			"cooldown": 0.9,
+			"shape": "line",
+			"at": "hero",
+			"length": 13,
+			"half_width": 1.4,
+			"damage": 20,
+			"knockback": 6
+		},
+		"geste_dette_de_fer": {
+			"points": 2.5,
+			"on": "finisher",
+			"store_ratio": 1.0,
+			"store_cap": 110,
+			"shape": "burst",
+			"at": "blow",
+			"radius": 3.2,
+			"damage": 8,
+			"knockback": 5,
+			"shake": 0.25
+		},
+		"geste_epines": {
+			"points": 2.5,
+			"on": "hurt",
+			"every": 2,
+			"shape": "fan",
+			"at": "blow",
+			"count": 5,
+			"spread_deg": 20,
+			"length": 6,
+			"half_width": 0.6,
+			"damage": 16,
+			"knockback": 4
+		},
+		"geste_harpon": {
+			"points": 2.5,
+			"on": "dash_end",
+			"shape": "burst",
+			"at": "hero",
+			"radius": 6.0,
+			"damage": 6,
+			"pull": 12,
+			"stun": 0.25
+		},
+		"geste_socle": {
+			"points": 2.5,
+			"on": "dash_end",
+			"ward": 16,
+			"ward_time": 2.5,
+			"cut_skill": 0.8
+		},
+		"geste_soleil_froid": {
+			"points": 2.5,
+			"on": "finisher",
+			"cooldown": 0.5,
+			"shape": "back",
+			"at": "blow",
+			"half_width": 1.0,
+			"damage": 34,
+			"delay": 0.55
+		},
+		"geste_nid": {
+			"points": 2.5,
+			"on": "finisher",
+			"cooldown": 0.5,
+			"shape": "burst",
+			"at": "blow",
+			"radius": 2.6,
+			"damage": 30,
+			"delay": 1.1,
+			"knockback": 4
+		},
+		"geste_sceau_jumeau": {
+			"points": 2.5,
+			"on": "kit",
+			"tags": [
+				"detonation_braise"
+			],
+			"cooldown": 0.9,
+			"shape": "burst",
+			"at": "blow",
+			"radius": 2.8,
+			"damage": 28,
+			"delay": 0.8
+		},
+		"geste_sceau_prede": {
+			"points": 2.5,
+			"on": "kit",
+			"tags": [
+				"detonation_braise"
+			],
+			"cooldown": 0.9,
+			"shape": "burst",
+			"at": "blow",
+			"radius": 4.0,
+			"damage": 8,
+			"pull": 9,
+			"heal": 0.015,
+			"cut_skill": 0.4
+		},
+		"geste_trainee": {
+			"points": 2.5,
+			"on": "dash_end",
+			"shape": "path",
+			"half_width": 1.0,
+			"damage": 9,
+			"delay": 0.15,
+			"pulses": 4,
+			"interval": 0.35
+		},
+		"geste_pas_de_cendre": {
+			"points": 2.5,
+			"on": "dash_start",
+			"shape": "burst",
+			"at": "hero",
+			"radius": 4.0,
+			"damage": 6,
+			"pull": 8,
+			"knockback": 7,
+			"delay": 0.25,
+			"pulses": 3,
+			"interval": 0.3,
+			"last_mult": 4
+		},
+		"geste_deuxieme_passage": {
+			"points": 2.5,
+			"on": "finisher",
+			"cooldown": 0.4,
+			"shape": "burst",
+			"at": "blow",
+			"radius": 2.4,
+			"damage": 26,
+			"delay": 0.6
+		},
+		"geste_point_mort": {
+			"points": 2.5,
+			"on": "finisher",
+			"cooldown": 1.5,
+			"shape": "burst",
+			"at": "blow",
+			"radius": 2.8,
+			"damage": 8,
+			"stun": 0.9
+		},
+		"geste_couloir": {
+			"points": 2.5,
+			"on": "kit",
+			"tags": [
+				"retour",
+				"retour_marque"
+			],
+			"cooldown": 0.5,
+			"shape": "back",
+			"half_width": 1.1,
+			"damage": 22
+		},
+		"geste_paradoxe": {
+			"points": 2.5,
+			"on": "kit",
+			"tags": [
+				"echo",
+				"paradoxe",
+				"retour_marque"
+			],
+			"cooldown": 0.6,
+			"shape": "burst",
+			"at": "blow",
+			"radius": 3.0,
+			"damage": 24,
+			"delay": 0.3,
+			"knockback": 2
+		},
+		"geste_avance_rapide": {
+			"points": 2.5,
+			"on": "kill",
+			"after_dash": 2,
+			"reset_dash": true,
+			"cut_skill": 0.4
+		},
+		"geste_temps_mort": {
+			"points": 2.5,
+			"on": "dash_end",
+			"cooldown": 1.2,
+			"shape": "burst",
+			"at": "hero",
+			"radius": 3.4,
+			"damage": 8,
+			"stun": 0.8
+		},
+		"geste_braise_puissance": {
+			"points": 2,
+			"on": "kill",
+			"every": 3,
+			"shape": "burst",
+			"at": "blow",
+			"radius": 2.8,
+			"damage": 22,
+			"knockback": 4
+		},
+		"geste_braise_cadence": {
+			"points": 2,
+			"on": "attack",
+			"every": 9,
+			"shape": "fan",
+			"at": "hero",
+			"count": 2,
+			"spread_deg": 180,
+			"length": 7,
+			"half_width": 0.7,
+			"damage": 18,
+			"knockback": 2
+		},
+		"geste_braise_vitalite": {
+			"points": 2,
+			"on": "kill",
+			"every": 4,
+			"heal": 0.02
+		},
+		"geste_braise_armure": {
+			"points": 2,
+			"on": "hurt",
+			"cooldown": 4,
+			"ward": 14,
+			"ward_time": 3,
+			"shape": "burst",
+			"at": "hero",
+			"radius": 3.0,
+			"damage": 12,
+			"knockback": 8
+		},
+		"geste_braise_canalisation": {
+			"points": 2,
+			"on": "skill",
+			"shape": "burst",
+			"at": "front",
+			"ahead": 3,
+			"radius": 3.2,
+			"damage": 30,
+			"delay": 0.5
+		},
+		"geste_braise_recharge": {
+			"points": 2,
+			"on": "dash_end",
+			"shape": "path",
+			"half_width": 1.0,
+			"damage": 16,
+			"cut_skill": 0.4
+		}
+	},
+	"special_labels": {
+		"geste_reacteur": "Sous 40 % de PV, chaque élimination explose.",
+		"geste_oeil": "Après un dash, ton premier coup transperce tout sur 7 m.",
+		"geste_aimant": "Tous les 12 coups, l’aimant ramène à toi les ennemis proches.",
+		"geste_coup_de_grace": "Une élimination sur 6 claque.",
+		"geste_second_sang": "Sous la moitié de tes PV, chaque élimination te soigne.",
+		"geste_trop_plein": "Ton premier coup après la compétence éclate.",
+		"geste_tole": "Un coup reçu sur 4 repousse qui t’approche.",
+		"geste_ressort": "Une élimination sur 4 recharge ton dash.",
+		"geste_frenesie": "Tous les 14 coups, une lame file devant toi.",
+		"geste_entaille": "Ton dash laisse une entaille sur son passage.",
+		"geste_rosace": "Tous les 16 coups, huit lames partent en rosace.",
+		"geste_faim_rouge": "Sous 60 % de PV, une élimination sur 3 te soigne et déchire ses voisins.",
+		"geste_poing": "Ton 3e coup cogne le sol, plus fort avec ton armure.",
+		"geste_croix": "Ton premier coup après la compétence ouvre une croix de 9 m.",
+		"geste_pressee": "Tous les 8 coups, ta compétence gagne 0,6 s.",
+		"geste_battement": "Tous les 18 coups, ton cœur bat : un soin et une onde.",
+		"geste_grele": "Tous les 14 coups, trois plaques tombent sur ta cible.",
+		"geste_surchauffe": "Ta compétence laisse 4 vagues autour de toi.",
+		"geste_courant": "Ton premier coup après un dash part en trois lames.",
+		"geste_cuirasse": "Sous 40 % de PV, un coup reçu te couvre d’un bouclier.",
+		"geste_boucle": "Une élimination juste après ta compétence lui rend 1 s.",
+		"geste_egide": "Ta compétence rend la moitié des coups encaissés."
+	},
+	"special_params": {
+		"dette_faille": {
+			"heal": 0.35,
+			"radius": 6.0,
+			"damage": 25.0,
+			"knockback": 18.0,
+			"shake": 0.9
+		}
+	}
+}

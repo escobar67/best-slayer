@@ -12,6 +12,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hub/BSForgeSubsystem.h"
 #include "InputCoreTypes.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchHeroRig.h"
@@ -200,7 +201,17 @@ void UBSRunHudWidget::DescribeBuild(FBSMenuRun& Out)
 		return;
 	}
 	const TArray<FBSRunHudStatRow> Rows = BookOf(Player->HeroId, *P).Rows(*Stats, BSRunHudFill::Sources(Player->Picked, Run->Mutators(), Forms), Player->Specials.Count(TEXT("twin_boomerang")));
-	BSRunHudFill::Pause(Out, Rows, BSRunHudFill::Gained(*Stats, P->GetData().Stats, Forms), BSRunHudFill::Active(Run->Mutators()));
+	BSRunHudFill::Pause(Out, Rows, FormsOf(*Stats, P->GetData().Stats), BSRunHudFill::Active(Run->Mutators()));
+}
+
+TArray<FBSRunHudMutator> UBSRunHudWidget::FormsOf(const FBSHeroStats& HeroStats, const FBSFlatJson& StatsJson) const
+{
+	TArray<FBSRunHudMutator> Out = BSRunHudFill::Gained(HeroStats, StatsJson, Forms);
+	if (const UBSForgeSubsystem* Smith = GetWorld() ? GetWorld()->GetSubsystem<UBSForgeSubsystem>() : nullptr)
+	{
+		BSRunHudFill::AddForge(Out, Smith->LocalNotes());
+	}
+	return Out;
 }
 
 void UBSRunHudWidget::WatchReserve(const ABSMatchDirector& D, const ABSMatchPlayerController& PC, UBSProgressionSubsystem& Progress, float Dt)
@@ -414,7 +425,7 @@ void UBSRunHudWidget::FillSheet(const ABSMatchDirector& D, const UBSProgressionS
 	Sheet.Items = View.Items;
 	if (const FBSHeroStats* Stats = Progress.StatsOf(Progress.LocalSlot))
 	{
-		Sheet.Forms = BSRunHudFill::Gained(*Stats, Progress.GetData().Stats, Forms);
+		Sheet.Forms = FormsOf(*Stats, Progress.GetData().Stats);
 		Sheet.Stats = BookOf(Player->HeroId, Progress).Rows(*Stats, BSRunHudFill::Sources(Player->Picked, Run->Mutators(), Forms), Player->Specials.Count(TEXT("twin_boomerang")));
 	}
 }

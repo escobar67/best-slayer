@@ -18,6 +18,8 @@ struct FBSRunOfferExtra
 	/** « Puissance 2/3 → Bourreau » ; vide : l'objet ne sert aucune transformation. */
 	FString Progress;
 	FBSMenuColor ProgressColor;
+	/** Carte croisée : ses deux familles, « Puissance  +  Armure ». */
+	FString Families;
 	/** Cette carte achève la transformation. */
 	bool bCompletes = false;
 };

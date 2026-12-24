@@ -214,6 +214,7 @@ FString BSRunHudFormat::Named(const FString& Template, const TArray<FString>& Pa
 FString BSRunHudArt::Emblem(const FBSFlatJson& CardArt, const FBSItemDef& Item)
 {
 	const auto Path = [](const FString& Key) { return FString(TEXT("cards/emblem_")) + Key + FString(TEXT(".png")); };
+	if (!Item.Emblem.IsEmpty()) { return Item.Emblem; }
 	if (Item.IsUnique()) { return Path(CardArt.TextOr(TEXT("unique"), TEXT("unique"))); }
 	FString Key;
 	if (CardArt.Text(FString(TEXT("items.")) + Item.Id, Key)) { return Path(Key); }

@@ -51,6 +51,8 @@ private:
 	/** Stats, transformations et mutateurs de la pause : mêmes noms et mêmes valeurs que la fiche. */
 	void DescribeBuild(FBSMenuRun& Out);
 	const FBSRunHudStatBook& BookOf(const FString& HeroId, const UBSProgressionSubsystem& Progress);
+	/** Ce que le joueur a construit : transformations gagnées, puis mutations, braises et dettes de la forge. */
+	TArray<FBSRunHudMutator> FormsOf(const FBSHeroStats& HeroStats, const FBSFlatJson& StatsJson) const;
 	/** Touche de la réserve, et mort du héros qui l'ouvre. */
 	void WatchReserve(const ABSMatchDirector& D, const ABSMatchPlayerController& PC, UBSProgressionSubsystem& Progress, float Dt);
 	void FillView(const ABSMatchDirector& D, const ABSMatchPlayerController& PC, const UBSProgressionSubsystem& Progress);

@@ -126,12 +126,15 @@ void FBSItemFeed::Advance(const FBSItemFeedFrame& Frame)
 	LastSkillLeft = Frame.SkillLeft;
 	if (Frame.bDead)
 	{
+		Effects->Tick();
 		return;
 	}
+	Effects->Tick();
 	for (const FNote& N : Hits) { Effects->OnHitDealt(static_cast<float>(N.Final)); }
 	if (bSkill) { Effects->OnSkillUsed(); }
 	if (bDashStart) { Effects->OnDashStart(From); }
 	RunAttacks(Hits, Blasts, Frame);
+	for (const FNote& N : Hits) { Effects->OnKitHit(N.Id, N.Feet, N.Tag); }
 	if (bDashEnd) { Effects->OnDashEnd(From, Frame.Feet); }
 	for (const FNote& N : Hits)
 	{

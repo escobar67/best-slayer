@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Items/BSTransformations.h"
+#include "Items/BSWeaponForge.h"
 #include "Progression/BSRunProgression.h"
 #include "UI/Hud/BSRunHudBoard.h"
 #include "UI/Hud/BSRunHudSheet.h"
@@ -21,6 +22,8 @@ namespace BSRunHudFill
 	BESTSLAYER_API TArray<FBSRunHudResource> Resources(const FBSWallet& Wallet, const FBSWalletConfig& Config, const TArray<FString>& Always, bool bAll);
 	/** Transformations réellement posées sur le héros (source « transfo:<id> » dans ses stats). */
 	BESTSLAYER_API TArray<FBSRunHudMutator> Gained(const FBSHeroStats& Stats, const FBSFlatJson& StatsJson, const FBSTransformations& Forms);
+	/** Mutations, braises et dettes, à la suite des transformations. */
+	BESTSLAYER_API void AddForge(TArray<FBSRunHudMutator>& Out, const TArray<FBSForgeNote>& Notes);
 	BESTSLAYER_API TArray<FBSRunHudMutator> Active(const FBSMutatorSet& Mutators);
 	/** Pause : les trois stats mises en avant, écrites comme dans la fiche, puis transformations et mutateurs. */
 	BESTSLAYER_API void Pause(FBSMenuRun& Out, const TArray<FBSRunHudStatRow>& Rows, const TArray<FBSRunHudMutator>& Forms, const TArray<FBSRunHudMutator>& Mutators);
