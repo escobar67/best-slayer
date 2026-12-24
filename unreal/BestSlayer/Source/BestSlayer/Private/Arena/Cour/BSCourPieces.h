@@ -22,7 +22,7 @@ namespace BSCourPieces
 	/** Brasero sur pied : vasque de fer, braises, flamme, escarbilles et lumière. */
 	void Brazier(FCourBuilder& M, FCourBuilder& Fire, const FCourFrame& F, const FVector& Foot, TArray<FBSCourLight>& Lights);
 	/** Statue d'astronome encapuchonné (3 m) qui tient un disque de bronze. */
-	void Astronomer(FCourBuilder& M, const FCourFrame& F, const FVector& Foot);
+	void Astronomer(FCourBuilder& M, const FCourFrame& F, const FVector& Foot, EBSCourMat Mat = EBSCourMat::Sombre);
 	/** Voûte d'arêtes sur un rectangle, ogives et clef : X0..X1, Z0..Z1, de Spring à Spring + Rise. */
 	void Vault(FCourBuilder& M, const FCourFrame& F, double X0, double X1, double Z0, double Z1, double Spring, double Rise, bool bFirstRib = true);
 	/** Anneau d'astrolabe appareillé (rayon, largeur, épaisseur, de A0 à A0 + Sweep), graduations et rotules de bronze. */

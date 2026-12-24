@@ -748,6 +748,9 @@ FBSCourCalibration FBSCourCalibration::Parse(const FBSFlatJson& Json)
 	C.NightSkyGain = Json.NumberOr(TEXT("night_sky_gain"), C.NightSkyGain);
 	C.NightFillLux = Json.NumberOr(TEXT("night_fill_lux"), C.NightFillLux);
 	C.DayFillLux = Json.NumberOr(TEXT("day_fill_lux"), C.DayFillLux);
+	C.NightCharacterFillLux = Json.NumberOr(TEXT("night_character_fill_lux"), C.NightCharacterFillLux);
+	C.DayCharacterFillLux = Json.NumberOr(TEXT("day_character_fill_lux"), C.DayCharacterFillLux);
+	C.bBrazierShadows = Json.NumberOr(TEXT("brazier_shadows"), C.bBrazierShadows ? 1.f : 0.f) > 0.5f;
 	C.FillElevationDeg = Json.NumberOr(TEXT("fill_elevation_deg"), C.FillElevationDeg);
 	C.GalleryCd = Json.NumberOr(TEXT("gallery_cd"), C.GalleryCd);
 	C.DayGalleryCd = Json.NumberOr(TEXT("day_gallery_cd"), C.DayGalleryCd);

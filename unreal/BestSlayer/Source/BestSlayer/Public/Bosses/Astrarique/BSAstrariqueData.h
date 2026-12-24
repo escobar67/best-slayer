@@ -27,6 +27,8 @@ struct BESTSLAYER_API FBSAstrariqueData
 	float ImpactMinShare = 0.15f;
 	/** Son de la mort en éclats (model > shatter > sound). */
 	FString ShatterSound;
+	/** Second son du même instant : la Faille qui se referme (« sound_2 »). */
+	FString ShatterSound2;
 
 	/** Anneaux de la phase Phase (1 ou 2). */
 	TArray<FBSAstrariqueRing> RingsOf(int32 Phase) const;

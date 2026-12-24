@@ -235,6 +235,10 @@ bool FBSVfxConfig::Load(const FBSVfxSources& Src, TArray<FString>& OutErrors, co
 	Boss.CraterAlpha = F.Num(B + TEXT("crater.alpha"));
 	Boss.CraterMax = FMath::RoundToInt(F.Num(B + TEXT("crater.max")));
 	Boss.CraterColor = F.Color(B + TEXT("crater.color"));
+	Corpse.Dust = F.Color(TEXT("boss_death.dust_color"));
+	Corpse.Reward = F.Color(TEXT("boss_death.reward_color"));
+	Corpse.WaveM = F.Num(TEXT("boss_death.dust_wave_m"));
+	Corpse.WaveS = F.Num(TEXT("boss_death.dust_wave_s"));
 	Budget.Craters = FMath::Min(Boss.CraterMax, FMath::RoundToInt(V.Num(TEXT("budget.craters"))));
 
 	Signatures.Reset();

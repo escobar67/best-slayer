@@ -503,6 +503,15 @@ BS_TEST(FBSPracticeEdgeTest, "BestSlayer.Practice.BordDesBoss")
 	BS_NEAR("Cour, de nuit", BSPractice::BossEdge(Maps, Waves, TEXT("cour"), Base), 30.f, 1e-3f);
 	BS_NEAR("Cour, de jour", BSPractice::BossEdge(Maps, Waves, TEXT("cour_jour"), Base), 30.f, 1e-3f);
 	BS_NEAR("carte inconnue : sol jouable et 3 m", BSPractice::BossEdge(FBSFlatJson(), FBSFlatJson(), TEXT("ailleurs"), 10.f), 13.f, 1e-3f);
+	{
+		float Half = 27.f, Edge = 30.f;
+		BSPractice::KeepOnGround(24.f, Half, Edge);
+		BS_NEAR("observatoire : rien hors du sol", Half, 24.f, 1e-3f);
+		BS_NEAR("observatoire : boss sur le sol", Edge, 24.f, 1e-3f);
+		Half = 27.f; Edge = 30.f;
+		BSPractice::KeepOnGround(0.f, Half, Edge);
+		BS_NEAR("Cour : bord des boss gardé", Edge, 30.f, 1e-3f);
+	}
 	BS_NEAR("posé dans la Fonderie, loin du muret", BSPractice::SpawnEdge(24.f, 22.5f), 18.5f, 1e-3f);
 	BS_NEAR("posé dans le Radôme, sous le bord des boss", BSPractice::SpawnEdge(20.f, 28.5f), 16.f, 1e-3f);
 	BS_PASS;

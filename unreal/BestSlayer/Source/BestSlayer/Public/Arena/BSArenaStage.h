@@ -20,6 +20,8 @@ struct BESTSLAYER_API FBSArenaStage
 	FTransform BossDoor = FTransform::Identity;
 	/** Du seuil de la porte de forge à la place de combat du boss (m) ; 0 : valeur de la fiche de l'arrivée (`exit_m`). */
 	double BossExitM = 0.0;
+	/** Demi-côté du sol (m) d'une arène sans fiche dans arena_maps.json (l'observatoire) ; 0 : les mesures de sa fiche valent. */
+	float PlayHalfM = 0.f;
 
 	/** Contre-lumière des personnages propre à l'arène (lux) ; négatif : valeur commune de presentation.json > character_fill. */
 	float CharacterFillLux = -1.f;

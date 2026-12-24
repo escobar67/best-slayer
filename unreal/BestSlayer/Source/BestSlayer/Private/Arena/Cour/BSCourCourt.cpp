@@ -270,6 +270,112 @@ namespace BSCourCourtImpl
 		M.Open = Was;
 	}
 
+	/** Repère de l'ouest : pignon à redents percé d'une rosace de neuf mètres, vitrail ancien à demi tombé. X = 0 au milieu. */
+	void RoseGable(FCourBuilder& M, const FCourFrame& G)
+	{
+		constexpr double R = 4.1, Half = 6.6, Foot = Upper + 0.5, Cy = Foot + 5.4, Shoulder = Cy + 5.0, Z = GalleryIn + 1.6;
+		const FCourFrame Top = G.Moved(0, Cy, Z), Low = Top.Rolled(CourPi);
+		// deux moitiés de mur autour de l'oculus, puis deux ordres de claveaux et leurs boudins
+		M.ArchWall(EMat::Pale, Top, R + 0.6, 0.0, Half, Shoulder - Cy, 1.3, 0.5);
+		M.ArchWall(EMat::Pale, Low, R + 0.6, 0.0, Half, Cy - Foot, 1.3, 0.45);
+		for (const FCourFrame& Side : {Top, Low})
+		{
+			M.Arch(EMat::Pale, Side, R, R + 0.68, 1.6, 17);
+			M.ArchRoll(EMat::Pale, Side, R + 0.04, 0.0, -0.66, 0.13, 28);
+			M.ArchRoll(EMat::Pale, Side, R + 0.78, 0.0, -0.72, 0.1, 28);
+		}
+		// remplage : moyeu, douze rayons, douze lobes au bord
+		auto Ring = [&](double X, double Y, double Radius, double Thick, int32 Points)
+		{
+			std::vector<FVector> Path;
+			for (int32 k = 0; k < Points; ++k)
+			{
+				const double A = CourTau * k / Points;
+				Path.push_back(Top.At(X + std::cos(A) * Radius, Y + std::sin(A) * Radius, -0.12));
+			}
+			M.Sweep(EMat::Pale, Path, Thick, 6, true, 0.6);
+		};
+		Ring(0, 0, 0.95, 0.15, 24);
+		Ring(0, 0, 2.75, 0.1, 36);
+		for (int32 k = 0; k < 12; ++k)
+		{
+			const double A = CourTau * k / 12.0, B = A + CourTau / 24.0, C = std::cos(A), S = std::sin(A);
+			M.Sweep(EMat::Pale, {Top.At(C * 1.0, S * 1.0, -0.12), Top.At(C * (R + 0.05), S * (R + 0.05), -0.12)}, 0.1, 6, false, 0.6);
+			Ring(std::cos(B) * 3.42, std::sin(B) * 3.42, 0.56, 0.065, 14);
+			for (int32 q = 0; q < 2; ++q)   // verres : un sur trois est tombé, les autres n'ont pas la même force
+			{
+				if (CourHash(k * 2.3 + q * 5.1) < 0.34)
+				{
+					continue;
+				}
+				const double R0 = q == 0 ? 1.05 : 2.85, R1 = q == 0 ? 2.65 : R - 0.02, A0 = A + 0.03, A1 = A + CourTau / 12.0 - 0.03;
+				auto P = [&](double Rr, double T) { return Top.At(std::cos(T) * Rr, std::sin(T) * Rr, 0.05); };
+				const double Force = 0.006 + 0.03 * CourHash(k * 4.7 + q * 1.9);
+				M.Quad(EMat::Fenetre, P(R0, A0), P(R1, A0), P(R1, B), P(R0, B), G.Z * -1.0, Force);
+				M.Quad(EMat::Fenetre, P(R0, B), P(R1, B), P(R1, A1), P(R0, A1), G.Z * -1.0, Force);
+			}
+		}
+		// pignon à redents, rongé d'un côté
+		constexpr int32 Rows = 7;
+		for (int32 r = 0; r < Rows; ++r)
+		{
+			const double Y = Shoulder + 0.4 + r * 0.8, Left = -Half + (r + 1) * 0.86, Right = Half - (r + 1) * 0.86 - (r > 3 ? 1.1 * (r - 3) : 0.0);
+			if (Right - Left < 0.8)
+			{
+				break;
+			}
+			M.Stone(EMat::Pale, G, FVector((Left + Right) * 0.5, Y, Z), FVector(Right - Left, 0.8, 1.25 - 0.03 * r), 0.07, 0.42 + 0.03 * (r % 3));
+			for (const double X : {Left, Right})
+			{
+				M.Stone(EMat::Pale, G, FVector(X, Y + 0.48, Z), FVector(0.7, 0.18, 1.5), 0.05, 0.6);
+			}
+		}
+		for (const double S : {-1.0, 1.0})   // contreforts à flèche
+		{
+			M.Stone(EMat::Pale, G, FVector(S * (Half + 0.55), (Foot + Shoulder + 1.0) * 0.5, Z), FVector(1.5, Shoulder + 1.0 - Foot, 2.0), 0.1, 0.5);
+			M.Stone(EMat::Pale, G, FVector(S * (Half + 0.55), Shoulder + 1.1, Z), FVector(1.8, 0.35, 2.3), 0.08, 0.6);
+			M.Spire(EMat::Pale, G.Moved(S * (Half + 0.55), Shoulder + 1.25, Z), 1.0, 5.2, 4, 7);
+		}
+	}
+
+	/** Repère du sud : un astronome colossal, debout sur la galerie, un soleil de bronze derrière la capuche. */
+	void Colossus(FCourBuilder& M, const FCourFrame& G)
+	{
+		constexpr double Scale = 2.45;
+		const FVector Foot(0, Upper + 0.5, GalleryIn + 2.4);
+		int32 Before[static_cast<int32>(EMat::Count)];
+		for (int32 m = 0; m < static_cast<int32>(EMat::Count); ++m)
+		{
+			Before[m] = M.Block->Sections[m].Vertices.Num();
+		}
+		Astronomer(M, G, Foot, EMat::Pale);
+		const FCourFrame Sun = G.Moved(Foot.X, Foot.Y + 3.02, Foot.Z + 0.3);
+		std::vector<FVector> Halo;
+		for (int32 k = 0; k < 36; ++k)
+		{
+			Halo.push_back(Sun.At(std::cos(CourTau * k / 36.0) * 0.82, std::sin(CourTau * k / 36.0) * 0.82, 0));
+		}
+		M.Sweep(EMat::Bronze, Halo, 0.055, 8, true, 0.6);
+		for (int32 k = 0; k < 16; ++k)   // rayons droits et courts en alternance ; deux ont cassé
+		{
+			if (k == 3 || k == 4)
+			{
+				continue;
+			}
+			const FCourFrame Ray = Sun.Rolled(CourTau * k / 16.0).Moved(0, 0.84, 0);
+			M.Lathe(EMat::Bronze, Ray, {{0.075, 0.0}, {0.06, 0.12}, {0.0, k % 2 == 0 ? 0.62 : 0.34}}, 6, true, 0.6);
+		}
+		const FVector Pivot = BSRadomeSpace::ToUnreal(G.At(Foot.X, Foot.Y, Foot.Z));
+		for (int32 m = 0; m < static_cast<int32>(EMat::Count); ++m)
+		{
+			TArray<FVector>& Vertices = M.Block->Sections[m].Vertices;
+			for (int32 v = Before[m]; v < Vertices.Num(); ++v)
+			{
+				Vertices[v] = Pivot + (Vertices[v] - Pivot) * Scale;
+			}
+		}
+	}
+
 	/** Statue ou candélabre, bannière ou feston : même règle que Godot pour les tentures et les bougies. */
 	void Gallery(FCourBuilder& M, FCourBuilder& Fire, const FBSCourLayout& L, int32 SideIndex, TArray<FBSCourLight>& Lights)
 	{
@@ -315,9 +421,17 @@ namespace BSCourCourtImpl
 		{
 			return Line > 1 && Line < N - 1 && std::abs(Line - DoorBay) > 1 && CourHash(Line * 5.7 + SideIndex * 2.3) < 0.2;
 		};
+		// trois travées hautes laissent la place au repère du côté : rosace à l'ouest, colosse au sud
+		const bool bLandmark = SideIndex != 0;
+		auto Cleared = [&](double X) { return bLandmark && std::fabs(X) < 8.9; };
 		for (int32 i = 0; i < N; ++i)
 		{
 			FCourBay& B = Bays[static_cast<size_t>(i)];
+			if (Cleared((B.X0 + B.X1) * 0.5))
+			{
+				B.Upper = ECourUpper::Gone;
+				continue;
+			}
 			B.Upper = Fallen(i) || Fallen(i + 1) ? ECourUpper::Gone : (!B.bPortal && CourHash(i * 2.9 + SideIndex * 7.1) < 0.25 ? ECourUpper::Broken : ECourUpper::Whole);
 		}
 
@@ -373,7 +487,10 @@ namespace BSCourCourtImpl
 			M.Open = 1.0;
 			// quelques colonnes hautes sont tombées : la ligne de crête est brisée
 			const bool bFallen = Fallen(static_cast<int32>(i));
-			Column(M, G, FVector(Lines[i], Upper + 0.5, GalleryIn + 1.6), bFallen ? 1.6 + CourHash(i * 3.1) : 4.6, 0.9, EMat::Pale, bFallen, true);
+			if (!Cleared(Lines[i] * 1.2))   // les colonnes du milieu ; celles du bord portent encore l'arc voisin
+			{
+				Column(M, G, FVector(Lines[i], Upper + 0.5, GalleryIn + 1.6), bFallen ? 1.6 + CourHash(i * 3.1) : 4.6, 0.9, EMat::Pale, bFallen, true);
+			}
 			// console sous la corniche et contrefort adossé
 			M.Stone(EMat::Pale, G, FVector(Lines[i], (Spring + Upper) * 0.5, GalleryIn + 0.02), FVector(0.62, Upper - Spring, 0.3), 0.04, 0.5);
 			M.Lathe(EMat::Pale, G.Moved(Lines[i], Upper - 0.72, GalleryIn - 0.12), {{0.0, -0.5}, {0.14, -0.3}, {0.2, -0.05}, {0.34, 0.2}, {0.36, 0.32}}, 10, true, 0.6);
@@ -454,11 +571,12 @@ namespace BSCourCourtImpl
 			// tentures, statues, candélabres, garde-corps
 			if (!B.bPortal)
 			{
-				if ((i + NameLength) % 3 == 0)
+				// bannières seules au sud, festons seuls à l'ouest, les deux à l'est : chaque façade se reconnaît sans son couronnement
+				if ((i + NameLength) % 3 == 0 && SideIndex != 1)
 				{
 					Banner(M, G, FVector(X, Upper - 0.6, GalleryIn - 0.1), 2.2, 5.2);
 				}
-				else if ((i + NameLength) % 3 == 1)
+				else if ((i + NameLength) % 3 == 1 && !bSouth)
 				{
 					Swag(M, G, FVector(X, Spring + 0.3, GalleryIn - 0.12), W - 0.8, 1.6);
 				}
@@ -493,6 +611,15 @@ namespace BSCourCourtImpl
 			{
 				M.ArchRoll(EMat::Pale, Hi, Ru + 0.02, Ru * 0.22, -0.3, 0.07);
 				M.ArchWall(EMat::Pale, Hi, Ru + 0.38, 0.22, W * 0.5, 4.0, 0.8, 0.5);
+				for (const int32 S : {-1, 1})   // la tranche du mur se voit là où la travée voisine est tombée
+				{
+					const int32 Next = i + S;
+					if (Next < 0 || Next >= N || Bays[static_cast<size_t>(Next)].Upper != ECourUpper::Whole)
+					{
+						const double E = S * W * 0.5;
+						M.Quad(EMat::Pale, Hi.At(E, 0, -0.4), Hi.At(E, 0, 0.4), Hi.At(E, 4.0, 0.4), Hi.At(E, 4.0, -0.4), Hi.X * static_cast<double>(S), 0.42);
+					}
+				}
 			}
 		}
 
@@ -568,6 +695,14 @@ namespace BSCourCourtImpl
 			M.Stone(EMat::Pale, S, FVector(Steps * Tread + 1.5, Rise * Steps * 0.5, 1.6), FVector(3.0, Rise * Steps, 3.0), 0.05, 0.5);
 			Balustrade(M, S, FVector(0, 0.2, 0.2), FVector(Steps * Tread, Rise * Steps, 0.2), 0.95);
 			M.Open = 1.0;
+		}
+		if (SideIndex == 1)
+		{
+			RoseGable(M, G);
+		}
+		else if (bSouth)
+		{
+			Colossus(M, G);
 		}
 		for (const double X : {-12.0, 12.0})
 		{

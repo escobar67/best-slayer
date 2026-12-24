@@ -136,6 +136,7 @@ bool ABSPracticeStage::Begin(ABSTrainingController& InPlayer)
 		UE_LOG(LogBestSlayer, Error, TEXT("Entraînement : %s"), *Error);
 	}
 	BossEdgeM = BSPractice::BossEdge(Maps, Waves, Arena.MapId, HalfSizeM);
+	BSPractice::KeepOnGround(Arena.PlayHalfM, HalfSizeM, BossEdgeM);
 	Overlay = MakeShared<FBSPracticeOverlay>(InPlayer.GetCatalog());
 	ReadHero(*Overlay);
 	FBSTrainingShowTuning& Show = Overlay->Danger.Show;
@@ -549,17 +550,20 @@ void ABSPracticeStage::WatchFall(float Dt)
 		const float Power = Falls[0].Power;
 		Falls.RemoveAt(0);
 		PlayAt(TEXT("boss_corpse_fall"), FallAt);
+		ABSVfxWorld::BossCorpse(this, TEXT("boss_corpse_fall"), FallAt, Power);
 		if (UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>()) { Shaker->AddShake(FallShake * Power); }
 		if (UBSMatchHeroRig* Rig = HeroRig()) { Rig->RumbleBy(FallShake * Power); }
 		if (Falls.Num() == 0)
 		{
 			PlayAt(TEXT("boss_corpse_rumble"), FallAt);
+			ABSVfxWorld::BossCorpse(this, TEXT("boss_corpse_rumble"), FallAt);
 			ChimeAt = DeathAge + ChimeDelayS;
 		}
 	}
 	if (ChimeAt >= 0.f && DeathAge >= ChimeAt)
 	{
 		PlayCue(TEXT("boss_victory"));
+		ABSVfxWorld::BossCorpse(this, TEXT("boss_victory"), FallAt);
 		DeathAge = ChimeAt = -1.f;
 	}
 }

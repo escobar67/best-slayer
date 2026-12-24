@@ -1,6 +1,7 @@
 #include "Match/BSMatchMarker.h"
 #include "Match/BSMatchBlocks.h"
 
+#include "Audio/BSAudioSubsystem.h"
 #include "BSMatchShapes.h"
 #include "Combat/BSEnemyHit.h"
 #include "Components/BoxComponent.h"
@@ -117,6 +118,7 @@ ABSMatchMarker* ABSMatchMarker::Drop(UWorld& World, EBSMatchMark InKind, const F
 	Mark->bRiftBorn = bRift;
 	Mark->Build();
 	if (InKind == EBSMatchMark::Spawn) { Mark->Announce(FString()); }
+	if (InKind == EBSMatchMark::Rift) { UBSAudioSubsystem::Hum(Mark, TEXT("portal_hum")); }
 	return Mark;
 }
 

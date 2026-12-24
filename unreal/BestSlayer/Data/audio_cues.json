@@ -84,6 +84,38 @@
 	"audio_overlay": {
 		"_doc": "Sons propres à la version Unreal (unreal/BestSlayer/Audio/sfx/ue_*.wav, faits par unreal/tools/derive_sounds.sh à partir de prises CC0 d'OpenGameArt, unreal/BestSlayer/Audio/sources/cc0, ou de synthèse). Même format qu'audio.json ; un événement de même nom remplace celui d'audio.json, les tables s'ajoutent (clé par clé). Contrôles AAA du 2026-12-23 : S26 refus, E27 Soigneur et Volant, S28 renvoi, S30-S31 Mère-Crachat.",
 		"events": {
+			"portal_hum": {
+				"_doc": "Bourdonnement de la Faille ouverte (audio.json > portal_hum_db), tenu par UBSAudioSubsystem::Hum (S11).",
+				"loop": true,
+				"volume_db": -16.0,
+				"bus": "Effets",
+				"priority": 3,
+				"files": ["qvantor_portal_hum.wav"]
+			},
+			"low_health": {
+				"_doc": "Un battement de cœur ; le rythme vient de FBSAudioRules::LowHealthBeat, le seuil d'audio.json > music > low_health_ratio (S16).",
+				"volume_db": -9.0,
+				"bus": "Effets",
+				"priority": 2,
+				"files": ["ue_low_health_1.wav"]
+			},
+			"card_hover": {
+				"_doc": "Survol : effleurement sec et court. Choisir garde card_pick_1.wav, l'ouverture a son éventail (S14).",
+				"min_interval_s": 0.04,
+				"pitch_var": 0.05,
+				"volume_db": -14.0,
+				"bus": "Interface",
+				"priority": 4,
+				"ui": true,
+				"files": ["ue_card_hover_1.wav", "ue_card_hover_2.wav"]
+			},
+			"offer_open": {
+				"volume_db": -9.0,
+				"bus": "Interface",
+				"priority": 3,
+				"ui": true,
+				"files": ["ue_offer_open_1.wav"]
+			},
 			"ui_refuse": {
 				"min_interval_s": 0.25,
 				"volume_db": -10.0,
