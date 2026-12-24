@@ -460,7 +460,7 @@ namespace BSSettingsModelDetail
 		const FBSInputActionDef* const Def = Action == "interact" ? BSSettingsModel::FindAction(Action) : nullptr;
 		if (Def != nullptr)
 		{
-			for (const char* Key : {Def->Keyboard, "G", "H", "T", "V", "N", "Y", "U"})
+			for (const char* Key : {Def->Keyboard, "H", "T", "V", "N", "Y", "U", "G"})
 			{
 				if (BSSettingsModel::FindConflict(B, Action, Key).empty()) { return Key; }
 			}

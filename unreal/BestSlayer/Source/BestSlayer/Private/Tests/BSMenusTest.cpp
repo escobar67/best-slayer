@@ -2026,13 +2026,13 @@ BS_TEST(FBSMenusKeysTest, "BestSlayer.Menus.Touches")
 		Click(TEXT("key:look_left"));
 		S.KeyPressed(TEXT("F11"));
 		BS_TRUE("touche réservée refusée", S.WantsKey());
-		S.KeyPressed(TEXT("F"));
+		S.KeyPressed(TEXT("Tab"));
 		BS_TRUE("la perte se dit", S.GetConfirm().Page.Items[0].Label == FString(TEXT("Remplacer")));
 		Wait(S, 0.4f);
 		BS_TRUE("longue question propre", PaintFlaws(S, bMain ? "options_perte" : "options_perte_autre", W).IsEmpty());
 		S.Input(EBSMenuInput::Left);
 		S.Input(EBSMenuInput::Accept);
-		BS_TRUE("plus rien pour Interagir", Label(TEXT("key:interact")) == FString(TEXT("—")));
+		BS_TRUE("plus rien pour la fiche", Label(TEXT("key:sheet")) == FString(TEXT("—")));
 		// Mauvais appareil : expliqué, et le temps repart
 		Click(TEXT("key:jump"));
 		Wait(S, 6.f);
@@ -2074,7 +2074,8 @@ BS_TEST(FBSMenusKeysTest, "BestSlayer.Menus.Touches")
 		BS_TRUE("case vidée puis rendue", Label(TEXT("key:jump")) == FString(TEXT("Espace")));
 		BS_TRUE("attaque à la manette : phrase exacte", S.Keys->ClearLoss(TEXT("attack"), true).Contains(TEXT("n'aura plus de bouton à la manette")));
 		BS_TRUE("dash : B répond encore, rien à craindre", S.Keys->ClearLoss(TEXT("dash"), true).IsEmpty());
-		BS_TRUE("le reste se vide d'un appui", S.Keys->ClearLoss(TEXT("interact"), false).IsEmpty());
+		BS_TRUE("le reste se vide d'un appui", S.Keys->ClearLoss(TEXT("sheet"), false).IsEmpty());
+		BS_TRUE("Interagir, lui, se vide après confirmation", S.Keys->ClearLoss(TEXT("interact"), false).Contains(TEXT("Interagir")));
 		Click(TEXT("pad:jump"));
 		S.KeyPressed(TEXT("Gamepad_LeftThumbstick"));
 		BS_TRUE("bouton de manette posé", !S.WantsKey() && Label(TEXT("pad:jump")) == FString(TEXT("L3")));
