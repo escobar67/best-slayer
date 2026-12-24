@@ -390,7 +390,7 @@ void UBSModelPresenter::TintOverlay()
 	}
 	const ACharacter* Character = Cast<ACharacter>(GetOwner());
 	UMaterialInstanceDynamic* Worn = Character ? Cast<UMaterialInstanceDynamic>(Character->GetMesh()->GetOverlayMaterial()) : nullptr;
-	if (Worn && Worn->Parent == Parent) // le liseré d'un coup peut occuper la place : on réessaie à l'image suivante
+	if (Worn && Worn->Parent.Get() == Parent) // le liseré d'un coup peut occuper la place : on réessaie à l'image suivante
 	{
 		Worn->SetVectorParameterValue(TEXT("Color"), BSVfxDanger::Seen(*Raw));
 		OverlayMode = Mode;
