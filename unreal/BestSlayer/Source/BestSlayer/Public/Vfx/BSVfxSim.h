@@ -438,6 +438,8 @@ public:
 	/** Pulsation : gerbe des couches « on_burst » et sursaut de lumière. */
 	void KickZone(int32 Id);
 	void StopZone(int32 Id);
+	/** Les zones vivantes de la nature Old prennent l'aspect New (option daltonienne changée en pleine partie). */
+	void Repaint(const FBSVfxZoneKind& Old, const FBSVfxZoneKind& New);
 	/** Éteint en 0,1 s les marques d'alerte de cette zone, ou les flammes de ce groupe. */
 	void EndOmen(int32 Id);
 	void SetAnchor(int32 Id, const FVector& At, const FLinearColor& Color);

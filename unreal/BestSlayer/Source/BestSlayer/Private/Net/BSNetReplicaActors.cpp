@@ -21,6 +21,7 @@
 #include "Net/BSNetForeseen.h"
 #include "Net/BSNetSpace.h"
 #include "Vfx/BSAaaWorld.h"
+#include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace BSNetReplicaImpl
@@ -463,7 +464,7 @@ void ABSNetVolant::Land()
 	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
 	const FVector Feet = GetFeet();
 	const FVector Along = Forward();
-	if (Vfx) { Vfx->Play(Feet, 4.f, [this, &Feet, &Along](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::DiveLand(Sim, Cfg, Feet, Along, TelegraphColor); }); }
+	if (Vfx) { Vfx->Play(Feet, 4.f, [this, &Feet, &Along](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::DiveLand(Sim, Cfg, Feet, Along, BSVfxDanger::Seen(TelegraphColor)); }); }
 	UBSAudioSubsystem::Cue(this, TEXT("volant.land"), Feet, EnemyId.ToString());
 }
 
@@ -497,11 +498,11 @@ void ABSNetVolant::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& 
 	{
 		const FVector End = BSVolantRules::DiveEnd(GetFeet(), AimFeet, Brain.T.DiveMaxDistance);
 		BSEnemyFx::DiveLine(Glow, Middle() + Forward() * 50.f, End + FVector(0.0, 0.0, LineHeightCm),
-			FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f), View, TelegraphColor, DiveLook);
+			FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f), View, BSVfxDanger::Seen(TelegraphColor), DiveLook);
 	}
 	if (Trail > 0.f)
 	{
-		BSEnemyFx::DiveStreak(Glow, DiveStartAt, Middle(), Trail, View, TelegraphColor, DiveLook);
+		BSEnemyFx::DiveStreak(Glow, DiveStartAt, Middle(), Trail, View, BSVfxDanger::Seen(TelegraphColor), DiveLook);
 	}
 }
 

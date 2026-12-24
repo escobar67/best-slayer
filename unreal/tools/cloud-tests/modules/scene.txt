@@ -1,6 +1,7 @@
 # Module scène jouable / présentation (BestSlayer.Presentation.*).
 Private/Presentation/BSClipRules.cpp
 Private/Tests/BSClipRulesTest.cpp
+Private/Combat/BSCombatMath.cpp
 Private/Presentation/BSCombatFxSim.cpp
 Private/Tests/BSCombatFxTest.cpp
 Private/Presentation/BSBossFraming.cpp

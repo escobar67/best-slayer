@@ -184,6 +184,9 @@ public:
 	/** Le déplacement bute sur quelque chose : contact gardé pour le pas d'IA suivant. */
 	virtual void MoveBlockedBy(const FHitResult& Impact) override;
 
+	/** Valeurs de ce type d'ennemi (résistances, armure) : couleur des chiffres de dégâts. */
+	const FBSEnemyData& GetStats() const { return Data; }
+
 	/** Pas d'IA fixe (1/60 s) ; public pour les tests. */
 	void StepAI(float Dt);
 

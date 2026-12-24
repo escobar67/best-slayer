@@ -38,8 +38,20 @@ struct BESTSLAYER_API FBSDamageNumberConfig
 	float CritLifeS = 0.85f;
 	float CritPopFrom = 1.8f;
 	float CritPopS = 0.14f;
+	/** Couleurs par type de dégâts (numbers > colors) ; critique > réduit > type. */
 	FLinearColor Color = FLinearColor(1.f, 1.f, 1.f);
+	FLinearColor Fire = FLinearColor(1.f, 0.2542f, 0.0137f);
+	FLinearColor Lightning = FLinearColor(0.0497f, 0.3916f, 1.f);
+	FLinearColor Rift = FLinearColor(0.3278f, 0.0742f, 1.f);
+	FLinearColor Reduced = FLinearColor(0.3231f, 0.3515f, 0.3813f);
 	FLinearColor CritColor = FLinearColor(1.f, 0.7f, 0.03f);
+	/** Part des dégâts bruts sous laquelle le chiffre est gris. */
+	float ReducedRatio = 0.5f;
+
+	/** Kept : part des dégâts que l'armure, la résistance et le bouclier laissent passer. */
+	FLinearColor ColorOf(FName Type, float Kept) const;
+	/** Part laissée par une résistance, une armure (coup physique seulement) et un bouclier (`combat_math.gd`, F1). */
+	static float KeptShare(FName Type, float Resistance, float Armor, float ShieldReduction);
 };
 
 /** Réglages des effets de coup, lus dans feedback.json (impact, sparks, death_burst). */
@@ -141,6 +153,8 @@ struct BESTSLAYER_API FBSDamageNumber
 	float FirstS = 0.f;
 	float LastS = 0.f;
 	bool bCrit = false;
+	/** Couleur du dernier coup ajouté ; un critique garde la sienne. */
+	FLinearColor Color = FLinearColor(1.f, 1.f, 1.f);
 	float Side = 1.f;
 	FVector At = FVector::ZeroVector;
 };
@@ -161,7 +175,7 @@ public:
 	FBSDamageNumberConfig Cfg;
 
 	/** Enregistre un coup ; renvoie le total affiché, 0 si le chiffre n'apparaît pas (plafond). */
-	int32 Add(int32 TargetId, float NowS, float Amount, bool bCrit, const FVector& At);
+	int32 Add(int32 TargetId, float NowS, float Amount, bool bCrit, const FVector& At, const FLinearColor& Color = FLinearColor(1.f, 1.f, 1.f));
 	void Prune(float NowS);
 	FBSDamageNumberLook Look(const FBSDamageNumber& N, float NowS) const;
 	const TArray<FBSDamageNumber>& GetItems() const { return Items; }

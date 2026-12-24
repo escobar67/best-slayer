@@ -957,6 +957,7 @@ void ABSMatchDirector::PlayWaveEvent(const FBSWaveEvent& E)
 			Entry.Group = E.GroupId;
 			Entry.Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, FloorAt(Order.At), static_cast<float>(Order.AISeed % 360), static_cast<float>(E.MarkerSeconds), Run->GetFlow().IsRiftWave(),
 				Order.Entry.bElite ? static_cast<float>(Run->GetFlow().GetTables().MarkerEliteScale) : 1.f);
+			if (Entry.Mark.IsValid()) { Entry.Mark->Announce(Order.Entry.TypeId); }
 			Marks.Add(Entry);
 		}
 		if (E.bWithSound && E.Points.Num() > 0) { TeamSound(TEXT("match.group_spawn"), false, FloorAt(E.Points[0]), true); }

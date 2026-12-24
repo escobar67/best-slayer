@@ -437,7 +437,10 @@ void ABSPracticeStage::HandleAdds(ABSBossBase* Caller, FName Type, const TArray<
 		Add.Left = AddWarnS;
 		const FVector Feet = FloorAt(At);
 		if (Adds.Num() == 0) { PlayCueAt(TEXT("match.group_spawn"), Feet); }
-		ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, Feet, static_cast<float>(Add.Order.AISeed * 67 % 360), AddWarnS);
+		if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, Feet, static_cast<float>(Add.Order.AISeed * 67 % 360), AddWarnS))
+		{
+			Mark->Announce(Add.Order.Entry.TypeId);
+		}
 		Adds.Add(Add);
 	}
 }
