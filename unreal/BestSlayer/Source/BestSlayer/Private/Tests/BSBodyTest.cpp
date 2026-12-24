@@ -402,12 +402,52 @@ BS_TEST(FBSBodyGlowTest, "BestSlayer.Body.MembreQuiFrappe")
 	const FBSPoseBone Root = Joint(Limb.From), Tip = Joint(Limb.To);
 	const FVector A = Root.Pos + Root.Rot.Rotate(Limb.A), B = Tip.Pos + Tip.Rot.Rotate(Limb.B);
 	const FVector Chest = Joint(TEXT("Hips")).Pos;
-	const auto At = [&](const FVector& P, double Rim, double Amount) { return BSStrikeGlowMath::Light(P, A, B, Limb.RadiusCm, Rim, Amount); };
+	const auto At = [&](const FVector& P, double Rim, double Amount) { return BSStrikeGlowMath::Light(P, A, B, Limb.RadiusCm, Rim, Amount, Amount); };
 	std::printf("  fin d'annonce, contour du bassin : %.2f avant, %.2f après ; pointe de la faux : %.2f\n", BSStrikeGlowMath::OldLight(0.6, 1.0), At(Chest, 0.6, 1.0), At(B, 0.6, 1.0));
 	BS_TRUE("le corps redevient lisible", At(Chest, 0.6, 1.0) < BSStrikeGlowMath::OldLight(0.6, 1.0) * 0.15);
 	BS_TRUE("l'arme brille au moins autant qu'avant", At(B, 0.6, 1.0) >= BSStrikeGlowMath::OldLight(0.6, 1.0));
 	BS_TRUE("la lumière monte : la base d'abord", At(A, 0.6, 0.4) > At(B, 0.6, 0.4) * 1.8);
-	BS_TRUE("de face, pas d'aplat", At(B, 0.0, 1.0) < 0.4);
+	BS_TRUE("un pan de biais (60°) garde sa matière", At(B, std::pow(0.5, 3.2), 1.0) < BSStrikeGlowMath::OldLight(std::pow(0.5, 3.2), 1.0) * 0.25);
+	BS_TRUE("de face, pas d'aplat", At(B, 0.0, 1.0) < 0.06);
+	BS_PASS;
+}
+
+BS_TEST(FBSBodyBossGlowTest, "BestSlayer.Body.AnnonceDesBoss")
+{
+	// Courbe des boss (BSBossBase, même calcul chez l'invité) : surbrillance pleine dès le quart, montée sur l'avancée vraie
+	const FVector A = FVector::ZeroVector, B(0.0, 0.0, 200.0);
+	const auto Boss = [&](const FVector& P, double T) { return BSStrikeGlowMath::Light(P, A, B, 30.0, 0.6, FMath::Min(T * 4.0, 1.0), T); };
+	const auto Old = [&](const FVector& P, double T) { return BSStrikeGlowMath::Light(P, A, B, 30.0, 0.6, FMath::Min(T * 4.0, 1.0), FMath::Min(T * 4.0, 1.0)); };
+	std::printf("  pointe, en part de son plein éclat : 25 %% de la préparation %.2f (avant : %.2f), 60 %% %.2f, 85 %% %.2f, fin %.2f\n",
+		Boss(B, 0.25) / Boss(B, 1.0), Old(B, 0.25) / Old(B, 1.0), Boss(B, 0.6) / Boss(B, 1.0), Boss(B, 0.85) / Boss(B, 1.0), 1.0);
+	BS_TRUE("au quart, la base brille déjà", Boss(A, 0.25) > Boss(A, 1.0) * 0.9);
+	BS_TRUE("mais pas la pointe", Boss(B, 0.25) < Boss(B, 1.0) * 0.4 && Boss(B, 0.6) < Boss(B, 1.0) * 0.4);
+	BS_TRUE("elle s'allume quand le coup part", Boss(B, 0.95) > Boss(B, 1.0) * 0.8);
+
+	// Chaque attaque de bosses.json nomme son membre : aucune ne tombe sur « default » sans qu'on l'ait choisi
+	const FBSFlatJson Attacks = BodyFlat(BS_BODY_DIR "bosses.flat");
+	int Count = 0;
+	for (const char* Id : {"contremaitre", "mere_crachat", "grand_recycleur", "astrarique"})
+	{
+		FBSStrikeGlow Glow;
+		BS_TRUE(Id, FBSStrikeGlow::Load(BodyJson(), TEXT("strike_glow"), FString(Id), Glow));
+		const FString Start = FString(Id) + TEXT(".attacks.");
+		for (const FBSFlatJson::FEntry& Entry : Attacks.Entries)
+		{
+			if (!Entry.Key.StartsWith(Start) || !Entry.Key.EndsWith(TEXT(".windup"))) { continue; }
+			const FString Attack = Entry.Key.Mid(Start.Len(), Entry.Key.Len() - Start.Len() - 7);
+			bool bNamed = false;
+			for (const FBSStrikeGlow::FMove& Move : Glow.Moves) { bNamed = bNamed || Move.Attack == Attack; }
+			BS_TRUE(*Attack, bNamed);
+			++Count;
+		}
+	}
+	BS_EQ("attaques vérifiées", Count, 20);
+	// Grappin puis pilon : l'attaque en cours change en pleine action, le membre allumé aussi
+	FBSStrikeGlow Ctm;
+	FBSStrikeGlow::Load(BodyJson(), TEXT("strike_glow"), TEXT("contremaitre"), Ctm);
+	BS_TRUE("le grappin allume la chaîne", (*Ctm.Find(TEXT("hook")))[0].To == TEXT("crochet"));
+	BS_TRUE("le pilon qui suit allume le pilon", (*Ctm.Find(TEXT("pilon")))[0].From == TEXT("RightHand"));
 	BS_PASS;
 }
 

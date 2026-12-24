@@ -160,6 +160,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") FName GetCurrentAttack() const { return CurrentAttack; }
 	/** Avancement de la préparation (0..1). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetWindupAmount() const { return WindupAmount; }
+	/** Avancée de l'annonce allumée, préparation ou coup enchaîné (0..1) ; 0 : rien ne brille. */
+	float GetGlowProgress() const { return GlowProgress; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") FBSBossData GetBossData() const { return Boss; }
 	/** Palier d'armure du boss final (0 = aucune). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") int32 GetArmorTier() const { return Armor.bEnabled ? Armor.Tier : 0; }
@@ -287,8 +289,14 @@ protected:
 	/** Le minuteur du boss final force la phase suivante (juste avant le changement de phase) : rugissement de rage. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnPhaseTimer();
 
-	/** Surbrillance de préparation (0..1). */
-	void SetGlow(float Amount);
+	/** Surbrillance de préparation (0..1) ; Progress : avancée vraie de l'annonce, qui fait monter la lumière le long du membre (négatif : Amount). */
+	void SetGlow(float Amount, float Progress = -1.f);
+	/**
+	 * Un coup annoncé en pleine action, quand l'attaque passe de From à To : durée de son annonce (s), 0 si ce n'en est pas un.
+	 * Lu aussi par la copie d'un invité, qui ne reçoit que le changement d'attaque.
+	 */
+	virtual float FollowUpWindupS(FName From, FName To) const { return 0.f; }
+	float GlowProgress = 0.f;
 
 	FBSBossData Boss;
 	FBSBossCommonData Common;

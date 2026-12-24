@@ -361,6 +361,7 @@ def danger_zone():
 
 # Annonce sur le membre qui frappe : la même formule que BSStrikeGlowMath::Light (vérifiée au cloud). A et B bornent le membre
 # dans le repère du modèle ; rayon 0 : pas de membre connu, tout le contour s'allume comme avant.
+# Climb = avancée vraie de l'annonce, à part d'Intensity : la surbrillance d'un boss est pleine dès le quart.
 LIMB_LIGHT = r"""
 float light = Rim * 0.10;
 float3 ends[4] = { A1, B1, A2, B2 };
@@ -371,8 +372,8 @@ for (int i = 0; i < 2; ++i)
     float3 rel = P - ends[i * 2];
     float t = saturate(dot(rel, along) / max(dot(along, along), 0.001));
     float lit = radius[i] > 0.0 ? 1.0 - smoothstep(0.8, 1.35, length(rel - along * t) / radius[i]) : 0.0;
-    float climb = 1.0 - smoothstep(Intensity * 1.25 - 0.25, Intensity * 1.25, t);
-    light = max(light, Rim * 0.10 + lit * (0.25 + 0.75 * climb) * (0.05 + 0.9 * Rim));
+    float climb = 1.0 - smoothstep(Climb * 1.25 - 0.25, Climb * 1.25, t);
+    light = max(light, Rim * 0.10 + lit * (0.2 + 0.8 * climb) * (0.012 + 0.95 * Rim * smoothstep(0.15, 0.6, Rim)));
 }
 if (R1 + R2 <= 0.0) { light = 0.04 + Rim; }
 return Color.rgb * Intensity * Gain * light;
@@ -412,7 +413,7 @@ def glow_surface(name, default_color, default_intensity, gain, core):
     code = "return Color.rgb * Intensity * Gain * (0.9 + Rim);"
     if not core:
         code = LIMB_LIGHT
-        ins += limb_inputs(mat)
+        ins += limb_inputs(mat) + [("Climb", scalar(mat, "Climb", 1.0, -900, 420), "")]
     em = custom(mat, name + " : lumière", code, ins, F3, -500, 100)
     mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     finish(mat)

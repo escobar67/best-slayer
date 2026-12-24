@@ -426,7 +426,10 @@ void UBSModelPresenter::LightLimb()
 {
 	const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(GetOwner());
 	const ABSBossBase* Boss = Cast<ABSBossBase>(GetOwner());
-	if (!LivingSetup.IsValid() || LivingSetup->Glow.Moves.Num() == 0 || (Enemy ? Enemy->GetTelegraphAmount() <= 0.f : !Boss || Boss->GetBossState() != EBSBossState::Windup))
+	// L'avancée vraie, pas la surbrillance : celle d'un boss est pleine dès le quart de la préparation. Un coup enchaîné
+	// (pilon après le grappin) s'annonce hors de la préparation et change de membre avec l'attaque en cours.
+	const float Climb = Enemy ? Enemy->GetTelegraphAmount() : Boss ? Boss->GetGlowProgress() : 0.f;
+	if (!LivingSetup.IsValid() || LivingSetup->Glow.Moves.Num() == 0 || Climb <= 0.f)
 	{
 		return; // rien d'annoncé : la surcouche est éteinte
 	}
@@ -454,6 +457,7 @@ void UBSModelPresenter::LightLimb()
 			GlowBones.Add(From >= 0 && To >= 0 ? SkMesh->GetBoneName(To) : NAME_None);
 		}
 	}
+	Worn->SetScalarParameterValue(TEXT("Climb"), Climb);
 	static const FName Starts[FBSStrikeGlow::MaxLimbs] = {TEXT("LimbA1"), TEXT("LimbA2")};
 	static const FName Ends[FBSStrikeGlow::MaxLimbs] = {TEXT("LimbB1"), TEXT("LimbB2")};
 	for (int32 I = 0; I < FBSStrikeGlow::MaxLimbs; ++I)

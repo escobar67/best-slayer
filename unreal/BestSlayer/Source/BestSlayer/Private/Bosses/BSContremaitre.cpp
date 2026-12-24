@@ -323,6 +323,11 @@ void ABSContremaitre::CleanupEffects()
 
 // --- Grappin --------------------------------------------------------------------------------------------------------
 
+float ABSContremaitre::FollowUpWindupS(FName From, FName To) const
+{
+	return From == CtmHook && To == CtmPilon ? FMath::Max(AttackNumber(CtmHook, TEXT("slam_windup"), 0.5f), Common.MinTelegraph) : 0.f;
+}
+
 void ABSContremaitre::SetHookStep(EBSHookStep Step)
 {
 	HookStep = Step;
@@ -380,7 +385,7 @@ void ABSContremaitre::TickHook(float Dt)
 			PilonZone = AddZone(EBSBossZoneShape::Disc, PilonCenter, Forward(), CtmM(AttackNumber(CtmPilon, TEXT("radius"), 3.5f)), 0.f, TelegraphColor);
 			SetHookStep(EBSHookStep::Slam);
 			// Coup lisible malgré sa préparation courte : pilon levé, lueur et son de préparation comme une attaque tirée.
-			BP_OnWindup(TEXT("hook_slam"), FMath::Max(AttackNumber(CtmHook, TEXT("slam_windup"), 0.5f), Common.MinTelegraph));
+			BP_OnWindup(TEXT("hook_slam"), FollowUpWindupS(CtmHook, CtmPilon));
 			return;
 		}
 		Hero->AddActorWorldOffset(ToBoss.GetSafeNormal() * CtmM(AttackNumber(CtmHook, TEXT("pull_speed"), 22.f)) * Dt, true);
@@ -389,9 +394,9 @@ void ABSContremaitre::TickHook(float Dt)
 	}
 	case EBSHookStep::Slam:
 	{
-		const float Wait = FMath::Max(AttackNumber(CtmHook, TEXT("slam_windup"), 0.5f), Common.MinTelegraph);
+		const float Wait = FollowUpWindupS(CtmHook, CtmPilon);
 		SetZonesProgress(StepTime / Wait);
-		SetGlow(FMath::Min(StepTime / Wait * 4.f, 1.f));
+		SetGlow(FMath::Min(StepTime / Wait * 4.f, 1.f), StepTime / Wait);
 		if (StepTime >= Wait)
 		{
 			SetGlow(0.f);

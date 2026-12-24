@@ -240,7 +240,7 @@ void ABSBossBase::StepBoss(float Dt)
 	{
 		const float T = FMath::Clamp(static_cast<float>(StateTicks) / static_cast<float>(FMath::Max(WindupTicks, 1)), 0.f, 1.f);
 		WindupAmount = T;
-		SetGlow(FMath::Min(T * GlowRamp, 1.f));
+		SetGlow(FMath::Min(T * GlowRamp, 1.f), T);
 		WindupTick(T, Dt, ToTarget);
 		SetZonesProgress(T);
 		if (StateTicks >= WindupTicks)
@@ -830,8 +830,9 @@ void ABSBossBase::ClearZones()
 	}
 }
 
-void ABSBossBase::SetGlow(float Amount)
+void ABSBossBase::SetGlow(float Amount, float Progress)
 {
+	GlowProgress = Amount > 0.f ? FMath::Clamp(Progress < 0.f ? Amount : Progress, 0.f, 1.f) : 0.f;
 	if (OverlayInstance)
 	{
 		OverlayInstance->SetScalarParameterValue(TEXT("Intensity"), Amount);

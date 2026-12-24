@@ -56,13 +56,13 @@ const TArray<FBSStrikeLimb>* FBSStrikeGlow::Find(const FString& Attack) const
 	return Fallback;
 }
 
-double BSStrikeGlowMath::Light(const FVector& P, const FVector& A, const FVector& B, double Radius, double Rim, double Amount)
+double BSStrikeGlowMath::Light(const FVector& P, const FVector& A, const FVector& B, double Radius, double Rim, double Amount, double Climb)
 {
 	const FVector Along = B - A;
 	const double T = FMath::Clamp(FVector::DotProduct(P - A, Along) / FMath::Max(FVector::DotProduct(Along, Along), 1e-3), 0.0, 1.0);
 	const double Near = 1.0 - StrikeStep(0.8, 1.35, (P - (A + Along * T)).Size() / Radius);
-	const double Climb = 1.0 - StrikeStep(Amount * 1.25 - 0.25, Amount * 1.25, T);
-	return Amount * 4.0 * (Rim * 0.10 + Near * (0.25 + 0.75 * Climb) * (0.05 + 0.9 * Rim));
+	const double Risen = 1.0 - StrikeStep(Climb * 1.25 - 0.25, Climb * 1.25, T);
+	return Amount * 4.0 * (Rim * 0.10 + Near * (0.2 + 0.8 * Risen) * (0.012 + 0.95 * Rim * StrikeStep(0.15, 0.6, Rim)));
 }
 
 double BSStrikeGlowMath::OldLight(double Rim, double Amount)

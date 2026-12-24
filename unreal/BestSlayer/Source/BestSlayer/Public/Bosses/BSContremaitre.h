@@ -79,6 +79,8 @@ protected:
 	/** Chute de la presse : sifflement de la masse qui tombe, juste avant le contact. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnLeapWhistle(FVector Ground);
 
+	virtual float FollowUpWindupS(FName From, FName To) const override;
+
 private:
 	// Grappin
 	void TickHook(float Dt);

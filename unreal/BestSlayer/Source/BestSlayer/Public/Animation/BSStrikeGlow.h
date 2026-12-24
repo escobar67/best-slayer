@@ -37,8 +37,8 @@ struct BESTSLAYER_API FBSStrikeGlow
 /** La formule du matériau M_TelegraphOverlay (setup_play_materials.py > LIMB_LIGHT), pour la vérifier au cloud. */
 namespace BSStrikeGlowMath
 {
-	/** Lumière en un point : P, A, B dans le même repère, Rim = contour vu de la caméra, Amount = avancée 0..1. */
-	BESTSLAYER_API double Light(const FVector& P, const FVector& A, const FVector& B, double Radius, double Rim, double Amount);
+	/** Lumière en un point : P, A, B dans le même repère, Rim = contour vu de la caméra, Amount = force 0..1, Climb = avancée vraie de l'annonce 0..1. */
+	BESTSLAYER_API double Light(const FVector& P, const FVector& A, const FVector& B, double Radius, double Rim, double Amount, double Climb);
 	/** L'ancienne : tout le corps. */
 	BESTSLAYER_API double OldLight(double Rim, double Amount);
 }

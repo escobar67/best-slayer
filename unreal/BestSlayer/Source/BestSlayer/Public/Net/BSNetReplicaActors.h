@@ -75,6 +75,8 @@ protected:
 	float WantedMax = 0.f;
 	float StateS = 0.f;
 	float WindupLength = 0.5f;
+	/** Coup annoncé en pleine action (pilon après le grappin) : durée de l'annonce, 0 = aucune. */
+	float FollowUpS = 0.f;
 	float StaggerShare = 0.f;
 };
 
