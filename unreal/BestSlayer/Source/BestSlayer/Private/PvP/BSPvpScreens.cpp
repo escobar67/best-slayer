@@ -87,11 +87,17 @@ namespace BSPvpScreensImpl
 	/** Touche réglée sur un déplacement, un coup ou la caméra. */
 	bool IsHeroKey(const FKey& Key)
 	{
-		for (const TCHAR* Id : BSPvpForgeRules::HeroActions())
-		{
-			if (UBSInputBinder::IsKeyOf(Key, Id)) { return true; }
-		}
-		return false;
+		static const std::vector<FBSMappedKey> Start = BSSettingsModel::Resolve(BSSettingsModel::DefaultBindings(), FBSKeyLayout());
+		const UBSSettingsSubsystem* Settings = UBSSettingsSubsystem::Get();
+		return BSPvpForgeRules::IsHeroKey(UBSInputBinder::NameOf(Key), Settings ? Settings->GetMappedKeys() : Start);
+	}
+	/** Chiffre I (0 à 8) de la rangée du haut, QWERTY ou AZERTY, réglé sur le héros. */
+	bool IsDigitTaken(int32 I)
+	{
+		const FKey Plain[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine};
+		const FKey French[] = {EKeys::Ampersand, EKeys::E_AccentAigu, EKeys::Quote, EKeys::Apostrophe, EKeys::LeftParantheses, EKeys::Hyphen,
+			EKeys::E_AccentGrave, EKeys::Underscore, EKeys::C_Cedille};
+		return IsHeroKey(Plain[I]) || IsHeroKey(French[I]);
 	}
 	bool IsLeft(const FKey& Key) { return Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left; }
 	bool IsRight(const FKey& Key) { return Key == EKeys::Right || Key == EKeys::Gamepad_DPad_Right; }
@@ -267,9 +273,10 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 	if (Hud->IsMenuOpen())
 	{
 		if (Key == EKeys::MouseScrollUp || Key == EKeys::MouseScrollDown) { Hud->MoveCursor(Key == EKeys::MouseScrollUp ? -1 : 1); return true; }
-		if (Key == EKeys::MiddleMouseButton) { if (!bRepeat) { Hud->CycleAffix(1); } return true; }
 		// Les flèches et chiffres réglés sur le héros lui restent ; la molette et son clic les remplacent dans le menu
-		const bool bMine = !IsHeroKey(Key);
+		// À la manette, la croix sert le menu tant qu'il est ouvert : rien d'autre ne pourrait l'y remplacer
+		const bool bMine = Key.IsGamepadKey() || !IsHeroKey(Key);
+		if (bMine && Key == EKeys::MiddleMouseButton) { if (!bRepeat) { Hud->CycleAffix(1); } return true; }
 		const int32 Digit = bMine ? DigitOf(Key) : -1;
 		if (Digit >= 0) { if (!bRepeat) { Hud->SendIndex(*Match, Digit); } return true; }
 		if (bMine && IsLeft(Key)) { Hud->MoveCursor(-1); return true; }
@@ -483,7 +490,7 @@ bool UBSPvpHudWidget::TakeBandKey(const FKey& Key, bool bRepeat)
 		if (!bRepeat) { CloseBand(); } // plus tard : l'offre garde ses cartes
 		return !IsDash(Key);
 	}
-	if (IsOffer(Key) || Key == EKeys::MiddleMouseButton) { return Give(EBSPvpBandKey::Take); }
+	if (IsOffer(Key) || (Key == EKeys::MiddleMouseButton && !IsHeroKey(Key))) { return Give(EBSPvpBandKey::Take); }
 	const bool bWheel = Key == EKeys::MouseScrollUp || Key == EKeys::MouseScrollDown;
 	if (!bWheel && !IsReroll(Key) && IsHeroKey(Key)) { return false; } // flèches pour marcher : elles restent au héros, la molette choisit
 	if (IsLeft(Key) || Key == EKeys::MouseScrollUp) { return Give(EBSPvpBandKey::Prev); }
@@ -730,10 +737,14 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 	Out.bForgeShut = !Forges.AccessOf(Me.Slot).IsOpen();
 	Out.ForgeKey = BSPvpScreensImpl::KeyName(TEXT("interact"), bPad, bPad ? TEXT("X") : TEXT("F"));
 	Smithy->BuyKey = Out.ForgeKey;
-	Smithy->bPageKeys = !BSPvpScreensImpl::IsHeroKey(EKeys::Left) && !BSPvpScreensImpl::IsHeroKey(EKeys::Right);
+	Smithy->bPageKeys = !BSPvpScreensImpl::IsHeroKey(bPad ? EKeys::Gamepad_DPad_Left : EKeys::Left) && !BSPvpScreensImpl::IsHeroKey(bPad ? EKeys::Gamepad_DPad_Right : EKeys::Right);
 	Hud->bAffixKeys = bPad || (!BSPvpScreensImpl::IsHeroKey(EKeys::Up) && !BSPvpScreensImpl::IsHeroKey(EKeys::Down));
-	const FKey Digits[3] = {EKeys::One, EKeys::Two, EKeys::Three};
-	for (int32 I = 0; I < 3; ++I) { Smithy->bPickKeys[I] = Band->bPickKeys[I] = !BSPvpScreensImpl::IsHeroKey(Digits[I]); }
+	for (int32 I = 0; I < 9; ++I)
+	{
+		const bool bFree = !BSPvpScreensImpl::IsDigitTaken(I);
+		Hud->bPickKeys[I] = bFree;
+		if (I < 3) { Smithy->bPickKeys[I] = Band->bPickKeys[I] = bFree; }
+	}
 	Band->RerollKey = BSPvpScreensImpl::KeyName(TEXT("offer_reroll"), bPad, bPad ? TEXT("CROIX HAUT") : TEXT("R"));
 	if (const ABSBossBase* Boss = SeenBoss.Get(); Boss && !Boss->IsDead())
 	{

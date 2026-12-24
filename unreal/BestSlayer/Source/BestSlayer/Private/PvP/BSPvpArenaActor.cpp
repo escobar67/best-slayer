@@ -47,6 +47,7 @@ namespace BSPvpArenaImpl
 			if (!M || !M->GetName().EndsWith(From)) { continue; }
 			const FString Path = M->GetPathName().Replace(From, To);
 			if (UMaterialInterface* Calm = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet)) { Mesh.SetMaterial(I, Calm); }
+			else { UE_LOG(LogBestSlayer, Warning, TEXT("Débordement : matière %s absente, l'ancienne reste (lancer unreal/tools/arena/build_fonderie.py)"), *Path); }
 		}
 	}
 }

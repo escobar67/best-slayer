@@ -341,6 +341,8 @@ public:
 	FString SendKey;
 	/** Haut et bas changent l'affixe ; faux si le joueur les a réglés sur son héros : le clic de la molette les remplace. */
 	bool bAffixKeys = true;
+	/** Numéros des cases ; faux si le joueur a réglé ce chiffre sur son héros. */
+	bool bPickKeys[9] = {true, true, true, true, true, true, true, true, true};
 	FBSMenuRect SkillsRect;
 	FBSMenuRect VitalsRect;
 	float AnnounceBottom = 0.f;

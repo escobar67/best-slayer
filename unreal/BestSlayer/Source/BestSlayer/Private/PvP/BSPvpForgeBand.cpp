@@ -652,7 +652,7 @@ void FBSPvpForgeBand::DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, const 
 	const FBSForgeSheetRow* Now = Current();
 	const FString Hand = BuyKey.IsEmpty() ? FString(bPad ? TEXT("X") : TEXT("F")) : BuyKey;
 	// Flèches réglées sur le héros : la molette seule passe d'une page à l'autre, et l'aide le dit
-	const bool bPages = bPad || bPageKeys;
+	const bool bPages = bPageKeys;
 	TArray<FHelp> Helps;
 	Helps.Add({bPad ? Hand : Texts->Get(TEXT("pvp.band.wheel")), Texts->Get(bPages ? TEXT("pvp.forge.pick") : TEXT("pvp.forge.pick_all"))});
 	if (bPages) { Helps.Add({Texts->Get(bPad ? TEXT("pvp.forge.pad_pages") : TEXT("pvp.forge.key_pages")), Texts->Get(TEXT("pvp.forge.page"))}); }

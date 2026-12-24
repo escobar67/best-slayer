@@ -1318,7 +1318,7 @@ namespace BSPvpHudViewImpl
 		const FBSMenuRect Icon{R.X + (R.W - M.IconPx) * 0.5f, R.Y + 8.f, M.IconPx, M.IconPx};
 		const FBSMenuRect Inner = BSPvpDraw::Bezel(C, Icon, A);
 		BSPvpDraw::Glyph(C, Cell.Entry.Kind, Inner.Grow(-Inner.W * 0.1f), (bLit ? Pal.Ink : Pal.IronLight).WithA(A));
-		C.Text(R.X + 7.f, R.Y + 3.f, FString::FromInt(Index + 1), Num, M.NumberPx, Pal.Ink.WithA(A * 0.75f));
+		if (Index >= 9 || H.bPickKeys[Index]) { C.Text(R.X + 7.f, R.Y + 3.f, FString::FromInt(Index + 1), Num, M.NumberPx, Pal.Ink.WithA(A * 0.75f)); }
 		// ×n et prix
 		const FString Price = FString::FromInt(Cell.Entry.Price);
 		const FString Units = Cell.Entry.Units > 1 ? H.TrF(TEXT("pvp.menu.units"), {{TEXT("n"), FString::FromInt(Cell.Entry.Units)}}) : FString();

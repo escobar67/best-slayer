@@ -1,5 +1,7 @@
 #include "PvP/BSPvpForgeRules.h"
 
+#include "Core/BSSaveJson.h"
+
 FBSPvpForgeConfig FBSPvpForgeConfig::Load(const FBSFlatJson& Json)
 {
 	FBSPvpForgeConfig C;
@@ -66,6 +68,21 @@ const TArray<const TCHAR*>& BSPvpForgeRules::HeroActions()
 	static const TArray<const TCHAR*> All = {TEXT("move_forward"), TEXT("move_back"), TEXT("move_left"), TEXT("move_right"), TEXT("jump"),
 		TEXT("dash"), TEXT("attack"), TEXT("skill"), TEXT("ultimate"), TEXT("look_left"), TEXT("look_right"), TEXT("look_up"), TEXT("look_down")};
 	return All;
+}
+
+bool BSPvpForgeRules::IsHeroKey(const std::string& Key, const std::vector<FBSMappedKey>& Mapped)
+{
+	const std::string Twin = BSSettingsModel::TwinOf(Key);
+	for (const FBSMappedKey& Line : Mapped)
+	{
+		if (Line.Key.empty() || (Line.Key != Key && Line.Key != Twin)) { continue; }
+		if (Line.Action == "move" || Line.Action == "look") { return true; }
+		for (const TCHAR* Id : HeroActions())
+		{
+			if (Line.Action == BSSaveJson::ToUtf8(Id)) { return true; }
+		}
+	}
+	return false;
 }
 
 TArray<FBSResourceAmount> BSPvpForgeRules::Useful(const TArray<FBSResourceAmount>& Gains)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/BSSettingsModel.h"
 #include "Hub/BSForgeSheetModel.h"
 #include "Items/BSWeaponForge.h"
 #include "PvP/BSPvpMatchState.h"
@@ -60,6 +61,9 @@ namespace BSPvpForgeRules
 	BESTSLAYER_API FString NextBuy(const FBSForgeSheet& Sheet);
 	/** Actions que la forge ouverte laisse au héros, quelle que soit leur touche : déplacement, coups, caméra. */
 	BESTSLAYER_API const TArray<const TCHAR*>& HeroActions();
+	/** Touche (nom Unreal) réglée sur une de ces actions, sous l'un ou l'autre de ses noms (« 1 » ou « & »). Mapped :
+	 *  BSSettingsModel::Resolve, où les quatre déplacements s'appellent « move » et les quatre regards « look ». */
+	BESTSLAYER_API bool IsHeroKey(const std::string& Key, const std::vector<FBSMappedKey>& Mapped);
 	/** Butin qui sert en Débordement : cendre et poussière ne paient rien à la forge, elles encombreraient le sol. */
 	BESTSLAYER_API TArray<FBSResourceAmount> Useful(const TArray<FBSResourceAmount>& Gains);
 }
