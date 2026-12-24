@@ -137,6 +137,8 @@ private:
 	void TickForge(float Dt);
 	/** Transformation d'un des quatre : effet sur le héros, lueur que tous voient. */
 	void TakeForm(int32 Slot, const FBSTransformationDef& Form);
+	/** Achat fait à la forge : gerbe sur l'arme, vibration pour le joueur. */
+	void ShowForged(int32 Slot, bool bGreat);
 	/** Vague finie chez Team, nettoyée ou débordée : le butin au sol rejoint l'équipe, la prime tombe. */
 	void EndWave(EBSPvpTeam Team, int32 Wave);
 	/** Butin de Source pour chaque combattant de Team ; Feet : au sol pour un joueur, nul : droit dans la bourse. */

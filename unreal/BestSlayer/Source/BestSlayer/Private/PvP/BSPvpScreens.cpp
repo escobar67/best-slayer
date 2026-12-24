@@ -263,7 +263,7 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 		if (IsUp(Key)) { Hud->CycleAffix(-1); return true; }
 		if (IsDown(Key)) { Hud->CycleAffix(1); return true; }
 		if (IsAccept(Key)) { if (!bRepeat) { Hud->SendSelected(*Match); } return true; }
-		if (IsBack(Key)) { if (!bRepeat) { Hud->OpenMenu(false); } return true; }
+		if (IsBack(Key)) { if (!bRepeat) { Hud->OpenMenu(false); } return !IsDash(Key); }
 	}
 	if (Key == EKeys::Escape || Key == EKeys::P || Key == EKeys::Gamepad_Special_Right)
 	{
@@ -339,10 +339,10 @@ bool UBSPvpHudWidget::TakeForgeKey(const FKey& Key, bool bRepeat)
 		return !IsDash(Key); // une esquive reste une esquive
 	}
 	if (UBSInputBinder::IsKeyOf(Key, TEXT("interact")) || Key == EKeys::MiddleMouseButton) { return Give(EBSPvpForgeKey::Buy); }
-	if (IsLeft(Key) || Key == EKeys::MouseScrollUp) { return Give(EBSPvpForgeKey::Prev); }
-	if (IsRight(Key) || Key == EKeys::MouseScrollDown) { return Give(EBSPvpForgeKey::Next); }
-	if (IsUp(Key)) { return Give(EBSPvpForgeKey::PrevPage); }
-	if (IsDown(Key)) { return Give(EBSPvpForgeKey::NextPage); }
+	if (IsUp(Key) || Key == EKeys::MouseScrollUp) { return Give(EBSPvpForgeKey::Prev); }
+	if (IsDown(Key) || Key == EKeys::MouseScrollDown) { return Give(EBSPvpForgeKey::Next); }
+	if (IsLeft(Key)) { return Give(EBSPvpForgeKey::PrevPage); }
+	if (IsRight(Key)) { return Give(EBSPvpForgeKey::NextPage); }
 	const int32 Digit = DigitOf(Key);
 	if (Digit >= 0 && Digit < 3) { return Give(static_cast<EBSPvpForgeKey>(static_cast<int32>(EBSPvpForgeKey::BuyFirst) + Digit)); }
 	return false;
@@ -359,7 +359,7 @@ void UBSPvpHudWidget::TickForge(float Dt)
 	if (bWorth && !bWasWorth && ChimeIn <= 0.f)
 	{
 		ChimeIn = Cfg.ChimeEveryS;
-		UBSAudioSubsystem::Cue(this, TEXT("pvp_guide"), FVector::ZeroVector, FString(), false, false);
+		UBSAudioSubsystem::Cue(this, TEXT("forge.ready"), FVector::ZeroVector, FString(), false, false);
 	}
 	bWasWorth = bWorth;
 	const int32 Stamp = Forges.StampOf(Mine);
@@ -956,12 +956,18 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		Frame.FanalRad = FMath::DegreesToRadians(static_cast<float>(FRotator::NormalizeAxis(Way.Rotation().Yaw - Viewer->PlayerCameraManager->GetCameraRotation().Yaw)));
 	}
 	Hud->bReduceMotion = Data->Options.bReduceMotion;
-	Hud->BandTop = Band->IsOpen() ? FBSPvpOfferBand::Bounds(BaseWidth).Y : (Smithy->IsOpen() ? FBSPvpForgeBand::Bounds(BaseWidth).Y : 0.f);
+	Hud->BandTop = Band->IsOpen() ? FBSPvpOfferBand::Bounds(BaseWidth).Y : 0.f;
 	Frame.bForge = Life.bForge && !Life.bForgeShut;
 	Frame.ForgeKey = Life.ForgeKey;
 	const TArray<FBSPvpEvent> News = D->TakeHudEvents();
 	Hud->Update(Dt, *Match, News, Frame);
-	for (const FBSTransformationDef& Form : D->TakeForms()) { Hud->Feed.Push(TEXT("form"), Hud->TrF(TEXT("pvp.msg.form"), {{TEXT("name"), Form.Name}}), Form.Sub); }
+	for (const FBSTransformationDef& Form : D->TakeForms())
+	{
+		// Les données du solo tutoient par endroits : ces lignes ont leur version vouvoyée
+		const FString Key = FString(TEXT("pvp.form.")) + Form.Id;
+		const FString Said = Hud->Tr(Key);
+		Hud->Feed.Push(TEXT("form"), Hud->TrF(Form.bAwakening ? TEXT("pvp.msg.awakening") : TEXT("pvp.msg.form"), {{TEXT("name"), Form.Name}}), Said == Key || Said.IsEmpty() ? Form.Sub : Said);
+	}
 	PlaySounds();
 	KeepGuides();
 }

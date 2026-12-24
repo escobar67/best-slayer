@@ -6,45 +6,40 @@
 namespace BSPvpForgeBandImpl
 {
 	constexpr EBSMenuFont Tech = EBSMenuFont::Label;
-	/** Mêmes places que la bande de cartes (BSPvpOfferBand.cpp), un étage de plus pour le prix. */
+	/** Un étal étroit contre le bord droit : le héros, la visée et le sol autour d'eux restent à découvert. */
+	constexpr float RightPx = 40.f;
+	constexpr float TopPx = 300.f;
 	constexpr float BottomPx = 190.f;
-	constexpr float CardW = 264.f;
-	constexpr float CardH = 138.f;
-	constexpr float GapPx = 12.f;
-	constexpr float ColumnW = 290.f;
-	constexpr float ColumnMinW = 252.f;
-	constexpr float ColumnGap = 14.f;
-	constexpr float SideMargin = 16.f;
+	constexpr float PanelW = 392.f;
+	constexpr float GapPx = 8.f;
 	constexpr float PadPx = 14.f;
+	constexpr float HeadH = 78.f;
+	constexpr float TabH = 32.f;
+	constexpr float CardH = 86.f;
 	constexpr float ArtPx = 50.f;
-	constexpr float IconPx = 24.f;
-	constexpr float LiftPx = 8.f;
-	constexpr float TabH = 34.f;
-	constexpr int32 MaxTabs = 5;
+	constexpr float IconPx = 22.f;
+	constexpr float SlidePx = 10.f;
 	constexpr float FadeS = 0.15f;
 	constexpr float AppearS = 0.2f;
 	constexpr float StaggerS = 0.05f;
 	constexpr float BoughtS = 0.45f;
 	/** L'enchantement est l'achat le plus rare : sa carte reste un peu plus. */
 	constexpr float LeaveS = 0.7f;
+	/** Appui qui ouvre : un second, nerveux, ne doit rien acheter. */
+	constexpr float OpenLockS = 0.45f;
 	constexpr float DeniedS = 0.8f;
 	/** Cartes hors de prix : lisibles, mais en retrait. */
 	constexpr float PoorK = 0.62f;
 	constexpr float RestPlate = 0.6f;
 	constexpr float NamePx = 23.f;
 	constexpr float SmallPx = 18.f;
-	constexpr float TextPx = 20.f;
+	constexpr float TextPx = 19.f;
+	constexpr float HelpPx = 16.f;
 	constexpr float Leading = 1.28f;
 
 	const FBSMenuColor Better = FBSMenuColor::Hex(0x9EDB94);
 	const FBSMenuColor Worse = FBSMenuColor::Hex(0xF2806B);
 	const FBSMenuColor Steel = FBSMenuColor::Hex(0x9EC6CE);
-
-	float ColumnWidth(float W)
-	{
-		const float Room = (W - 3.f * CardW - 2.f * GapPx) * 0.5f - ColumnGap - SideMargin;
-		return FMath::Clamp(Room, ColumnMinW, ColumnW);
-	}
 
 	void Diamond(IBSPvpCanvas& C, const FBSMenuPoint& At, float D, const FBSMenuColor& Color)
 	{
@@ -80,21 +75,31 @@ void FBSPvpForgeBand::Build(const FBSForgeSheet& Sheet)
 	if (Mutations.Rows.Num() > 0) { Pages.Add(Mutations); }
 	if (Sheet.Sap <= 0)
 	{
-		return; // sans sève, une page par objet ne montrerait que des refus
+		return; // sans sève, la page ne montrerait que des refus
 	}
+	// Une seule page d'enchantement, sur l'objet le plus rare qui n'en a pas ; un objet ramassé ne remplace pas celui qu'on regarde
+	const FBSForgeSheetItem* Best = nullptr;
 	for (const FBSForgeSheetItem& Item : Sheet.Items)
 	{
 		if (Item.bEnchanted || Item.Rows.IsEmpty()) { continue; }
-		FPage P;
-		P.Title = Item.Name;
-		P.ItemId = Item.Id;
-		P.Rows = Item.Rows;
-		Pages.Add(P);
+		if (!Best || (Best->Id != OnItem && (Item.Id == OnItem || Item.RarityRank > Best->RarityRank))) { Best = &Item; }
 	}
+	OnItem = Best ? Best->Id : FString();
+	if (!Best)
+	{
+		return;
+	}
+	FPage P;
+	P.Title = Texts->Get(TEXT("pvp.forge.enchant"));
+	P.ItemId = Best->Id;
+	P.ItemName = Best->Name;
+	P.Rows = Best->Rows;
+	Pages.Add(P);
 }
 
 void FBSPvpForgeBand::Open(const FBSForgeSheet& Sheet)
 {
+	OnItem = FString();
 	Build(Sheet);
 	if (Pages.IsEmpty())
 	{
@@ -106,11 +111,11 @@ void FBSPvpForgeBand::Open(const FBSForgeSheet& Sheet)
 	Row = FMath::Max(BSPvpForgeBandImpl::FirstPayable(Pages[Page].Rows), 0);
 	for (int32 I = 0; I < Pages.Num(); ++I)
 	{
-		if (Pages[I].ItemId != KeptItem || Pages[I].Title != KeptTitle || !Pages[I].CanBuy()) { continue; }
+		if (Pages[I].Title != KeptTitle || !Pages[I].CanBuy()) { continue; }
 		Page = I;
 		Row = Pages[I].Rows.IsValidIndex(KeptRow) && Pages[I].Rows[KeptRow].CanBuy() ? KeptRow : BSPvpForgeBandImpl::FirstPayable(Pages[I].Rows);
 	}
-	LockS = AgainS; // l'appui qui ouvre n'achète pas
+	LockS = FMath::Max(AgainS, BSPvpForgeBandImpl::OpenLockS); // l'appui qui ouvre n'achète pas
 	Shown = 0.f;
 	SinceCards = 0.f;
 	BoughtLeft = 0.f;
@@ -123,7 +128,6 @@ void FBSPvpForgeBand::Close()
 {
 	if (bOpen && Pages.IsValidIndex(Page))
 	{
-		KeptItem = Pages[Page].ItemId;
 		KeptTitle = Pages[Page].Title;
 		KeptRow = Row;
 	}
@@ -157,8 +161,15 @@ void FBSPvpForgeBand::Refresh(const FBSForgeSheet& Sheet)
 		Old.bLeaving = true;
 		for (FBSForgeSheetRow& R : Old.Rows) { R.Action = FString(); }
 		Old.Rows[BoughtRow].bDone = true;
-		Page = FMath::Clamp(Page, 0, Pages.Num());
-		Pages.Insert(Old, Page);
+		// L'objet suivant attend derrière, à la même place
+		After = FPage();
+		if (Pages.Num() > 0 && !Pages.Last().ItemId.IsEmpty())
+		{
+			After = Pages.Last();
+			Pages.RemoveAt(Pages.Num() - 1);
+		}
+		Pages.Add(Old);
+		Page = Pages.Num() - 1;
 		return;
 	}
 	if (Same == -1)
@@ -188,13 +199,23 @@ void FBSPvpForgeBand::DropLeaving()
 	{
 		if (!Pages[I].bLeaving) { continue; }
 		Pages.RemoveAt(I);
+		if (!After.ItemId.IsEmpty())
+		{
+			Pages.Add(After); // la page d'enchantement est toujours la dernière
+			After = FPage();
+			if (Page == I && Pages[I].CanBuy())
+			{
+				Row = BSPvpForgeBandImpl::FirstPayable(Pages[I].Rows);
+				SinceCards = 0.f;
+				continue;
+			}
+		}
 		if (Pages.IsEmpty())
 		{
 			Close();
 			return;
 		}
-		if (Page > I) { --Page; }
-		else if (Page == I)
+		if (Page == I)
 		{
 			const int32 Next = Payable();
 			Page = FMath::Clamp(Next == -1 ? Page : Next, 0, Pages.Num() - 1);
@@ -361,71 +382,103 @@ FString FBSPvpForgeBand::WhyNot(const FBSForgeSheetRow& R) const
 
 // --- Dessin ---------------------------------------------------------------------------------------------------------
 
-FBSMenuRect FBSPvpForgeBand::CardRect(float W, int32 Index, int32 Count)
-{
-	using namespace BSPvpForgeBandImpl;
-	const float N = static_cast<float>(FMath::Max(Count, 1));
-	const float Line = N * CardW + (N - 1.f) * GapPx;
-	return FBSMenuRect{(W - Line) * 0.5f + (CardW + GapPx) * static_cast<float>(Index), IBSPvpCanvas::Height - BottomPx - CardH, CardW, CardH};
-}
-
 FBSMenuRect FBSPvpForgeBand::Bounds(float W)
 {
 	using namespace BSPvpForgeBandImpl;
-	const float Total = 3.f * CardW + 2.f * (GapPx + ColumnGap + ColumnWidth(W));
-	const float High = CardH + LiftPx + TabH;
-	return FBSMenuRect{(W - Total) * 0.5f, IBSPvpCanvas::Height - BottomPx - High, Total, High};
+	return FBSMenuRect{W - RightPx - PanelW, TopPx, PanelW, IBSPvpCanvas::Height - BottomPx - TopPx};
 }
 
 void FBSPvpForgeBand::Draw(IBSPvpCanvas& C, const FBSPvpPalette& Pal, bool bPad) const
 {
+	using namespace BSPvpForgeBandImpl;
 	if (!bOpen)
 	{
 		return;
 	}
-	for (int32 I = 0; I < Pages[Page].Rows.Num() && I < 3; ++I) { DrawCard(C, Pal, I, bPad); }
+	const FBSMenuRect All = Bounds(C.Width());
 	C.SetLayer(Shown, 0.f);
-	DrawTabs(C, Pal);
-	DrawHelp(C, Pal, bPad);
-	DrawDetail(C, Pal);
+	DrawHead(C, Pal, FBSMenuRect{All.X, All.Y, All.W, HeadH});
+	DrawTabs(C, Pal, FBSMenuRect{All.X, All.Y + HeadH + 4.f, All.W, TabH});
+	float Y = All.Y + HeadH + 4.f + TabH + GapPx;
+	for (int32 I = 0; I < Pages[Page].Rows.Num() && I < 3; ++I)
+	{
+		const FDetail More = DetailOf(C, Pages[Page].Rows[I]);
+		// La carte choisie s'ouvre sur sa description, les autres restent basses
+		const FBSMenuRect R{All.X, Y, All.W, CardH + More.High * Lift[I]};
+		DrawCard(C, Pal, I, R, More, bPad);
+		Y += R.H + GapPx;
+	}
+	C.SetLayer(Shown, 0.f);
+	DrawHelp(C, Pal, FBSMenuPoint{All.X, Y}, bPad);
 	C.SetLayer(1.f, 0.f);
 	C.Flush();
 }
 
-void FBSPvpForgeBand::DrawTabs(IBSPvpCanvas& C, const FBSPvpPalette& Pal) const
+void FBSPvpForgeBand::DrawHead(IBSPvpCanvas& C, const FBSPvpPalette& Pal, const FBSMenuRect& R) const
 {
 	using namespace BSPvpForgeBandImpl;
-	const FBSMenuRect Left = CardRect(C.Width(), 0, 3);
-	const int32 Count = FMath::Min(Pages.Num(), MaxTabs);
-	const int32 First = FMath::Clamp(Page - Count / 2, 0, Pages.Num() - Count);
-	const float Wide = 3.f * CardW + 2.f * GapPx;
-	const FBSMenuRect Bar{Left.X, Left.Y - LiftPx - TabH, Wide, TabH - 4.f};
-	BSPvpDraw::Plate(C, Bar, 8.f, Pal, 0.8f);
-	// Des pages hors de la barre : une pointe de ce côté le dit
-	const auto Point = [&C, &Pal, &Bar](float X, float Way)
+	BSPvpDraw::Plate(C, R, 10.f, Pal, 0.92f);
+	const float In = R.W - 2.f * PadPx;
+	C.Text(R.X + PadPx, R.Y + 6.f, Texts->Get(TEXT("pvp.vitals.forge")), EBSMenuFont::Title, 28.f, Pal.Ink);
+	C.Text(R.X + PadPx, R.Y + 14.f, BSPvpText::Fill(Texts->Get(TEXT("pvp.forge.weapon_rank")), {{TEXT("n"), FString::FromInt(WeaponRank)}, {TEXT("max"), FString::FromInt(WeaponMax)}}), Tech, SmallPx, Steel, EBSMenuAlign::Right, In);
+	// Écarts égaux entre les ressources, d'après la largeur vraie des nombres : cinq chiffres d'or ne touchent pas le fer
+	const int32 Kinds = FMath::Min(Purse.Num(), 4);
+	float Taken = 0.f;
+	for (int32 I = 0; I < Kinds; ++I) { Taken += 27.f + C.TextWidth(FString::FromInt(Purse[I].Held), EBSMenuFont::Number, SmallPx); }
+	const float Gap = FMath::Clamp((In - Taken) / static_cast<float>(FMath::Max(Kinds - 1, 1)), 4.f, 40.f);
+	float X = R.X + PadPx;
+	for (int32 I = 0; I < Kinds; ++I)
 	{
-		const float Mid = Bar.Y + 15.f;
-		C.Fill(TArray<FBSMenuPoint>{{X, Mid - 6.f}, {X + 7.f * Way, Mid}, {X, Mid + 6.f}}, Pal.Ink.WithA(0.85f));
-	};
-	if (First > 0) { Point(Bar.X + 12.f, -1.f); }
-	if (First + Count < Pages.Num()) { Point(Bar.Right() - 12.f, 1.f); }
-	const float Slot = Wide / static_cast<float>(Count);
-	for (int32 I = 0; I < Count; ++I)
-	{
-		const FPage& P = Pages[First + I];
-		const bool bNow = First + I == Page;
-		const bool bPay = P.CanBuy();
-		const FString Name = BSPvpDraw::Fit(C, Tech, P.Title, SmallPx, Slot - 44.f);
-		const float Nw = C.TextWidth(Name, Tech, SmallPx);
-		const float X = Bar.X + Slot * (static_cast<float>(I) + 0.5f) - Nw * 0.5f;
-		C.Text(X, Bar.Y + 4.f, Name, Tech, SmallPx, Pal.Ink.WithA(bNow ? 1.f : (bPay ? 0.8f : 0.5f)));
-		// Losange : quelque chose s'y paie tout de suite
-		if (bPay) { Diamond(C, FBSMenuPoint{X - 13.f, Bar.Y + 15.f}, 5.f, Steel.WithA(bNow ? 1.f : 0.8f)); }
-		if (bNow) { C.Rect(FBSMenuRect{X - 4.f, Bar.Bottom() - 3.f, Nw + 8.f, 3.f}, Pal.Ink); }
+		const FString Held = FString::FromInt(Purse[I].Held);
+		C.Image(Purse[I].Icon, FBSMenuRect{X, R.Y + 45.f, IconPx, IconPx});
+		C.Text(X + 27.f, R.Y + 45.f, Held, EBSMenuFont::Number, SmallPx, Pal.Ink);
+		X += 27.f + C.TextWidth(Held, EBSMenuFont::Number, SmallPx) + Gap;
 	}
 }
 
-void FBSPvpForgeBand::DrawCard(IBSPvpCanvas& C, const FBSPvpPalette& Pal, int32 Index, bool bPad) const
+void FBSPvpForgeBand::DrawTabs(IBSPvpCanvas& C, const FBSPvpPalette& Pal, const FBSMenuRect& Bar) const
+{
+	using namespace BSPvpForgeBandImpl;
+	BSPvpDraw::Plate(C, Bar, 8.f, Pal, 0.8f);
+	// Écarts égaux entre les titres : « Enchantement » prend la place que « Arme » laisse
+	float Taken = 0.f;
+	for (const FPage& P : Pages) { Taken += C.TextWidth(P.Title, Tech, SmallPx) + (P.CanBuy() ? 14.f : 0.f); }
+	const float Gap = (Bar.W - Taken) / static_cast<float>(Pages.Num());
+	float X = Bar.X + Gap * 0.5f;
+	for (int32 I = 0; I < Pages.Num(); ++I)
+	{
+		const bool bNow = I == Page;
+		const bool bPay = Pages[I].CanBuy();
+		const FString& Name = Pages[I].Title;
+		const float Nw = C.TextWidth(Name, Tech, SmallPx);
+		X += bPay ? 14.f : 0.f;
+		C.Text(X, Bar.Y + 4.f, Name, Tech, SmallPx, Pal.Ink.WithA(bNow ? 1.f : (bPay ? 0.8f : 0.5f)));
+		// Losange : quelque chose s'y paie tout de suite
+		if (bPay) { Diamond(C, FBSMenuPoint{X - 10.f, Bar.Y + 16.f}, 4.5f, Steel.WithA(bNow ? 1.f : 0.8f)); }
+		if (bNow) { C.Rect(FBSMenuRect{X - 4.f, Bar.Bottom() - 3.f, Nw + 8.f, 3.f}, Pal.Ink); }
+		X += Nw + Gap;
+	}
+}
+
+FBSPvpForgeBand::FDetail FBSPvpForgeBand::DetailOf(IBSPvpCanvas& C, const FBSForgeSheetRow& Now) const
+{
+	using namespace BSPvpForgeBandImpl;
+	const float In = PanelW - 2.f * PadPx;
+	FDetail D;
+	FString Said;
+	if (Now.Kind == EBSForgeRowKind::Track) { Said = Now.Desc; }
+	else if (Now.Kind == EBSForgeRowKind::Enchant) { Said = Texts->Get(TEXT("pvp.forge.on_item")); }
+	else { Said = Texts->Get(TEXT("pvp.forge.mutation_say")); }
+	D.Lines = BSPvpDraw::Wrap(C, Tech, Said, TextPx, In);
+	if (D.Lines.Num() > 3) { D.Lines = {D.Lines[0], D.Lines[1], BSPvpDraw::Fit(C, Tech, D.Lines[2] + TEXT(" ") + D.Lines[3], TextPx, In)}; }
+	D.bValue = Now.Line.bValid && Now.Kind != EBSForgeRowKind::Locked;
+	// Le pied de la carte porte déjà le motif d'une carte fermée : ici, seulement ce qui manque pour payer
+	if (!Now.bBarred && !Now.Cost.IsEmpty()) { D.Why = WhyNot(Now); }
+	D.High = 4.f + TextPx * Leading * static_cast<float>(D.Lines.Num()) + (D.bValue ? 28.f : 0.f) + (D.Why.IsEmpty() ? 0.f : 25.f) + 8.f;
+	return D;
+}
+
+void FBSPvpForgeBand::DrawCard(IBSPvpCanvas& C, const FBSPvpPalette& Pal, int32 Index, const FBSMenuRect& R, const FDetail& More, bool bPad) const
 {
 	using namespace BSPvpForgeBandImpl;
 	const FBSForgeSheetRow& Now = Pages[Page].Rows[Index];
@@ -435,161 +488,117 @@ void FBSPvpForgeBand::DrawCard(IBSPvpCanvas& C, const FBSPvpPalette& Pal, int32 
 	const bool bPay = Now.CanBuy();
 	const bool bDenied = DeniedLeft > 0.f && Index == Row;
 	const float Struck = BoughtLeft > 0.f && Index == BoughtRow ? FMath::Min(BoughtLeft / BoughtS, 1.f) : 0.f;
-	C.SetLayer(Shown * Ease, bReduceMotion ? 0.f : 18.f * (1.f - Ease) - LiftPx * Up + 5.f * Struck);
+	C.SetLayer(Shown * Ease, bReduceMotion ? 0.f : SlidePx * (1.f - Ease) + 4.f * Struck);
 	const float K = bPay || Now.bDone ? FMath::Lerp(0.85f, 1.f, Up) : FMath::Lerp(PoorK, 0.85f, Up);
-	const FBSMenuRect R = CardRect(C.Width(), Index, FMath::Min(Pages[Page].Rows.Num(), 3));
 	const FBSMenuColor Line = bDenied ? Worse : Pal.Ink.WithA(Up);
-	BSPvpDraw::Plate(C, R, 10.f, Pal, FMath::Lerp(RestPlate, 1.f, Up), Up > 0.01f ? &Line : nullptr);
-	C.Rect(FBSMenuRect{R.X + 10.f, R.Y, R.W - 20.f, 4.f}, bPay ? Steel.WithA(K) : Pal.Ink.WithA(0.16f));
+	BSPvpDraw::Plate(C, R, 10.f, Pal, FMath::Lerp(RestPlate, 0.96f, Up), Up > 0.01f ? &Line : nullptr);
+	C.Rect(FBSMenuRect{R.X, R.Y + 10.f, 4.f, R.H - 20.f}, bPay ? Steel.WithA(K) : Pal.Ink.WithA(0.16f));
 
-	// En-tête : rangs de la voie, ou genre de l'achat
-	FString Head;
-	if (Now.Kind == EBSForgeRowKind::Track)
-	{
-		Head = Now.bDone ? Texts->Get(TEXT("forge.mastered")) : BSPvpText::Fill(Texts->Get(TEXT("pvp.forge.rank")), {{TEXT("n"), FString::FromInt(Now.Rank)}, {TEXT("max"), FString::FromInt(Now.Max)}});
-		for (int32 I = 0; I < Now.Max && I < 8; ++I)
-		{
-			C.Rect(FBSMenuRect{R.X + PadPx + 17.f * static_cast<float>(I), R.Y + 37.f, 12.f, 3.f}, I < Now.Rank ? Pal.Ink.WithA(K) : Pal.Ink.WithA(0.16f));
-		}
-	}
-	else if (Now.Kind == EBSForgeRowKind::Enchant) { Head = Texts->Get(Now.bDone ? TEXT("pvp.forge.enchanted") : TEXT("pvp.forge.enchant")); }
-	else { Head = Texts->Get(Now.bDone ? TEXT("forge.mutation_on") : TEXT("pvp.forge.mutation")); }
-	C.Text(R.X + PadPx, R.Y + 12.f, Head, Tech, SmallPx, (Now.bDone ? Steel : Pal.Ink).WithA(0.9f * K));
+	const FBSMenuRect Art = BSPvpDraw::Bezel(C, FBSMenuRect{R.X + PadPx, R.Y + (CardH - ArtPx) * 0.5f, ArtPx, ArtPx}, 1.f);
+	if (!Now.Art.IsEmpty()) { C.Image(Now.Art, Art, K); }
+	else { BSPvpDraw::Glyph(C, TEXT("lock"), Art.Grow(-6.f), Pal.Ink.WithA(0.6f)); }
+	const float Tx = R.X + PadPx + ArtPx + 14.f;
+	const float Tw = R.Right() - PadPx - Tx;
+	float KeyW = 0.f;
 	if (!bPad && Now.Kind != EBSForgeRowKind::Locked)
 	{
 		const FString Digit = FString::FromInt(Index + 1);
-		BSPvpDraw::Keycap(C, R.Right() - PadPx - BSPvpDraw::KeycapWidth(C, Digit, SmallPx), R.Y + 12.f, Digit, SmallPx, Pal, bPay ? K : 0.45f);
+		KeyW = BSPvpDraw::KeycapWidth(C, Digit, SmallPx);
+		BSPvpDraw::Keycap(C, R.Right() - PadPx - KeyW, R.Y + 10.f, Digit, SmallPx, Pal, bPay ? K : 0.45f);
+		KeyW += 10.f;
 	}
+	const bool bLocked = Now.Kind == EBSForgeRowKind::Locked;
+	const FString Label = bLocked ? Texts->Get(TEXT("pvp.forge.sealed")) : Now.Label;
+	C.Text(Tx, R.Y + 8.f, BSPvpDraw::Fit(C, EBSMenuFont::Title, Label, NamePx, Tw - KeyW), EBSMenuFont::Title, NamePx, Pal.Ink.WithA(K));
 
-	const FBSMenuRect Art = BSPvpDraw::Bezel(C, FBSMenuRect{R.X + PadPx, R.Y + 48.f, ArtPx, ArtPx}, 1.f);
-	if (!Now.Art.IsEmpty()) { C.Image(Now.Art, Art, K); }
-	else { BSPvpDraw::Glyph(C, TEXT("lock"), Art.Grow(-6.f), Pal.Ink.WithA(0.6f)); }
-	const float Tx = R.X + PadPx + ArtPx + 12.f;
-	const float Tw = R.Right() - PadPx - Tx;
-	const FString Label = Now.Kind == EBSForgeRowKind::Locked ? Texts->Get(TEXT("forge.mutations_header")) : Now.Label;
-	TArray<FString> Name = BSPvpDraw::Wrap(C, EBSMenuFont::Title, Label, NamePx, Tw);
-	if (Name.Num() > 2) { Name = {Name[0], BSPvpDraw::Fit(C, EBSMenuFont::Title, Name[1] + TEXT(" ") + Name[2], NamePx, Tw)}; }
-	const float High = NamePx * 1.16f;
-	float Y = R.Y + 48.f + (ArtPx - High * static_cast<float>(Name.Num())) * 0.5f;
-	for (const FString& L : Name)
-	{
-		C.Text(Tx, Y, L, EBSMenuFont::Title, NamePx, Pal.Ink.WithA(K));
-		Y += High;
-	}
-
-	// Pied : le prix, ou ce qui manque quand on insiste
-	const float Foot = R.Bottom() - 32.f;
+	// À droite du pied : rangs de la voie, objet enchanté, ou état
+	const float Foot = R.Y + 50.f;
+	FString State;
+	if (Now.Kind == EBSForgeRowKind::Track) { State = Now.bDone ? Texts->Get(TEXT("forge.mastered")) : BSPvpText::Fill(Texts->Get(TEXT("pvp.forge.rank")), {{TEXT("n"), FString::FromInt(Now.Rank)}, {TEXT("max"), FString::FromInt(Now.Max)}}); }
+	else if (Now.bDone) { State = Texts->Get(Now.Kind == EBSForgeRowKind::Enchant ? TEXT("pvp.forge.enchanted") : TEXT("forge.mutation_on")); }
+	else if (Now.Kind == EBSForgeRowKind::Enchant) { State = Pages[Page].ItemName; }
 	const FString Why = WhyNot(Now);
-	if (!Why.IsEmpty() && (bDenied || Now.bBarred || Now.Cost.IsEmpty()))
+	float X = Tx;
+	if (!Why.IsEmpty() && (Now.bBarred || Now.Cost.IsEmpty()))
 	{
-		C.Text(R.X + PadPx, Foot, BSPvpDraw::Fit(C, Tech, Why, SmallPx, R.W - 2.f * PadPx), Tech, SmallPx, bDenied ? Worse : Pal.Ink.WithA(0.75f));
+		State = FString(); // le motif suffit
+		C.Text(X, Foot, BSPvpDraw::Fit(C, Tech, Why, SmallPx, Tw), Tech, SmallPx, bDenied ? Worse : Pal.Ink.WithA(0.75f));
 	}
 	else if (!Now.bDone)
 	{
-		float X = R.X + PadPx;
 		for (const FBSForgeCost& Cost : Now.Cost)
 		{
 			const FString Need = FString::FromInt(Cost.Need);
 			C.Image(Cost.Icon, FBSMenuRect{X, Foot, IconPx, IconPx}, K);
-			X += IconPx + 5.f;
-			C.Text(X, Foot + 1.f, Need, EBSMenuFont::Number, TextPx, Cost.IsMissing() ? Worse : Pal.Ink.WithA(K));
-			X += C.TextWidth(Need, EBSMenuFont::Number, TextPx) + 16.f;
+			X += IconPx + 4.f;
+			C.Text(X, Foot, Need, EBSMenuFont::Number, TextPx, Cost.IsMissing() ? Worse : Pal.Ink.WithA(K));
+			X += C.TextWidth(Need, EBSMenuFont::Number, TextPx) + 12.f;
 		}
 	}
+	if (!State.IsEmpty())
+	{
+		const float Room = R.Right() - PadPx - X;
+		C.Text(X, Foot + 1.f, BSPvpDraw::Fit(C, Tech, State, SmallPx, Room), Tech, SmallPx, (Now.bDone ? Steel : Pal.Ink).WithA(0.85f * K), EBSMenuAlign::Right, Room);
+	}
+	if (Now.Kind == EBSForgeRowKind::Track)
+	{
+		for (int32 I = 0; I < Now.Max && I < 8; ++I)
+		{
+			C.Rect(FBSMenuRect{Tx + 17.f * static_cast<float>(I), R.Y + 40.f, 12.f, 3.f}, I < Now.Rank ? Pal.Ink.WithA(K) : Pal.Ink.WithA(0.16f));
+		}
+	}
+	// Description, une fois la carte assez ouverte pour la contenir
+	const float Seen = FMath::Clamp((Up - 0.6f) / 0.4f, 0.f, 1.f);
+	if (Seen > 0.f) { DrawDetail(C, Pal, Now, FBSMenuRect{R.X + PadPx, R.Y + CardH + 4.f, R.W - 2.f * PadPx, More.High}, More, Seen); }
 	if (Struck > 0.f) { C.Rect(R.Grow(-2.f), FBSMenuColor{1.f, 1.f, 1.f, 0.4f * Struck}); }
 }
 
-void FBSPvpForgeBand::DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, bool bPad) const
+void FBSPvpForgeBand::DrawDetail(IBSPvpCanvas& C, const FBSPvpPalette& Pal, const FBSForgeSheetRow& Now, const FBSMenuRect& R, const FDetail& More, float A) const
+{
+	using namespace BSPvpForgeBandImpl;
+	float Y = R.Y;
+	for (const FString& L : More.Lines)
+	{
+		C.Text(R.X, Y, L, Tech, TextPx, Pal.Ink.WithA(A));
+		Y += TextPx * Leading;
+	}
+	if (More.bValue)
+	{
+		// Déjà acquis : la valeur du moment seule ; sinon avant → après
+		const FBSForgeStatLine& V = Now.Line;
+		const bool bStep = !Now.bDone && !V.After.IsEmpty();
+		const FString& Last = bStep ? V.After : V.Before;
+		const FString From = bStep ? V.Before + TEXT("  →  ") : FString();
+		const float Aw = C.TextWidth(Last, EBSMenuFont::Number, 21.f);
+		const float Bw = bStep ? C.TextWidth(From, Tech, SmallPx) : 0.f;
+		C.Text(R.X, Y + 4.f, BSPvpDraw::Fit(C, Tech, V.Label, SmallPx, R.W - Aw - Bw - 10.f), Tech, SmallPx, Pal.Ink.WithA(0.7f * A));
+		C.Text(R.X, Y + 1.f, Last, EBSMenuFont::Number, 21.f, (Now.bDone ? Pal.Ink : Better).WithA(A), EBSMenuAlign::Right, R.W);
+		if (bStep) { C.Text(R.X, Y + 4.f, From, Tech, SmallPx, Pal.Ink.WithA(0.7f * A), EBSMenuAlign::Right, R.W - Aw); }
+		Y += 28.f;
+	}
+	if (!More.Why.IsEmpty()) { C.Text(R.X, Y + 1.f, BSPvpDraw::Fit(C, Tech, More.Why, SmallPx, R.W), Tech, SmallPx, Worse.WithA(A)); }
+}
+
+void FBSPvpForgeBand::DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, const FBSMenuPoint& At, bool bPad) const
 {
 	using namespace BSPvpForgeBandImpl;
 	struct FHelp { FString Key; FString Words; };
 	const FBSForgeSheetRow* Now = Current();
 	const TArray<FHelp> Helps = {
-		{Texts->Get(bPad ? TEXT("pvp.forge.cross") : TEXT("pvp.band.wheel")), Texts->Get(TEXT("pvp.band.change"))},
+		{Texts->Get(bPad ? TEXT("pvp.forge.pad_cards") : TEXT("pvp.band.wheel")), Texts->Get(TEXT("pvp.band.change"))},
 		{Texts->Get(bPad ? TEXT("pvp.forge.pad_pages") : TEXT("pvp.forge.key_pages")), Texts->Get(TEXT("pvp.forge.page"))},
 		{BuyKey.IsEmpty() ? FString(bPad ? TEXT("X") : TEXT("F")) : BuyKey, Texts->Get(TEXT("pvp.forge.buy"))},
 		{Texts->Get(bPad ? TEXT("end.pad_hub") : TEXT("end.key_hub")), Texts->Get(TEXT("pvp.forge.leave"))}};
-	const float RowH = BSPvpDraw::KeycapHeight(SmallPx) + 5.f;
-	const float H = PadPx * 2.f + 34.f + 26.f + 34.f + RowH * static_cast<float>(Helps.Num());
-	const float W = ColumnWidth(C.Width());
-	const FBSMenuRect R{CardRect(C.Width(), 0, 3).X - ColumnGap - W, IBSPvpCanvas::Height - BottomPx - H, W, H};
-	BSPvpDraw::Plate(C, R, 10.f, Pal, 0.92f);
-	float Y = R.Y + PadPx - 4.f;
-	C.Text(R.X + PadPx, Y, Texts->Get(TEXT("pvp.vitals.forge")), EBSMenuFont::Title, 28.f, Pal.Ink);
-	Y += 36.f;
-	C.Text(R.X + PadPx, Y, BSPvpText::Fill(Texts->Get(TEXT("pvp.forge.weapon_rank")), {{TEXT("n"), FString::FromInt(WeaponRank)}, {TEXT("max"), FString::FromInt(WeaponMax)}}), Tech, SmallPx, Steel);
-	Y += 28.f;
-	// Écarts égaux entre les ressources, d'après la largeur vraie des nombres : cinq chiffres d'or ne touchent pas le fer
-	const int32 Kinds = FMath::Min(Purse.Num(), 4);
-	float Taken = 0.f;
-	for (int32 I = 0; I < Kinds; ++I) { Taken += 25.f + C.TextWidth(FString::FromInt(Purse[I].Held), EBSMenuFont::Number, SmallPx); }
-	const float Gap = FMath::Clamp((W - 2.f * PadPx - Taken) / static_cast<float>(FMath::Max(Kinds - 1, 1)), 4.f, 26.f);
-	float X = R.X + PadPx;
-	for (int32 I = 0; I < Kinds; ++I)
-	{
-		C.Image(Purse[I].Icon, FBSMenuRect{X, Y, 22.f, 22.f});
-		C.Text(X + 25.f, Y, FString::FromInt(Purse[I].Held), EBSMenuFont::Number, SmallPx, Pal.Ink);
-		X += 25.f + C.TextWidth(FString::FromInt(Purse[I].Held), EBSMenuFont::Number, SmallPx) + Gap;
-	}
-	Y += 32.f;
+	const float RowH = BSPvpDraw::KeycapHeight(HelpPx) + 5.f;
+	const FBSMenuRect R{At.X, At.Y, PanelW, 2.f * RowH + 11.f};
+	BSPvpDraw::Plate(C, R, 8.f, Pal, 0.8f);
+	const float Half = (PanelW - 2.f * PadPx) * 0.5f;
 	for (int32 I = 0; I < Helps.Num(); ++I)
 	{
 		const float A = I == 2 && (!Now || !Now->CanBuy()) ? 0.45f : 1.f;
-		const float Kw = BSPvpDraw::Keycap(C, R.X + PadPx, Y, Helps[I].Key, SmallPx, Pal, A);
-		C.Text(R.X + PadPx + Kw + 10.f, Y + 2.f, BSPvpDraw::Fit(C, Tech, Helps[I].Words, SmallPx, W - 2.f * PadPx - Kw - 10.f), Tech, SmallPx, Pal.Ink.WithA(A));
-		Y += RowH;
-	}
-}
-
-void FBSPvpForgeBand::DrawDetail(IBSPvpCanvas& C, const FBSPvpPalette& Pal) const
-{
-	using namespace BSPvpForgeBandImpl;
-	const FBSForgeSheetRow* Now = Current();
-	if (!Now)
-	{
-		return;
-	}
-	const float W = ColumnWidth(C.Width());
-	const float In = W - 2.f * PadPx;
-	const bool bValue = Now->Line.bValid && Now->Kind != EBSForgeRowKind::Locked;
-	FString Said;
-	if (Now->Kind == EBSForgeRowKind::Track) { Said = Now->Desc; }
-	else if (Now->Kind == EBSForgeRowKind::Enchant) { Said = BSPvpText::Fill(Texts->Get(TEXT("pvp.forge.on_item")), {{TEXT("item"), Pages[Page].Title}}); }
-	else { Said = Texts->Get(TEXT("pvp.forge.mutation_say")); }
-	const TArray<FString> Lines = BSPvpDraw::Wrap(C, Tech, Said, TextPx, In);
-	const FString Why = WhyNot(*Now);
-	const TArray<FString> Reason = Why.IsEmpty() ? TArray<FString>() : BSPvpDraw::Wrap(C, Tech, Why, SmallPx, In);
-	const float HeadH = SmallPx * Leading + 4.f;
-	const float ValueH = bValue ? 56.f : 0.f;
-	const float H = 2.f * PadPx + HeadH + TextPx * Leading * static_cast<float>(Lines.Num()) + ValueH + (Reason.Num() > 0 ? 6.f : 0.f) + SmallPx * Leading * static_cast<float>(Reason.Num());
-	const float Tall = FMath::Max(H, CardH);
-	const FBSMenuRect R{CardRect(C.Width(), 2, 3).Right() + ColumnGap, IBSPvpCanvas::Height - BottomPx - Tall, W, Tall};
-	BSPvpDraw::Plate(C, R, 10.f, Pal, 0.92f);
-	float Y = R.Y + PadPx - 3.f;
-	const FString Label = Now->Kind == EBSForgeRowKind::Locked ? Texts->Get(TEXT("forge.mutations_header")) : Now->Label;
-	C.Text(R.X + PadPx, Y, BSPvpDraw::Fit(C, Tech, Label, SmallPx, In), Tech, SmallPx, Steel);
-	Y += HeadH;
-	for (const FString& L : Lines)
-	{
-		C.Text(R.X + PadPx, Y, L, Tech, TextPx, Pal.Ink);
-		Y += TextPx * Leading;
-	}
-	if (bValue)
-	{
-		const FBSForgeStatLine& V = Now->Line;
-		Y += 8.f;
-		C.Text(R.X + PadPx, Y, BSPvpDraw::Fit(C, Tech, V.Label, SmallPx, In), Tech, SmallPx, Pal.Ink.WithA(0.7f));
-		// Déjà acquis : la valeur du moment seule ; sinon avant → après
-		const FString& Last = Now->bDone || V.After.IsEmpty() ? V.Before : V.After;
-		const float Aw = C.TextWidth(Last, EBSMenuFont::Number, 22.f);
-		C.Text(R.X + PadPx, Y + 20.f, Last, EBSMenuFont::Number, 22.f, Now->bDone ? Pal.Ink : Better, EBSMenuAlign::Right, In);
-		if (!Now->bDone && !V.After.IsEmpty()) { C.Text(R.X + PadPx, Y + 22.f, V.Before + TEXT("  →  "), Tech, SmallPx, Pal.Ink.WithA(0.7f), EBSMenuAlign::Right, In - Aw); }
-		Y += ValueH - 8.f;
-	}
-	Y += Reason.Num() > 0 ? 6.f : 0.f;
-	for (const FString& L : Reason)
-	{
-		C.Text(R.X + PadPx, Y, L, Tech, SmallPx, Worse);
-		Y += SmallPx * Leading;
+		const float X = R.X + PadPx + Half * static_cast<float>(I % 2);
+		const float Y = R.Y + 8.f + RowH * static_cast<float>(I / 2);
+		const float Kw = BSPvpDraw::Keycap(C, X, Y, Helps[I].Key, HelpPx, Pal, A);
+		C.Text(X + Kw + 8.f, Y + 2.f, BSPvpDraw::Fit(C, Tech, Helps[I].Words, HelpPx, Half - Kw - 12.f), Tech, HelpPx, Pal.Ink.WithA(A));
 	}
 }

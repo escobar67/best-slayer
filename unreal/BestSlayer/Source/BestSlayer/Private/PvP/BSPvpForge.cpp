@@ -132,6 +132,7 @@ EBSForgeRefusal FBSPvpForge::Ask(int32 Slot, const FString& Request)
 	FString Why;
 	if (!Progress->GetRun()->Spend(Slot, Answer.Paid, &Why)) { UE_LOG(LogBestSlayer, Error, TEXT("PvP : forge de l'emplacement %d accordée mais non payée (%s)"), Slot, *Why); }
 	if (UBSMatchHeroRig* Rig = P->Rig.Get()) { Rig->SyncStats(*Player->Stats); }
+	if (OnForged) { OnForged(Slot, !Request.StartsWith(TEXT("track"))); }
 	return EBSForgeRefusal::None;
 }
 

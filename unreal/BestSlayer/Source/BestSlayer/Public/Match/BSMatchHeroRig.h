@@ -157,6 +157,8 @@ public:
 	FBSOnMatchHit OnHit;
 	FBSOnMatchSwing OnSwing;
 	FBSOnMatchHurt OnHurt;
+	/** Coup encaissé, même arrêté par une garde ; ni esquive, ni dégâts continus. */
+	FBSOnMatchHurt OnStruck;
 	/** Dash qui part : direction tenue, vue depuis la caméra (X = droite, Y = arrière), nulle si rien n'est tenu. */
 	FBSOnMatchDodge OnDodge;
 

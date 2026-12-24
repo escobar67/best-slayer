@@ -360,7 +360,7 @@ float grey = dot(d, float3(0.2126, 0.7152, 0.0722));
 d = lerp(grey.xxx, d, {sat});
 float macro = FN_N1(p * 0.16);
 float spot = FN_N2(p * 3.1);
-float3 col = d * {albedo} * (1.0 - {tone} + 2.0 * {tone} * tone) * (0.55 + 0.9 * macro);
+float3 col = d * {albedo} * (1.0 - {tone} + 2.0 * {tone} * tone) * (0.55 + 0.9 * macro) * (1.0 + {drift} * 2.0 * (FN_N1(p * 0.047 + 9.4) - 0.5));
 // fissures : sur une partie des dalles seulement
 float crack = 0.0;
 float chip = 0.0;
@@ -398,7 +398,7 @@ float3 own = frac(tone * float3(37.31, 71.93, 113.17));
 rough *= 1.0 - {gloss} + 1.5 * {gloss} * own.z;
 rough = lerp(rough, {rough_wet}, wet);
 rough = saturate(lerp(rough, {puddle_rough}, pud) + (crack + chip) * 0.25 + worn * {wear_rough});
-""".format(tile=num(f["tile"]), mean=f3(mean), sat=num(f["sat"]), albedo=f3(f["albedo"]), tone=num(f["tone"]),
+""".format(tile=num(f["tile"]), mean=f3(mean), sat=num(f["sat"]), albedo=f3(f["albedo"]), tone=num(f["tone"]), drift=num(f["drift"]),
            crack_from=num(1.0 - f["crack_share"]), crack_scale=num(f["crack_scale"]), crack_dark=num(1.0 - f["crack_dark"]), chip_gain=num(f["chip"]), edge_wear=num(f["edge_wear"]), gloss=num(f["slab_gloss"]),
            wear=f3(f["wear"]), moss=f3(f["moss"]), soot=soot, soot_color=f3(f["soot"]), joint=f3(f["joint"]),
            wet_centre=num(f["wet_centre"]), wear_rough=num(f["wear_rough"]), wet_amount=num(f["wet_amount"]), puddle_from=num(f["puddle_from"]), puddle_to=num(f["puddle_to"]), wet_dark=num(f["wet_dark"]),
@@ -424,7 +424,12 @@ def build_floor(arena, noise):
         instance(slot, m.done())
     # dalles arrachées par le Fissureur (BSEnemySpecials.cpp > DressSlabs) : même pierre, projetée depuis la position dans
     # l'arène, puisque ces éclats n'ont ni les UV ni les masques du sol posé
-    m = Mat("M_FonderieKit_DalleLevee")
+    for slot, code_ in (("DalleLevee", code), ("DalleLeveeCour", wide)):
+        torn_slab(slot, code_, t, noise)
+
+
+def torn_slab(slot, code, t, noise):
+    m = Mat("M_FonderieKit_" + slot)
     m.arena_position().add("VN", m.node(unreal.MaterialExpressionVertexNormalWS)).tex("Bruit", noise, LINEAR)
     m.tex("Albedo", t["albedo"], COLOR).tex("Rugosite", t["rough"], GREY).scalar("Joint", 0.0)
     torn = """float3 M = Pos * 0.01;
@@ -434,7 +439,7 @@ float2 Uv2 = float2(1.0, 0.5);
 """ + code
     m.out(m.custom("couleur", torn + "return max(col, 0.0);", F3), MP.MP_BASE_COLOR)
     m.out(m.custom("rugosite", torn + "return rough;", F1), MP.MP_ROUGHNESS)
-    instance("DalleLevee", m.done(nanite=False))
+    instance(slot, m.done(nanite=False))
 
 
 def unlit(name, blend=None, two_sided=False):

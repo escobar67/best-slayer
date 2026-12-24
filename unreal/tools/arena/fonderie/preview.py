@@ -242,7 +242,7 @@ def floor(joint):
     grey = lum(d)
     d = cmix(vec(grey, grey, grey), d, f["sat"])
     macro = noise(flat, 0.16, 4.0)
-    c = cscale(cmul(d, f["albedo"]), (1.0 - f["tone"] + 2 * f["tone"] * tone) * (0.55 + 0.9 * macro))
+    c = cscale(cmul(d, f["albedo"]), (1.0 - f["tone"] + 2 * f["tone"] * tone) * (0.55 + 0.9 * macro) * (1.0 + f["drift"] * 2.0 * (noise(vec(px + 200.0, py + 200.0), 0.047, 4.0) - 0.5)))
     # fissures : cellules déformées, sur une partie des dalles seulement
     warp = noise(flat, 1.3, 4.0) - 0.5
     cell = S(S.node("ShaderNodeTexVoronoi", {"Vector": vec(px + warp * 0.9, py + warp * 0.7), "Scale": f["crack_scale"]}, feature="DISTANCE_TO_EDGE").outputs[0])

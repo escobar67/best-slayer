@@ -13,10 +13,10 @@
 ## Fait
 - 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **forge dans les moitiés du Débordement et sol de l'arène** (V-61 à V-66, V-48 remplacée ;
   U77, V80, R53). Règles pures `BSPvpForgeRules`, places `BSPvpForgeSeat`, forges des quatre combattants `FBSPvpForge` (`ABSPvpDirector::Forges()`), réglages
-  `Data/pvp_forge.json`. L'écran est une bande en bas (`BSPvpForgeBand`), HUD visible. Butin par équipe : `FBSRunProgression::LootParty`,
+  `Data/pvp_forge.json`. L'écran est un étal étroit à droite (`BSPvpForgeBand`), héros et HUD visibles. Butin par équipe : `FBSRunProgression::LootParty`,
   `UBSProgressionSubsystem::DropLoot` ; prime de vague : `ABSPvpDirector::EndWave`. Sol : module `sol_debordement` du kit de la Fonderie (`FBSFonderieKit::FloorOf`),
   matières `DalleCour` et `JointCour`. Tests : `run.sh pvp menus hub_forge progression fonderie`. Aperçu du sol : `tools/arena/fonderie/preview.py <dossier> --debordement`.
-  **Attend le PC** : MSVC ; relancer `unreal/tools/arena/build_fonderie.py` (sans lui, tout le Débordement retombe sur l'ancien décor) ; bande en plein combat
+  **Attend le PC** : MSVC ; relancer `unreal/tools/arena/build_fonderie.py` (sans lui, tout le Débordement retombe sur l'ancien décor) ; étal en plein combat
   (souris, manette), rythme de l'or. Reste : l'invité en ligne lit `StateOf`, `AccessOf`, `StampOf` et demande par `Ask` (fil réseau).
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **écarts avec Godot corrigés** sur `-cloud` (E73 à E89, B29, B31, B32, B34, B36,
   C50 à C55, H62, H63, S43, S44, U79, R68 ; choix G-01 à G-10 de `unreal/DECISIONS.md`). Nouveau : `Enemies/BSTargetSelector` (cible par menace, ennemis,

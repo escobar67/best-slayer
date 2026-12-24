@@ -44,6 +44,7 @@
 #include "PvP/BSPvpHeroes.h"
 #include "PvP/BSPvpJsonNumbers.h"
 #include "PvP/BSPvpTeamOutline.h"
+#include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxTypes.h"
 #include "Vfx/BSVfxWorld.h"
 #include "UI/Menus/BSMenuTransit.h"
@@ -57,6 +58,12 @@ namespace BSPvpDirectorImpl
 	/** Héros jamais prêts : la partie renonce au lieu d'attendre sans fin. */
 	constexpr float SeatPatienceS = 8.f;
 	constexpr float KoShake = 0.35f;
+	/** Transformation du joueur : même secousse qu'en solo (BSMatchDirectorBuild.cpp > MatchGainShake). */
+	constexpr float FormShake = 0.5f;
+	/** Coup de forge dans la main du joueur : arme, puis mutation ou enchantement. */
+	constexpr float ForgedRumble = 0.18f;
+	constexpr float ForgedGreatRumble = 0.35f;
+	FLinearColor ForgedColor() { return BSVfxMath::HexToLinear(TEXT("#9EC6CE"), FLinearColor(0.35f, 0.56f, 0.62f)); }
 	/** Lumière de la fosse (centre_boss.gd > _light) : hauteur, portée (cm), montée et descente (s). */
 	constexpr float SpotHeight = 1800.f;
 	constexpr float SpotRange = 2600.f;
@@ -332,6 +339,10 @@ bool ABSPvpDirector::TryStart()
 	{
 		if (Weak.IsValid()) { Weak->TakeForm(Who, Form); }
 	};
+	Smiths.OnForged = [Weak = TWeakObjectPtr<ABSPvpDirector>(this)](int32 Who, bool bGreat)
+	{
+		if (Weak.IsValid()) { Weak->ShowForged(Who, bGreat); }
+	};
 	Smiths.Open(*GetWorld(), LocalSlot);
 	for (FBSPvpFighter& F : Fighters) { WireFighter(F); }
 	Outline->Prepare(TeamColor(LocalTeam()));
@@ -396,7 +407,7 @@ void ABSPvpDirector::WireFighter(FBSPvpFighter& F)
 		if (const FBSHeroStats* Stats = P->StatsOf(Slot)) { Rig->SyncStats(*Stats); }
 	}
 	Smiths.Seat(Slot, F.HeroId, *Rig, F.bBot || (bAutoLocal && Slot == LocalSlot));
-	Rig->OnHurt.AddWeakLambda(this, [this, Slot](const FVector&) { Smiths.NoteHurt(Slot); });
+	Rig->OnStruck.AddWeakLambda(this, [this, Slot](const FVector&) { Smiths.NoteHurt(Slot); });
 	if (UBSHeroEntranceComponent* Show = F.Body->FindComponentByClass<UBSHeroEntranceComponent>()) { Show->BeginEntrance(); }
 	if (Slot == LocalSlot) { UBSAudioSubsystem::Cue(this, TEXT("hero.arrival"), F.Body->GetActorLocation(), F.HeroId); }
 	else
@@ -732,7 +743,32 @@ void ABSPvpDirector::TakeForm(int32 Slot, const FBSTransformationDef& Form)
 		return; // celle des autres se voit sur leur corps
 	}
 	Sound(TEXT("transformation"));
+	if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(BSPvpDirectorImpl::FormShake); }
+	F->Rig->RumbleBy(BSPvpDirectorImpl::FormShake);
 	Forms.Add(Form);
+}
+
+void ABSPvpDirector::ShowForged(int32 Slot, bool bGreat)
+{
+	using namespace BSPvpDirectorImpl;
+	const FBSPvpFighter* F = Fighter(Slot);
+	if (!F || !F->Body.IsValid())
+	{
+		return;
+	}
+	// Tout le monde le voit : un adversaire qui vient de forger frappe plus fort
+	const ACharacter& Hero = *F->Body;
+	const FVector Hand = Hero.GetActorLocation() + Hero.GetActorForwardVector() * 45.0 + Hero.GetActorRightVector() * 25.0;
+	const FVector Feet = Hero.GetActorLocation() - FVector(0.0, 0.0, Hero.GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(&Hero))
+	{
+		Vfx->Play(Hand, 1.f, [&Hand, &Feet, bGreat](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
+		{
+			BSVfxRecipes::ItemStar(Sim, Cfg, Hand, bGreat ? 130.f : 80.f, ForgedColor(), bGreat ? 1.f : 0.6f);
+			if (bGreat) { BSVfxRecipes::ItemPulse(Sim, Cfg, Feet, ForgedColor()); }
+		});
+	}
+	if (Slot == LocalSlot && F->Rig.IsValid()) { F->Rig->RumbleBy(bGreat ? ForgedGreatRumble : ForgedRumble); }
 }
 
 TArray<FBSTransformationDef> ABSPvpDirector::TakeForms()

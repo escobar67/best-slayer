@@ -52,7 +52,7 @@ SURFACES = {
 # Sol (choix de Juan David du 2026-12-21, image de référence) : grandes dalles sombres, usées, fissurées, un peu humides, brillant
 # satiné ; flaques rares, vers les bords. Les reflets restent plus faibles que les télégraphes : rugosité ≥ rough_wet au centre.
 FLOOR = {
-    "tex": "pierre_grain", "tile": 0.33, "albedo": (0.0262, 0.0281, 0.0314), "sat": 0.15, "tone": 0.42, "normal": 0.68, "edge_wear": 0.9,
+    "tex": "pierre_grain", "tile": 0.33, "albedo": (0.0262, 0.0281, 0.0314), "sat": 0.15, "tone": 0.42, "drift": 0.0, "normal": 0.68, "edge_wear": 0.9,
     "rough": (0.36, 0.68), "rough_wet": 0.27, "wet_dark": 0.72, "wet_amount": 0.92, "wet_centre": 1.0, "wear_rough": 0.25,
     "puddle_rough": 0.09, "puddle_from": 17.5, "puddle_to": 22.5,
     "crack_scale": 0.42, "crack_share": 0.62, "crack_dark": 0.22, "chip": 0.8,   # chip : arêtes ébréchées le long des fissures
@@ -63,9 +63,10 @@ FLOOR = {
 
 
 def court_floor(court):
-    """Sol de la grande cour du PvP : même pierre, centre de chaque moitié mat ; eau et mousse repoussées vers les murs (arena_debordement.json > floor)."""
+    """Sol de la grande cour du PvP : même pierre, centre de chaque moitié mat ; eau et mousse repoussées vers les murs ;
+    drift : clair et sombre par nappes de vingt mètres, pour qu'une cour si grande ne se répète pas (arena_debordement.json > floor)."""
     f, half = court["floor"], court["half"]
-    return dict(FLOOR, wet_centre=0.0, wet_amount=FLOOR["wet_amount"] * f["wet_amount"], puddle_rough=f["puddle_rough"], puddle_from=f["wet_inner"], puddle_to=f["wet_outer"],
+    return dict(FLOOR, drift=0.45, wet_centre=0.0, wet_amount=FLOOR["wet_amount"] * f["wet_amount"], puddle_rough=f["puddle_rough"], puddle_from=f["wet_inner"], puddle_to=f["wet_outer"],
                 moss_from=half - 7.0, moss_to=half - 0.5, joint_moss_from=half - 16.0, joint_moss_to=half - 1.0)
 
 

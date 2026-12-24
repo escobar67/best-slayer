@@ -8,10 +8,10 @@
 enum class EBSPvpForgeKey : uint8 { Prev, Next, PrevPage, NextPage, Buy, BuyFirst, BuySecond, BuyThird };
 
 /**
- * Forge du Débordement, dans la même bande que les cartes (FBSPvpOfferBand) : en bas de l'écran, sans voile, sans pause ni
- * souris. Le duel, les Fanals et la vie restent visibles, le héros continue de bouger et de frapper. Une page par sujet
- * (arme, mutations, puis chaque objet à renforcer), trois cartes au plus par page ; molette ou croix pour choisir,
- * haut et bas pour sauter de page. Le stick droit reste à la caméra.
+ * Forge du Débordement : un étal étroit contre le bord droit, sans voile, sans pause ni souris. Le héros, sa visée et le sol
+ * autour de lui restent visibles, et il continue de bouger et de frapper. Trois pages au plus (arme, mutations, enchantement
+ * de l'objet le plus rare), trois cartes au plus par page, l'une sous l'autre ; celle qu'on choisit s'ouvre sur sa description.
+ * Molette ou haut et bas pour choisir, gauche et droite pour changer de page. Le stick droit reste à la caméra.
  * Elle ne décide rien : TakeAsk dit au HUD quoi demander à FBSPvpForge.
  */
 class BESTSLAYER_API FBSPvpForgeBand
@@ -19,10 +19,11 @@ class BESTSLAYER_API FBSPvpForgeBand
 public:
 	struct FPage
 	{
-		/** « Arme », « Mutations » ou le nom de l'objet. */
+		/** « Arme », « Mutations » ou « Enchantement ». */
 		FString Title;
-		/** Objet à renforcer ; vide pour les deux premières pages. */
+		/** Objet à enchanter ; vide pour les deux premières pages. */
 		FString ItemId;
+		FString ItemName;
 		TArray<FBSForgeSheetRow> Rows;
 		/** Enchantement tout juste posé : la page reste le temps de l'éclat, puis s'en va. */
 		bool bLeaving = false;
@@ -58,9 +59,8 @@ public:
 	static TArray<FString> ArtOf(const FBSForgeSheet& Sheet);
 
 	void Draw(IBSPvpCanvas& C, const FBSPvpPalette& Pal, bool bPad) const;
-	/** Place de la bande, colonnes comprises. */
+	/** Place la plus grande que la bande puisse prendre. */
 	static FBSMenuRect Bounds(float W);
-	static FBSMenuRect CardRect(float W, int32 Index, int32 Count);
 
 	/** Touche affichée (réglages du joueur) ; vide : celle de départ. */
 	FString BuyKey;
@@ -73,23 +73,36 @@ private:
 	void DropLeaving();
 	int32 Payable() const;
 	const FBSForgeSheetRow* Current() const;
-	void DrawTabs(IBSPvpCanvas& C, const FBSPvpPalette& Pal) const;
-	void DrawCard(IBSPvpCanvas& C, const FBSPvpPalette& Pal, int32 Index, bool bPad) const;
-	void DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, bool bPad) const;
-	void DrawDetail(IBSPvpCanvas& C, const FBSPvpPalette& Pal) const;
+	/** Ce que la carte choisie montre en s'ouvrant, et la hauteur qu'il faut. */
+	struct FDetail
+	{
+		TArray<FString> Lines;
+		FString Why;
+		bool bValue = false;
+		float High = 0.f;
+	};
+	FDetail DetailOf(IBSPvpCanvas& C, const FBSForgeSheetRow& Now) const;
+	void DrawHead(IBSPvpCanvas& C, const FBSPvpPalette& Pal, const FBSMenuRect& R) const;
+	void DrawTabs(IBSPvpCanvas& C, const FBSPvpPalette& Pal, const FBSMenuRect& Bar) const;
+	void DrawCard(IBSPvpCanvas& C, const FBSPvpPalette& Pal, int32 Index, const FBSMenuRect& R, const FDetail& More, bool bPad) const;
+	void DrawDetail(IBSPvpCanvas& C, const FBSPvpPalette& Pal, const FBSForgeSheetRow& Now, const FBSMenuRect& R, const FDetail& More, float A) const;
+	void DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, const FBSMenuPoint& At, bool bPad) const;
 	/** Ce qui empêche cet achat, en vouvoyant ; vide s'il est possible ou déjà fait. */
 	FString WhyNot(const FBSForgeSheetRow& R) const;
 
 	const FBSMenuTexts* Texts;
 	float AgainS = 0.3f;
 	TArray<FPage> Pages;
+	/** Objet suivant à enchanter, le temps que l'enchantement posé se montre. */
+	FPage After;
+	/** Objet de la page d'enchantement. */
+	FString OnItem;
 	TArray<FBSForgeCost> Purse;
 	int32 WeaponRank = 0;
 	int32 WeaponMax = 0;
 	int32 Page = 0;
 	int32 Row = 0;
 	/** Où le joueur en était à la dernière fermeture. */
-	FString KeptItem;
 	FString KeptTitle;
 	int32 KeptRow = 0;
 	bool bOpen = false;

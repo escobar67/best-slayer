@@ -63,7 +63,7 @@ BS_TEST(FBSPvpForgeBandBuyTest, "BestSlayer.PvP.ForgeEnBande")
 	BS_EQ("sans sève, pas de page d'objet", B.GetPages().Num(), 2);
 	B.Press(EBSPvpForgeKey::Buy);
 	BS_TRUE("l'appui qui ouvre n'achète pas", B.TakeAsk().IsEmpty());
-	Wait(B, 0.4f);
+	Wait(B, 0.5f);
 	const int32 Rank = Row(B).Rank;
 	const FString Id = Row(B).Id;
 	B.Press(EBSPvpForgeKey::Buy);
@@ -118,7 +118,7 @@ BS_TEST(FBSPvpForgeBandEnchantTest, "BestSlayer.PvP.ForgeRenfort")
 	B.Open(R.Build());
 	Wait(B, 0.5f);
 	// Act
-	BS_EQ("une page par objet à renforcer", B.GetPages().Num(), 3);
+	BS_EQ("arme, mutations, enchantement", B.GetPages().Num(), 3);
 	BS_TRUE("s'ouvre sur l'objet", B.GetPages()[B.PageIndex()].ItemId == TEXT("lame_aiguisee"));
 	B.Press(EBSPvpForgeKey::BuyThird);
 	const FString Want = B.TakeAsk();
@@ -140,7 +140,7 @@ BS_TEST(FBSPvpForgeBandEnchantTest, "BestSlayer.PvP.ForgeRenfort")
 BS_TEST(FBSPvpForgeBandPagesTest, "BestSlayer.PvP.ForgePages")
 {
 	using namespace BSPvpForgeBandUtil;
-	// Arrange : arme, mutations, puis un objet par page
+	// Arrange : trois objets à enchanter
 	FRun R;
 	R.Give(90000, 900, 900, 9);
 	const TCHAR* const Items[] = {TEXT("lame_aiguisee"), TEXT("coeur_de_fer"), TEXT("bottes_legeres")};
@@ -148,7 +148,14 @@ BS_TEST(FBSPvpForgeBandPagesTest, "BestSlayer.PvP.ForgePages")
 	FBSPvpForgeBand B = Band();
 	B.Open(R.Build());
 	const int32 Last = B.GetPages().Num() - 1;
-	BS_TRUE("assez de pages pour le test", Last >= 3);
+	BS_EQ("trois pages au plus, quel que soit le nombre d'objets", Last, 2);
+	int32 Rank = -1;
+	const FBSForgeSheet Sheet = R.Build();
+	for (const FBSForgeSheetItem& I : Sheet.Items) { Rank = FMath::Max(Rank, I.RarityRank); }
+	for (const FBSForgeSheetItem& I : Sheet.Items)
+	{
+		if (I.Id == B.GetPages()[Last].ItemId) { BS_EQ("l'objet le plus rare d'abord", I.RarityRank, Rank); }
+	}
 	// Act / Assert : un cran par page, sans boucler
 	B.Press(EBSPvpForgeKey::NextPage);
 	B.Press(EBSPvpForgeKey::NextPage);
@@ -164,6 +171,12 @@ BS_TEST(FBSPvpForgeBandPagesTest, "BestSlayer.PvP.ForgePages")
 	B.Close();
 	B.Open(R.Build());
 	BS_TRUE("rouvre sur la même page et la même carte", B.GetPages()[B.PageIndex()].ItemId == Item && B.Selected() == Card);
+	// Enchanté : l'objet suivant prend sa place, sans changer de page
+	Wait(B, 0.5f);
+	B.Press(EBSPvpForgeKey::BuyFirst);
+	BS_TRUE("enchantement posé", Serve(R, B, B.TakeAsk()) && Row(B).bDone && B.GetPages().Num() == 3);
+	Wait(B, 1.f);
+	BS_TRUE("puis l'objet suivant", B.PageIndex() == 2 && !B.GetPages()[2].ItemId.IsEmpty() && B.GetPages()[2].ItemId != Item && Row(B).CanBuy());
 	BS_PASS;
 }
 
@@ -227,7 +240,8 @@ BS_TEST(FBSPvpForgeBandDrawTest, "BestSlayer.PvP.ForgeAffichage")
 	}
 	for (const float W : {1920.f, 1440.f, 2520.f})
 	{
-		BS_TRUE("bande sous le combat", FBSPvpForgeBand::Bounds(W).Y > 640.f && FBSPvpForgeBand::Bounds(W).X >= 0.f);
+		// Le héros est à gauche du milieu : lui, la visée et leurs abords restent à découvert
+		BS_TRUE("loin du héros et de la visée", FBSPvpForgeBand::Bounds(W).X > W * 0.5f + 240.f && FBSPvpForgeBand::Bounds(W).Right() < W);
 	}
 	BS_PASS;
 }
@@ -271,7 +285,6 @@ BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
 		Wait(B, 1.f);
 		BSPvpMatchUtil::FWorld Fight(BSPvpMatchUtil::Setup(700.f));
 		FBSPvpHud Top(FBSPvpHudConfig::Load(BSPvpTestData::Hud()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
-		Top.BandTop = FBSPvpForgeBand::Bounds(1920.f).Y;
 		for (int32 I = 0; I < 120; ++I)
 		{
 			Fight.Match.SetHeroes(Fight.Heroes);

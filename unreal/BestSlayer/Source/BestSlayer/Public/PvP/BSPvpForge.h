@@ -45,6 +45,8 @@ public:
 
 	/** Transformation gagnée par ce combattant, stats déjà posées : effet spécial, lueur et son sont au directeur. */
 	TFunction<void(int32 Slot, const FBSTransformationDef& Form)> OnForm;
+	/** Achat payé ; bGreat : mutation ou enchantement. Gerbe, vibration et son sont au directeur. */
+	TFunction<void(int32 Slot, bool bGreat)> OnForged;
 
 private:
 	struct FPlace

@@ -53,7 +53,8 @@ namespace
 	const TCHAR* const SpecialsFloorSkins[] = {TEXT("MI_Fonderie_Sol"), TEXT("MI_Radome_Piste")};
 	/** Sol modélisé de La Fonderie : ses UV sont propres à chaque dalle, les éclats portent sa pierre projetée. */
 	const TCHAR* const SpecialsKitFloors[] = {TEXT("MI_FonderieKit_Dalle"), TEXT("MI_FonderieKit_DalleCour")};
-	const TCHAR* const SpecialsKitSlab = TEXT("/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_DalleLevee.MI_FonderieKit_DalleLevee");
+	const TCHAR* const SpecialsKitSlabs[] = {TEXT("/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_DalleLevee.MI_FonderieKit_DalleLevee"),
+		TEXT("/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_DalleLeveeCour.MI_FonderieKit_DalleLeveeCour")};
 	/** Pierre unie des effets, si l'arène n'a pas de matière connue. */
 	const TCHAR* const SpecialsSlabFallback = TEXT("/Game/BestSlayer/Materials/Vfx/M_VfxSolid.M_VfxSolid");
 	/** Pieds à moins de ça du sol : le Volant y est (cm). */
@@ -286,9 +287,10 @@ void ABSFissureur::DressSlabs()
 			for (int32 i = 0; !Skin && i < Piece->GetNumMaterials(); ++i)
 			{
 				const UMaterialInterface* Found = Piece->GetMaterial(i);
-				if (Found && (Found->GetName() == SpecialsKitFloors[0] || Found->GetName() == SpecialsKitFloors[1]))
+				for (int32 Yard = 0; Found && Yard < 2; ++Yard)
 				{
-					Skin = LoadObject<UMaterialInterface>(nullptr, SpecialsKitSlab, nullptr, LOAD_NoWarn | LOAD_Quiet);
+					if (Found->GetName() != SpecialsKitFloors[Yard]) { continue; }
+					Skin = LoadObject<UMaterialInterface>(nullptr, SpecialsKitSlabs[Yard], nullptr, LOAD_NoWarn | LOAD_Quiet);
 					Frame = Piece->GetComponentTransform();
 				}
 			}
