@@ -2,6 +2,8 @@
 
   python embarquer.py                      copie vers unreal/BestSlayer/Content/Embarque et écrit le manifeste
   python embarquer.py --nettoyer           efface ce dossier (il ne sert qu'à l'empaquetage, jamais dans le dépôt)
+  python embarquer.py --verifier DOSSIER   compare un jeu empaqueté à son manifeste (rien ne manque, rien d'interdit)
+  python embarquer.py --annexes DOSSIER    pose à côté du jeu les licences, les crédits et le mode d'emploi du testeur
   python embarquer.py --sortie DOSSIER --sans-contenu   essai au cloud, sans les assets importés sur le PC
 
 Sans paquet à installer : tourne avec le Python livré avec Unreal (Engine/Binaries/ThirdParty/Python3/Win64/python.exe).
@@ -9,6 +11,7 @@ Le manifeste nomme chaque fichier avec sa taille et chaque asset Unreal attendu 
 (Data/BSBundleGuard) et dit ce qui manque. Code de retour 1 dès qu'un fichier ou un asset nommé par le code ou les données est absent.
 """
 import argparse
+import datetime
 import fnmatch
 import json
 import re
@@ -84,7 +87,7 @@ def required_packages(cfg):
     for m in cfg["cartes"]:
         want(m, True, "embarque.json > cartes")
     for path, text in sources():
-        for name in re.findall(r'TEXT\("(/Game/[A-Za-z0-9_/]+)\.[A-Za-z0-9_]+"\)', text):
+        for name in re.findall(r'TEXT\("(/(?:Game|Engine)/[A-Za-z0-9_/]+)\.[A-Za-z0-9_]+"\)', text):
             want(name, "/Materials/Play/" in name, path)
 
     def models(value, where):
@@ -155,7 +158,7 @@ def settle(need, present):
     names, missing = {}, []
     for name, (vital, where) in need.items():
         options = name.split("|")
-        found = [o for o in options if o in present]
+        found = [o for o in options if o in present or o.startswith("/Engine/")]
         if not found:
             missing.append(f"{'VITAL ' if vital else ''}{options[0]}  ({where})")
         for f in found:
@@ -193,6 +196,76 @@ def build(out, with_content):
     return manifest, errors, missing
 
 
+def verify(game):
+    """Relit le jeu empaqueté comme le fera le testeur : chaque fichier promis, à sa taille ; aucun fichier interdit."""
+    cfg = config()
+    bundles = list(game.rglob(MANIFEST))
+    if len(bundles) != 1:
+        return [f"{len(bundles)} manifeste(s) sous {game}, un seul attendu : Content/{cfg['dossier']} n'est pas parti avec le jeu"]
+    root, manifest = bundles[0].parent, load(bundles[0])
+    out = []
+    for f in manifest["fichiers"]:
+        p = root / f["chemin"]
+        if not p.is_file():
+            out.append(f"{f['chemin']} absent du jeu empaqueté")
+        elif p.stat().st_size != f["octets"]:
+            out.append(f"{f['chemin']} : {p.stat().st_size} octets au lieu de {f['octets']}")
+    for p in game.rglob("*"):
+        if p.is_file() and never(cfg, p.relative_to(game).as_posix()):
+            out.append(f"{p.relative_to(game).as_posix()} ne doit jamais partir")
+    if not list(game.rglob("*.utoc")) and not list(game.rglob("*.pak")):
+        out.append("aucun .utoc ni .pak : les assets Unreal ne sont pas là")
+    return out
+
+
+def notices(out):
+    """« Licences et crédits/ » et « LISEZ-MOI.txt », lisibles sans ouvrir le jeu."""
+    cfg = config()
+    folder = out / "Licences et crédits"
+    n = 0
+    for key, src, _ in files(cfg, False)[0]:
+        if src.suffix not in (".txt", ".md"):
+            continue
+        folder.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, folder / re.sub(r"^(assets|projet)/", "", key).replace("/", " - "))
+        n += 1
+    credits = load(REPO / "assets/ui/credits.json")
+    lines = ["BEST SLAYER : CRÉDITS", ""]
+    for section in credits["sections"]:
+        lines += [section["title"].upper()]
+        for e in section["entries"]:
+            lines += ["- " + ", ".join(str(e[k]) for k in ("name", "author", "role", "license", "url") if e.get(k))]
+            lines += [f"  {e['notice']}"] if e.get("notice") else []
+        lines += [""]
+    lines += ["MOTEUR", "Best Slayer uses the Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of "
+              "America and elsewhere.", f"Unreal® Engine, Copyright 1998 – {datetime.date.today().year}, Epic Games, Inc. All rights reserved.", ""]
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "CRÉDITS.txt").write_text("\n".join(lines), encoding="utf-8-sig", newline="\r\n")
+    (out / "LISEZ-MOI.txt").write_text(README, encoding="utf-8-sig", newline="\r\n")
+    return n + 2
+
+
+README = """BEST SLAYER, version d'essai
+
+JOUER
+1. Décompresse toute l'archive dans un dossier (pas seulement le .exe).
+2. Lance BestSlayer.exe. Windows peut dire « Windows a protégé votre ordinateur » : le jeu n'est pas encore signé.
+   Clique sur « Informations complémentaires », puis « Exécuter quand même ».
+3. S'il manque un composant de Windows, le jeu propose de l'installer. Accepte, puis relance.
+Au premier lancement, le jeu mesure ta machine et choisit ses réglages. Tu peux tout changer dans Options > Vidéo.
+
+IL TE FAUT
+Windows 10 ou 11 en 64 bits et une carte graphique DirectX 12 à jour (modèle de shader 6). Une manette marche aussi.
+
+SI ÇA NE MARCHE PAS
+- Un message te dit que des fichiers manquent : décompresse de nouveau l'archive entière.
+- Le jeu rame : Options > Vidéo > Qualité, puis Résolution interne.
+- Le jeu se ferme tout seul : envoie le dossier %LOCALAPPDATA%\\BestSlayer\\Saved à la personne qui t'a donné le jeu.
+
+À part ce composant de Windows, rien n'est installé : pour tout enlever, efface ce dossier et %LOCALAPPDATA%\\BestSlayer.
+"""
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -200,7 +273,18 @@ def main():
     ap.add_argument("--sortie", type=Path, default=PROJECT / "Content" / config()["dossier"])
     ap.add_argument("--sans-contenu", action="store_true")
     ap.add_argument("--nettoyer", action="store_true")
+    ap.add_argument("--verifier", type=Path)
+    ap.add_argument("--annexes", type=Path)
     a = ap.parse_args()
+    if a.verifier:
+        bad = verify(a.verifier)
+        for b in bad:
+            print(f"ERREUR {b}")
+        print("Contenu du jeu empaqueté conforme au manifeste" if not bad else f"{len(bad)} écart(s)")
+        return 1 if bad else 0
+    if a.annexes:
+        print(f"{notices(a.annexes)} fichiers de licences, crédits et mode d'emploi")
+        return 0
     if a.nettoyer:
         shutil.rmtree(a.sortie, ignore_errors=True)
         return 0
