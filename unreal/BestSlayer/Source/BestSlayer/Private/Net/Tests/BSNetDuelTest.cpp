@@ -5,6 +5,9 @@
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
 #include "../../PvP/Tests/BSPvpMatchUtil.h"
+#include "Net/BSNetConfig.h"
+#include "Net/BSNetEvents.h"
+#include "Net/BSNetPvp.h"
 #include "Net/BSNetPvpMirror.h"
 #include "Net/BSNetWire.h"
 
@@ -175,6 +178,47 @@ BS_TEST(FBSNetDuelMiniboss, "BestSlayer.NetDuel.MinibossKeepsItsColumn")
 		BS_TRUE("annonce relue", BSNetPvpMirror::ReadFact(BSNetPvpMirror::Fact(Said), Heard));
 		BS_TRUE("colonne seule pour le mini-boss", Heard.Monster.bNoPool == bMini && Heard.Monster.bMiniboss == bMini);
 		BS_TRUE("signe de l'envoyeur", Heard.Monster.bSent && Heard.Monster.Sender == EBSPvpTeam::Bleu);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSNetDuelEdge, "BestSlayer.NetDuel.BreachClosesWithoutLongForgiveness")
+{
+	FBSNetConfig Cfg;
+	Cfg.PvpRewindMaxMs = 150;
+	FBSNetPvpRewind Past(Cfg);
+	constexpr int32 Slack = 2;
+	for (int64 Tick = 0; Tick < 10; ++Tick) { Past.Record(Tick, TArray<FBSNetPositionHistory::FEntry>(), Tick < 5); }
+	BS_FALSE("fermée depuis cinq ticks", Past.WasOpenLately(Slack));
+	Past.Record(10, TArray<FBSNetPositionHistory::FEntry>(), true);
+	Past.Record(11, TArray<FBSNetPositionHistory::FEntry>(), false);
+	BS_TRUE("fermée à l'instant", Past.WasOpenLately(Slack));
+	Past.Record(12, TArray<FBSNetPositionHistory::FEntry>(), false);
+	BS_FALSE("le pardon s'arrête", Past.WasOpenLately(Slack));
+	BS_PASS;
+}
+
+BS_TEST(FBSNetDuelPlainHit, "BestSlayer.NetDuel.PlainHitSaysSo")
+{
+	// Coup reçu sans étourdissement : le drapeau arrive, et se distingue d'un coup doux et d'un coup qui étourdit
+	FBSNetBatch Sent;
+	for (const int32 Extra : { 0, static_cast<int32>(FBSNetHit::Plain), static_cast<int32>(FBSNetHit::Soft) })
+	{
+		FBSNetHit Hit;
+		Hit.Target = -2;
+		Hit.Amount = 12;
+		Hit.Flags = FBSNetHit::TargetHero | Extra;
+		Sent.Hits.Add(Hit);
+	}
+	FBSNetBatch Heard;
+	const FVector Lo(-32.0, -4.0, -32.0);
+	const FVector Hi(32.0, 12.0, 32.0);
+	int32 Refused = 0;
+	BS_TRUE("lot relu", BSNetEvents::DecodeBatch(BSNetEvents::EncodeBatch(Sent, Lo, Hi), Lo, Hi, Heard, Refused));
+	BS_EQ("trois coups", Heard.Hits.Num(), 3);
+	for (int32 I = 0; I < 3; ++I)
+	{
+		BS_EQ("même nature", Heard.Hits[I].Flags & (FBSNetHit::Plain | FBSNetHit::Soft), Sent.Hits[I].Flags & (FBSNetHit::Plain | FBSNetHit::Soft));
 	}
 	BS_PASS;
 }

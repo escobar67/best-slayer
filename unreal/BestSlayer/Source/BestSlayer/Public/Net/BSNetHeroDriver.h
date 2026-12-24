@@ -93,6 +93,8 @@ public:
 	// --- Hôte ---
 	/** Place, vitesse et recharges au tick joué. Le tick et l'état du tampon sont posés par la session. */
 	void ReadAck(FBSNetAck& Out) const;
+	/** Étourdi ou protégé par un coup précédent : l'accusé ne racontera pas le suivant à son joueur. */
+	bool IsReacting() const;
 	/** État montré à tous ; l'emplacement est posé par l'appelant. */
 	FBSNetHeroState ReadState() const;
 	/** PV, jauge et recharge gardés pour un invité qui relance son jeu (les objets sont ajoutés par l'appelant). */
@@ -106,8 +108,6 @@ public:
 	 * d'une marionnette sont ouvertes dès que l'hôte les dit prêtes.
 	 */
 	void FollowHost(const FBSNetHeroState& State, bool bLocal);
-	/** Vrai une fois : le héros vient déjà de réagir au coup que l'hôte raconte (son, arc, étincelles). */
-	bool TakeReaction();
 	/** Vitesses et recharges que les objets et les niveaux donnent au héros chez l'hôte. */
 	void SetMotion(const float (&Values)[FBSNetSlotState::MotionStats]);
 
@@ -175,8 +175,6 @@ private:
 	bool bWasStaggered = false;
 	/** Réaction demandée par l'hôte, jouée avec la vitesse qui suit. */
 	bool bStaggerPending = false;
-	/** Heure de la dernière réaction jouée (s) ; négative : aucune, ou déjà rendue par TakeReaction. */
-	double ReactedAt = -1.0;
 	/** Ticks pendant lesquels la jauge de l'hôte n'est pas suivie : l'ultime prédit vient de la vider. */
 	FBSNetPuppetGauge GaugeHold;
 	float GravityMult = 1.f;

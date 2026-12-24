@@ -140,6 +140,9 @@ private:
 		FVector HurtFrom = FVector::ZeroVector;
 		/** Coup franc reçu depuis le dernier relevé : une perte sans lui (brûlure) n'a ni son ni arc chez les invités. */
 		bool bStruck = false;
+		/** Ce coup étourdit un héros qui ne réagissait pas encore : son accusé le lui racontera. */
+		bool bStaggers = false;
+		bool bReacting = false;
 		int32 Kills = 0;
 		int32 Damage = 0;
 		/** Cape du Dernier Souffle : déclenchements déjà annoncés. */
@@ -244,6 +247,8 @@ private:
 	virtual void PvpPlaced(int32 Slot, float GuardS) override;
 
 	void Subscribe(FSeat& Seat);
+	/** Coup reçu par ce héros, annoncé par son volant. */
+	void NoteStruck(FSeat& Seat, const FVector& From);
 	void Unsubscribe(FSeat& Seat);
 	void HandleSpawned(AActor* Actor);
 	void HandleCue(const FBSEnemyCue& Cue);

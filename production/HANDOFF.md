@@ -11,7 +11,7 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
-- 2026-12-24 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **Débordement en ligne** (protocole 107, décisions N-64 à N-75, U108). Hôte : `Net/BSNetHostDuel.cpp`
+- 2026-12-24 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **Débordement en ligne** (protocole 107, décisions N-64 à N-77, U108). Hôte : `Net/BSNetHostDuel.cpp`
   sous `ABSNetPvpHostGameMode`. Invité : `ABSNetPvpGuestGameMode`, `ABSNetPvpGuestDirector`, `BSNetGuestDuel.cpp`, comptoir des cartes et de la forge `FBSNetPvpDesk`.
   Règles suivies : `PvP/BSPvpMirror` et `Net/BSNetPvpMirror`. **Fichiers communs touchés**, neutres hors ligne : `PvP/BSPvpDirector` (témoin, relève, attente, membres
   protégés), `PvP/BSPvpGameMode` (`BSPvpHumans`, `BSPvpSlot`), `PvP/BSPvpKeyTaker.h` (sorti du contrôleur), `PvP/BSPvpDesk.h` (le HUD lit le comptoir),

@@ -692,7 +692,7 @@ void UBSMatchHeroRig::HandleBrecheEvent(const FBSBrecheEventInfo& Info)
 	}
 }
 
-void UBSMatchHeroRig::NoteHurt(bool bLanded, bool bReadDodge, const AActor* Source, const FVector& From, float Trauma)
+void UBSMatchHeroRig::NoteHurt(bool bLanded, bool bReadDodge, const AActor* Source, const FVector& From, float Trauma, bool bStaggered)
 {
 	// Le Fantassin a déjà ses sons (UBSAudioSubsystem écoute son combat)
 	const bool bSounds = !Fantassin.IsValid();
@@ -703,6 +703,7 @@ void UBSMatchHeroRig::NoteHurt(bool bLanded, bool bReadDodge, const AActor* Sour
 		return;
 	}
 	StruckAt = GetWorld() ? GetWorld()->GetTimeSeconds() : StruckAt;
+	bLastStaggered = bStaggered;
 	if (bSounds) { PlaySound(TEXT("hero.hurt"), GetOwner()->GetActorLocation()); }
 	RumbleBy(Trauma);
 	OnHurt.Broadcast(Source ? Source->GetActorLocation() : From);
@@ -719,12 +720,12 @@ void UBSMatchHeroRig::TellHurt(const FVector& From)
 
 void UBSMatchHeroRig::HandleHurt(const FBSHeroHurtInfo& Hurt)
 {
-	NoteHurt(Hurt.bLanded && !Hurt.bSoft && !Hurt.bEvaded, Hurt.bReadDodge, Hurt.Source.Get(), GetOwner()->GetActorLocation(), Hurt.Trauma);
+	NoteHurt(Hurt.bLanded && !Hurt.bSoft && !Hurt.bEvaded, Hurt.bReadDodge, Hurt.Source.Get(), GetOwner()->GetActorLocation(), Hurt.Trauma, Hurt.bStaggered);
 }
 
 void UBSMatchHeroRig::HandleBrecheHurt(const FBSBrecheHurtInfo& Hurt)
 {
-	NoteHurt(Hurt.bLanded && !Hurt.bSoft && !Hurt.bAbsorbed && !Hurt.bEvaded, Hurt.bReadDodge, Hurt.Source.Get(), Hurt.From, Hurt.Trauma);
+	NoteHurt(Hurt.bLanded && !Hurt.bSoft && !Hurt.bAbsorbed && !Hurt.bEvaded, Hurt.bReadDodge, Hurt.Source.Get(), Hurt.From, Hurt.Trauma, Hurt.bStaggered);
 	if (Hurt.bAbsorbed && !Hurt.bSoft && !Hurt.bEvaded) { OnStruck.Broadcast(Hurt.Source.Get() ? Hurt.Source.Get()->GetActorLocation() : Hurt.From); }
 }
 

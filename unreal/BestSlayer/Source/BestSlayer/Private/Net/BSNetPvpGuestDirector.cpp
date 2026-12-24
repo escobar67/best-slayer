@@ -34,8 +34,8 @@
 
 namespace BSNetPvpGuestImpl
 {
-	/** Écart accepté entre un coup senti et son origine racontée (s). */
-	constexpr double HurtSlackS = 0.05;
+	/** Écart accepté entre un coup senti et son origine racontée (s) : l'accusé peut suivre de quelques instantanés. */
+	constexpr double HurtSlackS = 0.25;
 	constexpr double TickS = 1.0 / 60.0;
 	/** Un recul plus grand que cela (ticks) n'est plus une secousse : l'hôte a repris ailleurs. */
 	constexpr double SlackTicks = 60.0;
@@ -174,7 +174,7 @@ void ABSNetPvpGuestDirector::HearHurt(const FVector& From)
 
 bool ABSNetPvpGuestDirector::HurtOrigin(float AgeS, FVector& Out) const
 {
-	// La réaction prédite ne connaît que le recul : le récit de l'hôte, qui suit, dit d'où venait le coup
+	// La réaction prédite ne connaît que le recul : le récit de l'hôte dit d'où venait le coup
 	if (HurtAt < 0.0 || GetWorld()->GetTimeSeconds() - HurtAt > static_cast<double>(AgeS) + BSNetPvpGuestImpl::HurtSlackS) { return false; }
 	Out = HurtFrom;
 	return true;

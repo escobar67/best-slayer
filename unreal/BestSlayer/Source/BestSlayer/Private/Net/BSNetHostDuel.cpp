@@ -20,6 +20,8 @@
 
 namespace BSNetHostDuelImpl
 {
+	/** Fermeture de Brèche : ticks pardonnés au coup d'un invité. */
+	constexpr int32 BreachSlackTicks = 2;
 	/** Écart (cm) sous lequel la place passée vaut la place présente. */
 	constexpr double SameCm = 1.0;
 	FBSNetEvent PvpEvent(const TCHAR* Kind) { return FBSNetEvent(EBSNetEvent::PvpEvent).Text(Kind); }
@@ -155,7 +157,7 @@ void FBSNetHostWorld::PlayPast(FSeat& Seat, const FBSNetInputFrame& Frame)
 			M.ShiftCm = Shift;
 			S->Body->SetActorLocation(S->Body->GetActorLocation() + Shift, false, nullptr, ETeleportType::TeleportPhysics);
 		}
-		Badge->bSeenOpen = M.bOpen || Past->DuelOpenAt(Seat.Slot, false); // ouverte à l'arrivée du coup, ou ouverte à son écran
+		Badge->bSeenOpen = M.bOpen || Past->WasOpenLately(BSNetHostDuelImpl::BreachSlackTicks); // son horloge vise ce tick, à la gigue près
 		Badge->bDuelOpen = Badge->bSeenOpen;
 		Back.Add(M);
 	}

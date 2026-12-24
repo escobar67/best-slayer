@@ -90,6 +90,8 @@ struct BESTSLAYER_API FBSPvpVitalsFrame
 	/** Menu d'abandon ouvert, « Oui » choisi. */
 	bool bQuitAsk = false;
 	bool bQuitYes = false;
+	/** Partie en ligne tenue par ce joueur : la quitter l'arrête pour tous. */
+	bool bHosts = false;
 	bool bPad = false;
 };
 

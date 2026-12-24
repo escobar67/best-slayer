@@ -30,8 +30,8 @@ public:
 	void Record(int64 Tick, const TArray<FBSNetPositionHistory::FEntry>& Heroes, bool bDuelsOpen);
 	/** Position de Victim vue par Attacker ; Current sans rembobinage. */
 	FVector PastPosition(int32 Victim, int32 Attacker, const FVector& Current) const;
-	/** Les duels étaient-ils ouverts au tick que voyait Attacker ? */
-	bool DuelOpenAt(int32 Attacker, bool bFallback) const;
+	/** Duels ouverts à l'un des Back derniers ticks. */
+	bool WasOpenLately(int32 Back) const;
 	int32 TicksOf(int32 Slot) const { return Slot >= 0 && Slot < 9 ? Ticks[Slot] : 0; }
 
 private:

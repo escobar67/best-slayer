@@ -147,8 +147,9 @@ struct BESTSLAYER_API FBSNetStatus
 /** Coup montré par les invités (12 octets sur le réseau). */
 struct BESTSLAYER_API FBSNetHit
 {
-	/** Empowered partage le bit de Soft : l'un sur un ennemi, l'autre sur un héros. Heavy voyage avec le type. */
-	enum : int32 { Crit = 1, Area = 2, Soft = 4, Empowered = 4, HeroTeam = 8, TargetHero = 16, Heavy = 32 };
+	/** Empowered partage le bit de Soft : l'un sur un ennemi, l'autre sur un héros. Heavy voyage avec le type ; sur un héros
+	 *  touché par l'hôte (Attacker 0), le même bit dit Plain : aucun étourdissement ne suivra dans l'accusé. */
+	enum : int32 { Crit = 1, Area = 2, Soft = 4, Empowered = 4, HeroTeam = 8, TargetHero = 16, Heavy = 32, Plain = 32 };
 	static constexpr int32 Bytes = 12;
 
 	/** Référence de la cible : id > 0, ou −emplacement d'un héros. */

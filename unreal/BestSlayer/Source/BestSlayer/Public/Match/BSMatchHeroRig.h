@@ -185,7 +185,9 @@ public:
 	int32 TakeHealthLost();
 	/** Les PV perdus à l'instant viennent d'un coup franc, pas d'un dégât continu. */
 	bool WasStruck() const;
-	/** Coup reçu que l'hôte annonce sans étourdissement : entendu et montré comme un vrai, sans interrompre le geste. */
+	/** Le dernier coup annoncé par OnHurt a étourdi le héros ; à lire pendant l'annonce. */
+	bool WasStaggered() const { return bLastStaggered; }
+	/** Coup encaissé sans étourdissement, dit par l'hôte : entendu et montré, sans interrompre le geste. */
 	void TellHurt(const FVector& From);
 	/** Un coup a porté : compté, entendu, senti dans la manette, puis annoncé par OnHit. */
 	void Land(const FBSMatchHit& Hit);
@@ -267,7 +269,7 @@ private:
 	UFUNCTION() void HandleBrecheHurt(const FBSBrecheHurtInfo& Hurt);
 	/** Son du kit : tout nom d'événement d'audio.json se joue tel quel. */
 	void PlaySound(FName Event, const FVector& At) const;
-	void NoteHurt(bool bLanded, bool bReadDodge, const AActor* Source, const FVector& From, float Trauma);
+	void NoteHurt(bool bLanded, bool bReadDodge, const AActor* Source, const FVector& From, float Trauma, bool bStaggered);
 	/** Matière de la cible touchée (claque et masse d'un ennemi, métal d'un boss), critique compris. */
 	void PlayImpact(const FBSMatchHit& Hit);
 	/** Vibration d'un moment (clé de feedback.json > shake), à la manette seulement. */
@@ -298,6 +300,7 @@ private:
 	FBSBossCamera BossCamera;
 	bool bHidden = false;
 	bool bInputLocked = false;
+	bool bLastStaggered = false;
 	/** Direction voulue dans le monde et regard de la caméra, tels que reçus. */
 	FVector HeldMove = FVector::ZeroVector;
 	float LookYaw = 0.f;

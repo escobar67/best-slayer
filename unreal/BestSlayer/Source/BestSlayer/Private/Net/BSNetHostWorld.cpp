@@ -423,7 +423,7 @@ void FBSNetHostWorld::Subscribe(FSeat& Seat)
 	});
 	Seat.HurtHandle = Rig->OnHurt.AddLambda([this, Slot](const FVector& From)
 	{
-		if (FSeat* S = FindSeat(Slot)) { S->HurtFrom = From; S->bStruck = true; }
+		if (FSeat* S = FindSeat(Slot)) { NoteStruck(*S, From); }
 	});
 	if (Seat.bRemote)
 	{
@@ -437,6 +437,14 @@ void FBSNetHostWorld::Subscribe(FSeat& Seat)
 			if (Habits && Director.IsValid() && !Director->IsOver()) { Habits->RecordDodge(Slot, Move); }
 		});
 	}
+}
+
+void FBSNetHostWorld::NoteStruck(FSeat& Seat, const FVector& From)
+{
+	const UBSMatchHeroRig* Rig = Seat.Driver.GetRig();
+	Seat.HurtFrom = From;
+	Seat.bStruck = true;
+	Seat.bStaggers |= Rig && Rig->WasStaggered() && !Seat.bReacting;
 }
 
 void FBSNetHostWorld::Unsubscribe(FSeat& Seat)
@@ -1141,13 +1149,14 @@ void FBSNetHostWorld::ScanHeroes(int64 Tick)
 			FBSNetHit Hit;
 			Hit.Target = -S->Slot;
 			Hit.Amount = Lost;
-			Hit.Flags = FBSNetHit::TargetHero | (S->bStruck ? 0 : FBSNetHit::Soft);
+			Hit.Flags = FBSNetHit::TargetHero | (!S->bStruck ? FBSNetHit::Soft : (S->bStaggers ? 0 : FBSNetHit::Plain));
 			Hit.Origin = BSNetSpace::ToNet(S->HurtFrom);
 			R.AddHit(Hit);
 			if (Director.IsValid()) { Director->NoteAllyHurt(S->Slot, Lost, !S->bStruck); }
 		}
 		S->SeenHealth = Health;
-		S->bStruck = false;
+		S->bStruck = S->bStaggers = false;
+		S->bReacting = S->Driver.IsReacting();
 		// Sa Cape du Dernier Souffle vient de le sauver : ce poste seul en décide, les autres la montrent
 		const int32 Breaths = Rig->GetBreaths();
 		if (Breaths > S->Breaths) { PushHero(S->Slot, EBSNetHeroAct::Breath, FString()); }
@@ -1732,6 +1741,12 @@ void FBSNetHostWorld::SubmitInput(int32 Slot, const FBSNetHostInputs& Inputs)
 
 bool FBSNetHostWorld::IsAbsent(int32 Slot) const
 {
+	if (const ABSPvpDirector* P = Duel.Get())
+	{
+		// Au Débordement, un bot tient toute place sans joueur : ni nom ni flèche de joueur au-dessus de lui
+		const FBSPvpFighter* F = P->FindFighter(Slot);
+		return F && F->IsDriven();
+	}
 	for (const TUniquePtr<FSeat>& S : Seats)
 	{
 		if (S->Slot == Slot) { return S->bAbsent; }
@@ -1834,7 +1849,7 @@ void FBSNetHostWorld::ReadWorld(TArray<FBSNetHeroState>& Heroes, TArray<FBSNetEn
 	{
 		FBSNetHeroState State = S->Driver.ReadState();
 		State.Slot = S->Slot;
-		State.Flags |= S->bAbsent && !Duel.IsValid() ? FBSNetHeroState::Absent : 0;
+		State.Flags |= IsAbsent(S->Slot) ? FBSNetHeroState::Absent : 0;
 		Heroes.Add(State);
 	}
 	const auto Put = [&Entities](int32 Id, const ACharacter& Body, float Health, float MaxHealth, int32 State)

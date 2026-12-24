@@ -73,17 +73,14 @@ FVector FBSNetPvpRewind::PastPosition(int32 Victim, int32 Attacker, const FVecto
 	return Back > 0 && History.PositionOf(Victim, Now - Back, Now, Past) ? Past : Current;
 }
 
-bool FBSNetPvpRewind::DuelOpenAt(int32 Attacker, bool bFallback) const
+bool FBSNetPvpRewind::WasOpenLately(int32 Back) const
 {
-	const int64 Oldest = History.OldestAllowed(Now);
-	const int64 Wanted = Now - TicksOf(Attacker);
-	const int64 Tick = Wanted < Oldest ? Oldest : Wanted;
 	for (const FDuel& D : Duels)
 	{
-		if (D.Tick == Tick)
+		if (D.bOpen && D.Tick >= Now - Back)
 		{
-			return D.bOpen;
+			return true;
 		}
 	}
-	return bFallback;
+	return false;
 }

@@ -591,7 +591,7 @@ void FBSPvpVitals::DrawQuit(IBSPvpCanvas& C) const
 	const FBSMenuRect R{W * 0.5f - 360.f, 372.f, 720.f, 336.f};
 	BSPvpDraw::Plate(C, R, 18.f, Cfg.Pal);
 	C.Text(R.X, R.Y + 24.f, Texts->Get(TEXT("pause.abandon_title")), EBSMenuFont::Title, 46.f, Cfg.Pal.Ink, EBSMenuAlign::Center, R.W);
-	C.Text(R.X, R.Y + 92.f, Texts->Get(TEXT("pause.abandon_warning")), Tech, 22.f, Cfg.Pal.Ink.WithA(0.85f), EBSMenuAlign::Center, R.W);
+	C.Text(R.X, R.Y + 92.f, Texts->Get(Frame.bHosts ? TEXT("pause.abandon_warning_host") : TEXT("pause.abandon_warning")), Tech, 22.f, Cfg.Pal.Ink.WithA(0.85f), EBSMenuAlign::Center, R.W);
 	C.Text(R.X, R.Y + 124.f, Texts->Get(TEXT("pvp.quit.running")), Tech, 20.f, Cfg.Pal.Ink.WithA(0.7f), EBSMenuAlign::Center, R.W);
 	for (int32 I = 0; I < 2; ++I)
 	{

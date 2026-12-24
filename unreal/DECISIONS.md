@@ -630,7 +630,7 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-62. Une récompense de boss passe devant les niveaux chez l'invité aussi**, sans jamais remplacer l'offre qu'il lit. Une relance offerte par un bonus n'y sert pas, comme en solo.
 - **N-63. Un ennemi a la même apparence chez tous** : l'hôte annonce sa variante (teinte, carrure). Il recule autant sous les coups lourds de Sévère et de Brèche, et sous les coups renforcés du Fantassin, vus de loin que chez l'hôte.
 - **N-64. Débordement en ligne : la partie est celle de l'hôte, l'invité la suit.** Il reçoit l'état (Fanaux, Brèches, vagues, Rancune), les faits et les monstres ; son directeur garde l'image, le son, le HUD et la fin, sans aucune règle. Son horloge vise le tick où l'hôte jouera sa trame : une Brèche s'ouvre pour lui quand elle s'ouvrira pour son coup.
-- **N-65. Un coup d'invité sur un héros adverse est jugé là où il le voyait** : aller-retour, retard d'affichage et deux ticks, 150 ms au plus, fenêtre de duel comprise. Tous les coups immédiats de sa trame, pas ceux des projectiles. Hôte, bots et monstres jouent au présent.
+- **N-65. Un coup d'invité sur un héros adverse est jugé là où il le voyait** : aller-retour, retard d'affichage et deux ticks, 150 ms au plus (fenêtre de duel : N-74). Tous les coups immédiats de sa trame, pas ceux des projectiles. Hôte, bots et monstres jouent au présent.
 - **N-66. Un joueur coupé est remplacé par un bot, et rien ne le protège.** Il retrouve son héros en l'état ; ni abri ni invulnérabilité, au contraire de la coop. Parti pour de bon, le bot garde sa place, ses cartes, sa forge et ses envois.
 - **N-67. Personne ne bouge tant qu'un joueur charge.** L'horloge du Débordement attend ; en coop, la partie part sans attendre.
 - **N-68. Ce que montre un joueur reste dans son camp.** Signaux, noms et flèches ne vont qu'à l'allié, et l'hôte ne transmet pas les signaux adverses. Écart voulu avec Godot, qui les envoie à tous.
@@ -639,8 +639,10 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-71. L'hôte qui abandonne donne la victoire au camp d'en face** ; l'invité qui quitte laisse un bot. Au bilan, « Rejouer » et « Salon » ramènent au salon du groupe, « Menu » quitte la session.
 - **N-72. Le titre d'une offre suit les cartes montrées** (U108) : après un refus, il ne dit plus « boss » au-dessus de cartes de niveau.
 - **N-73. Un joueur parti pendant le chargement du Débordement devient un bot, avec le même héros** : les autres l'ont déjà assis.
-- **N-74. Entre héros, un coup compte si la Brèche est ouverte à son arrivée ou l'était à l'écran de l'attaquant** : aucun coup senti n'est perdu au bord de la fenêtre.
+- **N-74. Entre héros, la Brèche est jugée au présent, à deux ticks près** : l'horloge de l'invité vise déjà ce tick. Personne n'est blessé longtemps après la fermeture. Seule la place des héros est rembobinée (N-65).
 - **N-75. Rancune et envoi en attente des deux camps restent dans l'état envoyé à tous.** Rancune et menu y étaient déjà dans Godot, et l'écran normal ne montre que les siens. À séparer par camp avant toute partie classée.
+- **N-76. Un coup reçu sans étourdissement porte un drapeau** (`FBSNetHit::Plain`) : son, étincelles et flèche partent chez l'invité à la réception. Avec étourdissement, c'est l'accusé qui les joue. Jamais les deux. Vaut aussi en coop, sous super-armure.
+- **N-77. Un bot qui remplace un joueur se voit chez tous** : ni nom ni flèche de joueur, et « bot » au bilan. L'hôte qui abandonne est prévenu qu'il arrête la partie de tous.
 
 ## 10. Alignement final sur Godot
 

@@ -753,6 +753,7 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 	}
 	Out.bQuitAsk = bQuitAsk;
 	Out.bQuitYes = bQuitYes;
+	Out.bHosts = Director->Witness != nullptr;
 	Out.bPad = bPad;
 	Out.bAim = !Match.IsFinished();
 }
@@ -1245,7 +1246,7 @@ void UBSPvpEndWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuT
 		P.Slot = F.Slot;
 		P.Name = Data->HeroName(F.HeroId);
 		P.bLocal = F.Slot == Director.LocalSlot;
-		P.bBot = F.bBot;
+		P.bBot = F.IsDriven();
 		P.Values[static_cast<int32>(EBSPvpEndColumn::Kills)] = F.Kills;
 	}
 	Screen = MakeUnique<FBSPvpEndScreen>(Data->End, Data->Catalog.Texts, BSPvpEndModel::Gather(*Director.GetMatch(), Players, Director.LocalSlot));
