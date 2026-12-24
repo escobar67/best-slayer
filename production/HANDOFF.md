@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Porter les modèles 3D vers Unreal ») : **armes de combat de Sévère et Brèche = vitrine de la forge** (R80, HF-35 fermée).
+  `unreal/tools/blender/hero_weapons.py severe|breche` régénère `unreal/tools/props/wpn_severe_eclats.glb` (croissant d'obsidienne, 2 556 triangles,
+  cartes cuites) et `wpn_remparts_breche.glb` (Rempart v2, 10 758 triangles par pièce, cartes 2048 ; `hero_weapons_breche.py`). Mêmes nœuds (Fragment, Fragment2,
+  RempartL, RempartR), axes, pivots et échelles ; `models.json` passe ces deux entrées en `unreal_props`, la Brèche sans l'ivoire (`look` = aucun).
+  Aperçu : `hero_weapons_preview.py` → `production/qa/evidence/unreal-armes-vitrine-2026-12-24/`. **Attend le PC** : `prepare-models.ps1` puis
+  `setup_materials` pour réimporter les deux armes, et une capture en combat.
 - 2026-12-24 (Claude, fil « Porter le réseau et la coop vers Unreal ») : **Débordement en ligne** (protocole 107, décisions N-64 à N-78, U108). Hôte : `Net/BSNetHostDuel.cpp`
   sous `ABSNetPvpHostGameMode`. Invité : `ABSNetPvpGuestGameMode`, `ABSNetPvpGuestDirector`, `BSNetGuestDuel.cpp`, comptoir des cartes et de la forge `FBSNetPvpDesk`.
   Règles suivies : `PvP/BSPvpMirror` et `Net/BSNetPvpMirror`. **Fichiers communs touchés**, neutres hors ligne : `PvP/BSPvpDirector` (témoin, relève, attente, membres

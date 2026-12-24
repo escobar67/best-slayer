@@ -83,23 +83,30 @@ def sword_look(ob):
 	ob.data.polygons.foreach_set("use_smooth", [True] * len(ob.data.polygons))
 
 
-def obsidian_shard():
-	"""Éclat de Sévère : l'arc de croissants_severe.py, débité en enlèvements conchoïdaux (Voronoï en coquilles)."""
-	rng = np.random.default_rng(11)
+def obsidian_shard(seed=11, low=None):
+	"""Éclat de Sévère : l'arc de croissants_severe.py, débité en enlèvements conchoïdaux (Voronoï en coquilles).
+	Aussi la source fine des éclats portés en jeu (blender/hero_weapons.py, seed 11 et 12) : avec low = (n, m), rend
+	aussi la même lame avant les enlèvements, en n × m quads (tranchant ébréché compris), à cuire depuis la fine."""
+	rng = np.random.default_rng(seed)
 	n, m = 900, 260
-	s = np.linspace(0.0, 1.0, n)[:, None]
-	angle = np.radians(15 + 150 * s)
-	swell = np.sin(np.pi * s ** 0.72)
-	wide = 0.40 * np.clip(swell, 0, 1) ** 0.8 + 0.006
-	thick = 0.13 * np.clip(swell, 0, 1) ** 0.6 + 0.004
-	outer = 1.0 - 0.16 * np.abs(2 * s - 1) ** 2.2
 	# Section : tranchant à l'extérieur, joues bombées, dos épais à l'intérieur
 	key = np.array([(0.0, 0.0), (0.10, 0.30), (0.32, 0.78), (0.72, 1.0), (0.94, 0.72), (1.0, 0.0), (0.94, -0.72), (0.72, -1.0), (0.32, -0.78), (0.10, -0.30), (0.0, 0.0)])
 	step = np.concatenate([[0], np.cumsum(np.hypot(*(np.diff(key, axis=0) * (1, 0.35)).T))])
-	t = np.linspace(0, step[-1], m, endpoint=False)
-	across, face = np.interp(t, step, key[:, 0])[None], np.interp(t, step, key[:, 1])[None]
-	radius = outer - across * wide
-	p = np.stack([radius * np.cos(angle), face * thick, radius * np.sin(angle)], -1)
+
+	def blade(n, m):
+		"""Lame lisse : n sections le long de l'arc, m points par section."""
+		s = np.linspace(0.0, 1.0, n)[:, None]
+		angle = np.radians(15 + 150 * s)
+		swell = np.sin(np.pi * s ** 0.72)
+		wide = 0.40 * np.clip(swell, 0, 1) ** 0.8 + 0.006
+		thick = 0.13 * np.clip(swell, 0, 1) ** 0.6 + 0.004
+		outer = 1.0 - 0.16 * np.abs(2 * s - 1) ** 2.2
+		t = np.linspace(0, step[-1], m, endpoint=False)
+		across, face = np.interp(t, step, key[:, 0])[None], np.interp(t, step, key[:, 1])[None]
+		radius = outer - across * wide
+		return s, angle, thick, across, np.stack([radius * np.cos(angle), face * thick, radius * np.sin(angle)], -1)
+
+	s, angle, thick, across, p = blade(n, m)
 
 	def normals(q):
 		du = np.gradient(q, axis=0)
@@ -126,13 +133,22 @@ def obsidian_shard():
 	bite = np.zeros((n, 1))
 	for at, w, d in zip(rng.uniform(0.05, 0.95, 26), rng.uniform(0.010, 0.030, 26), rng.uniform(0.004, 0.015, 26)):
 		bite = np.maximum(bite, d * np.clip(1 - ((s - at) / w) ** 2, 0, 1))
-	pull = bite * np.clip(1 - across / 0.12, 0, 1)
-	p[..., 0] -= pull * np.cos(angle)
-	p[..., 2] -= pull * np.sin(angle)
-	index = np.arange(n * m).reshape(n, m)
-	quads = np.stack([index[:-1], np.roll(index, -1, 1)[:-1], np.roll(index, -1, 1)[1:], index[1:]], -1).reshape(-1, 4)
-	mesh = bpy.data.meshes.new("eclat")
-	mesh.from_pydata(p.reshape(-1, 3).tolist(), [], quads.tolist() + [index[0][::-1].tolist(), index[-1].tolist()])
+	def chip(p, s, angle, across):
+		pull = np.interp(s[:, 0], np.linspace(0.0, 1.0, n), bite[:, 0])[:, None] * np.clip(1 - across / 0.12, 0, 1)
+		p[..., 0] -= pull * np.cos(angle)
+		p[..., 2] -= pull * np.sin(angle)
+		return p
+
+	def grid_mesh(name, p):
+		rows, cols = p.shape[:2]
+		index = np.arange(rows * cols).reshape(rows, cols)
+		quads = np.stack([index[:-1], np.roll(index, -1, 1)[:-1], np.roll(index, -1, 1)[1:], index[1:]], -1).reshape(-1, 4)
+		mesh = bpy.data.meshes.new(name)
+		mesh.from_pydata(p.reshape(-1, 3).tolist(), [], quads.tolist() + [index[0][::-1].tolist(), index[-1].tolist()])
+		return mesh
+
+	p = chip(p, s, angle, across)
+	mesh = grid_mesh("eclat", p)
 	mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
 	mesh.set_sharp_from_angle(angle=math.radians(24))
 	ob = bpy.data.objects.new("Eclat", mesh)
@@ -217,7 +233,12 @@ def obsidian_shard():
 	mesh.materials.append(mat)
 	# Même pose que l'éclat du jeu dans l'ancienne planche : ouverture à droite, pointes en haut et en bas
 	ob.matrix_world = mathutils.Matrix.Rotation(math.radians(-90), 4, "Y")
-	return ob
+	if low is None:
+		return ob
+	ls, langle, _, lacross, lp = blade(*low)
+	lean = bpy.data.objects.new("EclatJeu", grid_mesh("eclat_jeu", chip(lp, ls, langle, lacross)))
+	bpy.context.scene.collection.objects.link(lean)
+	return ob, lean
 
 
 def render(hero, tmp):
@@ -304,7 +325,8 @@ def sheet(frames, path):
 	out.save()
 
 
-OUT.mkdir(parents=True, exist_ok=True)
-for hero_id in sys.argv[1:] or WEAPONS:
-	with tempfile.TemporaryDirectory(delete=not PREVIEW) as folder:
-		sheet(render(hero_id, folder), OUT / f"weapon_{hero_id}.png")
+if __name__ == "__main__":
+	OUT.mkdir(parents=True, exist_ok=True)
+	for hero_id in sys.argv[1:] or WEAPONS:
+		with tempfile.TemporaryDirectory(delete=not PREVIEW) as folder:
+			sheet(render(hero_id, folder), OUT / f"weapon_{hero_id}.png")
