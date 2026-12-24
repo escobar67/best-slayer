@@ -10,7 +10,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -101,8 +101,7 @@ bool ABSTutorialStage::Begin(ABSTrainingController& InPlayer)
 	FBSFlatJson Art;
 	const bool bRead = BSFlatJsonLoader::LoadDataFile(TEXT("tutorial.json"), Json, Errors) && BSTutorial::Parse(Json, Config, Errors)
 		&& BSFlatJsonLoader::LoadDataFile(TEXT("loot_items.json"), Loot, Errors);
-	const FString ArtPath = FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), TEXT("cards"));
-	BSFlatJsonLoader::LoadFile(FPaths::Combine(ArtPath, TEXT("card_art.json")), Art, Errors); // sans elle : cartes sans emblème
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), Art, Errors); // sans elle : cartes sans emblème
 	for (const FString& Error : Errors)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("Tutoriel : %s"), *Error);

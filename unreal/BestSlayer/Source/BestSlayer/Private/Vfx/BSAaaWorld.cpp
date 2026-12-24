@@ -8,6 +8,7 @@
 #include "Components/DecalComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
+#include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyCues.h"
 #include "Enemies/BSEnemyProjectile.h"
@@ -231,7 +232,7 @@ void ABSAaaWorld::BeginPlay()
 
 	TArray<FString> LoadErrors;
 	FBSFlatJson Bosses, EnemyData, SevereData, Loot;
-	BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/vfx_aaa.json"), Aaa, LoadErrors);
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/vfx_aaa.json")), Aaa, LoadErrors);
 	BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feedback, LoadErrors);
 	BSFlatJsonLoader::LoadDataFile(TEXT("bosses.json"), Bosses, LoadErrors);
 	BSFlatJsonLoader::LoadDataFile(TEXT("enemies.json"), EnemyData, LoadErrors);

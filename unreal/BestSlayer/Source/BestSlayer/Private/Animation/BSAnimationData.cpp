@@ -1,6 +1,7 @@
 #include "Animation/BSAnimationData.h"
 
 #include "Data/BSGameDataLoader.h"
+#include "Data/BSGamePaths.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "Misc/Paths.h"
@@ -285,7 +286,7 @@ namespace
 
 FString BSAnimationData::DefaultPath()
 {
-	return FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/animation.json"));
+	return BSGamePaths::Project(TEXT("Data/animation.json"));
 }
 
 bool BSAnimationData::LoadHero(const FString& AnimPath, const FString& DataDir, FName HeroId, const FClipResolver& Resolver,

@@ -1,0 +1,4 @@
+# Module livrable (BestSlayer.Livrable.*) : jeu empaqueté, préchargement, machine, cadence, voisins. La fixture lance aussi
+# check_embarque.py : un fichier lu ou un asset nommé qui ne part pas avec le jeu fait échouer la suite.
+Private/Data/BSBundleCheck.cpp
+Private/Tests/BSBundleCheckTest.cpp

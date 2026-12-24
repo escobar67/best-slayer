@@ -1,5 +1,6 @@
 #include "Net/BSNetGuestWorld.h"
 
+#include "Data/BSGamePaths.h"
 #include "Net/BSNetPvpDesk.h"
 #include "Net/BSNetPvpGuestDirector.h"
 #include "PvP/BSPvpHeroes.h"
@@ -1259,7 +1260,7 @@ void FBSNetGuestWorld::LoadMarkModels()
 	FBSEventsConfig Events;
 	TArray<FString> Errors;
 	if (!BSFlatJsonLoader::LoadDataFile(TEXT("events.json"), EventJson, Errors) || !Events.Load(EventJson, Errors)) { return; }
-	BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/match_models.json"), ModelJson, Errors);
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/match_models.json")), ModelJson, Errors);
 	const FBSMatchModels Models = FBSMatchModels::Read(ModelJson);
 	for (const FBSEventDef& Def : Events.Events)
 	{

@@ -12,6 +12,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/HitResult.h"
 #include "Engine/LocalPlayer.h"
@@ -96,7 +97,7 @@ void UBSBossStage::LoadTuning()
 	FBSFlatJson Feedback;
 	BSFlatJsonLoader::LoadDataFile(TEXT("bosses.json"), BossJson, Errors);
 	BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feedback, Errors);
-	BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/depouilles.json"), RemainBoxes, Errors);
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/depouilles.json")), RemainBoxes, Errors);
 	for (const FString& Error : Errors)
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Arrivée des boss : %s"), *Error);

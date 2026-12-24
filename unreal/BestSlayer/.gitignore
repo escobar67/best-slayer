@@ -18,3 +18,7 @@ SourceArt/
 Content/BestSlayer/Arena/Fonderie/
 Content/BestSlayer/Arena/Materials/
 Content/BestSlayer/Textures/pbr/
+# Fichiers lus tels quels, copiés par unreal/tools/embarquer.py le temps d'empaqueter
+Content/Embarque/
+# Jeu empaqueté et rapports de unreal/tools/livrer.ps1
+Livraison/

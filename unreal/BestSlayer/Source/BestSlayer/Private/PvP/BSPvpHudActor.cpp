@@ -1,6 +1,7 @@
 #include "PvP/BSPvpHudActor.h"
 
 #include "BestSlayer.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
@@ -43,7 +44,7 @@ void ABSPvpHud::BeginPlay()
 void ABSPvpHud::LoadCardTexts()
 {
 	TArray<FString> Errors;
-	BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), CardArt, Errors);
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), CardArt, Errors);
 	FBSFlatJson Loot;
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("loot_items.json"), Loot, Errors)) { Forms.Load(Loot, Errors); }
 	FBSMenuFiles Files;

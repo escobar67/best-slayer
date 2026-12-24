@@ -8,6 +8,7 @@
 #include "Components/TextRenderComponent.h"
 #include "Core/BSInputBinder.h"
 #include "Core/BSSettingsSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/Elites/BSEliteComponent.h"
 #include "Engine/World.h"
@@ -105,7 +106,7 @@ void UBSNetGuestRunWidget::LoadData()
 	TArray<FString> Errors;
 	BSMenuDataLoader::LoadFiles(Files, Errors);
 	BSMenuCatalog::Build(Files, FBSMenuAvailability(), Catalog, Errors);
-	BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), CardArt, Errors);
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), CardArt, Errors);
 	FBSFlatJson Loot;
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("loot_items.json"), Loot, Errors)) { Forms.Load(Loot, Errors); }
 	FBSFlatJson Rules;

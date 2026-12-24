@@ -2,6 +2,7 @@
 
 #include "BestSlayer.h"
 #include "Components/CapsuleComponent.h"
+#include "Data/BSGamePaths.h"
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -25,7 +26,7 @@ FString FBSModelEntry::PartObjectPath(const FString& Part) const
 
 FString FBSPresentationData::DefaultPath()
 {
-	return FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/presentation.json"));
+	return BSGamePaths::Project(TEXT("Data/presentation.json"));
 }
 
 namespace
@@ -335,7 +336,7 @@ TMap<FString, float> BSPresentation::LoadClipImpacts(const FString& SidecarRelat
 	{
 		return Impacts;
 	}
-	const TSharedPtr<FJsonObject> Root = ReadJson(FPaths::Combine(FPaths::ProjectDir(), SidecarRelativePath));
+	const TSharedPtr<FJsonObject> Root = ReadJson(BSGamePaths::Project(SidecarRelativePath));
 	if (const TSharedPtr<FJsonObject> Clips = Child(Root, TEXT("clips")))
 	{
 		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Clips->Values)
@@ -362,7 +363,7 @@ TSet<FString> BSPresentation::LoadClipLoops(const FString& SidecarRelativePath)
 	{
 		return Loops;
 	}
-	const TSharedPtr<FJsonObject> Root = ReadJson(FPaths::Combine(FPaths::ProjectDir(), SidecarRelativePath));
+	const TSharedPtr<FJsonObject> Root = ReadJson(BSGamePaths::Project(SidecarRelativePath));
 	if (const TSharedPtr<FJsonObject> Clips = Child(Root, TEXT("clips")))
 	{
 		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Clips->Values)

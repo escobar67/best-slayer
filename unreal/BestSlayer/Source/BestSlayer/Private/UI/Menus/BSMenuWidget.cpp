@@ -7,7 +7,7 @@
 #include "Core/BSKeyboardLayout.h"
 #include "Core/BSSaveJson.h"
 #include "CoreGlobals.h"
-#include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/Texture2D.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "Hero/Control/BSHeroKeyWatch.h"
@@ -92,7 +92,7 @@ namespace BSMenuTexturesDetail
 {
 	FString FileOf(const FString& Path)
 	{
-		return FPaths::ConvertRelativePathToFull(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), Path));
+		return BSGamePaths::UiImage(Path);
 	}
 }
 
