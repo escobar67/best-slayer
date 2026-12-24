@@ -417,10 +417,6 @@ private:
 	/** Rend tous les corps figés à leur place (réapparition, fin de partie). */
 	void ReleaseFrozen();
 	void UpdateFacing(float DeltaTime);
-	/** Dash, ruées, Piqué, Aller-retour et ultime traversent les ennemis (jamais les murs). */
-	void SetPassThrough(bool bPass, bool bForce = false);
-	/** Le corps du héros recouvre un ennemi (fin de dash dans une cible). */
-	bool OverlapsTarget() const;
 	/** Une zone ne traverse pas le décor : vrai si un mur coupe la ligne du centre du coup au buste de la cible. */
 	bool IsBehindCover(const AActor& Target, const FVector& TargetFeetMeters, const FBSKitHit& Hit) const;
 	/** Le kit passe après le contrôleur du joueur : les entrées de l'image servent dans la même image. */
@@ -466,10 +462,6 @@ private:
 	bool bSnapFacing = false;
 	/** Direction de l'action qui vient de partir : le corps s'y tourne d'un coup, puis reprend sa rotation lissée. */
 	FVector SnapDirection = FVector::ForwardVector;
-	bool bPassThrough = false;
-	/** Ticks passés à attendre de sortir d'un ennemi avant de redevenir solide. */
-	int32 PassThroughWait = 0;
-	TEnumAsByte<ECollisionResponse> PawnResponseAtRest = ECR_Block;
 	bool bDeathAnnounced = false;
 	bool bBlinkHidden = false;
 	float DashFov = 0.f;

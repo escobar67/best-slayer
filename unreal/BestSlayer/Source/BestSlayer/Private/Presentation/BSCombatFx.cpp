@@ -17,6 +17,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/BSHeroCharacter.h"
+#include "Match/BSMatchHeroRig.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/BSNetForeseen.h"
@@ -73,7 +74,7 @@ int32 UBSDamageNumbersWidget::NativePaint(const FPaintArgs& Args, const FGeometr
 		}
 		const FText Label = FText::FromString(FString::FromInt(FMath::RoundToInt(N.Total)) + (N.bCrit ? TEXT(" !") : TEXT("")));
 		const FSlateFontInfo Sized = BSHudPaint::Sized(Font, static_cast<float>(FMath::RoundToInt(L.SizePx * S)));
-		const FLinearColor Color = BSHudPaint::WithAlpha(N.bCrit ? Numbers->Cfg.CritColor : Numbers->Cfg.Color, L.Alpha);
+		const FLinearColor Color = BSHudPaint::WithAlpha(N.bCrit ? Numbers->Cfg.CritColor : N.Color, L.Alpha);
 		++Layer;
 		BSHudPaint::TextCenteredScaled(OutDrawElements, Layer, AllottedGeometry, static_cast<float>(Pos.X) + N.Side * 26.f * S,
 			static_cast<float>(Pos.Y) - L.SizePx * S * 0.5f, Label, Sized, Color, L.Pop, 3.f * S);
@@ -162,6 +163,14 @@ void ABSCombatFx::BindHero()
 {
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	ABSHeroCharacter* Found = PC ? Cast<ABSHeroCharacter>(PC->GetPawn()) : nullptr;
+	if (Found && Found == Hero.Get() && !Rig.IsValid())
+	{
+		if (UBSMatchHeroRig* Wheel = UBSMatchHeroRig::Of(Found)) // posé après le héros par le directeur de partie
+		{
+			Rig = Wheel;
+			ItemHandle = Wheel->OnHit.AddUObject(this, &ABSCombatFx::HandleItemHit);
+		}
+	}
 	if (!Found || !Found->Combat || Hero.Get() == Found)
 	{
 		return;
@@ -213,6 +222,8 @@ void ABSCombatFx::UnbindHero()
 			Old->Combat->OnHeroHurtBP.RemoveDynamic(this, &ABSCombatFx::HandleHeroHurt);
 		}
 	}
+	if (UBSMatchHeroRig* Wheel = Rig.Get()) { Wheel->OnHit.Remove(ItemHandle); }
+	Rig.Reset();
 	Hero.Reset();
 }
 
@@ -314,10 +325,29 @@ void ABSCombatFx::HandleHitLanded(AActor* Target, const FBSHitPacket& Packet, in
 	if (Sim.bFlares && !ABSAaaWorld::WasBlocked(Target)) { Sim.AddImpact(Config, Tier, bHeavy && !Packet.bArea, At, Packet.Direction, Config.HeroColor); }
 	// Écran chargé : la lumière d'un petit coup baisse la première, jamais celle d'un gros coup
 	if (!ABSAaaWorld::WasBlocked(Target)) { Flash(At + ToHero * 15.f, Tier.LightEnergy * ABSVfxWorld::Count(this, bHeavy ? 2 : 4, 0.2f), Config.HeroColor); }
-	if (!FBSNetForeseen::IsGuessing()) { ShowNumber(*Target, FinalDamage, Packet.bCrit); } // coup deviné par l'invité : l'hôte donnera le chiffre
+	if (!FBSNetForeseen::IsGuessing()) { ShowNumber(*Target, FinalDamage, Packet.bCrit, Packet.DamageType); } // coup deviné par l'invité : l'hôte donnera le chiffre
 }
 
-void ABSCombatFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit)
+void ABSCombatFx::HandleItemHit(const FBSMatchHit& Hit)
+{
+	// Impact et lumière d'un objet : ABSAaaWorld ; il ne manque que son chiffre
+	const AActor* Target = Hit.Target.Get();
+	if (Hit.bItem && Target && Hit.Damage > 0) { ShowNumber(*Target, Hit.Damage, Hit.bCrit, Hit.DamageType); }
+}
+
+float ABSCombatFx::KeptShare(const AActor& Target, FName Type, float BlockedWithinS)
+{
+	const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(&Target);
+	if (!Enemy)
+	{
+		return 1.f; // un boss encaisse tout : ses paliers d'armure ne touchent pas les dégâts
+	}
+	const FBSEnemyData& Stats = Enemy->GetStats();
+	const float* Shield = ABSAaaWorld::WasBlocked(&Target, BlockedWithinS) ? Stats.Numbers.Find(TEXT("shield_reduction")) : nullptr;
+	return FBSDamageNumberConfig::KeptShare(Type, Stats.GetResistance(Type), Stats.Armor, Shield ? *Shield : 0.f);
+}
+
+void ABSCombatFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit, FName Type, float BlockedWithinS)
 {
 	const ABSHeroCharacter* H = Hero.Get();
 	if (!H)
@@ -336,7 +366,8 @@ void ABSCombatFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit)
 	FVector Label = At;
 	// Au-dessus de la tête des petits, à hauteur de regard sur un boss
 	Label.Z = bOwnPoint ? At.Z + 110.0 : FMath::Min(Center.Z + Half + 15.0, At.Z + 110.0);
-	Numbers.Add(static_cast<int32>(Target.GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()), static_cast<float>(Damage), bCrit, Label);
+	Numbers.Add(static_cast<int32>(Target.GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()), static_cast<float>(Damage), bCrit, Label,
+		Numbers.Cfg.ColorOf(Type, KeptShare(Target, Type, BlockedWithinS)));
 }
 
 void ABSCombatFx::HandleHeroHurt(const FBSHeroHurtInfo& Hurt)

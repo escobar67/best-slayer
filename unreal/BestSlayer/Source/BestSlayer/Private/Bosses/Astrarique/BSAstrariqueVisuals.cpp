@@ -12,6 +12,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
+#include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxWorld.h"
 
@@ -21,6 +22,9 @@ namespace
 {
 	/** Côté des formes de base du moteur (/Engine/BasicShapes). */
 	constexpr float AstraShapeCm = 100.f;
+	/** Part de blanc du cœur des lueurs et du bord des quartiers. */
+	constexpr float AstraPaleShare = 0.55f;
+	constexpr float AstraRimShare = 0.2f;
 	/** Coque : la surbrillance multiplie déjà par 4 (Gain de M_TelegraphOverlay) ; ramenée au dosage du jeu Godot. */
 	constexpr float AstraShellGain = 1.f;
 	/** Coque : part de l'éclat (ouverture, coup encaissé) dans la lumière. */
@@ -258,6 +262,7 @@ void UBSAstrariqueVisuals::PlaceRod(UStaticMeshComponent* Rod, const FVector& Fr
 void UBSAstrariqueVisuals::Begin(ABSAstrarique& InBoss)
 {
 	Boss = &InBoss;
+	OmenMode = static_cast<int32>(BSVfxDanger::Mode());
 	if (GetNetMode() == NM_DedicatedServer)
 	{
 		SetComponentTickEnabled(false);
@@ -271,8 +276,8 @@ void UBSAstrariqueVisuals::Begin(ABSAstrarique& InBoss)
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("%s : matériaux des effets absents (unreal/tools/setup_play_materials.py)"), *GetNameSafe(GetOwner()));
 	}
-	const FLinearColor Violet = InBoss.GetAstralColor();
-	const FLinearColor Pale = FMath::Lerp(Violet, FLinearColor::White, 0.55f);
+	const FLinearColor Violet = BSVfxDanger::Seen(InBoss.GetAstralColor());
+	const FLinearColor Pale = FMath::Lerp(Violet, FLinearColor::White, AstraPaleShare);
 
 	// Pierre des lunes et du poids de repli : presque noire, le violet n'est que sur le pourtour.
 	if (UMaterialInterface* Stone = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
@@ -345,7 +350,7 @@ void UBSAstrariqueVisuals::Begin(ABSAstrarique& InBoss)
 	for (int32 Stage = 0; Stage < 2; ++Stage)
 	{
 		DialVeils.Add(MakeGlow(GlowParent, Violet));
-		DialRims.Add(MakeGlow(GlowParent, FMath::Lerp(Violet, FLinearColor::White, 0.2f)));
+		DialRims.Add(MakeGlow(GlowParent, FMath::Lerp(Violet, FLinearColor::White, AstraRimShare)));
 		DialBodies.Add(MakeSculpt());
 		DialFronts.Add(MakeSculpt());
 	}
@@ -386,6 +391,7 @@ void UBSAstrariqueVisuals::TickComponent(float DeltaTime, ELevelTick TickType, F
 		}
 		return;
 	}
+	TintOmens();
 	TickShell(DeltaTime);
 	TickMoons(DeltaTime);
 	TickWeight(DeltaTime);
@@ -393,6 +399,33 @@ void UBSAstrariqueVisuals::TickComponent(float DeltaTime, ELevelTick TickType, F
 	TickDial(DeltaTime);
 	TickDebris(DeltaTime);
 	TickLight(DeltaTime);
+}
+
+void UBSAstrariqueVisuals::TintOmens()
+{
+	if (OmenMode == static_cast<int32>(BSVfxDanger::Mode()))
+	{
+		return;
+	}
+	OmenMode = static_cast<int32>(BSVfxDanger::Mode());
+	const FLinearColor Violet = BSVfxDanger::Seen(Boss->GetAstralColor());
+	const auto Paint = [&Violet](UMaterialInstanceDynamic* Mid, float White)
+	{
+		if (Mid)
+		{
+			Mid->SetVectorParameterValue(TEXT("Color"), FMath::Lerp(Violet, FLinearColor::White, White));
+		}
+	};
+	for (UMaterialInstanceDynamic* Mid : {MoonHaloMaterial.Get(), MoonTailMaterial.Get(), BandVeilMaterial.Get(), BandRimMaterial.Get(), WeightGlow.Get(),
+		PillarMaterial.Get(), BeamSheathMaterial.Get()})
+	{
+		Paint(Mid, 0.f);
+	}
+	Paint(BeamCoreMaterial, AstraPaleShare);
+	Paint(EmberMaterial, AstraPaleShare);
+	for (UMaterialInstanceDynamic* Mid : DialVeils) { Paint(Mid, 0.f); }
+	for (UMaterialInstanceDynamic* Mid : DialRims) { Paint(Mid, AstraRimShare); }
+	StrikeLight->SetLightColor(Violet);
 }
 
 void UBSAstrariqueVisuals::Strobe(const FVector& At, float Candelas)

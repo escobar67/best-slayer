@@ -18,6 +18,19 @@
   matières `DalleCour` et `JointCour`. Tests : `run.sh pvp menus hub_forge progression fonderie`. Aperçu du sol : `tools/arena/fonderie/preview.py <dossier> --debordement`.
   **Attend le PC** : MSVC ; relancer `unreal/tools/arena/build_fonderie.py` (sans lui, tout le Débordement retombe sur l'ancien décor) ; bande en plein combat
   (souris, manette), rythme de l'or. Reste : l'invité en ligne lit `StateOf`, `AccessOf`, `StampOf` et demande par `Ask` (fil réseau).
+- 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **écarts avec Godot corrigés** sur `-cloud` (E73 à E89, B29, B31, B32, B34, B36,
+  C50 à C55, H62, H63, S43, S44, U79, R68 ; choix G-01 à G-10 de `unreal/DECISIONS.md`). Nouveau : `Enemies/BSTargetSelector` (cible par menace, ennemis,
+  Élites et boss), `Enemies/BSSeparation` (file au lieu de poussée). Tests : `run.sh ennemis match hud items breche`. Reste : B33 et B35 (poussière et éclat
+  doré à la mort des boss). **Attend le PC** : MSVC ; à regarder en jeu : foule qui fait la file, second boss qui sort de terre, barre voilée de l'Astrarique, vibrations.
+- 2026-12-24 (Claude, fil « Porter le tutoriel et l'entraînement vers Unreal ») : **quatre écarts de la comparaison finale avec Godot** (T11, S42, T12,
+  T13 ; brouillon vers `-cloud`). Entraînement : bord des boss lu dans la carte (24 m Fonderie, 20 m Radôme, 30 m Cour), épaves du Recycleur posées
+  dès l'ouverture et gardées après « vider ». Tutoriel : ni ambiance ni écho de l'arène chargée dessous (`Audio/BSAudioSubsystem`, demandé par le
+  contrôle qualité), enchaînements nommés sur les mannequins comme au hub. Décisions T-31 à T-33. Tests : `run.sh tutoriel`. **Attend le PC** :
+  compilation MSVC ; épaves visibles à l'ouverture, retombée après « vider » ; silence d'arène au tutoriel ; noms sur les mannequins.
+- 2026-12-24 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **Records et signal d'équipe** (quatre écarts avec Godot). La stèle montre les
+  objectifs en cours du profil, le titre porté (qui se change), les déblocages, puis dans un second onglet tous les totaux et le tableau par héros ;
+  date et niveau dans l'historique ; le signal d'équipe a sa ligne dans Commandes. HF-13 réécrite. **Attend le PC** : compilation MSVC ; accomplir un
+  objectif puis rouvrir Records ; changer de titre puis relancer ; remapper le signal en coop. Reproduire : `bash unreal/tools/cloud-tests/run.sh core menus`.
 - 2026-12-24 (Claude, fil « Porter la fin du PvP vers Unreal ») : **lisibilité du Débordement et écran de fin en scène** (V-55 à V-60 ; écarts U62, U64,
   U65, E60, H61, V60). Contour d'équipe (`BSPvpTeamOutline`, matériau `M_AaaTeamOutline` de `setup_aaa_materials.py`), auteur réel des mises à terre,
   duel à toute portée, vouvoiement, flèche du Fanal attaqué, arrivée du mini-boss à la couleur de l'envoyeur, scène de fin (`BSPvpEndShow` pur, `BSPvpEndStage`,
@@ -161,7 +174,7 @@
   acteur `ABSAaaWorld`) : planches animées, déformation de l'air, laser et bile de la Mère-Crachat, crochet et cœur ouvert du
   Recycleur, zones de danger, coups et morts par matière, choc au mur, silhouette du héros derrière un obstacle, contour, auras,
   coup de lentille d'ultime, arrivées des héros. Réglages : `unreal/BestSlayer/Data/vfx_aaa.json`. Matériaux :
-  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-98 : `unreal/DECISIONS.md`, section 7.
+  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-104 : `unreal/DECISIONS.md`, section 7.
   Relecteurs neufs : 6, 6,5, 6,7, 6, 7, 7,1, puis quatre fois 7,4/10 (plafond des aperçus hors moteur), remarques corrigées après chaque tour ; retours du contrôle qualité (V04 à V39) repris.
   Faille de partie (E19) : vraie déchirure violette (`Vfx/BSAaaRift`) à la place des deux sphères.
   **Jamais compilé avec MSVC ni vu en jeu.** **Attend le PC** : sens des décalques de zone, mode de réfraction, place du

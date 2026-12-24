@@ -123,7 +123,7 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - S24 : 2e charge du Contremaître → `boss.windup`. S19 : les scies du Recycleur se taisent à la fin de la partie.
 - S25 : les secousses des boss prennent le maximum de l'image (plus d'addition). S22 : la mort du boss en mode
   « son seul » a son propre verrou (`bSoundDeathPlayed`).
-- S27 : au menu (`ABSMenuHubGameMode`), ni ambiance ni réverbération de la Fonderie.
+- S27, S42 : au menu (`ABSMenuHubGameMode`) et au tutoriel (`ABSTutorialGameMode`), ni ambiance ni réverbération de la carte.
 - S28 : le son de renvoi est joué par chaque orbe, à sa place (`ABSEnemyProjectile::ReceiveHeroHit`, `projectile.gd:169`) ;
   plus de son groupé aux pieds du héros (Fantassin, Demain-9, Sévère).
 

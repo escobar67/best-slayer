@@ -423,6 +423,10 @@ void UBSMatchHudWidget::WatchBoss(float Dt, float LiveDt)
 		BossBar.Stop();
 		return;
 	}
+	{
+		const ABSAstrarique* Astral = Cast<ABSAstrarique>(Now);
+		BossBar.SetGuard(Astral && !Astral->IsDead() && Astral->IsGuardClosed(), Astral ? Astral->GetClosedMult() : 1.f);
+	}
 	BossBar.Update(Now->GetHealth(), Now->GetMaxHealth(), Dt);
 	if (Now->GetBossPhase() > SeenPhase)
 	{
@@ -830,6 +834,7 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 		TArray<FVector2f> Rim = Outer;
 		Rim.Add(Outer[0]);
 		Lines(Out, Layer + 4, Geo, Rim, FMath::Max(1.5f * S, 1.f), WithAlpha(Palette::BossFrame, BarA));
+		BossGuard(Out, Layer + 4, Geo, X0, Y0, W, H, Inset, S, BossBar, Tuning.BossGuardHatchPx, BarA);
 		for (int32 i = 0; i < BossBar.Anchors().Num(); ++i)
 		{
 			const FVector2f At(X0 + Inset + InnerW * BossBar.Anchors()[i], Y0 + H * 0.5f);
@@ -843,7 +848,8 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 				Box(Out, Layer + 6, Geo, At - Wide * 0.5f, Wide, WithAlpha(Palette::BossTrail, Burst * BarA));
 			}
 		}
-		return Boss->IsDead() ? Layer + 7 : PaintStagger(Geo, Out, Layer + 7, S, Y0 + H + 10.f * S);
+		BossGuardLabel(Out, Layer + 7, Geo, X0, Y0, W, H, S, BossBar, Readable(TitleFont, 15.f, S, BasePx), BarA);
+		return Boss->IsDead() ? Layer + 9 : PaintStagger(Geo, Out, Layer + 9, S, Y0 + H + 10.f * S);
 	}
 
 	FString Line;
@@ -1155,11 +1161,6 @@ int32 UBSMatchHudWidget::PaintStagger(const FGeometry& Geo, FSlateWindowElementL
 	if (bStun)
 	{
 		TextCentered(Out, Layer + 3, Geo, Cx, Top + H + 4.f * S, MatchText(TEXT("ÉTOURDI")), Readable(TitleFont, 22.f, S, BasePx), WithAlpha(FLinearColor::White, A), 2.f * S);
-	}
-	else if (const ABSAstrarique* Astral = Cast<ABSAstrarique>(Boss.Get()); Astral && Astral->IsGuardClosed())
-	{
-		// Fermée, elle n'encaisse presque rien : dire d'attendre qu'elle s'ouvre
-		TextCentered(Out, Layer + 3, Geo, Cx, Top + H + 4.f * S, MatchText(TEXT("PROTÉGÉE")), Readable(TitleFont, 22.f, S, BasePx), WithAlpha(Palette::Steel, A), 2.f * S);
 	}
 	return Layer + 4;
 }

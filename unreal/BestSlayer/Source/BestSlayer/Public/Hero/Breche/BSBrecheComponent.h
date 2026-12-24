@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Combat/BSEnemyHit.h"
 #include "Combat/BSFeedbackModels.h"
+#include "Combat/BSHeroCombatComponent.h"
 #include "Components/ActorComponent.h"
 #include "Engine/EngineTypes.h"
 #include "Hero/Breche/BSBrecheKit.h"
@@ -101,6 +102,8 @@ struct BESTSLAYER_API FBSBrecheHurtInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") float Health = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") float MaxHealth = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") TObjectPtr<AActor> Source = nullptr;
+	/** Force de la secousse demandée par ce coup : la manette vibre pareil. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") float Trauma = 0.f;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnBrecheEventBP, const FBSBrecheEventInfo&, Event);
@@ -266,6 +269,8 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheEventBP OnBrecheEventBP;
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheHitBP OnHitLandedBP;
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheHurtBP OnHeroHurtBP;
+	/** Gel, secousse et kick réellement demandés par un coup porté (la manette vibre de la même force). */
+	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnHitFeedbackBP OnHitFeedbackBP;
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheDiedBP OnHeroDiedBP;
 	/** Un modificateur a pris une part du coup. OnHeroHurtBP suit, avec Taken = 0 si tout est absorbé. */
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheHitAbsorbedBP OnHeroHitAbsorbedBP;

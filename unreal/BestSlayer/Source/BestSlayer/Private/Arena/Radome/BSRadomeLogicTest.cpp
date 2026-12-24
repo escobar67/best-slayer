@@ -200,6 +200,7 @@ BS_TEST(FBSRadomeSpawnRulesTest, "BestSlayer.Arena.Radome.SpawnRules")
 {
 	const FBSRadomeLayout& L = BSRadomeLogicTest::Real().Layout;
 	BS_EQ("quatre départs", L.HeroSpawns.Num(), 4);
+	BS_TRUE("départ dans l'axe du dôme dégagé", L.IsOpen(L.SoloSpawn, 1.5, true));
 	for (int32 i = 0; i < L.HeroSpawns.Num(); ++i)
 	{
 		BS_TRUE("départ dégagé", L.IsOpen(L.HeroSpawns[i], 1.5, true));

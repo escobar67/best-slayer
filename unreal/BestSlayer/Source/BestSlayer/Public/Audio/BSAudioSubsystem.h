@@ -275,7 +275,7 @@ private:
 	/** Réverbération de la carte (`arena_maps.json > reverb`) ; carte jouée. */
 	UPROPERTY() TObjectPtr<UReverbEffect> ArenaReverb;
 	FString ReverbMapId;
-	/** Monde du menu (ABSMenuHubGameMode) : décor de la Fonderie sans son ambiance ni sa réverbération (S27). */
+	/** Monde du hub (ABSMenuHubGameMode, ABSTutorialGameMode) : ni ambiance ni réverbération de la carte chargée dessous (S27, S42). */
 	bool bMenuWorld = false;
 	/** Monde de la partie complète : l'accueil s'y affiche avant que le directeur ne publie (S33). */
 	bool bAwaitMatch = false;

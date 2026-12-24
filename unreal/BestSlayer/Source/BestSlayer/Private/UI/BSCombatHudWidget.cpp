@@ -1,6 +1,7 @@
 #include "UI/BSCombatHudWidget.h"
 
 #include "BSHudPaint.h"
+#include "Bosses/Astrarique/BSAstrarique.h"
 #include "Bosses/BSBossBase.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Core/BSSettingsSubsystem.h"
@@ -380,6 +381,8 @@ void UBSCombatHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTi
 	}
 	if (const ABSBossBase* B = Boss.Get())
 	{
+		const ABSAstrarique* Astral = Cast<ABSAstrarique>(B);
+		BossBar.SetGuard(Astral && !B->IsDead() && Astral->IsGuardClosed(), Astral ? Astral->GetClosedMult() : 1.f);
 		BossBar.Update(B->GetHealth(), B->GetMaxHealth(), Dt);
 		if (BossBar.Phase() != SeenBossPhase)
 		{
@@ -817,6 +820,8 @@ int32 UBSCombatHudWidget::PaintBossBar(const FGeometry& Geo, FSlateWindowElement
 	TArray<FVector2f> FramePts = Outer;
 	FramePts.Add(Outer[0]);
 	Lines(Out, Layer + 6, Geo, FramePts, FMath::Max(1.5f * S, 1.f), WithAlpha(Palette::BossFrame, A));
+	// La vie est peinte des couches 3 à 5, les marques de phase de 7 à 9
+	BossGuard(Out, Layer + 6, Geo, X0, Y0, W, H, Inset, S, BossBar, Tuning.BossGuardHatchPx, A);
 	// Marques de phase : trait + losanges en haut et en bas ; éteintes une fois franchies ; anneau qui éclate au passage
 	const TArray<float>& Anchors = BossBar.Anchors();
 	for (int32 I = 0; I < Anchors.Num(); ++I)
@@ -839,7 +844,8 @@ int32 UBSCombatHudWidget::PaintBossBar(const FGeometry& Geo, FSlateWindowElement
 				WithAlpha(FMath::Lerp(Palette::BossFill, FLinearColor::White, 0.4f), Burst * A));
 		}
 	}
-	return PaintStagger(Geo, Out, Layer + 10, S, Base, A, Y0 + H + 14.f * S);
+	BossGuardLabel(Out, Layer + 10, Geo, X0, Y0, W, H, S, BossBar, Readable(TitleFont, 15.f, S, Base), A);
+	return PaintStagger(Geo, Out, Layer + 12, S, Base, A, Y0 + H + 14.f * S);
 }
 
 int32 UBSCombatHudWidget::PaintStagger(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A, float Top) const

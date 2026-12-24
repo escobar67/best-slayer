@@ -223,6 +223,12 @@ void UBSRosterKitComponent::ResetFeedback()
 
 void UBSRosterKitComponent::ConfigureMovement()
 {
+	// Le héros ne bute que sur le décor, jamais sur un combattant (Godot : masque du décor seul). Les coups cherchent par
+	// type d'objet : cette réponse ne les change pas
+	if (Character.IsValid() && Character->GetCapsuleComponent())
+	{
+		Character->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	}
 	UCharacterMovementComponent* Cmc = Character.IsValid() ? Character->GetCharacterMovement() : nullptr;
 	if (!Cmc)
 	{
@@ -355,7 +361,6 @@ void UBSRosterKitComponent::StepSimulation()
 	const FVector Velocity = KitTick(In);
 	bInKitTick = false;
 
-	SetPassThrough(KitPassesThrough());
 	if (Cmc)
 	{
 		Cmc->Velocity = Velocity * RosterCm;
@@ -765,21 +770,6 @@ bool UBSRosterKitComponent::ReflectProjectile(uint64 Id, const FVector& Dir)
 	return Orb->IsReflected();
 }
 
-void UBSRosterKitComponent::SetPassThrough(bool bPass)
-{
-	UCapsuleComponent* Capsule = Character.IsValid() ? Character->GetCapsuleComponent() : nullptr;
-	if (!Capsule || bPass == bPassThrough)
-	{
-		return;
-	}
-	if (bPass)
-	{
-		PawnResponseAtRest = Capsule->GetCollisionResponseToChannel(ECC_Pawn);
-	}
-	bPassThrough = bPass;
-	Capsule->SetCollisionResponseToChannel(ECC_Pawn, bPass ? ECR_Ignore : PawnResponseAtRest.GetValue());
-}
-
 FVector UBSRosterKitComponent::MoveHero(const FVector& Delta)
 {
 	AActor* Owner = GetOwner();
@@ -789,7 +779,6 @@ FVector UBSRosterKitComponent::MoveHero(const FVector& Delta)
 	}
 	// Les murs arrêtent le pas, pas les ennemis. L'avance des sous-ticks (SubTickOffset) reste à faire par
 	// CharacterMovement : elle compte dans le point rendu au kit, pas dans ce déplacement
-	SetPassThrough(true);
 	Owner->SetActorLocation(Owner->GetActorLocation() + Delta * RosterCm, true);
 	return FeetMeters() + SubTickOffset;
 }
@@ -871,6 +860,7 @@ float UBSRosterKitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Info.Health = GetHealth();
 		Info.MaxHealth = GetMaxHealth();
 		Info.Source = Source;
+		Info.Trauma = R.Trauma;
 		OnHeroHurtBP.Broadcast(Info);
 	}
 	return static_cast<float>(R.AfterArmor);
@@ -947,7 +937,6 @@ void UBSRosterKitComponent::ApplyRespawn(const FVector& ActorLocationCm, float I
 	DashFov = 0.f;
 	PendingHits.Reset();
 	DeferredHits.Reset();
-	SetPassThrough(false);
 	KitRespawn(InvulnerabilitySeconds, HealthRatio);
 	PreviousYaw = KitBodyYaw();
 	KitFlushEvents();

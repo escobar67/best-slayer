@@ -315,7 +315,7 @@ std::string BSSettingsModel::LanguageOf(int32 Setting, const std::string& System
 const std::vector<FBSInputActionDef>& BSSettingsModel::Actions()
 {
 	using namespace BSSettingsModelDetail;
-	// Dernier champ à false : écran ou mode pas encore porté (choix d'une carte sans quitter le combat, signal)
+	// Dernier champ à false : pas encore porté (choix d'une carte sans quitter le combat)
 	static const std::vector<FBSInputActionDef> All = {
 		{"move_forward", TEXT("Avancer"), Moving, "W", "Gamepad_LeftStick_Up", {}, false},
 		{"move_back", TEXT("Reculer"), Moving, "S", "Gamepad_LeftStick_Down", {}, false},
@@ -329,6 +329,8 @@ const std::vector<FBSInputActionDef>& BSSettingsModel::Actions()
 		{"ultimate", TEXT("Ultime"), Fight, "E", "Gamepad_FaceButton_Top", {}, false},
 		{"sheet", TEXT("Fiche du héros (tenir)"), Screen, "Tab", "Gamepad_Special_Left", {}, false},
 		{"interact", TEXT("Interagir"), Screen, "F", "Gamepad_FaceButton_Left", {}, false},
+		{"team_signal", TEXT("Signal à l'équipe (coop)"), Screen, "MiddleMouseButton", "Gamepad_DPad_Down", {"G"}, false},
+		{"pvp_sends", TEXT("Envois de monstres (PvP)"), Screen, "B", "Gamepad_RightThumbstick", {}, false},
 		{"look_left", TEXT("Caméra gauche"), Camera, "", "Gamepad_RightStick_Left", {}, false},
 		{"look_right", TEXT("Caméra droite"), Camera, "", "Gamepad_RightStick_Right", {}, false},
 		{"look_up", TEXT("Caméra haut"), Camera, "", "Gamepad_RightStick_Up", {}, false},
@@ -337,8 +339,6 @@ const std::vector<FBSInputActionDef>& BSSettingsModel::Actions()
 		{"offer_prev", TEXT("Carte précédente"), Offers, "MouseScrollUp", "Gamepad_RightStick_Left", {"Left", "Gamepad_DPad_Left"}, true, false},
 		{"offer_next", TEXT("Carte suivante"), Offers, "MouseScrollDown", "Gamepad_RightStick_Right", {"Right", "Gamepad_DPad_Right"}, true, false},
 		{"offer_reroll", TEXT("Relancer (maintenir)"), Offers, "R", "Gamepad_DPad_Up", {}, true, false},
-		{"team_signal", TEXT("Signal (ennemi, objet ou ralliement)"), Screen, "MiddleMouseButton", "Gamepad_DPad_Down", {"G"}, false, false},
-		{"pvp_sends", TEXT("Envois de monstres (PvP)"), Screen, "B", "Gamepad_RightThumbstick", {}, false},
 	};
 	return All;
 }

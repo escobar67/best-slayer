@@ -711,7 +711,8 @@ void FBSHeroCombat::StartDash(const FBSCombatTickInput& In)
 	CancelCharge();
 	HoldTicks = 0;
 	ClearComboFlags();
-	const FVector Wanted = In.MoveDir.Size() > 0.1f ? In.MoveDir : FacingDir;
+	const FVector Body = In.BodyDir.IsNearlyZero() ? FacingDir : In.BodyDir;
+	const FVector Wanted = In.MoveDir.Size() > 0.1f ? In.MoveDir : Body;
 	if (!Dash.TryStart(Wanted, In.bGrounded, false, 1.f))
 	{
 		return;
@@ -817,8 +818,9 @@ void FBSHeroCombat::ProcessStrike(const FBSCombatTickInput& In)
 	if (StrikeTicksLeft <= 0)
 	{
 		StrikeRecover = Lunge.RecoverTicks;
-		Move.Velocity.X = AttackDirection.X * Config.MoveSpeed * LungeExitSpeedFactor;
-		Move.Velocity.Y = AttackDirection.Y * Config.MoveSpeed * LungeExitSpeedFactor;
+		const float Exit = (Config.BaseMoveSpeed > 0.f ? Config.BaseMoveSpeed : Config.MoveSpeed) * LungeExitSpeedFactor;
+		Move.Velocity.X = AttackDirection.X * Exit;
+		Move.Velocity.Y = AttackDirection.Y * Exit;
 		EmitData(EBSCombatEvent::LungeEnd).bCharge = Special == ESpecial::Charge;
 	}
 }

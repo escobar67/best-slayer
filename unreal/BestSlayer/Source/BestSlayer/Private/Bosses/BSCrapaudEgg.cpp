@@ -5,6 +5,9 @@
 #include "Combat/BSCombatMath.h"
 #include "Components/CapsuleComponent.h"
 #include "Data/BSGameDataTypes.h"
+#include "Enemies/BSEnemyBase.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
 
 ABSCrapaudEgg::ABSCrapaudEgg()
 {
@@ -14,7 +17,7 @@ ABSCrapaudEgg::ABSCrapaudEgg()
 	Shell->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	Shell->SetCollisionObjectType(ECC_WorldDynamic);
 	Shell->SetCollisionResponseToAllChannels(ECR_Ignore);
-	// Le héros bute dessus et le trouve dans ses coups (requête de cibles sur le canal Pawn).
+	// Les ennemis butent dessus ; le héros le trouve dans ses coups, mais le traverse (BeginPlay).
 	Shell->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
 	Shell->SetGenerateOverlapEvents(false);
 	Shell->SetCanEverAffectNavigation(false);
@@ -36,6 +39,14 @@ void ABSCrapaudEgg::BeginPlay()
 	const float HalfHeight = FMath::Max(EggRadiusCm * 1.1f, EggRadiusCm + 0.5f);
 	Shell->SetCapsuleSize(EggRadiusCm, HalfHeight);
 	AddActorWorldOffset(FVector(0.f, 0.f, HalfHeight));
+	// Un combattant n'arrête pas les héros, l'œuf non plus (Godot : le héros ne bute que sur le décor)
+	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
+	{
+		if (ABSEnemyBase::IsHero(*It) && It->GetCapsuleComponent())
+		{
+			It->GetCapsuleComponent()->IgnoreActorWhenMoving(this, true);
+		}
+	}
 	BP_OnLaid(EggRadiusCm, HatchSeconds);
 }
 

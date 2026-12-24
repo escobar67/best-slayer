@@ -12,6 +12,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Presentation/BSPresentationData.h"
 #include "ProceduralMeshComponent.h"
+#include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace
@@ -448,10 +449,12 @@ void ABSFissureur::StepFissures(float Dt)
 void ABSFissureur::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
 {
 	const BSEnemyFx::FView View{Camera, AIClock(), EnergyRef};
+	auto Shown = Look;
+	Shown.Omen = BSVfxDanger::Seen(Look.Omen);
 	for (const FOpenFissure& Open : Fissures)
 	{
-		BSEnemyFx::Fissure(Glow, Dust, Open.Zone, Open.Floor, Open.Seed, View, Look);
-		BSEnemyFx::FissureSlabs(nullptr, &Glow, Open.Zone, Open.Floor, Open.Seed, EnergyRef, Look);
+		BSEnemyFx::Fissure(Glow, Dust, Open.Zone, Open.Floor, Open.Seed, View, Shown);
+		BSEnemyFx::FissureSlabs(nullptr, &Glow, Open.Zone, Open.Floor, Open.Seed, EnergyRef, Shown);
 	}
 }
 
@@ -804,7 +807,7 @@ void ABSVolant::OnPhaseEntered(EBSEnemyPhase NewPhase)
 			const FVector Feet = GetFeet();
 			if (Vfx)
 			{
-				Vfx->Play(Feet, 4.f, [this, &Feet, &Dir](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::DiveLand(Sim, Cfg, Feet, Dir, TelegraphColor); });
+				Vfx->Play(Feet, 4.f, [this, &Feet, &Dir](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::DiveLand(Sim, Cfg, Feet, Dir, BSVfxDanger::Seen(TelegraphColor)); });
 			}
 			UBSAudioSubsystem::Cue(this, TEXT("volant.land"), Feet, EnemyId.ToString());
 			Cue.Kind = EBSEnemyCue::DiveLand;
@@ -856,7 +859,7 @@ float ABSVolant::StepBodyLift(float Dt)
 		if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
 		{
 			const FVector Dir = Forward();
-			Vfx->Play(At, 1.2f, [this, &At, &Dir](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::DiveLand(Sim, Cfg, At, Dir, TelegraphColor, 0.5f); });
+			Vfx->Play(At, 1.2f, [this, &At, &Dir](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::DiveLand(Sim, Cfg, At, Dir, BSVfxDanger::Seen(TelegraphColor), 0.5f); });
 		}
 		UBSAudioSubsystem::Cue(this, TEXT("volant.land"), At, EnemyId.ToString());
 	}
@@ -889,10 +892,10 @@ void ABSVolant::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glo
 		// Du bec au buste du héros : le trajet exact du piqué, borné comme lui
 		const FVector End = BSVolantRules::DiveEnd(GetFeet(), Brain.GetAimPoint(), Brain.T.DiveMaxDistance);
 		BSEnemyFx::DiveLine(Glow, Body + Forward() * 50.f, End + FVector(0.0, 0.0, LineTargetCm),
-			FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f), View, TelegraphColor, Look);
+			FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f), View, BSVfxDanger::Seen(TelegraphColor), Look);
 	}
 	if (StreakFade > 0.f)
 	{
-		BSEnemyFx::DiveStreak(Glow, BodyCentre(Brain.GetDiveFrom()), Body, StreakFade, View, TelegraphColor, Look);
+		BSEnemyFx::DiveStreak(Glow, BodyCentre(Brain.GetDiveFrom()), Body, StreakFade, View, BSVfxDanger::Seen(TelegraphColor), Look);
 	}
 }

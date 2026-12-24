@@ -5,6 +5,7 @@
 #include "Combat/BSHittable.h"
 #include "CoreMinimal.h"
 #include "Data/BSGameDataTypes.h"
+#include "Enemies/BSTargetSelector.h"
 #include "GameFramework/Character.h"
 #include "BSBossBase.generated.h"
 
@@ -325,6 +326,10 @@ private:
 	void UpdateShockwaves(float Dt);
 	void UpdatePhasePush(float Dt);
 	void AcquireTarget();
+	/** Combat commencé : horloge des menaces (s, pas fixes). */
+	double BossClock() const { return static_cast<double>(TicksLived) / BSBossRules::TicksPerSecond; }
+	/** Attaque engagée : la cible ne change plus (`bosses.json > targeting.lock_states`). */
+	bool IsTargetLocked() const;
 	void EmitStagger();
 	void TickPhaseTimer();
 	void FreezeHabits();
@@ -333,6 +338,8 @@ private:
 	void Die(AActor* Killer);
 
 	TWeakObjectPtr<AActor> Target;
+	FBSTargetSelector TargetPicker;
+	int32 TicksLived = 0;
 	TWeakObjectPtr<AActor> Vanquisher;
 	TArray<FShockwave> Waves;
 	int32 WindupTicks = 30;

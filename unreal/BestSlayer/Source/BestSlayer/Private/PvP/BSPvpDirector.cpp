@@ -797,6 +797,7 @@ void ABSPvpDirector::Play(const FBSPvpEvent& E)
 		Mark.Id = E.Monster.Id;
 		Mark.Mark = ABSMatchMarker::Drop(World, EBSMatchMark::Spawn, FloorAt(E.Monster.At), static_cast<float>(E.Monster.AISeed % 360), E.Monster.MarkerS, false,
 			E.Monster.Entry.bElite ? static_cast<float>(Tables.MarkerEliteScale) : 1.f);
+		if (Mark.Mark.IsValid()) { Mark.Mark->Announce(E.Monster.Entry.TypeId); }
 		Marks.Add(Mark);
 		break;
 	}

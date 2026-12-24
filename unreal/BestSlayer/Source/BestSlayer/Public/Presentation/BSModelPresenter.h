@@ -108,6 +108,10 @@ private:
 	TObjectPtr<UBSBladePresenter> BladeProps;
 
 	bool bHasModel = false;
+	/** Mode daltonien déjà porté par la surbrillance d'annonce (EBSColorblindMode). */
+	int32 OverlayMode = 0;
+	/** Surbrillance d'annonce dans les couleurs du joueur, même quand l'option change en pleine partie. */
+	void TintOverlay();
 	bool bClipsHeld = false;
 	/** Clé du clip de mise en scène en cours ; vide : aucun. */
 	FString StagedKey;
