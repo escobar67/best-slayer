@@ -402,6 +402,40 @@
 		"telegraph_overlay": "/Game/BestSlayer/Materials/Play/M_TelegraphOverlay.M_TelegraphOverlay",
 		"depth_m": 1.4
 	},
+	"warmup": {
+		"_doc": "Matières préparées au lancement de la carte (ABSShaderWarmup, R05) : sans elles, la première attaque du boss montrait la grille grise du matériau par défaut. Toute matière posée en cours de combat doit être ici, sous sa forme de jeu : decals (décalques), surfaces (effets en maillage), overlays (voiles par-dessus un corps), skins (peaux qui remplacent celles du corps) ; models = corps qui portent les deux dernières. Poses de size_cm (moins d'un pixel) à distance_cm de la caméra, retirées après seen_s ET seen_frames ; seen_s 0 = coupé.",
+		"seen_s": 4.0,
+		"seen_frames": 60,
+		"size_cm": 0.05,
+		"distance_cm": 300.0,
+		"decals": [
+			"/Game/BestSlayer/Materials/Play/M_DangerZone.M_DangerZone",
+			"/Game/BestSlayer/Materials/Vfx/M_VfxCrater.M_VfxCrater"
+		],
+		"surfaces": [
+			"/Game/BestSlayer/Materials/Play/M_CombatFx.M_CombatFx",
+			"/Game/BestSlayer/Materials/Play/M_Orb.M_Orb",
+			"/Game/BestSlayer/Materials/Vfx/M_VfxGlow.M_VfxGlow",
+			"/Game/BestSlayer/Materials/Vfx/M_VfxMark.M_VfxMark",
+			"/Game/BestSlayer/Materials/Vfx/M_VfxDust.M_VfxDust",
+			"/Game/BestSlayer/Materials/Vfx/M_VfxSolid.M_VfxSolid",
+			"/Game/BestSlayer/Materials/Vfx/M_AaaFlipAdd.M_AaaFlipAdd",
+			"/Game/BestSlayer/Materials/Vfx/M_AaaFlipMix.M_AaaFlipMix",
+			"/Game/BestSlayer/Materials/Vfx/M_AaaFlipFire.M_AaaFlipFire",
+			"/Game/BestSlayer/Materials/Vfx/M_AaaAir.M_AaaAir",
+			"/Game/BestSlayer/Materials/Vfx/M_AaaBeam.M_AaaBeam"
+		],
+		"overlays": [
+			"/Game/BestSlayer/Materials/Play/M_TelegraphOverlay.M_TelegraphOverlay",
+			"/Game/BestSlayer/Materials/Vfx/M_AaaHitRim.M_AaaHitRim",
+			"/Game/BestSlayer/Materials/Vfx/M_AaaAura.M_AaaAura"
+		],
+		"skins": [
+			"/Game/BestSlayer/Materials/M_BS_Personnage_Dissolution.M_BS_Personnage_Dissolution",
+			"/Game/BestSlayer/Materials/Vfx/M_AaaFade.M_AaaFade"
+		],
+		"models": ["fantassin", "faucheur", "contremaitre"]
+	},
 	"readability": {
 		"_doc": "Liseré des silhouettes (setup_materials.py > readable, à relancer après un changement) : captures du 2026-12-22, ennemis noirs sur arcades noires. rim = éclat ajouté sur les contours, power = finesse (4 : trait mince, 2 : large, visible de loin), couleur froide et neutre pour ne pas dire une famille d'attaque.",
 		"enemies": {"rim": 0.08, "power": 4.0, "color": "#B9CCE8", "albedo": 1.0},

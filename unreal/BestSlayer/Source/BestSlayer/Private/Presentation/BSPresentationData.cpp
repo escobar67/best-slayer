@@ -274,6 +274,26 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 		Str(Decals, TEXT("telegraph_overlay"), Out.TelegraphOverlay);
 		Num(Decals, TEXT("depth_m"), Out.DecalDepthM);
 	}
+	if (const TSharedPtr<FJsonObject> Warm = Child(Root, TEXT("warmup")))
+	{
+		FBSWarmupList& W = Out.Warmup;
+		Strings(Warm, TEXT("decals"), W.Decals);
+		Strings(Warm, TEXT("surfaces"), W.Surfaces);
+		Strings(Warm, TEXT("overlays"), W.Overlays);
+		Strings(Warm, TEXT("skins"), W.Skins);
+		TArray<FString> Ids;
+		Strings(Warm, TEXT("models"), Ids);
+		for (const FString& Id : Ids)
+		{
+			W.SkinnedModels.Add(FName(*Id));
+		}
+		float Frames = 0.f;
+		Num(Warm, TEXT("seen_s"), W.SeenS);
+		Num(Warm, TEXT("seen_frames"), Frames);
+		Num(Warm, TEXT("size_cm"), W.SizeCm);
+		Num(Warm, TEXT("distance_cm"), W.DistanceCm);
+		W.SeenFrames = FMath::RoundToInt(Frames);
+	}
 	Out.bLoaded = true;
 	return true;
 }

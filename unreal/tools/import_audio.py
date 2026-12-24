@@ -10,6 +10,8 @@ C'est le chemin que lit UBSAudioSubsystem (BSAssetPaths : res://assets/audio/<do
 assets/audio/music/_local/ (musiques privées, non versionnées) est ignoré.
 Sons propres à Unreal : unreal/BestSlayer/Audio/sfx/ue_*.wav (unreal/tools/derive_sounds.sh) → /Game/BestSlayer/Audio/sfx/ ;
 leurs événements sont dans unreal/BestSlayer/Data/audio_cues.json > audio_overlay (même format qu'audio.json, prioritaires).
+Couches d'intensité de la musique : unreal/BestSlayer/Audio/music/<thème>_{0,1,2}.ogg (unreal/tools/derive_music_layers.py)
+→ /Game/BestSlayer/Audio/music/ ; le jeu les préfère à la piste unique.
 
 Priorité moteur : celle de l'événement (P1 → 4 … P4 → 1 ; musique 5), pour que le moteur coupe d'abord les P4.
 Boucles : la musique boucle sauf les pistes de fin (audio.json > music.end_themes) ; un son boucle si son événement d'audio.json
@@ -35,7 +37,7 @@ REPORT = os.path.join(PROJECT, "Saved", "import-audio.json")
 FOLDERS = ("sfx", "music")
 EXTENSIONS = (".wav", ".ogg", ".mp3")
 ARENA_MAPS_JSON = os.path.join(REPO, "assets", "data", "arena_maps.json")
-UNREAL_AUDIO = os.path.join(PROJECT, "Audio")   # sons propres à Unreal (sfx seulement)
+UNREAL_AUDIO = os.path.join(PROJECT, "Audio")   # sons et couches de musique propres à Unreal
 CUES_JSON = os.path.join(PROJECT, "Data", "audio_cues.json")
 
 
@@ -46,7 +48,7 @@ def destination(folder):
 def sources():
     """(dossier, nom, chemin absolu) de chaque fichier son, un seul par nom (wav avant ogg avant mp3)."""
     found = {}
-    roots = [(folder, os.path.join(AUDIO, folder)) for folder in FOLDERS] + [("sfx", os.path.join(UNREAL_AUDIO, "sfx"))]
+    roots = [(folder, os.path.join(AUDIO, folder)) for folder in FOLDERS] + [(folder, os.path.join(UNREAL_AUDIO, folder)) for folder in FOLDERS]
     for folder, root in roots:
         if not os.path.isdir(root):
             continue

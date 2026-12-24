@@ -670,3 +670,5 @@ Tranché le 2026-12-24 par le fil « Réécrire Best Slayer sous Unreal », à p
 - **G-08. L'XP d'un ennemi est arrondie avant le multiplicateur d'Élite** (E82), comme Godot.
 - **G-09. Fin de vague par un allié : 40 % de la secousse, sans arrêt sur image** (E89).
 - **G-10. L'Astrarique fermée le dit dans sa barre de vie** (B34) : voile violet, hachures, « PROTÉGÉE · DÉGÂTS ×0,1 », puis « OUVERTE ! FRAPPE ». Le mot sous la jauge de déséquilibre disparaît.
+- **G-11. La musique de combat a trois couches** (S08), au-delà de Godot qui joue une piste unique. Les dix thèmes CC0 sont séparés en fond, batterie et brillance ; réunies, elles redonnent la piste d'origine. Vague calme, pause et entrée de boss : le fond seul. Les seuils restent ceux d'`audio.json`. Retour en arrière thème par thème : supprimer ses trois fichiers de `unreal/BestSlayer/Audio/music/`.
+- **G-12. Les matières de combat sont préparées au lancement de la carte** (R05), derrière l'accueil ou l'entrée du héros. Toute nouvelle matière posée en combat s'ajoute à `presentation.json > warmup`.

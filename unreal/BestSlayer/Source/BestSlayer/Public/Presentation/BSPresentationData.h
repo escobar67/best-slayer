@@ -65,6 +65,20 @@ struct BESTSLAYER_API FBSHeroClips
 	float HoldLand = 0.18f;
 };
 
+/** Matières préparées au lancement de la carte (`presentation.json > warmup`), voir ABSShaderWarmup. */
+struct BESTSLAYER_API FBSWarmupList
+{
+	/** Décalques, surfaces d'effet, voiles posés par-dessus un corps, peaux qui remplacent celles d'un corps. */
+	TArray<FString> Decals, Surfaces, Overlays, Skins;
+	/** Modèles qui portent les voiles et les peaux (clés de models). */
+	TArray<FName> SkinnedModels;
+	/** Temps et images passés devant la caméra avant de retirer les poses ; SeenS 0 = préparation coupée. */
+	float SeenS = 0.f;
+	int32 SeenFrames = 0;
+	float SizeCm = 0.05f;
+	float DistanceCm = 300.f;
+};
+
 /** Présentation de la scène jouable (`unreal/BestSlayer/Data/presentation.json`). */
 struct BESTSLAYER_API FBSPresentationData
 {
@@ -108,6 +122,7 @@ struct BESTSLAYER_API FBSPresentationData
 	FString ZoneMaterial;
 	FString TelegraphOverlay;
 	float DecalDepthM = 3.f;
+	FBSWarmupList Warmup;
 
 	/** Effets de coup (`combat_fx`) : matériau additif, gain de lumière, candelas par unité d'énergie de feedback.json. */
 	FString FxMaterial;

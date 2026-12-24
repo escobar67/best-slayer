@@ -95,7 +95,7 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - S10, S17 : sons manquants signalés une fois au journal (`ReportMissingSounds`), puis chaque nouveau manque.
 - S12 : compresseur (−12 dB, 3:1) et limiteur (−0,3 dB) sur la sortie, comme `default_bus_layout.tres`.
 - S15 : refus du menu → `ui.refuse` (son propre depuis le contrôle n° 3, voir plus bas).
-- Non faits : S07 (kit du Fantassin pas encore en partie), S08 (musique en couches : il faut des pistes CC0).
+- Non faits : S07 (kit du Fantassin pas encore en partie), S08 (fait le 2026-12-24 : `unreal/tools/derive_music_layers.py` sépare chaque thème CC0 en trois couches, `Audio/music/<thème>_{0,1,2}.ogg`).
 - Faits le 2026-12-24 : S11 (`UBSAudioSubsystem::Hum`, boucle `portal_hum` collée au repère de la Faille, chez l'invité et au
   tutoriel aussi), S14 (`ue_card_hover_*`, `ue_offer_open_1` ; choisir garde `card_pick_1.wav`), S16 (`low_health`, battement
   propre à Unreal, rythme de `FBSAudioRules::LowHealthBeat`). À écouter sur le PC.

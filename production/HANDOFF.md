@@ -64,6 +64,9 @@
   (`poche`), feux plus ambre (`fire_color`), tubes éteints en verre noirci. Décisions F-26 à F-28. **Attend le PC** : compilation MSVC, import du kit
   (51 modules, matières `TubeMort` et `Bronze`), `BestSlayer.Arena.CirculationRules` avec le nouveau départ, sonde de navigation, caméra sous la poche.
   Reproduire : `powershell -ExecutionPolicy Bypass -File unreal\tools\arena\validate-fonderie.ps1` ; au cloud, `run.sh fonderie` et `check_fonderie.py`.
+- 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **musique en couches, matières préparées, barre de Maîtrise** sur `-cloud` (S08, R05, U98 ; G-11, G-12). Musique : `unreal/tools/derive_music_layers.py` (numpy, scipy, ffmpeg)
+  → `unreal/BestSlayer/Audio/music/`, importée par `import_audio.py`. Matières : `Presentation/BSShaderWarmup`, liste dans `presentation.json > warmup`. **Attend le PC** : MSVC ; relancer `import_audio.py` ; écouter la couche calme
+  seule (traces de batterie, reprise de boucle) et le passage de vague calme à pleine ; première attaque du boss sans grille grise, cache de shaders vidé ; aucun point visible au centre de l'écran pendant les premières secondes.
 - 2026-12-24 (Claude, fil « Réécrire Best Slayer sous Unreal ») : **sons manquants** sur `-cloud` : bourdonnement de la Faille (S11), trois sons de cartes distincts (S14), battement de vie basse (S16), curseur « Voix » retiré tant qu'aucune réplique n'existe (U11). ATTEND LE PC : relancer `import_audio.py` (4 nouveaux `ue_*.wav`), puis écouter.
 - 2026-12-24 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **treize manques de l'interface face à Godot** (écarts U84 à U96 ; D-49 à D-54).
   Pause par-dessus les cartes, étal du marchand en écran (`UI/Hud/BSMerchantScreen`, `BSMerchantStage`), temps restant et nom de la vague, portes au bord

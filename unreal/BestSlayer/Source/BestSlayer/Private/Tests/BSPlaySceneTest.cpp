@@ -46,6 +46,14 @@ bool FBSPlayPresentationDataTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Lacet d'import des GLB (regardent +Y)"), Data.MeshYawDeg, -90.f);
 	TestEqual(TEXT("3 coups du combo"), Data.Hero.Combo.Num(), 3);
 	TestTrue(TEXT("Matériau des zones"), !Data.ZoneMaterial.IsEmpty());
+	// Première attaque sans matériau par défaut (R05) : ce que le combat pose est préparé au lancement
+	TestTrue(TEXT("Zones préparées au lancement"), Data.Warmup.SeenS > 0.f && Data.Warmup.Decals.Contains(Data.ZoneMaterial));
+	TestTrue(TEXT("Étincelles préparées au lancement"), Data.Warmup.Surfaces.Contains(Data.FxMaterial));
+	TestTrue(TEXT("Télégraphe préparé au lancement"), Data.Warmup.Overlays.Contains(Data.TelegraphOverlay));
+	for (const FName Id : Data.Warmup.SkinnedModels)
+	{
+		TestNotNull(FString::Printf(TEXT("Modèle %s de la préparation"), *Id.ToString()), Data.FindModel(Id));
+	}
 	TestTrue(TEXT("Tangage borné"), Data.PitchMinDeg < 0.f && Data.PitchMaxDeg > 0.f);
 	TestEqual(TEXT("Cadrage rapproché : plein au contact du boss"), Data.BossCloseShare(Data.BossCloseNearM - 1.f), 1.f);
 	TestEqual(TEXT("Cadrage rapproché : nul de loin"), Data.BossCloseShare(Data.BossCloseFarM + 1.f), 0.f);

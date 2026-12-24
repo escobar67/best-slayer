@@ -701,14 +701,14 @@ void FBSMenuRecords::PaintProgress(IBSMenuCanvas& C, const FBSMenuRect& R) const
 	const float ColW = BSMenuRecordsDetail::GoalsW(R);
 	const float RunW = BSMenuRecordsDetail::RunsW(R);
 	const float RX = X + ColW + BSMenuRecordsDetail::Gap;
-	// Maîtrise : rang et progression
+	// Maîtrise : rang et progression ; le chiffre compte dans le rang en cours, comme la barre et l'écran de fin (U98)
 	const int32 Rank = Catalog.RankFor(Profile.Pm);
 	const bool bMax = Rank >= Catalog.RankMax;
 	const int32 Lo = Catalog.RankThreshold(Rank);
 	const int32 Hi = Catalog.RankThreshold(Rank + 1);
 	C.Text(X, R.Y + 216.f, FString(TEXT("Maîtrise")), BSMenuDraw::Title(34.f));
 	C.Text(X + 150.f, R.Y + 216.f, Texts.Format(TEXT("meta.rank"), {FString::FromInt(Rank)}), BSMenuDraw::Strong(24.f, GoldLight));
-	C.Text(X + W, R.Y + 216.f, bMax ? FString::FromInt(Profile.Pm) + FString(TEXT(" PM  ·  ")) + T(TEXT("meta.rank_max")) : Texts.Format(TEXT("meta.rank_progress"), {FString::FromInt(Profile.Pm), FString::FromInt(Hi)}),
+	C.Text(X + W, R.Y + 216.f, bMax ? FString::FromInt(Profile.Pm) + FString(TEXT(" PM  ·  ")) + T(TEXT("meta.rank_max")) : Texts.Format(TEXT("meta.rank_progress"), {BSMenuFormat::GroupDigits(Profile.Pm - Lo), BSMenuFormat::GroupDigits(Hi - Lo)}),
 		BSMenuDraw::Body(20.f).Aligned(EBSMenuAlign::Right));
 	const float Ratio = bMax ? 1.f : static_cast<float>(Profile.Pm - Lo) / static_cast<float>(FMath::Max(Hi - Lo, 1));
 	BSMenuDraw::Bar(C, {X, R.Y + 232.f, W, 8.f}, Ratio * BSMenuDraw::Ease(Env.bReduceMotion ? 9.f : Time, 0.15f, 0.6f), Gold);

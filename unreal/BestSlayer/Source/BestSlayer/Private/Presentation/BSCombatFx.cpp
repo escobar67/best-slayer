@@ -23,6 +23,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Net/BSNetForeseen.h"
 #include "Presentation/BSPresentationData.h"
+#include "Presentation/BSShaderWarmup.h"
 #include "ProceduralMeshComponent.h"
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSAaaWorld.h"
@@ -146,6 +147,7 @@ ABSCombatFx::ABSCombatFx()
 void ABSCombatFx::BeginPlay()
 {
 	Super::BeginPlay();
+	GetWorld()->SpawnActor<ABSShaderWarmup>(ABSShaderWarmup::StaticClass(), FTransform::Identity);
 	if (!FBSCombatFxConfig::Load(UBSGameDataSubsystem::ResolveDataDirectory(), Config))
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Effets de coup : feedback.json ou heroes/fantassin.json illisible, réglages de secours"));
