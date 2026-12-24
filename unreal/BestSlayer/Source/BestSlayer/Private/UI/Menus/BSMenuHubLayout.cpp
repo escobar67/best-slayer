@@ -1557,7 +1557,7 @@ FString BSMenuHubLayout::SightText(int32 Sight, const FBSMenuHearth& State)
 		if (!State.Works.IsValidIndex(Sight)) { return FString(); }
 		const FBSMenuHearthWork& W = State.Works[Sight];
 		const FString Head = W.Name + FString(TEXT(" · "));
-		if (W.Lit == 0 && W.Have == 0) { return Head + FString(TEXT("froid. ")) + W.How; }
+		if (W.Lit == 0 && W.Have == 0) { return Head + FString(TEXT("couve encore. ")) + W.How; }
 		return Head + FString::FromInt(W.Lit) + FString(TEXT(" sur ")) + FString::FromInt(W.Pieces.Num()) + FString(W.Lit == W.Pieces.Num() ? TEXT(". Il ne s'éteindra plus.") : TEXT(". ")) + (W.Lit == W.Pieces.Num() ? FString() : W.How);
 	}
 	const int32 Trophy = Sight - NumBasins;

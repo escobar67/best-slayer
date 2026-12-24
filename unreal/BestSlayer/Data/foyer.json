@@ -16,6 +16,7 @@
   7
  ],
  "max_par_partie": 3,
+ "max_expediees": 2,
  "max_boss": 2,
  "or_repris": 5,
  "mutateurs_anciens": [

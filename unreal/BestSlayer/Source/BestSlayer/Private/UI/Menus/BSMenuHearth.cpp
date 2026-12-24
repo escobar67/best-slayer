@@ -178,6 +178,7 @@ void BSMenuHearth::PaintGain(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMe
 	FString Why;
 	for (const FBSMenuHearthEmber& E : Gain.Embers) { if (!E.Why.IsEmpty()) { Why = Why.IsEmpty() ? E.Why : Why + FString(TEXT(", ")) + E.Why; } }
 	const FString Title = Gain.Embers.Num() == 0 ? FString(TEXT("Foyer")) : BSMenuHearthDetail::Count(Gain.Embers.Num(), TEXT(" braise"), TEXT(" braises"));
+	if (Gain.Embers.Num() == 0) { Why = FString(TEXT("Trop court pour une braise. Passe la première vague.")); }
 	const FBSMenuTextStyle Head = BSMenuDraw::Strong(20.f, Ink);
 	C.Text(X, R.Y + 34.f, Title, Head);
 	const float Used = C.TextWidth(Title, Head) + 14.f;
@@ -192,7 +193,7 @@ void BSMenuHearth::PaintGain(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMe
 	}
 	else if (!Gain.Next.Name.IsEmpty())
 	{
-		C.TextFit(X, R.Y + 78.f, W, (Gain.Embers.Num() > 0 ? Gain.Embers[0].Work : Gain.NextWork) + FString(TEXT(" chauffe")), BSMenuDraw::Title(29.f), 21.f);
+		C.TextFit(X, R.Y + 78.f, W, Gain.Embers.Num() > 0 ? Gain.Embers[0].Work + FString(TEXT(" chauffe")) : FString(TEXT("Rien n'a pris")), BSMenuDraw::Title(29.f), 21.f);
 	}
 	if (Gain.Next.Name.IsEmpty())
 	{

@@ -34,6 +34,8 @@ struct FBSHearthReport
 	bool bValid = false;
 	/** « un Tireur » ; vide après une victoire. */
 	std::string KillerName;
+	/** Troisième chute de suite à la première vague, ou plus : aucune braise (« max_expediees »). */
+	bool bRushed = false;
 	std::vector<FBSHearthEmber> Embers;
 	std::vector<FBSHearthPiece> Lit;
 	/** Palier le plus proche : celui auquel il manque le moins de braises. */

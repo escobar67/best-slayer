@@ -13,6 +13,7 @@ Private/Tutorial/BSTutorialKeys.cpp
 Private/Tutorial/BSTutorialModel.cpp
 Private/Tutorial/BSTutorialScreens.cpp
 Private/UI/Menus/BSMenuCanvas.cpp
+Private/UI/Menus/BSMenuHearth.cpp
 Private/UI/Menus/BSMenuCatalog.cpp
 Private/UI/Menus/BSMenuDraw.cpp
 Private/UI/Menus/BSMenuHub.cpp

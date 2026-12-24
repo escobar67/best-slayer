@@ -468,6 +468,39 @@ BS_TEST(FBSMatchRunDefeat, "BestSlayer.MatchRun.Defaite")
 	BS_PASS;
 }
 
+BS_TEST(FBSMatchRunTwist, "BestSlayer.MatchRun.Trempe")
+{
+	// Une seule vie et presque aucune pause : la règle se sent dans la partie entière, pas seulement dans ses tables
+	const auto UntilOver = [](const FBSMatchTwist& Twist, int32& OutDeaths)
+	{
+		FMatchRunSim S;
+		S.bInteract = false;
+		S.Begin(MatchRunChoice(5));
+		S.Run.SetTwist(Twist);
+		int32 Waves = 0;
+		for (int32 i = 0; i < 100 * 60; ++i) { S.Step(); Waves = FMath::Max(Waves, S.Run.GetFlow().GetWave()); }
+		OutDeaths = 0;
+		for (int32 i = 0; i < 5 * 3600 && !S.Run.GetState().IsOver(); ++i)
+		{
+			if (!S.Run.GetState().IsDown(1)) { S.Run.NoteHeroDied(1, FVector2D(0.0, 0.0)); ++OutDeaths; }
+			S.Step();
+		}
+		return Waves;
+	};
+	int32 Plain = 0;
+	int32 Bare = 0;
+	const int32 WavesPlain = UntilOver(FBSMatchTwist(), Plain);
+	FBSMatchTwist Hard;
+	Hard.bNoLives = true;
+	Hard.Break = 0.35;
+	const int32 WavesHard = UntilOver(Hard, Bare);
+	std::printf("  100 s de jeu : vague %d, puis vague %d sans pause ; chutes avant la défaite : %d puis %d\n", WavesPlain, WavesHard, Plain, Bare);
+	BS_EQ("dernière chance : la première chute finit la partie", Bare, 1);
+	BS_TRUE("sans elle, il restait des vies", Plain > 1);
+	BS_TRUE("sans pause, les vagues arrivent plus vite", WavesHard >= WavesPlain);
+	BS_PASS;
+}
+
 BS_TEST(FBSMatchRunCoop, "BestSlayer.MatchRun.Coop")
 {
 	FMatchRunSim S;

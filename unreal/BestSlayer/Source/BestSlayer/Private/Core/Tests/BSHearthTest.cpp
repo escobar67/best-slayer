@@ -137,6 +137,18 @@ BS_TEST(FBSHearthColors, "BestSlayer.Foyer.BraiseDeCeQuiTeTue")
 	BS_PASS;
 }
 
+BS_TEST(FBSHearthRushed, "BestSlayer.Foyer.MourirExpresNePaiePas")
+{
+	FPlayer P;
+	int32 Embers = 0;
+	for (int32 I = 0; I < 30; ++I) { Embers += static_cast<int32>(P.Play(EBSMatchResult::Lost, Lost("tireur", 1)).Embers.size()); }
+	std::printf("  30 morts à la première vague : %d braises\n", Embers);
+	BS_TRUE("les premières chutes d'un débutant paient, la boucle non", Embers >= 3 && Embers <= 4);
+	const FBSHearthReport Back = P.Play(EBSMatchResult::Lost, Lost("tireur", 2));
+	BS_TRUE("une vague passée suffit à reprendre", !Back.bRushed && !Back.Embers.empty());
+	BS_PASS;
+}
+
 BS_TEST(FBSHearthMerit, "BestSlayer.Foyer.MeriteEtOuvrageAttise")
 {
 	FPlayer P;

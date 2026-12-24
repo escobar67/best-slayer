@@ -300,6 +300,9 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 	const bool bRecord = Wave > Whole(Hearth["vague_max"]);
 	if (bRecord) { Hearth.Set("vague_max", Wave); }
 	Last.Set("record", bRecord);
+	const int32 Rushed = !bWon && Wave <= 1 && !bRecord ? Whole(Hearth["expediees"]) + 1 : 0;
+	Hearth.Set("expediees", Rushed);
+	Out.bRushed = Cfg.Has("max_expediees") && Rushed > Whole(Cfg["max_expediees"]);
 
 	if (bWon)
 	{
@@ -321,7 +324,8 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 		const bool bHot = Hearth["chaud"].AsText() == Genre;
 		// Une fois sur deux seulement : celui qui tombe toujours pareil voit aussi les autres ouvrages se rallumer
 		Hearth.Set("chaud", bHot ? std::string() : Genre);
-		Drop(Profile, Hearth, bHot ? Stoked(Hearth, Cfg) : Genre, bHot ? "deja_chaud" : "chute", Cfg, Out);
+		// Mourir exprès dès la première vague, en boucle, ne rallume rien : les premières fois seulement
+		if (!Out.bRushed) { Drop(Profile, Hearth, bHot ? Stoked(Hearth, Cfg) : Genre, bHot ? "deja_chaud" : "chute", Cfg, Out); }
 	}
 	const int32 Most = std::max(Whole(Cfg["max_par_partie"], 3), 1);
 	const auto HasRoom = [&Out, Most]() { return static_cast<int32>(Out.Embers.size()) < Most; };
