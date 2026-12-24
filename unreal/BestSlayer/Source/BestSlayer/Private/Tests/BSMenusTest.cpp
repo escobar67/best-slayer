@@ -2363,22 +2363,24 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 			int32 Covering = 0;
 			float Jump = 0.f;
 			float LastY = -1.f;
-			for (int32 Leg = 0; Leg < 2; ++Leg)
+			// Un seul affichage tout du long, fondus compris, à 60 images par seconde ; aller, puis retour à reculons
+			FBSMenuHubOverlay Walk(Slice());
+			Walk.Time = 12.f;
+			for (int32 Leg = 0; Leg < 4; ++Leg)
 			{
-				const FVector2D From = Way[Leg];
-				const FVector2D To = Way[Leg + 1];
+				const FVector2D From = Leg < 2 ? Way[Leg] : Way[4 - Leg];
+				const FVector2D To = Leg < 2 ? Way[Leg + 1] : Way[3 - Leg];
 				const float Long = static_cast<float>((To - From).Size());
-				for (float Step = 0.f; Step < Long; Step += 0.1f)
+				for (float Step = 0.f; Step < Long; Step += 0.11f)
 				{
 					const FVector2D At = From + (To - From) * (Step / Long);
 					// Le regard vise le lutrin : c'est là que l'on va
 					const FVector2D Look = FVector2D(List[Goal].X, List[Goal].Z) - At;
 					const float Far = static_cast<float>(Look.Size());
-					if (Far < BSMenuHub::Radius) { break; }
+					if (Far < BSMenuHub::Radius) { continue; }
 					const float Dx = static_cast<float>(Look.X) / Far;
 					const float Dz = static_cast<float>(Look.Y) / Far;
-					FBSMenuHubOverlay Walk(Slice());
-					Walk.Time = 12.f;
+					Walk.Labels.Reset();
 					const auto See = [&](const FString& Text, float X, float Y, float Z, bool bTarget)
 					{
 						const float Ex = static_cast<float>(At.X) - 3.9f * Dx - 1.1f * Dz;
@@ -2398,6 +2400,7 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 					See(TEXT("MANNEQUIN"), BSMenuHub::DummyX, BSMenuHub::DummyLabelHeight, BSMenuHub::DummyZ, true);
 					const FBSMenuHubLabel& Body = Walk.Labels.Last();
 					FRecorder Seen;
+					Walk.Settle(1.f / 60.f);
 					Walk.Paint(Seen);
 					if (Round == 1.2f && Far >= 7.f && Far < 7.1f) { Seen.Save("hub_lutrin"); }
 					const FRecorder::FLine* Name = nullptr;
@@ -2413,16 +2416,18 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 						LastY = -1.f;
 						continue;
 					}
-					if (LastY >= 0.f && Body.Distance < BSMenuHub::TargetNearM - 0.2f) { Jump = FMath::Max(Jump, FMath::Abs(Name->Y - LastY)); }
+					if (LastY >= 0.f) { Jump = FMath::Max(Jump, FMath::Abs(Name->Y - LastY)); }
 					LastY = Name->Y;
 					const float Half = BSMenuHub::BodyPxAtOneM / FMath::Max(Body.Depth, 1.f);
 					const bool bOver = Name->X < Body.Anchor.X + Half && Body.Anchor.X - Half < Name->X + Name->W;
-					if (Cover != nullptr && Body.bInFront && bOver && Name->Y > Cover->Y - 20.f) { ++Covering; }
+					// Le temps d'un fondu (6 et 9 m), les deux noms se croisent encore
+					const bool bSettled = Body.Distance < BSMenuHub::TargetNearM - 1.5f || Body.Distance > BSMenuHub::FarNameM + 1.5f;
+					if (Cover != nullptr && bSettled && Body.bInFront && bOver && Name->Y > Cover->Y - 20.f) { ++Covering; }
 				}
 			}
 			BS_EQ("nom du guide toujours là", Missing, 0);
 			BS_EQ("nom du guide jamais sur le mannequin", Covering, 0);
-			BS_TRUE("nom du guide sans saut", Jump < 60.f);
+			BS_TRUE("nom du guide sans saut", Jump < 30.f);
 		}
 	}
 	BS_EQ("rien devant la cible pendant l'atelier", BSMenuHub::NamesToShow(O.Labels, true).Num(), 0);

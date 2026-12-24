@@ -370,8 +370,21 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 	const FString KeyName = InteractKey;
 	const FBSMenuRect Panel = Workshop.IsOpen() ? WorkshopRect(C) : FBSMenuRect{};
 	TArray<FBSMenuRect> Placed;
-	const FBSMenuHubLabel* Body = nullptr;
-	FBSMenuRect BodyName;
+	const FBSMenuTextStyle Small = BSMenuDraw::Body(20.f, Ink);
+	const auto Framed = [&C](const FBSMenuHubLabel& L)
+	{
+		return L.bInFront && L.Anchor.X >= 0.f && L.Anchor.X <= C.Width() && L.Anchor.Y >= 0.f && L.Anchor.Y <= IBSMenuCanvas::Height;
+	};
+	const auto NameStyle = [](const FBSMenuHubLabel& L) { return BSMenuDraw::Strong(24.f, L.bInside ? Ink : Soft).Aligned(EBSMenuAlign::Left); };
+	const auto KeyRoom = [&C, &KeyName](const FBSMenuHubLabel& L) { return L.bInside ? BSMenuDraw::KeyWidth(C, KeyName) + 14.f : 0.f; };
+	const auto PlaceOf = [this, &C, &Small, &NameStyle, &KeyRoom](const FBSMenuHubLabel& L)
+	{
+		const float SubW = L.Sub.IsEmpty() ? 0.f : C.TextWidth(L.Sub, Small);
+		const float W = FMath::Max(KeyRoom(L) + C.TextWidth(L.Text, NameStyle(L)), SubW) + 36.f;
+		const float H = L.Sub.IsEmpty() ? 46.f : 76.f;
+		const FBSMenuPoint Mid = BSMenuHub::ClampCenter(L.Anchor, {W * 0.5f, H * 0.5f}, C.Width(), IBSMenuCanvas::Height, Catalog.StationMarginPx);
+		return FBSMenuRect{Mid.X - W * 0.5f, Mid.Y - H * 0.5f, W, H};
+	};
 	Crowded.Reset();
 	// Les noms voulus d'abord ; ceux qui s'effacent ensuite, sans prendre la place des autres
 	TArray<int32> Order = BSMenuHub::NamesToShow(Labels, Workshop.IsOpen());
@@ -379,6 +392,20 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 	for (int32 I = 0; I < Labels.Num(); ++I)
 	{
 		if (!Order.Contains(I)) { Order.Add(I); }
+	}
+	// Le mannequin compte tant que son nom se voit, même en train de s'effacer : les autres redescendent au même rythme
+	const FBSMenuHubLabel* Body = nullptr;
+	FBSMenuRect BodyName;
+	float BodySeen = 0.f;
+	for (int32 Rank = 0; Rank < Order.Num(); ++Rank)
+	{
+		const FBSMenuHubLabel& L = Labels[Order[Rank]];
+		if (L.bTarget && Framed(L))
+		{
+			Body = &L;
+			BodyName = PlaceOf(L);
+			BodySeen = Share(L, Rank < NumWanted);
+		}
 	}
 	for (int32 Rank = 0; Rank < Order.Num(); ++Rank)
 	{
@@ -390,28 +417,18 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 			continue;
 		}
 		// Station hors champ : pas de bout de nom coupé au bord
-		if (!L.bInFront || L.Anchor.X < 0.f || L.Anchor.X > C.Width() || L.Anchor.Y < 0.f || L.Anchor.Y > IBSMenuCanvas::Height)
+		if (!Framed(L))
 		{
 			continue;
 		}
-		const FBSMenuTextStyle Name = BSMenuDraw::Strong(24.f, L.bInside ? Ink : Soft).Aligned(EBSMenuAlign::Left);
-		const FBSMenuTextStyle Small = BSMenuDraw::Body(20.f, Ink);
-		const float KeyW = L.bInside ? BSMenuDraw::KeyWidth(C, KeyName) + 14.f : 0.f;
+		const FBSMenuTextStyle Name = NameStyle(L);
+		const float KeyW = KeyRoom(L);
 		const float NameW = C.TextWidth(L.Text, Name);
-		const float SubW = L.Sub.IsEmpty() ? 0.f : C.TextWidth(L.Sub, Small);
-		const float W = FMath::Max(KeyW + NameW, SubW) + 36.f;
-		const float H = L.Sub.IsEmpty() ? 46.f : 76.f;
-		FBSMenuPoint Mid = BSMenuHub::ClampCenter(L.Anchor, {W * 0.5f, H * 0.5f}, C.Width(), IBSMenuCanvas::Height, Catalog.StationMarginPx);
-		FBSMenuRect R{Mid.X - W * 0.5f, Mid.Y - H * 0.5f, W, H};
-		if (L.bTarget && bWanted)
+		FBSMenuRect R = PlaceOf(L);
+		const float W = R.W;
+		if (Body != nullptr && !L.bTarget && !L.bInside)
 		{
-			Body = &L;
-			BodyName = R;
-		}
-		else if (Body != nullptr && !L.bInside)
-		{
-			// Au même rythme que le nom du mannequin paraît
-			R.Y = FMath::Max(R.Y - BSMenuHub::LiftOverTarget(R, BodyName, *Body) * Share(*Body, true), Catalog.StationMarginPx);
+			R.Y = FMath::Max(R.Y - BSMenuHub::LiftOverTarget(R, BodyName, *Body) * BodySeen, Catalog.StationMarginPx);
 		}
 		if (BSMenuHub::LiftToClear(R, Placed, BSMenuHub::LabelGapPx) > 0.f || (Workshop.IsOpen() && R.Right() > Panel.X && R.Y < Panel.Bottom() && Panel.Y < R.Bottom()))
 		{
@@ -419,8 +436,9 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 			Crowded.Add(L.Text);
 			if (Presences.IsEmpty()) { continue; }
 		}
-		else if (bWanted)
+		else if (bWanted && (!L.bTarget || BodySeen >= 1.f))
 		{
+			// Le mannequin ne prend sa place qu'une fois paru : le nom qui monte par-dessus lui ne clignote pas
 			Placed.Add(R);
 		}
 		if (Seen <= 0.f)
