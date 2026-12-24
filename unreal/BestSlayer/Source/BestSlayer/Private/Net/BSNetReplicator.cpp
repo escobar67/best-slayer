@@ -349,16 +349,17 @@ void FBSNetReplicator::FlushFrames(uint32 Tick)
 	}
 }
 
-void FBSNetReplicator::SetStatus(const TArray<int32>& Values)
+void FBSNetReplicator::SetStatus(const TArray<int32>& Values, const FString& Special)
 {
-	bool bSame = Values.Num() == StatusValues.Num();
+	bool bSame = Values.Num() == StatusValues.Num() && Special == StatusSpecial;
 	for (int32 I = 0; bSame && I < Values.Num(); ++I)
 	{
 		bSame = Values[I] == StatusValues[I];
 	}
-	if (!bSame && Values.Num() == 8)
+	if (!bSame && Values.Num() == FBSNetStatus::ValueCount)
 	{
 		StatusValues = Values;
+		StatusSpecial = Special.Mid(0, BSNetEvents::TextMax);
 		bStatusDirty = true;
 	}
 }
@@ -456,7 +457,7 @@ FBSNetFrameOut FBSNetReplicator::Build(uint32 Tick, const TArray<FBSNetHeroState
 		DownsTick = Now;
 		Pending.Add(DownsEvent);
 	}
-	if (StatusValues.Num() == 8 && (bStatusDirty || Now - StatusTick >= StatusEvery))
+	if (StatusValues.Num() == FBSNetStatus::ValueCount && (bStatusDirty || Now - StatusTick >= StatusEvery))
 	{
 		bStatusDirty = false;
 		StatusTick = Now;
@@ -466,6 +467,7 @@ FBSNetFrameOut FBSNetReplicator::Build(uint32 Tick, const TArray<FBSNetHeroState
 		{
 			Status.Int(V);
 		}
+		Status.Text(StatusSpecial);
 		Pending.Add(Status);
 	}
 
@@ -526,7 +528,7 @@ FBSNetBatch FBSNetReplicator::FullImage(uint32 Tick) const
 	{
 		Out.Events.Add(E);
 	}
-	if (StatusValues.Num() == 8)
+	if (StatusValues.Num() == FBSNetStatus::ValueCount)
 	{
 		FBSNetEvent Status(EBSNetEvent::Status);
 		Status.Int(static_cast<int32>(Tick));
@@ -534,6 +536,7 @@ FBSNetBatch FBSNetReplicator::FullImage(uint32 Tick) const
 		{
 			Status.Int(V);
 		}
+		Status.Text(StatusSpecial);
 		Out.Events.Add(Status);
 	}
 	if (DownsEvent.Type == EBSNetEvent::Downs)

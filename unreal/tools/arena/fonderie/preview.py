@@ -434,6 +434,33 @@ def import_glb(path):
     return [o for o in bpy.data.objects if o not in before]
 
 
+# Le Fantassin du jeu (Tripo, épée, lames), exporté par la même commande que pour Unreal ; chr_fantassin_anim.glb est l'ancien modèle.
+HERO_GLB = os.path.expanduser("~/.cache/best-slayer/chr_fantassin_tripo_jeu.glb")
+HERO_CLIP = "ual__Sword_Idle"
+
+
+def hero_glb():
+    if not os.path.exists(HERO_GLB):
+        raise SystemExit("Fantassin du jeu absent. Après « godot --headless --path . --import » :\n"
+                         "  godot --headless --path . -s unreal/tools/export_fantassin_glb.gd -- " + HERO_GLB)
+    return HERO_GLB
+
+
+def pose(objects, clip):
+    """Fige l'armature sur la première image d'un clip du GLB (sinon : pose de repos, bras écartés)."""
+    action = next((x for x in bpy.data.actions if x.name.startswith(clip)), None)
+    rig = next((o for o in objects if o.type == "ARMATURE"), None)
+    if not action or not rig:
+        raise SystemExit("clip {} absent du modèle du héros".format(clip))
+    data = rig.animation_data_create()
+    for track in list(data.nla_tracks):
+        data.nla_tracks.remove(track)
+    data.action = action
+    if len(action.slots):
+        data.action_slot = action.slots[0]
+    bpy.context.scene.frame_set(int(action.frame_range[0]))
+
+
 def build_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
@@ -704,6 +731,8 @@ def actors(sc, hero, yaw, foes):
         got = [o for o in bpy.data.objects if o.get("figurant") == key]
         if not got:
             got = import_glb(path)
+            if key == "hero":
+                pose(got, HERO_CLIP)
             for o in got:
                 o["figurant"] = key
                 if o.type == "MESH":
@@ -724,7 +753,7 @@ def actors(sc, hero, yaw, foes):
         for o in roots:
             o.matrix_world = T @ o.matrix_world
     mod = os.path.join(REPO, "assets", "models")
-    put(os.path.join(mod, "characters", "chr_fantassin_anim.glb"), 1.75, hero, yaw, "hero")
+    put(hero_glb(), 1.86, hero, yaw, "hero")
     if foes:
         a = math.radians(yaw)
         f, r = (math.sin(a), -math.cos(a)), (math.cos(a), math.sin(a))

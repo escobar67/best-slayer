@@ -432,6 +432,7 @@ void FBSNetHeroSave::Write(FBSNetWriter& W) const
 	W.F32(SkillCd);
 	W.F32(GuardArmor);
 	W.I32(BreathKills);
+	W.F32(PlayedS);
 	BSNetCards::Write(W, Items);
 }
 
@@ -443,6 +444,7 @@ void FBSNetHeroSave::Read(FBSNetReader& R)
 	SkillCd = BSNetMessagesImpl::Positive(R);
 	GuardArmor = BSNetMessagesImpl::Positive(R);
 	BreathKills = FMath::Clamp(R.I32(), 0, 10000);
+	PlayedS = BSNetMessagesImpl::Positive(R);
 	BSNetCards::Read(R, Items);
 }
 
@@ -577,7 +579,7 @@ int32 FBSNetSlotState::Changed(const FBSNetSlotState& B) const
 	int32 Out = 0;
 	Out |= Xp != B.Xp || XpNeeded != B.XpNeeded || HeroLevel != B.HeroLevel ? static_cast<int32>(Level) : 0;
 	Out |= bEconomy != B.bEconomy || !BSNetMessagesImpl::SameList(Purse, B.Purse) ? static_cast<int32>(Wallet) : 0;
-	Out |= RerollsLeft != B.RerollsLeft ? static_cast<int32>(Rerolls) : 0;
+	Out |= RerollsLeft != B.RerollsLeft || BossRerolls != B.BossRerolls ? static_cast<int32>(Rerolls) : 0;
 	Out |= bForgeOpen != B.bForgeOpen || !BSNetMessagesImpl::SameForge(Forged, B.Forged) ? static_cast<int32>(Forge) : 0;
 	Out |= PactCount != B.PactCount ? static_cast<int32>(Pacts) : 0;
 	Out |= bMotion ? static_cast<int32>(Motion) : 0;
@@ -608,6 +610,7 @@ void FBSNetSlotState::Write(FBSNetWriter& W, int32 Groups) const
 	if ((Groups & Rerolls) != 0)
 	{
 		W.I32(RerollsLeft);
+		W.I32(BossRerolls);
 	}
 	if ((Groups & Forge) != 0)
 	{
@@ -661,6 +664,7 @@ void FBSNetSlotState::Read(FBSNetReader& R, int32& OutGroups)
 	if ((OutGroups & Rerolls) != 0)
 	{
 		Next.RerollsLeft = FMath::Max(R.I32(), 0);
+		Next.BossRerolls = FMath::Max(R.I32(), 0);
 	}
 	if ((OutGroups & Forge) != 0)
 	{
@@ -742,6 +746,7 @@ void FBSNetShop::Write(FBSNetWriter& W) const
 		W.Bool(Stock[I].bSold);
 		W.Text(Stock[I].Curse);
 		W.Text(Stock[I].Pitch);
+		W.U8(FMath::Clamp(Stock[I].Discount, 0, 100));
 	}
 }
 
@@ -755,7 +760,7 @@ bool FBSNetShop::operator==(const FBSNetShop& O) const
 	{
 		const FItem& A = Stock[I];
 		const FItem& B = O.Stock[I];
-		if (A.Card.Id != B.Card.Id || A.Price != B.Price || A.bSold != B.bSold || A.Curse != B.Curse || A.Pitch != B.Pitch)
+		if (A.Card.Id != B.Card.Id || A.Price != B.Price || A.bSold != B.bSold || A.Curse != B.Curse || A.Pitch != B.Pitch || A.Discount != B.Discount)
 		{
 			return false;
 		}
@@ -783,6 +788,7 @@ bool FBSNetShop::Read(FBSNetReader& R)
 		Item.bSold = R.Bool();
 		Item.Curse = R.Text(255);
 		Item.Pitch = R.Text(255);
+		Item.Discount = FMath::Min(R.U8(), 100);
 		Stock.Add(Item);
 	}
 	return R.Done();

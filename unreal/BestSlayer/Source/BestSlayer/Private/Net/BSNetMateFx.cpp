@@ -1,7 +1,9 @@
 #include "Net/BSNetMateFx.h"
 
 #include "Audio/BSAudioSubsystem.h"
+#include "Combat/BSFeedbackModels.h"
 #include "Combat/BSHeroCombatComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
@@ -11,6 +13,7 @@
 #include "Net/BSNetSpace.h"
 #include "Presentation/BSModelPresenter.h"
 #include "PvP/BSPvpFighterEcho.h"
+#include "TimerManager.h"
 #include "Vfx/BSVfxWorld.h"
 
 void BSNetMateFx::Follow(ACharacter& Ally, UBSMatchHeroRig& Rig, const FBSNetConfig& Rules)
@@ -28,7 +31,7 @@ void BSNetMateFx::KeepEars(ACharacter& Mine)
 	if (UBSAudioSubsystem* Audio = World ? World->GetSubsystem<UBSAudioSubsystem>() : nullptr) { Audio->FollowHero(&Mine); }
 }
 
-void BSNetMateFx::Landed(ACharacter& Hero, UBSMatchHeroRig& Rig, const FBSMatchHit& Hit)
+void BSNetMateFx::Landed(ACharacter& Hero, UBSMatchHeroRig& Rig, const FBSMatchHit& Hit, bool bHeavy)
 {
 	AActor* Target = Hit.Target.Get();
 	if (!Target || Hit.Damage <= 0) { return; }
@@ -44,6 +47,7 @@ void BSNetMateFx::Landed(ACharacter& Hero, UBSMatchHeroRig& Rig, const FBSMatchH
 		Packet.TagName = Hit.Tag;
 		Packet.bCrit = Hit.bCrit;
 		Packet.bArea = Hit.bArea;
+		Packet.bEmpowered = Hit.bEmpowered;
 		Packet.bPhysical = Hit.DamageType == TEXT("physique");
 		Packet.DamageType = Hit.DamageType;
 		Packet.Source = &Hero;
@@ -52,6 +56,7 @@ void BSNetMateFx::Landed(ACharacter& Hero, UBSMatchHeroRig& Rig, const FBSMatchH
 		Info.Target = Target;
 		Info.FinalDamage = Hit.Damage;
 		Info.bCrit = Hit.bCrit;
+		Info.bEmpowered = Hit.bEmpowered;
 		Info.Kind = static_cast<EBSHitKind>(static_cast<uint8>(Packet.Tag));
 		Info.Direction = Hit.Direction;
 		Info.bArea = Hit.bArea;
@@ -67,6 +72,7 @@ void BSNetMateFx::Landed(ACharacter& Hero, UBSMatchHeroRig& Rig, const FBSMatchH
 		Info.FinalDamage = Hit.Damage;
 		Info.bCrit = Hit.bCrit;
 		Info.bArea = Hit.bArea;
+		Info.bEmpowered = Hit.bEmpowered;
 		Info.Tag = Hit.Tag;
 		Info.DamageType = Hit.DamageType;
 		Info.Direction = Hit.Direction;
@@ -78,7 +84,7 @@ void BSNetMateFx::Landed(ACharacter& Hero, UBSMatchHeroRig& Rig, const FBSMatchH
 		return;
 	}
 	// Sens du coup, pour le recul du corps touché : ce que le kit de Sévère ou de Brèche dit d'ordinaire
-	if (UBSModelPresenter* Struck = Target->FindComponentByClass<UBSModelPresenter>()) { Struck->NotifyStruck(Hit.Direction, Hit.bCrit); }
+	if (UBSModelPresenter* Struck = Target->FindComponentByClass<UBSModelPresenter>()) { Struck->NotifyStruck(Hit.Direction, Hit.bCrit || Hit.bEmpowered, Hit.bArea, bHeavy ? FString(TEXT("finisher")) : FString()); }
 	Rig.Land(Hit);
 	if (UBSHeroItemsComponent* Items = Hit.bItem ? nullptr : Rig.GetItems()) { Items->HearHit(*Target, Hit.Tag.ToString(), Hit.Damage); }
 }
@@ -87,4 +93,15 @@ void BSNetMateFx::Hurt(ACharacter& Ally, const UBSMatchHeroRig& Rig)
 {
 	const UBSAudioSubsystem::FAside Low(&Ally, Rig.GetAsideDb());
 	UBSAudioSubsystem::Cue(&Ally, FString(TEXT("hero.hurt")), Ally.GetActorLocation(), Rig.HeroId.ToString());
+}
+
+void BSNetMateFx::HoldPose(ACharacter& Hero, float StopMs)
+{
+	USkeletalMeshComponent* Mesh = Hero.GetMesh();
+	UWorld* World = Hero.GetWorld();
+	if (!Mesh || !World || StopMs <= 0.f || !FBSHitstopModel::bAllowed) { return; }
+	// Par la vitesse, pas par la pause : l'arrêt sur coup du kit, plus court, rend la pause à sa fin et couperait la pose
+	Mesh->GlobalAnimRateScale = 0.f;
+	FTimerHandle Until;
+	World->GetTimerManager().SetTimer(Until, FTimerDelegate::CreateWeakLambda(Mesh, [Mesh]() { Mesh->GlobalAnimRateScale = 1.f; }), StopMs / 1000.f, false);
 }

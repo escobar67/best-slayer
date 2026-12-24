@@ -662,13 +662,15 @@ void FBSPvpForgeBand::DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, const 
 	const float RowH = BSPvpDraw::KeycapHeight(HelpPx) + 5.f;
 	const FBSMenuRect R{At.X, At.Y, PanelW, 2.f * RowH + 11.f};
 	BSPvpDraw::Plate(C, R, 8.f, Pal, 0.8f);
-	const float Half = (PanelW - 2.f * PadPx) * 0.5f;
+	const float Wide = PanelW - 2.f * PadPx;
+	const float First = Wide * 0.6f; // « MOLETTE, 1 2 3 » demande plus de place que les pages
 	for (int32 I = 0; I < Helps.Num(); ++I)
 	{
 		const float A = Helps[I].bBuy && (!Now || !Now->CanBuy()) ? 0.45f : 1.f;
-		const float X = R.X + PadPx + Half * static_cast<float>(I % 2);
+		const float X = R.X + PadPx + First * static_cast<float>(I % 2);
+		const float Room = I % 2 == 0 ? First : Wide - First;
 		const float Y = R.Y + 8.f + RowH * static_cast<float>(I / 2);
 		const float Kw = BSPvpDraw::Keycap(C, X, Y, Helps[I].Key, HelpPx, Pal, A);
-		C.Text(X + Kw + 8.f, Y + 2.f, BSPvpDraw::Fit(C, Tech, Helps[I].Words, HelpPx, Half - Kw - 12.f), Tech, HelpPx, Pal.Ink.WithA(A));
+		C.Text(X + Kw + 8.f, Y + 2.f, BSPvpDraw::Fit(C, Tech, Helps[I].Words, HelpPx, Room - Kw - 12.f), Tech, HelpPx, Pal.Ink.WithA(A));
 	}
 }

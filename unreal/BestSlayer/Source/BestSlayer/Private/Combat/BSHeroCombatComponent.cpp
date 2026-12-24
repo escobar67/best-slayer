@@ -721,7 +721,9 @@ FBSKitHitResult UBSHeroCombatComponent::ApplyMelee(const FCandidate& Target, con
 
 void UBSHeroCombatComponent::AnnounceHit(AActor* Target, const FBSHitPacket& Packet, int32 Final, bool bFirstEmpowered)
 {
-	OnHitLanded.Broadcast(Target, Packet, Final);
+	FBSHitPacket Told = Packet;
+	Told.bEmpowered = bFirstEmpowered;
+	OnHitLanded.Broadcast(Target, Told, Final);
 	FBSHitLandedInfo Info;
 	Info.Target = Target;
 	Info.FinalDamage = Final;

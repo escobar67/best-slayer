@@ -77,8 +77,8 @@ public:
 	void AddHit(const FBSNetHit& Hit);
 	/** Trame qu'un héros vient d'appliquer : les autres invités rejoueront ses gestes. */
 	void NoteFrame(int32 Slot, const FBSNetInputFrame& Frame);
-	/** État de la partie (huit valeurs de EBSNetEvent::Status, sans le tick), envoyé s'il change ou toutes les 30 trames. */
-	void SetStatus(const TArray<int32>& Values);
+	/** État de la partie (FBSNetStatus::Values, puis le nom de la vague spéciale), envoyé s'il change ou toutes les 30 trames. */
+	void SetStatus(const TArray<int32>& Values, const FString& Special);
 	/** Héros à terre et équipe : listes complètes, envoyées si elles changent. */
 	void SetDowns(const FBSNetEvent& Downs);
 	void SetTeam(const FBSNetEvent& Team);
@@ -140,6 +140,7 @@ private:
 	TArray<FSlotFrames> Frames;
 	TArray<int32> HeroSlots;
 	TArray<int32> StatusValues;
+	FString StatusSpecial;
 	int64 StatusTick = -1000;
 	bool bStatusDirty = false;
 	FBSNetEvent DownsEvent;

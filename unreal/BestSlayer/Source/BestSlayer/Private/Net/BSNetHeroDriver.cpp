@@ -632,6 +632,11 @@ bool FBSNetHeroDriver::Sweep(const FVector& From, const FVector& To, FHitResult&
 	const UCapsuleComponent* Capsule = Body->GetCapsuleComponent();
 	FCollisionQueryParams Params;
 	Params.AddIgnoredActor(Body);
+	// Ce que sa capsule traverse en vrai (œufs, cubes qu'il repousse) n'arrête pas non plus son rejeu
+	for (const TObjectPtr<AActor>& Passed : Capsule->MoveIgnoreActors)
+	{
+		if (Passed) { Params.AddIgnoredActor(Passed.Get()); }
+	}
 	// Le décor arrête le héros comme dans la partie ; les corps vivants non, ils ont bougé depuis
 	FCollisionResponseParams Response;
 	Response.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);

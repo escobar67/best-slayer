@@ -63,7 +63,7 @@ enum class EBSNetEvent : uint8
 enum class EBSNetKill : uint8 { Hit = 0, Fuse = 1, Fall = 2 };
 
 /** Geste d'un héros rejoué par les invités (présentation seulement). Attack à Special : numéros réservés, plus envoyés (trames de commandes). Item : rang sur deux chiffres puis objet, ou « * » puis effet. Pace : BSNetMotion::Pack. */
-enum class EBSNetHeroAct : uint8 { None = 0, Attack = 1, Dash = 2, Jump = 3, Skill = 4, Ultimate = 5, Special = 6, Transform = 7, Left = 8, Item = 9, Pace = 10, Breath = 11 };
+enum class EBSNetHeroAct : uint8 { None = 0, Attack = 1, Dash = 2, Jump = 3, Skill = 4, Ultimate = 5, Special = 6, Transform = 7, Left = 8, Item = 9, Pace = 10, Breath = 11, Overflow = 12 };
 
 /** Valeur d'un champ d'événement. Kind est la lettre du schéma (voir BSNetEvents::SchemaOf). */
 struct BESTSLAYER_API FBSNetValue
@@ -110,7 +110,7 @@ struct BESTSLAYER_API FBSNetEvent
 	FLinearColor ColorAt(int32 I) const { return Fields.IsValidIndex(I) ? Fields[I].C : FLinearColor(0.f, 0.f, 0.f, 0.f); }
 };
 
-/** État de la partie tel qu'il voyage (EBSNetEvent::Status) : ces huit valeurs, après le tick. */
+/** État de la partie tel qu'il voyage (EBSNetEvent::Status) : ces onze valeurs, après le tick, puis Special. */
 struct BESTSLAYER_API FBSNetStatus
 {
 	/** EBSMatchPhase. */
@@ -125,7 +125,19 @@ struct BESTSLAYER_API FBSNetStatus
 	/** Pause qui mène à un boss : le décompte l'annonce. */
 	bool bBossNext = false;
 	int32 Alive = 0;
+	/** Secondes avant la fin de la vague, arrondies au-dessus ; −1 : elle ne finit pas à l'horloge. */
+	int32 WaveLeft = -1;
+	/** Trajet du convoi escorté, en % ; −1 : aucun. */
+	int32 Escort = -1;
+	/** Quelqu'un est assez près : le convoi avance. */
+	bool bEscorted = false;
+	/** Nom de la vague spéciale en cours ; vide sinon. Voyage à part des valeurs. */
+	FString Special;
 
+	/** Horloge de la partie (s) : l'invité compte seul et s'y recale. */
+	int32 Clock = 0;
+
+	static constexpr int32 ValueCount = 11;
 	/** Valeurs à donner à FBSNetReplicator::SetStatus. */
 	TArray<int32> Values() const;
 	/** Faux si l'événement n'est pas un état de partie complet. */
@@ -135,7 +147,8 @@ struct BESTSLAYER_API FBSNetStatus
 /** Coup montré par les invités (12 octets sur le réseau). */
 struct BESTSLAYER_API FBSNetHit
 {
-	enum : int32 { Crit = 1, Area = 2, Soft = 4, HeroTeam = 8, TargetHero = 16 };
+	/** Empowered partage le bit de Soft : l'un sur un ennemi, l'autre sur un héros. Heavy voyage avec le type. */
+	enum : int32 { Crit = 1, Area = 2, Soft = 4, Empowered = 4, HeroTeam = 8, TargetHero = 16, Heavy = 32 };
 	static constexpr int32 Bytes = 12;
 
 	/** Référence de la cible : id > 0, ou −emplacement d'un héros. */
@@ -145,7 +158,7 @@ struct BESTSLAYER_API FBSNetHit
 	int32 DamageType = 0;
 	/** Geste, indice dans BSNetEvents::HitTags. */
 	int32 Tag = 0;
-	/** Drapeaux Crit, Area, Soft, HeroTeam. */
+	/** Drapeaux Crit, Area, Soft ou Empowered, HeroTeam, Heavy (geste lourd de feedback.json : le nom exact ne voyage pas). */
 	int32 Flags = 0;
 	/** Emplacement du héros qui frappe (0 : ennemi ou piège) : chacun ne voit que ses propres chiffres. */
 	int32 Attacker = 0;

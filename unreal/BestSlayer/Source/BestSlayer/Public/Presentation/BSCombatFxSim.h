@@ -206,10 +206,11 @@ struct BESTSLAYER_API FBSScreenBox
 	static FBSScreenBox Label(const FVector2D& Center, float SizePx, int32 Letters);
 };
 
-/** Placement des chiffres (`number_layout.gd`) : première place libre d'une liste fixe, sinon la moins recouverte. */
+/** Placement des chiffres (`number_layout.gd`) : mêmes places, choisies au moindre recouvrement et du côté de sa cible (Neighbours : les autres). */
 namespace BSNumberLayout
 {
-	BESTSLAYER_API FVector2D Place(const FBSScreenBox& Label, const TArray<FBSScreenBox>& Occupied, float GapPx, float RisePx, float MaxUpPx, float MaxSidePx);
+	BESTSLAYER_API FVector2D Place(const FBSScreenBox& Label, const TArray<FBSScreenBox>& Occupied, float GapPx, float RisePx, float MaxUpPx, float MaxSidePx,
+		const TArray<FVector2D>& Neighbours = TArray<FVector2D>());
 }
 
 /** Vue d'un chiffre à l'écran, fournie par le moteur (px pour 1080 px de haut). */
