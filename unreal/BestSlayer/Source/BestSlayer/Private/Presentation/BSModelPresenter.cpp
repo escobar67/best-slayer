@@ -13,6 +13,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
+#include "Enemies/Elites/BSEliteComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
@@ -213,7 +214,7 @@ void UBSModelPresenter::SetBodyLift(float LiftCm)
 	const ACharacter* Character = Cast<ACharacter>(GetOwner());
 	if (USkeletalMeshComponent* SkMesh = Character ? Character->GetMesh() : nullptr)
 	{
-		SkMesh->SetRelativeLocation(MeshBaseLocation + FVector(0.f, 0.f, LiftCm));
+		SkMesh->SetRelativeLocation(MeshBaseLocation + CorpseOffsetCm + FVector(0.f, 0.f, LiftCm));
 	}
 }
 
@@ -618,7 +619,8 @@ void UBSModelPresenter::TickCorpse(ABSEnemyBase* Enemy, float Dt)
 		{
 			return;
 		}
-		const float Fall = ClipLength(TEXT("death"));
+		// Chute réelle : allure propre du clip et geste ralenti de l'agonie (enemy_animator.gd > _die)
+		const float Fall = bCorpseStaged ? ClipLength(TEXT("death")) / FMath::Max(DeathRate, 0.05f) + CorpseStage.ExtraFallS() : ClipLength(TEXT("death"));
 		CorpseSkin.Measure(*Body);
 		CorpseStart = Look.StartAt(Fall);
 		CorpseEnd = Look.EndAt(Fall);
@@ -845,6 +847,13 @@ bool UBSModelPresenter::CreateAnimators()
 		{
 			EnemyAnimator = MakeUnique<FBSEnemyAnimator>(Config, static_cast<int64>(Enemy->GetUniqueID()), Enemy->GetHealth());
 			EnemyAnimator->OnSpawn();
+			BodyCfg = Config.Body;
+			bBodyFx = true;
+			BodyId = static_cast<int64>(Enemy->GetUniqueID());
+			DeathRate = BSCrowdVariety::RateMult(Config.Variety, BodyId, FString("death"));
+			// Les Élites sont des classes à part : leur composant existe dès l'apparition (promu à son BeginPlay)
+			bEliteBody = Enemy->FindComponentByClass<UBSEliteComponent>() != nullptr;
+			ApplyLook(Enemy);
 			PhaseQueue.Add(static_cast<int32>(Enemy->GetPhase()));
 			Enemy->OnPhaseChanged.AddDynamic(this, &UBSModelPresenter::HandleEnemyPhase);
 		}
@@ -1065,7 +1074,8 @@ void UBSModelPresenter::HandleHitLanded(const FBSHitLandedInfo& HitInfo)
 {
 	if (UBSModelPresenter* Struck = HitInfo.Target ? HitInfo.Target->FindComponentByClass<UBSModelPresenter>() : nullptr)
 	{
-		Struck->NotifyStruck(HitInfo.Direction, HitInfo.bCrit || HitInfo.bEmpowered);
+		Struck->NotifyStruck(HitInfo.Direction, HitInfo.bCrit || HitInfo.bEmpowered, HitInfo.bArea,
+			BSHeroTags::Name(static_cast<EBSHitTag>(HitInfo.Kind)));
 	}
 }
 
@@ -1083,10 +1093,71 @@ void UBSModelPresenter::NotifyDealtHit()
 	}
 }
 
-void UBSModelPresenter::NotifyStruck(const FVector& PushWorld, bool bHeavy)
+void UBSModelPresenter::NotifyStruck(const FVector& PushWorld, bool bHeavy, bool bArea, const FString& Tag)
 {
 	StruckPushWorld = PushWorld;
-	bStruckHeavy = bHeavy;
+	bStruckHeavy = bHeavy; // enemy_base.gd > last_hit_heavy (la mort) : crit ou renforcé seulement
+	const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(GetOwner());
+	if (!bBodyFx || !Enemy || Enemy->IsDead())
+	{
+		return;
+	}
+	// feedback_service.gd > _hit_react et _hit_recoil : le modèle seul bascule et recule dans le sens du coup
+	const FVector Local(FVector::DotProduct(PushWorld, Enemy->GetActorRightVector()), 0.0,
+		-FVector::DotProduct(PushWorld, Enemy->GetActorForwardVector()));
+	HitBody.Kick(BodyCfg.Hit, Local, BodyCfg.Hit.IsHeavy(bHeavy, Tag), bArea, bEliteBody || Enemy->IsElite());
+}
+
+void UBSModelPresenter::ApplyLook(ABSEnemyBase* Enemy)
+{
+	if (bEliteBody)
+	{
+		return; // l'Élite garde la matière de son type : il se signale par sa taille et son liseré
+	}
+	const FBSEnemyLook Look = BSEnemyBodyFx::Look(BodyCfg.Looks, BodyId);
+	USkeletalMeshComponent* SkMesh = Enemy ? Enemy->GetMesh() : nullptr;
+	if (Look.IsNeutral() || !SkMesh)
+	{
+		return;
+	}
+	// Carrure et taille du modèle seul, pieds au sol (Godot : x et z larges, y haut ; Unreal : Z haut)
+	SkMesh->SetRelativeScale3D(SkMesh->GetRelativeScale3D() * FVector(Look.Scale.X, Look.Scale.Z, Look.Scale.Y));
+	const FLinearColor Tint = Look.LinearTint();
+	if (Tint.Equals(FLinearColor::White, 1e-4f) && FMath::IsNearlyZero(Look.RoughnessAdd))
+	{
+		return;
+	}
+	for (int32 Slot = 0; Slot < SkMesh->GetNumMaterials(); ++Slot)
+	{
+		if (!SkMesh->GetMaterial(Slot))
+		{
+			continue;
+		}
+		if (UMaterialInstanceDynamic* Mid = SkMesh->CreateDynamicMaterialInstance(Slot))
+		{
+			// Multiplie la teinte du modèle (painted_look) : couleurs de rôle des effets et télégraphes inchangées
+			const FLinearColor Base = Mid->K2_GetVectorParameterValue(TEXT("Tint"));
+			Mid->SetVectorParameterValue(TEXT("Tint"), FLinearColor(Base.R * Tint.R, Base.G * Tint.G, Base.B * Tint.B, Base.A));
+			Mid->SetScalarParameterValue(TEXT("RoughnessAdd"), Look.RoughnessAdd);
+		}
+	}
+}
+
+void UBSModelPresenter::StageCorpse(ABSEnemyBase* Enemy)
+{
+	bCorpseStaged = true;
+	CorpseClock = 0.f;
+	// Bascule et recul du dernier coup : repris puis fondus (Godot les coupe net, un saut visible en combo)
+	const FVector2D Lean = HitBody.GetLean();
+	CorpseFromPitch = (EnemyAnimator ? EnemyAnimator->GetPose().Pitch : 0.f) + static_cast<float>(Lean.X);
+	CorpseFromRoll = static_cast<float>(Lean.Y);
+	CorpseFromOff = HitBody.GetOffset() / FMath::Max(static_cast<double>(Enemy->GetActorScale3D().Z), 0.01);
+	HitBody = FBSHitBody();
+	// Repère Godot à plat : x = droite de l'arène Unreal (Y), z = arrière (−X)
+	const FVector Fwd = Enemy->GetActorForwardVector();
+	const FVector2D Push(StruckPushWorld.Y, -StruckPushWorld.X);
+	const FVector2D Facing(Fwd.Y, -Fwd.X);
+	CorpseStage = FBSCorpseStage::Make(BodyCfg.Death, BodyId, Push, Facing, bStruckHeavy, static_cast<float>(Enemy->GetActorScale3D().Z));
 }
 
 void UBSModelPresenter::TickHeroAnimator(ABSHeroCharacter* Hero, float Dt)
@@ -1236,14 +1307,58 @@ void UBSModelPresenter::TickEnemyAnimator(ABSEnemyBase* Enemy, float Dt)
 
 	// Pose ajoutée au modèle (repère Godot du modèle, rad et m) → repère du maillage d'Unreal (degrés, cm), pivot aux pieds
 	const ACharacter* Character = Cast<ACharacter>(GetOwner());
-	if (USkeletalMeshComponent* SkMesh = Character ? Character->GetMesh() : nullptr)
+	USkeletalMeshComponent* SkMesh = Character ? Character->GetMesh() : nullptr;
+	if (!SkMesh)
 	{
-		const FBSEnemyPose& Pose = EnemyAnimator->GetPose();
-		const FRotator Added(FMath::RadiansToDegrees(Pose.Pitch), -FMath::RadiansToDegrees(Pose.Yaw), -FMath::RadiansToDegrees(Pose.Roll));
-		const FVector Offset(-Pose.Offset.Z * 100.0, Pose.Offset.X * 100.0, Pose.Offset.Y * 100.0);
-		const FQuat Rotation = Added.Quaternion() * MeshBaseRotation.Quaternion();
-		SkMesh->SetRelativeLocationAndRotation(MeshBaseLocation + Offset, Rotation);
+		return;
 	}
+	const FBSEnemyPose& Pose = EnemyAnimator->GetPose();
+	float Pitch = Pose.Pitch;
+	float Yaw = Pose.Yaw;
+	float Roll = Pose.Roll;
+	FVector Off = Pose.Offset;
+	CorpseOffsetCm = FVector::ZeroVector;
+	const bool bCorpse = Phase == BSClipRules::EnemyDead && bBodyFx
+		&& FBSEnemyAnimator::LeavesCorpse(Enemy->EnemyId.ToString(), EnemyAnimator->GetLastLivePhase());
+	if (bCorpse)
+	{
+		// enemy_animator.gd > _stage_death : face au coup, glissade, bascule, soulèvement ou agonie
+		if (!bCorpseStaged)
+		{
+			StageCorpse(Enemy);
+		}
+		const FBSCorpseFrame F = CorpseStage.At(CorpseClock);
+		const bool bWasHolding = CorpseStage.At(FMath::Max(CorpseClock - Dt, 0.f)).ClipRate < 1.f;
+		CorpseClock += Dt;
+		// Ajout Unreal : la dépouille tourne vers le coup en TurnInS au lieu d'y sauter (jusqu'à 180°)
+		const float TurnK = BodyCfg.Death.TurnInS > 0.f ? BSEnemyBodyFx::CubicOut(FMath::Clamp(CorpseClock / BodyCfg.Death.TurnInS, 0.f, 1.f)) : 1.f;
+		const float SettleK = BodyCfg.Death.SettleS > 0.f ? 1.f - FMath::Clamp(CorpseClock / BodyCfg.Death.SettleS, 0.f, 1.f) : 0.f;
+		Yaw += F.Yaw * TurnK;
+		Pitch = FMath::Lerp(CorpseFromPitch, CorpseStage.GetTip(), F.TipK);
+		Roll += CorpseFromRoll * SettleK;
+		Off += FVector(F.Shake.X, 0.0, F.Shake.Y) + CorpseFromOff * SettleK;
+		// Glissade et soulèvement (monde) dans le repère de l'acteur, sans son échelle (le maillage la porte déjà)
+		const FVector SlideWorld(-F.Slide.Y * 100.0, F.Slide.X * 100.0, F.Lift * 100.0);
+		const FVector Scale = Enemy->GetActorScale3D();
+		CorpseOffsetCm = Enemy->GetActorRotation().UnrotateVector(SlideWorld) / FVector(FMath::Max(Scale.X, 0.01), FMath::Max(Scale.Y, 0.01), FMath::Max(Scale.Z, 0.01));
+		if (UBSClipAnimInstance* DeathClip = Anim(); DeathClip && (F.ClipRate < 1.f || bWasHolding))
+		{
+			DeathClip->SetRate(DeathRate * F.ClipRate); // agonie : geste ralenti, puis la chute reprend à son allure
+		}
+	}
+	else if (bBodyFx && Phase != BSClipRules::EnemyDead)
+	{
+		HitBody.Tick(Dt);
+		const FVector2D Lean = HitBody.GetLean();
+		Pitch += static_cast<float>(Lean.X);
+		Roll += static_cast<float>(Lean.Y);
+		// Recul en mètres du monde (Godot : global_basis.inverse()) : l'échelle de l'Élite ne doit pas le grandir
+		Off += HitBody.GetOffset() / FMath::Max(static_cast<double>(Enemy->GetActorScale3D().Z), 0.01);
+	}
+	const FRotator Added(FMath::RadiansToDegrees(Pitch), -FMath::RadiansToDegrees(Yaw), -FMath::RadiansToDegrees(Roll));
+	const FVector Offset(-Off.Z * 100.0, Off.X * 100.0, Off.Y * 100.0);
+	const FQuat Rotation = Added.Quaternion() * MeshBaseRotation.Quaternion();
+	SkMesh->SetRelativeLocationAndRotation(MeshBaseLocation + CorpseOffsetCm + Offset, Rotation);
 }
 
 void UBSModelPresenter::TickBossAnimator(ABSBossBase* Boss, float Dt)

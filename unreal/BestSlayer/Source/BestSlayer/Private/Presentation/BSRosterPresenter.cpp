@@ -298,17 +298,17 @@ void UBSRosterPresenter::HandleBrecheHurt(const FBSBrecheHurtInfo& HurtInfo)
 	}
 }
 
-void UBSRosterPresenter::Struck(AActor* Target, const FVector& Direction, bool bHeavy) const
+void UBSRosterPresenter::Struck(AActor* Target, const FVector& Direction, bool bHeavy, bool bArea, FName Tag) const
 {
 	if (UBSModelPresenter* Other = Target ? Target->FindComponentByClass<UBSModelPresenter>() : nullptr)
 	{
-		Other->NotifyStruck(Direction, bHeavy);
+		Other->NotifyStruck(Direction, bHeavy, bArea, Tag.IsNone() ? FString() : Tag.ToString());
 	}
 }
 
-void UBSRosterPresenter::HandleSevereHit(const FBSRosterHitInfo& HitInfo) { Struck(HitInfo.Target, HitInfo.Direction, HitInfo.bCrit); }
-void UBSRosterPresenter::HandleDemain9Hit(const FBSDemain9HitInfo& HitInfo) { Struck(HitInfo.Target, HitInfo.Direction, HitInfo.bCrit); }
-void UBSRosterPresenter::HandleBrecheHit(const FBSBrecheHitInfo& HitInfo) { Struck(HitInfo.Target, HitInfo.Direction, HitInfo.bCrit || HitInfo.bEmpowered); }
+void UBSRosterPresenter::HandleSevereHit(const FBSRosterHitInfo& HitInfo) { Struck(HitInfo.Target, HitInfo.Direction, HitInfo.bCrit, HitInfo.bArea, HitInfo.Tag); }
+void UBSRosterPresenter::HandleDemain9Hit(const FBSDemain9HitInfo& HitInfo) { Struck(HitInfo.Target, HitInfo.Direction, HitInfo.bCrit || HitInfo.bEmpowered, HitInfo.bArea, HitInfo.Tag); }
+void UBSRosterPresenter::HandleBrecheHit(const FBSBrecheHitInfo& HitInfo) { Struck(HitInfo.Target, HitInfo.Direction, HitInfo.bCrit || HitInfo.bEmpowered, HitInfo.bArea, HitInfo.Tag); }
 
 // --- Une image --------------------------------------------------------------------------------------------------------
 

@@ -5357,3 +5357,9 @@
 - PR 518 fusionnée : sons propres de la Mère-Crachat, du Soigneur et du Volant ; le renvoi d'une orbe est joué par l'orbe elle-même (`ABSEnemyProjectile::ReceiveHeroHit`), plus par les héros.
 - S33 : l'accueil partage le monde de la partie ; l'ambiance et la réverbération de l'arène attendent que la partie commence (`FBSAudioRules::ArenaSounds`, `UBSAudioSubsystem::SoundArena`).
 - ATTEND LE PC : relancer `import_audio.py` ; à l'accueil, seule la musique du menu ; au départ de la partie, la Fonderie monte en fondu.
+
+## 2026-12-24 — Unreal : corps des ennemis comme dans Godot (R69, R70, R71)
+- `Animation/BSEnemyBodyFx` (logique pure) : bascule et recul au coup (`hit_react`, `hit_common > recoil`, lourd = crit, renforcé ou `impact > heavy_tags`), quatre morts tirées par l'identifiant (`crowd_variety > death`, `death_styles`), trois variantes par type et ±5 % de taille (`looks`), sauf Élites. Lu par `BSAnimationData > AnimReadBody`, branché dans `BSModelPresenter` (modèle seul, capsule immobile).
+- Ajouts Unreal : la dépouille tourne vers le coup en 0,1 s (`death > turn_in_s`) et la bascule en cours fond en 0,12 s (`settle_s`), au lieu de sauter.
+- Tests : `bash unreal/tools/cloud-tests/run.sh corps` (golden écrit par le vrai Godot 4.7.2 via `modules/corps.golden.gd`). Planches Blender : `unreal/tools/body-preview/preview.sh`, images dans `production/qa/evidence/unreal-corps-ennemis-2026-12-24/`.
+- ATTEND LE PC : relancer `setup_materials.py` (nouveau paramètre `RoughnessAdd` des maîtres, sinon la rugosité des variantes est sans effet) ; capture en jeu d'un coup léger, d'un finisher, des quatre morts et d'une vague mêlée vues de la caméra d'épaule.
