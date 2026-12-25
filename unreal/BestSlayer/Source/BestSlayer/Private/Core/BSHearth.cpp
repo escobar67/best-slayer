@@ -295,6 +295,7 @@ namespace BSHearthDetail
 			Out.push_back("victoire");
 			return Out;
 		}
+		if (L["secours"].AsBool()) { Out.insert(Out.begin(), "secours"); }
 		if (Whole(Hearth["serie_tueur"]) >= 2) { Out.push_back("meme"); }
 		// Un sujet sur deux parties : la même mort ne monopolise pas la parole
 		const bool bTurn = Whole(Hearth["parties"]) % 2 == 0;
@@ -528,7 +529,17 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 		Give(Hearth, "", "boss", std::min(static_cast<int32>(Bosses.size()), Whole(Cfg["max_boss"], 3)) * Whole(Cfg["braises_par_boss"], 1), Cfg, Out);
 		Give(Hearth, "", "record", bRecord ? 1 : 0, Cfg, Out);
 	}
-	Kindle(Hearth, Cfg, Whole(Cfg["paliers_par_partie"], 99), Out);
+	// La carte de survie tendue après trois chutes de suite : celui qui n'a jamais gagné ne l'attend pas à la Couronne
+	const FBSSaveValue& Relief = Cfg["secours"];
+	for (int32 I = 0; !bWon && I < Relief.Num(); ++I)
+	{
+		const FBSHearthPiece Gift = PieceAt(Relief, I, Relief.At(I)["genre"].AsText());
+		if (Whole(Hearth["defaites"]) < Whole(Relief.At(I)["defaites"], 3) || Hearth["ouvert"].ContainsText(Gift.Id())) { continue; }
+		Open(Hearth, Gift);
+		Out.Lit.push_back(Gift);
+		Last.Set("secours", true);
+	}
+	Kindle(Hearth, Cfg, std::max(Whole(Cfg["paliers_par_partie"], 99) - static_cast<int32>(Out.Lit.size()), 0), Out);
 	if (Out.Embers.empty())
 	{
 		Out.WavesShort = 1;

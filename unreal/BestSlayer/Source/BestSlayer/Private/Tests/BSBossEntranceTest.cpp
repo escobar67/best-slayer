@@ -106,6 +106,7 @@ BS_TEST(FBSBossEntranceSurvivorsTest, "BestSlayer.Boss.Entrance.Survivors")
 			}
 		}
 	}
+	BS_PASS;
 }
 
 BS_TEST(FBSBossEntranceShortTest, "BestSlayer.Boss.Entrance.Short")
@@ -128,6 +129,7 @@ BS_TEST(FBSBossEntranceShortTest, "BestSlayer.Boss.Entrance.Short")
 	}
 	const FEntry Broken = Play(After, TEXT("contremaitre"), true, true);
 	BS_TRUE("porte déjà tombée : même durée, carte à temps", Broken.RevealS <= Broken.IntroS - 0.4f && Broken.Bursts == 0);
+	BS_PASS;
 }
 
 BS_TEST(FBSBossEntranceViewTest, "BestSlayer.Boss.Entrance.View")
@@ -150,6 +152,7 @@ BS_TEST(FBSBossEntranceViewTest, "BestSlayer.Boss.Entrance.View")
 	BS_TRUE("un stick usé ou une main qui tremble ne la coupe pas", Free(New, 3.f, 8.f) < 0.f);
 	BS_TRUE("un lent mouvement voulu la rend aussi", Free(New, 12.f, 3.f) >= 0.f);
 	BS_TRUE("la vue revient un instant avant le premier coup possible", New.NumberOr(TEXT("boss_focus.give_back_s"), 0.f) >= 0.3f);
+	BS_PASS;
 }
 
 BS_TEST(FBSBossEntranceTeamTest, "BestSlayer.Boss.Entrance.Team")
@@ -199,4 +202,5 @@ BS_TEST(FBSBossEntranceTeamTest, "BestSlayer.Boss.Entrance.Team")
 	BS_TRUE("se débrancher en boucle ne sert à rien", 1.f - Health / Max <= 24.f * 100.f / (1000.f * Mult(4)));
 	FBSBossStagger Gauge;
 	BS_TRUE("le seuil suit aussi", FBSBossStagger::ThresholdFor(100.f, New.NumberOr(TEXT("coop.stagger_per_extra_hero"), 1.f), 4) > FBSBossStagger::ThresholdFor(100.f, 1.f, 1));
+	BS_PASS;
 }

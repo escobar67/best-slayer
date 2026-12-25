@@ -22,6 +22,7 @@ Private/Match/BSMatchRules.cpp
 Private/Match/BSMatchState.cpp
 Private/Match/BSMatchEvents.cpp
 Private/Match/BSMatchRun.cpp
+Private/Match/BSMatchTwist.cpp
 Private/Tests/BSBossPartieTest.cpp
 Private/Core/BSSaveJson.cpp
 Private/Core/BSRunSave.cpp
