@@ -1,0 +1,29 @@
+name: Contrôle du son (Unreal)
+
+# Rejoue les règles de mixage sur les vraies données : fichiers et niveaux (check_sounds.py), puis combat simulé à 30 ennemis
+# et un boss (check_melee_mix.py). Aucun moteur requis, environ quatre minutes.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "unreal/BestSlayer/Audio/**"
+      - "unreal/BestSlayer/Data/audio_cues.json"
+      - "unreal/tools/check_sounds.py"
+      - "unreal/tools/check_melee_mix.py"
+      - "unreal/tools/derive_*"
+      - "assets/data/audio.json"
+      - ".github/workflows/son.yml"
+
+jobs:
+  son:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: false
+      - run: pip install numpy scipy soundfile
+      - run: python3 unreal/tools/check_sounds.py
+      - run: python3 unreal/tools/check_melee_mix.py --mesures

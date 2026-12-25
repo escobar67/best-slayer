@@ -1,0 +1,10 @@
+scène                              LUFS   /s     au premier plan          en retrait            boss   coup du héros  allers-retours/s   (masquées / nettes)
+30 ennemis                        -10.3  6.7    39% /   7% (801)                                           -0.0 dB   0.00
+30 ennemis + contremaitre         -10.0  7.1    51% /   4% (801)                       37% /   6% ( 49)    -0.0 dB   0.00
+30 ennemis + grand_recycleur      -10.0  7.1    48% /   3% (801)                       17% /  26% ( 46)    -0.0 dB   0.00
+30 ennemis + mere_crachat         -10.1  7.0    43% /   4% (801)                       38% /  22% ( 40)    -0.0 dB   0.00
+30 ennemis + astrarique           -10.2  7.0    42% /   6% (801)                       26% /  13% ( 39)    -0.0 dB   0.00
+contremaitre seul                 -13.7  0.4                                            0% /  76% ( 33)    -0.0 dB   0.00
+grand_recycleur seul              -13.5  0.4                                            0% / 100% ( 31)    -0.0 dB   0.00
+mere_crachat seul                 -14.3  0.3                                            0% /  85% ( 26)    -0.0 dB   0.00
+astrarique seul                   -15.1  0.3                                            0% /  92% ( 26)    -0.0 dB   0.00
