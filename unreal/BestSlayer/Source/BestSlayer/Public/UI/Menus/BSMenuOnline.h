@@ -189,6 +189,8 @@ private:
 	bool bLetters = false;
 	/** Pavé des 31 signes d'un code, page d'office de la manette. */
 	bool bCodePad = false;
+	/** Écrite au pavé de code : c'est un code, quelle que soit son allure. */
+	bool bSureCode = false;
 	/** Adresse publique montrée en clair, à la demande du joueur seulement. */
 	bool bReveal = false;
 	/** Message propre à l'écran (champ vide), avant celui du réseau. */
@@ -263,6 +265,10 @@ private:
 
 	/** Un code s'écrit en majuscules avec son tiret ; une adresse reste comme tapée. */
 	FString Written() const;
+	/** Clé de la faute, vide si l'adresse est utilisable. */
+	FString WrongAddress() const;
+	/** À masquer hors saisie : adresse publique, ou code qui en contient une, même mal recopié. */
+	bool IsSecret() const;
 	/** À la place de l'adresse, ou du code, d'un hôte sur Internet. */
 	FString Masked() const;
 	void BuildFound(TArray<FBSMenuItem>& Out) const;

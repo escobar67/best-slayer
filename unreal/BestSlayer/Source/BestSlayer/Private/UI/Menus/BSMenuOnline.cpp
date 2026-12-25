@@ -93,6 +93,7 @@ FString BSMenuOnline::NoticeText(const FBSMenuTexts& Texts, const FBSMenuOnlineN
 		{TEXT("fail.code_letters"), TEXT("Un code n'utilise ni 0, ni 1, ni I, L ou O. Relis-le avec ton ami.")},
 		{TEXT("fail.code_length"), TEXT("Un code a huit signes, comme K7MP-4R2X.")},
 		{TEXT("fail.code_silent"), TEXT("Personne ne répond à ce code. Ton ami a peut-être fermé son salon : son code change alors parfois. Par Internet, son écran doit dire « Port ouvert ».")},
+		{TEXT("fail.name_silent"), TEXT("Personne ne répond : nom de PC mal écrit, ou code mal recopié. Relis-le avec ton ami.")},
 		{TEXT("fail.found_full"), TEXT("Le salon de {name} est complet.")},
 		{TEXT("fail.found_playing"), TEXT("{name} a déjà lancé sa partie. Demande-lui de t'attendre à la prochaine.")},
 		{TEXT("fail.found_old_me"), TEXT("Ton jeu est plus ancien que celui de {name}. Mets-le à jour pour le rejoindre.")},
@@ -214,6 +215,7 @@ void FBSMenuOnline::SetView(const FBSMenuOnlineView& NewView)
 	if (!View.Address.IsEmpty() && !bTyping && !(View.Address == Old.Address))
 	{
 		Address = View.Address;
+		bSureCode = false;
 	}
 	if (!(bTyping && bNaming) && !View.Name.IsEmpty() && !(View.Name == Old.Name)) // vide : le réseau ne sait pas encore
 	{
@@ -441,7 +443,7 @@ void FBSMenuOnline::BuildDoor(TArray<FBSMenuItem>& Out) const
 	Host.Note = IsWaiting(TEXT("host")) ? TEXT("Ouverture du salon…") : TEXT("Tu choisis la partie, tes amis te rejoignent.");
 	Out.Add(Host);
 	const bool bTypingHere = bTyping && !bNaming;
-	const bool bSecret = !bTypingHere && BSMenuAddress::IsPublic(Address);
+	const bool bSecret = !bTypingHere && IsSecret();
 	const float ShowW = bSecret ? 148.f : 0.f;
 	FBSMenuItem Field = Make(TEXT("address"), FString(), EBSMenuItemKind::Field, {DoorX, FieldY, DoorW - ShowW, 56.f});
 	Field.Value = bSecret && !bReveal ? Masked() : Written();
@@ -460,13 +462,25 @@ void FBSMenuOnline::BuildDoor(TArray<FBSMenuItem>& Out) const
 FString FBSMenuOnline::Written() const
 {
 	// En train de s'écrire, un début de code prend déjà son tiret ; un nom de machine fini reste comme il est
-	const bool bCode = BSNetCode::IsMeant(Address) || (bTyping && Address.Len() < BSNetCode::Len && BSNetCode::IsPartial(Address));
+	const bool bCode = bSureCode || BSNetCode::IsMeant(Address) || (bTyping && Address.Len() < BSNetCode::Len && BSNetCode::IsPartial(Address));
 	return bCode ? BSNetCode::Pretty(Address) : Address;
+}
+
+FString FBSMenuOnline::WrongAddress() const
+{
+	if (!bSureCode) { return BSMenuAddress::Fault(Address); }
+	const BSNetCode::FRead Code = BSNetCode::Read(Address);
+	return Code.IsOk() ? FString() : FString(TEXT("fail.")) + Code.Error;
+}
+
+bool FBSMenuOnline::IsSecret() const
+{
+	return BSMenuAddress::IsPublic(Address) || (bSureCode && !BSNetCode::Read(Address).IsOk());
 }
 
 FString FBSMenuOnline::Masked() const
 {
-	const bool bCode = BSNetCode::IsMeant(Address);
+	const bool bCode = bSureCode || BSNetCode::IsMeant(Address) || BSNetCode::IsDoubtful(Address);
 	return BSMenuOnline::Shown({bCode ? FString() : Address, EBSMenuOnlineReach::Public, bCode ? Address : FString()}, false);
 }
 
@@ -869,6 +883,7 @@ void FBSMenuOnline::Typed(const FString& Text)
 	else if (const FString Clean = Text.Replace(TEXT(" "), TEXT("")); (Address + Clean).Len() <= BSMenuAddress::MaxLen)
 	{
 		Address = Address + Clean;
+		bSureCode = bKeypad && bCodePad;
 	}
 	Rebuild();
 	// Dernier signe d'un code juste au pavé : le bouton vient sous le pouce
@@ -897,6 +912,7 @@ void FBSMenuOnline::Pasted(const FString& Text)
 		return;
 	}
 	Address = Found;
+	bSureCode = false;
 	bReveal = false;
 	const FString Wrong = BSMenuAddress::Fault(Address);
 	if (!Wrong.IsEmpty()) { Say(*Wrong); }
@@ -925,6 +941,7 @@ bool FBSMenuOnline::OnInput(EBSMenuInput In)
 		{
 			FString& Line = Edited();
 			Line = Line.Mid(0, FMath::Max(Line.Len() - 1, 0));
+			bSureCode = bSureCode && !Address.IsEmpty();
 			Dismiss();
 			Rebuild();
 			return true;
@@ -969,12 +986,12 @@ bool FBSMenuOnline::OnInput(EBSMenuInput In)
 
 void FBSMenuOnline::Join()
 {
-	const FString Wrong = BSMenuAddress::Fault(Address);
+	const FString Wrong = WrongAddress();
 	if (!Wrong.IsEmpty())
 	{
 		// À corriger tout de suite, sauf un champ vide : il n'y a encore rien à relire
 		if (Address.IsEmpty()) { StopTyping(); }
-		else if (!bTyping && !BSMenuAddress::IsPublic(Address)) { Type(true); } // publique : elle ne se montre pas toute seule
+		else if (!bTyping && !IsSecret()) { Type(true); } // publique : elle ne se montre pas toute seule
 		Say(*Wrong);
 		Sound(EBSMenuSound::Refuse);
 		Rebuild();
@@ -1042,6 +1059,7 @@ void FBSMenuOnline::OnAccept(const FBSMenuItem& Item)
 	{
 		Sound(EBSMenuSound::Back);
 		Edited() = FString();
+		bSureCode = bSureCode && !Address.IsEmpty();
 		Dismiss();
 		Rebuild();
 	}
@@ -1055,6 +1073,7 @@ void FBSMenuOnline::OnAccept(const FBSMenuItem& Item)
 			const bool bWasCode = bCodePad;
 			bCodePad = bLetters;
 			bLetters = !bWasCode && !bLetters;
+			bSureCode = bCodePad && !Address.IsEmpty() && BSNetCode::IsPartial(Address);
 		}
 		Rebuild();
 	}
@@ -1341,7 +1360,7 @@ void FBSMenuOnline::PaintDoor(IBSMenuCanvas& C) const
 	if (Page.Find(TEXT("address")) == nullptr && !bNamePad)
 	{
 		// Pavé : l'adresse se relit en s'écrivant. Connexion en cours : une adresse publique reste masquée
-		const bool bClear = bTyping || !BSMenuAddress::IsPublic(Address);
+		const bool bClear = bTyping || !IsSecret();
 		Still({DoorX, FieldY, DoorW, 56.f}, bClear ? Written() : Masked(), DoorNote(), bTyping);
 	}
 	if (View.Stage == EBSMenuOnlineStage::Joining)

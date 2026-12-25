@@ -179,8 +179,16 @@ namespace BSNetCodeImpl
 	}
 }
 
+bool BSNetCode::IsDoubtful(const FString& Text)
+{
+	const bool bCut = Text.Len() == Len + 1 && (*Text)[Len / 2] == TEXT('-');
+	const FString Word = bCut ? Text.Mid(0, Len / 2) + Text.Mid(Len / 2 + 1, Len / 2) : Text;
+	return Word.Len() == Len && IsPartial(Word) && BSNetCodeImpl::LooksLikeName(Word) && !Read(Word).IsOk();
+}
+
 bool BSNetCode::IsMeant(const FString& Text)
 {
+	if (IsDoubtful(Text)) { return false; }
 	int32 Gaps = 0;
 	int32 At = -1;
 	bool bDigit = false;

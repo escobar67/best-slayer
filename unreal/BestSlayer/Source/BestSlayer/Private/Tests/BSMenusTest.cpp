@@ -1298,7 +1298,25 @@ BS_TEST(FBSMenusCodeTest, "BestSlayer.Menus.CodeEtSalonsVoisins")
 		BS_TRUE("pendant la connexion aussi", ShowsText(Guest, *Given) == !bSecret && ShowsText(Guest, TEXT("••••-••••")) == bSecret && PaintFlaws(Guest, bSecret ? "coop_connexion_masquee" : "coop_connexion_claire").IsEmpty());
 	}
 	BS_TRUE("code mal recopié : masqué", BSMenuAddress::IsPublic(TEXT("K7OP-4R2X")));
-	BS_TRUE("nom de machine de huit signes", BSMenuAddress::Fault(TEXT("gamespc2")).IsEmpty() && !BSMenuAddress::IsPublic(TEXT("gamespc2")));
+	for (const TCHAR* Both : {TEXT("gamespc2"), TEXT("nasb-maze")}) { BS_TRUE("nom de PC, ou code à un signe près : essayé, mais masqué", BSMenuAddress::Fault(Both).IsEmpty() && BSMenuAddress::IsPublic(Both)); }
+	{
+		// Un signe faux dans chaque code d'Internet, avec ou sans tiret : jamais en clair
+		int32 Tried = 0, Clear = 0;
+		const FString Signs = BSNetCode::Alphabet();
+		for (int32 I = 0; I < 3000; ++I)
+		{
+			const FString Good = BSNetCode::Make(FString(TEXT("82.")) + FString::FromInt(I * 7 % 256) + TEXT(".") + FString::FromInt(I * 31 % 256) + TEXT(".") + FString::FromInt(I % 254 + 1), 0).Replace(TEXT("-"), TEXT(""));
+			const int32 At = I % 8;
+			const FString Sign = Signs.Mid(I * 13 % Signs.Len(), 1);
+			if (Good.Mid(At, 1) == Sign) { continue; }
+			const FString Wrong = Good.Mid(0, At) + Sign + Good.Mid(At + 1, 7);
+			Tried += 1;
+			Clear += BSMenuAddress::IsPublic(Wrong.ToLower()) && BSMenuAddress::IsPublic(Wrong.Mid(0, 4) + TEXT("-") + Wrong.Mid(4, 4)) ? 0 : 1;
+		}
+		BS_TRUE("des milliers de codes faux", Tried > 2500);
+		BS_EQ("aucun affiché en clair", Clear, 0);
+		BS_TRUE("échec : les deux raisons sont dites", BSMenuOnline::NoticeText(Full().Texts, {TEXT("fail.name_silent"), {}, 1}).Contains(TEXT("ou code mal recopié")));
+	}
 
 	// Manette : huit appuis, puis Se connecter sous le pouce
 	FBSMenuOnline Pad(Full(), FBSMenuOnlineView());
@@ -1314,6 +1332,28 @@ BS_TEST(FBSMenusCodeTest, "BestSlayer.Menus.CodeEtSalonsVoisins")
 		Pad.Env.bPad = true;
 	}
 	BS_TRUE("code complet : le focus va à la connexion", Pad.GetPage().FocusId() == FString(TEXT("join")) && PaintFlaws(Pad, "coop_code_pave").IsEmpty());
+
+	// Au pavé de code, « nasbmaze » est un code faux : dit sur place, et masqué une fois la saisie fermée
+	FBSMenuOnline Slip(Full(), FBSMenuOnlineView());
+	Slip.Env.bPad = true;
+	Slip.Resize(1920.f);
+	Slip.Input(EBSMenuInput::Down);
+	Slip.Input(EBSMenuInput::Accept);
+	Wait(Slip, 0.6f);
+	const FString Nas = TEXT("NASBMAZE");
+	for (int32 I = 0; I < Nas.Len(); ++I)
+	{
+		const FBSMenuRect K = Slip.GetPage().Find(FString(TEXT("key:")) + Nas.Mid(I, 1))->Rect;
+		Slip.PointerDown({K.X + 4.f, K.Y + 4.f});
+		Slip.Env.bPad = true;
+	}
+	const FBSMenuRect Go = Slip.GetPage().Find(TEXT("join"))->Rect;
+	Slip.PointerDown({Go.X + 4.f, Go.Y + 4.f});
+	Slip.Env.bPad = true;
+	BS_TRUE("au pavé : toujours un code", ShowsText(Slip, TEXT("deux inversés")) && !Slip.HasEvent(TEXT("online.join")));
+	Slip.Input(EBSMenuInput::Back);
+	Wait(Slip, 0.6f);
+	BS_TRUE("et il se cache", ShowsText(Slip, TEXT("••••-••••")) && !ShowsText(Slip, TEXT("NASB")));
 
 	// Même réseau : rien à taper
 	FBSMenuOnlineView V;

@@ -207,6 +207,7 @@ bool BSMenuAddress::IsPublic(const FString& Address)
 {
 	using namespace BSMenuAddressDetail;
 	if (Address.IsEmpty()) { return false; }
+	if (BSNetCode::IsDoubtful(Address)) { return true; } // peut-être un code à un signe près : il en dirait trop
 	if (BSNetCode::IsMeant(Address))
 	{
 		// Un code contient l'adresse : c'est elle qu'on juge. Mal recopié, il en dit encore presque tout : masqué

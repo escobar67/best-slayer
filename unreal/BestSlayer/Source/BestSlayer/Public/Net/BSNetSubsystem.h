@@ -215,8 +215,6 @@ private:
 	int32 OpenPort = 0;
 	FBSNetPortOpener PortOpener;
 	FString JoinAddress;
-	/** L'invité a tapé un code : un hôte muet se dit autrement. */
-	bool bJoinByCode = false;
 	TUniquePtr<IBSNetSessionService> Finder;
 	/** Prise de la recherche, à part de celle de la partie ; nulle quand rien ne cherche. */
 	TUniquePtr<FBSNetUdpSocket> SearchSocket;

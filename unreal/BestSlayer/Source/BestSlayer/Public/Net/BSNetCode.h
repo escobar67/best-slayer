@@ -31,6 +31,9 @@ namespace BSNetCode
 	/** Le joueur veut écrire un code, même faux : ni point ni deux-points, et la coupe ou la longueur d'un code. Sans tiret, « gamespc2 » n'en est
 	 *  un que si son contrôle est bon : sinon c'est un nom de machine. */
 	BESTSLAYER_API bool IsMeant(const FString& Text);
+	/** Huit signes valides, un contrôle faux, et l'allure d'un nom de PC (« gamespc2 », « nasb-maze ») : nom, ou code mal recopié. Rien ne tranche :
+	 *  on l'essaie comme un nom, mais on le masque. */
+	BESTSLAYER_API bool IsDoubtful(const FString& Text);
 	/** Seulement des signes de l'alphabet : un code en train de s'écrire. */
 	BESTSLAYER_API bool IsPartial(const FString& Text);
 	/** Majuscules, tiret au milieu. */

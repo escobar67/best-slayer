@@ -243,10 +243,9 @@ FString UBSNetSubsystem::Join(const FString& Address, const FString& HeroId)
 	if (!Code.IsEmpty())
 	{
 		Drop();
-		return Fail(BSNetPlay::TextKey(Code, false));
+		return Fail(BSNetPlay::TextKey(BSNetPlay::WhySilent(Address, Code), false));
 	}
 	JoinAddress = Address;
-	bJoinByCode = Way.bByCode;
 	Tell(FString());
 	return FString();
 }
@@ -554,8 +553,7 @@ void UBSNetSubsystem::TakeNotices()
 		const bool bRefused = Notice.Kind == FBSNetNotice::EKind::Refused;
 		if (GuestSession.IsValid() && !Notice.Code.IsEmpty() && (bRefused || Notice.Kind == FBSNetNotice::EKind::Closed))
 		{
-			const bool bSilent = bJoinByCode && (Notice.Code == TEXT("connect_failed") || Notice.Code == TEXT("connect_timeout"));
-			Tell(BSNetPlay::TextKey(bSilent ? FString(TEXT("code_silent")) : Notice.Code, bRefused), ArgsOf(Notice)); // l'écran a une phrase pour un motif inconnu
+			Tell(BSNetPlay::TextKey(BSNetPlay::WhySilent(JoinAddress, Notice.Code), bRefused), ArgsOf(Notice)); // l'écran a une phrase pour un motif inconnu
 		}
 		if (Notice.Kind == FBSNetNotice::EKind::LaunchDropped) { Tell(TEXT("net.notice.launch_dropped")); } // lu dans le salon rouvert
 		UE_LOG(LogBestSlayer, Log, TEXT("Réseau : avis %d, joueur %d, « %s »"), static_cast<int32>(Notice.Kind), Notice.Slot, *Notice.Code);
