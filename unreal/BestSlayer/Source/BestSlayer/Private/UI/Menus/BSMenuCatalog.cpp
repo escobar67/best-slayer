@@ -430,6 +430,7 @@ namespace BSMenuCatalogDetail
 	/** Textes des cartes et des mutateurs, et épreuves du Banc d'épreuve dans l'ordre du fichier. */
 	void BuildHearth(const FBSMenuFiles& Files, FBSMenuCatalog& Out)
 	{
+		Out.CardFallback = BSCardArt::File(Files.CardArt, Files.CardArt.TextOr(TEXT("fallback"), TEXT("defaut")));
 		const int32 N = Files.Items.ArrayNum(TEXT("items"));
 		for (int32 I = 0; I < N; ++I)
 		{
@@ -513,6 +514,17 @@ FString FBSMenuCatalog::HearthArt(const FString& Kind, const FString& Target) co
 		if (Note.Id == Id) { return Note.Art; }
 	}
 	return FString();
+}
+
+TArray<FString> FBSMenuCatalog::TrialArt() const
+{
+	TArray<FString> Out;
+	for (const FBSMenuTrial& Trial : Trials)
+	{
+		const FString Art = HearthArt(TEXT("mutateur"), Trial.Id);
+		if (!Art.IsEmpty()) { if (!Out.Contains(Art)) { Out.Add(Art); } }
+	}
+	return Out;
 }
 
 int32 FBSMenuCatalog::RankFor(int32 Pm) const

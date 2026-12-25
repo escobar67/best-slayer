@@ -88,7 +88,6 @@ void UBSRunHudWidget::LoadData()
 	BSMenuDataLoader::LoadFiles(Files, Errors);
 	BSMenuCatalog::Build(Files, FBSMenuAvailability(), Catalog, Errors);
 	BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), CardArt, Errors);
-	FBSFlatJson Loot;
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("loot_items.json"), Loot, Errors)) { Forms.Load(Loot, Errors); }
 	FBSFlatJson Rules;
 	BSFlatJsonLoader::LoadDataFile(TEXT("progression.json"), Rules, Errors);
@@ -97,8 +96,7 @@ void UBSRunHudWidget::LoadData()
 	for (const FString& E : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("HUD de progression : %s"), *E); }
 	if (Textures)
 	{
-		// Cartes, fiche et tableau des joueurs s'ouvrent en plein combat : leurs images se lisent dès maintenant, hors du fil de jeu
-		Textures->LoadAhead(BSRunHudArt::AllEmblems(CardArt, &Loot));
+		// Le tableau des joueurs s'ouvre en plein combat : ses images se lisent dès maintenant, hors du fil de jeu
 		for (const TCHAR* Stone : {TEXT("pierre"), TEXT("fissures")}) { Textures->LoadAhead(FString(TEXT("../../unreal/BestSlayer/Data/forge/")) + Stone + TEXT(".png")); }
 		for (const auto& Known : Catalog.Heroes) { Textures->LoadAhead(Known.Art); }
 	}
@@ -187,6 +185,12 @@ const FBSRunHudStatBook& UBSRunHudWidget::BookOf(const FString& HeroId, const UB
 	if (Book.HeroId() != HeroId && Files.Heroes.IsValidIndex(At))
 	{
 		Book.Load(HeroId, Files.Heroes[At], Progress.GetData().Stats, Progress.GetData().Xp.PickupRadiusM, Catalog.Texts);
+		// Les cartes que ce héros peut recevoir ici, et rien d'autre, avant la première offre
+		if (Textures)
+		{
+			Textures->LoadAhead(BSRunHudArt::AllEmblems(CardArt, &Loot, BSRunHudArt::EFor::Run, HeroId));
+			for (const FBSRunHudMutator& Rule : BSRunHudFill::Active(Progress.GetRun()->Mutators(), CardArt)) { Textures->LoadAhead(Rule.Emblem); }
+		}
 	}
 	return Book;
 }
@@ -389,6 +393,7 @@ void UBSRunHudWidget::FillView(const ABSMatchDirector& D, const ABSMatchPlayerCo
 	{
 		return;
 	}
+	BookOf(Player->HeroId, Progress); // le héros connu, ses cartes se lisent avant la première offre
 	if (Player->Picked.Num() < SeenPicked) { Board.Restart(); } // nouvelle partie sur la même carte
 	if (Player->Picked.Num() != SeenPicked)
 	{

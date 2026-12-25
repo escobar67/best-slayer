@@ -313,6 +313,7 @@ void UBSMenuSubsystem::BindWorld()
 				Dummy->OnDummyHit.AddUObject(this, &UBSMenuSubsystem::HandleDummyHit);
 				Dummy->OnPractice.AddUObject(this, &UBSMenuSubsystem::HandlePractice);
 				Overlay = MakeShared<FBSMenuHubOverlay>(Catalog);
+				Textures->LoadAhead(Catalog.TrialArt()); // le Banc d'épreuve les montre toutes d'un coup
 				if (const UBSProfileSubsystem* Back = bFreshGain ? UBSProfileSubsystem::Get() : nullptr)
 				{
 					// La brique qui s'ouvre au retour de partie : ses images se lisent pendant le voile

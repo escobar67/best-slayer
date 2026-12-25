@@ -52,7 +52,7 @@ void ABSPvpHud::LoadCardTexts()
 	BSMenuDataLoader::LoadFiles(Files, Errors);
 	HeroSheets = Files.Heroes;
 	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Cartes du PvP : %s"), *Error); }
-	Images->LoadAhead(BSRunHudArt::AllEmblems(CardArt, &Loot)); // la première offre s'ouvre avec ses images
+	Images->LoadAhead(BSRunHudArt::AllEmblems(CardArt, &Loot, BSRunHudArt::EFor::Duel)); // la première offre s'ouvre avec ses images
 }
 
 bool ABSPvpHud::ReadOffer(int32 OfferId, FBSPvpBandOffer& Out)

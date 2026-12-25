@@ -4,9 +4,10 @@
 set -euo pipefail
 python3 -B "$BS_HERE/../check_embarque.py" --autotest
 python3 -B "$BS_HERE/../check_embarque.py"
-python3 -B - "$BS_REPO" "$BS_OUT/BSLivrableFixture.h" "$BS_HERE/.." <<'PY'
+python3 -B "$BS_HERE/tuned_data.py" "$BS_REPO" "$BS_OUT/reglages"
+python3 -B - "$BS_REPO" "$BS_OUT/BSLivrableFixture.h" "$BS_HERE/.." "$BS_OUT/reglages" <<'PY'
 import json, re, sys
-repo, dst, tools = sys.argv[1:4]
+repo, dst, tools, tuned = sys.argv[1:5]
 sys.path.insert(0, tools)
 import embarquer
 def flat(p, v, out):
@@ -39,6 +40,9 @@ with open(dst, "w", encoding="utf-8") as f:
     table(f, "Preload", load("unreal/BestSlayer/Data/prechargement.json"))
     table(f, "Machine", load("unreal/BestSlayer/Data/profils_machine.json"))
     table(f, "CardArt", load("assets/ui/cards/card_art.json"))
+    # Les mêmes tables, réglages d'Unreal posés
+    table(f, "OwnArt", json.load(open(f"{tuned}/ui/cards/card_art.json", encoding="utf-8")))
+    table(f, "Loot", json.load(open(f"{tuned}/loot_items.json", encoding="utf-8")))
     f.write("inline const char* const Arenas[] = {" + ", ".join(c(k) for k in load("assets/data/arena_maps.json")["maps"] if not k.startswith("_")) + "};\n")
     f.write("inline const FNamed HeroFolders[] = {\n")
     for k, m in heroes:

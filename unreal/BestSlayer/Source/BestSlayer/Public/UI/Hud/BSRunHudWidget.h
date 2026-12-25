@@ -66,6 +66,7 @@ private:
 	FBSFlatJson CardArt;
 	/** tutorial.json : gestes de l'aide des touches ; vide après les premières parties. */
 	FBSFlatJson Lessons;
+	FBSFlatJson Loot;
 	FBSTransformations Forms;
 	FBSRunHudStatBook Book;
 	FBSRunHudBoard Board;

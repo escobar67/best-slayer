@@ -78,7 +78,7 @@ float FBSMenuSlateCanvas::TextWidth(const FString& Text, const FBSMenuTextStyle&
 
 FBSMenuPoint FBSMenuSlateCanvas::ImageSize(const FString& Path) const
 {
-	const FSlateBrush* Brush = Textures != nullptr ? Textures->Find(Path) : nullptr;
+	const FSlateBrush* Brush = Textures != nullptr ? Textures->Drawn(Path, 1e9f) : nullptr;
 	return Brush != nullptr ? FBSMenuPoint{static_cast<float>(Brush->ImageSize.X), static_cast<float>(Brush->ImageSize.Y)} : FBSMenuPoint{};
 }
 
@@ -113,20 +113,14 @@ void FBSMenuSlateCanvas::DrawGradient(const FBSMenuRect& R, bool bAlongX, const 
 
 void FBSMenuSlateCanvas::DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint)
 {
-	const FSlateBrush* Brush = Textures != nullptr ? Textures->Find(Path) : nullptr;
+	// Image entière dessinée bien plus petite que sa source : on prend sa petite version, au grain propre
+	const float OnScreen = Uv.W >= 1.f ? FMath::Max(R.W, R.H) * S * Geo.GetAccumulatedLayoutTransform().GetScale() : 1e9f;
+	const FSlateBrush* Brush = Textures != nullptr ? Textures->Drawn(Path, OnScreen) : nullptr;
 	if (Brush == nullptr || !FSlateApplication::IsInitialized())
 	{
 		return;
 	}
-	// Image entière dessinée bien plus petite que sa source : on prend sa version réduite, au grain propre
-	const float OnScreen = FMath::Max(R.W, R.H) * S * Geo.GetAccumulatedLayoutTransform().GetScale();
-	const bool bSmall = Uv.W >= 1.f && OnScreen <= static_cast<float>(UBSMenuTextures::SmallPx) && static_cast<float>(Brush->ImageSize.X) > OnScreen * 2.5f;
-	if (bSmall)
-	{
-		Brush = Textures->FindSmall(Path);
-		if (Brush == nullptr) { return; }
-	}
-	Enter(bSmall ? Path + TEXT("@petit") : Path);
+	Enter(OnScreen <= static_cast<float>(UBSMenuTextures::SmallPx) ? Path + TEXT("@petit") : Path);
 	const FSlateResourceHandle Handle = FSlateApplication::Get().GetRenderer()->GetResourceHandle(*Brush);
 	FVector2f Start(0.f, 0.f);
 	FVector2f Span(1.f, 1.f);

@@ -8,6 +8,7 @@
 
 class FBSMenuHubOverlay;
 class UTexture2D;
+struct FImage;
 
 /** Images d'assets/ui lues une fois sur le disque et gardées tant que le monde vit. */
 UCLASS()
@@ -23,8 +24,10 @@ public:
 	void LoadAhead(const TArray<FString>& Paths);
 	/** Images encore attendues par LoadAhead. */
 	int32 AheadLeft() const { return OnTheWay.Num() + Ahead.Num(); }
-	/** Même image réduite à SmallPx : un emblème de 384 px dessiné à 44 px grésillerait, faute de mipmaps. */
+	/** Même image réduite à SmallPx : un emblème de 384 px dessiné à 44 px grésillerait, faute de mipmaps. Une carte peut avoir sa petite image peinte à part. */
 	const FSlateBrush* FindSmall(const FString& Path);
+	/** L'image à dessiner sur OnScreen pixels : l'entière ou la petite. nullptr aussi tant que LoadAhead la lit : elle n'est jamais décodée deux fois. */
+	const FSlateBrush* Drawn(const FString& Path, float OnScreen);
 	static constexpr int32 SmallPx = 112;
 	/** Images lues à la fois hors du fil de jeu : une liste entière n'arrive pas en une seule image d'écran. */
 	static constexpr int32 AheadAtOnce = 3;
@@ -36,7 +39,11 @@ private:
 	/** Demandées, pas encore commencées. */
 	TArray<FString> Ahead;
 	void PumpAhead();
+	/** Attendue par LoadAhead ; celle qu'on demande passe devant les autres. */
+	bool IsComing(const FString& Path);
 	const FSlateBrush* Keep(const FString& Name, UTexture2D* Texture, const FString& File);
+	/** Garde les deux tailles tirées d'une seule lecture. */
+	const FSlateBrush* KeepBoth(const FString& Path, const FString& File, const FImage& Big, const FImage* Small);
 };
 
 /** Répétition d'une direction tenue (croix, stick, flèches du clavier passent par la répétition du système). */
