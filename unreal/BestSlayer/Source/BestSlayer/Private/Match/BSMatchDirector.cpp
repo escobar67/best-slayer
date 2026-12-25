@@ -43,6 +43,7 @@
 #include "Presentation/BSBossStage.h"
 #include "Progression/BSProgressionSubsystem.h"
 #include "UI/Hud/BSMerchantStage.h"
+#include "UI/Hud/BSRunHudFill.h"
 #include "UI/Hud/BSRunHudStats.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 #include "UI/Menus/BSMenuTransit.h"
@@ -749,32 +750,19 @@ void ABSMatchDirector::PublishBuild()
 	const FBSRunProgression* P = Progress.IsValid() ? Progress->GetRun() : nullptr;
 	const FBSPlayerProgress* Player = P ? P->Player(MatchSlot) : nullptr;
 	UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>();
-	if (!Menus || !Player || (Player->Level == ShownLevel && Player->Picked.Num() == ShownCards))
+	if (!Menus || !Player)
+	{
+		return;
+	}
+	// Une fusion, un pacte ou une carte changée laisse parfois le même nombre d'objets : on compare la liste elle-même
+	const uint32 Sign = BSRunHudFill::SignOf(Player->Picked);
+	if (Player->Level == ShownLevel && Sign == ShownSign)
 	{
 		return;
 	}
 	ShownLevel = Player->Level;
-	ShownCards = Player->Picked.Num();
-	TArray<FBSMenuPicked> Cards;
-	for (const FBSItemDef& Item : Player->Picked)
-	{
-		if (FBSMenuPicked* Same = Cards.FindByPredicate([&Item](const FBSMenuPicked& C) { return C.Id == Item.Id; }))
-		{
-			++Same->Count;
-			continue;
-		}
-		FBSMenuPicked Card;
-		Card.Id = Item.Id;
-		Card.Name = Item.Name;
-		Card.Rarity = Item.Rarity;
-		Card.Description = Item.Description;
-		Card.Special = Item.Special;
-		Card.Kit = Item.Kit;
-		Card.bAugment = Item.IsKitItem();
-		Card.Emblem = BSRunHudArt::Emblem(CardArt, Item);
-		Cards.Add(Card);
-	}
-	Menus->SetBuild(ShownLevel, Cards);
+	ShownSign = Sign;
+	Menus->SetBuild(ShownLevel, BSRunHudFill::Cards(Player->Picked, CardArt));
 }
 
 void ABSMatchDirector::WatchBoss()
@@ -1294,7 +1282,7 @@ void ABSMatchDirector::HandleBossDied()
 		if (bQuietDeath)
 		{
 			Run->NoteBossKilled(Winner);
-			if (UBSProgressionSubsystem* Purse = Progress.Get()) { Purse->DropXp(CorpseAt, BossJson.IntOr(BossId + TEXT(".xp"), 0) * BossXpScale); }
+			if (UBSProgressionSubsystem* Purse = Progress.Get()) { Purse->DropForTwin(CorpseAt, BossJson.IntOr(BossId + TEXT(".xp"), 0) * BossXpScale, Run->GetFlow().GetWave()); }
 			if (Corpse.IsValid()) { Corpse->Destroy(); }
 			Corpse = Boss;
 			if (Bosses.Num() > 0) { Boss = Bosses[0]; }
@@ -1321,7 +1309,14 @@ void ABSMatchDirector::HandleBossPhase(int32 Phase)
 	if (IsRunning())
 	{
 		Run->NoteBossPhase();
-		if (Boss.IsValid()) { Run->CallGuard(BSWaveWorld::ToArena(Boss->GetActorLocation(), GetActorLocation()), true); }
+		// Double Boss : la garde sort près de celui qui change de phase, pas de celui que le joueur vient de frapper
+		for (int32 I = 0; I < Bosses.Num() && I < BossSeen.Num(); ++I)
+		{
+			const ABSBossBase* Up = Bosses[I].Get();
+			if (!Up || Up->IsDead() || Up->GetBossPhase() == BossSeen[I].Phase) { continue; }
+			BossSeen[I].Phase = Up->GetBossPhase();
+			Run->CallGuard(BSWaveWorld::ToArena(Up->GetActorLocation(), GetActorLocation()), true);
+		}
 		Freeze(PhaseBeat.StopMs);
 		if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(PhaseBeat.Shake); }
 		if (UBSMatchHeroRig* R = Rig.Get()) { R->RumbleBy(PhaseBeat.Shake); }

@@ -396,7 +396,8 @@ private:
 	/** Dernier relevé envoyé aux menus : niveau et or restent lisibles une fois la progression fermée. */
 	FBSMatchFeedRun Facts;
 	int32 ShownLevel = 0;
-	int32 ShownCards = -1;
+	/** Empreinte de la liste des cartes déjà envoyée. */
+	uint32 ShownSign = 0;
 	bool bHeroDown = false;
 
 	TArray<TWeakObjectPtr<ABSEnemyBase>> Enemies;
@@ -407,6 +408,8 @@ private:
 	{
 		float Health = -1.f;
 		double HitAt = -100.0;
+		/** Phase au dernier relevé : dit lequel des deux boss vient d'en changer. */
+		int32 Phase = 1;
 	};
 	TArray<FBossSeen> BossSeen;
 	/** Un boss au moins est encore dans son entrée. */

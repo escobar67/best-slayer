@@ -337,6 +337,7 @@ void UBSNetGuestRunWidget::DescribeBuild(FBSMenuRun& Out)
 	TArray<FBSRunHudMutator> Built = BSRunHudFill::Gained(*Mine->Stats, Data->Stats, Forms);
 	BSRunHudFill::AddForge(Built, UBSForgeSubsystem::NotesIn(GetWorld()));
 	BSRunHudFill::Pause(Out, Rows, Built, BSRunHudFill::Active(World->GetMutators(), CardArt));
+	BSRunHudFill::MarkPause(Out, UBSForgeSubsystem::StateIn(GetWorld()));
 }
 
 void UBSNetGuestRunWidget::FillFoes(const FBSNetGuestWorld& World, const ABSNetGuestController& PC)
@@ -399,6 +400,17 @@ void UBSNetGuestRunWidget::FillView(FBSNetGuestWorld& World, const ABSNetGuestCo
 		for (int32 I = FMath::Max(SeenPicked, 0); SeenPicked >= 0 && I < Mine.Picked.Num(); ++I) { Board.PushItem(BSRunHudFill::Item(Mine.Picked[I], 1, CardArt)); }
 		SeenPicked = Mine.Picked.Num();
 		View.Items = BSRunHudFill::Items(Mine.Picked, CardArt);
+	}
+	if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>())
+	{
+		// L'invité aussi retrouve ses cartes en pause et au bilan
+		const uint32 Sign = BSRunHudFill::SignOf(Mine.Picked);
+		if (Sign != SentSign || Mine.Level != SentLevel)
+		{
+			SentSign = Sign;
+			SentLevel = Mine.Level;
+			Menus->SetBuild(Mine.Level, BSRunHudFill::Cards(Mine.Picked, CardArt));
+		}
 	}
 	BSRunHudFill::MarkForge(View, UBSForgeSubsystem::StateIn(GetWorld()));
 	View.Level = Mine.Level;

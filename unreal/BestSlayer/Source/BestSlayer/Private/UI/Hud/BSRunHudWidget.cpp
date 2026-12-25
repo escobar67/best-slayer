@@ -227,6 +227,7 @@ void UBSRunHudWidget::DescribeBuild(FBSMenuRun& Out)
 	}
 	const TArray<FBSRunHudStatRow> Rows = BookOf(Player->HeroId, *P).Rows(*Stats, BSRunHudFill::Sources(Player->Picked, Run->Mutators(), Forms), Player->Specials.Count(TEXT("twin_boomerang")));
 	BSRunHudFill::Pause(Out, Rows, FormsOf(*Stats, P->GetData().Stats), BSRunHudFill::Active(Run->Mutators(), CardArt));
+	BSRunHudFill::MarkPause(Out, UBSForgeSubsystem::StateIn(GetWorld()));
 }
 
 TArray<FBSRunHudMutator> UBSRunHudWidget::FormsOf(const FBSHeroStats& HeroStats, const FBSFlatJson& StatsJson) const

@@ -20,6 +20,12 @@ struct FBSMenuPicked
 	int32 Count = 1;
 	/** Augment du kit (liste) plutôt qu'objet (emplacement). */
 	bool bAugment = false;
+	/** Exemplaires brûlés au Brasier : leurs bonus sont partis, leur braise est dans la liste des notes. */
+	int32 Burned = 0;
+	/** Il n'en reste aucun d'actif. */
+	bool IsAsh() const { return Burned > 0 && Burned >= Count; }
+	/** L'effet, précédé de ce que le Brasier en a pris ; mêmes mots que la fiche du héros. */
+	FString Told() const { return Burned > 0 ? FString(Burned > 1 ? FString::FromInt(Burned) + TEXT(" brûlées. ") : FString(TEXT("Une brûlée. "))) + Description : Description; }
 };
 
 /** Une stat mise en avant, écrite comme dans la fiche du héros. Sign : 1 aide le héros, −1 le gêne, 0 inchangée. */
