@@ -217,7 +217,9 @@ def etats(model_id, path, high):
     if model_id == "fantassin":
         return v
     if ETAT["coup"]:
-        v.update({"COUP": ETAT["coup"], "COUPC": lin(feedback["rim"]["hit_color"])})
+        # Après l'éclat de 33 ms : la couleur du héros (ici le Fantassin), éclaircie de `hit_tint`, comme FBSAaaFlash::Hit
+        hero, pale = lin(feedback["impact"]["hero_colors"]["fantassin"]), lin(feedback["rim"]["hit_color"])
+        v.update({"COUP": ETAT["coup"], "COUPC": tuple(h + (c - h) * feedback["rim"]["hit_tint"] for h, c in zip(hero, pale))})
     if ETAT["fonte"]:
         d = {**feedback["enemy_dissolve"], **data("unreal", "BestSlayer", "Data", "presentation.json")["dissolve"]}
         v.update({"FONTE": ETAT["fonte"], "FONTEB": d["noise_scale"] * 2.0 / high, "FONTEH": high, "FONTEP": d["height_bias"], "FONTEL": d["edge_width"], "FONTEC": d["char_width"],
@@ -228,7 +230,7 @@ def etats(model_id, path, high):
         v.update({"ANNONCE": ETAT["annonce"], "ANNONCEC": lin(color)})
         gltf, binary = glb_np.load(path)
         mesh = glb_np.body(gltf, binary)
-        names = [gltf["nodes"][j].get("name", "") for j in gltf["skins"][0]["joints"]]
+        names = [gltf["nodes"][j].get("name", "").split(":")[-1] for j in gltf["skins"][0]["joints"]]
         lead = mesh["os"][np.arange(len(mesh["p"])), mesh["poids"].argmax(1)]
         k = 100 * matiere_regles.echelle(model_id)
         for i, limb in enumerate(limbs[:2], 1):
