@@ -824,6 +824,42 @@ place("pas_etage", -20, lambda i: lp(M(*[(step("pierre", "moyen")(k + i), .56 * 
 place("goutte", -20, lambda i: S(pick(["bulle_1", "bulle_2"], i), 1.4), takes=2)
 
 
+# --- Objets de forge : quatre gestes qu'on reconnaît sans les voir ---------------------------------------------------
+# Paradoxe : le sablier se brise, puis la casse se rejoue à l'envers et se referme sur un claquement sec
+def paradoxe(i):
+    glass = M((dec(S(pick(["verrecasse_03", "verrecasse_01", "verrecasse_06"], i), .85 * pick(VAR, i)), .5), 0, 0), (hp(dec(S(pick(["verretombe_01", "verretombe_04"], i), .9), .35), 900), .03, -6),
+        (hp(dec(S("pasfz_sandl1", .8), .4), 1800), .02, -9))
+    back = fade(rev(glass[:n(.34)]), .12, .004)
+    return M((glass[:n(.36)], 0, 0), (lp(dec(S("choc_01", .55), .22), 260), 0, 0), (back, .3, -3), (hp(dec(S("verrou_2", 1.1), .08), 400), .635, -4), (tone([(1480, 0), (2217, -7)], .3, .3), .635, -12))
+
+
+# Temps mort : le mécanisme se bloque net, une cloche s'arrête de tourner, plus rien ; à 0,8 s un seul tic, le temps repart
+def temps_mort(i):
+    stop = M((dec(S(pick(["verrou_1", "fonte_33"], i), .62), .25), 0, 0), (dec(S(pick(["metalsourd_04", "metalsourd_06"], i), .7), .2), 0, -2))
+    slow = sweep(dec(S("cloche_3", .9), .9)[:n(.42)], 1.15 - .05 * i, .22)
+    return M((stop, 0, 1), (fade(lp(slow, 2600), .004, .12)[:n(.6)], .015, -3), (hp(dec(S("clac_3", 1.5), .05), 900), .8, -7))
+
+
+# Mur roulant : trois rangs de plaques tombent en cadence, puis le mur part en grondant
+def mur_roulant(i):
+    ranks = [(sat(dec(S(pick(["tole_01", "tole_05", "tole_04", "tole_02"], i + k), .72 - .06 * k), .3), 4), .085 * k, -1.5 * k) for k in range(3)]
+    feet = [(lp(dec(S("boule_chute", .75, .07), .3), 240), .085 * k, 1 - k) for k in range(3)]
+    return M(*ranks, *feet, (fade(bp(fit(S("rocher_roule", .8 + .08 * i), .9), 90, 1800), .1, .4), .12, -5), (hp(dec(S("chaine_02", .8), .3), 700), .2, -11))
+
+
+# Nid : la ferraille craque, l'œuf cède, les brins giclent en pluie de petits éclats secs
+def nid(i):
+    spray = [(hp(dec(S(pick(["fiole_01", "fiole_05", "fiole_03", "fiole_02"], i + k), 1.3 + .12 * ((k * 5) % 4)), .07), 700), .07 + .028 * k + .006 * ((k * 3) % 4), -6 - .8 * k) for k in range(8)]
+    return M((dec(S("bois_craque", 1.05 * pick(VAR, i)), .16), 0, 0), (dec(S(pick(["rochecasse_01", "rochecasse_02"], i), 1.2), .14), .02, -3), (lp(dec(S("feu_03", .8), .3), 1400), .03, -4),
+        (hp(dec(S(pick(["chaine_01", "chaine_03"], i), 1.3), .25), 900), .05, -9), *spray)
+
+
+add("objet_paradoxe", -13, paradoxe, 2)
+add("objet_temps_mort", -13, temps_mort, 2)
+add("objet_mur_roulant", -12, mur_roulant, 2)
+add("objet_nid", -13, nid, 2)
+
+
 def main():
     wanted = sys.argv[1:]
     os.makedirs(OUT, exist_ok=True)
