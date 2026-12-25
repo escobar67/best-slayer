@@ -123,6 +123,7 @@ protected:
 	virtual bool OnInput(EBSMenuInput In) override;
 	virtual void OnFocus(const FBSMenuItem& Item) override;
 	virtual void OnWheel(float Delta) override;
+	virtual EBSMatter Stuff() const override;
 	virtual void OnPaint(IBSMenuCanvas& C) const override;
 
 private:
@@ -180,6 +181,8 @@ private:
 	void SetCombos(bool bOpen);
 	void SetLeaving(bool bOpen);
 	bool MoveInList(EBSMenuInput In);
+	void PaintRoll(IBSMenuCanvas& C, float K) const;
+	void PaintPocket(IBSMenuCanvas& C, const FBSMenuRect& R, bool bEmpty = false) const;
 	void PaintNotes(IBSMenuCanvas& C, float X, float Y, float W) const;
 	void PaintDense(IBSMenuCanvas& C, float X, float W) const;
 	float SheetX() const { return FMath::Max(FMath::Max(Width * 0.4f, 690.f), Width - 96.f - 1080.f); }
