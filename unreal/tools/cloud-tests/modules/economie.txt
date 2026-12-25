@@ -1,0 +1,32 @@
+# Module economie (BestSlayer.Economie.*) : cartes croisées, gestes, mutations, Brasier, dette, relance, rythme de la partie,
+# avec les réglages d'Unreal (Data/reglages) posés. Fixture : economie.fixture.sh (celle de hub_forge).
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Hero/Common/BSHeroBody.cpp
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSDashModel.cpp
+Private/Combat/BSHitGeometry.cpp
+Private/Progression/BSGameRng.cpp
+Private/Progression/BSItemCatalog.cpp
+Private/Progression/BSStatTools.cpp
+Private/Progression/BSWallet.cpp
+Private/Items/BSItemStatMap.cpp
+Private/Items/BSItemBudget.cpp
+Private/Items/BSUniqueGenerator.cpp
+Private/Items/BSTransformations.cpp
+Private/Items/BSEnchantments.cpp
+Private/Items/BSHeroInventory.cpp
+Private/Items/BSWeaponForge.cpp
+Private/Items/BSItemEffects.cpp
+Private/Items/BSItemGesture.cpp
+Private/Items/BSItemsData.cpp
+Private/Items/BSItemFeed.cpp
+Private/Progression/BSLootOffer.cpp
+Private/UI/Menus/BSMenuCanvas.cpp
+Private/UI/Menus/BSMenuDraw.cpp
+Private/UI/Menus/BSMenuPage.cpp
+Private/UI/Menus/BSMenuTexts.cpp
+Private/Hub/BSForgeSheetModel.cpp
+Private/Hub/BSForgeSession.cpp
+Private/Hub/BSForgeScreen.cpp
+Private/Items/Tests/BSEconomyTest.cpp

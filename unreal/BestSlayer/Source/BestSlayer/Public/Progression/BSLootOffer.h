@@ -89,6 +89,9 @@ namespace BSLootOffer
 	BESTSLAYER_API TArray<FString> ApplyPity(FBSGameRng& Rng, const TArray<FString>& Offer, const TArray<FBSItemDef>& Items,
 		const FBSInventory& Owned, int32 Misses, int32 Threshold);
 
+	/** Retire les cartes croisées dont le joueur ne possède pas encore les deux familles. */
+	BESTSLAYER_API void DropUnreadyBlends(TArray<FBSItemDef>& Items, const FBSItemCatalog& Catalog, const FBSInventory& Owned);
+
 	/**
 	 * Tirage complet d'une offre dans les flux de la partie (« loot » ou « loot_reroll », et « uniques » du joueur).
 	 * Sans générateur, ou à la limite d'Uniques de la partie, la rareté Unique n'est pas tirée et une offre trop courte

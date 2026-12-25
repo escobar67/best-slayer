@@ -62,7 +62,7 @@ int32 FBSTransformations::FamilyCount(const TArray<FBSItemDef>& Picked, const FS
 	int32 N = 0;
 	for (const FBSItemDef& Item : Picked)
 	{
-		N += !Family.IsEmpty() && Item.Family == Family && !Item.IsKitItem() ? 1 : 0;
+		N += Item.InFamily(Family) && !Item.IsKitItem() ? 1 : 0;
 	}
 	return N;
 }
@@ -120,6 +120,27 @@ FBSTransformationProgress FBSTransformations::CardProgress(const TArray<FBSItemD
 	const FBSItemDef& Item) const
 {
 	FBSTransformationProgress Out;
+	if (Item.IsBlend())
+	{
+		// Une carte croisée avance deux transformations : elle dit les deux, et d'abord celle qu'elle achève
+		FBSItemDef Half = Item;
+		Half.With = FString();
+		FBSItemDef Other = Half;
+		Other.Family = Item.With;
+		const FBSTransformationProgress A = CardProgress(Picked, HeroId, Half);
+		const FBSTransformationProgress B = CardProgress(Picked, HeroId, Other);
+		if (A.bCompletes || B.Text.IsEmpty()) { return A; }
+		if (B.bCompletes || A.Text.IsEmpty()) { return B; }
+		const auto Short = [&](const FString& Family)
+		{
+			const int32 Have = FamilyCount(Picked, Family);
+			const FString Label = FBSItemCatalog::TextOf(FamilyLabels, Family, Family);
+			return Have >= Threshold ? Label + TEXT(" ✓") : Label + TEXT(" ") + FString::FromInt(Have + 1) + TEXT("/") + FString::FromInt(Threshold);
+		};
+		Out.Text = Short(Item.Family) + TEXT("  +  ") + Short(Item.With);
+		Out.Color = A.Color;
+		return Out;
+	}
 	const bool bKit = Item.IsKitItem() && Item.Hero == HeroId;
 	const FBSTransformationDef* Def = bKit ? AwakeningDef(HeroId) : FamilyDef(Item.Family);
 	if (Def == nullptr)

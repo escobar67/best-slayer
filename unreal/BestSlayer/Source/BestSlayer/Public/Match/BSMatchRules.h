@@ -45,6 +45,10 @@ struct BESTSLAYER_API FBSMatchModeRules
 	float EnragePerMinute = 0.f;
 	float EnrageMax = 1.f;
 	float HardCap = 0.f;
+	/** Minutes que vaut au moins une vague franchie, pour la foule et l'XP ; 0 : l'horloge seule. */
+	float WaveMinutes = 0.f;
+	/** Rage comptée depuis le début du boss final (s) ; 0 : à EnrageStart, quelle que soit la partie. */
+	float RageAfterFinal = 0.f;
 };
 
 /** Réanimation par un allié (`arena_waves.json > revive`, GDD Multijoueur PVE M3 à M5). */
@@ -127,7 +131,10 @@ namespace BSMatchRules
 	/** F5 : +1 % de dégâts par tranche de 10, au plus +10 %. Exemple : série 25 → 0,02. */
 	BESTSLAYER_API float StreakDamageBonus(int32 Streak);
 	/** F7 : rage du boss, ×(1 + par minute × minutes après enrage_start), plafonnée ; 1 si le mode n'en a pas. */
-	BESTSLAYER_API float EnrageMultiplier(double PaceClock, const FBSMatchModeRules& Mode);
+	/** FinalFrom : heure où le boss final est entré ; négatif : pas encore. */
+	BESTSLAYER_API float EnrageMultiplier(double PaceClock, const FBSMatchModeRules& Mode, double FinalFrom = -1.0);
+	/** Avancée de la partie (min) : l'horloge, ou les vagues franchies si le joueur va plus vite qu'elle. */
+	BESTSLAYER_API double ProgressMinutes(double PaceClock, int32 Wave, const FBSMatchModeRules& Mode);
 	/** Ordre du tick : victoire avant défaite. */
 	BESTSLAYER_API EBSMatchOutcome ResolveTick(bool bFinalBossDead, bool bDefeatCondition);
 

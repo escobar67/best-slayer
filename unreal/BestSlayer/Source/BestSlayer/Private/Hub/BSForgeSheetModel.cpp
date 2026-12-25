@@ -238,7 +238,7 @@ void FBSForgeStatScales::Load(const FBSFlatJson& HeroJson, float PickupRadiusM)
 // --- Aperçu --------------------------------------------------------------------------------------------------------
 
 FBSForgeStatLine BSForgeSheetModel::Preview(const FBSItemStatMap& StatMap, const FBSHeroStats& Stats, const TArray<FBSItemStat>& ItemStats,
-	const FBSForgeStatScales& Scales, const FBSMenuTexts& Texts)
+	const FBSForgeStatScales& Scales, const FBSMenuTexts& Texts, int32 Times)
 {
 	FBSForgeStatLine Out;
 	if (ItemStats.IsEmpty())
@@ -246,7 +246,7 @@ FBSForgeStatLine BSForgeSheetModel::Preview(const FBSItemStatMap& StatMap, const
 		return Out;
 	}
 	FBSHeroStats Copy = Stats;
-	StatMap.Apply(Copy, ItemStats, TEXT("item:forge_preview"));
+	StatMap.Apply(Copy, ItemStats, TEXT("item:forge_preview"), Times);
 	for (const BSForgeSheetModelDetail::FStatRow& Row : BSForgeSheetModelDetail::Rows())
 	{
 		const FString Stat(Row.Stat);
@@ -297,6 +297,7 @@ FBSForgeStatLine BSForgeSheetModel::Preview(const FBSItemStatMap& StatMap, const
 
 FString BSForgeSheetModel::ItemEmblem(const FBSFlatJson& CardArt, const FBSItemDef& Item)
 {
+	if (!Item.Emblem.IsEmpty()) { return Item.Emblem; }
 	if (Item.IsUnique()) { return BSCardArt::Unique(CardArt, Item.Name); }
 	FString Key = CardArt.TextOr(FString(TEXT("items.")) + Item.Id, FString());
 	if (Key.IsEmpty() && !Item.Hero.IsEmpty())

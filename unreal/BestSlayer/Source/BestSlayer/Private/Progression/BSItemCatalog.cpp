@@ -120,6 +120,11 @@ double FBSHeroAffinity::WeightOf(const FString& Family) const
 	return 1.0;
 }
 
+double FBSHeroAffinity::WeightOf(const FBSItemDef& Item) const
+{
+	return Item.IsBlend() ? (WeightOf(Item.Family) + WeightOf(Item.With)) * 0.5 : WeightOf(Item.Family);
+}
+
 FString FBSItemCatalog::RarityId(int32 Rank)
 {
 	static const TCHAR* const Ids[RarityCount] = {TEXT("commun"), TEXT("rare"), TEXT("super_rare"), TEXT("epique"),
@@ -173,6 +178,8 @@ bool FBSItemCatalog::Load(const FBSFlatJson& LootItems, TArray<FString>& OutErro
 			else if (Tail == TEXT("rarity")) { Item.Rarity = E.Text; }
 			else if (Tail == TEXT("description")) { Item.Description = E.Text; }
 			else if (Tail == TEXT("family")) { Item.Family = E.Text; }
+			else if (Tail == TEXT("with")) { Item.With = E.Text; }
+			else if (Tail == TEXT("emblem")) { Item.Emblem = E.Text; }
 			else if (Tail == TEXT("special")) { Item.Special = E.Text; }
 			else if (Tail == TEXT("hero")) { Item.Hero = E.Text; }
 			else if (Tail == TEXT("kit")) { Item.Kit = E.Text; }

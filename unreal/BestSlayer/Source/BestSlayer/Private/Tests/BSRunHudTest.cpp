@@ -16,6 +16,7 @@
 #include "UI/Menus/BSMenuDraw.h"
 
 #if defined(BS_CLOUD_TESTS)
+#include "BSItemsJsonFixture.h"
 #include "BSMenuFixture.h"
 #include "BSProgressionJsonFixture.h"
 #include "BSRunHudFixture.h"
@@ -275,6 +276,20 @@ namespace BSRunHudTestUtil
 		return Out;
 	}
 
+	inline FBSFlatJson TunedJson(const char* File)
+	{
+#if defined(BS_CLOUD_TESTS)
+		FBSFlatJson Out;
+		for (const auto& E : BSItemsJsonFixture::Entries)
+		{
+			if (FString(E.File) == FString(File)) { if (E.Text) { Out.AddText(E.Key, E.Text); } else { Out.AddNumber(E.Key, E.Number); } }
+		}
+		return Out;
+#else
+		return Json(File);
+#endif
+	}
+
 	inline FBSFlatJson CardArt()
 	{
 		FBSFlatJson Out;
@@ -296,12 +311,12 @@ namespace BSRunHudTestUtil
 		FBSFlatJson Art;
 		FBSTransformations Forms;
 		TArray<FString> Errors;
-		FWorld()
+		explicit FWorld(bool bTuned = false)
 		{
 			Files = LoadFiles();
 			BSMenuCatalog::Build(Files, FBSMenuAvailability(), Menu, Errors);
-			const FBSFlatJson Loot = Json("loot_items.json");
-			Data.Load(Loot, Json("progression.json"), Json("currencies.json"), Json("mutators.json"), Json("stats.json"), Errors);
+			const FBSFlatJson Loot = bTuned ? TunedJson("reglages/loot_items.json") : Json("loot_items.json");
+			Data.Load(Loot, Json("progression.json"), bTuned ? TunedJson("reglages/currencies.json") : Json("currencies.json"), Json("mutators.json"), Json("stats.json"), Errors);
 			Forms.Load(Loot, Errors);
 			Art = CardArt();
 		}
@@ -318,10 +333,13 @@ namespace BSRunHudTestUtil
 			return B;
 		}
 	};
+	/** Vrai : les écrans lisent les réglages d'Unreal (cloud seulement). */
+	inline bool& Tuned() { static bool bOn = false; return bOn; }
 	inline const FWorld& World()
 	{
 		static const FWorld W;
-		return W;
+		static const FWorld WithTuning(true);
+		return Tuned() ? WithTuning : W;
 	}
 
 	/** Un joueur en partie avec ses objets. */
@@ -1120,7 +1138,7 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 		FRecorder Full(W);
 		BSRunHudSheet::Paint(Full, S, 1.f, false);
 		BS_TRUE("fiche pleine propre", Fault(Full, bMain ? "hub_partie_fiche_pleine" : (W < 1900.f ? "hub_partie_fiche_pleine_4_3" : "hub_partie_fiche_pleine_21_9")).IsEmpty());
-		for (const TCHAR* Word : {TEXT("Boutiques"), TEXT("forge."), TEXT("Forge :"), TEXT("Fusion d'objets."), TEXT("Enchantements"), TEXT("Mutations"), TEXT("Événements"), TEXT("Transformations"), TEXT("Mutateurs")})
+		for (const TCHAR* Word : {TEXT("Boutiques"), TEXT("forge."), TEXT("Forge :"), TEXT("Enchantements"), TEXT("Mutations"), TEXT("Transformations"), TEXT("Mutateurs")})
 		{
 			bool bSeen = false;
 			for (const FRecorder::FLine& L : Full.Lines) { bSeen = bSeen || L.Text.Contains(Word) || L.Text.Contains(BSMenuFormat::Upper(Word)); }
@@ -1348,6 +1366,112 @@ BS_TEST(FBSRunHudKeysTest, "BestSlayer.Interface.FirstMatchKeys")
 	}
 	BS_PASS;
 }
+
+#if defined(BS_CLOUD_TESTS)
+/** Cartes croisées et fiche forgée, avec les réglages d'Unreal : ce que le joueur lit au moment de choisir. */
+BS_TEST(FBSRunHudBlendsTest, "BestSlayer.Interface.CrossedCardsReadBothFamilies")
+{
+	using namespace BSRunHudTestUtil;
+	Tuned() = true;
+	{
+		FPlay P(TEXT("fantassin"), {TEXT("puissance_rare"), TEXT("frenesie"), TEXT("frenesie"), TEXT("armure_rare"), TEXT("lame_aiguisee")});
+		const TArray<TArray<FString>> Hands = {{TEXT("cadence_de_guerre"), TEXT("poing_de_plomb"), TEXT("brise_sceau")},
+			{TEXT("coeur_battant"), TEXT("grele_d_acier"), TEXT("surchauffe")}, {TEXT("coeur_reacteur_maudit"), TEXT("oeil_chasseur"), TEXT("aimant_rouille")}};
+		for (int32 I = 0; I < Hands.Num(); ++I)
+		{
+			const FBSRunOfferView O = Offer(P, Hands[I]);
+			BS_EQ("trois cartes", O.Cards.Num(), 3);
+			FRecorder C(1920.f);
+			BSRunOfferBoard::Paint(C, O);
+			BS_TRUE("cartes lisibles", Fault(C, I == 0 ? "eco_offre_croisee" : (I == 1 ? "eco_offre_croisee_2" : "eco_offre_forte")).IsEmpty());
+			if (I == 1)
+			{
+				// Une seule Cadence de moins : aucune transformation au bout, la carte compte les deux
+				FPlay Q(TEXT("fantassin"), {TEXT("puissance_rare"), TEXT("frenesie")});
+				BS_TRUE("les deux comptes", Offer(Q, {TEXT("cadence_de_guerre")}).Extras[0].Progress == FString(TEXT("Puissance 2/3  +  Cadence 2/3")));
+			}
+			if (I == 0)
+			{
+				BS_TRUE("la carte achève Cadence, elle le dit d'abord", O.Extras[0].bCompletes);
+				BS_TRUE("les deux familles écrites", C.HasText(TEXT("PUISSANCE  +  ARMURE")));
+			}
+		}
+		// La fiche dit ce que la forge a changé, à la suite des transformations
+		const FBSMenuHero& H = World().Menu.Heroes[0];
+		FBSRunHudSheetView S;
+		S.HeroName = H.Name;
+		S.Role = H.Role;
+		S.Art = H.Art;
+		S.FaceUv = H.FaceUv;
+		S.Ground = H.Ground;
+		S.Color = H.Color;
+		// Une vraie forge sur ce vrai build : chaque nombre de la fiche vient de la partie
+		TArray<FString> Bad;
+		FBSForgeConfig Smithy;
+		Smithy.Load(TunedJson("reglages/forge.json"), Bad);
+		FBSItemStatMap Map;
+		Map.Load(World().Data.Stats, Bad);
+		FBSWallet Purse(World().Data.Wallet);
+		for (const TCHAR* Id : {TEXT("gold"), TEXT("ferrite"), TEXT("bones"), TEXT("ash"), TEXT("rift_dust")}) { Purse.SetAmount(Id, 900); }
+		FBSWeaponForge Forge(Smithy, Map, Purse);
+		Forge.SetCatalog(&World().Data.Items);
+		FBSHeroInventory Bag;
+		Bag.Configure(Map, World().Forms, TEXT("fantassin"));
+		for (const FBSItemDef& Def : P.Run.Player(1)->Picked) { Bag.Add(Def, P.Stats, true); }
+		FBSForgeAccess Open;
+		Open.bForgeInMatch = Open.bBetweenWaves = Open.bHeroAlive = true;
+		for (const FBSForgeTrack& Track : Smithy.FindHero(TEXT("fantassin"))->Tracks) { Forge.Buy(Track.Action(), Open, TEXT("fantassin"), P.Stats); Forge.Buy(Track.Action(), Open, TEXT("fantassin"), P.Stats); }
+		BS_TRUE("mutation", Forge.Buy(TEXT("contre_pied"), Open, TEXT("fantassin"), P.Stats) == EBSForgeRefusal::None);
+		BS_TRUE("brûlé", Forge.Burn(TEXT("lame_aiguisee"), Open, Bag, P.Stats) == EBSForgeRefusal::None);
+		const float Whole = World().Book(TEXT("fantassin")).Seated(P.Stats).Get(TEXT("max_health"));
+		BS_TRUE("dette", Forge.Buy(TEXT("debt"), Open, TEXT("fantassin"), P.Stats) == EBSForgeRefusal::None);
+		BS_NEAR("la dette ampute les PV max", World().Book(TEXT("fantassin")).Seated(P.Stats).Get(TEXT("max_health")), 0.88 * Whole, 0.6);
+		while (P.Run.Player(1)->Level < 11) { P.Run.AddXp(1, 20); }
+		S.Level = P.Run.Player(1)->Level;
+		S.Xp = P.Run.Player(1)->Xp;
+		S.XpNeeded = P.Run.XpNeeded(1);
+		S.MaxHealth = World().Book(TEXT("fantassin")).Seated(P.Stats).Get(TEXT("max_health"));
+		S.Health = static_cast<float>(FMath::RoundToInt(S.MaxHealth * 0.8f));
+		FBSRunHudView Seen;
+		Seen.Items = BSRunHudFill::Items(P.Run.Player(1)->Picked, World().Art);
+		BSRunHudFill::MarkForge(Seen, Forge.Snapshot());
+		S.Items = Seen.Items;
+		for (const FBSResourceAmount& Held : {FBSResourceAmount{TEXT("gold"), 184}, FBSResourceAmount{TEXT("ferrite"), 3}, FBSResourceAmount{TEXT("bones"), 1}, FBSResourceAmount{TEXT("ash"), 2}, FBSResourceAmount{TEXT("rift_dust"), 1}}) { Purse.SetAmount(Held.Id, Held.Amount); }
+		S.Resources = BSRunHudFill::Resources(Purse, World().Data.Wallet, {}, true);
+		S.Stats = P.Rows();
+		S.Rerolls = 3;
+		S.Key = TEXT("Tab");
+		S.Forms = BSRunHudFill::Gained(P.Stats, World().Data.Stats, World().Forms);
+		BSRunHudFill::AddForge(S.Forms, Forge.Notes());
+		FRecorder Page(1920.f);
+		BSRunHudSheet::Paint(Page, S, 1.f, false);
+		BS_TRUE("mutation, braise et dette sur la fiche", Page.HasText(TEXT("Contre-pied")) && Page.HasText(TEXT("Braise vive")) && Page.HasText(TEXT("Dette de la Faille")));
+		BS_TRUE("fiche lisible", Fault(Page, "eco_fiche").IsEmpty());
+		BS_NEAR("les PV de la fiche : dix niveaux gagnés, dette comprise", S.MaxHealth, 1.3 * 0.88 * Whole, 0.6);
+		BS_TRUE("la carte brûlée le dit", Page.HasText(TEXT("Brûlée")));
+		BS_TRUE("il reste une dette", Page.HasText(TEXT("1 restante")));
+		BS_TRUE("la cendre et la poussière disent leur vrai usage", Page.HasText(TEXT("Brasier")) && Page.HasText(TEXT("un coup mortel")) && !Page.HasText(TEXT("Fusion d'objets")) && !Page.HasText(TEXT("Événements et pactes")));
+		// Le repère du HUD : une dette tenue, puis soldée
+		for (const int32 Spent : {0, 1})
+		{
+			FBSForgeSnapshot Now = Forge.Snapshot();
+			Now.DebtsSpent = Spent;
+			Seen.Level = S.Level;
+			Seen.XpShare = 0.4f;
+			Seen.Resources = BSRunHudFill::Resources(Purse, World().Data.Wallet, {TEXT("gold")}, false);
+			BSRunHudFill::MarkForge(Seen, Now);
+			FBSRunHudBoard Board;
+			for (int32 I = 0; I < 120; ++I) { Board.Update(Seen, 1.f / 60.f); }
+			FRecorder Hud(1920.f);
+			Board.Paint(Hud, 1.f, 1.f);
+			BS_TRUE("repère au HUD", Hud.HasText(TEXT("soldée")) == (Spent == 1));
+			BS_TRUE("HUD propre", Fault(Hud, Spent == 0 ? "eco_hud_dette" : "eco_hud_soldee").IsEmpty());
+		}
+	}
+	Tuned() = false;
+	BS_PASS;
+}
+#endif
 
 BS_TEST(FBSRunHudStallTest, "BestSlayer.Interface.MerchantStall")
 {

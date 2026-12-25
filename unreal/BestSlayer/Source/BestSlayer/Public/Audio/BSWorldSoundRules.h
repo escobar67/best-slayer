@@ -163,6 +163,10 @@ struct BESTSLAYER_API FBSWorldSoundRules
 	static float DuckDb(const FBSMusicPushRules& Push, float ModelDb) { return Push.bOn ? 0.f : ModelDb; }
 	/** Creux de la musique : le plus profond des deux, jamais leur somme. DuckDb : ducking des télégraphes de boss. */
 	static float MusicDipDb(float PushDb, float DuckDb) { return FMath::Min(PushDb, DuckDb) - DuckDb; }
+	/** Creux gardé sous le passe-bas de vie basse : PushShare filtre fermé, entier filtre ouvert ; plus MusicDb, qui laisse son grave au cœur. */
+	static float PushUnderFilter(float PushDb, float FilterHz, const FBSLowLifeFilter& Filter);
+	/** Passe-bas d'un thème. En pause, un thème en couches est déjà allégé : il reste clair ; une piste unique s'étouffe. */
+	static float MusicHz(bool bPaused, bool bLayered, float LowLife, float PauseHz) { return !bPaused ? LowLife : (bLayered ? OpenHz : PauseHz); }
 	/** Deux sons d'une même bouche : le nouveau la prend s'il compte autant ou plus (P1 le plus fort). */
 	static bool MouthTakes(int32 NewPriority, int32 HeldPriority) { return NewPriority <= HeldPriority; }
 };

@@ -212,7 +212,7 @@ FString BSRunHudFormat::Named(const FString& Template, const TArray<FString>& Pa
 
 // --- Emblèmes -------------------------------------------------------------------------------------------------------
 
-TArray<FString> BSRunHudArt::AllEmblems(const FBSFlatJson& CardArt)
+TArray<FString> BSRunHudArt::AllEmblems(const FBSFlatJson& CardArt, const FBSFlatJson* Loot)
 {
 	TArray<FString> Out;
 	const auto Put = [&Out, &CardArt](const FString& Key)
@@ -232,11 +232,17 @@ TArray<FString> BSRunHudArt::AllEmblems(const FBSFlatJson& CardArt)
 	}
 	const FString Ground = CardArt.TextOr(TEXT("ground"), FString());
 	if (!Ground.IsEmpty()) { Out.Add(Ground); }
+	for (int32 I = 0; Loot && I < Loot->Entries.Num(); ++I)
+	{
+		const FBSFlatJson::FEntry& Entry = Loot->Entries[I];
+		if (!Entry.bIsNumber && Entry.Key.StartsWith(TEXT("items.")) && Entry.Key.EndsWith(TEXT(".emblem")) && !Out.Contains(Entry.Text)) { Out.Add(Entry.Text); }
+	}
 	return Out;
 }
 
 FString BSRunHudArt::Emblem(const FBSFlatJson& CardArt, const FBSItemDef& Item)
 {
+	if (!Item.Emblem.IsEmpty()) { return Item.Emblem; }
 	const auto Path = [&CardArt](const FString& Name) { return BSCardArt::File(CardArt, Name); };
 	if (Item.IsUnique()) { return BSCardArt::Unique(CardArt, Item.Name); }
 	FString Key;

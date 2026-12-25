@@ -628,7 +628,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	World.Hazards = BSWaveWorld::CollectHazards(GetWorld(), GetActorLocation());
 	World.Ground = Ground.Get();
 	const UBSProgressionSubsystem* P = Progress.Get();
-	World.XpTier = P && P->IsRunning() ? P->GetData().Xp.ValueTier(static_cast<float>(Run->GetState().PaceClock() / 60.0)) : 1.0;
+	World.XpTier = P && P->IsRunning() ? P->GetData().Xp.ValueTier(static_cast<float>(Run->ProgressMinutes())) : 1.0;
 
 	Accumulator += FMath::Min(static_cast<double>(DeltaSeconds), MatchMaxFrame);
 	while (Accumulator >= FBSMatchRun::StepSeconds && !bFinished)

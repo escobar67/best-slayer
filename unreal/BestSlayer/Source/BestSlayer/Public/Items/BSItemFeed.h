@@ -45,8 +45,8 @@ public:
 	/** InEffects doit vivre plus longtemps que l'objet. */
 	FBSItemFeed(FBSItemEffects& InEffects, const FBSItemFeedRules& InRules) : Effects(&InEffects), Rules(InRules) {}
 
-	/** Un coup du héros ou d'un effet a porté. Feet = pieds de la cible au moment du coup. */
-	void NoteHit(uint64 TargetId, const FVector& Feet, const FString& Tag, int32 Final, bool bKilled);
+	/** Un coup du héros ou d'un effet a porté. Feet = pieds de la cible au moment du coup ; Blow = FBSKitHit::Blow. */
+	void NoteHit(uint64 TargetId, const FVector& Feet, const FString& Tag, int32 Final, bool bKilled, int32 Blow = 0);
 	/** Mort annoncée après son coup, déjà noté (copie d'un ennemi, tué chez l'hôte) : seuls les effets à l'élimination partent. */
 	void NoteKill(uint64 TargetId, const FVector& Feet, const FString& Tag);
 	/** Première frappe du finisher. bAddToHits : mêlée, les ennemis soufflés comptent avec ceux du coup. */
@@ -63,6 +63,7 @@ private:
 		FString Tag;
 		int32 Final = 0;
 		bool bKilled = false;
+		int32 Blow = 0;
 	};
 	struct FBlast
 	{

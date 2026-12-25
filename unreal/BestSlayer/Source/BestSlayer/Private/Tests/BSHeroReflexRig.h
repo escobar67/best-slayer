@@ -90,6 +90,9 @@ namespace BSReflexRig
 		virtual void MoveTarget(uint64 Target, double X) = 0;
 		virtual double Dealt() const = 0;
 		virtual int32 HitsTagged(const char* Tag) const = 0;
+		/** Numéro de frappe et cible de chaque touche du combo ou de la ruée (FBSKitHit::Blow), dans l'ordre. */
+		struct FBlowHit { int32 Blow = 0; uint64 Target = 0; };
+		virtual TArray<FBlowHit> Blows() const = 0;
 
 		void Step()
 		{
@@ -164,6 +167,16 @@ namespace BSReflexRig
 			for (const auto& L : World.Log) { Sum += L.Hit.Damage; }
 			return Sum;
 		}
+		template <typename TWorld>
+		static TArray<FBlowHit> BlowsOf(const TWorld& World)
+		{
+			TArray<FBlowHit> Out;
+			for (const auto& L : World.Log)
+			{
+				if (L.Hit.Blow != 0) { Out.Add(FBlowHit{L.Hit.Blow, L.Target}); }
+			}
+			return Out;
+		}
 		static FBSHeroIncomingHit Blow(const FVector& At, float Damage)
 		{
 			FBSHeroIncomingHit H;
@@ -221,6 +234,7 @@ namespace BSReflexRig
 		virtual void MoveTarget(uint64 Target, double X) override { World.Find(Target)->Feet.X = X; }
 		virtual double Dealt() const override { return SumOf(World); }
 		virtual int32 HitsTagged(const char* Tag) const override { return World.CountTag(Tag); }
+		virtual TArray<FBlowHit> Blows() const override { return BlowsOf(World); }
 
 	protected:
 		bool bThrown = false;
@@ -259,6 +273,7 @@ namespace BSReflexRig
 				Now.Add(T.Id);
 				FBSKitHit Hit;
 				Hit.Damage = Spec.Damage * Combat.EmpoweredDamageFactor();
+				Hit.Blow = Spec.Blow;
 				Hit.Tag = Spec.Tag == EBSHitTag::Finisher ? TEXT("finisher") : bSwing ? TEXT("combo") : TEXT("dash");
 				World.ApplyHit(T.Id, Hit);
 			}
@@ -291,6 +306,7 @@ namespace BSReflexRig
 		virtual void MoveTarget(uint64 Target, double X) override { World.Find(Target)->Feet.X = X; }
 		virtual double Dealt() const override { return SumOf(World); }
 		virtual int32 HitsTagged(const char* Tag) const override { return World.CountTag(Tag); }
+		virtual TArray<FBlowHit> Blows() const override { return BlowsOf(World); }
 	};
 
 	class FDemain9 : public TRoster<FBSDemain9Kit, FBSFakeHeroWorld>

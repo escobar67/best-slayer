@@ -696,6 +696,7 @@ FBSKitHitResult UBSRosterKitComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit)
 		Info.bCrit = Result.bCrit;
 		Info.bKilled = Result.bKilled;
 		Info.bArea = Hit.bArea;
+		Info.Blow = Hit.Blow;
 		Info.Tag = Packet.TagName;
 		Info.DamageType = Packet.DamageType;
 		Info.Location = Feet * RosterCm;

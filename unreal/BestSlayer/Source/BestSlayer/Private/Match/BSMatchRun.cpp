@@ -162,6 +162,7 @@ void FBSMatchRun::Resume(const FBSRunSave& Save)
 void FBSMatchRun::FillWaveInput(const FBSMatchWorldInput& World)
 {
 	Input.PaceSeconds = State.PaceClock();
+	Input.CrowdMinutes = ProgressMinutes();
 	Input.LivingHeroes.Reset();
 	Input.HeroFacings.Reset();
 	Input.HeroCount = 0;
@@ -215,6 +216,7 @@ void FBSMatchRun::Tick(const FBSMatchWorldInput& World)
 	const int32 From = WaveEvents.Num();
 	const bool bEventRunning = Events.IsActive();
 	Flow.Step(StepSeconds, Input, WaveEvents);
+	if (Flow.IsFinalBoss()) { State.NoteFinalBoss(); }
 	if (Flow.HoldsPaceClock())
 	{
 		State.NoteBreakBonusTick();

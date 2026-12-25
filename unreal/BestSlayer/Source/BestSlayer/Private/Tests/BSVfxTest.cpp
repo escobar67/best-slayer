@@ -238,6 +238,64 @@ BS_TEST(FBSVfxConfigTest, "BestSlayer.Vfx.Config.RealData")
 	BS_PASS;
 }
 
+BS_TEST(FBSVfxGestureFormTest, "BestSlayer.Vfx.Items.EachGestureHasItsShape")
+{
+	FBSVfxConfig C;
+	BSVfxTestKit::Config(C);
+	FBSFlatJson Loot;
+	BS_TRUE("gestes lus", BSVfxTestData::LoadTuned(TEXT("loot_items"), Loot));
+	const auto Look = [&C](const FString& Id, const TCHAR* Key) { return C.Items.Json.TextOr(FString(TEXT("look.")) + Id + TEXT(".") + Key, FString()); };
+	const FVector At(400, 0, 0);
+	const FLinearColor Grey(0.2f, 0.2f, 0.2f);
+	// Les dix-huit mutations : deux gestes du même héros n'ont jamais la même forme
+	const TArray<TArray<FString>> Heroes = {
+		{TEXT("geste_faille_ouverte"), TEXT("geste_taille_croix"), TEXT("geste_lame_aimant"), TEXT("geste_lame_fendue"), TEXT("geste_contre_pied"), TEXT("geste_estoc_vide")},
+		{TEXT("geste_marteau"), TEXT("geste_mur_roulant"), TEXT("geste_dette_de_fer"), TEXT("geste_epines"), TEXT("geste_harpon")},
+		{TEXT("geste_soleil_froid"), TEXT("geste_nid"), TEXT("geste_sceau_jumeau"), TEXT("geste_sceau_prede"), TEXT("geste_trainee"), TEXT("geste_pas_de_cendre")},
+		{TEXT("geste_deuxieme_passage"), TEXT("geste_point_mort"), TEXT("geste_couloir"), TEXT("geste_paradoxe"), TEXT("geste_temps_mort")}};
+	for (const TArray<FString>& Kit : Heroes)
+	{
+		TArray<FString> Seen;
+		for (const FString& Id : Kit)
+		{
+			const FString Style = Look(Id, TEXT("style"));
+			BS_FALSE("une forme à soi", Style.IsEmpty() || Seen.Contains(Style));
+			Seen.Add(Style);
+		}
+	}
+	int32 Laid = 0;
+	for (const TCHAR* const Id : {TEXT("geste_faille_ouverte"), TEXT("geste_soleil_froid"), TEXT("geste_nid"), TEXT("geste_sceau_jumeau"), TEXT("geste_pas_de_cendre"),
+		TEXT("geste_deuxieme_passage"), TEXT("geste_paradoxe"), TEXT("geste_braise_canalisation")})
+	{
+		// L'objet posé tient exactement le temps que le geste met à partir : il ne ment pas sur le moment
+		const FString G = FString(TEXT("gestes.")) + Id;
+		const float Hold = static_cast<float>(C.Items.Json.NumberOr(FString(TEXT("look.")) + Id + TEXT(".hold_s"), 0.0));
+		const double Delay = Loot.NumberOr(G + TEXT(".delay"), 0.0);
+		const double Whole = Delay + (Loot.NumberOr(G + TEXT(".pulses"), 1.0) - 1.0) * Loot.NumberOr(G + TEXT(".interval"), 0.0);
+		BS_NEAR("tenu jusqu'au bout", Hold, Whole, 0.06);
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		BS_TRUE("objet connu", BSVfxRecipes::ItemLaid(S, C, Look(Id, TEXT("laid")), At, 260.f, Grey, Hold));
+		BSVfxTestKit::Run(S, Hold * 0.6f);
+		BS_TRUE("encore là avant de partir", S.GetSpikes().Num() > 0);
+		BSVfxTestKit::Run(S, Hold * 0.4f + 0.3f);
+		BS_EQ("parti après", S.GetSpikes().Num(), 0);
+		++Laid;
+	}
+	BS_EQ("huit objets posés", Laid, 8);
+	for (const TCHAR* const Form : {TEXT("hatch"), TEXT("spit"), TEXT("scatter"), TEXT("hammer"), TEXT("hooks"), TEXT("magnet"), TEXT("dial"), TEXT("standstill"), TEXT("shatter"), TEXT("again"), TEXT("pyre")})
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		BS_TRUE("zone connue, en foule aussi", BSVfxRecipes::ItemZone(S, C, Form, At, 280.f, Grey, 0.4f, 0.8f));
+		BS_EQ("aucun cratère ni cercle au sol", S.GetCraters().Num(), 0);
+	}
+	for (const TCHAR* const Form : {TEXT("march"), TEXT("trail"), TEXT("stitch"), TEXT("feints"), TEXT("comet"), TEXT("rungs"), TEXT("brands")})
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		BS_TRUE("trait connu, même sans longueur", BSVfxRecipes::ItemWay(S, C, Form, At, At, 100.f, Grey) && BSVfxRecipes::ItemWay(S, C, Form, At, FVector(0, 0, 90), 100.f, Grey));
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSVfxItemLookTest, "BestSlayer.Vfx.Items.LookAndCrowd")
 {
 	FBSVfxConfig C;
@@ -535,7 +593,7 @@ BS_TEST(FBSVfxRiposteSoundTest, "BestSlayer.Vfx.Boss.ChaqueRiposteASonSon")
 	FBSVfxConfig C;
 	BSVfxTestData::LoadAll(S);
 	FBSFlatJson Tuned;
-	BS_TRUE("réglages Unreal lus", BSVfxTestData::Load(TEXT("feedback_regle.json"), Tuned));
+	BS_TRUE("réglages Unreal lus", BSVfxTestData::LoadTuned(TEXT("feedback"), Tuned));
 	S.Feedback = Tuned;
 	BS_TRUE("Réglages", C.Load(S, Errors, nullptr, EBSColorblindMode::None));
 	const FString Boss(TEXT("contremaitre"));

@@ -9,7 +9,9 @@ class FJsonObject;
  * `Data/reglages/<même chemin>.json` ne contient que les clés changées ou ajoutées :
  *  - un objet se fond dans l'objet du même nom, clé par clé ;
  *  - toute autre valeur (nombre, texte, booléen, liste entière) remplace celle du jeu ;
- *  - `null` retire la clé.
+ *  - `null` retire la clé ;
+ *  - un objet posé sur une liste d'objets à « id » retouche chacun par son id : `"items": {"aimant_rouille": {"name": …}}`.
+ *    Un id inconnu s'ajoute à la fin, `null` le retire.
  * Un comportement nouveau reste éteint tant que sa clé manque : sans réglages, le jeu est celui de Godot (tests comparés).
  * `-BSSansReglages` les coupe pour comparer en jeu.
  */

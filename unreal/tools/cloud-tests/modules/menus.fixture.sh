@@ -83,6 +83,12 @@ with open(dst, "w", encoding="utf-8") as f:
             if n.endswith((".png", ".jpg")):
                 s = size(os.path.join(d, n))
                 if s: f.write(f"{{{c(os.path.relpath(os.path.join(d, n), ui).replace(os.sep, '/'))}, {{{s[0]}, {s[1]}}}}},\n")
+    # Images propres à Unreal, nommées depuis assets/ui comme le jeu les charge
+    for sub in ("cards", "forge"):
+        own = os.path.join(repo, "unreal/BestSlayer/Data", sub)
+        for n in sorted(os.listdir(own)) if os.path.isdir(own) else []:
+            s = size(os.path.join(own, n)) if n.endswith(".png") else None
+            if s: f.write(f"{{{c('../../unreal/BestSlayer/Data/' + sub + '/' + n)}, {{{s[0]}, {s[1]}}}}},\n")
     f.write("}; return M; }\n")
     f.write("inline const std::map<unsigned, int>& Advances(int Font) { static const std::map<unsigned, int> M[4] = {\n")
     for n in ("Cormorant-SemiBold", "SourceSans3-Body", "SourceSans3-SemiBold", "SourceSans3-Bold"):
