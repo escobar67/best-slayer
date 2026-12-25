@@ -224,6 +224,45 @@ BS_TEST(FBSNemesisOwnDice, "BestSlayer.Bourreau.HasardAPart")
 		const FString Plain = After(Seed, false, 0);
 		BS_TRUE("mêmes cartes ensuite", !Plain.IsEmpty() && Plain == After(Seed, true, 0) && Plain == After(Seed, true, 2));
 	}
+	// Suspendue entre deux relances, puis relue du disque : les mêmes cartes que sans coupure
+	const auto Broken = [](uint64 Seed, bool bCut)
+	{
+		FBSRunProgression First(Cards());
+		First.Begin(Seed, TEXT("complete"));
+		First.AddPlayer(1, TEXT("severe"));
+		First.RerollState().SetRemaining(1, 9);
+		const auto Open = [](FBSRunProgression& Run) { return Run.OpenOffer(1, true, 0, TEXT("super_rare"), TEXT("oeil_chasseur")); };
+		First.Reroll(1, Open(First));
+		FBSRunProgression Second(Cards());
+		if (bCut)
+		{
+			FBSRunSave Out, In;
+			First.FillSave(1, Out);
+			if (!BSRunSave::Decode(BSRunSave::Encode(Out), In)) { return FString(); }
+			Second.Begin(Seed + 1000, TEXT("complete"));
+			Second.AddPlayer(1, TEXT("severe"));
+			Second.Resume(1, In);
+			Second.RerollState().SetRemaining(1, 8);
+		}
+		FBSRunProgression& Run = bCut ? Second : First;
+		FString Said;
+		const int32 Back = Open(Run);
+		const int32 Plain = Run.OpenOffer(1, false, 3);
+		for (const int32 Id : {Back, Plain})
+		{
+			for (int32 Turn = 0; Turn < 2; ++Turn)
+			{
+				for (const FBSItemDef& One : Run.Offers().Find(Id)->Cards) { Said += One.Id + TEXT(" "); }
+				if (Turn == 0) { Run.Reroll(1, Id); }
+			}
+		}
+		return Said;
+	};
+	for (uint64 Seed = 1; Seed <= 12; ++Seed)
+	{
+		const FString Whole = Broken(Seed, false);
+		BS_TRUE("reprise : même revanche, même relance, mêmes offres", !Whole.IsEmpty() && Whole == Broken(Seed, true));
+	}
 	BS_PASS;
 }
 

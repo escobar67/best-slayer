@@ -15,6 +15,7 @@
   règle pour le battre et la carte qu'il garde, les deux. Carte déjà au maximum : l'annonce ne promet plus de la reprendre. Retour au plus tôt vague 5
   (`Data/foyer.json > bourreau > vague_min`). L'offre de revanche et sa relance tirent dans leur flux `payback`, sans Unique : les offres suivantes restent
   celles de la graine. Pause : une seule ligne s'il est aussi le seul nouvel ennemi. Losange de la carte volée à la couleur de sa rareté, cadre toujours or.
+  Mode court (« tranche ») : son retour est ramené deux vagues avant la fin, il vient donc aussi dans ces parties (test `ModeCourt`, 24 graines).
   Test `BestSlayer.Bourreau.HasardAPart`. Le PC attend toujours les mêmes points que l'entrée suivante.
 - 2026-12-25 (Claude, fil « Pousser le jeu plus loin, sans PC ») : **« Ton tueur » dans la version Unreal** (nom de code « bourreau »). Le dernier ennemi
   normal ou Élite qui te tue en solo garde ta carte la plus rare (au plus super rare) ; il revient une fois dans la partie suivante, à la place d'une Élite et

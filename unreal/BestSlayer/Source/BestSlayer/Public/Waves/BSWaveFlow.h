@@ -170,8 +170,9 @@ public:
 	/** Reprise : préparation si aucune vague n'a commencé, sinon la pause qui suit la vague sauvegardée. */
 	void Restore(const FBSWaveTables& InTables, const FBSWaveSave& Save);
 	FBSWaveSave MakeSave() const;
-	/** Le bourreau de cette partie ; après Begin (qui l'efface) et avant le premier pas. Une reprise rend celui de la sauvegarde. */
-	void SetNemesis(const FBSNemesisPlan& Plan) { Nemesis = Plan; }
+	/** Le bourreau de cette partie ; après Begin (qui l'efface) et avant le premier pas. Une reprise rend celui de la sauvegarde.
+	 * Mode court : son retour est ramené avant la fin, avec de quoi laisser passer une vague spéciale ou de Faille. */
+	void SetNemesis(const FBSNemesisPlan& Plan);
 	const FBSNemesisPlan& GetNemesis() const { return Nemesis; }
 	/** Il est tué : sa carte est rendue, une seule fois. Faux s'il n'est pas sorti, ou déjà vengé. */
 	bool AvengeNemesis();

@@ -124,6 +124,13 @@ FString FBSWaveFlow::GetNewcomers() const
 	return Out.IsEmpty() && Wave + 1 == Tables.EliteFromWave ? FString(TEXT("elites")) : Out;
 }
 
+void FBSWaveFlow::SetNemesis(const FBSNemesisPlan& Plan)
+{
+	constexpr int32 SpareWaves = 2;
+	Nemesis = Plan;
+	Nemesis.Wave = FMath::Min(Plan.Wave, FMath::Max(Tables.Mode.FinalWave - SpareWaves, 1));
+}
+
 bool FBSWaveFlow::CanNemesisCome(int32 W) const
 {
 	return Nemesis.IsWaiting() && W >= Nemesis.Wave && FBSWaveTables::HasValue(Tables.TypeCosts, Nemesis.TypeId)
