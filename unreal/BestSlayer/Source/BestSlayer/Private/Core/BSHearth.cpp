@@ -201,6 +201,19 @@ namespace BSHearthDetail
 		for (const std::string& Genre : Order) { Out.Waiting += Genre == Candle ? 0 : Ahead(Genre, Hearth, Cfg).Ripe; }
 	}
 
+	/** Ce qui est encore « Nouveau » après cette partie : ni essayé, ni trop vieux. */
+	void Age(FBSSaveValue& Hearth, const std::vector<std::string>& Tried, bool bPlayed)
+	{
+		FBSSaveValue Kept = FBSSaveValue::Object();
+		const FBSSaveValue& All = Hearth["neuf"];
+		for (int32 I = 0; I < All.Num(); ++I)
+		{
+			const int32 Left = Whole(All.At(I)) - (bPlayed ? 1 : 0);
+			if (Left > 0 && std::find(Tried.begin(), Tried.end(), All.KeyAt(I)) == Tried.end()) { Kept.Set(All.KeyAt(I), Left); }
+		}
+		Hearth.Set("neuf", Kept);
+	}
+
 	/** Braises d'or d'une victoire : une partie longue en vaut plus qu'une courte. */
 	int32 Gold(int32 Wave, const FBSSaveValue& Cfg)
 	{
@@ -371,7 +384,7 @@ FBSSaveValue BSHearthDetail::Block(const FBSSaveValue& Profile, const FBSSaveVal
 	const bool bNew = !Hearth.IsObject();
 	if (bNew) { Hearth = FBSSaveValue::Object(); }
 	Renamed(Hearth, Cfg);
-	for (const char* Name : {"braises", "payes", "derniere", "porte"}) { Hearth.Edit(Name); }
+	for (const char* Name : {"braises", "payes", "derniere", "porte", "neuf"}) { Hearth.Edit(Name); }
 	for (const char* Name : {"ouvert", "boss", "dites", "graines", "bougies"}) { Hearth.EditArray(Name); }
 	for (const char* Name : {"parties", "victoires", "vague_max", "banc", "defaites", "serie_tueur", "chemin", "cire", "nuits"})
 	{
@@ -452,6 +465,7 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 			Last.Set("neuf", Id);
 		}
 	}
+	Age(Hearth, Split(Run["essais"].AsText()), Result != "abandoned");
 	if (Result == "abandoned")
 	{
 		Hearth.Set("derniere", Last);
@@ -542,6 +556,10 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 		}
 	}
 	Last.Set("allumes", static_cast<int32>(Out.Lit.size()));
+	for (const FBSHearthPiece& P : Out.Lit)
+	{
+		if (P.Kind == "carte" || P.Kind == "mutateur" || P.Kind == "arene") { Hearth.Edit("neuf").Set(P.Id(), Whole(Cfg["neuf_parties"], 8)); }
+	}
 
 	// Le prochain : d'abord celui qui est déjà payé et attend la partie suivante, sinon le plus proche
 	int32 Gap = 0;
@@ -652,6 +670,11 @@ std::vector<std::string> BSHearth::Locked(const std::string& Kind, const FBSSave
 bool BSHearth::Owns(const std::string& Kind, const std::string& Target, const FBSSaveValue& Profile)
 {
 	return Profile[BSHearthDetail::Key]["ouvert"].ContainsText(Kind + ":" + Target);
+}
+
+bool BSHearth::IsNew(const std::string& Kind, const std::string& Target, const FBSSaveValue& Profile)
+{
+	return Profile[BSHearthDetail::Key]["neuf"][Kind + ":" + Target].AsInt() > 0;
 }
 
 bool BSHearth::HasWon(const FBSSaveValue& Profile)

@@ -387,6 +387,7 @@ FBSMenuHearth BSCoreMenuBridge::Hearth(const FBSSaveValue& Profile, const FBSSav
 		for (size_t i = 0; i < W.Pieces.size(); ++i)
 		{
 			FBSMenuHearthPiece Piece = ToPiece(W.Pieces[i], HearthData);
+			Piece.bNew = BSHearth::IsNew(W.Pieces[i].Kind, W.Pieces[i].Target, Profile);
 			Piece.bOwned = W.Owned[i];
 			Piece.bWorn = Block["porte"][W.Pieces[i].Kind].AsText() == W.Pieces[i].Target && !W.Pieces[i].Target.empty();
 			if (W.Pieces[i].Kind == "arene" && !W.Owned[i]) { Out.DarkArenas.Add(FBSMenuDarkArena{Piece.Target, Work.Name}); }

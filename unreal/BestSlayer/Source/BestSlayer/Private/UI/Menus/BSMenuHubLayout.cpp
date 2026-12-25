@@ -1321,6 +1321,18 @@ namespace BSMenuHubLayoutDetail
 	{
 		return FVector(FMath::Pow(C.R, 2.2f), FMath::Pow(C.G, 2.2f), FMath::Pow(C.B, 2.2f));
 	}
+	/** Couleur d'une flamme vue dans l'air : un feu teinté garde du jaune et du blanc, il ne prend jamais la couleur pure d'un néon. */
+	FVector BurnTint(const FBSMenuColor& C)
+	{
+		constexpr double Air = 0.18;
+		const FVector Pure = ToLinear(C);
+		const double Top = FMath::Max(Pure.X, FMath::Max(Pure.Y, Pure.Z));
+		const FVector Out = Pure * (1.0 - Air) + FVector(1.0, 0.6, 0.28) * (Top * Air);
+		// Le vert paraît bien plus clair que le rouge ou le violet à force égale : aucune vasque ne domine les autres
+		const double Seen = 0.2126 * Out.X + 0.7152 * Out.Y + 0.0722 * Out.Z;
+		return Out * FMath::Min(1.0, FMath::Sqrt(0.32 / FMath::Max(Seen, 0.01)));
+	}
+
 
 	/** Lumière la plus proche de P : celle que la vasque ou la forge a reçue dans le plan. */
 	FBSMenuHubLight* LightNear(TArray<FBSMenuHubLight>& Lights, const FVector& P)
@@ -1472,7 +1484,7 @@ void BSMenuHubLayout::Dress(FBSMenuHubDecor& Plan, const FBSMenuHearth& State)
 		{
 			// Forge : la couleur de ce qui a fini la dernière partie
 			Fire.bTint = true;
-			Fire.Tint = ToLinear(State.Flame);
+			Fire.Tint = BurnTint(State.Flame);
 			Burning.Add(Fire);
 			continue;
 		}
@@ -1485,7 +1497,7 @@ void BSMenuHubLayout::Dress(FBSMenuHubDecor& Plan, const FBSMenuHearth& State)
 		if (Grown <= 0.f) { continue; } // rien reçu : la vasque est froide
 		const float Force = FMath::Sqrt(Grown);
 		Fire.bTint = true;
-		Fire.Tint = ToLinear(W.Color);
+		Fire.Tint = BurnTint(W.Color);
 		Fire.R = 0.17f + 0.15f * Force;
 		Fire.H = 0.3f + 0.62f * Force;
 		Fire.Spark = 0.45f + 0.55f * Force;
@@ -1502,7 +1514,7 @@ void BSMenuHubLayout::Dress(FBSMenuHubDecor& Plan, const FBSMenuHearth& State)
 		// Côté froid : juste de quoi lire le sol, d'un blanc de lune. La lumière se teinte sans aplatir la pierre
 		const float Share = FMath::Clamp(SideFire[Side] / 2.f, 0.f, 1.f);
 		const FVector Hue = SideFire[Side] > 0.f ? SideTint[Side] * (1.0 / static_cast<double>(SideFire[Side])) : FVector(0.6, 0.76, 1.0);
-		const float K = SideFire[Side] > 0.f ? 0.62f : 1.f;
+		const float K = SideFire[Side] > 0.f ? 0.45f : 1.f;
 		Lamp->R = Mixed(1.f, static_cast<float>(Hue.X), K);
 		Lamp->G = Mixed(0.82f, static_cast<float>(Hue.Y), K);
 		Lamp->B = Mixed(0.64f, static_cast<float>(Hue.Z), K);

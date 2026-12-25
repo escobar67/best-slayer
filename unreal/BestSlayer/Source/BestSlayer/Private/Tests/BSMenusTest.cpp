@@ -252,6 +252,7 @@ namespace BSMenusTestUtil
 		Fill(F.Alpha, "alpha.json");
 		Fill(F.Items, "loot_items.json");
 		Fill(F.Mutators, "mutators.json");
+		Fill(F.CardArt, "card_art.json");
 		FBSFlatJson Manifest;
 		Fill(Manifest, "data_manifest.json");
 		F.DataVersion = Manifest.IntOr(TEXT("data_version"), 0);
@@ -3090,7 +3091,7 @@ BS_TEST(FBSMenusHearthGainTest, "BestSlayer.Menus.Foyer.FinDePartie")
 			Wait(Screen, 5.f);
 			const std::string Name = std::string(One.Name) + (W < 1500.f ? "_4_3" : (W > 2000.f ? "_21_9" : ""));
 			BS_TRUE("fin lisible", PaintFlaws(Screen, Name.c_str(), W).IsEmpty());
-			BS_TRUE("le prochain palier est annoncé, ou ce qu'il faut tenir", ShowsText(Screen, Told.Hearth.WavesShort > 0 ? TEXT("La prochaine fois, tiens") : TEXT("Bientôt : ")));
+			BS_TRUE("le prochain palier est annoncé, ou ce qu'il faut tenir", Told.Hearth.WavesShort > 0 ? ShowsText(Screen, TEXT("La prochaine fois, tiens")) : ShowsText(Screen, TEXT("Bientôt : ")) || ShowsText(Screen, TEXT("À la prochaine partie : ")));
 			if (One.bWon) { BS_TRUE("le déblocage de maîtrise reste visible à côté du Foyer", ShowsText(Screen, TEXT("Cape de l'Aube")) || ShowsText(Screen, TEXT("Cape de l’Aube"))); }
 			int32 Knocks = 0;
 			for (const EBSMenuSound Heard : Screen.Sounds) { Knocks += Heard == EBSMenuSound::Kindle ? 1 : 0; }
@@ -3282,8 +3283,8 @@ BS_TEST(FBSMenusBenchTest, "BestSlayer.Menus.Foyer.BancEtArenes")
 		Press(TEXT("bench"));
 		BS_TRUE("le Banc d'épreuve s'ouvre", Home.GetPhase() == EBSMenuHomePhase::Bench);
 		Press(TEXT("trial:t_garde"));
-		Press(TEXT("trial:t_hate"));
-		Press(TEXT("trial:t_main_lourde"));
+		Press(TEXT("trial:t_face_cachee"));
+		Press(TEXT("trial:t_derniers_mots"));
 		Press(TEXT("trial:t_paires"));
 		Press(TEXT("trial:t_paires"));
 		Wait(Home, 0.6f);
@@ -3292,10 +3293,10 @@ BS_TEST(FBSMenusBenchTest, "BestSlayer.Menus.Foyer.BancEtArenes")
 		Home.Input(EBSMenuInput::Back);
 		Wait(Home, 0.6f);
 		BS_TRUE("Retour revient aux réglages, sur le Banc d'épreuve", Home.GetPhase() == EBSMenuHomePhase::Setup && Home.GetPage().FocusId() == FString(TEXT("bench")) && ShowsText(Home, TEXT("5 poinçons en jeu")));
-		BS_TRUE("la partie part avec ses épreuves", BSMenuTravel::Options(Home.GetLaunch()).Contains(TEXT("?BSEpreuves=t_garde,t_hate,t_main_lourde")));
+		BS_TRUE("la partie part avec ses épreuves", BSMenuTravel::Options(Home.GetLaunch()).Contains(TEXT("?BSEpreuves=t_garde,t_face_cachee,t_derniers_mots")));
 		BS_FALSE("une reprise ne les répète pas", BSMenuTravel::ResumeOptions(Home.GetLaunch()).Contains(TEXT("BSEpreuves")));
 		const FBSMenuLaunch Kept = BSCoreMenuBridge::LaunchFromSave(BSCoreMenuBridge::LaunchToSave(Home.GetLaunch()));
-		BS_TRUE("elles restent cochées la fois suivante", Kept.Trials.Num() == 3 && Kept.Trials[1] == FString(TEXT("t_hate")));
+		BS_TRUE("elles restent cochées la fois suivante", Kept.Trials.Num() == 3 && Kept.Trials[1] == FString(TEXT("t_face_cachee")));
 
 		// Partie courte : cinq poinçons pris, quatre comptent, et l'écran le dit avant
 		Press(TEXT("mode:tranche"));

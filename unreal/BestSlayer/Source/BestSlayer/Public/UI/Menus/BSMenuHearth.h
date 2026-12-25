@@ -19,6 +19,8 @@ struct FBSMenuHearthPiece
 	bool bOwned = false;
 	/** Lueur ou voile porté. */
 	bool bWorn = false;
+	/** Ouvert depuis peu, pas encore essayé. */
+	bool bNew = false;
 	/** Poinçons à gagner ; 0 : palier d'un ouvrage. */
 	int32 Stamps = 0;
 };
@@ -99,6 +101,7 @@ struct FBSMenuHearth
 	FBSMenuColor Veil;
 	/** Ouvrage qui ouvre cette arène ; vide : elle est ouverte. */
 	FString DarkBy(const FString& Map) const;
+	bool IsNew(const FString& Kind, const FString& Target) const;
 };
 
 /** Les braises reçues par un ouvrage. */
@@ -140,6 +143,18 @@ struct FBSMenuHearthGain
 	int32 NextCost = 0;
 };
 
+/** Brique qui s'ouvre au hub : le plus beau palier de la partie, et les autres nommés dessous. */
+struct FBSMenuBreak
+{
+	FString Kind;
+	FString Name;
+	FString Use;
+	/** Emblème de la carte ou vignette de l'arène ; vide : le signe du palier. */
+	FString Art;
+	FBSMenuColor Tint;
+	FString Others;
+};
+
 namespace BSMenuHearth
 {
 	/** « #rrggbb » ; illisible : acier pâle. */
@@ -168,6 +183,12 @@ namespace BSMenuHearth
 	BESTSLAYER_API void PaintFlame(IBSMenuCanvas& C, const FBSMenuPoint& Base, float Height, const FBSMenuColor& Tint, float Time);
 	/** Palier qui vient de s'ouvrir : sa brique tombe en place, blanche, puis refroidit à la couleur de l'ouvrage. T : secondes depuis l'ouverture. */
 	BESTSLAYER_API void PaintKindled(IBSMenuCanvas& C, const FBSMenuRect& R, const FString& Kind, const FBSMenuColor& Tint, float T, float Time);
+	/** Rang du palier à montrer en grand : une carte d'abord, puis une arène, puis un mutateur ; −1 : aucun. */
+	BESTSLAYER_API int32 Finest(const TArray<FBSMenuHearthPiece>& Lit);
+	/** Grande brique : elle se pose, sa face se fend, les éclats de gauche tombent et montrent l'image ; le nom est frappé à droite. */
+	BESTSLAYER_API void PaintBreak(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuBreak& B, float T, float Time);
+	inline constexpr float BreakW = 860.f;
+	inline constexpr float BreakH = 376.f;
 	/** Braises d'un palier : Have pleines sur Cost, de gauche à droite depuis X ; renvoie la largeur. */
 	BESTSLAYER_API float PaintEmbers(IBSMenuCanvas& C, float X, float CenterY, int32 Have, int32 Cost, const FBSMenuColor& Tint);
 	/** Bandeau de l'écran de fin ; K : avancée de son entrée (0 à 1). */
@@ -203,6 +224,8 @@ private:
 	FBSMenuRect BrickRect(int32 Column, int32 Row) const;
 	FBSMenuRect SheetRect() const;
 	const FBSMenuHearthPiece* PieceAt(const FSpot& Spot) const;
+	/** Conduit pas encore rallumé, d'un seul bloc de maçonnerie. */
+	void PaintShaft(IBSMenuCanvas& C, const FBSMenuRect& R, int32 Cut) const;
 	void PaintBrick(IBSMenuCanvas& C, const FBSMenuItem& It, const FSpot& Spot) const;
 	void PaintSheet(IBSMenuCanvas& C) const;
 	void PaintFoot(IBSMenuCanvas& C) const;

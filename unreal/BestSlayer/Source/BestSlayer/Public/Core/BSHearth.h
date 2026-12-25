@@ -117,7 +117,7 @@ namespace BSHearth
 	BESTSLAYER_API void Settle(FBSSaveValue& Profile, const FBSSaveValue& Cfg);
 	/**
 	 * Compte une partie finie dans le profil. Run : result, wave, killer (type de l'ennemi), bosses
-	 * (« a,b »), banc, seed, hero.
+	 * (« a,b »), banc, seed, hero, essais (« carte:x,arene:y » : ce que le joueur vient d'essayer).
 	 * killer « duel » : partie PvP, hors du Foyer.
 	 */
 	BESTSLAYER_API FBSHearthReport Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, const FBSSaveValue& Cfg);
@@ -138,6 +138,8 @@ namespace BSHearth
 	/** Cartes, mutateurs… de ce genre pas encore ouverts : à retirer des tirages. Vide si le Foyer est éteint. */
 	BESTSLAYER_API std::vector<std::string> Locked(const std::string& Kind, const FBSSaveValue& Profile, const FBSSaveValue& Cfg);
 	BESTSLAYER_API bool Owns(const std::string& Kind, const std::string& Target, const FBSSaveValue& Profile);
+	/** Ouvert depuis peu et pas encore essayé (Run > essais) : l'écran le marque « Nouveau ». */
+	BESTSLAYER_API bool IsNew(const std::string& Kind, const std::string& Target, const FBSSaveValue& Profile);
 	/** Le joueur a déjà gagné une partie : le Banc d'épreuve lui est ouvert. */
 	BESTSLAYER_API bool HasWon(const FBSSaveValue& Profile);
 
