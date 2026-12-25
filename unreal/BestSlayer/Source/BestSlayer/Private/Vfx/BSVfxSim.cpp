@@ -1278,10 +1278,10 @@ void FBSVfxSight::Clear(FBSVfxSpike& Stone) const
 	}
 }
 
-void FBSVfxSim::RankLights(TArray<FBSVfxLight>& Lights)
+void FBSVfxSim::RankLights(TArray<FBSVfxLight>& Lamps)
 {
 	const auto Rank = [](const FBSVfxLight& L) { return L.Tier == EBSVfxTier::None ? EBSVfxTier::Strike : L.Tier; };
-	Lights.Sort([Rank](const FBSVfxLight& A, const FBSVfxLight& B) { return Rank(A) != Rank(B) ? Rank(A) < Rank(B) : A.Now() > B.Now(); });
+	Lamps.Sort([Rank](const FBSVfxLight& A, const FBSVfxLight& B) { return Rank(A) != Rank(B) ? Rank(A) < Rank(B) : A.Now() > B.Now(); });
 }
 
 void FBSVfxSim::ZoneLights(TArray<FBSVfxLight>& Out) const

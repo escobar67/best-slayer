@@ -555,7 +555,7 @@ public:
 	/** Lumières continues de cette image (zones, lumières tenues), à la suite des lumières brèves. */
 	void ZoneLights(TArray<FBSVfxLight>& Out) const;
 	/** Ordre d'attribution des lampes du monde, en nombre compté : l'étage d'abord (danger, coup, ambiance), puis la force. */
-	static void RankLights(TArray<FBSVfxLight>& Lights);
+	static void RankLights(TArray<FBSVfxLight>& Lamps);
 	const TArray<FBSVfxCrater>& GetCraters() const { return Craters; }
 	const TArray<FBSVfxWave>& GetWaves() const { return Waves; }
 	const TArray<FBSVfxZone>& GetZones() const { return Zones; }
