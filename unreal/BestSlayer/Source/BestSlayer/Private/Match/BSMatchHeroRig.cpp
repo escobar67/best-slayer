@@ -759,13 +759,20 @@ void UBSMatchHeroRig::TellHurt(const FVector& From, bool bRumble)
 	OnStruck.Broadcast(From);
 }
 
+void UBSMatchHeroRig::NoteStriker(const AActor* Source, const FName& SourceId, const FName& Tag)
+{
+	Striker = BSMatchPlay::StrikerOf(BSEnemyWorld::IdOf(Source), SourceId, Tag);
+}
+
 void UBSMatchHeroRig::HandleHurt(const FBSHeroHurtInfo& Hurt)
 {
+	if (Hurt.Taken > 0) { NoteStriker(Hurt.Source.Get(), Hurt.SourceId, Hurt.Tag); }
 	NoteHurt(Hurt.bLanded && !Hurt.bSoft && !Hurt.bEvaded, Hurt.bReadDodge, Hurt.Source.Get(), GetOwner()->GetActorLocation(), Hurt.Trauma, Hurt.bStaggered);
 }
 
 void UBSMatchHeroRig::HandleBrecheHurt(const FBSBrecheHurtInfo& Hurt)
 {
+	if (Hurt.Taken > 0) { NoteStriker(Hurt.Source.Get(), Hurt.SourceId, Hurt.Tag); }
 	NoteHurt(Hurt.bLanded && !Hurt.bSoft && !Hurt.bAbsorbed && !Hurt.bEvaded, Hurt.bReadDodge, Hurt.Source.Get(), Hurt.From, Hurt.Trauma, Hurt.bStaggered);
 	if (Hurt.bAbsorbed && !Hurt.bSoft && !Hurt.bEvaded) { OnStruck.Broadcast(Hurt.Source.Get() ? Hurt.Source.Get()->GetActorLocation() : Hurt.From); }
 }

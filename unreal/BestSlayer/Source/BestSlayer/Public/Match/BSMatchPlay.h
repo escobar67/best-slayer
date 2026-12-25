@@ -99,6 +99,8 @@ namespace BSMatchPlay
 	BESTSLAYER_API FString LaunchOptions(const FBSMatchLaunch& Launch);
 	/** Étiquette Godot d'un coup du Fantassin (hud.json > end_recap). */
 	BESTSLAYER_API FString HitTag(EBSHitTag Tag);
+	/** Qui a porté ce coup : l'auteur encore debout, sinon celui noté au départ du tir ou de la zone ; vide : le décor. */
+	BESTSLAYER_API FString StrikerOf(FName Standing, FName Noted, FName Tag);
 
 	/** Identifiant du jeu d'un héros (« Sévère », « demain9 », « DEMAIN-9 » → severe, demain_9) ; vide si inconnu. */
 	BESTSLAYER_API FString HeroIdOf(const FString& Text);

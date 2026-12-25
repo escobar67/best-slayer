@@ -217,6 +217,7 @@ namespace BSMenuCatalogDetail
 			L.Choice.Id = Id;
 			L.Choice.Label = Files.Waves.TextOr(Path(Key, TEXT("label")), Id);
 			L.Choice.Sub = Files.Waves.TextOr(Path(Key, TEXT("sub")), FString());
+			L.Choice.Lives = Files.Waves.IntOr(Path(Key, TEXT("respawns")), Files.Waves.IntOr(TEXT("solo_respawns"), 0));
 			Levels.Add(L);
 		}
 		Levels.Sort([](const FLevel& A, const FLevel& B) { return A.Budget < B.Budget; });
@@ -259,6 +260,7 @@ namespace BSMenuCatalogDetail
 			C.Id = Id;
 			C.Label = Files.Waves.TextOr(Path(Key, TEXT("label")), Id);
 			C.Sub = FString::FromInt(Waves) + FString(TEXT(" vagues, ")) + FString::FromInt(Bosses) + FString(TEXT(" boss"));
+			C.Waves = Waves;
 			C.bLocked = !Allowed(Available.Modes, Id);
 			Out.Modes.Add(C);
 		}
@@ -422,6 +424,25 @@ namespace BSMenuCatalogDetail
 			Out.Credits.Add(S);
 		}
 	}
+
+	/** Textes des cartes et des mutateurs, et épreuves du Banc d'épreuve dans l'ordre du fichier. */
+	void BuildHearth(const FBSMenuFiles& Files, FBSMenuCatalog& Out)
+	{
+		const int32 N = Files.Items.ArrayNum(TEXT("items"));
+		for (int32 I = 0; I < N; ++I)
+		{
+			const FString Row = FBSFlatJson::Key(TEXT("items"), I);
+			Out.HearthNotes.Add(FBSMenuHearthNote{FString(TEXT("carte:")) + Files.Items.TextOr(Path(Row, TEXT("id")), FString()), Files.Items.TextOr(Path(Row, TEXT("description")), FString())});
+		}
+		for (const FString& Id : Children(Files.Mutators, TEXT("mutators")))
+		{
+			const FString Row = FString(TEXT("mutators.")) + Id;
+			const FString Text = Files.Mutators.TextOr(Path(Row, TEXT("desc")), FString());
+			Out.HearthNotes.Add(FBSMenuHearthNote{FString(TEXT("mutateur:")) + Id, Text});
+			const int32 Stamps = Files.Mutators.IntOr(Path(Row, TEXT("epreuve")), 0);
+			if (Stamps > 0) { Out.Trials.Add(FBSMenuTrial{Id, Files.Mutators.TextOr(Path(Row, TEXT("label")), Id), Text, Stamps, Files.Mutators.NumberOr(Path(Row, TEXT("hooks.no_lives")), 0.f) > 0.f}); }
+		}
+	}
 }
 
 const FBSMenuHero* FBSMenuCatalog::Hero(const FString& Id) const
@@ -457,6 +478,21 @@ const FBSMenuChoice* FBSMenuCatalog::Map(const FString& Id) const
 int32 FBSMenuCatalog::RankThreshold(int32 Rank) const
 {
 	return Rank <= 0 ? 0 : FMath::RoundToInt(RankBase * FMath::Pow(static_cast<float>(Rank), RankExponent));
+}
+
+FString FBSMenuCatalog::HearthNote(const FString& Kind, const FString& Target) const
+{
+	if (Kind == FString(TEXT("arene")))
+	{
+		const FBSMenuChoice* Place = Map(Target);
+		return Place != nullptr ? Place->Sub : FString();
+	}
+	const FString Id = Kind + FString(TEXT(":")) + Target;
+	for (const FBSMenuHearthNote& Note : HearthNotes)
+	{
+		if (Note.Id == Id) { return Note.Text; }
+	}
+	return FString();
 }
 
 int32 FBSMenuCatalog::RankFor(int32 Pm) const
@@ -579,6 +615,7 @@ bool BSMenuCatalog::Build(const FBSMenuFiles& Files, const FBSMenuAvailability& 
 	BuildChoices(Files, Available, Out, Errors);
 	BuildEnd(Files.Hud, Out);
 	BuildMeta(Files.Meta, Available, Out);
+	BuildHearth(Files, Out);
 	BuildCredits(Files.Credits, Files.Year, Out);
 	BuildLicenses(Files, Out);
 	BuildVersion(Files, Out);

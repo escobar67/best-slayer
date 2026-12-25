@@ -94,6 +94,7 @@
 		"match.gate_announce": "gate_announce",
 		"ui.offer_open": "offer_open",
 		"ui.refuse": "ui_refuse",
+		"foyer.palier": "foyer_palier",
 		"mere_crachat.mortar_lob": "explosion",
 		"mere_crachat.mortar_land": "boss_impact_mere_crachat",
 		"mere_crachat.mortar_land_quiet": "boss_impact_mere_crachat_quiet",
@@ -150,6 +151,14 @@
 				"priority": 3,
 				"ui": true,
 				"files": ["ue_offer_open_1.wav"]
+			},
+			"foyer_palier": {
+				"min_interval_s": 1.0,
+				"volume_db": -7.0,
+				"bus": "Interface",
+				"priority": 3,
+				"ui": true,
+				"files": ["ue_foyer_palier_1.wav"]
 			},
 			"ui_refuse": {
 				"min_interval_s": 0.25,

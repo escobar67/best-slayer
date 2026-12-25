@@ -34,6 +34,9 @@ private:
 
 namespace BSEnemyWorld
 {
+	/** Identifiant de l'ennemi ou du boss (« tireur », « mere_crachat ») ; None pour tout le reste. */
+	BESTSLAYER_API FName IdOf(const AActor* Actor);
+
 	/**
 	 * Le décor coupe-t-il le segment From → To ? Seuls les objets qui BLOQUENT le canal Channel comptent (pas les volumes
 	 * déclencheurs ni les ramassables en recouvrement), sauf les personnages, les ennemis et les orbes (étiquettes
@@ -138,6 +141,10 @@ public:
 	/** Mutateur « Cadence Folle » (mutator_set.gd > apply_to_enemy) : récupération et intervalle de tir × cette valeur. Posé avant BeginPlay. */
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Ennemi")
 	float AttackCooldownScale = 1.f;
+
+	/** Épreuve : il connaît sa deuxième attaque quelle que soit la vague. Posé avant BeginPlay. */
+	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Ennemi")
+	bool bEarlyLesson = false;
 
 	/** Vague de l'ennemi, posée avant BeginPlay : elle ouvre sa deuxième attaque. 0 : inconnue, il ne la connaît pas. */
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Ennemi")

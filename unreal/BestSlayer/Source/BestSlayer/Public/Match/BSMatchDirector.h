@@ -79,6 +79,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") int32 Seed = 1;
 	/** Mutateurs imposés, séparés par des virgules (essai, capture) ; « off » : aucun ; vide : ceux tirés au sort par la partie. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString Mutators;
+	/** Épreuves du Banc d'épreuve choisies à l'accueil (« t_hate,t_peau_nue ») : elles s'ajoutent au tirage. Solo seulement. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString Epreuves;
 	/** Porte d'entrée du Contremaître. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") TObjectPtr<AActor> BossDoor;
 
@@ -160,6 +162,9 @@ public:
 	bool IsRunning() const { return Run.IsValid() && Run->IsStarted(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") bool IsOver() const { return IsRunning() && Run->GetState().IsOver(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") bool IsVictory() const;
+	const TArray<FString>& GetFallenBosses() const { return FallenBosses; }
+	/** Type de l'ennemi qui a frappé le joueur de ce poste en dernier ; vide : décor. */
+	FString GetStriker() const;
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") int32 GetAliveEnemies() const { return Enemies.Num(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") ABSBossBase* GetBoss() const { return Boss.Get(); }
 	/** Boss debout ; deux avec le mutateur Double Boss. GetBoss est celui que le joueur vient de frapper. */
@@ -392,6 +397,10 @@ private:
 	bool bLoot = false;
 	FBSEnemyMutation Mutation;
 	float KillHealPct = 0.f;
+	/** Reste d'expérience quand un mutateur change le nombre d'ennemis (FBSMatchTwist::KillXp). */
+	double XpCarry = 0.0;
+	/** Boss tombés dans cette partie, pour les trophées du hub. */
+	TArray<FString> FallenBosses;
 	/** Attente de la bannière des mutateurs ; négatif : dite, ou rien à dire. */
 	float BannerIn = -1.f;
 	bool bNightWaits = false;

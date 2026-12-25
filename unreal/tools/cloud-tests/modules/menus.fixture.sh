@@ -3,6 +3,8 @@
 #  - JSON du jeu aplatis (même règle que heros_commun.fixture.sh et BSFlatJsonLoader) ;
 #  - fr.po en entier ; tailles des images d'assets/ui ; largeurs des caractères des polices de BestSlayer/Fonts.
 set -euo pipefail
+rm -rf "$BS_OUT/reglages-menus"
+python3 "$BS_HERE/tuned_data.py" "$BS_REPO" "$BS_OUT/reglages-menus"
 python3 - "$BS_REPO" "$BS_OUT/BSMenuFixture.h" <<'PY'
 import json, os, struct, sys
 repo, dst = sys.argv[1], sys.argv[2]
@@ -52,6 +54,8 @@ def advances(path):
 data = os.path.join(repo, "assets", "data")
 files = ["hud.json", "arena_maps.json", "arena_waves.json", "meta.json", "alpha.json", "tutorial.json", "data_manifest.json"] + sorted("heroes/" + f for f in os.listdir(data + "/heroes") if f.endswith(".json"))
 src = {n: os.path.join(data, n) for n in files}
+# Cartes et mutateurs du Foyer : données réglées pour Unreal (Data/reglages par-dessus assets/data)
+for n in ("loot_items.json", "mutators.json"): src[n] = os.path.join(os.path.dirname(dst), "reglages-menus", n)
 src["map_art.json"] = os.path.join(repo, "assets/ui/maps/map_art.json"); src["credits.json"] = os.path.join(repo, "assets/ui/credits.json")
 with open(dst, "w", encoding="utf-8") as f:
     f.write("// Généré par modules/menus.fixture.sh : ne pas modifier.\n#pragma once\n#include <map>\n#include <string>\n#include <vector>\nnamespace BSMenuFixture {\nstruct FEntry { const char* Key; float Number; const char* Text; };\n")
@@ -60,6 +64,7 @@ with open(dst, "w", encoding="utf-8") as f:
         out = []; flat("", json.load(open(p, encoding="utf-8")), out)
         f.write(f"{{{c(n)}, {{\n" + "".join(f"{{{c(k)}, {v!r}f, {c(t) if t is not None else 'nullptr'}}},\n" for k, v, t in out) + "}},\n")
     f.write("}; return M; }\n")
+    f.write("inline const char* Hearth() { return\n" + "\n".join(c(l) for l in open(os.path.join(repo, "unreal/BestSlayer/Data/foyer.json"), encoding="utf-8")) + "; }\n")
     f.write("inline const char* Po() { return\n" + "\n".join(c(l) for l in open(os.path.join(repo, "assets/i18n/fr.po"), encoding="utf-8")) + "; }\n")
     f.write("inline const std::vector<std::vector<const char*>>& Licenses() { static const std::vector<std::vector<const char*>> M = {\n")
     for l in json.load(open(src["credits.json"], encoding="utf-8"))["license_files"]:
