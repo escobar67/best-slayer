@@ -68,3 +68,6 @@ une couche de la banque du jeu (`assets/audio/CREDITS.md`).
 
 Voix des héros, une personne par héros (fiches : `audio_cues.json > audio_overlay > voices > casting`) : Fantassin
 `oga_aventurier_*`, Sévère `oga_femme3_*`, Demain-9 `oga_nocturne_*`, Brèche `oga_peine_*`.
+
+Les sons de l'Arpenteur, du Bourdon et du Glaneur (`unreal/tools/derive_bestiary_sounds.py`) sont des montages de ces
+mêmes prises CC0 ; aucune prise nouvelle.
