@@ -163,6 +163,22 @@ bool BSNetCode::IsPartial(const FString& Text)
 	return Seen > 0 && Seen <= Len;
 }
 
+namespace BSNetCodeImpl
+{
+	/** « gamespc2 », « SALON » : des lettres, puis des chiffres ou rien, comme un nom de machine. Un vrai code sur sept a cette forme : son contrôle tranche. */
+	bool LooksLikeName(const FString& Text)
+	{
+		bool bEnd = false;
+		for (int32 I = 0; I < Text.Len(); ++I)
+		{
+			const bool bNumber = (*Text)[I] >= TEXT('0') && (*Text)[I] <= TEXT('9');
+			if (I == 0 ? bNumber : bEnd && !bNumber) { return false; }
+			bEnd = bNumber;
+		}
+		return !Text.IsEmpty();
+	}
+}
+
 bool BSNetCode::IsMeant(const FString& Text)
 {
 	int32 Gaps = 0;
@@ -184,6 +200,7 @@ bool BSNetCode::IsMeant(const FString& Text)
 		bLetter = bLetter || !bNumber;
 	}
 	const int32 Count = Text.Len() - Gaps;
+	if (Gaps == 0 && BSNetCodeImpl::LooksLikeName(Text)) { return Read(Text).IsOk(); }
 	if (Gaps == 1) { return At == Len / 2 && Count >= Len - 2 && Count <= Len + 1; }
 	return Gaps == 0 && ((Count == Len && IsPartial(Text)) || (bDigit && bLetter && Count >= Len - 2 && Count <= Len + 1));
 }

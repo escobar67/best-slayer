@@ -263,6 +263,8 @@ private:
 
 	/** Un code s'écrit en majuscules avec son tiret ; une adresse reste comme tapée. */
 	FString Written() const;
+	/** À la place de l'adresse, ou du code, d'un hôte sur Internet. */
+	FString Masked() const;
 	void BuildFound(TArray<FBSMenuItem>& Out) const;
 	void PaintFound(IBSMenuCanvas& C) const;
 	void JoinFound(const FString& Where);

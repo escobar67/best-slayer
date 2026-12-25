@@ -1275,6 +1275,30 @@ BS_TEST(FBSMenusCodeTest, "BestSlayer.Menus.CodeEtSalonsVoisins")
 	Door.Pasted(TEXT("K7OP-4R2X"));
 	BS_TRUE("O refusé, avec la raison", ShowsText(Door, TEXT("ni 0, ni 1")));
 
+	// Invité : le code d'Internet qu'il a écrit contient l'adresse de son ami, il se cache comme elle
+	for (const TCHAR* Ip : {TEXT("82.64.10.7"), TEXT("192.168.1.20")})
+	{
+		const bool bSecret = BSMenuAddress::IsPublic(FString(Ip));
+		const FString Given = BSNetCode::Make(FString(Ip), 1);
+		BS_TRUE("le code vaut son adresse", BSMenuAddress::IsPublic(Given) == bSecret && BSMenuAddress::IsPublic(Given.Replace(TEXT("-"), TEXT("")).ToLower()) == bSecret);
+		FBSMenuOnline Guest(Full(), FBSMenuOnlineView());
+		Guest.Resize(1920.f);
+		Wait(Guest, 0.6f);
+		Guest.Input(EBSMenuInput::Down);
+		Guest.Pasted(Given);
+		Wait(Guest, 0.6f);
+		BS_TRUE("posé : masqué s'il mène à Internet", ShowsText(Guest, *Given) == !bSecret && ShowsText(Guest, TEXT("••••-••••")) == bSecret);
+		BS_TRUE("dessin", PaintFlaws(Guest, bSecret ? "coop_code_masque" : "coop_code_clair").IsEmpty());
+		Guest.Input(EBSMenuInput::Accept);
+		FBSMenuOnlineView Going;
+		Going.Stage = EBSMenuOnlineStage::Joining;
+		Guest.SetView(Going);
+		Wait(Guest, 0.6f);
+		BS_TRUE("pendant la connexion aussi", ShowsText(Guest, *Given) == !bSecret && ShowsText(Guest, TEXT("••••-••••")) == bSecret && PaintFlaws(Guest, bSecret ? "coop_connexion_masquee" : "coop_connexion_claire").IsEmpty());
+	}
+	BS_TRUE("code mal recopié : masqué", BSMenuAddress::IsPublic(TEXT("K7OP-4R2X")));
+	BS_TRUE("nom de machine de huit signes", BSMenuAddress::Fault(TEXT("gamespc2")).IsEmpty() && !BSMenuAddress::IsPublic(TEXT("gamespc2")));
+
 	// Manette : huit appuis, puis Se connecter sous le pouce
 	FBSMenuOnline Pad(Full(), FBSMenuOnlineView());
 	Pad.Env.bPad = true;

@@ -207,6 +207,12 @@ bool BSMenuAddress::IsPublic(const FString& Address)
 {
 	using namespace BSMenuAddressDetail;
 	if (Address.IsEmpty()) { return false; }
+	if (BSNetCode::IsMeant(Address))
+	{
+		// Un code contient l'adresse : c'est elle qu'on juge. Mal recopié, il en dit encore presque tout : masqué
+		const BSNetCode::FRead Code = BSNetCode::Read(Address);
+		return !Code.IsOk() || IsPublic(Code.Address);
+	}
 	const FString Host = Split(Address).Host;
 	int32 V[4];
 	if (ReadV4(Host, V))

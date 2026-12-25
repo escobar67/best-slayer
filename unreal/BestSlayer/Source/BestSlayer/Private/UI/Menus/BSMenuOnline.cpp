@@ -444,7 +444,7 @@ void FBSMenuOnline::BuildDoor(TArray<FBSMenuItem>& Out) const
 	const bool bSecret = !bTypingHere && BSMenuAddress::IsPublic(Address);
 	const float ShowW = bSecret ? 148.f : 0.f;
 	FBSMenuItem Field = Make(TEXT("address"), FString(), EBSMenuItemKind::Field, {DoorX, FieldY, DoorW - ShowW, 56.f});
-	Field.Value = bSecret && !bReveal ? BSMenuOnline::Shown({Address, EBSMenuOnlineReach::Public}, false) : Written();
+	Field.Value = bSecret && !bReveal ? Masked() : Written();
 	Field.Note = DoorNote();
 	Field.bOn = bTypingHere;
 	Out.Add(Field);
@@ -459,7 +459,15 @@ void FBSMenuOnline::BuildDoor(TArray<FBSMenuItem>& Out) const
 
 FString FBSMenuOnline::Written() const
 {
-	return BSNetCode::IsPartial(Address) || BSNetCode::IsMeant(Address) ? BSNetCode::Pretty(Address) : Address;
+	// En train de s'écrire, un début de code prend déjà son tiret ; un nom de machine fini reste comme il est
+	const bool bCode = BSNetCode::IsMeant(Address) || (bTyping && Address.Len() < BSNetCode::Len && BSNetCode::IsPartial(Address));
+	return bCode ? BSNetCode::Pretty(Address) : Address;
+}
+
+FString FBSMenuOnline::Masked() const
+{
+	const bool bCode = BSNetCode::IsMeant(Address);
+	return BSMenuOnline::Shown({bCode ? FString() : Address, EBSMenuOnlineReach::Public, bCode ? Address : FString()}, false);
 }
 
 void FBSMenuOnline::BuildFound(TArray<FBSMenuItem>& Out) const
@@ -837,7 +845,7 @@ void FBSMenuOnline::Type(bool bOn, bool bName)
 	bNaming = bName;
 	bKeypad = Env.bPad;
 	bLetters = bWasPad ? bLetters : bName;
-	bCodePad = bWasPad ? bCodePad : !bName && (Address.IsEmpty() || BSNetCode::IsPartial(Address) || BSNetCode::IsMeant(Address));
+	bCodePad = bWasPad ? bCodePad : !bName && (Address.IsEmpty() || BSNetCode::IsMeant(Address) || (Address.Len() < BSNetCode::Len && BSNetCode::IsPartial(Address)));
 	Dismiss();
 	Rebuild();
 	if (bKeypad && !bWasPad) { Page.SetFocus(Page.Items[0].Id); }
@@ -1334,7 +1342,7 @@ void FBSMenuOnline::PaintDoor(IBSMenuCanvas& C) const
 	{
 		// Pavé : l'adresse se relit en s'écrivant. Connexion en cours : une adresse publique reste masquée
 		const bool bClear = bTyping || !BSMenuAddress::IsPublic(Address);
-		Still({DoorX, FieldY, DoorW, 56.f}, bClear ? Written() : BSMenuOnline::Shown({Address, EBSMenuOnlineReach::Public}, false), DoorNote(), bTyping);
+		Still({DoorX, FieldY, DoorW, 56.f}, bClear ? Written() : Masked(), DoorNote(), bTyping);
 	}
 	if (View.Stage == EBSMenuOnlineStage::Joining)
 	{
