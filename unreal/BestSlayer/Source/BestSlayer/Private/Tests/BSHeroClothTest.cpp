@@ -539,6 +539,20 @@ BS_TEST(FBSHeroClothTipSpeedTest, "BestSlayer.HeroCloth.PasDeSautDePointe")
 	BS_PASS;
 }
 
+BS_TEST(FBSHeroClothWindWatchTest, "BestSlayer.HeroCloth.VentReluApresLArene")
+{
+	FBSWindWatch Hub, Match;
+	BS_TRUE("tout de suite", Hub.Due(0.016f) && Match.Due(0.016f));
+	BS_FALSE("puis pas à chaque image", Match.Due(0.016f));
+	BS_TRUE("une seconde après, l'arène a pu être posée", Match.Due(1.f));
+	Match.Found();
+	BS_FALSE("trouvée : plus jamais", Match.Due(10.f));
+	int32 Reads = 1;
+	for (int32 I = 0; I < 1000; ++I) { Reads += Hub.Due(0.5f) ? 1 : 0; }
+	BS_EQ("au hub, sans arène, elle cesse de chercher", Reads, 8);
+	BS_PASS;
+}
+
 BS_TEST(FBSHeroClothTurnTest, "BestSlayer.HeroCloth.Virage")
 {
 	for (const TCHAR* Id : ClothHeroes)

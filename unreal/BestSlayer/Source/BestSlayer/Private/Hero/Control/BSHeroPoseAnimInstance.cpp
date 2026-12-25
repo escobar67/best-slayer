@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Hero/Control/BSHeroDress.h"
 
 namespace
 {
@@ -42,6 +43,7 @@ void FBSHeroPoseProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSecon
 	{
 		HeroSetup = Hero->GetSetup();
 		HeroStage = Hero->GetStage();
+		Wind = Hero->GetWind();
 		PendingS += DeltaSeconds;
 		// La mise en scène tient tout le corps : ses pieds, son regard et son souffle sont les siens
 		Living.Input.Weight = static_cast<double>(1.f - FMath::Clamp(HeroStage.Weight, 0.f, 1.f));
@@ -205,7 +207,7 @@ bool FBSHeroPoseProxy::Evaluate(FPoseContext& Output)
 		FBSPoseBone World = HeroPoseBoneOf(MeshToWorld);
 		World.Pos = World.Pos * 0.01;
 		World.Scale *= 0.01;
-		Cloth.Tick(ElapsedS, World, HeroSetup->Wind, bWhip, bGrounded, Locals);
+		Cloth.Tick(ElapsedS, World, Wind, bWhip, bGrounded, Locals);
 	}
 	for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
 	{
@@ -219,6 +221,17 @@ void UBSHeroPoseAnimInstance::Configure(const TSharedPtr<const FBSHeroPoseSetup>
 	EntranceClips.Reset();
 	for (UAnimSequence* Clip : InClips) { EntranceClips.Add(Clip); }
 	Setup = InSetup;
+}
+
+void UBSHeroPoseAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
+{
+	Super::NativeUpdateAnimation(DeltaSeconds);
+	if (Setup.IsValid() && Setup->Cloth.bEnabled && WindWatch.Due(DeltaSeconds)) { ReadWind(); }
+}
+
+void UBSHeroPoseAnimInstance::ReadWind()
+{
+	if (BSHeroDress::ReadWind(GetSkelMeshComponent() ? GetSkelMeshComponent()->GetWorld() : nullptr, Wind)) { WindWatch.Found(); }
 }
 
 void UBSHeroPoseAnimInstance::TakeOver(const UBSClipAnimInstance& Other)

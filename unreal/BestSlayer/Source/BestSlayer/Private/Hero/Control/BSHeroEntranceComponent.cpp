@@ -151,6 +151,7 @@ void UBSHeroEntranceComponent::SeatAnimation()
 	if (Dressed)
 	{
 		Dressed->Configure(PoseSetup, Used);
+		Dressed->ReadWind(); // l'arène a pu être posée depuis l'habillage
 		// La pose de cette image est calculée après cette mise en scène
 		Mesh->AddTickPrerequisiteComponent(this);
 	}

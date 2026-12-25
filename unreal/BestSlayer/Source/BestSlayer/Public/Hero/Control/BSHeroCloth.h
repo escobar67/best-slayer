@@ -45,6 +45,25 @@ struct BESTSLAYER_API FBSClothWind
 	FVector At(double TimeS, double Phase) const;
 };
 
+/** Quand relire le vent : l'arène est souvent posée après les héros. Tout de suite, puis chaque seconde ; s'arrête à l'arène trouvée. */
+struct BESTSLAYER_API FBSWindWatch
+{
+	/** Vrai quand il faut chercher l'arène ; au plus Tries fois (hub, cartes d'essai : il n'y en a pas). */
+	bool Due(float Dt)
+	{
+		WaitS -= Dt;
+		if (Tries <= 0 || WaitS > 0.f) { return false; }
+		--Tries;
+		WaitS = 1.f;
+		return true;
+	}
+	void Found() { Tries = 0; }
+
+private:
+	float WaitS = 0.f;
+	int32 Tries = 8;
+};
+
 /** Étoffes d'un héros (`Data/etoffes.json > heroes > <id>`). */
 struct BESTSLAYER_API FBSHeroClothConfig
 {
