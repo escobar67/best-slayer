@@ -86,7 +86,7 @@ namespace BSBestiaryLines
 			Names = Names.IsEmpty() ? FString(L->Short) : Names + FString(TEXT(", ")) + L->Short;
 			++Known;
 			// La leçon ne sort que pour celui qui en a besoin : l'ennemi qui a fini sa dernière partie
-			if (LastFoe == L->Id) { OutRule = FString(TEXT("La dernière fois, il t'a eu. ")) + L->Rule; }
+			if (LastFoe == L->Id) { OutRule = FString(L->Name) + FString(TEXT(" t'a eu la dernière fois. ")) + L->Rule; }
 		}
 		// « À partir d'ici » et non « arrive » : le tirage de la vague peut ne pas le sortir tout de suite (une fois sur dix)
 		return Known == 0 ? FString() : FString(TEXT("À partir d'ici : ")) + Names;

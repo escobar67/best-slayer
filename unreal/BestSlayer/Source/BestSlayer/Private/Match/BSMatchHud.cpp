@@ -1234,7 +1234,7 @@ int32 UBSMatchHudWidget::PaintDown(const FGeometry& Geo, FSlateWindowElementList
 	const float Top = Geo.GetLocalSize().Y * 0.42f;
 	Band(Geo, Out, Layer, S, Top, TEXT("K.O."), BSMatchPlay::DownText(State.SecondsToRespawn(1), bSolo, State.RespawnsLeft(), D.TeamSize() - 1, Revive),
 		Revive > 0.f ? Palette::HpHigh : Danger(Palette::HpLow), HudAlpha(), 1.f);
-	BSHudGuides::PaintLesson(Geo, Out, Layer + 3, Top + 200.f * S, BSBestiaryLines::Fell(D.GetStriker()), GuideStyle(S));
+	BSHudGuides::PaintLesson(Geo, Out, Layer + 3, Top + (Revive > 0.f ? 200.f : 164.f) * S, BSBestiaryLines::Fell(D.GetStriker()), GuideStyle(S));
 	if (Revive > 0.f)
 	{
 		// Relève en cours : la jauge se lit plus vite que le chiffre (même dessin que chez un invité)

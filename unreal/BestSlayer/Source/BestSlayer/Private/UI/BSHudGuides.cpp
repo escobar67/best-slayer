@@ -15,6 +15,16 @@ namespace BSHudGuidesImpl
 	constexpr float Safe = 0.86f;
 	/** Largeur de la leçon du K.O. (px à 1080p). */
 	constexpr float LessonPx = 860.f;
+
+	/** Voile d'encre fondu aux deux bouts, comme sous les bandeaux : un conseil se lit devant un ennemi rouge ou le couchant. */
+	void InkVeil(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, float Width, float High, float S, float Alpha)
+	{
+		const float Wide = Width + 160.f * S;
+		const FLinearColor Ink = BSHudPaint::WithAlpha(BSHudPaint::Palette::Ink, 0.7f * Alpha);
+		const FLinearColor Clear = BSHudPaint::WithAlpha(BSHudPaint::Palette::Ink, 0.f);
+		BSHudPaint::Gradient(Out, Layer, Geo, FVector2f(Geo.GetLocalSize().X * 0.5f - Wide * 0.5f, Top - 5.f * S), FVector2f(Wide, High + 10.f * S), true,
+			{{0.f, Clear}, {0.2f, Ink}, {0.8f, Ink}, {1.f, Clear}});
+	}
 	/** Le nom flotte au-dessus du lieu (cm), jamais sur la ligne de vague (px). */
 	constexpr float NameUpCm = 250.f;
 	constexpr float NameTopPx = 285.f;
@@ -212,7 +222,10 @@ void BSHudGuides::PaintLesson(const FGeometry& Geo, FSlateWindowElementList& Out
 {
 	if (Line.IsEmpty()) { return; }
 	const float Width = FMath::Min(BSHudGuidesImpl::LessonPx * Look.S, static_cast<float>(Geo.GetLocalSize().X) * 0.86f);
-	BSHudPaint::WrappedCentered(Out, Layer, Geo, Geo.GetLocalSize().X * 0.5f, Top, Width, Line, BSHudPaint::Readable(Look.Body, 21.f, Look.S, Look.BasePx),
+	const FSlateFontInfo F = BSHudPaint::Readable(Look.Body, 21.f, Look.S, Look.BasePx);
+	const int32 Rows = FMath::Clamp(BSHudPaint::WrapLines(Line, F, Width).Num(), 1, 3);
+	BSHudGuidesImpl::InkVeil(Geo, Out, Layer, Top, Width, BSHudPaint::LineHeight(F, 1.3f) * static_cast<float>(Rows), Look.S, Look.Alpha);
+	BSHudPaint::WrappedCentered(Out, Layer + 1, Geo, Geo.GetLocalSize().X * 0.5f, Top, Width, Line, F,
 		BSHudPaint::WithAlpha(BSHudPaint::Palette::Ivory, 0.95f * Look.Alpha), 1.3f, 3);
 }
 
@@ -227,8 +240,13 @@ float BSHudGuides::PaintComing(const FGeometry& Geo, FSlateWindowElementList& Ou
 	const float Cx = Geo.GetLocalSize().X * 0.5f;
 	TextCentered(Out, Layer, Geo, Cx, Top, BSHudGuidesImpl::Label(Line), Readable(Look.Body, 21.f, Look.S, Look.BasePx), WithAlpha(Palette::Ivory, 0.95f * Alpha), 2.f * Look.S);
 	if (Rule.IsEmpty()) { return 32.f * Look.S; }
-	TextCentered(Out, Layer, Geo, Cx, Top + 30.f * Look.S, BSHudGuidesImpl::Label(Rule), Readable(Look.Body, 18.f, Look.S, Look.BasePx), WithAlpha(Palette::TextDim, Alpha), 2.f * Look.S);
-	return 60.f * Look.S;
+	// Gris sur un ciel de crépuscule, la règle ne se lisait pas : ivoire, sur un voile d'encre
+	const FText Words = BSHudGuidesImpl::Label(Rule);
+	const FSlateFontInfo RuleF = Readable(Look.Body, 19.f, Look.S, Look.BasePx);
+	const FVector2f Size = Measure(Words, RuleF);
+	BSHudGuidesImpl::InkVeil(Geo, Out, Layer, Top + 34.f * Look.S, Size.X, Size.Y, Look.S, Alpha);
+	TextCentered(Out, Layer + 1, Geo, Cx, Top + 34.f * Look.S, Words, RuleF, WithAlpha(Palette::Ivory, 0.9f * Alpha), 2.f * Look.S);
+	return 66.f * Look.S;
 }
 
 float BSHudGuides::PaintEvent(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& Line, bool bUrgent, const FStyle& Look)

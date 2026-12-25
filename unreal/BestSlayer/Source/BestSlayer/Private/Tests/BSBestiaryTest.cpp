@@ -517,7 +517,7 @@ BS_TEST(FBSBestiaryLessons, "BestSlayer.Bestiary.EveryKillerHasALesson")
 	BS_TRUE("inconnu : rien", BSBestiaryLines::Fell(TEXT("")).IsEmpty() && BSBestiaryLines::Fell(TEXT("duel")).IsEmpty());
 	FString Rule;
 	BS_TRUE("un nouveau", BSBestiaryLines::Coming(TEXT("tireur"), TEXT("faucheur"), Rule) == FString(TEXT("À partir d'ici : Tireur")) && Rule.IsEmpty());
-	BS_TRUE("deux nouveaux, et celui qui t'a battu garde sa leçon", BSBestiaryLines::Coming(TEXT("tireur,petard"), TEXT("petard"), Rule) == FString(TEXT("À partir d'ici : Tireur, Pétard")) && Rule.StartsWith(TEXT("La dernière fois, il t'a eu.")));
+	BS_TRUE("deux nouveaux, et celui qui t'a battu garde sa leçon", BSBestiaryLines::Coming(TEXT("tireur,petard"), TEXT("petard"), Rule) == FString(TEXT("À partir d'ici : Tireur, Pétard")) && Rule.StartsWith(TEXT("Un Pétard t'a eu la dernière fois.")));
 	BS_TRUE("rien de neuf : rien", BSBestiaryLines::Coming(TEXT(""), TEXT("petard"), Rule).IsEmpty() && Rule.IsEmpty());
 	BS_FALSE("les Élites aussi", BSBestiaryLines::Coming(BSBestiaryLines::EliteId(), TEXT(""), Rule).IsEmpty());
 	BS_PASS;
