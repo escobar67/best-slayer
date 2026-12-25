@@ -161,13 +161,13 @@
 			},
 			"B": {
 				"luminance": 0.057,
-				"saturation": 0.449,
+				"saturation": 0.45,
 				"rugosite": 0.529,
 				"metal": 0.0,
 				"nu": 0.006,
 				"coulures": 0.021,
 				"teinte": 0.983,
-				"ecart": 0.053
+				"ecart": 0.04
 			},
 			"C": {
 				"luminance": 0.023,
@@ -180,7 +180,7 @@
 				"ecart": 0.927
 			}
 		},
-		"empreinte": "f4b1e98e52ea80df"
+		"empreinte": "073cc2d8a162cc1e"
 	},
 	"astrarique": {
 		"avant": {
@@ -557,10 +557,10 @@
 				"nu": 0.0,
 				"coulures": 0.0,
 				"teinte": 1.0,
-				"ecart": 0.242
+				"ecart": 0.243
 			}
 		},
-		"empreinte": "c9dbb7f45b2fc928"
+		"empreinte": "c3868c7be0280d73"
 	},
 	"fantassin": {
 		"avant": {

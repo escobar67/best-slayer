@@ -564,8 +564,8 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.099,
-						"compense": 1.142,
+						"rugosite_decalage": -0.1,
+						"compense": 1.148,
 						"metal": 0.0
 					}
 				},
@@ -1203,8 +1203,8 @@
 						"gain": 1.182,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.192,
-						"compense": 1.067,
+						"rugosite_decalage": -0.193,
+						"compense": 1.071,
 						"metal": 0
 					}
 				}

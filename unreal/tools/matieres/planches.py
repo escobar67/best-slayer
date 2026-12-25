@@ -226,10 +226,11 @@ def peinture_chantier():
 def peau_pustules():
     """Mère-Crachat : verrues de trois tailles, chacune percée d'un pore, sur une peau plissée."""
     gx, gy = photo_slopes(acg("Leather026", "NormalGL"), 2)
-    fold, _, _ = worley(61, 260, warp=0.05, stretch=0.6)
-    height = -0.0024 * step(0.018, 0.0, fold[1] - fold[0]) + 0.004 * (noise(62, 5, 3) - 0.5)
+    # Plis couchés, comme au cou d'un crapaud ; debout, la gorge tendue les étire en écorce
+    fold, _, _ = worley(61, 230, warp=0.05, stretch=2.4)
+    height = -0.0018 * step(0.018, 0.0, fold[1] - fold[0]) + 0.004 * (noise(62, 5, 3) - 0.5)
     tone = 0.5 - 0.17 * step(0.014, 0.0, fold[1] - fold[0]) + 0.10 * (noise(63, 4, 3) - 0.5)
-    for seed, count, size, force in ((64, 34, 0.030, 1.0), (65, 120, 0.014, 0.9), (66, 420, 0.0062, 0.7)):
+    for seed, count, size, force in ((64, 40, 0.034, 1.2), (65, 130, 0.016, 1.0), (66, 420, 0.0062, 0.7)):
         d, who, _ = worley(seed, count, warp=0.012)
         grow = rng(seed + 100).uniform(0.45, 1.0, count)[who] * step(0.25, 0.55, noise(67, 3, 2) + 0.25)
         q = d[0] / (size * np.maximum(grow, 0.05))
