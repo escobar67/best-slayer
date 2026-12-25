@@ -2,9 +2,9 @@
 
 Une forte diagonale, un seul point clair, une matière par famille d'objet. `focale` courte : l'objet arrive sur nous.
 """
-from recettes import (S, ancre, anneau, arc, basket, bloc, boule, botte, cadran, carte, chaine, charge, copie, couronne, cristal, croix, cs, epee, fissuree,
+from recettes import (S, ancre, anneau, arc, basket, bloc, boule, botte, botte_cuir, cadran, carte, chaine, charge, copie, couronne, cristal, croix, cs, epee, fissuree,
                       goutte, lame, lueur, math, plaque, pointe, poignee, pose, rempart, rivet, rivets, sablier, sceau, tour, tube)
-from recettes_autres import coeur, cuirasse, flacon, heaume, livre, poids, poing
+from recettes_autres import _dalles, coeur, cuirasse, flacon, heaume, livre, poids, poing
 
 VIF = 9
 
@@ -54,15 +54,13 @@ def soufflet_de_face(ouvert=3):
     return p
 
 
-def drape(n=60, h=44, f=None, mat="drap", trous=0.0):
-    """Tissu libre : f(u, t) donne le point ; `trous` : part arrachée vers le bas."""
+def drape(n=60, h=44, f=None, mat="drap"):
+    """Tissu libre : f(u, t) donne le point."""
     import bmesh
     bm = bmesh.new()
     g = [[bm.verts.new(f(i / n, j / h)) for i in range(n + 1)] for j in range(h + 1)]
     for j in range(h):
         for i in range(n):
-            if S.R.random() < trous * max(0, j / h - .62) * 2.2:
-                continue
             bm.faces.new((g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j + 1][i]))
     m = S.bpy.data.meshes.new("drape")
     bm.to_mesh(m)
@@ -85,21 +83,52 @@ def givre(at, n=6, r=.30, vif=0):
 
 # --- Légendaires -------------------------------------------------------------------------------------------------------------
 
-@carte("puissance_legendaire", "melee", lambda T, A: [T.fumee(A["choc"][0], .40), T.traine([(.98, .42), (.80, .66), (.52, .84), (.28, .80)], 150, 30)],
-       lambda T, A: [T.etincelles(A["choc"][0], 26, .34, vers=200, ouvert=2.2, gros=1.3)], focale=34, remplit=.92)
+def fendre(objets, ecart, tourne):
+    """Coupe les objets par le plan x = 0 : deux moitiés pleines, écartées et penchées."""
+    import bmesh
+    S.bpy.context.view_layer.update()
+    dep = S.bpy.context.evaluated_depsgraph_get()
+    out = []
+    for o in objets:
+        base = S.bpy.data.meshes.new_from_object(o.evaluated_get(dep))
+        base.transform(o.matrix_world)
+        for s in (-1, 1):
+            bm = bmesh.new()
+            bm.from_mesh(base)
+            r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0), plane_no=(-s, 0, 0), clear_outer=True)
+            if not bm.verts:
+                bm.free()
+                continue
+            bords = [g for g in r["geom_cut"] if isinstance(g, bmesh.types.BMEdge)]
+            if bords:
+                bmesh.ops.holes_fill(bm, edges=bords)
+            m = S.bpy.data.meshes.new("moitie")
+            bm.to_mesh(m)
+            bm.free()
+            n = S.bpy.data.objects.new("moitie", m)
+            for mat in base.materials:
+                m.materials.append(mat)
+            S.bpy.context.scene.collection.objects.link(n)
+            out.append(pose(n, (s * ecart, 0, 0), (0, s * tourne, 0)))
+    for o in objets:
+        S.bpy.data.objects.remove(o)
+    return out
+
+
+@carte("puissance_legendaire", "melee", lambda T, A: [T.fumee((.44, .66), .44), T.traine([(.98, .04), (.92, .30), (.74, .52), (.50, .62)], 190, 34)],
+       lambda T, A: [T.etincelles((.42, .56), 34, .42, vers=-90, ouvert=2.8, gros=1.4), T.eclair((.40, .70), (.04, .48), 8, 3), T.eclair((.42, .70), (.92, .84), 8, 3)], remplit=.94)
 def _():
-    # Lame du Carnage : le couperet d'obsidienne tombe sur nous, ce qu'il touche éclate
-    l = [plaque([(-.24, .0), (.30, .04), (.50, .46), (.56, 1.05), (.42, 1.62), (-.06, 1.98), (.0, 1.56), (-.30, 1.42), (-.14, 1.10), (-.36, .86), (-.18, .56), (-.32, .34)], .17, "obsidienne", .06, 2),
-         plaque([(.26, .06), (.48, .46), (.54, 1.05), (.40, 1.60), (.0, 1.93), (.48, 1.68), (.68, 1.06), (.60, .42), (.36, .02)], .07, "acier", .02, 2)]
-    l += [tube([(0, 0, .04), (0, 0, -.80)], .085, "os", 9, [1, 1.1, .95]), bloc(.60, .20, .13, "os", .05), pose(boule(.13, "acier", facettes=True, sub=2), (0, 0, -.86))]
-    l += [pose(anneau(.09, ((-.02, -.03), (.02, -.03), (.02, .03), (-.02, .03)), "cuir", bord=.006), (0, 0, -.18 - .14 * k), (80, 0, 0)) for k in range(4)]
-    pose(l, (.55, .55, .66), (-32, 224, 0))
-    for k in range(7):
-        x, z = cs(S.R.uniform(.30, .62), 130 + 25 * k)
-        pose(plaque([(-.10, -.12), (.09, -.15), (.12, .06), (.0, .18), (-.11, .07)], .12, "obsidienne", .025, 1), (-.72 + x * .7, -.7, -.62 + z * .8), (S.R.uniform(-40, 40), S.R.uniform(0, 360), 0), S.R.uniform(.7, 1.1))
-    boule(.13, charge("melee", VIF), facettes=True, sub=2).location = (-.66, -.62, -.62)
-    ancre("choc", (-.66, -.70, -.62))
-    lueur((-.6, -1.0, -.5), "melee", 9)
+    # Lame du Carnage : elle entre par la crête et le heaume s'ouvre en deux
+    h = fendre(heaume("melee", .62, vif=6), .19, 15)
+    pose(h, (-.14, .05, -.36), (0, 0, 8), 1.06)
+    l = [plaque([(-.20, .0), (.26, .04), (.44, .46), (.50, 1.05), (.34, 1.56), (-.06, 1.86), (-.26, 1.42), (-.30, .86), (-.26, .34)], .20, "obsidienne", .06, 2),
+         plaque([(.22, .06), (.40, .46), (.46, 1.05), (.30, 1.52), (-.04, 1.84), (.40, 1.62), (.62, 1.06), (.54, .42), (.32, .02)], .08, "acier", .02, 2),
+         pose(plaque([(-.05, .20), (.06, .20), (.10, .90), (.0, 1.40), (-.08, .90)], .23, charge("melee", 4), .01, 0), (.02, 0, 0))]
+    l += [tube([(0, 0, .04), (0, 0, -.62)], .085, "os", 9, [1, 1.1, .95]), bloc(.60, .22, .14, "laiton", .05), pose(boule(.13, "laiton"), (0, 0, -.68))]
+    l += [pose(anneau(.09, ((-.02, -.03), (.02, -.03), (.02, .03), (-.02, .03)), "cuir", bord=.006), (0, 0, -.16 - .12 * k), (80, 0, 0)) for k in range(4)]
+    pose(l, (.16, -.10, 1.34), (0, 192, 0), (.66, .9, .84))
+    pose(cristal(.90, .36, charge("melee", VIF)), (-.14, -.05, .06), (0, 180, 0))
+    lueur((-.2, -1.0, .0), "melee", 9)
 
 
 @carte("vitalite_legendaire", "seve", lambda T, A: [T.fumee((.46, .56), .46)], lambda T, A: [T.etincelles((.44, .50), 16, .34, vers=-50, ouvert=1.4)], remplit=.90)
@@ -170,25 +199,33 @@ def _():
     lueur((.4, -1.0, .5), "ivoire", 7)
 
 
-@carte("recharge_legendaire", "foudre", lambda T, A: [T.traine([(.98, .10), (.84, .28), (.70, .46)], 170, 26), T.fumee((.36, .78), .34)],
-       lambda T, A: [T.etincelles((.24, .84), 18, .28, vers=200, ouvert=1.6)], remplit=.92)
+def _foudre(t=1.0, vif=VIF):
+    """L'éclair franc : un seul zigzag, lisible à 32 px."""
+    return pose(plaque([(-1.10, -.30), (-.24, -.12), (-.34, .10), (.40, .06), (.30, .30), (1.12, .36), (.52, -.10), (.60, -.32), (-.10, -.26), (.0, -.48)], .16, charge("foudre", vif), .02, 0), taille=t)
+
+
+@carte("recharge_legendaire", "foudre", lambda T, A: [T.traine([(1.0, .30), (.82, .38), (.62, .42)], 170, 28), T.fumee((.46, .80), .40)],
+       lambda T, A: [T.etincelles((.20, .84), 24, .34, vers=195, ouvert=1.8, gros=1.3), T.eclair((.76, .74), (.98, .60), 7, 3)], remplit=.94)
 def _():
-    # Pas de foudre : la botte ailée prend appui sur l'éclair même
-    b = botte("cuir")
-    b += [pose(plaque([(0, 0), (.16, .10), (.98 - .12 * k, .40 - .16 * k), (.60 - .1 * k, .06 - .1 * k), (.14, -.10)], .05, "acier", .02, 1), (.24, -.22 - .04 * k, .60 - .17 * k), (0, -28, 0)) for k in range(4)]
-    b.append(pose(boule(.13, "laiton"), (.24, -.30, .52)))
-    pose(b, (.10, 0, -.02), (0, -30, -14), 1.12)
-    pose(plaque([(-1.15, -.86), (-.62, -.62), (-.66, -.52), (-.16, -.42), (-.24, -.28), (.62, -.02), (.10, -.38), (.16, -.50), (-.36, -.64), (-.30, -.76)], .12, charge("foudre", VIF), .015, 0), (-.05, -.18, -.16), (0, 0, 0), 1.05)
-    lueur((-.4, -.8, -.6), "foudre", 8)
+    # Pas de foudre : la botte de profil prend appui sur l'éclair même
+    b = botte_cuir(False)
+    for k in range(4):  # l'aile du talon, quatre plumes d'acier
+        b.append(pose(plaque([(-.09, 0), (.09, 0), (.15, .42 - .05 * k), (.03, .92 - .15 * k), (-.12, .44 - .05 * k)], .05, "acier", .018, 1), (.22, -.20 - .03 * k, .44 - .07 * k), (0, 34 + 19 * k, 0)))
+    b += [pose(tour([(0, 0), (.13, 0), (.14, .04), (.08, .10), (0, .11)], "laiton", 24, 35, .01), (.22, -.30, .40), (90, 0, 0)), plaque([(-.94, -.17), (.27, -.17), (.27, -.09), (-.84, -.09)], .36, "laiton", .02, 0)]
+    pose(b, (.14, 0, -.24), (0, -10, -14), 1.12)
+    pose(_foudre(1.02), (.0, -.14, -.68), (0, -6, 0))
+    lueur((-.1, -.8, -.6), "foudre", 8)
 
 
-@carte("couronne_echo_mult_legendaire", "feu", lambda T, A: [T.fumee((.44, .58), .44), T.flammes((.42, .66), .50, .60, 14, .35)],
-       lambda T, A: [T.etincelles((.36, .56), 20, .36, vers=-60, ouvert=1.6)], focale=36, remplit=.74, doubles=[(.12, -.10, .55), (.23, -.19, .28)])
+@carte("couronne_echo_mult_legendaire", "feu", lambda T, A: [T.fumee((.42, .62), .46), T.flammes((.42, .66), .52, .56, 14, .25)],
+       lambda T, A: [T.etincelles((.40, .60), 24, .40, vers=-70, ouvert=2.0, gros=1.2)], focale=70, remplit=.76, doubles=[(.17, -.19, .62)])
 def _():
     # Double couronne : elle frappe, et son écho frappe encore derrière elle
-    pose(couronne(.86, .74, 7, "obsidienne"), (0, 0, -.30), (26, 18, 0))
-    pose(boule(.17, charge("feu", VIF), facettes=True, sub=2), (-.10, -.90, -.38))
-    pose(anneau(.21, ((-.05, -.06), (.05, -.06), (.05, .06), (-.05, .06)), "laiton", bord=.015), (-.10, -.84, -.38))
+    c = couronne(.84, .70, 9, "obsidienne")
+    c += [tour([(.83, .02), (.89, .03), (.89, .08), (.83, .09)], "laiton", 48, 30, .01), tour([(.83, .17), (.89, .18), (.89, .23), (.83, .24)], "laiton", 48, 30, .01)]
+    c += [pose(boule(.17, charge("feu", VIF), facettes=True, sub=2), (0, -.86, .14)), pose(anneau(.21, ((-.05, -.06), (.05, -.06), (.05, .06), (-.05, .06)), "laiton", bord=.015), (0, -.86, .14))]
+    pose(c, tourne=(0, 0, -26))
+    pose(c, (0, 0, -.30), (16, -10, 0))
     lueur((0, -.1, .1), "feu", 12)
 
 
@@ -206,26 +243,16 @@ def _():
     lueur((-.3, -1.0, -.2), "lame", 8)
 
 
-@carte("return_skill_refund_legendaire", "faille", lambda T, A: [T.fumee((.42, .58), .44), T.traine([(.90, .14), (.70, .34), (.46, .56)], 120, 22)],
-       lambda T, A: [T.etincelles(A["fleche"][0], 20, .30, vers=140, ouvert=1.6)], focale=32, remplit=.94)
+@carte("return_skill_refund_legendaire", "faille", lambda T, A: [T.fumee((.46, .54), .44), T.traine(arc((.52, .48), .36, -60, 215), 110, 26)],
+       lambda T, A: [T.etincelles((.17, .80), 22, .30, vers=140, ouvert=1.6, gros=1.2)], focale=48, remplit=.92)
 def _():
-    # Boucle temporelle : l'aiguille fait le tour et ressort plus vite qu'elle n'est entrée
-    pts, ep = [], []
-    for k in range(97):
-        t = 2 * math.pi * k / 96
-        pts.append((.95 * math.sin(t), .30 * math.cos(t), .52 * math.sin(2 * t)))
-    b = [tube(pts, .16, "obsidienne", 10, lisse=False), tube([(x, y - .165, z) for x, y, z in pts], .032, charge("faille", 2.4), 6, lisse=False)]
-    for k in range(10):
-        i = int(96 * (k + .5) / 10)
-        d = S.Vector(pts[i + 1]) - S.Vector(pts[i - 1])
-        o = tour([(.16, -.07), (.21, -.06), (.21, .06), (.16, .07)], "laiton", 12, 30, .012)
-        o.matrix_world = S.Matrix.Translation(pts[i]) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4()
-        b.append(o)
-    S.bpy.context.view_layer.update()
-    pose(b, (.16, .25, .14), (0, -34, -30))
-    pose(plaque([(-.07, -.80), (.07, -.80), (.07, .10), (.22, .06), (0, .62), (-.22, .06), (-.07, .10)], .10, charge("faille", VIF), .02, 0), (-.34, -.62, -.30), (-40, 226, 0))
-    ancre("fleche", (-.62, -.9, -.58))
-    lueur((-.4, -1.1, -.2), "faille", 8)
+    # Boucle temporelle : l'aiguille forgée a fait le tour, elle repart sur nous
+    a = [plaque([(0, 1.34), (.13, .98), (.36, .74), (.40, .52), (.24, .40), (.08, .46), (.07, -.40), (-.07, -.40), (-.08, .46), (-.24, .40), (-.40, .52), (-.36, .74), (-.13, .98)], .20, "acier", .05, 1),
+         plaque([(0, 1.16), (.07, .92), (.23, .70), (.24, .56), (.0, .62), (-.24, .56), (-.23, .70), (-.07, .92)], .23, charge("faille", VIF), .01, 0), plaque([(-.022, -.30), (.022, -.30), (.022, .50), (-.022, .50)], .23, charge("faille", 4), .004, 0)]
+    a += [pose(anneau(.26, ((-.08, -.13), (.08, -.13), (.08, .13), (-.08, .13)), "laiton", bord=.03), (0, 0, -.62)), pose(tour([(0, 0), (.13, 0), (.14, .05), (.07, .12), (0, .13)], "acier", 24, 35, .01), (0, -.10, -.62), (90, 0, 0))]
+    a.append(pose(plaque([(-.10, 0), (.10, 0), (.16, .22), (0, .40), (-.16, .22)], .16, "acier", .04, 1), (0, 0, -.84), (0, 180, 0)))
+    pose(a, (.10, .10, .06), (-26, 222, 0), 1.02)
+    lueur((-.4, -1.1, -.3), "faille", 7)
 
 
 @carte("echo_marks_legendaire", "faille", lambda T, A: [T.fumee((.36, .64), .40), T.traine([(.98, .06), (.76, .24), (.50, .50)], 150, 26)], lambda T, A: [T.etincelles((.34, .66), 18, .34, vers=140, ouvert=2)], focale=30, remplit=.94)
@@ -239,17 +266,20 @@ def _():
 
 # --- Uniques : l'or, un seul point clair ----------------------------------------------------------------------------------------------
 
-@carte("unique_lame", "or", lambda T, A: [T.traine([(.99, .98), (.80, .78), (.58, .56)], 120, 20), T.fumee((.62, .64), .34)], lambda T, A: [T.etincelles(A["coeur"][0], 18, .30)], focale=50, remplit=.94)
+@carte("unique_lame", "or", lambda T, A: [T.traine([(.99, .98), (.80, .78), (.58, .56)], 120, 20), T.fumee((.60, .62), .38)], lambda T, A: [T.etincelles(A["coeur"][0], 18, .30), T.eclair((.62, .64), (.12, .10), 7, 2, .08)], focale=60, remplit=.94)
 def _():
-    # L'estoc : la lame de verre noir vient vers nous, son cœur d'or bat dans la garde
-    l = [plaque([(-.26, 0), (.26, 0), (.33, .24), (.23, .46), (.30, .96), (.20, 1.36), (0, 1.82), (-.20, 1.36), (-.30, .96), (-.23, .46), (-.33, .24)], .18, "verre", .10, 1), plaque([(-.05, .20), (.05, .20), (.025, 1.30), (-.025, 1.30)], .19, charge("or", 3), .008, 0)]
-    l += [tube([(0, 0, 0), (0, 0, -.55)], .07, "cuir", 10), pose(boule(.12, "laiton"), (0, 0, -.62))]
+    # L'estoc : la lame de verre noir, sertie d'or sur toute sa longueur ; son cœur bat dans la garde
+    c = [(-.26, 0), (.26, 0), (.33, .24), (.23, .46), (.30, .96), (.20, 1.36), (0, 1.82), (-.20, 1.36), (-.30, .96), (-.23, .46), (-.33, .24)]
+    d = [(x * 1.20 + (.03 if x > 0 else -.03 if x < 0 else 0), z * 1.05 - .02) for x, z in c]
+    l = [plaque(c, .30, "verre", .10, 0), plaque(d, .20, "laiton", .035, 0, [[(x * .86, .03 + z * .955) for x, z in c][::-1]]), plaque([(-.055, .20), (.055, .20), (.03, 1.40), (0, 1.52), (-.03, 1.40)], .33, charge("or", 5), .008, 0)]
+    l += [tube([(0, 0, 0), (0, 0, -.55)], .085, "cuir", 10), pose(boule(.15, "laiton"), (0, 0, -.64))]
+    l += [pose(anneau(.09, ((-.02, -.03), (.02, -.03), (.02, .03), (-.02, .03)), "laiton", bord=.006), (0, 0, -.20 - .11 * k), (80, 0, 0)) for k in range(3)]
     for s in (-1, 1):
-        l.append(plaque([(0, -.10), (s * .26, -.02), (s * .58, .30), (s * .52, -.02), (s * .26, -.20)], .16, "laiton", .035, 1))
-    l.append(pose(cristal(.34, .26, charge("or", VIF)), (0, -.10, -.18)))
+        l.append(plaque([(0, -.12), (s * .26, -.04), (s * .62, .32), (s * .56, -.04), (s * .26, -.24), (0, -.26)], .26, "laiton", .05, 1))
+    l.append(pose(cristal(.38, .32, charge("or", VIF)), (0, -.14, -.28)))
     ancre("coeur", (0, -.1, -.05), l[0])
-    pose(l, (.46, .50, -.52), (32, -42, 0))
-    lueur((.3, -.4, -.3), "or", 6)
+    pose(l, (.46, .30, -.50), (18, -42, 0))
+    lueur((.3, -.5, -.3), "or", 6)
 
 
 @carte("unique_sceau", "or", lambda T, A: [T.fumee((.36, .70), .36)], lambda T, A: [T.etincelles((.34, .72), 20, .30, vers=-120, ouvert=2)], remplit=.92)
@@ -315,23 +345,26 @@ def _():
     lueur((-.8, -1.0, .8), "or", 7)
 
 
-@carte("unique_coeur", "or", lambda T, A: [T.fumee((.5, .52), .42)], lambda T, A: [T.etincelles((.5, .5), 18, .36, vers=-50, ouvert=1.6)], remplit=.86)
+@carte("unique_coeur", "or", lambda T, A: [T.fumee((.5, .52), .46)], lambda T, A: [T.etincelles((.5, .46), 22, .40, vers=-60, ouvert=1.8)], remplit=.88)
 def _():
-    # Un cœur d'obsidienne brisé, ressoudé à l'or : la soudure est plus forte que la pierre
+    # Un cœur d'obsidienne brisé, ressoudé et serti d'or : la soudure est plus forte que la pierre
     fente = [(.30, .66), (.10, .40), (.20, .16), (-.10, -.06), (.02, -.34), (-.16, -.58), (-.10, -.98)]
     g = fente[::-1] + [(.12, .56), (-.10, .46), (-.32, .66), (-.62, .62), (-.86, .34), (-.84, -.06), (-.58, -.46)]
     d = fente + [(.22, -.72), (.60, -.34), (.86, .06), (.86, .42), (.64, .70)]
-    gauche, droite = plaque(g, .44, "obsidienne", .14, 0), plaque(d[::-1], .44, "obsidienne", .14, 0)
-    pose(gauche, (-.055, 0, .0))
-    pose(droite, (.055, -.03, .03))
+    p = [pose(plaque(g, .62, "obsidienne", .16, 0, grave=False), (-.055, 0, 0)), pose(plaque(d[::-1], .62, "obsidienne", .16, 0, grave=False), (.055, -.03, .03))]
+    tout = [(-.10, -.98)] + [(-.58, -.46), (-.84, -.06), (-.86, .34), (-.62, .62), (-.32, .66), (-.10, .46), (.12, .56), (.30, .66), (.64, .70), (.86, .42), (.86, .06), (.60, -.34), (.22, -.72)]
+    f = S.arrondi([(x * 1.13 + .0, (z + .1) * 1.11 - .1) for x, z in tout])
+    p.append(plaque(f, .34, "laiton", .06, 0))  # le liseré : une vraie monture, derrière et autour
+    for k in range(0, len(f), 5):
+        x, z = f[k]
+        p.append(pose(boule(.050, "laiton"), (x * .965, -.19, (z + .1) * .965 - .1)))
     larg = [.035, .06, .085, .12, .075, .06, .03]
     joint = [(x - w, z) for (x, z), w in zip(fente, larg)] + [(x + w, z) for (x, z), w in list(zip(fente, larg))[::-1]]
-    j = plaque(joint, .50, charge("or", VIF), .02, 0)
-    v = []
-    for pts in ([(-.06, -.24, -.06), (-.34, -.25, .02), (-.52, -.22, .24)], [(.18, -.27, .16), (.40, -.27, .02), (.62, -.24, .10)], [(-.02, -.24, -.36), (-.22, -.24, -.44)]):
-        v.append(tube(pts, .032, charge("or", 3), 6, [1.2, .9, .3]))
-    pose([gauche, droite, j] + v, (0, 0, .10), (0, 20, -8))
-    lueur((0, -.9, 0), "or", 4)
+    p.append(plaque(joint, .68, charge("or", VIF), .02, 0))
+    for pts in ([(-.06, -.33, -.06), (-.34, -.34, .02), (-.52, -.31, .24)], [(.18, -.36, .16), (.40, -.36, .02), (.62, -.33, .10)], [(-.02, -.33, -.36), (-.22, -.33, -.44)]):
+        p.append(tube(pts, .036, charge("or", 5), 6, [1.2, .9, .3]))
+    pose(p, (0, 0, .06), (4, 8, -30))
+    lueur((0, -1.0, 0), "or", 4)
 
 
 @carte("unique_eclat", "or", lambda T, A: [T.fumee((.46, .58), .42), T.traine([(.06, .98), (.22, .80), (.42, .58)], 130, 22)], lambda T, A: [T.etincelles((.72, .24), 18, .30, vers=-45, ouvert=1.6)], focale=40, remplit=.94)
@@ -367,6 +400,15 @@ def _():
     pose(croissant(.90, 8), (-.22, -.60, -.52), (0, -28, -16))
 
 
+@carte("crescent_count_epique~", "feu")
+def _():
+    # En petit, deux lunes suffisent : la seconde dit « encore une »
+    for t, at in ((.72, (.46, .4, .44)), (1.0, (-.20, -.3, -.24))):
+        dehors = [cs(.95, a) for a in range(75, 286, 15)]
+        dedans, fil = [(x * .74 + .36, z * .80) for x, z in dehors], [(x * .84 + .10, z * .90) for x, z in dehors]
+        pose([plaque(dehors + dedans[::-1], .20, "obsidienne", .04, 0, grave=False), plaque(dehors + fil[::-1], .26, charge("feu", 8), .01, 0)], at, (0, -28, 0), t)
+
+
 @carte("lame_affutee", "canal", lambda T, A: [T.traine([(.92, .0), (.80, .14), (.68, .30)], 90, 16), T.fumee((.44, .44), .34)], lambda T, A: [T.etincelles((.44, .50), 22, .32, vers=-110, ouvert=1.8)], remplit=.90)
 def _():
     # Catalyseur : un seul cristal tombe dans le creuset, tout réagit
@@ -394,27 +436,42 @@ def _():
     _soufflet(1)
 
 
-@carte("braise_pulses_add_epique", "feu", lambda T, A: [T.fumee(A["b"][0], .40), T.flammes((A["b"][0][0] + .04, A["b"][0][1] + .10), .52, .62, 16, -.2)], lambda T, A: [T.etincelles(A["b"][0], 34, .40, gros=1.3)], remplit=.90)
+@carte("braise_pulses_add_epique", "feu", lambda T, A: [T.fumee((.34, .60), .40)] + [f for k in (0, 1) for f in (T.traine([A["buse"][k], ((A["buse"][k][0] + A["b"][k][0]) / 2, (A["buse"][k][1] + A["b"][k][1]) / 2), A["b"][k]], 110, 20), T.flammes((A["b"][k][0], A["b"][k][1] + .10), .26, .36, 10, -.3))],
+       lambda T, A: [T.etincelles(A["b"][k], 18, .22, vers=200, ouvert=2.0, gros=1.2) for k in (0, 1)], remplit=.92)
 def _():
-    _soufflet(2)
+    # Deux souffles : deux tuyères, deux braises
+    o = soufflet_de_face(5)
+    S.bpy.context.view_layer.update()
+    q = copie([o[-3]])
+    for buse, s in ((o[-3], -1), (q[0], 1)):
+        pose(buse, (0, 0, .56))
+        pose(buse, (s * .15, 0, -.44), (0, -s * 22, 0), (1, 1, 1.1))
+    pose(o + q, (.34, .1, .30), (0, 48, -14), .94)
+    for x, z in ((-.80, -.16), (-.36, -.92)):
+        boule(.17, charge("feu", VIF), facettes=True, sub=2).location = (x, -.12, z)
+        ancre("b", (x, -.1, z))
+    ancre("buse", (-.42, -.1, -.02))
+    ancre("buse", (-.12, -.1, -.46))
+    lueur((-.6, -.7, -.5), "feu", 8)
 
 
-@carte("sabots_foudre", "foudre", lambda T, A: [T.traine([(.98, .06), (.82, .20), (.66, .36)], 150, 22), T.fumee(A["choc"][0], .34)], lambda T, A: [T.etincelles(A["choc"][0], 26, .34, vers=200, ouvert=2.2, gros=1.2), T.eclair(A["choc"][0], (.03, .60), 9, 3)], focale=40, remplit=.92)
+@carte("sabots_foudre", "foudre", lambda T, A: [T.fumee((.5, .84), .40)], lambda T, A: [T.etincelles((.5, .84), 30, .44, vers=-90, ouvert=3.0, gros=1.2), T.eclair((.5, .85), (.02, .72), 11, 3), T.eclair((.5, .85), (.98, .72), 11, 3)], remplit=.92)
 def _():
-    # Le fer frappe la dalle : une étincelle, et l'éclair part
-    dehors = [cs(.82, a) for a in range(-58, 239, 12)]
-    dedans = [cs(.44, a) for a in range(234, -56, -12)]
-    c = [(x * .94, z * 1.10) for x, z in dehors + dedans]
-    h = [plaque(c, .22, "acier", .05, 1), pose(plaque([cs(.70, a) for a in range(-50, 231, 10)] + [cs(.62, a) for a in range(230, -51, -10)], .06, "sombre", .01, 0), (0, -.10, .02), (0, 0, 0), (.94, 1, 1.10))]
-    for a in (-34, -4, 26, 154, 184, 214):
-        x, z = cs(.66, a)
-        h.append(pose(bloc(.10, .08, .13, "obsidienne", .015), (x * .94, -.13, z * 1.10), (0, 90 - a, 0)))
-    pose(h, (.16, 0, .16), (12, 30, -24), 1.05)
-    boule(.12, charge("foudre", VIF), facettes=True, sub=2).location = (-.62, -.34, -.62)
-    ancre("choc", (-.62, -.36, -.62))
-    for x, z, a in ((-.92, -.90, -14), (-.36, -.98, 8)):
-        pose(plaque([(-.32, -.10), (.28, -.12), (.34, .06), (.06, .12), (-.28, .08)], .5, "pierre", .03, 2), (x, -.1, z), (0, a, 0))
-    lueur((-.6, -.9, -.4), "foudre", 8)
+    # Le fer frappe la dalle de face : l'étincelle part au sol
+    dehors = [(x * .90, z * 1.02) for x, z in (cs(.80, a) for a in range(-14, 195, 8))]
+    dedans = [(x * .90, z * 1.02) for x, z in (cs(.46, a) for a in range(194, -15, -8))]
+    c = [(.62, -.74), (.76, -.60)] + dehors + [(-.76, -.60), (-.62, -.74), (-.36, -.74), (-.38, -.56)] + dedans + [(.38, -.56), (.36, -.74)]
+    g = [(x * .90, z * 1.02) for x, z in (cs(.665, a) for a in range(-12, 193, 8))]
+    k = [(x * .90, z * 1.02) for x, z in (cs(.595, a) for a in range(192, -13, -8))]
+    h = [plaque(c[::-1], .26, "acier", .05, 0), plaque(([(.60, -.56)] + g + [(-.60, -.56), (-.54, -.56)] + k + [(.54, -.56)])[::-1], .28, "sombre", .006, 0)]
+    for s in (-1, 1):
+        for x, z, a in ((.60, -.30, 0), (.575, .06, 0), (.44, .44, -40)):
+            h.append(pose(bloc(.11, .10, .14, "laiton", .02), (s * x, -.13, z), (0, s * a, 0)))
+    pose(h, (0, 0, .22), (6, 0, 14), 1.02)
+    for x, z, a in ((-.66, -.80, -7), (.02, -.86, 2), (.68, -.80, 8)):
+        pose(plaque([(-.36, -.14), (.33, -.13), (.35, .07), (.05, .11), (-.34, .08)], .7, "pierre", .03, 2), (x, .05, z), (0, a, 0))
+    pose(boule(.16, charge("foudre", VIF), (1.5, 1, .8), True, 2), (0, -.36, -.62))
+    lueur((0, -.9, -.4), "foudre", 9)
 
 
 @carte("relais_foule", "seve", lambda T, A: [T.fumee((.42, .56), .40)], lambda T, A: [T.etincelles((.36, .56), 18, .28, vers=-90, ouvert=2.2)], remplit=.92)
@@ -432,7 +489,16 @@ def _():
 def _():
     # Une cape debout, vide, qui part en fumée par le bas
     r = ((0, .02), (.07, .24), (.18, .40), (.30, .38), (.38, .30), (.48, .56), (.66, .70), (1, 1.02))
+    dents = [(0, .0)]  # l'ourlet : des lambeaux en pointe, longs et courts
+    while dents[-1][0] < 1:
+        u, l = dents[-1]
+        dents.append((min(u + S.R.uniform(.022, .050), 1), S.R.uniform(.12, .30) if l < .08 else S.R.uniform(0, .06)))
+    def ourlet(u):
+        i = next(i for i in range(1, len(dents)) if u <= dents[i][0] + 1e-9)
+        (u0, l0), (u1, l1) = dents[i - 1], dents[i]
+        return 1 - (l0 + (l1 - l0) * (u - u0) / max(u1 - u0, 1e-6))
     def f(u, t):
+        t = t if t < .55 else .55 + (t - .55) / .45 * (ourlet(u) - .55)
         k = next(i for i in range(1, len(r)) if t <= r[i][0] + 1e-6)
         (t0, r0), (t1, r1) = r[k - 1], r[k]
         w = (t - t0) / (t1 - t0)
@@ -441,7 +507,7 @@ def _():
         a = math.radians(-90 + ouvre + (360 - 2 * ouvre) * u)
         q = (r0 + (r1 - r0) * w) * (1 + .13 * math.sin(11 * a + 2 * t) * max(0, t - .40) * 1.6)
         return q * math.cos(a) + .55 * max(0, t - .45) ** 1.6, q * .72 * math.sin(a) + .10 * (t < .3), 1.05 - 2.05 * t + .10 * math.sin(5 * a) * max(0, t - .7)
-    drape(110, 80, f, "drap", .75)
+    drape(260, 80, f, "drap")
     boule(.30, "sombre", (1, .7, 1.1)).location = (0, .12, .58)
     for s in (-1, 1):
         pose(plaque([(-.09, .02), (0, .05), (.08, -.02), (0, -.04)], .03, charge("froid", VIF), .003, 0), (s * .11, -.24, .60), (0, s * 16, 0), 1.15)
@@ -711,10 +777,18 @@ def _():
 @carte("severe_ultimate", "feu", lambda T, A: [T.flammes((.62, .60), .44, .56, 12, -.2), T.fumee((.55, .5), .42)] + [T.traine([(.60, .52), ((.60 + x) / 2, (.52 + y) / 2), (x, y)], 60, 12) for x, y in ((.10, .24), (.06, .56), (.20, .88))], lambda T, A: [T.etincelles((.40, .55), 22, .40, vers=180, ouvert=1.8)], focale=34, remplit=.92)
 def _():
     # La couronne éclate en cône : ses pointes partent devant
-    pose(couronne(.58, .56, 7, fissuree("obsidienne", "feu", 9, 2.2, .06)), (.50, .55, .02), (24, -30, 0), 1.15)
+    pose(couronne(.58, .56, 7, fissuree("obsidienne", "feu", 9, 1.7, .035)), (.50, .55, .02), (24, -30, 0), 1.15)
     for x, y, z, a, t in ((-.62, -.45, .62, 300, .95), (-.80, -.60, -.02, 270, 1.15), (-.52, -.40, -.62, 238, .95)):
-        pose(plaque([(-.13, 0), (.12, .04), (.16, .34), (0, .82), (-.13, .38)], .15, fissuree("obsidienne", "feu", 10, 2.6, .07), .04, 1), (x + .35, y, z * .8), (0, a, 0), t)
+        pose(plaque([(-.13, 0), (.12, .04), (.16, .34), (0, .82), (-.13, .38)], .15, fissuree("obsidienne", "feu", 10, 1.8, .04), .04, 1), (x + .35, y, z * .8), (0, a, 0), t)
     lueur((.3, -.2, .1), "feu", 9)
+
+
+@carte("severe_ultimate~", "feu")
+def _():
+    # En petit : la couronne et ses trois pointes, sans rien d'autre
+    pose(couronne(.52, .60, 5, "obsidienne"), (.40, .3, -.16), (20, -24, 0), 1.15)
+    for x, z, a in ((-.42, .46, 302), (-.52, -.08, 270), (-.40, -.62, 238)):
+        pose(plaque([(-.16, 0), (.16, 0), (.19, .30), (0, .74), (-.19, .30)], .18, charge("feu", 7), .03, 0), (x, -.2, z), (0, a, 0))
 
 
 @carte("demain_9_attack", "faille", lambda T, A: [T.traine(arc((.80, .84), r, 170, 262), l, 14) for r, l in ((.40, 50), (.54, 70), (.70, 110))], lambda T, A: [T.etincelles((.18, .40), 24, .30, vers=200, ouvert=2)], focale=32, remplit=.82)

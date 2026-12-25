@@ -71,6 +71,15 @@ def _():
         S.bpy.data.objects.remove(o)
 
 
+@carte("tempete_elargie~", "lame")
+def _():
+    # En petit : quatre lames qui tournent
+    for k in range(4):
+        l = [lame(1.0, .40, .12, "acier", .22, .7), pose(lame(.84, .17, .16, charge("lame", 7), .22, .7, gorge=False), (0, 0, .06)), bloc(.40, .16, .11, "laiton", .02), tube([(0, 0, 0), (0, 0, -.24)], .06, "cuir", 8)]
+        x, z = cs(.52, 90 * k)
+        pose(l, (x, 0, z), (0, -90 * k + 118, 0), .92)
+
+
 @carte("storm_undertow", "lame", lambda T, A: [T.traine([(.02, .90), (.18, .40), (.50, .16), (.84, .30), (.80, .60), (.58, .62)], 190, 40), T.traine([(.10, .98), (.30, .62), (.54, .40), (.72, .46)], 110, 20)], lambda T, A: [T.etincelles((.70, .26), 26, .34, vers=-30, ouvert=2.6)], remplit=.80)
 def _():
     # Le ressac : une vague d'acier roule quatre lames vers toi
@@ -242,7 +251,7 @@ def _tessons(n, l):
         d = .10 + (.10 if k % 2 else 0)
         x, z = math.sin(math.radians(a)), math.cos(math.radians(a))
         c = [(-.13, 0), (.10, .05), (.17, l * .45), (.02, l), (-.10, l * .52)]
-        pose(plaque(c, .14, fissuree("obsidienne", "feu", 12, 2.8, .09), .035, 1), (-.66 + x * d * 3, -.05 * k, -.66 + z * d * 3), (S.R.uniform(-8, 8), a, S.R.uniform(-20, 20)), 1.0 + (.12 if k == n // 2 else 0))
+        pose(plaque(c, .14, fissuree("obsidienne", "feu", 11, 1.9, .045), .035, 1), (-.66 + x * d * 3, -.05 * k, -.66 + z * d * 3), (S.R.uniform(-8, 8), a, S.R.uniform(-20, 20)), 1.0 + (.12 if k == n // 2 else 0))
     ancre("pied", (-.72, 0, -.72))
 
 
@@ -255,6 +264,23 @@ def _():
 def _():
     _tessons(5, 1.25)
     lueur((-.6, -.6, -.6), "feu", 7)
+
+
+def _petits_tessons(n):
+    for k in range(n):
+        a = 45 + (k - (n - 1) / 2) * (44 if n == 2 else 34)
+        x, z = math.sin(math.radians(a)), math.cos(math.radians(a))
+        pose([plaque([(-.17, 0), (.17, 0), (.22, .62), (0, 1.36), (-.22, .62)], .18, "obsidienne", .05, 0), plaque([(-.06, .10), (.06, .10), (.10, .62), (0, 1.10), (-.10, .62)], .21, charge("feu", 8), .01, 0)], (-.66 + x * .26, -.05 * k, -.66 + z * .26), (0, a, 0))
+
+
+@carte("shard_count_add_rare~", "feu")
+def _():
+    _petits_tessons(2)
+
+
+@carte("shard_count_add_epique~", "feu")
+def _():
+    _petits_tessons(3)
 
 
 def _griffes(n, r):
