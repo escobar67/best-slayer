@@ -685,7 +685,7 @@ void FBSMenuEnd::PaintRight(IBSMenuCanvas& C) const
 			const FBSMenuColor Tint = BSMenuRarity::Color(D.Rarity);
 			BSMenuDraw::Panel(C, R, Tint, 0.74f);
 			C.Gradient({R.X + 3.f, R.Y, 220.f, R.H}, true, {{0.f, Tint.WithA(0.15f)}, {1.f, Tint.WithA(0.f)}});
-			C.Image(D.Emblem.IsEmpty() ? FString(TEXT("cards/emblem_defaut.png")) : D.Emblem, {R.X + 18.f, R.Y + 14.f, 72.f, 72.f}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
+			C.Image(D.Emblem.IsEmpty() ? Catalog.CardFallback : D.Emblem, {R.X + 18.f, R.Y + 14.f, 72.f, 72.f}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
 			const float TX = R.X + 110.f;
 			const float Room = RightW - 110.f - (D.Share >= 0.f ? 132.f : 20.f);
 			C.Text(TX, R.Y + 28.f, BSMenuRarity::Name(D.Rarity), BSMenuDraw::Strong(18.f, Tint));

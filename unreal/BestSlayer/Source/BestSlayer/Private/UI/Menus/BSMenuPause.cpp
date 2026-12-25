@@ -95,9 +95,9 @@ namespace BSMenuPauseDetail
 		return Count > 1 ? Name + FString(TEXT(" ×")) + FString::FromInt(Count) : Name;
 	}
 
-	FString EmblemOf(const FBSMenuPicked& P)
+	const FString& EmblemOf(const FBSMenuCatalog& Catalog, const FBSMenuPicked& P)
 	{
-		return P.Emblem.IsEmpty() ? FString(TEXT("cards/emblem_defaut.png")) : P.Emblem;
+		return P.Emblem.IsEmpty() ? Catalog.CardFallback : P.Emblem;
 	}
 }
 
@@ -210,7 +210,7 @@ void FBSMenuPause::BuildTiles()
 			FTile Tile;
 			Tile.Name = P.Name;
 			Tile.Effect = P.Description;
-			Tile.Emblem = EmblemOf(P);
+			Tile.Emblem = EmblemOf(Catalog, P);
 			Tile.Kind = BSMenuRarity::Name(P.Rarity) + FString(bAugment ? TEXT("  ·  Augment") : TEXT("  ·  Objet"));
 			Tile.Tint = BSMenuRarity::Color(P.Rarity);
 			Tile.Count = P.Count;
@@ -694,7 +694,7 @@ void FBSMenuPause::PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, f
 		const FBSMenuColor Tint = BSMenuRarity::Color(P.Rarity);
 		BSMenuDraw::Panel(C, R, Tint.WithA(0.95f), 0.55f);
 		const FBSMenuRect Icon{R.X + 18.f, R.Y + (R.H - 72.f) * 0.5f, 72.f, 72.f};
-		C.Image(EmblemOf(P), Icon, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
+		C.Image(EmblemOf(Catalog, P), Icon, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
 		const float TX = Icon.Right() + 18.f;
 		const FString Title = Titled(P.Name, P.Count);
 		C.TextFit(TX, R.Y + 37.f, R.Right() - 18.f - TX, Title, BSMenuDraw::Strong(22.f, Tint), 18.f);
@@ -715,7 +715,7 @@ void FBSMenuPause::PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, f
 		C.Box(R, InkGround.WithA(0.78f));
 		C.Box(Icon, InkGround.WithA(0.8f));
 		C.Gradient(Icon, false, {{0.f, Tint.WithA(0.04f)}, {1.f, Tint.WithA(0.26f)}});
-		C.Image(EmblemOf(P), Icon.Grow(-4.f), {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
+		C.Image(EmblemOf(Catalog, P), Icon.Grow(-4.f), {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
 		C.Frame(Icon, 1.f, Tint.WithA(0.55f));
 		C.Box({Icon.X, Icon.Bottom() - 3.f, Icon.W, 3.f}, Tint);
 		const float TX = Icon.Right() + 14.f;
