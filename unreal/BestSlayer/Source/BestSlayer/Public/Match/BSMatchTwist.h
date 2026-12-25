@@ -31,6 +31,10 @@ struct BESTSLAYER_API FBSMatchTwist
 	/** Élites qui accompagnent un boss, et combien il en rappelle à chaque phase. */
 	int32 GuardStart = 0;
 	int32 GuardPhase = 0;
+	/** Écart entre le boss et chaque garde (m). */
+	double GuardSide = 4.0;
+	/** Un ennemi abattu sur N laisse un éclat qui saute là où il tombe ; 0 : jamais. */
+	int32 LastWordEvery = 0;
 	/** Les ennemis connaissent leur deuxième attaque dès la première vague. */
 	bool bEarlyLessons = false;
 	/** Chance de Faille à chaque pause permise, et nombre par partie ; 0 : ceux des données. */

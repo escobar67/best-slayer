@@ -560,8 +560,8 @@ BS_TEST(FBSHearthBench, "BestSlayer.Foyer.BancDEpreuve")
 	BS_EQ("8 épreuves", Trials, 8);
 	BS_EQ("12 poinçons", Most, 12);
 	BS_EQ("texte de l'adresse relu", Muts.Trials(Every).Num(), 8);
-	BS_EQ("ni doublon, ni mutateur ordinaire", Muts.Trials(TEXT("t_hate,double_boss,t_hate,rien,")).Num(), 1);
-	const FBSMutatorSet Set(Muts, Muts.Trials(TEXT("t_hate,t_sans_repit")));
+	BS_EQ("ni doublon, ni mutateur ordinaire", Muts.Trials(TEXT("t_face_cachee,double_boss,t_face_cachee,rien,")).Num(), 1);
+	const FBSMutatorSet Set(Muts, Muts.Trials(TEXT("t_face_cachee,t_sans_repit")));
 	BS_EQ("poinçons", Set.Stamps(), 3);
 
 	FPlayer P;
@@ -632,13 +632,13 @@ BS_TEST(FBSHearthNoPile, "BestSlayer.Foyer.EpreuvesSansEmpilement")
 	BS_TRUE("cadence ennemie bornée", Quickest >= 0.6);
 	BS_TRUE("le tirage garde ses mutateurs à côté des épreuves", Drawn > 0);
 	// Même graine, mêmes épreuves : même partie
-	const TArray<FString> Two = Data.Mutators.Trials(TEXT("t_main_lourde,t_garde"));
+	const TArray<FString> Two = Data.Mutators.Trials(TEXT("t_derniers_mots,t_garde"));
 	FBSRunProgression A(Data), B(Data);
 	A.Begin(7, TEXT("complete")); A.AddTrials(Two, 7, TEXT("complete"));
 	B.Begin(7, TEXT("complete")); B.AddTrials(Two, 7, TEXT("complete"));
 	BS_EQ("même tirage", A.Mutators().Active().Num(), B.Mutators().Active().Num());
 	for (int32 I = 0; I < A.Mutators().Active().Num() && I < B.Mutators().Active().Num(); ++I) { BS_TRUE("dans le même ordre", A.Mutators().Active()[I].Id == B.Mutators().Active()[I].Id); }
-	BS_EQ("aucune vie : « Dernière chance » n'est pas comptée", Data.Mutators.Trials(TEXT("t_derniere_chance,t_hate"), true).Num(), 1);
+	BS_EQ("aucune vie : « Dernière chance » n'est pas comptée", Data.Mutators.Trials(TEXT("t_derniere_chance,t_face_cachee"), true).Num(), 1);
 	BS_PASS;
 }
 
@@ -725,6 +725,8 @@ BS_TEST(FBSHearthTwist, "BestSlayer.Foyer.MutateursDeVague")
 	BS_TRUE("aucune vie de réserve", FBSMatchTwist::From(FBSMutatorSet(Muts, {FString(TEXT("t_derniere_chance"))})).bNoLives);
 	BS_TRUE("Jamais seul : presque deux fois plus d'Élites", Pairs.Elites > Plain.Elites * 1.8);
 	const FBSMatchTwist Class = FBSMatchTwist::From(FBSMutatorSet(Muts, Muts.Trials(TEXT("t_releve,t_garde,t_lecons"))));
+	const FBSMatchTwist Last = FBSMatchTwist::From(FBSMutatorSet(Muts, Muts.Trials(TEXT("t_derniers_mots"))));
+	BS_TRUE("Derniers mots : un mort sur trois", Last.LastWordEvery == 3 && Last.RelayEvery == 0);
 	BS_TRUE("relève, garde et leçons lues", Class.RelayEvery > 1 && Class.GuardStart > 0 && Class.GuardPhase > 0 && Class.bEarlyLessons);
 	const FBSMatchTwist Thin = FBSMatchTwist::From(FBSMutatorSet(Muts, {FString(TEXT("murs_minces"))}));
 	BS_TRUE("Murs minces : plus de Failles", Thin.RiftChance > 0.0 && Thin.RiftMax > 1);
@@ -773,5 +775,120 @@ BS_TEST(FBSHearthMulti, "BestSlayer.Foyer.CoopEtPvp")
 	FPlayer Off(BSCoreTestData::SaveConfig());
 	Off.Play(EBSMatchResult::Lost, Lost("tireur"));
 	BS_TRUE("éteint sans ses données", !Off.Store.Get().Has("foyer") && BSHearth::Locked("carte", Off.Store.Get(), Off.Store.HearthData()).empty());
+	BS_PASS;
+}
+
+BS_TEST(FBSHearthFresh, "BestSlayer.Foyer.NouveauJusquAuPremierEssai")
+{
+	FPlayer P;
+	const auto NewOnes = [&P]()
+	{
+		std::vector<std::string> Out;
+		const FBSSaveValue& All = P.Hearth()["neuf"];
+		for (int32 I = 0; I < All.Num(); ++I) { Out.push_back(All.KeyAt(I)); }
+		return Out;
+	};
+	for (int32 I = 0; I < 40 && NewOnes().size() < 2; ++I) { P.Play(EBSMatchResult::Lost, Lost(I % 2 ? "faucheur" : "tireur", 6)); }
+	const std::vector<std::string> Fresh = NewOnes();
+	BS_TRUE("deux gains à essayer", Fresh.size() >= 2);
+	const auto Split2 = [](const std::string& Id) { const size_t At = Id.find(':'); return std::pair<std::string, std::string>(Id.substr(0, At), Id.substr(At + 1)); };
+	for (const std::string& Id : Fresh)
+	{
+		const auto Two = Split2(Id);
+		BS_TRUE("marqué, et déjà gagné", BSHearth::IsNew(Two.first, Two.second, P.Store.Get()) && BSHearth::Owns(Two.first, Two.second, P.Store.Get()));
+		BS_TRUE("seulement ce qui se joue", Two.first == "carte" || Two.first == "mutateur" || Two.first == "arene");
+	}
+	BS_FALSE("ce qui n'est pas gagné n'est pas nouveau", BSHearth::IsNew("carte", "inconnue", P.Store.Get()));
+
+	// Le premier gain est joué : il perd sa marque, l'autre la garde
+	FBSMatchMeasures M = Lost("faucheur", 6);
+	M.Tried = "carte:autre," + Fresh[0];
+	P.Play(EBSMatchResult::Lost, M);
+	const auto First = Split2(Fresh[0]);
+	const auto Second = Split2(Fresh.back());
+	BS_FALSE("essayé : plus nouveau", BSHearth::IsNew(First.first, First.second, P.Store.Get()));
+	BS_TRUE("l'autre attend toujours", BSHearth::IsNew(Second.first, Second.second, P.Store.Get()));
+
+	// Jamais essayé, il finit par se taire ; quitter une partie ne le fait pas vieillir
+	const int32 Life = static_cast<int32>(P.Store.HearthData()["neuf_parties"].AsInt());
+	const int64 Left = P.Hearth()["neuf"][Fresh.back()].AsInt();
+	P.Play(EBSMatchResult::Abandoned, Lost("faucheur", 6));
+	BS_EQ("un abandon ne compte pas", P.Hearth()["neuf"][Fresh.back()].AsInt(), Left);
+	for (int32 I = 0; I < Life; ++I) { P.Play(EBSMatchResult::Lost, Lost("faucheur", 6)); }
+	BS_FALSE("la marque ne reste pas pour toujours", BSHearth::IsNew(Second.first, Second.second, P.Store.Get()));
+	BS_PASS;
+}
+
+BS_TEST(FBSHearthDamaged, "BestSlayer.Foyer.ProfilAbimeRelu")
+{
+	// Dix parties, dont trois gagnées, puis le jeu se ferme
+	FBSMemoryDisk Good;
+	{
+		FBSProfileStore Store(Good, Config());
+		Store.Load();
+		for (int32 I = 0; I < 10; ++I)
+		{
+			FBSMatchMeasures M = Lost("tireur", 12, "mere_crachat");
+			M.Seed = I + 1;
+			Store.BeginMatch(M.Seed, "arena_solo_complete", M.Hero);
+			Store.RecordMatch(I % 3 == 2 ? EBSMatchResult::Won : EBSMatchResult::Lost, M);
+		}
+		Store.Close();
+	}
+	const FBSSaveValue Before = BSCoreTestData::OnDisk(Good);
+	const int32 Owned = Before["foyer"]["ouvert"].Num();
+	BS_TRUE("un Foyer bien entamé", Owned >= 6);
+	const auto Play = [](FBSProfileStore& Store)
+	{
+		FBSMatchMeasures M = Lost("tank", 8);
+		M.Seed = 99;
+		Store.BeginMatch(M.Seed, "arena_solo_complete", M.Hero);
+		Store.RecordMatch(EBSMatchResult::Lost, M);
+		return Store.GetLastReport().Hearth.bValid;
+	};
+
+	// 1. Fichier coupé en deux (panne de courant) : le secours scellé rend le Foyer de la partie d'avant, au plus
+	{
+		FBSMemoryDisk Disk = Good;
+		std::string& File = Disk.Files["profile.json"];
+		File = File.substr(0, File.size() / 2);
+		FBSProfileStore Store(Disk, Config());
+		Store.Load();
+		const FBSSaveValue& Now = Store.Get()["foyer"];
+		BS_TRUE("une partie perdue au plus", Now["parties"].AsInt() >= Before["foyer"]["parties"].AsInt() - 1);
+		BS_TRUE("trois paliers perdus au plus", Now["ouvert"].Num() >= Owned - 3);
+		BS_TRUE("il rejoue", Play(Store));
+	}
+
+	// 2. Fichier bien scellé, mais Foyer abîmé dedans : chaque bloc cassé est réparé, le reste ne bouge pas
+	const char* const Blocks[] = {"braises", "payes", "ouvert", "neuf", "graines", "bougies", "boss", "dites", "derniere", "porte", "parties", "victoires", "serie_tueur", "tueur", "attise", "banc", "nuits"};
+	for (const char* Name : Blocks)
+	{
+		for (const FBSSaveValue& Junk : {FBSSaveValue("casse"), FBSSaveValue(-7), FBSSaveValue(), FBSSaveValue::Object()})
+		{
+			FBSSaveValue Hurt = Before;
+			Hurt.Edit("foyer").Set(Name, Junk);
+			FBSMemoryDisk Disk;
+			Disk.Files["profile.json"] = BSSaveJson::Seal(Hurt, true);
+			{
+				FBSProfileStore Store(Disk, Config());
+				Store.Load();
+				const FBSSaveValue& Now = Store.Get();
+				BS_TRUE("ce n'est pas un profil neuf", Now["stats"]["played"].AsInt() == Before["stats"]["played"].AsInt());
+				if (std::string(Name) != "ouvert") { BS_TRUE("les paliers gagnés restent", Now["foyer"]["ouvert"].Num() >= Owned); }
+				for (int32 I = 0; I < Before["titles"].Num(); ++I) { BS_TRUE("les titres restent", Now["titles"].ContainsText(Before["titles"].At(I).AsText())); }
+				BS_TRUE("les écrans se lisent", BSHearth::Works(Now, Store.HearthData()).size() >= 6);
+				BS_TRUE("il rejoue", Play(Store));
+				for (const FBSHearthWork& W : BSHearth::Works(Store.Get(), Store.HearthData())) { BS_TRUE("comptes sains", W.Lit >= 0 && W.Lit <= W.Total); }
+				Store.Close();
+			}
+			// Réécrit, scellé et relu : la réparation tient
+			FBSSaveValue Seen;
+			BS_TRUE("le fichier réparé est scellé", BSSaveJson::Unseal(Disk.Files["profile.json"], Seen) && Seen["foyer"]["ouvert"].Num() > 0);
+			FBSProfileStore Next(Disk, Config());
+			Next.Load();
+			BS_EQ("rien ne se perd au lancement d'après", Next.Get()["foyer"]["ouvert"].Num(), Seen["foyer"]["ouvert"].Num());
+		}
+	}
 	BS_PASS;
 }
