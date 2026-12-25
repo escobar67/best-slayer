@@ -483,9 +483,9 @@
 	},
 	"mastery": {
 		"_doc": "Voie achevée : le dernier rang d’une voie donne ce bonus en plus. Finir une voie vaut mieux que saupoudrer trois voies : c’est le plan d’achat.",
-		"line": "Voie achevée : +10 % de dégâts.",
+		"line": "Voie achevée : +12 % de dégâts.",
 		"stats": {
-			"damage_mult_x": 1.1
+			"damage_mult_x": 1.12
 		}
 	}
 }

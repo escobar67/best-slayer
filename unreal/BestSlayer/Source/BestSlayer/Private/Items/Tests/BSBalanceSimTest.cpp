@@ -966,7 +966,7 @@ BS_TEST(FBSBalancePlans, "BestSlayer.Equilibre.Plans")
 			const double Value = std::exp(M.Of(M.Sum.FinalValue));
 			if (P < 3) { Low = FMath::Min(Low, Value); High = FMath::Max(High, Value); Mean *= std::pow(Value, 1.0 / 3.0); }
 			if (P < 3) { BossTime += M.Of(M.Sum.BossS[2]) / 3.0; }
-			else if (P == 3) { BS_TRUE("acheter au hasard finit moins fort que suivre un plan", Value < 0.965 * Mean); }
+			else if (P == 3) { BS_TRUE("acheter au hasard rend le boss final 3 % plus long que suivre un plan", M.Of(M.Sum.BossS[2]) > 1.03 * BossTime && Value < Mean); }
 			else { BS_TRUE("sans son arme, le boss final dure 15 % de plus", M.Of(M.Sum.BossS[2]) > 1.15 * BossTime); }
 			if (P < 3) { for (const auto& E : M.Endings) { Endings[E.first] += E.second; } }
 			BS_TRUE("jamais l'arme finie et deux mutations dans la même partie", M.Sum.Both == 0);

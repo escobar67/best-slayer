@@ -472,5 +472,5 @@ msgstr "Your ultimate’s echoes hit 20% harder, everything else 6%."
 msgid "Contretemps raccourcit l’Aller-retour, qui frappe 20 % plus fort."
 msgstr "Offbeat shortens Round Trip’s cooldown, and Round Trip hits 20% harder."
 
-msgid "Voie achevée : +10 % de dégâts."
-msgstr "Finished path: +10% damage."
+msgid "Voie achevée : +12 % de dégâts."
+msgstr "Finished path: +12% damage."
