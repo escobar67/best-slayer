@@ -4,6 +4,7 @@
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Blueprint/UserWidget.h"
+#include "Core/BSHearth.h"
 #include "Core/BSProfileSubsystem.h"
 #include "Core/BSSaveJson.h"
 #include "Net/BSNetCareer.h"
@@ -249,6 +250,11 @@ FString UBSNetSubsystem::Join(const FString& Address, const FString& HeroId)
 			if (!Name.IsEmpty() && Known->GetStore().IsGuideSeen(TCHAR_TO_UTF8(*UBSBossStage::SeenFlag(Name)))) { Mask |= 1 << Bit; }
 		}
 		return Mask;
+	};
+	GuestSession->Promise = []()
+	{
+		UBSProfileSubsystem* Mine = UBSProfileSubsystem::Get();
+		return Mine ? BSHearth::PromiseRank(BSHearth::Promised(Mine->GetStore().Get()), Mine->GetStore().HearthData()) : 0;
 	};
 	Link->Events = GuestSession.Get();
 	FBSNetTicket Ticket;

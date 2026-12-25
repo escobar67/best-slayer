@@ -85,6 +85,8 @@ struct BESTSLAYER_API FBSNetPlayer
 	bool bBot = false;
 	/** Boss déjà vus entrer dans son profil, un bit chacun (FBSNetCareer::MaskOf) ; connu de l'hôte seul. */
 	int32 SeenBosses = 0;
+	/** Carte que son Foyer lui a promise (BSHearth::PromiseRank), 0 : aucune ; connue de l'hôte seul. */
+	int32 Promise = 0;
 };
 
 /** Salon : joueurs triés par emplacement et réglages. */

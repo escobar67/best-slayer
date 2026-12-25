@@ -693,14 +693,15 @@
    "texte": "Une ligne par lampe, une colonne par soir : allumée, allumée, allumée. La dernière page est pareille, sauf que la main a changé au milieu d'un mot. Celui qui a fini la ligne n'a pas écrit « éteinte ». Il a écrit « à revoir »."
   }
  },
- "_doc_secours": "Carte de survie tendue dès que `defaites` parties sont perdues de suite sans l'avoir : la Couronne ne chauffe qu'aux victoires, un débutant n'y verrait jamais rien. `genre` : ouvrage où elle s'allume.",
+ "_doc_secours": "`promise` : la première offre de la partie suivante la contient à coup sûr, seul comme à plusieurs. Carte de survie tendue dès que `defaites` parties sont perdues de suite sans l'avoir : la Couronne ne chauffe qu'aux victoires, un débutant n'y verrait jamais rien. `genre` : ouvrage où elle s'allume.",
  "secours": [
   {
    "type": "carte",
    "cible": "vampirisme_rouille",
    "nom": "Vampirisme Rouillé",
    "genre": "or",
-   "defaites": 3
+   "defaites": 3,
+   "promise": true
   }
  ],
  "banc": [

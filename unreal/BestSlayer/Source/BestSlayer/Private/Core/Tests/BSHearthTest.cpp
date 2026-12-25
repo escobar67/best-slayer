@@ -552,6 +552,15 @@ BS_TEST(FBSHearthRelief, "BestSlayer.Foyer.CarteDeSurvieALaTroisiemeChute")
 	bool bTold = false;
 	for (const FBSHearthPiece& X : R.Lit) { bTold = bTold || X.Target == "vampirisme_rouille"; }
 	BS_TRUE("troisième chute : la carte de survie s'ouvre et le bilan la montre", Has() && bTold);
+	const auto Due = [&P]() { return BSHearth::Promised(P.Store.Get()); };
+	BS_TRUE("et elle est due à la prochaine offre", Due() == "vampirisme_rouille");
+	const int32 Rank = BSHearth::PromiseRank(Due(), P.Store.HearthData());
+	BS_TRUE("la même chez l'hôte d'une partie à plusieurs", Rank > 0 && BSHearth::PromiseAt(Rank, P.Store.HearthData()) == Due());
+	BS_TRUE("rien de promis, ou un rang inconnu : rien", BSHearth::PromiseRank("", P.Store.HearthData()) == 0 && BSHearth::PromiseAt(0, P.Store.HearthData()).empty() && BSHearth::PromiseAt(200, P.Store.HearthData()).empty());
+	P.Store.KeepPromise("lame_aiguisee");
+	BS_FALSE("une autre carte montrée ne la solde pas", Due().empty());
+	P.Store.KeepPromise("vampirisme_rouille");
+	BS_TRUE("montrée une fois, elle n'est plus due", Due().empty() && Has());
 	BS_TRUE("la Veilleuse dit pourquoi", P.Line().find("vainqueur") != std::string::npos);
 	const int32 Before = P.Opened();
 	const FBSHearthReport Next = P.Play(EBSMatchResult::Lost, Lost("tank", 1));

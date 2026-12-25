@@ -205,12 +205,13 @@ void UBSRunHudWidget::DescribeCards(TArray<FBSRunOfferExtra>& Out, int32& OutRer
 	}
 	OutRerolls = P->ShownRerolls();
 	const FBSRunHudStatBook& Now = BookOf(Player->HeroId, *P);
-	const UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
+	UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
 	const bool bHidden = P->GetRun()->Mutators().HasHook(TEXT("offer_face_down"));
 	for (int32 I = 0; const FBSItemDef* Def = P->ShownCard(I); ++I)
 	{
 		Out.Add(BSRunHudFill::Extra(*Player, *Def, CardArt, Now, P->GetData().Stats, Forms, P->StatsOf(P->LocalSlot)));
 		Out.Last().bNew = Kept && BSHearth::IsNew("carte", BSSaveJson::ToUtf8(Def->Id), Kept->GetStore().Get());
+		if (Kept) { Kept->GetStore().KeepPromise(BSSaveJson::ToUtf8(Def->Id)); } // montrée : la Veilleuse ne la doit plus
 		Out.Last().bFaceDown = bHidden && I > 0; // la première se montre toujours : un choix, pas une loterie
 	}
 }

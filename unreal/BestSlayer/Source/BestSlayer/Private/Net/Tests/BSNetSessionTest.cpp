@@ -36,8 +36,12 @@ BS_TEST(FBSNetLobbyFlowTest, "BestSlayer.Net.Lobby")
 	BS_EQ("emplacement de C", T.C.Session.GetSlot(), 4);
 	BS_FALSE("héros inconnu refusé sur place", T.A.Session.ChooseHero(FString(TEXT("inconnu"))));
 	T.A.Session.ChooseHero(FString(TEXT("breche")));
+	T.A.Session.SeenBosses = []() { return 5; };
+	T.A.Session.Promise = []() { return 1; };
 	T.A.Session.SetReady(true);
 	T.Run(0.5);
+	const FBSNetPlayer* Told = T.Host.Session.GetLobby().Find(2);
+	BS_TRUE("l'hôte sait ce que le Foyer de A lui doit, et à personne d'autre", Told != nullptr && Told->Promise == 1 && Told->SeenBosses == 5 && T.Host.Session.GetLobby().Find(3)->Promise == 0);
 	const FBSNetPlayer* A = T.B.Session.GetLobby().Find(2);
 	BS_TRUE("B voit le choix de A", A != nullptr && A->HeroId == FString(TEXT("breche")) && A->bReady);
 	FBSNetOptions O = T.Host.Session.GetLobby().Options;

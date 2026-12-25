@@ -333,6 +333,7 @@ void FBSNetGuestSession::SendChoice()
 	W.Text(HeroChoice);
 	W.Bool(bReadyChoice);
 	W.U8(SeenBosses ? SeenBosses() & 0xFF : 0);
+	W.U8(Promise ? Promise() & 0xFF : 0);
 	Send(W);
 }
 

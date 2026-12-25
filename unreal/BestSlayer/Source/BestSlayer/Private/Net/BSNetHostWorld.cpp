@@ -8,6 +8,9 @@
 #include "Bosses/BSBossObserver.h"
 #include "Bosses/BSCrapaudEgg.h"
 #include "Bosses/BSRecycleurProps.h"
+#include "Core/BSHearth.h"
+#include "Core/BSProfileSubsystem.h"
+#include "Core/BSSaveJson.h"
 #include "Combat/BSHittable.h"
 #include "Combat/BSHeroCombatComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -409,6 +412,10 @@ bool FBSNetHostWorld::SeatGuest(UWorld& InWorld, const FBSNetPlayer& Player)
 	if (UBSProgressionSubsystem* P = Progress())
 	{
 		P->RegisterHero(Player.Slot, Body, Player.HeroId);
+		if (UBSProfileSubsystem* Rules = Player.Promise > 0 && P->GetRun() ? UBSProfileSubsystem::Get() : nullptr)
+		{
+			P->GetRun()->Promise(Player.Slot, BSSaveJson::FromUtf8(BSHearth::PromiseAt(Player.Promise, Rules->GetStore().HearthData())));
+		}
 		if (bLootReady && P->GetRun())
 		{
 			Seat->Loot = LootModel;

@@ -940,6 +940,14 @@ void FBSProfileStore::WearHearth(const std::string& Kind, const std::string& Tar
 	Choose("foyer", [Kind, Target](FBSSaveValue& P) { BSHearth::Wear(P, Kind, Target); });
 }
 
+void FBSProfileStore::KeepPromise(const std::string& Card)
+{
+	if (!Card.empty() && BSHearth::Promised(Profile) == Card)
+	{
+		Choose("foyer", [](FBSSaveValue& P) { P.Edit("foyer").Set("promis", ""); });
+	}
+}
+
 void FBSProfileStore::RememberLaunch(const FBSSaveValue& Launch)
 {
 	if (Profile["last_launch"] != Launch)

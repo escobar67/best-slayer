@@ -10,7 +10,9 @@
 #include "Combat/BSFeedbackModels.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
+#include "Core/BSHearth.h"
 #include "Core/BSProfileSubsystem.h"
+#include "Core/BSSaveJson.h"
 #include "Game/BSAutoPilot.h"
 #include "Data/BSAssetPaths.h"
 #include "Data/BSGameDataSubsystem.h"
@@ -268,6 +270,10 @@ bool ABSMatchDirector::TryStart()
 		}
 		if (P->BeginRun(Seed, Run->GetChoice().Mode) && P->RegisterHero(MatchSlot, Pawn, Found->HeroId.ToString()))
 		{
+			if (const UBSProfileSubsystem* Promises = !ABSAutoPilot::Requested() && P->GetRun() ? UBSProfileSubsystem::Get() : nullptr)
+			{
+				P->GetRun()->Promise(MatchSlot, BSSaveJson::FromUtf8(BSHearth::Promised(Promises->GetStore().Get()))); // seul comme à plusieurs
+			}
 			ItemHandle = P->OnItemTaken.AddWeakLambda(this, [this](int32 Slot, const FBSItemDef& Item)
 			{
 				if (Slot == MatchSlot)
