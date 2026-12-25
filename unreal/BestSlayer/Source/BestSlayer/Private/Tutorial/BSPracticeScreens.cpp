@@ -122,6 +122,19 @@ void FBSPracticePanel::Rebuild()
 		It.Kind = EBSMenuItemKind::Button;
 		It.Rect = {X, Y, W, RowH};
 		Items.Add(It);
+		Y += RowH + 8.f;
+	}
+	// Trois ennemis à règle, côte à côte : on apprend l'esquive, le silence et le dos sans attendre leur vague
+	const TArray<FString> Foes = BSPractice::FoeOrder();
+	const float FoeW = (W - 8.f * static_cast<float>(Foes.Num() - 1)) / static_cast<float>(FMath::Max(Foes.Num(), 1));
+	for (int32 I = 0; I < Foes.Num(); ++I)
+	{
+		FBSMenuItem It;
+		It.Id = FString(TEXT("foe.")) + Foes[I];
+		It.Label = BSPractice::FoeLabel(Foes[I]);
+		It.Kind = EBSMenuItemKind::Minor;
+		It.Rect = {X + static_cast<float>(I) * (FoeW + 8.f), Y, FoeW, RowH};
+		Items.Add(It);
 	}
 	Page.Set(Items, Bosses.Num() > 0 ? FString(TEXT("boss.")) + Bosses[0].Id : FString(TEXT("clear")));
 }
@@ -168,6 +181,12 @@ void FBSPracticePanel::OnAccept(const FBSMenuItem& Item)
 	if (Id.StartsWith(Prefix))
 	{
 		Emit(TEXT("summon"), Id.Mid(Prefix.Len(), Id.Len() - Prefix.Len()));
+		return;
+	}
+	const FString FoePrefix(TEXT("foe."));
+	if (Id.StartsWith(FoePrefix))
+	{
+		Emit(TEXT("foe"), Id.Mid(FoePrefix.Len(), Id.Len() - FoePrefix.Len()));
 		return;
 	}
 	Emit(Id);

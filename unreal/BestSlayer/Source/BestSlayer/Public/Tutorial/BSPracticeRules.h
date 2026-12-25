@@ -51,6 +51,9 @@ namespace BSPractice
 	BESTSLAYER_API FString Source();
 	/** Boss invocables, dans l'ordre du panneau et des raccourcis Ctrl 1 à 4. */
 	BESTSLAYER_API TArray<FString> BossOrder();
+	/** Ennemis à règle qu'on peut appeler, et leur nom sur le bouton. */
+	BESTSLAYER_API TArray<FString> FoeOrder();
+	BESTSLAYER_API FString FoeLabel(const FString& TypeId);
 	/** Palier suivant (Step = +1) ou précédent, en boucle ; ×1 si le palier est inconnu. */
 	BESTSLAYER_API int32 DamageStep(int32 Current, int32 Step);
 	/** Dégâts et recharges ; l'invincibilité n'est pas une stat. */

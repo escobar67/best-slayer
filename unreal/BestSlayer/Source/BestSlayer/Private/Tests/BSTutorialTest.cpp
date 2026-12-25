@@ -9,6 +9,7 @@
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
 #include "BSTutorialRecorder.h"
+#include "Enemies/BSBestiaryLines.h"
 #include "Tutorial/BSPracticeScreens.h"
 #include "Tutorial/BSReboundCoach.h"
 #include "Tutorial/BSTutorialKeys.h"
@@ -491,6 +492,12 @@ BS_TEST(FBSTutorialPanelsTest, "BestSlayer.Tutorial.Panneaux")
 BS_TEST(FBSPracticeRulesTest, "BestSlayer.Practice.Regles")
 {
 	BS_EQ("quatre boss", BSPractice::BossOrder().Num(), 4);
+	BS_EQ("trois ennemis à règle", BSPractice::FoeOrder().Num(), 3);
+	for (const FString& Foe : BSPractice::FoeOrder())
+	{
+		FString Title, Rule;
+		BS_TRUE("chacun a sa phrase, courte", BSBestiaryLines::Line(Foe, Title, Rule) && Rule.Len() > 20 && Rule.Len() <= 80 && BSPractice::FoeLabel(Foe) == Title);
+	}
 	BS_EQ("×1 puis ×3", BSPractice::DamageStep(1, 1), 3);
 	BS_EQ("×10 puis ×1", BSPractice::DamageStep(10, 1), 1);
 	BS_EQ("en arrière", BSPractice::DamageStep(1, -1), 10);
@@ -595,6 +602,7 @@ BS_TEST(FBSPracticeScreensTest, "BestSlayer.Practice.Ecrans")
 			Wait(P, 0.5f);
 			P.Input(EBSMenuInput::Accept);
 			BS_TRUE("premier boss invoqué", ArgOf(P, TEXT("summon")) == FString(TEXT("contremaitre")));
+			BS_TRUE("bouton du Bourdon", P.GetPage().Find(TEXT("foe.bourdon")) != nullptr);
 			P.SetNotice(Catalog().Texts.Format(TEXT("practice.sheet.summoned"), {TEXT("Le Contremaître")}));
 			Wait(P, 0.5f);
 			FBSPracticeOverlay O(Catalog());
