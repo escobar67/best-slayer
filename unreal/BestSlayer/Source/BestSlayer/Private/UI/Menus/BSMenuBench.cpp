@@ -5,7 +5,8 @@
 
 namespace BSMenuBenchDetail
 {
-	constexpr float Edge = 72.f;
+	/** La règle et ses huit plaques se tiennent ensemble : en 21:9 le tout reste au milieu de l'atelier. */
+	float EdgeOf(float Width) { return FMath::Max(72.f, (Width - 1840.f) * 0.5f); }
 	constexpr float PlateTop = 244.f;
 	constexpr float PlateH = 146.f;
 	constexpr float PlatePitch = 162.f;
@@ -15,18 +16,49 @@ namespace BSMenuBenchDetail
 
 	/** La règle à gauche, les plaques à droite ; en 4:3 la règle se serre. */
 	float GaugeW(float Width) { return Width < 1700.f ? 372.f : 500.f; }
-	float PlatesX(float Width) { return Edge + GaugeW(Width) + 36.f; }
+	float PlatesX(float Width) { return EdgeOf(Width) + GaugeW(Width) + 36.f; }
 
-	/** L'effet sous le nom : agrandi comme le joueur l'a demandé, jusqu'où la plaque le tient. */
-	void Says(IBSMenuCanvas& C, float X, float Top, float W, float H, const FString& Text, const FBSMenuColor& Tint)
+	constexpr float SayAt = 96.f;
+	constexpr float SayEnd = 46.f;
+	constexpr float SayLead = 1.24f;
+
+	/** Taille et hauteur communes des huit effets : agrandis comme le joueur l'a demandé, jusqu'où la plaque la plus bavarde le tient. */
+	struct FSaid
 	{
-		const FBSMenuTextStyle Base = BSMenuDraw::Body(20.f, Tint);
-		const float Asked = C.TextWidth(Text, Base);
+		float Px = 22.f;
+		float Down = 0.f;
+	};
+	FSaid Measure(IBSMenuCanvas& C, float W, const TArray<FString>& All)
+	{
+		FSaid Out;
+		const FBSMenuTextStyle Base = BSMenuDraw::Body(Out.Px);
+		const float Asked = C.TextWidth(TEXT("poinçon"), Base);
 		C.bExactText = true;
-		float Px = 20.f * Asked / FMath::Max(C.TextWidth(Text, Base), 1.f);
-		const auto Tall = [&C, &Base, &Text, W](float Size) { return static_cast<float>(C.Wrap(Text, Base.At(Size), W).Num()) * Size * 1.24f; };
-		while (Px > 18.f && Tall(Px) > H) { Px -= 0.5f; }
-		C.Paragraph(X, Top + Px * 0.95f, W, Text, Base.At(Px), Px * 1.24f, 4);
+		Out.Px = Out.Px * Asked / FMath::Max(C.TextWidth(TEXT("poinçon"), Base), 1.f);
+		int32 Most = 1;
+		const auto Lines = [&C, &Base, &All, W](float Px)
+		{
+			int32 N = 1;
+			for (const FString& Text : All) { N = FMath::Max(N, C.Wrap(Text, Base.At(Px), W).Num()); }
+			return N;
+		};
+		for (Most = Lines(Out.Px); Out.Px > 18.f && static_cast<float>(Most) * Out.Px * SayLead > PlateH - 64.f; Most = Lines(Out.Px)) { Out.Px -= 0.5f; }
+		C.bExactText = false;
+		// Une seule ligne sous le nom : le tout descend au milieu de la plaque, partout pareil
+		Out.Down = FMath::Max((PlateH - 62.f - static_cast<float>(Most) * Out.Px * SayLead) * 0.5f, 0.f);
+		return Out;
+	}
+
+	void Says(IBSMenuCanvas& C, float X, float Top, float W, const FString& Text, const FBSMenuTextStyle& Style)
+	{
+		C.bExactText = true;
+		// Ligne par ligne, à la taille mesurée : un paragraphe s'agrandirait encore de lui-même et toucherait le bas de la plaque
+		float Y = Top + Style.Px * 0.95f;
+		for (const FString& Row : C.Wrap(Text, Style, W))
+		{
+			C.Text(X, Y, Row, Style);
+			Y += Style.Px * SayLead;
+		}
 		C.bExactText = false;
 	}
 
@@ -110,7 +142,7 @@ void FBSMenuBench::Build(TArray<FBSMenuItem>& Out, float Width) const
 {
 	using namespace BSMenuBenchDetail;
 	const float X = PlatesX(Width);
-	const float W = (Width - Edge - X - Between) * 0.5f;
+	const float W = (Width - EdgeOf(Width) - X - Between) * 0.5f;
 	for (int32 I = 0; I < Catalog.Trials.Num(); ++I)
 	{
 		FBSMenuItem It;
@@ -177,6 +209,7 @@ void FBSMenuBench::Paint(IBSMenuCanvas& C, const FBSMenuPage& Page, float Time) 
 	const FBSMenuItem* Done = Page.Find(TEXT("bench.done"));
 	if (Done == nullptr) { return; }
 	const float Wide = C.Width();
+	const float Edge = EdgeOf(Wide);
 	const float X = PlatesX(Wide);
 	const int32 Stamps = Kept();
 	const bool bShort = Count() > Stamps;
@@ -198,6 +231,14 @@ void FBSMenuBench::Paint(IBSMenuCanvas& C, const FBSMenuPage& Page, float Time) 
 	const FString Say = Aim(bReached);
 	C.TextFit(X, 218.f, Wide - Edge - X, Say, BSMenuDraw::Strong(22.f, bReached ? GoldLight : Ink), 18.f);
 	PaintGauge(C, {Edge, 192.f, GaugeW(Wide), Done->Rect.Bottom() - 192.f});
+	const auto Told = [this](const FBSMenuTrial& Trial)
+	{
+		const FString Idle = WhyIdle(Trial);
+		return !Idle.IsEmpty() ? Idle : (bTeam && !Trial.TeamText.IsEmpty() ? Trial.TeamText : Trial.Text);
+	};
+	TArray<FString> All;
+	for (const FBSMenuTrial& Trial : Catalog.Trials) { All.Add(Told(Trial)); }
+	const FSaid Shared = Measure(C, Done->Rect.W - SayAt - SayEnd, All);
 	for (int32 I = 0; I < Page.Items.Num(); ++I)
 	{
 		const FBSMenuItem& It = Page.Items[I];
@@ -217,10 +258,9 @@ void FBSMenuBench::Paint(IBSMenuCanvas& C, const FBSMenuPage& Page, float Time) 
 			const float Aside = Trial.Stamps > 1 ? 27.f * (D == 0 ? -1.f : 1.f) : 0.f;
 			BSMenuDraw::Punch(C, {PunchX, R.Y + R.H * 0.5f + Aside}, 50.f, It.bOn ? 1.f : 0.f);
 		}
-		const float TextX = R.X + 96.f;
-		const float Room = R.W - 96.f - 46.f;
-		C.TextFit(TextX, R.Y + 42.f, Room, Trial.Label, BSMenuDraw::Title(29.f, bDull ? Soft : Ink), 22.f);
-		const FString& Text = bTeam && !Trial.TeamText.IsEmpty() ? Trial.TeamText : Trial.Text;
-		Says(C, TextX, R.Y + 52.f, Room, R.H - 66.f, Idle.IsEmpty() ? Text : Idle, bDull ? Soft : Ink);
+		const float TextX = R.X + SayAt;
+		const float Room = R.W - SayAt - SayEnd;
+		C.TextFit(TextX, R.Y + 42.f + Shared.Down, Room, Trial.Label, BSMenuDraw::Title(29.f, bDull ? Soft : Ink), 22.f);
+		Says(C, TextX, R.Y + 52.f + Shared.Down, Room, Told(Trial), BSMenuDraw::Body(Shared.Px, bDull ? Soft : Ink));
 	}
 }
