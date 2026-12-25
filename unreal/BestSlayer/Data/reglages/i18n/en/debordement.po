@@ -430,3 +430,6 @@ msgstr "Curses"
 
 msgid "Champions"
 msgstr "Champions"
+
+msgid "hud.ko_title"
+msgstr "K.O."
