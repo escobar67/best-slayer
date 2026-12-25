@@ -68,6 +68,8 @@ public:
 		/** Retour brûlant : il a pris une pulsation du Sceau pendant ce retour. */
 		bool bBurning = false;
 		TArray<uint64> BurnHits;
+		/** Coup que ce retour rattrape (`attack.return_radius`) : -1 aucun, 2 celui du finisher, sinon seulement son lancer. */
+		int32 CatchStep = -1;
 		/** Position au tick précédent (lue par le kit pour balayer le retour). */
 		FVector LastPos = FVector(0, 0, 0);
 	};
@@ -88,6 +90,8 @@ public:
 
 	/** Nombre = 2 + Extra (sans plafond). Un changement de nombre les rappelle tous en orbite. */
 	void SetExtraFragments(int32 Extra);
+	/** Le fil : la cible touchée au bout de la course l'est par le croissant qui s'écarte, pas par son retour. */
+	bool IsOnEdge() const { return bOnEdge; }
 	/** Vitesse d'attaque du héros : le vol suit le geste (FBSSevereConfig::FlightHasteFloor), la portée ne change pas. */
 	void SetHaste(float Haste);
 	/** Part de leur durée que gardent l'attente, l'aller, l'écart et le retour (1 = vol normal). */
@@ -139,6 +143,9 @@ public:
 	static FVector ClampAboveFloor(const FVector& Origin, const FVector& Dir, float Reach, float FloorZ, float Clearance);
 
 private:
+	/** Le retour coupe ce que l'aller a manqué : de près, les croissants se referment sur la cible comme une mâchoire. */
+	void CatchMissed(FFragment& F, const FVector& Previous, IBSHeroWorld& World, IBSSevereCrescentHandler& Handler);
+	bool bOnEdge = false;
 	FVector ModelFeet() const { return BodyFeet + FVector(0, 0, Lift); }
 	FVector OrbitPosition(const FFragment& F, float Ahead = 0.f) const;
 	void Trajectory(FFragment& F, EPhase Phase, const FVector& Start, const FVector& Control, const FVector& Finish);

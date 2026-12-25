@@ -408,15 +408,22 @@ void FBSSevereCrescents::Tick(float Dt, IBSHeroWorld& World, IBSSevereCrescentHa
 				if (F.Hold <= 0.f)
 				{
 					BeginReturn(F);
+					F.CatchStep = Config.ReturnRadius > 0.f ? F.Step : -1;
 				}
 			}
 			break;
 		case EPhase::Split:
-			if (Advance(F, Config.SplitTime * Pace, 2, SplitHits, World, Handler))
+		{
+			bOnEdge = true;
+			const bool bArrived = Advance(F, Config.SplitTime * Pace, 2, SplitHits, World, Handler);
+			bOnEdge = false;
+			if (bArrived)
 			{
 				BeginReturn(F);
+				F.CatchStep = Config.ReturnRadius > 0.f ? 2 : -1;
 			}
 			break;
+		}
 		case EPhase::Charging:
 		{
 			const float E = F.Elapsed;
@@ -452,7 +459,9 @@ void FBSSevereCrescents::Tick(float Dt, IBSHeroWorld& World, IBSSevereCrescentHa
 		case EPhase::Returning:
 		{
 			const float P = CrescentClamp01(F.Elapsed / (Config.ReturnTime * Pace));
+			const FVector Previous = F.Pos;
 			F.Pos = Curve(F.Start, F.Control, OrbitPosition(F), P);
+			if (F.CatchStep >= 0) { CatchMissed(F, Previous, World, Handler); }
 			if (P >= 1.f)
 			{
 				F.Phase = EPhase::Orbit;
@@ -546,6 +555,21 @@ bool FBSSevereCrescents::Advance(FFragment& F, float Duration, int32 Step, TArra
 	return Progress >= 1.f || !CrescentNearlySame(Next, Desired);
 }
 
+void FBSSevereCrescents::CatchMissed(FFragment& F, const FVector& Previous, IBSHeroWorld& World, IBSSevereCrescentHandler& Handler)
+{
+	TArray<uint64> Found;
+	World.QuerySweep(Previous, F.Pos, Config.ReturnRadius, Found);
+	for (const uint64 Enemy : Found)
+	{
+		FVector Feet;
+		if (!World.TargetFeet(Enemy, Feet)) { continue; }
+		const FVector Target = Feet + FVector(0, 0, FBSSevereConstants::TargetAimHeight);
+		if (!CrescentNearlySame(World.ClipPath(Previous, Target), Target)) { continue; }
+		if (CrescentRegister(F.Hits, Enemy)) { Handler.OnCrescentHit(Enemy, F.Step, Previous); }
+		if (F.CatchStep == 2 && CrescentRegister(SplitHits, Enemy)) { Handler.OnCrescentHit(Enemy, 2, Previous); }
+	}
+}
+
 void FBSSevereCrescents::BeginReturn(FFragment& F)
 {
 	const FVector Start = F.Pos;
@@ -556,6 +580,7 @@ void FBSSevereCrescents::BeginReturn(FFragment& F)
 void FBSSevereCrescents::Trajectory(FFragment& F, EPhase Phase, const FVector& Start, const FVector& Control, const FVector& Finish)
 {
 	F.Phase = Phase;
+	F.CatchStep = -1;
 	F.Elapsed = 0.f;
 	F.Start = Start;
 	F.Control = Control;

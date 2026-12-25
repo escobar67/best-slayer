@@ -82,6 +82,10 @@ bool FBSSevereConfig::Load(const FBSFlatJson& Hero, const FBSFlatJson& Controlle
 	Out.ReturnTime = H.Num(TEXT("attack.return_time"));
 	Out.FlightHasteFloor = H.Opt(TEXT("attack.flight_haste_floor"), 0.f);
 	Out.FloorClearance = H.Opt(TEXT("attack.floor_clearance"), 0.35f);
+	Out.ReturnRadius = H.Opt(TEXT("attack.return_radius"), 0.f);
+	Out.EdgeBonus = H.Opt(TEXT("attack.edge_bonus"), 0.f);
+	Out.EdgeFrom = H.Opt(TEXT("attack.edge_from"), 0.f);
+	Out.EdgeTo = H.Opt(TEXT("attack.edge_to"), 0.f);
 	Out.FinisherBonusPerExtra = H.Opt(TEXT("attack.finisher_bonus_per_extra"), 8.f);
 	Out.ShardDamage = H.Opt(TEXT("attack.shard_damage"), 8.f);
 	Out.ShardRange = H.Opt(TEXT("attack.shard_range"), 7.f);

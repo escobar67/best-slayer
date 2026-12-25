@@ -3,7 +3,11 @@
     "attack.heat_bonus",
     "attack.temper_bonus",
     "dash_attack.invulnerable_ticks",
-    "attack.flight_haste_floor"
+    "attack.flight_haste_floor",
+    "attack.return_radius",
+    "attack.edge_bonus",
+    "attack.edge_from",
+    "attack.edge_to"
   ],
   "attack": {
     "combo_damage": [
@@ -15,7 +19,12 @@
     "temper_bonus": 0.42,
     "flight_haste_floor": 0.4,
     "shard_damage": 6.0,
-    "finisher_bonus_per_extra": 28.0
+    "finisher_bonus_per_extra": 28.0,
+    "return_radius": 2.2,
+    "edge_bonus": 0.15,
+    "edge_from": 5.2,
+    "edge_to": 8.2,
+    "range": 7.0
   },
   "dash_attack": {
     "invulnerable_ticks": 4

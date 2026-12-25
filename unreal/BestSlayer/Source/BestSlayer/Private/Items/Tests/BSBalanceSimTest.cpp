@@ -155,13 +155,30 @@ namespace BSBalanceSim
 	}
 	/** Foule : le vrai kit devant trois ennemis, puis huit (l'arène se vide). Boss : un seul, large. Toutes cibles confondues. */
 	struct FKitPower { BSKitBench::FRate Boss, Few, Many; };
-	FKitPower KitOf(const FString& Hero, bool bTuned, BSKitBench::EHand Hand, const FBSHeroStats* S, const FBSInventory& Specials)
+	/** Sévère se bat à toute distance : un joueur passe la moitié du temps au fil, le reste trop près ou trop loin. */
+	struct FReach { double At, Share; };
+	const FReach Reaches[3] = {{3.0, 0.3}, {6.0, 0.5}, {8.0, 0.2}};
+	FKitPower KitOf(const FString& Hero, bool bTuned, BSKitBench::EHand Hand, const FBSHeroStats* S, const FBSInventory& Specials, double Stand = 0.0)
 	{
+		if (bTuned && Stand <= 0.0 && Hero == FString(TEXT("severe")))
+		{
+			FKitPower Mix;
+			for (const FReach& R : Reaches)
+			{
+				const FKitPower One = KitOf(Hero, bTuned, Hand, S, Specials, R.At);
+				for (const auto& Part : {std::pair<BSKitBench::FRate*, const BSKitBench::FRate*>{&Mix.Boss, &One.Boss}, {&Mix.Few, &One.Few}, {&Mix.Many, &One.Many}})
+				{
+					Part.first->Melee += R.Share * Part.second->Melee; Part.first->Skill += R.Share * Part.second->Skill; Part.first->Blows += R.Share * Part.second->Blows;
+				}
+			}
+			return Mix;
+		}
 		BSKitBench::FOwned Owned;
 		for (const auto& E : Specials.Entries) { if (E.Count > 0) { Owned.push_back({std::string(*E.Id), E.Count}); } }
 		FKitPower Out;
 		BSKitBench::FFight Plan;
 		Plan.Hand = Hand;
+		Plan.Stand = Stand;
 		Out.Boss = BSKitBench::Rate(Hero, bTuned, S, Owned, Plan);
 		Plan.Foes = 3;
 		Out.Few = BSKitBench::Rate(Hero, bTuned, S, Owned, Plan);
@@ -652,6 +669,45 @@ BS_TEST(FBSBalanceKits, "BestSlayer.Equilibre.Kits")
 			if (Haste <= 1.f) { Slow = Y.Blows; }
 			else if (FMath::Abs(Haste - 2.f) < 0.01f) { BS_TRUE("à cadence double, au moins 60 % de frappes en plus pour chacun (I2)", Y.Blows >= 1.6 * Slow); }
 		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBalanceReach, "BestSlayer.Equilibre.Distances")
+{
+	// Sévère touche de près comme de loin : aucune distance ne lui coûte plus d'un sixième de sa puissance
+	for (const bool bLate : {false, true})
+	{
+		FBSHeroStats S = BSKitBench::Neutral(true, nullptr);
+		if (bLate)
+		{
+			for (const auto& K : {std::pair<const TCHAR*, float>{TEXT("attack_speed_mult"), 1.5f}, {TEXT("skill_cooldown_mult"), 0.6f}, {TEXT("dash_cooldown_mult"), 0.75f},
+				{TEXT("ember_count_add"), 3.f}, {TEXT("shard_count_add"), 3.f}, {TEXT("crescent_count_add"), 2.f}, {TEXT("braise_detonation_mult"), 1.5f}}) { S.Find(K.first)->Def.Base = K.second; }
+		}
+		for (const int32 Foes : {1, 3, 8})
+		{
+			BSKitBench::FFight Plan;
+			Plan.Foes = Foes;
+			double Mix = 0.0;
+			for (const FReach& R : Reaches) { Plan.Stand = R.At; Mix += R.Share * BSKitBench::Rate(TEXT("severe"), true, &S, {}, Plan).Sum(); }
+			if (RunsAsked() > 0) { std::printf("distance severe %-4s %d :", bLate ? "tard" : "nue", Foes); }
+			for (const double At : {2.4, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0})
+			{
+				Plan.Stand = At;
+				const double One = BSKitBench::Rate(TEXT("severe"), true, &S, {}, Plan).Sum();
+				if (RunsAsked() > 0) { std::printf("  %.1f m %.0f (%+.0f %%)", At, One, 100.0 * (One / Mix - 1.0)); }
+				if (Foes == 1 && At < 8.5) { BS_TRUE("aucune distance ne casse Sévère", One > 0.84 * Mix && One < 1.16 * Mix); }
+			}
+			if (RunsAsked() > 0) { std::printf("\n"); }
+		}
+	}
+	// Le signe de bonne distance : ses croissants s'allument au fil, et seulement là
+	for (const auto& Put : {std::pair<double, float>{3.0, 0.f}, {6.0, 1.f}, {7.5, 1.f}, {11.0, 0.f}})
+	{
+		const auto Hero = BSReflexRig::Make(1, true);
+		Hero->AddTarget(FVector(Put.first, 0.0, 0.0), 0.9f);
+		for (int32 T = 0; T < 40; ++T) { Hero->Step(); }
+		BS_NEAR("les croissants disent la bonne distance", static_cast<BSReflexRig::FSevere&>(*Hero).Kit.GetEdgeLit(), Put.second, 0.01f);
 	}
 	BS_PASS;
 }

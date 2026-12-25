@@ -29,6 +29,8 @@ namespace BSKitBench
 		int32 Hands = 3;
 		/** Images entre deux appuis sur la compétence : la relance (rappel de l'ancre, remparts jetés) vient donc après. */
 		int32 SkillGap = 30;
+		/** Où le héros se tient (m) : 0, sa place habituelle. Sévère seule se bat à toute distance, les autres sont au contact. */
+		double Stand = 0.0;
 	};
 	/** Par seconde, toutes cibles confondues. */
 	struct FRate
@@ -103,12 +105,13 @@ namespace BSKitBench
 		H.bWalks = true;
 		Wear(H, Which, S, Specials);
 		// Sévère se tient loin : ses croissants s'écartent au bout de leur course. Un ennemi seul est un boss, large.
-		const double Stand = Which == 1 ? 3.6 : 0.0;
+		const double Boss = Plan.Stand > 0.0 ? Plan.Stand : Which == 1 ? 6.0 : 2.4;
+		const double Stand = Which == 1 ? FMath::Max(Boss - 2.4, 0.0) : 0.0;
 		static const double Slots[8][2] = {{2.0, 0.0}, {2.2, 1.1}, {2.2, -1.1}, {0.9, 2.1}, {0.9, -2.1}, {3.3, 0.5}, {3.0, -1.7}, {-1.7, 0.6}};
 		std::vector<FVector> At;
 		for (int32 I = 0; I < Plan.Foes; ++I)
 		{
-			At.push_back(Plan.Foes == 1 ? FVector(Which == 1 ? 6.0 : 2.4, 0, 0) : FVector(Slots[I][0] + Stand, Slots[I][1], 0));
+			At.push_back(Plan.Foes == 1 ? FVector(Boss, 0, 0) : FVector(Slots[I][0] + Stand, Slots[I][1], 0));
 			H.AddTarget(At.back(), Plan.Foes == 1 ? 0.9f : 0.4f);
 		}
 		std::vector<FVector> Feet = At;
@@ -192,7 +195,7 @@ namespace BSKitBench
 		static const char* const Own[] = {"unique_recall_blades", "unique_guard_burst", "unique_seal_burst", "unique_anchor_burst", "storm_undertow", "citadel_gravity",
 			"crown_pyres", "zero_point", "twin_boomerang", "storm_blades", "storm_rust", "echo_marks"};
 		std::string Key = std::string(*Hero) + (bTuned ? "+" : "-") + std::to_string(Plan.Foes) + "/" + std::to_string(static_cast<int32>(Plan.Hand))
-			+ (Plan.bSkill ? "s" : "") + (Plan.bUlt ? "u" : "") + (Plan.bLively ? "l" : "") + std::to_string(Plan.Seconds) + ":";
+			+ (Plan.bSkill ? "s" : "") + (Plan.bUlt ? "u" : "") + (Plan.bLively ? "l" : "") + std::to_string(Plan.Seconds) + "@" + std::to_string(FMath::RoundToInt(static_cast<float>(Plan.Stand * 10.0))) + ":";
 		FBSHeroStats Worn = Neutral(bTuned, S, &Key);
 		FOwned Mine;
 		for (const char* Id : Own)

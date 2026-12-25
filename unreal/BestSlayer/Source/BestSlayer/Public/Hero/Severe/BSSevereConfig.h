@@ -96,6 +96,12 @@ struct BESTSLAYER_API FBSSevereConfig
 	/** Les croissants visés vers le sol s'arrêtent à cette hauteur (`floor_clearance`, 0,35 par défaut). */
 	float FloorClearance = 0.35f;
 	float FinisherBonusPerExtra = 8.f;
+	/** Rayon du retour qui rattrape les cibles manquées à l'aller (`attack.return_radius`, m). 0 : le retour ne coupe pas, comme Godot. */
+	float ReturnRadius = 0.f;
+	/** Bonus du finisher sur une cible prise au bout de la course (`attack.edge_bonus`), et la zone où elle s'y trouve (`attack.edge_zone`, m). */
+	float EdgeBonus = 0.f;
+	float EdgeFrom = 0.f;
+	float EdgeTo = 0.f;
 	float ShardDamage = 8.f;
 	float ShardRange = 7.f;
 	float ShardSpeed = 22.f;
@@ -261,6 +267,9 @@ namespace FBSSevereConstants
 	constexpr float CastSpreadBase = 0.55f;
 	constexpr float CastSpreadPerRank = 0.45f;
 	constexpr float CastReachLossPerRank = 0.25f;
+	/** Propre à Unreal : cône visé et vitesse d'allumage du signe de bonne distance. */
+	constexpr float EdgeHalfAngleDeg = 14.f;
+	constexpr float EdgeFadeSpeed = 6.f;
 	/**
 	 * `severe_crescents.gd > cast` : point de contrôle de la courbe (avance 2 m, écart de base + 0,3 m par rang).
 	 * Écart voulu avec Godot (3,05 m) : là-bas les croissants contournent une cible immobile droit devant entre 2,5 et

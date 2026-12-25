@@ -29,13 +29,17 @@ for m in "${names[@]}"; do
 done
 cat > "$out/main.cpp" <<'CPP'
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include "BSTestMacros.h"
 int main()
 {
 	int Passed = 0;
 	std::vector<BSCloud::FCase*> Drawing; // tests qui ont dessiné : rejoués en anglais (BSLangueProbe.h)
+	const char* Only = std::getenv("BS_SEUL"); // BS_SEUL=Equilibre.Distances : les seuls tests dont le nom contient ce mot
 	for (auto& C : BSCloud::Cases())
 	{
+		if (Only && !std::strstr(C.Name, Only)) { ++Passed; continue; }
 		BSCloud::Current() = C.Name;
 		const int Before = BSCloud::Failures();
 		if (BSCloud::DrewHook()) { BSCloud::DrewHook()() = false; }
@@ -67,4 +71,5 @@ printf '%s\0' "${files[@]}" "$out/main.cpp" | xargs -0 -n1 -P"$(nproc)" bash -c 
 link=()
 for f in "${files[@]}" "$out/main.cpp"; do link+=("$objs/$(echo "${f#"$src"/}" | tr '/' '_').o"); done
 g++ "${link[@]}" -o "$objs/tests"
+if [ -n "${BS_GARDE:-}" ]; then cp "$objs/tests" "$BS_GARDE"; fi # garder le programme, pour le relancer sans compiler
 "$objs/tests"

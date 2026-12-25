@@ -1546,12 +1546,12 @@ void ABSVfxWorld::FeedHero(float Dt)
 		{
 			const FBSSevereCrescentView& V = Views[I];
 			const bool bFlying = V.Phase != EBSSevereCrescentPhase::Orbit && V.Phase != EBSSevereCrescentPhase::Charging;
-			if (V.Phase == EBSSevereCrescentPhase::Orbit && bRealShards)
+			if (V.Phase == EBSSevereCrescentPhase::Orbit && bRealShards && V.Edge <= 0.05f)
 			{
 				continue; // au repos, l'obsidienne est nue (severe_crescents.gd) : son feu se confondrait avec la charge
 			}
 			const FVector Heading = V.Heading.IsNearlyZero() ? HeroFacing() : V.Heading;
-			BSVfxRecipes::SevereCrescent(Sim, Config, BSVfxActor::CrescentKey + I, V.Location, Heading, V.Size, bFlying, V.bBurning, NowS);
+			BSVfxRecipes::SevereCrescent(Sim, Config, BSVfxActor::CrescentKey + I, V.Location, Heading, V.Size, bFlying, V.bBurning, NowS, bRealShards ? V.Edge : -1.f);
 		}
 		TArray<FBSSevereBoltView> Bolts;
 		Kit->GetBolts(Bolts);

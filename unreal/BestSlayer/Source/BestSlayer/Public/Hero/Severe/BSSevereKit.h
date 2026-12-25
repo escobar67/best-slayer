@@ -201,6 +201,8 @@ public:
 	const FBSUltimateGauge& GetGauge() const { return Gauge; }
 	FBSUltimateGauge& GetGauge() { return Gauge; }
 	const FBSSevereCrescents& GetCrescents() const { return Crescents; }
+	/** 1 : l'ennemi visé est au fil, à la distance où le finisher frappe le plus fort. Les croissants s'allument. */
+	float GetEdgeLit() const { return EdgeLit; }
 	const FBSKitBolts& GetBolts() const { return Bolts; }
 	const FBSAttackRunner& GetRunner() const { return Runner; }
 	bool IsAttacking() const { return bAttacking; }
@@ -352,6 +354,8 @@ private:
 	FBSUltimateGauge Gauge;
 	FBSAttackRunner Runner;
 	FBSSevereCrescents Crescents;
+	void WatchEdge(float Dt);
+	float EdgeLit = 0.f;
 	FBSKitBolts Bolts;
 
 	TArray<FBSSevereEventData> Events;

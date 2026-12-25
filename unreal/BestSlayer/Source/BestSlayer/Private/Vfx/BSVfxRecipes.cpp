@@ -2201,7 +2201,7 @@ namespace BSVfxRecipes
 		Flare(Sim, Cfg, Ground + UpZ * 110.0, R.Body, 0.5f * S.N(TEXT("aaa.release.flare_size")) * Force);
 	}
 
-	void SevereCrescent(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At, const FVector& Heading, float Size, bool bFlying, bool bBurning, float TimeS)
+	void SevereCrescent(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At, const FVector& Heading, float Size, bool bFlying, bool bBurning, float TimeS, float Edge)
 	{
 		const FBSVfxSheet& S = Cfg.Severe;
 		FBSVfxBlade B;
@@ -2228,6 +2228,12 @@ namespace BSVfxRecipes
 			B.Center = At - F * (Radius * 0.6f);
 			B.WidthCm *= 0.6f;
 			B.Energy *= 0.7f;
+			if (Edge >= 0.f)
+			{
+				// Ennemi à la bonne distance : le seul tranchant s'allume, un filet, sans le feu de la charge
+				B.WidthCm *= 0.45f;
+				B.Energy *= 1.6f * Edge;
+			}
 		}
 		B.Seed = Key;
 		Sim.Hold(B);
