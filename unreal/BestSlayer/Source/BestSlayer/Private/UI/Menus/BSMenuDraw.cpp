@@ -348,3 +348,40 @@ float BSMenuDraw::Ease(float T, float Start, float Duration)
 	const float X = 1.f - FMath::Clamp((T - Start) / Duration, 0.f, 1.f);
 	return 1.f - X * X * X;
 }
+
+void BSMenuDraw::Stone(IBSMenuCanvas& C, const FBSMenuRect& R, int32 Cut, const FBSMenuColor& Shade, const FBSMenuColor& Fire)
+{
+	// À l'échelle 1 sur une planche de 512 px ; une face plus grande étire le grain au lieu de le répéter
+	const float Tile = FMath::Max(512.f, FMath::Max(R.W, R.H) * 1.02f);
+	const float W = R.W / Tile;
+	const float H = R.H / Tile;
+	const FBSMenuRect Uv{FMath::Fmod(0.37f * static_cast<float>(Cut), 1.f) * (1.f - W), FMath::Fmod(0.61f * static_cast<float>(Cut) + 0.13f, 1.f) * (1.f - H), W, H};
+	C.Image(FString(TEXT("../../unreal/BestSlayer/Data/forge/pierre.png")), R, Uv, Shade);
+	if (Fire.A > 0.f) { C.Image(FString(TEXT("../../unreal/BestSlayer/Data/forge/fissures.png")), R, Uv, Fire); }
+}
+
+void BSMenuDraw::Punch(IBSMenuCanvas& C, const FBSMenuPoint& Center, float Size, float Lit)
+{
+	// Un losange entaillé : la marque du Banc. Bord haut dans l'ombre et bord bas éclairé quand il est en creux
+	const auto At = [&Center, Size](float X, float Y) { return FBSMenuPoint{Center.X + X * Size, Center.Y + Y * Size}; };
+	const TArray<FBSMenuPoint> Shape = {At(0.f, -0.5f), At(0.36f, 0.f), At(0.f, 0.5f), At(-0.36f, 0.f)};
+	const FBSMenuColor Dark{0.f, 0.f, 0.f, 1.f};
+	C.Poly(Shape, Dark.WithA(0.7f * (1.f - Lit)));
+	if (Lit > 0.f) { C.Poly(Shape, BSMenuTint::SteelLight.WithA(0.92f * Lit)); }
+	C.Stroke({At(-0.36f, 0.f), At(0.f, -0.5f), At(0.36f, 0.f)}, 2.f, Lit > 0.5f ? BSMenuTint::Ink : BSMenuTint::Steel.WithA(0.42f));
+	C.Stroke({At(-0.36f, 0.f), At(0.f, 0.5f), At(0.36f, 0.f)}, 2.f, Lit > 0.5f ? BSMenuTint::Dim : BSMenuTint::Steel.WithA(0.85f));
+	C.Stroke({At(0.f, -0.18f), At(0.f, 0.2f)}, FMath::Max(Size * 0.09f, 2.f), Lit > 0.5f ? Dark.WithA(0.8f) : BSMenuTint::Steel.WithA(0.45f));
+}
+
+void BSMenuDraw::NewTag(IBSMenuCanvas& C, float RightX, float BaselineY)
+{
+	const FString Word = TEXT("Nouveau");
+	const FBSMenuTextStyle Style = BSMenuDraw::Strong(19.f, BSMenuTint::GoldLight);
+	const float W = C.TextWidth(Word, Style);
+	const FBSMenuRect R{RightX - W - 40.f, BaselineY - 23.f, W + 40.f, 32.f};
+	BSMenuDraw::Stone(C, R, 3, FBSMenuColor{0.75f, 0.75f, 0.75f, 1.f}, FBSMenuColor::Hex(0xFF8A3C, 0.55f));
+	const FBSMenuPoint Mid{R.X + 16.f, R.Y + 16.f};
+	C.Glow({Mid.X - 3.f, Mid.Y - 3.f, 6.f, 6.f}, 12.f, FBSMenuColor::Hex(0xFF8A3C, 0.5f));
+	C.Poly({{Mid.X, Mid.Y - 8.f}, {Mid.X + 6.f, Mid.Y}, {Mid.X, Mid.Y + 8.f}, {Mid.X - 6.f, Mid.Y}}, BSMenuTint::GoldLight);
+	C.Text(R.X + 30.f, BaselineY, Word, Style);
+}
