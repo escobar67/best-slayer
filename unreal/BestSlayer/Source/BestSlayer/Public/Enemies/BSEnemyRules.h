@@ -106,6 +106,12 @@ namespace BSEnemyRules
 
 	/** Étourdissement restant (s) quand un nouveau de NewSeconds arrive : jamais raccourci (enemy_base.gd > stun). */
 	BESTSLAYER_API float StunAfter(bool bAlreadyStunned, float Left, float NewSeconds);
+
+	/**
+	 * Arrêt (s) réellement subi quand un objet en demande Seconds à l'instant Now ; 0 s'il se remet encore du précédent.
+	 * RestS : répit après l'arrêt (enemies.json > ai > hit_reaction > item_stun_rest_s). ReadyAt retient la fin du répit.
+	 */
+	BESTSLAYER_API float ItemStun(float Seconds, float RestS, float EliteMult, bool bElite, float Now, float& ReadyAt);
 }
 
 /**

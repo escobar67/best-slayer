@@ -534,7 +534,8 @@ void UBSHeroItemsComponent::CutDashCooldown(float Seconds)
 
 void UBSHeroItemsComponent::ResetDashCooldown()
 {
-	if (FBSDashModel* Dash = DashOfHero()) { Dash->CooldownTicksLeft = 0; }
+	// Rendu entier, mais jamais avant la fin du dash en cours : le plancher des coupes vaut aussi pour lui
+	if (const FBSDashModel* Dash = DashOfHero()) { CutDashCooldown(static_cast<float>(Dash->CooldownTicksLeft) / 60.f); }
 }
 
 void UBSHeroItemsComponent::ShowItemCue(const FBSItemCue& Cue)
@@ -802,5 +803,5 @@ FBSKitHitResult UBSHeroItemsComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit)
 
 void UBSHeroItemsComponent::Stun(uint64 Id, float Seconds)
 {
-	if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(ActorOf(Id))) { Enemy->Stun(Seconds); }
+	if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(ActorOf(Id))) { Enemy->StunFromItem(Seconds); }
 }
