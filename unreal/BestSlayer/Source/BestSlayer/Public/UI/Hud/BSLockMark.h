@@ -34,8 +34,10 @@ struct BESTSLAYER_API FBSLockMark
 	/** Contour sombre (px, base 1080p) et son opacité : l'ivoire se lit aussi sur la neige. */
 	static constexpr float RimPx = 2.5f;
 	static constexpr float RimAlpha = 0.9f;
-	/** Ouverture ajoutée par le rythme de l'arme ; Gap : 1 avant l'impact, 0 trop tard ; Slip : la chaleur vient d'être perdue. */
-	static float BeatOpening(float Shown, float Gap, float Slip, bool bCalm);
+	/** Course (px, base 1080p) d'un mors au rythme : petite cible ou non, il en reste 12 à l'œil, bascule comprise. */
+	static constexpr float BeatPx = 14.f;
+	/** Ouverture ajoutée par le rythme de l'arme ; R : rayon serré ; Gap : 1 avant l'impact, 0 trop tard ; Slip : la chaleur vient d'être perdue. */
+	static float BeatOpening(float R, float Shown, float Gap, float Slip, bool bCalm);
 	/** Demi-largeur et demi-hauteur que la pince peut couvrir, contour compris, quelle que soit son ouverture. */
 	static FVector2D Reach(float R);
 };

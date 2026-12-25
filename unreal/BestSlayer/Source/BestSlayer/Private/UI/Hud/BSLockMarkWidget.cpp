@@ -77,7 +77,7 @@ int32 UBSLockMarkWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 	const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
 	const float Px = Size.Y / IBSMenuCanvas::Height;
 	const float Won = Pulse.Gain();
-	Open = FMath::Max(Open, FBSLockMark::BeatOpening(Pulse.JawAlpha(), Pulse.Gap(), Pulse.Loss(), Mine.bReduceMotion));
+	Open = FMath::Max(Open, FBSLockMark::BeatOpening(At.R, Pulse.JawAlpha(), Pulse.Gap(), Pulse.Loss(), Mine.bReduceMotion));
 	// Mouvements réduits : la pince ne bouge pas, elle s'épaissit tant que la fenêtre est ouverte
 	const float Bold = Mine.bReduceMotion && Pulse.Gap() < 1.f ? 1.5f * Pulse.JawAlpha() : 0.f;
 	const FLinearColor Ivory = FMath::Lerp(BSHudPaint::Palette::Ivory, FLinearColor::White, Won);
