@@ -82,6 +82,7 @@ FBSPvpItemsConfig FBSPvpItemsConfig::Load(const IBSPvpNumbers& Json)
 	H.F(TEXT("min_speed_share"), C.Hooves.MinSpeedShare);
 	H.F(TEXT("dash_distance_mult"), C.Hooves.DashMult);
 	H.F(TEXT("dash_extra_m"), C.Hooves.ExtraM);
+	H.F(TEXT("dash_pauses_charge"), C.Hooves.DashPauses);
 	const FReader L = At(BSPvpItemsDetail::Last);
 	L.F(TEXT("hp_below"), C.Last.HealthBelow);
 	L.F(TEXT("speed_bonus"), C.Last.Speed);
@@ -557,6 +558,7 @@ void FBSPvpItems::StepHooves(FCarrier& C)
 		}
 		return;
 	}
+	if (C.Body.bDashing && Cfg.Hooves.DashPauses > 0.f) { return; }
 	const bool bRuns = !C.Body.bDashing && C.Body.SpeedMS >= C.Body.BaseSpeedMS * Cfg.Hooves.MinSpeedShare;
 	C.RunTicks = bRuns ? C.RunTicks + 1 : 0;
 	if (C.RunTicks < Ticks(Cfg.Hooves.ChargeS)) { return; }

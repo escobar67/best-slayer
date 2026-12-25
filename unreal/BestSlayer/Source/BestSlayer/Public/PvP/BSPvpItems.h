@@ -18,7 +18,8 @@ struct BESTSLAYER_API FBSPvpItemsConfig
 	/** FarShare : part du soin pour un ennemi tué au-delà de RadiusM. */
 	struct FRelay { float Kill = 0.01f, Elite = 0.04f, Hero = 0.06f, RadiusM = 3.f, FarShare = 0.f, AllyShare = 0.5f, AllyRadiusM = 8.f; } Relay;
 	/** ExtraM : mètres ajoutés au dash, les mêmes pour tous ; 0 : DashMult. */
-	struct FHooves { float ChargeS = 3.f, MinSpeedShare = 0.5f, DashMult = 2.f, ExtraM = 0.f; } Hooves;
+	/** DashPauses à 1 : un dash suspend la course au lieu de la remettre à zéro. */
+	struct FHooves { float ChargeS = 3.f, MinSpeedShare = 0.5f, DashMult = 2.f, ExtraM = 0.f, DashPauses = 0.f; } Hooves;
 	struct FLast { float HealthBelow = 0.25f, Speed = 0.25f, SpeedHurt = 0.15f, HurtWindowS = 4.f, LingerS = 2.f; } Last;
 	struct FReap { float Monster = 0.1f, Elite = 0.05f, Hero = 0.08f; } Reap;
 	struct FBounce { float RangeM = 4.f, Share = 0.2f; int32 Max = 4; TArray<FString> Tags; } Bounce;

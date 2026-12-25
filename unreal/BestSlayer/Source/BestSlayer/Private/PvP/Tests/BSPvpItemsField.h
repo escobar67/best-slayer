@@ -216,4 +216,81 @@ namespace BSPvpItemsField
 		Out.HealPerMin /= 12.f;
 		return Out;
 	}
+
+	/** Poursuite et fuite en ligne droite : celui de devant ne fait que courir et dasher, l'autre frappe dès qu'il est à portée. */
+	struct FRun
+	{
+		/** Temps avant que le poursuivant soit à portée, et temps de vie du fuyard ; Limit s'il s'en sort. */
+		float ReachedS = 0.f, LivedS = 0.f;
+		static constexpr float Limit = 10.f;
+	};
+
+	/** Item va au poursuivant (bFlees faux) ou au fuyard. GapM : avance du fuyard ; Health : part des PV du porteur au départ. */
+	inline FRun Race(const char* Bearer, const char* Other, const TCHAR* Item, bool bFlees, float GapM, float Health, const FBSPvpCombatConfig& C, const FBSPvpMatchConfig& M)
+	{
+		BSPvpItemsKit::FStage S;
+		if (Item) { S.Items.Take(1, Item); }
+		const int32 Prey = bFlees ? 0 : 1, Hunter = 1 - Prey;
+		FBody F[2] = {Make(Bearer), Make(Other)};
+		for (int32 I = 0; I < 2; ++I)
+		{
+			FBSPvpItemBody& B = S.Of(I + 1);
+			B.MaxHealth = B.Health = F[I].Max;
+			B.BaseSpeedMS = F[I].Move;
+			B.DashM = F[I].DashM;
+			B.At = FVector2D(I == Prey ? static_cast<double>(GapM) : 0.0, 0.0);
+			F[I].DashEvery = FMath::RoundToInt(60.f * Num(BSPvpTestData::Hero(F[I].Id), TEXT("stats.dash_cooldown")));
+			F[I].DashAt = 30;
+		}
+		F[0].Left = S.Of(1).Health = F[0].Max * Health;
+		FRun Out;
+		Out.ReachedS = Out.LivedS = FRun::Limit;
+		S.Run(1);
+		bool bReached = false;
+		for (int32 T = 0; T < static_cast<int32>(FRun::Limit * 60.f); ++T)
+		{
+			for (int32 I = 0; I < 2; ++I)
+			{
+				FBody& Me = F[I];
+				FBSPvpItemBody& B = S.Of(I + 1);
+				const float Gap = static_cast<float>(S.Of(Prey + 1).At.X - S.Of(Hunter + 1).At.X);
+				const bool bNear = I == Hunter && Gap <= Me.Reach;
+				B.bActing = bNear;
+				if (T < Me.StunUntil) { B.SpeedMS = 0.f; B.bDashing = false; continue; }
+				if (Me.DashLeft == 0 && T >= Me.DashAt && !bNear) { Me.DashLeft = 9; Me.DashAt = T + 9 + Me.DashEvery; }
+				B.bDashing = Me.DashLeft > 0;
+				B.SpeedMS = Me.Move * S.Host.Of(I + 1, TEXT("move_speed_mult")) * (bNear ? Me.Factor : 1.f);
+				float Go = B.SpeedMS / 60.f;
+				if (B.bDashing) { --Me.DashLeft; Go = Me.DashM * S.Host.Of(I + 1, TEXT("dash_speed_mult")) / 9.f; }
+				if (I == Hunter) { Go = FMath::Min(Go, FMath::Max(Gap - Me.Reach * 0.6f, 0.f)); }
+				B.At.X += static_cast<double>(Go);
+				if (!bNear) { continue; }
+				if (!bReached) { bReached = true; Out.ReachedS = static_cast<float>(T) / 60.f; }
+				++Me.Clock;
+				for (; Me.Next < Me.Blows.Num() && Me.Blows[Me.Next].Tick <= Me.Clock; ++Me.Next)
+				{
+					const FBlow& Blow = Me.Blows[Me.Next];
+					if (Me.Next % 5 == 1 || Me.Next % 5 == 3) { continue; }
+					FBSPvpDuelHit Hit;
+					Hit.AttackerSlot = Hunter + 1;
+					Hit.AttackerHero = FString(Me.Id);
+					Hit.VictimHero = FString(F[Prey].Id);
+					Hit.Tag = Blow.Tag;
+					Hit.BaseStaggerTicks = 14;
+					Hit.PveDamage = BSPvpDuel::Incoming(Blow.Base * S.Host.Of(Prey + 1, TEXT("damage_taken_mult")), F[Prey].Armor * S.Host.Of(Prey + 1, TEXT("armor")), Blow.bPhysical, F[Prey].Max, 0.f, C);
+					Hit.PveDamage *= S.Items.DuelFactor(Hunter + 1, Prey + 1);
+					const FBSPvpDuelOutcome R = F[Prey].Victim.Take(Hit, F[Prey].Max, T, 60, C, M);
+					if (R.Damage <= 0.f) { continue; }
+					if (R.bInterrupt) { F[Prey].StunUntil = FMath::Max(F[Prey].StunUntil, T + R.StaggerTicks); }
+					S.Items.OnDuel(Hunter + 1, Prey + 1);
+					F[Prey].Left -= S.Items.Absorb(Prey + 1, R.Damage);
+					S.Of(Prey + 1).Health = FMath::Max(F[Prey].Left, 0.f);
+					S.Items.OnHurt(Prey + 1, R.Damage, S.Of(Prey + 1).Health, false);
+				}
+			}
+			if (F[Prey].Left <= 0.f) { Out.LivedS = static_cast<float>(T) / 60.f; break; }
+			S.Run(1);
+		}
+		return Out;
+	}
 }

@@ -240,7 +240,16 @@ BS_TEST(FBSPvpItemsMoveTest, "BestSlayer.PvP.ObjetsVitesse")
 	H.Of(1).bDashing = false;
 	H.Run(1);
 	BS_NEAR("un seul dash", H.Host.Of(1, TEXT("dash_speed_mult")), 1.0, 1e-4);
-	H.RunS(3.1f);
+	// Un joueur qui court dashe toutes les secondes : le dash suspend la course, il ne l'efface plus
+	for (int32 I = 0; I < 2; ++I)
+	{
+		H.RunS(1.f);
+		H.Of(1).bDashing = true;
+		H.Run(9);
+		H.Of(1).bDashing = false;
+	}
+	H.RunS(1.1f);
+	BS_NEAR("3 s de course coupées de dashs : chargés", H.Host.Of(1, TEXT("dash_speed_mult")), 2.0, 1e-4);
 	H.Hurt(1, 1.f);
 	BS_NEAR("un coup reçu et la course repart de zéro", H.Host.Of(1, TEXT("dash_speed_mult")), 1.0, 1e-4);
 
@@ -398,6 +407,12 @@ BS_TEST(FBSPvpItemsTeamTest, "BestSlayer.PvP.ObjetsOrEtEquipe")
 	for (int32 I = 0; I < 3; ++I) { G.Hurt(1, 5.f); }
 	G.Run(1);
 	BS_EQ("pas avant 6 s", G.Host.Said(TEXT("garde_brisee:wave")), 1);
+	G.Host.Dodges = 2;
+	G.RunS(4.f);
+	for (int32 I = 0; I < 3; ++I) { G.Hurt(1, 5.f); }
+	G.Run(1);
+	BS_EQ("la deuxième onde part", G.Host.Said(TEXT("garde_brisee:wave")), 2);
+	BS_TRUE("esquivée : armure entière, et personne ne dit le contraire", G.Host.Broken.Num() == 1 && G.Host.Of(2, TEXT("armor")) == 1.f && G.Host.Said(TEXT("garde_brisee:cut")) == 1);
 
 	// La mort rend tout : aucun bonus ne survit au porteur
 	BSPvpItemsKit::FStage D;
@@ -506,6 +521,35 @@ BS_TEST(FBSPvpItemsTellTest, "BestSlayer.PvP.ObjetsLisibles")
 				BS_TRUE("au-dessus de la vie du héros", BSPvpHudView::FoeItemsRect(W, Hud).Bottom() < 900.f);
 			}
 		}
+	}
+	{
+		// Liste tenue pendant une alerte, menu d'envois ouvert : l'alerte se lit par-dessus, et aucune touche n'envoie
+		FBSPvpMatch& Match = World.Match;
+		FBSPvpHud Hud(Cfg, BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
+		TArray<FBSPvpEvent> Taken;
+		for (int32 I = 0; I < 15; ++I) { Taken.Add(Say(EBSPvpEventType::ItemTaken, 2, Cards.GetSpecials()[I].Item.Special, TEXT(""), 0)); Taken.Last().bOn = true; }
+		FBSPvpHudFrame Held = Frame;
+		Hud.Update(BSPvpMatchUtil::Dt, Match, Taken, Held);
+		Hud.OpenMenu(true);
+		Held.bFoeItems = true;
+		Hud.Feed.Push(TEXT("sudden"), TEXT("Mort subite"), TEXT("Les Fanaux s'usent seuls"), EBSPvpTone::Alert);
+		for (int32 I = 0; I < 45; ++I) { Hud.Update(BSPvpMatchUtil::Dt, Match, TArray<FBSPvpEvent>(), Held); }
+		BSPvpRec::FCanvas C(1920.f);
+		BSPvpHudView::Draw(C, Hud);
+		C.Save("objets_adverses_alerte");
+		BS_TRUE("alerte dessinée après la liste", C.HasText(TEXT("Mort subite")) && C.HasText(TEXT("Objets adverses")) && C.Outside().IsEmpty());
+		Match.TakeEvents();
+		const float Purse = Match.RancuneOf(EBSPvpTeam::Rouge);
+		Hud.SendIndex(Match, 0);
+		Hud.SendSelected(Match);
+		Hud.Update(BSPvpMatchUtil::Dt, Match, Match.TakeEvents(), Held);
+		BS_TRUE("liste ouverte : ni chiffre ni Entrée", Hud.IsListing() && Match.RancuneOf(EBSPvpTeam::Rouge) == Purse && Hud.Feed.Lines(TEXT("refusal")).Num() == 0);
+		Held.bFoeItems = false;
+		for (int32 I = 0; I < 30; ++I) { Hud.Update(BSPvpMatchUtil::Dt, Match, TArray<FBSPvpEvent>(), Held); }
+		Hud.OpenMenu(true);
+		Hud.SendIndex(Match, 0);
+		Hud.Update(BSPvpMatchUtil::Dt, Match, Match.TakeEvents(), Held);
+		BS_TRUE("liste fermée : la touche répond à nouveau", !Hud.IsListing() && (Match.RancuneOf(EBSPvpTeam::Rouge) < Purse || Hud.Feed.Lines(TEXT("refusal")).Num() > 0));
 	}
 	// Les vraies cartes dans la bande, trois par trois
 	const auto CardOf = [](const FBSItemDef& Item)
@@ -619,6 +663,36 @@ BS_TEST(FBSPvpItemsBalanceTest, "BestSlayer.PvP.ObjetsEquilibre")
 			std::printf("        Relais, %% des PV rendus par minute : Fantassin %.0f, Sévère %.0f, Demain-9 %.0f, Brèche %.0f\n", HealOf[0], HealOf[1], HealOf[2], HealOf[3]);
 			BS_TRUE("Relais : Sévère, qui tue de loin, touche au moins les deux tiers", HealOf[1] > 0.6f * HealOf[0]);
 		}
+	}
+	// Poursuite et fuite : ce que valent les objets que le duel sur place ne voit pas
+	const auto Races = [&](const TCHAR* Item, bool bFlees, float GapM, float Health, int32& OutWon)
+	{
+		float Sum = 0.f;
+		OutWon = 0;
+		for (const char* A : Heroes)
+		{
+			for (const char* B : Heroes)
+			{
+				const BSPvpItemsField::FRun R = BSPvpItemsField::Race(A, B, Item, bFlees, GapM, Health, C, M);
+				const float Got = bFlees ? R.LivedS : R.ReachedS;
+				Sum += Got / 16.f;
+				OutWon += (Got >= BSPvpItemsField::FRun::Limit) == bFlees ? 1 : 0;
+			}
+		}
+		return Sum;
+	};
+	// Seize face-à-face ; dernière colonne : ceux que l'objet doit au moins retourner
+	struct FCourse { const TCHAR* Item; const char* Name; bool bFlees; float GapM, Health; int32 AtLeast; };
+	for (const FCourse& K : {FCourse{TEXT("dernier_elan"), "Dernier élan, fuite du contact à 24 % des PV", true, 1.5f, 0.24f, 2},
+		FCourse{TEXT("dernier_elan"), "Dernier élan, poursuite de 8 m à 24 % des PV", false, 8.f, 0.24f, 3},
+		FCourse{TEXT("sabots_foudre"), "Sabots, poursuite de 8 m", false, 8.f, 1.f, 3},
+		FCourse{TEXT("sabots_foudre"), "Sabots, poursuite de 14 m", false, 14.f, 1.f, 1},
+		FCourse{TEXT("ecorce_vive"), "Écorce, fuite du contact à 24 % des PV", true, 1.5f, 0.24f, 1}})
+	{
+		int32 Won[2] = {};
+		const float Took[2] = {Races(nullptr, K.bFlees, K.GapM, K.Health, Won[0]), Races(K.Item, K.bFlees, K.GapM, K.Health, Won[1])};
+		std::printf("        %s : %.1f s -> %.1f s, %d -> %d réussies sur 16\n", K.Name, Took[0], Took[1], Won[0], Won[1]);
+		BS_TRUE(K.Name, Won[1] >= Won[0] + K.AtLeast);
 	}
 	// Sabots : ce que le dash gagne en plus, pour chaque héros (avant : la longueur de son dash, une seconde fois)
 	std::printf("        Sabots, mètres en plus par dash :");

@@ -40,6 +40,7 @@
   "items.pas_fossoyeur.params.follow_s",
   "items.relais_foule.params.far_share",
   "items.sabots_foudre.params.dash_extra_m",
+  "items.sabots_foudre.params.dash_pauses_charge",
   "items.garde_brisee.params.hero_hit_share",
   "items.pari_combat.params.lost_per_hit",
   "actif"
@@ -88,7 +89,8 @@
     "fx": null,
     "spark_every_s": null,
     "dash_distance_mult": null,
-    "dash_extra_m": 4.0
+    "dash_extra_m": 4.0,
+    "dash_pauses_charge": 1
    },
    "description": "Après 3 s de course sans être touché, ton prochain dash va 4 m plus loin."
   },
