@@ -3376,6 +3376,41 @@ namespace BSVfxRecipes
 			Sim.Add(P);
 		}
 
+		/** Pièce ouvrée (fer, verre) : une plaque nette, tournée vers Face, qui monte, tient et rentre comme une tige. */
+		void Plate(FBSVfxSim& Sim, const FVector& Base, const FVector& Dir, const FVector& Face, const FVector& SizeCm, float TopRatio, float HoldS, const FLinearColor& Color, float DelayS = 0.f)
+		{
+			FBSVfxSpike P;
+			P.Base = Base;
+			P.Dir = Dir.GetSafeNormal();
+			P.WidthCm = static_cast<float>(SizeCm.X);
+			P.ThickCm = static_cast<float>(SizeCm.Y);
+			P.HeightCm = static_cast<float>(SizeCm.Z);
+			P.Face = Face;
+			P.TopRatio = TopRatio;
+			P.Rise = 0.06f;
+			P.Hold = FMath::Max(HoldS - P.Rise - DelayS, 0.03f);
+			P.Fall = 0.12f;
+			P.DelayS = DelayS;
+			P.bSolid = true;
+			P.Color = Color;
+			Sim.Add(P);
+		}
+
+		/** Une moitié de sablier : son verre noir, large à Base, serré au bout de Dir, et ses quatre arêtes qui luisent. */
+		void Bulb(FBSVfxSim& Sim, const FBSVfxRamp& R, const FVector& Base, const FVector& Dir, const FVector& Face, float HighCm, float HoldS, const FLinearColor& Metal, float Energy)
+		{
+			constexpr float Wide = 118.f;
+			const FVector D = Dir.GetSafeNormal(), Lat = FVector::CrossProduct(D, Face).GetSafeNormal(), Out = FVector::CrossProduct(Lat, D).GetSafeNormal();
+			Plate(Sim, Base - D * 12.0, D, Face, FVector(Wide * 1.18f, Wide * 1.18f, 13.f), 0.94f, HoldS, Metal);
+			Plate(Sim, Base, D, Face, FVector(Wide, Wide, HighCm), 0.1f, HoldS, FLinearColor(0.018f, 0.016f, 0.024f));
+			for (int32 I = 0; I < 4; ++I)
+			{
+				const FVector Corner = (Lat * (I % 2 == 0 ? 0.52 : -0.52) + Out * (I < 2 ? 0.52 : -0.52)) * static_cast<double>(Wide);
+				const FVector Way = D * static_cast<double>(HighCm) - Corner * 0.88;
+				Stick(Sim, Base + Corner, Way, static_cast<float>(Way.Size()), 7.f, HoldS, I % 2 == 0 ? R.Core : R.Body, Energy, false);
+			}
+		}
+
 		/** Fil libre d'un point à l'autre, en courbe. */
 		void Thread(FBSVfxSim& Sim, const FBSVfxRamp& R, const FVector& From, const FVector& To, const FVector& Lift, float LifeS, float RadiusCm, float Energy, float DelayS = 0.f, float EndFlareM = 0.f)
 		{
@@ -3424,8 +3459,8 @@ namespace BSVfxRecipes
 			}
 			for (int32 I = 0; I < 3; ++I)
 			{
-				const FVector Egg = At + Yaw(F, 120.f * static_cast<float>(I)) * 20.0 + UpZ * 8.0;
-				Stick(Sim, Egg, UpZ + Yaw(F, 120.f * static_cast<float>(I)) * 0.25, 46.f, 30.f, HoldS, R.Core, Energy, false, 0.05f * static_cast<float>(I), I);
+				const FVector Egg = At + Yaw(F, 120.f * static_cast<float>(I)) * 30.0 + UpZ * 8.0;
+				Stick(Sim, Egg, UpZ + Yaw(F, 120.f * static_cast<float>(I)) * 0.25, 88.f, 46.f, HoldS, R.Core, Energy, false, 0.05f * static_cast<float>(I), I);
 			}
 			Light(Sim, At + UpZ * 50.0, R.Core, S.N(TEXT("forms.light")), 260.f, HoldS, 0.2f);
 			Sim.Burst(Cfg.Bursts.Debris, Emit(5.f, 0.7f, 0.8f), At + UpZ * 10.0, UpZ, Cfg.Stone);
@@ -3501,15 +3536,10 @@ namespace BSVfxRecipes
 		}
 		if (Form == TEXT("hourglass"))
 		{
-			// Le temps se croise en un point : des baguettes en sablier, larges aux deux bouts
-			const int32 N = 7;
-			for (int32 I = 0; I < N; ++I)
-			{
-				const FVector Out = Yaw(F, 360.f * static_cast<float>(I) / static_cast<float>(N));
-				const FVector Foot = At + Out * 62.0 + UpZ * 8.0;
-				const FVector Way = At - Yaw(Out, 24.f) * 62.0 + UpZ * 215.0 - Foot;
-				Stick(Sim, Foot, Way, static_cast<float>(Way.Size()), 9.f, HoldS, I % 2 == 0 ? R.Core : R.Body, Energy, false, 0.015f * static_cast<float>(I), I);
-			}
+			// Un vrai sablier, plus haut que le héros : deux cônes de verre noir pointe à pointe, et le sable qui remonte
+			Bulb(Sim, R, At + UpZ * 12.0, UpZ, F, 104.f, HoldS * 0.8f, Cfg.Metal, Energy);
+			Bulb(Sim, R, At + UpZ * 216.0, UpZ * -1.0, F, 104.f, HoldS * 0.8f, Cfg.Metal, Energy);
+			Stick(Sim, At + UpZ * 28.0, UpZ, 170.f, 13.f, HoldS, R.Core, Energy * 1.6f, false, 0.03f);
 			Light(Sim, At + UpZ * 110.0, Color, S.N(TEXT("forms.light")), 280.f, HoldS, 0.1f);
 			return true;
 		}
@@ -3521,7 +3551,7 @@ namespace BSVfxRecipes
 				const FVector Out = Yaw(F, 60.f * static_cast<float>(I) + 18.f * Hash(I, 221));
 				Stick(Sim, At + Out * 58.0, UpZ - Out * 0.42, FMath::Lerp(105.f, 150.f, Hash(I, 222)), 12.f, HoldS, Mix(Color, Cfg.Metal, 0.4f), 0.4f, true, 0.02f * static_cast<float>(I), I);
 			}
-			Tongue(Sim, R, At, 0.6f, 0.2f, HoldS, Energy);
+			Tongue(Sim, R, At, 1.1f, 0.2f, HoldS, Energy);
 			return true;
 		}
 		if (Form == TEXT("ghost"))
@@ -3541,7 +3571,7 @@ namespace BSVfxRecipes
 			{
 				const float A = 2.f * PI * static_cast<float>(I) / 9.f;
 				const FVector D = Side * static_cast<double>(FMath::Cos(A)) + UpZ * static_cast<double>(FMath::Sin(A)) + F * static_cast<double>(0.5f * Hash(I, 231) - 0.25f);
-				Stick(Sim, At + UpZ * 120.0 + D * 24.0, D, I % 2 == 0 ? 62.f : 36.f, 9.f, HoldS, I % 2 == 0 ? R.Core : R.Body, Energy, false, 0.01f * static_cast<float>(I), I);
+				Stick(Sim, At + UpZ * 120.0 + D * 24.0, D, I % 2 == 0 ? 96.f : 58.f, 13.f, HoldS, I % 2 == 0 ? R.Core : R.Body, Energy, false, 0.01f * static_cast<float>(I), I);
 			}
 			Light(Sim, At + UpZ * 120.0, R.Core, S.N(TEXT("forms.light")), 320.f, HoldS, 0.1f);
 			return true;
@@ -3659,17 +3689,41 @@ namespace BSVfxRecipes
 			Light(Sim, Hub, Color, S.N(TEXT("forms.light")), RadiusCm * 1.4f, HoldS, 0.05f);
 			return true;
 		}
-		if (Form == TEXT("stillrain"))
+		if (Form == TEXT("standstill"))
 		{
-			// Tout ce qui volait s'arrête : éclats pendus en l'air à toutes les hauteurs, puis ils tombent
+			// L'horloge couchée autour de lui s'arrête : douze heures de fer dressées au bord exact de la zone, et l'aiguille
+			// figée en plein tour, ses positions d'avant encore visibles derrière elle
+			const float Edge = RadiusCm * 0.94f;
+			for (int32 I = 0; I < 12; ++I)
+			{
+				const FVector Out = Yaw(F, 30.f * static_cast<float>(I));
+				const bool bQuarter = I % 3 == 0;
+				const FVector Foot = At + Out * static_cast<double>(Edge);
+				const float Late = 0.008f * static_cast<float>(I);
+				Plate(Sim, Foot, UpZ, Out, FVector(bQuarter ? 34.f : 20.f, bQuarter ? 20.f : 14.f, bQuarter ? 135.f : 62.f), 0.72f, HoldS, Mix(Cfg.Metal, Color, 0.35f), Late);
+				Stick(Sim, Foot - Out * 14.0 + UpZ * 6.0, UpZ, bQuarter ? 120.f : 50.f, bQuarter ? 9.f : 6.f, HoldS, bQuarter ? R.Core : R.Body, Energy, false, Late, I);
+			}
+			const FVector Hub = At + UpZ * 58.0;
+			const FVector Hand = Yaw(F, 47.f), Short = Yaw(F, 196.f);
+			for (const bool bLong : {true, false})
+			{
+				const FVector Way = bLong ? Hand : Short;
+				const float Long = Edge * (bLong ? 0.88f : 0.5f);
+				Plate(Sim, Hub - Way * static_cast<double>(Edge * 0.16f), Way, UpZ, FVector(bLong ? 26.f : 38.f, 9.f, Long + Edge * 0.16f), 0.3f, HoldS, Mix(Cfg.Metal, Color, 0.35f));
+				Stick(Sim, Hub + UpZ * 7.0, Way, Long, bLong ? 17.f : 24.f, HoldS, R.Core, Energy * 1.5f, false);
+			}
+			for (int32 I = 1; I <= 4; ++I)
+			{
+				Stick(Sim, Hub, Yaw(Hand, -11.f * static_cast<float>(I)), Edge * 0.82f, 15.f - 2.f * static_cast<float>(I), FMath::Max(HoldS * (0.55f - 0.1f * static_cast<float>(I)), 0.12f), R.Body, Energy * (0.7f - 0.13f * static_cast<float>(I)), false, 0.f, I);
+			}
+			// Ce qui volait reste pendu en l'air tout le temps de l'arrêt
 			const int32 N = Many(S.I(TEXT("forms.rain_drops")));
 			for (int32 I = 0; I < N; ++I)
 			{
-				const FVector Out = Yaw(F, 137.5f * static_cast<float>(I));
-				const float Far = RadiusCm * FMath::Sqrt((static_cast<float>(I) + 0.7f) / static_cast<float>(N)) * 0.95f;
-				const FVector Drop = At + Out * static_cast<double>(Far) + UpZ * static_cast<double>(FMath::Lerp(45.f, 230.f, Hash(I, 266)));
-				Stick(Sim, Drop, UpZ * -1.0 + Out * 0.1, FMath::Lerp(20.f, 48.f, Hash(I, 267)), FMath::Lerp(5.f, 10.f, Hash(I, 268)), HoldS * FMath::Lerp(0.75f, 1.f, Hash(I, 269)), I % 3 == 0 ? R.Core : R.Body, Energy, false, 0.05f * Hash(I, 270), I);
+				const float Far = Edge * FMath::Sqrt((static_cast<float>(I) + 1.5f) / static_cast<float>(N + 1)) * 0.9f;
+				Stick(Sim, At + Yaw(F, 137.5f * static_cast<float>(I)) * static_cast<double>(Far) + UpZ * static_cast<double>(FMath::Lerp(120.f, 225.f, Hash(I, 266))), UpZ * -1.0, FMath::Lerp(16.f, 30.f, Hash(I, 267)), 7.f, HoldS, R.Core, Energy, false, 0.02f, I);
 			}
+			Light(Sim, Hub, Color, S.N(TEXT("forms.light")), RadiusCm * 1.5f, HoldS, 0.05f);
 			return true;
 		}
 		if (Form == TEXT("shatter"))
@@ -3683,6 +3737,9 @@ namespace BSVfxRecipes
 				const FVector Way = Out * static_cast<double>(RadiusCm * (bUp ? 0.55f : 0.92f)) + UpZ * (bUp ? 190.0 : -90.0);
 				Spear(Sim, R, At + UpZ * 110.0, Way.GetSafeNormal(), static_cast<float>(Way.Size()), bUp ? 0.12f : 0.2f, 0.3f, Energy, 0.4f, bUp ? 0.05f : 0.f, 220.f);
 			}
+			// Les deux moitiés du sablier basculent, une de chaque côté
+			Bulb(Sim, R, At + Side * 46.0 + UpZ * 14.0, UpZ + Side * 0.75, F, 104.f, 0.12f, Cfg.Metal, Energy);
+			Bulb(Sim, R, At - Side * 62.0 + UpZ * 236.0, UpZ * -1.0 + Side * 0.6, F, 104.f, 0.1f, Cfg.Metal, Energy);
 			Flare(Sim, Cfg, At + UpZ * 110.0, Color, 0.35f);
 			Sim.Burst(Cfg.Bursts.Sparks, Emit(12.f * Density, 1.f, 0.8f, 1.f, 0.45f, RadiusCm * 0.3f), At + UpZ * 110.0, UpZ, Color);
 			return true;
@@ -3741,17 +3798,26 @@ namespace BSVfxRecipes
 		const FVector Floor = From - UpZ * 90.0;
 		if (Form == TEXT("march"))
 		{
-			// Le mur marche : des rangs de trois plaques qui se lèvent et retombent l'un après l'autre jusqu'au bout
-			const int32 Rows = FMath::Clamp(FMath::RoundToInt(Dist / 120.f), 2, 11);
+			// Le mur marche : un rang plein de pavois, épaule contre épaule sur toute la largeur qui frappe, cerclé de fer.
+			// Trois rangs se tiennent à la fois : celui qui se lève, celui qui frappe, celui qui retombe
+			const int32 Rows = FMath::Clamp(FMath::RoundToInt(Dist / 145.f), 2, 9);
+			constexpr int32 Across = 4;
+			const float Wide = 2.f * HalfCm / static_cast<float>(Across);
+			const FVector Up = (UpZ + F * 0.2).GetSafeNormal();
 			for (int32 I = 0; I < Rows; ++I)
 			{
-				const float K = (static_cast<float>(I) + 0.7f) / static_cast<float>(Rows);
-				for (int32 J = -1; J <= 1; ++J)
+				const float K = (static_cast<float>(I) + 0.6f) / static_cast<float>(Rows);
+				const float Late = 0.48f * K;
+				const FVector Row = Floor + F * static_cast<double>(Dist * K);
+				const auto Rank = [&Sim, Late, &F](const FVector& Base, const FVector& Dir, const FVector& Size, float Top, const FLinearColor& Tint) { Plate(Sim, Base, Dir, F, Size, Top, 0.16f + Late, Tint, Late); };
+				for (int32 J = 0; J < Across; ++J)
 				{
-					const FVector Base = Floor + F * static_cast<double>(Dist * K) + Side * static_cast<double>(HalfCm * 0.66f * static_cast<float>(J));
-					Stick(Sim, Base, UpZ + F * 0.3, 128.f * FMath::Lerp(0.8f, 1.1f, Hash(I * 3 + J, 281)), 74.f, 0.05f, Mix(Cfg.Metal, Color, 0.5f), 0.4f, true, 0.5f * K, I * 3 + J);
-					if (J != 0) { Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 1.1f, 0.5f, 0.7f, 0.5f, 14.f, 0.5f * K), Base + UpZ * 10.0, Side * static_cast<double>(J) + UpZ * 0.4, AshDust(Cfg)); }
+					const float Off = (static_cast<float>(J) + 0.5f) * Wide - HalfCm;
+					const float High = 148.f + 22.f * static_cast<float>((I + J) % 2);
+					Rank(Row + Side * static_cast<double>(Off), Up, FVector(Wide * 0.97f, 20.f, High), 0.86f, Mix(Mix(Cfg.Metal, Color, 0.5f), Cfg.Stone, FMath::Lerp(0.45f, 0.8f, Hash(I * 5 + J, 281))));
 				}
+				for (const double Z : {42.0, 112.0}) { Rank(Row + Up * Z - F * 15.0 - Side * static_cast<double>(HalfCm), Side, FVector(20.f, 12.f, 2.f * HalfCm), 1.f, Mix(Cfg.Metal, FLinearColor(0.75f, 0.76f, 0.74f), 0.35f)); }
+				for (int32 J = -1; J <= 1; J += 2) { Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 1.1f, 0.5f, 0.7f, 0.5f, 14.f, Late), Row + Side * static_cast<double>(HalfCm * static_cast<float>(J)) + UpZ * 10.0, Side * static_cast<double>(J) + UpZ * 0.4, AshDust(Cfg)); }
 			}
 			return true;
 		}

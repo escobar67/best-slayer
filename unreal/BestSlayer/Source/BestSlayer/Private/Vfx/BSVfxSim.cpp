@@ -1618,6 +1618,31 @@ void FBSVfxSim::BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& S
 	const FVector X = (U * FMath::Cos(Turn) + V * FMath::Sin(Turn)) * (S.WidthCm * 0.5f);
 	const FVector Y = (V * FMath::Cos(Turn) - U * FMath::Sin(Turn)) * (S.WidthCm * 0.32f);
 	const FVector Tip = D * (S.HeightCm * K);
+	if (S.bSolid && !S.Face.IsNearlyZero())
+	{
+		const FVector Wide = FVector::CrossProduct(D, S.Face).GetSafeNormal();
+		const FVector Deep = FVector::CrossProduct(Wide, D).GetSafeNormal();
+		const FVector Du = Wide * static_cast<double>(S.WidthCm * 0.5f), Dv = Deep * static_cast<double>(S.ThickCm * 0.5f);
+		const FVector Ring[4] = {-Du - Dv, Du - Dv, Du + Dv, -Du + Dv};
+		const auto Tone = [&S](float Shade) { return FLinearColor(S.Color.R * Shade, S.Color.G * Shade, S.Color.B * Shade, 1.f); };
+		for (int32 I = 0; I < 4; ++I)
+		{
+			// Arêtes nettes, une face sur deux dans l'ombre, plus sombre au pied
+			const FVector A = S.Base + Ring[I], B = S.Base + Ring[(I + 1) % 4], C = S.Base + Tip + Ring[(I + 1) % 4] * static_cast<double>(S.TopRatio), E = S.Base + Tip + Ring[I] * static_cast<double>(S.TopRatio);
+			const float Side = I % 2 == 0 ? 1.f : 0.55f;
+			Solid.Tri(A, B, C, Tone(0.5f * Side), Tone(0.5f * Side), Tone(1.05f * Side), Sharp, Sharp, Sharp);
+			Solid.Tri(A, C, E, Tone(0.5f * Side), Tone(1.05f * Side), Tone(1.05f * Side), Sharp, Sharp, Sharp);
+		}
+		for (const double End : {0.0, 1.0})
+		{
+			const FVector At = S.Base + Tip * End;
+			const double Wider = End > 0.5 ? static_cast<double>(S.TopRatio) : 1.0;
+			const FLinearColor Lid = Tone(End > 0.5 ? 1.2f : 0.5f);
+			Solid.Tri(At + Ring[0] * Wider, At + Ring[1] * Wider, At + Ring[2] * Wider, Lid, Lid, Lid, Sharp, Sharp, Sharp);
+			Solid.Tri(At + Ring[0] * Wider, At + Ring[2] * Wider, At + Ring[3] * Wider, Lid, Lid, Lid, Sharp, Sharp, Sharp);
+		}
+		return;
+	}
 	if (S.bSolid)
 	{
 		const bool bFar = S.bFar;

@@ -282,7 +282,7 @@ BS_TEST(FBSVfxGestureFormTest, "BestSlayer.Vfx.Items.EachGestureHasItsShape")
 		++Laid;
 	}
 	BS_EQ("huit objets posés", Laid, 8);
-	for (const TCHAR* const Form : {TEXT("hatch"), TEXT("spit"), TEXT("scatter"), TEXT("hammer"), TEXT("hooks"), TEXT("magnet"), TEXT("dial"), TEXT("stillrain"), TEXT("shatter"), TEXT("again"), TEXT("pyre")})
+	for (const TCHAR* const Form : {TEXT("hatch"), TEXT("spit"), TEXT("scatter"), TEXT("hammer"), TEXT("hooks"), TEXT("magnet"), TEXT("dial"), TEXT("standstill"), TEXT("shatter"), TEXT("again"), TEXT("pyre")})
 	{
 		FBSVfxSim S = BSVfxTestKit::Sim(C);
 		BS_TRUE("zone connue, en foule aussi", BSVfxRecipes::ItemZone(S, C, Form, At, 280.f, Grey, 0.4f, 0.8f));
