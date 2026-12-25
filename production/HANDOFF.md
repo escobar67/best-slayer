@@ -5450,3 +5450,7 @@ Même méthode que la PR 498 : le jeu Godot calcule sur les vrais JSON, le C++ d
 - **Vrai écart trouvé et corrigé** : `BSCombatMath::ResolveDamage` calculait en float 32 bits ; aux arrondis pile sur ,5 il donnait 1 de moins que Godot (12,5 × crit 1,8 = 22 au lieu de 23 ; 7 × 0,75 × armure 50 = 3 au lieu de 4). Calcul et paramètres passés en double (appelants inchangés, float → double implicite). Seule modification hors fichiers neufs, avec `FMath::RoundToDouble` ajouté au faux CoreMinimal du cloud (fonction réelle d'UE).
 - Vérifié : combat_golden 4/4 ; test vu en échec avec 3 valeurs falsifiées (1/4) puis restauré ; tous les modules cloud 848/848 ; check-engine 465 .cpp à 0 erreur.
 - Reste sur PC : compiler (MSVC), lancer `Automation RunTests BestSlayer.CombatGolden`.
+
+## 2026-12-25 (nuit) — Unreal : ressenti des coups, partie, relances, XP, ennemis et entrées comparés à Godot (claude/nuit-1225-ressenti-golden → claude/project-thread-4xk2a2-cloud) [En cours, Claude]
+
+Même méthode que les PR 498 et 542 : le jeu Godot calcule sur les vrais JSON, le C++ doit retrouver les mêmes nombres. Systèmes encore jamais comparés : hitstop, secousse, recul de caméra, lisibilité, vibrations (core/feedback), match_math, revive_rules, xp_math, enemy_rules, entrance_rules, practice_rules. Fichiers neufs seulement (Private/Tests/Golden/, module cloud ressenti_golden), sauf écart réel.
