@@ -917,10 +917,12 @@ void FBSNetHostWorld::ScanBosses(int64 Tick)
 		const int32 State = static_cast<int32>(Boss->GetBossState());
 		if (State != B.State || Boss->GetCurrentAttack() != B.Attack)
 		{
+			// Un coup enchaîné (pilon du grappin, plus lent à plusieurs) : sa durée exacte part avec le changement d'attaque
+			const int32 Active = static_cast<int32>(EBSBossState::Active);
+			B.WindupS = B.State == Active && State == Active ? Boss->FollowUpWindupS(B.Attack, Boss->GetCurrentAttack()) : 0.f;
 			B.State = State;
 			B.Attack = Boss->GetCurrentAttack();
 			B.StateTick = Tick;
-			B.WindupS = 0.f;
 		}
 		if (B.WindupS <= 0.f && Boss->GetBossState() == EBSBossState::Windup && Boss->GetWindupAmount() > BSNetHostWorldImpl::WindupReadShare)
 		{

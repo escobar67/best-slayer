@@ -398,6 +398,17 @@ void ABSContremaitre::CleanupEffects()
 
 // --- Grappin --------------------------------------------------------------------------------------------------------
 
+float ABSContremaitre::FollowUpWindupS(FName From, FName To) const
+{
+	if (From != CtmHook || To != CtmPilon)
+	{
+		return 0.f;
+	}
+	const float Alone = FMath::Max(AttackNumber(CtmHook, TEXT("slam_windup"), 0.5f), Common.MinTelegraph);
+	// À plusieurs, le treuil peine sous le poids : le pilon tarde, les alliés ont le temps de frapper la machine
+	return LivingHeroes().Num() > 1 ? FMath::Max(Alone, OptionalNumber(CtmHook, TEXT("coop_slam_windup"), 0.f)) : Alone;
+}
+
 void ABSContremaitre::SetHookStep(EBSHookStep Step)
 {
 	HookStep = Step;
@@ -450,9 +461,7 @@ void ABSContremaitre::TickHook(float Dt)
 		const FVector ToBoss = CtmFlat(GetActorLocation() - Hero->GetActorLocation());
 		if (ToBoss.Size() <= CtmM(AttackNumber(CtmHook, TEXT("pull_to"), 3.f)) || StepTime >= AttackNumber(CtmHook, TEXT("pull_max_time"), 1.f))
 		{
-			// À plusieurs, le treuil peine sous le poids : le pilon tarde, les alliés ont le temps de frapper la machine
-			SlamWait = FMath::Max(AttackNumber(CtmHook, TEXT("slam_windup"), 0.5f), Common.MinTelegraph);
-			if (LivingHeroes().Num() > 1) { SlamWait = FMath::Max(SlamWait, OptionalNumber(CtmHook, TEXT("coop_slam_windup"), 0.f)); }
+			SlamWait = FollowUpWindupS(CtmHook, CtmPilon);
 			// Le coup de pilon qui suit : le modèle joue attack_pilon, les valeurs restent celles du grappin.
 			CurrentAttack = CtmPilon;
 			PilonCenter = GroundAt(Hero->GetActorLocation());
@@ -469,7 +478,7 @@ void ABSContremaitre::TickHook(float Dt)
 	case EBSHookStep::Slam:
 	{
 		SetZonesProgress(StepTime / SlamWait);
-		SetGlow(FMath::Min(StepTime / SlamWait * 4.f, 1.f));
+		SetGlow(FMath::Min(StepTime / SlamWait * 4.f, 1.f), StepTime / SlamWait);
 		if (StepTime >= SlamWait)
 		{
 			SetGlow(0.f);

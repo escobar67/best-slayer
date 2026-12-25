@@ -1,5 +1,5 @@
 {
-	"_doc": "Gestes des ripostes de boss : un morceau de clip existant (from → to, en part du clip ; à l'envers si from > to), puis des os tournés par-dessus. turns : vecteur de rotation en degrés [droite, avant, haut] dans le repère du corps (droite + : se penche en avant ; haut + : tourne à droite). La préparation atteint sa pose à l'instant du coup ; settle_s : temps pour prendre la pose suivante ; shake : tremblement [degrés, fréquence]. Le son garde le nom de l'attaque.",
+	"_doc": "Gestes des ripostes de boss : un morceau de clip existant (from → to, en part du clip ; à l'envers si from > to), puis des os tournés par-dessus. turns : vecteur de rotation en degrés [droite, avant, haut] dans le repère du corps (droite + : se penche en avant ; haut + : tourne à droite). La préparation atteint sa pose à l'instant du coup ; settle_s : temps pour prendre la pose suivante ; release_s : temps pour la rendre ; lift_m : corps soulevé (m) ; free_feet : pieds levés, les autres gardent leur appui ; shake : tremblement [degrés, fréquence]. Le son garde le nom de l'attaque.",
 	"release_s": 0.16,
 	"bosses": {
 		"contremaitre": {
@@ -211,7 +211,7 @@
 						0
 					],
 					"spine": [
-						20,
+						17,
 						0,
 						0
 					],
@@ -226,7 +226,7 @@
 						0
 					],
 					"head": [
-						30,
+						20,
 						0,
 						0
 					],
@@ -243,6 +243,7 @@
 				"_doc": "Nez au sol, croupe dressée, la carapace ouverte derrière comme un couvercle."
 			},
 			"attack_glands": {
+				"free_feet": ["foot_F_L", "foot_F_R"],
 				"clip": "idle",
 				"from": 0.25,
 				"to": 0.4,
@@ -403,6 +404,8 @@
 				"_doc": "Elle se referme et se dresse, plaques levées, ses lunes au plus haut."
 			},
 			"attack_perigee": {
+				"lift_m": 0.7,
+				"release_s": 0.45,
 				"clip": "idle",
 				"from": 0.0,
 				"to": 0.35,
@@ -411,6 +414,11 @@
 						0,
 						0,
 						310
+					],
+					"crown": [
+						85,
+						0,
+						0
 					],
 					"hover": [
 						172,

@@ -552,6 +552,9 @@ namespace
 			AnimJsonNum(G, TEXT("from"), Gesture.From);
 			AnimJsonNum(G, TEXT("to"), Gesture.To);
 			AnimJsonNum(G, TEXT("settle_s"), Gesture.SettleS);
+			AnimJsonNum(G, TEXT("release_s"), Gesture.ReleaseS);
+			AnimJsonNum(G, TEXT("lift_m"), Gesture.LiftM);
+			Gesture.FreeFeet = AnimJsonStrings(G, TEXT("free_feet"));
 			AnimJsonRange(G, TEXT("shake"), Gesture.ShakeDeg, Gesture.ShakeHz);
 			if (const TSharedPtr<FJsonObject> Turns = AnimJsonChild(G, TEXT("turns")))
 			{

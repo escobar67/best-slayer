@@ -598,8 +598,14 @@ struct FBSNetBossRun
 		if (Actor.State == EBSBossState::Windup)
 		{
 			Actor.WindupAmount = FMath::Clamp(Actor.StateS / FMath::Max(Actor.WindupLength, 0.01f), 0.f, 1.f);
-			Actor.SetGlow(FMath::Min(Actor.WindupAmount * BSNetReplicaImpl::BossGlowRamp, 1.f));
+			Actor.SetGlow(FMath::Min(Actor.WindupAmount * BSNetReplicaImpl::BossGlowRamp, 1.f), Actor.WindupAmount);
 		}
+		else if (Actor.FollowUpS > 0.f)
+		{
+			const float T = FMath::Clamp(Actor.StateS / Actor.FollowUpS, 0.f, 1.f);
+			Actor.SetGlow(FMath::Min(T * BSNetReplicaImpl::BossGlowRamp, 1.f), T);
+		}
+		Actor.LightGroundCalls();
 	}
 
 	template <typename TActor>
@@ -613,6 +619,8 @@ struct FBSNetBossRun
 			return;
 		}
 		const EBSBossState Before = Actor.State;
+		Actor.FollowUpS = Before == EBSBossState::Active && Wanted == EBSBossState::Active ? Actor.FollowUpWindupS(Actor.CurrentAttack, Attack) : 0.f;
+		if (Actor.FollowUpS > 0.f && WindupS > 0.f) { Actor.FollowUpS = WindupS; }
 		Actor.State = Wanted;
 		Actor.StateS = 0.f;
 		Actor.StateTicks = 0;
